@@ -1335,15 +1335,38 @@ library PqzCore {
             return keccak256(abi.encode(k));
         }
         IUARegistry.MsigStructure memory m = IUARegistry(registry).msigOf(v);
-        bytes memory h = abi.encode(k, m.threshold, m.members.length);
-        for (uint256 i; i < m.members.length; ++i) {
+        uint256 signs = _signing(IUARegistry(registry), v);
+        uint256 n = m.members.length;
+        // abi.encode(k, threshold, n) ‖ n × abi.encode(kind, id, weight, code, accepted), in one buffer: linear in the slots
+        bytes memory h = new bytes(96 + 160 * n);
+        (uint256 p, uint256 t) = (0, m.threshold);
+        assembly ("memory-safe") {
+            p := add(h, 32)
+            mstore(p, k)
+            mstore(add(p, 32), t)
+            mstore(add(p, 64), n)
+            p := add(p, 96)
+        }
+        for (uint256 i; i < n; ++i) {
             IUARegistry.MsigMember memory x = m.members[i];
             bytes32 code;
             if (x.kind == UAKinds.EVM_EOA) code = _nativeCode(x.id, strict);
             else if (strict && !_verifierKind(x.kind)) revert IPqzToken.PqzVerifierKind(x.kind);
-            h = bytes.concat(h, abi.encode(x.kind, x.id, x.weight, code, IUARegistry(registry).memberAccepted(v, i)));
+            assembly ("memory-safe") {
+                mcopy(p, x, 96) // kind, id, weight: a word each, clean (decoded)
+                mstore(add(p, 96), code)
+                mstore(add(p, 128), and(shr(i, signs), 1))
+                p := add(p, 160)
+            }
         }
         return keccak256(h);
+    }
+
+    /// @dev The slots of the `msig` `v` that can sign, a bit each: `memberAccepted` of every slot in one read, its walk to the
+    ///      holder paid once (`enabled` has no bit past the slots).
+    function _signing(IUARegistry r, bytes32 v) private view returns (uint256) {
+        (, uint256 enabled, uint256 accepted) = r.msigStateOf(v);
+        return enabled & accepted;
     }
 
     /// @dev Spec §4.1's derived kinds, each verifiable without a SCaaS precompile (CTR-PQZ-0028's Change of 2026-12-16:
@@ -1361,13 +1384,23 @@ library PqzCore {
     /// @dev The registry's `msig` bound terms (`UARegistryRegLib.MSIG_MEMBER_GAS`, `MSIG_ACCEPTED_GAS`).
     uint256 internal constant MSIG_MEMBER_GAS = 45_000;
     uint256 internal constant MSIG_ACCEPTED_GAS = 3_500;
+    /// @dev What the token reads per slot of an `msig` verifier at every verdict (`verifierShape`: every slot, enabled or not),
+    ///      beside `REST`: a native member's cold code hash and the structure's copies through the registry and the token, at
+    ///      most 5,601 a slot measured (256 slots, the record held by a predecessor; `PqzPoolRest.t.sol`
+    ///      `test_offchainRest_msigSlots_*`, 16, 128 and 256 slots at generations 1 and 2), rounded up.
+    uint256 internal constant MSIG_SLOT_GAS = 6_000;
+    /// @dev Line 1's gas a byte of `A` beside its calldata's 16 (R2-1, controller 2026-12-19): the verdict's signature object
+    ///      copied through the token, the clone and the registry, one member's frame included; at most 4.58 a byte measured
+    ///      (16 `fndsa512` members; step A, the verifier kinds' signature sizes alone and as 16 members up to line 2's largest
+    ///      `A`; `PqzPoolRest.t.sol` `test_offchainRest_sigBytes`), rounded up.
+    uint256 internal constant SIG_EXEC_GAS = 5;
     /// @dev The registry's terms of a record another generation holds (`UARegistryRegLib.LINE_HOP_GAS`, `VO_READ_GAS`).
     uint256 internal constant LINE_HOP_GAS = 13_100;
     uint256 internal constant VO_READ_GAS = 60_000;
 
     /// @notice `verifierShape` strict (init, a proposal, a confirm) and the verifier's gas bound (CTR-PQZ-0028's Change of
-    ///         2026-12-16 (2), controller call T24c-2): `W + ⌊W / 63⌋ + 5,000 + REST + 16 · A ≤ cap` (the standard path, the
-    ///         verifier's execution on it) and `REST_FLOOR + 64 · A ≤ cap` (the EIP-7976 floor path), else `PqzVerifierGas`:
+    ///         2026-12-16 (2), controller call T24c-2): `W + ⌊W / 63⌋ + 5,000 + REST + (16 + SIG_EXEC_GAS) · A ≤ cap` (the
+    ///         standard path, the verifier's execution on it; `SIG_EXEC_GAS` the signature's copies, R2-1) and `REST_FLOOR + 64 · A ≤ cap` (the EIP-7976 floor path), else `PqzVerifierGas`:
     ///         together `15,000 + max(standard, floor) ≤ cap`, the 15,000 intrinsic inside each figure once; `cap` the
     ///         registry's `txGasCap()`, `REST` / `REST_FLOOR` the set's `PQZ_VERIFIER_REST_GAS` / `PQZ_VERIFIER_REST_FLOOR_GAS`,
     ///         `W` and `A` by `_verifierWorst`. The kind and registration refusals come first (`verifierShape`).
@@ -1378,7 +1411,7 @@ library PqzCore {
         );
         uint256 cap = IUARegistry(registry).txGasCap();
         if (
-            w + w / 63 + SigCheck.GAS_MARGIN + PqzSet.PQZ_VERIFIER_REST_GAS + 16 * a > cap
+            w + w / 63 + SigCheck.GAS_MARGIN + PqzSet.PQZ_VERIFIER_REST_GAS + (16 + SIG_EXEC_GAS) * a > cap
                 || PqzSet.PQZ_VERIFIER_REST_FLOOR_GAS + 64 * a > cap
         ) {
             revert IPqzToken.PqzVerifierGas();
@@ -1390,9 +1423,10 @@ library PqzCore {
     ///      (`holderOf`) the holder's own worst, one hand-off and the walk, and first this generation's cap and reads when it
     ///      carries the kind verify-only, as the registry's own bound counts them (`UARegistryRegLib._slotCap`; `kindOf`
     ///      answers for the whole line, `verifyCap` for this generation only); an `msig` the dearest minimal authorizing set of the
-    ///      slots that can sign (`memberAccepted`), as the registry's own bound counts it (ruling R2): `c` the count of the
+    ///      slots that can sign (`_signing`), as the registry's own bound counts it (ruling R2): `c` the count of the
     ///      lightest weights reaching the threshold (all when they cannot), the `c` largest caps + `c` × 45,000 + 3,500 +
-    ///      the hold for the largest cap above 400,000, and the `c` largest slot sizes.
+    ///      the hold for the largest cap above 400,000, and the `c` largest slot sizes; plus `MSIG_SLOT_GAS` for every slot,
+    ///      signing or not: the shape read of each verdict, which the registry's bound does not know.
     function _verifierWorst(IUARegistry r, bytes32 v, uint16 k) private view returns (uint256 w, uint256 a) {
         if (UAKinds.isNative(k)) return (NATIVE_VERIFY_GAS, _sigSize(k));
         (address h,,) = r.holderOf(v);
@@ -1409,9 +1443,10 @@ library PqzCore {
         uint256[] memory caps = new uint256[](n);
         uint256[] memory sizes = new uint256[](n);
         uint256[] memory weights = new uint256[](n);
+        uint256 signs = _signing(r, v);
         uint256 j;
         for (uint256 i; i < n; ++i) {
-            if (!r.memberAccepted(v, i)) continue;
+            if (signs >> i & 1 == 0) continue;
             (caps[j], sizes[j]) = _verifierWorst(r, m.members[i].id, m.members[i].kind);
             weights[j++] = m.members[i].weight;
         }
@@ -1427,7 +1462,7 @@ library PqzCore {
         for (uint256 acc; acc < m.threshold && c < j; ++c) {
             acc += weights[c];
         }
-        w = c * MSIG_MEMBER_GAS + MSIG_ACCEPTED_GAS;
+        w = c * MSIG_MEMBER_GAS + MSIG_ACCEPTED_GAS + n * MSIG_SLOT_GAS;
         for (uint256 i; i < c; ++i) {
             (w, a) = (w + caps[j - 1 - i], a + sizes[j - 1 - i]);
         }
@@ -1436,7 +1471,7 @@ library PqzCore {
 
     /// @dev A signature's calldata as CTR-UA-0016 counts it: 192 + the kind's largest signature in words (the registry's
     ///      `_sigBytes`; 1,024 for a classical kind and a native id).
-    function _sigSize(uint16 k) private pure returns (uint256) {
+    function _sigSize(uint16 k) internal pure returns (uint256) {
         uint256 b = 1_024;
         if (k == UAKinds.MLDSA44) b = 2_420;
         else if (k == UAKinds.MLDSA65) b = 3_309;

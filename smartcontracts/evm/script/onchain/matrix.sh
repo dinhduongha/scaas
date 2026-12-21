@@ -331,8 +331,14 @@ ZPV_BUILD="cd ../../clients/zether-prover/pool && cargo build --release --offlin
 PS=${PQZ_SET:-n2304-kmax4096}
 PF="--features prove,test-hooks,pqzh"
 [ "$PS" = n2304-kmax4096 ] || PF="--no-default-features --features pqzl-rust,set-$PS,prove,test-hooks,pqzh"
+# pqz_prove at the same set (Fable G-4): its own features and target directory off the default set, --locked on both builds;
+# PQZ_PROVE names the one built (pqzpool.py refuses a pqz_prove of another set's directory by name)
+PPD=target PPF="--features prove"
+[ "$PS" = n2304-kmax4096 ] || { PPD=target/$PS PPF="--no-default-features --features pqzl-rust,set-$PS,prove"; }
 PPV_BUILD="cd ../../pqz-core/ffi && CARGO_TARGET_DIR=target/$PS cargo build --release --offline --locked -j 2 $PF --bin pqz-pool-vectors &&
-    cargo build --release --offline -j 2 --features prove --example pqz_prove"
+    CARGO_TARGET_DIR=$PPD cargo build --release --offline --locked -j 2 $PPF --example pqz_prove"
+PQZ_PROVE="$PWD/../../pqz-core/ffi/$PPD/release/examples/pqz_prove"
+export PQZ_PROVE
 # the zether group's prover (zether.sh, e2e-zether.sh, the forge scripts' ffi): zether-cli of this checkout with `hazmat`
 # (`decrypt`); a local target runs wholly under scripts/capped and builds it here, a remote one in the compile stage below
 # (cargo does nothing when it is current); zether.sh refuses a missing, stale or non-hazmat binary by name

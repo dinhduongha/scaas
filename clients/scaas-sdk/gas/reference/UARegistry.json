@@ -438,11 +438,11 @@
       "kind": "pqz-key",
       "fresh": true,
       "gas": 28966000,
-      "measured": 28965666,
+      "measured": 28965744,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz-key_register_fresh_mldsa87",
       "regular": {
         "gas": 286000,
-        "measured": 285816,
+        "measured": 285894,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz-key_register_fresh_mldsa87_regular"
       }
     },
@@ -451,11 +451,11 @@
       "kind": "pqz-pop",
       "fresh": true,
       "gas": 79195000,
-      "measured": 79194883,
+      "measured": 79194961,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz-pop_register_fresh_mldsa87",
       "regular": {
         "gas": 3252000,
-        "measured": 3251803,
+        "measured": 3251881,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz-pop_register_fresh_mldsa87_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows 2026-11-15: REGISTER 2,093,000 + 3 a word of its 48,919-byte input = 2,097,587) less 2,900 (a cold stand-in against a warm precompile), behind the registry's PqzKeyVerifier (slot 0x0142); the key and proof the set's self-test R_REG vector (30,386 bytes); the addition measured on ML-DSA-87, its PoP on its stand-in (cancels in the difference)"

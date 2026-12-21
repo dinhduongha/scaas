@@ -10,13 +10,14 @@ relayed), each entry at the set's largest proof, native EOA verifier, the holder
 The standard term from GasMeter (its state gas out; the callee cold, 2,600 above the chain's warm `to`); the test checks
 standard and floor rebuild forge's regular figure within 5,000 (a check only, never added to a figure).
 
-REST (line 1) = the largest standard term, REST_FLOOR (line 2) = the largest floor term, each rounded up to 1,000:
+REST (line 1) = the largest standard term rounded up to 1,000 + 327,000 (retention) + 50,000 (margin); REST_FLOOR (line 2) =
+the largest floor term, rounded up to 1,000 (re-review R2-1, CTR-PQZ-0028's Change verifier-rest-parts):
 
 set | REST | REST_FLOOR | costliest entry (both terms) | measured standard / floor
-n2048-kmax1024 | 9,485,000 | 14,108,000 | pool step A, proof 216,594 B (both) | 9,484,131 (kind 13, release build) / 14,107,544
-n2304-kmax4096 | 9,699,000 | 14,897,000 | standard: pool step A, proof 222,088 B; floor: the hidden ragequit, both openings, proof 210,568 B | 9,698,165 (kind 13, release build) / 14,896,024
-n2560-kmax16384 | 10,360,000 | 16,275,000 | pool step A, proof 250,464 B (both) | 10,359,572 (kind 13, release build) / 16,274,328
-n2816-kmax65536 | 4,650,000 | 8,189,000 | op 1 compact on an opening token (no pool), split proof 73,039 B | 4,649,341 / 8,188,824
+n2048-kmax1024 | 9,864,000 | 14,108,000 | pool step A, proof 216,594 B (both) | 9,486,131 (kind 13, release build) / 14,107,544
+n2304-kmax4096 | 10,078,000 | 14,897,000 | standard: pool step A, proof 222,088 B; floor: the hidden ragequit, both openings, proof 210,568 B | 9,700,165 (kind 13, release build) / 14,896,024
+n2560-kmax16384 | 10,739,000 | 16,275,000 | pool step A, proof 250,464 B (both) | 10,361,572 (kind 13, release build) / 16,274,328
+n2816-kmax65536 | 5,027,000 | 8,189,000 | op 1 compact on an opening token (no pool), split proof 73,039 B | 4,649,341 / 8,188,824
 
 (2026-12-19, the L2 build's review B-1, B-6, D-1: the pool sets' rows re-measured, old -> new REST 9,095,000 ->
 9,423,000, 9,309,000 -> 9,637,000, 9,968,000 -> 10,296,000; REST_FLOOR 13,989,000 -> 14,108,000, 14,342,000 ->
@@ -32,6 +33,12 @@ unmoved. Added: derived payees read cold, kind 12 without the link, its deny lis
 zero calldata byte the encoding leaves free, and the via-IR faces of kinds 5 and 13 (script/pqz/rest-release.sh). Largest
 standard term, forge build / release faces: 9,481,021 / 9,484,131; 9,695,127 / 9,698,165; 10,356,474 / 10,359,572. The
 entries' table below is the first measurement's, before R1-1.)
+
+(2026-12-20, the re-review's R2-1: the payees attested by two enabled KYC providers, +2,000 on the largest standard term,
+forge build / release faces 9,483,021 / 9,486,131; 9,697,127 / 9,700,165; 10,358,474 / 10,361,572; REST = the measured part
+9,487,000 / 9,701,000 / 10,362,000 (4,650,000 at n2816-kmax65536) + 327,000 + 50,000: 9,485,000 -> 9,864,000, 9,699,000 ->
+10,078,000, 10,360,000 -> 10,739,000, 4,650,000 -> 5,027,000; REST_FLOOR unmoved. The retention: runs/2026-12-20-pqz-pool-l2-
+chain-gap.txt under smartcontracts/evm.)
 
 Entries at n2304-kmax4096 (regular | standard | floor | state):
 op 1 single, opening, auditor on, proof 61,321 | 6,910,872 | 3,841,809 | 6,910,872 | 47,218,860
@@ -67,12 +74,13 @@ slhdsa128s (1,400,000) | accepted | accepted | REFUSED (line 2; accepted before 
 fndsa512 (2,500,000) | accepted | accepted | accepted | accepted
 fndsa1024 (5,250,000) | accepted | accepted | accepted | accepted
 mldsa44 cache (4,250,000) / precompile (200,000) | accepted | accepted | accepted | accepted
-mldsa65 cache (5,950,000) / precompile (200,000) | accepted | accepted | accepted | accepted
+mldsa65 cache (5,950,000) / precompile (200,000) | accepted | accepted | cache REFUSED (line 1, since REST 10,739,000 of the re-review R2-1; accepted before), precompile accepted | accepted
 mldsa87 cache (8,850,000) | REFUSED | REFUSED | REFUSED | accepted
 mldsa87 precompile (250,000) | accepted | accepted | accepted | accepted
 2-of-3 mldsa65 cache (W 12,081,595) | REFUSED | REFUSED | REFUSED | REFUSED
 R5, a kind of the list before 2026-12-16 refused at a set, old -> new: 2-of-3 cached mldsa65, accepted -> refused
-PqzVerifierGas at all four sets (single mldsa44 / mldsa65 keys stay accepted everywhere). Among the kinds added on
+PqzVerifierGas at all four sets (single mldsa44 keys stay accepted everywhere; the single cached mldsa65 is refused at n2560
+since the re-review R2-1's REST, 16,465,764 -> 16,862,364 on line 1; the L2 review's R3-3). Among the kinds added on
 2026-12-16: cached mldsa87, (not listed) -> refused at n2048, n2304, n2560; 2-of-3 msig rows by arithmetic: p256 accepted
 everywhere, fndsa512 accepted everywhere, slhdsa128s refused at n2560 only (line 2, 2 x 8,064 B of signatures),
 mldsa65 precompile accepted everywhere; 2-of-3 cached mldsa44 (W 8,654,611, a kind of the old list): accepted -> refused at
@@ -416,3 +424,59 @@ The script's full output (every key, every shape, each with its kind):
       n2304-kmax4096 op 12 1ac4d8e7 56024 RAGEQUIT-HID A0C1L0U1 mds basic 7825-margin: price 6,309,000; fits: mldsa44 precompile 5,059,917, mldsa65 precompile 5,045,581, mldsa87 precompile 4,974,589, mldsa44 cache 1,009,917, fndsa512 solidity 2,788,077, fndsa1024 solidity 28,349; refused by the SDK fit check (AnonExitUnfit) -> public ragequit: mldsa65 cache -704,419 (2^24 295,581), mldsa87 cache -3,625,411 (2^24 -2,625,411); msig w <= 5,245,581 under its figure, <= 6,245,581 under 2^24, register admits <= 10,195,070; w above 5,245,581 refused by the SDK fit check (AnonExitUnfit) -> public ragequit
   shapes over a figure: 1
   t13-pool: ok
+
+# the ragequit's figures take its measured work (Codex re-review R2-7, 2026-12-19; pool_ceilings.py WORK_RAGEQUIT,
+# AUTH_OVERHEAD; derivation: smartcontracts/evm/runs/2026-12-13-pqz-pool-l2-ragequit-fit.txt). Only op 12 moves.
+work, gas | old -> new
+public payout | 100,000 -> 585,000
+hidden payout | 200,000 -> 960,000
+hidden payout, the auditor copy | 200,000 -> 1,145,000
+the registry around a single key's verifier | 0 -> 22,000 (an msig's w holds its members' overhead)
+n2304-kmax4096, t13-pool.py --check: lines OVER 1 -> 4, all an msig's w on a public ragequit, none a price:
+shape | w over its figure from, before this change -> now (register admits 10,195,070)
+RAGEQUIT-PUB A0C0L0U0 p2 | 10,106,129 -> 9,621,129
+RAGEQUIT-PUB A0C1L0U0 p2 | 10,141,149 -> 9,656,149
+RAGEQUIT-PUB A0C0L0U0 mds, A0C1L0U0 mds | none (10,280,501 fits) -> 9,795,502
+Headroom under 2^24 at the top of the band: 911,058 -> 426,058. The accepted band (MSIG_PUB_BAND, from 10,119,901) is
+the owner's and is not moved here: question for the owner.
+
+# the other entries' figures take their measured work (re-review R2-10, 2026-12-19; pool_ceilings.py WORK_ENTRY, derivation
+# in its comment and test_entry_work_holds_the_forge_pins): the forge pins of both figure sets, the largest rounded up to
+# 5,000; no chain run holds these entries with regular and state apart. Ops 8 to 11 and 14 move; op 12 does not.
+work by (relation, v legs), gas | old -> new | dearest pin (set)
+NOTE-IN | 100,000 -> 615,000 | 610,711 (n2304-kmax4096)
+WITHDRAW | 100,000 -> 520,000 | 515,985 (n2304-kmax4096)
+WITHDRAW-COMMIT | 100,000 -> 580,000 | 575,986 (n2304-kmax4096)
+WITHDRAW-HIDDEN, one leg | 100,000 -> 875,000 | 874,745 (n2304-kmax4096)
+WITHDRAW-HIDDEN, two legs | 100,000 -> 1,075,000 -> 1,065,000 | the Fable review's D-1: the n2304-kmax4096 merged auditor-copy pin (1,063,615); before, 879,659 (n2048-kmax1024) x 1,106,000 / 906,742
+NOTE-OUT, one leg | 200,000 -> 1,110,000 | no PRECOMPILE pin: its two legs' figure (OFFCHAIN pin 914,092)
+NOTE-OUT, two legs | 200,000 -> 1,110,000 | 1,106,000 (n2304-kmax4096)
+LINK | 200,000 -> 835,000 | 831,971 (n2304-kmax4096)
+smallest margin (figure - price) per entry at n2304-kmax4096 | old -> new (shape)
+NOTE-IN | 3,409,790 -> 2,894,790 (A0C0L0U0 p2 assoc-step-2)
+WITHDRAW | 1,108,568 -> 688,568 (A0C0L1U0 p2 basic)
+WITHDRAW-COMMIT | 785,404 -> 305,404 (A1C0L0U0 p2 basic)
+WITHDRAW-HIDDEN | 1,025,300 -> 170,200 (A0C0L0U1 p2 basic, floor-bound)
+NOTE-OUT | 5,903,375 -> 4,993,375 (A0C0L0U1 mds basic)
+LINK | 6,207,025 -> 5,572,025 (A0C0L0U0 p2 basic)
+RAGEQUIT-PUB | 728,136 -> 728,136 (unchanged)
+n2048-kmax1024's smallest margin: 899,362 -> 479,362 (WITHDRAW A1C0L1U0 p2 basic). No shape moves from fit to over its
+figure at either set; no price, contract rule, set parameter (debit_min_gas, the registrable w 10,195,070) or input
+digest moves. The merged form's headroom under 2^24 keeps 332,904 to 1,057,896 (the floor binds there).
+MSIG_PUB_BAND (owner 2026-12-19, "do not stop, change it yourself": moved to what the measurement supports): from
+10,119,901 -> 9,621,129, to 10,195,070. The OVER lines it held before, each now accepted:
+  RAGEQUIT-PUB A0C0L0U0 p2 0217a990 480: w 9,621,129 .. 10,195,070
+  RAGEQUIT-PUB A0C1L0U0 p2 0217a990 480: w 9,656,149 .. 10,195,070
+  RAGEQUIT-PUB A0C0L0U0 mds 1ac4d8e7 480: w 9,795,502 .. 10,195,070
+  RAGEQUIT-PUB A0C1L0U0 mds 1ac4d8e7 480: w 9,795,502 .. 10,195,070
+t13-pool.py --check: shapes over a figure 4 -> 0.
+
+# the registrable w holds PQZ_DEBIT_RETENTION_GAS (re-review R2-12, 2026-12-20; CTR-UA-0016's line 1, set.toml
+# debit_retention_gas 935,000): pool_ceilings.registrable_w and ragequitfit.msig_row
+registrable w | old -> new
+n2304-kmax4096 | 10,195,070 -> 9,274,679 (the edge a chain run checked, runs/2026-12-20-pqz-pool-l2-chain-gap.txt)
+n2048-kmax1024 | 9,090,601 -> 8,170,211
+MSIG_PUB_BAND n2304-kmax4096 | (9,621,129, 10,195,070) -> empty: no registrable w is over a public shape's figure
+flips at n2304-kmax4096 | RAGEQUIT-PUB A0C0L0U0 p2, A0C1L0U0 p2, A0C0L0U0 mds, A0C1L0U0 mds: msig over its figure
+                        | inside the band -> fits (figure limits 9,621,128 / 9,656,148 / 9,795,501 / 9,795,501)
+t13-pool.py --check: shapes over a figure 0 -> 0.

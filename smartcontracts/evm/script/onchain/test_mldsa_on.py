@@ -3,7 +3,7 @@
 """No chain: mldsa_on.py's set selection (each refusal by name beside its control, one field changed) and its envelope
 canonicalisation (`MetaTxLib.canon`: a non-zero unbound relayer / fee recipient is signed as zero), and mldsa_on_pqz.py's
 roll wait (bounded, `ROLL_WAIT`; `evm_mine` on anvil), D3's unproven wallet records (no `storePqzScopedPop` where the
-registry checks R_REG, a gap row instead) and forge's filler bytes; each test run against a mutant of what it guards, which
+registry checks R_REG, a gap row instead), forge's filler bytes and the continuation's broadcast flags (G-1); each test run against a mutant of what it guards, which
 it must catch.  python3 -I script/onchain/test_mldsa_on.py"""
 
 import os
@@ -26,6 +26,28 @@ HDR = {
     "network": "testnet",
 }
 FAILS = []
+
+
+def t_cont_argv():
+    """True iff `continuation` broadcasts `continuePqz()` with `--slow --skip-simulation` (Deploy.s.sol's rule: forge's
+    replay has no PQZ precompile) and passes the key by the environment, never on the command line (G-1)."""
+    seen, run0, dep0, rpc0 = [], Q.subprocess.run, dict(Q.M.DEP), Q.E.RPC
+    Q.subprocess.run = lambda argv, **k: seen.append((argv, k["env"])) or type("R", (), {"returncode": 0, "stdout": "",
+                                                                                         "stderr": ""})()  # fmt: skip
+    Q.M.DEP.update(token_factory="0x" + "fa" * 20)
+    Q.E.RPC = "http://127.0.0.1:1"
+    try:
+        Q.continuation(type("S", (), {"key": 7, "addr": "0x" + "5e" * 20})())
+    finally:
+        Q.subprocess.run, Q.E.RPC = run0, rpc0
+        Q.M.DEP.clear()
+        Q.M.DEP.update(dep0)
+    if len(seen) != 1:
+        return False
+    argv, env = seen[0]
+    i = argv.index("--broadcast")
+    return ("continuePqz()" in argv and {"--slow", "--skip-simulation"} <= set(argv[i:]) and env["PRIVATE_KEY"] == hex(7)
+            and hex(7) not in argv and "7" not in argv)  # fmt: skip
 
 
 def refused(f, name):
@@ -400,5 +422,8 @@ if __name__ == "__main__":
     )
     check(kind5_order_ok(t_kind5_order()), "test_pqzkeys_kind5_after_registration: kind 5 after the registry key")
     check(t_kind5_order(False) == "PQZ_KINDS_MISSING", "a key stored unproven: kind 5 still absent, PQZ_KINDS_MISSING")
+    check(
+        t_cont_argv(), "continuation (G-1): continuePqz() broadcast with --slow --skip-simulation, the key by env only"
+    )
     print(f"test_mldsa_on: {len(FAILS)} failure(s)")
     sys.exit(1 if FAILS else 0)

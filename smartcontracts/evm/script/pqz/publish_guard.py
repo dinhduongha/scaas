@@ -49,6 +49,12 @@ def debit_min_gas(name):
     return int(re.search(r"constant PQZ_DEBIT_MIN_GAS = ([\d_]+);", src).group(1))
 
 
+def debit_retention_gas(name):
+    """`PqzSet.PQZ_DEBIT_RETENTION_GAS` of the set: the debit bound's line 1 only (owner 2026-12-19, CTR-UA-0016)."""
+    src = open(os.path.join(ROOT, "pqz-core/params/sets", name, "PqzSet.sol")).read()
+    return int(re.search(r"constant PQZ_DEBIT_RETENTION_GAS = ([\d_]+);", src).group(1))
+
+
 def set_consts(name):
     """The set's `PqzSet.sol` constants the guard reads (the flag `HAS_POOL`, never the name): HAS_POOL, SELFTEST,
     POOL_SELFTEST, Q, N."""

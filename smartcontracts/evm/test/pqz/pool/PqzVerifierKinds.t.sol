@@ -182,6 +182,11 @@ contract PqzVerifierKindsTest is PqzOffchainBase {
         vm.mockCall(address(reg), abi.encodeCall(IUARegistry.verifyCap, (kind)), abi.encode(uint64(cap)));
     }
 
+    /// The slots of the `msig` `id` that can sign at the registry `r`: `msigStateOf`, every slot enabled (mocked).
+    function _signs(address r, bytes32 id, uint256 bits) internal {
+        vm.mockCall(r, abi.encodeCall(IUARegistry.msigStateOf, (id)), abi.encode(uint64(0), type(uint256).max, bits));
+    }
+
     /// An `msig` of `kinds` / `ids`, each weight 1, threshold `k`, the given slots accepted.
     function _asMsig(bytes32 id, uint16 k, uint16[] memory kinds, bytes32[] memory ids, bool[] memory accepted)
         internal
@@ -190,11 +195,13 @@ contract PqzVerifierKindsTest is PqzOffchainBase {
         IUARegistry.MsigStructure memory m;
         m.threshold = k;
         m.members = new IUARegistry.MsigMember[](kinds.length);
+        uint256 bits;
         for (uint256 i; i < kinds.length; ++i) {
             m.members[i] = IUARegistry.MsigMember(kinds[i], ids[i], 1);
-            vm.mockCall(address(reg), abi.encodeCall(IUARegistry.memberAccepted, (id, i)), abi.encode(accepted[i]));
+            if (accepted[i]) bits |= 1 << i;
         }
         vm.mockCall(address(reg), abi.encodeCall(IUARegistry.msigOf, (id)), abi.encode(m));
+        _signs(address(reg), id, bits);
     }
 
     function _k3(uint16 a, uint16 b, uint16 c) internal pure returns (uint16[] memory k) {
@@ -231,7 +238,7 @@ contract PqzVerifierKindsTest is PqzOffchainBase {
 
     /// The Change's inequalities, written apart from the token's code.
     function _fits(uint256 w, uint256 a, uint256 cap) internal pure returns (bool) {
-        return w + w / 63 + 5_000 + PqzSet.PQZ_VERIFIER_REST_GAS + 16 * a <= cap
+        return w + w / 63 + 5_000 + PqzSet.PQZ_VERIFIER_REST_GAS + (16 + PqzCore.SIG_EXEC_GAS) * a <= cap
             && PqzSet.PQZ_VERIFIER_REST_FLOOR_GAS + 64 * a <= cap;
     }
 
@@ -620,7 +627,7 @@ contract PqzVerifierKindsTest is PqzOffchainBase {
         id = keccak256(abi.encode("edge", kind));
         _asKind(id, kind);
         if (kind == UAKinds.SLHDSA128S) _capWithRoom();
-        w = _wFor(_cap() - 5_000 - PqzSet.PQZ_VERIFIER_REST_GAS - 16 * _a(kind));
+        w = _wFor(_cap() - 5_000 - PqzSet.PQZ_VERIFIER_REST_GAS - (16 + PqzCore.SIG_EXEC_GAS) * _a(kind));
         _capOf(kind, w);
         assertTrue(_fits(w, _a(kind), _cap()), "the control fits exactly");
         assertFalse(_fits(w + 1, _a(kind), _cap()), "one more does not");
@@ -719,8 +726,8 @@ contract PqzVerifierKindsTest is PqzOffchainBase {
         _asKind(withDear, UAKinds.MSIG);
         for (uint256 i; i < 4; ++i) {
             m.members[i] = IUARegistry.MsigMember(k4[i], ids4[i], 1);
-            vm.mockCall(address(reg), abi.encodeCall(IUARegistry.memberAccepted, (withDear, i)), abi.encode(i < 3));
         }
+        _signs(address(reg), withDear, 7);
         vm.mockCall(address(reg), abi.encodeCall(IUARegistry.msigOf, (withDear)), abi.encode(m));
         _strictAccepted(withDear, "an unaccepted dear member adds nothing");
     }
@@ -750,7 +757,8 @@ contract PqzVerifierKindsTest is PqzOffchainBase {
     function test_verifierBound_capFromRegistry() public {
         bytes32 id = keccak256("cap from registry");
         _asKind(id, UAKinds.MLDSA65);
-        uint256 w = _wFor((1 << 24) - 5_000 - PqzSet.PQZ_VERIFIER_REST_GAS - 16 * _a(UAKinds.MLDSA65));
+        uint256 w =
+            _wFor((1 << 24) - 5_000 - PqzSet.PQZ_VERIFIER_REST_GAS - (16 + PqzCore.SIG_EXEC_GAS) * _a(UAKinds.MLDSA65));
         _capOf(UAKinds.MLDSA65, w);
         assertEq(_cap(), 1 << 24, "the fixture's cap");
         assertTrue(
@@ -799,7 +807,7 @@ contract PqzVerifierKindsTest is PqzOffchainBase {
         for (uint256 i; i < 2; ++i) {
             uint256 own = i == 0 ? 0 : 250_000;
             _capOf(k, own);
-            uint256 room = _cap() - PqzSet.PQZ_VERIFIER_REST_GAS - 16 * _a(k) - 5_000;
+            uint256 room = _cap() - PqzSet.PQZ_VERIFIER_REST_GAS - (16 + PqzCore.SIG_EXEC_GAS) * _a(k) - 5_000;
             uint256 cap = room * 63 / 64 * 63 / 64 - own - 100_000; // below the edge, then up to it
             while (_fits(_handed(cap + 1, own), _a(k), _cap())) ++cap;
             _capAt(h, k, cap);
@@ -834,9 +842,7 @@ contract PqzVerifierKindsTest is PqzOffchainBase {
         _asMsig(held, 1, _k3(UAKinds.SECP256K1, k, UAKinds.EVM_EOA), _i3("s", m, vB), _a3(true, true, true));
         _heldBy(h, held, UAKinds.MSIG);
         vm.mockCall(h, abi.encodeCall(IUARegistry.msigOf, (held)), abi.encode(reg.msigOf(held)));
-        for (uint256 i; i < 3; ++i) {
-            vm.mockCall(h, abi.encodeCall(IUARegistry.memberAccepted, (held, i)), abi.encode(true));
-        }
+        _signs(h, held, 7);
         vm.mockCall(
             h, abi.encodeCall(IUARegistry.holderOf, (bytes32("s"))), abi.encode(h, UAKinds.SECP256K1, address(0))
         );
@@ -890,6 +896,83 @@ contract PqzVerifierKindsTest is PqzOffchainBase {
         tm.mtxConfidentialTransferSingle(a, VPROOF, _pqAuth(), "", sv);
     }
 
+    /// R2-1: the shape's preimage written in one buffer is the one `bytes.concat` grew slot by slot, for every size, kind of
+    /// member and set of signing slots, read `strict` or not: no stored shape moves.
+    function test_verifierShape_oneBuffer_sameHash() public {
+        uint256[5] memory ns = [uint256(1), 2, 16, 128, 256];
+        for (uint256 i; i < 5; ++i) {
+            for (uint256 j; j < 4; ++j) {
+                bytes32 ms = keccak256(abi.encode("shape", i, j));
+                _many(ms, 3, ns[i], j); // none, all, every other, a scattered set of signing slots
+                bytes32 want = _concatShape(ms);
+                assertEq(PqzCore.verifierShape(address(reg), ms, false), want, vm.toString(ns[i]));
+                assertEq(PqzCore.verifierShape(address(reg), ms, true), want, "strict");
+            }
+        }
+    }
+
+    /// An `msig` of `n` slots, native (one with code) and derived in turn, the signing set by `j`.
+    function _many(bytes32 ms, uint16 threshold, uint256 n, uint256 j) internal {
+        (uint16[] memory kinds, bytes32[] memory ids, bool[] memory yes) =
+            (new uint16[](n), new bytes32[](n), new bool[](n));
+        for (uint256 i; i < n; ++i) {
+            bytes32 x = keccak256(abi.encode(ms, i));
+            (kinds[i], ids[i]) = i % 3 == 2 ? (UAKinds.MLDSA65, x) : (UAKinds.EVM_EOA, x >> 96);
+            yes[i] = j == 1 || (j == 2 && i % 2 == 0) || (j == 3 && uint256(x) % 3 == 0);
+        }
+        _asMsig(ms, threshold, kinds, ids, yes);
+    }
+
+    /// The construction before R2-1, the flag of each slot from `msigStateOf`.
+    function _concatShape(bytes32 v) internal view returns (bytes32) {
+        IUARegistry.MsigStructure memory m = IUARegistry(address(reg)).msigOf(v);
+        (, uint256 en, uint256 acc) = IUARegistry(address(reg)).msigStateOf(v);
+        bytes memory h = abi.encode(UAKinds.MSIG, m.threshold, m.members.length);
+        for (uint256 i; i < m.members.length; ++i) {
+            IUARegistry.MsigMember memory x = m.members[i];
+            bytes32 code;
+            if (x.kind == UAKinds.EVM_EOA) {
+                code = address(uint160(uint256(x.id))).codehash;
+                if (code == 0) code = keccak256("");
+            }
+            h = bytes.concat(h, abi.encode(x.kind, x.id, x.weight, code, en & acc & (1 << i) != 0));
+        }
+        return keccak256(h);
+    }
+
+    /// R2-1: every slot counts in the bound, signing or not: a 1-of-n whose one signer fits with few slots and is over with
+    /// 256, refused `PqzVerifierGas` at init, a proposal and the confirm of an `msig` that grew; at the exact edge accepted.
+    function test_verifierBound_everySlotCounts() public {
+        uint256 t = _cap() - 5_000 - PqzSet.PQZ_VERIFIER_REST_GAS - (16 + PqzCore.SIG_EXEC_GAS) * _a(UAKinds.MLDSA65);
+        uint256 fix = 45_000 + 3_500 + 256 * PqzCore.MSIG_SLOT_GAS;
+        uint256 c = t * 63 / 64 - fix;
+        while (_fits(c + fix + (c - NATIVE_W) / 63, _a(UAKinds.MLDSA65), _cap())) ++c;
+        while (!_fits(c + fix + (c - NATIVE_W) / 63, _a(UAKinds.MLDSA65), _cap())) --c;
+        bytes32 ms = keccak256("1-of-256, one signs");
+        _oneSigns(ms, 256);
+        _capOf(UAKinds.MLDSA65, c);
+        _strictAccepted(ms, "256 slots at the edge");
+        _capOf(UAKinds.MLDSA65, c + 1);
+        _strictRefused(ms, _gasErr(), "256 slots, one gas over");
+        _oneSigns(ms, 255);
+        (bool p,, NormalPqzToken tk) = _propose(ms);
+        assertTrue(p, "one slot fewer fits");
+        _oneSigns(ms, 256);
+        vm.warp(block.timestamp + NOTICE);
+        vm.expectRevert(_gasErr());
+        this.proposeExt(tk, ms); // the confirm
+    }
+
+    function _oneSigns(bytes32 ms, uint256 n) internal {
+        (uint16[] memory kinds, bytes32[] memory ids, bool[] memory yes) =
+            (new uint16[](n), new bytes32[](n), new bool[](n));
+        for (uint256 i; i < n; ++i) {
+            (kinds[i], ids[i]) = (UAKinds.EVM_EOA, bytes32(uint256(0xE0A00 + i)));
+        }
+        (kinds[1], ids[1], yes[1]) = (UAKinds.MLDSA65, keccak256("the signer"), true);
+        _asMsig(ms, 1, kinds, ids, yes);
+    }
+
     // the shapes `PqzCore.verifierShape` froze at the task's parent commit (ba8f1396b), read by a probe there
     bytes32 internal constant SHAPE_EOA = 0x35ed5c6b6645257abacfc239a9fed3fc7c936ba7a6e3ff7b5e51faf59a2c55cd;
     bytes32 internal constant SHAPE_MLDSA65 = 0xbd987ad6ccdb7c7567f7335ea839f95dc944431abcf935b6924f70215963db73;
@@ -911,19 +994,42 @@ contract PqzVerifierKindsTest is PqzOffchainBase {
 
     /// The outcome table written per set (controller call T24c-2, measured `REST` / `REST_FLOOR`): every row accepted but
     /// `mldsa87` at its Solidity (cache) cap, refused at the three sets with a pool (n2048, n2304, n2560) and accepted at
-    /// n2816, and `slhdsa128s` refused at n2560 by line 2 (its 8,064 B; the L2 review's figures, 2026-12-19); the 2-of-3
+    /// n2816, and `slhdsa128s` refused at n2560 by line 2 (its 8,064 B; the L2 review's figures, 2026-12-19); the cached
+    /// `mldsa65` refused at n2560 by line 1 since `REST` took its retention and margin (re-review R2-1); the 2-of-3
     /// cached `mldsa65` refused at every set.
     function _wantAccepted(uint256 i, uint256 j) internal pure returns (bool) {
         bytes32 n = keccak256(bytes(PqzSet.NAME));
         bool pool =
             n == keccak256("n2048-kmax1024") || n == keccak256("n2304-kmax4096") || n == keccak256("n2560-kmax16384");
         require(pool || n == keccak256("n2816-kmax65536"), "a set without its written row");
-        return !(i == 5 && j == 0 && pool) && !(i == 0 && _n2560());
+        return !(i == 5 && j == 0 && pool) && !(i == 0 && _n2560()) && !(i == 4 && j == 0 && _n2560());
     }
 
     /// Set-sensitive: for each single-key kind at its Solidity cap (the Change's table) and at a precompile-path cap,
     /// and for a 2-of-3 cached `mldsa65`, the strict outcome at this set equals the table written per set
     /// (`_wantAccepted`) and the Change's arithmetic over this set's `REST` / `REST_FLOOR`, logged as a row of the
+    /// Re-review R2-1 (3): line 1 counts the verdict's signature copies beside its calldata, `(16 + SIG_EXEC_GAS)` a byte of `A`.
+    /// A single cached `mldsa65` at the largest cap the bound admits is accepted, one gas more refused (`16 A` alone would admit
+    /// `SIG_EXEC_GAS` x 3,520 more).
+    function test_verifierBound_sigCopiesCount() public {
+        uint256 a = _a(UAKinds.MLDSA65);
+        uint256 c = (_cap() - 5_000 - PqzSet.PQZ_VERIFIER_REST_GAS - (16 + PqzCore.SIG_EXEC_GAS) * a) * 63 / 64;
+        while (_fits(c + 1, a, _cap())) ++c;
+        while (!_fits(c, a, _cap())) --c;
+        _capOf(UAKinds.MLDSA65, c);
+        bytes32 id = keccak256("mldsa65 at the edge");
+        _asKind(id, UAKinds.MLDSA65);
+        (bool ok,) = _init(id);
+        assertTrue(ok, "at the edge: accepted");
+        _capOf(UAKinds.MLDSA65, c + 1);
+        id = keccak256("mldsa65 one gas over");
+        _asKind(id, UAKinds.MLDSA65);
+        bytes memory err;
+        (ok, err) = _init(id);
+        assertFalse(ok, "one gas over: refused");
+        assertEq(err, _gasErr());
+    }
+
     /// outcome table.
     function test_verifierBound_thisSet() public {
         uint16[6] memory k = [
@@ -960,7 +1066,7 @@ contract PqzVerifierKindsTest is PqzOffchainBase {
         _asMsig(
             ms, 2, _k3(UAKinds.MLDSA65, UAKinds.MLDSA65, UAKinds.MLDSA65), _i3("1", "2", "3"), _a3(true, true, true)
         );
-        uint256 wm = 2 * 5_950_000 + 2 * 45_000 + 3_500 + (5_950_000 - NATIVE_W) / 63;
+        uint256 wm = 2 * 5_950_000 + 2 * 45_000 + 3_500 + 3 * PqzCore.MSIG_SLOT_GAS + (5_950_000 - NATIVE_W) / 63;
         bool wantM = false;
         assertEq(wantM, _fits(wm, 2 * _a(UAKinds.MLDSA65), _cap()), "the written row is the arithmetic's");
         (bool okM,) = _init(ms);

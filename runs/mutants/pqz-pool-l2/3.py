@@ -5,6 +5,9 @@ its helpers in scope (`L`, `forge`, `node`, `RTR`, `PIPE`, `TYPED`). UNAUDITED t
 IFT = "smartcontracts/evm/src/factory/IFactoryToken.sol"
 MTB = "smartcontracts/evm/src/metatx/MetaTokenBase.sol"
 PCF = "test/v2/PoolConfigField.t.sol"
+PSL = "smartcontracts/evm/src/pqz/PqzStateLib.sol"
+ZPL = "smartcontracts/evm/src/zether/pool/ZetherPoolLib.sol"
+PIL = "smartcontracts/evm/src/pqz/pool/PqzPoolInitLib.sol"
 MUTANTS = [
     (
         "cfg-fields-swapped",
@@ -18,33 +21,37 @@ MUTANTS = [
         forge(PCF, "test_poolField_nonEmpty_onKindsWithoutThatDesign_reverts", "v2"),
         "test_poolField_nonEmpty_onKindsWithoutThatDesign_reverts",
     ),
+    # requirePoolsUnbuilt (IFactoryToken.sol), which these rows mutated at f11ab507a, has no caller since the pools are built
+    # (zether-pool L2 T14 bacf66124, pqz-pool L2 T6 0f68ffadd): each row mutates the check that replaced it, same test
     (
         "cfg-zether-field-read-on-pqz",
-        [(IFT, "(c.pqzPool.mode, pqzPoolFirstSet(c.pqzPool), c.zetherPool.mode, zetherPoolFirstSet(c.zetherPool))", "(c.pqzPool.mode, pqzPoolFirstSet(c.pqzPool), uint8(0), zetherPoolFirstSet(c.zetherPool))")],
+        [(PSL, "if (c.zetherPool.mode != 0 || zetherPoolFirstSet(c.zetherPool) != 0) {", "if (zetherPoolFirstSet(c.zetherPool) != 0) {")],
         forge(PCF, "test_zetherPool_mode2_onPqzKind_reverts", "v2"),
         "test_zetherPool_mode2_onPqzKind_reverts",
     ),
     (
         "cfg-pqz-field-read-on-zether",
-        [(IFT, "(c.zetherPool.mode, zetherPoolFirstSet(c.zetherPool), c.pqzPool.mode, pqzPoolFirstSet(c.pqzPool))", "(c.zetherPool.mode, zetherPoolFirstSet(c.zetherPool), uint8(0), pqzPoolFirstSet(c.pqzPool))")],
+        [(ZPL, "if (c.pqzPool.mode != 0 || pqzPoolFirstSet(c.pqzPool) != 0) revert", "if (pqzPoolFirstSet(c.pqzPool) != 0) revert")],
         forge(PCF, "test_pqzPool_mode2_onZetherKind_reverts", "v2"),
         "test_pqzPool_mode2_onZetherKind_reverts",
     ),
-    (
-        "cfg-custom-accepted-off-pqz",
-        [(IFT, "    if (ownMode == 1) revert", "    if (ownMode == 1 && !pqz) revert")],
-        forge(PCF, "test_ownField_custom_refusedBeforePoolRelease", "v2"),
-        "test_ownField_custom_refusedBeforePoolRelease",
-    ),
+    # cfg-custom-accepted-off-pqz withdrawn: a PQZ kind's CUSTOM is built since pqz-pool L2 T6 (PqzPoolInitLib._custom, its
+    # vectors in test/pqz/pool/PqzPoolCreate.t.sol), so no refusal is left to drop
     (
         "cfg-custom-accepted-off-zether",
-        [(IFT, "    if (ownMode == 1) revert", "    if (ownMode == 1 && pqz) revert")],
+        [(ZPL, "            if (address(set) == address(0)) revert IFactoryToken.ConfigFieldForOtherKind(4);\n", "")],
         forge(PCF, "test_ownField_custom_refusedBeforePoolRelease", "v2"),
         "test_ownField_custom_refusedBeforePoolRelease",
     ),
     (
         "cfg-mode-bound-dropped",
-        [(IFT, "    if (ownMode > 2) revert IFactoryToken.PoolConfigInvalid(1);\n", "")],
+        [(PIL, "        if (p.mode > 2) revert IFactoryToken.PoolConfigInvalid(1);\n", "")],
+        forge(PCF, "test_ownField_mode3_reverts", "v2"),
+        "test_ownField_mode3_reverts",
+    ),
+    (
+        "cfg-mode-bound-dropped-zether",
+        [(ZPL, "        if (z.mode > MODE_OFF) revert IFactoryToken.PoolConfigInvalid(1);\n", "")],
         forge(PCF, "test_ownField_mode3_reverts", "v2"),
         "test_ownField_mode3_reverts",
     ),

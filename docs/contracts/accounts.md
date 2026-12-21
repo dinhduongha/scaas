@@ -1550,9 +1550,9 @@ signer's PoP covers; the `R_REG` proof over the portable digest ([CTR-UA-0007](#
 every other kind, `slhdsa128s` and Zether included, reverts `UAPqzHolder`. **Change (owner 2026-11-15, MD-13 / F-1; BUILT on
 `3zh-mldsa`):** the debit bound below covers **every** holder kind: a single key counts its kind's cap `w` (`cfg >> 160`; gen 1's
 for a record gen 1 holds) and its signature's calldata (192 + the signature in words), `UAPqzHolder` where `w + w / 63 + margin
-+ PQZ_DEBIT_MIN_GAS + 16 × bytes > 2^24`, so a kind that can receive PQZ credits can spend them. Arithmetic at the cached
++ PQZ_DEBIT_MIN_GAS + PQZ_DEBIT_RETENTION_GAS + 16 × bytes > 2^24` (the retention term since the owner's ruling of 2026-12-19, [decision entry](../decisions/CTR-UA-0016.md#debit-retention): 935,000, measured on a chain copy), so a kind that can receive PQZ credits can spend them. Arithmetic at the cached
 `mldsa87` cap 8,850,000: 16.37 / 16.59 / 16.80 / 17.04 M at the four sets, so a cached `mldsa87` is a signing kind everywhere but
-a PQZ holder only at `n2048-kmax1024` and `n2304-kmax4096` (`UARegistryPqzBound.t.sol` `test_register_cachedHolders_thisSet`
+a PQZ holder only at `n2048-kmax1024` and `n2304-kmax4096`, and since the retention term (owner 2026-12-19) at `n2304-kmax4096` alone, 16,366,788 there (`UARegistryPqzBound.t.sol` `test_register_cachedHolders_thisSet`
 per set); on its precompile (cap 250,000) and the cached `mldsa65` / `mldsa44` it is one at every set. Measured with a cached
 `mldsa87` holder (`PqzRollSignedGas.t.sol` `PqzRollSignedGasSol87Test`, stand-ins at the worst accepting gas): a signed rollover
 of 1–16 entries costs 14.68–16.04 M by `mtxExecute`, under 2^24 but over the 0.75 · 2^24 that sizes `ROLL_MAX`, and 20.6–22.0 M

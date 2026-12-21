@@ -1,0 +1,30 @@
+pqz-pool L2 re-review R2-1, ruling 2 (controller 2026-12-19) and the owner's ruling of 2026-12-19 ("do not stop, change it
+yourself"): the 63/64 question tested on a chain. UNAUDITED.
+
+Chain: a Nethermind copy of the SCaaS testnet image, scaas/nethermind-pqz:2.2.0-pooll2-n2304-kmax4096 (pqz-core/nethermind/
+chain/copy.sh, genesis0 then copygen.py, as ragequitfit.sh's `copy` prepares it), project pqzgap; taken down after the runs.
+Method: forge builds the entry's state (the probes in 2026-12-20-pqz-pool-l2-chain-gap/), dumps it with the calldata, and
+gap.py replays the call with eth_simulateV1 and state overrides, offered 60,000,000 gas (2^24 regular, the rest state) unless
+said; the verifier's or holder's cost is a burner's balance, set per call; a bisection finds the largest cost that runs.
+For the holder debit the PQZ and ML-DSA precompiles are moved aside (movePrecompileToAddress) for the forge stand-ins.
+
+Verifier bound (CTR-PQZ-0028 line 1, REST 9,699,000 then; W admitted = the largest W with W + W/63 <= 2^24 - 5,000 - REST - 16 A):
+entry, signature                    | W admitted | largest W that runs | REST it needs (2^24 - 5,000 - W - W/63) | forge standard | gap
+step A kind 12, 1,024 B native      | 6,943,545  | 6,629,582           | 10,037,403                               | 9,710,717      | 326,686
+step A kind 12, 16,000 B native     | 6,707,673  | 6,360,989           | 10,310,259                               | 9,987,471      | 322,788
+public withdraw kind 12, 1,024 B    | 6,943,545  | 6,715,039           | 9,950,589                                | 9,643,019      | 307,570
+controls: step A runs at W 6,629,582 and runs out of gas at 6,629,583 (revert, no data); at the admitted 6,943,545 it does not run.
+the gas the verdict call receives at W 1,000,000: 11,592,817 offered 60,000,000 and offered 2^24 alike (state gas is not passed on).
+offered 2^24 in all: step A runs to W 2,426,766 only (its state gas then comes out of the regular budget).
+the link: the replay was refused UANotRegistered (the dump misses a record), not measured.
+-> set.toml verifier_retention_gas = 327,000 (326,686 rounded up), every set. New REST at n2304-kmax4096 10,078,000 admits at
+   most W 6,564,482 with a 1,024 B signature (21 A), under the 6,629,582 that runs (6,254,900 under 6,360,989 at 16,000 B).
+
+Holder debit bound (CTR-UA-0016 line 1, the bound's own debit form: burn 1, LOG, relayed by uaExecute with an mldsa65 fee UA;
+the holder a single mldsa65 key whose kind cap is the registrable edge 10,195,070 at PQZ_DEBIT_MIN_GAS 6,359,000, A 3,520):
+forge: regular 6,358,793 + state 21,037,500 at the holder's 151,718; chain gasUsed 27,390,493.
+largest holder cost that runs: 9,274,850 (burner 9,271,950); 9,274,851 runs out of gas; at the registrable 10,195,070 the
+holder's check is starved (AuthRejected).
+gap in the debit term: 2^24 - 5,000 - 6,359,000 - 16 * 3,520 - (9,274,850 + 147,219) = 934,827.
+-> set.toml debit_retention_gas = 935,000 (rounded up), every set, line 1 only. New registrable edge at n2304-kmax4096, one
+   mldsa65 signature: 9,274,679, under the 9,274,850 that runs.

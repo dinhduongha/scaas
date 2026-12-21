@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+pragma solidity ^0.8.24;
+
+import {console2, Vm} from "forge-std/Test.sol";
+import {UARegistry} from "../../src/ua/UARegistry.sol";
+import {UAKinds} from "../../src/ua/UAKinds.sol";
+import {MldsaVerifier} from "../../src/ua/MlDsa.sol";
+import {PqUA} from "../../src/ua/PqUA.sol";
+import {PqzSet} from "../../src/pqz/PqzSet.sol";
+import {SlhStandIn, PQZ_UID, PQZL_ID} from "../pqz/helpers/PqzRegistryBase.sol";
+import {RowBurner} from "../pqz/PqzStateGas.t.sol";
+import {PqzProofStoreGasTest} from "./PqzProofStoreGas.t.sol";
+
+/// TEMPORARY probe, never committed: the PQZ_DEBIT_MIN_GAS form (burn 1, LOG, uaExecute) by an `mldsa65` holder whose
+/// verification costs its burner's balance, the kind's cap at the debit bound's registrable edge; state for a chain replay.
+contract PqzDebitGap is PqzProofStoreGasTest {
+    uint64 internal capMl;
+
+    function _registryStack() internal override {
+        vm.chainId(22779);
+        vm.roll(vm.envUint("GAP_BLOCK"));
+        vm.warp(vm.envUint("GAP_TIME"));
+        uint256 a = 192 + 3_328; // the bound's calldata bytes for one `mldsa65` signature (`_slotBytes`)
+        uint256 room = (1 << 24) - 5_000 - PqzSet.PQZ_DEBIT_MIN_GAS - 16 * a;
+        uint256 w = room * 63 / 64 + 63;
+        while (w + w / 63 > room) --w;
+        capMl = uint64(w);
+        console2.log("DEBIT registrable w (the kind's cap here)", w);
+        (bytes memory valid, bytes memory invalid) = _mockMlDsa();
+        mlv = new MldsaVerifier(UAKinds.MLDSA65, ML65, valid, invalid, PqUA.probeGas(UAKinds.MLDSA65, 200_000));
+        pqv = _newPqzVerifier(PQZL_ID);
+        UARegistry.KindConfig[] memory k = new UARegistry.KindConfig[](4);
+        k[0] = UARegistry.KindConfig(UAKinds.MLDSA65, address(mlv), capMl, false, 0);
+        k[1] = UARegistry.KindConfig(UAKinds.PQZ_MLWE, address(pqv), CAP_PQZ, false, 0);
+        k[2] = UARegistry.KindConfig(UAKinds.SLHDSA128S, address(new SlhStandIn(790_000)), 1_400_000, false, 0);
+        k[3] = UARegistry.KindConfig(UAKinds.FNDSA512, address(new SlhStandIn(2_300_000)), 2_500_000, false, 0);
+        reg = new UARegistry(PQZ_UID, address(0), false, 12_000_000, 1 << 24, address(0), true, k);
+    }
+
+    mapping(address => bool) internal seenA;
+    mapping(address => mapping(bytes32 => bool)) internal seenS;
+    address[] internal accts;
+    mapping(address => bytes32[]) internal slotsOf;
+    mapping(address => mapping(bytes32 => bytes32)) internal pre;
+
+    /// The pre-state the call reads, as `{"accounts": {addr: {code, balance, nonce, storage}}}` (the state diff's first values).
+    function _preState(bytes memory data, string memory f) internal {
+        uint256 s0 = vm.snapshotState();
+        vm.startStateDiffRecording();
+        vm.prank(RELAYER);
+        (bool ok,) = address(tok).call(data);
+        Vm.AccountAccess[] memory aa = vm.stopAndReturnStateDiff();
+        vm.revertToState(s0);
+        require(ok, "the call");
+        _add(RELAYER);
+        _add(address(tok));
+        for (uint256 i; i < aa.length; ++i) {
+            _add(aa[i].account);
+            _add(aa[i].accessor);
+            for (uint256 j; j < aa[i].storageAccesses.length; ++j) {
+                Vm.StorageAccess memory x = aa[i].storageAccesses[j];
+                _add(x.account);
+                if (!seenS[x.account][x.slot]) {
+                    seenS[x.account][x.slot] = true;
+                    slotsOf[x.account].push(x.slot);
+                    pre[x.account][x.slot] = x.previousValue;
+                }
+            }
+        }
+        string memory out = "{\"accounts\":{";
+        for (uint256 i; i < accts.length; ++i) {
+            address a = accts[i];
+            string memory st = "{";
+            for (uint256 j; j < slotsOf[a].length; ++j) {
+                bytes32 k = slotsOf[a][j];
+                st = string.concat(st, j == 0 ? "" : ",", "\"", vm.toString(k), "\":\"", vm.toString(pre[a][k]), "\"");
+            }
+            out = string.concat(
+                out, i == 0 ? "" : ",", "\"", vm.toString(a), "\":{\"code\":\"", vm.toString(a.code), "\",\"balance\":\"",
+                vm.toString(bytes32(a.balance)), "\",\"nonce\":", vm.toString(vm.getNonce(a)), ",\"storage\":", st, "}}"
+            );
+        }
+        vm.writeFile(f, string.concat(out, "}}"));
+        console2.log("DEBIT pre-state accounts", accts.length);
+    }
+
+    function _add(address a) internal {
+        if (a == address(0) || seenA[a] || uint160(a) < 0x100 && a != address(0)) return;
+        if (a == address(vm) || a == CONSOLE) return;
+        seenA[a] = true;
+        accts.push(a);
+    }
+
+    function test_dumpDebit() public {
+        gj = vm.readFile(string.concat(vm.projectRoot(), "/test/vectors/pqz-gas/", PqzSet.NAME, ".json"));
+        (viaUA, path) = (true, "uaExecute");
+        bytes memory data = _burnP(1, address(0xD00D), _pf("pqzl", "BURN"));
+        _setMode(address(tok), 1); // LOG
+        uint256 row = vm.parseJsonUint(gj, ".pqzl['BURN'].row");
+        vm.clearMockedCalls();
+        vm.etch(PQZ, address(new RowBurner(row)).code);
+        vm.etch(ML65, address(new HolderBurner(151_718 - 2_900)).code);
+        data = _envelopeVia(true, data, 7);
+        // the forge reference: the full relayed regular gas at a holder cost of 151,718 (the measured form)
+        vm.deal(ML65, 151_718 - 2_900);
+        uint256 s0 = vm.snapshotState();
+        vm.prank(RELAYER);
+        uint256 g = _gasTo(address(tok), data);
+        console2.log("DEBIT forge: regular, state at holder 151,718", g, lastState);
+        vm.revertToState(s0);
+        string memory d = "./cache/test-fixtures/";
+        _preState(data, string.concat(d, "gap-debit-state.json"));
+        vm.writeFileBinary(string.concat(d, "gap-debit-cd.bin"), data);
+        vm.writeFile(
+            string.concat(d, "gap-debit-env.json"),
+            string.concat(
+                '{"t":"', vm.toString(address(tok)), '","from":"', vm.toString(RELAYER), '","reg":"', vm.toString(ML65),
+                '","time":', vm.toString(block.timestamp), ',"block":', vm.toString(block.number), ',"rest":',
+                vm.toString(PqzSet.PQZ_DEBIT_MIN_GAS), ',"room":', vm.toString(uint256(capMl) + uint256(capMl) / 63), ',"cap":',
+                vm.toString(uint256(capMl)), "}"
+            )
+        );
+    }
+}
+
+/// ML-DSA-65 stand-in: the holder's key (filler `4 ‖ 0…`, the burn's debited account) burns this account's balance, any other key `B`.
+contract HolderBurner {
+    uint256 internal immutable B;
+
+    constructor(uint256 b) {
+        B = b;
+    }
+
+    fallback(bytes calldata d) external returns (bytes memory) {
+        uint256 b = uint8(d[0]) == 4 ? address(this).balance : B;
+        uint256 g0 = gasleft();
+        while (g0 - gasleft() < b) {}
+        return abi.encode(uint256(1));
+    }
+}

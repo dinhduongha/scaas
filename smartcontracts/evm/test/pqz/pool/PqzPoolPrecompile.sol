@@ -271,6 +271,24 @@ abstract contract PqzPoolPrecompileKit {
         );
     }
 
+    /// keccak256(op ‖ be4(stmtLen) ‖ id) of every row `_priceStandIn` loaded: the test's own copy, so a check that a proof
+    /// call hit its row reads no stand-in code (the stand-in's burn is pinned to the gas; the Fable review's D-2)
+    mapping(bytes32 => bool) internal scheduled;
+
+    /// Whether proof-op input `input` (op ‖ be4(stmtLen) ‖ statement ‖ proof, the id at statement offset 32) has a row of
+    /// the loaded schedule. The stand-in charges a miss the schedule's smallest price and answers its accept set; the
+    /// plugin answers the zero word.
+    function _scheduled(bytes memory input) internal view returns (bool) {
+        if (input.length < 69) return false;
+        bytes4 len;
+        bytes32 id;
+        assembly ("memory-safe") {
+            len := mload(add(input, 33))
+            id := mload(add(input, 69))
+        }
+        return scheduled[keccak256(abi.encodePacked(uint8(input[0]), len, id))];
+    }
+
     /// The rows of schedule `sch` of `j` whose op is below `below`, op 7 left out.
     function _rows(PqzPoolPrecompile s, string memory j, string memory sch, uint8 below) internal {
         for (uint256 i;; ++i) {
@@ -278,12 +296,10 @@ abstract contract PqzPoolPrecompileKit {
             if (!VM.keyExistsJson(j, r)) break;
             uint8 op = uint8(VM.parseJsonUint(j, string.concat(r, ".op")));
             if (op == 7 || op >= below) continue;
-            s.setRow(
-                op,
-                VM.parseJsonBytes32(j, string.concat(r, ".id")),
-                uint32(VM.parseJsonUint(j, string.concat(r, ".stmtLen"))),
-                VM.parseJsonUint(j, string.concat(r, ".gas"))
-            );
+            bytes32 id = VM.parseJsonBytes32(j, string.concat(r, ".id"));
+            uint32 len = uint32(VM.parseJsonUint(j, string.concat(r, ".stmtLen")));
+            s.setRow(op, id, len, VM.parseJsonUint(j, string.concat(r, ".gas")));
+            scheduled[keccak256(abi.encodePacked(op, len, id))] = true;
         }
     }
 

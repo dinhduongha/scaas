@@ -22,3 +22,25 @@ mldsa-on-key-after-kind5 | killed | python3 -I smartcontracts/evm/script/onchain
 # 27 mutants at commit fc6b7ef0c (name | outcome | test)
 closure-omits-hash-lib | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/LinkClosure.t.sol --match-test test_closure_poolRelease_kinds_4_5_12_13
 1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# 27 mutants at commit e0a3cd765 (name | outcome | test)
+deploy-sink-unchecked | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolRelease.t.sol --match-test test_deployHelper_refusesWrongPointer
+deploy-publish-before-schedule | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolRelease.t.sol --match-test test_publishOrder_refusedBeforeSchedule
+deploy-publish-no-precompile-pointer-only | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolRelease.t.sol --match-test test_publishOrder_envVerifierNoPrecompile_refused
+deploy-precompile-unread-read-as-absent | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolRelease.t.sol --match-test test_publishOrder_precompileUnread_refused
+deploy-guard-approval-only | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolRelease.t.sol --match-test test_publishOrder_everyPath
+deploy-precompile-asked-everywhere | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolRelease.t.sol --match-test test_publishOrder_envNoVerifier_pointerOnly
+deploy-kind5-key-unchecked | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolRelease.t.sol --match-test test_publishOrder_kind5_needsProvenKey
+deploy-kind5-key-own-list-only | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolRelease.t.sol --match-test test_publishOrder_kind5_keyOnTheLine
+guard-entered-without-pool | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolRelease.t.sol --match-test test_publishOrder_noPoolSet_published
+harness-env-accepts-verifier | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolRelease.t.sol --match-test test_harnessEnv_shape
+closure-omits-hash-lib | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/v2 FOUNDRY_OUT=out/t-v2 FOUNDRY_CACHE_PATH=cache/t-v2 "$CAPPED" forge test --match-path test/v2/LinkClosure.t.sol --match-test test_closure_poolRelease_kinds_4_5_12_13
+e2e-kind5-before-registration | killed | python3 -I smartcontracts/evm/script/pqz/test_e2e_linked.py
+harness-env-unchecked | killed | python3 -I smartcontracts/evm/script/test_publishers.py
+publisher-off-the-list | killed | python3 -I smartcontracts/evm/script/test_publishers.py
+harness-helper-imported-only | killed | python3 -I smartcontracts/evm/script/test_publishers.py
+publisher-rust-off-the-list | killed | python3 -I smartcontracts/evm/script/test_publishers.py
+mldsa-on-kind5-asked-first | killed | python3 -I smartcontracts/evm/script/onchain/test_mldsa_on.py
+mldsa-on-key-after-kind5 | killed | python3 -I smartcontracts/evm/script/onchain/test_mldsa_on.py
+18 mutants, 18 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# local rerun after the CI sweep 50658959466 (baseline red on CI: a build input missing, now the runner's PREPARE)

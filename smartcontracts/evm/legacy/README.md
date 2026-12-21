@@ -468,3 +468,8 @@ Hedera children, `OpenFactoryV2`) and the old `ZetherToken` with `ZetherMetaTx`,
   candidate list and F-6 cap check, which FP-9's sender replaced (Task U4, `u4/` at `4fa8963d5`); the matrix's
   resolution by position and the standalone e2e's fixed ML-DSA addresses (Task U5, FP-11 / FP-13, `u5/` at `106997255`). Not
   built.
+- `pools-unbuilt/`: `IFactoryToken.sol` as it stood at `4cff78657`, the last commit carrying the free function
+  `requirePoolsUnbuilt` (PQP-0001 / ZAP-0001 on a release that carries both pool fields and builds neither pool). It has
+  had no caller since both pools were built (zether-pool L2 T14 `bacf66124`, pqz-pool L2 T6 `0f68ffadd`): each token's
+  init now checks its pool field itself (`PqzStateLib.init`, `ZetherPoolLib.init`, `PqzPoolInitLib.resolve`). Removed from
+  `src/` on the owner's word (backup, not delete); the removal leaves every contract's bytecode unchanged. Not built.

@@ -79,7 +79,7 @@ contract PqzPoolDepositHiddenTest is PqzPoolStep1Base {
     /// auditor off, `R_TX` with `v_a`, and an `OFFCHAIN` token, whose direct-call binding the view folds itself), its word
     /// 6 `POOL_SINK`, its `pk_t` the sink key, its word 19 the fold of the row's `m₁`.
     function test_poolDepositHiddenStatement_rows() public {
-        if (!_set()) return; // the rows' fixture tokens are those of n2304-kmax4096 (the other sets' rows: CI)
+        vm.skip(!_set()); // the rows' fixture tokens are those of n2304-kmax4096 (the other sets' rows: CI)
         V[3] memory vs = [_u0(), _u1(), _off()];
         for (uint256 k; k < 3; ++k) {
             address t = _make(vs[k]);

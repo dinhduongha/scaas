@@ -13,16 +13,20 @@ image n2048   | 051ab596b        | 0 | scaas/nethermind-pqz:2.2.0-pooll2-n2048-k
 self-test     | f02871a54        | 0 | ragequitfit.py ok; ragequitfit_chain.py ok (each PQ kind's, p256's and bls12381-minsig's signature by clientkeys' own verify); e2e.py --self-test 0 failures
 mutants       | f02871a54        | 0 | 28 mutants, 28 killed, 0 survived (below)
 mutants       | e4166171a        | 0 | 56 mutants, 56 killed, 0 survived (the re-review's rows R1-2 to R1-7, R1-9, R1-11, R1-12 added)
+mutants       | 10791ad0c        | 0 | 106 mutants, 106 killed: the whole list 103 of 106, the three survivors (fit-unknown-split-ok, fit-over-cap-at-max-ok, chain-deploy-incomplete-ok) killed by their new cases (re-review R2-4 to R2-9)
+mutants       | re-review R2-11 | 0 | 4 mutants, 4 killed, 0 survived (the artifact directory through every driver; the face check)
+mutants       | f5439ff3b       | 0 | 3 mutants, 3 killed, 0 survived (re-review R2-10: the other entries' work, entry-*)
 self-test     | e4166171a        | 0 | ragequitfit.py, ragequitfit_chain.py, test_pool_e2e.py, test_pq_verifiers.py, pqzpool.py self-test ok
 provers       | 906836b08        | 0 | pqz-pool-vectors and pqz_prove built at n2304-kmax4096 and n2048-kmax1024
 stage offline | 906836b08        | 0 | RAGEQUIT-PUB@public (A0C0L0U0 mds; OFFCHAIN A0C1L0U1 mds) and RAGEQUIT-HID@public (A0C0L0U0 mds, A0C1L0U1 p2) at denomination 78187493530 prove and fill; at 1000000 refused by name
 
 ## the rows (ragequitfit.py rows --set <set>; read from pool-ceilings.json, priced by the record's schedule)
 set            | rows | single-key | msig | hidden unfit
-n2048-kmax1024 | 108  | 96         | 12   | 20: mldsa87 on the cache and the msig at w 9,091,586 (every hidden shape), mldsa65 on the cache and fndsa1024 (A0C0L0U1 mds, A0C1L0U1 mds)
-n2304-kmax4096 | 108  | 96         | 12   | 26 (28 until 2026-12-18: that count held the two public overFigure rows below): mldsa65 and mldsa87 on the cache (every hidden shape), fndsa1024 (A0C0L0U0 p2, A0C1L0U0 p2), the msig at w 10,195,070 (every hidden shape)
-The public msig rows at n2304-kmax4096 p2 are overFigure (figure 2,538,058 / 2,573,078 under op 12's 2,627,000): the
-band the owner accepted (over the 7825-margin figure, under 2^24); they are expected to land.
+n2048-kmax1024 | 108  | 96         | 12   | 20: mldsa87 on the cache and the msig at w 9,091,586 (every hidden shape), mldsa65 on the cache and fndsa1024 (A0C0L0U1 mds, A0C1L0U1 mds); 28 since R2-7
+n2304-kmax4096 | 108  | 96         | 12   | 34 (26 until R2-7, below): mldsa65 and mldsa87 on the cache, fndsa1024 and the msig at w 10,195,070 (every hidden shape), mldsa44 on the cache (A0C0L0U0 p2, A0C1L0U0 p2)
+The four public msig rows at n2304-kmax4096 are overFigure (figure 2,039,431 twice under op 12's 2,439,000, 2,053,058 and
+2,088,078 under 2,627,000): over the 7825-margin figure and under 2^24. They are expected to land. The owner accepted the
+band of w from 10,119,901; it starts at 9,621,129 now.
 
 ## mutants (POOL_TASK=30 and controller call 28's erin rule; runs/2026-12-13-pqz-pool-l2-ragequit-fit-mutants.py)
 At f02871a54: 28 mutants, 28 killed, 0 survived. (At 906836b08 fit-auth-any-ua survived: the test's trace held the depositor's
@@ -119,11 +123,316 @@ report         | one state file of each configuration and every row passed; `rag
 resume         | every row that did not pass runs again, controls first, on the chain id, genesis, registry and factory code of
                  the deploy line; a state file without them (written before 2026-12-19) is refused (R1-7)
 
-## to fix before the chain run
+## the artifact directory (fixed)
 script/pq_verifiers.py resets e2e.py's artifact directory to `out` when e2e.run imports it, so this driver would deploy the
 default set's default-profile contracts after that line, EVM_OUT ignored: wrong at n2048-kmax1024. Found 2026-12-19 in the
-pqoff run (runs/2026-12-09-pqz-pool-l2-onchain-local.txt); the self-test does not see it. Not fixed here.
+pqoff run (runs/2026-12-09-pqz-pool-l2-onchain-local.txt); the self-test does not see it. Fixed by L2 review G-6
+(8292c8bc7: the directory is set only when pq_verifiers.py runs as a script). Re-review R2-11 adds the check through every
+driver: script/pqz/test_e2e_linked.py imports pq, pqzpool, ragequitfit_chain, pool_e2e and mldsa_on, then pq_verifiers and
+its run() as e2e.run does, and requires e2e.py's directory to be EVM_OUT; the release face of kind 5 (via-IR) is accepted
+at a deployed address and the default profile's face refused (RELEASE_CODE_MISMATCH). Red on the old line (`AssertionError:
+out` through pq); mutants artifacts-reset-on-import, artifacts-reset-in-run, face-unpinned and face-any-length killed.
 
 ## refusals of the script, by hand (nothing started)
 run n2560-kmax16384 -> FIT_SET_REFUSED rc 2 | run ... hard -> FIT_CONFIG_REFUSED rc 2 | report without a state ->
 FIT_STATE_MISSING rc 1 | run with a prover older than its sources -> FIT_BUILD POOL_VECTORS_STALE rc 1
+
+## the ragequit's work, measured (re-review R2-7, 2026-12-19)
+Source: run 2 of 2026-12-19 at n2304-kmax4096 (soft and precompile whole, offchain 67 of 72 rows; its state files are
+git-ignored) and the forge pins of test/vectors/pqz-pool-gas. A row's own work = its standard gas - 15,000 - 16 a calldata
+byte - op 12's price and length charge - the registry's authorization frame - H_6(label) - the codec, + 3 a byte up to the
+maximum proof length. The standard gas of a row over its calldata floor is the receipt's gasUsed less the state gas (hidden
+21,655,620 / 21,808,620, public 783,360); the 40 rows at their floor hold no such figure.
+payout, v legs | mds       | p2        | the record | before
+hidden, 1      |   948,574 |   957,099 |   960,000  | 200,000
+hidden, 2      | 1,135,784 | 1,143,413 | 1,145,000  | 200,000
+public, 0      |   575,572 |   581,135 |   585,000  | 100,000
+registry's frame less its verifier | fndsa512 16,505, fndsa1024 17,031, mldsa44 19,483, mldsa65 20,274, mldsa87 21,177 | 22,000 | 0
+
+The 737,306 of soft/HID-A0C0L0U0-p2/fndsa1024 (own work 937,306 against 200,000) by component, from the frames of the forge
+row RAGEQUIT-HID A0C1L0U1 p2 (test_gas_k4_precompile_p2_all_A0C1L0U1 -vvvv; 224,004 B of calldata, regular 7,767,526):
+  the clone: the calldata copied and forwarded                     140,793
+  the face: copied and forwarded again                             142,742
+  the body: the proof's digest, op 12's input, memory              456,166
+  the form's and the parties' checks                                82,817
+  the authorization less the registry's frame                        5,814
+  the statement, the codec in it (H_6(label) 98,264 in it)         461,724
+  the exit: nullifier, credit, the payout blob's regular gas       173,674
+  sum                                                            1,463,730
+  less 6,233 zero bytes of calldata, counted at 16 and paid 4      -74,796
+  the record before R2-7 (200,000, H_6 106,744, codec 195,772)    -502,516
+  not in the record before R2-7                                    886,418
+The PRECOMPILE rows of that shape on the chain read 914,777 to 924,201: 28,000 to 38,000 more than the forge row, not attributed (no
+per-frame trace of a landed row was kept). A0C0L0U0 has no auditor copy: 737,306 instead, the 190,000 between them being the
+copy's statement words, the auditor's key and its encoding; the forge suite pins no such row, so this split is not measured.
+
+expected outcomes that change at n2304-kmax4096 (fit -> unfit, all soft, hidden): fndsa1024 A0C0L0U0 mds, A0C1L0U0 mds,
+A0C0L0U1 mds, A0C1L0U1 mds, A0C0L0U1 p2, A0C1L0U1 p2; mldsa44 on the cache A0C0L0U0 p2 (figure 6,563,514) and A0C1L0U0 p2
+(6,598,534), both under op 12's 6,605,000. Run 2 landed all eight: each reads LANDED_WITHIN_BOUND.
+left under 2^24 at the kind's whole cap: the record's least is 426,058 (the public msig, A0C0L0U0 p2), of a single key
+1,042,917 (mldsa44 hidden A0C0L0U1 mds); measured at w 10,139,611, 473,140. No fit row has less than 100,000.
+
+## one validator (re-review R2-4, R2-5; ragequitfit.py judge)
+A row keeps its evidence as the node gave it: the receipt's and the block's gas, the calldata's bytes and standard gas, the
+top frame's, the authorization's and the verifiers' gas, the nullifier's record, each answer with the gas it was offered. The verdict is
+computed from it for a new result, a resumed one and the report; a verdict in the file is never read. A landing is also
+held to the record: a check over the kind's cap, or a whole-cap total over the record's own, fails by name.
+standard | the receipt's gasUsed = max(standard + state, floor), the block's = max(standard, state, floor): over the floor
+         | the two sides are exact and the trace names the standard one (within 50,000); at the floor it is the trace's
+fixture  | run 2's 199 rows through the new code, read only, by an adapter (the old lines hold the receipt's and the block's
+         | gas, not the trace's top frame): 165 LANDED, 10 LANDED_WITHIN_BOUND, 24 REFUSED_CAP, none refused
+replaces | above, "evidence", "LANDED_WITHIN_BOUND" and "resume": the split's unknown side is now refused, the unused cap adds
+         | nothing under the calldata floor (standard 14,000,000, floor 14,543,768 and 1,500,000 unused is 15,500,000:
+         | ACCEPTED_UNDER_BOUND), and the limit is taken less the record's own rounding (SLACK 45,000; the record stands 13,834 to
+         | 43,978 over run 2's hidden soft rows; mldsa44 A0C1L0U0 p2 measures 21,791 under the limit at its whole cap)
+
+## a saved state is one run's (re-review R2-6)
+holds    | chain id, block 0, registry and factory with their code hashes, set, the release's closure (each contract's address
+         | and code hash), configuration (or pool_e2e.py's group), planned rows; then the last transaction mined with its block
+refused  | RUN_STATE, at the first field that differs or is missing, a second deploy line, a row before the deploy, a line cut
+         | off, a last transaction the chain does not hold (a restored copy). A state written before this is refused: run 2's
+         | files feed no later run
+
+## Final chain run, 2026-12-20 (Step 4, tree 85df94d72, the final reviewed tree). UNAUDITED.
+copies   | pqz-core/nethermind/chain/copy.sh through ragequitfit.sh (project pqzfit, subnet 10.76.25, RPC port 18551), fresh
+         | FIT_DIR; soft and precompile on one copy of scaas/nethermind-pqz:2.2.0-pooll2-n2304-kmax4096 (image id
+         | sha256:9c95515d897f9ddc239ff737c50d1e458c5fc78827a74d6d60961d8625c6cc8d, label scaas.pqz.ffi.sha256
+         | 02e56b283da7c7ac7c16ffb75e51b99f2c4e943a3a9714c71a4eda19d97c7c58), engine `ragequitfit.py engine` (the base rows,
+         | 2026-12-13-t13-pool-n2304-kmax4096-engine-pqz.json's pool rows, Falcon's prices); offchain on nethermind/nethermind:2.2.0
+         | (sha256:bb26a86176f3be2336f7a7f13e8c29864c1d89a9697511b1e6c5a176d2295bd3). Each copy down after its configurations;
+         | no container left.
+
+step                          | commit    | rc | counts
+ragequitfit.sh build          | 85df94d72 | 0  | release contracts and both provers current at n2304-kmax4096
+ragequitfit.sh run soft       | 85df94d72 | 0  | 72/72 as expected, 0 not run, 0 findings: LANDED 38, LANDED_WITHIN_BOUND 10, REFUSED_CAP 24
+ragequitfit.sh run precompile | 85df94d72 | 0  | 60/60 as expected, 0 not run, 0 findings: LANDED 60
+ragequitfit.sh run offchain   | 85df94d72 | 0  | 72/72 as expected, 0 not run, 0 findings: LANDED 72
+ragequitfit.sh report         | 85df94d72 | 0  | rows of pool-ceilings.json run at n2304-kmax4096: 108 of 108; 204 rows judged
+duration: 12:17 to 17:52 (5 h 35 min) for the three configurations.
+
+The re-review's F1-3 (the out-of-gas literal `OOG` of ragequitfit.py, typed, not recorded): every one of the 24 REFUSED_CAP
+rows was refused as UAVerifyGas() (0xedd8d6f8) by eth_call and by eth_estimateGas; no cap-refused row answered with the
+node's out-of-gas object, so the run did not exercise `node_oog`. The node's own answer, read on the same copy during the
+run by an eth_call of init code that loops (0x5b600056) offered 100,000 gas and offered 2^24 + 24,000,000:
+  {"jsonrpc":"2.0","error":{"code":-32000,"message":"out of gas"},"id":1}
+Its error object equals OOG exactly (code -32000, message "out of gas", no data member): the literal stands, unedited.
+
+The ten LANDED_WITHIN_BOUND rows (all soft, hidden) are the eight fit -> unfit rows of R2-7 listed above (fndsa1024 in six
+shapes, mldsa44 A0C0L0U0 p2 and A0C1L0U0 p2) and R1-12's two (fndsa1024 A0C0L0U0 p2 and A0C1L0U0 p2), as run 2 read them; the
+24 Falcon-on-precompile rows are new rows (no bound in the record), measured below. No finding.
+
+### the record's table (ragequitfit.sh report n2304-kmax4096)
+config | set | kind | shape | payout | expected | chain's answer | standard | state | floor | authorization | partial overhead | bound | figure | gap | at the maximum length
+soft | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C0L0U0 mds | hidden | fit | LANDED | 15,116,805 | 21,655,620 | 14,240,664 | 4,129,565 | 15,658 | 4,250,000 | 6,549,887 | 59,740 | 15,176,545
+soft | n2304-kmax4096 | fndsa512 | RAGEQUIT-HID A0C0L0U0 mds | hidden | fit | LANDED | 13,323,053 | 21,655,620 | 14,168,984 | 2,355,072 | 16,505 | 2,500,000 | 8,328,047 | 49,440 | 14,365,592
+soft | n2304-kmax4096 | fndsa1024 | RAGEQUIT-HID A0C0L0U0 mds | hidden | unfit | LANDED_WITHIN_BOUND | 15,795,746 | 21,655,620 | 14,214,040 | 4,814,602 | 17,031 | 5,250,000 | 5,568,319 | 47,895 | 15,843,641
+soft | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C0L0U0 mds | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 5,950,000 | 4,835,551 | - | -
+soft | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C0L0U0 mds | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 8,850,000 | 1,914,559 | - | -
+soft | n2304-kmax4096 | msig | RAGEQUIT-HID A0C0L0U0 mds | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 9,274,679 | 1,532,872 | - | -
+soft | n2304-kmax4096 | fndsa512 | RAGEQUIT-HID A0C0L0U0 p2 | hidden | fit | LANDED | 13,731,993 | 21,655,620 | 14,322,584 | 2,283,288 | 16,505 | 2,500,000 | 8,341,674 | 45,835 | 14,504,856
+soft | n2304-kmax4096 | fndsa1024 | RAGEQUIT-HID A0C0L0U0 p2 | hidden | unfit | LANDED_WITHIN_BOUND | 16,274,572 | 21,655,620 | 14,367,640 | 4,812,424 | 17,031 | 5,250,000 | 5,581,946 | 44,290 | 16,318,862
+soft | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C0L0U0 p2 | hidden | unfit | LANDED_WITHIN_BOUND | 15,610,645 | 21,655,620 | 14,443,416 | 4,127,487 | 15,658 | 4,250,000 | 6,563,514 | 43,775 | 15,654,420
+soft | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C0L0U0 p2 | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 5,950,000 | 4,849,178 | - | -
+soft | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C0L0U0 p2 | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 8,850,000 | 1,928,186 | - | -
+soft | n2304-kmax4096 | msig | RAGEQUIT-HID A0C0L0U0 p2 | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 9,274,679 | 1,546,499 | - | -
+soft | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C0L0U1 mds | hidden | fit | LANDED | 15,520,120 | 21,808,620 | 14,279,576 | 4,133,879 | 15,658 | 4,250,000 | 6,351,917 | 51,500 | 15,571,620
+soft | n2304-kmax4096 | fndsa512 | RAGEQUIT-HID A0C0L0U1 mds | hidden | fit | LANDED | 13,630,727 | 21,808,620 | 14,130,072 | 2,287,754 | 16,505 | 2,500,000 | 8,130,077 | 60,770 | 14,371,736
+soft | n2304-kmax4096 | fndsa1024 | RAGEQUIT-HID A0C0L0U1 mds | hidden | unfit | LANDED_WITHIN_BOUND | 16,157,807 | 21,808,620 | 14,132,120 | 4,815,103 | 17,031 | 5,250,000 | 5,370,349 | 70,040 | 16,227,847
+soft | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C0L0U1 mds | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 5,950,000 | 4,637,581 | - | -
+soft | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C0L0U1 mds | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 8,850,000 | 1,716,589 | - | -
+soft | n2304-kmax4096 | msig | RAGEQUIT-HID A0C0L0U1 mds | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 9,274,679 | 1,334,902 | - | -
+soft | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C0L0U1 p2 | hidden | fit | LANDED | 15,294,402 | 21,808,620 | 14,388,120 | 4,127,545 | 15,658 | 4,250,000 | 6,365,544 | 59,225 | 15,353,627
+soft | n2304-kmax4096 | fndsa512 | RAGEQUIT-HID A0C0L0U1 p2 | hidden | fit | LANDED | 13,506,515 | 21,808,620 | 14,314,392 | 2,360,268 | 16,505 | 2,500,000 | 8,143,704 | 49,440 | 14,511,000
+soft | n2304-kmax4096 | fndsa1024 | RAGEQUIT-HID A0C0L0U1 p2 | hidden | unfit | LANDED_WITHIN_BOUND | 15,989,199 | 21,808,620 | 14,396,312 | 4,817,466 | 17,031 | 5,250,000 | 5,383,976 | 38,625 | 16,027,824
+soft | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C0L0U1 p2 | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 5,950,000 | 4,651,208 | - | -
+soft | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C0L0U1 p2 | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 8,850,000 | 1,730,216 | - | -
+soft | n2304-kmax4096 | msig | RAGEQUIT-HID A0C0L0U1 p2 | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 9,274,679 | 1,348,529 | - | -
+soft | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C1L0U0 mds | hidden | fit | LANDED | 15,136,932 | 21,655,620 | 14,293,912 | 4,133,308 | 15,658 | 4,250,000 | 6,549,887 | 46,350 | 15,183,282
+soft | n2304-kmax4096 | fndsa512 | RAGEQUIT-HID A0C1L0U0 mds | hidden | fit | LANDED | 13,269,874 | 21,655,620 | 14,218,136 | 2,286,956 | 16,505 | 2,500,000 | 8,328,047 | 37,080 | 14,365,592
+soft | n2304-kmax4096 | fndsa1024 | RAGEQUIT-HID A0C1L0U0 mds | hidden | unfit | LANDED_WITHIN_BOUND | 15,799,198 | 21,655,620 | 14,234,520 | 4,812,463 | 17,031 | 5,250,000 | 5,568,319 | 42,745 | 15,841,943
+soft | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C1L0U0 mds | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 5,950,000 | 4,835,551 | - | -
+soft | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C1L0U0 mds | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 8,850,000 | 1,914,559 | - | -
+soft | n2304-kmax4096 | msig | RAGEQUIT-HID A0C1L0U0 mds | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 9,274,679 | 1,532,872 | - | -
+soft | n2304-kmax4096 | fndsa512 | RAGEQUIT-HID A0C1L0U0 p2 | hidden | fit | LANDED | 13,749,089 | 21,655,620 | 14,158,744 | 2,350,765 | 16,505 | 2,500,000 | 8,376,694 | 52,015 | 14,365,592
+soft | n2304-kmax4096 | fndsa1024 | RAGEQUIT-HID A0C1L0U0 p2 | hidden | unfit | LANDED_WITHIN_BOUND | 16,232,801 | 21,655,620 | 14,203,800 | 4,821,951 | 17,031 | 5,250,000 | 5,616,966 | 50,470 | 16,283,271
+soft | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C1L0U0 p2 | hidden | unfit | LANDED_WITHIN_BOUND | 15,554,837 | 21,655,620 | 14,267,288 | 4,126,354 | 15,658 | 4,250,000 | 6,598,534 | 53,045 | 15,607,882
+soft | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C1L0U0 p2 | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 5,950,000 | 4,884,198 | - | -
+soft | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C1L0U0 p2 | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 8,850,000 | 1,963,206 | - | -
+soft | n2304-kmax4096 | msig | RAGEQUIT-HID A0C1L0U0 p2 | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 9,274,679 | 1,581,519 | - | -
+soft | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C1L0U1 mds | hidden | fit | LANDED | 15,515,388 | 21,808,620 | 14,291,864 | 4,125,332 | 15,658 | 4,250,000 | 6,351,917 | 48,410 | 15,563,798
+soft | n2304-kmax4096 | fndsa512 | RAGEQUIT-HID A0C1L0U1 mds | hidden | fit | LANDED | 13,702,770 | 21,808,620 | 14,140,312 | 2,356,150 | 16,505 | 2,500,000 | 8,130,077 | 58,195 | 14,371,736
+soft | n2304-kmax4096 | fndsa1024 | RAGEQUIT-HID A0C1L0U1 mds | hidden | unfit | LANDED_WITHIN_BOUND | 16,188,217 | 21,808,620 | 14,240,664 | 4,811,287 | 17,031 | 5,250,000 | 5,370,349 | 42,745 | 16,230,962
+soft | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C1L0U1 mds | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 5,950,000 | 4,637,581 | - | -
+soft | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C1L0U1 mds | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 8,850,000 | 1,716,589 | - | -
+soft | n2304-kmax4096 | msig | RAGEQUIT-HID A0C1L0U1 mds | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 9,274,679 | 1,334,902 | - | -
+soft | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C1L0U1 p2 | hidden | fit | LANDED | 15,280,213 | 21,808,620 | 14,334,872 | 4,129,405 | 15,658 | 4,250,000 | 6,400,564 | 37,595 | 15,317,808
+soft | n2304-kmax4096 | fndsa512 | RAGEQUIT-HID A0C1L0U1 p2 | hidden | fit | LANDED | 13,385,526 | 21,808,620 | 14,162,840 | 2,285,358 | 16,505 | 2,500,000 | 8,178,724 | 52,530 | 14,371,736
+soft | n2304-kmax4096 | fndsa1024 | RAGEQUIT-HID A0C1L0U1 p2 | hidden | unfit | LANDED_WITHIN_BOUND | 15,930,592 | 21,808,620 | 14,209,944 | 4,817,437 | 17,031 | 5,250,000 | 5,418,996 | 50,470 | 15,981,062
+soft | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C1L0U1 p2 | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 5,950,000 | 4,686,228 | - | -
+soft | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C1L0U1 p2 | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 8,850,000 | 1,765,236 | - | -
+soft | n2304-kmax4096 | msig | RAGEQUIT-HID A0C1L0U1 p2 | hidden | unfit | REFUSED_CAP (0xedd8d6f8; estimate: 0xedd8d6f8) | - | - | - | - | - | 9,274,679 | 1,383,549 | - | -
+soft | n2304-kmax4096 | fndsa1024 | RAGEQUIT-PUB A0C0L0U0 mds | public | fit | LANDED | 10,580,171 | 783,360 | 10,822,552 | 4,746,476 | 17,031 | 5,250,000 | 6,995,269 | 37,080 | 10,970,008
+soft | n2304-kmax4096 | fndsa512 | RAGEQUIT-PUB A0C0L0U0 mds | public | fit | LANDED | 8,095,564 | - | 10,740,632 | 2,285,758 | 16,505 | 2,500,000 | 9,754,997 | 47,895 | 10,931,096
+soft | n2304-kmax4096 | mldsa44 | RAGEQUIT-PUB A0C0L0U0 mds | public | fit | LANDED | 9,971,592 | - | 10,836,888 | 4,134,398 | 15,658 | 4,250,000 | 7,976,837 | 52,012 | 11,043,736
+soft | n2304-kmax4096 | mldsa65 | RAGEQUIT-PUB A0C0L0U0 mds | public | fit | LANDED | 11,697,215 | 783,360 | 10,951,576 | 5,828,017 | 18,385 | 5,950,000 | 6,262,501 | 37,595 | 11,734,810
+soft | n2304-kmax4096 | mldsa87 | RAGEQUIT-PUB A0C0L0U0 mds | public | fit | LANDED | 14,529,757 | 783,360 | 10,992,536 | 8,649,722 | 21,176 | 8,850,000 | 3,341,509 | 48,410 | 14,578,167
+soft | n2304-kmax4096 | msig | RAGEQUIT-PUB A0C0L0U0 mds | public | fit | LANDED | 13,592,100 | 783,360 | 10,961,816 | 7,724,388 | 151,526 | 9,274,679 | 2,959,822 | 43,260 | 13,635,360
+soft | n2304-kmax4096 | fndsa1024 | RAGEQUIT-PUB A0C0L0U0 p2 | public | fit | LANDED | 10,727,135 | 783,360 | 10,869,656 | 4,740,584 | 17,031 | 5,250,000 | 7,008,896 | 60,255 | 11,109,272
+soft | n2304-kmax4096 | fndsa512 | RAGEQUIT-PUB A0C0L0U0 p2 | public | fit | LANDED | 8,341,236 | - | 10,863,512 | 2,355,658 | 16,505 | 2,500,000 | 9,768,624 | 52,015 | 11,070,360
+soft | n2304-kmax4096 | mldsa44 | RAGEQUIT-PUB A0C0L0U0 p2 | public | fit | LANDED | 10,147,592 | - | 10,974,104 | 4,131,444 | 15,658 | 4,250,000 | 7,990,464 | 52,530 | 11,183,000
+soft | n2304-kmax4096 | mldsa65 | RAGEQUIT-PUB A0C0L0U0 p2 | public | fit | LANDED | 11,871,485 | 783,360 | 11,062,168 | 5,830,151 | 18,385 | 5,950,000 | 6,276,128 | 44,805 | 11,916,290
+soft | n2304-kmax4096 | mldsa87 | RAGEQUIT-PUB A0C0L0U0 p2 | public | fit | LANDED | 14,706,068 | 783,360 | 11,115,416 | 8,649,964 | 21,176 | 8,850,000 | 3,355,136 | 52,530 | 14,758,598
+soft | n2304-kmax4096 | msig | RAGEQUIT-PUB A0C0L0U0 p2 | public | fit | LANDED | 13,757,729 | 783,360 | 11,070,360 | 7,718,328 | 151,526 | 9,274,679 | 2,973,449 | 50,982 | 13,808,711
+soft | n2304-kmax4096 | fndsa1024 | RAGEQUIT-PUB A0C1L0U0 mds | public | fit | LANDED | 10,635,943 | 783,360 | 10,785,688 | 4,812,494 | 17,031 | 5,250,000 | 6,995,269 | 46,350 | 10,970,008
+soft | n2304-kmax4096 | fndsa512 | RAGEQUIT-PUB A0C1L0U0 mds | public | fit | LANDED | 8,091,216 | - | 10,716,056 | 2,288,234 | 16,505 | 2,500,000 | 9,754,997 | 54,075 | 10,931,096
+soft | n2304-kmax4096 | mldsa44 | RAGEQUIT-PUB A0C1L0U0 mds | public | fit | LANDED | 9,969,268 | - | 10,849,176 | 4,129,643 | 15,658 | 4,250,000 | 7,976,837 | 48,925 | 11,043,736
+soft | n2304-kmax4096 | mldsa65 | RAGEQUIT-PUB A0C1L0U0 mds | public | fit | LANDED | 11,682,662 | 783,360 | 10,906,520 | 5,826,436 | 18,385 | 5,950,000 | 6,262,501 | 48,925 | 11,731,587
+soft | n2304-kmax4096 | mldsa87 | RAGEQUIT-PUB A0C1L0U0 mds | public | fit | LANDED | 14,535,174 | 783,360 | 11,010,968 | 8,649,267 | 21,176 | 8,850,000 | 3,341,509 | 43,775 | 14,578,949
+soft | n2304-kmax4096 | msig | RAGEQUIT-PUB A0C1L0U0 mds | public | fit | LANDED | 13,598,689 | 783,360 | 10,937,240 | 7,737,893 | 151,526 | 9,274,679 | 2,959,822 | 49,437 | 13,648,126
+soft | n2304-kmax4096 | fndsa1024 | RAGEQUIT-PUB A0C1L0U0 p2 | public | fit | LANDED | 10,673,066 | 783,360 | 10,671,000 | 4,744,469 | 17,031 | 5,250,000 | 7,043,916 | 75,187 | 10,970,008
+soft | n2304-kmax4096 | fndsa512 | RAGEQUIT-PUB A0C1L0U0 p2 | public | fit | LANDED | 8,298,307 | - | 10,718,104 | 2,355,460 | 16,505 | 2,500,000 | 9,803,644 | 53,560 | 10,931,096
+soft | n2304-kmax4096 | mldsa44 | RAGEQUIT-PUB A0C1L0U0 p2 | public | fit | LANDED | 10,118,424 | 783,360 | 10,886,040 | 4,127,669 | 15,658 | 4,250,000 | 8,025,484 | 39,655 | 11,043,736
+soft | n2304-kmax4096 | mldsa65 | RAGEQUIT-PUB A0C1L0U0 p2 | public | fit | LANDED | 11,822,551 | 783,360 | 10,888,088 | 5,832,741 | 18,385 | 5,950,000 | 6,311,148 | 53,560 | 11,876,111
+soft | n2304-kmax4096 | mldsa87 | RAGEQUIT-PUB A0C1L0U0 p2 | public | fit | LANDED | 14,672,168 | 783,360 | 11,002,776 | 8,649,910 | 21,176 | 8,850,000 | 3,390,156 | 45,835 | 14,718,003
+soft | n2304-kmax4096 | msig | RAGEQUIT-PUB A0C1L0U0 p2 | public | fit | LANDED | 13,784,731 | 783,360 | 10,904,472 | 7,794,088 | 151,526 | 9,274,679 | 3,008,469 | 57,677 | 13,842,408
+precompile | n2304-kmax4096 | fndsa1024 (new row) | RAGEQUIT-HID A0C0L0U0 mds | hidden | fit | LANDED | 11,030,414 | 21,655,620 | 14,242,712 | 40,904 | 17,031 | - | - | 40,685 | 14,404,504
+precompile | n2304-kmax4096 | fndsa512 (new row) | RAGEQUIT-HID A0C0L0U0 mds | hidden | fit | LANDED | 11,009,465 | 21,655,620 | 14,187,416 | 36,174 | 16,505 | - | - | 44,805 | 14,365,592
+precompile | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C0L0U0 mds | hidden | fit | LANDED | 11,141,009 | 21,655,620 | 14,300,056 | 135,330 | 19,483 | 200,000 | 10,599,887 | 44,805 | 14,478,232
+precompile | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C0L0U0 mds | hidden | fit | LANDED | 11,197,805 | 21,655,620 | 14,355,352 | 176,501 | 20,274 | 200,000 | 10,585,551 | 45,320 | 14,535,576
+precompile | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C0L0U0 mds | hidden | fit | LANDED | 11,265,521 | 21,655,620 | 14,408,600 | 229,849 | 21,177 | 250,000 | 10,514,559 | 53,045 | 14,619,544
+precompile | n2304-kmax4096 | fndsa1024 (new row) | RAGEQUIT-HID A0C0L0U0 p2 | hidden | fit | LANDED | 11,498,046 | 21,655,620 | 14,351,256 | 40,904 | 17,031 | - | - | 48,410 | 14,543,768
+precompile | n2304-kmax4096 | fndsa512 (new row) | RAGEQUIT-HID A0C0L0U0 p2 | hidden | fit | LANDED | 11,483,786 | 21,655,620 | 14,320,536 | 36,174 | 16,505 | - | - | 46,350 | 14,504,856
+precompile | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C0L0U0 p2 | hidden | fit | LANDED | 11,614,768 | 21,655,620 | 14,431,128 | 135,330 | 19,483 | 200,000 | 10,613,514 | 46,865 | 14,617,496
+precompile | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C0L0U0 p2 | hidden | fit | LANDED | 11,670,962 | 21,655,620 | 14,484,376 | 176,501 | 20,274 | 200,000 | 10,599,178 | 47,895 | 14,674,840
+precompile | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C0L0U0 p2 | hidden | fit | LANDED | 11,726,908 | 21,655,620 | 14,498,712 | 229,849 | 21,177 | 250,000 | 10,528,186 | 65,405 | 14,758,808
+precompile | n2304-kmax4096 | fndsa1024 (new row) | RAGEQUIT-HID A0C0L0U1 mds | hidden | fit | LANDED | 11,420,991 | 21,808,620 | 14,252,952 | 40,904 | 17,031 | - | - | 39,655 | 14,410,648
+precompile | n2304-kmax4096 | fndsa512 (new row) | RAGEQUIT-HID A0C0L0U1 mds | hidden | fit | LANDED | 11,398,267 | 21,808,620 | 14,193,560 | 36,174 | 16,505 | - | - | 44,805 | 14,371,736
+precompile | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C0L0U1 mds | hidden | fit | LANDED | 11,516,265 | 21,808,620 | 14,263,192 | 135,330 | 19,483 | 200,000 | 10,401,917 | 55,620 | 14,484,376
+precompile | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C0L0U1 mds | hidden | fit | LANDED | 11,573,265 | 21,808,620 | 14,318,488 | 176,501 | 20,274 | 200,000 | 10,387,581 | 56,135 | 14,541,720
+precompile | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C0L0U1 mds | hidden | fit | LANDED | 11,664,841 | 21,808,620 | 14,447,512 | 229,849 | 21,177 | 250,000 | 10,316,589 | 44,805 | 14,625,688
+precompile | n2304-kmax4096 | fndsa1024 (new row) | RAGEQUIT-HID A0C0L0U1 p2 | hidden | fit | LANDED | 11,181,978 | 21,808,620 | 14,298,008 | 40,904 | 17,031 | - | - | 63,345 | 14,549,912
+precompile | n2304-kmax4096 | fndsa512 (new row) | RAGEQUIT-HID A0C0L0U1 p2 | hidden | fit | LANDED | 11,176,778 | 21,808,620 | 14,295,960 | 36,174 | 16,505 | - | - | 54,075 | 14,511,000
+precompile | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C0L0U1 p2 | hidden | fit | LANDED | 11,307,596 | 21,808,620 | 14,404,504 | 135,330 | 19,483 | 200,000 | 10,415,544 | 55,105 | 14,623,640
+precompile | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C0L0U1 p2 | hidden | fit | LANDED | 11,372,971 | 21,808,620 | 14,486,424 | 176,501 | 20,274 | 200,000 | 10,401,208 | 48,925 | 14,680,984
+precompile | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C0L0U1 p2 | hidden | fit | LANDED | 11,465,978 | 21,808,620 | 14,621,592 | 229,849 | 21,177 | 250,000 | 10,330,216 | 36,050 | 14,764,952
+precompile | n2304-kmax4096 | fndsa1024 (new row) | RAGEQUIT-HID A0C1L0U0 mds | hidden | fit | LANDED | 11,016,174 | 21,655,620 | 14,195,608 | 40,904 | 17,031 | - | - | 52,530 | 14,404,504
+precompile | n2304-kmax4096 | fndsa512 (new row) | RAGEQUIT-HID A0C1L0U0 mds | hidden | fit | LANDED | 11,006,487 | 21,655,620 | 14,177,176 | 36,174 | 16,505 | - | - | 47,380 | 14,365,592
+precompile | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C1L0U0 mds | hidden | fit | LANDED | 11,130,672 | 21,655,620 | 14,269,336 | 135,330 | 19,483 | 200,000 | 10,599,887 | 52,530 | 14,478,232
+precompile | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C1L0U0 mds | hidden | fit | LANDED | 11,180,658 | 21,655,620 | 14,300,056 | 176,501 | 20,274 | 200,000 | 10,585,551 | 59,225 | 14,535,576
+precompile | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C1L0U0 mds | hidden | fit | LANDED | 11,276,289 | 21,655,620 | 14,441,368 | 229,849 | 21,177 | 250,000 | 10,514,559 | 44,805 | 14,619,544
+precompile | n2304-kmax4096 | fndsa1024 (new row) | RAGEQUIT-HID A0C1L0U0 p2 | hidden | fit | LANDED | 11,462,679 | 21,655,620 | 14,238,616 | 40,904 | 17,031 | - | - | 41,715 | 14,404,504
+precompile | n2304-kmax4096 | fndsa512 (new row) | RAGEQUIT-HID A0C1L0U0 p2 | hidden | fit | LANDED | 11,438,642 | 21,655,620 | 14,171,032 | 36,174 | 16,505 | - | - | 48,925 | 14,365,592
+precompile | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C1L0U0 p2 | hidden | fit | LANDED | 11,578,541 | 21,655,620 | 14,314,392 | 135,330 | 19,483 | 200,000 | 10,648,534 | 41,200 | 14,478,232
+precompile | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C1L0U0 p2 | hidden | fit | LANDED | 11,637,993 | 21,655,620 | 14,375,832 | 176,501 | 20,274 | 200,000 | 10,634,198 | 40,170 | 14,535,576
+precompile | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C1L0U0 p2 | hidden | fit | LANDED | 11,715,485 | 21,655,620 | 14,461,848 | 229,849 | 21,177 | 250,000 | 10,563,206 | 39,655 | 14,619,544
+precompile | n2304-kmax4096 | fndsa1024 (new row) | RAGEQUIT-HID A0C1L0U1 mds | hidden | fit | LANDED | 11,408,101 | 21,808,620 | 14,211,992 | 40,904 | 17,031 | - | - | 49,955 | 14,410,648
+precompile | n2304-kmax4096 | fndsa512 (new row) | RAGEQUIT-HID A0C1L0U1 mds | hidden | fit | LANDED | 11,385,731 | 21,808,620 | 14,152,600 | 36,174 | 16,505 | - | - | 55,105 | 14,371,736
+precompile | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C1L0U1 mds | hidden | fit | LANDED | 11,531,951 | 21,808,620 | 14,316,440 | 135,330 | 19,483 | 200,000 | 10,401,917 | 42,230 | 14,484,376
+precompile | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C1L0U1 mds | hidden | fit | LANDED | 11,577,972 | 21,808,620 | 14,334,872 | 176,501 | 20,274 | 200,000 | 10,387,581 | 52,015 | 14,541,720
+precompile | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C1L0U1 mds | hidden | fit | LANDED | 11,654,743 | 21,808,620 | 14,414,744 | 229,849 | 21,177 | 250,000 | 10,316,589 | 53,045 | 14,625,688
+precompile | n2304-kmax4096 | fndsa1024 (new row) | RAGEQUIT-HID A0C1L0U1 p2 | hidden | fit | LANDED | 11,139,942 | 21,808,620 | 14,162,840 | 40,904 | 17,031 | - | - | 62,315 | 14,410,648
+precompile | n2304-kmax4096 | fndsa512 (new row) | RAGEQUIT-HID A0C1L0U1 p2 | hidden | fit | LANDED | 11,128,980 | 21,808,620 | 14,138,264 | 36,174 | 16,505 | - | - | 58,710 | 14,371,736
+precompile | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C1L0U1 p2 | hidden | fit | LANDED | 11,264,628 | 21,808,620 | 14,269,336 | 135,330 | 19,483 | 200,000 | 10,450,564 | 54,075 | 14,484,376
+precompile | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C1L0U1 p2 | hidden | fit | LANDED | 11,342,250 | 21,808,620 | 14,388,120 | 176,501 | 20,274 | 200,000 | 10,436,228 | 38,625 | 14,541,720
+precompile | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C1L0U1 p2 | hidden | fit | LANDED | 11,409,343 | 21,808,620 | 14,439,320 | 229,849 | 21,177 | 250,000 | 10,365,236 | 46,865 | 14,625,688
+precompile | n2304-kmax4096 | fndsa1024 (new row) | RAGEQUIT-PUB A0C0L0U0 mds | public | fit | LANDED | 5,853,124 | - | 10,750,872 | 40,904 | 17,031 | - | - | 55,102 | 10,970,008
+precompile | n2304-kmax4096 | fndsa512 (new row) | RAGEQUIT-PUB A0C0L0U0 mds | public | fit | LANDED | 5,837,835 | - | 10,711,960 | 36,174 | 16,505 | - | - | 55,102 | 10,931,096
+precompile | n2304-kmax4096 | mldsa44 | RAGEQUIT-PUB A0C0L0U0 mds | public | fit | LANDED | 5,968,370 | - | 10,824,600 | 135,330 | 19,483 | 200,000 | 12,026,837 | 55,105 | 11,043,736
+precompile | n2304-kmax4096 | mldsa65 | RAGEQUIT-PUB A0C0L0U0 mds | public | fit | LANDED | 6,033,165 | - | 10,908,568 | 176,501 | 20,274 | 200,000 | 12,012,501 | 48,410 | 11,101,080
+precompile | n2304-kmax4096 | mldsa87 | RAGEQUIT-PUB A0C0L0U0 mds | public | fit | LANDED | 6,109,608 | - | 10,992,536 | 229,849 | 21,177 | 250,000 | 11,941,509 | 48,410 | 11,185,048
+precompile | n2304-kmax4096 | fndsa1024 (new row) | RAGEQUIT-PUB A0C0L0U0 p2 | public | fit | LANDED | 6,021,451 | - | 10,849,176 | 40,904 | 17,031 | - | - | 65,405 | 11,109,272
+precompile | n2304-kmax4096 | fndsa512 (new row) | RAGEQUIT-PUB A0C0L0U0 p2 | public | fit | LANDED | 6,020,836 | - | 10,861,464 | 36,174 | 16,505 | - | - | 52,530 | 11,070,360
+precompile | n2304-kmax4096 | mldsa44 | RAGEQUIT-PUB A0C0L0U0 p2 | public | fit | LANDED | 6,136,801 | - | 10,924,952 | 135,330 | 19,483 | 200,000 | 12,040,464 | 64,890 | 11,183,000
+precompile | n2304-kmax4096 | mldsa65 | RAGEQUIT-PUB A0C0L0U0 p2 | public | fit | LANDED | 6,212,743 | - | 11,045,784 | 176,501 | 20,274 | 200,000 | 12,026,128 | 48,925 | 11,240,344
+precompile | n2304-kmax4096 | mldsa87 | RAGEQUIT-PUB A0C0L0U0 p2 | public | fit | LANDED | 6,294,111 | - | 11,146,136 | 229,849 | 21,177 | 250,000 | 11,955,136 | 44,805 | 11,324,312
+precompile | n2304-kmax4096 | fndsa1024 (new row) | RAGEQUIT-PUB A0C1L0U0 mds | public | fit | LANDED | 5,867,231 | - | 10,797,976 | 40,904 | 17,031 | - | - | 43,260 | 10,970,008
+precompile | n2304-kmax4096 | fndsa512 (new row) | RAGEQUIT-PUB A0C1L0U0 mds | public | fit | LANDED | 5,844,447 | - | 10,736,536 | 36,174 | 16,505 | - | - | 48,925 | 10,931,096
+precompile | n2304-kmax4096 | mldsa44 | RAGEQUIT-PUB A0C1L0U0 mds | public | fit | LANDED | 5,984,351 | - | 10,879,896 | 135,330 | 19,483 | 200,000 | 12,026,837 | 41,200 | 11,043,736
+precompile | n2304-kmax4096 | mldsa65 | RAGEQUIT-PUB A0C1L0U0 mds | public | fit | LANDED | 6,019,444 | - | 10,863,512 | 176,501 | 20,274 | 200,000 | 12,012,501 | 59,737 | 11,101,080
+precompile | n2304-kmax4096 | mldsa87 | RAGEQUIT-PUB A0C1L0U0 mds | public | fit | LANDED | 6,112,973 | - | 11,000,728 | 229,849 | 21,177 | 250,000 | 11,941,509 | 46,350 | 11,185,048
+precompile | n2304-kmax4096 | fndsa1024 (new row) | RAGEQUIT-PUB A0C1L0U0 p2 | public | fit | LANDED | 5,990,495 | - | 10,742,680 | 40,904 | 17,031 | - | - | 57,165 | 10,970,008
+precompile | n2304-kmax4096 | fndsa512 (new row) | RAGEQUIT-PUB A0C1L0U0 p2 | public | fit | LANDED | 5,988,766 | - | 10,752,920 | 36,174 | 16,505 | - | - | 44,805 | 10,931,096
+precompile | n2304-kmax4096 | mldsa44 | RAGEQUIT-PUB A0C1L0U0 p2 | public | fit | LANDED | 6,093,689 | - | 10,779,544 | 135,330 | 19,483 | 200,000 | 12,075,484 | 66,435 | 11,043,736
+precompile | n2304-kmax4096 | mldsa65 | RAGEQUIT-PUB A0C1L0U0 p2 | public | fit | LANDED | 6,163,722 | - | 10,877,848 | 176,501 | 20,274 | 200,000 | 12,061,148 | 56,135 | 11,101,080
+precompile | n2304-kmax4096 | mldsa87 | RAGEQUIT-PUB A0C1L0U0 p2 | public | fit | LANDED | 6,237,776 | - | 10,951,576 | 229,849 | 21,177 | 250,000 | 11,990,156 | 58,710 | 11,185,048
+offchain | n2304-kmax4096 | fndsa1024 | RAGEQUIT-HID A0C0L0U0 mds | hidden | fit | LANDED | 9,642,809 | 21,655,620 | 14,183,320 | 4,814,283 | 17,031 | 5,250,000 | 5,568,319 | 57,165 | 14,410,648
+offchain | n2304-kmax4096 | fndsa512 | RAGEQUIT-HID A0C0L0U0 mds | hidden | fit | LANDED | 7,192,713 | 21,655,620 | 14,211,992 | 2,355,073 | 16,505 | 2,500,000 | 8,328,047 | 40,170 | 14,371,736
+offchain | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C0L0U0 mds | hidden | fit | LANDED | 8,989,366 | 21,655,620 | 14,304,152 | 4,126,334 | 15,658 | 4,250,000 | 6,549,887 | 45,320 | 14,484,376
+offchain | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C0L0U0 mds | hidden | fit | LANDED | 10,720,505 | 21,655,620 | 14,398,360 | 5,829,492 | 18,385 | 5,950,000 | 4,835,551 | 36,050 | 14,541,720
+offchain | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C0L0U0 mds | hidden | fit | LANDED | 13,549,175 | 21,655,620 | 14,433,176 | 8,648,720 | 21,176 | 8,850,000 | 1,914,559 | 48,410 | 14,625,688
+offchain | n2304-kmax4096 | msig | RAGEQUIT-HID A0C0L0U0 mds | hidden | fit | LANDED | 12,669,810 | 21,655,620 | 14,363,544 | 7,794,419 | 151,526 | 9,274,679 | 1,532,872 | 53,045 | 14,574,488
+offchain | n2304-kmax4096 | fndsa1024 | RAGEQUIT-HID A0C0L0U0 p2 | hidden | fit | LANDED | 9,656,232 | 21,655,620 | 14,388,120 | 4,814,033 | 17,031 | 5,250,000 | 5,581,946 | 40,685 | 14,549,912
+offchain | n2304-kmax4096 | fndsa512 | RAGEQUIT-HID A0C0L0U0 p2 | hidden | fit | LANDED | 7,179,499 | 21,655,620 | 14,322,584 | 2,357,043 | 16,505 | 2,500,000 | 8,341,674 | 47,380 | 14,511,000
+offchain | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C0L0U0 p2 | hidden | fit | LANDED | 8,981,076 | 21,655,620 | 14,424,984 | 4,128,692 | 15,658 | 4,250,000 | 6,563,514 | 49,955 | 14,623,640
+offchain | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C0L0U0 p2 | hidden | fit | LANDED | 10,704,455 | 21,655,620 | 14,506,904 | 5,828,380 | 18,385 | 5,950,000 | 4,849,178 | 43,775 | 14,680,984
+offchain | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C0L0U0 p2 | hidden | fit | LANDED | 13,548,838 | 21,655,620 | 14,574,488 | 8,653,192 | 21,176 | 8,850,000 | 1,928,186 | 47,895 | 14,764,952
+offchain | n2304-kmax4096 | msig | RAGEQUIT-HID A0C0L0U0 p2 | hidden | fit | LANDED | 12,592,451 | 21,655,620 | 14,513,048 | 7,719,229 | 151,526 | 9,274,679 | 1,546,499 | 50,470 | 14,713,752
+offchain | n2304-kmax4096 | fndsa1024 | RAGEQUIT-HID A0C0L0U1 mds | hidden | fit | LANDED | 9,812,093 | 21,808,620 | 14,187,416 | 4,816,507 | 17,031 | 5,250,000 | 5,370,349 | 57,680 | 14,416,792
+offchain | n2304-kmax4096 | fndsa512 | RAGEQUIT-HID A0C0L0U1 mds | hidden | fit | LANDED | 7,368,525 | 21,808,620 | 14,228,376 | 2,358,741 | 16,505 | 2,500,000 | 8,130,077 | 37,595 | 14,377,880
+offchain | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C0L0U1 mds | hidden | fit | LANDED | 9,168,671 | 21,808,620 | 14,328,728 | 4,130,720 | 15,658 | 4,250,000 | 6,351,917 | 40,685 | 14,490,520
+offchain | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C0L0U1 mds | hidden | fit | LANDED | 10,875,069 | 21,808,620 | 14,355,352 | 5,830,290 | 18,385 | 5,950,000 | 4,637,581 | 48,410 | 14,547,864
+offchain | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C0L0U1 mds | hidden | fit | LANDED | 13,704,010 | 21,808,620 | 14,390,168 | 8,650,597 | 21,176 | 8,850,000 | 1,716,589 | 60,770 | 14,631,832
+offchain | n2304-kmax4096 | msig | RAGEQUIT-HID A0C0L0U1 mds | hidden | fit | LANDED | 12,688,314 | 21,808,620 | 14,345,112 | 7,652,275 | 151,526 | 9,274,679 | 1,334,902 | 59,225 | 14,580,632
+offchain | n2304-kmax4096 | fndsa1024 | RAGEQUIT-HID A0C0L0U1 p2 | hidden | fit | LANDED | 9,816,617 | 21,808,620 | 14,375,832 | 4,811,826 | 17,031 | 5,250,000 | 5,383,976 | 45,320 | 14,556,056
+offchain | n2304-kmax4096 | fndsa512 | RAGEQUIT-HID A0C0L0U1 p2 | hidden | fit | LANDED | 7,341,560 | 21,808,620 | 14,314,392 | 2,354,750 | 16,505 | 2,500,000 | 8,143,704 | 50,985 | 14,517,144
+offchain | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C0L0U1 p2 | hidden | fit | LANDED | 9,139,902 | 21,808,620 | 14,402,456 | 4,127,832 | 15,658 | 4,250,000 | 6,365,544 | 57,165 | 14,629,784
+offchain | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C0L0U1 p2 | hidden | fit | LANDED | 10,847,966 | 21,808,620 | 14,431,128 | 5,829,124 | 18,385 | 5,950,000 | 4,651,208 | 64,375 | 14,687,128
+offchain | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C0L0U1 p2 | hidden | fit | LANDED | 13,706,448 | 21,808,620 | 14,570,392 | 8,646,150 | 21,176 | 8,850,000 | 1,730,216 | 50,470 | 14,771,096
+offchain | n2304-kmax4096 | msig | RAGEQUIT-HID A0C0L0U1 p2 | hidden | fit | LANDED | 12,734,439 | 21,808,620 | 14,424,984 | 7,722,199 | 151,526 | 9,274,679 | 1,348,529 | 74,160 | 14,719,896
+offchain | n2304-kmax4096 | fndsa1024 | RAGEQUIT-HID A0C1L0U0 mds | hidden | fit | LANDED | 9,652,079 | 21,655,620 | 14,214,040 | 4,814,253 | 17,031 | 5,250,000 | 5,568,319 | 49,440 | 14,410,648
+offchain | n2304-kmax4096 | fndsa512 | RAGEQUIT-HID A0C1L0U0 mds | hidden | fit | LANDED | 7,108,073 | 21,655,620 | 14,185,368 | 2,277,792 | 16,505 | 2,500,000 | 8,328,047 | 46,865 | 14,371,736
+offchain | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C1L0U0 mds | hidden | fit | LANDED | 8,984,111 | 21,655,620 | 14,287,768 | 4,125,430 | 15,658 | 4,250,000 | 6,549,887 | 49,440 | 14,484,376
+offchain | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C1L0U0 mds | hidden | fit | LANDED | 10,688,086 | 21,655,620 | 14,298,008 | 5,828,111 | 18,385 | 5,950,000 | 4,835,551 | 61,285 | 14,541,720
+offchain | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C1L0U0 mds | hidden | fit | LANDED | 13,546,825 | 21,655,620 | 14,431,128 | 8,647,819 | 21,176 | 8,850,000 | 1,914,559 | 48,925 | 14,625,688
+offchain | n2304-kmax4096 | msig | RAGEQUIT-HID A0C1L0U0 mds | hidden | fit | LANDED | 12,667,606 | 21,655,620 | 14,353,304 | 7,795,253 | 151,526 | 9,274,679 | 1,532,872 | 55,620 | 14,574,488
+offchain | n2304-kmax4096 | fndsa1024 | RAGEQUIT-HID A0C1L0U0 p2 | hidden | fit | LANDED | 9,602,107 | 21,655,620 | 14,211,992 | 4,813,772 | 17,031 | 5,250,000 | 5,616,966 | 49,955 | 14,410,648
+offchain | n2304-kmax4096 | fndsa512 | RAGEQUIT-HID A0C1L0U0 p2 | hidden | fit | LANDED | 7,127,395 | 21,655,620 | 14,160,792 | 2,353,826 | 16,505 | 2,500,000 | 8,376,694 | 53,045 | 14,371,736
+offchain | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C1L0U0 p2 | hidden | fit | LANDED | 8,917,814 | 21,655,620 | 14,226,328 | 4,127,591 | 15,658 | 4,250,000 | 6,598,534 | 64,890 | 14,484,376
+offchain | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C1L0U0 p2 | hidden | fit | LANDED | 10,661,701 | 21,655,620 | 14,365,592 | 5,829,371 | 18,385 | 5,950,000 | 4,884,198 | 44,290 | 14,541,720
+offchain | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C1L0U0 p2 | hidden | fit | LANDED | 13,483,074 | 21,655,620 | 14,367,640 | 8,651,570 | 21,176 | 8,850,000 | 1,963,206 | 64,890 | 14,625,688
+offchain | n2304-kmax4096 | msig | RAGEQUIT-HID A0C1L0U0 p2 | hidden | fit | LANDED | 12,605,804 | 21,655,620 | 14,343,064 | 7,785,683 | 151,526 | 9,274,679 | 1,581,519 | 58,195 | 14,574,488
+offchain | n2304-kmax4096 | fndsa1024 | RAGEQUIT-HID A0C1L0U1 mds | hidden | fit | LANDED | 9,841,326 | 21,808,620 | 14,261,144 | 4,822,635 | 17,031 | 5,250,000 | 5,370,349 | 39,140 | 14,416,792
+offchain | n2304-kmax4096 | fndsa512 | RAGEQUIT-HID A0C1L0U1 mds | hidden | fit | LANDED | 7,354,482 | 21,808,620 | 14,193,560 | 2,355,814 | 16,505 | 2,500,000 | 8,130,077 | 46,350 | 14,377,880
+offchain | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C1L0U1 mds | hidden | fit | LANDED | 9,162,268 | 21,808,620 | 14,314,392 | 4,128,309 | 15,658 | 4,250,000 | 6,351,917 | 44,290 | 14,490,520
+offchain | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C1L0U1 mds | hidden | fit | LANDED | 10,864,215 | 21,808,620 | 14,324,632 | 5,829,571 | 18,385 | 5,950,000 | 4,637,581 | 56,135 | 14,547,864
+offchain | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C1L0U1 mds | hidden | fit | LANDED | 13,717,549 | 21,808,620 | 14,447,512 | 8,645,994 | 21,176 | 8,850,000 | 1,716,589 | 46,350 | 14,631,832
+offchain | n2304-kmax4096 | msig | RAGEQUIT-HID A0C1L0U1 mds | hidden | fit | LANDED | 12,693,097 | 21,808,620 | 14,365,592 | 7,649,809 | 151,526 | 9,274,679 | 1,334,902 | 54,075 | 14,580,632
+offchain | n2304-kmax4096 | fndsa1024 | RAGEQUIT-HID A0C1L0U1 p2 | hidden | fit | LANDED | 9,770,825 | 21,808,620 | 14,230,424 | 4,810,158 | 17,031 | 5,250,000 | 5,418,996 | 46,865 | 14,416,792
+offchain | n2304-kmax4096 | fndsa512 | RAGEQUIT-HID A0C1L0U1 p2 | hidden | fit | LANDED | 7,294,442 | 21,808,620 | 14,164,888 | 2,353,624 | 16,505 | 2,500,000 | 8,178,724 | 53,560 | 14,377,880
+offchain | n2304-kmax4096 | mldsa44 | RAGEQUIT-HID A0C1L0U1 p2 | hidden | fit | LANDED | 9,126,190 | 21,808,620 | 14,341,016 | 4,133,206 | 15,658 | 4,250,000 | 6,400,564 | 37,595 | 14,490,520
+offchain | n2304-kmax4096 | mldsa65 | RAGEQUIT-HID A0C1L0U1 p2 | hidden | fit | LANDED | 10,822,429 | 21,808,620 | 14,349,208 | 5,828,319 | 18,385 | 5,950,000 | 4,686,228 | 49,955 | 14,547,864
+offchain | n2304-kmax4096 | mldsa87 | RAGEQUIT-HID A0C1L0U1 p2 | hidden | fit | LANDED | 13,683,904 | 21,808,620 | 14,488,472 | 8,648,915 | 21,176 | 8,850,000 | 1,765,236 | 36,050 | 14,631,832
+offchain | n2304-kmax4096 | msig | RAGEQUIT-HID A0C1L0U1 p2 | hidden | fit | LANDED | 12,789,919 | 21,808,620 | 14,373,784 | 7,793,414 | 151,526 | 9,274,679 | 1,383,549 | 52,015 | 14,580,632
+offchain | n2304-kmax4096 | fndsa1024 | RAGEQUIT-PUB A0C0L0U0 mds | public | fit | LANDED | 8,232,328 | - | 10,748,824 | 4,820,583 | 17,031 | 5,250,000 | 6,995,269 | 57,165 | 10,976,152
+offchain | n2304-kmax4096 | fndsa512 | RAGEQUIT-PUB A0C0L0U0 mds | public | fit | LANDED | 5,697,855 | - | 10,752,920 | 2,284,007 | 16,505 | 2,500,000 | 9,754,997 | 46,350 | 10,937,240
+offchain | n2304-kmax4096 | mldsa44 | RAGEQUIT-PUB A0C0L0U0 mds | public | fit | LANDED | 7,567,967 | - | 10,832,792 | 4,132,198 | 15,658 | 4,250,000 | 7,976,837 | 54,590 | 11,049,880
+offchain | n2304-kmax4096 | mldsa65 | RAGEQUIT-PUB A0C0L0U0 mds | public | fit | LANDED | 9,288,182 | - | 10,922,904 | 5,826,245 | 18,385 | 5,950,000 | 6,262,501 | 46,350 | 11,107,224
+offchain | n2304-kmax4096 | mldsa87 | RAGEQUIT-PUB A0C0L0U0 mds | public | fit | LANDED | 12,127,284 | 783,360 | 10,988,440 | 8,648,147 | 21,176 | 8,850,000 | 3,341,509 | 50,985 | 12,178,269
+offchain | n2304-kmax4096 | msig | RAGEQUIT-PUB A0C0L0U0 mds | public | fit | LANDED | 11,203,492 | 783,360 | 11,002,776 | 7,722,445 | 151,526 | 9,274,679 | 2,959,822 | 34,505 | 11,237,997
+offchain | n2304-kmax4096 | fndsa1024 | RAGEQUIT-PUB A0C0L0U0 p2 | public | fit | LANDED | 8,174,359 | - | 10,972,056 | 4,744,522 | 17,031 | 5,250,000 | 7,008,896 | 36,050 | 11,115,416
+offchain | n2304-kmax4096 | fndsa512 | RAGEQUIT-PUB A0C0L0U0 p2 | public | fit | LANDED | 5,744,251 | - | 10,853,272 | 2,350,031 | 16,505 | 2,500,000 | 9,768,624 | 56,135 | 11,076,504
+offchain | n2304-kmax4096 | mldsa44 | RAGEQUIT-PUB A0C0L0U0 p2 | public | fit | LANDED | 7,573,213 | - | 11,031,448 | 4,127,197 | 15,658 | 4,250,000 | 7,990,464 | 39,655 | 11,189,144
+offchain | n2304-kmax4096 | mldsa65 | RAGEQUIT-PUB A0C0L0U0 p2 | public | fit | LANDED | 9,286,614 | - | 11,070,360 | 5,830,111 | 18,385 | 5,950,000 | 6,276,128 | 44,290 | 11,246,488
+offchain | n2304-kmax4096 | mldsa87 | RAGEQUIT-PUB A0C0L0U0 p2 | public | fit | LANDED | 12,135,549 | 783,360 | 11,172,760 | 8,650,078 | 21,176 | 8,850,000 | 3,355,136 | 39,655 | 12,175,204
+offchain | n2304-kmax4096 | msig | RAGEQUIT-PUB A0C0L0U0 p2 | public | fit | LANDED | 11,255,500 | 783,360 | 11,078,552 | 7,801,423 | 151,526 | 9,274,679 | 2,973,449 | 50,467 | 11,305,967
+offchain | n2304-kmax4096 | fndsa1024 | RAGEQUIT-PUB A0C1L0U0 mds | public | fit | LANDED | 8,231,201 | - | 10,771,352 | 4,812,343 | 17,031 | 5,250,000 | 6,995,269 | 51,500 | 10,976,152
+offchain | n2304-kmax4096 | fndsa512 | RAGEQUIT-PUB A0C1L0U0 mds | public | fit | LANDED | 5,698,975 | - | 10,738,584 | 2,288,990 | 16,505 | 2,500,000 | 9,754,997 | 49,952 | 10,937,240
+offchain | n2304-kmax4096 | mldsa44 | RAGEQUIT-PUB A0C1L0U0 mds | public | fit | LANDED | 7,565,453 | - | 10,828,696 | 4,130,804 | 15,658 | 4,250,000 | 7,976,837 | 55,620 | 11,049,880
+offchain | n2304-kmax4096 | mldsa65 | RAGEQUIT-PUB A0C1L0U0 mds | public | fit | LANDED | 9,297,076 | - | 10,947,480 | 5,827,985 | 18,385 | 5,950,000 | 6,262,501 | 40,170 | 11,107,224
+offchain | n2304-kmax4096 | mldsa87 | RAGEQUIT-PUB A0C1L0U0 mds | public | fit | LANDED | 12,115,022 | 783,360 | 10,947,480 | 8,647,433 | 21,176 | 8,850,000 | 3,341,509 | 61,285 | 12,176,307
+offchain | n2304-kmax4096 | msig | RAGEQUIT-PUB A0C1L0U0 mds | public | fit | LANDED | 11,159,020 | 783,360 | 10,853,272 | 7,722,994 | 151,526 | 9,274,679 | 2,959,822 | 72,100 | 11,231,120
+offchain | n2304-kmax4096 | fndsa1024 | RAGEQUIT-PUB A0C1L0U0 p2 | public | fit | LANDED | 8,191,582 | - | 10,785,688 | 4,816,747 | 17,031 | 5,250,000 | 7,043,916 | 47,895 | 10,976,152
+offchain | n2304-kmax4096 | fndsa512 | RAGEQUIT-PUB A0C1L0U0 p2 | public | fit | LANDED | 5,649,631 | - | 10,754,968 | 2,283,148 | 16,505 | 2,500,000 | 9,803,644 | 45,835 | 10,937,240
+offchain | n2304-kmax4096 | mldsa44 | RAGEQUIT-PUB A0C1L0U0 p2 | public | fit | LANDED | 7,517,593 | - | 10,834,840 | 4,130,065 | 15,658 | 4,250,000 | 8,025,484 | 54,075 | 11,049,880
+offchain | n2304-kmax4096 | mldsa65 | RAGEQUIT-PUB A0C1L0U0 p2 | public | fit | LANDED | 9,240,633 | - | 10,916,760 | 5,829,184 | 18,385 | 5,950,000 | 6,311,148 | 47,895 | 11,107,224
+offchain | n2304-kmax4096 | mldsa87 | RAGEQUIT-PUB A0C1L0U0 p2 | public | fit | LANDED | 12,087,033 | 783,360 | 11,021,208 | 8,646,340 | 21,176 | 8,850,000 | 3,390,156 | 42,745 | 12,129,778
+offchain | n2304-kmax4096 | msig | RAGEQUIT-PUB A0C1L0U0 p2 | public | fit | LANDED | 11,056,908 | 783,360 | 10,898,328 | 7,656,880 | 151,526 | 9,274,679 | 3,008,469 | 60,767 | 11,139,992
+rows of pool-ceilings.json run at n2304-kmax4096: 108 of 108
+
+## the gas split's refund (2026-12-20, 954298be6; found by the final Task 28 Step 1 run's poolExclude)
+step      | commit    | rc | counts
+red       | 954298be6^ | 1 | the refunded-receipt row: GAS_IMPOSSIBLE: receipt 1,296,455, block 1,319,687, calldata floor 111,000
+self-test | 954298be6 | 0 | ragequitfit.py, ragequitfit_chain.py, pqzpool.py, test_pool_e2e.py ok
+mutants   | 954298be6 | 0 | 1 mutant, 1 killed: fit-refund-uncapped (the block // 5 cap dropped) killed by "a receipt below the block by more
+          |           |   | than the refund cap (block // 5)"
+The table above is unaffected: none of its 204 rows had a receipt below its block.

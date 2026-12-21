@@ -5,6 +5,8 @@ import {Test} from "forge-std/Test.sol";
 import {PqzSet} from "../../../src/pqz/PqzSet.sol";
 import {PqzPoolHashMds} from "../../../src/pqz/pool/PqzPoolHashMds.sol";
 import {PqzPoolHashP2} from "../../../src/pqz/pool/PqzPoolHashP2.sol";
+import {PqzPoolPermMds} from "../../../src/pqz/pool/PqzPoolPermMds.sol";
+import {PqzPoolPermP2} from "../../../src/pqz/pool/PqzPoolPermP2.sol";
 import {
     PqzPoolDigest,
     PqzPoolDigestLib,
@@ -285,6 +287,41 @@ contract PqzPoolHashLibTest is Test {
         m[0] = PqzSet.Q;
         vm.expectRevert(PoolNotCanonical.selector);
         PqzPoolHashP2.sponge(6, [uint256(0), 0, 0, 0, 0, 0], m);
+        // F-1: `compress`'s `l` and `r` and `tcompress`'s `x` meet the permutation's own check, `NonCanonical()`; each
+        // beside its `q - 1` control; sides 3 to 5 the same on `PqzPoolHashP2` (the re-review's F1-4)
+        uint256[8] memory z;
+        uint256[8] memory w;
+        dom[5] = 0;
+        for (uint256 side; side < 6; ++side) {
+            w[3] = PqzSet.Q - 1;
+            _hashSide(side, w, z, dom); // the control
+            w[3] = PqzSet.Q;
+            vm.expectRevert(side < 3 ? PqzPoolPermMds.NonCanonical.selector : PqzPoolPermP2.NonCanonical.selector);
+            this.hashSide(side, w, z, dom);
+        }
+    }
+
+    /// `compress(w, z)`, `compress(z, w)` or `tcompress(3, w, z, dom)` (side 0, 1, 2 on `PqzPoolHashMds`; 3, 4, 5 on
+    /// `PqzPoolHashP2`), through an external call
+    function hashSide(uint256 side, uint256[8] memory w, uint256[8] memory z, uint256[6] memory dom)
+        external
+        pure
+        returns (uint256[8] memory)
+    {
+        return _hashSide(side, w, z, dom);
+    }
+
+    function _hashSide(uint256 side, uint256[8] memory w, uint256[8] memory z, uint256[6] memory dom)
+        internal
+        pure
+        returns (uint256[8] memory)
+    {
+        if (side == 0) return PqzPoolHashMds.compress(w, z);
+        if (side == 1) return PqzPoolHashMds.compress(z, w);
+        if (side == 2) return PqzPoolHashMds.tcompress(3, w, z, dom);
+        if (side == 3) return PqzPoolHashP2.compress(w, z);
+        if (side == 4) return PqzPoolHashP2.compress(z, w);
+        return PqzPoolHashP2.tcompress(3, w, z, dom);
     }
 
     function test_sponge_lengthBounds() public {

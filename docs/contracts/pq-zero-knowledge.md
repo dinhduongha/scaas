@@ -707,7 +707,7 @@ a classical-dominant `msig` — reverts `UAPqzHolder`. **Authorization bound (re
 override; for every holder kind since 2026-11-15, owner, MD-13: a single key counts its kind's cap as `w` and
 `192 + ⌈sig / 32⌉ × 32` bytes, [CTR-UA-0016](accounts.md#CTR-UA-0016)'s Change):** an `msig` holder must also be usable — `register` reverts `UAPqzHolder` unless its worst-case authorization
 (register step 4's bound `w`: the `c` largest member caps + `c` × `MSIG_MEMBER_GAS` + `MSIG_ACCEPTED_GAS` + the caller's hold; plus `w / 63 + SigCheck.GAS_MARGIN`, the hold of a gen-2 registry that forwards the authorization to this one; `setPqzKey` on a gen-2 host counts the native slots of a record gen 1 holds at 400 k, gen 1's clone cap, as a gen-1 inner's) plus
-`PqzSet.PQZ_DEBIT_MIN_GAS` plus 16 gas per byte of the authorization's calldata is at most 2^24 (the per-transaction cap of EIP-7825, not a chain's own block limit), and so is `PQZ_DEBIT_MIN_GAS` + 64 per byte, the EIP-7976 floor. The bytes `a` are the largest `MemberSig[]` a quorum signs, both levels: a signing slot `192 + ⌈sig / 32⌉ × 32`, an `msig` slot 192 and its leaves, each `128 + ⌈sig / 32⌉ × 32`, a PQ signature at its size, every classical kind and native at 1,024 B. The debit figure holds one holder signature, which is counted again, on the safe side.
+`PqzSet.PQZ_DEBIT_MIN_GAS` plus `PqzSet.PQZ_DEBIT_RETENTION_GAS` (935,000 at every set, owner 2026-12-19: the measured gap between that one 1/63 hold and the holder's check nested in the relayed debit's frames on a chain, [CTR-UA-0016](accounts.md#CTR-UA-0016)'s Change "debit-retention") plus 16 gas per byte of the authorization's calldata is at most 2^24 (the per-transaction cap of EIP-7825, not a chain's own block limit), and so is `PQZ_DEBIT_MIN_GAS` + 64 per byte, the EIP-7976 floor. The bytes `a` are the largest `MemberSig[]` a quorum signs, both levels: a signing slot `192 + ⌈sig / 32⌉ × 32`, an `msig` slot 192 and its leaves, each `128 + ⌈sig / 32⌉ × 32`, a PQ signature at its size, every classical kind and native at 1,024 B. The debit figure holds one holder signature, which is counted again, on the safe side.
 <a id="debit-min-gas"></a>`PQZ_DEBIT_MIN_GAS` is generated from `set.toml` `debit_min_gas`: **at least** the full relayed transaction of the
 cheapest PQZL debit (burn 1 under LOG) on the costlier relay path (`uaExecute`, the holder's and the ML-DSA-65 fee UA's
 verification at 100,006 gas each, calibrated 2026-11-15; the `PQZ` precompile at the set's testnet row, `test/vectors/pqz-gas`:
@@ -2800,21 +2800,21 @@ derived keys held by separate parties (for example 2-of-3 `secp256k1` / `p256`, 
 <a id="verifier-bound"></a>**The verifier's gas bound** (**BUILT**, Task 24c, UNAUDITED; owner 2026-12-16, controller call T24c-2, [decisions](../decisions/CTR-PQZ-0028.md#verifier-kinds-2026-12-16):
 the figures per kind and the known limit are there). Wherever the shape is taken strictly (init, a proposal, a confirm), a
 verifier whose verdict check plus the rest of the operation cannot fit one transaction is refused `PqzVerifierGas`:
-accepted only if `W + ⌊W / 63⌋ + 5,000 + REST + 16 · A ≤ cap` (the standard path, the verifier's execution on it) and
+accepted only if `W + ⌊W / 63⌋ + 5,000 + REST + 21 · A ≤ cap` (the standard path, the verifier's execution on it) and
 `REST_FLOOR + 64 · A ≤ cap` (the EIP-7976 floor path): a transaction pays 15,000 + max(standard, floor), so both lines together
 bound it. The form of the PQZ holder's debit bound ([CTR-UA-0016](accounts.md#CTR-UA-0016)).
 
 | Term | What it counts |
 |---|---|
 | `cap` | the registry's `txGasCap()`: EIP-7825's 2^24 per transaction on the SCaaS chains and Ethereum; not a block limit |
-| `W` | the verdict's signature check at its worst: a single key's `verifyCap(kind)` on this chain; a native id the registry's native cap; an `msig` the sum of its members' caps over the dearest minimal authorizing set, as the registry's `msig` bound counts it; a key, member or `msig` that **another generation of the registry line holds** (`holderOf`) its holder's own worst there, + `⌊w / 63⌋` + 5,000 and 13,100 a generation walked, and, where this generation carries the kind verify-only, + its cap here + 60,000 (the holder is then the fallback), as the registry's `_slotCap` counts them: `verifyCap` answers for this generation only, `kindOf` for the line |
+| `W` | the verdict's signature check at its worst: a single key's `verifyCap(kind)` on this chain; a native id the registry's native cap; an `msig` the sum of its members' caps over the dearest minimal authorizing set, as the registry's `msig` bound counts it; a key, member or `msig` that **another generation of the registry line holds** (`holderOf`) its holder's own worst there, + `⌊w / 63⌋` + 5,000 and 13,100 a generation walked, and, where this generation carries the kind verify-only, + its cap here + 60,000 (the holder is then the fallback), as the registry's `_slotCap` counts them: `verifyCap` answers for this generation only, `kindOf` for the line; an `msig` also + 6,000 for every slot of its structure, enabled or not (`MSIG_SLOT_GAS`: the shape read each verdict repeats, which the registry's bound does not know; re-review R2-1, [decisions](../decisions/CTR-PQZ-0028.md#verifier-msig-slots)) |
 | `⌊W / 63⌋ + 5,000` | the hold of the call into the registry |
-| `A` | the verdict signature's calldata bytes, as CTR-UA-0016 counts a signature (an `msig`: the largest `MemberSig[]` a quorum signs) |
-| `REST`, `REST_FLOOR` | per parameter set, generated (never hand-edited; `PQZ_VERIFIER_REST_GAS`, `PQZ_VERIFIER_REST_FLOOR_GAS`): over the full transactions a relayer sends (`mtxExecute` with a classical envelope signer for the debits, a direct call for the proof-authorized pool entries) of every verdict-carrying entry of an `OFFCHAIN` token at that set, each at its smallest form and in its dearest state variant, with a native EOA verifier and the holder's check at `PQZ_DEBIT_MIN_GAS`'s figure: `REST` the largest standard term (15,000 intrinsic + calldata 4 / 16 + execution), `REST_FLOOR` the largest floor term (15,000 intrinsic + 64 a calldata byte), the intrinsic once in each, each rounded up to 1,000 with nothing added. Measured: 9,485,000 / 14,108,000 (`n2048-kmax1024`), 9,699,000 / 14,897,000 (`n2304-kmax4096`), 10,360,000 / 16,275,000 (`n2560-kmax16384`), 4,650,000 / 8,189,000 (`n2816-kmax65536`); the variants, the states, the release build's faces and the limits left outside: [the decision's Change of 2026-12-19](../decisions/CTR-PQZ-0028.md#verifier-rest-figures) |
+| `A` | the verdict signature's calldata bytes, as CTR-UA-0016 counts a signature (an `msig`: the largest `MemberSig[]` a quorum signs); 21 a byte on line 1: 16 of calldata and 5 (`SIG_EXEC_GAS`) for the signature's copies through the token, the clone and the registry (re-review R2-1) |
+| `REST`, `REST_FLOOR` | per parameter set, generated (never hand-edited; `PQZ_VERIFIER_REST_GAS`, `PQZ_VERIFIER_REST_FLOOR_GAS`): over the full transactions a relayer sends (`mtxExecute` with a classical envelope signer for the debits, a direct call for the proof-authorized pool entries) of every verdict-carrying entry of an `OFFCHAIN` token at that set, each at its smallest form and in its dearest state variant, with a native EOA verifier and the holder's check at `PQZ_DEBIT_MIN_GAS`'s figure: `REST` = its measured part (`PQZ_VERIFIER_REST_MEASURED_GAS`: the largest standard term, 15,000 intrinsic + calldata 4 / 16 + execution, rounded up to 1,000) + `PQZ_VERIFIER_RETENTION_GAS` 327,000 (the 63/64 retention a chain's nested frames add, measured on a chain copy) + `PQZ_VERIFIER_REST_MARGIN_GAS` 50,000; `REST_FLOOR` the largest floor term (15,000 intrinsic + 64 a calldata byte), rounded up to 1,000 with nothing added; the intrinsic once in each. `REST` / `REST_FLOOR`: 9,864,000 / 14,108,000 (`n2048-kmax1024`), 10,078,000 / 14,897,000 (`n2304-kmax4096`), 10,739,000 / 16,275,000 (`n2560-kmax16384`), 5,027,000 / 8,189,000 (`n2816-kmax65536`); the parts and the chain measurement: [the decision's Change](../decisions/CTR-PQZ-0028.md#verifier-rest-parts); the variants, the states, the release build's faces and the limits left outside: [its Change of 2026-12-19](../decisions/CTR-PQZ-0028.md#verifier-rest-figures) |
 
 The read that is not strict (every `OFFCHAIN` check) applies no kind list and no bound. At the measured figures every listed
-single key at its cap passes at every set but cached `mldsa87` at the three sets with a pool and `slhdsa128s` at
-`n2560-kmax16384` (`PqzVerifierGas`); a 2-of-3 cached `mldsa65` is refused at every set (the decision's tables). The bound is necessary, not
+single key at its cap passes at every set but cached `mldsa87` at the three sets with a pool and, at `n2560-kmax16384`,
+`slhdsa128s` (line 2) and cached `mldsa65` (line 1, since `REST` holds its retention and margin) (`PqzVerifierGas`); a 2-of-3 cached `mldsa65` is refused at every set (the decision's tables). The bound is necessary, not
 sufficient: a relayed debit checks three signatures (envelope signer, holder, verifier), and a holder verified in Solidity adds
 its own cap; three cached `mldsa65` are 17,850,000, over 2^24, so on a chain without the precompile a PQ holder relays through a
 classical envelope signer.
@@ -3278,7 +3278,9 @@ created with bit 32:
   there, CTR-PQZ-0037) before it can be named; where the registry has a `0x0142` verifier (`kindEnabled(0x0142)`) the new
   auditor's current key record of the token's class and scope must be `proven` (`_usable`'s rule, "proven, or nothing"), and
   on a chain without that verifier no proven check is made, so there a consenting UA holding a copy of another holder's
-  public key stops that holder's audited transfers (`KeyReused`) until the next replacement, the three-key model's accepted
+  public key stops that holder's audited transfers (`KeyReused`) until the next replacement (a pool step B pending under
+  that auditor's epoch beyond it: step B reads the recorded epoch's auditor, and the remedy there is the recipient's rotation
+  landing first, PQP-0028), the three-key model's accepted
   risk for `OFFCHAIN` keys (spec §5.2, T3; CTR-PQZ-0043's Change of 2026-11-18). `AuditorAsParty` and `KeyReused` (F-4) stay.
   A consent is not withdrawn on chain: within its epoch any holder of the bit may reuse it after a cancel or an expired
   window (owner 2026-11-18, accepted residual, [CTR-GOV-0031's Change on the consent's reuse](../decisions/CTR-GOV-0031.md)).
@@ -3894,6 +3896,13 @@ records, for each rule of this document that the pool changes, what is built and
   (forge, ops 6 and 15 at the chain's prices, `n2304-kmax4096`: regular 5.70 M to 6.06 M, regular + state 9.0 M to 11.1 M;
   `PqzPoolReleaseFitTest`, pinned as `pqz_pool_createToken_fresh_k<kind>`), and the deploy holds those rows to its own chain's
   block before it sends anything of these kinds (`DeployBase._checkPqzCreationFit`).
+- **Exclusion under traffic** ([PQP-0071](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0071), a stated
+  limit; owner 2026-11-30: neither `PAUSE` nor `FREEZE` is required, and creation refuses neither): where
+  `poolAssocStep() = 1` an exclusion's path must reproduce the current association root, which every deposit moves, so
+  a deposit landed between the path's read and the exclusion makes the exclusion `PoolPathMismatch()` with nothing
+  written. The issuer's procedure is `PAUSE` → the exclusions (no deposit lands: each is `TokenPaused`, and the exclusion
+  is open under `PAUSE`) → `FREEZE` of the parties → resume. BUILT; tests `test/pqz/pool/PqzPoolExclude.t.sol`
+  (`test_exclude_depositAheadMismatches`, `test_exclude_underPause_depositRefused`; the Fable review's A-1).
 
 ## 10. Chain integration (Nethermind precompile on the SCaaS testnet)
 

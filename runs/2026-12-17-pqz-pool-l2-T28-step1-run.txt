@@ -189,3 +189,55 @@ n2048-kmax1024  | --no-default-features --features pqzl-rust,set-n2048-kmax1024,
 n2560-kmax16384 | --no-default-features --features pqzl-rust,set-n2560-kmax16384,prove,test-hooks,pqzh | byte-identical | 5 passed
 (A first attempt set PQZ_SET alone, which selects nothing: the set is a cargo feature; those runs were at n2304 and
 are not counted.)
+
+# ---------------------------------------------------------------------------------------------------------------------
+# pqz-pool L2 Task 28 Step 1, final run, 2026-12-20, on the final reviewed tree 85df94d72 (driver, contracts, provers
+# unchanged; the `commit` column is the record commit e7de00495 that holds only Task 30's record above it). UNAUDITED.
+# copy: copy.sh, project pqze2e, RPC port 18552, subnet 10.76.25, chain 22779, fresh (init, genesis0, copygen.py), image
+#   scaas/nethermind-pqz:2.2.0-pooll2-n2304-kmax4096 (sha256:9c95515d897f9ddc239ff737c50d1e458c5fc78827a74d6d60961d8625c6cc8d),
+#   engine pqz-core/nethermind/chain/engine-pqz.json, whose last schedule holds the 46 pool rows of
+#   2026-12-13-t13-pool-n2304-kmax4096-engine-pqz.json unchanged beside the base rows (that file alone holds no op 1 row).
+#   Registry B: e2e.py's deploy with PQ_TEST_PROFILE_JSON (copy.sh profile), groups B S C P; registry A: a second deploy
+#   without it (the ML-DSA cache path), groups A T. Group N (a chain without the pool rows) not run: stopped at the defect.
+#   Copy down after the run.
+step | commit | rc | counts
+B registry B, the fixture's variants (deploy) | e7de00495 | 0 | 994 ok, 0 FAIL, 88 accepted pool entries (3,392 s)
+S registry B, the chain scripts                | e7de00495 | 0 | 236 ok, 0 FAIL, 24 accepted (635 s)
+C registry B, kind 13 CHAIN_DERIVED + link     | e7de00495 | 0 | 117 ok, 0 FAIL, 10 accepted (395 s)
+P registry B, the precompile's rows (eth_call) | e7de00495 | 0 | 25 ok, 0 FAIL (8 s)
+A registry A, CHAIN_DERIVED p2 (deploy)        | e7de00495 | 1 | 337 ok, 2 FAIL, 5 accepted (1,622 s)
+T registry A, poolAssocStep() = 2              | e7de00495 | 1 | 104 ok, 1 FAIL, 9 accepted (266 s)
+N a chain without the pool rows                | -         | - | NOT RUN (stopped at the defect below)
+
+DEFECT (driver, not fixed here; for the controller): on registry A the issuer seat's poolExclude lands alone in its block,
+and the driver's gas split (pool_e2e.py -> ragequitfit.py `split` / `parts`) refuses its evidence, which fails the variant:
+  A: FAIL  k12-precompile-p2-chain-A1C1L0U1 row 5 poolExclude: ValueError: GAS_IMPOSSIBLE: receipt 1,296,455, block 1,319,687, calldata floor 33,688
+     tx 0x1c5f7507cb87214ddd2975c30c1d610e1c764ea12a9e95707472745077f12e2d (block 1214, "ok row 5: alone in its block")
+     FAIL  group A: every planned variant ran whole without a failure (missing: ['k12-precompile-p2-chain-A1C1L0U1'])
+  T: FAIL  k12-precompile-p2-chain-A1C1L0U1 row 9 poolExclude: ValueError: GAS_IMPOSSIBLE: receipt 1,294,833, block 1,318,065, calldata floor 33,688
+     tx 0x7922b07fee0e3cf9386a8bfd9d382986d0a003ee404a1e918b25bd60e890ebcd (block 1267, "ok row 9: alone in its block")
+`parts` requires floor <= block gasUsed <= receipt gasUsed. Here the block's gasUsed is 23,232 above the receipt's in both
+rows (the receipt nets a refund the block's figure does not; the 2026-12-17 gas rows already read poolExclude's state 23,232
+under its pin). The contract call itself landed (status 1); the rows after it of that variant did not run. The same entry on
+registry B (groups B, C, S: poolExclude with the link, exclusions direct and through the router) passed.
+
+# ---------------------------------------------------------------------------------------------------------------------
+# pqz-pool L2 Task 28 Step 1, final run after the driver fix, 2026-12-20. UNAUDITED.
+# Tree: 85df94d72 + 954298be6 (ragequitfit.py `parts`: a receipt below the block's gasUsed is a refund, taken up to EIP-3529's
+#   cap block // 5 when the trace names the block's standard term; else GAS_IMPOSSIBLE as before) + 549eea047 (its mutant,
+#   killed). 0cb255f5f (the pool vectors' "inputs" line) and 525d1cf37 (CI only) landed on the branch during the run.
+# Cause of the defect above, confirmed on a re-upped copy of that chain (debug module on): debug_traceTransaction's gas equals
+#   the receipt; the refund counter ends at 23,232 = 2 x 11,616 (SSTORE clears); trace_replayTransaction's stateDiff: 2 slots
+#   cleared, 0 created; 15,000 + calldata gas + the top frame's 1,302,379 = 1,319,687, the block's figure (EIP-7778).
+# Fresh copies, subnet 10.76.25, the same image and engine as above: project pqze2e (registries B then A), project pqznopool
+#   (an engine of the first schedule only, no pool row). Both down after the run.
+step | commit | rc | counts
+B registry B, the fixture's variants (deploy) | 549eea047 | 0 | 994 ok, 0 FAIL, 88 accepted pool entries (3,397 s)
+S registry B, the chain scripts                | 549eea047 | 0 | 236 ok, 0 FAIL, 24 accepted (630 s)
+C registry B, kind 13 CHAIN_DERIVED + link     | 549eea047 | 0 | 117 ok, 0 FAIL, 10 accepted (380 s)
+P registry B, the precompile's rows (eth_call) | 549eea047 | 0 | 25 ok, 0 FAIL (7 s)
+A registry A, CHAIN_DERIVED p2 (deploy)        | 549eea047 | 0 | 360 ok, 0 FAIL, 9 accepted (1,714 s)
+T registry A, poolAssocStep() = 2              | 549eea047 | 0 | 144 ok, 0 FAIL, 14 accepted (366 s)
+N a chain without the pool rows (deploy)       | 549eea047 | 0 | 234 ok, 0 FAIL, 0 accepted (1,129 s)
+The poolExclude rows of the defect now read: A row 5 receipt 1,296,455, block 1,319,687 (state unknown); T row 9 receipt 1,294,833, block 1,318,065.
+Group R (a subset of B) is not in the plan's Step 1: not run. Step 2's gas rows: runs/2026-12-05-pqz-pool-l2-e2e-summary.txt.

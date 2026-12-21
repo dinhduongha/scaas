@@ -348,7 +348,8 @@ interface IPqzPool {
     // `IOpenFactory.PageTooLarge(count)`, never clamped; a `from` at or past the end answers an empty page, a page crossing
     // the end the records that exist. No entry resends a delivery (PQP-0039).
 
-    /// @notice The note tree's ring of the last 30 roots (PQP-0007) and the number pushed.
+    /// @notice The note tree's ring of the last 30 roots (PQP-0007) and the number pushed; only the first
+    ///         `min(rootCount, 30)` slots are live.
     function poolRoots() external view returns (PqzPoolDigest[30] memory roots, uint64 rootCount);
 
     /// @notice The note tree's leaves `from` .. `from + count`.
@@ -387,7 +388,9 @@ interface IPqzPool {
     /// @notice `deliveryCount`: the number of delivery records appended.
     function poolDeliveryCount() external view returns (uint64);
 
-    /// @notice The association tree's ring of the last 30 roots (`CHAIN_DERIVED`), the number pushed and `assocEpoch`.
+    /// @notice The association tree's ring of the last 30 roots (`CHAIN_DERIVED`), the number pushed since the window's last
+    ///         restart and `assocEpoch`. Only the first `min(rootCount, 30)` slots are live: an exclusion restarts the ring at
+    ///         `rootCount` 1, and the slots past it keep the earlier window's roots, which the token refuses (PQP-0042).
     function poolAssocRoots()
         external
         view

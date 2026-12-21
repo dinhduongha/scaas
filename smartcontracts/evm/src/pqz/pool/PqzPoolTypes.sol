@@ -21,6 +21,7 @@ error PoolUnsupportedSet();
 ///         functions, called by `STATICCALL`; their selectors are this interface's, `test_hashIface_selectors`). Token code
 ///         reaches the hash through it at the address module `O` supplies (`PqzPoolLayer._poolHash`), so no source the faces
 ///         import names a hash library (controller call T11-1: the release build's via-IR unit holds no permutation).
+///         A word `>= q`: `compress` reverts the permutation's `NonCanonical()`, `sponge` `PoolNotCanonical()` (F-1).
 interface IPqzPoolHash {
     function compress(uint256[8] memory l, uint256[8] memory r) external pure returns (uint256[8] memory);
 

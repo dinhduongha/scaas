@@ -4,7 +4,7 @@ rulings R1-R5, controller calls T24c-1 and T24c-2), one per refusal and per term
 test/pqz/pool/PqzVerifierKinds.t.sol that kills it. Loaded by runs/2026-12-05-pqz-pool-l2-mutants.py with its helpers in
 scope. UNAUDITED tooling.
 
-The bound: `W + W/63 + 5,000 + REST + 16 A <= cap` and `REST_FLOOR + 64 A <= cap` on the strict path (init, a proposal,
+The bound: `W + W/63 + 5,000 + REST + 16 A <= cap` (21 A since the re-review R2-1) and `REST_FLOOR + 64 A <= cap` on the strict path (init, a proposal,
 a confirm). R2's two wrong readings of an `msig`'s W are here: every member (`verifier-bound-msig-all-members`) and the
 cheapest authorizing set (`verifier-bound-msig-cheapest-set`); T24c-2's two figures swapped into the other line are
 `verifier-bound-floor-in-line1` and `verifier-bound-standard-in-line2`."""
@@ -12,7 +12,7 @@ cheapest authorizing set (`verifier-bound-msig-cheapest-set`); T24c-2's two figu
 CORE = "smartcontracts/evm/src/pqz/PqzCore.sol"
 LIB = "smartcontracts/evm/src/pqz/PqzStateLib.sol"
 T = "test/pqz/pool/PqzVerifierKinds.t.sol"
-LINE1 = "            w + w / 63 + SigCheck.GAS_MARGIN + PqzSet.PQZ_VERIFIER_REST_GAS + 16 * a > cap\n"
+LINE1 = "            w + w / 63 + SigCheck.GAS_MARGIN + PqzSet.PQZ_VERIFIER_REST_GAS + (16 + SIG_EXEC_GAS) * a > cap\n"
 LINE2 = "                || PqzSet.PQZ_VERIFIER_REST_FLOOR_GAS + 64 * a > cap\n"
 KINDS = (
     "        return k == UAKinds.SECP256K1 || k == UAKinds.P256 || k == UAKinds.WEBAUTHN_P256 || k == UAKinds.MLDSA44\n"
@@ -56,10 +56,10 @@ MUTANTS = [
     ),
     m("verifier-bound-rest-dropped", line1(LINE1.replace(" + PqzSet.PQZ_VERIFIER_REST_GAS", "")),
       "test_verifierBound_overCap_refused_init"),
-    m("verifier-bound-off-by-one", line1(LINE1.replace("16 * a > cap", "16 * a >= cap")),
+    m("verifier-bound-off-by-one", line1(LINE1.replace("* a > cap", "* a >= cap")),
       "test_verifierBound_overCap_refused_init"),
     m("verifier-bound-floor-line-dropped", (CORE, LINE1 + LINE2, LINE1), "test_verifierBound_floorLine_refused"),
-    m("verifier-bound-calldata-dropped", line1(LINE1.replace(" + 16 * a", "")), "test_verifierBound_overCap_refused_init"),
+    m("verifier-bound-calldata-dropped", line1(LINE1.replace(" + (16 + SIG_EXEC_GAS) * a", "")), "test_verifierBound_overCap_refused_init"),
     m("verifier-bound-hold-dropped", line1(LINE1.replace("w + w / 63 + SigCheck.GAS_MARGIN", "w")),
       "test_verifierBound_overCap_refused_init"),
     m("verifier-bound-floor-in-line1",
@@ -88,7 +88,7 @@ MUTANTS = [
     ),
     m(
         "verifier-bound-msig-unaccepted-counted",
-        (CORE, "            if (!r.memberAccepted(v, i)) continue;\n", ""),
+        (CORE, "        return enabled & accepted;\n", "        return enabled;\n"),  # re-review R2-1: one msigStateOf read
         "test_verifierBound_msig_sumsDearestQuorum",
     ),
     m(

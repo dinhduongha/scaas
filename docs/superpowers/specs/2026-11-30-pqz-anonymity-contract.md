@@ -30,7 +30,7 @@ a side service.
   known at the first build) and the router op of CTR-GOV-0034 is merged or lands with this layer; the proof-carrying
   tests run from the start (owner 2026-12-01, build order (b)).
 
-## 3. The token property and its creation options (SPECIFIED)
+## 3. The token property and its creation options (BUILT on branch `pqz-pool-l2`, UNAUDITED)
 
 <a id="PQP-0001"></a>**PQP-0001 — The property.** `ConfidentialConfig` gains one field `PqzPoolConfig pqzPool`, valid on kinds
 4 `NORMAL_PQZ`, 5 `WRAPPED_PQZ`, 12 `NORMAL_PQZ_REGULATED`, 13 `WRAPPED_PQZ_REGULATED`; a non-empty value on any other
@@ -261,7 +261,7 @@ floor, which binds every one of them. A `PRECOMPILE` token has no openings (its 
 A change of any condition is a later ruling on those measurements (§10.1, open items); `POOL_MERGED_WITHDRAW` keeps
 its values.
 
-## 4. State (SPECIFIED)
+## 4. State (BUILT on branch `pqz-pool-l2`, UNAUDITED)
 
 <a id="PQP-0004"></a>**PQP-0004 — Namespace and code.** Pool state lives in the token, in its own ERC-7201 namespace
 `scaas.pqz.pool` (pinned in `test/v2/layout/`), beside `scaas.pqz`. Nothing of it is a UA record. The pool bodies and the
@@ -284,8 +284,9 @@ script (PQP-0120), its pointer in the release's environment, read by every pool 
 whose set has none) or two; the token's own check below is what refuses a missing or wrong pointer. The PQZ
 kinds use two dependencies, under the cap; the cap's move to 5 is the Zether pool's (ZAP-0009, owner 2026-12-06). **The token checks
 the pointer** (review R2-A-1, controller call 57): `initialize` expands the key from the seed with its own `chainUid`
-and `PqzSet.NAME` and compares `keccak256` of the expansion with `keccak256` of the pointer's data (the SSTORE2 code
-past its leading zero byte); a pointer with no code or with other bytes reverts `PoolSinkKeyMismatch()`, so no pool
+and `PqzSet.NAME` and requires the pointer's code to be exactly `0x00 ‖ key` (SSTORE2's stored form), comparing the
+pointer's whole code hash with `keccak256(0x00 ‖ key)` (review F-2, built `e748b0244`; the Fable review's F-2); a pointer
+with no code or with any other byte, the leading one included, reverts `PoolSinkKeyMismatch()`, so no pool
 token takes a key whose secret someone holds, whoever set the environment value (under 1 M regular gas, no state
 [estimate, measured in the build]). Every other reader can recompute it too. A uniform MLWE key has a short secret with negligible probability, so nobody knows one. The
 token's key read for `POOL_SINK` returns this pointer **only inside `mtxPoolDepositHidden`**; the registry is never
@@ -467,7 +468,7 @@ note of 10 spent by a linked step A with change 1, `w = 6` and `fee = feeB = fee
 Both are checked after every receipt of a test with `shieldScale ≠ 1`, a top-up (`shieldIn > 0`) and non-zero fees of
 every kind, with `balanceOf(SHIELD_POOL) == totalShielded · shieldScale`.
 
-## 6. Entry points (SPECIFIED)
+## 6. Entry points (BUILT on branch `pqz-pool-l2`, UNAUDITED; the runs on a chain with the precompile SPECIFIED)
 
 Every entry is declared in the token's ABI (no fallback routing), `nonReentrant`, checks before effects, relayable by
 anyone with a fee of 0 too, by the path PQP-0124's table gives each entry (step 1 as op 1,
@@ -820,7 +821,11 @@ denied, unfrozen recipient reverts `PoolRecipientRefused(ua)` with nothing consu
 version, review F-8); `pk_a` the current key of the record's epoch auditor (the auditor UA of `auditorEpoch` by `auditorUAOf`'s rule, as
 step A, at the token's scope; the blob's `kv` tail records its version and `entryAuditorEpoch[entryRef]` the epoch, as op 1 writes them); of
 op 1's credit checks only those over the ciphertext and the keys actually used (`ZeroU`; `KeyReused` when `pk_R` and
-`pk_a` are the same bytes, op 1's guard, which the recipient clears by rotating its own key; registration and
+`pk_a` are the same bytes, op 1's guard, which the recipient clears by rotating its own key; a stated limit on an
+`OFFCHAIN` token on a chain without the `0x0142` verifier: `pk_a` is the **recorded** epoch's auditor's, so replacing that
+auditor does not end its power over the epoch's pending step B: it may store a scoped version equal to the recipient's new
+key each time the recipient rotates, and the recipient wins by landing step B first, not by the replacement (the Fable
+review's E-2; CTR-PQZ-0043's accepted risk); registration and
 `AuditorAsParty` were decided at step A, so a step B waits only on what can change back: a key rotation, met by
 re-proving, and the receiver check, met by the issuer's allow or freeze: R-5, ruling 16; on `OFFCHAIN` a recipient
 key the verifier refuses (CTR-PQZ-0030: a scoped key stored `CHECKED_NONE` whose proof fails, or a key another UA
@@ -1115,7 +1120,9 @@ PQP-0092); under `CREATOR` the payer may instead ragequit and deposit again.
 `poolLeaves(from, count)` (`count ≤ 100`), `poolNextIndex()`, `poolReservedLeaves()`, `poolNullifier(nf)`, `poolStepA(nf)`,
 `poolLink(nf)`, `poolDeposit(n)`, `poolDepositCount()`, `poolDepositCount(ua)`, `poolDepositAt(ua, i)`, `poolDeliveries(from,
 count)` (`count ≤ 100`, by index, the order of PQP-0009), `poolDeliveryCount()` (`deliveryCount`, so a reader shows
-that nothing follows its last record; owner 2026-12-14), `poolAssocRoots()` (with `assocEpoch`), `poolAspRoots()` (with `aspSeq`), the statement views of PQP-0061, and
+that nothing follows its last record; owner 2026-12-14), `poolAssocRoots()` (with `assocEpoch`), `poolAspRoots()` (with `aspSeq`) (of a ring's 30 slots only the first
+`min(rootCount, 30)` are live: an exclusion restarts the association ring at `rootCount` 1, and the slots past it keep the
+previous window's roots, which the token refuses; the Fable review's A-2), the statement views of PQP-0061, and
 **the ordered pages a wallet or the auditor reads instead of the keyed views** (Codex ALL-7, the Zether anonymity spec's ZAP-0066
 taken over): `poolDeposits(from, count)` (`count ≤ 100`: per position the deposit record, `excluded` and `status`
 included), `poolCompletions(from, count)` (`count ≤ 100`: per completion log position the completed `depositNo`;
@@ -1158,7 +1165,7 @@ commit that moves `selector_audit/` or `typed_ops.json` adds the node rows those
 `gov_router` rows in the router's release. "The node's round" in the table keeps the rest: the job kinds, the
 relayer's checks and the reads of NODE-JOB-0030 (PQP-0094).
 
-## 9. The `OFFCHAIN` path (SPECIFIED)
+## 9. The `OFFCHAIN` path (BUILT on branch `pqz-pool-l2`, UNAUDITED)
 
 <a id="PQP-0060"></a>**PQP-0060 — Who verifies.** A `PRECOMPILE` pool token calls the precompile with `(op, statement,
 proof)`; an `OFFCHAIN` pool token never calls it and checks the inline `PqzVerdict` (CTR-PQZ-0029's `_check`, in its
@@ -1183,7 +1190,7 @@ review R1-24), `poolNoteInStatement(PqzPoolNoteIn n)` (the token computes
 `poolWithdrawStatement(w)`, `poolWithdrawHiddenStatement(w, out)`, `poolStepAStatement(w)`,
 `poolStepBStatement(b, out)`, `poolLinkStatement(l, link)`, `poolRagequitStatement(r, out)` return the exact bytes (and serve the SDK's proving and its
 cross-check). The four views that take a packed ciphertext field (`poolWithdrawHiddenStatement`, `poolStepBStatement`,
-`poolLinkStatement`, `poolRagequitStatement`; SPECIFIED, owner 2026-12-07) decode it with the entry's packed-field
+`poolLinkStatement`, `poolRagequitStatement`; owner 2026-12-07; BUILT on branch `pqz-pool-l2`, UNAUDITED) decode it with the entry's packed-field
 decoder of [PQP-0027](#PQP-0027): a present field of the wrong length reverts `BadPayload()`, a coefficient `≥ q`
 `PoolNotCanonical()`; a field has no unused bit at a pool set (PQP-0027's assertion and its Change).
 Tests: those two refusals at each view, a `PqzSet` whose `N·PACK_BITS` is not a multiple of 8 failing that assertion (its
@@ -1191,7 +1198,7 @@ negative, a mutant), and a successful view's bytes equal to
 the independent statement builder's (`pqz-stmt`). The parity is of argument decoding and statement construction only: a
 view does not repeat an entry's authorization, balance or state checks.
 
-## 10. Gas (SPECIFIED; calibration open)
+## 10. Gas (BUILT on branch `pqz-pool-l2`, UNAUDITED: forge pins and the calibrated schedule; the chain measurements SPECIFIED)
 
 The SDK's pricing items of this section (a PQZH value token's step 1 as the SDK prices it, the continuations priced before the first spend) are in the [SDK file](2026-11-30-pqz-anonymity-sdk.md)'s §10; the rows below are the contract's figures they read.
 
@@ -1323,13 +1330,17 @@ the SDK admits that hidden payout (the SDK file's §10).
   (d)](../../decisions/CTR-PQZ-0028.md#verifier-rest-figures); controller 2026-12-19; [measured] at `n2304-kmax4096`, step
   A's standard side without the link, 9,695,089 on a registry of one generation). **Stated limit:** a payee whose record an
   older generation of the registry line holds costs the walk to it, 9,717,397 / 9,735,535 / 9,971,497 with both payees in
-  the first of two / three / sixteen generations; the payer avoids it with a native fee recipient or payees
-  of the token's own generation. An auditor whose key an older generation holds costs the same walk, 12,254 / 20,904 /
+  the first of two / three / sixteen generations. The payer avoids each payee's part separately: the fee recipient's with a
+  native one or one of the token's own generation, the payout recipient's only with one of the token's own generation
+  (step A reads its kind and scoped key whatever the fee recipient is). An auditor whose key an older generation holds costs the same walk, 12,254 / 20,904 /
   133,354, which the payer does not avoid: the issuer does, with an auditor registered in the token's own generation or a
   verifier below the edge of the bound; a successor registry costs 2,358 whatever anyone chooses. The entry names the
-  verifier quorums with less headroom than that (no single key). Their holders may lose new step A withdraws at the
-  verifier's caps; the ragequit, the deposits, a pending step B or link and, without the link, the public withdraw stay
-  open. **Stated limit:** a named ASP that posts 30 roots with one first word makes step A 62,901 dearer (9,757,029); it
+  verifier quorums with less headroom than that (no single key); since the re-review R2-1, `REST`'s 50,000 margin holds the
+  two-generation part for every admitted verifier, and at sixteen generations the quorums with less than 85,712 of
+  headroom remain (6 with ML-DSA in Solidity, 57 on its precompile; the earlier list is historical). Their holders may lose new step A withdraws at the
+  verifier's caps; this walk alone does not close the ragequit, the deposits, a pending step B or link or, without the
+  link, the public withdraw, each under its own limits (step 2 with `poolAssocStep() = 2`, the hidden ragequit at
+  `n2560-kmax16384`, the holder's own signature check on a relayed entry). **Stated limit:** a named ASP that posts 30 roots with one first word makes step A 62,901 dearer (9,757,029); it
   can withhold its roots already, and the ragequit, which reads no ASP root, is the exit.
 
 - **Blocks** (regular + state, at the design set with the auditor; §10.1's floors and blob bytes): the merged hidden
@@ -1393,7 +1404,7 @@ the SDK admits that hidden payout (the SDK file's §10).
 Gas pins (forge, `isolate = true`) per entry and set move only with old → new figures in the commit; `reference/`,
 `sdk_gas/` gain a row per entry (regular, state, total) per profile and key class, the worst row per set named.
 
-### 10.1 After the Merkle hash op, lazy frontier writes and the packed wire form (SPECIFIED; figures [estimate] until the build measures)
+### 10.1 After the Merkle hash op, lazy frontier writes and the packed wire form (BUILT on branch `pqz-pool-l2`, UNAUDITED; figures marked [estimate] stay so until measured)
 
 Owner 2026-12-07 ([ARCH-POS-0031](../../decisions/ARCH-POS-0031.md)'s Change of 2026-12-07). The standard-bound rows of
 §10's table were computed with the Solidity insert that writes every zero-bit node and stay the record of that state
@@ -1565,7 +1576,7 @@ packed widths where it carries an output ciphertext. State gas does not move wit
    L0/L1 plan's pins of the former single figure (6,318,604 / 6,353,932) become historical, and PQP-0053's two pins on
    the design-set Cauchy `CREATOR` `U1` key (scheduled 11,373,114 and 11,473,114) replace them.
 
-## 11. Regulated kinds and `CHAIN_DERIVED` (SPECIFIED)
+## 11. Regulated kinds and `CHAIN_DERIVED` (BUILT on branch `pqz-pool-l2`, UNAUDITED)
 
 <a id="PQP-0070"></a>**PQP-0070 — Admission.** On kinds 12 / 13, in every association mode (ruling 9 as changed by the
 owner 2026-12-01: `CHAIN_DERIVED` is not required), a deposit (step 1 or public) follows the token's own rules for the
@@ -1605,7 +1616,7 @@ fee-recipient hook (§6's regulated checks; review A-4).
 - An exclusion is visible before it lands and a withdraw needs no UA, so a watched holder can withdraw first unless
   the issuer submits privately (PQP-0094, PLANNED, covering the whole sequence).
 
-## 14. The payment KEM record and the delivery record (part of §14; SPECIFIED)
+## 14. The payment KEM record and the delivery record (part of §14; BUILT on branch `pqz-pool-l2`, UNAUDITED)
 
 <a id="PQP-0080"></a>**PQP-0080 — The payment KEM record** is ZAP-0054's, the one definition both designs use (Zether anonymity spec
 on branch `zether-anonymity`; owner 2026-11-30: PQZ anonymity takes its family 2): `UAPaymentKemRecord{bytes32 ua; uint8
@@ -1689,7 +1700,7 @@ Such a round states for its family how PQP-0060's two verification paths are car
 `OFFCHAIN` verdict; a missing host function runs in software, [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)), the state
 budget of the trees and records, and the family's gas or fee rows; a limit it cannot fit goes to the owner with numbers.
 
-## 24. Typed structs and typehashes (SPECIFIED)
+## 24. Typed structs and typehashes (BUILT on branch `pqz-pool-l2`, UNAUDITED)
 
 <a id="PQP-0109"></a>**PQP-0109 — The type strings.** Each struct of §6 is hashed by EIP-712 in the token's domain (§6):
 its type string lists the struct's fields in declaration order, followed by every referenced type sorted by name; the

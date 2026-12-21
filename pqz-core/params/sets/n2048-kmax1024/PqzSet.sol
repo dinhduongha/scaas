@@ -28,8 +28,16 @@ library PqzSet {
     uint256 internal constant ROLL_MAX = 80;
     /// at least the cheapest built PQZL debit form (burn 1), full relayed regular gas on the costlier relay path, uaExecute, rounded up to 1,000 (set.toml debit_min_gas; the UA registry's PQZ holder bound)
     uint256 internal constant PQZ_DEBIT_MIN_GAS = 7_481_000;
-    /// REST of the OFFCHAIN verifier's bound, its line 1 (CTR-PQZ-0028, 2026-12-16; T24c-2): the largest standard term (15,000 intrinsic + calldata 4 / 16 + execution) of a verdict-carrying entry's full relayed transaction, rounded up to 1,000 (set.toml verifier_rest_gas)
-    uint256 internal constant PQZ_VERIFIER_REST_GAS = 9_485_000;
+    /// the UA registry's PQZ holder bound, line 1 only, beside PQZ_DEBIT_MIN_GAS: the measured gap between its one-frame hold and the holder's check nested in the relayed debit, rounded up to 1,000 (set.toml debit_retention_gas; owner 2026-12-19)
+    uint256 internal constant PQZ_DEBIT_RETENTION_GAS = 935_000;
+    /// REST of the OFFCHAIN verifier's bound, its line 1 (CTR-PQZ-0028, 2026-12-16; T24c-2; re-review R2-1): PQZ_VERIFIER_REST_MEASURED_GAS + PQZ_VERIFIER_RETENTION_GAS + PQZ_VERIFIER_REST_MARGIN_GAS
+    uint256 internal constant PQZ_VERIFIER_REST_GAS = 9_864_000;
+    /// the largest standard term (15,000 intrinsic + calldata 4 / 16 + execution) of a verdict-carrying entry's full relayed transaction, rounded up to 1,000 (set.toml verifier_rest_measured_gas)
+    uint256 internal constant PQZ_VERIFIER_REST_MEASURED_GAS = 9_487_000;
+    /// the measured gap between line 1 and the largest verifier cost the dearest entry runs with on a chain, rounded up to 1,000 (set.toml verifier_retention_gas)
+    uint256 internal constant PQZ_VERIFIER_RETENTION_GAS = 327_000;
+    /// the stated margin of REST (re-review R2, controller 2026-12-19; set.toml verifier_rest_margin_gas)
+    uint256 internal constant PQZ_VERIFIER_REST_MARGIN_GAS = 50_000;
     /// REST_FLOOR of the OFFCHAIN verifier's bound, its line 2 (CTR-PQZ-0028, 2026-12-16; T24c-2): the largest EIP-7976 floor term (15,000 intrinsic + 64 per calldata byte) of a verdict-carrying entry's full relayed transaction, rounded up to 1,000 (set.toml verifier_rest_floor_gas)
     uint256 internal constant PQZ_VERIFIER_REST_FLOOR_GAS = 14_108_000;
     /// pk / u bytes (k polys x 64 be8)
@@ -94,7 +102,7 @@ library PqzSet {
     /// the build's set identity (T-26, review 3w u5-4; owner 2026-11-13): keccak256 of the generated constant block,
     /// gen_set.py set_digest: every `<type> [internal ]constant <NAME> = <value>;` of this file but SET_DIGEST, in
     /// file order, as `<type> <NAME> = <value>` joined by one newline (PQZ_ACC_WORDS included)
-    bytes32 internal constant SET_DIGEST = 0x3f007efb389d3acc4aa637d758b5e70766c20aa9c7c728182e62fe51a6321486;
+    bytes32 internal constant SET_DIGEST = 0x560e5c792fddfebcb35d11eadea3638cb0b6fc5342206205824708bd9095faef;
 
     /// op 7 statement bytes: header || pk_f || pk_0..pk_{M-1} || [pk_a] || T || u_0..u_{G-1} || v_0..v_{M-1} || v_f
     /// || [v_{a,0}..v_{a,M-1}], G = ceil(M / S_AUD) with the auditor, ceil(M / 4) without (pqz-stmt multi_len)

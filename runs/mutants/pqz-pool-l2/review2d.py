@@ -45,11 +45,14 @@ MUTANTS = [
     e("g6-mismatch-goes-on", E2E, '        raise SystemExit(f"RELEASE_CODE_MISMATCH', '        print(f"', BYTES),
     e("g6-another-sets-build", E2E, 's["keccak256"] != want', 's["keccak256"] == ""', PINNED),
     e("g6-default-profile-pinned", E2E, "    bad = release_faces(out)\n    if bad:\n        raise", "    bad = []\n    if bad:\n        raise", PINNED),
-    d("g6-reused-face-unchecked", POOL, "        E.require_pinned(name, ab.view(", "        print(name, ab.view(", "a_reused_release_is_this_build"),
-    d("g6-reused-module-unchecked", POOL, "            E.require_pinned(mn, a, None)\n", "            pass\n", "a_reused_release_is_this_build"),
+    # re-anchored (Codex R3-8): the face and its libraries are now checked in one loop
+    d("g6-reused-face-unchecked", POOL, 'for n, a in [(name, rel["implementation"]), *at.items()]:\n            E.require_pinned',
+      "for n, a in [*at.items()]:\n            E.require_pinned", "a_reused_release_is_this_build"),
+    d("g6-reused-module-unchecked", POOL, 'for n, a in [(name, rel["implementation"]), *at.items()]:\n            E.require_pinned',
+      'for n, a in [(name, rel["implementation"])]:\n            E.require_pinned', "a_reused_release_is_this_build"),
     # G-7
-    d("g7-larger-is-regular", RF, "return (lo, mx) if mx > CAP else (None, None)", "return (mx, lo)", "gas_split_from_the_trace"),
-    d("g7-unknown-as-regular", RF, "return (lo, mx) if mx > CAP else (None, None)", "return (lo, mx) if mx > CAP else (mx, lo)", "gas_split_from_the_trace"),
+    d("g7-larger-is-regular", RF, "return near[0] if len(near) == 1 else (None, None)", "return max(sides) if len(near) == 1 else (None, None)", "gas_split_from_the_trace"),
+    d("g7-unknown-as-regular", RF, "return under[0] if len(under) == 1 else (None, None)", "return under[0] if len(under) == 1 else under[0]", "gas_split_from_the_trace"),
     d("g7-not-alone", RF, ' or len(block["transactions"]) != 1:', ":", "gas_split_from_the_trace"),
     # G-8
     d("g8-failed-is-done", POOL, "    if rows():\n", "    if rows() or True:\n", "resume_replays_what_did_not_pass"),
@@ -60,7 +63,7 @@ MUTANTS = [
     d("g10-any-refusal", POOL, "            ok = got == E.named_error(want)\n", "            ok = True\n", "named_refusals_only"),
     d("g10-any-hex", E2E, 're.search(r\'"data":\\s*"(?:Reverted )?0x([0-9a-fA-F]{8,})\'', "re.search(r'([0-9a-fA-F]{8,})'", "named_refusals_only"),
     d("g10-field-unread", POOL, "3 if args is a2 else 4)", "4)", "named_refusals_only"),
-    ("g10-group-any-field", [(PQZPOOL, "(d == w if isinstance(want, tuple) else d.startswith(w))", "d.startswith(w[:8])")],
+    ("g10-group-any-field", [(PQZPOOL, "d == _E.named_error(want), ", "d[:8] == _E.named_error(want)[:8], ")],
      f"python3 -I {S}onchain/pqzpool.py self-test", "another field of the verdict"),
     # F-4, F-6
     d("f4-nodes-statement-goes-on", POOL, "        if got != st:\n            raise", "        if False:\n            raise", "a_nodes_statement_is_never_used"),

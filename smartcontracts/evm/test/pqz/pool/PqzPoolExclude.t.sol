@@ -9,7 +9,7 @@ import {IRegulatedToken} from "../../../src/regulated/IRegulatedToken.sol";
 import {PqzSet} from "../../../src/pqz/PqzSet.sol";
 import {IPqzPool} from "../../../src/pqz/pool/IPqzPool.sol";
 import {PqzPoolTree} from "../../../src/pqz/pool/PqzPoolTree.sol";
-import {PqzPoolDigest, PoolNotCanonical} from "../../../src/pqz/pool/PqzPoolTypes.sol";
+import {PqzPoolDigest, PqzPoolPublicDeposit, PoolNotCanonical} from "../../../src/pqz/pool/PqzPoolTypes.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {Holder} from "../../as/helpers/RegFixture.sol";
@@ -291,7 +291,7 @@ contract PqzPoolExcludeTest is PqzPoolAssocBase {
         _hid2(t, n);
         assertTrue(_same(_assocRoot(t), r), "its step 2: no association leaf");
         assertEq(_anode(t, 0, n).w0, 0, "no level-0 node");
-        if (!_set()) return;
+        vm.skip(!_set());
         V memory v = _fixChain(1);
         address f = _rowToken(v);
         r = _assocRoot(f);
@@ -454,6 +454,60 @@ contract PqzPoolExcludeTest is PqzPoolAssocBase {
         IRegulatedToken(t).freeze(alice, REF, 0, _uid(t));
         _excl(t, 1);
         assertTrue(_excluded(t, 1), "lands under PAUSE and FREEZE");
+    }
+
+    /// The Fable review's A-1 (PQP-0071's stated limit, owner 2026-11-30: no `PAUSE` required): where the step is 1, a
+    /// deposit landed between the path's read and the exclusion makes the exclusion `PoolPathMismatch()`, nothing written
+    /// (the root the deposit left, the epoch, the window, the flag); the control: the path read after it lands.
+    function test_exclude_depositAheadMismatches() public {
+        address t = _three(0);
+        assertEq(_step(t), 1, "step 1");
+        PqzPoolDigest[] memory p = _pathFor(t, 1);
+        _pubDep(t, 64);
+        PqzPoolDigest memory r = _assocRoot(t);
+        uint64 k = _assocRootCount(t);
+        _refused(t, issuer, 1, REF, p, _uid(t), abi.encodeWithSelector(MISMATCH));
+        assertTrue(_same(_assocRoot(t), r), "the root the deposit left");
+        assertEq(_assocRootCount(t), k, "the window unchanged");
+        assertEq(_epoch(t), 0, "the epoch unchanged");
+        assertFalse(_excluded(t, 1), "not excluded");
+        _excl(t, 1);
+        assertTrue(_excluded(t, 1), "the control: the path read after the deposit");
+        _rootIsRebuild(t, "the rebuild's root");
+    }
+
+    /// A-1, the issuer's procedure (`PAUSE` -> exclusions -> `FREEZE` -> resume): under `PAUSE` the deposit that would move
+    /// the root is `TokenPaused(until)` and the exclusion built before it lands with that path.
+    function test_exclude_underPause_depositRefused() public {
+        address t = _three(0);
+        PqzPoolDigest[] memory p = _pathFor(t, 1);
+        PqzPoolPublicDeposit memory d = _pub(t, D1, 0, 64);
+        _give(t, alice, D1 * SCALE);
+        _allow(alice, _digest(t, d));
+        uint64 until = uint64(block.timestamp + 1 days);
+        vm.prank(issuer);
+        IRegulatedToken(t).pause(REF, until, _uid(t));
+        vm.expectRevert(abi.encodeWithSelector(IRegulatedToken.TokenPaused.selector, until));
+        IPqzPool(t).mtxPoolDepositPublic(d, _pqAuth());
+        vm.prank(issuer);
+        IPqzPool(t).poolExclude(1, REF, p, _uid(t));
+        assertTrue(_excluded(t, 1), "the exclusion lands under PAUSE");
+        assertEq(_depositCount(t), 3, "no deposit landed");
+    }
+
+    /// The Fable review's A-2 (PQP-0042): after an exclusion `poolAssocRoots()` answers `rootCount` 1 and `assocEpoch` 1;
+    /// slot 0 is the new root and the slots past it keep the earlier window's roots, which are not live.
+    function test_assocRootsView_afterExclusion() public {
+        address t = _three(0);
+        (PqzPoolDigest[30] memory before, uint64 n0,) = IPqzPool(t).poolAssocRoots();
+        assertGt(n0, 1, "several roots pushed");
+        _excl(t, 1);
+        (PqzPoolDigest[30] memory roots, uint64 n, uint64 epoch) = IPqzPool(t).poolAssocRoots();
+        assertEq(n, 1, "rootCount restarts at 1");
+        assertEq(epoch, 1, "assocEpoch + 1");
+        assertTrue(_same(roots[0], _assocRoot(t)), "slot 0: the live root");
+        assertTrue(_same(roots[1], before[1]), "slot 1: the earlier window's root, kept but not live");
+        assertTrue(roots[1].w0 | roots[1].w1 != 0, "a non-zero slot past rootCount");
     }
 
     /// `poolExclude` is absent from the ABI artifacts of kinds 4 and 5, present on 12 and 13.

@@ -94,7 +94,7 @@ contract PqzPoolDepositCompleteTest is PqzPoolStep2Base {
     /// `test_<view>_rows`: after each fixture token's step 1 (row 0), `poolNoteInStatement` of its step-2 arguments equals
     /// the row byte for byte: `NOTE-IN` `C0` and `C1`, an `OFFCHAIN` token, a Poseidon2 token (the label by `PqzPoolHashP2`).
     function test_statement_rows() public {
-        if (!_set()) return; // the rows' fixture tokens are those of n2304-kmax4096 (the other sets' rows: CI)
+        vm.skip(!_set()); // the rows' fixture tokens are those of n2304-kmax4096 (the other sets' rows: CI)
         V[4] memory vs =
             [_u0(), V(4, false, 0, ALL, true, false, false), _off(), V(4, false, 1, ALL, false, false, true)];
         for (uint256 k; k < 4; ++k) {
@@ -139,7 +139,7 @@ contract PqzPoolDepositCompleteTest is PqzPoolStep2Base {
     /// `ctx` binds `validUntilBlock`: the same call with only it changed has another word at offset 160 (the `hashStruct` of
     /// its struct) and the row's proof is `ProofRejected()`; the unchanged call lands (the control).
     function test_ctx_bindsValidUntilBlock() public {
-        if (!_set()) return;
+        vm.skip(!_set());
         address t = _rowToken(_u0());
         Row memory w = _row2(_name(_u0()));
         _arm(w);
@@ -172,7 +172,7 @@ contract PqzPoolDepositCompleteTest is PqzPoolStep2Base {
 
     /// The proof binds the leaf: the row's call with another leaf (canonical) and the row's proof is `ProofRejected()`.
     function test_changedInput_proofRejected() public {
-        if (!_set()) return;
+        vm.skip(!_set());
         address t = _rowToken(_u0());
         Row memory w = _row2(_name(_u0()));
         _arm(w);
@@ -189,7 +189,7 @@ contract PqzPoolDepositCompleteTest is PqzPoolStep2Base {
     /// The row's step 2 lands: the leaf at index 0, the root the row's, the record `status = 2` and `leafIndex`, the credit
     /// consumed, the completion log `[0]`, `PoolDeposited(0, 0, leaf)`.
     function test_lands_insertsLeaf_setsStatus2_logsCompletion() public {
-        if (!_set()) return;
+        vm.skip(!_set());
         address t = _rowToken(_u0());
         Row memory w = _row2(_name(_u0()));
         _arm(w);
@@ -210,7 +210,7 @@ contract PqzPoolDepositCompleteTest is PqzPoolStep2Base {
     }
 
     function test_reservedReleased() public {
-        if (!_set()) return;
+        vm.skip(!_set());
         address t = _rowToken(_u0());
         Row memory w = _row2(_name(_u0()));
         _arm(w);
@@ -308,7 +308,7 @@ contract PqzPoolDepositCompleteTest is PqzPoolStep2Base {
 
     /// Kind 12's row token: step 2 under `PAUSE` and with its depositor frozen lands (no value leaves the depositor).
     function test_openUnderPauseAndFreeze() public {
-        if (!_set()) return;
+        vm.skip(!_set());
         V memory v = _reg();
         address t = _rowToken(v);
         Row memory w = _row2(_name(v));
@@ -323,7 +323,7 @@ contract PqzPoolDepositCompleteTest is PqzPoolStep2Base {
 
     /// Kind 12: step 2 makes no call into the compliance registry (admission was step 1's, PQP-0070).
     function test_noComplianceRead() public {
-        if (!_set()) return;
+        vm.skip(!_set());
         V memory v = _reg();
         address t = _rowToken(v);
         Row memory w = _row2(_name(v));
@@ -338,7 +338,7 @@ contract PqzPoolDepositCompleteTest is PqzPoolStep2Base {
     /// A scripted step 2 on a `PRECOMPILE` fixture token lands with its recorded op 13 row loaded; without it the stand-in's
     /// miss rule fails the test (the flag set, the poison root stored), never another revert.
     function test_step2_needsItsOp13Row() public {
-        if (!_set()) return;
+        vm.skip(!_set());
         address t = _rowToken(_u0());
         Row memory w = _row2(_name(_u0()));
         pq.accept(_op8(w.st, w.proof));
@@ -359,7 +359,7 @@ contract PqzPoolDepositCompleteTest is PqzPoolStep2Base {
     /// compression; an `OFFCHAIN` token's step 2 makes no op 13 call (its tree is then the library's); the two tokens' note
     /// trees after the same leaf are equal (the op's answer and the library's compressions agree).
     function test_treePath_followsVerifyMode() public {
-        if (!_set()) return;
+        vm.skip(!_set());
         address a = _rowToken(_u0());
         Row memory w = _row2(_name(_u0()));
         _arm(w);
@@ -400,7 +400,7 @@ contract PqzPoolDepositCompleteTest is PqzPoolStep2Base {
     /// Step 2 called from inside another entry of the token (a wrapped token's leg re-entering from `mtxWrapShield`) is
     /// `Reentrancy()`; the harness disarmed, the same call lands (`HookLeg`, Task 10's harness).
     function test_reentry_refused() public {
-        if (!_set()) return;
+        vm.skip(!_set());
         _releaseWrapped();
         HookLeg hook = new HookLeg();
         IFactoryToken.TokenConfig memory c = _cfg(MAX_SHIELDED);

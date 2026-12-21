@@ -11,6 +11,7 @@ import {PqzSet} from "../../../src/pqz/PqzSet.sol";
 import {PqzSafety} from "../../../src/pqz/PqzSafety.sol";
 import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
 import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
+import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {IPqzPool} from "../../../src/pqz/pool/IPqzPool.sol";
 import {
     PqzPoolAspRoot,
@@ -189,6 +190,23 @@ contract PqzPoolStandInGasTest is Test, PqzPoolPrecompileKit {
         assertApproxEqAbs(s13, b13, 1_000, "op 13: the lookup is inside the charge");
     }
 
+    /// The Fable review's D-2: the schedule check `_rowed` reads holds the row's `(op, stmtLen, id)` and refuses a statement
+    /// length or an id the schedule does not hold (where the stand-in would charge its smallest price and answer).
+    function test_scheduledRows_missRefused() public view {
+        string memory p = vm.readFile(
+            string.concat("../../pqz-core/nethermind/runs/2026-12-13-t13-pool-", PqzSet.NAME, "-engine-pqz.json")
+        );
+        uint256 len = vm.parseJsonUint(p, ".schedules[0].pqz[0].stmtLen");
+        bytes32 id = vm.parseJsonBytes32(p, ".schedules[0].pqz[0].id");
+        for (uint256 k; k < 3; ++k) {
+            bytes memory st = new bytes(len + (k == 1 ? 32 : 0));
+            bytes32 x = k == 2 ? ~id : id;
+            assembly ("memory-safe") { mstore(add(st, 64), x) }
+            bytes memory input = abi.encodePacked(uint8(8), uint32(st.length), st, new bytes(100));
+            assertEq(_scheduled(input), k == 0, k == 0 ? "the row" : k == 1 ? "another length" : "another id");
+        }
+    }
+
     /// The `− 2,900` once a transaction: two calls in one transaction cost the caller the same, the chain's price plus a
     /// warm call each (the first call's cold access and the stand-in's `− 2,900` cancel).
     function test_standIn_coldOnce() public {
@@ -263,6 +281,20 @@ abstract contract PqzPoolGasBase is PqzPoolLinkBase, PqzPoolPins {
     uint256 internal cntP;
     uint8 internal m13;
 
+    /// The Fable review's D-2: every proof-op call among `r` (ops 1, 8–12, 14) has its `(op, stmtLen, id)` row in the
+    /// loaded schedule, so no pinned row priced a call the chain's plugin refuses (the zero word) at the schedule's smallest.
+    function _rowed(Vm.AccountAccess[] memory r, string memory what) internal view {
+        for (uint256 i; i < r.length; ++i) {
+            bool call = r[i].kind == VmSafe.AccountAccessKind.Call || r[i].kind == VmSafe.AccountAccessKind.StaticCall;
+            if (!call || r[i].account != PqzSafety.PQZ || r[i].data.length == 0) continue;
+            uint8 op = uint8(r[i].data[0]);
+            if (op != 1 && (op < 8 || op > 12) && op != 14) continue;
+            assertTrue(
+                _scheduled(r[i].data), string.concat(what, ": a proof call of op ", vm.toString(op), " has its row")
+            );
+        }
+    }
+
     /// op 13 calls among `r` of `mode_` (0 `APPEND`, 1 `PATH`, 0xff either) under the token's matrix
     function _n13(Vm.AccountAccess[] memory r, uint8 mode_) internal view returns (uint256 k) {
         for (uint256 i; i < r.length; ++i) {
@@ -274,6 +306,7 @@ abstract contract PqzPoolGasBase is PqzPoolLinkBase, PqzPoolPins {
     }
 
     function _held13(Vm.AccountAccess[] memory rec, string memory what) internal view {
+        _rowed(rec, what);
         assertEq(_n13(rec, 0xff), cntA + cntP, string.concat(what, ": op 13 calls"));
         assertEq(_n13(rec, 0), cntA, string.concat(what, ": APPEND"));
         assertEq(_n13(rec, 1), cntP, string.concat(what, ": PATH"));
@@ -1191,5 +1224,52 @@ contract PqzPoolFirstInsertGasTest is PqzPoolGasBase {
 
     function test_gas_firstInsert_stepA() public {
         _positions(E_A, "mtxPoolWithdrawStepA");
+    }
+}
+
+/// The Fable review's D-1 (PQP-0053, §10): the merged hidden withdraw's dearest shape at the design set, the auditor copy
+/// (two legs), which the scripts' rows leave out there (their merged row is `A0C0L0U0`): a synthetic entry on a fresh
+/// `PRECOMPILE` `CREATOR` token with the auditor (`A0C1L0U1`, n2048-kmax1024's pinned shape), the change at index 0
+/// (`append-seq-0`'s op 13 row), the set's largest proof of the relation, op 10 accepted on exactly its input at the
+/// stand-in's prices. Pinned as `pqz_pool_mtxPoolWithdrawHidden_k4_precompile_mds_all_A0C1L0U1` (`pool_ceilings.py`'s
+/// two-leg `WITHDRAW-HIDDEN` work reads it). UNAUDITED.
+contract PqzPoolMergedTwoLegGasTest is PqzPoolGasBase {
+    function test_gas_mergedTwoLeg_auditor() public {
+        vm.skip(!PqzSet.POOL_MERGED_WITHDRAW || keccak256(bytes(PqzSet.NAME)) != keccak256("n2304-kmax4096"));
+        address t = _make(V(4, false, 0, ALL, true, false, true));
+        _unmock();
+        assertTrue(NormalPqzToken(t).auditorMode() != ZetherTypes.AuditorMode.NONE, "the auditor copy");
+        MerkleRow memory r = _merkleRows(PqzSet.NAME, "append-seq", "mds")[0];
+        pq.loadRow(r.input, r.output);
+        PqzPoolWithdrawHidden memory w;
+        w.chainUid = EnvKit.codeUidOf(t);
+        w.token = t;
+        w.root = _root(t);
+        w.nullifier = _c(700);
+        bytes memory ri = r.input;
+        uint256 a;
+        uint256 b;
+        assembly ("memory-safe") {
+            a := mload(add(ri, 64))
+            b := mload(add(ri, 96))
+        }
+        (w.changeLeaf.w0, w.changeLeaf.w1) = (a, b);
+        w.salt = bytes16(uint128(700));
+        (w.recipient, w.fee, w.feeRecipient) = (bob, WFEE, _feeTo());
+        w.validUntilBlock = uint64(_vub());
+        PqzPoolOutput memory o;
+        o.u = PqzCt.packMem(_blob(701, PqzCt.PK));
+        o.vRecipient = PqzCt.packMem(_blob(702, PqzCt.V));
+        o.vAuditor = PqzCt.packMem(_blob(703, PqzCt.V));
+        bytes memory proof = _filler(_maxProof("WITHDRAW-HIDDEN"));
+        bytes memory st = IPqzPool(t).poolWithdrawHiddenStatement(w, o);
+        pq.accept(abi.encodePacked(uint8(10), uint32(st.length), st, proof));
+        (cntOn, cntA, cntP) = (true, 1, 0);
+        _row(
+            "pqz_pool_mtxPoolWithdrawHidden_k4_precompile_mds_all_A0C1L0U1",
+            t,
+            abi.encodeCall(IPqzPool.mtxPoolWithdrawHidden, (w, o, proof, noVerdict()))
+        );
+        cntOn = false;
     }
 }

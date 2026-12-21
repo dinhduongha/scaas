@@ -23,6 +23,7 @@ prove,test-hooks,pqzh), PQZ_PROVE (pqz_prove). Test keys 0x…01-0x…03 and e2e
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -40,12 +41,13 @@ sys.path.insert(0, os.path.join(ROOT, "pqz-core/params/sets"))
 import gen_pool_hash as GH  # noqa: E402  (the reference permutation; not the plugin's code)
 
 sys.path.insert(0, os.path.join(EVM, "script/onchain"))
-from ragequitfit import split  # noqa: E402  (a receipt's regular and state gas)
+from ragequitfit import floor_of, split  # noqa: E402  (a receipt's standard and state gas, its calldata floor)
 
 MAX_SHIELDED, FUND, MAX_FEE = 1 << 60, 1 << 50, 1 << 32
 DENOMS = [1_000_000, 1_000_000_000]
 GAS = []  # (token, entry, relation, tx, regular, state, total) per accepted call
 DEP = []
+LAST = [None]  # the last transaction this process saw mined, as a saved state names it (`tx_there`)
 
 _dinit0 = E.Deployer.__init__
 
@@ -71,7 +73,9 @@ def _send(self, to, data, what, gas=None):
             gas = min(lim - lim // 128, int(est * 1.5) + 300_000)
         except RuntimeError:
             gas = None  # e2e's own path reports the refused estimate
-    return _send0(self, to, data, what, gas)
+    rc = _send0(self, to, data, what, gas)
+    LAST[0] = {"tx": rc["transactionHash"], "block": rc["blockHash"]}
+    return rc
 
 
 E.Sender.send = _send
@@ -586,8 +590,8 @@ class Rows:
         return st, bytes.fromhex(f["proof"][2:]) if f.get("proof") else None
 
     def send(self, r, data, what, to=None):
-        """`data` sent alone in a block of its own, then its gas recorded: the split from the trace, None where the node
-        answers no trace and neither part is over the regular cap (review G-7)."""
+        """`data` sent alone in a block of its own, then its gas recorded: the regular part as charged (the standard term or
+        the calldata floor) and the state part, None where the receipt, the block and the trace do not name it (G-7)."""
         E.wait_block(int(E.rpc("eth_blockNumber"), 16) + 1)
         blk = int(E.rpc("eth_blockNumber"), 16)
         rc = self.sd.send(to or self.t, data, f"{self.tk['variant']} row {r['k']} {what}")
@@ -597,7 +601,10 @@ class Rows:
             tr = E.rpc("trace_transaction", [rc["transactionHash"]])
         except RuntimeError:
             tr = None
-        regular, state = split(rc, b, tr, tx_cap(self.reg))
+        cap = tx_cap(self.reg)
+        room = int(E.rpc("eth_getTransactionByHash", [rc["transactionHash"]])["gas"], 16) - cap
+        std, state, floor = split(rc, b, data, tr, cap, room)
+        regular = max(std or 0, floor) if std is not None or int(b["gasUsed"], 16) == floor else None
         GAS.append(
             dict(
                 token=self.tk["variant"],
@@ -666,8 +673,8 @@ class Rows:
         )
 
     def refusal(self, r):
-        """A refusal row: the entry's call answering the named error by eth_call (the token's form refuses it first)."""
-        name = r["refusal"][: r["refusal"].index("(")]
+        """A refusal row: the entry's call answering the named error, its arguments too, by eth_call (the token's form refuses
+        it first)."""
         f = TOK.f(r["entry"])
         zero = [zero_of(i) for i in f["inputs"]]
         if f["inputs"][0]["type"] == "tuple":
@@ -683,9 +690,9 @@ class Rows:
             E.rpc("eth_call", [{"from": self.sd.addr, "to": self.t, "data": "0x" + data.hex()}, "latest"])
             E.check(False, f"row {r['k']} {r['entry']}: refused {r['refusal']}")
         except RuntimeError as e:
-            want = E.sel(ERRS.get(name, name + "()")).hex()
             E.check(
-                E.refused_with(str(e), want), f"row {r['k']} {r['entry']}: refused {r['refusal']} ({str(e)[-120:]})"
+                E.revert_data(str(e)) == E.named_error(named(r["refusal"])),
+                f"row {r['k']} {r['entry']}: refused {r['refusal']} ({str(e)[-120:]})",
             )
 
     def run(self):
@@ -1004,6 +1011,15 @@ def zero_of(p):
 ERRS = {}  # error name -> canonical signature, from the token's closure
 
 
+def named(text):
+    """The stage's `Name(1,2)` as `E.named_error` takes it: the error's signature, then every argument's value."""
+    name, args = re.fullmatch(r"(\w+)\((.*)\)", text).groups()
+    args, sig = [int(x, 0) for x in args.split(",") if x], ERRS.get(name, name + "()")
+    if len(args) != len([t for t in sig[len(name) + 1 : -1].split(",") if t]):
+        raise RuntimeError(f"{text}: not the arguments of {sig}")
+    return (sig, *args)
+
+
 def load_errors():
     for d in os.listdir(os.path.join(EVM, E.OUT_DIR)):
         if not (d.startswith("Pqz") or d.startswith("NormalPqz") or d.startswith("WrappedPqz")):
@@ -1143,8 +1159,9 @@ def summary(path):
         "step | commit | rc | counts",
         f"pool_e2e | {commit} | {1 if E.FAILS else 0} | {ok} ok, {len(E.FAILS)} FAIL, {len(GAS)} accepted pool entries",
         "",
-        "regular / state: one transaction per block, so the block's gasUsed is max(regular, state) (EIP-8037) and the",
-        "receipt's their sum; which is which by the trace's top frame, `unknown` where the node answers none. pins: Task 26,",
+        "regular / state: one transaction per block, so the block's gasUsed is max(regular, state) (EIP-8037), the regular",
+        "one the larger of its standard term and its calldata floor, and the receipt's the larger of standard + state and the",
+        "floor; the trace's top frame names the standard one, `unknown` where they name none. pins: Task 26,",
         "test/vectors/pqz-pool-gas/<set>.json (regular as charged `_tx`, `_state`). over = the receipt above the pin's",
         "tx + state (a finding); '-' no pin of the row.",
         "token | k | entry | relation | op 13 calls | receipt | regular | state | pin tx | pin state | over | tx",
@@ -1195,7 +1212,9 @@ def reuse(addrs):
 def require_release(fac):
     """A reused factory's PQZ releases are this build's (review G-6, R1-2): per enabled kind the release `create_pool`
     requests, with the env version that release records: the implementation's code, its linked libraries' and its body
-    modules' (the env's libraries, the modules last) against the pinned release build."""
+    modules' (the env's libraries, the modules last) against the pinned release build. Returns them: per kind the
+    versions, and each contract's address and code hash."""
+    out = {}
     E.pin_release(os.path.join(EVM, E.OUT_DIR))
     ab = Abi(("OpenFactory",))
     for kind, name in E.RELEASES:
@@ -1213,6 +1232,41 @@ def require_release(fac):
         E.check(
             True, f"reused release of kind {kind} {name}: its code and its {len(names)} libraries' are this build's"
         )
+        out[str(kind)] = {"version": VERSION, "env": rel["envVersion"],
+                          "code": {n: [a.lower(), code_hash(a)] for n, a in [(name, rel["implementation"]), *at.items()]}}  # fmt: skip
+    return out
+
+
+def code_hash(a):
+    return "0x" + E.keccak256(E.code_bytes(a)).hex()
+
+
+STATE_KEYS = ("chainId", "genesis", "registry", "factory", "regCode", "facCode", "set", "release")
+
+
+def state_id(reg, fac, **plan):
+    """What a saved state belongs to (R2-6): the chain, the deploy with its release's whole closure, and the run's plan
+    (the group or configuration, its planned rows). As JSON reads it back."""
+    rel = require_release(fac)
+    if not rel:
+        raise SystemExit(f"RUN_STATE: the factory {fac} holds no release of this build")
+    chain, genesis = int(E.rpc("eth_chainId"), 16), E.rpc("eth_getBlockByNumber", ["0x0", False])["hash"]
+    vals = (chain, genesis, reg, fac, code_hash(reg), code_hash(fac), SET, rel)
+    return json.loads(json.dumps(dict(zip(STATE_KEYS, vals, strict=True)) | plan))
+
+
+def same_state(path, saved, now, last):
+    """A resumed run continues its own state or none: the identities compared whole, then the last transaction of the saved
+    one looked up (a restored copy of the chain has its genesis and its deploy, not that transaction). Refused by name."""
+    saved, name = saved or {}, os.path.basename(path)
+    for k in sorted(set(saved) | set(now)):
+        if k not in saved or k not in now or saved[k] != now[k]:
+            raise SystemExit(
+                f"RUN_STATE {name}: {k}: the file's {str(saved.get(k))[:200]}, this run's {str(now.get(k))[:200]}"
+            )
+    rc = last and E.rpc("eth_getTransactionReceipt", [last["tx"]])
+    if not rc or rc["blockHash"] != last["block"]:
+        raise SystemExit(f"RUN_STATE {name}: its last transaction {last and last['tx']} is not on this chain")
 
 
 FAC = [None]
@@ -1355,7 +1409,7 @@ def pool(pq, sd, reg, create, U, aud, DEC, sk, tusd):
     for n in ("alice", "bob", "aud", "carol"):
         U[n].mlpk = pq.ml_pk(65, U[n].seed)
     if GROUP[0] == "P":
-        precompile_rows()
+        precompile_rows(tx_cap(reg))
         return
     if GROUP[0] == "N":
         no_pool_rows(sd, fac, aud, U)
@@ -1377,8 +1431,24 @@ def pool(pq, sd, reg, create, U, aud, DEC, sk, tusd):
             )
             Rows(pq, sd, reg, U, d, dict(fxt[tk["address"]], **tk), by_ua).run()
         return
+    # groups A, C, R run their last token; the ones before it are created without rows for the stage's plan (group
+    # C: WITHDRAW-HIDDEN, both ragequits, WITHDRAW, so kind 13 takes step A, the link, step B; group R:
+    # WITHDRAW-HIDDEN and RAGEQUIT-HID, so the third takes RAGEQUIT-PUB)
+    vs = {
+        "B": VARIANTS[:-1],
+        "A": VARIANTS[-4:],
+        "C": VARIANTS[:4] + [(13, False, 0, CHAIN, True, True, True)],
+        "R": VARIANTS[:3],
+    }[GROUP[0]]
+    names = [vname(v) for v in vs]
+    planned = [n for n in names if not ONLY[0] or n in ONLY[0]] if GROUP[0] == "B" else names[-1:]
     st = json.load(open(STATE[0])) if STATE[0] and os.path.exists(STATE[0]) else None
-    if st:  # a resumed run (--state): the tokens and seats of the first, their records rebuilt from the test seeds
+    ident = state_id(reg, fac, group=GROUP[0], tokens=names, rows=planned) if STATE[0] else None
+    if st is not None:
+        same_state(STATE[0], st.get("id"), ident, st.get("last"))
+    if (
+        st is not None
+    ):  # a resumed run (--state): the tokens and seats of the first, their records rebuilt from the test seeds
         ROLES.update(st["roles"])
         toks = [tuple(x) for x in st["tokens"]]
         for n, k, t in toks:
@@ -1393,23 +1463,13 @@ def pool(pq, sd, reg, create, U, aud, DEC, sk, tusd):
         E.log(f"resumed {STATE[0]}: {len(toks)} tokens, done {st['done']}, to replay {st['started']}")
     else:
         seats(sd)
-        # groups A, C, R run their last token; the ones before it are created without rows for the stage's plan (group
-        # C: WITHDRAW-HIDDEN, both ragequits, WITHDRAW, so kind 13 takes step A, the link, step B; group R:
-        # WITHDRAW-HIDDEN and RAGEQUIT-HID, so the third takes RAGEQUIT-PUB)
-        vs = {
-            "B": VARIANTS[:-1],
-            "A": VARIANTS[-4:],
-            "C": VARIANTS[:4] + [(13, False, 0, CHAIN, True, True, True)],
-            "R": VARIANTS[:3],
-        }[GROUP[0]]
         po = lambda i, v: (GROUP[0] != "B" and i < len(vs) - 1) or bool(ONLY[0] and vname(v) not in ONLY[0])  # noqa: E731
         toks = [make(pq, sd, fac, aud, U, v, plan_only=po(i, v)) for i, v in enumerate(vs)]
-        st = {"roles": dict(ROLES), "tokens": [list(x) for x in toks], "started": [], "done": []}
+        st = {"id": ident, "roles": dict(ROLES), "tokens": [list(x) for x in toks], "started": [], "done": []}
         if GROUP[0] == "B":
             default_token(sd, fac, aud)
     ROLES["router"] = "0x" + E.words(E.call(fac, E.cd("govRouter()", [])))[0][12:].hex()  # IOpenFactory
-    run = [n for n, _, _ in toks if not ONLY[0] or n in ONLY[0]] if GROUP[0] == "B" else [toks[-1][0]]
-    planned, run = run, [n for n in run if n not in st["done"]]
+    run = [n for n in planned if n not in st["done"]]
     save(st)
     if not run:  # a resumed group with nothing left: no twin, no stage (an empty --tokens is every token)
         E.log(f"group {GROUP[0]}: all {len(planned)} planned variants done")
@@ -1496,8 +1556,10 @@ def ran(st, variant, rows):
 
 
 def save(st):
-    """The group's state (--state, git-ignored scratch): its tokens and seats, the variants started and done (`ran`)."""
+    """The group's state (--state, git-ignored scratch): whose it is (`state_id`), its tokens and seats, the variants
+    started and done (`ran`), the last transaction mined."""
     if STATE[0]:
+        st["last"] = LAST[0] or st.get("last")
         with open(STATE[0], "w") as f:
             json.dump(st, f, indent=1)
 
@@ -1520,18 +1582,17 @@ def relay_code(inp):
     return head(len(head(0))) + inp
 
 
-def _pcall(inp, what, want):
-    """The precompile by eth_call (gas: the 2^24 cap); `want` its last byte (1 accepts, 0 refuses). A frame whose
+def _pcall(inp, what, want, cap):
+    """The precompile by eth_call (gas: `cap`, the chain's, `tx_cap`); `want` its last byte (1 accepts, 0 refuses). A frame whose
     calldata floor passes the cap (EIP-7825 on eth_call; op 10's frames, 264 KB and more) goes through a relay whose
     code (a state override) holds the frame: the precompile reads the same bytes, the calldata is empty."""
-    floor = 21_000 + 64 * len(inp)
     try:
-        if floor <= 1 << 24:
-            r = E.rpc("eth_call", [{"to": E.PQZ, "data": "0x" + inp.hex(), "gas": hex(1 << 24)}, "latest"])
+        if floor_of(len(inp)) <= cap:
+            r = E.rpc("eth_call", [{"to": E.PQZ, "data": "0x" + inp.hex(), "gas": hex(cap)}, "latest"])
         else:
             what += f", {len(inp):,} B through the relay"
             ov = {RELAY: {"code": "0x" + relay_code(inp).hex()}}
-            r = E.rpc("eth_call", [{"to": RELAY, "data": "0x", "gas": hex(1 << 24)}, "latest", ov])
+            r = E.rpc("eth_call", [{"to": RELAY, "data": "0x", "gas": hex(cap)}, "latest", ov])
         got = bytes.fromhex(r[2:])
         E.check(len(got) == 32 and got[-1] == want and got[:-1] == bytes(31), f"precompile {what}: …{got.hex()[-2:]}")
         return len(got) == 32 and got[-1] == want
@@ -1540,7 +1601,7 @@ def _pcall(inp, what, want):
         return False
 
 
-def precompile_rows():
+def precompile_rows(cap):
     """Task 28 Step 1's precompile rows (CTR-PQZ's frame u8(op) ‖ be4(len(statement)) ‖ statement ‖ proof): per op the
     smallest `proofs/` positive answers …01; only then one cheat.json row of the op …00; forced.json's four rows …00."""
     V = os.path.join(VEC, SET)
@@ -1553,7 +1614,7 @@ def precompile_rows():
         inp = _pre(int(r["op"]), bytes.fromhex(r["stmt"][2:]), bytes.fromhex(pf[2:]))
         if int(r["op"]) not in pos or len(inp) < len(pos[int(r["op"])][1]):
             pos[int(r["op"])] = (f"{r['relation']} {r['flags']} {r['matrix']}", inp)
-    ok = {op: _pcall(inp, f"op {op} positive {n}", 1) for op, (n, inp) in sorted(pos.items())}
+    ok = {op: _pcall(inp, f"op {op} positive {n}", 1, cap) for op, (n, inp) in sorted(pos.items())}
     cheat = json.load(open(os.path.join(V, "cheat.json")))["rows"]
     done = set()
     for r in cheat:
@@ -1563,12 +1624,12 @@ def precompile_rows():
         pf = json.load(open(os.path.join(V, r["proofFile"])))["proof"]
         inp = _pre(op, bytes.fromhex(r["stmt"][2:]), bytes.fromhex(pf[2:]))
         done.add(op)
-        _pcall(inp, f"op {op} cheat {r['name']}", 0)
+        _pcall(inp, f"op {op} cheat {r['name']}", 0, cap)
     E.check(done == {op for op, v in ok.items() if v}, f"precompile: a cheat row for every op ({sorted(done)})")
     for r in json.load(open(os.path.join(V, "forced.json")))["rows"]:
         if ok.get(int(r["op"])):
             inp = _pre(int(r["op"]), bytes.fromhex(r["stmt"][2:]), bytes.fromhex(r["proof"][2:]))
-            _pcall(inp, f"forced {r['matrix']} {r['circuit']} as {r['opTag']} (reaches {r['reaches']})", 0)
+            _pcall(inp, f"forced {r['matrix']} {r['circuit']} as {r['opTag']} (reaches {r['reaches']})", 0, cap)
 
 
 def no_pool_rows(sd, fac, aud, U):

@@ -293,7 +293,7 @@ contract PqzPoolWithdrawHiddenTest is PqzPoolWithdrawBase {
         assertEq(IPqzPool(t).poolWithdrawHiddenStatement(r, x.o), _want(t, r, x), "not the relayer");
         PqzPoolWithdrawHidden memory e = _wh(t, 512);
         vm.roll(e.validUntilBlock + 1);
-        vm.expectRevert();
+        vm.expectRevert(IPqzPool.PoolExpired.selector);
         IPqzPool(t).mtxPoolWithdrawHidden(e, x.o, P, noVerdict());
         assertEq(IPqzPool(t).poolWithdrawHiddenStatement(e, x.o), _want(t, e, x), "expired");
     }
@@ -634,7 +634,7 @@ contract PqzPoolWithdrawHiddenTest is PqzPoolWithdrawBase {
         _sendH(t, w, x.o);
         bytes memory st = NormalPqzToken(t).disclosureStatement(_ref(w), 0, 7, 1, 0);
         assertEq(_slice(st, 288 + PqzCt.PK, PqzCt.PK + PqzCt.V), bytes.concat(x.u, x.vR), "leg 0: u, vRecipient");
-        vm.expectRevert();
+        vm.expectPartialRevert(IPqzToken.BadPayload.selector);
         NormalPqzToken(t).disclosureStatement(_ref(w), 1, 7, 1, 0);
     }
 

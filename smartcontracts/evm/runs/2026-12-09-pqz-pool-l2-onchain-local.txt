@@ -73,3 +73,43 @@ governance | GovernanceRouter | 83 | 70 | 1 / 1 / 0
 34,157,315 | cache | P2-k12 row 0 step 1 (op 1 to the sink, pqz_prove)
 33,100,031 | precompile | D-k5 row 15 RAGEQUIT-HID (op 12, the stage's proof 205,528 B)
 1,466,492 | cache | P2-k12 row 11 mtxPqzPoolExclude(3) through the GovernanceRouter, fee 0
+
+## 2026-12-20: the final on-chain run of the PQ groups, matrix.sh local MATRIX_GROUPS="pq pqoff pqzpool". UNAUDITED.
+# Tree: 85df94d72 (the final reviewed tree) + 954298be6 / 549eea047 (ragequitfit.py's refund split, not read by these groups);
+#   0cb255f5f (pool vectors' "inputs" line) and 525d1cf37 (CI only) on the branch. No contract was edited.
+# Target local: a fresh anvil (chain 31337) for the deploy; the PQ groups on a fresh local Nethermind copy, chain 22779:
+#   COPY=<repo>/scratchpad/onchain-copy-final (matrix.sh inits it), COPY_PROJECT=pqzmatrix, subnet 10.76.25,
+#   COPY_ENGINE=pqz-core/nethermind/chain/engine-pqz.json (the plan names the t13 engine file; that file alone holds no
+#   op 1-7 row and patch-chainspec replaces the engine, so engine-pqz.json, whose last schedule holds its 46 pool rows
+#   unchanged beside the base rows: a deviation accepted by the controller), COPY_IMAGE=scaas/nethermind-pqz:
+#   2.2.0-pooll2-n2304-kmax4096, set n2304-kmax4096. matrix.sh downed the copy and the anvil at the end; no container left.
+# The release faces were deployed (L2 review G-6 fixed): deployTokenImplementation kind 5 37,986,468 and kind 13 39,925,072
+#   gas, against the default build's 62,139,894 for kind 13 in the earlier runs above.
+step | commit | rc | counts
+matrix.sh local MATRIX_GROUPS="pq pqoff pqzpool" | 549eea047 | 0 | deploy ok 137 txs (91 s); pq ok txs 288/288, negatives 11/11 (2,933 s); pqoff ok txs 261/261, negatives 18/18 (2,765 s); pqzpool ok txs 600/600, calls 557/557, negatives 361/361 (7,100 s); 22:01 to 01:38
+coverage.py note --net local | 549eea047 | 0 | 1,149 transactions, status 1: 1,149; 390 negatives refused as expected; PQZ pool rows of the four kinds and the router's mtxPqzPoolExclude NO REASON RECORDED: 0
+# Zether pool rows NO REASON RECORDED: 27 (the four Zether kinds' pool entries and the router's mtxZetherPoolExclude):
+#   their group zetherpool is not in this run, as the plan's Step 4 run names three groups.
+# pqoff ran whole this time (the 2026-12-19 abort, no OnchainForwarder artifact, is gone: e2e.run pins the release build).
+# Not run: the whole on-chain run on local (every group) of Step 4's second half; not in the controller's brief.
+
+## per record file (coverage.py note --net local)
+records | txs | status 1 | max gasUsed | calls ok | negatives
+pq | 288 | 288 | 62,313,549 | 0 / 0 | 11 / 11
+pqoff | 261 | 261 | 54,803,462 | 0 / 0 | 18 / 18
+pqzpool-cache | 165 | 165 | 54,803,462 | 29 / 29 | 26 / 26
+pqzpool-precompile | 435 | 435 | 54,803,462 | 528 / 528 | 335 / 335
+
+## the coverage rows of the four PQZ kinds and the router (local: state-changing called / reached / views reached)
+tokens | NormalPqzToken | 187 | 72 | 40 / 40 / 33
+tokens | WrappedPqzToken | 233 | 98 | 31 / 31 / 33
+tokens | NormalPqzRegulatedToken | 211 | 88 | 37 / 38 / 33
+tokens | WrappedPqzRegulatedToken | 257 | 114 | 28 / 29 / 33
+governance | GovernanceRouter | 83 | 70 | 6 / 6 / 0
+
+## the heaviest pool entries (receipt gasUsed on the copy, each alone in its block)
+36,817,525 | precompile | R-k12 row 12 WITHDRAW-HIDDEN (op 10, the stage's proof 227,592 B)
+36,814,027 | precompile | D-k5 row 12 WITHDRAW-HIDDEN (op 10, the stage's proof 227,656 B)
+36,810,234 | precompile | R-k13 row 12 WITHDRAW-HIDDEN (op 10, the stage's proof 227,144 B)
+36,802,673 | precompile | D-k4 row 12 WITHDRAW-HIDDEN (op 10, the stage's proof 227,144 B)
+1,466,492 | cache | P2-k12 row 11 mtxPqzPoolExclude(3) through the GovernanceRouter, fee 0

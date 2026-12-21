@@ -69,8 +69,14 @@ def builds(pv=None, pp=None, set_=None):
     how = {
         "POOL_VECTORS": f"CARGO_TARGET_DIR=target/{set_} cargo build --release --locked --features prove,test-hooks,pqzh "
         f"(--no-default-features --features pqzl-rust,set-{set_} off the default set) --bin pqz-pool-vectors (pqz-core/ffi)",
-        "PQZ_PROVE": "cargo build --release --features prove --example pqz_prove (pqz-core/ffi)",
+        "PQZ_PROVE": "cargo build --release --locked --features prove (off the default set CARGO_TARGET_DIR=target/<set> "
+        "--no-default-features --features pqzl-rust,set-<set>,prove) --example pqz_prove (pqz-core/ffi)",
     }
+    # Fable G-4: a pqz_prove off the default set is built in target/<set>/, the default set's in no other set's directory
+    sets = ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384", "n2816-kmax65536")
+    at = [x for x in sets if f"{os.sep}target{os.sep}{x}{os.sep}" in os.path.abspath(pp)]
+    if (at != [set_]) if set_ != "n2304-kmax4096" else (at and at != [set_]):
+        raise Refused(f"PQZ_PROVE_OTHER_SET: {os.path.relpath(pp, ROOT)} is no pqz_prove of {set_}; {how['PQZ_PROVE']}")
     for name, b in (("POOL_VECTORS", pv), ("PQZ_PROVE", pp)):
         if not os.access(b, os.X_OK):
             raise Refused(f"{name}_MISSING: {os.path.relpath(b, ROOT)}; {how[name]}")
@@ -138,6 +144,18 @@ def self_test():
             refused("POOL_VECTORS_MISSING", pv=os.path.join(d, "none"), pp=bins["pp"]), "a missing pool-vectors refused"
         )
         want(refused("PQZ_PROVE_MISSING", pv=bins["pv"], pp=os.path.join(d, "none")), "a missing pqz_prove refused")
+        # Fable G-4: the prover's directory names its set
+        at = os.path.join(d, "target", "n2048-kmax1024", "release", "examples")
+        os.makedirs(at)
+        pp2 = os.path.join(at, "pp")
+        os.link(bins["pp"], pp2)
+        open(pp2 + ".d", "w").write(f"{pp2}: {src}\n")
+        want(builds(bins["pv"], pp2, "n2048-kmax1024")[1] == pp2, "a pqz_prove in target/<set>/ passes at that set")
+        want(refused("PQZ_PROVE_OTHER_SET", pv=bins["pv"], pp=bins["pp"], set_="n2048-kmax1024"),
+             "the default set's pqz_prove refused at another set")  # fmt: skip
+        want(
+            refused("PQZ_PROVE_OTHER_SET", pv=bins["pv"], pp=pp2), "another set's pqz_prove refused at the default set"
+        )
         os.utime(src, None)
         os.utime(bins["pv"], (old - 10, old - 10))
         want(refused("POOL_VECTORS_STALE", pv=bins["pv"], pp=bins["pp"]), "a stale pool-vectors refused")
@@ -158,6 +176,12 @@ def self_test():
     want(not classify("ran", "PoolDisabled()")[0], "a call that ran is no refusal")
     sel = "0x" + _kc(b"PoolDisabled()")[:4].hex()
     want(classify(f'... "data": "{sel}"', "PoolDisabled()") == (True, sel), "the named error's selector")
+    want(not classify(f'... "data": "{sel}{1:064x}"', "PoolDisabled()")[0], "words after an error without arguments")
+    want(not classify(field(4), "PqzVerdictMismatch(uint8)")[0], "an error whose arguments the row does not name")
+    want(classify(field(4), None) == (False, mis), "the refusal a probe names")
+    want(
+        all(sg.endswith("()") for sg in ERR.values() if isinstance(sg, str)), "ERR: an error with arguments names them"
+    )
     want(not classify(f'... "data": "{sel}"', "PoolExpired()")[0], "another error refused as unexpected")
     print("pqzpool self-test: " + ("ok" if not bad else "FAIL " + "; ".join(bad)))
     return 1 if bad else 0
@@ -172,37 +196,40 @@ def _kc(b):
 
 
 def classify(msg, want):
-    """An eth_call's answer `msg` (its error text, or "ran") against the named error `want` (a canonical signature, or
-    (signature, argument words...)): (refused as expected, the revert selector seen). Only the node's revert data counts
+    """An eth_call's answer `msg` (its error text, or "ran") against the named error `want` (a canonical signature without
+    arguments, or (signature, argument words...); None: only read): (refused with its whole data, the revert selector
+    seen). Only the node's revert data counts
     (review G-10): a transport error, a gas limit or another refusal is no expected one."""
     if msg == "ran":
         return False, "ran"
     sys.path.insert(0, os.path.join(EVM, "script/pqz"))
     import e2e as _E  # noqa: E402
 
-    d, w = _E.revert_data(msg), _E.named_error(want)
-    return bool(d) and (d == w if isinstance(want, tuple) else d.startswith(w)), "0x" + d[:8] if d else msg[-80:]
+    d = _E.revert_data(msg)
+    return bool(d and want) and d == _E.named_error(want), "0x" + d[:8] if d else msg[-80:]
 
 
 # ------------------------------------------------------------------ the run (a phase: one e2e deploy, its tokens)
 
 E = Q = P = None
 ERR = {
-    "ChainUidMismatch": "ChainUidMismatch(bytes32,bytes32)",
-    "MissingRole": "MissingRole(uint8,bytes32)",
-    "FeatureNotSet": "FeatureNotSet(uint8)",
-    "GrantExhausted": "GrantExhausted(uint8)",
+    "FeatureNotSet": ("FeatureNotSet(uint8)", 5),  # FREEZE
+    "GrantExhausted": ("GrantExhausted(uint8)", 5),  # the grant's field 5, its uses
     "NullifierSpent": "NullifierSpent()",
     "PoolExpired": "PoolExpired()",
     "PoolDisabled": "PoolDisabled()",
-    "PoolDenomination": "PoolDenomination(uint64)",
     "PqzVerdictMismatch": ("PqzVerdictMismatch(uint8)", 2),  # the verdict's field 2, proofSystemId
     "PoolAlreadyExcluded": "PoolAlreadyExcluded()",
     "PoolFieldForMode": "PoolFieldForMode()",
-    "PageTooLarge": "PageTooLarge(uint256)",
-    "TokenPaused": "TokenPaused(uint64)",
-    "Frozen": "Frozen(bytes32)",
+    "PageTooLarge": ("PageTooLarge(uint256)", 101),
 }
+
+
+def sibling(own, other):
+    """The refusal of a sibling chain's word: the contract's own, then the one given."""
+    return ("ChainUidMismatch(bytes32,bytes32)", own, other)
+
+
 TAGS = {}  # token (lower) -> (tag, kind)
 DONE = set()  # (token, negative) already checked once
 LASTSPEND = {}  # token (lower) -> (data, what) of its last accepted spend: the replay at the end
@@ -273,37 +300,37 @@ def _hooks():
             # the stage's named refusal rows (the token's form refuses the other form's entry): as pool_e2e builds them
             n0 = len(E.FAILS)
             P.Rows.refusal(self, r)
-            nm = r["refusal"][: r["refusal"].index("(")]
             f = P.TOK.f(r["entry"])
             Q.REC.append({"net": Q.NET, "to": self.t.lower(), "sel": E.sel(P.TOK.sig(f)).hex(), "tx": "", "gas": 0,
                           "status": 2 if len(E.FAILS) == n0 else 0, "what": f"negative: row {r['k']} {r['entry']}: "
-                          f"refused {r['refusal']}", "expected": P.ERRS.get(nm, nm + "()"), "script": Q.GROUP})  # fmt: skip
+                          f"refused {r['refusal']}", "expected": r["refusal"], "script": Q.GROUP})  # fmt: skip
 
         def negatives(self, r, build, st, proof, signed):
             P.Rows.negatives(self, r, build, st, proof, signed)
             off = self.t.lower() in P.OFF
             cases = []
             if once(self.t, "chain"):
-                cases.append(("a sibling chain word", dict(r["args"], chainUid="0x" + E.kc("sibling", self.t).hex()),
-                              None, "ChainUidMismatch"))  # fmt: skip
+                sib = E.kc("sibling", self.t)
+                cases.append(("a sibling chain word", dict(r["args"], chainUid="0x" + sib.hex()),
+                              None, sibling(E.chain_word(self.t), sib)))  # fmt: skip
             if once(self.t, "expired"):
                 head = int(E.rpc("eth_blockNumber"), 16)
                 cases.append(("expired (validUntilBlock below the head)", dict(r["args"], validUntilBlock=head - 1),
-                              None, "PoolExpired"))  # fmt: skip
+                              None, ERR["PoolExpired"]))  # fmt: skip
             if off and once(self.t, "verdict-id"):
                 cases.append(("the verdict under the PQZL id", r["args"], self.verdict(st, proof, False),
-                              "PqzVerdictMismatch"))  # fmt: skip
+                              ERR["PqzVerdictMismatch"]))  # fmt: skip
             for what, args, sv, err in cases:
                 try:
                     _, data = build(args, proof, sv)
                 except RuntimeError as e:  # the statement view refuses the changed input itself: its answer is the row
-                    ok, got = classify(str(e), ERR[err])
+                    ok, got = classify(str(e), err)
                     Q.REC.append({"net": Q.NET, "to": self.t.lower(), "sel": "", "tx": "", "gas": 0,
                                   "status": 2 if ok else 0, "what": f"negative: row {r['k']} {r['entry']} (its "
-                                  f"statement view): {what}", "expected": ERR[err], "got": got, "script": Q.GROUP})  # fmt: skip
-                    E.check(ok, f"negative row {r['k']} {r['entry']} (statement view) {what}: {ERR[err]} (got {got})")
+                                  f"statement view): {what}", "expected": str(err), "got": got, "script": Q.GROUP})  # fmt: skip
+                    E.check(ok, f"negative row {r['k']} {r['entry']} (statement view) {what}: {err} (got {got})")
                     continue
-                neg(self.t, data, ERR[err], f"row {r['k']} {r['entry']}: {what}")
+                neg(self.t, data, err, f"row {r['k']} {r['entry']}: {what}")
 
         def send(self, r, data, what, to=None):
             tag, kind = TAGS[self.t.lower()]
@@ -331,8 +358,10 @@ def _hooks():
             inner = lambda cw: E.cd(P.EXCL_S, P.EXCL_T, a["depositNo"], bytes.fromhex(a["ref"][2:]),  # noqa: E731
                                     self.asp_path(a), cw)  # fmt: skip
             fw = lambda d: E.cd("forwardCall(address,bytes)", ["w", "b"], self.t, d)  # noqa: E731
-            neg(self.t, inner(E.chain_word(self.t)), ERR["MissingRole"], "poolExclude by a stranger (the sender's EOA)")
-            neg(P.ROLES["issuer"], fw(inner(E.kc("sibling", self.t))), ERR["ChainUidMismatch"],
+            own, sib = E.chain_word(self.t), E.kc("sibling", self.t)
+            neg(self.t, inner(own), ("MissingRole(uint8,bytes32)", 5, E.pad(SD[0].addr)),
+                "poolExclude by a stranger (the sender's EOA)")  # fmt: skip
+            neg(P.ROLES["issuer"], fw(inner(sib)), sibling(own, sib),
                 "poolExclude with a sibling chain word (the issuer seat)", tok=self.t)  # fmt: skip
             P.Rows.e_poolExclude(self, r)
             Q.REC[-1]["frames"] = [[self.t.lower(), E.sel(P.EXCL_S).hex(), "CALL", 1]]  # the seat's inner call
@@ -387,7 +416,7 @@ def paused(t, data, what):
     ref = E.kc("pqzpool pause")
     until = int(E.rpc("eth_getBlockByNumber", ["latest", False])["timestamp"], 16) + 600
     _seat(t, "pause(bytes32,uint64,bytes32)", ["w", "w"], ref, until, what=f"pause (the issuer seat) before {what}")
-    neg(t, data, ERR["TokenPaused"], f"{what} under PAUSE")
+    neg(t, data, ("TokenPaused(uint64)", until), f"{what} under PAUSE")
     _seat(t, "unpause(bytes32,bytes32)", ["w"], ref, what="unpause (the issuer seat)")
 
 
@@ -399,7 +428,7 @@ def regulated_admission(t, data):
     alice = U[0]["alice"].ua
     _seat(t, "freeze(bytes32,bytes32,bytes32,bytes32)", ["w", "w", "w"], alice, ref, E.ZERO32,
           what="freeze(alice) (the issuer seat)")  # fmt: skip
-    neg(t, data, ERR["Frozen"], "step 1 of a frozen depositor")
+    neg(t, data, ("Frozen(bytes32)", alice), "step 1 of a frozen depositor")
     _seat(t, "unfreeze(bytes32,bytes32,bytes32)", ["w", "w"], alice, ref, what="unfreeze(alice) (the issuer seat)")
 
 
@@ -625,7 +654,7 @@ def entry_probe(t, entry, what, want, **over):
     ).items():
         if k in names:
             z[0][names.index(k)] = v
-    neg(t, E.cd(P.TOK.sig(f), [P.ty(i) for i in f["inputs"]], *z), ERR[want], what)
+    neg(t, E.cd(P.TOK.sig(f), [P.ty(i) for i in f["inputs"]], *z), want, what)
 
 
 def finals(staged, off):
@@ -637,14 +666,14 @@ def finals(staged, off):
             data, what = LASTSPEND[t.lower()]
             neg(t, data, ERR["NullifierSpent"], f"{what} replayed on the final state")
     for n, k, t in off:
-        entry_probe(t, "mtxPoolDepositPublic", "a public deposit on a pool-off token", "PoolDisabled")
+        entry_probe(t, "mtxPoolDepositPublic", "a public deposit on a pool-off token", ERR["PoolDisabled"])
     by = {(TAGS[t.lower()][0], k): t for _, k, t in staged}
     for kind in (4, 5):
         if ("D", kind) in by:
             entry_probe(by[("D", kind)], "mtxPoolDepositPublic", "a public deposit on DEFAULT (no denominations)",
-                        "PoolDenomination", denomination=P.DENOMS[0])  # fmt: skip
+                        ("PoolDenomination(uint64)", P.DENOMS[0]), denomination=P.DENOMS[0])  # fmt: skip
             entry_probe(by[("D", kind)], "mtxPoolPostAspRoot", "an ASP root on a token that is not NAMED_ASP",
-                        "PoolFieldForMode")  # fmt: skip
+                        ERR["PoolFieldForMode"])  # fmt: skip
     for kind in (12, 13):  # C has no bit 5: poolExclude through the issuer seat refused FeatureNotSet(5)
         if ("C", kind) in by:
             t = by[("C", kind)]

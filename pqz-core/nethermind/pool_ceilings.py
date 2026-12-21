@@ -17,9 +17,8 @@ and per shape the entry can submit (a PRECOMPILE token: no opening, an empty ver
         each pool hash the entry computes in Solidity (HASHES) + the codec where it takes a packed ciphertext; the proof
         call's length charge 3 ceil((5 + stmtLen + max_proof_len) / 32) is lengthCharge, apart, deducted once
     a ragequit, per depositor kind (owner 2026-12-13; DEPOSITOR_KINDS): E + the kind's verifier cap (the registry's capped
-        call bounds the verifier's frame) + the overhead (the typed digest of PqzPoolRagequitAuth, the key read, the
-        registry's call around the verifier: not measured, counted 0), at the kind's own signature bytes; an msig at its
-        registered worst case w: its figure before the authorization (figure - w is its figure) and the largest w
+        call bounds the verifier's frame) + the overhead (the registry's frame around the verifier, AUTH_OVERHEAD), at the
+        kind's own signature bytes; an msig at its registered worst case w, which holds its members' overhead: its figure before the authorization (figure - w is its figure) and the largest w
         register admits at the set (the debit bound of CTR-PQZ-0012). The public ragequit's figure is its dearest single
         key's; the hidden ragequit has none: a kind over its figure is refused by the SDK fit check (AnonExitUnfit) and
         exits by the public ragequit
@@ -45,6 +44,12 @@ PRICES = os.path.join(HERE, "pool-prices.json")  # op 13's four prices per set, 
 BOUNDS = os.path.join(HERE, "pool-evm-bounds", "bounds.json")
 OUT = os.path.join(HERE, "pool-ceilings.json")
 CAP = 1 << 24
+# the 1,000,000 under 2^24 (owner 2026-12-07), its value kept since a ragequit's work is measured (R2-7). It no longer stands
+# in for work the figure leaves out. On a ragequit it still covers: state the runs did not hold (a second registry
+# generation's walk, cold reads no row took, another payout key), repricing of the EVM or of op 12, an msig's signatures
+# beyond the ABI's one slot (16 gas a byte, about 27,000 for five members), and a shape or kind no run landed. On the other
+# entries, measured on forge pins since R2-10, it also covers what a chain adds to a forge row, the shapes no pin holds
+# and a pass shape's populated delivery.
 LIMIT = CAP - 1_000_000
 BASE = 15_000
 FIGURE_SETS = ("n2048-kmax1024", "n2304-kmax4096")  # n2560-kmax16384: bytes and kind only
@@ -68,9 +73,37 @@ ABI = {
 # the output ciphertext's v legs: "U" (one, two with the auditor copy U1), 1 (the link, whatever its flags), 0 (none)
 LEGS = {"WITHDRAW-HIDDEN": "U", "NOTE-OUT": "U", "RAGEQUIT-HID": "U", "LINK": 1}
 PASS = ("WITHDRAW", "WITHDRAW-COMMIT", "WITHDRAW-HIDDEN")  # a CREATOR (C1) row's pass delivery shape
-# the entry's own work, the spike's allowances (PQP-0053: nullifier and payout work; the entries that insert 100,000)
-WORK = {"RAGEQUIT-PUB": 100_000, "NOTE-OUT": 200_000, "LINK": 200_000, "RAGEQUIT-HID": 200_000}
-WORK_INSERT = 100_000
+# the ragequits' own work by (relation, v legs), measured in place of the spike's 100,000 and 200,000 (L2 re-review R2-7,
+# 2026-12-19): the largest over 135 ragequits landed at n2304-kmax4096 on local copies (both matrices, every depositor kind
+# of the configurations soft, precompile and offchain; smartcontracts/evm/runs/2026-12-13-pqz-pool-l2-ragequit-fit.txt) of
+#     standard gas - 15,000 - 16 a calldata byte - op 12's price and length charge - the registry's authorization frame
+#     - this row's other items (H_6(label), the codec), + 3 a byte up to the maximum proof length,
+# rounded up to 5,000. It holds the token's call through its clone and its face (the calldata copied by each), the body and
+# the proof's digest, the form's checks, the statement, op 12's input and the exit (the payout blob's regular gas); an
+# OFFCHAIN token's verdict too; less 12 gas for each zero byte of the calldata, which 16 B counts whole. At n2048-kmax1024
+# no chain ran: its forge pins are 237,000 to 275,000 below, so the same figures bound it.
+WORK_RAGEQUIT = {("RAGEQUIT-PUB", 0): 585_000, ("RAGEQUIT-HID", 1): 960_000, ("RAGEQUIT-HID", 2): 1_145_000}
+# the other entries' own work by (relation, v legs), measured in place of the spike's 100,000 (an entry that inserts) and
+# 200,000 (NOTE-OUT, LINK) (L2 re-review R2-10, 2026-12-19): no chain run holds these entries with their regular and state
+# gas apart, so the forge pins of both figure sets (smartcontracts/evm/test/vectors/pqz-pool-gas/<set>.json, a PRECOMPILE
+# token at the stand-in's prices; an OFFCHAIN token where the entry writes no tree, since its tree runs in Solidity) by the
+# ragequits' rule: <key>_regular + <key>_calldataGas - 16 a calldata byte - the op's price and length charge - this
+# shape's other items (its tree writes, hashes and codec; NOTE-IN's state-heavy pin is its assoc-step-2 shape) + 3 a byte
+# up to the maximum proof length, the largest rounded up to 5,000. The largest is n2304-kmax4096's in every entry. One
+# key has no pin: NOTE-OUT with one leg takes its two legs' figure (the second leg only adds). WITHDRAW-HIDDEN with two
+# legs is n2304-kmax4096's synthetic merged auditor-copy pin (PqzPoolMergedTwoLegGasTest, 1,063,615; the Fable review's
+# D-1), in place of the extrapolation from n2048-kmax1024 (1,072,980 -> 1,075,000). A pass shape's populated delivery is
+# in no pin: the margin under 2^24 covers it.
+WORK_ENTRY = {
+    ("NOTE-IN", 0): 615_000,
+    ("WITHDRAW", 0): 520_000,
+    ("WITHDRAW-COMMIT", 0): 580_000,
+    ("WITHDRAW-HIDDEN", 1): 875_000,
+    ("WITHDRAW-HIDDEN", 2): 1_065_000,
+    ("NOTE-OUT", 1): 1_110_000,
+    ("NOTE-OUT", 2): 1_110_000,
+    ("LINK", 1): 835_000,
+}
 # (relation, shape) -> the op 13 modes of its tree writes (the contract spec's table of tree writes)
 TREE_WRITES = {
     ("NOTE-IN", "basic"): ("APPEND",),
@@ -102,7 +135,10 @@ DEPOSITOR_KINDS = (
     ("fndsa1024", "solidity", "CAP_FNDSA1024", 5_250_000, 1_280),
 )
 ABI_SIG = 3_328  # the signature ABI's ragequit rows count: single-key ML-DSA-65, 3,309 B padded
-AUTH_OVERHEAD = 0  # the typed digest, the key read, the registry's call around the verifier: not measured, counted 0
+# the registry's requireAuthorized frame less its verifier's, the largest over the same landed rows (mldsa87 on its
+# precompile 21,177; fndsa1024 in Solidity 17,031), rounded up to 1,000; the typed digest and the key read are the token's
+# work, in WORK_RAGEQUIT
+AUTH_OVERHEAD = 22_000
 MSIG_A = 192 + ABI_SIG  # an msig's authorization bytes in its debit bound, at the ABI's one signature slot
 SIG_GAS_MARGIN = 5_000  # SigCheck.GAS_MARGIN
 # the bounds the rows read (bounds.json's items): each tree write's EVM side by op 13 mode (a PATH in a proof row is the
@@ -170,7 +206,10 @@ def execution(relation, shape, matrix, prices, bounds, nv):
     """E's items, each once: [{item, gas}], gas None where no value exists; bounds: {item: gas} at the set (may lack
     any), nv: the packed ciphertext's v legs"""
     modes = TREE_WRITES[(relation, shape)]
-    out = [{"item": "entry work (the spike's allowance)", "gas": WORK_INSERT if modes else WORK[relation]}]
+    if relation in AUTH:
+        out = [{"item": "entry work (measured on landed ragequits)", "gas": WORK_RAGEQUIT[(relation, nv)]}]
+    else:
+        out = [{"item": "entry work (measured on the forge pins)", "gas": WORK_ENTRY[(relation, nv)]}]
     for m in modes:
         out.append({"item": f"{m} EVM side", "gas": bounds.get(EVM_SIDE[m])})
         p = None if prices is None else prices[MERKLE_FIELD[(m, matrix)]]
@@ -187,9 +226,10 @@ def pad32(n):
 
 def registrable_w(set_):
     """the largest msig worst case w register admits as a PQZ holder at the set (UARegistryRegLib._debitFits, txGasCap
-    2^24, a = MSIG_A): w + w / 63 + SigCheck.GAS_MARGIN + PQZ_DEBIT_MIN_GAS + 16 a <= 2^24"""
+    2^24, a = MSIG_A): w + w / 63 + SigCheck.GAS_MARGIN + PQZ_DEBIT_MIN_GAS + PQZ_DEBIT_RETENTION_GAS + 16 a <= 2^24"""
     with open(os.path.join(SETS_DIR, set_, "set.toml"), "rb") as f:
-        room = CAP - SIG_GAS_MARGIN - tomllib.load(f)["debit_min_gas"] - 16 * MSIG_A
+        t = tomllib.load(f)
+    room = CAP - SIG_GAS_MARGIN - t["debit_min_gas"] - t["debit_retention_gas"] - 16 * MSIG_A
     w = room * 63 // 64
     while w + 1 + (w + 1) // 63 <= room:
         w += 1
@@ -216,7 +256,7 @@ def depositor(x, e, set_):
             }
         )
     msig = {
-        "figureBeforeAuth": figure(x["kind"], x["calldata"], e + AUTH_OVERHEAD),
+        "figureBeforeAuth": figure(x["kind"], x["calldata"], e),
         "registrableW": registrable_w(set_),
     }
     return rows, msig
@@ -343,7 +383,7 @@ def compute(pool_vec=POOL_VEC, prices=None, bounds=None):
         " = 2^24 - 1,000,000 - 15,000 - 16 B - E - lengthCharge; floor-bound (floor <= 2^24) = 48 B - E - lengthCharge;"
         " over-cap (floor > 2^24): none; B = max_proof_len padded to 32 + the counted ABI + the packed legs + a pass"
         " delivery; a shape with an execution input lacking a value is unresolved; a ragequit per depositor kind: E + the"
-        " kind's verifier cap + the overhead counted 0 at its signature bytes, an msig's figure before its w (owner"
+        " kind's verifier cap + the registry's overhead at its signature bytes, an msig's figure before its w (owner"
         " 2026-12-13); n2560-kmax16384 bytes and kind only",
         "sets": out,
     }

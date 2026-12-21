@@ -1133,12 +1133,13 @@ MSIG_KINDS = (MLDSA65, MLDSA44)  # erin's member kinds, in the order tried (cont
 ML_SIG = {MLDSA44: 2_420, MLDSA65: 3_309}
 
 
-def msig2_fits(cap, sig, budget, tx_cap, debit):
+def msig2_fits(cap, sig, budget, tx_cap, debit, keep=0):
     """The registry's limit on a 2-of-2 msig that holds a PQZ key, members of one kind with verify cap `cap` and `sig`
-    signature bytes (UARegistryRegLib `_worst` + `_worstHeld`, `_membersWorst`, `_debitFits`; CTR-PQZ-0012)."""
+    signature bytes (UARegistryRegLib `_worst` + `_worstHeld`, `_membersWorst`, `_debitFits`; CTR-PQZ-0012); `keep` the
+    set's `PQZ_DEBIT_RETENTION_GAS`, line 1 only (owner 2026-12-19, CTR-UA-0016)."""
     w = 2 * (cap + 45_000) + 3_500 + max(0, cap - 400_000) // 63
     a = 2 * (192 + (sig + 31) // 32 * 32)
-    return w <= budget and w + w // 63 + 5_000 + debit + 16 * a <= tx_cap and debit + 64 * a <= tx_cap
+    return w <= budget and w + w // 63 + 5_000 + debit + keep + 16 * a <= tx_cap and debit + 64 * a <= tx_cap
 
 
 def debit_signer(u, eoa):
@@ -1688,10 +1689,10 @@ def self_test():
         ("n2304-kmax4096", CAP_ML_CACHE[0], MLDSA44, True),
         ("n2048-kmax1024", CAP_ML, MLDSA65, True),
         ("n2048-kmax1024", CAP_ML_CACHE[1], MLDSA65, False),
-        ("n2048-kmax1024", CAP_ML_CACHE[0], MLDSA44, True),
+        ("n2048-kmax1024", CAP_ML_CACHE[0], MLDSA44, False),  # owner 2026-12-19: the debit's retention term
         ("n2816-kmax65536", CAP_ML_CACHE[0], MLDSA44, False),
     ):
-        got = msig2_fits(cap, ML_SIG[mk], BUDGET, 1 << 24, PG.debit_min_gas(st))
+        got = msig2_fits(cap, ML_SIG[mk], BUDGET, 1 << 24, PG.debit_min_gas(st), PG.debit_retention_gas(st))
         check(got == ok, f"msig2_fits {st} {mk:#06x} cap {cap:,} = {ok}")
     check(not msig2_fits(CAP_ML_CACHE[0], 2_420, 8_000_000, 1 << 24, 0), "msig2_fits: the verify budget alone refuses")
     fu, ms_, saved = UA(name="f", kind=MLDSA65), UA(name="m", kind=MSIG, members=[UA(kind=MLDSA44)]), set(ML_CACHED)
@@ -2444,6 +2445,7 @@ def run(kd, kr, ke):
         int(call(reg, cd("verifyBudget()", [])), 16),
         int(call(reg, cd("txGasCap()", [])), 16),
         PG.debit_min_gas(K.SET),
+        PG.debit_retention_gas(K.SET),
     )
     for mk in MSIG_KINDS:
         cap = int(call(reg, cd("verifyCap(uint16)", ["w"], mk)), 16)

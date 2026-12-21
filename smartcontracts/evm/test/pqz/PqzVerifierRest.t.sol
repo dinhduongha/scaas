@@ -30,8 +30,9 @@ import {MockERC20} from "../helpers/Mocks.sol";
 ///         entry is logged `REST <set> | entry | regular | standard | floor | state`: regular = 15,000 + max(calldata 4 / 16
 ///         + execution, 64 per byte), standard and floor its two terms each with the 15,000 once. `PQZ_VERIFIER_REST_GAS`
 ///         is at least every standard term and `PQZ_VERIFIER_REST_FLOOR_GAS` every floor term; at the set without a pool
-///         each equals the largest rounded up to 1,000 (where a pool exists its entries, `test/pqz/pool/PqzPoolRest.t.sol`,
-///         are the costliest). UNAUDITED.
+///         `PQZ_VERIFIER_REST_MEASURED_GAS` and `REST_FLOOR` each equal the largest rounded up to 1,000 and `REST` is the
+///         measured part + the retention gap + the margin (CTR-PQZ-0028 "verifier-rest-parts"; where a pool exists its
+///         entries, `test/pqz/pool/PqzPoolRest.t.sol`, are the costliest). UNAUDITED.
 contract PqzVerifierRestTokenTest is PqzOffchainBase {
     uint256 internal constant RKEY = 0xA11CE;
     address internal constant RELAYER = address(0x7E1A7E);
@@ -318,8 +319,8 @@ contract PqzVerifierRestTokenTest is PqzOffchainBase {
         );
     }
 
-    /// Set-sensitive: `REST` at least each token entry's full relayed regular gas; at the set without a pool, equal to the
-    /// largest rounded up to 1,000.
+    /// Set-sensitive: `REST` at least each token entry's full relayed regular gas; at the set without a pool, its measured part
+    /// equal to the largest rounded up to 1,000 and `REST` that + the retention gap + the margin.
     function test_offchainRest_isTheCostliestVerdictEntry() public {
         _single(false);
         _single(true);
@@ -332,11 +333,21 @@ contract PqzVerifierRestTokenTest is PqzOffchainBase {
         console2.log(
             string.concat("REST ", PqzSet.NAME, " | token entries: largest standard / largest floor"), maxStd, maxFloor
         );
-        assertGe(rest, maxStd, "set.toml verifier_rest_gas: at least every token entry's standard term");
+        assertGe(rest, maxStd, "PQZ_VERIFIER_REST_GAS: at least every token entry's standard term");
         assertGe(restFloor, maxFloor, "set.toml verifier_rest_floor_gas: at least every token entry's floor term");
         if (!PqzSet.HAS_POOL) {
             // the measured terms rounded up to 1,000, nothing added (the 5,000 above is the decomposition's check only)
-            assertEq(rest, (maxStd + 999) / 1_000 * 1_000, "REST: the largest standard term rounded up to 1,000");
+            assertEq(
+                PqzSet.PQZ_VERIFIER_REST_MEASURED_GAS,
+                (maxStd + 999) / 1_000 * 1_000,
+                "REST's measured part: the largest standard term rounded up to 1,000"
+            );
+            assertEq(
+                rest,
+                PqzSet.PQZ_VERIFIER_REST_MEASURED_GAS + PqzSet.PQZ_VERIFIER_RETENTION_GAS
+                    + PqzSet.PQZ_VERIFIER_REST_MARGIN_GAS,
+                "REST: measured + retention + margin"
+            );
             assertEq(
                 restFloor, (maxFloor + 999) / 1_000 * 1_000, "REST_FLOOR: the largest floor term rounded up to 1,000"
             );

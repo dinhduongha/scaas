@@ -465,8 +465,12 @@ node's, for every consumer. **UNAUDITED.**
   is `HEX_ARGS_REFUSED`; the struct itself (`pqzVerdict`, or its fields inside `pqz_verdict`) is `BAD_PAYLOAD`. The verdict is
   never in the typed digest: like `relayer` / `feeRecipient` it is unbound, and a relayer may swap it for another valid one over
   the same hashes, harmlessly.
-- **Pool entries** take the same sub-object; the hidden deposit's step 1 (`UAPqzPoolDepositHidden`, a debit) is filled as the
-  twelve are, its statement the token's `poolDepositHiddenStatement` (BUILT, `every_debit_row_is_filled_on_an_offchain_token`);
+- **Pool entries** take the same sub-object; the hidden deposit's step 1 (`UAPqzPoolDepositHidden`, a debit) is rebuilt as the
+  twelve are, its statement the token's `poolDepositHiddenStatement` (BUILT, `every_debit_row_is_filled_on_an_offchain_token`),
+  but from the job's own verdict only: `POST /v1/pqz-verdict` serves no pool entry ([NODE-JOB-0034](#NODE-JOB-0034)), so
+  without a usable one the job is `PQZ_VERDICT_MISSING` back in the queue, nothing asked, no renewal, zero sends, as
+  NODE-JOB-0022's job without a source (BUILT, `pool_entry_verdict_is_the_jobs_own`), at door A a 400 as that job's
+  (BUILT, `pqz_fee_mismatch_is_422`);
   a debit row without a statement view on this node is refused `PQZ_VIEW_UNKNOWN` (`dead`, zero sends). The pool entries' `proofSystemId`, request classes, renewal and waits are
   [NODE-JOB-0034](#NODE-JOB-0034)'s.
 - **`PRECOMPILE` token** (or one without `pqzVerifyConfig()`): the node sends the empty verdict; a job carrying `pqz_verdict` is
