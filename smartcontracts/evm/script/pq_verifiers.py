@@ -27,7 +27,8 @@ With UA_GEN_BOOK deploy.sh does not run this step (FP-9: a later generation send
       [--chain <id> --block0 <hash>]: an entry (KP-23): the live fork gate (fork_live_gate.py) first, always; alone on
       the chain its first node names (the probe built into FOUNDRY_OUT), with --chain / --block0 on that pair; the run is
       then bound to the gated pair: read and sent only through the nodes reporting it, each node's own pair checked in
-      the read too, another pair refused FORK_GATE_CHAIN, nothing sent (review V-1, V-6, R1-E-7). deploy.sh evm gates
+      the read too and every node again right before each send, another pair refused FORK_GATE_CHAIN, nothing sent
+      (review V-1, V-6, R1-E-7, R2-E-8). deploy.sh evm gates
       the pair itself and imports `deploy_sh`, the same step bound to it without a second gate (review R1-A-9)
   PQ_VERIFIERS=kinds: the five kinds' wrappers only, no 0x0142 verifier (mldsaalt.sh, FP-11)
   python3 -I script/pq_verifiers.py address <j> <candidate> <cap>    the wrapper address of kind j (0-4) (UADeploy.t.sol)
@@ -37,6 +38,7 @@ to stderr. Never a key, never a URL. Exit 1 on a refusal. UNAUDITED tooling."""
 
 import json
 import os
+import re
 import sys
 import time
 
@@ -311,15 +313,22 @@ def simulate(call, tag, frm, init, at):
     return "ok" if F.data(r)[-40:] == at[2:].lower() and len(r) == 42 else REVERT
 
 
-def chain_read(frm, env, fl, pqz_init, pair=None):
+def chain_read(frm, env, fl, pqz_init, pair):
     """The read's body: what is listed, what is there, what each creation would do; one complete JSON answer. Bound to
     the gated `pair`, each node's own (chain id, block 0) in the read: another is FORK_GATE_CHAIN, a SystemExit that
-    neither failover nor the vote catches (review V-1, R1-E-7: an outvoted node stayed a send target)."""
+    neither failover nor the vote catches (review V-1, R1-E-7: an outvoted node stayed a send target); another chain id
+    at once, before the block-0 read (R2-E-8). The read is not what keeps a node off the send: `send` identifies every
+    node again before it sends."""
 
     def body(call, tag, head):
         cid = F.qty(call("eth_chainId", []))
+        if cid != pair[0]:  # review R2-E-8: another chain id refuses at once, before a block-0 read that may fail
+            raise SystemExit(
+                f"[deploy] pq-verifiers FAIL FORK_GATE_CHAIN: a node reads chain {cid}, not the gated "
+                f"{pair[0]} / {pair[1]}; nothing sent"
+            )
         block0 = F.data(call("eth_getBlockByNumber", ["0x0", False])["hash"])
-        if pair is not None and (cid, block0) != (pair[0], pair[1].lower()):
+        if block0 != pair[1].lower():
             raise SystemExit(
                 f"[deploy] pq-verifiers FAIL FORK_GATE_CHAIN: a node reads chain {cid} / {block0}, not the gated "
                 f"{pair[0]} / {pair[1]}; nothing sent"
@@ -403,8 +412,9 @@ def first(nodes, method, params):
     raise RuntimeError(f"{method}: no node answered")
 
 
-def send(nodes, key, chain_id, nonce, init, what):
-    """Signs the creation once and sends the same bytes to every node; waits for its receipt."""
+def send(nodes, pair, key, nonce, init, what):
+    """Signs the creation once for the gated `pair`'s chain and sends the same bytes to every node of `nodes` that
+    reports the pair right before the send (`on_pair`); waits for its receipt."""
     data = E.DEPLOY_SALT + init
     tx = {"from": E.address(key), "to": E.CREATE2_DEPLOYER, "data": "0x" + data.hex()}
     head = E.rpc("eth_getBlockByNumber", ["latest", False])
@@ -412,11 +422,14 @@ def send(nodes, key, chain_id, nonce, init, what):
     raw = (
         "0x"
         + E.legacy_tx(
-            key, nonce, 2 * int(head["baseFeePerGas"], 16) + 10**9, gas, E.CREATE2_DEPLOYER, 0, data, chain_id
+            key, nonce, 2 * int(head["baseFeePerGas"], 16) + 10**9, gas, E.CREATE2_DEPLOYER, 0, data, pair[0]
         ).hex()
     )
     h = "0x" + E.keccak256(bytes.fromhex(raw[2:])).hex()
-    took = [n("eth_sendRawTransaction", [raw]) for n in nodes]
+    # review R2-E-8, the class: the one way a signed transaction leaves the chain step. Each node of the list is
+    # identified again right here, after every read before it: one on another pair refuses the step (FORK_GATE_CHAIN, no
+    # send anywhere); one whose identity read fails is not sent to (on_pair)
+    took = [n("eth_sendRawTransaction", [raw]) for n in on_pair(nodes, pair)]
     if not any(isinstance(a, dict) and str(a.get("result", "")).lower() == h for a in took):
         raise SystemExit(f"[deploy] pq-verifiers FAIL {what}: no node took {h}")
     t0 = time.time()
@@ -475,9 +488,10 @@ def pqz_init():
 
 def on_pair(nodes, pair):
     """Review V-1 (KP-23, ARCH-POS-0015): the nodes that report the gated (chain id, block 0); a node reporting another
-    chain refuses the run (FORK_GATE_CHAIN, as the gate), one whose identity read fails is left out. No pair: every node."""
+    chain refuses the run (FORK_GATE_CHAIN, as the gate), one whose identity read fails is left out. Before the read and
+    again before every send (review R2-E-8). No pair is refused: the step is always bound to a gated one."""
     if pair is None:
-        return nodes
+        raise SystemExit("[deploy] pq-verifiers FAIL FORK_GATE_CHAIN: the chain step has no gated pair; nothing sent")
     on = []
     for i, n in enumerate(nodes):
         same = FG._same_chain(n, *pair)
@@ -494,9 +508,10 @@ def on_pair(nodes, pair):
 
 
 def run(nodes, key, agree=False, env=os.environ, pair=None):
-    """The chain step over `nodes`, bound to the gated `pair` (chain id, block 0 hash) when given: read (failover) and
-    sent only through the nodes on it. E.rpc is the caller's again when it ends, however it ends: an importer's own
+    """The chain step over `nodes`, bound to the gated `pair` (chain id, block 0 hash; none is refused): read (failover)
+    and sent only through the nodes on it, each identified again before every send (review R2-E-8). E.rpc is the caller's again when it ends, however it ends: an importer's own
     wrapper (pq.py's and pqzpool.py's records) keeps reading what follows."""
+    check_runtime_profile(env)  # KP-2: before any read of the step (the gate reads first, sends nothing)
     held = E.rpc
     try:
         on = on_pair(nodes, pair)
@@ -508,7 +523,6 @@ def run(nodes, key, agree=False, env=os.environ, pair=None):
 
 def _run(nodes, on, key, agree, env, pair):
     """`nodes`: the read's (under --rpc-agree the whole list, its denominator); `on`: the sends' and the later reads'."""
-    check_runtime_profile(env)  # KP-2: before any chain-step read (the gate and on_pair read first, send nothing)
     E.SENDER = E.address(key)
     kinds_only = env.get("PQ_VERIFIERS") == "kinds"  # mldsaalt.sh: the five kinds' wrappers, no 0x0142 (FP-11)
     fl = flags(env)
@@ -567,7 +581,7 @@ def _run(nodes, on, key, agree, env, pair):
         gate(s[0], s[1])
     nonce = r["nonce"]
     for s in sends:
-        send(on, key, r["chainId"], nonce, s[1], f"{s[0]} {s[2]}")
+        send(on, pair, key, nonce, s[1], f"{s[0]} {s[2]}")
         nonce += 1
         if first(on, "eth_getCode", [s[2], "latest"]) in ("0x", None):
             raise SystemExit(f"[deploy] pq-verifiers FAIL {s[0]}: no code at {s[2]} after its creation")
@@ -603,16 +617,23 @@ def main(argv):
 
 def args(argv):
     """The command line: (nodes, key, agree, chain, block0); `--chain` or `--block0` without its value is refused, never
-    read as absent (review R1-3)."""
+    read as absent (review R1-3); given twice, refused (R2-A-10); a chain id not decimal or a block 0 not 0x and 64 hex
+    digits, refused by name (R2-2). Each refusal before any call."""
     if not argv or argv[0].startswith("-"):
         sys.exit(__doc__)
     a = argv[1:]
     for o in ("--chain", "--block0"):
-        if o in a and a.index(o) + 1 >= len(a):
+        if a.count(o) > 1:
+            sys.exit(f"{o} given twice")
+        if o in a and (a.index(o) + 1 >= len(a) or a[a.index(o) + 1].startswith("--")):
             sys.exit(f"{o} needs a value")
     chain, block0 = (a[a.index(o) + 1] if o in a else None for o in ("--chain", "--block0"))
     if (chain is None) != (block0 is None):
         sys.exit("--chain and --block0 go together")
+    if chain is not None and not (chain.isdecimal() and chain.isascii()):
+        sys.exit(f"--chain {chain!r}: a decimal chain id")
+    if block0 is not None and not re.fullmatch(r"0x[0-9a-fA-F]{64}", block0):
+        sys.exit(f"--block0 {block0!r}: 0x and 64 hex digits")
     nodes = [F.http_node(u) for u in argv[0].split(",") if u]
     return nodes, int(os.environ["PRIVATE_KEY"], 16), "--rpc-agree" in a, chain, block0
 

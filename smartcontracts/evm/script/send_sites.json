@@ -441,10 +441,10 @@
     },
     {
       "path": "smartcontracts/evm/script/pq_verifiers.py",
-      "line": "took = [n(\"eth_sendRawTransaction\", [raw]) for n in nodes]",
+      "line": "took = [n(\"eth_sendRawTransaction\", [raw]) for n in on_pair(nodes, pair)]",
       "count": 1,
       "list": "gated",
-      "entry": "the chain step: deploy.sh evm (its gate, then pq_verifiers.deploy_sh bound to that pair), e2e.py (its gate, then run on that pair), or script/pq_verifiers.py run alone (its own gate)",
+      "entry": "the chain step: deploy.sh evm (its gate, then pq_verifiers.deploy_sh bound to that pair), e2e.py (its gate, then run on that pair), or script/pq_verifiers.py run alone (its own gate); every node identified again right before the send (review R2-E-8)",
       "test": "smartcontracts/evm/script/test_pq_verifiers.py::cli_alone_gated",
       "positive": "smartcontracts/evm/script/test_pq_verifiers.py::cli_alone_gated (the passing stub)"
     },

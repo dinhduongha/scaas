@@ -129,13 +129,19 @@ def eip8037(node, sender, tag):
 
 
 def _same_chain(node, chain, block0):
-    """True when the node reports (chain, block0); False when it reports another; None when it fails the read."""
+    """True when the node reports (chain, block0); False when it reports another; None when it fails the read. Another
+    chain id is False at once, whatever its block-0 read would do (review R2-E-8)."""
     try:
         cid = F.qty(_call(node, "eth_chainId", []))
+    except (*F.BAD_ANSWER,):
+        return None
+    if cid != int(chain):
+        return False
+    try:
         b0 = F.data((_call(node, "eth_getBlockByNumber", ["0x0", False]) or {})["hash"])
     except (*F.BAD_ANSWER,):
         return None
-    return cid == int(chain) and b0 == block0.lower()
+    return b0 == block0.lower()
 
 
 def _unidentified(method, params):

@@ -139,7 +139,9 @@ def env(chain_id=31337, genesis=B0, own=None, **kw):
 
 
 def go(nodes, e, agree=False, pair=None):
-    """(refusal text or None, sends per node, simulations per node)."""
+    """(refusal text or None, sends per node, simulations per node). No `pair`: the first node's chain's (the step is
+    always bound to a gated pair)."""
+    pair = pair or (nodes[0].c.chain_id, nodes[0].c.block0)
     E.FAILS.clear()
     try:
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
@@ -194,17 +196,17 @@ def read_failure_not_probe_failed():
 
 
 def failover_mid_read_restarts():
-    """Node 1 fails after its first call: the whole read on node 2, from its pin, every block-bound call at its one
-    pinned block hash; then the creations go out."""
+    """Node 1 fails after its identity (two calls, `on_pair`) and its read's first call: the whole read on node 2, from
+    its pin, every block-bound call at its one pinned block hash; then the creations go out."""
     c = Chain()
-    n1, n2 = Node(c, fail_after=1, hash_at="0x" + "22" * 32), Node(c)
+    n1, n2 = Node(c, fail_after=3, hash_at="0x" + "22" * 32), Node(c)
     err, sends, sims = go([n1, n2], env())
     assert err is None and sims == [0, 5] and sends[1] == 5, (err, sends, sims)
-    assert n2.calls[0] == ("eth_getBlockByNumber", ["latest", False]), n2.calls[0]
+    assert n2.calls[2] == ("eth_getBlockByNumber", ["latest", False]), n2.calls[2]
     end = next(i for i, (m, _) in enumerate(n2.calls) if m == "eth_estimateGas")
     tags = [p[-1] for m, p in n2.calls[:end] if m in ("eth_getCode", "eth_call", "eth_getTransactionCount")]
     assert tags and all(t == {"blockHash": HASH} for t in tags), tags
-    assert n1.calls[0] == ("eth_getBlockByNumber", ["latest", False]), n1.calls[0]
+    assert n1.calls[2] == ("eth_getBlockByNumber", ["latest", False]), n1.calls[2]
 
 
 def run_bound_to_gated_pair():
@@ -213,6 +215,15 @@ def run_bound_to_gated_pair():
     identity, zero sends on either (unbound, the read restarted on node 2 and sent there); under --rpc-agree one node of
     three on another chain refuses alike. A node whose identity read fails is never sent to; the read and the sends go to
     the nodes on the pair (positive control)."""
+    # review R2-E-8: no run without a gated pair (it sent to every node unchecked): refused, no call
+    n = Node(Chain())
+    try:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            P.run([n], KEY, False, env())
+        err = None
+    except SystemExit as x:
+        err = str(x.code)
+    assert err and "FORK_GATE_CHAIN" in err and "no gated pair" in err and n.calls == [], (err, n.calls)
     other = Chain(chain_id=1337, block0="0x" + "cc" * 32)
     for agree, nodes in (
         (False, [Node(Chain(), fail_after=1), Node(other)]),
@@ -268,6 +279,86 @@ def run_bound_to_gated_pair():
     # review R1-2: under --rpc-agree the sends go to the nodes on the pair only, never the whole list
     err, sends, _ = go([Node(c), Node(c), Flaky(c)], env(), True, (31337, B0))
     assert err is None and sends == [5, 5, 0], (err, sends)
+
+
+class Turn(Node):
+    """A node whose chain id and block-0 read answer, per phase of the step, "ok" (the gated pair's), "other" (chain 1337
+    / block 0 cc..) or "err" (no answer): `plan` = {phase: (id, block 0)}, a phase left out all "ok". The phase is the
+    chain's, moved by any node: `identity` (on_pair) until a read pins its block, `read` until the first send's gas
+    estimate, then `send` (the re-identification right before each send)."""
+
+    def __init__(self, chain, plan=None):
+        super().__init__(chain)
+        self.plan = plan or {}
+
+    def __call__(self, method, params):
+        c = self.c
+        if c.phase == "identity" and (
+            method == "eth_blockNumber" or (method == "eth_getBlockByNumber" and params[0] != "0x0")
+        ):
+            c.phase = "read"
+        if method == "eth_estimateGas" and "to" in params[0]:
+            c.phase = "send"
+        ident, b0 = self.plan.get(c.phase, ("ok", "ok"))
+        what = (
+            ident
+            if method == "eth_chainId"
+            else b0
+            if method == "eth_getBlockByNumber" and params[0] == "0x0"
+            else None
+        )
+        if what in ("other", "err"):
+            self.calls.append((method, params))
+            if what == "err":
+                return TRANSPORT
+            if method == "eth_chainId":
+                return {"result": hex(1337)}
+            return {"result": {"hash": "0x" + "cc" * 32, "number": "0x0", "timestamp": "0x0"}}
+        return super().__call__(method, params)
+
+
+def reidentified_before_every_send():
+    """Review R2-E-8, the class (KP-23, KP-25, ARCH-POS-0015): a node that leaves the gated pair at any point of the step,
+    or whose identity read fails, never receives a signed creation. Every order (another chain id then an error, another
+    block 0 then an error, an error then another id or block 0, a change or an error only at the send, a change then an
+    error at the identity) in every position (the minority and the majority under --rpc-agree, the first node in
+    failover, failover alone): the refusal's name, and zero sends to the node `X` in every case (zero everywhere on a
+    refusal). A node off the pair refuses the step (FORK_GATE_CHAIN); one unverified right before a send is left out."""
+    X = "X"
+    positions = {
+        "minority": (True, ["N", "N", X]),
+        "majority": (True, ["N", X, X]),
+        "failover first": (False, [X, "N"]),
+        "failover alone": (False, [X]),
+    }
+    FGC, RF = "FORK_GATE_CHAIN", "PQ_READ_FAILED"
+    table = (  # order, plan, per position (minority, majority, failover first, failover alone): refusal or sends
+        ("id then error", {"read": ("other", "err"), "send": ("other", "err")}, (FGC, FGC, FGC, FGC)),
+        ("block 0 then error", {"read": ("ok", "other"), "send": ("ok", "err")}, (FGC, FGC, FGC, FGC)),
+        ("error then id", {"read": ("ok", "err"), "send": ("other", "ok")}, (FGC, RF, FGC, RF)),
+        ("error then block 0", {"read": ("ok", "err"), "send": ("ok", "other")}, (FGC, RF, FGC, RF)),
+        ("id at the send", {"send": ("other", "ok")}, (FGC, FGC, FGC, FGC)),
+        ("error at the send", {"send": ("err", "ok")}, ([5, 5, 0], [5, 0, 0], [0, 5], RF)),
+        ("id then error at identity", {p: ("other", "err") for p in ("identity", "read", "send")}, (FGC,) * 4),
+    )
+    for order, plan, want in table:
+        for (where, (agree, shape)), w in zip(positions.items(), want):
+            c = Chain()
+            c.phase = "identity"
+            nodes = [Turn(c, plan if k == X else None) for k in shape]
+            err, sends, _ = go(nodes, env(), agree, (31337, B0))
+            case = (order, where, err, sends)
+            assert all(n == 0 for n, k in zip(sends, shape) if k == X), case  # never to X
+            if isinstance(w, list):
+                assert err is None and sends == w, case
+            else:
+                assert err and w in err and sends == [0] * len(shape), case
+    assert len(table) * len(positions) == 28
+    # the one send site: pq_verifiers.py sends a signed transaction in `send` alone, after the re-identification
+    src = open(os.path.join(HERE, "pq_verifiers.py")).read()
+    method = '"eth_send' + 'RawTransaction"'  # split: no send site of this file for test_send_sites' scan
+    assert src.count(method) == 1, "pq_verifiers.py: one send site"
+    assert f"n({method}, [raw]) for n in on_pair(nodes, pair)]" in src, "the send not re-identified"
 
 
 def majority_compares_at_one_block_hash():
@@ -399,16 +490,29 @@ def cli_alone_gated():
             assert built == [TG.OUT] * build, (extra, built)
         # review R1-3: a trailing --chain or --block0 without its value is refused, no call (it read as absent and the
         # run gated on the first node's chain)
-        for extra in (["--chain"], pair[:3]):
-            n = Sender()
-            P.F.http_node = lambda url, n=n: n
-            try:
-                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-                    P.main(["http://stub"] + extra)
-                err = None
-            except SystemExit as x:
-                err = str(x.code)
-            assert err and "needs a value" in err and n.calls == [], (extra, err)
+        # R2-A-10: a repeated --chain or --block0 refused (the first pair ran); R2-2: a flag taken as the value, a chain id
+        # not decimal, a block 0 not 0x and 64 hex digits refused by name (deploy_sh ended in a bare ValueError); zero calls
+        for fn in (P.main, P.deploy_sh):
+            for extra, want in (
+                (["--chain"], "needs a value"),
+                (pair[:3], "needs a value"),
+                (pair + ["--chain"], "--chain given twice"),
+                (pair + ["--block0"], "--block0 given twice"),
+                (pair + ["--chain", "1"], "--chain given twice"),
+                (["--chain", "--block0", B0], "--chain needs a value"),
+                (["--chain", "0x7a69", "--block0", B0], "a decimal chain id"),
+                (["--chain", "31337", "--block0", B0[:-2]], "0x and 64 hex digits"),
+                (["--chain", "31337", "--block0", "b0" * 32], "0x and 64 hex digits"),
+            ):
+                n = Sender()
+                P.F.http_node = lambda url, n=n: n
+                try:
+                    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                        fn(["http://stub"] + extra)
+                    err = None
+                except SystemExit as x:
+                    err = str(x.code)
+                assert err and want in err and n.calls == [], (fn.__name__, extra, err)
         # review R1-A-9: one gate per deploy. The command line on the pair: one probe and two estimates; deploy.sh's
         # chain step (`deploy_sh`, after deploy.sh's own gate on that pair): none, bound to the pair (another refused)
         probes = lambda n: (  # noqa: E731
@@ -448,6 +552,29 @@ def cli_alone_gated():
                 os.environ.pop(k, None)
             else:
                 os.environ[k] = v
+
+
+def step_callers_pinned():
+    """Review R2-1 (KP-23): the gate-less ways into the chain step (`deploy_sh`, `run`, `_run`, `send`) are called by the
+    two gated entries alone: deploy.sh evm (`deploy_sh`, after its own gate) and e2e.py's `run` (`run`, after its own
+    gate). A new importer calling one turns this red. Tests, legacy/ and runs/ are not entries."""
+    import re  # noqa: PLC0415
+    import subprocess  # noqa: PLC0415
+
+    root = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+    files = subprocess.run(
+        ["git", "ls-files", "*.py", "*.sh"], cwd=root, capture_output=True, text=True, check=True
+    ).stdout.split()
+    got = set()
+    for f in files:
+        if "/legacy/" in f or f.startswith("runs/") or "/runs/" in f or os.path.basename(f).startswith("test_"):
+            continue
+        src = open(os.path.join(root, f), errors="replace").read()
+        for alias in set(re.findall(r"import pq_verifiers as (\w+)", src)):
+            for fn in re.findall(rf"\b{alias}\.(deploy_sh|run|_run|send)\(", src):
+                got.add((f, fn))
+    want = {("smartcontracts/scripts/deploy.sh", "deploy_sh"), ("smartcontracts/evm/script/pqz/e2e.py", "run")}
+    assert got == want, got
 
 
 # ------------------------------------------------------------------ spec 2026-12-21-pq-kind-path KP-2 to KP-7, KP-21, KP-22
@@ -822,12 +949,14 @@ CASES = (
     failover_mid_read_restarts,
     majority_compares_at_one_block_hash,
     run_bound_to_gated_pair,
+    reidentified_before_every_send,
     same_signed_bytes_to_every_node,
     sender_runtime_profile_confined,
     kinds_only_five_no_0142,
     importer_keeps_its_rpc,
     no_probe_of_its_own,
     cli_alone_gated,
+    step_callers_pinned,
     declared_one_wrapper_siblings_untouched,
     declared_absent_probe_failed,
     declared_has_code,

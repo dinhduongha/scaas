@@ -183,6 +183,10 @@ def another_chain_refused():
         assert not [m for m, _ in other.calls if m in ("eth_call", "eth_estimateGas")], "a check before the chain read"
         other = GateNode(chain=T.Chain(block0="0x" + "b1" * 32))
         assert run([GateNode(), other] if agree else [other], agree, 31337, T.B0)[0] == "FORK_GATE_CHAIN"
+        # review R2-E-8: another chain id whose block-0 read fails is another chain at once, never "unidentified"
+        other = GateNode(chain=T.Chain(chain_id=5), fail=["eth_getBlockByNumber"])
+        r, line = run([GateNode(), GateNode(), other] if agree else [other], agree, 31337, T.B0)
+        assert r == "FORK_GATE_CHAIN", (agree, line)
     assert run([GateNode()], False, 31337, T.B0)[0] == "ok"
 
 
