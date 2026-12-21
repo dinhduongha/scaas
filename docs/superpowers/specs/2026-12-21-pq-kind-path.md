@@ -411,8 +411,9 @@ EIPs (the SCaaS testnet runs Amsterdam without EIP-7954, on purpose).
     - **no deploy target**: a site whose chain takes no deploy, with the reason on its entry: the stub servers
       (`clients/scaas-sdk/tests/public_wraps.rs`, `clients/scaas-sdk/tests/common/fake_chain.rs`,
       `clients/scaas-rpc/tests/evm_fakes.rs`, `script/test_pq_verifiers.py`: no chain behind them); the harnesses
-      under `runs/` (a run record's own throwaway chain, the `osaka` regimes of
-      `runs/2026-12-21-eip8037-estimate-probe.sh` among them); `forkcheck.py`'s check (4) (the backup's own chain at
+      under the run directories `runs/`, `smartcontracts/evm/runs/` and `clients/scaas-sdk/runs/`, each a path from
+      the repository root, never a `runs` directory at any depth (review A-7 of 2026-12-22) (a run record's own
+      throwaway chain, the `osaka` regimes of `runs/2026-12-21-eip8037-estimate-probe.sh` among them); `forkcheck.py`'s check (4) (the backup's own chain at
       an older fork, below; owner 2026-12-21).
   - **No sender runs before Amsterdam.** `deploy_pqchatstore.py local` starts its anvil at `amsterdam`, not
     `cancun`, and `deploy_pqchatstore.py` refuses a chain whose declared fork is not `amsterdam` as `set-gate` does,

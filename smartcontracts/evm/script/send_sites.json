@@ -1,10 +1,20 @@
 {
-  "description": "The send sites of the repository and the live fork gate (spec 2026-12-21-pq-kind-path KP-23, plan Task 2): every place outside legacy/ that broadcasts a forge script or sends a raw or signed transaction to an EVM chain, keyed by its path and the stripped text of the matched line (count: how often that text occurs in the file). The scan's patterns and its scope are in script/test_send_sites.py. Each site is on exactly one list: `gated` (names the entry whose gate it passes before it sends), `calls only` (sends to contracts already deployed and creates none) or `no deploy target` (no chain takes a deploy behind it). A `dirs` row puts every site under a directory of that name on its list. UNAUDITED.",
+  "description": "The send sites of the repository and the live fork gate (spec 2026-12-21-pq-kind-path KP-23, plan Task 2): every place outside legacy/ that broadcasts a forge script or sends a raw or signed transaction to an EVM chain, keyed by its path and the stripped text of the matched line (count: how often that text occurs in the file). The scan's patterns and its scope are in script/test_send_sites.py. Each site is on exactly one list: `gated` (names the entry whose gate it passes before it sends), `calls only` (sends to contracts already deployed and creates none) or `no deploy target` (no chain takes a deploy behind it). A `dirs` row puts every site under that directory (a path from the repository root, review A-7) on its list. UNAUDITED.",
   "dirs": [
     {
       "dir": "runs",
       "list": "no deploy target",
       "reason": "a run record's own harness: its throwaway chain or a past one-off run (the spec's harnesses under runs/, the osaka regimes of the EIP-8037 probe among them)"
+    },
+    {
+      "dir": "smartcontracts/evm/runs",
+      "list": "no deploy target",
+      "reason": "a run record's own harness: the past testnet resets' one-off scripts and the EIP-8037 probe's throwaway chains"
+    },
+    {
+      "dir": "clients/scaas-sdk/runs",
+      "list": "no deploy target",
+      "reason": "a run record's own harness: the SDK's past M20 run on a throwaway Nethermind copy"
     }
   ],
   "sites": [

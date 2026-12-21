@@ -111,6 +111,20 @@ TASKS["21"] = [
         "python3 -I smartcontracts/evm/script/test_send_sites.py ci_runs_anvil_cases",
         "AssertionError",
     ),
+    (
+        "p3-a7-runs-at-any-depth",
+        [("smartcontracts/evm/script/test_send_sites.py",
+          '        under = [c for c in dirs if path.startswith(c + "/")]\n',
+          '        under = [c for c in path.split("/")[:-1] if c in dirs]\n')],
+        "python3 -I smartcontracts/evm/script/test_send_sites.py refusals_each_way",
+        "AssertionError",
+    ),
+    (
+        "p3-a7-cast-publish-unscanned",
+        [("smartcontracts/evm/script/test_send_sites.py", '    r"\\bcast publish\\b",\n', "")],
+        "python3 -I smartcontracts/evm/script/test_send_sites.py refusals_each_way",
+        "AssertionError",
+    ),
 ]
 
 # V-8's harness gates: anvil, forge, cast and cargo on the machine (local only, as task 4's anvil rows); foundry's

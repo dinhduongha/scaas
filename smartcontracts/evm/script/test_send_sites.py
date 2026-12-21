@@ -21,11 +21,14 @@ LIST = os.path.join(HERE, "send_sites.json")
 SELF = "smartcontracts/evm/script/test_send_sites.py"
 LISTS = ("gated", "calls only", "no deploy target")
 
-# The scan, listed once: a forge broadcast, cast's send and create, forge create, the JSON-RPC send methods, alloy's and
-# the node's send calls (the SDK sends through scaas-rpc's eth_sendRawTransaction).
+# The scan, listed once: a forge broadcast, cast's send, publish and create, forge create, the JSON-RPC send methods,
+# alloy's and the node's send calls (the SDK sends through scaas-rpc's eth_sendRawTransaction), a JS `sendTransaction(`
+# (review A-7). `cast mktx` only signs: its bytes reach a chain through one of these, which the scan finds.
 PATTERNS = (
     r"--broadcast\b",
     r"\bcast send\b",
+    r"\bcast publish\b",
+    r"\bsendTransaction\(",
     r"\bforge create\b",
     r"eth_sendRawTransaction",
     r"eth_sendTransaction",
@@ -101,9 +104,10 @@ def problems(found, book):
             bad.append(f"{e['path']}: {e['line']}: {e['list']} without its reason")
         if e.get("list") == "calls only" and CREATES.search(e["line"]):
             bad.append(f"{e['path']}: {e['line']}: on calls only, but the line creates a contract")
+    # a listed directory is a path prefix from the repository root (review A-7: never a component at any depth)
     dirs = {d["dir"]: d for d in book.get("dirs", [])}
     for (path, line), n in sorted(found.items()):
-        under = [c for c in path.split("/")[:-1] if c in dirs]
+        under = [c for c in dirs if path.startswith(c + "/")]
         lists = [e["list"] for e in seen.get((path, line), [])] + [dirs[c]["list"] for c in under]
         if not lists:
             bad.append(f"on no list: {path}: {line}")
@@ -182,17 +186,26 @@ def refusals_each_way():
     calls = dict(two, list="calls only", reason="r")
     assert any("creates a contract" in b for b in problems(f, {"sites": [one, calls]}))
     runs = {"dirs": [{"dir": "runs", "list": "no deploy target", "reason": "r"}], "sites": [one]}
-    assert problems({("a/runs/q.sh", "cast send x"): 1, **{k: 1 for k in [("a/x.py", one["line"])]}}, runs) == []
+    assert problems({("runs/q.sh", "cast send x"): 1, **{k: 1 for k in [("a/x.py", one["line"])]}}, runs) == []
     assert any(
         b.startswith("on 2 lists")
         for b in problems(
-            {("a/runs/q.sh", "cast send x"): 1},
+            {("runs/q.sh", "cast send x"): 1},
             dict(
                 runs,
-                sites=[{"path": "a/runs/q.sh", "line": "cast send x", "count": 1, "list": "calls only", "reason": "r"}],
+                sites=[{"path": "runs/q.sh", "line": "cast send x", "count": 1, "list": "calls only", "reason": "r"}],
             ),
         )
     )
+    # review A-7: a `runs` directory elsewhere is no listed directory: its sender is on no list
+    deep = {("a/runs/q.sh", "cast send x"): 1, ("a/x.py", one["line"]): 1}
+    assert any(b.startswith("on no list: a/runs/q.sh") for b in problems(deep, runs))
+    # and the scan finds `cast publish` and a JS `sendTransaction(`
+    rx = re.compile("|".join(PATTERNS))
+    assert rx.search('cast publish "$RAW"') and rx.search("await wallet.sendTransaction(tx)")
+    assert not rx.search("eth_sendTransaction_x") or rx.search(
+        "eth_sendTransaction"
+    )  # the JSON-RPC name stays one pattern
 
 
 def spec_sites_gated():
