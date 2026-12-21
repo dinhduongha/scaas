@@ -1,0 +1,25 @@
+# PQZ L2 Task 4b (the pool hash of all three sets in every build, PQP-0126): the task's runs, at commit dbd354ef2
+# (branch pqz-l2-4b, from dev 6eb993b14). Full output in git-ignored local logs. UNAUDITED.
+step | commit | rc | counts
+red: cargo test --test pool_hash (before src/pool_hash.rs) | 6eb993b14 + the test | 101 | error[E0432]: unresolved import `pqz_ffi::pool::hash`
+pool_hash at n2304-kmax4096 (default build) | dbd354ef2 | 0 | 6 passed, 0 failed
+pool_hash at n2560-kmax16384 | dbd354ef2 | 0 | 6 passed, 0 failed
+pool_hash at n2048-kmax1024 | dbd354ef2 | 0 | 6 passed, 0 failed
+pool_hash at n2816-kmax65536 (no pqzh, no pqzh-ligero in its tree) | dbd354ef2 | 0 | 6 passed, 0 failed
+six instances' fingerprint, every build | dbd354ef2 | - | 9ce63db02e1fd5f5bb479976a3c82acb06ee1a1ee3764f666385a900fa1d24b2 at all four
+mutants (runs/2026-12-21-l2-t4b-mutants.py) | dbd354ef2 | 0 | 4 killed of 4: hash-one-set-only, hash-behind-pqzh (at n2816-kmax65536), export-ignores-set, export-as-c-symbol
+ffi/run.sh ffi/test --lib, --doc (default set) | dbd354ef2 | 0 | 1 + 2 passed
+cargo test --features prove,test-hooks,fndsa-multi (default set) | dbd354ef2 | 0 | 32 test binaries, 172 passed, 0 failed
+ffi/run.sh ffi/native (verify-only cdylib, fndsa-multi) | dbd354ef2 | 0 | C ABI exports unchanged (7, pqz_ffi.h's); test hooks 0; gmp/mpfr/hexl 0; libm 0; C smoke ok; clippy float_arithmetic ok
+verify-only cdylib against the base build (dev 6eb993b14, same path) | dbd354ef2 | - | .text, .rodata, .data, .data.rel.ro byte-identical; sha256 moves (dc657314... -> ead4a468...) by debug info and build-id only
+ffi/run.sh ffi/wasm | dbd354ef2 | 0 | native = wasm32: 30 lines equal
+ffi/run.sh ffi/bench | dbd354ef2 | 0 | bench rc=0
+wallet-wasm/run.sh n2304-kmax4096 | dbd354ef2 | 0 | 13 passed (103 cases wasm = native)
+pqz-vectors --check (default set) | dbd354ef2 | 0 | 18 files byte-identical
+pqz_kat.py --check (default set) | dbd354ef2 | 0 | pqz_kat: ok
+pqz-pool-vectors --check n2304-kmax4096 | dbd354ef2 | 0 | every file byte-identical, inputs current
+pqz_kat.py --check --pool n2304-kmax4096 | dbd354ef2 | 0 | pqz_kat: ok
+# Notes: the ffi job's full test build was killed by the 3 GB memcg cap once and reran with CAPPED_MEM=4G
+# CARGO_BUILD_JOBS=4. The Nethermind plugin compiles no changed file; its library's loaded sections are byte-identical,
+# so its KATs are unchanged; its ExpectedLibrarySha256 pins (docker builds) move with the bytes at the round's pin step.
+# The full pqz gate (pqz-gate.yml) was not run: it runs once on the final core tree.
