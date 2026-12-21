@@ -36,8 +36,10 @@ contract PqzPoolPublishOrderTest is PqzPoolFixture {
     /// parent commit: the check is the release's, the factory does not move.
     /// merged into public-wraps-build (2026-12-20): the factory of public wraps Part A (`createPublicWraps`), init 0x1c52e6aa…
     /// -> 0x06644851…, runtime 0x8b3a5dee… -> 0xb7a8d017…; the pool task still moves no factory byte
-    bytes32 internal constant FACTORY_INIT = 0x0664485117143326a168d10c1895745e86c11e2f5cdcc8bf30bbcd7bf611456a;
-    bytes32 internal constant FACTORY_RUNTIME = 0xb7a8d017a939c7e69d1f48b90c71702cb7948f8b9758333bbce728cdcf7762b3;
+    /// public wraps review A-1 (01f5530ea, owner 2026-12-21: the implementation read before `gasleft()`): init 0x06644851…
+    /// -> 0x2cc347a7…, runtime 0xb7a8d017… -> 0xe97c9034…
+    bytes32 internal constant FACTORY_INIT = 0x2cc347a7e22d05a76c35d0133ace01d383416c5e15602598741ffb385f4b6d6d;
+    bytes32 internal constant FACTORY_RUNTIME = 0xe97c90340e83317ae6d05f5d92db649a9ffb54791e801f68898633e67ae3bf91;
 
     PqzPoolPrecompile internal pq;
     OpenFactory internal f;
