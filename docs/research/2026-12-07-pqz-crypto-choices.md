@@ -818,6 +818,23 @@ Why each was not chosen:
   - Conclusion on the published figures: not a replacement for `pqzh` in the pool now. It stays the later block-level
     aggregation path. A spike would settle it: a verifier specialised to one pool withdraw (depth-32 path, nullifier,
     note) measured native and in wasm32, the prover without AVX-512, and the proof size at the set's parameters.
+  - **Is `LNP-Lite` required, or does LNP22 as `pqzl` runs it do?** Not required in principle: the earlier works the
+    paper cites (Albrecht et al., Eurocrypt 2024; del Pino et al., Crypto 2025) compose plain LNP with LaBRADOR. The
+    paper names three costs of plain LNP as a round (§1, §5.1) [published]:
+    1. Masking the random projection the plain way needs a modulus too large for LaBRADOR's single-precision
+       arithmetic. `LNP-Lite`'s two-step projection is what lets it run at LaBRADOR's small modulus.
+    2. LNP's inner prover messages are large, and its masking grows the witness LaBRADOR must then compress (slow).
+       `LNP-Lite` wraps the messages in commitments and runs once, after LaBRADOS rounds have shrunk the witness.
+    3. LaBRADOS needs quadratic input constraints, which LaZer's LNP implementation (the root of the `pqzl` fork)
+       lacks.
+    For this repo [inference]: `pqzl` runs at the set's `q`. A LaBRADOR written at that `q` may soften cost 1, at the
+    price of a larger LaBRADOR proof. The pool proof stays a separate system either way; ops 1–7 keep `pqzl`.
+  - **The spike (owner 2026-12-21: one agent, after the matrix-coverage run).** One statement, one pool withdraw
+    (depth-32 path, nullifier, note), two arms:
+    - A: `LNP-Lite` as the paper builds it (`lazer-crypto/labrador`);
+    - B: the `pqzl` fork's LNP22, with quadratic input constraints added, in front of LaBRADOR at the set's `q`.
+    Each arm reports a verifier specialised to the statement (native and wasm32), a prover without AVX-512, and the
+    proof size. The answer decides both questions: whether the pool moves to LaBRADOR, and with which ZK round.
 - **4-k SMILE / MatRiCT / MatRiCT+.** Built for a UTXO ring model with a bounded ring, not a depth-32 tree pool. No
   implementation here.
 - **4-l MPC- and VOLE-in-the-head.** MB-class proofs for circuits of this size (requirement 5, proof size).
