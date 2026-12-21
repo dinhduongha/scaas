@@ -76,8 +76,11 @@ TASKS["12"] = [
         '                _pqPathsNo(row, string.concat(keys[i], " is no kind (mldsa44, mldsa65, mldsa87, fndsa512, fndsa1024)"));',
     ),
     _no("kp2-kind-missing", '_pqPathsNo(row, string.concat(n, " missing (a row declares all five kinds)"));'),
-    _no(
-        "kp2-kind-not-object", '            if (k.length == 0) _pqPathsNo(row, string.concat(n, " is not an object"));'
+    _d(
+        "kp2-kind-not-object",
+        '        catch {\n            _pqPathsNo(row, string.concat(n, " is not an object"));\n        }\n        string memory path',
+        "        catch {}\n        string memory path",
+        "test_kp2_profile_refusals_in_forge",
     ),
     _no(
         "kp2-wrong-path",

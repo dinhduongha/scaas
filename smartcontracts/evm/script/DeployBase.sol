@@ -425,10 +425,10 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     {
         string memory n = _pqName(j);
         if (!vm.keyExistsJson(t, e)) _pqPathsNo(row, string.concat(n, " missing (a row declares all five kinds)"));
-        // a string or number answers no key (forge reverts only on an array): no key is no object holding a path
-        try vm.parseJsonKeys(t, e) returns (string[] memory k) {
-            if (k.length == 0) _pqPathsNo(row, string.concat(n, " is not an object"));
-        } catch {
+        // forge's parseJsonKeys reverts on a string, number, bool, null or array; an empty object goes on to the path check
+        // (deploybook.py refuses it there too)
+        try vm.parseJsonKeys(t, e) returns (string[] memory) {}
+        catch {
             _pqPathsNo(row, string.concat(n, " is not an object"));
         }
         string memory path = _pqJsonString(t, string.concat(e, ".path"));
