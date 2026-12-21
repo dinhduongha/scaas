@@ -330,8 +330,9 @@ run. The send-site entries name their test.
 `scaas-pqz-verifier/tests/anvil.rs`, `smartcontracts/soroban/scripts/e2e-ua-portable-local.sh`; `script/test_send_sites.py`.
 
 **Required properties.** Each harness runs the gate's command line on its anvil, from its deploy key's address,
-with the anvil's chain id and block-0 hash as `--chain` and `--block0`, after the anvil is up, after building the
-probe into the out directory its `forge script` uses, and before that broadcast; a refusal fails the harness with the gate's line.
+with `--out` naming the out directory its `forge script` uses (the gate builds the probe there and reads the anvil's
+chain id and block-0 hash from the anvil itself: a harness knows no other pair, so it passes no `--chain` / `--block0`;
+as built, review D-10 of 2026-12-22), after the anvil is up and before that broadcast; a refusal fails the harness with the gate's line.
 Each harness's anvil hardfork may be set from the test's environment (test code only) so the refusal case can run.
 The send-site test gains its last rule: **every `gated` site names a refusal test that exists** (the test name is
 found in the named file).

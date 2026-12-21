@@ -104,6 +104,13 @@ TASKS["21"] = [
         "cd smartcontracts/vectors/ua && node gen_pq_edge.mjs --check",
         "is not the generator's output",
     ),
+    (
+        "p3-a2-ci-anvil-cases-skipped",
+        [(".github/workflows/ci.yml", 'do echo "## $t"; FORK_GATE_ANVIL=1 python3 "$t" || exit 1; done',
+          'do echo "## $t"; python3 "$t" || exit 1; done')],
+        "python3 -I smartcontracts/evm/script/test_send_sites.py ci_runs_anvil_cases",
+        "AssertionError",
+    ),
 ]
 
 # V-8's harness gates: anvil, forge, cast and cargo on the machine (local only, as task 4's anvil rows); foundry's

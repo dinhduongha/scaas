@@ -258,6 +258,17 @@ def ci_runs_it_on_any_path():
     assert "python3 -I smartcontracts/evm/script/test_send_sites.py" in m.group(1), "the docs job does not run it"
 
 
+def ci_runs_anvil_cases():
+    """Review A-2: the refusal tests `send_sites.json` names for deploy.sh and script/onchain/'s shell entries are opt-in
+    anvil cases (FORK_GATE_ANVIL=1); contract-evm's loop over script/test_*.py sets it, so they run on CI and do not
+    print `skip`."""
+    with open(os.path.join(ROOT, ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
+        ci = f.read()
+    loop = [x for x in ci.split("\n") if "for t in script/test_*.py" in x]
+    assert len(loop) == 1, "no single loop over script/test_*.py in ci.yml"
+    assert 'FORK_GATE_ANVIL=1 python3 "$t"' in loop[0], loop[0].strip()
+
+
 # review V-6: the chain step's gate is never skipped; the argument by which deploy.sh evm once told it the run was gated
 # is gone, and no file passes it (the chain step ignores it: test_pq_verifiers.py cli_alone_gated)
 GATE_PASSED = "--fork-gate-passed"
@@ -286,6 +297,7 @@ CASES = (
     refusals_each_way,
     spec_sites_gated,
     ci_runs_it_on_any_path,
+    ci_runs_anvil_cases,
 )
 
 if __name__ == "__main__":
