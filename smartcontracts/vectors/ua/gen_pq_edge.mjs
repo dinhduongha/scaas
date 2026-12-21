@@ -86,7 +86,13 @@ const FN_CLASSES = [
 const FN_TWIN = { "norm-over": "norm-eq", "dec-2048": "dec-2047", "dec-minus-zero": "norm-eq", "norm-eq": "norm-eq" };
 FN_TWIN["dec-2047"] = "dec-2047";
 /** ML-DSA: each refused class's switch in the verify below (the check that alone refuses it), and its twin. */
-const ML_SWITCH = { "z-bound": "z", "z-over": "z", "hint-padding": "pad", "hint-repeat": "order", "hint-order": "order" };
+const ML_SWITCH = {
+  "z-bound": "z",
+  "z-over": "z",
+  "hint-padding": "pad",
+  "hint-repeat": "order",
+  "hint-order": "order",
+};
 const ML_TWIN = (c) => (c.startsWith("z-") ? "z-valid" : "hint-valid");
 /** The attempt bound of the z rows: per kind, this many messages, each over the whole 16-bit κ range. */
 const Z_MESSAGES = 16;
@@ -129,7 +135,7 @@ const over = (p, B) => normInf(p) >= B;
 /** RejNTTPoly(ρ ‖ j ‖ i) (FIPS 204 Algorithm 30) through noble's XOF128 reader. */
 function rejNtt(xof) {
   const r = new Int32Array(N);
-  for (let j = 0; j < N; ) {
+  for (let j = 0; j < N;) {
     const b = xof();
     for (let i = 0; j < N && i <= b.length - 3; i += 3) {
       const t = (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16)) & 0x7fffff;
@@ -159,7 +165,8 @@ function mlKind(name) {
     }
     return out;
   };
-  const vec = (b, c, n) => Array.from({ length: n }, (_, i) => c.decode(b.subarray(i * c.bytesLen, (i + 1) * c.bytesLen)));
+  const vec = (b, c, n) =>
+    Array.from({ length: n }, (_, i) => c.decode(b.subarray(i * c.bytesLen, (i + 1) * c.bytesLen)));
   const encVec = (v, c) => cat(...v.map((p) => c.encode(p)));
   const decompose = (r) => {
     const rp = mod(r);
@@ -246,7 +253,7 @@ function mlKind(name) {
     const mu = shake256.create({ dkLen: 64 }).update(tr).update(mprime(msg)).digest();
     const rhoP = shake256.create({ dkLen: 64 }).update(key).update(new Uint8Array(32)).update(mu).digest();
     const x256 = cr.XOF256(rhoP, ZC.bytesLen);
-    for (let kappa = 0; kappa + L <= 0x10000; ) {
+    for (let kappa = 0; kappa + L <= 0x10000;) {
       const y = [];
       for (let i = 0; i < L; i++, kappa++) y.push(ZC.decode(x256.get(kappa & 0xff, kappa >> 8)()));
       const yh = y.map((p) => NTT.encode(p.slice()));
@@ -423,7 +430,8 @@ function fndsaRows(name, fv) {
   const rows = [];
   for (const cls of FN_CLASSES) {
     const at = fv.wire.filter((r) => r.kind === name && r.class === cls && (r.input.length - 2) / 2 === len);
-    if (at.length !== 1) throw new Error(`${name}: ${at.length} wire rows of class ${cls} at a 32-byte message, want 1`);
+    if (at.length !== 1)
+      throw new Error(`${name}: ${at.length} wire rows of class ${cls} at a 32-byte message, want 1`);
     const twin = FN_TWIN[cls] ?? "m32-valid";
     rows.push(row(name, cls, at[0].expect, twin, unhex(at[0].input), { from: at[0].id }));
   }
