@@ -6,8 +6,19 @@
 # The provers are refused by name when missing, stale or built without their feature: zether-cli (`hazmat`, its
 # `decrypt`) and zether-pool-vectors (`test-hooks`, its `release <entry>`).
 # From smartcontracts/evm, in the foreground (matrix.sh puts a local target under scripts/capped):
-#   env NET=local RPC=http://127.0.0.1:8545 PRIVATE_KEY=… sh script/onchain/zetherpool.sh
+#   env NET=local RPC=http://127.0.0.1:8545 PRIVATE_KEY=… sh script/onchain/zetherpool.sh [publicwraps]
+# With `publicwraps`: the group `publicwraps` instead (script/onchain/PublicWraps.s.sol, on PublicWrapsE2E: the kind 3 public
+# wraps, CTR-TOK-0032), the same provers, records and negatives.
 set -eu
+G=${1:-zetherpool}
+case $G in
+    zetherpool) S=ZetherPool TC=ZetherPoolGroup SIG='pool()' ;;
+    publicwraps) S=PublicWraps TC=PublicWrapsGroup SIG='group()' ;;
+    *)
+        echo "GROUP_UNKNOWN: $G"
+        exit 2
+        ;;
+esac
 SLOW=--slow
 [ "${ONCHAIN_REMOTE:-0}" != 1 ] || SLOW=
 . script/onchain/fee.sh
@@ -60,20 +71,20 @@ case $("$ZPV" release 2>&1) in *"release <entry>"*) ;; *)
     ;;
 esac
 rc=0
-L=$OUTD/zetherpool-$NET.log
-B=broadcast/ZetherPool.s.sol/$CHAIN/pool-latest.json
+L=$OUTD/$G-$NET.log
+B=broadcast/$S.s.sol/$CHAIN/${SIG%%(*}-latest.json
 rm -f "$B"
 : >"$L"
 remote_fee "$RPC"
-NET=$NET ZETHER_CLI=$ZCLI ZETHER_POOL_VECTORS=$ZPV forge script script/onchain/ZetherPool.s.sol --tc ZetherPoolGroup \
-    --sig 'pool()' --rpc-url "$RPC" --ffi --disable-code-size-limit --broadcast $SLOW --sender "$SENDER" >>"$L" 2>&1 || rc=1
+NET=$NET ZETHER_CLI=$ZCLI ZETHER_POOL_VECTORS=$ZPV forge script script/onchain/$S.s.sol --tc $TC \
+    --sig "$SIG" --rpc-url "$RPC" --ffi --disable-code-size-limit --broadcast $SLOW --sender "$SENDER" >>"$L" 2>&1 || rc=1
 grep -E '^ok |FAIL|Error' "$L" | tail -12 || true
 if [ -f "$B" ]; then
-    python3 -I script/onchain/coverage.py forge "$NET" "deployments/onchain-$NET-zetherpool.json" "$B" || rc=1
-    [ "$NET" != local ] || python3 -I script/onchain/coverage.py trace "$NET" zetherpool "$RPC" || rc=1
-    if [ -f "deployments/onchain-$NET-zetherpool-neg.txt" ]; then
-        python3 -I script/onchain/coverage.py neg "$NET" zetherpool "$RPC" >"$OUTD/zetherpool-neg-$NET.log" 2>&1 || rc=1
-        grep -E '^BAD|^negatives' "$OUTD/zetherpool-neg-$NET.log" || true
+    python3 -I script/onchain/coverage.py forge "$NET" "deployments/onchain-$NET-$G.json" "$B" || rc=1
+    [ "$NET" != local ] || python3 -I script/onchain/coverage.py trace "$NET" "$G" "$RPC" || rc=1
+    if [ -f "deployments/onchain-$NET-$G-neg.txt" ]; then
+        python3 -I script/onchain/coverage.py neg "$NET" "$G" "$RPC" >"$OUTD/$G-neg-$NET.log" 2>&1 || rc=1
+        grep -E '^BAD|^negatives' "$OUTD/$G-neg-$NET.log" || true
     fi
 else
     echo "FAIL no broadcast record $B"

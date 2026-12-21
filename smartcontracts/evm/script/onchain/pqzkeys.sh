@@ -92,6 +92,7 @@ for p in $PH; do
         break
     fi
     runs="$runs $B/$bf-latest.json"
+    [ ! -f "deployments/onchain-$NET-$GN.json" ] || cp "deployments/onchain-$NET-$GN.json" "$T/book-$p.json"
     python3 -I script/onchain/coverage.py neg "$NET" $GN "$RPC" >"$T/neg.txt" 2>&1 || rc=1
     cat "$T/neg.txt" >>"$L"
     grep '^BAD' "$T/neg.txt" | sed "s/^/[$NET\/$GN] FAIL /" || true
@@ -99,6 +100,13 @@ for p in $PH; do
     [ ! -f "$R" ] || mv "$R" "$T/neg-$p.jsonl"
 done
 [ -n "$runs" ] || exit 1
+# each phase's script writes the group's book anew (OnchainBase._writeBook): every phase's book merged, so the contracts of
+# an earlier phase (public's tokens) keep their labels in the records
+python3 -I -c 'import json, sys
+b = {}
+for f in sys.argv[2:]:
+    b.update(json.load(open(f)))
+json.dump(b, open(sys.argv[1], "w"), indent=2)' "deployments/onchain-$NET-$GN.json" "$T"/book-*.json
 python3 -I script/onchain/coverage.py forge "$NET" "deployments/onchain-$NET-$GN.json" $runs >>"$L" 2>&1
 for f in "$T"/neg-*.jsonl; do [ ! -f "$f" ] || cat "$f" >>"$R"; done
 # the frames by debug_traceTransaction: local only by default, as run.sh (a remote node keeps its Debug namespace closed;

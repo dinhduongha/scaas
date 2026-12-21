@@ -435,6 +435,20 @@ contract Gov is OnchainBase {
         );
         vm.broadcast(k2);
         gr.mtxCancelNonce(e, 9, s);
+        // the keyed cancel (CTR-GOV-0033): lane 11 of key 1 in the map the router checks for an op on t0r (the router's own
+        // registry, so its own map: UANonceCancelled); a target with no code refused (TargetHasNoCode)
+        (e, s) = _auth(o, _ty("UACancelNonceFor", "uint256 lane"), t0r, abi.encode(uint256(11)));
+        vm.broadcast(k2);
+        gr.mtxCancelNonceFor(e, t0r, 11, s);
+        require(gr.mtxNonce(_pad(a1), 11) == 1, "keyed cancel");
+        (e, s) = _auth(o, _ty("UACancelNonceFor", "uint256 lane"), a3, abi.encode(uint256(11)));
+        _neg(
+            a2,
+            address(gr),
+            abi.encodeCall(gr.mtxCancelNonceFor, (e, a3, 11, s)),
+            bytes4(keccak256("TargetHasNoCode(address)")), // GovernanceRouterBase's error
+            "gov: mtxCancelNonceFor on a target with no code"
+        );
     }
 
     // ------------------------------------------------------------------ kind 1 through the router (rate admin `iss`)

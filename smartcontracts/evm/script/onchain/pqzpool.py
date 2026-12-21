@@ -41,7 +41,7 @@ import types
 HERE = os.path.dirname(os.path.abspath(__file__))
 EVM = os.path.abspath(os.path.join(HERE, "../.."))
 ROOT = os.path.abspath(os.path.join(EVM, "../.."))
-SEED = os.path.join(EVM, "runs/2026-12-09-pqz-pool-l2-onchain-entries/coverage.json")
+SEED = os.path.join(EVM, "runs/2026-12-21-matrix-coverage-entries/coverage.json")
 KINDS = ("NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken")
 GROUP = "pqzpool"
 
