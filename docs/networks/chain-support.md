@@ -47,7 +47,7 @@ Status: SPECIFIED.
 | `deferred` | deferred by the owner (Polkadot Hub's Substrate sends, 2026-11-22) |
 | `PRECOMPILE`, `OFFCHAIN` | column "PQZ + anonymity mode": which PQZ verification mode a PQZ token, and the PQZ pool on it, uses on the chain (§4, the note on that column) |
 | `after the freeze (owner 2026-11-22)` | moved by the owner to after the freeze: this round's T41 is `evm`, `soroban` and `arweave` only; neither BUILT nor failed (decisions CLI-SDK-0032) |
-| `disabled` | disabled by the owner (ARCH-POS-0018 confirmed: OP, Arbitrum, Base, Celo and Avalanche Fuji, the kinds above the chain's limit, 2026-11-22; classical Zether on a chain without EIP-2537, 2026-12-21, [ARCH-POS-0046](../decisions/ARCH-POS-0046.md)) |
+| `disabled` | disabled by the owner (ARCH-POS-0018 confirmed: OP, Arbitrum, Base, Celo and Avalanche Fuji, the kinds above the chain's limit, 2026-11-22; classical Zether on an EVM chain without EIP-2537, 2026-12-21, [ARCH-POS-0046](../decisions/ARCH-POS-0046.md)) |
 | `T<n>` | task T<n> of the SDK plan (`docs/superpowers/plans/2026-11-17-scaas-sdk.md`); `rpc T24.<x>` its `scaas-rpc` tasks |
 | `CA-T<n>` | task T<n> of the chains-arweave plan (`docs/superpowers/plans/2026-11-21-avax-polkadot-arweave.md`) |
 | `ARCH-POS-0018` | a software path to measure, or a disablement for the owner to confirm ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)) |
@@ -77,7 +77,7 @@ Status: SPECIFIED.
 | 9 | *OP Mainnet* (10; *OP Sepolia* 11155420; tier 3) | B‡ | B | B | B | B | B | B | B‡ | B‡ (`mldsa44`, `mldsa65`, `mldsa87` disabled) | disabled | disabled | B T41.evm | B |
 | 10 | *Arbitrum One* (42161; *Arbitrum Sepolia* 421614; tier 3) | B‡ | B | B | B | B | B | B | B‡ | B‡ (`mldsa44`, `mldsa65`, `mldsa87` disabled) | disabled | disabled | B T41.evm | B |
 | 11 | Linea (59144; Linea Sepolia 59141; tier 2) | B‡ | B | B | B | B | B | B | B‡ | B‡ | B‡ | `OFFCHAIN` | B T41.evm | B |
-| 12 | *Hedera* (295; 296; tier 3, not yet eligible) | B‡ | B | B | B | B | B | B | M ARCH-POS-0018 | M ARCH-POS-0018 | M ARCH-POS-0018 | n/a (PQZ refused in both modes, CTR-PQZ-0027) | B T41.evm (EVM side, a `hedera_ecdsa` payer; the native side's: after the freeze (owner 2026-11-22)) | B (EVM side; native side: after the freeze (owner 2026-11-22), T41.hedera read and ed25519 sends, gRPC-web by default, `tonic` under `fam-hedera-grpc`, owner Q-R5) |
+| 12 | *Hedera* (295; 296; tier 3, not yet eligible) | B‡ | B | B | B | B | B | B | disabled (no EIP-2537, ARCH-POS-0046) | M ARCH-POS-0018 | M ARCH-POS-0018 | n/a (PQZ refused in both modes, CTR-PQZ-0027) | B T41.evm (EVM side, a `hedera_ecdsa` payer; the native side's: after the freeze (owner 2026-11-22)) | B (EVM side; native side: after the freeze (owner 2026-11-22), T41.hedera read and ed25519 sends, gRPC-web by default, `tonic` under `fam-hedera-grpc`, owner Q-R5) |
 | 13 | Avalanche C-Chain (43114; tier 2); *Fuji* (43113; tier 3) | B‡ | B | B | B | B | B | B | disabled (no EIP-2537, ARCH-POS-0046) | B‡ (`mldsa44`, `mldsa65`, `mldsa87` disabled on Fuji) | B‡ (disabled on Fuji) | `OFFCHAIN` (C-Chain; disabled on Fuji) | B T41.evm | B |
 | 14 | *Polkadot Hub* (EVM and Substrate sides; *Paseo*; tier 3; Westend dropped, owner 2026-11-22) | B‡ | P CA-T14 | B | B | B (`max_tx_gas`: P CA-T14) | B | B (`max_tx_gas`: P CA-T14) | disabled (no EIP-2537, CA-T12; ARCH-POS-0046) | P CA-T13 | P CA-T14 | `OFFCHAIN` (P CA-T14) | P CA-T14 (its `max_tx_gas` from T13's Paseo measurement, on the owner's word) | after the freeze (owner 2026-11-22) (read B; T41.dot's sends) |
 | 15 | Moonbeam (Moonbase Alpha; tier 2) | B‡ | B | B | B | B (pinned reads refused: `pinnedReads` false) | B | B (pinned reads refused: the chain profile's `pinned_reads` false, owner 2026-11-22) | B‡ | B‡ (T15 checks its storage gas) | B‡ (T15) | `OFFCHAIN` | B T41.evm (pinned reads refused, plain reads) | B |
@@ -97,7 +97,7 @@ Status: SPECIFIED.
 Row 8 (Ethereum Classic, 61; Mordor 63) is removed: the owner dropped ETC on 2026-11-22 (decisions CLI-SDK-0032: ETC has no
 finalized block); its chain profiles are in `smartcontracts/evm/legacy/chains/`. The other rows keep their numbers.
 
-Counts (25 rows; row 26, ICP, added 2026-12-03 as SPECIFIED, nothing built): Contract B 22 (13 B‡), P 1, n/a 2. Relay B 21, P 2, n/a 2. Index B 22, P 1, n/a 2. Signing B 18, P 1, after the freeze 5, n/a 1. rpc read B 23, P 1, n/a 1. rpc write B 16, M 1, after the freeze 7, n/a 1. SDK B 16, P 1, after the freeze 7, n/a 1. Zether B 11 (10 B‡), P 1, M 11, n/a 2. PQ B 12 (11 B‡; on 5 of them kinds disabled), P 4, M 7, n/a 2. PQZ B 9 (8 B‡; on 2 of them disabled on one network), P 1, M 10, disabled 3, n/a 2. Self-relay B 14, P 1, M 1, after the freeze 7, n/a 2. Native B 15, M 1, after the freeze 9 (8 of them with the read built).
+Counts (25 rows; row 26, ICP, added 2026-12-03 as SPECIFIED, nothing built): Contract B 22 (13 B‡), P 1, n/a 2. Relay B 21, P 2, n/a 2. Index B 22, P 1, n/a 2. Signing B 18, P 1, after the freeze 5, n/a 1. rpc read B 23, P 1, n/a 1. rpc write B 16, M 1, after the freeze 7, n/a 1. SDK B 16, P 1, after the freeze 7, n/a 1. Zether B 11 (10 B‡), P 1, M 8, disabled 3, n/a 2. PQ B 12 (11 B‡; on 5 of them kinds disabled), P 4, M 7, n/a 2. PQZ B 9 (8 B‡; on 2 of them disabled on one network), P 1, M 10, disabled 3, n/a 2. Self-relay B 14, P 1, M 1, after the freeze 7, n/a 2. Native B 15, M 1, after the freeze 9 (8 of them with the read built).
 
 **SDK plan T39's re-read (2026-11-22, at `origin/ua-rs-sign` fe435934b).** This round's T41 is `evm`, `soroban` and `arweave` only
 (owner 2026-11-22: this round's T41 is only the current slices, the rest after the freeze; decisions CLI-SDK-0032); the other families' cells read "after the freeze", counted as neither BUILT nor failed.
@@ -148,8 +148,9 @@ Status: SPECIFIED.
   fit it until it raises its code size (owner 2026-11-09; the public Hedera testnet refused runtime above 24,576 B); a small
   contract that needs none of them can deploy. Nothing is deployed on Hedera; the code behind `IS_HEDERA` (HIP-632, HTS
   `0x167`, `HederaMandateWallet`) stays unchanged (owner 2026-11-26). HCS is outside the EVM and has no code here. Classical Zether needs EIP-2537 ([CTR-ZTH-0032](../contracts/zether.md#CTR-ZTH-0032)),
+  which HSCS lacks: a confirmed disablement since 2026-12-21 ([ARCH-POS-0046](../decisions/ARCH-POS-0046.md)).
   PQZ is refused there ([CTR-PQZ-0027](../contracts/pq-zero-knowledge.md#CTR-PQZ-0027)) and `mldsa87` does not fit the 10.5 M verify
-  budget: none of the three is a confirmed disablement under ARCH-POS-0018, so each waits for its numbers.
+  budget: neither of these two is a confirmed disablement under ARCH-POS-0018, so each waits for its numbers.
 - **Avalanche, Polkadot Hub, Moonbeam (rows 13–15).** Draft chain profiles (chains-arweave T2, T11; `src/chains/<key>/`) with their
   `scaas-rpc` and SDK chain profile tests, the node's lanes and indexer audited (T3: `max_inflight` and the in-flight cost alert
   built; the rest held), and one sample of every probe (T12; `clients/scaas-rpc/runs/2026-11-22-evm-probes-summary.txt`).

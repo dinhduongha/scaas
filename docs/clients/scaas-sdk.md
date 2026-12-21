@@ -715,14 +715,16 @@ caller's. `pqchat_entry_hash(PqTopicEntry)` and `pqchat_edit_hash(PqTopicEdit)` 
 <a id="pq-kind-path"></a>**A chain may put its PQ verify kinds on different paths** (owner 2026-12-21,
 [ARCH-POS-0044](../decisions/ARCH-POS-0044.md)'s Change of that day; SPECIFIED, not built;
 [spec](../superpowers/specs/2026-12-21-pq-kind-path.md) §5 and §7). The SDK takes no path from a chain profile: it
-reads each kind's path from the deployed registry, as above, and a chain's own gas rows are measured on the paths that
-chain declares ([evm.md](../networks/evm.md#pq-paths)). The read becomes per kind: on a chain where one ML-DSA kind is
-on the precompile and another on the cache, each signer is quoted from the row of its own kind's path, also within one
-operation. As built, one answer covers every ML-DSA kind of an operation and is the cached path when any of them names
-no precompile; the kind on the precompile then finds no `cache` row and gets the whole estimate, the safe side.
-PLANNED: a Zether operation on a chain whose profile declares no EIP-2537 is refused before it is signed or sent, by
-the disabled-kind refusal with EIP-2537 as its reason, derived from `eip2537` and not from `disabledKinds`
-([ARCH-POS-0046](../decisions/ARCH-POS-0046.md)); until then the chain's own revert answers.
+reads each kind's path from the deployed registry (`verifierOf(kind)`, then `PRECOMPILE()`: the read of review X-1
+in the quote's paragraph above), and a chain's own gas rows are measured on the paths that chain declares
+([evm.md](../networks/evm.md#pq-paths)). The read becomes per kind, for all five kinds: on a chain where one ML-DSA
+kind is on the precompile and another on the cache, each signer is quoted from the row of its own kind's path, also
+within one operation; a Falcon kind's verifier is read the same way and a Falcon row carries its path, `precompile`
+or `solidity`. As built, one answer covers every ML-DSA kind of an operation and is the cached path when any of them
+names no precompile; the kind on the precompile then finds no `cache` row and gets the whole estimate, the safe side;
+a Falcon row is taken whatever the registry's verifier names. Zether needs nothing here: no EVM deploy target lacks
+EIP-2537 ([NET-EVM-0006](../networks/evm.md#fork-live-gate)), so the chain profile gains no field, and a failed call
+shows the contract's revert ([ARCH-POS-0046](../decisions/ARCH-POS-0046.md)).
 
 <a id="CLI-SDK-0021"></a>**CLI-SDK-0021** — **`seal_for_arweave`, `upload_file`, `fetch_file` and `open_file` put an app core's
 file on Arweave and read it back; the upload key signs only the item `ua-rs` built; the client keeps the signed bytes until

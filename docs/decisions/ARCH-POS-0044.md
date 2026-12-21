@@ -119,5 +119,6 @@ one kind cannot be put on its software path while a sibling keeps the precompile
 one precompile and keeps each kind's path a reviewed line of the profile.
 **Cost if wrong.** A precompile of another chain whose acceptance set differs from `MlDsa.sol`'s or `FnDsa.sol`'s is a
 forgery or a lock-out there, and a chain that removes or re-prices it strands the holders of an immutable verifier
-(the spec's §10, items 1 and 2).
+(the spec's §10, items 1 and 2). The deploy narrows the first and does not remove it: a declared address must hold
+no code and must answer the kind's edge rows ([accounts.md](../contracts/accounts.md#pq-kind-path)).
 **Source.** Owner 2026-12-21, on the controller's proposal.
