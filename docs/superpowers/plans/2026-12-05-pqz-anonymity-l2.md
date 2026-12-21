@@ -3424,6 +3424,11 @@ the size-gate rows, the publish order).
 The order matters (review A-32): everything that makes a commit comes first; the CI matrix runs last, on the head
 the report names.
 
+**The verify-only library's sha256 pins** (`ExpectedLibrarySha256`, Task 4b's run record; its review A-3): before they
+move, `pqz-core/nethermind/ffi-hashes.sh` at the base and at the head for the four sets, and every `SHF_ALLOC`
+section of each library compared byte for byte, base against head, `.note.gnu.build-id` alone excepted (not only
+`.text`, `.rodata`, `.data`, `.data.rel.ro`); the compare's lines recorded beside the moved pins.
+
 - [ ] **Step 1: The deploy e2e on the local Nethermind copy** (`pqz-core/nethermind/chain/copy.sh`, the plugin with
   ops 8–15 and the calibrated schedule; Docker with `--memory`): deploy by the scripts of Task 27, then with **real
   proofs** over the statements the token's views return: the pool proofs (ops 8–12 and 14) from Task 9's `entries`
