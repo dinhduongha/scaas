@@ -47,8 +47,9 @@ def load():
 
 
 TASKS = load()
-# a fresh anvil and the real provers (scripts/e2e-public-wraps.sh): CI's sweep names the committed record
-LOCAL_ONLY = {"B6anvil"}
+# a fresh anvil or a local Nethermind copy and the real provers (scripts/e2e-public-wraps.sh, scripts/e2e-public-wraps-pqz.sh):
+# CI's sweep names the committed record
+LOCAL_ONLY = {"B6anvil", "B6copy"}
 
 if __name__ == "__main__":
     task = os.environ.get("PW_TASK", "")
