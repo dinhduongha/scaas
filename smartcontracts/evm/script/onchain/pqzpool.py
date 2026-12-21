@@ -24,6 +24,10 @@ replay (NullifierSpent) on the final state. Every pool view each token answers i
 state their call met). Progress lines per step; addresses and transaction hashes only.
   python3 -I script/onchain/pqzpool.py --net local --rpc http://<copy signer>:8545
   python3 -I script/onchain/pqzpool.py self-test
+  python3 -I script/onchain/pqzpool.py split <rpc> <records.jsonl>   (the EIP-8037 split of each landed record over 2^24)
+--offchain-only on a node without the plugin (OP_SELFTEST unanswered): e2e's deploy with NO_PQZ and ZERO_DEP (no
+PqzKeyVerifier, no 0x0142 kind, the releases on deps [0, sink], ML-DSA on the cached key, no PQ_TEST_PROFILE_JSON), the
+holders registered with their pqz-mlwe keys unproven (CTR-PQZ-0030), then the O tokens.
 Env: EVM_OUT (the release build), POOL_VECTORS (default pqz-core/ffi/target/<set>/release/pqz-pool-vectors, built at the
 copy's set with prove,test-hooks,pqzh), PQZ_PROVE (default pqz-core/ffi/target/release/examples/pqz_prove), POOL_HELPERS_OUT
 (the OnchainForwarder / OnchainWallet artifacts, default EVM_OUT). A missing or stale build is refused by name
@@ -762,6 +766,40 @@ def on_deploy(reg):
     flows(pq, sd, reg, None, U_, U_["aud"], None, sk, None)
 
 
+def unproven(c):
+    """A node without the PQZ precompile (ARCH-POS-0018; CTR-PQZ-0030): e2e's deploy ran to the releases with NO_PQZ and
+    ZERO_DEP (no PqzKeyVerifier, no 0x0142 kind, the releases on deps [0, sink]). Each holder registers as e2e's `pqz_ua`
+    (ML-DSA-65, its pqz-mlwe key, KEM v0, the R_REG proof's hash), the proof not sent: its key stays unproven, as an
+    OFFCHAIN token takes it. Then this group's flows on that registry."""
+    reg, sd, pq = c["reg"], c["sd"], c["pq"]
+    sk = lambda tag: E.kc("p6g-e2e-7622/", tag)  # noqa: E731
+    E.log("\n## 2. holders without the PQZ precompile: register alone, the pqz-mlwe key unproven")
+    for n in ("alice", "bob", "aud", "carol"):
+        pk, s_, e_, _ = P.K.keygen(sk("pqz-" + n))
+        ms = sk("ml-" + n)
+        mlpk = pq.ml_pk(65, ms)
+        ua = E.words(E.call(reg, E.cd("uaOf(uint16,bytes)", ["w", "b"], E.MLDSA65, mlpk)))[0]
+        kem = b"\x01" + (E.kc("kem", ms) * 50)[:1600]
+        rs = E.portable("reg", kind=E.MLDSA65, ua=ua, pqzKey=pk, kemPk=kem)
+        proof = pq.prove(3, P.K.build_register(rs, pk), P.K.i8(s_) + P.K.i16(e_))
+        for part in range(E.ML_PARTS[E.MLDSA65] if E.MLDSA65 in E.ML_CACHED else 0):
+            sd.send(reg, E.cd("cacheExpandedKey(uint16,bytes,uint256)", ["w", "b", "w"], E.MLDSA65, mlpk, part),
+                    f"cacheExpandedKey {n} part {part}")  # fmt: skip
+        m = E.portable("pop", kind=E.MLDSA65, ua=ua, pqzKey=pk, pqzPopHash=E.kc(proof), kemPk=kem)
+        g = E.reg_args(
+            E.MLDSA65, mlpk, pqzKey=pk, pqzPop=proof, kemPk=kem, pop=pq.ml_sign(65, ms, E.kc(E.TAG[E.MLDSA65], m))
+        )
+        sd.send(reg, E.register_cd(g["args"], b""), f"register {n} (0x0131 + pqz-mlwe key unproven + KEM v0)")
+        if g["kemFill"]:
+            f = g["kemFill"]
+            sd.send(reg, E.cd(E.SET_KEM, E.SET_KEM_T, E.hb(f["ua"]), 0, E.kem_v(f["kem"]), E.sig_v(f["sig"])),
+                    f"setKemKey {n} v0 (fills the hash commit)")  # fmt: skip
+        w = E.words(E.call(reg, E.cd("pqzKeyOf(bytes32)", ["w"], ua)))
+        E.check(w[2] == E.kc(proof) and int.from_bytes(w[3], "big") == 0, f"{n} pqzKeyOf: version 0, unproven")
+    E.check(E.words(E.call(reg, E.cd("uaCount(uint16)", ["w"], E.PQZ_MLWE)))[0] == bytes(32), "uaCount(0x0142) = 0")
+    on_deploy(reg)
+
+
 def phase(net, rpc, ph, reuse=None):
     global E, Q, P
     sys.path.insert(0, HERE)
@@ -783,6 +821,9 @@ def phase(net, rpc, ph, reuse=None):
     E.proof_path = flows
     if os.environ.get("ONCHAIN_PQ_KEYS"):
         os.environ["E2E_KEYS"] = os.environ["ONCHAIN_PQ_KEYS"]
+    if os.environ.get("PQZPOOL_NO_PQZ"):
+        E.NO_PQZ = E.ZERO_DEP = True
+        E.AFTER_RELEASES = unproven
     rc = 0
     try:
         if reuse:  # a rerun on an earlier phase's deploy (pool_e2e's `reuse`, this group's flows)
@@ -810,17 +851,26 @@ def phase(net, rpc, ph, reuse=None):
     return 1 if rc or bad or E.FAILS else 0
 
 
+def _call(rpc, m, p):
+    import urllib.request
+
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": m, "params": p}).encode()
+    x = json.load(urllib.request.urlopen(urllib.request.Request(rpc, body, {"content-type": "application/json"})))
+    if "error" in x:
+        raise RuntimeError(x["error"].get("message", ""))
+    return x["result"]
+
+
+def plugin(rpc):
+    """Whether the node answers the PQZ precompile's OP_SELFTEST (an account without code answers an empty word)."""
+    return _call(rpc, "eth_call", [{"to": "0x000000000000000000000000000000005caa0f01", "data": "0x0600000000"},
+                                   "latest"]) != "0x"  # fmt: skip
+
+
 def profile(rpc):
     """A copy of the SCaaS testnet keeps its ML-DSA precompiles: its chain-uids.json row keyed to the copy's chain id
     and block 0 (a test chain only; e2e.py and pq_verifiers.py read it as PQ_TEST_PROFILE_JSON)."""
-    import urllib.request
-
-    def call(m, p):
-        body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": m, "params": p}).encode()
-        return json.load(
-            urllib.request.urlopen(urllib.request.Request(rpc, body, {"content-type": "application/json"}))
-        )["result"]
-
+    call = lambda m, p: _call(rpc, m, p)  # noqa: E731
     row = next(
         c for c in json.load(open(os.path.join(EVM, "chain-uids.json")))["chains"] if c["key"] == "scaas-testnet"
     )
@@ -828,10 +878,58 @@ def profile(rpc):
         "hash"], "keepsOwnPrecompiles": True, "ownPrecompiles": row["ownPrecompiles"]})  # fmt: skip
 
 
+def split(rpc, recs, cap=1 << 24):
+    """The EIP-8037 split of every landed record above `cap` (each alone in its block): ragequitfit.split on the receipt,
+    the block and the node's trace (`trace_transaction`; this node's frames count the regular gas only, so the trace names
+    the standard term). A trace the node no longer holds (pruned state) or a creation leaves the trace out: the side at or
+    below `cap` is then the standard term when only one is (both at most `cap`: unnamed, and both fit). Checks max(standard, calldata floor) <= `cap` (EIP-7825) and
+    standard + state <= the block's gas limit (inclusion); a record the reading cannot split is printed SPLIT_UNREAD."""
+    sys.path.insert(0, HERE)
+    import ragequitfit as R  # noqa: E402
+
+    c = lambda m, *p: _call(rpc, m, list(p))  # noqa: E731
+    print("what | tx | block | receipt | standard | state | floor | trace | block limit | verdict")
+    bad = 0
+    for r in map(json.loads, open(recs)):
+        if r.get("status") != 1 or r.get("gas", 0) <= cap:
+            continue
+        rc = c("eth_getTransactionReceipt", r["tx"])
+        b = c("eth_getBlockByNumber", rc["blockNumber"], False)
+        tx = c("eth_getTransactionByHash", r["tx"])
+        data, lim, total = bytes.fromhex(tx["input"][2:]), int(b["gasLimit"], 16), int(rc["gasUsed"], 16)
+        tr, how = None, "a creation"
+        if tx.get("to"):
+            try:
+                tr, how = c("trace_transaction", r["tx"]), "read"
+            except RuntimeError as e:
+                how = f"none ({str(e)[:40]})"
+        head = f"{r.get('what', '')} | {r['tx']} | {int(rc['blockNumber'], 16)} | {total:,}"
+        try:
+            std, st, fl = R.split(rc, b, data, tr, cap)
+        except ValueError as e:
+            std, st, fl = None, None, R.floor_of(len(data))
+            how += f"; {e}"
+        blk = int(b["gasUsed"], 16)
+        if std is None and max(blk, fl) <= cap and total <= lim:  # both parts at most the block's, at most `cap`
+            print(f"{head} | <= {blk:,} | <= {blk:,} | {fl:,} | {how} | {lim:,} | fits (parts unnamed, both <= cap)")
+            continue
+        if std is None:
+            print(f"SPLIT_UNREAD {head} | - | - | {fl:,} | {how} | {lim:,} | block {blk:,}")
+            bad += 1
+            continue
+        ok = max(std, fl) <= cap and std + (st or 0) <= lim
+        print(f"{head} | {std:,} | {'-' if st is None else f'{st:,}'} | {fl:,} | {how} | {lim:,} | "
+              f"{'fits' if ok else 'FINDING'}")  # fmt: skip
+        bad += not ok
+    return 1 if bad else 0
+
+
 def main():
     a = sys.argv[1:]
     if a == ["self-test"]:
         return self_test()
+    if a[:1] == ["split"] and len(a) == 3:
+        return split(a[1], a[2])
     import argparse
 
     ap = argparse.ArgumentParser()
@@ -847,10 +945,20 @@ def main():
     rc = 0
     if x.offchain_only:
         os.environ["PQZPOOL_OFFCHAIN_ONLY"] = "1"
+        # a node without the plugin (no PQZ, no ML-DSA precompiles): e2e's deploy without them, the holders unproven
+        if not plugin(x.rpc):
+            os.environ["PQZPOOL_NO_PQZ"] = "1"
+            os.environ.pop("PQ_TEST_PROFILE_JSON", None)
+            print("[pqzpool] no PQZ precompile on the node: NO_PQZ + ZERO_DEP, ML-DSA on the cached key", flush=True)
     for ph in ("precompile",) if x.offchain_only else ("precompile", "cache"):
         env = dict(os.environ, DEPLOY_SALT=os.environ.get("PQZPOOL_SALT_" + ph.upper()) or "0x" + _kc(
             f"scaas.onchain.pqzpool.{ph}.{time.time_ns()}".encode()).hex())  # fmt: skip
-        if ph == "precompile" and x.net == "local" and not env.get("PQ_TEST_PROFILE_JSON"):
+        if (
+            ph == "precompile"
+            and x.net == "local"
+            and not env.get("PQ_TEST_PROFILE_JSON")
+            and not env.get("PQZPOOL_NO_PQZ")
+        ):
             env["PQ_TEST_PROFILE_JSON"] = profile(x.rpc)
         if ph == "cache":
             env.pop("PQ_TEST_PROFILE_JSON", None)
