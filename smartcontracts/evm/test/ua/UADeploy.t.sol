@@ -1187,6 +1187,23 @@ contract UADeployTest is Test {
                 )
             ]
         ];
+        // each case's own refusal, so a refusal removed is not hidden behind a later one
+        string[14] memory reason = [
+            "pqPaths is not an object",
+            "pqPaths beside keepsOwnPrecompiles or ownPrecompiles",
+            "pqPaths beside keepsOwnPrecompiles or ownPrecompiles",
+            "mldsa99 is no kind",
+            "fndsa1024 missing",
+            "fndsa512 is not an object",
+            "mldsa44.path solidity is not precompile or cache",
+            "mldsa44.path Cache is not precompile or cache",
+            "mldsa44: the software path cache with an address",
+            "mldsa65: precompile without a 20-byte non-zero address",
+            "mldsa65: precompile without a 20-byte non-zero address",
+            "mldsa65: precompile without a 20-byte non-zero address",
+            "mldsa65: precompile without its source",
+            "mldsa65 and fndsa512 at one address"
+        ];
         string[14] memory extra;
         (extra[1], extra[2]) = (',"keepsOwnPrecompiles":true', ',"ownPrecompiles":{}');
         bad[1][1] = ok;
@@ -1202,6 +1219,7 @@ contract UADeployTest is Test {
             (bool r, bytes memory ret, uint256 c) =
                 _regWithProfile(31337, G_COPY, _kpProfile(31337, G_COPY, bad[i][1], extra[i]));
             _kpRefused(r, ret, c, "CHAIN_ROW_PQ_PATHS", bad[i][0]);
+            assertTrue(vm.contains(string(ret), reason[i]), string.concat(bad[i][0], ": ", string(ret)));
         }
         DeployHarness h = new DeployHarness();
         h.setRuntimeProfile(_kpProfile(31337, G_COPY, vm.replace(ok, a, vm.toString(address(0x13))), ""));
