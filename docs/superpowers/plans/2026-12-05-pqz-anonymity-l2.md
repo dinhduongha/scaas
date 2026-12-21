@@ -72,7 +72,8 @@ yet reviewed). The spec is SPECIFIED.
 Progress (2026-12-17): on branch `pqz-pool-l2`, Tasks 0 … 27 are built (Task 26's Step 4b open, waiting for
 fix-round question 2); Task 28 onward not started. **UNAUDITED.** 2026-12-17: Step 4b built (controller call 24).
 2026-12-19: Tasks 28 to 30 are built and the code review's findings fixed (controller call 29); the chain runs those fixes
-owe are named in their records. The two sentences above and below on what is built describe the dates they carry.
+owe are named in their records. 2026-12-21: Task 4b is built on branch `pqz-l2-4b` (from `dev`); the full pqz gate on the final core tree
+not run; **UNAUDITED**. The two sentences above and below on what is built describe the dates they carry.
 Part S (Tasks 2, 3, 25, S-end) is built and merged into `dev` (PR #74, `12c1797a8`); nothing else of L2 is built
 (Task 25d, added 2026-12-13 for the owner's ruling on the request record's `kemPkHash`, is built on branch
 `request-kem-hash`, `c19a26499`, not yet in `dev`; **UNAUDITED**). Every relation,
@@ -1599,7 +1600,7 @@ crosses that boundary and the node plugin's surface is the one it has. The prove
 the one set it links; the verify path of the Nethermind plugin is not touched (no file it compiles changes
 behaviour; its own tests and the plugin's KATs unchanged).
 
-- [ ] **Step 1: Write the failing tests:** `all_sets_hash_in_every_build` (at each of the four builds, the six
+- [x] **Step 1: Write the failing tests:** `all_sets_hash_in_every_build` (at each of the four builds, the six
   instances' hashes of one fixed operand row, the words of `hash-*.json`, equal across builds: byte-identical from
   every one, the `n2816-kmax65536` build included, whose carried constants are also compared byte for byte with the
   other builds'; no seed is derived here: review of 2026-12-14, C-3); `active_set_constants_identical` (the build's own set's constants byte-identical to the one-set constants
@@ -1616,21 +1617,45 @@ behaviour; its own tests and the plugin's KATs unchanged).
   it, is the list before the change; the control: a build with one exported test symbol added fails the compare).
   The operand-independence of the hash's time and memory is a property for the reviewer (the cryptography area of
   Task 28's review), stated here and claimed by no test.
-- [ ] **Steps 2–4:** red (a build carries its own set's constants only; the `n2816-kmax65536` build has none; no
-  export exists); implement; the affected steps of the pqz
-  gate for `pqzh/ligero/src`, `ffi/src` and the crate that takes the hash, at the four sets (AGENTS.md "Cryptography");
-  `pqz_kat.py --check` at the four sets, and at the three pool sets `pqz-pool-vectors --check` with `pqz_kat.py --check
-  --pool <set>` (the vector binary requires `pqzh`, which the `n2816-kmax65536` build does not have: C-3), every row
-  byte-identical. No full gate here: it runs once, after Task 9 (Execution
-  notes).
-- [ ] **Step 5: Mutants:** `hash-one-set-only` (the build's set only) killed by `all_sets_hash_in_every_build`;
+- [x] **Steps 2–4:** red (a build carries its own set's constants only; the `n2816-kmax65536` build has none; no
+  export exists); implement; `pqz_kat.py --check` at the four sets, and at the three pool sets `pqz-pool-vectors
+  --check` with `pqz_kat.py --check --pool <set>` (the vector binary requires `pqzh`, which the `n2816-kmax65536` build
+  does not have: C-3), every row byte-identical; the affected steps of the pqz gate for `ffi/src` at the default set
+  (the run record; the checks at the other sets ran in the review's fix round, A-1).
+- [ ] **The other affected steps at the three other sets** (`ffi`, `rust`, `fuzz`, `pqz-vectors --check`; AGENTS.md
+  "Cryptography"): heavy, not run locally; the full pqz gate on CI (`pqz-gate.yml`, the four sets) covers them. No full
+  gate here: it runs once, after Task 9 (Execution notes).
+- [x] **Step 5: Mutants:** `hash-one-set-only` (the build's set only) killed by `all_sets_hash_in_every_build`;
   `hash-behind-pqzh` (the constants or the hash compiled only under the `pqzh` feature) killed by
   `no_ligero_build_carries_pool_hash`; `export-ignores-set` (the export answers with the build's own set whatever
   set is named) killed by `export_hash_equals_set_constants`; `export-as-c-symbol` (the hash also offered through the C ABI) killed by
   `export_adds_no_c_symbol`.
-- [ ] **Step 6: Commit** `pqz-pool L2 T4b: the pool hash of all three sets in every build (PQP-0126, Q1)`.
+- [x] **Step 6: Commit** `pqz-pool L2 T4b: the pool hash of all three sets in every build (PQP-0126, Q1)`.
 
 Closes: PQP-0126's "Every build computes all six", the core side.
+
+**Built** (2026-12-21, branch `pqz-l2-4b`; UNAUDITED): the crate that takes the constants and the hash is `pqz-ffi`
+itself (`ffi/src/pool_hash.rs`, exported as `pqz_ffi::pool::hash`; `pool.rs` declares it): the generator's six files
+included unedited, the field pqzh-ligero's Barrett arithmetic with `q` a value. `pqzh-ligero`'s one-set hash is not
+changed (so `active_set_constants_identical` compares against the constants the build linked before the change).
+Tests in `ffi/tests/pool_hash.rs` (no feature required, so every build runs them), plus
+`export_refuses_non_canonical` (a word `>= q`, a tag `>= q`, a sponge length outside `1..=19`, each beside its
+control). `export_adds_no_c_symbol` reads every `libpqz_ffi.so` of the test's profile (`cargo test` builds the
+library under `build/pqz-ffi/<hash>/out/`): one carries this build's list exactly, none a name outside it. Mutants:
+`ffi/runs/2026-12-21-l2-t4b-mutants.py`. The pqz gate's affected steps ran at the default set only (the pool hash
+test at the four builds); the full gate runs once on the final core tree.
+
+**Review fixes** (review of 2026-12-21, Fable A, E, F and Codex F + E; one fresh agent verified, then fixed; UNAUDITED):
+the export writes into the caller's `out: &mut [u64; 8]` (cleared on every refusal), which holds the feed-forward
+word, so no operand copy is left; the canonical mask goes through `black_box` (the `ct::mask` idiom) and the result
+is branch-free; the external layer reads the state through `black_box` per row (the release code kept a copy of it,
+and of every raw operand word, on the stack: E-1, E-2, A-4); the header states the clearing as best effort. A
+constant-time check that can fail, `ffi/runs/ct-pool-hash.sh` (memcheck, feature `ctgrind`, the six instances: 39
+reports before the fix, 0 after); `TAG_SPEND`, `TAG_IVK`, `TAG_ADDR`, `PoolSet::from_name`, `PoolMatrix::from_u8`;
+a const assertion per set that its two files share `q`; a plain `u128 %` reference test at the edges; the no-C-symbol
+test reads this build's library (its crate id) and every exported symbol; the blocking `pqz` job runs the test at
+`n2816-kmax65536`. Mutants 15 of 15 killed. `pqz_kat.py --check` at the four sets and the pool rows at the three pool
+sets ran (the run record); the other sets' remaining affected steps are the full gate's.
 
 ### Task 5: The namespace, the pool constant and the note tree
 
@@ -3411,6 +3436,11 @@ the size-gate rows, the publish order).
 
 The order matters (review A-32): everything that makes a commit comes first; the CI matrix runs last, on the head
 the report names.
+
+**The verify-only library's sha256 pins** (`ExpectedLibrarySha256`, Task 4b's run record; its review A-3): before they
+move, `pqz-core/nethermind/ffi-hashes.sh` at the base and at the head for the four sets, and every `SHF_ALLOC`
+section of each library compared byte for byte, base against head, `.note.gnu.build-id` alone excepted (not only
+`.text`, `.rodata`, `.data`, `.data.rel.ro`); the compare's lines recorded beside the moved pins.
 
 - [ ] **Step 1: The deploy e2e on the local Nethermind copy** (`pqz-core/nethermind/chain/copy.sh`, the plugin with
   ops 8–15 and the calibrated schedule; Docker with `--memory`): deploy by the scripts of Task 27, then with **real

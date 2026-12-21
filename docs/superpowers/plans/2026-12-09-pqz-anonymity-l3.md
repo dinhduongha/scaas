@@ -471,6 +471,18 @@ selection in the same commit, with the script's own test (P-27).
 **Prerequisite:** PQZ L2 Task 4b, the pool hash of all three sets in every build (PQP-0126), merged with L2.
 
 **The pool hash of all three sets in every build:** Consumed from PQZ L2 Task 4b (moved there 2026-12-14).
+**The export at the `ua-rs` level** (L2 Task 4b review A-7, left `UNSURE` there): this task's `ua-rs` test
+`pool_hash_all_sets` (through `ua-rs`'s `pqz-ffi`, at each of CI's four set cells, `n2816-kmax65536` included: the
+export answers the three pool sets' `hash-*.json` rows) is the check that every `pqz` build of `ua-rs` carries the
+constants; the export's wasm32 run is Task 24's (`seeds_rows` under Node on `wasm32-unknown-unknown`, the chain
+computed through the export, equal to native).
+**The export's clearing as `ua-rs` compiles it** (L2 Task 4b re-review R1-2): the export keeps no operand and clears
+its state (`clear`, `ext`'s `black_box`; best effort, PQP-0112), but no check can fail on it today: dropping a
+`clear` survives the 15 mutants and the memcheck run, and the only evidence is one listing read of `pqz-ffi`'s own
+release build at the default set. In this task, read the listing of `compress`, `tcompress` and `sponge` as `ua-rs`
+compiles them, native (`cargo rustc --release -- --emit=asm`, `ua-rs`'s profile) and `wasm32-unknown-unknown`
+(Task 24's build): no copy of an operand left on the stack, the state and the scratch cleared, no per-word branch on
+canonicality; record the result (and the toolchain) beside the task's run.
 
 **Interfaces:**
 - Consumes: `hash-*.json`, `notes.json`, `step1.json`; `wallet::hkdf_sha256`; the pool hash through `pqz-ffi`;
@@ -484,7 +496,7 @@ selection in the same commit, with the script's own test (P-27).
   its seed, the digits; a self-deposit and a deposit to another owner).
 
 - [ ] **Step 1: Write the failing tests.** `clientkeys`: `seeds rows reproduce`, `check refuses stale input`.
-  `ua-rs`: `seeds_rows` (every row, the count asserted); `branch_of_every_row` (each table line recomputed with
+  `ua-rs`: `pool_hash_all_sets` (the line above); `seeds_rows` (every row, the count asserted); `branch_of_every_row` (each table line recomputed with
   each of the two other branches differs from the row: 2 negatives per line beside the row as control);
   `w_rejects_words_at_q` (a masked word equal to `q` is discarded, that word alone: the other words of its block
   are kept, in order; the row carries the sampler's blocks, built to hit it at each set; P-26);

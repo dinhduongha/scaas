@@ -1,6 +1,7 @@
 # PQZ anonymity: the signer layer (`ua-rs`)
 
-**Status:** SPECIFIED; nothing built; **UNAUDITED**. One layer of the PQZ anonymity design, split by layer (owner
+**Status:** SPECIFIED; nothing built in `ua-rs`; PQP-0126's core side (every build computes all six) BUILT in
+`pqz-core` (L2 Task 4b); **UNAUDITED**. One layer of the PQZ anonymity design, split by layer (owner
 2026-12-01); the overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md), holds the rulings, security,
 privacy (§13), the vectors (§15) and the controller calls. Rule ids and section numbers are the design's, unchanged.
 PQZ ≠ Zether.
@@ -179,7 +180,9 @@ no pool). **Every build computes all six** (owner 2026-12-13, question Q1 of the
 byte-identical; its prover and verifier stay the one set it links. The change is the PQZ L2 plan's Task 4b, a core
 change that plan carries (owner 2026-12-14; was: the first task of the L3 round), in the core's pool hash, on a path
 the build without Ligero compiles too, and does not touch the verify path of the Nethermind plugin; a test shows the active set's
-constants byte-identical to the one-set build's. **Two incoming keys** (owner 2026-12-02, the overview's ruling 17; review Z-1): `d_k` (`k ≥ 1`) derives from
+constants byte-identical to the one-set build's. **BUILT** (the core side, L2 Task 4b): `pqz_ffi::pool::hash` in
+`pqz-core/ffi/src/pool_hash.rs`, tests `pqz-core/ffi/tests/pool_hash.rs`; **UNAUDITED**; the export through `ua-rs`
+is L3's (its Task 1). **Two incoming keys** (owner 2026-12-02, the overview's ruling 17; review Z-1): `d_k` (`k ≥ 1`) derives from
 `ivkSeed_v`, the incoming branch of the payment KEM version `v` the address is issued under, and the payment KEM keys
 from one root per UA (ZAP-0054's path), so the **shared** incoming key (scope 0: `ivkSeed` and the KEM root) covers every
 version made from the exporting seed, so every pool on every chain, later versions included (Q3), and a **per-version** incoming key (scope 1:

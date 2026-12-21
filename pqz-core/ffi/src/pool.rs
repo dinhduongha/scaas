@@ -15,6 +15,11 @@ use pqz_stmt::Word;
 
 use crate::NodeFault;
 
+/// the pool hash of the three pool sets, in every build (PQP-0126, the PQZ L2 plan's Task 4b): the set and the matrix
+/// named by the caller; a Rust API, no C ABI symbol
+#[path = "pool_hash.rs"]
+pub mod hash;
+
 /// one row of the pool's length table (PQP-0051's schedule key): `(op, poolId, stmtLen)`
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PoolRow {
