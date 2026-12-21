@@ -360,8 +360,9 @@ def pq_paths_checked():
         "an empty source": lambda p, r: p["mldsa65"].update(source=""),
         "mldsa87: the software path cache with an address": lambda p, r: p["mldsa87"].update(address=PQ_AT),
         "fndsa1024 is not an object": lambda p, r: p.update(fndsa1024="solidity"),
+        # the later kind in PQ_KINDS' order in upper case: a case-sensitive compare would miss it (review focus 2)
         "at one address": lambda p, r: p.update(
-            mldsa44={"path": "precompile", "address": PQ_AT.upper().replace("0X", "0x"), "source": "s"}
+            mldsa87={"path": "precompile", "address": PQ_AT.upper().replace("0X", "0x"), "source": "s"}
         ),
         "beside keepsOwnPrecompiles": lambda p, r: r.update(keepsOwnPrecompiles=False),
         "beside keepsOwnPrecompiles or ownPrecompiles": lambda p, r: r.update(ownPrecompiles={}),
