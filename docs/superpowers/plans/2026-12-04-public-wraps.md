@@ -3,10 +3,10 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** PLANNED (2026-12-04; reconciled 2026-12-06 with the two pool L2 plans, their Part S and the rulings since,
+**Status:** BUILT on branch `public-wraps-build`, UNAUDITED (planned 2026-12-04; reconciled 2026-12-06 with the two pool L2 plans, their Part S and the rulings since,
 § "Where the pool stands"; review round 1 of the reconciliation fixed the same day, and the Codex review of
-2026-12-07 with the steps its spec rows need, § "Review of the reconciliation"). Part A is being built (A1 and A2 on
-`public-wraps-build`); nothing of it is in `dev`. Spec: [public wraps](../specs/2026-12-04-public-wraps.md) (SPECIFIED,
+2026-12-07 with the steps its spec rows need, § "Review of the reconciliation"). Part A and Part B BUILT on
+`public-wraps-build` (A1 … A10, B1 … B7, the round-end review fixes R1 and R2), not merged, UNAUDITED; nothing of it is in `dev`. Spec: [public wraps](../specs/2026-12-04-public-wraps.md) (SPECIFIED,
 owner-approved, PWR-0001 … PWR-0019; eight Fable review rounds, §11); rulings [CTR-TOK-0032](../../decisions/CTR-TOK-0032.md),
 [ARCH-POS-0038](../../decisions/ARCH-POS-0038.md), [ARCH-POS-0039](../../decisions/ARCH-POS-0039.md),
 [ARCH-POS-0040](../../decisions/ARCH-POS-0040.md) and [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md) with its Changes of

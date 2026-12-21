@@ -771,7 +771,8 @@ uniqueness on the underlying alone, no name or symbol vetting. The ranking signa
 `IERC20(xDAI).balanceOf(wrapper)` is the real asset locked behind each wrapper, readable on chain for free.
 Change (factory half BUILT on branch `public-wraps-build`, public wraps plan Task A3 (commit 899cef518), UNAUDITED: `createPublicWraps`,
 `publicWraps` and the public notice; a release without the hook answers `PublicWrapUnsupported`; the token half (the
-hook, the public default config) BUILT on the same branch for kind 3 (Task B3) and kind 5 (Task B4), UNAUDITED; owner 2026-12-02 and
+hook, the public default config) BUILT on the same branch for kind 3 (Task B3) and kind 5 (Task B4), UNAUDITED; commits,
+tests, chain records and what stays PLANNED in [CTR-TOK-0032](../decisions/CTR-TOK-0032.md)'s status; owner 2026-12-02 and
 2026-12-04, [CTR-TOK-0032](../decisions/CTR-TOK-0032.md),
 [spec](../superpowers/specs/2026-12-04-public-wraps.md)): one more lookup, `publicWraps(underlying)`, answers "the
 wraps the public creator made" of an underlying (six addresses in a fixed order, created by anyone through

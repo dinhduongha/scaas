@@ -1990,7 +1990,11 @@ a token kind 3 / 5 is in no job field); `args` as hex is `422 HEX_ARGS_REFUSED`.
 inner target of `RelayFeeRouter.relay`. Direct, the lane pays, only under `params.relay_unsigned_public_wraps = true` (default `false`:
 `UNSIGNED_WRITE_NOT_PAID`, before any read; the PqChat and PqVault flags do not open it); as a relay fee's inner call it needs no flag,
 under the generic relay-fee rules. `selector_audit/OpenFactory.json` holds it as `PERMISSIONLESS(unsigned …)`, the allow-list equal both
-directions ([NODE-JOB-0019](#NODE-JOB-0019)); `publicWraps` is a view, no row.
+directions ([NODE-JOB-0019](#NODE-JOB-0019)); `publicWraps` is a view, no row. Tested by `submit::tests` (the public wraps rows) and
+`tests/e2e.rs` on anvil (record `smartcontracts/evm/runs/2026-12-21-public-wraps-b7-anvil.txt`). PLANNED: the exact
+`gas_limit` rule of a relayed creation (public wraps plan, open point 2), so an underlying whose decimals push the
+creation's estimate above 2^24 is refused by the lane's `max_gas_per_tx` today; a node row on the local PQZ copy (the e2e
+harness deploys through forge, which cannot run the PQZ precompile; it needs an entry that takes an external chain).
 
 <a id="public-wraps-lane"></a>**The lane's steps for a direct job** (PWR-0014 steps 1–4; BUILT, `submit::Submitter::public_wraps`,
 tests `submit::tests::a_public_wraps_job_*`, `one_public_wraps_send_in_flight_per_underlying_and_kind`,

@@ -1,8 +1,11 @@
 # Public wraps and the pool on by default: design
 
-**Status:** SPECIFIED. Part A of the [build plan](../plans/2026-12-04-public-wraps.md) is built on branch
-`public-wraps-build` (the factory entry and view, the helpers, the node row and lane, the SDK's read and action;
-UNAUDITED, not in `dev`); §7 and §8 say which of their rules are built and where the others are. Owner rulings of 2026-12-02 and 2026-12-04 (owner: yes), recorded in
+**Status:** SPECIFIED; Part A and Part B of the [build plan](../plans/2026-12-04-public-wraps.md) BUILT on branch
+`public-wraps-build`, not merged, UNAUDITED (the factory entry and view, the helpers, the kind 3 and kind 5 hooks, the
+node row and lane, the SDK's read and action, the deploy; commits, tests and chain records in
+[CTR-TOK-0032](../../decisions/CTR-TOK-0032.md)'s status); §7 and §8 say which of their rules are built and where the
+others are; still PLANNED: the node row on the PQZ copy, the relay's exact `gas_limit` rule (open point 2) and the relay
+of an underlying whose estimate exceeds 2^24. Owner rulings of 2026-12-02 and 2026-12-04 (owner: yes), recorded in
 `decisions.md` as [CTR-TOK-0032](../../decisions/CTR-TOK-0032.md) (the public wraps), a Change of
 [CTR-TOK-0016](../../decisions/CTR-TOK-0016.md) (the read) and
 [ARCH-POS-0038](../../decisions/ARCH-POS-0038.md) (the pool on by default). Background and the field-by-field reasons:
@@ -371,7 +374,7 @@ token older than the pool release (PWR-0002). No other layer file
 of the two pool designs names the old `enabled` field; the PQZ overview's one mention (the verifier service's "serve a
 pool token only if …") now reads `poolOn()`.
 
-## 4. The factory (SPECIFIED)
+## 4. The factory (SPECIFIED; BUILT on branch `public-wraps-build`, UNAUDITED)
 
 <a id="PWR-0003"></a>**PWR-0003 — The entry and the view**, declared in `IOpenFactory` (no fallback routing,
 [ARCH-POS-0029](../../decisions/ARCH-POS-0029.md)):
@@ -564,7 +567,7 @@ change and agree with it: `creatorOf(wrap) = factory`, `infoOf(wrap).creatorId =
 `getWrapperCount(PUBLIC_CREATOR, underlying) ≤ 6`, `contractsOfCreator(PUBLIC_CREATOR, 1, …)` pages every public wrap
 of the chain, and on the token `creator() = factory`, `admin() = 0`.
 
-## 5. The token release (SPECIFIED)
+## 5. The token release (SPECIFIED; BUILT on branch `public-wraps-build` for kinds 3 and 5, UNAUDITED)
 
 <a id="PWR-0008"></a>**PWR-0008 — The hook: `publicWrapConfig` and `publicWrapGas`.** Every release of kinds 3 and 5 from
 the first pool release on declares, in its ABI:
@@ -972,7 +975,7 @@ before anything else is moved.
 5. **Deploy.** The library is deployed and linked before the factory as today (`open_factory_lib` in the books), and
    verified with it; the factory's address moves with this build in any case (a reset).
 
-## 7. The node (SPECIFIED; Part A built on branch `public-wraps-build`, not merged, where marked)
+## 7. The node (SPECIFIED; BUILT on branch `public-wraps-build`, not merged, UNAUDITED, where marked)
 
 <a id="PWR-0014"></a>**PWR-0014 — `createPublicWraps` is relayable, as a plain permissionless row, off by default.** It
 is not an `mtx*` entry: it reads no subject, takes no signature and no fee, and gives the same result whoever sends it
@@ -1013,7 +1016,7 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
   row is posted through the job API by a client that holds a granted namespace's key** (an operator's or a sponsor's
   service); a wallet's SDK holds no such key and posts no plain job (PWR-0015, the action's sends). **Built state**
   (2026-12-14, plan A7; UNAUDITED): the row, the kind `open_factory` and its guard on the direct path and on a
-  relay's inner target, the flag, and the lane's steps 1 to 4 are SPECIFIED, built on branch `public-wraps-build`, not merged; the generic exact-`gas_limit` rule and the
+  relay's inner target, the flag, and the lane's steps 1 to 4 are BUILT on branch `public-wraps-build`, not merged, UNAUDITED; the generic exact-`gas_limit` rule and the
   fee quote of the relay-fee form are not, and have no plan yet (the node relay plan's). Sponsorship
   ([NODE-SPN-0001](../../node/sponsorship.md#NODE-SPN-0001)) is SPECIFIED, not built: once built, its rules apply to this
   row as the booking of who paid, and a policy for it names its underlyings; it is not this row's gate. **What the
@@ -1054,7 +1057,7 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
      when three sends have been made and something is still to create; never `dead` while a transaction may still
      land. One job in flight per `(chain, underlying, wrapKind)`.
      <a id="public-wraps-reverted-send"></a>**What the job names for a send that reverted** (2026-12-14, on Part
-     A's build, §11 item 22; SPECIFIED, built on branch `public-wraps-build`, not merged, plan A7). A receipt carries no revert reason, and the lane recovers none: it makes no replay
+     A's build, §11 item 22; BUILT on branch `public-wraps-build`, not merged, UNAUDITED, plan A7). A receipt carries no revert reason, and the lane recovers none: it makes no replay
      of the call at the receipt's block and asks no trace of the chain's nodes. A replay runs on that block's
      state, not at the transaction's place in it, and an underlying can answer a call otherwise than it ran at
      inclusion (the operators' note), so a replayed reason would be a guess stated as a fact. The reason is what
@@ -1106,14 +1109,14 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
        `cancelled` with a send that lands.
      - <a id="public-wraps-where"></a>**Where these rules hold** (2026-12-14, on Part A's build, §11 item 22). They are of two
        kinds, by who holds the job's row.
-       - **The lane's, on every path that brings a job to it** (SPECIFIED, built on branch `public-wraps-build`, not merged, plan A7, the legacy pull path included): each
+       - **The lane's, on every path that brings a job to it** (BUILT on branch `public-wraps-build`, not merged, UNAUDITED, plan A7, the legacy pull path included): each
          send is a row of the node store, journaled before the send; the send count is the number of those rows;
          while one of them is unsettled the lane puts the job back under `PUBLIC_WRAPS_PENDING` and reports no end,
          past `validUntil` too; the lane reports the job `queued`, `consumed` or `dead`, never `signed`,
          `broadcast`, `mined` or `reverted`.
        - **The node store's, for a job whose row the node holds** (the node's own queue,
          [NODE-JOB-0021](../../node/job-api.md#NODE-JOB-0021)): the cancel `409 TOO_LATE`, the put-back that counts no
-         attempt, and the send row journaled only for a job `leased` in the same transaction. SPECIFIED, built on branch `public-wraps-build`, not merged: built and tested there in
+         attempt, and the send row journaled only for a job `leased` in the same transaction. BUILT on branch `public-wraps-build`, not merged, UNAUDITED: built and tested there in
          the store and the own queue (plan A7); no EVM chain is served by the own queue yet, so no EVM job reaches
          them today (plan follow-up F1). The wait of the edges the store makes by itself, the attempt cap and a
          deny entry, is SPECIFIED: those edges are built with the own queue's scheduler and take the wait with them.
@@ -1150,7 +1153,7 @@ refused. A cap between one and three creations makes more sends per job. The poo
 is a named field, and a job without it is refused `BAD_PAYLOAD: … mode: missing` (NODE-JOB-0026; no default in the
 node).
 
-## 8. `ua-rs`, the SDK and the clients (SPECIFIED; Part A built on branch `public-wraps-build`, not merged, where marked)
+## 8. `ua-rs`, the SDK and the clients (SPECIFIED; BUILT on branch `public-wraps-build`, not merged, UNAUDITED, where marked)
 
 <a id="PWR-0015"></a>**PWR-0015 — How a wallet uses it.**
 - **`ua-rs` (L3):** nothing to sign. Three helpers beside the factory's others (`factory.rs`, where CREATE3 lives): the
@@ -1179,7 +1182,7 @@ node).
   endpoint,** as the simulation does: the read is tied to it and is not an agreed read. It moves no value;
   existence, for a wallet, is the agreed `public_wraps` read and the facts read below; with the three places set, return; else send; read again; three sends at most.
   <a id="public-wraps-sends"></a>**The SDK's sends are two** (2026-12-14, on Part A's build, §11 item 22):
-  - **the transaction itself,** with a native account and the caller's word (SPECIFIED, built on branch `public-wraps-build`, not merged, plan A8; UNAUDITED);
+  - **the transaction itself,** with a native account and the caller's word (BUILT on branch `public-wraps-build`, not merged, UNAUDITED, plan A8; UNAUDITED);
   - **a relay-fee job,** for a subject with no native account (SPECIFIED; built with the SDK's generic relay-fee
     flow, in the SDK relay plan, which is not written yet: no task of the public-wraps plan builds it).
 
@@ -1193,7 +1196,7 @@ node).
   out of gas or reverts with no data, it hands nothing over and returns `not_now(relay_limit)`: the caller sends
   directly or waits. After a send lands it signs again for what is still missing. The details are the SDK relay
   plan's (PLANNED). `not_now(relay_limit)` is that send's result and is built with it: the result type names it
-  today (SPECIFIED, built on branch `public-wraps-build`, not merged, plan A8) and no path of the SDK returns it.
+  today (BUILT on branch `public-wraps-build`, not merged, UNAUDITED, plan A8) and no path of the SDK returns it.
   The relayer chooses the gas, so a
   signature may buy more than one creation, never less than one: a transaction that creates none reverts and takes no
   fee. The places come from the receipt's `TokenCreated` logs and the read after it. It returns one named result per
@@ -1270,7 +1273,7 @@ node).
     `mtxAddReserve`; a test classifies every entry the SDK prepares as a deposit or not, so a later entry cannot
     be left out unseen. It is the deposit that is stuck, so this is the
     guard. SPECIFIED (plan B2).
-  - **The creation.** `create_public_wraps` is refused under the same record, before any read (SPECIFIED, built on branch `public-wraps-build`, not merged, plan A8;
+  - **The creation.** `create_public_wraps` is refused under the same record, before any read (BUILT on branch `public-wraps-build`, not merged, UNAUDITED, plan A8;
     UNAUDITED). It guards no value: the entry is permissionless, another sender makes the same wraps, and a wrap
     that exists is not made safe by it. It keeps a payer from spending a creation's gas on a wrap its own client
     will not fund.
