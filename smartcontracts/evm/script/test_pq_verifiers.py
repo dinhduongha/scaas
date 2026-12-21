@@ -374,7 +374,8 @@ class Late(Node):
 
 
 class Unread(Turn):
-    """Turn's node whose identity read fails at the send; its receipt reads `status`."""
+    """Turn's node whose identity read fails at the send; its receipt reads `status`, its code reads none (it never
+    sees a creation it was not sent)."""
 
     def __init__(self, chain, status):
         super().__init__(chain, {"send": ("err", "ok")})
@@ -384,6 +385,9 @@ class Unread(Turn):
         if method == "eth_getTransactionReceipt":
             self.calls.append((method, params))
             return {"result": {"status": self.status, "blockNumber": "0x65", "gasUsed": "0x1"}}
+        if method == "eth_getCode":
+            self.calls.append((method, params))
+            return {"result": "0x"}
         return super().__call__(method, params)
 
 
