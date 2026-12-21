@@ -32,6 +32,8 @@ lacks: DEPLOY_SET_MISSING; a label that is not the deploy's MLDSA_PRECOMPILE or 
   python3 -I script/deploybook.py set-merge <book> <previous book | -> <label> <releases json>   the new set into the book
   python3 -I script/deploybook.py set-book <book> <label> <out>   header + that set's entries in <out> (a reader's book)
   python3 -I script/deploybook.py add <book> <fields json>   the fields (e.g. tx_gas_cap.py --rows-out) into the book
+KP-1, KP-2 (spec 2026-12-21-pq-kind-path, docs/networks/evm.md#pq-paths): a table row or a run-time profile may declare
+pqPaths, each kind's path; a malformed declaration is CHAIN_ROW_PQ_PATHS (pq_paths), the table's rows when read.
   python3 -I script/deploybook.py pool-sink <book> <PQZ set> [<label>]   the pool's sink pointer of the chain and set"""
 
 import json
@@ -128,13 +130,101 @@ def _own_precompiles(r):
             )
 
 
+# spec 2026-12-21-pq-kind-path KP-1, KP-2 (evm.md#pq-paths): a row's or a run-time profile's `pqPaths`. The kinds and
+# each kind's two path names, as data the chain step (pq_verifiers.py) and DeployBase's comparison (UADeploy.t.sol, --ffi)
+# read
+PQ_KINDS = ("mldsa44", "mldsa65", "mldsa87", "fndsa512", "fndsa1024")
+PQ_SOFTWARE = {
+    "mldsa44": "cache",
+    "mldsa65": "cache",
+    "mldsa87": "cache",
+    "fndsa512": "solidity",
+    "fndsa1024": "solidity",
+}
+PQ_PRECOMPILE = "precompile"
+
+
+class _Obj(dict):
+    """A JSON object that remembers the keys its text repeated (json keeps the last value and says nothing)."""
+
+    dups = ()
+
+
+def _pairs(pairs):
+    o = _Obj(pairs)
+    seen, dups = set(), []
+    for k, _ in pairs:
+        if k in seen and k not in dups:
+            dups.append(k)
+        seen.add(k)
+    o.dups = tuple(dups)
+    return o
+
+
+def loads(text):
+    """JSON text whose objects remember a repeated key (`pq_paths` refuses one under `pqPaths`): the table's and a run-time
+    profile's reader."""
+    return json.loads(text, object_pairs_hook=_pairs)
+
+
+def pq_paths(r, where=None):
+    """KP-1, KP-2: a profile row (a table row or a run-time profile) without `pqPaths` passes untouched; with it, each
+    malformed declaration is refused CHAIN_ROW_PQ_PATHS, naming the row (`where`, else its key) and the case: not an
+    object; a kind missing; a key that is no kind; a path not one of the kind's two; a precompile without a 20-byte
+    non-zero address or without its source; a software path with an address; two kinds at one address (case ignored);
+    pqPaths beside keepsOwnPrecompiles or ownPrecompiles; a key repeated at any level of pqPaths (a text read by
+    `loads`). A declared address equal to a Draft EIP's number passes (owner 2026-12-21, the spec's §10 item 3)."""
+    if "pqPaths" not in r:
+        return
+    name = where or r.get("key")
+
+    def no(case):
+        raise BookError(f"CHAIN_ROW_PQ_PATHS: {name}: {case} (spec 2026-12-21-pq-kind-path KP-2)")
+
+    p = r["pqPaths"]
+    if not isinstance(p, dict):
+        no("pqPaths is not an object")
+    if "keepsOwnPrecompiles" in r or "ownPrecompiles" in r:
+        no("pqPaths beside keepsOwnPrecompiles or ownPrecompiles")
+    for o, at in [(p, "pqPaths")] + [(p[k], f"pqPaths.{k}") for k in p if isinstance(p[k], dict)]:
+        if getattr(o, "dups", ()):
+            no(f"{at} repeats the key {o.dups[0]}")
+    for k in p:
+        if k not in PQ_KINDS:
+            no(f"{k} is no kind ({', '.join(PQ_KINDS)})")
+    seen = {}
+    for k in PQ_KINDS:
+        if k not in p:
+            no(f"{k} missing (a row declares all five kinds)")
+        e = p[k]
+        if not isinstance(e, dict):
+            no(f"{k} is not an object")
+        path = e.get("path")
+        if path not in (PQ_PRECOMPILE, PQ_SOFTWARE[k]):
+            no(f"{k}.path {path!r} is not {PQ_PRECOMPILE} or {PQ_SOFTWARE[k]}")
+        if path != PQ_PRECOMPILE:
+            if "address" in e:
+                no(f"{k}: the software path {path} with an address")
+            continue
+        a = e.get("address")
+        if not (isinstance(a, str) and re.fullmatch(r"0x[0-9a-fA-F]{40}", a) and int(a, 16) != 0):
+            no(f"{k}: precompile without a 20-byte non-zero address")
+        if not (isinstance(e.get("source"), str) and e["source"]):
+            no(f"{k}: precompile without its source")
+        if a.lower() in seen:
+            no(f"{seen[a.lower()]} and {k} at one address {a}")
+        seen[a.lower()] = k
+
+
 def table():
     """chain-uids.json, checked (NET-ALL-0022, NET-ALL-0025): every row says `private` (true: a chain SCaaS runs), its chainUid
     is the derived word of its genesisHash (not zero) and chainId, no two rows share a chainUid, and a private chain's
     genesisHash is in no other row, whatever that row's chain id (public chains may share one)."""
-    t = json.load(open(os.path.join(EVM, "chain-uids.json")))
+    with open(os.path.join(EVM, "chain-uids.json")) as f:
+        t = loads(f.read())
     seen = {}
     for r in t["chains"]:
+        pq_paths(r)  # KP-2: before anything is sent (the deploy runs the table check first)
         if not isinstance(r.get("private"), bool):
             raise BookError(f"CHAIN_ROW_PRIVATE: {r.get('key')} in chain-uids.json has no private (true | false)")
         g = r["genesisHash"].lower()
