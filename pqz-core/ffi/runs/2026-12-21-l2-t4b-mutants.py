@@ -18,7 +18,8 @@ FFI = "pqz-core/ffi/"
 PH = FFI + "src/pool_hash.rs"
 CT = [os.path.abspath("scripts/capped"), "cargo", "test", "--release", "--offline"]
 FEAT = ["--features", "prove,test-hooks,fndsa-multi"]
-N2816 = ["--no-default-features", "--features", "pqzl-rust,set-n2816-kmax65536,prove,test-hooks,fndsa-multi"]
+# the blocking pqz job's line for the build without PQZH (ci.yml; review A-2), exactly
+N2816 = ["--no-default-features", "--features", "pqzl-rust,set-n2816-kmax65536"]
 
 
 def suite(test, build=FEAT):
