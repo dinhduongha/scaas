@@ -53,10 +53,13 @@ def rlp_list(b):
 
 
 class Chain:
-    def __init__(self, chain_id=31337, block0=B0, ts=1000, code=(), revert=(), pqz=False):
+    """`answers`: per address, apart from its code (KP-21), `f(input bytes, gas) -> a JSON-RPC answer` for its eth_calls."""
+
+    def __init__(self, chain_id=31337, block0=B0, ts=1000, code=(), revert=(), pqz=False, answers=None):
         self.chain_id, self.block0, self.ts, self.pqz = chain_id, block0, ts, pqz
         self.codes = {a.lower(): "0x60" for a in code}
         self.revert = {a.lower() for a in revert}
+        self.answers = {a.lower(): f for a, f in (answers or {}).items()}
         self.mined = set()
 
 
@@ -89,6 +92,8 @@ class Node:
                 return {"result": at}
             if to == E.PQZ.lower():
                 return {"result": SELFTEST if c.pqz else "0x"}
+            if to in c.answers:
+                return c.answers[to](data, params[0].get("gas"))
             return {"result": "0x" + "00" * 31 + "01"}
         if method == "eth_getTransactionCount":
             return {"result": "0x0"}
@@ -268,6 +273,7 @@ def cli_alone_gated():
         P.F.http_node,
         P.FG.build_probe,
         *(os.environ.get(k) for k in ("FOUNDRY_OUT", "PRIVATE_KEY", "PQ_VERIFIERS")),
+        E.OUT_DIR,  # main() moves it to FOUNDRY_OUT: the later cases read out/ again
     )
     built = []
     P.FG.build_probe = built.append
@@ -300,12 +306,268 @@ def cli_alone_gated():
             assert bool(gate_calls(n)) == (extra == []), (extra, gate_calls(n))
         assert built == [TG.OUT, TG.OUT], built
     finally:
-        P.F.http_node, P.FG.build_probe = held[0], held[1]
-        for k, v in zip(("FOUNDRY_OUT", "PRIVATE_KEY", "PQ_VERIFIERS"), held[2:]):
+        P.F.http_node, P.FG.build_probe, E.OUT_DIR = held[0], held[1], held[5]
+        for k, v in zip(("FOUNDRY_OUT", "PRIVATE_KEY", "PQ_VERIFIERS"), held[2:5]):
             if v is None:
                 os.environ.pop(k, None)
             else:
                 os.environ[k] = v
+
+
+# ------------------------------------------------------------------ spec 2026-12-21-pq-kind-path KP-2 to KP-7, KP-21, KP-22
+
+EDGE = json.load(open(os.path.join(HERE, "..", "..", "vectors", "ua", "pq_precompile_edge.json")))["rows"]
+SOFT = {"mldsa44": "cache", "mldsa65": "cache", "mldsa87": "cache", "fndsa512": "solidity", "fndsa1024": "solidity"}
+DECL = "0x" + "00" * 17 + "0b0b65"  # mldsa65's declared address, not 0x…5caa
+DECLF = "0x" + "00" * 17 + "0b0f51"  # fndsa512's
+DRAFT = "0x" + "00" * 19 + "12"  # a Draft EIP's number (owner ruling 1: passes the profile check)
+WORD = lambda w: {"result": "0x" + f"{w:064x}"}  # noqa: E731
+REVERTED = {"error": {"code": 3, "message": "execution reverted"}}
+
+
+def paths(**decl):
+    """The five kinds on their software paths, `decl` (kind = address) on `precompile`."""
+    p = {k: {"path": v} for k, v in SOFT.items()}
+    for k, a in decl.items():
+        p[k] = {"path": "precompile", "address": a, "source": "the test chain's spec"}
+    return p
+
+
+def penv(pq, chain_id=31337, genesis=B0, **kw):
+    """A run-time profile declaring `pq` (its text when a str, as written)."""
+    head = json.dumps({"chainId": chain_id, "genesisHash": genesis})[:-1]
+    body = pq if isinstance(pq, str) else json.dumps(pq)
+    return dict({"PQ_TEST_PROFILE_JSON": f'{head}, "pqPaths": {body}}}'}, **kw)
+
+
+def rows(name, expect=None):
+    return [r for r in EDGE if r["kind"] == name and (expect is None or r["expect"] == expect)]
+
+
+def inp(r):
+    return bytes.fromhex(r["input"][2:])
+
+
+def standin(j, lax=(), wrong=None, gas=None):
+    """A precompile of kind j answering as a sound one: the word 1 on the probe's valid row and the kind's 1 rows, the
+    word 0 on anything else; `lax`: inputs answered 1 anyway; `wrong`: {input: answer} overriding. Each call's gas is
+    recorded in `gas` (a list) when given."""
+    valid, _ = P.probe_rows(j)
+    ones = {valid} | {inp(r) for r in rows(P.KINDS[j][1], 1)}
+
+    def answer(data, g):
+        if gas is not None:
+            gas.append(g)
+        if wrong and data in wrong:
+            return wrong[data]
+        return WORD(int(data in ones or data in lax))
+
+    return answer
+
+
+def daddr(j, a):
+    return P.wrapper_address(j, a, P.CAPS[j])
+
+
+def touched(n, a):
+    """The calls of node `n` that read or call address `a`."""
+    a = a.lower()
+    return [
+        (m, p)
+        for m, p in n.calls
+        if (m == "eth_getCode" and p[0].lower() == a) or (m == "eth_call" and p[0].get("to", "").lower() == a)
+    ]
+
+
+def declared_one_wrapper_siblings_untouched():
+    """KP-3, KP-5, KP-6, KP-22: mldsa65 declared precompile at a non-5caa address, the rest software: one wrapper sent,
+    at the CREATE2 address from the declared address, its creation sent byte for byte as simulated; the declared
+    address read for code once and every mldsa65 edge row called there under the kind's probe gas; no 0x…5caa address
+    and no sibling's wrapper touched, no activation read."""
+    gas = []
+    n = Node(Chain(answers={DECL: standin(1, gas=gas)}))
+    err, sends, sims = go([n], penv(paths(mldsa65=DECL)))
+    assert err is None and sends == [1] and sims == [1], (err, sends, sims)
+    for j in range(5):
+        assert not touched(n, P.own(j)), P.KINDS[j][1]
+        assert not touched(n, P.wrapper_address(j, P.own(j), P.CAPS[j])), P.KINDS[j][1]
+    assert len([c for c in touched(n, DECL) if c[0] == "eth_getCode"]) == 1
+    called = [bytes.fromhex(p[0]["data"][2:]) for m, p in touched(n, DECL) if m == "eth_call"]
+    assert called == [inp(r) for r in rows("mldsa65")], len(called)
+    assert set(gas) == {hex(P.probe_gas(0x0131, P.CAPS[1]))}, gas
+    sim = [p[0]["data"] for m, p in n.calls if m == "eth_call" and p[0]["to"].lower() == E.CREATE2_DEPLOYER]
+    raw = [bytes.fromhex(p[0][2:]) for m, p in n.calls if m == "eth_sendRawTransaction"]
+    assert sim == ["0x" + rlp_list(raw[0])[5].hex()], "sent = simulated"
+    assert touched(n, daddr(1, DECL)), "the wrapper at the declared address's CREATE2 address"
+
+
+def declared_absent_probe_failed():
+    """KP-4: the declared precompile absent (the wrapper's creation reverts): PQ_PROBE_FAILED mldsa65, zero sends, never
+    the software path, no other address tried, no edge row called."""
+    n = Node(Chain(revert=[daddr(1, DECL)]))
+    err, sends, _ = go([n], penv(paths(mldsa65=DECL)))
+    assert err and "PQ_PROBE_FAILED mldsa65" in err and sends == [0], (err, sends)
+    assert not [c for c in touched(n, DECL) if c[0] == "eth_call"], "an edge row after a failed probe"
+
+
+def declared_has_code():
+    """KP-21: a declared address with code, answering every row right, is refused PQ_PRECOMPILE_HAS_CODE before any
+    simulation, zero sends; a Draft-number address too (it reaches KP-21)."""
+    for a in (DECL, DRAFT):
+        n = Node(Chain(code=[a], answers={a: standin(1)}))
+        err, sends, sims = go([n], penv(paths(mldsa65=a)))
+        assert err and "PQ_PRECOMPILE_HAS_CODE mldsa65" in err and sends == [0] and sims == [0], (a, err, sends, sims)
+
+
+def declared_edge_rows():
+    """KP-22: right on both probe rows, wrong on one edge row: PQ_EDGE_FAILED <kind> <row>, zero sends; per kind family,
+    every 0 row answered 1 and every 1 row answered 0; a revert on a 0 row passes; the reading (A-11): a 1 row answered
+    by 64 bytes whose first word is 1, or by the word 2, refused; a 0 row answered by the word 2 or empty, passes; a
+    Draft-number address reaches KP-22."""
+    for j, name, a in ((1, "mldsa65", DECL), (3, "fndsa512", DECLF), (1, "mldsa65", DRAFT)):
+        decl = paths(**{name: a})
+        err, sends, _ = go([Node(Chain(answers={a: standin(j)}))], penv(decl))
+        assert err is None and sends == [1], (name, err, sends)
+        for r in rows(name) if a != DRAFT else rows(name)[:1]:
+            bad = standin(j, lax={inp(r)}) if r["expect"] == 0 else standin(j, wrong={inp(r): WORD(0)})
+            err, sends, _ = go([Node(Chain(answers={a: bad}))], penv(decl))
+            assert err and f"PQ_EDGE_FAILED {name} {r['id']}" in err and sends == [0], (r["id"], err, sends)
+    one, zero = rows("mldsa65", 1)[0], rows("mldsa65", 0)[0]
+    for ans, ok in (
+        ({inp(zero): REVERTED}, True),
+        ({inp(zero): WORD(2)}, True),
+        ({inp(zero): {"result": "0x"}}, True),
+        ({inp(zero): {"result": "0x" + "00" * 63 + "01"}}, True),  # 64 bytes ending in 1: no word 1
+        ({inp(zero): WORD(0x101)}, True),  # the last byte 1, the word not 1
+        ({inp(one): {"result": "0x" + "00" * 31 + "01" + "00" * 32}}, False),
+        ({inp(one): WORD(2)}, False),
+    ):
+        err, sends, _ = go([Node(Chain(answers={DECL: standin(1, wrong=ans)}))], penv(paths(mldsa65=DECL)))
+        assert (err is None and sends == [1]) if ok else (err and "PQ_EDGE_FAILED mldsa65" in err), (ans.keys(), err)
+
+
+def declared_flags_refused():
+    """KP-7: MLDSA_PRECOMPILE or FNDSA_PRECOMPILE set (either value), or DEPLOY_SET, on a declaring profile:
+    PQ_FLAG_WITH_PATHS before any simulation, zero sends; none set: the positive control above."""
+    for kw in (
+        {"MLDSA_PRECOMPILE": "on"},
+        {"MLDSA_PRECOMPILE": "off"},
+        {"FNDSA_PRECOMPILE": "on"},
+        {"FNDSA_PRECOMPILE": "off"},
+        {"DEPLOY_SET": "mldsa-on"},
+    ):
+        err, sends, sims = go([Node(Chain(answers={DECL: standin(1)}))], penv(paths(mldsa65=DECL), **kw))
+        assert err and "PQ_FLAG_WITH_PATHS" in err and sends == [0] and sims == [0], (kw, err, sends, sims)
+
+
+def declared_wrapper_present():
+    """KP-4 on a wrapper already there: its two probe rows called at the declared address first; a precompile that
+    stopped answering: PQ_PROBE_FAILED (never PQ_EDGE_FAILED); one right on both probe rows and lax on a 0 row:
+    PQ_EDGE_FAILED (A-10); right everywhere: present, nothing sent."""
+    w = daddr(1, DECL)
+    for ans, want in (
+        (lambda d, g: {"result": "0x"}, "PQ_PROBE_FAILED mldsa65"),
+        (standin(1, lax={inp(rows("mldsa65", 0)[0])}), "PQ_EDGE_FAILED mldsa65"),
+        (standin(1), None),
+    ):
+        err, sends, sims = go([Node(Chain(code=[w], answers={DECL: ans}))], penv(paths(mldsa65=DECL)))
+        assert (want in err if want else err is None) and sends == [0] and sims == [0], (want, err, sends, sims)
+
+
+def declared_majority():
+    """ARCH-POS-0015 under --rpc-agree, three nodes (A-9): the code read and the edge calls are each node's, and the
+    strict majority's answer decides: code on one node passes, on two refuses; an edge answer wrong on one node passes,
+    on two refuses."""
+    lax = standin(1, lax={inp(rows("mldsa65", 0)[0])})
+    for chains, want in (
+        ([Chain(code=[DECL], answers={DECL: standin(1)}), *(Chain(answers={DECL: standin(1)}) for _ in "ab")], None),
+        (
+            [Chain(answers={DECL: standin(1)}), *(Chain(code=[DECL], answers={DECL: standin(1)}) for _ in "ab")],
+            "PQ_PRECOMPILE_HAS_CODE",
+        ),
+        ([Chain(answers={DECL: lax}), *(Chain(answers={DECL: standin(1)}) for _ in "ab")], None),
+        ([Chain(answers={DECL: standin(1)}), *(Chain(answers={DECL: lax}) for _ in "ab")], "PQ_EDGE_FAILED"),
+    ):
+        err, sends, _ = go([Node(c) for c in chains], penv(paths(mldsa65=DECL)), agree=True)
+        assert (want in err and sends == [0, 0, 0]) if want else (err is None and sends == [1, 1, 1]), (want, err)
+
+
+def profile_checked_before_reads():
+    """KP-2 for the sender: the run-time profile passes deploybook's check before use: each malformed declaration (Task
+    8's cases, the duplicated key among them) is CHAIN_ROW_PQ_PATHS with zero reads; the valid one passes."""
+    ok = paths(mldsa65=DECL)
+    q = lambda f: (lambda p: (f(p), p)[1])(json.loads(json.dumps(ok)))  # noqa: E731
+    cases = [
+        "[1]",
+        q(lambda p: p.pop("mldsa87")),
+        q(lambda p: p.update(slhdsa128={"path": "cache"})),
+        q(lambda p: p["mldsa44"].update(path="solidity")),
+        q(lambda p: p["fndsa512"].update(path="cache")),
+        q(lambda p: p["mldsa65"].pop("address")),
+        q(lambda p: p["mldsa65"].update(address="0x" + "00" * 20)),
+        q(lambda p: p["mldsa65"].pop("source")),
+        q(lambda p: p["mldsa87"].update(address=DECL)),
+        q(
+            lambda p: p.update(
+                mldsa44={"path": "precompile", "address": DECL.upper().replace("0X", "0x"), "source": "s"}
+            )
+        ),
+        json.dumps(ok).replace('"mldsa44": {', '"mldsa44": {"path": "cache", ', 1),
+        json.dumps(ok).replace('"mldsa44": {', '"mldsa44": {"path": "cache"}, "mldsa44": {', 1),
+    ]
+    for c in cases:
+        n = Node(Chain(answers={DECL: standin(1)}))
+        err, sends, _ = go([n], penv(c))
+        assert err and "CHAIN_ROW_PQ_PATHS" in err and n.calls == [], (c if isinstance(c, str) else c.keys(), err)
+    beside = json.dumps({"chainId": 31337, "genesisHash": B0, "keepsOwnPrecompiles": True, "pqPaths": ok})
+    n = Node(Chain())
+    err, _, _ = go([n], {"PQ_TEST_PROFILE_JSON": beside})
+    assert err and "CHAIN_ROW_PQ_PATHS" in err and n.calls == [], err
+    err, sends, _ = go([Node(Chain(answers={DECL: standin(1)}))], penv(ok))
+    assert err is None and sends == [1], err
+
+
+def deploy_sh_profile_checked():
+    """KP-2 in deploy.sh evm: the run-time profile (PQ_TEST_PROFILE's content, or PQ_TEST_PROFILE_JSON as a caller
+    exported it) through deploybook's check before any forge run, in both arms of UA_GEN_BOOK: a duplicated key (forge
+    cannot see it) refused CHAIN_ROW_PQ_PATHS, forge never started; the valid profile goes past the check."""
+    import subprocess  # noqa: PLC0415
+    import tempfile  # noqa: PLC0415
+
+    sh = os.path.join(HERE, "..", "..", "scripts", "deploy.sh")
+    ok = json.dumps({"chainId": 31337, "genesisHash": B0, "pqPaths": paths(mldsa65=DECL)})
+    dup = ok.replace('"mldsa44": {', '"mldsa44": {"path": "cache"}, "mldsa44": {', 1)
+    with tempfile.TemporaryDirectory() as t:
+        shim = os.path.join(t, "bin")
+        os.makedirs(shim)
+        ran = os.path.join(t, "forge-ran")
+        for tool in ("forge", "cast"):
+            with open(os.path.join(shim, tool), "w") as f:
+                f.write(f"#!/bin/sh\necho {tool} >> {ran}\nexit 1\n")
+            os.chmod(os.path.join(shim, tool), 0o755)
+        prof = os.path.join(t, "profile.json")
+        for text, refused in ((dup, True), (ok, False)):
+            with open(prof, "w") as f:
+                f.write(text)
+            for gen in ("", "deployments/none.json"):
+                for how in ({"PQ_TEST_PROFILE": prof}, {"PQ_TEST_PROFILE_JSON": text}):
+                    if os.path.exists(ran):
+                        os.remove(ran)
+                    env = dict(os.environ, PATH=shim + os.pathsep + os.environ["PATH"], PRIVATE_KEY="0x01", **how)
+                    env.pop("PQ_TEST_PROFILE" if "PQ_TEST_PROFILE_JSON" in how else "PQ_TEST_PROFILE_JSON", None)
+                    if gen:
+                        env["UA_GEN_BOOK"] = gen
+                    else:
+                        env.pop("UA_GEN_BOOK", None)
+                    r = subprocess.run(
+                        ["bash", sh, "evm", "http://127.0.0.1:9"], env=env, capture_output=True, text=True
+                    )
+                    out = r.stdout + r.stderr
+                    forge = os.path.exists(ran) and "forge" in open(ran).read()
+                    if refused:
+                        assert r.returncode != 0 and "CHAIN_ROW_PQ_PATHS" in out and not forge, (gen, how.keys(), out)
+                    else:
+                        assert "CHAIN_ROW_PQ_PATHS" not in out, (gen, how.keys(), out)
 
 
 CASES = (
@@ -320,6 +582,15 @@ CASES = (
     importer_keeps_its_rpc,
     no_probe_of_its_own,
     cli_alone_gated,
+    declared_one_wrapper_siblings_untouched,
+    declared_absent_probe_failed,
+    declared_has_code,
+    declared_edge_rows,
+    declared_flags_refused,
+    declared_wrapper_present,
+    declared_majority,
+    profile_checked_before_reads,
+    deploy_sh_profile_checked,
 )
 
 if __name__ == "__main__":  # imported by test_fork_live_gate.py for its counting stub

@@ -137,6 +137,19 @@ shift 2
 case "$FAMILY" in
     evm)
         cd "$SC/evm"
+        # the test chain profile (fndsa-precompile FP-9; DeployBase._chainProfile and the sender take it only on a test chain the
+        # table does not list, keyed to this chain's id and block 0): PQ_TEST_PROFILE names the file, its content reaches the
+        # sender and forge as PQ_TEST_PROFILE_JSON (forge's fs_permissions read no file outside foundry.toml's paths). Spec
+        # 2026-12-21-pq-kind-path KP-2: its pqPaths through deploybook's check before any forge run, in both arms of
+        # UA_GEN_BOOK, whether loaded here or exported by a caller (forge's JSON reader cannot see a repeated key)
+        if [ -n "${PQ_TEST_PROFILE:-}" ]; then
+            PQ_TEST_PROFILE_JSON="$(cat "$PQ_TEST_PROFILE")" || {
+                echo "[deploy] FAIL chain-profile: PQ_TEST_PROFILE unreadable, nothing sent"
+                exit 1
+            }
+            export PQ_TEST_PROFILE_JSON
+        fi
+        [ -z "${PQ_TEST_PROFILE_JSON:-}" ] || printf '%s' "$PQ_TEST_PROFILE_JSON" | python3 -I script/deploybook.py pq-paths || exit 1
         # controller call 21 (owner 2026-12-13): every forge run below is the release build (script/release.sh), and
         # pq_verifiers.py reads its artefacts (FOUNDRY_OUT)
         export FOUNDRY_OUT="${FOUNDRY_OUT:-out/release}" FOUNDRY_CACHE_PATH="${FOUNDRY_CACHE_PATH:-cache/release}"
@@ -251,13 +264,7 @@ case "$FAMILY" in
                 }
         }
         T0=$SECONDS
-        # the test chain profile (fndsa-precompile FP-9; DeployBase._chainProfile and the sender take it only on a test chain the
-        # table does not list, keyed to this chain's id and block 0): PQ_TEST_PROFILE names the file, its content reaches the
-        # sender and forge as PQ_TEST_PROFILE_JSON (forge's fs_permissions read no file outside foundry.toml's paths)
-        if [ -n "${PQ_TEST_PROFILE:-}" ]; then
-            PQ_TEST_PROFILE_JSON="$(cat "$PQ_TEST_PROFILE")" || fail chain-profile 1
-            export PQ_TEST_PROFILE_JSON
-        fi
+        # the test chain profile: loaded and checked at the arm's start (above)
         # owner 2026-11-15: the verifiers whose constructors probe the chain's own precompiles (PqzKeyVerifier 0x0142, the
         # PQ verify kinds' wrappers), on the real chain before the simulation (forge's EVM has no such precompile), by CREATE2
         # with DEPLOY_SALT (script/pq_verifiers.py, e2e.py's builders); PQZ_KEY_VERIFIER reaches Deploy.s.sol by env, the

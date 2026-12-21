@@ -1,0 +1,8 @@
+# 10 mutants at commit b2a1e0b78 (name | outcome | test)
+class-dropped | killed | node gen_pq_edge.mjs --check
+loop-standard-bound | killed | node gen_pq_edge.mjs --check
+expect-flipped | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --match-path test/ua/PqPrecompileEdge.t.sol --match-test test_rows_software_path
+message-33 | killed | FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test --match-path test/ua/PqPrecompileEdge.t.sol --match-test test_rows_lengths
+second-defect | killed | node gen_pq_edge.mjs --check
+expand-mask-byte | killed | node gen_pq_edge.mjs --check
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

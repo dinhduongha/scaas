@@ -34,6 +34,7 @@ lacks: DEPLOY_SET_MISSING; a label that is not the deploy's MLDSA_PRECOMPILE or 
   python3 -I script/deploybook.py add <book> <fields json>   the fields (e.g. tx_gas_cap.py --rows-out) into the book
 KP-1, KP-2 (spec 2026-12-21-pq-kind-path, docs/networks/evm.md#pq-paths): a table row or a run-time profile may declare
 pqPaths, each kind's path; a malformed declaration is CHAIN_ROW_PQ_PATHS (pq_paths), the table's rows when read.
+  python3 -I script/deploybook.py pq-paths < <profile>   the run-time profile's declaration checked (deploy.sh evm)
   python3 -I script/deploybook.py pool-sink <book> <PQZ set> [<label>]   the pool's sink pointer of the chain and set"""
 
 import json
@@ -480,6 +481,16 @@ if __name__ == "__main__":
         with open(a[1], "w") as f:
             json.dump(out, f, indent=2)
             f.write("\n")
+    elif a[:1] == ["pq-paths"] and len(a) == 1:  # KP-2: the run-time profile's text on stdin (deploy.sh evm)
+        try:
+            p = loads(sys.stdin.read())
+        except ValueError:
+            p = None  # no JSON object: no profile, as its readers take it
+        try:
+            if isinstance(p, dict):
+                pq_paths(p, "run-time profile")
+        except BookError as e:
+            sys.exit(f"[deploy] FAIL {e}; nothing sent")
     elif a[:1] == ["pool-sink"] and len(a) in (3, 4):
         print(pool_sink(json.load(open(a[1])), *a[2:]))
     elif a[:1] == ["set-book"] and len(a) == 4:

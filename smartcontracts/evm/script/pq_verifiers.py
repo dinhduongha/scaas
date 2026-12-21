@@ -57,6 +57,10 @@ TEST_CHAINS = frozenset(
     + (59141,)
 )
 REVERT = "revert"
+# spec 2026-12-21-pq-kind-path KP-22: the edge rows run at a declared precompile address before any send
+EDGE_FILE = os.path.join(HERE, "..", "..", "vectors", "ua", "pq_precompile_edge.json")
+# KP-7: on a declaring profile, none of these may be set
+PATH_FLAGS = ("MLDSA_PRECOMPILE", "FNDSA_PRECOMPILE", "DEPLOY_SET")
 
 
 def is_test_chain(c):
@@ -133,6 +137,46 @@ def candidate(p, j):
     if not isinstance(q, dict) or str(q.get("address", "")).lower() != own(j):
         return None
     return own(j), int(q["activation"])
+
+
+def declared(p):
+    """KP-2, KP-3: the profile's `pqPaths` (checked by deploybook.pq_paths), else None (the flags and the listing decide)."""
+    return p.get("pqPaths") if isinstance(p, dict) else None
+
+
+def check_runtime_profile(env):
+    """KP-2 for the sender: the run-time profile through deploybook's check before any read; a malformed declaration
+    (a repeated key included, read by deploybook.loads) is CHAIN_ROW_PQ_PATHS. A text that is no JSON object is left to
+    `profile` (no profile, as before)."""
+    try:
+        p = deploybook.loads(env.get("PQ_TEST_PROFILE_JSON") or "null")
+    except ValueError:
+        return
+    if isinstance(p, dict):
+        try:
+            deploybook.pq_paths(p, "run-time profile")
+        except deploybook.BookError as e:
+            raise SystemExit(f"[deploy] pq-verifiers FAIL {e}") from None
+
+
+def edge_file_rows(name):
+    """KP-22: the edge rows of kind `name` (pq_precompile_edge.json): (id, expected reading, input)."""
+    with open(EDGE_FILE) as f:
+        rows = json.load(f)["rows"]
+    return [(r["id"], r["expect"], bytes.fromhex(r["input"][2:])) for r in rows if r["kind"] == name]
+
+
+def reading(call, tag, at, data, gas):
+    """`PqUA.callBool`'s reading of one call: success, exactly 32 bytes, the word 1; anything else (a revert, another
+    length, another word) is 0. A node that fails is no answer (NodeFail upstream)."""
+    try:
+        r = call("eth_call", [{"to": at, "data": "0x" + data.hex(), "gas": hex(gas)}, tag])
+    except Rpc as e:
+        if is_revert(e.err):
+            return 0
+        raise
+    r = F.data(r)
+    return int(len(r) == 66 and int(r, 16) == 1)
 
 
 def flags(env):
@@ -239,8 +283,19 @@ def chain_read(frm, env, fl, pqz_init):
         cid = F.qty(call("eth_chainId", []))
         block0 = F.data(call("eth_getBlockByNumber", ["0x0", False])["hash"])
         p = profile(cid, block0, env)
+        dec = declared(p)
+        if dec is not None and any(env.get(n) for n in PATH_FLAGS):
+            raise SystemExit(
+                f"[deploy] pq-verifiers FAIL PQ_FLAG_WITH_PATHS: {', '.join(n for n in PATH_FLAGS if env.get(n))} set "
+                "on a profile that declares pqPaths (spec 2026-12-21-pq-kind-path KP-7); nothing sent"
+            )
         kinds = []
         for j, (kind, name) in enumerate(KINDS):
+            if dec is not None:  # KP-3: the declaration decides; no flag, no activation
+                if dec[name]["path"] != deploybook.PQ_PRECOMPILE:
+                    continue
+                kinds.append(declared_kind(call, tag, frm, j, dec[name]["address"]))
+                continue
             c = candidate(p, j) if fl[0 if j < 3 else 1] else None
             if c is None or head["timestamp"] < c[1]:
                 continue
@@ -263,6 +318,33 @@ def chain_read(frm, env, fl, pqz_init):
         return {"chainId": cid, "block0": block0, "kinds": kinds, "pqz": pqz, "nonce": nonce}
 
     return body
+
+
+def declared_kind(call, tag, frm, j, cand):
+    """One kind declared `precompile` at `cand`, at the pinned block (R1-1's order): KP-21, the code at `cand` (any is
+    the end); the probe (a fresh wrapper's creation simulated, or a present wrapper's two probe rows called at `cand`
+    under the probe gas); then, the probe passed, KP-22's edge rows at `cand` under the same gas: the first whose reading
+    is not its expectation."""
+    kind, name = KINDS[j]
+    cand = cand.lower()  # a mixed-case spelling is no EIP-55 claim: every node takes the lower-case one
+    init = wrapper_init(j, cand, CAPS[j])
+    at = E.create2_address(E.CREATE2_DEPLOYER, E.DEPLOY_SALT, init)
+    k = {"j": j, "address": at, "cand": cand, "code": call("eth_getCode", [cand, tag]) not in ("0x", None)}
+    if k["code"]:
+        return k
+    gas = probe_gas(kind, CAPS[j])
+    k["there"] = call("eth_getCode", [at, tag]) not in ("0x", None)
+    if k["there"]:
+        valid, bad = probe_rows(j)
+        ok = reading(call, tag, cand, valid, gas) == 1 and reading(call, tag, cand, bad, gas) == 0
+        k["sim"] = "ok" if ok else REVERT
+    else:
+        k["sim"] = simulate(call, tag, frm, init, at)
+    if k["sim"] == "ok":
+        k["edge"] = next(
+            (rid for rid, want, data in edge_file_rows(name) if reading(call, tag, cand, data, gas) != want), None
+        )
+    return k
 
 
 def first(nodes, method, params):
@@ -358,6 +440,7 @@ def run(nodes, key, agree=False, env=os.environ):
 
 
 def _run(nodes, key, agree, env):
+    check_runtime_profile(env)  # KP-2: before any read
     E.SENDER = E.address(key)
     kinds_only = env.get("PQ_VERIFIERS") == "kinds"  # mldsaalt.sh: the five kinds' wrappers, no 0x0142 (FP-11)
     fl = flags(env)
@@ -374,6 +457,25 @@ def _run(nodes, key, agree, env):
         q = None
     if q is not None and not q["there"]:
         sends.append(("PqzKeyVerifier", k142, q["address"]))
+    for k in r["kinds"]:  # a declared kind (KP-21, KP-4, KP-22, in that order per kind)
+        if "code" not in k:
+            continue
+        name = KINDS[k["j"]][1]
+        if k["code"]:
+            raise SystemExit(
+                f"[deploy] pq-verifiers FAIL PQ_PRECOMPILE_HAS_CODE {name}: the declared address {k['cand']} holds code at "
+                f"block {r['block']['number']} (KP-21); nothing sent"
+            )
+        if k["sim"] == REVERT:
+            raise SystemExit(
+                f"[deploy] pq-verifiers FAIL PQ_PROBE_FAILED {name}: the declared precompile {k['cand']} does not answer "
+                f"the probe at block {r['block']['number']}; nothing sent, never the software path (KP-4)"
+            )
+        if k.get("edge"):
+            raise SystemExit(
+                f"[deploy] pq-verifiers FAIL PQ_EDGE_FAILED {name} {k['edge']}: the declared precompile {k['cand']} "
+                f"answers it otherwise than expected at block {r['block']['number']} (KP-22); nothing sent"
+            )
     for k in r["kinds"]:
         name = KINDS[k["j"]][1]
         if k["there"]:
@@ -382,7 +484,7 @@ def _run(nodes, key, agree, env):
             sends.append(
                 (
                     "MldsaVerifier" if k["j"] < 3 else "FndsaVerifier",
-                    wrapper_init(k["j"], own(k["j"]), CAPS[k["j"]]),
+                    wrapper_init(k["j"], k.get("cand") or own(k["j"]), CAPS[k["j"]]),  # the bytes simulated
                     k["address"],
                     name,
                 )
