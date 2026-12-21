@@ -791,6 +791,26 @@ Why each was not chosen:
   on every axis but native verify.
 - **4-j LaBRADOR / Greyhound.** Not zero knowledge in its original form (requirement 2). No implementation here. Kept
   as the later block-level aggregation path.
+  - **Zero-knowledge LaBRADOR, re-checked 2026-12-21** (Biasioli, Bolboceanu, Lyubashevsky, Merino-Gallardo, Osadnik,
+    Seiler, Steuer, "A Toolkit for Succinct Lattice-Based Zero Knowledge Proofs", ePrint 2026/1289). The first
+    concrete construction and implementation: LaBRADOS rounds, then one `LNP-Lite` round (a modified LNP22, at
+    LaBRADOR's small modulus) for zero knowledge, then LaBRADOR rounds. Code: `lazer-crypto/labrador` and
+    `lazer-crypto/lazer` (C, AVX-512 through Intel HEXL). Figures [published], one core of an Intel i7-11850H:
+    - Proof 115–125 KB with zero knowledge (95–105 KB without), nearly constant in the statement size (§4).
+    - Merkle membership, tree height 64, their SIS-type hash mod 256 over binary witnesses (Table 3): one path prove
+      1.8 s, verify 0.9 s; 32 paths verify 4.36 s; 128 paths verify 13.3 s. The smallest statement of any table
+      verifies in 0.44 s (Table 1).
+    - Knowledge soundness with a norm slack of ≈ 79.6 for `LNP-Lite` (Theorem 1) on top of LaBRADOR's own slack.
+  - Against §4.2, for this pool [inference]:
+    - Requirement 3 in practice: the verifier is not succinct in time. 0.9 s at the calibration's 0.373 M gas per ms
+      is ≈ 336 M gas [estimate, other CPU], about 20 times 2^24, against Ligero proven's 10.8 ms p99 (`R_TX`).
+    - Requirement 6: the prover needs AVX-512 for these times; no mobile or wasm32 figures.
+    - Requirement 7: the proof system works at its own small modulus, and the membership hash is an Ajtai/SIS hash
+      mod 256, not the pool's Poseidon2-type hash over `F_q`: the pool's hash, notes and ciphertext link would all
+      change.
+    - The gain is ≈ 60–70 KB of proof (≈ 120 KB against 186,264 B).
+  - Conclusion: not a replacement for `pqzh` in the pool. It stays the later block-level aggregation path, where one
+    slow verify covers many transactions.
 - **4-k SMILE / MatRiCT / MatRiCT+.** Built for a UTXO ring model with a bounded ring, not a depth-32 tree pool. No
   implementation here.
 - **4-l MPC- and VOLE-in-the-head.** MB-class proofs for circuits of this size (requirement 5, proof size).
