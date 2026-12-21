@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """Offline checks of fork_live_gate.py (spec 2026-12-21-pq-kind-path KP-23 to KP-25, plan Task 3) over the counting RPC
-stub of test_pq_verifiers.py (imported; no chain, no fork's opcodes, so each case has one cause). Reads the
-UAPrecompileProbe artifact of FOUNDRY_OUT (default out): build script/UAPrecompileProbe.sol first.
+stub of test_pq_verifiers.py (imported; no chain, no fork's opcodes, so each case has one cause), with a stand-in probe
+artifact in a temp out directory (the stub answers the probe's call whatever its code). The anvil cases read the real one
+from FOUNDRY_OUT (default out): build script/UAPrecompileProbe.sol first.
   python3 -I script/test_fork_live_gate.py [case ...]      (from smartcontracts/evm; default every offline case)
-  FORK_GATE_ANVIL=1 scripts/capped python3 -I script/test_fork_live_gate.py anvil_cases    (opt-in, local: one anvil per
-      fork on localhost, stopped by its PID: osaka, cancun, amsterdam with and without --enable-tx-gas-limit)
+  FORK_GATE_ANVIL=1 scripts/capped python3 -I script/test_fork_live_gate.py anvil_cases deploy_sh_cases    (opt-in,
+      local: one anvil per case on localhost, stopped by its PID: the gate at osaka, cancun, amsterdam with and without
+      --enable-tx-gas-limit; deploy.sh evm and hedera refused or passing, KP-23, KP-24)
 The creation code the gate sends against `type(UAPrecompileProbe).creationCode`: test/ua/UADeploy.t.sol
 test_sender_gate_probe_equals_deploybase (forge test --ffi). UNAUDITED."""
 
+import atexit
 import contextlib
 import io
 import os
@@ -30,6 +33,19 @@ SENDER = "0x" + "c0de" * 10
 SENDS = ("eth_sendRawTransaction", "eth_sendTransaction")
 WORD1 = "0x" + "00" * 31 + "01" + "00" * 32
 FEES = ("gasPrice", "maxFeePerGas", "maxPriorityFeePerGas")
+
+
+def fake_out():
+    """A temp out directory holding a stand-in UAPrecompileProbe artifact (the caller removes it)."""
+    d = tempfile.mkdtemp()
+    os.makedirs(os.path.join(d, "UAPrecompileProbe.sol"))
+    with open(os.path.join(d, "UAPrecompileProbe.sol", "UAPrecompileProbe.json"), "w") as f:
+        f.write('{"bytecode": {"object": "0x600160005260406000f3"}}')
+    return d
+
+
+OUT = fake_out()
+atexit.register(shutil.rmtree, OUT, True)
 
 
 class Shape(AssertionError):
@@ -63,7 +79,7 @@ class GateNode(T.Node):
         return super().__call__(method, params)
 
 
-def run(nodes, agree=False, chain=None, block0=None, out=None):
+def run(nodes, agree=False, chain=None, block0=None, out=OUT):
     """(the refusal's names or "ok", the refusal or pass line); asserts no node saw a send method."""
     try:
         line = G.gate(nodes, SENDER, agree, chain, block0, out)
@@ -247,6 +263,92 @@ def anvil_cases():
             assert got == want, (fork, extra, got)
 
 
+DEPLOY_SH = os.path.join(HERE, "..", "..", "scripts", "deploy.sh")
+KEY1 = "0x" + "00" * 31 + "01"
+ADDR1 = "0x7e5f4552091a69125d5dfcb7b8c2659029395bdf"  # the address of KEY1
+
+
+def _deploy_sh(arm, url, env, extra=()):
+    """deploy.sh <arm> <url> [extra] under the given environment (the caller runs under scripts/capped); (rc, output)."""
+    e = dict(os.environ, PRIVATE_KEY=KEY1, FOUNDRY_OUT="out/release-kp4", FOUNDRY_CACHE_PATH="cache/release-kp4")
+    e.update({"TX_GAS_CAP": "16777216"}, **env)  # anvil caps no transaction: the owner-set cap (as the e2e harnesses)
+    p = subprocess.run(
+        ["bash", DEPLOY_SH, arm, url, *extra], cwd=os.path.join(HERE, ".."), env=e, capture_output=True, text=True
+    )
+    return p.returncode, p.stdout + p.stderr
+
+
+def deploy_sh_cases():
+    """Opt-in (FORK_GATE_ANVIL=1), local: deploy.sh evm on an anvil at osaka under a local key (no exemption): refused
+    FORK_NO_EIP8037 after set-gate and before the chain step, nonce 0, the book untouched, also with UA_GEN_BOOK; a local
+    key whose declared fork is cancun: FORKCHECK_SET_FORK and no gate run (KP-24); at amsterdam with an out directory
+    lacking the probe's artifact: the probe built, the gate passed (the run then stops at its fee gate, MAX_FEE_GWEI=0);
+    deploy.sh hedera on an anvil at cancun: FORK_NO_EIP2537 (a chain without EIP-2537, as Hedera), nonce 0."""
+    if os.environ.get("FORK_GATE_ANVIL") != "1":
+        print("skip deploy_sh_cases: FORK_GATE_ANVIL=1 runs them (local)")
+        return
+    evm = os.path.join(HERE, "..")
+    key = "local-kp4gate-testnet"
+    book = os.path.join(evm, "deployments", f"{key}.json")
+    prof = os.path.join(evm, "src", "chains", "local-kp4cancun-testnet")
+    assert not os.path.exists(book) and not os.path.exists(prof)
+
+    def nonce(url):
+        return F.qty(F.http_node(url)("eth_getTransactionCount", [ADDR1, "latest"])["result"])
+
+    # an unknown DEPLOY_SET label: a run past the gate stops at its set check, fast (a mutant without the gate)
+    stop = {"DEPLOY_SET": "kp4-stop"}
+    for fork, env, want in (
+        ("osaka", stop, G.NO_8037),
+        ("osaka", dict(stop, UA_GEN_BOOK="deployments/none-kp4.json"), G.NO_8037),
+    ):
+        p, url = _anvil(fork)
+        try:
+            rc, out = _deploy_sh("evm", url, dict(env, DEPLOY_NAME=key))
+            n = nonce(url)
+        finally:
+            p.terminate()
+            p.wait(10)
+        print(f"deploy.sh evm {fork} {env}: rc {rc} | {[x for x in out.splitlines() if 'fork-gate' in x][:1]}")
+        assert rc != 0 and f"[fork-gate] FAIL {want}" in out and n == 0, out[-800:]
+        assert "pq-verifiers" not in out and "simulate" not in out, "a step after the gate ran"
+        assert not os.path.exists(book), "the book written"
+    os.makedirs(prof)
+    try:
+        with open(os.path.join(prof, "chain-profile.json"), "w") as f:
+            f.write('{"evmFork": "cancun", "codeSizeLimit": 24576, "initCodeSizeLimit": 49152}')
+        p, url = _anvil("amsterdam")
+        try:
+            rc, out = _deploy_sh("evm", url, {"DEPLOY_NAME": "local-kp4cancun-testnet"})
+        finally:
+            p.terminate()
+            p.wait(10)
+        assert rc != 0 and "FORKCHECK_SET_FORK" in out and "fork-gate" not in out, out[-800:]
+    finally:
+        shutil.rmtree(prof)
+    art = os.path.join(evm, "out", "release-kp4", "UAPrecompileProbe.sol", "UAPrecompileProbe.json")
+    if os.path.exists(art):
+        os.remove(art)
+    p, url = _anvil("amsterdam")
+    try:
+        rc, out = _deploy_sh("evm", url, {"DEPLOY_NAME": key, "MAX_FEE_GWEI": "0"})
+        n = nonce(url)
+    finally:
+        p.terminate()
+        p.wait(10)
+    assert "[fork-gate] ok EIP-2537 and EIP-8037" in out and os.path.exists(art) and n == 0, out[-800:]
+    assert not os.path.exists(book)
+    p, url = _anvil("cancun")
+    try:
+        # an unknown forge option: a run past the gate stops at forge's argument check, fast
+        rc, out = _deploy_sh("hedera", url, {"TX_GAS_CAP": "30000000"}, ["--kp4-stop"])
+        n = nonce(url)
+    finally:
+        p.terminate()
+        p.wait(10)
+    assert rc != 0 and G.NO_2537 in out and "[fork-gate] FAIL" in out and n == 0, out[-800:]
+
+
 CASES = (
     names_each_check_alone,
     slope_not_a_point,
@@ -258,6 +360,7 @@ CASES = (
     another_chain_refused,
     probe_artifact_missing,
     anvil_cases,
+    deploy_sh_cases,
 )
 
 if __name__ == "__main__":

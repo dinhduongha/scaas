@@ -11,7 +11,8 @@ TASKS["2"] = [
       "line": "took = [n(\\"eth_sendRawTransaction\\", [raw]) for n in nodes]",
       "count": 1,
       "list": "gated",
-      "entry": "the chain step: deploy.sh evm, or script/pq_verifiers.py run alone"
+      "entry": "the chain step: deploy.sh evm, or script/pq_verifiers.py run alone",
+      "test": "smartcontracts/evm/script/test_pq_verifiers.py::cli_alone_gated"
     },
     {
 ''', "")],

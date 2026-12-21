@@ -66,7 +66,11 @@ def build_probe(out, release=False):
     script/release.sh where the entry's out is a release build, else the default profile. Runs in the caller's scope
     (never a capped of its own)."""
     cmd = (["script/release.sh"] if release else []) + ["forge", "build", "script/UAPrecompileProbe.sol"]
-    p = subprocess.run(cmd, cwd=EVM, env=dict(os.environ, FOUNDRY_OUT=out), capture_output=True, text=True)
+    env = dict(os.environ, FOUNDRY_OUT=out)
+    if not release and out not in ("out", "./out") and not os.environ.get("FOUNDRY_CACHE_PATH"):
+        # forge keeps one cache per out directory: another out on the default cache would void the default build's
+        env["FOUNDRY_CACHE_PATH"] = os.path.join(out, ".probe-cache")
+    p = subprocess.run(cmd, cwd=EVM, env=env, capture_output=True, text=True)
     if p.returncode != 0:
         raise Refused(f"FORK_GATE_PROBE_MISSING: the probe's build into {out} failed: {(p.stdout + p.stderr)[-300:]}")
 

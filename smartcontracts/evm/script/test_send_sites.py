@@ -215,8 +215,32 @@ def ci_runs_it_on_any_path():
     assert "python3 -I smartcontracts/evm/script/test_send_sites.py" in m.group(1), "the docs job does not run it"
 
 
+# the argument by which deploy.sh evm tells the chain step it gated the run (plan Task 4): no other caller passes it
+GATE_PASSED = "--fork-gate-passed"
+GATE_PASSED_OK = {
+    "smartcontracts/scripts/deploy.sh",  # its one caller
+    "smartcontracts/evm/script/pq_verifiers.py",  # where it is read
+    "smartcontracts/evm/script/test_pq_verifiers.py",  # the case that shows it skips the gate
+}
+
+
+def gate_passed_only_by_deploy_sh():
+    """`--fork-gate-passed` appears in no file but deploy.sh (its caller), pq_verifiers.py (its reader) and the chain
+    step's test: no other entry can skip the gate with it."""
+    users = {
+        p
+        for p in tracked()
+        if in_scope(p)
+        and "/runs/mutants/" not in f"/{p}"  # mutant definitions name it as a text to insert, never a caller
+        and GATE_PASSED in open(os.path.join(ROOT, p), encoding="utf-8").read()
+    }
+    assert users <= GATE_PASSED_OK, sorted(users - GATE_PASSED_OK)
+    assert "smartcontracts/scripts/deploy.sh" in users
+
+
 CASES = (
     tree_matches_list,
+    gate_passed_only_by_deploy_sh,
     refusals_each_way,
     spec_sites_gated,
     ci_runs_it_on_any_path,

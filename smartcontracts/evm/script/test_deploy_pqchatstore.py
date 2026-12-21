@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """Offline checks of deploy_pqchatstore.py (CTR-CHAT-0022's deploy path, spec 2026-11-21-avax-polkadot-arweave §5.3, C23) on a
-fake chain and synthetic artifacts (no anvil; the anvil run is the gate step `chatstore-cancun`). Books go to a temp dir,
+fake chain and synthetic artifacts (no anvil; the anvil run is contract-evm's `deploy_pqchatstore.py local`, at amsterdam).
+The live fork gate (spec 2026-12-21-pq-kind-path KP-23) is a stand-in here but in `fork_gate_on_the_stub`, which runs it
+over test_fork_live_gate.py's stub. Books go to a temp dir,
 never the real deployments/. `cast keccak` hashes.
   python3 -I script/test_deploy_pqchatstore.py [<test name>…]      (from smartcontracts/evm)
 A failing test prints `FAIL <name>` and exits 1. UNAUDITED tooling."""
@@ -19,6 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import deploy_pqchatstore as d  # noqa: E402
+import fork_live_gate as G  # noqa: E402
 import forkcheck as f  # noqa: E402
 from test_forkcheck import STOP, art, write  # noqa: E402
 
@@ -145,7 +148,7 @@ def setup(t, a, rel=None, chain_profile=None):
         "chain_profiles": t,
         "env": ENV,
         "say": lambda s: None,
-        "run4": lambda *x: 1,
+        "live": lambda *x: "[fork-gate] ok (stand-in)",
     }
 
 
@@ -244,21 +247,36 @@ def deployer_missing_refused():
             assert not ch.sent
 
 
-def forkcheck_runs_before_the_send():
+def fork_gates_run_before_the_send():
+    """KP-23, KP-24: a chain profile whose fork is not amsterdam is refused FORKCHECK_SET_FORK before the live gate and any
+    send; on amsterdam the live gate runs before the send, and its refusal (named) stops it; NET-EVM-0018's five checks
+    no longer gate the send (their code stays forkcheck.py's backup)."""
     a = artifact()
     with tempfile.TemporaryDirectory() as t:
-        ran = []
         o = setup(t, a, chain_profile=CANCUN)
         ch = Chain(release_of(a)["address"], a["deployedBytecode"]["object"])
-        run(ch, o, run4=lambda *x: ran.append((x[0], len(ch.sent))) or 1)
-        assert ran == [("cancun", 0)], ran  # check (4) at the chain profile's fork, nothing sent yet
+        asked = []
+        e = refused("CHATSTORE_FORKCHECK", run, ch, o, live=lambda *x: asked.append(1) or "ok")
+        assert "FORKCHECK_SET_FORK" in e and not ch.sent and not asked, e
+        for fn in (run, lambda c, oo, **k: d.probe([c], sign, **dict(oo, **k))):
+            e = refused("CHATSTORE_FORKCHECK", fn, ch, o, live=lambda *x: asked.append(1) or "ok")
+            assert "FORKCHECK_SET_FORK" in e and not ch.sent and not asked, e
+    with tempfile.TemporaryDirectory() as t:
+        o = setup(t, a)
+        ch = Chain(release_of(a)["address"], a["deployedBytecode"]["object"])
+        ran = []
+        run(ch, o, live=lambda *x: ran.append(len(ch.sent)) or "ok")
+        assert ran == [0] and len(ch.sent) == 1, ran  # the gate before the send
 
         def red(*x):
-            raise f.ForkError("FORKCHECK_EXEC: red")
+            raise G.Refused("FORK_NO_EIP8037: at block 1: the chain answers no")
 
         ch = Chain(release_of(a)["address"], a["deployedBytecode"]["object"])
-        refused("CHATSTORE_FORKCHECK", run, ch, o, run4=red)
-        assert not ch.sent
+        e = refused("CHATSTORE_FORKCHECK", run, ch, o, live=red)
+        assert "FORK_NO_EIP8037" in e and not ch.sent, e
+        run(ch, o)
+        e = refused("CHATSTORE_FORKCHECK", d.probe, [ch], sign, **dict(o, live=red))
+        assert "FORK_NO_EIP8037" in e and len(ch.sent) == 1, e  # the probe sends nothing
 
 
 FUJI = (
@@ -269,26 +287,66 @@ FUJI = (
 
 def fuji_dry_run_needs_a_profile():
     """A Fuji deploy (its key from chain-uids.json) with no chain profile is refused by name before any send; with the committed
-    chain profile (cancun) the five checks run, each its line, before the send (ARCH-POS-0020, review P1-1)."""
+    chain profile (cancun) it is refused FORKCHECK_SET_FORK before any send (KP-23: no sender runs before Amsterdam; was
+    NET-EVM-0018's five checks, ARCH-POS-0033)."""
     a = artifact()
     with tempfile.TemporaryDirectory() as t:
         o = setup(t, a)
         ch = Chain(release_of(a)["address"], a["deployedBytecode"]["object"], chain_id=FUJI[0], uid=FUJI[1])
         e = refused("CHATSTORE_FORKCHECK", run, ch, o, env={})
         assert "FORKCHECK_PROFILE: avalanche-testnet" in e and not ch.sent, e
-        lines, ran = [], []
-        run(
-            ch,
-            o,
-            env={},
-            chain_profiles=None,
-            say=lines.append,
-            run4=lambda *x: ran.append((x[0], x[2], len(ch.sent))) or 1,
-        )
-        assert ran == [("cancun", 24576, 0)], ran
-        for n in ("(1) runtime", "(3) cancun scan ok", "(4) 1 rows at cancun", "(5) 0 precompiles", "(2) gas"):
-            assert any(n in s for s in lines), (n, lines)
-        assert len(ch.sent) == 1 and os.path.exists(os.path.join(t, "deployments/avalanche-testnet.json"))
+        e = refused("CHATSTORE_FORKCHECK", run, ch, o, env={}, chain_profiles=None)
+        assert "FORKCHECK_SET_FORK: avalanche-testnet" in e and not ch.sent, e
+        assert not os.path.exists(os.path.join(t, "deployments/avalanche-testnet.json"))
+
+
+def fork_gate_on_the_stub():
+    """The live gate itself (no stand-in): a local key (no exemption) over test_fork_live_gate.py's stub at a slope of 200
+    is refused FORK_NO_EIP8037 with nothing sent; at 1,530 it passes. The probe's build is skipped (a stand-in artifact)."""
+    import test_fork_live_gate as TG  # noqa: PLC0415  (its stub; imported here, not at load)
+
+    held = G.build_probe
+    G.build_probe = lambda *a, **k: None
+    try:
+        for per_byte, ok in ((200, False), (1530, True)):
+            n = TG.GateNode(per_byte=per_byte)
+            hdr = {"chainId": 31337}
+            try:
+                line = d.gates([n], sign, TG.OUT, "local-testnet", hdr, None, lambda s: None)
+                assert ok, line
+            except d.StoreError as e:
+                assert not ok and str(e).startswith("CHATSTORE_FORKCHECK: FORK_NO_EIP8037"), str(e)
+            assert not [m for m, _ in n.calls if m in TG.SENDS]
+    finally:
+        G.build_probe = held
+
+
+def local_runs_amsterdam():
+    """`local` starts its anvil at amsterdam (KP-23: no sender runs before Amsterdam), never cancun."""
+    seen = []
+
+    class Stop(Exception):
+        pass
+
+    class FakeAnvil:
+        def __init__(self, fork, *a):
+            seen.append(fork)
+
+        def __enter__(self):
+            raise Stop
+
+        def __exit__(self, *a):
+            return False
+
+    held = d.f.Anvil
+    d.f.Anvil = FakeAnvil
+    try:
+        d.local("x")
+    except Stop:
+        pass
+    finally:
+        d.f.Anvil = held
+    assert seen == ["amsterdam"], seen
 
 
 def noisy(ch, i):
@@ -513,8 +571,10 @@ TESTS = [
     pinned_code_there_is_done,
     deployed_code_hash_differs_refused,
     deployer_missing_refused,
-    forkcheck_runs_before_the_send,
+    fork_gates_run_before_the_send,
     fuji_dry_run_needs_a_profile,
+    fork_gate_on_the_stub,
+    local_runs_amsterdam,
     three_honest_nodes_agree,
     the_transaction_from_the_majority,
     cast_signs_what_was_asked,

@@ -258,6 +258,56 @@ def no_probe_of_its_own():
         assert not hasattr(P, name), name
 
 
+def cli_alone_gated():
+    """KP-23: run alone (mldsaalt.sh), the command line passes the live fork gate before its first read that may lead to a
+    send, on the chain its first node names: a slope of 200 is refused FORK_NO_EIP8037 with zero sends and no chain-step
+    read; `--fork-gate-passed` (deploy.sh's alone) asks no gate call; a passing chain goes on to the chain step."""
+    import test_fork_live_gate as TG  # noqa: PLC0415  (its stub; it imports this module)
+
+    held = (
+        P.F.http_node,
+        P.FG.build_probe,
+        *(os.environ.get(k) for k in ("FOUNDRY_OUT", "PRIVATE_KEY", "PQ_VERIFIERS")),
+    )
+    built = []
+    P.FG.build_probe = lambda out, release=False: built.append((out, release))
+    # kinds only: the stub's chain lists no kind, so the step reads and sends nothing past the gate
+    os.environ["FOUNDRY_OUT"], os.environ["PRIVATE_KEY"], os.environ["PQ_VERIFIERS"] = TG.OUT, "0x01", "kinds"
+    gate_calls = lambda n: [m for m, p in n.calls if m == "eth_estimateGas" or (m == "eth_call" and "to" not in p[0])]  # noqa: E731
+    try:
+        for per_byte, extra, want in (
+            (200, [], "FORK_NO_EIP8037"),
+            (1530, [], None),
+            (200, ["--fork-gate-passed"], None),
+        ):
+            n = TG.GateNode(per_byte=per_byte)
+            P.F.http_node = lambda url, n=n: n
+            E.FAILS.clear()
+            try:
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    P.main(["http://stub"] + extra)
+                err = None
+            except SystemExit as x:
+                err = str(x.code)
+            assert not [m for m, _ in n.calls if m == "eth_sendRawTransaction"]
+            if want:
+                assert err and want in err and "pq-verifiers FAIL" in err, err
+                assert not [m for m, _ in n.calls if m == "eth_getTransactionCount"], (
+                    "a chain-step read before the gate"
+                )
+            else:
+                assert err is None, err
+            assert bool(gate_calls(n)) == (extra == []), (extra, gate_calls(n))
+        assert built == [(TG.OUT, False), (TG.OUT, False)], built
+    finally:
+        P.F.http_node, P.FG.build_probe = held[0], held[1]
+        for k, v in zip(("FOUNDRY_OUT", "PRIVATE_KEY", "PQ_VERIFIERS"), held[2:]):
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
 CASES = (
     revert_refused_zero_sends,
     no_send_when_code_present_before_activation_unlisted_or_off,
@@ -269,6 +319,7 @@ CASES = (
     kinds_only_five_no_0142,
     importer_keeps_its_rpc,
     no_probe_of_its_own,
+    cli_alone_gated,
 )
 
 if __name__ == "__main__":  # imported by test_fork_live_gate.py for its counting stub

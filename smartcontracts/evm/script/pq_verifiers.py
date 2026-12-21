@@ -24,6 +24,8 @@ answer, the block hash included. A read no node completes, or one without agreem
 `PQ_PROBE_FAILED` names only a revert a read returned. A creation is signed once and the same bytes go to every node.
 With UA_GEN_BOOK deploy.sh does not run this step (FP-9: a later generation sends no wrapper).
   PRIVATE_KEY=<deployer> [DEPLOY_SALT=…] [FOUNDRY_OUT=out] python3 -I script/pq_verifiers.py <rpc>[,<rpc>…] [--rpc-agree]
+      run alone it is an entry (KP-23): the live fork gate (fork_live_gate.py) first, the probe built into FOUNDRY_OUT;
+      `--fork-gate-passed`, deploy.sh evm's alone, says the run passed it there
   PQ_VERIFIERS=kinds: the five kinds' wrappers only, no 0x0142 verifier (mldsaalt.sh, FP-11)
   python3 -I script/pq_verifiers.py address <j> <candidate> <cap>    the wrapper address of kind j (0-4) (UADeploy.t.sol)
   python3 -I script/pq_verifiers.py is-test-chain <id>...           y / n per id (UADeploy.t.sol)
@@ -41,6 +43,7 @@ sys.path.insert(0, HERE)
 import e2e as E  # noqa: E402  (before deploybook, whose path holds pqz-core/nethermind/chain's e2e.py)
 import deploybook  # noqa: E402
 import forkcheck as F  # noqa: E402
+import fork_live_gate as FG  # noqa: E402
 from pq_probe_gas import probe_gas  # noqa: E402
 
 E.log = lambda s: (print(s, file=sys.stderr, flush=True), E.LOG.append(s))  # e2e.py's lines off stdout
@@ -427,7 +430,30 @@ def main(argv):
     if not argv or argv[0].startswith("-"):
         sys.exit(__doc__)
     urls = [u for u in argv[0].split(",") if u]
-    run([F.http_node(u) for u in urls], int(os.environ["PRIVATE_KEY"], 16), "--rpc-agree" in argv[1:])
+    nodes, key, agree = [F.http_node(u) for u in urls], int(os.environ["PRIVATE_KEY"], 16), "--rpc-agree" in argv[1:]
+    if "--fork-gate-passed" not in argv[1:]:
+        fork_gate(nodes, key, agree)
+    run(nodes, key, agree)
+
+
+def fork_gate(nodes, key, agree):
+    """Run alone (mldsaalt.sh), the chain step is an entry (KP-23): the live fork gate over its node list, before its first
+    read that may lead to a send, on the chain its first node names, the probe built into its FOUNDRY_OUT first.
+    `--fork-gate-passed` is deploy.sh's alone (it gated the run; test_send_sites.py checks no other caller passes it)."""
+    try:
+        n0 = nodes[0]
+        cid = F.qty(n0("eth_chainId", [])["result"])
+        block0 = F.data(n0("eth_getBlockByNumber", ["0x0", False])["result"]["hash"])
+    except (*F.BAD_ANSWER,):
+        raise SystemExit(
+            "[deploy] pq-verifiers FAIL FORK_NO_EIP2537 FORK_NO_EIP8037: the first node gave no chain"
+        ) from None
+    out = os.environ.get("FOUNDRY_OUT", "out")
+    try:
+        FG.build_probe(out, release=out.rstrip("/") == "out/release" or out.startswith("out/release/"))
+        say(FG.gate(nodes, E.address(key), agree, cid, block0, out))
+    except FG.Refused as e:
+        raise SystemExit(f"[deploy] pq-verifiers FAIL {e}") from None
 
 
 if __name__ == "__main__":

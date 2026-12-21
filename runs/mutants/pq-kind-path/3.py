@@ -2,7 +2,6 @@
 # Task 3 (the live fork gate, KP-23 to KP-25): each killed by its case of test_fork_live_gate.py over the counting RPC
 # stub (the spec's §7 mutants of this module; the exemption mutant is Task 4's, in the callers).
 _G = f"{S}/fork_live_gate.py"
-PREPARE["3"] = f"cd {EVM} && forge build script/UAPrecompileProbe.sol"
 
 
 def _t3(case):

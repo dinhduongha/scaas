@@ -272,14 +272,16 @@
       "line": "answers = [n(\"eth_sendRawTransaction\", [raw]) for n in nodes]",
       "count": 1,
       "list": "gated",
-      "entry": "script/deploy_pqchatstore.py (deploy, probe, local)"
+      "entry": "script/deploy_pqchatstore.py (deploy, probe, local)",
+      "test": "smartcontracts/evm/script/test_deploy_pqchatstore.py::fork_gates_run_before_the_send"
     },
     {
       "path": "smartcontracts/evm/script/deploy_pqchatstore.py",
       "line": "raise StoreError(\"CHATSTORE_SEND: a node answered eth_sendRawTransaction with no hash\") from None",
       "count": 1,
       "list": "gated",
-      "entry": "script/deploy_pqchatstore.py (deploy, probe, local)"
+      "entry": "script/deploy_pqchatstore.py (deploy, probe, local)",
+      "test": "smartcontracts/evm/script/test_deploy_pqchatstore.py::fork_gates_run_before_the_send"
     },
     {
       "path": "smartcontracts/evm/script/forkcheck.py",
@@ -370,7 +372,8 @@
       "line": "took = [n(\"eth_sendRawTransaction\", [raw]) for n in nodes]",
       "count": 1,
       "list": "gated",
-      "entry": "the chain step: deploy.sh evm, or script/pq_verifiers.py run alone"
+      "entry": "the chain step: deploy.sh evm, or script/pq_verifiers.py run alone",
+      "test": "smartcontracts/evm/script/test_pq_verifiers.py::cli_alone_gated"
     },
     {
       "path": "smartcontracts/evm/script/pqz/e2e.py",
@@ -416,6 +419,13 @@
     },
     {
       "path": "smartcontracts/evm/script/test_pq_verifiers.py",
+      "line": "assert not [m for m, _ in n.calls if m == \"eth_sendRawTransaction\"]",
+      "count": 1,
+      "list": "no deploy target",
+      "reason": "the counting RPC stub: no chain behind it"
+    },
+    {
+      "path": "smartcontracts/evm/script/test_pq_verifiers.py",
       "line": "if method == \"eth_sendRawTransaction\":",
       "count": 1,
       "list": "no deploy target",
@@ -440,14 +450,16 @@
       "line": "--rpc-url \"$NET\" --broadcast --timeout \"${DEPLOY_TX_TIMEOUT:-600}\" \"${Z[@]}\" --sender \"$S\" \"$@\" >>\"$DL\" 2>&1 &",
       "count": 1,
       "list": "gated",
-      "entry": "deploy.sh evm (a first deploy and UA_GEN_BOOK)"
+      "entry": "deploy.sh evm (a first deploy and UA_GEN_BOOK)",
+      "test": "smartcontracts/evm/script/test_fork_live_gate.py::deploy_sh_cases"
     },
     {
       "path": "smartcontracts/scripts/deploy.sh",
-      "line": "cd \"$SC/evm\" && exec script/release.sh forge script script/hedera/DeployHedera.s.sol --rpc-url \"$NET\" --broadcast --slow --disable-code-size-limit \\",
+      "line": "exec script/release.sh forge script script/hedera/DeployHedera.s.sol --rpc-url \"$NET\" --broadcast --slow --disable-code-size-limit \\",
       "count": 1,
       "list": "gated",
-      "entry": "deploy.sh hedera"
+      "entry": "deploy.sh hedera",
+      "test": "smartcontracts/evm/script/test_fork_live_gate.py::deploy_sh_cases"
     }
   ]
 }

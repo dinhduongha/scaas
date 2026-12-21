@@ -167,6 +167,20 @@ case "$FAMILY" in
         # script/forkcheck.py deploy (the five checks); a key without the file is refused (FORKCHECK_PROFILE) but the reset
         # chain and a local anvil (local-…-testnet)
         python3 -I script/forkcheck.py set-gate "$K" || exit 1
+        # NET-EVM-0006's Change of 2026-12-21 (spec 2026-12-21-pq-kind-path KP-23 to KP-25): the live fork gate, once per run,
+        # after set-gate and before anything else of the run (both arms of UA_GEN_BOOK): EIP-2537 and EIP-8037 on the chain
+        # itself, over the chain step's node list, on the chain NET names, the probe built into FOUNDRY_OUT by this run's
+        # release build first; no key exempt. A refusal (FORK_NO_EIP2537, FORK_NO_EIP8037) stops here: nothing sent, the
+        # book untouched
+        PRB="$(mktemp)"
+        "${RF[@]}" build script/UAPrecompileProbe.sol >"$PRB" 2>&1 || {
+            tail -n 5 "$PRB"
+            rm -f "$PRB"
+            echo "[deploy] FAIL FORK_GATE_PROBE_MISSING: the probe's build failed, nothing sent"
+            exit 1
+        }
+        rm -f "$PRB"
+        python3 -I script/fork_live_gate.py "${TX_CAP_NODES:-$NET}" --from "$S" ${RPC_AGREE:+--rpc-agree} --chain "$C" --block0 "$G0" || exit 1
         # deploy sets (owner 2026-11-16: option 2, one chain, two deploy sets): DEPLOY_SET names this deploy's set
         # (mldsa-off with MLDSA_PRECOMPILE=off, mldsa-on with on), refused by name before anything is sent; the book then
         # keeps every set of this chain (deploybook.py set-merge)
@@ -257,7 +271,7 @@ case "$FAMILY" in
             feegate pq-verifiers
             say "pq-verifiers start"
             "${RF[@]}" build src/pqz/PqzKeyVerifier.sol src/ua/MlDsa.sol src/ua/FnDsa.sol >>"$DL" 2>&1 || fail pq-verifiers $?
-            PV="$(python3 -I script/pq_verifiers.py "${TX_CAP_NODES:-$NET}" ${RPC_AGREE:+--rpc-agree} 2>>"$DL")" || {
+            PV="$(python3 -I script/pq_verifiers.py "${TX_CAP_NODES:-$NET}" ${RPC_AGREE:+--rpc-agree} --fork-gate-passed 2>>"$DL")" || {
                 printf '%s\n' "$PV" | grep '^\[deploy\]' || true
                 tail -n 3 "$DL" | sed 's/^/[deploy] pq-verifiers: /'
                 fail pq-verifiers 1
@@ -344,8 +358,23 @@ json.dump({"from": [x["from"] for x in t], "to": [x.get("to") or "0x" + "00" * 2
         ;;
     hedera)
         : "${TX_GAS_CAP:?TX_GAS_CAP: the per-transaction gas cap of the chain, from the deploy book (owner X1)}"
-        cd "$SC/evm" && exec script/release.sh forge script script/hedera/DeployHedera.s.sol --rpc-url "$NET" --broadcast --slow --disable-code-size-limit \
-            --sender "$(cast wallet address --private-key "$PRIVATE_KEY")" "$@"
+        cd "$SC/evm"
+        export FOUNDRY_OUT="${FOUNDRY_OUT:-out/release}" FOUNDRY_CACHE_PATH="${FOUNDRY_CACHE_PATH:-cache/release}"
+        S="$(cast wallet address --private-key "$PRIVATE_KEY")"
+        # the live fork gate (KP-23) before the forge run: HSCS has no EIP-2537, so a Hedera network is refused
+        # FORK_NO_EIP2537 (NET-EVM-0006: Hedera is no deploy target), nothing sent
+        PRB="$(mktemp)"
+        script/release.sh forge build script/UAPrecompileProbe.sol >"$PRB" 2>&1 || {
+            tail -n 5 "$PRB"
+            rm -f "$PRB"
+            echo "[deploy] FAIL FORK_GATE_PROBE_MISSING: the probe's build failed, nothing sent"
+            exit 1
+        }
+        rm -f "$PRB"
+        python3 -I script/fork_live_gate.py "$NET" --from "$S" --chain "$(cast chain-id --rpc-url "$NET")" \
+            --block0 "$(cast block 0 --field hash --rpc-url "$NET")" || exit 1
+        exec script/release.sh forge script script/hedera/DeployHedera.s.sol --rpc-url "$NET" --broadcast --slow --disable-code-size-limit \
+            --sender "$S" "$@"
         ;;
     aptos) exec aptos move deploy-object --package-dir "$SC/move/aptos" --address-name scaas --profile "$NET" "$@" ;;
     sui)
