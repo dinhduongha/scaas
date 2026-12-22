@@ -163,6 +163,25 @@ depends on that label (spec review E-5); under `CREATOR` it shows the note as re
 withdrawn (ZAP-0033). Failures drop silently. ≈ one hybrid decapsulation per record and version (tens of microseconds;
 10^6 records ≈ 30–60 s of one core per version [estimate, PQZ note §7.3]). A newly usable version incurs
 this cost for the full history. An existing version incurs it for the invalidated suffix and new records.
+**Change (spec fix 2026-12-22; owner: no): the versions a scan tries.** "Each verified `zether-pool` payment KEM
+version" above is every family-1 version the scanned UA has published, never version 1 alone. At the scan's final
+block the reader reads the UA's version list as storage words (`UAStore`'s `payKemList[ua][1]`: the length word,
+held to ZAP-0087's count of versions before any element is read, then one word per version in publication order)
+and each listed version's `payKemHash` word. The read is keyed by the reader's own UA (a view handle: the UA it
+watches, ZAP-0087). A version is tried when the hash of the key the handle holds or derives for it equals that
+word (ZAP-0053's same-seed check); a version of another seed (another member of a group UA) is skipped, with no
+fault; coverage is kept per version as above. A scan that tries version 1 alone misses a delivery under a
+dedicated version and is not this rule. **The layout pin** (ZAP-0054's "pinned layout"): the `UAStore` rows
+`ua-rs` reads as words (the payment KEM record at 27, its hash at 28, the version list at 29, the published
+requests at 30, and the registration rows the payer's verification reads) are rows of
+`smartcontracts/evm/test/v2/layout/namespaces.json`, under an entry for the registry's `UAStore.Layout` at slot
+0, written and checked by a forge test as the token namespaces are, and `ua-rs`'s layout constants are checked
+against that file. `test/ua/UAStoreLayout.t.sol` pins them for Solidity alone. PLANNED until those rows exist.
+Tests: versions 1 and 2 published and a delivery under 2: found by a scan whose caller names no version; a list
+longer than the bound refused before any element is read; a listed version of another seed skipped, the own ones
+tried. Mutant: only the list's first version tried, killed by the first case. The payment-memo envelope of the
+[Zether tax note](../../research/2026-12-22-zether-tax.md) (research, no rule) would reuse this payment KEM record
+under a label of its own; nothing here changes for it. PQP-0092's Change of this day is the PQZ pool's.
 **`NAMED_ASP` lists** (review Z-6): the SDK fetches none; its caller (the app layer) hands it each posted root's leaf
 list as bytes with the size limit it sets (ZAP-0026's "size limit the wallet sets"; one form: records of
 `u32be(position) ‖ Fr32be(label)`, 36 B each, no header; a length that is not a multiple of 36, a label `≥ r` or a
@@ -373,7 +392,13 @@ build's (a hidden deposit: `sendCounter`, which any Zether transfer of the accou
 another root while `seq ≤ aspSeq < seq + 30`. An ASP root whose slot has left the ring (`aspSeq ≥ seq + 30` at the wallet's next final read) is
 shown as **sequence passed**: its `seq` was taken, by this publication or by another of the same `aspUA` (the only
 signer), which state no longer tells apart (Codex L3L4 B-8, C-10); the `PoolAspRoot(root, seq)` event, where logs
-are served, decides it. **Expired** when the attempt's block bound is below a final block's number with the record
+are served, decides it. **Its stored value** (spec fix 2026-12-22; owner: no; the lifecycle page's Ended values had
+none for it): such a row is Ended and stored `consumed`, shown "sequence passed". It is the PQZ pool's rule for a
+post pushed out of its ring ([PQP-0116](2026-11-30-pqz-anonymity-sdk.md#PQP-0116): a root outside the ring serves
+no proof either way). Where logs are served and a final read holds `PoolAspRoot(root, seq)` with the publication's
+own root, the row is stored `landed` instead. No other value is stored, and the lifecycle page gains none. Test:
+the rotated-out slot stored `consumed` and shown "sequence passed"; with the event of its own root served,
+`landed`; with the event of another root at that `seq`, `consumed`. **Expired** when the attempt's block bound is below a final block's number with the record
 absent: the entry's `validUntilBlock`, and for a hidden deposit the earlier of it and `t.validUntilBlock` (ZAP-0015
 checks both and the node uses the earlier, NODE-JOB-0030; Codex L3L4 B-7, C-9); an operation expires when each of its
 attempts has. **No pool operation has a cancel**: an entry
@@ -644,6 +669,56 @@ entry that holds no value and is bound to canonical chain data, checked against 
 Such a line is barred from proving: no proving call takes that entry. **Why:** three review rounds of the L3 plan's count limit and eviction rules each raised new P2 findings, and a
 mechanism whose review does not converge is removed (owner 2026-12-01). Tests: the L3 plan's (its
 controller call 12).
+
+**Change (spec fix 2026-12-22; owner: no): following a line across scans**
+([ZAP-0074](2026-11-30-zether-anonymity-ua-rs.md#ZAP-0074)'s Change of this day). "Each note with its line" of
+**Kept** is a **line record** (`ua-rs`'s record form, the pool's scope): the public outputs `poolRecover` returned
+for the line (root position, outcome, label, value, `passed`, `k`, `kemVersion`, each spend with its ordinal in the
+`poolSpends` pages, the end, the live note's position and its nullifier), beside the sealed entry of its live
+opening. A scan from a checkpoint (i) matches each live line's kept nullifier against the `nf` of the spend records
+in the new pages, locally; (ii) for each match hands `poolRecover` that line's entry, the matching record, the leaf
+count and the leaf words at the entry's position and at the record's change index, named by index, and under
+`CREATOR` the delivery evidence; (iii) commits the returned entry, the nullifier and the line record together with
+the checkpoint (Task 6's order), then matches again with the new nullifier, until no record matches. It hands no
+input of a line's root and no line that matched nothing; the roots in the new pages are found as before. The words
+named by index come from whole pages only: the scan's own final read, or the leaf pages kept under a checkpoint
+whose block is still canonical (leaves are append-only); never a read of one position (ZAP-0056's privacy rule).
+**A discarded checkpoint** (ZAP-0056): each line is cut back to the spends whose ordinal is below the surviving
+checkpoint's spend count, and the entries at or above its leaf count are dropped; a line whose entry at the cut
+position is no longer held, and a line whose entry `ua-rs` returned stale, starts again at its root; a reread from
+position 0 is always a valid form of this. Whatever the path, the notes shown equal a fresh wallet's over the same
+final read. Tests: a scan, the pool moving on, a scan from the checkpoint: equal to a fresh wallet's single scan
+(`scan_follows_lines_across_scans`), with no leaf and no delivery code read again and no read keyed by a position;
+a line spent twice between two scans followed through both spends; the reorganised checkpoint of ZAP-0056's vectors
+with a line advanced past it: cut back, then followed on the canonical branch. Mutants: only the first match
+followed; a stale entry kept.
+
+**Change (2026-12-22): a step that is owed and not yet signed.** ZAP-0077's Change of 2026-12-09 (a) signs a later
+step only once the record it waits for is final and holds no row for it; what tells the SDK after a lock or a
+restart that the step is owed was not named (spec fix; owner: no, but for the ruling below). **Kept** gains, for
+each call whose sequence still has a step to sign (a first receive: the dedicated version after version 1, the
+request after its version; `zether_anon_publish_kem`'s republication after the version), one **owed-step record**,
+sealed by `ua-rs`'s record form (ZAP-0074) under the UA's scope. It holds the operation's group id, the call's
+name, the chain, the UA, the family, and for each owed step in order its kind, its named inputs as the call's
+review showed them (a version and its dedication; a request's token, version, `k` choice and `kemPkHash` option)
+and the record it waits for. It holds no signature, no signed or built transaction, no key and no secret, and it
+is no row and no state of the lifecycle page (OPL-0001). It is written with the first step's row, before that step
+is sent. A step leaves it when the step's own row is created, in one commit with that row. It is deleted when no
+step is left, and when a step it waits for ended with its record absent at a final block: nothing later is signed,
+and the call is made again. A waited record present at a final read counts, whoever landed it. The display's
+"pending" (ZAP-0077) is read from this record. The record authorizes nothing: every check of ZAP-0077's row runs
+again when the step is prepared, and a step that fails one is refused by name with zero sends and its record
+deleted. It is outside seed-only recovery; a hidden set keeps it for the session only and lists its owed steps at
+lock with the operations in flight. **After a restart, a new confirmation** (owner 2026-12-22; owner: yes): after
+a wallet restart an owed step is confirmed again by the user before it is signed. The SDK prepares and quotes it,
+shows its review, and signs only on that confirmation; nothing of the record is signed or sent on its own (the
+registration row's resume rule, one rule for both sequences). Tests: between the two writes of a first receive the
+record is present and neither store holds a signature (`first_receive_holds_nothing_signed`); after a restart with
+the waited record final the step is shown pending, no signature is produced and nothing is sent until a new
+confirmation, then one new row; the waited record landed by another device: the step proceeds; the first step
+expired with no record: the record deleted, nothing signed; a record changed in one byte refused. Mutant: the owed
+step signed at restart, killed by the restart case.
+[PQP-0117](2026-11-30-pqz-anonymity-sdk.md#PQP-0117)'s Change of this day is the PQZ pool's.
 
 **A per-version view handle's requests** (owner 2026-12-14; owner: yes; ZAP-0087's Change of that day). Tests: a
 per-version view handle of version 2 for token T whose bytes carry T → 2, its `check` confirmed, issues a request

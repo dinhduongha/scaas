@@ -1108,6 +1108,15 @@ the review), `register-reproves-at-sign` (the proof made again in `prepare_regis
 (the payloads built again from a chain read), `review-register-unquoted` (a write's quote left out),
 `review-register-omits-cache`, `review-register-omits-kem-fill`, `register-signs-twice`, each killed by its test.
 
+**Added (2026-12-22; PQP-0117's Changes of that day).** What is owed is kept as the owed-step record (spec fix): no
+signature, no built transaction. **After a restart the owed step is confirmed again before it is signed** (owner
+2026-12-22; owner: yes): "pending until the next unlock" above holds for an unlock within the session; after a
+restart the step is prepared, quoted and signed only on a new confirmation. Test:
+`owed_step_not_signed_after_restart_without_confirmation` (no signature produced and zero sends until the
+confirmation, then one new row); mutant: the owed step signed at restart. Tasks 10 and 11 take PQP-0117's
+"following a line across scans" (the line record with its live nullifier, the local match, the named words, no
+root input for a kept line) and PQP-0092's "the versions a scan tries" with the tests named there.
+
 **Restated from the spec (Codex re-read of 2026-12-14):** PQP-0116's first-receive row (B-5, C-3; ZAP-0077's row): version 1 first, then, for a call that names or publishes a dedicated version, that version once version 1 has landed, then only the request the call names. Tests: `first_request_under_a_dedicated_version_registers_version_1_first`, the same for `pqz_anon_publish_request`, `publish_kem_of_a_dedicated_version_registers_version_1_first` (a later version-1 request then issued with no registration; red under the count trigger), `no_second_version_1_send`. A dedicated version already registered is not sent again (fix re-read P-2): `sparse_registry_with_version_7_alone_sends_version_1_only`, one case per call, the fixture holding no published or pending request (re-read 3, P-8): `pqz_anon_request` and `pqz_anon_publish_request`: version 1 the only `setPaymentKemKey`, the request then issued under the held record; `pqz_anon_publish_kem` of the same dedication: version 1 the only write, no request and no republication, then a request under 7 issued as the control (red on a second write of 7, `UAKemVersion`); mutant `first-receive-resends-a-registered-version`.
 
 - [ ] **Step 1: Write the failing tests:** the registration items of PQP-0118's Tests, one each

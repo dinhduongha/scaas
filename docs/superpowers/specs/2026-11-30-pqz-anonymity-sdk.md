@@ -631,6 +631,13 @@ Repeat with the first node also returning a same-length substitution in version 
 Its failed opening advances version 1's coverage. At the same pointer and note root the majority
 returns the genuine bytes and both versions. Recover both notes exactly once, as on a fresh scan,
 including the sink check on an opening token.
+**Change (spec fix 2026-12-22; owner: no): the versions a scan tries.** "Each verified `pqz-pool` payment KEM
+version" below is every family-2 version the scanned UA has published, never version 1 alone: the reader reads
+`UAStore`'s `payKemList[ua][2]` (the length bounded before any element) and each version's `payKemHash` word at
+the scan's final block, keyed by its own or its watched UA, and tries each version whose key it holds or derives.
+The `UAStore` rows read as words are rows of `smartcontracts/evm/test/v2/layout/namespaces.json`, PLANNED until
+added. [ZAP-0056](2026-11-30-zether-anonymity-sdk.md#ZAP-0056)'s Change of this day is the rule and carries the
+tests; the registry and its rows are one for both families.
 **Per record** try each verified `pqz-pool` payment KEM version whose retained prefix ends before this record
 (`paymentKemVersions(ua, 2, …)`, PQP-0080). Decapsulate and open under the record's anchor (PQP-0081), take `(v, β, ρ, k, depositNo)` (the
 record's `depositNo` for a deposit, the sealed one for a pass), rebuild the leaf with `a_k` of the sealed `k` (a sealed `k = 0` is dropped as a bad record; a sealed positive `k` of any size is taken, PQP-0090) under the version of the key that opened the record (PQP-0090: `d_k` from
@@ -1237,6 +1244,34 @@ by a sealed entry that holds no value and is barred from proving. The records th
 **Kept** that is no opening) take PQP-0112's record form, which `ua-rs` opens to the SDK; a record of the UA as a
 whole (the dedication list, a role-2 attestation, the `check` confirmation) is sealed under the UA's scope, no pool
 (Codex re-read of 2026-12-14, A-4).
+
+**Change (spec fix 2026-12-22; owner: no): following a line across scans**
+([PQP-0112](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0112)'s Change of this day;
+[ZAP-0078](2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s is the Zether pool's, one rule). "Each note with its
+line" of **Kept** is a line record in PQP-0112's record form: the public outputs `poolRecover` returned, the live
+note's position and nullifier among them, beside the sealed entry of its live opening. A scan from a checkpoint
+matches each live line's kept nullifier against the spend records of the new pages, locally; hands `poolRecover`,
+for each match, that line's entry, the record, the leaf count and the words at the entry's position and the
+record's change position, named by index; commits what it returns with the checkpoint; and matches again until no
+record matches. It hands no input of a line's root and no line that matched nothing. The words come from whole
+pages only, the scan's final read or the pages kept under a canonical checkpoint. After a discarded checkpoint
+each line is cut back to its spends below the surviving checkpoint's counts, and a line whose entry is unmatched
+or no longer held starts again at its root. The notes shown equal a fresh wallet's over the same final read.
+Tests: ZAP-0078's, in this pool's terms.
+
+**Change (2026-12-22): a step that is owed and not yet signed.** A later step of a registry sequence (a first
+receive: the dedicated version after version 1, the request after its version; `pqz_anon_publish_kem`'s
+republication) is signed only once the record it waits for is final, with no row held (OPL-0001's Change of
+2026-12-09); what tells the SDK after a lock or a restart that it is owed was not named (spec fix; owner: no, but
+for the ruling below). **Kept** gains one **owed-step record** per such call, in PQP-0112's record form under the
+UA's scope, with the content, the life and the tests of
+[ZAP-0078](2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s Change of this day, family 2 and this pool's calls in
+place of the Zether pool's: the group id, the call, the chain, the UA, each owed step's kind and named inputs and
+the record it waits for; no signature, no built transaction, no key, no secret; no row and no state of the
+lifecycle page; written with the first step's row, a step leaving it with its own row, deleted when none is left
+or when a waited step ended with its record absent. It authorizes nothing. **After a restart, a new
+confirmation** (owner 2026-12-22; owner: yes): after a wallet restart an owed step is confirmed again by the user
+before it is signed; nothing of the record is signed or sent on its own.
 
 <a id="PQP-0118"></a>**PQP-0118 — Quotes and gas rows.** A quote takes the chain profile's gas rows for the entry and the
 variant of PQP-0120 (regular and state apart, [ARCH-POS-0033](../../decisions/ARCH-POS-0033.md)) by CLI-SDK-0009's gas-table

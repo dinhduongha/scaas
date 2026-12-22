@@ -603,6 +603,20 @@ preserve the sealed head unchanged. Retry it with the missing evidence from the 
 Never infer own change from a partial page or treat `waiting` as `not followed` or a fault. Replace a
 superseded head only once L3 resolves the change.
 
+**Added (spec fix 2026-12-22; ZAP-0078's and ZAP-0056's Changes of that day).** "The previous run's requested leaf
+words" above reads as the words named by index of ZAP-0074's Change. Required properties: a line is kept as a line
+record (the record form's own kind, not a deposit's) with its live nullifier and its spends' ordinals; a scan from
+a checkpoint matches the kept nullifiers against the new spend records locally and hands `poolRecover` only the
+matched lines' entries, records and named words, again until nothing matches; no root input is handed for a kept
+line; the named words come from whole pages (the final read, or pages kept under a canonical checkpoint); a stale
+entry or a discarded checkpoint cuts the line back or restarts it at its root, a reread from 0 allowed; the scan
+tries every family-1 version of the UA's registry list at the final block, the list's length bounded first (the
+`namespaces.json` rows for `UAStore` are L2's to add; until then the constants are `ua-rs`'s). Tests:
+`scan_follows_lines_across_scans` no longer ignored; a line spent twice between two scans; the reorganised
+checkpoint with a line advanced past it; versions 1 and 2 with a delivery under 2 found; no read keyed by a
+position in the recorded trace of each. Mutants: only the first match followed; a stale entry kept; the first
+listed version alone tried.
+
 **Added (L3 plan review U-10, 2026-12-14; ZAP-0053's recovery on `dev`):** `poolRecover` (L3 Task 22) also returns a deposit as `unattributed`, as `own or outgoing, undetermined`, and a line's successor as `not followed`; the scan keeps each as returned, shows an `unattributed` deposit as such and outside the history and the balance, and turns it into an outgoing or an own one only from a record of the sealed store (Task 5), never by inference.
 
 **Restated from the spec (round 2):** ZAP-0077's round-2 control (review Z-14): a received `LINEAGE` note from a public deposit at a full tree shown with the cooperative exit (ZAP-0069), the same note below a full tree shown spendable as control.
@@ -924,6 +938,16 @@ Publish missing version 1 first, then the requested dedicated version only if ab
 waits for the preceding record to be final. Prepare and sign it then as its own row in the same group
 (ruling 6). Until then show it pending, with no later signature or row held. A locked key waits for unlock.
 Task 13 adds issuance, Task 14 adds publication and republication, and Task 16 exercises view handles.
+
+**Added (2026-12-22; ZAP-0078's Change of that day).** What is owed is kept as the owed-step record (spec fix): no
+signature, no built transaction, written with the first step's row, a step leaving it with its own row, deleted
+when a waited step ended with its record absent. **After a restart the owed step is confirmed again before it is
+signed** (owner 2026-12-22; owner: yes). So "one new row after unlock" below holds for an unlock within the
+session; after a restart the step is shown pending, prepared and quoted, and signed only on a new confirmation.
+Tests: `owed_step_not_signed_after_restart_without_confirmation` (restart with the waited record final: no
+signature produced, zero sends, the step pending; then the confirmation: one new row);
+`owed_step_record_holds_no_signature`; the waited record landed by another device; the first step expired with no
+record: the record deleted, nothing signed. Mutant: the owed step signed at restart, killed by the first.
 
 - [ ] **Step 1: tests:** publish and land a version. Exercise the KEM writes on empty, version-1-only
   and version-7-only registries. With 7 dedicated and no published or pending request, only version 1 is
