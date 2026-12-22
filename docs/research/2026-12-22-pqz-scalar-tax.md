@@ -19,7 +19,8 @@ still cannot fail; the trust model does not change." This note tests it.
 **Result in short.** Each of the three statements is true, and together they do not give a tax. `c·Enc_pk(m)` costs
 `c` units of the account's `K_MAX` budget, is an integer multiple (never a percentage), and stays under the same key, so
 it can move no value to the state. The target case needs the payer to prove the split inside the transfer relation:
-one new relation over the existing multi-recipient transfer, with the rate supplied by the contract. The state's balance
+one new relation, `R_TXT`, over the existing `R_TXM` (the multi-recipient transfer), with the rate supplied by the
+contract. The state's balance
 then grows by the existing homomorphic addition only. The same rule (net, tax, an optional hidden percentage fee to
 the relayer, an optional minimum) runs on two routes: from the buyer's confidential balance, or from the anonymity
 pool with the buyer hidden (§6).
@@ -128,7 +129,7 @@ Route (a): the payer proves the arithmetic in the relation. Route (b): the contr
 
 | Use case | Route | Relation or state change | Cost class | Ciphertext in state | Public leak |
 |---|---|---|---|---|---|
-| Consumption tax on a purchase | **(a)**. (b) fails on key, division and enforcement | new relation `R_TXT` over op 7's legs ([§4](#4-the-target-case-ten-buyers-one-item-tax-at-8--or-10-)) | one debit, op 7 class | both legs in the op blob, as op 7 | parties, the rate word, timing; no amount |
+| Consumption tax on a purchase | **(a)**. (b) fails on key, division and enforcement | new relation `R_TXT` over the legs of `R_TXM` (the multi-recipient transfer, `mtxConfidentialTransfer`) ([§4](#4-the-target-case-ten-buyers-one-item-tax-at-8--or-10-)) | one debit, op 7 class | both legs in the op blob, as op 7 | parties, the rate word, timing; no amount |
 | Withholding tax on a payment received | **(a)**, the payer withholds | the same `R_TXT`; the rate from the payee's class | the same | the same | the same |
 | Percentage fee to a relayer or platform | none needed if the fee may be public (as today); else **(a)** with the platform's key as the second leg | today's public fee, or `R_TXT` | none, or the same | the same | a public fee reveals the fee; with `R_TXT` only the rate |
 | Interest on a balance | neither. A public index over shares: balances are share counts, value per share is a public number | no ciphertext operation; the wrapped kind's exchange rate | none in PQZ | unchanged | the rate (public by nature) |
@@ -148,7 +149,7 @@ Route (a): the payer proves the arithmetic in the relation. Route (b): the contr
   1281–1283), in Solidity without a precompile; a unit charge of `c`; an entry kind for scaled entries so that un-roll
   and the debit window rebuild `T` exactly; the mint-threshold argument of §3.2 and its invariant test. Cheap, and it
   serves only the last-but-one row above.
-- **Contract-only, no new arithmetic** (op 7 with a fixed leg layout and the auditor): an entry point and its checks.
+- **Contract-only, no new arithmetic** (`R_TXM` with a fixed leg layout and the auditor): an entry point and its checks.
 
 ### 3.7 Zether
 
@@ -172,7 +173,8 @@ flowchart LR
 
 ### 4.1 Can the buyer send 2 % instead of 10 %?
 
-Not with the relation below; yes with op 7 as built, where the legs are independent.
+Not with the relation below; yes with `R_TXM` as built (the multi-recipient transfer,
+`mtxConfidentialTransfer`), where the legs are independent.
 
 1. **The contract enforces the ratio.** `R_TXT` is `R_TXM` at `M = 2` (rows 1–7, lines 1163–1185) with the public word
    `ρ` in the statement and two more rows over Z on the same digit witnesses `d_0 = digits(N)`, `d_1 = digits(T)`:
@@ -186,8 +188,8 @@ Not with the relation below; yes with op 7 as built, where the legs are independ
 
    So `T = ⌊ρ·N / 10^6⌋`, floor as CTR-AS-0019. Both ciphertexts are bound to these digits by rows 3. Every term is
    below `15·10^6 + 2^21 < 2^25`, far under `q/2` at the smallest set, so the rows are integer equations. A buyer
-   sending 2 % has no valid proof. The variant on the gross amount, as `mtxPayWithTax` computes it, replaces `d_0[i]`
-   by `d_0[i] + d_1[i]`. Added witness: 15 carries of about 21 bits and two 20-bit values, about 360 bits beside the
+   sending 2 % has no valid proof. The rate is on the net price and the buyer pays `N + T` (owner 2026-12-22); the
+   public `mtxPayWithTax` computes it on the gross, so the two entries differ and a spec must say so. Added witness: 15 carries of about 21 bits and two 20-bit values, about 360 bits beside the
    981 of `R_TXM` at `M = 2` (`917 − 64 + 64·M`, line 1180) [estimate; proof size and prover time not measured].
 2. **The base is what the seller gets.** `S` decrypts `N` and does not deliver below its price. Shrinking `T` means
    shrinking `N`.
@@ -205,8 +207,8 @@ Not with the relation below; yes with op 7 as built, where the legs are independ
 4. **Residual risk: collusion.** Buyer and seller agree on a low on-chain `N` and settle the rest elsewhere, or use a
    plain untaxed transfer. No proof prevents it, as with cash. The state can still check: the public count and timing
    of credits to `S` against tax credits to its tax account; every amount `S` receives if the state is the token's
-   auditor; the totals against `S`'s declaration. A token rule "a UA flagged as a merchant accepts only the taxed
-   form" removes the untaxed transfer on that token. The state cannot see value moved off the token.
+   auditor; the totals against `S`'s declaration. There is no merchant flag (owner
+   2026-12-22): a seller may still receive plain transfers. The state cannot see value moved off the token.
 5. **The whole payment to the seller, tax computed afterwards, does not work.** `ρ·Enc_pkS(G)` is under the seller's
    key (§3.4), is not a percentage (§3.3), and the contract can neither subtract it from the seller's balance
    (CTR-PQZ-0005) nor re-encrypt it to the state. The seller would have to send the tax itself, which is the trust the
@@ -232,13 +234,15 @@ arithmetic on ciphertexts.
 
 ### 4.3 What the public chain sees
 
-| | A or B, rate public | with decoy legs | through the pool |
-|---|---|---|---|
-| Amounts `N`, `T` | hidden | hidden | hidden |
-| Rate | public word, so the rate class of the purchase (8 % or 10 %) | public | public |
-| Item or category | not on chain, beyond the rate class; a clear order reference would add it (ARCH-POS-0017) | the same | the same |
-| Buyer → seller link | public: `fromUA`, both leg UAs, and `taxAccountOf(S)` names `S` again | the seller hidden among the pairs of the transfer: `M = 8` gives 4 (seller, tax account) pairs, if `R_TXT` is built per pair | hidden by the pool's rules, not designed for a taxed form |
-| Timing | public | public | public |
+The taxed payment has no decoy legs (owner 2026-12-22).
+
+| | From the confidential balance | Through the pool (§6) |
+|---|---|---|
+| Amounts `N`, `T` | hidden | hidden |
+| Rate | public word, so the rate class of the purchase (8 % or 10 %) | public |
+| Item or category | not on chain, beyond the rate class; a clear order reference would add it (ARCH-POS-0017) | the same |
+| Buyer → seller link | public: `fromUA`, both leg UAs, and `taxAccountOf(S)` names `S` again | the seller public, the buyer hidden |
+| Timing | public | public |
 
 **The ten buyers.** The chain sees ten UAs each paying `S` and `S`'s tax account, when, and at which rate class. They
 are linked to one another as customers of `S`, and nothing shows that they bought the same item: equal amounts give
@@ -265,7 +269,6 @@ room for one (design C).
 | | An own address per seller | One address set for several sellers | The default only |
 |---|---|---|---|
 | The state gets a seller's tax | as the account's balance: one decryption of the rolled `acc`; and per payment | by adding the credits whose entry names `S`; and per payment | the same |
-| Attribution if the seller leg is hidden among decoys | by the account, if each decoy carries its own account pair | only as the token's auditor (design D) | only as the token's auditor |
 | Public sees, beyond §4.3 | `S` named a second time; the mapping is public state | which sellers share an account | nothing more |
 | Setup | one registration per seller (`R_REG` 30,371 B at the default set), a mapping entry per seller | one registration, an entry per seller | one |
 | Load on the state per account | a seller's own payments | those sellers' | all: at `n2304-kmax4096` one million credits a day are 15,625 rollovers and 245 refreshes (10^6 / 64, 10^6 / 4,094) |
@@ -281,13 +284,11 @@ Three facts hold for every column:
 - The seller's declaration (question 4): the state adds a seller's output tax and the input tax that seller paid as
   a buyer in the clear. No subtraction on ciphertexts.
 
-**The role, the bit and the delay.** The public kinds already have the default: `taxRecipient`, set by the holder of
-bit 23 `TAX` with `setTaxRecipient`, immediate and not delay-relaxed (CTR-AS-0019, CTR-GOV-0021). The mapping is the
-same power one level down, so bit 23 is the bit that fits; bit 21 `MODERATE` is the moderator bit
-(CTR-GOV-0008; `asset-suite.md` line 109 speaks of it as not built yet). Which of the two, or the admin, holds the per-seller setter is the owner's choice between "the tax
-collector sets it" and "the token's moderator sets it" (question 1). A delay is not needed for safety: an entry can
-only point tax at another account under the same rules, and the holder of the bit can set it back at once, as for
-the default today.
+**The role, the bit and the delay.** The per-seller mapping is set by the holder of **bit 21 `MODERATE`**, the
+moderator (owner 2026-12-22; CTR-GOV-0008; `asset-suite.md` line 109 speaks of the bit as not built yet). The default
+is the existing `taxRecipient`, set by the holder of bit 23 `TAX` with `setTaxRecipient`, immediate and not
+delay-relaxed (CTR-AS-0019, CTR-GOV-0021). A delay on the mapping is not needed for safety: an entry can only point
+tax at another account under the same rules, and it can be set back at once.
 
 **The setter, under explicit parameters.** One entry per operation, named typed parameters, a relayed twin through
 the router with its own typed struct: the seller's UA, the tax account's UA and the chain word, as `setTaxRecipient`
@@ -295,13 +296,12 @@ carries it. Setting an entry to 0 returns the seller to the default. One view gi
 The account must be a registered PQZ holder with a current key, and not the auditor's UA, the seller itself, a pool,
 the sink or the token, as `TaxRecipientInvalid` and `TaxRecipientIsPayee` refuse today.
 
-**Payments in flight.** The statement holds the tax account's UA and key. After a change the contract writes the new
-account, a proof built for the old one no longer verifies, and the payment reverts with nothing moved; the payer
-proves again. It is the rule of a rate change today (`TaxMismatch`, CTR-AS-0018). Two consequences: a holder of the
-bit that changes an entry often makes payments to that seller fail, which only its revocation stops; and ciphertexts
-already credited stay with the old account, which its key holder still reads and spends. If reverts in flight are
-not acceptable, the alternative is to accept the old account for a short window after a change: one more stored
-value per entry.
+**Payments in flight: refused (owner 2026-12-22).** The statement holds the tax account's UA and key. After a change
+the contract writes the new account, a payment signed and proved against the old one no longer verifies, it is
+refused with nothing moved, and the buyer signs again: the rule of a rate change today (`TaxMismatch`, CTR-AS-0018).
+There is no grace window. Two consequences: a moderator that changes an entry often makes payments to that seller
+fail, which only its revocation stops; and ciphertexts already credited stay with the old account, which its key
+holder still reads and spends.
 
 ## 5. A minimum confidential amount
 
@@ -312,7 +312,7 @@ The owner adds (2026-12-22): an operation may require that the hidden amount sen
 
 Amounts are `< 2^64` by 16 base-16 digits (line 388, CTR-PQZ-0017 at line 903). The bound is on the **net `N`**: it
 is what the seller receives and the tax base, and since `T = ⌊ρ·N / 10^6⌋` is fixed by `N`, a floor on `N` is a floor
-`minAmt + ⌊ρ·minAmt / 10^6⌋` on `N + T`. With the rate on the gross (question 5) the bound goes on the gross.
+`minAmt + ⌊ρ·minAmt / 10^6⌋` on `N + T`.
 
 Two routes, both linear and both inside `R_TXT`:
 
@@ -340,43 +340,29 @@ The decomposition is the simpler one: 79 bits against a change to the credit acc
 `R_TXT` change: one relation, one `proofSystemId`, one gate, one audit round, with `ρ` and `minAmt` as two public
 statement words. It must not become a second relation change later.
 
-With decoy pairs (§4.3) a floor per leg would forbid the zero-amount decoys or mark the real pair. There the floor
-goes on the sum over the pairs, which a decoy leaves unchanged.
-
 ### 5.2 Where `minAmt` comes from
 
-| Source | Who sets it | Fit |
-|---|---|---|
-| A statement word written by the contract | whatever the contract reads; never the payer | required in every case: the payer's proof fails for any other value |
-| The token's configuration, immutable | the creator, at `initialize` | simplest; a dust floor that never moves, like `minDecoyFee` (line 1136) |
-| The token's configuration, under governance | the holder of bit 23 `TAX` on kinds 12 and 13, as `setTaxRate`: a raise after the notice period, a decrease at once (CTR-AS-0019) | a tax threshold that the state may move |
-| The seller's signed request | the seller, per request | a purchase floor; it leaks (§5.3) |
-| Per op | the entry point: the taxed payment has it, a plain transfer does not | as the owner states it |
-
-Fit: the token's configuration under bit 23, read by the taxed-payment entry only. A seller's own floor, if wanted, is
-the larger of the two and comes from the token's allowed tiers, not a free value.
+`minAmt` is **fixed at token creation and immutable** (owner 2026-12-22), like `minDecoyFee` (line 1136): a field of
+the token's configuration set at `initialize`, 0 meaning no floor. The contract writes it into the statement of the
+taxed payment; the payer supplies none, and a plain transfer does not read it. No setter, no governance bit, no
+seller-supplied value.
 
 Bounds: `minAmt < 2^64` by its 16 digits, and `minAmt ≤ maxShielded` (`≤ 2^62`, line 827), since a floor above the
-shielded supply makes the operation unusable for everyone; the setter refuses it. It is in shielded units, before
-`shieldScale`. It is independent of the fees: `confidentialFee`, `verifierFee` and `decoyFee` are public, paid on top
-and not part of `N` (lines 863–869), so the existing condition `confidentialFee + verifierFeeMax + 8·minDecoyFee <
-2^64` (line 904) is unchanged; the payer's balance must cover `N + T + fees` as today.
+shielded supply makes the operation unusable for everyone; `initialize` refuses it. It is in shielded units, before
+`shieldScale`. It is independent of the public fees: `confidentialFee`, `verifierFee` and `decoyFee` are paid on top
+and are not part of `N` (lines 863–869), so the existing condition `confidentialFee + verifierFeeMax + 8·minDecoyFee <
+2^64` (line 904) is unchanged; the payer's balance must cover `N + T + F` and the public fees as today.
 
-ABI shape under explicit parameters: a named `uint64`-range field in the token's tax configuration with its own
-setter and view beside the rate's; one named 32-byte statement word; a named typed field in the seller's EIP-712
-request if that source is used. The payer's entry takes no `minAmt` argument: the contract reads it.
+ABI shape under explicit parameters: one named field of the creation parameters in the `uint64` range, one view, one
+named 32-byte statement word.
 
 ### 5.3 Leakage
 
 The chain learns `N ≥ minAmt` for every taxed payment, by design, and with the rate `T ≥ ⌊ρ·minAmt / 10^6⌋`. The
 bound is one-sided, so the rate class narrows nothing further.
 
-- A token-wide value links nothing: every payment carries the same word.
-- A per-seller value adds no link either, as the seller is already public (§4.3).
-- A **per-request** value is a public fingerprint of the order. Ten buyers of one item would carry the same unusual
-  word and be linked to the item. A seller that sets it to the price publishes the price, since a buyer pays exactly
-  the floor. This is why the seller's value should come from a few public tiers.
-- A value that governance moves over time gives one inequality per payment at the value then in force.
+The value is one per token and never changes, so it links nothing: every taxed payment of the token carries the same
+word.
 
 No party decrypts anything for another (ARCH-POS-0013): the payer proves a fact about its own plaintext.
 
@@ -385,11 +371,8 @@ No party decrypts anything for another (ARCH-POS-0013): the payer proves a fact 
 It does: stop dust and spam credits on the taxed form (beside `minDecoyFee`); give a purchase floor; give a tax
 threshold ("this form is for payments of at least `minAmt`").
 
-It does not stop a payer splitting a payment to stay **under** a reporting threshold: that needs an upper bound. A
-confidential maximum `N ≤ maxAmt` is the same construction, `y′ = maxAmt − N` with 16 digits and one row, another 79
-bits [estimate], and both together publish an interval. But a maximum per payment does not stop splitting either; it
-forces it. A threshold on what one payer sends in a period is a bound on a sum over that payer's past debits, a
-different and much larger relation, not designed here.
+It does not stop a payer splitting a payment to stay under a reporting threshold. A confidential maximum and a bound
+on a payer's total per period are not wanted (owner 2026-12-22) and are not analysed.
 
 ### 5.5 Zether
 
@@ -423,8 +406,8 @@ relay decision reads public words only (`p`, `minAmt`, the public fees, the proo
 relayer decrypts its fee only after inclusion, as any holder reads its credits. The floor is what makes a hidden
 percentage fee compatible with the rule. Without it relayers have a reason to decrypt first.
 
-**Who sets `p`.** Unlike the tax rate, the payer may name `p`: it is a public word, and a relayer that finds it too
-low does not relay. A token may also fix it. A fee of 0 stays valid, as every `mtx*` write is relayable with a fee
+**Who sets the rate.** In this exact-rate variant the payer could name `p`, a public word that a relayer accepts or
+not. The owner's choice is the hidden rate above the token's floor `p_min` (§5.7), which replaces it. A fee of 0 stays valid, as every `mtx*` write is relayable with a fee
 of 0: it is the payment without a fee leg (§5.7).
 
 **Fit with the fees that exist.** `confidentialFee` (to the beneficiary), `verifierFee` and `decoyFee` are public
@@ -463,9 +446,8 @@ exact-rate rows 8–9; every term stays below `2^25`. The other form, `F_min = �
 `F ≥ F_min` by a 16-digit difference, is about 440 bits [estimate]: no real saving. The tax rows are unchanged: the
 tax rate is exact and public.
 
-**An upper bound.** Nothing stops `F` above `p_min`: the buyer, as prover, picks it, up to its balance. A bound
-`10^6·F ≤ p_max·N` is the same row mirrored, about 500 bits more [estimate], and it protects the buyer only from a
-faulty wallet or a template it did not read, since the wallet that builds the proof also sees `F`. An owner question.
+**No upper bound.** Nothing stops `F` above the floor: the buyer, as prover, picks it, up to its balance, and its
+wallet shows it. Whether a bound `p_max` is wanted is question 20.
 
 **The relayer's guarantee without an oracle.** Before relaying the relayer has, from public words and a valid proof,
 `F ≥ ⌈p_min·minAmt / 10^6⌉` (from `10^6·F ≥ p_min·N` and `N ≥ minAmt`). It decides on that alone (ARCH-POS-0013,
@@ -476,13 +458,15 @@ interval and not the amount; it never learns the exact rate, because `N` is not 
 that the payer signs (`metatx.md` line 146). A node whose fee rule for the token sets `convert = true` relays only
 if that public amount, at the rule's `rate`, covers its quote of the gas, else `RELAY_FEE_REFUSED`; the rule also has
 `min_amount` (`docs/node/job-api.md` lines 176–180, 250–267, NODE-JOB-0037; a pool job: `POOL_FEE_BELOW_QUOTE`, lines
-854–860). That check is the relayer's own policy, not a rule of the protocol. Three sources for `p_min`:
+854–860). That check is the relayer's own policy, not a rule of the protocol.
 
-| Source | Fit |
-|---|---|
-| The relayer's published fee rule (one more field of the node's per-token rule) and the payer naming a `p_min` at least that | fits the open relayer: the word is public, and a node that has a policy reads it |
-| The token's configuration, as a floor for every relayer | fits a token that wants one rate floor everywhere |
-| The seller's request | no: the seller is not the party paid |
+`p_min` is **a floor in the token's configuration, and it can be changed** (owner 2026-12-22). The contract writes
+the value in force into the statement; the payer pays any `F` at or above it. Proposal for the spec (not a ruling):
+no existing bit sets a confidential fee, so the setter is the token's admin or a new fee bit recorded as a governance
+decision; the delay is the rate's rule (CTR-AS-0019), a raise after the factory's notice period and a decrease at
+once, because a raise is what binds payers. A payment proved before a raise takes effect carries the old word and
+is refused after it, as a rate change refuses today; the notice period is what lets wallets avoid that. The setter
+is one entry with the named rate and the chain word, relayable, as `setTaxRate`.
 
 **The quote check is optional (owner 2026-12-22).** The node is open and a relayer's fee policy is its own. For a
 hidden fee the public floor `⌈p_min·minAmt / 10^6⌉` is what a relayer with a policy compares with its quote, at its
@@ -508,14 +492,13 @@ a 79-bit decomposition [estimate]); with `p_min > 0` and `N ≥ minAmt > 0` row 
 | Case | Public sees | The relayer learns after inclusion | Classes it makes in route (2) |
 |---|---|---|---|
 | Exact rate public (§5.6) | `p` | `F`, so `N` within `10^6/p` units | one per value of `p` |
-| Rate hidden, public floor | `p_min`, and that `F ≥ ⌈p_min·minAmt / 10^6⌉` | `F`; `minAmt ≤ N ≤ 10^6·F / p_min` | one per value of `p_min`, in practice one per relayer, which is public already |
+| Rate hidden, public floor | `p_min`, and that `F ≥ ⌈p_min·minAmt / 10^6⌉` | `F`; `minAmt ≤ N ≤ 10^6·F / p_min` | none inside a token: `p_min` and `minAmt` are the token's |
 | Fee hidden, no floor (`p_min = 0`, leg present) | that a hidden fee is paid | `F`; nothing about `N` beyond `minAmt` | the class of payments with a fee leg; the public floor is 0, so only a relayer without a fee policy relays it |
 | No fee: no leg | that there is no hidden fee | nothing | the class of payments without a fee leg |
 
 Fee present or absent is a public partition (accepted, owner 2026-12-22), and so are the values of the words. They
 split payments into classes of look-alike payments; none of them narrows the deposits a payment may come
-from. The real risk is a wallet that always uses an unusual `p_min` or `minAmt`: its payments are then recognisable
-as one wallet's.
+from. With `p_min` and `minAmt` set by the token, a wallet cannot mark its payments through them.
 
 ## 6. Two routes for one tax and fee rule: from the balance, or from the pool
 
@@ -526,8 +509,8 @@ pool is a separate design with its own proofs and is not analysed.
 
 ### 6.0 The rule, written once, and the two routes
 
-**The rule.** Public words, all written by the contract except `p` where the payer may name it: the tax rate `ρ`
-(§4.1), the fee rate `p` and the relayer (§5.6), the optional floor `minAmt` (§5), the tax account by the token's
+**The rule.** Public words, all written by the contract: the tax rate `ρ`
+(§4.1), the fee-rate floor `p_min` and the relayer (§5.7), the optional floor `minAmt` (§5), the tax account by the token's
 mapping (§4.4). Hidden: the net `N` to the seller, `T = ⌊ρ·N / 10^6⌋` to the tax account, an optional fee `F`
 (a leg only when a fee is paid, §5.7) to the relayer with `10^6·F ≥ p_min·N` (§5.7; or the exact `F = ⌊p·N / 10^6⌋` of §5.6), with `N ≥ minAmt`. Rows 8–11
 over the base-16 digits of each amount.
@@ -640,8 +623,7 @@ words, and each value of a word is a class:
 - **The rate class.** Buyers at 8 % and at 10 % are distinguishable; only buyers at the same rate mix with one
   another as purchasers. The owner accepts this (question 2). It does not split the set of deposits a payment may
   come from.
-- **`minAmt` and `p`.** A token-wide value splits nothing. Tiers split payments by tier. A per-request value marks
-  the order (§5.3).
+- **`minAmt` and `p_min`.** Both are the token's, one value for every payment, so they split nothing.
 - **The tax account (§4.4).** It follows from the seller, and the seller is public as the recipient, so no setting
   of the mapping shrinks the buyers' set. An own address per seller shows, in one public place and over time, how
   many pool payments that seller received, which its own credits show already. It becomes a real leak only if a
@@ -675,8 +657,8 @@ share nothing. There is no tracing across tokens or by a group of sellers.
 | Option | What it is | Enforces the rate | Core change |
 |---|---|---|---|
 | 1 | Contract-only scalar multiply | no; no tax at all (§3.3, §3.4) | none |
-| 2 | Op 7 with a fixed leg layout, the state as auditor (design D) | no; the state detects every wrong ratio, per payment, with the payer's UA | none |
-| 3 | `R_TXT`, rate from the token's allowed set and the seller's signed request, the tax account by the token's mapping (§4.4) | yes | one relation, §3.6 |
+| 2 | `R_TXM` (the multi-recipient transfer, `mtxConfidentialTransfer`) with a fixed leg layout, the state as auditor (design D) | no; the state detects every wrong ratio, per payment, with the payer's UA | none |
+| 3 | `R_TXT` (the taxed payment, a new relation over `R_TXM`), rate from the token's allowed set and the seller's signed request, the tax account by the token's mapping (§4.4) | yes | one relation, §3.6 |
 
 **Recommendation: option 3**, with the rate public and floor rounding as CTR-AS-0019, and the tax account under the
 state's key: the token's default, or the address set for the seller (§4.4). It is the only option that answers the owner's objection on chain.
@@ -695,13 +677,12 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
 
 ## 8. Open questions for the owner
 
-1. **Does the state learn each purchase, or only a total per seller per period? Which tax account?** *Answered (owner
-   2026-12-22, replacing the two earlier answers of that day): the token's admin or a moderator role sets the tax
-   account per seller UA; the token has one default tax account for a UA with none set; each token has its own
-   accounts and configuration.* The contract reads the mapping and writes the account into the statement (§4.4).
-   Under the state's key the state can read every `T`; totals only needs the seller-key account (design B). Open:
-   whether the per-seller setter is bit 23 `TAX`, bit 21 `MODERATE` or the admin; and whether a change reverts
-   payments in flight (as a rate change does today) or the old account stays valid for a window.
+1. **Does the state learn each purchase, or only a total per seller per period? Which tax account?** *Answered and
+   closed (owner 2026-12-22, replacing the two earlier answers of that day): each token has one default tax account
+   and a mapping seller UA → tax account, set by the holder of bit 21 `MODERATE`; tokens share nothing; when the
+   mapping changes, a payment signed against the old account is refused and the buyer signs again, as with a rate
+   change.* The contract reads the mapping and writes the account into the statement (§4.4). Under the state's key
+   the state can read every `T`.
 2. **Is the rate public, or hidden among {8 %, 10 %}?** *Answered (owner 2026-12-22): hiding the rate class is not
    needed.* The rate stays a public word (rows 8–9); only buyers at the same rate mix with one another. The
    selector-bit variant is dropped.
@@ -710,40 +691,42 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
    and tracing is the token's auditor-link option (§6.6).
 4. **Must the seller's declaration (output minus input tax) be computed on ciphertexts?** PQZ refuses the
    subtraction. Under the state's key the state subtracts plaintexts it can read (§4.4). A "no" costs nothing.
-5. **The base of the rate.** On the net (`T = ⌊ρ·N⌋`, the buyer pays `N + T`) or on the gross as `mtxPayWithTax`
-   does (`T = ⌊ρ·(N + T)⌋`). One row differs.
+5. **The base of the rate.** *Answered (owner 2026-12-22): on the net price. `T = ⌊ρ·N / 10^6⌋` and the buyer pays
+   `N + T`.* The public `mtxPayWithTax` takes the rate on the gross; the two differ.
 6. **Ruling O8** ("no confidential site has a tax leg", `asset-suite.md` lines 621–622) must be replaced for kinds 12 and
    13 before a spec.
 7. **A separate `proofSystemId` for `R_TXT`**, as the split relation has (`pqzl_split_id`, `set.toml`), so the v7
    statements and vectors stay as they are; or one bump of everything. To settle in the spec.
-8. **Merchant flag.** Should a token refuse untaxed transfers to a flagged seller (§4.1 point 4)? It closes on-chain
-   evasion and makes every payment to a merchant a two-leg debit.
-9. **Op 7 is off on opening tokens** (`OpUnsupported`, line 1239). A taxed transfer there needs the split-randomness
-   form as well.
+8. **Merchant flag.** *Answered (owner 2026-12-22): no merchant flag.* A seller may receive plain transfers; the
+   control is the state's audit (§4.1 point 4).
+9. **Should `R_TXT` be offered on tokens with the sealed opening at first, or only on registry-key tokens?** A token
+   is created in one of three key classes (CTR-PQZ-0037). On a token with the sealed opening every transfer leg is
+   encrypted under its own randomness and sealed: the transfer relation there is `R_TXS` (single recipient,
+   `mtxConfidentialTransferSingle`), and `R_TXM` (multi-recipient, `mtxConfidentialTransfer`) is off for now
+   (CTR-PQZ-0039, `OpUnsupported`). `R_TXT` is multi-recipient (seller, tax account, relayer). Registry-key tokens
+   only: no extra work, and tokens with the opening have no taxed payment. Opening tokens too: a second relation,
+   `R_TXT` with per-leg randomness as `R_TXS` has, under the split proof system id, each further leg carrying its
+   own `u` (16,384 B, about 0.5 M gas each at `n2304-kmax4096`, line 574) and its sealed opening, with its own
+   vectors and gate steps [estimate, not designed].
 10. **Is a minimum confidential amount wanted on the taxed payment, and on which amount?** *Answered (owner
     2026-12-22): an option, not always on; its intended use is a hidden percentage token fee to the relayer (§5.6);
     other uses are open.* On the net `N`, 79 witness bits [estimate], in the same relation change as `R_TXT`.
-11. **Who sets `minAmt`?** Immutable at creation, or the holder of bit 23 `TAX` with the rate's delay rule. A
-    seller's own floor leaks the order or the price unless it comes from a few public tiers (§5.3).
-12. **Is a confidential maximum wanted as well?** The same construction, another 79 bits [estimate]; the two publish
-    an interval. It does not stop splitting below a reporting threshold.
-13. **Is a bound on a payer's total per period wanted?** That is the control against splitting. It is a relation over
-    the payer's past debits, not designed and not sized.
-
+11. **Who sets `minAmt`?** *Answered (owner 2026-12-22): fixed at token creation, immutable.*
+12. **A confidential maximum.** *Answered (owner 2026-12-22): not wanted.*
+13. **A bound on a payer's total per period.** *Answered (owner 2026-12-22): not wanted.*
 14. **Hidden percentage relayer fee: is the relayer allowed to learn `N` within `10^6/p` units?** It follows from
     the construction (§5.6); with the hidden rate of §5.7 it learns only `minAmt ≤ N ≤ 10^6·F / p_min`.
-15. **Who names `p`:** the payer per payment (a public word the relayer accepts or not) or the token's
-    configuration?
-16. **Is the taxed form wanted in the pool's first release?** *Answered in part (owner 2026-12-22): the buyer may
+15. **Who names the fee rate?** Covered by question 23 for the hidden rate: the token's floor `p_min`. Open only
+    for the exact public rate of §5.6, which the hidden rate replaces.
+16. **Is route (2), the tax and fee rows in `R_NOTE_OUT` (the hidden pool withdraw's step B), wanted in the pool's
+    first release?** *Answered in part (owner 2026-12-22): the buyer may
     pay from the confidential balance (route 1) or from the pool (route 2); the pool is not required.* Open: whether
     route (2) is in the pool's first release. Decided before L3 it costs one pass over L0 to L2 and a
     new `poolPsid`; after L3 every layer is reopened (§6.2). The proof growth must stay under about 29,000 B at
     `n2304-kmax4096` [estimate], to be measured first.
 17. **Tracing per token or per group.** *Closed (owner 2026-12-22): the question was wrong as asked. Tokens share no
     tax account or configuration; tracing is per token, through the token's auditor link (§6.6).*
-18. **Decoys on the taxed form outside the pool.** With decoy legs the state attributes a tax credit only by a
-    per-seller account pair or as the token's auditor (§4.4). Else the taxed form has no decoys.
-
+18. **Decoys on the taxed payment.** *Answered (owner 2026-12-22): no decoys.*
 19. **The relayer fee.** *Answered (owner 2026-12-22): the fee is optional, and a hidden rate with an optional public
     minimum rate is wanted.* Row 11, about 500 witness bits [estimate] (§5.7).
 20. **Is an upper bound `p_max` on the fee wanted?** About 500 bits more [estimate]; it guards the buyer against a
@@ -754,8 +737,9 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
     flat fee is added beside the hidden fee.
 22. **Does every relayed payment carry a fee leg, also at a fee of 0?** *Answered (owner 2026-12-22): no. A payment
     with no relayer fee carries no fee leg and no ciphertext of 0; that "no fee" is then public is accepted.*
-23. **Where `p_min` is set:** the relayer's published fee rule with the payer naming the word (the proposal), or a
-    floor in the token's configuration, or both.
+23. **Where `p_min` is set.** *Answered (owner 2026-12-22): a floor in the token's configuration, and it can be
+    changed.* Proposal for the spec: the token's admin or a new fee bit as setter; a raise after the notice period,
+    a decrease at once, as the tax rate (§5.7). Open: which bit.
 
 ## 9. References
 
