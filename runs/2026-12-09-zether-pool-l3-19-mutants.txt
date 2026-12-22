@@ -36,3 +36,6 @@ disp-custody-msig-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped 
 disp-custody-member-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_display custody_row
 disp-custody-role-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_display custody_row
 36 mutants, 36 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 19 mutants at commit f4d5fef7c (name | outcome | test)
+disp-kemversion-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_display kem_version_row
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

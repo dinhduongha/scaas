@@ -154,3 +154,6 @@ d1-ua-dart-not-a-reader | killed | EVENT=workflow_dispatch FULL= python3 .github
 FR1-6-subset-replaces | killed | python3 -I runs/test_mutants_lib.py
 RR2-2-kept-read-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_kept_read
 3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# rv mutants at commit f4d5fef7c (name | outcome | test)
+cxF2-foreign-kem-key-signed | killed elsewhere | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_payment_kem payment_kem_record_signed
+1 mutants, 0 killed, 1 survived (1 killed elsewhere), 0 not loaded
