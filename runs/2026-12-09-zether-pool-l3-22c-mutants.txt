@@ -15,3 +15,6 @@ rec-live-value-of-the-start | killed | CARGO_INCREMENTAL=0 ../../scripts/capped 
 rec-undetermined-continued-as-own | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover recover_undetermined_settled_by_later_run
 rec-superseded-head-of-unknown-value-kept | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover recover_undetermined_settled_by_later_run
 15 mutants, 14 killed, 1 survived (0 killed elsewhere), 0 not loaded
+# 22c mutants at commit 6d96871a7 (name | outcome | test)
+rec-root-entry-beside-its-head | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover recover_continues_from_entry_alone
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
