@@ -165,6 +165,7 @@ test("check refuses a stale input of delivery.json and a changed row", () => {
         "requests.json",
         "delivery.json",
         "trees.json",
+        "typed-signer.json",
         "proofs/RAGEQUIT-PUB-A0C0L0U0-mds.bin.json",
       ].map((f) => `pqz-pool/${set}/${f}`),
       `pqz/${set}/statement_transfer.json`,

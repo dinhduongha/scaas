@@ -57,7 +57,7 @@ fn instance(set: PoolSet, m: PoolMatrix) -> Result<usize> {
 }
 
 /// An element of a line (`Argument` for bytes).
-fn elem(d: Derived) -> Result<Zeroizing<Elem>> {
+pub(super) fn elem(d: Derived) -> Result<Zeroizing<Elem>> {
     match d {
         Derived::W(w) => Ok(w),
         Derived::Bytes(_) => Err(Error::Argument),
@@ -282,7 +282,7 @@ pub(crate) fn spend(store: &Arc<SecretStore>, ua: [u8; 32]) -> Result<PqzPoolSpe
 /// ```
 /// ```compile_fail,E0599
 /// fn f(v: &scaas_ua::facade::pqz_pool::PqzPoolFull) {
-///     let _ = v.sign();
+///     let _ = v.sign_public_deposit();
 /// }
 /// ```
 /// ```compile_fail,E0599
@@ -294,7 +294,7 @@ pub(crate) fn spend(store: &Arc<SecretStore>, ua: [u8; 32]) -> Result<PqzPoolSpe
 /// ```no_run
 /// fn f(h: &scaas_ua::facade::pqz_pool::PqzPoolSpend, v: &scaas_ua::facade::pqz_pool::PqzPoolFull) {
 ///     let _ = h.prove();
-///     let _ = h.sign();
+///     let _ = scaas_ua::facade::pqz_pool::PqzPoolSpend::sign_public_deposit;
 ///     let _ = h.pool_recover();
 ///     let _ = v.pool_recover();
 /// }
@@ -381,11 +381,6 @@ impl PqzPoolSpend {
     /// builds it. Each call is counted ([`vectors_pqz_pool_proves`]).
     pub fn prove(&self) -> Result<()> {
         PROVES.with(|n| n.set(n.get() + 1));
-        Err(Error::KindUnavailable)
-    }
-
-    /// A signing call under a pool purpose: a placeholder that refuses with `KindUnavailable` until Task 11 builds it.
-    pub fn sign(&self) -> Result<()> {
         Err(Error::KindUnavailable)
     }
 

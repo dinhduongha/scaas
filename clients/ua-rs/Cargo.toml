@@ -600,6 +600,12 @@ required-features = ["pqz"]
 name = "pqz_pool_tree"
 required-features = ["pqz"]
 
+# pqz-pool L3 Task 11 (PQP-0109, PQP-0112, PQP-0114): the typed builders, the checked signatures and the signing routes against
+# smartcontracts/vectors/pqz-pool/<set>/{typed,auth,typed-signer}.json; one test needs `app-core` (CI's app-core cell runs it)
+[[test]]
+name = "pqz_pool_typed"
+required-features = ["pqz", "fam-evm"]
+
 # ua-rs-sign T15e: PQZ on raw words (spec no-decryption-oracle §4.3–§4.6)
 [[test]]
 name = "facade_pqz_state"

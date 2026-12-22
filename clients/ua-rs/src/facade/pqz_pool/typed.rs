@@ -1,0 +1,260 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The PQZ pool's three signed structs and their checked calls (pqz-pool L3 Task 11; PQP-0109, PQP-0112, PQP-0114;
+//! CTR-PQZ-0012): `PqzPoolPublicDeposit`, `PqzPoolRagequitAuth` and `PqzPoolAspRoot`, each signed under
+//! `PURPOSE_PQZ_POOL` by its call here and by no other route of the crate. The typed data of every pool struct is
+//! `wallet::eip712`'s [`pqz_pool_typed_data`]; the terms the signer was shown are an [`Expect`] variant per struct.
+//!
+//! Each call builds the struct from named fields, rebuilds it with the shown terms in place of its own and signs only the
+//! same digest (`PolicyRefused`, nothing signed). Beside the shown terms:
+//! - the public deposit ([`PqzPoolSpend::sign_public_deposit`]) holds the shown payee to the checked request, and
+//!   rebuilds the struct's precommitment from this handle's seed, the salt and the owner's address, so a note for another
+//!   owner is refused. A second member of an `msig` holds another seed and cannot rebuild it: it signs over the building
+//!   member's attestation, which is no call of this module. The delivery's bytes are signed as given: sealing them to
+//!   the request is the deposit's build;
+//! - the ragequit ([`sign_ragequit`]) takes the proof's bytes and hashes them itself, never a hash;
+//! - the ASP root ([`sign_asp_root`]) is signed as the signer's own UA: the struct does not name `aspUA`, and the token
+//!   refuses any other signer's.
+//!
+//! Only a PQZ key holder signs: a single-key PQ kind, or an `msig` whose current structure is PQ-eligible (`UAPqzHolder`).
+//! The entries' calldata is not built here. UNAUDITED.
+use super::derive::{q_of, Line};
+use super::keys::{elem, PqzPoolSpend};
+use super::request::{instance, PqzPoolPayout, PqzPoolToken};
+use super::tree::pool_dom;
+use super::wire::PqzPoolRequest;
+use super::Elem;
+use crate::ua_portable::{Inner, MemberSig, MsigAt, UASig};
+use crate::wallet::{
+    confirmed, encode_atom, msig_holds_pqz, msig_slot_sig_pool, pool_digest, pqz_pool_typed_data,
+    to_hex, ua_sig_pool, Error, Expect, KeyRef, PoolFamily, PqzPoolPayee, Result, Signer, Slot,
+    TypedData,
+};
+use crate::{Domain, UAError};
+use serde_json::{json, Value};
+
+const MSIG: u16 = 0x0120;
+/// PQP-0011's tag of the precommitment `C_7(a, ρ)` (PQP-0021).
+const TAG_PRE: u64 = 7;
+
+/// A PQZ token's salted domain `("SCaaS PqzToken", "1", chainId, contract, chainUid)`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PqzPoolDomain {
+    pub contract: [u8; 20],
+    pub chain_id: u64,
+    pub chain_uid: [u8; 32],
+}
+
+impl PqzPoolDomain {
+    /// [`pqz_pool_typed_data`] in this domain.
+    pub fn typed_data(&self, primary: &str, message: &Value) -> Result<TypedData> {
+        pqz_pool_typed_data(
+            primary,
+            &self.contract,
+            self.chain_id,
+            &self.chain_uid,
+            message,
+        )
+    }
+}
+
+/// Who signs a pool struct.
+pub enum PqzPoolSigner<'a> {
+    /// A UA key of a PQ kind.
+    Ua(&'a dyn Signer),
+    /// One slot of the `msig` whose first structure is `first`, as `msig_slot_sig_current` takes it; `registry` for a
+    /// native slot (its chain word the pool's).
+    Msig {
+        first: &'a [u8],
+        current: &'a MsigAt<'a>,
+        inner: &'a Inner<'a>,
+        slot: &'a Slot<'a>,
+        registry: Option<&'a Domain>,
+    },
+}
+
+/// A pool struct's signature: a single key's `UASig`, or an `msig` slot's `MemberSig`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PqzPoolSignature {
+    Ua(UASig),
+    Member(MemberSig),
+}
+
+impl PqzPoolSigner<'_> {
+    /// The UA this signs for, a PQZ key holder on the pool's chain (CTR-PQZ-0012: `UAPqzHolder` for any other kind and
+    /// for an `msig` that is not PQ-eligible as it stands; `Argument` for a native key and a registry of another chain).
+    fn holder(&self, chain_uid: &[u8; 32]) -> Result<[u8; 32]> {
+        match self {
+            PqzPoolSigner::Ua(key) => {
+                let KeyRef::Ua { kind, key_data } = key.key_ref() else {
+                    return Err(Error::Argument);
+                };
+                if !crate::is_pqz_holder(kind) {
+                    return Err(UAError::PqzHolder(kind).into());
+                }
+                Ok(crate::derive_ua(kind, &key_data, false)?)
+            }
+            PqzPoolSigner::Msig {
+                first,
+                current,
+                inner,
+                registry,
+                ..
+            } => {
+                if registry.is_some_and(|r| r.chain_uid != *chain_uid) {
+                    return Err(Error::Argument);
+                }
+                if !msig_holds_pqz(first, current, inner)? {
+                    return Err(UAError::PqzHolder(MSIG).into());
+                }
+                Ok(crate::derive_ua(MSIG, first, false)?)
+            }
+        }
+    }
+
+    fn sign(&self, digest: &[u8; 32]) -> Result<PqzPoolSignature> {
+        Ok(match self {
+            PqzPoolSigner::Ua(key) => {
+                PqzPoolSignature::Ua(ua_sig_pool(PoolFamily::Pqz, *key, None, digest)?)
+            }
+            PqzPoolSigner::Msig {
+                first,
+                current,
+                inner,
+                slot,
+                registry,
+            } => PqzPoolSignature::Member(msig_slot_sig_pool(
+                PoolFamily::Pqz,
+                first,
+                current,
+                inner,
+                digest,
+                *registry,
+                slot,
+            )?),
+        })
+    }
+}
+
+/// A `bytes32` field of a struct's message.
+fn word(m: &Value, name: &str) -> Result<[u8; 32]> {
+    encode_atom("bytes32", m.get(name))
+}
+
+impl PqzPoolSpend {
+    /// The signature of the `PqzPoolPublicDeposit` `deposit` (every field by name) of this handle's UA into the pool of
+    /// `t`, by `by`, once `shown` ([`Expect::PqzPoolPublicDeposit`]) rebuilds it (module doc). `payee`: the request paid,
+    /// or `None` for a self-deposit. Nothing signed on a refusal: `UAPqzHolder`; `Argument` for a domain or a signer not
+    /// this pool's or this UA's and a value its type refuses; the payer's codes for a request (`PqzSetMismatch`,
+    /// `AnonRequestForeign`, `KemHashMismatch`); `PolicyRefused` for a shown term that differs and for a precommitment
+    /// that is not this seed's `ρ` for the owner shown; `KeyRevoked` once the wallet was locked.
+    pub fn sign_public_deposit(
+        &self,
+        t: &PqzPoolToken,
+        domain: &PqzPoolDomain,
+        deposit: &Value,
+        payee: Option<&PqzPoolRequest>,
+        shown: &Expect,
+        by: &PqzPoolSigner<'_>,
+    ) -> Result<PqzPoolSignature> {
+        if (t.chain_uid, t.token) != (domain.chain_uid, domain.contract) {
+            return Err(Error::Argument);
+        }
+        let (set, m) = instance(t)?;
+        let td = domain.typed_data("PqzPoolPublicDeposit", deposit)?;
+        if by.holder(&domain.chain_uid)? != self.0.ua
+            || word(td.message(), "depositor")? != self.0.ua
+        {
+            return Err(Error::Argument);
+        }
+        if let Some(r) = payee {
+            r.payer_check(t, &PqzPoolPayout::Note)?;
+        }
+        let paid = payee.map(|r| PqzPoolPayee {
+            recipient: r.recipient,
+            kem_version: r.kem_version,
+            kem_pk_hash: r.kem_pk_hash,
+            k: r.k,
+            a_k: r.a_k,
+        });
+        match shown {
+            Expect::PqzPoolPublicDeposit { payee, .. } if *payee == paid => {}
+            _ => return Err(Error::PolicyRefused),
+        }
+        let digest = confirmed(&td, shown)?;
+
+        let owner = match payee {
+            Some(r) => r.a_k,
+            None => self.address(set, m, 0, 0)?,
+        };
+        let salt = encode_atom("bytes16", td.message().get("salt"))?;
+        let rho = elem(self.0.derive(
+            set,
+            &Line::Rho {
+                chain_uid: t.chain_uid,
+                token: t.token,
+                salt: core::array::from_fn(|i| salt[i]),
+            },
+        )?)?;
+        let mut pre: Elem = [0; 8];
+        pqz_ffi::pool::hash::tcompress(
+            set,
+            m,
+            TAG_PRE,
+            &pool_dom(q_of(set), &t.chain_uid, &t.token),
+            &owner,
+            &rho,
+            &mut pre,
+        )
+        .map_err(|_| Error::Argument)?;
+        let mut own = td.message().clone();
+        own["precommitment"] = pool_digest(&pre);
+        if domain.typed_data("PqzPoolPublicDeposit", &own)?.digest()? != digest {
+            return Err(Error::PolicyRefused);
+        }
+        by.sign(&digest)
+    }
+}
+
+/// The signature of the `PqzPoolRagequitAuth` of the ragequit `op` (every field of `PqzPoolRagequit` by name) and `proof`,
+/// by its depositor, once `shown` ([`Expect::PqzPoolRagequit`]) rebuilds it. `proofHash` is computed here from `proof`'s
+/// bytes: no proof, no signature (`Argument`). `UAPqzHolder`, `Argument` (another UA's deposit, a value its type refuses)
+/// or `PolicyRefused` otherwise, nothing signed.
+pub fn sign_ragequit(
+    domain: &PqzPoolDomain,
+    op: &Value,
+    proof: &[u8],
+    shown: &Expect,
+    by: &PqzPoolSigner<'_>,
+) -> Result<PqzPoolSignature> {
+    if proof.is_empty() {
+        return Err(Error::Argument);
+    }
+    let td = domain.typed_data(
+        "PqzPoolRagequitAuth",
+        &json!({"op": op, "proofHash": to_hex(&crate::keccak256(proof))}),
+    )?;
+    if by.holder(&domain.chain_uid)? != word(op, "depositor")? {
+        return Err(Error::Argument);
+    }
+    if !matches!(shown, Expect::PqzPoolRagequit { .. }) {
+        return Err(Error::PolicyRefused);
+    }
+    by.sign(&confirmed(&td, shown)?)
+}
+
+/// The signature of the `PqzPoolAspRoot` `root` (every field by name) by the pool's `aspUA`, once `shown`
+/// ([`Expect::PqzPoolAspRoot`]) rebuilds it. `UAPqzHolder`, `Argument` (a value its type refuses) or `PolicyRefused`
+/// otherwise, nothing signed. The struct names no signer: a UA that is not the token's `aspUA` signs a root the token refuses.
+pub fn sign_asp_root(
+    domain: &PqzPoolDomain,
+    root: &Value,
+    shown: &Expect,
+    by: &PqzPoolSigner<'_>,
+) -> Result<PqzPoolSignature> {
+    let td = domain.typed_data("PqzPoolAspRoot", root)?;
+    by.holder(&domain.chain_uid)?;
+    if !matches!(shown, Expect::PqzPoolAspRoot { .. }) {
+        return Err(Error::PolicyRefused);
+    }
+    by.sign(&confirmed(&td, shown)?)
+}

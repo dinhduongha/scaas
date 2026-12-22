@@ -25,6 +25,7 @@ use crate::facade::zether_pool::wire::PaymentRequest;
 use crate::ua_portable::{Inner, MemberSig, MsigAt, UASig};
 use crate::wallet::eip712::{to_hex, TypedData};
 use crate::wallet::entries::check_named;
+use crate::wallet::sign::PoolFamily;
 use crate::wallet::signer::SigRole;
 use crate::wallet::uasig::{msig_slot_sig_pool, native_id, ua_sig_pool, Slot};
 use crate::wallet::{Error, KeyRef, Result, SignRequest, Signer};
@@ -222,10 +223,15 @@ pub(super) fn registry_of(registry: &Domain, chain_uid: &Word) -> Result<()> {
 /// The signature of `digest` by `by`, its terms checked before.
 pub(super) fn sign(by: &DepositSigner<'_>, digest: &Word) -> Result<DepositSignature> {
     Ok(match by {
-        DepositSigner::Ua(key) => DepositSignature::Ua(ua_sig_pool(*key, None, digest)?),
-        DepositSigner::Native { key, registry } => {
-            DepositSignature::Ua(ua_sig_pool(*key, Some(*registry), digest)?)
+        DepositSigner::Ua(key) => {
+            DepositSignature::Ua(ua_sig_pool(PoolFamily::Zether, *key, None, digest)?)
         }
+        DepositSigner::Native { key, registry } => DepositSignature::Ua(ua_sig_pool(
+            PoolFamily::Zether,
+            *key,
+            Some(*registry),
+            digest,
+        )?),
         DepositSigner::Group { key, key_data } => {
             let message = crate::ua_message(BLS_MULTI, &crate::purpose_tag("zether-pool")?, digest)
                 .map_err(|_| Error::Argument)?;
@@ -243,7 +249,13 @@ pub(super) fn sign(by: &DepositSigner<'_>, digest: &Word) -> Result<DepositSigna
             registry,
             ..
         } => DepositSignature::Member(msig_slot_sig_pool(
-            first, current, inner, digest, *registry, slot,
+            PoolFamily::Zether,
+            first,
+            current,
+            inner,
+            digest,
+            *registry,
+            slot,
         )?),
     })
 }

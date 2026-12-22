@@ -107,7 +107,7 @@ pub fn pqz_key_hash(pqz_key: &[u8]) -> Result<[u8; 32]> {
 
 /// The hash instance the token's `poolPsid` names, at the build's set: the caller's set and matrix must be it
 /// (`PqzSetMismatch`; a word that names no pool of the build's set too).
-fn instance(t: &PqzPoolToken) -> Result<(PoolSet, PoolMatrix)> {
+pub(super) fn instance(t: &PqzPoolToken) -> Result<(PoolSet, PoolMatrix)> {
     let set = pool_set()?;
     let m = if t.pool_psid == PQZH_POOL_ID_MDS {
         PoolMatrix::Mds

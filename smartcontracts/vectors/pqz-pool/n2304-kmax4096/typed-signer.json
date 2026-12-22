@@ -1,0 +1,11 @@
+{
+  "generator": "clients/clientkeys/scripts/pqz-pool-vectors.mjs signed",
+  "status": "UNAUDITED; no digest of typed.json or auth.json repeated: a row names its source",
+  "inputs": {"typed.json":"b886957ae4c005b60fb23cc5526e0b0f6072d6d780bfe7efbfd7548f7f4052e3","auth.json":"ec6557b6b2d40f6008ecb6de924b77455370ace8b8d83982e68a24186e6649c5"},
+  "set": "n2304-kmax4096",
+  "poolSigned": [
+    {"struct":"PqzPoolPublicDeposit","source":{"file":"typed.json","index":2},"hashStruct":"0x0fa9410df4fd79281a51f7b5229d5143825aa9e156ef75560898134ede4ac4b3","purpose":"scaas.ua.purpose.pqz-pool.v1","purposeTag":"0x52c63a2000861f37a1aa9c1d2fd946e6537b27d1d72c00df459dde3c880df08c","signs":[{"form":"uaMessage","kind":305,"message":"0xf5550d4f1d5110d2afd4781346a01a950a42426b5424769c0d19d216ab0dae35"},{"form":"uaMessage","kind":288,"message":"0x9ced01219206e157724874cd2caf592cdb15101961c038f09f51a576e56a7edd"}]},
+    {"struct":"PqzPoolRagequitAuth","source":{"file":"auth.json","index":0},"hashStruct":"0x30672ce6ffe714c741ab45c444ead93b316e13efaec3d39b322d8eb747e1570c","purpose":"scaas.ua.purpose.pqz-pool.v1","purposeTag":"0x52c63a2000861f37a1aa9c1d2fd946e6537b27d1d72c00df459dde3c880df08c","signs":[{"form":"uaMessage","kind":305,"message":"0x633d7ba7ebce875412f0d9af71dec0e9f3e8a96afa03492cc666d7795517da39"},{"form":"uaMessage","kind":288,"message":"0x8fa05f9f0373ab2899e99dc62f8fe74b98afa21d3d04bbe5b05da226f9ffb963"}]},
+    {"struct":"PqzPoolAspRoot","source":{"file":"typed.json","index":3},"hashStruct":"0x927c175c7e418ae39caa29dd74ce4285745f52317000a50bfd45191c641cdf36","purpose":"scaas.ua.purpose.pqz-pool.v1","purposeTag":"0x52c63a2000861f37a1aa9c1d2fd946e6537b27d1d72c00df459dde3c880df08c","signs":[{"form":"uaMessage","kind":305,"message":"0xc422d90c05d907556f6939537fe06768c559808a5cec1b665d224aa2ac9cc511"},{"form":"uaMessage","kind":288,"message":"0x0cc279d4cb40f8e0066b8bc29e24742990eab0526eda93e307d56c2a264ba416"}]}
+  ]
+}

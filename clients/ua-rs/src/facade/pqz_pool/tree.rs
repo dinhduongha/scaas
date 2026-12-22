@@ -206,7 +206,7 @@ fn count_hash() {
 
 /// `π` (PQP-0006): six words below `q` of `keccak256("SCAAS-POOL-DOM-V0" ‖ chainUid ‖ token ‖ be64(ctr))`, `ctr` from 0,
 /// each `u64be` masked to `q`'s bits and kept when `< q`.
-fn pool_dom(q: u64, chain_uid: &[u8; 32], token: &[u8; 20]) -> [u64; 6] {
+pub(super) fn pool_dom(q: u64, chain_uid: &[u8; 32], token: &[u8; 20]) -> [u64; 6] {
     let mask = u64::MAX >> (q - 1).leading_zeros();
     let mut words = (0u64..).flat_map(|ctr| {
         let d = crate::keccak(&[b"SCAAS-POOL-DOM-V0", chain_uid, token, &ctr.to_be_bytes()]);

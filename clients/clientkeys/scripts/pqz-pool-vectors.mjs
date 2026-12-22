@@ -16,8 +16,10 @@
 // delivery's seal under fixed KEM test keys and fixed encapsulation randomness over notes.json's notes and anchors, its
 // open's public outputs, the creator memo, and every malformed form beside its accept twin. Stage `trees` (pqz-pool L3 Task 10,
 // PQP-0115's public tree calls) writes <set>/trees.json: per matrix the association tree of one deposit list under each
-// `poolAssocStep()`, its exclusion and the inserts after it, and the ASP lists with their outcome. UNAUDITED.
-//   node scripts/pqz-pool-vectors.mjs derive | typed | auth | seeds | forms | delivery | trees | --check [derive] [--set <set>] [--dir <vectors/pqz-pool>]
+// `poolAssocStep()`, its exclusion and the inserts after it, and the ASP lists with their outcome. Stage `signed` (pqz-pool
+// L3 Task 11, PQP-0112) writes <set>/typed-signer.json: per struct signed under the pool's purpose, its hashStruct and what
+// each form of signer signs over the digest of its row in typed.json or auth.json (named, never copied). UNAUDITED.
+//   node scripts/pqz-pool-vectors.mjs derive | typed | auth | seeds | forms | delivery | trees | signed | --check [derive] [--set <set>] [--dir <vectors/pqz-pool>]
 // (auth after pqz-core's stage proofs: PqzPoolRagequitAuth hashes a stored proof; seeds after its step1.json)
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -68,7 +70,7 @@ import {
   poolAssocLeaves,
   poolAspTree,
 } from "../src/pqz-pool.js";
-import { pqzKeyHashOf } from "../src/ua.js";
+import { pqzKeyHashOf, uaMessage } from "../src/ua.js";
 import { seedFromWords } from "../src/seed.js";
 import { concatBytes, fromHex } from "../src/bytes.js";
 import { legSeedOfKeyHash } from "../src/pqzopen.js";
@@ -1432,6 +1434,51 @@ function delivery(set) {
   });
 }
 
+// ------------------------------------------------------------------ stage signed (pqz-pool L3 Task 11, PQP-0112)
+// <set>/typed-signer.json: `poolSigned`, one row per struct signed under PURPOSE_PQZ_POOL. `source` names the row of the
+// pqz-pool L0 files that holds its domain, named fields and digest; the row adds its `hashStruct` and `signs`, what a signer
+// of each form signs: a derived UA of `kind` its `uaMessage(kind, purposeTag, digest)` (0x0131 ML-DSA-65, 0x0120 an `msig`,
+// whose members sign over that message). A later signed record is another list beside it.
+
+const SIGNED_FILE = "typed-signer.json";
+const PURPOSE_PQZ_POOL = "scaas.ua.purpose.pqz-pool.v1";
+const POOL_SIGNED = [
+  ["typed.json", "PqzPoolPublicDeposit"],
+  ["auth.json", "PqzPoolRagequitAuth"],
+  ["typed.json", "PqzPoolAspRoot"],
+];
+
+function signedRows(set) {
+  const files = ["typed.json", "auth.json"];
+  const rows = Object.fromEntries(
+    files.map((f) => [f, JSON.parse(readFileSync(`${DIR}/${set}/${f}`, "utf8")).signed]),
+  );
+  const purposeTag = keccak_256(Buffer.from(PURPOSE_PQZ_POOL));
+  const poolSigned = POOL_SIGNED.map(([file, struct]) => {
+    const index = rows[file].findIndex((r) => r.struct === struct);
+    const r = rows[file][index];
+    return {
+      struct,
+      source: { file, index },
+      hashStruct: ctxOf(struct, r.value),
+      purpose: PURPOSE_PQZ_POOL,
+      purposeTag: hex(purposeTag),
+      signs: [0x0131, 0x0120].map((kind) => ({
+        form: "uaMessage",
+        kind,
+        message: hex(uaMessage(kind, purposeTag, fromHex(r.digest))),
+      })),
+    };
+  });
+  return dump({
+    generator: "clients/clientkeys/scripts/pqz-pool-vectors.mjs signed",
+    status: "UNAUDITED; no digest of typed.json or auth.json repeated: a row names its source",
+    inputs: Object.fromEntries(files.map((f) => [f, sha(`${DIR}/${set}/${f}`)])),
+    set,
+    poolSigned,
+  });
+}
+
 // ------------------------------------------------------------------ stage trees (pqz-pool L3 Task 10, PQP-0115)
 // <set>/trees.json, per matrix, under derive.json's first chain word and token: `association`, one row per
 // `poolAssocStep()` over the same deposits and completion log (completed out of order, one pending, two excluded): the
@@ -1611,6 +1658,14 @@ function check(deriveOnly) {
     const sw = stale(set, rt);
     bad.push(...sw);
     if (!sw.length && readFileSync(rt, "utf8") !== trees(set)) bad.push(`${set}/${TREES_FILE} differs`);
+    const gj = `${DIR}/${set}/${SIGNED_FILE}`;
+    if (!existsSync(gj)) {
+      bad.push(`missing ${set}/${SIGNED_FILE}`);
+      continue;
+    }
+    const sg = stale(set, gj);
+    bad.push(...sg);
+    if (!sg.length && readFileSync(gj, "utf8") !== signedRows(set)) bad.push(`${set}/${SIGNED_FILE} differs`);
   }
   if (deriveOnly) return bad;
   // the stage forms' one file, read by every pool build: checked whatever `--set` names
@@ -1660,6 +1715,11 @@ if (args[0] === "derive") {
     writeFileSync(`${DIR}/${set}/${TREES_FILE}`, trees(set));
     console.log(`wrote ${set}/${TREES_FILE}`);
   }
+} else if (args[0] === "signed") {
+  for (const set of sets().filter((s) => existsSync(`${DIR}/${s}/auth.json`))) {
+    writeFileSync(`${DIR}/${set}/${SIGNED_FILE}`, signedRows(set));
+    console.log(`wrote ${set}/${SIGNED_FILE}`);
+  }
 } else if (args[0] === "--check") {
   const deriveOnly = args[1] === "derive";
   const bad = check(deriveOnly);
@@ -1668,11 +1728,11 @@ if (args[0] === "derive") {
     process.exit(1);
   }
   console.log(
-    `pqz-pool-vectors --check: ${expected().join(", ")}: every hash row recomputed, derive.json${deriveOnly ? "" : ", typed.json, auth.json, seeds.json, requests.json, delivery.json, trees.json and viewkeys.json"} byte-identical`,
+    `pqz-pool-vectors --check: ${expected().join(", ")}: every hash row recomputed, derive.json${deriveOnly ? "" : ", typed.json, auth.json, seeds.json, requests.json, delivery.json, trees.json, typed-signer.json and viewkeys.json"} byte-identical`,
   );
 } else {
   console.error(
-    "usage: pqz-pool-vectors.mjs derive | typed | auth | seeds | forms | delivery | trees | --check [derive] [--set <set>] [--dir <dir>]",
+    "usage: pqz-pool-vectors.mjs derive | typed | auth | seeds | forms | delivery | trees | signed | --check [derive] [--set <set>] [--dir <dir>]",
   );
   process.exit(2);
 }

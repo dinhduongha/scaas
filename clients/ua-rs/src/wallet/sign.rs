@@ -161,13 +161,40 @@ fn request(kind: u16, ua_msg: [u8; 32], role: SigRole) -> SignRequest {
     }
 }
 
-/// The request of a key of `kind` over `uaMessage(kind, PURPOSE_ZETHER_POOL, digest)`, role `Authorization`: the pool's
-/// checked calls only (zether-pool L3 Task 16; custody, the deposits), never a caller's digest.
-#[cfg(feature = "zether")]
-pub(crate) fn pool_request(kind: u16, digest: &[u8; 32]) -> Result<SignRequest> {
+/// The two pool designs, each with the one purpose its checked calls sign under (pqz-pool L3 controller call 6).
+#[cfg(any(feature = "zether", feature = "pqz"))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PoolFamily {
+    #[cfg(feature = "zether")]
+    Zether,
+    #[cfg(feature = "pqz")]
+    Pqz,
+}
+
+#[cfg(any(feature = "zether", feature = "pqz"))]
+impl PoolFamily {
+    pub(crate) fn purpose(self) -> Result<[u8; 32]> {
+        match self {
+            #[cfg(feature = "zether")]
+            PoolFamily::Zether => Ok(purpose_tag("zether-pool")?),
+            #[cfg(feature = "pqz")]
+            PoolFamily::Pqz => Ok(crate::pqz_pool_purpose_tag()),
+        }
+    }
+}
+
+/// The request of a key of `kind` over `uaMessage(kind, purpose, digest)` under `family`'s pool purpose, role
+/// `Authorization`: the pool's checked calls only (zether-pool L3 Task 16, pqz-pool L3 Task 11; custody, the deposits),
+/// never a caller's digest.
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) fn pool_request(
+    family: PoolFamily,
+    kind: u16,
+    digest: &[u8; 32],
+) -> Result<SignRequest> {
     Ok(request(
         kind,
-        ua_message(kind, &purpose_tag("zether-pool")?, digest)?,
+        ua_message(kind, &family.purpose()?, digest)?,
         SigRole::Authorization,
     ))
 }

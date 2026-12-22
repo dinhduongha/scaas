@@ -316,7 +316,7 @@ fn hex_of(v: Option<&Value>) -> Result<Option<Vec<u8>>> {
     }
 }
 
-fn encode_atom(ty: &str, v: Option<&Value>) -> Result<[u8; 32]> {
+pub(crate) fn encode_atom(ty: &str, v: Option<&Value>) -> Result<[u8; 32]> {
     let mut w = [0u8; 32];
     match ty {
         "string" => match v {
@@ -909,6 +909,17 @@ const STRUCTS: &[(&str, &str)] = &[
     ("PqzPoolDigest", "uint256 w0,uint256 w1"),
     // PQP-0081: a PQZ pool entry's delivery, a member of `UAPqzPoolDepositHidden`
     ("PqzPoolDelivery", "uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo"),
+    // PQP-0109: the PQZ pool's three signed structs and the `ctx` structs its proofs bind ([`pqz_pool_typed_data`])
+    ("PqzPoolPublicDeposit", "bytes32 chainUid,address token,bytes32 depositor,uint64 denomination,uint8 passed,PqzPoolDigest precommitment,bytes16 salt,PqzPoolDelivery delivery,uint256 batch,uint256 nonce,uint64 validUntilBlock"),
+    ("PqzPoolRagequitAuth", "PqzPoolRagequit op,bytes32 proofHash"),
+    ("PqzPoolAspRoot", "bytes32 chainUid,address token,PqzPoolDigest root,uint256 batch,uint256 nonce,uint64 validUntilBlock"),
+    ("PqzPoolRagequit", "bytes32 chainUid,address token,bytes32 depositor,uint64 depositNo,uint32 leafIndex,PqzPoolDigest nullifier,uint8 payout,uint64 amount,uint64 keyVersion,bytes16 salt,bytes32 openingsHash,uint64 validUntilBlock"),
+    ("PqzPoolNoteIn", "bytes32 chainUid,address token,uint64 depositNo,PqzPoolDigest leaf,uint64 validUntilBlock"),
+    ("PqzPoolWithdraw", "bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest aspRoot,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,uint64 amount,address relayer,uint64 fee,bytes32 feeRecipient,PqzPoolDelivery delivery,PqzPoolDigest linkCommit,uint64 feeL,uint64 validUntilBlock"),
+    ("PqzPoolWithdrawHidden", "bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,uint64 recipientKeyVersion,address relayer,uint64 fee,bytes32 feeRecipient,bytes32 openingsHash,PqzPoolDelivery delivery,uint64 validUntilBlock"),
+    ("PqzPoolWithdrawStepA", "bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest aspRoot,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,PqzPoolDigest cw,bytes8 wMemo,address relayer,uint64 fee,bytes32 feeRecipient,uint64 feeB,PqzPoolDelivery delivery,PqzPoolDigest linkCommit,uint64 feeL,uint64 validUntilBlock"),
+    ("PqzPoolWithdrawStepB", "bytes32 chainUid,address token,PqzPoolDigest nullifier,uint64 recipientKeyVersion,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock"),
+    ("PqzPoolLinkOpen", "bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes32 linkHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock"),
     ("Env", "address registry,address smartKeyAccountImpl,bool hedera,address[] deps,bytes32[] params,address[] libs,bytes32[] libCodeHashes"),
     ("ChainEntries", "address relayFeeRouter,bytes32 relayFeeRouterCodeHash,bytes32 relayFeeExecutorCodeHash,address complianceRegistry,bytes32 complianceRegistryCodeHash,address smartKeyAccountFactory,bytes32 smartKeyAccountFactoryCodeHash,address zetherStatements,bytes32 zetherStatementsCodeHash"),
     // T21 L40: the DEX's liquidity order (`trade/LiquidityLib.sol`, CTR-DEX-0030, -0031; [`liquidity_order_typed_data`])
@@ -1389,6 +1400,71 @@ pub fn pqz_verdict_typed_data(
     let field = |f: &str, ty: &str| encode_atom(ty, td.message.get(f));
     if field("token", "address")? != encode_atom("address", Some(&to_hex(contract).into()))?
         || field("chainId", "uint256")? != encode_atom("uint256", Some(&chain_id.into()))?
+    {
+        return Err(Error::Argument);
+    }
+    Ok(td)
+}
+
+/// The structs of the PQZ pool with no row in the op table (PQP-0109; pqz-pool L3 Task 11): three signed by the pool's
+/// checked calls alone, and the seven whose `hashStruct` is a proof's `ctx`. `UAPqzPoolDepositHidden`, the relayed envelope,
+/// is an op.
+const PQZ_POOL_STRUCTS: [&str; 10] = [
+    "PqzPoolPublicDeposit",
+    "PqzPoolRagequitAuth",
+    "PqzPoolAspRoot",
+    "PqzPoolRagequit",
+    "PqzPoolNoteIn",
+    "PqzPoolWithdraw",
+    "PqzPoolWithdrawHidden",
+    "PqzPoolWithdrawStepA",
+    "PqzPoolWithdrawStepB",
+    "PqzPoolLinkOpen",
+];
+
+/// Whether `v` names every field of struct `ty` of `types`, a nested struct's too (none of them is an array's element).
+fn complete(types: &BTreeMap<String, Fields>, ty: &str, v: &Value) -> bool {
+    types.get(ty).is_none_or(|fields| {
+        fields.iter().all(|(n, t)| {
+            v.get(n)
+                .is_some_and(|x| !x.is_null() && complete(types, t, x))
+        })
+    })
+}
+
+/// The PQZ pool struct `primary` (PQP-0109, clientkeys `POOL_TYPES`) in the PQZ token's salted domain `("SCaaS PqzToken", "1",
+/// chain_id, contract, chain_uid)`, every field given by its name, a nested struct's too (one missing: `Argument`, never
+/// its zero). [`TypedData::struct_hash`] is the `ctx` of the proof an unsigned
+/// struct belongs to. `chainUid` and `token` (`PqzPoolRagequitAuth`: its `op`'s) repeat the domain (the token checks them
+/// equal): another value is `Argument`, as is another struct or a value its type refuses. A signature over a signed one is a
+/// checked call's (`facade::pqz_pool`); the generic routes refuse them all.
+pub fn pqz_pool_typed_data(
+    primary: &str,
+    contract: &[u8; 20],
+    chain_id: u64,
+    chain_uid: &[u8; 32],
+    message: &Value,
+) -> Result<TypedData> {
+    let (primary, own) = STRUCTS
+        .iter()
+        .find(|(n, _)| *n == primary && PQZ_POOL_STRUCTS.contains(n))
+        .ok_or(Error::Argument)?;
+    let d = Def {
+        primary,
+        own: own.to_string(),
+        domains: &[P],
+        default_name: Some(P),
+        envelope: false,
+        amount: None,
+    };
+    let td = typed_data_of(&d, None, contract, chain_id, chain_uid, message)?;
+    if !complete(&td.types, primary, message) {
+        return Err(Error::Argument);
+    }
+    let m = td.message.get("op").unwrap_or(&td.message);
+    if encode_atom("address", m.get("token"))?
+        != encode_atom("address", Some(&to_hex(contract).into()))?
+        || encode_atom("bytes32", m.get("chainUid"))? != *chain_uid
     {
         return Err(Error::Argument);
     }

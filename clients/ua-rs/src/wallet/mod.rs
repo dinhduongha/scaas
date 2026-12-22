@@ -137,13 +137,13 @@ pub use arweave::{vectors_sign_count, vectors_upload_key};
 #[cfg(all(feature = "app-core", feature = "fam-arweave"))]
 pub use arweave::{ArweaveFile, UPLOAD_INFO};
 #[cfg(feature = "pqz")]
-pub(crate) use eip712::u256_to_dec; // the PQZ facade's
+pub(crate) use eip712::{encode_atom, u256_to_dec}; // the PQZ facade's
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) use eip712::{from_hex, to_hex};
 #[cfg(feature = "wallet")]
 pub use eip712::{
-    liquidity_order_typed_data, pqz_verdict_typed_data, rescue_vault_typed_data, scaas_typed_data,
-    Erc7739Wallet, RescueVaultOp, TypedData,
+    liquidity_order_typed_data, pqz_pool_typed_data, pqz_verdict_typed_data,
+    rescue_vault_typed_data, scaas_typed_data, Erc7739Wallet, RescueVaultOp, TypedData,
 };
 #[cfg(feature = "zether")]
 pub(crate) use eip712::{
@@ -177,7 +177,7 @@ pub use pairing::{FrostSession, Musig2Session};
 pub use policy::{
     fee_due, scaas_bls_multi_message, scaas_purpose, sign_auditor_consent_native, sign_scaas,
     sign_scaas_bls_multi, sign_typed_by, AllowAnyTypedData, AllowRow, DecodedCall, Expect,
-    Invalidate, SubjectKey,
+    Invalidate, PqzPoolPayee, PqzPoolRagequitPayout, SubjectKey,
 };
 #[cfg(all(feature = "zether", feature = "vectors"))]
 pub use pool::vectors_deposit_hidden_row;
@@ -284,8 +284,12 @@ pub use webauthn::{webauthn_assertion, webauthn_challenge, WEBAUTHN_MAX_ASSERTIO
 pub use zeroize::ZeroizeOnDrop;
 
 use crate::UAError;
+#[cfg(feature = "pqz")]
+pub(crate) use policy::{confirmed, pool_digest};
 #[cfg(feature = "wallet")]
 use rand_core::{OsRng, RngCore};
+#[cfg(feature = "pqz")]
+pub(crate) use sign::PoolFamily;
 #[cfg(feature = "wallet")]
 use std::sync::Arc;
 #[cfg(feature = "pqz")]
@@ -294,6 +298,8 @@ pub(crate) use store::{copied, Lease};
 pub use store::{protect, MemoryProtection};
 #[cfg(feature = "wallet")]
 pub(crate) use store::{Handle, SecretStore};
+#[cfg(feature = "pqz")]
+pub(crate) use uasig::{msig_holds_pqz, msig_slot_sig_pool, ua_sig_pool};
 #[cfg(feature = "wallet")]
 use unicode_normalization::UnicodeNormalization;
 #[cfg(feature = "wallet")]
