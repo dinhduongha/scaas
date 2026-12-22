@@ -3,6 +3,7 @@
 # its records or its note states and is killed by the assertion that names it.
 _R = "clients/scaas-sdk/src/confidential/pool_read.rs"
 _RT = "--lib confidential::pool_read::tests"
+_S = "clients/scaas-sdk/src/confidential/pool_store.rs"
 _N = "clients/scaas-sdk/src/confidential/pool_notes.rs"
 _NT = "--lib confidential::pool_notes::tests"
 TASKS["7"] = [
@@ -27,7 +28,7 @@ TASKS["7"] = [
     ),
     (
         "scan-checkpoint-ignored",
-        [(_N, "newest.as_slice()", "&[]")],
+        [(_N, "&ua, mark.as_ref()).await?", "&ua, None).await?")],
         sdk_test(f"{_NT}::scan_recovers_the_fixture_notes", POOL),
         "a delivery's code read again",
     ),
@@ -78,5 +79,154 @@ TASKS["7"] = [
         [(_N, "account: key.is_some(),", "account: true,")],
         sdk_test(f"{_NT}::account_named_later_reads_from_zero", POOL),
         "the account's amounts missed",
+    ),
+    # ZAP-0078's Change of 2026-12-22 (the store keeps one checkpoint a tier, so `discarded-checkpoint-resumes-from-an-
+    # earlier-one` has nothing to resume from; `scan-discarded-keeps-its-cursor` breaks the same property)
+    (
+        # lines behind their checkpoint used
+        "scan-skips-the-lines-digest",
+        [(_N, 'kept.filter(|_| st.digest().is_ok_and(|d| d == c.lines_digest))', 'kept')],
+        sdk_test(f"{_NT}::scan_rereads_when_a_line_record_is_behind_its_checkpoint", POOL),
+        'each note its state',
+    ),
+    (
+        # a line returned as it was compared again, and so taken for live
+        "scan-rematches-an-unchanged-nullifier",
+        [(_N, 'now.filter(|n| n != nf)', 'now')],
+        sdk_test(f"{_NT}::scan_ends_on_a_line_returned_waiting", POOL),
+        'assertion failed: !stuck.is_empty()',
+    ),
+    (
+        # the nullifier a match gains is not compared
+        "scan-first-match-only",
+        [(_N, 'self.watch(root, now, ordinal + 1);', 'let _ = now;')],
+        sdk_test(f"{_NT}::scan_follows_lines_across_scans", POOL),
+        'assertion `left == right` failed',
+    ),
+    (
+        # a waiting line's floor ignored
+        "scan-matches-a-gained-nullifier-from-the-checkpoint",
+        [(_N, 'l.at.unwrap_or(c.spend)', 'c.spend')],
+        sdk_test(f"{_NT}::gains_below_the_checkpoint_matched_from_kept_pages", POOL),
+        'unspent false',
+    ),
+    (
+        # the older deliveries of a version listed since compared from the checkpoint
+        "scan-later-version-from-the-checkpoint",
+        [(_N, 'st.found(got.lines, got.kept, 0, &p)?;', 'st.found(got.lines, got.kept, passed, &p)?;')],
+        sdk_test(f"{_NT}::gains_below_the_checkpoint_matched_from_kept_pages", POOL),
+        'its deliveries found, spent',
+    ),
+    (
+        # a version listed since not tried on the older deliveries
+        "scan-later-version-not-tried",
+        [(_N, 'm.cursor.delivery = 0;', 'm.cursor.delivery += 0;')],
+        sdk_test(f"{_NT}::gains_below_the_checkpoint_matched_from_kept_pages", POOL),
+        'its deliveries found, spent',
+    ),
+    (
+        # each spend's ordinal not kept
+        "scan-spend-ordinal-lost",
+        [(_N, '"ordinal", json!(ordinal)', '"ordinal", json!(0)')],
+        sdk_test(f"{_NT}::scan_follows_lines_across_scans", POOL),
+        'assertion `left == right` failed',
+    ),
+    (
+        # a reread drops what it cannot write again
+        "mismatch-drops-every-entry",
+        [(_N, '                    n => is_head(n),\n', '                    _ => true,\n')],
+        sdk_test(f"{_NT}::digest_mismatch_keeps_imported_and_outgoing_entries", POOL),
+        'kept',
+    ),
+    (
+        # the spend pages not kept
+        "scan-keeps-no-spend-pages",
+        [(_N, 'kept.extend(&p.leaves, &spends,', 'kept.extend(&p.leaves, &spends[..0],')],
+        sdk_test(f"{_NT}::scan_follows_lines_across_scans", POOL),
+        'a leaf read again',
+    ),
+    (
+        # the spend pages read from 0 for a waiting line
+        "scan-rereads-spends-for-a-waiting-line",
+        [(_N, 'Some((c, _, _)) => {\n            let mut m = c.mark()?;', 'Some((c, held, _)) => {\n            let mut m = c.mark()?;\n            if held.lines.values().any(|l| l.at.is_some()) {\n                m.cursor.spend = 0;\n            }')],
+        sdk_test(f"{_NT}::scan_requests_are_a_function_of_public_inputs", POOL),
+        'assertion `left == right` failed',
+    ),
+    (
+        # the spend pages read from the last ordinal a line holds
+        "scan-reads-spends-from-a-kept-ordinal",
+        [(_N, 'Some((c, _, _)) => {\n            let mut m = c.mark()?;', 'Some((c, held, _)) => {\n            let mut m = c.mark()?;\n            let last = |l: &Line| fld(&l.line, "spends").as_array()?.last()?.get("ordinal")?.as_u64();\n            m.cursor.spend = held.lines.values().filter_map(last).max().unwrap_or(m.cursor.spend);')],
+        sdk_test(f"{_NT}::scan_requests_are_a_function_of_public_inputs", POOL),
+        'assertion `left == right` failed',
+    ),
+    (
+        # kept pages short of the checkpoint used
+        "scan-uses-kept-pages-past-a-differing-count",
+        [(_S, 'if all.len() as u64 != count * width as u64 {', 'if false {')],
+        sdk_test(f"{_NT}::kept_pages_short_of_the_checkpoint_reread_from_zero", POOL),
+        '0 1',
+    ),
+    (
+        # a delivery record short of its count passed over
+        "short-read-commits-a-waiting-line",
+        [(_R, '            if ptr.is_zero() {\n                return Err(short());\n            }', '            if ptr.is_zero() {\n                continue;\n            }')],
+        sdk_test(f"{_NT}::short_delivery_pages_commit_nothing_for_every_reader", POOL),
+        'deliveries[U].leafIndex',
+    ),
+    (
+        # an entry not yet visible taken for compared
+        "scan-drops-an-entry-above-the-leaf-count",
+        [(_N, '.filter(|(_, l)| l.entry.is_some_and(|(at, _)| at < p.next_index))', '.filter(|(_, l)| l.entry.is_some())')],
+        sdk_test(f"{_NT}::entry_above_a_lagging_reads_leaf_count_is_kept", POOL),
+        'shown waiting',
+    ),
+    (
+        # a final block below the checkpoint's not refused
+        "behind-read-discards-the-checkpoint",
+        [(_R, 'if at.number < m.number {', 'if false {')],
+        sdk_test(f"{_NT}::read_behind_the_checkpoint_changes_nothing", POOL),
+        'a read behind',
+    ),
+    (
+        # a discarded checkpoint read on from its position
+        "scan-discarded-keeps-its-cursor",
+        [(_R, 'from = if resumed { &m.cursor } else { &zero };', 'from = &m.cursor;')],
+        sdk_test(f"{_NT}::discarded_checkpoint_rereads_from_zero_with_or_without_lines", POOL),
+        'called `Result::unwrap()` on an `Err` value',
+    ),
+    (
+        # an imported entry proven stale dropped
+        "stale-deletes-an-imported-entry",
+        [(_N, 'if matches!(n, Name::Entry { mark, .. } if *mark == POOL_MARK_REOPENABLE) {', 'if true {')],
+        sdk_test(f"{_NT}::unused_mark_cleared_only_by_a_reread_from_zero", POOL),
+        'marked',
+    ),
+    (
+        # an entry marked unused handed to a scan from a checkpoint
+        "marked-entry-handed-to-a-run",
+        [(_N, '(marked && start.is_some())', '(marked && false)')],
+        sdk_test(f"{_NT}::unused_mark_cleared_only_by_a_reread_from_zero", POOL),
+        'a marked entry handed to a run',
+    ),
+    (
+        # a reread that finds the leaf again leaves the mark
+        "unused-mark-never-cleared",
+        [(_N, '            if let Some(u) = unused(n).filter(|u| stored.contains(u)) {\n                st.remove(u);\n            }', '            let _ = unused(n);')],
+        sdk_test(f"{_NT}::unused_mark_cleared_only_by_a_reread_from_zero", POOL),
+        'the mark gone',
+    ),
+    (
+        # a head past the checkpoint not compared with its leaf
+        "scan-head-not-rechecked",
+        [(_N, 'if let Some(n) = l.entry_name(*root).filter(is_head) {', 'if let Some(n) = l.entry_name(*root).filter(|_| false) {')],
+        sdk_test(f"{_NT}::head_contradicted_by_the_read_rereads_from_zero", POOL),
+        'replaced: reread',
+    ),
+    (
+        # the last delivery below the checkpoint not remembered
+        "scan-last-delivery-forgotten",
+        [(_N, '.map(|(at, _)| *at).or(last)', '.map(|(at, _)| *at).filter(|_| false)')],
+        sdk_test(f"{_NT}::lines_of_unknown_value_followed_across_scans", POOL),
+        'assertion `left == right` failed',
     ),
 ]

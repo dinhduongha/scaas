@@ -16,6 +16,9 @@
 //! - **What a call takes.** Only the entries at the positions or line roots it names, at most the facade's count per
 //!   command ([`POOL_KEPT_MAX`]); the rest are named back for a further call over the same pages. No count limit, no
 //!   eviction: nothing is removed to make room.
+//! - **The kept pages** (ZAP-0078's Change of 2026-12-22, owner 2026-12-22: always kept): the leaf words and the spend
+//!   records below the checkpoint, public words, the same for every reader, as items each named by its range and its
+//!   content's keccak256, written in the checkpoint's commit and dropped with it.
 //!
 //! UNAUDITED.
 // the pool's calls (Tasks 6 to 28) keep their records here; until they land only the store's tests (Task 5) do
@@ -68,6 +71,16 @@ pub(crate) enum Name {
     /// a record of `ua-rs`'s type `kind` (ZAP-0074: 1 a deposit's public data … 7 a `check` confirmation), under a key of
     /// its caller (ASCII letters, digits, `-`)
     Record { kind: u8, key: String },
+    /// the SDK's mark beside an imported or outgoing entry whose position holds another leaf: unused, never deleted
+    /// (ZAP-0078 "Proven stale")
+    Unused { root: u64, position: u64, mark: u8 },
+    /// kept pages (`spends`: the spend records, else the leaves) of the positions `from..to`, by their content's hash
+    Pages {
+        spends: bool,
+        from: u64,
+        to: u64,
+        hash: String,
+    },
 }
 
 impl Name {
@@ -80,6 +93,20 @@ impl Name {
                 position,
                 mark,
             } => Ok(format!("e.{root}.{position}.{mark}")),
+            Name::Unused {
+                root,
+                position,
+                mark,
+            } => Ok(format!("u.{root}.{position}.{mark}")),
+            Name::Pages {
+                spends,
+                from,
+                to,
+                hash,
+            } if ok(hash) => Ok(format!(
+                "{}.{from}.{to}.{hash}",
+                if *spends { "s" } else { "l" }
+            )),
             Name::Outgoing(h) if ok(h) => Ok(format!("o.{h}")),
             Name::Record { kind, key } if ok(key) => Ok(format!("r.{kind}.{key}")),
             _ => Err(SdkError::Argument),
@@ -93,6 +120,17 @@ impl Name {
                 root: r.parse().ok()?,
                 position: q.parse().ok()?,
                 mark: m.parse().ok()?,
+            }),
+            ("u", Some(r), Some(q), Some(m)) => Some(Name::Unused {
+                root: r.parse().ok()?,
+                position: q.parse().ok()?,
+                mark: m.parse().ok()?,
+            }),
+            (k @ ("l" | "s"), Some(f), Some(t), Some(h)) => Some(Name::Pages {
+                spends: k == "s",
+                from: f.parse().ok()?,
+                to: t.parse().ok()?,
+                hash: h.into(),
             }),
             ("o", Some(h), None, None) => Some(Name::Outgoing(h.into())),
             ("r", Some(k), Some(key), None) => Some(Name::Record {
@@ -129,15 +167,11 @@ struct Item {
 struct Index {
     rev: u64,
     names: BTreeSet<String>,
-    /// each handle tier's checkpoints, oldest first (ZAP-0056), published with the names they cover
+    /// each handle tier's checkpoint (ZAP-0056: one; a discarded one rereads from position 0), published with the names
+    /// it covers
     #[serde(default)]
-    ckpts: BTreeMap<String, Vec<Checkpoint>>,
+    ckpts: BTreeMap<String, Checkpoint>,
 }
-
-/// How many checkpoints of a tier are kept to resume from after a reorganisation (ZAP-0056: "the reader resumes from
-/// its last canonical one").
-// ponytail: 16 kept; a reorganisation deeper than 16 scans starts from 0, which is a full rescan, not a loss
-pub(crate) const CKPT_KEPT: usize = 16;
 
 /// A final checkpoint (ZAP-0056 "Checkpoints"; ARCH-POS-0031 "Delivery coverage"): the final block it was read at
 /// (number and hash), the reader's cursor after it with its `assocEpoch`, and per verified payment KEM key the
@@ -164,6 +198,22 @@ pub(crate) struct Checkpoint {
     pub coverage: BTreeMap<String, u64>,
     /// `family:version:kemPkHash` -> the digest of the records of that prefix as tried (ARCH-POS-0031)
     pub evidence: BTreeMap<String, String>,
+    /// the leaf index of the last delivery record below the checkpoint: it closes the records around a change of the next
+    /// pages from below (a leaf with no record of its own)
+    pub last_delivery: Option<u64>,
+    /// [`lines_digest`] of the scope's live and waiting lines at the commit
+    pub lines_digest: String,
+}
+
+/// ZAP-0078's `linesDigest` over the live and waiting lines in ascending root position, each its record's and its entry's
+/// stored text: keccak256 of `u64be(n)` and, for each, keccak256 of the one and of the other.
+pub(crate) fn lines_digest<'a>(lines: impl ExactSizeIterator<Item = (&'a str, &'a str)>) -> String {
+    let mut b = (lines.len() as u64).to_be_bytes().to_vec();
+    for (record, entry) in lines {
+        b.extend_from_slice(&scaas_ua::keccak256(record.as_bytes()));
+        b.extend_from_slice(&scaas_ua::keccak256(entry.as_bytes()));
+    }
+    crate::text::hex(&scaas_ua::keccak256(&b))
 }
 
 fn frontier_text(f: &[W; DEPTH]) -> Vec<String> {
@@ -205,6 +255,8 @@ impl Checkpoint {
             account: false,
             coverage,
             evidence,
+            last_delivery: None,
+            lines_digest: lines_digest(std::iter::empty()),
         }
     }
 
@@ -245,7 +297,11 @@ fn hidden(sdk: &Sdk, seed: &str) -> bool {
         .contains_key(seed)
 }
 
-fn session<T>(sdk: &Sdk, seed: &str, f: impl FnOnce(&mut BTreeMap<String, String>) -> T) -> T {
+pub(crate) fn session<T>(
+    sdk: &Sdk,
+    seed: &str,
+    f: impl FnOnce(&mut BTreeMap<String, String>) -> T,
+) -> T {
     let mut s = sdk
         .pool_session
         .lock()
@@ -414,14 +470,14 @@ pub(crate) async fn names(sdk: &Sdk, seed: &str, scope: &Scope) -> Result<Vec<Na
         .collect()
 }
 
-/// The scope's stored state for tier `tier`: its checkpoints (oldest first) and the revision they were read at, which a
-/// [`commit`] names as its base.
-pub(crate) async fn checkpoints(
+/// The scope's stored state for tier `tier`: its checkpoint and the revision it was read at, which a [`commit`] names as
+/// its base.
+pub(crate) async fn checkpoint(
     sdk: &Sdk,
     seed: &str,
     scope: &Scope,
     tier: &str,
-) -> Result<(Vec<Checkpoint>, Option<u64>), SdkError> {
+) -> Result<(Option<Checkpoint>, Option<u64>), SdkError> {
     let hid = hidden(sdk, seed);
     if !hid {
         // the anchor rule before the stored revision is read (a write that failed after publishing it)
@@ -439,17 +495,16 @@ pub(crate) async fn checkpoints(
         read::<Index>(sdk, &index_name(scope)).await?
     };
     Ok(match ix {
-        None => (vec![], None),
-        Some((mut ix, rev)) => (ix.ckpts.remove(tier).unwrap_or_default(), Some(rev)),
+        None => (None, None),
+        Some((mut ix, rev)) => (ix.ckpts.remove(tier), Some(rev)),
     })
 }
 
-/// One scan's result for tier `tier` of `scope`: the entries `staged` (new or replaced) and `removed` (stale, or read
-/// past a checkpoint a reorganisation discarded), the first `keep` stored checkpoints kept and `next` after them.
+/// One scan's result for tier `tier` of `scope`: the items `staged` (new or replaced) and `removed`, and the checkpoint
+/// `next` in place of the stored one.
 pub(crate) struct Commit<'a> {
     pub tier: &'a str,
     pub base: Option<u64>,
-    pub keep: usize,
     pub staged: &'a [(Name, String)],
     pub removed: &'a [Name],
     pub next: Checkpoint,
@@ -458,7 +513,7 @@ pub(crate) struct Commit<'a> {
 /// Publishes `c` (ARCH-POS-0031 "Storage failure"): every staged item written first; then the names, the checkpoint
 /// and its coverage together, by revision against `c.base` (another revision: `StoreConflict`, nothing published);
 /// then the removed items deleted. A failed write is returned by name: before publication the previous revision stays
-/// in force; after it the new one may stand, and the caller reads [`checkpoints`] again before any retry. A hidden
+/// in force; after it the new one may stand, and the caller reads [`checkpoint`] again before any retry. A hidden
 /// set keeps the same order in its session.
 pub(crate) async fn commit(
     sdk: &Sdk,
@@ -483,11 +538,7 @@ pub(crate) async fn commit(
         for (_, t) in &removed {
             ix.names.remove(t);
         }
-        let h = ix.ckpts.entry(c.tier.to_owned()).or_default();
-        h.truncate(c.keep);
-        h.push(c.next.clone());
-        let over = h.len().saturating_sub(CKPT_KEPT);
-        h.drain(..over);
+        ix.ckpts.insert(c.tier.to_owned(), c.next.clone());
         ix.rev = ix.rev.saturating_add(1);
     };
     if hidden(sdk, seed) {
@@ -537,6 +588,119 @@ pub(crate) async fn commit(
         sdk.store.delete(k.clone()).await.map_err(io)?;
     }
     Ok(())
+}
+
+/// The most positions of one item of kept pages.
+const SEGMENT: usize = 4_096;
+
+/// The kept pages below a checkpoint: each leaf word, and each spend record's `nf`, record word and `withdrawMemos[nf]`.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct Kept {
+    pub leaves: Vec<W>,
+    pub spends: Vec<[W; 3]>,
+}
+
+fn pages_item(spends: bool, from: u64, words: &[W], width: usize) -> (Name, String) {
+    use base64::Engine;
+    let b = words.concat();
+    let hash = crate::text::hex(&scaas_ua::keccak256(&b));
+    (
+        Name::Pages {
+            spends,
+            from,
+            to: from + (words.len() / width) as u64,
+            hash: hash.trim_start_matches("0x").to_owned(),
+        },
+        base64::engine::general_purpose::STANDARD_NO_PAD.encode(b),
+    )
+}
+
+/// The kept pages among `names`, whole: `None` when the items are missing, changed, or do not hold exactly the leaves
+/// `0..next` and the spend records `0..spend` (ZAP-0078: a store fault, taken as a digest mismatch).
+// ponytail: read whole at every scan (0.13 MB per 1,000 spends); per item when a pool passes ~10^6 records
+pub(crate) async fn kept_pages(
+    sdk: &Sdk,
+    seed: &str,
+    scope: &Scope,
+    names: &[Name],
+    next: u64,
+    spend: u64,
+) -> Result<Option<Kept>, SdkError> {
+    use base64::Engine;
+    let mut out = [vec![], vec![]];
+    for (words, spends, count, width) in [(0, false, next, 1), (1, true, spend, 3)] {
+        let mut items: Vec<(u64, &Name)> = names
+            .iter()
+            .filter_map(|n| match n {
+                Name::Pages {
+                    spends: s, from, ..
+                } if *s == spends => Some((*from, n)),
+                _ => None,
+            })
+            .collect();
+        items.sort_by_key(|(f, _)| *f);
+        let Some(all) = out.get_mut(words) else {
+            return Err(SdkError::Internal);
+        };
+        for (from, n) in items {
+            let Some(text) = get(sdk, seed, scope, n).await? else {
+                return Ok(None);
+            };
+            let Ok(b) = base64::engine::general_purpose::STANDARD_NO_PAD.decode(&text) else {
+                return Ok(None);
+            };
+            let ws: Vec<W> = b.chunks(32).filter_map(|c| W::try_from(c).ok()).collect();
+            if from != (all.len() / width) as u64 || pages_item(spends, from, &ws, width).0 != *n {
+                return Ok(None);
+            }
+            all.extend(ws);
+        }
+        if all.len() as u64 != count * width as u64 {
+            return Ok(None);
+        }
+    }
+    let [leaves, spends] = out;
+    Ok(Some(Kept {
+        leaves,
+        spends: spends.as_chunks::<3>().0.to_vec(),
+    }))
+}
+
+impl Kept {
+    /// The items that keep `leaves` and `spends` after these: the short last item of each list written again longer under
+    /// a new name, and the names it replaces.
+    pub(crate) fn extend(
+        &mut self,
+        leaves: &[W],
+        spends: &[[W; 3]],
+        names: &[Name],
+    ) -> (Vec<(Name, String)>, Vec<Name>) {
+        let (l0, s0) = (self.leaves.len(), self.spends.len());
+        self.leaves.extend_from_slice(leaves);
+        self.spends.extend_from_slice(spends);
+        let (mut staged, mut removed) = (vec![], vec![]);
+        for (spends, was, now) in [
+            (false, l0, self.leaves.len()),
+            (true, s0, self.spends.len()),
+        ] {
+            if was == now {
+                continue;
+            }
+            let from = was - was % SEGMENT;
+            removed.extend(names.iter().filter(|n| matches!(n, Name::Pages { spends: s, from: f, .. } if *s == spends && *f == from as u64)).cloned());
+            for at in (from..now).step_by(SEGMENT) {
+                let end = now.min(at + SEGMENT);
+                staged.push(if spends {
+                    let ws = self.spends.get(at..end).unwrap_or_default().concat();
+                    pages_item(true, at as u64, &ws, 3)
+                } else {
+                    let ws = self.leaves.get(at..end).unwrap_or_default();
+                    pages_item(false, at as u64, ws, 1)
+                });
+            }
+        }
+        (staged, removed)
+    }
 }
 
 /// An entry's place in a selection's order: `(position, root, mark)`.
@@ -605,4 +769,4 @@ mod tests;
 
 #[cfg(test)]
 #[path = "pool_ckpt_tests.rs"]
-mod ckpt_tests;
+pub(crate) mod ckpt_tests;

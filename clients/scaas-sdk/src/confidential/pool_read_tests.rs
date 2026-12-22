@@ -421,6 +421,11 @@ fn only_words_and_code(c: &Fake) {
     }
 }
 
+/// A read no endpoint answered, the last one's failure of `kind`.
+pub(crate) fn failed_read(e: &SdkError, kind: scaas_rpc::FailureKind) -> bool {
+    matches!(e, SdkError::Rpc(scaas_rpc::RpcError::EndpointAllFailed { last: Some(l), .. }) if l.kind == kind)
+}
+
 pub(crate) fn is_node_fault(e: &SdkError) -> bool {
     matches!(
         e,
@@ -533,7 +538,7 @@ async fn pool_reads_are_whole_pages_of_hidden_records() {
             let (s, c, token) = one(h, "final", None).await;
             let p = match who {
                 None => final_pages(&s, "local", &token, &Cursor::default()).await,
-                Some(u) => final_scan(&s, "local", &token, &u, &[]).await,
+                Some(u) => final_scan(&s, "local", &token, &u, None).await,
             }
             .unwrap();
             only_words_and_code(&c);

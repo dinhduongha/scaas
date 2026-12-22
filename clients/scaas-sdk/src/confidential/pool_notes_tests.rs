@@ -11,9 +11,14 @@
 use super::*;
 use crate::confidential::pool_read::tests::fake_chain::Fake;
 use crate::confidential::pool_read::tests::{
-    forget, history, keyed, log, one, set_words, token_slots, FINAL, HEAD,
+    failed_read, forget, get as get_word, history, keyed, log, one, put as put_word, set_words,
+    token_slots, FINAL,
 };
+use crate::confidential::pool_scan::ADVANCES;
+use crate::confidential::pool_store::ckpt_tests::{advance, reorganise};
+use crate::confidential::pool_store::session;
 use crate::vault::{ImportWords, Unlock};
+use scaas_rpc::FailureKind;
 use scaas_ua::wallet::SecretBytes;
 use std::sync::Arc;
 use zeroize::Zeroizing;
@@ -151,40 +156,867 @@ async fn scan_recovers_the_fixture_notes() {
     );
 }
 
-/// ZAP-0056 "Checkpoints", ZAP-0053 (2): a scan of the pages at one final block, then one from its checkpoint after
-/// the pool moved on (spends of the notes it held), answers what a fresh wallet's single scan of the later pages
-/// answers: every line followed across the two scans to the same end.
-#[tokio::test(flavor = "multi_thread")]
-#[ignore = "blocked: L3's poolRecover starts or advances a line only from leaf words inside the run's one page, and \
-            the continuation input the L4 plan names (the previous run's requested leaf words) does not exist in L3; \
-            red: the line at root 0 stays live at 0 after its spend"]
-async fn scan_follows_lines_across_scans() {
-    let h = history("import_lines");
-    let (s, c, token) = one(h, "unspent", None).await;
-    let set = bip39_set(&s).await;
-    let (ua, _) = expected(h, "unspent");
-    let r = req(&set, &ua, &token);
-    let first = scan(&s, &r, &[1]).await.unwrap();
-    assert!(
-        first
-            .notes
-            .iter()
-            .all(|n| n.state == ZetherAnonNoteState::Spendable),
-        "{first:?}"
-    );
-    set_words(&c, h, "full");
-    {
-        let mut cc = c.lock().unwrap();
-        cc.finalized = FINAL + 4;
-        cc.head = HEAD + 4;
+/// A wallet of `bip39_test` over the fake holding page set `at` of history `h`.
+struct W1 {
+    s: Arc<Sdk>,
+    c: Fake,
+    set: String,
+    r: ZetherAnonScanRequest,
+    h: &'static Value,
+}
+
+impl W1 {
+    async fn over(name: &str, at: &str) -> W1 {
+        let h = history(name);
+        let (s, c, token) = one(h, at, None).await;
+        let set = bip39_set(&s).await;
+        let (ua, _) = expected(history("lineage_bundle"), "final");
+        let r = req(&set, &ua, &token);
+        W1 { s, c, set, r, h }
     }
-    let later = scan(&s, &r, &[1]).await.unwrap();
-    // a fresh wallet over the later pages alone
-    let (s2, _c2, _) = one(h, "full", None).await;
-    let set2 = bip39_set(&s2).await;
-    let fresh = scan(&s2, &req(&set2, &ua, &token), &[1]).await.unwrap();
-    assert_eq!(later.notes, fresh.notes);
-    assert_ne!(later.notes, first.notes, "the pool moved on");
+    /// The same for `pq_kat` on its main set, with its Zether account `account`.
+    async fn pq_kat(name: &str, at: &str, account: Option<u32>) -> W1 {
+        let h = history(name);
+        let (s, c, token) = one(h, at, None).await;
+        let keys = crate::confidential::pool::rows_tests::load("ua/keys.json");
+        let all = keys["mnemonics"].as_array().unwrap();
+        let m = all.iter().find(|m| m["id"] == "pq_kat").unwrap();
+        let import = ImportWords {
+            label: "main".into(),
+            words: sec(m["words"].as_str().unwrap()),
+            vault_passphrase: sec("river-otter-7 ünï"),
+        };
+        let set = s.vault().import_words(import).await.unwrap().id;
+        let k = crate::confidential::pool::open_set(&s, &set)
+            .unwrap()
+            .wallet
+            .zether_key(crate::confidential::COIN_EVM, 0, USE_CONF)
+            .unwrap();
+        let mut r = req(&set, &crate::text::hex(&k.ua()), &token);
+        r.account = account;
+        if account.is_some() {
+            (r.table_bits, r.bound_bits) = (Some(18), Some(20));
+        }
+        W1 { s, c, set, r, h }
+    }
+    async fn scan(&self) -> ZetherAnonNotes {
+        scan(&self.s, &self.r, &[1]).await.unwrap()
+    }
+    /// the pool moved on by two blocks, now holding page set `at`
+    fn moves_to(&self, at: &str) {
+        set_words(&self.c, self.h, at);
+        let past = self.c.lock().unwrap().finalized - FINAL;
+        advance(&self.c, past + 2);
+    }
+    fn scope(&self) -> Scope {
+        scope_of(&self.s, &self.r).unwrap().0
+    }
+    fn spend(&self) -> scaas_ua::wallet::ZetherPoolSpend {
+        let (scope, ua, token) = scope_of(&self.s, &self.r).unwrap();
+        let Scope::Pool { chain_uid, .. } = scope else {
+            unreachable!()
+        };
+        spend(&self.s, &self.set, ua, chain_uid, token).unwrap().1
+    }
+    /// the store's items, by name
+    fn items(&self) -> std::collections::BTreeMap<String, String> {
+        session(&self.s, &self.set, |m| m.clone())
+    }
+    fn put_back(&self, items: std::collections::BTreeMap<String, String>) {
+        session(&self.s, &self.set, |m| *m = items)
+    }
+    async fn ckpt(&self) -> (Checkpoint, Option<u64>) {
+        let (c, b) = checkpoint(&self.s, &self.set, &self.scope(), SPEND)
+            .await
+            .unwrap();
+        (c.unwrap(), b)
+    }
+    async fn state(&self) -> State {
+        let all = self.names().await;
+        State::load(&self.s, &self.set, &self.scope(), &self.spend(), &all)
+            .await
+            .unwrap()
+            .unwrap()
+    }
+    async fn names(&self) -> BTreeSet<Name> {
+        names(&self.s, &self.set, &self.scope())
+            .await
+            .unwrap()
+            .into_iter()
+            .collect()
+    }
+    /// `st`'s lines and items in place of the stored ones, with the digest a commit of them writes
+    async fn commit(&self, st: State) {
+        let (c, base) = self.ckpt().await;
+        let sealed: Vec<(Name, String)> = st
+            .lines
+            .iter()
+            .map(|(root, l)| (line_name(*root), seal(&self.spend(), l).unwrap()))
+            .collect();
+        let mut st = st;
+        for (n, t) in sealed {
+            st.write(n, t);
+        }
+        let staged: Vec<(Name, String)> = st
+            .written
+            .iter()
+            .map(|n| (n.clone(), st.texts[n].clone()))
+            .collect();
+        let removed: Vec<Name> = st.gone.iter().cloned().collect();
+        let next = Checkpoint {
+            lines_digest: st.digest().unwrap(),
+            ..c
+        };
+        commit(
+            &self.s,
+            &self.set,
+            &self.scope(),
+            Commit {
+                tier: SPEND,
+                base,
+                staged: &staged,
+                removed: &removed,
+                next,
+            },
+        )
+        .await
+        .unwrap();
+    }
+    /// every line and entry dropped, the checkpoint and the kept pages left: a reader of the same UA that holds nothing
+    async fn holds_nothing(&self) {
+        let mut st = self.state().await;
+        for root in st.lines.keys().copied().collect::<Vec<_>>() {
+            st.end_line(root);
+        }
+        for n in self.names().await {
+            if matches!(n, Name::Entry { .. }) {
+                st.remove(n);
+            }
+        }
+        self.commit(st).await;
+    }
+    /// what a scan sends, in order
+    async fn trace(&self, versions: &[u64]) -> Vec<Value> {
+        forget(&self.c);
+        scan(&self.s, &self.r, versions).await.unwrap();
+        log(&self.c)
+            .iter()
+            .map(|x| json!([x["method"], x["params"]]))
+            .collect()
+    }
+    /// whether the last scan read `label` at position `i`
+    fn read(&self, label: &str, i: u64) -> bool {
+        let slot = keyed(label, &crate::confidential::words::be(i));
+        token_slots(&self.c, &self.r.token.to_ascii_lowercase())
+            .0
+            .contains(&crate::text::hex(&slot))
+    }
+}
+
+async fn fresh(name: &str, at: &str) -> Vec<ZetherAnonNote> {
+    W1::over(name, at).await.scan().await.notes
+}
+
+fn waiting(n: &ZetherAnonNotes) -> Vec<u64> {
+    n.notes
+        .iter()
+        .filter(|x| x.state == ZetherAnonNoteState::Waiting)
+        .map(|x| x.root)
+        .collect()
+}
+
+/// ZAP-0056 "Checkpoints", ZAP-0053 (2), ZAP-0078's Change of 2026-12-22: scans from the checkpoint as the pool moves on
+/// answer what a fresh wallet's single scan of the last pages answers, under `LINEAGE` and `CREATOR` (the deliveries
+/// around a change among the evidence): a line spent several times between two scans followed through each spend, no leaf
+/// and no delivery's code below the checkpoint read again.
+#[tokio::test(flavor = "multi_thread")]
+async fn scan_follows_lines_across_scans() {
+    for (name, sets) in [
+        ("import_lines", &["unspent", "full"][..]),
+        (
+            "import_lines",
+            &["unspent", "importedAbsent", "lastAbsent", "full"][..],
+        ),
+        ("creator_lines", &["run1", "run2", "full"][..]),
+        ("creator_lines", &["run1", "full"][..]),
+    ] {
+        let w = W1::over(name, sets[0]).await;
+        let first = w.scan().await;
+        let mut later = first.clone();
+        for at in &sets[1..] {
+            w.moves_to(at);
+            let (c, _) = w.ckpt().await;
+            forget(&w.c);
+            later = w.scan().await;
+            assert!(
+                !w.read("leaves[U]", c.next - 1),
+                "{name}: a leaf read again"
+            );
+            assert!(w.read("leaves[U]", c.next), "{name}: the control");
+            assert!(!w.read("deliveries[U].leafIndex", 0), "{name}");
+            assert_eq!(later.notes, fresh(name, at).await, "{name} at {at}");
+            assert_eq!(notes(&w.s, &w.r).await.unwrap(), later);
+        }
+        assert_ne!(later.notes, first.notes, "{name}: the pool moved on");
+        let st = w.state().await;
+        let twice = st
+            .lines
+            .values()
+            .filter(|l| fld(&l.line, "spends").as_array().unwrap().len() > 1);
+        assert!(twice.count() > 0, "{name}: a line spent twice");
+        // each spend with its ordinal in the spend pages
+        for l in st.lines.values() {
+            for s in fld(&l.line, "spends").as_array().unwrap() {
+                let i = s["ordinal"].as_u64().unwrap();
+                let slot = keyed("spends[U]", &crate::confidential::words::be(i));
+                let nf = get_word(&w.c, &w.r.token, &slot);
+                assert_eq!(s["nf"], crate::text::hex(&nf));
+            }
+        }
+    }
+}
+
+/// The same for a wallet with its Zether account (`pq_kat`, on its main set over the plain store): a's own self-deposit
+/// above the device's bound, a line of unknown value, spent twice between the scans and in further ones.
+#[tokio::test(flavor = "multi_thread")]
+async fn lines_of_unknown_value_followed_across_scans() {
+    for (name, sets) in [
+        (
+            "import_lines",
+            &["unspent", "importedAbsent", "lastAbsent", "full"][..],
+        ),
+        ("creator_lines", &["run1", "run2", "full"][..]),
+    ] {
+        let w = W1::pq_kat(name, sets[0], Some(0)).await;
+        w.scan().await;
+        let mut above = 0;
+        for at in &sets[1..] {
+            w.moves_to(at);
+            forget(&w.c);
+            let got = w.scan().await;
+            assert!(!w.read("leaves[U]", 0), "{name} {at}: reread");
+            let want = W1::pq_kat(name, at, Some(0)).await.scan().await;
+            assert_eq!(got.notes, want.notes, "{name} {at}");
+            above = got
+                .notes
+                .iter()
+                .filter(|n| n.value == ZetherAnonAmount::AboveBound)
+                .count();
+        }
+        assert!(above > 0, "{name}: a line of unknown value");
+    }
+}
+
+/// Owner 2026-12-22: a discarded checkpoint rereads every list from position 0, under each delivery mode, by a wallet with
+/// lines (one advanced past the discarded block) and by one with none: the same requests in the same order, the notes a
+/// fresh wallet's on the canonical branch. The control: a canonical checkpoint is scanned from its own position.
+#[tokio::test(flavor = "multi_thread")]
+async fn discarded_checkpoint_rereads_from_zero_with_or_without_lines() {
+    for (name, was, now) in [
+        ("import_lines", "full", "lastAbsent"),
+        ("import_lines", "full", "importedAbsent"),
+        ("creator_lines", "full", "run2"),
+    ] {
+        let mut traces = vec![];
+        for lines in [true, false] {
+            let w = W1::over(name, was).await;
+            w.scan().await;
+            if !lines {
+                w.holds_nothing().await;
+            }
+            let (c, _) = w.ckpt().await;
+            advance(&w.c, 2);
+            w.trace(&[1]).await;
+            assert!(!w.read("leaves[U]", 0), "the control: from its position");
+            // the block the second scan's checkpoint was read at, reorganised away
+            let (c2, _) = w.ckpt().await;
+            assert_eq!(c2.number, c.number + 2);
+            reorganise(&w.c, c2.number);
+            w.moves_to(now);
+            traces.push(w.trace(&[1]).await);
+            for l in ["leaves[U]", "spends[U]", "deliveries[U].leafIndex"] {
+                assert!(w.read(l, 0), "{name}: {l} from 0");
+            }
+            let got = notes(&w.s, &w.r).await.unwrap().notes;
+            assert_eq!(got, fresh(name, now).await, "{name}, lines {lines}");
+        }
+        assert_eq!(traces[0], traces[1], "{name}: the lines changed the reads");
+    }
+}
+
+/// ZAP-0078 "A record behind its checkpoint" (`linesDigest`): the line records and entries of the scan before put back
+/// under the newer checkpoint: nothing is shown from them, the scan rereads from 0 and shows each note as a fresh wallet
+/// does (red without the digest: the spent notes shown live). The control: the untouched store, no reread.
+#[tokio::test(flavor = "multi_thread")]
+async fn scan_rereads_when_a_line_record_is_behind_its_checkpoint() {
+    let w = W1::over("import_lines", "unspent").await;
+    w.scan().await;
+    let old = w.items();
+    w.moves_to("full");
+    let done = w.scan().await;
+    let (good, want) = (w.items(), fresh("import_lines", "full").await);
+    assert_eq!(done.notes, want);
+    advance(&w.c, 4);
+    forget(&w.c);
+    assert_eq!(w.scan().await.notes, want);
+    assert!(!w.read("spends[U]", 0), "the control: no reread");
+    // the earlier pairs, each genuine, beside the newer index
+    let mut mixed = good.clone();
+    let line = |k: &str| k.contains(".r.8.line-") || k.contains(".e.");
+    mixed.extend(old.into_iter().filter(|(k, _)| line(k)));
+    w.put_back(mixed);
+    forget(&w.c);
+    let shown = notes(&w.s, &w.r).await.unwrap();
+    assert!(shown.notes.is_empty() && shown.block.is_none(), "{shown:?}");
+    assert_eq!(w.scan().await.notes, want, "each note its state");
+    assert!(w.read("leaves[U]", 0) && w.read("spends[U]", 0), "reread");
+}
+
+/// The same for a line record or an entry deleted, and a record that does not open.
+#[tokio::test(flavor = "multi_thread")]
+async fn scan_rereads_when_a_line_record_is_missing() {
+    let w = W1::over("import_lines", "full").await;
+    let want = w.scan().await.notes;
+    let good = w.items();
+    let live = w.state().await;
+    let (root, l) = live.lines.iter().find(|(_, l)| l.entry.is_some()).unwrap();
+    let key = |n: &Name| {
+        let k = match n {
+            Name::Record { key, .. } => format!(".r.8.{key}"),
+            Name::Entry {
+                root,
+                position,
+                mark,
+            } => format!(".e.{root}.{position}.{mark}"),
+            _ => unreachable!(),
+        };
+        good.keys().find(|x| x.ends_with(&k)).unwrap().clone()
+    };
+    let (record, entry) = (key(&line_name(*root)), key(&l.entry_name(*root).unwrap()));
+    for (k, to) in [(&record, None), (&entry, None), (&record, Some("0x00"))] {
+        let mut bad = good.clone();
+        bad.remove(k);
+        bad.extend(to.map(|t| (k.clone(), t.to_owned())));
+        w.put_back(bad);
+        assert!(notes(&w.s, &w.r).await.unwrap().notes.is_empty());
+        forget(&w.c);
+        assert_eq!(w.scan().await.notes, want, "{k}");
+        assert!(w.read("leaves[U]", 0), "{k}: reread from 0");
+    }
+}
+
+/// ZAP-0078: a store put back whole is consistent: its scan goes on from its own checkpoint, no list reread from 0, and
+/// reaches a fresh wallet's notes.
+#[tokio::test(flavor = "multi_thread")]
+async fn whole_store_put_back_scans_on_from_its_checkpoint() {
+    for (name, was, now) in [
+        ("import_lines", "unspent", "full"),
+        ("creator_lines", "run1", "full"),
+    ] {
+        let w = W1::over(name, was).await;
+        w.scan().await;
+        let old = w.items();
+        w.moves_to(now);
+        let later = w.scan().await;
+        w.put_back(old);
+        forget(&w.c);
+        assert_eq!(w.scan().await.notes, later.notes, "{name}");
+        assert!(!w.read("leaves[U]", 0), "{name}: reread");
+        assert_eq!(later.notes, fresh(name, now).await);
+    }
+}
+
+/// The lines of `w`'s store (its checkpoint at the last pages) with those of `from`'s taken back to their state at an
+/// earlier scan and waiting from ordinal 0: what an import below the checkpoint commits (ZAP-0078: floor 0). The live
+/// opening of that scan stands in for the imported one.
+async fn waits_from_zero(w: &W1, from: &W1, roots: &[u64]) {
+    let earlier = from.state().await;
+    let mut st = w.state().await;
+    for root in roots {
+        let l = &earlier.lines[root];
+        let n = l.entry_name(*root).unwrap();
+        st.end_line(*root);
+        let at = Some(0);
+        st.lines.insert(*root, Line { at, ..l.clone() });
+        st.write(n.clone(), earlier.texts[&n].clone());
+    }
+    w.commit(st).await;
+}
+
+/// The received roots of `w` held live at their root.
+async fn at_roots(w: &W1) -> Vec<u64> {
+    let st = w.state().await;
+    let live = st
+        .lines
+        .iter()
+        .filter(|(r, l)| l.entry.map(|e| e.0) == Some(**r));
+    live.map(|(r, _)| *r).collect()
+}
+
+/// ZAP-0078 "What a match covers": a note below the checkpoint whose nullifier no scan compared is waiting, and the next
+/// scan compares it from ordinal 0 through the kept pages: a spent one shown spent, never live, an unspent one live (the
+/// control). No `poolSpends` and no `poolLeaves` request below the checkpoint; with the kept pages gone the scan rereads
+/// from 0 (the control that the count can be non-zero). A version listed after its deliveries were passed the same.
+#[tokio::test(flavor = "multi_thread")]
+async fn gains_below_the_checkpoint_matched_from_kept_pages() {
+    let want = fresh("import_lines", "full").await;
+    let early = W1::over("import_lines", "unspent").await;
+    early.scan().await;
+    let roots = at_roots(&early).await;
+    assert_eq!(roots.len(), 2);
+    for unspent in [false, true] {
+        let w = W1::over("import_lines", if unspent { "unspent" } else { "full" }).await;
+        let live = w.scan().await.notes;
+        waits_from_zero(&w, &early, &roots).await;
+        assert_eq!(waiting(&notes(&w.s, &w.r).await.unwrap()), roots);
+        advance(&w.c, 2);
+        forget(&w.c);
+        assert_eq!(w.scan().await.notes, live, "unspent {unspent}");
+        for l in ["spends[U]", "leaves[U]", "deliveries[U].leafIndex"] {
+            assert!(!w.read(l, 0), "{l} below the checkpoint read");
+        }
+        if unspent {
+            assert!(live
+                .iter()
+                .any(|n| n.state == ZetherAnonNoteState::Spendable));
+        }
+    }
+    // the kept pages gone
+    let w = W1::over("import_lines", "full").await;
+    w.scan().await;
+    waits_from_zero(&w, &early, &roots).await;
+    let mut items = w.items();
+    items.retain(|k, _| !k.contains(".s.0."));
+    w.put_back(items);
+    forget(&w.c);
+    assert_eq!(w.scan().await.notes, want);
+    assert!(w.read("spends[U]", 0) && w.read("leaves[U]", 0));
+    // a version listed later
+    let w = W1::over("import_lines", "full").await;
+    assert!(received(&scan(&w.s, &w.r, &[]).await.unwrap()).is_empty());
+    advance(&w.c, 2);
+    forget(&w.c);
+    assert_eq!(w.scan().await.notes, want, "its deliveries found, spent");
+    assert!(
+        w.read("deliveries[U].leafIndex", 0),
+        "the deliveries from 0"
+    );
+    assert!(!w.read("spends[U]", 0) && !w.read("leaves[U]", 0));
+    advance(&w.c, 4);
+    forget(&w.c);
+    assert_eq!(w.scan().await.notes, want);
+    assert!(
+        !w.read("deliveries[U].leafIndex", 0),
+        "covered from then on"
+    );
+}
+
+/// ZAP-0078 "The loop ends" and its stated limit: under `CREATOR` a note spent below the checkpoint whose change only a
+/// delivery record below it settles: matched once a scan, returned with the same nullifier, shown waiting and never live;
+/// the next reread from position 0 follows it. Under `LINEAGE` the same is followed at once (the test above, the control).
+#[tokio::test(flavor = "multi_thread")]
+async fn scan_ends_on_a_line_returned_waiting() {
+    let over = |at| W1::pq_kat("creator_lines", at, Some(0));
+    let want = over("full").await.scan().await.notes;
+    let early = over("run1").await;
+    early.scan().await;
+    let w = over("full").await;
+    w.scan().await;
+    // the lines run1 holds live, spent on by `full`
+    let (was, now) = (early.state().await, w.state().await);
+    let moved = |r: &u64| {
+        now.lines
+            .get(r)
+            .is_some_and(|l| l.entry != was.lines[r].entry)
+    };
+    let live = was.lines.iter().filter(|(_, l)| l.entry.is_some());
+    let roots: Vec<u64> = live.map(|(r, _)| *r).filter(moved).collect();
+    assert!(!roots.is_empty(), "{want:?}");
+    waits_from_zero(&w, &early, &roots).await;
+    for n in 1..=2 {
+        advance(&w.c, 2 * n);
+        forget(&w.c);
+        let before = ADVANCES.with(|n| n.get());
+        let got = w.scan().await;
+        let made = ADVANCES.with(|n| n.get()) - before;
+        let stuck = waiting(&got);
+        assert!(!stuck.is_empty(), "{got:?}");
+        assert!(stuck.iter().all(|r| roots.contains(r)));
+        let (c, _) = w.ckpt().await;
+        assert!(made as u64 <= 2 * c.spend, "{made} continuations");
+        if n == 2 {
+            assert_eq!(made, stuck.len(), "each matched once a scan");
+        }
+        assert!(!w.read("deliveries[U].leafIndex", 0));
+    }
+    let (c, _) = w.ckpt().await;
+    reorganise(&w.c, c.number);
+    w.moves_to("full");
+    assert_eq!(w.scan().await.notes, want, "the reread from 0 follows it");
+}
+
+/// ZAP-0078 "What a scan may read" (ARCH-POS-0031): over stores that hold lines (live and spent in the new pages, waiting
+/// from ordinal 0, a waiting line under `CREATOR`) the requests are, in order, those of a reader of the same UA and
+/// checkpoint that holds nothing, and the token's slots those of the read's counts alone; a planted read of `poolSpends`
+/// position 0 is seen (the control). After each scan the kept pages' counts are the checkpoint's.
+#[tokio::test(flavor = "multi_thread")]
+async fn scan_requests_are_a_function_of_public_inputs() {
+    for (name, was, now, wait) in [
+        ("import_lines", "unspent", "full", None),
+        ("import_lines", "full", "full", Some("unspent")),
+        ("creator_lines", "run1", "full", None),
+        ("creator_lines", "full", "full", Some("run2")),
+    ] {
+        let mut traces = vec![];
+        for holds in [true, false] {
+            let w = W1::over(name, was).await;
+            w.scan().await;
+            match wait {
+                Some(at) if holds => {
+                    let early = W1::over(name, at).await;
+                    early.scan().await;
+                    let mut roots = at_roots(&early).await;
+                    let st = w.state().await;
+                    roots.retain(|r| st.lines.contains_key(r));
+                    waits_from_zero(&w, &early, &roots).await;
+                }
+                _ if !holds => w.holds_nothing().await,
+                _ => {}
+            }
+            w.moves_to(now);
+            let (c, _) = w.ckpt().await;
+            let mut t = w.trace(&[1]).await;
+            let n = |l: &str| (0..64).filter(|i| w.read(l, *i)).collect::<Vec<u64>>();
+            let (d, _) = w.ckpt().await;
+            assert_eq!(n("leaves[U]"), (c.next..d.next).collect::<Vec<_>>());
+            assert_eq!(n("spends[U]"), (c.spend..d.spend).collect::<Vec<_>>());
+            assert_eq!(
+                n("deliveries[U].leafIndex"),
+                (c.delivery..d.delivery).collect::<Vec<_>>()
+            );
+            let all: Vec<Name> = w.names().await.into_iter().collect();
+            let k = kept_pages(&w.s, &w.set, &w.scope(), &all, d.next, d.spend).await;
+            assert!(k.unwrap().is_some(), "the kept pages' counts");
+            traces.push(t.clone());
+            if !holds {
+                let slot = keyed("spends[U]", &crate::confidential::words::be(0));
+                t.push(json!([
+                    "eth_getStorageAt",
+                    [w.r.token, crate::text::hex(&slot)]
+                ]));
+                assert_ne!(traces[0], t, "a planted read is seen");
+            }
+        }
+        assert_eq!(
+            traces[0], traces[1],
+            "{name} {wait:?}: the lines are in the reads"
+        );
+    }
+}
+
+/// ZAP-0078 "The kept pages are used only when their record counts equal the checkpoint's" (re-review S3): one spend record
+/// short, one leaf short: the scan rereads from 0. The control: the whole set, from its checkpoint.
+#[tokio::test(flavor = "multi_thread")]
+async fn kept_pages_short_of_the_checkpoint_reread_from_zero() {
+    let w = W1::over("import_lines", "full").await;
+    let want = w.scan().await.notes;
+    let (good, (c, base)) = (w.items(), w.ckpt().await);
+    let all: Vec<Name> = w.names().await.into_iter().collect();
+    let k = kept_pages(&w.s, &w.set, &w.scope(), &all, c.next, c.spend)
+        .await
+        .unwrap()
+        .unwrap();
+    for (l, s) in [(0, 0), (0, 1), (1, 0)] {
+        w.put_back(good.clone());
+        let mut short = Kept::default();
+        let (staged, _) = short.extend(
+            &k.leaves[..k.leaves.len() - l],
+            &k.spends[..k.spends.len() - s],
+            &[],
+        );
+        let pages = all.iter().filter(|n| matches!(n, Name::Pages { .. }));
+        let removed: Vec<Name> = pages
+            .filter(|n| !staged.iter().any(|(m, _)| m == *n))
+            .cloned()
+            .collect();
+        commit(
+            &w.s,
+            &w.set,
+            &w.scope(),
+            Commit {
+                tier: SPEND,
+                base,
+                staged: &staged,
+                removed: &removed,
+                next: c.clone(),
+            },
+        )
+        .await
+        .unwrap();
+        forget(&w.c);
+        assert_eq!(w.scan().await.notes, want);
+        assert_eq!(w.read("spends[U]", 0), l + s > 0, "{l} {s}");
+        assert_eq!(w.read("leaves[U]", 0), l + s > 0, "{l} {s}");
+    }
+}
+
+/// ZAP-0078 "A read's own pages are whole": under `CREATOR` a delivery list, a spend list or a deposit list that stops
+/// below its own count is a failed read, for a wallet that holds the spent line and for one that holds none alike:
+/// nothing committed; the complete read is followed (the control).
+#[tokio::test(flavor = "multi_thread")]
+async fn short_delivery_pages_commit_nothing_for_every_reader() {
+    for lines in [true, false] {
+        let w = W1::over("creator_lines", "run1").await;
+        w.scan().await;
+        if !lines {
+            w.holds_nothing().await;
+        }
+        w.moves_to("full");
+        let (before, zero) = (w.items(), [0; 32]);
+        // the ordinals of `full`'s last records
+        let done = W1::over("creator_lines", "full").await;
+        done.scan().await;
+        let (d, _) = done.ckpt().await;
+        for (label, last) in [
+            ("deliveries[U].leafIndex", d.delivery - 1),
+            ("spends[U]", d.spend - 1),
+        ] {
+            let slot = keyed(label, &crate::confidential::words::be(last));
+            let word = get_word(&w.c, &w.r.token, &slot);
+            assert_ne!(word, zero, "{label}");
+            put_word(&w.c, &w.r.token, &slot, &zero);
+            let e = scan(&w.s, &w.r, &[1]).await.expect_err(label);
+            assert!(
+                failed_read(&e, FailureKind::AnswerMalformed),
+                "{label}: {e:?}"
+            );
+            assert_eq!(w.items(), before, "{label}: committed, lines {lines}");
+            put_word(&w.c, &w.r.token, &slot, &word);
+        }
+        let got = w.scan().await.notes;
+        if lines {
+            assert_eq!(got, fresh("creator_lines", "full").await);
+        }
+    }
+}
+
+/// ZAP-0078 "Behind" (re-review S2): a read whose final block is below the checkpoint's changes nothing: the store's items
+/// equal, the notes shown as before. The control: the block of the checkpoint's number with another hash discards it.
+#[tokio::test(flavor = "multi_thread")]
+async fn read_behind_the_checkpoint_changes_nothing() {
+    let w = W1::over("import_lines", "full").await;
+    let shown = w.scan().await;
+    let before = w.items();
+    set_words(&w.c, w.h, "unspent");
+    w.c.lock().unwrap().finalized = FINAL - 2;
+    let e = scan(&w.s, &w.r, &[1]).await.expect_err("a read behind");
+    assert!(failed_read(&e, FailureKind::BehindHead), "{e:?}");
+    assert_eq!(w.items(), before);
+    assert_eq!(notes(&w.s, &w.r).await.unwrap(), shown);
+    reorganise(&w.c, FINAL);
+    advance(&w.c, 1);
+    assert_eq!(w.scan().await.notes, fresh("import_lines", "unspent").await);
+    assert_ne!(w.items(), before);
+}
+
+/// ZAP-0078 "Not yet visible is not stale" (re-review S2): an entry with its line, waiting, at a position the read's leaf
+/// count does not reach (an opening taken just after its deposit landed, then a node a little behind): handed to no call,
+/// both unchanged and the note waiting; a later read past its position shows it as a fresh wallet does.
+#[tokio::test(flavor = "multi_thread")]
+async fn entry_above_a_lagging_reads_leaf_count_is_kept() {
+    let ahead = W1::over("creator_lines", "run2").await;
+    ahead.scan().await;
+    let w = W1::over("creator_lines", "run1").await;
+    w.scan().await;
+    let (c, _) = w.ckpt().await;
+    let mut roots = at_roots(&ahead).await;
+    roots.retain(|r| *r >= c.next);
+    assert!(!roots.is_empty());
+    waits_from_zero(&w, &ahead, &roots).await;
+    let kept = |w: &W1| {
+        let ours = |k: &str| {
+            let at = |r: &u64| k.contains(&format!(".line-{r}")) || k.contains(&format!(".e.{r}."));
+            roots.iter().any(at)
+        };
+        let all = w.items().into_iter();
+        all.filter(|(k, _)| ours(k)).collect::<Vec<_>>()
+    };
+    let before = kept(&w);
+    assert_eq!(before.len(), 2 * roots.len());
+    advance(&w.c, 2);
+    assert_eq!(waiting(&w.scan().await), roots, "shown waiting");
+    assert_eq!(kept(&w), before, "neither the entry nor its line changed");
+    w.moves_to("run2");
+    assert_eq!(w.scan().await.notes, fresh("creator_lines", "run2").await);
+}
+
+/// ZAP-0078: a head past the checkpoint (kept while a lagging read did not reach it) whose position the next read holds
+/// another leaf at is a mismatch: a reread from 0, the line as a fresh wallet finds it. The control: the leaf there as it
+/// was, no reread.
+#[tokio::test(flavor = "multi_thread")]
+async fn head_contradicted_by_the_read_rereads_from_zero() {
+    let over = |at| W1::pq_kat("creator_lines", at, Some(0));
+    let ahead = over("full").await;
+    ahead.scan().await;
+    let st = ahead.state().await;
+    // the line whose head is `full`'s last leaf, the one `replaced` holds another leaf at
+    let (d, _) = ahead.ckpt().await;
+    let last = |l: &Line| l.entry.is_some_and(|(at, _)| at == d.next - 1);
+    let roots: Vec<u64> = st
+        .lines
+        .iter()
+        .filter(|(_, l)| last(l))
+        .map(|(r, _)| *r)
+        .collect();
+    assert_eq!(roots.len(), 1);
+    for at in ["replaced", "full"] {
+        let w = over("run1").await;
+        w.scan().await;
+        waits_from_zero(&w, &ahead, &roots).await;
+        w.moves_to(at);
+        forget(&w.c);
+        let got = w.scan().await.notes;
+        assert_eq!(w.read("leaves[U]", 0), at == "replaced", "{at}: reread");
+        assert_eq!(got, over(at).await.scan().await.notes, "{at}");
+    }
+}
+
+/// ZAP-0078 "A mismatch and a discarded checkpoint delete only what a reread writes again": an outgoing entry, an imported
+/// one not yet visible and another record of the scope stay with their bytes; the lines and heads are written again.
+#[tokio::test(flavor = "multi_thread")]
+async fn digest_mismatch_keeps_imported_and_outgoing_entries() {
+    let w = W1::over("import_lines", "full").await;
+    let want = w.scan().await.notes;
+    let mut st = w.state().await;
+    let others = [
+        (Name::Outgoing("ab".repeat(32)), "outgoing"),
+        (
+            Name::Entry {
+                root: 900,
+                position: 900,
+                mark: POOL_MARK_IMPORTED,
+            },
+            "imported",
+        ),
+        (
+            Name::Record {
+                kind: 2,
+                key: "paid-1".into(),
+            },
+            "paid",
+        ),
+    ];
+    for (n, t) in &others {
+        st.write(n.clone(), (*t).into());
+    }
+    w.commit(st).await;
+    advance(&w.c, 2);
+    forget(&w.c);
+    assert_eq!(w.scan().await.notes, want);
+    assert!(!w.read("leaves[U]", 0), "the control: no mismatch");
+    let (c, base) = w.ckpt().await;
+    let next = Checkpoint {
+        lines_digest: "0x00".into(),
+        ..c
+    };
+    let (staged, removed) = (vec![], vec![]);
+    let edit = Commit {
+        tier: SPEND,
+        base,
+        staged: &staged,
+        removed: &removed,
+        next,
+    };
+    commit(&w.s, &w.set, &w.scope(), edit).await.unwrap();
+    forget(&w.c);
+    assert_eq!(w.scan().await.notes, want);
+    assert!(w.read("leaves[U]", 0), "reread");
+    for (n, t) in &others {
+        let now = get(&w.s, &w.set, &w.scope(), n).await.unwrap();
+        assert_eq!(now.as_deref(), Some(*t), "{n:?} kept");
+    }
+}
+
+/// ZAP-0078 "Proven stale" and "The mark" over `replaced_leaf` (position 1 held by another leaf after a reorganisation): a
+/// received note's reopenable entry is dropped, an entry named imported kept with its bytes and marked unused, its note
+/// not shown; a scan from the checkpoint leaves the mark; a reread from 0 whose pages hold the leaf again clears it and
+/// shows the note, one whose pages do not leaves it (the control).
+#[tokio::test(flavor = "multi_thread")]
+async fn unused_mark_cleared_only_by_a_reread_from_zero() {
+    let named = |mark| Name::Entry {
+        root: 1,
+        position: 1,
+        mark,
+    };
+    let mark = unused(&named(POOL_MARK_IMPORTED)).unwrap();
+    let w = W1::over("replaced_leaf", "first").await;
+    let shown = w.scan().await.notes;
+    let at_one = |n: &[ZetherAnonNote]| {
+        n.iter()
+            .filter(|x| x.root == 1)
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(at_one(&shown).len(), 1);
+    let mut st = w.state().await;
+    let text = st.texts[&named(POOL_MARK_REOPENABLE)].clone();
+    st.write(named(POOL_MARK_IMPORTED), text.clone());
+    w.commit(st).await;
+    // reread twice over the other branch: marked, and still marked
+    for _ in 0..2 {
+        let (c, _) = w.ckpt().await;
+        reorganise(&w.c, c.number);
+        w.moves_to("second");
+        assert!(at_one(&w.scan().await.notes).is_empty());
+        let now = w.names().await;
+        assert!(!now.contains(&named(POOL_MARK_REOPENABLE)), "dropped");
+        assert!(now.contains(&mark), "marked");
+        let kept = get(&w.s, &w.set, &w.scope(), &named(POOL_MARK_IMPORTED)).await;
+        assert_eq!(kept.unwrap(), Some(text.clone()), "its bytes unchanged");
+        // from the checkpoint: the mark stays, the entry handed to no run
+        let past = w.c.lock().unwrap().finalized - FINAL;
+        advance(&w.c, past + 2);
+        forget(&w.c);
+        let before = ADVANCES.with(|n| n.get());
+        assert!(at_one(&w.scan().await.notes).is_empty());
+        assert!(!w.read("leaves[U]", 0), "from the checkpoint");
+        let made = ADVANCES.with(|n| n.get()) - before;
+        assert_eq!(made, 0, "a marked entry handed to a run");
+        assert!(w.names().await.contains(&mark));
+    }
+    let (c, _) = w.ckpt().await;
+    reorganise(&w.c, c.number);
+    w.moves_to("first");
+    assert_eq!(at_one(&w.scan().await.notes), at_one(&shown), "shown again");
+    assert!(!w.names().await.contains(&mark), "the mark gone");
+}
+
+/// ZAP-0078: the live nullifiers rest in the sealed line records alone: in no request of a scan that matched them, in no
+/// other item of the store and in no public answer; a planted one is found (the control).
+#[tokio::test(flavor = "multi_thread")]
+async fn live_nullifier_in_no_log_or_request() {
+    let w = W1::over("import_lines", "unspent").await;
+    w.scan().await;
+    w.moves_to("full");
+    let mut t = w.trace(&[1]).await;
+    let st = w.state().await;
+    let live: Vec<String> = st
+        .lines
+        .values()
+        .filter_map(Line::nullifier)
+        .map(|n| crate::text::hex(&n).trim_start_matches("0x").to_owned())
+        .collect();
+    assert!(!live.is_empty());
+    let shown = serde_json::to_string(&notes(&w.s, &w.r).await.unwrap()).unwrap();
+    let held = serde_json::to_string(&w.items()).unwrap();
+    let found = |x: &str| {
+        live.iter()
+            .any(|n| x.to_ascii_lowercase().contains(n.as_str()))
+    };
+    assert!(!found(&serde_json::to_string(&t).unwrap()));
+    assert!(!found(&shown) && !found(&held));
+    t.push(json!(["eth_getStorageAt", [format!("0x{}", live[0])]]));
+    assert!(found(&serde_json::to_string(&t).unwrap()), "the control");
 }
 
 /// ZAP-0056 "Which block", ZAP-0078: a note in a block above the final one is in no shown state; once that block is

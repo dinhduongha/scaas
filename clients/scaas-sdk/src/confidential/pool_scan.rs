@@ -11,9 +11,12 @@ use super::pool::on_spend;
 use super::pool_read::{Pages, SpendRow};
 use super::pool_store::Name;
 use crate::SdkError;
+use scaas_ua::facade::zether::ZetherKey;
+use scaas_ua::facade::zether_pool::cmd::{POOL_RUN_RECORDS, POOL_RUN_WORDS};
 use scaas_ua::facade::zether_pool::tree::PAGE_MAX;
-use scaas_ua::wallet::{ZetherPoolSpend, POOL_MARK_REOPENABLE};
+use scaas_ua::wallet::{ZetherPoolSpend, POOL_KEPT_MAX, POOL_MARK_REOPENABLE};
 use serde_json::{json, Value};
+use std::collections::BTreeMap;
 
 /// The field `k` of `v` (`Null` when absent).
 pub(crate) fn fld<'a>(v: &'a Value, k: &str) -> &'a Value {
@@ -31,7 +34,7 @@ pub(crate) struct Scanned {
     pub stale: Vec<Name>,
 }
 
-fn position(n: &Name) -> Option<u64> {
+pub(crate) fn position(n: &Name) -> Option<u64> {
     match n {
         Name::Entry { position, .. } => Some(*position),
         _ => None,
@@ -120,87 +123,74 @@ pub(crate) fn scan(
     Ok(out)
 }
 
-/// What one recovery over the pages found (ZAP-0053's recovery as a wallet's; L3 Task 22's `poolRecover` run page by
-/// page, each run handed the box the run before returned).
-#[derive(Debug, Default)]
-pub(crate) struct Recovered {
-    /// each line by its root position, the runs' answers merged: the first run's root and value, every run's spends
-    /// in order, the last run's end and live value
-    pub lines: std::collections::BTreeMap<u64, Value>,
-    /// the box after the last run, under the entries' public names
-    pub kept: Vec<(Name, String)>,
-    /// the credits to the UA's key the runs returned
-    pub credits: Vec<Value>,
-}
+type W = [u8; 32];
 
-/// What a recovery takes beside the pages and the box: the pool's mode, the UA's kind, its verified versions and its
-/// public deposit count (`poolNonce`), and the Zether-account words of its own transfers and credits (ZAP-0053 (1), (3)).
+/// A recovery's inputs beside the pages and the box (ZAP-0053's recovery as a wallet's; L3 Task 22's `poolRecover`): the
+/// UA's kind, its own public deposits (each nonce with its deposit's leaf index, rising), and the Zether-account words
+/// of its own transfers and credits (ZAP-0053 (1), (3)).
+#[derive(Default)]
 pub(crate) struct Ctx<'a> {
     pub group: bool,
-    pub versions: &'a [u64],
+    pub public: &'a [(u64, u64)],
     /// each own transfer to the sink with its deposit's leaf index, and each credit to the UA's key with its spend's
     /// position in the pages (words requests of zether-prover `state`); none without the Zether key
     pub transfers: &'a [(u64, Value)],
     pub credits: &'a [(usize, Value)],
 }
 
-/// A spend record's change index (the record word's bytes after its kind, ZAP-0013).
-fn change_index(record: &[u8; 32]) -> u64 {
-    record
-        .get(27..31)
-        .map_or(0, |b| b.iter().fold(0u64, |a, x| (a << 8) | u64::from(*x)))
+/// Consecutive leaves of the read's tree (the new pages', or kept ones) with the delivery records read with them, the
+/// first one's ordinal and the payment KEM versions tried on them.
+pub(crate) struct Span<'a> {
+    pub first: u64,
+    pub leaves: &'a [W],
+    pub deliveries: &'a [(u64, Vec<u8>)],
+    pub delivery_first: u64,
+    pub versions: &'a [u64],
 }
 
-/// The root position `ua-rs` returned, else (a line continued from an entry of known value, which holds none: ZAP-0074's
-/// Change of 2026-12-22 (2)) the one the box names the entry at `at` by.
-fn root_of(returned: &Value, at: Option<u64>, handed: &[(Name, String)]) -> Option<u64> {
-    returned.as_u64().or_else(|| {
-        handed.iter().find_map(|(n, _)| match n {
-            Name::Entry { root, position, .. } if Some(*position) == at => Some(*root),
-            _ => None,
-        })
-    })
+/// The lines whose root lies in the leaves given, with no spend followed yet: each by its root position; the box's
+/// entries there, by name (those handed, as handed; a new line's opening); and the handed ones found stale.
+#[derive(Debug, Default)]
+pub(crate) struct Roots {
+    pub lines: BTreeMap<u64, Value>,
+    pub kept: BTreeMap<Name, String>,
+    pub stale: Vec<Name>,
 }
 
-fn spend_json(s: &SpendRow) -> Value {
-    json!({"nf": crate::text::hex(&s.nf), "record": crate::text::hex(&s.record), "wMemo": crate::text::hex(&s.w_memo)})
+fn hexes(ws: &[W]) -> Vec<String> {
+    ws.iter().map(|w| crate::text::hex(w)).collect()
 }
 
-/// `pages` recovered on `h` (with `zether`: the UA's Zether key, which reads its hidden deposits' and credits' values),
-/// from the box `entries`. Each page of leaves is one run, handed the deposit records whose leaf lies in it, the spend
-/// records whose change lies in it, the delivery records in it with the first one's ordinal and the read's count; no
-/// page: no run.
-pub(crate) fn recover(
+fn deliveries_json(d: &[(u64, Vec<u8>)]) -> Value {
+    d.iter()
+        .map(|(at, code)| json!({"leafIndex": at, "code": crate::text::hex(code)}))
+        .collect()
+}
+
+fn list(r: &Value, k: &str) -> Result<Vec<Value>, SdkError> {
+    fld(r, k).as_array().cloned().ok_or(SdkError::Internal)
+}
+
+/// The roots in `span` on `h` (with `zether`: the UA's Zether key, which reads its hidden deposits' values), page by page
+/// (L3's run bound), each run handed no spend record: the deposit records whose leaf lies in the page, the own public
+/// nonces and transfers of those deposits, the delivery records in it, and the box's root `entries` at its positions.
+/// Own transfers or entries past one run's bound go in further runs of the same page.
+pub(crate) fn roots(
     h: &ZetherPoolSpend,
-    zether: Option<&scaas_ua::facade::zether::ZetherKey>,
+    zether: Option<&ZetherKey>,
     pages: &Pages,
+    span: &Span<'_>,
     ctx: &Ctx<'_>,
     entries: &[(Name, String)],
-) -> Result<Recovered, SdkError> {
-    use scaas_ua::facade::zether_pool::cmd::{POOL_RUN_RECORDS, POOL_RUN_WORDS};
-    let mut out = Recovered {
-        kept: entries.to_vec(),
-        ..Recovered::default()
-    };
-    let start = pages.from.tree.next;
-    // ponytail: one public nonce window from 0 per run, at most a run's records; a UA past that many public deposits
-    // needs the windows walked (L3's `publicNonceFirst`), a later task's
-    let nonces = pages.pool_nonce.unwrap_or(0).min(POOL_RUN_RECORDS as u64);
-    for (i, page) in pages.leaves.chunks(PAGE_MAX).enumerate() {
-        let first = start + (i * PAGE_MAX) as u64;
+) -> Result<Roots, SdkError> {
+    let mut out = Roots::default();
+    for (i, page) in span.leaves.chunks(PAGE_MAX).enumerate() {
+        let first = span.first + (i * PAGE_MAX) as u64;
         let end = first + page.len() as u64;
         let within = |p: u64| (first..end).contains(&p);
-        let before = pages
-            .deliveries
-            .iter()
-            .filter(|(at, _)| *at < first)
-            .count();
-        let deliveries: Vec<Value> = pages
-            .deliveries
-            .iter()
-            .filter(|(at, _)| within(*at))
-            .map(|(at, code)| json!({"leafIndex": at, "code": crate::text::hex(code)}))
-            .collect();
+        let lo = span.deliveries.partition_point(|(at, _)| *at < first);
+        let hi = span.deliveries.partition_point(|(at, _)| *at < end);
+        let deliveries = span.deliveries.get(lo..hi).ok_or(SdkError::Internal)?;
         let deposits: Vec<Value> = pages
             .deposits
             .iter()
@@ -210,87 +200,201 @@ pub(crate) fn recover(
                     "reference": crate::text::hex(&d.reference), "leafIndex": d.leaf_index, "source": d.source})
             })
             .collect();
-        let spends: Vec<Value> = pages
-            .spends
+        let nonces: Vec<u64> = ctx
+            .public
             .iter()
-            .filter(|s| within(change_index(&s.record)))
-            .map(spend_json)
+            .filter(|(_, at)| within(*at))
+            .map(|(n, _)| *n)
             .collect();
-        // ponytail: past POOL_RUN_WORDS own hidden deposits in one page the facade refuses the run (`Argument`), nothing
-        // committed; shorter runs need the lines carried across runs (L3's `poolRecover`)
+        // a page's own public deposits took consecutive nonces, one a leaf
+        let nonce = nonces.first().copied().unwrap_or(0);
+        let count = nonces.last().map_or(0, |l| l - nonce + 1);
+        if count > POOL_RUN_RECORDS as u64 {
+            return Err(super::pool_read::node_fault());
+        }
         let transfers: Vec<&Value> = ctx
             .transfers
             .iter()
             .filter(|(at, _)| within(*at))
             .map(|(_, t)| t)
             .collect();
-        let body = json!({
-            "creator": pages.creator,
-            "group": ctx.group,
-            "run": {
-                "start": first,
-                "pages": [page.iter().map(|w| crate::text::hex(w)).collect::<Vec<_>>()],
-                "nextIndex": pages.next_index,
-                "deliveries": deliveries,
-            },
-            "deliveryFirst": pages.from.delivery + before as u64,
-            "deliveryCount": pages.delivery_count,
-            "deposits": deposits,
-            "spends": spends,
-            "publicNonceFirst": 0,
-            "publicNonces": nonces,
-            "transfers": transfers,
-            "credits": [],
-            "versions": ctx.versions,
-            "entries": out.kept.iter().map(|(_, e)| e.clone()).collect::<Vec<_>>(),
-        });
-        let r = super::pool::on_spend_with(h, zether, "poolRecover", &body)?;
-        let list = |k: &str| {
-            r.get(k)
-                .and_then(Value::as_array)
-                .cloned()
-                .ok_or(SdkError::Internal)
-        };
-        for mut l in list("lines")? {
-            let root = root_of(fld(&l, "root"), fld(&l, "from").as_u64(), &out.kept)
-                .ok_or(SdkError::Internal)?;
-            super::set(&mut l, "root", json!(root))?;
-            match out.lines.get_mut(&root) {
-                None => {
-                    out.lines.insert(root, l);
-                }
-                Some(was) => {
-                    let more = fld(&l, "spends").as_array().cloned().unwrap_or_default();
-                    if let Some(s) = was.get_mut("spends").and_then(Value::as_array_mut) {
-                        s.extend(more);
-                    }
-                    for k in ["end", "liveV", "nullifier"] {
-                        super::set(was, k, fld(&l, k).clone())?;
-                    }
-                }
-            }
-        }
-        out.kept = list("kept")?
+        let handed: Vec<&(Name, String)> = entries
             .iter()
-            .map(|k| {
-                let n = |f: &str| fld(k, f).as_u64().ok_or(SdkError::Internal);
-                let at = fld(k, "from").as_u64().or(Some(n("position")?));
-                Ok((
-                    Name::Entry {
-                        root: root_of(fld(k, "root"), at, &out.kept).ok_or(SdkError::Internal)?,
-                        position: n("position")?,
-                        mark: u8::try_from(n("mark")?).map_err(|_| SdkError::Internal)?,
-                    },
-                    fld(k, "entry")
-                        .as_str()
-                        .ok_or(SdkError::Internal)?
-                        .to_owned(),
-                ))
-            })
-            .collect::<Result<_, SdkError>>()?;
+            .filter(|(n, _)| position(n).is_some_and(within))
+            .collect();
+        let runs = transfers
+            .len()
+            .div_ceil(POOL_RUN_WORDS)
+            .max(handed.len().div_ceil(POOL_KEPT_MAX))
+            .max(1);
+        for j in 0..runs {
+            let ts = transfers.chunks(POOL_RUN_WORDS).nth(j).unwrap_or_default();
+            let es = handed.chunks(POOL_KEPT_MAX).nth(j).unwrap_or_default();
+            // the first run tries the deliveries and the public nonces; a later one its own transfers and entries
+            let versions = if j == 0 || !es.is_empty() {
+                span.versions
+            } else {
+                &[]
+            };
+            let body = json!({
+                "creator": pages.creator,
+                "group": ctx.group,
+                "run": {
+                    "start": first,
+                    "pages": [hexes(page)],
+                    "nextIndex": pages.next_index,
+                    "deliveries": deliveries_json(deliveries),
+                },
+                "deliveryFirst": span.delivery_first + lo as u64,
+                "deliveryCount": pages.delivery_count,
+                "deposits": deposits,
+                "spends": [],
+                "publicNonceFirst": nonce,
+                "publicNonces": if j == 0 { count } else { 0 },
+                "transfers": ts,
+                "credits": [],
+                "versions": versions,
+                "entries": es.iter().map(|(_, e)| e).collect::<Vec<_>>(),
+            });
+            let r = super::pool::on_spend_with(h, zether, "poolRecover", &body)?;
+            for l in list(&r, "lines")? {
+                let root = fld(&l, "root").as_u64().ok_or(SdkError::Internal)?;
+                out.lines.entry(root).or_insert(l);
+            }
+            for (at, mark, text) in kept_of(&r)? {
+                // no spend was handed: every entry is at its line's root
+                let n = Name::Entry {
+                    root: at,
+                    position: at,
+                    mark,
+                };
+                out.kept.entry(n).or_insert(text);
+            }
+            let stale: Vec<u64> =
+                serde_json::from_value(fld(&r, "stale").clone()).map_err(|_| SdkError::Internal)?;
+            out.stale.extend(
+                es.iter()
+                    .filter(|(n, _)| position(n).is_some_and(|p| stale.contains(&p)))
+                    .filter(|(n, _)| !out.kept.contains_key(n))
+                    .map(|(n, _)| n.clone()),
+            );
+        }
     }
-    // the credits in runs of their own, of no leaf page: anyone may pay the UA any number of them, so they never fill a
-    // page's run past its bound
+    Ok(out)
+}
+
+/// The entries a run returned: each one's position, mark and sealed text.
+fn kept_of(r: &Value) -> Result<Vec<(u64, u8, String)>, SdkError> {
+    list(r, "kept")?
+        .iter()
+        .map(|k| {
+            let n = |f: &str| fld(k, f).as_u64().ok_or(SdkError::Internal);
+            Ok((
+                n("position")?,
+                u8::try_from(n("mark")?).map_err(|_| SdkError::Internal)?,
+                fld(k, "entry")
+                    .as_str()
+                    .ok_or(SdkError::Internal)?
+                    .to_owned(),
+            ))
+        })
+        .collect()
+}
+
+/// A line continued: `ua-rs`'s line, and the position, mark and text of the entry of its live note (none: the line ended).
+pub(crate) struct Moved {
+    pub line: Value,
+    pub entry: Option<(u64, u8, String)>,
+}
+
+/// The delivery records of the read that close around position `at` (ZAP-0053 (2) under `CREATOR`): the last one below
+/// it, its own, the first one above, with the first one's ordinal. Of a record below the checkpoint only its leaf index
+/// is kept (`last`): it stands with no code, which opens for nobody, where it lies below `at`.
+fn around(pages: &Pages, last: Option<u64>, at: u64) -> (u64, Vec<(u64, Vec<u8>)>) {
+    let (d, first) = (&pages.deliveries, pages.from.delivery);
+    let i = d.partition_point(|(l, _)| *l < at);
+    let (lo, hi) = (i.saturating_sub(1), d.len().min(i + 2));
+    let mut out = d.get(lo..hi).unwrap_or_default().to_vec();
+    match (i, last) {
+        (0, Some(l)) if first > 0 && l < at => {
+            out.insert(0, (l, vec![]));
+            (first - 1, out)
+        }
+        _ => (first + lo as u64, out),
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// how many lines this thread handed `ua-rs` alone
+    pub(crate) static ADVANCES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+}
+
+/// One line continued from its live opening `entry` alone (ZAP-0074's Change of 2026-12-22 (2)): handed the entry, the
+/// spend record that matched its nullifier (none: the entry checked against its leaf word), the leaf words named by
+/// index and, under `CREATOR`, the delivery records around the change. `None`: the entry's position holds another leaf.
+pub(crate) fn advance(
+    h: &ZetherPoolSpend,
+    pages: &Pages,
+    versions: &[u64],
+    last: Option<u64>,
+    words: &[(u64, W)],
+    spend: Option<&[W; 3]>,
+    entry: &str,
+) -> Result<Option<Moved>, SdkError> {
+    #[cfg(test)]
+    ADVANCES.with(|n| n.set(n.get() + 1));
+    let x = |w: &W| crate::text::hex(w);
+    let mut body = json!({
+        "creator": pages.creator,
+        "group": false,
+        "run": {"start": pages.next_index, "pages": [], "nextIndex": pages.next_index, "deliveries": []},
+        "words": words.iter().map(|(i, w)| json!({"index": i, "word": x(w)})).collect::<Vec<_>>(),
+        "deposits": [],
+        "spends": spend.iter().map(|[nf, r, m]| json!({"nf": x(nf), "record": x(r), "wMemo": x(m)})).collect::<Vec<_>>(),
+        "publicNonces": 0,
+        "transfers": [],
+        "credits": [],
+        "versions": versions,
+        "entries": [entry],
+    });
+    if let Some([_, record, _]) = spend.filter(|_| pages.creator) {
+        let (first, d) = around(pages, last, super::pool_read::change_index(record));
+        let run = json!({"start": pages.next_index, "pages": [], "nextIndex": pages.next_index,
+            "deliveries": deliveries_json(&d)});
+        super::set(&mut body, "run", run)?;
+        super::set(&mut body, "deliveryFirst", json!(first))?;
+        super::set(&mut body, "deliveryCount", json!(pages.delivery_count))?;
+    }
+    let r = on_spend(h, "poolRecover", &body)?;
+    if fld(&r, "stale").as_array().is_none_or(|s| !s.is_empty()) {
+        return Ok(None);
+    }
+    let line = list(&r, "lines")?.pop().ok_or(SdkError::Internal)?;
+    let live = !fld(&line, "nullifier").is_null();
+    Ok(Some(Moved {
+        line,
+        // a root entry handed comes back beside the new head: the live note's is the later one
+        entry: kept_of(&r)?
+            .into_iter()
+            .max_by_key(|(at, _, _)| *at)
+            .filter(|_| live),
+    }))
+}
+
+fn spend_json(s: &SpendRow) -> Value {
+    json!({"nf": crate::text::hex(&s.nf), "record": crate::text::hex(&s.record), "wMemo": crate::text::hex(&s.w_memo)})
+}
+
+/// The received hidden credits of the read (ZAP-0053 (3)), in runs of their own, of no leaf page: anyone may pay the UA
+/// any number of them, so they never fill a page's run past its bound.
+pub(crate) fn credits(
+    h: &ZetherPoolSpend,
+    zether: Option<&ZetherKey>,
+    pages: &Pages,
+    ctx: &Ctx<'_>,
+) -> Result<Vec<Value>, SdkError> {
+    let mut out = vec![];
     for c in ctx.credits.chunks(POOL_RUN_WORDS) {
         let spends: Vec<Value> = c
             .iter()
@@ -306,16 +410,11 @@ pub(crate) fn recover(
             "publicNonces": 0,
             "transfers": [],
             "credits": c.iter().map(|(_, v)| v).collect::<Vec<_>>(),
-            "versions": ctx.versions,
+            "versions": [1],
             "entries": [],
         });
         let r = super::pool::on_spend_with(h, zether, "poolRecover", &body)?;
-        out.credits.extend(
-            fld(&r, "credits")
-                .as_array()
-                .cloned()
-                .ok_or(SdkError::Internal)?,
-        );
+        out.extend(list(&r, "credits")?);
     }
     Ok(out)
 }

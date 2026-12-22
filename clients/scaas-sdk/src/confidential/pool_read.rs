@@ -287,8 +287,8 @@ struct Raw {
     zether: Option<(W, W)>,
     /// the plan's UA's `poolNonce` word
     nonce: Option<W>,
-    /// a final read from marks: the newest mark whose block is still canonical at this endpoint (none: from 0)
-    resumed: Option<usize>,
+    /// a final read from a mark: its block is still canonical at this endpoint (else the read is from 0)
+    resumed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -312,11 +312,18 @@ struct Plan<'a> {
     factory: Address,
     token: Address,
     from: &'a Cursor,
-    /// a final read's checkpoints, oldest first: it resumes from the newest still canonical (ZAP-0056), else from 0
-    marks: &'a [Mark],
+    /// a final read's checkpoint: the read resumes from it while its block is canonical, else from 0 (ZAP-0056)
+    mark: Option<&'a Mark>,
     kind: Kind,
     /// a final read for this UA: its `poolNonce` too (a read keyed by the reader's own UA, ZAP-0056)
     ua: Option<W>,
+}
+
+/// A spend record word's change index (the bytes after its kind, ZAP-0013).
+pub(crate) fn change_index(record: &W) -> u64 {
+    record
+        .get(27..31)
+        .map_or(0, |b| b.iter().fold(0u64, |a, x| (a << 8) | u64::from(*x)))
 }
 
 /// An answer of the endpoint `at` the read cannot take.
@@ -339,21 +346,25 @@ fn span(at: &ReadAt<B256>, from: u64, end: u64) -> Result<std::ops::Range<u64>, 
 async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, ReadError> {
     let at = &at;
     let zero = Cursor::default();
-    let mut resumed = None;
+    let mut resumed = false;
     let mut from = p.from;
-    if p.kind == Kind::Final && !p.marks.is_empty() {
-        from = &zero;
-        for (i, m) in p.marks.iter().enumerate().rev() {
-            // a mark above this read's block is not on its chain
-            if m.number <= at.number && pool.hash_at(at, m.number).await?.0 == m.hash {
-                resumed = Some(i);
-                from = &m.cursor;
-                break;
-            }
+    if let Some(m) = p.mark {
+        // ZAP-0078 "Behind": a final block below the checkpoint's says nothing about it: this node's failed read
+        if at.number < m.number {
+            return Err(ReadError::Failure(EndpointFailure::new(
+                at.endpoint,
+                FailureKind::BehindHead,
+                "a final block below the checkpoint's",
+            )));
         }
+        resumed = pool.hash_at(at, m.number).await?.0 == m.hash;
+        from = if resumed { &m.cursor } else { &zero };
     }
     let w = |slot: W| async move { word(pool, at, p.token, &slot).await };
     let internal = |_| malformed(at, "layout");
+    // ZAP-0078 "A read's own pages are whole": a position below its count that holds nothing is this node's fault, for
+    // every reader alike, before anything is matched
+    let short = || malformed(at, "a pool page short of its count");
     let rec = word(pool, at, p.factory, &rec_slot(&p.token.into_array())).await?;
     let code = pool.code_at(at, p.token).await?.to_vec();
     let modes = w(ns("associationMode").map_err(internal)?).await?;
@@ -367,17 +378,23 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, Re
     for i in span(at, from.tree.next, next)? {
         leaves.push(w(slot_of("leaves[U]", &be(i)).map_err(internal)?).await?);
     }
-    let mut deliveries = vec![];
+    let mut deliveries: Vec<(W, Vec<u8>)> = vec![];
     if p.kind == Kind::Final {
         let end = field(&counters, "deliveryCount").map_err(internal)?;
+        let mut above = None;
         for i in span(at, from.delivery, end)? {
             let r = w(slot_of("deliveries[U].leafIndex", &be(i)).map_err(internal)?).await?;
             let ptr = Address::from_slice(&r[8..28]);
-            let c = if ptr.is_zero() {
-                vec![]
-            } else {
-                pool.code_at(at, ptr).await?.to_vec()
-            };
+            if ptr.is_zero() {
+                return Err(short());
+            }
+            let c = pool.code_at(at, ptr).await?.to_vec();
+            // one record per leaf at most, in rising leaf order (ZAP-0011)
+            let leaf = field(&r, "deliveries[U].leafIndex").map_err(internal)?;
+            if c.is_empty() || leaf >= next || above.is_some_and(|a| leaf <= a) {
+                return Err(short());
+            }
+            above = Some(leaf);
             deliveries.push((r, c));
         }
     }
@@ -399,6 +416,9 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, Re
     // a final read's deposit record at `label`, its third word `w2` already read; a hidden one's transfer words too,
     // whoever deposited it: nothing in the trace tells the reader's own (ZAP-0056 "Privacy")
     let record = |label: W, w2: W| async move {
+        if label == [0; 32] {
+            return Err(short());
+        }
         let d = w(slot_of("deposits[V].depositor", &label).map_err(internal)?).await?;
         let r = w(slot_of("deposits[V].ref", &label).map_err(internal)?).await?;
         let source = field(&w2, "deposits[V].source").map_err(internal)?;
@@ -461,6 +481,13 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, Re
             let nf = w(slot_of("spends[U]", &be(i)).map_err(internal)?).await?;
             let rec = w(slot_of("nullifiers[V]", &nf).map_err(internal)?).await?;
             let memo = w(slot_of("withdrawMemos[V]", &nf).map_err(internal)?).await?;
+            // its record written with it, its change's leaf in this read's tree (kind 2, a ragequit, has none)
+            if nf == [0; 32]
+                || !(1..=3).contains(&rec[31])
+                || (rec[31] != 2 && change_index(&rec) >= next)
+            {
+                return Err(short());
+            }
             // every hidden-amount withdraw's credit, whoever it pays (ZAP-0056 "Privacy")
             let credit = if rec[31] == KIND_CREDIT {
                 Some(credit_at(pool, at, p.token, &nf).await?)
@@ -565,9 +592,9 @@ fn note_run(from: &TreeState, leaves: &[W], follow: Option<u64>) -> Result<TreeR
 pub(crate) struct Pages {
     pub block: u64,
     pub hash: W,
-    /// the cursor the pages start from: the one given, or the newest canonical mark's (`resumed`), or 0
+    /// the cursor the pages start from: the one given, or the canonical mark's (`resumed`), or 0
     pub from: Cursor,
-    pub resumed: Option<usize>,
+    pub resumed: bool,
     pub next_index: u64,
     pub delivery_count: u64,
     /// `leaves` from the cursor's tree position to `next_index`
@@ -655,18 +682,19 @@ pub(crate) async fn final_pages(
     token: &str,
     from: &Cursor,
 ) -> Result<Pages, SdkError> {
-    pages_of(sdk, chain, token, from, &[], None).await
+    pages_of(sdk, chain, token, from, None, None).await
 }
 
-/// [`final_pages`] from the checkpoints `marks` (oldest first): from the newest whose block is still canonical at the
-/// read's node, else from 0 (ZAP-0056: a checkpoint reorganised away is discarded with what was read past it).
+/// [`final_pages`] from the checkpoint `mark` while its block is canonical at the read's node, else every list from 0
+/// (owner 2026-12-22: a discarded checkpoint rereads from position 0). A final block below the checkpoint's is that
+/// node's failed read.
 pub(crate) async fn final_resume(
     sdk: &Sdk,
     chain: &str,
     token: &str,
-    marks: &[Mark],
+    mark: Option<&Mark>,
 ) -> Result<Pages, SdkError> {
-    pages_of(sdk, chain, token, &Cursor::default(), marks, None).await
+    pages_of(sdk, chain, token, &Cursor::default(), mark, None).await
 }
 
 /// [`final_resume`] for `ua`'s scan: its `poolNonce` read with the pages.
@@ -675,9 +703,9 @@ pub(crate) async fn final_scan(
     chain: &str,
     token: &str,
     ua: &W,
-    marks: &[Mark],
+    mark: Option<&Mark>,
 ) -> Result<Pages, SdkError> {
-    pages_of(sdk, chain, token, &Cursor::default(), marks, Some(*ua)).await
+    pages_of(sdk, chain, token, &Cursor::default(), mark, Some(*ua)).await
 }
 
 async fn pages_of(
@@ -685,14 +713,14 @@ async fn pages_of(
     chain: &str,
     token: &str,
     given: &Cursor,
-    marks: &[Mark],
+    mark: Option<&Mark>,
     ua: Option<W>,
 ) -> Result<Pages, SdkError> {
-    let (r, number, hash) = read(sdk, chain, token, given, marks, Kind::Final, ua).await?;
-    let from = match (marks.is_empty(), r.resumed) {
-        (true, _) => given.clone(),
-        (false, Some(i)) => marks.get(i).ok_or(SdkError::Internal)?.cursor.clone(),
-        (false, None) => Cursor::default(),
+    let (r, number, hash) = read(sdk, chain, token, given, mark, Kind::Final, ua).await?;
+    let from = match mark {
+        None => given.clone(),
+        Some(m) if r.resumed => m.cursor.clone(),
+        Some(_) => Cursor::default(),
     };
     let next_index = field(&r.counters, "nextIndex")?;
     let run = note_run(&from.tree, &r.leaves, None)?;
@@ -801,7 +829,7 @@ pub(crate) async fn head_roots(
     note: Option<u64>,
     deposit: Option<u64>,
 ) -> Result<HeadRoots, SdkError> {
-    let (r, number, _) = read(sdk, chain, token, from, &[], Kind::Head, None).await?;
+    let (r, number, _) = read(sdk, chain, token, from, None, Kind::Head, None).await?;
     let run = note_run(&from.tree, &r.leaves, note)?;
     let root = newest(&r.roots, field(&r.counters, "rootCount")?)?;
     if run.root != root || run.state.next != field(&r.counters, "nextIndex")? {
@@ -869,7 +897,7 @@ async fn read(
     chain: &str,
     token: &str,
     from: &Cursor,
-    marks: &[Mark],
+    mark: Option<&Mark>,
     kind: Kind,
     ua: Option<W>,
 ) -> Result<(Raw, u64, B256), SdkError> {
@@ -889,7 +917,7 @@ async fn read(
         factory: Address::from(factory),
         token: Address::from(t),
         from,
-        marks,
+        mark,
         kind,
         ua,
     };

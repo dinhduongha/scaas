@@ -13,8 +13,8 @@ use super::*;
 use crate::confidential::pool::spend;
 use crate::confidential::pool_read::tests::fake_chain::{block, Fake};
 use crate::confidential::pool_read::tests::{
-    chain_derived, forget, get as get_word, history, is_node_fault, keyed, one, pin_row, pin_slot,
-    positions, put as put_word, set_words, w32, FINAL, HEAD,
+    chain_derived, failed_read, forget, get as get_word, history, is_node_fault, keyed, one,
+    pin_row, pin_slot, positions, put as put_word, set_words, w32, FINAL, HEAD,
 };
 use crate::confidential::pool_read::{final_resume, Pages};
 use crate::confidential::pool_scan::scan;
@@ -44,14 +44,14 @@ fn mark_of(p: &Pages) -> Mark {
 
 /// The fake moved on by `n` blocks (its storage unchanged), so that the blocks of earlier reads lie below the new final
 /// block.
-fn advance(c: &Fake, n: u64) {
+pub(crate) fn advance(c: &Fake, n: u64) {
     let mut cc = c.lock().unwrap();
     cc.finalized = FINAL + n;
     cc.head = HEAD + n;
 }
 
 /// Block `number` answered with another hash from now on: the block a checkpoint was read at reorganised away.
-fn reorganise(c: &Fake, number: u64) {
+pub(crate) fn reorganise(c: &Fake, number: u64) {
     let prev = c.lock().unwrap().on_rpc.take();
     c.lock().unwrap().on_rpc = Some(Arc::new(move |cc, r| {
         if r["method"] == "eth_getBlockByNumber"
@@ -68,7 +68,7 @@ fn reorganise(c: &Fake, number: u64) {
     }));
 }
 
-fn scope_of(h: &Value, ua: &str) -> Scope {
+pub(crate) fn scope_of(h: &Value, ua: &str) -> Scope {
     Scope::Pool {
         chain_uid: w32(h["chainUid"].as_str().unwrap()),
         ua: w32(ua),
@@ -84,7 +84,7 @@ async fn exclusion_behind_cursor_shown() {
     let h = history("lineage_bundle");
     let (s, c, token) = one(h, "final", None).await;
     chain_derived(&c, &token, 0);
-    let p = final_resume(&s, "local", &token, &[]).await.unwrap();
+    let p = final_resume(&s, "local", &token, None).await.unwrap();
     let a = p
         .assoc
         .as_ref()
@@ -94,10 +94,8 @@ async fn exclusion_behind_cursor_shown() {
     let m = mark_of(&p);
     advance(&c, 2);
     // the same epoch: from the checkpoint's position, no deposit read again
-    let q = final_resume(&s, "local", &token, std::slice::from_ref(&m))
-        .await
-        .unwrap();
-    assert_eq!(q.resumed, Some(0));
+    let q = final_resume(&s, "local", &token, Some(&m)).await.unwrap();
+    assert!(q.resumed);
     let qa = q.assoc.unwrap();
     assert_eq!((qa.start, qa.deposits.len()), (5, 0));
     // position 1 excluded behind the cursor, no deposit after it: the window restarted (epoch 1)
@@ -107,7 +105,7 @@ async fn exclusion_behind_cursor_shown() {
     w[31 - pin_row("deposits[V].excluded").2 as usize] = 1;
     put_word(&c, &token, &slot, &w);
     chain_derived(&c, &token, 1);
-    let r = final_resume(&s, "local", &token, std::slice::from_ref(&m))
+    let r = final_resume(&s, "local", &token, Some(&m))
         .await
         .expect("the reread at the new epoch");
     let ra = r.assoc.unwrap();
@@ -131,7 +129,7 @@ async fn reread_without_the_assoc_root_refused() {
     let h = history("lineage_bundle");
     let (s, c, token) = one(h, "final", None).await;
     chain_derived(&c, &token, 0);
-    let m = mark_of(&final_resume(&s, "local", &token, &[]).await.unwrap());
+    let m = mark_of(&final_resume(&s, "local", &token, None).await.unwrap());
     advance(&c, 2);
     // the epoch moved, one flag flipped, the window's root not recomputed
     let mut aw = [0u8; 32];
@@ -143,55 +141,39 @@ async fn reread_without_the_assoc_root_refused() {
     let mut w = get_word(&c, &token, &slot);
     w[31 - pin_row("deposits[V].excluded").2 as usize] = 1;
     put_word(&c, &token, &slot, &w);
-    let e = final_resume(&s, "local", &token, std::slice::from_ref(&m))
+    let e = final_resume(&s, "local", &token, Some(&m))
         .await
         .expect_err("a reread that does not give the block's association root");
     assert!(is_node_fault(&e), "{e:?}");
     // the control: the root recomputed for the flipped flag
     chain_derived(&c, &token, 1);
-    final_resume(&s, "local", &token, &[m]).await.unwrap();
+    final_resume(&s, "local", &token, Some(&m)).await.unwrap();
 }
 
-/// ZAP-0056 checkpoint vector: a checkpoint on a block reorganised away is discarded; the read resumes from the last
-/// canonical one, or from 0; the store keeps the checkpoints up to it and the next.
+/// ZAP-0056 checkpoint vector (owner 2026-12-22): a checkpoint on a block reorganised away is discarded and every list
+/// reread from position 0; a canonical one is read on from (the control); the store keeps one checkpoint a tier, each
+/// commit's in place of the last.
 #[tokio::test(flavor = "multi_thread")]
 async fn reorganised_checkpoint_discarded() {
     let h = history("import_lines");
     let (s, c, token) = one(h, "full", None).await;
-    let first = Mark {
-        number: 3,
-        hash: w32(&crate::confidential::pool_read::tests::fake_chain::hash_of(
-            3,
-        )),
-        cursor: Cursor::default(),
-    };
-    let p = final_resume(&s, "local", &token, std::slice::from_ref(&first))
+    let p = final_resume(&s, "local", &token, None).await.unwrap();
+    assert_eq!((p.resumed, p.leaves.len()), (false, 10));
+    let mark = mark_of(&p);
+    advance(&c, 2);
+    let q = final_resume(&s, "local", &token, Some(&mark))
         .await
         .unwrap();
-    assert_eq!((p.resumed, p.leaves.len()), (Some(0), 10));
-    let second = mark_of(&p);
-    advance(&c, 2);
-    let marks = [first.clone(), second.clone()];
-    let q = final_resume(&s, "local", &token, &marks).await.unwrap();
-    assert_eq!(
-        (q.resumed, q.leaves.len()),
-        (Some(1), 0),
-        "from the newest canonical"
-    );
-    reorganise(&c, second.number);
+    assert_eq!((q.resumed, q.leaves.len()), (true, 0), "from the canonical");
+    reorganise(&c, mark.number);
     forget(&c);
-    let q = final_resume(&s, "local", &token, &marks).await.unwrap();
-    assert_eq!(q.resumed, Some(0), "the reorganised checkpoint passed over");
+    let q = final_resume(&s, "local", &token, Some(&mark))
+        .await
+        .unwrap();
+    assert!(!q.resumed, "the reorganised checkpoint passed over");
     assert_eq!((q.from.tree.next, q.leaves.len()), (0, 10));
-    assert_eq!(q.root, p.root);
-    reorganise(&c, first.number);
-    let q = final_resume(&s, "local", &token, &marks).await.unwrap();
-    assert_eq!(
-        (q.resumed, q.leaves.len()),
-        (None, 10),
-        "none canonical: from 0"
-    );
-    // the store: the checkpoints after the resumed one discarded with the entries read past it
+    assert_eq!((q.from.clone(), q.root), (Cursor::default(), p.root));
+    // the store: the next checkpoint in place of the discarded one, with the entries read past it
     let seed = "main";
     let scope = Scope::Ua { ua: [7; 32] };
     let e = |p: u64| Name::Entry {
@@ -200,84 +182,165 @@ async fn reorganised_checkpoint_discarded() {
         mark: 1,
     };
     let ck = |m: &Mark| Checkpoint::of(m, BTreeMap::new(), BTreeMap::new());
-    for (i, m) in marks.iter().enumerate() {
-        let (_, base) = checkpoints(&s, seed, &scope, TIER).await.unwrap();
-        let staged = [(e(i as u64 + 4), format!("e{i}"))];
-        commit(
-            &s,
-            seed,
-            &scope,
-            Commit {
-                tier: TIER,
-                base,
-                keep: i,
-                staged: &staged,
-                removed: &[],
-                next: ck(m),
-            },
-        )
-        .await
-        .unwrap();
-    }
-    let (held, base) = checkpoints(&s, seed, &scope, TIER).await.unwrap();
-    assert_eq!(held, vec![ck(&first), ck(&second)]);
+    let put = |base, staged: Vec<(Name, String)>, removed: Vec<Name>, next| {
+        let s = s.clone();
+        async move {
+            commit(
+                &s,
+                seed,
+                &scope,
+                Commit {
+                    tier: TIER,
+                    base,
+                    staged: &staged,
+                    removed: &removed,
+                    next,
+                },
+            )
+            .await
+        }
+    };
+    let staged = vec![(e(4), "e4".to_owned()), (e(5), "e5".to_owned())];
+    put(None, staged, vec![], ck(&mark)).await.unwrap();
+    let (held, base) = checkpoint(&s, seed, &scope, TIER).await.unwrap();
+    assert_eq!(held, Some(ck(&mark)));
     assert_eq!(
-        held[1].mark().unwrap(),
-        second,
+        held.unwrap().mark().unwrap(),
+        mark,
         "a checkpoint gives back its block and cursor"
     );
-    let resumed = Mark {
+    let later = Mark {
         number: FINAL + 2,
         hash: [9; 32],
         cursor: Cursor::default(),
     };
-    commit(
-        &s,
-        seed,
-        &scope,
-        Commit {
-            tier: TIER,
-            base,
-            keep: 1,
-            staged: &[],
-            removed: &[e(5)],
-            next: ck(&resumed),
-        },
-    )
-    .await
-    .unwrap();
-    let (held, _) = checkpoints(&s, seed, &scope, TIER).await.unwrap();
-    assert_eq!(
-        held,
-        vec![ck(&first), ck(&resumed)],
-        "the reorganised one dropped"
-    );
+    put(base, vec![], vec![e(5)], ck(&later)).await.unwrap();
     // a commit on a revision another one replaced publishes nothing
-    let refused = commit(
-        &s,
-        seed,
-        &scope,
-        Commit {
-            tier: TIER,
-            base,
-            keep: 0,
-            staged: &[],
-            removed: &[],
-            next: ck(&first),
-        },
-    )
-    .await
-    .expect_err("a commit on a replaced revision");
+    let refused = put(base, vec![], vec![], ck(&mark))
+        .await
+        .expect_err("a commit on a replaced revision");
     assert_eq!(refused.code(), SdkError::StoreConflict.code());
     assert_eq!(
-        checkpoints(&s, seed, &scope, TIER).await.unwrap().0.len(),
-        2
+        checkpoint(&s, seed, &scope, TIER).await.unwrap().0,
+        Some(ck(&later)),
+        "the discarded one dropped"
     );
     assert_eq!(
         names(&s, seed, &scope).await.unwrap(),
         vec![e(4)],
         "what was read past it dropped"
     );
+}
+
+/// ZAP-0078 "Behind" (re-review S2): a read whose final block lies below the checkpoint's is that node's failed read: no
+/// page is returned from 0, so nothing is discarded on its word. The controls: the checkpoint's own final block, and one
+/// of its number with another hash, which discards it.
+#[tokio::test(flavor = "multi_thread")]
+async fn final_block_below_the_checkpoint_is_a_failed_read() {
+    let h = history("import_lines");
+    let (s, c, token) = one(h, "full", None).await;
+    let mark = mark_of(&final_resume(&s, "local", &token, None).await.unwrap());
+    c.lock().unwrap().finalized = FINAL - 2;
+    let e = final_resume(&s, "local", &token, Some(&mark))
+        .await
+        .expect_err("a final block below the checkpoint's");
+    assert!(failed_read(&e, scaas_rpc::FailureKind::BehindHead), "{e:?}");
+    c.lock().unwrap().finalized = FINAL;
+    assert!(
+        final_resume(&s, "local", &token, Some(&mark))
+            .await
+            .unwrap()
+            .resumed
+    );
+    reorganise(&c, mark.number);
+    advance(&c, 1);
+    assert!(
+        !final_resume(&s, "local", &token, Some(&mark))
+            .await
+            .unwrap()
+            .resumed
+    );
+}
+
+/// ZAP-0078 "The leaf pages and the spend pages below the checkpoint are kept": whole over several items, read back only
+/// when the items hold exactly the counts asked and each item's content is its name's; one record short, one item
+/// missing or one changed: none.
+#[tokio::test(flavor = "multi_thread")]
+async fn kept_pages_are_whole_or_none() {
+    let s = sdk_on(MemoryStore::new()).await;
+    let scope = Scope::Ua { ua: [8; 32] };
+    let w = |a: u8, i: u64| {
+        let mut w = [a; 32];
+        w[24..].copy_from_slice(&i.to_be_bytes());
+        w
+    };
+    let leaves: Vec<W> = (0..5_000).map(|i| w(1, i)).collect();
+    let spends: Vec<[W; 3]> = (0..4_100).map(|i| [w(2, i), w(3, i), w(4, i)]).collect();
+    let mut all: Vec<Name> = vec![];
+    let mut kept = Kept::default();
+    // three scans' pages: the short last item written again longer, the full ones left
+    for (l, sp) in [
+        (0..10, 0..0),
+        (10..4_097, 0..4_096),
+        (4_097..5_000, 4_096..4_100),
+    ] {
+        let (staged, removed) = kept.extend(&leaves[l], &spends[sp], &all);
+        for (n, t) in &staged {
+            put(&s, "main", &scope, n, t).await.unwrap();
+        }
+        for n in &removed {
+            remove(&s, "main", &scope, n).await.unwrap();
+        }
+        all = names(&s, "main", &scope).await.unwrap();
+    }
+    assert_eq!(all.len(), 4, "{all:?}");
+    let read = |all: Vec<Name>, n: u64, m: u64| {
+        let s = s.clone();
+        async move { kept_pages(&s, "main", &scope, &all, n, m).await.unwrap() }
+    };
+    let got = read(all.clone(), 5_000, 4_100).await;
+    assert_eq!(got, Some(Kept { leaves, spends }));
+    for (n, m) in [
+        (4_999, 4_100),
+        (5_001, 4_100),
+        (5_000, 4_099),
+        (5_000, 4_101),
+    ] {
+        assert_eq!(read(all.clone(), n, m).await, None, "{n} {m}");
+    }
+    for i in 0..all.len() {
+        let mut short = all.clone();
+        short.remove(i);
+        assert_eq!(read(short, 5_000, 4_100).await, None, "item {i} missing");
+    }
+    let (n, t) = pages_item(false, 4_096, &[[5; 32]; 904], 1);
+    assert!(!all.contains(&n));
+    put(&s, "main", &scope, &all[1], &t).await.unwrap();
+    assert_eq!(read(all, 5_000, 4_100).await, None, "an item changed");
+}
+
+/// ZAP-0078's `linesDigest` as a known answer over two fixed pairs (`u64be(2)`, then each record's and each entry's
+/// keccak256; computed apart, by the reference in the comment); a third record changes it, and so does their order.
+#[test]
+fn lines_digest_known_answer() {
+    let d = |v: &[(&'static str, &'static str)]| lines_digest(v.iter().copied());
+    // clientkeys' noble keccak256 over the same bytes
+    let two = d(&[("record-a", "entry-a"), ("record-b", "entry-b")]);
+    assert_eq!(
+        two,
+        "0xad11643cdaf5217b500542fa32437446ef7c24851102b0303aa3d536a26ce211"
+    );
+    assert_eq!(
+        d(&[]),
+        "0x011b4d03dd8c01f1049143cf9c4c817e4b167f1d1b83e5c6f0f10d89ba1e7bce"
+    );
+    let three = d(&[
+        ("record-a", "entry-a"),
+        ("record-b", "entry-b"),
+        ("record-c", "entry-c"),
+    ]);
+    assert_ne!(three, two);
+    assert_ne!(d(&[("record-b", "entry-b"), ("record-a", "entry-a")]), two);
 }
 
 /// ZAP-0056 / ZAP-0074 (Codex L3L4 E-10): a kept opening is used again only after `ua-rs` matched it to the canonical leaf
@@ -340,7 +403,7 @@ async fn replay_rechecks_kept_openings() {
             .map(|n| n["position"].as_u64().unwrap())
             .collect()
     };
-    let p = final_resume(&s, "local", &token, &[]).await.unwrap();
+    let p = final_resume(&s, "local", &token, None).await.unwrap();
     let first = scan(&sp, &[1], false, &p, &[]).unwrap();
     assert_eq!(held(&first.notes), vec![1]);
     assert_eq!(first.staged.len(), 1);
@@ -352,7 +415,6 @@ async fn replay_rechecks_kept_openings() {
         Commit {
             tier: TIER,
             base: None,
-            keep: 0,
             staged: &first.staged,
             removed: &[],
             next: Checkpoint::of(&mark, BTreeMap::new(), BTreeMap::new()),
@@ -369,10 +431,10 @@ async fn replay_rechecks_kept_openings() {
     advance(&c, 2);
     // the control: the same leaf at position 1, the kept entry used, nothing stale
     reorganise(&c, mark.number);
-    let r = final_resume(&s, "local", &token, std::slice::from_ref(&mark))
+    let r = final_resume(&s, "local", &token, Some(&mark))
         .await
         .unwrap();
-    assert_eq!(r.resumed, None);
+    assert!(!r.resumed);
     let again = scan(
         &sp,
         &[1],
@@ -385,7 +447,7 @@ async fn replay_rechecks_kept_openings() {
     assert!(again.stale.is_empty() && again.staged.is_empty());
     // position 1 reused for another leaf on the new branch
     set_words(&c, h, "second");
-    let r = final_resume(&s, "local", &token, std::slice::from_ref(&mark))
+    let r = final_resume(&s, "local", &token, Some(&mark))
         .await
         .unwrap();
     let e = kept(s.clone(), set.clone(), scope).await;
@@ -396,7 +458,7 @@ async fn replay_rechecks_kept_openings() {
         "no stale note, no value from it"
     );
     assert_eq!(replay.stale, vec![e[0].0.clone()], "the entry found stale");
-    let (_, base) = checkpoints(&s, &set, &scope, TIER).await.unwrap();
+    let (_, base) = checkpoint(&s, &set, &scope, TIER).await.unwrap();
     commit(
         &s,
         &set,
@@ -404,7 +466,6 @@ async fn replay_rechecks_kept_openings() {
         Commit {
             tier: TIER,
             base,
-            keep: 0,
             staged: &replay.staged,
             removed: &replay.stale,
             next: Checkpoint::of(&mark_of(&r), BTreeMap::new(), BTreeMap::new()),
@@ -557,10 +618,10 @@ fn entries(from: u64, n: u64) -> Vec<(Name, String)> {
         .collect()
 }
 
-/// What a scope holds: its checkpoints (with coverage and evidence) and its names.
-async fn held(s: &Sdk, scope: &Scope) -> (Vec<Checkpoint>, Vec<Name>) {
+/// What a scope holds: its checkpoint (with coverage and evidence) and its names.
+async fn held(s: &Sdk, scope: &Scope) -> (Option<Checkpoint>, Vec<Name>) {
     (
-        checkpoints(s, "main", scope, TIER).await.unwrap().0,
+        checkpoint(s, "main", scope, TIER).await.unwrap().0,
         names(s, "main", scope).await.unwrap(),
     )
 }
@@ -572,8 +633,8 @@ async fn scan_commit(
     staged: &[(Name, String)],
     next: Checkpoint,
 ) -> Result<(), SdkError> {
-    let (h, base) = checkpoints(s, "main", scope, TIER).await?;
-    if h.last() == Some(&next) {
+    let (h, base) = checkpoint(s, "main", scope, TIER).await?;
+    if h.as_ref() == Some(&next) {
         // the revision already published: nothing outstanding
         return Ok(());
     }
@@ -584,7 +645,6 @@ async fn scan_commit(
         Commit {
             tier: TIER,
             base,
-            keep: h.len(),
             staged,
             removed: &[],
             next,
@@ -641,7 +701,7 @@ async fn before_publication(
         "one publication, on the retry"
     );
     let (h, n) = held(&s, &scope).await;
-    assert_eq!(h.last(), Some(&ck(2)));
+    assert_eq!(h.as_ref(), Some(&ck(2)));
     assert_eq!(n.len(), 1 + staged.len(), "each entry once");
 }
 
@@ -675,7 +735,7 @@ async fn checkpoint_survives_store_failure() {
         let s = if same { s } else { sdk_on(f.clone()).await };
         let (h, n) = held(&s, &scope).await;
         assert_eq!(
-            h.last(),
+            h.as_ref(),
             Some(&ck(2)),
             "the new revision verified on reopen"
         );
@@ -764,7 +824,7 @@ async fn checkpoint_survives_profile_failure() {
             names: seeded.iter().map(|(n, _)| n.text().unwrap()).collect(),
             ckpts: BTreeMap::new(),
         };
-        ix.ckpts.insert(TIER.into(), vec![ck(1)]);
+        ix.ckpts.insert(TIER.into(), ck(1));
         items.push((index_name(&scope), serde_json::to_vec(&ix).unwrap()));
         core.pool_seed(PoolTree::Zether, &items, &[]).unwrap();
         let f = Faulty::over(part);
@@ -781,7 +841,7 @@ async fn checkpoint_survives_profile_failure() {
         );
         scan_commit(&s, &scope, &staged, ck(2)).await.unwrap();
         let (h, n) = held(&s, &scope).await;
-        assert_eq!((h.last(), n.len()), (Some(&ck(2)), 65_538));
+        assert_eq!((h.as_ref(), n.len()), (Some(&ck(2)), 65_538));
         std::fs::remove_dir_all(&dir).ok();
         // the publication fails
         let (dir, _core, part) = profile(&format!("pub-{same}"));
@@ -816,7 +876,7 @@ async fn checkpoint_survives_profile_failure() {
             "no second publication"
         );
         assert_eq!(
-            held(&s, &scope).await.0.last(),
+            held(&s, &scope).await.0.as_ref(),
             Some(&ck(2)),
             "the new revision verified"
         );
