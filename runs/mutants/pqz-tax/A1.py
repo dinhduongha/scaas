@@ -48,4 +48,58 @@ TASKS["A1"] = [
         "BALANCE_BELOW_TOTAL",
     ),
     ("rate-range", [(TAX, "w[k] > PPM", "w[k] > PPM + 1n")], ck(RULE, "taxBlock refuses"), "taxRateLo"),
+    (
+        "F-ceiling",
+        [(TAX, "PPM * f + (PPM - 1n) <", "PPM * f <")],
+        ck(RULE, "every row of rule.json"),
+        "N = 1050: F = 10",
+    ),
+    (
+        "L-product-64-bit",
+        [(TAX, "< w.taxRateLo * n + PPM", "< BigInt.asUintN(64, w.taxRateLo * n) + PPM")],
+        ck(RULE, "every row of rule.json"),
+        "T1 10 %, top: one below",
+    ),
+    (
+        "F-product-64-bit",
+        [(TAX, "< w.feeRateLo * n + PPM", "< BigInt.asUintN(64, w.feeRateLo * n) + PPM")],
+        ck(RULE, "every row of rule.json"),
+        "N = 10^19: one below",
+    ),
+    (
+        "L-larger-not-sum",
+        [
+            (
+                TAX,
+                "< w.taxRateLo * n + PPM * w.taxFloor)",
+                "< (w.taxRateLo * n > PPM * w.taxFloor ? w.taxRateLo * n : PPM * w.taxFloor))",
+            )
+        ],
+        ck(RULE, "every row of rule.json"),
+        "10 % and a floor of 5: one below",
+    ),
+    (
+        "F-larger-not-sum",
+        [
+            (
+                TAX,
+                "< w.feeRateLo * n + PPM * w.feeFloor)",
+                "< (w.feeRateLo * n > PPM * w.feeFloor ? w.feeRateLo * n : PPM * w.feeFloor))",
+            )
+        ],
+        ck(RULE, "every row of rule.json"),
+        "fee 1 % and a floor of 7: one below",
+    ),
+    (
+        "public-floor-ceiling",
+        [
+            (
+                TAX,
+                "w.feeFloor + (w.feeRateLo * w.minAmt) / PPM",
+                "w.feeFloor + (w.feeRateLo * w.minAmt + PPM - 1n) / PPM",
+            )
+        ],
+        ck(RULE, "every row of rule.json"),
+        "minAmt 550",
+    ),
 ]

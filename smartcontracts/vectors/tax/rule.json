@@ -226,6 +226,29 @@
    "publicFeeFloor": "0"
   },
   {
+   "id": "T1 10 %, top: one below",
+   "N": "16769767339735956014",
+   "T": "1676976733973595600",
+   "F": "0",
+   "fee": "0",
+   "words": {
+    "payee": "0x7e49c5b1712e546a4a6909aec397e936d491562aaa6f03fa087a7e394923ad94",
+    "taxAccount": "0xf0fefaa1db3aa0689f4043f784b7ac5b818a1f1898e005a2f6b706d68f2536a9",
+    "feePayee": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "taxRateLo": "100000",
+    "taxFloor": "0",
+    "taxRateHi": "100000",
+    "taxCap": "0",
+    "minAmt": "0",
+    "feeRateLo": "0",
+    "feeFloor": "0",
+    "payId": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "envHash": "0x0000000000000000000000000000000000000000000000000000000000000000"
+   },
+   "answer": "TAX_BELOW_FLOOR",
+   "publicFeeFloor": "0"
+  },
+  {
    "id": "T1 10 %, top: N + 1",
    "N": "16769767339735956015",
    "T": "1676976733973595601",
@@ -755,6 +778,52 @@
    "publicFeeFloor": "0"
   },
   {
+   "id": "10 % and a floor of 5: their sum",
+   "N": "1000",
+   "T": "105",
+   "F": "0",
+   "fee": "0",
+   "words": {
+    "payee": "0x7e49c5b1712e546a4a6909aec397e936d491562aaa6f03fa087a7e394923ad94",
+    "taxAccount": "0xf0fefaa1db3aa0689f4043f784b7ac5b818a1f1898e005a2f6b706d68f2536a9",
+    "feePayee": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "taxRateLo": "100000",
+    "taxFloor": "5",
+    "taxRateHi": "1000000",
+    "taxCap": "18446744073709551615",
+    "minAmt": "0",
+    "feeRateLo": "0",
+    "feeFloor": "0",
+    "payId": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "envHash": "0x0000000000000000000000000000000000000000000000000000000000000000"
+   },
+   "answer": "accept",
+   "publicFeeFloor": "0"
+  },
+  {
+   "id": "10 % and a floor of 5: one below",
+   "N": "1000",
+   "T": "104",
+   "F": "0",
+   "fee": "0",
+   "words": {
+    "payee": "0x7e49c5b1712e546a4a6909aec397e936d491562aaa6f03fa087a7e394923ad94",
+    "taxAccount": "0xf0fefaa1db3aa0689f4043f784b7ac5b818a1f1898e005a2f6b706d68f2536a9",
+    "feePayee": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "taxRateLo": "100000",
+    "taxFloor": "5",
+    "taxRateHi": "1000000",
+    "taxCap": "18446744073709551615",
+    "minAmt": "0",
+    "feeRateLo": "0",
+    "feeFloor": "0",
+    "payId": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "envHash": "0x0000000000000000000000000000000000000000000000000000000000000000"
+   },
+   "answer": "TAX_BELOW_FLOOR",
+   "publicFeeFloor": "0"
+  },
+  {
    "id": "minAmt 500: N = 500",
    "N": "500",
    "T": "50",
@@ -983,6 +1052,144 @@
    },
    "answer": "AMOUNT_RANGE",
    "publicFeeFloor": "5"
+  },
+  {
+   "id": "fee (d) 1 %, minAmt 550, N = 1050: F = 10, floor(10.5)",
+   "N": "1050",
+   "T": "105",
+   "F": "10",
+   "fee": "0",
+   "words": {
+    "payee": "0x7e49c5b1712e546a4a6909aec397e936d491562aaa6f03fa087a7e394923ad94",
+    "taxAccount": "0xf0fefaa1db3aa0689f4043f784b7ac5b818a1f1898e005a2f6b706d68f2536a9",
+    "feePayee": "0x3445f0d23e987d6141c7b459fe134495c0154b9f58bcc941c76ad821e3c8e6a5",
+    "taxRateLo": "100000",
+    "taxFloor": "0",
+    "taxRateHi": "100000",
+    "taxCap": "0",
+    "minAmt": "550",
+    "feeRateLo": "10000",
+    "feeFloor": "0",
+    "payId": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "envHash": "0x0000000000000000000000000000000000000000000000000000000000000000"
+   },
+   "answer": "accept",
+   "publicFeeFloor": "5"
+  },
+  {
+   "id": "fee (d) 1 %, minAmt 550, N = 1050: F = 9",
+   "N": "1050",
+   "T": "105",
+   "F": "9",
+   "fee": "0",
+   "words": {
+    "payee": "0x7e49c5b1712e546a4a6909aec397e936d491562aaa6f03fa087a7e394923ad94",
+    "taxAccount": "0xf0fefaa1db3aa0689f4043f784b7ac5b818a1f1898e005a2f6b706d68f2536a9",
+    "feePayee": "0x3445f0d23e987d6141c7b459fe134495c0154b9f58bcc941c76ad821e3c8e6a5",
+    "taxRateLo": "100000",
+    "taxFloor": "0",
+    "taxRateHi": "100000",
+    "taxCap": "0",
+    "minAmt": "550",
+    "feeRateLo": "10000",
+    "feeFloor": "0",
+    "payId": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "envHash": "0x0000000000000000000000000000000000000000000000000000000000000000"
+   },
+   "answer": "FEE_BELOW_FLOOR",
+   "publicFeeFloor": "5"
+  },
+  {
+   "id": "fee (d) 1 %, N = 10^19: F = 10^17",
+   "N": "10000000000000000000",
+   "T": "1000000000000000000",
+   "F": "100000000000000000",
+   "fee": "0",
+   "words": {
+    "payee": "0x7e49c5b1712e546a4a6909aec397e936d491562aaa6f03fa087a7e394923ad94",
+    "taxAccount": "0xf0fefaa1db3aa0689f4043f784b7ac5b818a1f1898e005a2f6b706d68f2536a9",
+    "feePayee": "0x3445f0d23e987d6141c7b459fe134495c0154b9f58bcc941c76ad821e3c8e6a5",
+    "taxRateLo": "100000",
+    "taxFloor": "0",
+    "taxRateHi": "100000",
+    "taxCap": "0",
+    "minAmt": "500",
+    "feeRateLo": "10000",
+    "feeFloor": "0",
+    "payId": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "envHash": "0x0000000000000000000000000000000000000000000000000000000000000000"
+   },
+   "answer": "accept",
+   "publicFeeFloor": "5"
+  },
+  {
+   "id": "fee (d) 1 %, N = 10^19: one below",
+   "N": "10000000000000000000",
+   "T": "1000000000000000000",
+   "F": "99999999999999999",
+   "fee": "0",
+   "words": {
+    "payee": "0x7e49c5b1712e546a4a6909aec397e936d491562aaa6f03fa087a7e394923ad94",
+    "taxAccount": "0xf0fefaa1db3aa0689f4043f784b7ac5b818a1f1898e005a2f6b706d68f2536a9",
+    "feePayee": "0x3445f0d23e987d6141c7b459fe134495c0154b9f58bcc941c76ad821e3c8e6a5",
+    "taxRateLo": "100000",
+    "taxFloor": "0",
+    "taxRateHi": "100000",
+    "taxCap": "0",
+    "minAmt": "500",
+    "feeRateLo": "10000",
+    "feeFloor": "0",
+    "payId": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "envHash": "0x0000000000000000000000000000000000000000000000000000000000000000"
+   },
+   "answer": "FEE_BELOW_FLOOR",
+   "publicFeeFloor": "5"
+  },
+  {
+   "id": "fee 1 % and a floor of 7: their sum",
+   "N": "1000",
+   "T": "100",
+   "F": "17",
+   "fee": "0",
+   "words": {
+    "payee": "0x7e49c5b1712e546a4a6909aec397e936d491562aaa6f03fa087a7e394923ad94",
+    "taxAccount": "0xf0fefaa1db3aa0689f4043f784b7ac5b818a1f1898e005a2f6b706d68f2536a9",
+    "feePayee": "0x3445f0d23e987d6141c7b459fe134495c0154b9f58bcc941c76ad821e3c8e6a5",
+    "taxRateLo": "100000",
+    "taxFloor": "0",
+    "taxRateHi": "100000",
+    "taxCap": "0",
+    "minAmt": "500",
+    "feeRateLo": "10000",
+    "feeFloor": "7",
+    "payId": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "envHash": "0x0000000000000000000000000000000000000000000000000000000000000000"
+   },
+   "answer": "accept",
+   "publicFeeFloor": "12"
+  },
+  {
+   "id": "fee 1 % and a floor of 7: one below",
+   "N": "1000",
+   "T": "100",
+   "F": "16",
+   "fee": "0",
+   "words": {
+    "payee": "0x7e49c5b1712e546a4a6909aec397e936d491562aaa6f03fa087a7e394923ad94",
+    "taxAccount": "0xf0fefaa1db3aa0689f4043f784b7ac5b818a1f1898e005a2f6b706d68f2536a9",
+    "feePayee": "0x3445f0d23e987d6141c7b459fe134495c0154b9f58bcc941c76ad821e3c8e6a5",
+    "taxRateLo": "100000",
+    "taxFloor": "0",
+    "taxRateHi": "100000",
+    "taxCap": "0",
+    "minAmt": "500",
+    "feeRateLo": "10000",
+    "feeFloor": "7",
+    "payId": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "envHash": "0x0000000000000000000000000000000000000000000000000000000000000000"
+   },
+   "answer": "FEE_BELOW_FLOOR",
+   "publicFeeFloor": "12"
   }
  ],
  "width": [

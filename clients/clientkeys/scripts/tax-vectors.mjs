@@ -81,6 +81,10 @@ const MIN = { ...T1_10, minAmt: "500" };
 const FEE_C = { ...T1_10, feePayee: id32("feePayee"), feeFloor: "7" };
 const FEE_D = { ...T1_10, feePayee: id32("feePayee"), feeRateLo: "10000", minAmt: "500" };
 
+const T_SUM = block(100_000, 5, 1_000_000, MAX); // a rate and a floor at once: no mode sets both, a reader adds them
+const FEE_D_ODD = { ...FEE_D, minAmt: "550" };
+const FEE_SUM = { ...FEE_D, feeFloor: "7" };
+
 /** The generator's own controls (PTX-0013): a row that fails two rules, and a width row, are refused among the negatives. */
 export function selfTest() {
   const refused = [];
@@ -112,6 +116,7 @@ function ruleJson() {
     row("T1 8 %: one below", T1_8, 1_234_567n, 98_764n, below),
     row("T1 8 %: one above", T1_8, 1_234_567n, 98_766n, above),
     row("T1 10 %, top: N + T = 2^64 - 1", T1_10, topN, topT, "accept"),
+    row("T1 10 %, top: one below", T1_10, topN, topT - 1n, below),
     row("T1 10 %, top: N + 1", T1_10, topN + 1n, topT, "AMOUNT_RANGE"),
     row("T1 10 %, top, with a fee of 1", T1_10, topN, topT, "AMOUNT_RANGE", { fee: 1n }),
     row("T2 8-10 %, N = 1: 0", T2, 1n, 0n, "accept"),
@@ -135,6 +140,8 @@ function ruleJson() {
     row("T3 floor 5, N = 0: least", T3, 0n, 5n, "accept"),
     row("T3 floor 5, N = 0: most", T3, 0n, MAX, "accept"),
     row("T3 floor 5, N = 0: one below", T3, 0n, 4n, below),
+    row("10 % and a floor of 5: their sum", T_SUM, 1000n, 105n, "accept"),
+    row("10 % and a floor of 5: one below", T_SUM, 1000n, 104n, below),
     row("minAmt 500: N = 500", MIN, 500n, 50n, "accept"),
     row("minAmt 500: N = 499 at its exact tax", MIN, 499n, 49n, "NET_BELOW_MIN"),
     row("fee (c) 10 %, floor 7: F = 7", FEE_C, 1000n, 100n, "accept", { F: 7n }),
@@ -145,6 +152,12 @@ function ruleJson() {
     row("fee (d) 1 %, minAmt 500: F at the top, by (R)", FEE_D, 1000n, 100n, "accept", { F: MAX - 1100n }),
     row("fee (d) 1 %, minAmt 500: F = 9", FEE_D, 1000n, 100n, "FEE_BELOW_FLOOR", { F: 9n }),
     row("fee (d) 1 %, minAmt 500: the sum is 2^64", FEE_D, 1000n, 100n, "AMOUNT_RANGE", { F: MAX - 1099n }),
+    row("fee (d) 1 %, minAmt 550, N = 1050: F = 10, floor(10.5)", FEE_D_ODD, 1050n, 105n, "accept", { F: 10n }),
+    row("fee (d) 1 %, minAmt 550, N = 1050: F = 9", FEE_D_ODD, 1050n, 105n, "FEE_BELOW_FLOOR", { F: 9n }),
+    row("fee (d) 1 %, N = 10^19: F = 10^17", FEE_D, 10n ** 19n, 10n ** 18n, "accept", { F: 10n ** 17n }),
+    row("fee (d) 1 %, N = 10^19: one below", FEE_D, 10n ** 19n, 10n ** 18n, "FEE_BELOW_FLOOR", { F: 10n ** 17n - 1n }),
+    row("fee 1 % and a floor of 7: their sum", FEE_SUM, 1000n, 100n, "accept", { F: 17n }),
+    row("fee 1 % and a floor of 7: one below", FEE_SUM, 1000n, 100n, "FEE_BELOW_FLOOR", { F: 16n }),
   ];
 
   const W = MAX + 1n;
