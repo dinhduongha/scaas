@@ -1232,7 +1232,9 @@ record type or registration. The envelope's key is derived from the scheme's sha
 one derived key for two purposes. The envelope names the version it was sealed to; the token checks only that the
 registry holds it. Accepted: whoever holds the record's secret, the holder of an exported view key of a tier that
 carries it included, reads the pool deliveries and the envelopes. The one definition both designs use:
-[PTX-0011](2026-12-22-pqz-taxed-payment.md#PTX-0011).
+[PTX-0011](2026-12-22-pqz-taxed-payment.md#PTX-0011). The payer of an envelope authenticates the record as this
+rule's payer does, an `msig` recipient's under the agreement of at least three nodes
+([PTX-0043](2026-12-22-pqz-taxed-payment.md#PTX-0043)).
 
 <a id="ZAP-0055"></a>**ZAP-0055 — Delivery records.** An [off-chain request](2026-11-28-qr-payloads.md#payment-requests)
 or one reconstructed from the registry (ZAP-0054) supplies the pool fields `(chainUid, token,

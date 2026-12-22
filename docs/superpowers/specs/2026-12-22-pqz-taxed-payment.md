@@ -6,7 +6,7 @@ verified before the fixes, ARCH-POS-0037): PTX-0014 is new; PTX-0002, -0005, -00
 and the class of a payment comes from the seller's signed request (PTX-0006, PTX-0015, R11); the envelope carries
 `salt ‖ payNo` at one fixed size (PTX-0011); the numbers are stated for `n2304-kmax4096` (§8); no form is refused for a gas or block reason, the fit is decided
 at send time from the connected chain's limits (PTX-0041); `taxRecipient` is never empty (PTX-0014). Third revision, owner rulings of the same day: bit 33 is `RELAY_FEE_MIN` (R16); bit 21 stays
-contract-only for the mapping (R17); on an opening token `salt ‖ payNo` is sealed once, 80 B, for the readers of the payment group, who may all read
+contract-only for the mapping (R17; the mapping's bit is 34 since R21); on an opening token `salt ‖ payNo` is sealed once, 80 B, for the readers of the payment group, who may all read
 it (R18, PTX-0016); a registry-key token keeps the envelope. Fourth revision after the second review (verified
 first, ARCH-POS-0037): the statement's keys are pairwise distinct on chain (`KeyReused`, PTX-0033); a `single` request
 names its buyer (PTX-0015; removed since, R20); `taxClass` is in the blob record (PTX-0034); the seal guard covers the auditor as a party
@@ -17,10 +17,22 @@ ARCH-POS-0037): the blob record carries the auditor of the landing (PTX-0034); t
 payee take the fee-leg seat, and the sender's key version is the current one (PTX-0033); the buyer signs under a
 purpose of its own and both purposes are signed by checked calls only (PTX-0032, PTX-0042); a key is authenticated
 before anything is sealed to it (PTX-0043); the seal guard runs once per build in every form (PTX-0022); the verdict
-carries the tax id (PTX-0021); the proof log holds the rule block (PTX-0034); a grant of bit 21 has no scope
-(PTX-0008); the seller is a PQZ key holder (PTX-0015); the known answers are cut by (R) (PTX-0013); O7 to O10 are
-open. Owner ruling of the same day (R20): the seller's request has no single-use mark and no `buyer` word, and
-`requestHash` leaves the buyer's authorization and the event (PTX-0015). Every relation, derivation and format here is
+carries the tax id (PTX-0021); the proof log holds the rule block (PTX-0034); a grant of the mapping's bit has no scope
+(PTX-0008); the seller is a PQZ key holder (PTX-0015); the known answers are cut by (R) (PTX-0013); O7 to O10 were
+open then (ruled since, R21 to R24). Owner ruling of the same day (R20): the seller's request has no single-use mark and no `buyer` word, and
+`requestHash` leaves the buyer's authorization and the event (PTX-0015). Seventh revision after the second Codex
+review and one finding shared with the pool route (each verified first, ARCH-POS-0037; the whole spec reread): an
+`msig` member signs a taxed struct only through a call that rebuilds it from named fields, and the opaque member
+interface becomes an explicit opt-in (PTX-0042, PTX-0044, O11); an `msig` recipient's payment KEM record is read
+under the agreement of at least three nodes (PTX-0043); every key of the statement carries a verified `R_REG`
+proof, which is what excludes a related key (PTX-0033, §6.2); the inputs that rebuild a statement are listed in
+full (PTX-0034); the seller's request and its signature are parameters beside the argument struct (PTX-0030,
+PTX-0031); the verifier service finds a leg's owner by the blob record (§6.2); a standing request can stand in
+for an expired specific one, stated and accepted (PTX-0015); width rows are apart from witness negatives
+(PTX-0013). Owner rulings of the same day on O7 to O10 (R21 to R24): the per-seller mapping has its own bit,
+34 `TAX_ACCOUNT`, and bit 21 is as it was (PTX-0008, [CTR-GOV-0036](../../decisions/CTR-GOV-0036.md)); the
+fee-leg seats, the buyer's own purpose and the reading of the opening KEM key stand as applied. Every relation,
+derivation and format here is
 **UNAUDITED** design. Date 2026-12-22. PQZ only: the Zether counterpart is its own later spec and is never lumped with
 this one (PQZ ≠ Zether).
 
@@ -59,7 +71,7 @@ One line each; the reasoning is in the research note's section named.
 | R4 | Fee modes: (a) none, (b) public fixed (today's model), (c) hidden above `F_min`, (d) hidden above `p_min`; no `p_max`; no fee leg and no ciphertext of 0 without a fee; the fee leg is its own randomness group on every key class | §5.6, §5.7, Q19–Q22, Q25 |
 | R5 | `F_min` and `p_min` are token configuration changed under one new governance bit; a raise after the notice period, a decrease at once | Q23 |
 | R6 | `minAmt`: optional, on `N`, fixed at token creation, immutable | §5.2, Q10, Q11 |
-| R7 | Tax account: one default per token and a mapping seller → account set by the holder of bit 21 `MODERATE`; tokens share nothing; a payment signed against a changed account is refused and signed again | §4.4, Q1 |
+| R7 | Tax account: one default per token and a mapping seller → account set by the holder of its own bit (bit 34 `TAX_ACCOUNT`, R21; first ruled as bit 21); tokens share nothing; a payment signed against a changed account is refused and signed again | §4.4, Q1 |
 | R8 | Offered on sealed-opening tokens from the start: the seller's and the tax account's legs share one group, the relayer's hidden-fee leg is its own group; a relayer does not check its opening before relaying | §4.5, Q9, Q24 |
 | R9 | Payment reference (on an opening token R18 replaces the envelopes): an optional commitment `payId`; an optional envelope to the seller under its payment KEM record of family `pqz-pool`, with its own derivation label, kept in contract state; an optional second envelope to the tax account, off by default; a clear `payNo` cannot be given | §4.7, Q32–Q36 |
 | R10 | A relayer's fee-quote check is its own option and reads public words only | Q21 |
@@ -69,10 +81,14 @@ One line each; the reasoning is in the research note's section named.
 | R14 | A block limit can change, so nothing is removed or refused because of today's 60 M: fee modes (c) and (d) stay on opening tokens, the token never refuses a form for a gas or block reason at any set, and the fit is decided at send time from the connected chain's own block gas limit and per-transaction cap, both read and never literals. The SDK refuses by name before the proof is made and offers the modes that fit; the node refuses by name (owner 2026-12-22; it answers O3) | PTX-0041 |
 | R15 | `taxRecipient` is never empty: `init`'s rule `taxRecipient ≠ 0 ⇔ feature 23` stays on every kind, because the tax address can change, so it is always set and then updated (owner 2026-12-22) | PTX-0014, PTX-0008 |
 | R16 | Bit 33 is named `RELAY_FEE_MIN`; it sets both minimums of the hidden relayer fee, `F_min` and `p_min` (the words `feeFloor` and `feeRateLo`); a power with no scalar and no scope, any holder, valid on kinds 12 and 13 (10 and 11 with the Zether spec), not granted with the issuer seat, not delay-relaxed (owner 2026-12-22; it answers O2) | PTX-0007, [CTR-GOV-0035](../../decisions/CTR-GOV-0035.md) |
-| R17 | Bit 21 stays contract-only (an `msig` UA counts, CTR-AS-0020) for the tax-account mapping (owner 2026-12-22; it answers O4) | PTX-0008 |
+| R17 | The mapping's bit is contract-only (an `msig` UA counts, CTR-AS-0020) (owner 2026-12-22; it answers O4; ruled for bit 21 and carried to bit 34 by R21) | PTX-0008 |
 | R18 | On a sealed-opening token the tax account's holder and the auditor may always read `payNo`. There `salt ‖ payNo` is sealed once for the readers of the payment group (the payee, the tax account, the auditor when on), 80 B, in place of the 1,680 B envelope; the fee payee and the verifier service cannot read it; the second copy has no meaning there. A registry-key token is unchanged: the envelope under the payment KEM record, the tax account's copy an option, off by default (owner 2026-12-22; it answers O6) | PTX-0016, PTX-0011 |
 | R19 | A seller's request has no cancel entry: it ends by its expiry or by its class's retirement (and, until R20 removed the mark, by its use when `single`). A token has 16 tax class ids for its life, used or retired, and a retired id is never reused (owner 2026-12-22; it answers O5) | PTX-0015, PTX-0006 |
 | R20 | The seller's request has no single-use mark and no `buyer` word: `PqzTaxRequest` is `{chainUid, token, seller, taxClass, payId, validUntilBlock}`, and the used-request storage, its view, `TaxRequestUsed` and `TAX_REQUEST_SINGLE_UNBOUND` are removed. Single use promised nothing, since a payment of any amount consumed the request, and it let a third party burn another buyer's request. The amount is hidden, so the contract cannot tell that an order was paid in full or only once: the seller opens the amount and matches it by `payNo` before it delivers, and the wallet warns, from its own record, before it pays a `payId` it has already paid (owner 2026-12-22, after the Codex review) | PTX-0015 |
+| R21 | The per-seller tax-account mapping has its own bit, 34 `TAX_ACCOUNT`, in place of bit 21 (it changes R7 and R17 in the bit only). A power with no scalar and no scope; `validUntil` and `maxUses` bound a limited grant; contract-only, an `msig` UA counts; valid on kinds 10 to 13 on the terms of bit 33. With feature 34 off the token has the default tax account only and entries already set stay in force. Bit 21 `MODERATE` is exactly what it was. Bit 23 still sets the classes and the default tax account. Reasons: bit 21 is a scalar bit of the seizure class with no body yet; a wrap refuses an underlying token that carries `FORCE` or `MODERATE` (CTR-GOV-0005), so the mapping under bit 21 would cost a token its wraps; and a mapping has no amount (owner 2026-12-22; it answers O7) | PTX-0008, PTX-0014, [CTR-GOV-0036](../../decisions/CTR-GOV-0036.md) |
+| R22 | At every taxed payment the tax account and the hidden-fee payee take the fee-leg seat (frozen, the lists, KYC); the payee is not read (owner 2026-12-22; it answers O8) | PTX-0033, [CTR-GOV-0017](../../decisions/CTR-GOV-0017.md) |
+| R23 | The taxed payment has its own signing purpose, `scaas.ua.purpose.pqz-tax-auth.v1` (owner 2026-12-22; it answers O9) | PTX-0032, PTX-0042 |
+| R24 | The opening KEM key is read from a node the reader trusts or by a majority of at least three. Separate work before the freeze: the registry keeps the scoped KEM record's signature in state, which also serves the built op 1 (owner 2026-12-22; it answers O10) | PTX-0043 |
 
 ## 2. Scope
 
@@ -218,13 +234,13 @@ the plain PQZ kinds have no tax configuration and so no taxed entry.
 
 <a id="PTX-0014"></a>**PTX-0014 — Features: what creation requires, and what a feature that is off does. The taxed
 entry never moves a payment without its tax.** A power runs only while its feature is set (`GovernanceUse.use`
-reverts `FeatureNotSet(bit)`), and features 21, 23 and 33 cannot be enabled after creation (only 8, 9 and 28 are
+reverts `FeatureNotSet(bit)`), and features 23, 33 and 34 cannot be enabled after creation (only 8, 9 and 28 are
 enableable), so each is chosen at creation and a disable is final.
 
 | Feature | At creation | Off (never set, or disabled) |
 |---|---|---|
 | 23 `TAX` | required for the taxed entry. `init`'s rule is unchanged on every kind: `taxRecipient ≠ 0 ⇔ feature 23` (R15), so a token with the confidential tax always names a public `taxRecipient` too, set at creation and updated by `setTaxRecipient` | the taxed entry is refused `FeatureNotSet(23)` as its first check, whatever classes are stored; the class setters and the default-account setter are refused; the stored terms stay readable. A disable (the admin's, at once, bit 23 is not delay-relaxed) so ends taxed payments on the token for good; it never turns one into an untaxed payment |
-| 21 `MODERATE` | optional. Without it the token has the default tax account only | the per-seller setter is refused `FeatureNotSet(21)`. Entries already set stay in force and can no longer be changed or cleared; the taxed entry does not read feature 21 and keeps writing `taxAccountOf(payee)` into the statement, so the tax is paid as before. An admin clears the entries it does not want before it disables |
+| 34 `TAX_ACCOUNT` | optional. Without it the token has the default tax account only | the per-seller setter is refused `FeatureNotSet(34)`. Entries already set stay in force and can no longer be changed or cleared; the taxed entry does not read feature 34 and keeps writing `taxAccountOf(payee)` into the statement, so the tax is paid as before. An admin clears the entries it does not want before it disables |
 | 33 `RELAY_FEE_MIN` | optional. Without it both floors are 0 for good | the floors setter is refused `FeatureNotSet(33)`. The floors in force stay in force, and a pending raise matures at its `eta` as announced; the taxed entry does not read feature 33 and checks a fee leg against the floors in force |
 
 - **The two tax addresses.** The public `taxRecipient` (a SIGNING UA, paid in public units by `mtxPayWithTax`) and
@@ -245,9 +261,9 @@ beside the passing control, state hash unchanged), `test_feature23_off_settersRe
 `RegulatedConfigInvalid` on kinds 12 and 13 as on 8 to 11), `test_class_withoutDefaultAccount_refused`,
 `test_defaultAccount_zeroWhileClassExists_refused`, `test_noClass_paymentRefused` (`ConfTaxNotConfigured`; the
 control after the default and a class are set lands),
-`test_feature21_off_mappingFrozen_taxStillPaid` (the payment lands and the mapped account is credited),
+`test_feature34_off_mappingFrozen_taxStillPaid` (the payment lands and the mapped account is credited),
 `test_feature33_off_floorsFrozen_feeLegChecked` (a fee leg below the frozen floor has no valid proof; the pending
-raise matures), `test_features_notEnableable` (21, 23, 33: `FeatureNotEnableable`). Mutant: the entry without its
+raise matures), `test_features_notEnableable` (23, 33, 34: `FeatureNotEnableable`). Mutant: the entry without its
 feature check must turn the first red.
 
 <a id="PTX-0006"></a>**PTX-0006 — Tax classes: a token holds a set of allowed classes under bit 23.** A class is one
@@ -310,21 +326,25 @@ seller's entry when set, else the token's default.
   is 0 at creation and may be 0 only while the token has no class: adding a class with no default is
   `ConfTaxTermsInvalid()`, and setting it to 0 while a class exists is `TaxAccountInvalid(0)`. Its relation to the
   public `taxRecipient`: [PTX-0014](#PTX-0014).
-- **A seller's entry** is set by a holder of bit 21 `MODERATE` (owner 2026-12-22;
-  [CTR-GOV-0008](../../decisions/CTR-GOV-0008.md)'s Change), at once, by its own setter and router twin with the named
+- **A seller's entry** is set by a holder of bit 34 `TAX_ACCOUNT` (R21;
+  [CTR-GOV-0036](../../decisions/CTR-GOV-0036.md)), at once, by its own setter and router twin with the named
   parameters seller UA, account UA, chain word. An account of 0 returns the seller to the default. No delay: an entry
-  can only point tax at another valid account, and it is set back at once.
-- **The grant words of bit 21.** Bit 21 is a scalar bit on the regulated kinds (`_scalarBits()`, the amount of
-  `moderatedTransfer`). The mapping setter moves no amount and calls `use(21, holder, 0)`. A whole-shape holder passes.
-  For a limited holder: `validUntil` and `maxUses` bound it, each change one use, the grantor's too; `total` and
-  `perWindow` are not spent by a scalar of 0, so they bound nothing here; a grant with `min > 0` is refused
-  (`GrantExhausted(0)`); a grant's `scope` is 0: bit 21 is no scoped bit on a token (`_scopeBits()` is 0 on every token kind), so `setGrant`
-  refuses a non-zero scope (`GrantWordRefused(21, 7)`) and a limited holder maps any seller. A moderator limited to
-  one seller is not offered: R7 and R17 ask for none, and it would change the shared grant mechanism
-  ([O7](#12-owner-questions)). A
-  grantor that wants to bound a delegate's mapping changes sets `maxUses`; a limited grant without it changes entries
-  as often as a whole-shape holder, the risk PTX-0009 accepts, ended by the revoke (at once for bit 21). Bit 21 stays
-  in `_scalarBits()`: no mask and no layout moves.
+  can only point tax at another valid account, and it is set back at once. A holder of bit 23 cannot map, and a
+  holder of bit 34 sets neither a class nor the default.
+- **Bit 34 and its grant words.** A power with no scalar and no scope, contract-only (an `msig` UA counts,
+  CTR-AS-0020), valid on kinds 12 and 13 with this spec and 10 and 11 with the Zether spec, chosen at creation and
+  not enableable later (PTX-0014). The setter calls `use(34, holder, 0)`. A whole-shape holder passes. A limited
+  grant takes the words of a scalarless bit and no other (the built `_words`): `validUntil`, `maxUses` (each change
+  one use, the grantor's too) and `delegable`, which needs a `maxUses`; `min`, `max`, `total`, `perWindow`,
+  `window` and a non-zero `scope` are refused at the grant (`GrantWordRefused(34, …)`). So a limited holder maps
+  any seller, as often as its `maxUses` allows before `validUntil`; a holder limited to one seller is not offered
+  (ruled, R21: no scope). The revoke is at once. **Bit 21 `MODERATE` is not used**: it is a scalar bit of the
+  seizure class (`_scalarBits()` of the regulated kinds) with no body yet, a wrap refuses an underlying token that
+  carries it (CTR-GOV-0005), and a mapping moves no amount.
+- **A wrap does not refuse an underlying token that carries bit 34.** CTR-GOV-0005 refuses `FORCE` and `MODERATE`
+  because their holder can move the wrapper's own balance out of it. A holder of bit 34 moves no balance: it
+  changes where the tax of later taxed payments to one seller is credited, never the seller's `N`, and a wrapper
+  holds a public balance, which no taxed confidential payment credits. The wrap's leg check stays as built.
 - **A valid account**, checked at set time for both setters, else `TaxAccountInvalid(ua)`: a UA holding a current PQZ
   key of the token's key class and scope (on an opening token its scoped record, which carries the opening KEM key,
   CTR-UA-0043); not the token's `auditorUA`; not a pool, the sink or the token; for a seller's entry, not that seller;
@@ -344,11 +364,16 @@ seller's entry when set, else the token's default.
 
 *Tests:* `PqzTaxConfig.t.sol` `test_taxAccount_defaultWhenUnset`, `test_taxAccount_entryWins`,
 `test_taxAccount_zeroReturnsToDefault`, `test_taxAccount_invalid` (no PQZ key, the auditor, the seller itself, a pool,
-the token, a frozen account, an account not eligible under `R`: one case each), `test_taxAccount_bit21Only`,
-`test_taxAccount_bit23CannotMap`, `test_taxAccount_limitedGrant_maxUses` (a grant of two uses: the third change is
-`GrantExhausted(5)`; its `total` is unspent), `test_taxAccount_grantMinRefused`, `test_taxAccount_grantScope_refused` (a
-grant of bit 21 with a non-zero scope is `GrantWordRefused(21, 7)`; the control with scope 0 is granted and maps two
-different sellers), `test_taxAccount_auditorNamedLater_paymentRefused`, the later-frozen, later-denied and
+the token, a frozen account, an account not eligible under `R`: one case each), `test_taxAccount_bit34Only` (a holder of bit 21, of bit 23 and of bit 33, and an EOA holder of bit 34, cannot
+map; a contract and an `msig` UA holding bit 34 can), `test_taxAccount_bit34CannotSetClassOrDefault`,
+`test_taxAccount_limitedGrant_maxUses` (a grant of two uses: the third change is refused as exhausted; the
+control with three uses lands it), `test_taxAccount_limitedGrant_validUntil`, `test_taxAccount_grantWords_refused`
+(a grant of bit 34 with `min`, `total`, `perWindow` or a non-zero `scope`, one case each: `GrantWordRefused(34, …)`
+with that word's index; the control with `validUntil` and `maxUses` alone is granted and maps two different
+sellers), `test_bit34_kinds` (`FeatureInvalidForKind(34)` on a kind outside 10 to 13), `test_bit21_unchanged`
+(the masks, the scalar bits and the grant words of bit 21 on kinds 8 to 13 equal the built ones: the built
+governance tests of bit 21 run unchanged), `GovLeg.t.sol` `test_wrap_underlyingWithBit34_accepted` (the control:
+the same underlying with bit 21 is `UnderlyingInvalid`), `test_taxAccount_auditorNamedLater_paymentRefused`, the later-frozen, later-denied and
 later-ineligible account (`PqzTax.t.sol` `test_creditSeats`, PTX-0033),
 `test_taxAccount_keyRotated_oldProofRefused` (the account's key rotated between proof and landing: the proof fails,
 nothing moves; the control lands).
@@ -361,7 +386,7 @@ retired one is `ConfTaxClassRetired(taxClass)`; `taxAccount ≠ taxAccountOf(pay
 `TaxAccountMismatch(expected, got)`; a tax word that differs from the words in force of that class, or a `minAmt`
 that differs, is `TaxTermsMismatch()`; with a fee leg, a fee word that differs is `FeeFloorMismatch()`. There is no
 grace window: the buyer reads the class, proves and signs again; after a retirement it needs a new request from the
-seller for a live class. Consequences, both accepted with R7: a moderator that changes an entry often makes payments
+seller for a live class. Consequences, both accepted with R7: a holder of bit 34 that changes an entry often makes payments
 to that seller fail until its role is revoked; ciphertexts already credited stay with the old account. *Tests:*
 `PqzTax.t.sol` `test_mappingChanged_refused_nothingMoved` (state hash before and after), `test_classChanged_refused`,
 `test_classRetired_refused`, `test_classUnknown_refused`, `test_wordsOfAnotherClass_refused` (class 1 named with the
@@ -388,15 +413,29 @@ chooses it.**
   (`TaxClassMismatch(requested, got)`); a non-zero `payId` equals the block word `payId`
   (`TaxRequestMismatch()`); `block.number ≤ validUntilBlock` (`TaxRequestExpired()`); then the
   signature (`AuthRejected`). A request writes no state and is never consumed.
-- **What binds the buyer and the request to each other: the signed words, with no hash of the request.**
-  `PqzTaxAuth` carries `taxClass`, and its block words carry `payee` and `payId`; the chain and the token are in its
-  header and domain. Those are every field of the request but its expiry, so the buyer's signature already fixes
-  what a request may say, and `PqzTaxAuth` holds no `requestHash`. What a relayer can do with the request: strip it
-  (with two or more live classes `TaxRequestRequired()`; with one, the payment lands in the one class the buyer
-  signed); put another in its place, which must be the same seller's signed request for the same class and for
-  this `payId` or for any (`payId = 0`), so the same payment lands in the same class; or put one for another class
-  (`TaxClassMismatch`). In no case does a payment land in a class the seller did not sign or the buyer did not
-  sign.
+- **What binds the buyer and the request to each other: the signed words, with no hash of the request. They fix
+  the payment and its class; they do not single out one request.** `PqzTaxAuth` carries `taxClass`, and its block
+  words carry `payee` and `payId`; the chain and the token are in its header and domain. A request *fits* a
+  buyer's authorization when it is that seller's, for that class, on this chain and token, with a `payId` equal
+  to the buyer's or 0, and not expired. Whether the request names the `payId` or any, and its expiry, are not
+  words the buyer signs, so several requests can fit one authorization, and `PqzTaxAuth` holds no `requestHash`.
+  The request and its signature are parameters of their own, covered by neither the buyer's signature nor the
+  envelope signer's ([PTX-0030](#PTX-0030)), so whoever submits the call, a relayer included, chooses among the
+  requests that fit, on both forms. It can: strip the request (with two or more live classes
+  `TaxRequestRequired()`; with one, the payment lands in the one class the buyer signed); put another that fits
+  in its place, so the same payment lands in the same class; or put one for another class (`TaxClassMismatch`).
+  In no case does a payment land in a class the seller did not sign or the buyer did not sign.
+- **A standing request can stand in for an expired specific one** (accepted, not closed). A seller signs a request
+  for one order (`payId = P`, a short expiry) and has a standing request for the same class. After the specific
+  one expired, a buyer's authorization for `P` that is still inside its own `validUntilBlock` lands with the
+  standing request. So the expiry of a specific request ends that request, not the order, while a standing
+  request of its class is live. What that allows: a payment later than the seller's deadline for that order,
+  nothing else: it pays that seller, in a class the seller signed, under the buyer's `payId`, bounded by the
+  buyer's own expiry. Why it is accepted: the seller signed the standing request, whose meaning is any payment in
+  that class until its expiry; the token never promised that an order is paid once, in full or in time (below);
+  and closing it means a hash of the request in the buyer's signed words, which R20 took out. A seller whose
+  order deadline must hold keeps no standing request of that class that outlives it, or treats a late payment as
+  unsolicited and refunds it, as the integrator note below has it for a short or a second payment.
 - **What a request gives, and to whom** (R20). (1) **A request with `payId ≠ 0` serves only payments that carry
   that `payId`.** Anyone who uses it, the intended buyer or not, pays that seller, in that class, under that
   reference: a third party that uses another buyer's request pays that order. (2) **A buyer cannot reach a class
@@ -444,7 +483,13 @@ payment is `AccountNotRegistered(payee)`; the control is the same call with a si
 **`…_relayerCannotChangeClass`** (two live classes, the buyer signed class 2 with the seller's request: the relayer
 strips the request: `TaxRequestRequired`; puts the seller's request for class 1: `TaxClassMismatch(1, 2)`; puts the
 seller's standing request for class 2: lands in class 2 with the same credits as the control; with one live class
-the stripped payment lands in that class), `test_PqzTaxRequestTypehashIsPinned` (six fields). Mutants: the class comparison
+the stripped payment lands in that class; each case on the direct and on the enveloped form, where the envelope
+signer's signature stays valid because it does not cover the request), **`…_standingStandsInForExpired`** (the
+seller's request for `payId = P` has expired and its standing request for the same class is live: the buyer's
+unchanged authorization with the expired request is `TaxRequestExpired`, with the standing one it lands in that
+class under `P`; the controls: without a standing request nothing the submitter can attach lands, and a standing
+request for another class is `TaxClassMismatch`; one block after the buyer's own `validUntilBlock` neither
+lands), `test_PqzTaxRequestTypehashIsPinned` (six fields). Mutants: the class comparison
 removed turns the first red; the purpose tag replaced by `PqzAuth`'s turns `…_wrongPurpose` red. `ua-rs`
 `tax_warns_paid_payId` (a second payment under a `payId` the wallet's own record holds: the warning is returned
 before anything is signed, and the payment is built only after the caller confirms; a first payment gives none).
@@ -474,7 +519,8 @@ on a PQZ token, `zether-pool` (1) on a Zether token. No new family, record type 
   by default in wallets. Each needs a published payment KEM version of the family; the call names the version it
   sealed to, and the token refuses a version the registry does not hold (`PayEnvelopeNoKey(ua, version)`). The token
   checks no more than that, so the key bytes are the payer's to check: before sealing, the builder verifies the
-  stored record against the recipient UA ([PTX-0043](#PTX-0043)).
+  stored record against the recipient UA, an `msig` recipient's under the agreement of at least three nodes
+  ([PTX-0043](#PTX-0043)).
 - **Plaintext:** `salt(32) ‖ payNo(32)`, 64 B, fixed. `payNo` is `bytes32` (`PayMeta.payNo`, CTR-MTX-0026, owner
   2026-11-09). There is no `body`, no `schema` byte, no length field and no padding: the commitment of a payment that
   carries an envelope is over `PayMeta{salt, payNo, save = false, schema = 0, body = empty}`. A payer whose
@@ -616,7 +662,7 @@ that is the route's proof failure, never a named tax error, because the token ne
 | Builder | `EQUAL_KEYS` | two of the keys the statement names (the sender's, the payee's, the tax account's, the fee payee's, the auditor's) have equal bytes: the token refuses that statement (`KeyReused`, [PTX-0033](#PTX-0033) step 3), and `Enc` refuses equal bytes at an equal window (§4.2 of pq-zero-knowledge.md). The `pqz-ffi` encryption of a taxed payment compares the five keys pairwise before any draw and returns nothing on an equal pair, in one group or two, as the built `enc_split` and `enc_multi` do; the builder names it before proving |
 | Builder | `EQUAL_OPENING_KEYS` | on an opening token the fee payee's opening KEM key has the bytes of the payee's, the tax account's or the auditor's ([PTX-0016](#PTX-0016)). The token does not check it |
 | Builder | `PAY_ENVELOPE_NO_KEY` | the recipient has no payment KEM version of the family |
-| Builder | `PAY_ENVELOPE_KEY_UNVERIFIED` | the stored payment KEM record of that version does not verify for the recipient UA, or cannot be verified ([PTX-0043](#PTX-0043)). Nothing is sealed |
+| Builder | `PAY_ENVELOPE_KEY_UNVERIFIED` | the stored payment KEM record of that version does not verify for the recipient UA, or cannot be verified, or is an `msig` recipient's read without the agreement of three nodes ([PTX-0043](#PTX-0043)). Nothing is sealed |
 | Builder | `PAY_ENVELOPE_META` | an envelope or a sealed reference asked for a `PayMeta` with `schema ≠ 0` or a body ([PTX-0011](#PTX-0011)) |
 | Builder | `PAY_ENVELOPE_OPENING_TOKEN` | an envelope or a second copy asked for on an opening token ([PTX-0016](#PTX-0016)) |
 | Builder | `TAX_REQUEST_REQUIRED` / `TAX_CLASS_NOT_REQUESTED` | the token has two or more live classes and no request was given / the class asked for is not the request's ([PTX-0015](#PTX-0015)). A builder never picks a class |
@@ -628,7 +674,7 @@ that is the route's proof failure, never a named tax error, because the token ne
 | Token | `StaleKeyVersion` | the sender's `keyVersion` is not its current one, [PTX-0033](#PTX-0033) step 3 |
 | Token | `SelfTransfer`, `DuplicateRecipient`, `TaxRecipientIsPayee`, `AuditorAsParty`, `KeyReused(ua)` | equal parties or equal key bytes, [PTX-0033](#PTX-0033) step 3 |
 | Token | `PayEnvelopeWithoutPayId`, `PayEnvelopeNoKey`, `PayEnvelopeLength` | [PTX-0011](#PTX-0011), [PTX-0016](#PTX-0016) |
-| Token, setters | `ConfTaxTermsInvalid`, `TaxAccountInvalid`, `FeeFloorInvalid`, `FeatureNotSet(21 / 23 / 33)` | PTX-0006 to PTX-0008, PTX-0014 |
+| Token, setters | `ConfTaxTermsInvalid`, `TaxAccountInvalid`, `FeeFloorInvalid`, `FeatureNotSet(23 / 33 / 34)` | PTX-0006 to PTX-0008, PTX-0014 |
 
 *Tests:* each builder name has a row of `rule.json` or, for `BALANCE_BELOW_TOTAL` and `EQUAL_KEYS`, a builder test
 beside its control (`ua-rs` `tax_balance_below_total`; `tax_equal_keys`: one case per pair of the five keys, one changed input each; `tax_equal_opening_keys`: the fee payee's opening KEM key equal to the payee's, the tax account's and the auditor's, one case each, nothing built; the control with four distinct keys builds, and so does the payee's key equal to the tax account's); each token name has
@@ -656,7 +702,7 @@ The rows below are part of it [derived; `10%` is `taxRateLo = 100,000`]:
 | T2 8–10 % | the same | 1,000 | 80 to 100 | 79; 101 |
 | T2 8 %, no cap | `(80000, 0, 1000000, 2^64 − 1)`, 0 | 1,000 | 80 to 18,446,744,073,709,550,615 (`2^64 − 1 − N`, by (R)) | 79 `TAX_BELOW_FLOOR`; 18,446,744,073,709,550,616 `AMOUNT_RANGE` (`N + T = 2^64`) |
 | T3 floor 5 | `(0, 5, 1000000, 2^64 − 1)`, 0 | 1,000 | 5 to 18,446,744,073,709,550,615 | 4 `TAX_BELOW_FLOOR`; 18,446,744,073,709,550,616 `AMOUNT_RANGE` |
-| T3 floor 5 | the same | 0 | 5 to `2^64 − 1` (`N + T = 2^64 − 1`) | 4 `TAX_BELOW_FLOOR`; `2^64` `AMOUNT_RANGE` |
+| T3 floor 5 | the same | 0 | 5 to `2^64 − 1` (`N + T = 2^64 − 1`) | 4 `TAX_BELOW_FLOOR`; none above: the top is the word's own bound, and `2^64` is a width row (below) |
 | `minAmt` | T1 10 %, `minAmt = 500` | 500 | 50 | `N = 499` with `T = 49`, its exact tax, so that only (M) fails: `NET_BELOW_MIN` |
 | Fee (c) | T1 10 %, `feeFloor = 7` | 1,000, `T = 100` | `F` from 7 to 18,446,744,073,709,550,515 (`2^64 − 1 − 1,100`) | 6 `FEE_BELOW_FLOOR`; 18,446,744,073,709,550,516 `AMOUNT_RANGE` |
 | Fee (d) | T1 10 %, `feeRateLo = 10000` (1 %), `minAmt = 500` | 1,000, `T = 100` | `F` from 10 to 18,446,744,073,709,550,515 | 9 `FEE_BELOW_FLOOR`; public floor 5 |
@@ -664,10 +710,18 @@ The rows below are part of it [derived; `10%` is `taxRateLo = 100,000`]:
 The row "T2 8–10 %, `N = 1`" is the case the ceiling form would have left without a valid `T`.
 
 **Every interval is cut by (R).** The top of a range of `T` or `F` is `2^64 − 1` less the other amounts and `fee`,
-never the word's own bound; the value after it is `AMOUNT_RANGE`. `fee = 0` in every row that does not give it. **A
-negative row states all of `N`, `T`, `F` and `fee` and fails exactly one of (L), (U), (M), (F) and (R)**, so that
-the name it expects is the only one possible: the generator asserts it for every negative row and refuses to write
-a row that fails two (its control: a row failing two conditions, fed to the generator's self-test, is refused).
+never the word's own bound, except where the other amounts and `fee` are all 0 (the row `N = 0`); the value after
+it is `AMOUNT_RANGE`. `fee = 0` in every row that does not give it. **A negative row states all of `N`, `T`, `F`
+and `fee`, each below `2^64`, and fails exactly one of (L), (U), (M), (F) and (R)**, so that the name it expects
+is the only one possible: the generator asserts it for every negative row and refuses to write a row that fails
+two (its control: a row failing two conditions, fed to the generator's self-test, is refused).
+
+**Width rows are apart from the negatives.** An `N`, `T`, `F` or `fee` of `2^64` or more is no witness: a builder
+refuses it `AMOUNT_RANGE` on its width, before it evaluates any rule. Such inputs are their own section of
+`rule.json`, `width`: one row per value at `2^64` with the others valid (among them T3 floor 5, `N = 0`,
+`T = 2^64`, which would also fail (U) and (R)), each `AMOUNT_RANGE`. The single-condition assertion does not run on
+that section; its second control is that row placed among the negatives, which the generator's self-test
+refuses.
 
 **Class rows** (`rule.json`, section `classes`; read by `clientkeys`, every `ua-*` and forge) [derived]: a token with
 class 1 = T1 8 % `(80000, 0, 80000, 0)` and class 2 = T1 10 % `(100000, 0, 100000, 0)`, `N = 1,000`:
@@ -887,29 +941,41 @@ outer fee of 0 too; it is on `mtxSelectors()` and `_uaAllowed`, and stays refuse
 form with a leading `UAEnvelope` and the envelope signer's `UASig`, which runs the direct form as its self-call. The
 enveloped form's outer typed struct is `UAPqzPayWithTax`: the built `UAPqzTransferSingle` with the args struct
 replaced, so `from`, the args struct of PTX-0031, `proof`, `accHint` and the envelope's fields. It leaves out the
-buyer's `pqzAuth` (a signature of its own, PTX-0032) and the verdict (made after the signing). Both forms take the
+buyer's `pqzAuth` (a signature of its own, PTX-0032), the seller's request and its signature (the seller's own;
+the envelope signer does not vouch for it, and PTX-0015 states what a submitter can do with it) and the verdict
+(made after the signing). Both forms take the
 `PqzSignedVerdict` as their last argument. There is no `…Compact` twin: the entry follows the token's `disclosureMode`, and the mode is
 folded into the statement binding exactly as CTR-PQZ-0025 folds it (the direct binding binds the verifier fee in force
 on an `OFFCHAIN` token). *Tests:* `PqzTax.t.sol` `test_direct_and_relayed_sameCalldata`, `test_relayed_feeZero`,
 `test_batch_refused`, `test_UAPqzPayWithTaxTypehashIsPinned`; a `typed_ops.json` row with the enveloped form's
-calldata and outer digest, reproduced by `clientkeys`, `ua-rs`, the node and forge (one changed field of the outer
-struct: `AuthRejected` on the envelope's signature); `selector_audit/` and the node's allow-list equality tests in both directions.
+calldata and outer digest, reproduced by `clientkeys`, `ua-rs`, the node and forge; `test_outerStruct_bound` (one
+changed field of the outer struct is refused at the envelope signer's check, before any inner check, by that
+signer kind's own error: a native envelope signer `MetaTxBadSignature`, as the built `PqzTyped.t.sol` asserts for
+op 1; a registered UA the registry's refusal out of `requireAuthorized`, `UAUnauthorized(from)`; never the inner
+`AuthRejected`, which is the buyer's `PqzTaxAuth`; one case per signer kind, each beside the unchanged call, which
+lands and alone uses the nonce); `selector_audit/` and the node's allow-list equality tests in both directions.
 
 <a id="PTX-0031"></a>**PTX-0031 — Named, typed parameters; nothing packed.** The arguments are one struct of named
-fields, the proof, the buyer's authorization, the beneficiary and the optional `accHint`, as the single transfer has
-them, and last the `PqzSignedVerdict` ([CTR-PQZ-0029](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0029); the empty
+fields, the seller's request and its signature, the proof, the buyer's authorization, the beneficiary and the
+optional `accHint`, as the single transfer has them, and last the `PqzSignedVerdict` ([CTR-PQZ-0029](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0029); the empty
 verdict on a `PRECOMPILE` token), as every built PQZ debit takes it. The struct's fields, each a named typed member (a crypto object stays `bytes`):
 
 | Group | Fields |
 |---|---|
 | Sender, as `PqzTransferArgs` | `p`, `validUntilBlock`, `shieldIn`, `fromUA`, `keyVersion`, `beneficiaryUA`, `salt`, `ownTag`, `vFrom`, `uFrom` (opening token only), `sealedMemo` |
 | Parties | `payee`, `taxAccount`, `feePayee` |
-| Class | `taxClass`; the seller's request as the struct `PqzTaxRequest` of PTX-0015 with its `UASig` (both empty when the token has one live class and no request is given) |
+| Class | `taxClass` |
 | Terms the buyer signed against | `taxRateLo`, `taxFloor`, `taxRateHi`, `taxCap`, `minAmt`, `feeRateLo`, `feeFloor` |
 | Reference | `payId`; on a token without the opening the payee's envelope with its `kemVersion` and the tax account's envelope with its `kemVersion` (each empty or complete); on an opening token `sealedRef` (empty or 80 B, PTX-0016) |
 | Payment group | `uPay`, `vNet`, `vTax`, and with the auditor `vNetAuditor`, `vTaxAuditor` |
 | Fee group (`feePayee ≠ 0`) | `uFee`, `vFee`, and with the auditor `vFeeAuditor` |
 | Openings (opening token only) | one `PqzOpening` each: to the payee, the tax account, the auditor of the payment group, the fee payee, the auditor of the fee group |
+
+**The seller's request is no field of the struct.** `taxRequest` (the struct `PqzTaxRequest` of PTX-0015) and
+`taxRequestSig` (its `UASig`) are two parameters beside the struct, as the buyer's `pqzAuth` is; both are empty
+when the token has one live class and no request is given. The argument struct so holds no signature, as
+`PqzTransferArgs` holds none: the statement view and the verifier service take it without either (§6.2), no
+statement word depends on them, and its JSON nests no deeper than a built op's arguments.
 
 A field its form does not use is empty or 0, else `BadPayload`. Node JSON carries the same names in snake case; the sealed reference is `sealedRef` / `sealed_ref`, never `pay_ref`, which is the 32-byte payment reference of `ua_pay` and `mtx_mandate_pay` (job-api.md) and stays theirs.
 *Tests:* `PqzTax.t.sol` `test_unusedField_refused` (one case per optional field); the node's `guard.rs` rule refuses a
@@ -921,8 +987,8 @@ hex or packed form (`HEX_ARGS_REFUSED`).
 token's EIP-712 domain, checked through the registry's `requireAuthorized` under a purpose of its own,
 `scaas.ua.purpose.pqz-tax-auth.v1` (an `msig`
 by its m-of-n). It is not `PqzAuth`'s purpose: `ua-rs` signs a caller's digest under that one, and only a purpose of
-its own lets every generic route refuse this authorization ([PTX-0042](#PTX-0042), [O9](#12-owner-questions)). Fields in order: `PqzAuth`'s fields from `op` to `memoHash` (with `to` and `recipient` 0 and `amount`
-0), then the twelve block words under their names of PTX-0001, then `taxClass` (PTX-0015; no hash of the request, which the signed words already fix), then
+its own lets every generic route that is told a purpose refuse this authorization ([PTX-0042](#PTX-0042), which also states the member path, where no purpose is visible; ruled, R23). Fields in order: `PqzAuth`'s fields from `op` to `memoHash` (with `to` and `recipient` 0 and `amount`
+0), then the twelve block words under their names of PTX-0001, then `taxClass` (PTX-0015; no hash of the request: the signed words fix the payment and its class, not which fitting request is used), then
 `bodyHash` (the statement after header and block)
 and `proofHash` (ARCH-POS-0033). Its type string and typehash are generated, pinned by a `*TypehashIsPinned` test and
 by a row of `typed_ops.json`. A wallet shows the parties, the class, the terms, the fee floor and `payId` from the typed data; when a `payNo` is given on an opening token it says, before signing, that the tax account's holder and the auditor will read it (PTX-0016);
@@ -956,7 +1022,7 @@ under `PqzAuth`'s purpose: `AuthRejected`).
      nothing: the plain transfer beside this entry pays the same seller unread.
    - Cost before the proof: per seat one freeze read, one list read and, with KYC on, one bounded registry call, so
      at most two registry calls more than an op 1.
-   The two seats are a proposal the owner may overrule ([O8](#12-owner-questions)).
+   The two seats are ruled (R22; [CTR-GOV-0017](../../decisions/CTR-GOV-0017.md)'s Change).
 2. The class, the account and the terms ([PTX-0009](#PTX-0009)); the seller's request, every check but its
    signature ([PTX-0015](#PTX-0015)).
 3. Parties: `fromUA`, `payee`, `taxAccount` and a non-zero `feePayee` pairwise distinct (`SelfTransfer`,
@@ -985,12 +1051,33 @@ under `PqzAuth`'s purpose: `AuthRejected`).
      the payee, the sender against a leg with `S = 1`), where no difference would be public: one rule, as `R_TXM`
      has it. A UA that copies a party's public key can so be refused as a party itself and can stop nobody else,
      except through an account or auditor that an authority names: a tax account whose key equals a seller's
-     refuses that seller's payments until the entry is changed (the moderator's risk of PTX-0009), and an auditor
+     refuses that seller's payments until the entry is changed (the mapping holder's risk of PTX-0009), and an auditor
      with a copied key is CTR-PQZ-0043's accepted risk. Equal opening KEM keys are not refused by the token: the leg index of
      PTX-0022 keeps their `kek` apart. The builder's `EQUAL_OPENING_KEYS`, and what no check covers:
      [PTX-0016](#PTX-0016).
+   - **What a comparison of bytes cannot see: a related key. Every key the statement names carries a verified
+     `R_REG` proof.** A key that differs in bytes can cancel the mask as an equal one does. In the payment group
+     a payee key `pk_tax + δ` with a small `δ` gives `v_N − v_T = δᵀr + Δ·(d_N − d_T)` and noise, and a payee key
+     that is `pk_a` shifted by one 16-coefficient window (a ring rotation, `X^{-16}·pk_a`) puts `v_N` on the
+     window of the auditor's copy `v_aT`: either way the digit differences of `N` and `T` are public, which tells
+     the payee `T` in T2 and T3 on a token without the opening, and, with the roles turned, tells a tax account's
+     holder `N`. `KeyReused` passes both keys. What excludes them is the proof of possession, not a comparison:
+     `R_REG` proves knowledge of the short secret of the key, and the secret of a key related to another
+     party's is that party's secret (CTR-PQZ-0004, review M-3: "only the auditor can register one"). So the
+     premise of this entry, on every token class and for all five keys (the sender's at `keyVersion`; the
+     payee's, the tax account's, the fee payee's and the auditor's at their current versions):
+
+     | Token class | Who verified `R_REG` for the key | Where a key without it stops |
+     |---|---|---|
+     | `PRECOMPILE` | the registry, on chain, when the version was stored; it holds the result as `proven` | the token's key read (the built `_usable`: `proven` and the set's length), for every party and the auditor: `AccountNotRegistered(ua)`. The tax-account setter reads the same way (PTX-0008) |
+     | `OFFCHAIN` | nobody on chain: the token takes any stored key of the set's length (CTR-PQZ-0030) | the verifier service, before it signs: for each of the five keys the stored proof bytes hash to the record's and verify as `R_REG`, and the key has one owner (VS-0018 step 7; `POP_NOT_STORED`, `POP_HASH`, `POP_INVALID`, `KEY_OWNED_ELSEWHERE`). Its key list for the taxed entry is stated in §6.2, because a list left at op 1's (sender, one recipient, auditor) signs a payment whose tax account or fee payee holds a related key |
+
+     On an `OFFCHAIN` token the exclusion is therefore the verifier's, inside the trust that token class already
+     places in it (§7.5); no wallet check replaces it, and the builder's `EQUAL_KEYS` stays a comparison of bytes.
+     The fee group shares no randomness with the payment group, so a related key across the two groups opens
+     nothing; it is checked all the same, one rule for five keys.
 4. Shapes: every field of its form present and of its length; no `u` all zero (`ZeroU`); coefficients `< q`; the
-   reference ([PTX-0011](#PTX-0011), [PTX-0016](#PTX-0016)); the sender's checks of §7.4 (`p`, the inline window, `shieldIn`, `unitsOf ≤ K_MAX`,
+   reference ([PTX-0011](#PTX-0011), [PTX-0016](#PTX-0016)); the sender's checks of pq-zero-knowledge.md §7.4 (`p`, the inline window, `shieldIn`, `unitsOf ≤ K_MAX`,
    the beneficiary).
 5. The public fee word: `fee = txFee + verifierFee` (`txFee = confidentialFee` with a beneficiary, else 0;
    `verifierFee` on `OFFCHAIN` only); no decoy fee exists on this entry. `≥ 2^64` is `AmountOutOfRange`.
@@ -1020,13 +1107,25 @@ of the ten pairs, by the ffi's own pairwise comparison of PTX-0012 and not by `E
 two groups too; the control with distinct keys encrypts; a mutant that leaves the comparison to `Enc` turns the
 cross-group pairs red) and `tax_auditor_windows` (with the auditor on, `v_aN − v_aT` is not
 `Δ·(d_N − d_T)` plus small noise: the two copies sit at windows 0 and 1; a mutant that puts both at window 0
-turns it red).
+turns it red). **Related keys:** `scaas-pqz-verifier` **`tax_keys_all_checked`** (one row per party: the
+sender's, the payee's, the tax account's, the fee payee's and the auditor's key stored with proof bytes that fail
+`R_REG`: each `POP_INVALID` and no verdict; each with no proof bytes stored: `POP_NOT_STORED`; the control with
+five proven keys gets its verdict; a mutant whose key list is op 1's turns the tax account's and the fee payee's
+rows red); `PqzTaxKeys.t.sol` `test_unprovenKey_precompileToken_refused` (per party and for the auditor, a stored
+key without `proven` on a `PRECOMPILE` token: `AccountNotRegistered`, state hash unchanged; the control with the
+proven key lands; a mutant that reads the tax account's key without `_usable` turns its case red); `pqz-ffi`
+**`tax_related_key_leaks`** under `test-hooks`, the reason kept as a test (a payee key made from the tax
+account's public key plus a small `δ`, and one made from the auditor's public key shifted by one window, neither
+with any secret: each differs in bytes from the four other keys, so the encryption's own comparison and the
+token's `KeyReused` pass; from the published ciphertexts alone the test decodes every digit of `d_N − d_T`; the
+control with an independent payee key decodes no digit; and the original key's stored `R_REG` proof does not
+verify for either related key's bytes, so `tax_keys_all_checked`'s refusal is what stops them).
 
 ### 5.4 Effects and storage
 
 <a id="PTX-0034"></a>**PTX-0034 — Every ciphertext, opening, envelope and sealed reference stays in contract state.**
 
-- **Sender:** exactly a debit of §7.4: `acc` a reference to the new blob, `accUnits = 1`, `rolled = floor = p`,
+- **Sender:** exactly a debit of pq-zero-knowledge.md §7.4: `acc` a reference to the new blob, `accUnits = 1`, `rolled = floor = p`,
   `sendCounter + 1`, the debit record; `totalShielded = totalShielded + shieldIn − fee`. `N`, `T` and `F` stay
   shielded, so the public supply invariants do not move.
 - **Credits:** one pending slot per leg, in leg order, each one unit of its recipient's `K_MAX`; never refused for a
@@ -1109,7 +1208,7 @@ turns it red).
   appended after its last slot): `taxedBlob(address blob)` returns the named fields `part` (0 = not a blob of a taxed
   payment, 1 the main blob, 2 the fee blob), `opening` (`S`), `auditorOn` (`A`), `feeLeg` (`F`), `envelope0` and
   `envelope1` (whether the envelope of that role is present), `sealedRef` (whether the sealed reference is present), `taxClass` (the class the payment landed in, 1 to 16, on both blobs), `auditorEpoch` (the token's `auditorEpoch` when the payment landed, on both blobs; read with `auditorOn`) and `other` (for a main blob its fee blob, 0 without a fee leg; for
-  a fee blob its main blob); all of it is one word (an address, a `uint32`, a `uint8`, a two-bit part and six flags: 208 bits). The view also returns `auditorUA`, the auditor of that epoch as the token resolves it (the built `auditorAt` of CTR-PQZ-0043: the current auditor for the current epoch, the history's otherwise; 0 with `auditorOn` off). **So a reader that starts from a pending slot has the auditor of the landing from state**, whatever was replaced since: the slot gives the blob, the blob its record, the record the auditor. It needs no `entryRef`, to which no state path leads from a pending slot, and no epoch written into the blob's bytes. No hash of the seller's request is stored or signed (PTX-0015). The token lands a payment in a class only after it checked the seller's signature on that class, or with one live class; the seller matches its order by `payId` and the amount it opens. The record, with the offsets above, places every object; `part = 0` tells a reader that
+  a fee blob its main blob); all of it is one word (an address, a `uint32`, a `uint8`, a two-bit part and six flags: 208 bits). The view also returns `auditorUA`, the auditor of that epoch as the token resolves it (the built `auditorAt` of CTR-PQZ-0043: the current auditor for the current epoch, the history's otherwise; 0 with `auditorOn` off). **So a reader that starts from a pending slot has the auditor of the landing from state**, whatever was replaced since: the slot gives the blob, the blob its record, the record the auditor. It needs no `entryRef`, to which no state path leads from a pending slot, and no epoch written into the blob's bytes. **From an `entryRef`:** `taxedEntry(bytes32 entryRef)` returns the main blob's address (`entryPtr[entryRef]`) and that blob's record, 0 and `part = 0` for an entry that is unknown or not taxed. It is the one read that leads from an `entryRef` to the record for a reader that takes views and no storage slot, the verifier service among them (§6.2); a client may read the pointer's slot as it does for the built ops. It adds no state. No hash of the seller's request is stored or signed (PTX-0015). The token lands a payment in a class only after it checked the seller's signature on that class, or with one live class; the seller matches its order by `payId` and the amount it opens. The record, with the offsets above, places every object; `part = 0` tells a reader that
   the blob belongs to another op and is parsed by that op's rule. Every reader starts from state it already has:
 
   | Reader | Path, all in state |
@@ -1136,9 +1235,25 @@ turns it red).
   `PqzDebitProof` as every debit does, and its `header` field holds the verified statement's first 1,024 bytes: the
   debit header and the rule block (640 B on every other op; the field is `bytes`, the event does not change). The
   block's tax and fee words are the token's state at landing, which a later class change or floor change replaces,
-  and the blob keeps only `taxClass`; with the block in the log a later reader rebuilds the whole statement from
-  the event, the two blobs and the registry's keys at the tails' versions, without the calldata. A reader tells the
-  two header lengths by the op tag (word 0).
+  and the blob keeps only `taxClass`. A reader tells the two header lengths by the op tag (word 0).
+- **Rebuilding a past taxed statement: the complete inputs.** It is CTR-PQZ-0035's rebuild of a debit with the
+  block added; nothing else is needed, and nothing less is enough:
+  1. **Header and block** (32 words). `LOG`: the event's `header`. `NONE`: rebuilt as CTR-PQZ-0035 rebuilds a
+     header, and the block from the transaction's calldata (every block word but `envHash` is a named argument;
+     `envHash` is recomputed from the envelopes or the reference, PTX-0011, PTX-0016).
+  2. **The debit record** `pqzDebitRecord(fromUA, sendCounter)`: `prevBlob`, `p`, `deltaP`, `shieldIn`,
+     `keyVersion` (CTR-PQZ-0033). The taxed debit writes it as every debit does.
+  3. **`Σ = (u_Σ, v_Σ)`**, by CTR-PQZ-0033's rule: the predecessor blob's `(u, v_f)` (none for the account's
+     first debit; for a predecessor that is itself a taxed main blob, at the offsets its record gives, with
+     `u = u_pay` for `S = 0` and `u_f` for `S = 1`), plus the pending window `[p − deltaP, p)` of
+     `(fromUA, keyVersion)` (`pqzPendingCt`), where a slot marked skipped adds zero (`pqzSkipped`, CTR-PQZ-0041),
+     plus `Trivial(shieldIn)`.
+  4. **The keys, by version:** `pk_f` at the record's `keyVersion`, which may no longer be current; the payee's,
+     the tax account's and the auditor's at the versions in the main blob's tail; the fee payee's at the version
+     in the fee blob's tail; the auditor is `taxedBlob.auditorUA`, the auditor of the landing.
+  5. **The ciphertexts of the payment:** `u_pay`, `v_N`, `v_T`, `v_f`, `[u_f]` and the auditor copies from the
+     main blob, `u_fee`, `v_F` and its copy from the fee blob (`other`), each at its offset from the record.
+  6. **The proof:** `LOG` the event's; `NONE` the calldata's.
 - **Memo:** CTR-PQZ-0023's encoding with `M = 2` or `3` legs (`18 + 40·M`: 98 B or 138 B), so the sender recovers
   `N`, `T`, `F` and the parties from state and its seed.
 - **Disclosure:** CTR-PQZ-0014's relations, kinds and refusals unchanged; a leg of a taxed entry is addressed by its leg index, under the token's own
@@ -1146,7 +1261,7 @@ turns it red).
 
 *Tests:* `PqzTax.t.sol` `test_blob_layout` (for each form `(S, F, A)` and each combination of envelopes: every object read back at
 the offset the table gives from the record's fields, never from the length; with no, one and two envelopes, and with and without the reference), `test_taxedBlob_record` (the fields of
-every form; the record is one storage word; `taxClass` of two payments in two classes, on both blobs; `other` in both directions; an op 1 blob and a burn's blob give `part = 0`),
+every form; the record is one storage word; `taxClass` of two payments in two classes, on both blobs; `other` in both directions; an op 1 blob and a burn's blob give `part = 0`; `taxedEntry(entryRef)` returns the main blob's address and `taxedBlob` of it, and `part = 0` for an op 1 entry and for an unknown `entryRef`),
 `test_blob_equalLength_formsTold` (two payments whose main blobs are equal in length, one with the envelope to role 0
 and one to role 1: each reader finds its own envelope; a mutant that swaps the two record fields turns it red),
 `test_blob_feeGroupSeparate`, `test_blobSize_underCeiling` at four sets with both envelopes and with the reference (run also at a ceiling
@@ -1179,10 +1294,17 @@ replacements, with no log and no identifier from the sender; the control reader 
 auditor gets "no reference"); `test_proofLog_taxedHeader` (under `LOG` the event's `header` is 1,024 B and equals
 the statement view's first 1,024 B; an op 1 debit on the same token logs 640 B) and `ua-rs`
 **`tax_statement_from_log_after_terms_changed`** (after the class's words, the fee floors and the auditor changed,
-and with the calldata unavailable: the statement rebuilt from the event, the blobs and the registry equals the one
+and with the calldata unavailable: the statement rebuilt from the inputs listed above equals the one
 that was verified, and the logged proof verifies against it; the control reader that takes the words from the
 token's state in force rebuilds another statement and the proof fails; a mutant token that logs 640 B leaves the
-reader without the words); `PqzTaxInvariants.t.sol`: `balanceOf(SHIELD_POOL) == totalShielded·shieldScale`, no
+reader without the words) and **`tax_statement_rebuild_chain`** (one sender on an opening token: a taxed debit,
+then a second taxed debit whose window holds two pending credits of which one is marked skipped and which has a
+non-zero `shieldIn`, then the sender rotates its key; with the calldata unavailable each of the two statements,
+rebuilt from the six inputs alone, equals the verified one byte for byte and its logged proof verifies; one
+control per input taken wrong, each of which rebuilds another statement so that the proof fails: the window taken
+empty, the skip mark ignored, `shieldIn` left out, the predecessor's `u_pay` taken where `u_f` is the balance's
+`u`, the sender's current key in place of the record's version; the same on a token without the opening with
+`u_pay` as the predecessor's `u`); `PqzTaxInvariants.t.sol`: `balanceOf(SHIELD_POOL) == totalShielded·shieldScale`, no
 slot deleted, `unitsOf ≤ K_MAX` for every party after any sequence; `test_disclosure_eachLeg`.
 
 ### 5.5 Events and reads
@@ -1193,7 +1315,7 @@ today, and `ConfidentialPaymentTaxed` with `entryRef`, `fromUA` and `payee` inde
 old and new values and, for a pending change, its `eta`. **No reader needs an event:** the events repeat state and a
 reader that lost every log loses nothing (recovery is state-only). Reads, all from state: the class views (PTX-0006),
 the fee-floor view (PTX-0007), `taxAccountOf(seller)` and the default, `minAmt`, the tax proof id, the statement view,
-the blob record `taxedBlob` with the payment's `taxClass` and its auditor of the landing, and through it both blobs of an entry ([PTX-0034](#PTX-0034)'s reader table: the sender,
+the blob record `taxedBlob` (by `entryRef`: `taxedEntry`) with the payment's `taxClass` and its auditor of the landing, and through it both blobs of an entry ([PTX-0034](#PTX-0034)'s reader table: the sender,
 the payee, the tax account's holder, the fee payee, the auditor and a disclosure each reach every ciphertext, opening,
 envelope and reference they need), the blobs' bytes (the main blob by `pqzEntryBlob(entryRef)`; any blob, the fee blob too, by its address: the code of an SSTORE2 pointer after its one-byte prefix, `eth_getCode`, the read the built clients use for every pending slot's pointer; no view is added for it), and each stored envelope by `entryRef` and
 role, the sealed reference by `entryRef`. *Tests:* `PqzTax.t.sol` `test_events_noAmount` (topics and data against the expected encoding);
@@ -1237,6 +1359,27 @@ lists the new specs; the two records exist for each of the 32 form-and-set pairs
   the op tag of PTX-0021) the service compares word 1 with the token's tax id of its opening flag, read from the
   token's tax-id view, where for the built ops it compares the token's `proofSystemId()`, and signs the verdict
   with that id; any other id is its refusal `PROOF_SYSTEM`. A renewed verdict takes the same id.
+  - **The request's shape.** `op.args` is the argument struct of PTX-0031 and nothing else: the seller's request
+    and its signature are not in it and are not sent, because no statement word depends on them and the token
+    checks them itself. A request that carries either is refused by the strict decode (`BAD_REQUEST`). The
+    deepest value of a taxed request is an opening inside the struct (`op` → `args` → a `PqzOpening`: three
+    containers below the request object), so the service's built bound of four (`MAX_DEPTH`) holds and is not
+    raised; a seller's `msig` signature, with its two membership levels, never reaches the service.
+  - **The statement** (VS-0018 step 6): the token's taxed statement view on `op.args` at the pinned block equals
+    the request's `statement` byte for byte. The view reads neither the request nor its signature.
+  - **The keys** (VS-0018 step 7, CTR-PQZ-0030): the key list of a taxed statement is every key it names, in the
+    statement's order: the sender's at `args.keyVersion`, the payee's, the tax account's and, with a fee leg,
+    the fee payee's at their current versions, and with `auditorOn` the auditor's. Each passes the built key
+    check (one owner, the stored proof bytes, `R_REG`), which is what excludes a related key on an `OFFCHAIN`
+    token ([PTX-0033](#PTX-0033) step 3).
+  - **A disclosure of a leg of a taxed entry** is the built `verifyTransferAmount` request, under the token's
+    ordinary `proofSystemId()` and never a tax id (PTX-0034). The service finds the leg's owner by the blob
+    record, not by the blob's length: it reads `taxedEntry(entryRef)`; `part = 0` is the built path unchanged;
+    with `part = 1`, leg 0 is the `payee` and leg 1 the `taxAccount`, each at its offset in the main blob
+    (`pqzEntryBlob`), and leg 2, only when the record has `feeLeg`, is the `feePayee` at its offset in the fee
+    blob, read as the code of `other` at the pinned block; any other leg is `UNKNOWN_ENTRY`; kind 2 is the
+    auditor of the entry, `auditorUAOf(entryRef)`, as built. The built owner lookup, which takes an op 7 shape
+    from the blob's length, is never given a taxed blob.
 - **Without the precompile** ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)): the software path PQZ already uses
   on such a chain (an `OFFCHAIN` token and its verifier, §9.5 of pq-zero-knowledge.md) serves the taxed entry with
   the same checks, limits and refusals; the kind is never disabled.
@@ -1245,13 +1388,22 @@ lists the new specs; the two records exist for each of the 32 form-and-set pairs
 the plugin's op 16 rows equal the library's; `pqz-offchain` rows for both ids; `scaas-pqz-verifier` `tax_verdict_id` (for each tax id a verdict whose
 `proofSystemId` is that id; a taxed statement under the token's ordinary id, and an op 1 statement under a tax id:
 `PROOF_SYSTEM`); a verdict for op 1 does not admit a
-taxed entry (`PqzTax.t.sol` `test_verdict_opBound`).
+taxed entry (`PqzTax.t.sol` `test_verdict_opBound`); `scaas-pqz-verifier`, each through the HTTP service:
+**`tax_request_shape_http`** (a taxed payment whose seller is an `msig` with a member `msig`: the request, which
+holds no seller signature, passes the depth check and gets its verdict; the same body with that seller's
+`taxRequestSig` added inside `args` is `JSON_TOO_DEEP`, and with a `taxRequest` object added `BAD_REQUEST`; a
+mutant that raises `MAX_DEPTH` turns the first refusal red); **`tax_disclose_owner_by_record`** (legs 0, 1 and 2
+of a payment of form `(0,1,1)` with one envelope and of one of form `(1,1,1)` with the reference: each
+disclosure gets its verdict under the token's ordinary id against the leg owner's key; leg 2 of a payment
+without a fee leg, and leg 3, are `UNKNOWN_ENTRY`; the control is an op 7 entry's legs, unchanged; mutants: the
+taxed blob handed to the built length-based lookup, and leg 2 looked for in the main blob, each turns its legs
+red); `tax_keys_all_checked` (PTX-0033).
 
 ### 6.3 L2 contract (SPECIFIED)
 
 §3.3 and §5, on kinds 12 and 13; `ConfidentialConfig` gains `minAmt` as its last field (PTX-0005); the feature checks of PTX-0014; five setters with five GovernanceRouter typed ops (a class, a class's retirement, the default account, a seller's
-entry, the fee floors), each with its pinned typehash and the chain word, relayable at fee 0; bit 33 in
-`GovernanceBits` and the masks of kinds 12 and 13; the storage of PTX-0006 (`scaas.regulated`, appended) and the blob
+entry, the fee floors), each with its pinned typehash and the chain word, relayable at fee 0; bits 33 and 34 in
+`GovernanceBits` and the feature and role masks of kinds 12 and 13 (34 in the contract-only mask too; the masks of bit 21 and the wrap's leg check unchanged), so a creation config may carry features 33 and 34 on those kinds and is `FeatureInvalidForKind` elsewhere; the storage of PTX-0006 (`scaas.regulated`, appended) and the blob
 record of PTX-0034 (`PqzStorage`, appended); the storage layout pins and the size baseline move with reasons stated
 in the commit. Suites: every forge directory at the default set; the per-set run
 as a PQZ change. If a kind passes its size line the split is a linked library first; a body-module split beyond the
@@ -1266,8 +1418,9 @@ standing rulings is the owner's.
   source it came from. It signs a seller's `PqzTaxRequest` (the only signer, an `msig` seller's members each) and,
   for a buyer, checks a request against the token's classes before it builds; it never picks a class
   (`TAX_REQUEST_REQUIRED`, `TAX_CLASS_NOT_REQUESTED`). Its `ConfidentialConfig` encoder and its state readers take `minAmt` (PTX-0005); it runs
-  every build through the payment guard of PTX-0022, signs both purposes by checked calls only (PTX-0042) and
-  authenticates a key before it seals to it (PTX-0043).
+  every build through the payment guard of PTX-0022, signs both purposes by checked calls only, an `msig` member's
+  by the member call (PTX-0042), and authenticates a key before it seals to it (PTX-0043). The opaque member
+  interface is PTX-0044's, a separate task.
 - **`clientkeys` (SPECIFIED):** the JS reference: the rule evaluation, `PqzTaxAuth`, the envelope, the vectors'
   generator side, the `PqzTaxRequest` digest; its factory config encoder (`src/factory.js`) takes `minAmt`.
 - **`zether-prover` (SPECIFIED, one line):** its reader of a token's creation config and `state.json` takes the new
@@ -1276,12 +1429,13 @@ standing rulings is the owner's.
   each gains the entry with its own round and reads the same vector rows. Reason: they follow `ua-rs`'s API, which this
   round fixes.
 
-<a id="PTX-0042"></a>**PTX-0042 — The two purposes are signed by checked calls only.** The buyer's
+<a id="PTX-0042"></a>**PTX-0042 — The two purposes are signed by checked calls only; an `msig` member by a member call of its own.** The buyer's
 `scaas.ua.purpose.pqz-tax-auth.v1` and the seller's `scaas.ua.purpose.tax-request.v1` are signed by `ua-rs` only
 inside the call that made what is signed: the payment builder, which has built the statement and the proof, hashes
 them itself and shows the parties, the class, the terms, the fee floor and `payId` (PTX-0032); and the request
 signer, which shows the token, the class, `payId` and the expiry. It is the built rule of the pools' purposes (zether-pool L3 Task 16; pqz-pool L3
-Task 11 on its branch) applied to these two, at the same three seats:
+Task 11 on its branch) applied to these two, at the same three seats, and at a fourth that the pools' rule does
+not have, the member path:
 
 - **The digest routes** (a caller hands in a purpose and a digest: the UA signature, the `UASig` builder, the
   `msig` slot and member builders) refuse both purposes with nothing signed, in the one function that refuses the
@@ -1291,6 +1445,27 @@ Task 11 on its branch) applied to these two, at the same three seats:
   type, in the list that refuses the pools' structs.
 - **The checked calls** sign through a request builder of their own that takes no caller's digest, for a single key
   and for each slot of an `msig`.
+- **The member path** (an `msig` buyer or seller, and a member `msig` inside it). A member does not sign under the
+  tax purpose. It signs, under the registry's `member` purpose,
+  `memberDigest(msigUA, uaMessage(msig, purpose, digest))`, and a leaf of a member `msig` signs the same one level
+  down (the registry's `_msig` and `_memberOk`): by then the purpose and the struct are inside a hash. A refusal by
+  purpose or by primary type cannot reach such a signature, so the three seats above do not cover a member. The
+  two taxed structs therefore have a member call of their own, as the built `cosign_payment_request` is for the
+  payment KEM record: it takes the struct's named fields, the `msig` UA and, for a leaf of a member `msig`, that
+  member's id, and **no digest, structure message or member digest**; it rebuilds the typed digest, the structure
+  message under the tax purpose and each level's member message itself, shows what the single-key call shows, and
+  only then signs. For `PqzTaxAuth` it computes `bodyHash` and `proofHash` from the statement body and the proof
+  it is handed, never takes them as words; a cosigner that holds no seed of the payment cannot open `N`, `T`
+  and `F` and is told so in their place. Combining the members' signatures into the `UASig` signs nothing.
+- **What the opaque member interface may still sign: any message, a taxed struct's included.** Three built
+  interfaces sign a member message they did not build: `UaKey::sign_member(structure_ua, structure_ua_msg)`; the
+  UA signature under the told purpose `member`, which the told-purpose check lets through; and the typed
+  `UAAuth` with purpose `member` that a native member signs. None can see a purpose, and the registry accepts
+  their output for every purpose. So the reach of this rule is: **a single-key buyer or seller is covered in
+  full; an `msig` member is covered when its holder signs through the member call above, and is not covered
+  while the same key can be driven through one of the three.** That is a property of the built signer and not of
+  the tax: it holds for the pools' purposes and for every struct an `msig` authorizes. Closing it is a change of
+  the general signer, [PTX-0044](#PTX-0044), its own piece of work.
 
 What stays as built: `PqzAuth` and its purpose, on every route they have today. The token never accepts a
 `PqzAuth` signature for a taxed payment, nor the reverse (two typehashes, two purposes).
@@ -1299,7 +1474,43 @@ generic route (the digest route, the `UASig` builder, the `msig` slot builder, t
 form, the typed signer under a check), with a single key and with an `msig` member: refused, and the key signed
 nothing (a counter of the signatures made). The positive control is the checked call, which signs the same digest
 once. Mutants: each purpose left out of the digest routes' refusal, and each struct left out of the typed routes'
-list, turns its rows red.
+list, turns its rows red. **`tax_member_checked_call`** (a 2-of-3 `msig` seller one of whose slots is a 1-of-2
+`msig`, and the same shape as a buyer: the member calls, given the named fields alone, produce signatures that
+combine to a `UASig` the registry's `requireAuthorized` accepts under the struct's purpose, on anvil and as a
+`typed_ops.json` row forge reproduces; with one named field changed for one cosigner the combined signature is
+refused; the member call has no parameter that takes a digest or a message, by a `compile_fail` test; and the
+signature each member call returns verifies against the member message rebuilt from the fields it showed and
+against no other. A mutant member call that signs a structure message handed in by the caller while it shows
+the named fields lets a cosigner be shown one request and sign another, and turns that last case red).
+
+<a id="PTX-0044"></a>**PTX-0044 — An opaque member signature is an explicit opt-in, as a raw digest is (a general
+rule of the signer; its own piece of work, not part of this route).** Proposal, applied in this text and the
+owner's to rule ([O11](#12-owner-questions)).
+
+- **Rule.** The three interfaces of PTX-0042 that sign a member message they did not build stay (no API is
+  dropped), and each takes a marker value that the caller must write, as `sign_digest` takes `AllowRawDigest`
+  (CLI-SGN-0040). No default build of the SDK, the CLI, the TUI or the app passes the marker, as none links
+  `raw-native` or `opaque-calls`. Every member signature a wallet makes for a struct it can decode goes through a
+  call that rebuilds the member message from named fields.
+- **Reach.** Every `msig` member key and every purpose, the pools' `zether-pool` and `pqz-pool` first (their
+  checked calls have this gap today); the public API of `ua-rs` and so the ABI of every binding (`ua-c` to
+  `ua-dart-frb`); the member signer of `clientkeys`; the SDK's `msig` flow, which signs a slot on its own
+  device. A cosigner of a struct that has no member call yet (a meta-transaction, a key operation) needs one
+  before its default build can sign as a member at all, so the work is sized by the list of structs an `msig`
+  signs, which this spec does not make.
+- **What it does and does not give.** It guards against a blind signature by an integrator or a screen, not
+  against code that already holds the key, as CLI-SGN-0040 says of its own marker. Nothing on chain changes: the
+  registry cannot tell how a member message was built.
+- **Until it is built**, PTX-0042's last bullet is the state: stated in §7.5 and not hidden behind the purposes'
+  refusal.
+
+*Tests (with that work):* `ua-rs` `member_opaque_needs_marker` (each of the three interfaces without the marker:
+no signature, by a `compile_fail` test or `Argument`; with it: signs; the control is the checked member call,
+which needs none) and **`member_opaque_signs_unseen`**, the reason kept as a test (with the marker, the
+structure message of a `PqzTaxRequest` built outside `ua-rs` is signed by `sign_member`, and the registry's
+`requireAuthorized` accepts the combined `UASig` under the tax-request purpose on anvil, although
+`tax_purposes_refused_on_generic_routes` is green: the purposes' refusal does not reach this route, the marker
+does).
 
 <a id="PTX-0043"></a>**PTX-0043 — A key is authenticated before anything is sealed to it.** The token cannot do
 it: it checks that an envelope's KEM version exists, and no KEM key of an opening at all, so a payment sealed to a
@@ -1310,22 +1521,45 @@ substituted key lands and the substitute's holder reads it.
   built check of a stored payment KEM record (`ua-rs` `check_payment_kem_record_current`, the check a pool payer
   runs) for the recipient UA, the family, the version and the key bytes it is about to seal to. A record that
   fails, or one the check cannot decide, is `PAY_ENVELOPE_KEY_UNVERIFIED`: nothing is sealed, nothing is signed. A
-  single-key recipient's UA id commits to its key data, so no node can pass the check for another key; an `msig`
-  recipient's structure is registry state and is read as the next bullet reads.
-- **The opening KEM keys** (`S = 1`), **every party's PQZ key, and an `msig` recipient's structure.** The scoped
+  single-key recipient's UA id commits to its key data, so no node can pass the check for another key, and one
+  node may serve it.
+- **An `msig` recipient of an envelope, and a recipient whose quorum uses an `msig` member: the agreement of at
+  least three nodes, as the pool payer reads it** (ZAP-0054). The local check takes the structure version from
+  the stored signature's tag, and the structure, the enabled word and the accepted bits from the node; beyond
+  version 0 the UA id commits to none of them. One node, named or not, can so serve a record that verified once:
+  signed by a quorum replaced or disabled since, for a KEM key the present holders never published. The token
+  checks only that the version exists, and the envelope then gives `payNo` to the former quorum. So for such a
+  recipient everything the check reads is one answer at one block under ARCH-POS-0015's agreement option with at
+  least three nodes (a strict majority): the record and its stored signature, the structure at the tag's version
+  and the current version, the enabled word, the accepted bits, every member's key data, and the same of a
+  member `msig`. Then the built check runs on the agreed answer. Without that agreement, a named or a default
+  node alone included, it is `PAY_ENVELOPE_KEY_UNVERIFIED`; a quorum that needs an ERC-1271 member is refused the
+  same way. The payer then sends no envelope to that recipient and hands the reference over off chain
+  (PTX-0010). This rules the envelope's record only; the opening KEM key is the next bullet's.
+- **The opening KEM keys** (`S = 1`) **and every party's PQZ key.** The scoped
   record that carries an opening KEM key is signed, but the registry keeps that signature in its event and not in
   state, so nothing a reader has from state can be checked locally. These reads are taken as
   [ARCH-POS-0015](../../decisions/ARCH-POS-0015.md) takes a read that feeds a decryption: a named or a default
   node may serve alone, a discovered node only under the agreement option with at least three nodes; one read
   answers all the keys of a payment at one block, never mixed from two nodes. A substituted PQZ key fails on chain
   (the statement's key check); a substituted opening KEM key does not, which is why this rule is stated. The built
-  op 1 on an opening token reads the same key the same way; this spec rules its own route only
-  ([O10](#12-owner-questions)).
+  op 1 on an opening token reads the same key the same way (ruled, R24). **Separate work, before the freeze:** the
+  registry keeps the scoped KEM record's signature in state, so that an opening KEM key is checked locally as a
+  payment KEM record is; it is a registry change that reaches every opening token and serves the built op 1 too,
+  and it is not part of this route.
 
 *Tests:* `ua-rs` `tax_envelope_kem_record_checked` (a reader that returns another KEM key at the payee's published
 version with the true record's signature, and one that returns a key with a record signed by another UA:
 `PAY_ENVELOPE_KEY_UNVERIFIED`, nothing sealed and nothing signed; the control with the true record seals; the same
 for role 1; a mutant that skips the check seals to the substituted key and turns the four cases red);
+**`tax_envelope_msig_record_majority`** (an `msig` payee published its payment KEM record under its first
+structure, then replaced its quorum by `updateMsig` and published a new key. One named node serves the genuine
+old record: its real signature by the former slots, with the structure and the accepted bits of that time, so
+the local check passes on that answer; the builder refuses `PAY_ENVELOPE_KEY_UNVERIFIED`, nothing sealed and
+nothing signed. Three nodes of which that one lies: built, sealed to the key the two honest nodes agree on. Two
+nodes: refused. The same three cases for a payee whose quorum has an `msig` member. The control: a single-key
+payee served by one named node builds. A mutant that lets one node serve an `msig` recipient seals to the
+former quorum's key and turns the first case red);
 `tax_key_reads_discovered_node` (the parties' keys served by one discovered node: refused before any seal; by a
 named node: built; by three discovered nodes in agreement: built; by three of which one returns another opening
 KEM key for the payee: built from the two that agree, and the sealed opening unseals under the true key; a mutant
@@ -1395,10 +1629,11 @@ not reached.
 <a id="PTX-0040"></a>**PTX-0040 — The node relays on public words only.**
 
 - **Row.** One `ua_metatx` row for the entry on contract kind `pqz` (`typed.rs`), its `guard.rs` rule equal to the
-  token's allow-lists in both directions; args built from the named fields of PTX-0031 (`tax_class`, and
-  `tax_request` with its own named fields and signature, among them), `pqzAuth`, `proof`, `pqz_verdict`, `pqz_fee`; every decode bounded by length and depth. No new job kind; never on the mesh.
+  token's allow-lists in both directions; args built from the named fields of PTX-0031 (`tax_class` among them), `tax_request` (its six named fields) and
+  `tax_request_sig` beside them, `pqzAuth`, `proof`, `pqz_verdict`, `pqz_fee`; every decode bounded by length and depth, `tax_request_sig` by the bound `pqzAuth` has (an `msig` with a member `msig`: two membership levels, one more is refused). No new job kind; never on the mesh.
   The row is the outer struct `UAPqzPayWithTax` of PTX-0030 under the built PQZ plan: the envelope, the args, the
-  proof, `pqzAuth`, `accHint`, the envelope's signature, and the verdict last, outside the struct. The node asks for
+  proof, `pqzAuth`, `accHint`, the envelope's signature, and the verdict last, outside the struct; the request and
+  its signature are outside it too. To the verifier service the node sends the args alone (§6.2). The node asks for
   and attaches the verdict under the token's tax id, read from the tax-id view and never from `proofSystemId()`
   (PTX-0021); a renewed verdict takes the same id.
 - **Fee decision.** Without a fee leg: today's rules for the public fee, a fee of 0 included. With a fee leg the node
@@ -1422,7 +1657,8 @@ not reached.
   (the `typed.rs` row, last field), and a create job without it is refused by name
   (`args.config.confidential.minAmt: missing`), never filled with 0; a consumer on the old shape sees its create jobs
   refused. No other existing job changes shape. (2) One new entry and one new fee-file key (the operator's hidden-fee
-  UA). (3) A hidden fee is a PQZ credit: the operator's UA needs a PQZ key of the token's class and scope, so one per
+  UA). The create row's feature and role masks admit bits 33 and 34 on kinds 12 and 13, read from
+  `governance_bits.json` as every bit is; no create field is added for them. (3) A hidden fee is a PQZ credit: the operator's UA needs a PQZ key of the token's class and scope, so one per
   own-key token it serves, and reads its fees in its wallet, never in the node.
 
 *Tests:* `scaas-node` `tax_relay`: the row built from named fields and simulated; `tax_fee_floor_below_quote_refused`
@@ -1434,7 +1670,7 @@ decision reads, one whose fee opening its payee can unseal and one whose fee ope
 (well formed, bound by `memoHash`, unreadable): the same relay decision for both, and each job's own bytes sent
 unchanged. (A changed opening or fee ciphertext inside one job tests nothing here: it changes the calldata, the
 signed `memoHash` or the statement, and the simulation refuses it.) `tax_verdict_taxId` (the verdict the node
-attaches carries the tax id; a mutant that reads `proofSystemId()` meets `PqzVerdictMismatch` in the simulation); `tax_hex_args_refused`; `tax_terms_mismatch_terminal`; e2e on anvil with the verifier fake.
+attaches carries the tax id; a mutant that reads `proofSystemId()` meets `PqzVerdictMismatch` in the simulation); `tax_request_sig_depth` (a job whose seller is an `msig` with a member `msig` is built and simulated; a signature nested one level deeper is refused by name, nothing sent; the verifier request the node makes for that job holds no `tax_request`); `tax_hex_args_refused`; `tax_terms_mismatch_terminal`; e2e on anvil with the verifier fake.
 
 ### 6.8 Vectors (SPECIFIED)
 
@@ -1446,9 +1682,9 @@ All generated, then checked; every language reads the same rows.
 | `smartcontracts/vectors/tax/envelope.json` | PTX-0011: both roles, the recomputed `payId`, negatives; section `groupRef`: PTX-0016 | `clientkeys`, every `ua-*` |
 | `smartcontracts/vectors/pqz/<set>/proof_pqzl_tax.json`, `negative.json` rows | per form: statement, witness, proof; per decoder rule and per row a negative | `pqz-vectors --check`, `pqz_kat.py --check`, the C oracle, forge |
 | `opening.json` rows | the group seeds and openings of PTX-0022 | `pqz-ffi`, `clientkeys`, `ua-rs` |
-| `typed/typed_ops.json` rows | `PqzTaxAuth` and `PqzTaxRequest`, each with its purpose tag (the request signed by a single PQ key and by an `msig` seller), the outer `UAPqzPayWithTax` with the enveloped calldata, and the five router ops: typehash and full digests | `clientkeys`, every `ua-*`, the node, forge |
+| `typed/typed_ops.json` rows | `PqzTaxAuth` and `PqzTaxRequest`, each with its purpose tag (the request signed by a single PQ key and by an `msig` seller one of whose members is an `msig`, with each level's member message; `PqzTaxAuth` by the same two), the outer `UAPqzPayWithTax` with the enveloped calldata, and the five router ops: typehash and full digests | `clientkeys`, every `ua-*`, the node, forge |
 | `factory/create_config.json`, `pqz/<set>/state.json` | regenerated: `ConfidentialConfig` with `minAmt` last, the creation `initArgs` and `initHash`, a token's state with the field | `clientkeys`, every `ua-*`, the node (`typed.rs`), `zether-prover`, forge |
-| `governance/governance_bits.json` | a row for bit 33 `RELAY_FEE_MIN`: number, name, kinds, masks | `clientkeys`, the node, forge |
+| `governance/governance_bits.json` | a row each for bit 33 `RELAY_FEE_MIN` and bit 34 `TAX_ACCOUNT`: number, name, kinds, masks (34 in the contract-only mask); the rows of bit 21 unchanged | `clientkeys`, the node, forge |
 
 The three regenerated families move because `minAmt` moves the creation encoding (PTX-0005); each reader's test fails
 on the old rows (one mutant per reader: the field dropped).
@@ -1492,12 +1728,14 @@ buyer, who is public on this route. A token that names the state as auditor give
 
 **An amount is hidden only inside what the public words leave open.** Everybody knows `N ≥ minAmt`, the class's
 bounds, the fee floors and the token's ceiling: `N + T + F` cannot pass `maxShielded`, nor what the buyer holds
-shielded, which its public top-ups (`shieldIn`) bound from above. Where those leave one value, that value is
-public. With `maxShielded = 1,100`, `minAmt = 1,000`, a T1 class of 10 % and no fee, every payment is `N = 1,000`,
+shielded. A buyer's own public top-ups (`shieldIn`) do **not** bound what it holds: it also holds every
+confidential credit it received, whose amounts are hidden (a buyer that never topped up can hold 1,100 units from
+one incoming payment and spend them here). They bound it only for a buyer that received no credit, which the
+public record shows. Where the public words leave one value, that value is public. With `maxShielded = 1,100`, `minAmt = 1,000`, a T1 class of 10 % and no fee, every payment is `N = 1,000`,
 `T = 100`; with `maxShielded = 1,000`, `minAmt = 900` and a T3 floor of 100, `N = 900`, `T = 100`. Every "does not
 learn" of the table is read with that bound. The token refuses no narrow setting; the creator keeps `minAmt` and
-the floors far below `maxShielded` (PTX-0005's integrator note), and a buyer that tops up by exactly what it pays
-tells the sum.
+the floors far below `maxShielded` (PTX-0005's integrator note), and a buyer that received no credit and tops up
+by exactly what it pays tells the sum.
 
 **The rows of the fee payee and of the payment group's readers assume separate custody** of the opening KEM
 secrets (PTX-0016).
@@ -1525,14 +1763,15 @@ it tells the buyer nothing about a key.
 - **The seller's request:** it binds chain, token, seller and class, and what the seller chose of `payId` and
   expiry; under its own purpose tag a seller's signature for anything else is no request and a
   request is no other authorization. It authorizes no movement: used by a buyer the seller did not mean, it pays
-  the seller in that class and, when the request names a `payId`, under that reference, and nothing else (PTX-0015). The buyer's signature binds every word of the request but its expiry (the chain, the token, the payee, the class, `payId`), so it carries no hash of it.
+  the seller in that class and, when the request names a `payId`, under that reference, and nothing else (PTX-0015). The buyer's signature binds the chain, the token, the payee, the class and its own `payId`, and carries no hash of the request: it does not fix whether the request names that `payId` or any, nor the request's expiry, so several of the seller's requests can fit one authorization, and a standing request can stand in for an expired specific one (PTX-0015, accepted).
 - **Cross-token and cross-chain:** `chainId`, `chainUid`, `token` and `registry` are header words and signed; the
   EIP-712 domain is the token's; the opening's and the envelope's `aad` carry `chainUid` and `token`.
 - **Cross-relation:** the tax ids, the op tag and the per-form ABDLOP codes are in the transcript; an `R_TXM` proof at
   `M = 2` with the same legs is not a taxed payment and the reverse (PTX-0021's test).
 - **Cross-party:** every party and term is a block word; the keys are in the body; a proof for another payee, tax
   account, fee payee or term does not verify, and the token writes the tax account and terms from its own state.
-- **Relayer:** it can refuse or delay. It cannot change a word, strip `payId`, an envelope or the sealed reference (`envHash`), swap an
+- **Relayer:** it can refuse or delay, and it can strip the seller's request or put another fitting one in its
+  place, which changes neither the payment nor its class (PTX-0015). It cannot change a word, strip `payId`, an envelope or the sealed reference (`envHash`), swap an
   opening (`memoHash`), or redirect the fee (`feePayee`); the mode binding stops replay through another storage mode.
 - **`payId`** is no replay guard and need not be unique.
 
@@ -1571,13 +1810,20 @@ is rejected by every verifier; `worstcase_noise.json` unchanged per set.
 - **Collusion** of buyer and seller on a low `N`, or a plain untaxed transfer, is not prevented, as with cash; no
   merchant flag (R2). The state's control is its audit.
 - **An `OFFCHAIN` token trusts its verifier:** a false verdict admits a payment with a wrong tax, as it admits any
-  wrong debit there. The sealed opening keeps key recovery out; it does not make the verdict a proof.
-- **A moderator** can redirect a seller's tax to another valid account at once; the control is the owner's revoke
+  wrong debit there. The sealed opening keeps key recovery out; it does not make the verdict a proof. The same
+  trust carries the exclusion of related keys there: the token compares key bytes, and only the verifier's `R_REG`
+  check of all five keys keeps out a key built from another party's (PTX-0033 step 3, §6.2). On a `PRECOMPILE`
+  token that exclusion is the chain's.
+- **An `msig` member's key can sign a taxed struct unseen** through the built opaque member interface, until
+  PTX-0044 is built: the checked calls of PTX-0042 cover a single key in full and a member only when its holder
+  uses the member call. The harm is a blind signature by a member whose key an integrator's code or a screen
+  drives; a quorum is still needed, and nothing changes on chain.
+- **A holder of bit 34** can redirect a seller's tax to another valid account at once; the control is the owner's revoke
   and the setter's event.
 - **Bit 23 and bit 33 holders** bind payers only after the notice period; relaxations are immediate. An immediate
   relaxation, like any change of a word, also refuses every payment in flight that was signed against the old words
   (`TaxTermsMismatch`, `FeeFloorMismatch`): a holder that relaxes and restores in a loop stops the token's taxed
-  payments as a moderator does a seller's; the control is the same, the event and the revoke.
+  payments as a holder of bit 34 does a seller's; the control is the same, the event and the revoke.
 - **A standing request that leaks** (no `payId`, a long expiry) lets anyone pay that seller in that class
   until it expires; there is no cancel (R19). The seller's controls are the request's bindings; the authority's is
   the class's retirement.
@@ -1591,7 +1837,9 @@ is rejected by every verifier; `worstcase_noise.json` unchanged per set.
   group's readers cannot read `F`" hold while no reader of one group holds an opening KEM secret of the other
   group. The wallet refuses equal public key bytes across the groups (`EQUAL_OPENING_KEYS`); the token checks
   nothing of it, and a shared secret is collusion, as with any reader that passes on what it read (PTX-0016).
-- **A node that lies about a key.** The payment KEM record is checked locally; an opening KEM key cannot be, so
+- **A node that lies about a key.** A single-key recipient's payment KEM record is checked locally; an `msig`
+  recipient's is read under the agreement of at least three nodes and is refused without it (PTX-0043). An
+  opening KEM key cannot be checked locally, so
   its reading rests on the nodes the reader named, or on a majority of at least three discovered ones (PTX-0043).
   A dishonest named or default node can still have a payment sealed to its own opening KEM key and read `N`, `T`
   and `payNo`; the holder check then fails for the true reader (a skip mark), which shows it after the fact.
@@ -1657,6 +1905,11 @@ Basis, each from a measured transaction of the built code plus the layout's adde
   about 0.1 M state, as the built op 1 does (form `(1,0)` with the reference is then about 58.0 M, still under a
   60 M block by about 2 M); the two fee-leg seats cost reads and, with KYC on, two bounded registry calls of
   regular gas (not measured). No form's fit at `n2304-kmax4096` changes.
+- **Moved by the seventh revision:** no stored byte and no slot. The request and its signature are the same
+  calldata bytes as parameters as they were inside the struct, so the request's figures above stand; the one new
+  view `taxedEntry` adds runtime size to kinds 12 and 13 (not measured; item 4 below); the verifier service's
+  JSON depth bound stays 4 (a taxed request reaches 3); the node's bound for `tax_request_sig` is `pqzAuth`'s.
+  No form's fit at `n2304-kmax4096` changes.
 - Without the auditor each form is lower by its auditor copies and, on an opening token, one opening per group
   (about 2.8 M per group).
 
@@ -1709,6 +1962,7 @@ New, each SPECIFIED, normative here until built:
 - [CTR-AS-0032](../../decisions/CTR-AS-0032.md): the confidential tax configuration (tax classes, the seller's request, tax-account mapping,
   `minAmt`).
 - [CTR-GOV-0035](../../decisions/CTR-GOV-0035.md): bit 33 `RELAY_FEE_MIN`.
+- [CTR-GOV-0036](../../decisions/CTR-GOV-0036.md): bit 34 `TAX_ACCOUNT`.
 
 Amended, each by a Change in its entry (the text is there, not repeated here):
 
@@ -1718,11 +1972,11 @@ Amended, each by a Change in its entry (the text is there, not repeated here):
 | [ARCH-POS-0017](../../decisions/ARCH-POS-0017.md) | a confidential payment takes no clear `PayMeta` |
 | [CTR-PQZ-0039](../../decisions/CTR-PQZ-0039.md) | several groups in one relation on an opening token, one seed per group; op 7 stays unsupported there |
 | [CTR-AS-0019](../../decisions/CTR-AS-0019.md) | the confidential tax holds a set of tax classes; the public tax keeps its one rate |
-| [CTR-GOV-0008](../../decisions/CTR-GOV-0008.md) | bit 21 `MODERATE` carries the per-seller tax-account mapping; its grant has no scope |
+| [CTR-GOV-0017](../../decisions/CTR-GOV-0017.md), CTR-AS-0025 | the tax account and the hidden-fee payee of a taxed confidential payment take the fee-leg seat; the payee is not read (R22) |
 | [ZAP-0054](2026-11-30-zether-anonymity-contract.md#ZAP-0054) | the payment envelope as a second use of the pool family's record, under its own label |
 
-Waiting for the owner's answer to O8: a Change of [CTR-GOV-0017](../../decisions/CTR-GOV-0017.md) (two named credits
-of this entry are read) and of CTR-AS-0025 (its list of fee legs) is written when the owner rules, not before.
+Withdrawn: this spec's Change of [CTR-GOV-0008](../../decisions/CTR-GOV-0008.md). Bit 21 `MODERATE` carries no
+mapping and is exactly what it was (R21).
 
 ## 11. Deviations from the research note
 
@@ -1737,12 +1991,13 @@ of this entry are read) and of CTR-AS-0025 (its list of fee legs) is written whe
 | D7 | the envelope's AEAD, padding and labels left to the spec | PTX-0011: AES-256-GCM, one fixed size (`salt ‖ payNo`), coins derived from the sender's seed and `payId`; on an opening token no envelope but one 80 B seal for the payment group (PTX-0016, R18) | the sender recovers from state; no key and nonce is reused on another plaintext |
 | D8 | the sender's `v_f` on a registry-key token not stated | inside the payment group there (`S = 0`), its own group on an opening token | as `R_TX` and `R_TXS`; a separate `u_f` on registry-key tokens would cost one stored `u` per payment for no reader |
 | D9 | rate classes "from the token's allowed set and the seller's signed request" (§4.1, §7) | as the note has it, by owner ruling R11: a set of at most 16 classes and the request `PqzTaxRequest`; the first version of this spec had one set of terms per token | the class is not a block word: the token compares the signed words with the class's, so the relation is unchanged |
+| D11 | §4.4: the per-seller mapping under bit 21 `MODERATE` | its own bit, 34 `TAX_ACCOUNT` (R21) | bit 21 is a scalar bit of the seizure class, a wrap refuses a token that carries it, and a mapping has no amount |
 | D10 | every `u`, `v` and opening "in the op blob", read as the op blobs are | a named record per blob, `taxedBlob`, beside the blobs | the blob length does not identify the form (PTX-0034), and the fee blob must be found from the main one without an event |
 
 ## 12. Owner questions
 
-O1 to O6 are ruled. O7 to O10 come from the sixth revision: each is a proposal already applied in the text, which
-the owner may overrule.
+O1 to O10 are ruled. O11 comes from the seventh revision: a proposal already applied in the text, which the owner
+may overrule.
 
 - **O1. Ruled** (owner 2026-12-22, R11): one token supports several tax rates; PTX-0006 and PTX-0015.
 - **O2. Ruled** (owner 2026-12-22, R16): bit 33 is `RELAY_FEE_MIN`
@@ -1751,33 +2006,28 @@ the owner may overrule.
   Fee modes (c) and (d) stay on opening tokens; the token never refuses a form for a gas or block reason; the fit
   is decided at send time from the connected chain's own limits, by the SDK before the proof is made and by the
   node, both by name ([PTX-0041](#PTX-0041)). The figures at `n2304-kmax4096` (§8) are information.
-- **O4. Ruled** (owner 2026-12-22, R17): bit 21 stays contract-only for the mapping.
+- **O4. Ruled** (owner 2026-12-22, R17): the mapping's bit is contract-only (bit 34 since R21).
 - **O5. Ruled** (owner 2026-12-22, R19): the seller's request has no cancel, and class ids are 16 for the life of
   a token (PTX-0015, PTX-0006). A request ends by expiry or the class's retirement (R20 removed the single use); a retired id is
   never reused.
 - **O6. Ruled** (owner 2026-12-22, R18): on an opening token the tax account's holder and the auditor may always
   read `payNo`; the reference is sealed once for the payment group (PTX-0016). A registry-key token keeps the
   envelope.
-- **O7. Open: a moderator limited to one seller** (PTX-0008). Applied: none. A grant of bit 21 has scope 0 and maps
-  any seller; `validUntil` and `maxUses` bound it; R7 and R17 ask for no more. A seller-scoped grant would change
-  the shared grant mechanism: `_scopeBits()` is 0 and not overridable on every token, so it would become
-  overridable in the token base and hold bit 21 on kinds 8 to 13. The effect on the other kinds: the grant words'
-  rule is "a scope is non-zero exactly on a scoped bit", so every limited grant of bit 21 on those six kinds would
-  then have to name one seller, a grant for all sellers would exist only as a whole-shape holder, and a delegate's
-  scope would have to equal its grantor's. Size: a few lines in the base of every token kind, not measured. Asked
-  only if the owner wants it.
-- **O8. Open: which credits of a taxed payment the regulated rules read** (PTX-0033 step 1). Applied: the tax
-  account and the hidden-fee payee take the fee-leg seat at every payment (frozen, the lists, KYC), as the public
-  tax's recipient and every fee leg do; the payee is not read, as op 1's `toUA`. CTR-GOV-0017 reads no leg because
-  a leg may be a decoy; this entry has no decoy, so the reason does not reach these two names. The alternatives:
-  read none (a frozen tax account keeps receiving, as any shielded credit), or read the payee too as a public
-  payment's receiver (the lists and KYC, one more registry call), which the plain transfer beside this entry
-  would still pass by.
-- **O9. Open: the buyer's purpose** (PTX-0032, PTX-0042). Applied: `PqzTaxAuth` is signed under a purpose of its
-  own, `scaas.ua.purpose.pqz-tax-auth.v1`, and not under `PqzAuth`'s, because `ua-rs` signs a caller's digest
-  under `PqzAuth`'s purpose today and refusing that purpose there would change the built ops. The alternative: keep
-  `PqzAuth`'s purpose and accept for the taxed payment what op 1 has today, a digest route that signs it unseen.
-- **O10. Open: the opening KEM key has no signature in state** (PTX-0043). Applied: it is read under the rule of a
-  read that feeds a decryption, and the wallet refuses equal opening KEM keys across the two groups
-  (`EQUAL_OPENING_KEYS`, PTX-0016). A local check would need the registry to keep the scoped record's signature in
-  state, a registry change that reaches every opening token and the built op 1; not proposed here.
+- **O7. Ruled** (owner 2026-12-22, R21): the mapping has its own bit, 34 `TAX_ACCOUNT`, with no scalar and no
+  scope; a limited grant is bounded by `validUntil` and `maxUses`; bit 21 is as it was (PTX-0008,
+  [CTR-GOV-0036](../../decisions/CTR-GOV-0036.md)).
+- **O8. Ruled** (owner 2026-12-22, R22): as applied. The tax account and the hidden-fee payee take the fee-leg
+  seat at every payment; the payee is not read (PTX-0033 step 1).
+- **O9. Ruled** (owner 2026-12-22, R23): as applied. The taxed payment has its own signing purpose (PTX-0032).
+- **O10. Ruled** (owner 2026-12-22, R24): as applied. The opening KEM key is read from a node the reader trusts or
+  by a majority of at least three (PTX-0043). The registry keeping the scoped KEM record's signature in state is
+  separate work before the freeze, which also serves the built op 1.
+- **O11. Open: the opaque member interface** (PTX-0042, PTX-0044). An `msig` member signs a hash that hides the
+  purpose, so no purpose refusal reaches it, and three built interfaces of `ua-rs` sign such a message without
+  having built it. Applied: for the two taxed structs a member call that rebuilds everything from named fields;
+  and, as a general rule with its own task, the three interfaces take a marker as the raw digest does and no
+  default build passes it. That second part changes the public API of `ua-rs`, every binding's ABI and the SDK's
+  `msig` flow, and reaches every struct an `msig` signs, the pools' first. The alternatives: leave the interfaces
+  as built and accept, for `msig` members, the blind signature a single key no longer has (the state of §7.5
+  today); or remove them outright, which drops a built API. Asked because of that reach, not because the tax
+  needs more than its own member call.
