@@ -947,7 +947,9 @@ read is taken once, the rotated version is shown and it waits. A grouped release
 rotation final before the link is released, the job `dead` with `POOL_REPROVE`: the scan's version differs
 from the record's, one read, and zero proofs under the old key, where a mutant that takes nothing from the
 scan proves from the record again; that read answered at a block after step A landed and before the rotation,
-showing the superseded version, is `TAX_READ_UNVERIFIED` with no proof, after a restore too; the control at the scan's block builds, and a mutant without the comparison proves under the
+showing the superseded version, is `TAX_READ_UNVERIFIED` with no proof, after a restore too, and so
+is an answer between two scans once the later one showed another rotation, which a mutant that keeps the first
+scan's block accepts; the control at the scan's block builds, and a mutant without the comparison proves under the
 superseded version it was served. Mutants: one that continues
 with the record's auditor without asking turns the first case red; one that builds for the confirmed auditor
 A is refused at landing, the statement holding B's key: `ProofRejected` on a `PRECOMPILE` token),
