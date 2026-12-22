@@ -38,16 +38,17 @@ EIP-2537 on the chain with the verifier contracts.
 | Z-R4 | No new precompile: EIP-2537 only. A chain without EIP-2537 or EIP-8037 is refused already (NET-EVM-0006's Change) and needs no rule here | the brief of this spec |
 | Z-R5 | No form is removed or refused because of today's block or transaction limit (R14 of the PQZ spec, for Zether) | [ZTX-0030](#ZTX-0030) |
 | Z-R6 | The seller's request has no single-use mark and no `buyer` word (R20 of the PQZ spec, for Zether): `ZetherTaxRequest` has PTX-0015's six fields, a request writes no state and is never used up, and the pool route takes the same request as this one | [ZTX-0003](#ZTX-0003), PTX-0015 |
-| Z-R7 | The request is signed by the account's one Zether key. A seller that will not keep that key online signs a standing request; there is no separate request key | [ZTX-0003](#ZTX-0003) |
+| Z-R7 | The request is signed by the account's one Zether key; there is no separate request key. By default (Z-R15) a seller needs no request, so it need not keep that key online; on a token whose holder of bit 23 requires the request, the seller does need the key to sign, and a standing request, signed once, is enough | [ZTX-0003](#ZTX-0003) |
 | Z-R8 | The credit index in state stays: a receiver finds the payment that paid it from state alone | [ZTX-0023](#ZTX-0023) |
 | Z-R9 | One stored form, commit-reveal, on every token | [ZTX-0020](#ZTX-0020) |
 | Z-R10 | The per-seller tax-account mapping is set under bit 34 `TAX_ACCOUNT` (R21 of the PQZ spec, for Zether): a power with no scalar and no scope, contract-only (an `msig` UA counts). Bit 21 `MODERATE` is not used and stays as built | [ZTX-0002](#ZTX-0002), PTX-0008, [CTR-GOV-0036](../../decisions/CTR-GOV-0036.md) |
 | Z-R11 | `minAmt` is one value per token, set and changed by the holder of bit 23 `TAX` (R25, for Zether): no creation field and no field of a class; a decrease applies at once, a raise waits the notice period. Its purpose is the relayer's floor under a hidden percentage fee | [ZTX-0002](#ZTX-0002), PTX-0005 |
 | Z-R12 | At every taxed payment the tax account and a hidden-fee payee take the fee-leg seat; the payee is not read (R22, for Zether) | [ZTX-0022](#ZTX-0022) |
 | Z-R13 | The terms an earlier payment was proven against are not kept in state after its class changed: the record holds the class id | [ZTX-0023](#ZTX-0023) |
+| Z-R15 | **The seller's signed request is optional, however many classes are live** (the ruling of PTX-0015, for Zether): the buyer names a live class; a request that is given is checked in full; without one the payment is accepted. The seller reads `taxClass` in the payment's record and checks it with the amount and `payNo` before it delivers. **A token-wide setting held by bit 23 `TAX` makes the request required, default off:** on, a payment without a fitting request is `TaxRequestRequired()`, whatever the number of classes; turning it on waits the notice period, turning it off applies at once. PTX-0015 specifies the setting, for kinds 10 to 13 | [ZTX-0003](#ZTX-0003), PTX-0015 |
 | Z-R14 | `ua-rs` keeps its opaque `msig` member call beside a new checked one (R26); accepted, not to be closed. A Zether payer and seller have one key each, so on this route it reaches only an `msig` that signs the relaying envelope | [CLI-SGN-0088](../../decisions/CLI-SGN-0088.md), §6.4 |
 
-Z-R6 to Z-R9 are the owner's rulings after the first review of this spec (2026-12-22); Z-R10 to Z-R14 those of the
+Z-R6 to Z-R9 are the owner's rulings after the first review of this spec (2026-12-22); Z-R10 to Z-R15 those of the
 same day after the Codex review, whose findings were verified before they were fixed (ARCH-POS-0037). The rulings
 R1 to R26 of the PQZ spec bind here wherever they speak of the shared rules; R8, R12, R18 and R24 speak of PQZ
 mechanisms (sealed openings, parameter sets, the opening KEM key) and have no Zether reading.
@@ -84,10 +85,10 @@ with `Pqz` has a Zether name; nothing else is renamed.
 | [PTX-0009](2026-12-22-pqz-taxed-payment.md#PTX-0009) a payment against terms no longer in force | unchanged, with the same names. "Signs again" reads "proves again" |
 | [PTX-0010](2026-12-22-pqz-taxed-payment.md#PTX-0010) `payId` | unchanged. The proof covers the word; there is no buyer signature beside it |
 | [PTX-0011](2026-12-22-pqz-taxed-payment.md#PTX-0011) the envelope | unchanged with family `zether-pool` (1); the sender seed and the storage are Zether's ([ZTX-0004](#ZTX-0004)) |
-| [PTX-0012](2026-12-22-pqz-taxed-payment.md#PTX-0012) named refusals | the builder and token names carry over. Not used here: `KeyReused` (equal keys are equal UAs, [ZTX-0016](#ZTX-0016)), `PAY_ENVELOPE_OPENING_TOKEN`. `TAX_READ_UNVERIFIED` carries over ([ZTX-0005](#ZTX-0005)). Added: [ZTX-0022](#ZTX-0022), and the builder's `RECIPIENT_KEY_MISMATCH` ([ZTX-0005](#ZTX-0005)) |
+| [PTX-0012](2026-12-22-pqz-taxed-payment.md#PTX-0012) named refusals | the builder and token names carry over. Not used here: `KeyReused` (equal keys are equal UAs, [ZTX-0016](#ZTX-0016)), `PAY_ENVELOPE_OPENING_TOKEN`. `TaxRequestRequired` and the builder's `TAX_REQUEST_REQUIRED` occur only on a token whose setting requires the request (Z-R15). `TAX_READ_UNVERIFIED` carries over ([ZTX-0005](#ZTX-0005)). Added: [ZTX-0022](#ZTX-0022), and the builder's `RECIPIENT_KEY_MISMATCH` ([ZTX-0005](#ZTX-0005)) |
 | [PTX-0013](2026-12-22-pqz-taxed-payment.md#PTX-0013) the known answers `rule.json` | unchanged; `zether-prover` reads every row |
 | [PTX-0014](2026-12-22-pqz-taxed-payment.md#PTX-0014) features 23, 33, 34 | unchanged on kinds 10 and 11 |
-| [PTX-0015](2026-12-22-pqz-taxed-payment.md#PTX-0015) the seller's signed request | the same six fields, checks and refusals, with no single-use mark and no `buyer` word (Z-R6); the struct is `ZetherTaxRequest` and the signer is a Zether key ([ZTX-0003](#ZTX-0003)) |
+| [PTX-0015](2026-12-22-pqz-taxed-payment.md#PTX-0015) the seller's signed request | the same six fields, checks and refusals, with no single-use mark and no `buyer` word (Z-R6); optional by default however many classes are live, and required where the token's setting under bit 23 is on (Z-R15); the struct is `ZetherTaxRequest` and the signer is a Zether key ([ZTX-0003](#ZTX-0003)) |
 | [PTX-0016](2026-12-22-pqz-taxed-payment.md#PTX-0016) the reference sealed for the payment group | **not on Zether.** There is no sealed opening and no group seed; every Zether token carries the reference by the envelope |
 | PTX-0020 to PTX-0023, PTX-0030 to PTX-0035 | PQZ's relation and entry; Zether's are §4 and §5 |
 | [PTX-0040](2026-12-22-pqz-taxed-payment.md#PTX-0040) the node, [PTX-0041](2026-12-22-pqz-taxed-payment.md#PTX-0041) the fit at send time | [ZTX-0031](#ZTX-0031), [ZTX-0030](#ZTX-0030) |
@@ -160,18 +161,31 @@ ineligible after it was set: `ZetherTax.t.sol` `test_creditSeats` ([ZTX-0022](#Z
   checked by the registry's `requireAuthorized(seller, purpose, digest, auth)` under PTX-0015's purpose
   `scaas.ua.purpose.tax-request.v1`: a Zether Schnorr by `x` over `uaMessage(0x0141, purpose, digest)`
   ([zether.md §13](../../contracts/zether.md#registry)). There is no `msig` or contract seller on this route.
-- **Checks and refusals, "required with two or more live classes", what a request gives and what the token does
-  not promise:** PTX-0015 unchanged. A request writes no state and is never used up: one with a `payId` serves
-  only payments that carry it, a standing one (`payId = 0`) serves its class until it expires, and the wallet
-  warns before it pays a `payId` it has already paid.
+- **The request is optional by default, however many classes are live, and a token can require it** (Z-R15;
+  PTX-0015, whose setting, setter, view and notice rule are taken unchanged on kinds 10 and 11, in the shared
+  slots). The buyer names a live class in `taxClass`, a proven word. With the setting off, the default, a
+  payment without a request is accepted in that class. With it on, a payment without a fitting request is
+  `TaxRequestRequired()`, whatever the number of classes; the holder of bit 23 turns it on after the notice
+  period and off at once.
+  A request that is given is checked in full, with PTX-0015's checks and refusals: the seller, the token, the
+  chain, the class against `taxClass`, a non-zero `payId` against the block word, the expiry, the signature.
+  **What the seller does instead:** the class of every payment is in its record (`taxedEntry.taxClass`,
+  ZTX-0023) and in the event, so the seller reads it with the amount and `payNo` and delivers only when all
+  three are what its order asked; a payment in a class the seller did not want is a payment it does not
+  deliver against, as one of a wrong amount. With the setting off the token does not promise that the class is
+  the seller's choice; with it on, the class is one the seller signed. A
+  request writes no state and is never used up: one with a `payId` serves only payments that carry it, a
+  standing one (`payId = 0`) serves its class until it expires, and the wallet warns before it pays a `payId`
+  it has already paid.
 - **What binds the buyer and the request to each other: the proven words, with no hash of the request.** There is
   no buyer signature on Zether; what `PqzTaxAuth` signs beside the block, `taxClass`, is a statement word
   ([ZTX-0011](#ZTX-0011)), and `payee` and `payId` are block words. With the chain and the token of the header
   those are every field of a request but its expiry, so the proof already fixes what a request may say, and the
   statement holds no `requestHash` (PTX-0015's argument, with "signed" read as "proven"). A relayer can strip the
-  request (`TaxRequestRequired()` with two or more live classes; with one, the payment lands in the one class the
-  buyer proved), put the same seller's request for the same class and this `payId` or any in its place (the same
-  payment lands in the same class), or put one for another class (`TaxClassMismatch`). It cannot move the payment
+  request (the payment lands in the class the buyer proved, as it would have with it; `TaxRequestRequired()` on
+  a token that requires one), put the same seller's
+  request for the same class and this `payId` or any in its place (the same payment lands in the same class),
+  or put one for another class (`TaxClassMismatch`). It cannot move the payment
   to another class with equal words: the class is proven.
 - **The request is signed by a checked call only** (PTX-0042, the seller's half). `scaas.ua.purpose.tax-request.v1`
   and the struct `ZetherTaxRequest` are refused on every generic route, with nothing signed: in `ua-rs` the digest
@@ -179,10 +193,14 @@ ineligible after it was set: `ZetherTax.t.sol` `test_creditSeats` ([ZTX-0022](#Z
   `zether-prover` the told route (a purpose and a digest), whose purpose list does not gain it. The one call that
   signs builds the request itself and shows the token, the class, `payId` and the expiry. Why it matters more
   here: the key that signs is the key that spends.
-- **Integrator note: the request key is the spending key** (Z-R7). A seller that signs one request per sale
-  (bound to a `payId`) keeps its Zether secret in the signer that issues them. A seller that will not keep that
-  key online signs a standing request once and posts it; it then matches each payment by `payNo` and the amount
-  it opens, as PTX-0015's integrator note says.
+- **Integrator note: the request key is the spending key, and by default a seller need not use it** (Z-R7,
+  Z-R15). **On a token that requires the request the seller does need its Zether key to sign**; a standing
+  request, signed once and posted, is enough, and the key can go offline again. Where a request is optional, a
+  seller can sell without signing anything: it gives the buyer its UA, the class and
+  the reference by its own carrier, and matches each payment by the class in the record, `payNo` and the amount
+  it opens. Its Zether secret then stays offline. A seller that signs one request per sale (bound to a `payId`)
+  keeps that secret in the signer that issues them; one that wants a request without that signs a standing one
+  once and posts it.
 
 *Tests:* `ZetherTax.t.sol` runs PTX-0015's request tests with a Zether seller and the same names
 (`…_payIdBound_servesOnlyThatPayId`, `…_standing_servesUntilExpiry`, `…_writesNoState` among them). The `msig`
@@ -190,11 +208,21 @@ and ERC-1271 cases are replaced by `test_request_schnorrSeller` and `test_reques
 request whose `seller` is a SIGNING UA never equals `toUA(net.yTo)`: `TaxRequestMismatch`, which step 2 of
 ZTX-0022 answers first) and `test_payee_unregisteredKey_refused` (a payee key that is no registered Zether
 account, no request, one live class: `AccountNotRegistered`); each beside its passing control.
+**`test_request_optional`** (Z-R15: with one live class and with three, a payment that names a live class and
+carries no request lands in that class with `taxedEntry.taxClass` equal to it; a retired or unknown class is
+refused by PTX-0009's names; a mutant that asks for a request with two live classes turns the second case red;
+**with the setting on**, PTX-0015's tests on kinds 10 and 11: a payment without a request is
+`TaxRequestRequired()` with one live class and with three, the same payment with the seller's standing request
+lands, turning it on waits the notice period and a payment without a request lands until then, turning it off
+applies at once, and a holder of bit 33 or 34 cannot set it).
 **`test_request_relayerCannotChangeClass`** (two live classes with equal words, the buyer proved class 2 with the
-seller's request: the relayer strips the request: `TaxRequestRequired`; puts the seller's request for class 1:
-`TaxClassMismatch(1, 2)`; puts the seller's standing request for class 2: lands in class 2 with the same credits
-as the control; sets the call's `taxClass` to 1 with the seller's request for class 1: `ProofRejected`; with one
-live class the stripped payment lands in that class; state hash unchanged on every refusal).
+seller's request: the relayer strips the request: lands in class 2 with the same credits as the control; puts
+the seller's request for class 1: `TaxClassMismatch(1, 2)`; puts the seller's standing request for class 2:
+lands in class 2 the same; sets the call's `taxClass` to 1 with the seller's request for class 1:
+`ProofRejected`; on a token that requires the request the stripped case is `TaxRequestRequired()`; state hash
+unchanged on every refusal). `ua-rs` `ztax_seller_checks_class` (the seller's reader
+returns the class of the record with `N` and `payNo`; an order for class 1 paid in class 2 is reported as not
+matching; the control matches).
 `test_ZetherTaxRequestTypehashIsPinned` (six fields); `…_wrongPurpose` (the seller's Schnorr over the same digest
 under `zether-owner`: the registry's `UAUnauthorized(seller)`, ZTX-0022 step 6). Mutants: `taxClass` left out of the statement lands the fourth case; the
 class comparison removed lands the second. `ua-rs` `ztax_request_refused_on_generic_routes` and `zether-prover`
@@ -286,7 +314,8 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
   latest.
 - **No mutable selection from a cache.** A KEM version's record and a registered key are write-once and may be
   cached. The assignment, the auditor key and epoch, the latest version and the terms are read anew for every
-  build at its read block.
+  build at its read block. This is PTX-0043's cache rule (R27) for Zether's keys: a Zether public key, whose UA
+  is its hash and is rehashed at every use, and a payment KEM record with the result of its check.
 - **The wallet shows what it resolved** before it proves: the tax account, whether the auditor reads, each
   envelope's recipient and version. A tax account other than the one its own record holds for its last payment
   to that seller is shown as changed and waits for the user (§6.5).
@@ -729,7 +758,8 @@ its form does not use is empty, 0 or `O`, else `BadPayload`.
 
 - **The seller's request is no field of the struct** (PTX-0031): `ZetherTaxRequest request` and
   `IUARegistry.UASig requestSig` are two parameters beside it, on the direct entry and on the relayed overload.
-  No request is the all-zero struct and the empty signature, which lands only with one live class.
+  No request is the all-zero struct and the empty signature, which lands in the class the buyer named unless
+  the token requires a request (Z-R15).
 - **Types**, those of the generated type strings, pinned by the typehash tests: the three rates `uint32`;
   `taxFloor`, `taxCap`, `minAmt`, `feeFloor` `uint64`; `taxClass` `uint8`; `payId` `bytes32`; `kemVersionPayee`,
   `kemVersionTax` `uint64`; an envelope, the memo and the proof `bytes`.
@@ -1007,9 +1037,12 @@ is touched.
 
 - **`ua-rs` (SPECIFIED):** under its feature `zether` it wraps the prover's taxed build (`wallet/entries`), reads
   the classes, `minAmt`, the accounts, the floors, the auditor key and the keys through a list of nodes under
-  [ZTX-0005](#ZTX-0005)'s rule, before any draw, and checks each leg's key against its UA; checks a seller's request
-  against the token's classes before it builds and never picks a class (`TAX_REQUEST_REQUIRED`,
-  `TAX_CLASS_NOT_REQUESTED`); signs a seller's `ZetherTaxRequest` with the Zether Schnorr, through its checked
+  [ZTX-0005](#ZTX-0005)'s rule, before any draw, and checks each leg's key against its UA; takes the class from its caller or from a request and picks none itself, and checks a request that is given
+  against the token's classes and the class asked before it builds (`TAX_CLASS_NOT_REQUESTED`), and reads the
+  token's setting with the terms: a build without a request is refused `TAX_REQUEST_REQUIRED` only where the
+  setting is on (Z-R15); keeps public keys by PTX-0043's cache rule (R27: a Zether key and a
+  KEM version's record, immutable bytes with the result of their check; never the assignment, the auditor key
+  or `paymentKemLatest`); signs a seller's `ZetherTaxRequest` with the Zether Schnorr, through its checked
   call only (ZTX-0003); authenticates a payment KEM record before it seals to it (ZTX-0004); warns before it pays
   a `payId` its own record holds as paid (PTX-0015); signs the relaying envelope; reads a receiver's taxed
   credits by ZTX-0023's path and decrypts only legs read from chain state at named locations. It offers no decrypt of a leg or an envelope that returns anything to the source it came from. An `msig` that signs a relaying envelope signs through the checked member call (PTX-0044, [CLI-SGN-0088](../../decisions/CLI-SGN-0088.md)); the opaque member call stays as it is (Z-R14).
@@ -1021,8 +1054,8 @@ is touched.
 
 ### 6.5 L4 SDK (SPECIFIED)
 
-The PQZ spec's §6.5 flow with Zether's names: one call that reads the terms, takes the seller's request when the
-token has two or more live classes, builds and submits or relays; on `TaxAccountMismatch`, `TaxTermsMismatch` or
+The PQZ spec's §6.5 flow with Zether's names: one call that reads the terms, takes the class the caller names and the seller's request when one is given
+(Z-R15), builds and submits or relays; on `TaxAccountMismatch`, `TaxTermsMismatch` or
 `FeeFloorMismatch` it re-reads and asks the wallet to **prove again**, never silently; on `ConfTaxClassRetired`
 or `TaxRequestExpired` it asks for a new request. A second call makes a seller's request (class, optional `payId`,
 expiry) through `ua-rs`'s checked call. Before it pays a `payId` its own record holds as paid it warns and waits
@@ -1228,8 +1261,9 @@ show.
 - PTX's §7.5 carries over where it speaks of the shared rules: collusion on a low `N` and the plain untaxed
   transfer are not prevented; a holder of bit 34 can redirect a seller's tax at once; bit 23 and bit 33 holders
   bind payers after the notice period, a holder of bit 23 lowers `minAmt`, and with it the relay floor of fee
-  mode (d), at once, and any change refuses payments in flight; a standing request that leaks lets
-  anyone pay that seller in that class; only a T1 class enforces a rate.
+  mode (d), at once, and any change refuses payments in flight; anyone can pay a seller in any live class, with
+  a request or without (Z-R15), so the seller checks the class before it delivers, unless the token requires the
+  request; a holder of bit 23 can switch that requirement off at once; only a T1 class enforces a rate.
 - **The proof is the authority.** A leaked Zether secret spends the account, reads it and signs the seller's
   requests (CTR-UA-0030, accepted for Zether).
 - **Classical assumptions.** The tax is enforced under the discrete-log assumption on BLS12-381 G1 and the
@@ -1380,7 +1414,9 @@ by the account's one Zether key, and a seller that will not keep it online signs
 stored form, commit-reveal (Z-R9); no single-use request and no `buyer` word (Z-R6); the mapping's bit is 34
 `TAX_ACCOUNT` (Z-R10); `minAmt` is set under bit 23 (Z-R11); **O1**, the credit seats: as applied (Z-R12, R22 of
 the PQZ spec); **O2**, the words an earlier payment was proven against: not kept in state after the class changed
-(Z-R13), with the reader rule of ZTX-0023; the opaque member call of `ua-rs` stays (Z-R14).
+(Z-R13), with the reader rule of ZTX-0023; the opaque member call of `ua-rs` stays (Z-R14); the seller's request
+is optional by default however many classes are live, and a token-wide setting under bit 23 requires it
+(Z-R15, PTX-0015).
 
 **Open**, from the Codex review of 2026-12-22, each with its proposal applied in the text above; none blocks the
 plan.

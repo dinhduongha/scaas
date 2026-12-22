@@ -344,8 +344,12 @@ owner 2026-12-22, Z-R6):
 - **The same request serves both routes.** `ZetherTaxRequest` has six fields and names no buyer, so nothing in it
   needs a `fromUA`, which this route does not have. A request a seller signed serves a payment from a balance and
   a payment from a note alike; `seller` is compared with `p.payee`. It writes no state and is never used up.
-- "Required with two or more live classes", the class comparison, a non-zero `payId` against the block word, the
-  expiry and the signature: unchanged, with the same refusals.
+- **Optional by default, however many classes are live; required where the token's setting under bit 23 is on**
+  (Z-R15 of part 1, PTX-0015: `TaxRequestRequired()` then, whatever the number of classes): the payer names a
+  live class in `p.taxClass`; with the setting off a payment without a request is accepted in it; a request that is given is checked in full (the
+  class comparison, a non-zero `payId` against the block word, the expiry, the signature), with the same
+  refusals. The seller reads `taxClass` in the tax record and checks it with the amount and `payNo` before it
+  delivers.
 - **What binds the payer to it:** `taxClass`, `payee`, `payId`, `chainUid` and the token are in `ctx`, which is
   every field of a request but its expiry; `ctx` holds no hash of the request, and `request` and `requestSig` are
   parameters outside it. Whoever submits the transaction can therefore strip the request or swap it only as
@@ -355,9 +359,13 @@ owner 2026-12-22, Z-R6):
 
 *Tests:* `PoolWithdrawTax.t.sol` **`test_request_oneForBothRoutes`** (one signed standing request of a seller: a
 balance payment and a pool payment both land in its class; a second pool payment with it lands too, and the
-regulated namespace's slots but the payments' own are unchanged), `test_request_required_twoClasses`,
+regulated namespace's slots but the payments' own are unchanged), `test_request_optional` (part 1's, on this
+entry: with one live class and with three, a payment without a request lands in the class it names; a mutant
+that asks for a request with two live classes turns it red; with the token's setting on, the same payment is
+`TaxRequestRequired()` and lands with the seller's standing request),
 **`test_request_relayerCannotChangeClass`** (two live classes with equal words, the payer proved class 2: the
-request stripped: `TaxRequestRequired`; the seller's request for class 1 put in: `TaxClassMismatch(1, 2)`; the
+request stripped: lands in class 2 with the same credits as the control (`TaxRequestRequired()` on a token that
+requires one); the seller's request for class 1 put in: `TaxClassMismatch(1, 2)`; the
 seller's standing request for class 2 put in: lands in class 2 with the same credits as the control; `p.taxClass`
 set to 1 with the request for class 1: `BadProof`; state hash unchanged on every refusal; a mutant `ctx` without
 `taxClass` lands the last case), and PTX-0015's class, expiry, token, chain, `payId` and signature negatives.
@@ -679,7 +687,7 @@ standing rulings is the owner's.
   default set, the set-sensitive tests and modules at the others; no pqz gate.
 - **L3 `ua-rs` (SPECIFIED):** `wallet/pool` gains the taxed withdraw beside `hidden.rs`: note selection as today,
   the build, the recovery path of ZPX-0012 for a payer (the ordered pages only), and the receivers' page walk;
-  it never picks a class; it signs nothing for the payer (the entry is unsigned) and signs a seller's request as
+  it takes the class from its caller or a given request and picks none itself; it signs nothing for the payer (the entry is unsigned) and signs a seller's request as
   part 1, by the checked call only; it reads the tax account, the auditor key, the keys and the KEM versions
   under ZTX-0005 before any draw, checks every leg's key against its UA (ZPX-0004) and a KEM record before it
   seals to it; its readers have the kind-4 branches of ZPX-0012. `clientkeys`:
@@ -687,8 +695,8 @@ standing rulings is the owner's.
 - **L4 SDK (SPECIFIED):** one call: note in, payee and amounts in. **It is a withdraw of the pool SDK and takes
   that SDK's rules whole** (ZAP-0052, ZAP-0059, ZAP-0075): submission through a relayer by default, a direct
   send only as the user's named choice, the newest root, the expiry rule, and the confirmation gate before any
-  proof. It reads the terms under ZTX-0005 and takes the seller's request, the same one a balance payment takes
-  (ZPX-0008). **Before it proves it shows, and the user approves:** `N`, `T`, `F`, the public fee and its
+  proof. It reads the terms under ZTX-0005 and takes the class the caller names and, when one is given, the seller's
+  request, the same one a balance payment takes (ZPX-0008). **Before it proves it shows, and the user approves:** `N`, `T`, `F`, the public fee and its
   relayer; the class, its mode and bounds; the seller and the tax account it resolved; the change: its amount
   and, under `CREATOR` or with an in-pool delivery, who receives it; whether the auditor copies and the auditor
   link are carried and what each gives the auditor (§6.1); each envelope's recipient and version; whether the
@@ -894,7 +902,7 @@ taxed exit to that seller can guess that its client made it. It learns no note a
 buyer's network address, which is what the route hides from the chain and not from the node a client talks to.
 The SDK takes the request from the seller's carrier and makes no read keyed by a note, a label or a nullifier,
 before the payment or after it (ZPX-0012). **It caches only what is write-once** (a KEM version's record, a
-registered key), which narrows that rule's "cache it and spread its reads" for what selects a reader. The assignment, the auditor key, the latest version and the terms are read anew for each build
+registered key: PTX-0043's cache rule, R27, for Zether's keys), which narrows that rule's "cache it and spread its reads" for what selects a reader. The assignment, the auditor key, the latest version and the terms are read anew for each build
 under [ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005), one answer at one block, and never taken from a
 cache, the seller's carrier or a relayer. A wrong value is refused on chain (`TaxAccountMismatch`, `BadTaxSigma`
 for a wrong key), but only **after** the ciphertext left the wallet: that is why these reads take ZTX-0005's
@@ -1033,7 +1041,8 @@ memo is readable by every holder of the note's `nsec`**, under `CREATOR` also by
 the same readers as `w`, and the envelope is not (was P2); the credit seats (R22 of the PQZ spec) and the words of
 an earlier payment, which are not kept in state after the class changed (Z-R12 and Z-R13 of part 1); the
 mapping's bit 34, `minAmt` under bit 23 and the two member routes of `ua-rs` (Z-R10, Z-R11, Z-R14 of part 1); no
-single-use request, and no form removed for a chain's gas limit.
+single-use request, and no form removed for a chain's gas limit; the seller's request is optional by default
+however many classes are live, and a token-wide setting under bit 23 requires it (Z-R15 of part 1).
 
 **Owner questions** from the Codex review of 2026-12-22, each with its proposal applied; none blocks the plan:
 
