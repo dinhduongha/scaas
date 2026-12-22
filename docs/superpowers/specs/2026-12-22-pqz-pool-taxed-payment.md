@@ -370,9 +370,10 @@ key's stored `R_REG` proof does not verify for either related key's bytes).
     `StaleKeyVersion`, a fee-leg seat, or `ProofRejected`, the node's `POOL_NOT_ADMITTED: proof` and the service's
     statement mismatch, which is how a
     key the auditor rotated inside its epoch shows, since the struct names no auditor version); the person
-    changes an input the record does not hold (another relayer's fee payee, an envelope added); or the record
+    changes an input the record does not hold (an envelope added); or the record
     is lost (a restore from the mnemonic). It is PTX-0043's read again, in full and at one block, a **direct
-    read**: no schedule hides it, and the node that serves it sees that this client asks about that seller
+    read**; only another relayer's fee payee is read alone, its keys, and confirmed (PTX-0043), never an account
+    a token assignment selects (the tax account, the auditor): no schedule hides it, and the node that serves it sees that this client asks about that seller
     while a record to it is pending. The wallet may ask about several accounts in one batch, so that the read
     does not name the one being paid (PTX-0043's option, no rule on how many or which; no guarantee: the
     pending record names its seller in public state), and chooses the
@@ -1418,7 +1419,8 @@ wallet, [PPX-0044](#PPX-0044)); `taxedBlob` with the auditor of the landing, and
 prefix, the read the built clients use for every pending slot's pointer; as in PTX-0035, no view is added for
 it); part 1's class, account, floor and `minAmt` views; the pool's views unchanged
 ([PQP-0042](2026-11-30-pqz-anonymity-contract.md#PQP-0042)). A seller checks a landed payment by its own pending
-slot: the blob's record gives `part ≠ 0` and `taxClass`, the blob gives `payId` and the tax account. *Tests:*
+slot: the blob's record gives `part ≠ 0` and `taxClass`, the blob gives `payId` and the tax account; what it knows
+of the tax is PTX-0015's result, `bound` by `S = 0`. *Tests:*
 `test_events_noAmount`; `test_feeBlob_readByAddress` (from the main blob's `other` and from the fee payee's slot,
 by the code read alone; its record has `part = 2`, and a mutant that leaves the fee blob's record unwritten turns
 it red); `test_seller_checksTaxed` (a seller's reader tells a taxed credit in class 2 from an untaxed payout of
@@ -1908,10 +1910,10 @@ rounds: their screens depend on the SDK operation of §9.5 and on no rule of thi
   recipient at or above its quote, as for the untaxed step B; in mode (a) only for a requester it serves. **In
   modes (c) and (d), by default:** `feePayee` is the operator's hidden-fee UA **and** the public floor
   `feeFloor + ⌊feeRateLo·minAmt/10^6⌋`, scaled by `shieldScale` and compared as PTX-0040 compares it, is at or
-  above the quote; else `RELAY_FEE_REFUSED`, nothing sent. On this row the floor check is the default and not an
+  above the quote, PTX-0040's `pub` being here `feeB`, counted only where its `feeRecipient` is the operator's; else `RELAY_FEE_REFUSED`, nothing sent. On this row the floor check is the default and not an
   option, because the job has no signer: with no holder of bit 33 the floors are 0, and anyone with a note could
   otherwise have the lane key pay a step B (about 37 M gas) for a provable fee of 0, anonymously. A token whose
-  fee rule cannot price the floor is refused the same way. **The operator may accept less:** a per-token setting
+  fee rule cannot price the floor, or names no `hidden_fee_ua` (PTX-0040: no floor counted), is refused the same way. **The operator may accept less:** a per-token setting
   of its fee file, off by default, relays a hidden-fee job whose public floor is under the quote. The node still
   reads public words only and never the opening (below); route (1)'s row, a signed job, keeps PTX-0040's option
   (ruled, P13).
