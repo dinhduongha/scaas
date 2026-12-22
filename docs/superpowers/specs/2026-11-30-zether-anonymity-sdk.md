@@ -663,6 +663,12 @@ names where the release's transcript file is; the SDK fetches it through `scaas-
 (`POOL_TRANSCRIPT_SHA256`) before it hands the bytes to the facade, which checks them again (ZAP-0074). A file whose
 hash differs is refused and never handed on.
 
+**Change (controller 2026-12-22; owner: no, the owner may override): one public call loads the reference string.**
+The fetch and the two checks above are one public call of the SDK, made by the app before its first proving call.
+No `prepare` and no proving call fetches: without the loaded string they answer a named refusal with zero sends,
+and a readiness query says beforehand whether it is loaded. The source, the bound and the checks are those of the
+Change of 2026-12-09 (b), unchanged.
+
 **Change (owner 2026-12-14): the kept entries have no count limit and none is evicted.** It restates (a) of the
 Change of 2026-12-09 above, and ZAP-0074's Change of that day, where they read as one sealed blob with a bound of
 its own. (1) **Where they rest.** The kept entries (a received note's `ρ`, a replacement opening, an outgoing

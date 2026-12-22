@@ -43,6 +43,13 @@ between step A and step B (a new `seed_out`, a new guard entry, another `(r, e1,
 `openingAuditor` from that seed (CTR-PQZ-0040's coins and AEAD), bound by `openingsHash` in `ctx`; the recipient's holder
 check (CLI-SGN-0051) applies to it as to any credit. The sink reads nothing, so step 1 carries no `openingTo` (C6).
 
+**Change (controller 2026-12-22; owner: no, the owner may override): the record's value is checked before a seed is
+used.** In step B and in the link, the value the record fixes is checked against the record's commitment (`cw` of
+the step-A record, `linkCommit` of the link record, PQP-0036) before the parent seed `seed_out` or the link group's
+seed is used for any encryption, sealing or proof. On a mismatch the command returns a named refusal and nothing
+else: no ciphertext, no opening and no proof. This holds on every token form, and after a restart of the wallet
+too, when the value comes from the kept record and not from the build that made the commitment.
+
 ## 14. Seed derivations (part of §14; SPECIFIED)
 
 <a id="PQP-0090"></a>**PQP-0090 — Seed derivations** (`ua-rs`, the one signer; `clientkeys` for the vectors; bytes in the
