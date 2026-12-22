@@ -217,6 +217,8 @@ TASKS["22"] += [
     ),
 ]
 
+# The plan's rec-unknown-head-holds-value (a value written into the entry) has no code site: `keep_unknown` is given no value,
+# the entry's `v` field holds the line's root position, and a wrong one is `rec-unknown-head-not-own`'s and the runs' tests'.
 # part 5c (Task 17's call on the heads a run leaves: R3-2, R4-4; listed here by R5-6)
 _WD = f"{UA}/src/wallet/pool/withdraw.rs"
 TASKS["22"] += [

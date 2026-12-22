@@ -82,6 +82,7 @@ const ROUTES: &[(&str, &str, &str, &str)] = &[
     ("ua_portable.rs", "encode_inner_sigs", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("ua_portable.rs", "replayed_member_sig", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("ua_portable.rs", "decode_member_sigs", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
+    ("verify.rs", "signature_len", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("wallet/arweave.rs", "vectors_sign_count", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("wallet/eip712.rs", "erc7739_signature", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("wallet/kem.rs", "sign_payment_kem_record", "a", "checked call (Task 9, KemVersionShown)"),

@@ -2586,6 +2586,7 @@ fn recover_continues_from_entry_alone() {
 /// receives the note of that label at its third (`creator_lines`; the leaf at the head's position is the head's, so the
 /// recheck passes it). The received line equals the run's with no box, and the head's line is its own, continued from it.
 /// The control: the received line's own later head, handed the same way, is taken.
+#[cfg(feature = "vectors")]
 #[test]
 fn head_below_a_later_root_of_its_label_not_taken() {
     let h = history("creator_lines");
