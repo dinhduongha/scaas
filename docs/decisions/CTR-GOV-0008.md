@@ -14,5 +14,8 @@ Change (owner 2026-12-22; status: SPECIFIED, nothing built): **bit 21 `MODERATE`
 mapping of a taxed confidential payment.** Its holder sets, at once, the tax account of a seller UA on the token
 (0 returns the seller to the token's default, which a holder of bit 23 sets); no delay, since an entry can only point
 tax at another valid account and is set back at once. The bit keeps its contract-only rule (an `msig` UA counts) and
-its place in the masks of kinds 8–13; no other moderation power is stated by this Change. Rule:
+its place in the masks of kinds 8–13; no other moderation power is stated by this Change. The bit stays a scalar bit:
+the mapping setter moves no amount and passes the scalar 0, so of a limited grant's words `validUntil`, `maxUses`
+(one use per change) and `scope` (applied to the seller) bind it, `total` and `perWindow` are not spent, and a grant
+with `min > 0` cannot map. Rule:
 [CTR-AS-0032](CTR-AS-0032.md); spec [PTX-0008](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0008).
