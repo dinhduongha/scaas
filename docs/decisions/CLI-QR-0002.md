@@ -192,11 +192,16 @@ takes its lane as a named input of the prepared request that the coordinator giv
 `<date>` is the last counted settlement's block time; N = 0 shows no line; an incomplete read shows "paid at least N
 times", and so does every read under `free`, whose counted tokens can miss one (re-review 9, RR9-7).
 
-Change (owner 2026-12-22, owner: yes, status: SPECIFIED, nothing built; the taxed confidential payment's R29,
-[CTR-AS-0032](CTR-AS-0032.md)). A `pay-request` on the amount-hidden path is the seller's invoice for a taxed
-confidential payment: it carries `tax_class` (1 to 16) and may carry a reference (`meta`, or `pay_id` alone) and
-`valid_until`; `amount` is the price. The payee's signature stays optional under the same off-chain purpose: when
-present the payer's wallet verifies it and refuses a wrong one, when absent it shows the request as unsigned. The
-class is the payer's to sign: no contract sees the request. The payee's digest gains `taxClass` and `payId`, so
-`pay_request.json` regenerates when built ([QR §3.2](../superpowers/specs/2026-11-28-qr-payloads.md#taxed-request),
+Change (owner 2026-12-22, owner: yes, status: SPECIFIED, nothing built; the taxed confidential payment's R29 and R30,
+[CTR-AS-0032](CTR-AS-0032.md)). An amount-hidden `pay-request` on a token with a live tax class is the seller's
+invoice for a taxed confidential payment. It states the tax as a rate, `tax_rate_ppm` (1,000,000 = 100 %), or as an
+amount, `tax_amount` (the unit and form of `amount`), at most one of them and never a class id, and may carry a
+reference (`meta` with `salt` and `pay_no`, the one reference form; controller's call: no `pay_id`) and
+`valid_until`; `amount` is the price. The payer's wallet maps the rate or the amount to a live class of the token
+and refuses when none matches. The payee's signature stays optional under the same off-chain purpose and covers the
+tax field that is present: when present the payer's wallet verifies it and refuses a wrong one, when absent it
+shows the request as unsigned. No contract sees the request. The payee's digest gains four fields, so
+`pay_request.json` regenerates when built. The rule names no token kind (PQZ kinds 12 and 13, Zether kinds 10 and 11).
+A payee whose UA is a Zether key (`0x0141`) has no checked `pay-request` signing call in `ua-rs` yet: its requests are
+unsigned until the Zether round adds one ([QR §3.2](../superpowers/specs/2026-11-28-qr-payloads.md#taxed-request),
 [PTX-0015](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0015)).
