@@ -1764,9 +1764,10 @@ class WalletAbi(WalletCase):
             self.assertEqual(L.status_name(v).decode(), "UA" + n)
         self.assertEqual(L.status_name(12).decode(), "UAKemHolder")
         self.assertEqual(
-            L.status_name(52).decode(), "UAStatusUnknown"
+            L.status_name(54).decode(), "UAStatusUnknown"
         )  # T15: 40 -> 41 (UAPqzSetMismatch appended); T15o: 41 -> 43; G3: 43 -> 44 (UAWebAuthnTooLong appended); zether-pool
-        # L3 T25: 44 -> 52 (the pool's and the payment request's eight appended)
+        # L3 T25: 44 -> 52 (the pool's and the payment request's eight appended); pqz-pool L3 T12: 52 -> 54 (UAPqzSeedReused,
+        # UAPqzSealerUnusable appended)
         self.assertNotEqual(STATUS["KindUnavailable"], 3)
 
     def test_free_null_is_a_noop(self):

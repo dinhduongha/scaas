@@ -225,11 +225,12 @@ func merge(a obj, b obj) obj {
 
 func TestPoolStatusCodes44To51(t *testing.T) {
 	names := []string{"UAPoolTranscript", "UAPoolCircuit", "UAPoolKeyMismatch", "UAPoolProof", "UAKemHashMismatch",
-		"UAAnonRequestForeign", "UALeafMismatch", "UAAnonRequestUnverified"}
+		"UAAnonRequestForeign", "UALeafMismatch", "UAAnonRequestUnverified",
+		"UAPqzSeedReused", "UAPqzSealerUnusable"}
 	for i, n := range names {
 		eq(t, 44+i, StatusName(int32(44+i)), n)
 	}
-	eq(t, 52, StatusName(52), "UAStatusUnknown")
+	eq(t, 54, StatusName(54), "UAStatusUnknown")
 }
 
 func TestPoolBindingRefusesTheTestOnlyLibrary(t *testing.T) {

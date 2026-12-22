@@ -217,9 +217,10 @@ public class PoolTests : IDisposable
     public void StatusCodes44To51()
     {
         string[] names = ["UAPoolTranscript", "UAPoolCircuit", "UAPoolKeyMismatch", "UAPoolProof", "UAKemHashMismatch", "UAAnonRequestForeign",
-            "UALeafMismatch", "UAAnonRequestUnverified"];
+            "UALeafMismatch", "UAAnonRequestUnverified",
+            "UAPqzSeedReused", "UAPqzSealerUnusable"];
         for (var i = 0; i < names.Length; i++) Assert.Equal(names[i], UaLib.StatusName(44 + i));
-        Assert.Equal("UAStatusUnknown", UaLib.StatusName(52));
+        Assert.Equal("UAStatusUnknown", UaLib.StatusName(54));
     }
 
     [Fact]
