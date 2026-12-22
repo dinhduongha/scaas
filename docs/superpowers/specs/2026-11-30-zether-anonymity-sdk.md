@@ -121,8 +121,9 @@ unchanged. A wallet's checkpoint (its last position per list) is bound to the fi
 (number and hash) and to `assocEpoch`; every incremental read runs at one final block, under ARCH-POS-0015; when `assocEpoch`
 moved, the reader rereads the `poolDeposits` pages from position 0 at one block and accepts them only when the
 association tree they give equals that block's association root (ZAP-0012); a checkpoint whose block is no longer
-canonical is discarded and the reader resumes from its last canonical one, and with the checkpoint go the notes, lines
-and spend states read past it; a kept `ρ` or replacement opening of the box (ZAP-0078) is used again only after
+canonical is discarded and the reader rereads from position 0 (owner 2026-12-22; owner: yes; ZAP-0078's Change of
+that day: this replaces "resumes from its last canonical one"), and with the checkpoint go the notes, lines
+and spend states read under it; a kept `ρ` or replacement opening of the box (ZAP-0078) is used again only after
 `ua-rs` matched it to the canonical leaf at its index (ZAP-0074; Codex L3L4 E-10). **Test:** a fresh wallet (ZAP-0053's recovery
 test) and a fresh auditor recover against a node that serves no logs and records every request; the test fails if a
 request carries a nullifier, label, leaf or change index of the recovered notes outside a whole page; the trace
@@ -131,7 +132,8 @@ change-note ragequit built from the live note's index and opening lands, verifie
 (R2-2). Checkpoint
 vectors (RR-4): an exclusion behind the cursor with no deposit after it, the note shown excluded on the next scan; a
 checkpoint on a block reorganised away discarded, and a replacement opening imported on such a block whose index then
-holds another leaf dropped with its note (Codex L3L4 E-10).
+holds another leaf kept, marked unused, its note not shown (Codex L3L4 E-10; owner 2026-12-22, ZAP-0078: an imported
+opening is never deleted).
 **Delivery coverage.** Apply [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#delivery-coverage)
 to the family-1 keys verified under ZAP-0087. The [replay read policy](../../decisions/ARCH-POS-0031.md#delivery-replay-policy)
 covers both prior and new `poolDeliveries` pages, all their SSTORE2 records and the canonical leaves, deposits
@@ -163,6 +165,35 @@ depends on that label (spec review E-5); under `CREATOR` it shows the note as re
 withdrawn (ZAP-0033). Failures drop silently. ≈ one hybrid decapsulation per record and version (tens of microseconds;
 10^6 records ≈ 30–60 s of one core per version [estimate, PQZ note §7.3]). A newly usable version incurs
 this cost for the full history. An existing version incurs it for the invalidated suffix and new records.
+**Change (spec fix 2026-12-22; owner: no): the versions a scan tries.** "Each verified `zether-pool` payment KEM
+version" above is every family-1 version the scanned UA has published, never version 1 alone. At the scan's final
+block the reader reads the UA's version list as storage words (`UAStore`'s `payKemList[ua][1]`: the length word,
+held to ZAP-0087's count of versions before any element is read, then one word per version in publication order)
+and each listed version's `payKemHash` word. The read is keyed by the reader's own UA (a view handle: the UA it
+watches, ZAP-0087). It decides which keys the scan tries, so it is a read that feeds a decryption and
+[ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)'s decryption-read rule binds it as it binds the delivery pages: a
+node that leaves a version out hides that version's deliveries, with no fault shown, until a read under that rule
+lists it, and coverage being per version the version is then scanned from its start. A version is tried when the hash of the key the handle holds or derives for it equals that
+word (ZAP-0053's same-seed check); a version of another seed (another member of a group UA) is skipped, with no
+fault; coverage is kept per version as above. A list longer than the bound refuses the scan (`Argument`, nothing
+read past the length word) for every handle of that UA: on a group UA, where each member's seed may publish
+versions, for every member (a stated limit; the registry bounds no count). A scan that tries version 1 alone misses a delivery under a
+dedicated version and is not this rule. **The layout pin** (ZAP-0054's "pinned layout"): the `UAStore` rows
+`ua-rs` reads as words (the payment KEM record at 27, its hash at 28, the version list at 29, the published
+requests at 30, and the registration rows the payer's verification reads) are rows of
+`smartcontracts/evm/test/v2/layout/namespaces.json`, under an entry for the registry's `UAStore.Layout` at slot
+0, written and checked by a forge test as the token namespaces are, and `ua-rs`'s layout constants are checked
+against that file. `test/ua/UAStoreLayout.t.sol` pins them for Solidity alone. PLANNED until those rows exist.
+Tests: versions 1 and 2 published and a delivery under 2: found by a scan whose caller names no version; a list
+longer than the bound refused before any element is read, a list at the bound scanned (the control); a listed
+version of another seed skipped, the own ones tried; a node that leaves version 2 out of the list: under the
+majority option the delivery under 2 found, the trace showing the list read under the decryption-read rule; that
+node alone under the default mode (the control, re-review R5): the delivery not found and no fault shown, the
+stated limit.
+Mutants: only the list's first version tried, killed by the first case; the list's elements read before its
+length is checked, killed by the second. The payment-memo envelope of the
+[Zether tax note](../../research/2026-12-22-zether-tax.md) (research, no rule) would reuse this payment KEM record
+under a label of its own; nothing here changes for it. PQP-0092's Change of this day is the PQZ pool's.
 **`NAMED_ASP` lists** (review Z-6): the SDK fetches none; its caller (the app layer) hands it each posted root's leaf
 list as bytes with the size limit it sets (ZAP-0026's "size limit the wallet sets"; one form: records of
 `u32be(position) ‖ Fr32be(label)`, 36 B each, no header; a length that is not a multiple of 36, a label `≥ r` or a
@@ -373,7 +404,13 @@ build's (a hidden deposit: `sendCounter`, which any Zether transfer of the accou
 another root while `seq ≤ aspSeq < seq + 30`. An ASP root whose slot has left the ring (`aspSeq ≥ seq + 30` at the wallet's next final read) is
 shown as **sequence passed**: its `seq` was taken, by this publication or by another of the same `aspUA` (the only
 signer), which state no longer tells apart (Codex L3L4 B-8, C-10); the `PoolAspRoot(root, seq)` event, where logs
-are served, decides it. **Expired** when the attempt's block bound is below a final block's number with the record
+are served, decides it. **Its stored value** (spec fix 2026-12-22; owner: no; the lifecycle page's Ended values had
+none for it): such a row is Ended and stored `consumed`, shown "sequence passed". It is the PQZ pool's rule for a
+post pushed out of its ring ([PQP-0116](2026-11-30-pqz-anonymity-sdk.md#PQP-0116): a root outside the ring serves
+no proof either way). Where logs are served and a final read holds `PoolAspRoot(root, seq)` with the publication's
+own root, the row is stored `landed` instead. No other value is stored, and the lifecycle page gains none. Test:
+the rotated-out slot stored `consumed` and shown "sequence passed"; with the event of its own root served,
+`landed`; with the event of another root at that `seq`, `consumed`. **Expired** when the attempt's block bound is below a final block's number with the record
 absent: the entry's `validUntilBlock`, and for a hidden deposit the earlier of it and `t.validUntilBlock` (ZAP-0015
 checks both and the node uses the earlier, NODE-JOB-0030; Codex L3L4 B-7, C-9); an operation expires when each of its
 attempts has. **No pool operation has a cancel**: an entry
@@ -644,6 +681,256 @@ entry that holds no value and is bound to canonical chain data, checked against 
 Such a line is barred from proving: no proving call takes that entry. **Why:** three review rounds of the L3 plan's count limit and eviction rules each raised new P2 findings, and a
 mechanism whose review does not converge is removed (owner 2026-12-01). Tests: the L3 plan's (its
 controller call 12).
+
+**Change (spec fix 2026-12-22; owner: no): following a line across scans**
+([ZAP-0074](2026-11-30-zether-anonymity-ua-rs.md#ZAP-0074)'s Change of this day). "Each note with its line" of
+**Kept** is a **line record** (`ua-rs`'s record form, the pool's scope): the public outputs `poolRecover` returned
+for the line (root position, outcome, label, value, `passed`, `k`, `kemVersion`, each spend with its ordinal in the
+`poolSpends` pages, the end, the live note's position) and the live note's nullifier, which is no public output:
+it is secret-derived and links the note to its later spend, so it rests sealed in the record and is never logged
+or sent. Beside the record rests the sealed entry of the line's live opening. This is a spend or a full handle's
+rule: an incoming handle has no nullifier and no `poolRecover`, and its notes stay `poolScan`'s.
+**What a match covers** (fix of 2026-12-22, re-review R1; one rule for every way a line gains a nullifier). A note
+is shown live only when its nullifier was compared with the `nf` of every spend record from the note's **floor** to
+the spend count of the read it is shown from, whichever call gave the line that nullifier; until then it is shown
+waiting. The floor is the lowest ordinal a record that spends the note can have: for a change, one above the
+ordinal of the spend record that made it; for a root whose leaf lies at or above the leaf count of the checkpoint
+the scan started from (a delivery, an own deposit, a `CREATOR` deposit found in the new pages), that checkpoint's
+spend count, since both counts are one final block's and no record at that block spends a leaf the tree did not
+hold; for every other root, 0: a fresh scan's, and below the checkpoint an imported opening's, a delivery's of a
+payment KEM version listed later (ZAP-0056). No field is added to the line
+record: a live line's nullifier is matched up to the checkpoint's spend count, a waiting line's up to the ordinal
+its record keeps. A scan from a
+checkpoint (i) matches each line's kept nullifier, locally, against the `nf` of the spend records from that lower
+end to the read's spend count: for a live line the new pages alone, for a waiting line from its kept ordinal;
+(ii) for each match hands `poolRecover` that line's entry, the matching record, the leaf
+count and the leaf words at the entry's position and at the record's change index, named by index, and under
+`CREATOR` the delivery evidence; (iii) matches, from its floor, each nullifier a line gained in the scan (a run that advanced the line, a root
+found), so a nullifier gained below the checkpoint is matched through the pages earlier scans
+passed, which the wallet keeps (below); (iv)
+commits every returned entry, nullifier and line record together with the checkpoint (Task 6's order). **The loop
+ends** (fix of 2026-12-22, review P2-3). A line is matched again in a scan only when the run returned a nullifier
+other than the one handed. A line returned waiting, or as it was, has the same nullifier and is not matched again:
+it is handed once more, with the leaf word or delivery evidence its result names, from the same read or the kept
+pages; returned so
+a second time it leaves the scan, its line record committed as waiting with the ordinal of the spend record that
+matched it. Such a note is shown waiting, never live. A later scan matches it from that ordinal by (i): the same
+record matches again and is handed with the named evidence where the kept pages or that scan's own read hold it
+(no read is made for it, below), and once the run advances the line (iii) matches its
+new nullifier from one above that ordinal. An opening imported outside a scan (`zether_anon_import_opening`) has
+floor 0: its line record is committed waiting from ordinal 0, and the note is shown waiting until a scan, the
+import's own or the next, has matched it. The change of an own spend that landed has a change's floor, one above
+the landing's record (re-review S4): it is shown waiting until a scan whose read holds that record has matched it
+up to that read's spend count, and live from then. A spend record carries one nullifier and so matches one line: one scan
+makes at most two continuations for each spend record of the ranges it matches, and then ends.
+**What a scan may read** (fix of 2026-12-22, re-review S1; ZAP-0056's privacy rule in its general form, and
+[ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#delivery-coverage)'s "never select reads by a match"). Neither
+the requests a scan, an import or a recovery sends nor the time it sends them depends on the wallet's own lines:
+on whether it holds a note, a line, a waiting line, an imported opening or a match. The requests of a call are a
+function of four things only: the call made, the reader's checkpoint (a block and the positions read at it), the
+public state the read returns (the counts, the roots, `assocEpoch`), and the reader's UA with its public registry
+records. A read keyed by the reader's own UA is the same in every scan of the handle, whatever lines it holds. So
+nothing below the checkpoint is read on a line's account, and what a line can need from there is kept. **The leaf
+pages and the spend pages below the checkpoint are kept, by rule**: items of the store the checkpoint rests in,
+written in the checkpoint's commit and dropped with it, one word a leaf (32 B) and three words a spend record
+(`nf`, its record, `withdrawMemos[nf]`: 96 B). They are public words, the same for every reader of the pool, and
+say nothing of the wallet. **The cost**, accepted (owner 2026-12-22; owner: yes: the pages are always kept): 9.6 MB of spend records at 10^5 spends and 96 MB at 10^6; the leaves, 3.2
+MB at 10^5 and 32 MB at 10^6. The kept pages are used only when their record counts equal the checkpoint's leaf
+and spend counts (re-review S3); a set that is shorter or longer is a store fault, treated as a digest mismatch
+below. Every match below the checkpoint, for each gain named above (a waiting line, an import, a version listed
+later), and every leaf word named by index come from these pages or from the scan's own read: never
+from a read of one position, a page chosen by an ordinal of the wallet's own, or a reread that a line asks for.
+This replaces "read only when some line's lower end or floor lies below the checkpoint" of the second fix: the
+position of that read told nothing, its occurrence told the node that a line of this reader waits. The scan hands
+no input of a line's root and no line that matched nothing; the roots in the new pages are found as before.
+**The reads below a checkpoint that remain**, each with a cause no line decides: (a) every list from position 0
+where the store holds no checkpoint (a fresh wallet, a lost store), after a digest mismatch, and where the kept
+pages do not hold their counts: the store's condition, which a node cannot bring about; (b) the `poolDeposits`
+pages from position 0 when `assocEpoch` moved (ZAP-0056, public state); (c) the delivery pages from position 0
+under a version the UA's registry list names and the coverage does not hold (ZAP-0056's "the versions a scan
+tries": the UA's own public record). A note that read finds has floor 0 and is matched in the kept spend pages, and
+under `CREATOR` its delivery evidence lies in that same read; (d) after a discarded checkpoint, every list from position
+0, by every reader that held it (below). An import reads what a scan reads, whole pages
+from the checkpoint to the final block, or nothing, the same for an opening accepted and one refused.
+**A read's own pages are whole.** For a spend record in the new pages, the change's leaf word and under `CREATOR`
+the delivery records around it lie in the same read's pages: one transaction writes all three, and the counts are
+one final block's. A read whose pages stop short of its own counts is a failed read for every reader, whatever it
+holds (ARCH-POS-0031: nothing committed, the checkpoint unchanged, failover). So no line is committed waiting for
+evidence its own read should have held, and a node that serves short pages sees the same retry from every reader.
+**The one input that is neither kept nor read for a line: a delivery record below the checkpoint** (1,694 B each,
+ZAP-0011; keeping them would cost 1.7 GB at 10^6 deliveries). Only `CREATOR` needs one (the creator memo around a
+change), and only for a spend record below the checkpoint. One case is left, since a discarded checkpoint rereads
+every list from position 0 (below) and nothing else restarts a line: an opening imported
+under `CREATOR` whose note was spent below the checkpoint: no read is made for it. Its spend is certain from the
+kept pages; the line is committed waiting at that record's ordinal as above, shown waiting and never live, and is
+followed at the next reread from position 0 that a cause of the list makes. This is a stated limit, chosen over a
+read that would tell the node that this reader imported an opening already spent (the owner kept it as written,
+2026-12-22).
+**A discarded checkpoint always rereads from position 0** (owner 2026-12-22; owner: yes), in both delivery modes:
+the line records, the head entries, the checkpoint with its coverage and the kept pages are dropped, as at a digest
+mismatch below, and every list is read again from position 0 at one final block, by every reader alike, whatever
+it holds. No earlier checkpoint is resumed from. A stated limit (review T4): in the default mode one node's word
+on the block hash discards the checkpoint, so a node that lies and then an honest one cost two rereads from 0;
+the cost is the reread alone, nothing is lost and no entry the chain cannot rebuild is deleted, and under the
+majority option one node's hash discards nothing. **Removed by this ruling**, with their tests and mutants: the cut
+(a line cut back to its spends below a surviving checkpoint's count, its kept nullifier the cut entry's, a waiting
+line's ordinal lowered to the surviving count, a line whose root lay past the surviving leaf count dropped whole);
+the restart of one line at its root within a scan (after a cut, or on a stale head) with the floor 0 it had and
+the `LINEAGE` rule for a restart's root inputs; the `CREATOR`-only reread of the fix before this one; and
+ZAP-0056's "resumes from its last canonical one". A head entry that `ua-rs` returns stale in a scan from a
+canonical checkpoint is a digest mismatch, and the scan rereads from 0. For a head below the checkpoint's leaf
+count the contradicting word is a kept one, which only a store fault gives. A head at or above it (the change of
+an own spend that landed, spent again before the scan) is checked against a word of the scan's own read, so a
+node that lies in page content can make this wallet alone reread from 0: a stated limit (review T1), which shows
+that node one bit, that this reader holds a line it served a false word for, in the default mode only. **A
+non-head entry contradicted by a kept word** (review T2) takes the path "proven stale" gives below, with no
+reread: a reopenable entry is deleted, an imported or outgoing one marked unused. It differs from a head because
+a head is the scan's own result: a wrong one means what the scan derived cannot be trusted, so all of it is
+derived again. A root entry is an input handed to the scan, and the kept word stands against it (the leaf pages,
+the kept ones included, rebuild the read's root, ZAP-0056), so the input alone goes, with its line, and no other
+line depends on it. **Not yet visible is not stale** (fix of 2026-12-22, re-review S2).
+Three results of a read are kept apart. *Behind*: a read whose final block number is
+below the checkpoint's. It is no discarded checkpoint: nothing is dropped, deleted or shown from it, and the scan ends
+as on a failed read of that node (ARCH-POS-0015's failover). A checkpoint is discarded only when a final block of
+its own number has another hash. *Not yet visible*: an entry, of any mark, whose position is at or above the leaf
+count of the read (an opening imported just after its deposit landed, an outgoing deposit's, then a read through a
+node whose final block is a little older). The SDK hands it to no call, so `ua-rs`'s stale result for a position
+at or above the leaf count (ZAP-0074 (3)) does not arise from a scan, and would delete nothing if it did; it
+deletes neither the entry nor its line record, and shows the note waiting. A later read whose leaf count passes
+the position takes the entry up, as a root of floor 0 where it has no line record. *Proven stale*: the position
+is below the read's leaf count and `ua-rs`
+returns the entry stale: the word there, from whole pages accepted against the root ring, is another leaf. A
+received note's reopenable entry is then deleted, since a scan writes it again from its delivery record. **An
+imported replacement opening and an outgoing deposit's opening are never deleted** (owner 2026-12-22; owner: yes;
+for these two kinds it replaces "an entry whose position holds another leaf is dropped" of the Change of
+2026-12-14 (3) and of ZAP-0056's vectors): neither the chain nor the seed gives them again. Proven stale, the
+entry stays stored with its bytes unchanged and is **marked unused**: the mark is the SDK's, a record of the pool
+scope beside the entry and not in it; its line record is dropped, its note is not shown, it is handed to no run
+and nothing is proved from it. **What clears the mark**: only a reread from position 0. A scan from a checkpoint
+cannot clear it, because the word at the entry's position is then a kept one and does not change while the
+checkpoint is canonical; the leaf can return only on another history (a reorganisation, or the first read was a
+lying node's), and another history discards the checkpoint and so rereads from 0. That reread has `ua-rs` recheck
+every imported and outgoing entry, marked or not, against its own pages (ZAP-0074: an entry is used only against
+the canonical leaf) before any run is handed one: matched, the mark is deleted and the entry is a root of floor
+0; proven stale again, it stays marked; at or above the leaf count, it is not yet visible and its mark stands. An
+imported opening whose leaf landed again at another position after a reorganisation stays marked too (review T5):
+the entry holds its position inside the seal, and a new import of the opening at the new position is the way
+back. A
+lost mark costs nothing: the entry is rechecked and marked again by the read that takes it up. So nothing the
+chain cannot rebuild is ever deleted, and nothing at all for a leaf a read does not yet hold. **A record behind its
+checkpoint** (fix of 2026-12-22, review P2-1). An earlier genuine entry and line record of a line, put back under a
+newer checkpoint (a partial restore, a store fault), is neither `Aead` nor stale: the spent note's leaf stays in
+the tree, the kept nullifier is the earlier one, and its spend lies below the checkpoint, where step (i) does not
+look. `ua-rs` cannot see it. The SDK detects it: the checkpoint carries `linesDigest`, the keccak256 of
+`u64be(n)` and then, for each of the `n` line records of the pool scope that are live or waiting at the commit, in
+ascending root position, the keccak256 of the record's stored bytes and the keccak256 of its entry's stored bytes
+(32 B each; 8 + 64·`n` bytes hashed; re-review R4). Every commit that writes or deletes such a line record or its
+entry (a scan, an import, an own spend's landing) writes the digest in that same commit (re-review R3), so
+only a store fault makes it differ. Before a scan from a checkpoint matches anything it takes the digest again over the store.
+When it differs (a record or entry earlier or later than the checkpoint, one missing, one more), no kept line is
+used and nothing is shown from them: the pool scope's line records, head entries and checkpoint are dropped and the
+scan rereads from position 0, which gives each note its state from the canonical spend pages. **A mismatch and a
+discarded checkpoint delete only what a reread writes again** (re-review R2): the line records, the checkpoint with its coverage,
+the kept pages and the head entries, which are the entries `poolRecover` itself wrote (a head, a head of unknown value; the mark
+is a public field of the entry's name). Every other entry stays where it is: an imported replacement opening and
+an outgoing deposit's opening, which neither the chain nor the seed gives again (ZAP-0054: outside seed-only
+recovery), and a received note's reopenable entry; so does every other record of the scope (the paid and issued
+requests, the outgoing deposits). The reread is handed each kept root entry as its line's root (ZAP-0074 (1):
+returned as handed, never replaced) and merges by `(pool, leafIndex)`; of these only a reopenable entry is ever deleted, as
+"proven stale" above says, never for a position at or above a read's leaf count. What this does not detect,
+and need not: a store put back whole (checkpoint, records and entries of one earlier commit) is consistent, its
+scan goes on from its earlier checkpoint over the canonical pages and reaches the same notes; in a profile the
+anchor refuses it besides (`ProfileRollback`, CLI-UPR-0028), and a plain `SecureStore` has no such guard. No rule
+here shows a note as live on the store's word alone past a digest that differs. Whatever the path, the notes shown
+equal a fresh wallet's over the same final read. Tests: a scan, the pool moving on, a scan from the checkpoint: equal to a fresh wallet's single scan
+(`scan_follows_lines_across_scans`), with no leaf and no delivery code read again and no read keyed by a position;
+a line spent twice between two scans followed through both spends; the reorganised checkpoint of ZAP-0056's vectors
+with a line advanced past it: every list reread from position 0, the notes equal to a fresh wallet's on the
+canonical branch; a line's entry and line record of one spend earlier put back under the newer checkpoint: the scan
+rereads from 0 and shows the note spent, the untouched store scanning from its checkpoint with no reread (the
+control); a line record deleted the same way; a line returned waiting twice (an opening imported under `CREATOR`
+whose note was spent below the checkpoint, its delivery record not kept and not read): the
+scan ends within the bound and shows the note waiting, and the next reread from position 0 follows it; an
+incoming handle's scan keeps no line record. Mutants: only the first match followed; the
+digest not compared, killed by the earlier-pair case; a line matched again on an unchanged nullifier, killed by the
+waiting case (the scan's continuation count above the bound). Tests of the re-review's rules, one per way a line
+gains a nullifier below the checkpoint, each equal to a fresh wallet's over the same read and each with the
+unspent case as its control (shown live): a waiting line whose change was spent in a page an earlier scan passed,
+shown spent once a reread from position 0 serves the evidence; an imported opening whose note was spent below the checkpoint, shown waiting and then
+spent, never live; a delivery under a version listed after its pages were passed, its note spent below the
+checkpoint. In each the recorded trace holds no `poolSpends` and no `poolLeaves` read below the checkpoint's
+position (re-review S1: this replaces "position 0 or the checkpoint's position"). A digest mismatch
+over a store that holds a line rooted at an imported opening and, under `LINEAGE`, an outgoing deposit's opening:
+after the reread the imported note is shown and spendable and the outgoing opening is held, the head entries
+written again. An import between two scans: the second scans from its checkpoint with no reread of a leaf page.
+`linesDigest` over two fixed line records as a known answer. Mutants: a gained nullifier matched from the
+checkpoint only; a spend page read from a kept ordinal; every entry dropped at a mismatch; the import's commit
+without the digest. Tests of re-review 2's rules. **The requests are a function of public inputs** (S1): for each
+case above that holds lines (a waiting line, an imported opening spent below the checkpoint, a line spent in the
+new pages) the recorded request sequence, in order, equals the
+sequence the test computes from the call, the checkpoint, the read's counts and the UA's version list alone, with
+no knowledge of the store's lines; a planted `poolSpends` read from position 0 for a waiting line fails it (the
+positive control). After each scan the kept leaf and spend record counts equal the checkpoint's; a kept spend page
+set one record short: the scan rereads from 0, the whole set scanning from its checkpoint (the control). Under
+`CREATOR` a read whose delivery pages stop below its own count: nothing committed, by a wallet that holds the
+spent line and by one that holds none, the complete read followed (the control); a discarded checkpoint, under
+each delivery mode: every list reread from position 0, by a wallet with lines and by one with none, the trace
+holding no read that starts at an earlier checkpoint's position (a planted one fails it); a canonical checkpoint
+scanned from its own position (the control). The change of a landed own spend shown waiting
+until a scan matched it, then live (S4). **Not yet visible** (S2): an opening imported just after its deposit
+landed, then a scan through a node whose final block is older than the import's read: the entry's stored bytes
+and its line record unchanged, the note waiting, and a later read past its position shows it live (red before
+this fix: the entry deleted, the later read showing nothing); the same for an outgoing deposit's opening under
+`LINEAGE`; a read whose final block is below the checkpoint's: the store's bytes unchanged and nothing dropped, a final
+block of the checkpoint's number with another hash discarding it (the control). **Proven stale**: an imported
+opening whose position holds another leaf: the entry's stored bytes unchanged, the mark written, its note not
+shown, nothing proved from it and no run handed it, under the default mode and under the majority option alike; a
+reopenable entry proven stale by the same read deleted and found again from its delivery record (the control that
+a deletion can happen). **The mark**: a later scan from the checkpoint leaves it; a discarded checkpoint and a
+reread from position 0 whose pages hold the entry's leaf again: the mark gone, the note shown and spendable; a
+reread whose pages still hold another leaf: still marked (the control). Mutants: the spend pages not kept (a
+reread or a note left waiting, killed by the request-sequence test); a read from position 0 made for a waiting
+line; an entry at or above the leaf count dropped; a read behind the checkpoint taken as a discarded one; an
+imported entry deleted when proven stale; a marked entry handed to a run; the mark never cleared, killed by the
+reread case; a discarded checkpoint resumed from an earlier one, killed by the trace; kept pages used past a count
+that differs.
+
+**Change (2026-12-22): a step that is owed and not yet signed.** ZAP-0077's Change of 2026-12-09 (a) signs a later
+step only once the record it waits for is final and holds no row for it; what tells the SDK after a lock or a
+restart that the step is owed was not named (spec fix; owner: no, but for the ruling below). **Kept** gains, for
+each call whose sequence still has a step to sign (a first receive: the dedicated version after version 1, the
+request after its version; `zether_anon_publish_kem`'s republication after the version), one **owed-step record**,
+sealed by `ua-rs`'s record form (ZAP-0074) under the UA's scope. It holds the operation's group id, the call's
+name, the chain, the UA, the family, and for each owed step in order its kind, its named inputs as the call's
+review showed them (a version and its dedication; a request's token, version, `k` choice and `kemPkHash` option)
+and the record it waits for. It holds no signature, no signed or built transaction, no key and no secret, and it
+is no row and no state of the lifecycle page (OPL-0001). It is written with the first step's row, before that step
+is sent. A step leaves it when the step's own row is created, in one commit with that row. It is deleted when no
+step is left, and when a step it waits for ended with its record absent at a final block: nothing later is signed,
+and the call is made again. A waited record present at a final read counts, whoever landed it. The display's
+"pending" (ZAP-0077) is read from this record. The record authorizes nothing: every check of ZAP-0077's row runs
+again when the step is prepared, and a step that fails one is refused by name with zero sends and its record
+deleted. It is outside seed-only recovery; a hidden set keeps it for the session only and lists its owed steps at
+lock with the operations in flight. **After a restart, a new confirmation** (owner 2026-12-22; owner: yes): after
+a wallet restart an owed step is confirmed again by the user before it is signed. The SDK prepares and quotes it,
+shows its review, and signs only on that confirmation; nothing of the record is signed or sent on its own (the
+registration row's resume rule, one rule for both sequences). **What a restart is** (spec fix 2026-12-22; owner:
+no): a new process. The confirmation the user gave at the call's review is held in the memory of the process that
+took it and is never written, in the owed-step record or anywhere else; a process that opens the store and finds
+an owed-step record it holds no confirmation for (the wallet closed, killed or crashed, the device restarted, the
+record carried to another device) is after a restart. **An unlock within the session** (the writer's reading, not
+the owner's ruling; owner: no, the owner may override): the key locked and unlocked while that process lives is no
+restart, the confirmation is still held, and the step is signed at the unlock as ZAP-0077's row says, with no new
+confirmation. Tests: between the two writes of a first receive the
+record is present and neither store holds a signature (`first_receive_holds_nothing_signed`); after a restart with
+the waited record final the step is shown pending, no signature is produced and nothing is sent until a new
+confirmation, then one new row; the waited record landed by another device: the step proceeds; the first step
+expired with no record: the record deleted, nothing signed; a record changed in one byte refused; a step that
+fails a ZAP-0077 check at prepare refused by name, zero sends, its record deleted; the key locked and unlocked in
+one process with the waited record final: the step signed with no new confirmation (the control of the restart
+case); the stored bytes after the review's confirmation hold no confirmation. Mutants: the owed step signed at
+restart, killed by the restart case; the confirmation written to the record, killed by the restart case too.
+[PQP-0117](2026-11-30-pqz-anonymity-sdk.md#PQP-0117)'s Change of this day is the PQZ pool's.
 
 **A per-version view handle's requests** (owner 2026-12-14; owner: yes; ZAP-0087's Change of that day). Tests: a
 per-version view handle of version 2 for token T whose bytes carry T → 2, its `check` confirmed, issues a request

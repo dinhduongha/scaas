@@ -647,14 +647,15 @@ with default features and once each with `test-hooks`.
   where `poolAssocStep() = 2` the completion log followed from the last position, each entry's association leaf
   inserted unless the record is `excluded`; at every incremental read the held association tree compared with that
   block's root, a difference discarding the read and failing over, one full reread from 0 as the last resort; a
-  checkpoint no longer canonical discarded and the reader resumed from its last canonical one; every cache entry
+  checkpoint no longer canonical discarded and every list reread from position 0 (owner 2026-12-22; no earlier
+  checkpoint is resumed from); every cache entry
   keyed by chain and, for a key, by `(registry, scope, ua, version)`, carrying the checkpoint it was learned
-  under, dropped when learned after the checkpoint resumed from, kept when at or below a canonical one.
+  under, dropped when that checkpoint is discarded, kept while it is canonical.
 - Store PQP-0092's delivery coverage and its content evidence in the sealed checkpoint. Apply the
   [replay read policy](../../decisions/ARCH-POS-0031.md#delivery-replay-policy) before reusing any cached input.
   Test rollback with a delivery position reused
   on the new branch. The replacement must be uncovered.
-- Withhold openings past the resumed checkpoint from display, balances and use until `ua-rs` rechecks them
+- After a discarded checkpoint withhold every opening from display, balances and use until `ua-rs` rechecks them
   against the replayed pages (PQP-0092, L3 Tasks 16, 18). Supply the canonical counts, deposit record, leaf
   once present and any required sink credit. Keep unmatched entries apart, including those past the new end.
   Missing words below the counts leave an entry unchecked and unusable. Apply this to scanned and imported
@@ -664,7 +665,9 @@ with default features and once each with `test-hooks`.
 
 - [ ] **Step 1: Write the failing tests:** `incremental_read_at_one_block`, `new_assoc_epoch_rereads_deposits_from_zero`,
   `completion_log_inserts_at_the_old_deposit_no`, `excluded_record_not_inserted`,
-  `inconsistent_pages_discarded_and_failed_over`, `reorg_resumes_from_the_last_canonical_checkpoint`,
+  `inconsistent_pages_discarded_and_failed_over`, `reorg_rereads_from_position_zero` (it replaces
+  `reorg_resumes_from_the_last_canonical_checkpoint`; the trace holds no read that starts at an earlier
+  checkpoint's position),
   `reorged_pointer_bytes_fetched_again` beside `canonical_entries_not_fetched_again` under an unchanged policy
   with the same sources covering the complete read,
   `key_cache_keyed_by_registry_and_scope`, `replay_withholds_openings_until_rechecked` (a changed leaf and
@@ -1107,6 +1110,54 @@ both-ways test red without the row, the twin or a command. Mutants: `review-regi
 the review), `register-reproves-at-sign` (the proof made again in `prepare_register`), `register-rebuilds-at-sign`
 (the payloads built again from a chain read), `review-register-unquoted` (a write's quote left out),
 `review-register-omits-cache`, `review-register-omits-kem-fill`, `register-signs-twice`, each killed by its test.
+
+**Added (2026-12-22; PQP-0117's Changes of that day).** What is owed is kept as the owed-step record (spec fix): no
+signature, no built transaction. **After a restart the owed step is confirmed again before it is signed** (owner
+2026-12-22; owner: yes): "pending until the next unlock" above holds for an unlock within the session; after a
+restart the step is prepared, quoted and signed only on a new confirmation. A restart is a new process; the first
+confirmation is held in memory only and never written (spec fix; owner: no). That an unlock within the session
+signs with no new confirmation is the writer's reading (owner: no, the owner may override), not the ruling. Tests,
+the Zether L4 plan's Task 11 ones of this day in this pool's terms, each by its name there:
+`owed_step_not_signed_after_restart_without_confirmation` (no signature produced and zero sends until the
+confirmation, then one new row), `owed_step_signed_after_unlock_in_session` (its control),
+`owed_step_record_holds_no_signature_and_no_confirmation`, `owed_step_record_changed_in_one_byte_refused`,
+`owed_step_failing_a_check_at_prepare_refused_and_deleted`; mutants: the owed step signed at restart; the
+confirmation written to the record. Tasks 10 and 11 take PQP-0117's
+"following a line across scans" (the line record with its live nullifier kept sealed, the local match, the named
+words, no root input for a kept line, the loop's bound, the checkpoint's `linesDigest`, what a match covers and
+its floor, a mismatch and a discarded checkpoint deleting
+only line records, the checkpoint with its kept pages and head entries, a discarded checkpoint always rereading
+from position 0 (owner 2026-12-22; the cut and the restart of a line at its root are removed, with
+`line_restarted_at_its_root_is_matched_from_zero`), and, by the fix after re-review 2, what a scan may read: the
+requests a function of public inputs, the leaf and spend pages below the checkpoint kept by rule, no read made
+for a line, a short read committing nothing; and "not yet visible is not unmatched": a read behind the
+checkpoint changing nothing, an entry at or above the read's leaf count neither handed nor deleted, an imported
+or outgoing entry never deleted: proven unmatched it is kept and marked unused, and only a reread from position
+0 clears the mark) and PQP-0092's "the
+versions a scan tries", with the Zether L4 plan's Task 7 tests of this day in this pool's terms, each by its name
+there: `scan_rereads_when_a_line_record_is_behind_its_checkpoint` with its control,
+`scan_ends_on_a_line_returned_waiting`, `version_list_above_the_bound_refused_before_any_element` (2,048 scanned,
+2,049 refused), `version_of_another_seed_skipped`, and (re-review R1 to R5), each with the control named there,
+`waiting_line_resolved_is_matched_through_the_passed_pages`,
+`imported_opening_spent_below_the_checkpoint_never_shown_live`,
+`later_version_delivery_spent_below_the_checkpoint_shown_spent`,
+`gains_below_the_checkpoint_matched_from_kept_pages` (it replaces
+`spend_pages_below_the_checkpoint_read_from_zero_or_not_at_all`), `scan_requests_are_a_function_of_public_inputs`
+with its planted read, `kept_pages_short_of_the_checkpoint_reread_from_zero`,
+`short_delivery_pages_commit_nothing_for_every_reader`, `landed_spend_change_waits_until_matched`,
+`entry_above_a_lagging_reads_leaf_count_is_kept`, `read_behind_the_checkpoint_changes_nothing`,
+`discarded_checkpoint_rereads_from_zero_with_or_without_lines`,
+`imported_entry_proven_stale_is_kept_and_marked_unused` with its control (this pool's opened delivery's entry
+deleted and found again), `unused_mark_cleared_only_by_a_reread_from_zero`,
+`digest_mismatch_keeps_imported_and_outgoing_entries`, `import_between_scans_needs_no_reread`,
+`lines_digest_known_answer`, `version_list_read_under_the_decryption_read_rule` with its default-mode control;
+mutants: the digest not compared; a line matched again on an unchanged nullifier; the list's elements read before
+its length; a gained nullifier matched from the checkpoint only; a spend page read from a kept ordinal; every
+entry dropped at a mismatch; the import's commit without the digest; no spend pages kept; a reread made for a
+waiting line; an entry at or above the leaf count dropped; a read behind the checkpoint taken as a discarded
+one; a discarded checkpoint resumed from an earlier one; an imported entry deleted when proven unmatched; a
+marked entry handed to a call; the mark never cleared. The byte size of a kept spend log position
+and of a kept leaf is pinned by a test of this task from PQP-0009's sizes.
 
 **Restated from the spec (Codex re-read of 2026-12-14):** PQP-0116's first-receive row (B-5, C-3; ZAP-0077's row): version 1 first, then, for a call that names or publishes a dedicated version, that version once version 1 has landed, then only the request the call names. Tests: `first_request_under_a_dedicated_version_registers_version_1_first`, the same for `pqz_anon_publish_request`, `publish_kem_of_a_dedicated_version_registers_version_1_first` (a later version-1 request then issued with no registration; red under the count trigger), `no_second_version_1_send`. A dedicated version already registered is not sent again (fix re-read P-2): `sparse_registry_with_version_7_alone_sends_version_1_only`, one case per call, the fixture holding no published or pending request (re-read 3, P-8): `pqz_anon_request` and `pqz_anon_publish_request`: version 1 the only `setPaymentKemKey`, the request then issued under the held record; `pqz_anon_publish_kem` of the same dedication: version 1 the only write, no request and no republication, then a request under 7 issued as the control (red on a second write of 7, `UAKemVersion`); mutant `first-receive-resends-a-registered-version`.
 
