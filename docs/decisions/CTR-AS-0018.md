@@ -14,3 +14,9 @@ No confidential site has a public tax leg; `mtxPayWithTax` and `payWithTax` stay
 their rate on the gross, where the confidential rule takes it on the net. Why: a public tax leg on a hidden payment
 would publish the amount; a proven hidden leg does not. Cost if wrong: an unproven or public tax leg on a confidential
 payment. Rule: [CTR-PQZ-0056](CTR-PQZ-0056.md), [CTR-AS-0032](CTR-AS-0032.md); spec [PTX-0002](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0002).
+
+Change (owner 2026-12-22; status: SPECIFIED, nothing built): **Zether's two relations are named.** The Change above
+left them to Zether's spec: `Z_TX_TAX` from a confidential balance
+([CTR-ZTH-0054](CTR-ZTH-0054.md), [spec](../superpowers/specs/2026-12-22-zether-taxed-payment.md)) and
+`Z_POOL_OUT_TAX` from the pool
+([CTR-ZTH-0055](CTR-ZTH-0055.md), [spec](../superpowers/specs/2026-12-22-zether-pool-taxed-payment.md)). Nothing else of the Change moves.
