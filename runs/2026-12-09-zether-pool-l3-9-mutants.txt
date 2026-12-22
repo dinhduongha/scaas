@@ -8,3 +8,8 @@ registration-build-signs | killed | CARGO_INCREMENTAL=0 ../../scripts/capped car
 registration-sign-reproves | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test registration_entries
 registration-sign-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test registration_entries
 8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 9 mutants at commit b771fd28a (name | outcome | test)
+pkem-zether-terms-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors --test zether_pool_payment_kem zether_key
+pkem-zether-foreign-key | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors --test zether_pool_payment_kem zether_key
+pkem-zether-purpose | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors --test zether_pool_payment_kem zether_key
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
