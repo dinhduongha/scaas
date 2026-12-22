@@ -710,7 +710,7 @@ standing rulings is the owner's.
 - **L1 (SPECIFIED):** EIP-2537 only, as the pool and part 1; no new precompile.
 - **L2 contract (SPECIFIED):** §4, on kinds 10 and 11 with the pool. Suites: every forge directory at the
   default set, the set-sensitive tests and modules at the others; no pqz gate.
-- **L3 `ua-rs` (SPECIFIED):** `wallet/pool` gains the taxed withdraw beside `hidden.rs`: note selection as today,
+- **L3 `ua-rs` (SPECIFIED):** `wallet/pool` gains the taxed withdraw beside `withdraw.rs` (the hidden withdraw is its `Hidden` payout; `hidden.rs` is the hidden deposit): note selection as today,
   the build, the recovery path of ZPX-0012 for a payer (the ordered pages only), and the receivers' page walk;
   it maps the invoice's rate or tax amount to a live class, or takes the class its caller names, and never picks among several (PTX-0015's `TAX_CLASS_REQUIRED`, `TAX_CLASS_NOT_LIVE`, `TAX_NO_MATCHING_CLASS`; part 1's `ztax_invoice_class_match` runs on this builder too); it signs nothing for the payer (the entry is unsigned) and checks an invoice's signature, when it has one, in the wallet only; it reads the tax account, the auditor key, the keys and the KEM versions
   under ZTX-0005 before any draw, checks every leg's key against its UA (ZPX-0004) and a KEM record before it

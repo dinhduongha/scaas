@@ -462,7 +462,7 @@ added range proofs.** `Z_TX_TAX` is the relation of
 
 *Tests:* `zether-prover` `tax_id_serves_only_tax` and `ZetherTaxVerifier.t.sol` `test_idsAndTagsApart` (a valid
 multi-recipient statement and proof at `M = 2` under the tax id or tag, and a taxed pair under `…/v3/multi` or a
-multi tag: refused, each beside its passing control); `zether-cross` with the existing rows byte-identical; the
+multi tag: refused, each beside its passing control); `ZetherProverCross.t.sol` (through `zether-cli`) with the existing rows byte-identical; the
 two constants against `tax_ids.json`.
 
 ### 4.2 Statement
@@ -1061,7 +1061,7 @@ statement view, `taxedEntry`, `payEnvelope`,
 | The configuration library | linked, one for kinds 10 to 13 | PTX-0005 to PTX-0009, PTX-0014: setters and views | the PQZ spec's unit; built once |
 | Kinds 10 and 11, their body modules | releases and modules | the declared entry (two overloads), its rows in those kinds' rule tables (`mtxSelectors()`, `_uaAllowed`, the fee class; ZTX-0020), the setters' forwarders, the views | [estimate] + 1 to 2 KB on a release and on one module; to measure |
 
-- The built `ZetherVerifier`, burn verifier, inner-product verifier, generator store, `ZetherLib` and
+- The built `ZetherVerifier`, burn verifier, inner-product verifier, generator store, `ZetherLib` (its file gains the two mappings of `ZetherStorage`; its bytecode does not move) and
   `ZetherDisclosure` are not edited, so no existing bytecode, vector or gas pin moves.
 - Baseline today [measured, `size-baseline/`]: `NormalZetherRegulatedToken` 26,630 B with modules of 25,900 to
   30,398 B; `WrappedZetherRegulatedToken` 33,864 B with modules of 26,536 to 31,247 B; `ZetherLib` 34,134 B. All
@@ -1160,8 +1160,8 @@ is touched.
 
 ### 6.4 L3 `ua-rs` and the other signers
 
-- **`ua-rs` (SPECIFIED):** under its feature `zether` it wraps the prover's taxed build (`wallet/entries`), reads
-  the classes, `minAmt`, the accounts, the floors, the auditor key and the keys through a list of nodes under
+- **`ua-rs` (SPECIFIED):** under its feature `zether` it wraps the prover's taxed build (`wallet/entries`), takes
+  the classes, `minAmt`, the accounts, the floors, the auditor key and the keys from the SDK's read through a list of nodes (`ua-rs` has no network code; the serving rule's tests run in the SDK) under
   [ZTX-0005](#ZTX-0005)'s rule, before any draw, and checks each leg's key against its UA; maps the invoice's rate or tax amount to a live class, or takes the class its caller names, and never picks among several (`TAX_CLASS_REQUIRED`, `TAX_CLASS_NOT_LIVE`, `TAX_NO_MATCHING_CLASS`, PTX-0015); checks an invoice's signature when it carries one, before any read or proof, and sends nothing of it to the chain (ZTX-0003); keeps public keys by PTX-0043's cache rule (R27: a Zether key and a
   KEM version's record, immutable bytes with the result of their check; never the assignment, the auditor key
   or `paymentKemLatest`, and a cached record only after the build read's `paymentKemAt` returned the same hash and bytes, ZTX-0005); authenticates a payment KEM record before it seals to it (ZTX-0004); warns before it pays
@@ -1268,7 +1268,7 @@ screens depend on the SDK call and on no rule of this spec.
   `max_gas_per_tx` must hold the forms the operator relays (§8). (4) No job changes shape and the create job is
   the built one: `minAmt` is set on the token by `setConfMinAmt`, the relay floor of mode (d) moves with it, and
   the holder of bit 23 can lower it at once (PTX-0005). The create row's masks admit bits 33 and 34 on kinds 10
-  and 11, read from `governance_bits.json`.
+  and 11, checked by the token.
 
 *Tests:* `scaas-node` `ztax_relay` (the row built from named fields and simulated),
 `ztax_fee_floor_below_quote_refused` and its control, `ztax_fee_floor_scale` (PTX-0040's cases on this row, and
@@ -1300,12 +1300,12 @@ All generated, then checked; every language reads the same rows.
 | `smartcontracts/vectors/tax/rule.json` | PTX-0013, unchanged | `zether-prover`, `clientkeys`, `ua-rs`, the node (the public-floor column) |
 | `smartcontracts/vectors/tax/envelope.json` | rows with family 1 | `zether-prover`, `clientkeys`, `ua-rs` |
 | `smartcontracts/vectors/zether/tax_ids.json`, `tax_ranges.json`, `tax_transcript.json` | the id and op tag; the range list per block; the challenges of one proof per form | `zether-prover`, forge, `clientkeys` (ids, ranges) |
-| `smartcontracts/vectors/zether/tax_proofs.json` | per form `(F, A)` and per row of ZTX-0013's mode table: the arguments, statement, witness, proof, the stored `R`, memo and tax record | `zether-prover` (native, wasm32), forge, `zether-cross` |
+| `smartcontracts/vectors/zether/tax_proofs.json` | per form `(F, A)` and per row of ZTX-0013's mode table: the arguments, statement, witness, proof, the stored `R`, memo and tax record | `zether-prover` (native, wasm32), forge, `ZetherProverCross.t.sol` |
 | `smartcontracts/vectors/zether/tax_negative.json`, `tax_wrap.json` | per decoder rule, per rule line and per equal-key pair a negative beside its positive; the wraparound rows of ZTX-0015 | `zether-prover`, forge |
 | `typed/typed_ops.json` rows | `UAZetherPayWithTax`: typehash and full digests, one relayed with non-zero unbound `relayer` and `feeRecipient` equal to the zeroed form | `clientkeys`, `ua-rs`, `zether-prover`, the node, forge |
-| `governance/governance_bits.json` | bits 33 and 34 on kinds 10 and 11 | `clientkeys`, the node, forge |
+| `governance/governance_bits.json` | bits 33 and 34 on kinds 10 and 11 | `clientkeys`, every `ua-*`, the SDK, forge |
 | `smartcontracts/vectors/zether/generators_ext_<curve>.json` | `G_64 … G_127`, `H_64 … H_127`, the hash of `blob_ext()` and the merged slot order; the built `generators_<curve>.json` is not touched | `zether-prover`, forge |
-| `smartcontracts/vectors/factory/create3_kat.json` rows | an env of six and of seven dependencies (ZTX-0025), beside the unchanged rows | `clientkeys`, the node, `zether-read-balance`, forge |
+| `smartcontracts/vectors/factory/create3_kat.json` rows | an env of six and of seven dependencies (ZTX-0025), beside the unchanged rows | `clientkeys`, `ua-rs`, the SDK, `zether-read-balance`, forge |
 
 ### 6.8 Operations (SPECIFIED)
 
@@ -1320,7 +1320,7 @@ All generated, then checked; every language reads the same rows.
   checked against the prover's list after deploy.
 - **Catalogue.** The rows of kinds 10 and 11 state the taxed entry and `proofSystemIdTax`.
 - **Gas rows.** A forge gas pin per row of §8's table, regular and state apart, old → new in its commit;
-  `reference.json` and `sdk_gas` rows per chain profile, which ZTX-0030 reads.
+  `clients/scaas-sdk/gas/reference/` and `test/vectors/sdk_gas/` rows per chain profile, which ZTX-0030 reads.
 - **Operators:** ZTX-0031's note. **Sellers:** a payment KEM version of family `zether-pool` before an envelope
   can be sent; ZTX-0003's note for a seller that signs its invoices.
 
