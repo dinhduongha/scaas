@@ -254,13 +254,26 @@ envelope to the tax account, off by default; no clear `payNo` on a confidential 
   on PQZ: the Σ proof shows each ciphertext well-formed before its recipient reads it. The envelope is not proven,
   so it is never an ElGamal ciphertext under the Zether key (which could carry only a small exponent anyway); it
   goes under the KEM key.
-- **The KEM key.** The owner's ruling is a new key attribute of the UA (PQZ note, question 34). The registry
-  already specifies the mechanism it fits: the payment KEM record of ZAP-0054, per `(ua, family)`, ML-KEM-1024 with
-  X25519, with versions, rotation, a seed path and views, families `zether-pool` and `pqz-pool`, open to a Zether
-  UA. Ruled (owner 2026-12-22; the same text as the PQZ note's §4.7): the new
-  attribute is a new family of that record, not a new record type, with its own key and seed path and never a
-  pool family's key. This note takes one shared family `pay` (a name the spec may change): the envelope's format is the same in both designs, and a UA belongs to one design by its kind, so two families would never both serve one UA. The spec
-  to amend is ZAP-0054's, in place of, or beside, the UA-6 key-attribute design.
+- **The KEM key: what exists.** The registry specifies the payment KEM record of ZAP-0054, per `(ua, family)`,
+  ML-KEM-1024 with X25519, with versions, rotation, a seed path and views, families `zether-pool` and `pqz-pool`,
+  open to a Zether UA.
+- **Ruled (owner 2026-12-22): the envelope reuses the pool's payment KEM key.** It is sealed to the seller's
+  existing `UAPaymentKemRecord` of family `zether-pool` (ZAP-0054); a PQZ token uses `pqz-pool` (the PQZ note's §4.7, the same rules). No new family,
+  no new record type, no new registration. History, all of 2026-12-22: the owner first ruled "a new key attribute",
+  then that it be a new family of the record (named `pay` in an earlier text of this note), and revised
+  it the same day to reuse the pool family's key.
+- **Domain separation.** The envelope's AEAD key is derived from the KEM shared secret under its own label, for
+  example `scaas/pay-envelope/v1`, distinct from every label of the pool's deliveries and notes, with `payId`, the
+  token and the seller's UA bound in. One KEM key, two purposes, never the same derived key, as HPKE separates uses
+  by `info`. The envelope names the key version it was sealed to.
+- **Accepted by the owner: one key, two exposures.** Whoever holds the KEM secret reads both the pool deliveries
+  and the envelopes. That includes the holder of an exported view key of a tier that carries the KEM secret
+  (ZAP-0087, the view-key tiers); the wallet's notice before the export says so. A compromise of that one key exposes
+  the pool notes it opens and the `payNo` of every envelope sealed to it.
+- **The seller needs a published payment KEM version** of that family to be sent an envelope, the condition of a
+  pool payment by UA; without one the entry refuses the envelope by name.
+- **The spec to amend is ZAP-0054's** (and `contracts/accounts.md`, where the rule moves when built): the
+  envelope as a second use of the record, and its label. The UA-6 key-attribute design is not touched.
 - **Storage.** The Zether pool keeps delivery records in state by SSTORE2; the envelope is stored the same way, on
   both routes.
 
@@ -394,7 +407,8 @@ they start. Every figure for the taxed forms in this note is an estimate.
   beside ZAP-0061 to ZAP-0065, its row in the relay table (ZAP-0084), its gas rows.
 - CTR-AS-0018 (O8), ARCH-POS-0017, the fee-floor bit, the tax modes and the tax-account mapping: one text for both
   designs, naming Zether's relations beside PQZ's.
-- ZAP-0054 (the payment KEM record): the new family `pay` for the envelope's key (owner 2026-12-22).
+- ZAP-0054 (the payment KEM record): the envelope as a second use of the `zether-pool` family's key, and its
+  derivation label (owner 2026-12-22).
 - Vectors: the shared known-answer table of the rule set; Zether's own proof vectors in `zether-prover` and every
   client.
 
