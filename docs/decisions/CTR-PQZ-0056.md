@@ -16,6 +16,7 @@ Change (owner 2026-12-22; status: SPECIFIED, nothing built): **the pool route is
 ([CTR-PQZ-0057](CTR-PQZ-0057.md), [spec](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md)). It takes the rule block unchanged but for the points its PPX-0001
 lists. Three of them reach this entry's text. (1) In the pool the hidden fee leg **shares the payment group** on a
 registry-key token (owner 2026-12-22, the second answer to question 25); on the route from the balance it keeps its
-own group. (2) The blob record `taxedBlob` gains two flags (`pool`, `feeShared`) and the auditor's epoch, with two
-reads by blob address; a taxed pool blob holds no sender object. (3) On the pool route the seller's request names
-no UA: its `buyer` word is a payer tag ([CTR-AS-0032](CTR-AS-0032.md)'s Change).
+own group. (2) The blob record `taxedBlob` gains two flags (`pool`, `feeShared`); its other fields, the auditor of the
+landing among them, are as above; a taxed pool blob holds no sender object. (3) On the pool route the seller's
+request is the same six-field request, outside the argument struct and bound by neither the statement nor its
+context word; it names no payer.

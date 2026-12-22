@@ -122,7 +122,9 @@ authentication field, the subject, the statement view and the op byte:
 
 **Change (owner 2026-12-22; SPECIFIED, nothing built).** The map gains the row of the taxed pool payout: entry
 `mtxPoolPayWithTax`, op byte 17, class `poolNoteOut`, `requestSig`, subject `relayer` or the recipient of
-`poolStepA(nf)` at the pinned block, view `poolPayWithTaxStatement(b, out)`, `proofSystemId` `poolTaxPsid()`
+`poolStepA(nf)` at the pinned block, view `poolPayWithTaxStatement(b, out)`, `proofSystemId` `poolTaxPsid()`;
+VS-0018 step 7 runs on every key the statement names (the payee's, the tax account's, the fee payee's, the
+auditor's)
 ([PPX-0063](2026-12-22-pqz-pool-taxed-payment.md#PPX-0063)).
 
 The op byte is the first byte of the token's proof buffer `u8(op) ‖ be32(len) ‖ statement ‖ proof` (`PqzCore._buffer`): it

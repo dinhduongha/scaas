@@ -1340,6 +1340,6 @@ pays the committed amount as a net to the recipient, a tax to the token's tax ac
 optional hidden relayer fee ([CTR-PQZ-0057](CTR-PQZ-0057.md)). It runs under its own pool id per set and matrix
 (`poolTaxPsid()`), precompile op 17 and its own tags; `poolPsid`, its tags, statements and vectors, step A and the
 untaxed step B do not change. The spend log gains event 6 for it, and its payout blob is told by the blob record,
-not by op 1's layout. **Proposed with it (owner: no; the spec's O1):** a pool token created with feature 23 `TAX`
+not by op 1's layout. **Ruled with it (owner 2026-12-22; owner: yes):** a pool token created with feature 23 `TAX`
 takes the two-step form whatever the other conditions of the form rule, because the taxed payout needs a step A.
 Spec: [PPX-0002](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0002), [PPX-0020](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0020), [PPX-0043](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0043).
