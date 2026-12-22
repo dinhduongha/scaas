@@ -1,9 +1,9 @@
-# 9 mutants at commit 8d08474d9 (name | outcome | test)
+# 9 mutants at commit 2d3692ecb (name | outcome | test)
 custody-digest-omits-role | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact custody_rows
 custody-member-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact attestation_naming_c_signed_by_a_refused
 custody-record-unbound | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact attestation_for_other_record_digest_refused
 custody-role3-trusts-handed-role2 | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact role3_with_handed_role2_refused_against_kept
-custody-role3-any-version-member | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact role3_under_other_members_version_refused
+custody-role3-any-version | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact no_kept_role2_is_not_verified
 custody-attests-handed-record | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact attest_record_of_another_seed_refused
 custody-accepts-membership-form | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact custody_in_the_membership_form_refused
 cus-role1-payee-unbound | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact role1_payee_swapped_in_the_proposal_refused
@@ -45,4 +45,12 @@ custody-key-data-unbound | killed | CARGO_INCREMENTAL=0 ../../scripts/capped car
 custody-check-request-of-another-ua | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact cosigner_refuses_a_record_not_the_msigs
 custody-check-kem-of-another-ua | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact cosigner_refuses_a_record_not_the_msigs
 custody-check-kem-hash-not-the-keys | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact cosigner_refuses_a_record_not_the_msigs
-46 mutants, 46 killed, 0 survived (0 killed elsewhere), 0 not loaded
+custody-check-reads-unasked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact cosigner_refuses_reads_that_disagree
+custody-check-any-hash-word | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact cosigner_holds_the_requests_hash_word
+custody-check-no-zero-word | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact cosigner_holds_the_requests_hash_word
+custody-nested-msig-signs | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact nested_msig_attests_neither_as_itself_nor_by_a_leaf
+custody-first-structure-only | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact member_replaced_in_a_newer_structure
+custody-high-s-accepted | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact high_s_signature_refused
+custody-seed-before-the-terms | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact cheap_refusals_use_no_seed
+custody-seed-before-the-record | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact cheap_refusals_use_no_seed
+54 mutants, 54 killed, 0 survived (0 killed elsewhere), 0 not loaded
