@@ -14,6 +14,13 @@ _COUNT = "        if self.words.len() > self.entries.len() + self.spends.len() {
 _BEYOND = "        let beyond = |r: &PoolSpendRecord| {\n"
 TASKS["22c"] = [
     (
+        # a head below a later root of its label (another note of that label, held before) taken for that root
+        "rec-head-below-a-later-root-taken",
+        [(_R, "Some(h.e.note.label) == line.label && h.e.position >= n.at", "Some(h.e.note.label) == line.label")],
+        _T("head_below_a_later_root_of_its_label_not_taken"),
+        "the received line at",
+    ),
+    (
         # a root entry (its line has no spend) taken without its position's word compared
         "rec-entry-recheck-skipped",
         [

@@ -2582,6 +2582,52 @@ fn recover_continues_from_entry_alone() {
     );
 }
 
+/// The head of a note is never taken for a later root of its label: b holds a head at `transfer`'s second position and
+/// receives the note of that label at its third (`creator_lines`; the leaf at the head's position is the head's, so the
+/// recheck passes it). The received line equals the run's with no box, and the head's line is its own, continued from it.
+/// The control: the received line's own later head, handed the same way, is taken.
+#[test]
+fn head_below_a_later_root_of_its_label_not_taken() {
+    let h = history("creator_lines");
+    let (s, b) = (set(&h, "full"), wallet(B));
+    let (sp, ps) = (spend(b, &h), &positions(&h)["transfer"]);
+    let (below, root) = (ps[1], ps[2]);
+    let fresh = recover(b, &sp, &h, &s, true, false, false, &[]);
+    let line = line_at(&fresh, root);
+    let owner = sp.address(1, 1).unwrap();
+    let label = line.label.unwrap();
+    let (head, leaf) = sp
+        .vectors_keep(POOL_MARK_HEAD, below, 7, &label, &[1; 32], true, 1, &owner)
+        .unwrap();
+    let o = Opt {
+        edit: Some((below, leaf)),
+        ..Opt::default()
+    };
+    let out = run_over(b, &sp, &h, &s, true, false, false, &[head], &o);
+    assert_eq!(line_at(&out, root), line, "the received line at {root}");
+    let own: Vec<_> = out.lines.iter().filter(|l| l.from.is_some()).collect();
+    assert_eq!(own.len(), 1, "{out:?}");
+    assert_eq!(
+        (own[0].from, own[0].root, own[0].end),
+        (Some(below), None, LineEnd::Live(below)),
+        "the head's own line"
+    );
+    let own_head = kept_of(&fresh, root);
+    let again = run_over(
+        b,
+        &sp,
+        &h,
+        &s,
+        true,
+        false,
+        false,
+        &own_head,
+        &Opt::default(),
+    );
+    let l = line_at(&again, root);
+    assert_eq!((l.end, l.spends.len()), (line.end, 0), "from its own head");
+}
+
 /// (5): any partition of the pages into two runs, each handed the spend records, the box the run before returned and the
 /// words of that box's entries, equals the whole run.
 #[test]
