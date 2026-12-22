@@ -28,7 +28,9 @@ wasm32), Foundry 1.9.0 with solc 0.8.38 and EIP-2537, Node (`clientkeys`), anvil
 [PQZ spec](../specs/2026-12-22-pqz-taxed-payment.md)'s. No spec is reopened here: a task cites a rule by its id and
 restates only the values a test asserts. Spec line numbers below are of this branch at `490b39e5e`.
 
-**Status:** PLAN, not started (2026-12-22). Nothing of either spec is built and nothing is measured. Every relation,
+**Status:** PLAN, not started (2026-12-22). Reviewed the same day by a fresh agent: the eleven questions are
+answered, the deploy moved into the contract groups, 44 tasks stay 44 (none lacked a deliverable). Nothing of either
+spec is built and nothing is measured. Every relation,
 derivation, seal and contract path this plan builds is **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Zether only: the PQZ routes have their own plans, and the two
 designs are never lumped.
@@ -47,7 +49,7 @@ before each commit, the session's attribution lines, no `Signed-off-by`. No push
 | L2 contract, factory release | Tasks Z10 to Z16 | Tasks P6 to P9 | other families: classical Zether is EVM-only (part 1's §2) |
 | L3 `ua-rs`, `clientkeys` | Tasks Z17 to Z19; `clientkeys` rows with the task that needs them | Tasks P10, P11 | the wrappers `ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`: they follow `ua-rs`'s API, which this round fixes (part 1's §6.4) |
 | L4 SDK | Tasks Z20 to Z22 | Tasks P12 to P14 | none |
-| Node | Task Z23 | Tasks P15 to P17 | P16 and P17 run after the node's pool round ([its plan](2026-12-09-zether-anonymity-node.md)): the admission, the announce and door A for unsigned pool entries are not built (`scaas-node/src/gateway.rs:391` answers `POOL_INTAKE_NOT_BUILT`) |
+| Node | Task Z23 | Task P15; Tasks P16 and P17 PLANNED (Group PF) | P16 and P17 run after the node's pool round ([its plan](2026-12-09-zether-anonymity-node.md)): the admission, the announce and door A for unsigned pool entries are not built (`scaas-node/src/gateway.rs:391` answers `POOL_INTAKE_NOT_BUILT`) |
 | L5 to L7 | recorded in Task Z25 | recorded in Task P18 | screens with their own rounds; they depend on the SDK call and on no rule of these specs (part 1's §6.6) |
 | The invoice's wire form | Task Z19 builds the signing call over named fields | — | the QR bytes and `pay_request.json` wait for the crate `scaas-qr`, which stays PLANNED for the QR round (controller, 2026-12-22; the PQZ plan's "What waits") |
 | Operations, docs | Tasks Z24, Z25 | Task P18 | the measurement runs of the specs' "to measure" lists: the owner's word and a quiet machine |
@@ -79,6 +81,22 @@ branch by a merge commit from `pqz-tax`). That plan will gain a Part 2 for the P
 | The setters' SDK calls and the `minAmt` warning | "The six setters, and the warning of a collapsed interval" | Z21 (lists them for kinds 10 and 11) |
 | The node's fee decision and the fee file's key `hidden_fee_ua` | "The fee decision" | Z23, P15, P16 |
 
+**What this plan needs the PQZ plan to say** (reported to its writer; that file is not edited from here):
+
+1. "The payment envelope and the group's sealed reference": `tax/envelope.json` holds rows at family 1 as at family
+   2, and each row's seed is an input of the row, so that a route's own seed derivation is tested in its own crate.
+   The vector file and its JS side are built once, there. The Rust seal exists twice by design: in `pqz-ffi` under
+   the PQZ seal guard, and in `zether-prover` (part 1's §6.1), Task Z5.
+2. Its **generic** tasks in `ua-rs`, the SDK and the node (the rule and class mapping, the envelope's key choice
+   and KEM record check, the build read's value and the key cache, the checked member call, the build read, the
+   invoice's rules, the fit decision, the fee decision) compile and run without the `pqz` feature, as its task of
+   the rule and the class mapping already states for itself: a build with `zether` alone reaches them.
+3. "Bits 33 and 34 …": `test_masks_unchanged_otherKinds` pins the masks of kinds 10 and 11 per kind, so that Task
+   Z10 moves those two rows and nothing else (the PQZ spec says the Zether round moves them).
+4. "The tax classes": the configuration library enters a link list the Zether kinds can take, and the hook of "a
+   valid tax account" is the kind's.
+5. Its Part 2 (the PQZ pool) plans none of these again.
+
 **Zether L4 (`zether-pool-l4-build`) is being built and is not in `dev`.** Read at its tip `7e6b48aa1` (its mutant
 list 8 of 35 tasks) from its merge-base with this branch:
 
@@ -91,6 +109,10 @@ list 8 of 35 tasks) from its merge-base with this branch:
 | `.github/ci_changes.py`, `.github/workflows/ci.yml` | changed | Tasks Z6, P4 (added lines) |
 | `smartcontracts/evm/`, `scaas-node/`, `clients/zether-prover/src/{bulletproofs,zether,typed,vectors}.rs`, `clients/zether-prover/pool/src/sigma.rs` | — | Parts ZA to ZC, Z23, P1 to P9, P15 |
 
+`pqz-pool-l3-build` (not in `dev` either) changes `clients/ua-rs/src/wallet/eip712.rs` and
+`wallet/entries/mod.rs`, where Tasks Z12, Z13, P3 and P6 add rows: they run after it is in `dev`, which the PQZ
+plan's router-op task already needs, or add their rows at the end of each table.
+
 **The order assumed.** (1) The spec branches and the PQZ plan into `dev`. (2) Groups ZA, ZB and ZC, and P1 to P9,
 start before L4 merges: they touch no file L4 changed but the two CI files. (3) `pqz-pool-l3-build` and
 `zether-pool-l4-build` into `dev`, then the PQZ plan's `ua-rs` and SDK parts, before Task Z17: Groups ZD and ZE
@@ -98,7 +120,8 @@ start from a `dev` that holds them, merged into `zether-tax` by a merge commit. 
 above and, for Task Z21's notice alone, its dedications and its per-version key export; Part 2's Tasks P10 to P14
 need L4 **finished** (its scan and records, its quotes and door, its two withdraws, "when a pool operation ends",
 "another relayer"). (4) Part 1 merges alone after Task Z25. (5) Part 2 branches from a
-`dev` that holds Part 1; P16 and P17 after the node's pool round.
+`dev` that holds Part 1 and merges after Task P18, without its door: P16 and P17 (Group PF) are PLANNED until the
+node's pool round and are built then, on their own branch from `dev` (controller, 2026-12-22).
 
 **What Part 2 takes from Part 1 as built:** Z1 (the Bulletproofs at both widths), Z2 (the range list and
 `tax_ranges.json`), Z7 (the inner-product verifier's new instance and the second store), Z10 (the configuration),
@@ -201,8 +224,9 @@ test --match-path '<the task's test files>'` from `smartcontracts/evm`, without 
 | ZD, the signer | Z17 to Z19 | the last step of Z19: every `ua-rs` test file of this plan both ways, Clippy, R-ck in full, R-feat |
 | ZE, the SDK and the node | Z20 to Z23 | the last step of Z23: the SDK's and the node's suites (the node suite alone on the machine), both Clippy passes |
 | Part 1 | all Z | Task Z25: the full CI run (`ci-full`) on the branch, the local chain CI does not run, the review |
-| PA, PB, PC, PD, PE | P1 to P4; P5; P6 to P9; P10, P11; P12 to P17 | as ZA to ZE, in the last step of P4, P5, P9, P11 and P17 |
-| Part 2 | all P | Task P18 |
+| PA, PB, PC, PD, PE | P1 to P4; P5; P6 to P9; P10, P11; P12 to P15 | as ZA to ZE, in the last step of P4, P5, P9, P11 and P15 |
+| Part 2 | P1 to P15 | Task P18 |
+| PF, the node's door (PLANNED) | P16, P17 | the last step of P17: the node's suite alone on the machine, its e2e, Clippy; a full CI run on its branch |
 
 A red found at a group end is fixed in its own commit and traced to its task.
 
@@ -244,17 +268,18 @@ A path marked *new* is created by the task named.
 | `ZP/src/bulletproofs.rs`, `ZP/Cargo.toml` (feature `test-hooks`), `scripts/check_test_features.py`, `V/zether/generators_ext_bls12381.json` *new* | both widths, a proof on a formed commitment, `blob_ext()` | Z1 |
 | `ZP/src/tax.rs` *new*, `ZP/tests/tax_statement.rs` *new*, `V/zether/tax_ids.json` *new*, `tax_ranges.json` *new*, `CK/src/zether-tax.js` *new*, `CK/test/zether-tax.test.js` *new* | the ids, the statement and its decoder, the range list, the rule's reader | Z2 |
 | `ZP/src/tax_proof.rs` *new*, `ZP/src/zether.rs` (shared Σ parts only where a helper is exported), `ZP/tests/tax_proofs.rs` *new*, `tax_negative.rs` *new* | the prover, the reference verifier, the hook provers | Z3, Z4 |
-| `ZP/src/tax_build.rs` *new*, `tax_state.rs` *new*, `ZP/src/{typed,api,wasm}.rs`, `ZP/src/bin/zether-cli.rs`, `ZP/tests/tax_build.rs` *new* | `seedPay`, the salt context, the envelope with family 1, the memo, the entry reader, the commands | Z5 |
+| `ZP/src/tax_build.rs` *new*, `tax_state.rs` *new*, `ZP/src/{typed,api,wasm}.rs`, `ZP/src/bin/zether-cli.rs`, `ZP/Cargo.toml` and `Cargo.lock` (`ml-kem`), `ZP/tests/tax_build.rs` *new* | `seedPay`, the salt context, the envelope with family 1, the memo, the entry reader, the commands | Z5 |
 | `ZP/src/vectors.rs`, `ZP/tests/vectors.rs`, `V/zether/tax_proofs.json`, `tax_negative.json`, `tax_wrap.json`, `tax_transcript.json` (all *new*), `.github/workflows/ci.yml`, `.github/ci_changes.py`, `V/README.md` | the proof vectors and their checker | Z6 |
 | `E/src/zether/ZetherTaxVerifier.sol` *new* (the verifier, the inner-product instance, the second store's reader), `IZetherVerifier.sol`, `E/test/zether/ZetherTaxIpa.t.sol`, `ZetherTaxVerifier.t.sol`, `ZetherTaxMsm.t.sol`, `ZetherTaxDifferential.t.sol` (all *new*), `E/test/zether/helpers/` | L1 of Part 1 | Z7 to Z9 |
-| `E/src/regulated/{Normal,Wrapped}ZetherRegulatedToken{,Core,Modules}.sol`, `E/test/as/confidential/ZetherTaxConfig.t.sol` *new*, `ZetherRegFixture.sol`, `V/governance/governance_bits.json`, `E/test/vectors/selector_audit/` | the configuration on kinds 10 and 11 | Z10 |
+| `E/src/regulated/{Normal,Wrapped}ZetherRegulatedToken{,Core,Modules}.sol`, `E/test/as/confidential/ZetherTaxConfig.t.sol` *new*, `ZetherRegFixture.sol`, `PqzTaxConfig.t.sol` (two rows of `test_masks_unchanged_otherKinds`), `E/script/DeployBase.sol` (`_zetherLibs`), `E/test/helpers/Catalogue.sol`, `E/test/v2/LinkClosure.t.sol`, `V/governance/governance_bits.json`, `E/test/vectors/selector_audit/` | the configuration on kinds 10 and 11 | Z10 |
 | `E/src/factory/{ChainEnvCode,IFactoryToken,IOpenFactory}.sol`, `E/src/zether/ZetherTaxLib.sol` *new*, `E/test/v2/Factory.t.sol`, `E/test/zether/pool/PoolEnvCap.t.sol`, `CK/src/factory.js`, `V/factory/create3_kat.json`, `scaas-node/src/typed.rs` (`ENV_MAX_DEPS`), `ZP/src/bin/zether-read-balance.rs`, `UR/src/factory.rs`, `docs/node/job-api.md` | the dependency cap and the role validation | Z11 |
 | `E/src/zether/ZetherLib.sol` (`ZetherStorage`, appended only), `ZetherTaxLib.sol`, `IZetherToken.sol`, `ZetherStatements.sol` (not edited; its pattern), `E/test/v2/layout/`, `E/test/zether/ZetherTaxStatements.t.sol` *new*, `CK/scripts/typed-ops-vectors.mjs`, `CK/src/evm.js`, `V/typed/typed_ops.json`, `UR/src/wallet/eip712.rs`, `ZP/src/typed.rs`, `scaas-node/src/typed.rs` | storage, statement view, typed structs and their rows | Z12 |
 | `E/src/zether/ZetherTaxLib.sol`, the kinds' cores and modules, `E/script/modules/entries.json` with what `gen_faces.py` generates, `E/test/zether/ZetherTax.t.sol`, `ZetherTaxLib.t.sol`, `ZetherTaxInvariants.t.sol`, `ZetherTaxGas.t.sol` (all *new*), `E/test/v2/LinkClosure.t.sol`, `E/test/helpers/Catalogue.sol`, `E/size-baseline/`, `E/test/zether/ZetherProverCross.t.sol` | the entry, its checks, effects, readers and pins | Z13 to Z16 |
 | `UR/src/wallet/entries/zether.rs`, `UR/src/facade/zether_tax.rs` *new*, `UR/src/tax/` (the PQZ plan's, read), `UR/src/wallet/{kem,sign,uasig}.rs`, `UR/tests/ztax_*.rs` *new*, `UR/tests/no_oracle.rs` | the builder, the readers, the checked `pay-request` call | Z17 to Z19 |
-| `SDK/src/confidential/ztax*.rs` *new*, `SDK/src/op/{state,prepared,quote,submit}.rs`, `SDK/src/{error,surface,binding_list}.rs`, `SDK/tests/confidential_ztax*.rs` *new*, `SDK/gas/` | the build read on Zether, the payment, the fit | Z20 to Z22 |
+| `SDK/src/confidential/ztax*.rs` *new*, `SDK/src/op/{state,prepared,quote,submit}.rs`, `SDK/src/{error,surface,binding_list}.rs`, `SDK/bindings/*/generated/` (regenerated with a new `SdkError` name), `SDK/tests/confidential_ztax*.rs` *new*, `SDK/gas/` | the build read on Zether, the payment, the fit | Z20 to Z22 |
 | `scaas-node/src/{typed,guard,submit,config}.rs`, `tests/e2e.rs`, `docs/node/{job-api,ops}.md` | the row's job, its fee decision, fit and refusals | Z23 |
-| `E/script/DeployBase.sol`, `E/script/zether/`, `smartcontracts/scripts/deploy.sh`, `SDK/gas/inputs.json`, `E/test/vectors/sdk_gas/ZetherToken.json` | releases, catalogue, gas rows | Z24, P18 |
+| `E/script/DeployBase.sol`, `E/script/zether/`, `smartcontracts/scripts/deploy.sh` | the deploy of a taxed release (the verifiers, the second store, six or seven dependencies) | Z16, P9 |
+| `SDK/gas/inputs.json`, `E/test/vectors/sdk_gas/ZetherToken.json` | the catalogue rows, gas rows | Z24, P18 |
 | `PL/src/tax_sigma.rs` *new*, `tax_range.rs` *new*, `tax_ctx.rs` *new*, `PL/Cargo.toml`, `PL/tests/tax_link.rs`, `tax_range.rs`, `tax_memo.rs` (all *new*), `PL/src/bin/zether-pool-vectors.rs`, `V/zether-pool/tax_proofs.json`, `tax_negative.json`, `tax_pool_transcript.json` (all *new*) | L0 of Part 2 | P1 to P4 |
 | `E/src/zether/pool/ZetherPoolTaxVerifier.sol` *new*, `ZetherPoolTaxLib.sol` *new*, `ZetherPoolStore.sol` (appended), `ZetherPoolTypes.sol`, `IZetherPool.sol`, the kinds' pool module, `E/test/zether/pool/PoolWithdrawTax.t.sol`, `PoolWithdrawTaxGas.t.sol`, `ZetherPoolTaxVerifier.t.sol`, `ZetherPoolTaxMsm.t.sol` (all *new*), `PoolViews.t.sol`, `PoolInvariant.t.sol` | L1 and L2 of Part 2 | P5 to P9 |
 | `UR/src/wallet/pool/pay_tax.rs` *new*, `wallet/pool/recover.rs`, `view.rs`, `UR/src/facade/zether_pool/`, `ZP/src/tax_state.rs`, `UR/tests/zpool_tax_*.rs` *new* | the pool builder and the kind-4 readers | P10, P11 |
@@ -264,8 +289,12 @@ A path marked *new* is created by the task named.
 
 ## Controller calls (the owner may override each)
 
-1. **ZTX-0014's open choice.** A statement with no 128-bit proof is folded over the first 64 generators only and
-   does not read the second store; a statement with one is folded over all 128. Both paths are in the differential
+1. **ZTX-0014's open choice** (confirmed in review: the spec leaves it to the plan, and the upper generators are
+   constants of the stores, not untrusted points, with scalar 0 in such a statement, so the sum is the same and
+   CTR-ZTH-0053's rule on untrusted points is untouched). A statement with no 128-bit proof is folded over the
+   first 64 generators only and does not read the second store; a statement with one is folded over all 128. The
+   path is a function of the decoded block words (the range list), never of the proof's length. Both paths are in the
+   differential
    test, and every gas row names its path. Reason: 128 unused MSM slots and a cold 16 KB code read on the modes that
    need neither (T3, T1 exact, fee (c)), where the regular-gas cap is the binding limit (part 1's §8).
 2. **`zether-prover` gains the feature `test-hooks`**, as `zether-pool` has: the hook provers, the consistent
@@ -277,16 +306,19 @@ A path marked *new* is created by the task named.
 4. **Where the build read's serving rule is enforced:** the PQZ plan's controller call 4, unchanged. The SDK makes
    the read over `clients/scaas-rpc`; `ua-rs` takes it as a value with how it was served and checks the bytes. The
    tests the specs head "`ua-rs`" that need a lying or a recording node are written in the SDK's test tree under
-   the specs' names. The PQZ spec was corrected to say so (`3d33de1c3`); part 1's §6.4 still has the old sentence
-   (Question 2).
+   the specs' names. Both specs say so now.
 5. **`ZetherStorage` is appended in `ZetherLib.sol`, and `ZetherLib`'s runtime and init bytecode must not move.**
    The struct lives in the library's file; Task Z12 appends the two mappings after `entryAuditorEpoch` and requires
-   the built library byte-identical before and after (Question 1).
+   the built library byte-identical before and after (part 1's §5 says so now).
 6. **The Zether hook of "a valid tax account"** is the kinds' own, in the cores of kinds 10 and 11, called by the
    configuration library through the hook the PQZ plan's controller call 2 defines.
 7. **`zether-pool` calls `zether-prover`'s Bulletproofs through bytes.** The pool crate takes `zether-prover` as a
    dependency with default features off; the transcript state, the commitments, the values and the blindings cross
-   as bytes and no arkworks type of either major is in the other's interface (Question 5).
+   as bytes and no arkworks type of either major is in the other's interface. Confirmed in review: both crates
+   use the one transcript of zether.md §5, whose state is 32 bytes (`clients/zether-prover/src/transcript.rs:33`,
+   `clients/zether-prover/pool/src/sigma.rs:14-17`), and the two arkworks majors already link in one build
+   (`clients/ua-rs/Cargo.toml:103-108`). The pool crate's reference verifier needs the range proofs' check, so the
+   composition cannot sit in `ua-rs` alone. The pool route's envelope is Task Z5's, through the same dependency.
 8. **The invoice before the QR crate:** the PQZ plan's controller call 5; `scaas-qr` stays PLANNED for the QR
    round (controller, 2026-12-22). Task Z19 builds the Zether key's checked signing call over the request's named
    fields and the QR spec's pinned type string, because the QR spec gives that call to the Zether round; the wire
@@ -317,9 +349,7 @@ A path marked *new* is created by the task named.
   `scaas-node`, `smartcontracts/evm/test`), each marked "pins a count" or "reads rows".
 - [ ] **Step 3:** the sizes of today's release build beside their lines (R-size): the faces and modules of kinds 10
   and 11, `ZetherLib`, `ZetherPoolLib`, `ZetherPoolSpendLib`, `OpenFactory`.
-- [ ] **Step 4:** each Question for the spec and each Owner question below, with its answer or "open". A task whose
-  question is open is not started; the others are.
-- [ ] **Step 5: Commit** `zether-tax T0: the entry record`.
+- [ ] **Step 4: Commit** `zether-tax T0: the entry record`.
 
 # Part 1 — from the confidential balance (ZTX)
 
@@ -443,8 +473,10 @@ fixtures (one per check, each with its accepting mutant verifier as the positive
 
 ### Task Z5: Around the proof: `seedPay`, the salt context, the envelope, the entry reader, the commands
 
-**Depends on** the PQZ plan's "The payment envelope and the group's sealed reference" (the envelope with the family
-as an input, `envelope.json`). **Closes** ZTX-0004 (the prover's side), part 1's §6.1 (the rest), ZTX-0023 (the
+**Depends on** the PQZ plan's "The payment envelope and the group's sealed reference" for the vector file alone
+(`smartcontracts/vectors/tax/envelope.json`, rows of family 1; not the crate's own `vectors/envelope.json`, which is
+the relay envelope). The Rust seal is this task's. **Closes** ZTX-0004 (the prover's side), part 1's §6.1 (the rest),
+ZTX-0023 (the
 production reader).
 
 **Required properties.**
@@ -453,7 +485,9 @@ production reader).
   except `envHash`, `taxClass` and, per envelope, the role, the recipient, `be8(kemVersion)`, `keccak256(kemPk)`
   and `keccak256(salt_meta ‖ payNo)`; the builder hands it its own fields.
 - The envelope is PTX-0011's with family 1, both roles, 1,680 B; no Zether key touches it; opening accepts `payNo`
-  only when it gives `payId`, and every failure is one answer.
+  only when it gives `payId`, and every failure is one answer. The crate has HKDF and AES-GCM and no ML-KEM
+  (`ZP/Cargo.toml`): the task adds `ml-kem` at the version `ua-rs` and `pqz-ffi` hold, encapsulating from the
+  derived coins with no random source, as `pqz-core/ffi/src/opening.rs` does; no build takes a caller's coins.
 - The entry reader, from the views' answers alone (`taxedCreditAt`, `taxedEntry`, `transferEntry`,
   `transferMemo`, `payEnvelope`), names the buyer, rebuilds `entryRef` from `fromUA` and `sendCounter`, and returns
   a receiver's leg; the tax account's result has no field for `N` or a rate. It lives in a new file (controller
@@ -569,8 +603,9 @@ contract rows), ZTX-0002 (set time), CTR-GOV-0035's and CTR-AS-0032's Changes fo
 **Required properties.**
 - Kinds 10 and 11 add bits 33 and 34 in their own `_validBits()` and `_roleBits()` and bit 34 in their own
   `_contractOnlyBits()`; `GovernanceBits.REGULATED_ROLES` and the masks of kinds 8 and 9 keep their built values.
-- The two kinds link the PQZ plan's configuration library and declare the same setters, views and events through
-  forwarders, in the same slots of `scaas.regulated`; `maxShielded` reads `maxDecryptableShielded`;
+- The two kinds link the PQZ plan's configuration library (it enters their link list, `_zetherLibs` under
+  `withRegulatedLib`, and the test helper's and `LinkClosure.t.sol`'s) and declare the same setters, views and
+  events through forwarders, in the same slots of `scaas.regulated`; `maxShielded` reads `maxDecryptableShielded`;
   `ConfidentialConfig`, `init` and the create rows of kinds 10 and 11 are the built ones. The router ops are the
   PQZ plan's, unchanged: this task adds only the rows of kinds 10 and 11 in `selector_audit/`.
 - `governance_bits.json`: the rows of bits 33 and 34 gain kinds 10 and 11 (and the sentence of bit 23 on those
@@ -587,6 +622,9 @@ contract rows), ZTX-0002 (set time), CTR-GOV-0035's and CTR-AS-0032's Changes fo
   `toUA(auditorKey)`; for a seller's entry, not that seller; eligible and not frozen as `setTaxRecipient` checks;
   else `TaxAccountInvalid(ua)`. Nothing is re-validated after set time.
 - Kinds 2 and 3 answer `FeatureInvalidForKind` for bits 33 and 34.
+- The PQZ round's `PqzTaxConfig.t.sol` `test_masks_unchanged_otherKinds` pins the built masks of kinds 10 and 11
+  and `NoSuchRole(34)` there: those two rows move here, old → new, and its rows of kinds 8 and 9 and of the
+  unregulated kinds do not.
 
 **Tests** (`E/test/as/confidential/ZetherTaxConfig.t.sol`, one suite per kind): the PQZ spec's test list of
 PTX-0005 to PTX-0009 and PTX-0014 under the same names (the PQZ plan's `test_noticeZero_inForceAtOnce` among them),
@@ -603,7 +641,9 @@ PTX-0005 to PTX-0009 and PTX-0014 under the same names (the PQZ plan's `test_not
   `ConfidentialConfig`; a SIGNING UA accepted as a tax account; the auditor key's UA accepted; the seller accepted
   as its own account; bit 34 left out of the contract-only mask.
 - [ ] **Commit** `zether-tax Z10: the confidential tax configuration on kinds 10 and 11`. Pins: the runtime sizes
-  of the two faces and the module that gains the forwarders, old → new; `governance_bits_rows` 35 → 35 (the kinds
+  of the two faces and the module that gains the forwarders, old → new; the two rows of
+  `test_masks_unchanged_otherKinds`; `LinkClosure`'s
+  release pins of kinds 10 and 11; `governance_bits_rows` 35 → 35 (the kinds
   of two rows move, the count does not); each wrapper's bit table, old → new kinds.
 
 ### Task Z11: Release dependencies: the cap 5 → 7 and the two verifier positions (serves Part 2)
@@ -790,10 +830,19 @@ dearest form lands under a block limit that holds it); the cross test.
   R-cross.
 - [ ] **Step 2:** write `runs/2026-12-22-zether-tax-gas-summary.txt`: each measured figure beside §8's estimate. A
   form over the cap of `2^24` is a line for the owner, never a refusal in the token.
+- [ ] **Step 3 (the deploy):** from Task Z11 on a release of kinds 10 and 11 has six or seven dependencies and no
+  other length, so the built deploy cannot create one, and Tasks Z21 and Z23 deploy on anvil. The deploy scripts
+  (`E/script/DeployBase.sol`, `E/script/zether/`, `smartcontracts/scripts/deploy.sh`) deploy the tax verifier with
+  its inner-product instance and the second store, and publish kinds 10 and 11 with position 5 (position 4
+  `address(0)` without the pool); the second store's bytes are compared with the prover's `blob_ext()`. Then the
+  node's e2e deploy on anvil (`cd scaas-node && ../scripts/capped cargo test --test e2e -- --ignored`, the deploy
+  cases) and `smartcontracts/scripts/deploy.sh evm` on anvil as CI runs it. Never beside the PQZ round's edit of
+  `DeployBase.sol`.
 - [ ] **ZC's end:** every forge directory at the default set through R-forge, R-size, R-node-eq, R-fmt; the
   byte-identity of the units "Global Constraints" lists (the built build before and after, compared). Record
   `runs/2026-12-22-zether-tax-ZC-summary.txt`.
-- [ ] **Commit** `zether-tax Z16: gas pins per taxed form; ZC's end`. Pins: every new gas pin `— → new`; the built
+- [ ] **Commit** `zether-tax Z16: gas pins per taxed form; the deploy of a taxed release; ZC's end`. Pins: every new
+  gas pin `— → new`; the built
   Zether gas pins unchanged (asserted).
 
 ## Group ZD — L3: `ua-rs` (after L4 and the PQZ plan's `ua-rs` tasks are in `dev`)
@@ -866,11 +915,14 @@ of `ztax_envelope_reorg_replaced_key` (the restored wallet that reads `B`; the p
 CLI-QR-0002's Change; ZTX-0003 (the signing option and its integrator note).
 
 **Required properties.** A checked call signs a `pay-request` with a Zether key (`zether-bls12381`, `0x0141`) under
-the existing off-chain purpose `scaas.ua.purpose.pay-request.v1`: it takes the request's named fields and their
+the purpose the QR spec names, `scaas.ua.purpose.pay-request.v1` (no code declares it today: this task declares it
+where no generic route signs it or is told it): it takes the request's named fields and their
 `Expect`, rebuilds the digest from the QR spec's pinned type string, shows what it signs and only then signs with
 the account's Schnorr; a request that differs from its `Expect`, or whose `to` is not the key's UA, is refused and
-the key signs nothing. The call is under no generic single-key signer and takes no digest from its caller. The
-verifier is the built one: a wrong signature is `QrSignatureInvalid`. The digest's known answer is reproduced by a
+the key signs nothing. The call is under no generic single-key signer and takes no digest from its caller.
+Nothing of the `pay-request` is built today: the check is `ua-rs`'s built Schnorr verification of that kind (its
+`verify` module) over the rebuilt digest, and its failure is the result the PQZ plan's invoice rules name
+`QrSignatureInvalid`. The digest's known answer is reproduced by a
 literal EIP-712 encoder in the test; the rows of `pay_request.json` and the wire cases wait for the QR round
 (controller call 8).
 
@@ -889,6 +941,9 @@ The wrappers `ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart` and
 1's §6.4): each gains the entry with its own round and reads the same vector rows. Task Z25 records the line.
 
 ## Group ZE — L4: the SDK, and the node
+
+A task of this group or of Group PE that adds an `SdkError` name regenerates `SDK/bindings/*/generated/` in its
+commit, for each language of `SDK/bindings/langs`.
 
 ### Task Z20: The build read on Zether, the kept record, the one refresh rule
 
@@ -1016,25 +1071,23 @@ anvil with real proofs (`tests/e2e.rs`, `--ignored`).
 
 ## Group ZF — operations, docs, Part 1's end
 
-### Task Z24: Releases, the catalogue, the deploy on a local chain, the gas rows
+### Task Z24: The catalogue, a local chain that enforces the cap, the gas rows
 
 **Closes** part 1's §6.8.
 
 **Required properties.** Kinds 10 and 11 enter the factory's catalogue as new releases whose env names the tax
 verifier at position 5 (position 4 `address(0)` without the pool, Task Z11); the inner-product instance and the
 second store are fixed inside the verifier; the catalogue rows state the taxed entry and `proofSystemIdTax`.
-Nothing deployed is upgraded. After the deploy the second store's bytes are compared with the prover's
-`blob_ext()`. Every contract deployed, the data contract's creator included, is verified on the chain's explorer
+Nothing deployed is upgraded. The deploy itself is Task Z16's. Every contract deployed, the data contract's creator
+included, is verified on the chain's explorer
 after a deploy (the owner's step on a remote chain). The SDK's gas rows per chain profile (`SDK/gas/inputs.json`
 into `SDK/gas/reference/`, `E/test/vectors/sdk_gas/ZetherToken.json`) are written from Task Z16's measured pins
 and the local run, regular and state apart, with the occupancy rows ZTX-0030 reads.
 
-- [ ] **Step 1:** the deploy change; the node's e2e deploy on anvil before any merge (`scaas-node` `--test e2e
-  -- --ignored`) and `smartcontracts/scripts/deploy.sh evm` on anvil as CI runs it.
-- [ ] **Step 2:** a taxed payment of each fee mode lands through the SDK and through the node on a local chain that
-  enforces the per-transaction cap (anvil with the cap set); the gas rows; `LinkClosure.t.sol` and the closure
-  lists. R-forge, R-size, R-sdk (the gas tests).
-- [ ] **Step 3: Commit** `zether-tax Z24: releases, catalogue and gas rows of the taxed Zether payment`. Record
+- [ ] **Step 1:** the catalogue rows; a taxed payment of each fee mode lands through the SDK and through the node
+  on a local chain that enforces the per-transaction cap (anvil with the cap set).
+- [ ] **Step 2:** the gas rows. R-forge, R-size, R-sdk (the gas tests).
+- [ ] **Step 3: Commit** `zether-tax Z24: catalogue and gas rows of the taxed Zether payment`. Record
   `runs/2026-12-22-zether-tax-local-chain.txt`. Pins: the `sdk_gas` rows `— → new`.
 
 ### Task Z25: Docs, the measuring list, the review, Part 1's end
@@ -1134,7 +1187,8 @@ ZPX-0003 (the prover's side), ZPX-0009.
   byte for each of the eight circuits (ids 8 to 15); `gates.json` does not move.
 - `recordHash`, `seedPay` (from `ask`, under `"SCAAS-ZETHER-POOL-PAYENV-V1"`, with both KEM versions) and
   `splitMemo` (from `nsec`, under `"SCAAS-ZETHER-POOL-TAXMEMO-V1"`, 24 B) are ZPX-0009's; a memo is accepted only
-  when its three values sum to the `w` that `wMemo` unmasks, and is shown as the payer's statement.
+  when its three values sum to the `w` that `wMemo` unmasks, and is shown as the payer's statement. The envelope
+  itself is Task Z5's seal, called by bytes (controller call 7); this crate holds no second one.
 - Recovery takes the read set of ZPX-0009 as values (the spend page, the leaf pages, the taxed page, the
   recipient's KEM key at the recorded version) and nothing chosen by a match; a missing leaf word makes the line
   wait; when the envelope does not open, the reference is unavailable and no `payNo` is returned.
@@ -1289,6 +1343,9 @@ with its figure and is not removed. The entry has no gas, block or width conditi
 - [ ] **Step 1:** R-forge with the built gas tests' settings; `runs/2026-12-22-zether-pool-tax-gas-summary.txt`
   sets each figure beside §7's estimate. If a form is over the cap, the three levers of §7's item 6 go to the
   owner with numbers; none is taken here.
+- [ ] **Step 2 (the deploy):** as Task Z16's Step 3, for a release with the pool: the pool's taxed verifier at
+  position 6, seven dependencies, the pool's keys and digests the deployed ones; the node's e2e deploy on anvil,
+  before Tasks P13 and P15 deploy.
 - [ ] **PC's end:** every forge directory at the default set, R-size, R-node-eq; the byte-identity of the pool's
   built units and keys ("Global Constraints"). Record `runs/2026-12-22-zether-pool-tax-PC-summary.txt`.
 - [ ] **Commit** `zether-pool-tax P9: gas pins per taxed pool form; PC's end`.
@@ -1429,9 +1486,18 @@ the job's token by NODE-JOB-0037's order; a malformed or zero value is `RELAY_FE
 - [ ] **Red / Green:** R-node, R-node-eq.
 - [ ] **Mutants** (`ZTAX_TASK=P15`): the token's value read past a function's override; the depth bound raised;
   the row accepted on the mesh.
+- [ ] **PE's end:** as ZE's. Record `runs/2026-12-22-zether-pool-tax-PE-summary.txt`.
 - [ ] **Commit** `zether-pool-tax P15: the taxed pool entry's row in the node`.
 
-### Task P16: Admission and the announce (after the node's pool round)
+## Group PF — the node's door (PLANNED: after the node's pool round)
+
+Not part of Part 2's merge. The node's admission, announce and door A for unsigned pool entries are not built
+(`scaas-node/src/gateway.rs:391` answers `POOL_INTAKE_NOT_BUILT`; `POOL_FEE_BELOW_QUOTE`, `POOL_INPUT_STALE` and
+`POOL_REPROVE` occur nowhere in `scaas-node/src`). Until this group is built a taxed pool payment is sent directly
+or by a lane key (Task P15) and the SDK's relayer default answers the gateway's refusal by its name; Task P18
+records the PLANNED line.
+
+### Task P16: Admission and the announce
 
 **Closes** ZPX-0015 ("Admission", "the announce"), P4, P8, P9, P11.
 
@@ -1454,7 +1520,7 @@ its control.
   division; every job taken at a zero rate; the announce read from another source than the admission's.
 - [ ] **Commit** `zether-pool-tax P16: one admission rule over both fee parts, and its announce`.
 
-### Task P17: The door, the bounds, the settlement, the fit, the e2e; PE's end (after the node's pool round)
+### Task P17: The door, the bounds, the settlement, the fit, the e2e; PF's end
 
 **Closes** ZPX-0015 ("Gateway and identity", "Bounds and refusals", the operators' note), ZPX-0014 (the node), P10.
 
@@ -1472,26 +1538,29 @@ equal in every public word get the same decision. `TX_EXCEEDS_CHAIN_LIMIT` from 
 - [ ] **Red / Green:** R-node; the e2e with `--ignored` through `scripts/capped`.
 - [ ] **Mutants** (`ZTAX_TASK=P17`): a door that reads the public `fee`; the job ended on the first simulated
   mismatch; `dead` on a written nullifier; the consumption read before the own receipt.
-- [ ] **PE's end:** as ZE's. Record `runs/2026-12-22-zether-pool-tax-PE-summary.txt`.
+- [ ] **PF's end:** the node's suite alone on the machine, Clippy, R-fmt; the review of the two tasks; the full CI
+  run on the branch after the owner's push word. Record `runs/2026-12-22-zether-pool-tax-PF-summary.txt`.
 - [ ] **Commit** `zether-pool-tax P17: the taxed pool entry at the node's door`.
 
-### Task P18: Releases, gas rows, docs, the review, Part 2's end
+### Task P18: The catalogue, gas rows, docs, the review, Part 2's end
 
-- [ ] **Step 1 (operations):** new releases of kinds 10 and 11 with the pool, seven dependencies, the catalogue row
-  naming the entry; the pool's keys and digests are the deployed ones; the deploy change runs the node's e2e
-  deploy on anvil; the `sdk_gas` rows per form, regular and state apart, from Task P9's pins and a local run on a
+Runs after Task P15; it does not wait for Group PF.
+
+- [ ] **Step 1 (operations):** the catalogue row naming the entry (the deploy is Task P9's); the `sdk_gas` rows per
+  form, regular and state apart, from Task P9's pins and a local run on a
   chain that enforces the cap. R-forge, R-size, R-sdk.
 - [ ] **Step 2 (docs):** CTR-ZTH-0055 and the Changes of part 2's §9 in the component docs, tagged BUILT and
   **UNAUDITED**; the Changes of ZAP-0063, ZAP-0066 and ZAP-0084 in the pool's contract spec; ZAP-0057, ZAP-0089,
   ZAP-0090, NODE-GW-0003, NODE-JOB-0030, ZAP-0077 and ZAP-0078 amended in their own specs for the rows this round
-  took; the PLANNED lines of the wrappers and of L5 to L7. R-docs and the checks of Task Z25's step 1.
+  took; the PLANNED lines of the wrappers, of L5 to L7 and of Group PF (the node's door). R-docs and the checks of
+  Task Z25's step 1.
 - [ ] **Step 3 (the measuring list, no run):** `runs/2026-12-22-zether-pool-tax-measure-list.txt` with the items
   of part 2's §7 that Task P9 does not give; the owner's word before any timing run.
 - [ ] **Step 4:** the review as Task Z25's step 3, with the pool's areas (the link and the sum binding; the memo's
   mask; the request trace of a recovery; the anonymity set's warning); the whole mutant list on the final tree;
   the full CI run on the branch after the owner's push word (`gh workflow run ci.yml --ref zether-pool-tax -f
   full=ci-full`). No merge by an agent.
-- [ ] **Commit** `zether-pool-tax P18: releases, gas rows and docs of the taxed pool payment`.
+- [ ] **Commit** `zether-pool-tax P18: catalogue, gas rows and docs of the taxed pool payment`.
 
 ## What can run in parallel, and what can start early
 
@@ -1502,67 +1571,36 @@ equal in every public word get the same decision. `TX_EXCEEDS_CHAIN_LIMIT` from 
   in); Z23, which touches no file L4 changed and needs the PQZ plan's "The fee decision"; P1 to P9 and P15 once
   Part 1's Z1, Z2, Z7, Z10 and Z11 are in.
 - **After L4 and the PQZ plan's `ua-rs` and SDK parts:** ZD, then ZE. **After L4 is finished:** P10 to P14.
-  **After the node's pool round:** P16, P17.
+  **After the node's pool round:** Group PF (P16, P17), after Part 2 merged.
 - **Side by side:** Z10 beside ZA and ZB; Z11 beside Z9; Z17 beside Z19; Z22 beside Z21 once Z20 is in; P1 beside
   Part 1's ZC.
-- **Never in parallel:** two tasks that edit `E/script/modules/entries.json` or `typed_ops.json`'s generator, here
-  or in the PQZ round; two heavy runs in one work tree (one fixed `capped` slot per tree).
+- **Never in parallel:** two tasks that edit `E/script/modules/entries.json`, `E/script/DeployBase.sol` or
+  `typed_ops.json`'s generator, here or in the PQZ round; two heavy runs in one work tree (one fixed `capped` slot per
+  tree).
 
-## Questions for the spec
+## Questions for the spec, answered (2026-12-22)
 
-Each is a place where a spec and the code differ or a spec does not say; none is decided here beyond the
-controller call named. `P1` is `docs/superpowers/specs/2026-12-22-zether-taxed-payment.md`, `P2` is
-`docs/superpowers/specs/2026-12-22-zether-pool-taxed-payment.md`, both at `490b39e5e`.
+None is open. `P1` is part 1's spec, `P2` part 2's; a spec change is the specs' own commit, with no rule changed.
 
-1. **"`ZetherLib` is not edited" and "appended to `ZetherStorage`"** (`P1:944`, `P1:985` against `P1:1064`). The
-   struct is declared in the library's file (`smartcontracts/evm/src/zether/ZetherLib.sol:66`, its last field at
-   `:101`). Is the rule "the library's bytecode does not move", with the source file appended? (Controller call
-   5; Task Z12.)
-2. **`ua-rs` "reads … through a list of nodes"** (`P1:1163-1167`; the tests of `P1:380-436` are headed "`ua-rs`").
-   `clients/ua-rs/Cargo.toml` names no RPC crate; the agreed reads are `clients/scaas-rpc/src/evm.rs:1046` and
-   `:1065`. The PQZ plan's same question was answered (the SDK reads, `ua-rs` checks the value) and the PQZ spec
-   corrected; part 1's sentence still stands. (Controller call 4; Tasks Z17, Z20.)
-3. **"The test hook" of `zether-prover`** (`P1:520`, `P1:711-713`, `P1:777`). The crate has no test-only feature
-   (`clients/zether-prover/Cargo.toml:20-26`: `bn254`, `hazmat`). (Controller call 2; Tasks Z1, Z4.)
-4. **`zether-cross`** (`P1:465`, `P1:1303`). No crate, job or file has that name; the cross check of the Rust
-   prover against the tokens is `smartcontracts/evm/test/zether/ZetherProverCross.t.sol` through `zether-cli`.
-   Read so. (Task Z16.)
-5. **Which crate makes the pool route's range proofs** (`P2:705-706`: "through `zether-prover`'s Bulletproofs (the
-   two crates exchange bytes only, as today)"; the tests of `P2:267-269` are headed "`zether-pool`"). The pool
-   crate does not depend on `zether-prover` (`clients/zether-prover/pool/Cargo.toml`); the two meet in `ua-rs`
-   (`clients/ua-rs/Cargo.toml:103-108`). A dependency of the pool crate, or the composition in `ua-rs` with the
-   tests moved there? (Controller call 7; Task P2.)
-6. **"Beside `hidden.rs`"** (`P2:713`). `clients/ua-rs/src/wallet/pool/hidden.rs:295` is the hidden deposit; the
-   hidden withdraw is the `Hidden` payout of `clients/ua-rs/src/wallet/pool/withdraw.rs:122`. (Task P10 puts the
-   taxed withdraw beside `withdraw.rs`.)
-7. **Where the new Zether vectors live** (`P1:1302-1307`: `smartcontracts/vectors/zether/`,
-   `generators_ext_<curve>.json`). The built proof vectors are `clients/zether-prover/vectors/*.json` and the built
-   generators `smartcontracts/evm/test/vectors/zether/generators_bls12381.json`; BLS12-381 is the only curve
-   outside the legacy feature. The plan follows the spec's directory with `bls12381` alone. (Tasks Z1, Z6.)
-8. **The node and `governance_bits.json`** (`P1:1270-1271`: the create row's masks "read from
-   `governance_bits.json`"). The node reads no such file (`scaas-node/src/typed.rs:193`: plain `uint256` words).
-   Answered for the PQZ spec (the token checks the create masks; the file's readers are `clientkeys`, every
-   `ua-*`, the SDK and forge); part 1's sentence still stands. Nothing is built in the node; Task Z10 moves the
-   readers.
-9. **File names of the gas rows** (`P1:1323`: "`reference.json` and `sdk_gas` rows"). The files are
-   `clients/scaas-sdk/gas/reference/*.json` (from `gas/inputs.json`) and
-   `smartcontracts/evm/test/vectors/sdk_gas/ZetherToken.json`; the PQZ spec was corrected, part 1 not yet. Also
-   `P1:1300` and `P1:1308` name the node as a reader of `rule.json`'s public-floor column and of `create3_kat.json`:
-   no node file reads `create3_kat.json` today. (Tasks Z11, Z24, P18.)
-10. **Which of ZPX-0015's tests can run before the node's pool round** (`P2:869-871` names only the gateway).
-    `POOL_FEE_BELOW_QUOTE`, `POOL_INPUT_STALE` and `POOL_REPROVE` occur nowhere in `scaas-node/src`, so the
-    admission, the announce and the settlement wait too. (Tasks P16, P17.)
-11. **The invoice's vectors and the Zether key's signature** (`P1:203-208`; the QR spec's
-    `docs/superpowers/specs/2026-11-28-qr-payloads.md:377-385`). No `scaas-qr` crate and no `pay_request.json`
-    exist, and `scaas-qr` stays PLANNED for the QR round (controller, 2026-12-22). Is the signing call over named
-    fields, without wire rows, what "the Zether round adds one" means? (Controller call 8; Task Z19.)
+| # | Question | Answer | Where |
+|---|---|---|---|
+| 1 | "`ZetherLib` is not edited" against "appended to `ZetherStorage`", which is declared in `ZetherLib.sol:66` | The rule is the bytecode: the file gains the two mappings, the library's runtime and init bytes do not move. `P1` corrected | controller call 5; Task Z12 |
+| 2 | `ua-rs` "reads … through a list of nodes" | `ua-rs` has no network code; the SDK reads, `ua-rs` checks the value. `P1` corrected | controller call 4; Tasks Z17, Z20 |
+| 3 | "The test hook" of `zether-prover` | The crate gains the feature `test-hooks`, as `zether-pool` has (`clients/zether-prover/Cargo.toml:20-26` has `bn254` and `hazmat` only); no spec change | controller call 2; Tasks Z1, Z4 |
+| 4 | `zether-cross` | No crate or job has that name: it is `ZetherProverCross.t.sol` through `zether-cli` (`.github/workflows/ci.yml:1505`). `P1` corrected | Task Z16 |
+| 5 | Which crate makes the pool route's range proofs | The pool crate takes `zether-prover` as a bytes-only dependency; confirmed in review; `P2`'s sentence stands | controller call 7; Task P2 |
+| 6 | "Beside `hidden.rs`" | `hidden.rs` is the hidden deposit; the hidden withdraw is in `withdraw.rs`. `P2` corrected | Task P10 |
+| 7 | Where the new Zether vectors live | `smartcontracts/vectors/zether/`, as the spec says (the directory exists, with `state.json`); `<curve>` is `bls12381`, the only curve outside the legacy feature; no spec change | Tasks Z1, Z6 |
+| 8 | The node and `governance_bits.json` | The node reads no such file; the token checks the create masks; the readers are `clientkeys`, every `ua-*`, the SDK and forge. `P1` corrected | Task Z10 |
+| 9 | File names of the gas rows; the node as a reader of `create3_kat.json` | `clients/scaas-sdk/gas/reference/` and `test/vectors/sdk_gas/`; `create3_kat.json` is read by `clientkeys`, `ua-rs`, the SDK, `zether-read-balance` and forge, by no node file. `P1` corrected. The node's reading of `rule.json`'s public-floor column is its tests', as in the PQZ plan | Tasks Z11, Z24, P18 |
+| 10 | Which of ZPX-0015's tests run before the node's pool round | The row and the fee file's key (Task P15). Admission, the announce, the door and the settlement wait, PLANNED (controller, 2026-12-22) | Group PF |
+| 11 | The invoice's vectors and the Zether key's signature | The QR spec gives the checked signing call to the Zether round: it is built over the request's named fields, with no wire rows; the rows of `pay_request.json` and the wire cases wait for the QR round (controller, 2026-12-22) | controller call 8; Task Z19 |
 
 ## Owner questions
 
-1. **The node's pool round.** Part 2's admission, announce and door (Tasks P16, P17) wait for it. Is that order
-   right, or is its admission pulled forward so that Part 2 closes in one round?
-2. **Pushes and runs.** Each part's full CI run (Tasks Z25, P18) needs the owner's push word, and the measuring
-   lists the owner's word and a quiet machine.
+None is open. The owner's word is needed for each part's push and full CI run (Tasks Z25, P18, P17) and for the
+measuring runs, on a quiet machine. Asked when they arise: a contract split, if a size line is crossed; the levers
+of the specs' number sections, if a form is over the cap (Tasks Z16, P9).
 
 ## Coverage
 
@@ -1583,11 +1621,11 @@ controller call named. `P1` is `docs/superpowers/specs/2026-12-22-zether-taxed-p
 | ZTX-0015 | Z3, Z4, Z8, Z14 | ZPX-0011 | P7 |
 | ZTX-0016 | Z3, Z8, Z14, Z17 | ZPX-0012 | P6, P8, P11, P12 |
 | ZTX-0020 | Z12, Z13 | ZPX-0013 | P5, P6 |
-| ZTX-0021 | Z12, Z14, Z23 | ZPX-0014 | P9, P14, P17 |
-| ZTX-0022 | Z14, Z16 | ZPX-0015 | P15, P16, P17 |
+| ZTX-0021 | Z12, Z14, Z23 | ZPX-0014 | P9, P14; P17 (PLANNED) |
+| ZTX-0022 | Z14, Z16 | ZPX-0015 | P15; P16, P17 (PLANNED, Group PF) |
 | ZTX-0023 | Z5, Z12, Z15, Z18 | CTR-ZTH-0054 | all Z; docs Z25 |
 | ZTX-0024 | Z15 | CTR-ZTH-0055 | all P; docs P18 |
-| ZTX-0025 | Z7, Z8, Z11, Z13 | CTR-TOK-0029 (Change) | Z11, P5 |
+| ZTX-0025 | Z7, Z8, Z11, Z13, Z16 (the deploy) | CTR-TOK-0029 (Change) | Z11, P5 |
 | ZTX-0030 | Z3, Z16, Z22, Z23 | CTR-ZTH-0005, 0007, 0018, 0037 (Changes) | Z14, Z13, Z1, Z3; docs Z25 |
 | ZTX-0031 | Z23 | CTR-AS-0018, CTR-AS-0032, CTR-GOV-0035 (Changes) | Z10; docs Z25, P18 |
 | Part 1's §6.1, §6.2 | Z1 to Z9 | ZAP-0063, 0066, 0084 (Changes) | P6, P8; docs P18 |
@@ -1655,8 +1693,8 @@ the SDK landing tests (Z21, P13); the e2e on anvil with real proofs (Z23, P17); 
 ## Execution notes
 
 - A task that cannot state its red (the test passes before the change) stops: the test cannot fail.
-- A task that finds a spec and the code differ in a way the Questions do not list stops and adds the question with
-  `file:line`; it does not choose.
+- A task that finds a spec and the code differ in a way the answered Questions do not cover stops and reports it
+  with `file:line`; it does not choose.
 - A task that depends on a PQZ task finds it by its title in the PQZ plan at the commit Task 0 records; if the
   title is gone, the task stops and Task 0 is redone.
 - The estimates of the specs' number sections are not acceptance criteria. A figure far from its estimate is
