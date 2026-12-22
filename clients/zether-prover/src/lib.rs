@@ -32,6 +32,7 @@ pub mod nonce;
 pub mod pool;
 pub mod schnorr;
 pub mod state;
+pub mod tax;
 pub mod transcript;
 pub mod typed;
 pub mod vectors;

@@ -11,8 +11,6 @@ use serde_json::{json, Value};
 
 use crate::api::{hx, prove_burn_json, prove_transfer_json, prove_transfer_multi_json};
 use crate::bulletproofs::Gens;
-#[cfg(feature = "test-hooks")]
-use crate::curve::keccak256;
 #[cfg(feature = "bn254")]
 use crate::curve::Bn254;
 use crate::curve::{decode_scalar, encode_point, encode_scalar, zether_kind, Bls12381, Fr, ZCurve};
@@ -27,6 +25,14 @@ use crate::transcript::{hash_to_scalar, Op, Transcript};
 use crate::zether::{
     self, BurnProof, BurnStatement, MultiTransferStatement, TransferProof, TransferStatement,
 };
+#[cfg(feature = "test-hooks")]
+use crate::{
+    curve::{keccak256, ua_of},
+    elgamal::Ciphertext,
+    tax::{self, Block, TaxStatement, W64},
+};
+#[cfg(feature = "test-hooks")]
+use ark_ff::Zero;
 
 pub const MNEMONIC: &str = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon \
 abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art";
@@ -687,7 +693,11 @@ pub fn pool_entries(fixture: &Value, prove: bool) -> Result<Value, String> {
 /// `zether-cli tax-vectors <dir> [--check]`. Behind `test-hooks`: its negatives come from the provers that skip a check.
 #[cfg(feature = "test-hooks")]
 pub fn tax() -> Vec<(String, Value)> {
-    vec![("generators_ext_bls12381.json".into(), tax_generators())]
+    vec![
+        ("generators_ext_bls12381.json".into(), tax_generators()),
+        ("tax_ids.json".into(), tax_ids()),
+        ("tax_ranges.json".into(), tax_ranges()),
+    ]
 }
 
 /// ZTX-0013: the extension's points, its own hash, and where each slot of the 128-wide list is read from.
@@ -704,5 +714,222 @@ fn tax_generators() -> Value {
         "G": pts[..64],
         "H": pts[64..],
         "slotOrder": [run(0, "blob", 2), run(64, "blobExt", 0), run(128, "blob", 66), run(192, "blobExt", 64)],
+    })
+}
+
+#[cfg(feature = "test-hooks")]
+fn block_json(b: &Block) -> Value {
+    json!({
+        "payee": hx(&b.payee), "taxAccount": hx(&b.tax_account), "feePayee": hx(&b.fee_payee),
+        "taxRateLo": b.tax_rate_lo.to_string(), "taxFloor": b.tax_floor.to_string(),
+        "taxRateHi": b.tax_rate_hi.to_string(), "taxCap": b.tax_cap.to_string(), "minAmt": b.min_amt.to_string(),
+        "feeRateLo": b.fee_rate_lo.to_string(), "feeFloor": b.fee_floor.to_string(),
+        "payId": hx(&b.pay_id), "envHash": hx(&b.env_hash),
+    })
+}
+
+/// A statement for its layout alone (no proof): every point and every word another value, the party words the keys' UAs.
+#[cfg(feature = "test-hooks")]
+fn tax_layout(fee_leg: bool, auditor: bool) -> TaxStatement<Bls12381> {
+    use crate::zether::{Binding, Header, Leg};
+    let point = |i: u64| crate::curve::generator::<Bls12381>() * Fr::<Bls12381>::from(1_000 + i);
+    let copy = |i| if auditor { point(i) } else { Zero::zero() };
+    let word = |i: u8| keccak256(&[b"scaas.vectors.ztax.word".as_slice(), &[i]].concat());
+    let legs: Vec<_> = (0..2 + u64::from(fee_leg))
+        .map(|j| Leg {
+            y_t: point(10 + 4 * j),
+            c_out: point(11 + 4 * j),
+            c_aud: copy(12 + 4 * j),
+            d_aud: copy(13 + 4 * j),
+        })
+        .collect();
+    let ua = |j: usize| {
+        legs.get(j)
+            .map_or([0; 32], |l: &Leg<_>| ua_of::<Bls12381>(&l.y_t))
+    };
+    TaxStatement {
+        header: Header {
+            chain_id: CHAIN,
+            chain_uid: hex::decode(&CHAIN_UID[2..])
+                .expect("hex")
+                .try_into()
+                .expect("32"),
+            token: [0x5f; 20],
+            binding: if fee_leg {
+                Binding::Relayed(word(0))
+            } else {
+                Binding::Direct
+            },
+            send_counter: 7,
+            acc_seq: 11,
+            fee: 3,
+            beneficiary: word(1),
+            amount: 0,
+            recipient: [0; 32],
+            salt: word(2)[..16].try_into().expect("16"),
+            memo_hash: word(3),
+            valid_until_block: 1_000_000,
+        },
+        block: Block {
+            payee: ua(0),
+            tax_account: ua(1),
+            fee_payee: ua(2),
+            tax_rate_lo: 80_000,
+            tax_floor: 5,
+            tax_rate_hi: 100_000,
+            tax_cap: W64 - 1,
+            min_amt: 500,
+            fee_rate_lo: if fee_leg { 10_000 } else { 0 },
+            fee_floor: if fee_leg { 7 } else { 0 },
+            pay_id: word(4),
+            env_hash: word(5),
+        },
+        tax_class: 9,
+        y_f: point(1),
+        y_a: copy(2),
+        acc: Ciphertext {
+            c: point(3),
+            d: point(4),
+        },
+        d_out: point(5),
+        c_deb: point(6),
+        legs,
+    }
+}
+
+/// ZTX-0010 and ZTX-0011: the two constants with their preimages, and the statement's bytes per form `(F, A)`.
+#[cfg(feature = "test-hooks")]
+fn tax_ids() -> Value {
+    let row = |(f, a): (bool, bool)| {
+        let st = tax_layout(f, a);
+        let h = &st.header;
+        let binding = |b| match b {
+            zether::Binding::Relayed(b) => b,
+            _ => [0; 32],
+        };
+        let p = |p: &crate::curve::G<Bls12381>| hx(&encode_point::<Bls12381>(p));
+        json!({
+            "feeLeg": f, "auditorOn": a,
+            "header": {"chainId": h.chain_id.to_string(), "chainUid": hx(&h.chain_uid), "token": hx(&h.token), "relayed": f,
+                "envelopeBinding": hx(&binding(h.binding)), "sendCounter": h.send_counter.to_string(),
+                "accSeq": h.acc_seq.to_string(), "fee": h.fee.to_string(), "beneficiary": hx(&h.beneficiary),
+                "salt": hx(&h.salt), "memoHash": hx(&h.memo_hash), "validUntilBlock": h.valid_until_block.to_string()},
+            "words": block_json(&st.block), "taxClass": st.tax_class,
+            "yFrom": p(&st.y_f), "yAuditor": p(&st.y_a), "accC": p(&st.acc.c), "accD": p(&st.acc.d),
+            "dOut": p(&st.d_out), "cDeb": p(&st.c_deb),
+            "legs": st.legs.iter().map(|l| json!({"yTo": p(&l.y_t), "cOut": p(&l.c_out), "cAud": p(&l.c_aud), "dAud": p(&l.d_aud)})).collect::<Vec<_>>(),
+            "statement": hx(&st.encode()),
+        })
+    };
+    let rows = [(false, false), (false, true), (true, false), (true, true)].map(row);
+    json!({
+        "_comment": "ZTX-0010: proofSystemIdTax = keccak256(label ‖ \"/tax\"), opTag = keccak256(opTagLabel). statements (ZTX-0011): the statement's bytes per form, a layout only (its points satisfy no relation and it has no proof). Generated by zether-cli tax-vectors; do not edit. UNAUDITED.",
+        "curve": "bls12381",
+        "label": std::str::from_utf8(Bls12381::PROOF_SYSTEM_LABEL).expect("ascii"),
+        "proofSystemIdTax": hx(&tax::proof_system_id_tax::<Bls12381>()),
+        "opTagLabel": std::str::from_utf8(tax::OP_TAG_LABEL).expect("ascii"),
+        "opTag": hx(&tax::op_tag_tax()),
+        "statements": rows,
+    })
+}
+
+/// The settings of ZTX-0013: its mode table, then those outside it. `(id, [ρ_lo, T_lo, ρ_hi, T_hi], minAmt, fee words)`.
+#[cfg(feature = "test-hooks")]
+pub(crate) fn tax_settings() -> Vec<(&'static str, Block)> {
+    let max = W64 - 1;
+    let b = |t: [u128; 4], min_amt, fee: Option<[u128; 2]>| Block {
+        payee: [1; 32],
+        tax_account: [2; 32],
+        fee_payee: if fee.is_some() { [3; 32] } else { [0; 32] },
+        tax_rate_lo: t[0],
+        tax_floor: t[1],
+        tax_rate_hi: t[2],
+        tax_cap: t[3],
+        min_amt,
+        fee_rate_lo: fee.map_or(0, |f| f[0]),
+        fee_floor: fee.map_or(0, |f| f[1]),
+        ..Block::default()
+    };
+    let (t1, t2, open, t3) = (
+        [80_000, 0, 80_000, 0],
+        [80_000, 0, 100_000, 0],
+        [80_000, 0, 1_000_000, max],
+        [0, 5, 1_000_000, max],
+    );
+    let (c, d) = (Some([0, 7]), Some([10_000, 0]));
+    vec![
+        ("T1 exact", b(t1, 0, None)),
+        ("T2 within bounds", b(t2, 0, None)),
+        ("T2 without an upper rate", b(open, 0, None)),
+        ("T3 above a floor", b(t3, 0, None)),
+        ("T1 exact, fee (c)", b(t1, 500, c)),
+        ("T2 within bounds, fee (c)", b(t2, 500, c)),
+        ("T2 without an upper rate, fee (c)", b(open, 500, c)),
+        ("T3 above a floor, fee (c)", b(t3, 500, c)),
+        ("T1 exact, fee (d)", b(t1, 500, d)),
+        ("T2 within bounds, fee (d)", b(t2, 500, d)),
+        ("T2 without an upper rate, fee (d)", b(open, 500, d)),
+        ("T3 above a floor, fee (d)", b(t3, 500, d)),
+        (
+            "a lower rate of 0 with a cap",
+            b([0, 5, 100_000, 9], 0, None),
+        ),
+        ("exact with a floor", b([80_000, 5, 80_000, 5], 0, None)),
+        (
+            "T2 with equal rates, floor and cap",
+            b([90_000, 0, 90_000, 0], 0, None),
+        ),
+        ("an exact rate of 0", b([0, 0, 0, 0], 0, None)),
+        ("an exact rate of 0 with a floor", b([0, 5, 0, 5], 0, None)),
+        (
+            "uncapped T2 with a lower rate of 0",
+            b([0, 0, 1_000_000, max], 0, None),
+        ),
+        (
+            "a lower rate with a floor",
+            b([80_000, 5, 1_000_000, max], 0, None),
+        ),
+        (
+            "the full rate, the cap one below",
+            b([80_000, 0, 1_000_000, max - 1], 0, None),
+        ),
+        (
+            "the cap at the top, the rate one below",
+            b([80_000, 0, 999_999, max], 0, None),
+        ),
+        ("both fee floors 0", b(t3, 0, Some([0, 0]))),
+        ("both fee floors", b(t3, 0, Some([10_000, 7]))),
+        (
+            "every word at its top",
+            b(
+                [1_000_000, max, 1_000_000, max],
+                max,
+                Some([1_000_000, max]),
+            ),
+        ),
+    ]
+}
+
+/// ZTX-0013: the range list per block, written from the predicates.
+#[cfg(feature = "test-hooks")]
+fn tax_ranges() -> Value {
+    let rows: Vec<Value> = tax_settings()
+        .into_iter()
+        .map(|(id, b)| {
+            let l = b.ranges().expect("a block in range");
+            let ranges: Vec<Value> = l
+                .iter()
+                .map(|r| {
+                    let fr = |v: i128| hx(&encode_scalar::<Bls12381>(&tax::fr_of::<Bls12381>(v)));
+                    let ints = [r.v[0], r.v[1], r.v[2], i128::from(r.vb), r.g];
+                    json!({"row": r.row, "width": r.width, "on": ints.map(|v| v.to_string()), "scalars": ints.map(fr)})
+                })
+                .collect();
+            json!({"id": id, "words": block_json(&b), "wide": tax::is_wide(&l), "ranges": ranges})
+        })
+        .collect();
+    json!({
+        "_comment": "ZTX-0013: which range proofs a block carries, in wire order: the table row, the width, and the commitment as integer coefficients `on` [V_0, V_1, V_2, V_b, G], `scalars` the same mod r. wide: the fold is over 128 generators (else over the first 64). Generated by zether-cli tax-vectors from the predicates; do not edit. UNAUDITED.",
+        "rows": rows,
     })
 }

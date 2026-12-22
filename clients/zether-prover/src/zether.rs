@@ -106,7 +106,7 @@ fn salt_word(salt: &[u8; 16]) -> [u8; 32] {
     o
 }
 
-fn be32_u64(v: u64) -> [u8; 32] {
+pub(crate) fn be32_u64(v: u64) -> [u8; 32] {
     let mut o = [0u8; 32];
     o[24..].copy_from_slice(&v.to_be_bytes());
     o
@@ -137,7 +137,7 @@ impl Header {
         self.encode_with(op_tag, proof_system_id::<C>())
     }
 
-    fn encode_with(&self, op_tag: [u8; 32], psid: [u8; 32]) -> Vec<u8> {
+    pub(crate) fn encode_with(&self, op_tag: [u8; 32], psid: [u8; 32]) -> Vec<u8> {
         let (tag, binding) = match self.binding {
             Binding::Direct => (keccak256(b"ZTX_V1_DIRECT"), [0u8; 32]),
             Binding::Relayed(b) => (keccak256(b"ZTX_V1_RELAYED"), b),
@@ -168,7 +168,7 @@ impl Header {
         Self::decode_with(b, op_tag, proof_system_id::<C>())
     }
 
-    fn decode_with(b: &[u8], op_tag: [u8; 32], psid: [u8; 32]) -> Result<Self, ZError> {
+    pub(crate) fn decode_with(b: &[u8], op_tag: [u8; 32], psid: [u8; 32]) -> Result<Self, ZError> {
         if b.len() < HEADER_LEN {
             return Err(ZError::BadStatement("short header"));
         }
@@ -261,7 +261,7 @@ impl<'a, C: ZCurve> Reader<'a, C> {
     }
 }
 
-fn cat<C: ZCurve>(pts: &[&G<C>]) -> Vec<u8> {
+pub(crate) fn cat<C: ZCurve>(pts: &[&G<C>]) -> Vec<u8> {
     pts.iter().flat_map(|p| encode_point::<C>(p)).collect()
 }
 
@@ -409,7 +409,7 @@ fn payload_head(h: &Header) -> Vec<u8> {
 
 /// With the auditor on, the auditor key is neither the sender nor a recipient (`AuditorKeyAsParty`, review C0-1 note;
 /// the Zether twin of PQZ F-4): `C_out_j` or `C_deb` under `Y_a` would sit next to the auditor copies.
-fn no_auditor_party<C: ZCurve>(y_a: G<C>, parties: &[G<C>]) -> Result<(), ZError> {
+pub(crate) fn no_auditor_party<C: ZCurve>(y_a: G<C>, parties: &[G<C>]) -> Result<(), ZError> {
     if !y_a.is_zero() && parties.contains(&y_a) {
         return Err(ZError::BadStatement(
             "AuditorKeyAsParty: the auditor key is the sender or a recipient",

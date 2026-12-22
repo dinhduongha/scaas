@@ -29,7 +29,7 @@ def ck(file, name):
 
 
 TASKS = {}
-ORDER = ["Z1"]
+ORDER = ["Z1", "Z2"]
 DEFS = Path(__file__).parent / "mutants" / "zether-tax"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"
