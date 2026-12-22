@@ -842,7 +842,7 @@ and row 12, or row 11 with the opt-in, over the base-16 digits of each amount.
 | Authority | the buyer's UA signature and the proof | the proof of the spend secret; no UA signature |
 | Relayer fee | modes (a) to (d) of §5.6 | the same four modes; (b) is the public fee in the withdraw's context word |
 | Transactions | one debit | a deposit earlier (two transactions), then the withdraw in two steps |
-| Proof size at `n2304-kmax4096` | between `R_TX` 46,670 B and op 7 `M = 4` 63,907 B (line 474, 479) [the taxed form not measured] | about 210–217 KB per step [the taxed form not measured] |
+| Proof size at `n2304-kmax4096` | between `R_TX` 46,670 B and op 7 `M = 4` 63,907 B (line 474, 479) [the taxed form not measured] | two legs 203,784 B, bound 207,688 B [measured, §6.8] |
 | Gas class | an op 7 debit (4,464,033 contract gas at `M = 4`, line 2627, plus the precompile row and state gas) | each step near the calldata floor, 14–15 M (`verifier_rest_floor_gas`); the deposit 9.17 M and 13.5–14.8 M (ARCH-POS-0031) [estimate] |
 | Public sees | the buyer's UA, the seller, the tax account, `ρ`, whether a hidden fee is paid and its floor (`F_min` or `p_min`), `minAmt`, time | the seller, the tax account, `ρ`, whether a hidden fee is paid and its floor (`F_min` or `p_min`), `minAmt`, time; not the buyer |
 | Seller learns | `N` and the buyer's UA | `N`; the buyer only from its own order data |
@@ -901,13 +901,13 @@ over all of them, and the rows of §4.1 and §5 (`T = ⌊ρ·N / 10^6⌋`, `F = 
 field is 46 bits at the design set, so a 64-bit product is carried in the digits the encryption already has, with
 carries as in rows 8–10.
 
-**Cost [estimate, nothing measured].** The extra ciphertexts share the first one's `(r, e1)`, as `R_TXM`'s legs do,
-within the hint budget of the set (`s_aud` legs per group). Each adds 16 linear rows, 16 digit ranges and an `e2`
-range; the percentage rows add about 360 witness bits each and the floor 79. This is small beside the Merkle path
-(32 hashes), the key chain and the first encryption. The limit is not the circuit but the transaction: a pool proof is paid at the calldata floor of 64 gas per byte
-under the cap of 2^24. The merged form has no room (0.13 M); the taxed form is two-step, its rows in step B's
-relation, the form kinds 12 and 13 use anyway. §6.7 gives the fit per number of legs and groups: two legs fit,
-three legs in one group fit, three legs in two groups are not shown to fit [estimate].
+**Cost [estimate; sizes measured since, §6.8].** The extra ciphertexts share the first one's `(r, e1)`, as `R_TXM`'s
+legs do, within the hint budget of the set (`s_aud` legs per group). Each adds 16 linear rows, 16 digit ranges and an
+`e2` range; the percentage rows add about 360 witness bits each and the floor 79. This is small beside the Merkle path
+(32 hashes), the key chain and the first encryption. The limit is not the circuit but the transaction: a pool proof is
+paid at the calldata floor of 64 gas per byte under the cap of 2^24. The merged form has no room (0.13 M); the taxed
+form is two-step, its rows in step B's relation, the form kinds 12 and 13 use anyway. §6.7 gives the fit per number of
+legs and groups: two legs fit, three legs in one group fit, three legs in two groups do not (§6.8).
 
 **Place in the schedule.** `R_NOTE_OUT_TAX` touches L0 (the circuit, the statement, a new circuit id), L1 (the verify
 and precompile row, its calibration) and L2 (the entry, the statement words, the tax account and rate reads), with
@@ -1031,26 +1031,28 @@ whatever their key class. So:
 92 B, 184 B with its auditor copy. A leg in a new group adds 13,340 B, 13,432 B with the copy. A sealed opening adds
 about 1.6 to 1.7 KB [estimate: an ML-KEM-1024 ciphertext of 1,568 B, 32 B and the sealed seed].
 
-**The fit.** Step B today: proof 202,856 B, transaction 14,168,984 gas at the calldata floor, 14,590,872 in its
-dearest built form (an opening token with an `mldsa65` verdict); state gas 21,514,860, about 1,530 per stored byte
-(20,410,200 for 13,340 B); regular and state together 28,759,857, and about 60.5 M on an opening token [computed in
-the spec]. The transaction cap is `2^24 = 16,777,216` (EIP-7825), and every added byte of calldata costs 64 gas at
-the floor.
+**The fit.** Step B today: proof 202,856 B (the spike's of 2026-11-28; the transaction counts the bound, 206,248 B),
+transaction 14,168,984 gas at the calldata floor, 14,590,872 in its dearest built form (an opening token with an
+`mldsa65` verdict); state gas 21,514,860, about 1,530 per stored byte (20,410,200 for 13,340 B); regular and state
+together 35,683,844 (the forge pin's 28,759,857 leaves the calldata out), and 61,418,052 on an opening token [derived,
+§6.8]. The transaction cap is `2^24 = 16,777,216` (EIP-7825), and every added byte of calldata costs 64 gas at the
+floor.
 
 | Form | Added calldata and state bytes | Regular gas added at the floor | Room left for proof growth under `2^24` | State gas added | Regular + state |
 |---|---|---|---|---|---|
-| Step B today | — | — | 40,753 B (registry), 34,161 B (dearest form) | — | 28.76 M; opening token about 60.5 M |
+| Step B today | — | — | 40,753 B (registry), 34,161 B (dearest form) | — | 35.7 M; opening token 61.4 M |
 | 2 legs, one group (modes a, b) | 184 B | 11,776 | about 40,500 B / 33,900 B | about 0.28 M | about 29.1 M; opening token about 63 M with one more opening |
 | 3 legs, one group (modes c, d, registry-key) | 368 B | 23,552 | about 40,300 B / 33,700 B | about 0.56 M | about 29.3 M |
 | 3 legs, two groups (modes c, d, opening token) | 13,616 B and two more openings | about 1.1 M | about 17,000 B in the dearest form | about 26 M | about 87 M |
 
-All rows but the first are [estimate]: bytes from the layout, gas at 64 per calldata byte and 1,530 per stored byte.
+All rows but the first are [estimate], kept as the record and **replaced by §6.8**: bytes from the layout, gas at 64 per
+calldata byte and 1,530 per stored byte; their last column left the calldata floor out.
 
 **The tax modes** (§4.6) add no leg, no ciphertext and no group: up to four statement words, and between about 79
 witness bits (T3) and about 1,050 bits (the general rows 13′–14′) in place of rows 8–9's 360 [estimate]. Every row of the table stands; the
 proof growth it needs is circuit rows only and is unmeasured, like the rest.
 
-**Verdict.**
+**Verdict** (before the measurement; §6.8 confirms the first two points, and two groups do not fit).
 
 - **Two legs fit** [estimate]: the added bytes are negligible, and the proof may grow by more than 30,000 B, far
   above what one more `v` row block and the tax rows should need. Modes (a) and (b) work in the pool on both key
@@ -1063,12 +1065,11 @@ proof growth it needs is circuit rows only and is unmeasured, like the rest.
   regular gas, which no block under that holds (the inclusion rule is regular plus state within the block limit).
 - **What that means.** On opening tokens the pool route offers modes (a) and (b) first: a public fee, which is the
   pool's fee today. A hidden fee there is one of: a separate third step for the fee leg (a second proof of step B's
-  size, about 14 M regular and 21 M state gas for the fee alone); or measured first and admitted only if it fits.
-  It is an owner question (26).
+  size, about 14 M regular and 21 M state gas for the fee alone); or measured first. Ruled in question 26.
 
-**To measure before a spec fixes this:** the Ligero proof size and the verify cost of `R_NOTE_OUT_TAX` with 2 legs
-and one group, 3 legs and one group, 3 legs and two groups, for both hash matrices, with and without the openings;
-then the full transaction of each at the floor.
+**To measure before a spec fixes this** (the sizes are in §6.8; the verify cost waits for a calibration): the Ligero
+proof size and the verify cost of `R_NOTE_OUT_TAX` with 2 legs and one group, 3 legs and one group, 3 legs and two
+groups, for both hash matrices, with and without the openings; then the full transaction of each at the floor.
 
 **Who learns what, per fee mode.** The seller learns `N`; the state `T`, the seller and so `N` (exactly on an
 opening token, within `10^6/ρ` units otherwise); the buyer is hidden from all (§6.4). The relayer learns: (a)
@@ -1079,6 +1080,74 @@ statement. Payments fall into classes: (a) and (b) without a fee leg, split in (
 withdraws are today; (c); (d). Inside a class nothing splits further, since `F_min`, `p_min` and `minAmt` are the
 token's. A wallet that always uses the same mode as everyone else on the token loses nothing; a rare mode marks its
 payments as a small class. None of this narrows which deposit a payment may come from.
+
+### 6.8 `R_NOTE_OUT_TAX` measured (2026-12-22)
+
+Sizes and counts at `n2304-kmax4096`, no timing. Code: `pqz-core/research/pool-spike/src/tax.rs` (the production pool
+builder, gadgets, prover and verifier, with the bound rows as the draft of the taxed-payment spec writes them);
+summary: `pqz-core/research/pool-spike/runs/2026-12-22-note-out-tax.txt`. Auditor on, Cauchy matrix; Poseidon2 has the
+same rows. The baseline reproduces the recorded op 11: statement 55,856 B, bound 206,248 B (61 rows).
+
+| Form | Rows [measured] | Constraint weights [measured] | Statement B [measured; the layout is the spike's] | One proof B [measured, verified] | Bound B [formula at the measured rows] |
+|---|---|---|---|---|---|
+| Step B today | 61 | 7,399 | 55,856 | 202,386 | 206,248 |
+| 2 legs, one group | 63 | 7,549 | 74,928 | 203,784 | 207,688 |
+| 3 legs, one group | 64 | 7,655 | 93,616 | 203,856 | 208,408 |
+| 3 legs, two groups | 121 | 14,571 | 112,048 | 246,152 | 249,448 |
+
+A row costs `t·6 = 720` B. A proof's own length varies by some thousand bytes with its opened columns, so the fit
+takes the bound, as the contract spec does.
+
+**The modes.** T1, T2 with and without `ρ_max`, T3 and both fee floors are settings of the public words: one circuit,
+one size. A relation with fewer bound rows would save at most one Ligero row, 720 B: two legs take 62 rows with no
+bound row, with T1's or with T3's alone, and 63 with the lower row alone or the general pair. With three legs a row
+for `F_min` alone saves nothing in one group and one row in two. The general pair decides no form's fit.
+
+**The fit** [derived: calldata = the padded bound, the packed ciphertexts, op 11's counted ABI of 1,444 B and 48 more
+words for the taxed fields; no envelope]. Regular gas is the calldata floor, `15,000 + 64·B`. State gas is 1,530 per
+stored byte, 183,600 per blob and 97,920 per new slot (at most two per further leg, one record word per blob). An
+opening token carries its openings and an `mldsa65` verdict.
+
+| Form at `n2304-kmax4096` | Key class | Calldata B | Stored B | Regular gas | Against `2^24` | State gas | Regular + state | Against 60 M |
+|---|---|---|---|---|---|---|---|---|
+| Step B today | registry | 221,156 | 13,621 | 14,168,984 | 2,608,232 under | 21,514,860 | 35,683,844 | fits |
+| Step B today | opening | 227,748 | 30,165 | 14,590,872 | 2,186,344 under | 46,827,180 | 61,418,052 | **1,418,052 over** |
+| 2 legs, one group | registry | 224,324 | 13,728 | 14,371,736 | 2,405,480 under | 21,972,330 | 36,344,066 | fits |
+| 2 legs, one group | opening | 232,548 | 18,729 | 14,898,072 | 1,879,144 under | 29,623,860 | 44,521,932 | fits |
+| 3 legs, one group | registry | 225,220 | 13,944 | 14,429,080 | 2,348,136 under | 22,498,650 | 36,927,730 | fits |
+| 3 legs, two groups | registry | 279,524 | 27,192 | 17,904,536 | **1,127,320 over** | 43,051,140 | 60,955,676 | **955,676 over** |
+| 3 legs, two groups | opening | 291,012 | 35,506 | 18,639,768 | **1,862,552 over** | 55,771,560 | 74,411,328 | **14,411,328 over** |
+
+- **The precompile price** of a taxed form is unknown until a calibration. The floor stays the larger side up to a
+  price of 9,435,284 (two legs) and 9,476,471 (three legs, one group) on a registry-key token, against 5,900,000 for
+  today's row (`engine-pqz.json`) [derived with today's entry work, 1,110,000, and codec bound; the taxed entry's own
+  work is not measured].
+- **An envelope** (§4.7) of 1,936 B adds 124,928 regular and 2,974,320 state gas; one of 3,728 B adds 239,616 and
+  5,716,080 [derived]. Two legs still fit both limits with two large ones.
+- **Two legs on an opening token need a blob without placeholders.** Today's payout blob keeps op 1's layout and
+  stores a zero `u_f` and `v_f`, 13,340 B, 20,410,200 of state gas; without them step B today would be about 41 M there.
+  The taxed forms of the table leave them out, since the draft's blob record names each object. With them, two legs
+  would be 64,932,132, over 60 M.
+- **Two groups do not fit.** The second `u = Aᵀr + e1` adds 57 rows, 41,040 B. A registry-key token would need
+  17,615 B less calldata, about 25 rows, an opening token 29,103 B, about 41.
+- **Three legs in one group conflict with question 25**, which gives the fee leg its own group on registry-key tokens
+  too. Ruled for the pool since (owner 2026-12-22): the fee leg shares the payment group there on registry-key tokens
+  (question 25, second answer).
+
+**The other sets** [derived from the circuit's counts at each set; owner 2026-12-22: noted only, they may run on
+customer chains with their own limits]. Regular gas, then regular + state, each registry-key / opening:
+
+- `n2048-kmax1024`: two legs 13,247,384 / 13,773,720, 31.4 M / 39.5 M, fit; two groups 16,782,232 (5,016 over `2^24`)
+  / 17,517,464 (over), 52.1 M / 65.6 M. Three audited legs in one group are not admitted there: `S_AUD` is 2.
+- `n2560-kmax16384`: two legs 16,200,600 / 16,726,936 (50,280 under `2^24`), 42.4 M / 50.6 M, fit without an envelope;
+  three legs in one group 16,325,528, 43.1 M, fit; two groups 21,339,032 / 22,074,264, 72.9 M / 86.3 M, over both.
+- `n2816-kmax65536`: no figure. The set has no PQZH and no pool hash, so it has no step B.
+
+**Estimates this replaces.** Regular and state together for step B today was given as 28.76 M: that sum left the
+calldata out. With the floor it is 35.68 M; so two legs are 36.3 M, not 29.1 M, and three legs in one group 36.9 M,
+not 29.3 M. Two legs on an opening token are 44.5 M, not 63 M (the placeholders); three legs in two groups are
+74.4 M, not 87 M. Two legs add 3,168 B of calldata, not 184 B (ABI words, padding and two proof rows). The proof bound
+grows by 43,200 B with the second group, against the room of about 17,000 B estimated for it.
 
 ## 7. Options and recommendation
 
@@ -1191,12 +1260,27 @@ ruling. The list for the spec follows the questions.
     and carries the risk of a credit with a bad opening. Allowing the check needs the owner's ruling (§4.5).
 25. **The fee leg on registry-key tokens: its own group or the payment legs' group?** Its own group is one leg
     layout for both key classes and costs one more `u`; sharing saves it within the hint budget (§5.6). *Answered (owner 2026-12-22): as proposed:
-    its own group.*
+    its own group.* That stands for `R_TX_TAX`, the payment from the balance.
+
+    *Second answer, for the pool route after the measurement of §6.8 (owner 2026-12-22): on registry-key tokens the
+    fee leg of `R_NOTE_OUT_TAX` shares the payment group*, on two conditions:
+    - The token refuses two parties of one group with the same account or the same public key (payee, tax account,
+      fee payee, auditor). Two legs under one key and one `r` at the same window reveal their digit difference to
+      anyone (CTR-PQZ-0004, findings F-4 and R0-1). A payee therefore cannot relay its own payment under a hidden fee.
+    - The cryptography review checks the hint margin: three audited legs are 96 hints on one `(r, e1)`, the most
+      `s_aud = 3` allows at `n2304-kmax4096`, with dual − offset β about 453 against the 450 margin, a heuristic.
+
+    What sharing adds: colluding payees pool their hints, and a leaked `r` opens the fee leg with the other two. The
+    amounts of that one payment are exposed, no key and no balance.
 
 26. **A hidden relayer fee in the pool on opening tokens.** It needs a second group in step B: about 13,616 B more,
     about 26 M more state gas, and a proof of unknown size with about 17,000 B of room [estimate] (§6.7). Options:
     modes (a) and (b) only there at first; the fee leg as a separate third step; or admit it after
     the measurement. *Answered (owner 2026-12-22): as proposed: modes (a) and (b) only, until measured.*
+    Measured since: it does not fit today's limits (§6.8). *Ruled (owner 2026-12-22):* the fee leg keeps its own group,
+    since a holder of the group's seed reads every leg of it. The form is specified and stays available: no form is
+    removed for a chain's limit. The SDK and the node read the connected chain's limits at send time and refuse by
+    name; modes (a) and (b) serve until a chain's limits admit it.
 
 27. **Which tax modes are offered?** *Answered (owner 2026-12-22): several modes, as for the relayer fee, not one
     fixed mode.* Recorded as T1 exact percentage, T2 hidden within percentage bounds, T3 hidden above a fixed
@@ -1251,11 +1335,12 @@ ruling. The list for the spec follows the questions.
   pool payment KEM key (family `pqz-pool`, ZAP-0054; its own derivation label), stored in state; an optional second envelope to the tax account, off by default; no
   clear `payNo`.
 
-**To measure first.** The Ligero proof size and prover time of `R_NOTE_OUT_TAX` at each set, for two legs and for
-three legs in one group, against the room under `2^24` (§6.7); the same for three legs in two groups before a
-hidden fee is admitted in the pool on opening tokens. For `R_TX_TAX`: proof size and prover time with the general
-bound rows (about 1,050 witness bits [estimate]) and with the multi-group form. Every figure for these in this note
-is an estimate. Timing and gas runs are asked for before they start.
+**To measure first** (the pool sizes are in §6.8; prover time and `R_TX_TAX` are open). The Ligero proof size and prover
+time of `R_NOTE_OUT_TAX` at each set, for two legs and for three legs in one group, against the room under `2^24`
+(§6.7); the same for three legs in two groups before a hidden fee is admitted in the pool on opening tokens. For
+`R_TX_TAX`: proof size and prover time with the general bound rows (about 1,050 witness bits [estimate]) and with the
+multi-group form. Every figure for these in this note is an estimate. Timing and gas runs are asked for before they
+start.
 
 **Specs and decisions to amend.**
 
