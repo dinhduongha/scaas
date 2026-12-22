@@ -427,7 +427,7 @@ mod v {
 
     /// `poolSeed` is its own branch: not the secret of any UA key, nor the PQZ, payment KEM or Zether key of the same
     /// account and UA. The PQZ and Zether handles have no secret read under `vectors`: their public key from `poolSeed`
-    /// taken as their secret differs from theirs.
+    /// taken as their secret (for Zether `poolSeed mod r`, always a key) differs from theirs.
     #[test]
     fn poolseed_differs_from_every_other_key_of_the_seed() {
         use scaas_ua::facade::pqz::PqzKey;
@@ -466,17 +466,42 @@ mod v {
             pqz.pk(),
             "poolseed_differs_from_every_other_key_of_the_seed: PQZ"
         );
+        // positive control of the reduction: r + 1 reduces to 1
+        let mut r1 = BLS_R;
+        r1[31] += 1;
+        let mut one = [0u8; 32];
+        one[31] = 1;
+        assert_eq!(mod_r(r1), one, "positive control: mod r");
+        // the Zether secret x is a canonical scalar: poolSeed = x would give poolSeed mod r = x, so one Y
+        let pz = ZetherKey::vectors_from_secret(&mod_r(p32)).expect("poolSeed mod r builds a key");
         for key_use in [7, 8] {
             let z = w.zether_key(60, 0, key_use).unwrap();
-            // a poolSeed of no canonical scalar is no Zether secret either
-            if let Ok(k) = ZetherKey::vectors_from_secret(&p32) {
-                assert_ne!(
-                    k.y(),
-                    z.y(),
-                    "poolseed_differs_from_every_other_key_of_the_seed: Zether"
-                );
+            assert_ne!(
+                pz.y(),
+                z.y(),
+                "poolseed_differs_from_every_other_key_of_the_seed: Zether"
+            );
+        }
+    }
+
+    /// The order r of BLS12-381's scalar field, big-endian (`zether-prover`'s scalar encoding).
+    const BLS_R: [u8; 32] = [
+        0x73, 0xed, 0xa7, 0x53, 0x29, 0x9d, 0x7d, 0x48, 0x33, 0x39, 0xd8, 0x08, 0x09, 0xa1, 0xd8,
+        0x05, 0x53, 0xbd, 0xa4, 0x02, 0xff, 0xfe, 0x5b, 0xfe, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00,
+        0x00, 0x01,
+    ];
+
+    /// `b mod r` (big-endian), so every 32-byte value builds a Zether key.
+    fn mod_r(mut b: [u8; 32]) -> [u8; 32] {
+        while b >= BLS_R {
+            let mut borrow = 0i16;
+            for i in (0..32).rev() {
+                let d = b[i] as i16 - BLS_R[i] as i16 - borrow;
+                borrow = (d < 0) as i16;
+                b[i] = d.rem_euclid(256) as u8;
             }
         }
+        b
     }
 
     /// An `msig` UA's `poolSeed` is the building member's wallet seed keyed by the `msig`'s `ua`: two member seeds, one

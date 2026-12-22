@@ -248,17 +248,18 @@ impl PqzPoolSpend {
         Ok(PqzPoolIncoming(self.view(id, held, ElemOf::O)?))
     }
 
-    /// A proving call (a withdraw, a step B, a link): Task 12's; refused until it is built.
+    /// A proving call (a withdraw, a step B, a link): a placeholder that refuses with `KindUnavailable` until Task 12
+    /// builds it.
     pub fn prove(&self) -> Result<()> {
         Err(Error::KindUnavailable)
     }
 
-    /// A signing call under a pool purpose: Task 11's; refused until it is built.
+    /// A signing call under a pool purpose: a placeholder that refuses with `KindUnavailable` until Task 11 builds it.
     pub fn sign(&self) -> Result<()> {
         Err(Error::KindUnavailable)
     }
 
-    /// `poolRecover`: its task's; refused until it is built.
+    /// `poolRecover`: a placeholder that refuses with `KindUnavailable` until Task 17 builds it.
     pub fn pool_recover(&self) -> Result<()> {
         Err(Error::KindUnavailable)
     }
@@ -281,7 +282,7 @@ impl PqzPoolFull {
         self.0.address(set, m, version, k)
     }
 
-    /// `poolRecover`: its task's; refused until it is built.
+    /// `poolRecover`: a placeholder that refuses with `KindUnavailable` until Task 17 builds it.
     pub fn pool_recover(&self) -> Result<()> {
         Err(Error::KindUnavailable)
     }
