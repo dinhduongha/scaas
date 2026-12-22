@@ -418,10 +418,9 @@ note; both are keyed to the credit they travel with, so no key and info ever sea
   (ZPX-0012's read rule). **The envelope re-opens when the key state holds at the recorded version is the key
   it was sealed to**, which on one history of the chain is always. The one case where it is not is part 1's
   [ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005): a retry that sealed to the key of its kept record
-  after a reorganisation replaced that record at the same version. A wallet restored from the seed then reads
-  the other key, derives other coins and does not re-open it: the split, the parties, the class and `payId`
-  are recovered as always, and the reference is reported as unavailable, nothing guessed and no amount
-  affected: an accepted limit (owner 2026-12-22), stated once in PTX-0043. The
+  after a reorganisation replaced that record at the same version. A wallet restored from the seed then
+  recovers the split, the parties, the class and `payId` as always and reports the reference as unavailable:
+  PTX-0043's accepted limit. The
   wallet that still holds the kept record re-opens it, and the recipient opens it only with the replaced key's
   secret (else it matches by `payId` against its own invoice).
 - No Zether key and no note secret is applied to anything a third party chose: the envelope's reader uses its KEM
@@ -763,7 +762,8 @@ credited account the occupancy of the slots its credit writes, as part 1's ZTX-0
 public fee of 0 or not. Two payments of one form can so fall on both
 sides of a limit. It refuses `TX_EXCEEDS_CHAIN_LIMIT` with the figures and the limits and names the forms that fit; the node
 refuses by the same name from its own read. **At a retry the occupancy is the kept record's** and is not read
-again; it can move with no refusal (a rollover, a credit), so the node's own read is the guard and its refusal
+again (a fee payee added at the retry: the dearest row, ZTX-0030);
+it can move with no refusal (a rollover, a credit), so the node's own read is the guard and its refusal
 of a payment that fits by the record is a changed value of the refresh rule (ZTX-0030's last bullet, on this
 entry). By today's estimate the dearest form (T2 within bounds with fee (d))
 is over a cap of `2^24`: it is specified, built and tested like every other form, lands on a chain whose cap
@@ -779,7 +779,7 @@ the second is refused before any proof; a mutant that decides on the form alone 
 chain refuses, and so does one that prices a credit by `pendingSeq ≠ 0`), `zpool_tax_fit_retry_after_rollover`
 (part 1's `ztax_fit_retry_after_rollover` on this entry, the tax account rolled over between two attempts: the
 retry reads nothing, the node refuses with zero sends, one new read, then the refusal before any further proof;
-its control and mutants as there); node
+its control, its added fee payee and its mutants as there); node
 `zpool_tax_exceeds_chain_limit`; `PoolWithdrawTax.t.sol` `test_noGasCondition_inEntry` (the dearest form lands
 under a cap and a block limit that hold it). Mutants as ZTX-0030's.
 
@@ -792,8 +792,9 @@ wallet after inclusion.
 
 - **Admission: one rule over both fee parts, counting only what is payable to this node.** For this entry it
   takes the place of "the public `fee` at the quote" (ZAP-0057, NODE-JOB-0030). It is PTX-0040's one sum,
-  converted once, with this route's two parts, its `pub` (the entry's own `fee` word to `relayer`) and its
-  names; where PTX-0040 refuses a fee leg to another UA, here that part counts 0. In token base units:
+  converted once, with this route's two parts and names: its `pub` is the entry's own `fee` word to `relayer`
+  alone; where PTX-0040 refuses a fee leg to another UA, here that part counts 0, as the floor does on
+  every route under a rule that names no `hidden_fee_ua` (PTX-0040). In token base units:
 
   ```text
   paid      = (fee × shieldScale   if `relayer` is this node's fee recipient, else 0)
@@ -823,8 +824,8 @@ wallet after inclusion.
   `fee = 1` and no leg: `paid = 100`, `⌊100 × 5/10⌋ = 50 < 75`, refused, although 100 is above 75. `fee = 2`:
   `paid = 200`, `100 ≥ 75`, taken. `fee = 1` with a fee leg to this node's UA, `feeFloor = 1` and
   `⌊feeRateLo·minAmt / 10^6⌋ = 0`: `floorBase = 100`, `paid = 200`, taken. The admission threshold is
-  `⌈75 × 10 / 5⌉ = 150` token base units; `paid` moves in steps of `shieldScale`, so the least `paid` a job can
-  carry here is 200. *And a case that only one conversion on the sum passes:* `shieldScale = 100`,
+  `⌈75 × 10 / 5⌉ = 150` token base units; `paid` moves in steps of `shieldScale`, so the least `paid` that
+  passes here is 200. *And a case that only one conversion on the sum passes:* `shieldScale = 100`,
   `rate = "5/1000"`, a quote of 1; `fee = 1` with a fee leg to this node's UA whose `floorBase` is 100:
   `paid = 200`, `⌊200 × 5/1000⌋ = 1 ≥ 1`, taken, while each part converted alone is `⌊100 × 5/1000⌋ = 0` and
   0 + 0 would refuse it. A part payable to another address
@@ -835,7 +836,7 @@ wallet after inclusion.
   the hidden part alone: ZAP-0093's refusal of a charged pool entry on a chain whose `fee_recipient` is unset
   applies to this entry only when the node names no hidden-fee UA either. The public part then counts 0, and the
   job carries `relayer = 0` with `fee = 0` (`FeeWithoutRelayer` otherwise). **The announce** (ZAP-0089) gains for this entry `fee_min.pay_with_tax`, the
-  admission threshold: the least `paid` that passes, a decimal string in **token base units** (`"0"` where no
+  admission threshold, a decimal string in **token base units** (`"0"` where no
   fee is charged; the fixed minimum; for a converted entry at a rate `units/per`, `⌈quote × per / units⌉`, a
   value that moves, `"0"` at a quote of 0, and **no key at all** when `units = 0` and the quote is positive, as
   ZAP-0089 announces no minimum for an entry it cannot take; the wallet picks `fee`, in shielded units, so that
@@ -903,7 +904,7 @@ leaves it out of `floorBase` refuses the third; one that applies ZAP-0093's refu
 unset refuses the hidden-only job; **the single-conversion case, `shieldScale = 100`, `rate = "5/1000"`, a quote
 of 1:** `fee = 1` with a `floorBase` of 100 payable to this node is taken, each part alone is refused, and a
 mutant that converts each part apart and adds the results refuses the first; in the first example `"150"` is
-asserted as the announced threshold and a job cannot carry less than 200; **the ends:** a converted rule at a
+asserted as the announced threshold and no `paid` below 200 passes; **the ends:** a converted rule at a
 quote of 0 takes a job with `fee = 0` and no leg and announces `"0"`; `rate = "0"` with a quote of 1 refuses a
 job of any `paid`, `POOL_FEE_BELOW_QUOTE` with zero sends, and the announce has no `fee_min.pay_with_tax` key; a
 mutant that announces `⌈quote / rate⌉` by a division fails at the zero rate, and one that takes every job at a
@@ -1031,7 +1032,8 @@ ragequits. It holds the data and not the three numbers. A retry or a rebuild (a 
 another root) uses that record and asks a node nothing about the seller. **The warning is computed again, from
 the kept data and with no read, at every rebuild that moves a public term of `D_min`** (the public `fee`, a fee
 leg added or dropped, the class, a floor or `minAmt` after a refresh): `D_min`, `K_max` and `K_min` are those of
-the payment about to be proven, and a count that fell to the wallet's number waits for the user as at the
+the payment about to be proven, and a count that fell below the wallet's number, or to 1, waits for the user
+as at the
 first build. When it reads again is part 1's refresh rule, one for both routes (ZTX-0005; on this route the
 verifier's refusal on a replaced auditor key is `BadAuditorLink` or `BadTaxSigma`), the person confirming what
 changed. **What the reused record cannot notice:** a recipient's newer KEM version, so whoever could open the
