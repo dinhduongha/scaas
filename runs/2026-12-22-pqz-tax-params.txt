@@ -1,0 +1,13 @@
+# Task A3 of docs/superpowers/plans/2026-12-22-pqz-taxed-payment.md: the parameter records of R_TX_TAX's forms tax<S><F><A>. UNAUDITED
+# n2304-kmax4096 done 2026-12-22; the other three sets follow. MAX_PROOF 98,304 B; estimate: the spec's section 8 (auditor on)
+set | form | codegen proof B | measured proof B (tests/tax.rs, one proof) | spec 8 estimate | MSIS beta | MLWE uSVP | dual_hybrid | exactness, log2 of the largest value (< q = 2^45.80) | R4 2/|C|, header knowledge error | over MAX_PROOF
+n2304-kmax4096 | tax000 | 52,244 | 50,016 | - | 469 | 472 | 465 / 466 | l2 37.65, JL 37.70 | 2^-129.67, 2^-127.0 | no
+n2304-kmax4096 | tax001 | 52,948 | 50,680 | about 53 KB | 469 | 472 | 465 / 466 | l2 37.79, JL 37.79 | 2^-129.67, 2^-127.0 | no
+n2304-kmax4096 | tax010 | 69,694 | 66,723 | - | 463 | 472 | 465 / 466 | l2 38.20, JL 38.51 | 2^-129.67, 2^-127.0 | no
+n2304-kmax4096 | tax011 | 70,982 | 67,924 | about 71 KB | 464 | 472 | 465 / 466 | l2 38.35, JL 38.60 | 2^-129.67, 2^-127.0 | no
+n2304-kmax4096 | tax100 | 67,670 | 64,824 | - | 464 | 472 | 465 / 466 | l2 38.14, JL 38.42 | 2^-129.67, 2^-127.0 | no
+n2304-kmax4096 | tax101 | 68,406 | 65,468 | about 69 KB | 463 | 472 | 465 / 466 | l2 38.24, JL 38.48 | 2^-129.67, 2^-127.0 | no
+n2304-kmax4096 | tax110 | 83,216 | 79,545 | - | 466 | 472 | 465 / 466 | l2 38.55, JL 39.03 | 2^-129.67, 2^-127.0 | no
+n2304-kmax4096 | tax111 | 84,320 | 80,580 | about 87 KB | 466 | 472 | 465 / 466 | l2 38.67, JL 39.10 | 2^-129.67, 2^-127.0 | no
+targets: every beta >= 450, every norm proof exact, R1 to R4 met, rows L, U, F at most 80,651,614 and row 7 at most 204,875, both < q: MET
+the 16 built headers regenerated in the same run: byte-identical; their e-s1.txt, codegen.txt and e-s0.txt lines unchanged but the gate line's count

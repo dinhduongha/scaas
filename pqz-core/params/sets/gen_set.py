@@ -2032,6 +2032,14 @@ def tax_selfcheck():
     distinct (the generated files: test_gen_set.py `tax:`)"""
     tag = "76cbd0339975c91d83daf2dc941d5f1a8ece1636f1c98c04c9c71e323745141c"
     assert keccak256(TAX_OP.encode()).hex() == tag, "tax: the op tag is not the spec's"
+    # PTX-0023's count, written out: rows L and U 550 bits each, M 79, F 550; with R_TXM's part the spec's table
+    assert TAX_BITS == (1_179, 1_729), f"tax: the bound rows' bits {TAX_BITS}"
+    table = {N2048: (2_160, 2_774), "n2304-kmax4096": (2_254, 2_868), "n2560-kmax16384": (2_348, 2_962)}
+    table["n2816-kmax65536"] = (2_442, 3_056)
+    for s in sets():
+        sp = specs(s)
+        got = tuple(int(re.search(r"e2 blocks, (\d+) bits", sp[tax_rel((0, F, 0))])[1]) for F in (0, 1))
+        assert got == table.get(s, got), f"tax: {s}: the forms' binary witness {got}"
     codes = [tax_code(f) for f in TAX_FORMS]
     assert len(set(codes)) == 8 and not set(codes) & BUILT_CODES, f"tax: the forms' codes {codes}"
     assert [tax_len(f, 18_432) for f in TAX_FORMS] == [

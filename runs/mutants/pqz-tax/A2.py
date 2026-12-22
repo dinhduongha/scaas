@@ -64,4 +64,10 @@ TASKS["A2"] = [
         gs("a label without its version"),
         "BAD  tax: the two labels of a set: a label without its version",
     ),
+    (
+        "a-carry-too-many",
+        [(GEN, "(2 + F) * (22 * 4 + 21 * 22)", "(2 + F) * (22 * 4 + 22 * 22)")],
+        gs("tax: the bound rows"),
+        "BAD  tax: the bound rows' bits",
+    ),
 ]

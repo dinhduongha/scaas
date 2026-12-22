@@ -25,7 +25,8 @@
 #           at-set.sh <set>). Run after `vectors`: PqzSet.sol carries the self-test / probe hashes of the set's
 #           vectors (`specs` again first)                                                      (not for core_only)
 #   gate    PQZ_SET=<set> pqz-core/gate.sh (run alone; label = the set, an interrupted gate resumes)
-# Environment: PQZ_TOOLS = a directory with the pinned checkouts lk (leaky-LWE-Estimator 0a9caf8), le
+# Environment: PQZ_PARTS = relation names: e_s1 and codegen make and keep only these specs' parts (<set>/.e-s1/, <set>/.codegen/)
+# and write no record; a later run without it makes the rest and assembles the whole set. PQZ_TOOLS = a directory with the pinned checkouts lk (leaky-LWE-Estimator 0a9caf8), le
 # (lattice-estimator 53da598), lz (LaZer 3330e48) (e_s1, codegen); unset: the vendor/ packages of the same commits
 # (ARCH-POS-0024: scripts/vendor.sh install kat research). Either way each must be a clean checkout at its pin or the step is
 # refused (the records name the pins; the step prints which checkout it used); PQZ_WORK = a work directory for the KAT build
@@ -90,16 +91,30 @@ tools() {
 
 step_specs() { python3 -I "$HERE/gen_set.py" "$S"; }
 
-# e_s1: every spec through e_s1_n.sage, then the agreement with set.toml
+# `part_key <spec> <file>...`: what a kept per-spec result stands for: the image, the tools' pins, the spec and the scripts
+part_key() { { echo "$IMG" && pin lk && pin le && pin lz && cat "$@"; } | sha256sum | cut -c1-64; }
+
+# e_s1: every spec through e_s1_n.sage, one container a spec, then the agreement with set.toml. A finished spec is kept in
+# <set>/.e-s1/ under its key and not run again (a stopped run resumes); the record is the parts in order, their SUMMARY last
 step_e_s1() {
     tools lk && tools le && tools lz || return 1
-    specs=$(for r in $RELS; do printf '/set/%s_params.sage ' "$r"; done)
-    "$CAP" docker run --rm --tmpfs /w --network none --memory 5g --cpus 2 -e PYTHONPATH=/le -e LE_COMMIT=53da5982597709ba0fdf94ea37a84d822310fd84 \
-        -e LK_COMMIT=0a9caf8bf0f80097724e0c6147194c52c6b90f86 -e PYTHONUNBUFFERED=1 -v "$(tool le)":/le:ro -v "$(tool lz)/third_party":/lz/third_party:ro \
-        -v "$CORE/pqzl/params/n-study":/p:ro -v "$CORE/pqzl/params":/params:ro -v "$D":/set:ro --entrypoint /bin/sh "$IMG" -c \
-        "cp -r /params/codegen /w/ && ln -s /lz/third_party /w/third_party && cp /p/*.sage /w/ &&
-     cd /w/codegen && sage /w/e_s1_n.sage $specs" >"$D/.e-s1.txt.new" 2>"$D/.e-s1.err" || return 1
-    rm -f "$D/.e-s1.err" # the estimator's stderr (kept only when the run fails)
+    E=$D/.e-s1
+    mkdir -p "$E"
+    for r in ${PQZ_PARTS:-$RELS}; do
+        key=$(part_key "$D/${r}_params.sage" "$CORE"/pqzl/params/n-study/e_s1_n.sage "$CORE"/pqzl/params/codegen/*.sage)
+        [ -f "$E/$r.key" ] && [ "$(cat "$E/$r.key")" = "$key" ] && continue
+        "$CAP" docker run --rm --tmpfs /w --network none --memory 5g --cpus 2 -e PYTHONPATH=/le -e LE_COMMIT=53da5982597709ba0fdf94ea37a84d822310fd84 \
+            -e LK_COMMIT=0a9caf8bf0f80097724e0c6147194c52c6b90f86 -e PYTHONUNBUFFERED=1 -v "$(tool le)":/le:ro -v "$(tool lz)/third_party":/lz/third_party:ro \
+            -v "$CORE/pqzl/params/n-study":/p:ro -v "$CORE/pqzl/params":/params:ro -v "$D":/set:ro --entrypoint /bin/sh "$IMG" -c \
+            "cp -r /params/codegen /w/ && ln -s /lz/third_party /w/third_party && cp /p/*.sage /w/ &&
+     cd /w/codegen && sage /w/e_s1_n.sage /set/${r}_params.sage" >"$E/$r.txt" 2>"$E/$r.err" || return 1
+        rm -f "$E/$r.err" # the estimator's stderr (kept only when the run fails)
+        echo "$key" >"$E/$r.key"
+        echo "$(date +%H:%M) e_s1 $S $r: $(grep '^=>' "$E/$r.txt" | cut -d: -f2-)"
+    done
+    [ -z "${PQZ_PARTS:-}" ] || return 0
+    { for r in $RELS; do sed '/^SUMMARY$/,$d' "$E/$r.txt" | sed '$d'; done && printf '\nSUMMARY\n' &&
+        for r in $RELS; do sed '1,/^SUMMARY$/d' "$E/$r.txt"; done; } >"$D/.e-s1.txt.new"
     # the committed e-s1.txt is replaced only by a complete run that passes the check (review R2-C8)
     python3 -I - "$D" "$(echo $RELS | wc -w)" <<'EOF' && mv "$D/.e-s1.txt.new" "$D/e-s1.txt"
 import os, re, sys, tomllib
@@ -125,16 +140,23 @@ step_codegen() {
         echo "LaZer must be at 3330e48" >&2
         return 1
     }
+    # a finished header is kept in <set>/.codegen/ under its key and not made again (a stopped run resumes)
     O=$D/.codegen
-    rm -rf "$O" && mkdir -p "$O"
+    mkdir -p "$O"
     rc=0
     {
         echo "LaZer $(git -C "$LZ" rev-parse HEAD); image $IMG; set $S"
-        for r in $RELS; do
-            "$CAP" docker run --rm --tmpfs /w --network none --memory 2g --cpus 1 -v "$LZ/third_party":/lz/third_party:ro \
-                -v "$CORE/pqzl/params/codegen":/lz/codegen:ro -v "$D/${r}_params.sage":/lz/params.sage:ro --entrypoint /bin/sh "$IMG" -c \
-                'cp -r /lz/codegen /w/ && ln -s /lz/third_party /w/third_party && cd /w/codegen && sage lnp-tbox-codegen.sage /lz/params.sage' \
-                >"$O/pqz_${r}_params.h" 2>"$O/$r.err" || rc=1
+        for r in ${PQZ_PARTS:-$RELS}; do
+            key=$(part_key "$D/${r}_params.sage" "$CORE"/pqzl/params/codegen/*.sage)
+            [ -f "$O/$r.key" ] && [ "$(cat "$O/$r.key")" = "$key" ] ||
+                {
+                    rm -f "$O/$r.key"
+                    "$CAP" docker run --rm --tmpfs /w --network none --memory 2g --cpus 1 -v "$LZ/third_party":/lz/third_party:ro \
+                        -v "$CORE/pqzl/params/codegen":/lz/codegen:ro -v "$D/${r}_params.sage":/lz/params.sage:ro --entrypoint /bin/sh "$IMG" -c \
+                        'cp -r /lz/codegen /w/ && ln -s /lz/third_party /w/third_party && cd /w/codegen && sage lnp-tbox-codegen.sage /lz/params.sage' \
+                        >"$O/pqz_${r}_params.h" 2>"$O/$r.err" && echo "$key" >"$O/$r.key"
+                } || rc=1
+            : >>"$O/$r.err" # (none for a kept header)
             echo "== $r: $(wc -c <"$O/pqz_${r}_params.h") B, sha256 $(sha256sum <"$O/pqz_${r}_params.h" | cut -c1-16)"
             sed -n -e '3,5p' -e '/^\/\/ Proof size/{n;p}' "$O/pqz_${r}_params.h" | sed 's/^/   /'
             grep -v -e 'rop: ' -e '^\[capped\]' "$O/$r.err" | sed 's/^/   stderr: /' | head -20 # (capped's slot line is not the tool's)
@@ -148,6 +170,7 @@ step_codegen() {
         done
         echo "codegen rc=$rc"
     } >"$O/codegen.txt" 2>&1
+    [ -z "${PQZ_PARTS:-}" ] || return $rc
     if [ "$FROZEN" = True ]; then
         cp "$O/codegen.txt" "$D/codegen-check.txt"
         rm -rf "$O"

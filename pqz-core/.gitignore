@@ -9,6 +9,7 @@ runs/gate/last
 runs/gate/last-*
 params/sets/*/.codegen/
 params/sets/*/.solcheck/
+params/sets/*/.e-s1/
 params/sets/*/.e-s1.err
 params/sets/*/.e-s1.txt.new
 params/sets/*/.e-s0.txt.new

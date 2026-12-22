@@ -277,6 +277,16 @@ def composite(n):
     return next((d for d in range(2, 100_000) if n % d == 0), None)
 
 
+def miss(t, rel, start):
+    """the line of `rel` that begins with `start` says MISS in place of OK"""
+    p = os.path.join(t, rel)
+    with open(p, encoding="utf-8") as f:
+        ls = f.read().splitlines(keepends=True)
+    assert sum(x.startswith(start) for x in ls) == 1, f"{rel}: one line {start!r}"
+    with open(p, "w", encoding="utf-8") as f:
+        f.writelines(x.replace(": OK", ": MISS") if x.startswith(start) else x for x in ls)
+
+
 def inline(t, body):
     """`body` run on the copy's own gen_set.py, imported as g"""
     d = os.path.join(t, "pqz-core", "params", "sets")
@@ -329,6 +339,40 @@ assert a.keys() == b.keys() and moved == ["tax-split-v1", "tax-v1"], moved
 print("tax rows only")
 """,
     )
+
+
+def tax_records(t):
+    """spec 6.1 "Parameter records": for each form of R_TX_TAX at each set the codegen header with its codegen.txt line, the
+    e-s1.txt result (MSIS, hiding MLWE uSVP and dual_hybrid beta >= 450) and the e-s0.txt rows (exactness of the norm
+    proofs, the challenge round), the rows of the integer reading and the set's gate line, every one met"""
+    bad = []
+    for s in g.sets():
+        d = os.path.join(t, "pqz-core/params/sets", s)
+
+        def rd(f, d=d):
+            p = os.path.join(d, f)
+            return open(p, encoding="utf-8").read() if os.path.exists(p) else ""
+
+        e1, e0, cg = rd("e-s1.txt"), rd("e-s0.txt"), rd("codegen.txt")
+        for r in g.TAX_RELS:
+            m = re.search(
+                rf"^=> \S*?{r}_params\.sage: .*MSIS beta (\d+), MLWE uSVP beta (\d+), dual_hybrid (\d+) / (\d+),",
+                e1,
+                re.M,
+            )
+            for what, ok in (
+                ("header", bool(rd(f"pqz_{r}_params.h"))),
+                ("codegen.txt", re.search(rf"^== {r}: ", cg, re.M)),
+                ("e-s1.txt", m and min(map(int, m.groups())) >= 450),
+                ("e-s0.txt exactness", re.search(rf"^{r} +\d.* OK$", e0, re.M)),
+                ("e-s0.txt R4", re.search(rf"^R4 {r} .*: OK$", e0, re.M)),
+            ):
+                if not ok:
+                    bad.append(f"{s} {r}: {what}")
+        for row in ("R_TX_TAX row 7", "R_TX_TAX rows L, U, F", "R_TX_TAX row M", "GATE"):
+            if not re.search(rf"^{row}.*: (OK|MET)$", e0, re.M):
+                bad.append(f"{s}: e-s0.txt {row}")
+    return (1, "records missing or missed: " + "; ".join(bad)) if bad else (0, "every record met")
 
 
 def tax_op_and_codes(t):
@@ -625,6 +669,30 @@ def main():
         tax_rows_only,
         0,
         "tax rows only",
+    )
+    case("tax_records_present: every form at every set (control)", nothing, tax_records, 0, "every record met")
+    case(
+        "tax_records_present: a form's e-s1.txt result line missing: refused",
+        lambda t: edit(
+            t, f"pqz-core/params/sets/{S}/e-s1.txt", "=> /set/tax101_params.sage", "-- /set/tax101_params.sage"
+        ),
+        tax_records,
+        1,
+        f"{S} tax101: e-s1.txt$",
+    )
+    case(
+        "tax_records_present: a form's challenge round missed in e-s0.txt: refused",
+        lambda t: miss(t, f"pqz-core/params/sets/{S}/e-s0.txt", "R4 tax011 "),
+        tax_records,
+        1,
+        f"{S} tax011: e-s0.txt R4$",
+    )
+    case(
+        "tax: the bound rows' bits and the forms' binary witness (spec 4.4)",
+        nothing,
+        lambda t: inline(t, 'g.tax_selfcheck()\nprint("tax bits ok")'),
+        0,
+        "tax bits ok",
     )
     case("tax: the op tag and the eight codes", nothing, tax_op_and_codes, 0, "tax op ok")
     print(f"test_gen_set: {'FAIL ' + str(len(BAD)) if BAD else 'ok'}")
