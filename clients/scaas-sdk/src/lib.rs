@@ -362,6 +362,10 @@ pub struct Sdk {
     pub(crate) open: Mutex<HashMap<String, Arc<vault::OpenSeed>>>,
     /// hidden sets of this session: session id -> (its seed's id, its wallet); never written
     pub(crate) hidden: Mutex<HashMap<String, (String, Arc<vault::OpenSeed>)>>,
+    /// the Zether pool's sealed items of the hidden sets, by session id (ZAP-0078, CLI-SDK-0004): never written, dropped
+    /// when the set's seed locks
+    #[cfg(feature = "zether-anon")]
+    pub(crate) pool_session: Mutex<confidential::pool_store::Session>,
     /// the store of the keystore and of `sdk.state` (spec §6.9)
     #[allow(dead_code)]
     pub(crate) store: Arc<dyn vault::SecureStore>,
@@ -760,6 +764,8 @@ impl Sdk {
             heavy_max: Arc::default(),
             open: Mutex::new(HashMap::new()),
             hidden: Mutex::new(HashMap::new()),
+            #[cfg(feature = "zether-anon")]
+            pool_session: Mutex::default(),
             store: config.store,
             #[cfg(feature = "evm")]
             prepared: Mutex::new(HashMap::new()),

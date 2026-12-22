@@ -1,0 +1,745 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! Zether anonymity L4 Task 5: the pool's sealed records (ZAP-0078 "Kept") over a plain `SecureStore` (no
+//! `user-profile`): every value sealed by `ua-rs` (`poolSealRecord` on the fixture seed's spend handle, a view
+//! handle's import of `derivations.json`'s genuine row), kept, reopened and read back; the raw store searched for the
+//! plaintexts; the hidden set's session counted for writes. UNAUDITED.
+#![allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    clippy::expect_used,
+    clippy::panic
+)]
+
+use super::*;
+use crate::confidential::pool::rows_tests::{bytes, import_body, load};
+use crate::confidential::pool::{on_spend, spend, view_import};
+use crate::vault::{ImportWords, MemoryStore, SecureStore, StoreLock, StoredItem, Unlock};
+use crate::{Limits, RuntimeChoice, SdkConfig};
+use scaas_ua::facade::zether_pool::cmd::PoolHandles;
+use scaas_ua::wallet::SecretBytes;
+use serde_json::{json, Value};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use zeroize::Zeroizing;
+
+const PASS: &str = "river-otter-7 ünï";
+
+/// A memory store that counts writes, keeps every byte written, and can answer one index write with a competing
+/// writer's revision (`Conflict`, the other name kept).
+#[derive(Default)]
+struct Recording {
+    inner: Arc<MemoryStore>,
+    writes: AtomicUsize,
+    written: Mutex<Vec<(String, Vec<u8>)>>,
+    conflict_once: AtomicBool,
+}
+
+#[async_trait::async_trait]
+impl SecureStore for Recording {
+    async fn get(&self, name: String, reason: String) -> Result<Option<StoredItem>, StoreError> {
+        self.inner.get(name, reason).await
+    }
+    async fn put_if(
+        &self,
+        name: String,
+        prev: Option<u64>,
+        bytes: Vec<u8>,
+        policy: StorePolicy,
+    ) -> Result<(), StoreError> {
+        if name.ends_with(".index") && self.conflict_once.swap(false, Ordering::SeqCst) {
+            // another writer's index: one more name, one revision on
+            let mut ix: Value = match self.inner.get(name.clone(), String::new()).await? {
+                Some(i) => serde_json::from_slice(&i.bytes).unwrap(),
+                None => json!({"rev": 0, "names": []}),
+            };
+            ix["names"].as_array_mut().unwrap().push(json!("r.1.other"));
+            ix["rev"] = json!(ix["rev"].as_u64().unwrap() + 1);
+            let prev_other = prev;
+            self.inner
+                .put_if(name, prev_other, serde_json::to_vec(&ix).unwrap(), policy)
+                .await?;
+            return Err(StoreError::Conflict);
+        }
+        self.writes.fetch_add(1, Ordering::SeqCst);
+        self.written
+            .lock()
+            .unwrap()
+            .push((name.clone(), bytes.clone()));
+        self.inner.put_if(name, prev, bytes, policy).await
+    }
+    async fn delete(&self, name: String) -> Result<(), StoreError> {
+        self.writes.fetch_add(1, Ordering::SeqCst);
+        self.inner.delete(name).await
+    }
+    async fn lock(&self, name: String) -> Result<Arc<StoreLock>, StoreError> {
+        self.inner.lock(name).await
+    }
+}
+
+fn sec(s: &str) -> Arc<SecretBytes> {
+    Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(s.as_bytes().to_vec())).unwrap())
+}
+
+async fn open(store: Arc<Recording>) -> Arc<Sdk> {
+    Sdk::open(SdkConfig {
+        chain_profiles: vec![],
+        store,
+        authenticator: None,
+        rp_id: None,
+        runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+        limits: Limits::default(),
+        clock: None,
+        gas_tables: vec![],
+    })
+    .await
+    .unwrap()
+}
+
+/// The fixture seed `pq_kat` imported into an SDK over `store`: the seed id.
+async fn with_seed(store: Arc<Recording>) -> (Arc<Sdk>, String) {
+    #[cfg(feature = "vectors")]
+    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
+    let keys = load("ua/keys.json");
+    let m = keys["mnemonics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["id"] == "pq_kat")
+        .unwrap()
+        .clone();
+    let sdk = open(store).await;
+    let seed = sdk
+        .vault()
+        .import_words(ImportWords {
+            label: "main".into(),
+            words: sec(m["words"].as_str().unwrap()),
+            vault_passphrase: sec(PASS),
+        })
+        .await
+        .unwrap()
+        .id;
+    (sdk, seed)
+}
+
+/// `derivations.json`'s fixture seed row: its UA, chain and token.
+fn pool_of() -> (W, W, [u8; 20]) {
+    let v = load("zether-pool/derivations.json");
+    let r = v["seeds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == "pq_kat")
+        .unwrap()
+        .clone();
+    let a = |k: &str| bytes(&r[k]);
+    (
+        a("ua").try_into().unwrap(),
+        a("chainUid").try_into().unwrap(),
+        a("token").try_into().unwrap(),
+    )
+}
+
+fn pool_scope(chain_uid: W, ua: W, token: [u8; 20]) -> Scope {
+    Scope::Pool {
+        chain_uid,
+        ua,
+        token,
+    }
+}
+
+/// `plaintext` sealed by the spend handle of `set` as record type `kind` (`ua_scope`: the UA's).
+fn seal(sdk: &Sdk, set: &str, kind: u8, ua_scope: bool, plaintext: &[u8]) -> String {
+    let (ua, uid, token) = pool_of();
+    let (_s, h) = spend(sdk, set, ua, uid, token).unwrap();
+    let out = on_spend(
+        &h,
+        "poolSealRecord",
+        &json!({"recordType": kind, "uaScope": ua_scope, "plaintext": crate::text::hex(plaintext)}),
+    )
+    .unwrap();
+    out["record"].as_str().unwrap().to_owned()
+}
+
+/// What each record carries that must not rest in clear (ZAP-0078): a label, a value, a payee's UA, a `kemPk`.
+fn secrets() -> Vec<Vec<u8>> {
+    vec![
+        vec![0x5a; 32],                      // a label
+        1_234_567u64.to_be_bytes().to_vec(), // a value
+        vec![0xc3; 32],                      // a payee's UA
+        vec![0x7e; 64],                      // a kemPk's first bytes
+    ]
+}
+
+fn plaintext(kind: u8) -> Vec<u8> {
+    let mut p = vec![kind];
+    for s in secrets() {
+        p.extend(s);
+    }
+    p
+}
+
+/// Every record type of ZAP-0074 (1 a deposit's public data … 7 a `check` confirmation) under its scope: 4 (the
+/// dedication list) and 6 (a cosigner's role-2 attestation) the UA's, the others the pool's.
+fn kinds() -> Vec<(u8, bool)> {
+    (1..=7).map(|k| (k, k == 4 || k == 6)).collect()
+}
+
+fn scope_for(ua_scope: bool) -> Scope {
+    let (ua, uid, token) = pool_of();
+    if ua_scope {
+        Scope::Ua { ua }
+    } else {
+        pool_scope(uid, ua, token)
+    }
+}
+
+/// Whether `needle` occurs in `hay` raw, as hex, or as base64url.
+fn holds(hay: &[u8], needle: &[u8]) -> bool {
+    use base64::Engine;
+    let forms = [
+        needle.to_vec(),
+        crate::text::hex(needle)
+            .trim_start_matches("0x")
+            .as_bytes()
+            .to_vec(),
+        base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .encode(needle)
+            .into_bytes(),
+        base64::engine::general_purpose::STANDARD_NO_PAD
+            .encode(needle)
+            .into_bytes(),
+    ];
+    forms
+        .iter()
+        .any(|f| hay.windows(f.len()).any(|w| w == f.as_slice()))
+}
+
+/// ZAP-0078 "Kept" without `user-profile`: each record type and a run of kept entries written, the SDK reopened over the
+/// same store, each read back equal; nothing in `sdk.state`; the raw bytes hold no secret in clear (a clear write of the
+/// same plaintext as the positive control).
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_records_without_user_profile() {
+    let store = Arc::new(Recording::default());
+    let (sdk, seed) = with_seed(store.clone()).await;
+    let state_before = store
+        .inner
+        .get("sdk.state".into(), String::new())
+        .await
+        .unwrap()
+        .map(|i| i.bytes);
+    let mut kept = vec![];
+    for (kind, ua_scope) in kinds() {
+        let s = seal(&sdk, &seed, kind, ua_scope, &plaintext(kind));
+        let name = Name::Record {
+            kind,
+            key: "a1".into(),
+        };
+        put(&sdk, &seed, &scope_for(ua_scope), &name, &s)
+            .await
+            .unwrap();
+        kept.push((scope_for(ua_scope), name, s));
+    }
+    for i in 0..3u64 {
+        let s = seal(&sdk, &seed, 1, false, &plaintext(1));
+        let name = Name::Entry {
+            root: i,
+            position: i,
+            mark: 1,
+        };
+        put(&sdk, &seed, &scope_for(false), &name, &s)
+            .await
+            .unwrap();
+        kept.push((scope_for(false), name, s));
+    }
+    let name = Name::Outgoing("ab12".into());
+    let s = seal(&sdk, &seed, 1, false, &plaintext(1));
+    put(&sdk, &seed, &scope_for(false), &name, &s)
+        .await
+        .unwrap();
+    kept.push((scope_for(false), name, s));
+    // reopened over the same store
+    drop(sdk);
+    let sdk = open(store.clone()).await;
+    for (scope, name, s) in &kept {
+        assert_eq!(
+            get(&sdk, &seed, scope, name).await.unwrap().as_deref(),
+            Some(s.as_str()),
+            "{name:?} read back after reopen"
+        );
+    }
+    let ns = names(&sdk, &seed, &scope_for(false)).await.unwrap();
+    assert_eq!(ns.len(), 5 + 3 + 1, "the pool scope's names");
+    let after = store
+        .inner
+        .get("sdk.state".into(), String::new())
+        .await
+        .unwrap()
+        .map(|i| i.bytes);
+    assert_eq!(after, state_before, "nothing of the pool in sdk.state");
+    // the raw bytes: no secret in clear
+    let raw: Vec<u8> = store
+        .written
+        .lock()
+        .unwrap()
+        .iter()
+        .flat_map(|(n, b)| n.bytes().chain(b.iter().copied()).collect::<Vec<_>>())
+        .collect();
+    for s in secrets() {
+        assert!(!holds(&raw, &s), "a secret in clear in the store");
+    }
+    // the positive control: the same plaintext kept in clear is found
+    let clear = crate::text::hex(&plaintext(2));
+    put(
+        &sdk,
+        &seed,
+        &scope_for(false),
+        &Name::Record {
+            kind: 2,
+            key: "clear".into(),
+        },
+        &clear,
+    )
+    .await
+    .unwrap();
+    let raw: Vec<u8> = store
+        .written
+        .lock()
+        .unwrap()
+        .iter()
+        .flat_map(|(_, b)| b.clone())
+        .collect();
+    assert!(
+        secrets().iter().all(|s| holds(&raw, s)),
+        "the clear control is found"
+    );
+}
+
+/// ZAP-0078: two tokens of one chain, and two chains of one chain id, are kept apart.
+#[tokio::test(flavor = "multi_thread")]
+async fn pools_kept_apart() {
+    let store = Arc::new(Recording::default());
+    let (sdk, seed) = with_seed(store).await;
+    let (ua, uid, token) = pool_of();
+    let mut other_uid = uid;
+    other_uid[0] ^= 1;
+    let mut other_token = token;
+    other_token[19] ^= 1;
+    let scopes = [
+        pool_scope(uid, ua, token),
+        pool_scope(uid, ua, other_token),
+        pool_scope(other_uid, ua, token),
+        Scope::Ua { ua },
+    ];
+    let name = Name::Record {
+        kind: 1,
+        key: "same".into(),
+    };
+    for (i, s) in scopes.iter().enumerate() {
+        put(&sdk, &seed, s, &name, &format!("v{i}")).await.unwrap();
+    }
+    for (i, s) in scopes.iter().enumerate() {
+        assert_eq!(
+            get(&sdk, &seed, s, &name).await.unwrap(),
+            Some(format!("v{i}")),
+            "scope {i} holds its own"
+        );
+        assert_eq!(names(&sdk, &seed, s).await.unwrap().len(), 1, "scope {i}");
+    }
+}
+
+/// A write whose index another writer changed in between is refused by revision, read again and retried: both names
+/// kept.
+#[tokio::test(flavor = "multi_thread")]
+async fn conflicting_write_retried() {
+    let store = Arc::new(Recording::default());
+    let (sdk, seed) = with_seed(store.clone()).await;
+    let scope = scope_for(false);
+    put(
+        &sdk,
+        &seed,
+        &scope,
+        &Name::Record {
+            kind: 1,
+            key: "first".into(),
+        },
+        "x",
+    )
+    .await
+    .unwrap();
+    store.conflict_once.store(true, Ordering::SeqCst);
+    put(
+        &sdk,
+        &seed,
+        &scope,
+        &Name::Record {
+            kind: 1,
+            key: "second".into(),
+        },
+        "y",
+    )
+    .await
+    .unwrap();
+    assert!(
+        !store.conflict_once.load(Ordering::SeqCst),
+        "the conflict was met"
+    );
+    let ns = names(&sdk, &seed, &scope).await.unwrap();
+    for k in ["first", "second", "other"] {
+        assert!(
+            ns.contains(&Name::Record {
+                kind: 1,
+                key: k.into()
+            }),
+            "{k} kept after the retry"
+        );
+    }
+}
+
+/// L3 controller call 12: no count limit and no eviction: more entries than one command takes, the SDK reopened, the
+/// first and the last read back on their own.
+#[tokio::test(flavor = "multi_thread")]
+async fn sealed_entries_survive_reopen() {
+    let store = Arc::new(Recording::default());
+    let (sdk, seed) = with_seed(store.clone()).await;
+    let scope = scope_for(false);
+    let n = POOL_KEPT_MAX as u64 + 2;
+    for i in 0..n {
+        let name = Name::Entry {
+            root: i,
+            position: i,
+            mark: 1,
+        };
+        put(&sdk, &seed, &scope, &name, &format!("entry-{i}"))
+            .await
+            .unwrap();
+    }
+    drop(sdk);
+    let sdk = open(store).await;
+    for i in [0, n - 1] {
+        let sel = select(&sdk, &seed, &scope, &[i], &[], None).await.unwrap();
+        assert_eq!(sel.entries.len(), 1, "entry {i} found");
+        assert_eq!(
+            sel.entries[0].1,
+            format!("entry-{i}"),
+            "the first and the last kept"
+        );
+        assert!(sel.next.is_none());
+    }
+    assert_eq!(names(&sdk, &seed, &scope).await.unwrap().len(), n as usize);
+}
+
+/// L3 controller call 12: a call takes only the entries at the positions or line roots it names, at most the facade's
+/// count; a further call over the same pages takes the rest.
+#[tokio::test(flavor = "multi_thread")]
+async fn only_requested_entries_per_call() {
+    let store = Arc::new(Recording::default());
+    let (sdk, seed) = with_seed(store).await;
+    let scope = scope_for(false);
+    let n = POOL_KEPT_MAX as u64 + 40;
+    for i in 0..n {
+        // lines of two: a root at an even position and its head at the next
+        let name = Name::Entry {
+            root: i - i % 2,
+            position: i,
+            mark: if i % 2 == 0 { 1 } else { 2 },
+        };
+        put(&sdk, &seed, &scope, &name, &format!("entry-{i}"))
+            .await
+            .unwrap();
+    }
+    let at = |e: &(Name, String)| match e.0 {
+        Name::Entry { position, root, .. } => (position, root),
+        _ => panic!(),
+    };
+    // positions named
+    let sel = select(&sdk, &seed, &scope, &[5, 700], &[], None)
+        .await
+        .unwrap();
+    let got: Vec<u64> = sel.entries.iter().map(|e| at(e).0).collect();
+    assert_eq!(got, vec![5, 700], "only the positions asked");
+    // a line by its root
+    let sel = select(&sdk, &seed, &scope, &[], &[10], None).await.unwrap();
+    let got: Vec<u64> = sel.entries.iter().map(|e| at(e).0).collect();
+    assert_eq!(got, vec![10, 11], "the line asked");
+    // every position: one batch at the bound, then the rest over the same pages
+    let all: Vec<u64> = (0..n).collect();
+    let first = select(&sdk, &seed, &scope, &all, &[], None).await.unwrap();
+    assert_eq!(first.entries.len(), POOL_KEPT_MAX, "the command's bound");
+    let next = first.next.expect("a further call");
+    let second = select(&sdk, &seed, &scope, &all, &[], Some(next))
+        .await
+        .unwrap();
+    assert_eq!(second.entries.len(), 40);
+    assert!(second.next.is_none());
+    let mut seen: Vec<u64> = first
+        .entries
+        .iter()
+        .chain(&second.entries)
+        .map(|e| at(e).0)
+        .collect();
+    seen.sort_unstable();
+    seen.dedup();
+    assert_eq!(seen, all, "each entry once over the two calls");
+}
+
+/// CLI-SDK-0004, ZAP-0078: a hidden set's records rest in the session only: no write to the store (keys, items, index,
+/// `sdk.state`) while it receives records, none at its lock; reopened, the set holds nothing; the main set beside it
+/// writes (the positive control).
+#[tokio::test(flavor = "multi_thread")]
+async fn hidden_pool_session() {
+    let store = Arc::new(Recording::default());
+    let (sdk, seed) = with_seed(store.clone()).await;
+    let set = sdk
+        .vault()
+        .open_hidden(
+            seed.clone(),
+            Unlock::Passphrase(sec(PASS)),
+            sec("a hidden one"),
+        )
+        .await
+        .unwrap()
+        .id;
+    let before = store.writes.load(Ordering::SeqCst);
+    let scope = scope_for(false);
+    for (kind, ua_scope) in kinds() {
+        let s = seal(&sdk, &set, kind, ua_scope, &plaintext(kind));
+        put(
+            &sdk,
+            &set,
+            &scope_for(ua_scope),
+            &Name::Record {
+                kind,
+                key: "h".into(),
+            },
+            &s,
+        )
+        .await
+        .unwrap();
+    }
+    put(
+        &sdk,
+        &set,
+        &scope,
+        &Name::Entry {
+            root: 1,
+            position: 1,
+            mark: 1,
+        },
+        "e",
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        names(&sdk, &set, &scope).await.unwrap().len(),
+        6,
+        "the session holds them"
+    );
+    assert_eq!(
+        store.writes.load(Ordering::SeqCst),
+        before,
+        "no write while the hidden set keeps records"
+    );
+    sdk.vault().lock(seed.clone()).await;
+    assert_eq!(
+        store.writes.load(Ordering::SeqCst),
+        before,
+        "none at its lock"
+    );
+    assert!(
+        sdk.pool_session.lock().unwrap().get(&set).is_none(),
+        "the session's items dropped at the lock"
+    );
+    // reopened: the session is empty
+    sdk.vault()
+        .unlock(seed.clone(), Unlock::Passphrase(sec(PASS)))
+        .await
+        .unwrap();
+    let set2 = sdk
+        .vault()
+        .open_hidden(
+            seed.clone(),
+            Unlock::Passphrase(sec(PASS)),
+            sec("a hidden one"),
+        )
+        .await
+        .unwrap()
+        .id;
+    assert!(
+        names(&sdk, &set2, &scope).await.unwrap().is_empty(),
+        "nothing after the lock"
+    );
+    assert!(names(&sdk, &set, &scope).await.unwrap().is_empty());
+    // the control: the main set writes
+    put(
+        &sdk,
+        &seed,
+        &scope,
+        &Name::Entry {
+            root: 1,
+            position: 1,
+            mark: 1,
+        },
+        "e",
+    )
+    .await
+    .unwrap();
+    assert!(
+        store.writes.load(Ordering::SeqCst) > before,
+        "the main set's records are written"
+    );
+}
+
+/// ZAP-0074's record scope 1 (fix re-read Z-3): the dedication list across two chains and a cosigner's role-2
+/// attestations rest under the UA's scope, with no chain and no token, and reopen there; no pool scope of the UA holds
+/// them.
+#[tokio::test(flavor = "multi_thread")]
+async fn ua_scope_records_survive_reopen_without_a_token() {
+    let store = Arc::new(Recording::default());
+    let (sdk, seed) = with_seed(store.clone()).await;
+    let (ua, uid, token) = pool_of();
+    let ded = seal(&sdk, &seed, 4, true, b"two chains: c1/t1 v1, c2/t2 v1");
+    let att = seal(&sdk, &seed, 6, true, b"role-2 attestation");
+    let u = Scope::Ua { ua };
+    put(
+        &sdk,
+        &seed,
+        &u,
+        &Name::Record {
+            kind: 4,
+            key: "list".into(),
+        },
+        &ded,
+    )
+    .await
+    .unwrap();
+    put(
+        &sdk,
+        &seed,
+        &u,
+        &Name::Record {
+            kind: 6,
+            key: "a1".into(),
+        },
+        &att,
+    )
+    .await
+    .unwrap();
+    drop(sdk);
+    let sdk = open(store).await;
+    assert_eq!(
+        get(
+            &sdk,
+            &seed,
+            &u,
+            &Name::Record {
+                kind: 4,
+                key: "list".into()
+            }
+        )
+        .await
+        .unwrap(),
+        Some(ded)
+    );
+    assert_eq!(
+        get(
+            &sdk,
+            &seed,
+            &u,
+            &Name::Record {
+                kind: 6,
+                key: "a1".into()
+            }
+        )
+        .await
+        .unwrap(),
+        Some(att)
+    );
+    for s in [pool_scope(uid, ua, token), pool_scope([0; 32], ua, [0; 20])] {
+        assert!(
+            names(&sdk, &seed, &s).await.unwrap().is_empty(),
+            "no pool scope holds the UA's records"
+        );
+    }
+}
+
+/// Fix re-read Z-3: a view handle is per pool, so its dedication list rests under its pool's scope and reopens there.
+#[tokio::test(flavor = "multi_thread")]
+async fn imported_view_handle_dedication_list_reopens_under_its_pool_scope() {
+    #[cfg(feature = "vectors")]
+    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
+    let store = Arc::new(Recording::default());
+    let (sdk, seed) = with_seed(store.clone()).await;
+    let v = load("zether-pool/derivations.json");
+    let row = v["viewKeyImport"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["name"] == "genuine/shared")
+        .unwrap()
+        .clone();
+    let (h, _) = view_import(&bytes(&row["bytes"]), &import_body(&row)).unwrap();
+    let named = &row["named"];
+    let scope = pool_scope(
+        bytes(&named["chainUid"]).try_into().unwrap(),
+        bytes(&named["ua"]).try_into().unwrap(),
+        bytes(&named["token"]).try_into().unwrap(),
+    );
+    let body = json!({"recordType": 4, "uaScope": false, "plaintext": "0x0102"});
+    let out: Value = serde_json::from_str(
+        &h.pool_call(
+            "poolSealRecord",
+            &serde_json::to_vec(&body).unwrap(),
+            &PoolHandles::default(),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let sealed = out["record"].as_str().unwrap().to_owned();
+    let name = Name::Record {
+        kind: 4,
+        key: "list".into(),
+    };
+    put(&sdk, &seed, &scope, &name, &sealed).await.unwrap();
+    drop(sdk);
+    let sdk = open(store).await;
+    assert_eq!(get(&sdk, &seed, &scope, &name).await.unwrap(), Some(sealed));
+    let ua: W = bytes(&named["ua"]).try_into().unwrap();
+    assert!(
+        names(&sdk, &seed, &Scope::Ua { ua })
+            .await
+            .unwrap()
+            .is_empty(),
+        "not the UA's scope"
+    );
+}
+
+/// ZAP-0078: an entry the facade names stale is removed by name, its index row with it; the rest stays, the store
+/// keeps no copy of it.
+#[tokio::test(flavor = "multi_thread")]
+async fn stale_entry_removed() {
+    let store = Arc::new(Recording::default());
+    let (sdk, seed) = with_seed(store.clone()).await;
+    let scope = scope_for(false);
+    let e = |p: u64| Name::Entry {
+        root: p,
+        position: p,
+        mark: 1,
+    };
+    for p in [3, 4] {
+        put(&sdk, &seed, &scope, &e(p), &format!("entry-{p}"))
+            .await
+            .unwrap();
+    }
+    remove(&sdk, &seed, &scope, &e(3)).await.unwrap();
+    assert_eq!(names(&sdk, &seed, &scope).await.unwrap(), vec![e(4)]);
+    assert_eq!(get(&sdk, &seed, &scope, &e(3)).await.unwrap(), None);
+    let raw = store
+        .inner
+        .get(
+            format!("zether-pool.{}.e.3.3.1", scope.key()),
+            String::new(),
+        )
+        .await
+        .unwrap();
+    assert!(raw.is_none(), "no copy left in the store");
+}

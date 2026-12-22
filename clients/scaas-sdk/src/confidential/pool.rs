@@ -41,7 +41,19 @@ pub(crate) fn keys_load(transcript: &[u8]) -> Result<(), SdkError> {
     Ok(pool_keys_load(transcript)?)
 }
 
-/// The spend handle of `ua` on `(chain_uid, token)` from the open seed `seed` (ZAP-0053), the seed kept open beside it.
+/// The open set `id` names: a seed's main set, or a hidden set of this session (CLI-SDK-0004). `WalletLocked`.
+pub(crate) fn open_set(sdk: &Sdk, id: &str) -> Result<Arc<OpenSeed>, SdkError> {
+    sdk.open_seed(id).or_else(|e| {
+        sdk.hidden
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(id)
+            .map(|(_, s)| s.clone())
+            .ok_or(e)
+    })
+}
+
+/// The spend handle of `ua` on `(chain_uid, token)` from the open set `seed` (ZAP-0053), the set kept open beside it.
 /// `WalletLocked`.
 pub(crate) fn spend(
     sdk: &Sdk,
@@ -50,11 +62,18 @@ pub(crate) fn spend(
     chain_uid: [u8; 32],
     token: [u8; 20],
 ) -> Result<(Arc<OpenSeed>, ZetherPoolSpend), SdkError> {
-    let s = sdk.open_seed(seed)?;
+    let s = open_set(sdk, seed)?;
     let h = s.wallet.zether_pool_spend(ua, chain_uid, token)?;
     Ok((s, h))
 }
 
+/// A command of a handle's door on the named fields `body` (ZAP-0076): its JSON answer.
+pub(crate) fn on_spend(h: &ZetherPoolSpend, cmd: &str, body: &Value) -> Result<Value, SdkError> {
+    let b = serde_json::to_vec(body).map_err(|_| SdkError::Internal)?;
+    let out = h.pool_call(cmd, &b, &PoolHandles::default())?;
+    serde_json::from_str(&out).map_err(|_| SdkError::Internal)
+}
+
 #[cfg(test)]
 #[path = "pool_rows_tests.rs"]
-mod rows_tests;
+pub(crate) mod rows_tests;

@@ -356,6 +356,11 @@ impl Sdk {
                 .filter(|(_, (p, _))| p == seed)
                 .map(|(k, _)| k.clone())
                 .collect();
+            // ZAP-0078: a hidden set's pool items are the session's alone, dropped with it
+            #[cfg(feature = "zether-anon")]
+            for k in &ids {
+                crate::confidential::pool_store::drop_session(self, k);
+            }
             ids.iter()
                 .filter_map(|k| h.remove(k))
                 .map(|(_, w)| w)

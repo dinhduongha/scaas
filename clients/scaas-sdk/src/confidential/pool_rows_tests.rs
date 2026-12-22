@@ -22,10 +22,10 @@ use zeroize::Zeroizing;
 fn root() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../smartcontracts/vectors")
 }
-fn load(f: &str) -> Value {
+pub(crate) fn load(f: &str) -> Value {
     serde_json::from_slice(&std::fs::read(root().join(f)).unwrap()).unwrap()
 }
-fn bytes(v: &Value) -> Vec<u8> {
+pub(crate) fn bytes(v: &Value) -> Vec<u8> {
     crate::text::unhex(v.as_str().unwrap()).unwrap()
 }
 fn arr<const N: usize>(v: &Value) -> [u8; N] {
@@ -127,7 +127,7 @@ async fn derivation_address_rows() {
 }
 
 /// The import body of a `viewKeyImport` row: its named fields and KEM records (the bytes go by their own argument).
-fn import_body(r: &Value) -> Value {
+pub(crate) fn import_body(r: &Value) -> Value {
     json!({"named": r["named"], "kemRecords": r["kemRecords"]})
 }
 
