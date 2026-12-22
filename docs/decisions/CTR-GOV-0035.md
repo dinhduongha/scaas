@@ -7,3 +7,8 @@
 **Why.** A raised floor binds payers, so it needs notice; a relayer decides on the public floor alone, so the floor must be the token's and not the payer's word. Its own bit keeps the tax authority's power (bit 23) apart from the fee policy.
 **Cost if wrong.** A holder raises the floor under payments in flight (bounded by the notice period and the refusal `FeeFloorMismatch`), or a compromised holder lowers it to 0, after which relayers with a fee policy stop relaying hidden-fee payments of the token.
 **Source.** Owner ruling 2026-12-22 (the note's §8, questions 19 and 23): `F_min` and `p_min` are floors in the token's configuration, changeable, under one new dedicated governance bit shared by both; a raise after the notice period, a decrease at once.
+
+Change (owner 2026-12-22; status: SPECIFIED, nothing built): **kinds 10 and 11 are specified.** "The Zether spec" of
+the Rule is [2026-12-22-zether-taxed-payment](../superpowers/specs/2026-12-22-zether-taxed-payment.md)
+([ZTX-0002](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0002)): bit 33 is in the masks of kinds 10 and
+11 with the same setter, floors and notice rule; a hidden-fee payee there is a registered Zether account.

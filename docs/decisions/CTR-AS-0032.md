@@ -7,3 +7,12 @@
 **Why.** The state must set the terms and the place the tax goes; the buyer must not. The public tax's `taxRecipient` is a SIGNING UA paid in public units and its rate is on the gross, so neither serves a hidden leg on the net.
 **Cost if wrong.** A payer that picks the tax account or the rate; a moderator that redirects a seller's tax (bounded by the event, an immediate set-back and the owner's revoke); or payments failing after every change of an entry.
 **Source.** Owner rulings of 2026-12-22 (the note's §8, questions 1, 10, 11, 27 to 31): one default tax account and a mapping seller → account under bit 21, tokens share nothing, a changed mapping refuses a payment in flight; the mode per token under bit 23 with the rate's notice rule; `minAmt` optional, on the net, fixed at creation. The spec's choice that the default is its own word, not `taxRecipient`: its §11, D2.
+
+Change (owner 2026-12-22; status: SPECIFIED, nothing built): **kinds 10 and 11 are specified.** The configuration,
+its setters, router ops and storage are the same on the Zether kinds. What reads differently there: a valid tax
+account is a UA registered as a Zether account and not the UA of the token's auditor key; the seller's request is the
+typed struct `ZetherTaxRequest` with the same fields, signed by the seller's Zether key; a Zether debit has no buyer
+signature, so the class and the request's hash are words of the statement and a payment against terms no longer in
+force is proven again; `init` accepts `minAmt` on kinds 10 and 11. Rule: [CTR-ZTH-0054](CTR-ZTH-0054.md); spec
+[ZTX-0002](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0002),
+[ZTX-0003](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0003).

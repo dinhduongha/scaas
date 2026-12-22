@@ -8,3 +8,12 @@ Change (2026-10-27): owner ruling 2026-10-27, C0-1 (ii) — review C0-1 (P0): wi
 **Source.** `history/specs/2026-10-08-zether-multi-recipient-design.md` §2 (Z1-Z3, Z7, Z8), §3, §4.
 Change (2026-10-27): the Zether `proofSystemId` label `…/v3` (and the multi-recipient id `keccak256(label ‖ "/multi")`, the `proofSystemIdMulti` bump) is part of the **owner ruling 2026-10-27 on C0-1 (ii)**, which names the bump; the zether.md wording "label: controller ruling, pending the owner" is corrected. Status: **done** (review2 T3 built `…/v3`; wording fixed in review2 T8).
 Change (2026-11-02, typed-signing CD; controller calls, owner may override, TS-D17; status: documented; built in typed-signing C3; the `main` merge commit is added when it lands): the explicit parameters: `ZetherSingle`, `ZetherMulti` (`ZetherLeg[]`, `sealedMemo`), `ZetherBurn`, points as `G1`; the statement and the stored record are assembled from them byte-identically (TS-D17; `test_zetherTransferExplicitStatementBytes`, `zether-cross`); ciphertext and `R` stay in contract state.
+
+Change (owner 2026-12-22; status: SPECIFIED, nothing built): **the taxed confidential payment is this relation with a
+fixed layout.** Leg 0 the seller, leg 1 the tax account, leg 2 the relayer only with a hidden fee; no decoy leg and no
+`decoyFee`; the shared rule block and two further words in the statement; added range proofs; its own id
+(`…/v3/tax`), op tag, entry and verifier. The multi-recipient transfer, its ids, statement, proof and entries are
+unchanged, and neither proof is accepted for the other. Under the one `s` any two equal keys among the sender and the
+legs are refused by the verifier too. Rule: [CTR-ZTH-0054](CTR-ZTH-0054.md); spec
+[ZTX-0010](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0010),
+[ZTX-0016](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0016).
