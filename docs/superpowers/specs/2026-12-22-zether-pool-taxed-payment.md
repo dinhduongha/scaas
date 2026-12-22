@@ -956,8 +956,10 @@ rule, owner 2026-12-02: a lookup proves no payment, and a wallet may read many U
 spread its reads over its node list). **The residual:** a node that serves such a read and soon after sees a
 taxed exit to that seller can guess that its client made it. It learns no note and no deposit; it learns a
 buyer's network address, which is what the route hides from the chain and not from the node a client talks to.
-A rebuild from the record adds nothing to it; a person who wants less spreads the reads over several
-nodes or uses a node of their own or one they trust.
+A rebuild from the record adds nothing to it. **What a client can do about this limit:** ask about several
+accounts in one batch, the wallet's option for the first read and for a repeated one (PTX-0043, part 1's
+ZTX-0005; nothing is built until every item is there), so that the read does not name the one seller; spread
+the reads over several nodes; or use a node of their own or one they trust.
 The SDK takes the invoice from the seller's carrier and makes no read keyed by a note, a label or a nullifier,
 before the payment or after it (ZPX-0012). **It caches only the bytes of a key and the result of their check** (a KEM
 version's record, a registered key: PTX-0043's cache rule, R27, for Zether's keys), which narrows that rule's "cache it and spread its reads" for what selects a reader. A cached record is used only after the build's

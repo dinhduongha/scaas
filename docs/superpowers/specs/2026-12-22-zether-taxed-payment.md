@@ -314,7 +314,10 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
   not refuse: a newer KEM version of a recipient (the token accepts any version the registry holds), a record
   replaced at the read's version by a reorganisation, a recipient `msig`'s later structure. So **whoever could
   open the seller's KEM key at the time of the read can open the envelope**, also after the seller published a
-  newer version; a seller that must cut an old key off asks its buyers for a new payment, not a retry.
+  newer version; a seller that must cut an old key off asks its buyers for a new payment, not a retry. **A read, the first
+  or a repeated one, may ask about several accounts in one batch**, as an option of the wallet (PTX-0043, owner
+  2026-12-22): nothing is built until every item of the batch is there, and a batch with an item missing or
+  refused is `TAX_READ_UNVERIFIED` for the payment.
 - **No mutable selection from a cache, and a cached key only after the fresh evidence.** Across payments
   nothing mutable is carried over: the assignment, the
   auditor key and epoch, the latest version and the terms are read anew for every payment, in its build read.
@@ -370,7 +373,10 @@ account, the auditor or a KEM record, and the legs and the envelope go to the re
 publishes a newer KEM version between the build and the retry: the retry seals to the recorded version and
 lands, the stated limit. `TaxAccountMismatch` from the token: one new build read under ZTX-0005's rule, the
 change shown, and with it declined zero proofs and zero sends; the record deleted: the next build reads again.
-A second payment to the same seller reads anew. Mutants, each turning a case red: one that reads again at every
+A second payment to the same seller reads anew. With the batch option on, the first read asks about three sellers in one batch: the build waits for
+all three answers, and with one item unanswered it is `TAX_READ_UNVERIFIED`, zero draws and zero ciphertexts,
+although the paid seller's own item arrived; a mutant that builds on its own item alone turns it red.
+Mutants, each turning a case red: one that reads again at every
 rebuild; one that rebuilds after the mismatch from the old record; one that proves the changed account without
 the confirmation).
 
