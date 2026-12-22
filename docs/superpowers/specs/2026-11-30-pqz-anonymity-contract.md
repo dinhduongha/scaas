@@ -854,8 +854,8 @@ rules of this spec, each defined there: PQP-0003's form rule gains one condition
 two-step, PPX-0002); PQP-0009's spend log gains event 6 (PPX-0043); a taxed payout blob is not in op 1's layout of
 PQP-0027 and is read by the blob record (PPX-0043, PPX-0044); PQP-0124's table gains the entry's row, relayed as step
 B (PPX-0040); the taxed step B reads the payout's recipient as step B does (ruling 16, PPX-0042); the SDK's key
-schedule of PQP-0092 gains the parties and KEM records of a taxed blob and the tax account of a pending record's
-recipient (PPX-0044). Step A and step B above do not change.
+schedule of PQP-0092 gains the parties and KEM records of a landed taxed blob (PPX-0044); a payment in progress
+is read once before step A and directly, on no schedule (PPX-0013). Step A and step B above do not change.
 
 <a id="PQP-0029"></a>**PQP-0029 — `mtxPoolLink(PqzPoolLinkOpen l, PqzPoolLink link, bytes proof, PqzSignedVerdict
 pqzVerdict)`**, the link transaction (PQP-0036), no signature, anyone may send it (only the withdrawer can prove it):
