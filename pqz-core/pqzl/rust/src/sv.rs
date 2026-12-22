@@ -34,6 +34,7 @@ use crate::proof::{abdlop, hash2, tbox, Coder};
 use crate::rand::rng::Rng;
 use crate::rand::urandom::urandom_i64;
 use crate::rel::{self, Rel, RELS};
+use crate::tax::TaxTerms;
 use crate::{Ctx, Error, HEADER_BYTES, MAX_PROOF, POLYVEC_BYTES, PREFIX_BYTES, V_BYTES};
 use alloc::vec::Vec;
 
@@ -702,7 +703,10 @@ const SVZ: usize = 3 + 2 * SVG + 2 * SVL;
 /// evaluation-equation products
 const SVPR: usize = 2 + 2 * SVL;
 /// binary polys
-const SVBIN: usize = (BITS_BURN + 64 * SVL).div_ceil(64);
+const SVBIN: usize = {
+    let (txm, tax) = (BITS_BURN + 64 * SVL, BITS_BURN + 64 * 3 + TAX_BITS_F);
+    (if txm > tax { txm } else { tax }).div_ceil(64)
+};
 // the evaluation sum (SVPR + SVBIN products of 64 terms, c up to 2^9) stays < 2^(2L + 22), gen_set.py's NP rule's
 // assumption (C pqz_sv.c's third assertion; review 3w u1-4, R1-C6 / R2-C6)
 const _: () = assert!((SVPR + SVBIN) * 64 * 512 <= 1 << 22);
@@ -715,6 +719,18 @@ const BITS_C: usize = BITS_M + 16 * MB;
 const BITS_E: usize = BITS_C + 15 * CB;
 const BITS_BURN: usize = BITS_E + 16 * EB;
 const DR_NBIN: usize = (16 * EB).div_ceil(64);
+
+// R_TX_TAX's bound rows (rel.rs `tax_rows`, pqz_rel.c), written here a second time on purpose: rows L, U, F have 22
+// positions, slack digits (4 bits), then 21 carries plus 2^21 (22 bits); row M 16 slack digits, then 15 carry bits; in
+// the bit order L, U, M, F after the debit's bits
+const TAX_POS: usize = 22;
+const TAX_CB: usize = 22;
+const TAX_OFF: i64 = 1 << 21;
+const TAX_ROW: usize = 4 * TAX_POS + TAX_CB * (TAX_POS - 1);
+const TAX_M: usize = 2 * TAX_ROW;
+const TAX_F: usize = TAX_M + 64 + 15;
+const TAX_BITS_F: usize = TAX_F + TAX_ROW;
+const TAX_PPM: i64 = 1_000_000;
 
 /// an R_q-linear row block of k: (A or A^T) x[ox..] + y[oy + i] = vec[rhs][i]
 #[derive(Clone, Copy, Default)]
@@ -757,6 +773,8 @@ pub(crate) struct SvRel {
     txm: bool,
     /// R_TXS / R_TXS0: group 1 the sender's (r_f, e1_f) of u_f and v_f (rel.rs `Shape::split`)
     split: bool,
+    /// R_TX_TAX: `F` (the fee leg and its own group; rel.rs `Shape::tax`)
+    tax: Option<bool>,
     /// statement vectors held (stmt_t.vec)
     nvec: usize,
     /// Es selections: s1 slots [bstart, bstart + blen) (pqz_rel.c new_sel)
@@ -864,6 +882,7 @@ fn setup(ar: &Ar, r: &Rel, keys: &[PolyMat; 3]) -> Result<SvRel, Error> {
         burn: false,
         txm: false,
         split: false,
+        tax: None,
         nvec: NVEC,
         nblk: 0,
         bstart: [0; SVZ],
@@ -954,14 +973,30 @@ fn setup(ar: &Ar, r: &Rel, keys: &[PolyMat; 3]) -> Result<SvRel, Error> {
                 1
             } else if s.split {
                 2
+            } else if let Some((ss, f)) = rel::tax_form(r) {
+                s.tax = Some(f);
+                1 + usize::from(f) + usize::from(ss)
             } else {
                 rel::groups(m, a)
+            };
+            // v_f's group: 0, or the sender's own, the last (R_TXS, R_TX_TAX with S = 1)
+            let own = if s.split || rel::tax_form(r).is_some_and(|x| x.0) {
+                g - 1
+            } else {
+                0
+            };
+            // leg j's group and auditor window; R_TX_TAX: payee and tax account in group 0 at windows 0 and 1, the fee
+            // payee alone in group 1 at window 0
+            let place = |j: usize| match s.tax {
+                Some(_) => [(0, 0), (0, 1), (1, 0)][j],
+                None => (j / lpg, j % lpg),
             };
             let (e, e2f) = (2 * NPK + 2 * NPK * g, 2 * NPK + 2 * NPK * g + m);
             (s.debit, s.legs, s.groups, s.aud) = (true, m, g, a);
             s.nvec = NVEC + m.saturating_sub(1) + (g - 1);
             s.n = NPK * (1 + g);
-            s.m = 16 * (m + 1 + a * m + 2);
+            s.m =
+                16 * (m + 1 + a * m + 2) + s.tax.map_or(0, |f| 16 + TAX_POS * (2 + usize::from(f)));
             s.nblk = 2 + 2 * g + m + 1 + a * m;
             s.dsel = e;
             s.pstart = e2f + 1 + a * m;
@@ -988,7 +1023,7 @@ fn setup(ar: &Ar, r: &Rel, keys: &[PolyMat; 3]) -> Result<SvRel, Error> {
             for j in 0..m {
                 s.pr[k] = Pr {
                     v: s.v_pk(j),
-                    ox: 2 * NPK + 2 * NPK * (j / lpg),
+                    ox: 2 * NPK + 2 * NPK * place(j).0,
                     win: 0,
                     e2: Some(e + j),
                 };
@@ -996,7 +1031,7 @@ fn setup(ar: &Ar, r: &Rel, keys: &[PolyMat; 3]) -> Result<SvRel, Error> {
             }
             s.pr[k] = Pr {
                 v: V_PKF,
-                ox: 2 * NPK + 2 * NPK * usize::from(s.split),
+                ox: 2 * NPK + 2 * NPK * own,
                 win: 0,
                 e2: Some(e2f),
             };
@@ -1004,8 +1039,8 @@ fn setup(ar: &Ar, r: &Rel, keys: &[PolyMat; 3]) -> Result<SvRel, Error> {
             for j in 0..a * m {
                 s.pr[k] = Pr {
                     v: V_PKA,
-                    ox: 2 * NPK + 2 * NPK * (j / lpg),
-                    win: j % lpg,
+                    ox: 2 * NPK + 2 * NPK * place(j).0,
+                    win: place(j).1,
                     e2: Some(e2f + 1 + j),
                 };
                 k += 1;
@@ -1112,6 +1147,8 @@ struct Stmt {
     va: [[i64; 16]; SVL],
     fee: u64,
     amount: u64,
+    /// R_TX_TAX: the rule block's terms
+    tax: TaxTerms,
     /// R_DS / R_DR: the kind word's window (rel.rs parse_disc; R0-1)
     win: usize,
 }
@@ -1137,7 +1174,8 @@ fn rd_vec(r: &mut [Cp; NPK], inp: &[u8]) -> bool {
 
 /// pqz_rel.c parse_debit / build_reg / parse_disc: the statement of relation `code` (its length checked); false if
 /// malformed. Debit: header || pk_f || pk_j (legs) || [pk_a] || u_T || v_T || u_g (groups) || v_j (legs) || v_f ||
-/// [v_{a,j}], fee (and the R_BURN amount, the transfers' auditorOn word, R_TXM's M word) from the header.
+/// [v_{a,j}], fee (and the R_BURN amount, the transfers' auditorOn word, R_TXM's M word) from the header; R_TX_TAX: the rule
+/// block between header and keys.
 fn parse_stmt(t: &mut Stmt, s: &SvRel, code: u8, stmt: &[u8]) -> bool {
     let len = stmt.len();
     let mut ok = true;
@@ -1149,6 +1187,10 @@ fn parse_stmt(t: &mut Stmt, s: &SvRel, code: u8, stmt: &[u8]) -> bool {
             0x81 => rel::TX0_STMT,
             0x41 => rel::TXS_STMT,
             0xc1 => rel::TXS0_STMT,
+            _ if s.tax.is_some() => {
+                let f = s.tax == Some(true);
+                rel::tax_stmt(s.groups > 1 + usize::from(f), f, a)
+            }
             _ => rel::txm_stmt(m, a),
         };
         if len != want {
@@ -1175,6 +1217,13 @@ fn parse_stmt(t: &mut Stmt, s: &SvRel, code: u8, stmt: &[u8]) -> bool {
             ok &= legs == m as u64;
         }
         let mut p = HEADER_BYTES;
+        if let Some(f) = s.tax {
+            match TaxTerms::of_stmt(stmt) {
+                Some(x) if x.fee_leg == f => t.tax = x,
+                _ => return false,
+            }
+            p += rel::TAX_BLOCK;
+        }
         ok &= rd_vec(&mut t.vec[V_PKF], &stmt[p..]);
         p += POLYVEC_BYTES;
         for j in 0..m {
@@ -1355,6 +1404,75 @@ fn debit_eval_fold(gm: &mut [Cp], ab: &mut [Cp], g: &[u64], t: &Stmt, s: &SvRel)
         r = addq(r, mulq(g[e], modq(rhs)));
         e += 1;
     }
+    if s.tax.is_some() {
+        r = addq(r, tax_eval_fold(ab, &g[e..], dp + BITS_BURN, &t.tax));
+    }
+    r
+}
+
+/// R_TX_TAX's rows L, U [, F], then M (rel.rs `tax_rows`' equation order), over the legs' digit slots 64 j + 4 i + b
+fn tax_eval_fold(ab: &mut [Cp], g: &[u64], base: usize, x: &TaxTerms) -> u64 {
+    let dig = |v: u64, i: usize| if i < 16 { digit(v, i) } else { 0 };
+    // sign = 1: `10^6 leg + (10^6 - 1) + k = rate d_N + 10^6 bound + y + 16 k'`; sign = -1 (row U): `rate d_N + 10^6 bound
+    // + k = 10^6 leg + z + 16 k'`
+    let f = x.fee_leg;
+    let rows = [
+        (true, 0, 1usize, 1i64, x.tax_rate_lo, x.tax_floor),
+        (true, TAX_ROW, 1, -1, x.tax_rate_hi, x.tax_cap),
+        (f, TAX_F, 2, 1, x.fee_rate_lo, x.fee_floor),
+    ];
+    let (mut r, mut e) = (0u64, 0);
+    for (on, at, leg, sign, rate, bound) in rows {
+        if !on {
+            continue;
+        }
+        let (y, k) = (base + at, base + at + 4 * TAX_POS);
+        for i in 0..TAX_POS {
+            let w = g[e];
+            e += 1;
+            for b in 0..4 {
+                if i < 16 {
+                    tx_bit(ab, slot(64 * leg, 4, i, b), sign * (TAX_PPM << b), w);
+                    tx_bit(ab, slot(0, 4, i, b), -sign * ((rate as i64) << b), w);
+                }
+                tx_bit(ab, slot(y, 4, i, b), -(1 << b), w);
+            }
+            let mut c = -sign * TAX_PPM * dig(bound, i);
+            if sign == 1 {
+                c += dig(TAX_PPM as u64 - 1, i);
+            }
+            if i > 0 {
+                for b in 0..TAX_CB {
+                    tx_bit(ab, slot(k, TAX_CB, i - 1, b), 1 << b, w);
+                }
+                c -= TAX_OFF;
+            }
+            if i + 1 < TAX_POS {
+                for b in 0..TAX_CB {
+                    tx_bit(ab, slot(k, TAX_CB, i, b), -(16 << b), w);
+                }
+                c += 16 * TAX_OFF;
+            }
+            r = addq(r, mulq(w, modq(c)));
+        }
+    }
+    // row M: w + mu + m[i-1] = d_N + 16 m[i]
+    let (sl, m) = (base + TAX_M, base + TAX_M + 64);
+    for i in 0..16 {
+        let w = g[e];
+        e += 1;
+        for b in 0..4 {
+            tx_bit(ab, slot(sl, 4, i, b), 1 << b, w);
+            tx_bit(ab, slot(0, 4, i, b), -(1 << b), w);
+        }
+        if i > 0 {
+            tx_bit(ab, m + i - 1, 1, w);
+        }
+        if i < 15 {
+            tx_bit(ab, m + i, -16, w);
+        }
+        r = addq(r, mulq(w, modq(dig(x.min_amt, i))));
+    }
     r
 }
 
@@ -1440,6 +1558,7 @@ fn verify_body(
         va: [[0; 16]; SVL],
         fee: 0,
         amount: 0,
+        tax: TaxTerms::default(),
         win: 0,
     };
     if !parse_stmt(&mut t, s, code, stmt) {
@@ -1973,9 +2092,6 @@ impl Ctx {
     /// Relation `ri`'s keys, the shared `Ar` and its specialised-verifier tables, each built at its first use and kept.
     /// A refusal of `setup` (its shape checks) is `Err(Error::Internal)`.
     pub(crate) fn sv_ready(&mut self, ri: usize) -> Result<(), Error> {
-        if RELS[ri].op == crate::OP_TRANSFER_TAX {
-            return Ok(()); // no tables yet: verify_sv answers false (Task A6)
-        }
         self.rel_state(ri)?;
         let (Some(keys), Some(a)) = (&self.keys[ri], &self.a) else {
             return Err(Error::Internal);
@@ -2004,9 +2120,6 @@ impl Ctx {
             return Ok(false);
         }
         let r = &RELS[ri];
-        if r.op == crate::OP_TRANSFER_TAX {
-            return Ok(false); // the specialised verifier has no form of R_TX_TAX before Task A6
-        }
         self.sv_ready(ri)?;
         let (Some(ar), Some(s)) = (&self.sv, &self.svrel[ri]) else {
             return Err(Error::Internal);
@@ -2042,9 +2155,6 @@ mod tests {
         c.rel_state(0).unwrap();
         let ar = Ar::new(c.a.as_ref().unwrap()).unwrap();
         for (ri, r) in RELS.iter().enumerate() {
-            if r.op == crate::OP_TRANSFER_TAX {
-                continue; // Task A6
-            }
             c.rel_state(ri).unwrap();
             let s = setup(&ar, r, c.keys[ri].as_ref().unwrap()).unwrap();
             let (p, qm) = (r.p, r.p.quad_eval.quad_many);

@@ -108,7 +108,7 @@ mod harness {
     const K_M0: usize = 13;
     /// the auditorOn word of R_TX / R_TX0 / R_TXM changed (P6e R6), must be rejected
     pub const K_AUD: usize = NK - 2;
-    /// the M word of R_TXM changed (P6-ANON R4), must be rejected
+    /// the M word of R_TXM (P6-ANON R4) or the rule block of R_TX_TAX changed, must be rejected
     pub const K_LEGS: usize = NK - 3;
 
     /// R_TXM shapes (M, auditorOn, log2 M), relation 6 + t, as pqz_bench's TXB
@@ -128,7 +128,9 @@ mod harness {
     ];
     /// R_TXS, then R_TXS0 (op 1 under PQZL_SPLIT_ID, three-key spec K3-0004; pqz_bench's order)
     const TXS_REL: usize = 6 + TXD.len();
-    pub const NREL: usize = 8 + TXD.len();
+    /// the eight forms (S, F, A) of R_TX_TAX, on the bench's honest statements (feature `bench`)
+    const TAX_REL: usize = 8 + TXD.len();
+    pub const NREL: usize = TAX_REL + if cfg!(feature = "bench") { 8 } else { 0 };
 
     /// relation names (R_TX0 is op 1 with the 66,560-byte statement: relations are named by index, not by op)
     pub fn name(rel: usize) -> String {
@@ -141,6 +143,7 @@ mod harness {
             5 => "R_TX0".into(),
             r if r == TXS_REL => "R_TXS".into(),
             r if r == TXS_REL + 1 => "R_TXS0".into(),
+            r if r >= TAX_REL => format!("R_TAX{:03b}", r - TAX_REL),
             _ => format!(
                 "R_TXM{}{}",
                 TXD[rel - 6].0,
@@ -149,6 +152,9 @@ mod harness {
         }
     }
     fn op(rel: usize) -> u8 {
+        if rel >= TAX_REL {
+            return 16;
+        }
         if rel >= TXS_REL {
             return 1;
         }
@@ -161,6 +167,7 @@ mod harness {
             5 => 0x81,
             r if r == TXS_REL => 0x41,
             r if r == TXS_REL + 1 => 0xc1,
+            r if r >= TAX_REL => 0x10 | (r - TAX_REL) as u8,
             0..=4 => op(rel),
             _ => 0x70 | (TXD[rel - 6].1 as u8) << 3 | TXD[rel - 6].2,
         }
@@ -170,6 +177,7 @@ mod harness {
         match rel {
             0 => (PREFIX + 32, pqzl::N),
             3 | 4 => (DISC_PK, (DISC_STMT - DISC_PK) / 8),
+            r if r >= TAX_REL => (HEADER + 384, (stlen - HEADER - 384) / 8),
             _ => (HEADER, (stlen - HEADER) / 8),
         }
     }
@@ -188,6 +196,18 @@ mod harness {
         s: [i8; pqzl::N],
         e: [i16; pqzl::N],
         pk: Box<[u8; PV]>,
+    }
+
+    /// the bench's honest statement and witness of a form of R_TX_TAX
+    fn make_tax(form: usize) -> (Vec<u8>, Vec<u8>) {
+        #[cfg(feature = "bench")]
+        {
+            let b = pqzl::bench::Bench::new().expect("bench setup");
+            let (_, _, st, w) = b.instance(pqzl::bench::TAX_REL + form);
+            (st.to_vec(), w.to_vec())
+        }
+        #[cfg(not(feature = "bench"))]
+        unreachable!("form {form} without feature bench: NREL has no tax form")
     }
 
     /// one case: a kind, the statement (None: the honest one) and the proof
@@ -705,7 +725,19 @@ mod harness {
                 }
                 check(K_LEGS, Some(st2), pf.to_vec());
             }
-            if op == 1 || op == 7 {
+            if op == 16 {
+                // a word of the rule block, or any other byte of it
+                let mut st2 = st.to_vec();
+                let i = HEADER + 32 * (self.rnd() % 12) as usize;
+                let j = if self.rnd() & 1 == 1 {
+                    31
+                } else {
+                    (self.rnd() % 32) as usize
+                };
+                st2[i + j] ^= (1 + self.rnd() % 255) as u8;
+                check(K_LEGS, Some(st2), pf.to_vec());
+            }
+            if op == 1 || op == 7 || op == 16 {
                 // the auditorOn word: the other form's value, 2, or a random high byte set
                 let mut st2 = st.to_vec();
                 match self.rnd() % 3 {
@@ -807,6 +839,8 @@ mod harness {
         for rel in 0..NREL {
             let np = if rel < 6 {
                 nps[rel]
+            } else if rel >= TAX_REL {
+                ntxm.min(1)
             } else if rel >= TXS_REL {
                 ntxs
             } else {
@@ -820,6 +854,7 @@ mod harness {
                     1 | 5 => g.make_tx(rel == 5), // both transfer forms
                     2 => g.make_burn(),
                     3 | 4 => g.make_disc(rel == 4),
+                    r if r >= TAX_REL => make_tax(r - TAX_REL),
                     r if r >= TXS_REL => g.make_txs(r == TXS_REL + 1),
                     _ => g.make_txm(rel - 6),
                 };

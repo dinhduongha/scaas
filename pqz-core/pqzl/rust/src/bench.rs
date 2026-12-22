@@ -2,7 +2,7 @@
 //! them natively, `wasm/` exports them to `wasm/run_wasm.mjs`. Same test RNG, same setup order and same seeds as the C
 //! bench, so the same proofs (its `proofs_fnv`). Only the honest R_TXM shapes are built (`txm_build` without the
 //! negative-case knobs of `txm_check`, which is not ported).
-use crate::rel::{DISC_AMOUNT, DISC_PK, HDR_AMOUNT, HDR_AUDITOR_ON, HDR_FEE, HDR_LEGS};
+use crate::rel::{DISC_AMOUNT, DISC_PK, HDR_AMOUNT, HDR_AUDITOR_ON, HDR_FEE, HDR_LEGS, TAX_BLOCK};
 use crate::PROOF_SYSTEM_SPLIT_ID;
 use crate::{
     encrypt, keypair_from_secret, Ctx, Error, HEADER_BYTES, PREFIX_BYTES, PROOF_SYSTEM_ID,
@@ -35,8 +35,10 @@ const TXB: &[(usize, usize)] = &[
 ];
 
 /// bench relations: R_REG, R_TX, R_BURN, R_DS, R_DR, R_TX0, then the R_TXM shapes, then R_TXS, R_TXS0 (op 1 under
-/// PQZL_SPLIT_ID, three-key spec K3-0004)
-pub const NREL: usize = 8 + TXB.len();
+/// PQZL_SPLIT_ID, three-key spec K3-0004), then the eight forms (S, F, A) of R_TX_TAX
+pub const NREL: usize = 16 + TXB.len();
+/// the first form of R_TX_TAX, (0, 0, 0), in the order S F A read as a number
+pub const TAX_REL: usize = 8 + TXB.len();
 /// R_TXS's bench index (R_TXS0 the next)
 pub const TXS_REL: usize = 6 + TXB.len();
 
@@ -62,6 +64,14 @@ pub const NAMES: [&str; NREL] = [
     "R_TXM16_0",
     "R_TXS",
     "R_TXS0",
+    "R_TAX000",
+    "R_TAX001",
+    "R_TAX010",
+    "R_TAX011",
+    "R_TAX100",
+    "R_TAX101",
+    "R_TAX110",
+    "R_TAX111",
 ];
 
 /// adversarial verify kinds (`step_verify_bad`)
@@ -440,6 +450,23 @@ impl Bench {
         ops[TXS_REL + 1] = crate::OP_TRANSFER;
         seedmul[TXS_REL] = 43;
         seedmul[TXS_REL + 1] = 47;
+        // setup_tax: the keys (sender, payee, tax account, fee payee, auditor) from the test RNG reseeded here (state saved
+        // and restored), one statement per form
+        let xs0 = xs.0;
+        xs.0 = 0x7E57AB1E7A8F0001;
+        let mut kx = Vec::new();
+        for _ in 0..5 {
+            kx.push(keygen(&mut xs)?);
+        }
+        for form in 0..8 {
+            let (st, wt) = tax_build(&mut xs, &kx, form)?;
+            stmt.push(st);
+            wit.push(wt);
+            ops[TAX_REL + form] = crate::OP_TRANSFER_TAX;
+            seedmul[TAX_REL + form] = 53 + 2 * form as u32;
+            keyoff[TAX_REL + form] = HEADER_BYTES + TAX_BLOCK;
+        }
+        xs.0 = xs0;
         Ok(Bench {
             ctx: Ctx::new(),
             fast: false,
@@ -509,6 +536,8 @@ impl Bench {
         const CODES: [u8; 6] = [3, 1, 2, 4, 5, 0x81];
         let code = if rel < 6 {
             CODES[rel]
+        } else if rel >= TAX_REL {
+            crate::params::set::TAX_FORMS[rel - TAX_REL].3
         } else if rel >= TXS_REL {
             [0x41, 0xc1][rel - TXS_REL]
         } else {
@@ -589,6 +618,93 @@ impl Bench {
             .iter()
             .fold(2166136261u32, |h, &b| (h ^ b as u32).wrapping_mul(16777619))
     }
+}
+
+/// `tax_build` (honest): the form `S << 2 | F << 1 | A` of R_TX_TAX: a net of 1,000, a tax of 100 (exactly 10 %), with F a
+/// fee of 13 (at least 1 % + 3), `minAmt` 500, public fee 7, from a balance of 1,000,000. Per form from the RNG, in this
+/// order: T's (r, e1, e2), each group's (r, e1) (payment, [fee], [sender's own]), e2 per leg, e2_f, e2 per auditor copy
+fn tax_build(xs: &mut Xs, kx: &[Key], form: usize) -> Result<(Vec<u8>, Vec<u8>), Error> {
+    let (s, f, a) = (form >> 2 & 1, form >> 1 & 1, form & 1);
+    let [kf, legs @ .., ka] = kx else {
+        return Err(Error::Internal);
+    };
+    let (balance, fee, m) = (1_000_000u64, 7u64, 2 + f);
+    let am = [1000u64, 100, 13];
+    let rest = digits(balance - fee - am[..m].iter().sum::<u64>());
+    let (rt, e1t, e2t) = (xs.r8(), xs.e16(), xs.e2());
+    let t = encrypt(&[&kf.pk], &[digits(balance)], &rt, &e1t, &[e2t])?;
+    let g: Vec<_> = (0..1 + f + s).map(|_| (xs.r8(), xs.e16())).collect();
+    let e2l: Vec<_> = (0..m).map(|_| xs.e2()).collect();
+    let e2f = xs.e2();
+    let e2a: Vec<_> = (0..a * m).map(|_| xs.e2()).collect();
+    // leg j's group and window; v_f's group the last with S = 1
+    let at = |j: usize| [(0, 0), (0, 1), (1, 0)][j];
+    let own = if s > 0 { f + 1 } else { 0 };
+
+    let mut st = vec![0x7Au8; PREFIX_BYTES];
+    st[..32].copy_from_slice(&crate::TAX_OP_TAG);
+    st[32..].copy_from_slice(if s > 0 {
+        &crate::PROOF_SYSTEM_TAX_SPLIT_ID
+    } else {
+        &crate::PROOF_SYSTEM_TAX_ID
+    });
+    st.extend((PREFIX_BYTES..HEADER_BYTES).map(|i| (i * 11 + form) as u8));
+    wr_word(&mut st[HDR_FEE..], fee);
+    for z in [HDR_TO_UA, HDR_AMOUNT, HDR_RECIPIENT] {
+        wr_word(&mut st[z..], 0);
+    }
+    wr_word(&mut st[HDR_AUDITOR_ON..], a as u64);
+    st[HDR_SALT..HDR_SALT + 16].fill(0);
+    let f64 = f as u64;
+    let ua = |b: u8, on: bool| [if on { b } else { 0 }; 32];
+    st.extend_from_slice(&ua(0x11, true));
+    st.extend_from_slice(&ua(0x22, true));
+    st.extend_from_slice(&ua(0x33, f > 0));
+    for x in [100_000, 0, 100_000, 0, 500, 10_000 * f64, 3 * f64] {
+        let mut w = [0u8; 32];
+        wr_word(&mut w, x);
+        st.extend_from_slice(&w);
+    }
+    st.extend_from_slice(&ua(0x44, true));
+    st.extend_from_slice(&ua(0x55, true));
+    st.extend_from_slice(&kf.pk[..]);
+    legs[..m]
+        .iter()
+        .for_each(|k| st.extend_from_slice(&k.pk[..]));
+    if a > 0 {
+        st.extend_from_slice(&ka.pk[..]);
+    }
+    st.extend_from_slice(&t.u[..]);
+    st.extend_from_slice(&t.vs[0]);
+    for (r, e1) in &g {
+        st.extend_from_slice(&encrypt(&[&kf.pk], &[[0; 16]], r, e1, &[[0; 16]])?.u[..]);
+    }
+    for j in 0..m {
+        let (r, e1) = &g[at(j).0];
+        st.extend_from_slice(&encrypt(&[&legs[j].pk], &[digits(am[j])], r, e1, &[e2l[j]])?.vs[0]);
+    }
+    let (r, e1) = &g[own];
+    st.extend_from_slice(&encrypt(&[&kf.pk], &[rest], r, e1, &[e2f])?.vs[0]);
+    for j in 0..a * m {
+        let ((r, e1), w) = (&g[at(j).0], [at(j).1]);
+        let c = crate::encrypt_win(&[&ka.pk], &w, &[digits(am[j])], r, e1, &[e2a[j]])?;
+        st.extend_from_slice(&c.vs[0]);
+    }
+
+    let mut wt = Vec::new();
+    key_wit(&mut wt, kf);
+    for (r, e1) in &g {
+        i8s(&mut wt, &r[..]);
+        le16s(&mut wt, &e1[..]);
+    }
+    e2l.iter().for_each(|x| le16s(&mut wt, x));
+    le16s(&mut wt, &e2f);
+    e2a.iter().for_each(|x| le16s(&mut wt, x));
+    am[..m]
+        .iter()
+        .for_each(|&x| wt.extend_from_slice(&digits(x)));
+    wt.extend_from_slice(&rest);
+    Ok((st, wt))
 }
 
 /// `txm_build` (honest): sender KTS, leg j to KTR[j] in group j / lpg (S_AUD legs with the auditor, 4 without; R0-1),

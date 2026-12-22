@@ -176,6 +176,18 @@ fn prove(ctx: &mut Ctx, st: &[u8], w: &[u8]) -> Result<Vec<u8>, Error> {
     ctx.prove(OP_TRANSFER_TAX, st, w, &[9; 32])
 }
 
+/// the generic and the specialised verifier's verdict, required equal, errors kept
+fn verify_op(ctx: &mut Ctx, op: u8, st: &[u8], pf: &[u8]) -> Result<bool, Error> {
+    let g = ctx.try_verify(op, st, pf);
+    #[cfg(feature = "sv")]
+    assert_eq!(ctx.try_verify_fast(op, st, pf), g, "verify_fast != verify");
+    g
+}
+
+fn verify(ctx: &mut Ctx, st: &[u8], pf: &[u8]) -> Result<bool, Error> {
+    verify_op(ctx, OP_TRANSFER_TAX, st, pf)
+}
+
 #[test]
 fn tax_every_form_proves_and_verifies() {
     let (k, mut ctx) = (keys(), Ctx::new());
@@ -184,11 +196,7 @@ fn tax_every_form_proves_and_verifies() {
         let (st, w) = honest(&k, form);
         assert!(lens.insert(st.len()), "{form:?}: a length of its own");
         let pf = prove(&mut ctx, &st, &w).expect("an honest payment");
-        assert_eq!(
-            ctx.try_verify(OP_TRANSFER_TAX, &st, &pf),
-            Ok(true),
-            "{form:?}"
-        );
+        assert_eq!(verify(&mut ctx, &st, &pf), Ok(true), "{form:?}");
         eprintln!(
             "R_TX_TAX {form:?} ({}): statement {} B, proof {} B",
             pqzl::SET,
@@ -196,14 +204,13 @@ fn tax_every_form_proves_and_verifies() {
             pf.len()
         );
         // the same proof under another op, and one byte of it changed
-        assert_eq!(ctx.try_verify(pqzl::OP_TRANSFER_MULTI, &st, &pf), Ok(false));
+        assert_eq!(
+            verify_op(&mut ctx, pqzl::OP_TRANSFER_MULTI, &st, &pf),
+            Ok(false)
+        );
         let mut bad = pf.clone();
         bad[pf.len() / 2] ^= 1;
-        assert_eq!(
-            ctx.try_verify(OP_TRANSFER_TAX, &st, &bad),
-            Ok(false),
-            "{form:?}"
-        );
+        assert_eq!(verify(&mut ctx, &st, &bad), Ok(false), "{form:?}");
     }
 }
 
@@ -221,7 +228,7 @@ fn tax_floor_rounding_proves() {
         BALANCE - 1118 - FEE,
     );
     let pf = prove(&mut ctx, &st, &w).expect("floor(100.5) = 100");
-    assert_eq!(ctx.try_verify(OP_TRANSFER_TAX, &st, &pf), Ok(true));
+    assert_eq!(verify(&mut ctx, &st, &pf), Ok(true));
 }
 
 fn rule() -> Value {
@@ -299,20 +306,12 @@ fn tax_block_word_changed_rejected() {
     let (k, mut ctx) = (keys(), Ctx::new());
     let (st, w) = honest(&k, (false, true, true));
     let pf = prove(&mut ctx, &st, &w).unwrap();
-    assert_eq!(
-        ctx.try_verify(OP_TRANSFER_TAX, &st, &pf),
-        Ok(true),
-        "the control"
-    );
+    assert_eq!(verify(&mut ctx, &st, &pf), Ok(true), "the control");
     for i in 0..12 {
         let mut x = st.clone();
         x[HEADER_BYTES + 32 * i + 31] ^= 1;
         assert!(TaxTerms::read(&x[HEADER_BYTES..HEADER_BYTES + 384]).is_some());
-        assert_eq!(
-            ctx.try_verify(OP_TRANSFER_TAX, &x, &pf),
-            Ok(false),
-            "word {i}"
-        );
+        assert_eq!(verify(&mut ctx, &x, &pf), Ok(false), "word {i}");
     }
     // the parser: a word above its range, and a fee payee that is not the form's, refuse the prover too
     for (i, b) in [(3, 0x10u8), (5, 0x10), (8, 0x10)] {
@@ -387,7 +386,7 @@ fn tax_violated_row_rejected_by_the_verifier() {
         let p = prove(&mut ctx, st, w);
         pqzl::set_cheat(0);
         let p = p.expect("the hook prover proves it");
-        ctx.try_verify(OP_TRANSFER_TAX, st, &p)
+        verify(&mut ctx, st, &p)
     };
     for form in [(false, true, false), (true, true, true)] {
         let (st, w) = honest(&k, form);
@@ -443,17 +442,9 @@ fn tax_ciphertext_rows() {
     for (what, off, b) in at {
         let mut x = st.clone();
         x[off..off + b.len()].copy_from_slice(b);
-        assert_eq!(
-            ctx.try_verify(OP_TRANSFER_TAX, &x, &pf),
-            Ok(false),
-            "{what}"
-        );
+        assert_eq!(verify(&mut ctx, &x, &pf), Ok(false), "{what}");
         if let Ok(p) = prove(&mut ctx, &x, &w) {
-            assert_eq!(
-                ctx.try_verify(OP_TRANSFER_TAX, &x, &p),
-                Ok(false),
-                "{what}, proved"
-            );
+            assert_eq!(verify(&mut ctx, &x, &p), Ok(false), "{what}, proved");
         }
     }
 }
