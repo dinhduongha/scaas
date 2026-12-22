@@ -1450,9 +1450,7 @@ const POOL_SIGNED = [
 
 function signedRows(set) {
   const files = ["typed.json", "auth.json"];
-  const rows = Object.fromEntries(
-    files.map((f) => [f, JSON.parse(readFileSync(`${DIR}/${set}/${f}`, "utf8")).signed]),
-  );
+  const rows = Object.fromEntries(files.map((f) => [f, JSON.parse(readFileSync(`${DIR}/${set}/${f}`, "utf8")).signed]));
   const purposeTag = keccak_256(Buffer.from(PURPOSE_PQZ_POOL));
   const poolSigned = POOL_SIGNED.map(([file, struct]) => {
     const index = rows[file].findIndex((r) => r.struct === struct);
