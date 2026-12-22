@@ -692,3 +692,97 @@ export function poolViewKeyImport(bytes, ua, kemRecords, qs, { kemSeedOf, kemPkH
   if (k.scope === 1 ? !rebuilt.includes(k.version) : rebuilt.length === 0) refuse("no registered KEM record rebuilds");
   return { ...k, check, rebuilt, outside };
 }
+
+// ------------------------------------------------------------------ PQP-0115's wire forms (pqz-pool L3 Task 5)
+// A payment request, its payout-key bundle and the off-chain resend come from another party: named fields, each its
+// fixed length, every length (the bundle's too) checked before any field is read (`Argument`). Then the form's rules:
+// family 2, `k >= 1` (0 is the unversioned self address `d_0`), every `a_k` word `< q` of the set, a bundle only on a
+// request offering a hidden PQZ-account payout (never on a published one, which is note-only), its scope 1 to 3 and its
+// opening fields by scope. The reference of requests.json's rows; the payer's checks against a key or a record are
+// Task 6's. Public data only.
+
+export const POOL_KEM_PK = 1601;
+/** A payment request's fields and lengths (`bundle` beside them, optional). */
+export const POOL_REQUEST = Object.freeze([
+  ["recipient", 32],
+  ["family", 1],
+  ["kemVersion", 8],
+  ["kemPkHash", 32],
+  ["chainUid", 32],
+  ["token", 20],
+  ["k", 4],
+  ["aK", 64],
+  ["kemPk", POOL_KEM_PK],
+]);
+/** The bundle's fields at the set's PQZ key length `pkLen`; the two opening fields are optional. */
+export const poolBundleForm = (pkLen) => [
+  ["scope", 1],
+  ["version", 8],
+  ["pqzKey", pkLen],
+  ["pqzKeyHash", 32],
+];
+export const POOL_BUNDLE_OPEN = Object.freeze([
+  ["openKem", POOL_KEM_PK],
+  ["openKemHash", 32],
+]);
+/** A resend's fields and lengths (PQP-0039). */
+export const POOL_RESEND = Object.freeze([
+  ["chainUid", 32],
+  ["token", 20],
+  ["depositNo", 8],
+  ["leafIndex", 4],
+  ["kemVersion", 8],
+  ["kemCt", 1600],
+  ["sealedNote", 133],
+]);
+
+/// every name of `o` in `form`, `optional` or `nested`, every name of `form` there, each byte string its length
+function wireLengths(o, form, optional = [], nested) {
+  if (typeof o !== "object" || o === null || o instanceof Uint8Array) refuse("not named fields");
+  const all = [...form, ...optional];
+  for (const n of Object.keys(o)) if (n !== nested && !all.some(([m]) => m === n)) refuse(`field ${n}`);
+  for (const [n, len] of all) {
+    if (!(n in o)) {
+      if (form.some(([m]) => m === n)) refuse(`field ${n} missing`);
+      continue;
+    }
+    if (!(o[n] instanceof Uint8Array) || o[n].length !== len) refuse(`${n}: ${len} bytes`);
+  }
+}
+
+/** A payment request's named fields (`published`: read from the registry, note-only); `q` the set's, `pkLen` its PQZ key
+ *  length. Returns `{ kemVersion, k, aK, bundle: { scope, version } | null }`. */
+export function poolRequestForm(fields, { q, pkLen, published }) {
+  wireLengths(fields, POOL_REQUEST, [], "bundle");
+  const b = fields.bundle;
+  if (b !== undefined) {
+    if (published) refuse("a bundle on a note-only request");
+    wireLengths(b, poolBundleForm(pkLen), POOL_BUNDLE_OPEN);
+  }
+  if (fields.family[0] !== 2) refuse("family");
+  const k = Number(new DataView(fields.k.buffer, fields.k.byteOffset, 4).getUint32(0));
+  if (k === 0) refuse("k = 0");
+  const aK = Array.from({ length: 8 }, (_, i) => word(fields.aK, 8 * i));
+  if (aK.some((w) => w >= BigInt(q))) refuse("a_k word >= q");
+  let bundle = null;
+  if (b !== undefined) {
+    const scope = b.scope[0];
+    if (scope < 1 || scope > 3) refuse("scope");
+    const open = "openKem" in b;
+    const hashed = "openKemHash" in b;
+    if (scope === 1 ? open || hashed : !hashed || open !== b.openKemHash.some((x) => x !== 0))
+      refuse("the opening fields");
+    bundle = { scope, version: word(b.version, 0) };
+  }
+  return { kemVersion: word(fields.kemVersion, 0), k, aK, bundle };
+}
+
+/** A resend's named fields, by length, then its integers (the sentinels `2^64 - 1` and `2^32 - 1` are values). */
+export function poolResendForm(fields) {
+  wireLengths(fields, POOL_RESEND);
+  return {
+    depositNo: word(fields.depositNo, 0),
+    leafIndex: new DataView(fields.leafIndex.buffer, fields.leafIndex.byteOffset, 4).getUint32(0),
+    kemVersion: word(fields.kemVersion, 0),
+  };
+}

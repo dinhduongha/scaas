@@ -36,6 +36,8 @@ const POOL_STAGES = [
   "auth.json",
   "step1.json",
   "seeds.json",
+  // the stage forms' per-set file (pqz-pool L3 Task 5, P-24)
+  "requests.json",
   "proofs/RAGEQUIT-PUB-A0C0L0U0-mds.bin.json",
 ];
 /// seeds.json's inputs outside the set's directory, relative to smartcontracts/vectors
@@ -115,6 +117,11 @@ test("a full check refuses a missing set or stage", () => {
     assert.equal(seeds.status, 1, seeds.stdout);
     assert.match(seeds.stdout, /missing n2304-kmax4096\/seeds\.json/);
     copyFileSync(join(DIR, set, "seeds.json"), join(d, set, "seeds.json"));
+    rmSync(join(d, set, "requests.json"));
+    const requests = run("--check", "--set", set, "--dir", d);
+    assert.equal(requests.status, 1, requests.stdout);
+    assert.match(requests.stdout, /missing n2304-kmax4096\/requests\.json/);
+    copyFileSync(join(DIR, set, "requests.json"), join(d, set, "requests.json"));
     rmSync(join(d, "viewkeys.json"));
     const forms = run("--check", "--set", set, "--dir", d);
     assert.equal(forms.status, 1, forms.stdout);

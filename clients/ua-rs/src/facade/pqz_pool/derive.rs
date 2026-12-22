@@ -288,8 +288,13 @@ pub(crate) fn q_of(set: PoolSet) -> u64 {
     h::constants(set, PoolMatrix::Mds).q
 }
 
+thread_local! {
+    static DERIVES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+}
+
 /// A line's output over raw `info` on branch bytes `s`: `W_s(info)` (`len` none) or `HKDF(s, ∅, info, len)`.
 pub(crate) fn raw(set: PoolSet, s: &[u8], info: &[u8], len: Option<usize>) -> Result<Derived> {
+    DERIVES.with(|n| n.set(n.get() + 1));
     Ok(match len {
         None => Derived::W(w_with(q_of(set), |c| {
             hkdf_sha256(s, &[], &[info, &c.to_be_bytes()].concat(), 64)
@@ -350,6 +355,11 @@ pub(crate) mod vectors {
             Derived::W(w) => Out::W(*w),
             Derived::Bytes(b) => Out::Bytes(b.to_vec()),
         }
+    }
+
+    /// How many table lines this thread derived (a refusal before any derivation leaves it unchanged).
+    pub fn vectors_pqz_pool_derivations() -> usize {
+        DERIVES.with(|n| n.get())
     }
 
     /// `poolSeed` of `ua`.

@@ -35,6 +35,7 @@ test("check refuses stale input", () => {
         "auth.json",
         "step1.json",
         "seeds.json",
+        "requests.json",
         "proofs/RAGEQUIT-PUB-A0C0L0U0-mds.bin.json",
       ].map((f) => `pqz-pool/${set}/${f}`),
       `pqz/${set}/statement_transfer.json`,
