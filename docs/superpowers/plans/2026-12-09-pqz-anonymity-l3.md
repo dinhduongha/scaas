@@ -1342,6 +1342,20 @@ with a leaf count at and below its `changeIndex`. A box handed to a call is rech
   as it was (a line at its root stays at its root), nothing derived, no entry written, the line not dropped and
   not named unmatched, the change position named in the result as waiting, the outcome of an unsettled delivery
   below. A call handed no head for a line starts at its root.
+- Required, **added (spec fix 2026-12-22; PQP-0112's Change of that day):** every line the call follows that ends
+  live or waiting returns the sealed entry of its live opening, with or without a spend (a head at the root of an
+  own deposit included), and the live note's nullifier (secret-derived, of `poolScan`'s class: the caller keeps it
+  sealed, never logged or sent; no public output); a call handed such an entry continues
+  the line with no input of its root, its result naming the line by the handed entry's position and the public
+  field of the line the entry holds, with no root position the entry does not hold; the words named by index are at most one per entry and one per record
+  handed, counted before any is read; a non-canonical word, an index named twice, one the page also covers and one
+  at or above the leaf count each `Argument` before any key; any partition into calls equals the whole
+  call. Tests: a line with no spend continued from its entry alone by a later call, the result naming it with no
+  root input and no root position invented; the returned nullifier equal
+  to the later spend record's; each of the four refusals alone with the whole input as control; an entry with no
+  spend whose position holds other words unmatched, the genuine one followed (the control); the closed output list
+  gains the live nullifier, marked secret-derived. Mutants: no entry for a line with no spend; the entry's recheck
+  skipped, killed by the unmatched case; a continued line's root taken from the entry's own position.
 - Required, **a followed spend's change lies below the leaf count** (Codex re-read 2, R3-3; controller call 15).
   A withdraw or a step A inserts its change leaf in the transaction that writes its nullifier record (PQP-0026's
   effects, PQP-0007, PQP-0009; a ragequit inserts none), so no one read holds a spend record whose `changeIndex`
