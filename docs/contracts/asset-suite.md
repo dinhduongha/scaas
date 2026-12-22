@@ -643,8 +643,8 @@ reads the signed payee (the router). Tests: `test/as/Tax.t.sol` (`test_setTaxRat
 `FeeLegs.t.sol`.
 
 **Change (owner 2026-12-22; SPECIFIED, nothing built).** "No tax classes, one rate" stays for the public tax; the
-confidential tax of a regulated confidential token holds a set of tax classes under bit 23, the class of a payment by
-the seller's signed request ([decisions](../decisions/CTR-AS-0019.md), [CTR-AS-0032](../decisions/CTR-AS-0032.md)).
+confidential tax of a regulated confidential token holds a set of tax classes under bit 23, the class of a payment named by
+its buyer in its signed words, from the seller's off-chain invoice ([decisions](../decisions/CTR-AS-0019.md), [CTR-AS-0032](../decisions/CTR-AS-0032.md)).
 
 ## 3. Vesting and streaming
 
