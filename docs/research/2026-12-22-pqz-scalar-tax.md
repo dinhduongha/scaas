@@ -243,7 +243,104 @@ are linked to one another as customers of `S`, and nothing shows that they bough
 unrelated ciphertexts. A UA is a person only where a KYC provider says so. To the state under A, the ten `T` values
 are equal, so the ten purchases are visibly the same price.
 
-## 5. Options and recommendation
+## 5. A minimum confidential amount
+
+The owner adds (2026-12-22): an operation may require that the hidden amount sent is at least a public threshold
+`minAmt`. Plain transfers do not need it; it belongs to the payment-with-tax operation (`R_TXT`) or another named op.
+
+### 5.1 The relation
+
+Amounts are `< 2^64` by 16 base-16 digits (line 388, CTR-PQZ-0017 at line 903). The bound is on the **net `N`**: it
+is what the seller receives and the tax base, and since `T = ⌊ρ·N / 10^6⌋` is fixed by `N`, a floor on `N` is a floor
+`minAmt + ⌊ρ·minAmt / 10^6⌋` on `N + T`. With the rate on the gross (question 5) the bound goes on the gross.
+
+Two routes, both linear and both inside `R_TXT`:
+
+- **A second decomposition.** Witness `y = N − minAmt` as 16 digits `w[i] ∈ [0, 16)` and one row over Z, with
+  `μ = digits(minAmt)` public:
+
+  ```
+  row 10   w[i] + μ[i] + k″[i−1] = d_0[i] + 16·k″[i],   i < 16,  k″[−1] = k″[15] = 0,  k″[i] ∈ {0, 1}
+           hence y + minAmt = N with 0 ≤ y < 2^64, so N ≥ minAmt
+  ```
+
+  Cost: 64 digit bits and 15 carry bits, **79 witness bits at every set** (the digit base and the 64-bit width are the
+  same at the four sets; only row 7's `MBITS` / `CBITS` follow `K_MAX`), beside about 360 for rows 8–9 and 981 for
+  `R_TXM` at `M = 2` [estimate; proof bytes and prover time not measured]. On the total of two legs the carries are in
+  `{−1, 0, 1}`: 94 bits [estimate]. `minAmt = 0` makes the row hold with `y = N`, so one relation serves tokens with
+  and without a minimum.
+- **A shift, with no new witness.** The leg encrypts `y`, and the contract adds the public `Trivial(digits(minAmt))`
+  to the credit, as it adds `Trivial(digits(shieldIn))` today (line 384). Row 7 and row 8 take `μ[i]` as a public term,
+  like the fee digits `f[i]`. `y < 2^64` is already proven, so `N = y + minAmt ≥ minAmt` costs nothing in the proof.
+  It costs elsewhere: the credit is two units of the recipient's `K_MAX` (a ciphertext and a plain term), or a second
+  queue entry (about 26 k gas, line 841); the auditor copy, the memo and the disclosure relations must all read
+  "amount = decrypted value + `minAmt`".
+
+The decomposition is the simpler one: 79 bits against a change to the credit accounting. Either way it rides in the
+`R_TXT` change: one relation, one `proofSystemId`, one gate, one audit round, with `ρ` and `minAmt` as two public
+statement words. It must not become a second relation change later.
+
+With decoy pairs (§4.3) a floor per leg would forbid the zero-amount decoys or mark the real pair. There the floor
+goes on the sum over the pairs, which a decoy leaves unchanged.
+
+### 5.2 Where `minAmt` comes from
+
+| Source | Who sets it | Fit |
+|---|---|---|
+| A statement word written by the contract | whatever the contract reads; never the payer | required in every case: the payer's proof fails for any other value |
+| The token's configuration, immutable | the creator, at `initialize` | simplest; a dust floor that never moves, like `minDecoyFee` (line 1136) |
+| The token's configuration, under governance | the holder of bit 23 `TAX` on kinds 12 and 13, as `setTaxRate`: a raise after the notice period, a decrease at once (CTR-AS-0019) | a tax threshold that the state may move |
+| The seller's signed request | the seller, per request | a purchase floor; it leaks (§5.3) |
+| Per op | the entry point: the taxed payment has it, a plain transfer does not | as the owner states it |
+
+Fit: the token's configuration under bit 23, read by the taxed-payment entry only. A seller's own floor, if wanted, is
+the larger of the two and comes from the token's allowed tiers, not a free value.
+
+Bounds: `minAmt < 2^64` by its 16 digits, and `minAmt ≤ maxShielded` (`≤ 2^62`, line 827), since a floor above the
+shielded supply makes the operation unusable for everyone; the setter refuses it. It is in shielded units, before
+`shieldScale`. It is independent of the fees: `confidentialFee`, `verifierFee` and `decoyFee` are public, paid on top
+and not part of `N` (lines 863–869), so the existing condition `confidentialFee + verifierFeeMax + 8·minDecoyFee <
+2^64` (line 904) is unchanged; the payer's balance must cover `N + T + fees` as today.
+
+ABI shape under explicit parameters: a named `uint64`-range field in the token's tax configuration with its own
+setter and view beside the rate's; one named 32-byte statement word; a named typed field in the seller's EIP-712
+request if that source is used. The payer's entry takes no `minAmt` argument: the contract reads it.
+
+### 5.3 Leakage
+
+The chain learns `N ≥ minAmt` for every taxed payment, by design, and with the rate `T ≥ ⌊ρ·minAmt / 10^6⌋`. The
+bound is one-sided, so the rate class narrows nothing further.
+
+- A token-wide value links nothing: every payment carries the same word.
+- A per-seller value adds no link either, as the seller is already public (§4.3).
+- A **per-request** value is a public fingerprint of the order. Ten buyers of one item would carry the same unusual
+  word and be linked to the item. A seller that sets it to the price publishes the price, since a buyer pays exactly
+  the floor. This is why the seller's value should come from a few public tiers.
+- A value that governance moves over time gives one inequality per payment at the value then in force.
+
+No party decrypts anything for another (ARCH-POS-0013): the payer proves a fact about its own plaintext.
+
+### 5.4 What it does and does not do
+
+It does: stop dust and spam credits on the taxed form (beside `minDecoyFee`); give a purchase floor; give a tax
+threshold ("this form is for payments of at least `minAmt`").
+
+It does not stop a payer splitting a payment to stay **under** a reporting threshold: that needs an upper bound. A
+confidential maximum `N ≤ maxAmt` is the same construction, `y′ = maxAmt − N` with 16 digits and one row, another 79
+bits [estimate], and both together publish an interval. But a maximum per payment does not stop splitting either; it
+forces it. A threshold on what one payer sends in a period is a bound on a sum over that payer's past debits, a
+different and much larger relation, not designed here.
+
+### 5.5 Zether
+
+Classical Zether proves the amount in `[0, 2^64)` by a Bulletproof on a commitment to it (`n_v = 64`, line 73). A
+minimum is that proof on the commitment shifted by the public `minAmt·G`: the verifier does one more fixed-base
+multiplication and addition, and the proof keeps its size, with the amount then bounded by `2^64 + minAmt` and the
+balance's own range proof and `MAX_TOTAL_SHIELDED = 2^54` holding the top. Keeping both bounds as separate ranges adds
+one 64-bit range to the aggregate [estimate, not measured]. It is a change to Zether's own statement and vectors, a
+separate item from PQZ's.
+
+## 6. Options and recommendation
 
 | Option | What it is | Enforces the rate | Core change |
 |---|---|---|---|
@@ -254,7 +351,7 @@ are equal, so the ten purchases are visibly the same price.
 **Recommendation: option 3**, with the rate public and floor rounding as CTR-AS-0019; design B if the state should
 see totals only, A if it should see every payment. It is the only option that answers the owner's objection on chain.
 Option 2 needs no cryptographic work and can ship first if detection is enough for a pilot. Do not build option 1 for
-tax. For interest and same-token distributions use a public index over shares, with no change to PQZ. A scalar entry
+tax. The minimum amount (§5) rides in the same relation as row 10. For interest and same-token distributions use a public index over shares, with no change to PQZ. A scalar entry
 is worth building only for an integer distribution in another token, and has no claimant today.
 
 **The first answer.** "No relinearization" holds trivially: PQZ never multiplies two ciphertexts. "Re-derive the
@@ -263,7 +360,7 @@ noise bound" holds and is simpler than stated: charge `c` units; but the budget 
 tax: the product stays under the payer's or the seller's key. The answer missed division and rounding, the key, the
 `2^64` bound on `c·m`, and the hidden change of supply.
 
-## 6. Open questions for the owner
+## 7. Open questions for the owner
 
 1. **Does the state learn each purchase, or only a total per seller per period?** Each purchase: design A or D,
    simplest, the state can rebuild every `N` within ±`10^6/ρ` units. Totals only: design B, one more contract rule,
@@ -286,8 +383,16 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
    evasion and makes every payment to a merchant a two-leg debit.
 9. **Op 7 is off on opening tokens** (`OpUnsupported`, line 1239). A taxed transfer there needs the split-randomness
    form as well.
+10. **Is a minimum confidential amount wanted on the taxed payment, and on which amount?** The net `N` (79 witness
+    bits [estimate], §5.1) is the proposal; it must be decided with `R_TXT` so that there is one relation change.
+11. **Who sets `minAmt`?** Immutable at creation, or the holder of bit 23 `TAX` with the rate's delay rule. A
+    seller's own floor leaks the order or the price unless it comes from a few public tiers (§5.3).
+12. **Is a confidential maximum wanted as well?** The same construction, another 79 bits [estimate]; the two publish
+    an interval. It does not stop splitting below a reporting threshold.
+13. **Is a bound on a payer's total per period wanted?** That is the control against splitting. It is a relation over
+    the payer's past debits, not designed and not sized.
 
-## 7. References
+## 8. References
 
 - `docs/contracts/pq-zero-knowledge.md`: §4.2–4.3 (encoding, noise), §7.2 (CTR-PQZ-0006), §7.4 (`R_TX`, `R_TXM`,
   CTR-PQZ-0005, CTR-PQZ-0026), §7.5 (burn and refresh), §7.9 (disclosure).
