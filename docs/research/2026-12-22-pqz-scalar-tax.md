@@ -457,6 +457,66 @@ contract, neither chosen by the buyer beyond paying a relayer fee or not:
 
 Twelve combinations, two leg layouts, one relation per route under the proposal.
 
+### 4.7 An optional `payNo`: telling the seller what the payment is for (owner 2026-12-22)
+
+The owner asks whether a taxed confidential payment can carry an optional `payNo`, so that the seller knows which
+order or invoice it settles. It can; the question is who else reads it.
+
+**As built.** The public pay entries carry a `PayMeta` (`salt`, `payNo` up to 256 B, `save`, `schema`, `body`); their
+`entryRef` is its commitment `metaPayId(PayMeta)`, salted with 32 random bytes (CTR-MTX-0003, its Change of
+2026-11-10; CLI-SGN-0038). A clear `payNo` or a schema 1 or 2 body is not recommended and never refused; wallets
+warn; schema 4 is the encrypted body, and its encryption is not specified (ARCH-POS-0017; `architecture.md`, the
+four-condition test). A PQZ transfer's `entryRef` is another thing: `keccak256` over the token, `fromUA` and
+`sendCounter` (`pq-zero-knowledge.md` line 1066), and the pool withdraw has no `fromUA`. So the taxed payment needs
+its own word, called `payId` here: `payId = metaPayId(PayMeta)`.
+
+**Binding, in every option.** `payId` is a public statement word of `R_TX_TAX` and of `R_NOTE_OUT_TAX`, written by
+the contract from the call, as `memoHash` is a header word today (CTR-PQZ-0023). The proof then covers it, and on
+route (1) the buyer's signature does too: a relayer can neither swap nor strip it. No row and no witness is added.
+
+| | 1. Public `payNo` (schema 1 or 2) | 2. `payId` only, a salted commitment | 3. An encrypted envelope to the seller, beside `payId` |
+|---|---|---|---|
+| On chain | `payId` and the `PayMeta` in clear | `payId` (32 B) | `payId`, the envelope, and its hash `envHash` as a second statement word |
+| How the seller learns `payNo` | reads the chain | off chain, from the buyer: `payNo` and the salt; it checks `metaPayId` against `payId` | decrypts the envelope (`salt`, `payNo`, body) and checks it against `payId` |
+| The public learns | the document number, forever and searchable; with it, who pays which invoice | a random-looking word | the same word, that an envelope is present, and its length |
+| The state learns | as the public | nothing, unless the seller or buyer hands it the preimage | nothing, or `payNo` if a second envelope goes to the tax account; it checks the same `payId`, so buyer and seller cannot show it another document |
+| The relayer learns | as the public | the word | the word and the envelope bytes |
+| Route (2), the buyer's anonymity | undone towards anyone who can map the document to a customer (the seller's books, the state, a leak); instalments under one `payNo` are linked | none lost with a fresh salt per payment; a repeated `payId` links payments (ARCH-POS-0017) | none lost if the envelope is padded to fixed sizes; present or absent is a class (§6.5) |
+| Cost | up to 256 B of calldata and log data, as the public entries | one word | per envelope about 1.7 to 1.9 KB [estimate: an ML-KEM-1024 ciphertext of 1,568 B, a 16 B tag, the salt and a padded `payNo`]: about 0.11 to 0.12 M gas of calldata at the floor, and about 2.6 to 2.9 M state gas if stored (at about 1,530 per byte, §6.7) |
+
+In every option the seller learns who the buyer is from its own order, once it matches `payNo`: that is the purpose,
+and on route (2) it is the buyer's choice (§6.4).
+
+**The key of option 3, against ARCH-POS-0013.** The seller acts on what it decrypts: it delivers, or not. The amount
+leg is safe because rows 3 prove the ciphertext well-formed before the seller reads it. The envelope is not proven.
+So:
+
+- **Not under the seller's PQZ key.** That key is IND-CPA; a buyer-chosen ciphertext under it, followed by a visible
+  action of the seller, is the decryption oracle the rule forbids (288 crafted queries recover the key).
+- **Under a CCA-secure KEM key of the seller's UA**: ML-KEM with its FO transform, then an AEAD whose associated
+  data is `payId`, the token and the seller's UA. A malformed envelope decrypts to a reject that depends on nothing
+  secret; the seller treats it as "no envelope". Two such keys exist: the holder key of the sealed opening, on
+  opening tokens only (ML-KEM-1024, CTR-PQZ-0037 to 0041), and the PqChat member key (ML-KEM-1024 with X25519). The
+  UA key-attribute design (UA-6) names the PQZ key as an attribute and no general KEM key [checked by search only].
+  Which key serves, and on registry-key tokens, is question 34.
+- **Or prove the envelope in the relation.** That puts an encryption of up to 256 B and its key agreement into the
+  circuit, far more than every tax row together. Not proposed.
+
+**Storage.** "Never lose ciphertext" is written for PQZ and Zether ciphertexts (AGENTS.md, the rule of that name);
+the envelope is neither, so the rule as written does not decide it. The neighbours are stored: the sender memo is in
+the op blob or `memos[entryRef]` (CTR-PQZ-0023), and PqChat keeps its ML-KEM ciphertexts in state. Stored, an
+envelope costs about 2.6 to 2.9 M state gas [estimate]; as event data, a few thousand gas, and a seller whose node
+has pruned the logs cannot recover it. Proposal: in state, in the op blob. Question 35.
+
+**Erasure.** In option 2 deleting the salt off chain makes `payId` unlinkable for good (the four-condition test,
+item 2). In option 3 the seller's key opens the envelope for as long as the key exists, so that erasure is gone for
+payments that used it. This is a reason to keep option 3 an opt-in.
+
+**Default (the controller's proposal, not a ruling).** `payId` always present on a taxed confidential payment
+(option 2): one word, no leak, and no present-or-absent class. Option 3 as the buyer's opt-in per payment, under
+ML-KEM, padded. Option 1 is not proposed for these entries: a payer who wants the number public has the public pay
+entries; whether ARCH-POS-0017's "never refused" asks for a clear `PayMeta` parameter here too is question 33.
+
 ## 5. A minimum confidential amount
 
 The owner adds (2026-12-22): an operation may require that the hidden amount sent is at least a public threshold
@@ -849,6 +909,9 @@ words, and each value of a word is a class:
   another as purchasers. The owner accepts this (question 2). It does not split the set of deposits a payment may
   come from.
 - **`minAmt` and `p_min`.** Both are the token's, one value for every payment, so they split nothing.
+- **`payId` and the envelope (§4.7).** A `payId` on every taxed payment, with a fresh salt, splits nothing. A clear
+  `payNo` names the purchase. An encrypted envelope is a class by its presence and by its length; padding to fixed
+  sizes leaves presence only.
 - **The tax mode and its words (§4.6).** Per token they split nothing; per seller they follow from the public
   seller. Mode T2 removes the rate-class split above.
 - **The tax account (§4.4).** It follows from the seller, and the seller is public as the recipient, so no setting
@@ -977,7 +1040,8 @@ state's key: the token's default, or the address set for the seller (§4.4). It 
 Option 2 needs no cryptographic work and can ship first if detection is enough for a pilot. Do not build option 1 for
 tax. The tax is a menu of three modes in the token's configuration (§4.6): exact at a public rate (T1), hidden within
 `ρ_min` and an optional `ρ_max` (T2), hidden above a fixed `T_min` (T3); T2 and T3
-enforce a floor only, and only T1 enforces a rate class. Proposal: one relation per route with one general pair of
+enforce a floor only, and only T1 enforces a rate class. A payment carries `payId`, the salted commitment of its payment metadata, as a statement
+word, so the seller can match it to an order; an envelope encrypted to the seller under ML-KEM is an opt-in (§4.7). Proposal: one relation per route with one general pair of
 bound rows, so the tax modes and the hidden fee modes are settings of public words and need no id each. The minimum amount (§5) rides in the same relation as row 10, the relayer fee is one of four modes (§5.6): none, today's public
 fixed fee, a hidden leg above the fixed floor `F_min` (row 12), or the hidden percentage opt-in (§5.7). `R_TX_TAX` is
 offered on sealed-opening tokens from the start, its legs grouped by trust (§4.5). The buyer pays by either route (§6.0, owner 2026-12-22):
@@ -1089,6 +1153,21 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
 31. **Where is the tax mode chosen: per token, or per seller?** Proposal: per token, in the tax configuration
     under bit 23 `TAX` with the rate's notice rule. The other choice: per seller, in the bit-21 `MODERATE` mapping
     beside the tax account (§4.4).
+32. **An optional `payNo` on a taxed confidential payment (owner 2026-12-22, §4.7).** Proposal: `payId`, the salted
+    commitment of the payment metadata, always present as a statement word; the seller receives `payNo` and the salt
+    off chain. Is "always present" accepted, or is `payId` itself optional (then present or absent is a public
+    class)?
+33. **Is a clear `payNo` offered on these entries?** ARCH-POS-0017 says a clear `payNo` is never refused where a
+    `PayMeta` is carried. Proposal: the taxed confidential entries take `payId` only, and no clear `PayMeta`; on the
+    pool route a clear `payNo` undoes the buyer's anonymity towards anyone who knows the document.
+34. **The encrypted envelope (schema 4): offered, and under which key?** Proposal: an opt-in per payment, under an
+    ML-KEM key of the seller's UA, never the PQZ key (ARCH-POS-0013). Open: the sealed-opening holder key with its
+    own derivation label, the PqChat member key, or a new KEM attribute of the UA; and what serves on a registry-key
+    token, where the seller has no opening key.
+35. **Is the envelope kept in contract state?** "Never lose ciphertext" names PQZ and Zether ciphertexts. Proposal:
+    in state, as the sender memo is; about 2.6 to 2.9 M state gas per envelope [estimate].
+36. **A second envelope to the tax account?** It gives the state the document number of each tax payment, bound to
+    the same `payId`. Proposal: an option of the token's tax configuration, off by default.
 
 ## 9. References
 
@@ -1101,4 +1180,7 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
   privacy) and its layer specs; `docs/research/2026-12-17-pqz-anonymity-explained.md`.
 - `docs/decisions/ARCH-POS-0013.md` (never a decryption oracle: none of the options decrypts for another party),
   `ARCH-POS-0018.md` (software path), `ARCH-POS-0004.md` (no market named: rates here are examples).
+- `docs/decisions/ARCH-POS-0017.md` (business identifiers in clear), `CTR-MTX-0003.md` (the `PayMeta` commitment),
+  `CTR-PQZ-0023.md` (the sender memo); `docs/architecture.md` (the four-condition test);
+  `docs/clients/signers-clientkeys.md` (CLI-SGN-0038).
 - `pqz-core/params/sets/<set>/set.toml` and `pqz_set.h`; `pqz-core/params/sets/README.md`.
