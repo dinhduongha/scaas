@@ -477,6 +477,7 @@ These entries define themselves (`normative: decisions/<ID>.md#<ID>`): they are 
 | [CTR-GOV-0033](decisions/CTR-GOV-0033.md) | G1: one router for every registry generation; a derived signer checked on its target's env registry, its nonce keyed by that registry | current | yes |
 | [CTR-GOV-0034](decisions/CTR-GOV-0034.md) | Excluding a pool deposit: the token's direct entry `poolExclude`, relayed by a GovernanceRouter op per entry shape | current | yes |
 | [CTR-GOV-0035](decisions/CTR-GOV-0035.md) | RELAY_FEE_MIN: bit 33, the minimums of a hidden relayer fee, any holder, a raise after the notice period | current | yes |
+| [CTR-GOV-0036](decisions/CTR-GOV-0036.md) | TAX_ACCOUNT: bit 34, the per-seller tax-account mapping of a taxed confidential payment, contract-only, no scalar and no scope | current | yes |
 
 ## 17. Contracts — Meta-transactions
 
@@ -652,7 +653,7 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [CTR-AS-0014](decisions/CTR-AS-0014.md) | Asset templates are off-chain presets | current | yes |
 | [CTR-AS-0015](decisions/CTR-AS-0015.md) | Action contracts have no owner or upgrade | current | no |
 | [CTR-AS-0016](decisions/CTR-AS-0016.md) | ELIGIBLE_CONTRACT only on pass-through contracts | current | no |
-| [CTR-AS-0032](decisions/CTR-AS-0032.md) | Confidential tax configuration on the regulated confidential kinds: terms under bit 23, a tax account per seller under bit 21, `minAmt` at creation | current | yes |
+| [CTR-AS-0032](decisions/CTR-AS-0032.md) | Confidential tax configuration on the regulated confidential kinds: terms under bit 23, a tax account per seller under bit 34, `minAmt` at creation | current | yes |
 
 ## 23. Contracts — Zether (classical)
 

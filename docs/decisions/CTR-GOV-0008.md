@@ -10,12 +10,7 @@
 **Source.** `research/governance/permission-model.md` §3, §6; `research/governance/permission-model-attack.md` A4.
 Change (2026-11-10, ua-mtx-merge T19; owner 2026-11-05; status: the bit BUILT, its body SPECIFIED): bit 21 `MODERATE` is in the masks of the kinds 8–13 and contract-only (an `msig` UA counts, [CTR-AS-0020](../contracts/asset-suite.md#CTR-AS-0020); T24 `295e073b`, T25 `23eb0f37`); the owner re-scoped it to other hierarchical moderation, meaning to be stated, so no body is built. The transfer power this entry drafted is bit 22 `OPERATOR_TRANSFER`, any holder ([CTR-GOV-0020](CTR-GOV-0020.md), BUILT T32 `e46cdb71`).
 
-Change (owner 2026-12-22; status: SPECIFIED, nothing built): **bit 21 `MODERATE` carries the per-seller tax-account
-mapping of a taxed confidential payment.** Its holder sets, at once, the tax account of a seller UA on the token
-(0 returns the seller to the token's default, which a holder of bit 23 sets); no delay, since an entry can only point
-tax at another valid account and is set back at once. The bit keeps its contract-only rule (an `msig` UA counts) and
-its place in the masks of kinds 8–13; no other moderation power is stated by this Change. The bit stays a scalar bit:
-the mapping setter moves no amount and passes the scalar 0, so of a limited grant's words `validUntil` and `maxUses`
-(one use per change) bind it; its `scope` is 0, since bit 21 is no scoped bit on a token (a non-zero scope is refused at the grant; corrected 2026-12-22 after the Codex review: the first text applied a scope to the seller, which the grant mechanism does not offer), `total` and `perWindow` are not spent, and a grant
-with `min > 0` cannot map. Rule:
-[CTR-AS-0032](CTR-AS-0032.md); spec [PTX-0008](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0008).
+Change (owner 2026-12-22; withdrawn the same day): a Change of this date put the per-seller tax-account mapping of a
+taxed confidential payment under bit 21. It is withdrawn: the mapping has its own bit, 34 `TAX_ACCOUNT`
+([CTR-GOV-0036](CTR-GOV-0036.md)). Bit 21 `MODERATE` is exactly what the Changes above leave it: in the masks of kinds
+8–13, contract-only, a scalar bit, its meaning to be stated, no body built.
