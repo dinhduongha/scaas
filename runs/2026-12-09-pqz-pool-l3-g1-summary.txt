@@ -17,5 +17,8 @@ Controller call 107: the payment KEM record's piece bound now applies to family 
 NOT covered:
 - the pool test files at n2048-kmax1024, n2560-kmax16384 and n2816-kmax65536 (the plan's G-sets and G-nopool): not run
   here, and no CI cell runs them until Task 24;
+- OPEN, and required by the plan at this group's end: export_same_bytes_in_every_pool_build (Task 3) in every pool build,
+  and pool_hash_all_sets (Task 1) in each of the four set cells. Both ran at n2304-kmax4096 only. They run on CI at the
+  end of G2, from the branch;
 - no_pool_build_refuses, which means something only at n2816-kmax65536;
 - a build with pqz and without zether: CI's to confirm.
