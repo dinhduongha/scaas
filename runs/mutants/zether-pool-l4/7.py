@@ -11,7 +11,7 @@ TASKS["7"] = [
         [(_R, "        if mode != CHAIN_DERIVED {\n            for i in span(at, from.deposit,",
           "        if mode == CHAIN_DERIVED {\n            for i in span(at, from.deposit,")],
         sdk_test(f"{_RT}::pool_reads_are_whole_pages", POOL),
-        "the history has both",
+        "whole pages from position 0",
     ),
     (
         "read-spends-from-zero",
