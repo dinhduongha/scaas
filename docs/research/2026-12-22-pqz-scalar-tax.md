@@ -19,7 +19,7 @@ still cannot fail; the trust model does not change." This note tests it.
 **Result in short.** Each of the three statements is true, and together they do not give a tax. `c·Enc_pk(m)` costs
 `c` units of the account's `K_MAX` budget, is an integer multiple (never a percentage), and stays under the same key, so
 it can move no value to the state. The target case needs the payer to prove the split inside the transfer relation:
-one new relation, `R_TXT`, over the existing `R_TXM` (the multi-recipient transfer), with the rate supplied by the
+one new relation, `R_TX_TAX`, over the existing `R_TXM` (the multi-recipient transfer), with the rate supplied by the
 contract. The state's balance
 then grows by the existing homomorphic addition only. The same rule (net, tax, an optional hidden percentage fee to
 the relayer, an optional minimum) runs on two routes: from the buyer's confidential balance, or from the anonymity
@@ -129,9 +129,9 @@ Route (a): the payer proves the arithmetic in the relation. Route (b): the contr
 
 | Use case | Route | Relation or state change | Cost class | Ciphertext in state | Public leak |
 |---|---|---|---|---|---|
-| Consumption tax on a purchase | **(a)**. (b) fails on key, division and enforcement | new relation `R_TXT` over the legs of `R_TXM` (the multi-recipient transfer, `mtxConfidentialTransfer`) ([§4](#4-the-target-case-ten-buyers-one-item-tax-at-8--or-10-)) | one debit, op 7 class | both legs in the op blob, as op 7 | parties, the rate word, timing; no amount |
-| Withholding tax on a payment received | **(a)**, the payer withholds | the same `R_TXT`; the rate from the payee's class | the same | the same | the same |
-| Percentage fee to a relayer or platform | none needed if the fee may be public (as today); else **(a)** with the platform's key as the second leg | today's public fee, or `R_TXT` | none, or the same | the same | a public fee reveals the fee; with `R_TXT` only the rate |
+| Consumption tax on a purchase | **(a)**. (b) fails on key, division and enforcement | new relation `R_TX_TAX` over the legs of `R_TXM` (the multi-recipient transfer, `mtxConfidentialTransfer`) ([§4](#4-the-target-case-ten-buyers-one-item-tax-at-8--or-10-)) | one debit, op 7 class | both legs in the op blob, as op 7 | parties, the rate word, timing; no amount |
+| Withholding tax on a payment received | **(a)**, the payer withholds | the same `R_TX_TAX`; the rate from the payee's class | the same | the same | the same |
+| Percentage fee to a relayer or platform | none needed if the fee may be public (as today); else **(a)** with the platform's key as the second leg | today's public fee, or `R_TX_TAX` | none, or the same | the same | a public fee reveals the fee; with `R_TX_TAX` only the rate |
 | Interest on a balance | neither. A public index over shares: balances are share counts, value per share is a public number | no ciphertext operation; the wrapped kind's exchange rate | none in PQZ | unchanged | the rate (public by nature) |
 | Pro-rata distribution in the same token | the same index | the same | none in PQZ | unchanged | the total distributed |
 | Pro-rata distribution in another token | (b) is possible only for an integer amount per unit, `c ≤ K_MAX − 1` shared with the account's units, over every holder's `acc` and queue; else **(a)**, a claim relation by the holder | (b): one scaled entry per source entry, charged `c` units each; (a): a new claim relation | (b): per holder at least a rollover's work; (a): one debit-class proof per claim | (b): a pointer to the immutable source blob plus `c` is recomputable from state | `c` and the total |
@@ -139,7 +139,7 @@ Route (a): the payer proves the arithmetic in the relation. Route (b): the contr
 
 ### 3.6 Process cost of each route
 
-- **A relation change** (`R_TXT`): a new `proofSystemId`; generated parameter headers at four sets; the Rust prover
+- **A relation change** (`R_TX_TAX`): a new `proofSystemId`; generated parameter headers at four sets; the Rust prover
   and both verifiers (generic and specialised), the C oracle, wasm32; the PQZH circuit where the set has PQZH value
   tokens, or PQZL only as the split relation is; a precompile op with a calibrated gas row and its software path on
   chains without the precompile (ARCH-POS-0018); vectors read by every client; the full pqz gate at four sets; an AI
@@ -166,7 +166,7 @@ holds. The state's balance grows by homomorphic addition of the `T` credits, one
 
 ```mermaid
 flowchart LR
-  B["buyer B_k<br/>proves R_TXT"] -->|"leg 0: Enc_pkS(N)"| S["seller S<br/>decrypts N"]
+  B["buyer B_k<br/>proves R_TX_TAX"] -->|"leg 0: Enc_pkS(N)"| S["seller S<br/>decrypts N"]
   B -->|"leg 1: Enc_pkTax(T)"| TA["tax account of S<br/>state key: Add only"]
   C["contract"] -.->|"rate ρ and taxAccountOf(S)<br/>written into the statement"| B
 ```
@@ -176,7 +176,7 @@ flowchart LR
 Not with the relation below; yes with `R_TXM` as built (the multi-recipient transfer,
 `mtxConfidentialTransfer`), where the legs are independent.
 
-1. **The contract enforces the ratio.** `R_TXT` is `R_TXM` at `M = 2` (rows 1–7, lines 1163–1185) with the public word
+1. **The contract enforces the ratio.** `R_TX_TAX` is `R_TXM` at `M = 2` (rows 1–7, lines 1163–1185) with the public word
    `ρ` in the statement and two more rows over Z on the same digit witnesses `d_0 = digits(N)`, `d_1 = digits(T)`:
 
    ```
@@ -306,7 +306,7 @@ holder still reads and spends.
 ## 5. A minimum confidential amount
 
 The owner adds (2026-12-22): an operation may require that the hidden amount sent is at least a public threshold
-`minAmt`. Plain transfers do not need it; it belongs to the payment-with-tax operation (`R_TXT`) or another named op.
+`minAmt`. Plain transfers do not need it; it belongs to the payment-with-tax operation (`R_TX_TAX`) or another named op.
 
 ### 5.1 The relation
 
@@ -314,7 +314,7 @@ Amounts are `< 2^64` by 16 base-16 digits (line 388, CTR-PQZ-0017 at line 903). 
 is what the seller receives and the tax base, and since `T = ⌊ρ·N / 10^6⌋` is fixed by `N`, a floor on `N` is a floor
 `minAmt + ⌊ρ·minAmt / 10^6⌋` on `N + T`.
 
-Two routes, both linear and both inside `R_TXT`:
+Two routes, both linear and both inside `R_TX_TAX`:
 
 - **A second decomposition.** Witness `y = N − minAmt` as 16 digits `w[i] ∈ [0, 16)` and one row over Z, with
   `μ = digits(minAmt)` public:
@@ -337,7 +337,7 @@ Two routes, both linear and both inside `R_TXT`:
   "amount = decrypted value + `minAmt`".
 
 The decomposition is the simpler one: 79 bits against a change to the credit accounting. Either way it rides in the
-`R_TXT` change: one relation, one `proofSystemId`, one gate, one audit round, with `ρ` and `minAmt` as two public
+`R_TX_TAX` change: one relation, one `proofSystemId`, one gate, one audit round, with `ρ` and `minAmt` as two public
 statement words. It must not become a second relation change later.
 
 ### 5.2 Where `minAmt` comes from
@@ -389,7 +389,7 @@ separate item from PQZ's.
 that is hidden and charged as a percentage**.
 
 **Construction.** The fee is one more proven share: `F = ⌊p·N / 10^6⌋` to the relayer's key, by the same rows as the
-tax. `R_TXT` is then "a net amount and percentage shares to named parties": per share a public rate word and a
+tax. `R_TX_TAX` is then "a net amount and percentage shares to named parties": per share a public rate word and a
 recipient, rows 8–9 once per share (about 360 witness bits each [estimate]), row 7 summing every leg. With tax, fee
 and the floor at `M = 3`: `917 − 64 + 64·3 = 1,045` bits of `R_TXM`, plus `2·360 + 79`, about 1,850 [estimate]. Three
 legs share one randomness group with the auditor at `n2304-kmax4096` and above (`s_aud` 3 / 4 / 4); `n2048-kmax1024`
@@ -517,8 +517,8 @@ over the base-16 digits of each amount.
 
 | | Route (1): from the confidential balance | Route (2): from the pool |
 |---|---|---|
-| Relation | `R_TXT`: `R_TXM`'s rows 1–7 and rows 8–10 | the hidden withdraw with two or three output ciphertexts and rows 8–10 (§6.2) |
-| Proof system, id | PQZL (LNP22), a PQZL `proofSystemId` | PQZH (Ligero), the token's `poolPsid` |
+| Relation | `R_TX_TAX`: `R_TXM`'s rows 1–7 and rows 8–11 | `R_NOTE_OUT_TAX`: `R_NOTE_OUT` (the hidden withdraw's step B) with two or three output ciphertexts and rows 8–11 (§6.2) |
+| Proof system, id | PQZL (LNP22), its own `proofSystemId` | PQZH (Ligero), its own pool id beside `poolPsid` (§6.2, a proposal) |
 | Authority | the buyer's UA signature and the proof | the proof of the spend secret; no UA signature |
 | Transactions | one debit | a deposit earlier (two transactions), then the withdraw in two steps |
 | Proof size at `n2304-kmax4096` | between `R_TX` 46,670 B and op 7 `M = 4` 63,907 B (line 474, 479) [the taxed form not measured] | about 210–217 KB per step [the taxed form not measured] |
@@ -539,11 +539,11 @@ library that reads the token's configuration and writes the block for both entri
 (`N, ρ, p, minAmt → T, F`, and the refusals) in `smartcontracts/vectors/` read by both provers and every client. Two
 proof systems, two ids, one rule.
 
-**Order.** Route (1) first: it needs no pool layer, it is one PQZL relation with its gate and audit round, and it
-fixes the rule block. Route (2) does not wait for the pool's L3; the dependency runs the other way. Its relation
-change is in L0 to L2, which are built, and L3 (the signers) builds on them. If route (2) belongs to the pool's first
-release, its L0–L2 change goes in before L3 starts; users reach it when L3 and L4 exist, as for every pool op. If it
-may come later, it is a pool round of its own that reopens L0 to L7 for one more op.
+**Order.** Both routes are built before the freeze (owner 2026-12-22). Route (1) first: it needs no pool layer, it
+is one PQZL relation, `R_TX_TAX`, with its gate and audit round, and it fixes the rule block. Route (2) is a new
+relation beside `R_NOTE_OUT`, named `R_NOTE_OUT_TAX`: the taxed step B; step A is unchanged. It does not wait for the
+pool's L3; the dependency runs the other way. Its change is in L0 to L2, which are built, and L3 (the signers)
+builds on them, so it goes in before L3 writes its builders and vector rows.
 
 ### 6.1 The pool as specified
 
@@ -587,13 +587,29 @@ largest pool entry at `n2304-kmax4096` is 14,896,024 gas (`verifier_rest_floor_g
 `(16,777,216 − 14,896,024) / 64 ≈ 29,000 B` of proof growth for a step of that size. The merged form has no room
 (0.13 M); the taxed form is two-step, its rows in step B's relation, which is the form kinds 12 and 13 use anyway.
 
-**Place in the schedule.** It is a pool-relation change: L0 (the circuit, the statement, a new circuit id), L1 (the
-verify and precompile row, its calibration), L2 (the entry, the statement words, the tax account and rate reads),
-a new `poolPsid`, new vectors, the pool gate and an audit round. L0 to L2 are built and L3 (`ua-rs`: builders,
-proving through the facade, vectors in every wrapper) is planned next. If the taxed form is wanted, decide it before
-L3 starts, so that L3's builders and vector rows are written once; added after L3, every layer from L0 to L7 is
-reopened. It is independent of `R_TXT` in PQZL (a different proof system and id), but the rows, the rounding and the
-statement words should be one definition used by both.
+**Place in the schedule.** `R_NOTE_OUT_TAX` touches L0 (the circuit, the statement, a new circuit id), L1 (the verify
+and precompile row, its calibration) and L2 (the entry, the statement words, the tax account and rate reads), with
+new vectors, the pool gate and an audit round. It is independent of `R_TX_TAX` in PQZL (another proof system and
+id), but the rows, the rounding and the statement words are one definition used by both (§6.0).
+
+**The pool route's proof id.** Today every pool relation of a token runs under one id, the token's `poolPsid()`: the
+node and the verifier build a verdict with it for step 2, the withdraws, step A, step B, the ragequit and the link
+(`docs/node/job-api.md` lines 1260–1262, NODE-JOB-0022), and it is word 32 of every pool statement (the core spec,
+line 278). The id is `keccak256` of a label per set and `hashMatrix` (`…/pqzh-pool/…/v1`), and its digest row in
+`id-digests.json` covers, among others, the ordered statement layout of every relation tag; a change under an
+existing label is refused, "bump the version" (PQP-0051, the verify spec lines 103–116). So:
+
+| | `R_NOTE_OUT_TAX` under `poolPsid` | `R_NOTE_OUT_TAX` under its own pool id |
+|---|---|---|
+| What moves | the label goes to `v2`: the new tag's layout is in the digest row. Word 32 changes in every pool statement, so every pool relation's vectors, the contract's pinned ids and the node's and verifier's rows are regenerated, and the full pool gate runs for all of them | a second label and digest row holding only the new tag. The existing id, its statements, its vectors and L3's rows stay as they are |
+| What is added | nothing beside the relation | one more generated id per set and matrix, one more view on the token, one more case where the id is chosen by entry (contract, node, verifier service, precompile dispatch), and the swapped-id refusals in the tests |
+| Audit | every pool relation's statement changed again | the new relation and the dispatch |
+
+**Proposal: its own pool id**, as `R_TX_TAX` has its own beside `R_TXM`'s and the split relation has
+`PQZL_SPLIT_ID`. L0 to L2 have vectors and pins on `poolPsid` today and L3 is about to write its rows on it; a second
+id costs one dispatch case and leaves all of that untouched. One point for the spec to settle: step A is unchanged
+and stays under `poolPsid`, so the token must accept a taxed step B after an ordinary step A and bind the two by
+what step A already commits to. [Read from the specs; no generator was run.]
 
 ### 6.3 Compliance: the association set
 
@@ -658,15 +674,15 @@ share nothing. There is no tracing across tokens or by a group of sellers.
 |---|---|---|---|
 | 1 | Contract-only scalar multiply | no; no tax at all (§3.3, §3.4) | none |
 | 2 | `R_TXM` (the multi-recipient transfer, `mtxConfidentialTransfer`) with a fixed leg layout, the state as auditor (design D) | no; the state detects every wrong ratio, per payment, with the payer's UA | none |
-| 3 | `R_TXT` (the taxed payment, a new relation over `R_TXM`), rate from the token's allowed set and the seller's signed request, the tax account by the token's mapping (§4.4) | yes | one relation, §3.6 |
+| 3 | `R_TX_TAX` (the taxed payment, a new relation over `R_TXM`), rate from the token's allowed set and the seller's signed request, the tax account by the token's mapping (§4.4) | yes | one relation, §3.6 |
 
 **Recommendation: option 3**, with the rate public and floor rounding as CTR-AS-0019, and the tax account under the
 state's key: the token's default, or the address set for the seller (§4.4). It is the only option that answers the owner's objection on chain.
 Option 2 needs no cryptographic work and can ship first if detection is enough for a pilot. Do not build option 1 for
 tax. The minimum amount (§5) rides in the same relation as row 10, and the hidden percentage fee to the
 relayer (§5.6) as one more share. The buyer pays by either route (§6.0, owner 2026-12-22):
-route (1) from the balance is built first and fixes the rule; route (2) puts the same rows into the pool's hidden
-withdraw, in L0 to L2 before the pool's L3 if it belongs to the pool's first release. For interest and same-token distributions use a public index over shares, with no change to PQZ. A scalar entry
+route (1) from the balance is built first and fixes the rule; route (2) puts the same rows into the pool as `R_NOTE_OUT_TAX`,
+in L0 to L2 before the pool's L3. Both are built before the freeze. For interest and same-token distributions use a public index over shares, with no change to PQZ. A scalar entry
 is worth building only for an integer distribution in another token, and has no claimant today.
 
 **The first answer.** "No relinearization" holds trivially: PQZ never multiplies two ciphertexts. "Re-derive the
@@ -693,37 +709,42 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
    subtraction. Under the state's key the state subtracts plaintexts it can read (§4.4). A "no" costs nothing.
 5. **The base of the rate.** *Answered (owner 2026-12-22): on the net price. `T = ⌊ρ·N / 10^6⌋` and the buyer pays
    `N + T`.* The public `mtxPayWithTax` takes the rate on the gross; the two differ.
-6. **Ruling O8** ("no confidential site has a tax leg", `asset-suite.md` lines 621–622) must be replaced for kinds 12 and
-   13 before a spec.
-7. **A separate `proofSystemId` for `R_TXT`**, as the split relation has (`pqzl_split_id`, `set.toml`), so the v7
-   statements and vectors stay as they are; or one bump of everything. To settle in the spec.
+6. **Ruling O8** ("no confidential site has a tax leg", `asset-suite.md` lines 621–622, in CTR-AS-0018). *Answered
+   (owner 2026-12-22): replaced, under one condition: a hidden transaction pays its tax hidden.* Proposed text for
+   the spec, in place of that sentence: "A confidential payment carries tax only as a tax ciphertext proven in its
+   own relation (`R_TX_TAX` from a confidential balance, `R_NOTE_OUT_TAX` from the pool), to the tax account the
+   token gives for the payee. No confidential site has a public tax leg; `mtxPayWithTax` stays on public balances."
+7. **The relation's name and id.** *Answered (owner 2026-12-22): the relation is `R_TX_TAX`, with its own
+   `proofSystemId`, so `R_TXM`'s statements and vectors stay as they are.*
 8. **Merchant flag.** *Answered (owner 2026-12-22): no merchant flag.* A seller may receive plain transfers; the
    control is the state's audit (§4.1 point 4).
-9. **Should `R_TXT` be offered on tokens with the sealed opening at first, or only on registry-key tokens?** A token
+9. **Should `R_TX_TAX` be offered on tokens with the sealed opening at first, or only on registry-key tokens?** A token
    is created in one of three key classes (CTR-PQZ-0037). On a token with the sealed opening every transfer leg is
    encrypted under its own randomness and sealed: the transfer relation there is `R_TXS` (single recipient,
    `mtxConfidentialTransferSingle`), and `R_TXM` (multi-recipient, `mtxConfidentialTransfer`) is off for now
-   (CTR-PQZ-0039, `OpUnsupported`). `R_TXT` is multi-recipient (seller, tax account, relayer). Registry-key tokens
+   (CTR-PQZ-0039, `OpUnsupported`). `R_TX_TAX` is multi-recipient (seller, tax account, relayer). Registry-key tokens
    only: no extra work, and tokens with the opening have no taxed payment. Opening tokens too: a second relation,
-   `R_TXT` with per-leg randomness as `R_TXS` has, under the split proof system id, each further leg carrying its
+   `R_TX_TAX` with per-leg randomness as `R_TXS` has, under the split proof system id, each further leg carrying its
    own `u` (16,384 B, about 0.5 M gas each at `n2304-kmax4096`, line 574) and its sealed opening, with its own
    vectors and gate steps [estimate, not designed].
 10. **Is a minimum confidential amount wanted on the taxed payment, and on which amount?** *Answered (owner
     2026-12-22): an option, not always on; its intended use is a hidden percentage token fee to the relayer (§5.6);
-    other uses are open.* On the net `N`, 79 witness bits [estimate], in the same relation change as `R_TXT`.
+    other uses are open.* On the net `N`, 79 witness bits [estimate], in the same relation change as `R_TX_TAX`.
 11. **Who sets `minAmt`?** *Answered (owner 2026-12-22): fixed at token creation, immutable.*
 12. **A confidential maximum.** *Answered (owner 2026-12-22): not wanted.*
 13. **A bound on a payer's total per period.** *Answered (owner 2026-12-22): not wanted.*
-14. **Hidden percentage relayer fee: is the relayer allowed to learn `N` within `10^6/p` units?** It follows from
-    the construction (§5.6); with the hidden rate of §5.7 it learns only `minAmt ≤ N ≤ 10^6·F / p_min`.
+14. **Hidden relayer fee: may the relayer learn a range for `N`?** Why it learns one: the relayer decrypts its own
+    fee `F` after inclusion; the proof has shown `10^6·F ≥ p_min·N` and `N ≥ minAmt`, with `p_min` and `minAmt`
+    public. From those it computes `minAmt ≤ N ≤ 10^6·F / p_min`. Example: `p_min` = 1 % and `F` = 500 give
+    `N ≤ 50,000`. It does not learn `N` itself, nor the rate the buyer chose. It follows from the construction
+    (§5.7); the only way to avoid it is a fee that does not depend on `N`.
 15. **Who names the fee rate?** Covered by question 23 for the hidden rate: the token's floor `p_min`. Open only
     for the exact public rate of §5.6, which the hidden rate replaces.
-16. **Is route (2), the tax and fee rows in `R_NOTE_OUT` (the hidden pool withdraw's step B), wanted in the pool's
-    first release?** *Answered in part (owner 2026-12-22): the buyer may
-    pay from the confidential balance (route 1) or from the pool (route 2); the pool is not required.* Open: whether
-    route (2) is in the pool's first release. Decided before L3 it costs one pass over L0 to L2 and a
-    new `poolPsid`; after L3 every layer is reopened (§6.2). The proof growth must stay under about 29,000 B at
-    `n2304-kmax4096` [estimate], to be measured first.
+16. **Is the pool route wanted, and when?** *Answered (owner 2026-12-22): both routes are built before the freeze;
+    the buyer may pay by either.* The pool route is a new relation `R_NOTE_OUT_TAX` beside `R_NOTE_OUT` (the taxed
+    step B; step A unchanged). Open: its proof id. Proposal: its own pool id beside `poolPsid`, so the existing pool
+    relations' statements and vectors and L3's rows stay untouched (§6.2). The proof growth must stay under about
+    29,000 B at `n2304-kmax4096` [estimate], to be measured first.
 17. **Tracing per token or per group.** *Closed (owner 2026-12-22): the question was wrong as asked. Tokens share no
     tax account or configuration; tracing is per token, through the token's auditor link (§6.6).*
 18. **Decoys on the taxed payment.** *Answered (owner 2026-12-22): no decoys.*
