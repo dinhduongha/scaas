@@ -806,6 +806,12 @@ impl Handle {
         self.store.lease()
     }
 
+    /// The slot this handle names: a derived key's origin within its store (pqz-pool L3 Task 3).
+    #[cfg(feature = "pqz")]
+    pub(crate) fn origin(&self) -> Slot {
+        self.slot
+    }
+
     #[cfg(feature = "wallet")]
     /// `f` over this handle's store's manifest (a KEM key written at its first use).
     pub(crate) fn note(&self, f: impl FnOnce(&mut Manifest)) {

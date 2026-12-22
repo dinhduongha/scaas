@@ -69,7 +69,7 @@ fn sk_x(s: &[u8]) -> Result<Zeroizing<[u8; 32]>> {
 }
 
 /// `kemPk = 0x01 ‖ ek ‖ pk_X` of a 96-byte KEM seed.
-pub(super) fn kem_pk_of(s: &[u8]) -> Result<Vec<u8>> {
+pub(crate) fn kem_pk_of(s: &[u8]) -> Result<Vec<u8>> {
     if s.len() != SEED {
         return Err(Error::Argument);
     }
@@ -402,10 +402,10 @@ fn payment_kem_built(
 }
 
 /// The payment KEM key of `(ua, family, version)` in the store of `h` from `seed`, that version's 96-byte seed as a PQZ pool
-/// tier's slot gives it (its root's ZAP-0054 seed, or a one-version slot's own; pqz-pool L3 Task 4): the store's one key of
-/// that id, built once. `KeyRevoked` once that store's generation moved.
-// ponytail: keyed like the wallet's own key of the id (a tier is derived from the same seed); a view key imported from
-// another seed needs an id or a store of its own (the import's task).
+/// tier's slot `h` gives it (its root's ZAP-0054 seed, or a one-version slot's own; pqz-pool L3 Task 4): built once per
+/// slot. Keyed by the slot the seed comes from, never by `(ua, family, version)` alone: a view key imported from another
+/// seed (an `msig` member's) for a UA and version this wallet also holds is another key, and a cached key of that id would
+/// otherwise be returned for it (pqz-pool L3 Task 3). `KeyRevoked` once that store's generation moved.
 #[cfg(feature = "pqz")]
 pub(crate) fn payment_kem_key_in(
     h: &Handle,
@@ -415,7 +415,7 @@ pub(crate) fn payment_kem_key_in(
     seed: Zeroizing<Vec<u8>>,
 ) -> Result<PaymentKemKey> {
     family_ok(family)?;
-    let id = KeyId::PaymentKem(ua, family, version);
+    let id = KeyId::PaymentKemIn(h.origin(), family, version);
     let (secret, kem_pk) = h.derive(id, |_| {
         let kem_pk = kem_pk_of(&seed)?;
         Ok((seed, kem_pk))

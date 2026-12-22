@@ -535,3 +535,160 @@ const ZERO_DOM = Array(6).fill(0n);
 export const poolAk = (hash, ask) => hash.sponge(13, ZERO_DOM, ask);
 export const poolIvk = (hash, ak, nk) => hash.tcompress(14, ZERO_DOM, ak, nk);
 export const poolAddress = (hash, o, d) => hash.tcompress(3, ZERO_DOM, o, d);
+
+// ------------------------------------------------------------------ PQP-0126's wire form (pqz-pool L3 Task 3)
+//
+// u8(tier: 1 incoming, 2 full) ‖ u8(scope: 0 shared, 1 one version; 1 only with tier 1) ‖ ua 32 ‖ seed 32
+//   ‖ keys 6 × (8 × u64be)  (o or ak per hash instance, PQP-0010's order)
+//   ‖ scope 0: kemRoot 32 | scope 1: u64be(version) ‖ paymentKemSeed 96
+//   ‖ u16be(n ≤ 1,024) ‖ n × (chainUid 32 ‖ token 20 ‖ u64be(version))      the dedication entries
+//   ‖ scope 0 only: u16be(m ≤ 2,048) ‖ m × u64be(version), strictly ascending   knownVersions
+//   ‖ check = keccak256("SCAAS-PQZ-POOL-VIEWKEY-V2" ‖ every byte before it)
+// The reference of viewkeys.json's rows (`qs`: the six instances' q, in PQP-0010's order); not a wallet: no handle.
+
+export const POOL_VIEW_DEDICATIONS_MAX = 1024;
+export const POOL_VIEW_KNOWN_MAX = 2048;
+const VIEW_INSTANCES = 6;
+const VIEW_HEAD = 2 + 32 + 32 + VIEW_INSTANCES * 64;
+const VIEW_ENTRY = 60;
+const viewTail = (scope) => (scope === 0 ? 32 : 104);
+export const POOL_VIEW_TAG = "SCAAS-PQZ-POOL-VIEWKEY-V2";
+
+class PoolViewError extends Error {
+  constructor(code, reason) {
+    super(`${code}: ${reason}`);
+    this.code = code;
+  }
+}
+const refuse = (reason) => {
+  throw new PoolViewError("Argument", reason);
+};
+const u16be = (n) => new Uint8Array([n >> 8, n & 0xff]);
+const be64of = (b, i) => word(b, i);
+const veq = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+/// `keccak256(tag ‖ body)` (`tag` the `-V2` domain by default; a row under `-V1` is built through it)
+export const poolViewKeyCheck = (body, tag = POOL_VIEW_TAG) => keccak_256(concat(utf8ToBytes(tag), body));
+
+/// the bytes before `check` of `k = {tier, scope, ua, seed, keys: 6 elements, kemRoot | version + paymentKemSeed,
+/// dedications [{chainUid, token, version}], knownVersions [BigInt] (written when given)}`; no checks (the malformed rows
+/// are built through it)
+export function poolViewKeyBody(k) {
+  const keys = k.keys.flatMap((e) => e.map((w) => be64(w)));
+  const mid = k.scope === 0 ? [k.kemRoot] : [be64(k.version), k.paymentKemSeed];
+  const list = k.dedications.map((e) => concat(e.chainUid, e.token, be64(e.version)));
+  const known = k.knownVersions ? [u16be(k.knownVersions.length), ...k.knownVersions.map(be64)] : [];
+  return concat(
+    new Uint8Array([k.tier, k.scope]),
+    k.ua,
+    k.seed,
+    ...keys,
+    ...mid,
+    u16be(k.dedications.length),
+    ...list,
+    ...known,
+  );
+}
+
+/// PQP-0126's rules of a key's fields: tier and scope, every key word < q of its instance, at most 1,024 entries, a
+/// scope-1 entry of its own version, at most one version per pool and, over every chain together, one pool per version;
+/// `knownVersions` for scope 0 only, at most 2,048, strictly ascending. `Argument` for each.
+function poolViewKeyRules(k, qs) {
+  if (!((k.tier === 1 && (k.scope === 0 || k.scope === 1)) || (k.tier === 2 && k.scope === 0)))
+    refuse("tier and scope");
+  if (k.keys.length !== VIEW_INSTANCES) refuse("six keys");
+  k.keys.forEach((e, i) => {
+    if (e.length !== 8 || e.some((w) => w < 0n || w >= qs[i])) refuse("a key word >= q");
+  });
+  if (k.dedications.length > POOL_VIEW_DEDICATIONS_MAX) refuse("more than 1,024 dedications");
+  const byPool = new Map();
+  const byVersion = new Map();
+  for (const e of k.dedications) {
+    if (k.scope === 1 && BigInt(e.version) !== BigInt(k.version)) refuse("a scope-1 entry names another version");
+    const pool = hex(e.chainUid) + hex(e.token);
+    const v = BigInt(e.version).toString();
+    if (byPool.has(pool) && byPool.get(pool) !== v) refuse("two versions for one pool");
+    if (byVersion.has(v) && byVersion.get(v) !== pool) refuse("one version for two pools");
+    byPool.set(pool, v);
+    byVersion.set(v, pool);
+  }
+  if (k.scope === 1) {
+    if (k.knownVersions !== undefined) refuse("knownVersions on a scope-1 key");
+  } else {
+    if (!Array.isArray(k.knownVersions)) refuse("knownVersions");
+    if (k.knownVersions.length > POOL_VIEW_KNOWN_MAX) refuse("more than 2,048 knownVersions");
+    k.knownVersions.forEach((v, i) => {
+      if (i > 0 && k.knownVersions[i - 1] >= v) refuse("knownVersions not strictly ascending");
+    });
+  }
+}
+
+/// the export: PQP-0126's rules, then `body ‖ check`
+export function poolViewKeyExport(k, qs) {
+  poolViewKeyRules(k, qs);
+  const body = poolViewKeyBody(k);
+  return concat(body, poolViewKeyCheck(body));
+}
+
+/// the bytes' fields after the length (fixed by the scope and both counts, each count bounded, before any parse), then
+/// `check`, then PQP-0126's rules
+export function poolViewKeyParse(bytes, qs) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < VIEW_HEAD + 32 + 2 + 32) refuse("length");
+  const [tier, scope] = bytes;
+  if (scope !== 0 && scope !== 1) refuse("scope");
+  const at = VIEW_HEAD + viewTail(scope);
+  if (bytes.length < at + 2 + 32) refuse("length");
+  const count = (bytes[at] << 8) | bytes[at + 1];
+  if (count > POOL_VIEW_DEDICATIONS_MAX) refuse("more than 1,024 dedications");
+  const end = at + 2 + VIEW_ENTRY * count;
+  let known = 0;
+  if (scope === 0) {
+    if (bytes.length < end + 2 + 32) refuse("length");
+    known = (bytes[end] << 8) | bytes[end + 1];
+    if (known > POOL_VIEW_KNOWN_MAX) refuse("more than 2,048 knownVersions");
+  }
+  if (bytes.length !== end + (scope === 0 ? 2 + 8 * known : 0) + 32) refuse("length");
+  const body = bytes.subarray(0, bytes.length - 32);
+  const check = bytes.slice(body.length);
+  if (!veq(poolViewKeyCheck(body), check)) refuse("check");
+  const k = {
+    tier,
+    scope,
+    ua: bytes.slice(2, 34),
+    seed: bytes.slice(34, 66),
+    keys: Array.from({ length: VIEW_INSTANCES }, (_, i) =>
+      Array.from({ length: 8 }, (_, j) => be64of(bytes, 66 + 64 * i + 8 * j)),
+    ),
+  };
+  if (scope === 0) k.kemRoot = bytes.slice(VIEW_HEAD, VIEW_HEAD + 32);
+  else {
+    k.version = be64of(bytes, VIEW_HEAD);
+    k.paymentKemSeed = bytes.slice(VIEW_HEAD + 8, VIEW_HEAD + 104);
+  }
+  k.dedications = Array.from({ length: count }, (_, i) => {
+    const e = bytes.subarray(at + 2 + VIEW_ENTRY * i, at + 2 + VIEW_ENTRY * (i + 1));
+    return { chainUid: e.slice(0, 32), token: e.slice(32, 52), version: be64of(e, 52) };
+  });
+  if (scope === 0) k.knownVersions = Array.from({ length: known }, (_, i) => be64of(bytes, end + 2 + 8 * i));
+  return { k, check };
+}
+
+/// `poolViewKeyImport(bytes, ua)`: the length, `check`, the bytes' `ua` equal to the named one, the key words and the
+/// lists, then the carried KEM key rebuilt against `kemRecords` (`[{version, kemPkHash}]`, the registry's `(ua, 2)`
+/// records; `kemPkOf(seed96)` the version's `kemPk`): a per-version key its version's, a shared or full key every record
+/// its root rebuilds, at least one. Returns the fields, `check`, the rebuilt and the outside versions.
+export function poolViewKeyImport(bytes, ua, kemRecords, qs, { kemSeedOf, kemPkHashOf }) {
+  const { k, check } = poolViewKeyParse(bytes, qs);
+  if (!veq(k.ua, ua)) refuse("named ua");
+  poolViewKeyRules(k, qs);
+  const rebuilt = [];
+  const outside = [];
+  for (const r of kemRecords) {
+    const v = BigInt(r.version);
+    const seed = k.scope === 0 ? kemSeedOf(k.kemRoot, v) : k.version === v ? k.paymentKemSeed : null;
+    if (seed && veq(kemPkHashOf(seed), r.kemPkHash)) rebuilt.push(v);
+    else outside.push(v);
+  }
+  if (k.scope === 1 ? !rebuilt.includes(k.version) : rebuilt.length === 0) refuse("no registered KEM record rebuilds");
+  return { ...k, check, rebuilt, outside };
+}

@@ -144,7 +144,7 @@ pub use kem::{
     RegistrationFields, RegistrationOptions, RegistrationSignatures,
 };
 #[cfg(feature = "pqz")]
-pub(crate) use kem::{payment_kem_key_in, payment_kem_root, payment_kem_seed};
+pub(crate) use kem::{kem_pk_of, payment_kem_key_in, payment_kem_root, payment_kem_seed};
 #[cfg(feature = "vectors")]
 pub use manifest::vectors_backup_payload;
 #[cfg(feature = "wallet")]
@@ -722,6 +722,10 @@ pub(crate) enum KeyId {
     /// The PQZ pool's incoming view tier of a UA: shared (`None`) or of one payment KEM version.
     #[cfg(feature = "pqz")]
     PqzPoolIncoming([u8; 32], Option<u64>),
+    /// A payment KEM key a PQZ pool tier's slot derives: that slot (the seed's origin), the family and the version (an
+    /// imported view key's from another seed stays apart from this wallet's own key of the same UA and version).
+    #[cfg(feature = "pqz")]
+    PaymentKemIn(store::Slot, u8, u64),
 }
 
 /// A mnemonic as clientkeys `normalizeMnemonic` (NFKD, lower case, single spaces), at most 1 KiB and 24 words (spec §9.3),
@@ -1328,6 +1332,20 @@ impl Wallet {
     /// request this wallet's member builds (PQP-0090). `WalletLocked` while locked.
     pub fn pqz_pool_spend(&self, ua: [u8; 32]) -> Result<crate::facade::pqz_pool::PqzPoolSpend> {
         crate::facade::pqz_pool::spend(&self.store, ua)
+    }
+
+    /// `poolViewKeyImport(bytes, ua, chainUid)` (PQP-0126; pqz-pool L3 Task 3): the view handle the bytes name, in this
+    /// wallet's arena (`lock()` revokes it), after PQP-0126's checks against `read`, the caller's registry read of `ua`'s
+    /// family-2 records on `chain_uid` ([`crate::facade::pqz_pool`]'s `viewkey` module). Each refusal is `Argument` with
+    /// nothing kept; `PqzSetMismatch` in a build without a pool; `WalletLocked` while locked.
+    pub fn pqz_pool_view_import(
+        &self,
+        bytes: &[u8],
+        ua: [u8; 32],
+        chain_uid: [u8; 32],
+        read: &crate::facade::pqz_pool::PqzPoolKemRead<'_>,
+    ) -> Result<crate::facade::pqz_pool::PqzPoolViewImported> {
+        crate::facade::pqz_pool::view_import(&self.store, bytes, ua, chain_uid, read)
     }
 
     /// The PQZ key of `account` / `index` at key version `version` (group 3g C8, ua-rs-sign T15o): version 0 is

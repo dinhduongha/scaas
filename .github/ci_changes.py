@@ -840,6 +840,9 @@ if __name__ == "__main__":
     # pqz-pool L3 Task 1 (P-27): ua-rs reads seeds.json itself, a named reader, not only as a builder of pqz-ffi
     seeds = "smartcontracts/vectors/pqz-pool/n2304-kmax4096/seeds.json"
     assert "ua-rs" in PQZ_POOL_READERS and needed([seeds])["ua-rs"], on([seeds])
+    # pqz-pool L3 Task 3: viewkeys.json, the one file beside the set directories, starts the same readers
+    vk = "smartcontracts/vectors/pqz-pool/viewkeys.json"
+    assert on([vk]) == on([pool]), on([vk])
     assert bind_cells([pool]) == nine  # every cell builds the SDK over pqz-ffi
     zpool = "smartcontracts/vectors/zether-pool/derive.json"
     zreaders = {"docs", "contract-evm", "zether-prover", "clientkeys", "ua-rs", "ua-rs-fndsa-wasm", "ua-dart"}

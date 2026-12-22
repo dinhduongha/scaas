@@ -8,8 +8,10 @@
 // Task 1, PQP-0090) writes <set>/seeds.json: the seed derivations and the key chain from one fixed mnemonic and two UAs,
 // ZAP-0054's family-2 payment KEM root and per-version seeds, the sampler's rejection rows, the chain over notes.json's
 // test secrets and the step-1 recovery rows; its inputs outside the set's directory are named relative to it
-// (`../../ua/keys.json`, `../../pqz/<set>/statement_transfer.json` and `proof_pqzl_split.json`). UNAUDITED.
-//   node scripts/pqz-pool-vectors.mjs derive | typed | auth | seeds | --check [derive] [--set <set>] [--dir <vectors/pqz-pool>]
+// (`../../ua/keys.json`, `../../pqz/<set>/statement_transfer.json` and `proof_pqzl_split.json`). Stage `forms` (pqz-pool L3
+// Task 3, PQP-0126) writes the one file viewkeys.json beside the set directories: the view keys' wire forms, the same bytes
+// for every pool build, and the malformed forms with their accept twins. UNAUDITED.
+//   node scripts/pqz-pool-vectors.mjs derive | typed | auth | seeds | forms | --check [derive] [--set <set>] [--dir <vectors/pqz-pool>]
 // (auth after pqz-core's stage proofs: PqzPoolRagequitAuth hashes a stored proof; seeds after its step1.json)
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -41,13 +43,17 @@ import {
   poolAk,
   poolIvk,
   poolAddress,
+  poolViewKeyBody,
+  poolViewKeyCheck,
+  poolViewKeyExport,
+  poolViewKeyImport,
 } from "../src/pqz-pool.js";
 import { seedFromWords } from "../src/seed.js";
 import { concatBytes, fromHex } from "../src/bytes.js";
 import { legSeedOfKeyHash } from "../src/pqzopen.js";
 // ZAP-0054's payment KEM root and per-version seed, one path for both pool designs with the family a named input (the
 // Zether pool's module holds the JS reference; family 2 is pqz-pool's)
-import { paymentKemRoot, paymentKemSeed } from "../src/zether-pool.js";
+import { paymentKemRoot, paymentKemSeed, paymentKem } from "../src/zether-pool.js";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const args = process.argv.slice(2);
@@ -695,6 +701,244 @@ function seeds(set) {
   });
 }
 
+// ------------------------------------------------------------------ stage forms (pqz-pool L3 Task 3, PQP-0126)
+// One file, smartcontracts/vectors/pqz-pool/viewkeys.json, beside the set directories: a view key's bytes take every hash
+// instance with a pool (PQP-0126, owner 2026-12-13: every build computes all six), so every pool build reads the same row
+// as the same file bytes (F-4). Its inputs, named relative to that directory: each pool set's hash rows and ua/keys.json.
+// Later tasks' forms (the payment requests, Task 5) are further files of this stage.
+
+/// PQP-0010's order of the pool sets (each Cauchy then Poseidon2)
+const POOL_ORDER = ["n2304-kmax4096", "n2560-kmax16384", "n2048-kmax1024"];
+const FORMS_FILE = "viewkeys.json";
+const formsInputs = () => [...POOL_ORDER.flatMap((s) => MATRICES.map((m) => `${s}/hash-${m}.json`)), "../ua/keys.json"];
+const ftag = (t) => keccak_256(Buffer.from(`pqz-pool.forms.${t}`));
+const u64at = (b, i) => new DataView(b.buffer, b.byteOffset + i, 8).getBigUint64(0);
+const KEM = { kemSeedOf: paymentKemSeed, kemPkHashOf: (s) => paymentKem(s).kemPkHash };
+
+function forms() {
+  const rd = (f) => JSON.parse(readFileSync(`${DIR}/${f}`, "utf8"));
+  const hashes = POOL_ORDER.flatMap((s) =>
+    MATRICES.map((m) => ({ set: s, matrix: m, h: poolHash(rd(`${s}/hash-${m}.json`)) })),
+  );
+  const qs = hashes.map((x) => x.h.q);
+  const keys = rd("../ua/keys.json");
+  const seedOf = (id) => {
+    const mn = keys.mnemonics.find((m) => m.id === id);
+    return seedFromWords(mn.words, mn.passphrase);
+  };
+  const bip39 = seedOf("pq_kat");
+  // seeds.json's first UA (its stage's tag "pqz-pool.seeds.ua.1"): the forms' fields are that file's values
+  const ua = tag("ua.1");
+  const ps = poolSeed(bip39, ua);
+  const ask = (q) => poolDerive(q, ps, "ask");
+  const nk = (q) => poolDerive(q, ps, "nk");
+  const ak = hashes.map((x) => poolAk(x.h, ask(x.h.q)));
+  const o = hashes.map((x, i) => poolIvk(x.h, ak[i], nk(x.h.q)));
+  const root = paymentKemRoot(bip39, 2, ua);
+  const versionKey = (v, extra = {}) => ({
+    tier: 1,
+    scope: 1,
+    ua,
+    seed: poolBranch(ps, "ivkSeedV", v),
+    keys: o,
+    version: BigInt(v),
+    paymentKemSeed: paymentKemSeed(root, BigInt(v)),
+    dedications: [],
+    ...extra,
+  });
+  const full = (extra = {}) => ({
+    tier: 2,
+    scope: 0,
+    ua,
+    seed: poolBranch(ps, "fvkSeed"),
+    keys: ak,
+    kemRoot: root,
+    dedications: [],
+    knownVersions: [1n],
+    ...extra,
+  });
+  const shared = (extra = {}) => ({
+    tier: 1,
+    scope: 0,
+    ua,
+    seed: poolBranch(ps, "ivkSeed"),
+    keys: o,
+    kemRoot: root,
+    dedications: [],
+    knownVersions: [1n],
+    ...extra,
+  });
+  // the registry's (ua, 2) records: versions 1 and 258, both made by this seed
+  const kemRecords = [1n, 258n].map((version) => ({
+    version,
+    kemPkHash: KEM.kemPkHashOf(paymentKemSeed(root, version)),
+  }));
+
+  const chain = (i) => fill(32, 0x07 + i);
+  const token = (i) => ftag(`token.${i}`).slice(0, 20);
+  const entry = (c, t, version) => ({ chainUid: chain(c), token: token(t), version: BigInt(version) });
+  // n entries, each its own pool and its own version (from `first`), over three chains
+  const entries = (n, first) => Array.from({ length: n }, (_, i) => entry(i % 3, i, first + i));
+  const ascending = (n, first) => Array.from({ length: n }, (_, i) => BigInt(first + i));
+  // more than 255 versions, one above 2^32 (P-23): 1 and 2..301, then 2^32 + 7
+  const k302 = [1n, ...ascending(300, 2), (1n << 32n) + 7n];
+
+  const shownEntry = (e) => ({ chainUid: hex(e.chainUid), token: hex(e.token), version: Number(e.version) });
+  const genuine = [
+    ["full/default", full()],
+    ["shared/default", shared()],
+    ["full/entries", full({ dedications: entries(300, 2), knownVersions: k302 })],
+    ["shared/entries", shared({ dedications: entries(3, 2), knownVersions: k302 })],
+    ["version/258", versionKey(258, { dedications: [entry(0, 0, 258)] })],
+    ["version/1", versionKey(1)],
+  ].map(([name, k]) => {
+    const bytes = poolViewKeyExport(k, qs);
+    return {
+      name,
+      tier: k.tier,
+      scope: k.scope,
+      ...(k.scope === 1 ? { version: Number(k.version) } : {}),
+      dedications: k.dedications.map(shownEntry),
+      ...(k.scope === 0 ? { knownVersions: k.knownVersions.map(Number) } : {}),
+      bytes: hex(bytes),
+      check: hex(bytes.slice(-32)),
+    };
+  });
+
+  // the malformed forms beside their accept twins: [name, key or bytes, expected, twin, named ua]
+  const seal = (k, t) => {
+    const body = poolViewKeyBody(k);
+    return concatBytes(body, poolViewKeyCheck(body, t));
+  };
+  // the body changed, then a check over the changed body
+  const patch = (k, change) => {
+    const body = poolViewKeyBody(k);
+    change(body);
+    return concatBytes(body, poolViewKeyCheck(body));
+  };
+  const stale = (k, change) => {
+    const b = seal(k);
+    change(b);
+    return b; // the changed bytes under the original check
+  };
+  const KEYS_AT = 66; // tier, scope, ua, seed
+  const other = tag("ua.2");
+  const s = shared();
+  const v = versionKey(258, { dedications: [entry(0, 0, 258)] });
+  const q2 = qs[2];
+  const wordAt = (x) => {
+    const keysAt = s.keys.map((e) => e.slice());
+    keysAt[2][3] = x;
+    return { ...s, keys: keysAt };
+  };
+  const cases = [
+    ["genuine/shared", seal(s), "accept"],
+    ["genuine/full", seal(full()), "accept"],
+    ["genuine/version", seal(v), "accept"],
+    ["length/short", seal(s).slice(0, -1), "Argument", "genuine/shared"],
+    ["length/long", concatBytes(seal(s), new Uint8Array(1)), "Argument", "genuine/shared"],
+    ["scope/2", patch(s, (b) => (b[1] = 2)), "Argument", "genuine/shared"],
+    ["tier/3", seal({ ...s, tier: 3 }), "Argument", "genuine/shared"],
+    ["tier/2-scope-1", seal({ ...v, tier: 2 }), "Argument", "genuine/version"],
+    ["check/v1", seal(s, "SCAAS-PQZ-POOL-VIEWKEY-V1"), "Argument", "genuine/shared"],
+    // the four stale checks (P-2): the KEM material genuine, the old check
+    [
+      "stale/o",
+      stale(s, (b) => {
+        const w = u64at(b, KEYS_AT) + 1n < qs[0] ? u64at(b, KEYS_AT) + 1n : 0n;
+        new DataView(b.buffer).setBigUint64(KEYS_AT, w);
+      }),
+      "Argument",
+      "genuine/shared",
+    ],
+    ["stale/seed", stale(s, (b) => (b[34] ^= 1)), "Argument", "genuine/shared"],
+    ["stale/tier", stale(s, (b) => (b[0] = 2)), "Argument", "genuine/shared"],
+    ["stale/dedication", stale(v, (b) => (b[b.length - 32 - 60 + 32] ^= 1)), "Argument", "genuine/version"],
+    ["word/q", seal(wordAt(q2)), "Argument", "word/q-1"],
+    ["word/q-1", seal(wordAt(q2 - 1n)), "accept"],
+    ["named/other-ua", seal(s), "Argument", "genuine/shared", other],
+    ["scope-1/entry-other-version", seal({ ...v, dedications: [entry(0, 0, 259)] }), "Argument", "genuine/version"],
+    ["known/scope-1-with-field", seal({ ...v, knownVersions: [258n] }), "Argument", "genuine/version"],
+    ["kem/version-off-record", seal(versionKey(2)), "Argument", "genuine/version"],
+    [
+      "kem/foreign-root",
+      seal({ ...s, kemRoot: paymentKemRoot(seedOf("bip39_test"), 2, ua) }),
+      "Argument",
+      "genuine/shared",
+    ],
+    ["dedications/well-formed", seal(shared({ dedications: [entry(0, 0, 2), entry(1, 0, 3)] })), "accept"],
+    [
+      "dedications/two-versions-one-pool",
+      seal(shared({ dedications: [entry(0, 0, 2), entry(0, 0, 3)] })),
+      "Argument",
+      "dedications/well-formed",
+    ],
+    [
+      "dedications/one-version-two-tokens-one-chain",
+      seal(shared({ dedications: [entry(0, 0, 2), entry(0, 1, 2)] })),
+      "Argument",
+      "dedications/well-formed",
+    ],
+    [
+      "dedications/one-version-two-chains",
+      seal(shared({ dedications: [entry(0, 0, 2), entry(1, 0, 2)] })),
+      "Argument",
+      "dedications/well-formed",
+    ],
+    ["dedications/1024", seal(shared({ dedications: entries(1024, 1000) })), "accept"],
+    ["dedications/1025", seal(shared({ dedications: entries(1025, 1000) })), "Argument", "dedications/1024"],
+    ["known/ascending", seal(shared({ knownVersions: [1n, 5n, 9n] })), "accept"],
+    [
+      "known/changed-version",
+      stale(shared({ knownVersions: [1n, 5n, 9n] }), (b) => (b[b.length - 32 - 8 - 1] = 6)),
+      "Argument",
+      "known/ascending",
+    ],
+    ["known/out-of-order", seal(shared({ knownVersions: [1n, 3n, 2n] })), "Argument", "known/ascending"],
+    ["known/duplicate", seal(shared({ knownVersions: [1n, 2n, 2n] })), "Argument", "known/ascending"],
+    ["known/2048", seal(shared({ knownVersions: ascending(2048, 1) })), "accept"],
+    ["known/2049", seal(shared({ knownVersions: ascending(2049, 1) })), "Argument", "known/2048"],
+  ];
+  const malformed = cases.map(([name, bytes, expect, twin, named = ua]) => {
+    let outcome;
+    try {
+      poolViewKeyImport(bytes, named, kemRecords, qs, KEM);
+      outcome = { accept: true };
+    } catch (e) {
+      if (e.code === undefined) throw e;
+      outcome = { error: e.code };
+    }
+    // a guard on this table, not the outcome's source (RFP-0003: the outcome is the implementation's answer)
+    if ((outcome.error ?? "accept") !== expect)
+      throw new Error(`pqz-pool-vectors forms: ${name}: ${outcome.error ?? "accept"}, not ${expect}`);
+    return { name, ua: hex(named), bytes: hex(bytes), ...outcome, ...(twin ? { twin } : {}) };
+  });
+  const names = new Set(malformed.map((r) => r.name));
+  for (const r of malformed)
+    if (r.twin && !names.has(r.twin)) throw new Error(`pqz-pool-vectors forms: ${r.name}: no twin`);
+
+  return dump({
+    generator: "clients/clientkeys/scripts/pqz-pool-vectors.mjs forms",
+    status:
+      "UNAUDITED; one file for every pool build (PQP-0126: every build computes all six instances); mnemonic pq_kat (ua/keys.json), seeds.json's UA 1, tags keccak256('pqz-pool.forms.<name>')",
+    inputs: Object.fromEntries(formsInputs().map((f) => [f, sha(`${DIR}/${f}`)])),
+    instances: hashes.map((x) => `${x.set}/${x.matrix}`),
+    mnemonic: "pq_kat",
+    ua: hex(ua),
+    kemRecords: kemRecords.map((r) => ({ version: Number(r.version), kemPkHash: hex(r.kemPkHash) })),
+    viewKeys: genuine,
+    viewKeyMalformed: malformed,
+  });
+}
+
+/// the `STALE_INPUT` problems of viewkeys.json (its inputs named relative to the pool directory)
+function formsStale() {
+  const inputs = JSON.parse(readFileSync(`${DIR}/${FORMS_FILE}`, "utf8")).inputs ?? {};
+  return Object.entries(inputs)
+    .filter(([f, h]) => !existsSync(`${DIR}/${f}`) || sha(`${DIR}/${f}`) !== h)
+    .map(([f]) => `STALE_INPUT ${f}`);
+}
+
 /// the `STALE_INPUT` problems of one written file (its "inputs" against the files beside it)
 function stale(set, out) {
   const inputs = JSON.parse(readFileSync(out, "utf8")).inputs ?? {};
@@ -752,6 +996,14 @@ function check(deriveOnly) {
     bad.push(...ss);
     if (!ss.length && readFileSync(sj, "utf8") !== seeds(set)) bad.push(`${set}/seeds.json differs`);
   }
+  if (deriveOnly) return bad;
+  // the stage forms' one file, read by every pool build: checked whatever `--set` names
+  if (!existsSync(`${DIR}/${FORMS_FILE}`)) bad.push(`missing ${FORMS_FILE}`);
+  else {
+    const fs = formsStale();
+    bad.push(...fs);
+    if (!fs.length && readFileSync(`${DIR}/${FORMS_FILE}`, "utf8") !== forms()) bad.push(`${FORMS_FILE} differs`);
+  }
   return bad;
 }
 
@@ -775,6 +1027,9 @@ if (args[0] === "derive") {
     writeFileSync(`${DIR}/${set}/seeds.json`, seeds(set));
     console.log(`wrote ${set}/seeds.json`);
   }
+} else if (args[0] === "forms") {
+  writeFileSync(`${DIR}/${FORMS_FILE}`, forms());
+  console.log(`wrote ${FORMS_FILE}`);
 } else if (args[0] === "--check") {
   const deriveOnly = args[1] === "derive";
   const bad = check(deriveOnly);
@@ -783,11 +1038,11 @@ if (args[0] === "derive") {
     process.exit(1);
   }
   console.log(
-    `pqz-pool-vectors --check: ${expected().join(", ")}: every hash row recomputed, derive.json${deriveOnly ? "" : ", typed.json, auth.json and seeds.json"} byte-identical`,
+    `pqz-pool-vectors --check: ${expected().join(", ")}: every hash row recomputed, derive.json${deriveOnly ? "" : ", typed.json, auth.json, seeds.json and viewkeys.json"} byte-identical`,
   );
 } else {
   console.error(
-    "usage: pqz-pool-vectors.mjs derive | typed | auth | seeds | --check [derive] [--set <set>] [--dir <dir>]",
+    "usage: pqz-pool-vectors.mjs derive | typed | auth | seeds | forms | --check [derive] [--set <set>] [--dir <dir>]",
   );
   process.exit(2);
 }

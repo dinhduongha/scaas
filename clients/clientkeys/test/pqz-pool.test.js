@@ -44,6 +44,14 @@ const SEEDS_OUTSIDE = (set) => [
   `pqz/${set}/proof_pqzl_split.json`,
   "ua/keys.json",
 ];
+/// the stage forms' one file and its inputs, relative to smartcontracts/vectors: every pool set's hash rows (pqz-pool L3
+/// Task 3, P-24)
+const FORMS = [
+  "pqz-pool/viewkeys.json",
+  ...["n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384"].flatMap((s) =>
+    ["mds", "p2"].map((m) => `pqz-pool/${s}/hash-${m}.json`),
+  ),
+];
 
 test("hash rows reproduce", () => {
   assert.deepEqual(SETS.sort(), ["n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384"]);
@@ -82,7 +90,7 @@ test("a full check refuses a missing set or stage", () => {
     const set = "n2304-kmax4096";
     // the repository's layout under the scratch root: seeds.json's inputs outside its set (pqz-pool L3 Task 1, P-24)
     const d = join(t, "pqz-pool");
-    for (const f of [...POOL_STAGES.map((x) => `pqz-pool/${set}/${x}`), ...SEEDS_OUTSIDE(set)]) {
+    for (const f of [...POOL_STAGES.map((x) => `pqz-pool/${set}/${x}`), ...SEEDS_OUTSIDE(set), ...FORMS]) {
       mkdirSync(dirname(join(t, f)), { recursive: true });
       copyFileSync(join(DIR, "..", f), join(t, f));
     }
@@ -90,7 +98,8 @@ test("a full check refuses a missing set or stage", () => {
     assert.equal(ok.status, 0, "the positive control: every stage of the set " + ok.stdout);
     const sets = run("--check", "--dir", d);
     assert.equal(sets.status, 1, sets.stdout);
-    assert.match(sets.stdout, /missing n2048-kmax1024\/hash-mds\.json/);
+    // the other sets' hash rows are there (viewkeys.json's inputs), their stages not
+    assert.match(sets.stdout, /missing n2048-kmax1024\/derive\.json/);
     rmSync(join(d, set, "notes.json"));
     const notes = run("--check", "--set", set, "--dir", d);
     assert.equal(notes.status, 1, notes.stdout);
@@ -105,6 +114,11 @@ test("a full check refuses a missing set or stage", () => {
     const seeds = run("--check", "--set", set, "--dir", d);
     assert.equal(seeds.status, 1, seeds.stdout);
     assert.match(seeds.stdout, /missing n2304-kmax4096\/seeds\.json/);
+    copyFileSync(join(DIR, set, "seeds.json"), join(d, set, "seeds.json"));
+    rmSync(join(d, "viewkeys.json"));
+    const forms = run("--check", "--set", set, "--dir", d);
+    assert.equal(forms.status, 1, forms.stdout);
+    assert.match(forms.stdout, /missing viewkeys\.json/);
   } finally {
     rmSync(t, { recursive: true, force: true });
   }

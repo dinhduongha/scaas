@@ -2,10 +2,12 @@
 //! The PQZ anonymity pool facade (feature `pqz`; plan 2026-12-09-pqz-anonymity-l3, spec 2026-11-30-pqz-anonymity-ua-rs):
 //! `ua-rs` holds the keys and gives the ABI; the pool hash, the statements and the proofs stay in `pqz-core`
 //! (`pqz_ffi::pool`). Task 1: the seed derivations and the key chain ([`derive`], PQP-0090); Task 2: the three key tiers
-//! as handles in the key worker ([`keys`], PQP-0126). PQZ ≠ Zether. UNAUDITED.
+//! as handles in the key worker ([`keys`], PQP-0126); Task 3: the view keys' export and import ([`viewkey`], PQP-0126).
+//! PQZ ≠ Zether. UNAUDITED.
 
 mod derive;
 mod keys;
+mod viewkey;
 
 #[cfg(feature = "vectors")]
 pub use derive::vectors::{
@@ -15,3 +17,11 @@ pub use derive::vectors::{
 pub use derive::{Branch, Elem, Line, MemoId, Spent};
 pub(crate) use keys::spend;
 pub use keys::{PqzPoolFull, PqzPoolIncoming, PqzPoolSpend};
+pub(crate) use viewkey::view_import;
+#[cfg(feature = "vectors")]
+pub use viewkey::{vectors_pqz_pool_view_parses, vectors_pqz_pool_views};
+pub use viewkey::{
+    Dedication, PqzPoolKemRead, PqzPoolKemRecord, PqzPoolViewExport, PqzPoolViewHandle,
+    PqzPoolViewImported, PqzPoolViewTerms, ViewKeyAsk, POOL_VIEW_DEDICATIONS_MAX,
+    POOL_VIEW_KEY_MAX, POOL_VIEW_KNOWN_VERSIONS_MAX,
+};

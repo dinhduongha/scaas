@@ -257,6 +257,21 @@ TABLE = [
         ),
     },
     {
+        # pqz-pool L3 Task 3 (PQP-0126): the view key import's refusals beside their accept twins, one file for every pool
+        # build; the wrappers reach the pool through ua-c's pool door (controller call 3), which pqz-pool L3 Task 22 adds
+        # and whose readers Task 23 writes
+        "file": "pqz-pool/viewkeys.json",
+        "path": "viewKeyMalformed",
+        "class": "mixed",
+        "fields": {"error": vocab(), "accept": vocab(codes=False, accepted=(True,))},
+        "one_of": True,
+        "readers": readers(
+            "tests/pqz_pool_viewkey.rs::viewkey_refusals",
+            "test/pqz-pool-forms.test.js::the malformed view keys and their accept twins",
+            *([NONE + " (the pool door: pqz-pool L3 Task 22, its readers Task 23)"] * 7),
+        ),
+    },
+    {
         # the published-request check over the registry's storage words (Task 11b); clientkeys has no such check
         "file": "ua/payment_request_state.json",
         "path": "rows",

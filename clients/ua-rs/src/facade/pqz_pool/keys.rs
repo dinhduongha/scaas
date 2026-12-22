@@ -35,7 +35,7 @@ use zeroize::Zeroizing;
 /// A seed's length; a view slot's elements follow it.
 const SEED: usize = 32;
 /// The hash instances a view slot holds an element of (PQP-0010's six).
-const INSTANCES: usize = PoolSet::ALL.len() * PoolMatrix::BOTH.len();
+pub(super) const INSTANCES: usize = PoolSet::ALL.len() * PoolMatrix::BOTH.len();
 /// The PQZ pool's payment KEM family (PQP-0080).
 const FAMILY: u8 = 2;
 
@@ -84,10 +84,30 @@ fn branch_from(held: Branch, s: &[u8], want: Branch) -> Result<Zeroizing<Vec<u8>
 }
 
 /// One tier's slot: the UA, the branch its seed is, and the handle of `seed ‖ elements`.
-struct Slot {
-    ua: [u8; 32],
-    held: Branch,
-    secret: Handle,
+pub(super) struct Slot {
+    pub(super) ua: [u8; 32],
+    pub(super) held: Branch,
+    pub(super) secret: Handle,
+}
+
+/// A tier's rank: spend 3, full 2, shared incoming 1, one version 0. A handle exports only a form below its own rank
+/// (PQP-0126's calls: the spend handle any form, a full handle either incoming key, a shared incoming handle a
+/// per-version one).
+fn rank(b: Branch) -> u8 {
+    match b {
+        Branch::Pool => 3,
+        Branch::Fvk => 2,
+        Branch::Ivk => 1,
+        Branch::IvkV(_) => 0,
+    }
+}
+
+/// `Argument` unless a handle holding `held` may export the form `want` (PQP-0126: no handle exports its own tier or
+/// scope or one above).
+pub(super) fn export_allowed(held: Branch, want: Branch) -> Result<()> {
+    (rank(want) < rank(held))
+        .then_some(())
+        .ok_or(Error::Argument)
 }
 
 impl Slot {
@@ -111,6 +131,40 @@ impl Slot {
                 Some(b) => Ok(Derived::Bytes(branch_from(self.held, seed, b)?)),
                 None => at(set, &branch_from(self.held, seed, line.branch())?, line),
             }
+        })
+    }
+
+    /// The slot's bytes (a view tier's are PQP-0126's wire form's secret fields, in its order).
+    pub(super) fn bytes(&self) -> Result<Zeroizing<Vec<u8>>> {
+        self.with(|s| Ok(Zeroizing::new(s.to_vec())))
+    }
+
+    /// The slot of the view form `want` from this view slot (a full slot: either incoming form; a shared incoming slot: a
+    /// per-version one), for an export: `seed ‖ elements ‖ KEM part` as the tier's own slot holds it. The spend slot's
+    /// forms are its view tiers' slots ([`PqzPoolSpend::full_view`], [`PqzPoolSpend::incoming_view`]). The export checks
+    /// the form against this slot's tier first ([`export_allowed`]).
+    pub(super) fn view_form(&self, want: Branch) -> Result<Zeroizing<Vec<u8>>> {
+        self.with(|s| {
+            let seed = s.get(..SEED).ok_or(Error::Argument)?;
+            let mut out = branch_from(self.held, seed, want)?;
+            per_instance(&mut out, |set, m| {
+                let held = Self::held_elem(s, set, m)?;
+                match (self.held, want) {
+                    (Branch::Fvk, Branch::Ivk | Branch::IvkV(_)) => {
+                        ivk(set, m, &held, &*elem(at(set, seed, &Line::Nk)?)?)
+                    }
+                    // the element kind the slot holds: `ak` of a full slot, `o` of an incoming one
+                    _ => Ok(held),
+                }
+            })?;
+            let kem = s.get(self.kem_at()..).ok_or(Error::Argument)?;
+            match (self.held, want) {
+                (Branch::IvkV(h), Branch::IvkV(v)) if h == v => out.extend(kem),
+                (Branch::IvkV(_), _) => return Err(Error::Argument),
+                (_, Branch::IvkV(v)) => out.extend(payment_kem_seed(kem, v)?.iter()),
+                _ => out.extend(kem),
+            }
+            Ok(out)
         })
     }
 
@@ -230,14 +284,14 @@ pub(crate) fn spend(store: &Arc<SecretStore>, ua: [u8; 32]) -> Result<PqzPoolSpe
     doc = "}",
     doc = "```"
 )]
-pub struct PqzPoolSpend(Slot);
+pub struct PqzPoolSpend(pub(super) Slot);
 
 /// The full view handle (PQP-0126's tier 2): `fvkSeed` and `ak` per hash instance. No proving, no signing.
-pub struct PqzPoolFull(Slot);
+pub struct PqzPoolFull(pub(super) Slot);
 
 /// The incoming view handle (PQP-0126's tier 1): shared (`ivkSeed`) or one payment KEM version (`ivkSeed_v`), with `o`
 /// per hash instance. No nullifier, no `ρ`, no `poolRecover`, no proving, no signing.
-pub struct PqzPoolIncoming(Slot);
+pub struct PqzPoolIncoming(pub(super) Slot);
 
 impl PqzPoolSpend {
     pub fn ua(&self) -> [u8; 32] {

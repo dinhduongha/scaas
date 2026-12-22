@@ -144,6 +144,9 @@ test("typed rows reproduce and refuse stale notes", () => {
       `pqz/${set}/statement_transfer.json`,
       `pqz/${set}/proof_pqzl_split.json`,
       "ua/keys.json",
+      // the stage forms' one file and its inputs: every pool set's hash rows (pqz-pool L3 Task 3, P-24)
+      "pqz-pool/viewkeys.json",
+      ...["n2048-kmax1024", "n2560-kmax16384"].flatMap((s) => ["mds", "p2"].map((m) => `pqz-pool/${s}/hash-${m}.json`)),
     ]) {
       mkdirSync(dirname(join(t, f)), { recursive: true });
       copyFileSync(join(DIR, "..", f), join(t, f));

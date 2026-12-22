@@ -23,7 +23,7 @@ def ua_test(args):
 
 
 TASKS = {}
-ORDER = ["1", "2", "4"]
+ORDER = ["1", "2", "3", "4"]
 DEFS = Path(__file__).parent / "mutants" / "pqz-pool-l3"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"
