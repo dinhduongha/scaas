@@ -934,7 +934,10 @@ its test and its mutant are not built. (5) **The expected revert is pinned on th
 reverts with the error the SDK expects for that kind (the same arguments with the PoP register, the control), and
 `setPaymentKemKey` with such a placeholder as `sig` reverts `UAUnauthorized(ua)` (signed: stored, the control). A kind
 whose verifier reverts with its own error has that error pinned as its expected one. `registerMsig` is not a write
-of this value and not in this test (a classical-dominant `msig` registers with no signature). (6) **The callers that
+of this value, but the ruling covers the `msig` writes (ZAP-0077's Change of 2026-12-23): the PoP slots of a
+PQ-eligible `msig` are signed, so `registerMsig`, `acceptMembership` and `updateMsig` get the unsigned form with a
+placeholder per signed slot, and their placeholder reverts are pinned in this test, each beside its signed
+control (a classical-dominant `msig` carries no signature and is quoted from its real call). (6) **The callers that
 break (round-6 reread Z6-7):** `clients/pqvault-core/tests/e2e.rs` and `clients/pqchat-core/tests/common/chain.rs`
 call `prepare_register(Register { .. })`; this task's commit, part of its one exception, moves both to
 `review_register` then `prepare_register`, with `cargo test --no-run` of both crates under `scripts/capped` in this
