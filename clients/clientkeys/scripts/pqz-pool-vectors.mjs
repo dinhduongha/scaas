@@ -12,8 +12,10 @@
 // Task 3, PQP-0126) writes the one file viewkeys.json beside the set directories: the view keys' wire forms, the same bytes
 // for every pool build, and the malformed forms with their accept twins; and (Task 5, PQP-0115) <set>/requests.json: the
 // payment request, its bundle and the resend as named fields, each malformed form beside its accept twin (`a_k`'s bound
-// and the PQZ key's length are the set's). UNAUDITED.
-//   node scripts/pqz-pool-vectors.mjs derive | typed | auth | seeds | forms | --check [derive] [--set <set>] [--dir <vectors/pqz-pool>]
+// and the PQZ key's length are the set's). Stage `delivery` (pqz-pool L3 Task 8, PQP-0081) writes <set>/delivery.json: the
+// delivery's seal under fixed KEM test keys and fixed encapsulation randomness over notes.json's notes and anchors, its
+// open's public outputs, the creator memo, and every malformed form beside its accept twin. UNAUDITED.
+//   node scripts/pqz-pool-vectors.mjs derive | typed | auth | seeds | forms | delivery | --check [derive] [--set <set>] [--dir <vectors/pqz-pool>]
 // (auth after pqz-core's stage proofs: PqzPoolRagequitAuth hashes a stored proof; seeds after its step1.json)
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -54,6 +56,12 @@ import {
   poolBundleForm,
   poolRequestForm,
   poolResendForm,
+  poolNotePlain,
+  poolSealDelivery,
+  poolOpenDelivery,
+  poolCreatorMemoSeal,
+  poolCreatorMemoOpen,
+  POOL_NO_DEPOSIT,
 } from "../src/pqz-pool.js";
 import { pqzKeyHashOf } from "../src/ua.js";
 import { seedFromWords } from "../src/seed.js";
@@ -1139,6 +1147,257 @@ function requests(set) {
   });
 }
 
+// ------------------------------------------------------------------ stage delivery (pqz-pool L3 Task 8, PQP-0081)
+// <set>/delivery.json: the payer (seeds.json's mnemonic, UA keccak256('pqz-pool.delivery.payer')) seals notes.json's notes
+// to the payee (requests.json's UA 1, its family-2 KEM key of version 1, `a_k` on the Cauchy instance) under fixed
+// encapsulation randomness: a public deposit's record (anchor its precommitment `p`), a pass (anchor its change leaf), a
+// hidden deposit on an opening token (anchor `c`, `seedLeg` set) and a pass at `k = 2^32 - 1`, also as a resend
+// (PQP-0039's form). Each row's open outputs are the open's answer; each malformed form (every length one short and one
+// long, a flipped tag, another anchor, chain word, token or KEM version, an anchor word `>= q` or not given, a sealed
+// `k = 0` or `β = 2`) refused beside its accept twin; the creator memos opened under the payer's fvkSeed and their
+// malformed forms. Its inputs, named relative to the set's directory: the set's Cauchy hash rows, notes.json and
+// ua/keys.json.
+
+const DELIVERY_FILE = "delivery.json";
+const deliveryInputs = ["hash-mds.json", "notes.json", "../../ua/keys.json"];
+const dtag = (t) => keccak_256(Buffer.from(`pqz-pool.delivery.${t}`));
+
+function delivery(set) {
+  const rd = (f) => JSON.parse(readFileSync(`${DIR}/${set}/${f}`, "utf8"));
+  const h = poolHash(rd("hash-mds.json"));
+  const q = h.q;
+  const nj = rd("notes.json");
+  const mn = rd("../../ua/keys.json").mnemonics.find((m) => m.id === "pq_kat");
+  const bip39 = seedFromWords(mn.words, mn.passphrase);
+  const payee = tag("ua.1");
+  const ps = poolSeed(bip39, payee);
+  const o = poolIvk(h, poolAk(h, poolDerive(q, ps, "ask")), poolDerive(q, ps, "nk"));
+  const aK = (k) => poolAddress(h, o, poolDerive(q, ps, "dk", { version: 1, k }));
+  const kem = paymentKem(paymentKemSeed(paymentKemRoot(bip39, 2, payee), 1n));
+  const kem2 = paymentKem(paymentKemSeed(paymentKemRoot(bip39, 2, payee), 2n));
+  const payer = dtag("payer");
+  const fvk = poolBranch(poolSeed(bip39, payer), "fvkSeed");
+  const chainUid = fromHex(nj.chainUid);
+  const token = fromHex(nj.tokens[0]);
+  const N = (i) => {
+    const n = nj.notes[i];
+    return { ...n, rho: words(n.rho), p: words(n.p), c: words(n.c), leaf: words(n.leaf), v: BigInt(n.v) };
+  };
+  const salt = dtag("salt").slice(0, 16);
+  const salt2 = dtag("salt.2").slice(0, 16);
+  const nf = words(nj.varied[0].nf);
+  const zero = new Uint8Array(32);
+  const request = (k) => ({
+    recipient: payee,
+    family: Uint8Array.of(2),
+    kemVersion: w64(1),
+    kemPkHash: kem.kemPkHash,
+    chainUid,
+    token,
+    k: w32(k),
+    aK: concatBytes(...aK(k).map(w64)),
+    kemPk: kem.kemPk,
+  });
+  // the accepted rows: [name, record depositNo, leafIndex, commitment, leaf, note, k, memo id]
+  const specs = [
+    ["deposit", BigInt(N(0).depositNo), 3, N(0).p, N(0).leaf, { ...N(0), depositNo: POOL_NO_DEPOSIT, seedLeg: zero }, 1, { salt }],
+    ["pass", POOL_NO_DEPOSIT, 4, undefined, N(1).leaf, { ...N(1), depositNo: BigInt(N(1).depositNo), seedLeg: zero }, 2, { nf, salt }],
+    [
+      "hidden-opening",
+      BigInt(N(2).depositNo),
+      K_MAX,
+      N(2).c,
+      undefined,
+      { ...N(2), depositNo: POOL_NO_DEPOSIT, seedLeg: dtag("seedLeg") },
+      3,
+      { salt: salt2 },
+    ],
+    ["k-max", POOL_NO_DEPOSIT, 6, undefined, N(3).leaf, { ...N(3), depositNo: BigInt(N(3).depositNo), seedLeg: zero }, K_MAX, { nf, salt: salt2 }],
+  ];
+  const open = (r) =>
+    poolOpenDelivery({ kemKey: r.kemVersion === 2n ? kem2.key : kem.key, q, ...r, kemVersion: undefined });
+  const outcome = (expect, name, f) => {
+    let out;
+    try {
+      out = { accept: true, ...f() };
+    } catch (e) {
+      if (e.code === undefined) throw e;
+      out = { error: e.code };
+    }
+    // a guard on this table, not the outcome's source (RFP-0003: the outcome is the implementation's answer)
+    if ((out.error ?? "accept") !== expect)
+      throw new Error(`pqz-pool-vectors delivery: ${set} ${name}: ${out.error ?? "accept"}, not ${expect}`);
+    return out;
+  };
+  const twins = (rows) => {
+    for (const r of rows)
+      if (r.twin && !rows.some((t) => t.name === r.twin && t.accept))
+        throw new Error(`pqz-pool-vectors delivery: ${set} ${r.name}: no accepted twin`);
+    return rows;
+  };
+  const opened = (x) => ({ v: x.v.toString(), beta: x.beta, depositNo: x.depositNo.toString(), k: x.k });
+  // a row's location and words, the open's inputs
+  const at = (r) => ({
+    chainUid: r.chainUid,
+    token: r.token,
+    depositNo: r.depositNo,
+    kemVersion: r.kemVersion,
+    kemCt: r.kemCt,
+    sealedNote: r.sealedNote,
+    commitment: r.commitment,
+    leaf: r.leaf,
+  });
+  const shown = (r) => ({
+    name: r.name,
+    chainUid: hex(r.chainUid),
+    token: hex(r.token),
+    depositNo: r.depositNo.toString(),
+    leafIndex: r.leafIndex,
+    kemVersion: r.kemVersion.toString(),
+    ...(r.commitment ? { commitment: dec(r.commitment) } : {}),
+    ...(r.leaf ? { leaf: dec(r.leaf) } : {}),
+    kemCt: hex(r.kemCt),
+    sealedNote: hex(r.sealedNote),
+  });
+  const memoIdShown = (id) => ({ ...(id.nf ? { nf: dec(id.nf) } : {}), salt: hex(id.salt) });
+
+  const sealedRows = {};
+  const accepted = specs.map(([name, depositNo, leafIndex, commitment, leaf, n, k, id]) => {
+    const [m, e] = [dtag(`${name}.m`), dtag(`${name}.e`)];
+    const note = { v: n.v, beta: n.beta, rho: n.rho, depositNo: n.depositNo, k, seedLeg: n.seedLeg };
+    const anchor = depositNo !== POOL_NO_DEPOSIT ? commitment : leaf;
+    const { kemCt, sealedNote } = poolSealDelivery({
+      kemPk: kem.kemPk,
+      m,
+      e,
+      chainUid,
+      token,
+      anchor,
+      plain: poolNotePlain(note),
+    });
+    const mid = { chainUid, token, ...id };
+    const creatorMemo = poolCreatorMemoSeal(q, fvk, mid, aK(k), note.beta);
+    const r = { name, chainUid, token, depositNo, leafIndex, kemVersion: 1n, commitment, leaf, kemCt, sealedNote };
+    sealedRows[name] = { ...r, id: mid, creatorMemo, note, m, e };
+    return {
+      ...shown(r),
+      request: fieldsHex(request(k)),
+      anchor: depositNo !== POOL_NO_DEPOSIT ? "commitment" : "leaf",
+      note: {
+        v: note.v.toString(),
+        beta: note.beta,
+        rho: dec(note.rho),
+        depositNo: note.depositNo.toString(),
+        seedLeg: hex(note.seedLeg),
+      },
+      memoId: memoIdShown(id),
+      m: hex(m),
+      e: hex(e),
+      creatorMemo: hex(creatorMemo),
+      ...outcome("accept", name, () => ({ opened: opened(open(at(r))) })),
+    };
+  });
+  // the k-max pass as a resend (PQP-0039's form), read by its reader
+  const km = sealedRows["k-max"];
+  const resend = {
+    chainUid,
+    token,
+    depositNo: w64(km.depositNo),
+    leafIndex: w32(km.leafIndex),
+    kemVersion: w64(1),
+    kemCt: km.kemCt,
+    sealedNote: km.sealedNote,
+  };
+  poolResendForm(resend);
+  accepted[3].resend = fieldsHex(resend);
+
+  const flip = (b) => {
+    const c = b.slice();
+    c[c.length - 1] ^= 1;
+    return c;
+  };
+  const shortLong = (base, n) => [
+    [`${n}/short`, { ...base, [n]: base[n].slice(0, -1) }],
+    [`${n}/long`, { ...base, [n]: concatBytes(base[n], new Uint8Array(1)) }],
+  ];
+  const wordQ = (e) => [...e.slice(0, 7), q];
+  // a pass-shaped note sealed as is: a sealed k = 0 or β = 2 (P-10)
+  const sealedAs = (name, change) => {
+    const p = sealedRows.pass;
+    const { kemCt, sealedNote } = poolSealDelivery({
+      kemPk: kem.kemPk,
+      m: dtag(`${name}.m`),
+      e: dtag(`${name}.e`),
+      chainUid,
+      token,
+      anchor: p.leaf,
+      plain: poolNotePlain({ ...p.note, ...change }),
+    });
+    return { ...p, kemCt, sealedNote };
+  };
+  const dep = sealedRows.deposit;
+  const pass = sealedRows.pass;
+  const refusals = [
+    ...shortLong(dep, "kemCt").map((x) => [...x, "deposit"]),
+    ...shortLong(dep, "sealedNote").map((x) => [...x, "deposit"]),
+    ["sealedNote/flipped-tag", { ...dep, sealedNote: flip(dep.sealedNote) }, "deposit"],
+    ["anchor/other", { ...dep, commitment: N(1).c }, "deposit"],
+    ["anchor/word-q", { ...dep, commitment: wordQ(dep.commitment) }, "deposit"],
+    ["anchor/not-given", { ...dep, commitment: undefined }, "deposit"],
+    ["anchor/other-leaf", { ...pass, leaf: N(0).leaf }, "pass"],
+    ["anchor/leaf-not-given", { ...pass, leaf: undefined }, "pass"],
+    ["chainUid/other", { ...dep, chainUid: fill(32, 0x08) }, "deposit"],
+    ["token/other", { ...dep, token: fromHex(nj.tokens[1]) }, "deposit"],
+    ["kemVersion/other", { ...dep, kemVersion: 2n }, "deposit"],
+    ["k/0", sealedAs("k-0", { k: 0 }), "k-max"],
+    ["beta/2", sealedAs("beta-2", { beta: 2 }), "pass"],
+  ].map(([name, r, twin]) => ({
+    ...shown({ ...r, name }),
+    ...outcome("Argument", name, () => ({ opened: opened(open(at(r))) })),
+    twin,
+  }));
+
+  // the creator memos: each accepted row's opened under the payer's fvkSeed, then the malformed forms
+  const memoRow = (name, r, twin) => ({
+    name,
+    chainUid: hex(r.id.chainUid),
+    token: hex(r.id.token),
+    memoId: memoIdShown(r.id),
+    creatorMemo: hex(r.creatorMemo),
+    ...outcome(twin ? "Argument" : "accept", name, () => {
+      const x = poolCreatorMemoOpen(q, fvk, r.id, r.creatorMemo);
+      return { opened: { a: dec(x.a), beta: x.beta } };
+    }),
+    ...(twin ? { twin } : {}),
+  });
+  const memo = (r, change) => ({ ...r, ...change, id: { ...r.id, ...(change.id ?? {}) } });
+  const memos = [
+    ...specs.map(([name]) => memoRow(name, sealedRows[name])),
+    memoRow("creatorMemo/short", memo(dep, { creatorMemo: dep.creatorMemo.slice(0, -1) }), "deposit"),
+    memoRow("creatorMemo/long", memo(dep, { creatorMemo: concatBytes(dep.creatorMemo, new Uint8Array(1)) }), "deposit"),
+    memoRow("creatorMemo/flipped-tag", memo(dep, { creatorMemo: flip(dep.creatorMemo) }), "deposit"),
+    memoRow("memoId/other-salt", memo(dep, { id: { salt: salt2 } }), "deposit"),
+    memoRow("memoId/rebuilt-withdraw-salt", memo(pass, { id: { salt: salt2 } }), "pass"),
+    memoRow("memoId/other-nf", memo(pass, { id: { nf: words(nj.varied[1].nf) } }), "pass"),
+    memoRow("chainUid/other", memo(dep, { id: { chainUid: fill(32, 0x08) } }), "deposit"),
+    memoRow("token/other", memo(dep, { id: { token: fromHex(nj.tokens[1]) } }), "deposit"),
+  ];
+
+  return dump({
+    generator: "clients/clientkeys/scripts/pqz-pool-vectors.mjs delivery",
+    status:
+      "UNAUDITED; mnemonic pq_kat (ua/keys.json): the payee requests.json's UA 1 (KEM version 1, a_k on the Cauchy instance), the payer keccak256('pqz-pool.delivery.payer'); notes.json's notes and anchors; m, e, salts and seedLeg keccak256('pqz-pool.delivery.<name>')",
+    set,
+    inputs: Object.fromEntries(deliveryInputs.map((f) => [f, sha(`${DIR}/${set}/${f}`)])),
+    mnemonic: "pq_kat",
+    payee: hex(payee),
+    payer: hex(payer),
+    q: q.toString(),
+    deliveries: twins([...accepted, ...refusals]),
+    memos: twins(memos),
+  });
+}
+
 /// the `STALE_INPUT` problems of viewkeys.json (its inputs named relative to the pool directory)
 function formsStale() {
   const inputs = JSON.parse(readFileSync(`${DIR}/${FORMS_FILE}`, "utf8")).inputs ?? {};
@@ -1211,6 +1470,14 @@ function check(deriveOnly) {
     const sr = stale(set, rj);
     bad.push(...sr);
     if (!sr.length && readFileSync(rj, "utf8") !== requests(set)) bad.push(`${set}/${REQUESTS_FILE} differs`);
+    const dj = `${DIR}/${set}/${DELIVERY_FILE}`;
+    if (!existsSync(dj)) {
+      bad.push(`missing ${set}/${DELIVERY_FILE}`);
+      continue;
+    }
+    const sd = stale(set, dj);
+    bad.push(...sd);
+    if (!sd.length && readFileSync(dj, "utf8") !== delivery(set)) bad.push(`${set}/${DELIVERY_FILE} differs`);
   }
   if (deriveOnly) return bad;
   // the stage forms' one file, read by every pool build: checked whatever `--set` names
@@ -1250,6 +1517,11 @@ if (args[0] === "derive") {
     writeFileSync(`${DIR}/${set}/${REQUESTS_FILE}`, requests(set));
     console.log(`wrote ${set}/${REQUESTS_FILE}`);
   }
+} else if (args[0] === "delivery") {
+  for (const set of sets().filter((s) => existsSync(`${DIR}/${s}/notes.json`))) {
+    writeFileSync(`${DIR}/${set}/${DELIVERY_FILE}`, delivery(set));
+    console.log(`wrote ${set}/${DELIVERY_FILE}`);
+  }
 } else if (args[0] === "--check") {
   const deriveOnly = args[1] === "derive";
   const bad = check(deriveOnly);
@@ -1258,11 +1530,11 @@ if (args[0] === "derive") {
     process.exit(1);
   }
   console.log(
-    `pqz-pool-vectors --check: ${expected().join(", ")}: every hash row recomputed, derive.json${deriveOnly ? "" : ", typed.json, auth.json, seeds.json, requests.json and viewkeys.json"} byte-identical`,
+    `pqz-pool-vectors --check: ${expected().join(", ")}: every hash row recomputed, derive.json${deriveOnly ? "" : ", typed.json, auth.json, seeds.json, requests.json, delivery.json and viewkeys.json"} byte-identical`,
   );
 } else {
   console.error(
-    "usage: pqz-pool-vectors.mjs derive | typed | auth | seeds | forms | --check [derive] [--set <set>] [--dir <dir>]",
+    "usage: pqz-pool-vectors.mjs derive | typed | auth | seeds | forms | delivery | --check [derive] [--set <set>] [--dir <dir>]",
   );
   process.exit(2);
 }

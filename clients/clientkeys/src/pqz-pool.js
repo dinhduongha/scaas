@@ -9,6 +9,11 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { utf8ToBytes, hex, fromHex, abiEncode } from "./bytes.js";
 import { encodeType, hashStruct, hashTypedData, salted, SALTED_DOMAIN_TYPE } from "./evm.js";
+import { gcmsiv } from "@noble/ciphers/aes.js";
+import { kemEncapsVector } from "./kem.js";
+// ZAP-0054's delivery KDF and AAD, one rule for both pool designs with the family a named input (pqz-pool L3 controller
+// call 6): the Zether pool's module holds the JS reference; family 2 is pqz-pool's
+import { deliveryKey, deliveryAad } from "./zether-pool.js";
 
 const T = 16;
 const big = (x) => BigInt(x);
@@ -785,4 +790,90 @@ export function poolResendForm(fields) {
     leafIndex: new DataView(fields.leafIndex.buffer, fields.leafIndex.byteOffset, 4).getUint32(0),
     kemVersion: word(fields.kemVersion, 0),
   };
+}
+
+// ------------------------------------------------------------------ PQP-0081's delivery (pqz-pool L3 Task 8)
+//
+// anchor      = 8 × be8: the deposit record's `commitment` for a record a deposit wrote (depositNo != 2^64 - 1), else
+//               leaves[leafIndex]
+// plain       = be64(v) ‖ u8(β) ‖ ρ (8 × be8) ‖ be64(depositNo) ‖ be32(k) ‖ seedLeg (32)          (117 B)
+// sealedNote  = AES-256-GCM-SIV(deliveryKey(2, kemSecret, chainUid, token, anchor), nonce 0,
+//                               AAD u8(2) ‖ chainUid ‖ token ‖ anchor, plain)                      (133 B)
+// creatorMemo = AES-256-GCM-SIV(creator memo key (PQP-0090, `id`), nonce 0, AAD chainUid ‖ token ‖ id,
+//                               a (8 × be8) ‖ u8(β))                                                (81 B)
+// The reference of delivery.json's rows; not a wallet: the KEM key and the payer's fvkSeed are handed in. Every refusal of
+// the open and of the memo's open is `Argument`, as ua-rs'.
+
+export const POOL_KEM_CT = 1600;
+export const POOL_SEALED_NOTE = 133;
+export const POOL_CREATOR_MEMO = 81;
+/** A withdraw's change record's `depositNo`, and the number a deposit's payer seals. */
+export const POOL_NO_DEPOSIT = (1n << 64n) - 1n;
+const DELIVERY_NONCE = new Uint8Array(12);
+const elemBytes = (e) => {
+  if (!Array.isArray(e) || e.length !== 8) throw new RangeError("pqz-pool: an element: 8 words");
+  return concat(...e.map(be64));
+};
+const elemAt = (b, i) => Array.from({ length: 8 }, (_, j) => word(b, i + 8 * j));
+
+/** The sealed note's 117 bytes (`beta` and `k` written as given: the malformed rows are built through it). */
+export const poolNotePlain = ({ v, beta, rho, depositNo, k, seedLeg }) =>
+  concat(be64(v), Uint8Array.of(beta), elemBytes(rho), be64(depositNo), u32be(k), sized(seedLeg, 32, "seedLeg"));
+
+/** A delivery of `plain` to `kemPk` for `anchor` (8 words), with fixed encapsulation randomness `m`, `e` (vectors). */
+export function poolSealDelivery({ kemPk, m, e, chainUid, token, anchor, plain }) {
+  const { mlkemCt, x25519Eph, ss } = kemEncapsVector(kemPk, m, e);
+  const a = elemBytes(anchor);
+  const key = deliveryKey(2, ss, chainUid, token, a);
+  const sealedNote = gcmsiv(key, DELIVERY_NONCE, deliveryAad(2, chainUid, token, a)).encrypt(plain);
+  return { kemCt: concat(mlkemCt, x25519Eph), sealedNote };
+}
+
+/** The payee's open with its KEM key (kem.js `decaps`) at the set's `q`: the lengths and the anchor's words (picked by
+ *  `depositNo`, each `< q`) first, then the note; a `β` other than 0 or 1 and a sealed `k = 0` refused. Returns the
+ *  public outputs `{ v, beta, depositNo, k }`, never `ρ` or `seedLeg`. */
+export function poolOpenDelivery({ kemKey, q, chainUid, token, depositNo, kemCt, sealedNote, commitment, leaf }) {
+  if (!(kemCt instanceof Uint8Array) || kemCt.length !== POOL_KEM_CT) refuse("kemCt: 1,600 bytes");
+  if (!(sealedNote instanceof Uint8Array) || sealedNote.length !== POOL_SEALED_NOTE) refuse("sealedNote: 133 bytes");
+  const anchor = BigInt(depositNo) !== POOL_NO_DEPOSIT ? commitment : leaf;
+  if (anchor === undefined) refuse("the anchor's words not given");
+  if (anchor.some((w) => BigInt(w) >= BigInt(q))) refuse("an anchor word >= q");
+  const a = elemBytes(anchor.map(BigInt));
+  let p;
+  try {
+    const ss = kemKey.decaps(kemCt.subarray(0, 1568), kemCt.subarray(1568));
+    p = gcmsiv(deliveryKey(2, ss, chainUid, token, a), DELIVERY_NONCE, deliveryAad(2, chainUid, token, a)).decrypt(
+      sealedNote,
+    );
+  } catch {
+    refuse("the delivery does not open");
+  }
+  const beta = p[8];
+  const k = new DataView(p.buffer, p.byteOffset + 81, 4).getUint32(0);
+  if (beta > 1) refuse("a β other than 0 or 1");
+  if (k === 0) refuse("a sealed k = 0");
+  return { v: word(p, 0), beta, depositNo: word(p, 73), k };
+}
+
+/** The creator memo's `id`: a deposit's `salt`, or a passed change's spent `nf ‖ salt`. */
+const memoIdBytes = ({ nf, salt }) => concat(...(nf === undefined ? [] : [nfBytes(nf)]), sized(salt, 16, "salt"));
+const creatorMemoAad = ({ chainUid, token, ...id }) => concat(chainUid, token, memoIdBytes(id));
+
+/** The creator memo of `(a, β)` under the creator memo key of `fvk` and `id = { chainUid, token, salt, nf? }`. */
+export const poolCreatorMemoSeal = (q, fvk, id, a, beta) =>
+  gcmsiv(poolLineAt(q, fvk, "creatorMemoKey", id), DELIVERY_NONCE, creatorMemoAad(id)).encrypt(
+    concat(elemBytes(a), Uint8Array.of(beta)),
+  );
+
+/** The creator memo opened: `{ a, beta }`; every memo that is not `fvk`'s for `id` refused. */
+export function poolCreatorMemoOpen(q, fvk, id, memo) {
+  if (!(memo instanceof Uint8Array) || memo.length !== POOL_CREATOR_MEMO) refuse("creatorMemo: 81 bytes");
+  let p;
+  try {
+    p = gcmsiv(poolLineAt(q, fvk, "creatorMemoKey", id), DELIVERY_NONCE, creatorMemoAad(id)).decrypt(memo);
+  } catch {
+    refuse("the memo does not open");
+  }
+  if (p[64] > 1) refuse("a β other than 0 or 1");
+  return { a: elemAt(p, 0), beta: p[64] };
 }

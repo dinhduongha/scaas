@@ -65,6 +65,10 @@ mod policy;
 #[cfg(any(feature = "zether", feature = "pqz"))]
 #[path = "pool/issue.rs"]
 pub(crate) mod issue;
+// ZAP-0054's delivery KDF and AEAD, one for both pool families (pqz-pool L3 controller call 6, Task 8)
+#[cfg(any(feature = "zether", feature = "pqz"))]
+#[path = "pool/delivery_kdf.rs"]
+pub(crate) mod delivery_kdf;
 #[cfg(feature = "zether")]
 mod pool;
 #[cfg(feature = "app-core")]

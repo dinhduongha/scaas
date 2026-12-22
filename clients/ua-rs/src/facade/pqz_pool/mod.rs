@@ -4,15 +4,23 @@
 //! (`pqz_ffi::pool`). Task 1: the seed derivations and the key chain ([`derive`], PQP-0090); Task 2: the three key tiers
 //! as handles in the key worker ([`keys`], PQP-0126); Task 3: the view keys' export and import ([`viewkey`], PQP-0126); Task 5: the wire forms of the payment request, its
 //! bundle and the resend ([`wire`], PQP-0115); Task 6: the issuance check and the payer's checks ([`request`], PQP-0090,
-//! PQP-0092); Task 7: the published-request check ([`request`], PQP-0115).
+//! PQP-0092); Task 7: the published-request check ([`request`], PQP-0115); Task 8: the delivery's seal and open and the
+//! creator memo ([`delivery`], PQP-0081).
 //! PQZ ≠ Zether. UNAUDITED.
 
+mod delivery;
 mod derive;
 mod keys;
 mod request;
 mod viewkey;
 mod wire;
 
+#[cfg(feature = "vectors")]
+pub use delivery::{vectors_pqz_pool_kem_uses, PqzPoolNote};
+pub use delivery::{
+    PqzPoolDelivery, PqzPoolDeliveryAt, PqzPoolOpened, POOL_CREATOR_MEMO, POOL_KEM_CT,
+    POOL_NO_DEPOSIT, POOL_SEALED_NOTE,
+};
 #[cfg(feature = "vectors")]
 pub use derive::vectors::{
     vectors_pqz_pool_at, vectors_pqz_pool_branch, vectors_pqz_pool_chain,

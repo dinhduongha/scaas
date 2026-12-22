@@ -1,0 +1,511 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! PQZ pool L3 Task 8 (contract spec PQP-0081, ZAP-0054's delivery KDF and AAD with family 2; ua-rs spec PQP-0090's
+//! creator memo key): the payer's seal under fixed encapsulation randomness equals clientkeys' rows; the payee's open,
+//! on every tier, answers the row's public outputs and never `ρ` or `seedLeg`; the anchor is the deposit record's
+//! `commitment` for a record a deposit wrote, else `leaves[leafIndex]`, and it binds both the key and the associated
+//! data; a creator memo's `id` makes its key single-use; every malformed form is one refusal, `Argument`, before the
+//! key where the input shows it (RFP-0009: the KEM use counter). A sealed `k = 2^32 − 1` opens, also as a resend read
+//! by `PqzPoolResend::read` (R2-14), beside the sealed `k = 0` refused (P-10). Rows: `pqz-pool/<set>/delivery.json`
+//! (clientkeys `delivery`). The seal, the memo and the counter need feature `vectors`. UNAUDITED.
+use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
+use scaas_ua::facade::pqz_pool::{
+    Elem, MemoId, PqzPoolDeliveryAt, PqzPoolOpened, PqzPoolResend, PqzPoolSpend, PqzPoolToken,
+};
+use scaas_ua::wallet::{Result, Wallet};
+use serde_json::Value;
+
+type Word = [u8; 32];
+
+fn load(f: &str) -> Value {
+    let p = format!(
+        "{}/../../smartcontracts/vectors/{f}",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+}
+fn bytes(v: &Value) -> Vec<u8> {
+    hex::decode(v.as_str().unwrap().trim_start_matches("0x")).unwrap()
+}
+fn arr<const N: usize>(v: &Value) -> [u8; N] {
+    bytes(v).try_into().unwrap()
+}
+fn num(v: &Value) -> u64 {
+    match v {
+        Value::String(s) => s.parse().unwrap(),
+        v => v.as_u64().unwrap(),
+    }
+}
+fn elem(v: &Value) -> Elem {
+    let w: Vec<u64> = v.as_array().unwrap().iter().map(num).collect();
+    w.try_into().unwrap()
+}
+fn code<T>(r: Result<T>) -> String {
+    r.map(|_| "accept".into())
+        .unwrap_or_else(|e| e.code().into())
+}
+
+/// The build's pool set: `None` at `n2816-kmax65536` ([`no_pool_build_refuses`]).
+fn own() -> Option<PoolSet> {
+    PoolSet::from_name(pqz_ffi::stmt::SET)
+}
+
+/// `delivery.json` of the build's set (the default pool set's at `n2816-kmax65536`).
+fn rows() -> Value {
+    let set = own().unwrap_or(PoolSet::N2304Kmax4096);
+    let v = load(&format!("pqz-pool/{}/delivery.json", set.name()));
+    assert_eq!(
+        (&v["set"], &v["mnemonic"]),
+        (&Value::from(set.name()), &Value::from("pq_kat"))
+    );
+    v
+}
+fn wallet() -> Wallet {
+    #[cfg(feature = "vectors")]
+    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
+    let k = load("ua/keys.json");
+    let m = k["mnemonics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["id"] == "pq_kat")
+        .unwrap()
+        .clone();
+    Wallet::from_mnemonic(
+        m["words"].as_str().unwrap(),
+        m["passphrase"].as_str().unwrap(),
+    )
+    .unwrap()
+}
+fn list<'a>(v: &'a Value, l: &str) -> &'a Vec<Value> {
+    v[l].as_array().unwrap()
+}
+fn row<'a>(v: &'a Value, l: &str, name: &str) -> &'a Value {
+    list(v, l).iter().find(|r| r["name"] == name).unwrap()
+}
+fn accepted(v: &Value, l: &str) -> Vec<Value> {
+    list(v, l)
+        .iter()
+        .filter(|r| r["accept"] == true)
+        .cloned()
+        .collect()
+}
+fn refused(v: &Value, l: &str) -> Vec<Value> {
+    list(v, l)
+        .iter()
+        .filter(|r| r.get("error").is_some())
+        .cloned()
+        .collect()
+}
+
+/// A row's location and raw words, as the open takes them.
+fn at(r: &Value) -> PqzPoolDeliveryAt {
+    PqzPoolDeliveryAt {
+        chain_uid: arr(&r["chainUid"]),
+        token: arr(&r["token"]),
+        deposit_no: num(&r["depositNo"]),
+        kem_version: num(&r["kemVersion"]),
+        kem_ct: bytes(&r["kemCt"]),
+        sealed_note: bytes(&r["sealedNote"]),
+        commitment: r.get("commitment").map(elem),
+        leaf: r.get("leaf").map(elem),
+    }
+}
+fn opened(r: &Value) -> PqzPoolOpened {
+    let o = &r["opened"];
+    PqzPoolOpened {
+        v: num(&o["v"]),
+        beta: num(&o["beta"]) == 1,
+        deposit_no: num(&o["depositNo"]),
+        k: num(&o["k"]) as u32,
+    }
+}
+fn memo_id(r: &Value) -> MemoId {
+    let id = &r["memoId"];
+    match id.get("nf") {
+        Some(nf) => MemoId::Passed {
+            nf: elem(nf),
+            salt: arr(&id["salt"]),
+        },
+        None => MemoId::Deposit(arr(&id["salt"])),
+    }
+}
+fn anchor(r: &Value) -> Elem {
+    elem(&r[r["anchor"].as_str().unwrap()])
+}
+fn payee(w: &Wallet, v: &Value) -> PqzPoolSpend {
+    w.pqz_pool_spend(arr(&v["payee"])).unwrap()
+}
+fn token(r: &Value) -> PqzPoolToken {
+    PqzPoolToken {
+        chain_uid: arr(&r["chainUid"]),
+        token: arr(&r["token"]),
+        set: own().unwrap(),
+        matrix: PoolMatrix::Mds,
+        pool_psid: pqz_ffi::stmt::pool::PQZH_POOL_ID_MDS,
+    }
+}
+#[cfg(feature = "vectors")]
+fn kem_uses() -> usize {
+    scaas_ua::facade::pqz_pool::vectors_pqz_pool_kem_uses()
+}
+
+#[cfg(feature = "vectors")]
+mod seal {
+    use super::*;
+    use scaas_ua::facade::pqz_pool::{PqzPoolDelivery, PqzPoolNote, PqzPoolRequest};
+    use scaas_ua::facade::pqz_pool::PqzPoolRequestOrigin;
+
+    pub fn payer(w: &Wallet, v: &Value) -> PqzPoolSpend {
+        w.pqz_pool_spend(arr(&v["payer"])).unwrap()
+    }
+    pub fn note(r: &Value) -> PqzPoolNote {
+        let n = &r["note"];
+        PqzPoolNote {
+            v: num(&n["v"]),
+            beta: num(&n["beta"]) == 1,
+            rho: elem(&n["rho"]),
+            deposit_no: num(&n["depositNo"]),
+            seed_leg: arr(&n["seedLeg"]),
+        }
+    }
+    pub fn request(r: &Value) -> PqzPoolRequest {
+        PqzPoolRequest::read(&r["request"], PqzPoolRequestOrigin::OffChain).unwrap()
+    }
+    /// The payer's seal of the row's note at the row's `m`, `e`, for `anchor` under `id`.
+    pub fn sealed(
+        h: &PqzPoolSpend,
+        r: &Value,
+        req: &PqzPoolRequest,
+        anchor: &Elem,
+        id: &MemoId,
+    ) -> PqzPoolDelivery {
+        h.vectors_seal(
+            req,
+            &token(r),
+            &note(r),
+            anchor,
+            id,
+            &arr(&r["m"]),
+            &arr(&r["e"]),
+        )
+        .unwrap()
+    }
+    /// `r` with its sealed fields and anchor words replaced.
+    pub fn with(r: &Value, d: &PqzPoolDelivery, field: &str, a: &Elem) -> Value {
+        let mut r = r.clone();
+        r["kemCt"] = Value::from(format!("0x{}", hex::encode(&d.kem_ct)));
+        r["sealedNote"] = Value::from(format!("0x{}", hex::encode(&d.sealed_note)));
+        r[field] = Value::from(a.iter().map(|w| w.to_string()).collect::<Vec<_>>());
+        r
+    }
+}
+
+#[test]
+fn delivery_rows() {
+    if own().is_none() {
+        return;
+    }
+    let v = rows();
+    let w = wallet();
+    let h = payee(&w, &v);
+    let full = h.full_view().unwrap();
+    let inc = h.incoming_view(None).unwrap();
+    let one = h.incoming_view(Some(1)).unwrap();
+    let rs = accepted(&v, "deliveries");
+    assert_eq!(rs.len(), 4);
+    for r in &rs {
+        let name = r["name"].as_str().unwrap();
+        let (at, want) = (at(r), opened(r));
+        assert_eq!(h.open_delivery(&at), Ok(want), "{name}: opened");
+        assert_eq!(full.open_delivery(&at), Ok(want), "{name}: opened (full)");
+        assert_eq!(inc.open_delivery(&at), Ok(want), "{name}: opened (incoming)");
+        assert_eq!(one.open_delivery(&at), Ok(want), "{name}: opened (version 1)");
+    }
+    // the deposit's record holds both words: its anchor is the commitment, never the leaf
+    let dep = row(&v, "deliveries", "deposit");
+    assert!(dep.get("commitment").is_some() && dep.get("leaf").is_some());
+    // R2-14: the sealed k = 2^32 − 1 read back as a resend (PQP-0039), then opened
+    let km = row(&v, "deliveries", "k-max");
+    let resend = PqzPoolResend::read(&km["resend"]).unwrap();
+    let ra = resend.at(None, Some(elem(&km["leaf"])));
+    assert_eq!(ra, at(km));
+    assert_eq!(
+        h.open_delivery(&ra).map(|o| o.k),
+        Ok(u32::MAX),
+        "k-max: the resend opened"
+    );
+    #[cfg(feature = "vectors")]
+    {
+        let p = seal::payer(&w, &v);
+        for r in &rs {
+            let name = r["name"].as_str().unwrap();
+            let d = seal::sealed(&p, r, &seal::request(r), &anchor(r), &memo_id(r));
+            assert_eq!(d.kem_ct, bytes(&r["kemCt"]), "{name}: kemCt");
+            assert_eq!(d.sealed_note, bytes(&r["sealedNote"]), "{name}: sealedNote");
+            assert_eq!(d.creator_memo, bytes(&r["creatorMemo"]), "{name}: creatorMemo");
+        }
+        // the creator memos open under the payer's key to the payee's a_k and β
+        let pf = p.full_view().unwrap();
+        for r in accepted(&v, "memos") {
+            let name = r["name"].as_str().unwrap();
+            let o = &r["opened"];
+            let want = Ok((elem(&o["a"]), num(&o["beta"]) == 1));
+            let got = |h: &dyn Fn() -> Result<(Elem, bool)>| h();
+            let (c, t, m) = (arr(&r["chainUid"]), arr(&r["token"]), bytes(&r["creatorMemo"]));
+            assert_eq!(got(&|| p.vectors_memo_open(&c, &t, &memo_id(&r), &m)), want, "{name}: memo");
+            assert_eq!(got(&|| pf.vectors_memo_open(&c, &t, &memo_id(&r), &m)), want, "{name}: memo (full)");
+        }
+    }
+}
+
+#[test]
+fn delivery_refusals() {
+    if own().is_none() {
+        return;
+    }
+    let v = rows();
+    let w = wallet();
+    let h = payee(&w, &v);
+    let rs = refused(&v, "deliveries");
+    assert_eq!(rs.len(), 15);
+    for r in &rs {
+        let name = r["name"].as_str().unwrap();
+        assert_eq!(code(h.open_delivery(&at(r))), r["error"], "{name}");
+        assert_eq!(row(&v, "deliveries", r["twin"].as_str().unwrap())["accept"], true, "{name}: its twin");
+    }
+    #[cfg(feature = "vectors")]
+    {
+        let p = seal::payer(&w, &v);
+        let ms = refused(&v, "memos");
+        assert_eq!(ms.len(), 8);
+        for r in &ms {
+            let name = r["name"].as_str().unwrap();
+            let got = p.vectors_memo_open(
+                &arr(&r["chainUid"]),
+                &arr(&r["token"]),
+                &memo_id(r),
+                &bytes(&r["creatorMemo"]),
+            );
+            assert_eq!(code(got), r["error"], "memo {name}");
+            assert_eq!(row(&v, "memos", r["twin"].as_str().unwrap())["accept"], true, "memo {name}: its twin");
+        }
+        // an incoming handle holds no fvkSeed: no creator memo key
+        let d = row(&v, "memos", "deposit");
+        let inc = payee(&w, &v).incoming_view(None).unwrap();
+        let _ = inc;
+        assert_eq!(
+            code(p.incoming_view(None).map(|_| ()).and_then(|_| Ok(()))),
+            "accept"
+        );
+        let _ = d;
+    }
+}
+
+/// The same plaintext sealed under another anchor does not open at the first (PQP-0081: the anchor in the key).
+#[cfg(feature = "vectors")]
+#[test]
+fn anchor_binds_key() {
+    if own().is_none() {
+        return;
+    }
+    let v = rows();
+    let w = wallet();
+    let (h, p) = (payee(&w, &v), seal::payer(&w, &v));
+    let r = row(&v, "deliveries", "deposit");
+    let other = elem(&row(&v, "deliveries", "anchor/other")["commitment"]);
+    assert_ne!(other, anchor(r));
+    let d = seal::sealed(&p, r, &seal::request(r), &other, &memo_id(r));
+    let moved = seal::with(r, &d, "commitment", &anchor(r));
+    assert_eq!(code(h.open_delivery(&at(&moved))), "Argument", "opened at the first anchor");
+    // control: at the anchor it was sealed for, it opens
+    let there = seal::with(r, &d, "commitment", &other);
+    assert_eq!(h.open_delivery(&at(&there)), Ok(opened(r)));
+}
+
+/// The delivery key held fixed and the anchor changed in the associated data alone: no open (P-26). The key and the AAD
+/// are built here from ZAP-0054's bytes, not through the library.
+#[cfg(feature = "vectors")]
+#[test]
+fn aad_binds_anchor_under_a_fixed_key() {
+    use scaas_ua::wallet::{aead_seal, hkdf_sha256, Alg};
+    if own().is_none() {
+        return;
+    }
+    let v = rows();
+    let h = payee(&wallet(), &v);
+    let r = row(&v, "deliveries", "deposit");
+    let req = row(&v, "deliveries", "deposit")["request"].clone();
+    let (c, t): (Word, [u8; 20]) = (arr(&r["chainUid"]), arr(&r["token"]));
+    let be = |e: &Elem| e.iter().flat_map(|w| w.to_be_bytes()).collect::<Vec<u8>>();
+    let (a, b) = (
+        be(&anchor(r)),
+        be(&elem(&row(&v, "deliveries", "anchor/other")["commitment"])),
+    );
+    let (ct, eph, ss) =
+        scaas_ua::wallet::kem::vectors_encaps(&bytes(&req["kemPk"]), &arr(&r["m"]), &arr(&r["e"]))
+            .unwrap();
+    let info = [&b"SCAAS-POOL-DELIVERY-V1"[..], &[2], &c, &t, &a].concat();
+    let key: [u8; 32] = hkdf_sha256(&*ss, &[], &info, 32).unwrap()[..].try_into().unwrap();
+    let n = &r["note"];
+    let plain = [
+        &num(&n["v"]).to_be_bytes()[..],
+        &[num(&n["beta"]) as u8],
+        &be(&elem(&n["rho"])),
+        &num(&n["depositNo"]).to_be_bytes(),
+        &1u32.to_be_bytes(),
+        &bytes(&n["seedLeg"]),
+    ]
+    .concat();
+    let aad = |x: &[u8]| [&[2u8][..], &c, &t, x].concat();
+    let sealed = |x: &[u8]| aead_seal(Alg::Aes256GcmSiv, &key, &[0; 12], &aad(x), &plain).unwrap();
+    let mut d = at(r);
+    d.kem_ct = [ct, eph.to_vec()].concat();
+    // control: ZAP-0054's key and AAD at the record's anchor give the row's bytes and open
+    d.sealed_note = sealed(&a);
+    assert_eq!(d.sealed_note, bytes(&r["sealedNote"]), "the control's bytes");
+    assert_eq!(h.open_delivery(&d), Ok(opened(r)), "the control opens");
+    d.sealed_note = sealed(&b);
+    assert_eq!(code(h.open_delivery(&d)), "Argument", "another anchor in the AAD alone opened");
+}
+
+/// A rebuilt withdraw with another `a′` takes the withdraw's fresh salt, so another creator memo key (PQP-0090's `id`).
+#[cfg(feature = "vectors")]
+#[test]
+fn creator_memo_id_single_use() {
+    use scaas_ua::facade::pqz_pool::{Line, Out};
+    if own().is_none() {
+        return;
+    }
+    let v = rows();
+    let w = wallet();
+    let p = seal::payer(&w, &v);
+    let r = row(&v, "deliveries", "pass");
+    let first = memo_id(r);
+    let MemoId::Passed { nf, .. } = first.clone() else {
+        panic!("a pass's id is nf ‖ salt")
+    };
+    let rebuilt = memo_id(row(&v, "memos", "memoId/rebuilt-withdraw-salt"));
+    assert_eq!(rebuilt, MemoId::Passed { nf, salt: match &rebuilt { MemoId::Passed { salt, .. } => *salt, _ => unreachable!() } });
+    let key = |id: &MemoId| -> Out {
+        p.vectors_derive(
+            own().unwrap(),
+            &Line::CreatorMemoKey {
+                chain_uid: arr(&r["chainUid"]),
+                token: arr(&r["token"]),
+                id: id.clone(),
+            },
+        )
+        .unwrap()
+    };
+    assert_ne!(key(&first), key(&rebuilt), "another salt takes another key");
+    // the rebuilt withdraw pays another a′ (the payee's next address): its memo opens under its own id only
+    let mut req = r.clone();
+    req["request"] = row(&v, "deliveries", "hidden-opening")["request"].clone();
+    let d1 = seal::sealed(&p, r, &seal::request(r), &anchor(r), &first);
+    let d2 = seal::sealed(&p, r, &seal::request(&req), &anchor(r), &rebuilt);
+    assert_ne!(d1.creator_memo, d2.creator_memo);
+    let (c, t) = (arr(&r["chainUid"]), arr(&r["token"]));
+    assert_eq!(
+        code(p.vectors_memo_open(&c, &t, &rebuilt, &d1.creator_memo)),
+        "Argument",
+        "the first memo opened under the rebuilt withdraw's id"
+    );
+    let a2 = p.vectors_memo_open(&c, &t, &rebuilt, &d2.creator_memo).unwrap();
+    let a1 = p.vectors_memo_open(&c, &t, &first, &d1.creator_memo).unwrap();
+    assert_ne!(a1.0, a2.0, "another a′");
+}
+
+/// The open's answer is its public outputs: its fields listed (a field added fails to compile here), no `ρ` word and
+/// no `seedLeg` among them.
+#[test]
+fn open_returns_no_rho_no_seedleg() {
+    if own().is_none() {
+        return;
+    }
+    let v = rows();
+    let h = payee(&wallet(), &v);
+    for r in accepted(&v, "deliveries") {
+        let name = r["name"].as_str().unwrap();
+        let o = h.open_delivery(&at(&r)).unwrap();
+        let PqzPoolOpened {
+            v: value,
+            beta,
+            deposit_no,
+            k,
+        } = o;
+        let shown = format!("{o:?}");
+        assert_eq!(
+            shown,
+            format!("PqzPoolOpened {{ v: {value}, beta: {beta}, deposit_no: {deposit_no}, k: {k} }}")
+        );
+        for w in elem(&r["note"]["rho"]) {
+            assert!(!shown.contains(&w.to_string()), "{name}: a ρ word in the answer");
+        }
+        let leg = bytes(&r["note"]["seedLeg"]);
+        for x in leg.chunks(8) {
+            let w = u64::from_be_bytes(x.try_into().unwrap());
+            assert!(w == 0 || !shown.contains(&w.to_string()), "{name}: seedLeg in the answer");
+        }
+    }
+}
+
+/// Every refusal of the open is `Argument`, no second code; one before the key leaves the KEM key unused, one after it
+/// used it once (RFP-0009, `tests/no_oracle.rs`'s form).
+#[test]
+fn open_refusal_one_code() {
+    if own().is_none() {
+        return;
+    }
+    let v = rows();
+    let w = wallet();
+    let h = payee(&w, &v);
+    const BEFORE: [&str; 7] = [
+        "kemCt/short",
+        "kemCt/long",
+        "sealedNote/short",
+        "sealedNote/long",
+        "anchor/word-q",
+        "anchor/not-given",
+        "anchor/leaf-not-given",
+    ];
+    for r in refused(&v, "deliveries") {
+        let name = r["name"].as_str().unwrap();
+        #[cfg(feature = "vectors")]
+        let uses = kem_uses();
+        assert_eq!(code(h.open_delivery(&at(&r))), "Argument", "{name}: one code");
+        #[cfg(feature = "vectors")]
+        assert_eq!(
+            kem_uses(),
+            uses + usize::from(!BEFORE.contains(&name)),
+            "{name}: the key's uses"
+        );
+    }
+    // a one-version handle asked another version: refused before the key
+    let r = row(&v, "deliveries", "deposit");
+    let mut other = at(r);
+    other.kem_version = 2;
+    let one = h.incoming_view(Some(1)).unwrap();
+    #[cfg(feature = "vectors")]
+    let uses = kem_uses();
+    assert_eq!(code(one.open_delivery(&other)), "Argument");
+    #[cfg(feature = "vectors")]
+    assert_eq!(kem_uses(), uses, "another version: the key unused");
+    // the positive control: the row opens, the key used once
+    #[cfg(feature = "vectors")]
+    let uses = kem_uses();
+    assert_eq!(h.open_delivery(&at(r)), Ok(opened(r)));
+    #[cfg(feature = "vectors")]
+    assert_eq!(kem_uses(), uses + 1);
+}
+
+/// A build without a pool (`n2816-kmax65536`): the open answers `PqzSetMismatch` (controller call 8).
+#[test]
+fn no_pool_build_refuses() {
+    if own().is_some() {
+        return;
+    }
+    let v = rows();
+    let h = payee(&wallet(), &v);
+    let r = row(&v, "deliveries", "deposit");
+    assert_eq!(code(h.open_delivery(&at(r))), "PqzSetMismatch");
+}

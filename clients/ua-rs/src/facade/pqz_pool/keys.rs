@@ -128,7 +128,7 @@ impl Slot {
 
     /// A line of PQP-0090 from this slot's branch: a branch line (`fvkSeed`, `ivkSeed`, `ivkSeed_v`) is that branch's
     /// bytes, any other is computed on its own branch; `Argument` for a line above this tier.
-    fn derive(&self, set: PoolSet, line: &Line) -> Result<Derived> {
+    pub(super) fn derive(&self, set: PoolSet, line: &Line) -> Result<Derived> {
         self.with(|s| {
             let seed = s.get(..SEED).ok_or(Error::Argument)?;
             let root = match line {

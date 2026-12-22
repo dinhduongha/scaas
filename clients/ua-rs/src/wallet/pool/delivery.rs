@@ -21,18 +21,19 @@ use super::kept::Pocket;
 use super::scan::Reader;
 use super::{canonical, h2, Word, ZetherPoolSpend};
 use crate::facade::zether_pool::wire::{PaymentRequest, KEM_CT, SEALED_NOTE};
-use crate::wallet::aead::{aead_open, aead_seal, hkdf_sha256, Alg};
-use crate::wallet::kem::{encaps, kem_pk_of};
+use crate::wallet::aead::{aead_open, aead_seal, Alg};
+use crate::wallet::delivery_kdf as kdf;
+use crate::wallet::kem::kem_pk_of;
 use crate::wallet::{Error, Result};
 use ::zether_pool::poseidon::tag;
 use rand_core::{OsRng, RngCore};
 use zeroize::Zeroizing;
 
 const NOTE: usize = 77;
-const MLKEM_CT: usize = 1_568;
 const CREATOR_MEMO: usize = 49;
 const NONCE: [u8; 12] = [0; 12];
-const DELIVERY_LABEL: &[u8] = b"SCAAS-POOL-DELIVERY-V1";
+/// The Zether pool's payment KEM family (ZAP-0054).
+const FAMILY: u8 = 1;
 /// The dummy's draws, in order: the key pair's 96-byte seed (`d ‖ z ‖ sk_X`), `m`, `e`, the 77 sealed bytes.
 pub const POOL_DUMMY_DRAWS: usize = 96 + 32 + 32 + NOTE;
 
@@ -151,28 +152,8 @@ impl Rd<'_> {
     }
 }
 
-fn delivery_key(
-    ss: &[u8],
-    chain_uid: &Word,
-    token: &[u8; 20],
-    anchor: &Word,
-) -> Result<Zeroizing<[u8; 32]>> {
-    let k = hkdf_sha256(
-        ss,
-        &[],
-        &[DELIVERY_LABEL, &[1], chain_uid, token, anchor].concat(),
-        32,
-    )?;
-    Ok(Zeroizing::new(
-        k.as_slice().try_into().map_err(|_| Error::Argument)?,
-    ))
-}
-
-fn delivery_aad(chain_uid: &Word, token: &[u8; 20], anchor: &Word) -> Vec<u8> {
-    [&[1u8][..], chain_uid, token, anchor].concat()
-}
-
-/// `(kemCt, sealedNote)` of `plain` to `kem_pk` for the anchor leaf.
+/// `(kemCt, sealedNote)` of `plain` to `kem_pk` for the anchor leaf (ZAP-0054's KDF and AAD with family 1, the rule both
+/// pools share: `wallet/pool/delivery_kdf.rs`).
 fn seal_plain(
     kem_pk: &[u8],
     m: &[u8; 32],
@@ -182,37 +163,7 @@ fn seal_plain(
     anchor: &Word,
     plain: &[u8],
 ) -> Result<(Vec<u8>, Vec<u8>)> {
-    let (ct, eph, ss) = encaps(kem_pk, m, e)?;
-    let key = delivery_key(&*ss, chain_uid, token, anchor)?;
-    let sealed = aead_seal(
-        Alg::Aes256GcmSiv,
-        &key,
-        &NONCE,
-        &delivery_aad(chain_uid, token, anchor),
-        plain,
-    )?;
-    Ok(([ct, eph.to_vec()].concat(), sealed))
-}
-
-/// The 77 opened bytes of a delivery for the anchor leaf, `decaps` the opener's key: `Aead` when the tag does not verify.
-fn open_plain(
-    decaps: impl FnOnce(&[u8], &[u8; 32]) -> Result<Zeroizing<[u8; 32]>>,
-    kem_ct: &[u8],
-    sealed_note: &[u8],
-    chain_uid: &Word,
-    token: &[u8; 20],
-    anchor: &Word,
-) -> Result<Zeroizing<Vec<u8>>> {
-    let (mlkem_ct, eph) = kem_ct.split_at_checked(MLKEM_CT).ok_or(Error::Argument)?;
-    let ss = decaps(mlkem_ct, eph.try_into().map_err(|_| Error::Argument)?)?;
-    let key = delivery_key(&*ss, chain_uid, token, anchor)?;
-    aead_open(
-        Alg::Aes256GcmSiv,
-        &key,
-        &NONCE,
-        &delivery_aad(chain_uid, token, anchor),
-        sealed_note,
-    )
+    kdf::seal(FAMILY, kem_pk, m, e, chain_uid, token, anchor, plain)
 }
 
 /// The note a delivery opens for `leaf` and its owner `owner_of(k)` of the sealed `k`: `LeafMismatch` unless the note
@@ -227,7 +178,7 @@ pub(super) fn open_note(
     leaf: &Word,
     owner_of: impl FnOnce(u32) -> Result<Word>,
 ) -> Result<(Note, Word)> {
-    let p = open_plain(decaps, kem_ct, sealed_note, chain_uid, token, leaf)?;
+    let p = kdf::open(FAMILY, decaps, kem_ct, sealed_note, chain_uid, token, leaf)?;
     let note = Note::of(&p)?;
     if note.k == 0 {
         return Err(Error::LeafMismatch);
@@ -555,11 +506,11 @@ mod vectors {
         token: &[u8; 20],
         anchor: &Word,
     ) -> Result<Word> {
-        Ok(*delivery_key(ss, chain_uid, token, anchor)?)
+        Ok(*kdf::delivery_key(FAMILY, ss, chain_uid, token, anchor)?)
     }
 
     pub fn vectors_delivery_aad(chain_uid: &Word, token: &[u8; 20], anchor: &Word) -> Vec<u8> {
-        delivery_aad(chain_uid, token, anchor)
+        kdf::delivery_aad(FAMILY, chain_uid, token, anchor)
     }
 
     /// The creator memo of `(a, passed)` for `leaf` under the creator memo key of `fvk`.

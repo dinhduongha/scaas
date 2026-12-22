@@ -64,6 +64,21 @@ pub enum MemoId {
     Passed { nf: Elem, salt: [u8; 16] },
 }
 
+impl MemoId {
+    /// `id` at its stated width: the salt (16 B), or `nf` (8 × `u64be`) ‖ salt (80 B). The creator memo key's `info`
+    /// and the memo's associated data take it (PQP-0081).
+    pub(crate) fn bytes(&self) -> Vec<u8> {
+        match self {
+            MemoId::Deposit(salt) => salt.to_vec(),
+            MemoId::Passed { nf, salt } => {
+                let mut b: Vec<u8> = nf.iter().flat_map(|w| w.to_be_bytes()).collect();
+                b.extend(salt);
+                b
+            }
+        }
+    }
+}
+
 /// One line of PQP-0090's table with its inputs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Line {
@@ -198,23 +213,13 @@ impl Line {
                 chain_uid,
                 token,
                 id,
-            } => {
-                let id = match id {
-                    MemoId::Deposit(salt) => salt.to_vec(),
-                    MemoId::Passed { nf, salt } => {
-                        let mut b: Vec<u8> = nf.iter().flat_map(|w| w.to_be_bytes()).collect();
-                        b.extend(salt);
-                        b
-                    }
-                };
-                [
-                    &b"SCAAS-PQZ-POOL-CREATOR-MEMO-V1"[..],
-                    chain_uid,
-                    token,
-                    &id,
-                ]
-                .concat()
-            }
+            } => [
+                &b"SCAAS-PQZ-POOL-CREATOR-MEMO-V1"[..],
+                chain_uid,
+                token,
+                &id.bytes(),
+            ]
+            .concat(),
         })
     }
 
