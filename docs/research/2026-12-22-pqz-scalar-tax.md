@@ -347,8 +347,8 @@ written the relayer decides on `F_min` and the proof alone and carries the risk 
 **The pool route.** The pool runs on opening tokens too (`set.toml` names "pool step A of an opening token"), and
 `R_NOTE_OUT_TAX` takes the same grouping there: the payment group for the seller and the tax account, the fee group
 for the relayer; there is no sender's group, since the change is a note. In Ligero each group is a full
-`u = Aᵀr + e1` block with its ranges, so the hidden fee's second group is the part to measure against the 29,000 B
-of §6.2 [estimate].
+`u = Aᵀr + e1` block with its ranges, so the hidden fee's second group is the part that is not shown to fit
+(§6.7).
 
 ## 5. A minimum confidential amount
 
@@ -680,11 +680,10 @@ carries as in rows 8–10.
 **Cost [estimate, nothing measured].** The extra ciphertexts share the first one's `(r, e1)`, as `R_TXM`'s legs do,
 within the hint budget of the set (`s_aud` legs per group). Each adds 16 linear rows, 16 digit ranges and an `e2`
 range; the percentage rows add about 360 witness bits each and the floor 79. This is small beside the Merkle path
-(32 hashes), the key chain and the first encryption. The limit is not the circuit but the transaction: a pool proof
-is about 210–217 KB (`set.toml`: 216,594 B and 210,568 B), paid at the calldata floor of 64 gas per byte, and the
-largest pool entry at `n2304-kmax4096` is 14,896,024 gas (`verifier_rest_floor_gas`). To 2^24 that leaves
-`(16,777,216 − 14,896,024) / 64 ≈ 29,000 B` of proof growth for a step of that size. The merged form has no room
-(0.13 M); the taxed form is two-step, its rows in step B's relation, which is the form kinds 12 and 13 use anyway.
+(32 hashes), the key chain and the first encryption. The limit is not the circuit but the transaction: a pool proof is paid at the calldata floor of 64 gas per byte
+under the cap of 2^24. The merged form has no room (0.13 M); the taxed form is two-step, its rows in step B's
+relation, the form kinds 12 and 13 use anyway. §6.7 gives the fit per number of legs and groups: two legs fit,
+three legs in one group fit, three legs in two groups are not shown to fit [estimate].
 
 **Place in the schedule.** `R_NOTE_OUT_TAX` touches L0 (the circuit, the statement, a new circuit id), L1 (the verify
 and precompile row, its calibration) and L2 (the entry, the statement words, the tax account and rate reads), with
@@ -767,6 +766,87 @@ Not required (owner 2026-12-22); available per token, off by default, by what th
 Tracing is per token (owner 2026-12-22): each token has its own accounts, configuration and auditor link, and tokens
 share nothing. There is no tracing across tokens or by a group of sellers.
 
+### 6.7 `R_NOTE_OUT_TAX` in detail: fee modes, groups and fit (owner 2026-12-22)
+
+Figures are at `n2304-kmax4096` from the pool's contract spec
+(`docs/superpowers/specs/2026-11-30-pqz-anonymity-contract.md`, the fit table at lines 1245–1252, the block note at
+1345–1348) and `smartcontracts/evm/test/vectors/pqz-pool-gas/n2304-kmax4096.json` (the `mtxPoolWithdrawStepB` rows).
+
+**Step A and step B.** Step A (unchanged) spends the note and records a commitment `cw` to the amount withdrawn `w`,
+the recipient and the public fee of step B, `feeB` (the contract spec, line 418). `R_NOTE_OUT` then proves that one
+ciphertext to the recipient encrypts `w`. `R_NOTE_OUT_TAX` proves instead that `cw` opens to `w = N + T` (`+ F` with
+a hidden fee), that the legs encrypt `N`, `T` and `F`, and rows 8–12 as the mode needs. The recipient of step A is
+the seller; the contract reads the tax account for it.
+
+**The four fee modes in the pool.**
+
+| Mode | Legs of step B | Groups | Rows beyond the encryptions |
+|---|---|---|---|
+| (a) No relayer fee | seller, tax account | one | 8–9, 10 if `minAmt > 0` |
+| (b) Public fixed fee | the same; the fee is `feeB`, paid from the note to whoever sends step B, as today | one | the same |
+| (c) Hidden fee above `F_min` | seller, tax account, relayer | one on a registry-key token, two on an opening token | the same and row 12 |
+| (d) Hidden percentage above `p_min` | as (c) | as (c) | the same and row 11 |
+
+**Groups and randomness in the circuit.** `R_NOTE_OUT` has one leg; its auditor copy shares the leg's `(r, e1)`. The
+sealed opening exists in the pool: a pool token may be an opening token, always `OFFCHAIN`, and step B then carries
+the openings (the fit table's "opening token" figures). Kinds 12 and 13 use `CHAIN_DERIVED` and the two-step form
+whatever their key class. So:
+
+- On a **registry-key** token no seed is handed out. The legs of step B may share one `(r, e1)`: three legs with
+  their auditor copies is exactly `s_aud = 3` at this set. One `u`.
+- On an **opening** token the trust grouping of §4.5 applies: the seller and the tax account share a group and each
+  gets its opening; the relayer's hidden fee is a second group with its own `u` and opening.
+
+**Bytes per leg** (packed as stored and as sent, 46 bits per coefficient): a `u` is `36·64·46/8 = 13,248` B, a `v` is
+`16·46/8 = 92` B (the op 1 bundle `16 + 13,248 + 2·92 + 32 = 13,480` B, line 1105). A leg in an existing group adds
+92 B, 184 B with its auditor copy. A leg in a new group adds 13,340 B, 13,432 B with the copy. A sealed opening adds
+about 1.6 to 1.7 KB [estimate: an ML-KEM-1024 ciphertext of 1,568 B, 32 B and the sealed seed].
+
+**The fit.** Step B today: proof 202,856 B, transaction 14,168,984 gas at the calldata floor, 14,590,872 in its
+dearest built form (an opening token with an `mldsa65` verdict); state gas 21,514,860, about 1,530 per stored byte
+(20,410,200 for 13,340 B); regular and state together 28,759,857, and about 60.5 M on an opening token [computed in
+the spec]. The transaction cap is `2^24 = 16,777,216` (EIP-7825), and every added byte of calldata costs 64 gas at
+the floor.
+
+| Form | Added calldata and state bytes | Regular gas added at the floor | Room left for proof growth under `2^24` | State gas added | Regular + state |
+|---|---|---|---|---|---|
+| Step B today | — | — | 40,753 B (registry), 34,161 B (dearest form) | — | 28.76 M; opening token about 60.5 M |
+| 2 legs, one group (modes a, b) | 184 B | 11,776 | about 40,500 B / 33,900 B | about 0.28 M | about 29.1 M; opening token about 63 M with one more opening |
+| 3 legs, one group (modes c, d, registry-key) | 368 B | 23,552 | about 40,300 B / 33,700 B | about 0.56 M | about 29.3 M |
+| 3 legs, two groups (modes c, d, opening token) | 13,616 B and two more openings | about 1.1 M | about 17,000 B in the dearest form | about 26 M | about 87 M |
+
+All rows but the first are [estimate]: bytes from the layout, gas at 64 per calldata byte and 1,530 per stored byte.
+
+**Verdict.**
+
+- **Two legs fit** [estimate]: the added bytes are negligible, and the proof may grow by more than 30,000 B, far
+  above what one more `v` row block and the tax rows should need. Modes (a) and (b) work in the pool on both key
+  classes. On an opening token step B is already about 60.5 M of regular and state gas, so it needs a block above
+  that, with or without tax.
+- **Three legs in one group fit** [estimate] on a registry-key token: modes (c) and (d) cost 368 B and a few rows.
+- **Three legs in two groups are not shown to fit.** A second `u` leaves about 17,000 B of proof growth in the
+  dearest form, and the circuit gains a whole second `u = Aᵀr + e1` block with its ranges, the largest part of
+  `R_NOTE_OUT` after the hashes. Its proof size is unknown. The state gas is about 26 M more, about 87 M with the
+  regular gas, which no block under that holds (the inclusion rule is regular plus state within the block limit).
+- **What that means.** On opening tokens the pool route offers modes (a) and (b) first: a public fee, which is the
+  pool's fee today. A hidden fee there is one of: a separate third step for the fee leg (a second proof of step B's
+  size, about 14 M regular and 21 M state gas for the fee alone); or measured first and admitted only if it fits.
+  It is an owner question (26).
+
+**To measure before a spec fixes this:** the Ligero proof size and the verify cost of `R_NOTE_OUT_TAX` with 2 legs
+and one group, 3 legs and one group, 3 legs and two groups, for both hash matrices, with and without the openings;
+then the full transaction of each at the floor.
+
+**Who learns what, per fee mode.** The seller learns `N`; the state `T`, the seller and so `N` (exactly on an
+opening token, within `10^6/ρ` units otherwise); the buyer is hidden from all (§6.4). The relayer learns: (a)
+nothing; (b) `feeB`, in public; (c) `F` after inclusion; (d) `F` and `minAmt ≤ N ≤ 10^6·F / p_min`.
+
+**Partitions of the anonymity set, per fee mode.** The mode is public: the relation form and its words are in the
+statement. Payments fall into classes: (a) and (b) without a fee leg, split in (b) by the public `feeB` as pool
+withdraws are today; (c); (d). Inside a class nothing splits further, since `F_min`, `p_min` and `minAmt` are the
+token's. A wallet that always uses the same mode as everyone else on the token loses nothing; a rare mode marks its
+payments as a small class. None of this narrows which deposit a payment may come from.
+
 ## 7. Options and recommendation
 
 | Option | What it is | Enforces the rate | Core change |
@@ -839,8 +919,7 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
 16. **Is the pool route wanted, and when?** *Answered (owner 2026-12-22): both routes are built before the freeze;
     the buyer may pay by either.* The pool route is a new relation `R_NOTE_OUT_TAX` beside `R_NOTE_OUT` (the taxed
     step B; step A unchanged). Open: its proof id. Proposal: its own pool id beside `poolPsid`, so the existing pool
-    relations' statements and vectors and L3's rows stay untouched (§6.2). The proof growth must stay under about
-    29,000 B at `n2304-kmax4096` [estimate], to be measured first.
+    relations' statements and vectors and L3's rows stay untouched (§6.2). Fit: §6.7.
 17. **Tracing per token or per group.** *Closed (owner 2026-12-22): the question was wrong as asked. Tokens share no
     tax account or configuration; tracing is per token, through the token's auditor link (§6.6).*
 18. **Decoys on the taxed payment.** *Answered (owner 2026-12-22): no decoys.*
@@ -867,6 +946,11 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
 25. **The fee leg on registry-key tokens: its own group or the payment legs' group?** Its own group is one leg
     layout for both key classes and costs one more `u`; sharing saves it within the hint budget (§5.6). Proposal:
     its own group.
+
+26. **A hidden relayer fee in the pool on opening tokens.** It needs a second group in step B: about 13,616 B more,
+    about 26 M more state gas, and a proof of unknown size with about 17,000 B of room [estimate] (§6.7). Options:
+    modes (a) and (b) only there at first (the proposal); the fee leg as a separate third step; or admit it after
+    the measurement.
 
 ## 9. References
 
