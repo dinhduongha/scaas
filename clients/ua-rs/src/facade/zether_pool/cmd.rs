@@ -246,6 +246,7 @@ pub const POOL_COMMANDS: &[PoolCommand] = &[
             "creator",
             "group",
             "run",
+            "words",
             "deliveryFirst",
             "deliveryCount",
             "deposits",
@@ -1077,6 +1078,7 @@ fn recover_json(o: &RecoverOut) -> Value {
                 LineRoot::Outgoing => json!("outgoing"),
                 LineRoot::Unattributed => json!("unattributed"),
                 LineRoot::Undetermined => json!("undetermined"),
+                LineRoot::Continued => json!("continued"),
             };
             let end = match l.end {
                 LineEnd::Live(p) => json!({"live": p}),
@@ -1093,14 +1095,15 @@ fn recover_json(o: &RecoverOut) -> Value {
                         "fee": s.fee})
                 })
                 .collect();
-            json!({"root": l.root, "label": hx(&l.label), "v": amount_json(&l.v), "passed": l.passed, "k": l.k,
-                "outcome": outcome, "spends": spends, "end": end, "liveV": amount_json(&l.live_v)})
+            json!({"root": l.root, "from": l.from, "label": l.label.map(|w| hx(&w)), "v": amount_json(&l.v),
+                "passed": l.passed, "k": l.k, "outcome": outcome, "spends": spends, "end": end,
+                "liveV": amount_json(&l.live_v), "nullifier": l.nullifier.map(|w| hx(&w))})
         })
         .collect();
     let kept: Vec<Value> = o
         .kept
         .iter()
-        .map(|k| json!({"root": k.root, "position": k.position, "mark": k.mark, "entry": k.entry}))
+        .map(|k| json!({"root": k.root, "from": k.from, "position": k.position, "mark": k.mark, "entry": k.entry}))
         .collect();
     let credits: Vec<Value> = o
         .credits
@@ -1762,6 +1765,18 @@ fn recover_with(
             })
         })
         .collect::<Result<Vec<_>>>()?;
+    // at most one word per entry and one per spend record, counted before any is read (ZAP-0074's Change of 2026-12-22)
+    let words = match f.opt("words") {
+        None => Vec::new(),
+        Some(_) => f
+            .list("words", e.len() + spends.len())?
+            .iter()
+            .map(|x| {
+                let x = of(x, &["index", "word"])?;
+                Ok((x.u64("index")?, x.word("word")?))
+            })
+            .collect::<Result<Vec<_>>>()?,
+    };
     let transfers = f.list("transfers", POOL_RUN_WORDS)?.clone();
     let credits = f.list("credits", POOL_RUN_WORDS)?.clone();
     let zether_y = f.opt("zetherY").map(hexv).transpose()?;
@@ -1775,6 +1790,7 @@ fn recover_with(
             next_index,
             deliveries: &d,
         },
+        words: &words,
         delivery_first: f.opt("deliveryFirst").map(u64v).transpose()?,
         delivery_count: f.opt("deliveryCount").map(u64v).transpose()?,
         deposits: &deposits,

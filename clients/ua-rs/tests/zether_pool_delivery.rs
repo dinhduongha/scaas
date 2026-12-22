@@ -705,7 +705,7 @@ fn record_refused_under_other_ua_type_scope() {
         "no such type"
     );
     assert_eq!(
-        code(h.seal_record(8, true, b"x")),
+        code(h.seal_record(10, true, b"x")),
         "Argument",
         "no such type"
     );
@@ -728,7 +728,7 @@ fn record_one_byte_changed_refused() {
 #[test]
 fn kept_entry_refused_by_record_call() {
     let (_w, h, e, _, _) = control_entry();
-    for t in 1..=7 {
+    for t in 1..=9 {
         for ua in [false, true] {
             assert_eq!(code(h.open_record(t, ua, &e)), "Aead", "type {t}");
         }

@@ -45,7 +45,7 @@ _T22 = ua_test("--features vectors --test zether_pool_recover")
 TASKS["22"] += [
     (
         "rec-change-index-from-deposit-record",
-        [(_R, "            let Some(cl) = word_at(&input.pages, ci) else {", "            let Some(cl) = word_at(&input.pages, n.at) else {")],
+        [(_R, "            let Some(cl) = input.word(ci) else {", "            let Some(cl) = input.word(n.at) else {")],
         _T22,
         "lineage_lines_on_bundle_and_compact",
     ),
@@ -58,7 +58,7 @@ TASKS["22"] += [
                 "            out.lines.push(line(v, false, outcome));\n",
                 "            let mut l = line(v, false, outcome);\n"
                 "            let start = At { note: mine, owner: a0, at: r.leaf_index, ours: true, known: true };\n"
-                "            self.follow(input, &fvk, start, &mut l, &mut out, &mut heads)?;\n"
+                "            self.follow(input, &fvk, start, head, &mut l, &mut out, &mut heads)?;\n"
                 "            out.lines.push(l);\n",
             )
         ],
@@ -87,7 +87,7 @@ TASKS["22"] += [
     ),
     (
         "rec-head-not-written",
-        [(_R, "        } else {\n            let entry = if n.known {", "        } else if false {\n            let entry = if n.known {")],
+        [(_R, "            _ if !n.known => {\n", "            _ if !line.spends.is_empty() => return Ok(()),\n            _ if !n.known => {\n")],
         _T22,
         "lineage_lines_on_bundle_and_compact",
     ),
@@ -116,7 +116,7 @@ TASKS["22"] += [
                 "                    Err(e) if e == zether_prover::ZError::DecryptBound.to_string() => PoolAmount::AboveBound,\n"
                 "                    Err(_) => PoolAmount::Unknown,\n"
                 "                };\n"
-                "                return Ok(RecoverOut { lines: vec![RecoveredLine { root: 0, label: [0; 32], v, passed: false, k: 0, outcome: LineRoot::Own, spends: vec![], end: LineEnd::Untraversed, live_v: v }], ..Default::default() });\n"
+                "                return Ok(RecoverOut { lines: vec![RecoveredLine { root: Some(0), from: None, label: Some([0; 32]), v, passed: false, k: 0, outcome: LineRoot::Own, spends: vec![], end: LineEnd::Untraversed, live_v: v, nullifier: None }], ..Default::default() });\n"
                 "            }\n"
                 "        }\n"
                 "        let prepared = match (\n",
@@ -132,27 +132,27 @@ _T22R = _T22
 TASKS["22"] += [
     (
         "rec-head-leaf-unchecked",
-        [(_R, "                Some(w) if e.mark == POOL_MARK_HEAD && e.note.leaf(&e.owner)? == *w => true,", "                Some(_) if e.mark == POOL_MARK_HEAD => true,")],
+        [(_R, "        e.note.leaf(&e.owner)? == *w\n", "        true\n")],
         _T22R,
         "head_leaf_word_checked",
     ),
     (
         "rec-unknown-head-leaf-unchecked",
-        [(_R, "                Some(w) if e.mark == POOL_MARK_HEAD_UNKNOWN && e.note.label == *w => true,", "                Some(_) if e.mark == POOL_MARK_HEAD_UNKNOWN => true,")],
+        [(_R, "        e.note.label == *w\n", "        true\n")],
         _T22R,
         "head_leaf_word_checked",
     ),
-    ("rec-head-past-tree-end-kept", [(_R, "            if e.position >= input.pages.next_index {", "            if false {")], _T22R, "heads_over_a_discarded_checkpoint_are_stale"),
+    ("rec-head-past-tree-end-kept", [(_R, "    if e.position >= input.pages.next_index {", "    if false {")], _T22R, "heads_over_a_discarded_checkpoint_are_stale"),
     (
         # a run that goes on from no head: the line's past needed again
         "rec-head-not-followed",
-        [(_R, "            h.used = true;\n", "            h.used = true;\n            if h.live {\n                return Ok(());\n            }\n")],
+        [(_R, "            h.used = true;\n            if !h.live {\n", "            h.used = true;\n            if h.live {\n                return Ok(());\n            }\n            if !h.live {\n")],
         _T22R,
         "lines_across_one_record_runs",
     ),
     (
         "rec-unknown-head-not-own",
-        [(_R, "                if headed || input.spends.iter().any(|s| Some(s.nf) == nf) {", "                if input.spends.iter().any(|s| Some(s.nf) == nf) {")],
+        [(_R, "                if headed || self.spent(input, &start)? {", "                if self.spent(input, &start)? {")],
         _T22R,
         "lines_across_one_record_runs",
     ),
@@ -166,7 +166,7 @@ TASKS["22"] += [
 
 # part 5a (CREATOR continuation and delivery settlement: R5-2, R6-1, R7-1..3, R8-1..3, R3-3's CREATOR root)
 _W = "creator_lines_whole_run"
-_CW = "            let Some(cl) = word_at(&input.pages, ci) else {\n                line.end = LineEnd::Waiting(ci);\n                return self.stop(line, out, handed, &n, input);\n"
+_CW = "            let Some(cl) = input.word(ci) else {\n                line.end = LineEnd::Waiting(ci);\n                return self.stop(line, out, rest, &n, input);\n"
 TASKS["22"] += [
     (
         "rec-unknown-head-always-chained",
@@ -197,7 +197,7 @@ TASKS["22"] += [
     ("rec-unopened-memo-as-own", [(_R, "                None => Next::NotFollowed,", "                None => go(own, n.owner, n.ours),")], _T22, "memo_that_does_not_open"),
     (
         "rec-missing-change-word-as-not-followed",
-        [(_R, _CW, "            let Some(cl) = word_at(&input.pages, ci) else {\n                line.end = LineEnd::NotFollowed;\n                return Ok(());\n")],
+        [(_R, _CW, "            let Some(cl) = input.word(ci) else {\n                line.end = LineEnd::NotFollowed;\n                return Ok(());\n")],
         _T22,
         "the change's word",
     ),
@@ -289,14 +289,12 @@ TASKS["22"] += [
             (
                 _R,
                 # re-anchored (controller call 2026-12-16 1): the walk is bounded by the spend records since A-1
-                "        for _ in 0..=input.spends.len() {\n"
-                "            let nf = Reader::nullifier(self, &n.note, n.at, creator)?.ok_or(Error::Argument)?;\n",
+                "        for _ in 0..=input.spends.len() {\n",
                 "        for _ in 0..=input.spends.len() {\n"
                 "            if n.known && n.note.v == 0 && !line.spends.is_empty() {\n"
                 "                line.end = LineEnd::Live(n.at);\n"
-                "                return self.stop(line, out, handed, &n, input);\n"
-                "            }\n"
-                "            let nf = Reader::nullifier(self, &n.note, n.at, creator)?.ok_or(Error::Argument)?;\n",
+                "                return self.stop(line, out, rest, &n, input);\n"
+                "            }\n",
             )
         ],
         _T22V,
@@ -323,7 +321,7 @@ TASKS["22"] += [
     (
         # a count limit on the roots a run takes from the box (red of R4-3: no head, the change unspendable)
         "rec-box-roots-capped",
-        [(_R, "        for e in &outgoing {\n            if (e.mark != POOL_MARK_REOPENABLE", "        for e in outgoing.iter().take(1000) {\n            if (e.mark != POOL_MARK_REOPENABLE")],
+        [(_R, "        for e in &roots {\n", "        for e in roots.iter().take(1000) {\n")],
         _T22V,
         "two commands together equal the whole run",
     ),

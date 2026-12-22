@@ -1344,6 +1344,7 @@ fn scan_builds_each_versions_key_once() {
                     creator: false,
                     group: false,
                     pages: PoolPages { ..*pp },
+                    words: &[],
                     delivery_first: None,
                     delivery_count: None,
                     deposits: &[],

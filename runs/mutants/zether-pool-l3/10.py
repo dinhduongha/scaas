@@ -155,8 +155,9 @@ TASKS["10"] = [
             (_K, "            || entries.iter().any(|e| e.len() != POOL_ENTRY_LEN)\n", ""),
             (
                 _K,
-                "                .collect::<Result<Vec<Entry>>>()\n        })?;\n",
-                "                .collect::<Result<Vec<Entry>>>()\n        })?;\n"
+                # re-anchored: the parse is `open_all`'s since the box fixes of 2026-12-22
+                "&self.box_aad(), entries))?;\n",
+                "&self.box_aad(), entries))?;\n"
                 "        if entries.len() > POOL_KEPT_MAX || entries.iter().any(|e| e.len() != POOL_ENTRY_LEN) {\n"
                 "            return Err(Error::Argument);\n        }\n",
             ),

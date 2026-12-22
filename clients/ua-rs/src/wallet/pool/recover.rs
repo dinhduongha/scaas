@@ -11,18 +11,24 @@
 //! one the box or the creator memo attributes), `Unattributed` (a group UA's deposit this seed cannot attribute),
 //! `Undetermined` (a hidden deposit whose rebuild could not run: `v` above the device's bound or unknown), and a line's
 //! successor `NotFollowed` (a change another seed's `ρ′_free` took). It returns positions, values, labels, `passed`,
-//! `k`, the matched nullifiers and recovered `w`; never `ρ`, `ρ′`, `nsec`, an owner or a pad. A line followed past its
-//! first spend returns its head as a kept entry (mark head), named by its root's and its own position. The received hidden
+//! `k`, the matched nullifiers and recovered `w`; never `ρ`, `ρ′`, `nsec`, an owner or a pad.
+//!
+//! **How a line crosses two runs** (ZAP-0074's Change of 2026-12-22). Every line followed that ends live or waiting
+//! returns the sealed entry of its live opening, spent or not (a received note's reopenable entry; a head, at the root
+//! of an own deposit and of a followed `CREATOR` deposit too; a head of unknown value, an undetermined deposit's
+//! included), and the live note's nullifier. A later run handed that entry follows the line with no input of its root:
+//! the leaf words at the entry's position and at its spends' change indexes are named by index
+//! ([`RecoverInput::words`]), beside the page or without one. Such a line is named by its label and the entry's position
+//! ([`RecoveredLine::from`]); only a head of unknown value holds its root's position. The received hidden
 //! credits (ZAP-0053 (3)): each kind-3 spend's credit record to the UA's key, read from its storage words by
 //! zether-prover `state`'s `poolCredit` (prepared before any key, as the transfers), `w` by the Zether key, else the `w` of
 //! the own line's spend that made it, else `unknown` (ARCH-POS-0013: no credit bytes from the caller). UNAUDITED.
 use super::delivery::{memo_open, Note};
 use super::kept::{
-    Entry, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN, POOL_MARK_IMPORTED, POOL_MARK_OUTGOING,
-    POOL_MARK_REOPENABLE,
+    Entry, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN, POOL_MARK_OUTGOING, POOL_MARK_REOPENABLE,
 };
 use super::scan::{pages_ok, run_bounds, sealed, word_at, DeliveryRecord, PoolPages, Reader};
-use super::{h2, memo_key, rho_change_of, rho_of, Word, ZetherPoolSpend};
+use super::{canonical, h2, memo_key, rho_change_of, rho_of, Word, ZetherPoolSpend};
 use crate::facade::zether::ZetherKey;
 use crate::facade::zether_pool::tree::{PAGE_MAX, RUN_MAX_PAGES};
 use crate::facade::zether_pool::wire::{KEM_CT, SEALED_NOTE};
@@ -56,6 +62,17 @@ pub struct PoolSpendRecord {
     pub w_memo: Word,
 }
 
+thread_local! {
+    static WORD_READS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+}
+
+/// Test-only (feature `vectors`): how many leaf words named by index this thread read (their count's refusal comes
+/// before any).
+#[cfg(feature = "vectors")]
+pub fn vectors_pool_word_reads() -> usize {
+    WORD_READS.with(|n| n.get())
+}
+
 /// What a recovery reads (ZAP-0056's reads): the token's ragequit mode, whether the UA is a group UA (an `msig` or a
 /// group-key UA, the registry's kind), the pages, the deposit and spend records, `poolNonce(ua)`, the own transfers,
 /// the own payment KEM versions and the kept entries handed.
@@ -71,6 +88,10 @@ pub struct RecoverInput<'a> {
     pub creator: bool,
     pub group: bool,
     pub pages: PoolPages<'a>,
+    /// Leaf words named by their index, from the pages' read (ZAP-0074's Change of 2026-12-22 (2), (4)): those at the
+    /// handed entries' positions and at the handed spend records' change indexes, at most one per entry and one per
+    /// spend record, none the pages cover. They continue lines; a root starts only in the pages.
+    pub words: &'a [(u64, Word)],
     /// The delivery input's other two parts (R6-1, R7-1): the ordinal of `pages.deliveries`' first record and the
     /// delivery count of the same read. Without either, no change position is settled by the records.
     pub delivery_first: Option<u64>,
@@ -92,6 +113,40 @@ pub struct RecoverInput<'a> {
     pub entries: &'a [String],
 }
 
+impl<'a> RecoverInput<'a> {
+    /// The leaf word at `index`: the pages', else the one named by it.
+    fn word(&self, index: u64) -> Option<&'a Word> {
+        word_at(&self.pages, index)
+            .or_else(|| self.words.iter().find(|(i, _)| *i == index).map(|(_, w)| w))
+    }
+
+    /// The words named by index and the spend records' change indexes held to the read (ZAP-0074's Change of 2026-12-22
+    /// (3), (4)): the count first, before any word; then `Argument` for a word `≥ r`, an index named twice, one the
+    /// pages cover, one at or above the leaf count, and a change at or above the leaf count.
+    fn words_ok(&self) -> Result<()> {
+        if self.words.len() > self.entries.len() + self.spends.len() {
+            return Err(Error::Argument);
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for (i, w) in self.words {
+            WORD_READS.with(|n| n.set(n.get() + 1));
+            canonical(w)?;
+            if *i >= self.pages.next_index || word_at(&self.pages, *i).is_some() || !seen.insert(*i)
+            {
+                return Err(Error::Argument);
+            }
+        }
+        let beyond = |r: &PoolSpendRecord| {
+            let (kind, ci, ..) = unpack(&r.record);
+            kind != 2 && ci >= self.pages.next_index
+        };
+        if self.spends.iter().any(beyond) {
+            return Err(Error::Argument);
+        }
+        Ok(())
+    }
+}
+
 /// A pool amount: known, `unknown` (the handle lacks it), `above bound` (a discrete log above the device's bound), or
 /// `unverified` (a `wMemo` amount on a line of unknown value).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -106,10 +161,15 @@ pub enum PoolAmount {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LineRoot {
     Own,
-    Received { kem_version: u64 },
+    Received {
+        kem_version: u64,
+    },
     Outgoing,
     Unattributed,
     Undetermined,
+    /// A line continued from a head whose opening does not say how its root was found (its owner is none of this
+    /// seed's addresses in the versions given): the caller's record of the line keeps it.
+    Continued,
 }
 
 /// Where a line stops in the pages given.
@@ -172,24 +232,36 @@ pub struct RecoveredSpend {
     pub fee: u64,
 }
 
-/// A line: its root's position and public outputs, the spends followed, where it stops and the live note's value.
+/// A line: its root's position and public outputs, the spends followed, where it stops, the live note's value and its
+/// nullifier.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecoveredLine {
-    pub root: u64,
-    pub label: Word,
+    /// The root's position; `None` on a line continued from a head that holds none (one of known value).
+    pub root: Option<u64>,
+    /// On a line continued from a head alone, with no root input: that entry's position.
+    pub from: Option<u64>,
+    /// `None` on a line continued from a head of unknown value, which holds its root's position instead.
+    pub label: Option<Word>,
+    /// The root's value; `Unknown` on a line continued from a head alone.
     pub v: PoolAmount,
     pub passed: bool,
     pub k: u32,
     pub outcome: LineRoot,
     pub spends: Vec<RecoveredSpend>,
     pub end: LineEnd,
+    /// The value of the live note; of the last one reached where none is live.
     pub live_v: PoolAmount,
+    /// The live note's nullifier, on a line followed that ends live or waiting and on an undetermined deposit.
+    /// Secret-derived, of `poolScan`'s class: kept sealed, matched against the spend pages locally, never logged or sent.
+    pub nullifier: Option<Word>,
 }
 
-/// A kept entry the run returns, named by public fields: its line's root, its own position and its mark.
+/// A kept entry the run returns, named by public fields: its line's root (or, as the line, the position of the entry
+/// the run continued it from), its own position and its mark.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeptEntry {
-    pub root: u64,
+    pub root: Option<u64>,
+    pub from: Option<u64>,
     pub position: u64,
     pub mark: u8,
     pub entry: String,
@@ -259,18 +331,67 @@ pub(super) struct Head<'a> {
     used: bool,
 }
 
-impl Head<'_> {
-    /// The position of its line's root: a head of unknown value holds it; a known head's is its label's record's.
-    fn root(&self, input: &RecoverInput<'_>) -> u64 {
-        if self.e.mark == POOL_MARK_HEAD_UNKNOWN {
-            return self.e.note.v;
-        }
-        input
-            .deposits
-            .iter()
-            .find(|d| d.label == self.e.note.label)
-            .map_or(self.e.position, |d| d.leaf_index)
+impl<'a> Head<'a> {
+    fn known(&self) -> bool {
+        self.e.mark != POOL_MARK_HEAD_UNKNOWN
     }
+
+    /// The position of its line's root: only a head of unknown value holds it.
+    fn root(&self) -> Option<u64> {
+        (!self.known()).then_some(self.e.note.v)
+    }
+
+    /// The head of an undetermined deposit, or of any line of unknown value with no spend.
+    fn at_root(&self) -> bool {
+        self.root() == Some(self.e.position)
+    }
+
+    /// Returned as it was handed, for the line at `root` or continued `from` this entry.
+    fn as_handed(&self, root: Option<u64>, from: Option<u64>) -> KeptEntry {
+        KeptEntry {
+            root,
+            from,
+            position: self.e.position,
+            mark: self.e.mark,
+            entry: self.s.clone(),
+        }
+    }
+}
+
+/// How a handed entry stands against the read (ZAP-0074's Change of 2026-12-22 (3)).
+enum Checked {
+    Live,
+    /// Its word was not given: returned as it was, neither advanced nor stale.
+    NotGiven,
+    /// Its position holds another leaf.
+    Stale,
+    /// Its position lies at or above the leaf count.
+    PastTheTree,
+}
+
+fn recheck(input: &RecoverInput<'_>, e: &Entry) -> Result<Checked> {
+    if e.position >= input.pages.next_index {
+        return Ok(Checked::PastTheTree);
+    }
+    let Some(w) = input.word(e.position) else {
+        return Ok(Checked::NotGiven);
+    };
+    let same = if e.mark == POOL_MARK_HEAD_UNKNOWN {
+        e.note.label == *w
+    } else {
+        e.note.leaf(&e.owner)? == *w
+    };
+    Ok(if same { Checked::Live } else { Checked::Stale })
+}
+
+/// The box's entry of a line that has not moved from where the run took it up.
+pub(super) enum Rest<'a> {
+    /// The head handed, returned as it was.
+    Handed(&'a String, u8),
+    /// The root entry handed is already returned.
+    InBox,
+    /// None yet: written with this mark, or as a head of unknown value where the value is not known.
+    New(u8),
 }
 
 fn copy(n: &Note) -> Note {
@@ -334,6 +455,7 @@ pub(super) trait Recover: Reader {
         pages_ok(&input.pages)?;
         // review A-7: `scan`'s bounds and a run's records, behind the door's counts
         run_bounds(input.versions, &input.pages)?;
+        input.words_ok()?;
         if input.deposits.len() > RUN_MAX_PAGES * PAGE_MAX
             || input.spends.len() > RUN_MAX_PAGES * PAGE_MAX
         {
@@ -407,33 +529,39 @@ pub(super) trait Recover: Reader {
         }
         let outgoing = self.open_entries(input.entries)?;
         let mut out = RecoverOut::default();
-        // the box handed: roots and outgoing entries returned as handed (never replaced); each head rechecked against
-        // the pages' word at its position (R3-2, R4-4, R5-3): at or above the leaf count, or another word there, it is
-        // stale (dropped, its line again from its root); its word not given, it is returned as it was, not advanced
-        let mut heads = Vec::new();
+        // the box handed: an outgoing entry names no position and is returned as handed; every other entry is rechecked
+        // against the word at its position (R3-2, R4-4, R5-3, ZAP-0074's Change of 2026-12-22 (3)): stale, it is
+        // dropped and nothing derived from it (its line again from its root); its word not given, it is returned as it
+        // was, not advanced. A root entry (reopenable, imported) not stale is returned as handed, never replaced
+        let (mut heads, mut roots, mut named) = (Vec::new(), Vec::new(), Vec::new());
         for (e, s) in outgoing.iter().zip(input.entries) {
+            let live = if e.mark == POOL_MARK_OUTGOING {
+                false
+            } else {
+                match recheck(input, e)? {
+                    Checked::Live => true,
+                    Checked::NotGiven => false,
+                    Checked::Stale | Checked::PastTheTree => {
+                        out.stale.push(e.position);
+                        continue;
+                    }
+                }
+            };
             if e.mark != POOL_MARK_HEAD && e.mark != POOL_MARK_HEAD_UNKNOWN {
                 out.kept.push(KeptEntry {
-                    root: e.position,
+                    root: Some(e.position),
+                    from: None,
                     position: e.position,
                     mark: e.mark,
                     entry: s.clone(),
                 });
-                continue;
-            }
-            if e.position >= input.pages.next_index {
-                out.stale.push(e.position);
-                continue;
-            }
-            let live = match word_at(&input.pages, e.position) {
-                None => false,
-                Some(w) if e.mark == POOL_MARK_HEAD && e.note.leaf(&e.owner)? == *w => true,
-                Some(w) if e.mark == POOL_MARK_HEAD_UNKNOWN && e.note.label == *w => true,
-                Some(_) => {
-                    out.stale.push(e.position);
-                    continue;
+                if live && word_at(&input.pages, e.position).is_some() {
+                    roots.push(e);
+                } else if live {
+                    named.push((e, s));
                 }
-            };
+                continue;
+            }
             heads.push(Head {
                 e,
                 s,
@@ -441,6 +569,14 @@ pub(super) trait Recover: Reader {
                 used: false,
             });
         }
+        // a root entry whose word was named by index continues its line as a head does (ZAP-0074's Change of 2026-12-22
+        // (2)), unless the box holds a later head of that line
+        named.retain(|(e, _)| {
+            let later = |h: &Head<'_>| {
+                h.known() && h.e.note.label == e.note.label && h.e.position > e.position
+            };
+            !heads.iter().any(later)
+        });
         let a0 = Reader::owner(self, 0, 0)?;
         let (c, t) = Reader::pool(self);
         let fvk = self.fvk_seed()?;
@@ -481,7 +617,7 @@ pub(super) trait Recover: Reader {
         // re-review RR1-3, FR1-4: `scan`'s open (each version's key built once, `KeyRevoked` returned)
         let mut keys = std::collections::HashMap::new();
         for d in input.pages.deliveries {
-            if out.lines.iter().any(|l| l.root == d.leaf_index) {
+            if out.lines.iter().any(|l| l.root == Some(d.leaf_index)) {
                 continue;
             }
             let (Some((ct, sn)), Some(word)) =
@@ -497,8 +633,9 @@ pub(super) trait Recover: Reader {
                 };
                 let v = PoolAmount::Value(note.v);
                 let mut l = RecoveredLine {
-                    root: d.leaf_index,
-                    label: note.label,
+                    root: Some(d.leaf_index),
+                    from: None,
+                    label: Some(note.label),
                     v,
                     passed: note.passed,
                     k: note.k,
@@ -508,6 +645,7 @@ pub(super) trait Recover: Reader {
                     spends: Vec::new(),
                     end: LineEnd::Untraversed,
                     live_v: v,
+                    nullifier: None,
                 };
                 let start = At {
                     note,
@@ -516,22 +654,25 @@ pub(super) trait Recover: Reader {
                     ours: true,
                     known: true,
                 };
-                self.follow(input, &fvk, start, &mut l, &mut out, &mut heads)?;
+                let rest = if roots.iter().any(|e| e.position == d.leaf_index) {
+                    Rest::InBox
+                } else {
+                    Rest::New(POOL_MARK_REOPENABLE)
+                };
+                self.follow(input, &fvk, start, rest, &mut l, &mut out, &mut heads)?;
                 out.lines.push(l);
             }
         }
         // the roots the box holds (a reopenable or imported opening), each where no line starts at its position
-        for e in &outgoing {
-            if (e.mark != POOL_MARK_REOPENABLE && e.mark != POOL_MARK_IMPORTED)
-                || out.lines.iter().any(|l| l.root == e.position)
-                || word_at(&input.pages, e.position) != Some(&e.note.leaf(&e.owner)?)
-            {
+        for e in &roots {
+            if out.lines.iter().any(|l| l.root == Some(e.position)) {
                 continue;
             }
             let v = PoolAmount::Value(e.note.v);
             let mut l = RecoveredLine {
-                root: e.position,
-                label: e.note.label,
+                root: Some(e.position),
+                from: None,
+                label: Some(e.note.label),
                 v,
                 passed: e.note.passed,
                 k: e.note.k,
@@ -541,6 +682,7 @@ pub(super) trait Recover: Reader {
                 spends: Vec::new(),
                 end: LineEnd::Untraversed,
                 live_v: v,
+                nullifier: None,
             };
             let start = At {
                 note: copy(&e.note),
@@ -549,7 +691,15 @@ pub(super) trait Recover: Reader {
                 ours: true,
                 known: true,
             };
-            self.follow(input, &fvk, start, &mut l, &mut out, &mut heads)?;
+            self.follow(
+                input,
+                &fvk,
+                start,
+                Rest::InBox,
+                &mut l,
+                &mut out,
+                &mut heads,
+            )?;
             out.lines.push(l);
         }
         for (src, nonce, salt, v) in own {
@@ -557,7 +707,7 @@ pub(super) trait Recover: Reader {
             let Some(r) = input.deposits.iter().find(|d| d.label == lb) else {
                 continue;
             };
-            if out.lines.iter().any(|l| l.root == r.leaf_index) {
+            if out.lines.iter().any(|l| l.root == Some(r.leaf_index)) {
                 continue;
             }
             let Some(word) = word_at(&input.pages, r.leaf_index) else {
@@ -565,8 +715,9 @@ pub(super) trait Recover: Reader {
             };
             let rho = |owner: &Word| rho_of(&fvk, &c, &t, src as u8, nonce, &salt, owner);
             let line = |v: PoolAmount, passed: bool, outcome: LineRoot| RecoveredLine {
-                root: r.leaf_index,
-                label: lb,
+                root: Some(r.leaf_index),
+                from: None,
+                label: Some(lb),
                 v,
                 passed,
                 k: 0,
@@ -574,7 +725,9 @@ pub(super) trait Recover: Reader {
                 spends: Vec::new(),
                 end: LineEnd::Untraversed,
                 live_v: v,
+                nullifier: None,
             };
+            let head = Rest::New(POOL_MARK_HEAD);
             let PoolAmount::Value(value) = v else {
                 // no rebuild ran: nothing is inferred from it (R3-3). Under CREATOR the creator memo names the owner (its
                 // key is this seed's and takes the leaf word), the amount stays as found
@@ -598,7 +751,7 @@ pub(super) trait Recover: Reader {
                         ours: false,
                         known: false,
                     };
-                    self.follow(input, &fvk, start, &mut l, &mut out, &mut heads)?;
+                    self.follow(input, &fvk, start, head, &mut l, &mut out, &mut heads)?;
                     out.lines.push(l);
                     continue;
                 }
@@ -616,14 +769,25 @@ pub(super) trait Recover: Reader {
                     ours: true,
                     known: false,
                 };
-                let nf = Reader::nullifier(self, &start.note, r.leaf_index, input.creator)?;
                 let mut l = line(v, false, LineRoot::Undetermined);
                 let headed = heads
                     .iter()
-                    .any(|h| h.e.mark == POOL_MARK_HEAD_UNKNOWN && h.e.note.v == r.leaf_index);
-                if headed || input.spends.iter().any(|s| Some(s.nf) == nf) {
+                    .any(|h| h.root() == Some(r.leaf_index) && !h.at_root());
+                if headed || self.spent(input, &start)? {
                     l.outcome = LineRoot::Own;
-                    self.follow(input, &fvk, start, &mut l, &mut out, &mut heads)?;
+                    self.follow(input, &fvk, start, head, &mut l, &mut out, &mut heads)?;
+                } else {
+                    let handed = heads
+                        .iter_mut()
+                        .find(|h| h.at_root() && h.e.position == r.leaf_index);
+                    let rest = match handed {
+                        Some(h) => {
+                            h.used = true;
+                            Rest::Handed(h.s, h.e.mark)
+                        }
+                        None => head,
+                    };
+                    self.stop(&mut l, &mut out, rest, &start, input)?;
                 }
                 out.lines.push(l);
                 continue;
@@ -644,7 +808,7 @@ pub(super) trait Recover: Reader {
                     ours: true,
                     known: true,
                 };
-                self.follow(input, &fvk, start, &mut l, &mut out, &mut heads)?;
+                self.follow(input, &fvk, start, head, &mut l, &mut out, &mut heads)?;
                 out.lines.push(l);
                 continue;
             }
@@ -670,7 +834,7 @@ pub(super) trait Recover: Reader {
                         ours: false,
                         known: true,
                     };
-                    self.follow(input, &fvk, start, &mut l, &mut out, &mut heads)?;
+                    self.follow(input, &fvk, start, head, &mut l, &mut out, &mut heads)?;
                     out.lines.push(l);
                     continue;
                 }
@@ -686,6 +850,61 @@ pub(super) trait Recover: Reader {
                 LineRoot::Unattributed
             };
             out.lines.push(line(v, false, outcome));
+        }
+        // the lines the run was handed a head of and no root: each followed from its entry alone. An undetermined
+        // deposit's head whose root started a line above is superseded by what that line found
+        let mut alone: Vec<Head<'_>> = Vec::new();
+        for (e, s) in named {
+            if !alone.iter().any(|h| h.e.position == e.position) {
+                alone.push(Head {
+                    e,
+                    s,
+                    live: true,
+                    used: false,
+                });
+            }
+        }
+        for h in heads.iter_mut().chain(&mut alone) {
+            if h.used || !h.live {
+                continue;
+            }
+            if h.at_root() && out.lines.iter().any(|l| l.root == h.root()) {
+                h.used = true;
+                continue;
+            }
+            h.used = true;
+            let start = self.resume(h, input)?;
+            let undetermined = h.at_root() && start.ours && !self.spent(input, &start)?;
+            let mut l = RecoveredLine {
+                root: h.root(),
+                from: Some(h.e.position),
+                label: h.known().then_some(h.e.note.label),
+                v: PoolAmount::Unknown,
+                passed: start.note.passed,
+                k: start.note.k,
+                outcome: match self.version_of(&start.owner, start.note.k, input.versions) {
+                    Ok(_) if undetermined => LineRoot::Undetermined,
+                    Ok(0) => LineRoot::Own,
+                    Ok(kem_version) => LineRoot::Received { kem_version },
+                    Err(Error::Argument) => LineRoot::Continued,
+                    Err(e) => return Err(e),
+                },
+                spends: Vec::new(),
+                end: LineEnd::Untraversed,
+                live_v: PoolAmount::Unknown,
+                nullifier: None,
+            };
+            let rest = if matches!(h.e.mark, POOL_MARK_HEAD | POOL_MARK_HEAD_UNKNOWN) {
+                Rest::Handed(h.s, h.e.mark)
+            } else {
+                Rest::InBox
+            };
+            if undetermined {
+                self.stop(&mut l, &mut out, rest, &start, input)?;
+            } else {
+                self.walk(input, &fvk, start, rest, &mut l, &mut out)?;
+            }
+            out.lines.push(l);
         }
         // the credits received: `w` by the Zether key, else the own line's spend that made it, else unknown
         for p in &credits {
@@ -703,14 +922,35 @@ pub(super) trait Recover: Reader {
         }
         // the heads no line reached this run: returned as handed
         for h in heads.iter().filter(|h| !h.used) {
-            out.kept.push(KeptEntry {
-                root: h.root(input),
-                position: h.e.position,
-                mark: h.e.mark,
-                entry: h.s.clone(),
-            });
+            out.kept.push(h.as_handed(h.root(), None));
         }
         Ok(out)
+    }
+
+    /// The live opening the head `h` holds.
+    fn resume(&self, h: &Head<'_>, input: &RecoverInput<'_>) -> Result<At> {
+        let n = &h.e.note;
+        let ours = match self.version_of(&h.e.owner, n.k, input.versions) {
+            Ok(_) => true,
+            Err(Error::Argument) => false,
+            Err(e) => return Err(e),
+        };
+        Ok(At {
+            note: Note {
+                v: if h.known() { n.v } else { 0 },
+                ..copy(n)
+            },
+            owner: h.e.owner,
+            at: h.e.position,
+            ours,
+            known: h.known(),
+        })
+    }
+
+    /// `n`'s nullifier is in the spend records handed.
+    fn spent(&self, input: &RecoverInput<'_>, n: &At) -> Result<bool> {
+        let nf = Reader::nullifier(self, &n.note, n.at, input.creator)?;
+        Ok(input.spends.iter().any(|s| Some(s.nf) == nf))
     }
 
     /// The creator memo of the delivery record at `at`, opened under this seed's creator memo key of `leaf`.
@@ -739,65 +979,64 @@ pub(super) trait Recover: Reader {
     /// line's `ρ` (`CREATOR`); a zero change is a note like any other. A known value's change is rebuilt against the
     /// pages' word at its index; a line of unknown value (R4-4) goes on by its nullifiers without a rebuild, its `wMemo`
     /// amounts `unverified`; under `CREATOR` an unpassed own note's change is settled by the delivery input
-    /// ([`Self::change`]). Past its first spend the live note's head is kept (a head, or a head of unknown value).
+    /// ([`Self::change`]). The live note's entry is kept, spent or not. A root started here goes on from the head handed
+    /// for its line, if any ([`Self::walk`]); `rest`: its own entry in the box when the line does not move.
+    #[allow(clippy::too_many_arguments)]
     fn follow(
         &self,
         input: &RecoverInput<'_>,
         fvk: &[u8],
-        mut n: At,
+        n: At,
+        rest: Rest<'_>,
         line: &mut RecoveredLine,
         out: &mut RecoverOut,
         heads: &mut [Head<'_>],
     ) -> Result<()> {
-        let creator = input.creator;
         // a head handed for this line (a known one by its label, one of unknown value by its root's position): the
-        // run goes on from it, never replays the line's past
-        let mut handed = None;
+        // run goes on from it, never replays the line's past. A root whose value is now known takes no head of unknown
+        // value of its own position: it supersedes it
         if let Some(h) = heads.iter_mut().find(|h| {
             !h.used
-                && if h.e.mark == POOL_MARK_HEAD {
-                    h.e.note.label == line.label
+                && if h.known() {
+                    Some(h.e.note.label) == line.label && h.e.position >= n.at
                 } else {
-                    h.e.note.v == line.root
+                    h.root() == line.root && !(n.known && h.at_root())
                 }
         }) {
             h.used = true;
-            let known = h.e.mark == POOL_MARK_HEAD;
             if !h.live {
                 line.end = LineEnd::Live(h.e.position);
-                out.kept.push(KeptEntry {
-                    root: line.root,
-                    position: h.e.position,
-                    mark: h.e.mark,
-                    entry: h.s.clone(),
-                });
+                out.kept.push(h.as_handed(line.root, None));
                 return Ok(());
             }
-            n = At {
-                note: Note {
-                    v: if known { h.e.note.v } else { 0 },
-                    label: line.label,
-                    rho: h.e.note.rho.clone(),
-                    passed: h.e.note.passed,
-                    k: h.e.note.k,
-                },
-                owner: h.e.owner,
-                at: h.e.position,
-                ours: self
-                    .version_of(&h.e.owner, h.e.note.k, input.versions)
-                    .is_ok(),
-                known,
-            };
-            handed = Some((h.s, h.e.mark));
+            let n = self.resume(h, input)?;
+            return self.walk(input, fvk, n, Rest::Handed(h.s, h.e.mark), line, out);
         }
+        self.walk(input, fvk, n, rest, line, out)
+    }
+
+    /// [`Self::follow`]'s walk from the live note `n`, whose entry in the box is `rest`.
+    fn walk(
+        &self,
+        input: &RecoverInput<'_>,
+        fvk: &[u8],
+        mut n: At,
+        rest: Rest<'_>,
+        line: &mut RecoveredLine,
+        out: &mut RecoverOut,
+    ) -> Result<()> {
+        let creator = input.creator;
         let nk = Reader::nk(self)?.ok_or(Error::Argument)?;
         // review A-1: one turn per spend record at most (each turn consumes a record whose change lies above the spent
         // note); a run past that is a lie of the records
         for _ in 0..=input.spends.len() {
+            if n.known {
+                line.live_v = PoolAmount::Value(n.note.v);
+            }
             let nf = Reader::nullifier(self, &n.note, n.at, creator)?.ok_or(Error::Argument)?;
             let Some(s) = input.spends.iter().find(|s| s.nf == nf) else {
                 line.end = LineEnd::Live(n.at);
-                return self.stop(line, out, handed, &n, input);
+                return self.stop(line, out, rest, &n, input);
             };
             let (kind, ci, w, fee) = unpack(&s.record);
             if kind == 2 {
@@ -824,9 +1063,9 @@ pub(super) trait Recover: Reader {
                 return Err(Error::Argument);
             }
             // the change's leaf word not given: deferred, the spend not followed (R7-3, R8-3)
-            let Some(cl) = word_at(&input.pages, ci) else {
+            let Some(cl) = input.word(ci) else {
                 line.end = LineEnd::Waiting(ci);
-                return self.stop(line, out, handed, &n, input);
+                return self.stop(line, out, rest, &n, input);
             };
             let nsec = Zeroizing::new(if creator { *n.note.rho } else { *nk });
             let w = if kind == 3 {
@@ -867,52 +1106,46 @@ pub(super) trait Recover: Reader {
                 }
                 Next::Wait => {
                     line.end = LineEnd::Waiting(ci);
-                    return self.stop(line, out, handed, &n, input);
+                    return self.stop(line, out, rest, &n, input);
                 }
             }
         }
         Err(Error::Argument)
     }
 
-    /// A line stops at `n` (live, or waiting): its head kept, the entry handed as it was when the run did not move past
-    /// it, else a new head (of unknown value when `v` is not known).
+    /// A line stops at `n` (live, waiting or undetermined): its nullifier, and its live opening kept: as `rest` says when
+    /// the run did not move it, else a new head (of unknown value when `v` is not known).
     fn stop(
         &self,
         line: &mut RecoveredLine,
         out: &mut RecoverOut,
-        handed: Option<(&String, u8)>,
+        rest: Rest<'_>,
         n: &At,
         input: &RecoverInput<'_>,
     ) -> Result<()> {
-        if n.known {
-            line.live_v = PoolAmount::Value(n.note.v);
-        }
-        if line.spends.is_empty() {
-            if let Some((s, mark)) = handed {
-                out.kept.push(KeptEntry {
-                    root: line.root,
-                    position: n.at,
-                    mark,
-                    entry: s.clone(),
-                });
+        line.nullifier = Reader::nullifier(self, &n.note, n.at, input.creator)?;
+        let (mark, entry) = match rest {
+            Rest::InBox if line.spends.is_empty() => return Ok(()),
+            Rest::Handed(s, mark) if line.spends.is_empty() => (mark, s.clone()),
+            _ if !n.known => {
+                let root = line.root.ok_or(Error::Argument)?;
+                (POOL_MARK_HEAD_UNKNOWN, self.keep_unknown(root, n, input)?)
             }
-        } else {
-            let entry = if n.known {
-                self.keep(POOL_MARK_HEAD, n.at, &n.note, &n.owner)?
-            } else {
-                self.keep_unknown(line.root, n, input)?
-            };
-            out.kept.push(KeptEntry {
-                root: line.root,
-                position: n.at,
-                mark: if n.known {
-                    POOL_MARK_HEAD
-                } else {
-                    POOL_MARK_HEAD_UNKNOWN
-                },
-                entry,
-            });
-        }
+            Rest::New(mark) if line.spends.is_empty() => {
+                (mark, self.keep(mark, n.at, &n.note, &n.owner)?)
+            }
+            _ => (
+                POOL_MARK_HEAD,
+                self.keep(POOL_MARK_HEAD, n.at, &n.note, &n.owner)?,
+            ),
+        };
+        out.kept.push(KeptEntry {
+            root: line.root,
+            from: line.from,
+            position: n.at,
+            mark,
+            entry,
+        });
         Ok(())
     }
 
@@ -1007,7 +1240,7 @@ pub(super) trait Recover: Reader {
     /// the head's position, `ρ` the line's `ρ′` under `CREATOR` (zero under `LINEAGE`: `nk` and the position give the
     /// next nullifier), `passed` and the owner the change after next takes.
     fn keep_unknown(&self, root: u64, n: &At, input: &RecoverInput<'_>) -> Result<String> {
-        let word = *word_at(&input.pages, n.at).ok_or(Error::Argument)?;
+        let word = *input.word(n.at).ok_or(Error::Argument)?;
         let held = Note {
             v: root,
             label: word,

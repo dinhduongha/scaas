@@ -1247,6 +1247,7 @@ fn lock_waits_pool_recover() {
             next_index: 1,
             deliveries: &recs,
         },
+        words: &[],
         delivery_first: None,
         delivery_count: None,
         deposits: &[],

@@ -384,6 +384,8 @@ export const RECORD_TYPE = Object.freeze({
   pendingSetPaymentRequest: 5,
   role2Attestation: 6,
   checkConfirmation: 7,
+  line: 8,
+  owedStep: 9,
 });
 /** A record's scope byte: 0 one pool, 1 the UA as a whole (`chainUid` and `token` all zero in the key and the AAD). */
 export const RECORD_SCOPE = Object.freeze({ pool: 0, ua: 1 });

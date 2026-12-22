@@ -236,7 +236,11 @@ fn key_word(secret: &[u8]) -> Result<Word> {
 /// The bytes before `check`.
 fn body(k: &Key, entries: &[Dedication], known: Option<&[u64]>) -> Result<Zeroizing<Vec<u8>>> {
     let n = u16::try_from(entries.len()).map_err(|_| Error::Argument)?;
-    let mut b = Zeroizing::new(Vec::new());
+    // the whole wire form's size with its `check`: a buffer that grew would leave the keys uncleared on the heap
+    let lists = 2 + 60 * entries.len() + known.map_or(0, |kv| 2 + 8 * kv.len());
+    let mut b = Zeroizing::new(Vec::with_capacity(
+        2 + 32 + 32 + 20 + 8 + k.secret.len() + lists + 32,
+    ));
     b.extend_from_slice(&[k.tier, k.scope]);
     b.extend_from_slice(&k.ua);
     b.extend_from_slice(&k.chain_uid);

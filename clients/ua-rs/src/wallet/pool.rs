@@ -77,6 +77,8 @@ pub use kept::{
 #[cfg(feature = "vectors")]
 pub use ragequit::vectors_ragequit_row;
 pub use ragequit::{sign_ragequit, LabelRecord, Ragequit, RagequitArgs, RagequitShown};
+#[cfg(feature = "vectors")]
+pub use recover::vectors_pool_word_reads;
 pub use recover::{
     KeptEntry, LineEnd, LineRoot, PoolAmount, PoolDepositRecord, PoolSpendRecord, ReceivedCredit,
     RecoverInput, RecoverOut, RecoveredLine, RecoveredSpend,

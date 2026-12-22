@@ -151,6 +151,17 @@ fn change_index(record: &[u8; 32]) -> u64 {
         .map_or(0, |b| b.iter().fold(0u64, |a, x| (a << 8) | u64::from(*x)))
 }
 
+/// The root position `ua-rs` returned, else (a line continued from an entry of known value, which holds none: ZAP-0074's
+/// Change of 2026-12-22 (2)) the one the box names the entry at `at` by.
+fn root_of(returned: &Value, at: Option<u64>, handed: &[(Name, String)]) -> Option<u64> {
+    returned.as_u64().or_else(|| {
+        handed.iter().find_map(|(n, _)| match n {
+            Name::Entry { root, position, .. } if Some(*position) == at => Some(*root),
+            _ => None,
+        })
+    })
+}
+
 fn spend_json(s: &SpendRow) -> Value {
     json!({"nf": crate::text::hex(&s.nf), "record": crate::text::hex(&s.record), "wMemo": crate::text::hex(&s.w_memo)})
 }
@@ -240,8 +251,10 @@ pub(crate) fn recover(
                 .cloned()
                 .ok_or(SdkError::Internal)
         };
-        for l in list("lines")? {
-            let root = fld(&l, "root").as_u64().ok_or(SdkError::Internal)?;
+        for mut l in list("lines")? {
+            let root = root_of(fld(&l, "root"), fld(&l, "from").as_u64(), &out.kept)
+                .ok_or(SdkError::Internal)?;
+            super::set(&mut l, "root", json!(root))?;
             match out.lines.get_mut(&root) {
                 None => {
                     out.lines.insert(root, l);
@@ -251,7 +264,7 @@ pub(crate) fn recover(
                     if let Some(s) = was.get_mut("spends").and_then(Value::as_array_mut) {
                         s.extend(more);
                     }
-                    for k in ["end", "liveV"] {
+                    for k in ["end", "liveV", "nullifier"] {
                         super::set(was, k, fld(&l, k).clone())?;
                     }
                 }
@@ -261,9 +274,10 @@ pub(crate) fn recover(
             .iter()
             .map(|k| {
                 let n = |f: &str| fld(k, f).as_u64().ok_or(SdkError::Internal);
+                let at = fld(k, "from").as_u64().or(Some(n("position")?));
                 Ok((
                     Name::Entry {
-                        root: n("root")?,
+                        root: root_of(fld(k, "root"), at, &out.kept).ok_or(SdkError::Internal)?,
                         position: n("position")?,
                         mark: u8::try_from(n("mark")?).map_err(|_| SdkError::Internal)?,
                     },

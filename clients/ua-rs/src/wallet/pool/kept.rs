@@ -20,8 +20,8 @@
 //! tree's leaf count, is stale (dropped from the returned set, named); one whose word the call was not given is returned
 //! as it was. Record types (one byte in the record's AAD): 1 a deposit's public data, 2 a paid request, 3 an issued
 //! request, 4 the dedication entries, 5 a pending `setPaymentRequest`, 6 an approved role-2 attestation, 7 a `check`
-//! confirmation; `recordScope` 0 the handle's pool, 1 the UA as a whole (`chainUid` and `token` zero in the key and the
-//! AAD; the spend handle only). A record call returns the plaintext; a kept entry's call never does. UNAUDITED.
+//! confirmation, 8 a line's public outputs, 9 an owed step (ZAP-0074's Change of 2026-12-22 (6)); `recordScope` 0 the
+//! handle's pool, 1 the UA as a whole (`chainUid` and `token` zero in the key and the AAD; the spend handle only). A record call returns the plaintext; a kept entry's call never does. UNAUDITED.
 use super::delivery::{Note, Rd};
 use super::{canonical, key_used, Word, ZetherPoolSpend};
 use crate::facade::zether::BOX_MAX;
@@ -35,7 +35,8 @@ use zeroize::Zeroizing;
 
 /// A kept entry's mark (fix rounds 3 and 4): a received note's `ρ` its delivery record opens again.
 pub const POOL_MARK_REOPENABLE: u8 = 1;
-/// The live opening of a line past its first spend (Task 22).
+/// The live opening of a line past its first spend (Task 22), and at the root of an own deposit and of a followed
+/// `CREATOR` deposit with no spend (ZAP-0074's Change of 2026-12-22 (1)).
 pub const POOL_MARK_HEAD: u8 = 2;
 /// Under `LINEAGE`, the opening of a deposit this handle built for another owner (Task 16).
 pub const POOL_MARK_OUTGOING: u8 = 3;
@@ -58,7 +59,7 @@ pub const POOL_ENTRY_LEN: usize = 7 + b64(POOL_ENTRY_PLAIN + 16) + 8 + b64(12) +
 /// command reader's cap, `facade::zether::CMD_MAX`; a caller with more lines follows them in further calls).
 pub const POOL_KEPT_MAX: usize = 1_024;
 /// The SDK's record types.
-pub const POOL_RECORD_TYPES: core::ops::RangeInclusive<u8> = 1..=7;
+pub const POOL_RECORD_TYPES: core::ops::RangeInclusive<u8> = 1..=9;
 
 pub(super) const BOX: &[u8] = b"SCAAS-ZAP-BOX-V1";
 pub(super) const RECORD: &[u8] = b"SCAAS-ZAP-RECORD-V1";
@@ -175,6 +176,17 @@ pub(super) struct Entry {
     pub(super) position: u64,
     pub(super) note: Note,
     pub(super) owner: Word,
+}
+
+/// The entries `entries` opened, in order, in a list of its full size from the start (one that grew would leave earlier
+/// `ρ` uncleared on the heap).
+fn open_all(key: &[u8; 32], aad: &[u8], entries: &[String]) -> Result<Vec<Entry>> {
+    let mut out = Vec::with_capacity(entries.len());
+    for e in entries {
+        PARSES.with(|n| n.set(n.get() + 1));
+        out.push(entry_of(&open_form(key, aad, e, POOL_ENTRY_LEN)?)?);
+    }
+    Ok(out)
 }
 
 fn entry_plain(mark: u8, position: u64, note: &Note, owner: &Word) -> Zeroizing<Vec<u8>> {
@@ -312,17 +324,8 @@ pub(super) trait Pocket {
         // re-review RR2-2 (T21 L82): the opened entries' `ρ` rebuild their leaves after the guard: leased to the last use
         let _lease = self.lease();
         key_used();
-        let opened = self.with_branch(|ps| {
-            let key = self.box_key(ps)?;
-            let aad = self.box_aad();
-            entries
-                .iter()
-                .map(|e| {
-                    PARSES.with(|n| n.set(n.get() + 1));
-                    entry_of(&open_form(&key, &aad, e, POOL_ENTRY_LEN)?)
-                })
-                .collect::<Result<Vec<Entry>>>()
-        })?;
+        let opened =
+            self.with_branch(|ps| open_all(&*self.box_key(ps)?, &self.box_aad(), entries))?;
         crate::wallet::store::copied();
         let mut out = KeptRead::default();
         for (i, (e, s)) in opened.iter().zip(entries).enumerate() {
@@ -372,16 +375,7 @@ pub(super) trait Pocket {
             return Ok(Vec::new());
         }
         key_used();
-        self.with_branch(|ps| {
-            let (key, aad) = (self.box_key(ps)?, self.box_aad());
-            entries
-                .iter()
-                .map(|e| {
-                    PARSES.with(|n| n.set(n.get() + 1));
-                    entry_of(&open_form(&key, &aad, e, POOL_ENTRY_LEN)?)
-                })
-                .collect()
-        })
+        self.with_branch(|ps| open_all(&*self.box_key(ps)?, &self.box_aad(), entries))
     }
 
     /// One of the SDK's records (ZAP-0078's kept records that are no opening) sealed under this handle: `record_type` of

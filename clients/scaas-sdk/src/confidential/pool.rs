@@ -16,9 +16,31 @@ use scaas_ua::wallet::{ZetherPoolSpend, ZetherPoolViewHandle};
 use serde_json::Value;
 use std::sync::Arc;
 
+/// `t` as JSON, in a buffer cleared on drop and never regrown (a grown one leaves its earlier part uncleared on the
+/// heap): a record's plaintext and a command that carries it.
+pub(crate) fn json_bytes<T: serde::Serialize>(
+    t: &T,
+) -> Result<zeroize::Zeroizing<Vec<u8>>, SdkError> {
+    struct Len(usize);
+    impl std::io::Write for Len {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            self.0 += b.len();
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut n = Len(0);
+    serde_json::to_writer(&mut n, t).map_err(|_| SdkError::Internal)?;
+    let mut b = zeroize::Zeroizing::new(Vec::with_capacity(n.0));
+    serde_json::to_writer(&mut *b, t).map_err(|_| SdkError::Internal)?;
+    Ok(b)
+}
+
 /// A command of the facade's free door (no pool handle) on the named fields `body`: its JSON answer.
 pub(crate) fn free(cmd: &str, body: &Value) -> Result<Value, SdkError> {
-    let b = serde_json::to_vec(body).map_err(|_| SdkError::Internal)?;
+    let b = json_bytes(body)?;
     let out = pool_call(cmd, &b, &PoolHandles::default())?;
     serde_json::from_str(&out).map_err(|_| SdkError::Internal)
 }
@@ -29,7 +51,7 @@ pub(crate) fn view_import(
     bytes: &[u8],
     body: &Value,
 ) -> Result<(ZetherPoolViewHandle, Value), SdkError> {
-    let b = serde_json::to_vec(body).map_err(|_| SdkError::Internal)?;
+    let b = json_bytes(body)?;
     let (h, out) = pool_view_import(bytes, &b)?;
     Ok((
         h,
@@ -81,7 +103,7 @@ pub(crate) fn on_spend_with(
     cmd: &str,
     body: &Value,
 ) -> Result<Value, SdkError> {
-    let b = serde_json::to_vec(body).map_err(|_| SdkError::Internal)?;
+    let b = json_bytes(body)?;
     let handles = PoolHandles {
         zether,
         ..PoolHandles::default()

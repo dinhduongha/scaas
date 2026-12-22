@@ -167,7 +167,7 @@ fn seal<T: serde::Serialize>(
     h: &scaas_ua::wallet::ZetherPoolSpend,
     l: &T,
 ) -> Result<String, SdkError> {
-    let plain = serde_json::to_vec(l).map_err(|_| SdkError::Internal)?;
+    let plain = super::pool::json_bytes(l)?;
     let r = on_spend(
         h,
         "poolSealRecord",
@@ -505,7 +505,7 @@ pub(crate) async fn scan(
                 if let Some(s) = x.line.get_mut("spends").and_then(Value::as_array_mut) {
                     s.extend(more);
                 }
-                for k in ["end", "liveV"] {
+                for k in ["end", "liveV", "nullifier"] {
                     super::set(&mut x.line, k, fld(&l, k).clone())?;
                 }
                 x

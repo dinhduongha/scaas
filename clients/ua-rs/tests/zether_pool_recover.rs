@@ -6,10 +6,10 @@
 //! of account 0. The page-set reader is Task 21's (`zether_pool_scan.rs`), copied. UNAUDITED.
 
 use scaas_ua::wallet::{
-    zether_pool_view_import, DeliveryRecord, KemRecordPair, LineEnd, LineRoot, Network, PoolAmount,
-    PoolDepositRecord, PoolPages, PoolSpendRecord, ReceivedCredit, RecoverInput, RecoverOut,
-    RecoveredLine, RecoveredSpend, ViewFull, ViewKeyNamed, Wallet, ZetherPoolSpend, ZetherPoolView,
-    ZetherPoolViewHandle, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN,
+    zether_pool_view_import, DeliveryRecord, KemRecordPair, KeptEntry, LineEnd, LineRoot, Network,
+    PoolAmount, PoolDepositRecord, PoolPages, PoolSpendRecord, ReceivedCredit, RecoverInput,
+    RecoverOut, RecoveredLine, RecoveredSpend, ViewFull, ViewKeyNamed, Wallet, ZetherPoolSpend,
+    ZetherPoolView, ZetherPoolViewHandle, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN,
 };
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -440,6 +440,10 @@ struct Opt<'f> {
     /// The public nonce window (else from 0, `poolNonce(ua)` of them).
     nonce_first: u64,
     nonces: Option<u64>,
+    /// Leaf words named by index.
+    words: Vec<(u64, Word)>,
+    /// No input of any root (no deposit record, nonce, transfer or credit): a continuation.
+    rootless: bool,
 }
 
 type Delivery = (Option<u64>, Option<u64>, Vec<(u64, Vec<u8>)>);
@@ -492,11 +496,14 @@ fn try_run_over(
     if let Some(x) = &o.spends {
         r.spends = x.clone();
     }
+    if o.rootless {
+        r.deposits = Vec::new();
+    }
     let transfers = s.transfers(h, &ua, &r);
     let key = w.zether_key(60, 0, 7).unwrap();
     let y = key.y();
     // the credits to the wallet's Zether UA (a native id's handle has none)
-    let credits = if ua == key.ua() {
+    let credits = if ua == key.ua() && !o.rootless {
         s.credits(h, &ua, &y, &r.spends)
     } else {
         Vec::new()
@@ -506,12 +513,17 @@ fn try_run_over(
             creator,
             group,
             pages: *pp,
+            words: &o.words,
             delivery_first: first,
             delivery_count: count,
             deposits: &r.deposits,
             spends: &r.spends,
             public_nonce_first: o.nonce_first,
-            public_nonces: o.nonces.unwrap_or_else(|| s.pool_nonce(&ua)),
+            public_nonces: if o.rootless {
+                0
+            } else {
+                o.nonces.unwrap_or_else(|| s.pool_nonce(&ua))
+            },
             transfers: &transfers,
             credits: &credits,
             zether_y: Some(&y),
@@ -618,7 +630,7 @@ fn received_note_and_own_line_of_the_payee() {
     assert_eq!(r.len(), 1, "{out:?}");
     assert_eq!(
         (r[0].v, r[0].k, r[0].end),
-        (PoolAmount::Value(V), 1, LineEnd::Live(r[0].root))
+        (PoolAmount::Value(V), 1, LineEnd::Live(r[0].root.unwrap()))
     );
     let own = out
         .lines
@@ -716,6 +728,7 @@ fn recover_returns_no_secret() {
     for l in lines {
         let RecoveredLine {
             root: _,
+            from: _,
             label,
             v,
             passed: _,
@@ -724,8 +737,14 @@ fn recover_returns_no_secret() {
             spends,
             end,
             live_v,
+            // secret-derived (`poolScan`'s class), so apart from the public words: no spend record names it yet
+            nullifier,
         } = l;
-        words.push(*label);
+        words.extend(*label);
+        if let Some(nf) = nullifier {
+            assert!(s.records().spends.iter().all(|x| x.nf != *nf));
+            assert_ne!(*nf, sp.address(0, 0).unwrap());
+        }
         for x in [v, live_v] {
             match x {
                 PoolAmount::Value(_)
@@ -739,7 +758,8 @@ fn recover_returns_no_secret() {
             | LineRoot::Received { .. }
             | LineRoot::Outgoing
             | LineRoot::Unattributed
-            | LineRoot::Undetermined => {}
+            | LineRoot::Undetermined
+            | LineRoot::Continued => {}
         }
         match end {
             LineEnd::Live(_)
@@ -868,6 +888,7 @@ fn caller_ciphertext_not_from_the_slots_tells_nothing() {
                     creator: false,
                     group: false,
                     pages: *pp,
+                    words: &[],
                     delivery_first: None,
                     delivery_count: None,
                     deposits: &r.deposits,
@@ -922,7 +943,7 @@ fn dummy_delivery_shows_the_note_once() {
         let scanned = Pages::of(&s)
             .with(|pp| sp.pool_scan(&[1], false, pp, &[]))
             .unwrap();
-        let mut at: Vec<u64> = out.lines.iter().map(|l| l.root).collect();
+        let mut at: Vec<u64> = out.lines.iter().filter_map(|l| l.root).collect();
         at.extend(scanned.notes.iter().map(|n| n.position));
         let mut u = at.clone();
         u.sort_unstable();
@@ -1015,7 +1036,7 @@ fn one_record_runs(
             .lines
             .iter()
             .find(|y| y.root == l.root)
-            .unwrap_or_else(|| panic!("the line at {}: {out:?}", l.root));
+            .unwrap_or_else(|| panic!("the line at {:?}: {out:?}", l.root));
         got.extend(ll.spends.iter().copied());
         let heads: Vec<_> = out
             .kept
@@ -1028,7 +1049,7 @@ fn one_record_runs(
         last = Some(ll.clone());
     }
     let last = last.unwrap();
-    assert_eq!(got, l.spends, "the line at {}", l.root);
+    assert_eq!(got, l.spends, "the line at {:?}", l.root);
     assert_eq!(
         (last.end, last.live_v, last.outcome),
         (l.end, l.live_v, l.outcome)
@@ -1134,18 +1155,20 @@ fn positions(h: &Value) -> HashMap<String, Vec<u64>> {
         .collect()
 }
 
-fn line_at(out: &RecoverOut, root: u64) -> &RecoveredLine {
+fn line_at(out: &RecoverOut, root: impl Into<Option<u64>>) -> &RecoveredLine {
+    let root = root.into();
     out.lines
         .iter()
         .find(|l| l.root == root)
-        .unwrap_or_else(|| panic!("no line at {root}: {out:?}"))
+        .unwrap_or_else(|| panic!("no line at {root:?}: {out:?}"))
 }
 
 fn changes(l: &RecoveredLine) -> Vec<u64> {
     l.spends.iter().map(|s| s.change_index).collect()
 }
 
-fn kept_of(out: &RecoverOut, root: u64) -> Vec<String> {
+fn kept_of(out: &RecoverOut, root: impl Into<Option<u64>>) -> Vec<String> {
+    let root = root.into();
     out.kept
         .iter()
         .filter(|k| k.root == root)
@@ -1385,7 +1408,7 @@ fn withheld_inputs_wait() {
                 ..second()
             },
         );
-        assert_eq!(kept_of(&x, ps[0]), e, "{name}: its word not given");
+        assert_eq!(box_of(&x), e, "{name}: its word not given");
         assert!(x.stale.is_empty());
         let x = run_over(a, &sp, &h, &s, true, false, true, &e, &second());
         assert_eq!(
@@ -1569,6 +1592,12 @@ fn full_handle_trace() {
                     want.outcome = LineRoot::Undetermined;
                     want.end = LineEnd::Untraversed;
                 }
+                // undetermined: the nullifier under the handle's own `nk`, which the spend handle does not return where it
+                // tells the line outgoing (not followed)
+                if want.outcome == LineRoot::Undetermined {
+                    assert!(y.nullifier.is_some(), "{name} {set_name}");
+                    want.nullifier = y.nullifier;
+                }
                 assert_eq!(*y, want, "{name} {set_name}");
                 hidden.push(y.outcome);
             } else {
@@ -1658,6 +1687,7 @@ fn credit_bytes_not_from_the_slots_tell_nothing() {
                     creator: false,
                     group: false,
                     pages: *pp,
+                    words: &[],
                     delivery_first: None,
                     delivery_count: None,
                     deposits: &r.deposits,
@@ -1896,7 +1926,11 @@ fn single_seed_outgoing_entry_restores_the_same() {
         .iter()
         .find(|l| l.outcome == LineRoot::Outgoing)
         .unwrap();
-    let d = r.deposits.iter().find(|d| d.label == o.label).unwrap();
+    let d = r
+        .deposits
+        .iter()
+        .find(|d| Some(d.label) == o.label)
+        .unwrap();
     let n = (0..64)
         .find(|n| {
             zether_prover::pool::label(
@@ -2158,7 +2192,8 @@ fn change_index_not_above_the_spent_one_refused() {
                 .iter_mut()
                 .find(|x| x.nf == l.spends[0].nf)
                 .expect("its first spend's record");
-            x.record[27..31].copy_from_slice(&u32::try_from(l.root).unwrap().to_be_bytes());
+            x.record[27..31]
+                .copy_from_slice(&u32::try_from(l.root.unwrap()).unwrap().to_be_bytes());
             let o = Opt {
                 spends: Some(spends),
                 ..Opt::default()
@@ -2230,9 +2265,12 @@ fn recover_repeats_the_scan_bounds() {
         leaf_index: 0,
         source: 0,
     };
+    // a ragequit's record: it names no change (one at or above the leaf count is refused, ZAP-0074 (3))
+    let mut record = [0; 32];
+    record[31] = 2;
     let spr = PoolSpendRecord {
         nf: [0; 32],
-        record: [0; 32],
+        record,
         w_memo: [0; 32],
     };
     let (short, long) = (vec![0u8; code_max], vec![0u8; code_max + 1]);
@@ -2253,6 +2291,7 @@ fn recover_repeats_the_scan_bounds() {
                     next_index: 0,
                     deliveries: &d,
                 },
+                words: &[],
                 delivery_first: None,
                 delivery_count: None,
                 deposits: &vec![dep; deposits],
@@ -2368,8 +2407,559 @@ fn creator_lines_on_bundle_and_compact() {
         );
         assert_eq!(
             (l.spends[0].change_index, l.end),
-            (l.root + 1, LineEnd::Ragequit),
+            (l.root.unwrap() + 1, LineEnd::Ragequit),
             "{name}"
         );
+    }
+}
+
+/// The words a continuation names from `s`: at `entries`' positions and at the change of each of `spends`.
+fn named(s: &Set, kept: &[KeptEntry], spends: &[PoolSpendRecord]) -> Vec<(u64, Word)> {
+    let l = s.leaves();
+    let mut at: Vec<u64> = kept.iter().map(|k| k.position).collect();
+    let ci = |r: &Word| u64::from(u32::from_be_bytes(r[27..31].try_into().unwrap()));
+    at.extend(
+        spends
+            .iter()
+            .filter(|x| x.record[31] != 2)
+            .map(|x| ci(&x.record)),
+    );
+    at.sort_unstable();
+    at.dedup();
+    at.into_iter()
+        .filter(|i| *i < s.next)
+        .map(|i| (i, l[i as usize]))
+        .collect()
+}
+
+/// A continuation over `s`: no page and no root input, the kept entries, `spends` and the words they need.
+fn alone(s: &Set, kept: &[KeptEntry], spends: Vec<PoolSpendRecord>) -> Opt<'static> {
+    Opt {
+        words: named(s, kept, &spends),
+        spends: Some(spends),
+        from: s.next,
+        rootless: true,
+        ..Opt::default()
+    }
+}
+
+/// Every history of `state.json` and page set of it, on a's and on b's seed, for the UA of the wallet's Zether key
+/// (ZAP-0053's recovery list; `many_imports` is more than one command and `imported_roots_beyond_one_command`'s).
+fn cases() -> Vec<(&'static str, String, String, bool)> {
+    let v = read("vectors/zether-pool/state.json");
+    let mut out = Vec::new();
+    for h in v["histories"].as_array().unwrap() {
+        let name = h["name"].as_str().unwrap();
+        if name == "many_imports" {
+            continue;
+        }
+        for s in h["pageSets"].as_array().unwrap() {
+            for id in [A, B] {
+                let set_name = s["name"].as_str().unwrap().to_string();
+                out.push((id, name.to_string(), set_name, h["creator"] == true));
+            }
+        }
+    }
+    out
+}
+
+/// The caller's merge (ZAP-0074's Change of 2026-12-22 (2)): `later` into `lines`, a continued line found by its label,
+/// one of unknown value by its root.
+fn merge(lines: &mut Vec<RecoveredLine>, later: &RecoverOut) {
+    for x in &later.lines {
+        if x.from.is_none() {
+            assert!(lines.iter().all(|l| l.root != x.root), "one line per root");
+            lines.push(x.clone());
+            continue;
+        }
+        let l = lines
+            .iter_mut()
+            .filter(|l| l.nullifier.is_some())
+            .find(|l| x.label.map_or(l.root == x.root, |b| l.label == Some(b)))
+            .unwrap_or_else(|| panic!("the line of {x:?}"));
+        l.spends.extend(x.spends.iter().copied());
+        (l.end, l.nullifier) = (x.end, x.nullifier);
+        if x.live_v != PoolAmount::Unknown {
+            l.live_v = x.live_v;
+        }
+        if l.outcome == LineRoot::Undetermined {
+            l.outcome = x.outcome;
+        }
+    }
+}
+
+/// ZAP-0074's Change of 2026-12-22 (1), (2): each line of a first run handed no spend record returns the entry of its live
+/// opening, spent or not, and a second run handed those entries, the spend records and the words they name, with no page
+/// and no input of any root, follows every line to the whole run's end: spends, live value, live nullifier.
+#[test]
+fn recover_continues_from_entry_alone() {
+    let mut roots = (0, 0);
+    for (id, name, set_name, creator) in cases() {
+        let (w, h) = (wallet(id), history(&name));
+        let (s, sp) = (set(&h, &set_name), spend(w, &h));
+        let whole = recover(w, &sp, &h, &s, creator, false, true, &[]);
+        let none = Opt {
+            spends: Some(vec![]),
+            ..Opt::default()
+        };
+        let first = run_over(w, &sp, &h, &s, creator, false, true, &[], &none);
+        for l in &first.lines {
+            let followed = l.nullifier.is_some();
+            assert_eq!(
+                kept_of(&first, l.root.unwrap()).len(),
+                usize::from(followed),
+                "{name}: {l:?}"
+            );
+            match l.outcome {
+                LineRoot::Own if followed => roots.0 += 1,
+                LineRoot::Received { .. } => roots.1 += 1,
+                _ => {}
+            }
+        }
+        let o = alone(&s, &first.kept, s.records().spends);
+        let later = run_over(w, &sp, &h, &s, creator, false, false, &box_of(&first), &o);
+        assert!(later.stale.is_empty(), "{name}: {later:?}");
+        let mut got = first.lines.clone();
+        merge(&mut got, &later);
+        got.sort_by_key(|l| l.root);
+        assert_eq!(got, by_root(&whole), "{id} {name}: from the entries alone");
+        // the whole run's box and nothing new: each line once, from its latest entry (a received line past a spend has
+        // its reopenable entry in the box beside its head), and the box as it was
+        let o = alone(&s, &whole.kept, vec![]);
+        let again = run_over(w, &sp, &h, &s, creator, false, false, &box_of(&whole), &o);
+        let mut live: Vec<_> = whole
+            .lines
+            .iter()
+            .filter_map(|l| l.nullifier.map(|n| (n, l.end)))
+            .collect();
+        let mut seen: Vec<_> = again
+            .lines
+            .iter()
+            .map(|l| (l.nullifier.unwrap(), l.end))
+            .collect();
+        live.sort_unstable_by_key(|x| x.0);
+        seen.sort_unstable_by_key(|x| x.0);
+        for x in live
+            .iter_mut()
+            .filter(|x| matches!(x.1, LineEnd::Waiting(_)))
+        {
+            x.1 = seen.iter().find(|y| y.0 == x.0).unwrap().1;
+        }
+        assert_eq!(seen, live, "{id} {name}: one line per live note");
+        let (mut was, mut is) = (box_of(&whole), box_of(&again));
+        was.sort_unstable();
+        is.sort_unstable();
+        assert_eq!(is, was, "{id} {name}: the box as it was");
+    }
+    assert!(
+        roots.0 > 1 && roots.1 > 1,
+        "own and received roots: {roots:?}"
+    );
+}
+
+/// (5): any partition of the pages into two runs, each handed the spend records, the box the run before returned and the
+/// words of that box's entries, equals the whole run.
+#[test]
+fn recover_partition_equals_the_whole_run() {
+    for (id, name, set_name, creator) in cases() {
+        let (w, h) = (wallet(id), history(&name));
+        let (s, sp) = (set(&h, &set_name), spend(w, &h));
+        let whole = recover(w, &sp, &h, &s, creator, false, true, &[]);
+        for cut in [1, s.next / 3, s.next / 2, s.next - 1] {
+            let o = Opt {
+                upto: Some(cut),
+                ..Opt::default()
+            };
+            let first = run_over(w, &sp, &h, &s, creator, false, true, &[], &o);
+            let words = named(&s, &first.kept, &[]);
+            let o = Opt {
+                from: cut,
+                words: words.into_iter().filter(|(i, _)| *i < cut).collect(),
+                ..Opt::default()
+            };
+            let later = run_over(w, &sp, &h, &s, creator, false, true, &box_of(&first), &o);
+            let mut got = first.lines.clone();
+            merge(&mut got, &later);
+            got.sort_by_key(|l| l.root);
+            assert_eq!(got, by_root(&whole), "{id} {name} cut at {cut}");
+        }
+    }
+}
+
+/// a's own line of `lineage_bundle` (two spends) and the run its entry is taken from: the line's whole form, the first
+/// run's entry at its root.
+fn own_line() -> (Value, Set, ZetherPoolSpend, RecoveredLine, KeptEntry) {
+    let (a, h) = (wallet(A), history("lineage_bundle"));
+    let (s, sp) = (set(&h, "final"), spend(a, &h));
+    let whole = recover(a, &sp, &h, &s, false, false, true, &[]);
+    let l = whole
+        .lines
+        .iter()
+        .find(|l| l.outcome == LineRoot::Own && l.spends.len() == 2);
+    let l = l.unwrap().clone();
+    let o = Opt {
+        spends: Some(vec![]),
+        ..Opt::default()
+    };
+    let first = run_over(a, &sp, &h, &s, false, false, true, &[], &o);
+    let k = first
+        .kept
+        .iter()
+        .find(|k| k.root == l.root)
+        .unwrap()
+        .clone();
+    assert_eq!((k.position, k.mark), (l.root.unwrap(), POOL_MARK_HEAD));
+    (h, s, sp, l, k)
+}
+
+/// A change past the page its note lies in, its word named by index: followed in one run; the same run without the
+/// word waits at the change (the control), the line's entry returned.
+#[test]
+fn recover_change_two_pages_up_not_waiting() {
+    let (h, s, sp, l, _) = own_line();
+    let (a, root) = (wallet(A), l.root.unwrap());
+    let page = |words| Opt {
+        from: root,
+        upto: Some(root + 1),
+        words,
+        ..Opt::default()
+    };
+    let all = named(&s, &[], &s.records().spends);
+    let words = all.into_iter().filter(|(i, _)| *i != root).collect();
+    let out = run_over(a, &sp, &h, &s, false, false, true, &[], &page(words));
+    assert_eq!(line_at(&out, root), &l);
+    let out = run_over(a, &sp, &h, &s, false, false, true, &[], &page(vec![]));
+    let x = line_at(&out, root);
+    assert_eq!(
+        (x.end, x.spends.len()),
+        (LineEnd::Waiting(l.spends[0].change_index), 0)
+    );
+    assert_eq!(x.nullifier, Some(l.spends[0].nf));
+    assert_eq!(kept_of(&out, root).len(), 1, "a waiting line's entry");
+}
+
+/// A hidden deposit whose value the handle lacks (a full handle): undetermined while unspent, its entry and nullifier
+/// returned; a later run handed the entry alone keeps it undetermined, and own once its spend is handed.
+#[test]
+fn recover_undetermined_settled_by_later_run() {
+    let (a, h) = (wallet(A), history("dummy_lineage"));
+    let (sp, s, t) = (spend(a, &h), set(&h, "unspent"), set(&h, "spent"));
+    let f = full_of(a, &sp);
+    let on = |s: &Set, e: &[String], o: Opt<'_>| {
+        let o = Opt {
+            full: Some(&f),
+            ..o
+        };
+        run_over(a, &sp, &h, s, false, false, false, e, &o)
+    };
+    let first = on(&s, &[], Opt::default());
+    let u = first
+        .lines
+        .iter()
+        .find(|l| l.outcome == LineRoot::Undetermined)
+        .unwrap();
+    assert_eq!((u.end, u.v), (LineEnd::Untraversed, PoolAmount::Unknown));
+    let k: Vec<KeptEntry> = first
+        .kept
+        .iter()
+        .filter(|k| k.root == u.root)
+        .cloned()
+        .collect();
+    assert_eq!((k.len(), k[0].mark), (1, POOL_MARK_HEAD_UNKNOWN));
+    let e = [k[0].entry.clone()];
+    let same = on(&s, &e, alone(&s, &k, vec![]));
+    assert_eq!(same.lines[0].outcome, LineRoot::Undetermined);
+    assert_eq!(same.lines[0].nullifier, u.nullifier);
+    assert_eq!(same.kept[0].entry, e[0], "as handed");
+    // beside its root again: one line, the entry as handed
+    let again = on(&s, &e, Opt::default());
+    assert_eq!(line_at(&again, u.root.unwrap()), u);
+    assert_eq!(kept_of(&again, u.root.unwrap()), e);
+    let later = on(&t, &e, alone(&t, &k, t.records().spends));
+    let l = &later.lines[0];
+    assert_eq!(
+        (later.lines.len(), l.outcome, l.root),
+        (1, LineRoot::Own, u.root)
+    );
+    assert_eq!(Some(l.spends[0].nf), u.nullifier);
+    // the value known in a later run over the root (the spend handle's own entry of unknown value: no Zether key)
+    let blind = run_over(a, &sp, &h, &s, false, false, false, &[], &Opt::default());
+    let keyed = recover(a, &sp, &h, &s, false, false, true, &box_of(&blind));
+    let fresh = recover(a, &sp, &h, &s, false, false, true, &[]);
+    assert_eq!(by_root(&keyed), by_root(&fresh));
+    assert!(
+        keyed.kept.iter().all(|k| k.mark != POOL_MARK_HEAD_UNKNOWN),
+        "superseded"
+    );
+}
+
+/// (1) (ii): the nullifier each line returns, spend by spend, is the `nf` of the line's next spend record.
+#[test]
+fn recover_live_nullifier_is_the_later_spend() {
+    let (h, s, sp, l, k) = own_line();
+    let a = wallet(A);
+    let all = s.records().spends;
+    let mut kept = vec![k];
+    for (i, x) in l.spends.iter().enumerate() {
+        let o = alone(
+            &s,
+            &kept,
+            all.iter().filter(|r| r.nf == x.nf).copied().collect(),
+        );
+        let out = run_over(
+            a,
+            &sp,
+            &h,
+            &s,
+            false,
+            false,
+            false,
+            &[kept[0].entry.clone()],
+            &o,
+        );
+        let next = l.spends.get(i + 1).map(|y| y.nf).or(l.nullifier);
+        assert_eq!(
+            (out.lines[0].spends.as_slice(), out.lines[0].nullifier),
+            (&l.spends[i..=i], next)
+        );
+        kept = out.kept.clone();
+    }
+}
+
+/// (3), (4): each refusal of the words named by index alone, `Argument` before any entry is parsed, their count before
+/// any word is read; the whole input is the control.
+#[test]
+fn recover_named_words_bounds() {
+    let (h, s, sp, l, k) = own_line();
+    let a = wallet(A);
+    let e = [k.entry.clone()];
+    let x: Vec<PoolSpendRecord> = s
+        .records()
+        .spends
+        .into_iter()
+        .filter(|r| r.nf == l.spends[0].nf)
+        .collect();
+    let good = alone(&s, std::slice::from_ref(&k), x.clone()).words;
+    assert_eq!(good.len(), 2, "one per entry and one per spend record");
+    let mut beyond = x.clone();
+    beyond[0].record[27..31].copy_from_slice(&u32::try_from(s.next).unwrap().to_be_bytes());
+    let entry = good
+        .iter()
+        .find(|(i, _)| *i == k.position)
+        .copied()
+        .unwrap();
+    let change = good
+        .iter()
+        .find(|(i, _)| *i != k.position)
+        .copied()
+        .unwrap();
+    let other = (0..s.next)
+        .find(|i| good.iter().all(|(j, _)| i != j))
+        .unwrap();
+    let run = |words: Vec<(u64, Word)>, spends: &[PoolSpendRecord], page: Option<u64>| {
+        let o = Opt {
+            words,
+            from: page.unwrap_or(s.next),
+            upto: page.map(|p| p + 1),
+            ..alone(&s, &[], spends.to_vec())
+        };
+        try_run_over(a, &sp, &h, &s, false, false, false, &e, &o)
+    };
+    assert_eq!(
+        run(good.clone(), &x, None).unwrap().lines[0].spends.len(),
+        1,
+        "control"
+    );
+    let over = [good.clone(), vec![(other, s.leaves()[other as usize])]].concat();
+    for (what, words, spends, page) in [
+        (
+            "a word not below r",
+            vec![entry, (change.0, [0xff; 32])],
+            &x,
+            None,
+        ),
+        ("an index named twice", vec![entry, entry], &x, None),
+        (
+            "an index the page covers",
+            good.clone(),
+            &x,
+            Some(k.position),
+        ),
+        (
+            "an index at the leaf count",
+            vec![entry, (s.next, change.1)],
+            &x,
+            None,
+        ),
+        ("a change at the leaf count", vec![entry], &beyond, None),
+        ("more words than entries and records", over, &x, None),
+    ] {
+        #[cfg(feature = "vectors")]
+        let before = (
+            scaas_ua::wallet::vectors_pool_entry_parses(),
+            scaas_ua::wallet::vectors_pool_word_reads(),
+        );
+        assert_eq!(
+            run(words, spends, page),
+            Err(scaas_ua::wallet::Error::Argument),
+            "{what}"
+        );
+        #[cfg(feature = "vectors")]
+        {
+            assert_eq!(
+                scaas_ua::wallet::vectors_pool_entry_parses(),
+                before.0,
+                "{what}: a key used"
+            );
+            if what.starts_with("more words") {
+                assert_eq!(
+                    scaas_ua::wallet::vectors_pool_word_reads(),
+                    before.1,
+                    "{what}: a word read"
+                );
+            }
+        }
+    }
+}
+
+/// (2) (review P2-2): a line continued from an entry of known value is named by its label and that entry's position, with
+/// no root position, never the entry's own in its place; one of unknown value returns the root it holds and no label. The
+/// same lines started at their roots return them (the control).
+#[test]
+fn recover_continuation_names_line_by_label() {
+    let (h, s, sp, l, k) = own_line();
+    let a = wallet(A);
+    let run = |k: &KeptEntry, h: &Value, s: &Set, sp: &ZetherPoolSpend| {
+        let o = alone(s, std::slice::from_ref(k), s.records().spends);
+        let e = [k.entry.clone()];
+        let out = run_over(a, sp, h, s, false, false, false, &e, &o);
+        assert_eq!((out.lines.len(), out.kept.len()), (1, 1), "{out:?}");
+        assert_eq!(
+            (out.kept[0].root, out.kept[0].from),
+            (out.lines[0].root, out.lines[0].from)
+        );
+        out.lines[0].clone()
+    };
+    let x = run(&k, &h, &s, &sp);
+    assert_eq!((x.root, x.from, x.label), (None, Some(k.position), l.label));
+    assert!(l.root.is_some() && l.from.is_none(), "started at its root");
+    let h = history("import_lines");
+    let (s, sp) = (set(&h, "full"), spend(a, &h));
+    let whole = recover(a, &sp, &h, &s, false, false, true, &[]);
+    let k = whole
+        .kept
+        .iter()
+        .find(|k| k.mark == POOL_MARK_HEAD_UNKNOWN)
+        .unwrap();
+    let x = run(k, &h, &s, &sp);
+    assert_eq!((x.root, x.from, x.label), (k.root, Some(k.position), None));
+    assert_ne!(k.root, Some(k.position), "a head past a spend");
+}
+
+/// (3): the entry of a line with no spend whose position holds another word is stale and nothing is derived from it; a
+/// received note's entry the same; with the genuine word each is followed (the control).
+#[test]
+fn recover_entry_without_spend_rechecked() {
+    let (h, s, sp, _, own) = own_line();
+    let b = wallet(B);
+    let bp = spend(b, &h);
+    let o = Opt {
+        spends: Some(vec![]),
+        ..Opt::default()
+    };
+    let first = run_over(b, &bp, &h, &s, false, false, false, &[], &o);
+    let received = first
+        .kept
+        .iter()
+        .find(|k| k.mark == scaas_ua::wallet::POOL_MARK_REOPENABLE)
+        .unwrap();
+    for (w, sp, k) in [(wallet(A), &sp, &own), (b, &bp, received)] {
+        let e = [k.entry.clone()];
+        let mut o = alone(&s, std::slice::from_ref(k), s.records().spends);
+        let out = run_over(w, sp, &h, &s, false, false, false, &e, &o);
+        assert_eq!(
+            (out.lines.len(), out.stale.len()),
+            (1, 0),
+            "control: {out:?}"
+        );
+        let at = o.words.iter().position(|(i, _)| *i == k.position).unwrap();
+        o.words[at].1 = s.leaves()[usize::from(k.position == 0)];
+        let out = run_over(w, sp, &h, &s, false, false, false, &e, &o);
+        assert_eq!(out.stale, vec![k.position]);
+        assert!(out.lines.is_empty() && out.kept.is_empty(), "{out:?}");
+    }
+}
+
+/// (3): an entry handed to a handle of another UA, pool or tier, or changed in one byte: `Aead`, though a genuine entry
+/// lies beside it; the genuine entry alone is followed (the control).
+#[test]
+fn recover_entry_of_another_scope_is_aead() {
+    let (h, s, sp, _, k) = own_line();
+    let a = wallet(A);
+    let (c, t) = pool(&h);
+    let (mut ua, mut token) = (sp.ua(), t);
+    (ua[31], token[0]) = (ua[31] ^ 1, token[0] ^ 1);
+    let o = || alone(&s, std::slice::from_ref(&k), s.records().spends);
+    let run = |sp: &ZetherPoolSpend, e: &[String], o: Opt<'_>| {
+        // the transfers and credits are none: only the box is of the handle
+        try_run_over(a, sp, &h, &s, false, false, false, e, &o).map(|x| x.lines.len())
+    };
+    let e = [k.entry.clone()];
+    assert_eq!(run(&sp, &e, o()), Ok(1), "control");
+    let aead = Err(scaas_ua::wallet::Error::Aead);
+    let other_ua = a.zether_pool_spend(ua, c, t).unwrap();
+    let other_pool = a.zether_pool_spend(sp.ua(), c, token).unwrap();
+    assert_eq!(run(&other_ua, &e, o()), aead, "another UA");
+    assert_eq!(run(&other_pool, &e, o()), aead, "another pool");
+    let f = full_of(a, &sp);
+    let on_full = Opt {
+        full: Some(&f),
+        ..o()
+    };
+    assert_eq!(run(&sp, &e, on_full), aead, "another tier");
+    let mut changed: Vec<u8> = k.entry.clone().into_bytes();
+    changed[20] = if changed[20] == b'A' { b'B' } else { b'A' };
+    let two = [k.entry.clone(), String::from_utf8(changed).unwrap()];
+    assert_eq!(
+        run(&sp, &two, o()),
+        aead,
+        "one byte changed, beside a genuine entry"
+    );
+}
+
+/// (3): an entry at or above the leaf count (its checkpoint discarded) is stale, nothing derived from it; a later run
+/// handed the root's inputs follows the line again.
+#[test]
+fn recover_stale_entry_restarts_at_its_root() {
+    let (b, h) = (wallet(B), history("import_lines"));
+    let (full, s, sp) = (set(&h, "full"), set(&h, "importedAbsent"), spend(b, &h));
+    let whole = recover(b, &sp, &h, &full, false, false, false, &[]);
+    let past: Vec<KeptEntry> = whole
+        .kept
+        .iter()
+        .filter(|k| k.position >= s.next)
+        .cloned()
+        .collect();
+    assert!(!past.is_empty());
+    let e: Vec<String> = past.iter().map(|k| k.entry.clone()).collect();
+    let out = run_over(
+        b,
+        &sp,
+        &h,
+        &s,
+        false,
+        false,
+        false,
+        &e,
+        &alone(&s, &[], vec![]),
+    );
+    assert_eq!(
+        out.stale,
+        past.iter().map(|k| k.position).collect::<Vec<_>>()
+    );
+    assert!(out.lines.is_empty() && out.kept.is_empty());
+    let again = recover(b, &sp, &h, &s, false, false, false, &[]);
+    for k in &past {
+        line_at(&again, k.root.unwrap());
     }
 }
