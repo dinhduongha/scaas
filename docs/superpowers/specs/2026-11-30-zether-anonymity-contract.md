@@ -689,8 +689,11 @@ reads `w` from `cWa − x_a·dWa`, a proven ciphertext in state (ZAP-0050), when
 one.** `mtxPoolPayWithTax` ([ZPX-0010](2026-12-22-zether-pool-taxed-payment.md#ZPX-0010)) spends a note through
 the same circuit, keys and public inputs, with `w` the sum of two or three credits (to the seller, the tax account
 and optionally a relayer), its own context type and its own Σ link. For this spec it adds: spend kind 4 in ZAP-0008's
-record (everything else of ZAP-0063's note side unchanged); a credit record of one `R_w` per leg under
-`poolCredits[nf]` (ZAP-0013) and a tax record, both returned by `poolSpends` and `poolCredit` (ZAP-0066), the keyed
+record (everything else of ZAP-0063's note side unchanged); a credit record of one `R_w` per leg in a store entry
+of its own (`poolTaxCredits[nf]`, never under `poolCredits`, whose reader decodes one `R_w`) and a tax record, both
+returned by a new ordered page view `poolTaxedSpends` beside `poolSpends`; `poolSpends`, `poolCredit` and their
+types are unchanged, a kind 4 position answering with an all-zero credit (ZAP-0066;
+[ZPX-0012](2026-12-22-zether-pool-taxed-payment.md#ZPX-0012)); the keyed
 `poolTaxed(nf)` under ZAP-0066's rule for keyed views (a job's public checks, never a wallet's recovery); one row in
 ZAP-0084's table (anyone sends it; not on the allow-lists; `PERMISSIONLESS`; the relayer's pay is `fee`, and a
 hidden credit where the payment carries one). `mtxPoolWithdrawHidden`, its statement, vectors and gas rows do not
