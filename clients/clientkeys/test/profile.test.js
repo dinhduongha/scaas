@@ -325,6 +325,46 @@ test("items: another name, part or rev fails the tag; two seals differ", () => {
   }
 });
 
+test("items: CLI-UPR-0019's pool pages, roots, record labels and page refusals", () => {
+  const k = p.subKeys(b(ITEMS.keys.dek));
+  const heads = new Map();
+  for (const r of ITEMS.pool_pages) {
+    const json = p.poolPageJson(r.tree, r.id, r.rev, r.items, r.tombstones, r.children);
+    assert.equal(json, r.json, r.case);
+    assert.equal(JSON.stringify(p.poolPageParse(json, r.tree, r.id, r.rev)), json, r.case);
+    assert.equal(p.poolPageName(r.tree, r.id, r.rev), r.item, r.case);
+    const sealed = p.sealItem(k.item, b(r.nonce), "profile", r.item, r.rev, new TextEncoder().encode(json));
+    assert.equal(hex(sealed), r.sealed, r.case);
+    assert.equal(p.itemJson(r.rev, sealed), r.file_json, r.case);
+    assert.equal(p.itemFile(k.name, "profile", r.item), r.file_name, r.case);
+    assert.deepEqual(r.head, { rev: r.rev, sha256: p.digest16(new TextEncoder().encode(r.file_json)) }, r.case);
+    heads.set(`${r.tree}:${r.id}:${r.rev}`, r.head);
+  }
+  // an internal page names each child by its identity, revision and hash
+  const root = ITEMS.pool_pages.find((r) => r.case === "zether root, internal");
+  for (const [c, rev, sha256] of root.children) assert.deepEqual(heads.get(`zether:${c}:${rev}`), { rev, sha256 });
+  for (const r of ITEMS.pool_manifests) {
+    assert.equal(p.manifestJson(r.part, r.rev, r.items, r.tombstones, [], r.pool), r.json, r.case);
+    // without its roots, part sdk's manifest is the plain row's form
+    assert.equal(
+      p.manifestJson(r.part, r.rev, r.items, r.tombstones),
+      JSON.stringify({ ...JSON.parse(r.json), pool: undefined }),
+    );
+  }
+  for (const r of ITEMS.pool_records) {
+    assert.equal(p.poolLabel(r.tree), r.part);
+    assert.equal(p.itemFile(k.name, r.part, r.item), r.file_name);
+  }
+  assert.equal(new Set(ITEMS.pool_records.map((r) => r.file_name)).size, 2);
+  for (const r of ITEMS.pool_page_refusals)
+    assert.equal(
+      code(() => p.poolPageParse(r.json, r.tree, r.id, r.rev)),
+      r.error,
+      r.case,
+    );
+  assert.ok(ITEMS.pool_page_refusals.length >= 13);
+});
+
 test("items: manifests (tombstones, a re-created item above its tombstone) and their refusals", () => {
   for (const r of ITEMS.manifests)
     assert.equal(p.manifestJson(r.part, r.rev, r.items, r.tombstones, r.pruned), r.json, r.case);

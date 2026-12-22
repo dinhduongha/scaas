@@ -44,6 +44,10 @@ use std::sync::{Arc, Condvar, Mutex, PoisonError, RwLock, RwLockReadGuard};
 use std::time::Duration;
 use zeroize::Zeroizing;
 
+mod pool;
+pub(crate) use pool::POOL_RESERVE;
+pub use pool::{PoolPage, PoolTree};
+
 /// An item's plaintext, wiped at drop.
 pub type Plain = Zeroizing<Vec<u8>>;
 /// An item's plaintext and the caller's revision of it (its JSON `rev`).
@@ -83,7 +87,8 @@ impl ProfilePart {
 }
 
 /// A part's manifest (pinned format 7): every item's stored rev and every deleted name's last rev; a name in one list at most;
-/// part `pqchat`'s per-session pruned-epoch watermarks (controller 2026-11-28 call 3). No `Debug`: the names are private.
+/// part `pqchat`'s per-session pruned-epoch watermarks (controller 2026-11-28 call 3); part `sdk`'s pool roots (CLI-UPR-0019).
+/// No `Debug`: the names are private.
 #[derive(Default, Clone, PartialEq, Eq)]
 pub struct Manifest {
     pub rev: u64,
@@ -91,6 +96,9 @@ pub struct Manifest {
     pub tombstones: BTreeMap<String, u64>,
     /// session → the epoch at or below which its epoch items are pruned (only rises)
     pub pruned: BTreeMap<String, u64>,
+    /// part `sdk` only: each pool tree's root page ([`PoolTree::name`] → its rev and hash; CLI-UPR-0019), outside the
+    /// entries: no slot of the 65,536
+    pub pool: BTreeMap<String, Head>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -105,6 +113,9 @@ struct ManifestJson {
     /// absent when empty (the manifests written before it are byte-identical)
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pruned: Vec<(String, u64)>,
+    /// part `sdk`'s pool roots (CLI-UPR-0019), absent when there is none (the manifests without roots byte-identical)
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pool: BTreeMap<String, Head>,
 }
 
 /// An epoch item's session and epoch number (pinned name form, controller 2026-11-28 call 3): `e/<session>/<epoch>/<rest>`,
@@ -180,7 +191,8 @@ impl Manifest {
     }
 
     /// The canonical plaintext of part `part`'s manifest; each list sorted by the name's UTF-8 bytes. In a wiped buffer
-    /// reserved at its largest form (every name escaped), so no reallocation leaves a copy of the names (review A-11).
+    /// reserved at its largest form (every name escaped), so no reallocation leaves a copy of the names (review A-11). Within
+    /// the 16 MiB item bound with room for both pool roots (CLI-UPR-0019), else `ProfilePartFull`.
     // ponytail: the list's name copies (`String` clones for serde) are freed unwiped
     pub fn json(&self, part: &str) -> Result<Zeroizing<Vec<u8>>, Error> {
         if self.len() > PART_MAX {
@@ -192,7 +204,7 @@ impl Manifest {
             .flat_map(|m| m.keys())
             .map(|n| 6 * n.len() + 32)
             .sum();
-        let mut out = Zeroizing::new(Vec::with_capacity(128 + part.len() + names));
+        let mut out = Zeroizing::new(Vec::with_capacity(128 + POOL_RESERVE + part.len() + names));
         serde_json::to_writer(
             &mut *out,
             &ManifestJson {
@@ -203,9 +215,13 @@ impl Manifest {
                 items: list(&self.items),
                 tombstones: list(&self.tombstones),
                 pruned: list(&self.pruned),
+                pool: self.pool.clone(),
             },
         )
         .map_err(|_| Error::Argument)?;
+        if out.len() + POOL_RESERVE > MAX_BYTES {
+            return Err(Error::ProfilePartFull);
+        }
         Ok(out)
     }
 
@@ -226,9 +242,18 @@ impl Manifest {
         if !j.pruned.is_empty() && part != ProfilePart::PqChat.name() {
             return Err(Error::VaultFormat);
         }
-        Manifest::from_lists(rev, j.items, j.tombstones)
+        let roots_ok = j
+            .pool
+            .iter()
+            .all(|(t, h)| PoolTree::ALL.iter().any(|p| p.name() == t) && pool::head_ok(h));
+        if !roots_ok || (!j.pool.is_empty() && part != ProfilePart::Sdk.name()) {
+            return Err(Error::VaultFormat);
+        }
+        let mut m = Manifest::from_lists(rev, j.items, j.tombstones)
             .and_then(|m| m.with_pruned(j.pruned))
-            .map_err(|_| Error::VaultFormat)
+            .map_err(|_| Error::VaultFormat)?;
+        m.pool = j.pool;
+        Ok(m)
     }
 }
 
@@ -250,15 +275,20 @@ fn item_json(rev: u64, sealed: &[u8]) -> Result<Vec<u8>, Error> {
 
 /// A sealed item file's rev and `sealed` bytes; `None` when absent; a file of any other form `VaultFormat`.
 fn read_sealed(p: &Path) -> Result<Option<(u64, Vec<u8>)>, Error> {
-    let Some((_, bytes)) = file::read(p)? else {
-        return Ok(None);
-    };
-    if bytes.len() > SEALED_MAX || scaas_ua::json::depth_within(&bytes, 1).is_err() {
+    match file::read(p)? {
+        Some((_, bytes)) => sealed_of(&bytes).map(Some),
+        None => Ok(None),
+    }
+}
+
+/// A sealed item file's rev and `sealed` bytes from its bytes; any other form `VaultFormat`.
+fn sealed_of(bytes: &[u8]) -> Result<(u64, Vec<u8>), Error> {
+    if bytes.len() > SEALED_MAX || scaas_ua::json::depth_within(bytes, 1).is_err() {
         return Err(Error::VaultFormat);
     }
-    let j: ItemJson = serde_json::from_slice(&bytes).map_err(|_| Error::VaultFormat)?;
+    let j: ItemJson = serde_json::from_slice(bytes).map_err(|_| Error::VaultFormat)?;
     let sealed = B64.decode(j.sealed).map_err(|_| Error::VaultFormat)?;
-    Ok(Some((j.rev, sealed)))
+    Ok((j.rev, sealed))
 }
 
 /// The SDK FileStore's `put_if` on one file: replaced only at the expected rev (`None`: absent), else `StoreConflict`.
@@ -382,6 +412,9 @@ pub struct Core {
     hook: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     #[cfg(feature = "test-hooks")]
     calls: AtomicU64,
+    /// a pool page's byte bound (16 MiB), lowered by a test (`set_pool_page_bytes`)
+    #[cfg(feature = "test-hooks")]
+    page_bytes: AtomicU64,
 }
 
 impl Core {
@@ -418,6 +451,8 @@ impl Core {
             hook: Mutex::new(None),
             #[cfg(feature = "test-hooks")]
             calls: AtomicU64::new(0),
+            #[cfg(feature = "test-hooks")]
+            page_bytes: AtomicU64::new(MAX_BYTES as u64),
         };
         core.check_anchor()?;
         core.finish_deletes()?;
@@ -529,7 +564,7 @@ impl Core {
             let g = self.cur();
             let keys = g.keys.as_ref().ok_or(Error::ProfilePassphraseRequired)?;
             let m = self.read_manifest(&g, keys, part)?.0;
-            match self.item(&g, keys, part, name, &m)? {
+            match self.item(&g, keys, part.name(), name, &m)? {
                 None => return Ok(None),
                 // a rolled-back item reads (spec §7.2: shown, not fatal; the event is reported)
                 Some((rev, pt, rolled)) if rolled || m.items.get(name) == Some(&rev) => {
@@ -544,7 +579,7 @@ impl Core {
         let g = self.cur();
         let keys = g.keys.as_ref().ok_or(Error::ProfileFormat)?;
         let m = self.read_manifest(&g, keys, part)?.0;
-        let Some((rev, pt, rolled)) = self.item(&g, keys, part, name, &m)? else {
+        let Some((rev, pt, rolled)) = self.item(&g, keys, part.name(), name, &m)? else {
             return Ok(None);
         };
         if !rolled && m.items.get(name) != Some(&rev) {
@@ -639,7 +674,7 @@ impl Core {
         let g = self.cur();
         let keys = g.keys.as_ref().ok_or(Error::ProfilePassphraseRequired)?;
         let (m, _) = self.read_manifest(&g, keys, part)?;
-        match self.item(&g, keys, part, name, &m)? {
+        match self.item(&g, keys, part.name(), name, &m)? {
             Some((.., true)) => Err(Error::ProfileRollback),
             cur if cur.as_ref().map_or(0, |(rev, _, _)| *rev) != expected => {
                 Err(Error::StoreConflict)
@@ -740,7 +775,7 @@ impl Core {
         rev_for: impl FnOnce(&Manifest, Option<(u64, &Plain)>) -> Result<u64, Error>,
     ) -> Result<(), Error> {
         let (m, _) = self.read_manifest(g, keys, part)?;
-        let cur = self.item(g, keys, part, name, &m)?;
+        let cur = self.item(g, keys, part.name(), name, &m)?;
         // spec §7.2: writes to a rolled-back item are refused until it is accepted
         if cur.as_ref().is_some_and(|(_, _, rolled)| *rolled) {
             return Err(Error::ProfileRollback);
@@ -826,7 +861,7 @@ impl Core {
             return Ok(());
         };
         let m = self.read_manifest(&g, keys, part)?.0;
-        let Some((rev, _, true)) = self.item(&g, keys, part, name, &m)? else {
+        let Some((rev, _, true)) = self.item(&g, keys, part.name(), name, &m)? else {
             return Ok(());
         };
         self.update_manifest(&g, keys, part, |m| {
@@ -940,7 +975,7 @@ impl Core {
                     };
                     for name in m.items.keys() {
                         let (rev, pt, rolled) = self
-                            .item(&g, old, part, name, &m)?
+                            .item(&g, old, part.name(), name, &m)?
                             .ok_or(Error::ProfileDamaged)?;
                         // a rolled-back item is never sealed into the new generation as if accepted
                         if rolled {
@@ -948,6 +983,9 @@ impl Core {
                         }
                         put(part.name(), name, rev, &pt)?;
                         n.items.insert(name.clone(), rev);
+                    }
+                    if part == ProfilePart::Sdk {
+                        self.reseal_pools(&g, old, &m, keys, &new.gdir, &mut n, &put)?;
                     }
                     parts.push((part, n));
                 }
@@ -991,7 +1029,7 @@ impl Core {
         &self,
         g: &Gen,
         keys: &ProfileKeys,
-        part: ProfilePart,
+        part: &str,
         name: &str,
         m: &Manifest,
     ) -> Result<Option<(u64, Plain, bool)>, Error> {
@@ -999,7 +1037,7 @@ impl Core {
         if m.pruned_name(name) {
             return Err(Error::Argument);
         }
-        let Some((rev, sealed)) = read_sealed(&g.file(keys, part.name(), name)?)? else {
+        let Some((rev, sealed)) = read_sealed(&g.file(keys, part, name)?)? else {
             return match m.items.contains_key(name) {
                 true => {
                     self.event(ProfileEvent::ProfileDamaged);
@@ -1010,9 +1048,7 @@ impl Core {
         };
         let below = m.items.get(name).is_some_and(|l| rev < *l);
         let rolled = below || m.tombstones.get(name).is_some_and(|t| rev <= *t);
-        let pt = keys
-            .open_item(part.name(), name, rev, &sealed)
-            .map_err(ua)?;
+        let pt = keys.open_item(part, name, rev, &sealed).map_err(ua)?;
         if rolled {
             self.event(ProfileEvent::ProfileRollback);
         }
@@ -1042,7 +1078,7 @@ impl Core {
                 }
             }
         }
-        Ok(())
+        self.finish_pool_deletes(&g, keys)
     }
 
     /// Part `part`'s manifest and its stored rev (`None`: no manifest yet, an empty one).
@@ -1280,6 +1316,12 @@ impl Core {
     /// `f` runs once, between the next manifest write's read and its `put_if` (another writer landing in between).
     pub fn before_manifest_write(&self, f: Box<dyn FnOnce() + Send>) {
         *self.hook.lock().unwrap_or_else(PoisonError::into_inner) = Some(f);
+    }
+
+    /// A pool page's byte bound (16 MiB) lowered to `n` for this core (CLI-UPR-0019's splits at a test's size).
+    pub fn set_pool_page_bytes(&self, n: usize) {
+        self.page_bytes
+            .store(u64::try_from(n).unwrap_or(u64::MAX), SeqCst);
     }
 
     /// The store calls so far (each check of [`Core::live`]): a test's proof that a refused call did no store work.
