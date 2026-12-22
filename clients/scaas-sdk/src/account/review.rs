@@ -752,6 +752,10 @@ pub(super) fn kept_key(sdk: &Sdk, chain: &str, ua: &[u8; 32]) -> Result<String, 
 async fn review(sdk: &Arc<Sdk>, req: Register) -> Result<Arc<UnsignedRegistration>, SdkError> {
     let asked = req.attrs.payment_kem.families()?;
     let (chain_profile, _, pool) = evm(sdk, &req.chain)?;
+    // a kind this chain disables is refused by its name, before anything else the chain profile lacks
+    if let KeyRef::Ua { kind, .. } = &req.key {
+        crate::op::ua_kind_enabled(&chain_profile, *kind)?;
+    }
     let registry = super::register::registry_of(sdk, &req.chain)?;
     crate::op::quote::payer_address(sdk, &req.payer)?;
     let (mut families, mut left_out) = (vec![], vec![]);
