@@ -13,6 +13,7 @@
 //! none is `VerdictRefused`), `Op::drop_unsent` ends it. Before each send an attached verdict past its `validUntil` or of
 //! another epoch than the token's is asked again and attached, with no new holder signature; a self-relay's transaction is
 //! signed at each attach over the new calldata, its payer nonce taken fresh. A row waiting for its verdict keeps its path.
+use super::pool_door;
 use super::prepared::{envelope, Prepared};
 use super::quote::{
     check_caps, check_gateways, door_a, fee_of, figure, kept_gateways, payer_address, payer_nonce,
@@ -410,7 +411,10 @@ impl Op {
                 check_quote(&sdk, Some(&prepared), &quote).await?;
                 fresh(&sdk, &prepared).await?;
                 let (chain_profile, chain_id, pool) = evm(&sdk, &prepared.chain())?;
-                if quote.path == SubmitPath::Gateway {
+                // a pool entry's gateways are the ones that take it (ZAP-0059, ZAP-0077), its one gateway kept on the row
+                let door = pool_door::admit(&sdk, &prepared, &quote.path).await?;
+                let pool_entry = pool_door::pool_entry(prepared.t.kind, &prepared.entry());
+                if quote.path == SubmitPath::Gateway && pool_entry.is_none() {
                     check_gateways(&sdk, &prepared.chain()).await?;
                 }
                 // the first block the operation may land in: the final block now, before it is signed (P2-5)
@@ -580,6 +584,7 @@ impl Op {
                         .transpose()?
                         .is_some_and(|m| m.bit(0)),
                     verdict: pending,
+                    door,
                 };
                 // the write ahead: nothing signed has left the SDK yet (ruling A)
                 state::put(&sdk, &row).await?;
@@ -705,7 +710,11 @@ impl Op {
                         }
                     }
                     (SubmitPath::SelfRelay { payer }, _) => {
-                        if row.relayer_bound {
+                        // a pool entry has no self-relay here: a withdraw's asks its own confirmation (zether-pool L4
+                        // Task 28), the other classes have none
+                        if row.relayer_bound
+                            || pool_door::pool_entry(&row.kind, &row.entry).is_some()
+                        {
                             return Err(SdkError::Argument);
                         }
                         let named = confirm
@@ -1189,6 +1198,10 @@ async fn send_once(sdk: &Sdk, row: &Row) -> Result<(InFlight, Option<String>), S
         };
         return Ok((sent, None));
     }
+    if let Some(e) = pool_door::pool_entry(&row.kind, &row.entry) {
+        let outcome = pool_door::post(sdk, row, e, chain_id).await?;
+        return Ok((posted(&outcome), None));
+    }
     let node = kept_gateways(sdk, &row.chain).await?;
     let outcome = if row.entry == "mtxExecuteTransfer" {
         // the transfer on ids: `POST /v1/ua-metatx` (owner 2026-11-18, ruling 6)
@@ -1206,7 +1219,12 @@ async fn send_once(sdk: &Sdk, row: &Row) -> Result<(InFlight, Option<String>), S
     } else {
         node.submit_op(chain_id, &row.op_json, Fanout::All).await?
     };
-    let detail = match outcome {
+    Ok((posted(&outcome), None))
+}
+
+/// The row's detail after a post to its gateways.
+fn posted(outcome: &SubmitOutcome) -> InFlight {
+    match outcome {
         SubmitOutcome::Queued { .. } => InFlight::Queued,
         // review T26 B-6 (CLI-RPC-0009): an unreachable gateway may not have it; every gateway refusing has given it up
         SubmitOutcome::NotQueued { outcomes }
@@ -1217,6 +1235,5 @@ async fn send_once(sdk: &Sdk, row: &Row) -> Result<(InFlight, Option<String>), S
             InFlight::Signed
         }
         SubmitOutcome::NotQueued { .. } => InFlight::GivenUpByEveryNode,
-    };
-    Ok((detail, None))
+    }
 }

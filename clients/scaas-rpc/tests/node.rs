@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Plan T10 / T11: the scaas-node client against fake gateways on 127.0.0.1:0 (CLI-RPC-0010, F8). The node's own conformance test
 //! is `scaas-node/tests/rpc_client.rs`.
-use scaas_rpc::node::{NodeClient, NodeOutcome, UaMetaTxReq, BODY_MAX, OP_BODY_MAX};
-use scaas_rpc::{Class, Endpoint, EndpointAuth, NodeList, Policy, RpcError, Secret};
+use scaas_rpc::node::{
+    zether_pool_token, IntentStatus, NodeClient, NodeOutcome, UaMetaTxReq, ANSWER_MAX, BODY_MAX,
+    OP_BODY_MAX,
+};
+use scaas_rpc::{Class, Endpoint, EndpointAuth, FailureKind, NodeList, Policy, RpcError, Secret};
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 
@@ -1050,4 +1053,235 @@ async fn a_verifier_uint256_is_read_to_its_width() {
             "{route}: {e:?}"
         );
     }
+}
+
+// ---------------------------------------------------------------- the Zether pool's door (zether-pool L4 Task 18)
+
+const POOL: [u8; 20] = [0xaa; 20];
+
+fn pool_object() -> Value {
+    json!({"token": format!("0x{}", "aa".repeat(20)), "design": "zether",
+        "relayer": format!("0x{}{}", "00".repeat(12), "11".repeat(20)),
+        "fee_min": {"withdraw": "2", "withdraw_hidden": "5", "deposit_hidden": "0"},
+        "fee0_entries": ["mtxPoolRagequit"]})
+}
+
+fn announced(objects: Value) -> Value {
+    json!({"chain": 22779, "pool_tokens": objects})
+}
+
+/// ZAP-0089: every field of the token's object read by name, the relayer a native id, each minimum its own.
+#[test]
+fn pool_announce_read_by_name() {
+    let mut relayer = [0u8; 32];
+    relayer[12..].fill(0x11);
+    let other = json!({"token": format!("0x{}", "bb".repeat(20)), "design": "zether"});
+    let pqz = json!({"token": format!("0x{}", "aa".repeat(20)), "design": "pqz", "relayers": []});
+    let t = zether_pool_token(&announced(json!([other, pqz, pool_object()])), &POOL)
+        .unwrap()
+        .unwrap();
+    assert_eq!(t.relayer, relayer);
+    assert_eq!(
+        (
+            t.fee_min.withdraw,
+            t.fee_min.withdraw_hidden,
+            t.fee_min.deposit_hidden
+        ),
+        (Some(2), Some(5), Some(0))
+    );
+    assert_eq!(t.fee0_entries, ["mtxPoolRagequit"]);
+    // an entry that is no fee token: its key absent, the others announced
+    let mut one = pool_object();
+    one["fee_min"].as_object_mut().unwrap().remove("withdraw");
+    let t = zether_pool_token(&announced(json!([one])), &POOL)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (t.fee_min.withdraw, t.fee_min.withdraw_hidden),
+        (None, Some(5))
+    );
+    // a fee recipient that is unset: 32 zero bytes
+    let mut unset = pool_object();
+    unset["relayer"] = json!(format!("0x{}", "00".repeat(32)));
+    let t = zether_pool_token(&announced(json!([unset])), &POOL)
+        .unwrap()
+        .unwrap();
+    assert_eq!(t.relayer, [0; 32]);
+    // a gateway that serves no pool token, or not this one
+    assert_eq!(zether_pool_token(&json!({"chain": 1}), &POOL), Ok(None));
+    assert_eq!(
+        zether_pool_token(&announced(json!([pool_object()])), &[1; 20]),
+        Ok(None)
+    );
+}
+
+/// A missing required field, an unknown one and a value out of form are each refused; the object as it was is the control.
+#[test]
+fn pool_announce_refuses_a_malformed_object() {
+    let read = |o: Value| zether_pool_token(&announced(json!([o])), &POOL);
+    assert!(read(pool_object()).unwrap().is_some(), "control");
+    let edit = |f: &dyn Fn(&mut Value)| {
+        let mut o = pool_object();
+        f(&mut o);
+        read(o)
+    };
+    for k in ["design", "relayer", "fee_min", "fee0_entries"] {
+        let r = edit(&|o| {
+            o.as_object_mut().unwrap().remove(k);
+        });
+        assert_eq!(r, Err(FailureKind::AnswerMalformed), "without {k}");
+    }
+    type Edit<'a> = (&'a str, &'a dyn Fn(&mut Value));
+    let bad: [Edit; 9] = [
+        ("an unknown field", &|o| o["lane"] = json!("0x01")),
+        ("an unknown minimum", &|o| o["fee_min"]["fee"] = json!("1")),
+        ("a minimum as a number", &|o| {
+            o["fee_min"]["withdraw"] = json!(2)
+        }),
+        ("a signed minimum", &|o| {
+            o["fee_min"]["withdraw"] = json!("+2")
+        }),
+        ("an empty minimum", &|o| {
+            o["fee_min"]["withdraw"] = json!("")
+        }),
+        ("a minimum above 64 bits", &|o| {
+            o["fee_min"]["withdraw"] = json!("18446744073709551616")
+        }),
+        ("an address in place of the native id", &|o| {
+            o["relayer"] = json!(format!("0x{}", "11".repeat(20)))
+        }),
+        ("an id that is no native one", &|o| {
+            o["relayer"] = json!(format!("0x{}", "11".repeat(32)))
+        }),
+        ("an entry that is no string", &|o| {
+            o["fee0_entries"] = json!([1])
+        }),
+    ];
+    for (what, f) in bad {
+        assert_eq!(edit(f), Err(FailureKind::AnswerMalformed), "{what}");
+    }
+    assert_eq!(
+        zether_pool_token(&announced(json!([pool_object(), pool_object()])), &POOL),
+        Err(FailureKind::AnswerMalformed),
+        "the token twice"
+    );
+    assert_eq!(
+        zether_pool_token(&announced(json!({})), &POOL),
+        Err(FailureKind::AnswerMalformed),
+        "no list"
+    );
+}
+
+/// An announce above the answer cap is refused before it is parsed.
+#[tokio::test]
+async fn pool_announce_over_the_cap_refused() {
+    let sized = |n: usize| -> Answer {
+        Arc::new(move |_, _| {
+            let mut o = pool_object();
+            o["fee0_entries"] = json!(["x".repeat(n)]);
+            (200, json!({"chains": [announced(json!([o]))]}))
+        })
+    };
+    let (small, _) = gateway(sized(16)).await;
+    let (large, _) = gateway(sized(ANSWER_MAX)).await;
+    let c = client(&[(&small, None), (&large, None)]);
+    assert!(c.gateway_at(0).await.is_ok(), "control");
+    match c.gateway_at(1).await.unwrap_err() {
+        RpcError::EndpointAllFailed { last: Some(f), .. } => {
+            assert_eq!(f.kind, FailureKind::AnswerTooLarge)
+        }
+        e => panic!("{e:?}"),
+    }
+}
+
+/// ZAP-0090: the body carries the id beside the op, to the gateways named and to no other.
+#[tokio::test]
+async fn pool_op_posted_with_its_id_to_the_named_gateways() {
+    let (a, sa) = gateway(queued()).await;
+    let (b, sb) = gateway(queued()).await;
+    let c = client(&[(&a, None), (&b, None)]);
+    let id = format!("0x{}", "cd".repeat(32));
+    let out = c.submit_pool_op(22779, &op(), &id, &[1]).await.unwrap();
+    assert!(matches!(out, SubmitOutcome::Queued { by, .. } if by == [1]));
+    assert!(sa.lock().unwrap().is_empty(), "the other gateway");
+    let s = sb.lock().unwrap()[0].clone();
+    assert_eq!(
+        (s.path.as_str(), String::from_utf8(s.body).unwrap()),
+        (
+            "/v1/op",
+            format!(
+                r#"{{"chain":22779,"intent_id":"{id}","op":{}}}"#,
+                serde_json::to_string(&op()).unwrap()
+            )
+        )
+    );
+    // both: the same bytes
+    c.submit_pool_op(22779, &op(), &id, &[0, 1]).await.unwrap();
+    assert_eq!(sa.lock().unwrap()[0].body, sb.lock().unwrap()[1].body);
+    // no gateway, one not in the list, an id out of form: refused, nothing sent
+    for (to, id) in [
+        (&[][..], id.as_str()),
+        (&[2][..], &id),
+        (&[0][..], "i1"),
+        (&[0][..], "0x\",\"op\":{}"),
+    ] {
+        let e = c.submit_pool_op(22779, &op(), id, to).await.unwrap_err();
+        assert_eq!(e.code(), "Argument", "{to:?} {id}");
+    }
+    assert_eq!(
+        (sa.lock().unwrap().len(), sb.lock().unwrap().len()),
+        (1, 2),
+        "nothing more sent"
+    );
+}
+
+/// ZAP-0091: the job's state and its reason, by the id asked; an unknown id is none; an answer of another id or of no state is
+/// malformed.
+#[tokio::test]
+async fn intent_status_read_with_its_reason() {
+    let id = format!("0x{}", "cd".repeat(32));
+    let other = format!("0x{}", "ce".repeat(32));
+    let answers = [
+        (
+            200,
+            json!({"intent_id": id, "state": "queued", "reason": "POOL_ROOT_STALE", "updated_at": 1}),
+        ),
+        (200, json!({"intent_id": id, "state": "mined"})),
+        (404, json!({"code": "NOT_FOUND"})),
+        (200, json!({"intent_id": other, "state": "dead"})),
+        (200, json!({"intent_id": id})),
+        (503, json!({"error": "BUSY"})),
+    ];
+    let mut urls = vec![];
+    for (s, v) in answers {
+        let want = format!("/v1/intents/{id}");
+        let (u, _) = gateway(Arc::new(move |p, _| {
+            assert_eq!(p, want);
+            (s, v.clone())
+        }))
+        .await;
+        urls.push(u);
+    }
+    let refs: Vec<_> = urls.iter().map(|u| (u.as_str(), None)).collect();
+    let c = client(&refs);
+    let got = |s: &str, r: Option<&str>| {
+        Some(IntentStatus {
+            state: s.into(),
+            reason: r.map(String::from),
+        })
+    };
+    assert_eq!(
+        c.intent_at(0, &id).await.unwrap(),
+        got("queued", Some("POOL_ROOT_STALE"))
+    );
+    assert_eq!(c.intent_at(1, &id).await.unwrap(), got("mined", None));
+    assert_eq!(c.intent_at(2, &id).await.unwrap(), None, "unknown");
+    for i in [3, 4, 5] {
+        let e = c.intent_at(i, &id).await.unwrap_err();
+        assert_eq!(e.code(), "EndpointAllFailed", "{i}");
+    }
+    assert_eq!(
+        c.intent_at(0, "../gateway").await.unwrap_err().code(),
+        "Argument"
+    );
 }

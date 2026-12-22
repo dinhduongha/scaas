@@ -277,7 +277,7 @@ fn withdraw_hidden_in(on: bool, populated: bool) -> Value {
 }
 
 /// A `typed.json` row's command and input, by the row's name (`None`: a row of an unknown shape).
-fn typed_input(name: &str) -> Option<(&'static str, Value)> {
+pub(crate) fn typed_input(name: &str) -> Option<(&'static str, Value)> {
     Some(match name {
         "depositHidden/delivery" => ("poolTypedDepositHidden", deposit_hidden_in(true)),
         "depositHidden/self" => ("poolTypedDepositHidden", deposit_hidden_in(false)),

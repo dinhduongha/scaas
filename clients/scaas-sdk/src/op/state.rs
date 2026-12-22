@@ -99,6 +99,10 @@ pub(crate) struct Row {
     /// row's bytes carry, once [`super::submit`]'s attach ran. A row holding it without `attached` is never sent
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verdict: Option<Value>,
+    /// the one gateway a relayer-bound pool entry is posted to (ZAP-0059), its [`scaas_rpc::Endpoint::source_id`]: a digest
+    /// that shows no URL. `None` on every other row
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub door: Option<String>,
 }
 
 impl Row {

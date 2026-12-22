@@ -9,6 +9,7 @@ pub(crate) mod external;
 mod follow;
 pub(crate) mod gas;
 mod handoff;
+pub(crate) mod pool_door;
 mod prepared;
 pub(crate) mod quote;
 pub(crate) mod state;

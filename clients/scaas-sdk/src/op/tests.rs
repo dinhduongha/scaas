@@ -4562,3 +4562,8 @@ async fn w4_resend_after_follow() {
     let b = bodies(&t, 2).await;
     assert_eq!(b[1], b[0], "the same bytes");
 }
+
+/// Zether anonymity L4 Task 18: the wallet's door, with this file's fixtures.
+#[cfg(all(feature = "zether-anon", feature = "account"))]
+#[path = "pool_door_tests.rs"]
+mod pool_door_tests;

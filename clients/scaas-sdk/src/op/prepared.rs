@@ -99,6 +99,9 @@ pub(crate) struct Typed {
     pub verdict: Option<Value>,
     /// a decrypting operation's review-quote inputs, read before the decryption (core-l0 G-1); `None` on every other
     pub quote: Option<super::quote::QuoteInputs>,
+    /// a pool entry's one gateway, chosen before the proof or the signature bound its relayer ([`super::pool_door`]); `None`
+    /// on every other operation
+    pub door: Option<super::pool_door::Door>,
 }
 
 impl Typed {
@@ -540,9 +543,17 @@ pub(crate) struct Reads {
     nonce: Option<U256>,
     now: u64,
     quote: Option<super::quote::QuoteInputs>,
+    door: Option<super::pool_door::Door>,
 }
 
 impl Reads {
+    /// With the gateway a relayer-bound pool entry is built for ([`super::pool_door::relayers`]).
+    #[cfg_attr(not(test), allow(dead_code))] // the pool's prepares take it (zether-pool L4 Tasks 21 to 23)
+    pub(crate) fn with_door(mut self, door: super::pool_door::Door) -> Self {
+        self.door = Some(door);
+        self
+    }
+
     /// The lane's next nonce read (`None`: no lane was asked).
     pub(crate) fn nonce(&self) -> Option<U256> {
         self.nonce
@@ -634,6 +645,7 @@ impl Op {
             nonce,
             now,
             quote: None,
+            door: None,
         })
     }
 
@@ -670,7 +682,7 @@ impl Op {
             lane = Some((from, batch, nonce));
         }
         let now = r.now;
-        let quote = r.quote;
+        let (quote, door) = (r.quote, r.door);
         // the struct's primary type: the row's name, but for `UAPqzRollOver`, signed as the PQZ domain's `UARollOver` (scaas-ua
         // `scaas_typed_data`: the domain named picks the row)
         let primary = if d.name == "UAPqzRollOver" {
@@ -860,6 +872,7 @@ impl Op {
                 fact,
                 verdict,
                 quote,
+                door,
             },
         });
         let mut table = sdk.prepared.lock().unwrap_or_else(PoisonError::into_inner);

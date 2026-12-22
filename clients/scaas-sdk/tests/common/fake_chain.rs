@@ -132,6 +132,10 @@ pub struct Chain {
     /// a test's own answer to a JSON-RPC request, asked first: `Some` answers it (`{"result": …}` or `{"error": …}`), `None`
     /// leaves it to the fake (public wraps plan A8: answers that depend on a call's gas, sender and block)
     pub on_rpc: Option<RpcHook>,
+    /// `GET /v1/intents/{id}`'s answer (status, body) (zether-pool L4 T18); `None`: 404
+    pub intent: Option<(u16, Value)>,
+    /// every path of `GET /v1/intents/{id}`, as received
+    pub intent_gets: Vec<String>,
 }
 
 /// [`Chain::on_rpc`]: the chain and the whole request.
@@ -193,6 +197,8 @@ impl Default for Chain {
             gateway_gets: 0,
             tx_count: 0,
             on_rpc: None,
+            intent: None,
+            intent_gets: vec![],
         }
     }
 }
@@ -719,6 +725,11 @@ pub async fn serve(c: Fake) -> String {
                         if path.ends_with("/v1/gateway") {
                             c.gateway_gets += 1;
                             (200, c.gw_info.clone())
+                        } else if path.contains("/v1/intents/") {
+                            c.intent_gets.push(path.clone());
+                            c.intent
+                                .clone()
+                                .unwrap_or((404, json!({"code": "NOT_FOUND"})))
                         } else if path.ends_with("/v1/pqz-verdict") {
                             c.verdict_bodies
                                 .push(String::from_utf8_lossy(&body).to_string());

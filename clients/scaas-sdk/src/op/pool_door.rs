@@ -1,0 +1,278 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The wallet's door of a Zether pool entry (Zether anonymity L4 Task 18; ZAP-0059, ZAP-0077, ZAP-0089 to ZAP-0091): which
+//! gateways take it, what each is paid, the id it is posted under and what a gateway reports of it. The announce is read of
+//! the gateways that announce the chain profile's own chain, bounded; nothing authenticates it further, so nothing here
+//! rests on it but where a post goes: the relayer and the fee it names are bound by the proof or the signature after the
+//! user confirmed them, and a wrong one costs a refused job.
+//!
+//! A relayer-bound entry (either withdraw, a hidden deposit) goes to the one gateway it was built for, on every send of its
+//! row, never to another, at a zero fee too. A fee-0 entry (a public deposit, a ragequit, an ASP root) goes to every gateway
+//! that lists it for the token; none: `SubmitPathNone`. Zether ≠ PQZ: the other design's entries are not read here. UNAUDITED.
+use super::prepared::Prepared;
+use super::state::Row;
+use super::{unhex, SubmitPath};
+use crate::wallet::families::announces;
+use crate::{Sdk, SdkError};
+use scaas_rpc::node::{
+    zether_pool_token, IntentStatus, NodeClient, SubmitOutcome, ZetherPoolToken,
+};
+use serde_json::Value;
+
+/// A pool entry door A takes, by what its post is bound to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PoolEntry {
+    /// either withdraw: `w.relayer` is bound by the proof
+    Withdraw,
+    /// the hidden deposit: `t.beneficiaryUA` is bound by the depositor's signature
+    DepositHidden,
+    /// a signed entry that pays no relayer
+    Fee0,
+}
+
+/// The pool entry of a row or a prepared operation by its domain kind and contract function; `None`: any other operation.
+pub(crate) fn pool_entry(kind: &str, entry: &str) -> Option<PoolEntry> {
+    match (kind, entry) {
+        ("zether", "mtxPoolWithdraw" | "mtxPoolWithdrawHidden") => Some(PoolEntry::Withdraw),
+        ("zether", "mtxPoolDepositHidden") => Some(PoolEntry::DepositHidden),
+        ("zether", "mtxPoolDepositPublic" | "mtxPoolRagequit" | "mtxPoolSetAspRoot") => {
+            Some(PoolEntry::Fee0)
+        }
+        _ => None,
+    }
+}
+
+/// A priced entry, before it is built for a relayer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(not(test), allow(dead_code))] // the pool's prepares name it (zether-pool L4 Tasks 21 to 23)
+pub(crate) enum Priced {
+    Withdraw,
+    WithdrawHidden,
+    /// with the token's `confidentialFee()` as the chain gave it: the inner fee is the token's, never a gateway's
+    DepositHidden {
+        confidential_fee: u64,
+    },
+}
+
+/// One gateway a relayer-bound entry may be built for: its index in the chain profile's list, its source id, the payee the
+/// proof or the signature binds, the fee that payee is paid there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Door {
+    pub gateway: u32,
+    pub source: String,
+    pub relayer: [u8; 32],
+    pub fee: u64,
+}
+
+/// The fee `e` pays at a gateway that announces `t`; `None`: this gateway is no path for it. A withdraw pays its own entry's
+/// minimum, and with no fee recipient there only a zero one is taken (ZAP-0089). A hidden deposit pays the token's
+/// `confidentialFee`, or nothing to a zero beneficiary (CTR-ZTH-0005), and that fee meets the minimum.
+fn fee_at(e: Priced, t: &ZetherPoolToken) -> Option<u64> {
+    let unset = t.relayer == [0; 32];
+    match e {
+        Priced::Withdraw => t.fee_min.withdraw.filter(|m| !unset || *m == 0),
+        Priced::WithdrawHidden => t.fee_min.withdraw_hidden.filter(|m| !unset || *m == 0),
+        Priced::DepositHidden { confidential_fee } => {
+            let fee = if unset { 0 } else { confidential_fee };
+            t.fee_min.deposit_hidden.filter(|m| *m <= fee).map(|_| fee)
+        }
+    }
+}
+
+/// What each gateway of `chain` announces of the pool token `token`; one whose object is malformed, or that
+/// lists no such token, is passed over.
+async fn listed(
+    sdk: &Sdk,
+    chain: &str,
+    token: &[u8; 20],
+) -> Result<Vec<(u32, ZetherPoolToken)>, SdkError> {
+    Ok(announces(sdk, chain, None)
+        .await?
+        .into_iter()
+        .filter_map(|(i, c)| Some((i, zether_pool_token(&c, token).ok()??)))
+        .collect())
+}
+
+/// The gateways `e` on `token` may be built for, in the list's order, each with its relayer and its fee; read before anything
+/// is proved or signed. `SubmitPathNone`: none.
+#[cfg_attr(not(test), allow(dead_code))] // the pool's prepares choose by it (zether-pool L4 Tasks 21 to 23, 28)
+pub(crate) async fn relayers(
+    sdk: &Sdk,
+    chain: &str,
+    token: &[u8; 20],
+    e: Priced,
+) -> Result<Vec<Door>, SdkError> {
+    let list = sdk.chain(chain)?.gateways.clone();
+    let list = list.ok_or(SdkError::SubmitPathNone)?;
+    let out: Vec<Door> = listed(sdk, chain, token)
+        .await?
+        .into_iter()
+        .filter_map(|(gateway, t)| {
+            Some(Door {
+                gateway,
+                source: list.endpoints().get(gateway as usize)?.source_id(),
+                relayer: t.relayer,
+                fee: fee_at(e, &t)?,
+            })
+        })
+        .collect();
+    if out.is_empty() {
+        return Err(SdkError::SubmitPathNone);
+    }
+    Ok(out)
+}
+
+/// The gateways that list the fee-0 entry `entry` for `token` (ZAP-0077). `SubmitPathNone`: none.
+async fn fee0_gateways(
+    sdk: &Sdk,
+    chain: &str,
+    token: &[u8; 20],
+    entry: &str,
+) -> Result<Vec<u32>, SdkError> {
+    let out: Vec<u32> = listed(sdk, chain, token)
+        .await?
+        .into_iter()
+        .filter(|(_, t)| t.fee0_entries.iter().any(|x| x == entry))
+        .map(|(i, _)| i)
+        .collect();
+    if out.is_empty() {
+        return Err(SdkError::SubmitPathNone);
+    }
+    Ok(out)
+}
+
+/// The payee the signed (or proved) message `m` binds.
+fn bound_relayer(e: PoolEntry, m: &Value) -> Option<[u8; 32]> {
+    let at = match e {
+        PoolEntry::Withdraw => "/w/relayer",
+        PoolEntry::DepositHidden => "/statement/transfer/beneficiaryUA",
+        PoolEntry::Fee0 => return None,
+    };
+    unhex(m.pointer(at)?.as_str()?).ok()?.try_into().ok()
+}
+
+/// `submit`'s check of a pool entry's path, before anything is signed or written: the source id its row keeps (a
+/// relayer-bound entry), or `None` (a fee-0 entry some gateway lists, any other operation). `SubmitPathNone`: no gateway
+/// takes it, or a self-relay of an entry that has none; `ConfirmationMissing`: a withdraw self-relayed without the
+/// confirmation that names the link (ZAP-0059); `Argument`: an entry built for no gateway, or for another payee.
+pub(crate) async fn admit(
+    sdk: &Sdk,
+    p: &Prepared,
+    path: &SubmitPath,
+) -> Result<Option<String>, SdkError> {
+    let Some(e) = pool_entry(p.t.kind, &p.entry()) else {
+        return Ok(None);
+    };
+    if *path != SubmitPath::Gateway {
+        // the confirmation is an input of the withdraw's own call (zether-pool L4 Task 22)
+        return Err(match e {
+            PoolEntry::Withdraw => SdkError::ConfirmationMissing,
+            _ => SdkError::SubmitPathNone,
+        });
+    }
+    if e == PoolEntry::Fee0 {
+        fee0_gateways(sdk, &p.chain(), &p.t.entry_contract(), &p.entry()).await?;
+        return Ok(None);
+    }
+    let door = p.t.door.as_ref().ok_or(SdkError::Argument)?;
+    if bound_relayer(e, &p.t.message) != Some(door.relayer) {
+        return Err(SdkError::Argument);
+    }
+    gateway_of(sdk, &p.chain(), &door.source).await?;
+    Ok(Some(door.source.clone()))
+}
+
+/// The index in `chain`'s list of the gateway `source`, which announces the chain profile's chain now. `SubmitPathNone`: it
+/// left the list.
+async fn gateway_of(sdk: &Sdk, chain: &str, source: &str) -> Result<u32, SdkError> {
+    let list = sdk.chain(chain)?.gateways.clone();
+    let i = list
+        .as_ref()
+        .and_then(|l| l.endpoints().iter().position(|e| e.source_id() == source))
+        .and_then(|i| u32::try_from(i).ok())
+        .ok_or(SdkError::SubmitPathNone)?;
+    announces(sdk, chain, Some(i)).await?;
+    Ok(i)
+}
+
+/// The gateways `row` goes to now, by their index in the chain profile's list.
+async fn gateways_of(sdk: &Sdk, row: &Row, e: PoolEntry) -> Result<Vec<u32>, SdkError> {
+    match e {
+        PoolEntry::Fee0 => {
+            let token = super::addr20(&row.contract)?;
+            fee0_gateways(sdk, &row.chain, &token, &row.entry).await
+        }
+        _ => {
+            let source = row.door.as_deref().ok_or(SdkError::Internal)?;
+            Ok(vec![gateway_of(sdk, &row.chain, source).await?])
+        }
+    }
+}
+
+fn client(sdk: &Sdk, chain: &str) -> Result<NodeClient, SdkError> {
+    let list = sdk.chain(chain)?.gateways.clone();
+    Ok(NodeClient::new(list.ok_or(SdkError::SubmitPathNone)?)?)
+}
+
+/// One send of the pool row `row`: the same body to the gateways it goes to, under the id the SDK computed (`row.digest`).
+pub(crate) async fn post(
+    sdk: &Sdk,
+    row: &Row,
+    e: PoolEntry,
+    chain_id: u64,
+) -> Result<SubmitOutcome, SdkError> {
+    let to: Vec<usize> = gateways_of(sdk, row, e)
+        .await?
+        .into_iter()
+        .map(|i| i as usize)
+        .collect();
+    Ok(client(sdk, &row.chain)?
+        .submit_pool_op(chain_id, &row.op_json, &row.digest, &to)
+        .await?)
+}
+
+/// What each gateway of the pool row `row` reports of its job (ZAP-0091): a hint to show beside the operation's state. It
+/// writes no row and ends nothing, `dead` and `POOL_REPROVE` included. `None`: the gateway does not know the id or could
+/// not be asked.
+#[cfg_attr(not(test), allow(dead_code))] // shown with the operation's result (zether-pool L4 Tasks 25, 28)
+pub(crate) async fn status(
+    sdk: &Sdk,
+    row: &Row,
+) -> Result<Vec<(u32, Option<IntentStatus>)>, SdkError> {
+    let e = pool_entry(&row.kind, &row.entry).ok_or(SdkError::Argument)?;
+    let c = client(sdk, &row.chain)?;
+    let mut out = vec![];
+    for i in gateways_of(sdk, row, e).await? {
+        let s = c.intent_at(i as usize, &row.digest).await;
+        out.push((i, s.ok().flatten()));
+    }
+    Ok(out)
+}
+
+/// The id a pool entry is posted under (ZAP-0090), from the digests `scaas-ua` answers for its struct (`poolTyped…`): the
+/// typed digest its signature covers, or, for an unsigned withdraw, the digest of its context struct, all 32 bytes, before
+/// the reduction that makes `ctx`. A prepared signed entry's own id is that digest already.
+#[cfg(feature = "zether-anon")]
+#[cfg_attr(not(test), allow(dead_code))] // the withdraws' prepares take it (zether-pool L4 Tasks 22, 23)
+pub(crate) fn intent_id(digests: &Value) -> Result<String, SdkError> {
+    let of = |k: &str| digests.get(k).and_then(Value::as_str);
+    let id = of("signedDigest").or_else(|| of("statementDigest"));
+    Ok(id.ok_or(SdkError::Internal)?.to_owned())
+}
+
+/// A standalone write of a registered UA (`setPaymentKemKey`, `setPaymentRequest`; ZAP-0077, NODE-GW-0003): no gateway route
+/// takes it, so its native payer sends it to the UA's holder; without one it has no path, `SubmitPathNone`, nothing read or
+/// sent, whatever a gateway announces.
+#[cfg(feature = "account")]
+#[cfg_attr(not(test), allow(dead_code))] // the publishing calls take it (zether-pool L4 Tasks 11, 14)
+pub(crate) async fn standalone_write(
+    sdk: &Sdk,
+    chain: &str,
+    entry: &str,
+    ua: [u8; 32],
+    args: &Value,
+    payer: Option<&super::KeyRef>,
+    landed: crate::account::Landed,
+) -> Result<std::sync::Arc<crate::account::RegistryWrite>, SdkError> {
+    let payer = payer.ok_or(SdkError::SubmitPathNone)?;
+    crate::account::keep(sdk, chain, entry, ua, args, payer, landed).await
+}
