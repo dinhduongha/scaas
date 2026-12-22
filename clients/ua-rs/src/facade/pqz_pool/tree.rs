@@ -9,11 +9,12 @@
 //! ordered tree's carry is [`TreeState`]: the count and the token's *current* frontier nodes, those at the count's set
 //! bits, as op 13's `APPEND` takes them (no stale entry is ever an input). Where `poolAssocStep()` is 2 leaves land
 //! behind any cursor, so the carry is the stored nodes a run's paths need (PQP-0009's `nodeAt`: a node not given is
-//! the empty subtree's). Nothing given is trusted: a wrong carry, page or list gives another root, which
-//! [`root_known`] refuses against the token's roots. **The ASP call is sparse:** a gap between two positions is filled
-//! by the empty subtrees that cover it: at most 64 joins a record, and no memory beside the list and the frontier,
-//! whatever the positions. A length past its bound, a word `>= q`, an index past `2^32 − 1` and a malformed carry are
-//! `Argument`. Zether ≠ PQZ. UNAUDITED.
+//! the empty subtree's). **What is checked:** a wrong page, list, count, frontier or node a run reads gives another root,
+//! which the caller refuses with [`root_known`] against the token's roots; a followed leaf's own carry does not enter the
+//! root, so a run answers a path only when it folds to the root beside it, else `Argument`. **The ASP call is sparse:**
+//! a gap between two positions is filled by the empty subtrees that cover it: at most 64 joins a record, and no memory
+//! beside the list and the frontier, whatever the positions. A length past its bound, a word `>= q`, an index past
+//! `2^32 − 1` and a malformed carry are `Argument`. Zether ≠ PQZ. UNAUDITED.
 use super::Elem;
 use crate::wallet::{Error, Result};
 use pqz_ffi::pool::hash::{self as h, PoolMatrix, PoolSet};
@@ -84,7 +85,8 @@ pub struct TreePath {
 
 /// A run's result: the carry, the root over every leaf so far, and for a followed leaf its carry (over stored nodes the
 /// request as given: the nodes carry the path) and its path in the tree so far (`None` while no leaf is written at its
-/// index).
+/// index; over stored nodes also when the caller left the written leaf out of the nodes given, which reads the same). A
+/// path answered folds to `root`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TreeRun<S = TreeState> {
     pub state: S,
@@ -122,6 +124,12 @@ pub struct AssocDeposit {
 
 /// A `poolCompletions` entry with its record's `excluded` flag, reread at the run's block (an exclusion moves it behind
 /// the cursor).
+///
+/// A deposit excluded after the run that wrote its leaf is not in any later page or log entry. Where the step is 1 the
+/// caller runs the `poolDeposits` pages again from 0 with the flags as they now are (the token replaces the leaf by `0^8`
+/// and repairs its frontier: the carries and follows from before are stale). Where 2 it writes `0^8` at the `depositNo`
+/// with [`Trees::write_leaves`] and keeps the nodes answered; a deposit still pending has no leaf and needs no write, its
+/// completion then carries `excluded`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AssocCompletion {
     pub deposit_no: u32,
@@ -138,7 +146,10 @@ pub struct StoredNode {
 
 /// The association tree's carry, by the token's step. `Stored`: the count of deposits read, and the nodes. A run is given
 /// the written nodes among its writes' siblings (`(i, (depositNo >> i) ^ 1)`, `i < 32`; the followed leaf and its
-/// siblings too) and the root, and answers the nodes it wrote: the caller keeps them over its own.
+/// siblings too) and the root, and answers the nodes it wrote: the caller keeps them over its own. A node not given, or
+/// given as `0^8`, is the empty subtree's (`nodeAt`). No nodes at all say that nothing was written yet; nodes without the
+/// written root are `Argument`. A sibling left out gives another root, or no path (`Argument`) where only the followed leaf
+/// reads it; the followed leaf left out reads as a pending deposit's: [`TreeRun::path`] is `None`, with no error.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AssocState {
     Frontier(TreeState),
@@ -354,6 +365,7 @@ impl Trees {
                 let path = follow
                     .map(|f| self.stored_path(&store, f.index))
                     .filter(|p| p.leaf != EMPTY);
+                let path = self.folding(path, &root)?;
                 Ok(TreeRun {
                     state: AssocState::Stored { next: end, nodes },
                     root,
@@ -376,7 +388,15 @@ impl Trees {
         self.write(&mut store, writes)
     }
 
-    /// The nodes given, each at a place of the tree, once, canonical.
+    /// `path` where it folds to `root`, else `Argument`: a followed leaf's carry is the caller's, and only this reads it.
+    fn folding(&self, path: Option<TreePath>, root: &Elem) -> Result<Option<TreePath>> {
+        match &path {
+            Some(p) if self.path_root(p)? != *root => Err(Error::Argument),
+            _ => Ok(path),
+        }
+    }
+
+    /// The nodes given, each at a place of the tree, once, canonical; the written root among them unless none is written.
     fn store(&self, nodes: &[StoredNode]) -> Result<Store> {
         if nodes.len() > STORED_MAX {
             return Err(Error::Argument);
@@ -391,13 +411,19 @@ impl Trees {
                 return Err(Error::Argument);
             }
         }
-        Ok(store)
+        let rooted = match store.get(&(TREE_DEPTH as u8, 0)) {
+            Some(root) => *root != EMPTY || store.values().all(|n| *n == EMPTY),
+            None => store.is_empty(),
+        };
+        rooted.then_some(store).ok_or(Error::Argument)
     }
 
-    /// `nodeAt(level, index)`: the stored node, or the empty subtree's.
+    /// `nodeAt(level, index)`: the stored node, or the empty subtree's where none is given or it is `0^8` (the token's
+    /// unwritten slot).
     fn node_at(&self, store: &Store, level: u8, index: u32) -> Elem {
         let z = self.zeros[usize::from(level)];
-        store.get(&(level, index)).copied().unwrap_or(z)
+        let node = store.get(&(level, index)).copied();
+        node.filter(|n| *n != EMPTY).unwrap_or(z)
     }
 
     fn write(&self, store: &mut Store, writes: &[(u32, Elem)]) -> Result<(Elem, Vec<StoredNode>)> {
@@ -435,9 +461,10 @@ impl Trees {
     }
 
     /// An ASP list's tree (PQP-0038) over a run of its records after `from`, with `follow` one position's path: `H_5(label)`
-    /// at each record's position, every other position empty. A run's records come in any order; a list longer than one run
-    /// is handed over in ascending position, each run's records past the run before. A position named twice, within a run
-    /// or across two, is `Argument`. Sparse: see the module's text.
+    /// at each record's position, every other position empty. A run's records come in any order. A list longer than one run
+    /// is the caller's to sort: each run's positions are above every one of the runs before it, since a run leaves the
+    /// positions it passed empty. A position below, or one named twice, within a run or across two, is `Argument`. Sparse: see
+    /// the module's text.
     pub fn asp_run(
         &self,
         from: &TreeState,
@@ -633,6 +660,7 @@ impl<'a> Run<'a> {
                 };
             }
         }
+        let root = open[TREE_DEPTH];
         let path = self.follow.as_ref().and_then(|f| {
             let leaf = f.leaf.filter(|l| *l != EMPTY)?;
             let index = u64::from(f.index);
@@ -646,12 +674,13 @@ impl<'a> Run<'a> {
                 }),
             })
         });
+        let path = self.t.folding(path, &root)?;
         Ok(TreeRun {
             state: TreeState {
                 next: self.next,
                 frontier: self.nodes.into_iter().rev().collect(),
             },
-            root: open[TREE_DEPTH],
+            root,
             follow: self.follow,
             path,
         })

@@ -243,16 +243,24 @@ fn index_bounds() {
         );
     }
     // a stored node's place: level 32 has one index, level 0 every one
-    for (level, ok, bad) in [(32, 0, 1), (31, 1, 2), (0, u32::MAX, 0)] {
+    let root = StoredNode {
+        level: 32,
+        index: 0,
+        node: [1; 8],
+    };
+    assert!(t.write_leaves(&[root], &[]).is_ok(), "level 32");
+    for (level, ok, bad) in [(32, None, 1), (31, Some(1), 2), (0, Some(u32::MAX), 0)] {
         let n = |index| StoredNode {
             level,
             index,
-            node: ZERO,
+            node: [1; 8],
         };
-        assert!(t.write_leaves(&[n(ok)], &[]).is_ok(), "level {level}");
+        if let Some(ok) = ok {
+            assert!(t.write_leaves(&[root, n(ok)], &[]).is_ok(), "level {level}");
+        }
         if level > 0 {
             assert_eq!(
-                t.write_leaves(&[n(bad)], &[]),
+                t.write_leaves(&[root, n(bad)], &[]),
                 Err(Error::Argument),
                 "level {level}"
             );
@@ -261,9 +269,13 @@ fn index_bounds() {
     let n = StoredNode {
         level: 33,
         index: 0,
-        node: ZERO,
+        node: [1; 8],
     };
-    assert_eq!(t.write_leaves(&[n], &[]), Err(Error::Argument), "level 33");
+    assert_eq!(
+        t.write_leaves(&[root, n], &[]),
+        Err(Error::Argument),
+        "level 33"
+    );
 }
 
 /// The path of each sampled leaf of op 13's 1,000-leaf tree is the row's and folds to the tree's root; one digest
@@ -285,7 +297,7 @@ fn membership_path_verifies_against_root() {
         for r in samples {
             let run = t
                 .leaf_run(&TreeState::empty(), &pages, Some(&follow(r.index)))
-                .unwrap();
+                .unwrap_or_else(|e| panic!("{}: the path verifies: {e:?}", r.name));
             let p = run.path.unwrap();
             assert_eq!(p, r.tree_path(), "{}", r.name);
             assert_eq!(
@@ -337,9 +349,103 @@ fn membership_path_verifies_against_root() {
         let mut early = f.clone().unwrap();
         early.siblings[31] = Some(ZERO);
         assert!(refused(&early), "a sibling not complete yet given");
-        let mut bad = f.unwrap();
+        let mut bad = f.clone().unwrap();
         bad.siblings[0] = Some([u64::MAX; 8]);
         assert!(refused(&bad), "a sibling word >= q");
+        let mut bad = f.unwrap();
+        bad.leaf = Some([u64::MAX; 8]);
+        assert!(refused(&bad), "a followed leaf word >= q");
+        // refused though the missing sibling is an empty leaf, which a path could take from the empty subtrees
+        let a = t
+            .leaf_run(&TreeState::empty(), &[&[leaves[0], ZERO]], Some(&follow(0)))
+            .unwrap();
+        let mut f = a.follow.unwrap();
+        assert_eq!(f.siblings[0], Some(ZERO));
+        assert!(t.leaf_run(&a.state, &[], Some(&f)).is_ok(), "the control");
+        f.siblings[0] = None;
+        assert_eq!(
+            t.leaf_run(&a.state, &[], Some(&f)),
+            Err(Error::Argument),
+            "an empty sibling behind the run missing"
+        );
+    }
+}
+
+/// A carried follow with one canonical word changed, in a sibling or in the leaf, answers no path beside the right root:
+/// the run is refused, in each ordered tree; the follow as it was, and the run without it, are taken.
+#[test]
+fn changed_follow_refused() {
+    let t = trees(own(), PoolMatrix::P2);
+    let e = TreeState::empty();
+    let at = |i: u64| -> Elem { core::array::from_fn(|k| 1 + 8 * i + k as u64) };
+    let leaves: Vec<Elem> = (0..6).map(at).collect();
+    let records: Vec<AspRecord> = [2, 3, 9]
+        .map(|position| AspRecord {
+            position,
+            label: at(position.into()),
+        })
+        .to_vec();
+    let d = [AssocDeposit {
+        public: true,
+        excluded: false,
+    }; 6];
+    let a = t.leaf_run(&e, &[&leaves[..5]], Some(&follow(2))).unwrap();
+    let b = t.asp_run(&e, &records[..2], Some(&follow(2))).unwrap();
+    let c = t
+        .association_run(
+            &AssocState::start(AssocStep::One),
+            &[&d[..5]],
+            &[],
+            Some(&follow(2)),
+        )
+        .unwrap();
+    type Next<'a> =
+        Box<dyn Fn(Option<&TreeFollow>) -> Result<(Elem, Option<TreePath>), Error> + 'a>;
+    let runs: [(&str, Option<TreeFollow>, Next); 3] = [
+        (
+            "the leaf tree",
+            a.follow.clone(),
+            Box::new(|f| {
+                let r = t.leaf_run(&a.state, &[&leaves[5..]], f)?;
+                Ok((r.root, r.path))
+            }),
+        ),
+        (
+            "an ASP list",
+            b.follow.clone(),
+            Box::new(|f| {
+                let r = t.asp_run(&b.state, &records[2..], f)?;
+                Ok((r.root, r.path))
+            }),
+        ),
+        (
+            "the association tree",
+            c.follow.clone(),
+            Box::new(|f| {
+                let r = t.association_run(&c.state, &[&d[5..]], &[], f)?;
+                Ok((r.root, r.path))
+            }),
+        ),
+    ];
+    for (name, f, next) in runs {
+        let f = f.unwrap();
+        let (root, path) = next(Some(&f)).unwrap();
+        assert_eq!(t.path_root(&path.unwrap()), Ok(root), "{name}: the control");
+        assert_eq!(next(None), Ok((root, None)), "{name}: the root alone");
+        let mut bad = f.clone();
+        bad.siblings[0].as_mut().unwrap()[3] ^= 1;
+        assert_eq!(
+            next(Some(&bad)),
+            Err(Error::Argument),
+            "{name}: a changed follow sibling accepted"
+        );
+        let mut bad = f;
+        bad.leaf.as_mut().unwrap()[3] ^= 1;
+        assert_eq!(
+            next(Some(&bad)),
+            Err(Error::Argument),
+            "{name}: a changed follow leaf accepted"
+        );
     }
 }
 
@@ -497,6 +603,124 @@ fn association_root_after_out_of_order_completions() {
     }
 }
 
+/// Where the step is 2: a run that completes deposit 8 is given every sibling its write reads, so its root is right, but
+/// not the followed deposit 0's sibling: refused, never a path that does not fold to the root. The followed leaf itself
+/// left out reads as a pending deposit's: no path.
+#[test]
+fn forgotten_followed_sibling_refused() {
+    let t = trees(own(), PoolMatrix::P2);
+    let deposit = |public| AssocDeposit {
+        public,
+        excluded: false,
+    };
+    let page: Vec<AssocDeposit> = (0..9).map(|n| deposit(n < 2)).collect();
+    let first = t
+        .association_run(&AssocState::start(AssocStep::Two), &[&page], &[], None)
+        .unwrap();
+    let AssocState::Stored { next, nodes } = first.state else {
+        panic!("a stored carry")
+    };
+    let without = |places: &[(u8, u32)]| AssocState::Stored {
+        next,
+        nodes: nodes
+            .iter()
+            .filter(|n| !places.contains(&(n.level, n.index)))
+            .copied()
+            .collect(),
+    };
+    let log = [AssocCompletion {
+        deposit_no: 8,
+        excluded: false,
+    }];
+    let run = |s: &AssocState, f: Option<&TreeFollow>| {
+        t.association_run(s, &[], &log, f).map(|r| (r.root, r.path))
+    };
+    let f = follow(0);
+    let (root, path) = run(&without(&[]), Some(&f)).unwrap();
+    assert_eq!(t.path_root(&path.unwrap()), Ok(root), "the control");
+    let forgot = without(&[(0, 1)]);
+    assert_eq!(run(&forgot, None), Ok((root, None)), "the root still right");
+    assert_eq!(
+        run(&forgot, Some(&f)),
+        Err(Error::Argument),
+        "a forgotten followed sibling accepted"
+    );
+    assert_eq!(
+        run(&without(&[(0, 0)]), Some(&f)),
+        Ok((root, None)),
+        "a forgotten followed leaf"
+    );
+}
+
+/// A storage slot read as it is, unwritten.
+fn zero(level: u8, index: u32) -> StoredNode {
+    StoredNode {
+        level,
+        index,
+        node: ZERO,
+    }
+}
+
+/// PQP-0009's `nodeAt` over the nodes given: a zero node reads as the empty subtree's, as an unwritten slot does.
+#[test]
+fn zero_node_reads_as_the_empty_subtree() {
+    for m in PoolMatrix::BOTH {
+        let t = trees(own(), m);
+        let leaf: Elem = [7; 8];
+        let (root, nodes) = t.write_leaves(&[], &[(5, leaf)]).unwrap();
+        assert_eq!(t.write_leaves(&nodes, &[]).unwrap().0, root, "the control");
+        // a slot of each level read as the raw storage gives it, beside the write that reads it
+        let want = t.write_leaves(&nodes, &[(4, leaf)]).unwrap();
+        for level in 1..32u8 {
+            let mut raw = nodes.clone();
+            raw.push(zero(level, (4 >> level) ^ 1));
+            assert_eq!(
+                t.write_leaves(&raw, &[(4, leaf)]).unwrap(),
+                want,
+                "level {level}: a zero node is the empty subtree"
+            );
+        }
+    }
+}
+
+/// Nodes without the written root are refused: the answer would be the empty tree's root, which the token may know.
+#[test]
+fn stored_nodes_without_the_root_refused() {
+    for m in PoolMatrix::BOTH {
+        let t = trees(own(), m);
+        let nodes = t.write_leaves(&[], &[(5, [7; 8])]).unwrap().1;
+        assert!(t.write_leaves(&nodes, &[]).is_ok(), "the control");
+        let rootless: Vec<StoredNode> = nodes.iter().filter(|n| n.level < 32).copied().collect();
+        assert_eq!(
+            t.write_leaves(&rootless, &[]),
+            Err(Error::Argument),
+            "nodes without the root accepted"
+        );
+        let s = AssocState::Stored {
+            next: 6,
+            nodes: rootless.clone(),
+        };
+        assert_eq!(
+            t.association_run(&s, &[], &[], None),
+            Err(Error::Argument),
+            "a run's nodes without the root accepted"
+        );
+        let mut unwritten = rootless;
+        unwritten.push(zero(32, 0));
+        assert_eq!(
+            t.write_leaves(&unwritten, &[]),
+            Err(Error::Argument),
+            "written nodes under an unwritten root accepted"
+        );
+        // an unwritten tree read slot by slot
+        let empty = t.write_leaves(&[], &[]).unwrap().0;
+        assert_eq!(
+            t.write_leaves(&[zero(32, 0), zero(3, 1)], &[]).unwrap().0,
+            empty
+        );
+    }
+}
+
 /// `poolAssocStep()` decides which leaves are in the tree: where 1 every deposit's, where 2 the public and the completed
 /// ones', an excluded record writing nothing under either.
 #[test]
@@ -566,6 +790,17 @@ fn exclusion_path_then_inserts_equals_full_recompute() {
         d[x as usize].excluded = true;
         let mid = t.association_run(&start, &[&d], &log, None).unwrap();
         assert_eq!(mid.root, by_path, "{at}: the tree recomputed");
+        if step == AssocStep::Two {
+            // the same on the carry of a run before the exclusion
+            d[x as usize].excluded = false;
+            let run = t.association_run(&start, &[&d], &log, None).unwrap();
+            d[x as usize].excluded = true;
+            let AssocState::Stored { nodes, .. } = run.state else {
+                panic!("{at}")
+            };
+            let (root, _) = t.write_leaves(&nodes, &[(x, ZERO)]).unwrap();
+            assert_eq!(root, by_path, "{at}: the exclusion written");
+        }
         // the inserts after it, on the carry (every changed node of a first run is its whole store)
         let more = deposits(&r["after"]["deposits"]);
         let all = [d, more.clone()].concat();
@@ -663,7 +898,9 @@ fn asp_rows() {
     for (t, r, at) in asp() {
         let l = asp_list(&r["list"]);
         let f = (!r["path"].is_null()).then(|| follow(num(&r["path"]["index"]) as u32));
-        let got = bounded_work(l.len(), || t.asp_run(&TreeState::empty(), &l, f.as_ref()));
+        let got = bounded_work(l.len(), f.is_some(), || {
+            t.asp_run(&TreeState::empty(), &l, f.as_ref())
+        });
         match got {
             Ok(run) => {
                 assert_eq!(r["accept"], true, "{at}");
@@ -719,6 +956,19 @@ fn asp_list_duplicate_position_refused() {
         t.asp_run(&first.state, &[l[2]], None),
         Err(Error::Argument),
         "across runs"
+    );
+    let low = AspRecord {
+        position: 0,
+        label: l[0].label,
+    };
+    assert!(l.iter().all(|r| r.position > 0));
+    let mut with = l[1..3].to_vec();
+    with.push(low);
+    assert!(t.asp_run(&e, &with, None).is_ok(), "in one run");
+    assert_eq!(
+        t.asp_run(&first.state, &[low], None),
+        Err(Error::Argument),
+        "a new position below the run before"
     );
     // a position the list does not name has no path, and none is followed past it
     let run = t.asp_run(&e, &l, Some(&follow(5))).unwrap();
@@ -986,6 +1236,13 @@ fn run_split_in_two_equals_whole() {
             Err(Error::Argument),
             "a node missing"
         );
+        let mut long = whole.state.clone();
+        long.frontier.push(leaves[0]);
+        assert_eq!(
+            t.leaf_run(&long, &[], None),
+            Err(Error::Argument),
+            "a node too many"
+        );
         let count = TreeState {
             next: 78,
             ..whole.state.clone()
@@ -1138,11 +1395,12 @@ fn run_over_its_bound_refused() {
         "one completion over"
     );
 
+    // the root, then leaves
     let nodes: Vec<StoredNode> = (0..=STORED_MAX as u32)
-        .map(|index| StoredNode {
-            level: 0,
-            index,
-            node: ZERO,
+        .map(|i| StoredNode {
+            level: if i == 0 { 32 } else { 0 },
+            index: i.saturating_sub(1),
+            node: [1; 8],
         })
         .collect();
     assert!(t.write_leaves(&nodes[..STORED_MAX], &[]).is_ok());
@@ -1152,7 +1410,7 @@ fn run_over_its_bound_refused() {
         "one stored node over"
     );
     assert_eq!(
-        t.write_leaves(&[nodes[3], nodes[3]], &[]),
+        t.write_leaves(&[nodes[0], nodes[3], nodes[3]], &[]),
         Err(Error::Argument),
         "a stored node twice"
     );
@@ -1209,15 +1467,8 @@ fn words_are_canonical() {
             (
                 "stored node",
                 Box::new(|w| {
-                    t.write_leaves(
-                        &[StoredNode {
-                            level: 7,
-                            index: 1,
-                            node: w,
-                        }],
-                        &[],
-                    )
-                    .is_ok()
+                    let n = |level, index, node| StoredNode { level, index, node };
+                    t.write_leaves(&[n(32, 0, [1; 8]), n(7, 1, w)], &[]).is_ok()
                 }),
             ),
             (
@@ -1263,8 +1514,8 @@ fn asp_root_at_the_last_position() {
     let (t, r) = asp_row("last-position");
     let l = asp_list(&r["list"]);
     assert_eq!((l.len(), l[0].position), (1, u32::MAX));
-    let run =
-        bound::under(|| bounded_work(1, || t.asp_run(&TreeState::empty(), &l, None))).unwrap();
+    let run = bound::under(|| bounded_work(1, false, || t.asp_run(&TreeState::empty(), &l, None)))
+        .unwrap();
     let root = elem(&r["root"]);
     assert_eq!(run.root, root, "the row's root");
     assert_eq!(root_known(&run.root, &[root]), Ok(()));
@@ -1283,7 +1534,8 @@ fn asp_path_at_the_last_position() {
     let l = asp_list(&r["list"]);
     let f = follow(u32::MAX);
     let run =
-        bound::under(|| bounded_work(1, || t.asp_run(&TreeState::empty(), &l, Some(&f)))).unwrap();
+        bound::under(|| bounded_work(1, true, || t.asp_run(&TreeState::empty(), &l, Some(&f))))
+            .unwrap();
     let p = run.path.unwrap();
     assert_eq!(p, row_path(&r["path"]));
     assert_eq!(p.leaf, t.association_leaf(&l[0].label).unwrap());
@@ -1295,9 +1547,10 @@ fn asp_path_at_the_last_position() {
 }
 
 /// `f` within the hashes of `records` sparse records: per record its label's leaf, at most 32 joins up to its position and 32
-/// from it, then 32 to the root. Counted under feature `vectors` (one hash more panics there), run as is without it.
-fn bounded_work<R>(records: usize, f: impl FnOnce() -> R) -> R {
-    let max = records * (2 * TREE_DEPTH + 1) + TREE_DEPTH;
+/// from it, then 32 to the root, and 32 more to fold a followed path. Counted under feature `vectors` (one hash more
+/// panics there), run as is without it.
+fn bounded_work<R>(records: usize, followed: bool, f: impl FnOnce() -> R) -> R {
+    let max = records * (2 * TREE_DEPTH + 1) + TREE_DEPTH * (1 + usize::from(followed));
     #[cfg(feature = "vectors")]
     return scaas_ua::facade::pqz_pool::tree::vectors_pqz_pool_tree_budget(max, f);
     #[cfg(not(feature = "vectors"))]

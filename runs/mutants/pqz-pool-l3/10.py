@@ -2,7 +2,7 @@
 # Task 10 (PQP-0115's public tree calls; PQP-0007, PQP-0037, PQP-0038): each mutant killed by its named test of
 # tests/pqz_pool_tree.rs, run alone (feature vectors: the hash budget of the ASP calls), with that test's own failure text.
 # The two dense builds fill an ASP list's gaps leaf by leaf (the second for a followed path alone): the budget of one
-# record stops them after 97 hashes, never the 2^32 of the gap.
+# record stops them after 97 hashes (129 with a followed path, which is folded once more), never the 2^32 of the gap.
 _TREE = f"{UA}/src/facade/pqz_pool/tree.rs"
 _LEVEL = "            let level = (self.next.trailing_zeros()).min((position - self.next).ilog2()) as usize;\n"
 _SPARSE = "(self.next.trailing_zeros()).min((position - self.next).ilog2()) as usize"
@@ -127,7 +127,7 @@ TASKS["10"] = [
         "follow-missing-sibling-taken",
         [(_TREE, "            if s.is_some() != complete {\n", "            if s.is_some() && !complete {\n")],
         _t10("membership_path_verifies_against_root"),
-        "a sibling behind the run missing",
+        "an empty sibling behind the run missing",
     ),
     (
         "exclusion-path-root-unchecked",
@@ -140,5 +140,36 @@ TASKS["10"] = [
         ],
         _t10("exclusion_path_form_per_step"),
         "another root",
+    ),
+    (
+        # the ordered trees' and the ASP list's runs: a path beside a root it does not fold to
+        "ordered-path-unchecked",
+        [(_TREE, "        let path = self.t.folding(path, &root)?;\n", "")],
+        _t10("changed_follow_refused"),
+        "a changed follow sibling accepted",
+    ),
+    (
+        "stored-path-unchecked",
+        [(_TREE, "                let path = self.folding(path, &root)?;\n", "")],
+        _t10("forgotten_followed_sibling_refused"),
+        "a forgotten followed sibling accepted",
+    ),
+    (
+        "stored-root-missing-accepted",
+        [(_TREE, "            None => store.is_empty(),\n", "            None => true,\n")],
+        _t10("stored_nodes_without_the_root_refused"),
+        "nodes without the root accepted",
+    ),
+    (
+        "stored-root-unwritten-accepted",
+        [(_TREE, "*root != EMPTY || store.values().all(|n| *n == EMPTY)", "root.len() == 8")],
+        _t10("stored_nodes_without_the_root_refused"),
+        "written nodes under an unwritten root accepted",
+    ),
+    (
+        "stored-zero-node-literal",
+        [(_TREE, "        node.filter(|n| *n != EMPTY).unwrap_or(z)\n", "        node.unwrap_or(z)\n")],
+        _t10("zero_node_reads_as_the_empty_subtree"),
+        "a zero node is the empty subtree",
     ),
 ]
