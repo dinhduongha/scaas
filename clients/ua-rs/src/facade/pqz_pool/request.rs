@@ -22,12 +22,21 @@
 //! paid (`AnonRequestForeign`); `kemPk` against `kemPkHash` (`KemHashMismatch`); for a hidden PQZ-account payout the
 //! bundle (a note-only request refused), its scope the token's, its two hashes from its bytes, and the key the caller
 //! already holds for its `(ua, version)` (`Argument`). Each refusal comes before any proving call. Public data only.
+//!
+//! **The published request** ([`PqzPoolRequest::published`], Task 7; PQP-0115, ZAP-0054's payer rule, controller calls
+//! 79, 93, 94, 102, 105 and 106 of the overview): the check over the registry's storage words is
+//! `crate::wallet::published`'s, one for both families (controller call 6), called with family 2; written here, PQZ only:
+//! the request form built from what it read (`a_k` the record's two words, the key record's `kemPkHash`), read as a
+//! published form (PQP-0115's reader: family 2, `k ≥ 1`, every `a_k` word `< q`) and passed through the payer's checks
+//! above (a note payout), then the request's own non-zero `kemPkHash` word against the key read (`KemHashMismatch`).
 //! PQZ ≠ Zether: no Zether pool code is called. UNAUDITED.
 use super::keys::Slot;
-use super::wire::{pool_set, read_bundle, PqzPoolBundle, PqzPoolRequest};
+use super::wire::{pool_set, read_bundle, PqzPoolBundle, PqzPoolRequest, PqzPoolRequestOrigin};
 use super::{PqzPoolFull, PqzPoolIncoming, PqzPoolSpend};
 use crate::ua_portable::PaymentRequestRecord;
 use crate::wallet::issue::{Issuer, RequestShown};
+use crate::wallet::published::{kem_pieces_max, published_read};
+use crate::wallet::to_hex;
 use crate::wallet::{Error, Result, UaKey};
 use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
 use pqz_ffi::stmt::pool::{PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2};
@@ -290,5 +299,65 @@ impl PqzPoolRequest {
             return Err(Error::Argument);
         }
         Ok(())
+    }
+}
+
+/// The most pieces the payment KEM record of a payee of `kind` can take, its pointer list's length word bounded by it
+/// before any piece is read (ZAP-0054 "The record's read", controller call 106; one constant of `ua-rs` for both
+/// families, handed on to L4): 1 for every single-key kind, 67 for an `msig` (256 members on two levels, each signature
+/// SLH-DSA-128s's 7,856 B).
+pub fn published_kem_pieces_max(kind: u16) -> u64 {
+    kem_pieces_max(kind)
+}
+
+/// Test-only (feature `vectors`): how many payment KEM record pieces this thread read in published-request checks.
+#[cfg(feature = "vectors")]
+pub fn vectors_pqz_pool_published_pieces() -> usize {
+    crate::wallet::published::kem_pieces_read()
+}
+
+impl PqzPoolRequest {
+    /// `payee`'s published request `seq` for the token `t` (family 2), from the registry's storage words and pointer code
+    /// (`words`: `[slot, value]`; `code`: `[address, runtime code]`) as `registrationOf` (an `msig`: `msigStateOf`,
+    /// `msigAt`, `memberAccepted`), `paymentKemAt(payee, 2, v)` and `paymentRequests(payee, 2, token, seq, 1)` read
+    /// them on `t`'s registry, `agreed` whether those reads agreed under ARCH-POS-0015's majority option with at least
+    /// three nodes (module doc). `PqzSetMismatch` first: `t`'s instance not its `poolPsid`'s (a build without a pool
+    /// too). `Argument`: more reads than the bounds, a slot given twice with two values, or a form
+    /// PQP-0115's reader refuses (`k = 0`); `AnonRequestUnverified`: the check, nothing built; then the payer's checks
+    /// (`PqzSetMismatch`, `AnonRequestForeign`, `KemHashMismatch`) and the request's own word (`KemHashMismatch`).
+    pub fn published(
+        words: &[([u8; 32], [u8; 32])],
+        code: &[([u8; 20], Vec<u8>)],
+        t: &PqzPoolToken,
+        payee: &[u8; 32],
+        seq: u32,
+        agreed: bool,
+    ) -> Result<Self> {
+        instance(t)?;
+        let p = published_read(
+            words,
+            code,
+            &t.chain_uid,
+            payee,
+            FAMILY,
+            &t.token,
+            seq,
+            agreed,
+        )?;
+        let form = serde_json::json!({
+            "recipient": to_hex(payee),
+            "family": "0x02",
+            "kemVersion": to_hex(&p.kem_version.to_be_bytes()),
+            "kemPkHash": to_hex(&p.key_hash),
+            "chainUid": to_hex(&t.chain_uid),
+            "token": to_hex(&t.token),
+            "k": to_hex(&p.k.to_be_bytes()),
+            "aK": to_hex(&p.a_k),
+            "kemPk": to_hex(&p.kem_pk),
+        });
+        let q = Self::read(&form, PqzPoolRequestOrigin::Published)?;
+        q.payer_check(t, &PqzPoolPayout::Note)?;
+        p.request_word_check()?;
+        Ok(q)
     }
 }

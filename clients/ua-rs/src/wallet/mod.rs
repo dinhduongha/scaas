@@ -81,6 +81,10 @@ mod pqsign;
 pub mod pqvault;
 #[cfg(feature = "key-handles")]
 mod profile;
+// the published-request check, one for both pool families (pqz-pool L3 controller call 6, Task 7)
+#[cfg(any(feature = "zether", feature = "pqz"))]
+#[path = "pool/published.rs"]
+pub(crate) mod published;
 #[cfg(feature = "roots")]
 pub mod roots;
 #[cfg(feature = "vectors")]

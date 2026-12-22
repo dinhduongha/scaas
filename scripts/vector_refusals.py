@@ -307,6 +307,19 @@ TABLE = [
             f"{_FRB}::payment_rows",
         ),
     },
+    {
+        # the same check for payment KEM family 2 (pqz-pool L3 Task 7, controller call 6), its rows written by the same
+        # forge test; the wrappers reach it through the pool door (Task 22, its readers Task 23)
+        "file": "ua/payment_request_state_family2.json",
+        "path": "rows",
+        "class": "mixed",
+        "fields": {"outcome": vocab(accepted=("built",))},
+        "readers": readers(
+            "tests/pqz_pool_published.rs::published_request_verified",
+            NONE + " (no published-request check over storage words)",
+            *([NONE + " (the pool door: pqz-pool L3 Task 22, its readers Task 23)"] * 7),
+        ),
+    },
 ]
 FILES = sorted({line["file"] for line in TABLE})  # the tripwire's reach (controller call 26a)
 CLASSES = ("refusal", "mixed", "wrong-answer", "not a refusal list")

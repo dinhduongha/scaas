@@ -4,7 +4,7 @@
 //! (`pqz_ffi::pool`). Task 1: the seed derivations and the key chain ([`derive`], PQP-0090); Task 2: the three key tiers
 //! as handles in the key worker ([`keys`], PQP-0126); Task 3: the view keys' export and import ([`viewkey`], PQP-0126); Task 5: the wire forms of the payment request, its
 //! bundle and the resend ([`wire`], PQP-0115); Task 6: the issuance check and the payer's checks ([`request`], PQP-0090,
-//! PQP-0092).
+//! PQP-0092); Task 7: the published-request check ([`request`], PQP-0115).
 //! PQZ ≠ Zether. UNAUDITED.
 
 mod derive;
@@ -24,9 +24,11 @@ pub(crate) use keys::spend;
 #[cfg(feature = "vectors")]
 pub use keys::vectors_pqz_pool_proves;
 pub use keys::{PqzPoolFull, PqzPoolIncoming, PqzPoolSpend};
+#[cfg(feature = "vectors")]
+pub use request::vectors_pqz_pool_published_pieces;
 pub use request::{
-    pqz_key_hash, PqzPoolIssueRead, PqzPoolKeyRecord, PqzPoolPayout, PqzPoolPublishRead,
-    PqzPoolToken,
+    pqz_key_hash, published_kem_pieces_max, PqzPoolIssueRead, PqzPoolKeyRecord, PqzPoolPayout,
+    PqzPoolPublishRead, PqzPoolToken,
 };
 pub(crate) use viewkey::view_import;
 #[cfg(feature = "vectors")]

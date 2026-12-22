@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 # Task 11, second commit (ZAP-0076's published request, ZAP-0054's payer rule): each killed by its row of
 # tests/zether_pool_published.rs (Task 7's storage-word rows, ua/payment_request.json).
-_P = f"{UA}/src/facade/zether_pool/published.rs"
+# the check moved to wallet/pool/published.rs, one for both families (pqz-pool L3 Task 7, controller call 6)
+_P = f"{UA}/src/wallet/pool/published.rs"
 _T11B = ua_test("--test zether_pool_published")
 TASKS["11b"] = [
     (
@@ -61,7 +62,7 @@ TASKS["11b"] = [
     ),
     (
         "pub-request-kemhash-unchecked",
-        [(_P, "    if request_hash != [0; 32] && request_hash != crate::keccak256(kem_pk) {", "    if false {")],
+        [(_P, "        if self.request_hash != [0; 32] && self.request_hash != crate::keccak256(&self.kem_pk) {", "        if false {")],
         _T11B,
         "kemPkHash/A-request/B-record",
     ),
@@ -70,8 +71,8 @@ TASKS["11b"] = [
         [
             (
                 _P,
-                "    if request_hash != [0; 32] && request_hash != crate::keccak256(kem_pk) {",
-                "    if request_hash != crate::keccak256(kem_pk) {",
+                "        if self.request_hash != [0; 32] && self.request_hash != crate::keccak256(&self.kem_pk) {",
+                "        if self.request_hash != crate::keccak256(&self.kem_pk) {",
             )
         ],
         _T11B,

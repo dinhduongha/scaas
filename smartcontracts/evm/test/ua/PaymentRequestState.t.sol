@@ -21,6 +21,12 @@ import {BlsMultiKit} from "./BlsMultiKit.sol";
 /// words of two registries combined). `PAY_STATE_VECTORS=1` writes `smartcontracts/vectors/ua/payment_request_state.json`;
 /// otherwise the test regenerates every line and compares it with the file (the `--check`). The KEM keys and `aK` words
 /// are genuine ones of `zether-pool/derivations.json`. No `src/` change. UNAUDITED.
+///
+/// pqz-pool L3 Task 7 (controller call 6: one check for both families): the same rows for payment KEM family 2,
+/// `PAY_STATE_VECTORS=1` writing `ua/payment_request_state_family2.json` (`test_paymentRequestStateFamily2`), with
+/// `k = 2^32 − 1` and `k = 0` rows; key A the PQZ pool's genuine family-2 key of `pqz-pool/<set>/requests.json` (one
+/// key at every set), key B another canonical KEM key (`zether-pool/derivations.json`'s), `aK` the genuine 64-byte
+/// words of `pqz-pool/n2048-kmax1024/requests.json`'s published rows (every word below each pool set's `q`).
 contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
     address internal constant REG_P = 0x5CA0000000000000000000000000000000000071;
     address internal constant REG_Q = 0x5CA0000000000000000000000000000000000072;
@@ -40,6 +46,8 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
     bytes internal kemB;
     bytes internal aK1;
     bytes internal aK2;
+    uint8 internal fam; // the payment KEM family of every record and read
+    uint32 internal kq; // `k` of every request `_publish` writes
 
     // the reads of one view session
     bytes32[] internal slots;
@@ -64,12 +72,26 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
         kemB = vm.parseJsonBytes(d, ".paymentKem[0].versions[1].kemPk");
         aK1 = abi.encodePacked(vm.parseJsonBytes32(d, ".seeds[0].versions[0].addresses[0].a"));
         aK2 = abi.encodePacked(vm.parseJsonBytes32(d, ".seeds[0].versions[0].addresses[1].a"));
+        (fam, kq) = (1, 1);
         UARegistry.KindConfig[] memory c = new UARegistry.KindConfig[](3);
         c[0] = UARegistry.KindConfig(SECP, address(new Secp256k1Verifier()), 400_000, false, 0);
         c[1] = UARegistry.KindConfig(MS, address(new Musig2Secp256k1Verifier()), 400_000, false, 0);
         c[2] = UARegistry.KindConfig(BLSM, address(new BlsMultiBls12381Verifier()), 330_000, false, 0);
         rp = _deploy(REG_P, chain, address(0), false, BUDGET, address(0), true, c);
         rq = _deploy(REG_Q, chain, address(0), false, BUDGET, address(0), true, c);
+    }
+
+    /// Family 2: key A the PQZ pool's, key B `derivations.json`'s key A, `aK` the n2048 published rows' (module doc).
+    function _fixture2() internal {
+        _fixture();
+        string memory q = vm.readFile("../vectors/pqz-pool/n2048-kmax1024/requests.json");
+        assertEq(vm.parseJsonString(q, ".requests[40].name"), "published/genuine");
+        assertEq(vm.parseJsonString(q, ".requests[41].name"), "published/k-max");
+        kemB = kemA;
+        kemA = vm.parseJsonBytes(q, ".requests[40].fields.kemPk");
+        aK1 = vm.parseJsonBytes(q, ".requests[40].fields.aK");
+        aK2 = vm.parseJsonBytes(q, ".requests[41].fields.aK");
+        fam = 2;
     }
 
     function _secpKey(string memory label) internal returns (uint256 k, bytes memory key) {
@@ -147,21 +169,21 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
     }
 
     function _reqDigest(bytes32 u, uint32 seq, bytes32 kh, bytes memory aK) internal view returns (bytes32) {
-        return UAKinds.paymentRequestDigest(u, 1, chain, token, seq, 1, kh, 1, aK);
+        return UAKinds.paymentRequestDigest(u, fam, chain, token, seq, 1, kh, kq, aK);
     }
 
     function _kemSig(uint16 kind, bytes32 rd, uint256 k) internal pure returns (IUARegistry.UASig memory s) {
         s.signature = _ecdsa(k, UAKinds.uaMessage(kind, UAKinds.PURPOSE_PAYMENT_KEM, rd));
     }
 
-    /// `setPaymentKemKey` of `(u, family 1, version 1)`.
+    /// `setPaymentKemKey` of `(u, fam, version 1)`.
     function _setKem(UARegistry r, bytes32 u, bytes memory kem, IUARegistry.UASig memory s) internal {
-        r.setPaymentKemKey(u, 1, 1, UACall.kem(kem), s);
+        r.setPaymentKemKey(u, fam, 1, UACall.kem(kem), s);
     }
 
-    /// `setPaymentRequest` of `(u, family 1, token)` at `seq`, version 1, `k` 1, `aK1`.
+    /// `setPaymentRequest` of `(u, fam, token)` at `seq`, version 1, `k` `kq`, `aK1`.
     function _publish(UARegistry r, bytes32 u, uint32 seq, bytes32 kh, IUARegistry.UASig memory s) internal {
-        r.setPaymentRequest(u, 1, chain, token, seq, 1, kh, 1, aK1, s);
+        r.setPaymentRequest(u, fam, chain, token, seq, 1, kh, kq, aK1, s);
     }
 
     // ----- the reads -----
@@ -223,19 +245,14 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
     }
 
     function _readKem(Payee memory p) internal {
-        _read(p.r, abi.encodeWithSignature("paymentKemAt(bytes32,uint8,uint64)", p.ua, uint8(1), uint64(1)));
+        _read(p.r, abi.encodeWithSignature("paymentKemAt(bytes32,uint8,uint64)", p.ua, fam, uint64(1)));
     }
 
     function _readRequest(Payee memory p, uint32 seq) internal {
         _read(
             p.r,
             abi.encodeWithSignature(
-                "paymentRequests(bytes32,uint8,address,uint256,uint256)",
-                p.ua,
-                uint8(1),
-                token,
-                uint256(seq),
-                uint256(1)
+                "paymentRequests(bytes32,uint8,address,uint256,uint256)", p.ua, fam, token, uint256(seq), uint256(1)
             )
         );
     }
@@ -282,7 +299,9 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
                 _hx(abi.encodePacked(p.ua)),
                 ", \"kind\": ",
                 vm.toString(uint256(p.kind)),
-                ", \"family\": 1, \"seq\": ",
+                ", \"family\": ",
+                vm.toString(uint256(fam)),
+                ", \"seq\": ",
                 vm.toString(uint256(seq)),
                 ", \"kemVersion\": 1, \"words\": [",
                 w,
@@ -304,7 +323,7 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
     /// A secp256k1 UA, key A at version 1, two requests (seq 0, 1).
     function _secpPayee() internal returns (Payee memory p) {
         (bytes32 u, uint256 k) = _secp(rp, "scaas.vectors.payment-request-state.secp");
-        _setKem(rp, u, kemA, _kemSig(SECP, UAKinds.paymentKemRecordDigest(u, 1, 1, kemA), k));
+        _setKem(rp, u, kemA, _kemSig(SECP, UAKinds.paymentKemRecordDigest(u, fam, 1, kemA), k));
         for (uint32 s; s < 2; ++s) {
             bytes32 kh = s == 0 ? bytes32(0) : keccak256(kemA);
             _publish(rp, u, s, kh, _kemSig(SECP, _reqDigest(u, s, kh, aK1), k));
@@ -312,10 +331,10 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
         p = Payee(rp, u, SECP, 0, 0);
     }
 
-    /// The slot of `payReq[u][1][token][seq]`'s word `w` (UAStoreLayout: slot 30, stride 4).
+    /// The slot of `payReq[u][fam][token][seq]`'s word `w` (UAStoreLayout: slot 30, stride 4).
     function _reqSlot(bytes32 u, uint32 seq, uint256 w) internal view returns (bytes32) {
         bytes32 base =
-            keccak256(abi.encode(token, keccak256(abi.encode(uint256(1), keccak256(abi.encode(u, uint256(30)))))));
+            keccak256(abi.encode(token, keccak256(abi.encode(uint256(fam), keccak256(abi.encode(u, uint256(30)))))));
         return bytes32(uint256(keccak256(abi.encode(base))) + 4 * seq + w);
     }
 
@@ -327,20 +346,20 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
         vm.store(r, to, vm.load(r, from));
     }
 
-    /// Copies `v`'s registration (records, reg) and its family-1 version-1 payment KEM record (payKem, payKemHash) onto `u`'s
+    /// Copies `v`'s registration (records, reg) and its version-1 payment KEM record of `fam` (payKem, payKemHash) onto `u`'s
     /// slots: a node serving another UA's key data and KEM record as `u`'s.
     function _serveAs(address r, bytes32 v, bytes32 u) internal {
         _copy(r, _m(v, 0), _m(u, 0));
         _copyArray(r, _m(v, 6), _m(u, 6));
         _copyArray(
             r,
-            keccak256(abi.encode(uint256(1), keccak256(abi.encode(uint256(1), _m(v, 27))))),
-            keccak256(abi.encode(uint256(1), keccak256(abi.encode(uint256(1), _m(u, 27)))))
+            keccak256(abi.encode(uint256(1), keccak256(abi.encode(uint256(fam), _m(v, 27))))),
+            keccak256(abi.encode(uint256(1), keccak256(abi.encode(uint256(fam), _m(u, 27)))))
         );
         _copy(
             r,
-            keccak256(abi.encode(uint256(1), keccak256(abi.encode(uint256(1), _m(v, 28))))),
-            keccak256(abi.encode(uint256(1), keccak256(abi.encode(uint256(1), _m(u, 28)))))
+            keccak256(abi.encode(uint256(1), keccak256(abi.encode(uint256(fam), _m(v, 28))))),
+            keccak256(abi.encode(uint256(1), keccak256(abi.encode(uint256(fam), _m(u, 28)))))
         );
     }
 
@@ -354,26 +373,66 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
 
     function test_paymentRequestState() public {
         _fixture();
-        path = string.concat(vm.projectRoot(), "/../vectors/ua/payment_request_state.json");
+        _open("payment_request_state.json", COMMENT_1);
+        _secpRows();
+        _msigRows();
+        _groupRows();
+        _kemHashRows();
+        _close();
+    }
+
+    /// Family 2 (pqz-pool L3 Task 7): the same rows, then `k = 2^32 − 1` and `k = 0`.
+    function test_paymentRequestStateFamily2() public {
+        _fixture2();
+        _open("payment_request_state_family2.json", COMMENT_2);
+        _secpRows();
+        _msigRows();
+        _groupRows();
+        _kemHashRows();
+        _kRows();
+        _close();
+    }
+
+    string internal constant COMMENT_1 =
+        "\"_comment\": \"GENERATED by smartcontracts/evm/test/ua/PaymentRequestState.t.sol (PAY_STATE_VECTORS=1), do not edit. zether-pool L3 Task 7: the published-request check's rows of ZAP-0076 (ZAP-0054's payer rule) as the registry's storage words at the layout UAStoreLayout.t.sol pins (UAStore.Layout at slot 0) and the code of every SSTORE2 pointer read, per payee: what registrationOf (an msig: msigStateOf, msigAt for every version, memberAccepted for every slot), paymentKemAt(ua, 1, 1) and paymentRequests(ua, 1, token, seq, 1) read. words: [slot, value]; code: [address, runtime code]. outcome: built (the request form is built), or the refusal. agreed: the caller's majority flag (ARCH-POS-0015). UNAUDITED.\",";
+    string internal constant COMMENT_2 =
+        "\"_comment\": \"GENERATED by smartcontracts/evm/test/ua/PaymentRequestState.t.sol (PAY_STATE_VECTORS=1, test_paymentRequestStateFamily2), do not edit. pqz-pool L3 Task 7: the published-request check's rows of PQP-0115 (ZAP-0054's payer rule, one check for both families) for payment KEM family 2, as the registry's storage words at the layout UAStoreLayout.t.sol pins (UAStore.Layout at slot 0) and the code of every SSTORE2 pointer read, per payee: what registrationOf (an msig: msigStateOf, msigAt for every version, memberAccepted for every slot), paymentKemAt(ua, 2, 1) and paymentRequests(ua, 2, token, seq, 1) read. Key A the PQZ pool's family-2 key of pqz-pool/<set>/requests.json, key B another canonical KEM key; aK the genuine words of pqz-pool/n2048-kmax1024/requests.json's published rows, each below every pool set's q. words: [slot, value]; code: [address, runtime code]. outcome: built (the request form is built), or the refusal. agreed: the caller's majority flag (ARCH-POS-0015). UNAUDITED.\",";
+
+    function _open(string memory file, string memory comment) internal {
+        path = string.concat(vm.projectRoot(), "/../vectors/ua/", file);
         writing = vm.envOr("PAY_STATE_VECTORS", false);
         if (writing) vm.writeFile(path, "");
         _line("{");
-        _line(
-            "\"_comment\": \"GENERATED by smartcontracts/evm/test/ua/PaymentRequestState.t.sol (PAY_STATE_VECTORS=1), do not edit. zether-pool L3 Task 7: the published-request check's rows of ZAP-0076 (ZAP-0054's payer rule) as the registry's storage words at the layout UAStoreLayout.t.sol pins (UAStore.Layout at slot 0) and the code of every SSTORE2 pointer read, per payee: what registrationOf (an msig: msigStateOf, msigAt for every version, memberAccepted for every slot), paymentKemAt(ua, 1, 1) and paymentRequests(ua, 1, token, seq, 1) read. words: [slot, value]; code: [address, runtime code]. outcome: built (the request form is built), or the refusal. agreed: the caller's majority flag (ARCH-POS-0015). UNAUDITED.\","
-        );
+        _line(comment);
         _line(
             string.concat(
                 "\"chainUid\": ", _hx(abi.encodePacked(chain)), ", \"token\": ", _hx(abi.encodePacked(token)), ","
             )
         );
         _line("\"rows\": [");
-        _secpRows();
-        _msigRows();
-        _groupRows();
-        _kemHashRows();
+    }
+
+    function _close() internal {
         _line("]");
         _line("}");
         if (!writing) assertEq(vm.readLine(path), "", "the file ends there");
+    }
+
+    /// A secp256k1 UA with key A at version 1: seq 0 at `k = 2^32 − 1` (`aK2`, the n2048 `published/k-max` words, naming
+    /// key A), taken; seq 1 at `k = 0` (the registry stores any `k`), refused by the request form (`Argument`).
+    function _kRows() internal {
+        (bytes32 u, uint256 k) = _secp(rp, "scaas.vectors.payment-request-state.k");
+        _setKem(rp, u, kemA, _kemSig(SECP, UAKinds.paymentKemRecordDigest(u, fam, 1, kemA), k));
+        bytes memory a1 = aK1;
+        (kq, aK1) = (type(uint32).max, aK2);
+        _publish(rp, u, 0, keccak256(kemA), _kemSig(SECP, _reqDigest(u, 0, keccak256(kemA), aK1), k));
+        (kq, aK1) = (0, a1);
+        _publish(rp, u, 1, 0, _kemSig(SECP, _reqDigest(u, 1, 0, aK1), k));
+        Payee memory p = Payee(rp, u, SECP, 0, 0);
+        _readAll(p, 0);
+        _row("secp256k1/k-max", "built", false, p, 0, false);
+        _readAll(p, 1);
+        _row("secp256k1/k-zero", "Argument", false, p, 1, true);
     }
 
     function _secpRows() internal {
@@ -389,7 +448,7 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
         vm.revertToState(snap);
         // another UA's genuine key data and KEM record (key B at version 1, its hash) served as the payee's
         (bytes32 v, uint256 k) = _secp(rp, "scaas.vectors.payment-request-state.other");
-        _setKem(rp, v, kemB, _kemSig(SECP, UAKinds.paymentKemRecordDigest(v, 1, 1, kemB), k));
+        _setKem(rp, v, kemB, _kemSig(SECP, UAKinds.paymentKemRecordDigest(v, fam, 1, kemB), k));
         _serveAs(address(rp), v, p.ua);
         _readAll(p, 1);
         _row("secp256k1/substituted-kemPk-and-key-data-of-another-ua", "AnonRequestUnverified", false, p, 1, false);
@@ -454,7 +513,7 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
     function _signKem(bytes32 ua, uint256 k) internal returns (bytes memory kem) {
         (address kp, bytes memory kc) = _ptrOf(KEM_LEN, 1, 0x01);
         kem = _slice(kc, 1, 1601);
-        _put(kc, 1 + 1601, _kemSig(SECP, UAKinds.paymentKemRecordDigest(ua, 1, 1, kem), k).signature);
+        _put(kc, 1 + 1601, _kemSig(SECP, UAKinds.paymentKemRecordDigest(ua, fam, 1, kem), k).signature);
         vm.etch(kp, kc);
     }
 
@@ -505,7 +564,7 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
         (keys[0], keys[1]) = (ALICE_K, WALLET_K);
         bytes32[] memory ids = new bytes32[](2);
         (ids[0], ids[1]) = (_pad(vm.addr(ALICE_K)), wm.id);
-        _setKem(rp, q, kemA, _msigSig(dq, keys, ids, UAKinds.paymentKemRecordDigest(q, 1, 1, kemA)));
+        _setKem(rp, q, kemA, _msigSig(dq, keys, ids, UAKinds.paymentKemRecordDigest(q, fam, 1, kemA)));
         _publish(rp, q, 0, 0, _msigSig(dq, keys, ids, _reqDigest(q, 0, 0, aK1)));
         Payee memory p = Payee(rp, q, UAKinds.MSIG, 2, 0);
         _readAll(p, 0);
@@ -514,7 +573,7 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
 
     /// Key `kem` at version 1 and one request (seq `seq`, `kemPkHash` `kh`) by alice alone.
     function _msigRecords(UARegistry r, bytes32 u, bytes memory d, bytes memory kem, uint32 seq, bytes32 kh) internal {
-        IUARegistry.UASig memory s = _aliceSig(d, UAKinds.paymentKemRecordDigest(u, 1, 1, kem));
+        IUARegistry.UASig memory s = _aliceSig(d, UAKinds.paymentKemRecordDigest(u, fam, 1, kem));
         _setKem(r, u, kem, s);
         s = _aliceSig(d, _reqDigest(u, seq, kh, aK1));
         _publish(r, u, seq, kh, s);
@@ -542,7 +601,7 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
                 MS,
                 g.secret,
                 g.vk,
-                UAKinds.uaMessage(MS, UAKinds.PURPOSE_PAYMENT_KEM, UAKinds.paymentKemRecordDigest(u, 1, 1, kemA))
+                UAKinds.uaMessage(MS, UAKinds.PURPOSE_PAYMENT_KEM, UAKinds.paymentKemRecordDigest(u, fam, 1, kemA))
             ),
             g.hints
         );
@@ -570,7 +629,9 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
         BlsMultiKit.Group memory b = BlsMultiKit.group(sks, w, 2);
         assertEq(rp.register(BLSM, b.d, _none(), BlsMultiKit.pop(b, BlsMultiKit.popMsg(b.ua)), ""), b.ua);
         s.signature = BlsMultiKit.sign(
-            b, 3, UAKinds.uaMessage(BLSM, UAKinds.PURPOSE_PAYMENT_KEM, UAKinds.paymentKemRecordDigest(b.ua, 1, 1, kemA))
+            b,
+            3,
+            UAKinds.uaMessage(BLSM, UAKinds.PURPOSE_PAYMENT_KEM, UAKinds.paymentKemRecordDigest(b.ua, fam, 1, kemA))
         );
         _setKem(rp, b.ua, kemA, s);
         s.signature =
@@ -609,7 +670,7 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
         }
     }
 
-    /// ZAP-0054's request `kemPkHash` (owner 2026-12-13): the msig G with two genuine family-1 records for version 1, key A
+    /// ZAP-0054's request `kemPkHash` (owner 2026-12-13): the msig G with two genuine records of `fam` for version 1, key A
     /// on `rp` (landed above) and key B on `rq`; requests on `rp`: seq 0 naming A, seq 1 zero. A row reads G's key data and
     /// its request on `rp` and the KEM record of `rp` (A) or `rq` (B).
     function _kemHashRows() internal {
@@ -617,13 +678,13 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
         _publish(rp, g, 1, 0, _msigSig(_gKey(), _one(ALICE_K), _oneId(ALICE_K), _reqDigest(g, 1, 0, aK1)));
         (bytes32 g2, bytes memory d) = _msig(rq, 1, _eoa(BOB_K), BOB_K);
         assertEq(g2, g, "one id on both registries");
-        _setKem(rq, g, kemB, _msigSig(d, _one(BOB_K), _oneId(BOB_K), UAKinds.paymentKemRecordDigest(g, 1, 1, kemB)));
+        _setKem(rq, g, kemB, _msigSig(d, _one(BOB_K), _oneId(BOB_K), UAKinds.paymentKemRecordDigest(g, fam, 1, kemB)));
         Payee memory pa = Payee(rp, g, UAKinds.MSIG, 2, 0);
         Payee memory pb = Payee(rq, g, UAKinds.MSIG, 2, 0);
         _kemHashRow("kemPkHash/A-request/A-record", pa, pa, 0, "built", false);
         _kemHashRow("kemPkHash/A-request/B-record", pa, pb, 0, "KemHashMismatch", false);
         _kemHashRow("kemPkHash/zero-request/A-record", pa, pa, 1, "built", false);
-        _kemHashRow("kemPkHash/zero-request/B-record", pa, pb, 1, "built", true);
+        _kemHashRow("kemPkHash/zero-request/B-record", pa, pb, 1, "built", fam == 1);
     }
 
     function _gKey() internal pure returns (bytes memory) {
