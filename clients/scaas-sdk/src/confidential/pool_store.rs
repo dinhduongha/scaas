@@ -95,6 +95,8 @@ pub(crate) enum Name {
     /// the SDK's mark beside an imported or outgoing entry whose position holds another leaf: unused, never deleted
     /// (ZAP-0078 "Proven stale")
     Unused { root: u64, position: u64, mark: u8 },
+    /// a posted ASP root's leaf list (public bytes), by its root and its content's hash (ZAP-0056 "`NAMED_ASP` lists")
+    AspList { root: W, hash: W },
     /// kept pages (`spends`: the spend records, else the leaves) of the positions `from..to`, by their content's hash
     Pages {
         spends: bool,
@@ -128,6 +130,10 @@ impl Name {
                 "{}.{from}.{to}.{hash}",
                 if *spends { "s" } else { "l" }
             )),
+            Name::AspList { root, hash } => {
+                let x = |w: &W| crate::text::hex(w).trim_start_matches("0x").to_owned();
+                Ok(format!("a.{}.{}", x(root), x(hash)))
+            }
             Name::Outgoing(h) if ok(h) => Ok(format!("o.{h}")),
             Name::Record { kind, key } if ok(key) => Ok(format!("r.{kind}.{key}")),
             _ => Err(SdkError::Argument),
@@ -153,6 +159,13 @@ impl Name {
                 to: t.parse().ok()?,
                 hash: h.into(),
             }),
+            ("a", Some(r), Some(h), None) => {
+                let w = |s: &str| W::try_from(crate::text::unhex(&format!("0x{s}")).ok()?).ok();
+                Some(Name::AspList {
+                    root: w(r)?,
+                    hash: w(h)?,
+                })
+            }
             ("o", Some(h), None, None) => Some(Name::Outgoing(h.into())),
             ("r", Some(k), Some(key), None) => Some(Name::Record {
                 kind: k.parse().ok()?,

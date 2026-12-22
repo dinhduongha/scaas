@@ -90,6 +90,7 @@ fn req(set: &str, ua: &str, token: &str) -> ZetherAnonScanRequest {
         account: None,
         table_bits: None,
         bound_bits: None,
+        asp: None,
     }
 }
 
@@ -1728,43 +1729,40 @@ async fn in_pool_change_resent_and_imported() {
 #[test]
 fn note_states_by_tier() {
     use ZetherAnonNoteState as S;
-    let line = |passed: bool, creator: bool, mode: u64, excluded: bool, at: Option<u64>| Line {
+    let line = |passed: bool, creator: bool, label: LabelState, at: Option<u64>| Line {
         line: json!({"root": 3, "label": "0x01", "v": {"value": 5}, "liveV": {"value": 5}, "passed": passed,
             "outcome": {"received": 1}, "end": {"live": 3}, "spends": [], "nullifier": null}),
         entry: Some((3, POOL_MARK_REOPENABLE)),
         at,
-        excluded,
+        label,
         creator,
-        mode,
     };
     for (l, want) in [
+        (line(false, true, LabelState::Open, None), [S::Unpassed; 3]),
+        (line(true, true, LabelState::Open, None), [S::Revocable; 3]),
         (
-            line(false, true, CHAIN_DERIVED, false, None),
-            [S::Unpassed; 3],
-        ),
-        (
-            line(true, true, CHAIN_DERIVED, false, None),
-            [S::Revocable; 3],
-        ),
-        (
-            line(true, false, CHAIN_DERIVED, true, None),
+            line(true, false, LabelState::Excluded, None),
             [S::LockedForAnotherOwner; 3],
         ),
         (
-            line(true, true, CHAIN_DERIVED, true, None),
+            line(true, true, LabelState::Excluded, None),
             [S::Excluded; 3],
         ),
         (
-            line(true, false, NAMED_ASP, false, None),
+            line(true, false, LabelState::NoWitness, None),
             [S::NoVerifiedWitness; 3],
         ),
         (
-            line(true, false, CHAIN_DERIVED, false, Some(4)),
+            line(true, false, LabelState::Open, Some(4)),
             [S::Waiting; 3],
         ),
         (
-            line(false, false, CHAIN_DERIVED, false, None),
+            line(false, false, LabelState::Open, None),
             [S::Spendable, S::Watched, S::Received],
+        ),
+        (
+            line(false, false, LabelState::OlderRoot, None),
+            [S::SpendableOlderRoot, S::Watched, S::Received],
         ),
     ] {
         let got = [Tier::Spend, Tier::Full, Tier::Incoming].map(|t| note(t, &l).state);
@@ -1887,3 +1885,6 @@ async fn account_named_later_reads_from_zero() {
         assert_eq!(scan(&s2, &keyed, &[1]).await.unwrap(), fresh, "{name}");
     }
 }
+
+#[path = "pool_asp_tests.rs"]
+mod asp;

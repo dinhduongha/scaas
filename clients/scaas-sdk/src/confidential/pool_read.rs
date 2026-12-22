@@ -501,7 +501,8 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, Re
         (true, Some(ua)) => Some(w(slot_of("poolNonce[U]", &ua).map_err(internal)?).await?),
         _ => None,
     };
-    if p.kind == Kind::Head && mode == NAMED_ASP {
+    // ZAP-0056: at the final block for a note's state, at the head for a proof's root
+    if mode == NAMED_ASP {
         let mut ar = Vec::with_capacity(RING as usize);
         for s in ring("aspRoots[0]").map_err(internal)? {
             ar.push(w(s).await?);
@@ -549,6 +550,36 @@ fn newest(ring: &[W], count: u64) -> Result<W, SdkError> {
         return Err(node_fault());
     }
     Ok(r)
+}
+
+/// The roots of `ring` after `count` posts, newest first. A slot the count says is written and holds none is the node's
+/// fault.
+fn window(ring: &[W], count: u64) -> Result<Vec<W>, SdkError> {
+    (0..count.min(RING))
+        .map(|i| newest(ring, count - i))
+        .collect()
+}
+
+/// The ASP window at the head (ZAP-0056: for the lists kept for proving alone), newest first.
+pub(crate) async fn asp_window_at_head(
+    sdk: &Sdk,
+    chain: &str,
+    token: &str,
+) -> Result<Vec<W>, SdkError> {
+    let (_, _, pool) = evm(sdk, chain)?;
+    let t = Address::from(addr20(&token.to_ascii_lowercase())?);
+    let slots = (ns("aspSeq")?, ns("aspRoots[0]")?);
+    let (pool, slots) = (&pool, &slots);
+    let a = pool
+        .read_at_block(BlockChoice::Latest, PURPOSE, |at| async move {
+            let mut ring = Vec::with_capacity(RING as usize);
+            for i in 0..RING {
+                ring.push(word(pool, &at, t, &add(&slots.1, i)).await?);
+            }
+            Ok((word(pool, &at, t, &slots.0).await?, ring))
+        })
+        .await?;
+    window(&a.value.1, field(&a.value.0, "aspSeq")?)
 }
 
 /// `pages` appended to `from` through `ua-rs`'s tree call, in runs of its bound; with `follow`, that position's path.
@@ -607,6 +638,8 @@ pub(crate) struct Pages {
     /// under `CHAIN_DERIVED`: the association tree rebuilt and checked against the block's newest association root,
     /// and the deposits read (from the cursor's position at its epoch, else from 0) with their `excluded` flags
     pub assoc: Option<FinalAssoc>,
+    /// under `NAMED_ASP`: the ASP window's roots, newest first
+    pub asp: Vec<W>,
     /// the deposit records from `deposit_from` (under `CHAIN_DERIVED` the association pages' first position) to
     /// `depositLabels.length`, and the spend records from the cursor's to `spendCount` (ZAP-0010, ZAP-0013)
     pub deposit_from: u64,
@@ -786,6 +819,10 @@ async fn pages_of(
         from,
         resumed: r.resumed,
         assoc,
+        asp: match &r.asp {
+            Some((w, ring)) => window(ring, field(w, "aspSeq")?)?,
+            None => vec![],
+        },
         next_index,
         delivery_count: field(&r.counters, "deliveryCount")?,
         leaves: r.leaves,

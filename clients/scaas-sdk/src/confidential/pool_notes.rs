@@ -23,7 +23,10 @@
 //!   (ARCH-POS-0031), committed with the lines after the whole range succeeded; a failed run commits nothing.
 
 use super::pool::{on_handle, spend, Door};
-use super::pool_read::{change_index, final_scan, node_fault, Pages, TransferWords, Words, HIDDEN};
+use super::pool_asp::{classify, parse, AspList, LabelState};
+use super::pool_read::{
+    asp_window_at_head, change_index, final_scan, node_fault, Pages, TransferWords, Words, HIDDEN,
+};
 use super::pool_scan::{
     advance, credits as credits_of, fld, import, position, received, resend, roots, Ctx, Moved,
     Roots, Span,
@@ -41,7 +44,7 @@ use scaas_ua::wallet::{
     POOL_MARK_IMPORTED, POOL_MARK_REOPENABLE,
 };
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{btree_map::Entry, BTreeMap, BTreeSet};
 use std::sync::Arc;
 use zether_prover::pool::DepositSource;
 
@@ -134,7 +137,6 @@ const LINE_RECORD: u8 = 8;
 /// A deposit record's `source` of a public deposit (ZAP-0010).
 const PUBLIC: u8 = 2;
 /// `associationMode` (ZAP-0044).
-const CHAIN_DERIVED: u64 = 1;
 const NAMED_ASP: u64 = 2;
 
 /// A pool amount as `ua-rs` recovered it (ZAP-0078 "Display states"): known, `unknown` (the handle lacks it), `above
@@ -152,11 +154,14 @@ pub enum ZetherAnonAmount {
 pub enum ZetherAnonNoteState {
     /// live, its label's exit open
     Spendable,
+    /// under `NAMED_ASP`, live and at risk: a verified older root's list includes its label, a newer one omits it or is not
+    /// held; spend before newer posts push that root out (ZAP-0026)
+    SpendableOlderRoot,
     /// what a full view handle shows of a note the spend handle would show spendable
     Watched,
     /// what an incoming view handle shows of a received note: it does not report the spend status, so never a balance
     Received,
-    /// under `CHAIN_DERIVED`, its label excluded: the exit is the ragequit (ZAP-0026)
+    /// its label excluded (`CHAIN_DERIVED`), or in no list of the window, every one held (`NAMED_ASP`): the exit is the ragequit (ZAP-0026)
     Excluded,
     /// under `NAMED_ASP`, no held list rebuilds a root of the ring for its label (ZAP-0026; Task 8's lists)
     NoVerifiedWitness,
@@ -215,6 +220,19 @@ pub struct ZetherAnonNotes {
     pub notes: Vec<ZetherAnonNote>,
     /// the received hidden credits (ZAP-0053 (3)), by nullifier, read with the Zether account's key
     pub credits: Vec<ZetherAnonCredit>,
+    /// `AspListRefused`: the lists of this call, by their place in it, that were dropped (malformed, over the caller's
+    /// limit, or of no root of the ASP's window); their evidence is taken as not held
+    pub asp_refused: Vec<u32>,
+}
+
+/// The posted ASP roots' leaf lists a caller hands a scan (`NAMED_ASP`; ZAP-0056): the SDK fetches none.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZetherAnonAspLists {
+    /// the most bytes a list may have (ZAP-0026 "the size limit the wallet sets"), checked before any is parsed
+    pub limit: u64,
+    /// each list whole, `0x` + hex of its records `u32be(position) ‖ Fr32be(label)`
+    pub lists: Vec<String>,
 }
 
 /// A received hidden credit (ZAP-0053 (3)): the kind-3 spend's nullifier and the amount recovered from the slots of
@@ -248,9 +266,12 @@ pub struct ZetherAnonScanRequest {
     pub table_bits: Option<u32>,
     #[serde(default)]
     pub bound_bits: Option<u32>,
+    /// under `NAMED_ASP`: posted roots' lists; those of a window root are kept for the next scans, so each is handed once
+    #[serde(default)]
+    pub asp: Option<ZetherAnonAspLists>,
 }
 
-/// A line as kept: `poolRecover`'s line (each spend with its ordinal in `poolSpends`) and the label's `excluded` flag as
+/// A line as kept: `poolRecover`'s line (each spend with its ordinal in `poolSpends`) and its label's state as
 /// last read.
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -260,10 +281,9 @@ struct Line {
     entry: Option<(u64, u8)>,
     /// a waiting line: the ordinal of the spend record its nullifier is compared from
     at: Option<u64>,
-    excluded: bool,
-    /// the pool's `ragequitMode` is `CREATOR`, and its `associationMode` (constant per pool)
+    label: LabelState,
+    /// the pool's `ragequitMode` is `CREATOR` (constant per pool)
     creator: bool,
-    mode: u64,
 }
 
 impl Line {
@@ -335,7 +355,7 @@ fn amount(v: &Value) -> ZetherAnonAmount {
 /// A kept line's note under its pool's modes (ZAP-0078's states), as `tier` shows it.
 fn note(tier: Tier, l: &Line) -> ZetherAnonNote {
     use ZetherAnonNoteState as S;
-    let (creator, mode) = (l.creator, l.mode);
+    let creator = l.creator;
     let line = &l.line;
     let received = fld(line, "outcome").get("received").and_then(Value::as_u64);
     let live = fld(line, "end").get("live").and_then(Value::as_u64);
@@ -348,13 +368,24 @@ fn note(tier: Tier, l: &Line) -> ZetherAnonNote {
         _ if creator && received.is_some() && *fld(line, "passed") == json!(false) => {
             (S::Unpassed, None)
         }
-        _ if mode == CHAIN_DERIVED && l.excluded => match (received, creator) {
-            (Some(_), false) => (S::LockedForAnotherOwner, Some(ZetherAnonExit::Cooperative)),
-            _ => (S::Excluded, Some(ZetherAnonExit::Ragequit)),
-        },
-        _ if mode == NAMED_ASP => (S::NoVerifiedWitness, Some(ZetherAnonExit::Ragequit)),
+        _ if matches!(l.label, LabelState::Excluded | LabelState::NoWitness) => {
+            // ZAP-0046: a received `LINEAGE` note's ragequit pays the depositor's line
+            let locked = received.is_some() && !creator;
+            let exit = if locked {
+                ZetherAnonExit::Cooperative
+            } else {
+                ZetherAnonExit::Ragequit
+            };
+            let state = match l.label {
+                LabelState::NoWitness => S::NoVerifiedWitness,
+                _ if locked => S::LockedForAnotherOwner,
+                _ => S::Excluded,
+            };
+            (state, Some(exit))
+        }
         _ if creator && received.is_some() => (S::Revocable, None),
         _ => match tier {
+            Tier::Spend if l.label == LabelState::OlderRoot => (S::SpendableOlderRoot, None),
             Tier::Spend => (S::Spendable, None),
             Tier::Full => (S::Watched, None),
             Tier::Incoming => (S::Received, None),
@@ -727,9 +758,8 @@ impl State {
                 line,
                 entry: None,
                 at: None,
-                excluded: false,
+                label: LabelState::Open,
                 creator: p.creator,
-                mode: p.mode,
             };
             let nf = l.nullifier();
             self.lines.insert(root, l);
@@ -1136,6 +1166,12 @@ async fn attempt<H: Door>(
         }
     };
     let p = final_scan(sdk, &r.chain, &r.token, ua, mark.as_ref()).await?;
+    // the window a proof is made against, for the lists kept for proving alone: read by every scan of such a pool, so the
+    // requests say nothing of the lists handed
+    let head_window = match p.mode {
+        NAMED_ASP => asp_window_at_head(sdk, &r.chain, &r.token).await?,
+        _ => vec![],
+    };
     let (start, mut st, mut kept) = match from.filter(|_| p.resumed) {
         Some((c, st, k)) => (Some(c), st, k),
         None => (None, State::new(*tier), Kept::default()),
@@ -1398,10 +1434,19 @@ async fn attempt<H: Door>(
             .filter(|d| d.excluded)
             .map(|d| crate::text::hex(&d.label)),
     );
+    // under `NAMED_ASP` the label's state over the lists held of the final block's window (ZAP-0026)
+    let (held, asp_refused) = asp_lists(sdk, r, scope, &p, &head_window, &all, &mut st).await?;
     for l in st.lines.values_mut() {
-        l.excluded = fld(&l.line, "label")
-            .as_str()
-            .is_some_and(|s| excluded.contains(s));
+        let label = fld(&l.line, "label").as_str().unwrap_or_default();
+        l.label = match p.mode {
+            NAMED_ASP => match hex_of(label) {
+                Ok(w) => classify(&w, &p.asp, &held),
+                // a line of unknown value continued without its label: nothing shown of it
+                Err(_) => LabelState::NoWitness,
+            },
+            _ if excluded.contains(label) => LabelState::Excluded,
+            _ => LabelState::Open,
+        };
     }
     let changed: Vec<(Name, String)> = st
         .lines
@@ -1470,8 +1515,69 @@ async fn attempt<H: Door>(
         block: Some(p.block),
         notes: st.lines.values().map(|l| note(*tier, l)).collect(),
         credits: paid.into_values().collect(),
+        asp_refused,
     };
     Ok(Some((notes, got)))
+}
+
+/// The ASP lists held after a scan: the kept ones and those `r` hands, each of a root of the final block's window or of the
+/// head's (the latter for proving alone: [`classify`] reads the final window only, so at most a window of them beside it);
+/// a kept one of neither goes. With the places of the handed ones refused.
+async fn asp_lists(
+    sdk: &Sdk,
+    r: &ZetherAnonScanRequest,
+    scope: &Scope,
+    p: &Pages,
+    head: &[W],
+    all: &[Name],
+    st: &mut State,
+) -> Result<(BTreeMap<W, AspList>, Vec<u32>), SdkError> {
+    use base64::engine::{general_purpose::STANDARD_NO_PAD, Engine};
+    let current = |root: &W| p.asp.contains(root) || head.contains(root);
+    let (mut held, mut refused) = (BTreeMap::new(), vec![]);
+    for n in all {
+        let Name::AspList { root, hash } = n else {
+            continue;
+        };
+        let text = match current(root) {
+            true => get(sdk, &r.seed, scope, n).await?,
+            false => None,
+        };
+        let list = text
+            .and_then(|t| STANDARD_NO_PAD.decode(t).ok())
+            .filter(|b| scaas_ua::keccak256(b) == *hash)
+            .and_then(|b| parse(&b, u64::MAX))
+            .filter(|l| l.root == *root);
+        match list {
+            Some(l) => {
+                held.insert(*root, l);
+            }
+            None => st.remove(n.clone()),
+        }
+    }
+    let Some(handed) = &r.asp else {
+        return Ok((held, refused));
+    };
+    for (i, t) in handed.lists.iter().enumerate() {
+        let list = Some(t)
+            .filter(|t| t.len() as u64 / 2 <= handed.limit.saturating_add(1))
+            .and_then(|t| crate::text::unhex(t).ok())
+            .and_then(|b| Some((parse(&b, handed.limit)?, b)))
+            .filter(|(l, _)| current(&l.root));
+        let Some((l, b)) = list else {
+            refused.push(u32::try_from(i).map_err(|_| SdkError::Argument)?);
+            continue;
+        };
+        if let Entry::Vacant(e) = held.entry(l.root) {
+            let n = Name::AspList {
+                root: l.root,
+                hash: scaas_ua::keccak256(&b),
+            };
+            st.write(n, STANDARD_NO_PAD.encode(&b));
+            e.insert(l);
+        }
+    }
+    Ok((held, refused))
 }
 
 /// The page of the read's leaves that holds `at` (a kept one below the checkpoint), with its first position.
@@ -1523,6 +1629,7 @@ async fn notes_on<H: Door>(
             block: None,
             notes: vec![],
             credits: vec![],
+            asp_refused: vec![],
         });
     };
     Ok(ZetherAnonNotes {
@@ -1532,6 +1639,7 @@ async fn notes_on<H: Door>(
             .await?
             .into_values()
             .collect(),
+        asp_refused: vec![],
     })
 }
 
