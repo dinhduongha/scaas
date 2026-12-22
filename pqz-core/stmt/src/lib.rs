@@ -17,6 +17,9 @@
 //! `recipientsHash`, word 320 is `M`, `amount` is 0. `parse(7, …)` and `decode_input` return it as `Stmt::Multi`
 //! (P6-ANON S3); it has no `Form` (one length per `(M, A)`, not per op), so `Stmt::form()` is `None` for it.
 //!
+//! Op 16 `OP_TRANSFER_TAX` (`R_TX_TAX`, the taxed confidential payment) has its own decoder and builder in [`tax`], under two
+//! ids of its own that serve nothing else (PTX-0021); no other id serves it.
+//!
 //! `no_std` + `alloc`, no dependencies, no `unsafe`, no floats; parsing borrows (no allocation), only the builders
 //! allocate. Hashes (`ctHash`, `authDigest`, `entryRef`) need Keccak and stay with the callers.
 
@@ -170,7 +173,7 @@ fn known(id: &[u8]) -> bool {
 }
 
 /// The forms `id` serves (K3-0004): [`SPLIT_FORMS`] for `PQZL_SPLIT_ID`, [`FORMS`] for `PQZL_ID` and this set's PQZH id
-/// (op 7 too: `built_legs`), none for another id.
+/// (op 7 too: `built_legs`), none for another id (the tax ids serve op 16 only, which has no `Form`).
 pub fn forms(id: &Word) -> &'static [Form] {
     if *id == PQZL_SPLIT_ID {
         &SPLIT_FORMS
@@ -184,7 +187,14 @@ pub fn forms(id: &Word) -> &'static [Form] {
 /// `MAX_PROOF(id)`; `None` for an id this codec does not know. A pool id (ops 8-12, 14) has PQZH's outer tier,
 /// `MAX_PROOF_PQZH` (PQP-0050; the inner tier is the variant's `max_proof_len`, checked by the pool verify)
 pub fn max_proof(id: &Word) -> Option<usize> {
-    if *id == PQZL_ID || *id == PQZL_SPLIT_ID {
+    if [
+        PQZL_ID,
+        PQZL_SPLIT_ID,
+        tax::PQZL_TAX_ID,
+        tax::PQZL_TAX_SPLIT_ID,
+    ]
+    .contains(id)
+    {
         Some(MAX_PROOF_PQZL)
     } else if is_pqzh(id) || pool::is_pool_id(id) {
         Some(MAX_PROOF_PQZH)
@@ -365,6 +375,8 @@ pub enum Reject {
     Token,
     /// a pool statement whose `proofSystemId` is not one of this set's pool ids (PQP-0051)
     Id,
+    /// op 16: a rule block word above its range (the word's name; PTX-0001)
+    TaxWord(&'static str),
     /// precompile input framing (short, length field, over MAX_INPUT)
     Input,
     /// proof empty or over MAX_PROOF(id)
@@ -522,12 +534,15 @@ pub struct Disclose<'a> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[allow(clippy::large_enum_variant)] // Tax: the header and the rule block by value; the decoder never allocates
 pub enum Stmt<'a> {
     Register(Register<'a>),
     Debit(Debit<'a>),
     Disclose(Disclose<'a>),
     /// op 7 `R_TXM` (`parse_multi`)
     Multi(Multi<'a>),
+    /// op 16 `R_TX_TAX` ([`tax::parse_tax`])
+    Tax(tax::Tax<'a>),
     /// op 6, empty statement
     SelfTest,
     /// ops 8-12 and 14, the anonymity pool's statements (`pool::decode_pool`; pqz-pool L1 Task 22, PQP-0050)
@@ -574,7 +589,7 @@ impl<'a> Stmt<'a> {
             Stmt::Register(_) => Some(Form::Register),
             Stmt::Debit(d) => Some(d.form),
             Stmt::Disclose(d) => Some(d.form),
-            Stmt::Multi(_) | Stmt::SelfTest | Stmt::Pool(_) => None,
+            Stmt::Multi(_) | Stmt::Tax(_) | Stmt::SelfTest | Stmt::Pool(_) => None,
         }
     }
     pub fn proof_system_id(&self) -> Option<&Word> {
@@ -583,6 +598,7 @@ impl<'a> Stmt<'a> {
             Stmt::Debit(d) => Some(&d.header[H_ID]),
             Stmt::Disclose(d) => Some(&d.words[1]),
             Stmt::Multi(m) => Some(&m.header[H_ID]),
+            Stmt::Tax(t) => Some(&t.header[H_ID]),
             Stmt::Pool(p) => Some(&p.header.psid),
             Stmt::SelfTest => None,
         }
@@ -603,6 +619,7 @@ impl<'a> Stmt<'a> {
         match self {
             Stmt::SelfTest => {}
             Stmt::Multi(m) => return m.encode(),
+            Stmt::Tax(t) => return t.encode(),
             Stmt::Pool(p) => return p.encode(),
             Stmt::Register(r) => {
                 out.reserve(Form::Register.stmt_len());
@@ -652,7 +669,7 @@ impl<'a> Stmt<'a> {
 
 /// Decode the statement of `op` with every D15 / R6 rule, in the order of `pqz_kat.py parse` (opTag, a known id, op 1's
 /// form by length under that id, the id serves the form, length, scalars, kind, salt, auditorOn, zero words,
-/// coefficients), so both name the same reason; op 7 by `parse_multi`. Borrows `stmt`; allocates nothing.
+/// coefficients), so both name the same reason; op 7 by `parse_multi`, op 16 by `tax::parse_tax`. Borrows `stmt`; allocates nothing.
 pub fn parse(op: u8, stmt: &[u8]) -> Result<Stmt<'_>, Reject> {
     if op == OP_SELFTEST {
         return if stmt.is_empty() {
@@ -663,6 +680,9 @@ pub fn parse(op: u8, stmt: &[u8]) -> Result<Stmt<'_>, Reject> {
     }
     if op == OP_TRANSFER_MULTI {
         return parse_multi(stmt).map(Stmt::Multi);
+    }
+    if op == tax::OP_TRANSFER_TAX {
+        return tax::parse_tax(stmt).map(Stmt::Tax);
     }
     if !(OP_TRANSFER..=OP_DISCLOSE_RECEIVER).contains(&op) {
         return Err(Reject::Op);
@@ -1219,6 +1239,8 @@ pub fn decode_input(b: &[u8]) -> Result<Input<'_>, Reject> {
 
 /// the anonymity pool's statements (core section 7)
 pub mod pool;
+/// the taxed confidential payment's statement
+pub mod tax;
 
 #[cfg(test)]
 mod tests;
