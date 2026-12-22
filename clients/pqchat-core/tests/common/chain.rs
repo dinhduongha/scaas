@@ -880,7 +880,11 @@ pub async fn register_kind(sdk: &Arc<Sdk>, seed: &str, account: u32, kem: bool, 
     .unwrap();
     let ua = writes[0].ua();
     for w in writes {
-        let q = acc.quote_registry_write(w.clone()).await.unwrap();
+        let q = acc
+            .quote_registry_write(w.clone())
+            .await
+            .unwrap()
+            .expect("not stored yet");
         let op = acc.submit_registry_write(w.clone(), q).await.unwrap();
         let s = follow(sdk, op).await;
         assert!(matches!(s, OpState::Landed { .. }), "{}: {s:?}", w.entry());

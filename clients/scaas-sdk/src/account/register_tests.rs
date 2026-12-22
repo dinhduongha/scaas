@@ -474,7 +474,8 @@ async fn pq_registration_one_transaction_above_2_24() {
         .account()
         .quote_registry_write(ws[0].clone())
         .await
-        .unwrap();
+        .unwrap()
+        .expect("not stored yet");
     assert_eq!((q.gas_limit, q.regular_gas), (whole, regular));
     assert_eq!(
         q.gas_from.as_ref().map(|f| f.base.clone()),
@@ -558,7 +559,8 @@ async fn registry_write_estimate_above_the_rows_raises_the_regular_bound() {
         .account()
         .quote_registry_write(ws[0].clone())
         .await
-        .unwrap();
+        .unwrap()
+        .expect("not stored yet");
     assert_eq!((q.gas_limit, q.regular_gas), (95_000_000, regular));
     assert_eq!(
         q.gas_from.map(|f| f.base),
@@ -570,7 +572,8 @@ async fn registry_write_estimate_above_the_rows_raises_the_regular_bound() {
         .account()
         .quote_registry_write(ws[0].clone())
         .await
-        .unwrap();
+        .unwrap()
+        .expect("not stored yet");
     assert_eq!(
         (q.gas_limit, q.regular_gas),
         (fig(91_000_000, len), fig(3_010_000, len)),
@@ -613,7 +616,8 @@ async fn pq_registration_two_steps_above_the_block_share() {
         .account()
         .quote_registry_write(ws[0].clone())
         .await
-        .unwrap();
+        .unwrap()
+        .expect("not stored yet");
     assert_eq!(
         (q.gas_limit, q.regular_gas),
         (fig(41_000_000, l1), fig(1_310_000, l1))
@@ -765,7 +769,8 @@ async fn pq_registration_resumes_the_second_step() {
         .account()
         .quote_registry_write(ws[0].clone())
         .await
-        .unwrap();
+        .unwrap()
+        .expect("not stored yet");
     assert_eq!(
         (Some(q.gas_limit), Some(q.regular_gas)),
         (s2.gas, s2.regular_gas)
@@ -817,7 +822,8 @@ async fn registration_regular_above_the_cap_refused() {
         .account()
         .quote_registry_write(ws[0].clone())
         .await
-        .unwrap();
+        .unwrap()
+        .expect("not stored yet");
     assert_eq!(
         (q.gas_limit, q.regular_gas),
         (fig(5_000_000, len), fig(1_000_000, len))

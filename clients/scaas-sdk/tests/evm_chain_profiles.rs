@@ -669,6 +669,7 @@ async fn a_declared_path_is_not_read_from_the_profile() {
                 .quote_registry_write(ws.last().unwrap().clone())
                 .await
                 .unwrap_or_else(|e| panic!("{key}: {e:?}"));
+            let q = q.expect("not stored yet");
             gas.push((q.gas_limit, q.regular_gas));
         }
         assert_eq!(gas[0], gas[1], "{key}: the declared path moved the quote");

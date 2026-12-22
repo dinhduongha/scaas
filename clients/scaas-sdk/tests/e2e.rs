@@ -286,7 +286,11 @@ async fn register_with_sdk(
     assert!(!writes.is_empty());
     let ua = writes[0].ua();
     for w in writes {
-        let q = acc.quote_registry_write(w.clone()).await.unwrap();
+        let q = acc
+            .quote_registry_write(w.clone())
+            .await
+            .unwrap()
+            .expect("not stored yet");
         let op = acc.submit_registry_write(w.clone(), q).await.unwrap();
         let s = follow(sdk, op).await;
         assert!(matches!(s, OpState::Landed { .. }), "{}: {s:?}", w.entry());
@@ -614,7 +618,11 @@ async fn e2e_pqz_pop_split_stored_on_anvil() {
     assert_eq!(entries[1], "storePqzPop");
     let ua = writes[0].ua();
     for w in writes {
-        let q = acc.quote_registry_write(w.clone()).await.unwrap();
+        let q = acc
+            .quote_registry_write(w.clone())
+            .await
+            .unwrap()
+            .expect("not stored yet");
         let op = acc.submit_registry_write(w.clone(), q).await.unwrap();
         let s = follow(&sdk, op).await;
         assert!(matches!(s, OpState::Landed { .. }), "{}: {s:?}", w.entry());
@@ -758,7 +766,11 @@ async fn e2e_sponsored_registration_then_pay_on_anvil() {
         .unwrap();
     assert_eq!(writes.len(), 1);
     for w in writes {
-        let q = acc.quote_registry_write(w.clone()).await.unwrap();
+        let q = acc
+            .quote_registry_write(w.clone())
+            .await
+            .unwrap()
+            .expect("not stored yet");
         let op = acc.submit_registry_write(w, q).await.unwrap();
         let s = follow(&sender, op).await;
         assert!(matches!(s, OpState::Landed { .. }), "registration: {s:?}");
@@ -1111,7 +1123,11 @@ async fn guardian_recovery_via_execute() {
 #[cfg(feature = "account")]
 async fn land_write(sdk: &Arc<Sdk>, w: Arc<scaas_sdk::account::RegistryWrite>) {
     let acc = sdk.account();
-    let q = acc.quote_registry_write(w.clone()).await.unwrap();
+    let q = acc
+        .quote_registry_write(w.clone())
+        .await
+        .unwrap()
+        .expect("not stored yet");
     let op = acc.submit_registry_write(w.clone(), q).await.unwrap();
     let s = follow(sdk, op).await;
     assert!(matches!(s, OpState::Landed { .. }), "{}: {s:?}", w.entry());
@@ -2345,7 +2361,11 @@ async fn e2e_pqz_debit_on_a_node() {
             writes.iter().map(|w| w.entry()).collect::<Vec<_>>()
         );
         for w in writes {
-            let q = acc.quote_registry_write(w.clone()).await.unwrap();
+            let q = acc
+                .quote_registry_write(w.clone())
+                .await
+                .unwrap()
+                .expect("not stored yet");
             println!(
                 "M20 register {a} {} quote gas_limit {} regular_gas {}",
                 w.entry(),

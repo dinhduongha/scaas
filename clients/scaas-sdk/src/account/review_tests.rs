@@ -76,6 +76,11 @@ impl T {
 
 /// An unregistered seed on a chain of `block` gas limit whose registry lists both payment KEM families.
 async fn setup(block: u64, limits: Limits) -> T {
+    setup_on(block, limits, None).await
+}
+
+/// [`setup`] on a chain profile of the L1 fee model `l1_fee`.
+async fn setup_on(block: u64, limits: Limits, l1_fee: Option<crate::L1Fee>) -> T {
     let chain = fake();
     chain.lock().unwrap().block_gas_limit = block;
     let url = serve(chain.clone()).await;
@@ -107,7 +112,7 @@ async fn setup(block: u64, limits: Limits) -> T {
             gas_opt_in: vec![crate::op::gas::REFERENCE.into()],
             dexes: vec![],
             wrappers: vec![],
-            l1_fee: None,
+            l1_fee,
             pinned_reads: true,
             disabled_kinds: vec![],
             family_params: None,
@@ -449,3 +454,7 @@ async fn registration_without_a_pool_signer_refused() {
     let v = acc.review_register(t.req(ED25519, both())).await.unwrap();
     acc.prepare_register(v).await.unwrap();
 }
+
+#[cfg(all(feature = "zether-anon", feature = "pqz"))]
+#[path = "review_sends_tests.rs"]
+mod sends;

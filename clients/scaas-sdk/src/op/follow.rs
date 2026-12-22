@@ -358,14 +358,68 @@ async fn tx_detail(
 }
 
 /// A registry write (plan T13) by its record at the final block: present is `Landed` (whoever sent it: a registration is
-/// portable), on a decisive read as the operations'; else the payer's transaction's own facts as a native send's (final and
-/// failed `Reverted`, replaced `Consumed`).
+/// portable), on a decisive read as the operations'; else the payer's transaction's own facts, never against a record that
+/// may be there (CLI-SDK-0030's Change of 2026-12-13 on the fee sources, (4)): final and failed is `Reverted` only with the
+/// record absent on a decisive read at a final block at or after the receipt's, since another sender's write may have landed
+/// before it; replaced is `Consumed` with the record absent on a decisive read, whatever its block.
 #[cfg(feature = "account")]
 async fn registry_state(
     pool: &scaas_rpc::evm::EvmPool,
     row: &Row,
     choice: scaas_rpc::pool::BlockChoice,
 ) -> Result<OpState, SdkError> {
+    let first = record_at(pool, row, choice).await?;
+    if let Some(s) = first.landed() {
+        return Ok(s);
+    }
+    let in_flight = |detail| OpState::InFlight { detail };
+    Ok(match native_state(pool, row, choice).await {
+        OpState::Landed { .. } => in_flight(InFlight::TxIncluded),
+        OpState::Consumed { .. } if !first.absent_from(0) => in_flight(InFlight::TxReplaced),
+        OpState::Reverted { block, hash } => {
+            let last = match first.absent_from(block) {
+                true => first,
+                false => record_at(pool, row, choice).await?,
+            };
+            match last.landed() {
+                Some(s) => s,
+                None if last.absent_from(block) => OpState::Reverted { block, hash },
+                None => in_flight(InFlight::TxFinalFailed),
+            }
+        }
+        s => s,
+    })
+}
+
+/// One read of a registry write's record: whether it is there, the block and hash read at, whether the read decides.
+#[cfg(feature = "account")]
+struct RecordRead {
+    holds: bool,
+    block: u64,
+    hash: String,
+    decisive: bool,
+}
+
+#[cfg(feature = "account")]
+impl RecordRead {
+    fn landed(&self) -> Option<OpState> {
+        (self.holds && self.decisive).then(|| OpState::Landed {
+            block: self.block,
+            hash: self.hash.clone(),
+        })
+    }
+    /// absent on a decisive read at `block` or later
+    fn absent_from(&self, block: u64) -> bool {
+        self.decisive && !self.holds && self.block >= block
+    }
+}
+
+#[cfg(feature = "account")]
+async fn record_at(
+    pool: &scaas_rpc::evm::EvmPool,
+    row: &Row,
+    choice: scaas_rpc::pool::BlockChoice,
+) -> Result<RecordRead, SdkError> {
     use crate::account::{record_call, record_call2, record_holds, record_holds2, Landed};
     let landed = Landed::parse(&row.batch).ok_or(SdkError::Internal)?;
     let ua: [u8; 32] = unhex(&row.from)?
@@ -395,14 +449,12 @@ async fn registry_state(
         .await?;
     let strict = pool.pool().policy() == Policy::StrictMajority;
     let decisive = strict || (a.members == [0] && pool.pool().class(0) != Class::Discovered);
-    Ok(match a.value {
-        (true, block, hash) if decisive => OpState::Landed { block, hash },
-        _ => match native_state(pool, row, choice).await {
-            OpState::Landed { .. } => OpState::InFlight {
-                detail: InFlight::TxIncluded,
-            },
-            s => s,
-        },
+    let (holds, block, hash) = a.value;
+    Ok(RecordRead {
+        holds,
+        block,
+        hash,
+        decisive,
     })
 }
 

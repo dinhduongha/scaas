@@ -205,7 +205,11 @@ async fn run() {
         .await
         .unwrap()
         .expect("version 1 not stored yet");
-    let q = acc.quote_registry_write(wr.clone()).await.unwrap();
+    let q = acc
+        .quote_registry_write(wr.clone())
+        .await
+        .unwrap()
+        .expect("not stored yet");
     w.follow_landed(acc.submit_registry_write(wr, q).await.unwrap())
         .await;
 

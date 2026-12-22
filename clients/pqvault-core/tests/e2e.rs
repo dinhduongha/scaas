@@ -419,7 +419,11 @@ async fn register_on(d: &Device, key: &KeyRef, chain: &str) {
     .await
     .unwrap();
     for w in writes {
-        let q = acc.quote_registry_write(w.clone()).await.unwrap();
+        let q = acc
+            .quote_registry_write(w.clone())
+            .await
+            .unwrap()
+            .expect("not stored yet");
         let op = acc.submit_registry_write(w.clone(), q).await.unwrap();
         let s = follow(&d.sdk, op).await;
         assert!(matches!(s, OpState::Landed { .. }), "{}: {s:?}", w.entry());
@@ -1456,7 +1460,11 @@ async fn kem_rotation_and_msig_admin() {
         .unwrap()
         .expect("version 1 not stored yet");
     let acc = db.sdk.account();
-    let q = acc.quote_registry_write(w.clone()).await.unwrap();
+    let q = acc
+        .quote_registry_write(w.clone())
+        .await
+        .unwrap()
+        .expect("not stored yet");
     let op = acc.submit_registry_write(w, q).await.unwrap();
     assert!(matches!(follow(&db.sdk, op).await, OpState::Landed { .. }));
     assert!(
@@ -1590,7 +1598,11 @@ async fn kem_rotation_and_msig_admin() {
         .await
         .unwrap()
     {
-        let q = acc.quote_registry_write(w.clone()).await.unwrap();
+        let q = acc
+            .quote_registry_write(w.clone())
+            .await
+            .unwrap()
+            .expect("not stored yet");
         let op = acc.submit_registry_write(w, q).await.unwrap();
         assert!(matches!(follow(&da.sdk, op).await, OpState::Landed { .. }));
     }
@@ -1643,7 +1655,11 @@ async fn kem_rotation_and_msig_admin() {
             .await
             .unwrap()
         {
-            let q = acc.quote_registry_write(w.clone()).await.unwrap();
+            let q = acc
+                .quote_registry_write(w.clone())
+                .await
+                .unwrap()
+                .expect("not stored yet");
             let op = acc.submit_registry_write(w, q).await.unwrap();
             assert!(matches!(follow(&da.sdk, op).await, OpState::Landed { .. }));
         }
@@ -1658,7 +1674,11 @@ async fn kem_rotation_and_msig_admin() {
             .await
             .unwrap()
             .expect("not accepted yet");
-        let q = acc.quote_registry_write(w.clone()).await.unwrap();
+        let q = acc
+            .quote_registry_write(w.clone())
+            .await
+            .unwrap()
+            .expect("not stored yet");
         let op = acc.submit_registry_write(w, q).await.unwrap();
         assert!(matches!(follow(&da.sdk, op).await, OpState::Landed { .. }));
         let pa = PqVault::new(da.sdk.clone()).unwrap();
@@ -1701,7 +1721,11 @@ async fn kem_rotation_and_msig_admin() {
             .await
             .unwrap()
             .expect("not accepted yet");
-        let q = acc.quote_registry_write(w.clone()).await.unwrap();
+        let q = acc
+            .quote_registry_write(w.clone())
+            .await
+            .unwrap()
+            .expect("not stored yet");
         let op = acc.submit_registry_write(w, q).await.unwrap();
         assert!(matches!(follow(&da.sdk, op).await, OpState::Landed { .. }));
         assert!(
@@ -1983,7 +2007,11 @@ async fn pqvault_records_on_a_two_generation_line() {
         .await
         .unwrap()
     {
-        let q = acc.quote_registry_write(w.clone()).await.unwrap();
+        let q = acc
+            .quote_registry_write(w.clone())
+            .await
+            .unwrap()
+            .expect("not stored yet");
         let op = acc.submit_registry_write(w, q).await.unwrap();
         assert!(matches!(follow(&d.sdk, op).await, OpState::Landed { .. }));
     }
@@ -2293,7 +2321,11 @@ async fn pqvault_records_on_a_two_generation_line() {
     );
     // the twin: the PQ member weighs 2, threshold 2: every quorum holds it, M stays PQ-eligible
     let plan = update(2, 2).await.unwrap();
-    let q = acc2.quote_registry_write(plan.write.clone()).await.unwrap();
+    let q = acc2
+        .quote_registry_write(plan.write.clone())
+        .await
+        .unwrap()
+        .expect("not stored yet");
     let op = acc2.submit_registry_write(plan.write, q).await.unwrap();
     assert!(matches!(follow(&d2.sdk, op).await, OpState::Landed { .. }));
     let st = acc2.msig_state("g2".into(), m.clone()).await.unwrap();

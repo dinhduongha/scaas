@@ -438,7 +438,8 @@ async fn registry_write_landed_by_record() {
         .account()
         .quote_registry_write(ws[0].clone())
         .await
-        .unwrap();
+        .unwrap()
+        .expect("not stored yet");
     let op = t
         .sdk
         .account()
@@ -824,7 +825,11 @@ async fn store_pqz_pop_landed_when_stored() {
         .unwrap();
     assert_eq!(ws[1].entry(), "storePqzPop");
     t.chain.lock().unwrap().gas_of = Some(|_| 1_000_000);
-    let q = acc.quote_registry_write(ws[1].clone()).await.unwrap();
+    let q = acc
+        .quote_registry_write(ws[1].clone())
+        .await
+        .unwrap()
+        .expect("not stored yet");
     let op = acc.submit_registry_write(ws[1].clone(), q).await.unwrap();
     for _ in 0..50 {
         if !t.chain.lock().unwrap().sent.is_empty() {
@@ -877,7 +882,11 @@ async fn registry_write_kept_on_signing_failure() {
     registry(&t, &ua, false, &hx(&[0; 32]), false);
     let acc = t.sdk.account();
     let ws = registered(&t, req(&t, ED25519, false)).await.unwrap();
-    let q = acc.quote_registry_write(ws[0].clone()).await.unwrap();
+    let q = acc
+        .quote_registry_write(ws[0].clone())
+        .await
+        .unwrap()
+        .expect("not stored yet");
     t.sdk.vault().lock(t.seed.clone()).await;
     assert_eq!(
         code(acc.submit_registry_write(ws[0].clone(), q.clone()).await),
@@ -1006,7 +1015,8 @@ async fn mldsa_cache_then_register() {
         .account()
         .quote_registry_write(ws[0].clone())
         .await
-        .unwrap();
+        .unwrap()
+        .expect("not stored yet");
     let op = t
         .sdk
         .account()

@@ -1,0 +1,604 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The sends of a reviewed registration (ZAP-0077, CLI-SDK-0030's Changes of 2026-12-13; Zether pool L4 Task 10, slices B to
+//! D): what leaves the device before a write's confirmation, the refusal check, the fee sources, and what a write's state is
+//! told from. A fake registry answers by the signature check it would make. UNAUDITED.
+use super::*;
+use crate::op::{InFlight, OpState};
+use crate::L1Fee;
+
+const MLDSA65: u16 = 0x0131;
+const P256: u16 = 0x0101;
+const ORACLE: &str = "0x420000000000000000000000000000000000000f";
+
+fn select(sig: &str) -> String {
+    keccak_hex(sig.as_bytes())[..10].to_string()
+}
+
+fn reverted(data: &str) -> Value {
+    json!({"error": {"code": 3, "message": "execution reverted", "data": data}})
+}
+
+/// The signatures `w` carries, without their `0x`.
+fn signatures_of(w: &RegistryWrite) -> Vec<String> {
+    let r = w.review();
+    let sigs = r
+        .iter()
+        .filter(|f| f.name == "args.pop" || f.name.ends_with("sig.signature"));
+    sigs.map(|f| f.value.trim_start_matches("0x").to_string())
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
+/// The registry's signature check: a call of a write that takes a signature reverts as the contract does without the UA's,
+/// unless it is one of the signed writes themselves; `refuse` a revert of a check the contract makes before that one.
+#[derive(Clone, Default)]
+struct Registry {
+    /// each signed write's calldata, and whether it is a `setPaymentKemKey`
+    signed: Arc<Mutex<Vec<(String, bool)>>>,
+    refuse: Arc<Mutex<Option<String>>>,
+}
+
+impl Registry {
+    fn on(t: &T) -> Registry {
+        let me = Registry::default();
+        let r = me.clone();
+        t.chain.lock().unwrap().on_rpc = Some(Arc::new(move |_, q| {
+            if !matches!(q["method"].as_str()?, "eth_call" | "eth_estimateGas") {
+                return None;
+            }
+            let data = q["params"][0]["input"].as_str()?;
+            let signed = r.signed.lock().unwrap();
+            let (_, record) = signed.iter().find(|(s, _)| s[..10] == data[..10])?;
+            if let Some(e) = &*r.refuse.lock().unwrap() {
+                return Some(reverted(e));
+            }
+            if signed.iter().any(|(s, _)| s == data) {
+                return None;
+            }
+            // `setPaymentKemKey` names its UA first; a registration's refusal carries nothing
+            Some(reverted(&match record {
+                true => format!("{}{}", select("UAUnauthorized(bytes32)"), &data[10..74]),
+                false => select("UAPoP()"),
+            }))
+        }));
+        me
+    }
+    fn takes(&self, ws: &[Arc<RegistryWrite>]) {
+        let signed = ws.iter().filter(|w| !signatures_of(w).is_empty());
+        let mut s = self.signed.lock().unwrap();
+        s.extend(signed.map(|w| (w.calldata(), w.entry() == "setPaymentKemKey")));
+    }
+}
+
+/// A reviewed and signed registration of `kind` on `t`, the registry checking its signatures.
+async fn ready(t: &T, kind: u16, kem: PaymentKemAttrs) -> (Registry, Vec<Arc<RegistryWrite>>) {
+    let r = Registry::on(t);
+    let acc = t.sdk.account();
+    let v = acc.review_register(t.req(kind, kem)).await.unwrap();
+    let ws = acc.prepare_register(v).await.unwrap();
+    r.takes(&ws);
+    (r, ws)
+}
+
+async fn sent(t: &T, n: usize) -> String {
+    for _ in 0..100 {
+        if let Some(x) = t.chain.lock().unwrap().sent.get(n) {
+            return x.clone();
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("nothing sent")
+}
+
+/// Requests from the `from`-th on that carry one of `sigs`.
+fn leaks(t: &T, from: usize, sigs: &[String]) -> usize {
+    let c = t.chain.lock().unwrap();
+    let r = c.requests.iter().skip(from);
+    r.filter(|q| sigs.iter().any(|s| q.contains(s.as_str())))
+        .count()
+}
+
+/// (4): no request made for a write before its confirmation carries a signature byte, whether it is confirmed, dropped or
+/// refused; after it the sender's simulation and broadcast carry them, at the confirmed gas limit.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_signature_leaves_before_the_confirmation() {
+    let t = setup(BIG, Limits::default()).await;
+    let acc = t.sdk.account();
+    let (r, ws) = ready(&t, ED25519, Default::default()).await;
+    let sigs = signatures_of(&ws[0]);
+    assert_eq!(sigs.len(), 3);
+    // dropped after its quote, and refused at one
+    acc.quote_registry_write(ws[0].clone()).await.unwrap();
+    *r.refuse.lock().unwrap() = Some(select("UAAlreadyRegistered(bytes32)"));
+    let e = acc.quote_registry_write(ws[0].clone()).await.unwrap_err();
+    assert_eq!(e.code(), "Revert");
+    *r.refuse.lock().unwrap() = None;
+    let q = acc.quote_registry_write(ws[0].clone()).await.unwrap();
+    let q = q.unwrap();
+    assert_eq!(
+        leaks(&t, 0, &sigs),
+        0,
+        "a signature before the confirmation"
+    );
+    assert!(t.chain.lock().unwrap().sent.is_empty());
+    let from = t.requests();
+    let (limit, op) = (q.gas_limit, acc.submit_registry_write(ws[0].clone(), q));
+    op.await.unwrap();
+    let raw = sent(&t, 0).await;
+    assert!(sigs.iter().all(|s| raw.contains(s.as_str())));
+    assert!(
+        leaks(&t, from, &sigs) >= 2,
+        "the simulation and the broadcast"
+    );
+    let gas = format!("{limit:x}");
+    assert!(raw.contains(&gas), "at the confirmed limit");
+}
+
+/// Each placeholder is fresh random bytes: none repeated between two fields, nor between two quotes of one write; its length
+/// the signer's own, the same at the review and at every quote, whatever the signature is.
+#[test]
+fn placeholders_are_fresh_random_bytes() {
+    let args = |sig: &str| {
+        json!({"pop": sig, "attrs": {"paymentKems": [
+            {"family": 1, "sig": {"keyData": "0x", "signature": sig, "members": []}},
+            {"family": 2, "sig": {"keyData": "0x", "signature": sig, "members": []}}]}})
+    };
+    let fields = |v: &Value| -> Vec<Vec<u8>> {
+        let at = |p: &str| unhex(v.pointer(p).unwrap().as_str().unwrap()).unwrap();
+        let e = "/attrs/paymentKems";
+        vec![
+            at("/pop"),
+            at(&format!("{e}/0/sig/signature")),
+            at(&format!("{e}/1/sig/signature")),
+        ]
+    };
+    // P-256: 64 bytes, not the table's padded 128; ML-DSA-65; a passkey's assertion at the signer's cap, for a shorter one
+    for (kind, len, sig) in [
+        (P256, 64, 64),
+        (MLDSA65, 3_309, 3_309),
+        (0x0100, 1_248, 608),
+    ] {
+        let mut seen = std::collections::HashSet::new();
+        for _ in 0..2 {
+            let v = placeheld(&args(&hex(&vec![7; sig])), kind).unwrap();
+            for f in fields(&v) {
+                assert_eq!(f.len(), len, "{kind:#06x}");
+                assert!(f.iter().any(|b| *b != f[0]), "{kind:#06x}: not random");
+                assert!(seen.insert(f), "{kind:#06x}: a placeholder repeated");
+            }
+        }
+    }
+    // a write that needs no signature keeps its call
+    let fill = json!({"ua": "0x", "version": 0, "sig": {"keyData": "0x", "signature": "0x", "members": []}});
+    assert_eq!(unsigned_call("setKemKey", &fill, ED25519).unwrap(), None);
+}
+
+/// The unsigned call passes by the registration's own signature revert alone, the figure the gas table's; any other revert is
+/// the write's refusal, nothing sent. With no table row: `GasUnquoted`, never an estimate of the unsigned call.
+#[tokio::test(flavor = "multi_thread")]
+async fn register_unsigned_call_is_a_refusal_check() {
+    let t = setup(BIG, Limits::default()).await;
+    let acc = t.sdk.account();
+    let (r, ws) = ready(&t, ED25519, Default::default()).await;
+    // the estimate would be another figure
+    t.chain.lock().unwrap().gas = 77_000_000;
+    let q = acc.quote_registry_write(ws[0].clone()).await.unwrap();
+    let plan = ws[0].registration_gas().unwrap();
+    let q = q.unwrap();
+    assert_eq!(Some(q.gas_limit), plan.steps[0].gas, "the table's figure");
+    for (what, data) in [
+        ("a family unlisted since", select("PaymentKemFamily(uint8)")),
+        ("registered since", select("UAAlreadyRegistered(bytes32)")),
+        ("no data", "0x".to_string()),
+        ("a longer one", format!("{}00", select("UAPoP()"))),
+    ] {
+        *r.refuse.lock().unwrap() = Some(data);
+        let e = acc.quote_registry_write(ws[0].clone()).await.unwrap_err();
+        assert_eq!(e.code(), "Revert", "{what}");
+    }
+    assert!(t.chain.lock().unwrap().sent.is_empty());
+}
+
+/// `setPaymentKemKey` goes to the generation that holds the UA, and its `UAUnauthorized(ua)` passes only there and only for
+/// that UA: another generation refuses a UA it does not hold with the same error.
+#[tokio::test(flavor = "multi_thread")]
+async fn set_payment_kem_key_goes_to_the_holder() {
+    let t = setup(BIG, Limits::default()).await;
+    let acc = t.sdk.account();
+    t.answers("isRegistered(bytes32)", word(1));
+    let zether = PaymentKemAttrs {
+        zether_pool: true,
+        pqz_pool: false,
+    };
+    let (r, ws) = ready(&t, ED25519, zether).await;
+    assert_eq!(ws[0].entry(), "setPaymentKemKey");
+    assert!(acc
+        .quote_registry_write(ws[0].clone())
+        .await
+        .unwrap()
+        .is_some());
+    // another UA's refusal
+    *r.refuse.lock().unwrap() = Some(format!(
+        "{}{}",
+        select("UAUnauthorized(bytes32)"),
+        "11".repeat(32)
+    ));
+    let e = acc.quote_registry_write(ws[0].clone()).await.unwrap_err();
+    assert_eq!(e.code(), "Revert", "another UA's refusal");
+    *r.refuse.lock().unwrap() = None;
+    // the bound registry is generation 2 now, and its generation 1 holds the UA: the same error from the bound one says
+    // nothing of the signature; the write built for the holder goes there and its refusal passes
+    const FIRST: &str = "5ca00000000000000000000000000000000000f1";
+    t.answers("generation()", word(2));
+    t.answers("predecessor()", format!("0x{FIRST:0>64}"));
+    let held = format!("0x{FIRST:0>64}{ED25519:064x}{:064x}", 0);
+    t.answers("holderOf(bytes32)", held);
+    let e = acc.quote_registry_write(ws[0].clone()).await.unwrap_err();
+    assert_eq!(e.code(), "Revert", "a target other than the holder");
+    let v = acc.review_register(t.req(ED25519, zether)).await.unwrap();
+    let there = acc.prepare_register(v).await.unwrap();
+    assert_eq!(format!("{:#x}", there[0].to), format!("0x{FIRST}"));
+    let q = acc.quote_registry_write(there[0].clone()).await.unwrap();
+    assert!(q.is_some(), "at the holder");
+}
+
+/// (3): a cache part stored since the review is found by the write's own landed read at its quote: nothing to send, the next
+/// write quoted; not stored, it is quoted at the larger of its estimate and the table's figure.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_stored_meanwhile_is_landed() {
+    let t = setup(BIG, Limits::default()).await;
+    let acc = t.sdk.account();
+    let cached = |a: u64, b: u64| {
+        let w = |n: u64| format!("{n:064x}");
+        t.answers(
+            "expandedKeyOf(bytes32)",
+            format!("0x{}{}{}", w(a), w(b), w(0)),
+        );
+    };
+    cached(0xc1, 0);
+    let (_r, ws) = ready(&t, MLDSA65, PaymentKemAttrs::NONE).await;
+    let entries: Vec<_> = ws.iter().map(|w| w.entry()).collect();
+    assert_eq!(entries, ["cacheExpandedKey", "register"]);
+    assert!(acc
+        .quote_registry_write(ws[0].clone())
+        .await
+        .unwrap()
+        .is_some());
+    cached(0xc1, 0xc2);
+    assert!(
+        acc.quote_registry_write(ws[0].clone())
+            .await
+            .unwrap()
+            .is_none(),
+        "stored meanwhile"
+    );
+    assert!(acc
+        .quote_registry_write(ws[1].clone())
+        .await
+        .unwrap()
+        .is_some());
+    assert!(t.chain.lock().unwrap().sent.is_empty());
+}
+
+/// op-geth's `FlzCompressLen` (`core/types/rollup_cost.go`): the FastLZ size the chain charges by.
+fn flz(ib: &[u8]) -> u64 {
+    let u24 = |i: usize| u32::from(ib[i]) | u32::from(ib[i + 1]) << 8 | u32::from(ib[i + 2]) << 16;
+    let hash = |v: u32| (v.wrapping_mul(2_654_435_769) >> 19 & 0x1fff) as usize;
+    let mut ht = vec![0usize; 8_192];
+    let mut n = 0u64;
+    let literals = |n: &mut u64, r: usize| {
+        *n += 0x21 * (r as u64 / 0x20);
+        if !r.is_multiple_of(0x20) {
+            *n += r as u64 % 0x20 + 1;
+        }
+    };
+    let (mut a, limit) = (0usize, ib.len().saturating_sub(13));
+    let mut ip = 2;
+    while ip < limit {
+        let r;
+        loop {
+            let s = u24(ip);
+            let h = hash(s);
+            let q = std::mem::replace(&mut ht[h], ip);
+            let d = ip - q;
+            let end = ip >= limit;
+            if end {
+                r = q;
+                break;
+            }
+            ip += 1;
+            if d <= 0x1fff && s == u24(q) {
+                r = q;
+                break;
+            }
+        }
+        if ip >= limit {
+            break;
+        }
+        ip -= 1;
+        if ip > a {
+            literals(&mut n, ip - a);
+        }
+        let mut l = 0;
+        while ip + 3 + l < ib.len() && ib[r + 3 + l] == ib[ip + 3 + l] {
+            l += 1;
+        }
+        let m = l.max(1) as u64 - 1;
+        n += 3 * (m / 262) + if m % 262 >= 6 { 3 } else { 2 };
+        ip += l;
+        for _ in 0..2 {
+            ht[hash(u24(ip))] = ip;
+            ip += 1;
+        }
+        a = ip;
+    }
+    literals(&mut n, ib.len() - a);
+    n
+}
+
+/// Fjord's cost of a transaction that compresses to `n` bytes, in wei here: `max(100, −42.5856 + 0.8365 n)` × 10⁶.
+fn fjord(n: u64) -> u64 {
+    (836_500 * n).saturating_sub(42_585_600).max(100_000_000)
+}
+
+/// The gas price oracle of an `OpStack` chain: on Fjord or not.
+fn oracle(t: &T, on: bool) {
+    let inner = {
+        let c = t.chain.lock().unwrap();
+        c.on_rpc.clone().unwrap()
+    };
+    t.chain.lock().unwrap().on_rpc = Some(Arc::new(move |c, q| {
+        let p = &q["params"][0];
+        let to = p["to"].as_str().unwrap_or_default().to_ascii_lowercase();
+        if q["method"] != "eth_call" || to != ORACLE {
+            return inner(c, q);
+        }
+        let data = unhex(p["input"].as_str()?).unwrap();
+        let sel = hex(&data[..4]);
+        let word_at = |i: usize| {
+            u64::from_be_bytes(data[4 + 32 * i + 24..4 + 32 * i + 32].try_into().unwrap())
+        };
+        let ok = |n: u64| Some(json!({"result": word(n)}));
+        if sel == select("isFjord()") {
+            return if on { ok(1) } else { Some(reverted("0x")) };
+        }
+        if sel == select("getL1FeeUpperBound(uint256)") {
+            // the oracle's own: the unsigned size, 68 for the signature, FastLZ's worst case as its comment gives it
+            let n = word_at(0) + 68;
+            return ok(fjord(n + n / 255 + 16));
+        }
+        // `getL1Fee(bytes)`: compressed on Fjord, else 4 a zero byte and 16 another
+        let n = word_at(1) as usize;
+        let b = &data[68..68 + n];
+        ok(if on {
+            fjord(flz(b) + 68)
+        } else {
+            flat(b) + 68 * 16
+        })
+    }));
+}
+
+fn flat(b: &[u8]) -> u64 {
+    b.iter().map(|x| if *x == 0 { 4 } else { 16 }).sum()
+}
+
+fn asked(t: &T, from: usize, sig: &str) -> usize {
+    let c = t.chain.lock().unwrap();
+    let s = select(sig);
+    c.requests
+        .iter()
+        .skip(from)
+        .filter(|q| q.contains(&s))
+        .count()
+}
+
+/// (9): on `OpStack` the L1 fee of a write is a bound from its length: at or above the chain's fee of the signed transaction,
+/// with its own signature, all zero bytes or random ones in its place, and no byte of the write asked about; the oracle's
+/// bound at the plain length is not one. An oracle not on Fjord: the fee of `0xff` bytes alone.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_l1_fee_bound_holds_for_any_signature_bytes() {
+    for on in [true, false] {
+        let t = setup_on(BIG, Limits::default(), Some(L1Fee::OpStack)).await;
+        let acc = t.sdk.account();
+        // every part of the key's cache stored: the registration alone
+        let part = |n: u64| format!("{n:064x}");
+        let all = format!("0x{}{}{}", part(0xc1), part(0xc2), part(0xc3));
+        t.answers("expandedKeyOf(bytes32)", all);
+        let r = Registry::on(&t);
+        oracle(&t, on);
+        let v = acc
+            .review_register(t.req(MLDSA65, PaymentKemAttrs::NONE))
+            .await
+            .unwrap();
+        let last = v.writes().pop().unwrap();
+        let ws = acc.prepare_register(v).await.unwrap();
+        r.takes(&ws);
+        let w = ws.last().unwrap().clone();
+        let from = t.requests();
+        let q = acc.quote_registry_write(w.clone()).await.unwrap().unwrap();
+        let gas_cost = u128::from(q.gas_limit) * q.max_fee_per_gas.parse::<u128>().unwrap();
+        let fee = (q.max_cost.parse::<u128>().unwrap() - gas_cost) as u64;
+        assert_eq!(last.max_cost, q.max_cost, "the review's cost");
+        assert_eq!(
+            asked(&t, from, "getL1FeeUpperBound(uint256)"),
+            usize::from(on)
+        );
+        assert_eq!(asked(&t, from, "getL1Fee(bytes)"), usize::from(!on));
+        if !on {
+            // a run of `ff` and nothing of the write
+            let c = t.chain.lock().unwrap();
+            let s = select("getL1Fee(bytes)");
+            let q = c.requests.iter().rfind(|q| q.contains(&s)).unwrap();
+            let body = q.split(&s).nth(1).unwrap().split('"').next().unwrap();
+            assert!(body[128..].trim_end_matches('0').bytes().all(|b| b == b'f'));
+        }
+        acc.submit_registry_write(w.clone(), q).await.unwrap();
+        let raw = sent(&t, 0).await;
+        let sig = signatures_of(&w).remove(0);
+        let mut b = vec![0u8; sig.len() / 2];
+        let zeros = raw.replace(&sig, &"00".repeat(b.len()));
+        getrandom::getrandom(&mut b).unwrap();
+        let random = raw.replace(&sig, hex(&b).trim_start_matches("0x"));
+        let cost = |tx: &str| {
+            let tx = unhex(tx).unwrap();
+            if on {
+                fjord(flz(&tx))
+            } else {
+                flat(&tx)
+            }
+        };
+        for (what, tx) in [("its own", &raw), ("zeros", &zeros), ("random", &random)] {
+            assert!(fee >= cost(tx), "{on} {what}: {fee} < {}", cost(tx));
+        }
+        assert!(
+            cost(&zeros) < cost(&raw),
+            "the signature is what does not compress"
+        );
+    }
+}
+
+/// The fee requests of a registration are its chain profile's cell of CLI-SDK-0030's table and no other: none on `Linea`, the
+/// L1 component on `InEstimate` unless the write's figure is its own estimate, the bound on `OpStack`.
+#[tokio::test(flavor = "multi_thread")]
+async fn fee_requests_are_the_tables() {
+    let l1 = "gasEstimateL1Component(address,bool,bytes)";
+    for (l1_fee, component, linea) in [
+        (None, 0, 0),
+        (Some(L1Fee::Linea), 0, 0),
+        (Some(L1Fee::InEstimate), 1, 0),
+    ] {
+        let t = setup_on(BIG, Limits::default(), l1_fee).await;
+        let acc = t.sdk.account();
+        let r = Registry::on(&t);
+        let inner = t.chain.lock().unwrap().on_rpc.clone().unwrap();
+        t.chain.lock().unwrap().on_rpc = Some(Arc::new(move |c, q| {
+            let d = q["params"][0]["input"].as_str().unwrap_or_default();
+            if d.starts_with(&select(l1)) {
+                let out = format!("{}{:064x}{:064x}", word(50_000), 1, 1);
+                return Some(json!({"result": out}));
+            }
+            inner(c, q)
+        }));
+        let v = acc
+            .review_register(t.req(ED25519, PaymentKemAttrs::NONE))
+            .await
+            .unwrap();
+        let ws = acc.prepare_register(v).await.unwrap();
+        r.takes(&ws);
+        let from = t.requests();
+        let sigs = signatures_of(&ws[0]);
+        acc.quote_registry_write(ws[0].clone())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(asked(&t, from, l1), component, "{l1_fee:?}");
+        assert_eq!(
+            leaks(&t, 0, &sigs),
+            0,
+            "{l1_fee:?}: a signature in a fee request"
+        );
+        let c = t.chain.lock().unwrap();
+        let n = c
+            .requests
+            .iter()
+            .filter(|q| q.contains("linea_estimateGas"));
+        assert_eq!(n.count(), linea, "{l1_fee:?}");
+    }
+}
+
+/// A write whose sender's simulation is refused after the confirmation is kept, not sent, by its operation's id; the user's
+/// `resend` sends it. The later writes and their kept signatures are untouched.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_simulation_keeps_what_follows() {
+    let whole = setup(BIG, Limits::default()).await;
+    let one = whole
+        .sdk
+        .account()
+        .review_register(whole.req(ED25519, Default::default()))
+        .await
+        .unwrap();
+    let above = one.writes()[0].gas.gas.unwrap() - 1;
+    let limits = Limits {
+        max_gas: Some(above),
+        ..Limits::default()
+    };
+    let t = setup(BIG, limits).await;
+    let acc = t.sdk.account();
+    let (r, ws) = ready(&t, ED25519, Default::default()).await;
+    assert_eq!(ws.len(), 3);
+    let q = acc
+        .quote_registry_write(ws[0].clone())
+        .await
+        .unwrap()
+        .unwrap();
+    // refused by a check past the signature's: the signed call too
+    *r.refuse.lock().unwrap() = Some(select("PaymentKemFamily(uint8)"));
+    let op = acc.submit_registry_write(ws[0].clone(), q.clone()).await;
+    let op = op.unwrap();
+    let refused = OpState::InFlight {
+        detail: InFlight::SimRefused,
+    };
+    for _ in 0..100 {
+        if t.sdk.op().state(op.clone()).await.unwrap() == refused {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert_eq!(t.sdk.op().state(op.clone()).await.unwrap(), refused);
+    assert!(t.chain.lock().unwrap().sent.is_empty());
+    *r.refuse.lock().unwrap() = None;
+    // a new review takes the kept entries as they are: the PoP alone to make
+    let v = acc
+        .review_register(t.req(ED25519, Default::default()))
+        .await;
+    let n: Vec<u32> = v.unwrap().writes().iter().map(|w| w.signatures).collect();
+    assert_eq!(n, [1, 0, 0]);
+    t.sdk.op().resend(op, q).await.unwrap();
+    sent(&t, 0).await;
+    assert_eq!(t.chain.lock().unwrap().sent.len(), 1, "no later write sent");
+}
+
+/// (4) of the fee sources' Change: a write is `Landed` by its record, whoever sent it; `Reverted` only with the record absent at
+/// a final block at or after the failed receipt's; `Consumed` with it absent, whatever the block.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_record_landed_by_another_sender_is_landed() {
+    for (what, late, there) in [
+        ("absent at the receipt's block", false, false),
+        ("landed by another sender", false, true),
+        ("landed between the two reads", true, true),
+        ("absent, finality moving on", true, false),
+    ] {
+        let t = setup(BIG, Limits::default()).await;
+        let acc = t.sdk.account();
+        let (_r, ws) = ready(&t, ED25519, PaymentKemAttrs::NONE).await;
+        let q = acc.quote_registry_write(ws[0].clone()).await.unwrap();
+        let op = acc.submit_registry_write(ws[0].clone(), q.unwrap()).await;
+        let op = op.unwrap();
+        let raw = sent(&t, 0).await;
+        {
+            let mut c = t.chain.lock().unwrap();
+            c.receipts.insert(keccak_hex(&unhex(&raw).unwrap()), false);
+            let inner = c.on_rpc.clone().unwrap();
+            let first = std::sync::atomic::AtomicBool::new(late);
+            let is = select("isRegistered(bytes32)");
+            c.on_rpc = Some(Arc::new(move |c, q| {
+                let d = q["params"][0]["input"].as_str().unwrap_or_default();
+                if q["method"] == "eth_call" && d.starts_with(&is) {
+                    // the first read's final block is before the receipt's
+                    if first.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                        c.finalized += 1;
+                        c.head += 1;
+                        return Some(json!({"result": word(0)}));
+                    }
+                    return Some(json!({"result": word(u64::from(there))}));
+                }
+                inner(c, q)
+            }));
+        }
+        let s = t.sdk.op().state(op).await.unwrap();
+        match there {
+            true => assert!(matches!(s, OpState::Landed { .. }), "{what}: {s:?}"),
+            false => assert!(matches!(s, OpState::Reverted { .. }), "{what}: {s:?}"),
+        }
+    }
+}

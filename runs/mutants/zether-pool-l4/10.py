@@ -66,3 +66,30 @@ TASKS["10"] = [
         "a_payment_only_value_signs_one_record_and_no_pop",
     ),
 ]
+
+# Slices B to D: what leaves the device before a write's confirmation, the fee sources, what a write's state is told from.
+_R = "clients/scaas-sdk/src/account/register.rs"
+_Q = "clients/scaas-sdk/src/op/quote.rs"
+_F = "clients/scaas-sdk/src/op/follow.rs"
+def _s(t):
+    return sdk_test(f"{_T}::sends::{t}", POOL)
+TASKS["10"] += [
+    # the signed calldata in the requests before the confirmation
+    ("register-quote-sends-signature", [(_V, "    Ok(Some(registry_call(entry, &placeheld(args, kind)?)?))", "    let _ = placeheld(args, kind)?;\n    Ok(Some(registry_call(entry, args)?))")], _s("no_signature_leaves_before_the_confirmation"), "a signature before the confirmation"),
+    # every revert of the unsigned call passes
+    ("register-any-revert-passes", [(_V, "if expected.is_some_and(|e| e == data) {", "if expected.is_some_and(|e| e == data || true) {")], _s("register_unsigned_call_is_a_refusal_check"), "register_unsigned_call_is_a_refusal_check"),
+    # the write's figure from an estimate of its unsigned call
+    ("register-quote-from-estimate", [(_R, "(table.ok_or(SdkError::GasUnquoted)?, Bytes::from(data))", "(Figure::whole(77_000_000, table.ok_or(SdkError::GasUnquoted)?.from), Bytes::from(data))")], _s("register_unsigned_call_is_a_refusal_check"), "the table's figure"),
+    # one placeholder in every field
+    ("register-placeholder-repeated", [(_V, "        let mut b = vec![0u8; len];\n        getrandom::getrandom(&mut b).map_err(|_| SdkError::Internal)?;\n        *args", "        static ONE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();\n        let b = ONE.get_or_init(|| {\n            let mut b = vec![0u8; 8_192];\n            let _ = getrandom::getrandom(&mut b);\n            b\n        });\n        let b = b.get(..len).unwrap_or_default();\n        *args")], _s("placeholders_are_fresh_random_bytes"), "a placeholder repeated"),
+    ("placeholder-at-the-padded-length", [(_V, "    let len = scaas_ua::verify::signature_len(kind).ok_or(SdkError::Argument)?;\n    let mut args", "    let len = scaas_ua::verify::signature_len(kind).ok_or(SdkError::Argument)?.next_multiple_of(128);\n    let mut args")], _s("placeholders_are_fresh_random_bytes"), "placeholders_are_fresh_random_bytes"),
+    # a cache part stored since the review sent all the same
+    ("register-stored-part-resent", [(_R, "Landed::Cached(_) | Landed::PqzPop(_)", "Landed::PqzPop(_)")], _s("a_part_stored_meanwhile_is_landed"), "stored meanwhile"),
+    ("payment-kem-unauthorized-passes-off-holder", [(_V, ".filter(|_| holder.parse() == Ok(to))", ".filter(|_| holder.parse() == Ok(to) || true)")], _s("set_payment_kem_key_goes_to_the_holder"), "a target other than the holder"),
+    # the oracle's own bound at the plain length
+    ("l1-bound-at-the-plain-length", [(_Q, "n.saturating_add(n.saturating_add(ENVELOPE_SIG).div_ceil(32))", "n")], _s("the_l1_fee_bound_holds_for_any_signature_bytes"), "the_l1_fee_bound_holds_for_any_signature_bytes"),
+    ("l1-fee-read-on-the-placeholders", [(_Q, "        true => l1_bound(&chain_profile, &pool, unsigned.len()).await?,", "        true => l1_fee(&chain_profile, &pool, &unsigned).await?,")], _s("the_l1_fee_bound_holds_for_any_signature_bytes"), "the_l1_fee_bound_holds_for_any_signature_bytes"),
+    ("linea-fee-request-in-the-registration", [(_Q, "Some(crate::L1Fee::Linea) if !registration =>", "Some(crate::L1Fee::Linea) if !registration || true =>")], _s("fee_requests_are_the_tables"), "fee_requests_are_the_tables"),
+    # the record absent at an earlier final block decides
+    ("reverted-from-an-earlier-record-read", [(_F, "self.decisive && !self.holds && self.block >= block", "self.decisive && !self.holds && (self.block >= block || true)")], _s("a_record_landed_by_another_sender_is_landed"), "landed between the two reads"),
+]

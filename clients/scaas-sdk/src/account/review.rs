@@ -17,11 +17,14 @@ use super::register::{
     args_of, shape_of, step_figure, Caps, GasShape, Landed, Register, RegistrationGas,
     RegistryWrite, StepGas,
 };
+use crate::op::gas::{Figure, GasSources};
+use crate::op::quote::registry_relay;
 use crate::op::state::{kept_registration, KeptRegistration};
 use crate::op::{evm, field, hex, key, unhex, Key, KeyRef, ReviewField, Source};
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, Bytes};
 use scaas_rpc::evm::EvmPool;
+use scaas_ua::wallet::entries::registry_call;
 use scaas_ua::wallet::{
     KemVersionShown, PaymentKemKey, PaymentKemRecord, RegistrationFields, RegistrationOptions,
 };
@@ -90,6 +93,7 @@ struct Unsigned {
     registration: Option<RegistrationGas>,
     review: Vec<ReviewField>,
     gas: StepGas,
+    from: GasSources,
     signs: Vec<Sign>,
 }
 
@@ -102,6 +106,7 @@ enum Signer {
 }
 
 struct Parts {
+    kind: u16,
     writes: Vec<Unsigned>,
     records: Vec<PaymentKemRecord>,
     signer: Signer,
@@ -117,6 +122,8 @@ pub struct UnsignedWrite {
     pub review: Vec<ReviewField>,
     /// the gas table's figure at the longest signature the signer makes: the gas limit and its regular part
     pub gas: StepGas,
+    /// the most the transaction can cost, in wei, at the fees read for this review
+    pub max_cost: String,
     /// how many signatures of the UA it takes
     pub signatures: u32,
 }
@@ -321,11 +328,14 @@ struct Draft {
     signs: Vec<Sign>,
 }
 
+/// A write's figure, where it came from, and the rows it was read by.
+type Priced = (StepGas, GasSources, GasShape);
+
 const ZERO_SIG: fn(usize) -> String = |n| hex(&vec![0u8; n]);
 
 impl Builder<'_> {
     /// The gas table's figure of `d`. `GasUnquoted`: a write with no row.
-    async fn gas(&self, d: &Draft) -> Result<(StepGas, GasShape), SdkError> {
+    async fn gas(&self, d: &Draft) -> Result<Priced, SdkError> {
         let shape = shape_of(d.entry, &d.args);
         let len = scaas_ua::wallet::entries::registry_call(d.entry, &d.args)?.len();
         let f = step_figure(self.sdk, self.name, &shape, len)
@@ -337,12 +347,13 @@ impl Builder<'_> {
                 gas: Some(f.gas),
                 regular_gas: Some(f.regular),
             },
+            f.from,
             shape,
         ))
     }
 
     /// `drafts` with their figures, each held to both caps: the first refusal, else the writes' gas.
-    async fn fit(&self, drafts: &[Draft]) -> Result<Vec<(StepGas, GasShape)>, SdkError> {
+    async fn fit(&self, drafts: &[Draft]) -> Result<Vec<Priced>, SdkError> {
         let mut out = vec![];
         for d in drafts {
             let g = self.gas(d).await?;
@@ -358,7 +369,7 @@ impl Builder<'_> {
     async fn unsigned(
         &self,
         d: Draft,
-        (gas, shape): (StepGas, GasShape),
+        (gas, from, shape): Priced,
         plan: Option<RegistrationGas>,
         kind: u16,
         registered: bool,
@@ -397,6 +408,7 @@ impl Builder<'_> {
             registration: plan,
             review,
             gas,
+            from,
             signs: d.signs,
         })
     }
@@ -411,6 +423,97 @@ fn place(args: &mut Value, s: &Sign, sig: &str) -> Result<(), SdkError> {
     };
     *args.pointer_mut(&at).ok_or(SdkError::Internal)? = json!(sig);
     Ok(())
+}
+
+/// The signature fields `args` holds filled, by their place.
+fn signed_fields(args: &Value) -> Vec<String> {
+    let entries = args.pointer("/attrs/paymentKems").and_then(Value::as_array);
+    let mut at = vec!["/pop".to_string(), "/sig/signature".to_string()];
+    at.extend(
+        (0..entries.map_or(0, Vec::len)).map(|i| format!("/attrs/paymentKems/{i}/sig/signature")),
+    );
+    at.retain(|p| args.pointer(p).is_some_and(Value::is_string));
+    at
+}
+
+/// The call of `entry` as it leaves the device before the user confirms its send: a fresh placeholder, random bytes of the
+/// longest signature a key of `kind` makes, in the place of each signature (ZAP-0077, CLI-SDK-0030's Changes of 2026-12-13).
+/// `None`: a write that carries none, whose call is its own (the version-0 `setKemKey`'s empty one included).
+pub(super) fn unsigned_call(
+    entry: &str,
+    args: &Value,
+    kind: u16,
+) -> Result<Option<Vec<u8>>, SdkError> {
+    if !matches!(entry, "register" | "registerWebAuthn" | "setPaymentKemKey") {
+        return Ok(None);
+    }
+    Ok(Some(registry_call(entry, &placeheld(args, kind)?)?))
+}
+
+/// `args` with a placeholder in each signature's place ([`unsigned_call`]).
+fn placeheld(args: &Value, kind: u16) -> Result<Value, SdkError> {
+    let len = scaas_ua::verify::signature_len(kind).ok_or(SdkError::Argument)?;
+    let mut args = args.clone();
+    for at in signed_fields(&args) {
+        let mut b = vec![0u8; len];
+        getrandom::getrandom(&mut b).map_err(|_| SdkError::Internal)?;
+        *args.pointer_mut(&at).ok_or(SdkError::Internal)? = json!(hex(&b));
+    }
+    Ok(args)
+}
+
+/// The unsigned call `data` of `entry` to `to`: refused only by the check of the signature it does not carry, `UAPoP()` of a
+/// registration, `UAUnauthorized(ua)` of a `setPaymentKemKey` at the generation that holds `ua` (another generation refuses with
+/// the same error); any other revert is the write's refusal.
+pub(super) async fn refusal_check(
+    sdk: &Sdk,
+    chain: &str,
+    entry: &str,
+    ua: &[u8; 32],
+    to: Address,
+    data: &[u8],
+) -> Result<(), SdkError> {
+    let (bound, pool) = crate::line::bound(sdk, chain)?;
+    let data = Bytes::copy_from_slice(data);
+    let reverted = pool
+        .read_at_block(
+            scaas_rpc::pool::BlockChoice::Latest,
+            scaas_rpc::Purpose::Plain,
+            |at| {
+                let (data, pool) = (data.clone(), &pool);
+                async move {
+                    match pool.call_at(&at, to, data).await {
+                        Ok(_) => Ok(None),
+                        Err(scaas_rpc::pool::ReadError::Revert { data, reason }) => {
+                            Ok(Some((at.endpoint, data, reason)))
+                        }
+                        Err(e) => Err(e),
+                    }
+                }
+            },
+        )
+        .await?
+        .value;
+    let Some((endpoint, data, reason)) = reverted else {
+        return Ok(());
+    };
+    let selector = |sig: &[u8]| scaas_ua::keccak256(sig).get(..4).map(<[u8]>::to_vec);
+    let expected = if entry == "setPaymentKemKey" {
+        let holder = crate::line::ua_line(&pool, bound, *ua).await?.holder;
+        selector(b"UAUnauthorized(bytes32)")
+            .filter(|_| holder.parse() == Ok(to))
+            .map(|s| [s, ua.to_vec()].concat())
+    } else {
+        selector(b"UAPoP()")
+    };
+    if expected.is_some_and(|e| e == data) {
+        return Ok(());
+    }
+    Err(SdkError::Rpc(scaas_rpc::RpcError::Revert {
+        endpoint,
+        data,
+        reason,
+    }))
 }
 
 /// A payment KEM entry as `ua-rs` takes it into the registration's arguments.
@@ -486,7 +589,7 @@ async fn writes_of(
     let full = with(&entries)?;
     let mut drafts: Vec<Draft> = vec![];
     let mut plan = None;
-    let mut priced: Vec<(StepGas, GasShape)> = vec![];
+    let mut priced: Vec<Priced> = vec![];
     if !registered {
         let mut cache = vec![];
         for (p, a) in
@@ -569,7 +672,7 @@ async fn writes_of(
             }
             match of.fit(&now).await {
                 Ok(g) => {
-                    let steps: Vec<StepGas> = g.iter().map(|(s, _)| s.clone()).collect();
+                    let steps: Vec<StepGas> = g.iter().map(|(s, _, _)| s.clone()).collect();
                     plan = Some(RegistrationGas {
                         transactions: u32::try_from(steps.len()).map_err(|_| SdkError::Internal)?,
                         total_gas: steps
@@ -681,7 +784,25 @@ async fn review(sdk: &Arc<Sdk>, req: Register) -> Result<Arc<UnsignedRegistratio
         caps,
     };
     let kept = kept_registration(sdk, &kept_key(sdk, &req.chain, &ua)?).await?;
-    let writes = writes_of(sdk, &req, &chain, &b, registered, &kept).await?;
+    let mut writes = writes_of(sdk, &req, &chain, &b, registered, &kept).await?;
+    let mut costs = vec![];
+    for w in &mut writes {
+        // the review's own quote: the table's figure at the longest signatures, and the chain's fees. A kept entry's signature
+        // leaves no more than one still to make
+        let data = match unsigned_call(&w.entry, &w.args, b.kind)? {
+            Some(d) => d,
+            None => registry_call(&w.entry, &w.args)?,
+        };
+        let (gas, regular) = (w.gas.gas, w.gas.regular_gas);
+        let fig = Figure {
+            gas: gas.ok_or(SdkError::Internal)?,
+            regular: regular.ok_or(SdkError::Internal)?,
+            from: w.from.clone(),
+        };
+        let q = registry_relay(sdk, &req.chain, &req.payer, w.to, data.into(), fig, true).await?;
+        w.gas.gas = Some(q.gas_limit);
+        costs.push(q.max_cost);
+    }
     let v = Arc::new(UnsignedRegistration {
         id: crate::vault::uuid4()?,
         chain: req.chain,
@@ -690,15 +811,18 @@ async fn review(sdk: &Arc<Sdk>, req: Register) -> Result<Arc<UnsignedRegistratio
         payer: req.payer,
         writes: writes
             .iter()
-            .map(|w| UnsignedWrite {
+            .zip(costs)
+            .map(|(w, max_cost)| UnsignedWrite {
                 entry: w.entry.clone(),
                 review: w.review.clone(),
                 gas: w.gas.clone(),
+                max_cost,
                 signatures: u32::try_from(w.signs.len()).unwrap_or(u32::MAX),
             })
             .collect(),
         left_out,
         parts: Mutex::new(Some(Parts {
+            kind: b.kind,
             writes,
             records: b.records,
             signer: b.signer,
@@ -895,6 +1019,7 @@ async fn prepare(
             w.shape,
             w.registration,
             w.to,
+            Some(p.kind),
         )?);
     }
     Ok(out)

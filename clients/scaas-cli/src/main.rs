@@ -576,6 +576,11 @@ async fn finish(cx: &mut Cx, call: &str, out: Out) -> Result<Value, Fail> {
             let mut ops = vec![];
             for w in ws {
                 let quote = cx.sdk()?.account().quote_registry_write(w.clone()).await?;
+                // stored meanwhile: landed, nothing to send
+                let Some(quote) = quote else {
+                    ops.push(json!({"entry": w.entry(), "ua": w.ua(), "landed": true}));
+                    continue;
+                };
                 cx.confirm(json!({"review": review(&w.review()), "quote": quote, "write": w.id(), "chain": w.chain(), "entry": w.entry(), "ua": w.ua()}))?;
                 let op = cx.sdk()?.account().submit_registry_write(w, quote).await?;
                 ops.push(out_json(cx.sent(op).await));

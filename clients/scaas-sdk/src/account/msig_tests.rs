@@ -682,7 +682,11 @@ async fn msig_writes_landed_by_record() {
         Ok(())
     );
     // submitted, followed: landed by `isRegistered`
-    let q = acc.quote_registry_write(ws[0].clone()).await.unwrap();
+    let q = acc
+        .quote_registry_write(ws[0].clone())
+        .await
+        .unwrap()
+        .expect("not stored yet");
     let op = acc.submit_registry_write(ws[0].clone(), q).await.unwrap();
     for _ in 0..50 {
         if !t.chain.lock().unwrap().sent.is_empty() {
@@ -732,7 +736,11 @@ async fn msig_writes_landed_by_record() {
         check_membership_current(&kd, &ua, m, &lookup, &|_, _| None, Some(&all)),
         Ok(())
     );
-    let q = acc.quote_registry_write(a.clone()).await.unwrap();
+    let q = acc
+        .quote_registry_write(a.clone())
+        .await
+        .unwrap()
+        .expect("not stored yet");
     let sent = t.chain.lock().unwrap().sent.len();
     let op = acc.submit_registry_write(a, q).await.unwrap();
     for _ in 0..50 {

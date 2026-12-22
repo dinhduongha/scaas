@@ -20,7 +20,7 @@
 //! it: a registration is portable, its PoP binds no caller (CTR-UA-0007). UNAUDITED.
 use super::Account;
 use crate::op::gas::{Figure, GasFrom, GasSources};
-use crate::op::quote::{check_caps, payer_address, self_relay};
+use crate::op::quote::{check_caps, payer_address};
 use crate::op::state::{self, Row};
 use crate::op::submit::{detach, send, sign_tx};
 use crate::op::{
@@ -171,6 +171,9 @@ pub struct RegistryWrite {
     registration: Option<RegistrationGas>,
     /// the generation the write goes to on the bound registry's line (`line::write_target`)
     pub(crate) to: Address,
+    /// a write of a reviewed registration (ZAP-0077, CLI-SDK-0030's Changes of 2026-12-13): its arguments and the UA's kind.
+    /// No request made for it before the user confirms its send carries a signature, and its fees follow that Change's table
+    unsigned: Option<(Value, u16)>,
 }
 
 impl std::fmt::Debug for RegistryWrite {
@@ -699,6 +702,7 @@ pub(crate) async fn keep_with(
         shape,
         registration,
         registry,
+        None,
     )
 }
 
@@ -725,6 +729,7 @@ pub(super) fn keep_at(
     shape: GasShape,
     registration: Option<RegistrationGas>,
     to: Address,
+    reviewed: Option<u16>,
 ) -> Result<Arc<RegistryWrite>, SdkError> {
     let calldata = registry_call(entry, args)?;
     let mut review = head_fields(entry, &ua, to);
@@ -741,6 +746,7 @@ pub(super) fn keep_at(
         shape,
         registration,
         to,
+        unsigned: reviewed.map(|kind| (args.clone(), kind)),
     });
     let mut t = sdk
         .registry_writes
@@ -1223,7 +1229,7 @@ impl Account {
     pub async fn quote_registry_write(
         &self,
         write: Arc<RegistryWrite>,
-    ) -> Result<SubmitQuote, SdkError> {
+    ) -> Result<Option<SubmitQuote>, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
@@ -1231,14 +1237,47 @@ impl Account {
                 let registry = write.to;
                 let (_, _, pool) = evm(&sdk, &write.chain)?;
                 let from = payer_address(&sdk, &write.payer)?;
-                let est = pool
-                    .simulate_from(from, registry, Bytes::from(write.calldata.clone()))
-                    .await
-                    .map_err(sim)?;
+                let reviewed = write.unsigned.as_ref();
+                // stored meanwhile is landed (CLI-SDK-0030's Change of 2026-12-13): no transaction
+                let stored = matches!(write.landed, Landed::Cached(_) | Landed::PqzPop(_));
+                if reviewed.is_some()
+                    && stored
+                    && read_record(&pool, registry, write.landed, &write.ua).await?
+                {
+                    return Ok(None);
+                }
+                let call = match reviewed {
+                    Some((args, kind)) => super::review::unsigned_call(&write.entry, args, *kind)?,
+                    None => None,
+                };
                 let len = write.calldata.len();
-                let fig = match step_figure(&sdk, &write.chain, &write.shape, len).await? {
-                    Some(t) => t.with_estimate(est),
-                    None => Figure::whole(est, GasSources::both(GasFrom::Estimate)),
+                let table = step_figure(&sdk, &write.chain, &write.shape, len).await?;
+                let (fig, data) = match call {
+                    // a write that carries a signature: the unsigned call only checks for a refusal, the figure is the table's
+                    Some(data) => {
+                        super::review::refusal_check(
+                            &sdk,
+                            &write.chain,
+                            &write.entry,
+                            &write.ua,
+                            registry,
+                            &data,
+                        )
+                        .await?;
+                        (table.ok_or(SdkError::GasUnquoted)?, Bytes::from(data))
+                    }
+                    None => {
+                        let data = Bytes::from(write.calldata.clone());
+                        let est = pool
+                            .simulate_from(from, registry, data.clone())
+                            .await
+                            .map_err(sim)?;
+                        let fig = match table {
+                            Some(t) => t.with_estimate(est),
+                            None => Figure::whole(est, GasSources::both(GasFrom::Estimate)),
+                        };
+                        (fig, data)
+                    }
                 };
                 if write.registration.is_some() {
                     let s = StepGas {
@@ -1250,19 +1289,17 @@ impl Account {
                         return Err(e);
                     }
                 }
-                self_relay(
+                crate::op::quote::registry_relay(
                     &sdk,
                     &write.chain,
                     &write.payer,
                     registry,
-                    U256::ZERO,
-                    Bytes::from(write.calldata.clone()),
-                    "0".into(),
-                    false,
-                    Some(fig),
-                    None,
+                    data,
+                    fig,
+                    reviewed.is_some(),
                 )
                 .await
+                .map(Some)
             })
             .await
     }
