@@ -127,7 +127,7 @@ TASKS["10"] = [
         "follow-missing-sibling-taken",
         [(_TREE, "            if s.is_some() != complete {\n", "            if s.is_some() && !complete {\n")],
         _t10("membership_path_verifies_against_root"),
-        "a leaf behind the run",
+        "a sibling behind the run missing",
     ),
     (
         "exclusion-path-root-unchecked",
