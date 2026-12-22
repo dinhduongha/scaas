@@ -60,6 +60,22 @@ library PqzSet {
     uint256 internal constant STMT_REGISTER = 18_528;
     /// op 4 / 5 statement
     uint256 internal constant STMT_DISCLOSE = 37_280;
+    /// R_TX_TAX statement (PTX-20), S = 0 (an opening token), F = 0 (a fee leg), A = 0 (the auditor)
+    uint256 internal constant STMT_TRANSFER_TAX_000 = 93_696;
+    /// R_TX_TAX statement (PTX-20), S = 0 (an opening token), F = 0 (a fee leg), A = 1 (the auditor)
+    uint256 internal constant STMT_TRANSFER_TAX_001 = 112_384;
+    /// R_TX_TAX statement (PTX-20), S = 0 (an opening token), F = 1 (a fee leg), A = 0 (the auditor)
+    uint256 internal constant STMT_TRANSFER_TAX_010 = 130_688;
+    /// R_TX_TAX statement (PTX-20), S = 0 (an opening token), F = 1 (a fee leg), A = 1 (the auditor)
+    uint256 internal constant STMT_TRANSFER_TAX_011 = 149_504;
+    /// R_TX_TAX statement (PTX-20), S = 1 (an opening token), F = 0 (a fee leg), A = 0 (the auditor)
+    uint256 internal constant STMT_TRANSFER_TAX_100 = 112_128;
+    /// R_TX_TAX statement (PTX-20), S = 1 (an opening token), F = 0 (a fee leg), A = 1 (the auditor)
+    uint256 internal constant STMT_TRANSFER_TAX_101 = 130_816;
+    /// R_TX_TAX statement (PTX-20), S = 1 (an opening token), F = 1 (a fee leg), A = 0 (the auditor)
+    uint256 internal constant STMT_TRANSFER_TAX_110 = 149_120;
+    /// R_TX_TAX statement (PTX-20), S = 1 (an opening token), F = 1 (a fee leg), A = 1 (the auditor)
+    uint256 internal constant STMT_TRANSFER_TAX_111 = 167_936;
     /// the bundle R (stored form, CTR-PQZ-23), auditor on
     uint256 internal constant BUNDLE = 13_480;
     /// the bundle R (stored form), auditor off
@@ -72,6 +88,12 @@ library PqzSet {
     /// PQZL_SPLIT_ID, the id of opening tokens (pqzOpening; R_TXS split randomness; OFFCHAIN only, never the
     /// precompile's): keccak256("scaas/pqz/lnp22/mlwe-d64k36-q46l4/split-v2")
     bytes32 internal constant PQZL_SPLIT_ID = 0x63c37fa44773530621cbda7993baa450a3212626bd798e91b78a95fbfd6a3194;
+    /// PQZL_TAX_ID, the id of R_TX_TAX's forms with S = 0 (PTX-21): keccak256("scaas/pqz/lnp22/mlwe-d64k36-q46l4/tax-v1")
+    bytes32 internal constant PQZL_TAX_ID = 0xc8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882;
+    /// PQZL_TAX_SPLIT_ID, the id of R_TX_TAX's forms with S = 1, an opening token; never the precompile's (PTX-21): keccak256("scaas/pqz/lnp22/mlwe-d64k36-q46l4/tax-split-v1")
+    bytes32 internal constant PQZL_TAX_SPLIT_ID = 0x10926cceddba4eda034865920179b3a312aa6ff50dd6ec1bb0e110fdd04ed0e6;
+    /// R_TX_TAX's opTag, word 0 of its statement: keccak256("SCAAS-PQZ-OP-TRANSFER-TAX-V1")
+    bytes32 internal constant TAX_OP_TAG = 0x76cbd0339975c91d83daf2dc941d5f1a8ece1636f1c98c04c9c71e323745141c;
     /// PQZH (Ligero) built at this set (set.toml pqzh; pqz-stmt HAS_PQZH): true
     bool internal constant HAS_PQZH = true;
     /// PQZH value tokens (set.toml pqzh_value; owner 2026-10-27, C0-2): `init` refuses PQZH_ID unless true; the holder-kind rule applies
@@ -102,7 +124,7 @@ library PqzSet {
     /// the build's set identity (T-26, review 3w u5-4; owner 2026-11-13): keccak256 of the generated constant block,
     /// gen_set.py set_digest: every `<type> [internal ]constant <NAME> = <value>;` of this file but SET_DIGEST, in
     /// file order, as `<type> <NAME> = <value>` joined by one newline (PQZ_ACC_WORDS included)
-    bytes32 internal constant SET_DIGEST = 0xd9e027650d5ae51a951dd23bc4854cbd4781912347474925aa09d1d7e7266baa;
+    bytes32 internal constant SET_DIGEST = 0x6d3ef6b6ea8df25175898f790531f650c168e695a4c843462f8710a24162eb40;
 
     /// op 7 statement bytes: header || pk_f || pk_0..pk_{M-1} || [pk_a] || T || u_0..u_{G-1} || v_0..v_{M-1} || v_f
     /// || [v_{a,0}..v_{a,M-1}], G = ceil(M / S_AUD) with the auditor, ceil(M / 4) without (pqz-stmt multi_len)

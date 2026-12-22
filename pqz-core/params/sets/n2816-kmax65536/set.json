@@ -54,6 +54,16 @@
    "TRANSFER-SPLIT": 136320,
    "TRANSFER-SPLIT0": 113664
   },
+  "tax": {
+   "S0F0A0": 114176,
+   "S0F0A1": 136960,
+   "S0F1A0": 159360,
+   "S0F1A1": 182272,
+   "S1F0A0": 136704,
+   "S1F0A1": 159488,
+   "S1F1A0": 181888,
+   "S1F1A1": 204800
+  },
   "bundle": 19272,
   "bundle0": 19164
  },
@@ -62,5 +72,13 @@
  "pqzl_label": "scaas/pqz/lnp22/mlwe-d64k44-q54l4/v7",
  "pqzl_id": "5950f4e3f09adb8fa7fcec43632c8c834d34f58aec35c245520a20b1d9a23526",
  "pqzl_split_label": "scaas/pqz/lnp22/mlwe-d64k44-q54l4/split-v2",
- "pqzl_split_id": "fd7f2bda9af72cc6845dd5e3318902d9ae2b8157f9e9c9906cfc07c1717ae4b2"
+ "pqzl_split_id": "fd7f2bda9af72cc6845dd5e3318902d9ae2b8157f9e9c9906cfc07c1717ae4b2",
+ "pqzl_tax_label": "scaas/pqz/lnp22/mlwe-d64k44-q54l4/tax-v1",
+ "pqzl_tax_id": "e896ad1ff81063e2dbc3e23405b98d0f1763fa7a16b91849846babe8547a0438",
+ "pqzl_tax_split_label": "scaas/pqz/lnp22/mlwe-d64k44-q54l4/tax-split-v1",
+ "pqzl_tax_split_id": "6260b7beb508d2eda799d62dcb86543885b3640c7a12bb044ccfdcc846ecc63d",
+ "tax_op": [
+  "SCAAS-PQZ-OP-TRANSFER-TAX-V1",
+  "76cbd0339975c91d83daf2dc941d5f1a8ece1636f1c98c04c9c71e323745141c"
+ ]
 }

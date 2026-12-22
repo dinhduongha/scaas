@@ -62,6 +62,19 @@ pub(crate) const C_WASM_MAX_LEGS: usize = 2;
 /// whether this set has PQZH (set.toml pqzh): without it pqz-stmt knows no PQZH id (PQZH_ID below is the zero
 /// word, never accepted) and pqz-ffi has no PQZH build
 pub(crate) const PQZH: bool = true;
+/// R_TX_TAX's opTag (PTX-21): (preimage, keccak256(preimage))
+pub(crate) const TAX_OP_TAG: (&str, [u8; 32]) = ("SCAAS-PQZ-OP-TRANSFER-TAX-V1", [0x76, 0xcb, 0xd0, 0x33, 0x99, 0x75, 0xc9, 0x1d, 0x83, 0xda, 0xf2, 0xdc, 0x94, 0x1d, 0x5f, 0x1a, 0x8e, 0xce, 0x16, 0x36, 0xf1, 0xc9, 0x8c, 0x04, 0xc9, 0xc7, 0x1e, 0x32, 0x37, 0x45, 0x14, 0x1c]);
+/// R_TX_TAX's forms (PTX-20): (S, F, A, the ABDLOP code, the statement bytes)
+pub(crate) const TAX_FORMS: [(bool, bool, bool, u8, usize); 8] = [
+    (false, false, false, 0x10, 93_696),
+    (false, false, true, 0x11, 112_384),
+    (false, true, false, 0x12, 130_688),
+    (false, true, true, 0x13, 149_504),
+    (true, false, false, 0x14, 112_128),
+    (true, false, true, 0x15, 130_816),
+    (true, true, false, 0x16, 149_120),
+    (true, true, true, 0x17, 167_936),
+];
 /// whether this set has the anonymity pool (PQZH and x^3 a permutation of F_q; PQP-51): without it the pool
 /// ids are the zero word and the labels empty
 pub(crate) const HAS_POOL: bool = true;
@@ -150,6 +163,14 @@ pub(crate) const PQZL_ID: [u8; 32] = [0x9c, 0x2a, 0xf7, 0xb3, 0x4e, 0xbe, 0x5c, 
 pub(crate) const PQZL_SPLIT_LABEL: &str = "scaas/pqz/lnp22/mlwe-d64k36-q46l4/split-v2";
 /// PQZL_SPLIT's proofSystemId: keccak256(PQZL_SPLIT_LABEL)
 pub(crate) const PQZL_SPLIT_ID: [u8; 32] = [0x63, 0xc3, 0x7f, 0xa4, 0x47, 0x73, 0x53, 0x06, 0x21, 0xcb, 0xda, 0x79, 0x93, 0xba, 0xa4, 0x50, 0xa3, 0x21, 0x26, 0x26, 0xbd, 0x79, 0x8e, 0x91, 0xb7, 0x8a, 0x95, 0xfb, 0xfd, 0x6a, 0x31, 0x94];
+/// PQZL_TAX's proofSystemId label (set.toml pqzl_tax_id)
+pub(crate) const PQZL_TAX_LABEL: &str = "scaas/pqz/lnp22/mlwe-d64k36-q46l4/tax-v1";
+/// PQZL_TAX's proofSystemId: keccak256(PQZL_TAX_LABEL)
+pub(crate) const PQZL_TAX_ID: [u8; 32] = [0xc8, 0x05, 0x6f, 0x77, 0x67, 0x26, 0xc0, 0xb1, 0x8a, 0xdc, 0x20, 0x9e, 0x5e, 0x0e, 0x00, 0xb2, 0xed, 0x05, 0x0c, 0xe7, 0xa8, 0x7d, 0x73, 0x51, 0x34, 0xba, 0x05, 0x69, 0xff, 0xf3, 0x48, 0x82];
+/// PQZL_TAX_SPLIT's proofSystemId label (set.toml pqzl_tax_split_id)
+pub(crate) const PQZL_TAX_SPLIT_LABEL: &str = "scaas/pqz/lnp22/mlwe-d64k36-q46l4/tax-split-v1";
+/// PQZL_TAX_SPLIT's proofSystemId: keccak256(PQZL_TAX_SPLIT_LABEL)
+pub(crate) const PQZL_TAX_SPLIT_ID: [u8; 32] = [0x10, 0x92, 0x6c, 0xce, 0xdd, 0xba, 0x4e, 0xda, 0x03, 0x48, 0x65, 0x92, 0x01, 0x79, 0xb3, 0xa3, 0x12, 0xaa, 0x6f, 0xf5, 0x0d, 0xd6, 0xec, 0x1b, 0xb0, 0xe1, 0x10, 0xfd, 0xd0, 0x4e, 0xd0, 0xe6];
 /// PQZH's proofSystemId label (set.toml pqzh_id)
 pub(crate) const PQZH_LABEL: &str = "scaas/pqz/pqzh/ligero-fq46-n45752k952t120-keccak256-zk-proven/v4";
 /// PQZH's proofSystemId: keccak256(PQZH_LABEL)

@@ -23,6 +23,8 @@ verifier_rest_margin_gas = 50000                                             # P
 verifier_rest_floor_gas = 14108000                                           # PqzSet.PQZ_VERIFIER_REST_FLOOR_GAS, REST_FLOOR of the same bound, line 2 (T24c-2): the largest EIP-7976 floor term of the same entries (15,000 intrinsic counted once + 64 per calldata byte), rounded up to 1,000; pool step A with the link and a pass delivery (WITHDRAW-COMMIT proof 216,594 B): measured 14,107,544 (was 13,989,000)
 pqzl_id = "scaas/pqz/lnp22/mlwe-d64k32-q42l4/v7"                             # PQZL proofSystemId = keccak256(label) (early audit 2026-12-02, owner 2026-12-02: the 16 headers regenerated after Codex PQL-1 / PQL-2, comment lines only; v6 retired)
 pqzl_split_id = "scaas/pqz/lnp22/mlwe-d64k32-q42l4/split-v2"                 # PQZL_SPLIT_ID: opening tokens (K3-0001b / K3-0004, R_TXS split randomness; owner 2026-11-13; OFFCHAIN only, PQZL only; split-v1 retired 2026-12-02 with v6)
+pqzl_tax_id = "scaas/pqz/lnp22/mlwe-d64k32-q42l4/tax-v1"                     # PQZL_TAX_ID: R_TX_TAX, the forms with S = 0 (PTX-0021)
+pqzl_tax_split_id = "scaas/pqz/lnp22/mlwe-d64k32-q42l4/tax-split-v1"         # PQZL_TAX_SPLIT_ID: R_TX_TAX, S = 1, opening tokens (PTX-0021; OFFCHAIN only)
 pqzh_id = "scaas/pqz/pqzh/ligero-fq42-n32756k817t121-keccak256-zk-proven/v4" # PQZH proofSystemId (the same bump, K3-0004b: T-35 one-byte role tags in the Ligero Merkle tree / transcript, T-36; v3 retired; field and [pqzh_preset] named)
 
 [pqzh_preset] # PQZH's Ligero preset: gen_set.py writes pqzh_set.rs (+ q - 1's factors, generator, non-square)

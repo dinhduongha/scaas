@@ -447,8 +447,11 @@ changed cell turns the reader red.
   witness of PTX-0023 (the leg digits, the bound rows' digits and carries at their exact ranges).
 - The eight statement lengths per set are generated from the spec's formula and equal its table (at
   `n2304-kmax4096`: 93,696, 112,128, 112,384, 130,688, 130,816, 149,120, 149,504, 167,936 B).
-- **The existing ids' rows of `id-digests.json`, their headers and every existing generated file but `PqzSet.sol`
-  are byte-identical** before and after (`--all --check` on the tree with the tax specs removed and with them).
+- **The existing ids' rows of `id-digests.json` and the built relations' specs, headers and Rust tables are
+  byte-identical** before and after. `pqz_set.h`, `rust/set.rs`, `set.json`, `sets.rs` and `PqzSetIds.cs` gain lines and
+  change none. `set.toml` gains the labels, so its sha256 moves in the `inputs` line of the pool's `hash-mds.json` and
+  `hash-p2.json` (`gen_pool_hash.py`), rows unchanged. The files that pin those are refreshed at the end of this task when
+  that takes minutes; else they stay stale until Task PA7, each check's errors shown to name an `inputs` hash only.
   `PqzSet.sol` gains constants, so its `SET_DIGEST`, which hashes every constant of the file, moves old → new per
   set; it moves once more in Task PA1. Its readers name the constant and pin no value.
 - The four ids of a set are pairwise distinct; an unknown or a retired label is refused as today.
