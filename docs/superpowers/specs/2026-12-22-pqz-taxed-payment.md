@@ -131,7 +131,7 @@ One line each; the reasoning is in the research note's section named.
 | R28 | The fee of the landing under `NONE` is stored in state as an option of the token, off by default: off, it comes from the payment's event; on, one more slot per payment, about 0.1 M state gas. The setting is read at landing, a later change alters no earlier payment, the rebuild's reader says where the fee came from, and nothing changes under `LOG` (owner 2026-12-22; it answers O13) | PTX-0034 |
 | R29 | The contract never sees or checks a seller's request: the class follows the goods, so it comes from the seller's invoice, off chain. Removed from the contract, the node, the verifier service and the statement side: `PqzTaxRequest` as a call argument, its typehash and its purpose on chain, `TaxRequestRequired`, `TaxRequestMismatch` and the other request refusals, with their gas, vectors and tests. The buyer names a live class of the token in its own signed words, and the entry checks that the class is live and that the tax meets it. Whoever holds the signed payment and its verdict can land it. The invoice is off chain: the token, the seller's UA, the price, the class, `payNo` with its salt or `payId`, an expiry; the seller's signature on it is an option, verified by the buyer's wallet when present, and an unsigned invoice is shown as unsigned. The wallet fills in the class from the invoice and shows price, tax, class and fee before it signs; with no invoice the person picks a class from the token's list. The seller compares `taxClass`, the amount and `payNo` with its invoice before it delivers. Accepted: a buyer can land a payment under a lower class than the goods call for; it is public in `taxClass`; the seller refuses delivery; seller and buyer together can still agree on a false class, which a signature would not prevent either. Bit 34 holds the seller's tax account only (owner 2026-12-22; it replaces the second half of R11 and supersedes R19's first half and R20) | PTX-0015, §7.5, [CLI-QR-0002](../../decisions/CLI-QR-0002.md) |
 | R30 | The invoice states the tax as a rate or as an amount, not as a class id; the class id stays on chain. Two optional fields, at most one present: the rate in ppm (1,000,000 = 100 %, the unit of `setTaxRate`) and the tax amount in the unit and form of the request's `amount`. The wallet maps it to a live class from the build read: a rate to a T1 class at exactly that rate; an amount to every live class whose bounds admit it for that price, T1 included when it is the exact tax. One match is used, several are the person's choice, none is refused by name before anything is built; with neither field, the only live class, else the person chooses (refined by a controller's call: with neither field the wallet says the request states no tax and the person chooses a live class or an untaxed payment, PTX-0015). A class whose rate changed after the invoice was made no longer matches. The seller's optional signature covers the field present. `meta` with `salt` and `pay_no` is the one reference form (controller's call: no `pay_id`) (owner 2026-12-22; it refines R29's invoice) | PTX-0015, [CLI-QR-0002](../../decisions/CLI-QR-0002.md) |
-| R31 | The wallet reads everything about a payment once, in the one-block build read before the first build, and keeps it with the pending operation. A retry or a rebuild of the same payment uses that record; it reads again only when a value changed (the contract refuses, or the landed state shows it) or the record is lost, and the person confirms what changed. A new payment is a new read. The reads are direct: the wallet reads the counterparty's keys and `msig` state for a payment in progress over the RPC nodes of its choice, and no schedule hides such reads. A read, the first or a repeated one, may ask about several accounts in one batch, so that the node does not see which is being paid: an option of the wallet, with no rule on how many or which. Nothing is built until every item of the read is there: a partial answer is refused by name (`TAX_READ_UNVERIFIED`), with nothing encrypted, proven or sent (owner 2026-12-22; it refines R27's "read fresh at each build") | PTX-0043 |
+| R31 | The wallet reads everything about a payment once, in the one-block build read before the first build, and keeps it with the pending operation. A retry or a rebuild of the same payment uses that record; it reads again only when a value changed (the contract refuses, or the landed state shows it) or the record is lost, and the person confirms what changed. A new payment is a new read. The reads are direct: the wallet reads the counterparty's keys and `msig` state for a payment in progress over the RPC nodes of its choice, and no schedule hides such reads. A read, the first or a repeated one, may ask about several accounts in one batch, which may reduce what the node learns and guarantees nothing: an option of the wallet, with no rule on how many or which. Nothing is built until every item of the read is there: a partial answer is refused by name (`TAX_READ_UNVERIFIED`), with nothing encrypted, proven or sent (owner 2026-12-22; it refines R27's "read fresh at each build") | PTX-0043 |
 
 Recorded beside R29 and R30: three rulings relayed earlier that day (the request optional; a switch under bit 23 that requires it; a seller's allowed classes under bit 34, with no standing request) were each withdrawn by the owner before R29 and specify nothing here. Bit 23, bit 34, `PqzTaxAuth` and the statement are what they were before them.
 
@@ -1943,14 +1943,13 @@ substitute's holder reads it; and what it does refuse, it refuses after the ciph
     confirmation, then encrypts the fee leg, proves and signs anew (`feePayee` is a word of the block). The
     rest of the record stands. Nothing forces the complete read: the one-block rule ties an assignment to the
     keys it selects, and no assignment of the token selects the fee payee; its group shares no seed with the
-    payment group (PTX-0022), and the fee terms are the token's, not the relayer's. Through the same relayer,
+    payment group (PTX-0022), and the fee terms are the token's, not the relayer's. With the same fee UA,
     or with no fee leg, the record is reused unread.
   - **What a reused record does not notice.** A retry from the record compares nothing with the chain: it
     encrypts and seals to the recorded keys, and a change made after the read is noticed only when the contract
     or the service refuses, or when the landed state shows it. A rotated PQZ key is refused at the landing
     (the statement's key check). An envelope is not: the token checks only that its KEM version exists, so **an
-    envelope stays readable by whoever could open the recipient's KEM key at the time of the read, a quorum
-    replaced since included.**
+    envelope stays readable by whoever holds the KEM secret of the record read, also after a quorum changed.**
   - **Not at a finalized block** (owner 2026-12-22). The block of the read is the one the RPC layer's built rule
     gives ([CLI-RPC-0005](../../decisions/CLI-RPC-0005.md): the agreed read's default depth), which this spec
     does not change. **Accepted limit:** if a reorganisation replaces a recipient's KEM key under the same
@@ -1961,8 +1960,8 @@ substitute's holder reads it; and what it does refuse, it refuses after the ciph
     for the payment in progress, over the RPC nodes of its choice under the rule above. Spreading reads over
     several nodes means whole reads, one payment's or one repetition's to one node and another's to another, or
     the majority form: one read is never assembled from the answers of different nodes. No schedule hides
-    them. **A read, the first or a repeated one, may ask about several accounts in one batch**, so that the
-    node does not see which of them is being paid: an option of the wallet, with no rule on how many accounts
+    them. **A read, the first or a repeated one, may ask about several accounts in one batch**, which may
+    reduce what the node learns and guarantees nothing: an option of the wallet, with no rule on how many accounts
     or which. Without it a node that serves the read sees which parties the wallet is about to pay.
   - **Nothing is built until every item of the read is there.** An item the payment uses that is missing from
     the answer, or a sub-call that failed (a revert, a timeout, an answer that does not decode), makes the
@@ -2153,7 +2152,7 @@ the second; one that keeps the record through B and encrypts the fee leg to `U_A
 one discovered node);
 **`tax_envelope_reopen_key_replaced`** (the accepted limit: a payer restored from its mnemonic against a test
 registry in which the payee's payment KEM record of the sealed version holds other key bytes: the reference of
-that payment is reported unavailable, and `N`, `T` and `F` are recovered unchanged from the memo; the control
+that payment, on a COMPACT token with a fee leg and one payee envelope, is reported unavailable, and `N`, `T` and `F` are recovered unchanged from the memo; the control
 with the record unchanged reopens the envelope; a mutant that fails the whole payment's recovery turns the
 first red); **`tax_read_incomplete`** (a named node, each case beside the complete read, which builds. *A
 missing item,* one case per item kind: the answer leaves out the tax-account assignment, the auditor's state, a
@@ -2261,17 +2260,15 @@ not reached.
   ```text
   paid      = pub + floorBase
   pub       = envFee + benFee
-  envFee    = the envelope's fee, when the node submits it with a fee recipient of its operator; else 0
+  envFee    = the fee the token pays for the envelope, when it pays the lane or the operator's fee recipient; else 0
   benFee    = txFee × shieldScale, when the header's beneficiary UA is the operator's UA; else 0
   floorBase = (feeFloor + ⌊feeRateLo·minAmt / 10^6⌋) × shieldScale, when feePayee is the operator's UA
   ```
 
-  **Only what reaches the operator is counted.** *The envelope's fee* (`fee` of the outer struct, token base
-  units) counts when the transaction the node sends pays it to the operator: the fee recipient is unbound, so
-  that the node writes `[[chains]] fee_recipient`, or 0 and the token pays the lane
-  ([NODE-LANE-0010](../../node/submit-lanes.md#NODE-LANE-0010)), or it is bound by
-  `MODE_RESTRICT_FEE_RECIPIENT` to the lane's address or to `[[chains]] fee_recipient`; bound to any other
-  address it counts 0. *`txFee`* (`confidentialFee` with a beneficiary, else 0; PTX-0033 step 5) is paid by the
+  **Only what reaches the operator is counted.** *The envelope's fee* (token base units): the token pays the fee of the envelope's fee mode, 0 under `NONE`
+  whatever the field `fee` holds, to the submitted `feeRecipient`, or to the sender, the lane, when that is 0,
+  bound or not (`MtxPipelineLib._close`, `_callFee`). The node counts that fee when that address is the lane's
+  or `[[chains]] fee_recipient` ([NODE-LANE-0010](../../node/submit-lanes.md#NODE-LANE-0010)); else 0. *`txFee`* (`confidentialFee` with a beneficiary, else 0; PTX-0033 step 5) is paid by the
   token to the beneficiary UA of the header, which the signer chose: it counts only when that UA is the
   operator's UA of the fee rule (below). *The verifier's fee is never counted:* it is in the statement's fee
   word, `fee = txFee + verifierFee`, and the token pays it to the verifier's payee (`PqzLayer._payFees`), so the
@@ -2283,7 +2280,8 @@ not reached.
   once, and an envelope's fee is in token base units already. A gas quote is in
   **native base units**, and the fee rule's `rate` is native base units per token base unit (NODE-JOB-0037).
   Only when the token's fee rule sets `convert = true` the node requires `⌊paid × rate⌋ ≥ quote`, the built
-  conversion and its rounding, made once, on the sum; below ⇒ `RELAY_FEE_REFUSED`. The floor is never compared
+  conversion and its rounding, made once, on the sum, and exact: `paid × units ≥ quote × per` over the whole
+  sum, never a truncated `paid`; below ⇒ `RELAY_FEE_REFUSED`. The floor is never compared
   with a quote without the scale or without `rate`, and the two parts are never converted or decided apart.
   *Worked example at a scale other than 1:* `shieldScale = 100`, `rate = "5/10"` (half a native base unit per
   token base unit), a quote of 75 native base units. A public floor of 1 shielded unit and no public fee:
@@ -2328,8 +2326,10 @@ operator's UA, one change each beside the control, which adds an unbound envelop
 `verifierFee = 1` in place of the envelope fee: `RELAY_FEE_REFUSED`, and a mutant that counts the statement's
 fee word relays it; `txFee = 1` to a beneficiary that is another UA: refused, to the operator's UA: relayed, and
 a mutant that counts `txFee` for any beneficiary relays the first; the envelope fee bound to another address:
-refused, bound to the lane and bound to `[[chains]] fee_recipient`: relayed, and a mutant that counts every
-envelope fee relays the first; a mutant that adds `txFee` without the scale computes 101, worth 50, and
+refused, bound to the lane, bound to 0 and bound to `[[chains]] fee_recipient`: relayed, and a mutant that counts every
+envelope fee relays the first; the control's fee fields under fee mode `NONE`: refused, and a mutant that
+counts by the field relays it; `shieldScale = 10^39`, a floor of 1, `rate = "1/10^38"`, a quote of 4: relayed
+(worth 10), and a mutant that cuts `paid` to 128 bits computes 3 and refuses it; a mutant that adds `txFee` without the scale computes 101, worth 50, and
 refuses the operator's case; a floor of 2 and no public fee, which the rule that names the UA relays, is refused
 under a converting rule that names none, and a mutant that counts the floor for an unnamed payee relays it; a
 `rate` of 0 with a quote of 1 refuses the control, and with a quote of 0 relays it);
