@@ -26,7 +26,7 @@ const PASS: &str = "river-otter-7 ünï";
 
 /// A store (a memory store, or a profile's part `sdk`) that counts writes, keeps every byte written, and can answer one
 /// index write with a competing writer's revision (`Conflict`, the other name kept).
-struct Recording {
+pub(crate) struct Recording {
     inner: Arc<dyn SecureStore>,
     writes: AtomicUsize,
     written: Mutex<Vec<(String, Vec<u8>)>>,
@@ -99,6 +99,14 @@ fn sec(s: &str) -> Arc<SecretBytes> {
     Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(s.as_bytes().to_vec())).unwrap())
 }
 
+impl Recording {
+    /// Whether any write so far holds `needle` in clear.
+    pub(crate) fn holds_in_clear(&self, needle: &[u8]) -> bool {
+        let w = self.written.lock().unwrap();
+        w.iter().any(|(_, b)| holds(b, needle))
+    }
+}
+
 async fn open(store: Arc<Recording>) -> Arc<Sdk> {
     Sdk::open(SdkConfig {
         chain_profiles: vec![],
@@ -115,7 +123,7 @@ async fn open(store: Arc<Recording>) -> Arc<Sdk> {
 }
 
 /// The fixture seed `pq_kat` imported into an SDK over `store`: the seed id.
-async fn with_seed(store: Arc<Recording>) -> (Arc<Sdk>, String) {
+pub(crate) async fn with_seed(store: Arc<Recording>) -> (Arc<Sdk>, String) {
     #[cfg(feature = "vectors")]
     scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
     let keys = load("ua/keys.json");
@@ -141,7 +149,7 @@ async fn with_seed(store: Arc<Recording>) -> (Arc<Sdk>, String) {
 }
 
 /// `derivations.json`'s fixture seed row: its UA, chain and token.
-fn pool_of() -> (W, W, [u8; 20]) {
+pub(crate) fn pool_of() -> (W, W, [u8; 20]) {
     let v = load("zether-pool/derivations.json");
     let r = v["seeds"]
         .as_array()

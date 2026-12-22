@@ -425,36 +425,53 @@ pub(crate) async fn put(
     name: &Name,
     sealed: &str,
 ) -> Result<(), SdkError> {
+    replace(sdk, seed, scope, name, |_| Ok((sealed.to_owned(), ()))).await
+}
+
+/// Keeps as `name` the sealed text `f` makes of the one kept there (`None`: none), one read and write of it at a time, and
+/// returns what `f` returns beside it; `f` refusing, nothing is written. A store may have one lock for every name
+/// (`MemoryStore`, an app's own): whoever holds one takes no second, so a caller never locks around these calls.
+pub(crate) async fn replace<T>(
+    sdk: &Sdk,
+    seed: &str,
+    scope: &Scope,
+    name: &Name,
+    f: impl Fn(Option<&str>) -> Result<(String, T), SdkError>,
+) -> Result<T, SdkError> {
     let item = item_name(scope, name)?;
     if hidden(sdk, seed) {
-        session(sdk, seed, |s| s.insert(item, sealed.to_owned()));
-        return Ok(());
+        return session(sdk, seed, |s| {
+            let (sealed, out) = f(s.get(&item).map(String::as_str))?;
+            s.insert(item, sealed);
+            Ok(out)
+        });
     }
     let _held = sdk.store.lock(index_name(scope)).await.map_err(io)?;
-    let mut done = false;
+    let mut done = None;
     for _ in 0..RETRIES {
-        let prev = read::<Item>(sdk, &item).await?.map(|(_, rev)| rev);
+        let was = read::<Item>(sdk, &item).await?;
+        let (sealed, out) = f(was.as_ref().map(|(i, _)| i.v.as_str()))?;
+        let prev = was.map(|(_, rev)| rev);
         let it = Item {
             rev: prev.map_or(1, |r| r.saturating_add(1)),
-            v: sealed.to_owned(),
+            v: sealed,
         };
         match write(sdk, &item, prev, &it).await {
             Err(StoreError::Conflict) => continue,
             r => {
                 r.map_err(io)?;
-                done = true;
+                done = Some(out);
                 break;
             }
         }
     }
-    if !done {
-        return Err(SdkError::StoreConflict);
-    }
+    let out = done.ok_or(SdkError::StoreConflict)?;
     let text = name.text()?;
     with_index(sdk, scope, |n| {
         n.insert(text.clone());
     })
-    .await
+    .await?;
+    Ok(out)
 }
 
 /// The sealed text kept as `name` in `scope` of `seed`'s set.
@@ -809,7 +826,7 @@ pub(crate) async fn select(
 
 #[cfg(test)]
 #[path = "pool_store_tests.rs"]
-mod tests;
+pub(crate) mod tests;
 
 #[cfg(test)]
 #[path = "pool_ckpt_tests.rs"]

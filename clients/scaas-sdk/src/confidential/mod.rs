@@ -13,6 +13,9 @@ pub(crate) mod pool;
 /// Zether anonymity L4 Task 8: `NAMED_ASP` lists
 #[cfg(feature = "zether-anon")]
 mod pool_asp;
+/// Zether anonymity L4 Task 12: the payment KEM versions dedicated to a token
+#[cfg(feature = "zether-anon")]
+pub mod pool_dedications;
 /// Zether anonymity L4 Task 7: `zether_anon_scan`, `zether_anon_notes`, the note states
 #[cfg(feature = "zether-anon")]
 pub mod pool_notes;
