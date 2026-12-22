@@ -969,14 +969,14 @@ seller's tax account only.
 - **Bound by the proof's context.** `taxClass` is a field of the struct `ctx` hashes, and the terms are statement
   words, so whoever submits the call cannot change the class: another class is another `ctx` and other words,
   and the proof does not verify.
-- **The invoice is off chain** (PTX-0015): the QR `pay-request` (CLI-QR-0002) with `tax_class` and `meta` or
+- **The invoice is off chain** (PTX-0015): the QR `pay-request` (CLI-QR-0002) with the tax as a rate (`tax_rate_ppm`) or as an amount (`tax_amount`) and `meta` or
   `pay_id`. Its seller's signature is an option that **only the buyer's wallet checks**; no contract, node or
   verifier reads it, and nothing of it but the class, the payee, the token and `payId` reaches a call.
-- **What the wallet does**, as PTX-0015 has it: it fills in the class from the invoice; a signature that does
+- **What the wallet does**, as PTX-0015 has it: it maps the invoice's rate or amount to a live class; a signature that does
   not verify is `QrSignatureInvalid` with nothing built; an unsigned invoice is shown as unsigned and the buyer
   may go on; with no invoice the person picks from the token's live classes (`confTaxClasses()`). The builder
   never picks a class: `TAX_CLASS_REQUIRED` with none given, `TAX_CLASS_NOT_LIVE` for one not live in the build
-  read, `TAX_CLASS_NOT_REQUESTED` for another class than the invoice's.
+  read, `TAX_NO_MATCHING_CLASS` for a live class the invoice's rate or amount does not match.
 - **What protects the seller is the record.** The token does not stop a payer from naming a live class the
   seller did not mean. The class is public and in state: the seller reads `taxClass` from the record of its
   credit ([PPX-0045](#PPX-0045)) and compares it, the amount it opens and `payNo` with its invoice **before it
@@ -1004,7 +1004,7 @@ read); `test_sellerWithoutPqzKey_refused` (an EOA and an ERC-1271 seller: `Accou
 control with a single PQ key seller lands). `ua-rs` `pool_tax_warns_paid_payId` (a second taxed pool payment
 under a `payId` the wallet's own record holds: the warning is returned before the prover is called; a first
 payment gives none); `pool_tax_class_from_invoice` (PTX-0015's `tax_invoice` cases on a pool build: the builder
-names the invoice's class; a caller's other class is `TAX_CLASS_NOT_REQUESTED`; a signature that does not
+names the class the invoice's rate or amount maps to; a caller's class it does not match is `TAX_NO_MATCHING_CLASS`; a signature that does not
 verify is `QrSignatureInvalid`, the prover called 0 times and step A unsent; an unsigned invoice carries the
 unsigned Caution and builds after the confirmation; a class that is not live is `TAX_CLASS_NOT_LIVE`; none
 given, `TAX_CLASS_REQUIRED`); `pool_tax_invoice_nothing_onchain` (step A's and step B's calldata, the node job
@@ -1811,7 +1811,7 @@ a body-module split beyond the standing rulings is the owner's.
   confirmation (PPX-0030) and the feasible-set count (PPX-0050);
   check an invoice's class and optional signature (PTX-0015); read a taxed credit
   (payee, tax account's holder, fee payee) with the holder check and the record; recover the payer's own taxed
-  payments from the pages. Nothing is signed for this entry. Reads go through a list of nodes (ARCH-POS-0015): the build read (the assignments, every key,
+  payments from the pages. Nothing is signed for this entry. The SDK's reads go through a list of nodes (ARCH-POS-0015; `ua-rs` has no network code and checks the values): the build read (the assignments, every key,
   its evidence, `paymentKemLatest`) from a named or a default node or by the agreement of at least three, an
   `msig` recipient's payment KEM record by that agreement only (PTX-0043), with PTX-0043's key cache (R27); no
   read is keyed by the payer's own nullifier, blobs or `cw` ([PPX-0044](#PPX-0044)).
