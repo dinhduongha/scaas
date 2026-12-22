@@ -286,7 +286,7 @@ Three facts hold for every column:
 - The seller's declaration (question 4): the state adds a seller's output tax and the input tax that seller paid as
   a buyer in the clear. No subtraction on ciphertexts.
 
-**The role, the bit and the delay.** The per-seller mapping is set by the holder of **bit 21 `MODERATE`**, the
+**The role, the bit and the delay.** (Ruled since, owner 2026-12-22: the mapping has its own bit, 34 `TAX_ACCOUNT`, [CTR-GOV-0036](../decisions/CTR-GOV-0036.md); bit 21 is as it was.) The per-seller mapping is set by the holder of **bit 21 `MODERATE`**, the
 moderator (owner 2026-12-22; CTR-GOV-0008; `asset-suite.md` line 109 speaks of the bit as not built yet). The default
 is the existing `taxRecipient`, set by the holder of bit 23 `TAX` with `setTaxRecipient`, immediate and not
 delay-relaxed (CTR-AS-0019, CTR-GOV-0021). A delay on the mapping is not needed for safety: an entry can only point
