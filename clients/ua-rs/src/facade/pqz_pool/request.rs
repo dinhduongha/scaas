@@ -123,7 +123,7 @@ pub(super) fn instance(t: &PqzPoolToken) -> Result<(PoolSet, PoolMatrix)> {
 }
 
 /// `Argument` unless the caller states that its reads agreed.
-fn agreed(reads_agreed: bool) -> Result<()> {
+pub(super) fn agreed(reads_agreed: bool) -> Result<()> {
     reads_agreed.then_some(()).ok_or(Error::Argument)
 }
 
@@ -154,7 +154,7 @@ fn on_record(b: &PqzPoolBundle, r: &PqzPoolKeyRecord) -> Result<()> {
 }
 
 /// A slot issuing for one token at the instance its `poolPsid` names: the shared check's family-2 issuer.
-struct Issuing<'a> {
+pub(super) struct Issuing<'a> {
     slot: &'a Slot,
     t: &'a PqzPoolToken,
     set: PoolSet,
@@ -162,7 +162,7 @@ struct Issuing<'a> {
 }
 
 impl<'a> Issuing<'a> {
-    fn at(slot: &'a Slot, t: &'a PqzPoolToken) -> Result<Self> {
+    pub(super) fn at(slot: &'a Slot, t: &'a PqzPoolToken) -> Result<Self> {
         let (set, m) = instance(t)?;
         Ok(Issuing { slot, t, set, m })
     }

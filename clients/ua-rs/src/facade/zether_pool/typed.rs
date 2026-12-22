@@ -10,7 +10,7 @@ use super::tree::Word;
 use crate::wallet::entries::{abi_encode, check_named};
 use crate::wallet::{
     pool_custody, pool_custody_deposit, pool_statement_typed_data, pool_type_string, scaas_purpose,
-    scaas_typed_data, to_hex, Error, Result, TypedData,
+    scaas_typed_data, to_hex, Error, PoolFamily, Result, TypedData,
 };
 use serde_json::{Map, Value};
 
@@ -58,12 +58,21 @@ pub fn ctx_of(digest: &[u8; 32]) -> Word {
 /// `ZetherPoolCustodyDeposit`'s.
 pub fn type_string(name: &str) -> Result<String> {
     if name == "ZetherPoolCustody" {
-        return Ok(pool_custody(&[0; 32], &[0; 32], 1, &[0; 32])?.encode_type());
+        return Ok(
+            pool_custody(PoolFamily::Zether, &[0; 32], &[0; 32], 1, &[0; 32])?.encode_type(),
+        );
     }
     if name == "ZetherPoolCustodyDeposit" {
-        return Ok(
-            pool_custody_deposit(&[0; 32], &[0; 32], 0, &[0; 32], 0, &[0; 32])?.encode_type(),
-        );
+        return Ok(pool_custody_deposit(
+            PoolFamily::Zether,
+            &[0; 32],
+            &[0; 32],
+            0,
+            &[0; 32],
+            0,
+            &[0; 32],
+        )?
+        .encode_type());
     }
     pool_type_string(name)
 }
@@ -377,6 +386,7 @@ pub fn custody_deposit(
         a_k: [0; 32],
     });
     let record = pool_custody_deposit(
+        PoolFamily::Zether,
         &deposit.digest()?,
         &p.recipient,
         p.kem_version,
@@ -385,7 +395,7 @@ pub fn custody_deposit(
         &p.a_k,
     )?
     .struct_hash()?;
-    let td = pool_custody(msig, member, 1, &record)?;
+    let td = pool_custody(PoolFamily::Zether, msig, member, 1, &record)?;
     Ok(PoolTyped {
         statement: None,
         ctx: None,

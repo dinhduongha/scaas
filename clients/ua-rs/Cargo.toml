@@ -600,6 +600,12 @@ required-features = ["pqz"]
 name = "pqz_pool_tree"
 required-features = ["pqz"]
 
+# pqz-pool L3 Task 9 (PQP-0090, PQP-0112): the custody attestation against smartcontracts/vectors/pqz-pool/<set>/typed-signer.json
+# (`custody`; a native evm-eoa member among its signers: `fam-evm`)
+[[test]]
+name = "pqz_pool_custody"
+required-features = ["pqz", "fam-evm"]
+
 # pqz-pool L3 Task 11 (PQP-0109, PQP-0112, PQP-0114): the typed builders, the checked signatures and the signing routes against
 # smartcontracts/vectors/pqz-pool/<set>/{typed,auth,typed-signer}.json; one test needs `app-core` (CI's app-core cell runs it)
 [[test]]

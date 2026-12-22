@@ -9,7 +9,7 @@
 //! - the public deposit ([`PqzPoolSpend::sign_public_deposit`]) holds the shown payee to the checked request, and
 //!   rebuilds the struct's precommitment from this handle's seed, the salt and the owner's address, so a note for another
 //!   owner is refused; and holds the delivery to its form, PQP-0081's lengths for a payee, empty for "self". A second member of an `msig` holds another seed and cannot rebuild it: it signs over the building
-//!   member's attestation, which is no call of this module. Whether the delivery is
+//!   member's attestation (`custody`), which is no call of this module. Whether the delivery is
 //!   sealed to that payee cannot be seen here: the caller that sealed it answers for it (the deposit's build);
 //! - the ragequit ([`sign_ragequit`]) takes the proof's bytes and hashes them itself, never a hash;
 //! - the ASP root ([`sign_asp_root`]) is signed as the signer's own UA: the struct does not name `aspUA`, and the token
@@ -18,7 +18,7 @@
 //! Only a PQZ key holder signs: a single-key PQ kind, or an `msig` whose current structure is PQ-eligible (`UAPqzHolder`).
 //! The entries' calldata is not built here. UNAUDITED.
 use super::delivery::{POOL_CREATOR_MEMO, POOL_KEM_CT, POOL_SEALED_NOTE};
-use super::derive::{q_of, Line};
+use super::derive::{precommitment, q_of, Line};
 use super::keys::{elem, PqzPoolSpend};
 use super::request::{instance, PqzPoolPayout, PqzPoolToken};
 use super::tree::pool_dom;
@@ -31,11 +31,10 @@ use crate::wallet::{
     Result, Signer, Slot, TypedData,
 };
 use crate::{Domain, UAError};
+use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
 use serde_json::{json, Value};
 
 const MSIG: u16 = 0x0120;
-/// PQP-0011's tag of the precommitment `C_7(a, ρ)` (PQP-0021).
-const TAG_PRE: u64 = 7;
 
 /// A PQZ token's salted domain `("SCaaS PqzToken", "1", chainId, contract, chainUid)`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,7 +136,7 @@ impl PqzPoolSigner<'_> {
 }
 
 /// PQP-0081's two forms, the one a deposit takes (PQP-0020, PQP-0024): the exact lengths for a payee, empty for "self".
-fn delivery_form(m: &Value, payee: bool) -> Result<()> {
+pub(super) fn delivery_form(m: &Value, payee: bool) -> Result<()> {
     let d = m.get("delivery").ok_or(Error::Argument)?;
     let n = |field: &str| Some(from_hex(d.get(field)?.as_str()?)?.len());
     let scheme = d.get("kemScheme").and_then(Value::as_u64);
@@ -151,12 +150,50 @@ fn delivery_form(m: &Value, payee: bool) -> Result<()> {
     (have == want).then_some(()).ok_or(Error::Argument)
 }
 
+/// The five terms a deposit's payee is shown by, from the checked request (PQP-0114).
+pub(super) fn payee_terms(r: &PqzPoolRequest) -> PqzPoolPayee {
+    PqzPoolPayee {
+        recipient: r.recipient,
+        kem_version: r.kem_version,
+        kem_pk_hash: r.kem_pk_hash,
+        k: r.k,
+        a_k: r.a_k,
+    }
+}
+
 /// A `bytes32` field of a struct's message.
-fn word(m: &Value, name: &str) -> Result<[u8; 32]> {
+pub(super) fn word(m: &Value, name: &str) -> Result<[u8; 32]> {
     encode_atom("bytes32", m.get(name))
 }
 
 impl PqzPoolSpend {
+    /// The precommitment of this handle's deposit under the record's `salt` for its owner, `payee`'s `a_k` or (`None`: a
+    /// self-deposit) this UA's `a_0`: `ρ` from this seed (PQP-0090). The one derivation of the public deposit's signature, of role 1's custody check and,
+    /// by [`step1_commitment`](super::derive::step1_commitment) over it, of step 1's commitment.
+    pub(super) fn precommitment(
+        &self,
+        set: PoolSet,
+        m: PoolMatrix,
+        t: &PqzPoolToken,
+        salt: [u8; 16],
+        payee: Option<&PqzPoolRequest>,
+    ) -> Result<Elem> {
+        let owner = match payee {
+            Some(r) => r.a_k,
+            None => self.address(set, m, 0, 0)?,
+        };
+        let rho = elem(self.0.derive(
+            set,
+            &Line::Rho {
+                chain_uid: t.chain_uid,
+                token: t.token,
+                salt,
+            },
+        )?)?;
+        let dom = pool_dom(q_of(set), &t.chain_uid, &t.token);
+        precommitment(set, m, &dom, &owner, &rho)
+    }
+
     /// The signature of the `PqzPoolPublicDeposit` `deposit` (every field by name) of this handle's UA into the pool of
     /// `t`, by `by`, once `shown` ([`Expect::PqzPoolPublicDeposit`]) rebuilds it (module doc). `payee`: the request paid,
     /// or `None` for a self-deposit. Nothing signed on a refusal: `UAPqzHolder`; `Argument` for a domain or a signer not
@@ -187,43 +224,16 @@ impl PqzPoolSpend {
         if let Some(r) = payee {
             r.payer_check(t, &PqzPoolPayout::Note)?;
         }
-        let paid = payee.map(|r| PqzPoolPayee {
-            recipient: r.recipient,
-            kem_version: r.kem_version,
-            kem_pk_hash: r.kem_pk_hash,
-            k: r.k,
-            a_k: r.a_k,
-        });
+        let paid = payee.map(payee_terms);
         match shown {
             Expect::PqzPoolPublicDeposit { payee, .. } if *payee == paid => {}
             _ => return Err(Error::PolicyRefused),
         }
         let digest = confirmed(&td, shown)?;
 
-        let owner = match payee {
-            Some(r) => r.a_k,
-            None => self.address(set, m, 0, 0)?,
-        };
         let salt = encode_atom("bytes16", td.message().get("salt"))?;
-        let rho = elem(self.0.derive(
-            set,
-            &Line::Rho {
-                chain_uid: t.chain_uid,
-                token: t.token,
-                salt: core::array::from_fn(|i| salt[i]),
-            },
-        )?)?;
-        let mut pre: Elem = [0; 8];
-        pqz_ffi::pool::hash::tcompress(
-            set,
-            m,
-            TAG_PRE,
-            &pool_dom(q_of(set), &t.chain_uid, &t.token),
-            &owner,
-            &rho,
-            &mut pre,
-        )
-        .map_err(|_| Error::Argument)?;
+        let salt = core::array::from_fn(|i| salt[i]);
+        let pre = self.precommitment(set, m, t, salt, payee)?;
         let mut own = td.message().clone();
         own["precommitment"] = pool_digest(&pre);
         if domain.typed_data("PqzPoolPublicDeposit", &own)?.digest()? != digest {

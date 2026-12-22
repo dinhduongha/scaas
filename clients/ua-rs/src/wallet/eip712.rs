@@ -13,6 +13,8 @@
 //! and `feeRecipient` gets `relayer = 0` unless `mode & 1` and `feeRecipient = 0` unless `mode & 2` (`MetaTxLib.canon`), nested
 //! structs and arrays too. The builders know the SCaaS structs by the op table below (clientkeys `STRUCTS` / `OPS`, every row held
 //! to `vectors/typed/typed_ops.json` by `tests/wallet_typed.rs`). UNAUDITED.
+#[cfg(any(feature = "zether", feature = "pqz"))]
+use super::sign::PoolFamily;
 use super::signer::SignRequest;
 use super::{bounded, Error, Result};
 use crate::{keccak256, Domain, REGISTRY_NAME};
@@ -1317,42 +1319,47 @@ pub(crate) fn pool_statement_typed_data(
     typed_data_of(&d, Some(Z), contract, chain_id, chain_uid, message)
 }
 
-/// ZAP-0053's custody attestation `ZetherPoolCustody{msig, member, role, recordDigest}` in the portable domain (the
-/// registry's, as `UAMembership`): what the building member signs, a native member the typed digest, a UA member
-/// `uaMessage(kind, PURPOSE_ZETHER_POOL, digest)`.
-#[cfg(feature = "zether")]
+/// A pool family's custody attestation (ZAP-0053, PQP-0112) `ZetherPoolCustody` / `PqzPoolCustody{msig, member, role,
+/// recordDigest}` in the portable domain (the registry's, as `UAMembership`): what the building member signs, a native
+/// member the typed digest, a UA member `uaMessage(kind, the family's pool purpose, digest)`.
+#[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) fn pool_custody(
+    family: PoolFamily,
     msig: &[u8; 32],
     member: &[u8; 32],
     role: u8,
     record_digest: &[u8; 32],
 ) -> Result<TypedData> {
     let f = |n: &str, t: &str| serde_json::json!({"name": n, "type": t});
+    let (name, _, _) = family.custody_types();
     TypedData::from_value(serde_json::json!({
-        "types": {"ZetherPoolCustody": [f("msig", "bytes32"), f("member", "bytes32"), f("role", "uint8"), f("recordDigest", "bytes32")]},
-        "primaryType": "ZetherPoolCustody",
+        "types": {name: [f("msig", "bytes32"), f("member", "bytes32"), f("role", "uint8"), f("recordDigest", "bytes32")]},
+        "primaryType": name,
         "domain": {"name": crate::ua_portable::PORTABLE_DOMAIN_NAME, "version": crate::ua_portable::PORTABLE_DOMAIN_VERSION},
         "message": {"msig": to_hex(msig), "member": to_hex(member), "role": role, "recordDigest": to_hex(record_digest)},
     }))
 }
 
-/// ZAP-0053 "Role 1 binds the payee" (controller call 298): `ZetherPoolCustodyDeposit{depositDigest, recipient,
-/// kemVersion, kemPkHash, k, aK}` in the portable domain; its struct hash is role 1's `recordDigest`. The five payee
-/// terms are the request's the deposit was built on, all zero for a self-deposit.
-#[cfg(feature = "zether")]
+/// "Role 1 binds the payee" (ZAP-0053, PQP-0112; controller call 298): `ZetherPoolCustodyDeposit` / `PqzPoolCustodyDeposit
+/// {depositDigest, recipient, kemVersion, kemPkHash, k, aK}` in the portable domain; its struct hash is role 1's
+/// `recordDigest`. The five payee terms are the request's the deposit was built on, for a self-deposit all zero (family 2's
+/// `aK`, a `bytes`, empty).
+#[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) fn pool_custody_deposit(
+    family: PoolFamily,
     deposit_digest: &[u8; 32],
     recipient: &[u8; 32],
     kem_version: u64,
     kem_pk_hash: &[u8; 32],
     k: u32,
-    a_k: &[u8; 32],
+    a_k: &[u8],
 ) -> Result<TypedData> {
     let f = |n: &str, t: &str| serde_json::json!({"name": n, "type": t});
+    let (_, name, a_k_type) = family.custody_types();
     TypedData::from_value(serde_json::json!({
-        "types": {"ZetherPoolCustodyDeposit": [f("depositDigest", "bytes32"), f("recipient", "bytes32"),
-            f("kemVersion", "uint64"), f("kemPkHash", "bytes32"), f("k", "uint32"), f("aK", "bytes32")]},
-        "primaryType": "ZetherPoolCustodyDeposit",
+        "types": {name: [f("depositDigest", "bytes32"), f("recipient", "bytes32"),
+            f("kemVersion", "uint64"), f("kemPkHash", "bytes32"), f("k", "uint32"), f("aK", a_k_type)]},
+        "primaryType": name,
         "domain": {"name": crate::ua_portable::PORTABLE_DOMAIN_NAME, "version": crate::ua_portable::PORTABLE_DOMAIN_VERSION},
         "message": {"depositDigest": to_hex(deposit_digest), "recipient": to_hex(recipient),
             "kemVersion": kem_version, "kemPkHash": to_hex(kem_pk_hash), "k": k, "aK": to_hex(a_k)},
@@ -1447,6 +1454,28 @@ fn complete(types: &BTreeMap<String, Fields>, ty: &str, v: &Value) -> bool {
                 .is_some_and(|x| !x.is_null() && complete(types, t, x))
         })
     })
+}
+
+/// Op 1's `PqzAuth` in the PQZ token's salted domain, every field given by its name (one missing: `Argument`, never its
+/// zero; the domain's `token`, `chainId` and `chainUid` repeated): a hidden deposit's step 1 as its custody attestation
+/// reads it (pqz-pool L3 Task 9). It signs nothing.
+#[cfg(feature = "pqz")]
+pub(crate) fn pqz_auth_typed_data(
+    contract: &[u8; 20],
+    chain_id: u64,
+    chain_uid: &[u8; 32],
+    message: &Value,
+) -> Result<TypedData> {
+    let td = scaas_typed_data("PqzAuth", Some(P), contract, chain_id, chain_uid, message)?;
+    let field = |f: &str, ty: &str| encode_atom(ty, td.message.get(f));
+    if !complete(&td.types, "PqzAuth", message)
+        || field("token", "address")? != encode_atom("address", Some(&to_hex(contract).into()))?
+        || field("chainId", "uint256")? != encode_atom("uint256", Some(&chain_id.into()))?
+        || field("chainUid", "bytes32")? != *chain_uid
+    {
+        return Err(Error::Argument);
+    }
+    Ok(td)
 }
 
 /// The PQZ pool struct `primary` (PQP-0109, clientkeys `POOL_TYPES`) in the PQZ token's salted domain `("SCaaS PqzToken", "1",

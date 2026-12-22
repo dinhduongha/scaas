@@ -10,6 +10,7 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { utf8ToBytes, hex, fromHex, abiEncode } from "./bytes.js";
 import { encodeType, hashStruct, hashTypedData, salted, SALTED_DOMAIN_TYPE } from "./evm.js";
+import { portableDomainSeparator } from "./ua.js";
 import { gcmsiv } from "@noble/ciphers/aes.js";
 import { kemEncapsVector } from "./kem.js";
 // ZAP-0054's delivery KDF and AAD, one rule for both pool designs with the family a named input (pqz-pool L3 controller
@@ -266,10 +267,27 @@ export const POOL_TYPES = Object.freeze({
     "PqzPoolLinkOpen(bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes32 linkHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock)PqzPoolDigest(uint256 w0,uint256 w1)",
 });
 
+/// the custody attestation (PQP-0112, controller calls 53 and 298): what a group's building member signs, and role 1's record
+/// (the deposit's signed digest and its five payee terms, `aK` empty and the rest zero for a self-deposit), both under the
+/// registry's portable domain
+export const POOL_CUSTODY_TYPES = Object.freeze({
+  PqzPoolCustody: "PqzPoolCustody(bytes32 msig,bytes32 member,uint8 role,bytes32 recordDigest)",
+  PqzPoolCustodyDeposit:
+    "PqzPoolCustodyDeposit(bytes32 depositDigest,bytes32 recipient,uint64 kemVersion,bytes32 kemPkHash,uint32 k,bytes aK)",
+});
+/// role 1's payee terms of a self-deposit
+export const POOL_SELF_TERMS = Object.freeze({
+  recipient: "0x" + "00".repeat(32),
+  kemVersion: 0,
+  kemPkHash: "0x" + "00".repeat(32),
+  k: 0,
+  aK: "0x",
+});
+
 /// the EIP-712 `types` of every struct the strings define (each `Name(type name,…)` of each string)
 const TYPES = (() => {
   const t = {};
-  for (const str of Object.values(POOL_TYPES))
+  for (const str of [...Object.values(POOL_TYPES), ...Object.values(POOL_CUSTODY_TYPES)])
     for (const [, name, body] of str.matchAll(/(\w+)\(([^)]*)\)/g))
       t[name] = body.split(",").map((f) => {
         const [type, n] = f.split(" ");
@@ -372,6 +390,10 @@ export function poolTypedDigest(name, { contract, chainId, chainUid }, value) {
   });
   return { message, digest: hex(digest) };
 }
+
+/// a custody struct's EIP-712 digest in the registry's portable domain
+export const poolCustodyDigest = (name, value) =>
+  hex(keccak_256(concat(Uint8Array.of(0x19, 0x01), portableDomainSeparator(), fromHex(poolHashStruct(name, value)))));
 
 // ------------------------------------------------------------------ PQP-0090 (pqz-pool L3 Task 1)
 

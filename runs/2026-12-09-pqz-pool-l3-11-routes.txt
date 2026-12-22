@@ -11,6 +11,7 @@ check. PQP-0114's check is not claimed for classes (c) and (d).
 ## ua-rs
 class | route | what it does with the PQZ pool | test (tests/pqz_pool_typed.rs unless named) | before this task
 (a) | PqzPoolSpend::sign_public_deposit, sign_ragequit, sign_asp_root | the checked calls | sign_*_as_confirmed, sign_*_refused_on_changed_term | absent
+(a) | PqzPoolSpend::custody_attest (Task 9) | the checked call of PqzPoolCustody: takes the record, never a digest, signs only one this handle's seed made; the member as itself, no purpose or digest from the caller. The generic and record routes still refuse the custody structs | tests/pqz_pool_custody.rs attest_record_of_another_seed_refused, attest_refused_on_changed_shown_term, malformed_deposit_record_refused | absent
 (a) | PqzPoolSpend::sign_payment_request (and the view tiers') | checked call, RequestShown (Task 6) | tests/pqz_pool_request.rs | built
 (a) | sign_payment_kem_record, registration_sign, cosign_payment_request, sign_group_kem_record, sign_group_request | checked calls over a family-parameterised record | zether_pool_routes, zether_pool_surface | built
 (a) | sign_scaas, sign_scaas_bls_multi, sign_typed / sign_typed_by under a check | pool structs and custody records of both families, UAPqzPoolDepositHidden, UAPqzPoolExclude, PqzVerifyRequest: Argument | generic_routes_refuse_the_pool_structs (UA key, native key, bls12381-multi member) | the Zether pool's five structs only
@@ -67,9 +68,10 @@ No wrapper has a PQZ pool signing call yet (Task 22), nor a JSON form of the thr
 ## Open, by task
 Task 13: the checked call of step 1, a PqzAuth to POOL_SINK: every generic and record route refuses it now, so no route signs
   a hidden deposit until then.
-Task 9, 13: a second msig member holds another seed, so sign_public_deposit refuses it (its precommitment does not rebuild);
-  it signs over the building member's attestation. Task 13 also seals the
+Task 13: a second msig member holds another seed, so sign_public_deposit refuses it (its precommitment does not rebuild);
+  it signs over the building member's attestation (built by Task 9: pqz_pool::custody_check gives a
+  PqzPoolCustodyVerified, the member, the deposit's signed digest and the payee bound). Task 13 also seals the
   delivery, whose form alone is checked here.
-Task 9: the checked call of PqzPoolCustody. Task 20: those of UAPqzPoolDepositHidden and UAPqzPoolExclude: until they exist no checked route
-  signs the three; and the positive rows of the record tests.
+Task 20: the checked calls of UAPqzPoolDepositHidden and UAPqzPoolExclude: until they exist no checked route
+  signs the two; and the positive rows of the record tests.
 Task 21: PqzVerifyRequest's checked call and its native form.

@@ -1171,6 +1171,7 @@ pub fn pool_call(cmd: &str, json: &[u8], h: &PoolHandles<'_>) -> Result<String> 
         )?)?,
         "poolTypedCustody" => {
             let td = pool_custody(
+                crate::wallet::PoolFamily::Zether,
                 &f.word("msig")?,
                 &f.word("member")?,
                 f.u8("role")?,

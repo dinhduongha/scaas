@@ -181,6 +181,16 @@ impl PoolFamily {
             PoolFamily::Pqz => Ok(crate::pqz_pool_purpose_tag()),
         }
     }
+
+    /// The names of the custody attestation's struct and of role 1's record, and the type of that record's `aK`.
+    pub(crate) fn custody_types(self) -> (&'static str, &'static str, &'static str) {
+        match self {
+            #[cfg(feature = "zether")]
+            PoolFamily::Zether => ("ZetherPoolCustody", "ZetherPoolCustodyDeposit", "bytes32"),
+            #[cfg(feature = "pqz")]
+            PoolFamily::Pqz => ("PqzPoolCustody", "PqzPoolCustodyDeposit", "bytes"),
+        }
+    }
 }
 
 /// The request of a key of `kind` over `uaMessage(kind, purpose, digest)` under `family`'s pool purpose, role

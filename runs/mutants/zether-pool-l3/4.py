@@ -16,8 +16,8 @@ TASKS["4"] = [
         [
             (
                 _E7,
-                '"primaryType": "ZetherPoolCustody",\n        "domain": {"name": crate::ua_portable::PORTABLE_DOMAIN_NAME,',
-                '"primaryType": "ZetherPoolCustody",\n        "domain": {"name": "SCaaS ZetherToken",',
+                'f("recordDigest", "bytes32")]},\n        "primaryType": name,\n        "domain": {"name": crate::ua_portable::PORTABLE_DOMAIN_NAME,',
+                'f("recordDigest", "bytes32")]},\n        "primaryType": name,\n        "domain": {"name": "SCaaS ZetherToken",',
             )
         ],
         _T4,

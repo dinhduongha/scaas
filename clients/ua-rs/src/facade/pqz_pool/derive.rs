@@ -343,6 +343,39 @@ pub(crate) fn address(set: PoolSet, m: PoolMatrix, o: &Elem, d: &Elem) -> Result
     Ok(a)
 }
 
+/// PQP-0011's tags of a deposit's two commitments.
+const TAG_PRE: u64 = 7;
+const TAG_COMMIT: u64 = 11;
+
+/// The precommitment `p = C_7(a, ρ; π)` of a note of owner `a` (a public deposit's struct carries it, PQP-0024), `dom` the
+/// pool's `π`.
+pub(crate) fn precommitment(
+    set: PoolSet,
+    m: PoolMatrix,
+    dom: &[u64; 6],
+    a: &Elem,
+    rho: &Elem,
+) -> Result<Elem> {
+    let mut p = [0u64; 8];
+    h::tcompress(set, m, TAG_PRE, dom, a, rho, &mut p).map_err(hash_err)?;
+    Ok(p)
+}
+
+/// Step 1's commitment `c = C_11(p, (β, 0^7); π)` of a hidden deposit (PQP-0020), `beta` 1 for a note passed to another
+/// owner under `CREATOR`.
+pub(crate) fn step1_commitment(
+    set: PoolSet,
+    m: PoolMatrix,
+    dom: &[u64; 6],
+    p: &Elem,
+    beta: bool,
+) -> Result<Elem> {
+    let mut c = [0u64; 8];
+    let b = [u64::from(beta), 0, 0, 0, 0, 0, 0, 0];
+    h::tcompress(set, m, TAG_COMMIT, dom, p, &b, &mut c).map_err(hash_err)?;
+    Ok(c)
+}
+
 /// Test-only entry points (feature `vectors`, never in a release build): they take a BIP-39 seed and hand out secrets.
 #[cfg(feature = "vectors")]
 pub(crate) mod vectors {
@@ -413,6 +446,19 @@ pub(crate) mod vectors {
                 .ok_or(Error::Argument)
         })?;
         Ok(*w)
+    }
+
+    /// A deposit's `(p, c)` of owner `a` and `rho` under the pool's `π` `dom` ([`precommitment`], [`step1_commitment`]).
+    pub fn vectors_pqz_pool_commitments(
+        set: PoolSet,
+        m: PoolMatrix,
+        dom: &[u64; 6],
+        a: &Elem,
+        rho: &Elem,
+        beta: bool,
+    ) -> Result<(Elem, Elem)> {
+        let p = precommitment(set, m, dom, a, rho)?;
+        Ok((p, step1_commitment(set, m, dom, &p, beta)?))
     }
 
     /// The key chain at one hash instance: `(ak, o, a)` of `ask`, `nk` and the diversifier `d`.

@@ -6,9 +6,11 @@
 //! bundle and the resend ([`wire`], PQP-0115); Task 6: the issuance check and the payer's checks ([`request`], PQP-0090,
 //! PQP-0092); Task 7: the published-request check ([`request`], PQP-0115); Task 8: the delivery's seal and open and the
 //! creator memo ([`delivery`], PQP-0081); Task 10: the public tree calls ([`tree`], PQP-0115); Task 11: the three signed
-//! structs and their checked calls ([`typed`], PQP-0112, PQP-0114).
+//! structs and their checked calls ([`typed`], PQP-0112, PQP-0114); Task 9: a group's custody attestation ([`custody`],
+//! PQP-0090, PQP-0112).
 //! PQZ ≠ Zether. UNAUDITED.
 
+mod custody;
 mod delivery;
 mod derive;
 mod keys;
@@ -19,6 +21,13 @@ mod viewkey;
 mod wire;
 
 #[cfg(feature = "vectors")]
+pub use custody::vectors_pqz_pool_fold_memo_hash;
+pub use custody::{
+    custody_check, custody_deposit_typed_data, custody_typed_data, PqzPoolCustodyAsked,
+    PqzPoolCustodyRecord, PqzPoolCustodyShown, PqzPoolCustodyVerdict, PqzPoolCustodyVerified,
+    PqzPoolDepositRecord, PqzPoolVerifiedRecord,
+};
+#[cfg(feature = "vectors")]
 pub use delivery::{vectors_pqz_pool_kem_uses, PqzPoolNote};
 pub use delivery::{
     PqzPoolDelivery, PqzPoolDeliveryAt, PqzPoolOpened, POOL_CREATOR_MEMO, POOL_KEM_CT,
@@ -27,8 +36,8 @@ pub use delivery::{
 #[cfg(feature = "vectors")]
 pub use derive::vectors::{
     vectors_pqz_pool_at, vectors_pqz_pool_branch, vectors_pqz_pool_chain,
-    vectors_pqz_pool_derivations, vectors_pqz_pool_derive, vectors_pqz_pool_raw,
-    vectors_pqz_pool_seed, vectors_pqz_pool_w_blocks, Out,
+    vectors_pqz_pool_commitments, vectors_pqz_pool_derivations, vectors_pqz_pool_derive,
+    vectors_pqz_pool_raw, vectors_pqz_pool_seed, vectors_pqz_pool_w_blocks, Out,
 };
 pub use derive::{Branch, Elem, Line, MemoId, Spent};
 pub(crate) use keys::spend;

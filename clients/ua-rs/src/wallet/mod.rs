@@ -65,6 +65,10 @@ mod policy;
 #[cfg(any(feature = "zether", feature = "pqz"))]
 #[path = "pool/issue.rs"]
 pub(crate) mod issue;
+// the custody attestation's rule, one for both pool families (pqz-pool L3 controller call 6, Task 9)
+#[cfg(any(feature = "zether", feature = "pqz"))]
+#[path = "pool/custody_rule.rs"]
+pub(crate) mod custody_rule;
 // ZAP-0054's delivery KDF and AEAD, one for both pool families (pqz-pool L3 controller call 6, Task 8)
 #[cfg(any(feature = "zether", feature = "pqz"))]
 #[path = "pool/delivery_kdf.rs"]
@@ -136,8 +140,10 @@ pub use appkey::{KemWrap, APP_ROOT};
 pub use arweave::{vectors_sign_count, vectors_upload_key};
 #[cfg(all(feature = "app-core", feature = "fam-arweave"))]
 pub use arweave::{ArweaveFile, UPLOAD_INFO};
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub use custody_rule::{CustodyAttestation, CustodyAttested, CustodyMember};
 #[cfg(feature = "pqz")]
-pub(crate) use eip712::{encode_atom, u256_to_dec}; // the PQZ facade's
+pub(crate) use eip712::{encode_atom, pqz_auth_typed_data, u256_to_dec}; // the PQZ facade's
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) use eip712::{from_hex, to_hex};
 #[cfg(feature = "wallet")]
@@ -145,10 +151,10 @@ pub use eip712::{
     liquidity_order_typed_data, pqz_pool_typed_data, pqz_verdict_typed_data,
     rescue_vault_typed_data, scaas_typed_data, Erc7739Wallet, RescueVaultOp, TypedData,
 };
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) use eip712::{pool_custody, pool_custody_deposit};
 #[cfg(feature = "zether")]
-pub(crate) use eip712::{
-    pool_custody, pool_custody_deposit, pool_statement_typed_data, pool_type_string,
-};
+pub(crate) use eip712::{pool_statement_typed_data, pool_type_string};
 #[cfg(feature = "app-core")]
 pub use file::SealedFile;
 #[cfg(any(feature = "zether", feature = "pqz"))]
@@ -192,10 +198,7 @@ pub use pool::{
     POOL_MARK_REOPENABLE, POOL_POSITION_UNKNOWN, POOL_RECORD_TYPES,
 };
 #[cfg(feature = "zether")]
-pub use pool::{
-    custody_check, CustodyAsked, CustodyAttestation, CustodyAttested, CustodyMember, CustodyRecord,
-    CustodyShown, CustodyVerdict,
-};
+pub use pool::{custody_check, CustodyAsked, CustodyRecord, CustodyShown, CustodyVerdict};
 #[cfg(feature = "zether")]
 pub use pool::{
     sign_asp_root, sign_exclude, sign_group_kem_record, sign_group_request, AspRootShown,
@@ -288,7 +291,7 @@ use crate::UAError;
 pub(crate) use policy::{confirmed, pool_digest};
 #[cfg(feature = "wallet")]
 use rand_core::{OsRng, RngCore};
-#[cfg(feature = "pqz")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) use sign::PoolFamily;
 #[cfg(feature = "wallet")]
 use std::sync::Arc;

@@ -49,10 +49,7 @@ mod scan;
 mod signed;
 mod view;
 mod withdraw;
-pub use custody::{
-    custody_check, CustodyAsked, CustodyAttestation, CustodyAttested, CustodyMember, CustodyRecord,
-    CustodyShown, CustodyVerdict,
-};
+pub use custody::{custody_check, CustodyAsked, CustodyRecord, CustodyShown, CustodyVerdict};
 #[cfg(feature = "vectors")]
 pub use delivery::{
     vectors_creator_memo_open, vectors_creator_memo_seal, vectors_delivery_aad,

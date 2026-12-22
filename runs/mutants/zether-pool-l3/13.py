@@ -1,39 +1,41 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 # Task 13 (ZAP-0053's custody attestation; Codex L3L4 E-2, E-3; controller call 298): each killed by its test of
 # tests/zether_pool_custody.rs (rows typed.json custody).
+# re-anchored at pqz-pool L3 Task 9: the statement, the check and roles 2 and 3 moved to custody_rule.rs (both families)
 _C = f"{UA}/src/wallet/pool/custody.rs"
+_R = f"{UA}/src/wallet/pool/custody_rule.rs"
 _T13 = ua_test("--test zether_pool_custody")
 _VER = "        return Ok(CustodyVerdict::Verified { member: m.id });\n"
-_NONE = "        return Ok(CustodyVerdict::NotVerified);\n    };\n    let landed"
+_NONE = "        return Ok(CustodyVerdict::NotVerified);\n    };\n"
 
 TASKS["13"] = [
     (
         "cus-digest-unbound",
-        [(_C, "a.role != role || a.record_digest != want {", "a.role != role {")],
+        [(_R, "a.role != role || a.record_digest != want {", "a.role != role {")],
         _T13,
         "cosigner_check_rows",
     ),
     (
         "cus-member-from-proposal",
-        [(_C, _VER, "        return Ok(CustodyVerdict::Verified { member: members[0].id });\n")],
+        [(_R, _VER, "        return Ok(CustodyVerdict::Verified { member: of.members[0].id });\n")],
         _T13,
         "member_shown_from_attestation",
     ),
     (
         "cus-role3-any-role2-accepted",
-        [(_C, "    if k.member != m.id {\n        return Err(Error::Argument);\n    }\n", "")],
+        [(_R, "    if k.member != m.id {\n        return Err(Error::Argument);\n    }\n", "")],
         _T13,
         "cosigner_check_rows",
     ),
     (
         "cus-none-kept-approves",
-        [(_C, _NONE, "        return Ok(CustodyVerdict::Verified { member: m.id });\n    };\n    let landed")],
+        [(_R, _NONE, "        return Ok(CustodyVerdict::Verified { member: m.id });\n    };\n")],
         _T13,
         "role3_kept_attestation_counts_only_while_landed",
     ),
     (
         "cus-kept-digest-not-landed",
-        [(_C, "k.role != 2 || k.record_digest != landed ||", "k.role != 2 ||")],
+        [(_R, "        || k.record_digest != *landed\n", "")],
         _T13,
         "role3_kept_attestation_counts_only_while_landed",
     ),
@@ -55,11 +57,11 @@ TASKS["13"] = [
         "cus-role2-foreign-seed-signed",
         [
             (
-                _C,
-                "                if (k.ua, k.family) != (self.ua, 1)\n"
-                + "                    || crate::keccak256(&k.kem_pk) != own\n"
-                + "                    || k.kem_pk_hash != own\n",
-                "                if (k.ua, k.family) != (self.ua, 1) && own == [1; 32]\n",
+                _R,
+                "    if (k.ua, k.family) != (*ua, family)\n"
+                + "        || crate::keccak256(&k.kem_pk) != own\n"
+                + "        || k.kem_pk_hash != own\n",
+                "    if (k.ua, k.family) != (*ua, family) && own == [1; 32]\n",
             )
         ],
         _T13,
@@ -69,14 +71,14 @@ TASKS["13"] = [
         "cus-role3-foreign-seed-signed",
         [
             (
-                _C,
-                "                if q.a_k != a_k || (q.kem_pk_hash",
-                "                let _ = a_k;\n                if (q.kem_pk_hash",
+                _R,
+                "    if q.a_k != a_k || (q.kem_pk_hash",
+                "    let _ = a_k;\n    if (q.kem_pk_hash",
             ),
             (
-                _C,
-                "                    self.checked(q.kem_version, q.k, registered)",
-                "                    Ok::<_, Error>(((), [0u8; 32]))",
+                _R,
+                "i\n        .checked(q.kem_version, q.k, registered)",
+                "Ok::<_, Error>(((), [0u8; 32]))",
             ),
         ],
         _T13,
@@ -92,7 +94,7 @@ TASKS["13"] = [
         "cus-native-member-any-signer",
         [
             (
-                _C,
+                _R,
                 "&& crate::verify::native_ecdsa(&addr, &digest, &a.signature)",
                 "&& !addr.is_empty() && !digest.is_empty()",
             )
@@ -102,7 +104,7 @@ TASKS["13"] = [
     ),
     (
         "cus-ua-key-unbound",
-        [(_C, "crate::derive_ua(m.kind, &m.key_data, false).ok() != Some(m.id)", "m.key_data.is_empty()")],
+        [(_R, "crate::derive_ua(m.kind, &m.key_data, false).ok() != Some(m.id)", "m.key_data.is_empty()")],
         _T13,
         "ua_member_key_data_bound_to_its_id",
     ),

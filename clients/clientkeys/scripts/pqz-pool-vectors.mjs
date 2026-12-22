@@ -18,7 +18,8 @@
 // PQP-0115's public tree calls) writes <set>/trees.json: per matrix the association tree of one deposit list under each
 // `poolAssocStep()`, its exclusion and the inserts after it, and the ASP lists with their outcome. Stage `signed` (pqz-pool
 // L3 Task 11, PQP-0112) writes <set>/typed-signer.json: per struct signed under the pool's purpose, its hashStruct and what
-// each form of signer signs, whole rows computed here and held to typed.json's and auth.json's. UNAUDITED.
+// each form of signer signs, whole rows computed here and held to typed.json's and auth.json's; and (Task 9, PQP-0112) the
+// custody attestation's rows, each with the record it attests. UNAUDITED.
 //   node scripts/pqz-pool-vectors.mjs derive | typed | auth | seeds | forms | delivery | trees | signed | --check [derive] [--set <set>] [--dir <vectors/pqz-pool>]
 // (auth after pqz-core's stage proofs: PqzPoolRagequitAuth hashes a stored proof; seeds after its step1.json)
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
@@ -41,6 +42,9 @@ import {
   EMPTY_DELIVERY,
   POOL_SINK,
   poolTypedDigest,
+  POOL_CUSTODY_TYPES,
+  POOL_SELF_TERMS,
+  poolCustodyDigest,
   poolLinkHash,
   expand,
   POOL_LINES,
@@ -70,7 +74,9 @@ import {
   poolAssocLeaves,
   poolAspTree,
 } from "../src/pqz-pool.js";
-import { pqzKeyHashOf, uaMessage } from "../src/ua.js";
+import { pqzKeyHashOf, uaMessage, deriveUA, encodeMsig, portableDomainSeparator, PORTABLE_DOMAIN } from "../src/ua.js";
+import { OP_BUILDERS, hashStruct, hashTypedData } from "../src/evm.js";
+import { paymentKemRecordHash, paymentRequestHash } from "../src/payment-request.js";
 import { seedFromWords } from "../src/seed.js";
 import { concatBytes, fromHex } from "../src/bytes.js";
 import { legSeedOfKeyHash } from "../src/pqzopen.js";
@@ -1469,6 +1475,196 @@ function signerRow(struct, domain, value, purpose, kinds) {
   };
 }
 
+// The custody attestation (pqz-pool L3 Task 9; PQP-0090, PQP-0112, controller calls 53 and 298): `custodyTypes`, the two
+// structs' type strings and typehashes; `custodyMsig`, one `msig` of threshold 2 with members A (evm-eoa, seed pq_kat), B
+// (ML-DSA-65, seed bip39_test) and C (ML-DSA-65, seed twelve_words), each ua/keys.json's key 0; `custody`, one row per
+// record built by A's seed and by B's: role 1 each deposit form for self and for requests.json's payee X (under CREATOR),
+// role 2 the family-2 KEM version 1, role 3 a published request with and without its `kemPkHash`. A row is whole: the
+// attestation's domain, fields, hashStruct, digest and what its member signs (a native member the typed digest, a UA member
+// `uaMessage`), and under `record` the record attested with its own domain, fields, hashStruct and digest; role 1's also
+// carries `deposit`, the PqzPoolCustodyDeposit whose hashStruct is the row's `recordDigest`.
+const CUSTODY_MEMBERS = [
+  { name: "A", mnemonic: "pq_kat", kind: 0x0001 },
+  { name: "B", mnemonic: "bip39_test", kind: 0x0131 },
+  { name: "C", mnemonic: "twelve_words", kind: 0x0131 },
+];
+const ctag = (t) => keccak_256(Buffer.from(`pqz-pool.custody.${t}`));
+const portable = (hs) =>
+  hex(keccak_256(concatBytes(Uint8Array.of(0x19, 0x01), portableDomainSeparator(), fromHex(hs))));
+
+function custodyRows(set) {
+  const rd = (f) => JSON.parse(readFileSync(`${DIR}/${set}/${f}`, "utf8"));
+  const h = poolHash(rd("hash-mds.json"));
+  const keys = rd("../../ua/keys.json");
+  const members = CUSTODY_MEMBERS.map((m) => {
+    if (m.kind === 0x0001) {
+      const key = keys.native.find((r) => r.mnemonic === m.mnemonic && r.network === "evm" && r.index === 0);
+      const keyData = key.address.toLowerCase();
+      return { ...m, id: hex(concatBytes(new Uint8Array(12), fromHex(keyData))), keyData };
+    }
+    const key = keys.ua.find((r) => r.mnemonic === m.mnemonic && r.kind === m.kind && r.account === 0 && r.index === 0);
+    return { ...m, id: key.ua, keyData: key.keyData };
+  });
+  const first = encodeMsig(
+    2,
+    members.map(({ kind, id }) => ({ kind, id, weight: 1 })).sort((x, y) => (x.id < y.id ? -1 : 1)),
+  );
+  const msig = deriveUA(0x0120, first);
+  const { chainUid, token } = T;
+  const domain = { contract: token, chainId: 1, chainUid };
+  const pi = words(rd("derive.json").pi.find((r) => r.chainUid === chainUid && r.token === token).pi);
+  const x = rd("requests.json").requests.find((r) => r.name === "genuine/note-only");
+  const payeeX = {
+    recipient: x.fields.recipient,
+    kemVersion: Number(x.kemVersion),
+    kemPkHash: x.fields.kemPkHash,
+    k: Number(x.k),
+    aK: x.fields.aK,
+  };
+  const be8 = (e) => concatBytes(...e.map(w64));
+  const digestOf = (e) => ({ w0: hex(be8(e.slice(0, 4))), w1: hex(be8(e.slice(4))) });
+  const full = (n) => hex(fill(n, 0x5d));
+  const DELIVERED = { kemScheme: 1, kemCt: full(1600), sealedNote: full(133), creatorMemo: full(81) };
+
+  const rows = members.slice(0, 2).flatMap((member) => {
+    const mn = keys.mnemonics.find((m) => m.id === member.mnemonic);
+    const bip39 = seedFromWords(mn.words, mn.passphrase);
+    const ps = poolSeed(bip39, msig);
+    const o = poolIvk(h, poolAk(h, poolDerive(h.q, ps, "ask")), poolDerive(h.q, ps, "nk"));
+    const a0 = poolAddress(h, o, poolDerive(h.q, ps, "d0"));
+    const aK = hex(be8(poolAddress(h, o, poolDerive(h.q, ps, "dk", { version: 1, k: 1 }))));
+    const kem = paymentKem(paymentKemSeed(paymentKemRoot(bip39, 2, msig), 1n));
+
+    /// a deposit of the msig by this seed, for X or for self, its beta (`passed`) 1 exactly for X
+    const deposit = (hidden, payee) => {
+      const salt = ctag(`salt.${member.name}.${hidden ? "hidden" : "public"}.${payee ? "X" : "self"}`).slice(0, 16);
+      const rho = poolDerive(h.q, ps, "rho", { chainUid: fromHex(chainUid), token: fromHex(token), salt });
+      const owner = payee ? words(x.aK) : a0;
+      const p = h.tcompress(7, pi, owner, rho);
+      const passed = payee ? 1 : 0;
+      const delivery = payee ? DELIVERED : EMPTY_DELIVERY;
+      const common = { creator: payee !== null, payee };
+      if (!hidden) {
+        const value = {
+          chainUid,
+          token,
+          depositor: hex(msig),
+          denomination: 1000000,
+          passed,
+          precommitment: digestOf(p),
+          salt: hex(salt),
+          delivery,
+          batch: 0,
+          nonce: 9,
+          validUntilBlock: T.validUntilBlock,
+        };
+        const struct = "PqzPoolPublicDeposit";
+        const { digest } = poolTypedDigest(struct, domain, value);
+        return { struct, domain, value, hashStruct: ctxOf(struct, value), digest, ...common };
+      }
+      const commitment = digestOf(h.tcompress(11, pi, p, [BigInt(passed), ...Array(7).fill(0n)]));
+      // step 1's op-1 header: the words the attestation does not read are fixed and non-zero
+      const opMemoHash = hex(ctag("m1"));
+      const value = {
+        op: 1,
+        opTag: hex(ctag("opTag")),
+        psid: hex(ctag("psid")),
+        chainId: "1",
+        token,
+        registry: hex(fill(20, 0x12)),
+        from: hex(msig),
+        to: POOL_SINK,
+        beneficiary: hex(ctag("beneficiary")),
+        fee: "5",
+        amount: "7",
+        recipient: hex(fill(32, 0)),
+        sendCounter: "3",
+        p: "1",
+        validUntilBlock: String(T.validUntilBlock),
+        auditorOn: true,
+        shieldIn: "0",
+        chainUid,
+        binding: hex(fill(32, 0)),
+        salt: BigInt(hex(salt)).toString(),
+        memoHash: foldMemoHash(opMemoHash, commitment, delivery),
+        bodyHash: hex(ctag("bodyHash")),
+        proofHash: hex(ctag("proofHash")),
+      };
+      const td = OP_BUILDERS.pqzAuthTypedData({ name: "SCaaS PqzToken", ...domain, message: value });
+      const struct = "PqzAuth";
+      return {
+        struct,
+        domain,
+        value,
+        hashStruct: hex(hashStruct(td.types, struct, td.message)),
+        digest: hex(hashTypedData(td)),
+        ...common,
+        opMemoHash,
+        commitment,
+        delivery,
+      };
+    };
+    const inPortable = (struct, value, hs) => {
+      const s = hex(hs);
+      return { struct, domain: PORTABLE_DOMAIN, value, hashStruct: s, digest: portable(s) };
+    };
+    const kemValue = { ua: hex(msig), family: 2, version: 1, kemPk: hex(kem.kemPk) };
+    const request = (kemPkHash) => {
+      const value = { ua: hex(msig), family: 2, chainUid, token, seq: 4, kemVersion: 1, kemPkHash, k: 1, aK };
+      return inPortable("UAPaymentRequestRecord", value, paymentRequestHash(value));
+    };
+    const records = [
+      ["public/self", 1, deposit(false, null)],
+      ["public/X", 1, deposit(false, payeeX)],
+      ["hidden/self", 1, deposit(true, null)],
+      ["hidden/X", 1, deposit(true, payeeX)],
+      ["kem", 2, inPortable("UAPaymentKemRecord", kemValue, paymentKemRecordHash(kemValue))],
+      ["request", 3, request(hex(kem.kemPkHash))],
+      ["request/zero", 3, request(hex(fill(32, 0)))],
+    ];
+    return records.map(([name, role, record]) => {
+      let recordDigest = record.digest;
+      if (role === 1) {
+        const value = { depositDigest: record.digest, ...(record.payee ?? POOL_SELF_TERMS) };
+        recordDigest = ctxOf("PqzPoolCustodyDeposit", value);
+        record.deposit = { struct: "PqzPoolCustodyDeposit", value, hashStruct: recordDigest };
+      }
+      const struct = "PqzPoolCustody";
+      const value = { msig: hex(msig), member: member.id, role, recordDigest };
+      const digest = poolCustodyDigest(struct, value);
+      const purposeTag = keccak_256(Buffer.from(PURPOSE_PQZ_POOL));
+      const { kind } = member;
+      const signs =
+        kind === 0x0001
+          ? { form: "typedDigest", kind, message: digest }
+          : { form: "uaMessage", kind, message: hex(uaMessage(kind, purposeTag, fromHex(digest))) };
+      return {
+        name: `${member.name}/${name}`,
+        struct,
+        domain: PORTABLE_DOMAIN,
+        value,
+        hashStruct: ctxOf(struct, value),
+        digest,
+        purpose: PURPOSE_PQZ_POOL,
+        purposeTag: hex(purposeTag),
+        signs: [signs],
+        record,
+      };
+    });
+  });
+  return {
+    custodyTypes: Object.keys(POOL_CUSTODY_TYPES).map((struct) => ({
+      struct,
+      typeString: typeString(struct),
+      typehash: typehash(struct),
+    })),
+    custodyMsig: { id: hex(msig), first: hex(first), members },
+    custody: rows,
+  };
+}
+
+const signedInputs = ["typed.json", "auth.json", "hash-mds.json", "derive.json", "requests.json", "../../ua/keys.json"];
+
 function signedRows(set) {
   const files = ["typed.json", "auth.json"];
   const rows = Object.fromEntries(files.map((f) => [f, JSON.parse(readFileSync(`${DIR}/${set}/${f}`, "utf8")).signed]));
@@ -1480,10 +1676,12 @@ function signedRows(set) {
   });
   return dump({
     generator: "clients/clientkeys/scripts/pqz-pool-vectors.mjs signed",
-    status: "UNAUDITED; fixed test values",
-    inputs: Object.fromEntries(files.map((f) => [f, sha(`${DIR}/${set}/${f}`)])),
+    status:
+      "UNAUDITED; fixed test values; custody: mnemonics pq_kat, bip39_test, twelve_words (ua/keys.json), tags keccak256('pqz-pool.custody.<name>')",
+    inputs: Object.fromEntries(signedInputs.map((f) => [f, sha(`${DIR}/${set}/${f}`)])),
     set,
     poolSigned,
+    ...custodyRows(set),
   });
 }
 
