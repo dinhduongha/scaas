@@ -191,3 +191,12 @@ server is never taken. This is the client's choice, not a forced lane. (4) A `bl
 takes its lane as a named input of the prepared request that the coordinator gives every member. (5) "Paid N times" counts every finalized matching settlement, whether or not this device's history holds it;
 `<date>` is the last counted settlement's block time; N = 0 shows no line; an incomplete read shows "paid at least N
 times", and so does every read under `free`, whose counted tokens can miss one (re-review 9, RR9-7).
+
+Change (owner 2026-12-22, owner: yes, status: SPECIFIED, nothing built; the taxed confidential payment's R29,
+[CTR-AS-0032](CTR-AS-0032.md)). A `pay-request` on the amount-hidden path is the seller's invoice for a taxed
+confidential payment: it carries `tax_class` (1 to 16) and may carry a reference (`meta`, or `pay_id` alone) and
+`valid_until`; `amount` is the price. The payee's signature stays optional under the same off-chain purpose: when
+present the payer's wallet verifies it and refuses a wrong one, when absent it shows the request as unsigned. The
+class is the payer's to sign: no contract sees the request. The payee's digest gains `taxClass` and `payId`, so
+`pay_request.json` regenerates when built ([QR §3.2](../superpowers/specs/2026-11-28-qr-payloads.md#taxed-request),
+[PTX-0015](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0015)).
