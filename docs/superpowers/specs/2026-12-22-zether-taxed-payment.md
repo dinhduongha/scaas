@@ -48,8 +48,8 @@ PQZ mechanisms (sealed openings, parameter sets) and have no Zether reading.
 
 **Named and not specified here:**
 
-- **Part 2, the pool route** (`Z_POOL_OUT_TAX`, the taxed hidden withdraw of `zetherPool`): its own spec, part 2
-  (`2026-12-22-zether-pool-taxed-payment.md`). It takes §3 and the range rules of
+- **Part 2, the pool route** (`Z_POOL_OUT_TAX`, the taxed hidden withdraw of `zetherPool`): its own spec,
+  [part 2](2026-12-22-zether-pool-taxed-payment.md). It takes §3 and the range rules of
   [ZTX-0013](#ZTX-0013) unchanged.
 - The plain Zether kinds 2 and 3 have no tax configuration (bit 23 is valid on kinds 8 to 13,
   [CTR-GOV-0021](../../decisions/CTR-GOV-0021.md)) and so no taxed entry.

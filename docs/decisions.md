@@ -743,6 +743,7 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [CTR-ZTH-0094](decisions/CTR-ZTH-0094.md) | Zether token bodies run in `ZetherLib` / `ZetherWrappedLib` | current | yes |
 | [CTR-ZTH-0095](decisions/CTR-ZTH-0095.md) | A holder of bit 32 replaces the auditor key with the new auditor's proof of possession, after the delay; every audited entry keeps the key of its epoch | current | yes |
 | [CTR-ZTH-0054](decisions/CTR-ZTH-0054.md) | The taxed confidential payment on Zether: `Z_TX_TAX` from the confidential balance, the shared rule block proven by shifted and added range proofs | current | yes |
+| [CTR-ZTH-0055](decisions/CTR-ZTH-0055.md) | The taxed confidential payment from the Zether pool: `Z_POOL_OUT_TAX`, the hidden withdraw's circuit unchanged, the split proven beside it | current | yes |
 
 ## 24. Contracts — Universal Account
 

@@ -494,8 +494,8 @@ a = "–"
 
 [[feature]]
 name = "Zether taxed confidential payment"
-specs = ["2026-12-22-zether-taxed-payment.md"]
-note = "Part 1: `Z_TX_TAX` (from the confidential balance) on kinds 10 and 11; the shared rules are the PQZ spec's, taken by id. Part 2 with its own spec: the pool route `Z_POOL_OUT_TAX`. Nothing built or measured"
+specs = ["2026-12-22-zether-taxed-payment.md", "2026-12-22-zether-pool-taxed-payment.md"]
+note = "Part 1: `Z_TX_TAX` (from the confidential balance) on kinds 10 and 11; the shared rules are the PQZ spec's, taken by id. Part 2: the pool route `Z_POOL_OUT_TAX`, the hidden withdraw's circuit unchanged. Nothing built or measured"
 
 [[feature.part]]
 s = "F–C–"
