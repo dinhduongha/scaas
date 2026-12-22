@@ -7,6 +7,9 @@
 //! it (spec §9.5). In a `prepare`, no pool request and no verifier request follows the facade's prove call, on success or
 //! refusal, so its requests are the same for every outcome of the decryption (CLI-SDK-0010, core-l0 T5a); a `PqzKeyHandle`
 //! call counts as a facade call. An `OFFCHAIN` PQZ debit's verdict is `submit`'s (CTR-PQZ-0081). UNAUDITED.
+/// Zether anonymity L4: the pool's calls into `scaas-ua`
+#[cfg(feature = "zether-anon")]
+pub(crate) mod pool;
 #[cfg(feature = "pqz")]
 pub(crate) mod pqz;
 #[cfg(feature = "pqz")]

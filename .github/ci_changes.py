@@ -360,7 +360,8 @@ RUNS_READ = {
 # (tests/vectors.rs, the pool crate's generator --check and its wasm KAT smoke), clientkeys (its derivation, delivery and
 # typed rows, plan 2026-12-09-zether-anonymity-l3 Tasks 4-7), ua-rs (the pool facade's row readers, Tasks 2, 4, 8) and
 # the signer wrappers' pool readers (Task 25: ua-c and each wrapper over it or over ua-rs, ZPOOL_WRAPPERS), ua-dart
-# (typed.json) and ua-rs-fndsa-wasm (derivations.json and delivery.json compiled into its wasm32 readers).
+# (typed.json), ua-rs-fndsa-wasm (derivations.json and delivery.json compiled into its wasm32 readers) and scaas-sdk (its
+# readers of the pool's rows, plan 2026-12-09-zether-anonymity-l4 Task 3; so the binding cells too).
 FFI_BUILDERS = [j for j, prefixes in JOBS.items() if "pqz-core/ffi/" in prefixes]
 VECTORS_READ = {
     "smartcontracts/vectors/pqz-pool/": ["contract-evm", "pqz", "clientkeys"] + FFI_BUILDERS,
@@ -371,6 +372,8 @@ VECTORS_READ = {
         "ua-rs",
         "ua-rs-fndsa-wasm",
         "ua-dart",
+        # zether-pool L4 Task 3: the SDK's readers of the pool's rows (src/confidential/pool_rows_tests.rs)
+        "scaas-sdk",
     ]
     + ZPOOL_WRAPPERS,
 }
@@ -836,7 +839,7 @@ if __name__ == "__main__":
     assert {"ua-rs", "scaas-sdk", "scaas-pqz-verifier"} <= set(FFI_BUILDERS)  # pqz-ffi's build.rs reads the pool rows
     assert bind_cells([pool]) == nine  # every cell builds the SDK over pqz-ffi
     zpool = "smartcontracts/vectors/zether-pool/derive.json"
-    zreaders = {"docs", "contract-evm", "zether-prover", "clientkeys", "ua-rs", "ua-rs-fndsa-wasm", "ua-dart"}
+    zreaders = {"docs", "contract-evm", "zether-prover", "clientkeys", "ua-rs", "ua-rs-fndsa-wasm", "ua-dart", "scaas-sdk"}
     zreaders |= set(ZPOOL_WRAPPERS)
     assert on([zpool]) == zreaders, on([zpool])
     # review D-1: each reader of a path starts: ua-dart reads typed.json, ua-rs-fndsa-wasm compiles in derivations.json and
@@ -846,7 +849,7 @@ if __name__ == "__main__":
     assert needed(["clients/ua-cxx/src/wallet.rs"])["ua-qt"]
     for p in ("clients/ua-rs/src/wallet/pool/scan.rs", "clients/zether-prover/pool/src/lib.rs"):
         assert needed([p])["contract-evm"], p
-    assert bind_cells([zpool]) == []
+    assert bind_cells([zpool]) == nine  # the SDK reads the pool's rows (zether-pool L4 Task 3): its cells, as the rule is
     for p in ("smartcontracts/vectors/pqz-pool/README.md", "smartcontracts/vectors/zether-pool/runs/a.txt"):
         assert needed([p]) == only_docs and bind_cells([p]) == [], p
     # the positive control: every other vector subdirectory (pqz/ beside pqz-pool/) keeps the wide rule
