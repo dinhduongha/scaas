@@ -711,6 +711,15 @@ pub(crate) enum KeyId {
     /// `offchain-shared`) / key version (T21 O5 (b), feature `pqz`).
     #[cfg(feature = "pqz")]
     PqzScoped(u32, u32, [u8; 32], [u8; 32], Option<[u8; 20]>, u64),
+    /// The PQZ pool's spend tier of a UA: its `poolSeed` (PQP-0126, pqz-pool L3 Task 2; feature `pqz`).
+    #[cfg(feature = "pqz")]
+    PqzPoolSpend([u8; 32]),
+    /// The PQZ pool's full view tier of a UA: `fvkSeed` and `ak` per hash instance.
+    #[cfg(feature = "pqz")]
+    PqzPoolFull([u8; 32]),
+    /// The PQZ pool's incoming view tier of a UA: shared (`None`) or of one payment KEM version.
+    #[cfg(feature = "pqz")]
+    PqzPoolIncoming([u8; 32], Option<u64>),
 }
 
 /// A mnemonic as clientkeys `normalizeMnemonic` (NFKD, lower case, single spaces), at most 1 KiB and 24 words (spec §9.3),
@@ -1309,6 +1318,14 @@ impl Wallet {
     /// (`lock()` revokes the handle), `pk` comes out. `WalletLocked` while locked.
     pub fn pqz_key(&self, account: u32, index: u32) -> Result<crate::facade::pqz::PqzKey> {
         self.pqz_key_version(account, index, 0)
+    }
+
+    /// The PQZ pool's spend handle of `ua` (PQP-0126's spend tier; pqz-pool L3 Task 2): `poolSeed` of `ua` from this
+    /// wallet's own seed stays in its arena (`lock()` revokes the handle and the view handles made from it). `ua` is the UA
+    /// the note's secrets are keyed by, of any kind: this wallet's own, or the `msig` or group-key UA whose deposit or
+    /// request this wallet's member builds (PQP-0090). `WalletLocked` while locked.
+    pub fn pqz_pool_spend(&self, ua: [u8; 32]) -> Result<crate::facade::pqz_pool::PqzPoolSpend> {
+        crate::facade::pqz_pool::spend(&self.store, ua)
     }
 
     /// The PQZ key of `account` / `index` at key version `version` (group 3g C8, ua-rs-sign T15o): version 0 is

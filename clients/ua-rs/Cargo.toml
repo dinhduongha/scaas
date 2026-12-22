@@ -562,6 +562,11 @@ required-features = ["pqz"]
 name = "pqz_pool_seeds"
 required-features = ["pqz"]
 
+# pqz-pool L3 Task 2 (PQP-0126's tiers, the handle side): the spend, full and incoming handles in the wallet's arena
+[[test]]
+name = "pqz_pool_tiers"
+required-features = ["pqz"]
+
 # ua-rs-sign T15e: PQZ on raw words (spec no-decryption-oracle §4.3–§4.6)
 [[test]]
 name = "facade_pqz_state"
