@@ -245,24 +245,30 @@ are linked to one another as customers of `S`, and nothing shows that they bough
 unrelated ciphertexts. A UA is a person only where a KYC provider says so. To the state under A, the ten `T` values
 are equal, so the ten purchases are visibly the same price.
 
-### 4.4 The tax account's granularity: an option (owner 2026-12-22)
+### 4.4 The tax account: a default and a mapping per seller (owner 2026-12-22)
 
-The owner makes the granularity a configuration choice per token or group, with no default stated: an account per
-seller, an account per group (a regulated-kind group or a group of sellers), or one account. All are under the
-state's key. The contract requires the tax leg's UA to be the one the configuration gives for `S`.
+The owner rules: the token's admin, or a moderator role, sets the tax-account address per seller UA; the token has
+one default tax account, used when a UA has none set. Each token has its own tax accounts and configuration; tokens
+share nothing. All accounts are under the state's key. The contract reads `taxAccountOf(S)` (the seller's entry, else
+the default) and writes that UA into the statement; the payer names no tax account, and a proof built for any other
+fails.
 
-**Attribution is the same in all three.** Every tax credit sits in a transaction whose other leg names the seller in
+The earlier three options are configurations of this one mapping: no entry set is one account for the token; an
+entry per seller with its own address is an account per seller; the same address set for several sellers is a shared
+account. The table compares them.
+
+**Attribution is the same in all of them.** Every tax credit sits in a transaction whose other leg names the seller in
 clear (`UA_0` in the payload, `recipientsHash` in the statement, lines 1186–1190). The state decrypts `T` from its
 credit and reads `S` from the same entry. A seller id inside the ciphertext is not needed, and the plaintext has no
 room for one (design C).
 
-| | Per seller | Per group | One account |
+| | An own address per seller | One address set for several sellers | The default only |
 |---|---|---|---|
-| The state gets a seller's tax | as the account's balance: one decryption of the rolled `acc`; and per payment | by adding the credits whose entry names `S`; and per payment | the same as per group |
+| The state gets a seller's tax | as the account's balance: one decryption of the rolled `acc`; and per payment | by adding the credits whose entry names `S`; and per payment | the same |
 | Attribution if the seller leg is hidden among decoys | by the account, if each decoy carries its own account pair | only as the token's auditor (design D) | only as the token's auditor |
-| Public sees, beyond §4.3 | `S` named a second time; a public table seller → account | the seller's group | nothing more |
-| Setup | one registration per seller (`R_REG` 30,371 B at the default set), a table entry per seller | one per group | one |
-| Load on the state per account | a seller's own payments | a group's | all: at `n2304-kmax4096` one million credits a day are 15,625 rollovers and 245 refreshes (10^6 / 64, 10^6 / 4,094) |
+| Public sees, beyond §4.3 | `S` named a second time; the mapping is public state | which sellers share an account | nothing more |
+| Setup | one registration per seller (`R_REG` 30,371 B at the default set), a mapping entry per seller | one registration, an entry per seller | one |
+| Load on the state per account | a seller's own payments | those sellers' | all: at `n2304-kmax4096` one million credits a day are 15,625 rollovers and 245 refreshes (10^6 / 64, 10^6 / 4,094) |
 
 Three facts hold for every column:
 
@@ -271,20 +277,31 @@ Three facts hold for every column:
   only needs the seller-key account (design B).
 - While the seller leg is public, a per-seller account leaks nothing new: the count and timing of a seller's sales
   are already visible on its own credits. It matters only against a future form that hides the seller: there the
-  per-seller account would name the seller again, so such a form needs the group or single account.
+  per-seller address would name the seller again, so such a form needs a shared or the default account.
 - The seller's declaration (question 4): the state adds a seller's output tax and the input tax that seller paid as
   a buyer in the clear. No subtraction on ciphertexts.
 
-**Who chooses, and how.** A named mode in the token's tax configuration (one, group, seller), set at creation, with
-the table `S` or group → account beside it. Changes belong to the holder of bit 23 `TAX`, by the rule of the rate
-(CTR-AS-0019): a change that binds payers in flight waits the notice period. An account must be a registered PQZ
-holder, not the auditor's UA, not a pool or the sink. A change moves future payments only; ciphertexts already
-credited stay where they are.
+**The role, the bit and the delay.** The public kinds already have the default: `taxRecipient`, set by the holder of
+bit 23 `TAX` with `setTaxRecipient`, immediate and not delay-relaxed (CTR-AS-0019, CTR-GOV-0021). The mapping is the
+same power one level down, so bit 23 is the bit that fits; bit 21 `MODERATE` is the moderator bit
+(CTR-GOV-0008; `asset-suite.md` line 109 speaks of it as not built yet). Which of the two, or the admin, holds the per-seller setter is the owner's choice between "the tax
+collector sets it" and "the token's moderator sets it" (question 1). A delay is not needed for safety: an entry can
+only point tax at another account under the same rules, and the holder of the bit can set it back at once, as for
+the default today.
 
-**Proposed default (a proposal, not a ruling): per group**, with one group as its smallest case. Reason: attribution
-is free from the public seller leg, so a per-seller account buys only a ready-made total and the decoy case, at the
-price of a registration and a public table entry per seller; a single account for a whole token concentrates the
-rollover work. Groups bound the work and add no leak.
+**The setter, under explicit parameters.** One entry per operation, named typed parameters, a relayed twin through
+the router with its own typed struct: the seller's UA, the tax account's UA and the chain word, as `setTaxRecipient`
+carries it. Setting an entry to 0 returns the seller to the default. One view gives the account in force for a UA.
+The account must be a registered PQZ holder with a current key, and not the auditor's UA, the seller itself, a pool,
+the sink or the token, as `TaxRecipientInvalid` and `TaxRecipientIsPayee` refuse today.
+
+**Payments in flight.** The statement holds the tax account's UA and key. After a change the contract writes the new
+account, a proof built for the old one no longer verifies, and the payment reverts with nothing moved; the payer
+proves again. It is the rule of a rate change today (`TaxMismatch`, CTR-AS-0018). Two consequences: a holder of the
+bit that changes an entry often makes payments to that seller fail, which only its revocation stops; and ciphertexts
+already credited stay with the old account, which its key holder still reads and spends. If reverts in flight are
+not acceptable, the alternative is to accept the old account for a short window after a change: one more stored
+value per entry.
 
 ## 5. A minimum confidential amount
 
@@ -511,7 +528,7 @@ pool is a separate design with its own proofs and is not analysed.
 
 **The rule.** Public words, all written by the contract except `p` where the payer may name it: the tax rate `ρ`
 (§4.1), the fee rate `p` and the relayer (§5.6), the optional floor `minAmt` (§5), the tax account by the token's
-granularity mode (§4.4). Hidden: the net `N` to the seller, `T = ⌊ρ·N / 10^6⌋` to the tax account, an optional fee `F`
+mapping (§4.4). Hidden: the net `N` to the seller, `T = ⌊ρ·N / 10^6⌋` to the tax account, an optional fee `F`
 (a leg only when a fee is paid, §5.7) to the relayer with `10^6·F ≥ p_min·N` (§5.7; or the exact `F = ⌊p·N / 10^6⌋` of §5.6), with `N ≥ minAmt`. Rows 8–11
 over the base-16 digits of each amount.
 
@@ -528,7 +545,7 @@ over the base-16 digits of each amount.
 | State learns | each `T`, the seller and the buyer's UA | each `T` and the seller; the buyer only with tracing on (§6.6) |
 | Relayer learns | the public data; with the hidden fee, `F` and so `N` roughly | the same, without the buyer |
 | Buyer's anonymity set | none: the UA is public (a person only through a KYC provider) | every admitted deposit of the token, less what §6.5 lists |
-| Tax account granularity (§4.4) | the three modes | the same three modes |
+| Tax account (§4.4) | `taxAccountOf(S)`: the seller's entry, else the token's default | the same |
 
 **Can one statement layout serve both?** The rule can be written once; the bytes cannot be the same. Both systems
 already hold each amount as 16 digits in `[0, 16)` (the encryption rows need them), so rows 8–10, the rounding, the
@@ -625,11 +642,11 @@ words, and each value of a word is a class:
   come from.
 - **`minAmt` and `p`.** A token-wide value splits nothing. Tiers split payments by tier. A per-request value marks
   the order (§5.3).
-- **The tax account (§4.4).** In all three modes it follows from the seller, and the seller is public as the
-  recipient, so none of them shrinks the buyers' set. A per-seller account does show, in one public place and over
-  time, how many pool payments a seller received, which its own credits show already. It becomes a real leak only
-  if a later form hides the seller: per seller would then name the seller, per group would narrow the seller to its
-  group, one account would add nothing.
+- **The tax account (§4.4).** It follows from the seller, and the seller is public as the recipient, so no setting
+  of the mapping shrinks the buyers' set. An own address per seller shows, in one public place and over time, how
+  many pool payments that seller received, which its own credits show already. It becomes a real leak only if a
+  later form hides the seller: an own address would then name the seller, a shared one would narrow it to the
+  sellers sharing it, the default would add nothing.
 - **The form.** A taxed withdraw is visibly a purchase; a plain withdraw is not.
 - **The fee leg.** Present or absent is public (owner 2026-12-22, accepted): payments with a hidden relayer fee and
   payments without one are two classes.
@@ -650,8 +667,8 @@ Not required (owner 2026-12-22); available per token, off by default, by what th
   every pool, more than one payment.
 - **The association set**: excludes a deposit from further withdraws; it traces nothing that was already paid.
 
-Per group, not per token, has no mechanism today: the link is a property of the token. One token per group gives it
-without a new design; a link key chosen by the seller's group inside one token would be another relation change.
+Tracing is per token (owner 2026-12-22): each token has its own accounts, configuration and auditor link, and tokens
+share nothing. There is no tracing across tokens or by a group of sellers.
 
 ## 7. Options and recommendation
 
@@ -659,10 +676,10 @@ without a new design; a link key chosen by the seller's group inside one token w
 |---|---|---|---|
 | 1 | Contract-only scalar multiply | no; no tax at all (§3.3, §3.4) | none |
 | 2 | Op 7 with a fixed leg layout, the state as auditor (design D) | no; the state detects every wrong ratio, per payment, with the payer's UA | none |
-| 3 | `R_TXT`, rate from the token's allowed set and the seller's signed request, the tax account by the token's mode (§4.4) | yes | one relation, §3.6 |
+| 3 | `R_TXT`, rate from the token's allowed set and the seller's signed request, the tax account by the token's mapping (§4.4) | yes | one relation, §3.6 |
 
 **Recommendation: option 3**, with the rate public and floor rounding as CTR-AS-0019, and the tax account under the
-state's key at the granularity the token configures (§4.4; proposed default per group). It is the only option that answers the owner's objection on chain.
+state's key: the token's default, or the address set for the seller (§4.4). It is the only option that answers the owner's objection on chain.
 Option 2 needs no cryptographic work and can ship first if detection is enough for a pilot. Do not build option 1 for
 tax. The minimum amount (§5) rides in the same relation as row 10, and the hidden percentage fee to the
 relayer (§5.6) as one more share. The buyer pays by either route (§6.0, owner 2026-12-22):
@@ -678,11 +695,13 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
 
 ## 8. Open questions for the owner
 
-1. **Does the state learn each purchase, or only a total per seller per period?** *Answered in part (owner
-   2026-12-22, the later of two answers that day): the tax account's granularity is an option per token or group:
-   per seller, per group, or one account; no default stated.* Proposed default: per group (§4.4). Under the state's
-   key the state can read every `T` in every mode; totals only needs the seller-key account (design B). Open: the
-   default, and how groups are formed.
+1. **Does the state learn each purchase, or only a total per seller per period? Which tax account?** *Answered (owner
+   2026-12-22, replacing the two earlier answers of that day): the token's admin or a moderator role sets the tax
+   account per seller UA; the token has one default tax account for a UA with none set; each token has its own
+   accounts and configuration.* The contract reads the mapping and writes the account into the statement (§4.4).
+   Under the state's key the state can read every `T`; totals only needs the seller-key account (design B). Open:
+   whether the per-seller setter is bit 23 `TAX`, bit 21 `MODERATE` or the admin; and whether a change reverts
+   payments in flight (as a rate change does today) or the old account stays valid for a window.
 2. **Is the rate public, or hidden among {8 %, 10 %}?** *Answered (owner 2026-12-22): hiding the rate class is not
    needed.* The rate stays a public word (rows 8–9); only buyers at the same rate mix with one another. The
    selector-bit variant is dropped.
@@ -720,8 +739,8 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
     route (2) is in the pool's first release. Decided before L3 it costs one pass over L0 to L2 and a
     new `poolPsid`; after L3 every layer is reopened (§6.2). The proof growth must stay under about 29,000 B at
     `n2304-kmax4096` [estimate], to be measured first.
-17. **Tracing per token or per group.** Per token exists (the auditor link, with the key's custody as the "order").
-    Per group inside one token is a further relation change; one token per group avoids it (§6.6).
+17. **Tracing per token or per group.** *Closed (owner 2026-12-22): the question was wrong as asked. Tokens share no
+    tax account or configuration; tracing is per token, through the token's auditor link (§6.6).*
 18. **Decoys on the taxed form outside the pool.** With decoy legs the state attributes a tax credit only by a
     per-seller account pair or as the token's auditor (§4.4). Else the taxed form has no decoys.
 
