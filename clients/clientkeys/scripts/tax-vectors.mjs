@@ -1,13 +1,34 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 // Generates smartcontracts/vectors/tax/ (spec 2026-12-22-pqz-taxed-payment, controller call 1 of its plan): rule.json, the
 // taxed payment's rule block and its known answers (PTX-0013). Every route's prover, clientkeys, every ua-* and forge read the
-// same rows. Never edit the file by hand. UNAUDITED.
+// same rows. envelope.json: the payment envelope of both routes and an opening token's sealed reference (PTX-0011, PTX-0016).
+// Never edit the files by hand. UNAUDITED.
 //   node scripts/tax-vectors.mjs [--check]
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { keccak_256, utf8ToBytes, hex } from "../src/bytes.js";
+import { keccak_256, utf8ToBytes, concatBytes, fromHex, hex } from "../src/bytes.js";
 import { metaPayId } from "../src/evm.js";
-import { TAX_BLOCK_WORDS, taxBlock, taxRefusal, publicFeeFloor, taxClassRefusal } from "../src/tax.js";
+import { ephemeralVector } from "../src/kem.js";
+import { deliveryKey } from "../src/zether-pool.js";
+import {
+  TAX_BLOCK_WORDS,
+  taxBlock,
+  taxRefusal,
+  publicFeeFloor,
+  taxClassRefusal,
+  payEnvelopeAad,
+  payEnvelopeCoins,
+  payEnvelopeSeal,
+  payEnvelopeSealVector,
+  payEnvelopeOpen,
+  payEnvelopesHash,
+  payRefContext,
+  payRefKey,
+  payRefSeal,
+  payRefSealVector,
+  payRefOpen,
+  payRefHash,
+} from "../src/tax.js";
 
 const DIR = fileURLToPath(new URL("../../../smartcontracts/vectors/tax/", import.meta.url));
 const MAX = 2n ** 64n - 1n;
@@ -245,8 +266,141 @@ function ruleJson() {
   };
 }
 
+const token = (s) => id32(s).slice(0, 42);
+const flip = (h) => h.slice(0, -1) + ((parseInt(h.slice(-1), 16) ^ 1) & 15).toString(16);
+const commit = (salt, payNo) => metaPayId({ salt, payNo, save: false, schema: 0, body: "0x" });
+
+/** envelope.json. Each negative is one change of a named row, tried here beside that row's own opening. */
+export function envelopeJson() {
+  const rows = [];
+  for (const family of [1, 2])
+    for (const role of [0, 1]) {
+      const who = `${family}.${role}`;
+      const kemSeed = "0x" + [0, 1, 2].map((i) => id32(`kemSeed.${who}.${i}`).slice(2)).join("");
+      const [salt, payNo] = [id32(`envSalt.${family}`), id32(`envPayNo.${family}`)];
+      const r = {
+        id: `${family === 1 ? "zether-pool" : "pqz-pool"}, ${role === 0 ? "the payee" : "the tax account"}`,
+        family,
+        role,
+        seedPay: id32(`seedPay.${family}`),
+        kemSeed,
+        kemPk: hex(ephemeralVector(fromHex(kemSeed)).kemPk),
+        chainUid: id32("chainUid"),
+        token: token(`token.${family}`),
+        recipientUA: id32(role === 0 ? "payee" : "taxAccount"),
+        kemVersion: String(3 + role),
+        salt,
+        payNo,
+        payId: commit(salt, payNo),
+      };
+      rows.push({
+        ...r,
+        coins: hex(payEnvelopeCoins(r)),
+        aad: hex(payEnvelopeAad(r)),
+        envelope: hex(payEnvelopeSeal(r)),
+      });
+    }
+  const opened = (r) => payEnvelopeOpen({ ...r, key: ephemeralVector(fromHex(r.kemSeed)) });
+  const other = concatBytes(fromHex(rows[0].salt), fromHex(id32("another payNo")));
+  const negatives = rows.flatMap((r) => {
+    const cases = [
+      ...["payId", "token", "chainUid", "recipientUA", "kemSeed", "envelope"].map((k) => [k, { [k]: flip(r[k]) }]),
+      ["kemVersion", { kemVersion: String(BigInt(r.kemVersion) + 1n) }],
+      ["role", { role: 1 - r.role }],
+      ["family", { family: 3 - r.family }],
+      ["another commitment", { envelope: hex(payEnvelopeSealVector(r, other)) }],
+      [
+        "a pool delivery's key",
+        {
+          envelope: hex(
+            payEnvelopeSealVector(r, concatBytes(fromHex(r.salt), fromHex(r.payNo)), (ss) =>
+              deliveryKey(
+                r.family,
+                ss,
+                fromHex(r.chainUid),
+                fromHex(r.token),
+                new Uint8Array(r.family === 1 ? 32 : 64),
+              ),
+            ),
+          ),
+        },
+      ],
+    ];
+    must(opened(r) !== null, `${r.id}: the row does not open`);
+    return cases.map(([what, change]) => {
+      must(opened({ ...r, ...change }) === null, `${r.id}: ${what} still opens`);
+      return { id: `${r.id}: ${what}`, of: r.id, change };
+    });
+  });
+  const list = (id, ...of) => {
+    const envelopes = of.map((i) => ({ of: rows[i].id, kemVersion: rows[i].kemVersion }));
+    const given = of.map((i) => ({ ...rows[i] }));
+    return { id, envelopes, envHash: hex(payEnvelopesHash(given)) };
+  };
+  const envHash = [
+    list("none"),
+    list("zether-pool: the payee's", 0),
+    list("zether-pool: both", 0, 1),
+    list("pqz-pool: the payee's", 2),
+    list("pqz-pool: the tax account's", 3),
+    list("pqz-pool: both", 2, 3),
+  ];
+
+  const refRow = (id, o = {}) => {
+    const r = {
+      id,
+      seedGrp: id32("seedGrp"),
+      chainUid: id32("chainUid"),
+      token: token("token.2"),
+      payee: id32("payee"),
+      taxAccount: id32("taxAccount"),
+      auditorUA: id32("auditorUA"),
+      salt: id32("refSalt"),
+      payNo: id32("refPayNo"),
+      ...o,
+    };
+    r.payId = commit(r.salt, r.payNo);
+    const sealedRef = hex(payRefSeal(r));
+    return { ...r, ctx: hex(payRefContext(r)), key: hex(payRefKey(r)), sealedRef, envHash: hex(payRefHash(sealedRef)) };
+  };
+  const refs = [
+    refRow("the auditor on"),
+    refRow("the same seed, another reference", { salt: id32("refSalt.2"), payNo: id32("refPayNo.2") }),
+    refRow("the auditor off", { auditorUA: ZERO32 }),
+  ];
+  const refNegatives = refs.slice(0, 1).flatMap((r) => {
+    must(payRefOpen(r) !== null, `${r.id}: the reference does not open`);
+    return [
+      ...["payId", "token", "chainUid", "payee", "taxAccount", "auditorUA", "seedGrp", "sealedRef"].map((k) => [
+        k,
+        { [k]: flip(r[k]) },
+      ]),
+      ["another commitment", { sealedRef: hex(payRefSealVector(r, other)) }],
+    ].map(([what, change]) => {
+      must(payRefOpen({ ...r, ...change }) === null, `${r.id}: ${what} still opens`);
+      return { id: `${r.id}: ${what}`, of: r.id, change };
+    });
+  });
+  return {
+    note:
+      "Generated by clients/clientkeys/scripts/tax-vectors.mjs; never edit by hand. rows: the payment envelope of PTX-0011 " +
+      "(family 1 zether-pool, 2 pqz-pool; role 0 the payee, 1 the tax account): seedPay the route's per-payment sender " +
+      "seed, kemSeed d || z || sk_X of the recipient's KEM key, coins the encapsulation's randomness (m || e), aad and the " +
+      "1,680-byte envelope. negatives: the named row with one change, which opens to nothing. envHash: the block word of the " +
+      "envelopes named. groupRef: the sealed reference of an opening token (PTX-0016), seedGrp its payment group's seed. " +
+      "Test secrets only. UNAUDITED.",
+    rows,
+    negatives,
+    envHash,
+    groupRef: { rows: refs, negatives: refNegatives },
+  };
+}
+
 function main(check) {
-  for (const [name, make] of [["rule.json", ruleJson]]) {
+  for (const [name, make] of [
+    ["rule.json", ruleJson],
+    ["envelope.json", envelopeJson],
+  ]) {
     const s = JSON.stringify(make(), null, 1) + "\n";
     if (check) must(readFileSync(DIR + name, "utf8") === s, `--check: smartcontracts/vectors/tax/${name} differs`);
     else {

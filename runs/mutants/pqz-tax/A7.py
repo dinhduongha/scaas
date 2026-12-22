@@ -27,6 +27,8 @@ def free_sv(cond):
     return [(CS, _ROWS, _ROWS.replace("      {\n", f"      {{\n        if ({cond})\n          continue;\n", 1))]
 
 
+_FORMS = pl("tax_every_form_proves_and_verifies", feat=ORACLE)
+_REJ = pl("tax_violated_row_rejected_by_the_verifier", feat=ORACLE)
 TASKS["A7"] = [
     (
         "rel-million-off-by-one",
@@ -54,7 +56,7 @@ TASKS["A7"] = [
     (
         "rel-rule-unchecked",
         [(CR, "    bad |= tax_bits (T, &H, d, s1);", "    tax_bits (T, &H, d, s1);")],
-        pl("tax_violated_row_refused_by_name"),
+        pl("tax_violated_row_refused_by_name", feat=ORACLE),
         _CP,
     ),
     (

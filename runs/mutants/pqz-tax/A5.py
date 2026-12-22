@@ -6,10 +6,17 @@ TAXRS = f"{PC}/pqzl/rust/src/tax.rs"
 REL = f"{PC}/pqzl/rust/src/rel.rs"
 
 
-def pl(name, test="tax"):
+# the reference of a mutant is what it does not change: A5 the generic verifier alone (no specialised one, no C core, whose
+# disagreement would end the test before the row it is about), A6 the generic one beside sv.rs, A7 Rust beside the C core
+GENERIC = f"--no-default-features --features set-{SET},test-hooks"
+FAST = "--features test-hooks"
+ORACLE = "--features c-oracle,test-hooks"
+
+
+def pl(name, test="tax", feat=GENERIC):
     return (
         f"cd {PC}/pqzl/rust && CARGO_INCREMENTAL=0 ../../../scripts/capped cargo test -j2 --release --offline"
-        f" --features c-oracle,test-hooks,bench --test {test} {name}"
+        f" {feat} --test {test} {name}"
     )
 
 
