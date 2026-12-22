@@ -2493,7 +2493,7 @@ fn merge(lines: &mut Vec<RecoveredLine>, later: &RecoverOut) {
 /// and no input of any root, follows every line to the whole run's end: spends, live value, live nullifier.
 #[test]
 fn recover_continues_from_entry_alone() {
-    let mut roots = (0, 0);
+    let (mut roots, mut beside) = ((0, 0), 0);
     for (id, name, set_name, creator) in cases() {
         let (w, h) = (wallet(id), history(&name));
         let (s, sp) = (set(&h, &set_name), spend(w, &h));
@@ -2523,34 +2523,59 @@ fn recover_continues_from_entry_alone() {
         merge(&mut got, &later);
         got.sort_by_key(|l| l.root);
         assert_eq!(got, by_root(&whole), "{id} {name}: from the entries alone");
-        // the whole run's box and nothing new: each line once, from its latest entry (a received line past a spend has
-        // its reopenable entry in the box beside its head), and the box as it was
-        let o = alone(&s, &whole.kept, vec![]);
-        let again = run_over(w, &sp, &h, &s, creator, false, false, &box_of(&whole), &o);
-        let mut live: Vec<_> = whole
-            .lines
-            .iter()
-            .filter_map(|l| l.nullifier.map(|n| (n, l.end)))
-            .collect();
-        let mut seen: Vec<_> = again
-            .lines
-            .iter()
-            .map(|l| (l.nullifier.unwrap(), l.end))
-            .collect();
-        live.sort_unstable_by_key(|x| x.0);
-        seen.sort_unstable_by_key(|x| x.0);
-        for x in live
-            .iter_mut()
-            .filter(|x| matches!(x.1, LineEnd::Waiting(_)))
-        {
-            x.1 = seen.iter().find(|y| y.0 == x.0).unwrap().1;
+        // a box and nothing new: each line once, from its latest entry, and the box as it was. The whole run's holds a
+        // line's head alone; the later run's also the reopenable entry the first run kept, beside its line's head. An
+        // ended line's entry is the caller's to hold back: with no spend record given it reads as live
+        let ended = |k: &&KeptEntry| {
+            let gone = |l: &&RecoveredLine| l.nullifier.is_none();
+            whole
+                .lines
+                .iter()
+                .filter(gone)
+                .any(|l| l.root == Some(k.position))
+        };
+        for kept in [&whole.kept, &later.kept] {
+            let kept: Vec<KeptEntry> = kept.iter().filter(|k| !ended(k)).cloned().collect();
+            let head = |k: &KeptEntry| is_head(k.mark) && k.from.is_some();
+            let root = |k: &KeptEntry| {
+                kept.iter()
+                    .any(|r| !is_head(r.mark) && Some(r.position) == k.from)
+            };
+            beside += kept.iter().filter(|k| head(k) && root(k)).count();
+            let o = alone(&s, &kept, vec![]);
+            let handed: Vec<String> = kept.iter().map(|k| k.entry.clone()).collect();
+            let again = run_over(w, &sp, &h, &s, creator, false, false, &handed, &o);
+            let mut live: Vec<_> = whole
+                .lines
+                .iter()
+                .filter_map(|l| l.nullifier.map(|n| (n, l.end)))
+                .collect();
+            let mut seen: Vec<_> = again
+                .lines
+                .iter()
+                .map(|l| (l.nullifier.unwrap(), l.end))
+                .collect();
+            live.sort_unstable_by_key(|x| x.0);
+            seen.sort_unstable_by_key(|x| x.0);
+            assert_eq!(
+                seen.len(),
+                live.len(),
+                "{id} {name}: one line per live note"
+            );
+            for x in live
+                .iter_mut()
+                .filter(|x| matches!(x.1, LineEnd::Waiting(_)))
+            {
+                x.1 = seen.iter().find(|y| y.0 == x.0).unwrap().1;
+            }
+            assert_eq!(seen, live, "{id} {name}: one line per live note");
+            let (mut was, mut is) = (handed, box_of(&again));
+            was.sort_unstable();
+            is.sort_unstable();
+            assert_eq!(is, was, "{id} {name}: the box as it was");
         }
-        assert_eq!(seen, live, "{id} {name}: one line per live note");
-        let (mut was, mut is) = (box_of(&whole), box_of(&again));
-        was.sort_unstable();
-        is.sort_unstable();
-        assert_eq!(is, was, "{id} {name}: the box as it was");
     }
+    assert!(beside > 0, "a root entry beside its line's head");
     assert!(
         roots.0 > 1 && roots.1 > 1,
         "own and received roots: {roots:?}"
