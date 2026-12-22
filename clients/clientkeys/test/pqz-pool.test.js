@@ -14,7 +14,7 @@ import {
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { poolHash, poolDom, poolLabel, checkHashRows, expand, poolPack, poolLinkHash } from "../src/pqz-pool.js";
@@ -25,6 +25,25 @@ const SCRIPT = fileURLToPath(new URL("../scripts/pqz-pool-vectors.mjs", import.m
 const SETS = readdirSync(DIR).filter((s) => existsSync(join(DIR, s, "hash-mds.json")));
 const kat = (set, m) => JSON.parse(readFileSync(join(DIR, set, `hash-${m}.json`), "utf8"));
 const run = (...a) => spawnSync(process.execPath, [SCRIPT, ...a], { encoding: "utf8" });
+/// every stage's file of a set and what they read in it (a scratch copy's full --check)
+const POOL_STAGES = [
+  "hash-mds.json",
+  "hash-p2.json",
+  "derive.json",
+  "notes.json",
+  "typed.json",
+  "stmts.json",
+  "auth.json",
+  "step1.json",
+  "seeds.json",
+  "proofs/RAGEQUIT-PUB-A0C0L0U0-mds.bin.json",
+];
+/// seeds.json's inputs outside the set's directory, relative to smartcontracts/vectors
+const SEEDS_OUTSIDE = (set) => [
+  `pqz/${set}/statement_transfer.json`,
+  `pqz/${set}/proof_pqzl_split.json`,
+  "ua/keys.json",
+];
 
 test("hash rows reproduce", () => {
   assert.deepEqual(SETS.sort(), ["n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384"]);
@@ -61,33 +80,31 @@ test("a full check refuses a missing set or stage", () => {
   const t = mkdtempSync(join(tmpdir(), "pqz-pool-"));
   try {
     const set = "n2304-kmax4096";
-    mkdirSync(join(t, set));
-    mkdirSync(join(t, set, "proofs"));
-    for (const f of [
-      "hash-mds.json",
-      "hash-p2.json",
-      "derive.json",
-      "notes.json",
-      "typed.json",
-      "stmts.json",
-      "auth.json",
-      "proofs/RAGEQUIT-PUB-A0C0L0U0-mds.bin.json",
-    ])
-      copyFileSync(join(DIR, set, f), join(t, set, f));
-    const ok = run("--check", "--set", set, "--dir", t);
+    // the repository's layout under the scratch root: seeds.json's inputs outside its set (pqz-pool L3 Task 1, P-24)
+    const d = join(t, "pqz-pool");
+    for (const f of [...POOL_STAGES.map((x) => `pqz-pool/${set}/${x}`), ...SEEDS_OUTSIDE(set)]) {
+      mkdirSync(dirname(join(t, f)), { recursive: true });
+      copyFileSync(join(DIR, "..", f), join(t, f));
+    }
+    const ok = run("--check", "--set", set, "--dir", d);
     assert.equal(ok.status, 0, "the positive control: every stage of the set " + ok.stdout);
-    const sets = run("--check", "--dir", t);
+    const sets = run("--check", "--dir", d);
     assert.equal(sets.status, 1, sets.stdout);
     assert.match(sets.stdout, /missing n2048-kmax1024\/hash-mds\.json/);
-    rmSync(join(t, set, "notes.json"));
-    const notes = run("--check", "--set", set, "--dir", t);
+    rmSync(join(d, set, "notes.json"));
+    const notes = run("--check", "--set", set, "--dir", d);
     assert.equal(notes.status, 1, notes.stdout);
     assert.match(notes.stdout, /missing n2304-kmax4096\/notes\.json/);
-    copyFileSync(join(DIR, set, "notes.json"), join(t, set, "notes.json"));
-    rmSync(join(t, set, "auth.json"));
-    const auth = run("--check", "--set", set, "--dir", t);
+    copyFileSync(join(DIR, set, "notes.json"), join(d, set, "notes.json"));
+    rmSync(join(d, set, "auth.json"));
+    const auth = run("--check", "--set", set, "--dir", d);
     assert.equal(auth.status, 1, auth.stdout);
     assert.match(auth.stdout, /missing n2304-kmax4096\/auth\.json/);
+    copyFileSync(join(DIR, set, "auth.json"), join(d, set, "auth.json"));
+    rmSync(join(d, set, "seeds.json"));
+    const seeds = run("--check", "--set", set, "--dir", d);
+    assert.equal(seeds.status, 1, seeds.stdout);
+    assert.match(seeds.stdout, /missing n2304-kmax4096\/seeds\.json/);
   } finally {
     rmSync(t, { recursive: true, force: true });
   }

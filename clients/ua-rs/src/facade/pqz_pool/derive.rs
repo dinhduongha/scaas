@@ -1,0 +1,416 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The PQZ pool's seed derivations and key chain (pqz-pool L3 Task 1; ua-rs spec PQP-0090, PQP-0126's "Per hash
+//! instance"; clientkeys `src/pqz-pool.js`, rows `smartcontracts/vectors/pqz-pool/<set>/seeds.json`):
+//!
+//! ```text
+//! poolSeed = HKDF-SHA256(BIP-39 seed, "scaas.ua.pq.v1", "scaas.pqz-pool.v1" ‖ ua, 32)
+//! W_s(info): for c = 0, 1, …: HKDF-SHA256(s, ∅, info ‖ u32be(c), 64) as 8 u64be words, each masked to LOG2Q low bits and
+//!            kept when < q; the first 8 kept words, in order
+//! a line of the table: W_s(info) for an element, else HKDF-SHA256(s, ∅, info, L)
+//! a_k = C_3(C_14(H_13(ask), nk), d_k)   (PQP-0011's key chain, no domain, per set and hashMatrix)
+//! ```
+//!
+//! [`Line`] is the table: each line names its branch ([`Line::branch`]), its `info` from named inputs at their stated
+//! widths ([`Line::info`]) and its output ([`Line::out_len`]); [`derive`] computes one from `poolSeed`. The set is an input
+//! (any of the three pool sets, every build: PQP-0126), its `q` the pool hash's (`pqz_ffi::pool::hash`). Pure functions
+//! over the bytes handed in: the custody (the key worker, the handle) is Task 2's; no secret has a public accessor outside
+//! feature `vectors`. Zether ≠ PQZ: nothing here calls the Zether pool's code. The sampler's rejection branches on a
+//! derived word (the count of draws is not hidden); the pool hash is branch-free and clears its state (best effort).
+//! UNAUDITED.
+#![cfg_attr(not(feature = "vectors"), allow(dead_code))]
+
+use crate::wallet::{hkdf_sha256, Error, Result};
+use pqz_ffi::pool::hash::{self as h, PoolMatrix, PoolSet};
+use zeroize::Zeroizing;
+
+/// A field element: 8 words below the set's q.
+pub type Elem = [u64; 8];
+
+const SEED_SALT: &[u8] = b"scaas.ua.pq.v1";
+const SEED_INFO: &[u8] = b"scaas.pqz-pool.v1";
+/// PQP-0011's key chain takes no domain
+const NO_DOM: [u64; 6] = [0; 6];
+
+/// The branch a line derives from: `poolSeed` (the spend key's), `fvkSeed` (the full view), `ivkSeed` (the incoming
+/// view) or `ivkSeed_v` (the incoming branch of payment KEM version `v`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Branch {
+    Pool,
+    Fvk,
+    Ivk,
+    IvkV(u64),
+}
+
+/// A spent note's inputs: `chainUid` (32 B), `token` (20 B), `nf` (8 words as 8 × `u64be`, 64 B), the fresh `salt` (16 B).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Spent {
+    pub chain_uid: [u8; 32],
+    pub token: [u8; 20],
+    pub nf: Elem,
+    pub salt: [u8; 16],
+}
+
+impl Spent {
+    fn bytes(&self) -> Vec<u8> {
+        let nf: Vec<u8> = self.nf.iter().flat_map(|w| w.to_be_bytes()).collect();
+        [&self.chain_uid[..], &self.token, &nf, &self.salt].concat()
+    }
+}
+
+/// The creator memo key's `id`: a deposit's salt, or a passed change's spent `nf ‖ salt` (the withdraw's fresh salt).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MemoId {
+    Deposit([u8; 16]),
+    Passed { nf: Elem, salt: [u8; 16] },
+}
+
+/// One line of PQP-0090's table with its inputs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Line {
+    /// `ask`, the spend secret
+    Ask,
+    /// `fvkSeed`, the full view branch
+    FvkSeed,
+    /// `ivkSeed`, the incoming view branch
+    IvkSeed,
+    /// `nk`, the nullifier key
+    Nk,
+    /// `ivkSeed_v`, the incoming branch of payment KEM version `v`
+    IvkSeedV { version: u64 },
+    /// `d_0` (self-deposits)
+    D0,
+    /// `d_k`, `k ≥ 1`, a receiving address issued under version `v`
+    Dk { version: u64, k: u32 },
+    /// a deposit's `ρ`
+    Rho {
+        chain_uid: [u8; 32],
+        token: [u8; 20],
+        salt: [u8; 16],
+    },
+    /// an own change's `ρ′`
+    RhoChange(Spent),
+    /// a withdraw's `ρ_w`
+    RhoW(Spent),
+    /// the link's `ρ_l` (PQP-0036)
+    RhoL(Spent),
+    /// the payout parent seed `seed_out` (PQP-0064): the withdraw's label, or the ragequit's
+    SeedOut {
+        ragequit: bool,
+        spent: Spent,
+        recipient: [u8; 32],
+        pk_r_hash: [u8; 32],
+        kv_r: u64,
+        pk_a_hash: [u8; 32],
+        kv_a: u64,
+    },
+    /// the link group's seed (PQP-0036)
+    LinkSeed { spent: Spent, pk_a_hash: [u8; 32] },
+    /// `wMemo`'s pad (PQP-0028)
+    WMemoPad(Spent),
+    /// the kept-entries box key, on the handle's own branch
+    BoxKey { branch: Branch, ua: [u8; 32] },
+    /// the creator memo key (PQP-0081)
+    CreatorMemoKey {
+        chain_uid: [u8; 32],
+        token: [u8; 20],
+        id: MemoId,
+    },
+}
+
+impl Line {
+    /// The table's branch `s` of this line.
+    pub fn branch(&self) -> Branch {
+        match self {
+            Line::Ask => Branch::Pool,
+            Line::FvkSeed => Branch::Pool,
+            Line::IvkSeed => Branch::Fvk,
+            Line::Nk => Branch::Fvk,
+            Line::IvkSeedV { .. } => Branch::Ivk,
+            Line::D0 => Branch::Ivk,
+            Line::Dk { version, .. } => Branch::IvkV(*version),
+            Line::Rho { .. } => Branch::Fvk,
+            Line::RhoChange(_) => Branch::Fvk,
+            Line::RhoW(_) => Branch::Pool,
+            Line::RhoL(_) => Branch::Pool,
+            Line::SeedOut { .. } => Branch::Fvk,
+            Line::LinkSeed { .. } => Branch::Pool,
+            Line::WMemoPad(_) => Branch::Fvk,
+            Line::BoxKey { branch, .. } => *branch,
+            Line::CreatorMemoKey { .. } => Branch::Fvk,
+        }
+    }
+
+    /// The line's `info`, its inputs at their stated widths; `Argument` for `d_k` with `k = 0`.
+    pub fn info(&self) -> Result<Vec<u8>> {
+        Ok(match self {
+            Line::Ask => b"SCAAS-PQZ-POOL-ASK-V1".to_vec(),
+            Line::FvkSeed => b"SCAAS-PQZ-POOL-FVK-V1".to_vec(),
+            Line::IvkSeed => b"SCAAS-PQZ-POOL-IVK-V1".to_vec(),
+            Line::Nk => b"SCAAS-PQZ-POOL-NK-V1".to_vec(),
+            Line::IvkSeedV { version } => {
+                [&b"SCAAS-PQZ-POOL-IVK-VER-V1"[..], &version.to_be_bytes()].concat()
+            }
+            Line::D0 => [&b"SCAAS-PQZ-POOL-ADDR-V1"[..], &0u32.to_be_bytes()].concat(),
+            Line::Dk { k: 0, .. } => return Err(Error::Argument),
+            Line::Dk { k, .. } => [&b"SCAAS-PQZ-POOL-ADDR-V1"[..], &k.to_be_bytes()].concat(),
+            Line::Rho {
+                chain_uid,
+                token,
+                salt,
+            } => [&b"SCAAS-PQZ-POOL-RHO-V1"[..], chain_uid, token, salt].concat(),
+            Line::RhoChange(s) => [&b"SCAAS-PQZ-POOL-CHANGE-V1"[..], &s.bytes()].concat(),
+            Line::RhoW(s) => [&b"SCAAS-PQZ-POOL-RHOW-V1"[..], &s.bytes()].concat(),
+            Line::RhoL(s) => [&b"SCAAS-PQZ-POOL-LINK-V1"[..], &s.bytes()].concat(),
+            Line::SeedOut {
+                ragequit,
+                spent,
+                recipient,
+                pk_r_hash,
+                kv_r,
+                pk_a_hash,
+                kv_a,
+            } => {
+                let label: &[u8] = if *ragequit {
+                    b"SCAAS-PQZ-POOL-RQ-OUT-V1"
+                } else {
+                    b"SCAAS-PQZ-POOL-OUT-V1"
+                };
+                [
+                    label,
+                    &spent.bytes(),
+                    recipient,
+                    pk_r_hash,
+                    &kv_r.to_be_bytes(),
+                    pk_a_hash,
+                    &kv_a.to_be_bytes(),
+                ]
+                .concat()
+            }
+            Line::LinkSeed { spent, pk_a_hash } => [
+                &b"SCAAS-PQZ-POOL-LINK-ENC-V1"[..],
+                &spent.bytes(),
+                pk_a_hash,
+            ]
+            .concat(),
+            Line::WMemoPad(s) => [&b"SCAAS-PQZ-POOL-WMEMO-V1"[..], &s.bytes()].concat(),
+            Line::BoxKey { ua, .. } => [&b"SCAAS-PQZ-POOL-BOX-V1"[..], ua].concat(),
+            Line::CreatorMemoKey {
+                chain_uid,
+                token,
+                id,
+            } => {
+                let id = match id {
+                    MemoId::Deposit(salt) => salt.to_vec(),
+                    MemoId::Passed { nf, salt } => {
+                        let mut b: Vec<u8> = nf.iter().flat_map(|w| w.to_be_bytes()).collect();
+                        b.extend(salt);
+                        b
+                    }
+                };
+                [
+                    &b"SCAAS-PQZ-POOL-CREATOR-MEMO-V1"[..],
+                    chain_uid,
+                    token,
+                    &id,
+                ]
+                .concat()
+            }
+        })
+    }
+
+    /// The output length in bytes, `None` for a field element `W`.
+    pub fn out_len(&self) -> Option<usize> {
+        match self {
+            Line::Ask
+            | Line::Nk
+            | Line::D0
+            | Line::Dk { .. }
+            | Line::Rho { .. }
+            | Line::RhoChange(_)
+            | Line::RhoW(_)
+            | Line::RhoL(_) => None,
+            Line::WMemoPad(_) => Some(8),
+            _ => Some(32),
+        }
+    }
+}
+
+/// A line's value: a field element or bytes (secret: cleared on drop).
+pub(crate) enum Derived {
+    W(Zeroizing<Elem>),
+    Bytes(Zeroizing<Vec<u8>>),
+}
+
+/// `poolSeed` of `ua` from the BIP-39 seed.
+pub(crate) fn pool_seed(bip39: &[u8; 64], ua: &[u8; 32]) -> Result<Zeroizing<Vec<u8>>> {
+    hkdf_sha256(bip39, SEED_SALT, &[SEED_INFO, ua].concat(), 32)
+}
+
+/// The bytes of branch `b` from `poolSeed`: the table's 32-byte lines, chained.
+pub(crate) fn branch(pool_seed: &[u8], b: Branch) -> Result<Zeroizing<Vec<u8>>> {
+    let hk = |s: &[u8], l: Line| hkdf_sha256(s, &[], &l.info()?, 32);
+    let fvk = || hk(pool_seed, Line::FvkSeed);
+    match b {
+        Branch::Pool => Ok(Zeroizing::new(pool_seed.to_vec())),
+        Branch::Fvk => fvk(),
+        Branch::Ivk => hk(&fvk()?, Line::IvkSeed),
+        Branch::IvkV(version) => hk(&hk(&fvk()?, Line::IvkSeed)?, Line::IvkSeedV { version }),
+    }
+}
+
+/// `W_s` at modulus `q` with the 64-byte block of counter `c` from `draw` (the rows inject theirs).
+pub(crate) fn w_with(
+    q: u64,
+    mut draw: impl FnMut(u32) -> Result<Zeroizing<Vec<u8>>>,
+) -> Result<Zeroizing<Elem>> {
+    // LOG2Q low bits: q's bit length
+    let mask = u64::MAX >> q.leading_zeros();
+    let mut out = Zeroizing::new([0u64; 8]);
+    let mut n = 0;
+    let mut c = 0u32;
+    while n < 8 {
+        let b = draw(c)?;
+        let b: &[u8; 64] = b[..].try_into().map_err(|_| Error::Argument)?;
+        for x in b.as_chunks::<8>().0 {
+            let w = u64::from_be_bytes(*x) & mask;
+            if n < 8 && w < q {
+                out[n] = w;
+                n += 1;
+            }
+        }
+        c = c.checked_add(1).ok_or(Error::Argument)?;
+    }
+    Ok(out)
+}
+
+/// The set's q (one field per set: both matrices share it).
+pub(crate) fn q_of(set: PoolSet) -> u64 {
+    h::constants(set, PoolMatrix::Mds).q
+}
+
+/// A line's output over raw `info` on branch bytes `s`: `W_s(info)` (`len` none) or `HKDF(s, ∅, info, len)`.
+pub(crate) fn raw(set: PoolSet, s: &[u8], info: &[u8], len: Option<usize>) -> Result<Derived> {
+    Ok(match len {
+        None => Derived::W(w_with(q_of(set), |c| {
+            hkdf_sha256(s, &[], &[info, &c.to_be_bytes()].concat(), 64)
+        })?),
+        Some(l) => Derived::Bytes(hkdf_sha256(s, &[], info, l)?),
+    })
+}
+
+/// A line over branch bytes `s` (the caller's branch: [`derive`] takes the line's own).
+pub(crate) fn at(set: PoolSet, s: &[u8], line: &Line) -> Result<Derived> {
+    raw(set, s, &line.info()?, line.out_len())
+}
+
+/// A line from `poolSeed`, on its own branch.
+pub(crate) fn derive(set: PoolSet, pool_seed: &[u8], line: &Line) -> Result<Derived> {
+    at(set, &branch(pool_seed, line.branch())?, line)
+}
+
+fn hash_err(_: h::HashError) -> Error {
+    Error::Argument
+}
+
+/// `ak = H_13(ask)` at one hash instance.
+pub(crate) fn ak(set: PoolSet, m: PoolMatrix, ask: &Elem) -> Result<Zeroizing<Elem>> {
+    let mut o = Zeroizing::new([0u64; 8]);
+    h::sponge(set, m, h::TAG_SPEND, &NO_DOM, ask, &mut o).map_err(hash_err)?;
+    Ok(o)
+}
+
+/// The incoming viewing key `o = C_14(ak, nk)`.
+pub(crate) fn ivk(set: PoolSet, m: PoolMatrix, ak: &Elem, nk: &Elem) -> Result<Zeroizing<Elem>> {
+    let mut o = Zeroizing::new([0u64; 8]);
+    h::tcompress(set, m, h::TAG_IVK, &NO_DOM, ak, nk, &mut o).map_err(hash_err)?;
+    Ok(o)
+}
+
+/// The address `a = C_3(o, d)` (public).
+pub(crate) fn address(set: PoolSet, m: PoolMatrix, o: &Elem, d: &Elem) -> Result<Elem> {
+    let mut a = [0u64; 8];
+    h::tcompress(set, m, h::TAG_ADDR, &NO_DOM, o, d, &mut a).map_err(hash_err)?;
+    Ok(a)
+}
+
+/// Test-only entry points (feature `vectors`, never in a release build): they take a BIP-39 seed and hand out secrets.
+#[cfg(feature = "vectors")]
+pub(crate) mod vectors {
+    use super::*;
+
+    /// A line's value as the rows hold it.
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub enum Out {
+        W(Elem),
+        Bytes(Vec<u8>),
+    }
+
+    fn out(d: Derived) -> Out {
+        match d {
+            Derived::W(w) => Out::W(*w),
+            Derived::Bytes(b) => Out::Bytes(b.to_vec()),
+        }
+    }
+
+    /// `poolSeed` of `ua`.
+    pub fn vectors_pqz_pool_seed(bip39: &[u8; 64], ua: &[u8; 32]) -> Result<[u8; 32]> {
+        pool_seed(bip39, ua)?[..]
+            .try_into()
+            .map_err(|_| Error::Argument)
+    }
+
+    /// The bytes of branch `b` of `ua`.
+    pub fn vectors_pqz_pool_branch(bip39: &[u8; 64], ua: &[u8; 32], b: Branch) -> Result<Vec<u8>> {
+        Ok(branch(&pool_seed(bip39, ua)?, b)?.to_vec())
+    }
+
+    /// One line of `ua` at `set`, on its own branch.
+    pub fn vectors_pqz_pool_derive(
+        set: PoolSet,
+        bip39: &[u8; 64],
+        ua: &[u8; 32],
+        line: &Line,
+    ) -> Result<Out> {
+        Ok(out(derive(set, &pool_seed(bip39, ua)?, line)?))
+    }
+
+    /// One line over the branch bytes `s` given.
+    pub fn vectors_pqz_pool_at(set: PoolSet, s: &[u8], line: &Line) -> Result<Out> {
+        Ok(out(at(set, s, line)?))
+    }
+
+    /// `W_s(info)` (`len` none) or `HKDF(s, ∅, info, len)` over a raw `info`.
+    pub fn vectors_pqz_pool_raw(
+        set: PoolSet,
+        s: &[u8],
+        info: &[u8],
+        len: Option<usize>,
+    ) -> Result<Out> {
+        Ok(out(raw(set, s, info, len)?))
+    }
+
+    /// `W` at `set` over the 64-byte blocks given, block `c` for counter `c`; `Argument` when they run out.
+    pub fn vectors_pqz_pool_w_blocks(set: PoolSet, blocks: &[[u8; 64]]) -> Result<Elem> {
+        let w = w_with(q_of(set), |c| {
+            blocks
+                .get(c as usize)
+                .map(|b| Zeroizing::new(b.to_vec()))
+                .ok_or(Error::Argument)
+        })?;
+        Ok(*w)
+    }
+
+    /// The key chain at one hash instance: `(ak, o, a)` of `ask`, `nk` and the diversifier `d`.
+    pub fn vectors_pqz_pool_chain(
+        set: PoolSet,
+        m: PoolMatrix,
+        ask: &Elem,
+        nk: &Elem,
+        d: &Elem,
+    ) -> Result<(Elem, Elem, Elem)> {
+        let ak = ak(set, m, ask)?;
+        let o = ivk(set, m, &ak, nk)?;
+        let a = address(set, m, &o, d)?;
+        Ok((*ak, *o, a))
+    }
+}

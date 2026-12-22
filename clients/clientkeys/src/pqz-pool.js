@@ -2,8 +2,11 @@
 // The PQZ anonymity pool's hash and derivations in JS (pqz-pool L0 Task 17; core spec PQP-0010, PQP-0011; contract spec
 // PQP-0005, PQP-0006), over BigInt. The hash's constants are the generator's (pqz-core/params/sets/gen_pool_hash.py), read from
 // a hash row file smartcontracts/vectors/pqz-pool/<set>/hash-<matrix>.json (its `constants`, controller call on Task 17:
-// one generator, every language reads the same rows); nothing is derived here. UNAUDITED.
+// one generator, every language reads the same rows); nothing is derived here but PQP-0090's seed derivations and key chain
+// (the ua-rs spec; pqz-pool L3 Task 1), the reference of seeds.json, not a wallet: no handle, no store. UNAUDITED.
 import { keccak_256 } from "@noble/hashes/sha3.js";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { hkdf } from "@noble/hashes/hkdf.js";
 import { utf8ToBytes, hex, fromHex, abiEncode } from "./bytes.js";
 import { encodeType, hashStruct, hashTypedData, salted, SALTED_DOMAIN_TYPE } from "./evm.js";
 
@@ -363,3 +366,172 @@ export function poolTypedDigest(name, { contract, chainId, chainUid }, value) {
   });
   return { message, digest: hex(digest) };
 }
+
+// ------------------------------------------------------------------ PQP-0090 (pqz-pool L3 Task 1)
+
+const u32be = (n) => {
+  const b = new Uint8Array(4);
+  new DataView(b.buffer).setUint32(0, n);
+  return b;
+};
+const sized = (b, n, what) => {
+  if (!(b instanceof Uint8Array) || b.length !== n) throw new RangeError(`pqz-pool: ${what}: ${n} bytes`);
+  return b;
+};
+const H = (ikm, salt, info, n) => hkdf(sha256, ikm, salt, info, n);
+const NO_SALT = new Uint8Array(0);
+
+/// `poolSeed = HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.ua.pq.v1", info = "scaas.pqz-pool.v1" ‖ ua, 32)`
+export const poolSeed = (bip39, ua) =>
+  H(
+    sized(bip39, 64, "BIP-39 seed"),
+    utf8ToBytes("scaas.ua.pq.v1"),
+    concat(utf8ToBytes("scaas.pqz-pool.v1"), sized(ua, 32, "ua")),
+    32,
+  );
+
+/// `W_s(info)` at modulus `q`: for `c = 0, 1, …` the 64-byte block `draw(c)` (by default `HKDF(s, ∅, info ‖ u32be(c), 64)`)
+/// as 8 `u64be` words, each masked to `LOG2Q` (q's bit length) low bits and kept only when `< q`; the first 8 kept words
+export function poolW(q, s, info, draw = (c) => H(s, NO_SALT, concat(info, u32be(c)), 64)) {
+  q = modulus(q);
+  const mask = (1n << BigInt(q.toString(2).length)) - 1n;
+  const out = [];
+  for (let c = 0; out.length < 8; c++) {
+    const b = sized(draw(c), 64, "W block");
+    for (let i = 0; i < 64 && out.length < 8; i += 8) {
+      const w = word(b, i) & mask;
+      if (w < q) out.push(w);
+    }
+  }
+  return out;
+}
+
+const nfBytes = (nf) => {
+  if (!Array.isArray(nf) || nf.length !== 8) throw new RangeError("pqz-pool: nf: 8 words");
+  return concat(...nf.map(be64));
+};
+const spentInfo = (tag, { chainUid, token, nf, salt }) =>
+  concat(
+    utf8ToBytes(tag),
+    sized(chainUid, 32, "chainUid"),
+    sized(token, 20, "token"),
+    nfBytes(nf),
+    sized(salt, 16, "salt"),
+  );
+
+/// PQP-0090's table: per line its branch, its `info` from named inputs at their stated widths, its output (`"W"` a field
+/// element, else the byte length)
+export const POOL_LINES = Object.freeze({
+  ask: { branch: () => "poolSeed", info: () => utf8ToBytes("SCAAS-PQZ-POOL-ASK-V1"), out: "W" },
+  fvkSeed: { branch: () => "poolSeed", info: () => utf8ToBytes("SCAAS-PQZ-POOL-FVK-V1"), out: 32 },
+  ivkSeed: { branch: () => "fvkSeed", info: () => utf8ToBytes("SCAAS-PQZ-POOL-IVK-V1"), out: 32 },
+  nk: { branch: () => "fvkSeed", info: () => utf8ToBytes("SCAAS-PQZ-POOL-NK-V1"), out: "W" },
+  ivkSeedV: {
+    branch: () => "ivkSeed",
+    info: ({ version }) => concat(utf8ToBytes("SCAAS-PQZ-POOL-IVK-VER-V1"), be64(version)),
+    out: 32,
+  },
+  d0: { branch: () => "ivkSeed", info: () => concat(utf8ToBytes("SCAAS-PQZ-POOL-ADDR-V1"), u32be(0)), out: "W" },
+  dk: {
+    branch: () => "ivkSeedV",
+    info: ({ k }) => {
+      if (!Number.isInteger(k) || k < 1 || k >= 2 ** 32) throw new RangeError("pqz-pool: d_k: 1 <= k < 2^32");
+      return concat(utf8ToBytes("SCAAS-PQZ-POOL-ADDR-V1"), u32be(k));
+    },
+    out: "W",
+  },
+  rho: {
+    branch: () => "fvkSeed",
+    info: ({ chainUid, token, salt }) =>
+      concat(
+        utf8ToBytes("SCAAS-PQZ-POOL-RHO-V1"),
+        sized(chainUid, 32, "chainUid"),
+        sized(token, 20, "token"),
+        sized(salt, 16, "salt"),
+      ),
+    out: "W",
+  },
+  rhoChange: { branch: () => "fvkSeed", info: (x) => spentInfo("SCAAS-PQZ-POOL-CHANGE-V1", x), out: "W" },
+  rhoW: { branch: () => "poolSeed", info: (x) => spentInfo("SCAAS-PQZ-POOL-RHOW-V1", x), out: "W" },
+  rhoL: { branch: () => "poolSeed", info: (x) => spentInfo("SCAAS-PQZ-POOL-LINK-V1", x), out: "W" },
+  seedOut: {
+    branch: () => "fvkSeed",
+    info: (x) => {
+      if (!["SCAAS-PQZ-POOL-OUT-V1", "SCAAS-PQZ-POOL-RQ-OUT-V1"].includes(x.label))
+        throw new RangeError("pqz-pool: seed_out: the withdraw or the ragequit label");
+      return concat(
+        spentInfo(x.label, x),
+        sized(x.recipient, 32, "recipient"),
+        sized(x.pkRHash, 32, "keccak256(pk_R)"),
+        be64(x.kvR),
+        sized(x.pkAHash, 32, "keccak256(pk_a)"),
+        be64(x.kvA),
+      );
+    },
+    out: 32,
+  },
+  linkSeed: {
+    branch: () => "poolSeed",
+    info: (x) => concat(spentInfo("SCAAS-PQZ-POOL-LINK-ENC-V1", x), sized(x.pkAHash, 32, "keccak256(pk_a)")),
+    out: 32,
+  },
+  wMemoPad: { branch: () => "fvkSeed", info: (x) => spentInfo("SCAAS-PQZ-POOL-WMEMO-V1", x), out: 8 },
+  boxKey: {
+    branch: ({ branch }) => {
+      if (!["poolSeed", "fvkSeed", "ivkSeed", "ivkSeedV"].includes(branch))
+        throw new RangeError("pqz-pool: box: branch");
+      return branch;
+    },
+    info: ({ ua }) => concat(utf8ToBytes("SCAAS-PQZ-POOL-BOX-V1"), sized(ua, 32, "ua")),
+    out: 32,
+  },
+  creatorMemoKey: {
+    branch: () => "fvkSeed",
+    // `id`: a deposit's salt (16 B), or a passed change's spent `nf ‖ salt` (8 × u64be ‖ 16 B)
+    info: ({ chainUid, token, salt, nf }) =>
+      concat(
+        utf8ToBytes("SCAAS-PQZ-POOL-CREATOR-MEMO-V1"),
+        sized(chainUid, 32, "chainUid"),
+        sized(token, 20, "token"),
+        ...(nf === undefined ? [] : [nfBytes(nf)]),
+        sized(salt, 16, "salt"),
+      ),
+    out: 32,
+  },
+});
+
+/// a line's output over branch bytes `s` at modulus `q`
+export function poolLineAt(q, s, name, inputs = {}) {
+  const l = POOL_LINES[name];
+  const info = l.info(inputs);
+  return l.out === "W" ? poolW(q, s, info) : H(s, NO_SALT, info, l.out);
+}
+
+/// the branch bytes of a UA's `poolSeed` (`version` names `ivkSeed_v`): the table's 32-byte lines, chained
+export function poolBranch(seed, branch, version) {
+  const line = (s, name, inputs) => H(s, NO_SALT, POOL_LINES[name].info(inputs ?? {}), 32);
+  const fvk = () => line(seed, "fvkSeed");
+  const ivk = () => line(fvk(), "ivkSeed");
+  switch (branch) {
+    case "poolSeed":
+      return seed;
+    case "fvkSeed":
+      return fvk();
+    case "ivkSeed":
+      return ivk();
+    case "ivkSeedV":
+      return line(ivk(), "ivkSeedV", { version });
+  }
+  throw new RangeError(`pqz-pool: no branch ${branch}`);
+}
+
+/// one table line from a UA's `poolSeed` (`inputs.version` also names the `ivkSeed_v` branch of `d_k` and the box key)
+export const poolDerive = (q, seed, name, inputs = {}) =>
+  poolLineAt(q, poolBranch(seed, POOL_LINES[name].branch(inputs), inputs.version), name, inputs);
+
+/// PQP-0011's key chain at one hash instance (`hash`: poolHash of the set and matrix), no domain: `ak = H_13(ask)`,
+/// `o = C_14(ak, nk)`, `a = C_3(o, d)`
+const ZERO_DOM = Array(6).fill(0n);
+export const poolAk = (hash, ask) => hash.sponge(13, ZERO_DOM, ask);
+export const poolIvk = (hash, ak, nk) => hash.tcompress(14, ZERO_DOM, ak, nk);
+export const poolAddress = (hash, o, d) => hash.tcompress(3, ZERO_DOM, o, d);

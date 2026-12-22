@@ -4,9 +4,13 @@
 // sha256 in "inputs"): π for two chains and two tokens, the sink seed and key (PQP-0005; the key as keccak256 of its bytes and
 // its first and last four coefficients), labels for depositNo 0, 1 and 2^32 - 1 under both matrices. `--check`
 // recomputes every hash row (src/pqz-pool.js checkHashRows) and every written file byte for byte; an input whose sha256
-// differs from the file's "inputs" is STALE_INPUT <file>. Field words are decimal strings. UNAUDITED.
-//   node scripts/pqz-pool-vectors.mjs derive | typed | auth | --check [derive] [--set <set>] [--dir <vectors/pqz-pool>]
-// (auth after pqz-core's stage proofs: PqzPoolRagequitAuth hashes a stored proof)
+// differs from the file's "inputs" is STALE_INPUT <file>. Field words are decimal strings. Stage `seeds` (pqz-pool L3
+// Task 1, PQP-0090) writes <set>/seeds.json: the seed derivations and the key chain from one fixed mnemonic and two UAs,
+// ZAP-0054's family-2 payment KEM root and per-version seeds, the sampler's rejection rows, the chain over notes.json's
+// test secrets and the step-1 recovery rows; its inputs outside the set's directory are named relative to it
+// (`../../ua/keys.json`, `../../pqz/<set>/statement_transfer.json` and `proof_pqzl_split.json`). UNAUDITED.
+//   node scripts/pqz-pool-vectors.mjs derive | typed | auth | seeds | --check [derive] [--set <set>] [--dir <vectors/pqz-pool>]
+// (auth after pqz-core's stage proofs: PqzPoolRagequitAuth hashes a stored proof; seeds after its step1.json)
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -28,7 +32,22 @@ import {
   POOL_SINK,
   poolTypedDigest,
   poolLinkHash,
+  expand,
+  POOL_LINES,
+  poolSeed,
+  poolW,
+  poolDerive,
+  poolBranch,
+  poolAk,
+  poolIvk,
+  poolAddress,
 } from "../src/pqz-pool.js";
+import { seedFromWords } from "../src/seed.js";
+import { concatBytes, fromHex } from "../src/bytes.js";
+import { legSeedOfKeyHash } from "../src/pqzopen.js";
+// ZAP-0054's payment KEM root and per-version seed, one path for both pool designs with the family a named input (the
+// Zether pool's module holds the JS reference; family 2 is pqz-pool's)
+import { paymentKemRoot, paymentKemSeed } from "../src/zether-pool.js";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const args = process.argv.slice(2);
@@ -417,6 +436,265 @@ function auth(set) {
   });
 }
 
+// ------------------------------------------------------------------ stage seeds (pqz-pool L3 Task 1, PQP-0090)
+
+const tag = (t) => keccak_256(Buffer.from(`pqz-pool.seeds.${t}`));
+/// the step-1 statements' op-1 rows (pqz-core's pqz_dir: n2048-kmax1024's vectors sit at the pqz directory's root)
+const pqzFile = (set, f) => (set === "n2048-kmax1024" ? `../../pqz/${f}` : `../../pqz/${set}/${f}`);
+const seedsInputs = (set) => [
+  "hash-mds.json",
+  "hash-p2.json",
+  "derive.json",
+  "notes.json",
+  "step1.json",
+  pqzFile(set, "statement_transfer.json"),
+  pqzFile(set, "proof_pqzl_split.json"),
+  "../../ua/keys.json",
+];
+const words = (v) => v.map(BigInt);
+/// op 1's digits of `v`: 16 base-16 digits, least significant first
+const digits = (v) => Array.from({ length: 16 }, (_, i) => Number((BigInt(v) >> BigInt(4 * i)) & 15n));
+
+/// the W sampler's rejection row of one set (P-26): two 64-byte blocks given, block 0's word 2 masking to exactly q (its
+/// high bits set above LOG2Q, so the mask matters too) and word 5 to q - 1 (kept); the element is block 0's other seven
+/// words in order, then block 1's first
+function samplerRow(q) {
+  const L = BigInt(q.toString(2).length);
+  const be64 = (w) => {
+    const b = new Uint8Array(8);
+    new DataView(b.buffer).setBigUint64(0, w);
+    return b;
+  };
+  const block = (ws) => concatBytes(...ws.map(be64));
+  const filler = (i) => (BigInt(i + 1) * 0x9e3779b97f4an) % q;
+  const b0 = Array.from({ length: 8 }, (_, i) => filler(i) | ((BigInt(i) + 1n) << L));
+  b0[2] = q | (0x2an << L);
+  b0[5] = q - 1n;
+  const b1 = Array.from({ length: 8 }, (_, i) => filler(i + 8));
+  const blocks = [block(b0), block(b1)];
+  return {
+    logQ: Number(L),
+    hit: { block: 0, word: 2 },
+    blocks: blocks.map(hex),
+    out: dec(poolW(q, null, null, (c) => blocks[c])),
+  };
+}
+
+function seeds(set) {
+  const rd = (f) => JSON.parse(readFileSync(`${DIR}/${set}/${f}`, "utf8"));
+  const q = setQ(set);
+  const hash = Object.fromEntries(MATRICES.map((m) => [m, poolHash(rd(`hash-${m}.json`))]));
+  const keys = rd("../../ua/keys.json");
+  const mn = keys.mnemonics.find((m) => m.id === "pq_kat");
+  const bip39 = seedFromWords(mn.words, mn.passphrase);
+  const uas = [tag("ua.1"), tag("ua.2")];
+  const chainUid = fill(32, 0x07);
+  const token = fill(20, 0x11);
+  const nf = dec(expand(tag("nf"), 8, q));
+  const spent = { chainUid, token, nf: words(nf), salt: tag("salt.withdraw").slice(0, 16) };
+  const versions = [1, 258];
+  const shown = (inputs) =>
+    Object.fromEntries(
+      Object.entries(inputs).map(([k, v]) => [k, v instanceof Uint8Array ? hex(v) : Array.isArray(v) ? dec(v) : v]),
+    );
+  // every line of the table, inputs by name (bytes hex, nf decimal words, integers as numbers)
+  const lineInputs = [
+    ["ask", {}],
+    ["fvkSeed", {}],
+    ["ivkSeed", {}],
+    ["nk", {}],
+    ["ivkSeedV", { version: versions[0] }],
+    ["d0", {}],
+    ["dk", { version: versions[0], k: 1 }],
+    ["rho", { chainUid, token, salt: tag("salt.deposit").slice(0, 16) }],
+    ["rhoChange", spent],
+    ["rhoW", spent],
+    ["rhoL", spent],
+    [
+      "seedOut",
+      {
+        label: "SCAAS-PQZ-POOL-OUT-V1",
+        ...spent,
+        recipient: tag("recipient"),
+        pkRHash: tag("pk_R"),
+        kvR: 3,
+        pkAHash: tag("pk_a"),
+        kvA: 2 ** 32 + 5,
+      },
+    ],
+    [
+      "seedOut",
+      {
+        label: "SCAAS-PQZ-POOL-RQ-OUT-V1",
+        ...spent,
+        recipient: tag("recipient"),
+        pkRHash: tag("pk_R"),
+        kvR: 3,
+        pkAHash: tag("pk_a"),
+        kvA: 2 ** 32 + 5,
+      },
+    ],
+    ["linkSeed", { ...spent, pkAHash: tag("pk_a") }],
+    ["wMemoPad", spent],
+    ...["poolSeed", "fvkSeed", "ivkSeed", "ivkSeedV"].map((b) => [
+      "boxKey",
+      { branch: b, ...(b === "ivkSeedV" ? { version: versions[0] } : {}) },
+    ]),
+    ["creatorMemoKey", { chainUid, token, salt: tag("salt.deposit").slice(0, 16) }],
+    ["creatorMemoKey", { chainUid, token, nf: words(nf), salt: spent.salt }],
+  ];
+  const out = (v) => (v instanceof Uint8Array ? hex(v) : dec(v));
+  const ua = uas.map((u) => {
+    const ps = poolSeed(bip39, u);
+    const lines = lineInputs.map(([line, x]) => {
+      const inputs = line === "boxKey" ? { ...x, ua: u } : x;
+      return {
+        line,
+        branch: POOL_LINES[line].branch(inputs),
+        inputs: shown(inputs),
+        out: out(poolDerive(q, ps, line, inputs)),
+      };
+    });
+    const ask = poolDerive(q, ps, "ask");
+    const nk = poolDerive(q, ps, "nk");
+    const d0 = poolDerive(q, ps, "d0");
+    const dk = versions.map((version) => ({
+      version,
+      ivkSeedV: hex(poolBranch(ps, "ivkSeedV", version)),
+      d: [1, 2].map((k) => poolDerive(q, ps, "dk", { version, k })),
+    }));
+    const instances = MATRICES.map((m) => {
+      const ak = poolAk(hash[m], ask);
+      const o = poolIvk(hash[m], ak, nk);
+      return {
+        matrix: m,
+        ak: dec(ak),
+        o: dec(o),
+        a0: dec(poolAddress(hash[m], o, d0)),
+        a: dk.map((v) => ({ version: v.version, a: v.d.map((d) => dec(poolAddress(hash[m], o, d))) })),
+      };
+    });
+    const root = paymentKemRoot(bip39, 2, u);
+    return {
+      ua: hex(u),
+      poolSeed: hex(ps),
+      lines,
+      addresses: {
+        d0: dec(d0),
+        versions: dk.map((v) => ({ version: v.version, ivkSeedV: v.ivkSeedV, d: v.d.map(dec) })),
+        instances,
+      },
+      kem: {
+        family: 2,
+        root: hex(root),
+        versions: versions.map((version) => ({ version, seed: hex(paymentKemSeed(root, BigInt(version))) })),
+      },
+    };
+  });
+
+  // PQP-0011's chain over notes.json's test secrets (notes.json's ak, o, a_k: refused when they differ)
+  const chainNotes = rd("notes.json").keys.map((k) => {
+    const ak = poolAk(hash[k.matrix], words(k.ask));
+    const o = poolIvk(hash[k.matrix], ak, words(k.nk));
+    const a = k.d_k.map((d) => poolAddress(hash[k.matrix], o, words(d)));
+    if (
+      dec(ak).join() !== k.ak.join() ||
+      dec(o).join() !== k.o.join() ||
+      a.some((x, i) => dec(x).join() !== k.a_k[i].join())
+    )
+      throw new Error(`pqz-pool-vectors seeds: ${set}: the chain over notes.json's ${k.matrix} secrets is not its own`);
+    return { matrix: k.matrix, ask: k.ask, nk: k.nk, d_k: k.d_k, ak: dec(ak), o: dec(o), a_k: a.map(dec) };
+  });
+
+  // step 1's recovery (PQP-0091): a credit of step1.json (u, v_t at the statement's out offset), the seed it was
+  // encrypted from, its keys and values (the base rows of the pqz vectors), the digits of the sink leg's value. A
+  // self-deposit (owner UA 1, a_0, beta 0; R_TX: statement_transfer.json's out, seed_enc) and a deposit for another
+  // owner (UA 2's a_1 of version 1, beta 1, the creator memo key; R_TXS: proof_pqzl_split.json's leg to
+  // [pk_pool, pk_a] from seed_leg = leg_seed(own seed_enc, POOL_SINK, pk_pool), K3-0004 through clientkeys' legSeed), both
+  // by UA 1: rho from UA 1's fvkSeed and the record's salt, p = C_7(a, rho; pi), c = C_11(p, (beta, 0^7); pi)
+  const derive = rd("derive.json");
+  const pi = derive.pi.find((r) => r.chainUid === hex(chainUid) && r.token === hex(token)).pi;
+  const sink = derive.sink.find((r) => r.chainUid === hex(chainUid));
+  const step1 = rd("step1.json").rows;
+  const transfer = rd(pqzFile(set, "statement_transfer.json")).rows.find((x) => x.form === "TRANSFER").objects;
+  const split = rd(pqzFile(set, "proof_pqzl_split.json")).rows.find((x) => x.form === "TRANSFER-SPLIT").objects;
+  const PK = setN(set) * 8;
+  const V = 128;
+  const ps1 = poolSeed(bip39, uas[0]);
+  const credits = {
+    R_TX: {
+      seedEnc: "0x" + transfer.out.seed_enc,
+      keygen: ["0x" + transfer.pk_f.keygen, "0x" + transfer.pk_a.keygen],
+      values: transfer.out.values,
+    },
+    R_TXS: {
+      seedEnc: "0x" + split.own.seed_enc,
+      seedLeg: hex(legSeedOfKeyHash(fromHex(split.own.seed_enc), fromHex(POOL_SINK), fromHex(sink.keyKeccak))),
+      keygen: ["0x" + split.pk_a.keygen],
+      values: split.leg.values,
+    },
+  };
+  const step1Recovery = [
+    { owner: "self", ownerUa: uas[0], cls: "R_TX", beta: 0n, a: (i) => i.a0, salt: tag("salt.step1.self") },
+    { owner: "other", ownerUa: uas[1], cls: "R_TXS", beta: 1n, a: (i) => i.a[0].a[0], salt: tag("salt.step1.other") },
+  ].map((r) => {
+    const s1 = step1.find((x) => x.class === r.cls);
+    if (s1.toUA !== POOL_SINK)
+      throw new Error(`pqz-pool-vectors seeds: ${set}: step1.json ${r.cls} is not to the sink`);
+    const st = fromHex(s1.stmt);
+    // R_TX and R_TXS: 4 keys (pk_f, pk_t, pk_a and the base's) and v_T before the out encryption (pqz-core's step1)
+    const offset = 640 + 4 * PK + V;
+    const salt = r.salt.slice(0, 16);
+    const rho = poolDerive(q, ps1, "rho", { chainUid, token, salt });
+    const owner = ua[uas.indexOf(r.ownerUa)];
+    const commitments = owner.addresses.instances.map((inst) => {
+      const p = hash[inst.matrix].tcompress(7, words(pi), words(r.a(inst)), rho);
+      const c = hash[inst.matrix].tcompress(11, words(pi), p, [r.beta, ...Array(7).fill(0n)]);
+      return { matrix: inst.matrix, a: r.a(inst), p: dec(p), commitment: dec(c) };
+    });
+    const cr = credits[r.cls];
+    return {
+      owner: r.owner,
+      depositor: hex(uas[0]),
+      ownerUa: hex(r.ownerUa),
+      chainUid: hex(chainUid),
+      token: hex(token),
+      salt: hex(salt),
+      pi,
+      rho: dec(rho),
+      beta: Number(r.beta),
+      commitments,
+      ...(r.owner === "other"
+        ? { creatorMemoKey: hex(poolDerive(q, ps1, "creatorMemoKey", { chainUid, token, salt })) }
+        : {}),
+      credit: {
+        step1: { class: s1.class, form: s1.form, offset },
+        u: hex(st.slice(offset, offset + PK)),
+        vT: hex(st.slice(offset + PK, offset + PK + V)),
+      },
+      // the keys after pk_pool, in the encryption's order, by keygen seed; pk_pool from derive.json's sink row
+      sink: { toUA: POOL_SINK, seed: sink.seed, keyKeccak: sink.keyKeccak },
+      ...cr,
+      value: cr.values[0],
+      digits: digits(cr.values[0]),
+    };
+  });
+
+  return dump({
+    generator: "clients/clientkeys/scripts/pqz-pool-vectors.mjs seeds",
+    status:
+      "UNAUDITED; fixed test inputs: mnemonic pq_kat (ua/keys.json), UAs and tags keccak256('pqz-pool.seeds.<name>'); W words and nf decimal",
+    inputs: Object.fromEntries(seedsInputs(set).map((f) => [f, sha(`${DIR}/${set}/${f}`)])),
+    set,
+    q: q.toString(),
+    mnemonic: "pq_kat",
+    sampler: [samplerRow(q)],
+    ua,
+    chainNotes,
+    step1Recovery,
+  });
+}
+
 /// the `STALE_INPUT` problems of one written file (its "inputs" against the files beside it)
 function stale(set, out) {
   const inputs = JSON.parse(readFileSync(out, "utf8")).inputs ?? {};
@@ -465,6 +743,14 @@ function check(deriveOnly) {
     const sa = stale(set, aj);
     bad.push(...sa);
     if (!sa.length && readFileSync(aj, "utf8") !== auth(set)) bad.push(`${set}/auth.json differs`);
+    const sj = `${DIR}/${set}/seeds.json`;
+    if (!existsSync(sj)) {
+      bad.push(`missing ${set}/seeds.json`);
+      continue;
+    }
+    const ss = stale(set, sj);
+    bad.push(...ss);
+    if (!ss.length && readFileSync(sj, "utf8") !== seeds(set)) bad.push(`${set}/seeds.json differs`);
   }
   return bad;
 }
@@ -484,6 +770,11 @@ if (args[0] === "derive") {
     writeFileSync(`${DIR}/${set}/auth.json`, auth(set));
     console.log(`wrote ${set}/auth.json`);
   }
+} else if (args[0] === "seeds") {
+  for (const set of sets().filter((s) => existsSync(`${DIR}/${s}/step1.json`))) {
+    writeFileSync(`${DIR}/${set}/seeds.json`, seeds(set));
+    console.log(`wrote ${set}/seeds.json`);
+  }
 } else if (args[0] === "--check") {
   const deriveOnly = args[1] === "derive";
   const bad = check(deriveOnly);
@@ -492,9 +783,11 @@ if (args[0] === "derive") {
     process.exit(1);
   }
   console.log(
-    `pqz-pool-vectors --check: ${expected().join(", ")}: every hash row recomputed, derive.json${deriveOnly ? "" : ", typed.json and auth.json"} byte-identical`,
+    `pqz-pool-vectors --check: ${expected().join(", ")}: every hash row recomputed, derive.json${deriveOnly ? "" : ", typed.json, auth.json and seeds.json"} byte-identical`,
   );
 } else {
-  console.error("usage: pqz-pool-vectors.mjs derive | typed | auth | --check [derive] [--set <set>] [--dir <dir>]");
+  console.error(
+    "usage: pqz-pool-vectors.mjs derive | typed | auth | seeds | --check [derive] [--set <set>] [--dir <dir>]",
+  );
   process.exit(2);
 }

@@ -557,6 +557,11 @@ required-features = ["pqz"]
 name = "pqz_leaf"
 required-features = ["pqz"]
 
+# pqz-pool L3 Task 1 (PQP-0090): the pool seed derivations and key chain against smartcontracts/vectors/pqz-pool/<set>/seeds.json
+[[test]]
+name = "pqz_pool_seeds"
+required-features = ["pqz"]
+
 # ua-rs-sign T15e: PQZ on raw words (spec no-decryption-oracle §4.3–§4.6)
 [[test]]
 name = "facade_pqz_state"
