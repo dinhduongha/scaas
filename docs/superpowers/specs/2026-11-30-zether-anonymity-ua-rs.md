@@ -610,8 +610,12 @@ the facade but the public outputs of the reading calls. An entry of another UA, 
 one byte, is `Aead`: the call is refused, nothing of any entry used. An entry of another length, or more entries
 than a command takes, is `Argument` before any parse. An entry whose position is at or above the leaf count, or
 whose rebuilt leaf (for a head of unknown value, its kept word) is not the word named for its position, is
-**stale**: nothing is derived from it, its position is returned as stale, the caller drops it, and its line starts
-again at its root in a run that is handed the root's inputs. An entry whose word the run was not given is returned
+**stale**: nothing is derived from it, its position is returned as stale, and its line starts
+again at its root in a run that is handed the root's inputs. `ua-rs` deletes nothing; what the caller deletes on
+this result is [ZAP-0078](2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s rule, "not yet visible is not stale"
+(fix of 2026-12-22, re-review S2; this replaces "the caller drops it", and no behaviour, byte or vector of
+`ua-rs` moves): the caller hands no entry at or above the leaf count of its read, so for a scan stale means
+another leaf at the position. An entry whose word the run was not given is returned
 as it was, neither advanced nor stale. A handed spend record whose change index is at or below the spent note's
 position, or at or above the leaf count, is `Argument` (two words of one read contradict), decided before any key
 is used.

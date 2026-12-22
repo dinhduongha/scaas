@@ -1270,9 +1270,18 @@ nullifier was compared with every spend record from its floor to the read's spen
 line that nullifier, and is shown waiting until then; the floor is one above the record that made a change, the
 starting checkpoint's spend count for a root at or above its leaf count, and 0 for any other root: a fresh scan's,
 an imported opening's, a later-listed version's delivery's, a restarted line's; so "the new pages" above holds for
-a live line's kept nullifier alone, and a waiting line is matched from its kept ordinal); **the spend records
-below the checkpoint** (kept pages, or the spend pages read whole from position 0, never a page chosen by an
-ordinal of the wallet's own, and read only when a lower end lies below the checkpoint); **the loop ends** (a line is matched again only on a nullifier other than the one
+a live line's kept nullifier alone, and a waiting line is matched from its kept ordinal); **what a scan may
+read** (re-review S1: neither the requests a scan, an import or a recovery sends nor their time depends on the
+wallet's own lines; they are a function of the call, the checkpoint, the public state read and the reader's UA
+with its public registry records; the leaf pages and the spend pages below the checkpoint are kept by rule, used
+only at the checkpoint's counts, and every match and named word below the checkpoint comes from them, never from
+a read a line asks for; the reads below a checkpoint that remain are ZAP-0078's list, the two `poolDeposits`
+rereads of PQP-0092 for its (b); a read short of its own counts fails for every reader; no delivery record below
+the checkpoint is read for a line, and where a `CREATOR` continuation needs one ZAP-0078's two cases bind: a
+discarded checkpoint is answered by the reread from position 0 by every reader, and an imported opening spent
+below the checkpoint waits for the next such reread, a stated limit. Kept per spend log position: its key, its event and the nullifier record, the
+words a match and a continuation use; per leaf, its words. The byte figures are the L4 plan's to pin from
+PQP-0009's sizes, ZAP-0078 gives the Zether pool's); **the loop ends** (a line is matched again only on a nullifier other than the one
 handed; a line returned waiting or as it was is handed once more with the named evidence, then kept as waiting
 with its record's ordinal and shown waiting; at most two calls per spend record of the ranges matched); **a
 record behind its checkpoint** (the checkpoint carries `linesDigest`, ZAP-0078's bytes, over the live and waiting
@@ -1280,11 +1289,19 @@ line records and their entries, written by every commit that writes one of them,
 difference dropping the pool scope's line records, head entries and checkpoint and rereading from position 0; a
 store put back whole is consistent and not detected); **a mismatch and a cut delete only what a reread writes
 again** (never an imported replacement opening, an outgoing deposit's opening or an opened delivery's entry, nor
-another record of the scope: the reread is handed them as roots, and one goes only when `ua-rs` returns it
-unmatched); and what a
+another record of the scope: the reread is handed them as roots); **not yet visible is not unmatched**
+(re-review S2; ZAP-0078's three results, "unmatched" for "stale": a read whose final block is below the
+checkpoint's is behind and changes nothing; an entry at or above the read's leaf count is handed to no call and
+neither it nor its line record is deleted, its note shown waiting until a later read passes it; only an entry
+below the leaf count that `ua-rs` returns unmatched is proven so, and then a head or an opened delivery's entry
+is deleted, an imported replacement opening or an outgoing deposit's opening only when that read ran under the
+majority option with at least three nodes, else kept, unused and rechecked by every later scan); and what a
 continued line is named by (PQP-0112's Change (2)).
 Tests: ZAP-0078's, in this pool's terms, the earlier-pair case with its control, the waiting case, the four
-gains below the checkpoint with their controls and the mismatch over an imported opening among them.
+gains below the checkpoint with their controls and the mismatch over an imported opening among them, and those
+of re-review 2 (the request sequence computed from public inputs with its planted read, the kept counts, the
+short read, the entry above a lagging read's leaf count, the read behind the checkpoint, the imported entry
+proven unmatched on one node and under the majority option).
 
 **Change (2026-12-22): a step that is owed and not yet signed.** A later step of a registry sequence (a first
 receive: the dedicated version after version 1, the request after its version; `pqz_anon_publish_kem`'s

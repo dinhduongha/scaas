@@ -677,6 +677,59 @@ record changing it). Mutants: `scan-matches-a-gained-nullifier-from-the-checkpoi
 `scan-reads-spends-from-a-kept-ordinal`, killed by the trace test; `mismatch-drops-every-entry`, killed by the
 digest test; `import-commits-without-the-digest`, killed by the import test's page count.
 
+**Added (fix of 2026-12-22 after re-review 2, S1–S4; ZAP-0078's "what a scan may read", "a read's own pages are
+whole" and "not yet visible is not stale").** These replace, above: "the spend records below the checkpoint come
+from kept spend pages or from `poolSpends` read whole from position 0, and are read only when a lower end or
+floor lies below the checkpoint", the test `spend_pages_below_the_checkpoint_read_from_zero_or_not_at_all`, the
+mutant `scan-reads-spends-from-a-kept-ordinal`'s killer (now the request-sequence test), the "evidence withheld,
+then served" setups of `scan_ends_on_a_line_returned_waiting` and
+`waiting_line_resolved_is_matched_through_the_passed_pages` (the waiting line is now the `CREATOR` import spent
+below the checkpoint, resolved by a reread from position 0), and Task 6's "Drop entries the facade marks stale".
+Required properties: **the requests a scan, an import or a recovery sends, and their order, are a function of
+the call, the checkpoint, the public state the read returns and the UA with its public registry records**, never
+of the store's lines; the leaf pages and the spend pages below the checkpoint are kept (Task 6's commit writes
+them with the checkpoint, a cut truncates them to the surviving counts) and used only when their counts equal the
+checkpoint's, a differing count taken as a digest mismatch; every match and every named leaf word below the
+checkpoint comes from them; a read whose pages stop short of its own counts commits nothing, whatever the wallet
+holds; under `CREATOR` a discarded checkpoint rereads from position 0 for every reader, under `LINEAGE` a restart
+takes its root's inputs from kept records and pages and reads nothing; no delivery record below the checkpoint is
+read for a line (the `CREATOR` import spent below the checkpoint waits for the next reread from 0, a stated
+limit); the change of a landed own spend is waiting until matched from one above its record. **A read behind the
+checkpoint** (its final block number below the checkpoint's) changes nothing and discards nothing; **an entry at
+or above the read's leaf count** is handed to no call and neither it nor its line record is deleted, whatever its
+mark, the note shown waiting until a later read passes its position; **only an entry below the leaf count that
+`ua-rs` returns stale is proven stale**: a head or reopenable entry is then deleted and rebuilt by the scan, an
+imported or outgoing entry is deleted only when that read ran under the majority option with at least three
+nodes, and otherwise stays stored, unused, not shown, rechecked by every later scan. Tests, the fake chain
+recording every request: `scan_requests_are_a_function_of_public_inputs` (the stores of ZAP-0078's list, each
+holding lines; the recorded sequence equal, in order, to the one the test computes from the call, the checkpoint,
+the read's counts and the version list with no access to the store; a planted `poolSpends` read from position 0
+for a waiting line failing it, the positive control); `gains_below_the_checkpoint_matched_from_kept_pages` (the
+four gain tests above run with zero `poolSpends` and `poolLeaves` requests below the checkpoint, counted; the same
+cases with the kept pages removed reread from 0, the control that the count can be non-zero);
+`kept_pages_short_of_the_checkpoint_reread_from_zero` (one spend record short; the whole set, the control);
+`short_delivery_pages_commit_nothing_for_every_reader` (`CREATOR`: a wallet with the spent line and one with no
+line, both with the checkpoint unchanged; the complete read followed, the control);
+`creator_discarded_checkpoint_rereads_from_zero_with_or_without_lines`;
+`lineage_restart_after_a_cut_reads_nothing_below_the_surviving_checkpoint`;
+`creator_import_spent_below_the_checkpoint_waits_without_a_read` (shown waiting, never live, the continuations
+within the bound, no request below the checkpoint; followed after a reread from 0; the same import under
+`LINEAGE` followed at once, the control); `landed_spend_change_waits_until_matched`;
+`entry_above_a_lagging_reads_leaf_count_is_kept` (Task 9: an opening imported just after its deposit landed, then
+a scan through a node whose final block is older: the entry's stored bytes and the line record unchanged, the
+note waiting, no call handed the entry; a later read past its position shows it live; the same for an outgoing
+deposit's opening under `LINEAGE`; red before this fix: the entry gone and the later read showing nothing);
+`read_behind_the_checkpoint_changes_nothing` (the store's bytes equal before and after, no cut; a final block of
+the checkpoint's number with another hash discarding it, the control);
+`imported_entry_proven_stale_on_one_node_is_kept` (the default mode: still stored, not shown, nothing proved from
+it, shown again by a later read that holds its leaf; under the majority option with three nodes agreeing:
+deleted, the control that a deletion can happen); `reopenable_entry_proven_stale_is_found_again`. Mutants
+(`ZPL4_TASK=7`, `9`): `scan-keeps-no-spend-pages` and `scan-rereads-spends-for-a-waiting-line`, killed by the
+request-sequence test; `scan-uses-kept-pages-past-a-differing-count`; `short-read-commits-a-waiting-line`;
+`scan-drops-an-entry-above-the-leaf-count`, killed by the lagging-read test;
+`behind-read-discards-the-checkpoint`; `stale-deletes-an-imported-entry-in-default-mode`, killed by the
+one-node test.
+
 **Added (L3 plan review U-10, 2026-12-14; ZAP-0053's recovery on `dev`):** `poolRecover` (L3 Task 22) also returns a deposit as `unattributed`, as `own or outgoing, undetermined`, and a line's successor as `not followed`; the scan keeps each as returned, shows an `unattributed` deposit as such and outside the history and the balance, and turns it into an outgoing or an own one only from a record of the sealed store (Task 5), never by inference.
 
 **Restated from the spec (round 2):** ZAP-0077's round-2 control (review Z-14): a received `LINEAGE` note from a public deposit at a full tree shown with the cooperative exit (ZAP-0069), the same note below a full tree shown spendable as control.
