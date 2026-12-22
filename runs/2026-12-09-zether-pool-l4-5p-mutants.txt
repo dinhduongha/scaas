@@ -1,0 +1,7 @@
+# 5p mutants at commit b2edf4dc3 (name | outcome | test)
+pool-names-in-flat-list | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features test-hooks --test pool pool_records_cross_manifest_limit
+pool-split-evicts | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features test-hooks --test pool pool_split_interrupted_reopens_previous_tree
+pool-child-hash-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features test-hooks --test pool pool_pages_missing_stale_substituted
+pool-root-dropped-at-publication | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features test-hooks --test pool pool_roots_survive_split_and_reseal
+pool-root-dropped-at-reseal | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features test-hooks --test pool pool_roots_survive_split_and_reseal
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -1186,7 +1186,7 @@ another part (`Argument`); which names it is used for is pqchat-core's closed li
 them. `accept_rollback(PqChat)` stays refused (H-2).
 
 <a id="pool-manifests"></a>
-**Pool records in a profile (CLI-UPR-0019, SPECIFIED, 2026-12-15).** Each ordinary wallet record of
+**Pool records in a profile (CLI-UPR-0019, 2026-12-15; the store's trees BUILT in `scaas-profile`, UNAUDITED: `Core::pool_get`, `pool_put_if`, `pool_delete`, `pool_list`, `pool_pages`, the re-seal; tests `tests/pool.rs` `pool_roots_survive_split_and_reseal`, `pool_records_cross_manifest_limit`, `pool_split_interrupted_reopens_previous_tree`, `pool_pages_missing_stale_substituted`, `pool_records_follow_the_item_rules`, `tests/store.rs` `pool_rows`; vectors `vectors/profile/items.json` `pool_*`; the SDK's records over them SPECIFIED).** Each ordinary wallet record of
 [ZAP-0078](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0078) or
 [PQP-0117](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0117) remains a separate
 `SecureStore` item. Index these names in separate sealed, paged trees for Zether and PQZ. The anchored
