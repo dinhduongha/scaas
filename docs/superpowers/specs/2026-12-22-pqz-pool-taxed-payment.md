@@ -11,7 +11,7 @@ lumped with this one (PQZ ≠ Zether).
 seller reads the net, the tax account's holder reads the tax, a relayer may be paid a hidden fee, and nobody learns
 which deposit or which UA paid. A buyer who underpays the tax has no valid proof.
 
-**Source.** [Part 1](2026-12-22-pqz-taxed-payment.md) (the shared rules `PTX-*` and its ruling table, R1 to R28 and the final ruling on the class);
+**Source.** [Part 1](2026-12-22-pqz-taxed-payment.md) (the shared rules `PTX-*` and its ruling table R1 to R29);
 [research/2026-12-22-pqz-scalar-tax.md](../../research/2026-12-22-pqz-scalar-tax.md) §6 (the pool route, measured in
 §6.8) and §8 (questions 16, 25 and 26); the pool as specified and built
 ([overview](2026-11-30-pqz-anonymity.md), [L0 core](2026-11-30-pqz-anonymity-core.md),
@@ -42,9 +42,9 @@ CLI and bindings → L7 clients; the node and the verifier service are side serv
 Part 1's table holds for this route: R21 (bit 34 `TAX_ACCOUNT` holds the per-seller tax account and nothing
 else; bit 21 is not used), R22 (the fee-leg seats; on this route the payee is read too, P11), R24 (how a KEM key
 is read), R25 (`minAmt`: one value per token, set by `setConfMinAmt` under bit 23 `TAX`, PTX-0005), R27 (the
-builder's registration check and the wallet's public-key cache) among them, and the owner's final ruling of
-2026-12-22 on the class (PTX-0015: the contract never sees a seller's request; P10 here). R23 and R26 concern
-signatures this route does not have.
+builder's registration check and the wallet's public-key cache) and R29 (the contract never sees a seller's
+request; the class comes from the off-chain invoice, PTX-0015; P10 here) among them. R23 and R26 concern
+signatures this route does not have; R28 (`proofStore` value 2) is route (1)'s.
 The rulings below are the pool's own.
 
 | # | Decided content | Note § |
@@ -58,7 +58,7 @@ The rulings below are the pool's own.
 | P7 | Sizes and fits are judged at `n2304-kmax4096` only; soundness bounds hold at every set the pool supports | part 1 R12 |
 | P8 | A pool token with feature 23 `TAX` is always two-step: the merged form is never chosen for it (it answers O1) | [PPX-0002](#PPX-0002) |
 | P9 | The taxed step B stays open under `PAUSE` (it answers O3) | [PPX-0040](#PPX-0040) |
-| P10 | **The contract never sees or checks a seller's request.** The payer names a live class of the token in the struct `ctx` hashes; the entry checks that the class is live and the proof that the tax meets it. The invoice is off chain and carries the class; the seller's signature on it is an option that only the buyer's wallet checks. The seller compares `taxClass`, the amount and `payNo` before it delivers. No request, no require-request switch, no standing request, no per-seller class set (final, owner 2026-12-22; it replaces the earlier answer to O4) | [PPX-0031](#PPX-0031) |
+| P10 | **The contract never sees or checks a seller's request.** The payer names a live class of the token in the struct `ctx` hashes; the entry checks that the class is live and the proof that the tax meets it. The invoice is off chain and carries the class; the seller's signature on it is an option that only the buyer's wallet checks. The seller compares `taxClass`, the amount and `payNo` before it delivers. No request, no require-request switch, no standing request, no per-seller class set (part 1's R29, owner 2026-12-22; it replaces the earlier answer to O4) | [PPX-0031](#PPX-0031) |
 | P11 | The taxed step B reads the payee as the untaxed step B does, and refuses with `PoolRecipientRefused` where that one refuses; otherwise a denied seller would be paid through the taxed form. Route (1) keeps R22, the payee not read (it answers O7) | [PPX-0042](#PPX-0042) step 6 |
 | P12 | Op 17's price rows belong to the one complete pool row set: no tax set of its own, no start-up case and no release order for a chain that holds only the earlier rows, and no probe at `initialize`. A chain without the rows refuses to start, as for any other row (it answers O5) | [§9.2](#92-l1-precompile-and-plugin-specified) |
 | P13 | An unsigned hidden-fee job whose guaranteed fee is under the node's quote is refused by default; the operator can accept (it answers O6) | [PPX-0061](#PPX-0061) |
@@ -777,12 +777,14 @@ seller's tax account only.
 - **Bound by the proof's context.** `taxClass` is a field of the struct `ctx` hashes, and the terms are statement
   words, so whoever submits the call cannot change the class: another class is another `ctx` and other words,
   and the proof does not verify.
-- **The invoice is off chain** (PTX-0015). It carries the class the seller wants, with the amount and the
-  reference. Its seller's signature is an option that **only the buyer's wallet checks**; no contract, node or
-  verifier reads it.
-- **What the wallet does.** It names the class the invoice names, after checking the invoice's signature where
-  it has one, and never picks a class by its terms; a class the token does not hold as live is refused before
-  anything is built (PTX-0015's builder rule and names).
+- **The invoice is off chain** (PTX-0015): the QR `pay-request` (CLI-QR-0002) with `tax_class` and `meta` or
+  `pay_id`. Its seller's signature is an option that **only the buyer's wallet checks**; no contract, node or
+  verifier reads it, and nothing of it but the class, the payee, the token and `payId` reaches a call.
+- **What the wallet does**, as PTX-0015 has it: it fills in the class from the invoice; a signature that does
+  not verify is `QrSignatureInvalid` with nothing built; an unsigned invoice is shown as unsigned and the buyer
+  may go on; with no invoice the person picks from the token's live classes (`confTaxClasses()`). The builder
+  never picks a class: `TAX_CLASS_REQUIRED` with none given, `TAX_CLASS_NOT_LIVE` for one not live in the build
+  read, `TAX_CLASS_NOT_REQUESTED` for another class than the invoice's.
 - **What protects the seller is the record.** The token does not stop a payer from naming a live class the
   seller did not mean. The class is public and in state: the seller reads `taxClass` from the record of its
   credit ([PPX-0045](#PPX-0045)) and compares it, the amount it opens and `payNo` with its invoice **before it
@@ -790,8 +792,8 @@ seller's tax account only.
 - **The seller does not learn at step A which record is its customer's**; it learns from the landed credit
   (`taxClass`, `payId`, the amount it opens, `payNo`). There is no round trip with the seller on chain and no
   input of the entry that can name the buyer. **An invoice tied to one customer still links:** the seller knows
-  whom it gave an invoice, a `payId` or a `payNo` to, and so ties the pool payment that carries it to that
-  customer ([§8.1](#81-who-learns-what)).
+  whom it gave an invoice, a `payId` or a `payNo` to (a `pay-request` may even name its `payer`), and so ties
+  the pool payment that carries its reference to that customer ([§8.1](#81-who-learns-what)).
 - **What the token does not promise** is PTX-0015's: not that an order is paid in full, nor once, nor in the
   class the seller meant. **The wallet warns before it pays a `payId` it has already paid**, from its own record
   of its taxed pool payments (recovered from the pages and its seed, [PPX-0044](#PPX-0044)).
@@ -809,9 +811,12 @@ and no signature argument, by the selector and the generated type string; the bu
 read); `test_sellerWithoutPqzKey_refused` (an EOA and an ERC-1271 seller: `AccountNotRegistered` at step A; the
 control with a single PQ key seller lands). `ua-rs` `pool_tax_warns_paid_payId` (a second taxed pool payment
 under a `payId` the wallet's own record holds: the warning is returned before the prover is called; a first
-payment gives none); `pool_tax_class_from_invoice` (the builder names the invoice's class and refuses a
-caller's other class; an invoice with a bad seller's signature is refused before anything is built, and one
-without a signature builds; a class that is not live is refused).
+payment gives none); `pool_tax_class_from_invoice` (PTX-0015's `tax_invoice` cases on a pool build: the builder
+names the invoice's class; a caller's other class is `TAX_CLASS_NOT_REQUESTED`; a signature that does not
+verify is `QrSignatureInvalid`, the prover called 0 times and step A unsent; an unsigned invoice carries the
+unsigned Caution and builds after the confirmation; a class that is not live is `TAX_CLASS_NOT_LIVE`; none
+given, `TAX_CLASS_REQUIRED`); `pool_tax_invoice_nothing_onchain` (step A's and step B's calldata, the node job
+and the verifier request hold no byte of the invoice's signature).
 
 ## 7. The token entry (SPECIFIED; EVM)
 
@@ -838,8 +843,9 @@ it), `test_openUnderPause`; `selector_audit/` and the node's allow-list equality
 `PqzPoolPayWithTax`, hashed as a bare EIP-712 `hashStruct` ([PPX-0030](#PPX-0030)); its type string is generated
 and its typehash pinned. **The Solidity type of every field is fixed here**, since two types that hold the same
 range give two type strings and two selectors: a UA word is `bytes32`, a rate `uint32`, an amount `uint64`, as
-the setters and the blob's `terms` have them. `PqzTaxAuth` (PTX-0032) names the same block words and takes the
-same types, so one word has one type in both structs:
+`setConfMinAmt(uint64 …)` (PTX-0005) and the blob's `terms` have them. One word must have one type in both
+routes' structs. Part 1 writes a type for `minAmt` only: PTX-0032 and the setters of PTX-0006 to PTX-0008 are to
+state these same types, and until they do this table is the reference:
 
 | Group | Fields, in this order |
 |---|---|
@@ -1994,9 +2000,9 @@ and the row says so.
 
 ## 14. Owner questions
 
-O1 and O3 to O7 are ruled (owner 2026-12-22). C1 is the controller's call. O7's wording has one point to
-confirm. O8 to O10 are proposals of the fix round after the Codex review, applied in the text above; an answer
-that differs changes the rule named.
+O1 and O3 to O7 are ruled (owner 2026-12-22). C1 to C5 are the controller's calls, which the owner may
+override: C2 to C5 settle O7's open point and O8 to O10 as the fix round applied them (controller's call
+2026-12-22).
 
 - **O1. Ruled** (P8): a pool token with feature 23 is always two-step ([PPX-0002](#PPX-0002)).
 - **O3. Ruled** (P9): the taxed step B stays open under `PAUSE` ([PPX-0040](#PPX-0040)).
@@ -2025,13 +2031,14 @@ that differs changes the rule named.
 - **O6. Ruled** (P13), as applied: an unsigned hidden-fee job whose guaranteed fee is under the quote is refused
   by default; the operator can accept ([PPX-0061](#PPX-0061)).
 - **O7. Ruled** (P11): the taxed step B reads the payee as the untaxed step B does
-  ([PPX-0042](#PPX-0042) step 6). **One point to confirm.** The ruling's words are "refuses a denied or frozen
+  ([PPX-0042](#PPX-0042) step 6). **C2, the controller's call:** a frozen payee is paid and a denied one
+  refused, as in the untaxed step B. The ruling's words are "refuses a denied or frozen
   one". The built untaxed step B refuses a denied or not eligible payee that is not frozen, and **pays a frozen
   one**, `FREEZE` holding the credit (pool ruling 16, CTR-AS-0005, `_regReceives(payee, true)`). *Applied:* the
   same call as the untaxed step B, so a frozen payee receives in both forms and the two cannot differ. *The
   other way:* the taxed form refuses a frozen payee too; the two forms then differ for a frozen seller, who is
   paid by the untaxed one.
-- **O8. Proposed, applied: a disable of feature 23 does not close the pool's taxed step B**
+- **O8 (C3, the controller's call, applied): a disable of feature 23 does not close the pool's taxed step B**
   ([PPX-0042](#PPX-0042) step 1, D16). The entry needs a live class and does not read the feature; the setters
   stay refused, so the terms are those in force at the disable. Reason: the note is spent at step A, and on an
   audited opening token at `n2304-kmax4096` under a 60 M block the taxed two-leg form is the only step B that
@@ -2040,10 +2047,10 @@ that differs changes the rule named.
   then records already made wait as [PPX-0021](#PPX-0021) says. *The other way:* `FeatureNotSet(23)` as on
   route (1), with the block of the disable and of each step A kept in state so that only earlier records stay
   open (two new state words), or with the wait accepted.
-- **O9. Stated, not solved: before step A the wallet's build read names the seller to the node that serves it**
+- **O9 (C4, the controller's call: the limit is stated). Before step A the wallet's build read names the seller to the node that serves it**
   ([PPX-0044](#PPX-0044), D18). *Applied:* the read is made, under PTX-0043, because the assignment must come
   from a verified read and the confirmation shows the tax account before the irreversible step. *The other
   way:* no seller-keyed read before step A, the tax account first read and shown between the steps; the payer
   then commits `w` to the seller before it has seen the tax account or whether the taxed form will be refused.
-- **O10. Proposed, applied: the wallet's threshold for the "small feasible set" warning is 10**, the caller's to
+- **O10 (C5, the controller's call, applied): the wallet's threshold for the "small feasible set" warning is 10**, the caller's to
   set; a set of one always needs its own confirmation ([PPX-0050](#PPX-0050)).
