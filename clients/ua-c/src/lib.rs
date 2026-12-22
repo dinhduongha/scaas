@@ -152,6 +152,10 @@ pub const SCAAS_UA_ERR_ANON_REQUEST_FOREIGN: ScaasUaStatus = 49;
 pub const SCAAS_UA_ERR_LEAF_MISMATCH: ScaasUaStatus = 50;
 /// "UAAnonRequestUnverified": a payment request whose KEM key was not checked against its registered hash (zether-pool L3 Task 25: appended, ABI 8 kept).
 pub const SCAAS_UA_ERR_ANON_REQUEST_UNVERIFIED: ScaasUaStatus = 51;
+/// "UAPqzSeedReused": a PQZ pool payout whose seed this process already sealed for another credit: nothing returned (pqz-pool L3 Task 12: appended, ABI 8 kept).
+pub const SCAAS_UA_ERR_PQZ_SEED_REUSED: ScaasUaStatus = 52;
+/// "UAPqzSealerUnusable": the process's PQZ opening sealer is full or was left broken by a panic: restart the process (pqz-pool L3 Task 12: appended, ABI 8 kept).
+pub const SCAAS_UA_ERR_PQZ_SEALER_UNUSABLE: ScaasUaStatus = 53;
 
 /// The most key-data lengths a kind accepts (`icp-principal`: 1 to 29 bytes), the size of `ScaasUaKind.lengths`.
 pub const SCAAS_UA_KIND_LENGTHS_MAX: usize = 29;
@@ -264,6 +268,9 @@ impl From<uw::Error> for Fail {
             E::AnonRequestForeign => SCAAS_UA_ERR_ANON_REQUEST_FOREIGN,
             E::LeafMismatch => SCAAS_UA_ERR_LEAF_MISMATCH,
             E::AnonRequestUnverified => SCAAS_UA_ERR_ANON_REQUEST_UNVERIFIED,
+            E::PqzSeedReused => SCAAS_UA_ERR_PQZ_SEED_REUSED,
+            E::PqzSealerUnusable => SCAAS_UA_ERR_PQZ_SEALER_UNUSABLE,
+            E::InternalFault => SCAAS_UA_ERR_INTERNAL,
             _ => SCAAS_UA_ERR_INTERNAL, // `#[non_exhaustive]`: a variant added later maps here until it has its status
         };
         fail(status)
@@ -465,6 +472,8 @@ fn status_cstr(status: ScaasUaStatus) -> &'static CStr {
         SCAAS_UA_ERR_ANON_REQUEST_FOREIGN => c"UAAnonRequestForeign",
         SCAAS_UA_ERR_LEAF_MISMATCH => c"UALeafMismatch",
         SCAAS_UA_ERR_ANON_REQUEST_UNVERIFIED => c"UAAnonRequestUnverified",
+        SCAAS_UA_ERR_PQZ_SEED_REUSED => c"UAPqzSeedReused",
+        SCAAS_UA_ERR_PQZ_SEALER_UNUSABLE => c"UAPqzSealerUnusable",
         _ => c"UAStatusUnknown",
     }
 }

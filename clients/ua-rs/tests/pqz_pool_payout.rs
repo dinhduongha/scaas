@@ -359,7 +359,7 @@ mod v {
             });
             assert_eq!(
                 code(h.vectors_payout(&t, Op::Withdraw, &nf(2), &k, W + 1)),
-                "Argument",
+                "PqzSeedReused",
                 "another amount under a sealed seed"
             );
         }
@@ -417,7 +417,7 @@ mod v {
         for aud in sets {
             assert_eq!(
                 code(build(aud, W + 1)),
-                "Argument",
+                "PqzSeedReused",
                 "{aud:?}: its own entry"
             );
         }
@@ -426,7 +426,12 @@ mod v {
             let k = keys(&fields(Some(aud)));
             h.vectors_payout(&t, op, &nf(4), &k, W).unwrap()
         };
-        assert_ne!(rand(&plain((3, 5))), rand(&plain((4, 6))), "no openings");
+        let built: Vec<_> = sets.iter().map(|aud| rand(&plain(*aud))).collect();
+        for (i, a) in built.iter().enumerate() {
+            for (j, b) in built.iter().enumerate().skip(i + 1) {
+                assert_ne!(a, b, "no openings: {:?}, {:?}", sets[i], sets[j]);
+            }
+        }
     }
 
     /// A withdraw and a ragequit of one note under one salt share no seed; a step B's label is the withdraw's.
@@ -539,6 +544,45 @@ mod v {
         assert_eq!(code(build([0; 16])), "Argument", "a zero record salt");
     }
 
+    /// A step B refused for a reader's malformed opening key leaves no entry in the guard: the same step B with the right key
+    /// is built. Either reader's key, each under a record of its own.
+    #[test]
+    fn a_refused_opening_key_blocks_no_retry() {
+        let (w, t) = (wallet(), token());
+        let h = spend(&w);
+        for (n, k) in [(0xA1, "openKem"), (0xA2, "auditorOpenKem")] {
+            let op = Op::StepB {
+                record_salt: [n; 16],
+            };
+            let build = |f: &Value| code(h.vectors_payout(&t, op, &nf(11), &keys(f), W));
+            let good = opening(Some((3, 5)));
+            let mut scheme = bytes(&good[k]);
+            scheme[0] = 2;
+            let mut small_order = bytes(&good[k]);
+            small_order[1569..].fill(0);
+            for bad in [&scheme, &small_order] {
+                let f = with(good.clone(), json!({k: hx(bad)}));
+                assert_eq!(build(&f), "KemCheck", "{k}");
+            }
+            assert_eq!(build(&good), "accept", "{k}: the right key after a refusal");
+        }
+    }
+
+    /// L0's native refusal of its own draw has text and no constant, and no hook to make it: the text the facade matches is
+    /// the one in L0's source.
+    #[test]
+    fn l0_os_randomness_text_is_the_source_s() {
+        let p = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../pqz-core/ffi/src/pool.rs"
+        );
+        let src = std::fs::read_to_string(p).unwrap();
+        assert_eq!(
+            src.matches("ProveError::Pqzh(\"OS randomness\")").count(),
+            1
+        );
+    }
+
     /// Keys the encryption refuses (the auditor's equal to the recipient's, which would publish digit differences under one
     /// randomness; a coefficient `≥ q`) and an opening key that is no scheme-1 key: an error, nothing returned.
     #[test]
@@ -582,12 +626,7 @@ mod v {
         for mode in [Rng::Fails, Rng::LeavesZero] {
             assert_eq!(run(mode), (Err("Rng"), vec![]), "{mode:?}: no proof");
         }
-        for (e, want) in [
-            ("OS randomness", "Rng"),
-            ("host randomness failed", "Rng"),
-            ("host randomness all zero", "Rng"),
-            ("witness", "Argument"),
-        ] {
+        for (e, want) in [("OS randomness", "Rng"), ("witness", "Argument")] {
             let r = vectors_pqz_pool_proved(|_| Err(ProveError::Pqzh(e)));
             assert_eq!(code(r), want, "L0's {e}");
         }

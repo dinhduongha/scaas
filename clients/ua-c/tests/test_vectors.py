@@ -1499,6 +1499,8 @@ STATUS = {
             "AnonRequestForeign",
             "LeafMismatch",
             "AnonRequestUnverified",
+            "PqzSeedReused",
+            "PqzSealerUnusable",
         ],
         21,
     )

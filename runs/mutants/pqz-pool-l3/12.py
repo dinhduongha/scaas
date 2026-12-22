@@ -10,6 +10,12 @@ def _t12(name):
     return ua_test(f"--features vectors --test pqz_pool_payout -- --exact v::{name}")
 
 
+
+
+def _t12lib(name, features="--features vectors "):
+    return ua_test(f"{features}--lib -- --exact facade::pqz_pool::prove::tests::{name}")
+
+
 _READ = ua_test("--test pqz_pool_payout -- --exact half_given_readers_refused")
 _RNG = _t12("salt_refused_when_randomness_fails_or_is_zero")
 _PROVE = _t12("prove_refused_when_randomness_fails_or_is_zero")
@@ -33,11 +39,10 @@ TASKS["12"] = [
         [
             (
                 _P,
-                "                sealer\n                    .seal_leg(&seed_out, role, &c, &[0; PK_BYTES], &[0; 128])\n",
+                "                sealer\n                    .seal_leg(&seed_out, role, &c, &[0; PK_BYTES], &[0; 128])\n                    .map_err(seal_error)\n",
                 "                let _ = &mut sealer;\n"
                 "                let p = if role == Role::Auditor { c.auditor.unwrap() } else { c.to };\n"
-                "                pqz_ffi::opening::seal(role, &c, &p, &leg)\n"
-                "                    .ok_or(SealError::Refused)\n",
+                "                pqz_ffi::opening::seal(role, &c, &p, &leg).ok_or(Error::InternalFault)\n",
             )
         ],
         _t12("first_build_sealed_through_seal_leg"),
@@ -45,7 +50,7 @@ TASKS["12"] = [
     ),
     (
         "seed-out-one-label",
-        [(_P, "self.payout_seeds(t, op == PayoutOp::Ragequit, nf, salt, keys)?;", "self.payout_seeds(t, false, nf, salt, keys)?;")],
+        [(_P, "        let ragequit = op == PayoutOp::Ragequit;\n", "        let ragequit = false;\n")],
         _t12("withdraw_and_ragequit_labels_differ"),
         "one label for both",
     ),
@@ -59,7 +64,7 @@ TASKS["12"] = [
     # the further checks
     (
         "prove-l0-randomness-error-argument",
-        [(_P, "        ) => Error::Rng,\n        _ => Error::Argument,", "        ) => Error::Argument,\n        _ => Error::Argument,")],
+        [(_P, '        ProveError::Pqzh("OS randomness") => Error::Rng,\n', '        ProveError::Pqzh("OS randomness") => Error::Argument,\n')],
         _PROVE,
         "L0's OS randomness",
     ),
@@ -131,8 +136,54 @@ TASKS["12"] = [
     ),
     (
         "payout-kem-refusal-one-code",
-        [(_P, "                        SealError::Refused => Error::KemCheck,\n", "                        SealError::Refused => Error::Argument,\n")],
+        [(_P, "            kem_pk_check(k)?;\n", "            kem_pk_check(k).map_err(|_| Error::Argument)?;\n")],
         _t12("payout_refuses_equal_and_malformed_keys"),
         "of scheme 2",
+    ),
+    # review round 1: I-1 (the order), I-2 (three states, three errors), M-1, M-2
+    (
+        "payout-keys-refused-by-the-seal",
+        [
+            (_P, "            kem_pk_check(k)?;\n", "            let _ = k;\n"),
+            (_P, "        SealError::Refused => Error::InternalFault,\n", "        SealError::Refused => Error::KemCheck,\n"),
+        ],
+        _t12("a_refused_opening_key_blocks_no_retry"),
+        'left: "PqzSeedReused"',
+    ),
+    (
+        "sealer-full-as-reuse",
+        [(_P, "        SealError::Full => Error::PqzSealerUnusable,\n", "        SealError::Full => Error::PqzSeedReused,\n")],
+        _t12lib("sealer_refusals_are_told_apart"),
+        "Full",
+    ),
+    (
+        "sealer-reuse-as-argument",
+        [(_P, "        SealError::SeedReused => Error::PqzSeedReused,\n", "        SealError::SeedReused => Error::Argument,\n")],
+        _t12lib("sealer_refusals_are_told_apart"),
+        "SeedReused",
+    ),
+    (
+        "sealer-fault-as-kemcheck",
+        [(_P, "        SealError::Refused => Error::InternalFault,\n", "        SealError::Refused => Error::KemCheck,\n")],
+        _t12lib("sealer_refusals_are_told_apart"),
+        "Refused",
+    ),
+    (
+        "sealer-poison-ignored",
+        [(_P, "    m.lock().map_err(|_| Error::PqzSealerUnusable)\n", "    Ok(m.lock().unwrap_or_else(|e| e.into_inner()))\n")],
+        _t12lib("a_poisoned_sealer_is_unusable"),
+        "right: Some(PqzSealerUnusable)",
+    ),
+    (
+        "fresh-salt-takes-a-given-one",
+        [(_P, "        Some(s) if CALLER_SALT => Ok(s),\n", "        Some(s) if CALLER_SALT || s != [0; 16] => Ok(s),\n")],
+        _t12lib("a_given_salt_is_refused_outside_vectors", ""),
+        "a given salt",
+    ),
+    (
+        "prover-fault-as-argument",
+        [(_P, '        ProveError::Pqzh("OS randomness") => Error::Rng,\n        _ => Error::InternalFault,\n', '        ProveError::Pqzh("OS randomness") => Error::Rng,\n        _ => Error::Argument,\n')],
+        _t12lib("prover_errors_are_told_apart"),
+        "proof length",
     ),
 ]

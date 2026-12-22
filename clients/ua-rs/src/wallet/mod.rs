@@ -288,6 +288,8 @@ pub use zeroize::ZeroizeOnDrop;
 
 use crate::UAError;
 #[cfg(feature = "pqz")]
+pub(crate) use kem::kem_pk_check;
+#[cfg(feature = "pqz")]
 pub(crate) use policy::{confirmed, pool_digest};
 #[cfg(feature = "wallet")]
 use rand_core::{OsRng, RngCore};
@@ -429,6 +431,14 @@ pub enum Error {
     /// rule): a word or a pointer missing, the key data not the payee's, a stored signature refused, an `msig` payee
     /// without agreed reads: nothing built.
     AnonRequestUnverified,
+    /// A pool payout whose seed this process already sealed for another credit (another amount or key; PQP-0064): a second one
+    /// would repeat its randomness. Nothing returned; the same credit again is answered.
+    PqzSeedReused,
+    /// The process's PQZ opening sealer takes no more seeds (its cap of 4,096) or was left broken by a panic: restart the
+    /// process. Nothing sealed.
+    PqzSealerUnusable,
+    /// A fault of this process (a worker thread, memory, a caught panic): no verdict on the inputs, nothing returned.
+    InternalFault,
     /// A TreeKEM session's named refusal (`tree_public::TreeError`; spec 2026-11-23-pqchat-treekem §8, §10, §11).
     #[cfg(feature = "app-core")]
     Tree(tree_public::TreeError),
@@ -486,6 +496,9 @@ impl Error {
             Error::AnonRequestForeign => "AnonRequestForeign",
             Error::LeafMismatch => "LeafMismatch",
             Error::AnonRequestUnverified => "AnonRequestUnverified",
+            Error::PqzSeedReused => "PqzSeedReused",
+            Error::PqzSealerUnusable => "PqzSealerUnusable",
+            Error::InternalFault => "InternalFault",
             #[cfg(feature = "app-core")]
             Error::Tree(e) => e.code(),
             Error::Ua(e) => e.code(),
