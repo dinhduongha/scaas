@@ -240,7 +240,7 @@ TASKS["7"] = [
     (
         # an incoming handle shows a received note at its value
         "notes-incoming-as-balance",
-        [(_C, '"liveV": "unknown",', '"liveV": {"value": fld(&n, "v")},')],
+        [(_C, '"liveV": if nf.is_null() { json!("unknown") } else { v.clone() },', '"liveV": v.clone(),')],
         sdk_test(f"{_NT}::incoming_handle_keeps_no_line_record", POOL),
         'assertion `left == right` failed',
     ),

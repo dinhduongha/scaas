@@ -25,20 +25,24 @@
 use super::pool::{on_handle, spend, Door};
 use super::pool_read::{change_index, final_scan, node_fault, Pages, TransferWords, Words, HIDDEN};
 use super::pool_scan::{
-    advance, credits as credits_of, fld, position, received, roots, Ctx, Moved, Roots, Span,
+    advance, credits as credits_of, fld, import, position, received, resend, roots, Ctx, Moved,
+    Roots, Span,
 };
 use super::pool_store::{
-    checkpoint, commit, get, kept_pages, lines_digest, names, Checkpoint, Commit, Kept, Name, Scope,
+    checkpoint, commit, get, kept_pages, lines_digest, names, put, Checkpoint, Commit, Kept, Name,
+    Scope,
 };
+use crate::vault::OpenSeed;
 use crate::{Sdk, SdkError};
 use scaas_ua::facade::zether::{ZetherKey, USE_CONF};
 use scaas_ua::facade::zether_pool::tree::PAGE_MAX;
 use scaas_ua::wallet::{
-    ZetherPoolViewHandle, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN, POOL_MARK_IMPORTED,
-    POOL_MARK_REOPENABLE,
+    ZetherPoolSpend, ZetherPoolViewHandle, POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN,
+    POOL_MARK_IMPORTED, POOL_MARK_REOPENABLE,
 };
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 use zether_prover::pool::DepositSource;
 
 type W = [u8; 32];
@@ -71,6 +75,42 @@ impl Tier {
             _ => LINE_RECORD,
         }
     }
+}
+
+/// ZAP-0074's record type of a paid request.
+const PAID_RECORD: u8 = 2;
+
+/// What a payer keeps of a payment to another owner (ZAP-0078 "Kept": each paid payment request with the payee's `kemPk`),
+/// sealed under the payment's position `paid-<leaf>` once it lands: the request as paid, the hash of its key kept with the
+/// payment, and where `ua-rs` takes the opening from (`poolResend`'s `from`: the deposit's or the change's public inputs;
+/// no `ρ`, no key).
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+struct Paid {
+    request: Value,
+    kem_pk_hash: String,
+    from: Value,
+}
+
+fn paid_name(leaf: u64) -> Name {
+    Name::Record {
+        kind: PAID_RECORD,
+        key: format!("paid-{leaf}"),
+    }
+}
+
+/// What a scan's read is asked for beside the scan: a replacement opening taken, or a payment's opening sealed again.
+#[derive(Clone, Copy)]
+enum Ask<'a> {
+    Import(&'a Value),
+    Resend { at: u64, paid: &'a Paid },
+}
+
+/// What came of it.
+enum Got {
+    Nothing,
+    Imported(u64),
+    Resent(Value),
 }
 
 /// A handle and what it reads: its pool, its tier, its items' scope, the UA's Zether key on a spend handle.
@@ -710,6 +750,67 @@ impl State {
         Ok(())
     }
 
+    /// The opening `resend` taken against the read's leaves (`leaf_page`: the page of a position), its line compared from
+    /// ordinal 0 below the starting checkpoint `(first, passed)`, else from that checkpoint's spend count; a note a scan
+    /// or an import already found stays as it is (ZAP-0056 "merge by `(pool, leafIndex)`"). Its root position; `None`:
+    /// refused, nothing changed.
+    fn import<H: Door>(
+        &mut self,
+        h: &H,
+        resend: &Value,
+        p: &Pages,
+        kept: &Kept,
+        passed: u64,
+        marked: impl Fn(&Name) -> bool,
+    ) -> Result<Option<u64>, SdkError> {
+        let at = fld(resend, "leafIndex")
+            .as_str()
+            .and_then(|s| hex_of::<8>(s).ok())
+            .map(u64::from_be_bytes);
+        let Some((at, page)) = at.and_then(|at| Some((at, leaf_page(kept, p, at)?))) else {
+            return Ok(None);
+        };
+        let first = p.from.tree.next;
+        let entry = self
+            .texts
+            .iter()
+            .find(|(n, _)| {
+                matches!(n, Name::Entry { mark, .. } if matches!(*mark, POOL_MARK_REOPENABLE | POOL_MARK_IMPORTED))
+                    && position(n) == Some(at)
+            })
+            .map(|(n, t)| (n.clone(), t.clone()));
+        let held = entry.as_ref().map(|(_, t)| t.as_str());
+        let Some(got) = import(h, resend, p.creator, p.next_index, page, held)? else {
+            return Ok(None);
+        };
+        if let Some((n, _)) = entry.filter(|_| got.stale) {
+            self.stale(&n);
+        }
+        // a line followed there is the note's own
+        let followed = |l: &Line| {
+            let spends = fld(&l.line, "spends").as_array();
+            l.entry.is_some() || spends.is_some_and(|s| !s.is_empty())
+        };
+        if self.lines.get(&at).is_some_and(followed) {
+            return Ok(Some(at));
+        }
+        if let Some(t) = got.entry {
+            let n = Name::Entry {
+                root: at,
+                position: at,
+                mark: POOL_MARK_IMPORTED,
+            };
+            // ponytail: an imported entry marked unused keeps its place (ZAP-0078: never deleted), so another opening of
+            // its position is refused until a reread from 0 finds the first one's leaf; a second name if that ever happens
+            if marked(&n) {
+                return Ok(None);
+            }
+            let floor = if at < first { 0 } else { passed };
+            self.found([(at, got.line)].into(), [(n, t)].into(), floor, p)?;
+        }
+        Ok(Some(at))
+    }
+
     /// The line at `root` as `ua-rs` returned it on the spend record `ordinal`, which matched the nullifier `nf`.
     fn moved(&mut self, root: u64, nf: &W, ordinal: u64, m: Moved) -> Result<(), SdkError> {
         self.move_to(root, m.entry);
@@ -750,6 +851,60 @@ pub(crate) async fn scan(
     r: &ZetherAnonScanRequest,
     versions: &[u64],
 ) -> Result<ZetherAnonNotes, SdkError> {
+    let (_set, h, key) = own(sdk, r)?;
+    scan_on(sdk, r, &spending(sdk, r, &h, key)?, versions).await
+}
+
+/// ZAP-0077's `zether_anon_import_opening` on the spend handle: [`import_on`].
+pub(crate) async fn import_opening(
+    sdk: &Sdk,
+    r: &ZetherAnonScanRequest,
+    versions: &[u64],
+    opening: &str,
+) -> Result<ZetherAnonNote, SdkError> {
+    let (_set, h, key) = own(sdk, r)?;
+    import_on(sdk, r, &spending(sdk, r, &h, key)?, versions, opening).await
+}
+
+/// Keeps the payment `paid` that landed at the leaf `at` for its resend.
+// written when a deposit for another owner or an in-pool transfer lands (Tasks 20 to 23)
+#[cfg_attr(not(test), allow(dead_code))]
+async fn keep_paid(
+    sdk: &Sdk,
+    r: &ZetherAnonScanRequest,
+    at: u64,
+    paid: &Paid,
+) -> Result<(), SdkError> {
+    let (_set, h, _) = own(sdk, r)?;
+    let text = seal(&h, PAID_RECORD, paid)?;
+    put(sdk, &r.seed, &scope_of(sdk, r)?.0, &paid_name(at), &text).await
+}
+
+/// ZAP-0077's `zether_anon_resend_opening` on the spend handle: the payment at the leaf `at`, by the request kept with it
+/// and never one read again, its opening rebuilt and matched to the canonical leaf in a scan's read; the resend's text.
+/// `Argument`: no payment kept there, or one whose opening is not that leaf's (an attempt that did not land).
+pub(crate) async fn resend_opening(
+    sdk: &Sdk,
+    r: &ZetherAnonScanRequest,
+    versions: &[u64],
+    at: u64,
+) -> Result<String, SdkError> {
+    let (_set, h, key) = own(sdk, r)?;
+    let on = spending(sdk, r, &h, key)?;
+    let sealed = get(sdk, &r.seed, &on.scope, &paid_name(at)).await?;
+    let paid: Paid = open(&h, PAID_RECORD, &sealed.ok_or(SdkError::Argument)?)?;
+    let ask = Ask::Resend { at, paid: &paid };
+    match read(sdk, r, &on, versions, Some(ask)).await?.1 {
+        Got::Resent(v) => Ok(v.to_string()),
+        _ => Err(SdkError::Internal),
+    }
+}
+
+/// The open set, the spend handle and the Zether key `r` names. `Argument`: an account whose UA is not `r`'s.
+fn own(
+    sdk: &Sdk,
+    r: &ZetherAnonScanRequest,
+) -> Result<(Arc<OpenSeed>, ZetherPoolSpend, Option<ZetherKey>), SdkError> {
     let (scope, ua, token) = scope_of(sdk, r)?;
     let Scope::Pool { chain_uid, .. } = scope else {
         return Err(SdkError::Internal);
@@ -762,17 +917,27 @@ pub(crate) async fn scan(
     if key.as_ref().is_some_and(|k| k.ua() != ua) {
         return Err(SdkError::Argument);
     }
-    let on = On {
-        h: &h,
+    Ok((set, h, key))
+}
+
+/// The spend handle `h` as a scan's reader of `r`'s pool.
+fn spending<'a>(
+    sdk: &Sdk,
+    r: &ZetherAnonScanRequest,
+    h: &'a ZetherPoolSpend,
+    key: Option<ZetherKey>,
+) -> Result<On<'a, ZetherPoolSpend>, SdkError> {
+    let (scope, ua, token) = scope_of(sdk, r)?;
+    Ok(On {
+        h,
         tier: Tier::Spend,
         scope,
-        chain_uid,
+        chain_uid: h.chain_uid(),
         ua,
         token,
         y: key.as_ref().map(ZetherKey::y),
         key,
-    };
-    scan_on(sdk, r, &on, versions).await
+    })
 }
 
 /// The view handle `h` as a scan's reader of `r`'s pool: `Argument` for a request of another pool or UA than the handle's,
@@ -832,6 +997,19 @@ pub(crate) async fn scan_view(
     scan_on(sdk, r, &view(sdk, r, h, y)?, versions).await
 }
 
+/// [`import_opening`] on an imported view handle, which keeps the import as its scan keeps its notes.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) async fn import_view(
+    sdk: &Sdk,
+    r: &ZetherAnonScanRequest,
+    h: &ZetherPoolViewHandle,
+    y: Option<Vec<u8>>,
+    versions: &[u64],
+    opening: &str,
+) -> Result<ZetherAnonNote, SdkError> {
+    import_on(sdk, r, &view(sdk, r, h, y)?, versions, opening).await
+}
+
 /// [`notes`] on an imported view handle.
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) async fn notes_view(
@@ -848,13 +1026,54 @@ async fn scan_on<H: Door>(
     on: &On<'_, H>,
     versions: &[u64],
 ) -> Result<ZetherAnonNotes, SdkError> {
-    if let Some(n) = attempt(sdk, r, on, versions, false).await? {
+    Ok(read(sdk, r, on, versions, None).await?.0)
+}
+
+/// A scan's reads and what `ask` asks of them, in one pass: the notes, and what came of it ([`Got::Nothing`]: an opening
+/// refused, or none given).
+async fn read<H: Door>(
+    sdk: &Sdk,
+    r: &ZetherAnonScanRequest,
+    on: &On<'_, H>,
+    versions: &[u64],
+    ask: Option<Ask<'_>>,
+) -> Result<(ZetherAnonNotes, Got), SdkError> {
+    if let Some(n) = attempt(sdk, r, on, versions, ask, false).await? {
         return Ok(n);
     }
     // a head found in this very read is not contradicted by it
-    attempt(sdk, r, on, versions, true)
+    attempt(sdk, r, on, versions, ask, true)
         .await?
         .ok_or_else(node_fault)
+}
+
+/// The most bytes an opening's text may have: ZAP-0076's resend is six named hex fields of fixed length, under 4 KiB.
+const OPENING_MAX: usize = 8 << 10;
+
+/// ZAP-0077's replacement opening on the handle of `on` (ZAP-0054, ZAP-0078 "An import reads what a scan reads"): one scan,
+/// whose requests are the same for an opening accepted and one refused; the note merged with it. `OpeningRefused`: local,
+/// nothing that depends on the opening kept.
+async fn import_on<H: Door>(
+    sdk: &Sdk,
+    r: &ZetherAnonScanRequest,
+    on: &On<'_, H>,
+    versions: &[u64],
+    opening: &str,
+) -> Result<ZetherAnonNote, SdkError> {
+    // an opening of no such text is refused before any read: its caller's, never the chain's, to tell
+    let opening: Value = Some(opening)
+        .filter(|t| t.len() <= OPENING_MAX)
+        .and_then(|t| serde_json::from_str(t).ok())
+        .ok_or(SdkError::OpeningRefused)?;
+    let (notes, got) = read(sdk, r, on, versions, Some(Ask::Import(&opening))).await?;
+    let Got::Imported(at) = got else {
+        return Err(SdkError::OpeningRefused);
+    };
+    notes
+        .notes
+        .into_iter()
+        .find(|n| n.root == at)
+        .ok_or(SdkError::Internal)
 }
 
 /// The roots in `span` on the handle's tier ([`roots`], [`received`]).
@@ -878,8 +1097,9 @@ async fn attempt<H: Door>(
     r: &ZetherAnonScanRequest,
     on: &On<'_, H>,
     versions: &[u64],
+    ask: Option<Ask<'_>>,
     fresh: bool,
-) -> Result<Option<ZetherAnonNotes>, SdkError> {
+) -> Result<Option<(ZetherAnonNotes, Got)>, SdkError> {
     let On {
         h,
         tier,
@@ -1090,6 +1310,27 @@ async fn attempt<H: Door>(
         }
     }
 
+    // --- a replacement opening, before the match: its note is compared in this pass ---
+    let got = match ask {
+        Some(Ask::Import(o)) => {
+            let marked = |n: &Name| unused(n).is_some_and(|u| stored.contains(&u));
+            st.import(*h, o, &p, &kept, passed, marked)?
+                .map_or(Got::Nothing, Got::Imported)
+        }
+        Some(Ask::Resend { at, paid }) => {
+            let page = leaf_page(&kept, &p, at).ok_or(SdkError::Argument)?;
+            Got::Resent(resend(
+                *h,
+                (&paid.request, &paid.kem_pk_hash, &paid.from),
+                at,
+                p.creator,
+                p.next_index,
+                page,
+            )?)
+        }
+        None => Got::Nothing,
+    };
+
     // --- the lines through the spend records ---
     let lowest = st.open.values().map(|(_, f)| *f).min();
     for i in lowest.unwrap_or(p.spend_count)..p.spend_count {
@@ -1225,11 +1466,24 @@ async fn attempt<H: Door>(
         },
     )
     .await?;
-    Ok(Some(ZetherAnonNotes {
+    let notes = ZetherAnonNotes {
         block: Some(p.block),
         notes: st.lines.values().map(|l| note(*tier, l)).collect(),
         credits: paid.into_values().collect(),
-    }))
+    };
+    Ok(Some((notes, got)))
+}
+
+/// The page of the read's leaves that holds `at` (a kept one below the checkpoint), with its first position.
+fn leaf_page<'a>(kept: &'a Kept, p: &'a Pages, at: u64) -> Option<(u64, &'a [W])> {
+    let first = p.from.tree.next;
+    let (start, leaves) = match at < first {
+        true => (0, &kept.leaves),
+        false => (first, &p.leaves),
+    };
+    let i = usize::try_from(at - start).ok()? / PAGE_MAX;
+    let page = leaves.chunks(PAGE_MAX).nth(i)?;
+    (at < p.next_index).then_some((start + (i * PAGE_MAX) as u64, page))
 }
 
 /// The leaf word at `at`: a kept page's, else the read's own.
@@ -1248,22 +1502,8 @@ pub(crate) async fn notes(
     sdk: &Sdk,
     r: &ZetherAnonScanRequest,
 ) -> Result<ZetherAnonNotes, SdkError> {
-    let (scope, ua, token) = scope_of(sdk, r)?;
-    let Scope::Pool { chain_uid, .. } = scope else {
-        return Err(SdkError::Internal);
-    };
-    let (_set, h) = spend(sdk, &r.seed, ua, chain_uid, token)?;
-    let on = On {
-        h: &h,
-        tier: Tier::Spend,
-        scope,
-        chain_uid,
-        ua,
-        token,
-        key: None,
-        y: None,
-    };
-    notes_on(sdk, r, &on).await
+    let (_set, h, _) = own(sdk, r)?;
+    notes_on(sdk, r, &spending(sdk, r, &h, None)?).await
 }
 
 async fn notes_on<H: Door>(
@@ -1311,6 +1551,35 @@ impl super::Confidential {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move { scan(&sdk, &req, &VERSIONS).await })
+            .await
+    }
+
+    /// Takes a replacement opening the payer resent off chain (ZAP-0054, ZAP-0077; `opening`: ZAP-0076's resend form as JSON
+    /// text) on the spend handle, checked against the canonical leaf at its position in a scan of `req`: the note merged
+    /// with what the scans hold, its label and its spends followed as a scanned one's. `OpeningRefused`: nothing kept that
+    /// depends on it; else [`Self::zether_anon_scan`]'s errors.
+    pub async fn zether_anon_import_opening(
+        &self,
+        req: ZetherAnonScanRequest,
+        opening: String,
+    ) -> Result<ZetherAnonNote, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move { import_opening(&sdk, &req, &VERSIONS, &opening).await })
+            .await
+    }
+
+    /// The payer's resend of the opening of its payment at the leaf index `position` (ZAP-0054, ZAP-0077): ZAP-0076's
+    /// resend form as JSON text, for any off-chain channel; the SDK sends it nowhere. `Argument`: no payment of this
+    /// wallet kept there; else [`Self::zether_anon_scan`]'s errors.
+    pub async fn zether_anon_resend_opening(
+        &self,
+        req: ZetherAnonScanRequest,
+        position: u64,
+    ) -> Result<String, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move { resend_opening(&sdk, &req, &VERSIONS, position).await })
             .await
     }
 

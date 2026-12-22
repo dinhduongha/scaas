@@ -1330,6 +1330,399 @@ async fn view_scan_of_another_pool_or_account_refused() {
     scan_view(&w.s, &w.r, &h, None, &[1]).await.unwrap();
 }
 
+/// The delivery record of ordinal `i` of the token `w` reads: its slot word's pointer, its leaf index and its code.
+fn delivery(w: &W1, i: u64) -> (String, u64, Vec<u8>) {
+    let slot = keyed(
+        "deliveries[U].leafIndex",
+        &crate::confidential::words::be(i),
+    );
+    let word = get_word(&w.c, &w.r.token, &slot);
+    let ptr = crate::text::hex(&word[8..28]);
+    let code = crate::text::unhex(&w.c.lock().unwrap().code[&ptr]).unwrap();
+    let leaf = u32::from_be_bytes(word[28..].try_into().unwrap());
+    (ptr, leaf.into(), code)
+}
+
+/// The resend of that record as it stands (ZAP-0076's form), and the record made one that opens for nobody: the payee's
+/// scan misses the note until the payer's resend is imported.
+fn lost(w: &W1, i: u64) -> Value {
+    let (ptr, leaf, code) = delivery(w, i);
+    let x = crate::text::hex;
+    let r = json!({"chainUid": x(&w.spend().chain_uid()), "token": x(&w.spend().token()),
+        "leafIndex": x(&leaf.to_be_bytes()), "kemVersion": x(&1u64.to_be_bytes()),
+        "kemCt": x(&code[2..1602]), "sealedNote": x(&code[1602..1695])});
+    let bad: Vec<u8> = code
+        .iter()
+        .enumerate()
+        .map(|(i, b)| if i < 2 { *b } else { b ^ 0x5a })
+        .collect();
+    w.c.lock().unwrap().code.insert(ptr, x(&bad));
+    r
+}
+
+/// The ordinal of a delivery of `w`'s pool that opens for its reader as the note `root`.
+fn ordinal_of(w: &W1, root: u64) -> u64 {
+    (0..8).find(|i| delivery(w, *i).1 == root).unwrap()
+}
+
+async fn take(w: &W1, r: &Value) -> Result<ZetherAnonNote, SdkError> {
+    import_opening(&w.s, &w.r, &[1], &r.to_string()).await
+}
+
+/// ZAP-0054 "Importing a replacement opening", ZAP-0078: an opening whose delivery the scan could not open, imported
+/// before, at and after its note's spend: the note is what a fresh wallet over the genuine records shows (unspent: live;
+/// spent below the checkpoint: followed to its live change at once, never at its old value), later scans go on from the
+/// checkpoint with no leaf read again and find its spends; the same opening twice, or one the scan already found, is one
+/// note and changes no item.
+#[tokio::test(flavor = "multi_thread")]
+async fn imported_opening_is_merged_and_followed() {
+    for (name, was, now) in [
+        ("import_lines", "unspent", "full"),
+        ("import_lines", "full", "full"),
+        ("creator_lines", "run1", "full"),
+    ] {
+        let want = fresh(name, was).await;
+        let root = want.iter().find(|n| n.kem_version.is_some()).unwrap().root;
+        let w = W1::over(name, was).await;
+        let i = ordinal_of(&w, root);
+        let r = lost(&w, i);
+        let missed = w.scan().await.notes;
+        assert!(missed.iter().all(|n| n.root != root), "{name}: missed");
+        advance(&w.c, 2);
+        let got = take(&w, &r).await.unwrap();
+        let theirs = want.iter().find(|n| n.root == root).unwrap();
+        assert_eq!(&got, theirs, "{name} {was}");
+        assert_eq!(notes(&w.s, &w.r).await.unwrap().notes, want);
+        let imported =
+            |n: &Name| matches!(n, Name::Entry { mark, .. } if *mark == POOL_MARK_IMPORTED);
+        assert_eq!(w.names().await.iter().filter(|n| imported(n)).count(), 1);
+        // twice: one note, the lines and entries as they were
+        let lines = |w: &W1| {
+            let mut m = w.items();
+            m.retain(|k, _| !k.ends_with(".index"));
+            m
+        };
+        let before = lines(&w);
+        advance(&w.c, 4);
+        assert_eq!(&take(&w, &r).await.unwrap(), theirs, "{name}: twice");
+        assert_eq!(lines(&w), before, "{name}: twice");
+        // the pool goes on: from the checkpoint
+        w.moves_to(now);
+        lost(&w, i);
+        forget(&w.c);
+        assert_eq!(w.scan().await.notes, fresh(name, now).await, "{name}");
+        assert!(!w.read("leaves[U]", 0), "{name} {was}: leaves reread");
+        // (a pool with no spend at the checkpoint reads its first)
+        assert!(
+            was != now || !w.read("spends[U]", 0),
+            "{name}: spends reread"
+        );
+        // one the scan found itself
+        let own = W1::over(name, was).await;
+        own.scan().await;
+        let before = lines(&own);
+        advance(&own.c, 2);
+        assert_eq!(&take(&own, &r).await.unwrap(), theirs);
+        assert_eq!(lines(&own), before, "{name}: found by the scan");
+    }
+}
+
+/// `OpeningRefused` (ZAP-0077): an opening with its amount or label changed, at another position, past the leaf count, of
+/// another pool or key version, or of no resend's shape: refused, the note not shown, no entry and no line made; and the
+/// requests are the accepted import's, in order. A text that is no JSON is refused with none sent, whatever the wallet
+/// holds.
+#[tokio::test(flavor = "multi_thread")]
+async fn refused_import_reads_as_an_accepted_one() {
+    let start = || async {
+        let w = W1::over("import_lines", "unspent").await;
+        let r = lost(&w, 0);
+        w.scan().await;
+        advance(&w.c, 2);
+        forget(&w.c);
+        (w, r)
+    };
+    let (w, r) = start().await;
+    take(&w, &r).await.unwrap();
+    let sent = sends(&w);
+    assert!(!sent.is_empty());
+    let with = |k: &str, v: String| {
+        let mut b = r.clone();
+        b[k] = json!(v);
+        b
+    };
+    let flip = |k: &str| {
+        let mut b = crate::text::unhex(r[k].as_str().unwrap()).unwrap();
+        b[3] ^= 1;
+        with(k, crate::text::hex(&b))
+    };
+    let at = |i: u64| with("leafIndex", crate::text::hex(&i.to_be_bytes()));
+    let leaf = u64::from_str_radix(&r["leafIndex"].as_str().unwrap()[2..], 16).unwrap();
+    for (name, bad) in [
+        ("the sealed note changed", flip("sealedNote")),
+        ("the ciphertext changed", flip("kemCt")),
+        ("another position", at((leaf + 1) % 3)),
+        ("past the leaf count", at(1 << 20)),
+        ("the last index", at(u64::MAX)),
+        ("another token", flip("token")),
+        ("another chain", flip("chainUid")),
+        (
+            "another version",
+            with("kemVersion", crate::text::hex(&9u64.to_be_bytes())),
+        ),
+        ("no shape", json!({"leafIndex": r["leafIndex"]})),
+    ] {
+        let (w, _) = start().await;
+        let shown = notes(&w.s, &w.r).await.unwrap().notes;
+        let held = w.names().await;
+        let e = take(&w, &bad).await.expect_err(name);
+        assert!(matches!(e, SdkError::OpeningRefused), "{name}: {e:?}");
+        assert_eq!(sends(&w), sent, "{name}: the requests tell the refusal");
+        assert_eq!(w.names().await, held, "{name}: something kept");
+        assert_eq!(notes(&w.s, &w.r).await.unwrap().notes, shown, "{name}");
+    }
+    let (w, _) = start().await;
+    for t in ["", "{", &"[".repeat(5_000), &" ".repeat(OPENING_MAX + 1)] {
+        let e = import_opening(&w.s, &w.r, &[1], t).await.unwrap_err();
+        assert!(matches!(e, SdkError::OpeningRefused));
+    }
+    assert!(sends(&w).is_empty());
+}
+
+/// ZAP-0056 "Before showing": an imported note whose label is excluded, its deposit below the checkpoint, is shown locked
+/// for another owner, never spendable; with no exclusion the control's state.
+#[tokio::test(flavor = "multi_thread")]
+async fn imported_note_with_excluded_label_shown_excluded() {
+    use ZetherAnonNoteState as S;
+    for excluded in [true, false] {
+        let w = W1::over("lineage_bundle", "final").await;
+        let r = lost(&w, 0);
+        let root = delivery(&w, 0).1;
+        let label = positions(&w.c, &w.r.token)
+            .into_iter()
+            .map(|d| d.label)
+            .collect::<Vec<_>>();
+        // a deposit's label is its leaf's: the ordinal of the deposit whose record names this leaf
+        let label = label
+            .into_iter()
+            .find(|l| {
+                let slot = keyed("deposits[V].leafIndex", l);
+                let word = get_word(&w.c, &w.r.token, &slot);
+                let at = 32 - pin_row("deposits[V].leafIndex").2 as usize;
+                u32::from_be_bytes(word[at - 4..at].try_into().unwrap()) as u64 == root
+            })
+            .expect("the note's deposit");
+        if excluded {
+            let slot = keyed("deposits[V].excluded", &label);
+            let mut x = get_word(&w.c, &w.r.token, &slot);
+            x[31 - pin_row("deposits[V].excluded").2 as usize] = 1;
+            put_word(&w.c, &w.r.token, &slot, &x);
+        }
+        chain_derived(&w.c, &w.r.token, 1);
+        w.scan().await;
+        advance(&w.c, 2);
+        let got = take(&w, &r).await.unwrap();
+        assert_eq!(got.root, root);
+        let want = if excluded {
+            S::LockedForAnotherOwner
+        } else {
+            S::Spendable
+        };
+        assert_eq!(got.state, want);
+    }
+}
+
+/// ZAP-0077, ZAP-0078: a view handle keeps an import as its scan keeps its notes: received (incoming), watched (full), the
+/// same requests; a scan after it from its checkpoint shows it still.
+#[tokio::test(flavor = "multi_thread")]
+async fn view_handles_keep_an_import() {
+    use ZetherAnonNoteState as S;
+    for (tier, state, live) in [
+        (1, S::Received, ZetherAnonAmount::Unknown),
+        (
+            2,
+            S::Watched,
+            ZetherAnonAmount::Value {
+                amount: String::new(),
+            },
+        ),
+    ] {
+        let w = W1::over("import_lines", "unspent").await;
+        let r = lost(&w, 0);
+        let h = view_of(&w, tier);
+        let before = scan_view(&w.s, &w.r, &h, None, &[1]).await.unwrap().notes;
+        advance(&w.c, 2);
+        let got = import_view(&w.s, &w.r, &h, None, &[1], &r.to_string())
+            .await
+            .unwrap();
+        assert_eq!(got.state, state);
+        match live {
+            ZetherAnonAmount::Unknown => assert_eq!(got.live_value, live),
+            _ => assert_eq!(got.live_value, got.value),
+        }
+        advance(&w.c, 4);
+        forget(&w.c);
+        let after = scan_view(&w.s, &w.r, &h, None, &[1]).await.unwrap().notes;
+        assert!(!w.read("leaves[U]", 0));
+        assert_eq!(after.len(), before.len() + 1);
+        assert!(after.contains(&got));
+    }
+}
+
+/// The payment of `b`'s note `n` as its payer keeps it: `b`'s request at the note's `k`, and the opening's source.
+fn paid(b: &W1, n: &ZetherAnonNote, k: u32, from: Value) -> Paid {
+    let h = b.spend();
+    let set = crate::confidential::pool::open_set(&b.s, &b.set).unwrap();
+    let key = set.wallet.payment_kem_key(h.ua(), 1, 1).unwrap();
+    let request = h.issue_request(1, k, &key.kem_pk_hash()).unwrap();
+    assert!(n.kem_version == Some(1));
+    Paid {
+        request,
+        kem_pk_hash: crate::text::hex(&key.kem_pk_hash()),
+        from,
+    }
+}
+
+/// The `k` of the received line `root` of `w`.
+async fn k_of(w: &W1, root: u64) -> u32 {
+    let k = fld(&w.state().await.lines[&root].line, "k")
+        .as_u64()
+        .unwrap();
+    k.try_into().unwrap()
+}
+
+/// ZAP-0054, ZAP-0076 "What the payer resends": the payer's public deposit for `b` resent from the record kept with it, by
+/// a store opened again, with exactly the requests of its scan (nothing keyed by the payee); `b`, whose scan could not
+/// open the delivery, imports it. `Argument`: a position with no payment kept, a request or key hash changed, another
+/// value than the leaf's.
+#[tokio::test(flavor = "multi_thread")]
+async fn deposit_for_another_owner_resent_and_imported() {
+    let b = W1::over("import_lines", "unspent").await;
+    let seen = b.scan().await.notes;
+    // the payer: `pq_kat`'s native id made the public deposits
+    let native = |w: &mut W1| {
+        let set = crate::confidential::pool::open_set(&w.s, &w.set).unwrap();
+        let k = set
+            .wallet
+            .native_key(scaas_ua::wallet::Network::Evm, 0, None)
+            .unwrap();
+        let a = k.address().unwrap();
+        w.r.ua = format!("0x{}{}", "0".repeat(24), a[2..].to_ascii_lowercase());
+    };
+    let mut a = W1::pq_kat("import_lines", "unspent", None).await;
+    native(&mut a);
+    a.scan().await;
+    let ua = a.spend().ua();
+    let d = positions(&a.c, &a.r.token);
+    let (n, from) = seen
+        .iter()
+        .find_map(|n| {
+            let label: W = hex_of(&n.label).unwrap();
+            assert!(d.iter().any(|d| d.label == label));
+            let at = |l: &str| get_word(&a.c, &a.r.token, &keyed(l, &label));
+            let (r, h) = (at("deposits[V].ref"), a.spend());
+            let of = |i| {
+                zether_prover::pool::label(
+                    &h.chain_uid(),
+                    &h.token(),
+                    &ua,
+                    DepositSource::Public,
+                    i,
+                )
+            };
+            let nonce = (0..64).find(|i| of(*i) == label)?;
+            let v = u64::from_be_bytes(r[..8].try_into().unwrap());
+            let from = json!({"deposit": {"v": v, "source": 2, "nonce": nonce,
+                "salt": crate::text::hex(&r[8..24])}});
+            Some((n, from))
+        })
+        .expect("a public deposit for b");
+    let good = paid(&b, n, k_of(&b, n.root).await, from);
+    keep_paid(&a.s, &a.r, n.root, &good).await.unwrap();
+    advance(&a.c, 2);
+    // the scan's own requests: a wallet that holds no payment
+    let mut plain = W1::pq_kat("import_lines", "unspent", None).await;
+    native(&mut plain);
+    plain.scan().await;
+    advance(&plain.c, 2);
+    let sent = plain.trace(&[1]).await;
+    forget(&a.c);
+    let text = resend_opening(&a.s, &a.r, &[1], n.root).await.unwrap();
+    assert_eq!(sends(&a), sent, "a read beside the scan's");
+    let payee = W1::over("import_lines", "unspent").await;
+    lost(&payee, ordinal_of(&payee, n.root));
+    payee.scan().await;
+    advance(&payee.c, 2);
+    let got = import_opening(&payee.s, &payee.r, &[1], &text)
+        .await
+        .unwrap();
+    assert_eq!(&got, n, "the note as b's own scan shows it");
+    // refused
+    let e = resend_opening(&a.s, &a.r, &[1], n.root + 1).await;
+    assert!(matches!(e, Err(SdkError::Argument)), "no payment: {e:?}");
+    let mut other = good.clone();
+    other.from["deposit"]["v"] = json!(999);
+    let mut key = good.clone();
+    key.kem_pk_hash = format!("0x{}", "11".repeat(32));
+    let mut request = good.clone();
+    let mut a_k = crate::text::unhex(request.request["aK"].as_str().unwrap()).unwrap();
+    a_k[31] ^= 1;
+    request.request["aK"] = json!(crate::text::hex(&a_k));
+    for (what, p) in [("value", other), ("key", key), ("address", request)] {
+        keep_paid(&a.s, &a.r, n.root, &p).await.unwrap();
+        let e = resend_opening(&a.s, &a.r, &[1], n.root).await;
+        assert!(e.is_err(), "{what}: {e:?}");
+    }
+}
+
+/// ZAP-0077 (Codex A-1, B-25): under `CREATOR` the change of an in-pool transfer is resent at the landed spend record's
+/// change index, from its value, its line's label and the spent note's nullifier; `b` imports it and follows its later
+/// spend. An attempt that did not land (another fee, so another change value) gives no resend.
+#[tokio::test(flavor = "multi_thread")]
+async fn in_pool_change_resent_and_imported() {
+    let b = W1::over("creator_lines", "full").await;
+    let seen = b.scan().await.notes;
+    let a = W1::pq_kat("creator_lines", "full", Some(0)).await;
+    let own = a.scan().await.notes;
+    let lines = a.state().await.lines;
+    // the spend of an own line whose change is b's note
+    let (n, nf) = seen
+        .iter()
+        .find_map(|n| {
+            let l = own
+                .iter()
+                .find(|x| x.label == n.label && x.root != n.root)?;
+            let spends = fld(&lines[&l.root].line, "spends").as_array().unwrap();
+            let s = spends.iter().find(|s| s["changeIndex"] == json!(n.root))?;
+            Some((n, s["nf"].clone()))
+        })
+        .expect("an in-pool transfer to b");
+    let ZetherAnonAmount::Value { amount } = &n.value else {
+        panic!("{n:?}");
+    };
+    let v: u64 = amount.parse().unwrap();
+    let k = k_of(&b, n.root).await;
+    let change = |v: u64| json!({"change": {"v": v, "label": n.label, "nf": nf}});
+    // the losing attempt first
+    keep_paid(&a.s, &a.r, n.root, &paid(&b, n, k, change(v - 3)))
+        .await
+        .unwrap();
+    let e = resend_opening(&a.s, &a.r, &[1], n.root).await;
+    assert!(e.is_err(), "an attempt that did not land: {e:?}");
+    keep_paid(&a.s, &a.r, n.root, &paid(&b, n, k, change(v)))
+        .await
+        .unwrap();
+    let text = resend_opening(&a.s, &a.r, &[1], n.root).await.unwrap();
+    let payee = W1::over("creator_lines", "full").await;
+    lost(&payee, ordinal_of(&payee, n.root));
+    let missed = payee.scan().await.notes;
+    assert!(missed.iter().all(|x| x.root != n.root));
+    advance(&payee.c, 2);
+    let got = import_opening(&payee.s, &payee.r, &[1], &text)
+        .await
+        .unwrap();
+    assert_eq!(&got, n, "spent and followed as b's own scan shows it");
+}
+
 /// The states a line takes by tier (ZAP-0078): an unpassed delivery is "unpassed" on every tier; a waiting line, an
 /// excluded label and a revocable note keep their names; only the last row differs by tier.
 #[test]

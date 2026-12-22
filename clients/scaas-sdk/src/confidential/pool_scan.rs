@@ -187,6 +187,90 @@ pub(crate) struct Roots {
     pub stale: Vec<Name>,
 }
 
+/// A note of `poolScan` or `poolImport` as the line of one received note, no spend of it followed: with its nullifier
+/// where the handle returns one, else with no live value (nothing says it is unspent).
+fn received_line(n: &Value) -> Value {
+    let v = json!({"value": fld(n, "v")});
+    let nf = fld(n, "nullifier");
+    json!({
+        "root": fld(n, "position"),
+        "label": fld(n, "label"),
+        "v": v,
+        "liveV": if nf.is_null() { json!("unknown") } else { v.clone() },
+        "passed": fld(n, "passed"),
+        "k": fld(n, "k"),
+        "outcome": {"received": fld(n, "kemVersion")},
+        "end": {"live": fld(n, "position")},
+        "spends": [],
+        "nullifier": nf,
+    })
+}
+
+/// The payer's resend (`poolResend`, ZAP-0076 "What the payer resends"): the opening of the payment `paid` rebuilt, matched
+/// to the canonical `page` of leaves from `first` at `at`, and sealed again to the kept request's key.
+pub(crate) fn resend<H: Door>(
+    h: &H,
+    (request, kem_pk_hash, from): (&Value, &str, &Value),
+    at: u64,
+    creator: bool,
+    next_index: u64,
+    (first, page): (u64, &[W]),
+) -> Result<Value, SdkError> {
+    let body = json!({
+        "request": request,
+        "keptKemPkHash": kem_pk_hash,
+        "from": from,
+        "leafIndex": at,
+        "run": {"start": first, "pages": [hexes(page)], "nextIndex": next_index, "deliveries": []},
+        "creator": creator,
+    });
+    let r = on_handle(h, "poolResend", &body)?;
+    Ok(fld(&r, "resend").clone())
+}
+
+/// A replacement opening taken (`poolImport`, ZAP-0054 "Importing a replacement opening").
+pub(crate) struct Imported {
+    pub line: Value,
+    /// the entry made (none: the one handed holds the note)
+    pub entry: Option<String>,
+    /// the entry handed is stale
+    pub stale: bool,
+}
+
+/// The opening `resend` against the canonical `page` of leaves from `first`, with the kept entry of its position, if any.
+/// `None`: refused (another shape, pool, position or key, or an opening that does not rebuild the leaf there).
+pub(crate) fn import<H: Door>(
+    h: &H,
+    resend: &Value,
+    creator: bool,
+    next_index: u64,
+    (first, page): (u64, &[W]),
+    entry: Option<&str>,
+) -> Result<Option<Imported>, SdkError> {
+    let body = json!({
+        "resend": resend,
+        "creator": creator,
+        "run": {"start": first, "pages": [hexes(page)], "nextIndex": next_index, "deliveries": []},
+        "entries": entry.iter().collect::<Vec<_>>(),
+    });
+    let r = match on_handle(h, "poolImport", &body) {
+        Ok(r) => r,
+        Err(e) if matches!(e.code(), "Argument" | "Aead" | "LeafMismatch") => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    let stale = fld(&r, "stale").as_array().is_none_or(|s| !s.is_empty());
+    let made: Vec<Value> = list(&r, "kept")?;
+    let made = made
+        .iter()
+        .filter_map(Value::as_str)
+        .find(|t| Some(*t) != entry);
+    Ok(Some(Imported {
+        line: received_line(fld(&r, "note")),
+        entry: made.map(str::to_owned),
+        stale,
+    }))
+}
+
 /// [`roots`] on an incoming handle, which has no `poolRecover` and returns no nullifier: the notes its deliveries open and
 /// its box's entries rebuild (`poolScan`), each as a line of one received note that says nothing of a spend.
 pub(crate) fn received<H: Door>(
@@ -211,19 +295,7 @@ pub(crate) fn received<H: Door>(
     }
     for n in got.notes {
         let root = fld(&n, "position").as_u64().ok_or(SdkError::Internal)?;
-        let line = json!({
-            "root": root,
-            "label": fld(&n, "label"),
-            "v": {"value": fld(&n, "v")},
-            "liveV": "unknown",
-            "passed": fld(&n, "passed"),
-            "k": fld(&n, "k"),
-            "outcome": {"received": fld(&n, "kemVersion")},
-            "end": {"live": root},
-            "spends": [],
-            "nullifier": null,
-        });
-        out.lines.entry(root).or_insert(line);
+        out.lines.entry(root).or_insert(received_line(&n));
     }
     Ok(out)
 }
