@@ -1267,7 +1267,13 @@ pages only, the scan's final read or the pages kept under a canonical checkpoint
 rereads from position 0** (owner 2026-12-22; owner: yes; ZAP-0078's rule and its list of what the ruling removed:
 the cut to a surviving checkpoint, the restart of a line at its root, "resumes from its last canonical one"): the
 line records, the head entries, the checkpoint with its coverage and the kept pages are dropped and every list is
-read again from position 0, by every reader alike. The notes shown equal a fresh wallet's over the same final read. The rule is a spend or a full handle's
+read again from position 0, by every reader alike. **The read-policy case** (spec fix 2026-12-22; owner: no;
+ZAP-0078's paragraph of that name, word for word, with its tests and mutant in this pool's terms): a checkpoint,
+or a kept leaf or spend page, whose inputs came from a source or under an agreement setting that the current
+read policy does not accept counts as discarded and is reread from position 0
+([ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#delivery-replay-policy)); both record their agreement setting
+and an identifier of their sources in the sealed store; a move to a weaker policy keeps them; the cause is a
+setting and not a line, so it tells a node nothing about the client. The notes shown equal a fresh wallet's over the same final read. The rule is a spend or a full handle's
 (an incoming handle has no nullifier). The nullifier is secret-derived, no public output: it rests sealed in the
 line record and is never logged or sent. These rules of ZAP-0078's Change bind here word for word (fix of
 2026-12-22, review P2-1, P2-3, re-review R1 to R4): **what a match covers** (a note is shown live only after its
