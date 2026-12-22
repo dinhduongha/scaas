@@ -703,7 +703,9 @@ standing rulings is the owner's.
   invoice was signed and its signature verified; for a direct send, that the sending account is
   publicly linked to this purchase from this seller; what §6.2 says the payment makes public, with its warning
   when few deposits can have funded it. **A change of any of these on a rebuild** (a new fee quote, a changed
-  class or account, another root that moves the change) **is approved again**, and the checked comparison of the
+  class or account, another root that moves the change) **is approved again**; the rebuild takes the seller's
+  side from the pending record and reads it again only after a refusal or a landed state that shows a change
+  (§6.2), and the checked comparison of the
   change is repeated. It warns before it pays a `payId` its own record holds as paid on either route, decides
   the fit (ZPX-0014) and submits. Its reads before a payment are those §6.2 lists, none keyed by a note, a label
   or a nullifier. A receiver's call walks the pages. No gas figure in code. *Tests:* SDK
@@ -935,19 +937,32 @@ matches, which is what an order match is; it learns no more: not the note, the d
 payments. `payId` itself
 is a commitment under a fresh salt; a repeated `payId` links instalments (PTX-0010).
 
-**Reads before the payment.** To build the payment a client needs values keyed by the seller:
+**Reads before the payment: once, direct, and kept** (owner 2026-12-22; part 1's
+[ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005)). The wallet reads everything about the payment once,
+before the first build, directly: no uniform schedule hides this read and nothing is fetched to disguise it. It
+keeps the answer with the pending operation in its sealed store: the seller, the tax account, the auditor, the
+fee payee, the keys and versions, each KEM record with the state it was checked against, the class's words,
+the floors, and **the snapshot behind the deposit warning** (`D_min`, `K_max`, `K_min` and the page positions
+they were counted at). A retry or a rebuild (a new quote, another relayer, another root) uses that record and
+asks a node nothing about the seller. It reads again, directly, only when a value changed (the contract
+refuses, or the landed state shows it) or the record is lost, and the person confirms what changed. **What the
+reused record cannot notice:** a recipient's newer KEM version, so whoever could open the seller's KEM key at
+the time of the read can open the envelope; and deposits or ragequits after the snapshot, so the warning's
+counts are those of the first build. The uniform, page-driven reads are for the scan and the recovery of
+history (ZPX-0012), where a node would otherwise see all of a client's purchases. To build the payment a client needs values keyed by the seller:
 `taxAccountOf(payee)`, the keys of the payee, the tax account and the fee payee, and with an envelope the
 recipient's payment KEM record. They are public data keyed by the payee, which a payer may read (the pool SDK's
 rule, owner 2026-12-02: a lookup proves no payment, and a wallet may read many UAs' receiving data, cache it and
 spread its reads over its node list). **The residual:** a node that serves such a read and soon after sees a
 taxed exit to that seller can guess that its client made it. It learns no note and no deposit; it learns a
 buyer's network address, which is what the route hides from the chain and not from the node a client talks to.
+A rebuild from the record adds nothing to it; a person who wants less spreads the reads over several
+nodes or uses a node of their own or one they trust.
 The SDK takes the invoice from the seller's carrier and makes no read keyed by a note, a label or a nullifier,
 before the payment or after it (ZPX-0012). **It caches only the bytes of a key and the result of their check** (a KEM
-version's record, a registered key: PTX-0043's cache rule, R27, for Zether's keys), which narrows that rule's "cache it and spread its reads" for what selects a reader, **and the cache saves no read:** every build calls
-`paymentKemAt` for each envelope's recipient, the registry's only view that returns the record's `kemPkHash`, and
-uses a cached record only after the returned hash and bytes equal it (ZTX-0005; a reorganisation can replace a
-record at an unchanged version number). The assignment, the auditor key, the latest version and the terms are read anew for each build
+version's record, a registered key: PTX-0043's cache rule, R27, for Zether's keys), which narrows that rule's "cache it and spread its reads" for what selects a reader. A cached record is used only after the build's
+`paymentKemAt` returned the same hash and bytes (ZTX-0005: a read made for the fresh hash, since a
+reorganisation can replace a record at an unchanged version number, and not to hide anything). The assignment, the auditor key, the latest version and the terms are read anew for each payment
 under [ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005), one answer at one block, and never taken from a
 cache, the seller's carrier or a relayer. A wrong value is refused on chain (`TaxAccountMismatch`, `BadTaxSigma`
 for a wrong key), but only **after** the ciphertext left the wallet: that is why these reads take ZTX-0005's
@@ -965,7 +980,7 @@ research note's §5.5).
 later recovery holds the token's class, floor and account views, `keyOf` of the three receivers, `paymentKemAt`
 of each envelope's recipient, the pool's roots and ordered pages, and no call keyed by a note, a label or a
 nullifier; a second payment to the same seller repeats the assignment, the auditor key, the latest-version
-reads **and `paymentKemAt`**, so that its trace equals the first payment's and a cold wallet's, and does not
+reads **and `paymentKemAt`**, for the fresh hash, and does not
 verify the unchanged record's signature again; the seller's KEM version replaced between the two
 payments: the second seals to the new one; **the record replaced at the same version number** (the node serves
 another record signed by that seller, as after a reorganisation): the second payment seals to the returned key
@@ -978,7 +993,13 @@ public deposit of 200:** "at most 2" and `K_min = 1`, the call waits; **two publ
 other was ragequit:** "at most 2" and `K_min = 1`, the call waits; the text shown holds "at most" and never "at
 least" in every case. Mutants, each turning its case red: one that counts every admitted deposit shows 2 in the
 first case; one that counts a hidden deposit into `K_min` does not wait in the third; one that ignores the
-ragequits does not wait in the fourth); `zpool_tax_cross_route_payId_warning` (a `payId` paid from the balance, then asked from the
+ragequits does not wait in the fourth); **`zpool_tax_pending_record_reused`** (part 1's `ztax_pending_record_reused` on this route, with a recording
+node: after the first build a retry through another relayer and a rebuild on a newer root make zero requests
+keyed by the seller, the tax account, the auditor or a KEM record, and show the warning's counts of the first
+build although a deposit was added since; `TaxAccountMismatch` in the simulation the relayer reports: one new
+direct read, the change shown and confirmed before the proof; the record deleted: read again; mutants that read
+at every rebuild, and that recount the deposits at a rebuild, each turn a case red);
+`zpool_tax_cross_route_payId_warning` (a `payId` paid from the balance, then asked from the
 pool: warned before the proof; the control with a fresh `payId` is not).
 
 ### 6.3 Decryption oracles ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md))
@@ -1086,7 +1107,11 @@ credit seats (R22 of the PQZ spec).
 | D6 | "the dearest combination as not offered until measured" | offered: accepted by the contract, refused by name at send time where it does not fit | owner 2026-12-22: no form is removed for a limit |
 | D7 | the receivers' keys | read by `keyOf`, as the pool's built entry reads its recipient's; part 1 takes them from the call, as the transfer does | each route follows its built code; the guarantee is the same |
 
-**Ruled (owner 2026-12-22), no longer questions:** the contract never sees a seller's request: the payer names a
+**Ruled (owner 2026-12-22), no longer questions:** **the wallet reads everything about a payment once, directly, before the
+first build, and keeps it with the pending operation in the sealed store; a retry or a rebuild uses that record
+and reads again only after a change the contract or the landed state shows, or when the record is lost, the
+person confirming**; no schedule hides the first read, the node that serves it can link the client to that
+seller, and the uniform page-driven reads stay for the scan and the recovery of history (§6.2, ZPX-0012); the contract never sees a seller's request: the payer names a
 live class and the invoice is off chain (Z-R17 of part 1; it replaces what P1 ruled); the legs share one `s`, equal accounts and equal keys refused (was P3); **the split
 memo is readable by every holder of the note's `nsec`**, under `CREATOR` also by whoever holds that note's `ρ`,
 the same readers as `w`, and the envelope is not (was P2); the credit seats (R22 of the PQZ spec) and the words of

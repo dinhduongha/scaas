@@ -300,14 +300,31 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
   draw; a KEM record's signature (ZTX-0004). **What no local check gives, and so rests on the read:** that the
   account is this seller's tax account, that the key is the token's auditor key, and that a version is the
   latest.
-- **No mutable selection from a cache, and a cached key only after the fresh evidence.** The assignment, the
-  auditor key and epoch, the latest version and the terms are read anew for every build at its read block.
+- **One read for a payment, kept with the pending operation** (owner 2026-12-22). The build read is made once,
+  before the first build, and PTX-0043's one-block read is the rule for it. The wallet keeps its whole answer
+  with the pending operation in its sealed store: the seller, the tax account, the auditor's state and key, the
+  fee payee, every key and version, each KEM record with the result of its check (and the `msig` state it was
+  checked against, where PTX-0043 checks one; a Zether UA has one key), the class's words, `minAmt`, the floors
+  and the read block. **A retry or a rebuild of that payment** (a new fee quote, another relayer, a passed
+  bound) **uses this record and asks a node nothing about the seller.** The wallet reads again, directly and
+  under the same rule, only when a value changed, which it learns from the contract's refusal
+  (`TaxAccountMismatch`, `TaxTermsMismatch`, `FeeFloorMismatch`, a class no longer live, `ProofRejected` on a
+  replaced auditor key) or from the landed state, or when the record is lost; the person then confirms what
+  changed before anything is proven again. **What a reused record cannot notice** is a change the token does
+  not refuse: a newer KEM version of a recipient (the token accepts any version the registry holds), a record
+  replaced at the read's version by a reorganisation, a recipient `msig`'s later structure. So **whoever could
+  open the seller's KEM key at the time of the read can open the envelope**, also after the seller published a
+  newer version; a seller that must cut an old key off asks its buyers for a new payment, not a retry.
+- **No mutable selection from a cache, and a cached key only after the fresh evidence.** Across payments
+  nothing mutable is carried over: the assignment, the
+  auditor key and epoch, the latest version and the terms are read anew for every payment, in its build read.
   PTX-0043's cache rule (R27) for Zether's keys: a wallet may keep a Zether public key, whose UA is its hash and
   is rehashed at every use, and the bytes of a payment KEM record with the result of its signature check. **The
   cache saves that check and never a read.** The registry's only view that returns a record's `kemPkHash` is
   `paymentKemAt(ua, 1, version)`, which returns the key and the stored signature with it. So every build read
-  calls it, for each envelope's recipient at the version `paymentKemLatest` names, whatever the wallet has cached:
-  the requests of a build, and their order, are the same with a warm cache and with a cold one. A cached entry is
+  calls it, for each envelope's recipient at the version `paymentKemLatest` names, whatever the wallet has cached.
+  The read is for the fresh hash and hides nothing: a build reads its seller's state directly, and the node that
+  serves it can link the client to that seller (part 2's §6.2, owner 2026-12-22). A cached entry is
   used only when the returned `kemPkHash`, key bytes and signature equal the entry's. Any difference is a miss (a
   reorganisation can replace a record at an unchanged version number): the returned record is checked in full,
   one that fails is `PAY_ENVELOPE_KEY_UNVERIFIED`, and the entry is replaced only after the check passed.
@@ -340,14 +357,22 @@ mutant that checks only an envelope's recipient turns the three red). `ztax_no_c
 payments to one seller its entry is changed, its latest KEM version replaced and the auditor key replaced, one
 case each: the second build uses the new value and shows the change; a mutant that reuses the first build's
 assignment encrypts to the former account and turns it red). **`ztax_kem_cache_fresh_hash`** (a recording
-reader and a payment to a seller whose KEM record the wallet has cached: the build read calls `paymentKemAt`,
-its requests and their order equal those of a wallet with an empty cache, and the unchanged record's signature
-is not verified a second time; then the reader serves, at the same version number, another record signed by that
+reader and a payment to a seller whose KEM record the wallet has cached: the build read calls `paymentKemAt`
+and the unchanged record's signature is not verified a second time; then the reader serves, at the same version number, another record signed by that
 seller, as after a reorganisation: the build seals to the returned key after its full check and never to the
 cached one; the same with a returned record whose signature fails: `PAY_ENVELOPE_KEY_UNVERIFIED`, nothing
-sealed; a mutant that skips the read on a cache hit shortens the trace and seals to the replaced key, turning
-the three cases red). SDK `ztax_changed_account_needs_approval` (the
-changed account declined: zero proofs and zero sends).
+sealed; a mutant that skips the read on a cache hit seals to the cached key and turns the two replaced-record
+cases red). SDK `ztax_changed_account_needs_approval` (the
+changed account declined: zero proofs and zero sends). **`ztax_pending_record_reused`** (a recording reader. The
+first build makes the build read once and the sealed store holds its answer. A retry with a new fee quote, one
+through another relayer and a rebuild after the block bound passed: zero requests keyed by the seller, the tax
+account, the auditor or a KEM record, and the legs and the envelope go to the recorded keys. The seller
+publishes a newer KEM version between the build and the retry: the retry seals to the recorded version and
+lands, the stated limit. `TaxAccountMismatch` from the token: one new build read under ZTX-0005's rule, the
+change shown, and with it declined zero proofs and zero sends; the record deleted: the next build reads again.
+A second payment to the same seller reads anew. Mutants, each turning a case red: one that reads again at every
+rebuild; one that rebuilds after the mismatch from the old record; one that proves the changed account without
+the confirmation).
 
 ## 4. `Z_TX_TAX` (SPECIFIED; Σ-Bullets on BLS12-381)
 
@@ -1081,7 +1106,7 @@ is touched.
 ### 6.5 L4 SDK (SPECIFIED)
 
 The PQZ spec's §6.5 flow with Zether's names: one call that reads the terms, maps the invoice's rate or tax amount to a live class (PTX-0015) or takes the class the caller names, builds and submits or relays; on `TaxAccountMismatch`, `TaxTermsMismatch` or
-`FeeFloorMismatch` it re-reads and asks the wallet to **prove again**, never silently; on `ConfTaxClassRetired`
+`FeeFloorMismatch` it re-reads and asks the wallet to **prove again**, never silently (a retry for any other reason uses the pending record and reads nothing about the seller, ZTX-0005); on `ConfTaxClassRetired`
 it maps again, and on `TAX_NO_MATCHING_CLASS` it asks for a new invoice. A second call makes a seller's invoice, the `pay-request` of PTX-0015 with the price, the tax as a rate or as an amount, and the reference, signed or not (ZTX-0003). Before it pays a `payId` its own record holds as paid it warns and waits
 for the caller. It shows
 `N`, `T`, `F`, the class, its mode and bounds and what ZTX-0005 resolved (the tax account, whether the auditor
@@ -1455,5 +1480,9 @@ finding verified first; owner: no, the owner may override):
   alone** (ZTX-0023): the token stores neither the proof nor the account's earlier ciphertext, as on every Zether
   entry. *Applied* as a stated limit. Not taken: a copy of the account before the debit and of the proof in
   every payment's record.
+- **Ruled (owner 2026-12-22; owner: yes): the build read is made once and kept with the pending operation**
+  (ZTX-0005): a retry or a rebuild uses the sealed record and reads nothing about the seller; a new read, direct
+  and confirmed by the person, only after a refusal or a landed state that shows a change, or when the record is
+  lost; whoever could open the seller's KEM key at the time of the read can open the envelope.
 - **O8. The invoice states a rate or an amount** (ZTX-0003): R30 of the PQZ spec, taken whole; Zether adds no
   field and no builder name.
