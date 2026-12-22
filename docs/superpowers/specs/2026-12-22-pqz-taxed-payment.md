@@ -40,8 +40,10 @@ assignment included, comes from one read under the trusted-node or majority rule
 itself before it releases a ciphertext (PTX-0033); the verifier service admits op 16 by a rule of its own spec
 (§6.2, VS-0003); the envelope's KEM version is the latest published (PTX-0011); the fee of the landing has a
 source for a rebuild under `NONE` (PTX-0034); an `msig` holder of bit 34 passes the grant check without a change
-of the shared masks (PTX-0008); the fee-leg seat has no allow-list refusal on kinds 12 and 13 (PTX-0033); O12 and
-O13 are proposals applied (§12). Every relation,
+of the shared masks (PTX-0008); the fee-leg seat has no allow-list refusal on kinds 12 and 13 (PTX-0033). Owner rulings of the same day on O12
+and O13 (R27, R28): a wallet may cache public keys of all three kinds and the result of their check, never what can change
+(PTX-0043); the fee of the landing under `NONE` is kept in state when the token's proof store mode says so, the
+new value 2 of `proofStore`, and comes from the event otherwise (PTX-0034). Every relation,
 derivation and format here is
 **UNAUDITED** design. Date 2026-12-22. PQZ only: the Zether counterpart is its own later spec and is never lumped with
 this one (PQZ ≠ Zether).
@@ -101,6 +103,8 @@ One line each; the reasoning is in the research note's section named.
 | R24 | The opening KEM key is read from a node the reader trusts or by a majority of at least three. Separate work before the freeze: the registry keeps the scoped KEM record's signature in state, which also serves the built op 1 (owner 2026-12-22; it answers O10) | PTX-0043 |
 | R25 | `minAmt` is set by the holder of bit 23 `TAX`: one value per token, on `N`, separate from the tax classes, changeable; a decrease at once, a raise after the notice period; 0 at creation; `minAmt ≤ maxShielded`. Its purpose: a relayer that takes a hidden percentage fee knows the least it receives, `⌊p_min·minAmt / 10^6⌋`, without reading the price. `ConfidentialConfig` is unchanged from the built one. Word 7 and row (M) are unchanged (owner 2026-12-22; it replaces R6) | PTX-0005 |
 | R26 | `ua-rs` supports both member routes. It gains a checked member call beside `sign_member` (typed data and its `Expect`, the slot's structure path, the message built inside), which the SDK and our apps use. The opaque member call stays as it is: no marker, no default-off, no API or ABI change; blind member signing through `ua-rs` is allowed, the caller being responsible, and that it can sign a taxed struct unseen is accepted. A general rule with its own entry, additive work before the freeze (owner 2026-12-22; it answers O11) | PTX-0042, PTX-0044, [CLI-SGN-0088](../../decisions/CLI-SGN-0088.md) |
+| R27 | The builder checks the registration evidence of each key itself before it encrypts, and a wallet may cache public keys of all three kinds: signing keys (UA verification keys), KEM keys (opening and payment KEM keys) and encryption keys (PQZ keys). One rule: the immutable bytes and the result of their check are cached; assignments, current versions, revocation and `paymentKemLatest` are read fresh at each build. A cached success is scoped to the registration message (the chain included), the proof-system id, the key hash and the stored proof hash, and the current evidence is compared at every build. An entry is written only after the full check and belongs to one chain and one registry. An `msig`'s member list and version are read fresh. Secret keys are never in this cache (owner 2026-12-22; it answers O12) | PTX-0043, PTX-0033 |
+| R28 | The fee of the landing under `NONE` is stored in state as an option of the token, off by default: off, it comes from the payment's event; on, one more slot per payment, about 0.1 M state gas. The setting is read at landing, a later change alters no earlier payment, the rebuild's reader says where the fee came from, and nothing changes under `LOG` (owner 2026-12-22; it answers O13) | PTX-0034 |
 
 ## 2. Scope
 
@@ -1157,11 +1161,14 @@ under `PqzAuth`'s purpose: `AuthRejected`).
         the record's `pqzPopHash`, and the builder verifies them as `R_REG` in software, by the verifier that
         `pqz-ffi` holds (the one the service runs), under `PQZL_ID` and over that record path's message
         (CTR-PQZ-0030: one path is never evidence for another), for the key bytes it is about to encrypt to.
-        Verified once per `(ua, scope, version, pqzKeyHash)` and remembered.
+        A passed check may be cached, scoped to what was verified (PTX-0043's cache rule).
      3. **No event and no answer of the verifier service is evidence.** The proof's bytes are in state, so no log
         is read; the service has no route that checks a key without the payment, and asking it with the payment
         is the release this check comes before. A record that stores only the proof's hash has no evidence, as
         it has no verdict.
+
+     A wallet may cache a key and the result of this check; what a cache replaces, and that the current
+     evidence is still compared at every build, is [PTX-0043](#PTX-0043)'s cache rule (ruled, R27).
 
      A key without evidence is `KEY_REGISTRATION_UNVERIFIED`: nothing is encrypted, and nothing is sent to the
      service, a relayer or a store. A wallet build without the verifier accepts `proven` alone and refuses every
@@ -1223,7 +1230,7 @@ and the store, by counters. Controls: four keys with valid stored proofs build; 
 bytes builds; a wallet build without the verifier builds with four `proven` keys and refuses an unproven key whose
 stored proof is valid. Mutants: the check run after the encryption returns the refusal with ciphertexts made and
 turns the counter red; a check that takes the service's later refusal as its own sends the request and turns the
-request counter red).
+request counter red); the cache: `tax_key_cache` (PTX-0043).
 
 ### 5.4 Effects and storage
 
@@ -1353,8 +1360,23 @@ request counter red).
      receipt of the transaction whose calldata this rebuild reads anyway: its `fee` field is word 8, and
      `verifierFee = fee − txFee`, where `txFee` is `confidentialFee` when the event's `beneficiary` is not 0 and
      else 0 (`confidentialFee` is a creation word without a setter). The two fee floors, `minAmt` and the tax
-     words are block words and come from the calldata. Under `LOG` the logged header holds both words. So every
-     fee word of a rebuild has a source of the landing: the log, or the calldata and that event.
+     words are block words and come from the calldata. Under `LOG` the logged header holds both words.
+     **In state, as an option of the token** (ruled, R28). `proofStore` gains the value 2 `NONE_FEE`: no proof
+     log, as `NONE`, and the taxed entry writes the fee of the landing into state, one word per payment in a
+     mapping by `entryRef` appended to `PqzStorage` (`fee` and `verifierFee`, two `uint64`, and a set flag);
+     `taxedFeeOf(bytes32 entryRef)` returns `stored`, `fee`, `verifierFee`. It is the same switch, under the same
+     bit 24 `PQZ_PROOF` and `setProofStore`, in the same byte of slot 0 and the same 8-bit field of the debit
+     record, so no layout moves and the typed op `UASetProofStore` is unchanged; only the range check moves from
+     "above 1" to "above 2" (`ProofStoreInvalid`), at `init` and in the setter. **Default off:** a token is
+     created with 0 or 1 as today and writes no such word. **Read at landing:** the entry reads `proofStore`
+     once, the debit record keeps the mode its debit ran under (CTR-PQZ-0035), and a later `setProofStore`
+     neither adds a word to an earlier payment nor removes one. **Nothing changes under `LOG`** (the header is
+     logged and no word is written) nor under `NONE`. On every built debit value 2 behaves as `NONE`; their
+     rebuild's fee is CTR-PQZ-0035's and is not changed here. A client that reads `proofStore()` treats 2 as
+     `NONE` for everything but this word. **The reader names its source:** it takes the mode from the debit
+     record, never from the token's mode in force: 1 the log (`log`), 2 `taxedFeeOf` (`state`), 0 the event
+     (`event`), and returns that name with the rebuilt statement. So every fee word of a rebuild has a source of
+     the landing.
   2. **The debit record** `pqzDebitRecord(fromUA, sendCounter)`: `prevBlob`, `p`, `deltaP`, `shieldIn`,
      `keyVersion` (CTR-PQZ-0033). The taxed debit writes it as every debit does.
   3. **`Σ = (u_Σ, v_Σ)`**, by CTR-PQZ-0033's rule: the predecessor blob's `(u, v_f)` (none for the account's
@@ -1427,7 +1449,17 @@ fails: the fee taken from the token's value in force, and from a state read at t
 reader that takes `verifierFee = fee` with a beneficiary set turns the direct case red); `PqzTax.t.sol`
 `test_event_feeOfLanding` (the event's `fee` equals word 8 of the verified statement, for a payment with a
 beneficiary and for one without, each followed by a `setVerifierFee` in the same block; a mutant that emits
-`verifierFee` alone turns the beneficiary case red); `PqzTaxInvariants.t.sol`: `balanceOf(SHIELD_POOL) == totalShielded·shieldScale`, no
+`verifierFee` alone turns the beneficiary case red); **`test_feeOfLanding_option`** (`proofStore` 0: a payment
+writes no fee word, `taxedFeeOf` returns `stored = false`, and its state gas equals the built pin; 2: one more
+slot, `taxedFeeOf` returns the fee and the verifier fee of the landing after a later `setVerifierFee`, also one
+in the same block; 1: no word and the 1,024 B header logged; a change between two payments, 0 → 2 and 2 → 0:
+each payment's record keeps its own mode, the earlier one gains or loses nothing; `setProofStore(3)` and a
+creation config with 3 are `ProofStoreInvalid`; an op 1 debit under 2 writes no word and logs nothing; mutants: a
+word written under 0, none written under 2, and the fee read after the call from the value in force, each turns
+its case red) and `ua-rs` **`tax_rebuild_fee_source`** (three payments on one `OFFCHAIN` token under modes 0, 2
+and 1, then a `setVerifierFee`: each statement is rebuilt byte for byte and the reader reports `event`, `state`
+and `log`; with the token's mode changed after the payments the reports are the same; a mutant reader that takes
+the mode from the token in force looks for a word that is not there and turns it red); `PqzTaxInvariants.t.sol`: `balanceOf(SHIELD_POOL) == totalShielded·shieldScale`, no
 slot deleted, `unitsOf ≤ K_MAX` for every party after any sequence; `test_disclosure_eachLeg`.
 
 ### 5.5 Events and reads
@@ -1436,7 +1468,7 @@ slot deleted, `unitsOf ≤ K_MAX` for every party after any sequence; `test_disc
 today, and `ConfidentialPaymentTaxed` with `entryRef`, `fromUA` and `payee` indexed, `taxAccount`, `feePayee`,
 `beneficiary`, `fee`, `sendCounter`, `payId`, `taxClass` and both blob addresses. The setters emit one event each with the
 old and new values and, for a pending change, its `eta`. **No reader needs an event:** the events repeat state and a
-reader that lost every log loses nothing (recovery is state-only). One field is not in state: the event's `fee`,
+reader that lost every log loses nothing (recovery is state-only). One field is in state only when the token's `proofStore` is 2 (`taxedFeeOf`, PTX-0034): the event's `fee`,
 the public fee of the landing, which only the rebuild of a past statement under `NONE` reads (PTX-0034), a rebuild
 that needs the transaction's calldata, so its receipt, anyway; no balance, credit, ciphertext or reference depends
 on it. Reads, all from state: the class views (PTX-0006),
@@ -1553,7 +1585,7 @@ leg 1, returns the tax account; a mutant that maps leg 2 to `other` without read
 §3.3 and §5, on kinds 12 and 13; `ConfidentialConfig` is the built one (PTX-0005); the feature checks of PTX-0014; six setters with six GovernanceRouter typed ops (a class, a class's retirement, `minAmt`, the default account, a seller's
 entry, the fee floors), each with its pinned typehash and the chain word, relayable at fee 0; bits 33 and 34 in
 `GovernanceBits` and the feature and role masks of kinds 12 and 13 (34 in the contract-only mask too; the `msig` clause of the grant check reads `MSIG_HOLDER_BITS`, and `REGULATED_ROLES`, the masks of every other kind, the masks of bit 21 and the wrap's leg check are unchanged, PTX-0008), so a creation config may carry features 33 and 34 on those kinds and is `FeatureInvalidForKind` elsewhere; the storage of PTX-0006 (`scaas.regulated`, appended) and the blob
-record of PTX-0034 (`PqzStorage`, appended); the storage layout pins and the size baseline move with reasons stated
+record of PTX-0034 and the fee-of-landing mapping with `proofStore` value 2 (`PqzStorage`, appended; PTX-0034); the storage layout pins and the size baseline move with reasons stated
 in the commit. Suites: every forge directory at the default set; the per-set run
 as a PQZ change. If a kind passes its size line the split is a linked library first; a body-module split beyond the
 standing rulings is the owner's.
@@ -1685,6 +1717,44 @@ substitute's holder reads it; and what it does refuse, it refuses after the ciph
     false term gives a refused payment whose ciphertexts are under the true keys.
   - A re-read after `TaxAccountMismatch`, a key rotation or an auditor replacement is this read again, under the
     same rule, and the payment is encrypted anew from it.
+- **The key cache: public keys of all three kinds; it replaces the fetch and the check of bytes that are fixed
+  for good, never the read of what can change** (ruled, R27). A wallet may keep, between builds, public keys and
+  the result of checking them. Secret keys are never part of this cache.
+
+  | Kind | Cached: immutable bytes and the result of their check | Read fresh in the build read, every build |
+  |---|---|---|
+  | Encryption keys: a PQZ key of `(ua, scope, version)` | the key bytes; a passed software check of its stored `R_REG` proof | the current version; the record at that version: its key hash, its `pqzPopHash`, `proven` |
+  | KEM keys: the opening KEM key of a scoped version; a payment KEM record of `(ua, family, version)` | the key bytes; the record's stored signature and, for a single-key UA, the passed check of it | the current scoped version and the record's opening KEM key hash; `paymentKemLatest`; the record's `kemPkHash` |
+  | Signing keys: a UA's verification key data | the key data of a UA whose id is `keccak256(keccak256(kind_tag) ‖ key_data)` | for an `msig`: its structure version, member list, enabled word and accepted bits, and each member's the same way |
+
+  - *Why the bytes are fixed.* The registry writes a key version's record once and never rewrites or deletes
+    it (a second write is `UAPqzKeySet` / `UAPqzKeyVersion`; a new key is a new version; a scoped record holds
+    its opening KEM key and its hash is in the signed digest); proof bytes once stored are final; a payment KEM
+    version is published once; and no key rotates inside a single-key UA (CTR-UA-0013). `proven` only goes from
+    false to true and has no revocation, but it is one word of the read and is never cached.
+  - *What makes a cached signing key safe.* For a UA whose key data gives its id, the wallet rehashes the
+    cached key data against the UA id at every use: no node is asked, and none can pass another key. An `msig`
+    id commits to none of its later structure, so nothing of an `msig`'s quorum is cached as current: its
+    version, member list and enabled word come from the read (for an envelope under the three-node rule
+    below), and only its members' own key data, each rehashed against that member's id, comes from the cache.
+  - *A cached success is scoped to what was verified.* The entry of a registration check is keyed by the
+    registration message the proof was verified over (it holds the UA, the key class, `chainUid`, the scope,
+    the version and the key hash: CTR-PQZ-0030's message of that record path), the proof-system id it was
+    verified under (`PQZL_ID`), the key hash and the stored proof's hash `pqzPopHash`. Two chains that hold the
+    same `(ua, scope 0, version, key)` have two messages, so a success on one says nothing on the other.
+  - *The current evidence is compared at every build.* The read names, for the version it gives as current,
+    the record's key hash and `pqzPopHash` (words, not the key or the proof). The entry is used only when the
+    message rebuilt from the read, the key hash and the proof hash all equal the entry's; then the cached key
+    bytes are encrypted to and the proof is not verified again. Any difference, a newer version, another key
+    hash, another proof hash (a record replaced by a reorg), another chain, is a miss: the key and the proof
+    are fetched and checked in full, and invalid evidence is `KEY_REGISTRATION_UNVERIFIED` as with no cache.
+  - *Write.* Only after the full check passed: the bytes hash to the read's hash and the evidence verified.
+    A failed or missing check is never cached (the proof may be stored later), and nothing a node served is
+    cached unchecked.
+  - *Scope.* An entry belongs to one chain (`chainUid`) and one registry address and is never used under
+    another, a later registry generation included.
+  - *Not cached, ever:* the tax-account assignment, the auditor's state, any "current" or "latest" pointer, an
+    `msig`'s structure, and the answer that a key has no evidence.
 
 - **The payment KEM key of an envelope** (`S = 0`). Its record's signature is in registry state (`paymentKemAt`
   returns the key, its hash and the stored signature). Before sealing, the builder checks that record with the
@@ -1751,7 +1821,22 @@ is sealed to version 3's key, the one published last; a builder handed the genui
 read that names 3 is `PAY_ENVELOPE_KEY_UNVERIFIED`; one discovered node that answers `paymentKemLatest = 5` with
 that genuine record is `TAX_READ_UNVERIFIED`, and three of which it is one seal to version 3; mutants: a builder
 that seals to whichever verified record it was served, and one that takes the highest version number, each seals
-to version 5 and turns its case red).
+to version 5 and turns its case red); **`tax_key_cache`**, on an `OFFCHAIN` token of the shared scope (a payment
+to parties not paid before runs four registration checks and writes four entries. **The control:** a second
+payment with nothing changed verifies 0 proofs and fetches 0 keys and proofs, by counters, and still makes the
+one-block read. Then, one change each, each from that warm cache: the payee publishes key version + 1: the
+cached entry is not used, the new key is fetched and checked, and the ciphertext is under the new key; the same
+UA, scope 0, version and key bytes on a second chain whose stored proof is invalid there:
+`KEY_REGISTRATION_UNVERIFIED`, the encryption called 0 times; the read names the cached version with another
+`pqzPopHash`, and with another key hash, the evidence behind it invalid: refused, 0 encryptions, and with valid
+evidence checked in full and built; an `msig` payee whose quorum was replaced by `updateMsig` after its envelope
+record was cached: the structure and the member list are read again and the envelope goes to the record the
+read names; a single-key payee's cached key data that does not hash to its UA id is dropped and fetched; a key
+whose check failed leaves no entry and builds once its proof is stored; an entry written under one registry is
+not used under another; the cache file holds no secret key. Mutants, each turning its case red: an entry keyed by
+`(ua, scope, version, key hash)` alone accepts the second chain and the changed proof hash; an entry used by UA
+alone encrypts to the replaced key; an `msig` structure taken from the cache seals to the former quorum; an
+entry written before the check).
 
 ### 6.5 L4 SDK (SPECIFIED)
 
@@ -2082,6 +2167,10 @@ Basis, each from a measured transaction of the built code plus the layout's adde
   No form's fit at `n2304-kmax4096` changes. `minAmt` as state (R25): one setter and one router op more (runtime
   size, item 4 below), three slots written by the setter and none by a payment, which reads one slot where it
   read a creation word; the creation config and its vectors do not move.
+- **The fee of the landing in state** (R28, `proofStore` 2 only): one more slot per payment, 97,920 state gas,
+  about 0.1 M; form `(1,0)` with the reference is then about 58.0 M (58.1 M at an auditor epoch other than 0),
+  under a 60 M block by about 1.9 M, and no form's fit changes. Nothing under 0 or 1. A key cache (R27) moves no
+  gas: it saves the wallet's fetch and check of a key it has checked.
 - **Moved by the eighth revision:** no stored byte, slot or calldata byte of a payment; no form's fit changes.
   The verifier service's body limit does not move: the largest taxed statement, form `(1,1,1)`, is 167,936 B,
   under the largest statement the service already serves at this set, op 7 at `M = 8` with the auditor,
@@ -2157,6 +2246,7 @@ Amended, each by a Change in its entry (the text is there, not repeated here):
 | [CTR-AS-0019](../../decisions/CTR-AS-0019.md) | the confidential tax holds a set of tax classes; the public tax keeps its one rate |
 | [CTR-GOV-0017](../../decisions/CTR-GOV-0017.md), CTR-AS-0025 | the tax account and the hidden-fee payee of a taxed confidential payment take the fee-leg seat; the payee is not read (R22) |
 | [ZAP-0054](2026-11-30-zether-anonymity-contract.md#ZAP-0054) | the payment envelope as a second use of the pool family's record, under its own label |
+| [CTR-PQZ-0035](../../decisions/CTR-PQZ-0035.md) | `proofStore` value 2 `NONE_FEE`: no proof log, and a taxed payment keeps the fee of its landing in state (R28) |
 | [CTR-PQZ-0081](../../decisions/CTR-PQZ-0081.md), [VS-0003](2026-11-30-pqz-verifier-service.md#VS-0003) | the verifier service admits `mtxConfidentialPayWithTax` (op 16): `PqzTaxAuth`, the tax ids, the taxed lengths and the five keys, on both transports |
 
 Withdrawn: this spec's Change of [CTR-GOV-0008](../../decisions/CTR-GOV-0008.md). Bit 21 `MODERATE` carries no
@@ -2181,8 +2271,7 @@ mapping and is exactly what it was (R21).
 
 ## 12. Owner questions
 
-O1 to O11 are ruled. O12 and O13, at the end, are proposals of the third review's fixes, applied; the owner
-may overrule either, and nothing else is open.
+O1 to O13 are ruled; no question is open.
 
 - **O1. Ruled** (owner 2026-12-22, R11): one token supports several tax rates; PTX-0006 and PTX-0015.
 - **O2. Ruled** (owner 2026-12-22, R16): bit 33 is `RELAY_FEE_MIN`
@@ -2210,14 +2299,10 @@ may overrule either, and nothing else is open.
 - **O11. Ruled** (owner 2026-12-22, R26): `ua-rs` supports both member routes. A checked member call is added
   beside `sign_member`, and the SDK and our apps use it; the opaque call stays as it is, and its blind signature,
   a taxed struct's included, is accepted ([CLI-SGN-0088](../../decisions/CLI-SGN-0088.md), PTX-0044, §7.5).
-- **O12. Proposed, applied** (PTX-0033 step 3). On an `OFFCHAIN` token the builder itself verifies the stored
-  `R_REG` proof of each key it encrypts to, in software, before it encrypts, and refuses
-  `KEY_REGISTRATION_UNVERIFIED` otherwise; a wallet build without the verifier accepts chain-`proven` keys only.
-  The alternative: leave the check to the verifier service and state that an attempted payment on such a token
-  can show `N − T` digit differences to a party with a related key. Cost of the proposal: at most four software
-  verifications for parties not paid before (not measured).
-- **O13. Proposed, applied** (PTX-0034). A rebuild under `NONE` takes the fee of the landing from the payment's
-  own event (`ConfidentialPaymentTaxed.fee`), read with the transaction it needs anyway. The alternative: keep
-  the fee in state, a second word in the blob record, about 0.1 M state gas per payment. The built debits'
-  rebuild under `NONE` (CTR-PQZ-0035: "the token's … fee") has the same gap after a `setVerifierFee` and is not
-  touched here.
+- **O12. Ruled** (owner 2026-12-22, R27): as applied, with a cache. The builder checks each key's registration
+  evidence itself before it encrypts (PTX-0033 step 3); a wallet may cache public keys of all three kinds and
+  the result of their check, scoped to what was verified, and reads what can change at every build (PTX-0043).
+- **O13. Ruled** (owner 2026-12-22, R28): the fee of the landing under `NONE` is stored in state as an option of
+  the token, `proofStore` value 2 under bit 24, off by default; otherwise it comes from the payment's event
+  (PTX-0034). The built debits' rebuild under `NONE` (CTR-PQZ-0035: "the token's … fee") has the same gap after
+  a `setVerifierFee` and is not touched here.
