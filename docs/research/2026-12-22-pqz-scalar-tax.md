@@ -1065,8 +1065,7 @@ proof growth it needs is circuit rows only and is unmeasured, like the rest.
   regular gas, which no block under that holds (the inclusion rule is regular plus state within the block limit).
 - **What that means.** On opening tokens the pool route offers modes (a) and (b) first: a public fee, which is the
   pool's fee today. A hidden fee there is one of: a separate third step for the fee leg (a second proof of step B's
-  size, about 14 M regular and 21 M state gas for the fee alone); or measured first and admitted only if it fits.
-  It is an owner question (26).
+  size, about 14 M regular and 21 M state gas for the fee alone); or measured first. Ruled in question 26.
 
 **To measure before a spec fixes this** (the sizes are in §6.8; the verify cost waits for a calibration): the Ligero
 proof size and the verify cost of `R_NOTE_OUT_TAX` with 2 legs and one group, 3 legs and one group, 3 legs and two
@@ -1132,8 +1131,8 @@ opening token carries its openings and an `mldsa65` verdict.
 - **Two groups do not fit.** The second `u = Aᵀr + e1` adds 57 rows, 41,040 B. A registry-key token would need
   17,615 B less calldata, about 25 rows, an opening token 29,103 B, about 41.
 - **Three legs in one group conflict with question 25**, which gives the fee leg its own group on registry-key tokens
-  too. The form that fits is not the ruled one, and the ruled one does not fit: a hidden fee in the pool (modes (c)
-  and (d)) needs a ruling on registry-key tokens as well.
+  too. Ruled for the pool since (owner 2026-12-22): the fee leg shares the payment group there on registry-key tokens
+  (question 25, second answer).
 
 **The other sets** [derived from the circuit's counts at each set; owner 2026-12-22: noted only, they may run on
 customer chains with their own limits]. Regular gas, then regular + state, each registry-key / opening:
@@ -1261,13 +1260,27 @@ ruling. The list for the spec follows the questions.
     and carries the risk of a credit with a bad opening. Allowing the check needs the owner's ruling (§4.5).
 25. **The fee leg on registry-key tokens: its own group or the payment legs' group?** Its own group is one leg
     layout for both key classes and costs one more `u`; sharing saves it within the hint budget (§5.6). *Answered (owner 2026-12-22): as proposed:
-    its own group.*
+    its own group.* That stands for `R_TX_TAX`, the payment from the balance.
+
+    *Second answer, for the pool route after the measurement of §6.8 (owner 2026-12-22): on registry-key tokens the
+    fee leg of `R_NOTE_OUT_TAX` shares the payment group*, on two conditions:
+    - The token refuses two parties of one group with the same account or the same public key (payee, tax account,
+      fee payee, auditor). Two legs under one key and one `r` at the same window reveal their digit difference to
+      anyone (CTR-PQZ-0004, findings F-4 and R0-1). A payee therefore cannot relay its own payment under a hidden fee.
+    - The cryptography review checks the hint margin: three audited legs are 96 hints on one `(r, e1)`, the most
+      `s_aud = 3` allows at `n2304-kmax4096`, with dual − offset β about 453 against the 450 margin, a heuristic.
+
+    What sharing adds: colluding payees pool their hints, and a leaked `r` opens the fee leg with the other two. The
+    amounts of that one payment are exposed, no key and no balance.
 
 26. **A hidden relayer fee in the pool on opening tokens.** It needs a second group in step B: about 13,616 B more,
     about 26 M more state gas, and a proof of unknown size with about 17,000 B of room [estimate] (§6.7). Options:
     modes (a) and (b) only there at first; the fee leg as a separate third step; or admit it after
     the measurement. *Answered (owner 2026-12-22): as proposed: modes (a) and (b) only, until measured.*
-    Measured since: it does not fit (§6.8).
+    Measured since: it does not fit today's limits (§6.8). *Ruled (owner 2026-12-22):* the fee leg keeps its own group,
+    since a holder of the group's seed reads every leg of it. The form is specified and stays available: no form is
+    removed for a chain's limit. The SDK and the node read the connected chain's limits at send time and refuse by
+    name; modes (a) and (b) serve until a chain's limits admit it.
 
 27. **Which tax modes are offered?** *Answered (owner 2026-12-22): several modes, as for the relayer fee, not one
     fixed mode.* Recorded as T1 exact percentage, T2 hidden within percentage bounds, T3 hidden above a fixed
