@@ -2328,7 +2328,7 @@ fee word relays it; `txFee = 1` to a beneficiary that is another UA: refused, to
 a mutant that counts `txFee` for any beneficiary relays the first; the envelope fee bound to another address:
 refused, bound to the lane, bound to 0 and bound to `[[chains]] fee_recipient`: relayed, and a mutant that counts every
 envelope fee relays the first; the control's fee fields under fee mode `NONE`: refused, and a mutant that
-counts by the field relays it; `shieldScale = 10^39`, a floor of 1, `rate = "1/10^38"`, a quote of 4: relayed
+counts by the field relays it; `shieldScale = 10^39`, a floor of 1, `rate = "1/100000000000000000000000000000000000000"`, a quote of 4: relayed
 (worth 10), and a mutant that cuts `paid` to 128 bits computes 3 and refuses it; a mutant that adds `txFee` without the scale computes 101, worth 50, and
 refuses the operator's case; a floor of 2 and no public fee, which the rule that names the UA relays, is refused
 under a converting rule that names none, and a mutant that counts the floor for an unnamed payee relays it; a
