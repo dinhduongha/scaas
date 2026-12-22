@@ -1,0 +1,15 @@
+# 10 mutants at commit 491added5 (name | outcome | test)
+tree-sibling-side-swapped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact membership_path_verifies_against_root
+tree-accepts-first-invalid-index | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact index_bounds
+assoc-ignores-completion-order | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact association_root_after_out_of_order_completions
+asp-allows-duplicate | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact asp_list_duplicate_position_refused
+assoc-step-ignored | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact association_root_per_assoc_step
+exclusion-path-form-any | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact exclusion_path_form_per_step
+tree-carry-ignored | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact run_split_in_two_equals_whole
+tree-asp-dense | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact asp_root_at_the_last_position
+tree-asp-path-dense | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact asp_path_at_the_last_position
+root-known-any | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact asp_list_not_rebuilding_root_refused
+assoc-excluded-completion-written | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact association_root_per_assoc_step
+follow-missing-sibling-taken | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact membership_path_verifies_against_root
+exclusion-path-root-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact exclusion_path_form_per_step
+13 mutants, 13 killed, 0 survived (0 killed elsewhere), 0 not loaded
