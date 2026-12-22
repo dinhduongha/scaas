@@ -973,7 +973,7 @@ fn registry_write_shapes() {
 }
 
 /// The round's merge review A3 (§12, CTR-UA-0065): a registry write goes where it belongs on the bound registry's line: a key
-/// write (`setKemKey`, `acceptMembership`, `updateMsig`) to the UA's holder, a PQZ write to its PQZ home (the holder where
+/// write (`setKemKey`, the payment KEM record and request, `acceptMembership`, `updateMsig`) to the UA's holder, a PQZ write to its PQZ home (the holder where
 /// it has none), `registerMsig` to the bound registry, a registration of a kind the bound registry carries verify-only
 /// refused (`RegistrationVerifyOnly`); a UA no generation holds yet the bound registry. F2 (review A-7): the line is read
 /// (generation 3 over 2 over 1); a holder or a home off it, a line that is not consecutive and a `holderOf` revert are errors,
@@ -1059,7 +1059,13 @@ async fn write_targets_follow_the_line() {
         .push((REGISTRY.into(), format!("{sel}{}", "07".repeat(32)), a));
     let g1: Address = G1.parse().unwrap();
     let g2: Address = G2.parse().unwrap();
-    for e in ["setKemKey", "acceptMembership", "updateMsig"] {
+    for e in [
+        "setKemKey",
+        "setPaymentKemKey",
+        "setPaymentRequest",
+        "acceptMembership",
+        "updateMsig",
+    ] {
         assert_eq!(t(e, None).await.unwrap(), g1, "{e}: the holder");
     }
     for e in ["storePqzPop", "setPqzKey"] {
