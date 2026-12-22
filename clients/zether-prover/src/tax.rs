@@ -5,9 +5,9 @@
 
 use ark_ff::Zero;
 
-use crate::curve::{decode_point, keccak256, point_len, ua_of, ZCurve, G};
+use crate::curve::{decode_point, keccak256, point_len, ua_of, Fr, ZCurve, G};
 use crate::elgamal::Ciphertext;
-use crate::zether::{be32_u64, cat, no_auditor_party, Header, Leg, HEADER_LEN};
+use crate::zether::{be32_u64, cat, no_auditor_party, Binding, Header, Leg, HEADER_LEN};
 use crate::ZError;
 
 /// 100 % in ppm.
@@ -292,9 +292,8 @@ pub struct Range {
 }
 
 /// A signed integer as a scalar: a negative one is `r −` its magnitude.
-#[cfg(feature = "test-hooks")]
-pub(crate) fn fr_of<C: ZCurve>(v: i128) -> crate::curve::Fr<C> {
-    let m = crate::curve::Fr::<C>::from(v.unsigned_abs());
+pub(crate) fn fr_of<C: ZCurve>(v: i128) -> Fr<C> {
+    let m = Fr::<C>::from(v.unsigned_abs());
     if v < 0 {
         -m
     } else {
@@ -311,6 +310,21 @@ impl Range {
 
     pub fn holds(&self, value: i128) -> bool {
         value >= 0 && (self.width == 128 || (value as u128) >> self.width == 0)
+    }
+
+    /// `Σ v[j]·x_j` in the scalar field (`x_b` for row 4), without the constant: a blinding, or with
+    /// [`Range::value_fr`]'s constant the value.
+    pub(crate) fn combine<C: ZCurve>(&self, x: &[Fr<C>], x_b: &Fr<C>) -> Fr<C> {
+        let sum: Fr<C> = self.v.iter().zip(x).map(|(c, x)| fr_of::<C>(*c) * x).sum();
+        if self.vb {
+            sum + x_b
+        } else {
+            sum
+        }
+    }
+
+    pub(crate) fn value_fr<C: ZCurve>(&self, x: &[Fr<C>], x_b: &Fr<C>) -> Fr<C> {
+        self.combine::<C>(x, x_b) + fr_of::<C>(self.g)
     }
 }
 
@@ -474,6 +488,9 @@ impl<C: ZCurve> TaxStatement<C> {
         }
         if h.amount != 0 || h.recipient != [0u8; 32] {
             return bad("transfer with amount/recipient");
+        }
+        if matches!(h.binding, Binding::Unwrap(_)) {
+            return bad("tax: a direct call with a binding word");
         }
         if h.memo_hash == [0u8; 32] {
             return bad("a memo hash exactly on commit-reveal");

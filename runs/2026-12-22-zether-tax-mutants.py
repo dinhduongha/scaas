@@ -5,7 +5,8 @@ module's namespace, in ORDER); record runs/2026-12-22-zether-tax-<id>-mutants.tx
 it). runs/mutants_lib.py on scripts/mutant_guard.py (baseline first, every file restored byte for byte, a target differing
 from HEAD refused). Each mutant names its killing test and that test's failure text.
 Usage: ZTAX_TASK=<id> python3 runs/2026-12-22-zether-tax-mutants.py check | run [name ...]
-Heavy commands run through scripts/capped. UNAUDITED tooling."""
+Heavy commands run through scripts/capped, one scope a command; inside a scope (`scripts/capped python3 ... run`, the whole
+batch in one slot) they run directly. UNAUDITED tooling."""
 
 import os
 import sys
@@ -16,11 +17,12 @@ from mutants_lib import main
 
 ZP = "clients/zether-prover"
 CK = "clients/clientkeys"
+CAPPED = "" if os.environ.get("CAPPED_SCOPE") else "../../scripts/capped "
 
 
 def zp(target, name, features="hazmat,test-hooks"):
     """One test of zether-prover, by its name in one target (`--lib` or `--test <file>`)."""
-    return f"cd {ZP} && ../../scripts/capped cargo test --locked -j 2 --features {features} {target} -- {name}"
+    return f"cd {ZP} && {CAPPED}cargo test --locked -j 2 --features {features} {target} -- {name}"
 
 
 def ck(file, name):
@@ -29,7 +31,7 @@ def ck(file, name):
 
 
 TASKS = {}
-ORDER = ["Z1", "Z2"]
+ORDER = ["Z1", "Z2", "Z3"]
 DEFS = Path(__file__).parent / "mutants" / "zether-tax"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"

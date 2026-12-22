@@ -33,6 +33,7 @@ pub mod pool;
 pub mod schnorr;
 pub mod state;
 pub mod tax;
+pub mod tax_proof;
 pub mod transcript;
 pub mod typed;
 pub mod vectors;
@@ -68,6 +69,9 @@ pub enum ZError {
     BadProof(&'static str),
     #[error("bad statement: {0}")]
     BadStatement(&'static str),
+    /// A builder's named refusal (PTX-0012), the message the name alone: `TAX_BELOW_FLOOR`, `EQUAL_KEYS`, …
+    #[error("{0}")]
+    Tax(&'static str),
     #[error("verification failed: {0}")]
     Verify(&'static str),
     #[error("{what}, M = {m}: about {gas} gas (zether.md §19, measured; under Amsterdam the transfer's regular gas, state gas on top) is over the EIP-7825 per-transaction cap {cap} less the prover's {margin} margin; send at most {max_m} recipients in this form, or at M = {m} a cheaper form: {alternatives} (`bundle` needs a BUNDLE token, leaving the auditor out an OPTIONAL one)")]

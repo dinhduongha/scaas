@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Fable F-3 / cx D-12 (ZP-CZT-4, zether spec §8 invariant 7): no heap block that held a secret is freed unwiped. A spy
 //! allocator scans every block freed while it is armed (a `Vec` that grows frees its old block through `dealloc`) for the
-//! secret's 32 bytes: the key scalar `x` of a Schnorr signature, an auditor PoP, a burn and a transfer proof (the witness
+//! secret's 32 bytes: the key scalar `x` of a Schnorr signature, an auditor PoP, a burn, a transfer and a taxed payment's proof (the witness
 //! bytes, the salt's input), and the EIP-2333 seed of a key derivation. One test, so no other test frees blocks meanwhile.
 //! UNAUDITED.
 use std::alloc::{GlobalAlloc, Layout, System};
@@ -14,6 +14,8 @@ use zether_prover::bulletproofs::Gens;
 use zether_prover::curve::{encode_scalar, Bls12381, Fr, G};
 use zether_prover::elgamal::Ciphertext;
 use zether_prover::keys::ZetherKey;
+use zether_prover::tax::Block;
+use zether_prover::tax_proof::{prove_tax, TaxPayment};
 use zether_prover::zether::{prove_burn, prove_transfer, Binding, Header};
 
 type C = Bls12381;
@@ -131,6 +133,29 @@ fn no_secret_is_freed_unwiped() {
                 )
                 .unwrap(),
             );
+        }),
+    ));
+    let tax = ZetherKey::<C>::conf(&seed, 60, 2).unwrap();
+    let payment = TaxPayment {
+        header: header(),
+        block: Block {
+            payee: to.ua(),
+            tax_account: tax.ua(),
+            ..Block::default()
+        },
+        tax_class: 1,
+        payee: (to.y, 5),
+        tax: (tax.y, 0),
+        relay_fee: None,
+        token_auditor: G::<C>::zero(),
+        auditor: false,
+        acc,
+        balance: bal,
+    };
+    hits.push((
+        "prove_tax",
+        freed_holding(x, || {
+            assert!(prove_tax(&gens, &k, &payment, &mut rng).is_ok());
         }),
     ));
     #[cfg(feature = "hazmat")]
