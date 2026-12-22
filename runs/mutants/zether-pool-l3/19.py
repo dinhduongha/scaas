@@ -97,7 +97,7 @@ TASKS["19"] += [
     ("disp-kem-hash-unchecked", [(_K, *_off("shown.kem_pk_hash != *kem_pk_hash"))], _KV, "kem version: kemPkHash"),
     (
         "disp-kemversion-unchecked",
-        [(_K, "        kem_shown(shown, key.family, key.version, &key.kem_pk_hash())?;\n", "")],
+        [(_K, "    kem_shown(shown, key.family, key.version, &key.kem_pk_hash())?;\n    key.record_digest()", "    let _ = shown;\n    key.record_digest()")],
         _KV,
         "kem version: family",
     ),

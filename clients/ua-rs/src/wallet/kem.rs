@@ -474,13 +474,7 @@ impl UaKey {
         key: &PaymentKemKey,
         shown: &KemVersionShown,
     ) -> Result<Vec<u8>> {
-        if self.ua != Some(key.ua) {
-            return Err(Error::Argument);
-        }
-        if self.own_payment_kem(key.family, key.version)?.kem_pk_hash() != key.kem_pk_hash() {
-            return Err(Error::Argument);
-        }
-        kem_shown(shown, key.family, key.version, &key.kem_pk_hash())?;
+        own_record_digest(&self.secret, self.ua.ok_or(Error::Argument)?, key, shown)?;
         self.kem_record_sig(key)
     }
 
@@ -490,6 +484,51 @@ impl UaKey {
             &key.record_digest()?,
         )
     }
+}
+
+/// `ua`'s payment KEM key from the store behind `secret` (`KeyRevoked` once the wallet was locked).
+fn payment_kem_of(
+    secret: &Handle,
+    ua: [u8; 32],
+    family: u8,
+    version: u64,
+) -> Result<PaymentKemKey> {
+    family_ok(family)?;
+    let id = KeyId::PaymentKem(ua, family, version);
+    let (secret, kem_pk) = secret.derive(id, |seed| {
+        let s = payment_kem_seed(&payment_kem_root(seed, family, &ua)?, version)?;
+        let kem_pk = kem_pk_of(&s)?;
+        Ok((s, kem_pk))
+    })?;
+    secret.self_test(id, self_test)?;
+    let recipient = RecipientId::KemPkHash(crate::keccak256(&kem_pk));
+    Ok(PaymentKemKey {
+        ua,
+        family,
+        version,
+        kem: KemKeyPair {
+            kem_pk,
+            recipient,
+            secret,
+        },
+    })
+}
+
+/// The digest of `ua`'s own record `key` to sign, once `shown` equals the record (ZAP-0075): `Argument` for a key of another
+/// UA, one that is not this store's own key of `(ua, family, version)`, or a shown term that differs. The check of every
+/// single key's record signature.
+pub(crate) fn own_record_digest(
+    secret: &Handle,
+    ua: [u8; 32],
+    key: &PaymentKemKey,
+    shown: &KemVersionShown,
+) -> Result<[u8; 32]> {
+    // the store's key of this very UA: a key of another UA, or of another seed, has another hash
+    if payment_kem_of(secret, ua, key.family, key.version)?.kem_pk_hash() != key.kem_pk_hash() {
+        return Err(Error::Argument);
+    }
+    kem_shown(shown, key.family, key.version, &key.kem_pk_hash())?;
+    key.record_digest()
 }
 
 /// What [`UaKey::registration_build`] puts into a registration (ZAP-0076's registration paragraph).
@@ -541,25 +580,12 @@ impl UaKey {
     /// This UA's payment KEM key from this handle's own store (`KeyRevoked` once the wallet was locked).
     fn own_payment_kem(&self, family: u8, version: u64) -> Result<PaymentKemKey> {
         family_ok(family)?;
-        let ua = self.ua.ok_or(Error::Argument)?;
-        let id = KeyId::PaymentKem(ua, family, version);
-        let (secret, kem_pk) = self.secret.derive(id, |seed| {
-            let s = payment_kem_seed(&payment_kem_root(seed, family, &ua)?, version)?;
-            let kem_pk = kem_pk_of(&s)?;
-            Ok((s, kem_pk))
-        })?;
-        secret.self_test(id, self_test)?;
-        let recipient = RecipientId::KemPkHash(crate::keccak256(&kem_pk));
-        Ok(PaymentKemKey {
-            ua,
+        payment_kem_of(
+            &self.secret,
+            self.ua.ok_or(Error::Argument)?,
             family,
             version,
-            kem: KemKeyPair {
-                kem_pk,
-                recipient,
-                secret,
-            },
-        })
+        )
     }
 
     /// The PQZ key of this handle's account and index and its hedged `R_REG` proof over `kem_pk`'s registration.

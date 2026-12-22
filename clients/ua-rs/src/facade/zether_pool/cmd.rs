@@ -1439,11 +1439,15 @@ pub fn pool_call(cmd: &str, json: &[u8], h: &PoolHandles<'_>) -> Result<String> 
             )?)})
         }
         "poolSignPaymentKemRecord" => {
-            let (key, kem) = (
-                h.ua.ok_or(Error::Argument)?,
-                h.payment_kem.ok_or(Error::Argument)?,
-            );
-            json!({"signature": hx(&key.sign_payment_kem_record(kem, &kem_shown(f.v("shown")?)?)?)})
+            let kem = h.payment_kem.ok_or(Error::Argument)?;
+            let shown = kem_shown(f.v("shown")?)?;
+            // the UA's own key: a UA key, or the Zether key of a Zether UA; one of them
+            let sig = match (h.ua, h.zether) {
+                (Some(k), None) => k.sign_payment_kem_record(kem, &shown)?,
+                (None, Some(k)) => k.sign_payment_kem_record(kem, &shown)?,
+                _ => return Err(Error::Argument),
+            };
+            json!({"signature": hx(&sig)})
         }
         "zetherPoolLinkRead" => {
             let key = h.zether.ok_or(Error::Argument)?;

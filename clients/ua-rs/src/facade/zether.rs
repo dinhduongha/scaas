@@ -457,6 +457,26 @@ impl ZetherKey {
         self.ua
     }
 
+    /// The Schnorr signature of this Zether UA's payment KEM record `key` under `PURPOSE_PAYMENT_KEM` (ZAP-0054; ZAP-0074's
+    /// payment-KEM row, "a Zether UA's Schnorr included"), once `shown` equals the record (ZAP-0075): `Argument`, nothing
+    /// signed, for a shown term that differs, a key of another UA or not this wallet's own key of `(ua, family, version)`,
+    /// as [`crate::wallet::UaKey::sign_payment_kem_record`]. The `uaSig` command, which shows a digest alone, refuses the
+    /// purpose.
+    pub fn sign_payment_kem_record(
+        &self,
+        key: &crate::wallet::PaymentKemKey,
+        shown: &crate::wallet::KemVersionShown,
+    ) -> Result<Vec<u8>> {
+        let d = crate::wallet::kem::own_record_digest(&self.secret, self.ua, key, shown)?;
+        let m = zether_prover::schnorr::ua_message::<Bls12381>(
+            &crate::ua_portable::purpose_payment_kem(),
+            &d,
+        );
+        self.with_key(|k| {
+            zether_prover::schnorr::sign(k, &m, &mut OsRng).map_err(|_| Error::Argument)
+        })
+    }
+
     /// `f` over `x` under the store's read guard: `KeyRevoked` once the wallet was locked or freed.
     fn with_x<T>(&self, f: impl FnOnce(&[u8]) -> Result<T>) -> Result<T> {
         #[cfg(feature = "vectors")]
