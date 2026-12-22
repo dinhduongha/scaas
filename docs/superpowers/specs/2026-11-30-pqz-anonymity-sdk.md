@@ -1258,10 +1258,11 @@ whole (the dedication list, a role-2 attestation, the `check` confirmation) is s
 [ZAP-0078](2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s is the Zether pool's, one rule). "Each note with its
 line" of **Kept** is a line record in PQP-0112's record form: the public outputs `poolRecover` returned, the live
 note's position and nullifier among them, beside the sealed entry of its live opening. A scan from a checkpoint
-matches each live line's kept nullifier against the spend records of the new pages, locally; hands `poolRecover`,
+matches each line's kept nullifier against the spend records from its lower end to the read's spend count (the
+new pages for a live line, from its kept ordinal for a waiting one), locally; hands `poolRecover`,
 for each match, that line's entry, the record, the leaf count and the words at the entry's position and the
-record's change position, named by index; commits what it returns with the checkpoint; and matches again until no
-record matches. It hands no input of a line's root and no line that matched nothing. The words come from whole
+record's change position, named by index; commits what it returns with the checkpoint; and matches, from its floor, each
+nullifier a line gained in the scan, until the loop ends as below. It hands no input of a line's root and no line that matched nothing. The words come from whole
 pages only, the scan's final read or the pages kept under a canonical checkpoint. **A discarded checkpoint always
 rereads from position 0** (owner 2026-12-22; owner: yes; ZAP-0078's rule and its list of what the ruling removed:
 the cut to a surviving checkpoint, the restart of a line at its root, "resumes from its last canonical one"): the
@@ -1305,7 +1306,13 @@ record dropped, its note not shown, handed to no call that follows a line; **onl
 the mark**: it has `ua-rs` recheck every imported and outgoing entry, marked or not, against its own pages before
 any call takes one, a matched entry losing its mark and becoming a root of floor 0, while a scan from a
 checkpoint leaves the mark, the word at the position being a kept one that cannot change under a canonical
-checkpoint; a head entry returned unmatched in a scan from a canonical checkpoint is a digest mismatch); and what a
+checkpoint; a head entry returned unmatched in a scan from a canonical checkpoint is a digest mismatch, with ZAP-0078's
+stated limits and distinctions, the same here (reviews T1, T2, T4, T5): a head at or above the checkpoint's leaf
+count is checked against a word of the scan's own read, so a node that lies in page content can make this wallet
+alone reread, which shows that node one bit; a non-head entry contradicted by a kept word is deleted or marked
+with no reread, being an input and not the scan's own result; in the default mode one node's block hash discards
+the checkpoint, at the cost of a reread from 0 and no loss, and the majority option removes that; an imported
+opening whose leaf landed again at another position stays marked, a new import being the way back); and what a
 continued line is named by (PQP-0112's Change (2)).
 Tests: ZAP-0078's, in this pool's terms, the earlier-pair case with its control, the waiting case, the four
 gains below the checkpoint with their controls and the mismatch over an imported opening among them, and those

@@ -769,14 +769,26 @@ read that would tell the node that this reader imported an opening already spent
 **A discarded checkpoint always rereads from position 0** (owner 2026-12-22; owner: yes), in both delivery modes:
 the line records, the head entries, the checkpoint with its coverage and the kept pages are dropped, as at a digest
 mismatch below, and every list is read again from position 0 at one final block, by every reader alike, whatever
-it holds. No earlier checkpoint is resumed from. **Removed by this ruling**, with their tests and mutants: the cut
+it holds. No earlier checkpoint is resumed from. A stated limit (review T4): in the default mode one node's word
+on the block hash discards the checkpoint, so a node that lies and then an honest one cost two rereads from 0;
+the cost is the reread alone, nothing is lost and no entry the chain cannot rebuild is deleted, and under the
+majority option one node's hash discards nothing. **Removed by this ruling**, with their tests and mutants: the cut
 (a line cut back to its spends below a surviving checkpoint's count, its kept nullifier the cut entry's, a waiting
 line's ordinal lowered to the surviving count, a line whose root lay past the surviving leaf count dropped whole);
 the restart of one line at its root within a scan (after a cut, or on a stale head) with the floor 0 it had and
 the `LINEAGE` rule for a restart's root inputs; the `CREATOR`-only reread of the fix before this one; and
 ZAP-0056's "resumes from its last canonical one". A head entry that `ua-rs` returns stale in a scan from a
-canonical checkpoint has a kept word that is not its leaf, which only a store fault gives: it is a digest
-mismatch, and the scan rereads from 0. **Not yet visible is not stale** (fix of 2026-12-22, re-review S2).
+canonical checkpoint is a digest mismatch, and the scan rereads from 0. For a head below the checkpoint's leaf
+count the contradicting word is a kept one, which only a store fault gives. A head at or above it (the change of
+an own spend that landed, spent again before the scan) is checked against a word of the scan's own read, so a
+node that lies in page content can make this wallet alone reread from 0: a stated limit (review T1), which shows
+that node one bit, that this reader holds a line it served a false word for, in the default mode only. **A
+non-head entry contradicted by a kept word** (review T2) takes the path "proven stale" gives below, with no
+reread: a reopenable entry is deleted, an imported or outgoing one marked unused. It differs from a head because
+a head is the scan's own result: a wrong one means what the scan derived cannot be trusted, so all of it is
+derived again. A root entry is an input handed to the scan, and the kept word stands against it (the leaf pages,
+the kept ones included, rebuild the read's root, ZAP-0056), so the input alone goes, with its line, and no other
+line depends on it. **Not yet visible is not stale** (fix of 2026-12-22, re-review S2).
 Three results of a read are kept apart. *Behind*: a read whose final block number is
 below the checkpoint's. It is no discarded checkpoint: nothing is dropped, deleted or shown from it, and the scan ends
 as on a failed read of that node (ARCH-POS-0015's failover). A checkpoint is discarded only when a final block of
@@ -800,7 +812,10 @@ checkpoint is canonical; the leaf can return only on another history (a reorgani
 lying node's), and another history discards the checkpoint and so rereads from 0. That reread has `ua-rs` recheck
 every imported and outgoing entry, marked or not, against its own pages (ZAP-0074: an entry is used only against
 the canonical leaf) before any run is handed one: matched, the mark is deleted and the entry is a root of floor
-0; proven stale again, it stays marked; at or above the leaf count, it is not yet visible and its mark stands. A
+0; proven stale again, it stays marked; at or above the leaf count, it is not yet visible and its mark stands. An
+imported opening whose leaf landed again at another position after a reorganisation stays marked too (review T5):
+the entry holds its position inside the seal, and a new import of the opening at the new position is the way
+back. A
 lost mark costs nothing: the entry is rechecked and marked again by the read that takes it up. So nothing the
 chain cannot rebuild is ever deleted, and nothing at all for a leaf a read does not yet hold. **A record behind its
 checkpoint** (fix of 2026-12-22, review P2-1). An earlier genuine entry and line record of a line, put back under a
