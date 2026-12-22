@@ -2293,6 +2293,19 @@ Answered by controller calls (grounded in existing rules; the owner may override
 S3 (was open point 5; controller call 6), the node's door (was 12; call 7), the call names (was 13; call 8), the
 beneficiary's line (was 15; call 9).
 
+## Readings for the round-end review
+
+Two places where the built `poolRecover` (`clients/ua-rs/src/wallet/pool/recover.rs`) reads its rule in its own way.
+Kept by the coordinator until the round-end review rules on each.
+
+1. **A change at or below the spent note's position** ([ZAP-0074](../specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0074)'s
+   Change of 2026-12-22 (3)). The rule: `Argument`, "decided before any key is used". Built: `Argument`, but decided in
+   the walk (`walk`), after the nullifier is computed: which note a record spends is known only by its nullifier, which
+   needs the key. The other half, a change at or above the leaf count, needs no note and is decided first (`words_ok`).
+2. **`LineRoot::Continued`** (the same Change, (2) and (3); [ZAP-0053](../specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0053)'s
+   outcomes). The rule names no outcome for a line continued from an entry whose owner is none of the seed's addresses in
+   the versions given. Built: a new outcome `Continued` beside the line; the caller keeps the outcome of its own record.
+
 ## Open points for the owner
 
 1. **The default set of `validUntilBlock` offsets** (ZAP-0052's Change of 2026-12-09; ruling 9). The owner gives it
