@@ -653,7 +653,7 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [CTR-AS-0014](decisions/CTR-AS-0014.md) | Asset templates are off-chain presets | current | yes |
 | [CTR-AS-0015](decisions/CTR-AS-0015.md) | Action contracts have no owner or upgrade | current | no |
 | [CTR-AS-0016](decisions/CTR-AS-0016.md) | ELIGIBLE_CONTRACT only on pass-through contracts | current | no |
-| [CTR-AS-0032](decisions/CTR-AS-0032.md) | Confidential tax configuration on the regulated confidential kinds: terms under bit 23, a tax account per seller under bit 34, `minAmt` at creation | current | yes |
+| [CTR-AS-0032](decisions/CTR-AS-0032.md) | Confidential tax configuration on the regulated confidential kinds: terms under bit 23, a tax account per seller under bit 34, `minAmt` under bit 23 | current | yes |
 
 ## 23. Contracts — Zether (classical)
 
@@ -1370,6 +1370,7 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [CLI-SGN-0053](decisions/CLI-SGN-0053.md) | A Polkadot account is the bare mnemonic under `substrate-bip39`, as polkadot.js; junctions optional per account | current | yes |
 | [CLI-SGN-0054](decisions/CLI-SGN-0054.md) | The caller's half of the guard on raw native signing | current | yes |
 | [CLI-SGN-0055](decisions/CLI-SGN-0055.md) | The registry-class PQZ leaf is sealed alone (`sealPqKey`, key worker) and opened alone (`openPqKey`); one refusal class | current | yes |
+| [CLI-SGN-0088](decisions/CLI-SGN-0088.md) | `ua-rs` has two member routes: a checked member call beside the opaque one; the SDK and our apps use the checked call | current | yes |
 
 ## 38. Clients — SCaaS app
 
