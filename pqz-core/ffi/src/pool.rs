@@ -36,8 +36,15 @@ pub fn rows() -> Vec<PoolRow> {
         .collect()
 }
 
+/// the witness of [`prove`] and the types inside it (pqz-pool L3 Task 12b: `ua-rs` builds one from named fields), with
+/// [`d8`], a digest's eight words as the field words those fields hold. Each type wipes itself when dropped and its `Debug`
+/// prints its name alone (`rel.rs`'s `secret!`). A field read out of one is a plain `Copy` word: neither holds for it.
+/// `d8` checks nothing: a word `>= q` is [`prove`]'s `Pqzh("witness")`.
 #[cfg(feature = "pqzh")]
-pub use pqzh_ligero::pool::rel::Wit;
+pub use pqzh_ligero::pool::rel::{
+    d8, ChangeWit, Keys, LinkWit, NoteInWit, NoteOutWit, OutWit, Owner, RagequitWit, Wit,
+    WithdrawWit,
+};
 
 /// the pool circuit cache's provider of this build: `preload`, `on-demand`, `file` or `off` (pqz-ffi's feature
 /// `pool-circuit-cache-*`)

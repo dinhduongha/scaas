@@ -103,7 +103,8 @@ fn half_given_readers_refused() {
     );
 }
 
-#[cfg(feature = "vectors")]
+// a build without a pool makes no payout and no proof: `caller_salt_refused_outside_vectors` holds its refusal
+#[cfg(all(feature = "vectors", not(feature = "pqz-set-n2816-kmax65536")))]
 mod v {
     use super::*;
     use pqz_ffi::opening::{
@@ -111,10 +112,11 @@ mod v {
         Credit, Party, Role,
     };
     use pqz_ffi::pool::hash::PoolMatrix;
+    use pqz_ffi::pool::{self, d8, Keys, LinkWit, Owner, RagequitWit, Wit};
     use pqz_ffi::selftest::digits;
     use pqz_ffi::ProveError;
     use scaas_ua::facade::pqz_pool::{
-        vectors_pqz_pool_proved, vectors_pqz_pool_rng, Elem, Line, Out,
+        vectors_pqz_pool_prove, vectors_pqz_pool_proved, vectors_pqz_pool_rng, Elem, Line, Out,
         PqzPoolPayoutBuilt as Built, PqzPoolPayoutOp as Op, PqzPoolRng as Rng, PqzPoolSpend,
         PqzPoolToken, Spent,
     };
@@ -560,8 +562,8 @@ mod v {
         }
     }
 
-    /// The prover behind the facade's draw, on the mapping every target uses: a source that fails or leaves zeros gives
-    /// `Rng`, no proof, the prover not called; L0's own randomness refusals are the same error, any other is `Argument`.
+    /// With a stand-in prover, for what the real one cannot show ([`real_prove_refused_when_randomness_fails_or_is_zero`]
+    /// has the proof): on a source that fails or leaves zeros the prover is not called; L0's own randomness refusals are the same error, any other is `Argument`.
     #[test]
     fn prove_refused_when_randomness_fails_or_is_zero() {
         let run = |mode| {
@@ -589,5 +591,209 @@ mod v {
             let r = vectors_pqz_pool_proved(|_| Err(ProveError::Pqzh(e)));
             assert_eq!(code(r), want, "L0's {e}");
         }
+    }
+
+    /// The secret words of L0's `RAGEQUIT-PUB` row, from `notes.json` (synthetic: no mnemonic derives them).
+    struct Words {
+        ask: Elem,
+        nk: Elem,
+        d_k: Elem,
+        rho: Elem,
+        v: u64,
+    }
+    /// L0's statement of `stmts.json` for a relation, its flags and matrix.
+    fn stmt(relation: &str, flags: &str, m: &str) -> Vec<u8> {
+        let rows = load(&format!("pqz-pool/{}/stmts.json", pqz_ffi::stmt::SET));
+        let r = rows["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["relation"] == relation && r["flags"] == flags && r["matrix"] == m);
+        bytes(&r.unwrap()["stmt"])
+    }
+    /// The witness of `RAGEQUIT-PUB` `A0C0L0U0` over `mds`, `edit` applied to its words first.
+    fn ragequit(edit: impl FnOnce(&mut Words)) -> Wit {
+        use pqz_ffi::stmt::pool::{decode_pool, Body, Payout};
+        let n = load(&format!("pqz-pool/{}/notes.json", pqz_ffi::stmt::SET));
+        let words = |v: &Value| -> Elem {
+            let w: Vec<u64> = v.as_array().unwrap().iter().map(num).collect();
+            w.try_into().unwrap()
+        };
+        let Body::Ragequit(s) = decode_pool(12, &stmt("RAGEQUIT-PUB", "A0C0L0U0", "mds"))
+            .unwrap()
+            .body
+        else {
+            panic!("a ragequit");
+        };
+        let Payout::Public(v) = s.payout else {
+            panic!("a public payout");
+        };
+        let k = &n["keys"][0];
+        let mut w = Words {
+            ask: words(&k["ask"]),
+            nk: words(&k["nk"]),
+            d_k: words(&k["d_k"][0]),
+            rho: words(&n["notes"][0]["rho"]),
+            v,
+        };
+        edit(&mut w);
+        Wit::Ragequit(RagequitWit {
+            v: w.v,
+            beta: 0,
+            rho: d8(&w.rho),
+            owner: Owner::Keys(Keys {
+                ask: d8(&w.ask),
+                nk: d8(&w.nk),
+                d_k: d8(&w.d_k),
+            }),
+            out: None,
+        })
+    }
+
+    /// `prove()` with L0's prover on a public ragequit (op 12, the smallest statement): a proof `pqz-ffi` verifies, two
+    /// calls two proofs; with the source failing, and with it leaving zeros, the same call gives `Rng` and no proof.
+    #[test]
+    fn real_prove_refused_when_randomness_fails_or_is_zero() {
+        pool::init().unwrap();
+        let (st, w) = (stmt("RAGEQUIT-PUB", "A0C0L0U0", "mds"), ragequit(|_| ()));
+        let run = || vectors_pqz_pool_prove(12, &st, &w);
+        let a = run().unwrap();
+        assert_eq!(pool::verify(12, &st, &a), Ok(true), "control: it verifies");
+        let mut bad = a.clone();
+        *bad.last_mut().unwrap() ^= 1;
+        assert_eq!(pool::verify(12, &st, &bad), Ok(false), "a changed proof");
+        let b = run().unwrap();
+        assert_ne!(a, b, "fresh randomness per proof");
+        assert_eq!(pool::verify(12, &st, &b), Ok(true), "the second verifies");
+        for mode in [Rng::Fails, Rng::LeavesZero] {
+            vectors_pqz_pool_rng(mode);
+            let r = run();
+            vectors_pqz_pool_rng(Rng::Os);
+            assert_eq!(code(r), "Rng", "{mode:?}: a proof all the same");
+        }
+    }
+
+    /// A wrong witness gives `Argument` and no bytes: another secret, a word at `q` and above, the amount off by one and by
+    /// `q` (no word check: a `u64`, bound by limbs), another shape, another relation; and the right witness on another
+    /// statement, and on bytes that are no statement.
+    #[test]
+    fn real_prove_refuses_a_wrong_witness() {
+        let q = pqz_ffi::pool::hash::constants(token().set, PoolMatrix::Mds).q;
+        let st = stmt("RAGEQUIT-PUB", "A0C0L0U0", "mds");
+        let run = |w: Wit| code(vectors_pqz_pool_prove(12, &st, &w));
+        assert_eq!(run(ragequit(|_| ())), "accept", "control");
+        type Edit<'a> = (&'a str, Box<dyn Fn(&mut Words)>);
+        let edits: [Edit; 8] = [
+            ("another ask", Box::new(|w| w.ask[0] ^= 1)),
+            ("another nk", Box::new(|w| w.nk[0] ^= 1)),
+            ("another rho", Box::new(|w| w.rho[0] ^= 1)),
+            ("rho + q", Box::new(move |w| w.rho[0] += q)),
+            ("a word of q", Box::new(move |w| w.d_k[7] = q)),
+            ("the largest word", Box::new(|w| w.nk[3] = u64::MAX)),
+            ("v + 1", Box::new(|w| w.v += 1)),
+            ("v + q", Box::new(move |w| w.v += q)),
+        ];
+        for (what, edit) in edits {
+            assert_eq!(run(ragequit(edit)), "Argument", "{what}");
+        }
+        let addr = Wit::Ragequit(RagequitWit {
+            v: 1,
+            beta: 0,
+            rho: d8(&[1; 8]),
+            owner: Owner::Addr(d8(&[1; 8])),
+            out: None,
+        });
+        assert_eq!(run(addr), "Argument", "an address owner under C0");
+        assert_eq!(run(Wit::Link(LinkWit::zero())), "Argument", "op 14's");
+        // the right witness on another statement: another mode's row, and this one with another public amount, label or leaf
+        // (the `p2` row has the same secrets behind it, so there this witness is a right one)
+        use pqz_ffi::stmt::pool::{decode_pool, Body, Payout, Ragequit};
+        type Change = fn(&mut Ragequit);
+        let changed = |edit: Change| {
+            let mut s = decode_pool(12, &st).unwrap();
+            let Body::Ragequit(b) = &mut s.body else {
+                panic!("a ragequit");
+            };
+            edit(b);
+            s.encode().unwrap()
+        };
+        let amount: Change = |b| {
+            if let Payout::Public(v) = &mut b.payout {
+                *v += 1;
+            }
+        };
+        for (what, other) in [
+            ("C1's row", stmt("RAGEQUIT-PUB", "A0C1L0U0", "mds")),
+            ("amount", changed(amount)),
+            ("label", changed(|b| b.label[0] ^= 1)),
+            ("leaf", changed(|b| b.cm[0] ^= 1)),
+            ("nullifier", changed(|b| b.nf[0] ^= 1)),
+        ] {
+            let r = vectors_pqz_pool_prove(12, &other, &ragequit(|_| ()));
+            assert_eq!(code(r), "Argument", "another statement: {what}");
+        }
+        for bad in [&st[..st.len() - 1], &[]] {
+            let r = vectors_pqz_pool_prove(12, bad, &ragequit(|_| ()));
+            assert_eq!(code(r), "Argument", "a malformed statement");
+        }
+    }
+
+    /// Step B (op 11): an amount that is not the one `cw` commits to gives no proof, also when the ciphertext encrypts that
+    /// other amount, so that `cw` alone refuses it.
+    #[test]
+    fn real_prove_refuses_a_step_b_amount_off_its_cw() {
+        use pqz_ffi::pool::{NoteOutWit, OutWit};
+        use pqz_ffi::pqzl::N;
+        use pqz_ffi::stmt::pool::{decode_pool, Body};
+        let n = load(&format!("pqz-pool/{}/notes.json", pqz_ffi::stmt::SET));
+        let rho_w: Vec<u64> = n["cwLink"][0]["rhoW"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(num)
+            .collect();
+        let rho_w: Elem = rho_w.try_into().unwrap();
+        // the row's amount is the ragequit row's; its short vectors are L0's fixture's
+        let Wit::Ragequit(rq) = &ragequit(|_| ()) else {
+            panic!("a ragequit");
+        };
+        let small = |step: usize, x: i64| -> Vec<i64> {
+            (0..N)
+                .map(|i| match (i % step, i % (2 * step)) {
+                    (0, 0) => x,
+                    (0, _) => -x,
+                    _ => 0,
+                })
+                .collect()
+        };
+        let mut e2_r = vec![0i64; 16];
+        e2_r[2] = 9;
+        let wit = |amount: u64| {
+            Wit::NoteOut(NoteOutWit {
+                rho_w: d8(&rho_w),
+                out: OutWit {
+                    digits: digits(amount).map(u64::from),
+                    r: small(4, 1),
+                    e1: small(3, 2),
+                    e2_r: e2_r.clone(),
+                    e2_a: None,
+                },
+            })
+        };
+        let st = stmt("NOTE-OUT", "A0C0L0U0", "mds");
+        // the lowest digit one up, in the plaintext and in the recipient's ciphertext
+        let mut moved = decode_pool(11, &st).unwrap();
+        let Body::NoteOut(b) = &mut moved.body else {
+            panic!("a step B");
+        };
+        b.v_r[0] = (b.v_r[0] + pqz_ffi::stmt::DELTA as u64) % pqz_ffi::stmt::Q;
+        let moved = moved.encode().unwrap();
+        let run = |st: &[u8], w| vectors_pqz_pool_prove(11, st, &wit(w));
+        pool::init().unwrap();
+        let pf = run(&st, rq.v).expect("control: the committed amount");
+        assert_eq!(pool::verify(11, &st, &pf), Ok(true), "control");
+        assert_eq!(code(run(&st, rq.v + 1)), "Argument", "the witness alone");
+        assert_eq!(code(run(&moved, rq.v + 1)), "Argument", "only cw refuses");
+        assert_eq!(code(run(&moved, rq.v)), "Argument", "the ciphertext alone");
     }
 }

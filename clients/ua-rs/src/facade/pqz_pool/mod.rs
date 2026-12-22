@@ -45,6 +45,8 @@ pub(crate) use keys::spend;
 #[cfg(feature = "vectors")]
 pub use keys::vectors_pqz_pool_proves;
 pub use keys::{PqzPoolFull, PqzPoolIncoming, PqzPoolSpend};
+#[cfg(all(feature = "vectors", not(feature = "pqz-set-n2816-kmax65536")))]
+pub use prove::vectors::vectors_pqz_pool_prove;
 pub use prove::PqzPoolPayoutKeys;
 #[cfg(feature = "vectors")]
 pub use prove::{

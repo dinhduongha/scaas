@@ -19,6 +19,10 @@
 //! On an opening token the process's one [`Sealer`] also refuses a second credit of a seed (`Argument`, nothing
 //! returned) and answers an identical retry with the same openings; a token without openings has no such guard.
 //!
+//! **The witness.** L0's witness types (`pqz_ffi::pool`) wipe themselves when dropped and print their names only. A field
+//! read out of one is a plain `Copy` word: neither wiped nor guarded against `Debug`. So a command keeps its source words in
+//! `Zeroizing`, copies them into the witness at the call of [`prove`] and nowhere else, and formats no field of one.
+//!
 //! A generator that fails, or that reports success and leaves the buffer zero, is `Rng` and no output. UNAUDITED.
 #![cfg_attr(not(feature = "vectors"), allow(dead_code))]
 
@@ -306,7 +310,6 @@ fn proved(
 /// A proof of the pool statement `stmt` with the witness `wit` (PQP-0112): the only call of L0's pool prover. A build
 /// without a pool has none (controller call 8).
 #[cfg(not(feature = "pqz-set-n2816-kmax65536"))]
-#[allow(dead_code)] // the proving commands (Tasks 13 to 15) call it
 pub(super) fn prove(op: u8, stmt: &[u8], wit: &pqz_ffi::pool::Wit) -> Result<Vec<u8>> {
     #[cfg(target_arch = "wasm32")]
     return proved(|rnd| {
@@ -351,6 +354,16 @@ pub(super) mod vectors {
         run: impl FnOnce(&[u8; 32]) -> core::result::Result<Vec<u8>, ProveError>,
     ) -> Result<Vec<u8>> {
         proved(run)
+    }
+
+    /// [`prove`] itself: the facade's draw, then L0's prover.
+    #[cfg(not(feature = "pqz-set-n2816-kmax65536"))]
+    pub fn vectors_pqz_pool_prove(
+        op: u8,
+        stmt: &[u8],
+        wit: &pqz_ffi::pool::Wit,
+    ) -> Result<Vec<u8>> {
+        prove(op, stmt, wit)
     }
 
     impl PqzPoolSpend {
