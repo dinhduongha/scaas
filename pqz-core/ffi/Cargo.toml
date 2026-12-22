@@ -270,6 +270,12 @@ required-features = ["prove", "test-hooks"]
 name = "opening"
 required-features = ["prove"]
 
+# the taxed payment's randomness groups (spec 2026-12-22-pqz-taxed-payment PTX-0022): the raw encryption is `pub` under
+# test-hooks only
+[[test]]
+name = "tax_groups"
+required-features = ["prove", "test-hooks"]
+
 [[test]]
 name = "recover_versions"
 required-features = ["prove", "hazmat"]
