@@ -108,6 +108,7 @@ authentication field, the subject, the statement view and the op byte:
 |---|---|---|---|---|---|---|
 | `mtxConfidentialTransferSingle[Compact]` | 1 | `transfer` | `pqzAuth` | statement word 160 (`fromUA`) | today's | `proofSystemId()` |
 | `mtxConfidentialTransfer[Compact]` | 7 | `transfer` | `pqzAuth` | the same | today's | `proofSystemId()` |
+| `mtxConfidentialPayWithTax` (the Change of 2026-12-22, below) | 16 | `transfer` | `pqzAuth`, checked as `PqzTaxAuth` | the same | the token's taxed statement view on `op.args` and `op.binding` | the token's tax id of its opening flag (its tax-id view), never `proofSystemId()` |
 | `mtxUnshield` (a burn, a refresh) | 2 | `burn`, `refresh` | `pqzAuth` | the same | today's | `proofSystemId()` |
 | `mtxUnshieldUnwrap` | 2 | `unwrap` | `pqzAuth` | the same | today's | `proofSystemId()` |
 | `mtxPoolDepositHidden` (step 1) | 1 | `transfer` | `pqzAuth` | the same | `poolDepositHiddenStatement(args.t, args.commitment, args.delivery, op.binding)` | `proofSystemId()` |
@@ -157,6 +158,53 @@ PqzVerifyRequest(bytes32 requestId,bytes32 statementHash,bytes32 proofHash,bytes
 with `PURPOSE_PQZ_VERIFY_REQUEST = keccak256("scaas.ua.purpose.pqz-verify-request.v1")`. It admits a request and authorizes
 nothing on chain. `pqzAuth` and `poolAuth` bind no routing field (verifier, epoch, expiries): whoever holds them can ask any
 verifier for any `verdictValidUntil`; harmless by VS-0064.
+
+**Change (2026-12-22; the taxed confidential payment,
+[PTX-0030](2026-12-22-pqz-taxed-payment.md#PTX-0030) to [PTX-0033](2026-12-22-pqz-taxed-payment.md#PTX-0033);
+SPECIFIED, nothing built, UNAUDITED): the admission of `mtxConfidentialPayWithTax`, complete.** The row above, and
+for this entry alone:
+
+- **Authentication.** The field is the buyer's `pqzAuth`, the subject statement word 160 (`fromUA`). The check is
+  `requireAuthorized(subject, PURPOSE_PQZ_TAX_AUTH, taxAuthDigest, pqzAuth)` with
+  `PURPOSE_PQZ_TAX_AUTH = keccak256("scaas.ua.purpose.pqz-tax-auth.v1")`: never `PURPOSE_ZETHER_AUTH` and never
+  `PqzAuth`'s digest. `taxAuthDigest` is the token's typed digest of `PqzTaxAuth`
+  ([PTX-0032](2026-12-22-pqz-taxed-payment.md#PTX-0032)), built by the verifier from what it holds: the op byte
+  16, the 20 header words `statement[0:640]`, the twelve block words `statement[640:1024]` under their names,
+  `taxClass` from `op.args.taxClass`, `bodyHash = keccak256(statement[1024:])` and `proofHash = keccak256(proof)`,
+  in the token's domain. A `pqzAuth` made as `PqzAuth` (the other purpose, a body from byte 640) is
+  `SUBJECT_SIG_INVALID`.
+- **`op`.** `op.args` is the argument struct of PTX-0031 by its field names; `op.binding` as for op 1; `amount`,
+  `recipient` and `unwrap` absent. The seller's `taxRequest` and `taxRequestSig` are no field of the request, in
+  `op.args` or beside it: the strict decode refuses a request that carries either (`BAD_REQUEST`). No statement
+  word depends on them and the token checks them itself.
+- **Lengths** (VS-0005; VS-0018 steps 2 and 3). The statement's length is one of the eight of `R_TX_TAX` at a
+  served set, `1,024 + PK·(5 + 2F + A + S) + 128·(4 + F + A·(2 + F))` (at `n2304-kmax4096`: 93,696, 112,128,
+  112,384, 130,688, 130,816, 149,120, 149,504 and 167,936 B), and at step 3 one of the four of the token's opening
+  flag at its release's set; else `STATEMENT_LENGTH`. The proof is at most PQZL's `MAX_PROOF`. `body_limit` does
+  not move: the largest taxed statement is under the largest op 7 statement of its set (at `n2304-kmax4096`
+  167,936 against 260,992 B, op 7 at `M = 8` with the auditor), and `op.args` is under one statement's bytes
+  (about 52 KB there: three packed `u` of 13,248 B, five openings of 1,648 B, the packed `v` and the words).
+- **Ids.** Statement word 0 is the op tag of PTX-0021 and word 1 is `PQZL_TAX_ID` or `PQZL_TAX_SPLIT_ID` of a
+  served set, for this entry and for no other; word 1 equals the token's tax id of its opening flag, read from
+  the token's tax-id view at the pinned block, and the verdict is signed with that id, never with
+  `proofSystemId()`. A taxed statement under `PQZL_ID` or `PQZL_SPLIT_ID`, and another entry's statement under a
+  tax id, are refused (the built service's `STATEMENT_PROOF_SYSTEM` before the release is known, `PROOF_SYSTEM`
+  after).
+- **Depth** (VS-0005, unchanged). The `pqzAuth` of an `msig` buyer with a member `msig` is five containers below
+  the request object, six in a mailbox row: the bounds every debit's `pqzAuth` has. `op.args` reaches three (an
+  opening).
+- **Keys** (VS-0018 step 7). Every key the statement names: the sender's at `args.keyVersion`; the payee's, the
+  tax account's and, with a fee leg, the fee payee's at their current versions; with `auditorOn` the auditor's.
+- **Both transports.** The direct routes (`POST /v1/pqz-verify` in JSON and in ABI, and the kept
+  `POST /v1/pqz-verdict`) and a mailbox request row, with `signedForm` for the enveloped form, admit the entry by
+  these same checks. A row on a public store shows the payment's ciphertexts before it lands, as every debit's
+  row does (CTR-PQZ-0081's Change of 2026-12-03); what a builder checks before it releases them is
+  [PTX-0043](2026-12-22-pqz-taxed-payment.md#PTX-0043) and PTX-0033 step 3.
+- **A disclosure of a leg of a taxed entry** stays `verifyTransferAmount` under `proofSystemId()`. Its role-2
+  subject and its key's owner are found by the blob record (`taxedEntry(entryRef)`, PTX-0034), not by `rOf` and
+  `_legOf`: leg 0 the `payee`, leg 1 the `taxAccount`, leg 2 the `feePayee` when the record has `feeLeg`. A leg
+  the record does not have is `SUBJECT_MISMATCH` at step 4 for role 2, and `STATEMENT_VIEW_REVERTED` at step 6
+  for the other roles.
 
 <a id="VS-0004"></a>**VS-0004 — The two expiries.** `now < expiresAt ≤ now + request_max_secs` (default 600) and `expiresAt` a
 multiple of 60, else `REQUEST_EXPIRED`; `now < verdictValidUntil ≤ now + valid_max_secs` (configuration, 60 to 3,600 s), else
@@ -631,6 +679,19 @@ store or transport withholds or delays, never forges a verdict (CTR-PQZ-0081).
   check and no record; a repeat of a known `requestId` with an invalid authentication refused `SUBJECT_SIG_INVALID` and not
   answered from the record; per pool entry, a valid authentication over an invalid proof `VERDICT_ZERO`, nothing signed; a
   changed statement with a valid authentication over it refused `STATEMENT_MISMATCH` at step 6.
+- The taxed payment (VS-0003's Change of 2026-12-22). **`tax_request_admission`:** a correct request per form
+  `(S, F, A)` is admitted and answered with a verdict under the token's tax id; then one change each, beside that
+  control: `pqzAuth` signed as `PqzAuth` under `PURPOSE_ZETHER_AUTH`, and a `PqzTaxAuth` whose signer took
+  `bodyHash` from byte 640 (`SUBJECT_SIG_INVALID`, no proof check, no record); one block word, and
+  `op.args.taxClass`, changed after signing (`SUBJECT_SIG_INVALID`); a length that is no taxed length
+  (`STATEMENT_LENGTH`); the token's ordinary id in word 1, and an op 1 statement under this entry (refused by the
+  id); a `taxRequest` or a `taxRequestSig` in the request (`BAD_REQUEST`). Mutants: a service that checks this
+  entry with `PqzAuth`'s digest turns the control red; one that leaves `taxClass` out of the digest, and one whose
+  key list is op 1's, each turns its case red. **`tax_request_auth_both_transports`:** a buyer that is an `msig`
+  with a member `msig` (depth 5), through `POST /v1/pqz-verify` in JSON and in ABI and through a mailbox request
+  row (depth 6; with and without `signedForm`): admitted, one record, the verdict answered or published; one level
+  deeper is `JSON_TOO_DEEP` on the direct route and a skipped row in the mailbox; the control is the same payment
+  by a single-key buyer on each transport.
 - Bounds: JSON depth 5 accepted, 6 refused before materialising (a mailbox row: 6 and 7); a body one byte over `body_limit`
   refused before parsing; a mailbox row with a small `request` and an outer body over its bound refused before parsing; the
   largest admitted `UASig` (256 leaves of `sig_max`) accepted and one byte over refused; a non-zero slot the entry does not
