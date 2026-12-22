@@ -1377,6 +1377,19 @@ unquoted. Test `no_row_no_figure_self_relay_is_gas_unquoted` and `no_row_no_figu
 Assert zero estimate requests in each trace. Use a measured row and a named app figure as positive controls.
 The trace must kill `gas-estimate-request-on-missing-row`.
 
+<a id="pool-quote-gateways"></a>**Added (coordinator 2026-12-22, from the review of Task 18, `bda7b0375`; built with the merge of that branch, before
+Task 20).** A pool entry's quote names in `gateways` where the post will go and no other: for a relayer-bound entry the
+one gateway it is built for (`op/pool_door.rs` `Door`), for a fee-0 entry the gateways whose announce lists it in
+`fee0_entries` for the token. A fee-0 entry no gateway lists (a ragequit, a public deposit, an ASP root) is refused
+`SubmitPathNone` at the quote, before the review, and again at `submit`, whose own read decides. The announces
+(`wallet/families/mod.rs` `announces`) are read side by side within one bound: a gateway that does not answer in it is
+passed over and delays no other. Tests: `pool_quote_names_its_gateways` (a bound withdraw with two eligible gateways;
+a ragequit listed by the second alone; an operation outside the pool, its list as before, the control);
+`unlisted_ragequit_refused_at_the_quote` (zero signatures, proofs and posts; listed, the control);
+`hanging_gateway_delays_no_post` (one gateway that never answers beside one that does: the post made within one bound,
+not one a gateway; every gateway silent: refused within it). Mutants: `quote-names-every-gateway`,
+`quote-takes-an-unlisted-entry`, `announces-read-in-turn`, each killed by its test.
+
 - [ ] **Step 1: tests:** each entry quoted with the row of its variant on a fixture table; the dearest-row rule
   with no recipient read in the trace; an unknown key field refused; a depositor kind whose verify is over 2^24 and
   a deposit over the block `GasAboveTxCap`, one under both caps quoted. Include the missing-row cases.
@@ -1549,6 +1562,22 @@ relayer-bound (Task 18). A rebuild for another relayer re-signs at the same `sen
 recipient UA, the KEM version and `a_k` (ZAP-0075). Test: `confirmation_shows_the_request_kem_hash_and_k`; `deposit_with_request_replaced_after_confirmation_sends_nothing` (the `kemPk` and `kemPkHash` pair, and `k`;
 L3 Task 16's refusal).
 
+<a id="door-fee-and-relayer"></a>**Added (coordinator 2026-12-22, a security requirement from the review of Task 18, `bda7b0375`; Tasks 21, 22 and
+23).** The fee and the relayer an entry commits to are the ones of the gateway the person confirmed. `admit`
+(`op/pool_door.rs`) compares the relayer alone today, and `Door.fee` is read by nothing after the prepare. Required, for
+a hidden deposit and for either withdraw: (1) **before the proof is built**, at the prepare and at every later build, the
+fee and the relayer handed to `ua-rs` are the confirmed `Door`'s, field by field, else `Argument`, zero proofs; (2)
+**before the post**, at `submit` and at every resend of the row, the fee and the relayer named in the signed message or in
+the proof's public words (a withdraw's `w.fee` and `w.relayer`; a hidden deposit's inner fee and `beneficiaryUA`) equal
+the confirmed `Door`'s, else `Argument`, zero posts, the row unchanged; read from what is posted, never from the
+caller's inputs kept beside it; (3) a gateway that announces another fee or relayer since the confirmation gets no post at
+the old one and none at the new one without a new confirmation (ZAP-0059). Tests, each for the three entries:
+`entry_fee_is_the_confirmed_doors` (a build one unit above and one below, at the prepare: zero proofs; the message
+changed after the prepare: zero posts; the equal fee, the control); `entry_relayer_is_the_confirmed_doors` (another
+gateway's relayer, the same two places); `announce_changed_since_the_confirmation_posts_nothing` (fee, then relayer).
+Mutants: `door-fee-uncompared-at-build`, `door-fee-uncompared-at-post`, `door-relayer-uncompared-at-build`,
+`door-relayer-uncompared-at-post`, `door-compared-with-kept-inputs`, each killed by its test in each of the three tasks.
+
 - [ ] **Step 1: tests:** land and scan each payee form through `zether_anon_deposit_hidden`. Repeat
   Task 20's refusal cases beside their successful controls. Change the token or `chainUid` separately
   (`AnonRequestForeign`), alter one key byte (`KemHashMismatch`), use a UA with no published request
@@ -1607,6 +1636,10 @@ Apply this to Task 23 too. Task 28 covers generic `resend`. A view handle is ref
 recipient UA, the KEM version and `a_k` (ZAP-0075). Test: `confirmation_shows_the_request_kem_hash_and_k` (a `CREATOR` in-pool transfer). The payee terms and the amount the payee receives are handed to L3's proving call as named
 fields: at the prepare the terms proposed for the review, at a later build the approved five terms kept with the operation and the amount under that build's fee (with a chosen change, `q` on every build), a new fee's amount shown and confirmed as ZAP-0059 states (ZAP-0075; Codex fix re-read of 2026-12-14, Z-1; re-read 3, Z-5; fix re-read 4, Z-13, its test in Task 28; L3 Task 17).
 
+**Added (coordinator 2026-12-22, security).** The fee and the relayer the proof commits to are the confirmed gateway's,
+checked before the proof is built and before every post: [Task 21's requirement](#door-fee-and-relayer), its three tests and
+five mutants repeated here for this entry.
+
 - [ ] **Step 1: tests:** a withdraw on each leg landed; the in-pool payee's refusals; a free `validUntilBlock`
   impossible by the call's inputs and an offset outside the configured set refused (a `Limits` set of the test's
   own, so the test names no default); the two warnings present as review items; a full public withdraw sent at
@@ -1652,6 +1685,10 @@ Apply Task 22's initial proof and self-relay checks. A mismatched recipient pair
 **Restated from the spec (Codex fix re-read of 2026-12-14, Z-1, Z-4):** the confirmation of a `CREATOR` in-pool transfer shows the payee's five terms here as Task 22's does, and they are
 handed with the payee's amount to L3's proving call as named fields, proposed at the prepare and the approved five terms at a later build with the amount under that build's fee, as Task 22's (ZAP-0075; L3 Task 17; re-read 3, Z-5; fix re-read 4, Z-13). Test:
 `hidden_withdraw_confirmation_shows_the_request_kem_hash_and_k`.
+
+**Added (coordinator 2026-12-22, security).** The fee and the relayer the proof commits to are the confirmed gateway's,
+checked before the proof is built and before every post: [Task 21's requirement](#door-fee-and-relayer), its three tests and
+five mutants repeated here for this entry.
 
 - [ ] **Step 1: tests:** a hidden-amount withdraw landed and its credit found by the recipient; `auditorCopy` under
   the three modes. Give the prover another UA's `Y_rcpt` and assert the local refusal. With the correct
