@@ -1203,8 +1203,8 @@ limits; nothing in the token or the prover refuses a form for a gas or block rea
   limits, makes no proof, and names what fits on that chain (the same payment with fee mode (a), (b) or (c), or
   without an envelope). It never changes the payment itself.
 - The node refuses the job by the same name from its own read of the chain, terminal for that chain, nothing sent.
-- **At a retry the occupancy is the record's** (ZTX-0005), not read again; a fee payee added at the retry has
-  none, and that one credit is priced at the dearest row. Occupancy moves with no refusal of
+- **At a retry the occupancy is the record's** (ZTX-0005), not read again; a fee payee with no recorded
+  occupancy is priced at the dearest row. Occupancy moves with no refusal of
   the token (a rollover, which anyone may call for an account; a credit by anyone), at a retry and between any
   build and its landing. So the SDK's decision is the payer's early answer and never the guard: the guard is
   the node's own read at send time, above, and for a direct send the wallet's gas estimate of the built
@@ -1278,7 +1278,8 @@ that
 converts each part apart and adds the results gets 0 + 0 and refuses it), `ztax_fee_pub_reaches_operator`
 (PTX-0040's `tax_fee_pub_reaches_operator` on this row, without its verifier's-fee case: the envelope fee and
 the beneficiary each apart, and a sufficient floor under a converting rule that names no UA, refused, with their
-mutants), `ztax_fee_payee_not_operator_refused`
+mutants; and a floor of 0 with `txFee = 2` to the operator at the scale, rate and quote of PTX-0040's case:
+relayed, and refused with the UA's setting alone removed, which a mutant that then counts `benFee` relays), `ztax_fee_payee_not_operator_refused`
 (the fee file's `hidden_fee_ua` set, ZPX-0015's key; the control with `feePayee` equal to it is relayed),
 **`ztax_relay_ignores_fee_leg`** (two valid jobs equal in every public word, whose hidden `F` differs: one at the
 floor, one far above it: the same relay decision for both, and each job's own bytes forwarded unchanged; its

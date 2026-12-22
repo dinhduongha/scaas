@@ -762,7 +762,7 @@ credited account the occupancy of the slots its credit writes, as part 1's ZTX-0
 public fee of 0 or not. Two payments of one form can so fall on both
 sides of a limit. It refuses `TX_EXCEEDS_CHAIN_LIMIT` with the figures and the limits and names the forms that fit; the node
 refuses by the same name from its own read. **At a retry the occupancy is the kept record's** and is not read
-again (a fee payee added at the retry: the dearest row, ZTX-0030);
+again (a fee payee with none recorded: the dearest row, ZTX-0030);
 it can move with no refusal (a rollover, a credit), so the node's own read is the guard and its refusal
 of a payment that fits by the record is a changed value of the refresh rule (ZTX-0030's last bullet, on this
 entry). By today's estimate the dearest form (T2 within bounds with fee (d))
