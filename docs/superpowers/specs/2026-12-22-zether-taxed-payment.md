@@ -221,7 +221,11 @@ derivation, both roles, the same plaintext, sealing, bytes (1,680 B) and `envHas
   ‖ be32(sendCounter) ‖ salt, L = 32)`, the IKM and Extract as CTR-ZTH-0030's (`seed_zether` is `be32(x)`). The
   label is used by no other derivation (`ZTX/s/v2`, `SCAAS-ZETHER-AUD-T-V1`, `ZTX/memo/v1`), so the envelope's
   coins share nothing with `s`, a `t_j` or the memo key. The sender re-opens its own envelope from state and its
-  key.
+  key: the envelope and its version (`payEnvelope`), and the recipient's KEM key at that version
+  (`paymentKemAt(recipient, 1, version)`), because PTX-0011's coins take `keccak256(kemPk)`. **It re-opens when
+  the key state holds at that version is the key it sealed to**, which on one history of the chain is always,
+  a version being published once; the one case where it is not is [ZTX-0005](#ZTX-0005)'s, a record replaced by
+  a reorganisation under a retry.
 - **The salt covers the envelope.** The hedged salt of CTR-ZTH-0030 takes the build "as the prover holds it before
   the salt". For a taxed build that context also holds the block words except `envHash`; `taxClass`; and, per
   envelope, its role, recipient, `be8(kemVersion)`, `keccak256(kemPk)` and `keccak256(salt_meta ‖ payNo)`
@@ -230,7 +234,7 @@ derivation, both roles, the same plaintext, sealing, bytes (1,680 B) and `envHas
   has no sealer and needs none.
 - **No Zether key touches the envelope** ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)): it is never an
   ElGamal ciphertext; it is the KEM and AEAD of PTX-0011.
-- **The KEM key is authenticated before anything is sealed to it** (PTX-0043, its first bullet). The token checks
+- **The KEM key is authenticated before anything is sealed to it** (PTX-0043, "the payment KEM key of an envelope"). The token checks
   only that the version exists, and neither `aad` nor `envHash` holds the key, so a node that returns its own key
   at the recipient's real version would read `payNo`. Before sealing, the builder checks the stored record
   (`paymentKemAt`: the key, its hash, the stored signature) with the built check of a payment KEM record for the
@@ -302,22 +306,54 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
   latest.
 - **One read for a payment, kept with the pending operation** (owner 2026-12-22). The build read is made once,
   before the first build, and PTX-0043's one-block read is the rule for it. The wallet keeps its whole answer
-  with the pending operation in its sealed store: the seller, the tax account, the auditor's state and key, the
-  fee payee, every key and version, each KEM record with the result of its check (and the `msig` state it was
-  checked against, where PTX-0043 checks one; a Zether UA has one key), the class's words, `minAmt`, the floors
-  and the read block. **A retry or a rebuild of that payment** (a new fee quote, another relayer, a passed
-  bound) **uses this record and asks a node nothing about the seller.** The wallet reads again, directly and
-  under the same rule, only when a value changed, which it learns from the contract's refusal
-  (`TaxAccountMismatch`, `TaxTermsMismatch`, `FeeFloorMismatch`, a class no longer live, `ProofRejected` on a
-  replaced auditor key) or from the landed state, or when the record is lost; the person then confirms what
-  changed before anything is proven again. **What a reused record cannot notice** is a change the token does
-  not refuse: a newer KEM version of a recipient (the token accepts any version the registry holds), a record
-  replaced at the read's version by a reorganisation, a recipient `msig`'s later structure. So **whoever could
-  open the seller's KEM key at the time of the read can open the envelope**, also after the seller published a
-  newer version; a seller that must cut an old key off asks its buyers for a new payment, not a retry. **A read, the first
-  or a repeated one, may ask about several accounts in one batch**, as an option of the wallet (PTX-0043, owner
-  2026-12-22): nothing is built until every item of the batch is there, and a batch with an item missing or
-  refused is `TAX_READ_UNVERIFIED` for the payment.
+  with the pending operation in its sealed store. **What the kept record contains** (the one list; both routes
+  and every layer cite it, and part 2 adds its deposit data to it, §6.2 there): the read block; the seller and
+  its tax account; the auditor's mode, epoch and key; each leg's Zether key; **each fee payee the read covered,
+  with its key**: the hidden-fee UA of the relayer the first build goes through and of every other relayer the
+  wallet chose to ask about in that read; per envelope the latest version and its KEM record with the result of
+  its check (and the `msig` state it was checked against, where PTX-0043 checks one; a Zether UA has one key);
+  the class's words, `minAmt` and the floors; and **for each credited account the occupancy of the slots its
+  credit writes** ([ZTX-0030](#ZTX-0030)). **A retry or a rebuild of that payment** (a new fee quote, another
+  relayer, a passed bound) **uses this record and asks a node nothing about the seller.**
+- **One refresh rule, for both routes** (the SDK texts of §6.5 and of part 2 cite it and list nothing of their
+  own). The wallet reads again, this same one-block read, directly and under the same rule, only in these
+  cases, and the person confirms what changed before anything is proven again:
+  1. **A refusal that shows a value of the record changed**, whether the chain, a simulation or a relayer
+     reports it: `TaxAccountMismatch`, `TaxTermsMismatch`, `FeeFloorMismatch`; a class no longer live
+     (PTX-0012's names); `PayEnvelopeNoKey` or `AccountNotRegistered` for a party of the record (a
+     reorganisation removed what the read saw); **a verifier's refusal of a proof that the wallet's own
+     reference verifier accepts against the record and its own current account or note**: `ProofRejected` on
+     this route, and on the pool route the refusal of whichever check takes the auditor key first
+     (`BadAuditorLink`, `BadTaxSigma`). The auditor key is the one value of the record a verifier takes from
+     state, so such a refusal means it was replaced; and the node's `TX_EXCEEDS_CHAIN_LIMIT` for a payment
+     that fits by the record's occupancy (ZTX-0030).
+  2. The landed state shows a change, or the record is lost.
+  3. **A fee payee that is not in the record**: a retry through a relayer whose hidden-fee UA the first read
+     did not cover. The wallet reads that UA's key and nothing else (`keyOf`, keyed by the relayer's UA and not
+     by the seller, and checked locally against the UA as every leg's key), adds it to the record, and shows
+     that `F` now goes to another account. A retry never encrypts the fee leg to the former relayer's key,
+     and one whose new fee payee's key cannot be read is built without a fee leg or not at all.
+
+  A retry for any other reason (a passed bound, a new quote, a stale root, the sender's own account moved)
+  rebuilds from the record. A new read that shows no change of the record ends the retries: the refusal is
+  reported and the same values are not proven again.
+- **What a reused record cannot notice** is a change the token does not refuse: a newer KEM version of a
+  recipient (the token accepts any version the registry holds), a record replaced at the read's version by a
+  reorganisation, a recipient `msig`'s later structure. So **whoever could open the seller's KEM key at the time
+  of the read can open the envelope**, also after the seller published a newer version; a seller that must cut
+  an old key off asks its buyers for a new payment, not a retry. **A record replaced by a reorganisation: what
+  can be re-opened.** The retry seals to the key of the read, `A`, and lands, while state then holds another
+  key, `B`, at that version. PTX-0011's coins take `keccak256(kemPk)`, so: the recipient opens the envelope
+  only while it still holds `A`'s secret, and otherwise has no envelope and matches the payment by `payId`
+  against its own invoice (PTX-0010); the payer's wallet that still holds the kept record, which has `A`'s
+  bytes, re-opens it; **a wallet restored from the seed reads `B`, derives other coins and cannot.** It then
+  shows the payment with every amount, party, class and `payId` from state and reports its reference as
+  unavailable, and guesses nothing; no amount is affected. **An accepted limit** (owner 2026-12-22), stated
+  once for every route in PTX-0043: no read of a final block and no new mechanism is added for it, and a retry
+  reads nothing.
+- **A read, the first or a repeated one, may ask about several accounts in one batch**, as an option of the
+  wallet (PTX-0043, owner 2026-12-22): nothing is built until every item of the batch is there, and a batch
+  with an item missing or refused is `TAX_READ_UNVERIFIED` for the payment.
 - **No mutable selection from a cache, and a cached key only after the fresh evidence.** Across payments
   nothing mutable is carried over: the assignment, the
   auditor key and epoch, the latest version and the terms are read anew for every payment, in its build read.
@@ -368,17 +404,35 @@ sealed; a mutant that skips the read on a cache hit seals to the cached key and 
 cases red). SDK `ztax_changed_account_needs_approval` (the
 changed account declined: zero proofs and zero sends). **`ztax_pending_record_reused`** (a recording reader. The
 first build makes the build read once and the sealed store holds its answer. A retry with a new fee quote, one
-through another relayer and a rebuild after the block bound passed: zero requests keyed by the seller, the tax
-account, the auditor or a KEM record, and the legs and the envelope go to the recorded keys. The seller
+through another relayer whose hidden-fee UA the first read covered, and a rebuild after the block bound passed:
+zero requests keyed by the seller, the tax account, the auditor or a KEM record, and the legs and the envelope go
+to the recorded keys. **A retry through a relayer that announces another hidden-fee UA, not in the record:** one
+`keyOf` of that UA and no other request, the fee leg is encrypted to that UA's key, the change of `F`'s account
+is shown and confirmed, and with it declined zero proofs; that UA's key unreadable: no fee leg to it is built. The seller
 publishes a newer KEM version between the build and the retry: the retry seals to the recorded version and
 lands, the stated limit. `TaxAccountMismatch` from the token: one new build read under ZTX-0005's rule, the
-change shown, and with it declined zero proofs and zero sends; the record deleted: the next build reads again.
+change shown, and with it declined zero proofs and zero sends; **the auditor key replaced between the build and
+the retry: the token answers `ProofRejected` for a proof the reference verifier accepts, the wallet makes one
+new read, shows the new auditor key and builds again only after the confirmation; the control, a `ProofRejected`
+for a proof the reference verifier refuses too (a corrupted proof), makes no read; a `ProofRejected` that the
+reference verifier does not share while the new read equals the record: the refusal is reported and no second
+proof is made, where a mutant that proves again loops**; the record deleted: the
+next build reads again.
 A second payment to the same seller reads anew. With the batch option on, the first read asks about three sellers in one batch: the build waits for
 all three answers, and with one item unanswered it is `TAX_READ_UNVERIFIED`, zero draws and zero ciphertexts,
 although the paid seller's own item arrived; a mutant that builds on its own item alone turns it red.
 Mutants, each turning a case red: one that reads again at every
 rebuild; one that rebuilds after the mismatch from the old record; one that proves the changed account without
-the confirmation).
+the confirmation; one that retries after `ProofRejected` from the old record, which never lands; one that
+encrypts the fee leg of the second relayer to the first relayer's recorded key).
+**`ztax_envelope_reorg_replaced_key`** (a recording reader. The build read gives the payee's KEM key `A` at
+version 7; the reader then serves `B` at version 7, signed by the same payee, as after a reorganisation; the
+retry makes no read, seals to `A` and lands. The wallet that holds the record re-opens the envelope; a wallet
+restored from the seed, which reads `B`, shows the amounts, the parties, the class and `payId` and reports the
+reference as unavailable, with no `payNo`; the payee with `A`'s secret opens it and the payee with `B`'s alone has no
+envelope. The control with the record unchanged: the restored wallet re-opens it. Mutants: a recovery that
+reports a `payNo` without the open succeeding; a retry that reads the record again, which the zero-request
+assertion turns red).
 
 ## 4. `Z_TX_TAX` (SPECIFIED; Σ-Bullets on BLS12-381)
 
@@ -914,11 +968,13 @@ from state it already has.**
   creation word without a setter, and the beneficiary is in the calldata and the event. **Two inputs are in no
   record and come from the chain's history:** the sender's account `C_acc ‖ D_acc` is the one the entry read
   before its debit, and every later debit or rollover of that sender replaces it, so a rebuild takes it from the
-  state just before that transaction (an archive read at its position, or a replay of its block up to it), never
-  from the account now; and **the proof is the transaction's calldata**, as on every Zether entry: the token
+  state just before **that call** (a replay of its block up to the call), never from the account now. The state
+  before the transaction is that account only when no earlier call of the same transaction touched it: a
+  rollover is callable by anyone, and one outer transaction can roll the sender over and then call the entry.
+  And **the proof is that call's calldata**, as on every Zether entry: the token
   stores no proof. The header's other words (`accSeq`, the salt, `validUntilBlock`, `memoHash`) are the call's
-  arguments or computed from them, and `bindingTag` with `envelopeBinding` is recomputed from the transaction's
-  own envelope (0 for a direct call). So a past statement is verified again only by who has the transaction and
+  arguments or computed from them, and `bindingTag` with `envelopeBinding` is recomputed from the envelope that
+  encloses that call (0 for a direct call). So a past statement is verified again only by who has the call and
   that earlier account; no reader of the table below needs either, and every ciphertext and envelope stays in
   state.
 - **The envelopes** (only when present): one SSTORE2 data contract `[env_0 ‖ be8(kemVersion_0)] ‖ [env_1 ‖
@@ -935,7 +991,7 @@ from state it already has.**
 
 | Reader | Path, all in state |
 |---|---|
-| Sender (recovery from its key) | `sendCounter` → `entryRef(n)` → `taxedEntry` (taxed or not) → `transferEntry`, `transferMemo` → the legs, amounts, parties; `payEnvelope` and `seedPay` → its own envelope |
+| Sender (recovery from its key) | `sendCounter` → `entryRef(n)` → `taxedEntry` (taxed or not) → `transferEntry`, `transferMemo` → the legs, amounts, parties; `payEnvelope`, `paymentKemAt` of the recipient at the recorded version and `seedPay` → its own envelope (ZTX-0004; not after ZTX-0005's replaced record) |
 | Payee | its `pendingSeq` → `taxedCreditAt` → `entryRef` → `taxedEntry` (`fromUA`, `sendCounter`, `taxClass`, `payId`) → `transferEntry` → leg 0; the buyer is `fromUA`, its key the registry's for that UA; `payEnvelope(entryRef, 0)` |
 | Tax account's holder | the same → leg 1, the seller (leg 0's key), the buyer (`fromUA`); `payEnvelope(entryRef, 1)` |
 | Fee payee (a relayer's wallet) | the same → leg 2 |
@@ -966,12 +1022,14 @@ landed at 8 %, read after the class changed to 10 %: it returns `T = 80`, the cl
 equal to its answer before the change, and its result has no field for `N` or a rate; a mutant reader that fills
 an `N` from the class view gives 800 after the change against 1,000 before and turns it red),
 `test_supply_unchanged`; **`test_pastStatement_rebuilt_afterEverySetter`** (after a class change, a `minAmt`
-change, a floor change, a changed mapping and an auditor key replacement, one case each, **and a sixth after a
-second payment by the same sender**: the statement rebuilt from the calldata, the records,
-`auditorKeyOf(entryRef)` and the sender's account as it was read just before the payment equals the bytes the
-entry verified, and the proof bytes of that transaction's calldata verify against it; a rebuild that reads the
+change, a floor change, a changed mapping and an auditor key replacement, one case each, **a sixth after a
+second payment by the same sender, and a seventh where one outer transaction rolls the sender over and then
+calls the direct entry**: the statement rebuilt from the call's calldata, the records,
+`auditorKeyOf(entryRef)` and the sender's account as it was read just before the call equals the bytes the
+entry verified, and the proof bytes of that call's calldata verify against it; a rebuild that reads the
 terms, the tax account, the auditor key or, in the sixth case, the sender's account in force now gives other
-bytes in its case and turns it red);
+bytes in its case and turns it red, and in the seventh a rebuild from the state before the transaction does;
+the control of the seventh, the same payment in a transaction of its own, rebuilds from either state);
 `ZetherTaxInvariants.t.sol`: `balanceOf(SHIELD_POOL) == totalShielded·shieldScale` and the sum of all balances
 `= totalShielded` after any sequence of taxed payments, transfers, shields and unshields; the layout pins of
 `test/v2/layout/` name the two appended mappings.
@@ -1028,8 +1086,10 @@ statement view, `taxedEntry`, `payEnvelope`,
   one-word view `taxRoleBalance()`, `ZetherPoolTaxVerifier` the one-word view `taxRolePool()`, and neither
   declares the other's. Validation requires that position 5 answers `taxRoleBalance()` and does not answer
   `taxRolePool()`, and that position 6 answers `taxRolePool()` and does not answer `taxRoleBalance()`, each
-  probe made as the built `_answers` makes it; else `BadInit`. No address passes both, so the two positions hold
-  two contracts. The shared id names the
+  probe made as the built `_answers` makes it; **and that the two addresses differ**, as the built pair's
+  check has `address(t) == address(b)` beside its probes; else `BadInit`. The probes alone do not give two
+  contracts: one that answers by what the transaction has already touched could pass each position's pair of
+  calls. The shared id names the
   proof system and not the relation: without the role check a release with the two swapped, or with one verifier
   in both positions, would validate, and every taxed payment of a route would be refused for the life of that
   release (nothing is accepted wrongly; the entry is dead). **A length above the cap never reaches this
@@ -1050,9 +1110,12 @@ the cap at 5 refuses the six too and turns the first case red); a kind 2 release
 refused; a built release with four and with five is created as today); **`test_env_taxVerifierRoles`** (seven dependencies with positions 5 and 6
 swapped; with the balance route's verifier in both; with the pool's in both; six with the pool's taxed verifier
 at position 5: each `BadInit`; the control with each in its place is created and a taxed payment of each route
-verifies; a fifth case, a test verifier that answers both role calls, in either position: `BadInit`; mutants: a
-validation that compares the id alone accepts all five; one that asks only for the right answer and not for the
-absence of the other's accepts the fifth; each turns its cases red); the node's `env_max_deps_equals_factory`
+verifies; a fifth case, a test verifier that answers both role calls, in either position: `BadInit`; **a sixth,
+the address check alone: one test verifier in both positions that answers each probe as the position asking
+expects (each probe gets the same gas and no state can be written, so it tells the calls apart by which of its storage slots the transaction has already read): `BadInit`**; mutants: a
+validation that compares the id alone accepts all six; one that asks only for the right answer and not for the
+absence of the other's accepts the fifth; one without the address comparison accepts the sixth; each turns its
+cases red); the node's `env_max_deps_equals_factory`
 (the two constants, both directions); the six- and seven-dependency rows of `create3_kat.json` read by
 `clientkeys`, the node and `zether-read-balance`.
 
@@ -1111,9 +1174,8 @@ is touched.
 
 ### 6.5 L4 SDK (SPECIFIED)
 
-The PQZ spec's §6.5 flow with Zether's names: one call that reads the terms, maps the invoice's rate or tax amount to a live class (PTX-0015) or takes the class the caller names, builds and submits or relays; on `TaxAccountMismatch`, `TaxTermsMismatch` or
-`FeeFloorMismatch` it re-reads and asks the wallet to **prove again**, never silently (a retry for any other reason uses the pending record and reads nothing about the seller, ZTX-0005); on `ConfTaxClassRetired`
-it maps again, and on `TAX_NO_MATCHING_CLASS` it asks for a new invoice. A second call makes a seller's invoice, the `pay-request` of PTX-0015 with the price, the tax as a rate or as an amount, and the reference, signed or not (ZTX-0003). Before it pays a `payId` its own record holds as paid it warns and waits
+The PQZ spec's §6.5 flow with Zether's names: one call that reads the terms, maps the invoice's rate or tax amount to a live class (PTX-0015) or takes the class the caller names, builds and submits or relays; **when it reads again is [ZTX-0005](#ZTX-0005)'s refresh rule and no list of its own**: on a refusal of that rule it re-reads and asks the wallet to **prove again**, never silently, and a retry for any other reason uses the pending record and reads nothing about the seller; on a class no longer live
+it maps again after that read, and on `TAX_NO_MATCHING_CLASS` it asks for a new invoice. A second call makes a seller's invoice, the `pay-request` of PTX-0015 with the price, the tax as a rate or as an amount, and the reference, signed or not (ZTX-0003). Before it pays a `payId` its own record holds as paid it warns and waits
 for the caller. It shows
 `N`, `T`, `F`, the class, its mode and bounds and what ZTX-0005 resolved (the tax account, whether the auditor
 reads, each envelope's recipient and version) before the proof, and waits for the user when the tax account is
@@ -1140,8 +1202,23 @@ limits; nothing in the token or the prover refuses a form for a gas or block rea
   limits, makes no proof, and names what fits on that chain (the same payment with fee mode (a), (b) or (c), or
   without an envelope). It never changes the payment itself.
 - The node refuses the job by the same name from its own read of the chain, terminal for that chain, nothing sent.
+- **At a retry the occupancy is the record's** (ZTX-0005), not read again. Occupancy moves with no refusal of
+  the token (a rollover, which anyone may call for an account; a credit by anyone), at a retry and between any
+  build and its landing. So the SDK's decision is the payer's early answer and never the guard: the guard is
+  the node's own read at send time, above, and for a direct send the wallet's gas estimate of the built
+  transaction at the node it sends it through. A `TX_EXCEEDS_CHAIN_LIMIT` from either, for a payment that fits
+  by the record, is a changed value of ZTX-0005's refresh rule: one new read, the decision made again, and
+  where the payment no longer fits the refusal with what fits, before any further proof.
 
-*Tests:* SDK `ztax_fit_capRead` (the dearest form against two local chains that differ only in the
+*Tests:* SDK **`ztax_fit_retry_after_rollover`** (a recording reader and a block gas limit set between a payment to
+a receiver whose `pending` is occupied and the same payment after that receiver's rollover. The first build
+reads the occupancy and its attempt does not land for a passed bound; the receiver is rolled over; the retry is
+decided from the record with zero requests keyed by a receiver and is built; the node's own read refuses it
+`TX_EXCEEDS_CHAIN_LIMIT` with zero sends; the wallet makes one new read and refuses before any further proof,
+naming what fits. The control without the rollover: the retry lands with zero such requests. Mutants: a node
+that takes the occupancy the job's sender assumed sends a transaction the chain refuses; a wallet that reads the
+occupancy at every retry turns the control's zero-request assertion red; one that retries from the old record
+after the node's refusal builds a second proof), `ztax_fit_capRead` (the dearest form against two local chains that differ only in the
 per-transaction cap, one under and one over the form's regular gas: refused with the prover never called, and
 built and landed), `ztax_fit_blockRead` (the same on the block gas limit), **`ztax_fit_paymentAtTheBoundary`** (a
 cap set between a direct and a relayed payment of one form; a block gas limit set between a payment whose receivers were
@@ -1168,10 +1245,13 @@ screens depend on the SDK call and on no rule of this spec.
   their named points, `tax_class`, the terms, `pay_id`, the envelopes with their versions) and `proof`, in ZTX-0021's one mapping; every decode
   bounded by length and depth. No new job kind; never on
   the mesh.
-- **Fee decision:** PTX-0040's, unchanged: the public floor `feeFloor + ⌊feeRateLo·minAmt / 10^6⌋` in shielded
-  units, times the token's `shieldScale`, against the operator's quote, only when its fee rule converts; the
-  operator's hidden-fee UA may be named. `minAmt` is the value in force at send time, which the job must carry
-  (PTX-0040).
+- **Fee decision:** PTX-0040's, unchanged: one sum in token base units, `paid = pub + floorBase` with
+  `floorBase = (feeFloor + ⌊feeRateLo·minAmt / 10^6⌋) × shieldScale`, converted once at `rate`, only when the
+  token's fee rule converts. `pub` on this route is what the built rule counts for a relayed Zether transfer
+  today, unchanged; this entry adds no public fee word. `minAmt` is the value in force at send time, which the
+  job must carry (PTX-0040). **The operator's hidden-fee UA** is the fee file's key `hidden_fee_ua`, defined
+  once, in part 2's [ZPX-0015](2026-12-22-zether-pool-taxed-payment.md#ZPX-0015) with its encoding, inheritance
+  and load check; with it set, a job whose `feePayee` is another UA is `RELAY_FEE_REFUSED` (PTX-0040).
 - **Never an oracle.** The node holds no Zether secret of the fee payee and no KEM secret; no code path of the
   relay decision decrypts leg 2, and no operator hook may add one before inclusion. The operator reads its
   credit after inclusion, in its wallet.
@@ -1186,7 +1266,11 @@ screens depend on the SDK call and on no rule of this spec.
   and 11, read from `governance_bits.json`.
 
 *Tests:* `scaas-node` `ztax_relay` (the row built from named fields and simulated),
-`ztax_fee_floor_below_quote_refused` and its control, `ztax_fee_floor_scale`, `ztax_fee_payee_not_operator_refused`,
+`ztax_fee_floor_below_quote_refused` and its control, `ztax_fee_floor_scale` (PTX-0040's cases on this row, and
+one that only a single conversion passes: `shieldScale = 100`, `rate = "5/1000"`, a quote of 1, a floor of 1 with
+a public part of 100 token base units to this node: `paid = 200`, `⌊200 × 5/1000⌋ = 1`, relayed; a mutant that
+converts each part apart and adds the results gets 0 + 0 and refuses it), `ztax_fee_payee_not_operator_refused`
+(the fee file's `hidden_fee_ua` set, ZPX-0015's key; the control with `feePayee` equal to it is relayed),
 **`ztax_relay_ignores_fee_leg`** (two valid jobs equal in every public word, whose hidden `F` differs: one at the
 floor, one far above it: the same relay decision for both, and each job's own bytes forwarded unchanged; its
 control is `ztax_fee_floor_below_quote_refused`, where a public word differs and the decision does),
@@ -1238,13 +1322,13 @@ All generated, then checked; every language reads the same rows.
 |---|---|---|
 | Public | `fromUA`, `payee`, `taxAccount`, time; the token's classes and `minAmt`, and the class of each payment (in T1 its rate; accepted, R11); whether a hidden fee leg exists, `feePayee` and its floor; the public fee; whether `payId` and each envelope are present; on an `OPTIONAL` token whether the auditor was left out; `N ≥ minAmt` | `N`, `T`, `F`, the rate paid in T2, the document behind `payId` |
 | Payee | `N`; the buyer's UA; `payNo` with its envelope | `T` beyond what the class implies (in T1, `T` from `N`), `F`, the buyer's balance |
-| Tax account's holder | `T`, the buyer and the seller; `N` within `10^6/ρ` units in T1 (exactly at `ρ = 10^6`, where `T = N`), within the bounds in T2, in T3 only `minAmt ≤ N ≤` the token's ceiling less `T` (its own `T` lowers the ceiling on `N`); `payNo` only with the second envelope or from a party | `N` exactly, except in T1 at `ρ = 10^6`; `F` |
+| Tax account's holder | `T`, the buyer and the seller; in T1 at a rate `ρ > 0` the integers `N` that give this `T`, an interval of at most `⌈10^6/ρ⌉` values and so `N` exactly whenever it holds one (always at `ρ = 10^6`, where `T = N`; at 75 % `T = 76` leaves `N = 102` alone), and at `ρ = 0` nothing from the rate; within the bounds in T2, in T3 only `minAmt ≤ N ≤` the token's ceiling less `T` (its own `T` lowers the ceiling on `N`); `payNo` only with the second envelope or from a party | `N` exactly, except in T1 where the interval holds one value; `F` |
 | Fee payee | `F` after inclusion; in (d) `minAmt ≤ N < 10^6·(F + 1)/p_min` | `N` in (c), `T`, `payNo` |
 | Auditor, when its copies are present | `N`, `T`, `F` | `payNo`; anything of a payment that left it out |
 | Node, explorer | the public row | every amount |
 | RPC node a wallet reads through | which UAs this client asks about (a seller, its tax account, their KEM records) and when; a node that is trusted alone can also do what ZTX-0005's residual says | every amount; nothing else the public row does not hold |
 
-Per mode: T1 gives the state `N` almost exactly, and exactly at a rate of 100 %; T2 a range; T3 nothing but
+Per mode: T1 at a positive rate gives the state the interval of `N` above, one value wherever it holds one (always at 100 %), and at a rate of 0 nothing; T2 a range; T3 nothing but
 `minAmt ≤ N ≤` the ceiling less `T`; fee (a) and (b) show the public fee, (c)
 gives the relayer `F` alone, (d) also a range for `N`. A token that names the state as auditor under `FULL` gives
 it every amount, and T2's and T3's "the state does not learn `N`" does not hold there; under `OPTIONAL` it holds
@@ -1492,3 +1576,21 @@ finding verified first; owner: no, the owner may override):
   lost; whoever could open the seller's KEM key at the time of the read can open the envelope.
 - **O8. The invoice states a rate or an amount** (ZTX-0003): R30 of the PQZ spec, taken whole; Zether adds no
   field and no builder name.
+
+**Decided as applied in the second closing check** (controller's call 2026-12-22, run Z7 of the Codex review,
+each finding verified first; owner: no, the owner may override, but for the ruled item). The owner's retry rule stands in each:
+
+- **O9. A retry through a relayer whose hidden-fee UA is not in the kept record reads that UA's key and nothing
+  else** (ZTX-0005's refresh rule, case 3): a read keyed by the relayer, not by the seller, shown and confirmed.
+  *Proposal, applied.* Not taken: reading every relayer's UA in the first read by rule (the wallet may, as its
+  option), or refusing such a retry.
+- **Ruled (owner 2026-12-22; owner: yes), was O10: after a reorganisation replaced a recipient's KEM record at
+  an unchanged version, a payer that restores from its seed may be unable to re-open the envelope it sent**
+  (ZTX-0005; stated once in PTX-0043): the wallet reports the reference as unavailable, the amounts are not
+  affected, and the recipient opens it only with the replaced key's secret. An accepted limit: no read of a
+  final block, no new mechanism, and a retry still reads nothing.
+- **O11. The SDK's fit decision at a retry uses the recorded occupancy; the node's own read is the guard**
+  (ZTX-0030). *Applied.* Not taken: pricing every credit at its dearest occupancy, which refuses payments that
+  fit.
+- **O12. The fee file's key for the operator's hidden-fee UA is `hidden_fee_ua`** (part 2's ZPX-0015, P9
+  there), one key for the three routes.

@@ -415,7 +415,15 @@ note; both are keyed to the credit they travel with, so no key and info ever sea
   key at the recorded version, because PTX-0011's coins take `keccak256(kemPk)`: `paymentKemAt(recipient, 1,
   version)`, read for every envelope-bearing entry of the read whatever the wallet has cached (ZPX-0012). With these it hashes the record, unmasks the memo with `nsec` and rebuilds
   `seedPay` with `ask`: its seed and state, nothing else. **No read of this set is chosen by a match**
-  (ZPX-0012's read rule).
+  (ZPX-0012's read rule). **The envelope re-opens when the key state holds at the recorded version is the key
+  it was sealed to**, which on one history of the chain is always. The one case where it is not is part 1's
+  [ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005): a retry that sealed to the key of its kept record
+  after a reorganisation replaced that record at the same version. A wallet restored from the seed then reads
+  the other key, derives other coins and does not re-open it: the split, the parties, the class and `payId`
+  are recovered as always, and the reference is reported as unavailable, nothing guessed and no amount
+  affected: an accepted limit (owner 2026-12-22), stated once in PTX-0043. The
+  wallet that still holds the kept record re-opens it, and the recipient opens it only with the replaced key's
+  secret (else it matches by `payId` against its own invoice).
 - No Zether key and no note secret is applied to anything a third party chose: the envelope's reader uses its KEM
   key (PTX-0011); the memo's reader unmasks its own note's record.
 
@@ -437,7 +445,12 @@ open the envelope; the control with `ask` re-opens it; a mutant with `ikm = nsec
 and turns it red), `tax_recover_from_pages` (the payer's split and envelope from its seed, an empty cache and the
 read set above; the spend and its change leaf on two different leaf pages; a zero change; a missing leaf word:
 the line waits as the built walker does and nothing is guessed; after the payee published a newer KEM version,
-the recorded version is used and the envelope re-opens), **`tax_seed_custody`** (a group UA with two
+the recorded version is used and the envelope re-opens; **the reorganisation case, part 1's
+`ztax_envelope_reorg_replaced_key` on this route:** the envelope was sealed to key `A` at version 7 by a retry
+that read nothing, and the pages' reader serves `B` at version 7: the recovery returns the split, the parties,
+the class and `payId`, and the reference as unavailable, with no `payNo`, while the wallet that holds the
+kept record re-opens it; the control with `A` still in state re-opens from the seed; a mutant recovery that
+reports a `payNo` without the open succeeding turns it red), **`tax_seed_custody`** (a group UA with two
 participants: the spending participant's `ask` rebuilds `seedPay`, the depositing participant's seed does not; a
 full view key, with `ak` and `nk` and no `ask`, unmasks the split and does not rebuild `seedPay`; mutants that
 take the depositing participant's branch, that leave `kemVersionTax` out of the info, and that read the latest
@@ -562,7 +575,12 @@ envelope and memo in state; every reader from state.**
   is in its cache**. A payer holds its seller's record from the build and a wallet restored from the seed holds
   none: a skipped call would mark exactly that client's purchases. The cache (part 1's
   [ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005)) saves the check of a record and never this read, and
-  a cached key re-opens an envelope only after the returned `kemPkHash` and bytes equal the entry's. These calls
+  a cached key re-opens an envelope only after the returned `kemPkHash` and bytes equal the entry's. **The
+  calls are sent whole before any check a cache can save:** every `paymentKemAt` call of the read is issued,
+  and answered or failed, before the wallet verifies a record's signature, looks into its cache or opens an
+  envelope. No request waits on a verification, so the time of a request, as its order, is the same for a
+  wallet with a warm cache and for one with none (the pool SDK's rule covers "the time it sends them",
+  ZAP-0078). These calls
   are keyed by a recipient the page names, not by the reader, and they are the only reads of a recovery beside
   the ordered pages and the views keyed by the reader's own UA. The envelope bytes come in the page.
 - **Below a checkpoint** the kept spend entry stays the built three words (`nf`, its record, `wMemo`). They
@@ -650,9 +668,15 @@ unequal warm ones**: the wallet that built the payment and holds its seller's KE
 the same seed that holds none, and one that holds the records of other sellers. The requests of a recovery, and
 their order, are the same for all three, and the same for a wallet that owns a taxed spend with an envelope, for
 one that owns none, and for one whose envelope fails to open; `paymentKemAt` is asked for every
-envelope-bearing entry of the page, in page order, or for none. Mutants, each turning it red: one that fetches
+envelope-bearing entry of the page, in page order, or for none. **The page of the test holds an entry with both
+envelopes and two entries to one recipient at one version:** the asserted list is the exact ordered calls, one
+per envelope, the role 0 call before the role 1 call of one entry and the repeated recipient asked twice.
+**With a test hook that delays every signature verification** by longer than the whole read: in the ordered log
+of requests and verifications every request precedes the first verification, for the cold wallet as for the warm
+one. Mutants, each turning it red: one that fetches
 the KEM record for its own spend only; one that skips the call for a record it has cached, which passes the run
-with empty caches and fails the warm one), **`zpool_tax_late_note_below_checkpoint`** (a delivery key made usable after the checkpoint
+with empty caches and fails the warm one; one that verifies each uncached record before it sends the next call,
+whose order of calls is right and whose log is not; one that asks a repeated recipient once), **`zpool_tax_late_note_below_checkpoint`** (a delivery key made usable after the checkpoint
 passed a taxed spend: no read is made for the note, the spend is shown without its details, and the trace equals
 that of a wallet with no such note; after the named replay the split, the parties and the reference equal a
 fresh recovery's and the trace equals a fresh wallet's; a mutant that rereads the spend's page turns the trace
@@ -704,8 +728,10 @@ standing rulings is the owner's.
   publicly linked to this purchase from this seller; what §6.2 says the payment makes public, with its warning
   when few deposits can have funded it. **A change of any of these on a rebuild** (a new fee quote, a changed
   class or account, another root that moves the change) **is approved again**; the rebuild takes the seller's
-  side from the pending record and reads it again only after a refusal or a landed state that shows a change
-  (§6.2), and the checked comparison of the
+  side from the pending record and reads it again only under part 1's refresh rule
+  ([ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005): the one list of refusals, this route's verifier
+  refusal on a replaced auditor key among them; §6.2), the deposit warning is computed again from the kept
+  deposit data whenever a public term of `D_min` moved (§6.2), and the checked comparison of the
   change is repeated. It warns before it pays a `payId` its own record holds as paid on either route, decides
   the fit (ZPX-0014) and submits. Its reads before a payment are those §6.2 lists, none keyed by a note, a label
   or a nullifier. A receiver's call walks the pages. No gas figure in code. *Tests:* SDK
@@ -736,7 +762,10 @@ credited account the occupancy of the slots its credit writes, as part 1's ZTX-0
 `pending` that holds points, or just rolled over, where the points were deleted and `pendingSeq` stayed); a
 public fee of 0 or not. Two payments of one form can so fall on both
 sides of a limit. It refuses `TX_EXCEEDS_CHAIN_LIMIT` with the figures and the limits and names the forms that fit; the node
-refuses by the same name from its own read. By today's estimate the dearest form (T2 within bounds with fee (d))
+refuses by the same name from its own read. **At a retry the occupancy is the kept record's** and is not read
+again; it can move with no refusal (a rollover, a credit), so the node's own read is the guard and its refusal
+of a payment that fits by the record is a changed value of the refresh rule (ZTX-0030's last bullet, on this
+entry). By today's estimate the dearest form (T2 within bounds with fee (d))
 is over a cap of `2^24`: it is specified, built and tested like every other form, lands on a chain whose cap
 holds it, and is refused at send time, by name, where the cap does not.
 
@@ -747,7 +776,10 @@ auditor link; a block gas limit set between a payment to receivers credited
 before and the same payment to new receivers, and one set between a payment to a receiver whose `pending` is
 occupied and the same payment right after that receiver's rollover: in each pair the first is built and lands,
 the second is refused before any proof; a mutant that decides on the form alone builds the second, which the
-chain refuses, and so does one that prices a credit by `pendingSeq ≠ 0`); node
+chain refuses, and so does one that prices a credit by `pendingSeq ≠ 0`), `zpool_tax_fit_retry_after_rollover`
+(part 1's `ztax_fit_retry_after_rollover` on this entry, the tax account rolled over between two attempts: the
+retry reads nothing, the node refuses with zero sends, one new read, then the refusal before any further proof;
+its control and mutants as there); node
 `zpool_tax_exceeds_chain_limit`; `PoolWithdrawTax.t.sol` `test_noGasCondition_inEntry` (the dearest form lands
 under a cap and a block limit that hold it). Mutants as ZTX-0030's.
 
@@ -759,12 +791,13 @@ and decrypts nothing ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)); the op
 wallet after inclusion.
 
 - **Admission: one rule over both fee parts, counting only what is payable to this node.** For this entry it
-  takes the place of "the public `fee` at the quote" (ZAP-0057, NODE-JOB-0030) and of PTX-0040's floor comparison
-  taken alone. In token base units:
+  takes the place of "the public `fee` at the quote" (ZAP-0057, NODE-JOB-0030). It is PTX-0040's one sum,
+  converted once, with this route's two parts, its `pub` (the entry's own `fee` word to `relayer`) and its
+  names; where PTX-0040 refuses a fee leg to another UA, here that part counts 0. In token base units:
 
   ```text
   paid      = (fee × shieldScale   if `relayer` is this node's fee recipient, else 0)
-            + (floorBase           if `feePayee` is the hidden-fee UA this node's fee file names, else 0)
+            + (floorBase           if `feePayee` is this node's `hidden_fee_ua` for the entry, else 0)
   floorBase = (feeFloor + ⌊feeRateLo·minAmt / 10^6⌋) × shieldScale      (the words in force, PTX-0040)
   ```
 
@@ -782,12 +815,19 @@ wallet after inclusion.
   | converted | `⌊paid × rate⌋ ≥ quote`, the built conversion and its rounding |
 
   Else `POOL_FEE_BELOW_QUOTE` with zero sends. `paid` is never compared with a native quote without `rate`, and
-  the two parts are never converted or rounded apart. *Worked example at a scale other than 1:* `shieldScale =
+  the two parts are never converted or rounded apart. **The ends of a converted rule:** a quote of 0 is met by
+  every job, `paid = 0` included. A `rate` of 0, which the fee file accepts, converts every `paid` to 0 (the
+  built check is `paid × units ≥ quote × per`): with a positive quote no payment is enough, every job is
+  `POOL_FEE_BELOW_QUOTE`, and no minimum is announced for the entry. *Worked example at a scale other than 1:* `shieldScale =
   100`, `rate = "5/10"` (half a native base unit per token base unit), a gas quote of 75 native base units.
   `fee = 1` and no leg: `paid = 100`, `⌊100 × 5/10⌋ = 50 < 75`, refused, although 100 is above 75. `fee = 2`:
   `paid = 200`, `100 ≥ 75`, taken. `fee = 1` with a fee leg to this node's UA, `feeFloor = 1` and
-  `⌊feeRateLo·minAmt / 10^6⌋ = 0`: `floorBase = 100`, `paid = 200`, taken. The least `paid` is `⌈75 × 10 / 5⌉ =
-  150` token base units. A part payable to another address
+  `⌊feeRateLo·minAmt / 10^6⌋ = 0`: `floorBase = 100`, `paid = 200`, taken. The admission threshold is
+  `⌈75 × 10 / 5⌉ = 150` token base units; `paid` moves in steps of `shieldScale`, so the least `paid` a job can
+  carry here is 200. *And a case that only one conversion on the sum passes:* `shieldScale = 100`,
+  `rate = "5/1000"`, a quote of 1; `fee = 1` with a fee leg to this node's UA whose `floorBase` is 100:
+  `paid = 200`, `⌊200 × 5/1000⌋ = 1 ≥ 1`, taken, while each part converted alone is `⌊100 × 5/1000⌋ = 0` and
+  0 + 0 would refuse it. A part payable to another address
   or UA counts 0: a hidden fee to a UA the node does not name, or on a node that names none, adds nothing, and
   the job is priced on its public fee alone. An entry that resolves to no charge (`"0"`), or an operator
   without a policy, is relayed with neither part: free relay stays. The hidden `F` is never read; `floorBase` is
@@ -795,14 +835,34 @@ wallet after inclusion.
   the hidden part alone: ZAP-0093's refusal of a charged pool entry on a chain whose `fee_recipient` is unset
   applies to this entry only when the node names no hidden-fee UA either. The public part then counts 0, and the
   job carries `relayer = 0` with `fee = 0` (`FeeWithoutRelayer` otherwise). **The announce** (ZAP-0089) gains for this entry `fee_min.pay_with_tax`, the
-  least `paid` it takes, a decimal string in **token base units** (for a converted entry `⌈quote / rate⌉`, a
-  value that moves; the wallet picks `fee`, in shielded units, so that `fee × shieldScale` plus the floor part
-  that counts reaches it), and `hidden_fee_ua`, the node's hidden-fee UA or 32 zero bytes when it names none (then
-  only the public part counts): a wallet binds `relayer`, `fee` and `feePayee` from it before it proves.
+  admission threshold: the least `paid` that passes, a decimal string in **token base units** (`"0"` where no
+  fee is charged; the fixed minimum; for a converted entry at a rate `units/per`, `⌈quote × per / units⌉`, a
+  value that moves, `"0"` at a quote of 0, and **no key at all** when `units = 0` and the quote is positive, as
+  ZAP-0089 announces no minimum for an entry it cannot take; the wallet picks `fee`, in shielded units, so that
+  `fee × shieldScale` plus the floor part that counts reaches it), and `hidden_fee_ua`, the value the entry
+  resolves to or 32 zero bytes when it names none (then only the public part counts): a wallet binds `relayer`,
+  `fee` and `feePayee` from it before it proves.
+- **The fee file's key `hidden_fee_ua`** (new; the one definition for the three taxed routes: PTX-0040's "the
+  operator's hidden-fee UA" and part 1's ZTX-0031 read this key). *Where:* a token's table, `default` or a
+  function's entry of the fee file, beside `rate` and `min_amount` (NODE-JOB-0037), whose list of fee settings
+  gains it; today's loader refuses the key as it refuses any unknown one. *Encoding:* a string of `0x` and 64
+  hex digits, the UA; it is a public account id and no secret. *Unset:* the node names no hidden-fee UA for
+  that entry. *Inheritance:* as every fee setting: a function's entry without it takes its token's value, and
+  the entry is resolved by NODE-JOB-0037's order (the function under the token, the token, the function under
+  `default`, `default`). *At load:* any other shape, and 32 zero bytes, are `RELAY_FEE_CONFIG` with the
+  table's name. The UA is not looked up at load (an EVM chain's tokens are not a static list): a UA that is
+  not a registered Zether account makes every job that names it fail its simulation (`AccountNotRegistered`),
+  so it earns nothing and takes nothing wrongly. *Read by:* the admission above, for the function
+  `mtxPoolPayWithTax` under the job's token, and the announce's `hidden_fee_ua`, both from the one resolved
+  value.
 - **Gateway and identity.** NODE-GW-0003's list of unsigned Zether entries and ZAP-0090's table gain
   `mtxPoolPayWithTax`: door A takes it as a `call` job in `~gateway`; its `intent_id` is the EIP-712 digest of
   `ZetherPoolPayWithTaxCtx`, all 32 bytes before the reduction, computed by the node from the named fields (a
-  client value that differs is `400 BAD_PAYLOAD`). It claims its nullifier as a withdraw does, one live job of a
+  client value that differs is `400 BAD_PAYLOAD`). **The door's fee-0 rule reads the counted payment, not the
+  public `fee`:** for this entry the effective fee of NODE-GW-0001 is `paid`. A job taken on its hidden part
+  carries `fee = 0` and is no fee-0 job; one with `paid = 0` (an entry priced `"0"`, or parts payable
+  elsewhere) stays under the fee-0 rule as ZAP-0089 has it for every unsigned job: a `private` chain takes it,
+  a `public` one only under a sponsor policy. It claims its nullifier as a withdraw does, one live job of a
   nullifier across the four entries of class `first_spend` (NODE-JOB-0030): the two withdraws, this entry and
   the ragequit; it is settled by the same consumption read, draws on
   `pool_work_per_minute`, and takes its next origin generation by NODE-JOB-0022 as the withdraws do. Until the
@@ -817,14 +877,15 @@ wallet after inclusion.
   block or removed by a reorganisation, so the job waits under `POOL_INPUT_STALE: <input>` and resumes if the
   input returns; it ends `dead` with `POOL_REPROVE` only on evidence at a **final** block that its bytes can
   never land: its block bound passed, or its class retired (an id is never reused). **A written nullifier is
-  not on that list.** It is this row's consumption read, `poolNullifier(nf)` as for the withdraws: a job whose
-  nullifier is written, by its own transaction or by another operation (another relayer's copy, another device's
-  spend, a ragequit), ends `consumed` (NODE-JOB-0031), never `dead` and never `POOL_REPROVE`. Whose spend it was
+  not on that list.** The settlement's order is NODE-JOB-0030's, unchanged: the job's own operation that
+  succeeded is `mined`, and that comes first. Otherwise the row's consumption read, `poolNullifier(nf)` as for
+  the withdraws, decides: a job whose nullifier was written by another operation (another relayer's copy,
+  another device's spend, a ragequit) ends `consumed` (NODE-JOB-0031), never `dead` and never `POOL_REPROVE`. Whose spend it was
   is the wallet's landed predicate (ZPX-0012), not the node's.
   A journaled job ends only at its settlement. Never `dead` while
   a sent transaction may still land.
-- **Operators' note:** one new entry; a hidden fee needs the operator's Zether account, named in the fee file,
-  or it counts nothing; two announce fields; `max_gas_per_tx` must hold the forms it relays (§7).
+- **Operators' note:** one new entry; a hidden fee needs the operator's Zether account, named in the fee file
+  by the new key `hidden_fee_ua`, or it counts nothing; two announce fields; `max_gas_per_tx` must hold the forms it relays (§7).
 
 *Tests:* `scaas-node` `zpool_tax_relay`, **`zpool_tax_admission`** (a public fee at the quote and no leg: taken;
 a public fee of 0 and a floor at the quote with `feePayee` ours: taken; each part below the quote and their sum
@@ -839,16 +900,36 @@ a job with `relayer = 0`, `fee = 0` and a floor that meets the rule is taken, an
 it is `POOL_FEE_BELOW_QUOTE`; mutants, each turning one of these red: one that compares `paid` with the quote
 without `rate` takes `fee = 1`; one that leaves `shieldScale` out of the public part refuses `fee = 2`; one that
 leaves it out of `floorBase` refuses the third; one that applies ZAP-0093's refusal whenever `fee_recipient` is
-unset refuses the hidden-only job), `zpool_tax_gateway_op` (`POST /v1/op`:
+unset refuses the hidden-only job; **the single-conversion case, `shieldScale = 100`, `rate = "5/1000"`, a quote
+of 1:** `fee = 1` with a `floorBase` of 100 payable to this node is taken, each part alone is refused, and a
+mutant that converts each part apart and adds the results refuses the first; in the first example `"150"` is
+asserted as the announced threshold and a job cannot carry less than 200; **the ends:** a converted rule at a
+quote of 0 takes a job with `fee = 0` and no leg and announces `"0"`; `rate = "0"` with a quote of 1 refuses a
+job of any `paid`, `POOL_FEE_BELOW_QUOTE` with zero sends, and the announce has no `fee_min.pay_with_tax` key; a
+mutant that announces `⌈quote / rate⌉` by a division fails at the zero rate, and one that takes every job at a
+zero rate turns the refusal red), **`zpool_tax_hidden_fee_ua_config`** (load, announce and admission in one run: a
+fee file with `hidden_fee_ua` in the token's table loads; the announce carries that value; a job with that
+`feePayee` and a sufficient floor is taken, and one with another UA counts 0; a function entry for
+`mtxPoolPayWithTax` with another value overrides the token's in the announce and in the admission, and a
+function entry without the key inherits it; no key anywhere: 32 zero bytes announced and the floor counts 0;
+a value of 63 hex digits, one without `0x`, and 32 zero bytes: each `RELAY_FEE_CONFIG` at load, the node not
+started. The control of the load case is today's loader, which refuses the key; mutants: an admission that
+reads the token's value past a function's override, and an announce read from another source than the
+admission's, each turn one case red), `zpool_tax_gateway_op` (`POST /v1/op`:
 taken, with the context digest as `intent_id`; a second post under that id answers the stored row; a plain
 hidden withdraw of the same nullifier while it is live, and a ragequit of it: each refused by the claim, and
 each taken once the taxed job is terminal; a taxed job whose `valid_until` passes before any send: "expired
-before submit"; a client id that differs: `BAD_PAYLOAD`), **`zpool_tax_refusal_not_terminal`** (a `TaxAccountMismatch` seen at a head that a
+before submit"; a client id that differs: `BAD_PAYLOAD`; **on a `public` chain with no sponsor policy:** a job
+with `fee = 0` and a hidden part that meets the rule is taken; one with `paid = 0` on an entry priced `"0"` is
+refused by NODE-GW-0001's fee-0 rule and taken once a sponsor policy matches; on a `private` chain both are
+taken; a mutant door that reads the public `fee` refuses the first), **`zpool_tax_refusal_not_terminal`** (a `TaxAccountMismatch` seen at a head that a
 reorganisation then removes: the job waited `POOL_INPUT_STALE` and lands; one that is final and stands: the job
 waits until its bound and ends `POOL_REPROVE`; a class retired at a final block: `POOL_REPROVE` at once; **the nullifier written while the job
 waits, once by a ragequit and once by another relayer's copy of the same bytes: `consumed` both times, never
-`dead` and never `POOL_REPROVE`**; mutants: one that ends the job on the first simulated mismatch kills the first
-case, and one that ends a job `dead` on a written nullifier turns the two consumption cases red),
+`dead` and never `POOL_REPROVE`; and the control beside them, the lane's own transaction lands and writes the
+nullifier: `mined`**; mutants: one that ends the job on the first simulated mismatch kills the first
+case, one that ends a job `dead` on a written nullifier turns the two consumption cases red, and one that
+settles by the consumption read before it asks for its own receipt ends the control `consumed`),
 `zpool_tax_fee_floor_below_quote_refused` and its control, **`zpool_tax_relay_ignores_fee_leg`** (two valid jobs
 equal in every public word, whose hidden `F` differs, one at the floor and one far above: the same relay
 decision, and each job's own bytes forwarded unchanged; its control is the quote test, where a public word
@@ -863,7 +944,7 @@ on anvil with real proofs.
 |---|---|---|
 | Public | that a taxed purchase was made from the pool; `payee`, `taxAccount`, the class and its words, `minAmt`; the root and association root used; the public `fee` and `relayer`; whether a hidden fee leg, `payId`, each envelope and the auditor copies are present; time | the buyer; `N`, `T`, `F`, `w`; the note's value and the change |
 | Payee | `N`; `payNo` with its envelope; the buyer only from its own order | the buyer otherwise; `T` beyond what a T1 class implies; `F` |
-| Tax account's holder | `T`, the seller, the class; `N` as far as the mode gives it (T1 almost exactly, and exactly at a rate of 100 %, where `T = N`; T2 a range; T3 only `minAmt ≤ N ≤` the token's ceiling less `T`, its own `T` lowering the ceiling on `N`) | the buyer, unless the token has the auditor link and the state holds the auditor key; `N` exactly, except in T1 at 100 %; `F` |
+| Tax account's holder | `T`, the seller, the class; `N` as far as the mode gives it (T1 at a positive rate the integers `N` that give this `T`, at most `⌈10^6/ρ⌉` of them and one value wherever the interval holds one, always at 100 %, where `T = N`; at a rate of 0 nothing from the rate; T2 a range; T3 only `minAmt ≤ N ≤` the token's ceiling less `T`, its own `T` lowering the ceiling on `N`) | the buyer, unless the token has the auditor link and the state holds the auditor key; `N` exactly, except in T1 where the interval holds one value; `F` |
 | Fee payee | `F` after inclusion; in (d) a range for `N` | `N` in (c), `T`, the buyer |
 | Relayer of the public fee | the public row | every hidden value |
 | Auditor, when the copies are present | `N`, `T`, `F` | `payNo`; the buyer, unless the token has the auditor link |
@@ -920,7 +1001,7 @@ grouped, and a group that is linked once by timing or by the seller is linked to
 the common choices, and it says so when a choice is rare for the token.
 
 **Modes and classes.** The mode of a class is public and equal for every payer of that class, so it splits
-nothing further than the class does. T1 lets the state compute `N` from `T` (exactly at 100 %), T2 a range, T3 a ceiling on `N`
+nothing further than the class does. T1 at a positive rate lets the state compute the interval of `N` from `T` (part 1's §7.1: one value wherever it holds one, always at 100 %; nothing at a rate of 0), T2 a range, T3 a ceiling on `N`
 that its own `T` lowers: knowledge about a payment, not about its payer.
 
 **Who paid is not on chain.** A seller attributes a payment by the proven `payId`, the `payNo` it opens, the
@@ -940,15 +1021,23 @@ is a commitment under a fresh salt; a repeated `payId` links instalments (PTX-00
 **Reads before the payment: once, direct, and kept** (owner 2026-12-22; part 1's
 [ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005)). The wallet reads everything about the payment once,
 before the first build, directly: no uniform schedule hides this read and nothing is fetched to disguise it. It
-keeps the answer with the pending operation in its sealed store: the seller, the tax account, the auditor, the
-fee payee, the keys and versions, each KEM record with the state it was checked against, the class's words,
-the floors, and **the snapshot behind the deposit warning** (`D_min`, `K_max`, `K_min` and the page positions
-they were counted at). A retry or a rebuild (a new quote, another relayer, another root) uses that record and
-asks a node nothing about the seller. It reads again, directly, only when a value changed (the contract
-refuses, or the landed state shows it) or the record is lost, and the person confirms what changed. **What the
-reused record cannot notice:** a recipient's newer KEM version, so whoever could open the seller's KEM key at
-the time of the read can open the envelope; and deposits or ragequits after the snapshot, so the warning's
-counts are those of the first build. The uniform, page-driven reads are for the scan and the recovery of
+keeps the answer with the pending operation in its sealed store. **What the record contains is part 1's one
+list** (ZTX-0005: the seller, the tax account, the auditor, each fee payee the read covered with its key, the
+keys and versions, each KEM record with the state it was checked against, the class's words, the floors, the
+occupancy of each credited account), and this route adds one item, **the deposit data behind the warning**:
+the page positions the count ran to, and from the `poolDeposits` and `poolSpends` pages up to them, for each
+admitted deposit its public value or the mark that it is hidden, the wallet's own deposit, and the number of
+ragequits. It holds the data and not the three numbers. A retry or a rebuild (a new quote, another relayer,
+another root) uses that record and asks a node nothing about the seller. **The warning is computed again, from
+the kept data and with no read, at every rebuild that moves a public term of `D_min`** (the public `fee`, a fee
+leg added or dropped, the class, a floor or `minAmt` after a refresh): `D_min`, `K_max` and `K_min` are those of
+the payment about to be proven, and a count that fell to the wallet's number waits for the user as at the
+first build. When it reads again is part 1's refresh rule, one for both routes (ZTX-0005; on this route the
+verifier's refusal on a replaced auditor key is `BadAuditorLink` or `BadTaxSigma`), the person confirming what
+changed. **What the reused record cannot notice:** a recipient's newer KEM version, so whoever could open the
+seller's KEM key at the time of the read can open the envelope; a KEM record replaced by a reorganisation
+(an accepted limit, owner 2026-12-22: ZPX-0009 says what then re-opens); and deposits or ragequits after the kept positions, so the warning counts
+the deposits of the first build, under the terms of the present one. The uniform, page-driven reads are for the scan and the recovery of
 history (ZPX-0012), where a node would otherwise see all of a client's purchases. To build the payment a client needs values keyed by the seller:
 `taxAccountOf(payee)`, the keys of the payee, the tax account and the fee payee, and with an envelope the
 recipient's payment KEM record. They are public data keyed by the payee, which a payer may read (the pool SDK's
@@ -997,10 +1086,18 @@ least" in every case. Mutants, each turning its case red: one that counts every 
 first case; one that counts a hidden deposit into `K_min` does not wait in the third; one that ignores the
 ragequits does not wait in the fourth); **`zpool_tax_pending_record_reused`** (part 1's `ztax_pending_record_reused` on this route, with a recording
 node: after the first build a retry through another relayer and a rebuild on a newer root make zero requests
-keyed by the seller, the tax account, the auditor or a KEM record, and show the warning's counts of the first
-build although a deposit was added since; `TaxAccountMismatch` in the simulation the relayer reports: one new
-direct read, the change shown and confirmed before the proof; the record deleted: read again; mutants that read
-at every rebuild, and that recount the deposits at a rebuild, each turn a case red);
+keyed by the seller, the tax account, the auditor or a KEM record, and with unchanged terms show the warning's
+counts of the first build although a deposit was added since; **a rebuild whose terms moved, with the wallet's
+threshold at 2:** admitted public deposits of 110 and 200, `minAmt = 100`, a T1 class of 10 % and a public fee
+of 0, so `D_min = 110`, "at most 2", `K_min = 2` and no wait; the new quote sets the public `fee` to 1, so
+`D_min = 111`: the rebuild makes zero requests, shows "at most 1" and waits before any proof; the control, a
+new quote that leaves `fee` at 0, shows "at most 2" and does not wait; `TaxAccountMismatch` in the simulation
+the relayer reports: one new direct read, the change shown and confirmed before the proof; **the auditor key
+replaced: the verifier's refusal (`BadTaxSigma`, and on a token with the auditor link `BadAuditorLink`) of a
+proof the reference verifier accepts: one new read and the confirmation before the next proof**; the record
+deleted: read again; mutants, each turning a case red: one that reads at every rebuild; one that counts pages
+newer than the kept positions at a rebuild; one that keeps the first build's three numbers, which does not wait
+at `fee = 1`; one that retries after the verifier's refusal from the old record);
 `zpool_tax_cross_route_payId_warning` (a `payId` paid from the balance, then asked from the
 pool: warned before the proof; the control with a fresh `payId` is not).
 
@@ -1142,5 +1239,21 @@ form removed for a chain's gas limit.
   (ZPX-0015); ZAP-0093's refusal stands for a node that names neither. *Proposal, applied in the closing check*
   (controller's call 2026-12-22; owner: no, the owner may override). Not taken: refusing the entry there, which
   would contradict "a public fee of 0 and a floor at the quote: taken".
+- **P9. The fee file's key for the operator's hidden-fee UA is `hidden_fee_ua`** (ZPX-0015), on a token's,
+  `default`'s or a function's table, a `0x` string of 64 hex digits, inherited as every fee setting, refused at
+  load when malformed or zero; the announce's field of the same name reads the same resolved value. *Proposal,
+  applied in the second closing check* (run Z7; controller's call 2026-12-22; owner: no, the owner may
+  override). One key serves the three taxed routes; PTX-0040 names the UA and no key. Not taken: a key in
+  `node.toml`, which holds no fee policy.
+- **P10. The door's fee-0 rule reads `paid`, not the public `fee`, for this entry** (ZPX-0015): a job taken on
+  its hidden part is not refused as free traffic on a `public` chain. *Proposal, applied* (run Z7). Not taken:
+  a sponsor policy for every hidden-only payment, which would make the hidden part count for nothing there.
+- **P11. A converted rule with a rate of 0 and a positive quote takes no job and announces no minimum; a quote
+  of 0 takes every job** (ZPX-0015). *Applied* (run Z7): it is what the built check answers.
+- **P7, amended in the second closing check (run Z7):** the kept record holds the deposit data, and the warning
+  is computed again from it, with no read, whenever a public term of `D_min` moves (§6.2).
+- Part 1's O9 and O11 (a retry through a relayer whose hidden-fee UA is not in the record; the fit at a retry)
+  and the owner's ruling on a KEM record replaced by a reorganisation (the reference unavailable to a wallet
+  restored from its seed, an accepted limit) answer for this route too.
 - Part 1's O3 (the dependency cap) and O4 (a KEM version dedicated to one token is not honoured by a taxed
   envelope) answer for this route too.
