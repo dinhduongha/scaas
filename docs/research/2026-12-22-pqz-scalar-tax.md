@@ -21,7 +21,8 @@ still cannot fail; the trust model does not change." This note tests it.
 it can move no value to the state. The target case needs the payer to prove the split inside the transfer relation:
 one new relation, `R_TX_TAX`, over the existing `R_TXM` (the multi-recipient transfer), with the rate supplied by the
 contract. The state's balance
-then grows by the existing homomorphic addition only. The same rule (net, tax, an optional minimum; the relayer fee in one of four modes: none, public and
+then grows by the existing homomorphic addition only. The tax has three modes, a menu as the fee has: exact at a public rate, hidden within public
+percentage bounds, or hidden above a fixed floor (§4.6). The same rule (net, tax, an optional minimum; the relayer fee in one of four modes: none, public and
 fixed, hidden above a fixed floor, hidden above a percentage floor) runs on two routes: from the buyer's confidential balance, or from the anonymity
 pool with the buyer hidden (§6).
 
@@ -239,7 +240,7 @@ The taxed payment has no decoy legs (owner 2026-12-22).
 | | From the confidential balance | Through the pool (§6) |
 |---|---|---|
 | Amounts `N`, `T` | hidden | hidden |
-| Rate | public word, so the rate class of the purchase (8 % or 10 %) | public |
+| Rate | by tax mode (§4.6). T1: `ρ`, so the rate class of the purchase (8 % or 10 %); T2: `ρ_min` and `ρ_max` only; T3: `T_min` | the same |
 | Item or category | not on chain, beyond the rate class; a clear order reference would add it (ARCH-POS-0017) | the same |
 | Buyer → seller link | public: `fromUA`, both leg UAs, and `taxAccountOf(S)` names `S` again | the seller public, the buyer hidden |
 | Timing | public | public |
@@ -350,6 +351,112 @@ for the relayer; there is no sender's group, since the change is a note. In Lige
 `u = Aᵀr + e1` block with its ranges, so the hidden fee's second group is the part that is not shown to fit
 (§6.7).
 
+### 4.6 The tax modes: a menu, as for the relayer fee (owner 2026-12-22)
+
+The tax supports several modes, as the relayer fee does (§5.6), not one fixed mode (owner 2026-12-22). In every mode
+`T` travels as a tax ciphertext under the tax account's key, so a hidden payment pays its tax hidden (question 6);
+the state decrypts `T`; the contract, not the buyer, writes the mode's words into the statement.
+
+| Mode | Statement | Rows | Added witness bits [estimate] | Can a buyer underpay? |
+|---|---|---|---|---|
+| (T1) Exact percentage | `T = ⌊ρ·N / 10^6⌋`, `ρ` public | 8–9 (§4.1) | about 360 | no: `T` is determined |
+| (T2) Hidden, bounded by percentage | `10^6·T ≥ ρ_min·N`, optionally `10^6·T ≤ ρ_max·N` | 13, optionally 14 | about 500, about 1,000 with `ρ_max` | not below `ρ_min` |
+| (T3) Hidden, above a fixed floor | `T ≥ T_min`, `T_min` public | 15 | about 79 | not below `T_min`; the floor does not follow the price |
+
+```
+row 13   ρ_min·d_N[i] + y[i] + k[i−1] = 10^6·d_T[i] + 16·k[i],   i < 21,  d_N[i] = d_T[i] = 0 for i ≥ 16,
+         y[i] ∈ [0, 16),  k[−1] = k[20] = 0
+         hence 10^6·T = ρ_min·N + Y,  Y ≥ 0:   the lower bound, what the state needs
+row 14   10^6·d_T[i] + z[i] + k′[i−1] = ρ_max·d_N[i] + 16·k′[i],  i < 21,  z[i] ∈ [0, 16),  k′[−1] = k′[20] = 0
+         hence ρ_max·N = 10^6·T + Z,  Z ≥ 0:   the upper bound, which protects the buyer
+row 15   x[i] + τ[i] + k″[i−1] = d_T[i] + 16·k″[i],   i < 16,  τ = digits(T_min) public,  x[i] ∈ [0, 16)
+         hence T = T_min + X,  X ≥ 0:   row 12 of §5.6 on the tax leg
+```
+
+Rows 13 and 14 are row 11 of §5.7 with other words: a 21-digit difference (`T, N < 2^64`, rates `≤ 10^6 < 2^20`, so
+each difference is below `2^84`), 84 digit bits and 20 carries of about 21 bits each. Every term in rows 13–15 is
+below `2^25`. Rows 1–7, row 10 (`minAmt`) and the fee rows are the same in every mode. A buyer sending 2 % has no
+valid proof in T1, nor in T2 with `ρ_min` above 2 %: both answer the owner's first objection (§4.1).
+
+**What each party learns.**
+
+| Mode | The public learns | The state learns | Fit |
+|---|---|---|---|
+| T1 | `ρ` of each payment, so its rate class | `T`, hence `N` within `10^6/ρ` units (10 at 10 %): `N` almost exactly | a tax on value with rate classes enforced on chain |
+| T2 | `ρ_min` and `ρ_max` only; not the rate paid, not a rate class | `T`, and `10^6·T/ρ_max ≤ N ≤ 10^6·T/ρ_min` (at 8 % and 10 %: `10·T ≤ N ≤ 12.5·T`); with the lower bound only, `minAmt ≤ N ≤ 10^6·T/ρ_min` | one legal rate with tolerance, or a floor the state accepts as enough |
+| T3 | `T_min`, and that a tax is paid | `T`; nothing about `N` beyond `N ≥ minAmt` | a flat levy per payment. It does not scale with the price, so it is not a tax on value: a purchase of any size is valid at `T = T_min` |
+
+A fourth mode, a fixed public tax amount, was considered and dropped (owner 2026-12-22): not sensible for a tax.
+
+**What T2 and T3 do not give.** The chain enforces the floor and nothing above it. In T2, on a token whose goods
+carry 8 % and 10 %, a payment for a 10 % good at 8 % has a valid proof, and the state, which reads `T` and not `N`,
+cannot tell which rate was applied. It learns the effective rate only where it learns `N`: as the token's auditor,
+or from the seller's declaration (question 4). Rate classes enforced on chain need T1 with the class sources of
+§4.1, or one `ρ_min` per class, which makes the class public again. In T2 and T3 the buyer, as prover, picks `T`
+inside the bounds; in practice the seller's request names it. Without `ρ_max` nothing stops an over-payment but the
+buyer's wallet, which shows it.
+
+**Finding: rounding at T2's lower bound.** `10^6·T ≥ ρ_min·N` is `T ≥ ⌈ρ_min·N / 10^6⌉`, a ceiling, while T1 and the
+public kinds floor (CTR-AS-0019). With row 14 this can leave no valid `T`: `N = 1`, 8 % and 10 % ask `T ≥ 1` and
+`T ≤ 0`. A valid `T` is certain only for `N ≥ 10^6 / (ρ_max − ρ_min)` (50 units at 8 % and 10 %), and with
+`ρ_min = ρ_max` only where `ρ·N` is a multiple of `10^6`. The floor form avoids it at the same cost: row 13 with the
+public constant `10^6 − 1` on the left, `10^6·T + 10^6 − 1 = ρ_min·N + Y`, which is `T ≥ ⌊ρ_min·N / 10^6⌋`. Then
+every `N` has a valid `T`, and `ρ_min = ρ_max` is T1 exactly. Proposal: the floor form (question 29).
+
+**One relation per route, or one per mode?** A question for the spec, with a proposal.
+
+| | One relation per mode | One relation per route, a mode word selecting rows | One relation per route, one general pair of bound rows (proposal) |
+|---|---|---|---|
+| Ids | up to 3 per route, 6 in all, each with its gate, vectors in every client and a verifier dispatch arm; more with the fee modes | 1 per route | 1 per route |
+| Circuit | the mode's rows only: about 79 to about 1,000 bits | every mode's rows with selectors: about 1,440 bits (`360 + 1,000 + 79`) and the unused rows constrained to zero, a place for soundness errors | about 1,050 bits, always |
+| Public words | the mode's | a mode word and every mode's words | `ρ_lo`, `T_lo`, `ρ_hi`, `T_hi`; no mode word in the proof |
+| A new mode later | a new relation and id | a new id | none, if it is a setting of the four words |
+
+The general pair, in the floor form, with 22-digit differences (`10^6·T_lo < 2^84`, sums below `2^86`):
+
+```
+row 13′   10^6·T + 10^6 − 1 = ρ_lo·N + 10^6·T_lo + Y,   Y ≥ 0        T ≥ ⌊ρ_lo·N / 10^6⌋ + T_lo
+row 14′   ρ_hi·N + 10^6·T_hi = 10^6·T + Z,              Z ≥ 0        T ≤ ⌊(ρ_hi·N + 10^6·T_hi) / 10^6⌋
+```
+
+| Mode | `ρ_lo` | `T_lo` | `ρ_hi` | `T_hi` |
+|---|---|---|---|---|
+| T1 | `ρ` | 0 | `ρ` | 0 |
+| T2 | `ρ_min` | 0 | `ρ_max`, or `10^6` when absent | 0, or `2^64 − 1` when absent |
+| T3 | 0 | `T_min` | `10^6` | `2^64 − 1` |
+
+Two rows of 88 digit bits and 21 carries of about 21 bits, about 1,050 witness bits [estimate], against 360 for a
+relation that offers T1 only: about 700 bits more on a statement whose base is 981 (`R_TXM` at `M = 2`). The effect
+on proof size and prover time is not measured; it is the number that decides between the columns. The combined
+forms come free (`T ≥ ⌊ρ_lo·N / 10^6⌋ + T_lo`, a percentage floor with a fixed amount added); `max(⌊ρ·N / 10^6⌋, T_min)` does
+not, and neither does a levy per quantity, which needs a hidden quantity witness; neither is proposed. The fee is
+the same lower row on the fee leg: mode (c) is `(0, F_min)`, mode (d) is `(p_min, 0)` (§5.6), so one bound row,
+used twice on the tax leg and once on the fee leg, carries the whole menu. The modes stay names in the token's
+configuration and in the docs; the proof sees words.
+
+**Fit.** No mode adds a leg, a ciphertext or a group: the bytes sent and stored differ by statement words only (up
+to four, 128 B in a PQZL statement). For `R_NOTE_OUT_TAX` the same rows enter the circuit, and the fit of §6.7 does
+not change class in any mode.
+
+**The anonymity set.** The words are public, and each value is a class (§6.5). Chosen per token, they are one value
+for every payment of the token and split nothing. Chosen per seller, they follow from the seller, who is public as
+the recipient, so they split nothing more than the seller does. T1 with several rates on one token splits by rate
+class (question 2, accepted); T2 with one pair of bounds does not, which is its gain over T1.
+
+**Where the mode is chosen.** Proposal, not a ruling: in the token's tax configuration beside the rates, under bit
+23 `TAX` and the rate's notice rule, as the fee mode and its floors are token configuration (§5.6, §5.7). The other
+choice is per seller, beside the tax account in the bit-21 `MODERATE` mapping (§4.4): question 31.
+
+**Fee modes × tax modes.** A payment is one tax mode and one fee mode, both read from configuration by the
+contract, neither chosen by the buyer beyond paying a relayer fee or not:
+
+| | Fee (a) none | Fee (b) public fixed | Fee (c) hidden, floor `F_min` | Fee (d) hidden, floor `p_min` |
+|---|---|---|---|---|
+| Legs | 2 | 2 | 3 | 3 |
+| Tax T1 to T3 | rows 13′–14′ | rows 13′–14′; the fee in row 7's public digits | rows 13′–14′ and the lower row on the fee leg | the same, with `minAmt > 0` |
+
+Twelve combinations, two leg layouts, one relation per route under the proposal.
+
 ## 5. A minimum confidential amount
 
 The owner adds (2026-12-22): an operation may require that the hidden amount sent is at least a public threshold
@@ -432,7 +539,8 @@ separate item from PQZ's.
 
 ### 5.6 The relayer fee: hidden with a fixed public minimum recommended, a hidden percentage as an option (owner 2026-12-22)
 
-**The four modes (owner 2026-12-22).** A payment carries one of:
+**The four modes (owner 2026-12-22).** The fee and the tax are one design: each is a menu of modes set in the
+token's configuration, and a payment is one of each (the grid in §4.6). A payment carries one of:
 
 | Mode | Legs and groups | Rows beyond the tax rows | Public sees | The relayer learns |
 |---|---|---|---|---|
@@ -609,7 +717,8 @@ pool is a separate design with its own proofs and is not analysed.
 **The rule.** Public words, all written by the contract: the tax rate `ρ`
 (§4.1), the fee-rate floor `p_min` and the relayer (§5.7), the optional floor `minAmt` (§5), the tax account by the token's
 mapping (§4.4), the fee floor `F_min` (§5.6). Hidden: the net `N` to the seller and `T = ⌊ρ·N / 10^6⌋` to the tax
-account, with `N ≥ minAmt`; and, when a relayer fee is paid, a third leg `F` to the relayer with `F ≥ F_min`
+account (tax mode T1; in modes T2 and T3 of §4.6 a `T` within the mode's public bounds, by its rows in place of rows 8–9,
+or the general rows 13′–14′ for all three), with `N ≥ minAmt`; and, when a relayer fee is paid, a third leg `F` to the relayer with `F ≥ F_min`
 (§5.6, recommended) or, on a token that opts in, `10^6·F ≥ p_min·N` (§5.7). No fee leg at a fee of 0. Rows 8–10
 and row 12, or row 11 with the opt-in, over the base-16 digits of each amount.
 
@@ -635,7 +744,9 @@ order and meaning of the public words and the refusals are one definition. The s
 encoding: a PQZL statement is 32-byte words in serialization v1, a pool statement is field words over `F_q`. So: one
 "rule block" of named words in a fixed order, placed in each statement by that statement's word rule; one contract
 library that reads the token's configuration and writes the block for both entries; one table of known answers
-(`N, ρ, p, minAmt → T, F`, and the refusals) in `smartcontracts/vectors/` read by both provers and every client. Two
+(`N, ρ, p, minAmt → T, F`, and the refusals; for the tax modes of §4.6 `T` is an input:
+`N, T, ρ_lo, T_lo, ρ_hi, T_hi → accept or the named refusal`, with rows for each of T1 to T3 at its bounds, one
+unit outside each, and the small `N` of §4.6's rounding finding) in `smartcontracts/vectors/` read by both provers and every client. Two
 proof systems, two ids, one rule.
 
 **Order.** Both routes are built before the freeze (owner 2026-12-22). Route (1) first: it needs no pool layer, it
@@ -738,6 +849,8 @@ words, and each value of a word is a class:
   another as purchasers. The owner accepts this (question 2). It does not split the set of deposits a payment may
   come from.
 - **`minAmt` and `p_min`.** Both are the token's, one value for every payment, so they split nothing.
+- **The tax mode and its words (§4.6).** Per token they split nothing; per seller they follow from the public
+  seller. Mode T2 removes the rate-class split above.
 - **The tax account (§4.4).** It follows from the seller, and the seller is public as the recipient, so no setting
   of the mapping shrinks the buyers' set. An own address per seller shows, in one public place and over time, how
   many pool payments that seller received, which its own credits show already. It becomes a real leak only if a
@@ -817,6 +930,10 @@ the floor.
 
 All rows but the first are [estimate]: bytes from the layout, gas at 64 per calldata byte and 1,530 per stored byte.
 
+**The tax modes** (§4.6) add no leg, no ciphertext and no group: up to four statement words, and between about 79
+witness bits (T3) and about 1,050 bits (the general rows 13′–14′) in place of rows 8–9's 360 [estimate]. Every row of the table stands; the
+proof growth it needs is circuit rows only and is unmeasured, like the rest.
+
 **Verdict.**
 
 - **Two legs fit** [estimate]: the added bytes are negligible, and the proof may grow by more than 30,000 B, far
@@ -858,7 +975,10 @@ payments as a small class. None of this narrows which deposit a payment may come
 **Recommendation: option 3**, with the rate public and floor rounding as CTR-AS-0019, and the tax account under the
 state's key: the token's default, or the address set for the seller (§4.4). It is the only option that answers the owner's objection on chain.
 Option 2 needs no cryptographic work and can ship first if detection is enough for a pilot. Do not build option 1 for
-tax. The minimum amount (§5) rides in the same relation as row 10, the relayer fee is one of four modes (§5.6): none, today's public
+tax. The tax is a menu of three modes in the token's configuration (§4.6): exact at a public rate (T1), hidden within
+`ρ_min` and an optional `ρ_max` (T2), hidden above a fixed `T_min` (T3); T2 and T3
+enforce a floor only, and only T1 enforces a rate class. Proposal: one relation per route with one general pair of
+bound rows, so the tax modes and the hidden fee modes are settings of public words and need no id each. The minimum amount (§5) rides in the same relation as row 10, the relayer fee is one of four modes (§5.6): none, today's public
 fixed fee, a hidden leg above the fixed floor `F_min` (row 12), or the hidden percentage opt-in (§5.7). `R_TX_TAX` is
 offered on sealed-opening tokens from the start, its legs grouped by trust (§4.5). The buyer pays by either route (§6.0, owner 2026-12-22):
 route (1) from the balance is built first and fixes the rule; route (2) puts the same rows into the pool as `R_NOTE_OUT_TAX`,
@@ -951,6 +1071,24 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
     about 26 M more state gas, and a proof of unknown size with about 17,000 B of room [estimate] (§6.7). Options:
     modes (a) and (b) only there at first (the proposal); the fee leg as a separate third step; or admit it after
     the measurement.
+
+27. **Which tax modes are offered?** *Answered (owner 2026-12-22): several modes, as for the relayer fee, not one
+    fixed mode.* Recorded as T1 exact percentage, T2 hidden within percentage bounds, T3 hidden above a fixed
+    floor (§4.6); a fixed public amount was dropped by the owner. T1 is the only one that enforces a rate class on chain; T3 does not
+    follow the price.
+28. **Is `ρ_max` required, optional or absent?** Proposal: optional. It costs about 500 witness bits [estimate] and
+    protects the buyer from an over-payment its own wallet already shows; it also bounds `N` from below for the
+    state.
+29. **Rounding at the lower bound: floor or ceiling?** `10^6·T ≥ ρ_min·N` as stated is a ceiling and, with `ρ_max`,
+    leaves small amounts with no valid `T`. Proposal: the floor form `T ≥ ⌊ρ_min·N / 10^6⌋`, as CTR-AS-0019 and the
+    exact mode (§4.6).
+30. **One relation per route, or one per tax mode?** Proposal: one per route, with one general pair of bound rows
+    and four public words (`ρ_lo`, `T_lo`, `ρ_hi`, `T_hi`), about 1,050 witness bits against 360 for T1 alone
+    [estimate, unmeasured]; no id, gate and vector set per mode (§4.6). A question for the spec; the measurement of
+    proof size decides it.
+31. **Where is the tax mode chosen: per token, or per seller?** Proposal: per token, in the tax configuration
+    under bit 23 `TAX` with the rate's notice rule. The other choice: per seller, in the bit-21 `MODERATE` mapping
+    beside the tax account (§4.4).
 
 ## 9. References
 
