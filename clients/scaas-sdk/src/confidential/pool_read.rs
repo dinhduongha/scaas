@@ -1,0 +1,489 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The Zether pool's reads (Zether anonymity L4 Task 4; ZAP-0056 "Integrity", "Which block", "Privacy"; ZAP-0078
+//! "Reads"), over the Zether reading layer ([`super::read`]'s rules R1 to R5): storage words and code only, at one block,
+//! every request `Purpose::FeedsDecryption` through the chain profile's list (named or default nodes; discovered ones
+//! only under the majority option with at least three).
+//!
+//! - **Whole pages.** A read asks the counters, the root rings, and every position from the reader's last one to the
+//!   end: `leaves`, the delivery records (and the code of each record's pointer), at the head the deposits' labels and
+//!   their `excluded` flags. Nothing is keyed by a value of the reader's notes: no nullifier, label, leaf or change
+//!   index of its own, and no page chosen around its position. The slots are `zether-prover`'s [`POOL_LAYOUT`] rows
+//!   (pinned against `test/v2/layout/namespaces.json`), the reading layer's map and array rules.
+//! - **The final read** ([`final_pages`]) feeds a scan, an acceptance, a recovery or a shown value: at the chain
+//!   profile's final block; the leaves since the reader's tree state rebuilt by `ua-rs`'s tree call, accepted only when
+//!   that root is the newest of `poolRoots()` read with them.
+//! - **The head read** ([`head_roots`]) gives a proof its roots only: the note root rebuilt from the leaves since the
+//!   last final checkpoint and checked against the newest note root there (with a followed leaf, its path); under
+//!   `CHAIN_DERIVED` the association tree rebuilt from that checkpoint's deposit position (from position 0 when the
+//!   head's `assocEpoch` is not the checkpoint's) and checked against the newest association root; under `NAMED_ASP`
+//!   the ASP ring as read, which only a verified list may witness (Task 8). It returns no leaf and no delivery record:
+//!   nothing of a head read is decapsulated or shown.
+//!
+//! A page run that rebuilds no ring root, or a ring with no root, is the node's fault: the read is refused as a failed
+//! read, nothing returned. UNAUDITED.
+// the pool's calls (Tasks 6 to 28) take these reads; until they land only the reads' tests (Task 4) do
+#![cfg_attr(not(test), allow(dead_code))]
+use super::words::{add, be, class_kind, map_slot, rec_slot, word, CLASS_TOKEN, PURPOSE, W};
+use crate::op::{addr20, evm, final_block, unhex};
+use crate::{Sdk, SdkError};
+use alloy::primitives::{Address, B256};
+use scaas_rpc::evm::EvmPool;
+use scaas_rpc::pool::{BlockChoice, ReadAt, ReadError};
+use scaas_rpc::{EndpointFailure, FailureKind};
+use scaas_ua::facade::zether_pool::tree::{
+    association_tree, note_tree, DepositPosition, PathFollow, TreeRun, TreeState, DEPTH, PAGE_MAX,
+    RUN_MAX_PAGES,
+};
+use zether_prover::state::{POOL_LAYOUT, POOL_ROOT};
+
+/// The Zether kinds of the factory record (R5), as the reading layer's.
+const ZETHER_KINDS: [u16; 4] = [2, 3, 10, 11];
+/// A root ring's slots (ZAP-0007's window).
+const RING: u64 = 30;
+/// `associationMode`: 1 `CHAIN_DERIVED`, 2 `NAMED_ASP` (ZAP-0044).
+const CHAIN_DERIVED: u64 = 1;
+const NAMED_ASP: u64 = 2;
+/// The most new positions one read takes (leaves, delivery records, deposits each).
+// ponytail: one read per call up to 2^16 new positions, so a node's `nextIndex` bounds no loop past it; a pool that
+// grows faster between two reads needs reads chunked under a later root (the checkpoints of Task 6).
+const READ_MAX: u64 = 1 << 16;
+
+fn lay(label: &str) -> Result<(u64, u64, usize, usize), SdkError> {
+    POOL_LAYOUT
+        .iter()
+        .find(|r| r.0 == label)
+        .map(|r| (r.1, r.2, r.3, r.4))
+        .ok_or(SdkError::Internal)
+}
+
+/// The namespace slot of `label`.
+fn ns(label: &str) -> Result<W, SdkError> {
+    Ok(add(&POOL_ROOT, lay(label)?.0))
+}
+
+/// The byte field `label` of word `w` (its `width` bytes at `byte` from the low end).
+fn field(w: &W, label: &str) -> Result<u64, SdkError> {
+    let (_, _, byte, width) = lay(label)?;
+    let b = w
+        .get(32 - byte - width..32 - byte)
+        .ok_or(SdkError::Internal)?;
+    Ok(b.iter().fold(0u64, |a, x| (a << 8) | u64::from(*x)))
+}
+
+/// The slot of mapping `label` at `key`, `inner` slots into the value.
+fn slot_of(label: &str, key: &W) -> Result<W, SdkError> {
+    Ok(add(&map_slot(key, &ns(label)?), lay(label)?.1))
+}
+
+/// A ring's 30 slots from its first row `label`.
+fn ring(label: &str) -> Result<Vec<W>, SdkError> {
+    let first = ns(label)?;
+    Ok((0..RING).map(|i| add(&first, i)).collect())
+}
+
+/// The node answered words that do not hold together (a page run rebuilding no ring root, a ring with no root).
+fn node_fault() -> SdkError {
+    SdkError::Rpc(scaas_rpc::RpcError::EndpointAllFailed {
+        last: None,
+        failover_revert: None,
+    })
+}
+
+/// A reader's position: the note tree's state after the leaves it read (its `next` the first leaf not read), the first
+/// delivery record not read, and the association tree's state after the deposits it read with the `assocEpoch` they
+/// were read under. A first read starts from [`Cursor::default`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Cursor {
+    pub tree: TreeState,
+    pub delivery: u64,
+    pub assoc: TreeState,
+    pub epoch: u32,
+}
+
+impl Default for Cursor {
+    fn default() -> Self {
+        Cursor {
+            tree: TreeState::empty(),
+            delivery: 0,
+            assoc: TreeState::empty(),
+            epoch: 0,
+        }
+    }
+}
+
+/// What one endpoint returned at one block, unchecked (compared whole under the majority option).
+#[derive(Clone, Debug, PartialEq)]
+struct Raw {
+    rec: W,
+    code: Vec<u8>,
+    modes: W,
+    counters: W,
+    roots: Vec<W>,
+    leaves: Vec<W>,
+    /// each record's word and its pointer's code
+    deliveries: Vec<(W, Vec<u8>)>,
+    assoc: Option<Assoc>,
+    asp: Option<(W, Vec<W>)>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct Assoc {
+    word: W,
+    roots: Vec<W>,
+    /// the position of the first label read
+    from: u64,
+    /// each label and its record's third word (`excluded` in it)
+    labels: Vec<(W, W)>,
+}
+
+/// Which words a read takes beside the counters, the note ring and the leaves.
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Final,
+    Head,
+}
+
+struct Plan<'a> {
+    factory: Address,
+    token: Address,
+    from: &'a Cursor,
+    kind: Kind,
+}
+
+/// An answer of the endpoint `at` the read cannot take.
+fn malformed(at: &ReadAt<B256>, text: &str) -> ReadError {
+    ReadError::Failure(EndpointFailure::new(
+        at.endpoint,
+        FailureKind::AnswerMalformed,
+        text,
+    ))
+}
+
+/// The positions `from..end` a read takes, bounded by [`READ_MAX`] before any is read.
+fn span(at: &ReadAt<B256>, from: u64, end: u64) -> Result<std::ops::Range<u64>, ReadError> {
+    if end.saturating_sub(from) > READ_MAX {
+        return Err(malformed(at, "a pool page run past the read's bound"));
+    }
+    Ok(from..end.max(from))
+}
+
+async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, ReadError> {
+    let at = &at;
+    let w = |slot: W| async move { word(pool, at, p.token, &slot).await };
+    let internal = |_| malformed(at, "layout");
+    let rec = word(pool, at, p.factory, &rec_slot(&p.token.into_array())).await?;
+    let code = pool.code_at(at, p.token).await?.to_vec();
+    let modes = w(ns("associationMode").map_err(internal)?).await?;
+    let counters = w(ns("nextIndex").map_err(internal)?).await?;
+    let mut roots = Vec::with_capacity(RING as usize);
+    for s in ring("roots[0]").map_err(internal)? {
+        roots.push(w(s).await?);
+    }
+    let next = field(&counters, "nextIndex").map_err(internal)?;
+    let mut leaves = vec![];
+    for i in span(at, p.from.tree.next, next)? {
+        leaves.push(w(slot_of("leaves[U]", &be(i)).map_err(internal)?).await?);
+    }
+    let mut deliveries = vec![];
+    if p.kind == Kind::Final {
+        let end = field(&counters, "deliveryCount").map_err(internal)?;
+        for i in span(at, p.from.delivery, end)? {
+            let r = w(slot_of("deliveries[U].leafIndex", &be(i)).map_err(internal)?).await?;
+            let ptr = Address::from_slice(&r[8..28]);
+            let c = if ptr.is_zero() {
+                vec![]
+            } else {
+                pool.code_at(at, ptr).await?.to_vec()
+            };
+            deliveries.push((r, c));
+        }
+    }
+    let mode = field(&modes, "associationMode").map_err(internal)?;
+    let (mut assoc, mut asp) = (None, None);
+    if p.kind == Kind::Head && mode == CHAIN_DERIVED {
+        let aw = w(ns("assocEpoch").map_err(internal)?).await?;
+        let mut ar = Vec::with_capacity(RING as usize);
+        for s in ring("assocRoots[0]").map_err(internal)? {
+            ar.push(w(s).await?);
+        }
+        let len_slot = ns("depositLabels.length").map_err(internal)?;
+        let n = u64::try_from(alloy::primitives::U256::from_be_bytes(w(len_slot).await?))
+            .unwrap_or(u64::MAX);
+        let epoch = field(&aw, "assocEpoch").map_err(internal)?;
+        // ZAP-0056: from the checkpoint's position at its epoch, else (an exclusion rewrote a leaf behind it) from 0
+        let from = if epoch == u64::from(p.from.epoch) {
+            p.from.assoc.next
+        } else {
+            0
+        };
+        let data = scaas_ua::keccak256(&len_slot);
+        let mut labels = vec![];
+        for i in span(at, from, n)? {
+            let label = w(add(&data, i)).await?;
+            labels.push((
+                label,
+                w(slot_of("deposits[V].excluded", &label).map_err(internal)?).await?,
+            ));
+        }
+        assoc = Some(Assoc {
+            word: aw,
+            roots: ar,
+            from,
+            labels,
+        });
+    }
+    if p.kind == Kind::Head && mode == NAMED_ASP {
+        let mut ar = Vec::with_capacity(RING as usize);
+        for s in ring("aspRoots[0]").map_err(internal)? {
+            ar.push(w(s).await?);
+        }
+        asp = Some((w(ns("aspSeq").map_err(internal)?).await?, ar));
+    }
+    Ok(Raw {
+        rec,
+        code,
+        modes,
+        counters,
+        roots,
+        leaves,
+        deliveries,
+        assoc,
+        asp,
+    })
+}
+
+/// R2, R4, R5 as the reading layer's: catalogued by the chain profile's factory as a Zether kind, a clone of a
+/// chain-neutral release whose `ChainEnv` is the chain profile's chain.
+fn token_checked(r: &Raw, chain_uid: &W) -> Result<(), SdkError> {
+    let (class, kind) = class_kind(&r.rec);
+    if class != CLASS_TOKEN || !ZETHER_KINDS.contains(&kind) {
+        return Err(SdkError::TokenUncatalogued);
+    }
+    let (_, env) = scaas_ua::factory::clone_env(&r.code).ok_or(SdkError::TokenUncatalogued)?;
+    if env.chain_uid != *chain_uid {
+        return Err(SdkError::ChainProfileMismatch);
+    }
+    Ok(())
+}
+
+/// The newest root of a ring of `count` pushes (slot `(count − 1) mod 30`); none before the first push.
+fn newest(ring: &[W], count: u64) -> Result<W, SdkError> {
+    let i = count.checked_sub(1).ok_or_else(node_fault)? % RING;
+    let r = *ring.get(i as usize).ok_or(SdkError::Internal)?;
+    if r == [0; 32] {
+        return Err(node_fault());
+    }
+    Ok(r)
+}
+
+/// `pages` appended to `from` through `ua-rs`'s tree call, in runs of its bound; with `follow`, that position's path.
+fn rebuild<T>(
+    from: &TreeState,
+    items: &[T],
+    follow: Option<u64>,
+    run: impl Fn(&TreeState, &[&[T]], Option<&PathFollow>) -> scaas_ua::wallet::Result<TreeRun>,
+) -> Result<TreeRun, SdkError> {
+    let mut follow = follow
+        .map(|i| u32::try_from(i).map(PathFollow::new))
+        .transpose()
+        .map_err(|_| SdkError::Argument)?;
+    let mut state = from.clone();
+    let mut last = None;
+    let mut chunks: Vec<&[T]> = items.chunks(RUN_MAX_PAGES * PAGE_MAX).collect();
+    if chunks.is_empty() {
+        chunks.push(&[]);
+    }
+    for c in chunks {
+        let pages: Vec<&[T]> = c.chunks(PAGE_MAX).collect();
+        let r = run(&state, &pages, follow.as_ref()).map_err(|_| node_fault())?;
+        state = r.state.clone();
+        follow = r.follow.clone();
+        last = Some(r);
+    }
+    last.ok_or(SdkError::Internal)
+}
+
+fn note_run(from: &TreeState, leaves: &[W], follow: Option<u64>) -> Result<TreeRun, SdkError> {
+    rebuild(from, leaves, follow, |s, pages, f| {
+        let flat: Vec<Vec<u8>> = pages.iter().map(|p| p.concat()).collect();
+        let refs: Vec<&[u8]> = flat.iter().map(Vec::as_slice).collect();
+        note_tree(s, &refs, f)
+    })
+}
+
+/// A final read: the pages from the reader's position to the end at the chain profile's final block, the note root
+/// rebuilt from them checked against the newest of `poolRoots()`.
+#[derive(Clone, Debug)]
+pub(crate) struct Pages {
+    pub block: u64,
+    pub next_index: u64,
+    pub delivery_count: u64,
+    /// `leaves` from the cursor's tree position to `next_index`
+    pub leaves: Vec<W>,
+    /// the delivery records from the cursor's position: each one's leaf index and its pointer's code
+    pub deliveries: Vec<(u64, Vec<u8>)>,
+    /// the note tree after these leaves, and its root (the newest ring root)
+    pub tree: TreeState,
+    pub root: W,
+}
+
+/// The pool of Zether token `token` on `chain` read at the chain profile's final block from `from` (ZAP-0056).
+/// `ChainUnknown`; `Argument`: no factory in the chain profile or a malformed address; `TokenUncatalogued`,
+/// `ChainProfileMismatch` (R5, R2); a read the node's words do not hold together, or the pool's codes, as a failed read.
+pub(crate) async fn final_pages(
+    sdk: &Sdk,
+    chain: &str,
+    token: &str,
+    from: &Cursor,
+) -> Result<Pages, SdkError> {
+    let (r, number, _) = read(sdk, chain, token, from, Kind::Final).await?;
+    let next_index = field(&r.counters, "nextIndex")?;
+    let run = note_run(&from.tree, &r.leaves, None)?;
+    let root = newest(&r.roots, field(&r.counters, "rootCount")?)?;
+    if run.root != root || run.state.next != next_index {
+        return Err(node_fault());
+    }
+    let deliveries = r
+        .deliveries
+        .iter()
+        .map(|(w, c)| Ok((field(w, "deliveries[U].leafIndex")?, c.clone())))
+        .collect::<Result<_, SdkError>>()?;
+    Ok(Pages {
+        block: number,
+        next_index,
+        delivery_count: field(&r.counters, "deliveryCount")?,
+        leaves: r.leaves,
+        deliveries,
+        tree: run.state,
+        root,
+    })
+}
+
+/// A head read: a proof's roots, nothing to decapsulate or show.
+#[derive(Clone, Debug)]
+pub(crate) struct HeadRoots {
+    pub block: u64,
+    /// the newest note root, and the followed leaf's path to it
+    pub root: W,
+    pub path: Option<[W; DEPTH]>,
+    /// under `CHAIN_DERIVED`: the newest association root, the followed position's path, the tree after the deposits
+    /// read and the epoch they were read under
+    pub assoc: Option<HeadAssoc>,
+    /// under `NAMED_ASP`: `aspSeq` and the ASP ring as read (a held list must rebuild one of its roots, Task 8)
+    pub asp: Option<(u64, Vec<W>)>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct HeadAssoc {
+    pub root: W,
+    pub path: Option<[W; DEPTH]>,
+    pub tree: TreeState,
+    pub epoch: u32,
+}
+
+/// The pool's roots at the head for a proof from the final checkpoint `from` (ZAP-0056 "Which block"): the leaf pages
+/// since it, rebuilt and checked against the newest note root, with `note`'s path; under `CHAIN_DERIVED` the deposit
+/// pages since it (from 0 at another epoch), rebuilt and checked against the newest association root, with the path
+/// of position `deposit`. Refusals as [`final_pages`]'.
+pub(crate) async fn head_roots(
+    sdk: &Sdk,
+    chain: &str,
+    token: &str,
+    from: &Cursor,
+    note: Option<u64>,
+    deposit: Option<u64>,
+) -> Result<HeadRoots, SdkError> {
+    let (r, number, _) = read(sdk, chain, token, from, Kind::Head).await?;
+    let run = note_run(&from.tree, &r.leaves, note)?;
+    let root = newest(&r.roots, field(&r.counters, "rootCount")?)?;
+    if run.root != root || run.state.next != field(&r.counters, "nextIndex")? {
+        return Err(node_fault());
+    }
+    let assoc = match &r.assoc {
+        None => None,
+        Some(a) => {
+            let epoch =
+                u32::try_from(field(&a.word, "assocEpoch")?).map_err(|_| SdkError::Internal)?;
+            let start = if a.from == 0 {
+                TreeState::empty()
+            } else {
+                from.assoc.clone()
+            };
+            let positions = a
+                .labels
+                .iter()
+                .map(|(label, w)| {
+                    Ok(DepositPosition {
+                        label: *label,
+                        excluded: field(w, "deposits[V].excluded")? != 0,
+                    })
+                })
+                .collect::<Result<Vec<_>, SdkError>>()?;
+            let run = rebuild(&start, &positions, deposit, association_tree)?;
+            let want = newest(&a.roots, field(&a.word, "assocWindow")?)?;
+            if run.root != want {
+                return Err(node_fault());
+            }
+            Some(HeadAssoc {
+                root: want,
+                path: run.path(),
+                tree: run.state,
+                epoch,
+            })
+        }
+    };
+    let asp = match &r.asp {
+        None => None,
+        Some((w, ring)) => Some((field(w, "aspSeq")?, ring.clone())),
+    };
+    Ok(HeadRoots {
+        block: number,
+        root,
+        path: run.path(),
+        assoc,
+        asp,
+    })
+}
+
+/// One read of the plan's words at the block `kind` names, the token checked; `(words, block number, block hash)`.
+async fn read(
+    sdk: &Sdk,
+    chain: &str,
+    token: &str,
+    from: &Cursor,
+    kind: Kind,
+) -> Result<(Raw, u64, B256), SdkError> {
+    let (chain_profile, _, pool) = evm(sdk, chain)?;
+    let factory = addr20(
+        &chain_profile
+            .factory
+            .clone()
+            .ok_or(SdkError::Argument)?
+            .to_ascii_lowercase(),
+    )?;
+    let t = addr20(&token.to_ascii_lowercase())?;
+    let uid: W = unhex(&chain_profile.chain_uid)?
+        .try_into()
+        .map_err(|_| SdkError::Argument)?;
+    let plan = Plan {
+        factory: Address::from(factory),
+        token: Address::from(t),
+        from,
+        kind,
+    };
+    let block = match kind {
+        Kind::Final => final_block(&chain_profile),
+        // ZAP-0056: a proof's roots alone are read at the head
+        Kind::Head => BlockChoice::Latest,
+    };
+    let (pool, plan) = (&pool, &plan);
+    let a = pool
+        .read_at_block(block, PURPOSE, |at| fetch(pool, at, plan))
+        .await?;
+    token_checked(&a.value, &uid)?;
+    Ok((a.value, a.number, a.hash))
+}
+
+#[cfg(test)]
+#[path = "pool_read_tests.rs"]
+mod tests;

@@ -1,0 +1,751 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! Zether anonymity L4 Task 4: the pool's reads and their request trace (ZAP-0056), on the fake chain of
+//! `tests/common/fake_chain.rs` loaded with `smartcontracts/vectors/zether-pool/state.json`'s raw words (L3 Task 20,
+//! forge's pool histories): the token's factory record and clone code beside them, a second page set served above the
+//! final block where a test needs a head, and the lying modes (a leaf altered, a root withheld, two nodes that disagree).
+//! Every expected slot is computed here from `test/v2/layout/namespaces.json`, not from the SDK's table. UNAUDITED.
+#![allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    clippy::expect_used,
+    clippy::panic
+)]
+#[allow(clippy::duplicate_mod)]
+#[path = "../../tests/common/fake_chain.rs"]
+mod fake_chain;
+
+use super::*;
+use crate::vault::MemoryStore;
+use crate::{ChainProfile, EndpointConfig, Family, Finality, Limits, RuntimeChoice, SdkConfig};
+use fake_chain::{checkpoints, fake, hash_of, number_of_hash, serve, Fake, CHAIN_ID};
+use scaas_ua::factory::{clone_runtime, ChainEnv};
+use serde_json::{json, Value};
+use std::collections::{BTreeSet, HashMap};
+use std::sync::{Arc, OnceLock};
+
+const FACTORY: &str = "0x5ca00000000000000000000000000000000000f0";
+const REGISTRY: &str = "0x5ca00000000000000000000000000000000000e0";
+const IMPL: &str = "0x5ca00000000000000000000000000000000000d0";
+const FINAL: u64 = 0x1c;
+const HEAD: u64 = 0x20;
+
+fn read_json(path: &str) -> Value {
+    let p = format!("{}/../../smartcontracts/{path}", env!("CARGO_MANIFEST_DIR"));
+    serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap()
+}
+
+fn state() -> &'static Value {
+    static S: OnceLock<Value> = OnceLock::new();
+    S.get_or_init(|| read_json("vectors/zether-pool/state.json"))
+}
+
+fn history(name: &str) -> &'static Value {
+    state()["histories"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|h| h["name"] == name)
+        .unwrap()
+}
+
+fn hx(b: &[u8]) -> String {
+    crate::text::hex(b)
+}
+
+fn w32(s: &str) -> W {
+    crate::text::unhex(s).unwrap().try_into().unwrap()
+}
+
+/// A page set's words and code, keys and values lower case.
+type Words = HashMap<String, String>;
+
+fn set(h: &Value, name: &str) -> (Words, Words) {
+    let s = h["pageSets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["name"] == name)
+        .unwrap();
+    let map = |k: &str| {
+        s[k].as_array()
+            .unwrap()
+            .iter()
+            .map(|p| {
+                (
+                    p[0].as_str().unwrap().to_ascii_lowercase(),
+                    p[1].as_str().unwrap().to_ascii_lowercase(),
+                )
+            })
+            .collect::<Words>()
+    };
+    (map("words"), map("code"))
+}
+
+// --- the layout, from the pin (namespaces.json), independent of the SDK's table ---
+
+fn pin() -> &'static Value {
+    static S: OnceLock<Value> = OnceLock::new();
+    S.get_or_init(|| read_json("evm/test/v2/layout/namespaces.json")["zetherPool"].clone())
+}
+
+fn pin_row(label: &str) -> (u64, u64, u64, u64) {
+    let p = pin();
+    let i = p["labels"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|l| l == label)
+        .unwrap_or_else(|| panic!("{label} not in the pin"));
+    let at = |k: &str| p[k][i].as_u64().unwrap();
+    (at("slots"), at("inner"), at("bytes"), at("widths"))
+}
+
+fn pin_slot(label: &str) -> W {
+    add(&w32(pin()["root"].as_str().unwrap()), pin_row(label).0)
+}
+
+fn keyed(label: &str, key: &W) -> W {
+    let base = pin_slot(label);
+    add(
+        &scaas_ua::keccak256(&[&key[..], &base[..]].concat()),
+        pin_row(label).1,
+    )
+}
+
+fn idx(i: u64) -> W {
+    be(i)
+}
+
+/// The token's slots of a final read from leaf `l0` and delivery `d0` of a pool of `next` leaves and `dc` records.
+fn final_slots(l0: u64, next: u64, d0: u64, dc: u64) -> BTreeSet<String> {
+    let mut s = BTreeSet::new();
+    s.insert(hx(&pin_slot("associationMode")));
+    s.insert(hx(&pin_slot("nextIndex")));
+    for i in 0..30 {
+        s.insert(hx(&add(&pin_slot("roots[0]"), i)));
+    }
+    for i in l0..next {
+        s.insert(hx(&keyed("leaves[U]", &idx(i))));
+    }
+    for i in d0..dc {
+        s.insert(hx(&keyed("deliveries[U].leafIndex", &idx(i))));
+    }
+    s
+}
+
+// --- the fake ---
+
+fn put(c: &Fake, who: &str, slot: &W, word: &W) {
+    c.lock()
+        .unwrap()
+        .storage
+        .insert((who.to_ascii_lowercase(), hx(slot)), hx(word));
+}
+
+fn get(c: &Fake, who: &str, slot: &W) -> W {
+    c.lock()
+        .unwrap()
+        .storage
+        .get(&(who.to_ascii_lowercase(), hx(slot)))
+        .map(|w| w32(w))
+        .unwrap_or([0; 32])
+}
+
+/// A fake holding history `h`'s page set `fin` at and below the final block, and `head` (when given) above it; the
+/// token catalogued by [`FACTORY`] as NORMAL_ZETHER, a clone whose `ChainEnv` is the history's chain.
+async fn pool_fake(h: &Value, fin: &str, head: Option<&str>) -> (Fake, String) {
+    let c = fake();
+    let token = h["token"].as_str().unwrap().to_ascii_lowercase();
+    let (words, code) = set(h, fin);
+    {
+        let mut cc = c.lock().unwrap();
+        cc.no_block_0 = true;
+        cc.head = HEAD;
+        cc.finalized = FINAL;
+        for (k, v) in &words {
+            cc.storage.insert((token.clone(), k.clone()), v.clone());
+        }
+        for (k, v) in &code {
+            cc.code.insert(k.clone(), v.clone());
+        }
+        let env = ChainEnv {
+            chain_uid: w32(h["chainUid"].as_str().unwrap()),
+            registry: crate::op::addr20(REGISTRY).unwrap(),
+            gov_router: [0; 20],
+            smart_key_account_impl: [0; 20],
+            hedera: false,
+            deps: vec![],
+            params: vec![],
+        };
+        cc.code.insert(
+            token.clone(),
+            hx(&clone_runtime(&crate::op::addr20(IMPL).unwrap(), &env)),
+        );
+    }
+    let mut rec = [0u8; 32];
+    rec[29] = 2;
+    rec[31] = 1;
+    let t: [u8; 20] = crate::op::addr20(&token).unwrap();
+    put(&c, FACTORY, &rec_slot(&t), &rec);
+    if let Some(head) = head {
+        let (hw, hc) = set(h, head);
+        {
+            let mut cc = c.lock().unwrap();
+            for (k, v) in hc {
+                cc.code.insert(k, v);
+            }
+        }
+        let tk = token.clone();
+        c.lock().unwrap().on_rpc = Some(Arc::new(move |cc, r| {
+            if r["method"] != "eth_getStorageAt" {
+                return None;
+            }
+            let p = &r["params"];
+            let n = p[2]["blockHash"].as_str().and_then(number_of_hash)?;
+            if n <= cc.finalized || p[0].as_str()?.to_ascii_lowercase() != tk {
+                return None;
+            }
+            let slot = format!(
+                "0x{:0>64}",
+                p[1].as_str()?.trim_start_matches("0x").to_ascii_lowercase()
+            );
+            Some(json!({"result": hw.get(&slot).cloned().unwrap_or_else(|| hx(&[0; 32]))}))
+        }));
+    }
+    (c, token)
+}
+
+async fn sdk_over(
+    urls: &[&str],
+    class: scaas_rpc::Class,
+    policy: scaas_rpc::Policy,
+    uid: &str,
+) -> Arc<Sdk> {
+    let p = ChainProfile {
+        key: "local".into(),
+        family: Family::Evm,
+        chain_id: Some(CHAIN_ID),
+        chain_uid: uid.into(),
+        rpc: urls
+            .iter()
+            .map(|u| EndpointConfig {
+                url: (*u).into(),
+                class,
+                label: None,
+                auth: None,
+            })
+            .collect(),
+        rpc_policy: policy,
+        gateways: vec![],
+        registry: Some(REGISTRY.into()),
+        factory: Some(FACTORY.into()),
+        router: None,
+        finality: Finality::Finalized,
+        tx_gas_cap: Some(1 << 24),
+        gas: Default::default(),
+        max_valid_secs: None,
+        verifiers: vec![],
+        verifier_policy: scaas_rpc::Policy::Failover,
+        gas_opt_in: vec![],
+        dexes: vec![],
+        wrappers: vec![],
+        tokens: vec![],
+        l1_fee: None,
+        pinned_reads: true,
+        disabled_kinds: vec![],
+        family_params: None,
+    };
+    Sdk::open_with_checkpoints(
+        SdkConfig {
+            chain_profiles: vec![p],
+            store: MemoryStore::new(),
+            authenticator: None,
+            rp_id: None,
+            runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+            limits: Limits::default(),
+            clock: None,
+            gas_tables: vec![],
+        },
+        checkpoints(urls),
+    )
+    .await
+    .unwrap()
+}
+
+/// One named node serving history `h` (`fin`, and `head` above the final block).
+async fn one(h: &Value, fin: &str, head: Option<&str>) -> (Arc<Sdk>, Fake, String) {
+    let (c, token) = pool_fake(h, fin, head).await;
+    let url = serve(c.clone()).await;
+    let s = sdk_over(
+        &[&url],
+        scaas_rpc::Class::Named,
+        scaas_rpc::Policy::Failover,
+        h["chainUid"].as_str().unwrap(),
+    )
+    .await;
+    (s, c, token)
+}
+
+/// Every JSON-RPC request a fake received, batches flattened.
+fn log(c: &Fake) -> Vec<Value> {
+    c.lock()
+        .unwrap()
+        .requests
+        .iter()
+        .flat_map(|r| match serde_json::from_str::<Value>(r).unwrap() {
+            Value::Array(a) => a,
+            v => vec![v],
+        })
+        .collect()
+}
+
+fn forget(c: &Fake) {
+    c.lock().unwrap().requests.clear();
+}
+
+/// The token's storage slots read, in a set (a slot read twice is one), and the count of storage reads.
+fn token_slots(c: &Fake, token: &str) -> (BTreeSet<String>, usize) {
+    let mut n = 0;
+    let s = log(c)
+        .iter()
+        .filter(|r| r["method"] == "eth_getStorageAt")
+        .filter(|r| r["params"][0].as_str().unwrap().to_ascii_lowercase() == token)
+        .map(|r| {
+            n += 1;
+            format!(
+                "0x{:0>64}",
+                r["params"][1]
+                    .as_str()
+                    .unwrap()
+                    .trim_start_matches("0x")
+                    .to_ascii_lowercase()
+            )
+        })
+        .collect();
+    (s, n)
+}
+
+/// ZAP-0056 "Privacy": the methods a pool read may send, none of them a view.
+fn only_words_and_code(c: &Fake) {
+    for r in log(c) {
+        let m = r["method"].as_str().unwrap();
+        assert!(
+            [
+                "eth_chainId",
+                "eth_blockNumber",
+                "eth_getBlockByNumber",
+                "eth_getBlockByHash",
+                "eth_getStorageAt",
+                "eth_getCode"
+            ]
+            .contains(&m),
+            "a pool read sent {m}: {r}"
+        );
+    }
+}
+
+fn is_node_fault(e: &SdkError) -> bool {
+    matches!(
+        e,
+        SdkError::Rpc(scaas_rpc::RpcError::EndpointAllFailed {
+            last: None,
+            failover_revert: None
+        })
+    )
+}
+
+/// Controller call 3: every row the SDK reads at is the pin's (`namespaces.json`), and a final read over `state.json`'s
+/// words decodes forge's counters (the counters word's fields, the delivery record's leaf index).
+#[tokio::test(flavor = "multi_thread")]
+async fn slots_equal_the_layout_pin() {
+    for (label, ..) in POOL_LAYOUT {
+        let (slot, inner, byte, width) = pin_row(label);
+        let (s, i, b, w) = lay(label).unwrap();
+        assert_eq!(
+            (s, i, b as u64, w as u64),
+            (slot, inner, byte, width),
+            "{label}"
+        );
+        assert_eq!(ns(label).unwrap(), pin_slot(label), "{label}");
+    }
+    let h = history("import_lines");
+    let (s, _c, token) = one(h, "full", None).await;
+    let p = final_pages(&s, "local", &token, &Cursor::default())
+        .await
+        .unwrap();
+    assert_eq!((p.next_index, p.delivery_count), (10, 2));
+    assert_eq!(p.leaves.len(), 10);
+    assert_eq!(p.deliveries.len(), 2);
+    for (leaf, code) in &p.deliveries {
+        assert!(
+            *leaf < 10 && !code.is_empty(),
+            "a record's leaf index and its pointer's code"
+        );
+    }
+}
+
+/// ZAP-0056 "Privacy": a read asks exactly the counters, the ring and every position from the reader's last one to the
+/// end, and no view; a second read from the cursor asks no leaf and no record already read.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_reads_are_whole_pages() {
+    let h = history("import_lines");
+    let (s, c, token) = one(h, "full", None).await;
+    let p = final_pages(&s, "local", &token, &Cursor::default())
+        .await
+        .unwrap();
+    only_words_and_code(&c);
+    let (slots, _) = token_slots(&c, &token);
+    assert_eq!(
+        slots,
+        final_slots(0, 10, 0, 2),
+        "whole pages from position 0"
+    );
+    let codes: BTreeSet<String> = log(&c)
+        .iter()
+        .filter(|r| r["method"] == "eth_getCode")
+        .map(|r| r["params"][0].as_str().unwrap().to_ascii_lowercase())
+        .collect();
+    let (_, hc) = set(h, "full");
+    let mut want: BTreeSet<String> = hc.keys().cloned().collect();
+    want.insert(token.clone());
+    assert_eq!(
+        codes, want,
+        "the token's code and every record's pointer, nothing else"
+    );
+    // from the reader's last position: no leaf, no record again
+    forget(&c);
+    let from = Cursor {
+        tree: p.tree.clone(),
+        delivery: p.delivery_count,
+        ..Cursor::default()
+    };
+    let q = final_pages(&s, "local", &token, &from).await.unwrap();
+    assert!(q.leaves.is_empty() && q.deliveries.is_empty());
+    assert_eq!(q.root, p.root);
+    only_words_and_code(&c);
+    assert_eq!(token_slots(&c, &token).0, final_slots(10, 10, 2, 2));
+}
+
+/// ZAP-0056 "Which block": every word and code of a final read at the final block's hash, of a head read at the head's.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_reads_at_one_final_block() {
+    let h = history("import_lines");
+    let (s, c, token) = one(h, "unspent", Some("full")).await;
+    let p = final_pages(&s, "local", &token, &Cursor::default())
+        .await
+        .unwrap();
+    assert_eq!(p.block, FINAL, "a final read at the final block");
+    let blocks = |c: &Fake| -> BTreeSet<String> {
+        log(c)
+            .iter()
+            .filter(|r| r["method"] == "eth_getStorageAt" || r["method"] == "eth_getCode")
+            .map(|r| {
+                let at = r["params"].as_array().unwrap().last().unwrap();
+                assert_eq!(at["requireCanonical"], json!(true), "{r}");
+                at["blockHash"].as_str().unwrap().to_string()
+            })
+            .collect()
+    };
+    assert_eq!(blocks(&c), BTreeSet::from([hash_of(FINAL)]));
+    forget(&c);
+    let r = head_roots(&s, "local", &token, &Cursor::default(), None, None)
+        .await
+        .unwrap();
+    assert_eq!(r.block, HEAD);
+    assert_eq!(blocks(&c), BTreeSet::from([hash_of(HEAD)]));
+}
+
+/// ZAP-0056: a leaf above the final block is in no final read (the scan's input), and a head read, which carries roots
+/// and paths only, rebuilds from the final checkpoint to the head's newest root.
+#[tokio::test(flavor = "multi_thread")]
+async fn head_root_is_not_shown() {
+    let h = history("import_lines");
+    let (s, c, token) = one(h, "unspent", Some("full")).await;
+    let p = final_pages(&s, "local", &token, &Cursor::default())
+        .await
+        .unwrap();
+    assert_eq!(
+        (p.next_index, p.leaves.len()),
+        (3, 3),
+        "the final block's leaves only"
+    );
+    forget(&c);
+    let from = Cursor {
+        tree: p.tree.clone(),
+        delivery: p.delivery_count,
+        ..Cursor::default()
+    };
+    let r = head_roots(&s, "local", &token, &from, Some(7), None)
+        .await
+        .unwrap();
+    assert_ne!(r.root, p.root);
+    let (fw, _) = set(h, "full");
+    let ring = pin_slot("roots[0]");
+    let count = u64::from_be_bytes(
+        w32(&fw[&hx(&pin_slot("nextIndex"))])[16..24]
+            .try_into()
+            .unwrap(),
+    );
+    assert_eq!(
+        hx(&r.root),
+        fw[&hx(&add(&ring, (count - 1) % 30))],
+        "the head's newest root"
+    );
+    let path = r.path.unwrap();
+    let leaf7 = w32(&fw[&hx(&keyed("leaves[U]", &idx(7)))]);
+    assert_eq!(
+        scaas_ua::facade::zether_pool::tree::path_root(&leaf7, 7, &path).unwrap(),
+        r.root,
+        "the followed leaf's path"
+    );
+    // from the checkpoint: the leaves 3..10 only
+    let (slots, _) = token_slots(&c, &token);
+    assert_eq!(slots, final_slots(3, 10, 0, 0));
+}
+
+/// The lying-node fixture: a leaf altered (it rebuilds no ring root), the newest root withheld, two nodes that disagree
+/// under the majority option; the honest node beside each as the positive control.
+#[tokio::test(flavor = "multi_thread")]
+async fn lying_node_refused() {
+    let h = history("lineage_bundle");
+    // control
+    let (s, c, token) = one(h, "final", None).await;
+    final_pages(&s, "local", &token, &Cursor::default())
+        .await
+        .unwrap();
+    // a leaf page altered
+    let leaf = keyed("leaves[U]", &idx(1));
+    let honest = get(&c, &token, &leaf);
+    let mut bad = honest;
+    bad[31] ^= 1;
+    put(&c, &token, &leaf, &bad);
+    let e = final_pages(&s, "local", &token, &Cursor::default())
+        .await
+        .expect_err("an altered leaf page accepted");
+    assert!(is_node_fault(&e), "{e:?}");
+    let e = head_roots(&s, "local", &token, &Cursor::default(), None, None)
+        .await
+        .unwrap_err();
+    assert!(is_node_fault(&e), "the head's check too: {e:?}");
+    put(&c, &token, &leaf, &honest);
+    // the newest root withheld
+    let counters = get(&c, &token, &pin_slot("nextIndex"));
+    let count = u64::from_be_bytes(counters[16..24].try_into().unwrap());
+    let newest = add(&pin_slot("roots[0]"), (count - 1) % 30);
+    let root = get(&c, &token, &newest);
+    put(&c, &token, &newest, &[0; 32]);
+    let e = final_pages(&s, "local", &token, &Cursor::default())
+        .await
+        .unwrap_err();
+    assert!(is_node_fault(&e), "{e:?}");
+    put(&c, &token, &newest, &root);
+    final_pages(&s, "local", &token, &Cursor::default())
+        .await
+        .unwrap();
+    // two nodes that disagree under the majority option; two honest ones agree
+    let (a, _) = pool_fake(h, "final", None).await;
+    let (b, _) = pool_fake(h, "final", None).await;
+    let (ua, ub) = (serve(a.clone()).await, serve(b.clone()).await);
+    let uid = h["chainUid"].as_str().unwrap();
+    let s2 = sdk_over(
+        &[&ua, &ub],
+        scaas_rpc::Class::Named,
+        scaas_rpc::Policy::StrictMajority,
+        uid,
+    )
+    .await;
+    final_pages(&s2, "local", &token, &Cursor::default())
+        .await
+        .unwrap();
+    put(&b, &token, &leaf, &bad);
+    let e = final_pages(&s2, "local", &token, &Cursor::default())
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(
+            e,
+            SdkError::Rpc(scaas_rpc::RpcError::EndpointNoMajority { .. })
+        ),
+        "{e:?}"
+    );
+}
+
+/// ARCH-POS-0015: a pool read feeds a decryption, so a discovered node alone never serves it (no word asked); a named
+/// one does.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_reads_skip_discovered() {
+    let h = history("lineage_bundle");
+    let (c, token) = pool_fake(h, "final", None).await;
+    let url = serve(c.clone()).await;
+    let uid = h["chainUid"].as_str().unwrap();
+    let s = sdk_over(
+        &[&url],
+        scaas_rpc::Class::Discovered,
+        scaas_rpc::Policy::Failover,
+        uid,
+    )
+    .await;
+    let e = final_pages(&s, "local", &token, &Cursor::default())
+        .await
+        .expect_err("a discovered node served a pool read");
+    assert!(
+        matches!(e, SdkError::Rpc(scaas_rpc::RpcError::NoTrustedEndpoint)),
+        "{e:?}"
+    );
+    assert_eq!(token_slots(&c, &token).1, 0, "no word asked");
+}
+
+// --- CHAIN_DERIVED: the association window, set on a history's deposits (ALL in every history of state.json) ---
+
+/// The history's deposit positions as the fake holds them.
+fn positions(c: &Fake, token: &str) -> Vec<DepositPosition> {
+    let len = get(c, token, &pin_slot("depositLabels.length"));
+    let n = u64::from_be_bytes(len[24..].try_into().unwrap());
+    let data = scaas_ua::keccak256(&pin_slot("depositLabels.length"));
+    (0..n)
+        .map(|i| {
+            let label = get(c, token, &add(&data, i));
+            let w = get(c, token, &keyed("deposits[V].excluded", &label));
+            let (_, _, byte, _) = pin_row("deposits[V].excluded");
+            DepositPosition {
+                label,
+                excluded: w[31 - byte as usize] != 0,
+            }
+        })
+        .collect()
+}
+
+/// `CHAIN_DERIVED` on the fake: the mode byte, the window (`assocRoots[0]` the tree's root of the deposits held,
+/// `assocWindow` 1) and `assocEpoch` = `epoch`.
+fn chain_derived(c: &Fake, token: &str, epoch: u32) {
+    let m = pin_slot("associationMode");
+    let mut w = get(c, token, &m);
+    w[31 - pin_row("associationMode").2 as usize] = 1;
+    put(c, token, &m, &w);
+    let ps = positions(c, token);
+    let run = association_tree(&TreeState::empty(), &[&ps], None).unwrap();
+    put(c, token, &pin_slot("assocRoots[0]"), &run.root);
+    let mut aw = [0u8; 32];
+    aw[28..].copy_from_slice(&epoch.to_be_bytes());
+    aw[24..28].copy_from_slice(&1u32.to_be_bytes());
+    put(c, token, &pin_slot("assocEpoch"), &aw);
+}
+
+/// ZAP-0056 under `CHAIN_DERIVED`: the association pages rebuilt and checked against the newest association root,
+/// the note window valid throughout; an association page altered is refused.
+#[tokio::test(flavor = "multi_thread")]
+async fn head_association_checked() {
+    let h = history("lineage_bundle");
+    let (s, c, token) = one(h, "final", None).await;
+    chain_derived(&c, &token, 0);
+    let r = head_roots(&s, "local", &token, &Cursor::default(), None, Some(2))
+        .await
+        .unwrap();
+    let a = r.assoc.unwrap();
+    assert_eq!(a.root, get(&c, &token, &pin_slot("assocRoots[0]")));
+    assert_eq!(a.tree.next, 5);
+    let leaf =
+        scaas_ua::facade::zether_pool::tree::association_leaf(&positions(&c, &token)[2].label)
+            .unwrap();
+    assert_eq!(
+        scaas_ua::facade::zether_pool::tree::path_root(&leaf, 2, &a.path.unwrap()).unwrap(),
+        a.root
+    );
+    // one deposit's flag altered, the window not
+    let label = positions(&c, &token)[1].label;
+    let slot = keyed("deposits[V].excluded", &label);
+    let honest = get(&c, &token, &slot);
+    let mut bad = honest;
+    bad[31 - pin_row("deposits[V].excluded").2 as usize] = 1;
+    put(&c, &token, &slot, &bad);
+    let e = head_roots(&s, "local", &token, &Cursor::default(), None, None)
+        .await
+        .expect_err("an altered association page accepted");
+    assert!(is_node_fault(&e), "{e:?}");
+    put(&c, &token, &slot, &honest);
+    head_roots(&s, "local", &token, &Cursor::default(), None, None)
+        .await
+        .unwrap();
+}
+
+/// ZAP-0056: at the checkpoint's epoch the deposits are read from its position; after an exclusion behind it (the epoch
+/// advanced) from position 0, and the rebuilt root is the restarted window's.
+#[tokio::test(flavor = "multi_thread")]
+async fn head_epoch_rereads_from_zero() {
+    let h = history("lineage_bundle");
+    let (s, c, token) = one(h, "final", None).await;
+    chain_derived(&c, &token, 0);
+    let r = head_roots(&s, "local", &token, &Cursor::default(), None, None)
+        .await
+        .unwrap();
+    let a = r.assoc.unwrap();
+    let from = Cursor {
+        tree: TreeState::empty(),
+        delivery: 0,
+        assoc: a.tree.clone(),
+        epoch: a.epoch,
+    };
+    let data = scaas_ua::keccak256(&pin_slot("depositLabels.length"));
+    let label_reads = |c: &Fake| {
+        token_slots(c, &token)
+            .0
+            .iter()
+            .filter(|s| (0..5).any(|i| **s == hx(&add(&data, i))))
+            .count()
+    };
+    // unchanged epoch: incremental, no label read again
+    forget(&c);
+    let r2 = head_roots(&s, "local", &token, &from, None, None)
+        .await
+        .unwrap();
+    assert_eq!(label_reads(&c), 0);
+    assert_eq!(r2.assoc.unwrap().root, a.root);
+    // an exclusion behind the cursor: the leaf of position 1 zeroed, the window restarted at epoch 1
+    let label = positions(&c, &token)[1].label;
+    let slot = keyed("deposits[V].excluded", &label);
+    let mut w = get(&c, &token, &slot);
+    w[31 - pin_row("deposits[V].excluded").2 as usize] = 1;
+    put(&c, &token, &slot, &w);
+    chain_derived(&c, &token, 1);
+    forget(&c);
+    let r3 = head_roots(&s, "local", &token, &from, None, None)
+        .await
+        .expect("the reread from position 0 after an exclusion");
+    assert_eq!(label_reads(&c), 5, "reread from position 0");
+    let a3 = r3.assoc.unwrap();
+    assert_eq!(a3.epoch, 1);
+    assert_eq!(a3.root, get(&c, &token, &pin_slot("assocRoots[0]")));
+    assert_ne!(a3.root, a.root);
+}
+
+/// ZAP-0056 under `NAMED_ASP`: the head read takes the ASP ring and `aspSeq` as read (a held list witnesses a root of it,
+/// Task 8), and no association page; under `ALL` neither.
+#[tokio::test(flavor = "multi_thread")]
+async fn head_asp_ring_read() {
+    let h = history("lineage_bundle");
+    let (s, c, token) = one(h, "final", None).await;
+    let r = head_roots(&s, "local", &token, &Cursor::default(), None, None)
+        .await
+        .unwrap();
+    assert!(
+        r.assoc.is_none() && r.asp.is_none(),
+        "ALL: no association read"
+    );
+    let m = pin_slot("associationMode");
+    let mut w = get(&c, &token, &m);
+    w[31 - pin_row("associationMode").2 as usize] = 2;
+    put(&c, &token, &m, &w);
+    let mut seq = [0u8; 32];
+    seq[16..24].copy_from_slice(&3u64.to_be_bytes());
+    put(&c, &token, &pin_slot("aspSeq"), &seq);
+    put(&c, &token, &add(&pin_slot("aspRoots[0]"), 2), &[7; 32]);
+    let r = head_roots(&s, "local", &token, &Cursor::default(), None, None)
+        .await
+        .unwrap();
+    assert!(r.assoc.is_none());
+    let (n, ring) = r.asp.unwrap();
+    assert_eq!(n, 3);
+    assert_eq!(ring.len(), 30);
+    assert_eq!(ring[2], [7; 32]);
+    assert_eq!(add(&pin_slot("aspRoots[0]"), 29), pin_slot("aspRoots[29]"));
+}

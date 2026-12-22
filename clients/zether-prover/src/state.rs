@@ -95,8 +95,28 @@ pub const POOL_ROOT: W = [
 ];
 
 /// The pool fields the words parse (`ZetherPoolStore.Layout.poolCredits`, pinned in `test/v2/layout/namespaces.json`
-/// `zetherPool`; `tests/state_pool.rs` compares them), as [`LAYOUT`]'s rows.
+/// `zetherPool`; `tests/state_pool.rs` compares them), as [`LAYOUT`]'s rows; and the fields the SDK's pool reading layer
+/// reads its whole pages and root rings at (zether-pool L4 Task 4, its controller call 3: the SDK writes no slot of its
+/// own beside this table).
 pub const POOL_LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
+    ("associationMode", 0, 0, 3, 1),
+    ("nextIndex", 5, 0, 0, 8),
+    ("rootCount", 5, 0, 8, 8),
+    ("deliveryCount", 5, 0, 24, 8),
+    ("roots[0]", 38, 0, 0, 32),
+    ("roots[29]", 67, 0, 0, 32),
+    ("leaves[U]", 68, 0, 0, 32),
+    ("deposits[V].excluded", 72, 2, 9, 1),
+    ("depositLabels.length", 73, 0, 0, 32),
+    ("deliveries[U].leafIndex", 75, 0, 0, 4),
+    ("deliveries[U].pointer", 75, 0, 4, 20),
+    ("assocRoots[0]", 108, 0, 0, 32),
+    ("assocRoots[29]", 137, 0, 0, 32),
+    ("assocEpoch", 138, 0, 0, 4),
+    ("assocWindow", 138, 0, 4, 4),
+    ("aspSeq", 138, 0, 8, 8),
+    ("aspRoots[0]", 139, 0, 0, 32),
+    ("aspRoots[29]", 168, 0, 0, 32),
     ("poolCredits[V].pointer", 170, 0, 0, 20),
     ("poolCredits[V].keyEpoch", 170, 0, 20, 4),
     ("poolCredits[V].record", 170, 1, 0, 32),

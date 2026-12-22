@@ -10,6 +10,9 @@
 /// Zether anonymity L4: the pool's calls into `scaas-ua`
 #[cfg(feature = "zether-anon")]
 pub(crate) mod pool;
+/// Zether anonymity L4 Task 4: the pool's reads
+#[cfg(feature = "zether-anon")]
+pub(crate) mod pool_read;
 #[cfg(feature = "pqz")]
 pub(crate) mod pqz;
 #[cfg(feature = "pqz")]
