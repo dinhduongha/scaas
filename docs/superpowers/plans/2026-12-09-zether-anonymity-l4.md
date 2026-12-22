@@ -1265,6 +1265,11 @@ the payee shown is the attested one. Verify a native member by address and a UA 
 as in L3 Task 13. Test `role1_check_refuses_a_swapped_request` (another payee's valid request, then self; the builder's
 request approved and its payee shown, the control). Mutant: `cust-role1-payee-unchecked`, killed by it.
 
+**Open (coordinator 2026-12-22, from Codex's review of the PQZ pool).** The custody attestation's API changes in the PQZ L3
+round, for both pools: the decoded record is confirmed before it is signed. This task was built (`d4c453382`) on the
+attestation before that change and adopts the new one at the merge of that round, with its tests and mutants; until then
+the task is not closed.
+
 - [ ] **Step 1: tests** (ZAP-0053's vectors through the SDK): an attestation naming another member; one bound to
   another digest; a role-3 attestation by a member other than the version's; one handed with that member's own
   role-2 attestation while the cosigner kept another's; no kept role-2 attestation; the honest attestation shown

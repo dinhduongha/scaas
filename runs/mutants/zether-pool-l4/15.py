@@ -20,4 +20,12 @@ TASKS["15"] = [
     ("cust-role1-payee-unchecked", [(_C, "                1,\n                verdict(g, &q, a)?,", '                1,\n                verdict(g, &q, a).or_else(|_| Ok::<_, SdkError>(a.get("member").and_then(Value::as_str).map(str::to_owned)))?,')], _PAYEE, "another payee"),
     # an attestation of another record approved and kept
     ("cust-approves-unchecked", [(_C, "let member = check(sdk, seed, h, g, asked, a).await?.member;", 'let member = a.get("member").and_then(Value::as_str).map(str::to_owned);')], _KEPT, "custody_kept_for_the_landed_version"),
+    ("cust-refusal-unnamed", [(_C, '"Argument" => SdkError::CustodyAttestationRefused,', '"Argument" => SdkError::Argument,')], _ROWS, "names-C-signed-by-A"),
+    # the payee's note shown as the group's own, and a group's ragequit where there is no deposit
+    ("cust-payee-spend-shown-as-members", [(_C, "let spends = if payee.is_some() { Payee } else { Member };", "let spends = if payee.is_some() && false { Payee } else { Member };")], _PAYEE, "role1_check_refuses_a_swapped_request"),
+    ("cust-request-ragequit-shown", [(_C, "Ok(shown(3, member, None, Member, Nobody))", "Ok(shown(3, member, None, Member, TheGroup))")], _ROWS, "who holds it"),
+    ("cust-version-ragequit-shown", [(_C, "Ok(shown(2, verdict(g, &q, a)?, None, Member, Nobody))", "Ok(shown(2, verdict(g, &q, a)?, None, Member, TheGroup))")], _ROWS, "who holds it"),
+    # an approval that is not kept, and one kept under another record's name
+    ("cust-approval-not-kept", [(_C, "    put(sdk, seed, &scope, &name, sealed.ok_or(SdkError::Internal)?).await", "    let _ = (sdk, seed, &scope, &name);\n    sealed.ok_or(SdkError::Internal).map(|_| ())")], _KEPT, "custody_kept_for_the_landed_version"),
+    ("cust-second-approval-replaces-the-first", [(_C, 'format!("{}{member}", hex(digest))', 'format!("{version}")')], _KEPT, "both kept"),
 ]

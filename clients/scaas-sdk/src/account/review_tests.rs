@@ -22,6 +22,7 @@ use scaas_ua::wallet::SecretBytes;
 use zeroize::Zeroizing;
 
 const WORDS: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
+const PASS: &str = "river-otter-7 ünï";
 const REGISTRY: &str = "0x5ca00000000000000000000000000000000000a1";
 const ED25519: u16 = 0x0102;
 #[cfg(all(feature = "zether-anon", feature = "pqz"))]
@@ -35,6 +36,9 @@ struct T {
     sdk: Arc<Sdk>,
     chain: Fake,
     seed: String,
+    /// what `sdk` was opened with, for a restart
+    #[cfg_attr(not(feature = "pqz"), allow(dead_code))]
+    cfg: SdkConfig,
 }
 
 fn word(n: u64) -> String {
@@ -81,22 +85,46 @@ async fn setup(block: u64, limits: Limits) -> T {
 
 /// [`setup`] on a chain profile of the L1 fee model `l1_fee`.
 async fn setup_on(block: u64, limits: Limits, l1_fee: Option<crate::L1Fee>) -> T {
+    setup_rpcs(block, limits, l1_fee, vec![]).await
+}
+
+/// [`setup_on`] with the endpoints `more` after its own.
+async fn setup_rpcs(
+    block: u64,
+    limits: Limits,
+    l1_fee: Option<crate::L1Fee>,
+    more: Vec<String>,
+) -> T {
+    setup_with(block, limits, l1_fee, more, |_| {}).await
+}
+
+/// [`setup_rpcs`] with its configuration changed by `edit`.
+async fn setup_with(
+    block: u64,
+    limits: Limits,
+    l1_fee: Option<crate::L1Fee>,
+    more: Vec<String>,
+    edit: impl FnOnce(&mut SdkConfig),
+) -> T {
     let chain = fake();
     chain.lock().unwrap().block_gas_limit = block;
     let url = serve(chain.clone()).await;
     let uid = fake_chain::uid_of(&chain.lock().unwrap().genesis);
-    let sdk = Sdk::open(SdkConfig {
+    let mut cfg = SdkConfig {
         chain_profiles: vec![ChainProfile {
             key: "local".into(),
             family: Family::Evm,
             chain_id: Some(CHAIN_ID),
             chain_uid: uid,
-            rpc: vec![EndpointConfig {
-                url,
-                class: scaas_rpc::Class::Named,
-                label: None,
-                auth: None,
-            }],
+            rpc: std::iter::once(url)
+                .chain(more)
+                .map(|url| EndpointConfig {
+                    url,
+                    class: scaas_rpc::Class::Named,
+                    label: None,
+                    auth: None,
+                })
+                .collect(),
             rpc_policy: scaas_rpc::Policy::Failover,
             gateways: vec![],
             registry: Some(REGISTRY.into()),
@@ -124,20 +152,25 @@ async fn setup_on(block: u64, limits: Limits, l1_fee: Option<crate::L1Fee>) -> T
         limits,
         clock: None,
         gas_tables: vec![],
-    })
-    .await
-    .unwrap();
+    };
+    edit(&mut cfg);
+    let sdk = Sdk::open(cfg.clone()).await.unwrap();
     let seed = sdk
         .vault()
         .import_words(ImportWords {
             label: "main".into(),
             words: sec(WORDS),
-            vault_passphrase: sec("river-otter-7 ünï"),
+            vault_passphrase: sec(PASS),
         })
         .await
         .unwrap()
         .id;
-    let t = T { sdk, chain, seed };
+    let t = T {
+        sdk,
+        chain,
+        seed,
+        cfg,
+    };
     t.answers("isRegistered(bytes32)", word(0));
     t.answers("paymentKemFamilies()", word(0b110));
     // `(KemKey, bytes32, bytes)`: no record of any version

@@ -164,6 +164,13 @@ contract UARegistryPlaceholderTest is UARegistryBase {
         reg.setPaymentKemKey(ua, 1, 1, kem, s); // held nowhere yet
         bytes32 d = reg.registrationDigest(ua, kind, 0, reg.kemRecordHash(ua, 0, UACall.kem("")), 0);
         UACall.register(reg, kind, k, _none(), _p256(UAKinds.uaMessage(kind, UAKinds.PURPOSE_POP_V2, d)), "");
+        // a later generation of the line whose predecessor holds the UA refuses the signed write; the holder takes it
+        UARegistry.KindConfig[] memory none;
+        UARegistry next =
+            _deploy(address(uint160(REG_A) + 1), chainUidA, address(reg), false, BUDGET, address(0), true, none);
+        vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
+        next.setPaymentKemKey(ua, 1, 1, kem, s);
+        assertEq(reg.paymentKemCount(ua, 1), 0);
         reg.setPaymentKemKey(ua, 1, 1, kem, s);
         assertEq(reg.paymentKemCount(ua, 1), 1);
     }

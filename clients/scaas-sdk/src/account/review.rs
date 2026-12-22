@@ -713,11 +713,12 @@ async fn writes_of(
                 signs: vec![],
             });
         }
-        if let Some(f) = full.get("kemFill").filter(|f| !f.is_null()) {
-            if !has(Landed::Kem(0)).await? {
+        if req.attrs.kem {
+            // the chain's commit decides, whatever form this build would register in: another sender may have landed it
+            if let Some(args) = super::register::kem_fill(pool, registry, &b.ua, &b.kem_pk).await? {
                 drafts.push(Draft {
                     entry: "setKemKey",
-                    args: f.clone(),
+                    args,
                     landed: Landed::Kem(0),
                     signs: vec![],
                 });

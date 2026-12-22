@@ -66,7 +66,9 @@ pub struct ZetherAnonCustody {
 
 /// ZAP-0077's `zether_anon_custody_attest`: `key`, a member of the `msig` whose pool handle `h` is, attests `record`, one of
 /// `deposit`, `kemRecord` and `request` by its named fields. The attestation and the decoded record for its display.
-/// `Argument`, nothing signed: a record this seed did not build.
+/// `Argument`, nothing signed: a record this seed did not build. No lease of the wallet's store is held here, on purpose: `key`
+/// may be the caller's own signer (a device, a hook), which may lock the wallet, and a lock waits for every lease, so a lease
+/// held across it would never end; `ua-rs` uses the seed's secrets under the store's guard and lets no copy out of it.
 pub(crate) fn attest(
     h: &ZetherPoolSpend,
     key: &dyn Signer,

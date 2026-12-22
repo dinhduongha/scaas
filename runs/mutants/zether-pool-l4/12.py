@@ -21,8 +21,27 @@ TASKS["12"] = [
     ("ded-version-for-another-token", [(_D, "(its.peek().is_some() && !its.any(here))", "false")], _ISS, "another token under its version"),
     ("ded-version-per-chain", [(_D, "self.rows.iter().filter(|r| r.version == version).peekable();", "self.rows.iter().filter(|r| r.version == version && r.chain_uid == *chain_uid).peekable();")], _ISS, "another chain under its version"),
     ("ded-shared-version-dedicated-later", [(_D, "if !shared && !out.rows", "if (!shared || true) && !out.rows")], _ISS, "dedication_decides_the_issuance"),
-    ("ded-confirmation-replaces-the-list", [(_D, "held(sdk, seed, h, ua).await?.confirm(entries, listed)?", "Held::default().confirm(entries, listed)?")], _KEPT, "dedications_confirmed_and_kept"),
+    ("ded-confirmation-replaces-the-list", [(_D, "let next = was.unwrap_or_default().confirm(entries, listed)?;", "let _ = was;\n        let next = Held::default().confirm(entries, listed)?;")], _KEPT, "dedications_confirmed_and_kept"),
     ("ded-point-always-named", [(_D, "on.points.get(&e.version).copied()", "Some(on.points.get(&e.version).copied().unwrap_or_default())")], _POINT, "dedication_point_is_display_data"),
     ("notice-pending-shown-as-published", [(_D, "latest.filter(|_| count > 0)", "latest.or(pending.first().copied())")], _NOTE, "signed, not landed"),
     ("notice-pending-after-landing", [(_D, "|seq| *seq >= count", "|seq| *seq + 1 >= count")], _NOTE, "landed"),
+    # each half of the one-to-one rule of a chain
+    ("ded-one-token-two-versions", [(_D, "(r.token == token) != (r.version == e.version)", "r.token != token && r.version == e.version")], _BAD, "the held token under another version"),
+    ("ded-one-version-two-tokens", [(_D, "(r.token == token) != (r.version == e.version)", "r.token == token && r.version != e.version")], _BAD, "the held version for another token"),
+    ("ded-chain-not-read-accepted", [(_D, "let on = listed.get(&chain_uid).ok_or(SdkError::Argument)?;", "let any = Listed { versions: vec![e.version], ..Default::default() };\n        let on = listed.get(&chain_uid).unwrap_or(&any);")], _BAD, "a chain with no list read"),
+    ("ded-entry-kept-twice", [(_D, "if !shared && !out.rows.iter().any(same) {", "if !shared && !(out.rows.iter().any(same) && false) {")], _BAD, "an entry held already is kept once"),
+    # the confirmation itself
+    ("ded-known-taken-as-confirmed", [(_D, "if !self.confirmed || !self.known.contains(&version) {", "if !self.known.contains(&version) {")], _ISS, "known, not confirmed"),
+    ("ded-confirmation-not-marked", [(_D, "        out.confirmed = true;\n", "")], _KEPT, "dedications_confirmed_and_kept"),
+    ("ded-listed-versions-not-known", [(_D, "            out.known.extend(&l.versions);", "            let _ = l;")], _KEPT, "dedications_confirmed_and_kept"),
+    # what is shown
+    ("ded-elsewhere-shown-as-shared", [(_D, "None if any => ZetherAnonVersionUse::DedicatedElsewhere,", "None if any && false => ZetherAnonVersionUse::DedicatedElsewhere,")], _ISS, "dedication_decides_the_issuance"),
+    ("ded-unconfirmed-shown-as-shared", [(_D, "None if self.confirmed && self.known.contains(v) => {", "None if self.confirmed => {")], _ISS, "dedication_decides_the_issuance"),
+    ("ded-earlier-names-a-dedicated-version", [(_D, ".filter(|v| !dedicated.contains(v))", ".filter(|_| true)")], _POINT, "dedication_point_is_display_data"),
+    ("ded-earlier-names-later-versions", [(_D, ".take_while(|v| *v != r.version)", ".filter(|v| *v != r.version)")], _POINT, "dedication_point_is_display_data"),
+    ("notice-published-at-count-zero", [(_D, "latest.filter(|_| count > 0)", "latest.or(Some(0))")], _NOTE, "nothing"),
+    # the list in clear in the store
+    ("ded-list-kept-in-clear", [(_D, "    Ok(sealed.ok_or(SdkError::Internal)?.to_owned())\n}\n\n/// The list this wallet keeps", "    let _ = sealed;\n    Ok(hex(&plain))\n}\n\n/// The list this wallet keeps"), (_D, "    let r = on_handle(\n        h,\n        \"poolOpenRecord\",\n        &json!({\"recordType\": KIND, \"uaScope\": true, \"record\": sealed}),\n    )?;", "    let _ = h;\n    let r = json!({\"plaintext\": sealed});")], _KEPT, "the list sealed"),
+    # a store lock taken around the store's own: `MemoryStore` has one for every name
+    ("ded-confirmation-under-a-second-lock", [(_D, "    replace(sdk, seed, &Scope::Ua { ua }, &name(), |was| {", "    let _one = sdk.store.lock(\"dedications\".into()).await.map_err(crate::vault::io)?;\n    replace(sdk, seed, &Scope::Ua { ua }, &name(), |was| {")], _KEPT, "a lock taken twice"),
 ]

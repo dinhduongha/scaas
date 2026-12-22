@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Zether anonymity L4 Task 12: the dedications (ZAP-0087, ZAP-0077's dedication row) over the fixture seed of the store's
 //! tests, the registry's facts supplied. UNAUDITED.
+#![allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    clippy::expect_used,
+    clippy::panic
+)]
 use super::*;
 use crate::confidential::pool::spend;
 use crate::confidential::pool_store::tests::{pool_of, with_seed, Recording};
@@ -63,7 +69,8 @@ async fn two_confirmations_at_once_both_stay() {
         tokio::join!(a, b)
     };
     let (a, b) = within("two confirmations at once", both).await;
-    (a.unwrap(), b.unwrap());
+    a.unwrap();
+    b.unwrap();
     let kept = held(&sdk, &seed, &h, ua).await.unwrap();
     kept.may_issue(&uid, &token, 2).unwrap();
     kept.may_issue(&uid, &U, 5).unwrap();
@@ -145,6 +152,8 @@ fn dedication_lists_refused() {
             "accepted {i}"
         );
     }
+    let twice = held.confirm(ok[4], &listed).unwrap();
+    assert_eq!(twice, held, "an entry held already is kept once");
     let many = vec![e(&A, &T, 2); POOL_DEDICATIONS_MAX + 1];
     assert!(held.confirm(&many[1..], &listed).is_ok(), "1,024 entries");
     let mut short = e(&A, &T, 2);
@@ -194,6 +203,13 @@ fn dedication_decides_the_issuance() {
         let r = h.may_issue(chain, token, v);
         assert_eq!(code(r), "KemVersionDedicated", "{what}");
     }
+    // a version known by this wallet's own publication, the list never confirmed: the token may have one elsewhere
+    let published = Held {
+        known: [1].into(),
+        ..Held::default()
+    };
+    let r = published.may_issue(&A, &U, 1);
+    assert_eq!(code(r), "KemDedicationsUnconfirmed", "known, not confirmed");
     // the same token on another chain, by the user's choice
     let both = h.confirm(&[e(&B, &T, 2)], &listed).unwrap();
     both.may_issue(&B, &T, 2).unwrap();

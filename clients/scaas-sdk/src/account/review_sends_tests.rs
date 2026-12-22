@@ -4,6 +4,7 @@
 //! told from. A fake registry answers by the signature check it would make. UNAUDITED.
 use super::*;
 use crate::op::{InFlight, OpState};
+use crate::vault::Unlock;
 use crate::L1Fee;
 
 const MLDSA65: u16 = 0x0131;
@@ -601,4 +602,318 @@ async fn a_record_landed_by_another_sender_is_landed() {
             false => assert!(matches!(s, OpState::Reverted { .. }), "{what}: {s:?}"),
         }
     }
+}
+
+/// (1), (5): with a cache part pending the proof goes in `storePqzPop`; once the registration landed, a new review gives that
+/// write with the proof kept, byte for byte, never a second one, and refuses when none is kept; what is kept is named by the
+/// chain's uid and the UA. With every part stored the registration carries its proof.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pending_cache_part_puts_the_proof_in_store_pqz_pop() {
+    let t = setup(BIG, Limits::default()).await;
+    let acc = t.sdk.account();
+    let cached = |b: u64| {
+        let w = |n: u64| format!("{n:064x}");
+        t.answers(
+            "expandedKeyOf(bytes32)",
+            format!("0x{}{}{}", w(1), w(b), w(0)),
+        );
+    };
+    let req = || {
+        let mut r = t.req(MLDSA65, PaymentKemAttrs::NONE);
+        r.attrs.pqz_key = true;
+        r
+    };
+    let entries = |v: &UnsignedRegistration| -> Vec<(String, u32)> {
+        let w = v.writes().into_iter();
+        w.map(|w| (w.entry, w.signatures)).collect()
+    };
+    let e = |s: &str, n| (s.to_string(), n);
+    cached(0);
+    let v = acc.review_register(req()).await.unwrap();
+    let split = [
+        e("cacheExpandedKey", 0),
+        e("register", 1),
+        e("storePqzPop", 0),
+    ];
+    assert_eq!(entries(&v), split, "the proof with a cache part pending");
+    let ws = acc.prepare_register(v).await.unwrap();
+    assert_eq!(row(&ws[1].review(), "args.pqzPop"), "0x");
+    let proof = row(&ws[2].review(), "args.pqzPop").to_string();
+    // registered since: the registry holds the hash of that proof and not the proof
+    t.answers("isRegistered(bytes32)", word(1));
+    t.answers(
+        "pqzPopOf(bytes32,uint64)",
+        format!("0x{:064x}{:064x}", 0x20, 0),
+    );
+    let hash = keccak_hex(&unhex(&proof).unwrap());
+    let key = format!("0x{:064x}{}{:064x}", 1, &hash[2..], 0);
+    t.answers("pqzKeyAt(bytes32,uint64)", key);
+    let v = acc.review_register(req()).await.unwrap();
+    assert_eq!(entries(&v), [e("storePqzPop", 0)]);
+    let left = acc.prepare_register(v).await.unwrap();
+    let again = row(&left[0].review(), "args.pqzPop").to_string();
+    assert!(again == proof, "a second proof sent");
+    let ua: [u8; 32] = unhex(&ws[0].ua()).unwrap().try_into().unwrap();
+    let name = kept_key(&t.sdk, "local", &ua).unwrap();
+    let uid = fake_chain::uid_of(&t.chain.lock().unwrap().genesis);
+    assert_eq!(
+        name,
+        format!("{}:{}", uid.to_lowercase(), hex(&ua)),
+        "kept by the UA alone"
+    );
+    crate::op::state::keep_registration(&t.sdk, &name, |k| k.pop = None)
+        .await
+        .unwrap();
+    let none = acc.review_register(req()).await.unwrap_err();
+    assert_eq!(none.code(), "RegistrationPopInvalid");
+    t.answers("isRegistered(bytes32)", word(0));
+    cached(2);
+    let v = acc.review_register(req()).await.unwrap();
+    assert_eq!(entries(&v), [e("register", 1)]);
+    let one = acc.prepare_register(v).await.unwrap();
+    assert!(row(&one[0].review(), "args.pqzPop").len() > 2);
+}
+
+/// (4): the payer's nonce spent by another transaction is `Consumed` with the record absent and `Landed` with it there; a
+/// record only a later endpoint of the list reports lands nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_record_decides_only_on_a_decisive_read() {
+    for there in [false, true] {
+        let t = setup(BIG, Limits::default()).await;
+        let acc = t.sdk.account();
+        let (_r, ws) = ready(&t, ED25519, PaymentKemAttrs::NONE).await;
+        let q = acc.quote_registry_write(ws[0].clone()).await.unwrap();
+        let op = acc.submit_registry_write(ws[0].clone(), q.unwrap()).await;
+        let op = op.unwrap();
+        sent(&t, 0).await;
+        t.chain.lock().unwrap().tx_count = 5;
+        t.answers("isRegistered(bytes32)", word(u64::from(there)));
+        let s = t.sdk.op().state(op).await.unwrap();
+        match there {
+            true => assert!(matches!(s, OpState::Landed { .. }), "{s:?}"),
+            false => assert!(matches!(s, OpState::Consumed { .. }), "{s:?}"),
+        }
+    }
+    let second = fake();
+    let is = select("isRegistered(bytes32)");
+    let answer = (REGISTRY.to_string(), is, word(1));
+    second.lock().unwrap().answers.push(answer);
+    let url = serve(second).await;
+    let t = setup_rpcs(BIG, Limits::default(), None, vec![url]).await;
+    let acc = t.sdk.account();
+    let (_r, ws) = ready(&t, ED25519, PaymentKemAttrs::NONE).await;
+    let q = acc.quote_registry_write(ws[0].clone()).await.unwrap();
+    let op = acc.submit_registry_write(ws[0].clone(), q.unwrap()).await;
+    let op = op.unwrap();
+    sent(&t, 0).await;
+    // the first endpoint answers no word: the second one is asked
+    t.answers("isRegistered(bytes32)", "0x".into());
+    let s = t.sdk.op().state(op.clone()).await.unwrap();
+    assert!(
+        matches!(s, OpState::InFlight { .. }),
+        "a later endpoint's record: {s:?}"
+    );
+    t.answers("isRegistered(bytes32)", word(1));
+    let s = t.sdk.op().state(op).await.unwrap();
+    assert!(matches!(s, OpState::Landed { .. }), "{s:?}");
+}
+
+/// The `InEstimate` cell: a cache part whose own estimate is above the table's figure is quoted at the estimate, which holds
+/// the L1 part already, so none is asked or added; at the table's figure it is asked and added.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_estimate_holds_its_l1_part_already() {
+    let l1 = "gasEstimateL1Component(address,bool,bytes)";
+    let part = |t: &T| {
+        let w = |n: u64| format!("{n:064x}");
+        t.answers(
+            "expandedKeyOf(bytes32)",
+            format!("0x{}{}{}", w(1), w(0), w(0)),
+        );
+    };
+    let plain = setup(BIG, Limits::default()).await;
+    part(&plain);
+    let (_r, ws) = ready(&plain, MLDSA65, PaymentKemAttrs::NONE).await;
+    let q = plain
+        .sdk
+        .account()
+        .quote_registry_write(ws[0].clone())
+        .await;
+    let table = q.unwrap().unwrap().gas_limit;
+    for (estimate, asks) in [(table - 1, 1), (table + 1, 0)] {
+        let t = setup_on(BIG, Limits::default(), Some(L1Fee::InEstimate)).await;
+        let node = format!("0x{:0>40}", "c8");
+        let out = format!("{}{:064x}{:064x}", word(50_000), 1, 1);
+        t.chain
+            .lock()
+            .unwrap()
+            .answers
+            .push((node, select(l1), out));
+        part(&t);
+        let (_r, ws) = ready(&t, MLDSA65, PaymentKemAttrs::NONE).await;
+        assert_eq!(ws[0].entry(), "cacheExpandedKey");
+        t.chain.lock().unwrap().gas = estimate;
+        let from = t.requests();
+        let q = t.sdk.account().quote_registry_write(ws[0].clone()).await;
+        let q = q.unwrap().unwrap();
+        assert_eq!(asked(&t, from, l1), asks, "{estimate}");
+        if asks == 0 {
+            assert_eq!(q.gas_limit, estimate, "the estimate alone");
+        } else {
+            assert!(q.gas_limit > table);
+        }
+    }
+}
+
+/// ZAP-0077: every byte signed is the reviewed one outside the signatures' own fields, the PQZ key's hedged proof and its hash
+/// among them, whether the registration carries the proof or `storePqzPop` does; nothing is read from the chain.
+#[tokio::test(flavor = "multi_thread")]
+async fn prepare_register_signs_the_reviewed_bytes() {
+    for parts in [1, 0] {
+        let t = setup(BIG, Limits::default()).await;
+        let acc = t.sdk.account();
+        let w = |n: u64| format!("{n:064x}");
+        let cache = format!("0x{}{}{}", w(1), w(parts), w(0));
+        t.answers("expandedKeyOf(bytes32)", cache);
+        let mut req = t.req(MLDSA65, Default::default());
+        req.attrs.pqz_key = true;
+        let v = acc.review_register(req).await.unwrap();
+        let reviewed = v.writes();
+        let asked = t.requests();
+        let signed = acc.prepare_register(v).await.unwrap();
+        assert_eq!(t.requests(), asked, "the signing read the chain");
+        assert_eq!(signed.len(), reviewed.len());
+        let rest = |r: &[ReviewField]| -> Vec<(String, String)> {
+            let own = |n: &str| n == "args.pop" || n.ends_with("sig.signature") || n == "kemPkHash";
+            let r = r.iter().filter(|f| !own(&f.name));
+            r.map(|f| (f.name.clone(), f.value.clone())).collect()
+        };
+        let mut proofs = 0;
+        for (r, s) in reviewed.iter().zip(&signed) {
+            let (want, got) = (rest(&r.review), rest(&s.review()));
+            assert!(want == got, "{}: not the reviewed bytes", r.entry);
+            let proof = |(n, x): &&(String, String)| n == "args.pqzPop" && x.len() > 2;
+            proofs += got.iter().filter(proof).count();
+        }
+        assert_eq!(proofs, 1, "{parts}");
+    }
+}
+
+/// ZAP-0077: a registered UA's KEM key committed by hash and not stored is among what it misses, whoever registered it: its
+/// `setKemKey`, no signature. Stored already, or never committed: nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn review_register_lists_a_missing_kem_fill() {
+    let t = setup(BIG, Limits::default()).await;
+    let acc = t.sdk.account();
+    t.answers("isRegistered(bytes32)", word(1));
+    let w = |n: u64| format!("{n:064x}");
+    // `registrationOf`: the attributes at their offset, the commit their fourth word
+    let committed = |h: u64| {
+        let head = [u64::from(MLDSA65), 0xa0, 0xa0, 0, 0, 0, 0, 0, h]
+            .map(w)
+            .concat();
+        t.answers("registrationOf(bytes32)", format!("0x{head}"));
+    };
+    let stored = |scheme: u64| {
+        let kem = format!("0x{}{}{}{}", w(0x40), w(0), w(scheme), w(0).repeat(6));
+        t.answers("kemKeyAt(bytes32,uint64)", kem);
+    };
+    let review = || {
+        let mut r = t.req(MLDSA65, PaymentKemAttrs::NONE);
+        r.attrs.kem = true;
+        acc.review_register(r)
+    };
+    committed(7);
+    stored(0);
+    let v = review().await.unwrap();
+    let ws = v.writes();
+    assert_eq!(ws.len(), 1, "the missing fill");
+    assert_eq!((ws[0].entry.as_str(), ws[0].signatures), ("setKemKey", 0));
+    let made = acc.prepare_register(v).await.unwrap();
+    let payer = t.req(MLDSA65, PaymentKemAttrs::NONE).payer;
+    let key = t.req(MLDSA65, PaymentKemAttrs::NONE).key;
+    let repair = acc.prepare_kem_repair(key, "local".into(), payer).await;
+    assert_eq!(made[0].calldata(), repair.unwrap().unwrap().calldata());
+    stored(1);
+    assert!(review().await.unwrap().writes().is_empty(), "stored");
+    stored(0);
+    committed(0);
+    assert!(review().await.unwrap().writes().is_empty(), "no commit");
+}
+
+/// ZAP-0077: a write with no gas table row is `GasUnquoted` at the review, nothing signed or estimated; with the table each
+/// write has its figure and its cost.
+#[tokio::test(flavor = "multi_thread")]
+async fn review_register_quotes_every_write() {
+    let bare = |c: &mut SdkConfig| c.chain_profiles[0].gas_opt_in.clear();
+    let t = setup_with(BIG, Limits::default(), None, vec![], bare).await;
+    let req = t.req(ED25519, Default::default());
+    let e = t.sdk.account().review_register(req).await.unwrap_err();
+    assert_eq!(e.code(), "GasUnquoted");
+    let estimated = |r: &String| r.contains("eth_estimateGas");
+    assert!(!t.chain.lock().unwrap().requests.iter().any(estimated));
+    let t = setup(BIG, Limits::default()).await;
+    let req = t.req(ED25519, Default::default());
+    let v = t.sdk.account().review_register(req).await.unwrap();
+    for w in v.writes() {
+        assert!(w.gas.gas.is_some_and(|g| g > 0) && w.max_cost != "0");
+    }
+}
+
+/// (3), (4): after a restart nothing is sent on its own: neither a write whose simulation was refused nor one never confirmed;
+/// the registration goes on from the kept signatures, each write quoted and confirmed again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_restart_sends_no_later_write() {
+    let whole = setup(BIG, Limits::default()).await;
+    let req = whole.req(ED25519, Default::default());
+    let one = whole.sdk.account().review_register(req).await.unwrap();
+    let limits = Limits {
+        max_gas: Some(one.writes()[0].gas.gas.unwrap() - 1),
+        ..Limits::default()
+    };
+    let t = setup(BIG, limits).await;
+    let acc = t.sdk.account();
+    let (r, ws) = ready(&t, ED25519, Default::default()).await;
+    let q = acc.quote_registry_write(ws[0].clone()).await.unwrap();
+    let first = acc.submit_registry_write(ws[0].clone(), q.unwrap()).await;
+    first.unwrap();
+    sent(&t, 0).await;
+    t.answers("isRegistered(bytes32)", word(1));
+    let q = acc.quote_registry_write(ws[1].clone()).await.unwrap();
+    *r.refuse.lock().unwrap() = Some(select("PaymentKemFamily(uint8)"));
+    let op = acc.submit_registry_write(ws[1].clone(), q.unwrap()).await;
+    let op = op.unwrap();
+    let refused = OpState::InFlight {
+        detail: InFlight::SimRefused,
+    };
+    for _ in 0..100 {
+        if t.sdk.op().state(op.clone()).await.unwrap() == refused {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert_eq!(t.sdk.op().state(op).await.unwrap(), refused);
+    *r.refuse.lock().unwrap() = None;
+    // the restart
+    let sdk = Sdk::open(t.cfg.clone()).await.unwrap();
+    let pass = Unlock::Passphrase(sec(PASS));
+    sdk.vault().unlock(t.seed.clone(), pass).await.unwrap();
+    sdk.op().resume().await.unwrap();
+    let n = || t.chain.lock().unwrap().sent.len();
+    assert_eq!(n(), 1, "a later write sent after the restart");
+    let acc = sdk.account();
+    let v = acc
+        .review_register(t.req(ED25519, Default::default()))
+        .await;
+    let v = v.unwrap();
+    let left: Vec<_> = v.writes().iter().map(|w| w.signatures).collect();
+    assert_eq!(left, [0, 0], "the kept entries");
+    let left = acc.prepare_register(v).await.unwrap();
+    let same: Vec<_> = left.iter().map(|w| w.calldata()).collect();
+    assert_eq!(same, [ws[1].calldata(), ws[2].calldata()]);
+    // the control: confirmed again, it is sent
+    let q = acc.quote_registry_write(left[1].clone()).await.unwrap();
+    let last = acc.submit_registry_write(left[1].clone(), q.unwrap()).await;
+    last.unwrap();
+    sent(&t, 1).await;
+    assert_eq!(n(), 2);
 }

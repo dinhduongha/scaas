@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Zether anonymity L4 Task 15: group custody through the SDK (ZAP-0053's vectors, `zether-pool/typed.json` `custody`: an
 //! `msig` of A, B and C, seed A `pq_kat`). UNAUDITED.
+#![allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    clippy::expect_used,
+    clippy::panic
+)]
 use super::*;
 use crate::confidential::pool::rows_tests::{bytes, load};
 use crate::confidential::pool::{open_set, spend};
@@ -133,6 +139,11 @@ async fn custody_check_rows() {
                 let got = got.unwrap_or_else(|e| panic!("{name}: {e:?}"));
                 assert_eq!(got.member.as_deref(), r["member"].as_str(), "{name}");
                 assert_eq!(u64::from(got.role), r["role"].as_u64().unwrap());
+                if got.role > 1 {
+                    use ZetherAnonCustodian::{Member, Nobody};
+                    let who = (got.spends, got.recovers, got.ragequits);
+                    assert_eq!(who, (Member, Member, Nobody), "{name}: who holds it");
+                }
             }
             "notVerified" => assert_eq!(got.unwrap().member, None, "{name}"),
             _ => assert_eq!(

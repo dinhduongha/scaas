@@ -1519,31 +1519,45 @@ impl Account {
                 if !read_record(&pool, registry, Landed::Registered, &ua).await? {
                     return Ok(None);
                 }
-                let hash = kem_pk_hash(&pool, registry, &ua).await?;
-                let stored = if read_record(&pool, registry, Landed::Kem(0), &ua).await? {
-                    // any non-empty stored key: `kem_repair` only asks whether one is stored
-                    scaas_ua::ua_portable::KemKey {
-                        scheme: 1,
-                        ..Default::default()
-                    }
-                } else {
-                    scaas_ua::ua_portable::KemKey::default()
-                };
-                let Some(fix) = scaas_ua::ua_portable::kem_repair(&ua, &hash, &stored, &kem_pk)
-                    .map_err(|_| SdkError::Argument)?
-                else {
+                let Some(args) = kem_fill(&pool, registry, &ua, &kem_pk).await? else {
                     return Ok(None);
                 };
-                // the fill carries no signature: the PoP signed the same `UAKemRecord` (CTR-UA-0007)
-                let args = json!({
-                    "ua": hex(&fix.ua), "version": fix.version,
-                    "kem": {"scheme": fix.kem.scheme, "mlkemEk": hex(&fix.kem.mlkem_ek), "x25519": hex(&fix.kem.x25519)},
-                    "sig": {"keyData": "0x", "signature": "0x", "members": []},
-                });
-                Ok(Some(keep(&sdk, &chain, "setKemKey", ua, &args, &payer, Landed::Kem(0)).await?))
+                Ok(Some(
+                    keep(&sdk, &chain, "setKemKey", ua, &args, &payer, Landed::Kem(0)).await?,
+                ))
             })
             .await
     }
+}
+
+/// The `setKemKey(ua, 0, kem, UASig())` a registered `ua` misses (`scaas-ua` `kem_repair`): its KEM key committed by hash and
+/// not stored; `None`: no commit, or filled.
+pub(super) async fn kem_fill(
+    pool: &EvmPool,
+    registry: Address,
+    ua: &[u8; 32],
+    kem_pk: &[u8],
+) -> Result<Option<Value>, SdkError> {
+    let hash = kem_pk_hash(pool, registry, ua).await?;
+    let stored = if read_record(pool, registry, Landed::Kem(0), ua).await? {
+        // any non-empty stored key: `kem_repair` only asks whether one is stored
+        scaas_ua::ua_portable::KemKey {
+            scheme: 1,
+            ..Default::default()
+        }
+    } else {
+        scaas_ua::ua_portable::KemKey::default()
+    };
+    let fix = scaas_ua::ua_portable::kem_repair(ua, &hash, &stored, kem_pk)
+        .map_err(|_| SdkError::Argument)?;
+    // the fill carries no signature: the PoP signed the same `UAKemRecord` (CTR-UA-0007)
+    Ok(fix.map(|fix| {
+        json!({
+            "ua": hex(&fix.ua), "version": fix.version,
+            "kem": {"scheme": fix.kem.scheme, "mlkemEk": hex(&fix.kem.mlkem_ek), "x25519": hex(&fix.kem.x25519)},
+            "sig": {"keyData": "0x", "signature": "0x", "members": []},
+        })
+    }))
 }
 
 /// `setKemKey(ua, version, kem, sig)` of the UA key `k` at KEM key version `version` ≥ 1 (KEM key rotation, owner
