@@ -47,7 +47,7 @@ new value 2 of `proofStore`, and comes from the event otherwise (PTX-0034). Nint
 review (each finding verified first, ARCH-POS-0037) and an owner ruling of the same day (R29): **the contract
 never sees or checks a seller's request.** The buyer names a live class of the token in its own signed words;
 the class follows the goods, so it comes from the seller's invoice, off chain, which is the QR `pay-request`
-with a class field and an optional seller signature (PTX-0015); `PqzTaxRequest`, its purpose, its refusals, its
+stating the tax as a rate or as an amount, with an optional seller signature (PTX-0015, R30); `PqzTaxRequest`, its purpose, its refusals, its
 gas and its tests leave the contract, the node, the verifier service and the vectors, so whoever holds a signed
 payment and its verdict can land it. From the review: the id of op 16's verdict, the auditor subject of a taxed
 entry, the order of the service's length and id refusals and the size of its arguments (VS-0003, VS-0010); a
@@ -116,6 +116,9 @@ One line each; the reasoning is in the research note's section named.
 | R27 | The builder checks the registration evidence of each key itself before it encrypts, and a wallet may cache public keys of all three kinds: signing keys (UA verification keys), KEM keys (opening and payment KEM keys) and encryption keys (PQZ keys). One rule: the immutable bytes and the result of their check are cached; assignments, current versions, revocation and `paymentKemLatest` are read fresh at each build. A cached success is scoped to the registration message (the chain included), the proof-system id, the key hash and the stored proof hash, and the current evidence is compared at every build. An entry is written only after the full check and belongs to one chain and one registry. An `msig`'s member list and version are read fresh. Secret keys are never in this cache (owner 2026-12-22; it answers O12) | PTX-0043, PTX-0033 |
 | R28 | The fee of the landing under `NONE` is stored in state as an option of the token, off by default: off, it comes from the payment's event; on, one more slot per payment, about 0.1 M state gas. The setting is read at landing, a later change alters no earlier payment, the rebuild's reader says where the fee came from, and nothing changes under `LOG` (owner 2026-12-22; it answers O13) | PTX-0034 |
 | R29 | The contract never sees or checks a seller's request: the class follows the goods, so it comes from the seller's invoice, off chain. Removed from the contract, the node, the verifier service and the statement side: `PqzTaxRequest` as a call argument, its typehash and its purpose on chain, `TaxRequestRequired`, `TaxRequestMismatch` and the other request refusals, with their gas, vectors and tests. The buyer names a live class of the token in its own signed words, and the entry checks that the class is live and that the tax meets it. Whoever holds the signed payment and its verdict can land it. The invoice is off chain: the token, the seller's UA, the price, the class, `payNo` with its salt or `payId`, an expiry; the seller's signature on it is an option, verified by the buyer's wallet when present, and an unsigned invoice is shown as unsigned. The wallet fills in the class from the invoice and shows price, tax, class and fee before it signs; with no invoice the person picks a class from the token's list. The seller compares `taxClass`, the amount and `payNo` with its invoice before it delivers. Accepted: a buyer can land a payment under a lower class than the goods call for; it is public in `taxClass`; the seller refuses delivery; seller and buyer together can still agree on a false class, which a signature would not prevent either. Bit 34 holds the seller's tax account only (owner 2026-12-22; it replaces the second half of R11 and supersedes R19's first half and R20) | PTX-0015, §7.5, [CLI-QR-0002](../../decisions/CLI-QR-0002.md) |
+| R30 | The invoice states the tax as a rate or as an amount, not as a class id; the class id stays on chain. Two optional fields, at most one present: the rate in ppm (1,000,000 = 100 %, the unit of `setTaxRate`) and the tax amount in the unit and form of the request's `amount`. The wallet maps it to a live class from the build read: a rate to a T1 class at exactly that rate; an amount to every live class whose bounds admit it for that price, T1 included when it is the exact tax. One match is used, several are the person's choice, none is refused by name before anything is built; with neither field, the only live class, else the person chooses (refined by a controller's call: with neither field the wallet says the request states no tax and the person chooses a live class or an untaxed payment, PTX-0015). A class whose rate changed after the invoice was made no longer matches. The seller's optional signature covers the field present. `meta` with `salt` and `pay_no` is the one reference form (controller's call: no `pay_id`) (owner 2026-12-22; it refines R29's invoice) | PTX-0015, [CLI-QR-0002](../../decisions/CLI-QR-0002.md) |
+
+Recorded beside R29 and R30: three rulings relayed earlier that day (the request optional; a switch under bit 23 that requires it; a seller's allowed classes under bit 34, with no standing request) were each withdrawn by the owner before R29 and specify nothing here. Bit 23, bit 34, `PqzTaxAuth` and the statement are what they were before them.
 
 ## 2. Scope
 
@@ -305,7 +308,7 @@ enableable), so each is chosen at creation and a disable is final.
 
 | Feature | At creation | Off (never set, or disabled) |
 |---|---|---|
-| 23 `TAX` | required for the taxed entry. `init`'s rule is unchanged on every kind: `taxRecipient ≠ 0 ⇔ feature 23` (R15), so a token with the confidential tax always names a public `taxRecipient` too, set at creation and updated by `setTaxRecipient` | the taxed entry is refused `FeatureNotSet(23)` as its first check, whatever classes are stored; the class setters, the default-account setter and `setConfMinAmt` are refused; the stored terms stay readable. A disable (the admin's, at once, bit 23 is not delay-relaxed) so ends taxed payments on the token for good; it never turns one into an untaxed payment |
+| 23 `TAX` | required for the taxed entry. `init`'s rule is unchanged on every kind: `taxRecipient ≠ 0 ⇔ feature 23` (R15), so a token with the confidential tax always names a public `taxRecipient` too, set at creation and updated by `setTaxRecipient` | the taxed entry is refused `FeatureNotSet(23)` as its first check, whatever classes are stored; the class setters, the default-account setter and `setConfMinAmt` are refused; the stored terms stay readable. A disable (the admin's, at once, bit 23 is not delay-relaxed) so ends taxed payments on this route for good; it never turns one into an untaxed payment. **This check is the balance route's:** the pool route's taxed step B reads no feature, so that a payer between its two steps keeps a way to pay (the pool spec's rule; its C3) |
 | 34 `TAX_ACCOUNT` | optional. Without it the token has the default tax account only | the per-seller setter is refused `FeatureNotSet(34)`. **Never set:** no entry was ever written, so every seller has the default. **Disabled:** entries already set stay in force and can no longer be changed or cleared; the taxed entry does not read feature 34 and keeps writing `taxAccountOf(payee)` into the statement, so the tax is paid as before. An admin clears the entries it does not want before it disables |
 | 33 `RELAY_FEE_MIN` | optional. Without it both floors are 0 for good | the floors setter is refused `FeatureNotSet(33)`. The floors in force stay in force, and a pending raise matures at its `eta` as announced; the taxed entry does not read feature 33 and checks a fee leg against the floors in force |
 
@@ -490,31 +493,59 @@ R29; it replaces the seller's signed request `PqzTaxRequest`, which is removed f
   holds the signed payment and, on an `OFFCHAIN` token, its verdict can land it.
 - **The invoice is the QR `pay-request`** ([CLI-QR-0002](../../decisions/CLI-QR-0002.md),
   [QR §3.2](2026-11-28-qr-payloads.md#taxed-request); the same canonical bytes travel as PqChat's payment
-  request). No new format: a `pay-request` with `payment = amount-hidden` on a token of kind 12 or 13 already
+  request). No new format: a `pay-request` with `payment = amount-hidden` on a token with a live tax class (kinds 12
+  and 13 here; kinds 10 and 11 with the Zether spec, which cites this rule: the format names no kind) already
   names the chain, the `token` and the seller's UA `to`, may name the `payer`, and carries the price as `amount`.
   For a taxed payment it also carries:
 
   | Invoice content | `pay-request` field | Note |
   |---|---|---|
-  | the class | `tax_class` (`uint`, 1 to 16) | added to the format, with `pay_id` below, and nothing else; its presence makes the request an invoice for the taxed entry |
   | the price | `amount`, existing | the net `N` in the token's public base units, `N × shieldScale`; a value that is no multiple of `shieldScale` is the QR format's `QrAmountNotScaled` |
-  | `payNo` with its salt | `meta`, existing (`salt`, `pay_no`, `save = false`, `schema = 0`, an empty `body`), now allowed on this path | the wallet computes `payId = metaPayId(meta)` ([PTX-0010](#PTX-0010)) |
-  | or `payId` alone | `pay_id` (`bytes32`), in place of `meta` | added with `tax_class`, for a seller that hands `payNo` over elsewhere |
+  | the tax, as a rate | `tax_rate_ppm` (`uint`, 0 to 1,000,000; 1,000,000 = 100 %, the unit of `setTaxRate`) | added to the format |
+  | or the tax, as an amount | `tax_amount` (`u256`, in the unit and form of `amount`: public base units, `T × shieldScale`) | added to the format; needs `amount` |
+  | `payNo` with its salt | `meta`, existing (`salt`, `pay_no`, `save = false`, `schema = 0`, an empty `body`), now allowed on this path | the one reference form; the wallet computes `payId = metaPayId(meta)` ([PTX-0010](#PTX-0010)) |
   | the expiry | `valid_until`, existing, now allowed on this path | the wallet refuses an expired invoice (`QrExpired`) |
 
+  The two tax fields are optional and at most one is present (both: `QrMalformed`). **The invoice names no class
+  id** (R30): a class id is the token's own number, and the seller states what its customer knows, a rate or an
+  amount. The class id stays on chain, in the buyer's signed words. **Which requests are paid by the taxed
+  entry** (controller's call, the owner may override)**:** a request with either tax field is a taxed one. A
+  request with **neither** does not say whether tax is due, and on such a token people also pay each other
+  without tax, so the wallet does not decide silently (below). On a token without a live tax class, a request
+  that carries a tax field or `meta` is refused (`QrFieldUnknown`) and nothing is built.
+- **The wallet maps the invoice to a live class of the token**, from the classes' words in force in the build
+  read ([PTX-0043](#PTX-0043)):
+  - *`tax_rate_ppm`:* the live classes of mode T1 whose rate in force is exactly that value.
+  - *`tax_amount`:* with `N` and `T` the two amounts in shielded units, every live class whose rule admits
+    `(N, T)` (PTX-0002's bound rows under that class's words): a T2 or T3 class whose bounds hold it, and a T1
+    class only when `T` is its exact tax of `N`. The payment then carries that `T`.
+  - *Neither field:* the wallet says that the request states no tax, and the person chooses a live class or an
+    untaxed confidential payment (the plain confidential transfer, which carries no `payId`). With one live
+    class that class is offered first and is still to be confirmed; nothing is preselected as agreed. A wallet
+    run without a person, an SDK call, takes the choice as a named argument, a live class or untaxed, else
+    `TAX_CLASS_REQUIRED`.
+
+  **The tie rule, plainly: the wallet never chooses among classes.** One match: it is used. Several: the person
+  chooses, each shown with its id, mode and rate or bounds; nothing orders them, not the lowest rate, not the
+  lowest id. None: `TAX_NO_MATCHING_CLASS`, before anything is proven, encrypted or signed. Through the SDK,
+  where no person is asked: several matches and no class named by the caller is `TAX_CLASS_REQUIRED`, and a
+  class named by the caller that is not among the matches is `TAX_NO_MATCHING_CLASS`. With no invoice the person
+  picks from the token's live classes (`confTaxClasses()`); a class that is not live is `TAX_CLASS_NOT_LIVE`.
+- **A class whose rate changed after the invoice was made no longer matches.** The match is against the words
+  in force at the build read, never against a pending value or a cached one: the payment is refused
+  `TAX_NO_MATCHING_CLASS` and the seller sends a new invoice. A change between the build and the landing is
+  PTX-0009's refusal.
 - **The seller's signature on the invoice is an option**, the `pay-request`'s own: by `to`, under the off-chain
   purpose `scaas.ua.purpose.pay-request.v1` in a domain with no `verifyingContract`, outside every contract's
   purpose list, signed through `ua-rs`'s checked call of the QR spec and never by a caller's digest. No contract
   accepts it and nothing of it is sent to a relayer, a node or the verifier service. **Signed:** the buyer's
-  wallet verifies it as QR §3.2 states for every signer class and refuses the invoice if it is wrong
+  wallet verifies it as QR §3.2 states for every signer class (the digest covers the tax field that is present,
+  and that the other is absent) and refuses the invoice if it is wrong
   (`QrSignatureInvalid`: nothing is built). **Unsigned,** or signed by a signer the wallet cannot check: the
   wallet says the invoice is unsigned, QR §9's Caution, and the buyer may go on.
-- **The wallet.** It fills in the payee, the token, the class, the price and the reference from the invoice,
-  computes the tax from the class's words in force (PTX-0002), and shows the price, the tax, the class with its
-  mode and bounds, and the fee before it signs. With no invoice the person picks a class from the token's list
-  of live classes (`confTaxClasses()`). A builder never picks a class: with no class given it refuses
-  `TAX_CLASS_REQUIRED`; a class that is not live in the build read is `TAX_CLASS_NOT_LIVE`; a caller that gives
-  an invoice and another class than the invoice's is `TAX_CLASS_NOT_REQUESTED`.
+- **Before it signs** the wallet shows the price, the tax, the class it mapped with its mode and bounds, the
+  fee, and whether the invoice is signed; the tax is computed from the class's words in force (PTX-0002), or is
+  the invoice's `tax_amount`.
 - **The seller** compares the landed payment with its invoice **before it delivers**: `taxClass` (the blob
   record, PTX-0034), the amount it opens, and `payNo` (the envelope or the sealed reference, or `payNo` and the
   salt checked against `payId`). A payment in another class, short, or under an unknown reference is the
@@ -529,6 +560,8 @@ R29; it replaces the seller's signed request `PqzTaxRequest`, which is removed f
   wallet warns before it pays a `payId` it has already paid**, from its own record of its payments (its sent
   entries, which it recovers from state and its seed); it adds no storage on chain, and the buyer may go on (an
   instalment repeats a `payId`, PTX-0010).
+- **Integrator note: a taxed seller always fills one of the two tax fields.** A request with neither leaves the
+  choice, untaxed included, to the buyer.
 - **Integrator note: an order with goods of several classes** is paid as one payment per class, or under a T2
   class whose range covers their rates, where the tax account learns only that the tax lies in the range.
 
@@ -542,17 +575,33 @@ of the entry: no parameter of a request struct and no second `UASig` beside the 
 signer's; the kinds' ABI holds no error `TaxRequestRequired`, `TaxRequestMismatch`, `TaxRequestExpired` or
 `TaxClassMismatch` and no `PqzTaxRequest` typehash; a mutant entry that keeps the parameter turns it red).
 `ua-rs` / SDK **`tax_invoice`** (one `pay-request` per case, each beside the valid signed control, which fills
-the class, the price and `payId` and builds: a signature that does not verify, and one by another UA than `to`:
-`QrSignatureInvalid`, the prover and the signer called 0 times; unsigned: the result carries the unsigned
-Caution and the payment is built only after the caller confirms; expired: `QrExpired`; a `tax_class` that is not
-live: `TAX_CLASS_NOT_LIVE`; the caller asking class 1 beside an invoice of class 2: `TAX_CLASS_NOT_REQUESTED`;
-no invoice and no class: `TAX_CLASS_REQUIRED`, and with the class picked from `confTaxClasses()` it builds;
-`meta` given: the block word `payId` equals `metaPayId(meta)`; `pay_id` given: equals it; both given:
-`QrMalformed`; an `amount` that is no multiple of `shieldScale`: `QrAmountNotScaled`; mutants: a wallet that builds
-from an invoice whose signature failed, one that shows a failed signature as unsigned, and one that takes the
-class from the caller over the invoice, each turns its case red), **`tax_invoice_nothing_onchain`** (the built
+the price and `payId` and builds: a signature that does not verify, and one by another UA than `to`:
+`QrSignatureInvalid`, the prover and the signer called 0 times; a signed invoice whose `tax_rate_ppm` was
+changed, or replaced by a `tax_amount`, after signing: `QrSignatureInvalid`; unsigned: the result carries the
+unsigned Caution and the payment is built only after the caller confirms; expired: `QrExpired`; `meta` given:
+the block word `payId` equals `metaPayId(meta)`; an `amount` that is no multiple of `shieldScale`:
+`QrAmountNotScaled`; a tax field on a token with no live class: `QrFieldUnknown`; mutants: a wallet that
+builds from an invoice whose signature failed, and one that shows a failed signature as unsigned, each turns
+its case red), **`tax_invoice_class_match`** (the mapping, each case beside its control, the prover and the
+signer called 0 times on every refusal. *A rate:* classes 1 = T1 8 % and 2 = T1 10 %, `tax_rate_ppm = 80,000`:
+class 1 is used and `T = 80` for `N = 1,000`; `100,000`: class 2; `90,000`, a rate no class has:
+`TAX_NO_MATCHING_CLASS`; a T2 class of 5 % to 9 % beside them is no match for `80,000`. *An amount inside a T2
+range:* a T2 class 3 of 5 % to 9 % alone, `N = 1,000`, `tax_amount` worth `T = 70`: class 3 is used and the
+payment carries `T = 70`; `T = 95`, above the range: `TAX_NO_MATCHING_CLASS`. *An amount two classes admit:*
+classes 1 and 3, `T = 80`: both match, the result lists both with mode and rate and builds nothing until one is
+named (`TAX_CLASS_REQUIRED` through the SDK); naming class 1, and naming class 3, each builds in that class;
+naming class 2 is `TAX_NO_MATCHING_CLASS`. *T1 only at its exact tax:* classes 1 and 2, `T = 81`:
+`TAX_NO_MATCHING_CLASS`. *Both fields present:* `QrMalformed`. *Neither:* with one live class and with two, the result
+says the request states no tax, offers the live classes (the only one first) and the untaxed payment, and builds
+nothing: `TAX_CLASS_REQUIRED` through the SDK; with a class given as the argument it builds the taxed payment in
+it, with untaxed given it builds the plain confidential transfer; a mutant that takes the only live class
+unasked, and one that pays untaxed unasked, each turns its case red. *A changed rate:* an invoice of `80,000` made while class 1 was 8 %, read after class 1
+became 7 %: `TAX_NO_MATCHING_CLASS`; with the change pending and not yet in force it still builds in class 1;
+the control, a new invoice of `70,000`, builds. Mutants, each turning its case red: a wallet that takes the
+first match, one that takes the lowest rate, one that matches a rate against a T2 range, one that matches
+against a pending or a cached rate, and one that accepts a T1 class for an inexact amount), **`tax_invoice_nothing_onchain`** (the built
 calldata, the node job and the verifier request of a payment made from a signed invoice hold no byte of the
-invoice's signature and no `pay-request` field but the class, the payee, the token and `payId`),
+invoice's signature and nothing of the `pay-request` but the payee, the token, `payId` and the class the wallet mapped),
 `tax_seller_match` (§6.5), `tax_warns_paid_payId` (a second payment under a `payId` the wallet's own record
 holds: the warning is returned before anything is signed, and the payment is built only after the caller
 confirms; a first payment gives none). QR: the `pay_request.json` rows of the taxed invoice (QR §3.2).
@@ -732,7 +781,7 @@ that is the route's proof failure, never a named tax error, because the token ne
 | Builder | `PAY_ENVELOPE_KEY_UNVERIFIED` | the stored payment KEM record does not verify for the recipient UA, or cannot be verified, or is not the version `paymentKemLatest` names in the build read, or is an `msig` recipient's read without the agreement of three nodes ([PTX-0043](#PTX-0043)). Nothing is sealed |
 | Builder | `PAY_ENVELOPE_META` | an envelope or a sealed reference asked for a `PayMeta` with `schema ≠ 0` or a body ([PTX-0011](#PTX-0011)) |
 | Builder | `PAY_ENVELOPE_OPENING_TOKEN` | an envelope or a second copy asked for on an opening token ([PTX-0016](#PTX-0016)) |
-| Builder | `TAX_CLASS_REQUIRED` / `TAX_CLASS_NOT_LIVE` / `TAX_CLASS_NOT_REQUESTED` | no class was given / the class is not live in the build read / the class asked for is not the invoice's ([PTX-0015](#PTX-0015)). A builder never picks a class. A wrong invoice is refused by the QR format's own names (`QrSignatureInvalid`, `QrExpired`) |
+| Builder | `TAX_CLASS_REQUIRED` / `TAX_CLASS_NOT_LIVE` / `TAX_NO_MATCHING_CLASS` | several live classes match and none was named / the class named is not live in the build read / no live class matches the invoice's rate or tax amount, or the class named is not one that does ([PTX-0015](#PTX-0015)). A builder never picks among classes. A wrong invoice is refused by the QR format's own names (`QrSignatureInvalid`, `QrExpired`) |
 | Token | `ConfTaxNotConfigured()` | no live class |
 | Token | `ConfTaxClassUnknown`, `ConfTaxClassRetired`, `TaxAccountMismatch`, `TaxTermsMismatch`, `FeeFloorMismatch` | [PTX-0009](#PTX-0009) |
 | Token | `FeatureNotSet(23)` | [PTX-0014](#PTX-0014) |
@@ -1064,6 +1113,30 @@ signature is made over the digest with that one word changed: `AuthRejected`. A 
 would stop at `TaxTermsMismatch` or another check of step 2 and never reach the signature. A mutant that leaves the
 field out of the digest turns its case red), `test_auth_wrongPurpose` (the buyer's signature over the same digest
 under `PqzAuth`'s purpose: `AuthRejected`).
+
+**The Solidity types, written once** (the pool route's table matches it). Every block word is one 32-byte word
+of the statement whatever its type; the type below is the one of the call's named parameter, of the setter's
+argument (PTX-0005 to PTX-0008), of the state field and of the `PqzTaxAuth` type string:
+
+| Type | Fields |
+|---|---|
+| `bytes32` | every UA (`fromUA`, `payee`, `taxAccount`, `feePayee`, a setter's `seller` and `account`), `payId`, `envHash`, the chain word `chainUid` |
+| `uint32` | the ppm rates: `taxRateLo`, `taxRateHi`, `feeRateLo`, and the setters' `rateMinPpm`, `rateMaxPpm`, `feeRatePpm` |
+| `uint64` | shielded amounts and bounds: `taxFloor`, `taxCap`, `feeFloor`, `minAmt`, a setter's `floor`; the key and KEM versions (`keyVersion`, each `kemVersion`) |
+| `uint8` | `taxClass`, a class's mode |
+| `bool` | a setter's `capped` |
+
+Each was checked against the built field it sits beside: `uint32 ratePpm` of the public tax
+(`RegulatedLib.setTaxRate`), `bytes32` UAs, `uint64 keyVersion` (`IPqzToken`), `uint64` KEM versions
+(`IUARegistry.paymentKemAt`), `uint64 verifierFee`: none differs. **Where the built type wins:** the fields
+`PqzTaxAuth` takes over from the built `PqzAuth` keep `PqzAuth`'s types, which are wider than this table's
+(`uint256 fee`, `uint256 amount`, `uint256 shieldIn`, `uint256 validUntilBlock`; `uint64 sendCounter` and
+`uint64 p` as here), so the two type strings share their first part letter for letter; and `maxShielded` and
+`confidentialFee`, against which `minAmt` and the floors are compared, are the built `uint256` creation words.
+*Tests:* `PqzTax.t.sol` `test_types_oneTable` (the generated `PqzTaxAuth` type string, the `selector_audit` rows
+of the entry and of each setter of PTX-0005 to PTX-0008, and the layout pin's field types equal this table,
+and the inherited part of the type string equals `PqzAuth`'s; a mutant with `uint256 taxFloor`, and one with
+`uint64 taxRateLo`, each changes a typehash and a selector and turns it red).
 
 ### 5.3 Checks, in order
 
@@ -1620,14 +1693,14 @@ standing rulings is the owner's.
   compare; outcomes as CLI-SGN-0051. It offers no decrypt of an envelope or credit that returns anything to the
   source it came from. It verifies a seller's invoice, the QR `pay-request`, and signs one for a seller through the QR format's own
   checked call (PTX-0015); for a buyer it checks the class against the token's live classes before it builds and
-  never picks one (`TAX_CLASS_REQUIRED`, `TAX_CLASS_NOT_LIVE`, `TAX_CLASS_NOT_REQUESTED`). It reads `minAmt` in force with the terms (PTX-0005); it runs
+  never picks among several (`TAX_CLASS_REQUIRED`, `TAX_CLASS_NOT_LIVE`, `TAX_NO_MATCHING_CLASS`). It reads `minAmt` in force with the terms (PTX-0005); it runs
   every build through the payment guard of PTX-0022, signs the buyer's purpose by a checked call only, an `msig` member's
   by the member call (PTX-0042), takes every account, key, version and registration evidence it encrypts or
   seals to from the build read of PTX-0043 before anything is encrypted (`TAX_READ_UNVERIFIED`,
   `KEY_REGISTRATION_UNVERIFIED`), and authenticates a payment KEM record before it seals to it. The opaque member
   call stays beside it (CLI-SGN-0088, PTX-0044).
 - **`clientkeys` (SPECIFIED):** the JS reference: the rule evaluation, `PqzTaxAuth`, the envelope, the vectors'
-  generator side, the `pay-request` with its class field (QR spec). Its factory config encoder does not change.
+  generator side, the `pay-request` with its tax fields (QR spec). Its factory config encoder does not change.
 - **`zether-prover`:** not reached (the creation config does not move).
 - **`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb` (PLANNED):** bindings over `ua-rs`;
   each gains the entry with its own round and reads the same vector rows. Reason: they follow `ua-rs`'s API, which this
@@ -1866,15 +1939,15 @@ entry written before the check; cached bytes used without the rehash encrypt to 
 
 ### 6.5 L4 SDK (SPECIFIED)
 
-One call that reads the classes, `minAmt`, the tax account and the fee floors (with the auditor's state, the keys, their versions and their registration evidence: the build read of PTX-0043, before anything is encrypted), takes the class, the payee, the price and the reference from the seller's invoice when one is given (the QR `pay-request`, verified first, PTX-0015) and else from the caller, builds and submits or relays; on `TaxAccountMismatch`, `TaxTermsMismatch` or `FeeFloorMismatch` it
+One call that reads the classes, `minAmt`, the tax account and the fee floors (with the auditor's state, the keys, their versions and their registration evidence: the build read of PTX-0043, before anything is encrypted), takes the payee, the price and the reference from the seller's invoice when one is given (the QR `pay-request`, verified first), maps its rate or tax amount to a live class (PTX-0015), and else takes them from the caller, builds and submits or relays; on `TaxAccountMismatch`, `TaxTermsMismatch` or `FeeFloorMismatch` it
 re-reads and asks the wallet to sign again, never silently; on `ConfTaxClassRetired`
-it asks for a live class, from a new invoice or from the person. A second call makes a seller's invoice (token, class, price, `payNo` with a fresh salt or
-`payId`, expiry, signed or not) through `ua-rs` and the QR format. **For the seller** a third reads its incoming taxed credits and matches each to an invoice: it returns `taxClass` from the blob record, the amount opened and `payNo`, each beside the invoice's value, and flags a difference (PTX-0015). Before it pays a `payId` its own record already holds as paid it warns and waits for the caller (PTX-0015). It shows the price `N`, the tax
+it maps again, and on `TAX_NO_MATCHING_CLASS` it asks for a new invoice. A second call makes a seller's invoice (token, price, the tax as a rate or as an amount, `payNo` with a fresh salt,
+expiry, signed or not) through `ua-rs` and the QR format. **For the seller** a third reads its incoming taxed credits and matches each to an invoice: it returns `taxClass` from the blob record, the amount opened and `payNo`, each beside the invoice's value, and flags a difference (PTX-0015). Before it pays a `payId` its own record already holds as paid it warns and waits for the caller (PTX-0015). It shows the price `N`, the tax
 `T`, the fee `F`, the class, its mode and its bounds, and whether the invoice is signed, before signing; sends no fee leg for a fee of 0; uses one default per token for
 `payId` (on, fresh salt) and keeps the envelope, the second envelope and, on an opening token, the sealed reference off unless asked; asked for a `payNo` on an opening token it shows that the tax account's holder and the auditor will read it. Its token-creation call
 does not change. A call sets `minAmt` (`setConfMinAmt`, direct or through the router) and warns before signing when the value leaves an outsider one possible amount against `maxShielded` and the classes in force (PTX-0005). No gas figure in code: the
 rows of §6.9. *Tests:* SDK flow tests against anvil with the verifier fake: the three mismatches, the re-sign prompt,
-no fee leg at 0; `tax_invoice` (PTX-0015); `tax_seller_match` (three payments to one seller against one invoice
+no fee leg at 0; `tax_invoice` and `tax_invoice_class_match` (PTX-0015); `tax_seller_match` (three payments to one seller against one invoice
 of class 2, `N = 1,000`, `payNo = P`: the matching one is reported paid; one in class 1, one of `N = 900` and
 one under another `payNo` are each flagged by its own field and none is reported paid; the class comes from
 `taxedEntry`; a mutant that reports the invoice's class for every credit turns the first flag red).
@@ -1919,7 +1992,7 @@ of its own.
 ### 6.6 L5 app cores, L6, L7 (PLANNED)
 
 `scaas-app` and the TUI show a taxed payment, its class and terms and the seller's order match (to the seller the class each payment landed in, beside the amount and `payNo`), and make, show and scan the seller's
-invoice, the QR `pay-request` with its class and its signed or unsigned state, in a QR and as PqChat's payment request (CLI-QR-0002's fields, a client
+invoice, the QR `pay-request` with its tax rate or amount and its signed or unsigned state, and the choice among several matching classes, in a QR and as PqChat's payment request (CLI-QR-0002's fields, a client
 change with those rounds); PLANNED with their own rounds,
 because their screens depend on the SDK call of §6.5 and on no rule of this spec. `pqvault-core` and `pqchat-core` are
 not reached.
@@ -2106,7 +2179,7 @@ is rejected by every verifier; `worstcase_noise.json` unchanged per set.
   knows nothing of the goods. It is public in `taxClass`, and the seller, who compares class, amount and `payNo`
   with its invoice, refuses delivery. Seller and buyer together can still agree on a false class, which a
   seller's signature checked on chain would not prevent either (PTX-0015).
-- **An unsigned invoice** can come from anyone: the wallet says so, and what it names (payee, class, price) is
+- **An unsigned invoice** can come from anyone: the wallet says so, and what it names (payee, price, tax) is
   the buyer's to check before it signs, as for every unsigned `pay-request` (CLI-QR-0002).
 - **Collusion** of buyer and seller on a low `N`, or a plain untaxed transfer, is not prevented, as with cash; no
   merchant flag (R2). The state's control is its audit.
@@ -2277,7 +2350,7 @@ Amended, each by a Change in its entry (the text is there, not repeated here):
 | [ZAP-0054](2026-11-30-zether-anonymity-contract.md#ZAP-0054) | the payment envelope as a second use of the pool family's record, under its own label |
 | [CTR-PQZ-0035](../../decisions/CTR-PQZ-0035.md) | `proofStore` value 2 `NONE_FEE`: no proof log, and a taxed payment keeps the fee of its landing in state (R28); the built readers that admit 2 |
 | [CTR-PQZ-0081](../../decisions/CTR-PQZ-0081.md), [VS-0003](2026-11-30-pqz-verifier-service.md#VS-0003) | the verifier service admits `mtxConfidentialPayWithTax` (op 16): `PqzTaxAuth`, the tax ids, the taxed lengths and the five keys, on both transports |
-| [CLI-QR-0002](../../decisions/CLI-QR-0002.md), [QR §3.2](2026-11-28-qr-payloads.md#taxed-request) | the `pay-request` on the amount-hidden path carries a tax class, a reference and an expiry: the seller's invoice for a taxed payment (R29) |
+| [CLI-QR-0002](../../decisions/CLI-QR-0002.md), [QR §3.2](2026-11-28-qr-payloads.md#taxed-request) | the `pay-request` on the amount-hidden path carries the tax as a rate or as an amount, a reference and an expiry: the seller's invoice for a taxed payment (R29, R30) |
 
 Withdrawn: this spec's Change of [CTR-GOV-0008](../../decisions/CTR-GOV-0008.md). Bit 21 `MODERATE` carries no
 mapping and is exactly what it was (R21).
@@ -2301,7 +2374,7 @@ mapping and is exactly what it was (R21).
 
 ## 12. Owner questions
 
-O1 to O13 are ruled; no question is open.
+O1 to O13 are ruled. R29 and R30 came as rulings, not as answers to a question here; the two points the fourth round left with the owner are settled by R30 (no `pay_id`; the builder names `TAX_CLASS_REQUIRED`, `TAX_CLASS_NOT_LIVE` and `TAX_NO_MATCHING_CLASS`). No question is open.
 
 - **O1. Ruled** (owner 2026-12-22, R11, and R29 for how a payment's class is chosen): one token supports several tax rates; PTX-0006 and PTX-0015.
 - **O2. Ruled** (owner 2026-12-22, R16): bit 33 is `RELAY_FEE_MIN`

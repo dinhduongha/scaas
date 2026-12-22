@@ -326,28 +326,49 @@ public path the scanner computes `entryRef` itself with its chain's own `metaPay
 PLANNED with the regulated kinds' client support.
 
 <a id="taxed-request"></a>**Amount-hidden path, taxed confidential payment** (owner 2026-12-22,
-[CLI-QR-0002](../../decisions/CLI-QR-0002.md)'s Change; SPECIFIED, nothing built). A `pay-request` with
-`payment = amount-hidden` may be the seller's invoice for a taxed confidential payment
-([PTX-0015](2026-12-22-pqz-taxed-payment.md#PTX-0015)). It then carries `tax_class` (`uint`, 1 to 16), whose
-presence marks it, and may carry a reference, either `meta` with `save` false, `schema` 0 and an empty `body`,
-from which the payer's wallet computes `payId = metaPayId(meta)`, or `pay_id` (`bytes32`) alone, never both
-(`QrMalformed`), and `valid_until`. `amount` is the price, the net before tax, in the token's public base
-units, converted as every amount-hidden amount is (`QrAmountNotScaled`). Without `tax_class` these three fields
-stay refused on this path (`QrFieldUnknown`), and `tax_class` on another path or a value outside 1 to 16 is
-`QrMalformed`. The payee's digest gains `uint8 taxClass` and `bytes32 payId` after `validUntil` (absent: zero);
-`salt`, `payNo` and `validUntil` are the type's own fields and take the invoice's values. The signature stays
-optional under the same off-chain purpose; no contract, node or verifier service receives the request or its
-signature. The signed request bytes change with these fields: `pay_request.json` and every client's reproducer
-regenerate when the change is built, with rows for a signed and an unsigned taxed invoice, each reference form,
-and each refusal above; no vector is edited before then. This is the one use of `meta` off the public path: it
-is the preimage of the taxed entry's `payId`, and no `PayMeta` goes on chain. A taxed invoice has no readable URI
-form (`QrNoReadableForm`).
+[CLI-QR-0002](../../decisions/CLI-QR-0002.md)'s Change; SPECIFIED, nothing built). An amount-hidden `pay-request`
+that carries one of the two tax fields below is the seller's invoice for a taxed confidential payment
+([PTX-0015](2026-12-22-pqz-taxed-payment.md#PTX-0015)). On this path a request may carry:
+
+- **the tax, as a rate or as an amount, never as a class id:** `tax_rate_ppm` (`uint`, 0 to 1,000,000;
+  1,000,000 = 100 %) or `tax_amount` (`u256`, in the unit and form of `amount`: the token's public base units,
+  converted as `amount` is, `QrAmountNotScaled`). Both are optional; both present, a rate above 1,000,000, or
+  `tax_amount` without `amount`, is `QrMalformed`. The payer's wallet maps the field to a live class of the token
+  and refuses when none matches (PTX-0015); with neither field the request does not say whether tax is due: the payer's wallet
+  says so and the payer chooses a live class or an untaxed confidential payment, never the wallet (PTX-0015);
+- **a reference:** `meta` with `save` false, `schema` 0 and an empty `body`, from which the payer's wallet
+  computes `payId = metaPayId(meta)`. It is the one reference form, and the one use of `meta` off the public
+  path: the preimage of the taxed entry's `payId`; no `PayMeta` goes on chain;
+- **an expiry:** `valid_until`.
+
+`amount` is the price, the net before tax. The decode is stateless, so these fields are accepted on the
+amount-hidden path of any token; a payer's client refuses a request that carries a tax field or `meta` for a
+token without a live tax class (`QrFieldUnknown`), and either tax field on another path is `QrFieldUnknown`.
+The payee's digest gains, after `validUntil`, `bool hasTaxRate,uint32 taxRatePpm,bool hasTaxAmount,uint256
+taxAmount`, so the signature covers the field that is present, its value, and that the other is absent (an
+absent one: false and zero); `salt`, `payNo` and `validUntil` are the type's own fields and take the invoice's
+values. The signature stays optional under the same off-chain purpose; no contract, node or verifier service
+receives the request or its signature. The signed request bytes change with these fields: `pay_request.json`
+and every client's reproducer regenerate when the change is built, with rows for a signed and an unsigned
+invoice, each tax field and neither, and each refusal above; no vector is edited before then. A taxed invoice
+has no readable URI form (`QrNoReadableForm`). The rule names no token kind: it serves the PQZ kinds 12 and 13
+and the Zether kinds 10 and 11 alike.
+
+**A payee whose UA is a Zether key** (kind `zether-bls12381`, `0x0141`; SPECIFIED as a limit, nothing built).
+`ua-rs` can verify that kind's Schnorr signature (its `verify` module), but it has no checked call that signs a
+`pay-request` with a Zether key under `scaas.ua.purpose.pay-request.v1`: the key signs only inside the Zether
+facade, under the Zether purposes (`zether-auth`, `zether-owner`, its proof of possession), and the generic
+single-key signer does not take it. So such a payee issues its requests unsigned for now, and a request that
+arrives with a signature of that kind is verified where `ua-rs` can and otherwise shown as unsigned with the
+Caution, as §5.2 (3) states for a signer that cannot be checked. The missing piece, a checked `pay-request`
+signing call for the Zether key under the existing purpose, is work of the Zether round; no signature scheme
+is defined here. A payee of any other signing kind on a Zether token is not affected.
 
 **The payee's signature** (optional on every path, §12 Q3). Sign the request as issued with this EIP-712 type
 string, including the path, presence and value of the suggestion and every applicable pool field.
 
 ```text
-PaymentRequest(bytes32 chainUid,string token,bytes32 to,string payment,bool hasAmount,uint256 amount,bytes32 salt,bytes32 payNo,bool save,uint16 schema,bytes body,uint256 validUntil,uint8 taxClass,bytes32 payId,bytes32 payer,string relayer,PoolRequest pool,string tokenPolicy,TokenAmount[] tokens)PoolRequest(uint8 family,uint64 kemVersion,bytes32 kemPkHash,bytes kemPk,uint32 k,bytes aK,RequestBundle bundle)RequestBundle(uint8 scope,uint64 version,bytes pqzKey,bytes32 pqzKeyHash,bytes openKem,bytes32 openKemHash)TokenAmount(string token,uint256 amount)
+PaymentRequest(bytes32 chainUid,string token,bytes32 to,string payment,bool hasAmount,uint256 amount,bytes32 salt,bytes32 payNo,bool save,uint16 schema,bytes body,uint256 validUntil,bool hasTaxRate,uint32 taxRatePpm,bool hasTaxAmount,uint256 taxAmount,bytes32 payer,string relayer,PoolRequest pool,string tokenPolicy,TokenAmount[] tokens)PoolRequest(uint8 family,uint64 kemVersion,bytes32 kemPkHash,bytes kemPk,uint32 k,bytes aK,RequestBundle bundle)RequestBundle(uint8 scope,uint64 version,bytes pqzKey,bytes32 pqzKeyHash,bytes openKem,bytes32 openKemHash)TokenAmount(string token,uint256 amount)
 ```
 
 Use the [§4.4 fields](#request-parts) by name. Map `chain_uid` to `chainUid`, `valid_until` to `validUntil`
@@ -579,7 +600,7 @@ construction in §3.2 never supply missing wire fields.
 |---|---|
 | Info, both kinds | `kind` and `payment` (text), the chain pair, `token` (address; omitted for the native coin and under `listed`), `amount` (u256; optional, but required under `exact` and absent under `listed` on a public `pay-request`, §3.2), `sigs` and the applicable rows below |
 | Info, `receive` | `to_ua` (bytes32) or `to_address` (address), optional `pay_no` (bytes32) and `relayer` (address), subject to §3.1 |
-| Info, `pay-request` | `to` (bytes32), optional `payer` (bytes32). On the amount-hidden path, for a taxed confidential payment only (§3.2), `tax_class` (uint) and optional `meta` or `pay_id` (bytes32) and `valid_until` (uint). Only on the public path, require `meta` and `valid_until` (uint) and allow `relayer` (address), `token_policy` (text) and, under `listed`, `tokens` (array), subject to §3.2's token policy |
+| Info, `pay-request` | `to` (bytes32), optional `payer` (bytes32). On the amount-hidden path, for a taxed confidential payment (§3.2), optional `tax_rate_ppm` (uint) or `tax_amount` (u256), never both, and optional `meta` and `valid_until` (uint). Only on the public path, require `meta` and `valid_until` (uint) and allow `relayer` (address), `token_policy` (text) and, under `listed`, `tokens` (array), subject to §3.2's token policy |
 | `tokens` (info, `listed` only) | 1 to 16 maps, each of `token` (address) and `amount` (u256), both required |
 | `meta` | `salt` and `pay_no` (bytes32), `save` (bool), `schema` (uint), `body` (bytes). All five are required. For schema 0 encode an empty byte string (`0x40` in CBOR). The readable URI omits that parameter and decoding restores it. For schemas 1 and 2 require nonempty bytes |
 | `pool` (info, anonymous only, required there) | `family`, `kemVersion`, `k` (uint), `kemPkHash` (bytes32), `kemPk`, `a_k` (bytes), and `bundle` only for a PQZ payout. Apply §3's family-specific widths and checks |
