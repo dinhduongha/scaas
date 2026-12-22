@@ -520,7 +520,7 @@ async fn a_declared_path_is_not_read_from_the_profile() {
         assert_eq!(a, b, "{key}");
         assert!(
             !b.contains("5caae1") && !b.contains("5caae2"),
-            "{key}: a declared address reached the profile"
+            "{key}: a declared address reached the chain profile"
         );
         fixtures.push((key, p, declared));
     }
