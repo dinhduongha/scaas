@@ -370,7 +370,7 @@ note; both are keyed to the credit they travel with, so no key and info ever sea
   split: two equal records have equal `dW`, so equal `s` (`G` has prime order), so equal `c_j − [s]Y_j = [v_j]G`,
   so equal `N`, `T`, `F`, each being below `2^64`.
 - **Envelope:** PTX-0011, family 1, both roles, 1,680 B each, `envHash` a block word; the KEM record is checked
-  before sealing and the version is chosen by part 1's rule, read under ZTX-0005
+  before sealing and the version is the last published, read in the build read of ZTX-0005
   ([ZTX-0004](2026-12-22-zether-taxed-payment.md#ZTX-0004), PTX-0043). Its coins take
   `seedPay = HKDF-SHA256(ikm = be32(ask), info = "SCAAS-ZETHER-POOL-PAYENV-V1" ‖ chainUid ‖ token(20) ‖ nullifier
   ‖ changeLeaf ‖ recordHash ‖ be8(kemVersionPayee) ‖ be8(kemVersionTax), L = 32)`, with `ask` the spend secret of
@@ -606,6 +606,12 @@ envelope and memo in state; every reader from state.**
 A receiver on a token with the pool runs this walk beside part 1's walk of its own `pendingSeq`: a credit from
 the pool has no entry in `taxedCreditAt` (ZTX-0023).
 
+- **A source of the landing for every word a setter can change** (part 1's ZTX-0023, PTX-0034): the terms in
+  `ctx` are the named members of `p` in the transaction's calldata, since state keeps the class id only; the tax
+  account and the fee payee are in the tax record; the auditor key is the one of the credit record's `keyEpoch`;
+  `envHash` is recomputed from the stored envelopes; the public `fee` is in the nullifier record. A rebuild of
+  `ctx` reads none of them from the value in force now (`test_pastCtx_rebuilt_afterEverySetter`: part 1's test
+  on this entry, the rebuilt digest equal to the public input the stored proof verifies under).
 - **Events:** `PoolPaidWithTax(nullifier, payee, taxAccount, feePayee, relayer, fee, changeIndex, payId,
   taxClass)`, no amount but the public fee; no reader needs it. Every field is in state but `relayer`: the
   nullifier record holds none, as for a plain withdraw (the pool SDK's "attempts the record cannot tell apart"),
@@ -1041,5 +1047,5 @@ single-use request, and no form removed for a chain's gas limit.
   in every reader's store, or a read made for the one note, which names it to the node.
 - **P7. The wallet warns and never refuses** when few deposits can have funded a payment (§6.2), always at a
   count of 1 and below a number the wallet sets. *Applied.*
-- Part 1's O3 (the dependency cap), O4 (which KEM version an envelope takes) and O6 (a node trusted alone may
-  serve the assignment) answer for this route too.
+- Part 1's O3 (the dependency cap) and O4 (a KEM version dedicated to one token is not honoured by a taxed
+  envelope) answer for this route too.

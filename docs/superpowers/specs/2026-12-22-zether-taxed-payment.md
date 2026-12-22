@@ -84,7 +84,7 @@ with `Pqz` has a Zether name; nothing else is renamed.
 | [PTX-0009](2026-12-22-pqz-taxed-payment.md#PTX-0009) a payment against terms no longer in force | unchanged, with the same names. "Signs again" reads "proves again" |
 | [PTX-0010](2026-12-22-pqz-taxed-payment.md#PTX-0010) `payId` | unchanged. The proof covers the word; there is no buyer signature beside it |
 | [PTX-0011](2026-12-22-pqz-taxed-payment.md#PTX-0011) the envelope | unchanged with family `zether-pool` (1); the sender seed and the storage are Zether's ([ZTX-0004](#ZTX-0004)) |
-| [PTX-0012](2026-12-22-pqz-taxed-payment.md#PTX-0012) named refusals | the builder and token names carry over. Not used here: `KeyReused` (equal keys are equal UAs, [ZTX-0016](#ZTX-0016)), `PAY_ENVELOPE_OPENING_TOKEN`. Added: [ZTX-0022](#ZTX-0022), and the builder's `TAX_STATE_UNTRUSTED` and `RECIPIENT_KEY_MISMATCH` ([ZTX-0005](#ZTX-0005)) |
+| [PTX-0012](2026-12-22-pqz-taxed-payment.md#PTX-0012) named refusals | the builder and token names carry over. Not used here: `KeyReused` (equal keys are equal UAs, [ZTX-0016](#ZTX-0016)), `PAY_ENVELOPE_OPENING_TOKEN`. `TAX_READ_UNVERIFIED` carries over ([ZTX-0005](#ZTX-0005)). Added: [ZTX-0022](#ZTX-0022), and the builder's `RECIPIENT_KEY_MISMATCH` ([ZTX-0005](#ZTX-0005)) |
 | [PTX-0013](2026-12-22-pqz-taxed-payment.md#PTX-0013) the known answers `rule.json` | unchanged; `zether-prover` reads every row |
 | [PTX-0014](2026-12-22-pqz-taxed-payment.md#PTX-0014) features 23, 33, 34 | unchanged on kinds 10 and 11 |
 | [PTX-0015](2026-12-22-pqz-taxed-payment.md#PTX-0015) the seller's signed request | the same six fields, checks and refusals, with no single-use mark and no `buyer` word (Z-R6); the struct is `ZetherTaxRequest` and the signer is a Zether key ([ZTX-0003](#ZTX-0003)) |
@@ -92,7 +92,7 @@ with `Pqz` has a Zether name; nothing else is renamed.
 | PTX-0020 to PTX-0023, PTX-0030 to PTX-0035 | PQZ's relation and entry; Zether's are §4 and §5 |
 | [PTX-0040](2026-12-22-pqz-taxed-payment.md#PTX-0040) the node, [PTX-0041](2026-12-22-pqz-taxed-payment.md#PTX-0041) the fit at send time | [ZTX-0031](#ZTX-0031), [ZTX-0030](#ZTX-0030) |
 | [PTX-0042](2026-12-22-pqz-taxed-payment.md#PTX-0042) checked signing | the seller's purpose and `ZetherTaxRequest` only ([ZTX-0003](#ZTX-0003)); the buyer's purpose has no Zether object, because the proof authorizes. The member routes of PTX-0044 ([CLI-SGN-0088](../../decisions/CLI-SGN-0088.md)) reach no Zether key: a Zether UA signs by its Schnorr and is no `msig` (Z-R14) |
-| [PTX-0043](2026-12-22-pqz-taxed-payment.md#PTX-0043) a key authenticated before sealing | its first bullet, the payment KEM record of an envelope ([ZTX-0004](#ZTX-0004)); the opening KEM key has no Zether object. What its third bullet rules for keys, [ZTX-0005](#ZTX-0005) rules here for the assignment, the auditor key and the latest version as well |
+| [PTX-0043](2026-12-22-pqz-taxed-payment.md#PTX-0043) a key authenticated before sealing | its build read, with Zether's own assignments and keys ([ZTX-0005](#ZTX-0005)), and the payment KEM record of an envelope ([ZTX-0004](#ZTX-0004)); the opening KEM key and the registration evidence of a PQZ key have no Zether object |
 
 *Tests:* `ZetherTaxConfig.t.sol` runs the test list of PTX-0005 to PTX-0009 and PTX-0014 on kinds 10 and 11 (the
 same names, one suite per kind family, so a rule fixed on one side and not the other is a red row);
@@ -106,8 +106,11 @@ consumer, as PTX-0013).
   ([CTR-GOV-0036](../../decisions/CTR-GOV-0036.md)) join them. The setters and their GovernanceRouter ops are the
   PQZ spec's (§6.3 there), `setConfMinAmt` among them, unchanged: one op set serves kinds 10 to 13. **A seller's
   entry is set under bit 34** (Z-R10) with PTX-0008's grant words: contract-only (an `msig` UA counts), no scalar
-  and no scope, so a limited holder maps any seller, bounded by `validUntil` and `maxUses`. Bit 21 `MODERATE` is
-  not used by this spec and is what it was.
+  and no scope, so a limited holder maps any seller, bounded by `validUntil` and `maxUses`. **Kinds 10 and 11 add
+  bit 34 in their own `_validBits()`, `_roleBits()` and `_contractOnlyBits()`**, as kinds 12 and 13 do; it is not
+  added to the shared `GovernanceBits.REGULATED_ROLES`, which is also a mask of kinds 8 and 9, and an `msig` UA
+  holds it through the grant check's own constant `MSIG_HOLDER_BITS` (PTX-0008). Bit 21 `MODERATE` is not used
+  by this spec and is what it was.
 - **`minAmt`** (Z-R11) is PTX-0005's word on kinds 10 and 11: 0 at creation, set by a holder of bit 23 through
   `setConfMinAmt` (`≤ maxDecryptableShielded`, else `ConfTaxTermsInvalid()`), a decrease at once and a raise after
   the notice period, read by `confMinAmt()`. It is no creation field: `ConfidentialConfig` and `init` of kinds 10
@@ -137,7 +140,10 @@ control); PTX-0005's `minAmt` tests on kinds 10 and 11 (`test_minAmt_zeroAtCreat
 `…_lower_atOnce_clearsPending`, `…_aboveMaxShielded_refused`, `…_missingRole`) and
 `test_configUnchanged_kinds10_11` (the encoded `ConfidentialConfig` and the create rows of kinds 10 and 11 equal
 the built ones; a mutant that adds a creation field turns it red); `test_bits33_34_inMask_kinds10_11` (and
-`FeatureInvalidForKind` for both on kinds 2 and 3);
+`FeatureInvalidForKind` for both on kinds 2 and 3); `test_bit34_msigHolder_kinds10_11` (an `msig` UA and a
+contract are granted bit 34 and map a seller, an EOA is refused; the role and contract-only masks of kinds 8 and
+9 equal the built ones; a mutant that puts bit 34 into `REGULATED_ROLES` makes it a role of kind 8 and turns it
+red);
 `test_taxAccount_auditorKeyReplacedLater_paymentRefused` (with the copies and, on an `OPTIONAL` token, without
 them); PTX-0008's `test_taxAccount_bit34Only`, `test_taxAccount_grantWords_refused` and `test_bit21_unchanged` on
 kinds 10 and 11 (a holder of bit 21 or of bit 23 cannot map; a non-zero scope on a grant of bit 34 is
@@ -221,20 +227,18 @@ derivation, both roles, the same plaintext, sealing, bytes (1,680 B) and `envHas
   check cannot decide, is `PAY_ENVELOPE_KEY_UNVERIFIED`, with nothing sealed and nothing proven. On Zether the
   check is local: the recipient's UA is the hash of its key `Y`, which the builder holds for the leg, and the
   record is signed by that key. The signature shows whose key it is, not that the version is the one to use.
-- **Which version.** The token accepts any version the registry holds, so the choice is the builder's rule, not
-  the chain's. (1) The version of the seller's payment request **for this token**, when the builder holds one: the
-  request handed over with the `ZetherTaxRequest`, or the published one (`paymentRequestLatest(ua, 1, token)`,
-  ZAP-0054), whose version is published and whose record verifies. A seller that gave a token a KEM version of
-  its own (ZAP-0087's dedicated version) names it there. (2) Without one, the recipient's latest published
-  version, `paymentKemLatest` (the last published, not the highest number). Either is read under
-  [ZTX-0005](#ZTX-0005). A version comes from no other source: not from a relayer, a node's hint, the builder's
-  caller or a cache of "latest". The second envelope (role 1) takes the tax account's latest. **What this does
-  not give:** a dedication is a note in the seller's wallet and is in no chain state, so a payer that holds no
-  request for the token seals to the latest, which may be a version the seller dedicated to another token; the
-  holder of that version's exported incoming key then reads this token's `payNo` (PTX-0011's "one key, two
-  exposures"). The seller's wallet says so when it dedicates a version and when it exports a per-version key,
-  and names the version in every request of a token it dedicated one to. Owner question
-  [O4](#12-owner-questions).
+- **Which version: PTX-0011's rule, unchanged.** The token accepts any version the registry holds, so the choice
+  is the builder's: the version `paymentKemLatest(ua, 1)` names, the last published and not the highest number,
+  taken in the build read ([ZTX-0005](#ZTX-0005)) with its record. The builder seals to no other version and has
+  no option that names one: none from a relayer, a node's hint, its caller or a cache; a genuine record of
+  another version is `PAY_ENVELOPE_KEY_UNVERIFIED`. **What this does not give: a KEM version dedicated to one
+  token is not honoured.** A dedication (the pool wallet's rule, ZAP-0087) is a note in the seller's wallet and
+  is in no chain state. When the version a seller dedicated to token A is its last published, an envelope of a
+  taxed payment on token B is sealed to it, and the holder of that version's exported incoming key, given out to
+  watch A, reads B's `payNo` (PTX-0011's "one key, two exposures", across tokens). The seller's wallet says so
+  when it dedicates a version and when it exports a per-version key, and a seller that wants the separation
+  publishes its general version after the dedicated one, so that the general one is the latest, or asks buyers
+  for no envelope. Owner question [O4](#12-owner-questions).
 - **Storage:** [ZTX-0023](#ZTX-0023).
 
 *Tests:* `envelope.json` rows with family 1 (seal, open, the recomputed `payId`), read by `zether-prover`,
@@ -249,11 +253,13 @@ in `payNo` is no test of this: `payId` moves with it and is a block word of the 
 with the true record's signature, and one that returns a key with a record signed by another Zether key:
 `PAY_ENVELOPE_KEY_UNVERIFIED`, nothing sealed and the prover never called; the control with the true record
 seals; the same for role 1; a mutant that skips the check seals to the substituted key and turns the four cases
-red), `ztax_envelope_version_choice` (versions 1 then 2 published and no request: sealed to 2; published in the
-order 2 then 1: sealed to 1, the last published; the seller's request for this token under version 1: sealed to
-1; its request for another token under version 1: not used, sealed to the latest; a version named by the
-builder's caller with no request: not used; mutants that seal to the highest number, to the caller's version
-and to another token's request each turn one case red); the contract tests of PTX-0011 in `ZetherTax.t.sol`.
+red), `ztax_envelope_latest_version` (versions 1 then 2 published: sealed to 2; published in the order 2 then
+1: sealed to 1, the last published; a genuine record of the other version offered by the reader:
+`PAY_ENVELOPE_KEY_UNVERIFIED`; the builder's interface has no version input; mutants that seal to the highest
+number and to the first version read each turn one case red), `ztax_dedicated_version_notice` (the seller's
+wallet, with version 2 dedicated to token A and published last: the dedication and the per-version export each
+return the notice that a taxed envelope on another token is sealed to it; a version published after it: no
+notice); the contract tests of PTX-0011 in `ZetherTax.t.sol`.
 
 <a id="ZTX-0005"></a>**ZTX-0005 — State that selects who can read a ciphertext is read as a read that feeds an
 encryption, before anything is encrypted or sealed.** A payment encrypts to accounts and keys a node names. A
@@ -261,24 +267,26 @@ wrong one is refused on chain (`TaxAccountMismatch`, `ProofRejected`, `BadTaxSig
 ciphertext left the wallet in a job or a transaction, and a refusal takes nothing back. The rule serves both
 routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every active leg.
 
-- **What it covers:** the assignment `taxAccountOf(payee)` (the seller's entry or the default); the token's
-  auditor key, its epoch and `auditorMode`; the key of each receiver where the builder reads it (`keyOf`); the
-  payment request and the latest payment KEM version of an envelope's recipient (ZTX-0004). The classes, `minAmt`
-  and the floors come in the same read; a wrong term can only fail.
-- **How it is read.** One read at one block, answered whole by one answer and never mixed from two nodes, under
+- **It is PTX-0043's build read, with Zether's own objects.** What it covers here: the assignment
+  `taxAccountOf(payee)` (the seller's entry or the default); the token's auditor key, its epoch and
+  `auditorMode`; the Zether key of each receiver where the builder reads it (`keyOf`); per envelope
+  `paymentKemLatest(ua, 1)` and the record at that version (ZTX-0004). A Zether key has no version and no
+  registration evidence to read. The payee and the fee payee are the caller's inputs, as there. The classes,
+  `minAmt` and the floors come in the same read; a wrong term can only fail.
+- **How it is read** (PTX-0043, restated). One read at one block, answered whole by one answer and never mixed from two nodes, under
   [ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)'s rule for a read that feeds a decryption, applied here to
   what feeds an encryption: a named or a default node may serve it alone; a discovered node only under the
   agreement option with at least three nodes (a strict majority). A read that does not meet this is
-  `TAX_STATE_UNTRUSTED`: no `s` is drawn, no leg is encrypted, no auditor copy is made, no envelope is sealed,
+  `TAX_READ_UNVERIFIED`: no `s` is drawn, no leg is encrypted, no auditor copy is made, no envelope is sealed,
   the prover is not called and nothing is sent.
 - **What is checked locally and needs no trust:** each leg's key hashes to its UA (`toUA(Y_j)`), for the payee,
   the tax account and the fee payee, with an envelope or without one, else `RECIPIENT_KEY_MISMATCH` before any
   draw; a KEM record's signature (ZTX-0004). **What no local check gives, and so rests on the read:** that the
-  account is this seller's tax account, that the key is the token's auditor key, and that a version or a request
-  is the latest.
+  account is this seller's tax account, that the key is the token's auditor key, and that a version is the
+  latest.
 - **No mutable selection from a cache.** A KEM version's record and a registered key are write-once and may be
-  cached. The assignment, the auditor key and epoch, the latest version, the latest request and the terms are
-  read anew for every build at its read block.
+  cached. The assignment, the auditor key and epoch, the latest version and the terms are read anew for every
+  build at its read block.
 - **The wallet shows what it resolved** before it proves: the tax account, whether the auditor reads, each
   envelope's recipient and version. A tax account other than the one its own record holds for its last payment
   to that seller is shown as changed and waits for the user (§6.5).
@@ -294,7 +302,7 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
 
 *Tests:* `ua-rs` **`ztax_recipient_state_read_rule`**, table-driven. Substituted, one at a time: the tax account,
 with that account's genuine key and genuine KEM record; the auditor key; a genuine older KEM version while a
-later one is published; a receiver's key. Served by: one discovered node (`TAX_STATE_UNTRUSTED`; counters show
+later one is published; a receiver's key. Served by: one discovered node (`TAX_READ_UNVERIFIED`; counters show
 zero draws of `s`, zero ciphertexts, zero seals, the prover never called, zero sends); two discovered nodes
 (refused the same way); three discovered nodes of which one returns the substitute (built to what two agree on);
 one named node that is honest (built). Mutants: a single discovered node let through builds to the substitute and
@@ -832,6 +840,14 @@ from state it already has.**
   id, the parties and `payId`, and no `N` or rate computed from them; whoever estimates `N` from `T` (§7.1) needs
   the words of the landing time, which state gives only while the class is unchanged. Ruled (owner 2026-12-22,
   Z-R13): the terms of an earlier payment are not kept in state after its class changed.
+- **Rebuilding a past statement: every word a setter can change has a source of the landing** (PTX-0034's rule
+  for Zether), never the value in force now. The terms (block words 3 to 9: the class's words, `minAmt`, the
+  fee floors), which bits 23 and 33 change and state does not keep (Z-R13): the named arguments in the
+  transaction's calldata, with `taxClass` from the record. The tax account (word 1), which bit 34 or bit 23 can
+  point elsewhere: the key `Y_1` in the stored `R`. The auditor key `Y_a`, which can be replaced
+  (CTR-ZTH-0095): `auditorKeyOf(entryRef)`, the key of the entry's recorded epoch. `fromUA` and `sendCounter`:
+  the tax record. `envHash`: recomputed from the stored envelopes. The public fee is `confidentialFee`, a
+  creation word without a setter, and the beneficiary is in the calldata and the event.
 - **The envelopes** (only when present): one SSTORE2 data contract `[env_0 ‖ be8(kemVersion_0)] ‖ [env_1 ‖
   be8(kemVersion_1)]`, each part 1,688 B. Which parts it holds is read from the record's two flags, never from
   its length (one envelope of either role is 1,688 B). View: `payEnvelope(entryRef, role)` returns the envelope
@@ -876,7 +892,11 @@ setter turns the second pass red), `ua-rs` `ztax_taxCredit_reader_no_net` (the t
 landed at 8 %, read after the class changed to 10 %: it returns `T = 80`, the class id, the parties and `payId`,
 equal to its answer before the change, and its result has no field for `N` or a rate; a mutant reader that fills
 an `N` from the class view gives 800 after the change against 1,000 before and turns it red),
-`test_supply_unchanged`;
+`test_supply_unchanged`; **`test_pastStatement_rebuilt_afterEverySetter`** (after a class change, a `minAmt`
+change, a floor change, a changed mapping and an auditor key replacement, one case each: the statement rebuilt
+from the calldata, the records and `auditorKeyOf(entryRef)` equals the bytes the entry verified, and the stored
+proof verifies against it; a rebuild that reads the terms, the tax account or the auditor key in force now gives
+other bytes in its case and turns it red);
 `ZetherTaxInvariants.t.sol`: `balanceOf(SHIELD_POOL) == totalShielded·shieldScale` and the sum of all balances
 `= totalShielded` after any sequence of taxed payments, transfers, shields and unshields; the layout pins of
 `test/v2/layout/` name the two appended mappings.
@@ -1369,15 +1389,13 @@ plan.
   the pool's taxed verifier, each read from the env as the pool's verifier is. *Proposal, applied.* Not taken: a
   getter on a built verifier (rejected for the pool round, CTR-TOK-0029), and one verifier for both routes (one
   position, at the price of a unit that holds two relations).
-- **O4. Which KEM version an envelope is sealed to** (ZTX-0004). *Proposal, applied:* the version of the seller's
-  payment request for this token when the payer holds one, else the last published. A seller that dedicated a
-  version to another token and gave this payer no request is then read by that version's exported key; the
-  wallet says so at the dedication and at the export. Not taken: a version field in `ZetherTaxRequest` (the
-  request's six fields are ruled, Z-R6).
+- **O4. A KEM version dedicated to one token is not honoured by a taxed envelope** (ZTX-0004): the envelope is
+  sealed to the last published version, PTX-0011's rule, so a per-version key exported for one token can read
+  another token's `payNo`. *Applied:* stated as a limit, with the seller's wallet notice. Not taken, each a
+  change of the shared rule: the version of the seller's payment request for the token, or a version field in
+  `ZetherTaxRequest` (its six fields are ruled, Z-R6).
 - **O5. The tax record names the buyer** (ZTX-0023): one more word a payment, about 0.1 M state gas [estimate].
   *Applied*, because without it a receiver cannot name the buyer or rebuild `entryRef` from state, which Z-R8
   promises.
-- **O6. A named or a default node may serve the assignment and the auditor key alone** (ZTX-0005), as
-  ARCH-POS-0015 lets it serve a read that feeds a decryption. *Proposal, applied.* The stricter choice, the
-  agreement of three nodes for these reads whatever the node, would close ZTX-0005's residual and cost every
-  wallet three nodes.
+- The read of the assignment and the auditor key (ZTX-0005) is the shared build read of PTX-0043 and raises no
+  question of its own here.
