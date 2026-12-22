@@ -1713,7 +1713,7 @@ lists the new specs; the two records exist for each of the 32 form-and-set pairs
 ### 6.2 L1 precompile and verifier service (SPECIFIED)
 
 - **Precompile:** op 16 `TRANSFER-TAX` (ops 1–15 are taken, PQP-0050 to PQP-0054), framed as ops 1–7, served under
-  `PQZL_TAX_ID` only; `PQZL_TAX_SPLIT_ID` answers `…00` there. Its gas row in `set.toml` is calibrated on measured
+  `PQZL_TAX_ID` only; `PQZL_TAX_SPLIT_ID` answers `…00` there. Its gas rows in `pqz-core/nethermind/chain/engine-pqz.json` are calibrated on measured
   verify time; no timing run starts without asking the owner. The Nethermind plugin gains the op.
 - **Verifier service:** `pqz-offchain` `verify_offchain` dispatches both tax ids; the verdict binds the op, the id and
   the statement as for op 1; `scaas-pqz-verifier` serves it with the same refusals. For a taxed statement (word 0
@@ -1802,8 +1802,8 @@ standing rulings is the owner's.
 ### 6.4 L3 `ua-rs` and the other signers
 
 - **`ua-rs` (SPECIFIED):** the only signer. Builds the witness check of PTX-0002 with the refusals of PTX-0012, the
-  proof through `pqz-ffi`, the openings, the envelope and the group's sealed reference (seal and open), the memo and the `PqzTaxAuth` digest; reads the
-  terms through a list of nodes (ARCH-POS-0015). The holder check for a taxed credit: unseal, re-encrypt its own leg,
+  proof through `pqz-ffi`, the openings, the envelope and the group's sealed reference (seal and open), the memo and the `PqzTaxAuth` digest; takes the
+  terms from the SDK's read through a list of nodes (ARCH-POS-0015; `ua-rs` has no network code, so the tests of the serving rule run in the SDK). The holder check for a taxed credit: unseal, re-encrypt its own leg,
   compare; outcomes as CLI-SGN-0051. It offers no decrypt of an envelope or credit that returns anything to the
   source it came from. It verifies a seller's invoice, the QR `pay-request`, and signs one for a seller through the QR format's own
   checked call (PTX-0015); for a buyer it checks the class against the token's live classes before it builds and
@@ -2310,8 +2310,7 @@ not reached.
 - **Simulation** refuses what the chain would refuse; the refusals of PTX-0009 are terminal for the job
   (the buyer must sign again), named in the job's status; never `dead` while a sent transaction may still land.
 - **Operators' note.** (1) No existing job changes shape; the create job is the built one. (2) One new entry and one new fee-file key (`hidden_fee_ua`, the operator's hidden-fee
-  UA). The create row's feature and role masks admit bits 33 and 34 on kinds 12 and 13, read from
-  `governance_bits.json` as every bit is; no create field is added for them. The relay floor of mode (d) moves with `minAmt`, which the holder of bit 23 can lower at once. (3) A hidden fee is a PQZ credit: the operator's UA needs a PQZ key of the token's class and scope, so one per
+  UA). The create row's feature and role masks admit bits 33 and 34 on kinds 12 and 13, checked by the token; no create field is added for them. The relay floor of mode (d) moves with `minAmt`, which the holder of bit 23 can lower at once. (3) A hidden fee is a PQZ credit: the operator's UA needs a PQZ key of the token's class and scope, so one per
   own-key token it serves, and reads its fees in its wallet, never in the node.
 
 *Tests:* `scaas-node` `tax_relay`: the row built from named fields and simulated; `tax_fee_floor_below_quote_refused`
@@ -2349,10 +2348,10 @@ All generated, then checked; every language reads the same rows.
 |---|---|---|
 | `smartcontracts/vectors/tax/rule.json` | the block layout, the known answers and the class rows (PTX-0013) | PQZL prover, `clientkeys`, every `ua-*`, node guard; later the pool and the Zether provers |
 | `smartcontracts/vectors/tax/envelope.json` | PTX-0011: both roles, the recomputed `payId`, negatives; section `groupRef`: PTX-0016 | `clientkeys`, every `ua-*` |
-| `smartcontracts/vectors/pqz/<set>/proof_pqzl_tax.json`, `negative.json` rows | per form: statement, witness, proof; per decoder rule and per row a negative | `pqz-vectors --check`, `pqz_kat.py --check`, the C oracle, forge |
+| `smartcontracts/vectors/pqz/[<set>/]proof_pqzl_tax.json`, `negative.json` rows | per form: statement, witness, proof; per decoder rule and per row a negative | `pqz-vectors --check`, `pqz_kat.py --check`, the C oracle, forge |
 | `opening.json` rows | the group seeds and openings of PTX-0022 | `pqz-ffi`, `clientkeys`, `ua-rs` |
 | `typed/typed_ops.json` rows | `PqzTaxAuth` with its purpose tag (signed by a single PQ key and by an `msig` buyer one of whose members is an `msig`, with each level's member message), the outer `UAPqzPayWithTax` with the enveloped calldata, and the six router ops: typehash and full digests | `clientkeys`, every `ua-*`, the node, forge |
-| `governance/governance_bits.json` | a row each for bit 33 `RELAY_FEE_MIN` and bit 34 `TAX_ACCOUNT`: number, name, kinds, masks (34 in the contract-only mask); the rows of bit 21 unchanged; the sentence of bit 23 on kinds 12 and 13 names its confidential powers too (the classes, the default tax account, `minAmt`) | `clientkeys`, the node, forge |
+| `governance/governance_bits.json` | a row each for bit 33 `RELAY_FEE_MIN` and bit 34 `TAX_ACCOUNT`: number, name, kinds, masks (34 in the contract-only mask); the rows of bit 21 unchanged; the sentence of bit 23 on kinds 12 and 13 names its confidential powers too (the classes, the default tax account, `minAmt`) | `clientkeys`, every `ua-*`, the SDK, forge |
 
 The seller's invoice has no row here: it is the QR format's `pay_request.json`, which gains the taxed rows when that format is built (QR §3.2).
 
@@ -2372,9 +2371,9 @@ relayed rows carry non-zero unbound values.
 - **Catalogue.** The catalogue rows of kinds 12 and 13 state the taxed entry, the tax proof ids per set and
   the `minAmt` setter; a token's terms hash document names the tax mode at creation where the issuer discloses it.
 - **Gas rows.** A forge gas pin per form class (`S`, `F`, `A`) and key class at the default set and the set-sensitive
-  pins at the others, each written old → new in its commit; `reference.json` and `sdk_gas.json` rows per chain
+  pins at the others, each written old → new in its commit; `clients/scaas-sdk/gas/reference/` and `test/vectors/sdk_gas/` rows per chain
   profile, with the per-option rows PTX-0041 adds to a form's (`LOG`, `proofStore` 2,
-  an auditor epoch other than 0); the `set.toml` op 16 precompile row and, if the entry is the cheapest or dearest built debit, the
+  an auditor epoch other than 0); the op 16 precompile rows of `engine-pqz.json` and, if the entry is the cheapest or dearest built debit, the
   `debit_min_gas` family of bounds; the minimum block gas limit per set under EIP-8037 (regular + state within the
   block limit) recorded as CTR-PQZ-0037's Change records it. All of them are measurements of §8, none is known today.
 
