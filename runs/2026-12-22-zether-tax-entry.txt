@@ -1,0 +1,55 @@
+# Task 0 of docs/superpowers/plans/2026-12-22-zether-taxed-payment.md: the entry record (2026-12-22). Inventory, no decision.
+
+## Step 1: the base
+branch zether-tax at 93a5419f5 = origin/dev b9616d54a with pqz-tax-build dd112b3d9 merged in (the local ref dev, ad65fa3cf, is older and holds none of the specs)
+ZTX spec, last commit | e7da5196416dc4083028ef1988e3e4bb00392b59, in origin/dev
+ZPX spec, last commit | e7da5196416dc4083028ef1988e3e4bb00392b59, in origin/dev
+PTX spec, last commit | e8b8a9946c04808988b47e7a1e4a44c3a37675d3
+PPX spec, last commit | 130f28d8a10b1e43ad21170f4334b5eb85a92f37
+"The PQZ round comes first": the rule block and its known answers (A1) is here by the merge of pqz-tax-build; every other row
+(the envelope A10, bits 33 and 34, the classes, minAmt and floors, the tax account, the router ops, ua-rs, SDK, node) is not
+merged. Z1 to Z4 and Z6 need A1 alone; Z5 needs A10's vector file
+pqz-pool-l3-build | 6dff6fa2d, not in dev
+zether-pool-l4-build | d4c453382, merge-base 6b61c2f06, 151 files, not in dev. Recomputed: of this plan's Part ZA to ZC and Z23
+files it changes clients/zether-prover/src/state.rs and pool/src/tree.rs alone, as the plan's table; new since the plan: one
+forge test (smartcontracts/evm/test/ua/UARegistryPlaceholder.t.sol), no contract source, nothing in scaas-node/
+
+## Step 2: the built symbols, file:line
+NMAX | clients/zether-prover/src/bulletproofs.rs:17
+Gens | clients/zether-prover/src/bulletproofs.rs:22 ; blob :42 ; prove :156 ; prove_unchecked :173 ; verify :283
+TX_GAS_CAP | clients/zether-prover/src/zether.rs:989 ; build_gas :1138
+the multi-recipient prover | clients/zether-prover/src/zether.rs:1667 (core), build_multi :1968, prove_built :2079
+its salt context | clients/zether-prover/src/zether.rs:722 ; draw_salt :765
+Nonces | clients/zether-prover/src/nonce.rs:13
+recipient_ok | clients/zether-prover/pool/src/sigma.rs:101 ; the ZAP-0065 link :63
+ZetherStorage last field entryAuditorEpoch | smartcontracts/evm/src/zether/ZetherLib.sol:101
+validateEnv | smartcontracts/evm/src/zether/ZetherLib.sol:254 ; _answers :278 ; _recipients :1060 ; _rollOver :1160
+the built AuditorKeyAsParty check | smartcontracts/evm/src/zether/ZetherLib.sol:1042, :1044
+_isZetherOp | smartcontracts/evm/src/zether/ZetherLayer.sol:925
+ZetherInnerProductBase | smartcontracts/evm/src/zether/ZetherVerifier.sol:153 ; generatorStore :154
+ZetherPoolStore Layout last field poolCredits | smartcontracts/evm/src/zether/pool/ZetherPoolStore.sol:81
+MAX_DEPS | smartcontracts/evm/src/factory/ChainEnvCode.sol:24
+EnvInvalid | smartcontracts/evm/src/factory/OpenFactory.sol:1073
+copies of the cap | clients/clientkeys/src/factory.js:52 ; scaas-node/src/typed.rs:962 (ENV_MAX_DEPS) ;
+clients/zether-prover/src/bin/zether-read-balance.rs:462 ; clients/ua-rs/src/factory.rs:72
+check_payment_kem_record_current | clients/ua-rs/src/ua_portable.rs:2305
+the pool refusal | scaas-node/src/gateway.rs:391 (POOL_INTAKE_NOT_BUILT)
+
+readers of governance_bits.json, "pins a count" (33 bits): clients/ua-rs/tests/vectors.rs, ua-c/tests/test_vectors.py,
+ua-qt/tests/tst_ua.qml, ua-cxx/tests/vectors_test.cpp, ua-dart-frb/test/vectors_test.dart; "reads rows" (against the
+library's own list): ua-py, ua-dart, ua-go, ua-cs, clientkeys test/governance-bits.test.js, scaas-sdk tests/governance_delay.rs,
+forge test/governance/GovBitsVector.t.sol
+readers of create3_kat.json, all "reads rows" (clientkeys asserts at least 6): clientkeys test/create3.test.js, ua-rs
+tests/{factory,pqz_read}.rs, scaas-sdk src/admin_tests.rs, zether-prover tests/read_balance.rs, forge
+test/v2/{Create3Kat,ChainNeutral}.t.sol
+readers of typed_ops.json, "pins a count" (of ops or of the rows it selects): clientkeys test/typed-ops.test.js:314 (122 ops,
+106 envelopes, 61 rows), scaas-node src/typed.rs:5075, src/guard.rs:4293, ua-rs tests/{regulated,pay,pqz3k}.rs; "reads rows":
+the other ua-rs tests, ua-c, ua-cs, ua-cxx, ua-py, ua-go, ua-qt, ua-dart, ua-dart-frb, scaas-sdk, scaas-cli, zether-prover
+tests/typed_ops.rs, scaas-node src/submit.rs, forge test/{confidential,zether,pqz,as,wallet,v2,governance,metatx}
+
+## Step 3: runtime sizes, from smartcontracts/evm/size-baseline at this commit (the ratchet's measured figures)
+The release build itself was not run here: the machine is loaded, no task of Group ZA compiles Solidity, and the merge changed
+no Zether, factory or regulated source (src/pqz/PqzSet.sol alone). Task Z7 or Z10 runs R-size before its first contract edit
+NormalZetherRegulatedToken 26,630 ; A 25,900 ; O 26,515 ; P 30,398 ; Z 26,116
+WrappedZetherRegulatedToken 33,864 ; O 26,536 ; P 30,945 ; W 29,900 ; Z 31,247
+ZetherLib 34,134 ; ZetherPoolLib 33,809 ; ZetherPoolSpendLib 22,551 ; OpenFactory 34,098
