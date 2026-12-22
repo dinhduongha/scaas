@@ -1570,13 +1570,22 @@ fee and the relayer handed to `ua-rs` are the confirmed `Door`'s, field by field
 **before the post**, at `submit` and at every resend of the row, the fee and the relayer named in the signed message or in
 the proof's public words (a withdraw's `w.fee` and `w.relayer`; a hidden deposit's inner fee and `beneficiaryUA`) equal
 the confirmed `Door`'s, else `Argument`, zero posts, the row unchanged; read from what is posted, never from the
-caller's inputs kept beside it; (3) a gateway that announces another fee or relayer since the confirmation gets no post at
-the old one and none at the new one without a new confirmation (ZAP-0059). Tests, each for the three entries:
-`entry_fee_is_the_confirmed_doors` (a build one unit above and one below, at the prepare: zero proofs; the message
-changed after the prepare: zero posts; the equal fee, the control); `entry_relayer_is_the_confirmed_doors` (another
-gateway's relayer, the same two places); `announce_changed_since_the_confirmation_posts_nothing` (fee, then relayer).
+caller's inputs kept beside it. **The announce is another question** (corrected 2026-12-22): (3) read again before a post, it
+stops the post only when the gateway's relayer is not the committed one or its minimum for the entry is above the committed
+fee; a minimum at or below that fee, lowered or raised, posts the same bytes. A stopped post keeps the row and tells the
+person why; another fee or relayer takes a new confirmation and a new build (ZAP-0059). (4) An operation already posted is
+never ended or freed by a changed announce: its note stays held and its state is read from the chain (ZAP-0091). Tests, each
+for the three entries: `entry_fee_is_the_confirmed_doors` (a build one unit above and one below, at the prepare: zero proofs;
+the message changed after the prepare: zero posts; the equal fee, the control); `entry_relayer_is_the_confirmed_doors`
+(another gateway's relayer, the same two places); `announce_since_the_confirmation` (at a committed fee of 5: the minimum
+lowered to 2, and raised from 2 to 5: the same bytes posted once; raised to 6, then the relayer changed: zero posts, zero
+proofs, the row kept with its reason, and a new confirmation at the new values builds and posts);
+`announce_changed_after_the_post_ends_nothing` (each change after a first post: the operation still in flight, its note not
+free for another; landed on the chain, landed here).
 Mutants: `door-fee-uncompared-at-build`, `door-fee-uncompared-at-post`, `door-relayer-uncompared-at-build`,
-`door-relayer-uncompared-at-post`, `door-compared-with-kept-inputs`, each killed by its test in each of the three tasks.
+`door-relayer-uncompared-at-post`, `door-compared-with-kept-inputs`, `announce-lowered-minimum-stops-the-post`,
+`announce-raised-minimum-posts`, `announce-changed-relayer-posts`, `announce-change-ends-a-posted-row`, each killed by its
+test in each of the three tasks.
 
 - [ ] **Step 1: tests:** land and scan each payee form through `zether_anon_deposit_hidden`. Repeat
   Task 20's refusal cases beside their successful controls. Change the token or `chainUid` separately
@@ -1637,8 +1646,8 @@ recipient UA, the KEM version and `a_k` (ZAP-0075). Test: `confirmation_shows_th
 fields: at the prepare the terms proposed for the review, at a later build the approved five terms kept with the operation and the amount under that build's fee (with a chosen change, `q` on every build), a new fee's amount shown and confirmed as ZAP-0059 states (ZAP-0075; Codex fix re-read of 2026-12-14, Z-1; re-read 3, Z-5; fix re-read 4, Z-13, its test in Task 28; L3 Task 17).
 
 **Added (coordinator 2026-12-22, security).** The fee and the relayer the proof commits to are the confirmed gateway's,
-checked before the proof is built and before every post: [Task 21's requirement](#door-fee-and-relayer), its three tests and
-five mutants repeated here for this entry.
+checked before the proof is built and before every post: [Task 21's requirement](#door-fee-and-relayer), the
+announce read apart from them: its tests and mutants repeated here for this entry.
 
 - [ ] **Step 1: tests:** a withdraw on each leg landed; the in-pool payee's refusals; a free `validUntilBlock`
   impossible by the call's inputs and an offset outside the configured set refused (a `Limits` set of the test's
@@ -1687,8 +1696,8 @@ handed with the payee's amount to L3's proving call as named fields, proposed at
 `hidden_withdraw_confirmation_shows_the_request_kem_hash_and_k`.
 
 **Added (coordinator 2026-12-22, security).** The fee and the relayer the proof commits to are the confirmed gateway's,
-checked before the proof is built and before every post: [Task 21's requirement](#door-fee-and-relayer), its three tests and
-five mutants repeated here for this entry.
+checked before the proof is built and before every post: [Task 21's requirement](#door-fee-and-relayer), the
+announce read apart from them: its tests and mutants repeated here for this entry.
 
 - [ ] **Step 1: tests:** a hidden-amount withdraw landed and its credit found by the recipient; `auditorCopy` under
   the three modes. Give the prover another UA's `Y_rcpt` and assert the local refusal. With the correct
