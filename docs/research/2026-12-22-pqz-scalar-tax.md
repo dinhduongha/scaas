@@ -20,7 +20,9 @@ still cannot fail; the trust model does not change." This note tests it.
 `c` units of the account's `K_MAX` budget, is an integer multiple (never a percentage), and stays under the same key, so
 it can move no value to the state. The target case needs the payer to prove the split inside the transfer relation:
 one new relation over the existing multi-recipient transfer, with the rate supplied by the contract. The state's balance
-then grows by the existing homomorphic addition only.
+then grows by the existing homomorphic addition only. The same rule (net, tax, an optional hidden percentage fee to
+the relayer, an optional minimum) runs on two routes: from the buyer's confidential balance, or from the anonymity
+pool with the buyer hidden (§6).
 
 ## 2. PQZ as built: the facts used
 
@@ -423,11 +425,122 @@ and shows the amount, roughly, to the relayer. This is the trade to decide.
 **Other uses of `minAmt`, open:** a dust floor on credits to a tax account (each credit is rollover work for the
 state, §4.4); a minimum order for a seller class; a floor on a bid or a fill. None is designed here.
 
-## 6. Tax payment with anonymity
+### 5.7 The relayer fee: optional, with a hidden rate above a public minimum (owner 2026-12-22)
 
-The owner asks (2026-12-22) whether the tax payment can be anonymous. It can: the buyer pays from the PQZ anonymity
-pool, and the taxed split moves into the pool's hidden-withdraw relation. This is the PQZ pool only (ARCH-POS-0031);
-the Zether pool is a separate design with its own proofs and is not analysed.
+The owner states: the relayer fee may be absent; when present it may be a percentage whose rate outsiders do not
+learn, with an optional public minimum rate, for example at least 1 %. §5.6 is the variant with the exact rate public;
+this is the variant wanted. It applies to both routes of §6.
+
+**The relation: no rate witness.** The buyer chooses `F`; the proof shows `10^6·F ≥ p_min·N` with `p_min` a public
+word. `Y = 10^6·F − p_min·N ≥ 0`, and with `F, N < 2^64` and `p_min ≤ 10^6 < 2^20`, `Y < 2^84`: 21 base-16 digits.
+
+```
+row 11   p_min·d_N[i] + y[i] + k‴[i−1] = 10^6·d_F[i] + 16·k‴[i],   i < 21,  d_N[i] = d_F[i] = 0 for i ≥ 16,
+         y[i] ∈ [0, 16),  k‴[−1] = k‴[20] = 0
+         hence 10^6·F = p_min·N + Y with Y ≥ 0
+```
+
+Cost: 84 digit bits and 20 carries of about 21 bits, about 500 witness bits [estimate], in place of the 360 of the
+exact-rate rows 8–9; every term stays below `2^25`. The other form, `F_min = ⌊p_min·N / 10^6⌋` by rows 8–9 and
+`F ≥ F_min` by a 16-digit difference, is about 440 bits [estimate]: no real saving. The tax rows are unchanged: the
+tax rate is exact and public.
+
+**An upper bound.** Nothing stops `F` above `p_min`: the buyer, as prover, picks it, up to its balance. A bound
+`10^6·F ≤ p_max·N` is the same row mirrored, about 500 bits more [estimate], and it protects the buyer only from a
+faulty wallet or a template it did not read, since the wallet that builds the proof also sees `F`. An owner question.
+
+**The relayer's guarantee without an oracle.** Before relaying the relayer has, from public words and a valid proof,
+`F ≥ ⌈p_min·minAmt / 10^6⌉` (from `10^6·F ≥ p_min·N` and `N ≥ minAmt`). It decides on that alone (ARCH-POS-0013,
+§5.6) and decrypts its own share after inclusion. It then knows `F` and the bounds `minAmt ≤ N ≤ 10^6·F / p_min`, an
+interval and not the amount; it never learns the exact rate, because `N` is not encrypted to it.
+
+**Where `p_min` comes from, against the fee model that exists.** Today a relay fee is an amount in the same token
+that the payer signs (`metatx.md` line 146), and the node relays only if that public amount, at the token's `rate`,
+covers its quote of the gas, else `RELAY_FEE_REFUSED`; the fee rule has `convert`, `rate` and `min_amount`
+(`docs/node/job-api.md` lines 176–180, 250–267, NODE-JOB-0037), and a pool job is held to the same quote
+(`POOL_FEE_BELOW_QUOTE`, lines 854–860). A hidden fee cannot be compared with a quote. Three sources for `p_min`:
+
+| Source | Fit |
+|---|---|
+| The relayer's published fee rule (one more field of the node's per-token rule) and the payer naming a `p_min` at least that | fits the open relayer: the word is public, the node checks it as it checks the fee today |
+| The token's configuration, as a floor for every relayer | fits a token that wants one commission everywhere; the relayer still checks it |
+| The seller's request | no: the seller is not the party paid |
+
+The quote is the difficulty, not `p_min`. The node's check becomes "the public floor `⌈p_min·minAmt / 10^6⌉` at the
+token's `rate` covers the quote", so the floor must follow the gas price, and a payer that raises `minAmt` to reach
+it publishes a higher lower bound on `N`. The alternative keeps today's check as it is: **a public flat fee that
+covers the quote, and the hidden percentage on top** as the relayer's commission. Then `minAmt` is not needed for the
+relayer at all, and the public learns only the gas part.
+
+**No fee.** `p_min = 0` with `F = 0` satisfies row 11, so a fee of 0 stays valid, as every `mtx*` must be relayable
+at a fee of 0. Whether "no fee" is public depends on the form:
+
+| Form | Cost | Public learns |
+|---|---|---|
+| The fee leg always present, an encryption of 0 when there is no fee | one more leg in every payment: its 16 `v` coefficients, row 11, a pending slot for the relayer (about 26 k gas) and one unit of the relayer's `K_MAX` per relay, paid or not | nothing: paid and unpaid relays look alike |
+| The leg dropped when there is no fee | none | that this payment carries no hidden fee |
+
+A payment the buyer submits itself has no relayer and no key to encrypt to, so the form without the leg must exist.
+In route (2) a self-submitted withdraw also shows the submitting address, which is the larger leak. Proposal: relayed
+payments always carry the leg; the form without it is for self-submission.
+
+**The public view of the four cases.**
+
+| Case | Public sees | The relayer learns after inclusion | Classes it makes in route (2) |
+|---|---|---|---|
+| Exact rate public (§5.6) | `p` | `F`, so `N` within `10^6/p` units | one per value of `p` |
+| Rate hidden, public floor | `p_min`, and that `F ≥ ⌈p_min·minAmt / 10^6⌉` | `F`; `minAmt ≤ N ≤ 10^6·F / p_min` | one per value of `p_min`, in practice one per relayer, which is public already |
+| Fee hidden, no floor (`p_min = 0`, leg present) | that a fee leg exists | `F`; nothing about `N` beyond `minAmt` | none; the relayer has no guarantee and needs the public flat fee |
+| No fee, leg dropped | that there is no hidden fee | nothing | payments with and without the leg |
+
+These words split payments into classes of look-alike payments; none of them narrows the deposits a payment may come
+from. The real risk is a wallet that always uses an unusual `p_min` or `minAmt`: its payments are then recognisable
+as one wallet's.
+
+## 6. Two routes for one tax and fee rule: from the balance, or from the pool
+
+The owner asks (2026-12-22) whether the tax payment can be anonymous, and answers that the pool is not required: the
+buyer may pay **(1)** directly from its confidential balance, or **(2)** from the PQZ anonymity pool. The rule is the
+same in both; only the proof system and what is visible differ. This is the PQZ pool only (ARCH-POS-0031); the Zether
+pool is a separate design with its own proofs and is not analysed.
+
+### 6.0 The rule, written once, and the two routes
+
+**The rule.** Public words, all written by the contract except `p` where the payer may name it: the tax rate `ρ`
+(§4.1), the fee rate `p` and the relayer (§5.6), the optional floor `minAmt` (§5), the tax account by the token's
+granularity mode (§4.4). Hidden: the net `N` to the seller, `T = ⌊ρ·N / 10^6⌋` to the tax account, an optional fee `F`
+to the relayer with `10^6·F ≥ p_min·N` (§5.7; or the exact `F = ⌊p·N / 10^6⌋` of §5.6), with `N ≥ minAmt`. Rows 8–11
+over the base-16 digits of each amount.
+
+| | Route (1): from the confidential balance | Route (2): from the pool |
+|---|---|---|
+| Relation | `R_TXT`: `R_TXM`'s rows 1–7 and rows 8–10 | the hidden withdraw with two or three output ciphertexts and rows 8–10 (§6.2) |
+| Proof system, id | PQZL (LNP22), a PQZL `proofSystemId` | PQZH (Ligero), the token's `poolPsid` |
+| Authority | the buyer's UA signature and the proof | the proof of the spend secret; no UA signature |
+| Transactions | one debit | a deposit earlier (two transactions), then the withdraw in two steps |
+| Proof size at `n2304-kmax4096` | between `R_TX` 46,670 B and op 7 `M = 4` 63,907 B (line 474, 479) [the taxed form not measured] | about 210–217 KB per step [the taxed form not measured] |
+| Gas class | an op 7 debit (4,464,033 contract gas at `M = 4`, line 2627, plus the precompile row and state gas) | each step near the calldata floor, 14–15 M (`verifier_rest_floor_gas`); the deposit 9.17 M and 13.5–14.8 M (ARCH-POS-0031) [estimate] |
+| Public sees | the buyer's UA, the seller, the tax account, `ρ`, `p`, `minAmt`, time | the seller, the tax account, `ρ`, `p`, `minAmt`, time; not the buyer |
+| Seller learns | `N` and the buyer's UA | `N`; the buyer only from its own order data |
+| State learns | each `T`, the seller and the buyer's UA | each `T` and the seller; the buyer only with tracing on (§6.6) |
+| Relayer learns | the public data; with the hidden fee, `F` and so `N` roughly | the same, without the buyer |
+| Buyer's anonymity set | none: the UA is public (a person only through a KYC provider) | every admitted deposit of the token, less what §6.5 lists |
+| Tax account granularity (§4.4) | the three modes | the same three modes |
+
+**Can one statement layout serve both?** The rule can be written once; the bytes cannot be the same. Both systems
+already hold each amount as 16 digits in `[0, 16)` (the encryption rows need them), so rows 8–10, the rounding, the
+order and meaning of the public words and the refusals are one definition. The statements differ in their own
+encoding: a PQZL statement is 32-byte words in serialization v1, a pool statement is field words over `F_q`. So: one
+"rule block" of named words in a fixed order, placed in each statement by that statement's word rule; one contract
+library that reads the token's configuration and writes the block for both entries; one table of known answers
+(`N, ρ, p, minAmt → T, F`, and the refusals) in `smartcontracts/vectors/` read by both provers and every client. Two
+proof systems, two ids, one rule.
+
+**Order.** Route (1) first: it needs no pool layer, it is one PQZL relation with its gate and audit round, and it
+fixes the rule block. Route (2) does not wait for the pool's L3; the dependency runs the other way. Its relation
+change is in L0 to L2, which are built, and L3 (the signers) builds on them. If route (2) belongs to the pool's first
+release, its L0–L2 change goes in before L3 starts; users reach it when L3 and L4 exist, as for every pool op. If it
+may come later, it is a pool round of its own that reopens L0 to L7 for one more op.
 
 ### 6.1 The pool as specified
 
@@ -445,7 +558,7 @@ Source: `docs/superpowers/specs/2026-11-30-pqz-anonymity.md` (overview; L0, L1 a
   ciphertext. Kinds 12 and 13 must use `CHAIN_DERIVED` (ARCH-POS-0031), so they are two-step already.
 - Options at creation: an association set, ragequit, the auditor link (op 14), view keys off chain.
 
-### 6.2 The taxed hidden withdraw
+### 6.2 Route (2): the taxed hidden withdraw
 
 ```mermaid
 flowchart LR
@@ -486,7 +599,7 @@ is decided at the deposit's step 1 and the issuer may exclude a label by a gover
 taxed purchase from the pool proves "this money came from an admitted deposit" without naming it. The association
 set gives the state exclusion of funds, not the buyer's name.
 
-### 6.4 Who learns what
+### 6.4 Route (2): who learns what
 
 | Party | Learns | Does not learn |
 |---|---|---|
@@ -547,8 +660,9 @@ without a new design; a link key chosen by the seller's group inside one token w
 state's key at the granularity the token configures (§4.4; proposed default per group). It is the only option that answers the owner's objection on chain.
 Option 2 needs no cryptographic work and can ship first if detection is enough for a pilot. Do not build option 1 for
 tax. The minimum amount (§5) rides in the same relation as row 10, and the hidden percentage fee to the
-relayer (§5.6) as one more share. For anonymity the same rows go into the pool's hidden withdraw (§6), decided
-before the pool's L3. For interest and same-token distributions use a public index over shares, with no change to PQZ. A scalar entry
+relayer (§5.6) as one more share. The buyer pays by either route (§6.0, owner 2026-12-22):
+route (1) from the balance is built first and fixes the rule; route (2) puts the same rows into the pool's hidden
+withdraw, in L0 to L2 before the pool's L3 if it belongs to the pool's first release. For interest and same-token distributions use a public index over shares, with no change to PQZ. A scalar entry
 is worth building only for an integer distribution in another token, and has no claimant today.
 
 **The first answer.** "No relinearization" holds trivially: PQZ never multiplies two ciphertexts. "Re-derive the
@@ -596,7 +710,9 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
     the construction (§5.6). A flat public fee leaks nothing about `N` and shows the fee to everyone.
 15. **Who names `p`:** the payer per payment (a public word the relayer accepts or not) or the token's
     configuration?
-16. **Is the taxed form wanted in the pool, and before L3?** Decided before L3 it costs one pass over L0 to L2 and a
+16. **Is the taxed form wanted in the pool's first release?** *Answered in part (owner 2026-12-22): the buyer may
+    pay from the confidential balance (route 1) or from the pool (route 2); the pool is not required.* Open: whether
+    route (2) is in the pool's first release. Decided before L3 it costs one pass over L0 to L2 and a
     new `poolPsid`; after L3 every layer is reopened (§6.2). The proof growth must stay under about 29,000 B at
     `n2304-kmax4096` [estimate], to be measured first.
 17. **Tracing per token or per group.** Per token exists (the auditor link, with the key's custody as the "order").
@@ -604,12 +720,26 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
 18. **Decoys on the taxed form outside the pool.** With decoy legs the state attributes a tax credit only by a
     per-seller account pair or as the token's auditor (§4.4). Else the taxed form has no decoys.
 
+19. **The relayer fee.** *Answered (owner 2026-12-22): the fee is optional, and a hidden rate with an optional public
+    minimum rate is wanted.* Row 11, about 500 witness bits [estimate] (§5.7).
+20. **Is an upper bound `p_max` on the fee wanted?** About 500 bits more [estimate]; it guards the buyer against a
+    faulty wallet, not against the relayer.
+21. **Gas and the hidden fee.** Either the public floor `⌈p_min·minAmt / 10^6⌉` must cover the node's quote, which
+    ties `minAmt` to the gas price and publishes a lower bound on `N`; or a public flat fee covers the quote as today
+    and the hidden percentage is a commission on top (the proposal).
+22. **Does every relayed payment carry a fee leg, also at a fee of 0?** It hides "no fee" at the cost of one leg, one
+    pending slot (about 26 k gas) and one `K_MAX` unit of the relayer per relay. The form without the leg stays for
+    self-submission.
+23. **Where `p_min` is set:** the relayer's published fee rule with the payer naming the word (the proposal), or a
+    floor in the token's configuration, or both.
+
 ## 9. References
 
 - `docs/contracts/pq-zero-knowledge.md`: §4.2–4.3 (encoding, noise), §7.2 (CTR-PQZ-0006), §7.4 (`R_TX`, `R_TXM`,
   CTR-PQZ-0005, CTR-PQZ-0026), §7.5 (burn and refresh), §7.9 (disclosure).
 - `docs/contracts/asset-suite.md` §2.12 (CTR-AS-0018, CTR-AS-0019); `docs/decisions/CTR-GOV-0021.md` (bit 23 `TAX`).
 - `docs/contracts/zether.md` (CTR-ZTH-0004, CTR-ZTH-0026, the BSGS limits).
+- `docs/node/job-api.md` (the relay fee and the quote, NODE-JOB-0037); `docs/contracts/metatx.md` (fees).
 - `docs/decisions/ARCH-POS-0031.md` (the pools); `docs/superpowers/specs/2026-11-30-pqz-anonymity.md` (overview, §13
   privacy) and its layer specs; `docs/research/2026-12-17-pqz-anonymity-explained.md`.
 - `docs/decisions/ARCH-POS-0013.md` (never a decryption oracle: none of the options decrypts for another party),
