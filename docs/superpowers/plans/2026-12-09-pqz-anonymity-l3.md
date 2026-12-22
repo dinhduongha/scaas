@@ -1729,8 +1729,10 @@ files (the export's terms and `T/pqz_pool_viewkey.rs`). Required properties: the
 that makes the bytes importable, `pqz_anon_publish_kem`, for each of the three exportable forms (the full key, the
 shared incoming key, a per-version incoming key), not for scope 0 alone; the step is one of the terms the caller
 confirms, so an export confirmed on terms naming no step or another one returns no bytes; no byte of any form, no
-`check` and no row of `V/viewkeys.json` moves, and no refusal is added (the export of a UA with no registered version
-is made: a notice, never a refusal). The notice's condition (what the exporting store knows) and its wording are the
+`check` and no row of `V/viewkeys.json` moves, and no new refusal rule is added: the one refusal that changes is the
+existing comparison of the confirmed terms with the shown ones (Task 3's `export_refused_on_changed_term`), which now
+covers the step for a per-version export too, and the export of a UA with no registered version is made (a notice,
+never a refusal). The notice's condition (what the exporting store knows) and its wording are the
 SDK's (L4 Task 16); this layer reads no store and no chain for it. Tests:
 `export_terms_name_the_publish_step_for_every_form` (the three forms; red on the per-version form before the change,
 the full key's `full_export_of_ua_without_family2_version` of Task 3 still green as the control; each form's bytes
