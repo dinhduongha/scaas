@@ -1079,6 +1079,29 @@ impl EvmPool {
         self.pool.agree_named(self, choice, purpose, f).await
     }
 
+    /// How a read answered by `members` ([`Agreed::members`]) was made.
+    pub fn read_by(&self, members: &[usize]) -> crate::pool::ReadBy {
+        let e = self.list.endpoints();
+        crate::pool::ReadBy {
+            agreed: self.pool.policy() == crate::Policy::StrictMajority,
+            sources: members
+                .iter()
+                .filter_map(|&i| Some(e.get(i)?.source_id()))
+                .collect(),
+        }
+    }
+
+    /// Whether this list's policy would take the answer of a read made `by` now ([`Pool::accepts`]).
+    pub fn accepts(&self, by: &crate::pool::ReadBy, purpose: Purpose) -> bool {
+        let ids: Vec<String> = self
+            .list
+            .endpoints()
+            .iter()
+            .map(|e| e.source_id())
+            .collect();
+        self.pool.accepts(&ids, by, purpose)
+    }
+
     /// Whether this pool's pinned reads are trusted (the chain profile's `pinnedReads`).
     pub fn pinned_reads(&self) -> bool {
         self.pinned_reads

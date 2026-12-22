@@ -28,6 +28,7 @@ use super::pool_read::{Cursor, Mark};
 use super::words::W;
 use crate::vault::{io, StoreError, StorePolicy};
 use crate::{Sdk, SdkError};
+use scaas_rpc::pool::ReadBy;
 use scaas_ua::facade::zether_pool::tree::{TreeState, DEPTH};
 use scaas_ua::wallet::POOL_KEPT_MAX;
 use std::collections::{BTreeMap, BTreeSet};
@@ -235,6 +236,10 @@ pub(crate) struct Checkpoint {
     /// the leaf index of the last delivery record below the checkpoint: it closes the records around a change of the next
     /// pages from below (a leaf with no record of its own)
     pub last_delivery: Option<u64>,
+    /// how the reads it and the pages kept with it came from were made: each one's agreement setting and its sources, by an
+    /// identifier that shows no URL (ARCH-POS-0031 "Read policy for delivery replay"). One the current policy would not take
+    /// discards the checkpoint
+    pub reads: BTreeSet<ReadBy>,
     /// under `CHAIN_DERIVED`: the labels whose deposit record says `excluded` as of the checkpoint (public words), for a
     /// note found below it, whose record is not read again (ZAP-0056 "Before showing")
     pub excluded: BTreeSet<String>,
@@ -293,6 +298,7 @@ impl Checkpoint {
             coverage,
             evidence,
             last_delivery: None,
+            reads: BTreeSet::new(),
             excluded: BTreeSet::new(),
             lines_digest: lines_digest(std::iter::empty()),
         }

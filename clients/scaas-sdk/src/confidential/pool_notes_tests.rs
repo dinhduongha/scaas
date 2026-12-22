@@ -12,7 +12,7 @@ use super::*;
 use crate::confidential::pool_read::tests::fake_chain::Fake;
 use crate::confidential::pool_read::tests::{
     chain_derived, failed_read, forget, get as get_word, history, keyed, log, one, pin_row,
-    positions, put as put_word, set_words, token_slots, FINAL,
+    pool_fake, positions, put as put_word, sdk_over, set_words, token_slots, FINAL,
 };
 use crate::confidential::pool_scan::ADVANCES;
 use crate::confidential::pool_store::ckpt_tests::{advance, reorganise};
@@ -1722,6 +1722,146 @@ async fn in_pool_change_resent_and_imported() {
         .await
         .unwrap();
     assert_eq!(&got, n, "spent and followed as b's own scan shows it");
+}
+
+/// ARCH-POS-0031 "Read policy for delivery replay" (its majority restart): a checkpoint and the pages kept with it are used
+/// only while the current list and policy would take the reads behind them. Over one chain, one store and several node
+/// lists: one source to the strict majority, or the source gone from the list, rereads every list from 0; the majority to
+/// one of its members, or another node first with the source still listed, does not. A node that alone gave a changed
+/// spend record, so a spent note shown live, is corrected by the reread and by no kept page of it; where no majority
+/// answers, nothing is committed and nothing shown.
+#[tokio::test(flavor = "multi_thread")]
+async fn cached_inputs_held_to_the_read_policy() {
+    use scaas_rpc::Policy::{Failover, StrictMajority};
+    let h = history("import_lines");
+    let (a, token) = pool_fake(h, "full", None).await;
+    let (b, _) = pool_fake(h, "full", None).await;
+    let (c, _) = pool_fake(h, "full", None).await;
+    let serve = crate::confidential::pool_read::tests::serve;
+    let (ua, ub, uc) = (
+        serve(a.clone()).await,
+        serve(b.clone()).await,
+        serve(c.clone()).await,
+    );
+    let uid = h["chainUid"].as_str().unwrap();
+    let over = |urls: Vec<String>, policy| async move {
+        let urls: Vec<&str> = urls.iter().map(String::as_str).collect();
+        sdk_over(&urls, scaas_rpc::Class::Named, policy, uid).await
+    };
+    // the wallet open throughout, its chain's list and policy set again
+    let relist = |w: &W1, urls: &[&String], policy| {
+        let (s, next) = (
+            w.s.clone(),
+            over(urls.iter().map(|u| u.to_string()).collect(), policy),
+        );
+        async move {
+            let chains = next.await.chains.read().unwrap().clone();
+            *s.chains.write().unwrap() = chains;
+        }
+    };
+    let s = over(vec![ua.clone()], Failover).await;
+    let set = bip39_set(&s).await;
+    let (ua_text, _) = expected(history("lineage_bundle"), "final");
+    let w = W1 {
+        s,
+        c: a.clone(),
+        r: req(&set, &ua_text, &token),
+        set,
+        h,
+    };
+    let want = fresh("import_lines", "full").await;
+    // A alone gives the last spend of the reader's under another nullifier
+    let slot = |w: &W1, i: u64| {
+        let slot = keyed("spends[U]", &crate::confidential::words::be(i));
+        (slot, get_word(&w.c, &token, &slot))
+    };
+    w.scan().await;
+    let nf = w
+        .state()
+        .await
+        .lines
+        .values()
+        .filter(|l| fld(&l.line, "outcome").get("received").is_some())
+        .find_map(|l| {
+            fld(&l.line, "spends").as_array()?.last()?["nf"]
+                .as_str()
+                .map(str::to_owned)
+        })
+        .unwrap();
+    let (at, honest) = (0..8)
+        .map(|i| slot(&w, i))
+        .find(|(_, x)| crate::text::hex(x) == nf)
+        .unwrap();
+    w.put_back(Default::default());
+    let mut bad = honest;
+    bad[31] ^= 1;
+    put_word(&a, &token, &at, &bad);
+    // its record and memo words under that nullifier, as a node that hides the spend would give them
+    for l in ["nullifiers[V]", "withdrawMemos[V]"] {
+        let x = get_word(&a, &token, &keyed(l, &honest));
+        put_word(&a, &token, &keyed(l, &bad), &x);
+    }
+    let clear = || [&a, &b, &c].into_iter().for_each(forget);
+    let step = |n: u64| [&a, &b, &c].into_iter().for_each(|f| advance(f, n));
+    let from_zero = |f: &Fake| {
+        let slot = keyed("leaves[U]", &crate::confidential::words::be(0));
+        token_slots(f, &token).0.contains(&crate::text::hex(&slot))
+    };
+    let lied = w.scan().await.notes;
+    assert_ne!(lied, want, "the control: A's word alone");
+    // another node first, A still listed: read on
+    step(2);
+    relist(&w, &[&ub, &ua], Failover).await;
+    clear();
+    assert_eq!(w.scan().await.notes, lied);
+    assert!(!from_zero(&b), "A still listed");
+    // the store now holds A's pages and B's: with A gone neither stands for a read
+    let held = w.items();
+    step(3);
+    relist(&w, &[&ub], Failover).await;
+    clear();
+    assert_eq!(w.scan().await.notes, want, "A's kept page used");
+    assert!(from_zero(&b));
+    w.put_back(held);
+    // the majority: nothing of A's shown before the reread, then the genuine notes
+    step(4);
+    relist(&w, &[&ua, &ub, &uc], StrictMajority).await;
+    assert!(notes(&w.s, &w.r).await.unwrap().notes.is_empty());
+    // no two agree: refused, the store as it was
+    let held = w.items();
+    let c_word = get_word(&c, &token, &at);
+    let mut other = c_word;
+    other[30] ^= 1;
+    put_word(&c, &token, &at, &other);
+    let e = scan(&w.s, &w.r, &[1]).await.unwrap_err();
+    let none = matches!(
+        e,
+        SdkError::Rpc(scaas_rpc::RpcError::EndpointNoMajority { .. })
+    );
+    assert!(none, "{e:?}");
+    assert_eq!(w.items(), held, "committed with no majority");
+    put_word(&c, &token, &at, &c_word);
+    clear();
+    assert_eq!(w.scan().await.notes, want, "by B and C");
+    assert!(from_zero(&b) && from_zero(&c), "one source to the majority");
+    step(6);
+    clear();
+    assert_eq!(w.scan().await.notes, want);
+    assert!(!from_zero(&b), "the same majority");
+    // the same nodes, one answer enough: read on, whichever two agreed before
+    step(8);
+    relist(&w, &[&ua, &ub, &uc], Failover).await;
+    clear();
+    assert_eq!(w.scan().await.notes, want);
+    let any = [&a, &b, &c].into_iter().any(from_zero);
+    assert!(!any, "the majority to one of its nodes");
+    // A alone: B and C gave the first read after the reread
+    step(10);
+    relist(&w, &[&ua], Failover).await;
+    put_word(&a, &token, &at, &honest);
+    clear();
+    assert_eq!(w.scan().await.notes, want);
+    assert!(from_zero(&a), "the source gone from the list");
 }
 
 /// The states a line takes by tier (ZAP-0078): an unpassed delivery is "unpassed" on every tier; a waiting line, an

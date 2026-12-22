@@ -117,6 +117,15 @@ pub struct Agreed<T, H> {
     pub highest_named: u64,
 }
 
+/// How a read was made, for a caller that keeps its answer (ARCH-POS-0031 "Read policy for delivery replay"): under the
+/// strict majority or by one endpoint, and the endpoints that gave it, by [`crate::Endpoint::source_id`].
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReadBy {
+    pub agreed: bool,
+    pub sources: std::collections::BTreeSet<String>,
+}
+
 /// The pool of one endpoint list (spec §4.3–§4.5).
 pub struct Pool {
     classes: Vec<Class>,
@@ -271,6 +280,26 @@ impl Pool {
             return Err(RpcError::NoTrustedEndpoint);
         }
         Ok(v)
+    }
+
+    /// Whether an answer kept from a read `by` is one this list's policy would take now for `purpose`: under `failover`,
+    /// some endpoint that gave it is still listed and usable; under `strict_majority`, it was agreed and the ones still
+    /// listed are ⌊n/2⌋ + 1 of the list, one of them trusted where the purpose asks it. `ids`: the list's endpoints'
+    /// [`crate::Endpoint::source_id`]s, in order.
+    pub fn accepts(&self, ids: &[String], by: &ReadBy, purpose: Purpose) -> bool {
+        let still = |i: usize| ids.get(i).is_some_and(|s| by.sources.contains(s));
+        let n = self.len();
+        match self.policy {
+            Policy::Failover => self.usable(purpose).is_ok_and(|v| v.into_iter().any(still)),
+            Policy::StrictMajority => {
+                let trusted = |i: usize| self.classes[i] != Class::Discovered;
+                let held = (0..n).filter(|&i| still(i));
+                by.agreed
+                    && held.clone().count() > n / 2
+                    && (purpose == Purpose::Plain
+                        || (held.clone().any(trusted) && (n >= 3 || (0..n).all(trusted))))
+            }
+        }
     }
 
     /// Endpoint `i` may be asked anything at all (T13 S3): it passes identity (every endpoint, the first included: T13 point 6).

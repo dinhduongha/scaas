@@ -6,6 +6,8 @@ _RT = "--lib confidential::pool_read::tests"
 _S = "clients/scaas-sdk/src/confidential/pool_store.rs"
 _C = "clients/scaas-sdk/src/confidential/pool_scan.rs"
 _N = "clients/scaas-sdk/src/confidential/pool_notes.rs"
+_P = "clients/scaas-rpc/src/pool.rs"
+_RB = "cd clients/scaas-rpc && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test read_by"
 _NT = "--lib confidential::pool_notes::tests"
 TASKS["7"] = [
     (
@@ -271,5 +273,48 @@ TASKS["7"] = [
         [(_N, '(Some(a), Some(c)) if a.start > 0 => c.excluded.clone(),', '(Some(a), Some(c)) if a.start > 0 && c.number == 0 => c.excluded.clone(),')],
         sdk_test(f"{_NT}::note_found_below_the_checkpoint_of_an_excluded_label_shown_excluded", POOL),
         'excluded true',
+    ),
+    # ARCH-POS-0031 "Read policy for delivery replay": the reads behind a checkpoint against the current list and policy
+    (
+        # the reads behind a checkpoint not compared with the policy
+        "scan-policy-uncompared",
+        [(_N, 'Ok(!c.reads.is_empty() && accepts(sdk, &r.chain, &c.reads)?)', 'Ok(!c.reads.is_empty() || accepts(sdk, &r.chain, &c.reads)?)')],
+        sdk_test(f"{_NT}::cached_inputs_held_to_the_read_policy", POOL),
+        "A's kept page used",
+    ),
+    (
+        # the reads before the last one forgotten
+        "scan-policy-of-the-last-read-alone",
+        [(_N, 'let mut reads = start.as_ref().map(|c| c.reads.clone()).unwrap_or_default();', 'let mut reads = BTreeSet::new();')],
+        sdk_test(f"{_NT}::cached_inputs_held_to_the_read_policy", POOL),
+        "A's kept page used",
+    ),
+    (
+        # a weaker policy or another first node discards
+        "scan-policy-discards-at-any-change",
+        [(_N, 'Ok(!c.reads.is_empty() && accepts(sdk, &r.chain, &c.reads)?)', 'Ok(c.reads.is_empty() && accepts(sdk, &r.chain, &c.reads)?)')],
+        sdk_test(f"{_NT}::cached_inputs_held_to_the_read_policy", POOL),
+        'A still listed',
+    ),
+    (
+        # half a list taken for its majority
+        "read-by-half-a-list",
+        [(_P, 'held.clone().count() > n / 2', 'held.clone().count() >= n / 2')],
+        _RB,
+        'a list it is half of',
+    ),
+    (
+        # a source now discovered still taken for a decryption
+        "read-by-a-discovered-source",
+        [(_P, '                .usable(purpose)\n', '                .usable(Purpose::Plain)\n')],
+        _RB,
+        'the source now discovered',
+    ),
+    (
+        # an answer one endpoint gave counted as agreed
+        "read-by-disagreed-majority",
+        [(_P, 'by.agreed\n', '(by.agreed || held.clone().count() > 0)\n')],
+        _RB,
+        'one source to the majority',
     ),
 ]

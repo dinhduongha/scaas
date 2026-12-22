@@ -28,6 +28,7 @@ use crate::op::{addr20, evm, final_block, unhex};
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, B256};
 use scaas_rpc::evm::EvmPool;
+use scaas_rpc::pool::ReadBy;
 use scaas_rpc::pool::{BlockChoice, ReadAt, ReadError};
 use scaas_rpc::{EndpointFailure, FailureKind};
 use scaas_ua::facade::zether_pool::tree::{
@@ -626,6 +627,8 @@ pub(crate) struct Pages {
     /// the cursor the pages start from: the one given, or the canonical mark's (`resumed`), or 0
     pub from: Cursor,
     pub resumed: bool,
+    /// how this read was made
+    pub by: ReadBy,
     pub next_index: u64,
     pub delivery_count: u64,
     /// `leaves` from the cursor's tree position to `next_index`
@@ -749,7 +752,7 @@ async fn pages_of(
     mark: Option<&Mark>,
     ua: Option<W>,
 ) -> Result<Pages, SdkError> {
-    let (r, number, hash) = read(sdk, chain, token, given, mark, Kind::Final, ua).await?;
+    let (r, number, hash, by) = read(sdk, chain, token, given, mark, Kind::Final, ua).await?;
     let from = match mark {
         None => given.clone(),
         Some(m) if r.resumed => m.cursor.clone(),
@@ -818,6 +821,7 @@ async fn pages_of(
         pool_nonce: r.nonce.map(|w| field(&w, "poolNonce[U]")).transpose()?,
         from,
         resumed: r.resumed,
+        by,
         assoc,
         asp: match &r.asp {
             Some((w, ring)) => window(ring, field(w, "aspSeq")?)?,
@@ -866,7 +870,7 @@ pub(crate) async fn head_roots(
     note: Option<u64>,
     deposit: Option<u64>,
 ) -> Result<HeadRoots, SdkError> {
-    let (r, number, _) = read(sdk, chain, token, from, None, Kind::Head, None).await?;
+    let (r, number, ..) = read(sdk, chain, token, from, None, Kind::Head, None).await?;
     let run = note_run(&from.tree, &r.leaves, note)?;
     let root = newest(&r.roots, field(&r.counters, "rootCount")?)?;
     if run.root != root || run.state.next != field(&r.counters, "nextIndex")? {
@@ -937,7 +941,7 @@ async fn read(
     mark: Option<&Mark>,
     kind: Kind,
     ua: Option<W>,
-) -> Result<(Raw, u64, B256), SdkError> {
+) -> Result<(Raw, u64, B256, ReadBy), SdkError> {
     let (chain_profile, _, pool) = evm(sdk, chain)?;
     let factory = addr20(
         &chain_profile
@@ -968,7 +972,19 @@ async fn read(
         .read_at_block(block, PURPOSE, |at| fetch(pool, at, plan))
         .await?;
     token_checked(&a.value, &uid)?;
-    Ok((a.value, a.number, a.hash))
+    let by = pool.read_by(&a.members);
+    Ok((a.value, a.number, a.hash, by))
+}
+
+/// Whether the chain profile's current list and policy would take the answers of the reads made `by`
+/// ([ARCH-POS-0031](../../../../docs/decisions/ARCH-POS-0031.md#delivery-replay-policy)).
+pub(crate) fn accepts<'a>(
+    sdk: &Sdk,
+    chain: &str,
+    by: impl IntoIterator<Item = &'a ReadBy>,
+) -> Result<bool, SdkError> {
+    let (_, _, pool) = evm(sdk, chain)?;
+    Ok(by.into_iter().all(|b| pool.accepts(b, PURPOSE)))
 }
 
 #[cfg(test)]

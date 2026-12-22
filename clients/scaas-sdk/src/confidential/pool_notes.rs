@@ -16,7 +16,8 @@
 //!   record's ordinal, shown waiting and never live.
 //! - **Reads.** One final read a pass, before any matching; what lies below the checkpoint comes from the kept pages. So
 //!   the requests are a function of the call, the checkpoint, the public state and the UA's versions, never of the lines.
-//! - **Rereads from position 0.** A checkpoint whose block is no longer canonical, a store whose lines, entries or kept
+//! - **Rereads from position 0.** A checkpoint whose block is no longer canonical, one made by reads the current node list
+//!   and policy would not take (ARCH-POS-0031), a store whose lines, entries or kept
 //!   pages are not its checkpoint's (`linesDigest`), a head the read contradicts. Only what the reread writes again is
 //!   dropped; an imported or outgoing entry never is: proven stale it is marked unused.
 //! - **Coverage.** Per verified payment KEM version, the delivery prefix processed and the digest of the records tried
@@ -25,7 +26,8 @@
 use super::pool::{on_handle, spend, Door};
 use super::pool_asp::{classify, parse, AspList, LabelState};
 use super::pool_read::{
-    asp_window_at_head, change_index, final_scan, node_fault, Pages, TransferWords, Words, HIDDEN,
+    accepts, asp_window_at_head, change_index, final_scan, node_fault, Pages, TransferWords, Words,
+    HIDDEN,
 };
 use super::pool_scan::{
     advance, credits as credits_of, fld, import, position, received, resend, roots, Ctx, Moved,
@@ -1145,7 +1147,12 @@ async fn attempt<H: Door>(
     let all: Vec<Name> = stored.iter().cloned().collect();
     // the checkpoint with the lines and the kept pages it covers, or none of the three
     let mut from = None;
-    if let Some(c) = ckpt.filter(|c| !fresh && (c.account || y.is_none())) {
+    // one whose inputs the current list and policy would not take is discarded too, with its pages (ARCH-POS-0031)
+    let taken = match &ckpt {
+        Some(c) => held_to_policy(sdk, r, c)?,
+        None => false,
+    };
+    if let Some(c) = ckpt.filter(|c| !fresh && taken && (c.account || y.is_none())) {
         if let Some(st) = State::load(sdk, &r.seed, on, &stored).await? {
             let kept = kept_pages(sdk, &r.seed, scope, &all, c.next, c.spend).await?;
             if let Some(k) = kept.filter(|_| st.digest().is_ok_and(|d| d == c.lines_digest)) {
@@ -1485,8 +1492,11 @@ async fn attempt<H: Door>(
         hash: p.hash,
         cursor: p.cursor(),
     };
+    let mut reads = start.as_ref().map(|c| c.reads.clone()).unwrap_or_default();
+    reads.insert(p.by.clone());
     let next = Checkpoint {
         account: y.is_some(),
+        reads,
         last_delivery: p.deliveries.last().map(|(at, _)| *at).or(last),
         excluded,
         lines_digest: st.digest()?,
@@ -1602,8 +1612,16 @@ fn leaf(kept: &Kept, p: &Pages, at: u64) -> Option<W> {
     }
 }
 
+/// Whether every read behind the checkpoint `c` is one the chain's current list and policy would take
+/// ([ARCH-POS-0031](../../../../docs/decisions/ARCH-POS-0031.md#delivery-replay-policy)): the setting's doing and no
+/// line's, so a reread for it tells a node nothing of the notes.
+fn held_to_policy(sdk: &Sdk, r: &ZetherAnonScanRequest, c: &Checkpoint) -> Result<bool, SdkError> {
+    Ok(!c.reads.is_empty() && accepts(sdk, &r.chain, &c.reads)?)
+}
+
 /// The notes of `r` as its last scan kept them (ZAP-0078: nothing read, nothing sent). None are shown from a store whose
-/// lines are not its checkpoint's: the next scan reads again from position 0.
+/// lines are not its checkpoint's, or whose reads the current policy would not take: the next scan reads again from
+/// position 0.
 pub(crate) async fn notes(
     sdk: &Sdk,
     r: &ZetherAnonScanRequest,
@@ -1621,7 +1639,9 @@ async fn notes_on<H: Door>(
     let all: BTreeSet<Name> = names(sdk, &r.seed, &on.scope).await?.into_iter().collect();
     let st = State::load(sdk, &r.seed, on, &all).await?;
     let held = match (ckpt, st) {
-        (Some(c), Some(st)) if st.digest()? == c.lines_digest => Some((c, st)),
+        (Some(c), Some(st)) if st.digest()? == c.lines_digest && held_to_policy(sdk, r, &c)? => {
+            Some((c, st))
+        }
         _ => None,
     };
     let Some((c, st)) = held else {
