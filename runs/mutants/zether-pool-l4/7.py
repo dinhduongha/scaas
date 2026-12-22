@@ -65,7 +65,7 @@ TASKS["7"] = [
         "account-ua-unchecked",
         [(_N, "key.as_ref().is_some_and(|k| k.ua() != ua)", "false")],
         sdk_test(f"{_NT}::received_hidden_credits_from_the_slots", POOL),
-        "a page was read for another UA's account",
+        "assertion failed: matches!(scan(&s, &r, &[1]).await, Err(SdkError::Argument))",
     ),
     (
         "account-late-resumes",
