@@ -15,22 +15,22 @@ out="$here/runs/note-out-tax"
 mkdir -p "$out"
 red=0
 for step in "$@"; do
-  log="$out/$set_-$step.log"
-  if [ -f "$log" ] && [ "$(tail -1 "$log")" = "rc 0" ]; then
-    echo "$set_ $step: done before"
-    continue
-  fi
-  c=(cargo run --release --offline -j2 --manifest-path "$here/Cargo.toml" --features "$feat" --bin note_out_tax --)
-  case $step in
-    counts | fit) c+=("$step") ;;
-    test) c=(cargo test --release --offline -j2 --manifest-path "$here/Cargo.toml" --features "$feat" --test tax -- --test-threads=1) ;;
-    *) c+=(prove "$step") ;;
-  esac
-  rc=0
-  CARGO_INCREMENTAL=0 "$root/scripts/capped" "${c[@]}" >"$log" 2>&1 || rc=$?
-  echo "rc $rc" >>"$log"
-  echo "$set_ $step: rc $rc"
-  grep -E '^test |^n2.*(proof|panicked)' "$log" || true
-  [ "$rc" = 0 ] || red=1
+    log="$out/$set_-$step.log"
+    if [ -f "$log" ] && [ "$(tail -1 "$log")" = "rc 0" ]; then
+        echo "$set_ $step: done before"
+        continue
+    fi
+    c=(cargo run --release --offline -j2 --manifest-path "$here/Cargo.toml" --features "$feat" --bin note_out_tax --)
+    case $step in
+        counts | fit) c+=("$step") ;;
+        test) c=(cargo test --release --offline -j2 --manifest-path "$here/Cargo.toml" --features "$feat" --test tax -- --test-threads=1) ;;
+        *) c+=(prove "$step") ;;
+    esac
+    rc=0
+    CARGO_INCREMENTAL=0 "$root/scripts/capped" "${c[@]}" >"$log" 2>&1 || rc=$?
+    echo "rc $rc" >>"$log"
+    echo "$set_ $step: rc $rc"
+    grep -E '^test |^n2.*(proof|panicked)' "$log" || true
+    [ "$rc" = 0 ] || red=1
 done
 exit "$red"
