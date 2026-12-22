@@ -43,6 +43,8 @@ mod rand;
 mod params; // generated (plan D8): pqzl/params/to_rust.py; the parameter set's modules and `params::set`
 mod proof;
 mod rel;
+mod tax;
+pub use tax::{tax_refusal, TaxRefusal, TaxTerms};
 #[cfg(feature = "sv")]
 mod sv;
 #[cfg(any(feature = "test-hooks", feature = "c-oracle"))]
@@ -55,6 +57,8 @@ pub const OP_REGISTER: u8 = 3;
 pub const OP_DISCLOSE_SENDER: u8 = 4;
 pub const OP_DISCLOSE_RECEIVER: u8 = 5;
 pub const OP_TRANSFER_MULTI: u8 = 7;
+/// the taxed confidential payment `R_TX_TAX` (PTX-0020)
+pub const OP_TRANSFER_TAX: u8 = 16;
 /// MAX_PROOF (pq-zero-knowledge.md §8)
 pub const MAX_PROOF: usize = 98_304;
 /// The parameter set of this build (owner 2026-10-21: one per build, cargo feature `set-<set>`; pqz-core/params/sets/)
@@ -114,6 +118,12 @@ pub const PROOF_SYSTEM_ID: [u8; 32] = params::set::PQZL_ID;
 /// is R_TXS / R_TXS0 (the statement's length picks the relation; pqz-stmt ties the forms to the id). The core only
 /// hashes it
 pub const PROOF_SYSTEM_SPLIT_ID: [u8; 32] = params::set::PQZL_SPLIT_ID;
+/// the set's ids of `R_TX_TAX` (PTX-0021): the forms without and with the sender's own randomness group. The core only
+/// hashes them (pqz-stmt ties the forms to the ids)
+pub const PROOF_SYSTEM_TAX_ID: [u8; 32] = params::set::PQZL_TAX_ID;
+pub const PROOF_SYSTEM_TAX_SPLIT_ID: [u8; 32] = params::set::PQZL_TAX_SPLIT_ID;
+/// `R_TX_TAX`'s opTag
+pub const TAX_OP_TAG: [u8; 32] = params::set::TAX_OP_TAG.1;
 
 /// The C core's return codes (`pqz_rt.h`, D3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -122,6 +132,8 @@ pub enum Error {
     Internal,
     /// PQZ_ERR_INPUT (3): malformed input
     Input,
+    /// a taxed payment outside its rule (PTX-0012; C: PQZ_ERR_INPUT)
+    Tax(TaxRefusal),
     /// PQZ_ERR_REJECT (4): a rejection-sampling loop hit its cap
     Reject,
     /// an allocation failed (the C core's PQZ_ERR_ARENA, 2: arena exhausted)
@@ -647,7 +659,8 @@ pub mod fstrace {
 /// one gives the honest proof (since Fable PQL-1 (b), early audit 2026-12-02, also a witness block above its exact-l2
 /// bound, its upsilon left 0); the bound cheats of Fable PQL-1 (`tests/bound_cheat.rs`): 6 / 7 h_0's coefficient 0 /
 /// d/2 is 1, 9 / 10 ||z1||^2 just below / above its bound, 11 / 12 ||z3||^2 Bz3sqr's, 13 / 14 z4's coefficient 0 at
-/// Bz4 / Bz4 + 1 (without rejection sampling). The cancellation folds the z3 / z4 error with the V
+/// Bz4 / Bz4 + 1 (without rejection sampling); 15 is mode 5 with a digit above index 15 in R_TX_TAX's
+/// tax (`tests/tax.rs`). The cancellation folds the z3 / z4 error with the V
 /// the cheater can know before `tg`, i.e. V seeded from hz (`tbox::prove`); since B-1 V is drawn after `tg`, so the
 /// proofs of modes 1 and 2 no longer verify. Never set in a production build (no `test-hooks`: always 0).
 #[cfg(feature = "test-hooks")]
@@ -683,7 +696,16 @@ std::thread_local! {
 /// cheating step can be reached from one)
 #[cfg(feature = "test-hooks")]
 pub(crate) fn cheat() -> u32 {
-    CHEAT.with(|c| c.get())
+    match CHEAT.with(|c| c.get()) {
+        15 => 5, // mode 5 with R_TX_TAX's high tax digit
+        m => m,
+    }
+}
+
+/// mode 15: the bound rows' slacks and carries of a taxed witness computed for a tax of T + 2^64, a digit above index 15
+#[cfg(feature = "test-hooks")]
+pub(crate) fn cheat_high_digit() -> bool {
+    CHEAT.with(|c| c.get()) == 15
 }
 
 /// Test hook (feature `test-hooks`; core-l0 F-CPZ-2): the relation code whose specialised-verifier `setup` refuses, 0 = none.

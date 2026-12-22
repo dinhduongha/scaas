@@ -822,6 +822,7 @@ fn rels() -> alloc::vec::Vec<(&'static str, &'static crate::params::Tbox)> {
     crate::rel::RELS
         .iter()
         .filter(|r| r.op != crate::OP_TRANSFER_MULTI || r.legs > 1)
+        .filter(|r| r.op != crate::OP_TRANSFER_TAX) // the C core has them from Task A7 on
         .map(|r| (r.name, r.p))
         .collect()
 }

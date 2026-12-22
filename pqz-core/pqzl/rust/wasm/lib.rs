@@ -19,7 +19,7 @@ fn code(e: Error) -> i32 {
     match e {
         Error::Internal => 1,
         Error::Memory => 2,
-        Error::Input => 3,
+        Error::Input | Error::Tax(_) => 3,
         Error::Reject => 4,
     }
 }

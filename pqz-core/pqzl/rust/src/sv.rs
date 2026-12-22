@@ -1973,6 +1973,9 @@ impl Ctx {
     /// Relation `ri`'s keys, the shared `Ar` and its specialised-verifier tables, each built at its first use and kept.
     /// A refusal of `setup` (its shape checks) is `Err(Error::Internal)`.
     pub(crate) fn sv_ready(&mut self, ri: usize) -> Result<(), Error> {
+        if RELS[ri].op == crate::OP_TRANSFER_TAX {
+            return Ok(()); // no tables yet: verify_sv answers false (Task A6)
+        }
         self.rel_state(ri)?;
         let (Some(keys), Some(a)) = (&self.keys[ri], &self.a) else {
             return Err(Error::Internal);
@@ -2001,6 +2004,9 @@ impl Ctx {
             return Ok(false);
         }
         let r = &RELS[ri];
+        if r.op == crate::OP_TRANSFER_TAX {
+            return Ok(false); // the specialised verifier has no form of R_TX_TAX before Task A6
+        }
         self.sv_ready(ri)?;
         let (Some(ar), Some(s)) = (&self.sv, &self.svrel[ri]) else {
             return Err(Error::Internal);
@@ -2036,6 +2042,9 @@ mod tests {
         c.rel_state(0).unwrap();
         let ar = Ar::new(c.a.as_ref().unwrap()).unwrap();
         for (ri, r) in RELS.iter().enumerate() {
+            if r.op == crate::OP_TRANSFER_TAX {
+                continue; // Task A6
+            }
             c.rel_state(ri).unwrap();
             let s = setup(&ar, r, c.keys[ri].as_ref().unwrap()).unwrap();
             let (p, qm) = (r.p, r.p.quad_eval.quad_many);
