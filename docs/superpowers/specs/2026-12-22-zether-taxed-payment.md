@@ -10,7 +10,7 @@ tax account's holder ("the state") learns the tax, buyer and seller know the pay
 and a buyer who underpays has no valid proof. Built before the freeze.
 
 **Source.** [research/2026-12-22-zether-tax.md](../../research/2026-12-22-zether-tax.md) (the design, its estimates
-and the owner's answer Z1), a fixed input; the shared rules and their owner rulings R1 to R29 in the
+and the owner's answer Z1), a fixed input; the shared rules and their owner rulings R1 to R30 in the
 [PQZ spec](2026-12-22-pqz-taxed-payment.md). Neither is reopened; where this spec differs from the research note,
 [§11](#11-deviations-and-conflicts) says so and why.
 
@@ -48,11 +48,12 @@ EIP-2537 on the chain with the verifier contracts.
 | Z-R15, Z-R16 | Replaced by Z-R17. First: the request optional with a token setting that required it; then per-seller tax classes under bit 34 and no standing request | [ZTX-0003](#ZTX-0003) |
 | Z-R17 | **The contract never sees or checks a seller's request** (R29 of the PQZ spec and its PTX-0015, for Zether; it replaces Z-R6, Z-R7, Z-R15 and Z-R16). The payer names a live class of the token, bound by the proof; the entry checks that the class is live and the proof that the tax meets it. No request struct, signature, setting or per-seller class exists on chain. The invoice is off chain and carries the class; the seller's signature on it is an option that only the buyer's wallet checks. The seller compares `taxClass`, the amount and `payNo` before it delivers. Bit 34 holds the seller's tax account only | [ZTX-0003](#ZTX-0003), PTX-0015 |
 | Z-R14 | `ua-rs` keeps its opaque `msig` member call beside a new checked one (R26); accepted, not to be closed. A Zether payer and seller have one key each, so on this route it reaches only an `msig` that signs the relaying envelope | [CLI-SGN-0088](../../decisions/CLI-SGN-0088.md), §6.4 |
+| Z-R18 | **The invoice states the tax as a rate or as an amount, not as a class id** (R30 of the PQZ spec, taken whole for Zether). Where Z-R17 says the invoice "carries the class", it states `tax_rate_ppm` or `tax_amount`, and the wallet maps it to a live class; the reference is `meta` alone; the builder's names are `TAX_CLASS_REQUIRED`, `TAX_CLASS_NOT_LIVE` and `TAX_NO_MATCHING_CLASS` | [ZTX-0003](#ZTX-0003), PTX-0015 |
 
 Z-R6 to Z-R9 are the owner's rulings after the first review of this spec (2026-12-22); Z-R10 to Z-R17 those of the
 same day after the Codex review, whose findings were verified before they were fixed (ARCH-POS-0037). The rulings
-R1 to R29 of the PQZ spec bind here wherever they speak of the shared rules (R27, the key cache, and R29, no
-request on chain, among them); R8, R12, R18, R24 and R28 speak of PQZ mechanisms (sealed openings, parameter
+R1 to R30 of the PQZ spec bind here wherever they speak of the shared rules (R27, the key cache, R29, no
+request on chain, and R30, the invoice's tax fields, which Z-R18 records, among them); R8, R12, R18, R24 and R28 speak of PQZ mechanisms (sealed openings, parameter
 sets, the opening KEM key, the verifier fee of a landing) and have no Zether reading.
 
 ## 2. Scope
@@ -165,23 +166,27 @@ the proof; the contract never sees a seller's request** (Z-R17; PTX-0015).
   setting or refusal speaks of a seller's request: there is no `ZetherTaxRequest`, no request that a token
   requires, no standing request, and no set of classes per seller. Bit 34 holds the seller's tax account and
   nothing else (ZTX-0002).
-- **The invoice is off chain and carries the class: PTX-0015's invoice, unchanged.** It is the QR `pay-request`
+- **The invoice is off chain and states the tax, never a class id: PTX-0015's invoice, unchanged** (R30 there).
+  It is the QR `pay-request`
   on the amount-hidden path ([CLI-QR-0002](../../decisions/CLI-QR-0002.md),
   [QR §3.2](2026-11-28-qr-payloads.md#taxed-request)), which serves a Zether token as it serves a PQZ one: the
   chain, the `token`, the seller's UA `to` (here its Zether UA), `amount` (the net `N` in public base units,
-  `N × shieldScale`), `tax_class`, the reference as `meta` or `pay_id`, and `valid_until`. No field is added for
-  Zether.
+  `N × shieldScale`), the tax as `tax_rate_ppm` or as `tax_amount` (at most one; `tax_amount` in public base
+  units, `T × shieldScale`), the reference as `meta`, and `valid_until`. No field is added for Zether. The class id
+  stays on chain, in the payer's proven word: the wallet maps the rate or the amount to a live class of the token
+  from the classes' words in the build read ([ZTX-0005](#ZTX-0005)), by PTX-0015's rule.
 - **The seller's signature on an invoice is the `pay-request`'s own option, and only the buyer's wallet checks
   it** (PTX-0015): under the off-chain purpose `scaas.ua.purpose.pay-request.v1`, by `to`; a wrong one is
   `QrSignatureInvalid` and nothing is built; an unsigned invoice is shown as unsigned and the buyer may go on.
   The token, the node and a relayer never see it.
-- **The wallet and the builder** are PTX-0015's: the class comes from the invoice or, with none, from the
-  person's choice among the token's live classes (`confTaxClasses()`); a builder never picks one
-  (`TAX_CLASS_REQUIRED`, `TAX_CLASS_NOT_LIVE`, and `TAX_CLASS_NOT_REQUESTED` for a class other than the
-  invoice's).
+- **The wallet and the builder** are PTX-0015's: the class is the live class the invoice's rate or tax amount
+  maps to, one match used, several the person's choice, none refused; with no invoice, or with one that states no
+  tax, it is the person's choice as PTX-0015 states it, among the token's live classes (`confTaxClasses()`). A
+  builder never picks among classes: `TAX_CLASS_REQUIRED`, `TAX_CLASS_NOT_LIVE`, and `TAX_NO_MATCHING_CLASS`
+  when no live class matches the invoice or the class named is not one that does.
 - **What the seller checks.** The class of every payment is in its record (`taxedEntry.taxClass`, ZTX-0023) and
   in the event. The seller reads it with the amount and `payNo` and delivers only when all three are what its
-  invoice asked; a payment in another live class is one it does not deliver against, as one of a wrong amount
+  invoice meant (the invoice states a rate or an amount, and the seller knows the class it sells under); a payment in another live class is one it does not deliver against, as one of a wrong amount
   (accepted, R29). The token does not promise that the class is the one the seller wanted.
 - **Integrator note: a Zether seller that signs its invoices signs with the key that spends.** The signer of a
   `pay-request` must be `to`, and a Zether UA has one key. So this concerns the signing option only: a seller
@@ -196,11 +201,17 @@ payer proved class 2: the call's `taxClass` set to 1 is `ProofRejected`; the con
 without `taxClass` lands the changed call), `test_noRequestSurface` (the ABI of kinds 10 and 11, `typed_ops.json`
 and the node's row hold no request type, parameter, field or refusal; a mutant entry that takes one more
 parameter turns the selector pin red). `ua-rs` `ztax_seller_checks_class` (the seller's reader returns the class
-of the record with `N` and `payNo`; an invoice for class 1 paid in class 2 is reported as not matching; the
-control matches), `ztax_invoice_signature_wallet_only` (a `pay-request` of a kind 10 token with `tax_class`, signed by the
+of the record with `N` and `payNo`; an invoice made at class 1's rate and paid in class 2 is reported as not matching; the
+control matches), `ztax_invoice_signature_wallet_only` (a `pay-request` of a kind 10 token with `tax_rate_ppm`, signed by the
 seller's Zether key, verifies; one whose signature does not verify is `QrSignatureInvalid`: the wallet refuses
 before any read or proof, zero sends; an unsigned invoice builds; the calldata built from a
-signed and from an unsigned invoice of equal content is byte-identical), `ztax_warns_paid_payId` (the wallet's
+signed and from an unsigned invoice of equal content is byte-identical), **`ztax_invoice_class_match`**
+(PTX-0015's `tax_invoice_class_match` table through this builder on a kind 10 token with classes 1 = T1 8 %,
+2 = T1 10 % and 3 = T2 5 % to 9 %: `tax_rate_ppm = 80,000` builds in class 1 and the statement word `taxClass`
+is 1; `90,000` is `TAX_NO_MATCHING_CLASS` with the prover never called; a `tax_amount` that classes 1 and 3 both
+admit builds nothing until one is named, `TAX_CLASS_REQUIRED`; a `pay-request` that still carries `tax_class` or
+`pay_id` is `QrFieldUnknown`; mutants that take the first match, and that
+read a class id from the invoice, each turn one case red), `ztax_warns_paid_payId` (the wallet's
 warning before it pays a `payId` its own record holds as paid).
 
 <a id="ZTX-0004"></a>**ZTX-0004 — The envelope on Zether.** PTX-0011 with `family = 1` (`zether-pool`) in the key
@@ -244,10 +255,15 @@ derivation, both roles, the same plaintext, sealing, bytes (1,680 B) and `envHas
 *Tests:* `envelope.json` rows with family 1 (seal, open, the recomputed `payId`), read by `zether-prover`,
 `clientkeys` and `ua-rs`; `zether-prover` `tax_env_seed_apart` (`seedPay` differs from the first 32 bytes of the
 `OKM` of `s`, of each `t_j` and from the memo key for the same build; a mutant that reuses the label `ZTX/s/v2`
-turns it red), `tax_salt_covers_envelope` (under a fixed random source, with `payId`, the plaintext and every
-block word held fixed, four pairs of builds that differ in one envelope input each: whether the second envelope
-is present; the role; the authenticated `kemVersion`; `keccak256(kemPk)`: two salts in each pair, and the mutant
-that leaves that one input out of the context gives one salt for its pair and turns it red. A pair that differs
+turns it red), `tax_salt_covers_envelope` (**on the salt-context encoder itself**, the function that turns a build's fields
+into the context bytes, called with synthetic inputs under a fixed random source. A whole build cannot move one
+of these fields alone: a role comes with its recipient, and a key hash is fixed at an authenticated version. With
+`payId`, the plaintext and every block word held fixed, five pairs of inputs that differ in exactly one envelope
+field: whether the second envelope is present; the role byte, the recipient unchanged; the recipient, the role
+unchanged; `kemVersion`; `keccak256(kemPk)`: two contexts and two salts in each pair, and the mutant that leaves
+that one field out of the context gives one salt for its pair and turns it red. One whole build beside them shows
+that the builder hands the encoder its own fields: the context it salted with equals the encoder's output for
+that build's envelopes, and a builder mutant that passes role 0 for both envelopes turns it red. A pair that differs
 in `payNo` is no test of this: `payId` moves with it and is a block word of the context already);
 `ua-rs` `ztax_envelope_kem_record_checked` (a reader that returns another KEM key at the payee's published version
 with the true record's signature, and one that returns a key with a record signed by another Zether key:
@@ -284,10 +300,17 @@ routes ([part 2](2026-12-22-zether-pool-taxed-payment.md) cites it) and every ac
   draw; a KEM record's signature (ZTX-0004). **What no local check gives, and so rests on the read:** that the
   account is this seller's tax account, that the key is the token's auditor key, and that a version is the
   latest.
-- **No mutable selection from a cache.** A KEM version's record and a registered key are write-once and may be
-  cached. The assignment, the auditor key and epoch, the latest version and the terms are read anew for every
-  build at its read block. This is PTX-0043's cache rule (R27) for Zether's keys: a Zether public key, whose UA
-  is its hash and is rehashed at every use, and a payment KEM record with the result of its check.
+- **No mutable selection from a cache, and a cached key only after the fresh evidence.** The assignment, the
+  auditor key and epoch, the latest version and the terms are read anew for every build at its read block.
+  PTX-0043's cache rule (R27) for Zether's keys: a wallet may keep a Zether public key, whose UA is its hash and
+  is rehashed at every use, and the bytes of a payment KEM record with the result of its signature check. **The
+  cache saves that check and never a read.** The registry's only view that returns a record's `kemPkHash` is
+  `paymentKemAt(ua, 1, version)`, which returns the key and the stored signature with it. So every build read
+  calls it, for each envelope's recipient at the version `paymentKemLatest` names, whatever the wallet has cached:
+  the requests of a build, and their order, are the same with a warm cache and with a cold one. A cached entry is
+  used only when the returned `kemPkHash`, key bytes and signature equal the entry's. Any difference is a miss (a
+  reorganisation can replace a record at an unchanged version number): the returned record is checked in full,
+  one that fails is `PAY_ENVELOPE_KEY_UNVERIFIED`, and the entry is replaced only after the check passed.
 - **The wallet shows what it resolved** before it proves: the tax account, whether the auditor reads, each
   envelope's recipient and version. A tax account other than the one its own record holds for its last payment
   to that seller is shown as changed and waits for the user (§6.5).
@@ -306,14 +329,24 @@ with that account's genuine key and genuine KEM record; the auditor key; a genui
 later one is published; a receiver's key. Served by: one discovered node (`TAX_READ_UNVERIFIED`; counters show
 zero draws of `s`, zero ciphertexts, zero seals, the prover never called, zero sends); two discovered nodes
 (refused the same way); three discovered nodes of which one returns the substitute (built to what two agree on);
-one named node that is honest (built). Mutants: a single discovered node let through builds to the substitute and
-turns each first case red; the assignment read by plain failover while the keys keep the rule turns the first
+one named node that is honest (built). Mutants: a single discovered node let through builds to the substitute in the
+tax-account, auditor-key and KEM-version rows and turns each first case red; in the receiver's-key row it cannot
+build, because the substituted key does not hash to the leg's UA: there the mutant answers
+`RECIPIENT_KEY_MISMATCH` where the case asserts `TAX_READ_UNVERIFIED` by name, which turns it red, with zero
+ciphertexts either way; the assignment read by plain failover while the keys keep the rule turns the first
 row red. `ztax_leg_key_checked_each_leg` (each of the three legs, with no envelope: a valid key of another
 registered account in the leg's place is `RECIPIENT_KEY_MISMATCH` with zero ciphertexts; the control builds; a
 mutant that checks only an envelope's recipient turns the three red). `ztax_no_cached_selection` (between two
 payments to one seller its entry is changed, its latest KEM version replaced and the auditor key replaced, one
 case each: the second build uses the new value and shows the change; a mutant that reuses the first build's
-assignment encrypts to the former account and turns it red). SDK `ztax_changed_account_needs_approval` (the
+assignment encrypts to the former account and turns it red). **`ztax_kem_cache_fresh_hash`** (a recording
+reader and a payment to a seller whose KEM record the wallet has cached: the build read calls `paymentKemAt`,
+its requests and their order equal those of a wallet with an empty cache, and the unchanged record's signature
+is not verified a second time; then the reader serves, at the same version number, another record signed by that
+seller, as after a reorganisation: the build seals to the returned key after its full check and never to the
+cached one; the same with a returned record whose signature fails: `PAY_ENVELOPE_KEY_UNVERIFIED`, nothing
+sealed; a mutant that skips the read on a cache hit shortens the trace and seals to the replaced key, turning
+the three cases red). SDK `ztax_changed_account_needs_approval` (the
 changed account declined: zero proofs and zero sends).
 
 ## 4. `Z_TX_TAX` (SPECIFIED; Σ-Bullets on BLS12-381)
@@ -684,7 +717,13 @@ declare `mtxConfidentialPayWithTax` in their ABI ([ARCH-POS-0029](../../decision
   statement carries `ZTX_V1_RELAYED` with that envelope's binding.
 - **Relayed, generic:** the inner call of `mtxExecute` (a UA envelope) and of `executeMetaTransaction` (an
   address envelope), with data byte-identical to the direct calldata (CTR-ZTH-0034). The two paths have two
-  bindings (the UA tag with `from` as `bytes32`; the address tag), so a proof made for one fails in the other. A
+  bindings (the UA tag with `from` as `bytes32`; the address tag), so a proof made for one fails in the other.
+  **The named overload and `mtxExecute` have one binding:** both are UA envelopes under the built
+  `_uaEnvelopeBinding` (CTR-ZTH-0051), which holds the envelope's fields (`from`, `batch`, `nonce`, `validUntil`,
+  `mode`, the restricted `relayer` and `feeRecipient`, `fee`) and nothing of the path, so with every field equal
+  the two statements are the same bytes and a proof made for one verifies under the other. What fixes the path is
+  the envelope's signature: the two typed structs differ (`UAZetherPayWithTax` and the generic envelope's), so a
+  signature for one opens the other never. A
   Zether token has no `uaExecute` and no `uaBatch`. The entry is on `mtxSelectors()` and `_uaAllowed`, fee class
   `ABSOLUTE` (an outer fee `NONE` or `FIXED`, never `PERCENT`, CTR-ZTH-0007), and refused in `mtxBatch`
   (`MtxNotBatchable`).
@@ -700,7 +739,13 @@ declare `mtxConfidentialPayWithTax` in their ABI ([ARCH-POS-0029](../../decision
 `test_relayed_named_bindingInStatement` (a proof lifted from a pending envelope and called direct:
 `ProofRejected`; put into another envelope: `ProofRejected`), `test_generic_bothPaths_crossBindingRefused` (one
 payment proven for `mtxExecute` lands there and is `ProofRejected` inside `executeMetaTransaction`, and the
-reverse; proven for the named overload it fails in both generic paths; each beside its control),
+reverse; proven for the named overload it is `ProofRejected` inside `executeMetaTransaction` and as a direct
+call; each beside its control), **`test_uaPaths_oneBinding_twoSignatures`** (the named overload and `mtxExecute`
+with every envelope field equal: the two statements are byte-identical, and one proof lands through each path in
+its own run, each under that path's envelope signature; the named overload's signature presented to
+`mtxExecute`, and the reverse, is refused by the envelope's signature check with the verifier never called and
+the state hash unchanged; with `nonce` alone differing between the envelope proven for and the one submitted:
+`ProofRejected`; a mutant binding that leaves `nonce` out lands that case and turns it red),
 `test_relayed_outerFeeRecipient` (an unrestricted envelope: another submitter's `feeRecipient` is paid the outer
 fee and the three credits are unchanged; under `MODE_RESTRICT_FEE_RECIPIENT` a changed one is refused; the
 hidden fee's payee changed in either: `ProofRejected`), `test_batch_refused`,
@@ -835,7 +880,16 @@ from state it already has.**
   point elsewhere: the key `Y_1` in the stored `R`. The auditor key `Y_a`, which can be replaced
   (CTR-ZTH-0095): `auditorKeyOf(entryRef)`, the key of the entry's recorded epoch. `fromUA` and `sendCounter`:
   the tax record. `envHash`: recomputed from the stored envelopes. The public fee is `confidentialFee`, a
-  creation word without a setter, and the beneficiary is in the calldata and the event.
+  creation word without a setter, and the beneficiary is in the calldata and the event. **Two inputs are in no
+  record and come from the chain's history:** the sender's account `C_acc ‖ D_acc` is the one the entry read
+  before its debit, and every later debit or rollover of that sender replaces it, so a rebuild takes it from the
+  state just before that transaction (an archive read at its position, or a replay of its block up to it), never
+  from the account now; and **the proof is the transaction's calldata**, as on every Zether entry: the token
+  stores no proof. The header's other words (`accSeq`, the salt, `validUntilBlock`, `memoHash`) are the call's
+  arguments or computed from them, and `bindingTag` with `envelopeBinding` is recomputed from the transaction's
+  own envelope (0 for a direct call). So a past statement is verified again only by who has the transaction and
+  that earlier account; no reader of the table below needs either, and every ciphertext and envelope stays in
+  state.
 - **The envelopes** (only when present): one SSTORE2 data contract `[env_0 ‖ be8(kemVersion_0)] ‖ [env_1 ‖
   be8(kemVersion_1)]`, each part 1,688 B. Which parts it holds is read from the record's two flags, never from
   its length (one envelope of either role is 1,688 B). View: `payEnvelope(entryRef, role)` returns the envelope
@@ -881,10 +935,12 @@ landed at 8 %, read after the class changed to 10 %: it returns `T = 80`, the cl
 equal to its answer before the change, and its result has no field for `N` or a rate; a mutant reader that fills
 an `N` from the class view gives 800 after the change against 1,000 before and turns it red),
 `test_supply_unchanged`; **`test_pastStatement_rebuilt_afterEverySetter`** (after a class change, a `minAmt`
-change, a floor change, a changed mapping and an auditor key replacement, one case each: the statement rebuilt
-from the calldata, the records and `auditorKeyOf(entryRef)` equals the bytes the entry verified, and the stored
-proof verifies against it; a rebuild that reads the terms, the tax account or the auditor key in force now gives
-other bytes in its case and turns it red);
+change, a floor change, a changed mapping and an auditor key replacement, one case each, **and a sixth after a
+second payment by the same sender**: the statement rebuilt from the calldata, the records,
+`auditorKeyOf(entryRef)` and the sender's account as it was read just before the payment equals the bytes the
+entry verified, and the proof bytes of that transaction's calldata verify against it; a rebuild that reads the
+terms, the tax account, the auditor key or, in the sixth case, the sender's account in force now gives other
+bytes in its case and turns it red);
 `ZetherTaxInvariants.t.sol`: `balanceOf(SHIELD_POOL) == totalShielded·shieldScale` and the sum of all balances
 `= totalShielded` after any sequence of taxed payments, transfers, shields and unshields; the layout pins of
 `test/v2/layout/` name the two appended mappings.
@@ -936,7 +992,17 @@ statement view, `taxedEntry`, `payEnvelope`,
   the factory calls once per release and chain: positions 0 to 3, and 4 when it is non-zero, pass the built
   `ZetherLib.validateEnv` unchanged (it is handed that slice of four or five; `ZetherLib` is not edited);
   position 5 has code and answers `proofSystemIdTax()` with ZTX-0010's id; position 6 is present exactly when
-  position 4 is non-zero, has code and answers the same id; else `BadInit`. Kinds 2 and 3 and every built release
+  position 4 is non-zero, has code and answers the same id; **and each is in its role, shown by a call that only
+  the right verifier answers**, as the built pair is told apart by `ringSize()`: `ZetherTaxVerifier` declares the
+  one-word view `taxRoleBalance()`, `ZetherPoolTaxVerifier` the one-word view `taxRolePool()`, and neither
+  declares the other's. Validation requires that position 5 answers `taxRoleBalance()` and does not answer
+  `taxRolePool()`, and that position 6 answers `taxRolePool()` and does not answer `taxRoleBalance()`, each
+  probe made as the built `_answers` makes it; else `BadInit`. No address passes both, so the two positions hold
+  two contracts. The shared id names the
+  proof system and not the relation: without the role check a release with the two swapped, or with one verifier
+  in both positions, would validate, and every taxed payment of a route would be refused for the life of that
+  release (nothing is accepted wrongly; the entry is dead). **A length above the cap never reaches this
+  validation:** the factory's publication refuses it first with `EnvInvalid()` (`OpenFactory._publish`). Kinds 2 and 3 and every built release
   keep four or five. **What moves with the cap**, each copy CTR-TOK-0029's Change of the pool round lists:
   `ChainEnvCode.MAX_DEPS` 5 → 7 (the factory's bytecode and its baseline row, old → new in the commit),
   `clientkeys`' `factory.js`, the node's `ENV_MAX_DEPS`, `zether-read-balance`'s bound, `IOpenFactory.sol`'s
@@ -946,9 +1012,16 @@ statement view, `taxedEntry`, `payEnvelope`,
 *Tests:* the size gate on every new unit; `LinkClosure` pins; `ZetherTaxLib.t.sol` `test_delegatecallContext`
 (the library reads the token's storage and ticket, never its own); `Factory.t.sol`
 `test_env_taxedRelease_lengths` (publication and creation of a taxed release with six dependencies and no pool,
-and with seven and the pool, land; five, eight, six with a non-zero position 4, seven with a zero position 4, a
-position 5 without code and one that answers another id are each `BadInit`; a kind 2 release with six is
-refused; a built release with four and with five is created as today); the node's `env_max_deps_equals_factory`
+and with seven and the pool, land; five, six with a non-zero position 4, seven with a zero position 4, a
+position 5 without code and one that answers another id are each `BadInit`; **eight is refused at publication
+with `EnvInvalid()`, the cap's own assertion, and the validation is not reached** (a mutant factory that keeps
+the cap at 5 refuses the six too and turns the first case red); a kind 2 release with six is
+refused; a built release with four and with five is created as today); **`test_env_taxVerifierRoles`** (seven dependencies with positions 5 and 6
+swapped; with the balance route's verifier in both; with the pool's in both; six with the pool's taxed verifier
+at position 5: each `BadInit`; the control with each in its place is created and a taxed payment of each route
+verifies; a fifth case, a test verifier that answers both role calls, in either position: `BadInit`; mutants: a
+validation that compares the id alone accepts all five; one that asks only for the right answer and not for the
+absence of the other's accepts the fifth; each turns its cases red); the node's `env_max_deps_equals_factory`
 (the two constants, both directions); the six- and seven-dependency rows of `create3_kat.json` read by
 `clientkeys`, the node and `zether-read-balance`.
 
@@ -994,12 +1067,12 @@ is touched.
 
 - **`ua-rs` (SPECIFIED):** under its feature `zether` it wraps the prover's taxed build (`wallet/entries`), reads
   the classes, `minAmt`, the accounts, the floors, the auditor key and the keys through a list of nodes under
-  [ZTX-0005](#ZTX-0005)'s rule, before any draw, and checks each leg's key against its UA; takes the class from its caller (the invoice's) and picks none itself (`TAX_CLASS_REQUIRED`, `TAX_CLASS_NOT_LIVE`, `TAX_CLASS_NOT_REQUESTED`, PTX-0015); checks an invoice's signature when it carries one, before any read or proof, and sends nothing of it to the chain (ZTX-0003); keeps public keys by PTX-0043's cache rule (R27: a Zether key and a
+  [ZTX-0005](#ZTX-0005)'s rule, before any draw, and checks each leg's key against its UA; maps the invoice's rate or tax amount to a live class, or takes the class its caller names, and never picks among several (`TAX_CLASS_REQUIRED`, `TAX_CLASS_NOT_LIVE`, `TAX_NO_MATCHING_CLASS`, PTX-0015); checks an invoice's signature when it carries one, before any read or proof, and sends nothing of it to the chain (ZTX-0003); keeps public keys by PTX-0043's cache rule (R27: a Zether key and a
   KEM version's record, immutable bytes with the result of their check; never the assignment, the auditor key
-  or `paymentKemLatest`); authenticates a payment KEM record before it seals to it (ZTX-0004); warns before it pays
+  or `paymentKemLatest`, and a cached record only after the build read's `paymentKemAt` returned the same hash and bytes, ZTX-0005); authenticates a payment KEM record before it seals to it (ZTX-0004); warns before it pays
   a `payId` its own record holds as paid; signs the relaying envelope; reads a receiver's taxed
   credits by ZTX-0023's path and decrypts only legs read from chain state at named locations. It offers no decrypt of a leg or an envelope that returns anything to the source it came from. An `msig` that signs a relaying envelope signs through the checked member call (PTX-0044, [CLI-SGN-0088](../../decisions/CLI-SGN-0088.md)); the opaque member call stays as it is (Z-R14).
-- **`clientkeys` (SPECIFIED):** the JS reference for the rule evaluation, the two typed digests, the envelope
+- **`clientkeys` (SPECIFIED):** the JS reference for the rule evaluation, the typed digest `UAZetherPayWithTax`, the envelope
   with family 1 and the statement bytes; it holds no Zether prover (the wasm build of `zether-prover` is the
   prover in a browser).
 - **`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb` (PLANNED):** bindings over
@@ -1007,9 +1080,9 @@ is touched.
 
 ### 6.5 L4 SDK (SPECIFIED)
 
-The PQZ spec's §6.5 flow with Zether's names: one call that reads the terms, takes the class the caller names (the invoice's), builds and submits or relays; on `TaxAccountMismatch`, `TaxTermsMismatch` or
+The PQZ spec's §6.5 flow with Zether's names: one call that reads the terms, maps the invoice's rate or tax amount to a live class (PTX-0015) or takes the class the caller names, builds and submits or relays; on `TaxAccountMismatch`, `TaxTermsMismatch` or
 `FeeFloorMismatch` it re-reads and asks the wallet to **prove again**, never silently; on `ConfTaxClassRetired`
-it asks the caller for the class again. A second call makes a seller's invoice, the `pay-request` of PTX-0015 with `tax_class`, the price and the reference, signed or not (ZTX-0003). Before it pays a `payId` its own record holds as paid it warns and waits
+it maps again, and on `TAX_NO_MATCHING_CLASS` it asks for a new invoice. A second call makes a seller's invoice, the `pay-request` of PTX-0015 with the price, the tax as a rate or as an amount, and the reference, signed or not (ZTX-0003). Before it pays a `payId` its own record holds as paid it warns and waits
 for the caller. It shows
 `N`, `T`, `F`, the class, its mode and bounds and what ZTX-0005 resolved (the tax account, whether the auditor
 reads, each envelope's recipient and version) before the proof, and waits for the user when the tax account is
@@ -1053,7 +1126,7 @@ taxed build above the built table's cap is produced; the transfer builds keep th
 ### 6.6 L5 to L7 (PLANNED) and the node (SPECIFIED)
 
 `scaas-app` and the TUI show a taxed Zether payment, its class and terms and the seller's order match, and carry
-the seller's invoice, the QR `pay-request` with `tax_class` (CLI-QR-0002), in the QR and the PqChat carrier; PLANNED with their own rounds, because their
+the seller's invoice, the QR `pay-request` with its tax rate or amount (CLI-QR-0002), in the QR and the PqChat carrier; PLANNED with their own rounds, because their
 screens depend on the SDK call and on no rule of this spec.
 
 <a id="ZTX-0031"></a>**ZTX-0031 — The node relays on public words only** (PTX-0040 for Zether).
@@ -1134,13 +1207,14 @@ All generated, then checked; every language reads the same rows.
 |---|---|---|
 | Public | `fromUA`, `payee`, `taxAccount`, time; the token's classes and `minAmt`, and the class of each payment (in T1 its rate; accepted, R11); whether a hidden fee leg exists, `feePayee` and its floor; the public fee; whether `payId` and each envelope are present; on an `OPTIONAL` token whether the auditor was left out; `N ≥ minAmt` | `N`, `T`, `F`, the rate paid in T2, the document behind `payId` |
 | Payee | `N`; the buyer's UA; `payNo` with its envelope | `T` beyond what the class implies (in T1, `T` from `N`), `F`, the buyer's balance |
-| Tax account's holder | `T`, the buyer and the seller; `N` within `10^6/ρ` units in T1 (exactly at `ρ = 10^6`, where `T = N`), within the bounds in T2, only `N ≥ minAmt` and what `T ≤ ` the ceiling leaves in T3; `payNo` only with the second envelope or from a party | `N` exactly, `F` |
+| Tax account's holder | `T`, the buyer and the seller; `N` within `10^6/ρ` units in T1 (exactly at `ρ = 10^6`, where `T = N`), within the bounds in T2, in T3 only `minAmt ≤ N ≤` the token's ceiling less `T` (its own `T` lowers the ceiling on `N`); `payNo` only with the second envelope or from a party | `N` exactly, except in T1 at `ρ = 10^6`; `F` |
 | Fee payee | `F` after inclusion; in (d) `minAmt ≤ N < 10^6·(F + 1)/p_min` | `N` in (c), `T`, `payNo` |
 | Auditor, when its copies are present | `N`, `T`, `F` | `payNo`; anything of a payment that left it out |
 | Node, explorer | the public row | every amount |
 | RPC node a wallet reads through | which UAs this client asks about (a seller, its tax account, their KEM records) and when; a node that is trusted alone can also do what ZTX-0005's residual says | every amount; nothing else the public row does not hold |
 
-Per mode: T1 gives the state `N` almost exactly, T2 a range, T3 nothing; fee (a) and (b) show the public fee, (c)
+Per mode: T1 gives the state `N` almost exactly, and exactly at a rate of 100 %; T2 a range; T3 nothing but
+`minAmt ≤ N ≤` the ceiling less `T`; fee (a) and (b) show the public fee, (c)
 gives the relayer `F` alone, (d) also a range for `N`. A token that names the state as auditor under `FULL` gives
 it every amount, and T2's and T3's "the state does not learn `N`" does not hold there; under `OPTIONAL` it holds
 for the payments that leave the auditor out, a choice that is public (Z-R2). The buyer is public on this route:
@@ -1369,3 +1443,17 @@ is open.
   promises.
 - The read of the assignment and the auditor key (ZTX-0005) is the shared build read of PTX-0043 and raises no
   question of its own here.
+
+**Decided as applied in the closing check** (controller's call 2026-12-22, run Z6 of the Codex review, each
+finding verified first; owner: no, the owner may override):
+
+- **O6. Each taxed verifier answers a role call** (ZTX-0025): `taxRoleBalance()` on the balance route's and
+  `taxRolePool()` on the pool's, each position checked at release validation for its own call and against the
+  other's, as the built pair is told apart by `ringSize()`. *Proposal, applied.* Not taken: a proof-system id per route, which would move
+  ZTX-0010's id and its vectors.
+- **O7. A past statement is rebuilt from the transaction and the sender's account before it, not from state
+  alone** (ZTX-0023): the token stores neither the proof nor the account's earlier ciphertext, as on every Zether
+  entry. *Applied* as a stated limit. Not taken: a copy of the account before the debit and of the proof in
+  every payment's record.
+- **O8. The invoice states a rate or an amount** (ZTX-0003): R30 of the PQZ spec, taken whole; Zether adds no
+  field and no builder name.
