@@ -777,7 +777,11 @@ A field its form does not use is empty, 0 or `O`, else `BadPayload`.
 `test_auditorFull_optOut_refused`, `test_taxAccount_auditorKeyReplacedLater_paymentRefused`,
 `test_equalParties_refused`, `test_unusedField_refused`, `test_eachBoundWordBound`,
 `test_legProofDropped_ledger`, `test_overspend_refused`, `test_taxToAccount`, `tax_related_keys_limit` (the
-payment lands); added by this plan: `test_feePayee_isBeneficiary_lands`, `test_zeroTax_lands`.
+payment lands); added by this plan: `test_feePayee_isBeneficiary_lands`, `test_zeroTax_lands`,
+`test_zeroPayeeKey_refused` and `test_zeroTaxKey_refused` (`net.yTo`, then `tax.yTo`, the point `O`: the statement
+decoder reads no point, so the token is the only guard; each is refused before the proof with the state hash
+unchanged, `AccountNotRegistered` for the payee and, for the tax leg, step 2's refusal and then
+`AccountNotRegistered` with the account's slot written by the test; each beside the landing control).
 
 - [ ] **Red / Green:** R-forge, R-size.
 - [ ] **Mutants** (`ZTAX_TASK=Z14`): the tax account's seat removed; the fee payee's seat removed; a seat added for
@@ -1299,7 +1303,10 @@ and the opening proof are made for this entry's digest; a changed `taxClass`, en
 `test_auditorKeyAsParty_withoutCopies`, `test_dWZero_refused`, `test_unusedField_refused`, `test_creditSeats`,
 `test_auditorOptional_bothChoicesLand`, `test_paused_refused`, `test_taxToAccount`,
 `test_splitMemo_alteredByRelayer`; added by this plan: `test_relayer_isFeePayee_lands`, `test_zeroTax_lands`,
-`test_taxEntry_withoutPool_refused`, `test_poolTaxSelector_absentOnKinds2_3`.
+`test_taxEntry_withoutPool_refused`, `test_poolTaxSelector_absentOnKinds2_3`, `test_zeroPayee_refused` and
+`test_zeroTaxAccount_refused` (a zero `payee`, a zero `taxAccount`: `AccountNotRegistered`, the nullifier unspent,
+each beside the landing control; the second with the account's slot written by the test, after step 2's own
+refusal is asserted).
 
 - [ ] **Red / Green:** R-forge, R-size.
 - [ ] **Mutants** (`ZTAX_TASK=P7`): the id selected without the hidden bit; the link handed the plain digest; a
@@ -1685,7 +1692,9 @@ layout pins (Z12, P6); the size gate and `LinkClosure` pins (Z7, Z8, Z13, P5, P6
 rows of `create3_kat.json` (Z11); the contract tests of PTX-0011 (Z15, P8); the one negative per check (Z14, P7);
 the SDK landing tests (Z21, P13); the e2e on anvil with real proofs (Z23, P17); wasm32 over the same rows (Z6, P4);
 `zether-cross` with the existing rows byte-identical (Z16). Added by this plan (Review Focus):
-`test_feePayee_isBeneficiary_lands`, `test_zeroTax_lands` (Z14); `test_relayer_isFeePayee_lands`,
+`test_feePayee_isBeneficiary_lands`, `test_zeroTax_lands`, `test_zeroPayeeKey_refused`,
+`test_zeroTaxKey_refused` (Z14); `test_zeroPayee_refused`, `test_zeroTaxAccount_refused`,
+`test_relayer_isFeePayee_lands`,
 `test_zeroTax_lands`, `test_taxEntry_withoutPool_refused`, `test_poolTaxSelector_absentOnKinds2_3` (P7);
 `ztax_balance_in_pending_names_rollover`, `ztax_second_in_flight_refused_then_rebuilt` (Z21);
 `zpool_tax_kind2_token_refused` (P15).
