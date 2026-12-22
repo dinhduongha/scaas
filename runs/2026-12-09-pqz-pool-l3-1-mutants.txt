@@ -1,0 +1,8 @@
+# 1 mutants at commit 459653c5f (name | outcome | test)
+nk-from-poolseed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_seeds -- --exact v::branch_of_every_row
+rhow-from-fvkseed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_seeds -- --exact v::branch_of_every_row
+w-keeps-q | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_seeds -- --exact v::w_rejects_words_at_q
+poolseed-omits-ua | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_seeds -- --exact v::two_uas_share_nothing
+dk-from-ivkseed-root | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_seeds -- --exact v::one_k_two_versions_two_addresses
+chain-args-swapped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_seeds -- --exact v::chain_matches_notes
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
