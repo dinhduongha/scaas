@@ -222,7 +222,9 @@ for this entry alone:
   `auditorUAOf` alone returns epoch 0's auditor for an entry that opted out.
 - **What landing needs: nothing beside the request and its verdict.** The token checks no seller's request
   ([PTX-0015](2026-12-22-pqz-taxed-payment.md#PTX-0015)), so whoever holds the request, for the signed form
-  its `signedForm`, and a verdict can land the payment, as VS-0032 and VS-0062 say of every debit.
+  its `signedForm`, and a verdict can land the payment, as VS-0032 and VS-0062 say of every debit, within the
+  relayer restriction of the signed form's envelope: one signed with `MODE_RESTRICT_RELAYER` is landed by the
+  relayer it names and by no one else (`MetaTxUnauthorizedRelayer`), on this entry as on every built debit.
 
 <a id="VS-0004"></a>**VS-0004 — The two expiries.** `now < expiresAt ≤ now + request_max_secs` (default 600) and `expiresAt` a
 multiple of 60, else `REQUEST_EXPIRED`; `now < verdictValidUntil ≤ now + valid_max_secs` (configuration, 60 to 3,600 s), else
@@ -656,7 +658,8 @@ the verdict's fields (the statement and proof by their hashes) and signature, or
 chain. **Whoever holds a request with
 `pqzAuth` and the form's authentication can land the op** once it has a verdict (a direct form: the request itself; a
 signed form: the request's `signedForm` envelope and signature too, VS-0032, which a request may omit: without them a
-holder of the request and a verdict cannot submit it) (a member or anyone else by sending it to the other members and assembling k
+holder of the request and a verdict cannot submit it; with an envelope that names a relayer,
+`MODE_RESTRICT_RELAYER`, only that relayer can) (a member or anyone else by sending it to the other members and assembling k
 parts; C16): the effect is the op the holder signed (T27), so this is information. **ARCH-POS-0013 holds:** the verifier holds
 no PQZ or Zether key and decrypts nothing.
 
@@ -715,12 +718,15 @@ store or transport withholds or delays, never forges a verdict (CTR-PQZ-0081).
   key list is op 1's, each turns its case red. **`tax_request_largest`:** the largest encoded request at the
   served set (form `(1,1,1)` with the reference, a proof of `MAX_PROOF`, an `msig` buyer at the depth bound) is
   admitted in JSON and in ABI under the unchanged `body_limit`, and the same body padded to one byte over it is
-  `BODY_TOO_LARGE`; the test asserts the encoded `op.args` is above 64,432 B, so an estimate from packed sizes
-  fails it. **`tax_disclose_auditor_by_record`** (the tax spec's §6.2): an audited and an opt-out taxed entry
+  `BODY_TOO_LARGE`; the test measures the encoded `op.args` and asserts it is above 64,432 B, the figure of this entry's
+  Change in calldata lanes: it pins that figure against the real encoding and kills no mutant (the service holds
+  no size estimator; its limit is on the body's actual length). **`tax_disclose_auditor_by_record`** (the tax spec's §6.2): an audited and an opt-out taxed entry
   with the same `auditorUAOf` answer, role 3, the opening token's kind 0 included: a verdict for the first,
   `SUBJECT_MISMATCH` for the second. **`tax_row_lands`** (anvil, an `OFFCHAIN` token with two live classes, one mailbox row
-  with `signedForm` and its one verdict): a third party that holds only the row and the verdict lands the
-  payment in the class the buyer signed; the same row without `signedForm` cannot be submitted.
+  with `signedForm`, its envelope signed unbound, and its one verdict): a third party that holds only the row and the verdict lands the
+  payment in the class the buyer signed; the same row without `signedForm` cannot be submitted; a row whose
+  envelope was signed with `MODE_RESTRICT_RELAYER` for relayer A: a third party B is `MetaTxUnauthorizedRelayer`
+  with nothing moved, and A lands it with the same verdict; a mutant token that ignores the mode bit lets B land.
   **`tax_request_auth_both_transports`:** a buyer that is an `msig`
   with a member `msig` (depth 5), through `POST /v1/pqz-verify` in JSON and in ABI and through a mailbox request
   row (depth 6; with and without `signedForm`): admitted, one record, the verdict answered or published; one level
