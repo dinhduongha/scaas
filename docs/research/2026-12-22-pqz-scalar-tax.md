@@ -522,10 +522,11 @@ self-submitted withdraw also shows the submitting address, which is the larger l
 fee: wallets send none for 0. The relation does not forbid a present leg that encrypts 0 (forcing `F ≥ 1` would cost
 a 79-bit decomposition [estimate]); with `p_min > 0` and `N ≥ minAmt > 0` row 11 already gives `F ≥ 1`.
 
-**The public view of the four cases.**
+**The public view of the cases.**
 
 | Case | Public sees | The relayer learns after inclusion | Classes it makes in route (2) |
 |---|---|---|---|
+| Fee hidden, fixed public floor (§5.6, recommended) | `F_min`, and that a hidden fee of at least that is paid | `F`; nothing about `N` | none inside a token: `F_min` is the token's |
 | Exact rate public (§5.6) | `p` | `F`, so `N` within `10^6/p` units | one per value of `p` |
 | Rate hidden, public floor | `p_min`, and that `F ≥ ⌈p_min·minAmt / 10^6⌉` | `F`; `minAmt ≤ N ≤ 10^6·F / p_min` | none inside a token: `p_min` and `minAmt` are the token's |
 | Fee hidden, no floor (`p_min = 0`, leg present) | that a hidden fee is paid | `F`; nothing about `N` beyond `minAmt` | the class of payments with a fee leg; the public floor is 0, so only a relayer without a fee policy relays it |
@@ -559,7 +560,7 @@ and row 12, or row 11 with the opt-in, over the base-16 digits of each amount.
 | Transactions | one debit | a deposit earlier (two transactions), then the withdraw in two steps |
 | Proof size at `n2304-kmax4096` | between `R_TX` 46,670 B and op 7 `M = 4` 63,907 B (line 474, 479) [the taxed form not measured] | about 210–217 KB per step [the taxed form not measured] |
 | Gas class | an op 7 debit (4,464,033 contract gas at `M = 4`, line 2627, plus the precompile row and state gas) | each step near the calldata floor, 14–15 M (`verifier_rest_floor_gas`); the deposit 9.17 M and 13.5–14.8 M (ARCH-POS-0031) [estimate] |
-| Public sees | the buyer's UA, the seller, the tax account, `ρ`, whether a hidden fee is paid and its `p` or `p_min`, `minAmt`, time | the seller, the tax account, `ρ`, whether a hidden fee is paid and its `p` or `p_min`, `minAmt`, time; not the buyer |
+| Public sees | the buyer's UA, the seller, the tax account, `ρ`, whether a hidden fee is paid and its floor (`F_min` or `p_min`), `minAmt`, time | the seller, the tax account, `ρ`, whether a hidden fee is paid and its floor (`F_min` or `p_min`), `minAmt`, time; not the buyer |
 | Seller learns | `N` and the buyer's UA | `N`; the buyer only from its own order data |
 | State learns | each `T`, the seller and the buyer's UA | each `T` and the seller; the buyer only with tracing on (§6.6) |
 | Relayer learns | the public data and, after inclusion, its fee `F`; nothing about `N` with the fixed floor; a range for `N` with the percentage opt-in (accepted, question 14) | the same, without the buyer |
@@ -658,7 +659,7 @@ set gives the state exclusion of funds, not the buyer's name.
 
 | Party | Learns | Does not learn |
 |---|---|---|
-| Public | that a taxed purchase was paid to `S` at a time; the tax account; `ρ`, whether a hidden fee is paid and its `p` or `p_min`, `minAmt`, the public fee, the relayer, the root used | the buyer, the deposit spent, `N`, `T`, `F`; whether ten payments to `S` come from ten buyers or one |
+| Public | that a taxed purchase was paid to `S` at a time; the tax account; `ρ`, whether a hidden fee is paid and its floor (`F_min` or `p_min`), `minAmt`, the public fee, the relayer, the root used | the buyer, the deposit spent, `N`, `T`, `F`; whether ten payments to `S` come from ten buyers or one |
 | Seller | `N`; the buyer only through its own order data, off chain | the buyer's UA or deposit from the chain |
 | State | `T` per payment and the seller (the same entry), so `N` within `10^6/ρ` units; that the funds are in the association set | the buyer, unless tracing is on (§6.6) |
 | Relayer | what the public learns; with a hidden fee, `F` after inclusion, and so `N` within `10^6/p` units (exact rate) or `N ≤ 10^6·F / p_min` (hidden rate) | the buyer, `T` |
