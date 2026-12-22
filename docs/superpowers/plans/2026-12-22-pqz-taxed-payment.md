@@ -23,10 +23,12 @@ PTX-0044), with [CTR-PQZ-0056](../../decisions/CTR-PQZ-0056.md), [CTR-AS-0032](.
 [CLI-SGN-0088](../../decisions/CLI-SGN-0088.md), and the Changes it makes in the
 [verifier-service spec](../specs/2026-11-30-pqz-verifier-service.md#VS-0003) and the
 [QR spec](../specs/2026-11-28-qr-payloads.md#taxed-request). The spec is not reopened here: a task cites a rule by
-its id and restates only the values a test asserts. One more spec commit is expected, in PTX-0040's fee sum only;
-Task F2 is written against the rule's id and reads the text at the spec's merged commit.
+its id and restates only the values a test asserts. The spec is final; its last commit corrects file names and who
+makes the build read, the answers of "Questions for the spec" below.
 
-**Status:** PLAN, not started (2026-12-22). Nothing of the spec is built and nothing is measured. Every relation,
+**Status:** PLAN, not started (2026-12-22). Reviewed the same day by a fresh agent: 62 tasks became 55. Task ids are
+stable: a merged task's id is not reused (B3 is in B2, B4 in C16, C5 in C4, D10, G1 and G2 in "What waits" and H4,
+H3 in H5). Nothing of the spec is built and nothing is measured. Every relation,
 derivation, seal and contract path this plan builds is **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). PQZ only: the Zether routes have their own plans.
 
@@ -40,13 +42,13 @@ rewrites), `git diff --cached --name-only` read before each commit, the session'
 | Layer | Built by this plan | Waits (PLANNED), and why |
 |---|---|---|
 | L0 core | Part A: the rule block and its known answers, the ids and parameter records, `pqz-stmt`, the relation in Rust, C and wasm32, `pqz-ffi`, the vectors, the gate scripts | PQZH has no form of `R_TX_TAX` (the spec's §2) |
-| L1 verification | Part B: op 16 in the library (Task A11), the Nethermind plugin, `scaas-pqz-verifier` on its built route | the authenticated request, the mailbox row and role 3 of a disclosure: the lean service is not built (`scaas-pqz-verifier/src/http.rs` serves `/v1/pqz-verdict` only); they land with [its plan](2026-12-09-pqz-verifier-service.md). Question 5 |
+| L1 verification | Part B: op 16 in the library (Task A11), the Nethermind plugin, `scaas-pqz-verifier` on its built route | the authenticated request, the mailbox row and role 3 of a disclosure: the lean service is not built (`scaas-pqz-verifier/src/http.rs` serves `/v1/pqz-verdict` only); they land with [its plan](2026-12-09-pqz-verifier-service.md) (controller call 8) |
 | L2 contract | Part C: bits 33 and 34, the configuration, the entry, the readers, the gas pins | other families: none has PQZ value tokens (the spec's §2) |
 | L3 signers | Part D: `ua-rs`; `clientkeys` rows with the task that needs them | the wrappers `ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`: they follow `ua-rs`'s API, which this round fixes (the spec's §6.4) |
 | L4 SDK | Part E | none |
 | Node | Part F | none |
-| QR, CLI, app cores | Part G records the rows | the taxed `pay-request` waits for the crate `scaas-qr`, which is not built (the QR spec's status line); the CLI, the bindings and the apps are the spec's §6.6 |
-| Operations, docs | Part H: deploy, catalogue, local chains, the calibration list, the docs | the calibration itself: the owner's word and a quiet machine (Task H3) |
+| QR, CLI, app cores | the invoice's rules, in the SDK (Task E3) | the taxed `pay-request` waits for the crate `scaas-qr`, which is not built (the QR spec's status line); the CLI, the bindings and the apps are the spec's §6.6 |
+| Operations, docs | Part H: deploy, catalogue, local chains, the calibration list, the docs | the calibration itself: the owner's word and a quiet machine (Task H5) |
 
 ## Prerequisites and merge order
 
@@ -60,16 +62,20 @@ occur in no source file.
 | File | `pqz-pool-l3-build` | `zether-pool-l4-build` | This plan |
 |---|---|---|---|
 | `clients/ua-rs/src/wallet/eip712.rs` | changed | — | Tasks C7, C9, C10, D6 |
-| `clients/ua-rs/src/wallet/policy.rs`, `sign.rs`, `uasig.rs`, `clients/ua-rs/src/lib.rs` | changed | — | Tasks D6, D7 |
+| `clients/ua-rs/src/wallet/policy.rs`, `sign.rs`, `uasig.rs`, `clients/ua-rs/src/lib.rs` | changed | — | Tasks D6, D7; Task C2 (one comment line of `lib.rs`) |
+| `clients/ua-rs/tests/no_oracle.rs`, `clients/ua-rs/Cargo.toml` | changed | — | Tasks D2, D8 (rows of the table); Part D (a test target, if one is declared) |
 | `clients/ua-rs/src/wallet/entries/mod.rs` | changed | — | Task C10 (a nested struct row) |
 | `clients/ua-rs/src/wallet/mod.rs`, `wallet/kem.rs` | changed | changed | Tasks D4, D5 |
 | `clients/ua-rs/src/facade/mod.rs` | changed | — | Task D2 |
-| `clients/scaas-sdk/src/error.rs`, `lib.rs`, `confidential/mod.rs` | — | changed | Tasks E1 to E7 |
+| `clients/scaas-sdk/src/error.rs`, `lib.rs`, `confidential/mod.rs`, `bindings/*/generated/` | — | changed | Tasks E1 to E7 (each new `SdkError` name regenerates the bindings) |
+| `clients/scaas-rpc/src/evm.rs`, `clients/scaas-sdk/tests/common/fake_chain.rs` | — | changed | Task E1 (it calls the agreed reads and extends the fake nodes) |
+| `smartcontracts/vectors/README.md` | changed | — | Task H4 |
 | `.github/ci_changes.py`, `.github/workflows/ci.yml` | changed | changed | Task A13 |
 | `scaas-node/`, `smartcontracts/evm/src`, `smartcontracts/vectors/typed`, `pqz-core/`, `clients/scaas-sdk/src/confidential/pqz.rs` | — | — | Parts A, B, C, F |
 
 **The order assumed.** (1) The spec branch into `dev`. (2) Parts A and B and Tasks C1 to C6 start at once: they
-touch no file either build branch changed, but for Task A13's two CI files, where every edit is an added line.
+touch no file either build branch changed, but for Task A13's two CI files, where every edit is an added line, and
+one comment line of `clients/ua-rs/src/lib.rs` in Task C2.
 (3) `pqz-pool-l3-build` into `dev` before Task C7, the first task that adds rows to `wallet/eip712.rs`; if it is not
 merged then, Tasks C7, C9 and C10 add their rows at the end of each table and the branch that merges second resolves
 an added-lines conflict. (4) `zether-pool-l4-build` into `dev` before Part D starts; Part D and Part E start from a
@@ -79,7 +85,8 @@ by primary type (the spec's PTX-0042 names both).
 
 **What later plans wait for here.** The PQZ pool route and the two Zether plans take the **generic** tasks as built:
 A1 (the rule block and its known answers), A10 (the envelope), C1 (`proofStore` value 2), C2 (bits 33 and 34),
-C3 to C6 (the tax classes, `minAmt`, the fee floors under `RELAY_FEE_MIN`, the tax account and its mapping), D1 (the
+C3, C4 and C6 (the tax classes, `minAmt` and the fee floors under `RELAY_FEE_MIN`, the tax account and its mapping),
+D1 (the
 rule and the class mapping in `ua-rs`), D4 (the envelope in `ua-rs`), D5 (the key evidence and the key cache), D7
 (the checked member call of CLI-SGN-0088), E1 (PTX-0043's build read), E3 (the invoice), F2 (the node's fee
 decision).
@@ -101,9 +108,9 @@ decision).
   task fixes a function signature or a struct layout. The names a task uses are the spec's (entries, views, errors,
   events, typed structs, vector files, test names) and the files it edits.
 - **Measuring comes after the code** (owner 2026-12-22). No task waits for a measurement. The precompile's price for
-  op 16 is provisional and is marked so in every file that holds it; Task H3 lists the calibration, which needs the
+  op 16 is provisional and is marked so in every file that holds it; Task H5 lists the calibration, which needs the
   owner's word and a quiet machine and comes before any testnet use. Contract sizes are read at each build; a
-  crossed size line stops the task, and a split is the owner's (Owner question 2).
+  crossed size line stops the task, and the split is asked of the owner then, with the sizes (controller call 9).
 - **Gate once, on the final core tree.** Every edit of `pqz-core/{pqzl,stmt,ffi/src,params}`, of the gate scripts
   and of a file a gate step reads (harnesses, vectors, `negative.json`, the relation counts) is in Part A. A task
   of a later part that finds it needs such an edit stops and reports; the edit goes back to Part A's branch state
@@ -122,7 +129,10 @@ decision).
   ([ARCH-POS-0029](../../decisions/ARCH-POS-0029.md)); no consumer name in contracts, node code or docs.
 - **Vectors are generated, then checked, and every reader moves in one commit.** A task that adds or changes a row
   lands its generator, the regenerated file and every reader of it that exists in the repository in the same
-  commit. No vector file is edited by hand.
+  commit. No vector file is edited by hand. A task's file list names the readers this plan found; before its commit
+  the task searches `clients/`, `scaas-node/`, `pqz-core/` and `smartcontracts/` for the file's name and moves every
+  reader that pins a table, a row count or an upper bit. A `ua-*` wrapper so gains a row of a shared file with the
+  task; it gains the taxed entry later ("What waits").
 - **Allow-lists stay equal in both directions.** A contract task that adds a selector adds, in its commit, the row
   of `smartcontracts/evm/test/vectors/selector_audit/`, the node's row (`scaas-node/src/typed.rs`, the counts of
   `guard.rs`'s equality tests) and the copy in `clients/ua-rs/src/wallet/entries/`. Only the row: the node's own
@@ -184,9 +194,9 @@ decision).
 | Group | Tasks | Its end runs once, before the next group depends on it |
 |---|---|---|
 | GA, the core tree | A1 to A13 | Task A14 |
-| GB, verification | B1 to B3 | the suites of `pqz-core/nethermind` and `scaas-pqz-verifier`; B4 runs after GC |
+| GB, verification | B1, B2 | the suites of `pqz-core/nethermind` and `scaas-pqz-verifier`; the anvil run is Task C16's Step 4 |
 | GC, the bytecode | C1 to C15 | Task C16 |
-| GD, the signer | D1 to D10 | every `ua-rs` test file of this plan both ways, `cargo clippy --locked --all-targets -- -D warnings`, R-ck in full, R-feat |
+| GD, the signer | D1 to D9 | every `ua-rs` test file of this plan both ways, `cargo clippy --locked --all-targets -- -D warnings`, R-ck in full, R-feat |
 | GE, the SDK and the node | E1 to E7, F1 to F3 | the SDK's and the node's suites (the node suite alone on the machine), both Clippy passes |
 | The round | all | Task H5: the full CI run (`ci-full`) on the branch, the local chains CI does not run, the review |
 
@@ -213,7 +223,7 @@ Input classes the spec implies and none of its named tests exercise; each line's
    the first lands the second is refused by the debit's own checks, the SDK names that refusal, keeps the build
    read and builds anew only on the caller's word. Task E2: `tax_second_in_flight_refused_then_rebuilt`.
 5. **A notice period of 0** (a test chain): a tightening of a class, a retirement and a raise of `minAmt` or of a
-   floor are in force for the next call, the views show them in force and no pending value stays. Tasks C3 to C5:
+   floor are in force for the next call, the views show them in force and no pending value stays. Tasks C3 and C4:
    `test_noticeZero_inForceAtOnce`, one case per setter.
 
 ## File Structure
@@ -235,17 +245,17 @@ gives no file name the name below is this plan's and is not an interface.
 | `PC/ffi/src/bin/pqz-vectors.rs`, `V/pqz/pqz_kat.py`, `V/pqz/[<set>/]proof_pqzl_tax.json` *new*, `negative.json`, `opening.json` | the proof vectors and their checker (`n2048-kmax1024`'s files sit at `V/pqz/`) | A12 |
 | `PC/gate.sh`, `.github/workflows/pqz-gate.yml`, `ci.yml`, `.github/ci_changes.py` | the counts and the job selection | A13 |
 | `PC/nethermind/Nethermind.Pqz/`, `Nethermind.Pqz.Test/`, `chain/engine-pqz-provisional-*.json`, `chain/provisional-rows.py` | op 16's rows, provisional | B1 |
-| `scaas-pqz-verifier/src/lib.rs`, `abi.rs`, `tests/service.rs`, `tests/anvil.rs` | the entry's admission, the key list, the leg owner by record | B2, B3, B4 |
+| `scaas-pqz-verifier/src/lib.rs`, `abi.rs`, `tests/service.rs`, `tests/anvil.rs` | the entry's admission, the key list, the leg owner by record | B2, C16 |
 | `E/src/pqz/PqzStateLib.sol`, `E/test/pqz/PqzProofStore.t.sol`, `E/test/governance/GovProofBit.t.sol`; `UR/src/facade/pqz_path.rs`, `UR/src/bin/pqz-read.rs`; `SDK/src/confidential/pqz.rs`; `scaas-node/src/submit.rs` (the test) | `proofStore` value 2 in every built reader | C1 |
-| `E/src/governance/GovernanceBits.sol`, `GovernanceLib.sol`, `E/src/regulated/NormalPqzRegulatedTokenCore.sol`, `WrappedPqzRegulatedTokenCore.sol`, `E/test/governance/GovBitsVector.t.sol`, `GovLeg.t.sol`, `V/governance/governance_bits.json`, `CK/src/evm.js` (`GOVERNANCE_BITS`), `SDK/src/admin/delay.rs` | bits 33 and 34, `MSIG_HOLDER_BITS`, the masks | C2 |
-| `E/src/regulated/RegulatedLib.sol` (`RegulatedStorage`, appended), `E/src/regulated/ConfTaxLib.sol` *new*, `IRegulatedToken.sol`, `RegulatedBase.sol`, `E/test/v2/layout/namespaces.json`, `E/test/as/confidential/PqzTaxConfig.t.sol` *new* | the classes, `minAmt`, the floors, the tax account and its mapping | C3 to C6 |
+| `E/src/governance/GovernanceBits.sol`, `GovernanceLib.sol`, `E/src/regulated/NormalPqzRegulatedTokenCore.sol`, `WrappedPqzRegulatedTokenCore.sol`, `E/test/governance/GovBitsVector.t.sol`, `GovLeg.t.sol`, `V/governance/governance_bits.json`, `CK/src/evm.js` (`GOVERNANCE_BITS`), `SDK/src/admin/delay.rs`; the file's other readers: `UR/tests/vectors.rs` (`governance_bits_rows`, 33 rows today) with the comment of `UR/src/lib.rs`, and the bit tables and vector tests of `ua-c`, `ua-cxx`, `ua-qt`, `ua-py`, `ua-go`, `ua-cs`, `ua-dart`, `ua-dart-frb` | bits 33 and 34, `MSIG_HOLDER_BITS`, the masks | C2 |
+| `E/src/regulated/RegulatedLib.sol` (`RegulatedStorage`, appended), `E/src/regulated/ConfTaxLib.sol` *new*, `IRegulatedToken.sol`, `RegulatedBase.sol`, `E/script/PqzClosure.sol`, `E/test/helpers/Catalogue.sol`, `E/test/v2/LinkClosure.t.sol`, `E/test/v2/layout/namespaces.json`, `E/test/as/confidential/PqzTaxConfig.t.sol` *new* | the classes, `minAmt`, the floors, the tax account and its mapping | C3, C4, C6 |
 | `E/src/governance/GovernanceRouter.sol`, `GovernanceRouterBase.sol`, `E/test/governance/GovRouterTypehash.t.sol`, `E/test/metatx/TypedOps.t.sol`, `CK/scripts/typed-ops-vectors.mjs`, `CK/src/evm.js`, `V/typed/typed_ops.json`, `UR/src/wallet/eip712.rs`, `UR/src/wallet/entries/router.rs`, `scaas-node/src/typed.rs` | the six router ops and their rows | C7 |
 | `E/src/pqz/PqzSet.sol` (generated), `PqzCore.sol` (`PqzStorage`, appended), `E/src/pqz/PqzTaxLib.sol` *new*, `PqzViewLib.sol`, `IPqzToken.sol`, `PqzLayer.sol`, `E/script/modules/entries.json`, `gen_faces.py` and what it generates, `E/script/PqzClosure.sol`, `E/test/helpers/Catalogue.sol`, `E/test/v2/LinkClosure.t.sol` | the statement, the typed structs, the entry, its effects and readers | C8 to C14 |
 | `E/test/pqz/PqzTax.t.sol`, `PqzTaxKeys.t.sol`, `PqzTaxInvariants.t.sol`, `PqzTaxGas.t.sol`, all *new*; `E/test/vectors/selector_audit/`, `E/size-baseline/` | the entry's tests and pins | C8 to C15 |
 | `UR/src/tax/` *new* (`rule.rs`, `classes.rs`, `read.rs`, `cache.rs`), `UR/src/facade/pqz_tax.rs` *new*, `UR/src/facade/pqz.rs`, `pqz_path.rs`, `pqz/proven.rs`, `UR/src/pqz3k.rs`, `UR/src/wallet/{eip712,policy,sign,uasig,kem}.rs`, `UR/src/ua_portable.rs`, `UR/tests/tax_*.rs` *new*, `UR/tests/no_oracle.rs` | the builder, the checked calls, the reads' checks, the readers | D1 to D9 |
-| `SDK/src/confidential/tax*.rs` *new*, `SDK/src/op/{state,prepared,quote,submit}.rs`, `SDK/src/admin.rs`, `SDK/src/account/msig.rs`, `SDK/src/{error,surface,binding_list}.rs`, `SDK/tests/confidential_tax*.rs` *new*, `SDK/gas/` | the build read, the payment, the invoice, the seller's read, the fit, the setters | E1 to E7 |
+| `SDK/src/confidential/tax*.rs` *new*, `SDK/src/op/{state,prepared,quote,submit}.rs`, `SDK/src/admin.rs`, `SDK/src/account/msig.rs`, `SDK/src/{error,surface,binding_list}.rs`, `SDK/bindings/*/generated/` (regenerated), `SDK/tests/confidential_tax*.rs` *new*, `SDK/gas/` | the build read, the payment, the invoice, the seller's read, the fit, the setters | E1 to E7 |
 | `scaas-node/src/{typed,guard,pqz,submit,config}.rs`, `node.fee.example.toml`, `tests/e2e.rs`, `docs/node/job-api.md` | the row's job, the fee decision, the fit and the refusals | F1 to F3 |
-| `E/script/DeployBase.sol`, `smartcontracts/scripts/deploy.sh`, `SDK/gas/inputs.json`, `E/test/vectors/sdk_gas/` | releases, catalogue, gas rows | H1, H2 |
+| `E/script/DeployBase.sol`, `smartcontracts/scripts/deploy.sh`, `SDK/gas/inputs.json`, `E/test/vectors/sdk_gas/` | the catalogue's new versions, gas rows | H1, H2 |
 | `docs/contracts/`, `docs/node/`, `docs/clients/`, `docs/decisions/`, `V/README.md` | the built rules, tagged BUILT, **UNAUDITED** | H4 |
 
 ## Controller calls (the owner may override each)
@@ -266,18 +276,25 @@ gives no file name the name below is this plan's and is not an interface.
    (`read_at_block`, `read_at_block_agreed`, `read_at_block_agreed_named`), and `ua-rs` takes the read as a value
    with how it was served, refuses one that is not complete or not served by the rule, and runs every check of the
    bytes itself. The tests the spec heads "`ua-rs`" that need a lying node are written in the SDK's test tree and
-   named as the spec names them. Question 4 asks the spec to say so.
+   named as the spec names them. The spec's §6.4 says so.
 5. **The invoice before the QR crate.** The rules of PTX-0015 that need no wire form (the mapping, the price, the
    scale, the expiry on a fixed clock, the seller's comparison, the warning) are built over the decoded request's
    named fields and a result of the signature check handed in by the layer that will own the QR bytes (Tasks D1,
    E3, E4). The wire form, the digest's new fields, the signature and `pay_request.json` wait for `scaas-qr`
-   (Task G1). Owner question 1.
+   ("What waits"). The slice stays PLANNED for the QR round (controller, 2026-12-22).
 6. **The provisional price of op 16** is produced by the rule `PC/nethermind/chain/provisional-rows.py` applies to
    the built ops, with no timing run, and carries the word `provisional` in the row's file and in every figure
    derived from it (Task B1). It is used on local chains only.
-7. **The two tax ids share the relation codes' rule of the built split forms**: a code per form, distinct from
-   every built code and equal in Rust and C, pinned by a test that lists all codes. Where they are declared is
-   Question 1.
+7. **The op tag and the forms' codes are generated, as the spec says and as the pool's tags are**
+   (`gen_set.py`'s `pool_layouts` writes each preimage with its keccak256 into the generated `PC/stmt/src/sets.rs`;
+   the tags of ops 1 to 7 are older and stay literals). Task A2 computes the tag from its label and assigns a code
+   per form, distinct from every built code; both exist once, in the generator's output, and `pqz-stmt`, `rel.rs`
+   and the C core read the generated constants. A test lists all codes: pairwise distinct, equal in Rust and C.
+8. **The lean verifier service is not waited for.** The five tests that need it, and the node's `pqzAuth` field of
+   the verifier request, wait for it ("What waits"); everything else of §6.2 is built on the built route.
+9. **A contract split is asked only when a size line is crossed**, by the task that crosses it, with the sizes.
+   Today's figures: `GovernanceRouter` 32,525 B against 35,286 B before six ops; module O of kind 12 34,429 B and
+   module Q of kind 13 33,533 B against 35,570 B.
 
 ## Part 0 — entry
 
@@ -285,7 +302,7 @@ gives no file name the name below is this plan's and is not an interface.
 
 **Produces** `runs/2026-12-22-pqz-tax-entry.txt`. **Closes** nothing; it stops the plan when a line fails.
 
-- [ ] **Step 1:** the base: `dev`'s SHA, the spec's last commit in it (PTX-0040's fee sum among them), whether
+- [ ] **Step 1:** the base: `dev`'s SHA, the spec's last commit in it, whether
   `pqz-pool-l3-build` and `zether-pool-l4-build` are merged, and the table of "Prerequisites" recomputed (`git diff
   --name-only <merge-base>..<branch>`).
 - [ ] **Step 2: inventory, no decision.** One line each, with `file:line`: the built symbols this plan extends
@@ -300,9 +317,7 @@ gives no file name the name below is this plan's and is not an interface.
   `pqz_bench.c`, the wasm runners); whether a gate step reads `PC/nethermind/`.
 - [ ] **Step 3:** the sizes of today's release build beside their lines (R-size): the faces and modules of kinds 12
   and 13, `GovernanceRouter`, `GovernanceLib`, `PqzStateLib`, `PqzTransferLib`, `PqzViewLib`.
-- [ ] **Step 4:** each Question for the spec and each Owner question below, with its answer or "open". A task whose
-  question is open is not started; the others are.
-- [ ] **Step 5: Commit** `pqz-tax T0: the entry record`.
+- [ ] **Step 4: Commit** `pqz-tax T0: the entry record`.
 
 ## Part A — L0: the core and everything the gate reads
 
@@ -346,15 +361,21 @@ changed cell turns the reader red.
 - **The existing ids' rows of `id-digests.json`, their headers, `SET_DIGEST` and every existing generated file are
   byte-identical** before and after (`--all --check` on the tree with the tax specs removed and with them).
 - The four ids of a set are pairwise distinct; an unknown or a retired label is refused as today.
-- `tax_records_present` exists as a control of `test_gen_set.py` and is red until Task A3.
+- The op tag is computed from its label and equals the spec's value; each form has a code, distinct from every
+  built code; both are written once, into the generated files `pqz-stmt`, the Rust core and the C core read
+  (controller call 7).
+- `id-digests.json` gains one row per tax label, both with one digest, as the two built PQZL labels share one: it
+  hashes the set constants the built digest hashes, the eight tax headers, the tag and the codes. The built
+  digest's list of headers is not extended, so no existing row moves.
 
 **Tests.** `test_gen_set.py`: new controls `tax: the two labels of a set`, `tax: an existing id's digest row moved:
-refused`, `tax_records_present`; a `PqzSet` test of the four ids.
+refused`, `tax: the op tag and the eight codes`; a `PqzSet` test of the four ids.
 
 - [ ] **Red:** the controls; expected `BAD` on each.
-- [ ] **Green:** the generator. R-gen (with `tax_records_present` still red, recorded), R-fmt.
+- [ ] **Green:** the generator. R-gen, R-fmt.
 - [ ] **Mutants** (`TAX_TASK=A2`): the split label hashed for the unsplit id; a tax header folded into the built
-  ids' digest; the split id written into `PqzSetIds.cs`; `F` or `A` dropped from the length formula.
+  ids' digest; the split id written into `PqzSetIds.cs`; `F` or `A` dropped from the length formula; two forms given
+  one code.
 - [ ] **Commit** `pqz-tax A2: gen_set.py generates the tax ids, the eight specs and the taxed lengths`. Pins: the
   tax rows of `id-digests.json` `— → new`; every existing row unchanged.
 
@@ -368,6 +389,8 @@ at 450 or above; `e-s0.txt` states the set budget, the exactness of every binary
 and the Fiat–Shamir soundness per round, each met. No generated file is edited. **A form that misses a target at a
 set stops the task**: the record's numbers go to the owner (a parameter ruling); the other forms and sets go on.
 
+- [ ] **Red:** the control `tax_records_present` in `test_gen_set.py` (a missing or a failing record of a form and
+  set fails it); expected `BAD`, no record exists.
 - [ ] **Step 1:** per set, `pqz-core/params/sets/make.sh` through `scripts/capped` with `PQZ_SET=<set>`, its steps
   `specs`, `e_s1`, `codegen`, `rust` and `e_s0` (run as the script's header says), one set at a time, the progress
   lines read; the four sets are generation, not test runs.
@@ -559,7 +582,7 @@ the built ops do.
 
 **Tests.** `PC/ffi/tests/ffi.rs`: op 16 rows in `every_rejection` (valid, each decoder negative, the split id on the
 precompile path); `PC/ffi/offchain/tests/offchain.rs`: rows for both ids, the cross-id binding; a fuzz target
-`tax_op16` seeded from Task A12's rows.
+`tax_op16` (Task A12 adds its seed corpus from the vector rows).
 
 - [ ] **Red:** the rows; expected: op 16 answers 0 for the valid row.
 - [ ] **Green:** R-ffi; the fuzz build (`PC/fuzz/build.sh`) and a 60 s smoke of the new target.
@@ -575,7 +598,7 @@ precompile path); `PC/ffi/offchain/tests/offchain.rs`: rows for both ids, the cr
 per decoder rule and per row, and the `opening.json` rows of PTX-0022 (both groups; equal opening KEM keys);
 `pqz_kat.py --check` rebuilds every taxed statement independently; `--check` fails on a missing or an extra file;
 the existing files are byte-identical, `worstcase_noise.json` among them, and the bench hashes of the built
-relations do not move.
+relations do not move. The rows seed the corpus of the fuzz target `tax_op16`.
 
 - [ ] **Red:** `pqz_kat.py --check` on a hand-made directory without its checker entry: it fails "no checker".
 - [ ] **Green:** `PQZ_SET=<set> scripts/capped pqz-core/ffi/vectors/run.sh tax write` at each of the four sets
@@ -592,8 +615,9 @@ relations do not move.
 **Required properties.** Every written relation count and mask moves from the built 16 to the count with the eight
 forms, in one commit, in each place Task 0 listed; the `ct` step's prover list holds the tax forms; `fuzz` runs
 `tax_op16`; `pqz-gate.yml` and CI's `pqz` job run the new tests; `.github/ci_changes.py` selects, for
-`smartcontracts/vectors/tax/`, the jobs of every reader (`pqz`, `clientkeys`, and from Parts C to F the contract,
-`ua-rs`, SDK and node jobs, each added by the task that adds the reader), with the script's own test.
+`smartcontracts/vectors/tax/`, the jobs of every reader this plan gives the files (`pqz`, `clientkeys`, the
+contract, `ua-rs`, SDK and node jobs), all in this one edit, with the script's own test: both build branches
+change this file, and a job selected before its reader exists costs nothing.
 
 - [ ] **Red:** `sh pqz-core/gate-controls.sh` with the new counts expected; the selection read from
   `.github/ci_changes.py` for a diff that touches only `smartcontracts/vectors/tax/` (the jobs it prints, by the
@@ -616,6 +640,7 @@ forms, in one commit, in each place Task 0 listed; the `ct` step's prover list h
 ### Task B1: The Nethermind plugin: op 16, a provisional price
 
 **Closes** the spec's §6.2 "Precompile" (the plugin), PTX-0021's "never on the precompile path" for the split id.
+**Needs** Tasks A11 (the library's op 16, which the plugin calls) and A12 (the rows).
 
 **Required properties.** The schedule files gain op 16's rows under `PQZL_TAX_ID`, one per statement length of the
 four `S = 0` forms per set, each marked provisional (controller call 6); no row exists for the split id, so it
@@ -630,53 +655,38 @@ the library's; the start-up checks accept the schedule.
 - [ ] **Commit** `pqz-tax B1: op 16 in the Nethermind plugin, price provisional`. Pins: the schedule rows
   `— → provisional figure`.
 
-### Task B2: The verifier service admits the entry on its built route
+### Task B2: The verifier service on its built route: the entry's admission, and a leg's owner by the blob record
 
-**Closes** the spec's §6.2 "Verifier service" for the built route; VS-0003's Change (the row, the lengths, the ids,
-the keys); PTX-0033's related-key exclusion on `OFFCHAIN` tokens.
+**Closes** the spec's §6.2 "Verifier service" for the built route and "A disclosure of a leg"; VS-0003's Change (the
+row, the lengths, the ids, the keys); PTX-0033's related-key exclusion on `OFFCHAIN` tokens; PTX-0034 (3) for the
+service.
 
 **Required properties.** `Plan::of` knows `mtxConfidentialPayWithTax` with op byte 16; the statement's length is one
 of the eight of a served set, checked before the id; word 1 is a tax id (`STATEMENT_PROOF_SYSTEM`) and equals the
 token's tax id of its opening flag, read from the tax-id view (`PROOF_SYSTEM`); the verdict is signed with that
 id; the statement equals the token's taxed statement view on `op.args` at the pinned block; the key list is every
 key the statement names, in its order (five with a fee leg and the auditor), each through the built key check;
-`op.args` decodes strictly; `MAX_DEPTH` and `body_limit` do not move.
-
-**Tests** (`scaas-pqz-verifier/tests/service.rs`, over the node trait's fake until Task B4): `tax_verdict_id`,
-`tax_keys_all_checked`, `tax_request_shape_http`.
-
-- [ ] **Red:** the three; expected `UNKNOWN_ENTRY`.
-- [ ] **Green:** R-vs.
-- [ ] **Mutants** (`TAX_TASK=B2`): the key list of op 1; the verdict signed with `proofSystemId()`; `MAX_DEPTH`
-  raised; the id checked before the length.
-- [ ] **Commit** `pqz-tax B2: scaas-pqz-verifier admits the taxed entry on its built route`.
-
-### Task B3: A disclosure of a leg of a taxed entry, by the blob record
-
-**Closes** the spec's §6.2 "A disclosure of a leg"; PTX-0034 (3) for the service.
-
-**Required properties.** For `verifyTransferAmount` the service reads `taxedEntry(entryRef)`; `part = 0` is the
+`op.args` decodes strictly; `MAX_DEPTH` and `body_limit` do not move; the request is the built one and gains no
+field. **A disclosure:** for `verifyTransferAmount` the service reads `taxedEntry(entryRef)`; `part = 0` is the
 built path unchanged; with `part = 1` leg 0 is the payee, leg 1 the tax account, leg 2 the fee payee only when the
 record has `feeLeg`, read from the fee blob's code at the pinned block; the built length-based lookup is never
 given a taxed blob; the lookup's own refusal for a leg the record does not have is `UNKNOWN_ENTRY`.
 
-**Tests.** `tax_disclose_owner_by_record`, `tax_leg_owner_lookup_refuses`.
+**Tests** (`scaas-pqz-verifier/tests/service.rs`, over the node trait's fake; on anvil in Task C16): `tax_verdict_id`,
+`tax_keys_all_checked`, `tax_request_shape_http`, `tax_disclose_owner_by_record`, `tax_leg_owner_lookup_refuses`.
 
-- [ ] **Red / Green:** R-vs.
-- [ ] **Mutants** (`TAX_TASK=B3`): the taxed blob handed to the built lookup; leg 2 looked for in the main blob;
-  leg 2 mapped to `other` without reading `feeLeg`.
-- [ ] **Commit** `pqz-tax B3: the leg owner of a taxed entry by its record`.
-
-### Task B4: The service against the built contract, on anvil (runs after Task C16)
-
-- [ ] The tests of Tasks B2 and B3 again in `tests/anvil.rs` against a deployed kind 12 token of class `OFFCHAIN`,
-  with and without the opening: a verdict the token accepts; `test_verdict_taxId`'s service side. R-vs with
-  `--test anvil -- --ignored`. Commit `pqz-tax B4: the taxed entry through the verifier on anvil`.
+- [ ] **Red:** the five; expected `UNKNOWN_ENTRY` for the first three, and for the two of the disclosure the built
+  lookup's answer for a taxed blob.
+- [ ] **Green:** R-vs.
+- [ ] **Mutants** (`TAX_TASK=B2`): the key list of op 1; the verdict signed with `proofSystemId()`; `MAX_DEPTH`
+  raised; the id checked before the length; the taxed blob handed to the built lookup; leg 2 looked for in the
+  main blob; leg 2 mapped to `other` without reading `feeLeg`.
+- [ ] **Commit** `pqz-tax B2: scaas-pqz-verifier admits the taxed entry and finds a leg's owner by its record`.
 
 **Waits with the lean service** ([its plan](2026-12-09-pqz-verifier-service.md), a task added there):
 `tax_request_admission`, `tax_request_auth_both_transports`, `tax_request_largest`, `tax_row_lands`,
-`tax_disclose_auditor_by_record`. Reason: they need the authenticated request, the mailbox row and the subject
-roles, none of which the built service has.
+`tax_disclose_auditor_by_record`, and the buyer's `pqzAuth` as a field of the node's request (Task F1). Reason: they
+need the authenticated request, the mailbox row and the subject roles, none of which the built service has.
 
 ## Part C — L2: the contract
 
@@ -714,19 +724,23 @@ enableable".
 `msig` clause of the grant check reads `MSIG_HOLDER_BITS`. A grant of 34 takes `validUntil`, `maxUses` and
 `delegable` and refuses the other words. Neither bit is enableable after creation; a wrap accepts an underlying
 token with bit 34. `governance_bits.json` gains the two rows and the sentence of bit 23 on kinds 12 and 13; bit
-21's rows do not move.
+21's rows do not move. Every reader of the file moves in this commit (File Structure): `ua-rs`'s row count, and
+the bit table and vector test of each `ua-*` wrapper.
 
 **Tests.** `PqzTaxConfig.t.sol`: `test_bit34_msigGrant` (the grant cases; the mapping case in Task C6),
 `test_masks_unchanged_otherKinds`, `test_bit34_kinds`, `test_bit21_unchanged`, `test_taxAccount_grantWords_refused`,
 `test_features_notEnableable`; `GovLeg.t.sol` `test_wrap_underlyingWithBit34_accepted`; `GovBitsVector.t.sol`
-(regenerated with `WRITE_BITS=true`, then read); `CK/test/governance-bits.test.js`.
+(regenerated with `WRITE_BITS=true`, then read); `CK/test/governance-bits.test.js`; `UR/tests/vectors.rs`
+`governance_bits_rows`; each wrapper's vector test of the bits, by its own runner.
 
 - [ ] **Red:** the tests; expected `NoSuchRole(34)` and `FeatureInvalidForKind`.
-- [ ] **Green:** R-forge, R-ck (the governance test), R-size.
+- [ ] **Green:** R-forge, R-ck (the governance test), R-ua `--test vectors`, R-sdk `--test governance_delay`, the
+  wrappers' vector tests, R-size.
 - [ ] **Mutants** (`TAX_TASK=C2`): the `msig` clause reads `REGULATED_ROLES`; bit 34 added to `REGULATED_ROLES`;
   bit 34 left out of the contract-only mask; bit 33 added to it.
 - [ ] **Commit** `pqz-tax C2: bits 33 RELAY_FEE_MIN and 34 TAX_ACCOUNT, MSIG_HOLDER_BITS`. Pins: the runtime size
-  and the gas pins of every kind that links `GovernanceLib`, old → new, each named; behaviour unchanged.
+  and the gas pins of every kind that links `GovernanceLib`, old → new, each named; `governance_bits_rows` 33 →
+  35; behaviour unchanged.
 
 ### Task C3: The tax classes (**generic**)
 
@@ -739,7 +753,9 @@ word, derive the four words by PTX-0003's table and refuse every parameter its m
 16; adding applies at once and needs a default tax account (Task C6 completes that case); a relaxation applies at
 once and clears the pending; every other change and a retirement wait the factory's `noticePeriod()`; a matured
 pending folds in first; a retired id is never reused. The three views return what the spec lists. Each setter
-emits one event with old and new values and the `eta`. `init`'s rule on `taxRecipient` is unchanged on every kind.
+emits one event with old and new values and the `eta`. `init`'s rule on `taxRecipient` is unchanged on every kind. The
+new library enters the link closure of kinds 12 and
+13 in the one list the deploy and the tests share (`E/script/PqzClosure.sol`, `E/test/helpers/Catalogue.sol`).
 
 **Tests** (`PqzTaxConfig.t.sol`): the thirteen `test_class_*` tests of PTX-0006, `test_init_taxRecipientRuleUnchanged`,
 `test_noticeZero_inForceAtOnce` (the class cases).
@@ -751,41 +767,31 @@ emits one event with old and new values and the `eta`. `init`'s rule on `taxReci
 - [ ] **Commit** `pqz-tax C3: the tax classes under bit 23`. Pins: `namespaces.json` `regulated`, last label
   `listFlags` → the new last label; the linked-library pins of `LinkClosure.t.sol` with the new library.
 
-### Task C4: `minAmt`, and feature 23 off (**generic**)
+### Task C4: `minAmt` under bit 23 and the fee floors under `RELAY_FEE_MIN`; features 23 and 33 off (**generic**)
 
-**Closes** PTX-0005 (state, setter, view), PTX-0014 (feature 23's row for the setters and the pending changes).
+**Closes** PTX-0005 (state, setter, view), PTX-0007, PTX-0014 (the rows of features 23 and 33 for the setters and the
+pending changes), CTR-GOV-0035 (the power).
 
 **Required properties.** `setConfMinAmt` and `confMinAmt()` as PTX-0005 states them; `minAmt ≤ maxShielded`; a value
 not above the one in force applies at once and clears the pending, a raise waits; `ConfidentialConfig`'s encoding
-is the built one. With feature 23 off every setter of Tasks C3, C4 and C6's default is `FeatureNotSet(23)`, the
-stored terms stay readable, and a change announced before the disable matures at its `eta` in the views.
+is the built one. With feature 23 off every setter of Tasks C3 and C4 that bit 23 holds is `FeatureNotSet(23)` (the
+default account's setter joins in Task C6), the stored terms stay readable, and a change announced before the
+disable matures at its `eta` in the views. **The fee floors:** one setter for a holder of bit 33 and one view;
+`feeRatePpm ≤ 10^6`, `feeFloor ≤ maxShielded`, not both non-zero (`FeeFloorInvalid`); a raise of either waits, a
+change that raises neither applies at once and clears the pending; a holder of bit 23 cannot set them; with
+feature 33 off the setter is refused and a pending raise still matures.
 
 **Tests.** The `test_minAmt_*` setter tests of PTX-0005, `test_configUnchanged`,
-`test_feature23_off_settersRefused`, `test_feature23_off_pendingMatures`, `test_minAmt_feature23_off_frozen`,
-`test_noticeZero_inForceAtOnce` (the `minAmt` case). The payment cases of `test_minAmt_raise_waits` are completed
-in Task C11.
-
-- [ ] **Red / Green:** R-forge, R-size.
-- [ ] **Mutants** (`TAX_TASK=C4`): the views stop folding a matured pending once the feature is off; a raise applied
-  at once; a value above `maxShielded` accepted; a holder of bit 33 accepted.
-- [ ] **Commit** `pqz-tax C4: minAmt under bit 23; the setters with feature 23 off`.
-
-### Task C5: The fee floors under `RELAY_FEE_MIN` (**generic**)
-
-**Closes** PTX-0007, PTX-0014 (feature 33's row for the setter), CTR-GOV-0035 (the power).
-
-**Required properties.** One setter for a holder of bit 33 and one view; `feeRatePpm ≤ 10^6`, `feeFloor ≤
-maxShielded`, not both non-zero (`FeeFloorInvalid`); a raise of either waits, a change that raises neither applies
-at once and clears the pending; a holder of bit 23 cannot set them; with feature 33 off the setter is refused and
-a pending raise still matures.
-
-**Tests.** The five `test_feeFloor_*` tests of PTX-0007; the setter part of
+`test_feature23_off_settersRefused` (the default account's case in Task C6), `test_feature23_off_pendingMatures`,
+`test_minAmt_feature23_off_frozen`; the five `test_feeFloor_*` tests of PTX-0007; the setter part of
 `test_feature33_off_floorsFrozen_feeLegChecked` (the fee-leg part in Task C12); `test_noticeZero_inForceAtOnce`
-(the floors).
+(`minAmt` and the floors). The payment cases of `test_minAmt_raise_waits` are completed in Task C11.
 
 - [ ] **Red / Green:** R-forge, R-size.
-- [ ] **Mutants** (`TAX_TASK=C5`): both floors non-zero accepted; a raise applied at once; bit 23 accepted.
-- [ ] **Commit** `pqz-tax C5: the hidden-fee floors under bit 33`.
+- [ ] **Mutants** (`TAX_TASK=C4`): the views stop folding a matured pending once the feature is off; a raise of
+  `minAmt` applied at once; a value above `maxShielded` accepted; a holder of bit 33 accepted for `minAmt`; both
+  floors non-zero accepted; a raise of a floor applied at once; a holder of bit 23 accepted for the floors.
+- [ ] **Commit** `pqz-tax C4: minAmt under bit 23 and the hidden-fee floors under bit 33`.
 
 ### Task C6: The tax account: the default and the mapping per seller (**generic**)
 
@@ -802,8 +808,9 @@ nothing later. With feature 34 off the per-seller setter is refused and entries 
 `test_taxAccount_invalid`, `test_taxAccount_bit34Only`, `test_bit34_msigGrant` (the mapping case),
 `test_taxAccount_bit34CannotSetClassOrDefault`, `test_taxAccount_limitedGrant_maxUses`,
 `test_taxAccount_limitedGrant_validUntil`, `test_class_withoutDefaultAccount_refused`,
-`test_defaultAccount_zeroWhileClassExists_refused`; the setter part of
-`test_feature34_off_mappingFrozen_taxStillPaid` (the payment in Task C11).
+`test_defaultAccount_zeroWhileClassExists_refused`; the default account's case of
+`test_feature23_off_settersRefused`; the setter part of `test_feature34_off_mappingFrozen_taxStillPaid` (the payment
+in Task C11).
 
 - [ ] **Red / Green:** R-forge, R-size.
 - [ ] **Mutants** (`TAX_TASK=C6`): a holder of bit 23 maps; an EOA holder of bit 34 maps; the auditor accepted as
@@ -818,7 +825,8 @@ nothing later. With feature 34 off the per-seller setter is refused and entries 
 entry, the fee floors), each with the chain word, relayable at fee 0, its typehash pinned and its type string's
 field types those of PTX-0032's table. The rows land in one commit in `typed_ops.json` (the generator's table in
 `CK/src/evm.js`), `UR/src/wallet/eip712.rs` with `wallet/entries/router.rs`, the node's `typed.rs`, and the
-`selector_audit` files of the router and of kinds 12 and 13.
+`selector_audit` files of the router and of kinds 12 and 13; a wrapper, the SDK or `scaas-cli` that pins the op
+count or an op list of `typed_ops.json` moves with them (Global Constraints).
 
 **Tests.** `GovRouterTypehash.t.sol` (six pins), `TypedOps.t.sol` (six rows), `SelectorAudit.t.sol`;
 `CK/test/typed-ops.test.js`; `UR/tests/entries.rs` `table_both_ways("gov_router")`; the node's
@@ -829,7 +837,7 @@ field types those of PTX-0032's table. The rows land in one commit in `typed_ops
 - [ ] **Mutants** (`TAX_TASK=C7`): the chain word left out of one op's struct; a `uint64` rate in one type string;
   a router twin that charges a fee.
 - [ ] **Commit** `pqz-tax C7: six router ops for the confidential tax configuration, and their rows`. Pins: the
-  router's runtime size old → new (32,525 B in the baseline; Owner question 2); the node's `ROWED`, `EXEMPT` and
+  router's runtime size old → new (32,525 B in the baseline; controller call 9); the node's `ROWED`, `EXEMPT` and
   `GOVERNED` counts old → new; `typed_ops.json`'s op count 122 → 128.
 
 ### Task C8: The tax ids in the contract, the storage, the statement and its view
@@ -883,7 +891,8 @@ the credits, the main blob without the opening), PTX-0035 (the events), PTX-0010
 
 **Required properties.**
 - Kinds 12 and 13 declare `mtxConfidentialPayWithTax` in both forms through `entries.json` and the generated
-  forwarders; the body is in `PqzTaxLib`. It is on `mtxSelectors()` and `_uaAllowed`, refused in the batches, and
+  forwarders; the body is in `PqzTaxLib`, which enters the shared link closure as Task C3's library did. It is on
+  `mtxSelectors()` and `_uaAllowed`, refused in the batches, and
   the enveloped form's inner data is byte-identical to the direct calldata, at an outer fee of 0 too.
 - The entry takes the argument struct of PTX-0031, the proof, the buyer's authorization, the beneficiary,
   `accHint` and last the `PqzSignedVerdict`; no request, no second signature, no `PayMeta`, no string.
@@ -1046,11 +1055,18 @@ precompile price and are marked so; they are not the calibration.
 - [ ] **Step 2:** every pin the group moved, old → new, in one commit; the per-set pins are CI's (the other three
   sets run there as a PQZ change: every forge directory).
 - [ ] **Step 3:** R-node-eq, R-ck in full, `UR/tests/entries.rs`. Record `runs/2026-12-22-pqz-tax-group-c.txt`.
-- [ ] **Step 4:** Task B4.
+- [ ] **Step 4: the deploy, and the verifier against the built contract** (opt-in anvil; the link closure changed in
+  Tasks C3 and C10, so the deploy runs before anything of Parts D to F deploys): the node's e2e deploy on anvil
+  (`scaas-node`, `../scripts/capped cargo test --test e2e -- --ignored`, the deploy cases); then the tests of Task B2
+  again in `scaas-pqz-verifier/tests/anvil.rs` against a deployed kind 12 token of class `OFFCHAIN`, with and
+  without the opening: a verdict the token accepts, `test_verdict_taxId`'s service side, a disclosure of each leg
+  (R-vs with `--test anvil -- --ignored`). Commit `pqz-tax C16: the deploy with the two libraries; the taxed entry
+  through the verifier on anvil`.
 
 ## Part D — L3: `ua-rs` (after both build branches are in `dev`)
 
-No task of this part edits a file under `pqz-core/`. Every decrypting or recovering command has
+Order: D1 and D5, then D2, then D3 and D4, then D6; D7 beside them; D8 and D9 after D3. No task of this part edits
+a file under `pqz-core/`. Every decrypting or recovering command has
 `UR/tests/no_oracle.rs`'s form: the key-use counter at 0 on every refusal, the landed input as the control.
 
 ### Task D1: The rule and the class mapping in `ua-rs` (**generic**)
@@ -1124,7 +1140,8 @@ has no option that names one. Before sealing it runs the built check of a stored
 a failed or undecidable check seals nothing and signs nothing. For an `msig` recipient, or one whose quorum has an
 `msig` member, the read must say it was agreed by at least three nodes, else `PAY_ENVELOPE_KEY_UNVERIFIED`. A
 recipient with no version is `PAY_ENVELOPE_NO_KEY`. Both roles; role 1 off unless asked. Every row of
-`envelope.json` is reproduced.
+`envelope.json` is reproduced. On this route the seal is Task A10's, inside the payment guard, reached through
+Task D2's command: `ua-rs` adds the choice of the key, the record's check and the reader, and no seal of its own.
 
 **Tests** (`UR/tests/tax_envelope.rs`): the vector rows; `tax_envelope_kem_record_checked`; the cases of
 `tax_envelope_version_latest` and `tax_envelope_msig_record_majority` that a read's value decides (the node cases
@@ -1132,7 +1149,7 @@ in Task E1).
 
 - [ ] **Red / Green:** R-ua.
 - [ ] **Mutants** (`TAX_TASK=D4`): the check skipped; the highest version number taken; whichever verified record
-  was served sealed to; one node accepted for an `msig` recipient.
+  was served sealed to; one node accepted for an `msig` recipient; an envelope sealed outside the guard.
 - [ ] **Commit** `pqz-tax D4: the payment envelope and its key check in ua-rs`.
 
 ### Task D5: The build read's value, the registration evidence, the key cache (**generic**)
@@ -1243,14 +1260,10 @@ and rebuilds nothing.
   the mode taken from the token; each of the five wrong inputs of `tax_statement_rebuild_chain`.
 - [ ] **Commit** `pqz-tax D9: the rebuild of a past taxed statement`.
 
-### Task D10: The wrappers wait
-
-- [ ] Record in `docs/clients/ua-libraries.md` (status PLANNED) that each `ua-*` wrapper gains the taxed entry
-  with its own round and reads the same vector rows; reason: they follow `ua-rs`'s API, which this round fixes.
-  `ua-c`'s status table and ABI do not move in this plan. R-docs. Commit `pqz-tax D10: the wrappers' taxed entry,
-  PLANNED`.
-
 ## Part E — L4: the SDK
+
+A task that adds an `SdkError` name regenerates `SDK/bindings/*/generated/` in its commit, for each language of
+`SDK/bindings/langs` (CI's job `scaas-sdk-bindings` builds them; `SDK/tests/binding.rs` holds the list).
 
 ### Task E1: The build read (**generic**)
 
@@ -1287,7 +1300,9 @@ default for `payId`).
 
 **Required properties.** One call reads (Task E1), builds (Tasks D2 to D5), shows the review (price, tax, fee,
 class with mode and bounds, whether an invoice is signed), signs after the confirmation (Task D6) and submits or
-relays. Its token check admits a token with the opening for this entry; the built ops' refusal there is unchanged.
+relays. Its token check admits a token with the opening, and an `OFFCHAIN` token of the shared scope, for this entry
+alone: the spec's §6.5 pays on opening tokens through the SDK. The refusal of the built ops there
+(`PqzOpeningUnsupported`) is unchanged.
 On `TaxAccountMismatch`, `TaxTermsMismatch` or `FeeFloorMismatch` it reads again and asks for the signature again,
 never silently; on `ConfTaxClassRetired` it maps again. `payId` is on by default with a fresh salt; the envelope,
 the second envelope and the sealed reference are off unless asked. The call is listed in `surface.rs`,
@@ -1319,7 +1334,7 @@ neither. Before paying a `payId` its own record holds as paid the call warns and
 the verifier request hold nothing of the request but the payee, the token, `payId` and the mapped class.
 
 **Tests** (`SDK/tests/confidential_tax_invoice.rs`): `tax_invoice` (every case that needs no wire bytes; the
-others in Task G1), `tax_invoice_class_match`, `tax_invoice_price`, `tax_invoice_nothing_onchain`,
+others wait, "What waits"), `tax_invoice_class_match`, `tax_invoice_price`, `tax_invoice_nothing_onchain`,
 `tax_warns_paid_payId`.
 
 - [ ] **Red / Green:** R-sdk.
@@ -1401,19 +1416,21 @@ sign each slot through Task D7's call; the opaque interfaces are called 0 times.
 snake case (`tax_class`, `sealed_ref`), `pqzAuth`, `proof`, `pqz_verdict`, `pqz_fee`; every decode is bounded by
 length and depth; a hex or packed form is `HEX_ARGS_REFUSED`; an unknown field (a `tax_request`, a
 `tax_request_sig`) is refused; no new job kind; never on the mesh. The node asks for and attaches the verdict
-under the token's tax id, and a renewed verdict takes the same id; to the service it sends the args and the
-buyer's `pqzAuth` as the request's own field.
+under the token's tax id, and a renewed verdict takes the same id. To the service it sends the built request
+(`token`, `chainId`, `op` with the entry and its args, the statement, the proof, the epoch) and no other field:
+the built service refuses an unknown field (`VerdictRequest`, `deny_unknown_fields`), so the buyer's `pqzAuth` as
+the request's own field is sent from the lean service's round on ("What waits").
 
 **Tests** (`scaas-node`): `tax_relay`, `tax_job_fields`, `tax_hex_args_refused`, `tax_verdict_taxId`.
 
 - [ ] **Red / Green:** R-node, R-node-eq.
 - [ ] **Mutants** (`TAX_TASK=F1`): `proofSystemId()` read for the verdict; an unknown field ignored; the depth
-  bound raised.
+  bound raised; a field added to the verifier request (the request's bytes are compared with the built shape).
 - [ ] **Commit** `pqz-tax F1: the taxed entry's job in the node`.
 
 ### Task F2: The fee decision (**generic**)
 
-**Closes** PTX-0040 ("Fee decision", at the spec's merged text), R10.
+**Closes** PTX-0040 ("Fee decision"), R10.
 
 **Required properties.** New code of this row on the built rate lookup, comparison and quote. Only what reaches
 the operator is counted, as one sum in token base units, converted once and exactly on the sum: the envelope's fee
@@ -1450,27 +1467,26 @@ e2e on anvil with the verifier fake (`tests/e2e.rs`, `--ignored`).
 - [ ] **Mutants** (`TAX_TASK=F3`): the terminal refusal requeued; a literal limit.
 - [ ] **Commit** `pqz-tax F3: the taxed job's fit, simulation and refusals; the operators' note`.
 
-## Part G — QR, CLI and the layers above
+## What waits (PLANNED)
 
-### Task G1: The taxed `pay-request` (PLANNED: waits for `scaas-qr`)
+No task: each line is recorded in its component doc by Task H4, with its reason.
 
-**Closes**, when it runs, PTX-0015 (the invoice's wire form and signature), CLI-QR-0002's Change, the QR spec's
-§3.2. **Why it waits:** the crate `scaas-qr`, its vector directory and `pay_request.json` do not exist; the QR
-spec's status is "nothing built". When the crate has its `pay-request` on the amount-hidden path, this task adds
-the two tax fields, `meta` and `valid_until` on that path, the digest's four new fields, the rows of
-`pay_request.json` the QR spec lists, `ua-rs`'s checked call for the seller's signature, and the cases of
-`tax_invoice` that need the wire bytes (`QrSignatureInvalid` with the parts framed anew, `QrDigestMismatch`,
-`QrMalformed` for a zero salt and both fields, the salt mutants). Until then Task E3's rules run over the decoded
-fields.
-
-- [ ] Record the dependency in `docs/clients/scaas-sdk.md` (PLANNED, with this reason). Commit with Task H4.
-
-### Task G2: The CLI, the bindings and the apps (PLANNED)
-
-- [ ] The SDK calls of Part E are entered in `SDK/src/surface.rs` as planned for the CLI and the bindings, with the
-  spec's reason (its §6.6: their screens and commands depend on the SDK call and on no rule of this spec), where
-  the surface test asks for an entry. No command is added to `clients/scaas-cli` in this plan. Commit with the
-  task of Part E that adds the call.
+- **The taxed `pay-request`** (PTX-0015's wire form and signature, CLI-QR-0002's Change, the QR spec's §3.2) waits
+  for the crate `scaas-qr`, which does not exist, as its vector directory and `pay_request.json` do not (the QR
+  spec's status is "nothing built"; controller, 2026-12-22: the slice stays in the QR round). That round adds the
+  two tax fields, `meta` and `valid_until` on the amount-hidden path, the digest's four new fields, the rows of
+  `pay_request.json` the QR spec lists, `ua-rs`'s checked call for the seller's signature, and the cases of
+  `tax_invoice` that need the wire bytes (`QrSignatureInvalid` with the parts framed anew, `QrDigestMismatch`,
+  `QrMalformed` for a zero salt and both fields, the salt mutants). Until then Task E3's rules run over the decoded
+  fields. Recorded in `docs/clients/scaas-sdk.md`.
+- **The CLI, the bindings' screens and the apps** (the spec's §6.6): they depend on the SDK call and on no rule of
+  the spec. Task E2 enters the call in `SDK/src/surface.rs` as planned for them; no command is added to
+  `clients/scaas-cli`.
+- **The `ua-*` wrappers' taxed entry** (the spec's §6.4): each gains it with its own round and reads the same vector
+  rows; they follow `ua-rs`'s API, which this round fixes. `ua-c`'s status table and ABI do not move. Recorded in
+  `docs/clients/ua-libraries.md`. A wrapper's reader of a shared vector file still moves with the row (Global
+  Constraints).
+- **The lean verifier service's part** (Part B's list, and the `pqzAuth` field of Task F1).
 
 ## Part H — operations, measuring, docs, the round's end
 
@@ -1479,16 +1495,16 @@ fields.
 **Closes** the spec's §6.9 "Releases" and "Catalogue".
 
 **Required properties.** Kinds 12 and 13 with the entry and the setters, and the GovernanceRouter with six ops,
-enter the factory's catalogue as new versions through the deploy scripts; the libraries' closure lists
-(`E/script/PqzClosure.sol`, `E/test/helpers/Catalogue.sol`) and `LinkClosure.t.sol` hold the two new libraries; the
-catalogue rows of kinds 12 and 13 state the taxed entry, the tax proof ids per set and the `minAmt` setter; a
+enter the factory's catalogue as new versions through the deploy scripts (the two libraries are in the link
+closure since Tasks C3 and C10, and the deploy ran in Task C16); the catalogue rows of kinds 12 and 13 state the taxed
+entry, the tax proof ids per set and the `minAmt` setter; a
 token's terms hash document names the tax mode at creation where the issuer discloses it. A new router address is
 a reset of each chain (CTR-GOV-0034's Change): recorded, done by the owner, who also has every deployed contract
 verified on the chain's explorer after a deploy. Nothing deployed is upgraded.
 
 - [ ] **Step 1:** the deploy change; the node's e2e deploy on anvil before any merge (`scaas-node` `--test e2e
   -- --ignored`), and `smartcontracts/scripts/deploy.sh evm` on anvil as CI runs it.
-- [ ] **Step 2:** `LinkClosure.t.sol` and `module-opcodes.json` pins old → new. R-forge, R-size.
+- [ ] **Step 2:** any pin the deploy change moves, old → new. R-forge, R-size.
 - [ ] **Step 3: Commit** `pqz-tax H1: releases and catalogue rows for the taxed payment`.
 
 ### Task H2: The local chains CI does not run, and the gas rows
@@ -1497,7 +1513,8 @@ verified on the chain's explorer after a deploy. Nothing deployed is upgraded.
 
 - [ ] **Step 1:** the local PQZ Nethermind copy with op 16 (the plugin of Task B1, price provisional): a taxed
   payment of each `S = 0` form lands on a `PRECOMPILE` token through the SDK and through the node; EIP-7825's cap
-  is enforced there, as forge does not.
+  is enforced there, as forge does not. And once on an `OFFCHAIN` token through the node and the built
+  `scaas-pqz-verifier` itself, not the fake: the node's request is one the service accepts.
 - [ ] **Step 2:** the per-chain-profile rows of the entry in `SDK/gas/inputs.json` (generated into
   `SDK/gas/reference/`) and `E/test/vectors/sdk_gas/`, with the per-option rows of PTX-0041 (`LOG`, `proofStore`
   2, an auditor epoch other than 0), each marked provisional where it rests on the provisional price; the entry
@@ -1505,30 +1522,13 @@ verified on the chain's explorer after a deploy. Nothing deployed is upgraded.
 - [ ] **Step 3: Commit** `pqz-tax H2: local-chain runs and provisional gas rows of the taxed entry`. Record
   `runs/2026-12-22-pqz-tax-local-chains.txt`.
 
-### Task H3: The calibration list — the owner's word, a quiet machine, before any testnet use
-
-No agent starts a timing or gas calibration run. This task writes the list and waits.
-
-- [ ] **Step 1:** write `runs/2026-12-22-pqz-tax-calibration-list.txt`: (1) per form and set, PQZL proof size,
-  prover time and verify time against `MAX_PROOF` 98,304 B and the 60 ms verify criterion, with which the choice
-  of one general pair of bound rows is confirmed or brought back with numbers; (2) op 16's precompile price by
-  `PC/nethermind/calibrate.sh` on the corpus, replacing every provisional row; (3) the full transaction of each
-  form class and key class with no envelope, one, two, or the reference: regular gas against the chain's cap and
-  regular + state against the block limit, side by side, and the minimum block gas limit per set and form
-  (recorded as CTR-PQZ-0037's Change records it); (4) the verdict path's cost on `OFFCHAIN` tokens; (5) runtime
-  and init sizes of kinds 12 and 13 and the router against the size gate; (6) a tax account under load: credits
-  per refresh and rollovers per day at a stated rate; (7) the builder's software `R_REG` check in the wallet.
-- [ ] **Step 2:** ask the owner for the run and for the other heavy sessions to stop. After it: every provisional
-  mark is replaced by its measured figure, old → new, in the commits that hold them; a form that fits no chain is
-  a line, never a refusal by the token (PTX-0041).
-
 ### Task H4: Docs and the register
 
 - [ ] The built rules move to their component docs with the tag BUILT and **UNAUDITED**: `docs/contracts/
   pq-zero-knowledge.md` (CTR-PQZ-0056), `docs/contracts/asset-suite.md` §2.12 (CTR-AS-0032), the component doc that holds the
   governance bits' table (bits 33, 34), `docs/node/job-api.md`, `docs/clients/` (the signer, the SDK), `smartcontracts/vectors/README.md`
   (the `tax/` rows); each decision entry's status; the amended entries of the spec's §10 checked against the built
-  code; Tasks D10 and G1's PLANNED lines; `COMPLETED.md`. R-docs, `python3 scripts/decisions_split.py --check`,
+  code; the PLANNED lines of "What waits"; `COMPLETED.md`. R-docs, `python3 scripts/decisions_split.py --check`,
   `python3 scripts/features_table.py --check`, `python3 scripts/test_docs_check.py`. Commit `pqz-tax H4: docs of
   the taxed confidential payment`.
 
@@ -1542,71 +1542,60 @@ No agent starts a timing or gas calibration run. This task writes the list and w
 - [ ] **Step 2:** the whole mutant list once on the final tree; `scripts/format.sh --check` over every language.
 - [ ] **Step 3:** the full CI run, dispatched by hand on the branch after the owner's push word (`gh workflow run
   ci.yml --ref pqz-tax -f full=ci-full`), and the pqz gate's record on the final core tree.
-- [ ] **Step 4:** the branch is offered for merge. No merge and no testnet use by an agent; the calibration of
-  Task H3 comes before any testnet use.
+- [ ] **Step 4: the calibration list.** No agent starts a timing or gas calibration run. Write
+  `runs/2026-12-22-pqz-tax-calibration-list.txt`: (1) per form and set, PQZL proof size, prover time and verify
+  time against `MAX_PROOF` 98,304 B and the 60 ms verify criterion, with which the choice of one general pair of
+  bound rows is confirmed or brought back with numbers; (2) op 16's precompile price by
+  `PC/nethermind/calibrate.sh` on the corpus, replacing every provisional row; (3) the full transaction of each
+  form class and key class with no envelope, one, two, or the reference: regular gas against the chain's cap and
+  regular + state against the block limit, side by side, and the minimum block gas limit per set and form
+  (recorded as CTR-PQZ-0037's Change records it); (4) the verdict path's cost on `OFFCHAIN` tokens; (5) runtime
+  and init sizes of kinds 12 and 13 and the router against the size gate; (6) a tax account under load: credits
+  per refresh and rollovers per day at a stated rate; (7) the builder's software `R_REG` check in the wallet.
+  Then ask the owner for the run and for the other heavy sessions to stop. After it every provisional mark is
+  replaced by its measured figure, old → new, in the commits that hold them; a form that fits no chain is a line,
+  never a refusal by the token (PTX-0041).
+- [ ] **Step 5:** the branch is offered for merge. No merge and no testnet use by an agent; the calibration comes
+  before any testnet use.
 
 ## What can run in parallel
 
-- **At once, side by side:** Part A (one implementer at a time inside it, A1 → A14, but A8 to A10 beside A5 to A7
-  once A4 is in); Tasks C1 to C6 (no core input); Task F2's decision on given words (its simulation cases after
-  Task C16).
-- **After A2:** Task B1. **After A12:** Tasks C8 onward and B2, B3. **After C7 and C10:** Task F1.
-- **After GC and both build branches in `dev`:** Part D; D1, D4, D5 and D7 beside D2 → D3; D8 and D9 after D3.
+- **Today, before either build branch is in `dev`:** Task 0; Part A (one implementer at a time inside it, A1 → A14,
+  but A8 to A10 beside A5 to A7 once A4 is in); Tasks C1 to C4 and C6 (no core input); Task F2's decision on given
+  words (its simulation cases after Task C16).
+- **After A12:** Tasks B1 and B2 (the plugin calls the library's op 16 and replays the rows), and Task C8 onward.
+  Tasks C7, C9 and C10 add rows to `ua-rs` files `pqz-pool-l3-build` changes: after it is in `dev`, or at the end
+  of each table ("Prerequisites"). **After C7 and C10:** Task F1.
+- **After GC and both build branches in `dev`:** Part D in its order (D1 and D5, D2, D3 and D4, D6; D7 beside them;
+  D8 and D9 after D3).
 - **After GD:** Part E (E3 and E6 beside E1 → E2; E4, E5, E7 after E2) and Task F3.
 - **Never in parallel:** two tasks that edit `E/script/modules/entries.json` or `typed_ops.json`'s generator; two
   heavy runs in one work tree (one fixed `capped` slot per tree).
 
-## Questions for the spec
+## Questions for the spec, answered (2026-12-22)
 
-Each is a place where the spec and the code differ or the spec does not say; none is decided here. Spec lines are
-of `docs/superpowers/specs/2026-12-22-pqz-taxed-payment.md` at `d60290f54`.
+Each was a place where the spec and the code differed or the spec did not say. None is open; a spec change is the
+spec's own commit (`3d33de1c3`).
 
-1. **Where the op tag and the forms' codes are pinned** (spec `:979-985`: "generated by `gen_set.py`", "the
-   generator pins it", "assigned by the generator"). In the code the tags of ops 1 to 7 are written in `pqz-stmt`
-   (`pqz-core/stmt/src/lib.rs:250`), `gen_set.py` builds the pool's tags only (`pqz-core/params/sets/gen_set.py:290`),
-   and the relation codes are in `pqz-core/pqzl/rust/src/rel.rs:85-139` and `pqz-core/pqzl/src/pqz_int.h:13-24`.
-   Does the tax tag follow the built ops or the pool? (Tasks A2, A4, A5; controller call 7.)
-2. **What the tax ids' rows of `id-digests.json` hash** (spec `:995-996` asks only that the existing rows do not
-   move). The built digest hashes the constants and all 16 headers, one digest for `PQZL_ID` and the split id
-   (`gen_set.py:1585-1602`). One digest over the eight tax headers for both tax ids, or one per id? (Task A2.)
-3. **"Its gas row in `set.toml`"** for op 16 (spec `:1716`, `:2377`). `set.toml` holds no per-op row
-   (`pqz-core/params/sets/n2304-kmax4096/set.toml:16-21` are the debit bounds); the precompile's rows are
-   `pqz-core/nethermind/chain/engine-pqz*.json`. (Tasks B1, H3.)
-4. **`ua-rs` "reads the terms through a list of nodes"** (spec `:1805-1806`; the tests of `:2071-2170` are headed
-   "`ua-rs`"). `clients/ua-rs/Cargo.toml` names no RPC crate; the agreed reads are
-   `clients/scaas-rpc/src/evm.rs:1046` and `:1065`. Is the serving rule the SDK's, with `ua-rs` checking the
-   value? (Controller call 4; Tasks D5, E1.)
-5. **Which of §6.2's tests run on the built verifier route** (spec `:1774-1790`). The built service serves
-   `/v1/pqz-verdict` only (`scaas-pqz-verifier/src/http.rs:39-40`), checks no `pqzAuth` and has no subject role
-   (`SUBJECT_MISMATCH` occurs nowhere in its `src`). `tax_disclose_auditor_by_record` and the admission tests of
-   VS-0080 need the lean service. (Tasks B2, B3 and the waiting list after B4.)
-6. **The node and `governance_bits.json`** (spec `:2315-2316`, `:2355`: the create row's masks "read from
-   `governance_bits.json` as every bit is"). The node reads no such file; `features` and `lockedFeatures` are plain
-   `uint256` words of the create row (`scaas-node/src/typed.rs:193`). Nothing is planned for it.
-7. **The invoice's vectors** (spec `:664`, `:716`, `:2357`: rows of `pay_request.json`). No `scaas-qr` crate and no
-   such file exist; `docs/superpowers/specs/2026-11-28-qr-payloads.md:3` says nothing is built. (Controller call
-   5; Task G1; Owner question 1.)
-8. **The SDK on opening tokens** (spec `:2218`: form `(1,1,1)` through the SDK). The SDK refuses every opening
-   token and every shared-scope `OFFCHAIN` token for the built ops (`clients/scaas-sdk/src/confidential/pqz.rs:351`,
-   `:360-363`). Task E2 admits them for the taxed entry only; should the spec's §6.5 say so?
-9. **File names of the gas rows** (spec `:2375`: "`reference.json` and `sdk_gas.json`"). The files are
-   `clients/scaas-sdk/gas/reference/*.json` (from `gas/inputs.json`) and
-   `smartcontracts/evm/test/vectors/sdk_gas/*.json`. (Task H2.)
-10. **The vectors' path at `n2048-kmax1024`** (spec `:2352`: `vectors/pqz/<set>/`). That set's files sit at
-    `smartcontracts/vectors/pqz/` itself. (Task A12 follows the built layout.)
+| # | Question | Answer | Where |
+|---|---|---|---|
+| 1 | Where the op tag and the forms' codes are pinned: in `pqz-stmt` by hand, as ops 1 to 7 (`pqz-core/stmt/src/lib.rs` `op_tag`), or generated | Generated, as the spec says. The precedent is the pool's tags (`gen_set.py` `pool_layouts`, written into the generated `sets.rs`). The codes too: once, in the generator's output | controller call 7; Tasks A2, A4, A5, A7 |
+| 2 | What the tax ids' rows of `id-digests.json` hash | One digest for both tax labels, as the two built PQZL labels share one: the set constants, the eight tax headers, the tag and the codes. The built list of headers is not extended | Task A2 |
+| 3 | Op 16's "gas row in `set.toml`" | `set.toml` holds no row per op. The rows are `pqz-core/nethermind/chain/engine-pqz.json`'s; spec corrected | Tasks B1, H5 |
+| 4 | `ua-rs` "reads the terms through a list of nodes" | `ua-rs` has no network code. The SDK reads over `clients/scaas-rpc`; `ua-rs` checks the value and how it was served; the serving rule's tests run in the SDK. Spec corrected | controller call 4; Tasks D5, E1 |
+| 5 | Which tests of §6.2 run on the built verifier route | All but five, which wait for the lean service (controller, 2026-12-22) | controller call 8; Task B2 |
+| 6 | The node and `governance_bits.json` | The node reads no such file; the token checks the create masks; nothing is built in the node for them. The file's readers are `clientkeys`, every `ua-*`, the SDK and forge; spec corrected | Task C2 |
+| 7 | The invoice's rows of `pay_request.json` | They wait for `scaas-qr` (controller, 2026-12-22); the spec's §6.8 already says so | "What waits"; Task E3 |
+| 8 | The SDK refuses opening tokens for the built ops | It admits them for the taxed entry alone; the spec's §6.5 pays on opening tokens through the SDK, so no spec change | Task E2 |
+| 9 | The file names of the SDK's gas rows | `clients/scaas-sdk/gas/reference/` (from `gas/inputs.json`) and `smartcontracts/evm/test/vectors/sdk_gas/`; spec corrected | Task H2 |
+| 10 | The proof vectors' path at `n2048-kmax1024` | That set's files sit at `smartcontracts/vectors/pqz/` itself: `pqz/[<set>/]`; spec corrected | Task A12 |
 
 ## Owner questions
 
-1. **The QR invoice.** `scaas-qr` is planned after the pre-freeze tag; the taxed payment is before the freeze. Does
-   this plan wait for the QR round (Task G1 as written: the invoice's rules now, its wire form and signature
-   later), or is the `pay-request` slice of `scaas-qr` pulled into this round?
-2. **Sizes.** `GovernanceRouter` is 32,525 B against its line of 35,286 B before six ops; module O of kind 12 is
-   34,429 B and module Q of kind 13 33,533 B against 35,570 B. The plan puts the configuration and the entry in two
-   new linked libraries; if a face, a module or the router still crosses its line, the task stops with the sizes.
-   Is a split of the router, or one more module, agreed in advance, or asked then?
-3. **The lean verifier service.** Five tests of the entry's admission wait for it (Part B). Is that order right,
-   or does the lean service come first?
-4. **Pushes.** The pqz gate (Task A14) and the full CI run (Task H5) each need the owner's push word.
+None is open. Asked when they arise: a parameter ruling if a form misses a target at a set (Task A3); a split if a
+size line is crossed (controller call 9); a `debit_min_gas` bound a taxed form passes (Task C15). The owner's word
+is needed for the push to `pqz-gate/pqz-tax` (Task A14), for the full CI run and the calibration (Task H5), and for
+each chain's reset with the new router (Task H1).
 
 ## Coverage
 
@@ -1620,15 +1609,15 @@ of `docs/superpowers/specs/2026-12-22-pqz-taxed-payment.md` at `d60290f54`.
 | PTX-0004 | A1, C12, E2 |
 | PTX-0005 | C4, C11, E6, F2 |
 | PTX-0006 | C3 |
-| PTX-0007 | C5 |
+| PTX-0007 | C4 |
 | PTX-0008 | C2, C6, C11 |
 | PTX-0009 | C11, C12 |
 | PTX-0010 | A1, C10, E2 |
 | PTX-0011 | A10, C13, D4, E1 |
 | PTX-0012 | A1, A8, C11, D1 to D5 |
 | PTX-0013 | A1, A5, D1, C11 (the class rows), F2 (the public-floor column) |
-| PTX-0014 | C2 to C6, C11 |
-| PTX-0015 | C10, C11, D1, E2, E3, E4; G1 (PLANNED: the wire form and the signature) |
+| PTX-0014 | C2, C3, C4, C6, C11 |
+| PTX-0015 | C10, C11, D1, E2, E3, E4; the wire form and the signature PLANNED ("What waits") |
 | PTX-0016 | A10, C13, D3, D8 |
 | PTX-0020 | A4, A5, C10, C12, C13, D2, D3 |
 | PTX-0021 | A2, A4, A11, B1, B2, C8, C10, F1 |
@@ -1638,7 +1627,7 @@ of `docs/superpowers/specs/2026-12-22-pqz-taxed-payment.md` at `d60290f54`.
 | PTX-0031 | C10, C13, F1 |
 | PTX-0032 | C9, C11, D6 |
 | PTX-0033 | A8, B2, C8, C11, C12, D5 |
-| PTX-0034 | A8, B3, C1, C8, C10, C12, C13, C14, D8, D9 |
+| PTX-0034 | A8, B2, C1, C8, C10, C12, C13, C14, D8, D9 |
 | PTX-0035 | C10, C14, D9, E4 |
 | PTX-0040 | F1, F2, F3 |
 | PTX-0041 | C15, E5, F3, H2 |
@@ -1646,35 +1635,34 @@ of `docs/superpowers/specs/2026-12-22-pqz-taxed-payment.md` at `d60290f54`.
 | PTX-0043 | D4, D5, E1; the registry keeping the scoped KEM record's signature in state (R24) is separate work before the freeze and no task here |
 | PTX-0044 | D7, E7; the wrappers and `clientkeys` gain the call later (CLI-SGN-0088's work (2), PLANNED) |
 | §6.1 parameter records | A2, A3 |
-| §6.2 | A11, B1, B2, B3, B4; the lean service's part PLANNED |
+| §6.2 | A11, B1, B2, C16; the lean service's part PLANNED |
 | §6.3 | C1 to C16 |
-| §6.4 | D1 to D9; D10 (PLANNED: the wrappers) |
+| §6.4 | D1 to D9; the wrappers PLANNED ("What waits") |
 | §6.5 | E1 to E7 |
-| §6.6 | G1, G2 (PLANNED) |
+| §6.6 | PLANNED ("What waits"); the surface entry in E2 |
 | §6.7 | F1 to F3 |
 | §6.8 | A1, A10, A12, C2, C7, C9, D7 |
-| §6.9 | C15, H1, H2, H3 |
+| §6.9 | C15, C16 (the deploy), H1, H2, H5 |
 | §7.4 | A5, A6, A7 |
-| §8 | A3, C15, H3 |
+| §8 | A3, C15, H5 |
 
 ### Tests the spec names
 
 | Tests | Where | Task |
 |---|---|---|
 | `blockOrder` | `clientkeys` `test/tax.rule.test.js` | A1 |
-| `tax_records_present` | `test_gen_set.py` | A2 (red), A3 (green) |
+| `tax_records_present` | `test_gen_set.py` | A3 |
 | `tax_block_order`, `tax_len`, `tax_id_serves_only_tax` | `pqz-stmt` | A4 |
 | `payment_seed_does_not_open_fee`, `fee_seed_does_not_open_payment`, `tax_enc_equal_keys_refused`, `tax_auditor_windows`, `tax_related_key_leaks` | `pqz-ffi` `tests/tax_groups.rs` | A8 |
 | `guard_seals_whole_payment`, `guard_runs_with_zero_seals`, `guard_refuses_reused_seed`, `guard_fingerprint_is_the_sealers`, `guard_full_refuses`, `guard_shared_with_single_transfer` | `pqz-ffi` `tests/tax_guard.rs` | A9 (A10 completes the first) |
 | `fee_seed_does_not_open_sealedref`, `sealedref_key_per_payId`, `sealedref_key_apart_from_seed_streams`, `sealedref_same_seed_same_reference_same_bytes`, `sealedref_key_per_context`, `guard_sealedref_samePayId_otherPlaintext_refused` | `pqz-ffi` `tests/tax_envelope.rs`, `tax_guard.rs` | A10 |
-| `tax_verdict_id`, `tax_keys_all_checked`, `tax_request_shape_http` | `scaas-pqz-verifier` | B2 (B4 on anvil) |
-| `tax_disclose_owner_by_record`, `tax_leg_owner_lookup_refuses` | `scaas-pqz-verifier` | B3 |
+| `tax_verdict_id`, `tax_keys_all_checked`, `tax_request_shape_http`, `tax_disclose_owner_by_record`, `tax_leg_owner_lookup_refuses` | `scaas-pqz-verifier` | B2 (C16 on anvil) |
 | `tax_request_admission`, `tax_request_auth_both_transports`, `tax_disclose_auditor_by_record` | `scaas-pqz-verifier` | PLANNED with the lean service (Part B) |
 | `pqz_path`, `pqz_read`, `confidential_pqz`, `proof_store_over_lane_cap_refused` | `ua-rs`, SDK, node (the built readers under 2) | C1 |
 | `test_bit34_msigGrant`, `test_masks_unchanged_otherKinds`, `test_bit34_kinds`, `test_bit21_unchanged`, `test_taxAccount_grantWords_refused`, `test_features_notEnableable`, `test_wrap_underlyingWithBit34_accepted` | `PqzTaxConfig.t.sol`, `GovLeg.t.sol` | C2 (the mapping case of the first: C6) |
 | `test_class_modeTable`, `test_class_unusedParam_refused`, `test_class_add_atOnce`, `test_class_seventeenth_refused`, `test_class_tighten_waits`, `test_class_relax_atOnce_clearsPending`, `test_class_maturedPendingFolds`, `test_class_retire_waitsNotice`, `test_class_retire_cancelledBySet`, `test_class_retiredIdNeverReused`, `test_class_changeOneLeavesOthers`, `test_class_missingRole`, `test_class_wrongChainWord`, `test_init_taxRecipientRuleUnchanged` | `PqzTaxConfig.t.sol` | C3 (the payment case of `test_class_retire_waitsNotice`: C11) |
-| `test_minAmt_zeroAtCreation`, `test_minAmt_raise_waits`, `test_minAmt_lower_atOnce_clearsPending`, `test_minAmt_maturedPendingFolds`, `test_minAmt_aboveMaxShielded_refused`, `test_minAmt_missingRole`, `test_minAmt_wrongChainWord`, `test_minAmt_feature23_off_frozen`, `test_minAmt_changeLeavesClasses`, `test_configUnchanged`, `test_feature23_off_settersRefused`, `test_feature23_off_pendingMatures` | `PqzTaxConfig.t.sol` | C4 (the payment case of `test_minAmt_raise_waits`: C11) |
-| `test_feeFloor_raise_waits`, `test_feeFloor_lower_atOnce`, `test_feeFloor_bothNonZero_refused`, `test_feeFloor_missingRole`, `test_feeFloor_bit23HolderRefused`, `test_feature33_off_floorsFrozen_feeLegChecked` | `PqzTaxConfig.t.sol` | C5 (the fee-leg part of the last: C12) |
+| `test_minAmt_zeroAtCreation`, `test_minAmt_raise_waits`, `test_minAmt_lower_atOnce_clearsPending`, `test_minAmt_maturedPendingFolds`, `test_minAmt_aboveMaxShielded_refused`, `test_minAmt_missingRole`, `test_minAmt_wrongChainWord`, `test_minAmt_feature23_off_frozen`, `test_minAmt_changeLeavesClasses`, `test_configUnchanged`, `test_feature23_off_settersRefused`, `test_feature23_off_pendingMatures` | `PqzTaxConfig.t.sol` | C4 (the payment case of `test_minAmt_raise_waits`: C11; the default account's case of `test_feature23_off_settersRefused`: C6) |
+| `test_feeFloor_raise_waits`, `test_feeFloor_lower_atOnce`, `test_feeFloor_bothNonZero_refused`, `test_feeFloor_missingRole`, `test_feeFloor_bit23HolderRefused`, `test_feature33_off_floorsFrozen_feeLegChecked` | `PqzTaxConfig.t.sol` | C4 (the fee-leg part of the last: C12) |
 | `test_taxAccount_defaultWhenUnset`, `test_taxAccount_entryWins`, `test_taxAccount_zeroReturnsToDefault`, `test_taxAccount_invalid`, `test_taxAccount_bit34Only`, `test_taxAccount_bit34CannotSetClassOrDefault`, `test_taxAccount_limitedGrant_maxUses`, `test_taxAccount_limitedGrant_validUntil`, `test_class_withoutDefaultAccount_refused`, `test_defaultAccount_zeroWhileClassExists_refused`, `test_feature34_off_mappingFrozen_taxStillPaid` | `PqzTaxConfig.t.sol` | C6 (the payment part of the last: C11) |
 | `test_statementView_equalsVerified` | `PqzTax.t.sol` | C8 (completed in C10) |
 | `test_PqzTaxAuthTypehashIsPinned`, `test_UAPqzPayWithTaxTypehashIsPinned`, `test_types_oneTable` | `PqzTax.t.sol` | C9 |
@@ -1693,7 +1681,7 @@ of `docs/superpowers/specs/2026-12-22-pqz-taxed-payment.md` at `d60290f54`.
 | `tail_reader_refuses_fee_blob`, `tax_sealedref_failure_keeps_holder_check`, `tax_sealedref_failure_same_decisions`, `tax_restore_after_key_rotation`, `tax_reference_after_auditor_replaced`, `tax_envelope_reopen_key_replaced` | `ua-rs`, `clientkeys` | D8 |
 | `tax_statement_from_log_after_terms_changed`, `tax_statement_rebuild_chain`, `tax_statement_rebuild_none_after_fee_change`, `tax_rebuild_fee_source` | `ua-rs` | D9 |
 | `tax_key_reads_discovered_node`, `tax_assignment_false_genuine_keys`, `tax_envelope_msig_record_majority`, `tax_envelope_version_latest`, `tax_read_once_per_payment`, `tax_read_incomplete`, `tax_read_batch` | SDK test tree (the spec heads them `ua-rs`; controller call 4), the value cases in D4, D5 | E1 |
-| `tax_invoice`, `tax_invoice_class_match`, `tax_invoice_price`, `tax_invoice_nothing_onchain`, `tax_warns_paid_payId` | SDK (the mapping itself: D1; the wire-form cases of `tax_invoice`: G1, PLANNED) | E3 |
+| `tax_invoice`, `tax_invoice_class_match`, `tax_invoice_price`, `tax_invoice_nothing_onchain`, `tax_warns_paid_payId` | SDK (the mapping itself: D1; the wire-form cases of `tax_invoice`: PLANNED, "What waits") | E3 |
 | `tax_seller_match` | SDK | E4 |
 | `tax_fit_twoLimits`, `tax_fit_capRead`, `tax_fit_signerAtTheBoundary` | SDK | E5 |
 | `tax_minAmt_collapse_warns` | SDK | E6 |
@@ -1702,12 +1690,12 @@ of `docs/superpowers/specs/2026-12-22-pqz-taxed-payment.md` at `d60290f54`.
 | `tax_fee_floor_below_quote_refused`, `tax_fee_floor_scale`, `tax_fee_pub_reaches_operator`, `tax_fee_floor_reads_current_minAmt`, `tax_fee_payee_not_operator_refused` | `scaas-node` | F2 |
 | `tax_exceeds_chain_limit_twoLimits`, `tax_terms_mismatch_terminal`, `tax_relay_ignores_opening` | `scaas-node` | F3 |
 
-Named by the spec without an identifier, each with its task: the `rule.json` rows and the generator's two self-test controls (A1); the decoder negatives of §4.3 (A4, `tax_every_rule_rejects`); `pqzl/rust/tests/tax.rs`'s per-form proofs, per-row negatives and hook provers, through C, wasm32 and both verifiers (A5, A6, A7); the `opening.json` rows and the equal-KEM-key row (A9, A12); the `envelope.json` rows and negatives (A10, D4); the `verify_input`, plugin and `pqz-offchain` rows of op 16 (A11, B1); `pqz-vectors --check` and `pqz_kat.py --check` (A12); the `typed_ops.json` rows (C7, C9, D7); the `selector_audit` rows and the node's allow-list equality (C7, C10); `PqzTaxInvariants.t.sol` (C14); the `guard_sealedref_…_otherContext_refused` case (A10); the SDK flow tests of §6.5 (E2); the node's e2e on anvil (F3); `worstcase_noise.json` unchanged (A12). The verifier-service spec's `tax_request_largest` and `tax_row_lands` wait with the lean service (Part B). Added by this plan (Review Focus): `test_feePayee_isBeneficiary_lands` (C12), `test_shieldIn_paysFromTopUp_bothKinds` (C10), `tax_rebuild_after_change_fresh_salt` (D2, E2), `tax_second_in_flight_refused_then_rebuilt` (E2), `test_noticeZero_inForceAtOnce` (C3, C4, C5).
+Named by the spec without an identifier, each with its task: the `rule.json` rows and the generator's two self-test controls (A1); the decoder negatives of §4.3 (A4, `tax_every_rule_rejects`); `pqzl/rust/tests/tax.rs`'s per-form proofs, per-row negatives and hook provers, through C, wasm32 and both verifiers (A5, A6, A7); the `opening.json` rows and the equal-KEM-key row (A9, A12); the `envelope.json` rows and negatives (A10, D4); the `verify_input`, plugin and `pqz-offchain` rows of op 16 (A11, B1); `pqz-vectors --check` and `pqz_kat.py --check` (A12); the `typed_ops.json` rows (C7, C9, D7); the `selector_audit` rows and the node's allow-list equality (C7, C10); `PqzTaxInvariants.t.sol` (C14); the `guard_sealedref_…_otherContext_refused` case (A10); the SDK flow tests of §6.5 (E2); the node's e2e on anvil (F3); `worstcase_noise.json` unchanged (A12). The verifier-service spec's `tax_request_largest` and `tax_row_lands` wait with the lean service (Part B). Added by this plan (Review Focus): `test_feePayee_isBeneficiary_lands` (C12), `test_shieldIn_paysFromTopUp_bothKinds` (C10), `tax_rebuild_after_change_fresh_salt` (D2, E2), `tax_second_in_flight_refused_then_rebuilt` (E2), `test_noticeZero_inForceAtOnce` (C3, C4).
 
 ## Execution notes
 
 - A task that cannot state its red (the test passes before the change) stops: the test cannot fail.
-- A task that finds the spec and the code differ in a way the Questions do not list stops and adds the question
+- A task that finds the spec and the code differ in a way the answered Questions do not cover stops and reports it
   with `file:line`; it does not choose.
 - The estimates of the spec's §8 are not acceptance criteria. A figure far from its estimate is recorded beside it
   and reported.
