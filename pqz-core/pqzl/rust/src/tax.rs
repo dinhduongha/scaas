@@ -4,7 +4,6 @@
 //! equations (the verifier) and into digits and carries (the prover). UNAUDITED.
 use crate::rel::word64;
 use crate::{Wiped, HEADER_BYTES};
-use alloc::vec::Vec;
 
 /// 10^6 ppm = 100 %
 const PPM: u64 = 1_000_000;
@@ -33,9 +32,13 @@ pub struct TaxTerms {
 }
 
 impl TaxTerms {
-    /// The terms of a statement's block (the bytes after the header); `None` if a word is above its range, or a fee word is
-    /// set without a fee payee. Prover and verifier take every public coefficient of the bound rows from here.
+    /// The terms of a statement's block, the 384 bytes after the header; `None` for another length, for a word above its
+    /// range, or for a fee word set without a fee payee. Prover and verifier take every public coefficient of the bound rows
+    /// from here.
     pub fn read(block: &[u8]) -> Option<TaxTerms> {
+        if block.len() != 384 {
+            return None;
+        }
         let word = |i: usize, max: u64| match word64(&block[32 * i..32 * i + 32]) {
             (x, true) if x <= max => Some(x),
             _ => None,
@@ -155,8 +158,9 @@ pub(crate) struct Bound {
     pub(crate) pubc: [i64; POS],
 }
 
-/// The rows L, U and, with a fee leg, F, in the order of their bits: L, U, (row M), F.
-pub(crate) fn bounds(t: &TaxTerms) -> Vec<Bound> {
+/// The rows L, U and F, the first [`rows`] of them a statement's (F only with a fee leg). A fixed array: no allocation that
+/// could fail.
+pub(crate) fn bounds(t: &TaxTerms) -> [Bound; 3] {
     let p = PPM as i64;
     // `10^6 x + (10^6 − 1) ≥ rate N + 10^6 floor`, x the leg's amount
     let floor = |base, leg, rate: u64, fl: u64| Bound {
@@ -164,22 +168,20 @@ pub(crate) fn bounds(t: &TaxTerms) -> Vec<Bound> {
         legs: [(leg, p), (0, -(rate as i64))],
         pubc: core::array::from_fn(|i| digit(PPM - 1, i) - p * digit(fl, i)),
     };
-    let mut v = Vec::with_capacity(3);
-    v.push(floor(0, 1, t.tax_rate_lo, t.tax_floor));
-    v.push(Bound {
-        base: BOUND_BITS,
-        legs: [(0, t.tax_rate_hi as i64), (1, -p)],
-        pubc: core::array::from_fn(|i| p * digit(t.tax_cap, i)),
-    });
-    if t.fee_leg {
-        v.push(floor(
-            2 * BOUND_BITS + MIN_BITS,
-            2,
-            t.fee_rate_lo,
-            t.fee_floor,
-        ));
-    }
-    v
+    [
+        floor(0, 1, t.tax_rate_lo, t.tax_floor),
+        Bound {
+            base: BOUND_BITS,
+            legs: [(0, t.tax_rate_hi as i64), (1, -p)],
+            pubc: core::array::from_fn(|i| p * digit(t.tax_cap, i)),
+        },
+        floor(2 * BOUND_BITS + MIN_BITS, 2, t.fee_rate_lo, t.fee_floor),
+    ]
+}
+
+/// how many of [`bounds`] a statement has
+pub(crate) fn rows(t: &TaxTerms) -> usize {
+    2 + usize::from(t.fee_leg)
 }
 
 /// row M's first bit slot
@@ -193,6 +195,20 @@ pub(crate) const fn bits(fee_leg: bool) -> usize {
 mod tests {
     use super::*;
 
+    /// the reader takes exactly the block's 384 bytes: a shorter one is refused, not read past its end, a longer one too
+    #[test]
+    fn terms_take_exactly_one_block() {
+        let mut b = [0u8; 385];
+        b[64] = 1; // a fee payee
+        b[3 * 32 + 31] = 7; // taxRateLo
+        let t = TaxTerms::read(&b[..384]).expect("384 bytes");
+        assert_eq!((t.fee_leg, t.tax_rate_lo), (true, 7));
+        // 100: a cut word; 319: the last numeric word cut; 320, 352: payId, envHash missing
+        for n in [0, 1, 100, 319, 320, 352, 383, 385] {
+            assert_eq!(TaxTerms::read(&b[..n]), None, "{n} bytes");
+        }
+    }
+
     /// PTX-0023's shape, by its own count: 22 positions, slack digits of 4 bits, carries of 22 bits around 2^21, 550 bits a
     /// row L, U or F, 79 for row M; and the rows' places in the bit order
     #[test]
@@ -204,8 +220,8 @@ mod tests {
             fee_leg: true,
             ..TaxTerms::default()
         };
-        let at: Vec<usize> = bounds(&t).iter().map(|b| b.base).collect();
-        assert_eq!((at, MIN_BASE), (alloc::vec![0, 550, 1_179], 1_100));
-        assert_eq!(bounds(&TaxTerms::default()).len(), 2);
+        assert_eq!(bounds(&t).map(|b| b.base), [0, 550, 1_179]);
+        assert_eq!(MIN_BASE, 1_100);
+        assert_eq!((rows(&t), rows(&TaxTerms::default())), (3, 2));
     }
 }

@@ -116,14 +116,59 @@ fn measure<R>(cap: Option<usize>, deny: u64, f: impl FnOnce() -> R) -> (R, usize
 }
 
 /// one row per relation code (14), the first of the vectors
+/// one row per relation, the taxed form with every object among them (feature `bench`: its honest statement)
 fn rows() -> Vec<Row> {
     let mut v: Vec<Row> = Vec::new();
+    #[cfg(feature = "bench")]
+    {
+        let b = pqzl::bench::Bench::new().expect("bench setup");
+        let rel = pqzl::bench::TAX_REL + 7;
+        let (op, code, stmt, wit) = b.instance(rel);
+        let rnd32 = [0x5a; 32];
+        v.push(Row {
+            name: pqzl::bench::NAMES[rel].into(),
+            op,
+            code,
+            stmt: stmt.to_vec(),
+            proof: Ctx::new()
+                .prove(op, stmt, wit, &rnd32)
+                .expect("the honest taxed payment"),
+            wit: wit.to_vec(),
+            rnd32,
+        });
+    }
     for r in common::pqzl_rows() {
         if !v.iter().any(|x| x.code == r.code) {
             v.push(r);
         }
     }
     v
+}
+
+/// building the statement of a taxed payment, every allocation denied in turn: `Error::Memory`, never an abort, and the
+/// same `Ctx` answers afterwards. A one-byte proof ends the verify right after the statement is built (Ok(false))
+#[cfg(feature = "bench")]
+#[test]
+fn tax_statement_denials() {
+    let b = pqzl::bench::Bench::new().expect("bench setup");
+    let mut c = Ctx::new();
+    for form in [0, 7] {
+        let (op, _, st, _) = b.instance(pqzl::bench::TAX_REL + form);
+        assert_eq!(c.try_verify(op, st, &[1]), Ok(false), "the keys, once");
+        let (r, _, n, _) = measure(None, 0, || c.try_verify(op, st, &[1]));
+        assert_eq!(r, Ok(false));
+        assert!(n > 100, "{n} allocations");
+        for k in 1..=n {
+            let (r, _, _, denied) = measure(None, k, || c.try_verify(op, st, &[1]));
+            assert_eq!(
+                (r, denied > 0),
+                (Err(Error::Memory), true),
+                "form {form}: allocation {k} of {n}"
+            );
+        }
+        assert_eq!(c.try_verify(op, st, &[1]), Ok(false), "usable after");
+        println!("R_TX_TAX form {form:03b}: each of {n} allocations of the statement denied: Error::Memory");
+    }
 }
 
 const MIB: usize = 1 << 20;

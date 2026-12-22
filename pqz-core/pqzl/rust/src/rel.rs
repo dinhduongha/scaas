@@ -907,7 +907,7 @@ fn build_debit(a: &mut PolyMat, stmt: &[u8], r: &Rel) -> Result<Built, Error> {
 /// R_TX_TAX's rows L, U, M and F (PTX-0023) as evaluation equations over the same digit slots 64 j + 4 i + b as rows 3, 5
 /// and 7: a leg's digit above index 15 is the constant 0 and the end carries k[21], m[15] are 0 (neither is witness)
 fn tax_rows(s: &mut Sys<'_>, h: &Shape, x: &TaxTerms, acc: &mut [Poly]) -> Result<(), Error> {
-    for b in &tax::bounds(x) {
+    for b in &tax::bounds(x)[..tax::rows(x)] {
         let (y, k) = (h.tb + b.base, h.tb + b.base + 4 * tax::POS);
         for i in 0..tax::POS {
             acc_zero(acc);
@@ -966,7 +966,7 @@ fn tax_bits(h: &Shape, x: &TaxTerms, d: &[[i64; 16]], s1: &mut PolyVec) -> bool 
     let mut bad = false;
     // the running value, the carry, row M's carry: secret, wiped on return
     let mut st = Wiped([0i64; 3]);
-    for b in &tax::bounds(x) {
+    for b in &tax::bounds(x)[..tax::rows(x)] {
         st[1] = 0;
         for i in 0..tax::POS {
             st[0] = b.pubc[i] + st[1];
