@@ -1,0 +1,11 @@
+# 7 mutants at commit d583f71c1 (name | outcome | test)
+published-skips-request-sig | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_published -- --exact substituted_ak_refused
+published-skips-kem-sig | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_published -- --exact substituted_kempk_with_matching_hash_refused
+published-id-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_published -- --exact key_data_of_other_ua_refused
+published-msig-ignores-agreement | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_published -- --exact msig_never_updated_refused_without_agreement_verified_with
+published-accepts-q-alone | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_published -- --exact musig2_verified_from_key_data_refused_with_only_q
+published-skips-request-kemhash | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_published -- --exact request_naming_key_a_read_with_record_b_refused
+published-kemhash-mismatch-as-unverified | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_published -- --exact request_naming_key_a_read_with_record_b_refused
+published-piece-count-unbounded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_published -- --exact kem_record_piece_count_at_its_bound_read_one_over_refused
+published-piece-count-after-read | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_published -- --exact kem_record_piece_count_at_its_bound_read_one_over_refused
+9 mutants, 9 killed, 0 survived (0 killed elsewhere), 0 not loaded
