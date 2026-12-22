@@ -266,7 +266,7 @@ derivation, both roles, the same plaintext, sealing, bytes (1,680 B) and `envHas
   watch A, reads B's `payNo` (PTX-0011's "one key, two exposures", across tokens). The seller's wallet says so
   when it dedicates a version and when it exports a per-version key, and a seller that wants the separation
   publishes its general version after the dedicated one, so that the general one is the latest, or asks buyers
-  for no envelope. Owner question [O4](#12-owner-questions).
+  for no envelope. Decided as applied: [O4](#12-owner-questions).
 - **Storage:** [ZTX-0023](#ZTX-0023).
 
 *Tests:* `envelope.json` rows with family 1 (seal, open, the recomputed `payId`), read by `zether-prover`,
@@ -983,7 +983,7 @@ statement view, `taxedEntry`, `payEnvelope`,
   `ChainEnvCode.MAX_DEPS` 5 → 7 (the factory's bytecode and its baseline row, old → new in the commit),
   `clientkeys`' `factory.js`, the node's `ENV_MAX_DEPS`, `zether-read-balance`'s bound, `IOpenFactory.sol`'s
   comment, `docs/node/job-api.md`, `test/v2/Factory.t.sol`, and new rows of six and seven dependencies in
-  `create3_kat.json` beside the unchanged ones. Owner question [O3](#12-owner-questions).
+  `create3_kat.json` beside the unchanged ones. Decided as applied: [O3](#12-owner-questions).
 
 *Tests:* the size gate on every new unit; `LinkClosure` pins; `ZetherTaxLib.t.sol` `test_delegatecallContext`
 (the library reads the token's storage and ticket, never its own); `Factory.t.sol`
@@ -1418,8 +1418,8 @@ the PQZ spec); **O2**, the words an earlier payment was proven against: not kept
 is optional by default however many classes are live, and a token-wide setting under bit 23 requires it
 (Z-R15, PTX-0015).
 
-**Open**, from the Codex review of 2026-12-22, each with its proposal applied in the text above; none blocks the
-plan.
+**Decided as applied** (controller's call 2026-12-22; owner: no, the owner may override), from the Codex review of 2026-12-22; no question
+is open.
 
 - **O3. The cap of release dependencies goes from 5 to 7** (ZTX-0025): one position for the tax verifier, one for
   the pool's taxed verifier, each read from the env as the pool's verifier is. *Proposal, applied.* Not taken: a

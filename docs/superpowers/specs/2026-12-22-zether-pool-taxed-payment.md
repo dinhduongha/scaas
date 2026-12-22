@@ -579,7 +579,7 @@ envelope and memo in state; every reader from state.**
   from position 0 that the user asks for by name, which is the read of a fresh wallet and tells a node nothing
   more. Until then the spend is shown as a taxed payment whose details are not recovered. Keeping the taxed page
   below the checkpoint was weighed and not taken: 1.5 to 5.5 KB a taxed spend, for every reader of the pool
-  (owner question P6).
+  (decided as applied, P6).
 - **Every built reader gets a kind-4 branch, and none treats kind 4 as kind 3.** The line walker (`ua-rs`
   `wallet/pool/recover.rs`) follows a kind 4 spend as a kind 3 one on the note side: `w` from `wMemo` with the
   change's leaf word, the change `v − w − fee`. A credit of a taxed spend is read per leg from the taxed page: a
@@ -1044,7 +1044,8 @@ mapping's bit 34, `minAmt` under bit 23 and the two member routes of `ua-rs` (Z-
 single-use request, and no form removed for a chain's gas limit; the seller's request is optional by default
 however many classes are live, and a token-wide setting under bit 23 requires it (Z-R15 of part 1).
 
-**Owner questions** from the Codex review of 2026-12-22, each with its proposal applied; none blocks the plan:
+**Decided as applied** (controller's call 2026-12-22; owner: no, the owner may override), from the Codex review of
+2026-12-22; no question is open:
 
 - **P4. One admission rule for the relayer** (ZPX-0015): `paid` is the public fee when it is payable to the node
   plus the public floor of the hidden fee when that is, against one quote; two announce fields. *Applied.*
