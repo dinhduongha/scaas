@@ -51,6 +51,16 @@ impl Transcript {
         }
     }
 
+    /// A transcript that goes on from `st`, a [`Transcript::state`] another holder of this transcript handed over (a range
+    /// proof on a Σ transcript kept elsewhere). `st` must already bind the statement and every commitment proven on.
+    pub fn from_state(st: [u8; 32]) -> Self {
+        Self {
+            st,
+            ops: vec![],
+            states: vec![],
+        }
+    }
+
     fn step(&mut self, kind: u8, label: &str, data: Option<&[u8]>) {
         assert!(label.len() < 256);
         let mut b = Vec::with_capacity(38 + label.len() + data.map_or(0, |d| d.len()));

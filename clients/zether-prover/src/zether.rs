@@ -587,8 +587,8 @@ pub fn prove_transfer_core<C: ZCurve, R: RngCore + CryptoRng>(
         ]),
     );
     let c = nz_challenge::<C>(&mut tr, "sigma.c")?;
-    let bp_v = bp::prove_unchecked(&mut tr, gens, N_V, &w.v, &w.gamma_v, &mut n)?;
-    let bp_b = bp::prove_unchecked(&mut tr, gens, N_B, &w.b_prime, &w.gamma_b, &mut n)?;
+    let bp_v = bp::prove_low_bits(&mut tr, gens, N_V, &w.v, &w.gamma_v, &mut n)?;
+    let bp_b = bp::prove_low_bits(&mut tr, gens, N_B, &w.b_prime, &w.gamma_b, &mut n)?;
     Ok(TransferProof {
         v_v,
         v_b,
@@ -1721,7 +1721,7 @@ pub fn prove_transfer_multi_core<C: ZCurve, R: RngCore + CryptoRng>(
     let c = nz_challenge::<C>(&mut tr, "sigma.c")?;
     let mut legs = Vec::with_capacity(leg_pts.len());
     for (j, [v_v, a_out, a_aud, a_daud, a_vv]) in leg_pts.into_iter().enumerate() {
-        let bp_v = bp::prove_unchecked(&mut tr, gens, N_V, &w.v[j], &w.gamma_v[j], &mut n)?;
+        let bp_v = bp::prove_low_bits(&mut tr, gens, N_V, &w.v[j], &w.gamma_v[j], &mut n)?;
         let [k_v, k_gv, k_t] = &k[j];
         legs.push(LegProof {
             v_v,
@@ -1739,7 +1739,7 @@ pub fn prove_transfer_multi_core<C: ZCurve, R: RngCore + CryptoRng>(
             bp_v,
         });
     }
-    let bp_b = bp::prove_unchecked(&mut tr, gens, N_B, &w.b_prime, &w.gamma_b, &mut n)?;
+    let bp_b = bp::prove_low_bits(&mut tr, gens, N_B, &w.b_prime, &w.gamma_b, &mut n)?;
     let [v_b, a_y, a_d, a_deb, a_bal, a_vb] = head;
     Ok(MultiTransferProof {
         v_b,
@@ -2247,7 +2247,7 @@ pub fn prove_burn_core<C: ZCurve, R: RngCore + CryptoRng>(
     tr.absorb("statement", &stmt);
     tr.absorb("sigma.commit", &cat::<C>(&[&v_b, &a_y, &a_bal, &a_vb]));
     let c = nz_challenge::<C>(&mut tr, "sigma.c")?;
-    let bp_b = bp::prove_unchecked(&mut tr, gens, N_B, &w.b_prime, &w.gamma_b, &mut n)?;
+    let bp_b = bp::prove_low_bits(&mut tr, gens, N_B, &w.b_prime, &w.gamma_b, &mut n)?;
     Ok(BurnProof {
         v_b,
         a_y,

@@ -24,6 +24,10 @@ bn254 = ["dep:ark-bn254"]
 # ARCH-POS-0013 (ua-rs-sign T15c): api's raw commands that decrypt or open a caller's ciphertext (`api::HAZMAT`). Off by default and
 # in every wasm build; the tests, the vector / CLI tools of the CI and ua-rs's `vectors` turn it on.
 hazmat = []
+# Test-only (the taxed payment's plan, controller call 2; as zether-pool's): the provers that skip the witness check, the
+# verifiers with one check removed, the fixtures out of range and the taxed vectors' generator. Off by default and in every
+# wasm build (scripts/check_test_features.py).
+test-hooks = []
 
 [dependencies]
 ark-ff = "0.6"
