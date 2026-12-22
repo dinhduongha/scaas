@@ -54,6 +54,16 @@
    "TRANSFER-SPLIT": 111744,
    "TRANSFER-SPLIT0": 93184
   },
+  "tax": {
+   "S0F0A0": 93696,
+   "S0F0A1": 112384,
+   "S0F1A0": 130688,
+   "S0F1A1": 149504,
+   "S1F0A0": 112128,
+   "S1F0A1": 130816,
+   "S1F1A0": 149120,
+   "S1F1A1": 167936
+  },
   "bundle": 13480,
   "bundle0": 13388
  },
@@ -63,8 +73,16 @@
  "pqzl_id": "9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
  "pqzl_split_label": "scaas/pqz/lnp22/mlwe-d64k36-q46l4/split-v2",
  "pqzl_split_id": "63c37fa44773530621cbda7993baa450a3212626bd798e91b78a95fbfd6a3194",
+ "pqzl_tax_label": "scaas/pqz/lnp22/mlwe-d64k36-q46l4/tax-v1",
+ "pqzl_tax_id": "c8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882",
+ "pqzl_tax_split_label": "scaas/pqz/lnp22/mlwe-d64k36-q46l4/tax-split-v1",
+ "pqzl_tax_split_id": "10926cceddba4eda034865920179b3a312aa6ff50dd6ec1bb0e110fdd04ed0e6",
  "pqzh_label": "scaas/pqz/pqzh/ligero-fq46-n45752k952t120-keccak256-zk-proven/v4",
  "pqzh_id": "13c3adfc75c8afc38883b91793de43f4c22bcdd9c12da1af04b64c893fed70d6",
+ "tax_op": [
+  "SCAAS-PQZ-OP-TRANSFER-TAX-V1",
+  "76cbd0339975c91d83daf2dc941d5f1a8ece1636f1c98c04c9c71e323745141c"
+ ],
  "pqzh_preset": {
   "radices": [
    2,

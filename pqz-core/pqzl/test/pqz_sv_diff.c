@@ -104,8 +104,9 @@ static const struct {
 static uint8_t txm_stmt[NTXD][TXM_ST_MAX], txm_wit[NTXD][PQZ_TXM_WIT_BYTES(PQZ_TXM_MAX_LEGS, 1)];
 static char txm_name[NTXD][16];
 
-#define TXS_REL (6 + NTXD) /* R_TXS, then R_TXS0 (as pqz_bench's order) */
-#define NREL (8 + NTXD)    /* R_TX0 is op 1 with the 66,560-byte statement: relations are named by index, not by op */
+#define TXS_REL (6 + NTXD)  /* R_TXS, then R_TXS0 (as pqz_bench's order) */
+#define TAX_REL0 (8 + NTXD) /* the eight forms of R_TX_TAX (op 16), on the bench's honest statements */
+#define NREL (16 + NTXD)    /* R_TX0 is op 1 with the 66,560-byte statement: relations are named by index, not by op */
 static const char *RN[NREL] = {"R_REG", "R_TX", "R_BURN", "R_DS", "R_DR", "R_TX0"};
 static uint8_t OPS[NREL] = {PQZ_OP_REGISTER,        PQZ_OP_TRANSFER,          PQZ_OP_BURN,
                             PQZ_OP_DISCLOSE_SENDER, PQZ_OP_DISCLOSE_RECEIVER, PQZ_OP_TRANSFER};
@@ -127,6 +128,12 @@ static size_t NCOEF[NREL] = {PQZ_N,
                              (PQZ_DISC_STMT_BYTES - PQZ_DISC_PK) / 8,
                              (PQZ_DISC_STMT_BYTES - PQZ_DISC_PK) / 8,
                              (PQZ_TX0_STMT_BYTES - PQZ_HEADER_BYTES) / 8};
+static void be8(uint8_t *p, uint64_t v) {
+    for (int b = 7; b >= 0; b--)
+        *p++ = (uint8_t)(v >> (8 * b));
+}
+#define TAX_KEY key_t_
+#include "pqz_tax_fx.h"
 static void txm_tables(void) {
     for (int t = 0; t < NTXD; t++) {
         const int rel = 6 + t;
@@ -145,13 +152,16 @@ static void txm_tables(void) {
         WIT[rel] = a ? txs_wit : txs0_wit, WLEN[rel] = a ? sizeof txs_wit : sizeof txs0_wit;
         POLY0[rel] = PQZ_HEADER_BYTES, NCOEF[rel] = (STLEN[rel] - PQZ_HEADER_BYTES) / 8;
     }
+    for (int t = 0; t < 8; t++) {
+        const int rel = TAX_REL0 + t;
+        RN[rel] = TAX_NAME[t], OPS[rel] = PQZ_OP_TRANSFER_TAX, MOP[rel] = TAX_CODE[t];
+        STMT[rel] = tax_stmt[t], STLEN[rel] = TAX_STLEN[t], WIT[rel] = tax_wit[t],
+        WLEN[rel] = TAX_WIT_BYTES((unsigned)t);
+        POLY0[rel] = PQZ_HEADER_BYTES + PQZ_TAX_BLOCK_BYTES, NCOEF[rel] = (STLEN[rel] - POLY0[rel]) / 8;
+    }
 }
 static const uint8_t PSID[32] = PQZ_PROOF_SYSTEM_ID;             /* statement bytes 32..63 (hashed only) */
 static const uint8_t PSID_SPLIT[32] = PQZ_PROOF_SYSTEM_SPLIT_ID; /* R_TXS / R_TXS0 */
-static void be8(uint8_t *p, uint64_t v) {
-    for (int b = 7; b >= 0; b--)
-        *p++ = (uint8_t)(v >> (8 * b));
-}
 
 /* a fresh R_REG statement: new key, message, prefix byte */
 static void make_reg(void) {
@@ -467,7 +477,7 @@ static double now_ms(void) {
 }
 
 #define K_AUD (NK - 2) /* stmt_auditor: the auditorOn word of R_TX / R_TX0 / R_TXM changed (P6e R6), must be rejected */
-#define K_LEGS (NK - 3)   /* stmt_legs: the M word of R_TXM changed (P6-ANON R4), must be rejected */
+#define K_LEGS (NK - 3) /* stmt_legs: R_TXM's M word (P6-ANON R4) or R_TX_TAX's rule block changed, must be rejected */
 static long aud_accepted; /* accepts of stmt_auditor / stmt_legs cases by either verifier (must be 0) */
 
 static void check(int kind, int rel, const uint8_t *st, size_t stlen, const uint8_t *pf, size_t len) {
@@ -548,9 +558,9 @@ static void mutate_round(int rel, const uint8_t *st, size_t stlen, size_t len, i
                                  R_TX0 fee, R_BURN fee / amount, disclosure amount */
     {
         memcpy(st2, st, stlen);
-        size_t w = op == PQZ_OP_TRANSFER || op == PQZ_OP_TRANSFER_MULTI ? PQZ_HDR_FEE
-                   : op == PQZ_OP_BURN                                  ? (rnd() & 1 ? PQZ_HDR_FEE : PQZ_HDR_AMOUNT)
-                                                                        : PQZ_DISC_AMOUNT;
+        size_t w = op == PQZ_OP_TRANSFER || op == PQZ_OP_TRANSFER_MULTI || op == PQZ_OP_TRANSFER_TAX ? PQZ_HDR_FEE
+                   : op == PQZ_OP_BURN ? (rnd() & 1 ? PQZ_HDR_FEE : PQZ_HDR_AMOUNT)
+                                       : PQZ_DISC_AMOUNT;
         st2[w + (rnd() % 4 == 0 ? rnd() % 24 : 30 + rnd() % 2)] ^= (uint8_t)(1 + rnd() % 15);
         check(10, rel, st2, stlen, pf, len);
     }
@@ -575,7 +585,14 @@ static void mutate_round(int rel, const uint8_t *st, size_t stlen, size_t len, i
         }
         check(K_LEGS, rel, st2, stlen, pf, len);
     }
-    if (op == PQZ_OP_TRANSFER || op == PQZ_OP_TRANSFER_MULTI) /* the auditorOn word: the other form's value, 2, or a
+    if (op == PQZ_OP_TRANSFER_TAX) { /* a word of the rule block, or any other byte of it */
+        memcpy(st2, st, stlen);
+        const unsigned w = (unsigned)(rnd() % 12), b = rnd() & 1 ? 31 : (unsigned)(rnd() % 32);
+        st2[PQZ_HEADER_BYTES + 32 * w + b] ^= (uint8_t)(1 + rnd() % 255);
+        check(K_LEGS, rel, st2, stlen, pf, len);
+    }
+    if (op == PQZ_OP_TRANSFER || op == PQZ_OP_TRANSFER_MULTI ||
+        op == PQZ_OP_TRANSFER_TAX) /* the auditorOn word: the other form's value, 2, or a
                                                                 random high byte set */
     {
         memcpy(st2, st, stlen);
@@ -653,7 +670,8 @@ static int bad_length_before_keys(void) {
              {PQZ_OP_DISCLOSE_RECEIVER, PQZ_DISC_STMT_BYTES, 0, 0},
              {PQZ_OP_TRANSFER_MULTI, PQZ_TXM_STMT_BYTES(2, 1), 2, 1},
              {PQZ_OP_TRANSFER, PQZ_TXS_STMT_BYTES, 0, 1},
-             {PQZ_OP_TRANSFER, PQZ_TXS0_STMT_BYTES, 0, 0}};
+             {PQZ_OP_TRANSFER, PQZ_TXS0_STMT_BYTES, 0, 0},
+             {PQZ_OP_TRANSFER_TAX, PQZ_TAX000_STMT, 0, 0}};
     const size_t used = pqz_arena_used();
     int bad = 0;
     memset(st2, 0, sizeof st2);
@@ -685,7 +703,7 @@ int main(int argc, char **argv) {
                            argc > 8 ? atoi(argv[8]) : ntx,
                            argc > 9 ? atoi(argv[9]) : ntx};
     const int ntxm = argc > 10 ? atoi(argv[10]) : 0, ntxs = argc > 11 ? atoi(argv[11]) : ntx;
-#define NP(rel) ((rel) < 6 ? nps[rel] : (rel) >= TXS_REL ? ntxs : ntxm)
+#define NP(rel) ((rel) < 6 ? nps[rel] : (rel) >= TAX_REL0 ? ntxm > 0 : (rel) >= TXS_REL ? ntxs : ntxm)
     const char *amb = getenv("PQZ_ARENA_MB");
     const size_t arena_bytes = amb != NULL ? (size_t)atoi(amb) << 20 : ARENA_BYTES;
     void *arena = malloc(arena_bytes);
@@ -697,6 +715,10 @@ int main(int argc, char **argv) {
         return 1;
     }
     txm_tables();
+    if (!setup_tax()) {
+        printf("{\"error\": \"R_TX_TAX setup\"}\n");
+        return 1;
+    }
     int prg = pqz_sv_test_prg(200);
     printf("{\"prg_mismatches\": %d}\n", prg);
     fails += prg != 0;
@@ -723,6 +745,8 @@ int main(int argc, char **argv) {
                 make_tx(); /* both transfer forms */
             else if (rel == 2)
                 make_burn();
+            else if (rel >= TAX_REL0)
+                ; /* setup_tax's statement */
             else if (rel >= TXS_REL) {
                 make_tx();
                 if (!make_txs(rel == TXS_REL)) {

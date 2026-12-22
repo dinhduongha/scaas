@@ -206,7 +206,7 @@ pub fn try_enc_win(
             e2: c.e2,
             ctr: c.ctr,
         })),
-        Err(::pqzl::Error::Input | ::pqzl::Error::Reject) => Ok(None),
+        Err(::pqzl::Error::Input | ::pqzl::Error::Reject | ::pqzl::Error::Tax(_)) => Ok(None),
         Err(::pqzl::Error::Memory | ::pqzl::Error::Internal) => Err(NodeFault),
     }
 }
@@ -246,7 +246,7 @@ pub fn prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8
         .map_err(|e| match e {
             Internal => 1,
             Memory => 2,
-            Input => 3,
+            Input | Tax(_) => 3, // the builder names a taxed refusal before it proves (PTX-0012)
             Reject => 4,
         })
 }

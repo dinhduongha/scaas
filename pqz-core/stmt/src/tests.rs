@@ -196,10 +196,17 @@ fn other_sets_ids_refused() {
         &[
             ("pqzl", PQZL_ID),
             ("pqzl_split", PQZL_SPLIT_ID),
+            ("pqzl_tax", tax::PQZL_TAX_ID),
+            ("pqzl_tax_split", tax::PQZL_TAX_SPLIT_ID),
             ("pqzh", PQZH_ID),
         ]
     } else {
-        &[("pqzl", PQZL_ID), ("pqzl_split", PQZL_SPLIT_ID)]
+        &[
+            ("pqzl", PQZL_ID),
+            ("pqzl_split", PQZL_SPLIT_ID),
+            ("pqzl_tax", tax::PQZL_TAX_ID),
+            ("pqzl_tax_split", tax::PQZL_TAX_SPLIT_ID),
+        ]
     };
     assert_eq!(mine, want, "this set's ids in ALL_IDS");
     let others: Vec<_> = ALL_IDS.iter().filter(|(s, _, _)| *s != SET).collect();
@@ -1389,5 +1396,351 @@ fn multi_oversize_shapes() {
                 assert_eq!(parse_multi(&b).unwrap().encode().unwrap(), b);
             }
         }
+    }
+}
+
+/// a taxed statement's parts, every optional object in store
+struct TaxObjs {
+    o: Objs,
+    vs: Vec<u8>,
+    v_as: Vec<u8>,
+}
+
+fn tax_objs() -> TaxObjs {
+    TaxObjs {
+        o: objs(),
+        vs: poly_bytes(48, 9),
+        v_as: poly_bytes(48, 10),
+    }
+}
+
+fn tax_block(fee_leg: bool) -> tax::TaxBlock {
+    tax::TaxBlock {
+        payee: [0x11; 32],
+        tax_account: [0x22; 32],
+        fee_payee: if fee_leg { [0x33; 32] } else { [0; 32] },
+        tax_rate_lo: 80_000,
+        tax_floor: 5,
+        tax_rate_hi: 100_000,
+        tax_cap: u64::MAX,
+        min_amt: 500,
+        fee_rate_lo: if fee_leg { 10_000 } else { 0 },
+        fee_floor: if fee_leg { 7 } else { 0 },
+        pay_id: [0x44; 32],
+        env_hash: [0x55; 32],
+    }
+}
+
+/// a statement of the form `(S, F, A)`; `tax_every_rule_rejects`' and `tax_id_serves_only_tax`'s positive control
+fn build_tax(t: &TaxObjs, (s, f, a): (bool, bool, bool)) -> Vec<u8> {
+    let mut header = tax::Tax::header(s, a);
+    header[H_CHAIN_ID] = u64_word(22779);
+    header[H_FROM] = [0x66; 32];
+    header[H_FEE] = u64_word(3);
+    header[H_SALT][16..].copy_from_slice(&[0xA5; 16]);
+    let legs = V_BYTES * (2 + f as usize);
+    let o = &t.o;
+    tax::Tax {
+        header,
+        block: tax_block(f),
+        pk_f: &o.pk,
+        pk_payee: &o.pk2,
+        pk_tax: &o.pk3,
+        pk_fee: f.then_some(&o.u[..]),
+        pk_a: a.then_some(&o.pk[..]),
+        sigma: &o.ct,
+        u_pay: &o.u,
+        u_fee: f.then_some(&o.pk2[..]),
+        u_f: s.then_some(&o.pk3[..]),
+        vs: &t.vs[..legs],
+        v_f: &o.v2,
+        v_as: a.then_some(&t.v_as[..legs]),
+    }
+    .encode()
+    .unwrap()
+}
+
+fn tax_forms() -> impl Iterator<Item = (bool, bool, bool)> {
+    tax::TAX_FORMS.iter().map(|f| (f.0, f.1, f.2))
+}
+
+/// one string field `"name": "value"` of the layout row of rule.json (no JSON parser in this crate)
+fn rule_field<'a>(json: &'a str, name: &str) -> &'a str {
+    let i = json.find(&alloc::format!("\"{name}\": \"")).unwrap() + name.len() + 5;
+    &json[i..i + json[i..].find('"').unwrap()]
+}
+
+/// PTX-0001: the encoder's block of rule.json's layout row, whose twelve words are pairwise different, is the row's 384
+/// bytes, at byte 640 of the statement (`clientkeys` `blockOrder` reads the same row)
+#[test]
+fn tax_block_order() {
+    const RULE: &str = include_str!("../../../smartcontracts/vectors/tax/rule.json");
+    let word = |k| hex32(rule_field(RULE, k).strip_prefix("0x").unwrap());
+    let num = |k| rule_field(RULE, k).parse::<u64>().unwrap();
+    let block = tax::TaxBlock {
+        payee: word("payee"),
+        tax_account: word("taxAccount"),
+        fee_payee: word("feePayee"),
+        tax_rate_lo: num("taxRateLo"),
+        tax_floor: num("taxFloor"),
+        tax_rate_hi: num("taxRateHi"),
+        tax_cap: num("taxCap"),
+        min_amt: num("minAmt"),
+        fee_rate_lo: num("feeRateLo"),
+        fee_floor: num("feeFloor"),
+        pay_id: word("payId"),
+        env_hash: word("envHash"),
+    };
+    let want = rule_field(RULE, "block").strip_prefix("0x").unwrap();
+    let want: Vec<Word> = (0..12).map(|i| hex32(&want[64 * i..64 * i + 64])).collect();
+    for i in 0..12 {
+        assert!(!want[..i].contains(&want[i]), "word {i} repeats");
+        assert_eq!(block.words()[i], want[i], "block word {i}");
+    }
+    let t = tax_objs();
+    let b = build_tax(&t, (false, true, true));
+    let mut x = tax::parse_tax(&b).unwrap();
+    x.block = block;
+    let b = x.encode().unwrap();
+    assert_eq!(b[640..1024], want.concat()[..], "the block at byte 640");
+    assert_eq!(tax::parse_tax(&b).unwrap().block, block);
+}
+
+/// §4.3: the formula, the encoder and the generated table agree on the eight forms (every set in CI)
+#[test]
+fn tax_len() {
+    let t = tax_objs();
+    for (s, f, a, code, n) in tax::TAX_FORMS {
+        let b = build_tax(&t, (s, f, a));
+        let (su, fu, au) = (s as usize, f as usize, a as usize);
+        let want = 1024 + PK_BYTES * (5 + 2 * fu + au + su) + 128 * (4 + fu + au * (2 + fu));
+        assert_eq!(
+            (b.len(), tax::tax_len(s, f, a), n),
+            (want, want, want),
+            "{s} {f} {a}"
+        );
+        assert!(5 + b.len() + MAX_PROOF_PQZL <= MAX_INPUT);
+        let x = tax::parse_tax(&b).unwrap();
+        assert_eq!((x.form(), x.code(), x.legs()), ((s, f, a), code, 2 + fu));
+        assert_eq!(x.encode().unwrap(), b, "round trip {s} {f} {a}");
+        assert_eq!(parse(16, &b).unwrap(), Stmt::Tax(x));
+        assert!(decode_input(&input(16, &b, &[1])).is_ok());
+    }
+    if SET == "n2304-kmax4096" {
+        let want = [
+            93_696, 112_384, 130_688, 149_504, 112_128, 130_816, 149_120, 167_936,
+        ];
+        assert_eq!(tax::TAX_FORMS.map(|f| f.4), want);
+    }
+    // where the objects land: the last form, every object present
+    let b = build_tax(&t, (true, true, true));
+    let x = tax::parse_tax(&b).unwrap();
+    assert_eq!((x.pk_payee, x.pk_tax), (&t.o.pk2[..], &t.o.pk3[..]));
+    assert_eq!(
+        (x.pk_fee.unwrap(), x.pk_a.unwrap()),
+        (&t.o.u[..], &t.o.pk[..])
+    );
+    assert_eq!(
+        (x.u_fee.unwrap(), x.u_f.unwrap()),
+        (&t.o.pk2[..], &t.o.pk3[..])
+    );
+    assert_eq!(
+        (x.v(2), x.v_a(1).unwrap()),
+        (&t.vs[256..], &t.v_as[128..256])
+    );
+    assert_eq!(
+        b[1024 + 5 * PK_BYTES..][..CT_BYTES],
+        t.o.ct[..],
+        "sigma after the five keys"
+    );
+    // the encoder refuses objects that are not the form's
+    for f in [
+        |x: &mut tax::Tax| x.u_f = None,
+        |x: &mut tax::Tax| x.pk_fee = None,
+        |x: &mut tax::Tax| x.u_fee = None,
+        |x: &mut tax::Tax| x.v_as = None,
+        |x: &mut tax::Tax| x.block.fee_payee = [0; 32],
+        |x: &mut tax::Tax| x.header[H_ID] = tax::PQZL_TAX_ID,
+    ] {
+        let mut y = x.clone();
+        f(&mut y);
+        assert_eq!(y.encode().err(), Some(Reject::Length));
+    }
+}
+
+/// PTX-0021: a tax id serves `R_TX_TAX` only, and only the forms of its `S`; no other id serves it
+#[test]
+fn tax_id_serves_only_tax() {
+    let (o, t) = (objs(), tax_objs());
+    let psid = Some(Reject::ProofSystemId);
+    for id in [tax::PQZL_TAX_ID, tax::PQZL_TAX_SPLIT_ID] {
+        assert_eq!(max_proof(&id), Some(MAX_PROOF_PQZL));
+        assert!(forms(&id).is_empty() && built_legs(&id).is_empty());
+        for f in FORMS.iter().chain(&SPLIT_FORMS).copied() {
+            let b = build(f, &o, &id);
+            assert_eq!(parse(f.op(), &b).err(), psid, "{f:?} under a tax id");
+        }
+        for m in [1, 2, 4, 8] {
+            let b = build_multi(&id, m, true, 0);
+            assert_eq!(parse(7, &b).err(), psid, "op 7 M = {m} under a tax id");
+        }
+    }
+    let mut old = ids();
+    old.extend([PQZL_SPLIT_ID, [9; 32]]);
+    old.extend(retired());
+    old.extend(ALL_IDS.iter().filter(|x| x.0 != SET).map(|x| x.2));
+    for form in tax_forms() {
+        let b = build_tax(&t, form);
+        assert!(parse(16, &b).is_ok(), "the control {form:?}");
+        for id in &old {
+            assert_eq!(parse(16, &with(&b, 32, id)).err(), psid, "{form:?}");
+        }
+        // the other tax id: S is the id's, so the length is another form's
+        let other = if form.0 {
+            tax::PQZL_TAX_ID
+        } else {
+            tax::PQZL_TAX_SPLIT_ID
+        };
+        assert_eq!(
+            parse(16, &with(&b, 32, &other)).err(),
+            Some(Reject::Length),
+            "{form:?}"
+        );
+        // the op tag is op 16's alone
+        for op in [1, 2, 3, 4, 5, 7] {
+            assert_eq!(parse(op, &b).err(), Some(Reject::OpTag), "op {op}");
+        }
+    }
+}
+
+/// §4.3's decoder, one negative per rule, each one change from a valid statement of every form it applies to
+#[test]
+fn tax_every_rule_rejects() {
+    let t = tax_objs();
+    let blk = |i: usize| 640 + 32 * i;
+    let q = Q.to_be_bytes();
+    for form in tax_forms() {
+        let (_, fee, _) = form;
+        let ok = build_tax(&t, form);
+        assert!(tax::parse_tax(&ok).is_ok(), "{form:?}");
+        let rej = |b: &[u8], want: Reject, what: &str| {
+            assert_eq!(tax::parse_tax(b).err(), Some(want), "{form:?}: {what}");
+        };
+        let w = |i: usize, x: u128| {
+            let mut b = [0u8; 32];
+            b[16..].copy_from_slice(&x.to_be_bytes());
+            with(&ok, 32 * i, &b)
+        };
+        rej(&with(&ok, 31, &[ok[31] ^ 1]), Reject::OpTag, "op tag");
+        rej(&with(&ok, 63, &[ok[63] ^ 1]), Reject::ProofSystemId, "id");
+        rej(&ok[..32], Reject::ProofSystemId, "no id");
+        rej(&ok[..639], Reject::Length, "a short header");
+        rej(&ok[..1023], Reject::Length, "a short block");
+        rej(&w(H_AUDITOR_ON, 2), Reject::AuditorOn, "auditorOn 2");
+        rej(
+            &w(H_AUDITOR_ON, 1 << 64),
+            Reject::AuditorOn,
+            "auditorOn 2^64",
+        );
+        rej(
+            &w(H_AUDITOR_ON, 1 - form.2 as u128),
+            Reject::Length,
+            "auditorOn flipped",
+        );
+        rej(&ok[..ok.len() - 1], Reject::Length, "a byte short");
+        rej(
+            &with(&[&ok[..], &[0]].concat(), 0, &[]),
+            Reject::Length,
+            "a byte long",
+        );
+        let payee2 = if fee { [0u8; 32] } else { [0x33; 32] };
+        rej(&with(&ok, blk(2), &payee2), Reject::Length, "feePayee is F");
+        // the block's ranges: the bound itself passes, one above is refused by name
+        for (i, name, max) in [
+            (3, "taxRateLo", 1_000_000),
+            (4, "taxFloor", u64::MAX as u128),
+            (5, "taxRateHi", 1_000_000),
+            (6, "taxCap", u64::MAX as u128),
+            (7, "minAmt", u64::MAX as u128),
+            (8, "feeRateLo", 1_000_000),
+            (9, "feeFloor", u64::MAX as u128),
+        ] {
+            let at_bound = tax::parse_tax(&w(20 + i, max)).err();
+            if i >= 8 && !fee {
+                assert_eq!(at_bound, Some(Reject::MustBeZero(name)), "{form:?}");
+                rej(&w(20 + i, 1), Reject::MustBeZero(name), "no fee leg");
+            } else {
+                assert_eq!(at_bound, None, "{form:?} {name} at its bound");
+            }
+            rej(&w(20 + i, max + 1), Reject::TaxWord(name), name);
+            rej(
+                &with(&ok, blk(i), &[1]),
+                Reject::TaxWord(name),
+                "a high byte",
+            );
+        }
+        rej(&w(H_FEE, 1 << 64), Reject::Fee, "fee 2^64");
+        rej(&w(H_AMOUNT, 1 << 64), Reject::Amount, "amount 2^64");
+        rej(&with(&ok, 32 * H_SALT + 15, &[1]), Reject::Salt, "salt");
+        for (i, name) in [
+            (H_TO, "toUA"),
+            (H_AMOUNT, "amount"),
+            (H_RECIPIENT, "recipient"),
+        ] {
+            rej(&w(i, 1), Reject::MustBeZero(name), name);
+        }
+        for at in [1024, ok.len() - 8] {
+            rej(&with(&ok, at, &q), Reject::Coefficient, "a coefficient q");
+        }
+        // a zero payee and a zero tax account decode: the token refuses them (spec 5.3 step 3, "a registered UA holding a PQZ
+        // key"), as it does op 1's toUA
+        for i in [0, 1] {
+            assert!(tax::parse_tax(&with(&ok, blk(i), &[0; 32])).is_ok());
+        }
+    }
+}
+
+/// §4.3's order: a statement with two faults is refused for the one the decoder looks at first
+#[test]
+fn tax_order_of_the_rules() {
+    let t = tax_objs();
+    let ok = build_tax(&t, (true, true, true));
+    let word = |b: &[u8], i: usize, x: u128| {
+        let mut w = [0u8; 32];
+        w[16..].copy_from_slice(&x.to_be_bytes());
+        with(b, 32 * i, &w)
+    };
+    let salt = |b: &[u8]| with(b, 32 * H_SALT + 15, &[1]);
+    let cut = |b: &[u8]| b[..b.len() - 1].to_vec();
+    let rate = word(&ok, 20 + 3, 1_000_001);
+    let fee = word(&ok, H_FEE, 1 << 64);
+    let last = ok.len() - 8;
+    let rows = [
+        (
+            cut(&word(&ok, H_AUDITOR_ON, 2)),
+            Reject::AuditorOn,
+            "auditorOn, length",
+        ),
+        (cut(&rate), Reject::Length, "length, block range"),
+        (
+            word(&rate, H_FEE, 1 << 64),
+            Reject::TaxWord("taxRateLo"),
+            "block range, fee",
+        ),
+        (word(&fee, H_AMOUNT, 1 << 64), Reject::Fee, "fee, amount"),
+        (
+            salt(&word(&ok, H_AMOUNT, 1 << 64)),
+            Reject::Amount,
+            "amount, salt",
+        ),
+        (salt(&word(&ok, H_TO, 1)), Reject::Salt, "salt, zero words"),
+        (
+            with(&word(&ok, H_RECIPIENT, 1), last, &Q.to_be_bytes()),
+            Reject::MustBeZero("recipient"),
+            "zero words, coefficients",
+        ),
+    ];
+    for (b, want, what) in rows {
+        assert_eq!(tax::parse_tax(&b).err(), Some(want), "{what}");
     }
 }

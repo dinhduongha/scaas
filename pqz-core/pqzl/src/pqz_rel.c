@@ -50,6 +50,14 @@
 #include "pqz_txm4_params.h"
 #include "pqz_txm80_params.h"
 #include "pqz_txm8_params.h"
+#include "pqz_tax000_params.h"
+#include "pqz_tax001_params.h"
+#include "pqz_tax010_params.h"
+#include "pqz_tax011_params.h"
+#include "pqz_tax100_params.h"
+#include "pqz_tax101_params.h"
+#include "pqz_tax110_params.h"
+#include "pqz_tax111_params.h"
 #ifdef PQZ_TXM_OVERSIZE
 #include "pqz_txm160_params.h"
 #include "pqz_txm16_params.h"
@@ -60,12 +68,26 @@
 #define NREG PQZ_K
 #define DR_NBIN ((16 * PQZ_EBITS + 63) / 64) /* R_DR: e'_i + 2^26 */
 #define MAXL PQZ_TXM_MAX_LEGS                 /* legs */
-#define MAXG PQZ_TXM_GROUPS (PQZ_TXM_MAX_LEGS, 1) /* randomness groups (S_AUD <= 4: the auditor's are the most) */
+/* randomness groups (S_AUD <= 4: the auditor's are the most of R_TXM), at least R_TX_TAX's three */
+#define MAXG (PQZ_TXM_GROUPS (PQZ_TXM_MAX_LEGS, 1) > 3 ? PQZ_TXM_GROUPS (PQZ_TXM_MAX_LEGS, 1) : 3)
+/* R_TX_TAX's bound rows (PTX-0023), their bits after the debit's: rows L, U, F have 22 positions, slack digits (4 bits),
+   then 21 carries + 2^21 (22 bits); row M 16 slack digits, then 15 carry bits; bit order L, U, M, F */
+#define TAX_POS 22
+#define TAX_CB 22
+#define TAX_OFF ((int64_t)1 << 21)
+#define TAX_ROW (4 * TAX_POS + TAX_CB * (TAX_POS - 1))
+#define TAX_M (2 * TAX_ROW)
+#define TAX_F (TAX_M + 64 + 15)
+#define TAX_BITS(f) ((f) ? TAX_F + TAX_ROW : TAX_F)
+#define TAX_PPM ((int64_t)1000000)
 _Static_assert (PQZ_S_AUD >= 1 && PQZ_S_AUD <= 4, "S_AUD windows of 16 in the 64 coefficients of pk_a^T r_g");
 #define BPRIME_S0 8 /* R_REG / R_DR z4 filler s[0]: its l2 bound, the specs' Bprime (gen_set.py; review R0-C2) */
 #define NTXQ (K * (1 + MAXG))                 /* R_q-linear rows: row 1, row 2 per group */
 #define NTXE (16 * (3 + 2 * MAXL))            /* evaleqs: 16 per leg, auditor copy, v_f, row 6, row 7 */
-#define NBIN ((PQZ_BITS_BURN + 64 * MAXL + 63) / 64) /* binary polys: PQZ_BITS_BURN + 64 M bits */
+#define NBIN_TXM ((PQZ_BITS_BURN + 64 * MAXL + 63) / 64) /* binary polys: PQZ_BITS_BURN + 64 M bits */
+#define NBIN_TAX ((PQZ_BITS_BURN + 64 * 3 + TAX_BITS (1) + 63) / 64)
+#define NBIN (NBIN_TXM > NBIN_TAX ? NBIN_TXM : NBIN_TAX)
+_Static_assert (16 * (3 + 2 * 3) + 3 * TAX_POS + 16 <= NTXE, "R_TX_TAX's evaluation equations");
 #define NZ (3 + 2 * MAXG + 2 * MAXL)  /* exact l2 blocks: s_f, e_f, r_g, e1_g, one per e2 vector */
 
 typedef struct
@@ -98,6 +120,21 @@ static rel_t TXM[] = { TXM_REL (pqz_tx, 1, 0, 1),     TXM_REL (pqz_txm2, 2, 1, 1
 #endif
 };
 #define NTXM (sizeof TXM / sizeof TXM[0])
+/* R_TX_TAX by its form S << 2 | F << 1 | A (code: pqz_set.h) */
+#define TAX_REL(n, l, a) { .P = pqz_tax##n, .op = PQZ_OP_TRANSFER_TAX, .code = PQZ_REL_TAX##n, .legs = l, .aud = a }
+static rel_t TAX[8] = { TAX_REL (000, 2, 0), TAX_REL (001, 2, 1), TAX_REL (010, 3, 0), TAX_REL (011, 3, 1),
+                        TAX_REL (100, 2, 0), TAX_REL (101, 2, 1), TAX_REL (110, 3, 0), TAX_REL (111, 3, 1) };
+static const size_t TAX_STMT[8] = { PQZ_TAX000_STMT, PQZ_TAX001_STMT, PQZ_TAX010_STMT, PQZ_TAX011_STMT,
+                                    PQZ_TAX100_STMT, PQZ_TAX101_STMT, PQZ_TAX110_STMT, PQZ_TAX111_STMT };
+/* the form of a relation of op 16 */
+static unsigned
+tax_form (const rel_t *R)
+{
+  unsigned t = 0;
+  while (t < 7 && TAX[t].code != R->code)
+    t++;
+  return t;
+}
 static polymat_t A; /* public, the same for every relation */
 static int ready;
 static pqz_arena_mark_t base;
@@ -209,6 +246,8 @@ pqz_init (void *arena, size_t len)
   REG.ready = TX.ready = TX0.ready = BURN.ready = DS.ready = DR.ready = TXS.ready = TXS0.ready = 0;
   for (unsigned t = 0; t < NTXM; t++)
     TXM[t].ready = 0;
+  for (unsigned t = 0; t < 8; t++)
+    TAX[t].ready = 0;
 #ifdef PQZ_SV
   pqz_sv_reset ();
 #endif
@@ -537,23 +576,33 @@ typedef struct
 {
   unsigned legs, groups, lpg, aud, burn, txm;
   unsigned split; /* R_TXS / R_TXS0: group 0 the leg's (r, e1), group 1 the sender's (r_f, e1_f) of u_f and v_f */
+  unsigned own;   /* v_f's group: 0, or the sender's own, the last (R_TXS, R_TX_TAX with S = 1) */
+  unsigned tax, fee, tb; /* R_TX_TAX: 1, F, the bit base of the bound rows */
   unsigned E, e2f, bits, nbin, m1;      /* s1 slots (m1 without the Z slack polys) */
   unsigned dp, m, c, e;                 /* bit bases; d_j at 64 j */
   unsigned nblk, bst[NZ], bln[NZ];      /* exact-l2 blocks: s1 slots [bst, bst + bln) */
 } shape_t;
 #define SLOT(base, w, i, b) ((unsigned)(base) + (w) * (i) + (b))
+/* leg j's group and auditor window: R_TX_TAX's payee and tax account in group 0 at windows 0 and 1, its fee payee in group 1
+   at window 0 (PTX-0022) */
+#define LEG_GROUP(H, j) ((H)->tax ? (j) == 2 : (j) / (H)->lpg)
+#define LEG_WIN(H, j) ((H)->tax ? ((j) == 2 ? 0 : (j)) : (j) % (H)->lpg)
 
 static void
 shape_of (const rel_t *R, shape_t *H)
 {
   const unsigned split = (R->code & PQZ_REL_SPLIT) != 0 && R->op == PQZ_OP_TRANSFER;
-  const unsigned M = R->legs, G = R->op == PQZ_OP_BURN ? 1 : split ? 2 : PQZ_TXM_GROUPS (M, R->aud), A = R->aud;
+  const unsigned tax = R->op == PQZ_OP_TRANSFER_TAX, f = tax ? tax_form (R) : 0, S = f >> 2, F = (f >> 1) & 1;
+  const unsigned M = R->legs, A = R->aud,
+                 G = R->op == PQZ_OP_BURN ? 1 : split ? 2 : tax ? 1 + F + S : PQZ_TXM_GROUPS (M, R->aud);
   unsigned g, z = 0;
   H->split = split;
+  H->tax = tax, H->fee = F, H->own = split || S ? G - 1 : 0;
   H->legs = M, H->groups = G, H->lpg = PQZ_TXM_LPG (A), H->aud = A, H->burn = R->op == PQZ_OP_BURN, H->txm = R->op == PQZ_OP_TRANSFER_MULTI;
   H->E = 2 * K + 2 * K * G, H->e2f = H->E + M, H->bits = H->e2f + 1 + A * M;
-  H->nbin = (PQZ_BITS_BURN + 64 * M + 63) / 64, H->m1 = H->bits + H->nbin;
+  H->nbin = (PQZ_BITS_BURN + 64 * M + (tax ? TAX_BITS (F) : 0) + 63) / 64, H->m1 = H->bits + H->nbin;
   H->dp = 64 * M, H->m = H->dp + PQZ_BITS_M, H->c = H->dp + PQZ_BITS_C, H->e = H->dp + PQZ_BITS_E;
+  H->tb = H->dp + PQZ_BITS_BURN;
   H->bst[z] = 0, H->bln[z++] = K;
   H->bst[z] = K, H->bln[z++] = K;
   for (g = 0; g < G; g++)
@@ -568,13 +617,20 @@ shape_of (const rel_t *R, shape_t *H)
   H->nblk = z;
 }
 
+/* the evaluation equations: 16 per leg, auditor copy, v_f, row 6, row 7; R_TX_TAX's bound rows */
+static unsigned
+debit_evals (const shape_t *H)
+{
+  return 16 * (H->legs + 1 + H->aud * H->legs + 2) + (H->tax ? TAX_POS * (2 + H->fee) + 16 : 0);
+}
+
 /* the shape agrees with the relation's generated parameters (spec file and builder written together) */
 static int
 shape_ok (const rel_t *R, const shape_t *H)
 {
   const lnp_tbox_params_struct *P = R->P;
   int ok = H->nbin == P->nbin && H->nblk == P->Z && H->m1 + P->Z == P->tbox->m1 && H->legs <= MAXL
-           && H->groups <= MAXG && K * (1 + H->groups) <= NTXQ && 16 * (H->legs + 1 + H->aud * H->legs + 2) <= NTXE;
+           && H->groups <= MAXG && K * (1 + H->groups) <= NTXQ && debit_evals (H) <= NTXE;
   for (unsigned z = 0; ok && z < H->nblk; z++)
     ok &= P->n[z] == H->bln[z];
   return ok;
@@ -586,6 +642,7 @@ typedef struct
   polyvec_ptr pk[MAXL], u[MAXG];      /* debit: leg keys, group u; R_DS / R_DR: pk[0] = pk, u[0] = u */
   poly_t vT, vf, v[MAXL], va[MAXL];   /* debit; R_DS / R_DR: v[0] = v */
   uint64_t fee, amount;               /* amount: R_BURN, R_DS, R_DR */
+  uint64_t rlo, tlo, rhi, thi, minamt, plo, flo; /* R_TX_TAX: the rule block's words 3 to 9 (PTX-0001) */
   unsigned win;                       /* R_DS / R_DR: the window of v (the kind word's w; R0-1) */
 } txst_t;
 
@@ -705,6 +762,22 @@ parse_debit (txst_t *T, polyring_srcptr Rq, const uint8_t *stmt, const shape_t *
       ok &= rd_word64 (&legs, stmt + PQZ_HDR_LEGS);
       ok &= legs == (uint64_t)M;
     }
+  if (H->tax) /* the rule block: every word in its range, a fee payee exactly on the forms with the leg, no fee word without */
+    {
+      const uint8_t *q = p;
+      unsigned payee = 0;
+      p += PQZ_TAX_BLOCK_BYTES;
+      for (j = 64; j < 96; j++)
+        payee |= q[j];
+      ok &= (payee != 0) == (H->fee != 0);
+      ok &= rd_word64 (&T->rlo, q + 3 * 32) & rd_word64 (&T->tlo, q + 4 * 32) & rd_word64 (&T->rhi, q + 5 * 32)
+            & rd_word64 (&T->thi, q + 6 * 32) & rd_word64 (&T->minamt, q + 7 * 32) & rd_word64 (&T->plo, q + 8 * 32)
+            & rd_word64 (&T->flo, q + 9 * 32);
+      ok &= T->rlo <= (uint64_t)TAX_PPM && T->rhi <= (uint64_t)TAX_PPM && T->plo <= (uint64_t)TAX_PPM;
+      ok &= H->fee || (T->plo == 0 && T->flo == 0);
+      if (!ok)
+        return 0; /* no row is built from a word out of its range */
+    }
   T->pkf = new_vec (Rq), T->uT = new_vec (Rq);
   poly_alloc (T->vT, Rq), poly_alloc (T->vf, Rq);
   ok &= rd_polyvec (T->pkf, p), p += PQZ_POLYVEC_BYTES;
@@ -744,6 +817,83 @@ parse_debit (txst_t *T, polyring_srcptr Rq, const uint8_t *stmt, const shape_t *
   return ok;
 }
 
+/* one of R_TX_TAX's rows L, U, F: sum_t coef[t] d_leg[t][i] + pub[i] + k[i-1] - y[i] - 16 k[i] = 0 at i < 22; a digit above
+   index 15 is the constant 0, k[-1] = k[21] = 0 */
+typedef struct
+{
+  unsigned base, leg[2];
+  int64_t coef[2], pub[TAX_POS];
+} bound_t;
+
+static unsigned
+tax_bounds (const txst_t *T, const shape_t *H, bound_t B[3])
+{
+  const unsigned n = H->fee ? 3 : 2;
+  const uint64_t rate[3] = { T->rlo, T->rhi, T->plo }, lim[3] = { T->tlo, T->thi, T->flo };
+  for (unsigned t = 0; t < n; t++)
+    {
+      const int64_t sg = t == 1 ? -1 : 1; /* L, F: 10^6 leg + (10^6 - 1) >= rate N + 10^6 lim; U the other way */
+      B[t].base = H->tb + (t == 0 ? 0 : t == 1 ? TAX_ROW : TAX_F);
+      B[t].leg[0] = t == 2 ? 2 : 1, B[t].coef[0] = sg * TAX_PPM;
+      B[t].leg[1] = 0, B[t].coef[1] = -sg * (int64_t)rate[t];
+      for (unsigned i = 0; i < TAX_POS; i++)
+        B[t].pub[i] = (t != 1 && i < 16 ? (int64_t)digit ((uint64_t)TAX_PPM - 1, i) : 0)
+                      - (i < 16 ? sg * TAX_PPM * (int64_t)digit (lim[t], i) : 0);
+    }
+  return n;
+}
+
+/* rows L, U [, F], then M: w[i] + mu[i] + m[i-1] - d_N[i] - 16 m[i] = 0; from equation e on, returns the next */
+static unsigned
+tax_rows (sys_t *S, const txst_t *T, const shape_t *H, poly_ptr acc[], unsigned e)
+{
+  bound_t B[3];
+  const unsigned n = tax_bounds (T, H, B);
+  unsigned i, b;
+  for (unsigned t = 0; t < n; t++)
+    for (i = 0; i < TAX_POS; i++)
+      {
+        const unsigned k = B[t].base + 4 * TAX_POS;
+        int64_t rhs = B[t].pub[i];
+        acc_zero (acc, H->nbin);
+        for (b = 0; b < 4; b++)
+          {
+            for (unsigned l = 0; l < 2 && i < 16; l++)
+              add_bit (acc, SLOT (64 * B[t].leg[l], 4, i, b), B[t].coef[l] * (1 << b));
+            add_bit (acc, SLOT (B[t].base, 4, i, b), -((int64_t)1 << b));
+          }
+        if (i > 0)
+          {
+            for (b = 0; b < TAX_CB; b++)
+              add_bit (acc, SLOT (k, TAX_CB, i - 1, b), (int64_t)1 << b);
+            rhs -= TAX_OFF;
+          }
+        if (i < TAX_POS - 1)
+          {
+            for (b = 0; b < TAX_CB; b++)
+              add_bit (acc, SLOT (k, TAX_CB, i, b), -((int64_t)16 << b));
+            rhs += 16 * TAX_OFF;
+          }
+        evaleq (S, e++, NULL, 0, 0, 0, -1, acc, rhs);
+      }
+  for (i = 0; i < 16; i++)
+    {
+      const unsigned w = H->tb + TAX_M, m = w + 64;
+      acc_zero (acc, H->nbin);
+      for (b = 0; b < 4; b++)
+        {
+          add_bit (acc, SLOT (w, 4, i, b), (int64_t)1 << b);
+          add_bit (acc, SLOT (0, 4, i, b), -((int64_t)1 << b));
+        }
+      if (i > 0)
+        add_bit (acc, m + i - 1, 1);
+      if (i < 15)
+        add_bit (acc, m + i, -16);
+      evaleq (S, e++, NULL, 0, 0, 0, -1, acc, digit (T->minamt, i));
+    }
+  return e;
+}
+
 /* The rows of pq-zero-knowledge.md §7.4 with M legs (P6-ANON plan §3): row 1 pk_f = A s_f + e_f; row 2 u_g = A^T r_g + e1_g
    per group; per coefficient i < 16, in this order: row 3 per leg j (pk_j^T r_{g(j)})_i + e2_j,i + Delta d_j,i - v_j,i,
    g(j) = j / lpg, row 4 (pk_f^T r_0)_i + e2_f,i + Delta d'_i - v_f,i, row 5 per leg (auditor on)
@@ -767,7 +917,7 @@ build_debit (sys_t *S, txst_t *T, const uint8_t *stmt, rel_t *R)
   const unsigned M = H.legs, A = H.aud, nbin = H.nbin, m1 = H.m1;
   S->R = R;
   S->N = K * (1 + H.groups);
-  S->M = 16 * (M + 1 + A * M + 2);
+  S->M = debit_evals (&H);
   S->bits = H.bits;
   S->nbin = nbin;
   if (!parse_debit (T, Rq, stmt, &H))
@@ -791,19 +941,20 @@ build_debit (sys_t *S, txst_t *T, const uint8_t *stmt, rel_t *R)
           acc_zero (acc, nbin);
           for (b = 0; b < 4; b++)
             add_bit (acc, SLOT (64 * j, 4, i, b), DELTA << b);
-          evaleq (S, e++, T->pk[j], 2 * K + 2 * K * (j / H.lpg), i, i, (int)(H.E + j), acc, -cval (T->v[j], i));
+          evaleq (S, e++, T->pk[j], 2 * K + 2 * K * LEG_GROUP (&H, j), i, i, (int)(H.E + j), acc, -cval (T->v[j], i));
         }
       acc_zero (acc, nbin);
       for (b = 0; b < 4; b++)
         add_bit (acc, SLOT (H.dp, 4, i, b), DELTA << b);
       /* v_f under group 0, or on R_TXS / R_TXS0 under the sender's own group 1 (r_f, e1_f): CTR-PQZ-0004's row 4' */
-      evaleq (S, e++, T->pkf, 2 * K + 2 * K * H.split, i, i, (int)H.e2f, acc, -cval (T->vf, i));
+      evaleq (S, e++, T->pkf, 2 * K + 2 * K * H.own, i, i, (int)H.e2f, acc, -cval (T->vf, i));
       for (j = 0; j < A * M; j++)
         {
           acc_zero (acc, nbin);
           for (b = 0; b < 4; b++)
             add_bit (acc, SLOT (64 * j, 4, i, b), DELTA << b);
-          evaleq (S, e++, T->pka, 2 * K + 2 * K * (j / H.lpg), 16 * (j % H.lpg) + i, i, (int)(H.e2f + 1 + j), acc,
+          evaleq (S, e++, T->pka, 2 * K + 2 * K * LEG_GROUP (&H, j), 16 * LEG_WIN (&H, j) + i, i,
+                  (int)(H.e2f + 1 + j), acc,
                   -cval (T->va[j], i));
         }
       /* row 6: (u_T^T s_f)_i + Delta M_i + (e_T,i + 2^26) - 2^26 - v_T,i = 0 */
@@ -838,6 +989,10 @@ build_debit (sys_t *S, txst_t *T, const uint8_t *stmt, rel_t *R)
         }
       evaleq (S, e++, NULL, 0, i, i, -1, acc, rhs);
     }
+  if (H.tax)
+    e = tax_rows (S, T, &H, acc, e);
+  if (e != S->M) /* every counted equation written, none past the tables */
+    return 0;
 
   for (unsigned z = 0; z < H.nblk; z++)
     S->Es[z] = new_sel (Rq, H.bln[z], m1, H.bst[z]);
@@ -1160,6 +1315,54 @@ dec_w (polyring_srcptr Rq, polyvec_ptr u, poly_ptr v, polyvec_t s1, unsigned off
   poly_free (acc);
 }
 
+/* v's low width bits into the bit slots from sl on */
+static void
+put_bits (const shape_t *H, polyvec_t s1, unsigned sl, unsigned width, int64_t v)
+{
+  for (unsigned b = 0; b < width; b++, sl++)
+    set_c (polyvec_get_elem (s1, H->bits + sl / 64), sl % 64, (v >> b) & 1);
+}
+
+/* R_TX_TAX: the bound rows' slack digits and carries for the legs' digits; 1 if an end carry is not 0 or a carry is out of its
+   range, i.e. the payment is outside its rule (PTX-0002). No branch on a digit. */
+static int
+tax_bits (const txst_t *T, const shape_t *H, int64_t d[][16], polyvec_t s1)
+{
+  bound_t B[3];
+  const unsigned n = tax_bounds (T, H, B);
+  int bad = 0;
+  int64_t k, v, m = 0;
+  for (unsigned t = 0; t < n; t++)
+    {
+      k = 0;
+      for (unsigned i = 0; i < TAX_POS; i++)
+        {
+          v = B[t].pub[i] + k;
+          for (unsigned l = 0; l < 2 && i < 16; l++)
+            v += B[t].coef[l] * d[B[t].leg[l]][i];
+          put_bits (H, s1, B[t].base + 4 * i, 4, v & 15);
+          k = v >> 4;
+          if (i < TAX_POS - 1)
+            {
+              bad |= (k < -TAX_OFF) | (k >= TAX_OFF);
+              put_bits (H, s1, B[t].base + 4 * TAX_POS + TAX_CB * i, TAX_CB, k + TAX_OFF);
+            }
+        }
+      bad |= k != 0;
+    }
+  for (unsigned i = 0; i < 16; i++)
+    {
+      v = d[0][i] - (int64_t)digit (T->minamt, i) - m;
+      put_bits (H, s1, H->tb + TAX_M + 4 * i, 4, v & 15);
+      m = -(v >> 4);
+      if (i < 15)
+        put_bits (H, s1, H->tb + TAX_M + 64 + i, 1, m);
+    }
+  bad |= m != 0;
+  explicit_bzero (&k, sizeof k), explicit_bzero (&v, sizeof v), explicit_bzero (&m, sizeof m); /* Q-B */
+  return bad;
+}
+
 /* debit witness (R_TX, R_TX0, R_BURN, R_TXM; the layout of pqz.h) -> s1 (incl. derived M, carries, e_T); returns 0
    if inconsistent */
 static int
@@ -1229,6 +1432,8 @@ debit_witness (txst_t *T, const uint8_t *w, polyvec_t s1, const rel_t *R)
       for (j = 0; j < L; j++)
         bad |= d[j][i] > 15;
     }
+  if (H.tax)
+    bad |= tax_bits (T, &H, d, s1);
   PQZ_CT_PUBLIC (&bad, sizeof bad);
   const int ok = !bad || CHEAT;
   for (i = 0; i < 16 && ok; i++)
@@ -1299,6 +1504,8 @@ stmt_bytes (const rel_t *R)
     case PQZ_OP_DISCLOSE_RECEIVER:
       return PQZ_DISC_STMT_BYTES;
     }
+  if (R->op == PQZ_OP_TRANSFER_TAX)
+    return TAX_STMT[tax_form (R)];
   return PQZ_TXM_STMT_BYTES (R->legs, R->aud);
 }
 
@@ -1327,7 +1534,7 @@ build (sys_t *S, txst_t *T, const rel_t *R, const uint8_t *stmt, size_t stmt_len
     case PQZ_OP_DISCLOSE_RECEIVER:
       return build_dr (S, T, stmt);
     }
-  if (R->op == PQZ_OP_TRANSFER_MULTI)
+  if (R->op == PQZ_OP_TRANSFER_MULTI || R->op == PQZ_OP_TRANSFER_TAX)
     return build_debit (S, T, stmt, (rel_t *)R);
   return 0;
 }
@@ -1379,6 +1586,11 @@ rel_of (uint8_t op, const uint8_t *stmt, size_t stmt_len)
     case PQZ_OP_TRANSFER_MULTI:
       R = txm_rel (stmt, stmt_len);
       break;
+    case PQZ_OP_TRANSFER_TAX: /* the form by its length (the eight differ); the parser checks auditorOn and feePayee */
+      for (unsigned t = 0; t < 8; t++)
+        if (stmt_len == TAX_STMT[t])
+          R = &TAX[t];
+      break;
     }
   return R != NULL && stmt_len == stmt_bytes (R) ? R : NULL;
 }
@@ -1425,7 +1637,7 @@ witness (txst_t *T, const rel_t *R, const uint8_t *wit, size_t wit_len, polyvec_
     default: /* the debit relations (R_TX, R_TX0, R_TXS, R_TXS0, R_BURN, R_TXM): pqz.h's layout, one l2 slack per block */
       if (R->code != PQZ_OP_TRANSFER && R->code != PQZ_REL_TX0 && R->code != PQZ_REL_TXS && R->code != PQZ_REL_TXS0
           && R->code != PQZ_OP_BURN
-          && R->op != PQZ_OP_TRANSFER_MULTI)
+          && R->op != PQZ_OP_TRANSFER_MULTI && R->op != PQZ_OP_TRANSFER_TAX)
         return 0;
       shape_of (R, &H);
       if (wit_len != (1 + H.groups) * 3 * PQZ_N + 32 * (H.legs + 1 + H.aud * H.legs) + 16 * H.legs + 16
@@ -1690,6 +1902,9 @@ rel_by_code (uint8_t code)
   for (unsigned t = 0; t < NTXM; t++)
     if (TXM[t].code == code)
       return &TXM[t];
+  for (unsigned t = 0; t < 8; t++)
+    if (TAX[t].code == code)
+      return &TAX[t];
   return NULL;
 }
 

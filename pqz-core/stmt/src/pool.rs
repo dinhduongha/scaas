@@ -899,10 +899,11 @@ mod tests {
     }
 
     /// the Merkle hash plan, Task 2 (PQP-0054 "Dispatch"): byte 0 = 13 leaves the frame decoder, whatever its length
-    /// field reads (here a frame that would hold an empty statement); op 16 the positive control of an unknown op
+    /// field reads (here a frame that would hold an empty statement); op 18 the positive control of an unknown op (16 is
+    /// the taxed payment's, 17 the taxed pool payout's)
     #[test]
     fn merkle_hash_op_leaves_the_frame_decoder() {
-        for op in [OP_POOL_MERKLE_HASH, 16] {
+        for op in [OP_POOL_MERKLE_HASH, 18] {
             assert_eq!(
                 crate::decode_input(&[op, 0, 0, 0, 0]).err(),
                 Some(Reject::Op),
@@ -917,7 +918,7 @@ mod tests {
             );
         }
         // a length past the input's end: op 13 leaves before it is read, the unknown op does not (final review B-5)
-        for (op, want) in [(OP_POOL_MERKLE_HASH, Reject::Op), (16, Reject::Input)] {
+        for (op, want) in [(OP_POOL_MERKLE_HASH, Reject::Op), (18, Reject::Input)] {
             let mut b = [0xffu8; 96];
             b[0] = op;
             assert_eq!(

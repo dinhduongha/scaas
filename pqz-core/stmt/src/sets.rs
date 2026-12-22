@@ -20,15 +20,23 @@ pub const SETS: &[&str] = &["n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384
 pub(crate) const ALL_IDS: &[(&str, &str, Word)] = &[
     ("n2048-kmax1024", "pqzl", hex32("ef784a3afe1facd2ade10fd9ca7ee529eda93185cc8f42f6cc642711f5d7a68e")),
     ("n2048-kmax1024", "pqzl_split", hex32("5be7c3642c1c2463f58a450e183b887449cd7ecb1529c6163ee825e50d2db716")),
+    ("n2048-kmax1024", "pqzl_tax", hex32("d37b4a8b725bd9362839cf30c4a8ab1414631263c5f77129d0d14ecb6ccda8de")),
+    ("n2048-kmax1024", "pqzl_tax_split", hex32("1659fa8e01e91a782b8ed30d7b04b900b3ea6ec2d626734da8952613d640bcc7")),
     ("n2048-kmax1024", "pqzh", hex32("3cf01f8334f4a200471100233fa0d85944e60830d1dc8873577a31d4dff58439")),
     ("n2304-kmax4096", "pqzl", hex32("9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2")),
     ("n2304-kmax4096", "pqzl_split", hex32("63c37fa44773530621cbda7993baa450a3212626bd798e91b78a95fbfd6a3194")),
+    ("n2304-kmax4096", "pqzl_tax", hex32("c8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882")),
+    ("n2304-kmax4096", "pqzl_tax_split", hex32("10926cceddba4eda034865920179b3a312aa6ff50dd6ec1bb0e110fdd04ed0e6")),
     ("n2304-kmax4096", "pqzh", hex32("13c3adfc75c8afc38883b91793de43f4c22bcdd9c12da1af04b64c893fed70d6")),
     ("n2560-kmax16384", "pqzl", hex32("38f22619d8ece38f4ab290e7f4cab4c5e3f421e3b41e3792ae42ad51ed632931")),
     ("n2560-kmax16384", "pqzl_split", hex32("0e5b99cd87824a3e13c66f083b333294b10db7eacc41d976adeeb7dfe4e2d2ff")),
+    ("n2560-kmax16384", "pqzl_tax", hex32("5eef2265e31314ce49ad5ba46735d806a34b365ac0564f5ebbcbac7683c53ea4")),
+    ("n2560-kmax16384", "pqzl_tax_split", hex32("20dd1c44eb65f6477f8b5ec865dbbb2e6b8eed27c0599031abe3f44976784db9")),
     ("n2560-kmax16384", "pqzh", hex32("4b2d2ff295d42a34f415c1c99a0df73b68a59496ff97168335c380b90a9a9ba7")),
     ("n2816-kmax65536", "pqzl", hex32("5950f4e3f09adb8fa7fcec43632c8c834d34f58aec35c245520a20b1d9a23526")),
     ("n2816-kmax65536", "pqzl_split", hex32("fd7f2bda9af72cc6845dd5e3318902d9ae2b8157f9e9c9906cfc07c1717ae4b2")),
+    ("n2816-kmax65536", "pqzl_tax", hex32("e896ad1ff81063e2dbc3e23405b98d0f1763fa7a16b91849846babe8547a0438")),
+    ("n2816-kmax65536", "pqzl_tax_split", hex32("6260b7beb508d2eda799d62dcb86543885b3640c7a12bb044ccfdcc846ecc63d")),
 ];
 /// the retired ids (gen_set.py RETIRED, decisions CTR-PQZ-09; label, id): the tests refuse each
 #[cfg(test)]

@@ -387,8 +387,8 @@ gives no file name the name below is this plan's and is not an interface.
     PA4 builds the cached form and tests it equal to the rebuilt one. The measurement of the spec's §10 item 7 may
     bring it back with numbers.
 12. **The pool vector files keep their rows and move their `inputs`.** The spec puts part 2's rows in the pool's
-    existing files. Each stage pins the sha256 of the files it read, so the chain of `inputs` objects moves once,
-    in Task PA7. The pool's L3 round chose new files to leave L0's gate-read files alone; here
+    existing files. Each stage pins the sha256 of the files it read, so the chain of `inputs` objects moves twice:
+    in Task A2, whose labels change `set.toml`'s sha256 (no row moves there), and in Task PA7 with its rows. The pool's L3 round chose new files to leave L0's gate-read files alone; here
     the files are regenerated before the gate is asked for, so the spec's files are used.
 13. **The spike is a reference, not a source.** `pqz-core/research/pool-spike/src/tax.rs` stays research code;
     Task PA3 says what its tests take from it and what is written from the spec.
@@ -465,8 +465,11 @@ changed cell turns the reader red.
   witness of PTX-0023 (the leg digits, the bound rows' digits and carries at their exact ranges).
 - The eight statement lengths per set are generated from the spec's formula and equal its table (at
   `n2304-kmax4096`: 93,696, 112,128, 112,384, 130,688, 130,816, 149,120, 149,504, 167,936 B).
-- **The existing ids' rows of `id-digests.json`, their headers and every existing generated file but `PqzSet.sol`
-  are byte-identical** before and after (`--all --check` on the tree with the tax specs removed and with them).
+- **The existing ids' rows of `id-digests.json` and the built relations' specs, headers and Rust tables are
+  byte-identical** before and after. `pqz_set.h`, `rust/set.rs`, `set.json`, `sets.rs` and `PqzSetIds.cs` gain lines and
+  change none. `set.toml` gains the labels, so its sha256 moves in the `inputs` line of the pool's `hash-mds.json` and
+  `hash-p2.json` (`gen_pool_hash.py`), rows unchanged. The files that pin those are refreshed by their generators at the end of this
+  task, `inputs` words only, and `--check` is green again.
   `PqzSet.sol` gains constants, so its `SET_DIGEST`, which hashes every constant of the file, moves old → new per
   set; it moves once more in Task PA1. Its readers name the constant and pin no value.
 - The four ids of a set are pairwise distinct; an unknown or a retired label is refused as today.

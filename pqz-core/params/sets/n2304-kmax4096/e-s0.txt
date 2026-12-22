@@ -27,6 +27,14 @@ burn     160    260.4   15  5.258e+04   2.54e+04   18.73        37.46       37.4
 dr        79    178.4    7  3.602e+04   1.27e+04   18.18        36.37       35.84  OK
 ds        73    188.3    0  3.803e+04   1.27e+04   18.26        36.52       35.81  OK
 reg       72    177.1    0  3.577e+04   1.27e+04   18.17        36.35       35.70  OK
+tax000   183    278.1   36  5.616e+04   2.54e+04   18.82        37.65       37.70  OK
+tax001   185    292.5   36  5.906e+04   2.54e+04   18.90        37.79       37.79  OK
+tax010   265    336.7   45    6.8e+04   2.54e+04   19.10        38.20       38.51  OK
+tax011   268    354.5   45  7.159e+04   2.54e+04   19.17        38.35       38.60  OK
+tax100   255    329.7   36  6.658e+04   2.54e+04   19.07        38.14       38.42  OK
+tax101   257    341.9   36  6.904e+04   2.54e+04   19.12        38.24       38.48  OK
+tax110   337    380.5   45  7.683e+04   2.54e+04   19.28        38.55       39.03  OK
+tax111   340    396.3   45  8.002e+04   2.54e+04   19.33        38.67       39.10  OK
 tx0      162    268.3   16  5.417e+04   2.54e+04   18.77        37.54       37.47  OK
 tx       163    275.8   16  5.569e+04   2.54e+04   18.81        37.62       37.52  OK
 txm160   408    478.0   31  9.652e+04  5.079e+04   19.61        39.21       39.64  OK
@@ -41,6 +49,9 @@ txs0     234    321.5   16  6.491e+04   2.54e+04   19.03        38.07       38.2
 txs      235    327.8   16  6.619e+04   2.54e+04   19.06        38.12       38.29  OK
 binary rows: largest reconstructed integer 2^27 (e_T + E) < q: OK
 row 7 terms |M_i + c_(i-1) - d'_i - d_i - 16 c_i| < 2^17 < q: OK
+R_TX_TAX row 7 with three legs: 2^16 + 2^13 + 5 * 15 + 16 * 2^13 = 204875 < q: OK
+R_TX_TAX rows L, U, F: 3 * 15 * 10^6 + 30 + 2^21 + 2^25 = 80651614 < q: OK
+R_TX_TAX row M: at most 62 < q: OK
 R_DR: e' + E in 27 bits, Delta d + e' < q: OK
 
 ====================================================================================================
@@ -54,6 +65,14 @@ R4 burn    c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-12
 R4 dr      c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
 R4 ds      c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
 R4 reg     c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 tax000  c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 tax001  c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 tax010  c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 tax011  c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 tax100  c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 tax101  c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 tax110  c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
+R4 tax111  c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
 R4 tx0     c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
 R4 tx      c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
 R4 txm160  c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
@@ -67,4 +86,4 @@ R4 txm8    c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-12
 R4 txs0    c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
 R4 txs     c in [-8,8], eta 140: 2/|C| = 2^-129.67; header knowledge error 2^-127.0 (the sum): OK
 
-GATE (n2304-kmax4096: set checks, exactness and FS rounds of 16 relations): MET
+GATE (n2304-kmax4096: set checks, exactness and FS rounds of 24 relations): MET

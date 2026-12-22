@@ -160,7 +160,7 @@ fn fields(s: &Stmt) -> Vec<(&'static str, Vec<u8>)> {
             }
             v
         }
-        Stmt::Multi(_) | Stmt::SelfTest | Stmt::Pool(_) => vec![],
+        Stmt::Multi(_) | Stmt::Tax(_) | Stmt::SelfTest | Stmt::Pool(_) => vec![],
     }
 }
 

@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 
 const [np = 3, nv = 3, rels = 63] = process.argv.slice(2).map(Number);
-// pqz_bench's order (TXB), then the oversize shapes (oversize builds) and R_TXS, R_TXS0
+// pqz_bench's order (TXB), then the oversize shapes (oversize builds), R_TXS, R_TXS0 and the eight forms of R_TX_TAX
 const ALL = [
   "R_REG",
   "R_TX",
@@ -28,8 +28,9 @@ const file =
   process.env.PQZL_WASM_FILE || new URL("target/wasm32-unknown-unknown/release/pqzl_wasm.wasm", import.meta.url);
 const { instance } = await WebAssembly.instantiate(readFileSync(file), {});
 const x = instance.exports;
-const OVER = x.step_nrel() > ALL.length + 2 ? ["R_TXM16", "R_TXM16_0"] : [];
-const NAMES = [...ALL, ...OVER, "R_TXS", "R_TXS0"];
+const TAX = ["000", "001", "010", "011", "100", "101", "110", "111"].map((f) => `R_TAX${f}`); // R_TX_TAX, S F A
+const OVER = x.step_nrel() > ALL.length + 2 + TAX.length ? ["R_TXM16", "R_TXM16_0"] : [];
+const NAMES = [...ALL, ...OVER, "R_TXS", "R_TXS0", ...TAX];
 if (NAMES.length !== x.step_nrel()) throw new Error(`step_nrel ${x.step_nrel()} != ${NAMES.length} names`);
 const out = (o) => console.log(JSON.stringify(o));
 const stats = (name, v) => {

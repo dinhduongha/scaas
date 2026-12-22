@@ -489,10 +489,11 @@ pub fn parse(op: u8, stmt: &[u8]) -> Option<Stmt> {
                 Stmt::Dr(x)
             }
         }
-        // op 7 returned above (parse_multi); op 6 has no relation
-        pqz_stmt::Stmt::Multi(_) | pqz_stmt::Stmt::SelfTest | pqz_stmt::Stmt::Pool(_) => {
-            return None
-        }
+        // op 7 returned above (parse_multi); op 6 has no relation; op 16 is PQZL only
+        pqz_stmt::Stmt::Multi(_)
+        | pqz_stmt::Stmt::Tax(_)
+        | pqz_stmt::Stmt::SelfTest
+        | pqz_stmt::Stmt::Pool(_) => return None,
     })
 }
 
