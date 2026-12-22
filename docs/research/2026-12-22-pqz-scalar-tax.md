@@ -778,7 +778,9 @@ if that public amount, at the rule's `rate`, covers its quote of the gas, else `
 
 `p_min` is **a floor in the token's configuration, and it can be changed** (owner 2026-12-22). The contract writes
 the value in force into the statement; the payer pays any `F` at or above it. `F_min` and `p_min` are changed by the holder of one new
-governance bit, shared by both floors (owner 2026-12-22). Proposal for the spec: bit 33 `FEE_FLOOR`, the first free
+governance bit, shared by both floors (owner 2026-12-22). (Ruled since, owner 2026-12-22: bit 33 is named
+`RELAY_FEE_MIN`, [CTR-GOV-0035](../decisions/CTR-GOV-0035.md); `FEE_FLOOR`, here and below, is this note's proposed
+name.) Proposal for the spec: bit 33 `FEE_FLOOR`, the first free
 bit of the SCaaS band (bits 33–127 are free), valid on the PQZ kinds, a power with no scalar and no scope, any holder,
 relayed as every `mtx*` write; the delay is the rate's rule (CTR-AS-0019), a raise after the factory's notice period and a decrease at
 once, because a raise is what binds payers. A payment proved before a raise takes effect carries the old word and

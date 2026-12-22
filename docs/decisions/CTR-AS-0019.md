@@ -5,3 +5,15 @@
 **Why.** Owner O10: no tax classes, one rate; Q3 floor as `FeePolicy.compute`; Q4 a recipient change is immediate; Q9 the factory's `noticePeriod()`, shown as it is (0 possible on a test chain).
 **Cost if wrong.** A holder raises the rate under payments in flight without notice, or rounding differs between the contract and the ERP.
 **Source.** `superpowers/specs/2026-11-05-pay-meta-tax.md` §6.2, §12 PT-5 (owner O10, O16 on Q3, Q4, Q9, 2026-11-06).
+
+Change (owner 2026-12-22; status: SPECIFIED, nothing built): **"no tax classes, one rate" stays for the public tax and
+no longer covers the confidential tax.** A regulated confidential token holds a set of allowed tax classes under bit 23
+(at most 16; each a mode and its bound words), and the class of a taxed confidential payment comes from the seller's
+signed request, never from the buyer. This entry's notice rule applies per class: a tightening after the factory's
+notice period, a relaxation at once; adding a class is at once, retiring one waits the notice period. The class of
+each payment is public; hiding the rate is not needed. `setTaxRate`, `TaxRate` and `mtxPayWithTax` are unchanged, and
+`taxRecipient ≠ 0 ⇔ feature 23` stays on every kind: the tax address is always set and then updated. Why: one token
+must serve goods taxed at several rates, and a class the buyer could pick would let it pay the lowest. Cost if wrong:
+a buyer that pays under a class its seller did not sign. Rule: [CTR-AS-0032](CTR-AS-0032.md); spec
+[PTX-0006](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0006),
+[PTX-0015](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0015).

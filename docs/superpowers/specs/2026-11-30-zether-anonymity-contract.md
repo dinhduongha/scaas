@@ -1212,6 +1212,17 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   sent back. Tests: a valid resend accepted once; a wrong opening (amount or position) refused; a resend of a spent note
   not shown as a balance; the same opening sent twice, and one the scan already found, merged to one note.
 
+**Change (owner 2026-12-22; SPECIFIED, nothing built): the payment envelope is a second use of this record.** A taxed
+confidential payment may carry its payment metadata sealed to the payee's record of the token's pool family
+(`pqz-pool` on a PQZ token, `zether-pool` on a Zether token), and optionally to the tax account's: no new family,
+record type or registration. The envelope's key is derived from the scheme's shared secret under its own label,
+`scaas/pay-envelope/v1`, with the family and the role in the `info` and the chain, token, recipient, key version and
+`payId` in the associated data; that label is used by no delivery or note of either pool, so one KEM key never yields
+one derived key for two purposes. The envelope names the version it was sealed to; the token checks only that the
+registry holds it. Accepted: whoever holds the record's secret, the holder of an exported view key of a tier that
+carries it included, reads the pool deliveries and the envelopes. The one definition both designs use:
+[PTX-0011](2026-12-22-pqz-taxed-payment.md#PTX-0011).
+
 <a id="ZAP-0055"></a>**ZAP-0055 — Delivery records.** An [off-chain request](2026-11-28-qr-payloads.md#payment-requests)
 or one reconstructed from the registry (ZAP-0054) supplies the pool fields `(chainUid, token,
 recipient UA, family 1, payment KEM version, kemPkHash, kemPk, k, a_k)` (ZAP-0054). `a_k` derives from the chain word and the

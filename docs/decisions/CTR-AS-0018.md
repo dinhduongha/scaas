@@ -5,3 +5,12 @@
 **Why.** Owner O6–O8, O13: a regulated token collects a tax on a payment; the payer signs the tax it pays (`UAPayWithTax`), the recipient is configured in the token, and the payer splits directly so a frozen payee cannot block the tax leg; a direct twin serves contract payers.
 **Cost if wrong.** A tax the payer did not sign, a recipient the relayer chooses, or a tax leg on a confidential transfer that leaks its amount.
 **Source.** `superpowers/specs/2026-11-05-pay-meta-tax.md` §5, §12 PT-4 (owner rulings O6–O8, O13, 2026-11-05; C6, C7).
+
+Change (owner 2026-12-22; status: SPECIFIED, nothing built): **ruling O8 is replaced, on one condition: a hidden
+transaction pays its tax hidden.** Old: "no confidential site has a tax leg (O8)". New: a confidential payment carries
+tax only as a tax ciphertext proven in its own relation (PQZ: `R_TX_TAX` from a confidential balance, `R_NOTE_OUT_TAX`
+from the pool; Zether: its two counterparts, named by its own spec), to the tax account the token gives for the payee.
+No confidential site has a public tax leg; `mtxPayWithTax` and `payWithTax` stay on public balances, unchanged, with
+their rate on the gross, where the confidential rule takes it on the net. Why: a public tax leg on a hidden payment
+would publish the amount; a proven hidden leg does not. Cost if wrong: an unproven or public tax leg on a confidential
+payment. Rule: [CTR-PQZ-0056](CTR-PQZ-0056.md), [CTR-AS-0032](CTR-AS-0032.md); spec [PTX-0002](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0002).
