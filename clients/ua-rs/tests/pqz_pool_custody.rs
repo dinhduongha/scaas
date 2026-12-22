@@ -1173,12 +1173,37 @@ fn member_of_the_msigs_own_structure_only() {
         let v = s.check_of(&s.members, &now, &r, None, None, &a);
         assert_eq!(v != REFUSED, ok, "A's slot enabled: {ok}");
     }
-    // a member's key data not its id's
+}
+
+/// A UA member's key data is its id's: another key listed under B's id, signing a statement that names B (in the form a
+/// member attests in, over the same digest), is refused; under its own id the same key's signature verifies (the control: the
+/// refusal is then the structure's). The key is held by the test: no route signs a caller's digest under the pool's purpose.
+#[test]
+fn ua_member_key_data_bound_to_its_id() {
+    let Some(s) = scene() else { return };
+    let sk = k256::ecdsa::SigningKey::from_slice(&[7u8; 32]).unwrap();
+    let pk = k256::PublicKey::from(sk.verifying_key());
+    let point = k256::elliptic_curve::sec1::ToSec1Point::to_sec1_point(&pk, false);
+    let key_data = point.as_bytes()[1..].to_vec();
+    let r = s.record("B/public/self");
+    let td = custody_typed_data(&s.msig, &s.b.id, 1, &r.digest()).unwrap();
+    let m = ua_message(0x0108, &pool_tag(), &td.digest().unwrap()).unwrap();
+    let (sig, rec) = sk.sign_prehash_recoverable(&m);
+    let mut signature = sig.to_bytes().to_vec();
+    signature.push(27 + rec.to_byte());
+    assert!(
+        scaas_ua::verify::verify(0x0108, &key_data, &m, &signature, false, true),
+        "control: a valid signature of the statement by the listed key"
+    );
+    let a = CustodyAttestation {
+        signature,
+        ..s.b.attest(&r)
+    };
     let mut members = s.members.clone();
     let b = members.iter().position(|m| m.id == s.b.id).unwrap();
-    members[b].key_data = members[2].key_data.clone();
-    let rb = s.record("B/public/self");
-    let v = s.check_of(&members, &first, &rb, None, None, &s.b.attest(&rb));
+    members[b].kind = 0x0108;
+    members[b].key_data = key_data;
+    let v = s.check_of(&members, &|_, _| None, &r, None, None, &a);
     assert_eq!(v, REFUSED, "another key under B's id");
 }
 

@@ -175,7 +175,7 @@ TASKS["9"] = [
         "custody-token-not-the-domains",
         _off("(t.chain_uid, t.token) != (domain.chain_uid, domain.contract)"),
         _MODE,
-        "A/public/self: another token",
+        "A/public/X: another token",
     ),
     (
         "custody-payer-check-skipped",
@@ -192,7 +192,7 @@ TASKS["9"] = [
     ("custody-kept-any-role", [(_R, "        || k.role != 2\n", "")], _NOT, "another role's"),
     ("custody-member-from-callers-list", [(_R, "    if !msig_ids(msig, of.first, of.current)?.contains(&m.id) {", "    if false {")], _t9("member_of_the_msigs_own_structure_only"), "an outsider in the members as read"),
     ("custody-disabled-slot", [(_R, "        .filter(|(_, i)| slot_enabled(&enabled, *i))\n", "        .filter(|(_, i)| true || slot_enabled(&enabled, *i))\n")], _t9("member_of_the_msigs_own_structure_only"), "A's slot enabled: false"),
-    ("custody-key-data-unbound", [(_R, "crate::derive_ua(m.kind, &m.key_data, false).ok() != Some(m.id)", "m.key_data.is_empty()")], _t9("member_of_the_msigs_own_structure_only"), "another key under B's id"),
+    ("custody-key-data-unbound", [(_R, "crate::derive_ua(m.kind, &m.key_data, false).ok() != Some(m.id)", "m.key_data.is_empty()")], _t9("ua_member_key_data_bound_to_its_id"), "another key under B's id"),
     ("custody-check-request-of-another-ua", _off("(record.ua, record.family) != (*msig, FAMILY)", pad=" " * 12), _MSIG, "A/request: another ua"),
     ("custody-check-kem-of-another-ua", [(_R, "    if (k.ua, k.family) != (*ua, family)\n        || crate", "    if crate")], _MSIG, "A/kem: another ua"),
     ("custody-check-kem-hash-not-the-keys", [(_R, "        || k.kem_pk_hash != own\n", "")], _MSIG, "a hash not the key's"),
