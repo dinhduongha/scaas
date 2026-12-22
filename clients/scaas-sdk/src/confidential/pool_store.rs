@@ -102,6 +102,7 @@ impl Name {
     }
 }
 
+/// in a profile, `user_profile::POOL_ZETHER` sends these names to CLI-UPR-0019's Zether tree
 const PREFIX: &str = "zether-pool";
 /// How many times a write read again after a conflicting one tries before `StoreConflict`.
 const RETRIES: usize = 3;

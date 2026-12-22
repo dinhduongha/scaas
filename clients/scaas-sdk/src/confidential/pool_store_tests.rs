@@ -24,14 +24,30 @@ use zeroize::Zeroizing;
 
 const PASS: &str = "river-otter-7 ünï";
 
-/// A memory store that counts writes, keeps every byte written, and can answer one index write with a competing
-/// writer's revision (`Conflict`, the other name kept).
-#[derive(Default)]
+/// A store (a memory store, or a profile's part `sdk`) that counts writes, keeps every byte written, and can answer one
+/// index write with a competing writer's revision (`Conflict`, the other name kept).
 struct Recording {
-    inner: Arc<MemoryStore>,
+    inner: Arc<dyn SecureStore>,
     writes: AtomicUsize,
     written: Mutex<Vec<(String, Vec<u8>)>>,
     conflict_once: AtomicBool,
+}
+
+impl Recording {
+    fn over(inner: Arc<dyn SecureStore>) -> Recording {
+        Recording {
+            inner,
+            writes: AtomicUsize::default(),
+            written: Mutex::default(),
+            conflict_once: AtomicBool::default(),
+        }
+    }
+}
+
+impl Default for Recording {
+    fn default() -> Recording {
+        Recording::over(MemoryStore::new())
+    }
 }
 
 #[async_trait::async_trait]
@@ -219,8 +235,78 @@ fn holds(hay: &[u8], needle: &[u8]) -> bool {
 /// same plaintext as the positive control).
 #[tokio::test(flavor = "multi_thread")]
 async fn pool_records_without_user_profile() {
-    let store = Arc::new(Recording::default());
+    records_case(Arc::new(Recording::default())).await;
+}
+
+/// The same cases over a profile's part `sdk` (CLI-UPR-0019): the records go to the Zether tree, part `sdk`'s list
+/// unchanged by them, read back after the SDK reopens over the profile; nothing of a secret in the profile's files.
+#[cfg(feature = "user-profile")]
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_records_with_user_profile() {
+    use scaas_profile::{Core, CoreOpen, Head, PoolTree, ProfilePart};
+    let dir = std::env::temp_dir().join(format!(
+        "scaas-sdk-pool-{}-{:x}",
+        std::process::id(),
+        std::hash::BuildHasher::hash_one(&std::hash::RandomState::new(), 0u8)
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let keys = scaas_ua::wallet::ProfileKeys::new();
+    keys.create_dek().unwrap();
+    let core = Arc::new(
+        Core::open(CoreOpen {
+            dir: dir.clone(),
+            id: "01a21ce0-6e7b-7e63-9b1d-f667cc7d8daa".into(),
+            gen: 1,
+            keys: Some(Arc::new(keys)),
+            keychain: None,
+            envelope: Head::of(1, b"profile.envelope at rev 1"),
+            migration_pending: false,
+        })
+        .unwrap(),
+    );
+    let part = crate::user_profile::PartStore::new(core.clone(), ProfilePart::Sdk).unwrap();
+    let store = Arc::new(Recording::over(part));
+    // the seed's own items (keystore, sdk.state) first, then the pool's
     let (sdk, seed) = with_seed(store.clone()).await;
+    let listed = core.manifest(ProfilePart::Sdk).unwrap().items.len();
+    records_after_seed(store, sdk, seed).await;
+    assert_eq!(
+        core.manifest(ProfilePart::Sdk).unwrap().items.len(),
+        listed,
+        "no pool record in part sdk's list"
+    );
+    let tree = core.pool_list(PoolTree::Zether).unwrap();
+    assert!(
+        tree.keys().all(|n| n.starts_with("zether-pool.")) && tree.len() > 5 + 3 + 1,
+        "the pool records in the Zether tree"
+    );
+    let mut disk = vec![];
+    let mut todo = vec![dir.clone()];
+    while let Some(d) = todo.pop() {
+        for e in std::fs::read_dir(&d).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                todo.push(p);
+            } else {
+                disk.extend(std::fs::read(&p).unwrap());
+            }
+        }
+    }
+    for s in secrets() {
+        assert!(
+            !holds(&disk, &s),
+            "a secret in clear in the profile's files"
+        );
+    }
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+async fn records_case(store: Arc<Recording>) {
+    let (sdk, seed) = with_seed(store.clone()).await;
+    records_after_seed(store, sdk, seed).await;
+}
+
+async fn records_after_seed(store: Arc<Recording>, sdk: Arc<Sdk>, seed: String) {
     let state_before = store
         .inner
         .get("sdk.state".into(), String::new())

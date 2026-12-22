@@ -74,3 +74,11 @@ TASKS["5"] = [
         "no copy left in the store",
     ),
 ]
+TASKS["5"].append(
+    (
+        "profile-pool-in-sdk-list",
+        [("clients/scaas-sdk/src/user_profile/mod.rs", "name.starts_with(POOL_ZETHER)).then_some(PoolTree::Zether)", "name.starts_with(POOL_ZETHER) && false).then_some(PoolTree::Zether)")],
+        sdk_test(f"{_T5}::pool_records_with_user_profile", POOL + ",user-profile,test-hooks"),
+        "no pool record in part sdk's list",
+    )
+)
