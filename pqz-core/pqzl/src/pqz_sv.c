@@ -776,7 +776,32 @@ jl_fold (int64_t *acc, unsigned ncols, uint64_t V[LAMBDA][JLR], const prg_t *g, 
 #define SVG ((SVL + PQZ_S_AUD - 1) / PQZ_S_AUD) /* randomness groups (audited M = 16 with S_AUD legs each: R0-1) */
 #define SVZ (3 + 2 * SVG + 2 * SVL) /* exact l2 blocks: s_f, e_f, r_g, e1_g, one per e2 vector (X-1) */
 #define SVPR (2 + 2 * SVL)           /* evaluation-equation products */
-#define SVBIN ((PQZ_BITS_BURN + 64 * SVL + 63) / 64) /* binary polys */
+/* R_TX_TAX's bound rows (pqz_rel.c TAX_*), written here a second time on purpose: rows L, U, F have 22 positions, slack
+   digits (4 bits), then 21 carries + 2^21 (22 bits); row M 16 slack digits, then 15 carry bits; bit order L, U, M, F */
+#define SVT_POS 22
+#define SVT_CB 22
+#define SVT_OFF ((int64_t)1 << 21)
+#define SVT_ROW (4 * SVT_POS + SVT_CB * (SVT_POS - 1))
+#define SVT_M (2 * SVT_ROW)
+#define SVT_F (SVT_M + 64 + 15)
+#define SVT_PPM ((int64_t)1000000)
+#define SVBIN_TXM ((PQZ_BITS_BURN + 64 * SVL + 63) / 64)
+#define SVBIN_TAX ((PQZ_BITS_BURN + 64 * 3 + SVT_F + SVT_ROW + 63) / 64)
+#define SVBIN (SVBIN_TXM > SVBIN_TAX ? SVBIN_TXM : SVBIN_TAX) /* binary polys */
+_Static_assert (SVG >= 3, "R_TX_TAX's three randomness groups");
+/* R_TX_TAX's codes and lengths by the form S << 2 | F << 1 | A (pqz_set.h) */
+static const uint8_t SVT_CODE[8] = { PQZ_REL_TAX000, PQZ_REL_TAX001, PQZ_REL_TAX010, PQZ_REL_TAX011,
+                                     PQZ_REL_TAX100, PQZ_REL_TAX101, PQZ_REL_TAX110, PQZ_REL_TAX111 };
+static const size_t SVT_STMT[8] = { PQZ_TAX000_STMT, PQZ_TAX001_STMT, PQZ_TAX010_STMT, PQZ_TAX011_STMT,
+                                    PQZ_TAX100_STMT, PQZ_TAX101_STMT, PQZ_TAX110_STMT, PQZ_TAX111_STMT };
+static int
+tax_form (uint8_t code) /* -1: not a form of R_TX_TAX */
+{
+  for (int t = 0; t < 8; t++)
+    if (SVT_CODE[t] == code)
+      return t;
+  return -1;
+}
 /* the evaluation sum (SVPR + SVBIN products of 64 terms, c up to 2^9) stays < 2^(2L + 22), gen_set.py's assumption */
 _Static_assert ((SVPR + SVBIN) * 64 * 512 <= 1 << 22, "evaluation sum above 2^(2L + 22): raise gen_set.py's NP rule");
 typedef struct
@@ -785,6 +810,7 @@ typedef struct
   int ready;
   unsigned mq, m1s, Z, kmsis, m2r, nbin, nex, N, M;
   unsigned debit, legs, groups, aud, burn, txm; /* debit relations: the shape of pqz_rel.c shape_t */
+  unsigned tax, fee; /* R_TX_TAX: 1, F */
   unsigned split; /* R_TXS / R_TXS0: group 1 the sender's (r_f, e1_f) of u_f and v_f (pqz_rel.c shape_t) */
   unsigned nvec;                     /* statement vectors held (stmt_t.vec) */
   unsigned nblk, bstart[SVZ], blen[SVZ]; /* Es selections: s1 slots [bstart, bstart + blen) (pqz_rel.c new_sel) */
@@ -809,7 +835,7 @@ typedef struct
   unsigned D, log2m;
 } svrel_t;
 
-#define NSR 18 /* R_REG .. R_TX0, then the R_TXM codes 0x70 .. 0x74, 0x78 .. 0x7c, then R_TXS, R_TXS0 */
+#define NSR 26 /* R_REG .. R_TX0, then the R_TXM codes 0x70 .. 0x74, 0x78 .. 0x7c, then R_TXS, R_TXS0, R_TX_TAX's 8 */
 static svrel_t SR[NSR];
 static nt_t *SA; /* A (k x k), shared by all relations */
 
@@ -857,6 +883,8 @@ sv_idx (uint8_t rel) /* rel: the op, PQZ_REL_TX0, PQZ_REL_TXS / PQZ_REL_TXS0 or 
     case PQZ_REL_TXS0:
       return 17;
     }
+  if (tax_form (rel) >= 0)
+    return 18 + tax_form (rel);
   if (PQZ_REL_IS_TXM (rel) && (rel & 7) <= 4) /* 0x70 .. 0x74 -> 6 .. 10, 0x78 .. 0x7c -> 11 .. 15 */
     return 6 + 5 * (int)PQZ_REL_TXM_AUD (rel) + (rel & 7);
   return -1;
@@ -992,24 +1020,29 @@ pqz_sv_setup (uint8_t op, const lnp_tbox_params_struct *P, polymat_t A, polymat_
                 u_T^T s_f (row 6), in that order (R_TX: pk_t, pk_f, pk_a, u_T; R_TX0: pk_t, pk_f, u_T; R_BURN: pk_f,
                 u_T) */
       {
-        unsigned M, A, G, E, e2f, k = 0;
+        unsigned M, A, G, E, e2f, k = 0, own = 0;
+        const int tf = tax_form (op);
         if (op == PQZ_OP_TRANSFER || op == PQZ_REL_TX0)
           M = 1, A = op == PQZ_OP_TRANSFER;
         else if (op == PQZ_REL_TXS || op == PQZ_REL_TXS0) /* K3-0004: the leg's group 0, the sender's group 1 */
           M = 1, A = op == PQZ_REL_TXS, S->split = 1;
         else if (op == PQZ_OP_BURN)
           M = 0, A = 0, S->burn = 1;
+        else if (tf >= 0) /* legs payee, tax account [, fee payee]; groups payment [, fee] [, the sender's own] */
+          S->tax = 1, S->fee = (unsigned)tf >> 1 & 1, M = 2 + S->fee, A = (unsigned)tf & 1;
         else /* R_TXM */
           M = PQZ_REL_TXM_LEGS (op), A = PQZ_REL_TXM_AUD (op), S->txm = 1;
         const unsigned lpg = PQZ_TXM_LPG (A); /* legs per group (pqz.h; R0-1) */
-        G = S->burn ? 1 : S->split ? 2 : PQZ_TXM_GROUPS (M, A), E = 2 * NPK + 2 * NPK * G, e2f = E + M;
+        G = S->burn ? 1 : S->split ? 2 : S->tax ? 1 + S->fee + ((unsigned)tf >> 2) : PQZ_TXM_GROUPS (M, A), E = 2 * NPK + 2 * NPK * G, e2f = E + M;
         /* early audit 2026-12-02 (Fable PQL-3): the shape is checked before the first write into rb[] / pr[] (as
            sv.rs); rb[] holds 1 + SVG rows, pr[] SVPR products, of which this shape writes M + 1 + A M + 1 */
         if (!(M <= SVL && G <= SVG && M + 1 + A * M < SVPR))
           goto fail;
+        if (S->split || (S->tax && tf >> 2)) /* v_f's group: the sender's own, the last */
+          own = G - 1;
         S->debit = 1, S->legs = M, S->groups = G, S->aud = A;
         S->nvec = NVEC + (M > 0 ? M - 1 : 0) + (G - 1);
-        S->N = NPK * (1 + G), S->M = 16 * (M + 1 + A * M + 2);
+        S->N = NPK * (1 + G), S->M = 16 * (M + 1 + A * M + 2) + (S->tax ? SVT_POS * (2 + S->fee) + 16 : 0);
         S->nblk = 2 + 2 * G + M + 1 + A * M, S->dsel = E, S->pstart = e2f + 1 + A * M;
         S->nrb = 1 + G;
         S->rb[0].tr = 0, S->rb[0].ox = 0, S->rb[0].oy = NPK, S->rb[0].rhs = V_PKF;
@@ -1017,11 +1050,11 @@ pqz_sv_setup (uint8_t op, const lnp_tbox_params_struct *P, polymat_t A, polymat_
           S->rb[1 + g].tr = 1, S->rb[1 + g].ox = 2 * NPK + 2 * NPK * g, S->rb[1 + g].oy = 3 * NPK + 2 * NPK * g,
                      S->rb[1 + g].rhs = v_u (S, g);
         for (unsigned j = 0; j < M; j++, k++)
-          S->pr[k].v = v_pk (S, j), S->pr[k].ox = 2 * NPK + 2 * NPK * (j / lpg), S->pr[k].e2 = (int)(E + j);
-        S->pr[k].v = V_PKF, S->pr[k].ox = 2 * NPK + 2 * NPK * S->split, S->pr[k].e2 = (int)e2f, k++;
+          S->pr[k].v = v_pk (S, j), S->pr[k].ox = 2 * NPK + 2 * NPK * (S->tax ? j == 2 : j / lpg), S->pr[k].e2 = (int)(E + j);
+        S->pr[k].v = V_PKF, S->pr[k].ox = 2 * NPK + 2 * NPK * own, S->pr[k].e2 = (int)e2f, k++;
         for (unsigned j = 0; j < A * M; j++, k++)
-          S->pr[k].v = V_PKA, S->pr[k].ox = 2 * NPK + 2 * NPK * (j / lpg), S->pr[k].e2 = (int)(e2f + 1 + j),
-          S->pr[k].win = j % lpg;
+          S->pr[k].v = V_PKA, S->pr[k].ox = 2 * NPK + 2 * NPK * (S->tax ? j == 2 : j / lpg),
+          S->pr[k].e2 = (int)(e2f + 1 + j), S->pr[k].win = S->tax ? (j == 2 ? 0 : j) : j % lpg;
         S->pr[k].v = V_UT, S->pr[k].ox = 0, S->pr[k].e2 = -1, k++;
         S->nprod = k;
         ok &= M <= SVL && G <= SVG && k <= SVPR;
@@ -1109,6 +1142,7 @@ typedef struct
   int64_t (*vec)[NPK][DEG];                       /* V_PK .. V_U, then the debit's further legs and groups */
   int64_t vT[16], vf[16], v[SVL][16], va[SVL][16]; /* debit: legs, auditor copies; R_DS / R_DR: v[0] = v */
   uint64_t fee, amount;
+  uint64_t tax[7]; /* R_TX_TAX: the rule block's words 3 to 9: rate_lo, floor, rate_hi, cap, minAmt, fee rate, fee floor */
   unsigned win; /* R_DS / R_DR: the kind word's window (pqz_rel.c parse_disc; R0-1) */
 } stmt_t;
 
@@ -1165,6 +1199,7 @@ parse_stmt (stmt_t *T, const svrel_t *S, uint8_t op, const uint8_t *stmt, size_t
                           : op == PQZ_REL_TX0     ? PQZ_TX0_STMT_BYTES
                           : op == PQZ_REL_TXS     ? PQZ_TXS_STMT_BYTES
                           : op == PQZ_REL_TXS0    ? PQZ_TXS0_STMT_BYTES
+                          : S->tax                ? SVT_STMT[tax_form (op)]
                                                   : (size_t)PQZ_TXM_STMT_BYTES (M, A);
       if (len != want)
         return 0;
@@ -1183,6 +1218,19 @@ parse_stmt (stmt_t *T, const svrel_t *S, uint8_t op, const uint8_t *stmt, size_t
           ok &= legs == (uint64_t)M;
         }
       p = stmt + PQZ_HEADER_BYTES;
+      if (S->tax) /* pqz_rel.c parse_debit's rule block */
+        {
+          unsigned payee = 0;
+          for (unsigned i = 64; i < 96; i++)
+            payee |= p[i];
+          for (unsigned i = 0; i < 7; i++)
+            ok &= rd_word64 (&T->tax[i], p + 32 * (3 + i));
+          ok &= T->tax[0] <= SVT_PPM && T->tax[2] <= SVT_PPM && T->tax[5] <= SVT_PPM;
+          ok &= (payee != 0) == (S->fee != 0) && (S->fee || (T->tax[5] == 0 && T->tax[6] == 0));
+          if (!ok)
+            return 0;
+          p += PQZ_TAX_BLOCK_BYTES;
+        }
       ok &= rd_vec (T->vec[V_PKF], p), p += PQZ_POLYVEC_BYTES;
       for (unsigned j = 0; j < M; j++)
         ok &= rd_vec (T->vec[v_pk (S, j)], p), p += PQZ_POLYVEC_BYTES;
@@ -1255,6 +1303,62 @@ digit (uint64_t x, unsigned i)
 {
   return (unsigned)((x >> (4 * i)) & 15);
 }
+/* R_TX_TAX's rows L, U [, F], then M (pqz_rel.c tax_rows' equation order), added to Ab; returns their constants' sum */
+static uint64_t
+tax_eval_fold (int64_t Ab[][DEG], const uint64_t *g, unsigned tb, const stmt_t *T, unsigned fee)
+{
+  const uint64_t *x = T->tax;
+  const uint64_t rate[3] = { x[0], x[2], x[5] }, lim[3] = { x[1], x[3], x[6] };
+  const unsigned at[3] = { 0, SVT_ROW, SVT_F }, leg[3] = { 1, 1, 2 };
+  unsigned i, b, e = 0;
+  uint64_t r = 0;
+  for (unsigned t = 0; t < 2 + fee; t++)
+    for (i = 0; i < SVT_POS; i++, e++)
+      {
+        const int64_t sg = t == 1 ? -1 : 1;
+        const unsigned y = tb + at[t], k = y + 4 * SVT_POS;
+        int64_t c = 0;
+        for (b = 0; b < 4; b++)
+          {
+            if (i < 16)
+              {
+                tx_bit (Ab, SLOT (64 * leg[t], 4, i, b), sg * (SVT_PPM << b), g[e]);
+                tx_bit (Ab, SLOT (0, 4, i, b), -sg * (int64_t)(rate[t] << b), g[e]);
+              }
+            tx_bit (Ab, SLOT (y, 4, i, b), -((int64_t)1 << b), g[e]);
+          }
+        if (i < 16)
+          c = (t == 1 ? 0 : (int64_t)digit ((uint64_t)SVT_PPM - 1, i)) - sg * SVT_PPM * (int64_t)digit (lim[t], i);
+        if (i > 0)
+          {
+            for (b = 0; b < SVT_CB; b++)
+              tx_bit (Ab, SLOT (k, SVT_CB, i - 1, b), (int64_t)1 << b, g[e]);
+            c -= SVT_OFF;
+          }
+        if (i < SVT_POS - 1)
+          {
+            for (b = 0; b < SVT_CB; b++)
+              tx_bit (Ab, SLOT (k, SVT_CB, i, b), -((int64_t)16 << b), g[e]);
+            c += 16 * SVT_OFF;
+          }
+        r = addq (r, mulq (g[e], modq (c)));
+      }
+  for (i = 0; i < 16; i++, e++) /* w + mu + m[i-1] - d_N - 16 m[i] */
+    {
+      const unsigned w = tb + SVT_M, m = w + 64;
+      for (b = 0; b < 4; b++)
+        {
+          tx_bit (Ab, SLOT (w, 4, i, b), (int64_t)1 << b, g[e]);
+          tx_bit (Ab, SLOT (0, 4, i, b), -((int64_t)1 << b), g[e]);
+        }
+      if (i > 0)
+        tx_bit (Ab, m + i - 1, 1, g[e]);
+      if (i < 15)
+        tx_bit (Ab, m + i, -16, g[e]);
+      r = addq (r, mulq (g[e], modq ((int64_t)digit (x[4], i))));
+    }
+  return r;
+}
 /* the debit relations (pqz_rel.c build_debit, its equation order): M legs (R_TX, R_TX0: 1; R_BURN: 0 with d =
    digits(amount) public; R_TXM: M), auditor copies on / off; bit slots d_j at 64 j, d' at 64 M, M_i at 64 M +
    PQZ_BITS_M, c_i + 64 at 64 M + PQZ_BITS_C, e_T + 2^26 at 64 M + PQZ_BITS_E (pqz.h); products as svrel_t.pr (legs,
@@ -1322,6 +1426,8 @@ debit_eval_fold (int64_t Gm[][DEG], int64_t Ab[][DEG], uint64_t *rho, const uint
         }
       r = addq (r, mulq (g[e], modq (rhs))), e++;
     }
+  if (S->tax)
+    r = addq (r, tax_eval_fold (Ab, g + e, dp + PQZ_BITS_BURN, T, S->fee));
   *rho = r;
 }
 /* R_DS: (pk^T r)_i + e2_i + Delta d_i - v_i; R_DR: (u^T s)_i + (e'_i + 2^26) - 2^26 + Delta d_i - v_i */

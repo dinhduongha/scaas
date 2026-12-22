@@ -683,7 +683,7 @@ mod harness {
                 // fee, R_BURN fee / amount, disclosure amount
                 let mut st2 = st.to_vec();
                 let w = match op {
-                    1 | 7 => HDR_FEE,
+                    1 | 7 | 16 => HDR_FEE,
                     2 => {
                         if self.rnd() & 1 == 1 {
                             HDR_FEE

@@ -103,6 +103,14 @@
    R_TX0's body, and the relation uses R_TX's / R_TX0's parameters with ABDLOP keys of its own. Built M: 1, 2, 4, 8;
    M = 16 only with -DPQZ_TXM_OVERSIZE (bench builds; it does not fit MAX_INPUT, plan D3 / D20). */
 #define PQZ_OP_TRANSFER_MULTI 7
+/* R_TX_TAX (op 16, OP_TRANSFER_TAX; spec 2026-12-22-pqz-taxed-payment §4): legs payee (N), tax account (T) [, fee payee (F)] in
+   two randomness groups (payment, fee), with S = 1 the sender's own group last. Statement: header || the rule block (12
+   words) || pk_f || pk_payee || pk_tax || [pk_fee] || [pk_a] || u_T || v_T || u_pay || [u_fee] || [u_f] || v_N || v_T || [v_F]
+   || v_f || [v_a per leg]; witness as R_TXM's: s_f || e_f || (r || e1) per group || e2 per leg || e2_f || [e2_a per leg] ||
+   the legs' digits || d'. Lengths and relation codes of the eight forms: pqz_set.h PQZ_TAX<S><F><A>_STMT, PQZ_REL_TAX<S><F><A>.
+   UNAUDITED */
+#define PQZ_OP_TRANSFER_TAX 16
+#define PQZ_TAX_BLOCK_BYTES 384
 #define PQZ_HDR_LEGS 320                     /* op 7: M (op 1's recipient word) */
 #define PQZ_TXM_LPG(a) ((a) ? PQZ_S_AUD : 4) /* legs per group */
 #define PQZ_TXM_GROUPS(m, a) (((m) + PQZ_TXM_LPG(a) - 1) / PQZ_TXM_LPG(a))

@@ -172,8 +172,19 @@ fn honest(k: &Keys, form: Form) -> (Vec<u8>, Vec<u8>) {
     )
 }
 
+/// the Rust prove; with `c-oracle` the C core gives the same proof, or refuses what Rust refuses (C has one input error)
 fn prove(ctx: &mut Ctx, st: &[u8], w: &[u8]) -> Result<Vec<u8>, Error> {
-    ctx.prove(OP_TRANSFER_TAX, st, w, &[9; 32])
+    let p = ctx.prove(OP_TRANSFER_TAX, st, w, &[9; 32]);
+    #[cfg(feature = "c-oracle")]
+    {
+        let c = pqzl::c_oracle::c_prove(OP_TRANSFER_TAX, st, w, &[9; 32]);
+        let want = p.clone().map_err(|e| match e {
+            Error::Tax(_) => Error::Input,
+            e => e,
+        });
+        assert!(c == want, "C prove != Rust prove");
+    }
+    p
 }
 
 /// the generic and the specialised verifier's verdict, required equal, errors kept
@@ -181,6 +192,15 @@ fn verify_op(ctx: &mut Ctx, op: u8, st: &[u8], pf: &[u8]) -> Result<bool, Error>
     let g = ctx.try_verify(op, st, pf);
     #[cfg(feature = "sv")]
     assert_eq!(ctx.try_verify_fast(op, st, pf), g, "verify_fast != verify");
+    #[cfg(feature = "c-oracle")]
+    assert_eq!(
+        [
+            Ok(pqzl::c_oracle::c_verify(op, st, pf)),
+            Ok(pqzl::c_oracle::c_verify_fast(op, st, pf))
+        ],
+        [g, g],
+        "C's verifiers != verify"
+    );
     g
 }
 
@@ -391,16 +411,13 @@ fn tax_violated_row_refused_by_name() {
 #[test]
 fn tax_violated_row_rejected_by_the_verifier() {
     let (k, mut ctx) = (keys(), Ctx::new());
-    let mut hook = |mode: u32, st: &[u8], w: &[u8]| {
-        pqzl::set_cheat(mode);
-        let p = prove(&mut ctx, st, w);
-        pqzl::set_cheat(0);
-        let p = p.expect("the hook prover proves it");
-        verify(&mut ctx, st, &p)
-    };
     for form in [(false, true, false), (true, true, true)] {
         let (st, w) = honest(&k, form);
-        assert_eq!(hook(5, &st, &w), Ok(true), "the control {form:?}");
+        assert_eq!(
+            hooked(&mut ctx, 5, &st, &w),
+            Ok(true),
+            "the control {form:?}"
+        );
         for (row, t, am, rest, _) in violations() {
             let total = am.iter().sum::<u64>() + FEE;
             let (st, w) = pay(
@@ -411,16 +428,20 @@ fn tax_violated_row_rejected_by_the_verifier() {
                 total.wrapping_add_signed(rest),
                 rest.max(0) as u64,
             );
-            assert_eq!(hook(5, &st, &w), Ok(false), "row {row} {form:?}");
+            assert_eq!(
+                hooked(&mut ctx, 5, &st, &w),
+                Ok(false),
+                "row {row} {form:?}"
+            );
         }
     }
 }
 
-/// a prove with the test hook's `mode`, then the verifiers
+/// a prove (Rust) with the test hook's `mode`, then every verifier
 #[cfg(feature = "test-hooks")]
 fn hooked(ctx: &mut Ctx, mode: u32, st: &[u8], w: &[u8]) -> Result<bool, Error> {
     pqzl::set_cheat(mode);
-    let p = prove(ctx, st, w);
+    let p = ctx.prove(OP_TRANSFER_TAX, st, w, &[9; 32]);
     pqzl::set_cheat(0);
     verify(ctx, st, &p.expect("the hook prover proves it"))
 }

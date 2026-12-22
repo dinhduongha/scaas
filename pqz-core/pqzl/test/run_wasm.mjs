@@ -29,8 +29,9 @@ const ARENA = Number(process.env.PQZ_ARENA_MB || 768) * 2 ** 20; // as ARENA_BYT
 const wasm = readFileSync(process.env.PQZ_WASM_FILE || new URL("../build/wasm/pqz.wasm", import.meta.url));
 const { instance } = await WebAssembly.instantiate(wasm, {});
 const x = instance.exports;
-const OVER = x.step_nrel() > ALL.length + 2 ? ["R_TXM16", "R_TXM16_0"] : [];
-const NAMES = [...ALL, ...OVER, "R_TXS", "R_TXS0"];
+const TAX = ["000", "001", "010", "011", "100", "101", "110", "111"].map((f) => `R_TAX${f}`); // R_TX_TAX, S F A
+const OVER = x.step_nrel() > ALL.length + 2 + TAX.length ? ["R_TXM16", "R_TXM16_0"] : [];
+const NAMES = [...ALL, ...OVER, "R_TXS", "R_TXS0", ...TAX];
 if (NAMES.length !== x.step_nrel()) throw new Error(`step_nrel ${x.step_nrel()} != ${NAMES.length} names`);
 const heap = x.__heap_base.value;
 const grow = Math.ceil((heap + ARENA - x.memory.buffer.byteLength) / 65536);
