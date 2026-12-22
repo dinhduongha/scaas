@@ -2306,14 +2306,23 @@ Kept by the coordinator until the round-end review rules on each.
    outcomes). The rule names no outcome for a line continued from an entry whose owner is none of the seed's addresses in
    the versions given. Built: a new outcome `Continued` beside the line; the caller keeps the outcome of its own record.
 
-And one gap between two rules, for a spec ruling:
+Ruled (controller's call of 2026-12-22; the owner may override): **a checkpoint read under another source or read policy.**
+[ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#delivery-replay-policy) holds. A checkpoint, with the pages kept beside it,
+whose reads the current node list and agreement setting would not take is a discarded checkpoint: a reread from position 0,
+ZAP-0078's cause (d). Built with Task 7 (`cached_inputs_held_to_the_read_policy`); ZAP-0078's Change gets the sentence.
 
-3. **A checkpoint read under another source or read policy.** [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#delivery-replay-policy)
-   asks for a fresh read from zero when the cached inputs came from a source, or under an agreement setting, that the
-   current policy does not accept (its tests: single-source cache, then the strict majority). ZAP-0078's Change of
-   2026-12-22 closes the list of reads below a checkpoint with four causes, (a) to (d), and a change of policy is none of
-   them. Built: the closed list; the checkpoint names no source. The majority-restart cases of Task 7 wait for this ruling
-   and for the registry's version list, as does the coverage key's `kemPkHash` (`1:<version>` until then).
+## Open item: the versions a scan tries
+
+Task 7 scans payment KEM version 1 alone (`VERSIONS` in `clients/scaas-sdk/src/confidential/pool_notes.rs`), so a delivery
+under a dedicated version is not found. Closing it needs the `UAStore` rows ZAP-0056 names (the version list, each
+`payKemHash`, the registration rows) in `smartcontracts/evm/test/v2/layout/namespaces.json`, written and checked by a forge
+test, and the constants of `ua-rs` checked against them. What waits for it:
+
+- the tests `version_list_above_the_bound_refused_before_any_element`, `version_of_another_seed_skipped`,
+  `version_list_read_under_the_decryption_read_rule`, and Task 7's omitted-version and substituted-record cases, with the
+  part of the majority restart where the nodes disagree on the registry; the mutant `version-list-elements-before-length`;
+- the coverage key's `kemPkHash` (`1:<version>` until then);
+- the UA's public Zether key a full view handle reads its own hidden deposits and credits by (its caller's input until then).
 
 ## Open points for the owner
 
