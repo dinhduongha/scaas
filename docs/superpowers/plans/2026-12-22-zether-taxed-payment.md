@@ -35,7 +35,8 @@ derivation, seal and contract path this plan builds is **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). Zether only: the PQZ routes have their own plans, and the two
 designs are never lumped.
 
-**Branches:** `zether-tax` for Part 1 and `zether-pool-tax` for Part 2, each its own worktree from `dev`
+**Branches:** `zether-tax` for Part 1, from `dev`, and `zether-pool-tax` for Part 2, from `zether-tax`'s head
+after Group ZC, each its own worktree
 (`scripts/vendor.sh link <main checkout> core kat research`, then `check`). Commits local, staged by explicit path,
 `git commit --only -- <paths>` (`rtk proxy git …` where the hook rewrites), `git diff --cached --name-only` read
 before each commit, the session's attribution lines, no `Signed-off-by`. No push and no merge: the owner says so.
@@ -113,14 +114,14 @@ list 8 of 35 tasks) from its merge-base with this branch:
 `wallet/entries/mod.rs`, where Tasks Z13, P3 and P6 add rows: they run after it is in `dev`, which the PQZ
 plan's router-op task already needs, or add their rows at the end of each table.
 
-**The order assumed.** (1) The spec branches and the PQZ plan into `dev`. (2) Groups ZA, ZB and ZC, and P1 to P9,
-start before L4 merges: they touch no file L4 changed but the two CI files. (3) `pqz-pool-l3-build` and
+**The order assumed.** (1) The spec branches and the PQZ plan into `dev`. (2) Groups ZA, ZB and ZC, and after
+them P1 to P9, do not wait for L4: they touch no file L4 changed but the two CI files. (3) `pqz-pool-l3-build` and
 `zether-pool-l4-build` into `dev`, then the PQZ plan's `ua-rs` and SDK parts, before Task Z17: Groups ZD and ZE
 start from a `dev` that holds them, merged into `zether-tax` by a merge commit. Part 1 needs of L4 the files
 above and, for Task Z21's notice alone, its dedications and its per-version key export; Part 2's Tasks P10 to P14
 need L4 **finished** (its scan and records, its quotes and door, its two withdraws, "when a pool operation ends",
-"another relayer"). (4) Part 1 merges alone after Task Z25. (5) Part 2 branches from a
-`dev` that holds Part 1 and merges after Task P18, without its door: P16 and P17 (Group PF) are PLANNED until the
+"another relayer"). (4) Part 1 merges alone after Task Z25. (5) Part 2 branches from `zether-tax`'s
+head after Group ZC, takes Part 1's later work by merge, and merges after Part 1 is in `dev` and after Task P18, without its door: P16 and P17 (Group PF) are PLANNED until the
 node's pool round and are built then, on their own branch from `dev` (controller, 2026-12-22).
 
 **What Part 2 takes from Part 1 as built:** Z1 (the Bulletproofs at both widths), Z2 (the range list and
@@ -413,8 +414,7 @@ Rust side), `generators_match_s2` unchanged.
 - [ ] **Green:** R-zp, R-ck, R-fmt.
 - [ ] **Mutants** (`ZTAX_TASK=Z2`): each predicate forced true and forced false (eight); `10^6 − 1` replaced by
   `10^6` and by 0; the sign of each combination flipped; the shift dropped; one changed cell of `rule.json` read as
-  accepted; the decoder's rate bound removed; the decoder's `fee` bound removed (these two are killed by Task Z4's
-  fixtures and are listed there again).
+  accepted. (The two decoder-bound mutants are Task Z4's, where their fixtures exist.)
 - [ ] **Commit** `zether-tax Z2: the tax ids, statement, decoder and range list`. Pins: the two constants `— →`
   their values.
 
@@ -1150,7 +1150,7 @@ and the local run, regular and state apart, with the occupancy rows ZTX-0030 rea
 
 # Part 2 — from the anonymity pool (ZPX)
 
-Starts from a `dev` that holds Part 1. The circuit crates, the setup, the keys and `gates.json` are not touched.
+Starts after Group ZC's end, on `zether-pool-tax` from `zether-tax`'s head ("The order of work"). The circuit crates, the setup, the keys and `gates.json` are not touched.
 
 ## Group PA — L0: `zether-prover/pool`
 
@@ -1621,22 +1621,24 @@ Runs after Task P15; it does not wait for Group PF.
   full=ci-full`). No merge by an agent.
 - [ ] **Commit** `zether-pool-tax P18: catalogue, gas rows and docs of the taxed pool payment`.
 
-## What can run in parallel, and what can start early
+## The order of work
 
-- **Before the PQZ round, at once:** Z1, then Z2 and Z3 with their `rule.json` rows left red, and P1: they read
-  no shared piece. The rest of ZA, all of ZB, Z11 (after Z8) and P2 to P5 need of the PQZ plan only its two early
-  vector tasks ("The rule block and its known answers", "The payment envelope and the group's sealed reference").
-- **Before Zether L4 merges:** all of ZA, ZB and ZC (Z10 and Z12 to Z16 once the PQZ plan's contract tasks are
-  in); Z23, which touches no file L4 changed and needs the PQZ plan's "The fee decision" and Tasks Z13 and Z16
-  (the row, the deploy); P1 to P8 once Part 1's Z1, Z2, Z7, Z10 and Z11 are in, P9 after Z16 (its deploy extends
-  Z16's), P15 after P6 (the row) and P9 (the deploy).
-- **After L4 and the PQZ plan's `ua-rs` and SDK parts:** ZD, then ZE. **After L4 is finished:** P10 to P14.
-  **After the node's pool round:** Group PF (P16, P17), after Part 2 merged.
-- **Side by side:** Z10 beside ZA and ZB; Z11 beside Z9; Z17 beside Z19; Z22 beside Z21 once Z20 is in; P1 beside
-  Part 1's ZC.
-- **Never in parallel:** two tasks that edit `E/script/modules/entries.json`, `E/script/DeployBase.sol` or
-  `typed_ops.json`'s generator, here or in the PQZ round; two heavy runs in one work tree (one fixed `capped` slot per
-  tree).
+**Tasks run in the plan's written order, one builder per branch.** A group end runs when every task of its group
+is committed. No task starts beside another; the only starts ahead of an input are these:
+
+- **Z1, Z2 and Z3 before the PQZ round's shared tasks:** they read no shared piece but `rule.json`, whose rows of
+  Z2 and Z3 stay red until the PQZ plan's "The rule block and its known answers" is in. Task Z4 onward waits for
+  it, and Task Z5 for "The payment envelope and the group's sealed reference".
+- **Groups ZA, ZB and ZC do not wait for Zether L4**; Tasks Z10 and Z12 to Z16 wait for the PQZ plan's contract
+  tasks. Groups ZD and ZE wait for L4 and the PQZ plan's `ua-rs` and SDK parts.
+- **Part 2 starts after Group ZC's end**, on `zether-pool-tax`, branched from `zether-tax`'s head and taking
+  Part 1's later work by merge commits. Tasks P1 to P9 do not wait for L4; Tasks P10 to P14 wait for L4 finished
+  and for Groups ZD and ZE; then P15, PE's end and P18. Part 1 merges into `dev` first. Group PF (P16, P17)
+  follows the node's pool round, after Part 2 merged.
+
+**Never in parallel:** two tasks that edit `E/script/modules/entries.json`, `E/script/DeployBase.sol` or
+`typed_ops.json`'s generator, here or in the PQZ round; two heavy runs in one work tree (one fixed `capped` slot
+per tree).
 
 ## Questions for the spec, answered (2026-12-22)
 
