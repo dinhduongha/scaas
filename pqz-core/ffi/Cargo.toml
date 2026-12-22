@@ -276,6 +276,11 @@ required-features = ["prove"]
 name = "tax_groups"
 required-features = ["prove", "test-hooks"]
 
+# the taxed openings and the per-payment seal guard (PTX-0022)
+[[test]]
+name = "tax_guard"
+required-features = ["prove", "test-hooks"]
+
 [[test]]
 name = "recover_versions"
 required-features = ["prove", "hazmat"]

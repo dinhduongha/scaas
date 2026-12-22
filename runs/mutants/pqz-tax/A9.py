@@ -1,0 +1,157 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+"""Task A9: the taxed openings and the per-payment seal guard in pqz-ffi. One mutant per field of the fingerprint, each of
+them killed by that field's own case of guard_refuses_reused_seed; the form's three bytes add nothing the parts' number and
+lengths do not say, so its mutant dies on guard_fingerprint_bytes."""
+
+TAX = f"{PC}/ffi/src/tax.rs"
+_G = "tax_guard"
+
+
+def _field(name, old, new, case):
+    return (f"field-{name}", [(TAX, old, new)], ffi(_G, "guard_refuses_reused_seed"), case)
+
+
+_PU = "b.extend(pack(&c.groups[{}].u[..]));"
+_PARTY = "        b.extend(party(w));\n"
+_AUD = "        b.extend(party(a));\n"
+
+
+def _parties(what):
+    """The field left out for one party: `who` is its leg, 3 the auditor."""
+    out = []
+    for k, who in enumerate(["payee", "tax-account", "fee-payee", "auditor"]):
+        label = ["the payee", "the tax account", "the fee payee", "the auditor"][k]
+        zero = {
+            "UA": "z.ua = &[0; 32];",
+            "key": "z.pk = p.pk_f;",
+            "key version": "z.key_version = 0;",
+            "opening KEM key": "z.kem_pk = &[];",
+        }[what]
+        if k < 3:
+            new = f"        let mut z = *w;\n        if j == {k} {{\n            {zero}\n        }}\n        b.extend(party(&z));\n"
+            edit = (TAX, _PARTY, new)
+        else:
+            edit = (TAX, _AUD, f"        let mut z = *a;\n        {zero}\n        b.extend(party(&z));\n")
+        slug = what.replace(" ", "-").lower()
+        out.append((f"field-{who}-{slug}", [edit], ffi(_G, "guard_refuses_reused_seed"), f"{label}'s {what}"))
+    return out
+
+
+_FP = "        let key = self.admit(seed_enc, &fp)?;\n        if !gives_u"
+TASKS["A9"] = [
+    _field("chain", "    b.extend_from_slice(p.chain_uid);\n", "", "the chain"),
+    _field("token", "    b.extend_from_slice(p.token);\n", "", "the token"),
+    _field("pay-id", "    b.extend_from_slice(p.pay_id);\n", "", "payId"),
+    _field("u-f", _PU.format("1 + fee as usize"), "", "P(u_f)"),
+    _field("u-pay", _PU.format("0"), "", "P(u_pay)"),
+    _field("u-fee", _PU.format("1"), "", "P(u_fee)"),
+    _field("v-f", "    b.extend(pack(&c.v_f));\n", "", "P(v_f)"),
+    *[
+        _field(
+            f"v-{j}",
+            "        b.extend(pack(&c.v[j]));\n",
+            f"        if j != {j} {{ b.extend(pack(&c.v[j])); }}\n",
+            f"P(v_{j})",
+        )
+        for j in range(3)
+    ],
+    *[_field(f"v-a{j}", "        if aud {\n", f"        if aud && j != {j} {{\n", f"P(v_a{j})") for j in range(3)],
+    *_parties("UA"),
+    *_parties("key"),
+    *_parties("key version"),
+    *_parties("opening KEM key"),
+    (
+        "field-form",
+        [(TAX, "    b.extend_from_slice(&[p.split as u8, fee as u8, aud as u8]);\n", "")],
+        ffi(_G, "guard_fingerprint_bytes"),
+        "tax_guard.rs",
+    ),
+    (
+        "guard-per-credit",
+        [
+            (
+                TAX,
+                "            let mut cn = coins(&seed, role, leg, who.kem_pk);\n",
+                "            let one = keccak(&[&[role as u8, leg]]);\n"
+                "            ok &= guard.admit(seed_enc, &one).map(|k| guard.record(k, one)).is_ok();\n"
+                "            let mut cn = coins(&seed, role, leg, who.kem_pk);\n",
+            ),
+            (TAX, "fn openings(p: &Payment,", "fn openings(guard: &mut Sealer, p: &Payment,"),
+            (TAX, "openings(p, &enc, seed_enc)", "openings(self, p, &enc, seed_enc)"),
+        ],
+        ffi(_G, "guard_seals_whole_payment"),
+        "SeedReused",
+    ),
+    (
+        "fingerprint-not-compared",
+        [(f"{PC}/ffi/src/opening.rs", "Some(f) if f != fp =>", "Some(f) if false && f != fp =>")],
+        ffi(_G, "guard_refuses_reused_seed"),
+        "the chain",
+    ),
+    (
+        "guard-only-where-something-is-sealed",
+        [
+            (
+                TAX,
+                _FP,
+                "        let key = if p.split { self.admit(seed_enc, &fp)? } else { [0; 32] };\n        if !gives_u",
+            )
+        ],
+        ffi(_G, "guard_runs_with_zero_seals"),
+        "N + 1",
+    ),
+    (
+        "u-not-checked",
+        [(TAX, "        if !gives_u(p, &enc, seed_enc) {", "        if false && !gives_u(p, &enc, seed_enc) {")],
+        ffi(_G, "guard_fingerprint_is_the_sealers"),
+        "u of group 0",
+    ),
+    (
+        "recorded-before-the-seals",
+        [
+            (
+                TAX,
+                _FP,
+                "        let key = self.admit(seed_enc, &fp)?;\n        self.record(key, fp);\n        if !gives_u",
+            )
+        ],
+        ffi(_G, "guard_fingerprint_is_the_sealers"),
+        "u of group 1",
+    ),
+    (
+        "kek-without-the-leg",
+        [
+            (
+                TAX,
+                '"SCAAS-PQZ-OPEN-TAX-KEK-V1"[..], &[role as u8, leg]]',
+                '"SCAAS-PQZ-OPEN-TAX-KEK-V1"[..], &[role as u8]]',
+            )
+        ],
+        ffi(_G, "equal_kem_keys_separate_coins_and_kek"),
+        "the kek info",
+    ),
+    (
+        "kek-without-the-role",
+        [(TAX, '"SCAAS-PQZ-OPEN-TAX-KEK-V1"[..], &[role as u8, leg]]', '"SCAAS-PQZ-OPEN-TAX-KEK-V1"[..], &[leg]]')],
+        ffi(_G, "equal_kem_keys_separate_coins_and_kek"),
+        "the kek info",
+    ),
+    (
+        "coins-without-the-leg",
+        [(TAX, "    h.update(&[role as u8, leg]);\n", "    h.update(&[role as u8]);\n")],
+        ffi(_G, "equal_kem_keys_separate_coins_and_kek"),
+        "the coins",
+    ),
+    (
+        "coins-without-the-role",
+        [(TAX, "    h.update(&[role as u8, leg]);\n", "    h.update(&[leg]);\n")],
+        ffi(_G, "equal_kem_keys_separate_coins_and_kek"),
+        "the coins",
+    ),
+    (
+        "auditor-groups-from-0",
+        [(TAX, "one(Role::Auditor, g, a,", "one(Role::Auditor, g - 1, a,")],
+        ffi(_G, "equal_kem_keys_separate_coins_and_kek"),
+        "role, index",
+    ),
+]

@@ -185,10 +185,13 @@ fn combine(ss_m: &[u8], ss_x: &[u8; 32], e: &[u8; 32], pk_x: &[u8]) -> [u8; 32] 
     h.finalize().into()
 }
 
-fn kek(ss: &[u8; 32]) -> [u8; 32] {
+const KEK_INFO: &[u8] = b"PQZ/opening/kek/v1";
+
+/// `HKDF-SHA256(ikm = ss, salt = ∅, info)`, 32 B
+fn kek(ss: &[u8; 32], info: &[u8]) -> [u8; 32] {
     let mut k = [0u8; 32];
     Hkdf::<Sha256>::new(None, ss)
-        .expand(b"PQZ/opening/kek/v1", &mut k)
+        .expand(info, &mut k)
         .expect("HKDF length");
     k
 }
@@ -257,19 +260,31 @@ pub fn aad(c: &Credit, p: &Party) -> Vec<u8> {
 /// The opening of `seed_leg` to `p` (K3-0006), deterministic: `None` for a `kemPk` that is not scheme 1, not 1,601 bytes,
 /// has an `ek` coefficient >= q, or a small-order `pk_X`.
 pub fn seal(role: Role, c: &Credit, p: &Party, seed_leg: &[u8; 32]) -> Option<Vec<u8>> {
-    let kem_pk = p.kem_pk;
+    let mut cn = coins(seed_leg, role, p.kem_pk);
+    let out = seal_to(p.kem_pk, &cn, KEK_INFO, seed_leg, &aad(c, p));
+    pl::clear(&mut cn);
+    out
+}
+
+/// Scheme 1 to `kem_pk` with the coins `cn` = `m ‖ e` (the caller's to clear), then `msg` under AES-256-GCM at nonce 0 with
+/// the key `kek(ss, info)`: `mlkemCt ‖ x25519Eph ‖ sealed`. `None` as [`seal`].
+pub(crate) fn seal_to(
+    kem_pk: &[u8],
+    cn: &[u8; 64],
+    info: &[u8],
+    msg: &[u8],
+    aad: &[u8],
+) -> Option<Vec<u8>> {
     if kem_pk.len() != KEM_PK || kem_pk[0] != 1 {
         return None;
     }
     let (ek, pk_x) = kem_pk[1..].split_at(EK);
     let ek = Ek::new(&ml_kem::Key::<Ek>::try_from(ek).ok()?).ok()?;
     let pk_x: [u8; 32] = pk_x.try_into().ok()?;
-    // the coins, the ML-KEM message m, the X25519 secret e and ss_X are cleared on every exit after this point
+    // the ML-KEM message m, the X25519 secret e and ss_X are cleared on every exit after this point
     // (review 3w-delta U2-1); copies the compiler makes (e and m passed by value) are not reached
-    let mut cn = coins(seed_leg, role, kem_pk);
     let mut e: [u8; 32] = cn[32..].try_into().expect("32 bytes");
     let mut m = ml_kem::B32::try_from(&cn[..32]).expect("32 bytes");
-    pl::clear(&mut cn);
     let mut ss_x = MontgomeryPoint(pk_x).mul_clamped(e).to_bytes();
     let big_e = MontgomeryPoint::mul_base_clamped(e).to_bytes();
     pl::clear(&mut e);
@@ -277,15 +292,11 @@ pub fn seal(role: Role, c: &Credit, p: &Party, seed_leg: &[u8; 32]) -> Option<Ve
         let (ct, mut ss_m) = ek.encapsulate_deterministic(&m);
         let mut ss = combine(&ss_m, &ss_x, &big_e, &pk_x);
         pl::clear(&mut ss_m);
-        let mut k = kek(&ss);
+        let mut k = kek(&ss, info);
         pl::clear(&mut ss);
-        let sealed = Aes256Gcm::new_from_slice(&k).expect("32-byte key").encrypt(
-            &Nonce::from([0; 12]),
-            Payload {
-                msg: seed_leg,
-                aad: &aad(c, p),
-            },
-        );
+        let sealed = Aes256Gcm::new_from_slice(&k)
+            .expect("32-byte key")
+            .encrypt(&Nonce::from([0; 12]), Payload { msg, aad });
         pl::clear(&mut k);
         sealed.ok().map(|s| [&ct[..], &big_e, &s].concat())
     });
@@ -344,16 +355,8 @@ impl Sealer {
             Role::Recipient => c.to,
             Role::Auditor => c.auditor.ok_or(SealError::Refused)?,
         };
-        let mut h = Sha3_256::new();
-        Digest::update(&mut h, b"SCAAS-PQZ-SEAL-GUARD-SEED-V1");
-        Digest::update(&mut h, seed_enc);
-        let key: [u8; 32] = h.finalize().into();
         let fp = credit_fingerprint(c, own_u, own_v);
-        match self.seen.get(&key) {
-            Some(f) if *f != fp => return Err(SealError::SeedReused),
-            None if self.seen.len() >= SEALER_CAP => return Err(SealError::Full),
-            _ => {}
-        }
+        let key = self.admit(seed_enc, &fp)?;
         let mut seed_leg = leg_seed(seed_enc, c.to.ua, c.to.pk);
         // F-8: the seed must give the credit's u (K3-0007 step 6), else the recipient skips the credit
         let pks: Vec<&[u8; PK_BYTES]> = std::iter::once(c.to.pk)
@@ -371,8 +374,26 @@ impl Sealer {
         };
         pl::clear(&mut seed_leg);
         let out = out.ok_or(SealError::Refused)?;
-        self.seen.insert(key, fp);
+        self.record(key, fp);
         Ok(out)
+    }
+
+    /// The table's key of `seed_enc` when it has sealed nothing or this same fingerprint; one table for the single
+    /// transfer and the taxed payment ([`crate::tax`]).
+    pub(crate) fn admit(&self, seed_enc: &[u8; 32], fp: &[u8; 32]) -> Result<[u8; 32], SealError> {
+        let mut h = Sha3_256::new();
+        Digest::update(&mut h, b"SCAAS-PQZ-SEAL-GUARD-SEED-V1");
+        Digest::update(&mut h, seed_enc);
+        let key: [u8; 32] = h.finalize().into();
+        match self.seen.get(&key) {
+            Some(f) if f != fp => Err(SealError::SeedReused),
+            None if self.seen.len() >= SEALER_CAP => Err(SealError::Full),
+            _ => Ok(key),
+        }
+    }
+
+    pub(crate) fn record(&mut self, key: [u8; 32], fp: [u8; 32]) {
+        self.seen.insert(key, fp);
     }
 }
 
@@ -406,10 +427,27 @@ fn credit_fingerprint(c: &Credit, own_u: &[u8; PK_BYTES], own_v: &[u8; 128]) -> 
 
 /// K3-0007 steps 3–4: decapsulate `p.opening` with the opening KEM seed and open the sealed seed.
 fn open(seed: &[u8; 96], c: &Credit, p: &Party) -> Option<[u8; 32]> {
-    if p.opening.len() != OPENING || p.kem_pk.len() != KEM_PK {
+    if p.opening.len() != OPENING {
         return None;
     }
-    let (ct, rest) = p.opening.split_at(MLKEM_CT);
+    let mut pt = open_from(seed, p.kem_pk, p.opening, KEK_INFO, &aad(c, p))?;
+    let out = pt.as_slice().try_into().ok();
+    pl::clear(&mut pt);
+    out
+}
+
+/// [`seal_to`] backwards with the KEM seed of `kem_pk`; the plaintext is the caller's to clear. `None` for every failure.
+pub(crate) fn open_from(
+    seed: &[u8; 96],
+    kem_pk: &[u8],
+    bytes: &[u8],
+    info: &[u8],
+    aad: &[u8],
+) -> Option<Vec<u8>> {
+    if bytes.len() < MLKEM_CT + 32 || kem_pk.len() != KEM_PK {
+        return None;
+    }
+    let (ct, rest) = bytes.split_at(MLKEM_CT);
     let (eph, sealed) = rest.split_at(32);
     let eph: [u8; 32] = eph.try_into().ok()?;
     let ct = ml_kem::Ciphertext::<MlKem1024>::try_from(ct).ok()?;
@@ -421,23 +459,16 @@ fn open(seed: &[u8; 96], c: &Credit, p: &Party) -> Option<[u8; 32]> {
     }
     // implicit rejection: a wrong ct gives another ss; the decapsulation key is cleared on drop (ml-kem `zeroize`)
     let mut ss_m = dk_of(seed).decapsulate(&ct);
-    let mut ss = combine(&ss_m, &ss_x, &eph, &p.kem_pk[1 + EK..]);
+    let mut ss = combine(&ss_m, &ss_x, &eph, &kem_pk[1 + EK..]);
     pl::clear(&mut ss_m);
     pl::clear(&mut ss_x);
-    let mut k = kek(&ss);
+    let mut k = kek(&ss, info);
     pl::clear(&mut ss);
-    let pt = Aes256Gcm::new_from_slice(&k).expect("32-byte key").decrypt(
-        &Nonce::from([0; 12]),
-        Payload {
-            msg: sealed,
-            aad: &aad(c, p),
-        },
-    );
+    let pt = Aes256Gcm::new_from_slice(&k)
+        .expect("32-byte key")
+        .decrypt(&Nonce::from([0; 12]), Payload { msg: sealed, aad });
     pl::clear(&mut k);
-    let mut pt = pt.ok()?;
-    let out = pt.as_slice().try_into().ok();
-    pl::clear(&mut pt);
-    out
+    pt.ok()
 }
 
 /// K3-0007 step 7: `w_i = v_i − v0_i (mod q)` must be exactly `Δ·d_i`, `d_i < 16`, with `v` canonical (every be8 < q),

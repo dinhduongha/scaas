@@ -100,11 +100,12 @@ pub mod pqzh;
 )]
 pub mod pqzl;
 pub mod selftest;
+#[cfg(feature = "prove")]
+pub mod tax;
 /// `pub` under `test-hooks` only: no production build reaches the taxed encryption but through its seal guard (PTX-0022)
 #[cfg(all(feature = "prove", feature = "test-hooks"))]
 pub mod tax_enc;
 #[cfg(all(feature = "prove", not(feature = "test-hooks")))]
-#[allow(dead_code)] // its one production caller is the guard (Task A9)
 mod tax_enc;
 
 pub use pqzl::NodeFault;
