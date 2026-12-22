@@ -134,8 +134,10 @@ pub mod words {
         NotAField,
         /// A leaf past `2^32 - 1`, or a run resumed at a full tree.
         TreeFull,
-        /// A path followed from a run past a sibling subtree it was not given.
+        /// A path followed from a run past its leaf or a sibling subtree it was not given.
         Index,
+        /// A followed path that does not fold to the run's root: its leaf or a sibling carried is not the tree's.
+        Path,
         /// An ASP list naming one position twice.
         DuplicatePosition,
     }
@@ -156,7 +158,14 @@ pub mod words {
         frontier: [Fr; DEPTH],
         zeros: [Fr; DEPTH + 1],
         root: Fr,
-        follow: Option<(u32, [Option<Fr>; DEPTH])>,
+        follow: Option<Follow>,
+    }
+
+    /// The followed index, its leaf once known and the siblings found so far.
+    struct Follow {
+        index: u32,
+        leaf: Option<Fr>,
+        sib: [Option<Fr>; DEPTH],
     }
 
     impl Run {
@@ -192,8 +201,18 @@ pub mod words {
         /// Follow `index`'s path through the leaves this run appends, from the siblings an earlier run found (`None`
         /// where it found none; all `None` for a first run). An index the run starts at or below needs none: its left
         /// siblings are the frontier's when it is inserted. For an index below the run's count, every sibling subtree
-        /// that holds a leaf below that count is behind the run: its node must be among `found`, else `Index`.
-        pub fn follow(&mut self, index: u32, found: &[Option<Word>; DEPTH]) -> Result<(), Refused> {
+        /// that holds a leaf below that count is behind the run: its node must be among `found`, and its leaf `leaf`,
+        /// else `Index`. Neither enters the run's root: [`Run::path`] checks them against it.
+        pub fn follow(
+            &mut self,
+            index: u32,
+            leaf: Option<&Word>,
+            found: &[Option<Word>; DEPTH],
+        ) -> Result<(), Refused> {
+            let leaf = leaf.map(field).transpose()?;
+            if leaf.is_none() && u64::from(index) < self.next {
+                return Err(Refused::Index);
+            }
             let mut sib = [None; DEPTH];
             for (h, (d, w)) in sib.iter_mut().zip(found).enumerate() {
                 if let Some(w) = w {
@@ -204,15 +223,20 @@ pub mod words {
                     return Err(Refused::Index);
                 }
             }
-            self.follow = Some((index, sib));
+            self.follow = Some(Follow { index, leaf, sib });
             Ok(())
         }
 
-        /// The followed index and the siblings found so far, for the next run.
-        pub fn followed(&self) -> Option<(u32, [Option<Word>; DEPTH])> {
-            self.follow
-                .as_ref()
-                .map(|(t, sib)| (*t, sib.map(|f| f.map(|f| word(&f)))))
+        /// The followed index, its leaf and the siblings found so far, for the next run.
+        #[allow(clippy::type_complexity)]
+        pub fn followed(&self) -> Option<(u32, Option<Word>, [Option<Word>; DEPTH])> {
+            self.follow.as_ref().map(|f| {
+                (
+                    f.index,
+                    f.leaf.map(|l| word(&l)),
+                    f.sib.map(|s| s.map(|s| word(&s))),
+                )
+            })
         }
 
         /// Append one leaf word.
@@ -233,9 +257,12 @@ pub mod words {
                 return Err(Refused::TreeFull);
             }
             let mut cur = leaf;
+            if let Some(f) = self.follow.as_mut().filter(|f| u64::from(f.index) == j) {
+                f.leaf = Some(leaf);
+            }
             for i in 0..DEPTH {
-                if let Some((t, sib)) = &mut self.follow {
-                    let t = u64::from(*t);
+                if let Some(Follow { index, sib, .. }) = &mut self.follow {
+                    let t = u64::from(*index);
                     if j >> i == (t >> i) ^ 1 {
                         sib[i] = Some(cur);
                     } else if j == t && (t >> i) & 1 == 1 {
@@ -264,17 +291,30 @@ pub mod words {
             word(&self.root)
         }
 
-        /// The followed index's siblings from the leaf up, once the run holds it (`None` before).
-        pub fn path(&self) -> Option<Path> {
-            let (t, sib) = self.follow.as_ref()?;
-            if u64::from(*t) >= self.next {
-                return None;
+        /// The followed index's siblings from the leaf up, once the run holds it (`None` before); `Path` when they do not
+        /// fold its leaf to the run's root.
+        pub fn path(&self) -> Result<Option<Path>, Refused> {
+            let Some(f) = self.follow.as_ref() else {
+                return Ok(None);
+            };
+            if u64::from(f.index) >= self.next {
+                return Ok(None);
             }
+            let mut cur = f.leaf.ok_or(Refused::Index)?;
             let mut out = [[0u8; 32]; DEPTH];
             for i in 0..DEPTH {
-                out[i] = word(&sib[i].unwrap_or(self.zeros[i]));
+                let s = f.sib[i].unwrap_or(self.zeros[i]);
+                out[i] = word(&s);
+                cur = if (f.index >> i) & 1 == 1 {
+                    hash2(tag::NODE, s, cur)
+                } else {
+                    hash2(tag::NODE, cur, s)
+                };
             }
-            Some((*t, out))
+            if cur != self.root {
+                return Err(Refused::Path);
+            }
+            Ok(Some((f.index, out)))
         }
     }
 
