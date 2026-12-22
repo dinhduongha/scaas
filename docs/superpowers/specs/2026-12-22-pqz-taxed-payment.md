@@ -48,7 +48,7 @@ One line each; the reasoning is in the research note's section named.
 | R6 | `minAmt`: optional, on `N`, fixed at token creation, immutable | §5.2, Q10, Q11 |
 | R7 | Tax account: one default per token and a mapping seller → account set by the holder of bit 21 `MODERATE`; tokens share nothing; a payment signed against a changed account is refused and signed again | §4.4, Q1 |
 | R8 | Offered on sealed-opening tokens from the start: the seller's and the tax account's legs share one group, the relayer's hidden-fee leg is its own group; a relayer does not check its opening before relaying | §4.5, Q9, Q24 |
-| R9 | Payment reference: an optional commitment `payId`; an optional envelope to the seller under its payment KEM record of family `pqz-pool`, with its own derivation label, kept in contract state; an optional second envelope to the tax account, off by default; a clear `payNo` cannot be given | §4.7, Q32–Q36 |
+| R9 | Payment reference (on an opening token R18 replaces the envelopes): an optional commitment `payId`; an optional envelope to the seller under its payment KEM record of family `pqz-pool`, with its own derivation label, kept in contract state; an optional second envelope to the tax account, off by default; a clear `payNo` cannot be given | §4.7, Q32–Q36 |
 | R10 | A relayer's fee-quote check is its own option and reads public words only | Q21 |
 | R11 | One token supports several tax rates: it holds a set of allowed tax classes under bit 23, and the class of a payment comes from the seller's signed request, never from the buyer. The class of each payment is public; hiding the rate is not needed. The relation, its rows and its proof ids do not change (owner 2026-12-22, after the first review; it replaces the proposal of O1) | this spec, PTX-0006, PTX-0015 |
 | R12 | The numbers and the owner questions are for `n2304-kmax4096`. The other sets may run on customer chains with their own limits: a form over `MAX_PROOF` or a 60 M block there is noted in one line, raises no question, and is never refused by set; the node's named refusal at send time covers it. Soundness bounds stay stated for all four sets (owner 2026-12-22) | §8 |
@@ -464,25 +464,22 @@ that skips the comparison turns it red); a pool-delivery key derived from the sa
 key from the group's seed.** Optional, only with `payId ≠ 0`, only with `S = 1`; a rule of this route (a later route
 with a group seed states its own).
 
-- **Readers** (R18): every holder of `seed_grp(1)` ([PTX-0022](#PTX-0022)): the payee, the tax account's holder, the
-  auditor when on, and the sender. The payer chooses only whether to give a `payNo` at all; there is no second copy
+- **Readers** (R18): every holder of `seed_grp(1)` ([PTX-0022](#PTX-0022)) and nobody else: the payee, the tax account's holder, the auditor when on, and the sender. A reader's opening KEM secret, which unseals the seed, so now also reads `payNo`. A disclosure is a proof and hands out no randomness (CTR-PQZ-0014). The payer chooses only whether to give a `payNo` at all; there is no second copy
   and no choice of reader.
 - **Plaintext:** `salt(32) ‖ payNo(32)`, as PTX-0011, with the same commitment (`save = false`, `schema = 0`, no
   body; the builder's `PAY_ENVELOPE_META` otherwise).
-- **Sealing.** `key = HKDF-SHA256(ikm = seed_grp(1), salt = ∅, info = "SCAAS-PQZ-TAX-PAYREF-V1" ‖ payId)`;
-  `payRef = AES-256-GCM(key, nonce = 0^96, plaintext, aad)`, `aad = chainUid ‖ token(20) ‖ payee ‖ payId`;
+- **Sealing.** `ctx = chainUid ‖ token(20) ‖ payee ‖ taxAccount ‖ auditorUA` (0 when off) `‖ payId`;
+  `key = HKDF-SHA256(ikm = seed_grp(1), salt = ∅, info = "SCAAS-PQZ-TAX-PAYREF-V1" ‖ ctx)`;
+  `payRef = AES-256-GCM(key, nonce = 0^96, plaintext, aad)`, `aad = ctx`;
   80 B (64 and the tag) [derived]. No KEM is involved: the ML-KEM shared secret of an opening is used for nothing
   new and CTR-PQZ-0040 is unchanged (its `sealedSeed` bytes and the existing `opening.json` rows do not move). The
   key comes from the seed and not from an opening's `ss` because the readers are exactly the seed's holders: one
   ciphertext serves them all, and a key under one reader's `ss` would be computable by the others anyway (an
   opening's coins derive from the seed).
-- **No key and nonce pair seals two plaintexts.** The nonce is fixed, so the key must be single-use: `payId` is in
-  its derivation, and `payId` commits to the plaintext, so another `salt ‖ payNo` is another `payId` and another
-  key (a collision of the commitment aside). A repeated `seed_enc` with the same parties and the same reference
+- **No key and nonce pair seals two plaintexts.** The nonce is fixed, so the key must be single-use: `payId` is in its derivation, and `payId` commits to the plaintext, so another `salt ‖ payNo` is another `payId` and another key (a collision of the commitment aside); the chain, the token and the parties are in it too, so another context is another key. A repeated `seed_enc` with the same parties and the same reference
   gives the same key and the same plaintext, so the same bytes; with another party or key it gives another
   `seed_grp(1)`. The label is used nowhere else, and the seed's other uses (`Enc`'s draws, the openings' coins and
-  `kek`) are under their own labels. The seal goes through the payment guard of PTX-0022, whose fingerprint holds
-  `payId` and `envHash`. A payer that seals a plaintext other than the committed one harms only itself: it knows
+  `kek`) are under their own labels. The seal goes through the payment guard of PTX-0022, whose fingerprint holds the same context and `keccak256(salt ‖ payNo)`, the plaintext and not the sealed bytes: a repeated seed with the same `payId` and another plaintext or context is `SeedReused`. A payer that seals a plaintext other than the committed one harms only itself: it knows
   the key, and the readers refuse the result.
 - **Bytes and word.** `envHash = keccak256(u8(1) ‖ u8(2) ‖ payRef)` (role 2 = the payment group; no KEM version),
   so the proof and the buyer's signature bind the reference and a relayer cannot strip or swap it.
@@ -491,8 +488,7 @@ with a group seed states its own).
   envelope on an opening token, is a field its form does not use (`BadPayload`, PTX-0031); a builder asked for an
   envelope or a second copy on an opening token refuses `PAY_ENVELOPE_OPENING_TOKEN` and offers the reference.
 - **In state:** in the main blob (§5.4).
-- **Reading.** Only after the holder check of its credit has passed (so the seed is the one the ciphertexts were
-  made from): derive the key, open, recompute the commitment as PTX-0011 and accept `payNo` only when it equals the
+- **Reading.** Only after the holder check of its credit has passed (so the seed is the one the ciphertexts were made from; a skipped credit reads nothing): derive the key, open, recompute the commitment as PTX-0011 and accept `payNo` only when it equals the
   block word `payId`. Any failure is "no reference", handled locally and the same whatever failed; it never changes
   the holder check's outcome, a skip mark, or anything sent. No secret of the reader enters: the key is the
   sender's own.
@@ -508,7 +504,7 @@ open; a plaintext committed to another `payId` is "no reference" (a mutant that 
 **`verifier_inputs_do_not_open_payref`** (from everything the verifier service receives, the statement, the proof
 and the call's public fields, no key opens it: the test derives the key from each 32-byte word of those inputs and
 each fails; the control with `seed_grp(1)` opens), `payref_key_per_payId` (two references under one seed: two
-keys), `payref_same_seed_same_reference_same_bytes`; `PqzTax.t.sol` `test_payRef_length` (79 B and 81 B refused,
+keys), `payref_same_seed_same_reference_same_bytes`, `payref_key_per_context` (another chain, token, payee, tax account or auditor, one each: another key); `ffi/tests/tax_guard.rs` `guard_payref_samePayId_otherPlaintext_refused` and `…_otherContext_refused` (`SeedReused`, nothing returned, beside the passing control); `PqzTax.t.sol` `test_payRef_length` (79 B and 81 B refused,
 80 B lands), `test_payRef_withoutPayId`, `test_payRef_onRegistryKeyToken_refused`,
 `test_envelope_onOpeningToken_refused`, `test_payRef_inBlob`, `test_payRef_strippedByRelayer` (`AuthRejected`);
 `ua-rs` `tax_payref_failure_keeps_holder_check` (a garbage `payRef` beside a good credit: the credit is accepted,
@@ -644,9 +640,9 @@ the existing ids unchanged; a `PqzSet` test that the four ids of a set are pairw
 - **Difference 2, the seal guard is per payment.** CTR-PQZ-0040's guard is "one `seed_enc` seals one credit": a
   second credit under the same seed is `SeedReused`. A taxed payment seals up to five openings and the reference of PTX-0016
   (with `S = 0`, up to two envelopes) from one `seed_enc`, so as written the guard refuses the tax account's opening of every valid payment. Here: **one
-  `seed_enc` seals one payment.** The payment fingerprint is `SHA3-256("SCAAS-PQZ-SEAL-GUARD-TAX-V1" ‖` the form
-  `(S, F, A)` `‖ P(u_f)` or empty `‖ P(v_f) ‖ P(u_pay) ‖ P(u_fee)` or empty `‖` for each leg in leg order its UA, its key hash,
-  `P(v)` and its auditor copy or empty `‖ auditorUA` and its key hash or empty `‖ payId ‖ envHash)`. The sealer keeps
+  `seed_enc` seals one payment.** The payment fingerprint is `SHA3-256("SCAAS-PQZ-SEAL-GUARD-TAX-V1" ‖ chainUid ‖ token(20) ‖` the form
+  `(S, F, A)` `‖ P(u_f)` or empty `‖ P(v_f) ‖ P(u_pay) ‖ P(u_fee)` or empty `‖` for each leg in leg order its UA, its key hash, `be8(keyVersion)`, with `S = 1` the hash of its opening KEM key,
+  `P(v)` and its auditor copy or empty `‖ auditorUA` and its key hash or empty `‖ payId ‖` the inputs of what is sealed for the reference`)`: with `S = 1` `keccak256(salt ‖ payNo)` or empty; with `S = 0` for each envelope its role, recipient, `be8(kemVersion)`, `keccak256(kemPk)` and `keccak256(salt ‖ payNo)`. The fingerprint holds no byte that is sealed under it (not `envHash`, which exists only after the seal), so it is computed before the first item is sealed. The sealer keeps
   one fingerprint per guard key (the hash of `seed_enc`, as today, in the same table as the single transfer's, so a
   seed used for an op 1 credit is refused here and the reverse). Every opening, the sealed reference and every envelope of the payment is
   sealed through `seal_payment(seed_enc, fingerprint, item)`: an equal fingerprint passes, for every item of the
