@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 // The PQZ pool's signed structs in clientkeys (pqz-pool L3 Task 11; PQP-0109, PQP-0112): each pool set's typed-signer.json
-// against the rows it names: the digest rebuilt from the source's named fields, the hashStruct under that digest, the
-// purpose tag of its preimage (the token's `PURPOSE_PQZ_POOL`) and what each form of signer signs. UNAUDITED.
+// recomputed value by value (hashStruct, digest, the purpose tag of the token's `PURPOSE_PQZ_POOL`, what each form of signer
+// signs) and held to the pqz-pool L0 rows; the structs, forms and kinds pinned. UNAUDITED.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { keccak_256 } from "@noble/hashes/sha3.js";
-import { poolTypedDigest } from "../src/pqz-pool.js";
+import { ctxOf, poolTypedDigest } from "../src/pqz-pool.js";
 import { uaMessage, purposeTag, PURPOSES } from "../src/ua.js";
 import { concatBytes, fromHex, hex } from "../src/bytes.js";
 
@@ -30,7 +30,7 @@ const separator = ({ contract, chainId, chainUid }) =>
     ),
   );
 
-test("each signed struct's row, from the source it names", () => {
+test("each signed struct's row, every value recomputed", () => {
   for (const set of SETS) {
     const f = read(set, "typed-signer.json");
     assert.equal(f.set, set);
@@ -38,23 +38,26 @@ test("each signed struct's row, from the source it names", () => {
       f.poolSigned.map((r) => r.struct),
       ["PqzPoolPublicDeposit", "PqzPoolRagequitAuth", "PqzPoolAspRoot"],
     );
+    const l0 = ["typed.json", "auth.json"].flatMap((x) => read(set, x).signed);
     for (const r of f.poolSigned) {
       const at = `${set} ${r.struct}`;
-      const src = read(set, r.source.file).signed[r.source.index];
-      assert.equal(src.struct, r.struct, at);
-      const { digest } = poolTypedDigest(src.struct, src.domain, src.value);
-      assert.equal(digest, src.digest, at);
-      const whole = concatBytes(Uint8Array.of(0x19, 0x01), separator(src.domain), fromHex(r.hashStruct));
-      assert.equal(hex(keccak_256(whole)), digest, `${at}: hashStruct`);
-      assert.equal(r.purposeTag, hex(keccak_256(utf8("scaas.ua.purpose.pqz-pool.v1"))), at);
+      const src = l0.find((x) => x.struct === r.struct);
+      assert.deepEqual([r.domain, r.value, r.digest], [src.domain, src.value, src.digest], `${at}: the L0 row`);
+      assert.equal(r.hashStruct, ctxOf(r.struct, r.value), `${at}: hashStruct`);
+      assert.equal(r.digest, poolTypedDigest(r.struct, r.domain, r.value).digest, `${at}: digest`);
+      const whole = concatBytes(Uint8Array.of(0x19, 0x01), separator(r.domain), fromHex(r.hashStruct));
+      assert.equal(hex(keccak_256(whole)), r.digest, `${at}: the digest is hashStruct's under the domain`);
+      assert.equal(r.purpose, "scaas.ua.purpose.pqz-pool.v1", at);
+      assert.equal(r.purposeTag, hex(keccak_256(utf8(r.purpose))), at);
       assert.deepEqual(
-        r.signs.map((s) => [s.form, s.kind]),
-        [
-          ["uaMessage", 0x0131],
-          ["uaMessage", 0x0120],
-        ],
+        r.signs,
+        [0x0131, 0x0120].map((kind) => ({
+          form: "uaMessage",
+          kind,
+          message: hex(uaMessage(kind, fromHex(r.purposeTag), fromHex(r.digest))),
+        })),
+        `${at}: what each form signs`,
       );
-      for (const s of r.signs) assert.equal(s.message, hex(uaMessage(s.kind, fromHex(r.purposeTag), fromHex(digest))));
     }
   }
 });

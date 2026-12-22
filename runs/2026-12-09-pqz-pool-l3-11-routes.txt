@@ -1,6 +1,8 @@
 # pqz-pool L3 Task 11: the signing routes, for Task 22's table (plan 2026-12-09-pqz-anonymity-l3, controller call 12, P-9)
 # The per-function table of ua-rs is ROUTES / ZETHER_COMMANDS in clients/ua-rs/tests/zether_pool_surface.rs: that test reads
-# the source, and a signing function missing from the table fails it. This record groups them and adds the wrappers. UNAUDITED.
+# the source, and a public function whose name holds `sign`, `_sig`, `sig_`, `attest`, `challenge` or `seal` and that is not in
+# the table fails it. A signing function named otherwise is not seen by it: today only ZetherPoolSpend::deposit_public (and its
+# vectors form) takes a signer without such a name, and the pool's own surface table in the same file holds it. This record groups them and adds the wrappers. UNAUDITED.
 # "PQZ tags": PURPOSE_PQZ_POOL (scaas.ua.purpose.pqz-pool.v1), PURPOSE_PQZ_VERIFY_REQUEST (scaas.ua.purpose.pqz-verify-request.v1).
 
 Claim: no route that is told it signs a pool struct, is handed a pool's record, or is told a pool purpose, signs without the
@@ -11,21 +13,35 @@ class | route | what it does with the PQZ pool | test (tests/pqz_pool_typed.rs u
 (a) | PqzPoolSpend::sign_public_deposit, sign_ragequit, sign_asp_root | the checked calls | sign_*_as_confirmed, sign_*_refused_on_changed_term | absent
 (a) | PqzPoolSpend::sign_payment_request (and the view tiers') | checked call, RequestShown (Task 6) | tests/pqz_pool_request.rs | built
 (a) | sign_payment_kem_record, registration_sign, cosign_payment_request, sign_group_kem_record, sign_group_request | checked calls over a family-parameterised record | zether_pool_routes, zether_pool_surface | built
-(a) | sign_scaas, sign_scaas_bls_multi, sign_typed / sign_typed_by under a check | pool structs and custody records of both families, UAPqzPoolDepositHidden, UAPqzPoolExclude, PqzVerifyRequest: Argument | generic_routes_refuse_the_pool_structs | the Zether pool's five structs only
+(a) | sign_scaas, sign_scaas_bls_multi, sign_typed / sign_typed_by under a check | pool structs and custody records of both families, UAPqzPoolDepositHidden, UAPqzPoolExclude, PqzVerifyRequest: Argument | generic_routes_refuse_the_pool_structs (UA key, native key, bls12381-multi member) | the Zether pool's five structs only
+(a) | the same four | any struct whose typed bytes32 is POOL_SINK: Argument, however its hex is spelled | generic_routes_refuse_the_pool_sink | SIGNED (red seen: PqzAuth/to)
 (a) | msig_sig, msig_sig_current (quorum), msig_slot_sig_current (one slot), handed a record | UAPaymentKemRecord, UAPaymentRequestRecord: Argument by type, under any purpose | record_routes_refuse_an_unchecked_payment_kem_record | already refused (Zether round): not red on the tree; its mutants fail it
 (a) | the same three, handed a record | PqzPoolCustody, PqzPoolCustodyDeposit and the Zether twins: Argument by type | record_routes_refuse_an_unchecked_custody_record | SIGNED (red seen)
+(a) | the same three, handed any other pool struct, or a struct naming POOL_SINK, as the record | Argument | record_routes_refuse_the_pool_sink | SIGNED (red seen)
 (a) | msig_sig_app | a portable record is not an app's: Argument | both record tests | already refused
 (b) | sign_ua, vectors_sign_ua_fixed, ua_sig (UA key; native key's registry UAAuth), msig_sig, msig_sig_current, msig_slot_sig_current, UaSigRequest::sign (single, msig), webauthn_challenge, the Zether facade's and zether-prover's uaSig | each PQZ tag: UAPurposeUnknown (a purpose name outside its list for uaSig) | pool_purposes_refused_on_digest_routes | already refused (no list holds a tag): not red on the tree; its mutant fails it
 (b) | sign_app_record path B (feature app-core) | each PQZ tag: AppPurposeRefused | chain_bound_app_route_refuses_the_pool_purposes | accepted: is_scaas_purpose false for both (red seen)
-(b) | PqVault sign, sign_msig (feature pqvault) | signs its own app id or its own chain-bound purpose only, any other path refused | tests of pqvault | unchanged
-(b') | sign_ua_app, ua_sig_app, msig_sig_app, sign_app_record path A | appPurpose(appId) | fixed_purpose_routes_sign_their_own_purpose (path A: tests/app_core.rs) | unchanged
-(b') | the Zether facade's pop, ownerAuth, auditorPop | their own transcripts | fixed_purpose_routes_sign_their_own_purpose (pop, ownerAuth); zether_pool_routes (auditorPop) | unchanged
-(b') | membership_sig, membership_sig_current, sign_bls_multi_pop, the seal's sender, PqChat, PqVault path A and tree scopes, the PQZ key PoP | their own purposes | their own vector rows | unchanged
+(a) | sign_app_record, handed a PqzAuth to POOL_SINK | the token's domain is a SCaaS one: AppDomainRefused | chain_bound_app_route_refuses_the_pool_purposes | already refused
+(b) | PqVault sign, sign_msig (feature app-core) | signs its own app id or its own chain-bound purpose only, any other path refused | tests/app_core.rs pqvault_sign_refusals, pqvault_msig_signs_both_paths | unchanged
+(b') | sign_ua_app, ua_sig_app, msig_sig_app | appPurpose(appId) | fixed_purpose_routes_sign_their_own_purpose | unchanged
+(b') | sign_app_record path A | appPurpose(appId) | tests/app_core.rs app_record_paths_and_refusals | unchanged
+(b') | the Zether facade's pop, ownerAuth | pop v2; zether-owner | fixed_purpose_routes_sign_their_own_purpose | unchanged
+(b') | the Zether facade's auditorPop | its own challenge over AuditorConsent | tests/zether_pool_routes.rs fixed_routes_sign_under_their_own_purpose | unchanged
+(b') | membership_sig, membership_sig_current | membership | tests/wallet_uasig.rs msig_updated_rows_through_the_builder | unchanged
+(b') | sign_bls_multi_pop | the group's PoP message | tests/wallet_sign.rs derive_0x0121_path | unchanged
+(b') | seal_container, Wallet::backup_seal, Wallet::link_seal, seal_seed_backup, reseal_pqz_share | the seal purpose, no other route | tests/wallet_seal.rs seal_purpose_only_from_the_container_builder; tests/wallet_link.rs link_seal_equals_clientkeys_link_row; tests/pqz_backup.rs | unchanged
+(b') | pqchat::sign, sign_card, pqchat_seal_message, pqchat_seal_file_message | PqChat's app purpose | tests/app_core.rs pqchat_sign_records_only, pqchat_sign_card; tests/pqchat_keys.rs | unchanged
+(b') | the tree scopes' sign | the scope's app purpose | tests/tree.rs tree_signing_ops | unchanged
+(b') | PqVault path A | PqVault's app purpose | tests/app_core.rs pqvault_sign_refusals | unchanged
+(b') | the PQZ key's proveRegister, proveKeyRecord | the PQZ key's proof of possession, no UA signature | tests/facade_pqz.rs key_record_register_verifies | unchanged
+(b') | seal_for_arweave | an upload item by its one-time upload key, never a UA's or a native id's | tests/arweave.rs seal_for_arweave_seals_signs_and_opens | unchanged
 (c) | UaKey::sign_member, sign_bls_multi, Signer::sign_request of a UA key, ExternalKey, Musig2Session, FrostSession; sign_ua / ua_sig under a purpose of the list with no record | sees no struct | none claimed | unchanged
 (d) | sign_digest(_by), sign_message(_by), sign_key_proof(_by), sign_transaction(_by) and the NEAR, Sui, Stellar, Hedera, Soroban signers, sign_typed(_by) under Expect::Any | opt-in, uninterpreted | none claimed | unchanged
 
 Limit of (c). Every UA key kind reaches it (0x0100 to 0x0135; 0x0121 by sign_bls_multi). A caller that builds a finished
-uaMessage itself can have a PQ key sign one under a PQZ tag, over any digest: nothing in the route shows a struct.
+uaMessage itself can have a PQ key sign one under a PQZ tag, over any digest: nothing in the route shows a struct. So can
+sign_ua, ua_sig and scaas_ua_uasig told the purpose `member`: over a member digest the caller built from a pool struct's
+uaMessage they make a valid msig slot signature for it. Controller call 12 allows it: the route is told `member`, not the pool.
 Limit of (d). Native keys only, every native key kind for its own network's doors; only an EVM key reaches the typed-data
 door; the digest door (every native key kind) signs 32 bytes as given. With an EVM key a caller can have signed: the registry-domain
 UAAuth digest of a pool struct; the typed digest of a PqzPoolCustody record (what a native msig member attests with); the
@@ -41,6 +57,7 @@ class | ua-c function (ua-cxx, ua-cs, ua-go, ua-py names follow it; ua-qt and ua
 (b)/(b') | scaas_ua_zether_call | the facade's uaSig (b); pop, ownerAuth, auditorPop (b')
 (b') | scaas_ua_pqz_call | the PQZ key's proofs of possession; no pool command yet
 (b') | scaas_ua_sign_bls_multi_pop | sign_bls_multi_pop
+(b') | scaas_ua_wallet_backup_seal, scaas_ua_wallet_link_seal | Wallet::backup_seal, Wallet::link_seal
 (c) | scaas_ua_sign_member, scaas_ua_sign_bls_multi | the same
 (d) | scaas_ua_sign_typed_any, scaas_ua_sign_digest_raw, scaas_ua_sign_message_raw, scaas_ua_sign_key_proof, scaas_ua_sign_transaction, scaas_ua_sign_{near,sui,stellar,hedera}_transaction | the same
 Files read: ua-c/src/lib.rs, ua-cxx/src/wallet.rs, ua-qt/src/ua_wallet.rs, ua-dart-frb/rust/src/api/wallet.rs,
@@ -48,8 +65,11 @@ ua-py/scaas_ua/wallet.py, ua-go/wallet/wallet.go, ua-cs/Scaas.Ua/Wallet.cs. ua-d
 No wrapper has a PQZ pool signing call yet (Task 22), nor a JSON form of the three Expect variants.
 
 ## Open, by task
+Task 13: the checked call of step 1, a PqzAuth to POOL_SINK: every generic and record route refuses it now, so no route signs
+  a hidden deposit until then.
 Task 9, 13: a second msig member holds another seed, so sign_public_deposit refuses it (its precommitment does not rebuild);
-  it signs over the building member's attestation. Task 13 also seals the delivery that is signed here as given.
-Task 20: the checked calls of PqzPoolCustody, UAPqzPoolDepositHidden and UAPqzPoolExclude: until they exist no checked route
+  it signs over the building member's attestation. Task 13 also seals the
+  delivery, whose form alone is checked here.
+Task 9: the checked call of PqzPoolCustody. Task 20: those of UAPqzPoolDepositHidden and UAPqzPoolExclude: until they exist no checked route
   signs the three; and the positive rows of the record tests.
 Task 21: PqzVerifyRequest's checked call and its native form.

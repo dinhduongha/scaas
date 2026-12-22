@@ -18,7 +18,7 @@
 // PQP-0115's public tree calls) writes <set>/trees.json: per matrix the association tree of one deposit list under each
 // `poolAssocStep()`, its exclusion and the inserts after it, and the ASP lists with their outcome. Stage `signed` (pqz-pool
 // L3 Task 11, PQP-0112) writes <set>/typed-signer.json: per struct signed under the pool's purpose, its hashStruct and what
-// each form of signer signs over the digest of its row in typed.json or auth.json (named, never copied). UNAUDITED.
+// each form of signer signs, whole rows computed here and held to typed.json's and auth.json's. UNAUDITED.
 //   node scripts/pqz-pool-vectors.mjs derive | typed | auth | seeds | forms | delivery | trees | signed | --check [derive] [--set <set>] [--dir <vectors/pqz-pool>]
 // (auth after pqz-core's stage proofs: PqzPoolRagequitAuth hashes a stored proof; seeds after its step1.json)
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
@@ -1435,10 +1435,11 @@ function delivery(set) {
 }
 
 // ------------------------------------------------------------------ stage signed (pqz-pool L3 Task 11, PQP-0112)
-// <set>/typed-signer.json: `poolSigned`, one row per struct signed under PURPOSE_PQZ_POOL. `source` names the row of the
-// pqz-pool L0 files that holds its domain, named fields and digest; the row adds its `hashStruct` and `signs`, what a signer
-// of each form signs: a derived UA of `kind` its `uaMessage(kind, purposeTag, digest)` (0x0131 ML-DSA-65, 0x0120 an `msig`,
-// whose members sign over that message). A later signed record is another list beside it.
+// <set>/typed-signer.json: `poolSigned`, one row per struct signed under PURPOSE_PQZ_POOL, whole (controller call 5): its
+// domain and named fields, `hashStruct`, `digest` (computed here; one that is not the pqz-pool L0 row's of the same struct
+// refuses the build), the purpose, and `signs`, what a signer of each form signs: a derived UA of `kind` its
+// `uaMessage(kind, purposeTag, digest)` (0x0131 ML-DSA-65, 0x0120 an `msig`, whose members sign over that message). A later
+// signed record is another list beside it, its rows by `signerRow`.
 
 const SIGNED_FILE = "typed-signer.json";
 const PURPOSE_PQZ_POOL = "scaas.ua.purpose.pqz-pool.v1";
@@ -1448,29 +1449,38 @@ const POOL_SIGNED = [
   ["typed.json", "PqzPoolAspRoot"],
 ];
 
+/// one row of `struct`'s `value` under `domain`: every hash computed, and what each of `kinds` signs under `purpose`
+function signerRow(struct, domain, value, purpose, kinds) {
+  const purposeTag = keccak_256(Buffer.from(purpose));
+  const { digest } = poolTypedDigest(struct, domain, value);
+  return {
+    struct,
+    domain,
+    value,
+    hashStruct: ctxOf(struct, value),
+    digest,
+    purpose,
+    purposeTag: hex(purposeTag),
+    signs: kinds.map((kind) => ({
+      form: "uaMessage",
+      kind,
+      message: hex(uaMessage(kind, purposeTag, fromHex(digest))),
+    })),
+  };
+}
+
 function signedRows(set) {
   const files = ["typed.json", "auth.json"];
   const rows = Object.fromEntries(files.map((f) => [f, JSON.parse(readFileSync(`${DIR}/${set}/${f}`, "utf8")).signed]));
-  const purposeTag = keccak_256(Buffer.from(PURPOSE_PQZ_POOL));
   const poolSigned = POOL_SIGNED.map(([file, struct]) => {
-    const index = rows[file].findIndex((r) => r.struct === struct);
-    const r = rows[file][index];
-    return {
-      struct,
-      source: { file, index },
-      hashStruct: ctxOf(struct, r.value),
-      purpose: PURPOSE_PQZ_POOL,
-      purposeTag: hex(purposeTag),
-      signs: [0x0131, 0x0120].map((kind) => ({
-        form: "uaMessage",
-        kind,
-        message: hex(uaMessage(kind, purposeTag, fromHex(r.digest))),
-      })),
-    };
+    const src = rows[file].find((r) => r.struct === struct);
+    const row = signerRow(struct, src.domain, src.value, PURPOSE_PQZ_POOL, [0x0131, 0x0120]);
+    if (row.digest !== src.digest) throw new Error(`${set}: ${struct}: not ${file}'s digest`);
+    return row;
   });
   return dump({
     generator: "clients/clientkeys/scripts/pqz-pool-vectors.mjs signed",
-    status: "UNAUDITED; no digest of typed.json or auth.json repeated: a row names its source",
+    status: "UNAUDITED; fixed test values",
     inputs: Object.fromEntries(files.map((f) => [f, sha(`${DIR}/${set}/${f}`)])),
     set,
     poolSigned,

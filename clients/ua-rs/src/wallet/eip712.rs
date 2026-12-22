@@ -611,6 +611,23 @@ impl TypedData {
     pub(crate) fn fields_of(&self, name: &str) -> Option<&Fields> {
         self.types.get(name)
     }
+    /// Whether a `bytes32` of the message, a nested struct's or an array's too, has the value `w`, however its hex is spelled.
+    pub(crate) fn names_word(&self, w: &[u8; 32]) -> bool {
+        self.word_in(&self.primary_type, &self.message, w)
+    }
+    fn word_in(&self, ty: &str, v: &Value, w: &[u8; 32]) -> bool {
+        if let Ok(Some((elem, _))) = outer(ty) {
+            return v
+                .as_array()
+                .is_some_and(|a| a.iter().any(|x| self.word_in(elem, x, w)));
+        }
+        match self.types.get(ty) {
+            Some(fields) => fields
+                .iter()
+                .any(|(n, t)| v.get(n).is_some_and(|x| self.word_in(t, x, w))),
+            None => ty == "bytes32" && encode_atom(ty, Some(v)).is_ok_and(|x| x == *w),
+        }
+    }
     pub(crate) fn struct_count(&self) -> usize {
         self.types.len()
     }

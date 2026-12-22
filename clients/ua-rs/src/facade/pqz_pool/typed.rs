@@ -8,15 +8,16 @@
 //! same digest (`PolicyRefused`, nothing signed). Beside the shown terms:
 //! - the public deposit ([`PqzPoolSpend::sign_public_deposit`]) holds the shown payee to the checked request, and
 //!   rebuilds the struct's precommitment from this handle's seed, the salt and the owner's address, so a note for another
-//!   owner is refused. A second member of an `msig` holds another seed and cannot rebuild it: it signs over the building
-//!   member's attestation, which is no call of this module. The delivery's bytes are signed as given: sealing them to
-//!   the request is the deposit's build;
+//!   owner is refused; and holds the delivery to its form, PQP-0081's lengths for a payee, empty for "self". A second member of an `msig` holds another seed and cannot rebuild it: it signs over the building
+//!   member's attestation, which is no call of this module. Whether the delivery is
+//!   sealed to that payee cannot be seen here: the caller that sealed it answers for it (the deposit's build);
 //! - the ragequit ([`sign_ragequit`]) takes the proof's bytes and hashes them itself, never a hash;
 //! - the ASP root ([`sign_asp_root`]) is signed as the signer's own UA: the struct does not name `aspUA`, and the token
 //!   refuses any other signer's.
 //!
 //! Only a PQZ key holder signs: a single-key PQ kind, or an `msig` whose current structure is PQ-eligible (`UAPqzHolder`).
 //! The entries' calldata is not built here. UNAUDITED.
+use super::delivery::{POOL_CREATOR_MEMO, POOL_KEM_CT, POOL_SEALED_NOTE};
 use super::derive::{q_of, Line};
 use super::keys::{elem, PqzPoolSpend};
 use super::request::{instance, PqzPoolPayout, PqzPoolToken};
@@ -25,9 +26,9 @@ use super::wire::PqzPoolRequest;
 use super::Elem;
 use crate::ua_portable::{Inner, MemberSig, MsigAt, UASig};
 use crate::wallet::{
-    confirmed, encode_atom, msig_holds_pqz, msig_slot_sig_pool, pool_digest, pqz_pool_typed_data,
-    to_hex, ua_sig_pool, Error, Expect, KeyRef, PoolFamily, PqzPoolPayee, Result, Signer, Slot,
-    TypedData,
+    confirmed, encode_atom, from_hex, msig_holds_pqz, msig_slot_sig_pool, pool_digest,
+    pqz_pool_typed_data, to_hex, ua_sig_pool, Error, Expect, KeyRef, PoolFamily, PqzPoolPayee,
+    Result, Signer, Slot, TypedData,
 };
 use crate::{Domain, UAError};
 use serde_json::{json, Value};
@@ -135,6 +136,21 @@ impl PqzPoolSigner<'_> {
     }
 }
 
+/// PQP-0081's two forms, the one a deposit takes (PQP-0020, PQP-0024): the exact lengths for a payee, empty for "self".
+fn delivery_form(m: &Value, payee: bool) -> Result<()> {
+    let d = m.get("delivery").ok_or(Error::Argument)?;
+    let n = |field: &str| Some(from_hex(d.get(field)?.as_str()?)?.len());
+    let scheme = d.get("kemScheme").and_then(Value::as_u64);
+    let have = (scheme, n("kemCt"), n("sealedNote"), n("creatorMemo"));
+    let form = |s, ct, note, memo| (Some(s), Some(ct), Some(note), Some(memo));
+    let want = if payee {
+        form(1, POOL_KEM_CT, POOL_SEALED_NOTE, POOL_CREATOR_MEMO)
+    } else {
+        form(0, 0, 0, 0)
+    };
+    (have == want).then_some(()).ok_or(Error::Argument)
+}
+
 /// A `bytes32` field of a struct's message.
 fn word(m: &Value, name: &str) -> Result<[u8; 32]> {
     encode_atom("bytes32", m.get(name))
@@ -144,7 +160,8 @@ impl PqzPoolSpend {
     /// The signature of the `PqzPoolPublicDeposit` `deposit` (every field by name) of this handle's UA into the pool of
     /// `t`, by `by`, once `shown` ([`Expect::PqzPoolPublicDeposit`]) rebuilds it (module doc). `payee`: the request paid,
     /// or `None` for a self-deposit. Nothing signed on a refusal: `UAPqzHolder`; `Argument` for a domain or a signer not
-    /// this pool's or this UA's and a value its type refuses; the payer's codes for a request (`PqzSetMismatch`,
+    /// this pool's or this UA's, a value its type refuses and a delivery not of its form ([`delivery_form`]; its key is not
+    /// checked); the payer's codes for a request (`PqzSetMismatch`,
     /// `AnonRequestForeign`, `KemHashMismatch`); `PolicyRefused` for a shown term that differs and for a precommitment
     /// that is not this seed's `ρ` for the owner shown; `KeyRevoked` once the wallet was locked.
     pub fn sign_public_deposit(
@@ -166,6 +183,7 @@ impl PqzPoolSpend {
         {
             return Err(Error::Argument);
         }
+        delivery_form(td.message(), payee.is_some())?;
         if let Some(r) = payee {
             r.payer_check(t, &PqzPoolPayout::Note)?;
         }

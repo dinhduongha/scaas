@@ -402,39 +402,42 @@ const CHECKED_RECORDS: [&str; 6] = [
 /// `sign_group_kem_record` / `sign_group_request`, so the digest route refuses `PURPOSE_PAYMENT_KEM` itself, with or
 /// without a record (a slot of UA members only signs no record). A custody record of either pool family is refused the same
 /// way, by its type (pqz-pool L3 Task 11, controller call 12, R3-5: a native member would sign the attestation as supplied;
-/// the member attests as itself, never through an `msig` route).
+/// the member attests as itself, never through an `msig` route), and so is a pool struct handed as the record (`pool_struct`).
 fn no_payment_record(purpose: &[u8; 32], record: Option<&TypedData>) -> Result<()> {
     if *purpose == crate::ua_portable::purpose_payment_kem() {
         return Err(Error::Argument);
     }
     match record {
-        Some(r) if CHECKED_RECORDS.iter().any(|t| r.fields_of(t).is_some()) => Err(Error::Argument),
+        Some(r)
+            if CHECKED_RECORDS.iter().any(|t| r.fields_of(t).is_some())
+                || super::policy::pool_struct(r) =>
+        {
+            Err(Error::Argument)
+        }
         _ => Ok(()),
     }
 }
 
 /// Whether the `msig` whose first structure is `first` may hold a PQZ key as it stands (CTR-PQZ-0012; the registry's
 /// `_pqEligible`, CTR-UA-0044 MM-9, MM-14): over its current structure and its `msig` members' current ones, a disabled slot
-/// counted at no weight. `inner` gives an `msig` member's first structure (`MemberUnknown` for one it does not give, or
+/// left out of both (its member is not asked for). `inner` gives an `msig` member's first structure (`MemberUnknown` for one it does not give, or
 /// whose id is another).
 #[cfg(feature = "pqz")]
 pub(crate) fn msig_holds_pqz(first: &[u8], current: &MsigAt, inner: &Inner) -> Result<bool> {
     let live = |id: &[u8; 32], first: &[u8]| {
-        let (mut d, enabled, _) = now(id, first, current);
-        let members = d.get_mut(4..).unwrap_or_default().as_chunks_mut::<36>().0;
-        for (i, m) in members.iter_mut().enumerate() {
-            if !u16::try_from(i).is_ok_and(|i| on(&enabled, i)) {
-                m[34..].fill(0); // the weight
-            }
-        }
-        d
+        let (d, enabled, _) = now(id, first, current);
+        let mut s = MsigStructure::from_key_data(&d)?;
+        let mut i = 0..;
+        s.members
+            .retain(|_| i.next().is_some_and(|i| on(&enabled, i)));
+        Ok::<_, UAError>(s.key_data())
     };
     let member = |id: [u8; 32]| {
         let f = inner(id).filter(|f| derive_ua(MSIG, f, false) == Ok(id))?;
-        Some(live(&id, &f))
+        live(&id, &f).ok()
     };
     let ua = derive_ua(MSIG, first, false)?;
-    Ok(crate::msig_pqz_eligible_with(&live(&ua, first), &member)?)
+    Ok(crate::msig_pqz_eligible_with(&live(&ua, first)?, &member)?)
 }
 
 /// One slot's `MemberSig` of the `msig` whose first structure is `first` over `uaMessage(msig, purpose, digest)` (M1, owner

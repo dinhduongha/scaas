@@ -3,7 +3,8 @@
 //! call 13): the closed surface. `pool_surface_is_closed` reads every public item of the pool's modules
 //! (`src/facade/zether_pool/`, `src/wallet/pool.rs`, `src/wallet/pool/`) from the source and compares them with
 //! [`SURFACE`]: an item added (a secret getter) or removed fails. `pool_signing_routes_are_closed` reads every public
-//! function of the library whose name says it signs (`sign`, `sig`, `attest`, `challenge`) and the Zether facade's
+//! function of the library whose name says it signs (`sign`, `sig`, `attest`, `challenge`; `seal`: a
+//! sealed container carries its sender's signature) and the Zether facade's
 //! command list, and compares them with [`ROUTES`] / [`ZETHER_COMMANDS`], each route with its class of controller call
 //! 13: (a) takes a struct or a record and checks it or refuses the pool's; (b) takes a purpose and refuses
 //! `zether-pool`; (b′) its purpose fixed inside it and not the pool's; (c) "sees no struct"; (d) "opt-in,
@@ -165,6 +166,60 @@ const ROUTES: &[(&str, &str, &str, &str)] = &[
     ("wallet/uasig.rs", "sign", "b", "UaSigRequest (the JSON request): refuses zether-pool, pqz-pool and pqz-verify-request"),
     ("wallet/uasig.rs", "sign_app_record", "b", "path B takes an explicit purpose: every SCaaS purpose refused; path A: appPurpose(appId), class (b')"),
     ("wallet/webauthn.rs", "webauthn_challenge", "b", "refuses zether-pool, pqz-pool and pqz-verify-request (ua_request)"),
+    // `seal`: a container or a message carries its sender's signature; the others encrypt
+    ("facade/pqz.rs", "seal_balance_cache", "-", "not a route: it encrypts, no key signs"),
+    ("facade/pqz.rs", "vectors_seal_balance_cache", "-", "not a route: it encrypts, no key signs"),
+    ("facade/pqz_backup.rs", "reseal_pqz_share", "b'", "a sealed container's sender: the seal purpose"),
+    ("facade/pqz_backup.rs", "seal_seed_backup", "b'", "a sealed container's sender: the seal purpose"),
+    ("facade/pqz_backup.rs", "vectors_seal_seed_backup", "b'", "a sealed container's sender: the seal purpose"),
+    ("facade/pqz_pool/delivery.rs", "vectors_seal", "-", "not a route: it encrypts, no key signs"),
+    ("facade/pqz_pool/delivery.rs", "vectors_seal_os", "-", "not a route: it encrypts, no key signs"),
+    ("facade/zether.rs", "seal_balance_cache", "-", "not a route: it encrypts, no key signs"),
+    ("facade/zether.rs", "vectors_seal_balance_cache", "-", "not a route: it encrypts, no key signs"),
+    ("lib.rs", "seal_purpose_tag", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/aead.rs", "aead_seal", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/appkey.rs", "seal", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/appkey.rs", "seal_key", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/appkey.rs", "vectors_seal", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/appkey.rs", "vectors_seal_key", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/arweave.rs", "seal_for_arweave", "b'", "an upload item, by its one-time upload key: never a UA's or a native id's"),
+    ("wallet/arweave.rs", "vectors_seal_for_arweave", "b'", "an upload item, by its one-time upload key: never a UA's or a native id's"),
+    ("wallet/file.rs", "seal_file", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/file.rs", "vectors_seal_file", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/manifest.rs", "backup_seal", "b'", "a sealed container's sender: the seal purpose"),
+    ("wallet/manifest.rs", "link_seal", "b'", "a sealed container's sender: the seal purpose"),
+    ("wallet/manifest.rs", "reseal_label_vault", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/manifest.rs", "seal_label_vault", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/manifest.rs", "vectors_link_seal", "b'", "a sealed container's sender: the seal purpose"),
+    ("wallet/mod.rs", "seal_pq_key", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/pool/delivery.rs", "seal_delivery", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/pool/delivery.rs", "vectors_creator_memo_seal", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/pool/delivery.rs", "vectors_seal_delivery", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/pool/delivery.rs", "vectors_seal_to", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/pool/kept.rs", "seal_record", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/pool/view.rs", "seal_record", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/pqchat_file.rs", "pqchat_seal_file_message", "b'", "PqChat message record: its app purpose"),
+    ("wallet/pqchat_file.rs", "pqchat_vectors_seal_file_message", "b'", "PqChat message record: its app purpose"),
+    ("wallet/pqchat_keys.rs", "pqchat_seal_info", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/pqchat_keys.rs", "pqchat_seal_message", "b'", "PqChat message record: its app purpose"),
+    ("wallet/pqchat_keys.rs", "pqchat_vectors_seal_info", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/pqchat_keys.rs", "pqchat_vectors_seal_info_raw", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/pqchat_keys.rs", "pqchat_vectors_seal_message", "b'", "PqChat message record: its app purpose"),
+    ("wallet/pqchat_keys.rs", "pqchat_vectors_seal_padded", "b'", "PqChat message record: its app purpose"),
+    ("wallet/profile.rs", "seal_chunk", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/profile.rs", "seal_item", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/profile.rs", "seal_label", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/profile.rs", "vectors_seal_item", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/profile.rs", "vectors_seal_label", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/seal.rs", "seal", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/seal.rs", "seal_container", "b'", "a sealed container's sender: the seal purpose"),
+    ("wallet/seal.rs", "vectors_seal", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/seal.rs", "vectors_seal_container", "b'", "a sealed container's sender: the seal purpose"),
+    ("wallet/tree.rs", "info_to_seal", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/tree.rs", "vectors_tree_seal_path_secret", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/vault.rs", "reseal_data", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/vault.rs", "seal_vault", "-", "not a route: it encrypts, no key signs"),
+    ("wallet/vault.rs", "vectors_seal", "-", "not a route: it encrypts, no key signs"),
 ];
 
 /// The Zether facade's commands (`facade::zether::COMMANDS`), each with its class.
@@ -296,7 +351,7 @@ fn pool_surface_is_closed() {
 
 fn signing(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
-    ["sign", "_sig", "sig_", "attest", "challenge"]
+    ["sign", "_sig", "sig_", "attest", "challenge", "seal"]
         .iter()
         .any(|w| n.contains(w))
 }

@@ -311,6 +311,12 @@ pub fn pqz_verify_request_purpose_tag() -> [u8; 32] {
     keccak256(b"scaas.ua.purpose.pqz-verify-request.v1")
 }
 
+/// `POOL_SINK` (PQP-0005): the reserved id a PQZ hidden deposit's step 1 pays, which no UA equals. Only that deposit's own
+/// checked call signs a struct that names it; the token refuses it everywhere else (`PoolSinkReserved`).
+pub fn pqz_pool_sink() -> [u8; 32] {
+    keccak256(b"scaas.pqz.pool.sink.v1")
+}
+
 pub const DOMAIN_TYPE: &str =
     "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)";
 pub const UAAUTH_TYPE: &str = "UAAuth(bytes32 ua,bytes32 purpose,bytes32 digest)";

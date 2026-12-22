@@ -15,6 +15,10 @@ def _t11(path, features="vectors"):
 
 _DEP = _t11("deposit::sign_public_deposit_refused_on_changed_term")
 _RAG = _t11("sign_ragequit_refused_on_changed_term")
+_GEN = _t11("generic_routes_refuse_the_pool_structs")
+_SINK = _t11("generic_routes_refuse_the_pool_sink")
+# the exact names this task added to policy.rs pool_struct
+_NAMES = ("ZetherPoolCustody", "ZetherPoolCustodyDeposit", "UAPqzPoolDepositHidden", "UAPqzPoolExclude", "PqzVerifyRequest")
 _KEM = _t11("record_routes_refuse_an_unchecked_payment_kem_record")
 _CUS = _t11("record_routes_refuse_an_unchecked_custody_record")
 _QUORUM = "    no_payment_record(purpose, record)?;\n    msig_build(first, current, inner, purpose, digest, slots, || {\n"
@@ -88,7 +92,7 @@ TASKS["11"] = [
     ),
     (
         "pool-sign-first-structure",
-        [(_U, "        let (mut d, enabled, _) = now(id, first, current);\n", "        let (mut d, enabled, _) = now(id, first, &|_, _| None);\n")],
+        [(_U, "        let (d, enabled, _) = now(id, first, current);\n", "        let (d, enabled, _) = now(id, first, &|_, _| None);\n")],
         _t11("non_holder_kind_refused"),
         "eligible once, not now",
     ),
@@ -106,9 +110,66 @@ TASKS["11"] = [
     ),
     (
         "generic-route-signs-pool-struct",
-        [(_P, '    ) || td.primary_type().starts_with("PqzPool")\n', "    )\n")],
-        _t11("generic_routes_refuse_the_pool_structs"),
-        "sign_scaas: PqzPoolRagequitAuth",
+        [(_P, 'td.primary_type().starts_with("PqzPool")', "false")],
+        _GEN,
+        "sign_scaas, UA key: PqzPoolRagequitAuth",
+    ),
+    *(
+        (
+            f"generic-route-signs-{name}",
+            [(_P, f'            | "{name}"\n', "")],
+            _GEN,
+            f"sign_scaas, UA key: {name}",
+        )
+        for name in _NAMES
+    ),
+    (
+        "generic-route-signs-to-the-sink",
+        [(_P, "        || td.names_word(&crate::pqz_pool_sink())\n", "")],
+        _SINK,
+        "sign_scaas, UA key: PqzAuth/to = 0x",
+    ),
+    (
+        "sink-read-by-its-spelling",
+        [
+            (
+                _E,
+                'None => ty == "bytes32" && encode_atom(ty, Some(v)).is_ok_and(|x| x == *w),',
+                "None => v.as_str() == Some(to_hex(w).as_str()),",
+            )
+        ],
+        _SINK,
+        "sign_scaas, UA key: PqzAuth/to = 0xCB12",
+    ),
+    (
+        "sink-not-looked-for-in-a-list",
+        [(_E, ".is_some_and(|a| a.iter().any(|x| self.word_in(elem, x, w)));", ".is_some_and(|a| a.iter().any(|x| elem.is_empty() && self.word_in(elem, x, w)));")],
+        _SINK,
+        "UAPqzTransfer/args/legs/0/ua = 0x",
+    ),
+    (
+        "record-routes-sign-a-pool-struct",
+        [(_U, "                || super::policy::pool_struct(r) =>\n", "                || false =>\n")],
+        _t11("record_routes_refuse_the_pool_sink"),
+        "PqzAuth to the sink",
+    ),
+    (
+        "deposit-signs-any-delivery",
+        [(_T, "    (have == want).then_some(()).ok_or(Error::Argument)", "    let _ = have == want;\n    Ok(())")],
+        _DEP,
+        "a payee, none",
+    ),
+    (
+        "deposit-signs-a-record-for-self",
+        [(_T, "    let want = if payee {", "    let want = if payee || scheme == Some(1) {")],
+        _DEP,
+        "self, a record",
+    ),
+    (
+        "holder-asks-for-a-disabled-member",
+        [(_U, "            .retain(|_| i.next().is_some_and(|i| on(&enabled, i)));", "            .retain(|_| i.next().is_some_and(|i| on(&enabled, i) || i < 256));")],
+        _t11("non_holder_kind_refused"),
+        "an unsupplied msig slot disabled",
     ),
     (
         "pool-purpose-in-generic-list",

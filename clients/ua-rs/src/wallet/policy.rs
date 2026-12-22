@@ -253,7 +253,8 @@ pub enum Expect {
     /// ragequit mode shown is `CREATOR` (the payee's note stays revocable by the depositor), else `LINEAGE` (no ragequit by
     /// the depositor alone); with `payee` it gives the struct's `passed` (PQP-0024: 1 exactly for another owner's note under
     /// `CREATOR`). Checked by `PqzPoolSpend::sign_public_deposit` alone, which also holds `payee` (`None`: "self") to the
-    /// request the deposit was built on and to the struct's precommitment.
+    /// request the deposit was built on and to the struct's precommitment, and the delivery to its form. Whether the
+    /// delivery is sealed to that payee's key cannot be seen from the struct: a wallet shows it as its own build's.
     PqzPoolPublicDeposit {
         token: [u8; 20],
         chain_id: u64,
@@ -267,7 +268,9 @@ pub enum Expect {
         valid_until_block: u64,
     },
     /// PQP-0114's ragequit row: the terms shown before a `PqzPoolRagequitAuth` is signed, the payout to `depositor`'s own
-    /// account. Checked by `facade::pqz_pool::sign_ragequit` alone, which hashes the proof itself.
+    /// account. Checked by `facade::pqz_pool::sign_ragequit` alone, which hashes the proof itself. Signed and not compared
+    /// here (PQP-0114 shows every named field, so a wallet shows them beside these): `leafIndex`, `nullifier`, `salt`,
+    /// `openingsHash`, and on payout 1 `keyVersion`; the token ignores `keyVersion` and `openingsHash` on payout 1.
     PqzPoolRagequit {
         token: [u8; 20],
         chain_id: u64,
@@ -785,10 +788,12 @@ pub fn sign_scaas(
 /// zether-pool L3 Task 16 (plan review U-6; controller call 13 (a)), pqz-pool L3 Task 11 (controller call 12 (a)): a struct
 /// or record of either pool family, which only the pool's checked calls sign (they take ZAP-0075's / PQP-0114's shown terms
 /// and build any proof hash themselves): the Zether pool's four statements, every `PqzPool…` struct, both families' custody
-/// records, the router's two exclusions, the PQZ pool's relayed step-1 envelope and `PqzVerifyRequest`. The generic
-/// routes ([`sign_scaas`], [`sign_scaas_bls_multi`], [`sign_typed_by`] under a check) refuse them for every key
-/// (`Argument`, nothing signed).
-fn pool_struct(td: &TypedData) -> bool {
+/// records, the router's two exclusions, the PQZ pool's relayed step-1 envelope and `PqzVerifyRequest`; and any struct a
+/// `bytes32` of which is `POOL_SINK` (PQP-0005): a hidden deposit's step 1 is a `PqzAuth` to it, and the token refuses it in
+/// every other struct (a transfer's receiver or leg, a beneficiary, a shield's or an unshield's receiver). The generic
+/// routes ([`sign_scaas`], [`sign_scaas_bls_multi`], [`sign_typed_by`] under a check) and the `msig` routes handed a record
+/// refuse them for every key (`Argument`, nothing signed).
+pub(super) fn pool_struct(td: &TypedData) -> bool {
     matches!(
         td.primary_type(),
         "ZetherPoolDepositPublic"
@@ -802,6 +807,7 @@ fn pool_struct(td: &TypedData) -> bool {
             | "UAPqzPoolExclude"
             | "PqzVerifyRequest"
     ) || td.primary_type().starts_with("PqzPool")
+        || td.names_word(&crate::pqz_pool_sink())
 }
 
 /// A native (EVM address) auditor's consent to a set-auditor (`AuditorConsent`, set-auditor spec §5.2): the PQZ token checks it

@@ -14,9 +14,9 @@ use scaas_ua::ua_portable::{
 };
 use scaas_ua::wallet::{
     msig_sig, msig_sig_app, msig_sig_current, msig_slot_sig_current, pqz_pool_typed_data,
-    registration_typed_data, scaas_typed_data, sign_scaas, sign_typed_by, ua_sig, ua_sig_app,
-    webauthn_challenge, Error, Expect, KeyRef, NativeKey, Network, PqzPoolRagequitPayout,
-    SignRequest, Signer, Slot, TypedData, UaKey, UaSigRequest, Wallet,
+    registration_typed_data, scaas_typed_data, sign_scaas, sign_scaas_bls_multi, sign_typed_by,
+    ua_sig, ua_sig_app, webauthn_challenge, Error, Expect, KeyRef, NativeKey, Network,
+    PqzPoolRagequitPayout, SignRequest, Signer, Slot, TypedData, UaKey, UaSigRequest, Wallet,
 };
 use scaas_ua::{derive_ua, keccak256, purpose_tag, ua_message, Domain, UAError};
 use serde_json::{json, Value};
@@ -262,7 +262,8 @@ fn ctx_rows() {
     assert_eq!(seen.len(), 7, "{seen:?}");
 }
 
-/// Every signed digest of `typed.json`; then `typed-signer.json`: what a derived UA signs over each pool struct's digest.
+/// Every signed digest of `typed.json`; then `typed-signer.json`, every value of each row recomputed: its domain and named
+/// fields, `hashStruct`, the digest, and what a signer of each form signs; the structs, forms and kinds pinned.
 #[test]
 fn signed_digest_rows() {
     let Some(t) = rows("typed.json") else { return };
@@ -278,23 +279,47 @@ fn signed_digest_rows() {
         assert_eq!(td.digest().unwrap(), arr(&r["digest"]), "{}", r["struct"]);
     }
     let s = rows("typed-signer.json").unwrap();
-    assert_eq!(list(&s, "poolSigned").len(), 3);
+    let names: Vec<&Value> = list(&s, "poolSigned")
+        .iter()
+        .map(|r| &r["struct"])
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "PqzPoolPublicDeposit",
+            "PqzPoolRagequitAuth",
+            "PqzPoolAspRoot"
+        ]
+    );
     for r in list(&s, "poolSigned") {
-        let f = rows(r["source"]["file"].as_str().unwrap()).unwrap();
-        let src = &f["signed"][num(&r["source"]["index"]) as usize];
-        assert_eq!(src["struct"], r["struct"]);
+        let name = r["struct"].as_str().unwrap();
+        let d = &r["domain"];
         let td = built(
-            src["struct"].as_str().unwrap(),
-            [0x11; 20],
+            name,
+            arr(&d["contract"]),
             1,
-            [7; 32],
-            &src["value"],
+            arr(&d["chainUid"]),
+            &r["value"],
         );
-        assert_eq!(td.struct_hash().unwrap(), arr(&r["hashStruct"]));
+        // the chain word may be a 256-bit id: set in the typed data itself
+        let mut v = td.to_value();
+        v["domain"]["chainId"] = d["chainId"].clone();
+        let td = TypedData::from_json(v.to_string().as_bytes()).unwrap();
+        assert_eq!(td.struct_hash().unwrap(), arr(&r["hashStruct"]), "{name}");
+        let digest = td.digest().unwrap();
+        assert_eq!(digest, arr(&r["digest"]), "{name}");
+        assert_eq!(r["purpose"], "scaas.ua.purpose.pqz-pool.v1");
         assert_eq!(pool_tag(), arr(&r["purposeTag"]));
-        for x in list(r, "signs") {
-            let m = ua_message(num(&x["kind"]) as u16, &pool_tag(), &arr(&src["digest"]));
-            assert_eq!(m.unwrap(), arr(&x["message"]), "{}", r["struct"]);
+        let signs = list(r, "signs");
+        let forms: Vec<_> = signs
+            .iter()
+            .map(|x| (&x["form"], num(&x["kind"])))
+            .collect();
+        let ua = &json!("uaMessage");
+        assert_eq!(forms, [(ua, 0x0131), (ua, 0x0120)], "{name}");
+        for x in signs {
+            let m = ua_message(num(&x["kind"]) as u16, &pool_tag(), &digest);
+            assert_eq!(m.unwrap(), arr(&x["message"]), "{name}");
         }
     }
 }
@@ -604,13 +629,14 @@ fn non_holder_kind_refused() {
     let of = |t: u16| msig_of(t, &[(0x0131, ua_of(&pq), 2), (0x0108, ua_of(&ec), 1)]);
     let (good, bad) = (of(2), of(1));
     let c = Counted::new(&pq);
-    let slot = Slot::Member {
-        index: index_of(&good, &ua_of(&pq)),
-        key: &c,
-    };
     let all = [0xff; 32];
-    let mut only_pq = [0u8; 32];
-    only_pq[31] = 1 << index_of(&bad, &ua_of(&pq));
+    let only_pq_of = |kd: &[u8]| {
+        let mut en = [0u8; 32];
+        en[31] = 1 << index_of(kd, &ua_of(&pq));
+        en
+    };
+    let only_pq = only_pq_of(&bad);
+    let nested = msig_of(1, &[(0x0131, ua_of(&pq), 1), (0x0120, [0xee; 32], 1)]);
     type Now = Option<(Vec<u8>, [u8; 32], u64)>;
     let refused = holder(0x0120);
     for (what, first, now, want) in [
@@ -629,6 +655,18 @@ fn non_holder_kind_refused() {
             None,
         ),
         (
+            "an unsupplied msig slot disabled",
+            &nested,
+            Some((nested.clone(), only_pq_of(&nested), 2)),
+            None,
+        ),
+        (
+            "an unsupplied msig slot enabled",
+            &nested,
+            Some((nested.clone(), all, 2)),
+            Some(Error::Ua(UAError::MemberUnknown)),
+        ),
+        (
             "its classical slot disabled",
             &bad,
             Some((bad.clone(), only_pq, 2)),
@@ -637,6 +675,10 @@ fn non_holder_kind_refused() {
     ] {
         let ua = derive_ua(0x0120, first, false).unwrap();
         let at = |id: [u8; 32], _: Option<u64>| now.clone().filter(|_| id == ua);
+        let slot = Slot::Member {
+            index: index_of(first, &ua_of(&pq)),
+            key: &c,
+        };
         let by = |registry| PqzPoolSigner::Msig {
             first,
             current: &at,
@@ -656,7 +698,7 @@ fn non_holder_kind_refused() {
             let PqzPoolSignature::Member(m) = s else {
                 panic!("a slot's MemberSig")
             };
-            assert_eq!(m.index, index_of(&good, &ua_of(&pq)), "{what}");
+            assert_eq!(m.index, index_of(first, &ua_of(&pq)), "{what}");
             // a registry of another chain word
             let reg = registry();
             let other = Domain {
@@ -706,48 +748,220 @@ fn non_holder_kind_refused() {
     }
 }
 
-/// Class (a): the generic routes, handed a pool struct or custody record with the very terms that sign it by its own call,
-/// refuse it for a UA key and a native key.
+/// `POOL_SINK` (PQP-0005), by its preimage.
+fn sink() -> [u8; 32] {
+    keccak256(b"scaas.pqz.pool.sink.v1")
+}
+/// `typed_ops.json`'s op `name` in its domain `dk`, `message` its fields, beside the check that signs an ordinary one.
+fn op(name: &str, dk: &str, message: &Value) -> (TypedData, Expect) {
+    let ops = load("typed/typed_ops.json");
+    let d = &ops["ops"][name]["domains"][dk]["domain"];
+    let (contract, uid) = (arr(&d["verifyingContract"]), arr(&d["salt"]));
+    let chain_id = num(&d["chainId"]);
+    let td = scaas_typed_data(name, d["name"].as_str(), &contract, chain_id, &uid, message);
+    let ex = Expect::Op {
+        op: name.into(),
+        contract,
+        chain_id,
+        chain_uid: uid,
+        message: message.clone(),
+        max_fee: "1000000000000000000000".into(),
+        fee_recipient: None,
+        relayer: None,
+        now: 1,
+        max_window: u64::MAX / 2,
+    };
+    (td.unwrap(), ex)
+}
+fn op_message(name: &str) -> Value {
+    load("typed/typed_ops.json")["ops"][name]["message"].clone()
+}
+/// What each generic route answers for `td` under `ex`, and how often its key signed: `sign_scaas` by a UA key,
+/// `sign_scaas` and `sign_typed_by` by a native key, `sign_scaas_bls_multi` by a group's member.
+fn generic_routes(td: &TypedData, ex: &Expect) -> [(&'static str, Option<Error>, u32); 4] {
+    let w = wallet();
+    let ua = w.ua_key(0x0131, 0, 0).unwrap();
+    let nat = w.native_key(Network::Evm, 0, None).unwrap();
+    let bls = [0, 1].map(|a| w.ua_key(0x0121, a, 0).unwrap());
+    let pk = |i: usize| -> [u8; 256] { bls[i].key_data().try_into().unwrap() };
+    let (d, _) = scaas_ua::bls_multi::build_key_data_unweighted(&[pk(0), pk(1)], 2).unwrap();
+    let (c0, c1, c2, c3) = (
+        Counted::new(&ua),
+        Counted::new(&nat),
+        Counted::new(&nat),
+        Counted::new(&bls[0]),
+    );
+    let e = [
+        sign_scaas(&c0, td, ex.clone()).err(),
+        sign_scaas(&c1, td, ex.clone()).err(),
+        sign_typed_by(&c2, td, ex.clone()).err(),
+        sign_scaas_bls_multi(&c3, &d, td, ex.clone()).err(),
+    ];
+    [
+        ("sign_scaas, UA key", e[0], c0.count()),
+        ("sign_scaas, native key", e[1], c1.count()),
+        ("sign_typed_by", e[2], c2.count()),
+        ("sign_scaas_bls_multi", e[3], c3.count()),
+    ]
+}
+fn all_refuse(what: &str, td: &TypedData, ex: &Expect) {
+    for (route, e, n) in generic_routes(td, ex) {
+        assert_eq!(e, Some(Error::Argument), "{route}: {what}");
+        assert_eq!(n, 0, "{route}: {what}: nothing signed");
+    }
+}
+fn all_sign(what: &str, td: &TypedData, ex: &Expect) {
+    for (route, e, n) in generic_routes(td, ex) {
+        assert_eq!((e, n), (None, 1), "{route}: {what}: control");
+    }
+}
+
+/// Class (a): the generic routes, handed a pool struct or custody record, refuse it for a UA key, a native key and a
+/// `bls12381-multi` member. The two signed structs and the ops come with the very check that approves them, so without the
+/// refusal the route signs (or, a UA key under the pool's purpose, fails later by another code). No check approves the
+/// others (a custody record, `PqzVerifyRequest`, a public deposit whose payee this file does not know): `Argument` there
+/// tells the refusal from the check's own `PolicyRefused`.
 #[test]
 fn generic_routes_refuse_the_pool_structs() {
-    let w = wallet();
-    let k = w.ua_key(0x0131, 0, 0).unwrap();
-    let nat = w.native_key(Network::Evm, 0, None).unwrap();
-    let ua = ua_of(&k);
+    let ua = ua_of(&wallet().ua_key(0x0131, 0, 0).unwrap());
     let auth = json!({"op": ragequit(ua, false), "proofHash": hx(&keccak256(PROOF))});
-    let mut cases = vec![
-        (
-            built("PqzPoolRagequitAuth", [0x11; 20], CHAIN, [7; 32], &auth),
-            ragequit_shown(ua, PUBLIC),
-        ),
-        (
-            built("PqzPoolAspRoot", [0x11; 20], CHAIN, [7; 32], &asp_root()),
-            asp_shown(),
-        ),
-    ];
-    cases.extend(
-        custody_records(ua, ua)
-            .into_iter()
-            .map(|(_, r)| (r, asp_shown())),
+    let m = op_message("UACancelNonce");
+    let (td, ex) = op("UACancelNonce", "pqz", &m);
+    all_sign("UACancelNonce", &td, &ex);
+    for (name, dk) in [
+        ("UAPqzPoolExclude", "gov_router"),
+        ("UAZetherPoolExclude", "gov_router"),
+        ("UAPqzPoolDepositHidden", "pqz"),
+    ] {
+        let mut m = op_message(name);
+        if name == "UAPqzPoolDepositHidden" {
+            // refused by its type too, not only for the sink it names
+            m["args"]["toUA"] = hx(&[0x22; 32]).into();
+        }
+        let (td, ex) = op(name, dk, &m);
+        all_refuse(name, &td, &ex);
+    }
+    let own = |name: &str, m: &Value| built(name, [0x11; 20], CHAIN, [7; 32], m);
+    all_refuse(
+        "PqzPoolRagequitAuth",
+        &own("PqzPoolRagequitAuth", &auth),
+        &ragequit_shown(ua, PUBLIC),
     );
+    all_refuse(
+        "PqzPoolAspRoot",
+        &own("PqzPoolAspRoot", &asp_root()),
+        &asp_shown(),
+    );
+    let mut unapproved = custody_records(ua, ua);
+    unapproved.push((
+        "PqzVerifyRequest",
+        portable(
+            "PqzVerifyRequest",
+            &[("x", "bytes32")],
+            json!({"x": hx(&[1; 32])}),
+        ),
+    ));
     if let Some(t) = rows("typed.json") {
-        for r in list(&t, "signed") {
-            let name = r["struct"].as_str().unwrap();
-            let td = built(name, [0x11; 20], 1, [7; 32], &r["value"]);
-            cases.push((td, asp_shown()));
+        let r = list(&t, "signed").iter();
+        let r = r.clone().find(|r| r["struct"] == "PqzPoolPublicDeposit");
+        let v = &r.unwrap()["value"];
+        let td = built("PqzPoolPublicDeposit", [0x11; 20], 1, [7; 32], v);
+        unapproved.push(("PqzPoolPublicDeposit", td));
+    }
+    for (what, td) in &unapproved {
+        all_refuse(what, td, &asp_shown());
+    }
+}
+
+/// Every place of a PQZ struct the token refuses `POOL_SINK` in (`PoolSinkReserved`), or takes it in step 1 alone.
+const SINK_PLACES: &[(&str, &str)] = &[
+    ("PqzAuth", "/to"),
+    ("PqzAuth", "/beneficiary"),
+    ("PqzAuth", "/recipient"),
+    ("UAPqzTransferSingle", "/args/toUA"),
+    ("UAPqzTransferSingle", "/args/beneficiaryUA"),
+    ("UAPqzTransferSingleCompact", "/args/toUA"),
+    ("UAPqzTransferSingleCompact", "/args/beneficiaryUA"),
+    ("UAPqzTransfer", "/args/legs/0/ua"),
+    ("UAPqzTransfer", "/args/beneficiaryUA"),
+    ("UAPqzTransferCompact", "/args/legs/0/ua"),
+    ("UAPqzTransferCompact", "/args/beneficiaryUA"),
+    ("UAPqzUnshield", "/recipient"),
+    ("UAPqzUnshield", "/args/beneficiaryUA"),
+    ("UAPqzUnshieldUnwrap", "/unwrap/recipient"),
+    ("UAPqzUnshieldUnwrap", "/args/beneficiaryUA"),
+    ("UAShield", "/toUA"),
+    ("WrapShield", "/toUA"),
+];
+
+/// Review I-1: a hidden deposit's step 1 is a `PqzAuth` to `POOL_SINK`, signed by its own checked call alone (Task 13). Each
+/// struct that names the sink is refused by the typed value, however its hex is spelled, under the check that signs the
+/// ordinary one (the control).
+#[test]
+fn generic_routes_refuse_the_pool_sink() {
+    let hex_digits = hex::encode(sink());
+    for (name, place) in SINK_PLACES {
+        let mut m = op_message(name);
+        if m.get("mode").is_some() {
+            // no relayer named and no fee: only the place under test differs
+            (m["mode"], m["fee"]) = ("0".into(), "0".into());
+            for k in ["relayer", "feeRecipient"] {
+                m[k] = hx(&[0; 20]).into();
+            }
+        }
+        let (td, ex) = op(name, "pqz", &m);
+        all_sign(&format!("{name}, an ordinary {place}"), &td, &ex);
+        for spelled in [
+            format!("0x{hex_digits}"),
+            format!("0x{}", hex_digits.to_uppercase()),
+            hex_digits.clone(),
+        ] {
+            *m.pointer_mut(place).unwrap() = spelled.clone().into();
+            let (td, ex) = op(name, "pqz", &m);
+            // the builder's value is canonical: the spelling put back in the value handed to the route
+            let mut v = td.to_value();
+            *v["message"].pointer_mut(place).unwrap() = spelled.clone().into();
+            let td = TypedData::from_json(v.to_string().as_bytes()).unwrap();
+            all_refuse(&format!("{name}{place} = {spelled}"), &td, &ex);
         }
     }
-    for (td, shown) in cases {
-        for key in [&k as &dyn Signer, &nat] {
-            let c = Counted::new(key);
-            let what = td.primary_type();
-            let e = sign_scaas(&c, &td, shown.clone()).err();
-            assert_eq!(e, Some(Error::Argument), "sign_scaas: {what}");
-            let e = sign_typed_by(&c, &td, shown.clone()).err();
-            assert_eq!(e, Some(Error::Argument), "sign_typed_by: {what}");
-            assert_eq!(c.count(), 0, "{what}: nothing signed");
-        }
-    }
+}
+
+/// The same question of the routes handed a record: a pool struct or a struct naming the sink, handed beside its digest
+/// to an `msig` route under the purpose it is checked by, is refused; an ordinary `PqzAuth` signs.
+#[test]
+fn record_routes_refuse_the_pool_sink() {
+    let w = wallet();
+    let a = w.ua_key(0x0108, 0, 0).unwrap();
+    let b = w.ua_key(0x0108, 1, 0).unwrap();
+    let nat = w.native_key(Network::Evm, 0, None).unwrap();
+    let kd = structure(&nat, &a, &b, true);
+    let c = Counted::new(&nat);
+    let slot = Slot::Member {
+        index: index_of(&kd, &native_id(&nat)),
+        key: &c,
+    };
+    let slots = std::slice::from_ref(&slot);
+    let (reg, p) = (registry(), purpose_tag("zether-auth").unwrap());
+    let at = |_: [u8; 32], _: Option<u64>| None;
+    let both = |td: &TypedData| {
+        let d = td.digest().unwrap();
+        let r = Some(td);
+        [
+            msig_sig_current(&kd, &at, &no_inner, &p, &d, Some(&reg), r, slots).err(),
+            msig_slot_sig_current(&kd, &at, &no_inner, &p, &d, Some(&reg), r, &slot).err(),
+        ]
+    };
+    let mut m = op_message("PqzAuth");
+    assert_eq!(both(&op("PqzAuth", "pqz", &m).0), [None; 2], "control");
+    let n = c.count();
+    m["to"] = hx(&sink()).into();
+    let refused = [Some(Error::Argument); 2];
+    let td = op("PqzAuth", "pqz", &m).0;
+    assert_eq!(both(&td), refused, "PqzAuth to the sink");
+    let td = built("PqzPoolAspRoot", [0x11; 20], CHAIN, [7; 32], &asp_root());
+    assert_eq!(both(&td), refused, "PqzPoolAspRoot");
+    assert_eq!(c.count(), n, "nothing signed");
 }
 
 /// The public deposit's checked call; its genuine precommitment is computed here from the handle's own `ρ`, read under
@@ -819,10 +1033,15 @@ mod deposit {
         .unwrap();
         p
     }
-    fn fields(ua: [u8; 32], passed: u8, pre: &[u64; 8]) -> Value {
+    /// The delivery of a deposit for another owner (PQP-0081's lengths), or a self-deposit's empty one.
+    fn delivery(payee: bool) -> Value {
+        let b = |n: usize| hx(&vec![0x5d; if payee { n } else { 0 }]);
+        json!({"kemScheme": u8::from(payee), "kemCt": b(1600), "sealedNote": b(133), "creatorMemo": b(81)})
+    }
+    fn fields(ua: [u8; 32], payee: bool, passed: u8, pre: &[u64; 8]) -> Value {
         json!({"chainUid": hx(&[7; 32]), "token": hx(&[0x11; 20]), "depositor": hx(&ua),
             "denomination": 1_000_000, "passed": passed, "precommitment": words(pre), "salt": hx(&SALT),
-            "delivery": {"kemScheme": 0, "kemCt": "0x", "sealedNote": "0x", "creatorMemo": "0x"},
+            "delivery": delivery(payee),
             "batch": 2, "nonce": "9", "validUntilBlock": 900})
     }
     fn shown(ua: [u8; 32], creator: bool, payee: Option<PqzPoolPayee>) -> Expect {
@@ -864,7 +1083,7 @@ mod deposit {
             (true, Some(payee()), 1),
         ] {
             let owner = to.map_or(a0, |p| p.a_k);
-            let f = fields(ua, passed, &precommitment(&h, set, &owner));
+            let f = fields(ua, to.is_some(), passed, &precommitment(&h, set, &owner));
             let r = to.is_some().then_some(&req);
             let e = shown(ua, creator, to);
             let by = PqzPoolSigner::Ua(&k);
@@ -880,7 +1099,7 @@ mod deposit {
         let mua = derive_ua(0x0120, &kd, false).unwrap();
         let h = w.pqz_pool_spend(mua).unwrap();
         let a0 = h.address(set, PoolMatrix::Mds, 0, 0).unwrap();
-        let f = fields(mua, 0, &precommitment(&h, set, &a0));
+        let f = fields(mua, false, 0, &precommitment(&h, set, &a0));
         let slot = Slot::Member { index: 0, key: &k };
         let by = PqzPoolSigner::Msig {
             first: &kd,
@@ -892,6 +1111,12 @@ mod deposit {
         let e = shown(mua, false, None);
         let s = h.sign_public_deposit(&t, &domain(), &f, None, &e, &by);
         assert!(matches!(s, Ok(PqzPoolSignature::Member(m)) if m.index == 0));
+    }
+
+    fn bad_all(f: &Value, d: Value) -> Value {
+        let mut f = f.clone();
+        f["delivery"] = d;
+        f
     }
 
     /// PQP-0114's public deposit row, each term changed alone, and a precommitment not this seed's for the owner shown.
@@ -909,7 +1134,7 @@ mod deposit {
         let by = PqzPoolSigner::Ua(&c);
         let paid = precommitment(&h, set, &payee().a_k);
         let own = precommitment(&h, set, &h.address(set, PoolMatrix::Mds, 0, 0).unwrap());
-        let f = fields(ua, 1, &paid);
+        let f = fields(ua, true, 1, &paid);
         let ok = shown(ua, true, Some(payee()));
         let with = |g: &dyn Fn(&mut PqzPoolPayee)| {
             let mut p = payee();
@@ -948,21 +1173,21 @@ mod deposit {
         let self_shown = shown(ua, true, None);
         refused(
             "the payee shown, the note this UA's",
-            &fields(ua, 1, &own),
+            &fields(ua, true, 1, &own),
             Some(&req),
             &ok,
             Error::PolicyRefused,
         );
         refused(
             "self shown, the note the payee's",
-            &fields(ua, 0, &paid),
+            &fields(ua, false, 0, &paid),
             None,
             &self_shown,
             Error::PolicyRefused,
         );
         refused(
             "self shown, a request handed",
-            &fields(ua, 0, &own),
+            &fields(ua, true, 0, &own),
             Some(&req),
             &self_shown,
             Error::PolicyRefused,
@@ -970,10 +1195,42 @@ mod deposit {
         let mut salt = f.clone();
         salt["salt"] = hx(&[0x5f; 16]).into();
         refused("another salt", &salt, Some(&req), &ok, Error::PolicyRefused);
+        // a delivery that cannot be one: for a payee PQP-0081's exact form, for self the empty one
+        let bad = |f: &Value, field: &str, v: Value| {
+            let mut f = f.clone();
+            f["delivery"][field] = v;
+            f
+        };
+        let mine = fields(ua, false, 0, &own);
+        let mut forms = vec![
+            ("a payee, none", bad_all(&f, delivery(false)), true),
+            ("a payee, scheme 0", bad(&f, "kemScheme", 0.into()), true),
+            ("a payee, scheme 2", bad(&f, "kemScheme", 2.into()), true),
+            ("self, a record", bad_all(&mine, delivery(true)), false),
+            ("self, scheme 1", bad(&mine, "kemScheme", 1.into()), false),
+        ];
+        for (field, n) in [("kemCt", 1600), ("sealedNote", 133), ("creatorMemo", 81)] {
+            for n in [0, n - 1, n + 1] {
+                let v = hx(&vec![0x5d; n]).into();
+                forms.push((field, bad(&f, field, v), true));
+            }
+            forms.push((field, bad(&mine, field, "0x5d".into()), false));
+        }
+        for (what, f, to) in &forms {
+            let (r, e) = if *to {
+                (Some(&req), &ok)
+            } else {
+                (None, &self_shown)
+            };
+            refused(what, f, r, e, Error::Argument);
+        }
+        let r = h.sign_public_deposit(&t, &domain(), &mine, None, &self_shown, &by);
+        assert!(r.is_ok(), "self, the empty delivery: control");
+        assert_eq!(c.count(), 1);
         // another UA's struct; a token that is not the domain's; an instance that is not the token's
         refused(
             "another depositor",
-            &fields([1; 32], 1, &paid),
+            &fields([1; 32], true, 1, &paid),
             Some(&req),
             &shown([1; 32], true, Some(payee())),
             Error::Argument,
@@ -992,7 +1249,7 @@ mod deposit {
         let by2 = PqzPoolSigner::Ua(&c2);
         let r = h.sign_public_deposit(&t, &domain(), &f, Some(&req), &ok, &by2);
         assert_eq!(r.err(), Some(Error::Argument), "another UA's key");
-        assert_eq!((c.count(), c2.count()), (0, 0), "nothing signed");
+        assert_eq!((c.count(), c2.count()), (1, 0), "nothing more signed");
         // the control
         let r = h.sign_public_deposit(&t, &domain(), &f, Some(&req), &ok, &by);
         assert!(r.is_ok());
@@ -1486,6 +1743,16 @@ fn chain_bound_app_route_refuses_the_pool_purposes() {
         ("pqz-verify-request", verify_request_tag(), true),
         ("an app's own", keccak256(b"an app's own purpose"), false),
     ] {
+        // a hidden deposit's step 1 is in the token's domain, which no app path takes
+        let mut m = op_message("PqzAuth");
+        m["to"] = hx(&sink()).into();
+        let step1 = op("PqzAuth", "pqz", &m).0;
+        let e = sign_app_record(&ua, Some(&reg), &AppPath::ChainBound { purpose }, &step1).err();
+        assert_eq!(
+            e,
+            Some(Error::AppDomainRefused),
+            "{tag}: a PqzAuth to the sink"
+        );
         let path = AppPath::ChainBound { purpose };
         assert_eq!(is_scaas_purpose(&purpose), refused, "{tag}");
         assert_eq!(app_record_digest(&path, &rec).is_err(), refused, "{tag}");
