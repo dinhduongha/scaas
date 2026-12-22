@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! Group custody (Zether anonymity L4 Task 15; ZAP-0053 "Custody attestation", ZAP-0077's group-custody row): the building
+//! member of an `msig` attests the record it built, and a cosigner checks that before it approves the group's deposit (role
+//! 1), payment KEM version (2) or published request (3). `ua-rs` rebuilds every digest, signs only what the seed built and
+//! verifies the member; kept here, sealed, are the role-2 attestations this cosigner approved, the only evidence of who made
+//! a version. UNAUDITED.
+// the calls land with the published request (Task 14) and the operations (Tasks 20 to 24)
+#![cfg_attr(not(test), allow(dead_code))]
+
+use super::pool::{free, json_bytes, on_handle, Door};
+use super::pool_store::{get, names, put, Name, Scope};
+use super::words::W;
+use crate::text::hex;
+use crate::{Sdk, SdkError};
+use scaas_ua::facade::zether_pool::cmd::PoolHandles;
+use scaas_ua::wallet::{Signer, ZetherPoolSpend};
+use serde_json::{json, Value};
+
+/// `ua-rs`'s record type of an approved role-2 attestation (ZAP-0074), under the UA's scope
+const KIND: u8 = 6;
+
+/// The `msig` as the caller read it at a final block: its first structure, the current ones and its members, in the shape of
+/// `ua-rs`'s `poolCustodyCheck` (public data; the members give key data alone, who is one is read from the structures).
+pub(crate) struct Group {
+    pub msig: W,
+    pub first: String,
+    pub structures: Value,
+    pub members: Value,
+}
+
+/// The record a cosigner is asked to approve, by its named fields.
+pub(crate) enum Asked {
+    /// the deposit's signed digest and the payee this cosigner is shown (none: the group itself)
+    Deposit { digest: W, payee: Option<Value> },
+    /// the `UAPaymentKemRecord` digest of `version`
+    KemVersion { version: u64, digest: W },
+    /// the `UAPaymentRequestRecord`, and the `kemPkHash` the registry holds for its version at a final block
+    Request { record: Value, registered: W },
+}
+
+/// Who a verified role lets do what, as its display states it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum ZetherAnonCustodian {
+    /// the attested member alone, with its own seed
+    Member,
+    /// the payee of the deposit
+    Payee,
+    /// the `msig`, by its threshold
+    Group,
+    /// no one yet: the record is no deposit
+    Nobody,
+}
+
+/// What a cosigner is shown before it approves.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ZetherAnonCustody {
+    pub role: u8,
+    /// the attested member's id. None: the version's member is not verified, and nothing may be approved
+    pub member: Option<String>,
+    /// of a deposit: the payee the member attested; none: the group itself
+    pub payee: Option<String>,
+    pub spends: ZetherAnonCustodian,
+    pub recovers: ZetherAnonCustodian,
+    pub ragequits: ZetherAnonCustodian,
+}
+
+/// ZAP-0077's `zether_anon_custody_attest`: `key`, a member of the `msig` whose pool handle `h` is, attests `record`, one of
+/// `deposit`, `kemRecord` and `request` by its named fields. The attestation and the decoded record for its display.
+/// `Argument`, nothing signed: a record this seed did not build.
+pub(crate) fn attest(
+    h: &ZetherPoolSpend,
+    key: &dyn Signer,
+    msig: &W,
+    member: &W,
+    role: u8,
+    record: &Value,
+) -> Result<Value, SdkError> {
+    let b = json_bytes(&json!({"record": record,
+        "shown": {"msig": hex(msig), "member": hex(member), "role": role}}))?;
+    let signers = [key];
+    let handles = PoolHandles {
+        signers: &signers,
+        ..PoolHandles::default()
+    };
+    let out = h.door("poolCustodyAttest", &b, &handles)?;
+    serde_json::from_str(&out).map_err(|_| SdkError::Internal)
+}
+
+fn refused(e: SdkError) -> SdkError {
+    match e.code() {
+        "Argument" => SdkError::CustodyAttestationRefused,
+        _ => e,
+    }
+}
+
+/// `ua-rs`'s check of `a` for `asked`: the member, or none when a request's version has no kept maker.
+fn verdict(g: &Group, asked: &Value, a: &Value) -> Result<Option<String>, SdkError> {
+    let body = json!({"msig": hex(&g.msig), "first": g.first, "structures": g.structures,
+        "members": g.members, "asked": asked, "attestation": a});
+    let v = free("poolCustodyCheck", &body).map_err(refused)?;
+    match v.get("verified").and_then(Value::as_str) {
+        Some(m) => Ok(Some(m.to_owned())),
+        None if v == json!("notVerified") => Ok(None),
+        None => Err(SdkError::Internal),
+    }
+}
+
+fn prefix(version: u64) -> String {
+    format!("kem-{version}-")
+}
+
+/// The role-2 attestations this cosigner approved for `version`, each opened. A record that does not open is a store fault.
+async fn approved(
+    sdk: &Sdk,
+    seed: &str,
+    h: &ZetherPoolSpend,
+    msig: W,
+    version: u64,
+) -> Result<Vec<Value>, SdkError> {
+    let scope = Scope::Ua { ua: msig };
+    let mut out = vec![];
+    for n in names(sdk, seed, &scope).await? {
+        let ours =
+            matches!(&n, Name::Record { kind: KIND, key } if key.starts_with(&prefix(version)));
+        if !ours {
+            continue;
+        }
+        let sealed = get(sdk, seed, &scope, &n).await?;
+        let r = on_handle(
+            h,
+            "poolOpenRecord",
+            &json!({"recordType": KIND, "uaScope": true, "record": sealed.ok_or(SdkError::VaultFormat)?}),
+        )?;
+        let plain = r.get("plaintext").and_then(Value::as_str);
+        let plain = crate::text::unhex(plain.ok_or(SdkError::Internal)?)?;
+        out.push(serde_json::from_slice(&plain).map_err(|_| SdkError::VaultFormat)?);
+    }
+    Ok(out)
+}
+
+/// ZAP-0077's `zether_anon_custody_check` of a cosigner of `g`, on its pool handle `h` of that `msig`: the attestation `a`
+/// verifies under its member's key, names a member of the `msig` and carries the record asked (a deposit's with the payee
+/// shown), else `CustodyAttestationRefused`. A published request is held to the role-2 attestation this cosigner itself kept
+/// of the version now registered, never to one handed with it: another member is refused, and with none kept the member is
+/// shown as not verified.
+pub(crate) async fn check(
+    sdk: &Sdk,
+    seed: &str,
+    h: &ZetherPoolSpend,
+    g: &Group,
+    asked: &Asked,
+    a: &Value,
+) -> Result<ZetherAnonCustody, SdkError> {
+    use ZetherAnonCustodian::{Group as TheGroup, Member, Nobody, Payee};
+    let shown = |role, member, payee: Option<String>, spends, ragequits| ZetherAnonCustody {
+        role,
+        member,
+        payee,
+        spends,
+        // the opening and the creator memo key rest with the builder's seed alone, whoever is paid
+        recovers: Member,
+        ragequits,
+    };
+    match asked {
+        Asked::Deposit { digest, payee } => {
+            let q = json!({"deposit": {"digest": hex(digest), "payee": payee}});
+            let to = payee.as_ref().and_then(|p| p.get("recipient")?.as_str());
+            let spends = if payee.is_some() { Payee } else { Member };
+            Ok(shown(
+                1,
+                verdict(g, &q, a)?,
+                to.map(str::to_owned),
+                spends,
+                TheGroup,
+            ))
+        }
+        Asked::KemVersion { digest, .. } => {
+            let q = json!({"kemRecord": {"digest": hex(digest)}});
+            Ok(shown(2, verdict(g, &q, a)?, None, Member, Nobody))
+        }
+        Asked::Request { record, registered } => {
+            let version = record.get("kemVersion").and_then(Value::as_u64);
+            let version = version.ok_or(SdkError::Argument)?;
+            let ask = |kept: Option<&Value>| {
+                let mut r = json!({"record": record, "registered": hex(registered)});
+                if let Some(k) = kept {
+                    super::set(&mut r, "kept", k.clone())?;
+                }
+                verdict(g, &json!({"request": r}), a)
+            };
+            // without a kept one: the attestation itself, and the answer when none counts
+            let mut member = ask(None)?;
+            for k in approved(sdk, seed, h, g.msig, version).await? {
+                if let Some(m) = ask(Some(&k))? {
+                    member = Some(m);
+                }
+            }
+            Ok(shown(3, member, None, Member, Nobody))
+        }
+    }
+}
+
+/// Keeps the role-2 attestation `a` this cosigner approves for the payment KEM version `asked`, checked again first; a later
+/// one of the version stands beside it.
+pub(crate) async fn approve_version(
+    sdk: &Sdk,
+    seed: &str,
+    h: &ZetherPoolSpend,
+    g: &Group,
+    asked: &Asked,
+    a: &Value,
+) -> Result<(), SdkError> {
+    let Asked::KemVersion { version, digest } = asked else {
+        return Err(SdkError::Argument);
+    };
+    let member = check(sdk, seed, h, g, asked, a).await?.member;
+    let member = member.ok_or(SdkError::CustodyAttestationRefused)?;
+    let plain = json_bytes(a)?;
+    let r = on_handle(
+        h,
+        "poolSealRecord",
+        &json!({"recordType": KIND, "uaScope": true, "plaintext": hex(&plain)}),
+    )?;
+    let sealed = r.get("record").and_then(Value::as_str);
+    let id = scaas_ua::keccak256(format!("{}{member}", hex(digest)).as_bytes());
+    let name = Name::Record {
+        kind: KIND,
+        key: format!("{}{}", prefix(*version), hex(&id).trim_start_matches("0x")),
+    };
+    let scope = Scope::Ua { ua: g.msig };
+    put(sdk, seed, &scope, &name, sealed.ok_or(SdkError::Internal)?).await
+}
+
+#[cfg(test)]
+#[path = "pool_custody_tests.rs"]
+mod tests;
