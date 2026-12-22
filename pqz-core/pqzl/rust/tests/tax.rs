@@ -77,6 +77,19 @@ fn pay(
     balance: u64,
     rest: u64,
 ) -> (Vec<u8>, Vec<u8>) {
+    pay_fee(k, (s, f, a), t, am, FEE, balance, rest)
+}
+
+/// [`pay`] with the public fee named (< 256)
+fn pay_fee(
+    k: &Keys,
+    (s, f, a): Form,
+    t: &TaxTerms,
+    am: [u64; 3],
+    fee: u64,
+    balance: u64,
+    rest: u64,
+) -> (Vec<u8>, Vec<u8>) {
     let [kf, kn, kt, kr, ka] = &k.0;
     let sigma = enc_seed_win(&[&kf.pk], &[0], &[digits(balance)], &[1; 32]).unwrap();
     let dg = am.map(digits);
@@ -119,7 +132,7 @@ fn pay(
     } else {
         &PROOF_SYSTEM_TAX_ID
     });
-    st[256 + 31] = FEE as u8;
+    st[256 + 31] = fee as u8;
     st[448 + 31] = a as u8;
     st.extend(block(t));
     st.extend_from_slice(&kf.pk[..]);
@@ -344,6 +357,12 @@ fn tax_block_word_changed_rejected() {
         assert!(TaxTerms::read(&x[HEADER_BYTES..HEADER_BYTES + 384]).is_some());
         assert_eq!(verify(&mut ctx, &x, &pf), Ok(false), "word {i}");
     }
+    // every header word is bound, those the relation does not read among them (19: memoHash)
+    for i in 0..20 {
+        let mut x = st.clone();
+        x[32 * i + 31] ^= 1;
+        assert_eq!(verify(&mut ctx, &x, &pf), Ok(false), "header word {i}");
+    }
     // the parser: a word above its range, and a fee payee that is not the form's, refuse the prover too
     for (i, b) in [(3, 0x10u8), (5, 0x10), (8, 0x10)] {
         let mut x = st.clone();
@@ -475,6 +494,85 @@ fn tax_floor_and_cap_rows() {
             hooked(&mut ctx, 5, &st, &w),
             Ok(want.is_none()),
             "T = {tax}, no checks"
+        );
+    }
+}
+
+/// (R) in the relation is row 7's end carry: the top T1 payment with a public fee of 1 is a sum of exactly 2^64 from a balance
+/// of 0 with 0 left; every position but the last holds, the last carry is −1. The control: fee 0 from 2^64 − 1
+#[cfg(feature = "test-hooks")]
+#[test]
+fn tax_sum_of_2_64_rejected() {
+    let (k, mut ctx) = (keys(), Ctx::new());
+    let am = [16_769_767_339_735_956_014, 1_676_976_733_973_595_601, 0];
+    assert_eq!(am[0] as u128 + am[1] as u128, u64::MAX as u128);
+    let form = (false, false, false);
+    let (st, w) = pay_fee(&k, form, &terms(false), am, 0, u64::MAX, 0);
+    prove(&mut ctx, &st, &w).expect("the control, no hook");
+    assert_eq!(hooked(&mut ctx, 5, &st, &w), Ok(true), "the control");
+    let (st, w) = pay_fee(&k, form, &terms(false), am, 1, 0, 0);
+    let refused = Err(Error::Tax(TaxRefusal::AmountRange));
+    assert_eq!(prove(&mut ctx, &st, &w), refused);
+    assert_eq!(hooked(&mut ctx, 5, &st, &w), Ok(false), "the sum is 2^64");
+}
+
+/// every rule at its last unit, one term at a time: a rate of 1 ppm at N = 999,999 (every floor 0, every slack 0; a tax of 1
+/// is one above the cap), and the two hidden-fee modes of PTX-0004 at N = minAmt: a fixed floor alone, a percentage alone
+#[cfg(feature = "test-hooks")]
+#[test]
+fn tax_last_unit_of_each_term() {
+    let (k, mut ctx) = (keys(), Ctx::new());
+    let form = (false, true, false);
+    let ppm = TaxTerms {
+        tax_rate_lo: 1,
+        tax_rate_hi: 1,
+        min_amt: 0,
+        fee_rate_lo: 1,
+        fee_floor: 0,
+        ..terms(true)
+    };
+    let fixed = TaxTerms {
+        fee_rate_lo: 0,
+        fee_floor: 7,
+        ..terms(true)
+    };
+    let percent = TaxTerms {
+        fee_rate_lo: 10_000,
+        fee_floor: 0,
+        ..terms(true)
+    };
+    let f = Some(TaxRefusal::FeeBelowFloor);
+    for (what, t, am, want) in [
+        ("1 ppm of 999,999 is 0", ppm, [999_999, 0, 0], None),
+        (
+            "1 ppm of 999,999, T = 1",
+            ppm,
+            [999_999, 1, 0],
+            Some(TaxRefusal::TaxAboveCap),
+        ),
+        ("a fixed floor, F = 7", fixed, [500, 50, 7], None),
+        ("a fixed floor, F = 6", fixed, [500, 50, 6], f),
+        ("1 %, F = 5", percent, [500, 50, 5], None),
+        ("1 %, F = 4", percent, [500, 50, 4], f),
+    ] {
+        let balance = 2_000_000;
+        let (st, w) = pay(
+            &k,
+            form,
+            &t,
+            am,
+            balance,
+            balance - am.iter().sum::<u64>() - FEE,
+        );
+        assert_eq!(
+            prove(&mut ctx, &st, &w).err(),
+            want.map(Error::Tax),
+            "{what}"
+        );
+        assert_eq!(
+            hooked(&mut ctx, 5, &st, &w),
+            Ok(want.is_none()),
+            "{what}, no checks"
         );
     }
 }

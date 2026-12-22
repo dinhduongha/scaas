@@ -1525,7 +1525,8 @@ impl Ctx {
 mod tests {
     use super::*;
     use crate::arith::ntt::Q;
-    use alloc::vec;
+    use alloc::string::String;
+    use alloc::{format, vec};
 
     /// R1-C1 / R2-C2 (the R0 review fix): Power2Round of every relation's parameters near q (the n2048-kmax1024 wrap:
     /// q = 2^42 - 215) gives r1 < 2^(log2q - D) (the commitment field) and a low part tA2 = a' - r1 2^D with |tA2| <=
@@ -1589,6 +1590,22 @@ mod tests {
             st[HDR_LEGS + 31] = r.legs as u8;
         }
         st
+    }
+
+    /// the first transcript digest is SHAKE128("SCAAS-PQZ-TRANSCRIPT-V1" ‖ u8(16) ‖ be4(len) ‖ stmt)[0..32): the known answers
+    /// for an all-zero statement of the form (0, 0, 0), computed outside this crate (Python hashlib)
+    #[test]
+    fn tax_transcript_digest_pinned() {
+        let want = match crate::SET {
+            "n2048-kmax1024" => "342f36e8941a6ab007fea42f495d857ed3cd39c7a0919cf189c9d9ba016a84e3",
+            "n2304-kmax4096" => "195464aa782187511ef7410283500c11ddcec3741adb077b756b44d09cd24df3",
+            "n2560-kmax16384" => "3999e0ca6cad741b918c688d8ddeeb580156a94da2898a50f223491737908645",
+            "n2816-kmax65536" => "440d3204802b88aedfa9ebff3db4889436527db1dbb5beaf357c44df675679f2",
+            s => panic!("set {s}: add its known answer"),
+        };
+        let h = stmt_hash(16, &vec![0; tax_stmt(false, false, 0)]).unwrap();
+        let hex: String = h.iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(hex, want);
     }
 
     /// `evals`: a form's equations, the bound rows included (spec 4.4: 22 for L, U and F, 16 for M), as `build` makes them

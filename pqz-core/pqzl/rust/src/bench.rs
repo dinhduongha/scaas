@@ -143,7 +143,7 @@ impl Xs {
 
 // Fable PQL-1 (b) (early audit 2026-12-02; test hook, `Bench::over`): the exact-l2 block (the shape's `blk` index:
 // s_f, e_f, then (r_g, e1_g) per group, then e2 of the legs, of v_f and of the auditor copies) built just above its
-// l2 bound in R_TX and every R_TXM shape
+// l2 bound in R_TX, every R_TXM shape and every form of R_TX_TAX
 #[cfg(feature = "test-hooks")]
 std::thread_local! {
     static OVER: core::cell::Cell<Option<usize>> = const { core::cell::Cell::new(None) };
@@ -625,18 +625,33 @@ impl Bench {
 /// order: T's (r, e1, e2), each group's (r, e1) (payment, [fee], [sender's own]), e2 per leg, e2_f, e2 per auditor copy
 fn tax_build(xs: &mut Xs, kx: &[Key], form: usize) -> Result<(Vec<u8>, Vec<u8>), Error> {
     let (s, f, a) = (form >> 2 & 1, form >> 1 & 1, form & 1);
-    let [kf, legs @ .., ka] = kx else {
+    let [k0, legs @ .., ka] = kx else {
         return Err(Error::Internal);
     };
+    let mut kf = Key {
+        s: k0.s.clone(),
+        e: k0.e.clone(),
+        pk: k0.pk.clone(),
+    };
+    bump_key(&mut kf)?;
+    let kf = &kf;
     let (balance, fee, m) = (1_000_000u64, 7u64, 2 + f);
     let am = [1000u64, 100, 13];
     let rest = digits(balance - fee - am[..m].iter().sum::<u64>());
     let (rt, e1t, e2t) = (xs.r8(), xs.e16(), xs.e2());
     let t = encrypt(&[&kf.pk], &[digits(balance)], &rt, &e1t, &[e2t])?;
-    let g: Vec<_> = (0..1 + f + s).map(|_| (xs.r8(), xs.e16())).collect();
-    let e2l: Vec<_> = (0..m).map(|_| xs.e2()).collect();
-    let e2f = xs.e2();
-    let e2a: Vec<_> = (0..a * m).map(|_| xs.e2()).collect();
+    let mut g: Vec<_> = (0..1 + f + s).map(|_| (xs.r8(), xs.e16())).collect();
+    let mut e2l: Vec<_> = (0..m).map(|_| xs.e2()).collect();
+    let mut e2f = xs.e2();
+    let mut e2a: Vec<_> = (0..a * m).map(|_| xs.e2()).collect();
+    for (k, (r, e1)) in g.iter_mut().enumerate() {
+        bump8(2 + 2 * k, &mut r[..], crate::keys::BS);
+        bump16(3 + 2 * k, &mut e1[..], crate::keys::BE);
+    }
+    let e2s = e2l.iter_mut().chain([&mut e2f]).chain(e2a.iter_mut());
+    for (k, x) in e2s.enumerate() {
+        bump16(2 + 2 * g.len() + k, x, crate::params::set::BETA_2 as i64);
+    }
     // leg j's group and window; v_f's group the last with S = 1
     let at = |j: usize| [(0, 0), (0, 1), (1, 0)][j];
     let own = if s > 0 { f + 1 } else { 0 };
