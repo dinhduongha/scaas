@@ -1,0 +1,13 @@
+# 3 mutants at commit 545761961 (name | outcome | test)
+import-skips-check | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_viewkey -- --exact import_stale_check_refused
+dedication-one-pool-per-version-per-chain | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_viewkey -- --exact dedication_list_form
+export-skips-confirmation | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_viewkey -- --exact export_refused_unconfirmed
+export-tier-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_viewkey -- --exact no_export_above_own_tier
+import-parses-before-length | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_viewkey -- --exact import_length_before_parse
+import-skips-kem-rebuild | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_viewkey -- --exact per_version_import_off_record_refused
+dedication-count-1025 | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_viewkey -- --exact dedications_1024_accepted_1025_refused
+per-version-export-carries-root | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_viewkey -- --exact view_key_fields_by_tier
+known-versions-order-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_viewkey -- --exact known_versions_refusals
+known-versions-outside-check | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_viewkey -- --exact known_versions_rows
+kem-store-id-shared | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_viewkey -- --exact imported_kem_key_is_its_own_seeds
+11 mutants, 11 killed, 0 survived (0 killed elsewhere), 0 not loaded
