@@ -33,7 +33,12 @@ TASKS["A4"] = [
         st(_reject),
         "taxRateLo",
     ),
-    ("rate-bound-off-by-one", [(TXR, "Some(x) if x <= max", "Some(x) if x < max")], st(_reject), "tests::tax_every_rule_rejects"),
+    (
+        "rate-bound-off-by-one",
+        [(TXR, "Some(x) if x <= max", "Some(x) if x < max")],
+        st(_reject),
+        "tests::tax_every_rule_rejects",
+    ),
     (
         "S-from-a-header-word",
         [
@@ -89,5 +94,17 @@ TASKS["A4"] = [
         [(TXR, "        Some(1) => true,", "        Some(1 | 2) => true,")],
         st(_reject),
         "auditorOn 2",
+    ),
+    (
+        "ranges-before-the-length",
+        [
+            (
+                TXR,
+                "    if n != tax_len(split, fee, aud) {\n        return Err(Reject::Length);\n    }\n    let block = TaxBlock::from_words(&words)?;\n",
+                "    let block = TaxBlock::from_words(&words)?;\n    if n != tax_len(split, fee, aud) {\n        return Err(Reject::Length);\n    }\n",
+            )
+        ],
+        st("tax_order_of_the_rules"),
+        "length, block range",
     ),
 ]

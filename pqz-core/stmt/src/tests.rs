@@ -1699,3 +1699,48 @@ fn tax_every_rule_rejects() {
         }
     }
 }
+
+/// §4.3's order: a statement with two faults is refused for the one the decoder looks at first
+#[test]
+fn tax_order_of_the_rules() {
+    let t = tax_objs();
+    let ok = build_tax(&t, (true, true, true));
+    let word = |b: &[u8], i: usize, x: u128| {
+        let mut w = [0u8; 32];
+        w[16..].copy_from_slice(&x.to_be_bytes());
+        with(b, 32 * i, &w)
+    };
+    let salt = |b: &[u8]| with(b, 32 * H_SALT + 15, &[1]);
+    let cut = |b: &[u8]| b[..b.len() - 1].to_vec();
+    let rate = word(&ok, 20 + 3, 1_000_001);
+    let fee = word(&ok, H_FEE, 1 << 64);
+    let last = ok.len() - 8;
+    let rows = [
+        (
+            cut(&word(&ok, H_AUDITOR_ON, 2)),
+            Reject::AuditorOn,
+            "auditorOn, length",
+        ),
+        (cut(&rate), Reject::Length, "length, block range"),
+        (
+            word(&rate, H_FEE, 1 << 64),
+            Reject::TaxWord("taxRateLo"),
+            "block range, fee",
+        ),
+        (word(&fee, H_AMOUNT, 1 << 64), Reject::Fee, "fee, amount"),
+        (
+            salt(&word(&ok, H_AMOUNT, 1 << 64)),
+            Reject::Amount,
+            "amount, salt",
+        ),
+        (salt(&word(&ok, H_TO, 1)), Reject::Salt, "salt, zero words"),
+        (
+            with(&word(&ok, H_RECIPIENT, 1), last, &Q.to_be_bytes()),
+            Reject::MustBeZero("recipient"),
+            "zero words, coefficients",
+        ),
+    ];
+    for (b, want, what) in rows {
+        assert_eq!(tax::parse_tax(&b).err(), Some(want), "{what}");
+    }
+}
