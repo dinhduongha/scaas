@@ -476,7 +476,7 @@ These entries define themselves (`normative: decisions/<ID>.md#<ID>`): they are 
 | [CTR-GOV-0032](decisions/CTR-GOV-0032.md) | Router versions: registrar-approved catalogue rows by default; user routers only in a marked opt-in class | current | yes |
 | [CTR-GOV-0033](decisions/CTR-GOV-0033.md) | G1: one router for every registry generation; a derived signer checked on its target's env registry, its nonce keyed by that registry | current | yes |
 | [CTR-GOV-0034](decisions/CTR-GOV-0034.md) | Excluding a pool deposit: the token's direct entry `poolExclude`, relayed by a GovernanceRouter op per entry shape | current | yes |
-| [CTR-GOV-0035](decisions/CTR-GOV-0035.md) | FEE_FLOOR: bit 33, the floors of a hidden relayer fee, any holder, a raise after the notice period | current | yes |
+| [CTR-GOV-0035](decisions/CTR-GOV-0035.md) | RELAY_FEE_MIN: bit 33, the minimums of a hidden relayer fee, any holder, a raise after the notice period | current | yes |
 
 ## 17. Contracts — Meta-transactions
 

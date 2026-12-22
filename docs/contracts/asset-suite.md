@@ -642,6 +642,10 @@ open-mode relay fee stays on kinds 8–13; a frozen relayer can still collect a 
 reads the signed payee (the router). Tests: `test/as/Tax.t.sol` (`test_setTaxRate_*`, `test_setTaxRecipient_*`),
 `FeeLegs.t.sol`.
 
+**Change (owner 2026-12-22; SPECIFIED, nothing built).** "No tax classes, one rate" stays for the public tax; the
+confidential tax of a regulated confidential token holds a set of tax classes under bit 23, the class of a payment by
+the seller's signed request ([decisions](../decisions/CTR-AS-0019.md), [CTR-AS-0032](../decisions/CTR-AS-0032.md)).
+
 ## 3. Vesting and streaming
 
 <a id="vesting"></a>
