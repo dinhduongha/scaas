@@ -1014,7 +1014,7 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   the signature by SSTORE2 at ≈ 1,530 per byte and its code account's creation (controller call 79: its pointer packed,
   so no new slot; a 64 B signature ≈ + 0.1 M, an `mldsa65` one, 3,309 B, ≈ + 5.1 M), plus ≈ 0.05 M regular and the UA
   kind's signature verify; the list's slots and the payment KEM record's pointer list (`setPaymentKemKey`'s store; controller call 106, review R7-C-1) sit at a pinned layout (a `test/v2/layout/` row and `ua-rs`'s layout
-  constants when built), since the payer reads them as storage words; the entry adds
+  constants when built) (spec fix 2026-12-22; owner: no: `test/ua/UAStoreLayout.t.sol` alone pins them today, and the `namespaces.json` rows are those [ZAP-0056](2026-11-30-zether-anonymity-sdk.md#ZAP-0056)'s Change of that day names, PLANNED), since the payer reads them as storage words; the entry adds
   ≈ 1–2 KB to the registry's runtime (the SSTORE2 write is `setPaymentKemKey`'s, so keeping the signature adds
   little), held to the size gate when built (a split is the owner's). Its row is in §10.
   **The payer by UA** (ZAP-0056, PQP-0092; controller call 79, review R4-X-1): a payment by UA alone is built only from

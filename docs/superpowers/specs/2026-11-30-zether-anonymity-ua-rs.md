@@ -567,6 +567,80 @@ of a handle's sealed entries, and its length bound as an entry's length and the 
 no entry is removed, replaced or refused to make room; a line of unknown value is continued by a sealed entry that
 holds no value and is barred from proving.
 
+**Change (spec fix 2026-12-22; owner: no): how a line crosses two `poolRecover` runs.** Found by the L4 build. A
+run took one contiguous page of leaf words, started a line only from its root's inputs (a deposit record, a
+delivery record, a root entry), advanced it only where the leaf word lay in that page, and kept no entry for a line
+with no spend. So a scan from a checkpoint did not follow a note read before it, and a change in a later page than
+its note stopped at waiting. The rule, one for both pools
+([PQP-0112](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0112)'s Change of this day). SPECIFIED; the `poolRecover` built
+before this Change is corrected by the L3 fix (the L3 plan's Task 22, its addition of this day).
+(1) **What a run returns.** For every line it follows that ends live or waiting: (i) the sealed entry of the line's
+live opening, which is "the live opening of a line" of ZAP-0078's Change of 2026-12-14 (1), whether or not the line
+has a spend: a received note's reopenable entry, as `poolScan` writes it; a head at the root of an own deposit and
+of a `CREATOR` deposit the handle follows; a change's head; a head of unknown value where the handle lacks the
+value, an undetermined deposit's included. An own deposit's opening may rest sealed: the plan's earlier "never
+kept" was economy, not secrecy. The entry is sealed under a key of the handle's own `branchSeed`, which derives
+that opening, so at every tier a stolen store gives nothing without the seed and nothing its holder lacks with it;
+what grows is the count of sealed entries, one per followed line, and their public names. A root entry handed (reopenable, imported) is returned as handed and
+never replaced. Each entry is named by public fields: its line's root position (a run that started the line at
+its root; a continuation names the line as (2) says), its own position, its mark. (ii)
+The nullifier of that live note (for an undetermined deposit, the one under the handle's `nk` at the record's leaf
+index). It is of `poolScan`'s class: the one secret-derived output, kept by the caller to match the spend pages
+locally, never sent in a read (ZAP-0056). So "the nullifiers the traversal matches" above reads with it. A line the
+handle does not follow (an outgoing deposit under `LINEAGE`, an unattributed one) returns neither. A line that ends
+waiting names the position whose leaf word or delivery evidence the run lacked.
+(2) **What a continuation takes.** The entries of the lines it continues, and from one canonical final read: the
+tree's leaf count, the spend records handed, the leaf word at each handed entry's position and at each handed spend
+record's change index, **each word named by its index**, beside a contiguous page or without one, and under
+`CREATOR`, for the spend of an unpassed own note, the delivery evidence around the change as before. It takes no
+input of the line's root (no deposit record, nonce window, transfer words or delivery record of it) and none of the
+line's earlier spends: a line continues from its entry alone. **How a continued line is named** (fix of
+2026-12-22, review P2-2): by the line's label, which the entry holds inside the seal and the run that started the
+line already returned, and by the handed entry's position. A value entry holds no root position (its plaintext,
+(3), is unchanged: no byte, box label or vector moves), the continuation is handed none, and `ua-rs` returns none
+for such a line, never the entry's own position in its place: the caller's line record keeps the root position
+beside the label. A head of unknown value holds its line's root position and returns it. A run over a page still
+starts the roots that lie in that page.
+(3) **What the entry holds, and how it fails.** An entry is of one fixed length whatever the line's length, sealed
+with AES-256-GCM under the box key and associated data above, so it serves one UA, pool, handle tier and scope. Its
+plaintext is the mark, the position, and the note's value, label, `ρ`, `passed`, `k` and owner address; a head of
+unknown value holds no value: the line's root position, the leaf word read at its own position, `passed`, `k`, the
+owner, and `ρ′` under `CREATOR` only (zero under `LINEAGE`). No entry is returned in clear and nothing of one leaves
+the facade but the public outputs of the reading calls. An entry of another UA, pool, tier or scope, or changed in
+one byte, is `Aead`: the call is refused, nothing of any entry used. An entry of another length, or more entries
+than a command takes, is `Argument` before any parse. An entry whose position is at or above the leaf count, or
+whose rebuilt leaf (for a head of unknown value, its kept word) is not the word named for its position, is
+**stale**: nothing is derived from it, its position is returned as stale, and its line starts
+again at its root in a run that is handed the root's inputs. `ua-rs` deletes nothing; what the caller deletes on
+this result is [ZAP-0078](2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s rule, "not yet visible is not stale"
+(fix of 2026-12-22, re-review S2; this replaces "the caller drops it", and no behaviour, byte or vector of
+`ua-rs` moves): the caller hands no entry at or above the leaf count of its read, so for a scan stale means
+another leaf at the position. The SDK restarts no single line: a discarded checkpoint, and a head returned
+stale under a canonical one, reread from position 0, where every line starts at its root (owner 2026-12-22,
+ZAP-0078). An entry whose word the run was not given is returned
+as it was, neither advanced nor stale. A handed spend record whose change index is at or below the spent note's
+position, or at or above the leaf count, is `Argument` (two words of one read contradict), decided before any key
+is used.
+(4) **Bounds** (ZAP-0076's counts before elements; [ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)). The words
+named by index are at most one per entry handed and one per spend record handed, so their count is bounded by the
+command's own bounds, and it is checked before any word is read. A word `≥ r`, an index named twice, an index that
+the page given also covers, and an index at or above the leaf count are each `Argument`, before any key is used.
+The count limits are the plan's; a command's size stays a command's, whatever the store holds.
+(5) **One result.** `ua-rs` holds nothing between calls. A recovery made in any partition into runs, each handed
+the entries the run before returned and the spend records their nullifiers match, equals the recovery of one whole
+run over the same read, and a fresh wallet's.
+(6) **The SDK's own records** below gain two kinds, appended to the type encoding with no value changed: a line's
+public outputs and an owed step (ZAP-0078's Changes of this day).
+Tests: a received note found unspent in one run, its spend and change handed to a later run whose page holds
+neither the note's leaf nor its delivery record: followed; an own deposit the same way, the second run handed no
+deposit record, nonce or transfer; a change two pages above its note followed in one continuation, not waiting; an
+undetermined deposit settled own by a later run; each line's returned nullifier equal to the `nf` of its later
+spend record; the partition property over ZAP-0053's recovery list; each refusal and the stale case of (3) and (4)
+alone, the whole input beside it as control; a continuation handed no deposit record names its line by the label
+and returns no root position, a head of unknown value its kept one. Mutants: the recheck of a handed entry skipped;
+a continued line's root taken from the entry's own position; the page's word taken
+for an index named twice; no entry written for a line with no spend; the named words' count read after the words.
+
 **The SDK's own records** (the same class as the PQZ design's Codex re-read of 2026-12-14, A-4; controller call 296
 of the PQZ anonymity spec's §17). ZAP-0078's kept records that are no opening (a deposit's public data, the paid
 and the issued requests, the dedication entries, a pending `setPaymentRequest`, an approved role-2 attestation, a
