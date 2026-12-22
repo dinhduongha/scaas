@@ -10,7 +10,9 @@ contract-only for the mapping (R17); on an opening token `salt ‖ payNo` is sea
 it (R18, PTX-0016); a registry-key token keeps the envelope. Fourth revision after the second review (verified
 first, ARCH-POS-0037): the statement's keys are pairwise distinct on chain (`KeyReused`, PTX-0033); a `single` request
 names its buyer (PTX-0015); `taxClass` is in the blob record (PTX-0034); the seal guard covers the auditor as a party
-(PTX-0022); O5 is ruled (R19). Every relation, derivation and format here is
+(PTX-0022); O5 is ruled (R19). Fifth revision after the diff review: the main blob is the built own-debit layout
+with `ownTag` and the key-version tail last on every key class (PTX-0034, CTR-PQZ-0034); the 80 B ciphertext is named
+`sealedRef`. Every relation, derivation and format here is
 **UNAUDITED** design. Date 2026-12-22. PQZ only: the Zether counterpart is its own later spec and is never lumped with
 this one (PQZ ≠ Zether).
 
@@ -72,8 +74,9 @@ every layer the change reaches (§6).
 
 - **The pool route `R_NOTE_OUT_TAX`** (PQZH, its own pool id beside `poolPsid`). It waits for the Ligero size
   measurement of the research note's §6.7. It takes §3 unchanged: the words, their order, the rule, the configuration,
-  the envelope and the known answers ([PTX-0001](#PTX-0001)).
-- **Zether** (`Z_TX_TAX` and the Zether pool): its own spec. It takes §3 unchanged, with family `zether-pool` in
+  the envelope and the known answers ([PTX-0001](#PTX-0001)); PTX-0016 alone is a rule of this route, and a route
+  with a group seed states its own.
+- **Zether** (`Z_TX_TAX` and the Zether pool): its own spec. It takes §3 unchanged but PTX-0016 (a rule of this route), with family `zether-pool` in
   [PTX-0011](#PTX-0011).
 - **PQZH has no form of `R_TX_TAX`** (PLANNED: none). PQZH on value tokens is a backup not offered on chain, and the
   split relation is PQZL only (CTR-PQZ-0038); the taxed entry runs PQZL on every token.
@@ -487,15 +490,16 @@ with a group seed states its own).
   body; the builder's `PAY_ENVELOPE_META` otherwise).
 - **Sealing.** `ctx = chainUid ‖ token(20) ‖ payee ‖ taxAccount ‖ auditorUA` (0 when off) `‖ payId`;
   `key = HKDF-SHA256(ikm = seed_grp(1), salt = ∅, info = "SCAAS-PQZ-TAX-PAYREF-V1" ‖ ctx)`;
-  `payRef = AES-256-GCM(key, nonce = 0^96, plaintext, aad)`, `aad = ctx`;
+  `sealedRef = AES-256-GCM(key, nonce = 0^96, plaintext, aad)`, `aad = ctx`;
   80 B (64 and the tag) [derived]. No KEM is involved: the ML-KEM shared secret of an opening is used for nothing
   new and CTR-PQZ-0040 is unchanged (its `sealedSeed` bytes and the existing `opening.json` rows do not move). The
   key comes from the seed and not from an opening's `ss` because the readers are exactly the seed's holders: one
   ciphertext serves them all, and a key under one reader's `ss` would be computable by the others anyway (an
   opening's coins derive from the seed).
 - **No key and nonce pair seals two plaintexts.** The nonce is fixed, so the key must be single-use: `payId` is in its derivation, and `payId` commits to the plaintext, so another `salt ‖ payNo` is another `payId` and another key (a collision of the commitment aside); the chain, the token and the parties are in it too, so another context is another key. A repeated `seed_enc` with the same parties and the same reference
-  gives the same key and the same plaintext, so the same bytes; with another party or key it gives another
-  `seed_grp(1)`.
+  gives the same key and the same plaintext, so the same bytes; with another payee or tax account, or another key of either, it gives another
+  `seed_grp(1)`. The auditor is not in the seed's derivation: another `auditorUA` is another `ctx`, so another key;
+  another key of the same auditor gives the same key, plaintext and `aad`, so the same bytes, which is no reuse.
 - **The seed's uses stay apart.** `seed_grp(1)` is a key in three functions and in no other: `Enc`'s stream,
   `SHAKE256("SCAAS-PQZ-ENC-V1" ‖ seed ‖ be4(ctr))`, from which `r`, `e1` and each `e2` are drawn in that order
   (§4.2 of pq-zero-knowledge.md); the openings' coins, `SHAKE256("SCAAS-PQZ-OPEN-TAX-COINS-V1" ‖ seed ‖ …)`
@@ -506,15 +510,19 @@ with a group seed states its own).
   message there, not a key. So the key tells a reader nothing it does not hold, and tells nobody else anything of
   `r`, `e1`, `e2` or the coins. The seal goes through the payment guard of PTX-0022, whose fingerprint holds the same context and `keccak256(salt ‖ payNo)`, the plaintext and not the sealed bytes: a repeated seed with the same `payId` and another plaintext or context is `SeedReused`. A payer that seals a plaintext other than the committed one harms only itself: it knows
   the key, and the readers refuse the result.
-- **Bytes and word.** `envHash = keccak256(u8(1) ‖ u8(2) ‖ payRef)` (role 2 = the payment group; no KEM version),
+- **Bytes and word.** `envHash = keccak256(u8(1) ‖ u8(2) ‖ sealedRef)` (role 2 = the payment group; no KEM version),
   so the proof and the buyer's signature bind the reference and a relayer cannot strip or swap it.
-- **Token checks**, nothing cryptographic: `payRef` empty or exactly 80 B (`PayEnvelopeLength(2, length)`);
-  `payId ≠ 0` (`PayEnvelopeWithoutPayId()`). The forms are apart: `payRef` on a token without the opening, or an
+- **Token checks**, nothing cryptographic: `sealedRef` empty or exactly 80 B (`PayEnvelopeLength(2, length)`);
+  `payId ≠ 0` (`PayEnvelopeWithoutPayId()`). The forms are apart: `sealedRef` on a token without the opening, or an
   envelope on an opening token, is a field its form does not use (`BadPayload`, PTX-0031); a builder asked for an
   envelope or a second copy on an opening token refuses `PAY_ENVELOPE_OPENING_TOKEN` and offers the reference.
 - **In state:** in the main blob (§5.4).
-- **Reading.** Only after the holder check of its credit has passed and its outcome is recorded (so the seed is the
-  one the ciphertexts were made from; a skipped credit reads nothing): derive the key, open, recompute the
+- **Reading.** Each reader first has the seed by its own built path, and reads nothing without it: the payee and
+  the tax account's holder only after the holder check of their own credit has passed and its outcome is recorded
+  (so the seed is the one the ciphertexts were made from; a skipped credit reads nothing); the auditor only after
+  the check of its own opening of the payment group has passed (the seed re-encrypts to its copies, CTR-PQZ-0040;
+  an unreadable opening reads nothing); the sender from its own `seed_enc`, once the blob's `ownTag` verifies,
+  with nothing to check. Then: derive the key, open, recompute the
   commitment as PTX-0011 and accept `payNo` only when it equals the block word `payId`. Any failure (the tag, the
   commitment, a length) is "no reference", handled locally and the same whatever failed.
 - **A failure to open changes nothing about the credit or about what is sent** (ARCH-POS-0013). The credit's
@@ -531,16 +539,14 @@ with a group seed states its own).
 *Tests:* `envelope.json` section `groupRef` (seal, open, the recomputed `payId`; read by `clientkeys` and every
 `ua-*`); negatives beside the positive control, one change each: a changed `payId`, token, payee or chain fails to
 open; a plaintext committed to another `payId` is "no reference" (a mutant that skips the comparison turns it red);
-`ffi/tests/tax_groups.rs` **`fee_seed_does_not_open_payref`** (the key derived from `seed_grp(2)` fails, from
+`ffi/tests/tax_groups.rs` **`fee_seed_does_not_open_sealedref`** (the key derived from `seed_grp(2)` fails, from
 `seed_grp(1)` opens; a mutant that derives the key from `seed_enc`'s fee group turns it red),
-**`verifier_inputs_do_not_open_payref`** (from everything the verifier service receives, the statement, the proof
-and the call's public fields, no key opens it: the test derives the key from each 32-byte word of those inputs and
-each fails; the control with `seed_grp(1)` opens), `payref_key_per_payId` (two references under one seed: two
-keys), `payref_key_apart_from_seed_streams` (the key differs from the first 32 bytes of `Enc`'s stream at `ctr = 0` and from the coins of every role and leg under the same seed; the `Enc` and `opening.json` rows of that seed do not move; a mutant that takes the key from `Enc`'s stream turns it and the `groupRef` known answer red), `payref_same_seed_same_reference_same_bytes`, `payref_key_per_context` (another chain, token, payee, tax account or auditor, one each: another key); `ffi/tests/tax_guard.rs` `guard_payref_samePayId_otherPlaintext_refused` and `…_otherContext_refused` (`SeedReused`, nothing returned, beside the passing control); `PqzTax.t.sol` `test_payRef_length` (79 B and 81 B refused,
-80 B lands), `test_payRef_withoutPayId`, `test_payRef_onRegistryKeyToken_refused`,
-`test_envelope_onOpeningToken_refused`, `test_payRef_inBlob`, `test_payRef_strippedByRelayer` (`AuthRejected`);
-`ua-rs` `tax_payref_failure_keeps_holder_check` (a garbage `payRef` beside a good credit: the credit is accepted,
-no skip mark, "no reference") and `tax_payref_failure_same_rollover` (two states equal but for the reference, one
+`sealedref_key_per_payId` (two references under one seed: two
+keys), `sealedref_key_apart_from_seed_streams` (the key differs from the first 32 bytes of `Enc`'s stream at `ctr = 0` and from the coins of every role and leg under the same seed; the `Enc` and `opening.json` rows of that seed do not move; a mutant that takes the key from `Enc`'s stream turns it and the `groupRef` known answer red), `sealedref_same_seed_same_reference_same_bytes`, `sealedref_key_per_context` (another chain, token, payee, tax account or auditor, one each: another key); `ffi/tests/tax_guard.rs` `guard_sealedref_samePayId_otherPlaintext_refused` and `…_otherContext_refused` (`SeedReused`, nothing returned, beside the passing control); `PqzTax.t.sol` `test_sealedRef_length` (79 B and 81 B refused,
+80 B lands), `test_sealedRef_withoutPayId`, `test_sealedRef_onRegistryKeyToken_refused`,
+`test_envelope_onOpeningToken_refused`, `test_sealedRef_inBlob`, `test_sealedRef_strippedByRelayer` (`AuthRejected`);
+`ua-rs` `tax_sealedref_failure_keeps_holder_check` (a garbage `sealedRef` beside a good credit: the credit is accepted,
+no skip mark, "no reference") and `tax_sealedref_failure_same_rollover` (two states equal but for the reference, one
 good, one with a flipped tag, one with a plaintext committed to another `payId`: the holder-check outcomes, the
 skip list and the signed rollover bytes are equal in all three; the control with a bad opening differs: a skip
 mark; a mutant that reads the reference before the outcome is recorded and skips on failure turns it red).
@@ -558,11 +564,12 @@ that is the route's proof failure, never a named tax error, because the token ne
 | Builder | `FEE_BELOW_FLOOR` | (F) fails |
 | Builder | `AMOUNT_RANGE` | `N`, `T` or `F` `≥ 2^64`, or (R) fails: `N + T + F + fee ≥ 2^64`. Decided from the row alone |
 | Builder | `BALANCE_BELOW_TOTAL` | `N + T + F + fee` above the sender's balance. Needs the balance, so it is no row of `rule.json`; each builder tests it beside its control |
-| Builder | `EQUAL_KEYS` | two of the keys the statement names (the sender's, the payee's, the tax account's, the fee payee's, the auditor's) have equal bytes: the token refuses that statement (`KeyReused`, [PTX-0033](#PTX-0033) step 3), and `Enc` refuses equal bytes at an equal window (§4.2 of pq-zero-knowledge.md). The builder names it before proving |
+| Builder | `EQUAL_KEYS` | two of the keys the statement names (the sender's, the payee's, the tax account's, the fee payee's, the auditor's) have equal bytes: the token refuses that statement (`KeyReused`, [PTX-0033](#PTX-0033) step 3), and `Enc` refuses equal bytes at an equal window (§4.2 of pq-zero-knowledge.md). The `pqz-ffi` encryption of a taxed payment compares the five keys pairwise before any draw and returns nothing on an equal pair, in one group or two, as the built `enc_split` and `enc_multi` do; the builder names it before proving |
 | Builder | `PAY_ENVELOPE_NO_KEY` | the recipient has no payment KEM version of the family |
 | Builder | `PAY_ENVELOPE_META` | an envelope or a sealed reference asked for a `PayMeta` with `schema ≠ 0` or a body ([PTX-0011](#PTX-0011)) |
 | Builder | `PAY_ENVELOPE_OPENING_TOKEN` | an envelope or a second copy asked for on an opening token ([PTX-0016](#PTX-0016)) |
 | Builder | `TAX_REQUEST_REQUIRED` / `TAX_CLASS_NOT_REQUESTED` | the token has two or more live classes and no request was given / the class asked for is not the request's ([PTX-0015](#PTX-0015)). A builder never picks a class |
+| Builder | `TAX_REQUEST_SINGLE_UNBOUND` | asked to sign a seller's request with `single` and `buyer = 0` or `payId = 0`: every payment under it would meet `TaxRequestMismatch` ([PTX-0015](#PTX-0015)). Nothing is signed |
 | Token | `ConfTaxNotConfigured()` | no live class |
 | Token | `ConfTaxClassUnknown`, `ConfTaxClassRetired`, `TaxAccountMismatch`, `TaxTermsMismatch`, `FeeFloorMismatch` | [PTX-0009](#PTX-0009) |
 | Token | `TaxRequestRequired`, `TaxClassMismatch`, `TaxRequestMismatch`, `TaxRequestExpired`, `TaxRequestUsed` | [PTX-0015](#PTX-0015) |
@@ -572,7 +579,7 @@ that is the route's proof failure, never a named tax error, because the token ne
 | Token, setters | `ConfTaxTermsInvalid`, `TaxAccountInvalid`, `FeeFloorInvalid`, `FeatureNotSet(21 / 23 / 33)` | PTX-0006 to PTX-0008, PTX-0014 |
 
 *Tests:* each builder name has a row of `rule.json` or, for `BALANCE_BELOW_TOTAL` and `EQUAL_KEYS`, a builder test
-beside its control (`ua-rs` `tax_balance_below_total`; `tax_equal_keys`: one case per pair of the five keys, one changed input each); each token name has
+beside its control (`ua-rs` `tax_request_single_unbound_refused`: no buyer, and no `payId`, one case each, no signature returned; the control with both signs; `tax_balance_below_total`; `tax_equal_keys`: one case per pair of the five keys, one changed input each); each token name has
 its negative in `PqzTax.t.sol` or `PqzTaxConfig.t.sol`.
 
 ### 3.6 Known answers
@@ -707,12 +714,11 @@ run with the payment group's seed fails, and the reverse, each beside its passin
 `payment_seed_does_not_open_fee`, `fee_seed_does_not_open_payment`); a mutant that derives the fee group from
 `seed_grp(1)` must turn the first red; a salt reused with another payee gives another `seed_grp(1)`. **The guard**
 (`ffi/tests/tax_guard.rs`): `guard_seals_whole_payment` (the positive control: all five openings and the reference of
-form `(1,1,1)`, and both envelopes of form `(0,1,1)`, seal, twice); `guard_refuses_reused_seed`, one case per changed input beside that control (another
-payee, tax account, fee payee, key, `v_T`, `payId`, reference or envelope; and with every key equal, another key version of the payee, of the tax account and of the auditor, and another opening KEM key of the auditor): `SeedReused`, nothing returned;
+form `(1,1,1)`, and both envelopes of form `(0,1,1)`, seal, twice); `guard_refuses_reused_seed`, table-driven, one case per field of the fingerprint beside that control, every other field equal: the chain, the token, the form, each `P(u)` and `P(v)`, and per party (the payee, the tax account, the fee payee, the auditor) its UA, its key, its key version and its opening KEM key, `payId`, the reference's plaintext, and per envelope its role, recipient, `kemVersion`, `kemPk` and plaintext: `SeedReused`, nothing returned;
 `guard_fingerprint_is_the_sealers` (a payment whose `u_pay` is not the one its seed gives: `Refused`, nothing sealed, the seed not recorded); `guard_full_refuses` (the 4,097th seed: `Full`; the 4,096 recorded payments still re-seal);
 `guard_shared_with_single_transfer` (a seed that sealed an op 1 credit is refused, and the reverse); a mutant that
 keys the guard per credit must turn the control red, and one that drops the fingerprint comparison must turn the
-refusals red; one that leaves the auditor's key version out of the fingerprint must turn that case red. **The leg index:** `opening.json` rows where the payee and the tax account hold equal opening KEM key
+refusals red; and one mutant per field, each leaving that one field out of the fingerprint, must turn that field's case red (the runner fails on a field without its case). **The leg index:** `opening.json` rows where the payee and the tax account hold equal opening KEM key
 bytes: the two `kek` differ; a mutant without the index makes them equal.
 
 ### 4.3 Statement
@@ -821,12 +827,12 @@ them. The struct's fields, each a named typed member (a crypto object stays `byt
 | Parties | `payee`, `taxAccount`, `feePayee` |
 | Class | `taxClass`; the seller's request as the struct `PqzTaxRequest` of PTX-0015 with its `UASig` (both empty when the token has one live class and no request is given) |
 | Terms the buyer signed against | `taxRateLo`, `taxFloor`, `taxRateHi`, `taxCap`, `minAmt`, `feeRateLo`, `feeFloor` |
-| Reference | `payId`; on a token without the opening the payee's envelope with its `kemVersion` and the tax account's envelope with its `kemVersion` (each empty or complete); on an opening token `payRef` (empty or 80 B, PTX-0016) |
+| Reference | `payId`; on a token without the opening the payee's envelope with its `kemVersion` and the tax account's envelope with its `kemVersion` (each empty or complete); on an opening token `sealedRef` (empty or 80 B, PTX-0016) |
 | Payment group | `uPay`, `vNet`, `vTax`, and with the auditor `vNetAuditor`, `vTaxAuditor` |
 | Fee group (`feePayee ≠ 0`) | `uFee`, `vFee`, and with the auditor `vFeeAuditor` |
 | Openings (opening token only) | one `PqzOpening` each: to the payee, the tax account, the auditor of the payment group, the fee payee, the auditor of the fee group |
 
-A field its form does not use is empty or 0, else `BadPayload`. Node JSON carries the same names in snake case.
+A field its form does not use is empty or 0, else `BadPayload`. Node JSON carries the same names in snake case; the sealed reference is `sealedRef` / `sealed_ref`, never `pay_ref`, which is the 32-byte payment reference of `ua_pay` and `mtx_mandate_pay` (job-api.md) and stays theirs.
 *Tests:* `PqzTax.t.sol` `test_unusedField_refused` (one case per optional field); the node's `guard.rs` rule refuses a
 hex or packed form (`HEX_ARGS_REFUSED`).
 
@@ -902,8 +908,10 @@ distinct keys, which lands; both forms `S = 0` and `S = 1`. Mutant: `_distinct` 
 every case red (the call then reaches the verdict). `PqzTaxKeys.t.sol` `test_keyReused_precompileToken` (a registry
 mocked without `keyOwner`, as `PqzKeyVersionsToken.t.sol` `test_keyReused_legs`: the payee's and the tax account's
 key equal on a `PRECOMPILE` token is `KeyReused`), beside the registry's own `UAKeyInUse` test for a second proven
-copy. `pqz-ffi` `tax_enc_equal_keys_refused` (the encryption of each form with two equal keys returns nothing; the
-control with distinct keys encrypts) and `tax_auditor_windows` (with the auditor on, `v_aN − v_aT` is not
+copy. `pqz-ffi` `tax_enc_equal_keys_refused` (the encryption of each form with two equal keys returns nothing, for each
+of the ten pairs, by the ffi's own pairwise comparison of PTX-0012 and not by `Enc`'s window rule alone: the pairs in
+two groups too; the control with distinct keys encrypts; a mutant that leaves the comparison to `Enc` turns the
+cross-group pairs red) and `tax_auditor_windows` (with the auditor on, `v_aN − v_aT` is not
 `Δ·(d_N − d_T)` plus small noise: the two copies sit at windows 0 and 1; a mutant that puts both at window 0
 turns it red).
 
@@ -924,17 +932,26 @@ turns it red).
 - **The main blob** (one SSTORE2; `[x]` only in the form named):
 
   ```text
-  salt(16) ‖ P(u_pay) ‖ P(v_N) ‖ [P(v_aN)]_A ‖ payee(32) ‖ P(v_T) ‖ [P(v_aT)]_A ‖ taxAccount(32) ‖ P(v_f) ‖ payId(32)
-    ‖ [P(u_f) ‖ O_payee ‖ O_tax ‖ [O_aud]_A ‖ ownTag(32) ‖ kv(8·n) ‖ u8(n), n = 2 + A]_S
-    ‖ [env_0 ‖ be8(kemVersion_0)] ‖ [env_1 ‖ be8(kemVersion_1)]      (S = 0 only)
-    ‖ [payRef(80)]                                                (S = 1 only)
+  R    = salt(16) ‖ P(u_pay) ‖ P(v_N) ‖ [P(v_aN)]_A ‖ payee(32) ‖ P(v_T) ‖ [P(v_aT)]_A ‖ taxAccount(32) ‖ payId(32)
+           ‖ [env_0 ‖ be8(kemVersion_0)] ‖ [env_1 ‖ be8(kemVersion_1)]      (S = 0 only)
+           ‖ [sealedRef(80)]                                                (S = 1 only)
+  main = R ‖ [P(u_f)]_S ‖ P(v_f) ‖ [O_payee ‖ O_tax ‖ [O_aud]_A]_S ‖ ownTag(32) ‖ kv(8·n) ‖ u8(n),   n = 2 + A
   ```
 
-  The prefix to `P(v_f)` is an op 7 blob at `M = 2`, `G = 1`; the envelopes or the sealed reference, the only optional parts beside those of `S` and `A`, are last,
-  so every other offset depends on `S` and `A` alone. `entryPtr[entryRef]` names the main blob; `entryRef` is CTR-PQZ's
+  **It is the built layout of an own debit** (CTR-PQZ-0034, CTR-PQZ-0040): `R`, then on an opening token the
+  sender's `P(u_f)`, then `P(v_f)`, then on an opening token one opening per reader, then the tail, on every key
+  class and with `u8(n)` the blob's last byte. `kv` holds the key versions of the payee, the tax account and, when
+  on, the auditor, in that order; `n` equals the number of openings. `ownTag` is CTR-PQZ-0034's, over `P(u) ‖
+  P(v_f)` with `u = u_pay` (`S = 0`) or `u_f` (`S = 1`). So the sender finds and opens its new balance as after
+  any debit, also after it rotated its key: last debit record → blob → the tail from the last byte → `ownTag`
+  under the seed of the debit's key version → `(u, v_f)`. `R` to `taxAccount` is an op 7 `R` at `M = 2`, `G = 1`;
+  `payId` and the envelopes or the sealed reference end `R`, so the objects after `R` sit at offsets that depend on
+  the record's flags (below). `entryPtr[entryRef]` names the main blob; `entryRef` is CTR-PQZ's
   (`fromUA`, `sendCounter`), and `payId` is a separate word.
 - **The fee blob** (a second SSTORE2, only with a fee leg, at every set):
-  `P(u_fee) ‖ P(v_F) ‖ [P(v_aF)]_A ‖ feePayee(32) ‖ [O_fee ‖ [O_audF]_A ‖ kv(8·n) ‖ u8(n), n = 1 + A]_S`. The fee
+  `P(u_fee) ‖ P(v_F) ‖ [P(v_aF)]_A ‖ feePayee(32) ‖ [O_fee ‖ [O_audF]_A]_S ‖ kv(8·n) ‖ u8(n), n = 1 + A`, the key
+  versions of the fee payee and the auditor on every key class. It is no own debit: it holds no `v_f` and no
+  `ownTag` (the payment's is in the main blob). The fee
   payee's pending slot points into it. One rule at every set: in one blob the largest form passes 64 KiB at
   `n2816-kmax65536` (43,669 + 22,569 = 66,238 B before any envelope) [derived from the layout].
 - **Offsets** [derived; `U = n·PACK_BITS/8` the packed `u` (10,752 / 13,248 / 16,000 / 19,008 B per set), `V =
@@ -948,25 +965,39 @@ turns it red).
   | `payee` | `16 + U + (1 + a)·V` | | `feePayee` | `U + (1 + a)·V` |
   | `P(v_T)`, `P(v_aT)` | `48 + U + (1 + a)·V`, `48 + U + (2 + a)·V` | | `O_fee` (`S = 1`) | `32 + U + (1 + a)·V` |
   | `taxAccount` | `48 + U + (2 + 2a)·V` | | `O_audF` (`S = 1`, `A = 1`) | `1,680 + U + (1 + a)·V` |
-  | `P(v_f)` | `80 + U + (2 + 2a)·V` | | `kv`, `u8(n)` (`S = 1`) | after the last opening; `u8(n)` the last byte |
-  | `payId` | `80 + U + (3 + 2a)·V` | | | |
-  | `X` = end of the fixed part | `112 + U + (3 + 2a)·V` | | | |
-  | `P(u_f)`, `O_payee`, `O_tax`, `O_aud` (`S = 1`) | `X`, `X + U`, `X + U + 1,648`, `X + U + 3,296` | | | |
-  | `ownTag`, `kv`, `u8(n)` (`S = 1`) | `X + U + 1,648·(2 + a)`, then 32 further, then `8·(2 + a)` further | | | |
-  | `env_0` (1,680 B, then `be8(kemVersion_0)`) | `Y = X + S·(U + 1,648·(2 + a) + 32 + 8·(2 + a) + 1)` | | | |
+  | `payId` | `80 + U + (2 + 2a)·V` | | `kv` (`8·(1 + a)` B), `u8(n)` | `32 + U + (1 + a)·V + S·1,648·(1 + a)`; `u8(n)` the last byte |
+  | `Y` = end of the fixed part of `R` | `112 + U + (2 + 2a)·V` | | | |
+  | `env_0` (1,680 B, then `be8(kemVersion_0)`) | `Y` | | | |
   | `env_1` (1,680 B, then `be8(kemVersion_1)`) | `Y`, or `Y + 1,688` when `envelope0` is set | | | |
-  | `payRef` (80 B, `S = 1`) | `Y` | | | |
+  | `sealedRef` (80 B, `S = 1`) | `Y` | | | |
+  | `Z` = the length of `R` | `Y + E`, `E` the bytes of the envelopes or the reference present: 0, 1,688, 3,376 or 80, from the record's flags | | | |
+  | `P(u_f)` (`S = 1`) | `Z` | | | |
+  | `P(v_f)` | `Z + S·U` | | | |
+  | `O_payee`, `O_tax`, `O_aud` (`S = 1`) | `Z + U + V`, then 1,648 and 3,296 further | | | |
+  | `ownTag` | `Z + V + S·(U + 1,648·(2 + a))` | | | |
+  | `kv` (`8·(2 + a)` B), `u8(n)` | 32 after `ownTag`; `u8(n)` the last byte | | | |
+  | length | `145 + U + (3 + 2a)·V + 8·(2 + a) + E + S·(U + 1,648·(2 + a))` | | length | `33 + U + (1 + a)·V + 8·(1 + a) + S·1,648·(1 + a)` |
 
 - **Length does not identify the form** [computed for the four sets]: on a token without the opening the 8 forms
   `(A`, an envelope to role 0, to role 1`)` have 6 distinct main-blob lengths, because one envelope to role 0 and
   one to role 1 are equal in length (1,688 B with the version); a reader that guessed would hand the tax account's
-  envelope to the payee's parser. On an opening token the 4 forms `(A`, a reference`)` differ in length, and no
-  taxed blob length equals the length of an op 1 or op 7 blob at any set, but that is a coincidence of sizes and
-  is not relied on either.
+  envelope to the payee's parser. On an opening token the 4 forms `(A`, a reference`)` differ in length; that is a coincidence of sizes and no
+  reader relies on it, nor on a taxed blob's length differing from an op 1 or op 7 blob's.
+- **The built readers of an op blob, on a taxed entry.** Three built paths take `entryPtr[entryRef]` and read the
+  blob from its end (`rOf`, which takes `n` from the last byte): `transferCiphertextHash`, `transferEntry` and
+  disclosure. (1) `rOf` is **correct unchanged** on a taxed main blob, because the layout is the built one and `n`
+  equals the number of openings: it returns `R`, so `transferCiphertextHash = keccak256(R)` and `transferEntry`
+  is `R` (BUNDLE) or `keccak256(R) ‖ memo`, with `payId` and the envelopes or the reference inside `R`.
+  (2) **Disclosure branches on `taxedBlob.part` before it reads a leg**: the built leg finder takes an op 7 shape
+  from `R`'s length, which a taxed `R` does not have; for `part = 1` the legs come from the record and the offset
+  table (leg 0 and 1 in the main blob, leg 2 in `other`), and the auditor copy's window is the leg's index in its
+  group (0, 1, 0), not `j mod S_AUD`. (3) **The fee blob is never given to `rOf`**: no `entryPtr` names it, and it
+  is read only through `other` and the fee payee's pending slot, by the offsets above. `pqzEntryBlob` returns the
+  stored bytes and parses nothing.
 - **The blob record** (state, one word per blob of a taxed payment, written by the token; `PqzStorage`, a mapping
   appended after its last slot): `taxedBlob(address blob)` returns the named fields `part` (0 = not a blob of a taxed
   payment, 1 the main blob, 2 the fee blob), `opening` (`S`), `auditorOn` (`A`), `feeLeg` (`F`), `envelope0` and
-  `envelope1` (whether the envelope of that role is present), `payRef` (whether the sealed reference is present), `taxClass` (the class the payment landed in, 1 to 16, on both blobs) and `other` (for a main blob its fee blob, 0 without a fee leg; for
+  `envelope1` (whether the envelope of that role is present), `sealedRef` (whether the sealed reference is present), `taxClass` (the class the payment landed in, 1 to 16, on both blobs) and `other` (for a main blob its fee blob, 0 without a fee leg; for
   a fee blob its main blob); all of it is one word (an address, a `uint8`, a two-bit part and six flags). `requestHash` is not stored: no reader needs it. The token lands a payment in a class only after it checked the seller's signature on that class, or with one live class; the seller matches its order by `payId`, and a `single` request's use is read by its digest (PTX-0035). The record, with the offsets above, places every object; `part = 0` tells a reader that
   the blob belongs to another op and is parsed by that op's rule. Every reader starts from state it already has:
 
@@ -979,21 +1010,21 @@ turns it red).
 
 - **Ceiling.** A build assert holds each blob, with both envelopes or the reference, under the two limits that bound
   it at every set: the 64 KiB line of a stored blob (65,536 B with SSTORE2's one-byte prefix) and the pending slot's
-  16-bit offsets (65,535). The largest main blob is 43,669 + 80 = 43,749 B at `n2816-kmax65536` (an opening token with the reference; without the opening 19,660 + 2 × 1,688 = 23,036 B) [derived].
-- **Sizes** [derived from the layout with `PACK_BITS`-packed objects, a 1,648 B opening, a key-version tail of
-  `8·n + 1` B per blob on an opening token, no envelope and no reference; not measured], main + fee:
+  16-bit offsets (65,535). The largest main blob is 43,669 + 80 = 43,749 B at `n2816-kmax65536` (an opening token with the reference; without the opening 19,717 + 2 × 1,688 = 23,093 B); at `n2304-kmax4096` 32,149 B and 17,253 B [derived].
+- **Sizes** [derived from the layout with `PACK_BITS`-packed objects, a 1,648 B opening, the main blob's tail of `33 + 8·n` B and the fee blob's of
+  `8·n + 1` B on every key class, no envelope and no reference; not measured], main + fee:
 
   | Set | `S=0, A=1`, no fee | with fee | `S=1, A=1`, no fee | with fee |
   |---|---|---|---|---|
-  | `n2048-kmax1024` | 11,284 | + 10,952 | 27,037 | + 14,265 |
-  | `n2304-kmax4096` | 13,820 | + 13,464 | 32,069 | + 16,777 |
-  | `n2560-kmax16384` | 16,612 | + 16,232 | 37,613 | + 19,545 |
-  | `n2816-kmax65536` | 19,660 | + 19,256 | 43,669 | + 22,569 |
+  | `n2048-kmax1024` | 11,341 | + 10,969 | 27,037 | + 14,265 |
+  | `n2304-kmax4096` | 13,877 | + 13,481 | 32,069 | + 16,777 |
+  | `n2560-kmax16384` | 16,669 | + 16,249 | 37,613 | + 19,545 |
+  | `n2816-kmax65536` | 19,717 | + 19,273 | 43,669 | + 22,569 |
 
 - **Memo:** CTR-PQZ-0023's encoding with `M = 2` or `3` legs (`18 + 40·M`: 98 B or 138 B), so the sender recovers
   `N`, `T`, `F` and the parties from state and its seed.
-- **Disclosure:** CTR-PQZ-0014 unchanged; a leg of a taxed entry is addressed by its leg index, under the token's own
-  `proofSystemId`.
+- **Disclosure:** CTR-PQZ-0014's relations, kinds and refusals unchanged; a leg of a taxed entry is addressed by its leg index, under the token's own
+  `proofSystemId`, and found by the record, not by `R`'s length (above).
 
 *Tests:* `PqzTax.t.sol` `test_blob_layout` (for each form `(S, F, A)` and each combination of envelopes: every object read back at
 the offset the table gives from the record's fields, never from the length; with no, one and two envelopes, and with and without the reference), `test_taxedBlob_record` (the fields of
@@ -1002,7 +1033,23 @@ every form; `taxClass` of two payments in two classes, on both blobs; `other` in
 and one to role 1: each reader finds its own envelope; a mutant that swaps the two record fields turns it red),
 `test_blob_feeGroupSeparate`, `test_blobSize_underCeiling` at four sets with both envelopes and with the reference (run also at a ceiling
 lowered to one byte under the largest blob, where the assert must fail),
-`test_credits_oneSlotPerLeg`, `test_supply_unchanged`, `test_senderRecoversFromState`; `PqzTaxInvariants.t.sol`: `balanceOf(SHIELD_POOL) == totalShielded·shieldScale`, no
+`test_credits_oneSlotPerLeg`, `test_supply_unchanged`, `test_senderRecoversFromState`;
+**`test_tail_onEveryForm`** (for each form `(S, F, A)`, with and without envelopes or the reference: the main blob's
+last byte is `2 + A`, the `8·n` bytes before it are the key versions of the payee, the tax account and the auditor
+read from the registry at landing, the 32 before them the call's `ownTag`; the fee blob's last byte is `1 + A`; a
+mutant that writes the envelopes after the tail, and one that leaves the tail off with `S = 0`, turn it red);
+**`test_builtReaders_onTaxedEntry`** (for the same forms: `transferCiphertextHash(entryRef)` equals `keccak256` of
+an `R` the test builds from the objects it sent, and `transferEntry(entryRef)` equals that `R` or
+`keccak256(R) ‖ memo`; the control is the same two views on an op 1 entry of the same token; a mutant that writes
+`n = 2 + F + A` turns both red); `test_entryPtr_isMainBlob` (`taxedBlob(entryPtr[entryRef]).part == 1` for every
+taxed entry; a mutant that stores the fee blob's address there turns it and the two views red);
+`test_disclosure_taxedEntry_byRecord` (a disclosure of each leg, the auditor's copies at windows 0, 1, 0, verifies
+on a payment with one envelope and on one with none, whose `R` differ in length; a mutant that sends a taxed
+entry through the op 7 shape finder is `BadPayload` and turns it red); `ua-rs` **`tax_restore_after_key_rotation`**
+(a taxed debit with `S = 0` and one with `S = 1`, then the sender's key version + 1: a wallet restored from the
+mnemonic and state alone finds each debit's blob, verifies `ownTag` under the old version's seed and opens `v_f`
+to the balance the debit left; the control is the same restore after an op 1 debit; a reader that takes the tail
+from a fixed offset instead of the last byte fails on the payment with an envelope); `PqzTaxInvariants.t.sol`: `balanceOf(SHIELD_POOL) == totalShielded·shieldScale`, no
 slot deleted, `unitsOf ≤ K_MAX` for every party after any sequence; `test_disclosure_eachLeg`.
 
 ### 5.5 Events and reads
@@ -1079,7 +1126,7 @@ standing rulings is the owner's.
   proof through `pqz-ffi`, the openings, the envelope and the group's sealed reference (seal and open), the memo and the `PqzTaxAuth` digest; reads the
   terms through a list of nodes (ARCH-POS-0015). The holder check for a taxed credit: unseal, re-encrypt its own leg,
   compare; outcomes as CLI-SGN-0051. It offers no decrypt of an envelope or credit that returns anything to the
-  source it came from. It signs a seller's `PqzTaxRequest` (the only signer, an `msig` seller's members each) and,
+  source it came from. It signs a seller's `PqzTaxRequest` (the only signer, an `msig` seller's members each; never a `single` one without a buyer and a `payId`, `TAX_REQUEST_SINGLE_UNBOUND`) and,
   for a buyer, checks a request against the token's classes before it builds; it never picks a class
   (`TAX_REQUEST_REQUIRED`, `TAX_CLASS_NOT_REQUESTED`). Its `ConfidentialConfig` encoder and its state readers take `minAmt` (PTX-0005); it seals
   through the payment guard of PTX-0022.
@@ -1242,7 +1289,7 @@ buyer, who is public on this route. A token that names the state as auditor give
 | The same on an opening token | its credit and opening | admitted by a verdict, not a proof, so the holder never applies its PQZ secret: it decapsulates (IND-CCA, outside the rule by its Change), re-encrypts and compares bytes. A bad opening is a skip mark, a reaction to what the sender already knows |
 | The same on an `offchain-token` token without the opening (`S = 0`) | its credit | admitted by a verdict, and the holder applies its PQZ secret: the exposure CTR-PQZ-0037 accepts for that class (a key of that token only, toward that token's verifier). For a tax account it is one key under every seller's payments of the token; an issuer that does not accept that takes the opening |
 | Payee (and tax account) | the envelope | not proven, therefore never under a PQZ key: an IND-CCA KEM and an AEAD. Every failure is "no envelope" with one local handling. Delivering or not after reading `payNo` depends on a plaintext the buyer chose, not on a secret |
-| Payee, tax account's holder, auditor on an opening token | the sealed reference | an AEAD under a key the sender made, opened only after the holder check passed; no secret of the reader enters, and a failure is "no reference" with one local handling that changes neither the holder check nor a skip mark (PTX-0016) |
+| Payee, tax account's holder, auditor on an opening token | the sealed reference | an AEAD under a key the sender made, opened only after the reader's own check of its seed passed (PTX-0016: the holder check, the auditor's check of its opening); no secret of the reader enters, and a failure is "no reference" with one local handling that changes neither the holder check nor a skip mark (PTX-0016) |
 | Relayer | the fee leg and its opening before inclusion | decides on public words and the proof's validity only (PTX-0040); it holds no secret that could open either, and may not unseal first (Q24). It carries the risk of a credit with a bad opening |
 | Auditor | its copies | as the recipient's row of its token class |
 | Verifier service, node, SDK | any | decrypt nothing; return nothing about a decryption to a source |
@@ -1336,8 +1383,8 @@ group is 75 polynomials of the commitment (`txs − tx` = 15,266 B), a leg `tx �
 polynomials of 64 bits without a fee leg and 28 with one (1,179 and 1,729 bits), priced at the group's cost per
 polynomial. Codegen figures run about 4 % above measured proofs (`R_TX`: 48,724 against 46,670 measured).
 
-**Stored bytes** [derived]: the main blob 13,820 B (`S = 0`) or 32,069 B (`S = 1`); the fee blob 13,464 B or
-16,777 B; an envelope 1,688 B with its version, so 15,508 / 17,196 B with one / two on a registry-key token; the sealed reference 80 B, so 32,149 B on an opening token.
+**Stored bytes** [derived]: the main blob 13,877 B (`S = 0`) or 32,069 B (`S = 1`); the fee blob 13,481 B or
+16,777 B; an envelope 1,688 B with its version, so 15,565 / 17,253 B with one / two on a registry-key token; the sealed reference 80 B, so 32,149 B on an opening token.
 
 **The two limits of a transaction**, M gas. A transaction is included only if **both** hold: regular gas at most
 the per-transaction cap, `2^24` = 16.78 M on our chains (EIP-7825), and regular plus state gas at most the block gas
@@ -1346,8 +1393,8 @@ limits, information only: the decision is PTX-0041's, from the chain's own limit
 
 | Form `(S, F)` | Envelopes | Regular (cap 16.78) | State | Regular + state | 60 M block | 100 M block |
 |---|---|---|---|---|---|---|
-| `(0,0)` registry-key, no hidden fee | 0 / 1 / 2 | 8.5 / 8.6 / 8.7 | 22.1 / 24.7 / 27.3 | 30.5 / 33.2 / 35.9 | fits | fits |
-| `(0,1)` registry-key, hidden fee | 0 / 1 / 2 | 11.6 / 11.7 / 11.8 | 42.9 / 45.5 / 48.1 | 54.5 / 57.2 / 59.9 | fits; with two envelopes at the limit | fits |
+| `(0,0)` registry-key, no hidden fee | 0 / 1 / 2 | 8.5 / 8.6 / 8.7 | 22.1 / 24.7 / 27.3 | 30.6 / 33.3 / 35.9 | fits | fits |
+| `(0,1)` registry-key, hidden fee | 0 / 1 / 2 | 11.6 / 11.7 / 11.8 | 42.9 / 45.5 / 48.1 | 54.6 / 57.3 / 59.9 | fits; with two envelopes at the limit | fits |
 | `(1,0)` opening token, no hidden fee | no `payNo` / the sealed reference | 7.6 / 7.6 | 50.2 / 50.3 | 57.8 / 57.9 | fits, with about 2 M to spare | fits |
 | `(1,1)` opening token, hidden fee | no `payNo` / the sealed reference | 9.8 / 9.8 | 76.1 / 76.2 | 85.9 / 86.0 | **does not fit** | fits |
 
@@ -1365,7 +1412,8 @@ Basis, each from a measured transaction of the built code plus the layout's adde
   burn (7,468,098, proof 45,857 B) and op 7 `M = 8` with the auditor (13,827,060, proof 80,289 B). The op 16
   precompile row is not calibrated, so this is the weakest figure of the table.
 - **State:** the measured state gas of the built op 1 (21,612,780 on a registry-key token, 47,218,860 on an opening
-  token) plus 1,530 per added stored byte and 97,920 per added slot. The blob records add about 0.1 M per blob and
+  token) plus 1,530 per added stored byte and 97,920 per added slot. The measured op 1 already pays its own tail
+  (49 B with the auditor), so the taxed main blob's tail adds 8 B to it and the fee blob's 17 B. The blob records add about 0.1 M per blob and
   are inside the rounding.
 - **An envelope** adds about 2.7 M: 1,688 stored bytes (2.58 M state) and its calldata at the floor (0.11 M).
 - **The sealed reference** adds about 0.13 M: 80 stored bytes (0.12 M state) and 0.005 M of calldata.
