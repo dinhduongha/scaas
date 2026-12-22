@@ -373,8 +373,8 @@ key's stored `R_REG` proof does not verify for either related key's bytes).
     statement mismatch, which is how a
     key the auditor rotated inside its epoch shows, since the struct names no auditor version); the person
     changes an input the record does not hold (an envelope added); or the record
-    is lost (a restore from the mnemonic). It is PTX-0043's read again, in full and at one block, a **direct
-    read**; only another relayer's fee payee is read alone, its keys, and confirmed (PTX-0043), never an account
+    is lost (a restore from the mnemonic). It is PTX-0043's read again, in full and at one block, no older than the scan that ended the
+    record (else `TAX_READ_UNVERIFIED`), a **direct read**; only another relayer's fee payee is read alone, its keys, and confirmed (PTX-0043), never an account
     a token assignment selects (the tax account, the auditor): no schedule hides it, and the node that serves it sees that this client asks about that seller
     while a record to it is pending. The wallet may ask about several accounts in one batch, so that the read
     does not name the one being paid (PTX-0043's option, no rule on how many or which; no guarantee: the
@@ -382,7 +382,7 @@ key's stored `R_REG` proof does not verify for either related key's bytes).
     nodes as PTX-0043 allows: its own, one it trusts, or discovered ones under the agreement. The person is
     shown what changed and confirms before anything is encrypted from the new read ([PPX-0030](#PPX-0030)).
   - **What a reused record cannot notice until the contract refuses.** Between the read and step B's landing
-    the wallet sees no change of a mapping, a term, a key version or a seat. Each of those is a named refusal
+    the wallet sees no change of a mapping, a term or a seat, and of a key version only what the scan shows. Each of those is a named refusal
     with nothing consumed, but the refused payment's ciphertexts were handed to a relayer, and on an `OFFCHAIN`
     token to the verifier, under the record's keys: after a remap the account that was the tax account at the
     read can be handed `T`, on an opening token `N` and a `payNo`; after a rotation the same party's earlier
@@ -893,12 +893,12 @@ authorization, and `ctx` carries what the payer would have signed.** A pool spen
   encrypted, proven or released: a page's word against the record, with no read about any party. **The link
   goes with step A**, built after the confirmation to the kept read's auditor: the node takes a step A of a
   link token only with its link and checks that link's proof first ([NODE-JOB-0032](../../node/job-api.md#NODE-JOB-0032)). Equal: it
-  goes on from the record with no second question. Different: the record cannot serve, the read is taken
+  goes on from the record, while it can serve, with no second question. Different: the record cannot serve, the read is taken
   again, the new auditor is shown and it waits, as for any changed build; nothing is encrypted to the new
   auditor before the answer. **What is disclosed by then is step A**, its public words ([§8.1](#81-who-learns-what): the seller, `cw`, the fees, the change leaf and
   its index), with `w` committed to the seller for good, **and that link**: handed to the relayer under the
   confirmed auditor's key, it lands only if the record's auditor resolves to that same key (PQP-0029's
-  statement) and, still pending, is built again after the answer. The new auditor has read nothing of this payment. The
+  statement) and, still pending, is built again after the answer. A new auditor without that key has read nothing of this payment. The
   payer then finishes under the new auditor, which reads `N`, `T`, `F` and with the link the deposit, or leaves
   the record unfinished: no entry returns `w` ([PPX-0021](#PPX-0021)). A key the same auditor rotated inside the
   epoch is the lesser case: the same reader, a new version. The scan's read of the pending record shows it,
@@ -940,13 +940,15 @@ before step A lands, so the record holds B's epoch: step B is not built, the enc
 prover called 0 times after step A's group by counters, B is shown and the flow waits; on a link token the
 link sent with step A to A's key does not land; after the answer the link and step B are built to B's key
 and land; the control with no replacement goes on with no second question and with no read that names a
-party. Apart from it, A rotates its key inside the epoch after step A landed: the step B built from the
+party. Apart from it, A rotates its key inside the epoch after step A landed and after the continuation's last scan: the step B built from the
 record is `ProofRejected` on a `PRECOMPILE` token and `422 POOL_NOT_ADMITTED: proof` at the node on an
 `OFFCHAIN` one, and with the rotation before the link landed it is the link that is refused; in each the
 read is taken once, the rotated version is shown and it waits. A grouped release, step A landed and the
 rotation final before the link is released, the job `dead` with `POOL_REPROVE`: the scan's version differs
 from the record's, one read, and zero proofs under the old key, where a mutant that takes nothing from the
-scan proves from the record again. Mutants: one that continues
+scan proves from the record again; that read answered at a block before the scan's is `TAX_READ_UNVERIFIED`
+with no proof, the control at the scan's block builds, and a mutant without the comparison proves under the
+superseded version it was served. Mutants: one that continues
 with the record's auditor without asking turns the first case red; one that builds for the confirmed auditor
 A is refused at landing, the statement holding B's key: `ProofRejected` on a `PRECOMPILE` token),
 **`pool_tax_only_checked_build_proves`** (each other exported route that reaches a prover with the spend handle,
@@ -1701,8 +1703,8 @@ gives two answers and turns it red).
   administrator's revocation refuses both step B forms until it transfers a new verifier, and for good where
   no administrator is left. It is the pool's today for every hidden withdraw; the wallet says it before step A
   ([PPX-0021](#PPX-0021), [PPX-0060](#PPX-0060)).
-- **A payment is built from the read taken before step A** ([PPX-0013](#PPX-0013)). A remap, a rotation or a
-  changed term in between is noticed at the contract's refusal, after the ciphertexts under the record's keys
+- **A payment is built from the read taken before step A** ([PPX-0013](#PPX-0013)). A remap, a changed term or a
+  rotation the scan did not show is noticed at the contract's refusal, after the ciphertexts under the record's keys
   were handed to a relayer or a verifier; an envelope stays readable by the holder of the KEM secret of the
   record read.
 - **The auditor that reads a payment is the one in force when step A lands**, which can differ from the one
@@ -1854,7 +1856,7 @@ and the confirmation are settled before step A is sent.**
   link where the token has one, and the taxed step B directly after it (`PoolLinkPending()` until the link landed).
   **Between step A's landing and step B** the builder compares the landed record's auditor epoch
   with the kept read's, and on a difference reads again, shows it and waits, with nothing encrypted or proven
-  for the continuation ([PPX-0030](#PPX-0030)). Otherwise step B is built from the kept record
+  for the continuation ([PPX-0030](#PPX-0030)). Otherwise, while the record can serve, step B is built from it
   with no read about a party ([PPX-0013](#PPX-0013)).
 - **Between the steps**, on a refusal that shows a changed value (PTX-0009, PTX-0015, a key version): the build read again, a new split of `w`, the
   changed values shown and confirmed again, never silently. When no split exists, report `POOL_TAX_SUM` with the ways out of
@@ -1971,8 +1973,8 @@ valid proof and `feePayee` the operator's UA, the fee file naming a converting r
 `hidden_fee_ua` for the token, the under-quote setting off: `RELAY_FEE_REFUSED`,
 nothing sent, the lane key's nonce unchanged; the controls: the same job on a token whose public floor covers the
 quote is sent, and the first job is sent with the operator's setting on; apart, a fee file that names no
-`hidden_fee_ua` refuses the covering job too; a mutant that makes the floor check
-optional, as on route (1), sends the first job and turns it red); `pool_tax_fee_floor_below_quote_refused`
+`hidden_fee_ua` refuses the covering job too; a mutant that skips the quote
+comparison despite `convert = true` sends the first job and turns it red); `pool_tax_fee_floor_below_quote_refused`
 and its control; `pool_tax_fee_payee_not_operator_refused`; **`pool_tax_relay_ignores_opening`** (two jobs, each valid with its own proof, equal in every word the relay
 policy reads; the fee payee's opening of the first unseals, that of the second is 1,648 well-formed bytes that do
 not, which the proof does not cover and `openingsHash` binds: the two get the same decision, and each is
