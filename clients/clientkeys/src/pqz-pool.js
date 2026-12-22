@@ -3,8 +3,8 @@
 // PQP-0005, PQP-0006), over BigInt. The hash's constants are the generator's (pqz-core/params/sets/gen_pool_hash.py), read from
 // a hash row file smartcontracts/vectors/pqz-pool/<set>/hash-<matrix>.json (its `constants`, controller call on Task 17:
 // one generator, every language reads the same rows); nothing is derived here but PQP-0090's seed derivations and key chain
-// (the ua-rs spec; pqz-pool L3 Task 1), the reference of seeds.json, and PQP-0081's delivery, the reference of
-// delivery.json (Task 8); not a wallet: no handle, no store. UNAUDITED.
+// (the ua-rs spec; pqz-pool L3 Task 1), the reference of seeds.json, PQP-0081's delivery, the reference of
+// delivery.json (Task 8), and the public trees', the reference of trees.json (Task 10); not a wallet: no handle, no store. UNAUDITED.
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
@@ -877,4 +877,65 @@ export function poolCreatorMemoOpen(q, fvk, id, memo) {
   }
   if (p[64] > 1) refuse("a β other than 0 or 1");
   return { a: elemAt(p, 0), beta: p[64] };
+}
+
+// ------------------------------------------------------------------ the public trees (pqz-pool L3 Task 10)
+// The reference of trees.json's rows (PQP-0115's public tree calls; PQP-0007, PQP-0037, PQP-0038): a depth-32 tree given
+// by its written leaves `[[position, leaf], …]`, every other leaf `0^8`, computed whole and level by level over the
+// written positions alone. Public data only.
+
+/// an association leaf `H_5(label)` under π (PQP-0011)
+export const poolAssocLeaf = (hash, pi, label) => hash.sponge(5, pi, label);
+
+/** The tree of `leaves`: `{ root, path(position) }`, the path as `{ index, leaf, siblings }` from the leaf up. */
+export function poolSparseTree(hash, leaves) {
+  let empty = Array(8).fill(0n);
+  let level = new Map(leaves);
+  const levels = [];
+  for (let d = 0; d < DEPTH; d++) {
+    levels.push({ level, empty });
+    const [cur, z] = [level, empty];
+    const node = (i) => cur.get(i) ?? z;
+    const parents = new Set([...cur.keys()].map((i) => Math.floor(i / 2)));
+    level = new Map([...parents].map((i) => [i, hash.compress(node(2 * i), node(2 * i + 1))]));
+    empty = hash.compress(z, z);
+  }
+  return {
+    root: level.get(0) ?? empty,
+    path: (index) => ({
+      index,
+      leaf: levels[0].level.get(index) ?? levels[0].empty,
+      siblings: levels.map((l, d) => {
+        const k = Math.floor(index / 2 ** d);
+        return l.level.get(k % 2 ? k - 1 : k + 1) ?? l.empty;
+      }),
+    }),
+  };
+}
+
+/** The association tree's written leaves by `poolAssocStep()`: where 1 every deposit's at step 1 and at the public deposit;
+ *  where 2 a public deposit's and each completed one's (`completions`: the completion log's `depositNo`s). An excluded
+ *  record's leaf is `0^8`: nothing written. `deposits`: `{ public, excluded }` per `depositNo`. */
+export function poolAssocLeaves(hash, pi, step, deposits, completions) {
+  if (step !== 1 && step !== 2) throw new RangeError("pqz-pool: poolAssocStep is 1 or 2");
+  const landed = (d, n) => step === 1 || d.public || completions.includes(n);
+  return deposits.flatMap((d, n) =>
+    landed(d, n) && !d.excluded ? [[n, poolAssocLeaf(hash, pi, poolLabel(hash, pi, n))]] : [],
+  );
+}
+
+/** An ASP list's tree (PQP-0038): `H_5(label)` at each record's position; a position `>= 2^32`, one named twice or a label
+ *  word `>= q` refuses the list. */
+export function poolAspTree(hash, pi, list) {
+  const seen = new Set();
+  for (const { position: p, label } of list) {
+    if (!Number.isInteger(p) || p < 0 || p >= 2 ** DEPTH) refuse("a position outside [0, 2^32)");
+    if (seen.has(p)) refuse("a position named twice");
+    if (label.some((w) => big(w) >= hash.q)) refuse("a label word >= q");
+    seen.add(p);
+  }
+  return poolSparseTree(
+    hash,
+    list.map((e) => [e.position, poolAssocLeaf(hash, pi, e.label)]),
+  );
 }

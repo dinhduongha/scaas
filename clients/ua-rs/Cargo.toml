@@ -595,6 +595,11 @@ required-features = ["pqz"]
 name = "pqz_pool_delivery"
 required-features = ["pqz"]
 
+# pqz-pool L3 Task 10 (PQP-0115's public tree calls): the leaf, association and ASP trees against smartcontracts/vectors/pqz-pool/<set>/{hash-mds,hash-p2,merkle-op,trees}.json
+[[test]]
+name = "pqz_pool_tree"
+required-features = ["pqz"]
+
 # ua-rs-sign T15e: PQZ on raw words (spec no-decryption-oracle §4.3–§4.6)
 [[test]]
 name = "facade_pqz_state"

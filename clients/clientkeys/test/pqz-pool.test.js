@@ -40,6 +40,8 @@ const POOL_STAGES = [
   "requests.json",
   // the stage delivery's (pqz-pool L3 Task 8, P-24)
   "delivery.json",
+  // the stage trees' (pqz-pool L3 Task 10, P-24)
+  "trees.json",
   "proofs/RAGEQUIT-PUB-A0C0L0U0-mds.bin.json",
 ];
 /// seeds.json's inputs outside the set's directory, relative to smartcontracts/vectors
@@ -129,6 +131,11 @@ test("a full check refuses a missing set or stage", () => {
     assert.equal(delivery.status, 1, delivery.stdout);
     assert.match(delivery.stdout, /missing n2304-kmax4096\/delivery\.json/);
     copyFileSync(join(DIR, set, "delivery.json"), join(d, set, "delivery.json"));
+    rmSync(join(d, set, "trees.json"));
+    const trees = run("--check", "--set", set, "--dir", d);
+    assert.equal(trees.status, 1, trees.stdout);
+    assert.match(trees.stdout, /missing n2304-kmax4096\/trees\.json/);
+    copyFileSync(join(DIR, set, "trees.json"), join(d, set, "trees.json"));
     rmSync(join(d, "viewkeys.json"));
     const forms = run("--check", "--set", set, "--dir", d);
     assert.equal(forms.status, 1, forms.stdout);

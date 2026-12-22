@@ -310,6 +310,22 @@ TABLE = [
             ("memos", "test/pqz-pool-delivery.test.js::the creator memos, every row with its outcome"),
         )
     ],
+    *[
+        # pqz-pool L3 Task 10 (PQP-0038): an ASP's list, each refused one beside its accept twin, per pool set
+        {
+            "file": f"pqz-pool/{s}/trees.json",
+            "path": "asp",
+            "class": "mixed",
+            "fields": {"error": vocab(), "accept": vocab(codes=False, accepted=(True,))},
+            "one_of": True,
+            "readers": readers(
+                "tests/pqz_pool_tree.rs::asp_rows",
+                "test/pqz-pool-trees.test.js::the ASP lists, every row with its outcome",
+                *([NONE + " (the pool door: pqz-pool L3 Task 22, its readers Task 23)"] * 7),
+            ),
+        }
+        for s in ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384")
+    ],
     {
         # the published-request check over the registry's storage words (Task 11b); clientkeys has no such check
         "file": "ua/payment_request_state.json",

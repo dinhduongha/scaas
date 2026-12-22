@@ -14,8 +14,10 @@
 // payment request, its bundle and the resend as named fields, each malformed form beside its accept twin (`a_k`'s bound
 // and the PQZ key's length are the set's). Stage `delivery` (pqz-pool L3 Task 8, PQP-0081) writes <set>/delivery.json: the
 // delivery's seal under fixed KEM test keys and fixed encapsulation randomness over notes.json's notes and anchors, its
-// open's public outputs, the creator memo, and every malformed form beside its accept twin. UNAUDITED.
-//   node scripts/pqz-pool-vectors.mjs derive | typed | auth | seeds | forms | delivery | --check [derive] [--set <set>] [--dir <vectors/pqz-pool>]
+// open's public outputs, the creator memo, and every malformed form beside its accept twin. Stage `trees` (pqz-pool L3 Task 10,
+// PQP-0115's public tree calls) writes <set>/trees.json: per matrix the association tree of one deposit list under each
+// `poolAssocStep()`, its exclusion and the inserts after it, and the ASP lists with their outcome. UNAUDITED.
+//   node scripts/pqz-pool-vectors.mjs derive | typed | auth | seeds | forms | delivery | trees | --check [derive] [--set <set>] [--dir <vectors/pqz-pool>]
 // (auth after pqz-core's stage proofs: PqzPoolRagequitAuth hashes a stored proof; seeds after its step1.json)
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -62,6 +64,9 @@ import {
   poolCreatorMemoSeal,
   poolCreatorMemoOpen,
   POOL_NO_DEPOSIT,
+  poolSparseTree,
+  poolAssocLeaves,
+  poolAspTree,
 } from "../src/pqz-pool.js";
 import { pqzKeyHashOf } from "../src/ua.js";
 import { seedFromWords } from "../src/seed.js";
@@ -1427,6 +1432,97 @@ function delivery(set) {
   });
 }
 
+// ------------------------------------------------------------------ stage trees (pqz-pool L3 Task 10, PQP-0115)
+// <set>/trees.json, per matrix, under derive.json's first chain word and token: `association`, one row per
+// `poolAssocStep()` over the same deposits and completion log (completed out of order, one pending, two excluded): the
+// root, one deposit's path, its exclusion (the path in the step's form: 32 siblings where 1, empty where 2; the root
+// after it) and the deposits and completions that land after the exclusion with their root; `asp`, the ASP lists (labels
+// `H_6(π; depositNo)` at positions the ASP chose) with their root and one record's path, a one-record list at the last
+// position 2^32 - 1 among them, each refused list beside its accept twin. The plain note tree's rows are pqz-core's
+// (hash-<matrix>.json, merkle-op.json).
+
+const TREES_FILE = "trees.json";
+
+function trees(set) {
+  const [chainUid, token] = [fill(32, 0x76), fill(20, 0x22)];
+  const [hidden, pub] = [
+    { public: false, excluded: false },
+    { public: true, excluded: false },
+  ];
+  const out = (d) => ({ ...d, excluded: true });
+  const deposits = [hidden, pub, hidden, out(hidden), pub, hidden, out(pub), hidden];
+  const completions = [5, 0, 3, 7]; // 2 pending; 3 excluded before its step 2
+  const EXCLUDE = 4;
+  const after = { deposits: [pub, hidden], completions: [9, 2] };
+  const path = (p) => ({ index: p.index, leaf: dec(p.leaf), siblings: p.siblings.map(dec) });
+  const association = [];
+  const asp = [];
+  let q;
+  for (const matrix of MATRICES) {
+    const h = poolHash(JSON.parse(readFileSync(`${DIR}/${set}/hash-${matrix}.json`, "utf8")));
+    q = h.q;
+    const pi = poolDom(chainUid, token, q);
+    const label = (n) => poolLabel(h, pi, n);
+    for (const step of [1, 2]) {
+      const tree = (d, c) => poolSparseTree(h, poolAssocLeaves(h, pi, step, d, c));
+      const t = tree(deposits, completions);
+      const excluded = deposits.map((d, n) => (n === EXCLUDE ? out(d) : d));
+      const member = t.path(EXCLUDE);
+      association.push({
+        matrix,
+        step,
+        deposits,
+        completions,
+        root: dec(t.root),
+        path: path(member),
+        exclusion: {
+          depositNo: EXCLUDE,
+          path: step === 1 ? member.siblings.map(dec) : [],
+          root: dec(tree(excluded, completions).root),
+        },
+        after: {
+          ...after,
+          root: dec(tree([...excluded, ...after.deposits], [...completions, ...after.completions]).root),
+        },
+      });
+    }
+    const e = (position, n) => ({ position, label: label(n) });
+    const list = [e(700, 1), e(2, 4), e(3, 0), e(65536, 5)];
+    const top = [...label(1).slice(0, 7), q];
+    const row = (name, list, member, twin) => {
+      let r;
+      try {
+        const t = poolAspTree(h, pi, list);
+        r = { accept: true, root: dec(t.root), ...(member === undefined ? {} : { path: path(t.path(member)) }) };
+      } catch (x) {
+        if (x.code === undefined) throw x;
+        r = { error: x.code, twin };
+      }
+      // a guard on this table, not the outcome's source (RFP-0003)
+      if ((r.twin === undefined) !== (twin === undefined))
+        throw new Error(`pqz-pool-vectors trees: ${set} ${name}: ${r.error ?? "accept"}`);
+      asp.push({ matrix, name, list: list.map((x) => ({ position: x.position, label: dec(x.label) })), ...r });
+    };
+    row("list", list, 2);
+    row("empty", []);
+    row("last-position", [e(2 ** 32 - 1, 1)], 2 ** 32 - 1);
+    row("ends", [e(2 ** 32 - 1, 1), e(0, 4)], 0);
+    row("position/twice", [...list, e(2, 5)], undefined, "list");
+    row("label/word-q", [...list.slice(1), { position: 700, label: top }], undefined, "list");
+  }
+  return dump({
+    generator: "clients/clientkeys/scripts/pqz-pool-vectors.mjs trees",
+    status: "UNAUDITED; π and the labels of derive.json's first chain word and token",
+    set,
+    inputs: Object.fromEntries(MATRICES.map((m) => [`hash-${m}.json`, sha(`${DIR}/${set}/hash-${m}.json`)])),
+    q: q.toString(),
+    chainUid: hex(chainUid),
+    token: hex(token),
+    association,
+    asp,
+  });
+}
+
 /// the `STALE_INPUT` problems of viewkeys.json (its inputs named relative to the pool directory)
 function formsStale() {
   const inputs = JSON.parse(readFileSync(`${DIR}/${FORMS_FILE}`, "utf8")).inputs ?? {};
@@ -1507,6 +1603,14 @@ function check(deriveOnly) {
     const sd = stale(set, dj);
     bad.push(...sd);
     if (!sd.length && readFileSync(dj, "utf8") !== delivery(set)) bad.push(`${set}/${DELIVERY_FILE} differs`);
+    const rt = `${DIR}/${set}/${TREES_FILE}`;
+    if (!existsSync(rt)) {
+      bad.push(`missing ${set}/${TREES_FILE}`);
+      continue;
+    }
+    const sw = stale(set, rt);
+    bad.push(...sw);
+    if (!sw.length && readFileSync(rt, "utf8") !== trees(set)) bad.push(`${set}/${TREES_FILE} differs`);
   }
   if (deriveOnly) return bad;
   // the stage forms' one file, read by every pool build: checked whatever `--set` names
@@ -1551,6 +1655,11 @@ if (args[0] === "derive") {
     writeFileSync(`${DIR}/${set}/${DELIVERY_FILE}`, delivery(set));
     console.log(`wrote ${set}/${DELIVERY_FILE}`);
   }
+} else if (args[0] === "trees") {
+  for (const set of sets()) {
+    writeFileSync(`${DIR}/${set}/${TREES_FILE}`, trees(set));
+    console.log(`wrote ${set}/${TREES_FILE}`);
+  }
 } else if (args[0] === "--check") {
   const deriveOnly = args[1] === "derive";
   const bad = check(deriveOnly);
@@ -1559,11 +1668,11 @@ if (args[0] === "derive") {
     process.exit(1);
   }
   console.log(
-    `pqz-pool-vectors --check: ${expected().join(", ")}: every hash row recomputed, derive.json${deriveOnly ? "" : ", typed.json, auth.json, seeds.json, requests.json, delivery.json and viewkeys.json"} byte-identical`,
+    `pqz-pool-vectors --check: ${expected().join(", ")}: every hash row recomputed, derive.json${deriveOnly ? "" : ", typed.json, auth.json, seeds.json, requests.json, delivery.json, trees.json and viewkeys.json"} byte-identical`,
   );
 } else {
   console.error(
-    "usage: pqz-pool-vectors.mjs derive | typed | auth | seeds | forms | delivery | --check [derive] [--set <set>] [--dir <dir>]",
+    "usage: pqz-pool-vectors.mjs derive | typed | auth | seeds | forms | delivery | trees | --check [derive] [--set <set>] [--dir <dir>]",
   );
   process.exit(2);
 }

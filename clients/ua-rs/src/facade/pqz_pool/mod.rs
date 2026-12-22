@@ -5,13 +5,14 @@
 //! as handles in the key worker ([`keys`], PQP-0126); Task 3: the view keys' export and import ([`viewkey`], PQP-0126); Task 5: the wire forms of the payment request, its
 //! bundle and the resend ([`wire`], PQP-0115); Task 6: the issuance check and the payer's checks ([`request`], PQP-0090,
 //! PQP-0092); Task 7: the published-request check ([`request`], PQP-0115); Task 8: the delivery's seal and open and the
-//! creator memo ([`delivery`], PQP-0081).
+//! creator memo ([`delivery`], PQP-0081); Task 10: the public tree calls ([`tree`], PQP-0115).
 //! PQZ ≠ Zether. UNAUDITED.
 
 mod delivery;
 mod derive;
 mod keys;
 mod request;
+pub mod tree;
 mod viewkey;
 mod wire;
 

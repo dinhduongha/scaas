@@ -141,6 +141,7 @@ test("typed rows reproduce and refuse stale notes", () => {
         "seeds.json",
         "requests.json",
         "delivery.json",
+        "trees.json",
         "proofs/RAGEQUIT-PUB-A0C0L0U0-mds.bin.json",
       ].map((x) => `pqz-pool/${set}/${x}`),
       `pqz/${set}/statement_transfer.json`,

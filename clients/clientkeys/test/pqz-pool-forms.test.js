@@ -105,6 +105,7 @@ test("check refuses a stale input of viewkeys.json and a missing one", () => {
         "seeds.json",
         "requests.json",
         "delivery.json",
+        "trees.json",
         "proofs/RAGEQUIT-PUB-A0C0L0U0-mds.bin.json",
       ].map((f) => `pqz-pool/${set}/${f}`),
       `pqz/${set}/statement_transfer.json`,
