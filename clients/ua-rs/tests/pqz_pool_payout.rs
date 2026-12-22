@@ -826,7 +826,18 @@ mod v {
             panic!("a step B");
         };
         b.v_r[0] = (b.v_r[0] + pqz_ffi::stmt::DELTA as u64) % pqz_ffi::stmt::Q;
-        let moved = moved.encode().unwrap();
+        // the same statement with cw = H_4(w_lo, w_hi, ρ_w; π) of the other amount
+        let w = rq.v + 1;
+        let msg = [&[w & 0xFFFF_FFFF, w >> 32][..], &rho_w].concat();
+        let (set, mut cw) = (PoolSet::from_name(pqz_ffi::stmt::SET).unwrap(), [0; 8]);
+        pool::hash::sponge(set, PoolMatrix::Mds, 4, &b.pi, &msg, &mut cw).unwrap();
+        assert_ne!(b.cw, cw);
+        let mut other = moved.clone();
+        let Body::NoteOut(b) = &mut other.body else {
+            panic!("a step B");
+        };
+        b.cw = cw;
+        let (moved, recommitted) = (moved.encode().unwrap(), other.encode().unwrap());
         let run = |st: &[u8], w| vectors_pqz_pool_prove(11, st, &wit(w));
         pool::init().unwrap();
         let pf = run(&st, rq.v).expect("control: the committed amount");
@@ -834,5 +845,7 @@ mod v {
         assert_eq!(code(run(&st, rq.v + 1)), "Argument", "the witness alone");
         assert_eq!(code(run(&moved, rq.v + 1)), "Argument", "only cw refuses");
         assert_eq!(code(run(&moved, rq.v)), "Argument", "the ciphertext alone");
+        let pf = run(&recommitted, w).expect("control: cw of the other amount proves it");
+        assert_eq!(pool::verify(11, &recommitted, &pf), Ok(true), "control");
     }
 }

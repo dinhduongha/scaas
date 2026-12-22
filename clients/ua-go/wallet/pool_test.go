@@ -223,7 +223,7 @@ func merge(a obj, b obj) obj {
 
 // --- the surface and the door ---
 
-func TestPoolStatusCodes44To51(t *testing.T) {
+func TestPoolStatusCodes44To53(t *testing.T) {
 	names := []string{"UAPoolTranscript", "UAPoolCircuit", "UAPoolKeyMismatch", "UAPoolProof", "UAKemHashMismatch",
 		"UAAnonRequestForeign", "UALeafMismatch", "UAAnonRequestUnverified",
 		"UAPqzSeedReused", "UAPqzSealerUnusable"}

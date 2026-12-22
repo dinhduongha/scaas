@@ -214,7 +214,7 @@ public class PoolTests : IDisposable
     // --- the surface and the door ---
 
     [Fact]
-    public void StatusCodes44To51()
+    public void StatusCodes44To53()
     {
         string[] names = ["UAPoolTranscript", "UAPoolCircuit", "UAPoolKeyMismatch", "UAPoolProof", "UAKemHashMismatch", "UAAnonRequestForeign",
             "UALeafMismatch", "UAAnonRequestUnverified",

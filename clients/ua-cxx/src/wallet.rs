@@ -32,6 +32,8 @@ impl From<uw::Error> for UaErr {
     fn from(e: uw::Error) -> Self {
         match e {
             uw::Error::Ua(e) => e.into(),
+            // one name for a fault of the library in every binding (ua-c's status 10)
+            uw::Error::InternalFault => UaErr("UAInternal".into()),
             e => UaErr(format!("UA{}", e.code())),
         }
     }
