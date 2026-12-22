@@ -60,4 +60,53 @@ TASKS["8"] = [
         _t8("open_refusal_one_code"),
         "anchor/word-q: the key's uses",
     ),
+    # review fix round 1: I1 (the small-order part), I2 (one per draw), I3 (the payer's checks), M1 (the memo's β)
+    (
+        "open-kemcheck-through",
+        [(_DEL, "        Error::KeyRevoked => e,", "        Error::KeyRevoked | Error::KemCheck => e,")],
+        _t8("open_refusal_one_code"),
+        "kemCt/small-order-eph: one code",
+    ),
+    (
+        "seal-draws-no-m",
+        [(_DEL, "        OsRng.try_fill_bytes(&mut m[..]).map_err(|_| Error::Rng)?;\n", "")],
+        _t8("seal_draws_fresh_randomness"),
+        "mlkemCt",
+    ),
+    (
+        "seal-draws-no-e",
+        [(_DEL, "        OsRng.try_fill_bytes(&mut e[..]).map_err(|_| Error::Rng)?;\n", "")],
+        _t8("seal_draws_fresh_randomness"),
+        "x25519Eph",
+    ),
+    (
+        "seal-skips-payer-check",
+        [
+            (
+                _DEL,
+                "        req.payer_check(t, &PqzPoolPayout::Note)?;\n",
+                "        let _ = req.payer_check(t, &PqzPoolPayout::Note);\n",
+            )
+        ],
+        _t8("seal_refusals"),
+        "another chain",
+    ),
+    (
+        "seal-anchor-unchecked",
+        [(_DEL, "        canonical(anchor)?;\n", "")],
+        _t8("seal_refusals"),
+        "an anchor word = q",
+    ),
+    (
+        "memo-beta-unchecked",
+        [
+            (
+                _DEL,
+                "        let (a, [beta]) = (r.elem()?, r.take()?);\n        if beta > 1 {",
+                "        let (a, [beta]) = (r.elem()?, r.take()?);\n        if false {",
+            )
+        ],
+        _t8("delivery_refusals"),
+        "memo beta/2",
+    ),
 ]

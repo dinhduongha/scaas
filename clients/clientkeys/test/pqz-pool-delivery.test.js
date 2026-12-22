@@ -87,14 +87,14 @@ function replay(set, rows, read) {
 
 test("the deliveries, every row with its outcome (PQP-0081)", () => {
   for (const x of files) {
-    assert.equal(x.f.deliveries.length, 4 + 15);
+    assert.equal(x.f.deliveries.length, 4 + 16);
     replay(x.set, x.f.deliveries, (r) => shown(openRow(x, r)));
   }
 });
 
 test("the creator memos, every row with its outcome (PQP-0081)", () => {
   for (const { set, f, q, fvk } of files) {
-    assert.equal(f.memos.length, 4 + 8);
+    assert.equal(f.memos.length, 4 + 9);
     replay(set, f.memos, (r) => {
       const o = poolCreatorMemoOpen(q, fvk, idOf(r), fromHex(r.creatorMemo));
       return { a: o.a.map(String), beta: o.beta };

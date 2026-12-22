@@ -28,7 +28,7 @@
 //! way (`Argument`, nothing kept). `ua-rs`
 //! decides of the entries and `knownVersions` only their count and form: every dedication refusal is the SDK's. UNAUDITED.
 use super::derive::{q_of, Branch};
-use super::keys::{export_allowed, Slot, INSTANCES};
+use super::keys::{export_allowed, slot_buf, Slot, INSTANCES};
 use super::{PqzPoolFull, PqzPoolIncoming, PqzPoolSpend};
 use crate::wallet::{copied, kem_pk_of, payment_kem_seed, Error, Result, SecretStore};
 use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
@@ -196,8 +196,9 @@ fn body(
     let (head, kem) = secret
         .split_at_checked(SEED + INSTANCES * 64)
         .ok_or(Error::Argument)?;
+    // room for all of it, the check included: a regrown buffer leaves an uncleared copy of the secrets
     let mut b = Zeroizing::new(Vec::with_capacity(
-        HEAD + 104 + 2 + ENTRY * entries.len() + 32,
+        HEAD + 104 + 2 + ENTRY * entries.len() + 2 + 8 * known.map_or(0, <[u64]>::len) + 32,
     ));
     b.extend_from_slice(&[tier, scope]);
     b.extend_from_slice(ua);
@@ -392,7 +393,7 @@ fn parse(b: &[u8]) -> Result<Parsed> {
     let mut r = Rd(body);
     let [tier, scope] = r.take()?;
     let ua = r.take()?;
-    let mut secret = Zeroizing::new(r.bytes(SEED + INSTANCES * 64)?.to_vec());
+    let mut secret = slot_buf(r.bytes(SEED + INSTANCES * 64)?);
     let version = if scope == 1 { r.u64()? } else { 0 };
     secret.extend_from_slice(r.bytes(if scope == 1 { 96 } else { 32 })?);
     let entries = (0..r.u16()?)

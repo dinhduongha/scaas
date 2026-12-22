@@ -23,7 +23,6 @@
 //! and never `seedLeg`. Every refusal of the open is `Argument` (`KeyRevoked` aside), before the key where the input
 //! shows it (CLI-UAL-0023, RFP-0009). The leaf rebuild and the kept entry are `poolScan`'s (Task 16). Zether ≠ PQZ:
 //! nothing here calls the Zether pool's code. UNAUDITED.
-#![cfg_attr(not(feature = "vectors"), allow(dead_code))]
 
 use super::derive::{q_of, Derived, Elem, Line, MemoId};
 use super::keys::Slot;
@@ -56,8 +55,11 @@ pub fn vectors_pqz_pool_kem_uses() -> usize {
     KEM_USES.with(|n| n.get())
 }
 
-fn be(e: &Elem) -> Vec<u8> {
-    e.iter().flat_map(|w| w.to_be_bytes()).collect()
+/// 8 × `be8`, in a buffer that is cleared on drop and never regrown (it carries `ρ`).
+fn be(e: &Elem) -> Zeroizing<Vec<u8>> {
+    let mut b = Zeroizing::new(Vec::with_capacity(64));
+    e.iter().for_each(|w| b.extend_from_slice(&w.to_be_bytes()));
+    b
 }
 
 /// Fixed fields read off the front of a slice: `Argument` when it runs short.
@@ -193,7 +195,9 @@ impl PqzPoolResend {
     }
 }
 
-/// An opened delivery's public outputs: never `ρ`, never `seedLeg`.
+/// An opened delivery's public outputs: never `ρ`, never `seedLeg`. **Unverified:** they are what the payer sealed, and
+/// anyone can seal any amount to a published address. `v` is not a received amount until the scan (Task 16) has rebuilt
+/// the note's leaf and matched it to the chain's: a caller must neither credit nor act on it before that.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PqzPoolOpened {
     pub v: u64,
@@ -255,6 +259,7 @@ impl Slot {
     }
 
     /// The creator memo of `id`: `(a, β)`; one refusal (`Argument`) for every memo that is not this slot's for `id`.
+    #[cfg_attr(not(feature = "vectors"), allow(dead_code))] // the view's outgoing notes call it
     pub(crate) fn memo_open(
         &self,
         chain_uid: &[u8; 32],
@@ -358,7 +363,12 @@ impl PqzPoolSpend {
     /// `anchor` (module doc), with the creator memo under `id` (a deposit's salt, or a passed change's `nf ‖ salt`):
     /// the payer's checks first (`PqzSetMismatch`, `AnonRequestForeign`, `KemHashMismatch`), `Argument` for an anchor
     /// word `≥ q`, `KemCheck` for a key the encapsulation refuses. `m` and `e` from the OS generator.
-    #[allow(dead_code)] // the deposit for another owner (Task 13) and the pass (Task 14) call it
+    ///
+    /// **The caller owes `id` a fresh salt.** The memo is sealed under nonce 0, so its key must seal once, and only the
+    /// salt in `id` makes the key new: the deposit's own, or the withdraw's, drawn again for every rebuild (PQP-0090).
+    /// Nothing here can see a repeat.
+    #[cfg_attr(not(feature = "vectors"), allow(dead_code))]
+    // the deposit for another owner (Task 13) and the pass (Task 14) call it
     pub(crate) fn seal(
         &self,
         req: &PqzPoolRequest,
@@ -409,7 +419,33 @@ mod vectors {
         pub seed_leg: [u8; 32],
     }
 
+    impl PqzPoolNote {
+        /// The note to seal (its `k` is the request's).
+        fn note(&self) -> Note {
+            Note {
+                v: self.v,
+                beta: self.beta,
+                rho: Zeroizing::new(self.rho),
+                deposit_no: self.deposit_no,
+                k: 0,
+                seed_leg: Zeroizing::new(self.seed_leg),
+            }
+        }
+    }
+
     impl PqzPoolSpend {
+        /// [`PqzPoolSpend::seal`] itself, its randomness from the OS generator.
+        pub fn vectors_seal_os(
+            &self,
+            req: &PqzPoolRequest,
+            t: &PqzPoolToken,
+            note: &PqzPoolNote,
+            anchor: &Elem,
+            id: &MemoId,
+        ) -> Result<PqzPoolDelivery> {
+            self.seal(req, t, note.note(), anchor, id)
+        }
+
         /// [`PqzPoolSpend::seal`] at the given `m`, `e`.
         #[allow(clippy::too_many_arguments)]
         pub fn vectors_seal(
@@ -422,15 +458,7 @@ mod vectors {
             m: &[u8; 32],
             e: &[u8; 32],
         ) -> Result<PqzPoolDelivery> {
-            let note = Note {
-                v: note.v,
-                beta: note.beta,
-                rho: Zeroizing::new(note.rho),
-                deposit_no: note.deposit_no,
-                k: 0,
-                seed_leg: Zeroizing::new(note.seed_leg),
-            };
-            self.0.seal_with(req, t, note, anchor, id, m, e)
+            self.0.seal_with(req, t, note.note(), anchor, id, m, e)
         }
     }
 

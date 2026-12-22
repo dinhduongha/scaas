@@ -296,7 +296,7 @@ fn delivery_refusals() {
     let w = wallet();
     let h = payee(&w, &v);
     let rs = refused(&v, "deliveries");
-    assert_eq!(rs.len(), 15);
+    assert_eq!(rs.len(), 16);
     for r in &rs {
         let name = r["name"].as_str().unwrap();
         assert_eq!(code(h.open_delivery(&at(r))), r["error"], "{name}");
@@ -310,7 +310,7 @@ fn delivery_refusals() {
     {
         let p = seal::payer(&w, &v);
         let ms = refused(&v, "memos");
-        assert_eq!(ms.len(), 8);
+        assert_eq!(ms.len(), 9);
         for r in &ms {
             let name = r["name"].as_str().unwrap();
             let got = p.vectors_memo_open(
@@ -327,6 +327,74 @@ fn delivery_refusals() {
             );
         }
     }
+}
+
+/// The production seal draws `m` and `e` afresh: two seals of one note share neither KEM part, and both open.
+#[cfg(feature = "vectors")]
+#[test]
+fn seal_draws_fresh_randomness() {
+    if own().is_none() {
+        return;
+    }
+    let v = rows();
+    let w = wallet();
+    let (h, p) = (payee(&w, &v), seal::payer(&w, &v));
+    let r = row(&v, "deliveries", "deposit");
+    let (req, note, a) = (seal::request(r), seal::note(r), anchor(r));
+    let one = || {
+        p.vectors_seal_os(&req, &token(r), &note, &a, &memo_id(r))
+            .unwrap()
+    };
+    let (x, y) = (one(), one());
+    assert_ne!(x.kem_ct[..1568], y.kem_ct[..1568], "mlkemCt");
+    assert_ne!(x.kem_ct[1568..], y.kem_ct[1568..], "x25519Eph");
+    for d in [&x, &y] {
+        let there = seal::with(r, d, "commitment", &a);
+        assert_eq!(h.open_delivery(&at(&there)), Ok(opened(r)));
+    }
+}
+
+/// The seal's refusals, each one change from a row that seals: another chain or token, a KEM key other than the
+/// request's hash names, an anchor word `= q`, and a KEM key the encapsulation refuses under its own matching hash.
+#[cfg(feature = "vectors")]
+#[test]
+fn seal_refusals() {
+    let Some(set) = own() else { return };
+    let v = rows();
+    let w = wallet();
+    let p = seal::payer(&w, &v);
+    let r = row(&v, "deliveries", "deposit");
+    let (note, t, a) = (seal::note(r), token(r), anchor(r));
+    let go = |r: &Value, t: &PqzPoolToken, a: &Elem| {
+        code(p.vectors_seal_os(&seal::request(r), t, &note, a, &memo_id(r)))
+    };
+    assert_eq!(go(r, &t, &a), "accept", "the control");
+
+    let (mut chain, mut tok) = (token(r), token(r));
+    chain.chain_uid[31] ^= 1;
+    tok.token[19] ^= 1;
+    assert_eq!(go(r, &chain, &a), "AnonRequestForeign", "another chain");
+    assert_eq!(go(r, &tok, &a), "AnonRequestForeign", "another token");
+
+    let hexed = |b: &[u8]| Value::from(format!("0x{}", hex::encode(b)));
+    let mut bad = r.clone();
+    let mut hash = bytes(&r["request"]["kemPkHash"]);
+    hash[31] ^= 1;
+    bad["request"]["kemPkHash"] = hexed(&hash);
+    assert_eq!(go(&bad, &t, &a), "KemHashMismatch", "another kemPkHash");
+
+    let mut over = a;
+    over[7] = pqz_ffi::pool::hash::constants(set, PoolMatrix::Mds).q;
+    assert_eq!(go(r, &t, &over), "Argument", "an anchor word = q");
+
+    // a small-order X25519 part, the hash made to match
+    let mut bad = r.clone();
+    let mut pk = bytes(&r["request"]["kemPk"]);
+    let n = pk.len();
+    pk[n - 32..].fill(0);
+    bad["request"]["kemPk"] = hexed(&pk);
+    bad["request"]["kemPkHash"] = hexed(&scaas_ua::keccak256(&pk));
+    assert_eq!(go(&bad, &t, &a), "KemCheck", "a refused KEM key");
 }
 
 /// The same plaintext sealed under another anchor does not open at the first (PQP-0081: the anchor in the key).

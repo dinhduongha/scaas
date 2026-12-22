@@ -14,8 +14,8 @@ TASKS["2"] = [
         [
             (
                 _KEYS,
-                "            let mut out = branch(&ps, held)?;\n",
-                "            let mut out = branch(&ps, held)?;\n"
+                "            let mut out = slot_buf(&branch(&ps, held)?);\n",
+                "            let mut out = slot_buf(&branch(&ps, held)?);\n"
                 "            if matches!(elements, ElemOf::Ak) {\n"
                 "                out.extend(ps.iter());\n"
                 "            }\n",
@@ -29,8 +29,8 @@ TASKS["2"] = [
         [
             (
                 _KEYS,
-                "            let mut out = branch(&ps, held)?;\n",
-                "            let mut out = branch(&ps, held)?;\n"
+                "            let mut out = slot_buf(&branch(&ps, held)?);\n",
+                "            let mut out = slot_buf(&branch(&ps, held)?);\n"
                 "            if matches!(elements, ElemOf::O) {\n"
                 "                out.extend(branch(&ps, Branch::Fvk)?.iter());\n"
                 "            }\n",

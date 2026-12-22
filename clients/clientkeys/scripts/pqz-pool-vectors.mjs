@@ -1153,7 +1153,7 @@ function requests(set) {
 // encapsulation randomness: a public deposit's record (anchor its precommitment `p`), a pass (anchor its change leaf), a
 // hidden deposit on an opening token (anchor `c`, `seedLeg` set) and a pass at `k = 2^32 - 1`, also as a resend
 // (PQP-0039's form). Each row's open outputs are the open's answer; each malformed form (every length one short and one
-// long, a flipped tag, another anchor, chain word, token or KEM version, an anchor word `>= q` or not given, a sealed
+// long, a flipped tag, a small-order X25519 part, another anchor, chain word, token or KEM version, an anchor word `>= q` or not given, a sealed
 // `k = 0` or `β = 2`) refused beside its accept twin; the creator memos opened under the payer's fvkSeed and their
 // malformed forms. Its inputs, named relative to the set's directory: the set's Cauchy hash rows, notes.json and
 // ua/keys.json.
@@ -1367,6 +1367,7 @@ function delivery(set) {
   const refusals = [
     ...shortLong(dep, "kemCt").map((x) => [...x, "deposit"]),
     ...shortLong(dep, "sealedNote").map((x) => [...x, "deposit"]),
+    ["kemCt/small-order-eph", { ...dep, kemCt: concatBytes(dep.kemCt.slice(0, 1568), zero) }, "deposit"],
     ["sealedNote/flipped-tag", { ...dep, sealedNote: flip(dep.sealedNote) }, "deposit"],
     ["anchor/other", { ...dep, commitment: N(1).c }, "deposit"],
     ["anchor/word-q", { ...dep, commitment: wordQ(dep.commitment) }, "deposit"],
@@ -1403,6 +1404,7 @@ function delivery(set) {
     memoRow("creatorMemo/short", memo(dep, { creatorMemo: dep.creatorMemo.slice(0, -1) }), "deposit"),
     memoRow("creatorMemo/long", memo(dep, { creatorMemo: concatBytes(dep.creatorMemo, new Uint8Array(1)) }), "deposit"),
     memoRow("creatorMemo/flipped-tag", memo(dep, { creatorMemo: flip(dep.creatorMemo) }), "deposit"),
+    memoRow("beta/2", memo(dep, { creatorMemo: poolCreatorMemoSeal(q, fvk, dep.id, aK(1), 2) }), "deposit"),
     memoRow("memoId/other-salt", memo(dep, { id: { salt: salt2 } }), "deposit"),
     memoRow("memoId/rebuilt-withdraw-salt", memo(pass, { id: { salt: salt2 } }), "pass"),
     memoRow("memoId/other-nf", memo(pass, { id: { nf: words(nj.varied[1].nf) } }), "pass"),

@@ -64,6 +64,14 @@ fn elem(d: Derived) -> Result<Zeroizing<Elem>> {
     }
 }
 
+/// `s` in a buffer with room for the largest slot, so that extending it never regrows it and leaves an uncleared copy of
+/// the secret on the heap.
+pub(super) fn slot_buf(s: &[u8]) -> Zeroizing<Vec<u8>> {
+    let mut b = Zeroizing::new(Vec::with_capacity(SEED + INSTANCES * 64 + 96));
+    b.extend_from_slice(s);
+    b
+}
+
 /// `f` per hash instance, in PQP-0010's order, appended to `out` as 8 × `u64be` each.
 fn per_instance(
     out: &mut Zeroizing<Vec<u8>>,
@@ -156,7 +164,7 @@ impl Slot {
     pub(super) fn view_form(&self, want: Branch) -> Result<Zeroizing<Vec<u8>>> {
         self.with(|s| {
             let seed = s.get(..SEED).ok_or(Error::Argument)?;
-            let mut out = branch_from(self.held, seed, want)?;
+            let mut out = slot_buf(&branch_from(self.held, seed, want)?);
             per_instance(&mut out, |set, m| {
                 let held = Self::held_elem(s, set, m)?;
                 match (self.held, want) {
@@ -249,7 +257,7 @@ impl Slot {
 pub(crate) fn spend(store: &Arc<SecretStore>, ua: [u8; 32]) -> Result<PqzPoolSpend> {
     crate::facade::release_or_unlocked()?;
     let (secret, _) = store.key(KeyId::PqzPoolSpend(ua), |seed| {
-        let mut out = pool_seed(seed, &ua)?;
+        let mut out = slot_buf(&pool_seed(seed, &ua)?);
         out.extend(payment_kem_root(seed, FAMILY, &ua)?.iter());
         Ok((out, Vec::new()))
     })?;
@@ -337,7 +345,7 @@ impl PqzPoolSpend {
         let ua = self.0.ua;
         let (secret, _) = self.0.secret.derive(id, |seed| {
             let ps = pool_seed(seed, &ua)?;
-            let mut out = branch(&ps, held)?;
+            let mut out = slot_buf(&branch(&ps, held)?);
             per_instance(&mut out, |set, m| {
                 let ak = ak(set, m, &*elem(derive(set, &ps, &Line::Ask)?)?)?;
                 match elements {
