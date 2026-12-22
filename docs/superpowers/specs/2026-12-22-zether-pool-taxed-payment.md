@@ -16,8 +16,8 @@ buyer, and a buyer who underpays has no valid proof. Built before the freeze, af
 [contract](2026-11-30-zether-anonymity-contract.md), rules `ZAP-…`; `clients/zether-prover/pool/`). **Design as
 settled (owner 2026-12-22):** the hidden withdraw's PLONK circuit stays unchanged; a Σ link and Bulletproofs beside
 it carry the tax rows; no form is removed for a gas or block limit. **After the review of this spec (owner
-2026-12-22):** the seller's request is the balance route's, with no single-use mark and no `buyer` word (Z-R6 of
-part 1); the legs share one `s`, with equal accounts and equal keys refused ([ZPX-0007](#ZPX-0007)); one stored
+2026-12-22):** the contract never sees a seller's request, and the payer names a live class (Z-R17 of part 1);
+the legs share one `s`, with equal accounts and equal keys refused ([ZPX-0007](#ZPX-0007)); one stored
 form.
 
 - **Consumes:** the hidden-amount withdraw ([ZAP-0064](2026-11-30-zether-anonymity-core.md#ZAP-0064), its Σ link
@@ -47,7 +47,7 @@ side is the pool's.**
 | Taken unchanged | From |
 |---|---|
 | The twelve block words, the rule (L), (U), (M), (F), tax modes, fee modes, `minAmt`, classes, floors, the tax account, the refusal names, the known answers | PTX-0001 to PTX-0015 as [ZTX-0001](2026-12-22-zether-taxed-payment.md#ZTX-0001) reads them; the configuration of [ZTX-0002](2026-12-22-zether-taxed-payment.md#ZTX-0002), the same state for both routes |
-| The seller's request `ZetherTaxRequest`, its signer and its checked signing | [ZTX-0003](2026-12-22-zether-taxed-payment.md#ZTX-0003): one request for both routes ([ZPX-0008](#ZPX-0008)) |
+| The class of a payment: the payer's word, a live class, bound by the proof; no request on chain; the invoice off chain | [ZTX-0003](2026-12-22-zether-taxed-payment.md#ZTX-0003) ([ZPX-0008](#ZPX-0008)) |
 | The credit seats of the tax account and the fee payee; the KEM record checked before sealing, and which version is sealed to | [ZTX-0022](2026-12-22-zether-taxed-payment.md#ZTX-0022) step 1, [ZTX-0004](2026-12-22-zether-taxed-payment.md#ZTX-0004) (PTX-0033, PTX-0043) |
 | How the tax account, the auditor key, the receivers' keys and the KEM versions are read before anything is encrypted | [ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005), with [ZPX-0004](#ZPX-0004)'s check of every leg's key |
 | The envelope | PTX-0011 with family `zether-pool`; its seed: [ZPX-0009](#ZPX-0009) |
@@ -112,8 +112,7 @@ computed by the contract, never taken from calldata, with `p` the entry's struct
 withdraw's own words (`chainUid`, `root`, `aspRoot`, `nullifier`, `changeLeaf`, `wMemo`, `relayer`, `fee`,
 `validUntilBlock`), block words 0 to 10 of PTX-0001, the two KEM versions and `taxClass`. **`envHash`, block
 word 11, is a member of the context and not of `p`:** the contract computes it from the two envelopes and their
-versions (PTX-0011) and takes no hash from calldata; with it the context holds all twelve words. No hash of the
-seller's request is a member ([ZPX-0008](#ZPX-0008)). `creditHash = keccak256(abi.encode(credit))` over
+versions (PTX-0011) and takes no hash from calldata; with it the context holds all twelve words. `creditHash = keccak256(abi.encode(credit))` over
 `ZetherPoolTaxCredit` as declared, every point of it (`dW`, `cCpW`, and per leg `c`, `cA`, `dA`, `v`), as
 ZAP-0061 hashes the plain credit; `memoHash = keccak256(splitMemo)` ([ZPX-0009](#ZPX-0009)); `deliveryHash` and
 `auditorLinkHash` as ZAP-0061. The whole recursive type string, with every member's width, is generated and
@@ -133,7 +132,6 @@ hidden withdraw gives them ZAP-0061's, so a link made for a plain withdraw of th
 | payee, tax account, fee payee | block words 0 to 2 in `ctx`; their keys in the link's transcript |
 | the class, the rate words, `minAmt`, the fee words | `taxClass`, block words 3 to 9 in `ctx` |
 | `payId`, the envelopes | `payId` in `p`; `envHash`, a member of `ctx`, over both envelopes and their versions |
-| what a seller's request may say | `taxClass`, `payee`, `payId`, `chainUid` and the token in `ctx`: every field of a request but its expiry |
 | the public fee and its relayer; expiry | `fee` (a public input too), `relayer`, `validUntilBlock` in `ctx` |
 | every ciphertext, every Pedersen commitment, `cCpW` | `creditHash` in `ctx`; the points in the link's transcript |
 | the split memo, the delivery, the auditor link | their hashes in `ctx` |
@@ -337,44 +335,24 @@ reads `N − T` from `c_0 − c_1`); `test_auditorKeyAsParty`; `test_dWZero_refu
 
 ## 4. The entry (SPECIFIED; EVM)
 
-<a id="ZPX-0008"></a>**ZPX-0008 — The seller's request on the pool route is the balance route's.** One struct,
-one signer, one set of checks (PTX-0015 as [ZTX-0003](2026-12-22-zether-taxed-payment.md#ZTX-0003) reads it;
-owner 2026-12-22, Z-R6):
+<a id="ZPX-0008"></a>**ZPX-0008 — The class is the payer's word, bound by `ctx`; the contract sees no seller's
+request.** Part 1's [ZTX-0003](2026-12-22-zether-taxed-payment.md#ZTX-0003) on this route (owner 2026-12-22,
+Z-R17; PTX-0015):
 
-- **The same request serves both routes.** `ZetherTaxRequest` has six fields and names no buyer, so nothing in it
-  needs a `fromUA`, which this route does not have. A request a seller signed serves a payment from a balance and
-  a payment from a note alike; `seller` is compared with `p.payee`. It writes no state and is never used up. It
-  always carries a `payId` and belongs to one order: there is no standing request (Z-R16 of part 1).
-- **Optional by default; required, where the token's setting under bit 23 is on, only of a seller with two or
-  more allowed live classes** (Z-R15 and Z-R16 of part 1; PTX-0008, PTX-0015): the payer names a live class in
-  `p.taxClass`, which must be one of the payee's allowed classes (set by the holder of bit 34; none named means
-  every live class), else PTX-0008's refusal at ZPX-0011 step 2; a payment without a request is accepted in it
-  unless that seller's request is required, which is `TaxRequestRequired()`; a request that is given is checked in full (the
-  class comparison, a non-zero `payId` against the block word, the expiry, the signature), with the same
-  refusals. The seller reads `taxClass` in the tax record and checks it with the amount and `payNo` before it
-  delivers.
-- **What binds the payer to it:** `taxClass`, `payee`, `payId`, `chainUid` and the token are in `ctx`, which is
-  every field of a request but its expiry; `ctx` holds no hash of the request, and `request` and `requestSig` are
-  parameters outside it. Whoever submits the transaction can therefore strip the request or swap it only as
-  ZTX-0003 lists: the same payment lands in the same class, or a named refusal answers; a changed `taxClass` is
-  `BadProof`.
-- **A request is a tag the seller chose** ([§6.2](#62-the-anonymity-set)).
+- The payer names a live class in `p.taxClass`, a member of `ctx`. The entry checks that it is live and that the
+  terms are its words in force (PTX-0009's names), and the link with the range proofs shows that the tax meets
+  it. Whoever submits the transaction cannot change it: a changed `taxClass` is `BadProof`.
+- No request struct, signature, parameter, job field, setting or per-seller class exists; the entry has no
+  signature of anyone.
+- The invoice is off chain and carries the class; the seller's signature on it is an option that only the
+  buyer's wallet checks. The seller reads `taxClass` in the tax record and compares it with the amount and
+  `payNo` before it delivers.
 
-*Tests:* `PoolWithdrawTax.t.sol` **`test_request_oneForBothRoutes`** (one signed request of a seller for one
-`payId`: a balance payment and a pool payment that carry that `payId` both land in its class; a second pool
-payment with it lands too, and the
-regulated namespace's slots but the payments' own are unchanged), `test_request_optional` (part 1's, on this
-entry: with one live class and with three, a payment without a request lands in the class it names; a mutant
-that asks for a request with two live classes turns it red; with the token's setting on, a payment to a seller
-with two allowed live classes is `TaxRequestRequired()` and lands with that seller's request for its `payId`,
-and one to a seller with one allowed class lands without a request), `test_sellerClasses` (part 1's, on this
-entry: a live class outside the payee's set is refused by name, the nullifier unspent),
-**`test_request_relayerCannotChangeClass`** (two live classes with equal words, the payer proved class 2: the
-request stripped: lands in class 2 with the same credits as the control (`TaxRequestRequired()` where the
-seller's is required); the seller's request for class 1 put in: `TaxClassMismatch(1, 2)`; another request of
-the seller for class 2 and this `payId` put in: lands in class 2 with the same credits as the control; `p.taxClass`
-set to 1 with the request for class 1: `BadProof`; state hash unchanged on every refusal; a mutant `ctx` without
-`taxClass` lands the last case), and PTX-0015's class, expiry, token, chain, `payId` and signature negatives.
+*Tests:* `PoolWithdrawTax.t.sol` `test_class_payerNamed` and **`test_class_boundByCtx`** (part 1's tests on this
+entry: with one live class and with three, a payment lands in the class it names; an unknown and a retired class
+are refused by name with the nullifier unspent; two live classes with equal words, the payer proved class 2 and
+`p.taxClass` is set to 1: `BadProof`; a mutant `ctx` without `taxClass` lands it), `test_noRequestSurface` (the
+entry's ABI and the node's row hold no request type, parameter or field).
 
 <a id="ZPX-0009"></a>**ZPX-0009 — The envelope takes its secret from the spend key and the split memo from the
 note; both are keyed to the credit they travel with, so no key and info ever seal two plaintexts.**
@@ -469,7 +447,6 @@ function mtxPoolPayWithTax(
     ZetherPoolTaxCredit calldata credit,     // dW, cCpW, and per leg {c, cA, dA, v}: net, tax, relayFee
     ZetherPoolTaxSigma calldata sigma,       // a1, a5, per leg {a2, a3, a4, a6, zV, zT, zG}, zS, zR0, zR1, the opening proof
     bytes calldata rangeProofs,              // ZPX-0005, in its order
-    ZetherTaxRequest calldata request, IUARegistry.UASig calldata requestSig,
     bytes calldata envelopePayee, bytes calldata envelopeTax,
     bytes calldata splitMemo,                // 24 B
     ZetherPoolDelivery calldata delivery, ZetherPoolAuditorLink calldata link,   // as mtxPoolWithdrawHidden
@@ -481,9 +458,8 @@ function mtxPoolPayWithTax(
 `validUntilBlock` (the hidden withdraw's words without `recipient`); `payee`, `taxAccount`, `feePayee`;
 `taxRateLo`, `taxFloor`, `taxRateHi`, `taxCap`, `minAmt`, `feeRateLo`, `feeFloor`; `payId`; `kemVersionPayee`,
 `kemVersionTax`; `taxClass`. `envHash` is computed by the contract and is a member of the context, not of this
-struct (ZPX-0003), and no hash of the request is a member: nothing the contract hashes is taken from calldata as
-a hash. The types of the terms, the class, `payId` and the versions, and the node JSON of the request
-(`tax_request`, `tax_request_sig` beside the arguments), are part 1's
+struct (ZPX-0003): nothing the contract hashes is taken from calldata as
+a hash. The types of the terms, the class, `payId` and the versions are part 1's
 ([ZTX-0021](2026-12-22-zether-taxed-payment.md#ZTX-0021)). Every point is a named `G1`
 member; `relayFee` and its `sigma` part are all `O` and 0 without a fee leg; a field its form does not use is
 empty, 0 or `O`, else `BadPayload`. The exact member order is the generated type string's, pinned by its
@@ -505,10 +481,9 @@ pool are ZAP-0062's, those of the tax PTX-0012's.
 
 1. The pool's common checks and `PAUSE` (ZAP-0062 (1)); feature 23 (`FeatureNotSet(23)`); a live class
    (`ConfTaxNotConfigured`); `block.number ≤ validUntilBlock`.
-2. The class and the terms against state; `taxClass` among the payee's allowed classes (PTX-0008's name);
+2. The class (live) and the terms against state;
    `taxAccount = taxAccountOf(payee)` (`TaxAccountMismatch`); the fee
-   words with a fee leg (`FeeFloorMismatch`), 0 without one; the request, every check but its signature
-   (ZPX-0008).
+   words with a fee leg (`FeeFloorMismatch`), 0 without one.
 3. Parties: `payee`, `taxAccount` and a non-zero `feePayee` registered Zether UAs (`AccountNotRegistered`),
    pairwise distinct (ZPX-0007), their keys read by `keyOf`; the relayer rules of ZAP-0020 (2)
    (`FeeWithoutRelayer`, `PoolPayee`).
@@ -524,8 +499,7 @@ pool are ZAP-0062's, those of the tax PTX-0012's.
    kinds carry no allow list); both are public names of this entry, which has no decoy, so a refusal names
    nobody hidden. The payee takes a shielded credit and is not read, as a hidden withdraw's recipient
    (CTR-GOV-0017, ZAP-0047). Ruled for the three routes (owner 2026-12-22: R22 of the PQZ spec, Z-R12 of part 1).
-7. `ctx`; the seller's signature on the request (the registry's refusal forwarded as it is:
-   `UAUnauthorized(seller)`, or `UAVerifyGas` for a starved check, part 1's step 6); the PLONK proof under the token's
+7. `ctx`; the PLONK proof under the token's
    hidden-withdraw key (`BadProof`, `PrecompileMissing`); the auditor link's Σ under this entry's digest
    (`BadAuditorLink`, ZPX-0003); the taxed link with the range proofs (`BadTaxSigma`); the opening proofs
    (`BadOpeningPok`).
@@ -535,7 +509,7 @@ negative per check with the state hash unchanged, each beside the passing contro
 1's test on this entry: the tax account and a hidden-fee payee each frozen, denied and not eligible after they
 were set: refused by name before any verify, the nullifier unspent; a payee in each state: lands; mutants: a
 seat removed lands its three cases, a seat added for the payee turns the payee cases red);
-`test_auditorKeyAsParty_withoutCopies` and `test_request_sigRefusals` (part 1's, on this entry);
+`test_auditorKeyAsParty_withoutCopies` (part 1's, on this entry);
 `test_auditorOptional_bothChoicesLand`; `test_paused_refused`.
 
 <a id="ZPX-0012"></a>**ZPX-0012 — Effects and storage: note handling as the hidden withdraw; every ciphertext,
@@ -694,20 +668,18 @@ standing rulings is the owner's.
   default set, the set-sensitive tests and modules at the others; no pqz gate.
 - **L3 `ua-rs` (SPECIFIED):** `wallet/pool` gains the taxed withdraw beside `hidden.rs`: note selection as today,
   the build, the recovery path of ZPX-0012 for a payer (the ordered pages only), and the receivers' page walk;
-  it takes the class from its caller or a given request and picks none itself; it signs nothing for the payer (the entry is unsigned) and signs a seller's request as
-  part 1, by the checked call only; it reads the tax account, the auditor key, the keys and the KEM versions
+  it takes the class from its caller (the invoice's) and picks none itself; it signs nothing for the payer (the entry is unsigned) and checks an invoice's signature, when it has one, in the wallet only; it reads the tax account, the auditor key, the keys and the KEM versions
   under ZTX-0005 before any draw, checks every leg's key against its UA (ZPX-0004) and a KEM record before it
   seals to it; its readers have the kind-4 branches of ZPX-0012. `clientkeys`:
   the `ctx` digest, the rule evaluation, the envelope. The other `ua-*` bindings: PLANNED with their rounds.
 - **L4 SDK (SPECIFIED):** one call: note in, payee and amounts in. **It is a withdraw of the pool SDK and takes
   that SDK's rules whole** (ZAP-0052, ZAP-0059, ZAP-0075): submission through a relayer by default, a direct
   send only as the user's named choice, the newest root, the expiry rule, and the confirmation gate before any
-  proof. It reads the terms under ZTX-0005 and takes the class the caller names and, when one is given, the seller's
-  request, the same one a balance payment takes (ZPX-0008). **Before it proves it shows, and the user approves:** `N`, `T`, `F`, the public fee and its
+  proof. It reads the terms under ZTX-0005 and takes the class the caller names from the seller's invoice (ZPX-0008). **Before it proves it shows, and the user approves:** `N`, `T`, `F`, the public fee and its
   relayer; the class, its mode and bounds; the seller and the tax account it resolved; the change: its amount
   and, under `CREATOR` or with an in-pool delivery, who receives it; whether the auditor copies and the auditor
   link are carried and what each gives the auditor (§6.1); each envelope's recipient and version; whether the
-  a request is carried, and for which order; for a direct send, that the sending account is
+  invoice was signed and its signature verified; for a direct send, that the sending account is
   publicly linked to this purchase from this seller; what §6.2 says the payment makes public, with its warning
   when few deposits can have funded it. **A change of any of these on a rebuild** (a new fee quote, a changed
   class or account, another root that moves the change) **is approved again**, and the checked comparison of the
@@ -735,7 +707,7 @@ standing rulings is the owner's.
 gas, block or width condition; the SDK decides before any proof is made, from the measured regular and state gas
 of **the payment, not of its form alone**, on the connected chain's profile against that chain's per-transaction
 cap and block gas limit, both read. What it takes, each known before the proof: the form (tax mode, fee mode,
-auditor copies) and its envelopes; the seller's request (none or one); the circuit the token uses
+auditor copies) and its envelopes; the circuit the token uses
 (which of the eight hidden circuits: ragequit mode, association, the auditor link); the delivery; for each
 credited account the occupancy of the slots its credit writes, as part 1's ZTX-0030 reads it (never credited, a
 `pending` that holds points, or just rolled over, where the points were deleted and `pendingSeq` stayed); a
@@ -748,7 +720,7 @@ holds it, and is refused at send time, by name, where the cap does not.
 *Tests:* SDK `zpool_tax_fit_capRead` and `zpool_tax_fit_blockRead` (the dearest form against two local chains
 that differ in one limit: refused with the prover never called, and built and landed),
 **`zpool_tax_fit_paymentAtTheBoundary`** (a cap set between the regular gas of one form with and without the
-auditor link, and with and without a request; a block gas limit set between a payment to receivers credited
+auditor link; a block gas limit set between a payment to receivers credited
 before and the same payment to new receivers, and one set between a payment to a receiver whose `pending` is
 occupied and the same payment right after that receiver's rollover: in each pair the first is built and lands,
 the second is refused before any proof; a mutant that decides on the form alone builds the second, which the
@@ -758,7 +730,7 @@ under a cap and a block limit that hold it). Mutants as ZTX-0030's.
 
 <a id="ZPX-0015"></a>**ZPX-0015 — The node relays on public words only.** One row for the entry on contract kind
 `zether` beside the pool's rows (ZAP-0057), equal to ZAP-0084's table in both directions; args from the named
-fields of ZPX-0010 (the request as `tax_request` and `tax_request_sig`, part 1's ZTX-0021), every decode bounded
+fields of ZPX-0010, every decode bounded
 by length and depth; a direct send from a lane key, never the mesh. The node holds no Zether, KEM or note secret
 and decrypts nothing ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)); the operator reads a hidden fee in its
 wallet after inclusion.
@@ -789,16 +761,14 @@ wallet after inclusion.
   `pool_work_per_minute`, and takes its next origin generation by NODE-JOB-0022 as the withdraws do. Until the
   node's pool round builds that door, the gateway answers `POOL_INTAKE_NOT_BUILT` for it as for every unsigned
   pool entry.
-- **Bounds and refusals.** The job's block bound is the earlier of `p.validUntilBlock` and, when a request is
-  given, the request's `validUntilBlock`: a request's expiry is outside `ctx`, so the bytes can stop landing
-  before the entry's own bound. A job whose bound is not ahead of the head by the margin the node holds for a
-  pool job is refused at intake and is not broadcast. **A tax refusal seen in a simulation does not end the job
+- **Bounds and refusals.** The job's block bound is `p.validUntilBlock`, in `ctx`; nothing outside `ctx` can end
+  the bytes earlier, since the contract takes no request. **A tax refusal seen in a simulation does not end the job
   by itself** (this replaces "a tax refusal is terminal" for the pool entry): NODE-JOB-0031's rule holds.
   `TaxAccountMismatch`, `TaxTermsMismatch`, `FeeFloorMismatch` and a seat's refusal can be lifted by a later
   block or removed by a reorganisation, so the job waits under `POOL_INPUT_STALE: <input>` and resumes if the
   input returns; it ends `dead` with `POOL_REPROVE` only on evidence at a **final** block that its bytes can
   never land: its block bound passed, its class retired (an id is never reused), its nullifier consumed.
-  `UAVerifyGas` is requeued (part 1's ZTX-0031). A journaled job ends only at its settlement. Never `dead` while
+  A journaled job ends only at its settlement. Never `dead` while
   a sent transaction may still land.
 - **Operators' note:** one new entry; a hidden fee needs the operator's Zether account, named in the fee file,
   or it counts nothing; two announce fields; `max_gas_per_tx` must hold the forms it relays (§7).
@@ -811,9 +781,7 @@ an entry priced `"0"`: taken; zero sends on every refusal; mutants that count a 
 that ask the public fee alone to meet the quote, each turn one case red), `zpool_tax_gateway_op` (`POST /v1/op`:
 taken, with the context digest as `intent_id`; a second post under that id answers the stored row; a plain
 hidden withdraw of the same nullifier while it is live: refused by the claim; a client id that differs:
-`BAD_PAYLOAD`), `zpool_tax_request_expiry_bound` (a request that expires before the entry: the job's bound is
-the request's; at the last block of that bound the job is refused at intake, and its control one margin
-earlier is sent), **`zpool_tax_refusal_not_terminal`** (a `TaxAccountMismatch` seen at a head that a
+`BAD_PAYLOAD`), **`zpool_tax_refusal_not_terminal`** (a `TaxAccountMismatch` seen at a head that a
 reorganisation then removes: the job waited `POOL_INPUT_STALE` and lands; one that is final and stands: the job
 waits until its bound and ends `POOL_REPROVE`; a class retired at a final block: `POOL_REPROVE` at once; a
 mutant that ends the job on the first simulated mismatch kills the first case),
@@ -829,7 +797,7 @@ on anvil with real proofs.
 
 | Party | Learns | Does not learn |
 |---|---|---|
-| Public | that a taxed purchase was made from the pool; `payee`, `taxAccount`, the class and its words, `minAmt`; the root and association root used; the public `fee` and `relayer`; whether a hidden fee leg, `payId`, each envelope and the auditor copies are present; the request; time | the buyer; `N`, `T`, `F`, `w`; the note's value and the change |
+| Public | that a taxed purchase was made from the pool; `payee`, `taxAccount`, the class and its words, `minAmt`; the root and association root used; the public `fee` and `relayer`; whether a hidden fee leg, `payId`, each envelope and the auditor copies are present; time | the buyer; `N`, `T`, `F`, `w`; the note's value and the change |
 | Payee | `N`; `payNo` with its envelope; the buyer only from its own order | the buyer otherwise; `T` beyond what a T1 class implies; `F` |
 | Tax account's holder | `T`, the seller, the class; `N` as far as the mode gives it (T1 almost exactly, T2 a range, T3 nothing) | the buyer, unless the token has the auditor link and the state holds the auditor key; `N` exactly; `F` |
 | Fee payee | `F` after inclusion; in (d) a range for `N` | `N` in (c), `T`, the buyer |
@@ -883,21 +851,18 @@ the common choices, and it says so when a choice is rare for the token.
 nothing further than the class does. T1 lets the state compute `N` from `T`, T2 a range: knowledge about a
 payment, not about its payer.
 
-**Recognising a request is correlation, never proof of who paid.** The request is outside `ctx`: whoever submits
-can strip the request where it is not required, or put another valid request of the same seller, class and
-`payId` in its place, and the payment lands unchanged (accepted, PTX-0015). A seller
-attributes a payment by the proven `payId`, the `payNo` it opens and the amount, never by which request arrived.
-**Links across routes and attempts:** a `payId`, or a customer's request, used once from a balance, where
+**Who paid is not on chain.** A seller attributes a payment by the proven `payId`, the `payNo` it opens, the
+amount and the class of the record; nothing on chain names the customer.
+**Links across routes and attempts:** a `payId` used once from a balance, where
 `fromUA` is public, and once from the pool ties the anonymous payment to that account, so the wallet's
 repeated-`payId` warning covers both routes; an attempt that did not land has shown its job and nullifier to the
 relayer it went to, and a retry through another relayer shows the same nullifier there; a gateway that receives a
 job sees the client's network address whether the job lands or not.
 
-**The request is a tag the seller chose.** A request is made for one order (it always carries that order's
-`payId`; there is no standing request), so the seller recognises it when it is used, and so does anyone the
-seller shows it to: the seller then knows which order was paid, which is what an order match is. It learns no
-more: not the note, the deposit or the buyer's other payments. A buyer who does not want even that pays
-without a request, where the seller's is not required, and hands the reference over off chain. `payId` itself
+**The invoice is off chain and leaves no tag.** No request reaches the chain, so nothing of an invoice but the
+class, `payId` and the envelopes it led to is public. The seller knows which order was paid when the reference
+matches, which is what an order match is; it learns no more: not the note, the deposit or the buyer's other
+payments. `payId` itself
 is a commitment under a fresh salt; a repeated `payId` links instalments (PTX-0010).
 
 **Reads before the payment.** To build the payment a client needs values keyed by the seller:
@@ -907,7 +872,7 @@ rule, owner 2026-12-02: a lookup proves no payment, and a wallet may read many U
 spread its reads over its node list). **The residual:** a node that serves such a read and soon after sees a
 taxed exit to that seller can guess that its client made it. It learns no note and no deposit; it learns a
 buyer's network address, which is what the route hides from the chain and not from the node a client talks to.
-The SDK takes the request from the seller's carrier and makes no read keyed by a note, a label or a nullifier,
+The SDK takes the invoice from the seller's carrier and makes no read keyed by a note, a label or a nullifier,
 before the payment or after it (ZPX-0012). **It caches only what is write-once** (a KEM version's record, a
 registered key: PTX-0043's cache rule, R27, for Zether's keys), which narrows that rule's "cache it and spread its reads" for what selects a reader. The assignment, the auditor key, the latest version and the terms are read anew for each build
 under [ZTX-0005](2026-12-22-zether-taxed-payment.md#ZTX-0005), one answer at one block, and never taken from a
@@ -933,7 +898,7 @@ and so does one that reuses the cached assignment); **`zpool_tax_effective_set_w
 count of 1 is shown and the call waits, before any proof; the control with two deposits of 200 shows 2; a hidden
 deposit beside the two shows "at least 2"; a mutant that counts every admitted deposit shows 2 in the first case
 and turns it red); `zpool_tax_cross_route_payId_warning` (a `payId` paid from the balance, then asked from the
-pool: warned before the proof; the control with a fresh `payId` is not); `zpool_tax_request_swapped` (a relayer strips an optional request, and puts another request of the seller for the same class and `payId` in its place: both land unchanged, and the seller's reader attributes by `payId` and amount in both).
+pool: warned before the proof; the control with a fresh `payId` is not).
 
 ### 6.3 Decryption oracles ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md))
 
@@ -966,7 +931,7 @@ chains (EIP-7825):
 | T1 exact (and two 64-bit) | 10.7 | 12.3 | 14.9 |
 | T2 within bounds (and two 128-bit) | 12.9 | 14.5 | **17.1: over the cap by estimate** |
 
-The seller's request adds about 0.1 to 0.2 M and writes no state; the two credit seats of ZPX-0011 step 6 add
+No request is checked on chain (Z-R17 of part 1), so none adds gas; the two credit seats of ZPX-0011 step 6 add
 two cold reads each, and one bounded registry call each with KYC on, below 0.05 M together. Eleven forms are
 under the cap with at least 1.9 M of room; the
 twelfth is not shown to fit, and T1 or T2-without-cap with fee (d) are close enough that the measurement decides.
@@ -987,7 +952,7 @@ today.
 1. Part 1's item 1 (a 64-bit and a 128-bit proof alone on the one-MSM verifier): both routes rest on it.
 2. The taxed link alone at `M = 2` and `M = 3`, auditor copies present and absent.
 3. Each of the twelve forms, for the cheapest and the dearest of the eight hidden circuits, with no, one and two
-   envelopes, with and without a request, to new receivers, to receivers with an occupied `pending` and to
+   envelopes, to new receivers, to receivers with an occupied `pending` and to
    receivers just rolled over: regular gas against the cap
    and regular + state against the block limit, side by side; the three forms with fee (d) first.
 4. Prover time and memory for the dearest form, native, wasm32 and on a phone: the PLONK proof as today plus up
@@ -1036,18 +1001,17 @@ credit seats (R22 of the PQZ spec).
 | D2 | the sender's recovery of the split not stated | a 24 B split memo under the note's secret, keyed to the stored credit record, hashed into `ctx`, checked against `wMemo` | `wMemo` gives the total only; recovery from state alone; one mask never seals two splits |
 | D3 | the parties "public as recipients" | stored in the tax record | the pool has no memo that names them, and no reader may need an event |
 | D4 | "whether the entry also takes its own pool key digest is the spec's" | no: the same keys and digests; the context type separates the entries | the circuit is unchanged; a second digest would be a second set of keys for nothing |
-| D5 | the request and the buyer not discussed for the pool | the same request as the balance route; it names no buyer on either | owner 2026-12-22: no single-use mark and no `buyer` word (R20 of the PQZ spec) |
+| D5 | the class and the buyer not discussed for the pool | the payer names a live class, in `ctx`; no request and no buyer word on chain | owner 2026-12-22: the contract never sees a seller's request (Z-R17 of part 1) |
 | D6 | "the dearest combination as not offered until measured" | offered: accepted by the contract, refused by name at send time where it does not fit | owner 2026-12-22: no form is removed for a limit |
 | D7 | the receivers' keys | read by `keyOf`, as the pool's built entry reads its recipient's; part 1 takes them from the call, as the transfer does | each route follows its built code; the guarantee is the same |
 
-**Ruled (owner 2026-12-22), no longer questions:** the request is the balance route's, with no single-use mark
-and no `buyer` word (was P1); the legs share one `s`, equal accounts and equal keys refused (was P3); **the split
+**Ruled (owner 2026-12-22), no longer questions:** the contract never sees a seller's request: the payer names a
+live class and the invoice is off chain (Z-R17 of part 1; it replaces what P1 ruled); the legs share one `s`, equal accounts and equal keys refused (was P3); **the split
 memo is readable by every holder of the note's `nsec`**, under `CREATOR` also by whoever holds that note's `ρ`,
 the same readers as `w`, and the envelope is not (was P2); the credit seats (R22 of the PQZ spec) and the words of
 an earlier payment, which are not kept in state after the class changed (Z-R12 and Z-R13 of part 1); the
 mapping's bit 34, `minAmt` under bit 23 and the two member routes of `ua-rs` (Z-R10, Z-R11, Z-R14 of part 1); no
-single-use request, and no form removed for a chain's gas limit; the seller's request is optional by default
-however many classes are live, and a token-wide setting under bit 23 requires it (Z-R15 of part 1).
+form removed for a chain's gas limit.
 
 **Decided as applied** (controller's call 2026-12-22; owner: no, the owner may override), from the Codex review of
 2026-12-22; no question is open:

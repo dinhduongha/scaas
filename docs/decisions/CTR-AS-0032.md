@@ -14,9 +14,9 @@ Change (owner 2026-12-22, rulings on the spec's O7 and O8; status: SPECIFIED, no
 
 Change (owner 2026-12-22; status: SPECIFIED, nothing built): **kinds 10 and 11 are specified.** The configuration,
 its setters, router ops and storage are the same on the Zether kinds. What reads differently there: a valid tax
-account is a UA registered as a Zether account and not the UA of the token's auditor key; the seller's request is the
-typed struct `ZetherTaxRequest` with the same fields, signed by the seller's Zether key; a Zether debit has no buyer
-signature, so the class is a word of the statement (no hash of the request is proven) and a payment against terms no longer in
+account is a UA registered as a Zether account and not the UA of the token's auditor key; the contract sees no seller's
+request (PTX-0015); a Zether debit has no buyer
+signature, so the class the payer names is a word of the statement and a payment against terms no longer in
 force is proven again; `minAmt` is set by `setConfMinAmt` on kinds 10 and 11 as on 12 and 13 (the Change below; no creation field). Rule: [CTR-ZTH-0054](CTR-ZTH-0054.md); spec
 [ZTX-0002](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0002),
 [ZTX-0003](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0003).
