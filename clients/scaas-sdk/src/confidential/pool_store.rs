@@ -154,6 +154,9 @@ pub(crate) struct Checkpoint {
     pub delivery: u64,
     pub assoc_next: u64,
     pub assoc_frontier: Vec<String>,
+    /// the first deposit record and the first spend record not read
+    pub deposit: u64,
+    pub spend: u64,
     /// `family:version:kemPkHash` -> the delivery prefix processed under that key
     pub coverage: BTreeMap<String, u64>,
     /// `family:version:kemPkHash` -> the digest of the records of that prefix as tried (ARCH-POS-0031)
@@ -194,6 +197,8 @@ impl Checkpoint {
             delivery: c.delivery,
             assoc_next: c.assoc.next,
             assoc_frontier: frontier_text(&c.assoc.frontier),
+            deposit: c.deposit,
+            spend: c.spend,
             coverage,
             evidence,
         }
@@ -218,6 +223,8 @@ impl Checkpoint {
                     frontier: frontier_of(&self.assoc_frontier)?,
                 },
                 epoch: self.epoch,
+                deposit: self.deposit,
+                spend: self.spend,
             },
         })
     }

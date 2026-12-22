@@ -98,6 +98,9 @@ pub(crate) struct Cursor {
     pub delivery: u64,
     pub assoc: TreeState,
     pub epoch: u32,
+    /// the first `depositLabels` position and the first `spends` record not read (a final read's)
+    pub deposit: u64,
+    pub spend: u64,
 }
 
 /// A final checkpoint's block and position (ZAP-0056 "Checkpoints"): the block it was read at, by number and hash, and
@@ -116,6 +119,8 @@ impl Default for Cursor {
             delivery: 0,
             assoc: TreeState::empty(),
             epoch: 0,
+            deposit: 0,
+            spend: 0,
         }
     }
 }
@@ -133,6 +138,11 @@ struct Raw {
     deliveries: Vec<(W, Vec<u8>)>,
     assoc: Option<Assoc>,
     asp: Option<(W, Vec<W>)>,
+    /// a final read's deposit records from `deposit_from`: each label, `depositor`, `ref` and the record's third word
+    deposit_from: u64,
+    deposits: Vec<[W; 4]>,
+    /// a final read's spend records from the cursor's: each `nf`, `nullifiers[nf]` and `withdrawMemos[nf]`
+    spends: Vec<[W; 3]>,
     /// a final read from marks: the newest mark whose block is still canonical at this endpoint (none: from 0)
     resumed: Option<usize>,
 }
@@ -227,6 +237,17 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, Re
     }
     let mode = field(&modes, "associationMode").map_err(internal)?;
     let (mut assoc, mut asp) = (None, None);
+    let final_read = p.kind == Kind::Final;
+    let len_slot = ns("depositLabels.length").map_err(internal)?;
+    let data = scaas_ua::keccak256(&len_slot);
+    let count = |x: W| u64::try_from(alloy::primitives::U256::from_be_bytes(x)).unwrap_or(u64::MAX);
+    // a final read's deposit record at `label`, its third word `w2` already read
+    let record = |label: W, w2: W| async move {
+        let d = w(slot_of("deposits[V].depositor", &label).map_err(internal)?).await?;
+        let r = w(slot_of("deposits[V].ref", &label).map_err(internal)?).await?;
+        Ok::<_, ReadError>([label, d, r, w2])
+    };
+    let (mut deposit_from, mut deposits) = (from.deposit, vec![]);
     // ZAP-0056: the association pages at the head (a proof's root) and at the final block (a scan's `excluded` flags)
     if mode == CHAIN_DERIVED {
         let aw = w(ns("assocEpoch").map_err(internal)?).await?;
@@ -234,9 +255,7 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, Re
         for s in ring("assocRoots[0]").map_err(internal)? {
             ar.push(w(s).await?);
         }
-        let len_slot = ns("depositLabels.length").map_err(internal)?;
-        let n = u64::try_from(alloy::primitives::U256::from_be_bytes(w(len_slot).await?))
-            .unwrap_or(u64::MAX);
+        let n = count(w(len_slot).await?);
         let epoch = field(&aw, "assocEpoch").map_err(internal)?;
         // ZAP-0056: from the checkpoint's position at its epoch, else (an exclusion rewrote a leaf behind it) from 0
         let from = if epoch == u64::from(from.epoch) {
@@ -244,21 +263,44 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, Re
         } else {
             0
         };
-        let data = scaas_ua::keccak256(&len_slot);
         let mut labels = vec![];
         for i in span(at, from, n)? {
             let label = w(add(&data, i)).await?;
-            labels.push((
-                label,
-                w(slot_of("deposits[V].excluded", &label).map_err(internal)?).await?,
-            ));
+            let w2 = w(slot_of("deposits[V].excluded", &label).map_err(internal)?).await?;
+            if final_read {
+                deposits.push(record(label, w2).await?);
+            }
+            labels.push((label, w2));
         }
+        deposit_from = from;
         assoc = Some(Assoc {
             word: aw,
             roots: ar,
             from,
             labels,
         });
+    }
+    // ZAP-0056 "Privacy": every deposit record and every spend record from the reader's last position, whole pages
+    // (the association pages above hold them under `CHAIN_DERIVED`)
+    let mut spends = vec![];
+    if final_read {
+        if mode != CHAIN_DERIVED {
+            for i in span(at, from.deposit, count(w(len_slot).await?))? {
+                let label = w(add(&data, i)).await?;
+                let w2 = w(slot_of("deposits[V].excluded", &label).map_err(internal)?).await?;
+                deposits.push(record(label, w2).await?);
+            }
+        }
+        for i in span(
+            at,
+            from.spend,
+            field(&counters, "spendCount").map_err(internal)?,
+        )? {
+            let nf = w(slot_of("spends[U]", &be(i)).map_err(internal)?).await?;
+            let rec = w(slot_of("nullifiers[V]", &nf).map_err(internal)?).await?;
+            let memo = w(slot_of("withdrawMemos[V]", &nf).map_err(internal)?).await?;
+            spends.push([nf, rec, memo]);
+        }
     }
     if p.kind == Kind::Head && mode == NAMED_ASP {
         let mut ar = Vec::with_capacity(RING as usize);
@@ -277,6 +319,9 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, Re
         deliveries,
         assoc,
         asp,
+        deposit_from,
+        deposits,
+        spends,
         resumed,
     })
 }
@@ -361,6 +406,50 @@ pub(crate) struct Pages {
     /// under `CHAIN_DERIVED`: the association tree rebuilt and checked against the block's newest association root,
     /// and the deposits read (from the cursor's position at its epoch, else from 0) with their `excluded` flags
     pub assoc: Option<FinalAssoc>,
+    /// the deposit records from `deposit_from` (under `CHAIN_DERIVED` the association pages' first position) to
+    /// `depositLabels.length`, and the spend records from the cursor's to `spendCount` (ZAP-0010, ZAP-0013)
+    pub deposit_from: u64,
+    pub deposits: Vec<DepositRow>,
+    pub spend_count: u64,
+    pub spends: Vec<SpendRow>,
+}
+
+/// A deposit record of the `poolDeposits` pages (ZAP-0010), as read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct DepositRow {
+    pub label: W,
+    pub depositor: W,
+    pub reference: W,
+    pub leaf_index: u64,
+    /// 1 hidden, 2 public
+    pub source: u8,
+    pub excluded: bool,
+}
+
+/// A spend record of the `poolSpends` pages (ZAP-0013), as read: the nullifier, its record word and its `wMemo`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct SpendRow {
+    pub nf: W,
+    pub record: W,
+    pub w_memo: W,
+}
+
+impl Pages {
+    /// The cursor after these pages, for the next read from them (a checkpoint's).
+    pub(crate) fn cursor(&self) -> Cursor {
+        let (assoc, epoch) = match &self.assoc {
+            Some(a) => (a.head.tree.clone(), a.head.epoch),
+            None => (self.from.assoc.clone(), self.from.epoch),
+        };
+        Cursor {
+            tree: self.tree.clone(),
+            delivery: self.delivery_count,
+            assoc,
+            epoch,
+            deposit: self.deposit_from + self.deposits.len() as u64,
+            spend: self.spend_count,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -429,9 +518,37 @@ async fn pages_of(
             })
         }
     };
+    let deposits = r
+        .deposits
+        .iter()
+        .map(|[label, depositor, reference, w2]| {
+            Ok(DepositRow {
+                label: *label,
+                depositor: *depositor,
+                reference: *reference,
+                leaf_index: field(w2, "deposits[V].leafIndex")?,
+                source: u8::try_from(field(w2, "deposits[V].source")?)
+                    .map_err(|_| SdkError::Internal)?,
+                excluded: field(w2, "deposits[V].excluded")? != 0,
+            })
+        })
+        .collect::<Result<_, SdkError>>()?;
+    let spends = r
+        .spends
+        .iter()
+        .map(|[nf, record, w_memo]| SpendRow {
+            nf: *nf,
+            record: *record,
+            w_memo: *w_memo,
+        })
+        .collect();
     Ok(Pages {
         block: number,
         hash: hash.0,
+        deposit_from: r.deposit_from,
+        deposits,
+        spend_count: field(&r.counters, "spendCount")?,
+        spends,
         from,
         resumed: r.resumed,
         assoc,

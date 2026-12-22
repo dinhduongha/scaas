@@ -116,6 +116,36 @@ fn idx(i: u64) -> W {
     be(i)
 }
 
+/// The slots of a final read's deposit records from position `d0` and spend records from `s0` over the page set's
+/// `words` (the label list's and the spend list's lengths, every record's words), computed from the pin.
+fn record_slots(words: &Words, d0: u64, s0: u64) -> BTreeSet<String> {
+    let get = |slot: &W| words.get(&hx(slot)).map_or([0; 32], |w| w32(w));
+    let mut s = BTreeSet::new();
+    let len = pin_slot("depositLabels.length");
+    s.insert(hx(&len));
+    let n = u64::from_be_bytes(get(&len)[24..].try_into().unwrap());
+    let data = scaas_ua::keccak256(&len);
+    for i in d0..n {
+        let label = get(&add(&data, i));
+        s.insert(hx(&add(&data, i)));
+        for l in [
+            "deposits[V].depositor",
+            "deposits[V].ref",
+            "deposits[V].excluded",
+        ] {
+            s.insert(hx(&keyed(l, &label)));
+        }
+    }
+    let count = get(&pin_slot("spendCount"));
+    for i in s0..u64::from_be_bytes(count[8..16].try_into().unwrap()) {
+        let nf = get(&keyed("spends[U]", &idx(i)));
+        s.insert(hx(&keyed("spends[U]", &idx(i))));
+        s.insert(hx(&keyed("nullifiers[V]", &nf)));
+        s.insert(hx(&keyed("withdrawMemos[V]", &nf)));
+    }
+    s
+}
+
 /// The token's slots of a final read from leaf `l0` and delivery `d0` of a pool of `next` leaves and `dc` records.
 fn final_slots(l0: u64, next: u64, d0: u64, dc: u64) -> BTreeSet<String> {
     let mut s = BTreeSet::new();
@@ -410,11 +440,30 @@ async fn pool_reads_are_whole_pages() {
         .unwrap();
     only_words_and_code(&c);
     let (slots, _) = token_slots(&c, &token);
-    assert_eq!(
-        slots,
-        final_slots(0, 10, 0, 2),
-        "whole pages from position 0"
+    let (words, _) = set(h, "full");
+    let mut want = final_slots(0, 10, 0, 2);
+    want.extend(record_slots(&words, 0, 0));
+    assert_eq!(slots, want, "whole pages from position 0");
+    // every deposit record and every spend record of the pool, each as stored
+    assert_eq!((p.deposit_from, p.spend_count), (0, p.spends.len() as u64));
+    assert!(
+        !p.deposits.is_empty() && !p.spends.is_empty(),
+        "the history has both"
     );
+    for d in &p.deposits {
+        let word = |l: &str| w32(&words[&hx(&keyed(l, &d.label))]);
+        assert_eq!(
+            (d.depositor, d.reference),
+            (word("deposits[V].depositor"), word("deposits[V].ref"))
+        );
+        assert!(
+            d.leaf_index < 10 && (d.source == 1 || d.source == 2),
+            "{d:?}"
+        );
+    }
+    for x in &p.spends {
+        assert_eq!(x.record, w32(&words[&hx(&keyed("nullifiers[V]", &x.nf))]));
+    }
     let codes: BTreeSet<String> = log(&c)
         .iter()
         .filter(|r| r["method"] == "eth_getCode")
@@ -429,16 +478,14 @@ async fn pool_reads_are_whole_pages() {
     );
     // from the reader's last position: no leaf, no record again
     forget(&c);
-    let from = Cursor {
-        tree: p.tree.clone(),
-        delivery: p.delivery_count,
-        ..Cursor::default()
-    };
-    let q = final_pages(&s, "local", &token, &from).await.unwrap();
+    let q = final_pages(&s, "local", &token, &p.cursor()).await.unwrap();
     assert!(q.leaves.is_empty() && q.deliveries.is_empty());
+    assert!(q.deposits.is_empty() && q.spends.is_empty());
     assert_eq!(q.root, p.root);
     only_words_and_code(&c);
-    assert_eq!(token_slots(&c, &token).0, final_slots(10, 10, 2, 2));
+    let mut want = final_slots(10, 10, 2, 2);
+    want.extend(record_slots(&words, p.deposits.len() as u64, p.spend_count));
+    assert_eq!(token_slots(&c, &token).0, want);
 }
 
 /// ZAP-0056 "Which block": every word and code of a final read at the final block's hash, of a head read at the head's.
@@ -699,6 +746,7 @@ async fn head_epoch_rereads_from_zero() {
         delivery: 0,
         assoc: a.tree.clone(),
         epoch: a.epoch,
+        ..Cursor::default()
     };
     let data = scaas_ua::keccak256(&pin_slot("depositLabels.length"));
     let label_reads = |c: &Fake| {

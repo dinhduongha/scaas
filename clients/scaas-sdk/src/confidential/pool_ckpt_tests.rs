@@ -35,16 +35,10 @@ fn sec(s: &str) -> Arc<SecretBytes> {
 }
 
 fn mark_of(p: &Pages) -> Mark {
-    let a = p.assoc.as_ref();
     Mark {
         number: p.block,
         hash: p.hash,
-        cursor: Cursor {
-            tree: p.tree.clone(),
-            delivery: p.delivery_count,
-            assoc: a.map_or_else(TreeState::empty, |a| a.head.tree.clone()),
-            epoch: a.map_or(0, |a| a.head.epoch),
-        },
+        cursor: p.cursor(),
     }
 }
 
