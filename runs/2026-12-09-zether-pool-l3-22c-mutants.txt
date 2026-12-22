@@ -1,0 +1,17 @@
+# 22c mutants at commit e0eaea321 (name | outcome | test)
+rec-entry-recheck-skipped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover recover_entry_without_spend_rechecked
+rec-page-word-for-double-index | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover recover_named_words_bounds
+rec-index-named-twice | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover recover_named_words_bounds
+rec-named-word-not-reduced | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover recover_named_words_bounds
+rec-named-index-past-the-tree | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover recover_named_words_bounds
+rec-change-past-the-tree | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover recover_named_words_bounds
+rec-word-count-after-words | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover recover_named_words_bounds
+rec-no-entry-without-spend | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover recover_continues_from_entry_alone
+rec-continuation-root-from-own-position | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover recover_continuation_names_line_by_label
+rec-head-alone-not-advanced | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover recover_continues_from_entry_alone
+rec-root-entry-beside-its-head | survived | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover recover_continues_from_entry_alone
+rec-live-nullifier-withheld | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover recover_live_nullifier_is_the_later_spend
+rec-live-value-of-the-start | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover recover_partition_equals_the_whole_run
+rec-undetermined-continued-as-own | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover recover_undetermined_settled_by_later_run
+rec-superseded-head-of-unknown-value-kept | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_recover recover_undetermined_settled_by_later_run
+15 mutants, 14 killed, 1 survived (0 killed elsewhere), 0 not loaded
