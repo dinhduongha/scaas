@@ -240,7 +240,7 @@ is the pool's auditor link (overview §1 ruling 7), a creation option, off by de
 What the auditor reads is Zether's own rule (CTR-ZTH-0049): under `FULL` the auditor key opens every leg of every
 transfer, so it reads `N`, `T` and `F`. If the state holds the auditor key, T2's and T3's "the state does not learn
 `N`" does not hold on that token. Under `OPTIONAL` the sender may leave the auditor out (CTR-ZTH-0042); the tax is
-enforced by the proof either way. Question Z1.
+enforced by the proof either way. The built rule stands (owner 2026-12-22, question Z1).
 
 ### 5.6 `payId` and the envelope
 
@@ -257,9 +257,9 @@ envelope to the tax account, off by default; no clear `payNo` on a confidential 
 - **The KEM key.** The owner's ruling is a new key attribute of the UA (PQZ note, question 34). The registry
   already specifies the mechanism it fits: the payment KEM record of ZAP-0054, per `(ua, family)`, ML-KEM-1024 with
   X25519, with versions, rotation, a seed path and views, families `zether-pool` and `pqz-pool`, open to a Zether
-  UA. Proposal (the controller's, pending the owner's confirmation; the same text as the PQZ note's §4.7): the new
-  attribute is a new family of that record, not a new record type, for example one family per design (`pqz-pay`,
-  `zether-pay`) or one shared family `pay`, with its own key and seed path and never a pool family's key. The spec
+  UA. Ruled (owner 2026-12-22; the same text as the PQZ note's §4.7): the new
+  attribute is a new family of that record, not a new record type, with its own key and seed path and never a
+  pool family's key. This note takes one shared family `pay` (a name the spec may change): the envelope's format is the same in both designs, and a UA belongs to one design by its kind, so two families would never both serve one UA. The spec
   to amend is ZAP-0054's, in place of, or beside, the UA-6 key-attribute design.
 - **Storage.** The Zether pool keeps delivery records in state by SSTORE2; the envelope is stored the same way, on
   both routes.
@@ -361,11 +361,12 @@ being visibly a purchase. Timing links a deposit and a quick purchase, as in eve
 
 Every rule of the PQZ note's §8 carries over without a new decision, with the readings stated above ("proves
 again" for "signs again"; the tax account and a hidden-fee relayer hold Zether accounts; the dearest pool
-combination waits for a measurement, as the PQZ pool's hidden fee does). One point is Zether's own:
+combination waits for a measurement, as the PQZ pool's hidden fee does). One point was Zether's own, and is answered:
 
 - **Z1. On a token with `auditorMode = OPTIONAL`, may a taxed payment leave the auditor out?** As built the sender
   chooses, per transfer (CTR-ZTH-0042). The tax is enforced by the proof in either case; what an opt-out removes is
-  the auditor's view of `N`. Proposal: the built rule stands for the taxed payment too.
+  the auditor's view of `N`. *Answered (owner 2026-12-22): as proposed. The built rule stands: on an `OPTIONAL`
+  token the payer chooses whether the auditor copies are present, on the taxed payment too.*
 
 ## 10. Ready for spec
 
@@ -393,7 +394,7 @@ they start. Every figure for the taxed forms in this note is an estimate.
   beside ZAP-0061 to ZAP-0065, its row in the relay table (ZAP-0084), its gas rows.
 - CTR-AS-0018 (O8), ARCH-POS-0017, the fee-floor bit, the tax modes and the tax-account mapping: one text for both
   designs, naming Zether's relations beside PQZ's.
-- ZAP-0054 (the payment KEM record): the new family for the envelope's key, once the owner confirms that route.
+- ZAP-0054 (the payment KEM record): the new family `pay` for the envelope's key (owner 2026-12-22).
 - Vectors: the shared known-answer table of the rule set; Zether's own proof vectors in `zether-prover` and every
   client.
 

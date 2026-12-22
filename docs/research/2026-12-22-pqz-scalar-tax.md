@@ -512,9 +512,8 @@ So:
   `zether-pool` (1) and `pqz-pool` (2); any registered UA may publish one. The UA-6 design
   (`docs/superpowers/specs/2026-10-20-ua6-encryption-key-attributes.md`) names the PQZ key as an attribute and no
   KEM key; the chat KEM key is CTR-UA-0032's separate record and is never a payment key.
-- **Proposal (the controller's, pending the owner's confirmation): the new attribute is a new family of that
-  record, not a new record type.** For example one family per design (`pqz-pay`, `zether-pay`) or one shared family
-  `pay`. It then has its own key and seed path, never a pool family's key, and inherits the versions, the rotation,
+- **Ruled (owner 2026-12-22): the new attribute is a new family of that record, not a new record type.** This
+  note takes one shared family `pay` (a name the spec may change): the envelope's format is the same in both designs, and a UA belongs to one design by its kind, so two families would never both serve one UA. It has its own key and seed path, never a pool family's key, and inherits the versions, the rotation,
   the views and the write entry. The spec to amend is ZAP-0054's (and `contracts/accounts.md`, where that rule moves
   when built), in place of UA-6 or beside it: UA-6 only if the key is also to be supplied at registration. What the
   spec adds: the family and its number in the registry release's list; the envelope naming the family and the key
@@ -1213,8 +1212,8 @@ ruling. The list for the spec follows the questions.
     "never refused" for confidential payments; the spec amends that entry (Change text proposed in §4.7).
 34. **The envelope's key.** *Answered (owner 2026-12-22): a new UA key attribute for the KEM key (ML-KEM).* The
     registry already specifies a payment KEM record with families, versions and rotation (ZAP-0054; §4.7,
-    corrected). Proposal (the controller's, pending the owner's confirmation): the new attribute is a new family of
-    that record, and the spec amends ZAP-0054's spec in place of, or beside, the UA-6 design.
+    corrected). *Answered (owner 2026-12-22): the new attribute is a new family of that record, not a new record
+    type;* named `pay` here, one family for both designs, and the spec amends ZAP-0054's spec in place of, or beside, the UA-6 design.
 35. **Is the envelope kept in contract state?** *Answered (owner 2026-12-22): yes, like the sender memo.*
 36. **A second envelope to the tax account?** *Answered (owner 2026-12-22): optional, off by default.*
 
@@ -1238,7 +1237,7 @@ ruling. The list for the spec follows the questions.
   registry-key tokens too); a relayer does not check its opening before relaying. In the pool on opening tokens:
   fee modes (a) and (b) only, until measured.
 - Payment reference: an optional `payId` as a statement word; an optional envelope to the seller under a new ML-KEM
-  key attribute of the UA, stored in state; an optional second envelope to the tax account, off by default; no
+  key attribute of the UA (a new family `pay` of the payment KEM record, ZAP-0054), stored in state; an optional second envelope to the tax account, off by default; no
   clear `payNo`.
 
 **To measure first.** The Ligero proof size and prover time of `R_NOTE_OUT_TAX` at each set, for two legs and for
@@ -1262,8 +1261,8 @@ is an estimate. Timing and gas runs are asked for before they start.
 
 **Left to the spec, not to the owner.**
 
-- The family of the payment KEM record that carries the new key attribute (one per design, or one shared), once
-  the owner confirms that route; scheme 1 of that record is ML-KEM-1024 with X25519, and it rotates by version.
+- The final name and number of the payment KEM record's new family (`pay` here, one for both designs); scheme 1 of
+  that record is ML-KEM-1024 with X25519, and it rotates by version.
 - Where the second envelope is switched on: the token's tax configuration, or the payer.
 - The number, name and holders of the fee-floor bit (bit 33 `FEE_FLOOR` is a proposal), and the kinds it is valid
   on.
