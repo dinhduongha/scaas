@@ -578,8 +578,12 @@ before this Change is corrected by the L3 fix (the L3 plan's Task 22, its additi
 live opening, which is "the live opening of a line" of ZAP-0078's Change of 2026-12-14 (1), whether or not the line
 has a spend: a received note's reopenable entry, as `poolScan` writes it; a head at the root of an own deposit and
 of a `CREATOR` deposit the handle follows; a change's head; a head of unknown value where the handle lacks the
-value, an undetermined deposit's included. A root entry handed (reopenable, imported) is returned as handed and
-never replaced. Each entry is named by public fields: its line's root position, its own position, its mark. (ii)
+value, an undetermined deposit's included. An own deposit's opening may rest sealed: the plan's earlier "never
+kept" was economy, not secrecy. The entry is sealed under a key of the handle's own `branchSeed`, which derives
+that opening, so at every tier a stolen store gives nothing without the seed and nothing its holder lacks with it;
+what grows is the count of sealed entries, one per followed line, and their public names. A root entry handed (reopenable, imported) is returned as handed and
+never replaced. Each entry is named by public fields: its line's root position (a run that started the line at
+its root; a continuation names the line as (2) says), its own position, its mark. (ii)
 The nullifier of that live note (for an undetermined deposit, the one under the handle's `nk` at the record's leaf
 index). It is of `poolScan`'s class: the one secret-derived output, kept by the caller to match the spend pages
 locally, never sent in a read (ZAP-0056). So "the nullifiers the traversal matches" above reads with it. A line the
@@ -590,8 +594,13 @@ tree's leaf count, the spend records handed, the leaf word at each handed entry'
 record's change index, **each word named by its index**, beside a contiguous page or without one, and under
 `CREATOR`, for the spend of an unpassed own note, the delivery evidence around the change as before. It takes no
 input of the line's root (no deposit record, nonce window, transfer words or delivery record of it) and none of the
-line's earlier spends: a line continues from its entry alone, and the result names it by the entry's root position
-and position. A run over a page still starts the roots that lie in that page.
+line's earlier spends: a line continues from its entry alone. **How a continued line is named** (fix of
+2026-12-22, review P2-2): by the line's label, which the entry holds inside the seal and the run that started the
+line already returned, and by the handed entry's position. A value entry holds no root position (its plaintext,
+(3), is unchanged: no byte, box label or vector moves), the continuation is handed none, and `ua-rs` returns none
+for such a line, never the entry's own position in its place: the caller's line record keeps the root position
+beside the label. A head of unknown value holds its line's root position and returns it. A run over a page still
+starts the roots that lie in that page.
 (3) **What the entry holds, and how it fails.** An entry is of one fixed length whatever the line's length, sealed
 with AES-256-GCM under the box key and associated data above, so it serves one UA, pool, handle tier and scope. Its
 plaintext is the mark, the position, and the note's value, label, `ρ`, `passed`, `k` and owner address; a head of
@@ -621,7 +630,9 @@ neither the note's leaf nor its delivery record: followed; an own deposit the sa
 deposit record, nonce or transfer; a change two pages above its note followed in one continuation, not waiting; an
 undetermined deposit settled own by a later run; each line's returned nullifier equal to the `nf` of its later
 spend record; the partition property over ZAP-0053's recovery list; each refusal and the stale case of (3) and (4)
-alone, the whole input beside it as control. Mutants: the recheck of a handed entry skipped; the page's word taken
+alone, the whole input beside it as control; a continuation handed no deposit record names its line by the label
+and returns no root position, a head of unknown value its kept one. Mutants: the recheck of a handed entry skipped;
+a continued line's root taken from the entry's own position; the page's word taken
 for an index named twice; no entry written for a line with no spend; the named words' count read after the words.
 
 **The SDK's own records** (the same class as the PQZ design's Codex re-read of 2026-12-14, A-4; controller call 296

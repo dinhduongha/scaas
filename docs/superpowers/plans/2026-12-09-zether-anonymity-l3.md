@@ -319,17 +319,21 @@ Roles are the spec's; names and homes are controller call 1.
     any parse. A caller with more lines than one command takes follows them in further commands over the same
     pages: the bound is a command's, never the store's. **What an entry is** (fix round 3, R3-1, R3-2; the marks,
     by what gives the opening again): **reopenable** (a kept `ρ` of a received note: its delivery record opens
-    it again); **head** (the live opening of a line past its first spend, a change note's; Task 22);
+    it again); **head** (the live opening of a line past its first spend, a change note's; Task 22; since the spec fix of
+    2026-12-22 also the live opening of a line with no spend, at the root of an own deposit and of a followed
+    `CREATOR` deposit: ZAP-0074's Change of that day);
     **outgoing** (under `LINEAGE`, the opening of a deposit this handle built for another owner, Task 16; the
     paid request, the seed and the deposit's record give it again, Task 21; under `CREATOR` the creator memo and
     the seed give it and none is kept); **imported** (a replacement opening `poolImport` took: no record opens
     it); **head, value unknown** (Task 22: the continuation of a line whose value the handle does not know; it
-    holds no value and no proving call takes it). An own deposit's opening is never kept: the seed and its record
-    give it. A line's later head supersedes its earlier one: the caller may drop the earlier, and an earlier one
+    holds no value and no proving call takes it). An own deposit's opening was never kept (economy: the seed and its
+    record give it); since the spec fix of 2026-12-22 its live opening is kept as a head, with or without a spend
+    (ZAP-0074's Change of that day (1), which says why this reveals nothing new). A line's later head supersedes its earlier one: the caller may drop the earlier, and an earlier one
     handed back is rechecked and followed from again, to the same result. An entry leaves the store only as stale
     (its position holds another leaf, ZAP-0074, or no leaf: it lies at or above the tree's canonical leaf count,
-    Task 10's rule; fix round 5, R5-3) or as a superseded head. A line crosses two page runs by its head
-    entry and by nothing else (Task 22): no command carries a line's past.
+    Task 10's rule; fix round 5, R5-3) or as a superseded head. A line crosses two page runs by the sealed
+    entry of its live opening (a head; since the spec fix of 2026-12-22 also a root entry of a line with no spend)
+    and by nothing else (Task 22): no command carries a line's past.
 13. **What "no route signs a pool struct unchecked" binds** (2026-12-14; fix round 2, R2-5; fix round 3, R3-4;
     fix round 4, R4-1).
     `ua-rs` has signing routes that never see a struct. Task 16 Step 1 takes the inventory from the tree, not
@@ -1623,24 +1627,35 @@ authenticated under the handle's key and of one fixed length whatever the line's
   the call was not given is not advanced and is returned as it was.
 - A run given no box is a first run: it answers for the pages given; `ua-rs` holds nothing between calls.
 - **Added (spec fix 2026-12-22; ZAP-0074's Change of that day; found by the L4 build).** The bullets above are
-  read with it, and "a line crosses two page runs by its head entry and by nothing else" and "an own deposit's
-  opening is never kept" (Task 10) give way to it. Required properties: (1) every line the run follows that ends
+  read with it; Task 10's two sentences it changes (what crosses two runs; an own deposit's opening) and the head
+  mark's meaning are edited in place, with the date. Required properties: (1) every line the run follows that ends
   live or waiting returns the sealed entry of its live opening, with or without a spend (a received note's
   reopenable entry, as `poolScan`'s; a head at the root of an own deposit and of a followed `CREATOR` deposit; a
-  head of unknown value for an undetermined deposit), and the live note's nullifier as a public output; (2) the
+  head of unknown value for an undetermined deposit), and the live note's nullifier (secret-derived, of
+  `poolScan`'s class: the caller keeps it sealed, never logged or sent; no public output); (2) the
   command takes leaf words named by index, beside or without its contiguous page, at most one per entry and one
   per spend record handed, the count checked before any word; a word `≥ r`, an index named twice, one the page
   also covers and one at or above the leaf count are `Argument` before any key; (3) a handed live-opening entry
   continues its line with no root input (no deposit record, nonce window, transfer words or delivery record), the
-  result named by the entry's root position and position; a head no root reached is advanced, not returned as
+  result named by the line's label and the handed entry's position; no root position is returned for a value
+  entry, never the entry's own position in its place, and a head of unknown value returns the one it holds (the
+  entry's 118 B form unchanged); a head no root reached is advanced, not returned as
   handed; (4) the stale, `Aead` and `Argument` cases of ZAP-0074 (3); (5) any partition into runs equals the whole
   run. Tests: `recover_continues_from_entry_alone` (a received note, then an own deposit: the second run's page
   holds neither the root's leaf nor its record), `recover_change_two_pages_up_not_waiting`,
   `recover_undetermined_settled_by_later_run`, `recover_live_nullifier_is_the_later_spend`,
   `recover_named_words_bounds` (each refusal alone, the whole input as control), the partition property over
-  `state.json`; `recover_returns_no_secret`'s closed field list gains the live nullifier. Mutants:
-  `rec-entry-recheck-skipped`, `rec-page-word-for-double-index`, `rec-no-entry-without-spend`,
-  `rec-word-count-after-words`. The record type encoding gains two kinds, appended: a line's public outputs and an
+  `state.json`; `recover_continuation_names_line_by_label` (a continuation handed no deposit record: the label
+  returned, no root position for a value entry, the kept one for a head of unknown value; the same line started
+  at its root in one run returning its root position, the control); `recover_entry_without_spend_rechecked` (an
+  entry of a line with no spend whose position holds another word: stale, nothing derived; the genuine word:
+  followed, the control); `recover_entry_of_another_scope_is_aead` (another UA, pool, tier and scope, and one byte
+  changed, each alone: `Aead`, nothing of any entry used); `recover_stale_entry_restarts_at_its_root` (a position
+  at the leaf count; a later run handed the root's inputs follows the line);
+  `recover_returns_no_secret`'s closed field list gains the live nullifier, marked secret-derived. Mutants:
+  `rec-entry-recheck-skipped` (killed by `recover_entry_without_spend_rechecked`),
+  `rec-page-word-for-double-index`, `rec-no-entry-without-spend`, `rec-word-count-after-words`,
+  `rec-continuation-root-from-own-position` (killed by `recover_continuation_names_line_by_label`). The record type encoding gains two kinds, appended: a line's public outputs and an
   owed step (ZAP-0078).
 - Every line followed gets its head (owner 2026-12-14; fix round 4, R4-3): there is no limit to reach, and the
   result set has no `head not kept`. A run follows the lines whose heads or roots it is handed, at most

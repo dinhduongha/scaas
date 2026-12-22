@@ -617,6 +617,33 @@ checkpoint with a line advanced past it; versions 1 and 2 with a delivery under 
 position in the recorded trace of each. Mutants: only the first match followed; a stale entry kept; the first
 listed version alone tried.
 
+**Added (fix of 2026-12-22 after the review of that Change; ZAP-0078, ZAP-0056).** Required properties: the live
+nullifier rests sealed in the line record and appears in no log, event, trace or request; an incoming handle keeps
+no line record; **the loop ends**: a line is matched again only when the run returned a nullifier other than the
+one handed, a line returned waiting or as it was is handed once more with the named evidence from the same read
+(this bounds "retry it with the missing evidence" above), then committed as waiting with its record's ordinal,
+shown waiting, and handed first by the next scan: at most two continuations per spend record of the new pages and
+two per line found waiting; **a record behind its checkpoint**: the checkpoint (Task 6's record) carries ZAP-0078's
+`linesDigest` over the live and waiting line records and their entries, written in their commit and taken again
+before any match, and a difference drops the pool scope's line records, entries and checkpoint and rereads from
+position 0; a line whose root lies at or above a surviving checkpoint's leaf count is dropped whole; the version
+list is read under ARCH-POS-0015's decryption-read rule and a list above the bound refuses the scan. Tests:
+`scan_rereads_when_a_line_record_is_behind_its_checkpoint` (an entry and line record of one spend earlier put back
+under the newer checkpoint, over a plain `SecureStore`: a reread from 0, the note shown spent; the untouched store
+scanning from its checkpoint with no reread, the control; red before the digest: the note shown live);
+`scan_rereads_when_a_line_record_is_missing`; `whole_store_put_back_scans_on_from_its_checkpoint` (the same notes
+as a fresh wallet's, no reread from 0); `scan_ends_on_a_line_returned_waiting` (the delivery evidence under
+`CREATOR` withheld: the continuations counted, at most the bound, the note shown waiting, never live; the next
+scan with the evidence served follows it; the evidence served at once, the control);
+`reorganised_line_with_its_root_past_the_checkpoint_dropped_whole`; `incoming_handle_keeps_no_line_record`;
+`live_nullifier_in_no_log_or_request` (a byte search of the trace, the events and the logs, a planted value as the
+positive control); `version_list_above_the_bound_refused_before_any_element` (the element reads counted at zero; a
+list at the bound scanned, the control); `version_of_another_seed_skipped` (a group UA: the member's own versions
+tried, the other member's skipped with no fault); `version_list_read_under_the_decryption_read_rule` (one node
+leaving version 2 out: under the majority option the delivery found). Mutants: `scan-skips-the-lines-digest`,
+killed by the first; `scan-rematches-an-unchanged-nullifier`, killed by the waiting test's count;
+`version-list-elements-before-length`, killed by the bound test; `scan-keeps-a-line-rooted-past-the-cut`.
+
 **Added (L3 plan review U-10, 2026-12-14; ZAP-0053's recovery on `dev`):** `poolRecover` (L3 Task 22) also returns a deposit as `unattributed`, as `own or outgoing, undetermined`, and a line's successor as `not followed`; the scan keeps each as returned, shows an `unattributed` deposit as such and outside the history and the balance, and turns it into an outgoing or an own one only from a record of the sealed store (Task 5), never by inference.
 
 **Restated from the spec (round 2):** ZAP-0077's round-2 control (review Z-14): a received `LINEAGE` note from a public deposit at a full tree shown with the cooperative exit (ZAP-0069), the same note below a full tree shown spendable as control.
@@ -948,6 +975,16 @@ Tests: `owed_step_not_signed_after_restart_without_confirmation` (restart with t
 signature produced, zero sends, the step pending; then the confirmation: one new row);
 `owed_step_record_holds_no_signature`; the waited record landed by another device; the first step expired with no
 record: the record deleted, nothing signed. Mutant: the owed step signed at restart, killed by the first.
+**What a restart is** (spec fix 2026-12-22; owner: no): a new process; the first confirmation is held in the
+memory of the process that took it and never written. **An unlock within the session** signing with no new
+confirmation, as said above, is the writer's reading, not the owner's ruling (owner: no, the owner may override).
+Tests added: `owed_step_signed_after_unlock_in_session` (the key locked and unlocked in one process, the waited
+record final: one new row with no new confirmation; the control of the restart test);
+`owed_step_record_holds_no_signature_and_no_confirmation` (the stored bytes after the review's confirmation);
+`owed_step_record_changed_in_one_byte_refused` (nothing signed, zero sends; the unchanged record proceeding, the
+control); `owed_step_failing_a_check_at_prepare_refused_and_deleted` (a ZAP-0077 check made to fail after the
+record was written: refused by name, zero sends, the record gone; the passing step, the control). Mutants:
+`owed-step-confirmation-persisted`, killed by the restart test; `owed-step-record-kept-after-a-failed-check`.
 
 - [ ] **Step 1: tests:** publish and land a version. Exercise the KEM writes on empty, version-1-only
   and version-7-only registries. With 7 dedicated and no published or pending request, only version 1 is
@@ -1585,7 +1622,12 @@ counters. No read singles out a note. A gateway status never settles a row and n
 - Compare ASP sequences without subtraction. Below `seq` the post is pending regardless of slot contents.
   While `seq ≤ aspSeq < seq + 30`, the slot's matching root means landed and a different one consumed.
   At `aspSeq ≥ seq + 30` show **sequence passed** when state alone cannot identify the post.
-  Where available the `PoolAspRoot` event decides it.
+  Where available the `PoolAspRoot` event decides it. **Its stored value** (ZAP-0077's spec fix of 2026-12-22):
+  the row is Ended and stored `consumed`, shown "sequence passed"; stored `landed` only where a final read holds
+  `PoolAspRoot(root, seq)` with the publication's own root; no other value. Tests:
+  `asp_post_rotated_out_stored_consumed`, `asp_post_rotated_out_with_its_own_root_event_stored_landed`,
+  `asp_post_rotated_out_with_another_roots_event_stored_consumed`; mutant `asp-rotated-out-landed-on-any-event`
+  (`landed` stored on any event at that `seq`), killed by the third.
 - With the record absent and no consumption, expire an attempt only past its `validUntilBlock` at
   finality. For a hidden deposit use the earlier of the entry's and `t.validUntilBlock`. Expire the
   operation only when every attempt has expired.

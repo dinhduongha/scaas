@@ -1111,11 +1111,22 @@ the review), `register-reproves-at-sign` (the proof made again in `prepare_regis
 **Added (2026-12-22; PQP-0117's Changes of that day).** What is owed is kept as the owed-step record (spec fix): no
 signature, no built transaction. **After a restart the owed step is confirmed again before it is signed** (owner
 2026-12-22; owner: yes): "pending until the next unlock" above holds for an unlock within the session; after a
-restart the step is prepared, quoted and signed only on a new confirmation. Test:
+restart the step is prepared, quoted and signed only on a new confirmation. A restart is a new process; the first
+confirmation is held in memory only and never written (spec fix; owner: no). That an unlock within the session
+signs with no new confirmation is the writer's reading (owner: no, the owner may override), not the ruling. Tests,
+the Zether L4 plan's Task 11 ones of this day in this pool's terms, each by its name there:
 `owed_step_not_signed_after_restart_without_confirmation` (no signature produced and zero sends until the
-confirmation, then one new row); mutant: the owed step signed at restart. Tasks 10 and 11 take PQP-0117's
-"following a line across scans" (the line record with its live nullifier, the local match, the named words, no
-root input for a kept line) and PQP-0092's "the versions a scan tries" with the tests named there.
+confirmation, then one new row), `owed_step_signed_after_unlock_in_session` (its control),
+`owed_step_record_holds_no_signature_and_no_confirmation`, `owed_step_record_changed_in_one_byte_refused`,
+`owed_step_failing_a_check_at_prepare_refused_and_deleted`; mutants: the owed step signed at restart; the
+confirmation written to the record. Tasks 10 and 11 take PQP-0117's
+"following a line across scans" (the line record with its live nullifier kept sealed, the local match, the named
+words, no root input for a kept line, the loop's bound, the checkpoint's `linesDigest`) and PQP-0092's "the
+versions a scan tries", with the Zether L4 plan's Task 7 tests of this day in this pool's terms, each by its name
+there: `scan_rereads_when_a_line_record_is_behind_its_checkpoint` with its control,
+`scan_ends_on_a_line_returned_waiting`, `version_list_above_the_bound_refused_before_any_element` (2,048 scanned,
+2,049 refused), `version_of_another_seed_skipped`; mutants: the digest not compared; a line matched again on an
+unchanged nullifier; the list's elements read before its length.
 
 **Restated from the spec (Codex re-read of 2026-12-14):** PQP-0116's first-receive row (B-5, C-3; ZAP-0077's row): version 1 first, then, for a call that names or publishes a dedicated version, that version once version 1 has landed, then only the request the call names. Tests: `first_request_under_a_dedicated_version_registers_version_1_first`, the same for `pqz_anon_publish_request`, `publish_kem_of_a_dedicated_version_registers_version_1_first` (a later version-1 request then issued with no registration; red under the count trigger), `no_second_version_1_send`. A dedicated version already registered is not sent again (fix re-read P-2): `sparse_registry_with_version_7_alone_sends_version_1_only`, one case per call, the fixture holding no published or pending request (re-read 3, P-8): `pqz_anon_request` and `pqz_anon_publish_request`: version 1 the only `setPaymentKemKey`, the request then issued under the held record; `pqz_anon_publish_kem` of the same dedication: version 1 the only write, no request and no republication, then a request under 7 issued as the control (red on a second write of 7, `UAKemVersion`); mutant `first-receive-resends-a-registered-version`.
 

@@ -548,13 +548,16 @@ head at the root of an own deposit, a change's head, a head of unknown value), n
 nullifier of its live note, of `poolScan`'s class: kept by the caller to match the spend pages locally, never sent
 in a read; (2) a call handed such an entry continues the line from it alone: it takes the leaf count, the records
 handed and the words at the entry's position and at each handed spend's change position, named by index, and no
-input of the line's root; (3) an entry is sealed under the box key and associated data above and is never returned
+input of the line's root; its result names the line by the handed entry's position and by the public field of
+the line the entry holds, and returns no root position the entry does not hold, never the entry's own position in
+its place (ZAP-0074 (2), review P2-2); (3) an entry is sealed under the box key and associated data above and is never returned
 in clear; it holds the line's live secret (a kept line's `v` and `ρ′`, a passed line's `ρ_i`) with its position,
 and a head of unknown value holds no value; an entry of another UA, pool or handle tier, or changed in one byte, is
 `Argument` with nothing read; one whose position holds other words, or lies at or above the leaf count, is
 unmatched: nothing is derived from it and its line starts again at its root; (4) the words named by index are at
-most one per entry and one per record handed, counted before any is read, and a word named twice or at or above
-the leaf count is `Argument` before any key is used; (5) a recovery in any partition into calls equals one whole
+most one per entry and one per record handed, counted before any is read, and a word that is not canonical (a
+coefficient `≥ q`), an index named twice, an index the page given also covers and an index at or above the leaf
+count are each `Argument` before any key is used (the four refusals of ZAP-0074 (4)); (5) a recovery in any partition into calls equals one whole
 call's over the same read. Tests: ZAP-0074's, in this pool's terms. SPECIFIED.
 
 **The SDK's own records** (Codex re-read of 2026-12-14, A-4; the overview's controller call 294). PQP-0117's kept
