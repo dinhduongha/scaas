@@ -1,4 +1,4 @@
-# 11 mutants at commit 0edb6be1d (name | outcome | test)
+# 11 mutants at commit 3eab09c70 (name | outcome | test)
 expect-skips-denomination | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact deposit::sign_public_deposit_refused_on_changed_term
 expect-skips-payout | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact sign_ragequit_refused_on_changed_term
 expect-skips-credit-key-version | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact sign_ragequit_refused_on_changed_term
@@ -11,6 +11,18 @@ pool-sign-first-structure | killed | CARGO_INCREMENTAL=0 ../../scripts/capped ca
 pool-sign-purpose-metatx | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact purpose_is_pqz_pool
 builder-zeroes-a-missing-field | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact ctx_rows
 generic-route-signs-pool-struct | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact generic_routes_refuse_the_pool_structs
+generic-route-signs-ZetherPoolCustody | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact generic_routes_refuse_the_pool_structs
+generic-route-signs-ZetherPoolCustodyDeposit | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact generic_routes_refuse_the_pool_structs
+generic-route-signs-UAPqzPoolDepositHidden | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact generic_routes_refuse_the_pool_structs
+generic-route-signs-UAPqzPoolExclude | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact generic_routes_refuse_the_pool_structs
+generic-route-signs-PqzVerifyRequest | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact generic_routes_refuse_the_pool_structs
+generic-route-signs-to-the-sink | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact generic_routes_refuse_the_pool_sink
+sink-read-by-its-spelling | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact generic_routes_refuse_the_pool_sink
+sink-not-looked-for-in-a-list | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact generic_routes_refuse_the_pool_sink
+record-routes-sign-a-pool-struct | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact record_routes_refuse_the_pool_sink
+deposit-signs-any-delivery | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact deposit::sign_public_deposit_refused_on_changed_term
+deposit-signs-a-record-for-self | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact deposit::sign_public_deposit_refused_on_changed_term
+holder-asks-for-a-disabled-member | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact non_holder_kind_refused
 pool-purpose-in-generic-list | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact pool_purposes_refused_on_digest_routes
 record-route-signs-payment-kem-quorum | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact record_routes_refuse_an_unchecked_payment_kem_record
 record-route-signs-payment-kem-slot | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact record_routes_refuse_an_unchecked_payment_kem_record
@@ -20,4 +32,4 @@ record-route-signs-custody-quorum | killed | CARGO_INCREMENTAL=0 ../../scripts/c
 record-route-signs-custody-slot | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact record_routes_refuse_an_unchecked_custody_record
 app-route-accepts-pool-purpose | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features app-core,vectors --test pqz_pool_typed -- --exact chain_bound_app_route_refuses_the_pool_purposes
 app-route-accepts-verify-request-purpose | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features app-core,vectors --test pqz_pool_typed -- --exact chain_bound_app_route_refuses_the_pool_purposes
-21 mutants, 21 killed, 0 survived (0 killed elsewhere), 0 not loaded
+33 mutants, 33 killed, 0 survived (0 killed elsewhere), 0 not loaded
