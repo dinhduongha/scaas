@@ -21,8 +21,8 @@ still cannot fail; the trust model does not change." This note tests it.
 it can move no value to the state. The target case needs the payer to prove the split inside the transfer relation:
 one new relation, `R_TX_TAX`, over the existing `R_TXM` (the multi-recipient transfer), with the rate supplied by the
 contract. The state's balance
-then grows by the existing homomorphic addition only. The same rule (net, tax, an optional minimum; the relayer fee a fixed public
-amount, or by a token's choice a hidden percentage) runs on two routes: from the buyer's confidential balance, or from the anonymity
+then grows by the existing homomorphic addition only. The same rule (net, tax, an optional minimum; a hidden relayer fee above a
+fixed public floor, or by a token's choice above a percentage floor) runs on two routes: from the buyer's confidential balance, or from the anonymity
 pool with the buyer hidden (§6).
 
 ## 2. PQZ as built: the facts used
@@ -383,26 +383,41 @@ balance's own range proof and `MAX_TOTAL_SHIELDED = 2^54` holding the top. Keepi
 one 64-bit range to the aggregate [estimate, not measured]. It is a change to Zether's own statement and vectors, a
 separate item from PQZ's.
 
-### 5.6 The relayer fee: a fixed amount recommended, a hidden percentage as an option (owner 2026-12-22)
+### 5.6 The relayer fee: hidden with a fixed public minimum recommended, a hidden percentage as an option (owner 2026-12-22)
 
-**The recommended form is a fixed amount** (owner 2026-12-22). It is the fee model that exists, unchanged:
+**The recommended form is a hidden fee with a fixed public minimum** (owner 2026-12-22): a fee ciphertext `F` to the
+relayer's key, with `F ≥ F_min`, where `F_min` is a fixed amount and not a percentage of `N`.
 
-- From a confidential balance the relayer is paid a public amount in the same token, signed by the payer: the
-  envelope's relay fee (`metatx.md` line 146), and on a PQZ debit `confidentialFee` to the beneficiary, with
-  `verifierFee` up to `verifierFeeMax` on an `OFFCHAIN` token (lines 863–869). They enter row 7 as the public digits
-  `f`. From the pool, the withdraw's context word binds the relayer and its public fee (the pool overview, line 155).
-- It costs nothing in the relation: `R_TX_TAX` has two legs (seller, tax account), no fee leg, no row 11.
-- It tells the relayer, and everyone, the fee, and nothing about `N`.
-- A relayer with a fee policy compares the public amount with its quote, as today; one without relays anyway.
+- **The row.** `F − F_min ≥ 0` by a second 16-digit decomposition, as row 10 does for `N`:
 
-**May a fixed fee be hidden?** It can: a fee ciphertext to the relayer's key with a public floor `f_min`, the proof
-showing `F ≥ f_min` by one 16-digit decomposition (79 witness bits [estimate], as row 10). The relayer decides on
-`f_min` and learns nothing about `N`. It buys little: the public sees the floor in place of the fee, at the price of
-a leg, a registered PQZ key for the relayer and one unit of its `K_MAX` per relay. Not proposed.
+  ```
+  row 12   x[i] + φ[i] + k⁗[i−1] = d_F[i] + 16·k⁗[i],   i < 16,  φ = digits(F_min) public,  x[i] ∈ [0, 16),
+           k⁗[−1] = k⁗[15] = 0,  k⁗[i] ∈ {0, 1}
+           hence F = F_min + X with X ≥ 0
+  ```
 
-**What `minAmt` still serves with a fixed fee.** Nothing for the relayer: its fee no longer depends on `N`. It
-remains a dust floor on the taxed payment and on credits to a tax account, and the guarantee behind the hidden
-percentage below when a token opts into that. A token with a fixed fee and no such need creates with `minAmt = 0`.
+  64 digit bits and 15 carry bits, about 79 witness bits [estimate], against about 500 for the percentage row 11.
+- **The legs.** `R_TX_TAX` has a third leg (the relayer) when a fee is present, and no fee leg at a fee of 0
+  (question 22); the same in `R_NOTE_OUT_TAX`.
+- **Where `F_min` lives.** In the token's configuration, a floor that can be changed, like `p_min` (question 23):
+  the contract writes the value in force into the statement, a raise waits the notice period and a decrease applies
+  at once (the same proposal), and the bit that holds the setter is open. `F_min < 2^64` and at most `maxShielded`.
+- **How a relayer decides.** By the public `F_min` and a valid proof: it relays, or refuses, without decrypting
+  anything (ARCH-POS-0013), and reads its fee after inclusion. A relayer may also relay with no check.
+- **What it reveals.** The public learns that a hidden fee of at least `F_min` is paid. The relayer learns `F`, and
+  nothing about `N`: the fee does not depend on the amount.
+- **Its cost beside the relation.** The relayer needs a registered PQZ key; each fee is a credit in its queue and one
+  unit of its `K_MAX`.
+
+**Beside today's public fee model, which stays.** The payer-signed relay fee in the same token (`metatx.md` line
+146), `confidentialFee` to the beneficiary and `verifierFee` up to `verifierFeeMax` on an `OFFCHAIN` token (lines
+863–869), and in the pool the public fee bound in the withdraw's context word (the pool overview, line 155) are
+unchanged and enter row 7 as the public digits `f`. A payment may use the public fee, the hidden fee, or neither.
+The public fee adds nothing to the relation and shows the fee to everyone.
+
+**What `minAmt` serves now.** Nothing for this form: the relayer's floor is `F_min`, whatever `N` is. `minAmt`
+remains a dust floor on the taxed payment and on credits to a tax account, and the guarantee behind the percentage
+opt-in below. A token with neither need creates with `minAmt = 0`.
 
 **The option: a hidden percentage.** `minAmt` was introduced for it (owner 2026-12-22): a token fee to the relayer
 that is hidden and charged as a percentage. The rest of this section is the variant with the exact rate public;
@@ -450,7 +465,7 @@ state, §4.4); a minimum order for a seller class; a floor on a bid or a fill. N
 
 The owner states: the relayer fee may be absent; when present it may be a percentage whose rate outsiders do not
 learn, with an optional public minimum rate, for example at least 1 %. This is the opt-in form; the recommended form
-is the fixed public amount of §5.6. It applies to both routes of §6.
+is the hidden fee with the fixed floor `F_min` of §5.6. It applies to both routes of §6.
 
 **The relation: no rate witness.** The buyer chooses `F`; the proof shows `10^6·F ≥ p_min·N` with `p_min` a public
 word. `Y = 10^6·F − p_min·N ≥ 0`, and with `F, N < 2^64` and `p_min ≤ 10^6 < 2^20`, `Y < 2^84`: 21 base-16 digits.
@@ -531,10 +546,10 @@ pool is a separate design with its own proofs and is not analysed.
 
 **The rule.** Public words, all written by the contract: the tax rate `ρ`
 (§4.1), the fee-rate floor `p_min` and the relayer (§5.7), the optional floor `minAmt` (§5), the tax account by the token's
-mapping (§4.4). Hidden: the net `N` to the seller and `T = ⌊ρ·N / 10^6⌋` to the tax account, with `N ≥ minAmt`. The
-relayer fee is a fixed public amount, as today (§5.6, recommended). On a token that opts in, it is a hidden fee `F`
-to the relayer with `10^6·F ≥ p_min·N` (§5.7), a third leg. Rows 8–10, and row 11 only with the opt-in, over the
-base-16 digits of each amount.
+mapping (§4.4), the fee floor `F_min` (§5.6). Hidden: the net `N` to the seller and `T = ⌊ρ·N / 10^6⌋` to the tax
+account, with `N ≥ minAmt`; and, when a relayer fee is paid, a third leg `F` to the relayer with `F ≥ F_min`
+(§5.6, recommended) or, on a token that opts in, `10^6·F ≥ p_min·N` (§5.7). No fee leg at a fee of 0. Rows 8–10
+and row 12, or row 11 with the opt-in, over the base-16 digits of each amount.
 
 | | Route (1): from the confidential balance | Route (2): from the pool |
 |---|---|---|
@@ -547,7 +562,7 @@ base-16 digits of each amount.
 | Public sees | the buyer's UA, the seller, the tax account, `ρ`, whether a hidden fee is paid and its `p` or `p_min`, `minAmt`, time | the seller, the tax account, `ρ`, whether a hidden fee is paid and its `p` or `p_min`, `minAmt`, time; not the buyer |
 | Seller learns | `N` and the buyer's UA | `N`; the buyer only from its own order data |
 | State learns | each `T`, the seller and the buyer's UA | each `T` and the seller; the buyer only with tracing on (§6.6) |
-| Relayer learns | the public data, its fixed fee included; with the opt-in hidden fee, `F` and a range for `N` (accepted, question 14) | the same, without the buyer |
+| Relayer learns | the public data and, after inclusion, its fee `F`; nothing about `N` with the fixed floor; a range for `N` with the percentage opt-in (accepted, question 14) | the same, without the buyer |
 | Buyer's anonymity set | none: the UA is public (a person only through a KYC provider) | every admitted deposit of the token, less what §6.5 lists |
 | Tax account (§4.4) | `taxAccountOf(S)`: the seller's entry, else the token's default | the same |
 
@@ -589,7 +604,7 @@ flowchart LR
   NT["a note of the buyer<br/>value v, in the tree"] --> W["taxed hidden withdraw (Ligero)<br/>v = N + T + F + fee + v′"]
   W -->|"Enc_pkS(N)"| S["seller S (public UA)"]
   W -->|"Enc_pkTax(T)"| G["tax account"]
-  W -->|"Enc_pkR(F), only with the opt-in hidden fee"| R["relayer"]
+  W -->|"Enc_pkR(F), only when a fee is paid"| R["relayer"]
   W -->|"change note v′"| NT2["tree"]
 ```
 
@@ -610,8 +625,8 @@ largest pool entry at `n2304-kmax4096` is 14,896,024 gas (`verifier_rest_floor_g
 
 **Place in the schedule.** `R_NOTE_OUT_TAX` touches L0 (the circuit, the statement, a new circuit id), L1 (the verify
 and precompile row, its calibration) and L2 (the entry, the statement words, the tax account and rate reads), with
-new vectors, the pool gate and an audit round. It is independent of `R_TX_TAX` in PQZL (another proof system and
-id), but the rows, the rounding and the statement words are one definition used by both (§6.0).
+new vectors, the pool gate and an audit round. It cannot share a `proofSystemId` with `R_TX_TAX`: that one is a PQZL (LNP22) relation and this one a PQZH (Ligero)
+circuit, and an id names one proof system with its transcript. So there are two ids, but the rows, the rounding and the statement words are one definition used by both (§6.0).
 
 **The pool route's proof id.** Today every pool relation of a token runs under one id, the token's `poolPsid()`: the
 node and the verifier build a verdict with it for step 2, the withdraws, step A, step B, the ragequit and the link
@@ -700,8 +715,8 @@ share nothing. There is no tracing across tokens or by a group of sellers.
 **Recommendation: option 3**, with the rate public and floor rounding as CTR-AS-0019, and the tax account under the
 state's key: the token's default, or the address set for the seller (§4.4). It is the only option that answers the owner's objection on chain.
 Option 2 needs no cryptographic work and can ship first if detection is enough for a pilot. Do not build option 1 for
-tax. The minimum amount (§5) rides in the same relation as row 10, the relayer fee is a fixed public amount as today,
-and the hidden percentage (§5.7) an opt-in that adds one share. The buyer pays by either route (§6.0, owner 2026-12-22):
+tax. The minimum amount (§5) rides in the same relation as row 10, the relayer fee is a third hidden leg above the
+fixed public floor `F_min` (§5.6, row 12), the hidden percentage (§5.7) an opt-in, and today's public fee stays. The buyer pays by either route (§6.0, owner 2026-12-22):
 route (1) from the balance is built first and fixes the rule; route (2) puts the same rows into the pool as `R_NOTE_OUT_TAX`,
 in L0 to L2 before the pool's L3. Both are built before the freeze. For interest and same-token distributions use a public index over shares, with no change to PQZ. A scalar entry
 is worth building only for an integer distribution in another token, and has no claimant today.
@@ -757,10 +772,10 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
 14. **Hidden relayer fee: may the relayer learn a range for `N`?** *Answered (owner 2026-12-22): accepted.* Why it
     learns one: the relayer decrypts its own fee `F` after inclusion; the proof has shown `10^6·F ≥ p_min·N` and
     `N ≥ minAmt`, with `p_min` and `minAmt` public, so `minAmt ≤ N ≤ 10^6·F / p_min`. Example: `p_min` = 1 % and
-    `F` = 500 give `N ≤ 50,000`. It learns neither `N` nor the rate the buyer chose. With the fixed fee it learns
-    nothing about `N`.
-15. **Who names the fee rate?** Closed by questions 19 and 23: the fixed amount is the payer's signed fee as today;
-    the opt-in rate floor `p_min` is the token's.
+    `F` = 500 give `N ≤ 50,000`. It learns neither `N` nor the rate the buyer chose. With the fixed floor `F_min`
+    it learns nothing about `N`.
+15. **Who names the fee rate?** Closed by questions 19 and 23: the floors `F_min` and `p_min` are the token's; the
+    payer chooses `F` at or above the floor.
 16. **Is the pool route wanted, and when?** *Answered (owner 2026-12-22): both routes are built before the freeze;
     the buyer may pay by either.* The pool route is a new relation `R_NOTE_OUT_TAX` beside `R_NOTE_OUT` (the taxed
     step B; step A unchanged). Open: its proof id. Proposal: its own pool id beside `poolPsid`, so the existing pool
@@ -769,9 +784,11 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
 17. **Tracing per token or per group.** *Closed (owner 2026-12-22): the question was wrong as asked. Tokens share no
     tax account or configuration; tracing is per token, through the token's auditor link (§6.6).*
 18. **Decoys on the taxed payment.** *Answered (owner 2026-12-22): no decoys.*
-19. **The relayer fee.** *Answered (owner 2026-12-22): the fee is optional; the recommended form is a fixed amount;
-    a hidden percentage above a public minimum rate is an option.* The fixed fee is today's public fee and adds
-    nothing to the relation; the opt-in adds a leg and row 11, about 500 witness bits [estimate] (§5.6, §5.7).
+19. **The relayer fee.** *Answered (owner 2026-12-22): the fee is optional; the recommended form is a hidden fee
+    with a fixed public minimum `F_min`; a hidden percentage above a public minimum rate is an option.* Row 12,
+    about 79 witness bits [estimate], and a third leg when a fee is paid; the opt-in is row 11, about 500 bits
+    [estimate] (§5.6, §5.7). `F_min` is a changeable floor in the token's configuration, as `p_min`; the bit is
+    open. Today's public fee stays available.
 20. **Is an upper bound `p_max` on the fee wanted?** About 500 bits more [estimate]; it guards the buyer against a
     faulty wallet, not against the relayer.
 21. **Gas and the hidden fee.** *Answered (owner 2026-12-22): the node's fee-quote check is not mandatory; a
