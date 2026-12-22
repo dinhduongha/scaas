@@ -222,14 +222,16 @@ test --match-path '<the task's test files>'` from `smartcontracts/evm`, without 
 | ZA, the prover | Z1 to Z6 | the last step of Z6: `zether-prover`'s whole suite both ways, both Clippy passes, R-zp-wasm, R-feat |
 | ZB, the verifiers | Z7 to Z9 | the last step of Z9: every forge file of `test/zether/` at the default set, R-size |
 | ZC, the bytecode | Z10 to Z16 | the last step of Z16: every forge directory at the default set, R-size, R-cross, R-node-eq |
-| ZD, the signer | Z17 to Z19 | the last step of Z19: every `ua-rs` test file of this plan both ways, Clippy, R-ck in full, R-feat |
+| ZD, the signer | Z17 to Z19 | the last step of Z19: every `ua-rs` test file of this plan present on the branch, both ways, Clippy, R-ck in full, R-feat |
 | ZE, the SDK and the node | Z20 to Z23 | the last step of Z23: the SDK's and the node's suites (the node suite alone on the machine), both Clippy passes |
 | Part 1 | all Z | Task Z25: the full CI run (`ci-full`) on the branch, the local chain CI does not run, the review |
 | PA, PB, PC, PD, PE | P1 to P4; P5; P6 to P9; P10, P11; P12 to P15 | as ZA to ZE, in the last step of P4, P5, P9, P11 and P15 |
 | Part 2 | P1 to P15 | Task P18 |
 | PF, the node's door (PLANNED) | P16, P17 | the last step of P17: the node's suite alone on the machine, its e2e, Clippy; a full CI run on its branch |
 
-A red found at a group end is fixed in its own commit and traced to its task.
+A group end's step is its task's last: it runs after the task's code commit and its mutant record, on that SHA,
+and its summary is a commit of its own. A red found at a group end is fixed in its own commit and traced to its
+task.
 
 ## Review Focus
 
@@ -387,7 +389,8 @@ Rust side), `generators_match_s2` unchanged.
 
 ### Task Z2: The ids, the statement and its decoder, the range list, the rule's reader
 
-**Depends on** the PQZ plan's "The rule block and its known answers" (for `tax_rule_rows` only).
+**Depends on** the PQZ plan's "The rule block and its known answers" (for `tax_rule_rows` and for R-ck, whose
+first step is that task's generator).
 **Closes** ZTX-0010 (the two constants), ZTX-0011 (the Rust side), ZTX-0013 (the predicates), ZTX-0001
 (`rule.json`'s reader), PTX-0013 for Zether.
 
@@ -520,11 +523,11 @@ ZTX-0013's mode table: the arguments, statement, witness, proof, the stored `R`,
 
 - [ ] **Red / Green:** R-zp-vec with `write`, then `--check`; R-zp; R-zp-wasm.
 - [ ] **Mutants** (`ZTAX_TASK=Z6`): a row regenerated under another salt accepted by `--check`.
+- [ ] **Commit** `zether-tax Z6: the taxed payment's vectors`. Pins: the built vector files' digests unchanged
+  (asserted).
 - [ ] **ZA's end:** `zether-prover`'s whole suite with and without `hazmat` and `test-hooks`, `cargo clippy --locked
   --all-targets -- -D warnings` both ways, R-zp-wasm, R-feat, R-fmt. Record
   `runs/2026-12-22-zether-tax-ZA-summary.txt`.
-- [ ] **Commit** `zether-tax Z6: the taxed payment's vectors`. Pins: the built vector files' digests unchanged
-  (asserted).
 
 ## Group ZB — L1: the Solidity verifiers
 
@@ -590,9 +593,9 @@ controller call 1; the rows of `tax_transcript.json`.
 - [ ] **Red / Green:** R-forge.
 - [ ] **Mutants** (`ZTAX_TASK=Z9`): each of E1 to E8 removed; BP-1 and BP-2 of each range proof removed; a zero
   scalar's point skipped; a shared slot overwritten in place of added.
+- [ ] **Commit** `zether-tax Z9: the taxed verifier's merged check and its differential`.
 - [ ] **ZB's end:** every forge file of `E/test/zether/` at the default set through R-forge, R-size, R-fmt. Record
   `runs/2026-12-22-zether-tax-ZB-summary.txt`.
-- [ ] **Commit** `zether-tax Z9: the taxed verifier's merged check and its differential`.
 
 ## Group ZC — L2: the contract and the factory release
 
@@ -860,12 +863,12 @@ dearest form lands under a block limit that holds it); the cross test.
   node's e2e deploy on anvil (`cd scaas-node && ../scripts/capped cargo test --test e2e -- --ignored`, the deploy
   cases) and `smartcontracts/scripts/deploy.sh evm` on anvil as CI runs it. Never beside the PQZ round's edit of
   `DeployBase.sol`.
-- [ ] **ZC's end:** every forge directory at the default set through R-forge, R-size, R-node-eq, R-fmt; the
-  byte-identity of the units "Global Constraints" lists (the built build before and after, compared). Record
-  `runs/2026-12-22-zether-tax-ZC-summary.txt`.
 - [ ] **Commit** `zether-tax Z16: gas pins per taxed form; the deploy of a taxed release; ZC's end`. Pins: every new
   gas pin `— → new`; the built
   Zether gas pins unchanged (asserted).
+- [ ] **ZC's end:** every forge directory at the default set through R-forge, R-size, R-node-eq, R-fmt; the
+  byte-identity of the units "Global Constraints" lists (the built build before and after, compared). Record
+  `runs/2026-12-22-zether-tax-ZC-summary.txt`.
 
 ## Group ZD — L3: `ua-rs` (after L4 and the PQZ plan's `ua-rs` tasks are in `dev`)
 
@@ -955,9 +958,9 @@ signature does not verify is `QrSignatureInvalid`; the wallet cases are Task Z21
 - [ ] **Red / Green:** R-ua.
 - [ ] **Mutants** (`ZTAX_TASK=Z19`): the call signs a caller's digest; `to` not compared with the key's UA; the
   purpose of `zether-auth` used.
-- [ ] **ZD's end:** every `ua-rs` test file of this plan with and without `--features vectors`, `cargo clippy
-  --locked --all-targets -- -D warnings`, R-ck in full, R-feat. Record `runs/2026-12-22-zether-tax-ZD-summary.txt`.
 - [ ] **Commit** `zether-tax Z19: a Zether key signs a pay-request through a checked call`.
+- [ ] **ZD's end:** every `ua-rs` test file of this plan present on the branch, with and without `--features vectors`, `cargo clippy
+  --locked --all-targets -- -D warnings`, R-ck in full, R-feat. Record `runs/2026-12-22-zether-tax-ZD-summary.txt`.
 
 The wrappers `ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart` and `ua-dart-frb` wait (PLANNED, part
 1's §6.4): each gains the entry with its own round and reads the same vector rows. Task Z25 records the line.
@@ -1100,9 +1103,9 @@ anvil with real proofs (`tests/e2e.rs`, `--ignored`).
 - [ ] **Mutants** (`ZTAX_TASK=Z23`): each part converted apart and added; `benFee` counted with no UA named; the
   floor from a cached `minAmt`; an unknown field ignored; the terminal refusal requeued; a literal limit; the
   occupancy taken from the job's sender.
+- [ ] **Commit** `zether-tax Z23: the taxed Zether entry in the node`.
 - [ ] **ZE's end:** the SDK's suite and the node's suite (the node's alone on the machine, `CAPPED_MEM` as
   AGENTS.md states for it), both Clippy passes, R-fmt. Record `runs/2026-12-22-zether-tax-ZE-summary.txt`.
-- [ ] **Commit** `zether-tax Z23: the taxed Zether entry in the node`.
 
 ## Group ZF — operations, docs, Part 1's end
 
@@ -1254,9 +1257,9 @@ absorb, `e` and the fold weight, for `M = 2` and `3` and both auditor choices). 
 `tax/envelope.json` and `tax_ranges.json` are read unchanged. CI's pool steps gain the check (added lines).
 
 - [ ] **Red / Green:** R-pool-vec with `write`, then `--check`; R-pool (`--test vectors`); R-pool-wasm.
+- [ ] **Commit** `zether-pool-tax P4: the taxed withdraw's vectors`.
 - [ ] **PA's end:** the pool crate's suite default and with `test-hooks`, both Clippy passes, the built pool
   vectors' `--check` unchanged, R-feat. Record `runs/2026-12-22-zether-pool-tax-PA-summary.txt`.
-- [ ] **Commit** `zether-pool-tax P4: the taxed withdraw's vectors`.
 
 ## Group PB — L1
 
@@ -1279,8 +1282,8 @@ rows of `tax_pool_transcript.json`.
 - [ ] **Red / Green:** R-forge, R-size.
 - [ ] **Mutants** (`ZTAX_TASK=P5`): the word-range checks removed; the key comparison removed; a leg's proof not
   asked for; each of L1 to L6 removed; the fold weight from the struct's member order.
-- [ ] **PB's end:** every forge file of `E/test/zether/` and `E/test/zether/pool/` at the default set, R-size.
 - [ ] **Commit** `zether-pool-tax P5: ZetherPoolTaxVerifier`. Pins: its size-baseline row `— → new`.
+- [ ] **PB's end:** every forge file of `E/test/zether/` and `E/test/zether/pool/` at the default set, R-size.
 
 ## Group PC — L2
 
@@ -1390,9 +1393,9 @@ with its figure and is not removed. The entry has no gas, block or width conditi
   the pool's taxed verifier at position 6, seven dependencies, the pool's keys and digests the deployed ones;
   `ZetherDeploy.t.sol` moves to seven with the pool at position 4 for kinds 10 and 11; the node's e2e deploy on
   anvil, before Tasks P13 and P15 deploy.
+- [ ] **Commit** `zether-pool-tax P9: gas pins per taxed pool form; PC's end`.
 - [ ] **PC's end:** every forge directory at the default set, R-size, R-node-eq; the byte-identity of the pool's
   built units and keys ("Global Constraints"). Record `runs/2026-12-22-zether-pool-tax-PC-summary.txt`.
-- [ ] **Commit** `zether-pool-tax P9: gas pins per taxed pool form; PC's end`.
 
 ## Group PD — L3 (after Zether L4 is finished and merged)
 
@@ -1436,8 +1439,8 @@ receiver's result holds its own leg's amount and no other); `no_oracle` rows.
 - [ ] **Red / Green:** R-ua.
 - [ ] **Mutants** (`ZTAX_TASK=P11`): the kind-3 fallback extended (reports `N + T`); kind 4 read as kind 3; one
   auditor copy returned for `M` legs; the fee payee's result filled with `N`.
-- [ ] **PD's end:** as ZD's. Record `runs/2026-12-22-zether-pool-tax-PD-summary.txt`.
 - [ ] **Commit** `zether-pool-tax P11: kind-4 branches of the pool's readers`.
+- [ ] **PD's end:** as ZD's. Record `runs/2026-12-22-zether-pool-tax-PD-summary.txt`.
 
 ## Group PE — L4 and the node
 
@@ -1545,8 +1548,8 @@ the job's token by NODE-JOB-0037's order, through that loader unchanged.
 - [ ] **Red / Green:** R-node, R-node-eq.
 - [ ] **Mutants** (`ZTAX_TASK=P15`): the token's value read past a function's override; the depth bound raised;
   the row accepted on the mesh.
-- [ ] **PE's end:** as ZE's. Record `runs/2026-12-22-zether-pool-tax-PE-summary.txt`.
 - [ ] **Commit** `zether-pool-tax P15: the taxed pool entry's row in the node`.
+- [ ] **PE's end:** as ZE's. Record `runs/2026-12-22-zether-pool-tax-PE-summary.txt`.
 
 ## Group PF — the node's door (PLANNED: after the node's pool round)
 
@@ -1597,9 +1600,9 @@ equal in every public word get the same decision. `TX_EXCEEDS_CHAIN_LIMIT` from 
 - [ ] **Red / Green:** R-node; the e2e with `--ignored` through `scripts/capped`.
 - [ ] **Mutants** (`ZTAX_TASK=P17`): a door that reads the public `fee`; the job ended on the first simulated
   mismatch; `dead` on a written nullifier; the consumption read before the own receipt.
+- [ ] **Commit** `zether-pool-tax P17: the taxed pool entry at the node's door`.
 - [ ] **PF's end:** the node's suite alone on the machine, Clippy, R-fmt; the review of the two tasks; the full CI
   run on the branch after the owner's push word. Record `runs/2026-12-22-zether-pool-tax-PF-summary.txt`.
-- [ ] **Commit** `zether-pool-tax P17: the taxed pool entry at the node's door`.
 
 ### Task P18: The catalogue, gas rows, docs, the review, Part 2's end
 
@@ -1626,9 +1629,9 @@ Runs after Task P15; it does not wait for Group PF.
 **Tasks run in the plan's written order, one builder per branch.** A group end runs when every task of its group
 is committed. No task starts beside another; the only starts ahead of an input are these:
 
-- **Z1, Z2 and Z3 before the PQZ round's shared tasks:** they read no shared piece but `rule.json`, whose rows of
-  Z2 and Z3 stay red until the PQZ plan's "The rule block and its known answers" is in. Task Z4 onward waits for
-  it, and Task Z5 for "The payment envelope and the group's sealed reference".
+- **Z1 before the PQZ round's shared tasks:** it reads no shared piece. Task Z2 onward waits for the PQZ plan's
+  "The rule block and its known answers" (`rule.json`, and `CK/scripts/tax-vectors.mjs`, which R-ck runs first),
+  and Task Z5 for "The payment envelope and the group's sealed reference".
 - **Groups ZA, ZB and ZC do not wait for Zether L4**; Tasks Z10 and Z12 to Z16 wait for the PQZ plan's contract
   tasks. Groups ZD and ZE wait for L4 and the PQZ plan's `ua-rs` and SDK parts.
 - **Part 2 starts after Group ZC's end**, on `zether-pool-tax`, branched from `zether-tax`'s head and taking

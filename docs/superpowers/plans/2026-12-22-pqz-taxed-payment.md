@@ -255,7 +255,7 @@ decision).
 | GB, verification | B1, B2 | the suites of `pqz-core/nethermind` and `scaas-pqz-verifier`; the anvil run is Task C16's Step 4 |
 | GC, the bytecode | C1 to C15 | Task C16 |
 | GP, part 2's bytecode | PC1 to PC6 | the group end in Task PC6 |
-| GD, the signer | D1 to D9 | every `ua-rs` test file of this plan both ways, `cargo clippy --locked --all-targets -- -D warnings`, R-ck in full, R-feat |
+| GD, the signer | D1 to D9 | every `ua-rs` test file of this plan present on the branch, both ways, `cargo clippy --locked --all-targets -- -D warnings`, R-ck in full, R-feat |
 | GE, the SDK and the node | E1 to E7, F1 to F3 | the SDK's and the node's suites (the node suite alone on the machine), both Clippy passes |
 | Part 1 | Parts A to F, H1, H2, H4 | Task H6: the review, the full CI run (`ci-full`) on the branch; the branch offered for merge |
 | The round | all | Task H5: the full CI run (`ci-full`) on the branch, the local chains CI does not run, the review |
@@ -2439,9 +2439,11 @@ outside this plan. Two overlaps are kept and no other:
 
 - **Part C on a branch of its own**, made from `pqz-tax`'s head once Tasks A1 to A4 are committed and kept level
   with it by merge commits: Tasks C1 to C7 need nothing later of Part A; Task C8 onward needs Tasks A11 and A12
-  (the proof rows), and Task C16's Step 4 needs Task B2, each taken by merge. It merges into `pqz-tax` after Task
+  (the proof rows), Task C15 needs Task B1 (the provisional price of op 16 its pins rest on) and Task C16's
+  Step 4 needs Task B2, each taken by merge. It merges into `pqz-tax` after Task
   C16, before Part D.
-- **Part P's contract group, Tasks PC1 to PC6, on the branch `pqz-pool-tax`** (Part P), after Tasks C14 and PA7.
+- **Part P's contract group, Tasks PC1 to PC6, on the branch `pqz-pool-tax`** (Part P), made from `pqz-tax`'s
+  head after Part C merged into it (Task C16) and after Task PA7: Task PC2 onward needs Part C's tasks there.
 
 Everything else is in line: Part A (A1 to A12, PA1 to PA7, A13, A14), Part B, Part C, then, with both build
 branches in `dev`, Part D, Part E, Part F, Part H. Of Part P, Task PD0 follows Part D; the tasks marked **Waits**
