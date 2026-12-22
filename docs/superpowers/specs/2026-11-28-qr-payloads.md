@@ -327,15 +327,15 @@ PLANNED with the regulated kinds' client support.
 
 <a id="taxed-request"></a>**Amount-hidden path, taxed confidential payment** (owner 2026-12-22,
 [CLI-QR-0002](../../decisions/CLI-QR-0002.md)'s Change; SPECIFIED, nothing built). An amount-hidden `pay-request`
-on a token with a live tax class is the seller's invoice for a taxed confidential payment
+that carries one of the two tax fields below is the seller's invoice for a taxed confidential payment
 ([PTX-0015](2026-12-22-pqz-taxed-payment.md#PTX-0015)). On this path a request may carry:
 
 - **the tax, as a rate or as an amount, never as a class id:** `tax_rate_ppm` (`uint`, 0 to 1,000,000;
   1,000,000 = 100 %) or `tax_amount` (`u256`, in the unit and form of `amount`: the token's public base units,
   converted as `amount` is, `QrAmountNotScaled`). Both are optional; both present, a rate above 1,000,000, or
   `tax_amount` without `amount`, is `QrMalformed`. The payer's wallet maps the field to a live class of the token
-  and refuses when none matches (PTX-0015); with neither field the payer's wallet takes the only live class or
-  asks;
+  and refuses when none matches (PTX-0015); with neither field the request does not say whether tax is due: the payer's wallet
+  says so and the payer chooses a live class or an untaxed confidential payment, never the wallet (PTX-0015);
 - **a reference:** `meta` with `save` false, `schema` 0 and an empty `body`, from which the payer's wallet
   computes `payId = metaPayId(meta)`. It is the one reference form, and the one use of `meta` off the public
   path: the preimage of the taxed entry's `payId`; no `PayMeta` goes on chain;

@@ -193,8 +193,9 @@ takes its lane as a named input of the prepared request that the coordinator giv
 times", and so does every read under `free`, whose counted tokens can miss one (re-review 9, RR9-7).
 
 Change (owner 2026-12-22, owner: yes, status: SPECIFIED, nothing built; the taxed confidential payment's R29 and R30,
-[CTR-AS-0032](CTR-AS-0032.md)). An amount-hidden `pay-request` on a token with a live tax class is the seller's
-invoice for a taxed confidential payment. It states the tax as a rate, `tax_rate_ppm` (1,000,000 = 100 %), or as an
+[CTR-AS-0032](CTR-AS-0032.md)). An amount-hidden `pay-request` that states a tax is the seller's
+invoice for a taxed confidential payment; one that states none leaves the choice of a class or of an untaxed payment to
+the payer, whose wallet says so (controller's call, the owner may override). It states the tax as a rate, `tax_rate_ppm` (1,000,000 = 100 %), or as an
 amount, `tax_amount` (the unit and form of `amount`), at most one of them and never a class id, and may carry a
 reference (`meta` with `salt` and `pay_no`, the one reference form; controller's call: no `pay_id`) and
 `valid_until`; `amount` is the price. The payer's wallet maps the rate or the amount to a live class of the token

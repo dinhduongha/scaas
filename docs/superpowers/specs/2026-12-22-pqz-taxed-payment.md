@@ -116,7 +116,7 @@ One line each; the reasoning is in the research note's section named.
 | R27 | The builder checks the registration evidence of each key itself before it encrypts, and a wallet may cache public keys of all three kinds: signing keys (UA verification keys), KEM keys (opening and payment KEM keys) and encryption keys (PQZ keys). One rule: the immutable bytes and the result of their check are cached; assignments, current versions, revocation and `paymentKemLatest` are read fresh at each build. A cached success is scoped to the registration message (the chain included), the proof-system id, the key hash and the stored proof hash, and the current evidence is compared at every build. An entry is written only after the full check and belongs to one chain and one registry. An `msig`'s member list and version are read fresh. Secret keys are never in this cache (owner 2026-12-22; it answers O12) | PTX-0043, PTX-0033 |
 | R28 | The fee of the landing under `NONE` is stored in state as an option of the token, off by default: off, it comes from the payment's event; on, one more slot per payment, about 0.1 M state gas. The setting is read at landing, a later change alters no earlier payment, the rebuild's reader says where the fee came from, and nothing changes under `LOG` (owner 2026-12-22; it answers O13) | PTX-0034 |
 | R29 | The contract never sees or checks a seller's request: the class follows the goods, so it comes from the seller's invoice, off chain. Removed from the contract, the node, the verifier service and the statement side: `PqzTaxRequest` as a call argument, its typehash and its purpose on chain, `TaxRequestRequired`, `TaxRequestMismatch` and the other request refusals, with their gas, vectors and tests. The buyer names a live class of the token in its own signed words, and the entry checks that the class is live and that the tax meets it. Whoever holds the signed payment and its verdict can land it. The invoice is off chain: the token, the seller's UA, the price, the class, `payNo` with its salt or `payId`, an expiry; the seller's signature on it is an option, verified by the buyer's wallet when present, and an unsigned invoice is shown as unsigned. The wallet fills in the class from the invoice and shows price, tax, class and fee before it signs; with no invoice the person picks a class from the token's list. The seller compares `taxClass`, the amount and `payNo` with its invoice before it delivers. Accepted: a buyer can land a payment under a lower class than the goods call for; it is public in `taxClass`; the seller refuses delivery; seller and buyer together can still agree on a false class, which a signature would not prevent either. Bit 34 holds the seller's tax account only (owner 2026-12-22; it replaces the second half of R11 and supersedes R19's first half and R20) | PTX-0015, §7.5, [CLI-QR-0002](../../decisions/CLI-QR-0002.md) |
-| R30 | The invoice states the tax as a rate or as an amount, not as a class id; the class id stays on chain. Two optional fields, at most one present: the rate in ppm (1,000,000 = 100 %, the unit of `setTaxRate`) and the tax amount in the unit and form of the request's `amount`. The wallet maps it to a live class from the build read: a rate to a T1 class at exactly that rate; an amount to every live class whose bounds admit it for that price, T1 included when it is the exact tax. One match is used, several are the person's choice, none is refused by name before anything is built; with neither field, the only live class, else the person chooses. A class whose rate changed after the invoice was made no longer matches. The seller's optional signature covers the field present. `meta` with `salt` and `pay_no` is the one reference form (controller's call: no `pay_id`) (owner 2026-12-22; it refines R29's invoice) | PTX-0015, [CLI-QR-0002](../../decisions/CLI-QR-0002.md) |
+| R30 | The invoice states the tax as a rate or as an amount, not as a class id; the class id stays on chain. Two optional fields, at most one present: the rate in ppm (1,000,000 = 100 %, the unit of `setTaxRate`) and the tax amount in the unit and form of the request's `amount`. The wallet maps it to a live class from the build read: a rate to a T1 class at exactly that rate; an amount to every live class whose bounds admit it for that price, T1 included when it is the exact tax. One match is used, several are the person's choice, none is refused by name before anything is built; with neither field, the only live class, else the person chooses (refined by a controller's call: with neither field the wallet says the request states no tax and the person chooses a live class or an untaxed payment, PTX-0015). A class whose rate changed after the invoice was made no longer matches. The seller's optional signature covers the field present. `meta` with `salt` and `pay_no` is the one reference form (controller's call: no `pay_id`) (owner 2026-12-22; it refines R29's invoice) | PTX-0015, [CLI-QR-0002](../../decisions/CLI-QR-0002.md) |
 
 Recorded beside R29 and R30: three rulings relayed earlier that day (the request optional; a switch under bit 23 that requires it; a seller's allowed classes under bit 34, with no standing request) were each withdrawn by the owner before R29 and specify nothing here. Bit 23, bit 34, `PqzTaxAuth` and the statement are what they were before them.
 
@@ -509,16 +509,21 @@ R29; it replaces the seller's signed request `PqzTaxRequest`, which is removed f
   The two tax fields are optional and at most one is present (both: `QrMalformed`). **The invoice names no class
   id** (R30): a class id is the token's own number, and the seller states what its customer knows, a rate or an
   amount. The class id stays on chain, in the buyer's signed words. **Which requests are paid by the taxed
-  entry:** an amount-hidden `pay-request` on a token that has a live tax class; no field marks it, since both
-  tax fields may be absent. On a token without one, a request that carries a tax field or `meta` is refused
-  (`QrFieldUnknown`) and nothing is built.
+  entry** (controller's call, the owner may override)**:** a request with either tax field is a taxed one. A
+  request with **neither** does not say whether tax is due, and on such a token people also pay each other
+  without tax, so the wallet does not decide silently (below). On a token without a live tax class, a request
+  that carries a tax field or `meta` is refused (`QrFieldUnknown`) and nothing is built.
 - **The wallet maps the invoice to a live class of the token**, from the classes' words in force in the build
   read ([PTX-0043](#PTX-0043)):
   - *`tax_rate_ppm`:* the live classes of mode T1 whose rate in force is exactly that value.
   - *`tax_amount`:* with `N` and `T` the two amounts in shielded units, every live class whose rule admits
     `(N, T)` (PTX-0002's bound rows under that class's words): a T2 or T3 class whose bounds hold it, and a T1
     class only when `T` is its exact tax of `N`. The payment then carries that `T`.
-  - *Neither field:* every live class.
+  - *Neither field:* the wallet says that the request states no tax, and the person chooses a live class or an
+    untaxed confidential payment (the plain confidential transfer, which carries no `payId`). With one live
+    class that class is offered first and is still to be confirmed; nothing is preselected as agreed. A wallet
+    run without a person, an SDK call, takes the choice as a named argument, a live class or untaxed, else
+    `TAX_CLASS_REQUIRED`.
 
   **The tie rule, plainly: the wallet never chooses among classes.** One match: it is used. Several: the person
   chooses, each shown with its id, mode and rate or bounds; nothing orders them, not the lowest rate, not the
@@ -555,6 +560,8 @@ R29; it replaces the seller's signed request `PqzTaxRequest`, which is removed f
   wallet warns before it pays a `payId` it has already paid**, from its own record of its payments (its sent
   entries, which it recovers from state and its seed); it adds no storage on chain, and the buyer may go on (an
   instalment repeats a `payId`, PTX-0010).
+- **Integrator note: a taxed seller always fills one of the two tax fields.** A request with neither leaves the
+  choice, untaxed included, to the buyer.
 - **Integrator note: an order with goods of several classes** is paid as one payment per class, or under a T2
   class whose range covers their rates, where the tax account learns only that the tax lies in the range.
 
@@ -584,8 +591,11 @@ payment carries `T = 70`; `T = 95`, above the range: `TAX_NO_MATCHING_CLASS`. *A
 classes 1 and 3, `T = 80`: both match, the result lists both with mode and rate and builds nothing until one is
 named (`TAX_CLASS_REQUIRED` through the SDK); naming class 1, and naming class 3, each builds in that class;
 naming class 2 is `TAX_NO_MATCHING_CLASS`. *T1 only at its exact tax:* classes 1 and 2, `T = 81`:
-`TAX_NO_MATCHING_CLASS`. *Both fields present:* `QrMalformed`. *Neither:* one live class is used; two are
-`TAX_CLASS_REQUIRED`. *A changed rate:* an invoice of `80,000` made while class 1 was 8 %, read after class 1
+`TAX_NO_MATCHING_CLASS`. *Both fields present:* `QrMalformed`. *Neither:* with one live class and with two, the result
+says the request states no tax, offers the live classes (the only one first) and the untaxed payment, and builds
+nothing: `TAX_CLASS_REQUIRED` through the SDK; with a class given as the argument it builds the taxed payment in
+it, with untaxed given it builds the plain confidential transfer; a mutant that takes the only live class
+unasked, and one that pays untaxed unasked, each turns its case red. *A changed rate:* an invoice of `80,000` made while class 1 was 8 %, read after class 1
 became 7 %: `TAX_NO_MATCHING_CLASS`; with the change pending and not yet in force it still builds in class 1;
 the control, a new invoice of `70,000`, builds. Mutants, each turning its case red: a wallet that takes the
 first match, one that takes the lowest rate, one that matches a rate against a T2 range, one that matches
