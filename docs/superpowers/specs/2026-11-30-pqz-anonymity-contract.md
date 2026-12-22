@@ -853,7 +853,9 @@ chainUid ‖ token ‖ nf ‖ salt)` (`fvkSeed` the full view branch, PQP-0090) 
 rules of this spec, each defined there: PQP-0003's form rule gains one condition, ruled (a token with feature 23 is
 two-step, PPX-0002); PQP-0009's spend log gains event 6 (PPX-0043); a taxed payout blob is not in op 1's layout of
 PQP-0027 and is read by the blob record (PPX-0043, PPX-0044); PQP-0124's table gains the entry's row, relayed as step
-B (PPX-0040). Step A and step B above do not change.
+B (PPX-0040); the taxed step B reads the payout's recipient as step B does (ruling 16, PPX-0042); the SDK's key
+schedule of PQP-0092 gains the parties and KEM records of a taxed blob and the tax account of a pending record's
+recipient (PPX-0044). Step A and step B above do not change.
 
 <a id="PQP-0029"></a>**PQP-0029 — `mtxPoolLink(PqzPoolLinkOpen l, PqzPoolLink link, bytes proof, PqzSignedVerdict
 pqzVerdict)`**, the link transaction (PQP-0036), no signature, anyone may send it (only the withdrawer can prove it):

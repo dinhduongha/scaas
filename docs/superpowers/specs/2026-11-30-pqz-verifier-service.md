@@ -125,7 +125,8 @@ authentication field, the subject, the statement view and the op byte:
 `mtxPoolPayWithTax`, op byte 17, class `poolNoteOut`, `requestSig`, subject `relayer` or the recipient of
 `poolStepA(nf)` at the pinned block, view `poolPayWithTaxStatement(b, out)`, `proofSystemId` `poolTaxPsid()`;
 VS-0018 step 7 runs on every key the statement names (the payee's, the tax account's, the fee payee's, the
-auditor's)
+auditor's). A disclosure of a leg of such an entry takes as subject the owner of the selected leg, found by the
+blob record (`pool`, `feeShared`, `other`), or the entry's auditor, in place of the pool payout's "leg-0 receiver"
 ([PPX-0063](2026-12-22-pqz-pool-taxed-payment.md#PPX-0063)).
 
 The op byte is the first byte of the token's proof buffer `u8(op) ‖ be32(len) ‖ statement ‖ proof` (`PqzCore._buffer`): it
