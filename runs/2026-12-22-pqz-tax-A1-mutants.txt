@@ -1,0 +1,10 @@
+# A1 mutants at commit 33b56646f (name | outcome | test)
+L-ceiling | killed | node --test --test-name-pattern='every row of rule.json' test/tax.rule.test.js
+R-left-out | killed | node --test --test-name-pattern='every row of rule.json' test/tax.rule.test.js
+width-after-rules | killed | node --test --test-name-pattern='width rows' test/tax.rule.test.js
+words-swapped | killed | node --test --test-name-pattern='blockOrder' test/tax.rule.test.js
+single-condition-dropped | killed | node --test --test-name-pattern='the generator' test/tax.rule.test.js
+width-among-negatives-allowed | killed | node --test --test-name-pattern='the generator' test/tax.rule.test.js
+balance-on-N-only | killed | node --test --test-name-pattern='the balance' test/tax.rule.test.js
+rate-range | killed | node --test --test-name-pattern='taxBlock refuses' test/tax.rule.test.js
+8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded
