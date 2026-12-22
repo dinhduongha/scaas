@@ -1579,7 +1579,8 @@ for the three entries: `entry_fee_is_the_confirmed_doors` (a build one unit abov
 the message changed after the prepare: zero posts; the equal fee, the control); `entry_relayer_is_the_confirmed_doors`
 (another gateway's relayer, the same two places); `announce_since_the_confirmation` (at a committed fee of 5: the minimum
 lowered to 2, and raised from 2 to 5: the same bytes posted once; raised to 6, then the relayer changed: zero posts, zero
-proofs, the row kept with its reason, and a new confirmation at the new values builds and posts);
+proofs, the row kept with its reason, and a new confirmation at the new values builds and posts; a hidden deposit's fee is
+the token's `confidentialFee`, so a minimum above it leaves that gateway no path, `SubmitPathNone` without another one);
 `announce_changed_after_the_post_ends_nothing` (each change after a first post: the operation still in flight, its note not
 free for another; landed on the chain, landed here).
 Mutants: `door-fee-uncompared-at-build`, `door-fee-uncompared-at-post`, `door-relayer-uncompared-at-build`,
