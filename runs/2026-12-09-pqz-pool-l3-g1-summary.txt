@@ -1,0 +1,21 @@
+# PQZ pool L3, group G1 (Tasks 1-11) end. Set n2304-kmax4096 only. UNAUDITED. step | commit | rc | counts
+ua-rs, whole suite, default features | 98a93da06 | 0 | 103 targets, 1055 passed, 0 failed, 4 ignored
+ua-rs, whole suite, vectors | 98a93da06 | 0 | 114 targets, 1269 passed, 0 failed, 8 ignored
+ua-rs, app-core + vectors: app_core, pqz_pool_typed | 98a93da06 | 0 | 22 and 21 passed
+ua-rs clippy --all-targets -D warnings, default and vectors | 98a93da06 | 0 | clean
+clientkeys npm test | 98a93da06 | 0 | 803 tests, 798 passed, 0 failed, 5 skipped
+clientkeys typed-ops with cast on PATH (one of the 5 skipped) | 98a93da06 | 0 | 36 passed
+forge test/ua/PaymentRequestState.t.sol | 98a93da06 | 0 | 2 passed
+check_test_features; docs_check check, paths | 98a93da06 | 0 | 0 errors, 0 machine paths
+format.sh --check | 98a93da06 | 1 | every language ok but dart (tool missing; no Dart file changed in G1)
+
+Ignored / skipped: timing and long key-generation runs, generators, tests needing anvil, a wallet module or a vendored
+bundle; none is a pool test.
+Pins moved: none (no gas, typehash, size or layout pin; no vector file of the base changed, new ones only).
+Controller call 107: the payment KEM record's piece bound now applies to family 1 (Zether) too, one rule for both families.
+
+NOT covered:
+- the pool test files at n2048-kmax1024, n2560-kmax16384 and n2816-kmax65536 (the plan's G-sets and G-nopool): not run
+  here, and no CI cell runs them until Task 24;
+- no_pool_build_refuses, which means something only at n2816-kmax65536;
+- a build with pqz and without zether: CI's to confirm.
