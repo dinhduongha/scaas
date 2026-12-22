@@ -8,9 +8,10 @@
 //! same digest (`PolicyRefused`, nothing signed). Beside the shown terms:
 //! - the public deposit ([`PqzPoolSpend::sign_public_deposit`]) holds the shown payee to the checked request, and
 //!   rebuilds the struct's precommitment from this handle's seed, the salt and the owner's address, so a note for another
-//!   owner is refused; and holds the delivery to its form, PQP-0081's lengths for a payee, empty for "self". A second member of an `msig` holds another seed and cannot rebuild it: it signs over the building
-//!   member's attestation (`custody`), which is no call of this module. Whether the delivery is
-//!   sealed to that payee cannot be seen here: the caller that sealed it answers for it (the deposit's build);
+//!   owner is refused; and holds the delivery to its form, PQP-0081's lengths for a payee, empty for "self". A second
+//!   member of an `msig` holds another seed and cannot rebuild it: it signs over the building member's attestation
+//!   (`custody`), which is no call of this module. Whether the delivery is sealed to that payee cannot be seen here: the
+//!   caller that sealed it answers for it (the deposit's build);
 //! - the ragequit ([`sign_ragequit`]) takes the proof's bytes and hashes them itself, never a hash;
 //! - the ASP root ([`sign_asp_root`]) is signed as the signer's own UA: the struct does not name `aspUA`, and the token
 //!   refuses any other signer's.
@@ -168,8 +169,9 @@ pub(super) fn word(m: &Value, name: &str) -> Result<[u8; 32]> {
 
 impl PqzPoolSpend {
     /// The precommitment of this handle's deposit under the record's `salt` for its owner, `payee`'s `a_k` or (`None`: a
-    /// self-deposit) this UA's `a_0`: `ρ` from this seed (PQP-0090). The one derivation of the public deposit's signature, of role 1's custody check and,
-    /// by [`step1_commitment`](super::derive::step1_commitment) over it, of step 1's commitment.
+    /// self-deposit) this UA's `a_0`: `ρ` from this seed (PQP-0090). The one derivation of the public deposit's signature,
+    /// of role 1's custody check and, by [`step1_commitment`](super::derive::step1_commitment) over it, of step 1's
+    /// commitment.
     pub(super) fn precommitment(
         &self,
         set: PoolSet,

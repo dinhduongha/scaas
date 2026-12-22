@@ -12,7 +12,9 @@ use scaas_ua::facade::pqz_pool::{
     PqzPoolDomain, PqzPoolIssueRead, PqzPoolPublishRead, PqzPoolRequest, PqzPoolRequestOrigin,
     PqzPoolSpend, PqzPoolToken, PqzPoolVerifiedRecord,
 };
-use scaas_ua::ua_portable::{payment_kem_record_digest, PaymentRequestRecord};
+use scaas_ua::ua_portable::{
+    payment_kem_record_digest, MsigAt, MsigMember, MsigStructure, PaymentRequestRecord,
+};
 use scaas_ua::wallet::{
     pqz_pool_typed_data, scaas_typed_data, AllowRawDigest, CustodyAttestation, CustodyAttested,
     CustodyMember, Error, KeyRef, NativeKey, Network, PaymentKemRecord, PqzPoolPayee, Result,
@@ -370,7 +372,7 @@ impl Scene {
     fn check_of(
         &self,
         members: &[CustodyMember],
-        at: &scaas_ua::ua_portable::MsigAt<'_>,
+        at: &MsigAt<'_>,
         r: &Record,
         payee: Option<&PqzPoolPayee>,
         kept: Option<&CustodyAttestation>,
@@ -381,6 +383,7 @@ impl Scene {
             (_, Some(record)) => PqzPoolCustodyAsked::Request {
                 record,
                 registered: r.read.kem_pk_hash,
+                reads_agreed: r.read.reads_agreed,
                 kept,
             },
             _ => PqzPoolCustodyAsked::Deposit {
@@ -655,6 +658,12 @@ fn no_kept_role2_is_not_verified() {
     ] {
         assert_eq!(s.check(&r, None, Some(&k), &a), not, "{what}");
     }
+    // the same key registered as version 2 too: the attestation kept for version 1 says nothing of it
+    let mut under_v2 = r;
+    under_v2.published.as_mut().unwrap().kem_version = 2;
+    let a = s.forged(s.a.id, 3, under_v2.digest());
+    let v = s.check(&under_v2, None, Some(&kept), &a);
+    assert_eq!(v, not, "kept for version 1, the request under version 2");
 }
 
 /// PQP-0112 "takes the record, never a digest": each record of the other seed, handed as the record, is refused by either
@@ -1112,6 +1121,39 @@ fn attest_request_reads() {
     s.a.refused("another seq", &r);
 }
 
+/// The request's own `kemPkHash` word is zero or the registered hash of its version for the cosigner too (PQP-0090):
+/// another word is `KemHashMismatch`, whoever attested it; both others (the controls) are verified.
+#[test]
+fn cosigner_holds_the_requests_hash_word() {
+    let Some(s) = scene() else { return };
+    let kept = s.a.attest(&s.record("A/kem"));
+    for name in ["A/request", "A/request/zero"] {
+        let r = s.record(name);
+        assert_eq!(s.verified(name, &r, Some(&kept), &s.a.attest(&r)), s.a.id);
+    }
+    let mut r = s.record("A/request");
+    r.published.as_mut().unwrap().kem_pk_hash = [1; 32];
+    let a = s.forged(s.a.id, 3, r.digest());
+    for kept in [Some(&kept), None] {
+        let v = s.check(&r, None, kept, &a);
+        assert_eq!(v, Err(Error::KemHashMismatch), "another hash word");
+    }
+}
+
+/// PQP-0117 (ARCH-POS-0015's decryption-read rule for a read that feeds an acceptance): the registered hash decides which
+/// member's version landed, so a cosigner whose reads did not agree gets no answer, as the attesting side.
+#[test]
+fn cosigner_refuses_reads_that_disagree() {
+    let Some(s) = scene() else { return };
+    let kept = s.a.attest(&s.record("A/kem"));
+    let mut r = s.record("A/request");
+    let a = s.a.attest(&r);
+    s.verified("agreed", &r, Some(&kept), &a);
+    r.read.reads_agreed = false;
+    assert_eq!(s.check(&r, None, Some(&kept), &a), REFUSED, "disagree");
+    assert_eq!(s.check(&r, None, None, &a), REFUSED, "disagree, none kept");
+}
+
 /// The cosigner's record is its own `msig`'s and family 2's, a KEM record's key the one its hash names.
 #[test]
 fn cosigner_refuses_a_record_not_the_msigs() {
@@ -1172,6 +1214,218 @@ fn member_of_the_msigs_own_structure_only() {
         let now = |_: Word, _: Option<u64>| Some((s.first.clone(), enabled, 2));
         let v = s.check_of(&s.members, &now, &r, None, None, &a);
         assert_eq!(v != REFUSED, ok, "A's slot enabled: {ok}");
+    }
+}
+
+/// An `msig` whose member is an `msig`: a member attests as itself, one level only. A leaf of the nested `msig` is no member of
+/// the outer one, and the nested `msig` has no key of its own to attest with: both refused, listed as members or not; the
+/// outer one's direct member (the control) verified.
+#[test]
+fn nested_msig_attests_neither_as_itself_nor_by_a_leaf() {
+    let Some(s) = scene() else { return };
+    let d = s.a.w.ua_key(MLDSA65, 1, 0).unwrap();
+    let d_id = derive_ua(MLDSA65, &d.key_data(), false).unwrap();
+    let mut slots = vec![(0x0120u16, s.msig), (MLDSA65, d_id)];
+    slots.sort_by_key(|m| m.1);
+    let member = |(kind, id)| MsigMember {
+        kind,
+        id,
+        weight: 1,
+    };
+    let outer = MsigStructure {
+        threshold: 1,
+        members: slots.into_iter().map(member).collect(),
+    }
+    .key_data();
+    let ua = derive_ua(0x0120, &outer, false).unwrap();
+    // the outer msig's KEM version, made by A's seed
+    let kem_pk = s.a.w.payment_kem_key(ua, 2, 1).unwrap().kem_pk();
+    let k = PaymentKemRecord {
+        ua,
+        family: 2,
+        version: 1,
+        kem_pk_hash: keccak256(&kem_pk),
+        kem_pk,
+    };
+    let digest = payment_kem_record_digest(&ua, 2, 1, &k.kem_pk).unwrap();
+    let mut members = s.members.clone();
+    for (kind, id, key_data) in [
+        (0x0120, s.msig, s.first.clone()),
+        (MLDSA65, d_id, d.key_data()),
+    ] {
+        members.push(CustodyMember { kind, id, key_data });
+    }
+    let asked = PqzPoolCustodyAsked::KemRecord(&k);
+    let check =
+        |a: &CustodyAttestation| custody_check(&ua, &outer, &|_, _| None, &members, &asked, a);
+    let shown = PqzPoolCustodyShown {
+        msig: ua,
+        member: d_id,
+        role: 2,
+        payee: None,
+    };
+    let h = s.a.w.pqz_pool_spend(ua).unwrap();
+    let own = h.custody_attest(&d, &PqzPoolCustodyRecord::KemRecord(&k), &shown);
+    let v = check(&own.unwrap().attestation);
+    assert!(
+        matches!(&v, Ok(PqzPoolCustodyVerdict::Verified(v)) if v.member() == d_id),
+        "a direct member: control"
+    );
+    for (what, member) in [
+        ("a leaf of the nested msig", s.a.id),
+        ("the nested msig, by a leaf", s.msig),
+    ] {
+        let td = custody_typed_data(&ua, &member, 2, &digest).unwrap();
+        let key = s.a.native.as_ref().unwrap();
+        let a = CustodyAttestation {
+            msig: ua,
+            member,
+            role: 2,
+            record_digest: digest,
+            signature: key
+                .sign_digest(&td.digest().unwrap(), AllowRawDigest)
+                .unwrap(),
+        };
+        assert_eq!(check(&a), REFUSED, "{what}");
+    }
+}
+
+/// A newer structure that replaced A by D: A's attestation no longer counts, D's does; before the update the other way
+/// round.
+#[test]
+fn member_replaced_in_a_newer_structure() {
+    let Some(s) = scene() else { return };
+    let r = s.record("A/public/self");
+    let d = s.a.w.ua_key(MLDSA65, 1, 0).unwrap();
+    let id = derive_ua(MLDSA65, &d.key_data(), false).unwrap();
+    let mut now = MsigStructure::from_key_data(&s.first).unwrap();
+    let slot = now.members.iter_mut().find(|m| m.id == s.a.id).unwrap();
+    (slot.kind, slot.id) = (MLDSA65, id);
+    now.members.sort_by_key(|m| m.id);
+    let now = now.key_data();
+    let mut members = s.members.clone();
+    members.push(CustodyMember {
+        kind: MLDSA65,
+        id,
+        key_data: d.key_data(),
+    });
+    let by_a = s.a.attest(&r);
+    let shown = PqzPoolCustodyShown {
+        member: id,
+        ..s.a.shown(&r)
+    };
+    let by_d = s.a.try_attest(&d, &r, &shown).0.unwrap().attestation;
+    let updated = |_: Word, _: Option<u64>| Some((now.clone(), [0xff; 32], 1));
+    let never = |_: Word, _: Option<u64>| None;
+    let check = |at: &MsigAt<'_>, a| s.check_of(&members, at, &r, None, None, a) != REFUSED;
+    assert_eq!((check(&never, &by_a), check(&never, &by_d)), (true, false));
+    assert_eq!(
+        (check(&updated, &by_a), check(&updated, &by_d)),
+        (false, true),
+        "after the update"
+    );
+}
+
+/// The native member's signature in its high-s form (`n − s`, the other `v`) recovers the same address and is refused, as the
+/// registry does; the low-s one it was made from (the control) is verified.
+#[test]
+fn high_s_signature_refused() {
+    let Some(s) = scene() else { return };
+    let r = s.record("A/public/self");
+    let mut a = s.a.attest(&r);
+    assert_eq!(s.verified("low s", &r, None, &a), s.a.id);
+    let sig = k256::ecdsa::Signature::from_slice(&a.signature[..64]).unwrap();
+    let (x, y) = sig.split_scalars();
+    let high = k256::ecdsa::Signature::from_scalars(x.to_bytes(), (-y).to_bytes()).unwrap();
+    assert_ne!(high, sig);
+    a.signature[..64].copy_from_slice(&high.to_bytes());
+    a.signature[64] = 27 + 28 - a.signature[64];
+    assert_eq!(s.check(&r, None, None, &a), REFUSED, "high s");
+}
+
+/// The terms shown and the record's own words are compared before any seed is used: on a locked wallet, where a use of the
+/// seed answers `KeyRevoked` (the control), each still answers `Argument`.
+#[test]
+fn cheap_refusals_use_no_seed() {
+    let Some(s) = scene() else { return };
+    let y = payee_y(&s);
+    s.a.w.lock();
+    #[cfg(feature = "vectors")]
+    let uses = scaas_ua::facade::pqz_pool::vectors_pqz_pool_derivations;
+    #[cfg(feature = "vectors")]
+    let before = uses();
+    for name in RECORDS {
+        let r = s.record(&format!("A/{name}"));
+        let ok = s.a.shown(&r);
+        for (term, shown) in [
+            (
+                "msig",
+                PqzPoolCustodyShown {
+                    msig: [1; 32],
+                    ..ok
+                },
+            ),
+            (
+                "member",
+                PqzPoolCustodyShown {
+                    member: s.b.id,
+                    ..ok
+                },
+            ),
+            (
+                "role",
+                PqzPoolCustodyShown {
+                    role: r.role % 3 + 1,
+                    ..ok
+                },
+            ),
+            (
+                "payee",
+                PqzPoolCustodyShown {
+                    payee: Some(y),
+                    ..ok
+                },
+            ),
+        ] {
+            let (a, n) = s.a.try_attest(s.a.key(), &r, &shown);
+            assert_eq!((a.err(), n), (Some(Error::Argument), 0), "{name}: {term}");
+        }
+    }
+    type Change = fn(&mut Record);
+    let records: [(&str, &str, Change); 7] = [
+        ("A/public/self", "depositor", |r| {
+            r.value["depositor"] = hx(&[0x21; 32]).into()
+        }),
+        ("A/hidden/self", "from", |r| {
+            r.value["from"] = hx(&[0x21; 32]).into()
+        }),
+        ("A/kem", "ua", |r| r.kem.as_mut().unwrap().ua = [0x21; 32]),
+        ("A/kem", "family", |r| r.kem.as_mut().unwrap().family = 1),
+        ("A/kem", "kemPkHash", |r| {
+            r.kem.as_mut().unwrap().kem_pk_hash = [1; 32]
+        }),
+        ("A/request", "ua", |r| {
+            r.published.as_mut().unwrap().ua = [0x21; 32]
+        }),
+        ("A/request", "family", |r| {
+            r.published.as_mut().unwrap().family = 1
+        }),
+    ];
+    for (name, word, change) in records {
+        let mut r = s.record(name);
+        change(&mut r);
+        s.a.refused(&format!("{name}: another {word}"), &r);
+    }
+    #[cfg(feature = "vectors")]
+    assert_eq!(uses(), before, "no line of the seed derived");
+    for name in RECORDS {
+        let r = s.record(&format!("A/{name}"));
+        let (a, n) = s.a.try_attest(s.a.key(), &r, &s.a.shown(&r));
+        assert_eq!(
+            (a.err(), n),
+            (Some(Error::KeyRevoked), 0),
+            "{name}: control"
+        );
     }
 }
 

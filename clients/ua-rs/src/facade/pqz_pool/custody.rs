@@ -32,7 +32,7 @@ use super::wire::PqzPoolRequest;
 use super::Elem;
 use crate::ua_portable::{MsigAt, PaymentRequestRecord};
 use crate::wallet::custody_rule::{
-    attest, check, kem_record, landed_kem_record, request_record, Asked, Cosigned,
+    attest, attesting, check, kem_record, landed_kem_record, request_record, Asked, Cosigned,
     CustodyAttestation, CustodyAttested, CustodyMember, CustodyShown, CustodyVerdict, KeptVersion,
     Role,
 };
@@ -103,12 +103,15 @@ pub enum PqzPoolCustodyAsked<'a> {
     },
     /// Role 2: the payment KEM record.
     KemRecord(&'a PaymentKemRecord),
-    /// Role 3: the published request; `registered`, the registry's `kemPkHash` of its version as the cosigner read it; and
-    /// `kept`, the role-2 attestation this cosigner kept when it approved that version (`None`: none kept), never one
-    /// handed with the request.
+    /// Role 3: the published request; `registered`, the registry's `kemPkHash` of its version as the cosigner read it, and
+    /// `reads_agreed`, its statement that this read met the decryption-read rule (ARCH-POS-0015; PQP-0117 asks it of a read
+    /// that feeds an acceptance: a lying node's hash would pass another member's version for the landed one), without which
+    /// there is no answer (`Argument`); and `kept`, the role-2 attestation this cosigner kept when it approved that version
+    /// (`None`: none kept), never one handed with the request.
     Request {
         record: &'a PaymentRequestRecord,
         registered: [u8; 32],
+        reads_agreed: bool,
         kept: Option<&'a CustodyAttestation>,
     },
 }
@@ -296,7 +299,9 @@ impl PqzPoolDepositRecord<'_> {
 /// role, carries the digest rebuilt here (role 1: with the payee given), and verifies under the key of the member it
 /// names, in the form a member attests in, a member of the `msig`'s own structure; for role 3 also when the member is not
 /// the one that made the request's version. [`PqzPoolCustodyVerdict::NotVerified`]: role 3 with no role-2 attestation
-/// kept, or one that is not of the record the registry holds.
+/// kept, or one that is not of the record the registry holds. `KemHashMismatch`: a published request whose own `kemPkHash`
+/// word is neither zero nor `registered` (as `cosign_payment_request`). The `current` structure decides who is a member: its
+/// read is under the same rule as `registered`'s, and that it met it is the caller's to know (no input states it).
 pub fn custody_check(
     msig: &[u8; 32],
     first: &[u8],
@@ -321,7 +326,7 @@ pub fn custody_check(
             (Role::Deposit, bound, record)
         }
         PqzPoolCustodyAsked::KemRecord(k) => {
-            let (digest, _) = kem_record(msig, FAMILY, crate::keccak256(&k.kem_pk), k)?;
+            let (digest, _) = kem_record(msig, FAMILY, None, k)?;
             (
                 Role::KemRecord,
                 digest,
@@ -331,10 +336,15 @@ pub fn custody_check(
         PqzPoolCustodyAsked::Request {
             record,
             registered,
+            reads_agreed,
             kept,
         } => {
+            agreed(*reads_agreed)?;
             if (record.ua, record.family) != (*msig, FAMILY) {
                 return Err(Error::Argument);
+            }
+            if record.kem_pk_hash != [0; 32] && record.kem_pk_hash != *registered {
+                return Err(Error::KemHashMismatch);
             }
             let digest = record.digest().map_err(|_| Error::Argument)?;
             let kept = KeptVersion {
@@ -386,8 +396,22 @@ impl PqzPoolSpend {
         {
             return Err(Error::Argument);
         }
-        let mut payee_paid = None;
-        let (role, digest, fields) = match record {
+        // the terms shown first: no seed is used for a call they refuse
+        let (role, paid) = match record {
+            PqzPoolCustodyRecord::Deposit { payee, .. } => (1, payee.map(payee_terms)),
+            PqzPoolCustodyRecord::KemRecord(_) => (2, None),
+            PqzPoolCustodyRecord::Request { .. } => (3, None),
+        };
+        if shown.payee != paid {
+            return Err(Error::Argument);
+        }
+        let terms = CustodyShown {
+            msig: shown.msig,
+            member: shown.member,
+            role: shown.role,
+        };
+        let who = attesting(key, self.0.ua, &terms, role)?;
+        let (digest, fields) = match record {
             PqzPoolCustodyRecord::Deposit {
                 token,
                 domain,
@@ -396,9 +420,8 @@ impl PqzPoolSpend {
                 creator,
             } => {
                 let digest = self.own_deposit(token, domain, deposit, *payee, *creator)?;
-                payee_paid = payee.map(payee_terms);
-                let bound = custody_deposit_typed_data(&digest, payee_paid.as_ref())?;
-                let terms = payee_paid.map(|p| {
+                let bound = custody_deposit_typed_data(&digest, paid.as_ref())?;
+                let terms = paid.map(|p| {
                     let a_k: Vec<u8> = p.a_k.iter().flat_map(|w| w.to_be_bytes()).collect();
                     json!({"recipient": to_hex(&p.recipient), "kemVersion": p.kem_version,
                         "kemPkHash": to_hex(&p.kem_pk_hash), "k": p.k, "aK": to_hex(&a_k)})
@@ -406,12 +429,11 @@ impl PqzPoolSpend {
                 let mut fields = deposit.shown();
                 fields["depositDigest"] = to_hex(&digest).into();
                 fields["payee"] = terms.into();
-                (1, bound.struct_hash()?, fields)
+                (bound.struct_hash()?, fields)
             }
             PqzPoolCustodyRecord::KemRecord(k) => {
-                let own = self.0.payment_kem(k.version)?.kem_pk_hash();
-                let (digest, fields) = kem_record(&self.0.ua, FAMILY, own, k)?;
-                (2, digest, fields)
+                let own = || Ok(self.0.payment_kem(k.version)?.kem_pk_hash());
+                kem_record(&self.0.ua, FAMILY, Some(&own), k)?
             }
             PqzPoolCustodyRecord::Request {
                 token,
@@ -423,25 +445,10 @@ impl PqzPoolSpend {
                     return Err(Error::Argument);
                 }
                 let i = Issuing::at(&self.0, token)?;
-                let (digest, fields) = request_record(&i, record, &read.kem_pk_hash)?;
-                (3, digest, fields)
+                request_record(&i, record, &read.kem_pk_hash)?
             }
         };
-        if shown.payee != payee_paid {
-            return Err(Error::Argument);
-        }
-        let terms = CustodyShown {
-            msig: shown.msig,
-            member: shown.member,
-            role: shown.role,
-        };
-        attest(
-            PoolFamily::Pqz,
-            key,
-            self.0.ua,
-            &terms,
-            (role, digest, fields),
-        )
+        attest(PoolFamily::Pqz, key, &who, digest, fields)
     }
 
     /// The signed digest of `deposit` once this seed built it (role 1): this handle's UA deposits into `t`'s pool, the

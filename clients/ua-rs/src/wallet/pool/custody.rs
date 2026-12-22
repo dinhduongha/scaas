@@ -18,8 +18,8 @@ use super::{h2, Word, ZetherPoolSpend};
 use crate::facade::zether_pool::typed::{delivery_hash, PayeeTerms, PoolDomain};
 use crate::ua_portable::{MsigAt, PaymentRequestRecord};
 use crate::wallet::custody_rule::{
-    attest, check, kem_record, landed_kem_record, request_record, Asked, Cosigned, KeptVersion,
-    Role,
+    attest, attesting, check, kem_record, landed_kem_record, request_record, Asked, Cosigned,
+    KeptVersion, Role,
 };
 pub use crate::wallet::custody_rule::{
     CustodyAttestation, CustodyAttested, CustodyMember, CustodyShown, CustodyVerdict,
@@ -182,7 +182,7 @@ impl ZetherPoolSpend {
             }
             CustodyRecord::KemRecord(k) => {
                 let own = payment_kem_key_of(&self.secret, self.ua, 1, k.version)?.kem_pk_hash();
-                let (d, shown) = kem_record(&self.ua, 1, own, k)?;
+                let (d, shown) = kem_record(&self.ua, 1, Some(&|| Ok(own)), k)?;
                 (2, d, shown)
             }
             CustodyRecord::Request { record, registered } => {
@@ -190,13 +190,8 @@ impl ZetherPoolSpend {
                 (3, d, shown)
             }
         };
-        attest(
-            PoolFamily::Zether,
-            key,
-            self.ua,
-            terms,
-            (role, record_digest, shown),
-        )
+        let who = attesting(key, self.ua, terms, role)?;
+        attest(PoolFamily::Zether, key, &who, record_digest, shown)
     }
 
     /// The signed `ZetherPoolDepositPublic` of `deposit` once this seed built it (role 1's checks).

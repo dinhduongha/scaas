@@ -52,14 +52,15 @@ TASKS["9"] = [
         "right: Err(Argument)",
     ),
     (
-        "custody-role3-any-version-member",
-        [(_R, "    if k.member != m.id {\n        return Err(Error::Argument);\n    }\n", "")],
-        _t9("role3_under_other_members_version_refused"),
-        "B/request",
+        # the version check removed: an attestation kept for version 1 counts for any version of the same key
+        "custody-role3-any-version",
+        [(_C, "landed: landed_kem_record(msig, FAMILY, record.kem_version, registered),", "landed: landed_kem_record(msig, FAMILY, 1, registered),")],
+        _NOT,
+        "kept for version 1, the request under version 2",
     ),
     (
         "custody-attests-handed-record",
-        [(_C, "let own = self.0.payment_kem(k.version)?.kem_pk_hash();", "let own = crate::keccak256(&k.kem_pk);")],
+        [(_C, "let own = || Ok(self.0.payment_kem(k.version)?.kem_pk_hash());", "let own = || Ok(crate::keccak256(&k.kem_pk));")],
         _SEED,
         "role 2: A handed B's kem",
     ),
@@ -80,7 +81,7 @@ TASKS["9"] = [
     (
         "cus-role1-payee-unbound",
         [(_C, "custody_deposit_typed_data(&d.digest, *payee)?", "custody_deposit_typed_data(&d.digest, None)?"),
-         (_C, "custody_deposit_typed_data(&digest, payee_paid.as_ref())?", "custody_deposit_typed_data(&digest, None)?")],
+         (_C, "custody_deposit_typed_data(&digest, paid.as_ref())?", "custody_deposit_typed_data(&digest, None)?")],
         _t9("role1_payee_swapped_in_the_proposal_refused"),
         "A/public/X: Y shown",
     ),
@@ -127,7 +128,7 @@ TASKS["9"] = [
     ("custody-shown-msig", _off("terms.msig != ua", _R, "    "), _SHOWN, "public/self: msig"),
     ("custody-shown-member", _off("terms.member != member", _R, "    "), _SHOWN, "public/self: member"),
     ("custody-shown-role", _off("terms.role != role", _R, "    "), _SHOWN, "public/self: role"),
-    ("custody-shown-payee", _off("shown.payee != payee_paid"), _SHOWN, "public/self: payee Y"),
+    ("custody-shown-payee", _off("shown.payee != paid"), _SHOWN, "public/self: payee Y"),
     (
         "custody-key-of-another-wallet",
         [(_C, "            .is_some_and(|s| s != self.0.secret.store_id())", "            .is_some_and(|s| s != self.0.secret.store_id() && std::hint::black_box(false))")],
@@ -194,6 +195,21 @@ TASKS["9"] = [
     ("custody-disabled-slot", [(_R, "        .filter(|(_, i)| slot_enabled(&enabled, *i))\n", "        .filter(|(_, i)| true || slot_enabled(&enabled, *i))\n")], _t9("member_of_the_msigs_own_structure_only"), "A's slot enabled: false"),
     ("custody-key-data-unbound", [(_R, "crate::derive_ua(m.kind, &m.key_data, false).ok() != Some(m.id)", "m.key_data.is_empty()")], _t9("ua_member_key_data_bound_to_its_id"), "another key under B's id"),
     ("custody-check-request-of-another-ua", _off("(record.ua, record.family) != (*msig, FAMILY)", pad=" " * 12), _MSIG, "A/request: another ua"),
-    ("custody-check-kem-of-another-ua", [(_R, "    if (k.ua, k.family) != (*ua, family)\n        || crate", "    if crate")], _MSIG, "A/kem: another ua"),
-    ("custody-check-kem-hash-not-the-keys", [(_R, "        || k.kem_pk_hash != own\n", "")], _MSIG, "a hash not the key's"),
+    ("custody-check-kem-of-another-ua", _off("(k.ua, k.family) != (*ua, family)", _R, "    "), _MSIG, "A/kem: another ua"),
+    ("custody-check-kem-hash-not-the-keys", _off("crate::keccak256(&k.kem_pk) != k.kem_pk_hash", _R, "    "), _MSIG, "a hash not the key's"),
+    # review round 1: M1, M2 (the cosigner's reads and the request's word), M3 (what already held), M4 (the order)
+    ("custody-check-reads-unasked", [(_C, "            agreed(*reads_agreed)?;\n", "            let _ = agreed(*reads_agreed);\n")], _t9("cosigner_refuses_reads_that_disagree"), "disagree"),
+    ("custody-check-any-hash-word", _off("record.kem_pk_hash != [0; 32] && record.kem_pk_hash != *registered", pad=" " * 12), _t9("cosigner_holds_the_requests_hash_word"), "another hash word"),
+    ("custody-check-no-zero-word", [(_C, "record.kem_pk_hash != [0; 32] && record.kem_pk_hash != *registered", "record.kem_pk_hash != *registered")], _t9("cosigner_holds_the_requests_hash_word"), "A/request/zero"),
+    ("custody-nested-msig-signs", [(_R, "    let digest = statement(family, a)?.digest()?;\n", "    let digest = statement(family, a)?.digest()?;\n    if m.kind == MSIG {\n        return Ok(true);\n    }\n")], _t9("nested_msig_attests_neither_as_itself_nor_by_a_leaf"), "the nested msig, by a leaf"),
+    ("custody-first-structure-only", [(_R, "        Some((s, en, v)) if v != 0 => (s, en),", "        Some((_, en, v)) if v != 0 => (first.to_vec(), en),")], _t9("member_replaced_in_a_newer_structure"), "after the update"),
+    (
+        "custody-high-s-accepted",
+        [(f"{UA}/src/verify.rs", "    if s.normalize_s() != s {\n        return false; // high s\n    }\n    let Some(rec) = RecoveryId::from_byte(sig[64] - 27) else {",
+          "    let (s, flip) = (s.normalize_s(), u8::from(s.normalize_s() != s));\n    let Some(rec) = RecoveryId::from_byte((sig[64] - 27) ^ flip) else {")],
+        _t9("high_s_signature_refused"),
+        "high s",
+    ),
+    ("custody-seed-before-the-terms", [(_C, "        let who = attesting(key,", "        self.0.payment_kem(1)?;\n        let who = attesting(key,")], _t9("cheap_refusals_use_no_seed"), "public/self: msig"),
+    ("custody-seed-before-the-record", [(_R, "    if (k.ua, k.family) != (*ua, family) {\n", "    own.map(|f| f()).transpose()?;\n    if (k.ua, k.family) != (*ua, family) {\n")], _t9("cheap_refusals_use_no_seed"), "A/kem: another ua"),
 ]

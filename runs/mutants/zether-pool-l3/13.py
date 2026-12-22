@@ -58,10 +58,8 @@ TASKS["13"] = [
         [
             (
                 _R,
-                "    if (k.ua, k.family) != (*ua, family)\n"
-                + "        || crate::keccak256(&k.kem_pk) != own\n"
-                + "        || k.kem_pk_hash != own\n",
-                "    if (k.ua, k.family) != (*ua, family) && own == [1; 32]\n",
+                "        if own()? != k.kem_pk_hash {\n",
+                "        if own()? == [1; 32] {\n",
             )
         ],
         _T13,

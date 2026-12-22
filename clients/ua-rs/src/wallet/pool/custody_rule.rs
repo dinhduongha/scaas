@@ -45,7 +45,8 @@ pub struct CustodyAttestation {
     pub signature: Vec<u8>,
 }
 
-/// What the attesting member was shown besides the record's decoded fields (ZAP-0075's and PQP-0114's custody row): the `msig`, the member and the role.
+/// What the attesting member was shown besides the record's decoded fields (ZAP-0075's and PQP-0114's custody row): the
+/// `msig`, the member and the role.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CustodyShown {
     pub msig: Word,
@@ -243,18 +244,24 @@ pub(crate) fn check(
 }
 
 /// Role 2's record digest and its fields shown, once `k` is `ua`'s and `family`'s record of the key whose hash is `own`:
-/// the attesting seed's key of that version, or (a cosigner's) the hash of the record's own key. Otherwise `Argument`.
+/// the attesting seed's key of that version, asked for only once the record itself holds; `None` for a cosigner, which holds
+/// no such seed. Otherwise `Argument`.
 pub(crate) fn kem_record(
     ua: &Word,
     family: u8,
-    own: Word,
+    own: Option<&dyn Fn() -> Result<Word>>,
     k: &PaymentKemRecord,
 ) -> Result<(Word, Value)> {
-    if (k.ua, k.family) != (*ua, family)
-        || crate::keccak256(&k.kem_pk) != own
-        || k.kem_pk_hash != own
-    {
+    if (k.ua, k.family) != (*ua, family) {
         return Err(Error::Argument);
+    }
+    if crate::keccak256(&k.kem_pk) != k.kem_pk_hash {
+        return Err(Error::Argument);
+    }
+    if let Some(own) = own {
+        if own()? != k.kem_pk_hash {
+            return Err(Error::Argument);
+        }
     }
     let d = crate::ua_portable::payment_kem_record_digest(&k.ua, family, k.version, &k.kem_pk)
         .map_err(|_| Error::Argument)?;
@@ -290,17 +297,21 @@ pub(crate) fn request_record(
     Ok((q.digest().map_err(|_| Error::Argument)?, shown))
 }
 
-/// `key`'s attestation, as itself, of the record of `role` whose digest is `record_digest`, for the `msig` `ua`: the
-/// caller checked that its handle's seed built the record and that `key` is of that wallet. `Argument`, nothing signed,
-/// unless `terms` names this `msig`, `key`'s own id and the role; a key with no member id (a MuSig2 participant, a non-EVM
-/// native key) `Argument`. `shown`: the record's decoded fields.
-pub(crate) fn attest(
-    family: PoolFamily,
+/// Who attests, for which `msig` and in which role, once the terms shown name them; made by [`attesting`] alone.
+pub(crate) struct Attesting {
+    msig: Word,
+    member: Word,
+    role: u8,
+}
+
+/// `key` as the attesting member of the `msig` `ua` in `role`: `Argument` unless `terms` names this `msig`, `key`'s own id
+/// and the role; a key with no member id (a MuSig2 participant, a non-EVM native key) `Argument`. No secret is used.
+pub(crate) fn attesting(
     key: &dyn Signer,
     ua: Word,
     terms: &CustodyShown,
-    (role, record_digest, shown): (u8, Word, Value),
-) -> Result<CustodyAttested> {
+    role: u8,
+) -> Result<Attesting> {
     let r = key.key_ref();
     let member = match &r {
         KeyRef::Ua { kind, key_data } => {
@@ -317,19 +328,35 @@ pub(crate) fn attest(
     if terms.role != role {
         return Err(Error::Argument);
     }
-    let mut a = CustodyAttestation {
+    Ok(Attesting {
         msig: ua,
         member,
         role,
+    })
+}
+
+/// `key`'s attestation, as itself, of the record whose digest is `record_digest`: the caller checked that its handle's seed
+/// built the record and that `key` is of that wallet. `shown`: the record's decoded fields.
+pub(crate) fn attest(
+    family: PoolFamily,
+    key: &dyn Signer,
+    who: &Attesting,
+    record_digest: Word,
+    shown: Value,
+) -> Result<CustodyAttested> {
+    let mut a = CustodyAttestation {
+        msig: who.msig,
+        member: who.member,
+        role: who.role,
         record_digest,
         signature: vec![],
     };
     let td = statement(family, &a)?;
-    a.signature = match r {
+    a.signature = match key.key_ref() {
         KeyRef::Native { .. } => key.sign_request(&request(&td)?)?,
         KeyRef::Ua { kind, .. } => key.sign_request(&pool_request(family, kind, &td.digest()?)?)?,
     };
-    let record = json!({"role": role, "msig": to_hex(&a.msig), "member": to_hex(&member),
+    let record = json!({"role": a.role, "msig": to_hex(&a.msig), "member": to_hex(&a.member),
         "recordDigest": to_hex(&record_digest), "record": shown});
     Ok(CustodyAttested {
         attestation: a,
