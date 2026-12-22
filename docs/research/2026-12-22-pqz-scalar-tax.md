@@ -407,7 +407,8 @@ relayer decrypts its fee only after inclusion, as any holder reads its credits. 
 percentage fee compatible with the rule. Without it relayers have a reason to decrypt first.
 
 **Who sets `p`.** Unlike the tax rate, the payer may name `p`: it is a public word, and a relayer that finds it too
-low does not relay. A token may also fix it. `p = 0` stays valid: every `mtx*` write is relayable with a fee of 0.
+low does not relay. A token may also fix it. A fee of 0 stays valid, as every `mtx*` write is relayable with a fee
+of 0: it is the payment without a fee leg (§5.7).
 
 **Fit with the fees that exist.** `confidentialFee` (to the beneficiary), `verifierFee` and `decoyFee` are public
 amounts added to row 7 as the digits `f` and paid to public balances; the envelope's outer fee is public too
@@ -472,17 +473,13 @@ it publishes a higher lower bound on `N`. The alternative keeps today's check as
 covers the quote, and the hidden percentage on top** as the relayer's commission. Then `minAmt` is not needed for the
 relayer at all, and the public learns only the gas part.
 
-**No fee.** `p_min = 0` with `F = 0` satisfies row 11, so a fee of 0 stays valid, as every `mtx*` must be relayable
-at a fee of 0. Whether "no fee" is public depends on the form:
-
-| Form | Cost | Public learns |
-|---|---|---|
-| The fee leg always present, an encryption of 0 when there is no fee | one more leg in every payment: its 16 `v` coefficients, row 11, a pending slot for the relayer (about 26 k gas) and one unit of the relayer's `K_MAX` per relay, paid or not | nothing: paid and unpaid relays look alike |
-| The leg dropped when there is no fee | none | that this payment carries no hidden fee |
-
-A payment the buyer submits itself has no relayer and no key to encrypt to, so the form without the leg must exist.
-In route (2) a self-submitted withdraw also shows the submitting address, which is the larger leak. Proposal: relayed
-payments always carry the leg; the form without it is for self-submission.
+**No fee (owner 2026-12-22): no fee leg, and no ciphertext of 0.** A payment without a relayer fee carries no fee
+leg, no row 11 and no credit to the relayer, so it costs nothing and it is public that the payment pays no hidden
+fee. The owner accepts that. A fee of 0 stays valid, as every `mtx*` must be relayable at a fee of 0: it is the form
+without the leg. A payment the buyer submits itself has no relayer and uses the same form; in route (2) a
+self-submitted withdraw also shows the submitting address, which is the larger leak. A leg that is present means a
+fee: wallets send none for 0. The relation does not forbid a present leg that encrypts 0 (forcing `F ≥ 1` would cost
+a 79-bit decomposition [estimate]); with `p_min > 0` and `N ≥ minAmt > 0` row 11 already gives `F ≥ 1`.
 
 **The public view of the four cases.**
 
@@ -490,10 +487,11 @@ payments always carry the leg; the form without it is for self-submission.
 |---|---|---|---|
 | Exact rate public (§5.6) | `p` | `F`, so `N` within `10^6/p` units | one per value of `p` |
 | Rate hidden, public floor | `p_min`, and that `F ≥ ⌈p_min·minAmt / 10^6⌉` | `F`; `minAmt ≤ N ≤ 10^6·F / p_min` | one per value of `p_min`, in practice one per relayer, which is public already |
-| Fee hidden, no floor (`p_min = 0`, leg present) | that a fee leg exists | `F`; nothing about `N` beyond `minAmt` | none; the relayer has no guarantee and needs the public flat fee |
-| No fee, leg dropped | that there is no hidden fee | nothing | payments with and without the leg |
+| Fee hidden, no floor (`p_min = 0`, leg present) | that a hidden fee is paid | `F`; nothing about `N` beyond `minAmt` | the class of payments with a fee leg; the relayer has no guarantee and needs the public flat fee |
+| No fee: no leg | that there is no hidden fee | nothing | the class of payments without a fee leg |
 
-These words split payments into classes of look-alike payments; none of them narrows the deposits a payment may come
+Fee present or absent is a public partition (accepted, owner 2026-12-22), and so are the values of the words. They
+split payments into classes of look-alike payments; none of them narrows the deposits a payment may come
 from. The real risk is a wallet that always uses an unusual `p_min` or `minAmt`: its payments are then recognisable
 as one wallet's.
 
@@ -509,7 +507,7 @@ pool is a separate design with its own proofs and is not analysed.
 **The rule.** Public words, all written by the contract except `p` where the payer may name it: the tax rate `ρ`
 (§4.1), the fee rate `p` and the relayer (§5.6), the optional floor `minAmt` (§5), the tax account by the token's
 granularity mode (§4.4). Hidden: the net `N` to the seller, `T = ⌊ρ·N / 10^6⌋` to the tax account, an optional fee `F`
-to the relayer with `10^6·F ≥ p_min·N` (§5.7; or the exact `F = ⌊p·N / 10^6⌋` of §5.6), with `N ≥ minAmt`. Rows 8–11
+(a leg only when a fee is paid, §5.7) to the relayer with `10^6·F ≥ p_min·N` (§5.7; or the exact `F = ⌊p·N / 10^6⌋` of §5.6), with `N ≥ minAmt`. Rows 8–11
 over the base-16 digits of each amount.
 
 | | Route (1): from the confidential balance | Route (2): from the pool |
@@ -520,7 +518,7 @@ over the base-16 digits of each amount.
 | Transactions | one debit | a deposit earlier (two transactions), then the withdraw in two steps |
 | Proof size at `n2304-kmax4096` | between `R_TX` 46,670 B and op 7 `M = 4` 63,907 B (line 474, 479) [the taxed form not measured] | about 210–217 KB per step [the taxed form not measured] |
 | Gas class | an op 7 debit (4,464,033 contract gas at `M = 4`, line 2627, plus the precompile row and state gas) | each step near the calldata floor, 14–15 M (`verifier_rest_floor_gas`); the deposit 9.17 M and 13.5–14.8 M (ARCH-POS-0031) [estimate] |
-| Public sees | the buyer's UA, the seller, the tax account, `ρ`, `p`, `minAmt`, time | the seller, the tax account, `ρ`, `p`, `minAmt`, time; not the buyer |
+| Public sees | the buyer's UA, the seller, the tax account, `ρ`, whether a hidden fee is paid and its `p` or `p_min`, `minAmt`, time | the seller, the tax account, `ρ`, whether a hidden fee is paid and its `p` or `p_min`, `minAmt`, time; not the buyer |
 | Seller learns | `N` and the buyer's UA | `N`; the buyer only from its own order data |
 | State learns | each `T`, the seller and the buyer's UA | each `T` and the seller; the buyer only with tracing on (§6.6) |
 | Relayer learns | the public data; with the hidden fee, `F` and so `N` roughly | the same, without the buyer |
@@ -565,7 +563,7 @@ flowchart LR
   NT["a note of the buyer<br/>value v, in the tree"] --> W["taxed hidden withdraw (Ligero)<br/>v = N + T + F + fee + v′"]
   W -->|"Enc_pkS(N)"| S["seller S (public UA)"]
   W -->|"Enc_pkTax(T)"| G["tax account"]
-  W -->|"Enc_pkR(F), optional"| R["relayer"]
+  W -->|"Enc_pkR(F), only when a fee is paid"| R["relayer"]
   W -->|"change note v′"| NT2["tree"]
 ```
 
@@ -603,10 +601,10 @@ set gives the state exclusion of funds, not the buyer's name.
 
 | Party | Learns | Does not learn |
 |---|---|---|
-| Public | that a taxed purchase was paid to `S` at a time; the tax account; `ρ`, `p`, `minAmt`, the public fee, the relayer, the root used | the buyer, the deposit spent, `N`, `T`, `F`; whether ten payments to `S` come from ten buyers or one |
+| Public | that a taxed purchase was paid to `S` at a time; the tax account; `ρ`, whether a hidden fee is paid and its `p` or `p_min`, `minAmt`, the public fee, the relayer, the root used | the buyer, the deposit spent, `N`, `T`, `F`; whether ten payments to `S` come from ten buyers or one |
 | Seller | `N`; the buyer only through its own order data, off chain | the buyer's UA or deposit from the chain |
 | State | `T` per payment and the seller (the same entry), so `N` within `10^6/ρ` units; that the funds are in the association set | the buyer, unless tracing is on (§6.6) |
-| Relayer | what the public learns; with a hidden percentage fee, `F` and so `N` within `10^6/p` units, after inclusion | the buyer, `T` |
+| Relayer | what the public learns; with a hidden fee, `F` after inclusion, and so `N` within `10^6/p` units (exact rate) or `N ≤ 10^6·F / p_min` (hidden rate) | the buyer, `T` |
 | Auditor of the token (`FULL`) | the amounts of the output ciphertexts; with the link option, which deposit | without the link, the deposit |
 
 The ten buyers of the target case: the chain shows ten taxed payments to `S`. Nothing links them to one another, to
@@ -628,6 +626,8 @@ words, and each value of a word is a class:
   if a later form hides the seller: per seller would then name the seller, per group would narrow the seller to its
   group, one account would add nothing.
 - **The form.** A taxed withdraw is visibly a purchase; a plain withdraw is not.
+- **The fee leg.** Present or absent is public (owner 2026-12-22, accepted): payments with a hidden relayer fee and
+  payments without one are two classes.
 - **Timing and amounts at the edges.** A deposit shortly before a purchase, or a public deposit denomination next to
   a known price, links the two in practice. The rule of every pool applies: deposit early, keep a balance in notes.
 - **The seller.** Public. Hiding the seller too means paying into a note of the seller, a transfer inside the pool,
@@ -727,9 +727,8 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
 21. **Gas and the hidden fee.** Either the public floor `⌈p_min·minAmt / 10^6⌉` must cover the node's quote, which
     ties `minAmt` to the gas price and publishes a lower bound on `N`; or a public flat fee covers the quote as today
     and the hidden percentage is a commission on top (the proposal).
-22. **Does every relayed payment carry a fee leg, also at a fee of 0?** It hides "no fee" at the cost of one leg, one
-    pending slot (about 26 k gas) and one `K_MAX` unit of the relayer per relay. The form without the leg stays for
-    self-submission.
+22. **Does every relayed payment carry a fee leg, also at a fee of 0?** *Answered (owner 2026-12-22): no. A payment
+    with no relayer fee carries no fee leg and no ciphertext of 0; that "no fee" is then public is accepted.*
 23. **Where `p_min` is set:** the relayer's published fee rule with the payer naming the word (the proposal), or a
     floor in the token's configuration, or both.
 
