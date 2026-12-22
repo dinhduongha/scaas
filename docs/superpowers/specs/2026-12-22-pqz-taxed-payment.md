@@ -67,7 +67,10 @@ and node rules and tests, nothing on chain): the node's public fee counts only w
 (PTX-0040); a retry through a relayer with another hidden-fee UA reads that UA's keys and is confirmed (PTX-0043); a cold cache write
 records the key hash the wallet computed (PTX-0043); the seller's `bound` result holds on every token without the
 opening, and the invoice's scale and expiry rules are stated once (PTX-0015, CLI-QR-0002). Owner ruling of the same
-day: the build read is not made at a finalized block, with its accepted limit (PTX-0043). Every relation,
+day: the build read is not made at a finalized block, with its accepted limit (PTX-0043). Change (spec fix
+2026-12-22 from the build of `pqz-stmt`; owner: no): §4.3's decoder order names the place of the zero header words,
+after the salt, and says that a zero `payee` or `taxAccount` decodes and is refused by the token; no rule moves.
+Every relation,
 derivation and format here is
 **UNAUDITED** design. Date 2026-12-22. PQZ only: the Zether counterpart is its own later spec and is never lumped with
 this one (PQZ ≠ Zether).
@@ -1089,8 +1092,11 @@ public fee (§5.3), `< 2^64`; word 14 `auditorOn` ∈ {0, 1}; word 19 `memoHash`
 
 **Decoder order** (`pqz-stmt`): op tag; id; header present; `auditorOn` ∈ {0, 1}; `F` from `feePayee ≠ 0`; `S` from
 the id; the length equals the formula for `(S, F, A)`; the range of each block word (PTX-0001), with `feeRateLo =
-feeFloor = 0` when `feePayee = 0`; `fee`, `amount`, salt; coefficients. Under one id `S` is fixed and the words fix
-`F` and `A`, so the form is decided before the length is compared.
+feeFloor = 0` when `feePayee = 0`; `fee`, `amount`, salt; the header words that are zero (`toUA`, `amount`,
+`recipient`), after the salt, where the built `parse_multi` checks its own; coefficients. Under one id `S` is fixed
+and the words fix `F` and `A`, so the form is decided before the length is compared. A zero `payee` or `taxAccount`
+is inside its word's range and decodes: who a party is, is the token's check, and the token refuses it (§5.3 step
+3).
 
 Lengths [derived from the formula]; all inside `MAX_INPUT` 524,288 B with a proof at `MAX_PROOF` 98,304 B (the
 largest, 204,800 + 98,304 + 5 = 303,109 B):
