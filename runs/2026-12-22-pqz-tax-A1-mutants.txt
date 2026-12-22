@@ -1,4 +1,4 @@
-# A1 mutants at commit 33b56646f (name | outcome | test)
+# A1 mutants at commit 9c90e39bf (name | outcome | test)
 L-ceiling | killed | node --test --test-name-pattern='every row of rule.json' test/tax.rule.test.js
 R-left-out | killed | node --test --test-name-pattern='every row of rule.json' test/tax.rule.test.js
 width-after-rules | killed | node --test --test-name-pattern='width rows' test/tax.rule.test.js
@@ -7,4 +7,10 @@ single-condition-dropped | killed | node --test --test-name-pattern='the generat
 width-among-negatives-allowed | killed | node --test --test-name-pattern='the generator' test/tax.rule.test.js
 balance-on-N-only | killed | node --test --test-name-pattern='the balance' test/tax.rule.test.js
 rate-range | killed | node --test --test-name-pattern='taxBlock refuses' test/tax.rule.test.js
-8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded
+F-ceiling | killed | node --test --test-name-pattern='every row of rule.json' test/tax.rule.test.js
+L-product-64-bit | killed | node --test --test-name-pattern='every row of rule.json' test/tax.rule.test.js
+F-product-64-bit | killed | node --test --test-name-pattern='every row of rule.json' test/tax.rule.test.js
+L-larger-not-sum | killed | node --test --test-name-pattern='every row of rule.json' test/tax.rule.test.js
+F-larger-not-sum | killed | node --test --test-name-pattern='every row of rule.json' test/tax.rule.test.js
+public-floor-ceiling | killed | node --test --test-name-pattern='every row of rule.json' test/tax.rule.test.js
+14 mutants, 14 killed, 0 survived (0 killed elsewhere), 0 not loaded
