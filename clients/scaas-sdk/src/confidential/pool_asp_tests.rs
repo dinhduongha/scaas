@@ -190,7 +190,9 @@ async fn malformed_lists_refused() {
     r[4..36].copy_from_slice(&[0xff; 32]);
     let mut twice = good.0.clone();
     twice[36..40].copy_from_slice(&3u32.to_be_bytes());
-    let other = list(&[(3, label)]);
+    // `twice` with its second record left out, and a list of no posted root
+    let once = list(&[(3, label)]);
+    let other = list(&[(4, label)]);
     for (what, limit, b, ok) in [
         ("at the limit", len, good.0.clone(), true),
         ("over the limit", len - 1, good.0.clone(), false),
@@ -206,15 +208,23 @@ async fn malformed_lists_refused() {
         ("a position twice", len, twice, false),
         ("a root not posted", len, other.0, false),
     ] {
-        restart(&mut w, &[good.1]);
+        let twice = what == "a position twice";
+        restart(&mut w, &[if twice { once.1 } else { good.1 }]);
         hand(&mut w, limit, &[&b]);
         let got = w.scan().await;
         assert_eq!(got.asp_refused, if ok { vec![] } else { vec![0] }, "{what}");
         let n = got.notes.iter().find(|n| n.root == root).unwrap();
         assert_eq!(n.state == ZetherAnonNoteState::Spendable, ok, "{what}");
     }
+    // one record over the count a tree call takes, each at its own position: refused for the count alone
     let max = PAGE_MAX * RUN_MAX_PAGES;
-    assert!(parse(&vec![0; 36 * (max + 1)], u64::MAX).is_none());
+    let of = |n: usize| -> Vec<u8> {
+        (0..n as u32)
+            .flat_map(|p| [&p.to_be_bytes()[..], &[0; 32]].concat())
+            .collect()
+    };
+    assert!(parse(&of(max + 1), u64::MAX).is_none(), "over the count");
+    assert!(parse(&of(3), u64::MAX).is_some(), "the control");
 }
 
 /// The token's words above the final block, in place of the stored ones.
