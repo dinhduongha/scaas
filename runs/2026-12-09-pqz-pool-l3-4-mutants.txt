@@ -1,0 +1,10 @@
+# 4 mutants at commit e6f6d2d56 (name | outcome | test)
+entry-signed-inside-pop | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payment_kem -- --exact registration_digest_equal_with_and_without_entries
+group-kind-builds-entry | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payment_kem -- --exact frost_registration_default_carries_no_entry
+split-resigns | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payment_kem -- --exact split_arguments_byte_equal_entry
+kem-version-ignored | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payment_kem -- --exact payment_kem_key_from_rows
+one-version-slot-keeps-root | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payment_kem -- --exact v::each_tier_holds_its_kem_part
+registration-build-signs | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payment_kem -- --exact family_2_built_then_signed
+registration-sign-reproves | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test pqz_pool_payment_kem -- --exact family_2_two_builds_two_proofs
+registration-sign-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payment_kem -- --exact family_2_built_then_signed
+8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded
