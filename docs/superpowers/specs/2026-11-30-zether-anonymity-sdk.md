@@ -895,6 +895,23 @@ imported entry deleted when proven stale; a marked entry handed to a run; the ma
 reread case; a discarded checkpoint resumed from an earlier one, killed by the trace; kept pages used past a count
 that differs.
 
+**The read-policy case** (spec fix 2026-12-22; owner: no; [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#delivery-replay-policy)'s
+read policy for delivery replay, applied to what a scan keeps). A checkpoint, or a kept leaf or spend page, whose
+inputs came from a source, or under an agreement setting, that the **current** read policy does not accept counts
+as discarded: cause (d) of the list above, every list read again from position 0 under the current policy. The
+checkpoint and the kept pages record, in the sealed store and in the checkpoint's commit, the agreement setting
+they were read under and an identifier of the sources that returned them; a scan compares that record with the
+current endpoint list, source eligibility and agreement setting (ARCH-POS-0015) before it uses either. A move to
+a **weaker** policy keeps them: what a strict majority returned is accepted where one eligible source would be.
+The cause is a setting of the wallet and not a line, so the reread is made by a wallet that holds notes and by
+one that holds none alike and tells a node nothing about the client. Tests: a checkpoint and kept pages read from
+one source, then the policy set to the strict majority: the next scan rereads every list from position 0 and the
+notes shown equal a fresh wallet's; the reverse, the majority then one of its sources in failover: no reread, the
+scan continues from the checkpoint (the control); a kept page whose recorded source the current list refuses:
+not used, no word of it handed to a run, a reread from 0; the request sequence of each case equal for a wallet
+with lines and one without. Mutant: the comparison skipped, which continues from the single-source checkpoint
+under the majority setting and is killed by the first case.
+
 **Change (2026-12-22): a step that is owed and not yet signed.** ZAP-0077's Change of 2026-12-09 (a) signs a later
 step only once the record it waits for is final and holds no row for it; what tells the SDK after a lock or a
 restart that the step is owed was not named (spec fix; owner: no, but for the ruling below). **Kept** gains, for
