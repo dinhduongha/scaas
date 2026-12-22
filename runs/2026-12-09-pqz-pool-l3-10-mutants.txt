@@ -1,4 +1,4 @@
-# 10 mutants at commit 491added5 (name | outcome | test)
+# 10 mutants at commit efb40759a (name | outcome | test)
 tree-sibling-side-swapped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact membership_path_verifies_against_root
 tree-accepts-first-invalid-index | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact index_bounds
 assoc-ignores-completion-order | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact association_root_after_out_of_order_completions
@@ -12,4 +12,9 @@ root-known-any | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --
 assoc-excluded-completion-written | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact association_root_per_assoc_step
 follow-missing-sibling-taken | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact membership_path_verifies_against_root
 exclusion-path-root-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact exclusion_path_form_per_step
-13 mutants, 13 killed, 0 survived (0 killed elsewhere), 0 not loaded
+ordered-path-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact changed_follow_refused
+stored-path-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact forgotten_followed_sibling_refused
+stored-root-missing-accepted | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact stored_nodes_without_the_root_refused
+stored-root-unwritten-accepted | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact stored_nodes_without_the_root_refused
+stored-zero-node-literal | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_tree -- --exact zero_node_reads_as_the_empty_subtree
+18 mutants, 18 killed, 0 survived (0 killed elsewhere), 0 not loaded
