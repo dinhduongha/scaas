@@ -207,15 +207,40 @@ fn count_hash() {
 /// `π` (PQP-0006): six words below `q` of `keccak256("SCAAS-POOL-DOM-V0" ‖ chainUid ‖ token ‖ be64(ctr))`, `ctr` from 0,
 /// each `u64be` masked to `q`'s bits and kept when `< q`.
 pub(super) fn pool_dom(q: u64, chain_uid: &[u8; 32], token: &[u8; 20]) -> [u64; 6] {
+    let mut words = expand(q, [&b"SCAAS-POOL-DOM-V0"[..], chain_uid, token].concat());
+    core::array::from_fn(|_| words.next().expect("an endless stream"))
+}
+
+/// The sink's key `pk_pool` of the build's set on the chain `chain_uid` (PQP-0005), as a statement holds it (`u64be`
+/// coefficients): `expand` from the public seed `keccak256(abi.encode("SCAAS-PQZ-POOL-SINK-V1", chainUid,
+/// keccak256(bytes(<set>))))`. Nobody knows a secret for it.
+pub(super) fn sink_key(set: PoolSet, chain_uid: &[u8; 32]) -> Result<Vec<u8>> {
+    let hex = |b: &[u8]| crate::wallet::to_hex(b).into();
+    let seed = crate::keccak256(&crate::wallet::entries::abi_encode(
+        &["string", "bytes32", "bytes32"],
+        &[
+            &"SCAAS-PQZ-POOL-SINK-V1".into(),
+            &hex(chain_uid),
+            &hex(&crate::keccak256(set.name().as_bytes())),
+        ],
+    )?);
+    Ok(expand(super::derive::q_of(set), seed.to_vec())
+        .take(pqz_ffi::stmt::PK_BYTES / 8)
+        .flat_map(u64::to_be_bytes)
+        .collect())
+}
+
+/// The endless words below `q` of `keccak256(seed ‖ be64(ctr))`, `ctr` from 0, each `u64be` masked to `q`'s bits and kept
+/// when `< q`.
+fn expand(q: u64, seed: Vec<u8>) -> impl Iterator<Item = u64> {
     let mask = u64::MAX >> (q - 1).leading_zeros();
-    let mut words = (0u64..).flat_map(|ctr| {
-        let d = crate::keccak(&[b"SCAAS-POOL-DOM-V0", chain_uid, token, &ctr.to_be_bytes()]);
+    (0u64..).flat_map(move |ctr| {
+        let d = crate::keccak(&[&seed, &ctr.to_be_bytes()]);
         let w: [u64; 4] = core::array::from_fn(|i| {
             u64::from_be_bytes(core::array::from_fn(|k| d[8 * i + k])) & mask
         });
         w.into_iter().filter(move |w| *w < q)
-    });
-    core::array::from_fn(|_| words.next().expect("an endless stream"))
+    })
 }
 
 /// The tree calls of one hash instance and pool: the set, `hashMatrix`, the pool's `π` and the empty subtrees.

@@ -86,6 +86,11 @@ use zeroize::{Zeroize, Zeroizing};
 
 /// Path (B), the proof path (no-oracle spec §4.14; T20d4).
 mod proven;
+/// The two steps of a hidden pool deposit over op 1 (pqz-pool L3 Task 13).
+mod step1;
+pub(crate) use step1::SinkLeg;
+#[cfg(feature = "vectors")]
+pub use step1::Step1Drawn;
 
 // one parameter set per build (owner 2026-10-21): pqz-stmt refuses two, and silently takes n2048-kmax1024 for none
 const _: () = assert!(
@@ -1936,8 +1941,10 @@ impl PqzCmd {
 pub struct Draw {
     rnd32: [u8; 32],
     seed_enc: Option<[u8; 32]>,
-    #[cfg(feature = "vectors")]
+    /// The deposit's own fresh salt (step 1, which binds it in the commitment too), or the generator's; else drawn.
     salt: Option<[u8; 16]>,
+    /// Step 1 of a hidden pool deposit: op 1's `memoHash` word to the folded one (PQP-0020).
+    fold: Option<step1::Fold>,
     #[cfg(feature = "vectors")]
     memo_key: Option<[u8; 32]>,
 }
@@ -1947,15 +1954,14 @@ impl Draw {
         Ok(Draw {
             rnd32: os32()?,
             seed_enc: None,
-            #[cfg(feature = "vectors")]
             salt: None,
+            fold: None,
             #[cfg(feature = "vectors")]
             memo_key: None,
         })
     }
-    /// A transfer's salt: fresh from the OS RNG (feature `vectors`: the generator's, when given).
+    /// A transfer's salt: fresh from the OS RNG, unless given (step 1's; feature `vectors`: the generator's).
     fn salt(&self) -> Result<[u8; 16]> {
-        #[cfg(feature = "vectors")]
         if let Some(s) = self.salt {
             return Ok(s);
         }
@@ -1981,6 +1987,7 @@ impl Draw {
             rnd32,
             seed_enc,
             salt,
+            fold: None,
             memo_key,
         }
     }
@@ -2036,6 +2043,8 @@ impl Drop for WipedMulti {
 
 /// `Σ M_i 16^i` of a decryption, as a `u64` (else `Argument`: not a balance); the noise wiped (CTR-PQZ-0014: it never leaves).
 fn value(d: Option<([i64; 16], [i64; 16])>) -> Result<u64> {
+    #[cfg(feature = "vectors")]
+    DECRYPTS.with(|n| n.set(n.get() + 1));
     let (m, mut noise) = d.ok_or(Error::Argument)?;
     noise.zeroize();
     let v = m
@@ -2082,6 +2091,14 @@ thread_local! {
     static KEY_USES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
     static SENDER_TRIALS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
     static VERIFIES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+    static DECRYPTS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+}
+
+/// Test-only (feature `vectors`): how many ciphertexts this thread's handles decrypted (step 2 recovers its credit by
+/// re-encryption and decrypts none).
+#[cfg(feature = "vectors")]
+pub fn vectors_decrypts() -> usize {
+    DECRYPTS.with(|n| n.get())
 }
 
 /// Test-only (feature `vectors`): how many statements path (B) handed to `pqz_ffi::precompile` on this thread (T20d8: a request
@@ -2879,12 +2896,16 @@ impl PqzKey {
         let v = |i: usize| c.0.vs.get(i).map(|v| &v[..]).ok_or(Error::Argument);
         // 3h (proof-path spec C3): `memoHash = keccak256(memo ‖ ownTag)`, the memo `salt ‖ sealedMemo` on HASH, empty on BUNDLE
         let tag = own_tag(seed32, &hd, &c.0.u[..], v(1)?)?;
-        *hd.get_mut(H_MEMO_HASH).ok_or(Error::Argument)? = match memo {
+        let m1 = match memo {
             #[cfg(feature = "vectors")]
             Memo::Given(w) => *w,
             Memo::Mode(_) => {
                 crate::keccak256(&[sealed.as_deref().unwrap_or_default(), &tag[..]].concat())
             }
+        };
+        *hd.get_mut(H_MEMO_HASH).ok_or(Error::Argument)? = match &d.fold {
+            Some(fold) => fold(&m1)?,
+            None => m1,
         };
         let st = Debit {
             form,

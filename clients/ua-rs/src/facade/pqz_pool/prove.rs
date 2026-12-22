@@ -346,6 +346,7 @@ fn proved(
 /// without a pool has none (controller call 8).
 #[cfg(not(feature = "pqz-set-n2816-kmax65536"))]
 pub(super) fn prove(op: u8, stmt: &[u8], wit: &pqz_ffi::pool::Wit) -> Result<Vec<u8>> {
+    super::keys::count_prove();
     #[cfg(target_arch = "wasm32")]
     return proved(|rnd| {
         pqz_ffi::pool::prove_with_host_randomness(op, stmt, wit, |b| {

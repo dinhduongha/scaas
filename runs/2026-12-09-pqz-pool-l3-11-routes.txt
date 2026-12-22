@@ -10,7 +10,10 @@ check. PQP-0114's check is not claimed for classes (c) and (d).
 
 ## ua-rs
 class | route | what it does with the PQZ pool | test (tests/pqz_pool_typed.rs unless named) | before this task
-(a) | PqzPoolSpend::sign_public_deposit, sign_ragequit, sign_asp_root | the checked calls | sign_*_as_confirmed, sign_*_refused_on_changed_term | absent
+(a) | sign_ragequit, sign_asp_root; PqzPoolSpend::sign_public_deposit (crate-internal since Task 13: it holds a delivery handed in to its form, not to its key) | the checked calls | sign_*_as_confirmed, sign_*_refused_on_changed_term | absent
+(a) | PqzPoolSpend::prove_and_sign_hidden_deposit (Task 13) | step 1's PqzAuth to POOL_SINK, under op 1's own purpose zether-auth: built, proved, then signed once every term of PQP-0114's step-1 row is the build's | tests/pqz_pool_deposit.rs step1_* | absent: every generic and record route refuses the struct
+(a) | PqzPoolSpend::seal_and_sign_public_deposit (Task 13) | the public deposit, its delivery sealed inside the call and never an input | tests/pqz_pool_deposit.rs public_* | absent
+(a) | cosign_hidden_deposit, cosign_public_deposit (Task 13) | an msig slot, only over a PqzPoolCustodyVerified of role 1: the deposit, its payee and the attesting member rebuilt and compared | tests/pqz_pool_deposit.rs cosign_* | absent
 (a) | PqzPoolSpend::custody_attest (Task 9) | the checked call of PqzPoolCustody: takes the record, never a digest, signs only one this handle's seed made; the member as itself, no purpose or digest from the caller. The generic and record routes still refuse the custody structs | tests/pqz_pool_custody.rs attest_record_of_another_seed_refused, attest_refused_on_changed_shown_term, malformed_deposit_record_refused | absent
 (a) | PqzPoolSpend::sign_payment_request (and the view tiers') | checked call, RequestShown (Task 6) | tests/pqz_pool_request.rs | built
 (a) | sign_payment_kem_record, registration_sign, cosign_payment_request, sign_group_kem_record, sign_group_request | checked calls over a family-parameterised record | zether_pool_routes, zether_pool_surface | built
@@ -66,12 +69,6 @@ ua-py/scaas_ua/wallet.py, ua-go/wallet/wallet.go, ua-cs/Scaas.Ua/Wallet.cs. ua-d
 No wrapper has a PQZ pool signing call yet (Task 22), nor a JSON form of the three Expect variants.
 
 ## Open, by task
-Task 13: the checked call of step 1, a PqzAuth to POOL_SINK: every generic and record route refuses it now, so no route signs
-  a hidden deposit until then.
-Task 13: a second msig member holds another seed, so sign_public_deposit refuses it (its precommitment does not rebuild);
-  it signs over the building member's attestation (built by Task 9: pqz_pool::custody_check gives a
-  PqzPoolCustodyVerified, the member, the deposit's signed digest and the payee bound). Task 13 also seals the
-  delivery, whose form alone is checked here.
 Task 20: the checked calls of UAPqzPoolDepositHidden and UAPqzPoolExclude: until they exist no checked route
   signs the two; and the positive rows of the record tests.
 Task 21: PqzVerifyRequest's checked call and its native form.

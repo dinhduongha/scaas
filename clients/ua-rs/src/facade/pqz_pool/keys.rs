@@ -42,6 +42,11 @@ pub fn vectors_pqz_pool_proves() -> usize {
     PROVES.with(|n| n.get())
 }
 
+/// One proving call entered.
+pub(super) fn count_prove() {
+    PROVES.with(|n| n.set(n.get() + 1));
+}
+
 /// A seed's length; a view slot's elements follow it.
 const SEED: usize = 32;
 /// The hash instances a view slot holds an element of (PQP-0010's six).
@@ -282,7 +287,7 @@ pub(crate) fn spend(store: &Arc<SecretStore>, ua: [u8; 32]) -> Result<PqzPoolSpe
 /// ```
 /// ```compile_fail,E0599
 /// fn f(v: &scaas_ua::facade::pqz_pool::PqzPoolFull) {
-///     let _ = v.sign_public_deposit();
+///     let _ = v.seal_and_sign_public_deposit();
 /// }
 /// ```
 /// ```compile_fail,E0599
@@ -294,7 +299,7 @@ pub(crate) fn spend(store: &Arc<SecretStore>, ua: [u8; 32]) -> Result<PqzPoolSpe
 /// ```no_run
 /// fn f(h: &scaas_ua::facade::pqz_pool::PqzPoolSpend, v: &scaas_ua::facade::pqz_pool::PqzPoolFull) {
 ///     let _ = h.prove();
-///     let _ = scaas_ua::facade::pqz_pool::PqzPoolSpend::sign_public_deposit;
+///     let _ = scaas_ua::facade::pqz_pool::PqzPoolSpend::seal_and_sign_public_deposit;
 ///     let _ = h.pool_recover();
 ///     let _ = v.pool_recover();
 /// }
@@ -380,7 +385,7 @@ impl PqzPoolSpend {
     /// A proving call (a withdraw, a step B, a link): a placeholder that refuses with `KindUnavailable` until the
     /// proving commands exist (Tasks 13 to 15; their randomness is `prove`'s, Task 12). Each call is counted ([`vectors_pqz_pool_proves`]).
     pub fn prove(&self) -> Result<()> {
-        PROVES.with(|n| n.set(n.get() + 1));
+        count_prove();
         Err(Error::KindUnavailable)
     }
 

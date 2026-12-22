@@ -1087,7 +1087,7 @@ mod deposit {
             let r = to.is_some().then_some(&req);
             let e = shown(ua, creator, to);
             let by = PqzPoolSigner::Ua(&k);
-            let s = h.sign_public_deposit(&t, &domain(), &f, r, &e, &by);
+            let s = h.vectors_sign_public_deposit(&t, &domain(), &f, r, &e, &by);
             assert!(
                 over(&k, &s.unwrap(), &pool_tag(), &digest(&f)),
                 "creator {creator}, payee {}",
@@ -1109,7 +1109,7 @@ mod deposit {
             registry: None,
         };
         let e = shown(mua, false, None);
-        let s = h.sign_public_deposit(&t, &domain(), &f, None, &e, &by);
+        let s = h.vectors_sign_public_deposit(&t, &domain(), &f, None, &e, &by);
         assert!(matches!(s, Ok(PqzPoolSignature::Member(m)) if m.index == 0));
     }
 
@@ -1162,12 +1162,12 @@ mod deposit {
         );
         wrong.push(("another struct's terms", asp_shown()));
         for (i, (term, e)) in wrong.iter().enumerate() {
-            let r = h.sign_public_deposit(&t, &domain(), &f, Some(&req), e, &by);
+            let r = h.vectors_sign_public_deposit(&t, &domain(), &f, Some(&req), e, &by);
             assert_eq!(r.err(), Some(Error::PolicyRefused), "{i}: {term}");
         }
         // the terms as shown, over a struct that pays someone else
         let refused = |what: &str, f: &Value, r: Option<&PqzPoolRequest>, e: &Expect, want| {
-            let s = h.sign_public_deposit(&t, &domain(), f, r, e, &by);
+            let s = h.vectors_sign_public_deposit(&t, &domain(), f, r, e, &by);
             assert_eq!(s.err(), Some(want), "{what}");
         };
         let self_shown = shown(ua, true, None);
@@ -1224,7 +1224,7 @@ mod deposit {
             };
             refused(what, f, r, e, Error::Argument);
         }
-        let r = h.sign_public_deposit(&t, &domain(), &mine, None, &self_shown, &by);
+        let r = h.vectors_sign_public_deposit(&t, &domain(), &mine, None, &self_shown, &by);
         assert!(r.is_ok(), "self, the empty delivery: control");
         assert_eq!(c.count(), 1);
         // another UA's struct; a token that is not the domain's; an instance that is not the token's
@@ -1237,25 +1237,25 @@ mod deposit {
         );
         let mut other = domain();
         other.contract = [0x12; 20];
-        let r = h.sign_public_deposit(&t, &other, &f, Some(&req), &ok, &by);
+        let r = h.vectors_sign_public_deposit(&t, &other, &f, Some(&req), &ok, &by);
         assert_eq!(r.err(), Some(Error::Argument), "another domain");
         let mut p2 = t;
         p2.matrix = PoolMatrix::P2;
-        let r = h.sign_public_deposit(&p2, &domain(), &f, Some(&req), &ok, &by);
+        let r = h.vectors_sign_public_deposit(&p2, &domain(), &f, Some(&req), &ok, &by);
         assert_eq!(r.err(), Some(Error::PqzSetMismatch), "another instance");
         // a key of another UA of the wallet
         let k2 = w.ua_key(0x0131, 1, 0).unwrap();
         let c2 = Counted::new(&k2);
         let by2 = PqzPoolSigner::Ua(&c2);
-        let r = h.sign_public_deposit(&t, &domain(), &f, Some(&req), &ok, &by2);
+        let r = h.vectors_sign_public_deposit(&t, &domain(), &f, Some(&req), &ok, &by2);
         assert_eq!(r.err(), Some(Error::Argument), "another UA's key");
         assert_eq!((c.count(), c2.count()), (1, 0), "nothing more signed");
         // the control
-        let r = h.sign_public_deposit(&t, &domain(), &f, Some(&req), &ok, &by);
+        let r = h.vectors_sign_public_deposit(&t, &domain(), &f, Some(&req), &ok, &by);
         assert!(r.is_ok());
         // a locked wallet
         w.lock();
-        let r = h.sign_public_deposit(&t, &domain(), &f, Some(&req), &ok, &by);
+        let r = h.vectors_sign_public_deposit(&t, &domain(), &f, Some(&req), &ok, &by);
         assert_eq!(r.err(), Some(Error::KeyRevoked));
     }
 }

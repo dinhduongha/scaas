@@ -259,7 +259,6 @@ impl Slot {
     }
 
     /// The creator memo of `id`: `(a, β)`; one refusal (`Argument`) for every memo that is not this slot's for `id`.
-    #[cfg_attr(not(feature = "vectors"), allow(dead_code))] // the view's outgoing notes call it
     pub(crate) fn memo_open(
         &self,
         chain_uid: &[u8; 32],
@@ -367,8 +366,6 @@ impl PqzPoolSpend {
     /// **The caller owes `id` a fresh salt.** The memo is sealed under nonce 0, so its key must seal once, and only the
     /// salt in `id` makes the key new: the deposit's own, or the withdraw's, drawn again for every rebuild (PQP-0090).
     /// Nothing here can see a repeat.
-    #[cfg_attr(not(feature = "vectors"), allow(dead_code))]
-    // the deposit for another owner (Task 13) and the pass (Task 14) call it
     pub(crate) fn seal(
         &self,
         req: &PqzPoolRequest,
@@ -434,6 +431,18 @@ mod vectors {
     }
 
     impl PqzPoolSpend {
+        /// The whole note of a delivery sealed to this UA: what the payee's wallet keeps.
+        pub fn vectors_open_note(&self, at: &PqzPoolDeliveryAt) -> Result<PqzPoolNote> {
+            let n = self.0.open_note(at)?;
+            Ok(PqzPoolNote {
+                v: n.v,
+                beta: n.beta,
+                rho: *n.rho,
+                deposit_no: n.deposit_no,
+                seed_leg: *n.seed_leg,
+            })
+        }
+
         /// [`PqzPoolSpend::seal`] itself, its randomness from the OS generator.
         pub fn vectors_seal_os(
             &self,

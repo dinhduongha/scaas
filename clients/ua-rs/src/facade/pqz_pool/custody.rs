@@ -454,7 +454,7 @@ impl PqzPoolSpend {
     /// The signed digest of `deposit` once this seed built it (role 1): this handle's UA deposits into `t`'s pool, the
     /// request passes the payer's checks, and the commitment is this seed's for the record's salt and the owner, `passed`
     /// (step 1's `β`) 1 exactly for another owner's note under `CREATOR`.
-    fn own_deposit(
+    pub(super) fn own_deposit(
         &self,
         t: &PqzPoolToken,
         domain: &PqzPoolDomain,

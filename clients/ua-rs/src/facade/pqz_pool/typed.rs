@@ -10,8 +10,8 @@
 //!   rebuilds the struct's precommitment from this handle's seed, the salt and the owner's address, so a note for another
 //!   owner is refused; and holds the delivery to its form, PQP-0081's lengths for a payee, empty for "self". A second
 //!   member of an `msig` holds another seed and cannot rebuild it: it signs over the building member's attestation
-//!   (`custody`), which is no call of this module. Whether the delivery is sealed to that payee cannot be seen here: the
-//!   caller that sealed it answers for it (the deposit's build);
+//!   (`deposit`). Whether the delivery is sealed to that payee cannot be seen here, so the check is internal: its one
+//!   caller, the deposit's build (`deposit`), seals the delivery itself;
 //! - the ragequit ([`sign_ragequit`]) takes the proof's bytes and hashes them itself, never a hash;
 //! - the ASP root ([`sign_asp_root`]) is signed as the signer's own UA: the struct does not name `aspUA`, and the token
 //!   refuses any other signer's.
@@ -27,13 +27,14 @@ use super::wire::PqzPoolRequest;
 use super::Elem;
 use crate::ua_portable::{Inner, MemberSig, MsigAt, UASig};
 use crate::wallet::{
-    confirmed, encode_atom, from_hex, msig_holds_pqz, msig_slot_sig_pool, pool_digest,
-    pqz_pool_typed_data, to_hex, ua_sig_pool, Error, Expect, KeyRef, PoolFamily, PqzPoolPayee,
-    Result, Signer, Slot, TypedData,
+    confirmed, encode_atom, from_hex, msig_holds_pqz, msig_slot_sig_current, msig_slot_sig_pool,
+    pool_digest, pqz_pool_typed_data, to_hex, ua_sig, ua_sig_pool, Error, Expect, KeyRef,
+    PoolFamily, PqzPoolPayee, Result, Signer, Slot, TypedData,
 };
 use crate::{Domain, UAError};
 use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
 use serde_json::{json, Value};
+use zeroize::Zeroizing;
 
 const MSIG: u16 = 0x0120;
 
@@ -83,7 +84,7 @@ pub enum PqzPoolSignature {
 impl PqzPoolSigner<'_> {
     /// The UA this signs for, a PQZ key holder on the pool's chain (CTR-PQZ-0012: `UAPqzHolder` for any other kind and
     /// for an `msig` that is not PQ-eligible as it stands; `Argument` for a native key and a registry of another chain).
-    fn holder(&self, chain_uid: &[u8; 32]) -> Result<[u8; 32]> {
+    pub(super) fn holder(&self, chain_uid: &[u8; 32]) -> Result<[u8; 32]> {
         match self {
             PqzPoolSigner::Ua(key) => {
                 let KeyRef::Ua { kind, key_data } = key.key_ref() else {
@@ -112,7 +113,7 @@ impl PqzPoolSigner<'_> {
         }
     }
 
-    fn sign(&self, digest: &[u8; 32]) -> Result<PqzPoolSignature> {
+    pub(super) fn sign(&self, digest: &[u8; 32]) -> Result<PqzPoolSignature> {
         Ok(match self {
             PqzPoolSigner::Ua(key) => {
                 PqzPoolSignature::Ua(ua_sig_pool(PoolFamily::Pqz, *key, None, digest)?)
@@ -131,6 +132,24 @@ impl PqzPoolSigner<'_> {
                 digest,
                 *registry,
                 slot,
+            )?),
+        })
+    }
+
+    /// Step 1's signature: op 1's own purpose (`zether-auth`), as any debit's `PqzAuth`. The caller has checked the terms:
+    /// the digest alone shows no pool.
+    pub(super) fn sign_auth(&self, digest: &[u8; 32]) -> Result<PqzPoolSignature> {
+        let purpose = crate::purpose_tag("zether-auth")?;
+        Ok(match self {
+            PqzPoolSigner::Ua(key) => PqzPoolSignature::Ua(ua_sig(*key, None, &purpose, digest)?),
+            PqzPoolSigner::Msig {
+                first,
+                current,
+                inner,
+                slot,
+                registry,
+            } => PqzPoolSignature::Member(msig_slot_sig_current(
+                first, current, inner, &purpose, digest, *registry, None, slot,
             )?),
         })
     }
@@ -184,16 +203,37 @@ impl PqzPoolSpend {
             Some(r) => r.a_k,
             None => self.address(set, m, 0, 0)?,
         };
-        let rho = elem(self.0.derive(
+        self.precommitment_of(set, m, t, salt, &owner)
+    }
+
+    /// [`PqzPoolSpend::precommitment`] for an owner's address.
+    pub(super) fn precommitment_of(
+        &self,
+        set: PoolSet,
+        m: PoolMatrix,
+        t: &PqzPoolToken,
+        salt: [u8; 16],
+        owner: &Elem,
+    ) -> Result<Elem> {
+        let dom = pool_dom(q_of(set), &t.chain_uid, &t.token);
+        precommitment(set, m, &dom, owner, &*self.deposit_rho(set, t, salt)?)
+    }
+
+    /// A deposit's `ρ` under its record's `salt`: this seed's, whoever owns the note (PQP-0090).
+    pub(super) fn deposit_rho(
+        &self,
+        set: PoolSet,
+        t: &PqzPoolToken,
+        salt: [u8; 16],
+    ) -> Result<Zeroizing<Elem>> {
+        elem(self.0.derive(
             set,
             &Line::Rho {
                 chain_uid: t.chain_uid,
                 token: t.token,
                 salt,
             },
-        )?)?;
-        let dom = pool_dom(q_of(set), &t.chain_uid, &t.token);
-        precommitment(set, m, &dom, &owner, &rho)
+        )?)
     }
 
     /// The signature of the `PqzPoolPublicDeposit` `deposit` (every field by name) of this handle's UA into the pool of
@@ -203,7 +243,10 @@ impl PqzPoolSpend {
     /// checked); the payer's codes for a request (`PqzSetMismatch`,
     /// `AnonRequestForeign`, `KemHashMismatch`); `PolicyRefused` for a shown term that differs and for a precommitment
     /// that is not this seed's `ρ` for the owner shown; `KeyRevoked` once the wallet was locked.
-    pub fn sign_public_deposit(
+    ///
+    /// Internal: a delivery handed in is held to its form and not to its key, so the public call
+    /// ([`PqzPoolSpend::seal_and_sign_public_deposit`]) takes none and seals its own.
+    pub(super) fn sign_public_deposit(
         &self,
         t: &PqzPoolToken,
         domain: &PqzPoolDomain,
@@ -242,6 +285,22 @@ impl PqzPoolSpend {
             return Err(Error::PolicyRefused);
         }
         by.sign(&digest)
+    }
+}
+
+/// Test-only (feature `vectors`): [`PqzPoolSpend::sign_public_deposit`] over a struct and a delivery of the caller's.
+#[cfg(feature = "vectors")]
+impl PqzPoolSpend {
+    pub fn vectors_sign_public_deposit(
+        &self,
+        t: &PqzPoolToken,
+        domain: &PqzPoolDomain,
+        deposit: &Value,
+        payee: Option<&PqzPoolRequest>,
+        shown: &Expect,
+        by: &PqzPoolSigner<'_>,
+    ) -> Result<PqzPoolSignature> {
+        self.sign_public_deposit(t, domain, deposit, payee, shown, by)
     }
 }
 

@@ -1,0 +1,2250 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! PQZ pool L3 Task 13 (PQP-0020, PQP-0021, PQP-0024, PQP-0091, PQP-0114): the hidden deposit's step 1 as op 1 to the sink,
+//! its `PqzAuth` signed after the proof once every shown term is the build's; step 2 from the landed entry's own words and the
+//! seed; the public deposit, its delivery sealed inside the call; and an `msig` cosigner's signature over the verified
+//! attestation. The rows of `pqz-pool/<set>/{step1,stmts,seeds,typed,typed-signer,entries}.json` under feature `vectors`. The
+//! token's storage is `pqz_chain`'s model, as the PQZ facade's own state tests. UNAUDITED.
+// a build without a pool makes no deposit: every command refuses there (controller call 8, Task 22's test)
+#![cfg(not(feature = "pqz-set-n2816-kmax65536"))]
+#![allow(clippy::too_many_arguments)]
+mod pqz_chain;
+use pqz_chain::*;
+use pqz_ffi::pool::hash::{self as ph, PoolMatrix, PoolSet};
+use pqz_ffi::stmt::pool::{decode_pool, Body, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2};
+use pqz_ffi::stmt::{self as st, Word, PK_BYTES};
+use scaas_ua::facade::pqz::{bind_mode, Mode, PqzKey, Verification};
+use scaas_ua::facade::pqz_pool::{
+    cosign_hidden_deposit, cosign_public_deposit, custody_check, deposit_lines, pqz_key_hash, Elem,
+    PqzPoolCompleteArgs, PqzPoolCustodyAsked, PqzPoolCustodyRecord, PqzPoolCustodyShown,
+    PqzPoolCustodyVerdict, PqzPoolCustodyVerified, PqzPoolDeliveryAt, PqzPoolDepositComplete,
+    PqzPoolDepositRecord, PqzPoolDomain, PqzPoolHiddenDeposit, PqzPoolIssueRead, PqzPoolLine,
+    PqzPoolModes, PqzPoolPublicArgs, PqzPoolPublicDepositBuilt, PqzPoolRequest,
+    PqzPoolRequestOrigin, PqzPoolSignature, PqzPoolSigner, PqzPoolSpend, PqzPoolStep1Args,
+    PqzPoolStep1Shown, PqzPoolStep1Terms, PqzPoolToken, POOL_NO_DEPOSIT,
+};
+use scaas_ua::ua_portable::{MsigAt, MsigMember, MsigStructure};
+use scaas_ua::wallet::{
+    pqz_pool_typed_data, scaas_typed_data, CustodyMember, Error, Expect, KeyRef, PqzPoolPayee,
+    Result, SignRequest, Signer, Slot, UaKey, Wallet,
+};
+use scaas_ua::{derive_ua, keccak256, purpose_tag, ua_message};
+use serde_json::{json, Value};
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+
+const WORDS: &str = "legal winner thank year wave sausage worth useful legal winner thank yellow";
+const PAYEE: &str =
+    "letter advice cage absurd amount doctor acoustic avoid letter advice cage above";
+const KIND: u16 = 0x0131;
+const FUNDS: u64 = 5_000_000_000_000;
+const AMOUNT: u64 = 1_234_567_890_123;
+const AUD: Word = [0xAD; 32];
+const LINEAGE: PqzPoolModes = PqzPoolModes {
+    creator: false,
+    named_asp: false,
+};
+const CREATOR: PqzPoolModes = PqzPoolModes {
+    creator: true,
+    named_asp: false,
+};
+
+fn sink() -> Word {
+    keccak256(b"scaas.pqz.pool.sink.v1")
+}
+fn wallet(words: &str) -> Wallet {
+    #[cfg(feature = "vectors")]
+    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
+    Wallet::from_mnemonic(words, "").unwrap()
+}
+fn ua_of(k: &UaKey) -> Word {
+    derive_ua(k.kind(), &k.key_data(), false).unwrap()
+}
+/// `pk_pool` (PQP-0005), written here from the rule: `expand(keccak256(abi.encode(<tag>, chainUid, keccak256(set))))`.
+fn pk_pool(set: PoolSet, uid: &Word) -> Vec<u8> {
+    let q = ph::constants(set, PoolMatrix::Mds).q;
+    let mut head = [0u8; 32];
+    head[31] = 0x60;
+    let mut len = [0u8; 32];
+    len[31] = 22;
+    let mut tag = [0u8; 32];
+    tag[..22].copy_from_slice(b"SCAAS-PQZ-POOL-SINK-V1");
+    let name = keccak256(set.name().as_bytes());
+    let seed = keccak256(&[head, *uid, name, len, tag].concat());
+    let mask = u64::MAX >> q.leading_zeros();
+    let mut out = Vec::new();
+    for ctr in 0u64.. {
+        for w in keccak256(&[&seed[..], &ctr.to_be_bytes()].concat())
+            .as_chunks::<8>()
+            .0
+        {
+            let w = u64::from_be_bytes(*w) & mask;
+            if w < q && out.len() < PK_BYTES {
+                out.extend(w.to_be_bytes());
+            }
+        }
+        if out.len() == PK_BYTES {
+            break;
+        }
+    }
+    out
+}
+/// Whether op 1's statement and proof verify.
+fn op1_ok(stmt: &[u8], proof: &[u8]) -> bool {
+    pqz_ffi::precompile(&st::input(1, stmt, proof)) == Ok(pqz_ffi::VALID)
+}
+
+/// A key whose signatures are counted, with the prover calls it saw when it signed.
+struct Counted<'a> {
+    key: &'a dyn Signer,
+    n: AtomicU32,
+    proofs: AtomicUsize,
+}
+impl<'a> Counted<'a> {
+    fn new(key: &'a dyn Signer) -> Self {
+        Counted {
+            key,
+            n: AtomicU32::new(0),
+            proofs: AtomicUsize::new(0),
+        }
+    }
+    fn count(&self) -> u32 {
+        self.n.load(Ordering::SeqCst)
+    }
+}
+impl Signer for Counted<'_> {
+    fn key_ref(&self) -> KeyRef {
+        self.key.key_ref()
+    }
+    fn sign_request(&self, req: &SignRequest) -> Result<Vec<u8>> {
+        self.n.fetch_add(1, Ordering::SeqCst);
+        self.proofs.store(uses().1, Ordering::SeqCst);
+        self.key.sign_request(req)
+    }
+}
+/// This thread's `(derivations, op-1 proofs, pool proofs, PQZ key uses)`; zeros in a build that does not count them.
+fn uses() -> (usize, usize, usize, usize) {
+    #[cfg(feature = "vectors")]
+    {
+        use scaas_ua::facade::{pqz, pqz_pool as p};
+        (
+            p::vectors_pqz_pool_derivations(),
+            pqz::vectors_prover_calls(),
+            p::vectors_pqz_pool_proves(),
+            pqz::vectors_key_uses(),
+        )
+    }
+    #[cfg(not(feature = "vectors"))]
+    (0, 0, 0, 0)
+}
+
+/// A depositor with a funded PQZ account, on a token with a pool of the matrix given; a payee with a payment KEM key.
+struct World {
+    set: PoolSet,
+    t: PqzPoolToken,
+    _w: Wallet,
+    k: UaKey,
+    ua: Word,
+    h: PqzPoolSpend,
+    key: PqzKey,
+    c: Chain,
+    aud: Vec<u8>,
+    _p: Wallet,
+    payee: PqzPoolSpend,
+}
+
+fn token(set: PoolSet, matrix: PoolMatrix) -> PqzPoolToken {
+    PqzPoolToken {
+        chain_uid: UID,
+        token: TOKEN,
+        set,
+        matrix,
+        pool_psid: match matrix {
+            PoolMatrix::Mds => PQZH_POOL_ID_MDS,
+            PoolMatrix::P2 => PQZH_POOL_ID_P2,
+        },
+    }
+}
+const DOMAIN: PqzPoolDomain = PqzPoolDomain {
+    contract: TOKEN,
+    chain_id: CHAIN_ID,
+    chain_uid: UID,
+};
+
+/// `None` at a set without a pool. `ua`: the depositor's, its own key's when none is given.
+fn world_of(matrix: PoolMatrix, ua: Option<Word>) -> Option<World> {
+    let set = PoolSet::from_name(st::SET)?;
+    let w = wallet(WORDS);
+    let k = w.ua_key(KIND, 0, 0).unwrap();
+    let ua = ua.unwrap_or(ua_of(&k));
+    let (key, aud) = (w.pqz_key(0, 0).unwrap(), w.pqz_key(1, 0).unwrap().pk());
+    let mut c = Chain::new();
+    c.register(ua, &key.pk());
+    c.register(AUD, &aud);
+    c.register(sink(), &pk_pool(set, &UID));
+    c.auditor = Some(AUD);
+    c.shield(&ua, FUNDS);
+    let p = wallet(PAYEE);
+    let pk = p.ua_key(KIND, 0, 0).unwrap();
+    Some(World {
+        set,
+        t: token(set, matrix),
+        h: w.pqz_pool_spend(ua).unwrap(),
+        _w: w,
+        k,
+        ua,
+        key,
+        c,
+        aud,
+        payee: p.pqz_pool_spend(ua_of(&pk)).unwrap(),
+        _p: p,
+    })
+}
+fn world() -> Option<World> {
+    world_of(PoolMatrix::Mds, None)
+}
+
+/// A note-only request of `h`'s at `k`, as a payer reads it.
+fn request_of(h: &PqzPoolSpend, t: &PqzPoolToken, k: u32) -> Req {
+    let read = PqzPoolIssueRead {
+        kem_pk_hash: h.payment_kem_key(1).unwrap().kem_pk_hash(),
+        record: None,
+        reads_agreed: true,
+    };
+    Req::read(h.issue_request(t, 1, k, &read, None).unwrap())
+}
+/// A payment request: its named fields, and as the facade read them.
+struct Req {
+    f: Value,
+    r: PqzPoolRequest,
+}
+impl Req {
+    fn read(f: Value) -> Req {
+        let r = PqzPoolRequest::read(&f, PqzPoolRequestOrigin::OffChain).unwrap();
+        Req { f, r }
+    }
+    /// The five terms a wallet shows of it.
+    fn terms(&self) -> PqzPoolPayee {
+        let b = |k: &str| h(&self.f[k]);
+        PqzPoolPayee {
+            recipient: b("recipient").try_into().unwrap(),
+            kem_version: u64::from_be_bytes(b("kemVersion").try_into().unwrap()),
+            kem_pk_hash: b("kemPkHash").try_into().unwrap(),
+            k: u32::from_be_bytes(b("k").try_into().unwrap()),
+            a_k: elem(&b("aK")),
+        }
+    }
+}
+fn elem(b: &[u8]) -> Elem {
+    core::array::from_fn(|i| u64::from_be_bytes(b[8 * i..8 * i + 8].try_into().unwrap()))
+}
+
+impl World {
+    fn request(&self, k: u32) -> Req {
+        request_of(&self.payee, &self.t, k)
+    }
+    fn terms(&self) -> PqzPoolStep1Terms {
+        PqzPoolStep1Terms {
+            pool: DOMAIN,
+            registry: REG,
+            depositor: self.ua,
+            amount: AMOUNT,
+            fee: 7,
+            beneficiary: [0xBE; 32],
+            shield_in: 0,
+            auditor: false,
+            mode: Mode::Bundle,
+            verification: Verification::Precompile,
+            envelope: [0; 32],
+            valid_until_block: 900,
+        }
+    }
+    fn vault(&self) -> (u64, Word) {
+        (0, pqz_key_hash(&self.key.pk()).unwrap())
+    }
+    fn shown(
+        &self,
+        t: PqzPoolStep1Terms,
+        r: Option<&Req>,
+        modes: PqzPoolModes,
+        msig: bool,
+    ) -> PqzPoolStep1Shown {
+        PqzPoolStep1Shown {
+            terms: t,
+            payee: r.map(Req::terms),
+            lines: deposit_lines(modes, r.is_some(), true, msig.then(|| self.vault()), None),
+        }
+    }
+    fn args<'a>(
+        &'a self,
+        account: &'a Value,
+        terms: PqzPoolStep1Terms,
+        payee: Option<&'a Req>,
+        modes: PqzPoolModes,
+    ) -> PqzPoolStep1Args<'a> {
+        PqzPoolStep1Args {
+            token: &self.t,
+            modes,
+            key: &self.key,
+            account,
+            terms,
+            auditor_key: terms.auditor.then_some(&self.aud[..]),
+            payee: payee.map(|r| &r.r),
+        }
+    }
+    /// Step 1 as shown, signed by the depositor's own key.
+    fn step1(
+        &self,
+        terms: PqzPoolStep1Terms,
+        r: Option<&Req>,
+        modes: PqzPoolModes,
+    ) -> PqzPoolHiddenDeposit {
+        let account = self.c.own(&self.ua, 16);
+        let shown = self.shown(terms, r, modes, false);
+        let by = PqzPoolSigner::Ua(&self.k);
+        self.h
+            .prove_and_sign_hidden_deposit(&self.args(&account, terms, r, modes), &shown, Some(&by))
+            .unwrap()
+    }
+    /// The step 1 landed; its entry's words.
+    fn land(&mut self, d: &PqzPoolHiddenDeposit) -> Value {
+        self.c.own_tag = d.own_tag;
+        let memo = (!d.memo.is_empty()).then_some(&d.memo[..]);
+        let er = self.c.settle1(&d.stmt, memo);
+        self.c.entry(&er, &self.ua)
+    }
+    fn complete<'a>(
+        &'a self,
+        d: &'a PqzPoolHiddenDeposit,
+        credit: &'a Value,
+        memo: Option<&'a [u8]>,
+        creator: bool,
+        no: u32,
+    ) -> PqzPoolCompleteArgs<'a> {
+        PqzPoolCompleteArgs {
+            token: &self.t,
+            domain: &DOMAIN,
+            creator,
+            key: &self.key,
+            deposit_no: no,
+            commitment: &d.commitment,
+            creator_memo: memo,
+            credit,
+            valid_until_block: 950,
+        }
+    }
+    fn public<'a>(&'a self, payee: Option<&'a Req>, modes: PqzPoolModes) -> PqzPoolPublicArgs<'a> {
+        PqzPoolPublicArgs {
+            token: &self.t,
+            domain: &DOMAIN,
+            modes,
+            denomination: 1_000_000,
+            payee: payee.map(|r| &r.r),
+            batch: "2",
+            nonce: "9",
+            valid_until_block: 900,
+        }
+    }
+    fn public_shown(&self, payee: Option<&Req>, creator: bool) -> Expect {
+        Expect::PqzPoolPublicDeposit {
+            token: TOKEN,
+            chain_id: CHAIN_ID,
+            chain_uid: UID,
+            depositor: self.ua,
+            denomination: 1_000_000,
+            creator,
+            payee: payee.map(Req::terms),
+            batch: "2".into(),
+            nonce: "9".into(),
+            valid_until_block: 900,
+        }
+    }
+    fn sign_public(&self, r: Option<&Req>, modes: PqzPoolModes) -> PqzPoolPublicDepositBuilt {
+        let lines = deposit_lines(modes, r.is_some(), false, None, None);
+        let by = PqzPoolSigner::Ua(&self.k);
+        let shown = self.public_shown(r, modes.creator);
+        self.h
+            .seal_and_sign_public_deposit(&self.public(r, modes), &shown, &lines, Some(&by))
+            .unwrap()
+    }
+}
+
+fn digest_words(d: &Value) -> Elem {
+    elem(&[h(&d["w0"]), h(&d["w1"])].concat())
+}
+fn delivery_at(d: &Value, commitment: Elem, no: u64) -> PqzPoolDeliveryAt {
+    PqzPoolDeliveryAt {
+        chain_uid: UID,
+        token: TOKEN,
+        deposit_no: no,
+        kem_version: 1,
+        kem_ct: h(&d["kemCt"]),
+        sealed_note: h(&d["sealedNote"]),
+        commitment: Some(commitment),
+        leaf: None,
+    }
+}
+fn auth_digest(v: &Value) -> Word {
+    scaas_typed_data("PqzAuth", Some("SCaaS PqzToken"), &TOKEN, CHAIN_ID, &UID, v)
+        .unwrap()
+        .digest()
+        .unwrap()
+}
+fn public_digest(v: &Value) -> Word {
+    pqz_pool_typed_data("PqzPoolPublicDeposit", &TOKEN, CHAIN_ID, &UID, v)
+        .unwrap()
+        .digest()
+        .unwrap()
+}
+/// A `UASig` of the ML-DSA key `k` over `digest` under `purpose`.
+fn over(k: &UaKey, s: &Option<PqzPoolSignature>, purpose: &Word, digest: &Word) -> bool {
+    let Some(PqzPoolSignature::Ua(s)) = s else {
+        panic!("a single key's UASig")
+    };
+    let m = ua_message(KIND, purpose, digest).unwrap();
+    scaas_ua::verify::verify(KIND, &k.key_data(), &m, &s.signature, false, false)
+}
+fn pool_tag() -> Word {
+    keccak256(b"scaas.ua.purpose.pqz-pool.v1")
+}
+fn word(stmt: &[u8], i: usize) -> Word {
+    stmt[32 * i..32 * i + 32].try_into().unwrap()
+}
+
+// ------------------------------------------------------------------ step 1
+
+/// Step 1 is op 1 to the sink: a proof the precompile takes, `to` and `pk_t` the sink's, `memoHash` the fold over the
+/// commitment and the delivery (computed here), signed under op 1's own purpose; on both modes, with and without the auditor.
+#[test]
+fn step1_is_op1_to_the_sink_signed_as_confirmed() {
+    let Some(w) = world() else { return };
+    let r = w.request(3);
+    for (auditor, mode, payee, modes) in [
+        (false, Mode::Bundle, None, LINEAGE),
+        (true, Mode::Hash, Some(&r), CREATOR),
+    ] {
+        let t = PqzPoolStep1Terms {
+            auditor,
+            mode,
+            ..w.terms()
+        };
+        let d = w.step1(t, payee, modes);
+        assert!(op1_ok(&d.stmt, &d.proof), "the proof verifies");
+        let st::Stmt::Debit(s) = st::parse(1, &d.stmt).unwrap() else {
+            panic!("op 1")
+        };
+        assert_eq!(s.header[st::H_TO], sink());
+        assert_eq!(
+            s.pk_t.unwrap(),
+            &pk_pool(w.set, &UID)[..],
+            "pk_t is pk_pool"
+        );
+        assert_eq!(s.pk_a, auditor.then_some(&w.aud[..]));
+        assert_eq!(s.amount(), 0, "the amount is in no public word");
+        assert_eq!(s.header[st::H_SALT][16..], d.salt);
+        let bind = bind_mode(&[0; 32], mode, Verification::Precompile);
+        assert_eq!(s.header[st::H_ENVELOPE], bind);
+        assert_eq!(d.memo.is_empty(), mode == Mode::Bundle);
+        let m1 = keccak256(&[&d.memo[..], &d.own_tag].concat());
+        assert_eq!(d.op_memo_hash, m1);
+        assert_eq!(
+            s.header[st::H_MEMO_HASH],
+            fold(&m1, &d.commitment, &d.delivery)
+        );
+        assert_eq!(d.digest, auth_digest(&d.auth));
+        assert_eq!(h(&d.auth["proofHash"]), keccak256(&d.proof));
+        assert_eq!((d.key_version, d.pqz_key_hash), w.vault());
+        let op1 = purpose_tag("zether-auth").unwrap();
+        assert!(over(&w.k, &d.signature, &op1, &d.digest), "op 1's purpose");
+        assert!(!over(&w.k, &d.signature, &pool_tag(), &d.digest));
+    }
+}
+/// PQP-0020's fold, its ABI encoding written out here.
+fn fold(m1: &Word, c: &Elem, d: &Value) -> Word {
+    let w = |n: usize| -> [u8; 32] {
+        let mut w = [0u8; 32];
+        w[24..].copy_from_slice(&(n as u64).to_be_bytes());
+        w
+    };
+    let parts: Vec<Vec<u8>> = ["kemCt", "sealedNote", "creatorMemo"]
+        .iter()
+        .map(|k| h(&d[*k]))
+        .collect();
+    let (mut heads, mut tails) = (vec![w(d["kemScheme"].as_u64().unwrap() as usize)], vec![]);
+    for p in &parts {
+        heads.push(w(128 + tails.len()));
+        tails.extend(w(p.len()));
+        tails.extend(p);
+        tails.resize(tails.len().next_multiple_of(32), 0);
+    }
+    let enc = [&w(32)[..], &heads.concat(), &tails].concat();
+    let c: Vec<u8> = c.iter().flat_map(|x| x.to_be_bytes()).collect();
+    let tag = keccak256(b"SCAAS-PQZ-POOL-DEPOSIT-V1");
+    keccak256(&[&m1[..], &tag, &c, &keccak256(&enc)].concat())
+}
+
+/// The fold's rows (`typed.json`), and each of the commitment and the delivery changed alone: another word. The built
+/// statement carries the word of its own commitment and delivery and of no other.
+#[test]
+fn step1_memohash_folds_commitment_and_delivery() {
+    let Some(w) = world() else { return };
+    let t = load(&format!("pqz-pool/{}/typed.json", st::SET));
+    let rows = t["fold"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    for r in rows {
+        let (m1, c) = (
+            h(&r["m1"]).try_into().unwrap(),
+            digest_words(&r["commitment"]),
+        );
+        let want: Word = h(&r["memoHash"]).try_into().unwrap();
+        assert_eq!(fold(&m1, &c, &r["delivery"]), want, "this file's fold");
+        #[cfg(feature = "vectors")]
+        {
+            use scaas_ua::facade::pqz_pool::vectors_pqz_pool_fold_memo_hash as facade;
+            let at = |c: &Elem, d: &Value| facade(&m1, c, d).unwrap();
+            assert_eq!(at(&c, &r["delivery"]), want, "the row's memoHash");
+            let mut c2 = c;
+            c2[7] ^= 1;
+            assert_ne!(at(&c2, &r["delivery"]), want, "another commitment");
+            for k in ["kemCt", "sealedNote", "creatorMemo"] {
+                let mut d = r["delivery"].clone();
+                d[k] = "0x07".into();
+                assert_ne!(at(&c, &d), want, "another {k}");
+            }
+        }
+    }
+    let r = w.request(1);
+    let d = w.step1(w.terms(), Some(&r), LINEAGE);
+    let got = word(&d.stmt, st::H_MEMO_HASH);
+    assert_eq!(
+        got,
+        fold(&d.op_memo_hash, &d.commitment, &d.delivery),
+        "built"
+    );
+    let empty = json!({"kemScheme": 0, "kemCt": "0x", "sealedNote": "0x", "creatorMemo": "0x"});
+    assert_ne!(got, fold(&d.op_memo_hash, &d.commitment, &empty));
+    assert_ne!(got, d.op_memo_hash, "not op 1's own word");
+}
+
+/// The sink reads nothing: the answer has no opening (its fields are listed whole in [`step1_answer_holds_no_secret`]) and
+/// the statement is op 1's of an ordinary token, no word longer; an opening token's is not built here, refused unused.
+#[test]
+fn step1_carries_no_opening_to() {
+    let Some(w) = world() else { return };
+    let d = w.step1(w.terms(), None, LINEAGE);
+    assert_eq!(d.stmt.len(), st::Form::Transfer0.stmt_len());
+    let names: Vec<&String> = d.auth.as_object().unwrap().keys().collect();
+    assert!(!names.iter().any(|n| n.to_lowercase().contains("opening")));
+    let mut account = w.c.own(&w.ua, 16);
+    account["psid"] = hx(&st::PQZL_SPLIT_ID).into();
+    let (a, s) = (w.terms(), w.shown(w.terms(), None, LINEAGE, false));
+    let before = uses();
+    let by = PqzPoolSigner::Ua(&w.k);
+    let e =
+        w.h.prove_and_sign_hidden_deposit(&w.args(&account, a, None, LINEAGE), &s, Some(&by));
+    assert_eq!(e.err(), Some(Error::PqzSetMismatch), "an opening token");
+    assert_eq!(uses(), before);
+}
+
+/// The key signs once, after the one proof, and the struct it signs carries that proof's hash; a proof that cannot be made (a
+/// balance below the amount) leaves nothing signed.
+#[test]
+fn step1_auth_signed_after_proof() {
+    let Some(w) = world() else { return };
+    let account = w.c.own(&w.ua, 16);
+    let c = Counted::new(&w.k);
+    let by = PqzPoolSigner::Ua(&c);
+    let run = |t: PqzPoolStep1Terms| {
+        let (a, s) = (
+            w.args(&account, t, None, LINEAGE),
+            w.shown(t, None, LINEAGE, false),
+        );
+        w.h.prove_and_sign_hidden_deposit(&a, &s, Some(&by))
+    };
+    let before = uses().1;
+    let d = run(w.terms()).unwrap();
+    assert_eq!(c.count(), 1);
+    if cfg!(feature = "vectors") {
+        assert_eq!(
+            c.proofs.load(Ordering::SeqCst),
+            before + 1,
+            "signed after the proof"
+        );
+    }
+    assert_eq!(h(&d.auth["proofHash"]), keccak256(&d.proof));
+    let op1 = purpose_tag("zether-auth").unwrap();
+    assert!(over(&w.k, &d.signature, &op1, &auth_digest(&d.auth)));
+    let over_balance = PqzPoolStep1Terms {
+        amount: FUNDS,
+        ..w.terms()
+    };
+    assert_eq!(run(over_balance).err(), Some(Error::Argument), "no proof");
+    assert_eq!(c.count(), 1, "nothing signed without a proof");
+}
+
+/// `$e` with each named field changed alone, beside its name.
+macro_rules! each_changed {
+    ($e:expr, $($f:ident = $x:expr),+ $(,)?) => {
+        vec![$({
+            let mut e = $e;
+            let to = $x;
+            assert!(e.$f != to, stringify!($f));
+            e.$f = to;
+            (stringify!($f), e)
+        }),+]
+    };
+}
+/// Every step-1 term changed alone.
+fn changed_terms(t: PqzPoolStep1Terms) -> Vec<(&'static str, PqzPoolStep1Terms)> {
+    let pool = |f: &dyn Fn(&mut PqzPoolDomain)| {
+        let mut p = t.pool;
+        f(&mut p);
+        p
+    };
+    let offchain = Verification::Offchain { verifier_fee: 7 };
+    each_changed!(
+        t,
+        pool = pool(&|p| p.contract = [0x12; 20]),
+        pool = pool(&|p| p.chain_id += 1),
+        pool = pool(&|p| p.chain_uid = [8; 32]),
+        registry = [0x23; 20],
+        depositor = [1; 32],
+        amount = t.amount - 1,
+        fee = t.fee + 1,
+        beneficiary = [0; 32],
+        shield_in = t.shield_in + 1,
+        auditor = !t.auditor,
+        mode = Mode::Hash,
+        verification = offchain,
+        envelope = [0xE1; 32],
+        valid_until_block = t.valid_until_block + 1,
+    )
+}
+/// Every payee other than `p`, each of the five terms changed alone, then "self".
+fn changed_payees(p: PqzPoolPayee) -> Vec<Option<PqzPoolPayee>> {
+    let with = |g: &dyn Fn(&mut PqzPoolPayee)| {
+        let mut q = p;
+        g(&mut q);
+        assert_ne!(q, p);
+        Some(q)
+    };
+    vec![
+        with(&|p| p.recipient = [1; 32]),
+        with(&|p| p.kem_version += 1),
+        with(&|p| p.kem_pk_hash = [1; 32]),
+        with(&|p| p.k += 1),
+        with(&|p| p.a_k[7] ^= 1),
+        None,
+    ]
+}
+
+/// PQP-0114's step-1 row: each term, each of the payee's five, and each line changed alone in what was shown; then the
+/// request changed after the confirmation (its `kemPk` with the matching hash, its `k`). `PolicyRefused` before any key:
+/// nothing derived, sealed, proved or signed.
+#[test]
+fn step1_refused_on_changed_term() {
+    let Some(w) = world() else { return };
+    let account = w.c.own(&w.ua, 16);
+    let c = Counted::new(&w.k);
+    let by = PqzPoolSigner::Ua(&c);
+    let asp = PqzPoolModes {
+        creator: false,
+        named_asp: true,
+    };
+    let (t, r) = (w.terms(), w.request(3));
+    let ok = w.shown(t, Some(&r), asp, false);
+    assert_eq!(
+        ok.lines,
+        [
+            PqzPoolLine::Step2Unsigned,
+            PqzPoolLine::NoLoneRagequit,
+            PqzPoolLine::AssociationLock
+        ],
+        "the lines of NAMED_ASP under LINEAGE"
+    );
+    let before = uses();
+    let refused = |what: &str, s: &PqzPoolStep1Shown, r: &Req, modes| {
+        let a = w.args(&account, t, Some(r), modes);
+        let e = w.h.prove_and_sign_hidden_deposit(&a, s, Some(&by)).err();
+        assert_eq!(e, Some(Error::PolicyRefused), "changed: {what}");
+        assert_eq!((uses(), c.count()), (before, 0), "{what}: no key used");
+    };
+    for (what, terms) in changed_terms(t) {
+        refused(
+            what,
+            &PqzPoolStep1Shown {
+                terms,
+                ..ok.clone()
+            },
+            &r,
+            asp,
+        );
+    }
+    for (i, payee) in changed_payees(r.terms()).into_iter().enumerate() {
+        let s = PqzPoolStep1Shown {
+            payee,
+            ..ok.clone()
+        };
+        refused(&format!("payee {i}"), &s, &r, asp);
+    }
+    // the lines: one left out, one more, another mode's; and the token's mode another than the one shown
+    for i in 0..ok.lines.len() {
+        let mut s = ok.clone();
+        s.lines.remove(i);
+        refused(&format!("line {i} not shown"), &s, &r, asp);
+    }
+    let mut s = ok.clone();
+    s.lines.push(PqzPoolLine::Revocable);
+    refused("a line more", &s, &r, asp);
+    refused("CREATOR, LINEAGE shown", &ok, &r, CREATOR);
+    refused("no ASP, the lock shown", &ok, &r, LINEAGE);
+    // the request replaced after the confirmation (Codex re-read of 2026-12-14, A-1)
+    let other = w.h.payment_kem_key(1).unwrap();
+    let mut f = r.f.clone();
+    f["kemPk"] = hx(&other.kem_pk()).into();
+    f["kemPkHash"] = hx(&other.kem_pk_hash()).into();
+    refused("the request's kemPk and its hash", &ok, &Req::read(f), asp);
+    let mut f = r.f.clone();
+    f["k"] = hx(&4u32.to_be_bytes()).into();
+    refused("the request's k", &ok, &Req::read(f), asp);
+    // the control
+    let a = w.args(&account, t, Some(&r), asp);
+    assert!(w
+        .h
+        .prove_and_sign_hidden_deposit(&a, &ok, Some(&by))
+        .is_ok());
+    assert_eq!(c.count(), 1);
+}
+
+/// Inputs refused as they stand: `Argument`, no key used, nothing proved or signed; each beside the genuine call.
+#[test]
+fn step1_refusal_before_key() {
+    let Some(w) = world() else { return };
+    let account = w.c.own(&w.ua, 16);
+    let c = Counted::new(&w.k);
+    let by = PqzPoolSigner::Ua(&c);
+    let t = w.terms();
+    let before = uses();
+    let run = |account: &Value, t: PqzPoolStep1Terms, by: Option<&PqzPoolSigner>| {
+        let s = w.shown(t, None, LINEAGE, by.is_none());
+        let r =
+            w.h.prove_and_sign_hidden_deposit(&w.args(account, t, None, LINEAGE), &s, by);
+        r.err()
+    };
+    let bad = |what: &str, e: Option<Error>| {
+        assert_eq!(e, Some(Error::Argument), "{what}");
+        assert_eq!((uses(), c.count()), (before, 0), "{what}: no key used");
+    };
+    let with = |k: &str, v: Value| {
+        let mut a = account.clone();
+        a[k] = v;
+        a
+    };
+    // a term or a receiver smuggled among the words, words of another place, of another shape
+    for (k, v) in [
+        ("toUA", json!(hx(&[1; 32]))),
+        ("pkT", json!(hx(&w.aud))),
+        ("amount", json!(1)),
+        ("fee", json!(0)),
+        ("envelopeBinding", json!(hx(&[0; 32]))),
+        ("salt", json!(hx(&[7; 16]))),
+        ("ua", json!(hx(&AUD))),
+        ("token", json!(hx(&[0x12; 20]))),
+        ("chainUid", json!(hx(&[8; 32]))),
+        ("pqzVerifyMode", json!(1)),
+        ("pending", json!([])),
+        ("keyVersion", json!(null)),
+        ("keyRecord", json!(hx(&w.c.key_record(&AUD)))),
+    ] {
+        bad(k, run(&with(k, v), t, Some(&by)));
+    }
+    let theirs = PqzPoolStep1Terms {
+        depositor: AUD,
+        ..t
+    };
+    bad("another depositor", run(&account, theirs, Some(&by)));
+    // another UA's key; an msig's slot, which signs over an attestation only
+    let k2 = w._w.ua_key(KIND, 1, 0).unwrap();
+    bad(
+        "another UA's key",
+        run(&account, t, Some(&PqzPoolSigner::Ua(&k2))),
+    );
+    let slot = Slot::Member { index: 0, key: &c };
+    let slot = PqzPoolSigner::Msig {
+        first: &[],
+        current: &|_, _| None,
+        inner: &|_| None,
+        slot: &slot,
+        registry: None,
+    };
+    bad("an msig slot", run(&account, t, Some(&slot)));
+    assert_eq!(run(&account, t, Some(&by)), None, "control");
+}
+
+/// The answer's fields, all of them, and none holds the opening, a seed or the delivery's note.
+#[test]
+fn step1_answer_holds_no_secret() {
+    let Some(w) = world() else { return };
+    let r = w.request(1);
+    let PqzPoolHiddenDeposit {
+        stmt,
+        proof,
+        p,
+        own_tag,
+        memo,
+        salt,
+        commitment,
+        delivery,
+        op_memo_hash,
+        auth,
+        digest,
+        key_version,
+        pqz_key_hash,
+        signature,
+    } = w.step1(w.terms(), Some(&r), CREATOR);
+    assert_eq!((p, key_version), (1, 0));
+    let c: Vec<u8> = commitment.iter().flat_map(|x| x.to_be_bytes()).collect();
+    let all = [
+        &stmt[..],
+        &proof,
+        &own_tag,
+        &memo,
+        &salt,
+        &c,
+        delivery.to_string().as_bytes(),
+        &op_memo_hash,
+        auth.to_string().as_bytes(),
+        &digest,
+        &pqz_key_hash,
+        format!("{signature:?}").as_bytes(),
+    ]
+    .concat();
+    no_secret(&w.h, w.set, &w.t, salt, Some(&r), &all);
+}
+/// `bytes` holds neither a word of `ρ`, of the precommitment, of `ask` or `nk`, nor a seed, raw or in hex.
+#[cfg_attr(not(feature = "vectors"), allow(unused_variables))]
+fn no_secret(
+    h: &PqzPoolSpend,
+    set: PoolSet,
+    t: &PqzPoolToken,
+    salt: [u8; 16],
+    payee: Option<&Req>,
+    bytes: &[u8],
+) {
+    #[cfg(feature = "vectors")]
+    {
+        use v::*;
+        let owner = match payee {
+            Some(r) => r.terms().a_k,
+            None => h.address(set, t.matrix, 0, 0).unwrap(),
+        };
+        let rho = rho(h, set, t, salt);
+        let mut secret: Vec<Vec<u8>> = [
+            rho,
+            commitments(set, t, &owner, &rho, false).0,
+            elem_line(h, set, &Line::Ask),
+            elem_line(h, set, &Line::Nk),
+        ]
+        .iter()
+        .flat_map(|e| e.map(|x| x.to_be_bytes().to_vec()))
+        .collect();
+        let slot = h.vectors_slot().unwrap();
+        secret.extend(slot.chunks(32).map(<[u8]>::to_vec));
+        let hex_of = |s: &[u8]| hex::encode(s).into_bytes();
+        let has = |x: &[u8]| bytes.windows(x.len()).any(|b| b == x);
+        assert!(
+            has(&salt) || has(&hex_of(&salt)),
+            "control: the salt is found"
+        );
+        for s in secret {
+            assert!(!has(&s) && !has(&hex_of(&s)), "a secret word in the answer");
+        }
+    }
+}
+
+/// A pool id that is not this build's instance, for each command: `PqzSetMismatch`, no key used.
+#[test]
+fn step1_other_set_psid() {
+    let Some(mut w) = world() else { return };
+    let account = w.c.own(&w.ua, 16);
+    w.t.pool_psid = [9; 32];
+    let (a, s) = (w.terms(), w.shown(w.terms(), None, LINEAGE, true));
+    let before = uses();
+    let e =
+        w.h.prove_and_sign_hidden_deposit(&w.args(&account, a, None, LINEAGE), &s, None);
+    assert_eq!(e.err(), Some(Error::PqzSetMismatch));
+    w.t = token(w.set, PoolMatrix::Mds);
+    let mut foreign = account.clone();
+    foreign["psid"] = hx(&[9; 32]).into();
+    let e =
+        w.h.prove_and_sign_hidden_deposit(&w.args(&foreign, a, None, LINEAGE), &s, None);
+    assert_eq!(e.err(), Some(Error::PqzSetMismatch), "the value relation's");
+    assert_eq!(uses(), before);
+}
+
+/// Two builds of one deposit have two salts, so two commitments and two creator memos: the memo key seals once.
+#[test]
+fn every_deposit_draws_its_salt() {
+    let Some(w) = world() else { return };
+    let r = w.request(1);
+    let build = || {
+        let d = w.step1(w.terms(), Some(&r), CREATOR);
+        (d.salt, d.commitment, d.delivery["creatorMemo"].clone())
+    };
+    let (a, b) = (build(), build());
+    assert_ne!(a.0, b.0, "step 1: a fresh salt a build");
+    assert!(a.1 != b.1 && a.2 != b.2);
+    let build = || w.sign_public(Some(&r), CREATOR).deposit;
+    let (a, b) = (build(), build());
+    assert_ne!(a["salt"], b["salt"], "public: a fresh salt a build");
+    assert!(a["precommitment"] != b["precommitment"]);
+    assert!(a["delivery"]["creatorMemo"] != b["delivery"]["creatorMemo"]);
+}
+
+// ------------------------------------------------------------------ step 2
+
+/// Step 1 landed, step 2 proved from the entry's words and the seed: the proof verifies, the statement holds the step-1
+/// credit under `pk_pool` and the record's commitment, and the leaf is the one the payee rebuilds from what it opened. A
+/// self-deposit and a deposit for another owner, both ragequit modes, both matrices, with and without the auditor copy.
+#[test]
+fn step2_proof_verifies() {
+    for (matrix, to, creator, auditor) in [
+        (PoolMatrix::Mds, false, false, false),
+        (PoolMatrix::Mds, true, true, true),
+        (PoolMatrix::P2, true, false, false),
+        (PoolMatrix::P2, false, true, true),
+    ] {
+        let Some(mut w) = world_of(matrix, None) else {
+            return;
+        };
+        let modes = PqzPoolModes {
+            creator,
+            named_asp: false,
+        };
+        let r = w.request(2);
+        let t = PqzPoolStep1Terms {
+            auditor,
+            ..w.terms()
+        };
+        let d = w.step1(t, to.then_some(&r), modes);
+        let credit = w.land(&d);
+        let memo = to.then(|| h(&d.delivery["creatorMemo"]));
+        let a = w.complete(&d, &credit, memo.as_deref(), creator, 41);
+        let c = w.h.prove_deposit_complete(&a).unwrap();
+        #[cfg(feature = "vectors")]
+        {
+            pqz_ffi::pool::init().unwrap();
+            assert_eq!(pqz_ffi::pool::verify(8, &c.stmt, &c.proof), Ok(true));
+        }
+        let s = decode_pool(8, &c.stmt).unwrap();
+        let ctx = pqz_pool_typed_data("PqzPoolNoteIn", &TOKEN, CHAIN_ID, &UID, &c.note_in);
+        assert_eq!(s.header.ctx, ctx.unwrap().struct_hash().unwrap());
+        assert_eq!(s.header.chain_id, st::u64_word(CHAIN_ID));
+        assert_eq!(c.note_in["depositNo"], 41);
+        assert_eq!(digest_words(&c.note_in["leaf"]), c.leaf);
+        let Body::NoteIn(n) = s.body else {
+            panic!("a note in")
+        };
+        let lanes = |x: &[u64]| x.iter().flat_map(|w| w.to_be_bytes()).collect::<Vec<u8>>();
+        let st::Stmt::Debit(op1) = st::parse(1, &d.stmt).unwrap() else {
+            panic!("op 1")
+        };
+        assert_eq!((n.c, n.cm), (d.commitment, c.leaf));
+        assert_eq!(lanes(&n.u), op1.u, "step 1's u");
+        assert_eq!(lanes(&n.v_t), op1.v_t.unwrap(), "step 1's v_t");
+        assert_eq!(lanes(&n.pk_pool), pk_pool(w.set, &UID));
+        if to {
+            let o = w
+                .payee
+                .open_delivery(&delivery_at(&d.delivery, d.commitment, 41));
+            let o = o.expect("the payee opens it");
+            assert_eq!(
+                (o.v, o.beta, o.k),
+                (AMOUNT, creator, 2),
+                "the payee opens it"
+            );
+            assert_eq!(o.deposit_no, POOL_NO_DEPOSIT);
+            #[cfg(feature = "vectors")]
+            v::payee_rebuilds(&w, &d, &r, creator, 41, &c.leaf);
+        }
+    }
+}
+
+/// Words that do not parse, another place's or another depositor's, a memo of another length: `Argument`, no key used; then
+/// a memo, a commitment, an owner or an amount that is not this deposit's: `Argument`, no proof.
+#[test]
+fn complete_refusal_before_key() {
+    let Some(mut w) = world() else { return };
+    let r = w.request(2);
+    let d = w.step1(w.terms(), Some(&r), CREATOR);
+    let credit = w.land(&d);
+    let memo = h(&d.delivery["creatorMemo"]);
+    let of = |credit: &Value, memo: Option<&[u8]>, creator, c: &Elem, domain: &PqzPoolDomain| {
+        let mut a = w.complete(&d, credit, memo, creator, 41);
+        (a.commitment, a.domain) = (c, domain);
+        w.h.prove_deposit_complete(&a).err()
+    };
+    let run = |credit: &Value, memo: Option<&[u8]>| of(credit, memo, true, &d.commitment, &DOMAIN);
+    let before = uses();
+    let bad = |what: &str, e: Option<Error>| {
+        assert_eq!(e, Some(Error::Argument), "{what}");
+        assert_eq!(uses(), before, "{what}: no key used");
+    };
+    for (k, v) in [
+        ("entryRef", json!(hx(&[1; 32]))),
+        ("sendCounter", json!(1)),
+        ("fromUA", json!(hx(&AUD))),
+        ("chainId", json!(1)),
+        ("token", json!(hx(&[0x12; 20]))),
+        ("keyRecord", json!(hx(&w.c.key_record(&AUD)))),
+        ("blobs", json!([])),
+        ("leg", json!(0)),
+        ("amount", json!(AMOUNT)),
+    ] {
+        let mut c = credit.clone();
+        c[k] = v;
+        bad(k, run(&c, Some(&memo)));
+    }
+    bad("a short memo", run(&credit, Some(&memo[1..])));
+    let other = PqzPoolDomain {
+        contract: [0x12; 20],
+        ..DOMAIN
+    };
+    let e = of(&credit, Some(&memo), true, &d.commitment, &other);
+    bad("another token", e);
+    // an ordinary transfer of this key is no sink credit
+    let (mut c2, aud) = (Chain::new(), w.aud.clone());
+    c2.register(w.ua, &w.key.pk());
+    c2.register(AUD, &aud);
+    c2.shield(&w.ua, FUNDS);
+    let pay = merge(
+        merge(c2.own(&w.ua, 16), c2.debit_fields()),
+        json!({"toUA": hx(&AUD), "pkT": hx(&aud), "amount": 5, "mode": "BUNDLE"}),
+    );
+    let o = w.key.call("proveTransfer", pay.to_string().as_bytes());
+    let o: Value = serde_json::from_str(&o.unwrap()).unwrap();
+    let er = c2.settle1(&h(&o["stmt"]), None);
+    let paid = c2.entry(&er, &w.ua);
+    let before = uses();
+    assert_eq!(run(&paid, None), Some(Error::Argument), "no sink credit");
+    assert_eq!(uses(), before, "no sink credit: no key used");
+    // the credit of another token than the pool named
+    let t = PqzPoolToken {
+        token: other.contract,
+        ..w.t
+    };
+    let mut a = w.complete(&d, &credit, Some(&memo), true, 41);
+    (a.token, a.domain) = (&t, &other);
+    let e = w.h.prove_deposit_complete(&a).err();
+    assert_eq!(e, Some(Error::Argument));
+    assert_eq!(uses(), before, "another pool's credit: no key used");
+
+    // past the parse: the note does not rebuild
+    let proofs = uses().2;
+    let mut flipped = memo.clone();
+    flipped[3] ^= 1;
+    let mut c = d.commitment;
+    c[0] ^= 1;
+    for (what, e) in [
+        ("another memo", run(&credit, Some(&flipped))),
+        ("no memo, another owner's", run(&credit, None)),
+        (
+            "beta under LINEAGE",
+            of(&credit, Some(&memo), false, &d.commitment, &DOMAIN),
+        ),
+        (
+            "another commitment",
+            of(&credit, Some(&memo), true, &c, &DOMAIN),
+        ),
+    ] {
+        assert_eq!(e, Some(Error::Argument), "{what}");
+        assert_eq!(uses().2, proofs, "{what}: no proof");
+    }
+    assert_eq!(run(&credit, Some(&memo)), None, "control");
+}
+
+/// The answer's fields, all of them, and none holds the opening or a seed.
+#[test]
+fn complete_answer_holds_no_secret() {
+    let Some(mut w) = world() else { return };
+    let r = w.request(1);
+    let d = w.step1(w.terms(), Some(&r), CREATOR);
+    let credit = w.land(&d);
+    let memo = h(&d.delivery["creatorMemo"]);
+    let a = w.complete(&d, &credit, Some(&memo), true, 0);
+    let PqzPoolDepositComplete {
+        stmt,
+        proof,
+        note_in,
+        leaf,
+    } = w.h.prove_deposit_complete(&a).unwrap();
+    let leaf: Vec<u8> = leaf.iter().flat_map(|x| x.to_be_bytes()).collect();
+    // the salt is not among them: the control is the leaf's own bytes, found in the statement
+    assert!(stmt.windows(64).any(|x| x == leaf), "control");
+    let all = [
+        &stmt[..],
+        &proof,
+        note_in.to_string().as_bytes(),
+        &leaf,
+        &d.salt,
+    ]
+    .concat();
+    no_secret(&w.h, w.set, &w.t, d.salt, Some(&r), &all);
+}
+
+#[test]
+fn complete_other_set_psid() {
+    let Some(mut w) = world() else { return };
+    let d = w.step1(w.terms(), None, LINEAGE);
+    let credit = w.land(&d);
+    let before = uses();
+    for id in [st::PQZL_SPLIT_ID, [9; 32]] {
+        let mut c = credit.clone();
+        c["psid"] = hx(&id).into();
+        let e =
+            w.h.prove_deposit_complete(&w.complete(&d, &c, None, false, 0));
+        assert_eq!(e.err(), Some(Error::PqzSetMismatch));
+    }
+    w.t.pool_psid = PQZH_POOL_ID_P2;
+    let e =
+        w.h.prove_deposit_complete(&w.complete(&d, &credit, None, false, 0));
+    assert_eq!(
+        e.err(),
+        Some(Error::PqzSetMismatch),
+        "the other instance's id"
+    );
+    assert_eq!(uses(), before);
+}
+
+// ------------------------------------------------------------------ the public deposit
+
+/// Self and another owner under both ragequit modes: the struct as shown, signed under the pool's purpose; `passed` 1
+/// exactly for another owner's note under `CREATOR`; the delivery empty for self, else opened by the payee under the
+/// precommitment, its record's anchor.
+#[test]
+fn public_deposit_signed_as_confirmed() {
+    let Some(w) = world() else { return };
+    let r = w.request(5);
+    for (to, modes) in [
+        (None, LINEAGE),
+        (None, CREATOR),
+        (Some(&r), LINEAGE),
+        (Some(&r), CREATOR),
+    ] {
+        let d = w.sign_public(to, modes);
+        let passed = to.is_some() && modes.creator;
+        assert_eq!(d.deposit["passed"], u8::from(passed));
+        assert_eq!(d.deposit["depositor"], hx(&w.ua));
+        assert_eq!(d.digest, public_digest(&d.deposit));
+        assert!(over(&w.k, &d.signature, &pool_tag(), &d.digest));
+        let p = digest_words(&d.deposit["precommitment"]);
+        if to.is_some() {
+            let at = delivery_at(&d.deposit["delivery"], p, 6);
+            let o = w.payee.open_delivery(&at).unwrap();
+            assert_eq!((o.v, o.beta, o.k), (1_000_000, passed, 5));
+        } else {
+            assert_eq!(d.deposit["delivery"]["kemScheme"], 0);
+        }
+    }
+}
+
+/// PQP-0114's public-deposit row: each term, each of the payee's five and each line changed alone, and the request replaced
+/// after the confirmation: `PolicyRefused`, nothing derived, sealed or signed.
+#[test]
+fn public_deposit_refused_on_changed_term() {
+    let Some(w) = world() else { return };
+    let (r, c) = (w.request(5), Counted::new(&w.k));
+    let by = PqzPoolSigner::Ua(&c);
+    let lines = deposit_lines(LINEAGE, true, false, None, None);
+    assert_eq!(lines, [PqzPoolLine::NoLoneRagequit]);
+    let ok = w.public_shown(Some(&r), false);
+    let before = uses();
+    let run = |e: &Expect, l: &[PqzPoolLine], r: &Req, m| {
+        w.h.seal_and_sign_public_deposit(&w.public(Some(r), m), e, l, Some(&by))
+    };
+    let refused = |what: &str, e: &Expect, l: &[PqzPoolLine], r: &Req, m| {
+        let got = run(e, l, r, m).err();
+        assert_eq!(got, Some(Error::PolicyRefused), "changed: {what}");
+        assert_eq!((uses(), c.count()), (before, 0), "{what}: no key used");
+    };
+    macro_rules! wrong {
+        ($($f:ident = $x:expr),+ $(,)?) => {$({
+            let mut e = ok.clone();
+            let Expect::PqzPoolPublicDeposit { $f, .. } = &mut e else { unreachable!() };
+            let to = $x;
+            assert!(*$f != to, stringify!($f));
+            *$f = to;
+            refused(stringify!($f), &e, &lines, &r, LINEAGE);
+        })+};
+    }
+    wrong!(
+        token = [0x12; 20],
+        chain_id = 1,
+        chain_uid = [8; 32],
+        depositor = [1; 32],
+        denomination = 999_999,
+        creator = true,
+        batch = "1".to_string(),
+        nonce = "10".to_string(),
+        valid_until_block = 901,
+    );
+    for p in changed_payees(r.terms()) {
+        wrong!(payee = p);
+    }
+    refused("no line", &ok, &[], &r, LINEAGE);
+    refused(
+        "another mode's",
+        &ok,
+        &[PqzPoolLine::Revocable],
+        &r,
+        LINEAGE,
+    );
+    let asp = PqzPoolModes {
+        named_asp: true,
+        ..LINEAGE
+    };
+    refused("the lock not shown", &ok, &lines, &r, asp);
+    refused("CREATOR", &ok, &lines, &r, CREATOR);
+    let mut f = r.f.clone();
+    let other = w.h.payment_kem_key(1).unwrap();
+    f["kemPk"] = hx(&other.kem_pk()).into();
+    f["kemPkHash"] = hx(&other.kem_pk_hash()).into();
+    refused("the request's key", &ok, &lines, &Req::read(f), LINEAGE);
+    assert!(run(&ok, &lines, &r, LINEAGE).is_ok(), "control");
+    assert_eq!(c.count(), 1);
+}
+
+/// A delivery sealed to another key cannot be handed in: the call takes none (its arguments, all of them, are listed here), a
+/// request whose key does not hash to the word shown is refused, and the payee's handle alone opens what was sealed.
+#[test]
+fn public_deposit_seals_to_the_shown_request() {
+    let Some(w) = world() else { return };
+    let r = w.request(5);
+    let PqzPoolPublicArgs {
+        token: _,
+        domain: _,
+        modes: _,
+        denomination: _,
+        payee: _,
+        batch: _,
+        nonce: _,
+        valid_until_block: _,
+    } = w.public(Some(&r), LINEAGE);
+    let d = w.sign_public(Some(&r), LINEAGE).deposit;
+    let at = delivery_at(&d["delivery"], digest_words(&d["precommitment"]), 6);
+    assert!(w.payee.open_delivery(&at).is_ok(), "the payee");
+    assert_eq!(
+        w.h.open_delivery(&at).err(),
+        Some(Error::Argument),
+        "not the depositor"
+    );
+    let mut f = r.f.clone();
+    f["kemPk"] = hx(&w.h.payment_kem_key(1).unwrap().kem_pk()).into();
+    let bad = Req::read(f);
+    let (e, before) = (w.public_shown(Some(&bad), false), uses());
+    let l = deposit_lines(LINEAGE, true, false, None, None);
+    let by = PqzPoolSigner::Ua(&w.k);
+    let a = w.public(Some(&bad), LINEAGE);
+    let got = w.h.seal_and_sign_public_deposit(&a, &e, &l, Some(&by));
+    assert_eq!(got.err(), Some(Error::KemHashMismatch));
+    assert_eq!(uses(), before);
+}
+
+#[test]
+fn public_refusal_before_key() {
+    let Some(w) = world() else { return };
+    let c = Counted::new(&w.k);
+    let by = PqzPoolSigner::Ua(&c);
+    let (e, before) = (w.public_shown(None, false), uses());
+    let bad = |what: &str, a: &PqzPoolPublicArgs, by: &PqzPoolSigner| {
+        let got = w.h.seal_and_sign_public_deposit(a, &e, &[], Some(by));
+        assert_eq!(got.err(), Some(Error::Argument), "{what}");
+        assert_eq!((uses(), c.count()), (before, 0), "{what}: no key used");
+    };
+    let other = PqzPoolDomain {
+        contract: [0x12; 20],
+        ..DOMAIN
+    };
+    let mut a = w.public(None, LINEAGE);
+    a.domain = &other;
+    bad("another token", &a, &by);
+    let mut a = w.public(None, LINEAGE);
+    a.nonce = "nine";
+    bad("a nonce that is none", &a, &by);
+    let k2 = w._w.ua_key(KIND, 1, 0).unwrap();
+    let a = w.public(None, LINEAGE);
+    bad("another UA's key", &a, &PqzPoolSigner::Ua(&k2));
+    let ok = w.h.seal_and_sign_public_deposit(&a, &e, &[], Some(&by));
+    assert!(ok.is_ok(), "control");
+}
+
+#[test]
+fn public_answer_holds_no_secret() {
+    let Some(w) = world() else { return };
+    let r = w.request(1);
+    let PqzPoolPublicDepositBuilt {
+        deposit,
+        digest,
+        signature,
+    } = w.sign_public(Some(&r), CREATOR);
+    let salt = h(&deposit["salt"]).try_into().unwrap();
+    // the precommitment is a public deposit's own public word: left out before the search
+    let mut rest = deposit.clone();
+    rest.as_object_mut().unwrap().remove("precommitment");
+    let all = [
+        rest.to_string().as_bytes(),
+        &digest,
+        format!("{signature:?}").as_bytes(),
+    ]
+    .concat();
+    no_secret(&w.h, w.set, &w.t, salt, Some(&r), &all);
+}
+
+#[test]
+fn public_other_set_psid() {
+    let Some(mut w) = world() else { return };
+    w.t.pool_psid = [9; 32];
+    let (e, before) = (w.public_shown(None, false), uses());
+    let got =
+        w.h.seal_and_sign_public_deposit(&w.public(None, LINEAGE), &e, &[], None);
+    assert_eq!(got.err(), Some(Error::PqzSetMismatch));
+    assert_eq!(uses(), before);
+}
+
+// ------------------------------------------------------------------ an msig's deposit
+
+/// An `msig` of two ML-DSA members, both needed: `a` builds and attests, `b` cosigns.
+struct Group {
+    w: World,
+    _b: Wallet,
+    first: Vec<u8>,
+    b: UaKey,
+    members: Vec<CustodyMember>,
+}
+fn now(_: Word, _: Option<u64>) -> Option<(Vec<u8>, [u8; 32], u64)> {
+    None
+}
+impl Group {
+    fn new() -> Option<Group> {
+        let (wa, wb) = (wallet(WORDS), wallet(PAYEE));
+        let a = wa.ua_key(KIND, 0, 0).unwrap();
+        let b = wb.ua_key(KIND, 1, 0).unwrap();
+        let mut m: Vec<MsigMember> = [ua_of(&a), ua_of(&b)]
+            .map(|id| MsigMember {
+                kind: KIND,
+                id,
+                weight: 1,
+            })
+            .to_vec();
+        m.sort_by_key(|m| m.id);
+        let first = MsigStructure {
+            threshold: 2,
+            members: m,
+        }
+        .key_data();
+        let members = [&a, &b]
+            .map(|k| CustodyMember {
+                kind: KIND,
+                id: ua_of(k),
+                key_data: k.key_data(),
+            })
+            .to_vec();
+        let w = world_of(
+            PoolMatrix::Mds,
+            Some(derive_ua(0x0120, &first, false).unwrap()),
+        )?;
+        Some(Group {
+            w,
+            _b: wb,
+            first,
+            b,
+            members,
+        })
+    }
+    fn index(&self, k: &UaKey) -> u16 {
+        let s = MsigStructure::from_key_data(&self.first).unwrap();
+        s.members.iter().position(|m| m.id == ua_of(k)).unwrap() as u16
+    }
+    /// `a`'s attestation of `deposit`, checked by a cosigner for the payee given.
+    fn verified(
+        &self,
+        deposit: impl Fn() -> PqzPoolDepositRecord<'static>,
+        r: Option<&Req>,
+        creator: bool,
+    ) -> PqzPoolCustodyVerified {
+        let payee = r.map(Req::terms);
+        let record = PqzPoolCustodyRecord::Deposit {
+            token: &self.w.t,
+            domain: &DOMAIN,
+            deposit: deposit(),
+            payee: r.map(|r| &r.r),
+            creator,
+        };
+        let shown = PqzPoolCustodyShown {
+            msig: self.w.ua,
+            member: ua_of(&self.w.k),
+            role: 1,
+            payee,
+        };
+        let a = self.w.h.custody_attest(&self.w.k, &record, &shown).unwrap();
+        let asked = PqzPoolCustodyAsked::Deposit {
+            domain: &DOMAIN,
+            deposit: deposit(),
+            payee: payee.as_ref(),
+        };
+        let current: &MsigAt = &now;
+        let (id, first) = (&self.w.ua, &self.first);
+        match custody_check(id, first, current, &self.members, &asked, &a.attestation) {
+            Ok(PqzPoolCustodyVerdict::Verified(v)) => v,
+            e => panic!("not verified: {e:?}"),
+        }
+    }
+    /// `f` with the slot of `key` as the signer.
+    fn slot<R>(&self, key: &dyn Signer, index: u16, f: impl FnOnce(&PqzPoolSigner) -> R) -> R {
+        let slot = Slot::Member { index, key };
+        f(&PqzPoolSigner::Msig {
+            first: &self.first,
+            current: &now,
+            inner: &|_| None,
+            slot: &slot,
+            registry: None,
+        })
+    }
+    /// The slot's signature is `k`'s, over the group's message for `digest` under `purpose`.
+    fn signed(&self, k: &UaKey, s: PqzPoolSignature, purpose: &Word, digest: &Word) -> bool {
+        let PqzPoolSignature::Member(m) = s else {
+            panic!("a slot's MemberSig")
+        };
+        assert_eq!(m.index, self.index(k));
+        let group = ua_message(0x0120, purpose, digest).unwrap();
+        let md = scaas_ua::member_digest(&self.w.ua, &group);
+        let msg = ua_message(KIND, &purpose_tag("member").unwrap(), &md).unwrap();
+        scaas_ua::verify::verify(KIND, &k.key_data(), &msg, &m.sig, false, false)
+    }
+}
+/// A test's own copy, alive for its process: the attesting and the cosigning side borrow one record.
+fn keep<T>(x: T) -> &'static T {
+    Box::leak(Box::new(x))
+}
+
+/// The building member builds step 1 unsigned with the vault line shown; each member signs its slot over the verified
+/// attestation under op 1's purpose. Another deposit's attestation, a payee or a line that is not the attested one, a shown
+/// term changed, a single key: nothing signed.
+#[test]
+fn cosign_hidden_deposit_over_the_attestation() {
+    let Some(g) = Group::new() else { return };
+    let w = &g.w;
+    let (r, t) = (w.request(3), w.terms());
+    let account = w.c.own(&w.ua, 16);
+    let a = w.args(&account, t, Some(&r), LINEAGE);
+    let e =
+        w.h.prove_and_sign_hidden_deposit(&a, &w.shown(t, Some(&r), LINEAGE, false), None);
+    assert_eq!(
+        e.err(),
+        Some(Error::PolicyRefused),
+        "the vault line not shown"
+    );
+    let shown = w.shown(t, Some(&r), LINEAGE, true);
+    let build = || keep(w.h.prove_and_sign_hidden_deposit(&a, &shown, None).unwrap());
+    let d = build();
+    assert!(d.signature.is_none());
+    let record = |d: &'static PqzPoolHiddenDeposit| {
+        move || PqzPoolDepositRecord::Hidden {
+            auth: &d.auth,
+            op_memo_hash: &d.op_memo_hash,
+            commitment: &d.commitment,
+            delivery: &d.delivery,
+        }
+    };
+    let v = g.verified(record(d), Some(&r), false);
+    let vault = w.vault();
+    let ok = PqzPoolStep1Shown {
+        lines: deposit_lines(LINEAGE, true, true, Some(vault), Some(ua_of(&w.k))),
+        ..shown.clone()
+    };
+    let c = Counted::new(&g.b);
+    let sign = |d: &PqzPoolHiddenDeposit, s: &PqzPoolStep1Shown, v: &PqzPoolCustodyVerified, kv| {
+        g.slot(&c, g.index(&g.b), |by| {
+            cosign_hidden_deposit(&d.stmt, &d.proof, kv, LINEAGE, s, v, by)
+        })
+    };
+    let refused = |what: &str, s: &PqzPoolStep1Shown| {
+        let e = sign(d, s, &v, 0).err();
+        assert_eq!(e, Some(Error::PolicyRefused), "changed: {what}");
+        assert_eq!(c.count(), 0, "{what}: nothing signed");
+    };
+    for (what, terms) in changed_terms(t) {
+        // the struct names no amount (the limit is a line of its own, checked below)
+        if what != "amount" {
+            refused(
+                what,
+                &PqzPoolStep1Shown {
+                    terms,
+                    ..ok.clone()
+                },
+            );
+        }
+    }
+    for (i, payee) in changed_payees(r.terms()).into_iter().enumerate() {
+        refused(
+            &format!("payee {i}"),
+            &PqzPoolStep1Shown {
+                payee,
+                ..ok.clone()
+            },
+        );
+    }
+    for i in 0..ok.lines.len() {
+        let mut s = ok.clone();
+        s.lines.remove(i);
+        refused(&format!("line {i}"), &s);
+    }
+    let with = |vault, member| PqzPoolStep1Shown {
+        lines: deposit_lines(LINEAGE, true, true, Some(vault), Some(member)),
+        ..ok.clone()
+    };
+    assert!(ok.lines.contains(&PqzPoolLine::AmountStated));
+    refused("another member", &with(vault, ua_of(&g.b)));
+    refused("another key", &with((0, [1; 32]), ua_of(&w.k)));
+    refused("another version", &with((1, vault.1), ua_of(&w.k)));
+    // another deposit of the same terms: not the attested one
+    let d2 = build();
+    assert_eq!(sign(d2, &ok, &v, 0).err(), Some(Error::PolicyRefused));
+    // an attestation of another role 1 (the public deposit's), a single key
+    let public = keep(
+        w.h.seal_and_sign_public_deposit(
+            &w.public(None, LINEAGE),
+            &w.public_shown(None, false),
+            &[],
+            None,
+        )
+        .unwrap(),
+    );
+    let pv = g.verified(
+        || PqzPoolDepositRecord::Public {
+            deposit: &public.deposit,
+        },
+        None,
+        false,
+    );
+    assert_eq!(sign(d, &ok, &pv, 0).err(), Some(Error::PolicyRefused));
+    let one = PqzPoolSigner::Ua(&c);
+    let e = cosign_hidden_deposit(&d.stmt, &d.proof, 0, LINEAGE, &ok, &v, &one);
+    assert_eq!(
+        (e.err(), c.count()),
+        (Some(Error::Argument), 0),
+        "a single key"
+    );
+    // a slot of another group
+    let mut s = MsigStructure::from_key_data(&g.first).unwrap();
+    s.threshold = 1;
+    let (first, slot) = (s.key_data(), Slot::Member { index: 0, key: &c });
+    let theirs = PqzPoolSigner::Msig {
+        first: &first,
+        current: &now,
+        inner: &|_| None,
+        slot: &slot,
+        registry: None,
+    };
+    let e = cosign_hidden_deposit(&d.stmt, &d.proof, 0, LINEAGE, &ok, &v, &theirs);
+    assert_eq!(e.err(), Some(Error::Argument), "another group's slot");
+    assert_eq!(c.count(), 0);
+    // both members sign
+    let op1 = purpose_tag("zether-auth").unwrap();
+    let s = sign(d, &ok, &v, 0).unwrap();
+    assert!(g.signed(&g.b, s, &op1, &d.digest), "the cosigner");
+    let s = g.slot(&w.k, g.index(&w.k), |by| {
+        cosign_hidden_deposit(&d.stmt, &d.proof, 0, LINEAGE, &ok, &v, by)
+    });
+    assert!(g.signed(&w.k, s.unwrap(), &op1, &d.digest), "the builder");
+}
+
+/// The same for a public deposit, under the pool's purpose.
+#[test]
+fn cosign_public_deposit_over_the_attestation() {
+    let Some(g) = Group::new() else { return };
+    let (w, r) = (&g.w, g.w.request(3));
+    let build = |r: Option<&Req>| {
+        let l = deposit_lines(CREATOR, r.is_some(), false, None, None);
+        let shown = w.public_shown(r, true);
+        keep(
+            w.h.seal_and_sign_public_deposit(&w.public(r, CREATOR), &shown, &l, None)
+                .unwrap(),
+        )
+    };
+    let d = build(Some(&r));
+    assert!(d.signature.is_none());
+    let v = g.verified(
+        || PqzPoolDepositRecord::Public {
+            deposit: &d.deposit,
+        },
+        Some(&r),
+        true,
+    );
+    let member = ua_of(&w.k);
+    let lines = deposit_lines(CREATOR, true, false, None, Some(member));
+    let attested = PqzPoolLine::Attested {
+        member,
+        payee_spends: true,
+    };
+    assert_eq!(lines, [PqzPoolLine::Revocable, attested]);
+    let ok = w.public_shown(Some(&r), true);
+    let c = Counted::new(&g.b);
+    let sign = |f: &Value, e: &Expect, l: &[PqzPoolLine]| {
+        g.slot(&c, g.index(&g.b), |by| {
+            cosign_public_deposit(&DOMAIN, f, CREATOR, e, l, &v, by)
+        })
+    };
+    let refused = |what: &str, f: &Value, e: &Expect, l: &[PqzPoolLine]| {
+        let got = sign(f, e, l).err();
+        assert_eq!(got, Some(Error::PolicyRefused), "changed: {what}");
+        assert_eq!(c.count(), 0, "{what}: nothing signed");
+    };
+    for p in changed_payees(r.terms()) {
+        let mut e = ok.clone();
+        let Expect::PqzPoolPublicDeposit { payee, .. } = &mut e else {
+            unreachable!()
+        };
+        *payee = p;
+        refused("the payee", &d.deposit, &e, &lines);
+    }
+    let mut e = ok.clone();
+    let Expect::PqzPoolPublicDeposit { denomination, .. } = &mut e else {
+        unreachable!()
+    };
+    *denomination += 1;
+    refused("the denomination", &d.deposit, &e, &lines);
+    refused("the member not shown", &d.deposit, &ok, &lines[..1]);
+    let theirs = deposit_lines(CREATOR, true, false, None, Some(ua_of(&g.b)));
+    refused("another member", &d.deposit, &ok, &theirs);
+    refused("another deposit", &build(Some(&r)).deposit, &ok, &lines);
+    let s = sign(&d.deposit, &ok, &lines).unwrap();
+    assert!(g.signed(&g.b, s, &pool_tag(), &d.digest));
+    assert_eq!(c.count(), 1);
+}
+
+fn load(f: &str) -> Value {
+    let p = format!(
+        "{}/../../smartcontracts/vectors/{f}",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    serde_json::from_str(&std::fs::read_to_string(&p).unwrap_or_else(|_| panic!("{p}"))).unwrap()
+}
+
+// ------------------------------------------------------------------ the rows
+
+#[cfg(feature = "vectors")]
+mod v {
+    use super::*;
+    use scaas_ua::facade::pqz::{vectors_decrypts, vectors_prover_calls, Draw};
+    pub use scaas_ua::facade::pqz_pool::Line;
+    use scaas_ua::facade::pqz_pool::{
+        vectors_pqz_pool_chain, vectors_pqz_pool_commitments, vectors_pqz_pool_fold_memo_hash,
+        vectors_pqz_pool_note_in, vectors_pqz_pool_prove, vectors_pqz_pool_rng,
+        vectors_pqz_pool_sink_key, Out, PqzPoolRng,
+    };
+
+    /// `π` of the token, from the rule (`derive.json`'s rows are Task 1's test).
+    fn dom(set: PoolSet, uid: &Word, token: &[u8; 20]) -> [u64; 6] {
+        let q = ph::constants(set, PoolMatrix::Mds).q;
+        let b = below(q, &[&b"SCAAS-POOL-DOM-V0"[..], uid, token].concat(), 6);
+        b.try_into().unwrap()
+    }
+    /// `n` words below `q` of `keccak256(seed ‖ be64(ctr))`.
+    fn below(q: u64, seed: &[u8], n: usize) -> Vec<u64> {
+        let mask = u64::MAX >> q.leading_zeros();
+        let mut out = Vec::new();
+        for ctr in 0u64.. {
+            let d = keccak256(&[seed, &ctr.to_be_bytes()].concat());
+            out.extend(
+                d.as_chunks::<8>()
+                    .0
+                    .iter()
+                    .map(|w| u64::from_be_bytes(*w) & mask),
+            );
+            out.retain(|w| *w < q);
+            if out.len() >= n {
+                break;
+            }
+        }
+        out.truncate(n);
+        out
+    }
+    /// L0's named fixture secret.
+    fn w8(set: PoolSet, name: &str) -> Elem {
+        let q = ph::constants(set, PoolMatrix::Mds).q;
+        below(q, name.as_bytes(), 8).try_into().unwrap()
+    }
+    pub fn elem_line(h: &PqzPoolSpend, set: PoolSet, l: &Line) -> Elem {
+        match h.vectors_derive(set, l).unwrap() {
+            Out::W(w) => w,
+            Out::Bytes(_) => panic!("an element"),
+        }
+    }
+    pub fn rho(h: &PqzPoolSpend, set: PoolSet, t: &PqzPoolToken, salt: [u8; 16]) -> Elem {
+        let l = Line::Rho {
+            chain_uid: t.chain_uid,
+            token: t.token,
+            salt,
+        };
+        elem_line(h, set, &l)
+    }
+    pub fn commitments(
+        set: PoolSet,
+        t: &PqzPoolToken,
+        a: &Elem,
+        rho: &Elem,
+        beta: bool,
+    ) -> (Elem, Elem) {
+        let d = dom(set, &t.chain_uid, &t.token);
+        vectors_pqz_pool_commitments(set, t.matrix, &d, a, rho, beta).unwrap()
+    }
+    /// The payee, from what it opened and its own address alone: the leaf step 2 proved.
+    pub fn payee_rebuilds(
+        w: &World,
+        d: &PqzPoolHiddenDeposit,
+        r: &Req,
+        beta: bool,
+        no: u32,
+        leaf: &Elem,
+    ) {
+        let at = delivery_at(&d.delivery, d.commitment, u64::from(no));
+        let n = w.payee.vectors_open_note(&at).unwrap();
+        assert_eq!(n.seed_leg, [0; 32], "no opening token's leg");
+        let a = w.payee.address(w.set, w.t.matrix, 1, r.terms().k).unwrap();
+        let (p, c) = commitments(w.set, &w.t, &a, &n.rho, beta);
+        assert_eq!(c, d.commitment, "the payee's note is the committed one");
+        let pi = dom(w.set, &UID, &TOKEN);
+        let hash = |tag, m: &[u64]| {
+            let mut o = [0; 8];
+            ph::sponge(w.set, w.t.matrix, tag, &pi, m, &mut o).unwrap();
+            o
+        };
+        let label = hash(6, &[u64::from(no)]);
+        let head = [n.v & 0xFFFF_FFFF, n.v >> 32, u64::from(beta)];
+        assert_eq!(hash(1, &[&head[..], &label, &p].concat()), *leaf);
+    }
+
+    fn sets_token(set: PoolSet, matrix: PoolMatrix) -> PqzPoolToken {
+        PqzPoolToken {
+            chain_uid: [7; 32],
+            token: [0x11; 20],
+            ..token(set, matrix)
+        }
+    }
+    fn rows(f: &str) -> Option<Value> {
+        let set = PoolSet::from_name(st::SET)?;
+        Some(load(&format!("pqz-pool/{}/{f}", set.name())))
+    }
+    fn unhex(v: &Value) -> Vec<u8> {
+        hex::decode(v.as_str().unwrap().trim_start_matches("0x")).unwrap()
+    }
+    fn key_of(seed: &Value) -> PqzKey {
+        PqzKey::vectors_from_seed32(&unhex(seed).try_into().unwrap()).unwrap()
+    }
+    fn pqz_file(f: &str) -> Value {
+        let dir = if st::SET == "n2048-kmax1024" {
+            String::new()
+        } else {
+            format!("{}/", st::SET)
+        };
+        load(&format!("pqz/{dir}{f}"))
+    }
+    /// A row's op-1 statement `want` as `rawProveTransfer`'s fields: every word but the outputs, which the facade makes.
+    fn raw_of(want: &[u8], amount: u64, m1: &Word) -> Value {
+        let st::Stmt::Debit(s) = st::parse(1, want).unwrap() else {
+            panic!("op 1")
+        };
+        let w = |i: usize| hx(&s.header[i]);
+        let n = |i: usize| st::word_u64(&s.header[i]).unwrap();
+        let mut v = json!({"proofSystemId": w(1), "chainId": n(st::H_CHAIN_ID), "token": hx(&s.header[st::H_TOKEN][12..]),
+            "registry": hx(&s.header[st::H_REGISTRY][12..]), "fromUA": w(st::H_FROM), "toUA": w(st::H_TO),
+            "beneficiaryUA": w(st::H_BENEFICIARY), "fee": n(st::H_FEE), "sendCounter": n(st::H_SEND_COUNTER),
+            "p": n(st::H_P), "validUntilBlock": n(st::H_VALID_UNTIL), "shieldIn": n(st::H_SHIELD_IN),
+            "chainUid": w(st::H_CHAIN_UID), "envelopeBinding": w(st::H_ENVELOPE), "pkT": hx(s.pk_t.unwrap()),
+            "T": hx(s.t), "amount": amount, "memoHash": hx(m1)});
+        if let Some(a) = s.pk_a {
+            v["pkA"] = hx(a).into();
+        }
+        v
+    }
+    fn salt_of(want: &[u8]) -> [u8; 16] {
+        word(want, st::H_SALT)[16..].try_into().unwrap()
+    }
+
+    /// `step1.json` per class: the row's statement byte for byte from op 1's path with the sink's words and the fold, its
+    /// proof verified. `R_TXS` (an opening token's) has no prover in this facade: the row's words are held to the sink's and
+    /// the fold's, and the production call refuses its id (`step1_carries_no_opening_to`).
+    #[test]
+    fn step1_statement_rows() {
+        let Some(f) = rows("step1.json") else { return };
+        let base = pqz_file("statement_transfer.json");
+        let fold_row = rows("typed.json").unwrap()["fold"][0].clone();
+        let m1: Word = unhex(&fold_row["m1"]).try_into().unwrap();
+        let c = digest_words(&fold_row["commitment"]);
+        let mut seen = vec![];
+        for r in f["rows"].as_array().unwrap() {
+            let (class, want) = (r["class"].as_str().unwrap(), unhex(&r["stmt"]));
+            assert_eq!(word(&want, st::H_TO), sink(), "{class}");
+            let uid = word(&want, st::H_CHAIN_UID);
+            let sink_key = vectors_pqz_pool_sink_key(&uid).unwrap();
+            let at = st::HEADER_BYTES + PK_BYTES;
+            assert_eq!(want[at..at + PK_BYTES], sink_key, "{class}: pk_t");
+            let delivery = fold_row["delivery"].clone();
+            let folded = vectors_pqz_pool_fold_memo_hash(&m1, &c, &delivery).unwrap();
+            assert_eq!(word(&want, st::H_MEMO_HASH), folded, "{class}: memoHash");
+            seen.push(class.to_string());
+            if class == "R_TXS" {
+                assert_eq!(word(&want, 1), st::PQZL_SPLIT_ID);
+                continue;
+            }
+            let b = base["rows"].as_array().unwrap();
+            let b = b.iter().find(|b| b["form"] == r["form"]).unwrap();
+            let seed = |v: &Value| Some(unhex(v).try_into().unwrap());
+            let d = Draw::vectors(
+                [7; 32],
+                seed(&b["objects"]["out"]["seed_enc"]),
+                Some(salt_of(&want)),
+                None,
+            );
+            let k = key_of(&b["objects"]["pk_f"]["keygen"]);
+            let amount = b["objects"]["out"]["values"][0].as_u64().unwrap();
+            let fold = move |m: &Word| vectors_pqz_pool_fold_memo_hash(m, &c, &delivery);
+            let got = k
+                .vectors_step1(&raw_of(&want, amount, &m1), d, fold)
+                .unwrap();
+            assert!(got.stmt == want, "{class}: the row's statement");
+            assert!(op1_ok(&got.stmt, &got.proof), "{class}: its proof");
+        }
+        assert_eq!(seen, ["R_TX", "R_TX0", "R_TXS", "PQZH op 1"]);
+    }
+
+    /// The sink key's rows (`derive.json`).
+    #[test]
+    fn sink_key_rows() {
+        let Some(f) = rows("derive.json") else { return };
+        let sinks = f["sink"].as_array().unwrap();
+        assert!(sinks.len() >= 2);
+        for r in sinks {
+            let k = vectors_pqz_pool_sink_key(&unhex(&r["chainUid"]).try_into().unwrap());
+            let want: Word = unhex(&r["keyKeccak"]).try_into().unwrap();
+            assert_eq!(keccak256(&k.unwrap()), want);
+        }
+    }
+
+    /// `stmts.json`'s four `NOTE-IN` rows byte for byte from public words and L0's note (its synthetic witness words), each
+    /// proved here and verified.
+    #[test]
+    fn step2_statement_row() {
+        let Some(f) = rows("stmts.json") else { return };
+        let set = PoolSet::from_name(st::SET).unwrap();
+        let notes = rows("notes.json").unwrap();
+        let s1 = &notes["ciphertexts"][0];
+        assert_eq!(s1["kind"], "step1");
+        let value: u64 = s1["value"].as_str().unwrap().parse().unwrap();
+        let typed = rows("typed.json").unwrap();
+        pqz_ffi::pool::init().unwrap();
+        let mut n = 0;
+        for r in f["rows"].as_array().unwrap() {
+            if r["relation"] != "NOTE-IN" {
+                continue;
+            }
+            let ctx = typed["ctx"].as_array().unwrap().iter().find(|x| {
+                x["relation"] == r["relation"]
+                    && x["flags"] == r["flags"]
+                    && x["matrix"] == r["matrix"]
+            });
+            let args = &ctx.unwrap()["value"];
+            let (matrix, creator) = (
+                if r["matrix"] == "mds" {
+                    PoolMatrix::Mds
+                } else {
+                    PoolMatrix::P2
+                },
+                r["flags"] == "A0C1L0U0",
+            );
+            let want = unhex(&r["stmt"]);
+            let Body::NoteIn(b) = decode_pool(8, &want).unwrap().body else {
+                panic!("a note in")
+            };
+            let ct: Vec<u8> =
+                b.u.iter()
+                    .chain(&b.v_t)
+                    .flat_map(|x| x.to_be_bytes())
+                    .collect();
+            let p = w8(set, "p");
+            let (got, note_in, leaf) = vectors_pqz_pool_note_in(
+                &sets_token(set, matrix),
+                word(&want, 2),
+                creator,
+                args["depositNo"].as_u64().unwrap() as u32,
+                args["validUntilBlock"].as_u64().unwrap(),
+                &ct,
+                (value, false, &p),
+            )
+            .unwrap();
+            assert!(
+                got == want,
+                "{} {}: the row's statement",
+                r["flags"],
+                r["matrix"]
+            );
+            assert_eq!(leaf, b.cm);
+            assert_eq!(digest_words(&note_in["leaf"]), digest_words(&args["leaf"]));
+            let small = |step: usize, x: i64| -> Vec<i64> {
+                (0..st::N)
+                    .map(|i| match (i % step, i % (2 * step)) {
+                        (0, 0) => x,
+                        (0, _) => -x,
+                        _ => 0,
+                    })
+                    .collect()
+            };
+            let mut e2 = vec![0i64; 16];
+            (e2[3], e2[9]) = (5, -7);
+            let wit = pqz_ffi::pool::Wit::NoteIn(pqz_ffi::pool::NoteInWit {
+                r: small(4, 1),
+                e1: small(3, 2),
+                e2,
+                digits: pqz_ffi::selftest::digits(value).map(u64::from),
+                beta: 0,
+                p: pqz_ffi::pool::d8(&p),
+            });
+            let proof = vectors_pqz_pool_prove(8, &got, &wit).unwrap();
+            assert_eq!(pqz_ffi::pool::verify(8, &got, &proof), Ok(true));
+            n += 1;
+        }
+        assert_eq!(n, 4);
+    }
+
+    /// PQP-0090, review R2-1: `ρ` and the creator memo key are the depositor's own seed's, the owner the request's `a_k`; the
+    /// payee opens that same `ρ`. For both deposits.
+    #[test]
+    fn deposit_for_other_owner_uses_depositors_seed() {
+        let Some(w) = world() else { return };
+        let r = w.request(2);
+        let a_k = r.terms().a_k;
+        let check = |what: &str, salt: [u8; 16], d: &Value, anchor: Elem, want: (Elem, Elem)| {
+            let rho = rho(&w.h, w.set, &w.t, salt);
+            assert_ne!(rho, v::rho(&w.payee, w.set, &w.t, salt), "two seeds");
+            let (p, c) = commitments(w.set, &w.t, &a_k, &rho, true);
+            assert!(
+                (p, c) == want || p == want.0 || c == want.1,
+                "{what}: the depositor's rho"
+            );
+            let memo = h(&d["creatorMemo"]);
+            let id = scaas_ua::facade::pqz_pool::MemoId::Deposit(salt);
+            let o = w.h.vectors_memo_open(&UID, &TOKEN, &id, &memo);
+            assert_eq!(o.unwrap(), (a_k, true), "{what}: the depositor's memo");
+            assert!(w.payee.vectors_memo_open(&UID, &TOKEN, &id, &memo).is_err());
+            let n = w
+                .payee
+                .vectors_open_note(&delivery_at(d, anchor, 9))
+                .unwrap();
+            assert_eq!(
+                (n.rho, n.beta),
+                (rho, true),
+                "{what}: the payee opens that rho"
+            );
+        };
+        let d = w.step1(w.terms(), Some(&r), CREATOR);
+        let none = [u64::MAX; 8];
+        check(
+            "hidden",
+            d.salt,
+            &d.delivery,
+            d.commitment,
+            (none, d.commitment),
+        );
+        let d = w.sign_public(Some(&r), CREATOR).deposit;
+        let p = digest_words(&d["precommitment"]);
+        check(
+            "public",
+            h(&d["salt"]).try_into().unwrap(),
+            &d["delivery"],
+            p,
+            (p, none),
+        );
+    }
+
+    /// `typed-signer.json`'s public deposits, built by the row's member seed at the row's salt: the same precommitment, and
+    /// for "self" the same digest.
+    #[test]
+    fn public_deposit_precommitment_row() {
+        let Some(f) = rows("typed-signer.json") else {
+            return;
+        };
+        let set = PoolSet::from_name(st::SET).unwrap();
+        let keys = load("ua/keys.json");
+        let req = rows("requests.json").unwrap();
+        let r = Req::read(req["requests"][0]["fields"].clone());
+        let msig: Word = unhex(&f["custodyMsig"]["id"]).try_into().unwrap();
+        for (name, member, paid) in [
+            ("A/public/self", 0, false),
+            ("A/public/X", 0, true),
+            ("B/public/self", 1, false),
+            ("B/public/X", 1, true),
+        ] {
+            let rows = f["custody"].as_array().unwrap();
+            let row = &rows.iter().find(|r| r["name"] == name).unwrap()["record"];
+            let id = &f["custodyMsig"]["members"][member]["mnemonic"];
+            let m = keys["mnemonics"].as_array().unwrap();
+            let m = m.iter().find(|m| m["id"] == *id).unwrap();
+            let _ = wallet(WORDS);
+            let words = m["words"].as_str().unwrap();
+            let w = Wallet::from_mnemonic(words, m["passphrase"].as_str().unwrap()).unwrap();
+            let h = w.pqz_pool_spend(msig).unwrap();
+            let (v, creator) = (&row["value"], row["creator"] == true);
+            let domain = PqzPoolDomain {
+                contract: [0x11; 20],
+                chain_id: 1,
+                chain_uid: [7; 32],
+            };
+            let modes = PqzPoolModes {
+                creator,
+                named_asp: false,
+            };
+            let text = |k: &str| v[k].to_string().trim_matches('"').to_string();
+            let (batch, nonce) = (text("batch"), text("nonce"));
+            let (denomination, until) = (
+                v["denomination"].as_u64().unwrap(),
+                v["validUntilBlock"].as_u64().unwrap(),
+            );
+            let a = PqzPoolPublicArgs {
+                token: &sets_token(set, PoolMatrix::Mds),
+                domain: &domain,
+                modes,
+                denomination,
+                payee: paid.then_some(&r.r),
+                batch: &batch,
+                nonce: &nonce,
+                valid_until_block: until,
+            };
+            let shown = Expect::PqzPoolPublicDeposit {
+                token: [0x11; 20],
+                chain_id: 1,
+                chain_uid: [7; 32],
+                depositor: msig,
+                denomination,
+                creator,
+                payee: paid.then(|| r.terms()),
+                batch: batch.clone(),
+                nonce: nonce.clone(),
+                valid_until_block: until,
+            };
+            let l = deposit_lines(modes, paid, false, None, None);
+            let salt = unhex(&v["salt"]).try_into().unwrap();
+            let d = h
+                .vectors_sign_public_deposit_at(&a, &shown, &l, None, salt)
+                .unwrap();
+            assert_eq!(d.deposit["precommitment"], v["precommitment"], "{name}");
+            assert_eq!(d.deposit["passed"], v["passed"], "{name}");
+            if !paid {
+                let want: Word = unhex(&row["digest"]).try_into().unwrap();
+                assert_eq!(d.digest, want, "{name}: the row's digest");
+            }
+        }
+    }
+
+    /// PQP-0091's rows (`seeds.json`): the step-1 credit's digits from the encryption's seed, the credit equal to the
+    /// re-encryption byte for byte; one byte changed is refused. Nothing decrypted, here or by a whole step 2.
+    #[test]
+    fn step1_digits_recovered_by_reencryption() {
+        let Some(f) = rows("seeds.json") else { return };
+        let k = {
+            let _ = wallet(WORDS);
+            PqzKey::vectors_from_seed32(&[1; 32]).unwrap()
+        };
+        let before = vectors_decrypts();
+        let rs = f["step1Recovery"].as_array().unwrap();
+        assert_eq!(rs.len(), 2);
+        for r in rs {
+            let split = r["credit"]["step1"]["class"] == "R_TXS";
+            let seed = unhex(&r[if split { "seedLeg" } else { "seedEnc" }])
+                .try_into()
+                .unwrap();
+            let uid = unhex(&r["chainUid"]).try_into().unwrap();
+            let pk = vectors_pqz_pool_sink_key(&uid).unwrap();
+            let ct = [unhex(&r["credit"]["u"]), unhex(&r["credit"]["vT"])].concat();
+            // an opening token's leg goes to the sink and the auditor, op 1's to the sender too
+            let at = |ct: &[u8]| k.vectors_sink_amount(&seed, &pk, !split, ct);
+            let want = r["value"].as_u64().unwrap();
+            assert_eq!(at(&ct).unwrap(), want, "the row's digits");
+            for i in [7, PK_BYTES + 7, ct.len() - 1] {
+                let mut bad = ct.clone();
+                bad[i] ^= 1;
+                assert_eq!(at(&bad).err(), Some(Error::Argument), "byte {i} changed");
+            }
+        }
+        assert_eq!(vectors_decrypts(), before, "nothing decrypted");
+        let Some(mut w) = world() else { return };
+        let d = w.step1(w.terms(), None, LINEAGE);
+        assert_eq!(
+            vectors_decrypts(),
+            before + 1,
+            "control: step 1's own balance"
+        );
+        let credit = w.land(&d);
+        w.h.prove_deposit_complete(&w.complete(&d, &credit, None, false, 0))
+            .unwrap();
+        assert_eq!(vectors_decrypts(), before + 1, "step 2 decrypts nothing");
+    }
+
+    /// A generator that fails or leaves zeros: `Rng` for both deposits, nothing proved or signed.
+    #[test]
+    fn no_salt_no_deposit() {
+        let Some(w) = world() else { return };
+        let (t, account) = (w.terms(), w.c.own(&w.ua, 16));
+        let c = Counted::new(&w.k);
+        let by = PqzPoolSigner::Ua(&c);
+        let before = vectors_prover_calls();
+        for mode in [PqzPoolRng::Fails, PqzPoolRng::LeavesZero] {
+            vectors_pqz_pool_rng(mode);
+            let (a, s) = (
+                w.args(&account, t, None, LINEAGE),
+                w.shown(t, None, LINEAGE, false),
+            );
+            let e = w.h.prove_and_sign_hidden_deposit(&a, &s, Some(&by)).err();
+            let (a, s) = (w.public(None, LINEAGE), w.public_shown(None, false));
+            let e2 =
+                w.h.seal_and_sign_public_deposit(&a, &s, &[], Some(&by))
+                    .err();
+            vectors_pqz_pool_rng(PqzPoolRng::Os);
+            assert_eq!((e, e2), (Some(Error::Rng), Some(Error::Rng)), "{mode:?}");
+        }
+        assert_eq!((c.count(), vectors_prover_calls()), (0, before));
+    }
+
+    /// The token's own rows (`entries.json`, over each fixture token's deployed words): step 1's statement, folded, from the
+    /// row's public words and the depositor's key; step 2's statement; the public deposit's leaf at its number. The notes are
+    /// L0's synthetic ones.
+    #[test]
+    fn deposit_statements_equal_entries_rows() {
+        let Some(e) = rows("entries.json") else {
+            return;
+        };
+        let fx = rows("entries-fixture.json").unwrap();
+        let set = PoolSet::from_name(st::SET).unwrap();
+        let chain_id = fx["chainId"].as_u64().unwrap();
+        let uid: Word = unhex(&fx["chainUid"]).try_into().unwrap();
+        let k =
+            key_of(&pqz_file("statement_transfer.json")["rows"][0]["objects"]["pk_f"]["keygen"]);
+        let (mut n, mut built) = ((0, 0, 0), 0);
+        for tk in e["tokens"].as_array().unwrap() {
+            let name = tk["variant"].as_str().unwrap();
+            let f = fx["tokens"].as_array().unwrap();
+            let f = f.iter().find(|f| f["variant"] == tk["variant"]).unwrap();
+            let matrix = if f["poolConfig"]["hashMatrix"] == 0 {
+                PoolMatrix::Mds
+            } else {
+                PoolMatrix::P2
+            };
+            let creator = f["poolConfig"]["ragequitMode"] == 1;
+            let addr: [u8; 20] = unhex(&tk["address"]).try_into().unwrap();
+            let t = PqzPoolToken {
+                chain_uid: uid,
+                token: addr,
+                ..token(set, matrix)
+            };
+            assert_eq!(unhex(&f["poolPsid"]), t.pool_psid);
+            let sink_key = vectors_pqz_pool_sink_key(&uid).unwrap();
+            // the notes' openings: the ordinary owner's, and a CREATOR ragequit's
+            let chain = |k: &str| w8(set, k);
+            let (_, _, a) =
+                vectors_pqz_pool_chain(set, matrix, &chain("ask"), &chain("nk"), &chain("d_k"))
+                    .unwrap();
+            let ps = [a, w8(set, "an address")]
+                .map(|a| commitments(set, &t, &a, &w8(set, "rho"), false));
+            let stmt = |r: &Value| unhex(&rows(r["rowFile"].as_str().unwrap()).unwrap()["stmt"]);
+            let all = tk["rows"].as_array().unwrap();
+            let mut credits = vec![];
+            for r in all.iter().filter(|r| r["entry"] == "mtxPoolDepositHidden") {
+                let (want, no) = (stmt(r), r["depositNo"].as_u64().unwrap());
+                let seed = keccak256(
+                    &[&b"SCAAS-PQZ-L2-ENTRIES-STEP1"[..], &addr, &no.to_be_bytes()].concat(),
+                );
+                let m1: Word = unhex(&r["m1"]).try_into().unwrap();
+                let (c, d) = (
+                    digest_words(&r["args"]["commitment"]),
+                    r["args"]["delivery"].clone(),
+                );
+                assert!(ps.iter().any(|p| p.1 == c), "{name}: the note's commitment");
+                let draw = Draw::vectors([7; 32], Some(seed), Some(salt_of(&want)), None);
+                let fold = move |m: &Word| vectors_pqz_pool_fold_memo_hash(m, &c, &d);
+                let args = &r["args"]["t"];
+                let ct = [unhex(&args["u"]), unhex(&args["vTo"])].concat();
+                let aud = !unhex(&args["vAuditor"]).is_empty();
+                let v = k.vectors_sink_amount(&seed, &sink_key, aud, &ct).unwrap();
+                // an OFFCHAIN fixture token reads a stub key of its scope, which has no secret: its row's own words are held
+                if f["verifyMode"] == 0 {
+                    let got = k
+                        .vectors_step1(&raw_of(&want, v, &m1), draw, fold.clone())
+                        .unwrap();
+                    assert!(got.stmt == want, "{name}: step 1's statement");
+                    built += 1;
+                } else {
+                    let offchain = Verification::Offchain {
+                        verifier_fee: f["verifierFee"].as_u64().unwrap(),
+                    };
+                    let bind = bind_mode(&[0; 32], Mode::Bundle, offchain);
+                    assert_eq!(word(&want, st::H_ENVELOPE), bind, "{name}");
+                    assert_eq!(word(&want, st::H_TO), sink(), "{name}");
+                    let at = st::HEADER_BYTES + PK_BYTES;
+                    assert_eq!(want[at..at + PK_BYTES], sink_key, "{name}: pk_t");
+                }
+                assert_eq!(word(&want, st::H_MEMO_HASH), fold(&m1).unwrap(), "{name}");
+                credits.push((no, ct, v, c));
+                n.0 += 1;
+            }
+            for r in all
+                .iter()
+                .filter(|r| r["entry"] == "mtxPoolDepositComplete")
+            {
+                let (want, a) = (stmt(r), &r["args"]);
+                let no = a["depositNo"].as_u64().unwrap();
+                let (_, ct, v, c) = credits.iter().find(|x| x.0 == no).unwrap();
+                let p = ps.iter().find(|p| p.1 == *c).unwrap().0;
+                let (got, note_in, _) = vectors_pqz_pool_note_in(
+                    &t,
+                    st::u64_word(chain_id),
+                    creator,
+                    no as u32,
+                    a["validUntilBlock"].as_u64().unwrap(),
+                    ct,
+                    (*v, false, &p),
+                )
+                .unwrap();
+                assert!(got == want, "{name}: step 2's statement");
+                assert_eq!(note_in["leaf"], a["leaf"], "{name}");
+                n.1 += 1;
+            }
+            for r in all.iter().filter(|r| r["entry"] == "mtxPoolDepositPublic") {
+                let a = &r["args"];
+                let (no, d) = (
+                    r["depositNo"].as_u64().unwrap(),
+                    a["denomination"].as_u64().unwrap(),
+                );
+                let p = digest_words(&a["precommitment"]);
+                // the leaf rule, through step 2's builder over any credit
+                let (_, _, leaf) = vectors_pqz_pool_note_in(
+                    &t,
+                    st::u64_word(chain_id),
+                    creator,
+                    no as u32,
+                    1,
+                    &credits[0].1,
+                    (d, a["passed"] == 1, &p),
+                )
+                .unwrap();
+                assert_eq!(
+                    leaf,
+                    digest_words(&r["leaf"]),
+                    "{name}: the public deposit's leaf"
+                );
+                n.2 += 1;
+            }
+        }
+        let precompile = fx["tokens"].as_array().unwrap().iter();
+        let precompile = precompile.filter(|f| f["verifyMode"] == 0).count();
+        assert!(n.0 >= 16 && n.1 == n.0 && n.2 >= 16, "{n:?}");
+        assert!(built >= precompile && precompile >= 12, "{built} of {n:?}");
+    }
+}

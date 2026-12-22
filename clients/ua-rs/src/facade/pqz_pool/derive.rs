@@ -364,7 +364,8 @@ pub(crate) fn address(set: PoolSet, m: PoolMatrix, o: &Elem, d: &Elem) -> Result
     Ok(a)
 }
 
-/// PQP-0011's tags of a deposit's two commitments.
+/// PQP-0011's tags of a note's leaf and of a deposit's two commitments.
+const TAG_LEAF: u64 = 1;
 const TAG_PRE: u64 = 7;
 const TAG_COMMIT: u64 = 11;
 
@@ -395,6 +396,25 @@ pub(crate) fn step1_commitment(
     let b = [u64::from(beta), 0, 0, 0, 0, 0, 0, 0];
     h::tcompress(set, m, TAG_COMMIT, dom, p, &b, &mut c).map_err(hash_err)?;
     Ok(c)
+}
+
+/// A note's leaf `cm = H_1(v_lo, v_hi, β, label, p; π)` (PQP-0011), `v`'s halves of 32 bits.
+pub(crate) fn note_leaf(
+    set: PoolSet,
+    m: PoolMatrix,
+    dom: &[u64; 6],
+    v: u64,
+    beta: bool,
+    label: &Elem,
+    p: &Elem,
+) -> Result<Elem> {
+    let mut msg = Zeroizing::new([0u64; 19]);
+    msg[..3].copy_from_slice(&[v & 0xFFFF_FFFF, v >> 32, u64::from(beta)]);
+    msg[3..11].copy_from_slice(label);
+    msg[11..].copy_from_slice(p);
+    let mut cm = [0u64; 8];
+    h::sponge(set, m, TAG_LEAF, dom, &msg[..], &mut cm).map_err(hash_err)?;
+    Ok(cm)
 }
 
 /// Test-only entry points (feature `vectors`, never in a release build): they take a BIP-39 seed and hand out secrets.

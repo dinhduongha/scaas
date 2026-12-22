@@ -252,9 +252,8 @@ pub enum Expect {
     /// PQP-0114's public deposit row: the terms shown before a `PqzPoolPublicDeposit` is signed. `creator`: the token's
     /// ragequit mode shown is `CREATOR` (the payee's note stays revocable by the depositor), else `LINEAGE` (no ragequit by
     /// the depositor alone); with `payee` it gives the struct's `passed` (PQP-0024: 1 exactly for another owner's note under
-    /// `CREATOR`). Checked by `PqzPoolSpend::sign_public_deposit` alone, which also holds `payee` (`None`: "self") to the
-    /// request the deposit was built on and to the struct's precommitment, and the delivery to its form. Whether the
-    /// delivery is sealed to that payee's key cannot be seen from the struct: a wallet shows it as its own build's.
+    /// `CREATOR`). Checked by the pool's deposit calls alone (`facade::pqz_pool`): the depositor's builds the deposit on
+    /// `payee`'s request (`None`: "self") and seals its delivery itself; a cosigner's holds `payee` to the attestation.
     PqzPoolPublicDeposit {
         token: [u8; 20],
         chain_id: u64,

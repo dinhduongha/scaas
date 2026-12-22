@@ -600,6 +600,11 @@ required-features = ["pqz"]
 name = "pqz_pool_payout"
 required-features = ["pqz"]
 
+# pqz-pool L3 Task 13 (PQP-0020, PQP-0021, PQP-0024): the hidden deposit's two steps, the public deposit and the cosigner's calls
+[[test]]
+name = "pqz_pool_deposit"
+required-features = ["pqz"]
+
 # pqz-pool L3 Task 10 (PQP-0115's public tree calls): the leaf, association and ASP trees against smartcontracts/vectors/pqz-pool/<set>/{hash-mds,hash-p2,merkle-op,trees}.json
 [[test]]
 name = "pqz_pool_tree"

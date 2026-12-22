@@ -1,0 +1,213 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# Task 13 (PQP-0020, PQP-0021, PQP-0024, PQP-0091, PQP-0114; controller's additions 1-7): the deposits. Each mutant is killed
+# by its named test of tests/pqz_pool_deposit.rs, run alone (feature vectors: the counters), with that test's own failure text.
+# No mutant for hidden_deposit's comparison of the built PqzAuth with the shown terms: the same terms were compared before the
+# keys, so nothing reaches it with another; the cosigner's twin of that line has its mutants below.
+_D13 = f"{UA}/src/facade/pqz_pool/deposit.rs"
+_C13 = f"{UA}/src/facade/pqz_pool/custody.rs"
+_T13 = f"{UA}/src/facade/pqz_pool/typed.rs"
+_S13 = f"{UA}/src/facade/pqz/step1.rs"
+
+
+def _t13(name):
+    return ua_test(f"--features vectors --test pqz_pool_deposit -- --exact {name}")
+
+
+_CHANGED = _t13("step1_refused_on_changed_term")
+_BEFORE = _t13("step1_refusal_before_key")
+_COMPLETE = _t13("complete_refusal_before_key")
+_COSIGN = _t13("cosign_hidden_deposit_over_the_attestation")
+_COSIGN_PUB = _t13("cosign_public_deposit_over_the_attestation")
+_PUB = _t13("public_deposit_refused_on_changed_term")
+_SALT = _t13("every_deposit_draws_its_salt")
+_DIGITS = _t13("v::step1_digits_recovered_by_reencryption")
+_OWNER = _t13("v::deposit_for_other_owner_uses_depositors_seed")
+_STEP2 = _t13("step2_proof_verifies")
+
+TASKS["13"] = [
+    # Step 5's four
+    (
+        "fold-omits-delivery",
+        [
+            (
+                _C13,
+                '    let delivery = crate::keccak256(&abi_encode(&["PqzPoolDelivery"], &[delivery])?);\n',
+                '    let _ = abi_encode(&["PqzPoolDelivery"], &[delivery])?;\n    let delivery = [0u8; 32];\n',
+            )
+        ],
+        _t13("step1_memohash_folds_commitment_and_delivery"),
+        "the row's memoHash",
+    ),
+    (
+        "step1-auth-before-proof",
+        [
+            (
+                _D13,
+                "        let r = a.key.step1(&cmd, salt, fold)?;\n",
+                "        let early = by.map(|s| s.sign_auth(&[0; 32])).transpose()?;\n        let r = a.key.step1(&cmd, salt, fold)?;\n",
+            ),
+            (_D13, "        let signature = by.map(|s| s.sign_auth(&digest)).transpose()?;\n", "        let signature = early;\n"),
+        ],
+        _t13("step1_auth_signed_after_proof"),
+        "signed after the proof",
+    ),
+    (
+        "step1-expect-skips-payee",
+        [(_D13, "        shown_is(shown.payee == a.payee.map(payee_terms))?;\n", "        shown_is(shown.payee.is_some() == a.payee.is_some())?;\n")],
+        _CHANGED,
+        "changed: payee 0",
+    ),
+    (
+        "other-owner-rho-from-payee-request",
+        [
+            (
+                _D13,
+                "            rho: self.deposit_rho(set, t, salt)?,\n",
+                "            rho: self.deposit_rho(set, t, core::array::from_fn(|i| r.recipient[i]))?,\n",
+            )
+        ],
+        _OWNER,
+        "hidden: the payee opens that rho",
+    ),
+    # the comparisons before the keys
+    ("step1-terms-compared-late", [(_D13, "        shown_is(shown.terms == *t)?;\n", "")], _CHANGED, "pool: no key used"),
+    ("step1-lines-unchecked", [(_D13, "        shown_is(shown.lines == lines)?;\n        let cmd", "        let _ = &lines;\n        let cmd")], _CHANGED, "changed: line 0 not shown"),
+    ("line-lock-dropped", [(_D13, "        if modes.named_asp {\n", "        if false {\n")], _CHANGED, "the lines of NAMED_ASP under LINEAGE"),
+    ("step1-account-of-another", [(_D13, '            || !is("ua", &t.depositor)\n', "")], _BEFORE, "ua"),
+    (
+        "step1-verification-unchecked",
+        [(_D13, "            || offchain != matches!(t.verification, Verification::Offchain { .. })\n", "            || (offchain && t.fee == u64::MAX)\n")],
+        _BEFORE,
+        "pqzVerifyMode",
+    ),
+    (
+        "step1-term-among-the-words",
+        [(_D13, "            if o.insert(k.into(), v).is_some() {\n", "            if o.insert(k.into(), v).is_some() && k.is_empty() {\n")],
+        _BEFORE,
+        "amount",
+    ),
+    (
+        "step1-receiver-among-the-words",
+        [(_S13, "            if debit.insert(k.into(), v.into()).is_some() {\n", "            if debit.insert(k.into(), v.into()).is_some() && k.is_empty() {\n")],
+        _BEFORE,
+        "toUA",
+    ),
+    (
+        "step1-any-signer",
+        [(_D13, "            Some(s) if s.holder(&domain.chain_uid)? == self.0.ua => Ok(()),\n", "            Some(s) if s.holder(&domain.chain_uid).is_ok() => Ok(()),\n")],
+        _BEFORE,
+        "another UA's key",
+    ),
+    (
+        "step1-signed-under-another-purpose",
+        [(_T13, '        let purpose = crate::purpose_tag("zether-auth")?;\n', '        let purpose = crate::purpose_tag("metatx")?;\n')],
+        _t13("step1_is_op1_to_the_sink_signed_as_confirmed"),
+        "op 1's purpose",
+    ),
+    # the note and its delivery
+    (
+        "step1-salt-fixed",
+        [(_D13, "        let salt = fresh_salt(given)?;\n        let beta", "        let salt = given.unwrap_or([7; 16]);\n        let beta")],
+        _SALT,
+        "step 1: a fresh salt a build",
+    ),
+    (
+        "public-salt-fixed",
+        [(_D13, "        let salt = fresh_salt(given)?;\n        let pre", "        let salt = given.unwrap_or([7; 16]);\n        let pre")],
+        _SALT,
+        "public: a fresh salt a build",
+    ),
+    (
+        "delivery-anchored-to-the-precommitment",
+        [(_D13, "a.payee, t.amount, beta, salt, &commitment)?;", "a.payee, t.amount, beta, salt, &pre)?;")],
+        _STEP2,
+        "the payee opens it",
+    ),
+    (
+        "delivery-seals-beta-zero",
+        [(_D13, "            v,\n            beta,\n            rho:", "            v,\n            beta: beta && v == 0,\n            rho:")],
+        _STEP2,
+        "the payee opens it",
+    ),
+    # step 2
+    (
+        "complete-commitment-unchecked",
+        [(_D13, "        if step1_commitment(set, m, &dom, &pre, beta)? != *a.commitment {\n", "        if step1_commitment(set, m, &dom, &pre, beta)? == [0; 8] {\n")],
+        _COMPLETE,
+        "no memo, another owner's",
+    ),
+    (
+        "complete-beta-under-lineage",
+        [(_D13, "        if beta && !a.creator {\n", "        if beta && !a.creator && a.deposit_no == 0 {\n")],
+        _COMPLETE,
+        "beta under LINEAGE: no proof",
+    ),
+    (
+        "complete-credit-of-another-pool",
+        [(_D13, "        if (s.chain_id, s.chain_uid, s.token, s.from_ua)\n            != (d.chain_id, d.chain_uid, d.contract, self.0.ua)\n", "        if (s.chain_id, s.chain_uid, s.from_ua) != (d.chain_id, d.chain_uid, self.0.ua)\n")],
+        _COMPLETE,
+        "another pool's credit: no key used",
+    ),
+    (
+        "complete-any-transfer",
+        [(_S13, "        if key != self.pk || e.m != 1 || e.owner(0)? != crate::pqz_pool_sink() {\n", "        if key != self.pk || e.m != 1 {\n")],
+        _COMPLETE,
+        "no sink credit: no key used",
+    ),
+    (
+        "credit-u-unchecked",
+        [(_S13, "        if !bool::from(enc.0.u[..].ct_eq(u) & v_eq) {\n", "        let _ = u;\n        if !bool::from(v_eq) {\n")],
+        _DIGITS,
+        "byte 7 changed",
+    ),
+    (
+        "credit-v-unchecked",
+        [(_S13, "        if !bool::from(enc.0.u[..].ct_eq(u) & v_eq) {\n", "        let _ = v_eq;\n        if !bool::from(enc.0.u[..].ct_eq(u)) {\n")],
+        _DIGITS,
+        "byte 18439 changed",  # the first of v_t's changed bytes at n2304-kmax4096
+    ),
+    # the public deposit
+    ("public-terms-compared-late", [(_D13, '        confirmed(&d.typed_data("PqzPoolPublicDeposit", &deposit)?, shown)?;\n', "")], _PUB, "token: no key used"),
+    ("public-payee-compared-late", [(_D13, "        shown_is(*payee == a.payee.map(payee_terms))?;\n", "        let _ = payee;\n")], _PUB, "payee: no key used"),
+    (
+        "public-lines-unchecked",
+        [(_D13, "        shown_is(lines == deposit_lines(a.modes, a.payee.is_some(), false, None, None))?;\n", "        let _ = lines;\n")],
+        _PUB,
+        "changed: no line",
+    ),
+    # the cosigner
+    (
+        "cosign-any-deposit",
+        [(_D13, "    let auth = pqz_auth_message(1, stmt, proof)?;\n    shown_is(shown.terms.rebuilt(&auth)? == digest)?;\n", "    let _ = pqz_auth_message(1, stmt, proof)?;\n")],
+        _COSIGN,
+        "changed: registry",
+    ),
+    *(
+        (f"rebuilt-skips-{name}", [(_D13, line, line.partition("\n")[2])], _COSIGN, f"changed: {term}")
+        for name, term, line in (
+            ("registry", "registry", '            ("registry", json!(to_hex(&self.registry))),\n'),
+            ("fee", "fee", '            ("fee", json!(self.fee)),\n'),
+            ("beneficiary", "beneficiary", '            ("beneficiary", json!(to_hex(&self.beneficiary))),\n'),
+            ("shield-in", "shield_in", '            ("shieldIn", json!(self.shield_in)),\n            ("auditorOn"'),
+            ("auditor", "auditor", '            ("auditorOn", json!(self.auditor)),\n'),
+            ("valid-until", "valid_until_block", '            ("validUntilBlock", json!(self.valid_until_block)),\n            ("binding"'),
+            ("binding", "mode", '            ("binding", json!(to_hex(&self.binding()))),\n'),
+        )
+    ),
+    ("cosign-payee-unchecked", [(_D13, "    shown_is(shown.payee == payee)?;\n", "")], _COSIGN, "changed: payee 0"),
+    ("cosign-lines-unchecked", [(_D13, "    shown_is(shown.lines == lines)?;\n    by", "    let _ = lines;\n    by")], _COSIGN, "changed: line 0"),
+    (
+        "cosign-any-group",
+        [(_D13, "by.holder(chain_uid)? != v.msig() {\n", "by.holder(chain_uid)? == [0; 32] {\n")],
+        _COSIGN,
+        "another group's slot",
+    ),
+    ("cosign-public-payee-unchecked", [(_D13, "    shown_is(*payee == bound)?;\n", "    let _ = payee;\n")], _COSIGN_PUB, "changed: the payee"),
+    ("cosign-public-any-deposit", [(_D13, "    shown_is(confirmed(&td, shown)? == digest)?;\n", "    confirmed(&td, shown)?;\n")], _COSIGN_PUB, "changed: another deposit"),
+    (
+        "cosign-public-lines-unchecked",
+        [(_D13, "    shown_is(lines == deposit_lines(modes, bound.is_some(), false, None, Some(member)))?;\n", "    let _ = (lines, member);\n")],
+        _COSIGN_PUB,
+        "changed: the member not shown",
+    ),
+]

@@ -7,11 +7,13 @@
 //! PQP-0092); Task 7: the published-request check ([`request`], PQP-0115); Task 8: the delivery's seal and open and the
 //! creator memo ([`delivery`], PQP-0081); Task 10: the public tree calls ([`tree`], PQP-0115); Task 11: the three signed
 //! structs and their checked calls ([`typed`], PQP-0112, PQP-0114); Task 9: a group's custody attestation ([`custody`],
-//! PQP-0090, PQP-0112); Task 12: the salt rule and the hidden payout's randomness ([`prove`], PQP-0112, PQP-0064).
+//! PQP-0090, PQP-0112); Task 12: the salt rule and the hidden payout's randomness ([`prove`], PQP-0112, PQP-0064); Task 13:
+//! the deposits ([`deposit`], PQP-0020, PQP-0021, PQP-0024).
 //! PQZ ≠ Zether. UNAUDITED.
 
 mod custody;
 mod delivery;
+mod deposit;
 mod derive;
 mod keys;
 mod prove;
@@ -34,6 +36,13 @@ pub use delivery::{
     PqzPoolDelivery, PqzPoolDeliveryAt, PqzPoolOpened, POOL_CREATOR_MEMO, POOL_KEM_CT,
     POOL_NO_DEPOSIT, POOL_SEALED_NOTE,
 };
+pub use deposit::{
+    cosign_hidden_deposit, cosign_public_deposit, deposit_lines, PqzPoolCompleteArgs,
+    PqzPoolDepositComplete, PqzPoolHiddenDeposit, PqzPoolLine, PqzPoolModes, PqzPoolPublicArgs,
+    PqzPoolPublicDepositBuilt, PqzPoolStep1Args, PqzPoolStep1Shown, PqzPoolStep1Terms,
+};
+#[cfg(feature = "vectors")]
+pub use deposit::{vectors_pqz_pool_note_in, vectors_pqz_pool_sink_key};
 #[cfg(feature = "vectors")]
 pub use derive::vectors::{
     vectors_pqz_pool_at, vectors_pqz_pool_branch, vectors_pqz_pool_chain,
