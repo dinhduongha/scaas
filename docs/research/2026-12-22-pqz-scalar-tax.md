@@ -21,8 +21,8 @@ still cannot fail; the trust model does not change." This note tests it.
 it can move no value to the state. The target case needs the payer to prove the split inside the transfer relation:
 one new relation, `R_TX_TAX`, over the existing `R_TXM` (the multi-recipient transfer), with the rate supplied by the
 contract. The state's balance
-then grows by the existing homomorphic addition only. The same rule (net, tax, an optional minimum; a hidden relayer fee above a
-fixed public floor, or by a token's choice above a percentage floor) runs on two routes: from the buyer's confidential balance, or from the anonymity
+then grows by the existing homomorphic addition only. The same rule (net, tax, an optional minimum; the relayer fee in one of four modes: none, public and
+fixed, hidden above a fixed floor, hidden above a percentage floor) runs on two routes: from the buyer's confidential balance, or from the anonymity
 pool with the buyer hidden (§6).
 
 ## 2. PQZ as built: the facts used
@@ -303,6 +303,53 @@ There is no grace window. Two consequences: a moderator that changes an entry of
 fail, which only its revocation stops; and ciphertexts already credited stay with the old account, which its key
 holder still reads and spends.
 
+### 4.5 `R_TX_TAX` on tokens with the sealed opening: groups by trust (owner 2026-12-22)
+
+The owner rules: `R_TX_TAX` is offered on sealed-opening tokens from the start, with its legs grouped by trust.
+
+**Why `R_TXM` is off there.** On an opening token a recipient does not decrypt a credit with its key. The sender
+seals the leg's seed to it (`O_t`, CTR-PQZ-0040); the recipient re-derives `(r, e1, e2)` from the seed, re-encrypts
+and compares (CTR-PQZ-0037). Whoever holds a group's seed can therefore read every leg of that group. `R_TXM` puts
+all legs of a group under one seed, so its recipients would read each other's amounts (CTR-PQZ-0039, lines
+3117–3121). The form named there for later is one group per leg.
+
+**The grouping.**
+
+| Group | Legs | Who gets the seed | What that reveals to them |
+|---|---|---|---|
+| The sender's own | the new balance `v_f` under `(r_f, e1_f)`, `u_f`, as `R_TXS` | nobody | nothing |
+| The payment group | the seller's leg `N` and the tax account's leg `T`, one seed, one `u` | the seller and the tax account's holder, one sealed opening each; the auditor's when the auditor is on | the seller reads `T`, which it knows from `N` and the public rate; the state reads `N` exactly, where without the opening it had `N` within `10^6/ρ` units |
+| The fee group, only with a hidden fee | the relayer's leg `F`, its own seed and `u` | the relayer; the auditor's when on | the relayer reads `F` only |
+
+**No seed opens another group.** Each group's seed is derived from the sender's seed with the group's own label, as
+`seed_leg` is today (CTR-PQZ-0019's Change); none is derived from another. A recipient holds one group's seed and
+the public data. The spec must state this as a property with its test: from the payment group's opening the fee
+leg's digits are not recoverable, and the reverse.
+
+**Cost.** Against `R_TXS`, the single-recipient transfer of an opening token (two `u`: the sender's and the leg's):
+
+- Without a hidden fee: no further `u`. One more leg (`v` of 16 coefficients, its `e2` norm, its digits), one more
+  sealed opening in the op blob, and the tax rows 8–9 (and 10).
+- With a hidden fee: one more group. Its `u` (16,384 B and about 0.5 M gas at `n2048-kmax1024`, line 574; `k·64`
+  coefficients at each set), row 2 for it and the norms of its `(r, e1)` in the proof, one more sealed opening, and
+  row 12 or 11. Proof size not measured.
+- State: every `u`, `v` and opening stays in the op blob (CTR-PQZ-0007); one pending slot per credited leg.
+- It needs the multi-group form in `pqzl` with per-group seeds, under the split proof system id's family. That is
+  the mechanism that later turns `R_TXM` on for opening tokens, with one group per leg.
+
+**ARCH-POS-0013 for each recipient.** The seller, the state and the relayer each unseal their own opening,
+re-encrypt and compare; none uses a PQZ secret key on a ciphertext another party chose, which is the reason the
+opening exists. One point is open (question 24): the opening itself is not proven on chain, and a holder marks a
+credit with a bad opening (CTR-PQZ-0041). A relayer that unsealed its opening before relaying and refused on a bad
+one would act on the result of opening a ciphertext the submitter chose; the rule names "opens". So by the rule as
+written the relayer decides on `F_min` and the proof alone and carries the risk of a bad opening.
+
+**The pool route.** The pool runs on opening tokens too (`set.toml` names "pool step A of an opening token"), and
+`R_NOTE_OUT_TAX` takes the same grouping there: the payment group for the seller and the tax account, the fee group
+for the relayer; there is no sender's group, since the change is a note. In Ligero each group is a full
+`u = Aᵀr + e1` block with its ranges, so the hidden fee's second group is the part to measure against the 29,000 B
+of §6.2 [estimate].
+
 ## 5. A minimum confidential amount
 
 The owner adds (2026-12-22): an operation may require that the hidden amount sent is at least a public threshold
@@ -385,7 +432,21 @@ separate item from PQZ's.
 
 ### 5.6 The relayer fee: hidden with a fixed public minimum recommended, a hidden percentage as an option (owner 2026-12-22)
 
-**The recommended form is a hidden fee with a fixed public minimum** (owner 2026-12-22): a fee ciphertext `F` to the
+**The four modes (owner 2026-12-22).** A payment carries one of:
+
+| Mode | Legs and groups | Rows beyond the tax rows | Public sees | The relayer learns |
+|---|---|---|---|---|
+| (a) No relayer fee | seller and tax account, one group | none | that no fee is paid | nothing |
+| (b) A public fixed fee: today's model | the same; no fee leg | none: the fee is in row 7's public digits `f` | the fee | the fee, before relaying |
+| (c) A hidden fee above a fixed public floor `F_min` (recommended when the fee is to be hidden) | a third leg to the relayer, in its own group | row 12, about 79 witness bits [estimate], and the group's `u` | `F_min`, and that a hidden fee is paid | `F` after inclusion; nothing about `N` |
+| (d) A hidden percentage above `p_min`: the opt-in variant of (c) | as (c) | row 11, about 500 witness bits [estimate]; `minAmt > 0` for a non-zero floor | `p_min`, and that a hidden fee is paid | `F` after inclusion, and `minAmt ≤ N ≤ 10^6·F / p_min` |
+
+On an opening token the fee leg must be its own group (§4.5). On a registry-key token no seed is handed out, so the
+fee leg could share the payment legs' randomness within the set's hint budget; the proposal is its own group there
+too, one leg layout for both key classes at the price of one `u`. In every mode the relayer decides before relaying
+on public words only: the fee in (b), `F_min` in (c), `⌈p_min·minAmt / 10^6⌉` in (d).
+
+**Mode (c): a hidden fee with a fixed public minimum** (owner 2026-12-22): a fee ciphertext `F` to the
 relayer's key, with `F ≥ F_min`, where `F_min` is a fixed amount and not a percentage of `N`.
 
 - **The row.** `F − F_min ≥ 0` by a second 16-digit decomposition, as row 10 does for `N`:
@@ -409,7 +470,7 @@ relayer's key, with `F ≥ F_min`, where `F_min` is a fixed amount and not a per
 - **Its cost beside the relation.** The relayer needs a registered PQZ key; each fee is a credit in its queue and one
   unit of its `K_MAX`.
 
-**Beside today's public fee model, which stays.** The payer-signed relay fee in the same token (`metatx.md` line
+**Mode (b), today's public fee model, stays.** The payer-signed relay fee in the same token (`metatx.md` line
 146), `confidentialFee` to the beneficiary and `verifierFee` up to `verifierFeeMax` on an `OFFCHAIN` token (lines
 863–869), and in the pool the public fee bound in the withdraw's context word (the pool overview, line 155) are
 unchanged and enter row 7 as the public digits `f`. A payment may use the public fee, the hidden fee, or neither.
@@ -419,7 +480,7 @@ The public fee adds nothing to the relation and shows the fee to everyone.
 remains a dust floor on the taxed payment and on credits to a tax account, and the guarantee behind the percentage
 opt-in below. A token with neither need creates with `minAmt = 0`.
 
-**The option: a hidden percentage.** `minAmt` was introduced for it (owner 2026-12-22): a token fee to the relayer
+**Mode (d): a hidden percentage.** `minAmt` was introduced for it (owner 2026-12-22): a token fee to the relayer
 that is hidden and charged as a percentage. The rest of this section is the variant with the exact rate public;
 §5.7 is the variant with the rate hidden above the token's floor `p_min`, which is the opt-in form.
 
@@ -526,11 +587,11 @@ a 79-bit decomposition [estimate]); with `p_min > 0` and `N ≥ minAmt > 0` row 
 
 | Case | Public sees | The relayer learns after inclusion | Classes it makes in route (2) |
 |---|---|---|---|
-| Fee hidden, fixed public floor (§5.6, recommended) | `F_min`, and that a hidden fee of at least that is paid | `F`; nothing about `N` | none inside a token: `F_min` is the token's |
-| Exact rate public (§5.6) | `p` | `F`, so `N` within `10^6/p` units | one per value of `p` |
-| Rate hidden, public floor | `p_min`, and that `F ≥ ⌈p_min·minAmt / 10^6⌉` | `F`; `minAmt ≤ N ≤ 10^6·F / p_min` | none inside a token: `p_min` and `minAmt` are the token's |
-| Fee hidden, no floor (`p_min = 0`, leg present) | that a hidden fee is paid | `F`; nothing about `N` beyond `minAmt` | the class of payments with a fee leg; the public floor is 0, so only a relayer without a fee policy relays it |
-| No fee: no leg | that there is no hidden fee | nothing | the class of payments without a fee leg |
+| (c) Fee hidden, fixed public floor (§5.6) | `F_min`, and that a hidden fee of at least that is paid | `F`; nothing about `N` | none inside a token: `F_min` is the token's |
+| A variant of (d): exact rate public (§5.6) | `p` | `F`, so `N` within `10^6/p` units | one per value of `p` |
+| (d) Rate hidden, public floor | `p_min`, and that `F ≥ ⌈p_min·minAmt / 10^6⌉` | `F`; `minAmt ≤ N ≤ 10^6·F / p_min` | none inside a token: `p_min` and `minAmt` are the token's |
+| (c) or (d) with a floor of 0, leg present | that a hidden fee is paid | `F`; nothing about `N` beyond `minAmt` | the class of payments with a fee leg; the public floor is 0, so only a relayer without a fee policy relays it |
+| (a) No fee, or (b) a public fixed fee: no fee leg | that there is no hidden fee; in (b) the fee | in (b) the fee | the class of payments without a fee leg; in (b) one per fee amount |
 
 Fee present or absent is a public partition (accepted, owner 2026-12-22), and so are the values of the words. They
 split payments into classes of look-alike payments; none of them narrows the deposits a payment may come
@@ -557,6 +618,7 @@ and row 12, or row 11 with the opt-in, over the base-16 digits of each amount.
 | Relation | `R_TX_TAX`: `R_TXM`'s rows 1–7 and rows 8–11 | `R_NOTE_OUT_TAX`: `R_NOTE_OUT` (the hidden withdraw's step B) with two or three output ciphertexts and rows 8–11 (§6.2) |
 | Proof system, id | PQZL (LNP22), its own `proofSystemId` | PQZH (Ligero), its own pool id beside `poolPsid` (§6.2, a proposal) |
 | Authority | the buyer's UA signature and the proof | the proof of the spend secret; no UA signature |
+| Relayer fee | modes (a) to (d) of §5.6 | the same four modes; (b) is the public fee in the withdraw's context word |
 | Transactions | one debit | a deposit earlier (two transactions), then the withdraw in two steps |
 | Proof size at `n2304-kmax4096` | between `R_TX` 46,670 B and op 7 `M = 4` 63,907 B (line 474, 479) [the taxed form not measured] | about 210–217 KB per step [the taxed form not measured] |
 | Gas class | an op 7 debit (4,464,033 contract gas at `M = 4`, line 2627, plus the precompile row and state gas) | each step near the calldata floor, 14–15 M (`verifier_rest_floor_gas`); the deposit 9.17 M and 13.5–14.8 M (ARCH-POS-0031) [estimate] |
@@ -716,8 +778,9 @@ share nothing. There is no tracing across tokens or by a group of sellers.
 **Recommendation: option 3**, with the rate public and floor rounding as CTR-AS-0019, and the tax account under the
 state's key: the token's default, or the address set for the seller (§4.4). It is the only option that answers the owner's objection on chain.
 Option 2 needs no cryptographic work and can ship first if detection is enough for a pilot. Do not build option 1 for
-tax. The minimum amount (§5) rides in the same relation as row 10, the relayer fee is a third hidden leg above the
-fixed public floor `F_min` (§5.6, row 12), the hidden percentage (§5.7) an opt-in, and today's public fee stays. The buyer pays by either route (§6.0, owner 2026-12-22):
+tax. The minimum amount (§5) rides in the same relation as row 10, the relayer fee is one of four modes (§5.6): none, today's public
+fixed fee, a hidden leg above the fixed floor `F_min` (row 12), or the hidden percentage opt-in (§5.7). `R_TX_TAX` is
+offered on sealed-opening tokens from the start, its legs grouped by trust (§4.5). The buyer pays by either route (§6.0, owner 2026-12-22):
 route (1) from the balance is built first and fixes the rule; route (2) puts the same rows into the pool as `R_NOTE_OUT_TAX`,
 in L0 to L2 before the pool's L3. Both are built before the freeze. For interest and same-token distributions use a public index over shares, with no change to PQZ. A scalar entry
 is worth building only for an integer distribution in another token, and has no claimant today.
@@ -755,15 +818,11 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
    `proofSystemId`, so `R_TXM`'s statements and vectors stay as they are.*
 8. **Merchant flag.** *Answered (owner 2026-12-22): no merchant flag.* A seller may receive plain transfers; the
    control is the state's audit (§4.1 point 4).
-9. **Should `R_TX_TAX` be offered on tokens with the sealed opening at first, or only on registry-key tokens?** A token
-   is created in one of three key classes (CTR-PQZ-0037). On a token with the sealed opening every transfer leg is
-   encrypted under its own randomness and sealed: the transfer relation there is `R_TXS` (single recipient,
-   `mtxConfidentialTransferSingle`), and `R_TXM` (multi-recipient, `mtxConfidentialTransfer`) is off for now
-   (CTR-PQZ-0039, `OpUnsupported`). `R_TX_TAX` is multi-recipient (seller, tax account, relayer). Registry-key tokens
-   only: no extra work, and tokens with the opening have no taxed payment. Opening tokens too: a second relation,
-   `R_TX_TAX` with per-leg randomness as `R_TXS` has, under the split proof system id, each further leg carrying its
-   own `u` (16,384 B, about 0.5 M gas each at `n2304-kmax4096`, line 574) and its sealed opening, with its own
-   vectors and gate steps [estimate, not designed].
+9. **Should `R_TX_TAX` be offered on tokens with the sealed opening at first, or only on registry-key tokens?**
+   *Answered (owner 2026-12-22): on sealed-opening tokens from the start, grouped by trust. The seller's leg and
+   the tax account's leg share one group; the relayer's hidden-fee leg is its own group.* This replaces the earlier
+   proposal "registry-key tokens only at first". It needs the multi-group form in `pqzl`, the mechanism that later
+   enables `R_TXM` on opening tokens (§4.5).
 10. **Is a minimum confidential amount wanted on the taxed payment, and on which amount?** *Answered (owner
     2026-12-22): an option, not always on; its intended use is a hidden percentage token fee to the relayer (§5.6);
     other uses are open.* On the net `N`, 79 witness bits [estimate], in the same relation change as `R_TX_TAX`.
@@ -785,11 +844,11 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
 17. **Tracing per token or per group.** *Closed (owner 2026-12-22): the question was wrong as asked. Tokens share no
     tax account or configuration; tracing is per token, through the token's auditor link (§6.6).*
 18. **Decoys on the taxed payment.** *Answered (owner 2026-12-22): no decoys.*
-19. **The relayer fee.** *Answered (owner 2026-12-22): the fee is optional; the recommended form is a hidden fee
-    with a fixed public minimum `F_min`; a hidden percentage above a public minimum rate is an option.* Row 12,
-    about 79 witness bits [estimate], and a third leg when a fee is paid; the opt-in is row 11, about 500 bits
-    [estimate] (§5.6, §5.7). `F_min` is a changeable floor in the token's configuration, as `p_min`; the bit is
-    open. Today's public fee stays available.
+19. **The relayer fee.** *Answered (owner 2026-12-22): four modes. (a) no relayer fee; (b) a public fixed fee,
+    today's model, no fee leg; (c) a hidden fee with a fixed public floor `F_min`, a fee leg in its own group;
+    (d) as the opt-in variant of (c), a hidden percentage with `p_min`.* Row 12 for (c), about 79 witness bits
+    [estimate]; row 11 for (d), about 500 [estimate] (§5.6, §5.7). `F_min` is a changeable floor in the token's
+    configuration, as `p_min`; the bit is open.
 20. **Is an upper bound `p_max` on the fee wanted?** About 500 bits more [estimate]; it guards the buyer against a
     faulty wallet, not against the relayer.
 21. **Gas and the hidden fee.** *Answered (owner 2026-12-22): the node's fee-quote check is not mandatory; a
@@ -801,6 +860,13 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
 23. **Where `p_min` is set.** *Answered (owner 2026-12-22): a floor in the token's configuration, and it can be
     changed.* Proposal for the spec: the token's admin or a new fee bit as setter; a raise after the notice period,
     a decrease at once, as the tax rate (§5.7). Open: which bit.
+
+24. **On an opening token, may a relayer check its sealed opening before it relays?** The opening is not proven on
+    chain. By ARCH-POS-0013 as written ("opens") it may not act on that check, so it relays on `F_min` and the proof
+    and carries the risk of a credit with a bad opening. Allowing the check needs the owner's ruling (§4.5).
+25. **The fee leg on registry-key tokens: its own group or the payment legs' group?** Its own group is one leg
+    layout for both key classes and costs one more `u`; sharing saves it within the hint budget (§5.6). Proposal:
+    its own group.
 
 ## 9. References
 
