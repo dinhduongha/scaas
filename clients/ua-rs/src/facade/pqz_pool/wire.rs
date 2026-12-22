@@ -17,7 +17,7 @@ use pqz_ffi::pool::hash::PoolSet;
 use serde_json::{Map, Value};
 
 /// A canonical family-2 KEM public key (`0x01 ‖ ek ‖ x25519`, controller call 64); an opening key has the same form.
-const KEM_PK: usize = 1_601;
+pub(super) const KEM_PK: usize = 1_601;
 const REQUEST: [(&str, usize); 9] = [
     ("recipient", 32),
     ("family", 1),
@@ -63,7 +63,7 @@ pub(super) fn pool_set() -> Result<PoolSet> {
 
 /// `f`'s named fields: every name in `form`, `optional` or `nested`; every name of `form` present; each field a string
 /// `0x` + twice its length in digits. Nothing decoded.
-fn lengths<'a>(
+pub(super) fn lengths<'a>(
     f: &'a Value,
     form: &[(&str, usize)],
     optional: &[(&str, usize)],
@@ -90,12 +90,12 @@ fn lengths<'a>(
 }
 
 /// A field whose length was checked, decoded (counted).
-fn field(o: &Map<String, Value>, name: &str) -> Result<Vec<u8>> {
+pub(super) fn field(o: &Map<String, Value>, name: &str) -> Result<Vec<u8>> {
     DECODES.with(|n| n.set(n.get() + 1));
     from_hex(o[name].as_str().ok_or(Error::Argument)?).ok_or(Error::Argument)
 }
 
-fn arr<const N: usize>(b: &[u8]) -> [u8; N] {
+pub(super) fn arr<const N: usize>(b: &[u8]) -> [u8; N] {
     b.try_into().expect("its checked length")
 }
 

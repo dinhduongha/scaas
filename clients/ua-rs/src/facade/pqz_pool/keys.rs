@@ -377,8 +377,8 @@ impl PqzPoolSpend {
         Ok(PqzPoolIncoming(self.view(id, held, ElemOf::O)?))
     }
 
-    /// A proving call (a withdraw, a step B, a link): a placeholder that refuses with `KindUnavailable` until Task 12
-    /// builds it. Each call is counted ([`vectors_pqz_pool_proves`]).
+    /// A proving call (a withdraw, a step B, a link): a placeholder that refuses with `KindUnavailable` until the
+    /// proving commands exist (Tasks 13 to 15; their randomness is `prove`'s, Task 12). Each call is counted ([`vectors_pqz_pool_proves`]).
     pub fn prove(&self) -> Result<()> {
         PROVES.with(|n| n.set(n.get() + 1));
         Err(Error::KindUnavailable)

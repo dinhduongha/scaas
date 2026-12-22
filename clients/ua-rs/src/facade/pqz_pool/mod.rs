@@ -7,13 +7,14 @@
 //! PQP-0092); Task 7: the published-request check ([`request`], PQP-0115); Task 8: the delivery's seal and open and the
 //! creator memo ([`delivery`], PQP-0081); Task 10: the public tree calls ([`tree`], PQP-0115); Task 11: the three signed
 //! structs and their checked calls ([`typed`], PQP-0112, PQP-0114); Task 9: a group's custody attestation ([`custody`],
-//! PQP-0090, PQP-0112).
+//! PQP-0090, PQP-0112); Task 12: the salt rule and the hidden payout's randomness ([`prove`], PQP-0112, PQP-0064).
 //! PQZ ≠ Zether. UNAUDITED.
 
 mod custody;
 mod delivery;
 mod derive;
 mod keys;
+mod prove;
 mod request;
 pub mod tree;
 mod typed;
@@ -44,6 +45,12 @@ pub(crate) use keys::spend;
 #[cfg(feature = "vectors")]
 pub use keys::vectors_pqz_pool_proves;
 pub use keys::{PqzPoolFull, PqzPoolIncoming, PqzPoolSpend};
+pub use prove::PqzPoolPayoutKeys;
+#[cfg(feature = "vectors")]
+pub use prove::{
+    vectors::{vectors_pqz_pool_proved, vectors_pqz_pool_rng, PqzPoolRng},
+    Payout as PqzPoolPayoutBuilt, PayoutOp as PqzPoolPayoutOp,
+};
 #[cfg(feature = "vectors")]
 pub use request::vectors_pqz_pool_published_pieces;
 pub use request::{

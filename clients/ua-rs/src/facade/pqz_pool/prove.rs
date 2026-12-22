@@ -1,0 +1,388 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The proving side's randomness (pqz-pool L3 Task 12; ua-rs spec PQP-0112 "the salt", PQP-0064, PQP-0090; controller
+//! call 13): when a build's salt is drawn, a hidden payout's encryption and openings from `seed_out`, and the one way to
+//! L0's prover. The proving commands themselves are Tasks 13 to 15's.
+//!
+//! ```text
+//! salt      fresh from the OS generator for every deposit, withdraw, step A and ragequit; a step B's is its record's;
+//!           a caller's only under feature `vectors`
+//! seed_out  = HKDF(fvkSeed, label ‖ chainUid ‖ token ‖ nf ‖ salt ‖ recipient ‖ keccak256(pk_R) ‖ u64be(kv_R)
+//!                  ‖ keccak256(pk_a) ‖ u64be(kv_a))                      without the auditor copy: pk_a empty, kv_a 0
+//! seed_leg  = leg_seed(seed_out, recipient, pk_R)
+//! (u, v_R, v_a; r, e1, e2) = Enc([pk_R, (pk_a)], [w, (w)], seed_leg)
+//! openings  = Sealer::seal_leg(seed_out, role, credit, u_f = 0, v_f = 0)      an opening token's
+//! ```
+//!
+//! **Reuse.** One `seed_out` encrypts one amount: two amounts under one `(r, e1, e2)` publish their difference. A fresh
+//! salt makes the seed new. A step B has no fresh salt: its keys and versions are in the seed, its amount is not, so the
+//! amount must be the one its step-A record fixes (checked against `cw`; Task 14's, the caller of [`PayoutOp::StepB`]).
+//! On an opening token the process's one [`Sealer`] also refuses a second credit of a seed (`Argument`, nothing
+//! returned) and answers an identical retry with the same openings; a token without openings has no such guard.
+//!
+//! A generator that fails, or that reports success and leaves the buffer zero, is `Rng` and no output. UNAUDITED.
+#![cfg_attr(not(feature = "vectors"), allow(dead_code))]
+
+use super::derive::{Derived, Elem, Line, Spent};
+use super::keys::Slot;
+use super::request::{instance, PqzPoolToken};
+use super::wire::{arr, field, lengths, pool_set, KEM_PK};
+use crate::wallet::{Error, Result};
+use pqz_ffi::opening::{leg_seed, Credit, Party, Role, SealError, Sealer};
+use pqz_ffi::pqzl::{enc, Enc, PK_BYTES};
+use pqz_ffi::selftest::digits;
+use pqz_ffi::ProveError;
+use rand_core::{OsRng, RngCore};
+use serde_json::Value;
+use std::sync::{LazyLock, Mutex};
+use zeroize::Zeroizing;
+
+/// A caller's `salt` is a field of a build under feature `vectors` only (CLI-UAL-0025); elsewhere it is an unknown field.
+const CALLER_SALT: bool = cfg!(feature = "vectors");
+
+/// The process's one sealer (its caller rule: kept for the process's life, used for every opening built here). At its
+/// cap it refuses for good; it never forgets a seed.
+static SEALER: LazyLock<Mutex<Sealer>> = LazyLock::new(Mutex::default);
+
+/// The target's one randomness source: the OS generator (wasm32: the host's, through `getrandom`).
+fn source(b: &mut [u8]) -> core::result::Result<(), ()> {
+    #[cfg(feature = "vectors")]
+    match vectors::RNG.with(core::cell::Cell::get) {
+        vectors::PqzPoolRng::Os => {}
+        vectors::PqzPoolRng::Fails => {
+            b.fill(0x5A);
+            return Err(());
+        }
+        vectors::PqzPoolRng::LeavesZero => return Ok(()),
+    }
+    OsRng.try_fill_bytes(b).map_err(|_| ())
+}
+
+/// `N` fresh bytes; `Rng` when the source fails or leaves them all zero.
+fn draw<const N: usize>() -> Result<Zeroizing<[u8; N]>> {
+    let mut b = Zeroizing::new([0u8; N]);
+    source(&mut b[..]).map_err(|()| Error::Rng)?;
+    // every byte read: the one branch tells only "all zero"
+    if b.iter().fold(0, |a, x| a | x) == 0 {
+        return Err(Error::Rng);
+    }
+    Ok(b)
+}
+
+/// The salt of a new build (a deposit, a withdraw, a step A, a ragequit), a public output of it: fresh, or the caller's
+/// that [`PqzPoolPayoutKeys::read`] let through (feature `vectors`).
+pub(super) fn fresh_salt(given: Option<[u8; 16]>) -> Result<[u8; 16]> {
+    match given {
+        Some(s) => Ok(s),
+        None => Ok(*draw()?),
+    }
+}
+
+const TO: [(&str, usize); 3] = [("recipient", 32), ("keyVersion", 8), ("pqzKey", PK_BYTES)];
+/// `salt` last: outside feature `vectors` it is left off the list.
+const MORE: [(&str, usize); 6] = [
+    ("openKem", KEM_PK),
+    ("auditor", 32),
+    ("auditorKeyVersion", 8),
+    ("auditorKey", PK_BYTES),
+    ("auditorOpenKem", KEM_PK),
+    ("salt", 16),
+];
+
+/// One reader of a payout: its UA, the version of its PQZ key, the key, its opening KEM key on an opening token.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Reader {
+    ua: [u8; 32],
+    version: u64,
+    key: Vec<u8>,
+    open_kem: Option<Vec<u8>>,
+}
+
+impl Reader {
+    fn pk(&self) -> Result<&[u8; PK_BYTES]> {
+        self.key[..].try_into().map_err(|_| Error::Argument)
+    }
+
+    fn party<'a>(&'a self, v: &'a [u8; 128]) -> Result<Party<'a>> {
+        Ok(Party {
+            ua: &self.ua,
+            key_version: self.version,
+            pk: self.pk()?,
+            kem_pk: self.open_kem.as_deref().unwrap_or_default(),
+            v,
+            opening: &[],
+        })
+    }
+}
+
+/// Whom a hidden payout is encrypted to, as a proving command's named fields give it: the recipient and, with the auditor
+/// copy, the auditor. Public data only.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PqzPoolPayoutKeys {
+    to: Reader,
+    auditor: Option<Reader>,
+    /// `None` outside feature `vectors`
+    salt: Option<[u8; 16]>,
+}
+
+impl PqzPoolPayoutKeys {
+    /// `{recipient, keyVersion, pqzKey, openKem?, auditor?, auditorKeyVersion?, auditorKey?, auditorOpenKem?}`, each `0x`
+    /// hex of its fixed length (PQP-0115's form). `Argument` for any other field (`salt` among them outside feature
+    /// `vectors`), for an auditor with a field missing, and for openings given for one of the two readers only.
+    pub fn read(f: &Value) -> Result<Self> {
+        pool_set()?;
+        let o = lengths(
+            f,
+            &TO,
+            &MORE[..MORE.len() - usize::from(!CALLER_SALT)],
+            None,
+        )?;
+        let some = |k: &str| o.contains_key(k).then(|| field(o, k)).transpose();
+        let version = |b: Vec<u8>| u64::from_be_bytes(arr(&b));
+        let [ua, v, key] = TO.map(|(n, _)| field(o, n));
+        let to = Reader {
+            ua: arr(&ua?),
+            version: version(v?),
+            key: key?,
+            open_kem: some("openKem")?,
+        };
+        let open_kem = some("auditorOpenKem")?;
+        let auditor = match (
+            some("auditor")?,
+            some("auditorKeyVersion")?,
+            some("auditorKey")?,
+        ) {
+            (Some(ua), Some(v), Some(key)) => Some(Reader {
+                ua: arr(&ua),
+                version: version(v),
+                key,
+                open_kem,
+            }),
+            (None, None, None) if open_kem.is_none() => None,
+            _ => return Err(Error::Argument),
+        };
+        if auditor
+            .as_ref()
+            .is_some_and(|a| a.open_kem.is_some() != to.open_kem.is_some())
+        {
+            return Err(Error::Argument);
+        }
+        Ok(PqzPoolPayoutKeys {
+            to,
+            auditor,
+            salt: some("salt")?.map(|s| arr(&s)),
+        })
+    }
+}
+
+/// The build a hidden payout belongs to: it fixes `seed_out`'s label and where the salt comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PayoutOp {
+    /// the merged hidden withdraw (op 10): a fresh salt
+    Withdraw,
+    /// step B (op 11): the salt of its step-A record; the amount must be that record's (module doc)
+    StepB { record_salt: [u8; 16] },
+    /// a ragequit's hidden payout (op 12): a fresh salt, its own label
+    Ragequit,
+}
+
+/// A hidden payout: `salt`, `enc.u` and `enc.vs` (the recipient's, then the auditor's) and the openings are public;
+/// `enc`'s `r`, `e1`, `e2` are the proof's witness, never an answer (cleared on drop).
+pub struct Payout {
+    pub salt: [u8; 16],
+    pub enc: Enc,
+    pub opening_to: Option<Vec<u8>>,
+    pub opening_auditor: Option<Vec<u8>>,
+}
+
+type Seed = Zeroizing<[u8; 32]>;
+
+impl Slot {
+    /// `(seed_out, seed_leg)` of a payout, for the encryption, the openings and the recovery alike (the full view branch).
+    pub(super) fn payout_seeds(
+        &self,
+        t: &PqzPoolToken,
+        ragequit: bool,
+        nf: &Elem,
+        salt: [u8; 16],
+        keys: &PqzPoolPayoutKeys,
+    ) -> Result<(Seed, Seed)> {
+        let (set, _) = instance(t)?;
+        let spent = Spent {
+            chain_uid: t.chain_uid,
+            token: t.token,
+            nf: *nf,
+            salt,
+        };
+        let line = Line::seed_out(
+            ragequit,
+            spent,
+            keys.to.ua,
+            (&keys.to.key, keys.to.version),
+            keys.auditor.as_ref().map(|a| (&a.key[..], a.version)),
+        );
+        let Derived::Bytes(b) = self.derive(set, &line)? else {
+            return Err(Error::Argument);
+        };
+        let mut out = Zeroizing::new([0u8; 32]);
+        out.copy_from_slice(b.get(..32).ok_or(Error::Argument)?);
+        let leg = Zeroizing::new(leg_seed(&out, &keys.to.ua, keys.to.pk()?));
+        Ok((out, leg))
+    }
+
+    /// The payout of `amount` (module doc). `Rng` when no salt can be drawn; `Argument` for a step-A record without a
+    /// salt, keys the encryption refuses (not canonical, the two equal) and a seed already sealed for another credit;
+    /// `KemCheck` for an opening KEM key the encapsulation refuses. Nothing is returned on any of them.
+    pub(super) fn payout(
+        &self,
+        t: &PqzPoolToken,
+        op: PayoutOp,
+        nf: &Elem,
+        keys: &PqzPoolPayoutKeys,
+        amount: u64,
+    ) -> Result<Payout> {
+        let salt = match op {
+            // the zero word is a record that is not there: no build writes it (`draw`)
+            PayoutOp::StepB { record_salt } if record_salt == [0; 16] => {
+                return Err(Error::Argument)
+            }
+            PayoutOp::StepB { record_salt } => record_salt,
+            PayoutOp::Withdraw | PayoutOp::Ragequit => fresh_salt(keys.salt)?,
+        };
+        let (seed_out, leg) = self.payout_seeds(t, op == PayoutOp::Ragequit, nf, salt, keys)?;
+        let readers = || std::iter::once(&keys.to).chain(&keys.auditor);
+        let pks = readers().map(Reader::pk).collect::<Result<Vec<_>>>()?;
+        let msgs = Zeroizing::new(vec![digits(amount); pks.len()]);
+        let enc = enc(&pks, &msgs, &leg).ok_or(Error::Argument)?;
+        let (mut opening_to, mut opening_auditor) = (None, None);
+        if keys.to.open_kem.is_some() {
+            let parties = readers()
+                .zip(&enc.vs)
+                .map(|(r, v)| r.party(v))
+                .collect::<Result<Vec<_>>>()?;
+            let c = Credit {
+                chain_uid: &t.chain_uid,
+                token: &t.token,
+                u: &enc.u,
+                to: *parties.first().ok_or(Error::Argument)?,
+                auditor: parties.get(1).copied(),
+            };
+            let mut sealer = SEALER.lock().map_err(|_| Error::Argument)?;
+            let mut open = |role| {
+                sealer
+                    .seal_leg(&seed_out, role, &c, &[0; PK_BYTES], &[0; 128])
+                    .map_err(|e| match e {
+                        // the seed gives this `u` and the auditor is there: only the KEM key is left to refuse
+                        SealError::Refused => Error::KemCheck,
+                        SealError::SeedReused | SealError::Full => Error::Argument,
+                    })
+            };
+            opening_to = Some(open(Role::Recipient)?);
+            opening_auditor = c.auditor.map(|_| open(Role::Auditor)).transpose()?;
+        }
+        Ok(Payout {
+            salt,
+            enc,
+            opening_to,
+            opening_auditor,
+        })
+    }
+}
+
+/// `run` (L0's prover) behind the facade's own draw, on every target: a source that fails or leaves zeros is `Rng` and
+/// `run` is not called. On wasm32 the 32 bytes are the proof's; natively L0 draws its own again and these are dropped.
+fn proved(
+    run: impl FnOnce(&[u8; 32]) -> core::result::Result<Vec<u8>, ProveError>,
+) -> Result<Vec<u8>> {
+    let rnd = draw::<32>()?;
+    run(&rnd).map_err(|e| match e {
+        // L0's own refusals of its draw: `pool::prove`, then the host entry's two
+        ProveError::Pqzh(
+            "OS randomness" | "host randomness failed" | "host randomness all zero",
+        ) => Error::Rng,
+        _ => Error::Argument,
+    })
+}
+
+/// A proof of the pool statement `stmt` with the witness `wit` (PQP-0112): the only call of L0's pool prover. A build
+/// without a pool has none (controller call 8).
+#[cfg(not(feature = "pqz-set-n2816-kmax65536"))]
+#[allow(dead_code)] // the proving commands (Tasks 13 to 15) call it
+pub(super) fn prove(op: u8, stmt: &[u8], wit: &pqz_ffi::pool::Wit) -> Result<Vec<u8>> {
+    #[cfg(target_arch = "wasm32")]
+    return proved(|rnd| {
+        pqz_ffi::pool::prove_with_host_randomness(op, stmt, wit, |b| {
+            b.copy_from_slice(rnd);
+            Ok::<(), ()>(())
+        })
+    });
+    #[cfg(not(target_arch = "wasm32"))]
+    proved(|_| pqz_ffi::pool::prove(op, stmt, wit))
+}
+
+/// Test-only entry points (feature `vectors`, never in a release build): a payout with its witness, its leg seed, the
+/// randomness source's faults.
+#[cfg(feature = "vectors")]
+pub(super) mod vectors {
+    use super::super::{PqzPoolFull, PqzPoolSpend};
+    use super::*;
+
+    /// What this thread's randomness source does.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum PqzPoolRng {
+        /// the OS generator
+        Os,
+        /// writes and then reports a failure
+        Fails,
+        /// reports success and never writes
+        LeavesZero,
+    }
+
+    thread_local! {
+        pub(super) static RNG: core::cell::Cell<PqzPoolRng> = const { core::cell::Cell::new(PqzPoolRng::Os) };
+    }
+
+    /// Sets this thread's randomness source.
+    pub fn vectors_pqz_pool_rng(mode: PqzPoolRng) {
+        RNG.with(|r| r.set(mode));
+    }
+
+    /// [`proved`] over the prover given.
+    pub fn vectors_pqz_pool_proved(
+        run: impl FnOnce(&[u8; 32]) -> core::result::Result<Vec<u8>, ProveError>,
+    ) -> Result<Vec<u8>> {
+        proved(run)
+    }
+
+    impl PqzPoolSpend {
+        /// [`Slot::payout`].
+        pub fn vectors_payout(
+            &self,
+            t: &PqzPoolToken,
+            op: PayoutOp,
+            nf: &Elem,
+            keys: &PqzPoolPayoutKeys,
+            amount: u64,
+        ) -> Result<Payout> {
+            self.0.payout(t, op, nf, keys, amount)
+        }
+    }
+
+    macro_rules! leg {
+        ($($t:ty),*) => {$(
+            impl $t {
+                /// A payout's leg seed, rebuilt from its record's salt and the keys at its blob's versions.
+                pub fn vectors_payout_leg_seed(
+                    &self,
+                    t: &PqzPoolToken,
+                    ragequit: bool,
+                    nf: &Elem,
+                    salt: [u8; 16],
+                    keys: &PqzPoolPayoutKeys,
+                ) -> Result<[u8; 32]> {
+                    Ok(*self.0.payout_seeds(t, ragequit, nf, salt, keys)?.1)
+                }
+            }
+        )*};
+    }
+    leg!(PqzPoolSpend, PqzPoolFull);
+}

@@ -133,6 +133,27 @@ pub enum Line {
 }
 
 impl Line {
+    /// `seed_out`'s line (PQP-0064) over the keys and versions the payout encrypts to, `(key, version)` each: a key enters
+    /// as its `keccak256`; without the auditor copy `pk_a` is empty (the hash of no bytes) and `kv_a` 0.
+    pub(super) fn seed_out(
+        ragequit: bool,
+        spent: Spent,
+        recipient: [u8; 32],
+        to: (&[u8], u64),
+        auditor: Option<(&[u8], u64)>,
+    ) -> Line {
+        let (pk_a, kv_a) = auditor.unwrap_or((&[], 0));
+        Line::SeedOut {
+            ragequit,
+            spent,
+            recipient,
+            pk_r_hash: crate::keccak256(to.0),
+            kv_r: to.1,
+            pk_a_hash: crate::keccak256(pk_a),
+            kv_a,
+        }
+    }
+
     /// The table's branch `s` of this line.
     pub fn branch(&self) -> Branch {
         match self {

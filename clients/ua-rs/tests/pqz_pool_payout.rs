@@ -1,0 +1,593 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! PQZ pool L3 Task 12 (ua-rs spec PQP-0112 "the salt", PQP-0064; controller call 13): a build's salt is drawn, a step B's
+//! is its record's, a caller's is refused outside feature `vectors`; a hidden payout's `seed_out` binds both keys, both
+//! versions and its label; its openings go through the guarded `seal_leg`; the recovery rebuilds the leg seed; a
+//! randomness source that fails or leaves zeros gives an error and no output. Every build is made through the internal
+//! call the proving commands use (feature `vectors`); the field reader is public and runs in both cells. UNAUDITED.
+use pqz_ffi::pool::hash::PoolSet;
+use pqz_ffi::pqzl::{keygen, PK_BYTES};
+use scaas_ua::facade::pqz_pool::PqzPoolPayoutKeys;
+use scaas_ua::wallet::Result;
+use serde_json::{json, Value};
+
+const RECIPIENT: [u8; 32] = [0x11; 32];
+const AUDITOR: [u8; 32] = [0xA0; 32];
+
+fn hx(b: &[u8]) -> Value {
+    format!("0x{}", hex::encode(b)).into()
+}
+fn pk(seed: u8) -> [u8; PK_BYTES] {
+    *keygen(&[seed; 32]).unwrap().pk
+}
+fn code<T>(r: Result<T>) -> String {
+    r.map(|_| "accept".into())
+        .unwrap_or_else(|e| e.code().into())
+}
+/// The build has a pool (every set but `n2816-kmax65536`, where every read is `PqzSetMismatch`).
+fn pool() -> bool {
+    PoolSet::from_name(pqz_ffi::stmt::SET).is_some()
+}
+fn with(mut f: Value, more: Value) -> Value {
+    f.as_object_mut()
+        .unwrap()
+        .extend(more.as_object().unwrap().clone());
+    f
+}
+/// A payout's fields without openings: the recipient at version 3, the auditor (key `a`, version `kv`) when given.
+fn fields(auditor: Option<(u8, u64)>) -> Value {
+    let f = json!({"recipient": hx(&RECIPIENT), "keyVersion": hx(&3u64.to_be_bytes()), "pqzKey": hx(&pk(2))});
+    match auditor {
+        None => f,
+        Some((a, kv)) => with(
+            f,
+            json!({"auditor": hx(&AUDITOR), "auditorKeyVersion": hx(&kv.to_be_bytes()), "auditorKey": hx(&pk(a))}),
+        ),
+    }
+}
+
+/// A `salt` field: refused in a release build (`Argument`: off the list), taken under feature `vectors`; the same fields
+/// without it are read in both.
+#[test]
+fn caller_salt_refused_outside_vectors() {
+    let f = fields(Some((3, 5)));
+    if !pool() {
+        assert_eq!(code(PqzPoolPayoutKeys::read(&f)), "PqzSetMismatch");
+        return;
+    }
+    assert_eq!(code(PqzPoolPayoutKeys::read(&f)), "accept", "control");
+    let salted = with(f, json!({"salt": hx(&[7; 16])}));
+    let want = if cfg!(feature = "vectors") {
+        "accept"
+    } else {
+        "Argument"
+    };
+    assert_eq!(
+        code(PqzPoolPayoutKeys::read(&salted)),
+        want,
+        "a caller's salt"
+    );
+}
+
+/// An auditor with one of its three fields missing is refused, never read as "no auditor copy"; openings come for every
+/// reader or for none. Each beside its complete form.
+#[test]
+fn half_given_readers_refused() {
+    if !pool() {
+        return;
+    }
+    let without = |mut f: Value, k: &str| {
+        f.as_object_mut().unwrap().remove(k).unwrap();
+        code(PqzPoolPayoutKeys::read(&f))
+    };
+    let kem = hx(&[1; 1601]);
+    let plain = fields(Some((3, 5)));
+    let open = with(
+        plain.clone(),
+        json!({"openKem": kem, "auditorOpenKem": kem}),
+    );
+    let alone = with(fields(None), json!({"openKem": kem}));
+    for f in [&plain, &open, &alone, &fields(None)] {
+        assert_eq!(code(PqzPoolPayoutKeys::read(f)), "accept", "control");
+    }
+    for k in ["auditor", "auditorKeyVersion", "auditorKey"] {
+        assert_eq!(without(plain.clone(), k), "Argument", "no {k}");
+    }
+    for k in ["openKem", "auditorOpenKem"] {
+        assert_eq!(without(open.clone(), k), "Argument", "openings without {k}");
+    }
+    let stray = with(fields(None), json!({"openKem": kem, "auditorOpenKem": kem}));
+    assert_eq!(
+        code(PqzPoolPayoutKeys::read(&stray)),
+        "Argument",
+        "an auditor's opening key and no auditor"
+    );
+}
+
+#[cfg(feature = "vectors")]
+mod v {
+    use super::*;
+    use pqz_ffi::opening::{
+        self as op, check_auditor, check_recipient, open_kem_pk, open_kem_seed, AuditorOutcome,
+        Credit, Party, Role,
+    };
+    use pqz_ffi::pool::hash::PoolMatrix;
+    use pqz_ffi::selftest::digits;
+    use pqz_ffi::ProveError;
+    use scaas_ua::facade::pqz_pool::{
+        vectors_pqz_pool_proved, vectors_pqz_pool_rng, Elem, Line, Out,
+        PqzPoolPayoutBuilt as Built, PqzPoolPayoutOp as Op, PqzPoolRng as Rng, PqzPoolSpend,
+        PqzPoolToken, Spent,
+    };
+    use scaas_ua::wallet::Wallet;
+    use sha3::{Digest, Keccak256};
+
+    const W: u64 = 0x1234_5678_9ABC_DEF0;
+
+    fn load(f: &str) -> Value {
+        let p = format!(
+            "{}/../../smartcontracts/vectors/{f}",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+    }
+    fn bytes(v: &Value) -> Vec<u8> {
+        hex::decode(v.as_str().unwrap().trim_start_matches("0x")).unwrap()
+    }
+    fn arr<const N: usize>(v: &Value) -> [u8; N] {
+        bytes(v).try_into().unwrap()
+    }
+    fn num(v: &Value) -> u64 {
+        match v {
+            Value::String(s) => s.parse().unwrap(),
+            v => v.as_u64().unwrap(),
+        }
+    }
+    fn keccak(b: &[u8]) -> [u8; 32] {
+        Keccak256::digest(b).into()
+    }
+    fn wallet() -> Wallet {
+        scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
+        let k = load("ua/keys.json");
+        let m = k["mnemonics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|m| m["id"] == "pq_kat")
+            .unwrap();
+        Wallet::from_mnemonic(
+            m["words"].as_str().unwrap(),
+            m["passphrase"].as_str().unwrap(),
+        )
+        .unwrap()
+    }
+    fn spend(w: &Wallet) -> PqzPoolSpend {
+        w.pqz_pool_spend([0x55; 32]).unwrap()
+    }
+    fn token() -> PqzPoolToken {
+        PqzPoolToken {
+            chain_uid: [0xC1; 32],
+            token: [0x70; 20],
+            set: PoolSet::from_name(pqz_ffi::stmt::SET).unwrap(),
+            matrix: PoolMatrix::Mds,
+            pool_psid: pqz_ffi::stmt::pool::PQZH_POOL_ID_MDS,
+        }
+    }
+    /// The opening KEM seeds of the recipient and the auditor.
+    fn kem_to() -> [u8; 96] {
+        open_kem_seed(&[0x42; 64], &RECIPIENT, &[0xC1; 32], None, 3)
+    }
+    fn kem_aud() -> [u8; 96] {
+        open_kem_seed(&[0x43; 64], &AUDITOR, &[0xC1; 32], None, 5)
+    }
+    /// [`fields`] with every reader's opening key.
+    fn opening(auditor: Option<(u8, u64)>) -> Value {
+        let f = with(
+            fields(auditor),
+            json!({"openKem": hx(&open_kem_pk(&kem_to()))}),
+        );
+        match auditor {
+            None => f,
+            Some(_) => with(f, json!({"auditorOpenKem": hx(&open_kem_pk(&kem_aud()))})),
+        }
+    }
+    fn keys(f: &Value) -> PqzPoolPayoutKeys {
+        PqzPoolPayoutKeys::read(f).unwrap()
+    }
+    fn salted(f: Value, salt: [u8; 16]) -> PqzPoolPayoutKeys {
+        keys(&with(f, json!({"salt": hx(&salt)})))
+    }
+    /// One note per test: the process's sealer is shared.
+    fn nf(n: u64) -> Elem {
+        core::array::from_fn(|i| 1_000 * n + i as u64)
+    }
+    /// The encryption's randomness.
+    fn rand(b: &Built) -> (Vec<i8>, Vec<i16>, Vec<[i16; 16]>) {
+        (b.enc.r.to_vec(), b.enc.e1.to_vec(), b.enc.e2.clone())
+    }
+    /// PQP-0064's `seed_out` from the table line, its hashes computed here.
+    fn seed_out(
+        h: &PqzPoolSpend,
+        ragequit: bool,
+        nf: Elem,
+        salt: [u8; 16],
+        aud: Option<(u8, u64)>,
+    ) -> [u8; 32] {
+        let t = token();
+        let line = Line::SeedOut {
+            ragequit,
+            spent: Spent {
+                chain_uid: t.chain_uid,
+                token: t.token,
+                nf,
+                salt,
+            },
+            recipient: RECIPIENT,
+            pk_r_hash: keccak(&pk(2)),
+            kv_r: 3,
+            pk_a_hash: aud.map_or(keccak(&[]), |(a, _)| keccak(&pk(a))),
+            kv_a: aud.map_or(0, |(_, v)| v),
+        };
+        match h.vectors_derive(t.set, &line).unwrap() {
+            Out::Bytes(b) => b.try_into().unwrap(),
+            Out::W(_) => panic!("seed_out is bytes"),
+        }
+    }
+    /// The built payout as a credit read from state, the auditor (key `a`, version `kv`) when it has a copy.
+    fn on_credit<R>(b: &Built, aud: Option<(u8, u64)>, f: impl FnOnce(&Credit) -> R) -> R {
+        let (t, pk_r, pk_a) = (token(), pk(2), pk(aud.map_or(3, |a| a.0)));
+        let (kr, ka) = (open_kem_pk(&kem_to()), open_kem_pk(&kem_aud()));
+        f(&Credit {
+            chain_uid: &t.chain_uid,
+            token: &t.token,
+            u: &b.enc.u,
+            to: Party {
+                ua: &RECIPIENT,
+                key_version: 3,
+                pk: &pk_r,
+                kem_pk: &kr,
+                v: &b.enc.vs[0],
+                opening: b.opening_to.as_deref().unwrap(),
+            },
+            auditor: aud.map(|(_, kv)| Party {
+                ua: &AUDITOR,
+                key_version: kv,
+                pk: &pk_a,
+                kem_pk: &ka,
+                v: &b.enc.vs[1],
+                opening: b.opening_auditor.as_deref().unwrap(),
+            }),
+        })
+    }
+
+    /// Two builds of one note draw two salts, so two seeds and two `(r, e1, e2)`; a step B draws none: its salt is its
+    /// record's.
+    #[test]
+    fn two_builds_two_salts() {
+        let (w, t) = (wallet(), token());
+        let h = spend(&w);
+        let k = keys(&fields(Some((3, 5))));
+        for op in [Op::Withdraw, Op::Ragequit] {
+            let (a, b) = (
+                h.vectors_payout(&t, op, &nf(1), &k, W).unwrap(),
+                h.vectors_payout(&t, op, &nf(1), &k, W).unwrap(),
+            );
+            assert_ne!(a.salt, b.salt, "{op:?}: a rebuild draws a fresh salt");
+            assert_ne!(rand(&a), rand(&b), "{op:?}: the randomness");
+            assert_ne!(a.enc.u, b.enc.u, "{op:?}: u");
+        }
+        let op = Op::StepB {
+            record_salt: [0x21; 16],
+        };
+        let b = h.vectors_payout(&t, op, &nf(1), &k, W).unwrap();
+        assert_eq!(b.salt, [0x21; 16], "a step B's salt is its record's");
+    }
+
+    /// `seeds.json`'s two `seed_out` rows from the handle's branch, on the spend and the full tier.
+    #[test]
+    fn seed_out_rows() {
+        let (w, mut labels) = (wallet(), vec![]);
+        for set in PoolSet::ALL {
+            let rows = load(&format!("pqz-pool/{}/seeds.json", set.name()));
+            for u in rows["ua"].as_array().unwrap() {
+                let h = w.pqz_pool_spend(arr(&u["ua"])).unwrap();
+                for r in u["lines"].as_array().unwrap() {
+                    if r["line"] != "seedOut" {
+                        continue;
+                    }
+                    let x = &r["inputs"];
+                    let nf: Vec<u64> = x["nf"].as_array().unwrap().iter().map(num).collect();
+                    let label = x["label"].as_str().unwrap();
+                    let line = Line::SeedOut {
+                        ragequit: label == "SCAAS-PQZ-POOL-RQ-OUT-V1",
+                        spent: Spent {
+                            chain_uid: arr(&x["chainUid"]),
+                            token: arr(&x["token"]),
+                            nf: nf.try_into().unwrap(),
+                            salt: arr(&x["salt"]),
+                        },
+                        recipient: arr(&x["recipient"]),
+                        pk_r_hash: arr(&x["pkRHash"]),
+                        kv_r: num(&x["kvR"]),
+                        pk_a_hash: arr(&x["pkAHash"]),
+                        kv_a: num(&x["kvA"]),
+                    };
+                    let want = Out::Bytes(bytes(&r["out"]));
+                    assert_eq!(h.vectors_derive(set, &line).unwrap(), want, "{label}");
+                    let full = h.full_view().unwrap();
+                    assert_eq!(full.vectors_derive(set, &line).unwrap(), want, "{label}");
+                    labels.push(label.to_string());
+                }
+            }
+        }
+        labels.sort();
+        labels.dedup();
+        assert_eq!(
+            labels,
+            ["SCAAS-PQZ-POOL-OUT-V1", "SCAAS-PQZ-POOL-RQ-OUT-V1"]
+        );
+    }
+
+    /// A first build: the encryption is `Enc` under `leg_seed(seed_out, recipient, pk_R)`, the openings are that seed's,
+    /// both readers accept them, and the build left its entry in the guard: another amount under its seed is refused.
+    #[test]
+    fn first_build_sealed_through_seal_leg() {
+        let (w, t) = (wallet(), token());
+        let h = spend(&w);
+        for (n, aud) in [(0x31, None), (0x32, Some((3, 5)))] {
+            let k = salted(opening(aud), [n; 16]);
+            let b = h.vectors_payout(&t, Op::Withdraw, &nf(2), &k, W).unwrap();
+            let seed = seed_out(&h, false, nf(2), [n; 16], aud);
+            let leg = op::leg_seed(&seed, &RECIPIENT, &pk(2));
+            let (pk_r, pk_a) = (pk(2), pk(3));
+            let pks: Vec<_> = [&pk_r, &pk_a][..b.enc.vs.len()].to_vec();
+            let e = pqz_ffi::pqzl::enc(&pks, &vec![digits(W); pks.len()], &leg).unwrap();
+            assert_eq!((&e.u, &e.vs), (&b.enc.u, &b.enc.vs), "the leg seed's Enc");
+            assert_eq!(b.enc.vs.len(), 1 + usize::from(aud.is_some()));
+            on_credit(&b, aud, |c| {
+                assert_eq!(op::seal(Role::Recipient, c, &c.to, &leg), b.opening_to);
+                assert_eq!(
+                    c.auditor.and_then(|a| op::seal(Role::Auditor, c, &a, &leg)),
+                    b.opening_auditor
+                );
+                assert_eq!(check_recipient(&kem_to(), c), Ok(Some(digits(W))));
+                if aud.is_some() {
+                    let read = AuditorOutcome::Read(digits(W));
+                    assert_eq!(check_auditor(&kem_aud(), c), Ok(read));
+                }
+            });
+            assert_eq!(
+                code(h.vectors_payout(&t, Op::Withdraw, &nf(2), &k, W + 1)),
+                "Argument",
+                "another amount under a sealed seed"
+            );
+        }
+    }
+
+    /// An identical retry gives the same ciphertext and the same openings, no refusal: a step B sent again.
+    #[test]
+    fn identical_retry_same_openings_no_seed_reused() {
+        let (w, t) = (wallet(), token());
+        let h = spend(&w);
+        let k = keys(&opening(Some((3, 5))));
+        let op = Op::StepB {
+            record_salt: [0x41; 16],
+        };
+        let a = h.vectors_payout(&t, op, &nf(3), &k, W).unwrap();
+        for _ in 0..2 {
+            let b = h
+                .vectors_payout(&t, op, &nf(3), &k, W)
+                .expect("an identical retry is not a reuse");
+            assert_eq!((&a.enc.u, &a.enc.vs), (&b.enc.u, &b.enc.vs));
+            assert!(a.opening_to.is_some() && a.opening_auditor.is_some());
+            assert_eq!(
+                (&a.opening_to, &a.opening_auditor),
+                (&b.opening_to, &b.opening_auditor)
+            );
+        }
+    }
+
+    /// Between step A and step B only the auditor moves (its key and version, the key alone, the version alone): another
+    /// `seed_out`, another `(r, e1, e2)`, an entry of its own in the guard, the first one kept.
+    #[test]
+    fn auditor_only_rotation_new_seed_new_randomness() {
+        let (w, t) = (wallet(), token());
+        let h = spend(&w);
+        let op = Op::StepB {
+            record_salt: [0x51; 16],
+        };
+        let build =
+            |aud, amount| h.vectors_payout(&t, op, &nf(4), &keys(&opening(Some(aud))), amount);
+        let sets = [(3, 5), (4, 6), (4, 5), (3, 6)];
+        let mut seen: Vec<Built> = vec![];
+        for aud in sets {
+            let b = build(aud, W)
+                .unwrap_or_else(|e| panic!("the rotation to {aud:?} takes a new seed: {e:?}"));
+            for x in &seen {
+                assert_ne!(x.enc.r, b.enc.r, "{aud:?}: r");
+                assert_ne!(x.enc.e1, b.enc.e1, "{aud:?}: e1");
+                assert_ne!(x.enc.e2, b.enc.e2, "{aud:?}: e2");
+            }
+            on_credit(&b, Some(aud), |c| {
+                assert_eq!(check_recipient(&kem_to(), c), Ok(Some(digits(W))));
+            });
+            seen.push(b);
+        }
+        for aud in sets {
+            assert_eq!(
+                code(build(aud, W + 1)),
+                "Argument",
+                "{aud:?}: its own entry"
+            );
+        }
+        // the same without openings: the seed alone keeps the two builds apart
+        let plain = |aud| {
+            let k = keys(&fields(Some(aud)));
+            h.vectors_payout(&t, op, &nf(4), &k, W).unwrap()
+        };
+        assert_ne!(rand(&plain((3, 5))), rand(&plain((4, 6))), "no openings");
+    }
+
+    /// A withdraw and a ragequit of one note under one salt share no seed; a step B's label is the withdraw's.
+    #[test]
+    fn withdraw_and_ragequit_labels_differ() {
+        let (w, t) = (wallet(), token());
+        let h = spend(&w);
+        let salt = [0x61; 16];
+        let k = salted(fields(None), salt);
+        let build = |op| rand(&h.vectors_payout(&t, op, &nf(5), &k, W).unwrap());
+        let (a, r) = (build(Op::Withdraw), build(Op::Ragequit));
+        assert_ne!(a, r, "one label for both");
+        assert_eq!(a, build(Op::StepB { record_salt: salt }));
+        for (ragequit, got) in [(false, a), (true, r)] {
+            let seed = seed_out(&h, ragequit, nf(5), salt, None);
+            let leg = op::leg_seed(&seed, &RECIPIENT, &pk(2));
+            let e = pqz_ffi::pqzl::enc(&[&pk(2)], &[digits(W)], &leg).unwrap();
+            assert_eq!((e.r.to_vec(), e.e1.to_vec(), e.e2.clone()), got);
+        }
+    }
+
+    /// Without the auditor copy `pk_a` is empty (`keccak256` of no bytes, never the zero word) and `kv_a` is 0.
+    #[test]
+    fn no_auditor_copy_uses_empty_key_and_version_0() {
+        const EMPTY: &str = "c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470";
+        assert_eq!(hex::encode(keccak(&[])), EMPTY);
+        let (w, t) = (wallet(), token());
+        let h = spend(&w);
+        let k = keys(&fields(None));
+        let got = h
+            .vectors_payout_leg_seed(&t, false, &nf(6), [0x71; 16], &k)
+            .unwrap();
+        let seed = seed_out(&h, false, nf(6), [0x71; 16], None);
+        assert_eq!(got, op::leg_seed(&seed, &RECIPIENT, &pk(2)), "empty key, 0");
+        let b = h.vectors_payout(&t, Op::Withdraw, &nf(6), &k, W).unwrap();
+        assert_eq!(b.enc.vs.len(), 1, "no auditor copy");
+        assert!(b.opening_to.is_none() && b.opening_auditor.is_none());
+    }
+
+    /// From the record's salt and the keys at the blob's versions, both the spend and the full view handle rebuild the leg
+    /// seed that re-encrypts to the payout; a neighbouring version does not.
+    #[test]
+    fn recovery_rebuilds_the_same_leg_seed() {
+        let (w, t) = (wallet(), token());
+        let h = spend(&w);
+        let full = h.full_view().unwrap();
+        for (op, aud) in [
+            (Op::Withdraw, None),
+            (Op::Withdraw, Some((3, 5))),
+            (Op::Ragequit, Some((3, 5))),
+        ] {
+            let k = keys(&fields(aud));
+            let b = h.vectors_payout(&t, op, &nf(7), &k, W).unwrap();
+            let rq = op == Op::Ragequit;
+            let leg = h
+                .vectors_payout_leg_seed(&t, rq, &nf(7), b.salt, &k)
+                .unwrap();
+            assert_eq!(
+                full.vectors_payout_leg_seed(&t, rq, &nf(7), b.salt, &k)
+                    .unwrap(),
+                leg,
+                "the full view"
+            );
+            let (pk_r, pk_a) = (pk(2), pk(3));
+            let pks: Vec<_> = [&pk_r, &pk_a][..b.enc.vs.len()].to_vec();
+            let again = |leg| pqz_ffi::pqzl::enc(&pks, &vec![digits(W); pks.len()], leg).unwrap();
+            let e = again(&leg);
+            assert_eq!((&e.u, &e.vs), (&b.enc.u, &b.enc.vs), "{op:?} {aud:?}");
+            let other = with(fields(aud), json!({"keyVersion": hx(&4u64.to_be_bytes())}));
+            let leg = h
+                .vectors_payout_leg_seed(&t, rq, &nf(7), b.salt, &keys(&other))
+                .unwrap();
+            assert_ne!(again(&leg).u, b.enc.u, "another recipient version");
+        }
+    }
+
+    /// A source that fails (after writing) or leaves the buffer zero: `Rng`, no payout. A step B draws nothing and is
+    /// built all the same.
+    #[test]
+    fn salt_refused_when_randomness_fails_or_is_zero() {
+        let (w, t) = (wallet(), token());
+        let h = spend(&w);
+        let k = keys(&fields(None));
+        let step_b = Op::StepB {
+            record_salt: [0x81; 16],
+        };
+        for mode in [Rng::Fails, Rng::LeavesZero] {
+            for op in [Op::Withdraw, Op::Ragequit] {
+                vectors_pqz_pool_rng(Rng::Os);
+                assert!(h.vectors_payout(&t, op, &nf(8), &k, W).is_ok(), "control");
+                vectors_pqz_pool_rng(mode);
+                let r = h.vectors_payout(&t, op, &nf(8), &k, W);
+                assert_eq!(code(r), "Rng", "{mode:?} {op:?}: no salt");
+            }
+            assert!(h.vectors_payout(&t, step_b, &nf(8), &k, W).is_ok());
+        }
+        vectors_pqz_pool_rng(Rng::Os);
+    }
+
+    /// A step-A record whose salt is the zero word is no record: `Argument`.
+    #[test]
+    fn step_b_without_a_record_salt_refused() {
+        let (w, t) = (wallet(), token());
+        let h = spend(&w);
+        let k = keys(&fields(None));
+        let build = |s| h.vectors_payout(&t, Op::StepB { record_salt: s }, &nf(9), &k, W);
+        let mut one = [0; 16];
+        one[15] = 1;
+        assert_eq!(code(build(one)), "accept", "control");
+        assert_eq!(code(build([0; 16])), "Argument", "a zero record salt");
+    }
+
+    /// Keys the encryption refuses (the auditor's equal to the recipient's, which would publish digit differences under one
+    /// randomness; a coefficient `≥ q`) and an opening key that is no scheme-1 key: an error, nothing returned.
+    #[test]
+    fn payout_refuses_equal_and_malformed_keys() {
+        let (w, t) = (wallet(), token());
+        let h = spend(&w);
+        let run = |f: &Value| code(h.vectors_payout(&t, Op::Withdraw, &nf(10), &keys(f), W));
+        let good = opening(Some((3, 5)));
+        assert_eq!(run(&good), "accept", "control");
+        let equal = with(good.clone(), json!({"auditorKey": hx(&pk(2))}));
+        assert_eq!(run(&equal), "Argument", "one key for both");
+        let mut big = pk(2);
+        big[..8].copy_from_slice(&[0xFF; 8]);
+        let big = with(good.clone(), json!({"pqzKey": hx(&big)}));
+        assert_eq!(run(&big), "Argument", "a coefficient above q");
+        for k in ["openKem", "auditorOpenKem"] {
+            let mut scheme = open_kem_pk(&kem_to());
+            scheme[0] = 2;
+            let f = with(good.clone(), json!({k: hx(&scheme)}));
+            assert_eq!(run(&f), "KemCheck", "{k} of scheme 2");
+        }
+    }
+
+    /// The prover behind the facade's draw, on the mapping every target uses: a source that fails or leaves zeros gives
+    /// `Rng`, no proof, the prover not called; L0's own randomness refusals are the same error, any other is `Argument`.
+    #[test]
+    fn prove_refused_when_randomness_fails_or_is_zero() {
+        let run = |mode| {
+            let mut got = vec![];
+            vectors_pqz_pool_rng(mode);
+            let r = vectors_pqz_pool_proved(|rnd| {
+                got.push(*rnd);
+                Ok(vec![1])
+            });
+            vectors_pqz_pool_rng(Rng::Os);
+            (r.map_err(|e| e.code()), got)
+        };
+        let (a, b) = (run(Rng::Os), run(Rng::Os));
+        assert_eq!((&a.0, a.1.len()), (&Ok(vec![1]), 1), "control");
+        assert_ne!(a.1, b.1, "fresh bytes per proof");
+        for mode in [Rng::Fails, Rng::LeavesZero] {
+            assert_eq!(run(mode), (Err("Rng"), vec![]), "{mode:?}: no proof");
+        }
+        for (e, want) in [
+            ("OS randomness", "Rng"),
+            ("host randomness failed", "Rng"),
+            ("host randomness all zero", "Rng"),
+            ("witness", "Argument"),
+        ] {
+            let r = vectors_pqz_pool_proved(|_| Err(ProveError::Pqzh(e)));
+            assert_eq!(code(r), want, "L0's {e}");
+        }
+    }
+}
