@@ -151,7 +151,7 @@ Committed (§3), and steps 8 and 9 of §4 do not exist for them. A lane is what 
   for a record (the dedicated version after version 1, the request after its version, a republication after the new
   version) is prepared and signed only once that record has landed at a final block; its row is created then, in
   the same group. Until then the step has no row and is shown as pending. What the SDK keeps to know that the step
-  is owed is not a row and not a state of this page; the specs do not name it (§9 point 4).
+  is owed is not a row and not a state of this page: ZAP-0078's owed-step record keeps it (§9 point 4).
 - **`zether_anon_ragequit_prove` writes no row.** It is a `prepare` that decrypts (the reads first, then the
   facade's proof, nothing after: step 1) and whose output is the handoff, not a prepared value: it signs nothing,
   sends nothing and has no `submit`. `zether_anon_ragequit_sign` proves nothing and opens no note: it checks the
@@ -203,7 +203,7 @@ the fact behind each):
 | Class | Ended values |
 |---|---|
 | both deposits, both withdraws, the ragequit, the cooperative exit | `landed`, `consumed`, `expired` |
-| ASP root | `landed`, `consumed`, `expired`; a post shown "sequence passed" has no value yet (§9 point 4) |
+| ASP root | `landed`, `consumed`, `expired`; a post shown "sequence passed" is stored `consumed` ([ZAP-0077](2026-11-30-zether-anonymity-sdk.md#ZAP-0077)) |
 | exclusion, relayed | `landed`, `consumed`, `expired` (CLI-SDK-0018) |
 | exclusion, direct | `landed`, `reverted`, `consumed` (a native send: `tx_state`) |
 | payment KEM version, published request | `landed`, `reverted`, `consumed`; never `expired`: a registry write has no block bound |
@@ -572,13 +572,14 @@ Each new test of §6 is shown red once through `scripts/mutant_guard.py`
    - **The relayed exclusion's cancel.** ZAP-0077 says "no pool operation has a cancel" and, in the next sentence,
      that the relayed exclusion keeps CLI-SDK-0018's facts (the router's event and nonce). §5 reads the first as
      said of pool entries and leaves the router lane's cancel as CLI-SDK-0018 has it.
-   - **An ASP root shown "sequence passed".** ZAP-0077 gives the display and that the `seq` was taken. It names
-     no stored value for the row; §3's Ended values have none for it.
+   - **An ASP root shown "sequence passed": closed.** [ZAP-0077](2026-11-30-zether-anonymity-sdk.md#ZAP-0077)
+     (2026-12-22) names its stored value: `consumed`, or `landed` where a final read holds the event of its own root.
    - **A published request's end.** ZAP-0077's "When an operation ends" lists a payment KEM version and not a
      published request; the request's own row says pending "until it lands or is dead (the token's count passed
      its `seq`)". §4 takes that row and stores that end as `consumed`.
-   - **A step that is owed and not yet signed** (owner 2026-12-09). It has no row. Where the SDK keeps that it is
-     owed, so that it is shown as pending after a restart, is not stated.
+   - **A step that is owed and not yet signed: closed** (owner 2026-12-09, 2026-12-22). It has no row. The owed-step record of
+     [ZAP-0078](2026-11-30-zether-anonymity-sdk.md#ZAP-0078) (Change of 2026-12-22) keeps it, and after a restart it is
+     signed only on a new confirmation.
    - **`zether_anon_ragequit_prove`.** No rule gives it a state. §2 reads ZAP-0077's output column: it returns
      the handoff and writes no row.
 

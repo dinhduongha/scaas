@@ -21,7 +21,8 @@
 //! as it was. Record types (one byte in the record's AAD): 1 a deposit's public data, 2 a paid request, 3 an issued
 //! request, 4 the dedication entries, 5 a pending `setPaymentRequest`, 6 an approved role-2 attestation, 7 a `check`
 //! confirmation, 8 a line's public outputs, 9 an owed step (ZAP-0074's Change of 2026-12-22 (6)); `recordScope` 0 the
-//! handle's pool, 1 the UA as a whole (`chainUid` and `token` zero in the key and the AAD; the spend handle only). A record call returns the plaintext; a kept entry's call never does. UNAUDITED.
+//! handle's pool, 1 the UA as a whole (`chainUid` and `token` zero in the key and the AAD; the spend handle only). A record call
+//! returns the plaintext; a kept entry's call never does. UNAUDITED.
 use super::delivery::{Note, Rd};
 use super::{canonical, key_used, Word, ZetherPoolSpend};
 use crate::facade::zether::BOX_MAX;
