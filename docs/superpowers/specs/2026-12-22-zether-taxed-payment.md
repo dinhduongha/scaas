@@ -10,7 +10,7 @@ tax account's holder ("the state") learns the tax, buyer and seller know the pay
 and a buyer who underpays has no valid proof. Built before the freeze.
 
 **Source.** [research/2026-12-22-zether-tax.md](../../research/2026-12-22-zether-tax.md) (the design, its estimates
-and the owner's answer Z1), a fixed input; the shared rules and their owner rulings R1 to R26 in the
+and the owner's answer Z1), a fixed input; the shared rules and their owner rulings R1 to R29 in the
 [PQZ spec](2026-12-22-pqz-taxed-payment.md). Neither is reopened; where this spec differs from the research note,
 [§11](#11-deviations-and-conflicts) says so and why.
 
@@ -46,13 +46,14 @@ EIP-2537 on the chain with the verifier contracts.
 | Z-R12 | At every taxed payment the tax account and a hidden-fee payee take the fee-leg seat; the payee is not read (R22, for Zether) | [ZTX-0022](#ZTX-0022) |
 | Z-R13 | The terms an earlier payment was proven against are not kept in state after its class changed: the record holds the class id | [ZTX-0023](#ZTX-0023) |
 | Z-R15, Z-R16 | Replaced by Z-R17. First: the request optional with a token setting that required it; then per-seller tax classes under bit 34 and no standing request | [ZTX-0003](#ZTX-0003) |
-| Z-R17 | **The contract never sees or checks a seller's request** (the ruling of PTX-0015, for Zether; it replaces Z-R6, Z-R7, Z-R15 and Z-R16). The payer names a live class of the token, bound by the proof; the entry checks that the class is live and the proof that the tax meets it. No request struct, signature, setting or per-seller class exists on chain. The invoice is off chain and carries the class; the seller's signature on it is an option that only the buyer's wallet checks. The seller compares `taxClass`, the amount and `payNo` before it delivers. Bit 34 holds the seller's tax account only | [ZTX-0003](#ZTX-0003), PTX-0015 |
+| Z-R17 | **The contract never sees or checks a seller's request** (R29 of the PQZ spec and its PTX-0015, for Zether; it replaces Z-R6, Z-R7, Z-R15 and Z-R16). The payer names a live class of the token, bound by the proof; the entry checks that the class is live and the proof that the tax meets it. No request struct, signature, setting or per-seller class exists on chain. The invoice is off chain and carries the class; the seller's signature on it is an option that only the buyer's wallet checks. The seller compares `taxClass`, the amount and `payNo` before it delivers. Bit 34 holds the seller's tax account only | [ZTX-0003](#ZTX-0003), PTX-0015 |
 | Z-R14 | `ua-rs` keeps its opaque `msig` member call beside a new checked one (R26); accepted, not to be closed. A Zether payer and seller have one key each, so on this route it reaches only an `msig` that signs the relaying envelope | [CLI-SGN-0088](../../decisions/CLI-SGN-0088.md), §6.4 |
 
 Z-R6 to Z-R9 are the owner's rulings after the first review of this spec (2026-12-22); Z-R10 to Z-R17 those of the
 same day after the Codex review, whose findings were verified before they were fixed (ARCH-POS-0037). The rulings
-R1 to R26 of the PQZ spec bind here wherever they speak of the shared rules; R8, R12, R18 and R24 speak of PQZ
-mechanisms (sealed openings, parameter sets, the opening KEM key) and have no Zether reading.
+R1 to R29 of the PQZ spec bind here wherever they speak of the shared rules (R27, the key cache, and R29, no
+request on chain, among them); R8, R12, R18, R24 and R28 speak of PQZ mechanisms (sealed openings, parameter
+sets, the opening KEM key, the verifier fee of a landing) and have no Zether reading.
 
 ## 2. Scope
 
@@ -164,17 +165,29 @@ the proof; the contract never sees a seller's request** (Z-R17; PTX-0015).
   setting or refusal speaks of a seller's request: there is no `ZetherTaxRequest`, no request that a token
   requires, no standing request, and no set of classes per seller. Bit 34 holds the seller's tax account and
   nothing else (ZTX-0002).
-- **The invoice is off chain and carries the class** (PTX-0015's invoice): the seller's UA, the class, the
-  amount and the reference, by the seller's own carrier. **The seller's signature on an invoice is an option
-  that only the buyer's wallet checks**; the token, the node and a relayer never see it.
+- **The invoice is off chain and carries the class: PTX-0015's invoice, unchanged.** It is the QR `pay-request`
+  on the amount-hidden path ([CLI-QR-0002](../../decisions/CLI-QR-0002.md),
+  [QR §3.2](2026-11-28-qr-payloads.md#taxed-request)), which serves a Zether token as it serves a PQZ one: the
+  chain, the `token`, the seller's UA `to` (here its Zether UA), `amount` (the net `N` in public base units,
+  `N × shieldScale`), `tax_class`, the reference as `meta` or `pay_id`, and `valid_until`. No field is added for
+  Zether.
+- **The seller's signature on an invoice is the `pay-request`'s own option, and only the buyer's wallet checks
+  it** (PTX-0015): under the off-chain purpose `scaas.ua.purpose.pay-request.v1`, by `to`; a wrong one is
+  `QrSignatureInvalid` and nothing is built; an unsigned invoice is shown as unsigned and the buyer may go on.
+  The token, the node and a relayer never see it.
+- **The wallet and the builder** are PTX-0015's: the class comes from the invoice or, with none, from the
+  person's choice among the token's live classes (`confTaxClasses()`); a builder never picks one
+  (`TAX_CLASS_REQUIRED`, `TAX_CLASS_NOT_LIVE`, and `TAX_CLASS_NOT_REQUESTED` for a class other than the
+  invoice's).
 - **What the seller checks.** The class of every payment is in its record (`taxedEntry.taxClass`, ZTX-0023) and
   in the event. The seller reads it with the amount and `payNo` and delivers only when all three are what its
-  invoice asked; a payment in another live class is one it does not deliver against, as one of a wrong amount.
-  The token does not promise that the class is the one the seller wanted.
-- **Integrator note: a Zether key that signs is the key that spends.** A Zether account has one key. This
-  matters only for the option of signing invoices: a seller that signs them with its Zether key keeps that
-  secret in the signer that issues them, and one that does not sign, or signs with another key of its own
-  choosing that its buyers know, keeps the Zether secret offline. Nothing on chain needs it for a sale.
+  invoice asked; a payment in another live class is one it does not deliver against, as one of a wrong amount
+  (accepted, R29). The token does not promise that the class is the one the seller wanted.
+- **Integrator note: a Zether seller that signs its invoices signs with the key that spends.** The signer of a
+  `pay-request` must be `to`, and a Zether UA has one key. So this concerns the signing option only: a seller
+  that signs keeps its Zether secret in the signer that issues its invoices; a seller that does not want that
+  issues unsigned invoices, which the buyer's wallet shows with the Caution, and its secret stays offline.
+  Nothing on chain needs the key for a sale.
 
 *Tests:* `ZetherTax.t.sol` **`test_class_payerNamed`** (with one live class and with three: a payment that names
 a live class lands in it and `taxedEntry.taxClass` equals it; an unknown and a retired class are refused by
@@ -184,8 +197,9 @@ without `taxClass` lands the changed call), `test_noRequestSurface` (the ABI of 
 and the node's row hold no request type, parameter, field or refusal; a mutant entry that takes one more
 parameter turns the selector pin red). `ua-rs` `ztax_seller_checks_class` (the seller's reader returns the class
 of the record with `N` and `payNo`; an invoice for class 1 paid in class 2 is reported as not matching; the
-control matches), `ztax_invoice_signature_wallet_only` (a signed invoice whose signature does not verify: the
-wallet refuses before any read or proof, zero sends; an unsigned invoice builds; the calldata built from a
+control matches), `ztax_invoice_signature_wallet_only` (a `pay-request` of a kind 10 token with `tax_class`, signed by the
+seller's Zether key, verifies; one whose signature does not verify is `QrSignatureInvalid`: the wallet refuses
+before any read or proof, zero sends; an unsigned invoice builds; the calldata built from a
 signed and from an unsigned invoice of equal content is byte-identical), `ztax_warns_paid_payId` (the wallet's
 warning before it pays a `payId` its own record holds as paid).
 
@@ -980,7 +994,7 @@ is touched.
 
 - **`ua-rs` (SPECIFIED):** under its feature `zether` it wraps the prover's taxed build (`wallet/entries`), reads
   the classes, `minAmt`, the accounts, the floors, the auditor key and the keys through a list of nodes under
-  [ZTX-0005](#ZTX-0005)'s rule, before any draw, and checks each leg's key against its UA; takes the class from its caller (the invoice's) and picks none itself; checks an invoice's signature when it carries one, before any read or proof, and sends nothing of it to the chain (ZTX-0003); keeps public keys by PTX-0043's cache rule (R27: a Zether key and a
+  [ZTX-0005](#ZTX-0005)'s rule, before any draw, and checks each leg's key against its UA; takes the class from its caller (the invoice's) and picks none itself (`TAX_CLASS_REQUIRED`, `TAX_CLASS_NOT_LIVE`, `TAX_CLASS_NOT_REQUESTED`, PTX-0015); checks an invoice's signature when it carries one, before any read or proof, and sends nothing of it to the chain (ZTX-0003); keeps public keys by PTX-0043's cache rule (R27: a Zether key and a
   KEM version's record, immutable bytes with the result of their check; never the assignment, the auditor key
   or `paymentKemLatest`); authenticates a payment KEM record before it seals to it (ZTX-0004); warns before it pays
   a `payId` its own record holds as paid; signs the relaying envelope; reads a receiver's taxed
@@ -995,7 +1009,7 @@ is touched.
 
 The PQZ spec's §6.5 flow with Zether's names: one call that reads the terms, takes the class the caller names (the invoice's), builds and submits or relays; on `TaxAccountMismatch`, `TaxTermsMismatch` or
 `FeeFloorMismatch` it re-reads and asks the wallet to **prove again**, never silently; on `ConfTaxClassRetired`
-it asks the caller for the class again. A second call makes a seller's invoice (the class, the amount, the reference), signed or not (ZTX-0003). Before it pays a `payId` its own record holds as paid it warns and waits
+it asks the caller for the class again. A second call makes a seller's invoice, the `pay-request` of PTX-0015 with `tax_class`, the price and the reference, signed or not (ZTX-0003). Before it pays a `payId` its own record holds as paid it warns and waits
 for the caller. It shows
 `N`, `T`, `F`, the class, its mode and bounds and what ZTX-0005 resolved (the tax account, whether the auditor
 reads, each envelope's recipient and version) before the proof, and waits for the user when the tax account is
@@ -1039,7 +1053,7 @@ taxed build above the built table's cap is produced; the transfer builds keep th
 ### 6.6 L5 to L7 (PLANNED) and the node (SPECIFIED)
 
 `scaas-app` and the TUI show a taxed Zether payment, its class and terms and the seller's order match, and carry
-the seller's invoice with its class in the QR `pay-request` and the PqChat carrier; PLANNED with their own rounds, because their
+the seller's invoice, the QR `pay-request` with `tax_class` (CLI-QR-0002), in the QR and the PqChat carrier; PLANNED with their own rounds, because their
 screens depend on the SDK call and on no rule of this spec.
 
 <a id="ZTX-0031"></a>**ZTX-0031 — The node relays on public words only** (PTX-0040 for Zether).

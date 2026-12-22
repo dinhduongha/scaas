@@ -344,7 +344,8 @@ Z-R17; PTX-0015):
   it. Whoever submits the transaction cannot change it: a changed `taxClass` is `BadProof`.
 - No request struct, signature, parameter, job field, setting or per-seller class exists; the entry has no
   signature of anyone.
-- The invoice is off chain and carries the class; the seller's signature on it is an option that only the
+- The invoice is off chain and carries the class: the QR `pay-request` with `tax_class` (PTX-0015,
+  [CLI-QR-0002](../../decisions/CLI-QR-0002.md)); the seller's signature on it is an option that only the
   buyer's wallet checks. The seller reads `taxClass` in the tax record and compares it with the amount and
   `payNo` before it delivers.
 
