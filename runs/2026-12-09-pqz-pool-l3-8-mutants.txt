@@ -1,0 +1,9 @@
+# 8 mutants at commit 547212f59 (name | outcome | test)
+delivery-aad-omits-anchor | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_delivery -- --exact aad_binds_anchor_under_a_fixed_key
+delivery-anchor-always-leaf | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_delivery -- --exact delivery_rows
+creator-memo-id-omits-salt | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_delivery -- --exact creator_memo_id_single_use
+open-returns-rho | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_delivery -- --exact open_returns_no_rho_no_seedleg
+open-two-codes | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_delivery -- --exact open_refusal_one_code
+open-accepts-k-zero | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_delivery -- --exact delivery_refusals
+open-anchor-words-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_delivery -- --exact open_refusal_one_code
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded
