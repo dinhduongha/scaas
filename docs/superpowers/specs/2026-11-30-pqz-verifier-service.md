@@ -121,6 +121,14 @@ authentication field, the subject, the statement view and the op byte:
 | `mtxPoolLink` | 14 | `poolNoteOut` | `requestSig` | `relayer`, or the recipient of the nullifier record at the pinned block | `poolLinkStatement(l, link)` | `poolPsid()` |
 | `verifyTransferAmount` | 4 (`kind` 0), 5 (`kind` 1, 2) | `disclose` | `requestSig` | the owner of the disclosed kind (below) | `disclosureStatement` | `proofSystemId()` |
 
+**Change (owner 2026-12-22; SPECIFIED, nothing built).** The map gains the row of the taxed pool payout: entry
+`mtxPoolPayWithTax`, op byte 17, class `poolNoteOut`, `requestSig`, subject `relayer` or the recipient of
+`poolStepA(nf)` at the pinned block, view `poolPayWithTaxStatement(b, out)`, `proofSystemId` `poolTaxPsid()`;
+VS-0018 step 7 runs on every key the statement names (the payee's, the tax account's, the fee payee's, the
+auditor's). A disclosure of a leg of such an entry takes as subject the owner of the selected leg, found by the
+blob record (`pool`, `feeShared`, `other`), or the entry's auditor, in place of the pool payout's "leg-0 receiver"
+([PPX-0063](2026-12-22-pqz-pool-taxed-payment.md#PPX-0063)).
+
 The op byte is the first byte of the token's proof buffer `u8(op) ‖ be32(len) ‖ statement ‖ proof` (`PqzCore._buffer`): it
 enters `authDigest` and frames the proof check (VS-0018 step 8). A known entry the configuration does not serve is
 `OP_NOT_SERVED`; an entry outside the map has no type to decode by and is `BAD_REQUEST` (VS-0007). A party read from state that
