@@ -622,11 +622,11 @@ nullifier rests sealed in the line record and appears in no log, event, trace or
 no line record; **the loop ends**: a line is matched again only when the run returned a nullifier other than the
 one handed, a line returned waiting or as it was is handed once more with the named evidence from the same read
 (this bounds "retry it with the missing evidence" above), then committed as waiting with its record's ordinal,
-shown waiting, and handed first by the next scan: at most two continuations per spend record of the new pages and
-two per line found waiting; **a record behind its checkpoint**: the checkpoint (Task 6's record) carries ZAP-0078's
+shown waiting, and matched from that ordinal by the next scan: at most two continuations per spend record of the
+ranges matched; **a record behind its checkpoint**: the checkpoint (Task 6's record) carries ZAP-0078's
 `linesDigest` over the live and waiting line records and their entries, written in their commit and taken again
-before any match, and a difference drops the pool scope's line records, entries and checkpoint and rereads from
-position 0; a line whose root lies at or above a surviving checkpoint's leaf count is dropped whole; the version
+before any match, and a difference drops the pool scope's line records, head entries and checkpoint and rereads
+from position 0; a line whose root lies at or above a surviving checkpoint's leaf count is dropped whole; the version
 list is read under ARCH-POS-0015's decryption-read rule and a list above the bound refuses the scan. Tests:
 `scan_rereads_when_a_line_record_is_behind_its_checkpoint` (an entry and line record of one spend earlier put back
 under the newer checkpoint, over a plain `SecureStore`: a reread from 0, the note shown spent; the untouched store
@@ -640,9 +640,42 @@ scan with the evidence served follows it; the evidence served at once, the contr
 positive control); `version_list_above_the_bound_refused_before_any_element` (the element reads counted at zero; a
 list at the bound scanned, the control); `version_of_another_seed_skipped` (a group UA: the member's own versions
 tried, the other member's skipped with no fault); `version_list_read_under_the_decryption_read_rule` (one node
-leaving version 2 out: under the majority option the delivery found). Mutants: `scan-skips-the-lines-digest`,
+leaving version 2 out: under the majority option the delivery found; that node alone under the default mode, the
+control: not found, no fault shown). Mutants: `scan-skips-the-lines-digest`,
 killed by the first; `scan-rematches-an-unchanged-nullifier`, killed by the waiting test's count;
 `version-list-elements-before-length`, killed by the bound test; `scan-keeps-a-line-rooted-past-the-cut`.
+
+**Added (fix of 2026-12-22 after the re-review, R1–R5; ZAP-0078's "what a match covers", "the spend records below
+the checkpoint" and "a mismatch and a cut delete only what a reread writes again").** Required properties: **a
+note is shown live only after its nullifier was compared with every spend record from its floor to the read's
+spend count**, whichever call gave the line that nullifier (a continuation: one above the record that made the
+change; a root at or above the starting checkpoint's leaf count: that checkpoint's spend count; any other root,
+0), and is shown waiting until then; a waiting line is matched from its kept ordinal, so its record matches again
+with no step of its own; an opening imported outside a scan (Task 9) is committed waiting from ordinal 0; the
+spend records below the checkpoint come from kept spend pages or from `poolSpends` read whole from position 0, and
+are read only when a lower end or floor lies below the checkpoint; the line record gains no field; a discarded
+checkpoint lowers a waiting line's ordinal to the surviving spend count; **a digest mismatch and a cut delete
+only line records, the checkpoint and head entries**, never an imported, outgoing or reopenable entry nor another
+record of the scope, and the reread is handed the kept root entries; every commit that writes or deletes a line
+record or its entry (Tasks 7, 9, a landed spend, a cut) writes `linesDigest` with it; the digest's bytes are
+ZAP-0078's. Tests, each compared with a fresh wallet's scan of the same read, and each with the unspent case as
+its control (the note shown live, so the test can fail both ways):
+`waiting_line_resolved_is_matched_through_the_passed_pages` (the delivery evidence withheld, the change spent in a
+page that scan passed, the evidence then served: the note shown spent);
+`line_restarted_at_its_root_is_matched_from_zero` (two spends below the checkpoint, the head entry no longer held:
+followed through both); `imported_opening_spent_below_the_checkpoint_never_shown_live` (shown waiting after the
+import, spent after the scan); `later_version_delivery_spent_below_the_checkpoint_shown_spent`;
+`spend_pages_below_the_checkpoint_read_from_zero_or_not_at_all` (the trace of each case above holds no
+`poolSpends` read that starts anywhere but position 0 or the checkpoint's position, a planted read at a kept
+ordinal failing the check as the positive control; a scan with no waiting line and no gain below its checkpoint
+reads no spend word below it, counted); `digest_mismatch_keeps_imported_and_outgoing_entries` (a line rooted at
+an imported opening and, under `LINEAGE`, an outgoing deposit's opening: after the reread the imported note shown
+and spendable, the outgoing opening held, the head entries equal to a fresh wallet's; the same store with no
+mismatch scanning from its checkpoint, the control); `import_between_scans_needs_no_reread` (the second scan reads
+no leaf page below its checkpoint); `lines_digest_known_answer` (two fixed line records and entries; a third
+record changing it). Mutants: `scan-matches-a-gained-nullifier-from-the-checkpoint`, killed by the first four;
+`scan-reads-spends-from-a-kept-ordinal`, killed by the trace test; `mismatch-drops-every-entry`, killed by the
+digest test; `import-commits-without-the-digest`, killed by the import test's page count.
 
 **Added (L3 plan review U-10, 2026-12-14; ZAP-0053's recovery on `dev`):** `poolRecover` (L3 Task 22) also returns a deposit as `unattributed`, as `own or outgoing, undetermined`, and a line's successor as `not followed`; the scan keeps each as returned, shows an `unattributed` deposit as such and outside the history and the balance, and turns it into an outgoing or an own one only from a record of the sealed store (Task 5), never by inference.
 

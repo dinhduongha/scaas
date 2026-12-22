@@ -1264,15 +1264,27 @@ each line is cut back to its spends below the surviving checkpoint's counts, a l
 the surviving leaf count is dropped whole, and a line whose entry is unmatched or no longer held starts again at
 its root. The notes shown equal a fresh wallet's over the same final read. The rule is a spend or a full handle's
 (an incoming handle has no nullifier). The nullifier is secret-derived, no public output: it rests sealed in the
-line record and is never logged or sent. Three rules of ZAP-0078's Change bind here word for word (fix of
-2026-12-22, review P2-1, P2-3): **the loop ends** (a line is matched again only on a nullifier other than the one
+line record and is never logged or sent. These rules of ZAP-0078's Change bind here word for word (fix of
+2026-12-22, review P2-1, P2-3, re-review R1 to R4): **what a match covers** (a note is shown live only after its
+nullifier was compared with every spend record from its floor to the read's spend count, whichever call gave the
+line that nullifier, and is shown waiting until then; the floor is one above the record that made a change, the
+starting checkpoint's spend count for a root at or above its leaf count, and 0 for any other root: a fresh scan's,
+an imported opening's, a later-listed version's delivery's, a restarted line's; so "the new pages" above holds for
+a live line's kept nullifier alone, and a waiting line is matched from its kept ordinal); **the spend records
+below the checkpoint** (kept pages, or the spend pages read whole from position 0, never a page chosen by an
+ordinal of the wallet's own, and read only when a lower end lies below the checkpoint); **the loop ends** (a line is matched again only on a nullifier other than the one
 handed; a line returned waiting or as it was is handed once more with the named evidence, then kept as waiting
-with its record's ordinal and shown waiting; at most two calls per spend record of the new pages and two per line
-found waiting); **a record behind its checkpoint** (the checkpoint carries `linesDigest` over the live and waiting
-line records and their entries, taken again before any match, a difference dropping the pool scope's lines and
-checkpoint and rereading from position 0; a store put back whole is consistent and not detected); and what a
+with its record's ordinal and shown waiting; at most two calls per spend record of the ranges matched); **a
+record behind its checkpoint** (the checkpoint carries `linesDigest`, ZAP-0078's bytes, over the live and waiting
+line records and their entries, written by every commit that writes one of them, taken again before any match, a
+difference dropping the pool scope's line records, head entries and checkpoint and rereading from position 0; a
+store put back whole is consistent and not detected); **a mismatch and a cut delete only what a reread writes
+again** (never an imported replacement opening, an outgoing deposit's opening or an opened delivery's entry, nor
+another record of the scope: the reread is handed them as roots, and one goes only when `ua-rs` returns it
+unmatched); and what a
 continued line is named by (PQP-0112's Change (2)).
-Tests: ZAP-0078's, in this pool's terms, the earlier-pair case with its control and the waiting case among them.
+Tests: ZAP-0078's, in this pool's terms, the earlier-pair case with its control, the waiting case, the four
+gains below the checkpoint with their controls and the mismatch over an imported opening among them.
 
 **Change (2026-12-22): a step that is owed and not yet signed.** A later step of a registry sequence (a first
 receive: the dedicated version after version 1, the request after its version; `pqz_anon_publish_kem`'s

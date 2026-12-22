@@ -1121,12 +1121,22 @@ confirmation, then one new row), `owed_step_signed_after_unlock_in_session` (its
 `owed_step_failing_a_check_at_prepare_refused_and_deleted`; mutants: the owed step signed at restart; the
 confirmation written to the record. Tasks 10 and 11 take PQP-0117's
 "following a line across scans" (the line record with its live nullifier kept sealed, the local match, the named
-words, no root input for a kept line, the loop's bound, the checkpoint's `linesDigest`) and PQP-0092's "the
+words, no root input for a kept line, the loop's bound, the checkpoint's `linesDigest`, what a match covers and
+its floor, the spend records below the checkpoint from kept pages or position 0, a mismatch and a cut deleting
+only line records, the checkpoint and head entries) and PQP-0092's "the
 versions a scan tries", with the Zether L4 plan's Task 7 tests of this day in this pool's terms, each by its name
 there: `scan_rereads_when_a_line_record_is_behind_its_checkpoint` with its control,
 `scan_ends_on_a_line_returned_waiting`, `version_list_above_the_bound_refused_before_any_element` (2,048 scanned,
-2,049 refused), `version_of_another_seed_skipped`; mutants: the digest not compared; a line matched again on an
-unchanged nullifier; the list's elements read before its length.
+2,049 refused), `version_of_another_seed_skipped`, and (re-review R1 to R5), each with the control named there,
+`waiting_line_resolved_is_matched_through_the_passed_pages`, `line_restarted_at_its_root_is_matched_from_zero`,
+`imported_opening_spent_below_the_checkpoint_never_shown_live`,
+`later_version_delivery_spent_below_the_checkpoint_shown_spent`,
+`spend_pages_below_the_checkpoint_read_from_zero_or_not_at_all`,
+`digest_mismatch_keeps_imported_and_outgoing_entries`, `import_between_scans_needs_no_reread`,
+`lines_digest_known_answer`, `version_list_read_under_the_decryption_read_rule` with its default-mode control;
+mutants: the digest not compared; a line matched again on an unchanged nullifier; the list's elements read before
+its length; a gained nullifier matched from the checkpoint only; a spend page read from a kept ordinal; every
+entry dropped at a mismatch; the import's commit without the digest.
 
 **Restated from the spec (Codex re-read of 2026-12-14):** PQP-0116's first-receive row (B-5, C-3; ZAP-0077's row): version 1 first, then, for a call that names or publishes a dedicated version, that version once version 1 has landed, then only the request the call names. Tests: `first_request_under_a_dedicated_version_registers_version_1_first`, the same for `pqz_anon_publish_request`, `publish_kem_of_a_dedicated_version_registers_version_1_first` (a later version-1 request then issued with no registration; red under the count trigger), `no_second_version_1_send`. A dedicated version already registered is not sent again (fix re-read P-2): `sparse_registry_with_version_7_alone_sends_version_1_only`, one case per call, the fixture holding no published or pending request (re-read 3, P-8): `pqz_anon_request` and `pqz_anon_publish_request`: version 1 the only `setPaymentKemKey`, the request then issued under the held record; `pqz_anon_publish_kem` of the same dedication: version 1 the only write, no request and no republication, then a request under 7 issued as the control (red on a second write of 7, `UAKemVersion`); mutant `first-receive-resends-a-registered-version`.
 

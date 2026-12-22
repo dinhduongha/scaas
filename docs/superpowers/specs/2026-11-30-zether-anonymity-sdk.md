@@ -185,7 +185,9 @@ against that file. `test/ua/UAStoreLayout.t.sol` pins them for Solidity alone. P
 Tests: versions 1 and 2 published and a delivery under 2: found by a scan whose caller names no version; a list
 longer than the bound refused before any element is read, a list at the bound scanned (the control); a listed
 version of another seed skipped, the own ones tried; a node that leaves version 2 out of the list: under the
-majority option the delivery under 2 found, the trace showing the list read under the decryption-read rule.
+majority option the delivery under 2 found, the trace showing the list read under the decryption-read rule; that
+node alone under the default mode (the control, re-review R5): the delivery not found and no fault shown, the
+stated limit.
 Mutants: only the list's first version tried, killed by the first case; the list's elements read before its
 length is checked, killed by the second. The payment-memo envelope of the
 [Zether tax note](../../research/2026-12-22-zether-tax.md) (research, no rule) would reuse this payment KEM record
@@ -685,38 +687,71 @@ for the line (root position, outcome, label, value, `passed`, `k`, `kemVersion`,
 `poolSpends` pages, the end, the live note's position) and the live note's nullifier, which is no public output:
 it is secret-derived and links the note to its later spend, so it rests sealed in the record and is never logged
 or sent. Beside the record rests the sealed entry of the line's live opening. This is a spend or a full handle's
-rule: an incoming handle has no nullifier and no `poolRecover`, and its notes stay `poolScan`'s. A scan from a
-checkpoint (i) matches each live line's kept nullifier against the `nf` of the spend records
-in the new pages, locally; (ii) for each match hands `poolRecover` that line's entry, the matching record, the leaf
+rule: an incoming handle has no nullifier and no `poolRecover`, and its notes stay `poolScan`'s.
+**What a match covers** (fix of 2026-12-22, re-review R1; one rule for every way a line gains a nullifier). A note
+is shown live only when its nullifier was compared with the `nf` of every spend record from the note's **floor** to
+the spend count of the read it is shown from, whichever call gave the line that nullifier; until then it is shown
+waiting. The floor is the lowest ordinal a record that spends the note can have: for a change, one above the
+ordinal of the spend record that made it; for a root whose leaf lies at or above the leaf count of the checkpoint
+the scan started from (a delivery, an own deposit, a `CREATOR` deposit found in the new pages), that checkpoint's
+spend count, since both counts are one final block's and no record at that block spends a leaf the tree did not
+hold; for every other root, 0: a fresh scan's, and below the checkpoint an imported opening's, a delivery's of a
+payment KEM version listed later (ZAP-0056) and a line's restarted at its root. No field is added to the line
+record: a live line's nullifier is matched up to the checkpoint's spend count, a waiting line's up to the ordinal
+its record keeps. A scan from a
+checkpoint (i) matches each line's kept nullifier, locally, against the `nf` of the spend records from that lower
+end to the read's spend count: for a live line the new pages alone, for a waiting line from its kept ordinal;
+(ii) for each match hands `poolRecover` that line's entry, the matching record, the leaf
 count and the leaf words at the entry's position and at the record's change index, named by index, and under
-`CREATOR` the delivery evidence; (iii) matches again, with its new nullifier, each line the run advanced; (iv)
+`CREATOR` the delivery evidence; (iii) matches, from its floor, each nullifier a line gained in the scan (a run that advanced the line, a root
+found, a line restarted), so a nullifier gained below the checkpoint is matched through the pages earlier scans
+passed; (iv)
 commits every returned entry, nullifier and line record together with the checkpoint (Task 6's order). **The loop
 ends** (fix of 2026-12-22, review P2-3). A line is matched again in a scan only when the run returned a nullifier
 other than the one handed. A line returned waiting, or as it was, has the same nullifier and is not matched again:
 it is handed once more, with the leaf word or delivery evidence its result names, from the same read; returned so
 a second time it leaves the scan, its line record committed as waiting with the ordinal of the spend record that
-matched it. Such a note is shown waiting, never live. A later scan hands each waiting line first, with that record
-from its kept ordinal (the record's page read whole, or kept) and the named evidence, by the same rule. So one scan
-makes at most two continuations for each spend record of its new pages and two for each line it found waiting, and
-then ends. It hands no
+matched it. Such a note is shown waiting, never live. A later scan matches it from that ordinal by (i): the same
+record matches again and is handed with the named evidence, and once the run advances the line (iii) matches its
+new nullifier from one above that ordinal. An opening imported outside a scan (`zether_anon_import_opening`) has
+floor 0: its line record is committed waiting from ordinal 0, and the note is shown waiting until a scan, the
+import's own or the next, has matched it. A spend record carries one nullifier and so matches one line: one scan
+makes at most two continuations for each spend record of the ranges it matches, and then ends.
+**The spend records below the checkpoint** are read only when some line's lower end or floor lies below the
+checkpoint's spend count (a waiting line, an import, a version listed later, a restart). They come from spend pages
+kept under a checkpoint whose block is still canonical, or from `poolSpends` read whole from position 0 at the
+scan's final block: three words a record, no leaf, no delivery code, no decapsulation, at most the pool's spend
+count; never from a page chosen by an ordinal of the wallet's own (ZAP-0056's privacy rule; this replaces "the
+record's page read whole" of the first fix, which was such a page). A scan whose lower ends all lie at its
+checkpoint reads no spend page below it. It hands no
 input of a line's root and no line that matched nothing; the roots in the new pages are found as before. The words
 named by index come from whole pages only: the scan's own final read, or the leaf pages kept under a checkpoint
 whose block is still canonical (leaves are append-only); never a read of one position (ZAP-0056's privacy rule).
 **A discarded checkpoint** (ZAP-0056): each line is cut back to the spends whose ordinal is below the surviving
-checkpoint's spend count, and the entries at or above its leaf count are dropped; the kept nullifier after a cut
-is the cut entry's; a line whose root lies at or above the surviving leaf count is dropped whole, record and
+checkpoint's spend count, and the head entries at or above its leaf count are dropped; the kept nullifier after a
+cut is the cut entry's; a waiting line's kept ordinal above the surviving spend count is lowered to it; a line whose root lies at or above the surviving leaf count is dropped whole, record and
 entries; a line whose entry at the cut position is no longer held, and a line whose entry `ua-rs` returned stale,
 starts again at its root; a reread from position 0 is always a valid form of this. **A record behind its
 checkpoint** (fix of 2026-12-22, review P2-1). An earlier genuine entry and line record of a line, put back under a
 newer checkpoint (a partial restore, a store fault), is neither `Aead` nor stale: the spent note's leaf stays in
 the tree, the kept nullifier is the earlier one, and its spend lies below the checkpoint, where step (i) does not
-look. `ua-rs` cannot see it. The SDK detects it: the checkpoint carries `linesDigest`, the keccak256 of the count
-of the pool scope's line records that are live or waiting at the commit and then, in ascending root position, the
-keccak256 of each one's stored bytes and the keccak256 of its entry's stored bytes; it is written in the same
-commit as those records. Before a scan from a checkpoint matches anything it takes the digest again over the store.
+look. `ua-rs` cannot see it. The SDK detects it: the checkpoint carries `linesDigest`, the keccak256 of
+`u64be(n)` and then, for each of the `n` line records of the pool scope that are live or waiting at the commit, in
+ascending root position, the keccak256 of the record's stored bytes and the keccak256 of its entry's stored bytes
+(32 B each; 8 + 64·`n` bytes hashed; re-review R4). Every commit that writes or deletes such a line record or its
+entry (a scan, an import, an own spend's landing, a cut) writes the digest in that same commit (re-review R3), so
+only a store fault makes it differ. Before a scan from a checkpoint matches anything it takes the digest again over the store.
 When it differs (a record or entry earlier or later than the checkpoint, one missing, one more), no kept line is
-used and nothing is shown from them: the pool scope's line records, entries and checkpoint are dropped and the scan
-rereads from position 0, which gives each note its state from the canonical spend pages. What this does not detect,
+used and nothing is shown from them: the pool scope's line records, head entries and checkpoint are dropped and the
+scan rereads from position 0, which gives each note its state from the canonical spend pages. **A mismatch and a
+cut delete only what a reread writes again** (re-review R2): the line records, the checkpoint with its coverage,
+and the head entries, which are the entries `poolRecover` itself wrote (a head, a head of unknown value; the mark
+is a public field of the entry's name). Every other entry stays where it is: an imported replacement opening and
+an outgoing deposit's opening, which neither the chain nor the seed gives again (ZAP-0054: outside seed-only
+recovery), and a received note's reopenable entry; so does every other record of the scope (the paid and issued
+requests, the outgoing deposits). The reread is handed each kept root entry as its line's root (ZAP-0074 (1):
+returned as handed, never replaced) and merges by `(pool, leafIndex)`; such an entry goes only when `ua-rs`
+returns it stale (ZAP-0056: its position holds another leaf). What this does not detect,
 and need not: a store put back whole (checkpoint, records and entries of one earlier commit) is consistent, its
 scan goes on from its earlier checkpoint over the canonical pages and reaches the same notes; in a profile the
 anchor refuses it besides (`ProfileRollback`, CLI-UPR-0028), and a plain `SecureStore` has no such guard. No rule
@@ -731,7 +766,20 @@ control); a line record deleted the same way; a line returned waiting twice (its
 scan ends within the bound and shows the note waiting, and the next scan, the evidence served, follows it; an
 incoming handle's scan keeps no line record. Mutants: only the first match followed; a stale entry kept; the
 digest not compared, killed by the earlier-pair case; a line matched again on an unchanged nullifier, killed by the
-waiting case (the scan's continuation count above the bound).
+waiting case (the scan's continuation count above the bound). Tests of the re-review's rules, one per way a line
+gains a nullifier below the checkpoint, each equal to a fresh wallet's over the same read and each with the
+unspent case as its control (shown live): a waiting line whose change was spent in a page an earlier scan passed,
+shown spent once the evidence is served; a line restarted at its root with two spends below the checkpoint,
+followed through both; an imported opening whose note was spent below the checkpoint, shown waiting and then
+spent, never live; a delivery under a version listed after its pages were passed, its note spent below the
+checkpoint. In each the recorded trace holds no `poolSpends` read that starts anywhere but position 0 or the
+checkpoint's position, and a scan with no such line reads no spend page below its checkpoint. A digest mismatch
+over a store that holds a line rooted at an imported opening and, under `LINEAGE`, an outgoing deposit's opening:
+after the reread the imported note is shown and spendable and the outgoing opening is held, the head entries
+written again. An import between two scans: the second scans from its checkpoint with no reread of a leaf page.
+`linesDigest` over two fixed line records as a known answer. Mutants: a gained nullifier matched from the
+checkpoint only; a spend page read from a kept ordinal; every entry dropped at a mismatch; the import's commit
+without the digest.
 
 **Change (2026-12-22): a step that is owed and not yet signed.** ZAP-0077's Change of 2026-12-09 (a) signs a later
 step only once the record it waits for is final and holds no row for it; what tells the SDK after a lock or a
