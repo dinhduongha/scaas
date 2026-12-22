@@ -84,6 +84,8 @@ impl In {
             legs: &legs,
             auditor: self.form.2.then(|| p(3)),
             pay_id: &self.pay_id,
+            reference: None, // tests/tax_envelope.rs
+            envelopes: &[],
         })
     }
 

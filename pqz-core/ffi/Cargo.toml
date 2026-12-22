@@ -281,6 +281,11 @@ required-features = ["prove", "test-hooks"]
 name = "tax_guard"
 required-features = ["prove", "test-hooks"]
 
+# the payment envelope and the sealed reference (PTX-0011, PTX-0016) against smartcontracts/vectors/tax/envelope.json
+[[test]]
+name = "tax_envelope"
+required-features = ["prove", "test-hooks"]
+
 [[test]]
 name = "recover_versions"
 required-features = ["prove", "hazmat"]

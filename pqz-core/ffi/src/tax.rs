@@ -13,17 +13,35 @@
 //! Role 0 a recipient, `leg` its index in the payment (0 the payee, 1 the tax account, 2 the fee payee); role 1 the auditor,
 //! `leg` the group's number (1 payment, 2 fee). KEM scheme 1, as [`crate::opening`].
 //!
+//! The payment reference `salt ‖ payNo` (64 B), which `payId` commits to: with `S = 0` in up to two envelopes (PTX-0011),
+//! with `S = 1` sealed once for the payment group (PTX-0016):
+//!
+//! ```text
+//! coins     = SHAKE256("SCAAS-PAY-ENV-COINS-V1" ‖ seedPay ‖ u8(role) ‖ payId ‖ keccak256(kemPk))[0..64)
+//! envelope  = mlkemCt ‖ x25519Eph ‖ AES-256-GCM(HKDF(ss, ∅, "scaas/pay-envelope/v1" ‖ u8(family) ‖ u8(role)), 0^96,
+//!             salt ‖ payNo, chainUid ‖ token(20) ‖ recipientUA ‖ be8(kemVersion) ‖ payId ‖ u8(role))              (1,680 B)
+//! ctx       = chainUid ‖ token(20) ‖ payee ‖ taxAccount ‖ auditorUA (0 when off) ‖ payId
+//! sealedRef = AES-256-GCM(HKDF(seed_grp(1), ∅, "SCAAS-PQZ-TAX-PAYREF-V1" ‖ ctx), 0^96, salt ‖ payNo, ctx)            (80 B)
+//! envHash   = keccak256(u8(n) ‖ (u8(role) ‖ envelope ‖ be8(kemVersion)) in role order), keccak256(1 ‖ 2 ‖ sealedRef), or 0
+//! ```
+//!
 //! The guard's fingerprint of a payment, kept in memory only:
 //!
 //! ```text
 //! keccak256("SCAAS-PQZ-SEAL-GUARD-TAX-V1" ‖ chainUid ‖ token(20) ‖ form ‖ [P(u_f)] ‖ P(v_f) ‖ P(u_pay) ‖ [P(u_fee)]
-//!           ‖ (party_j ‖ P(v_j) ‖ [P(v_a,j)]) in leg order ‖ [party_a] ‖ payId)
+//!           ‖ (party_j ‖ P(v_j) ‖ [P(v_a,j)]) in leg order ‖ [party_a] ‖ payId
+//!           ‖ S = 1: [keccak256(salt ‖ payNo)]
+//!           ‖ S = 0: (u8(role) ‖ recipientUA ‖ be8(kemVersion) ‖ keccak256(kemPk) ‖ keccak256(salt ‖ payNo)) per envelope)
 //! form    = u8(S) ‖ u8(F) ‖ u8(A), each 0 or 1                       (what each bracket holds follows from these three bytes)
 //! party   = ua ‖ keccak256(pk) ‖ be8(keyVersion) ‖ [keccak256(openKem) with S = 1]
 //! ```
-use crate::opening::{keccak, open_from, pack, seal_to, Role, SealError, Sealer};
+use crate::opening::{keccak, open_from, pack, seal_to, Role, SealError, Sealer, MLKEM_CT};
 use crate::pqzl::{self as pl, EncMulti, PK_BYTES};
 use crate::tax_enc::{self, enc_tax, grp_seed};
+use aes_gcm::aead::{Aead, KeyInit, Payload};
+use aes_gcm::{Aes256Gcm, Nonce};
+use hkdf::Hkdf;
+use sha2::Sha256;
 use shake::{ExtendableOutput, Shake256, Update, XofReader};
 
 /// One reader of a taxed payment: its UA, its PQZ key at `key_version`, its opening KEM key (`S = 1`; not read otherwise).
@@ -50,6 +68,26 @@ pub struct Payment<'a> {
     pub auditor: Option<Party<'a>>,
     /// the block word, 0 without a reference
     pub pay_id: &'a [u8; 32],
+    /// the reference to seal, which `pay_id` commits to: `None` seals none (it may be handed over off chain)
+    pub reference: Option<Reference>,
+    /// `S = 0` with a reference: who gets an envelope, in role order; empty on an opening token
+    pub envelopes: &'a [EnvelopeTo<'a>],
+}
+
+/// `salt ‖ payNo`, the opening of a `payId` (`save = false`, `schema = 0`, an empty body).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Reference {
+    pub salt: [u8; 32],
+    pub pay_no: [u8; 32],
+}
+
+/// A recipient of an envelope: role 0 the payee, 1 the tax account, its UA and its payment KEM key at `kem_version`.
+#[derive(Clone, Copy)]
+pub struct EnvelopeTo<'a> {
+    pub role: u8,
+    pub ua: &'a [u8; 32],
+    pub kem_version: u64,
+    pub kem_pk: &'a [u8],
 }
 
 /// One sealed opening and who reads it.
@@ -66,6 +104,243 @@ pub struct Opening {
 pub struct Built {
     pub enc: EncMulti,
     pub openings: Vec<Opening>,
+    /// `S = 1` with a reference: `sealedRef`, 80 B
+    pub sealed_ref: Option<Vec<u8>>,
+    /// `S = 0`: the envelopes asked for, in their order, 1,680 B each
+    pub envelopes: Vec<Vec<u8>>,
+    /// the block word `envHash`
+    pub env_hash: [u8; 32],
+}
+
+/// The family byte of the PQZ routes' envelopes (`pqz-pool`; 1 is `zether-pool`).
+pub const FAMILY_PQZ: u8 = 2;
+/// `mlkemCt ‖ x25519Eph ‖ sealed(64 + 16)`
+pub const ENVELOPE: usize = MLKEM_CT + 32 + 80;
+pub const SEALED_REF: usize = 80;
+
+impl Reference {
+    fn plain(&self) -> [u8; 64] {
+        let mut b = [0; 64];
+        b[..32].copy_from_slice(&self.salt);
+        b[32..].copy_from_slice(&self.pay_no);
+        b
+    }
+
+    /// `keccak256("scaas.pay.meta.v3" ‖ salt ‖ keccak256(abi.encode(payNo, false, uint16(0), bytes(""))))` (CTR-MTX-0026).
+    pub fn pay_id(&self) -> [u8; 32] {
+        let mut meta = [0u8; 160]; // payNo ‖ save ‖ schema ‖ the body's offset 128 ‖ its length 0
+        meta[..32].copy_from_slice(&self.pay_no);
+        meta[127] = 128;
+        keccak(&[b"scaas.pay.meta.v3", &self.salt, &keccak(&[&meta])])
+    }
+
+    /// The reference in an opened plaintext, when it commits to `pay_id`.
+    fn of(plain: &[u8], pay_id: &[u8; 32]) -> Option<Reference> {
+        let r = Reference {
+            salt: plain.get(..32)?.try_into().ok()?,
+            pay_no: plain.get(32..)?.try_into().ok()?,
+        };
+        (r.pay_id() == *pay_id).then_some(r)
+    }
+}
+
+/// Where an envelope belongs: everything its `aad` and its key's `info` name.
+#[derive(Clone, Copy)]
+pub struct EnvelopeAt<'a> {
+    pub family: u8,
+    pub role: u8,
+    pub chain_uid: &'a [u8; 32],
+    pub token: &'a [u8; 20],
+    pub recipient: &'a [u8; 32],
+    pub kem_version: u64,
+    pub pay_id: &'a [u8; 32],
+}
+
+impl EnvelopeAt<'_> {
+    fn aad(&self) -> Vec<u8> {
+        [
+            &self.chain_uid[..],
+            self.token,
+            self.recipient,
+            &self.kem_version.to_be_bytes(),
+            self.pay_id,
+            &[self.role],
+        ]
+        .concat()
+    }
+    fn info(&self) -> Vec<u8> {
+        [&b"scaas/pay-envelope/v1"[..], &[self.family, self.role]].concat()
+    }
+}
+
+/// The envelope of `r` to `kem_pk` from `seed_pay`, the payment's own seed. Never `pub` in a production build: the guard of
+/// [`Sealer::build_tax`] is what keeps one seed to one payment.
+fn seal_envelope(
+    at: &EnvelopeAt,
+    r: &Reference,
+    kem_pk: &[u8],
+    seed_pay: &[u8; 32],
+) -> Option<Vec<u8>> {
+    let mut h = Shake256::default();
+    h.update(b"SCAAS-PAY-ENV-COINS-V1");
+    h.update(seed_pay);
+    h.update(&[at.role]);
+    h.update(at.pay_id);
+    h.update(&keccak(&[kem_pk]));
+    let mut cn = [0; 64];
+    h.finalize_xof().read(&mut cn);
+    let out = seal_to(kem_pk, &cn, &at.info(), &r.plain(), &at.aad());
+    pl::clear(&mut cn);
+    out
+}
+
+/// The reference in an envelope, with the recipient's KEM seed (`d ‖ z ‖ sk_X`) and key; `None` for every failure, a
+/// plaintext that does not commit to `payId` included.
+pub fn open_envelope(
+    at: &EnvelopeAt,
+    kem_seed: &[u8; 96],
+    kem_pk: &[u8],
+    envelope: &[u8],
+) -> Option<Reference> {
+    if envelope.len() != ENVELOPE {
+        return None;
+    }
+    Reference::of(
+        &open_from(kem_seed, kem_pk, envelope, &at.info(), &at.aad())?,
+        at.pay_id,
+    )
+}
+
+/// The context of an opening token's sealed reference: its key's and its `aad`'s.
+#[derive(Clone, Copy)]
+pub struct RefContext<'a> {
+    pub chain_uid: &'a [u8; 32],
+    pub token: &'a [u8; 20],
+    pub payee: &'a [u8; 32],
+    pub tax_account: &'a [u8; 32],
+    /// 0 with the auditor off
+    pub auditor: &'a [u8; 32],
+    pub pay_id: &'a [u8; 32],
+}
+
+impl RefContext<'_> {
+    fn bytes(&self) -> Vec<u8> {
+        [
+            &self.chain_uid[..],
+            self.token,
+            self.payee,
+            self.tax_account,
+            self.auditor,
+            self.pay_id,
+        ]
+        .concat()
+    }
+
+    fn key(&self, seed_grp1: &[u8; 32]) -> [u8; 32] {
+        let mut k = [0; 32];
+        Hkdf::<Sha256>::new(None, seed_grp1)
+            .expand_multi_info(&[b"SCAAS-PQZ-TAX-PAYREF-V1", &self.bytes()], &mut k)
+            .expect("HKDF length");
+        k
+    }
+
+    fn seal(&self, seed_grp1: &[u8; 32], r: &Reference) -> Option<Vec<u8>> {
+        let mut k = self.key(seed_grp1);
+        let out = Aes256Gcm::new_from_slice(&k).expect("32-byte key").encrypt(
+            &Nonce::from([0; 12]),
+            Payload {
+                msg: &r.plain(),
+                aad: &self.bytes(),
+            },
+        );
+        pl::clear(&mut k);
+        out.ok()
+    }
+
+    /// The reference in `sealed`, read with the payment group's seed; `None` for every failure, a plaintext that does not
+    /// commit to `payId` included. The caller has the seed only after its own check of the credit (PTX-0016 "Reading").
+    pub fn open(&self, seed_grp1: &[u8; 32], sealed: &[u8]) -> Option<Reference> {
+        if sealed.len() != SEALED_REF {
+            return None;
+        }
+        let mut k = self.key(seed_grp1);
+        let pt = Aes256Gcm::new_from_slice(&k).expect("32-byte key").decrypt(
+            &Nonce::from([0; 12]),
+            Payload {
+                msg: sealed,
+                aad: &self.bytes(),
+            },
+        );
+        pl::clear(&mut k);
+        Reference::of(&pt.ok()?, self.pay_id)
+    }
+}
+
+fn ref_context<'a>(p: &Payment<'a>) -> RefContext<'a> {
+    RefContext {
+        chain_uid: p.chain_uid,
+        token: p.token,
+        payee: p.legs[0].0.ua,
+        tax_account: p.legs[1].0.ua,
+        auditor: p.auditor.map_or(&[0; 32], |a| a.ua),
+        pay_id: p.pay_id,
+    }
+}
+
+/// What a payment may ask to seal: a reference its `payId` commits to; envelopes only with `S = 0` and a reference, each role
+/// once, in order, to that role's own UA.
+fn reference_ok(p: &Payment) -> bool {
+    let named = p.envelopes.iter().map(|e| e.role);
+    let roles =
+        named.clone().all(|r| r < 2) && named.clone().zip(named.skip(1)).all(|(a, b)| a < b);
+    p.reference.is_none_or(|r| r.pay_id() == *p.pay_id)
+        && (p.envelopes.is_empty() || (!p.split && p.reference.is_some()))
+        && roles
+        && p.envelopes
+            .iter()
+            .all(|e| e.ua == p.legs[e.role as usize].0.ua)
+}
+
+/// `(sealedRef, envelopes, envHash)` of a payment that passed the guard and [`reference_ok`].
+type Sealed = (Option<Vec<u8>>, Vec<Vec<u8>>, [u8; 32]);
+fn seal_reference(p: &Payment, seed_enc: &[u8; 32]) -> Option<Sealed> {
+    let Some(r) = &p.reference else {
+        return Some((None, Vec::new(), [0; 32]));
+    };
+    if p.split {
+        let mut legs = raw_legs(p);
+        let mut seed = grp_seed(seed_enc, 1, &legs[..2]);
+        legs.iter_mut().for_each(|l| pl::clear(&mut l.d));
+        let s = ref_context(p).seal(&seed, r);
+        pl::clear(&mut seed);
+        let s = s?;
+        let h = keccak(&[&[1, 2], &s]);
+        return Some((Some(s), Vec::new(), h));
+    }
+    let mut out = Vec::new();
+    let mut h = vec![p.envelopes.len() as u8];
+    for e in p.envelopes {
+        let at = EnvelopeAt {
+            family: FAMILY_PQZ,
+            role: e.role,
+            chain_uid: p.chain_uid,
+            token: p.token,
+            recipient: e.ua,
+            kem_version: e.kem_version,
+            pay_id: p.pay_id,
+        };
+        let env = seal_envelope(&at, r, e.kem_pk, seed_enc)?;
+        h.push(e.role);
+        h.extend_from_slice(&env);
+        h.extend_from_slice(&e.kem_version.to_be_bytes());
+        out.push(env);
+    }
+    let h = if out.is_empty() {
+        [0; 32]
+    } else {
+        keccak(&[&h])
+    };
+    Some((None, out, h))
 }
 
 /// The encapsulation coins of an opening: `m ‖ e`.
@@ -151,6 +426,17 @@ fn fingerprint(p: &Payment, c: &EncMulti) -> [u8; 32] {
         b.extend(party(a));
     }
     b.extend_from_slice(p.pay_id);
+    let plain = p.reference.map(|r| keccak(&[&r.plain()]));
+    if p.split {
+        b.extend(plain.iter().flatten());
+    }
+    for e in p.envelopes {
+        b.push(e.role);
+        b.extend_from_slice(e.ua);
+        b.extend_from_slice(&e.kem_version.to_be_bytes());
+        b.extend(keccak(&[e.kem_pk]));
+        b.extend(plain.iter().flatten());
+    }
     keccak(&[&b])
 }
 
@@ -208,10 +494,11 @@ fn gives_u(p: &Payment, c: &EncMulti, seed_enc: &[u8; 32]) -> bool {
 }
 
 impl Sealer {
-    /// Builds a taxed payment from `seed_enc`: the encryption of its form and, with `S = 1`, its openings. **One `seed_enc`
+    /// Builds a taxed payment from `seed_enc`: the encryption of its form, with `S = 1` its openings, and its reference sealed
+    /// as asked. **One `seed_enc`
     /// builds one payment:** the same payment again gives the same bytes, any other is [`SealError::SeedReused`], in every
     /// form, also when nothing is sealed. `Refused`: not two or three legs, two equal keys (compared before any draw), an
-    /// opening KEM key that is not scheme 1. Nothing is returned, and the seed is not recorded, on any error.
+    /// opening KEM key that is not scheme 1, a reference `payId` does not commit to, an envelope its form does not take. Nothing is returned, and the seed is not recorded, on any error.
     pub fn build_tax(&mut self, seed_enc: &[u8; 32], p: &Payment) -> Result<Built, SealError> {
         let mut legs = raw_legs(p);
         let pk_a = p.auditor.map(|a| a.pk);
@@ -232,13 +519,24 @@ impl Sealer {
         if !gives_u(p, &enc, seed_enc) {
             return Err(SealError::Refused);
         }
+        if !reference_ok(p) {
+            return Err(SealError::Refused);
+        }
         let openings = if p.split {
             openings(p, &enc, seed_enc).ok_or(SealError::Refused)?
         } else {
             Vec::new()
         };
+        let (sealed_ref, envelopes, env_hash) =
+            seal_reference(p, seed_enc).ok_or(SealError::Refused)?;
         self.record(key, fp);
-        Ok(Built { enc, openings })
+        Ok(Built {
+            enc,
+            openings,
+            sealed_ref,
+            envelopes,
+            env_hash,
+        })
     }
 
     /// Test hook: [`Sealer::build_tax`]'s guard over ciphertexts the caller gives.
@@ -262,6 +560,26 @@ pub fn opening_inputs(
     kem_pk: &[u8],
 ) -> ([u8; 64], Vec<u8>) {
     (coins(seed_grp, role, leg, kem_pk), kek_info(role, leg))
+}
+
+/// Test hooks: an envelope and a sealed reference outside the guard, and the reference's key (the vectors' rows).
+#[cfg(feature = "test-hooks")]
+pub mod hooks {
+    use super::*;
+    pub fn envelope(
+        at: &EnvelopeAt,
+        r: &Reference,
+        kem_pk: &[u8],
+        seed_pay: &[u8; 32],
+    ) -> Option<Vec<u8>> {
+        seal_envelope(at, r, kem_pk, seed_pay)
+    }
+    pub fn sealed_ref(at: &RefContext, seed_grp1: &[u8; 32], r: &Reference) -> Option<Vec<u8>> {
+        at.seal(seed_grp1, r)
+    }
+    pub fn ref_key(at: &RefContext, seed_grp1: &[u8; 32]) -> [u8; 32] {
+        at.key(seed_grp1)
+    }
 }
 
 /// The guard's fingerprint, for tests.
