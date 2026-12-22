@@ -2,8 +2,8 @@
 
 **Status:** SPECIFIED; nothing is built. Sizes and counts at `n2304-kmax4096` are measured by a research spike
 (§10); no time, no gas and no price is measured. Reviewed once by Fable in two areas and by Codex in three runs
-(the relation and its keys, the contract side, the wallet and privacy) and two closing runs, each P1 and P2 verified
-before its fix (ARCH-POS-0037); not re-reviewed since the second closing run's fixes. Every relation, derivation and format here is
+(the relation and its keys, the contract side, the wallet and privacy) and three closing runs, each P1 and P2 verified
+before its fix (ARCH-POS-0037); not re-reviewed since the third closing run's fixes. Every relation, derivation and format here is
 **UNAUDITED** design. Date 2026-12-22. PQZ only: the Zether pool's taxed payment is its own later spec and is never
 lumped with this one (PQZ ≠ Zether).
 
@@ -361,19 +361,21 @@ key's stored `R_REG` proof does not verify for either related key's bytes).
   builder keeps the read with the pending operation in the sealed store, beside what
   [PQP-0117](2026-11-30-pqz-anonymity-sdk.md#PQP-0117) keeps for re-proving: the seller, the tax account, the
   auditor with its epoch, the fee payee, their keys, versions and registration evidence, the KEM records with
-  the `msig` state they were checked against, the terms, and the roots and the candidate snapshot of the
-  warning ([PPX-0050](#PPX-0050)). The link, the taxed step B, a retry and a rebuild are built from that
+  the `msig` state they were checked against, the terms, and per live step-A attempt the roots and the
+  candidate snapshot of the warning ([PPX-0050](#PPX-0050)). The link, the taxed step B, a retry and a rebuild are built from that
   record: **continuing a payment asks a node nothing about the seller.**
   - **A new read is taken only when the record cannot serve:** the landed step A shows another auditor epoch
-    than the record's ([PPX-0030](#PPX-0030)); the contract, a simulation or the verifier service refuses the
-    built step B (`TaxAccountMismatch`, `TaxTermsMismatch`, `FeeFloorMismatch`, `ConfTaxClassRetired`,
-    `StaleKeyVersion`, a fee-leg seat, or `ProofRejected` and the service's statement mismatch, which is how a
+    than the record's ([PPX-0030](#PPX-0030)); the contract, a simulation, the node's proof check or the
+    verifier service refuses the built link or step B (`TaxAccountMismatch`, `TaxTermsMismatch`, `FeeFloorMismatch`, `ConfTaxClassRetired`,
+    `StaleKeyVersion`, a fee-leg seat, or `ProofRejected`, the node's `POOL_NOT_ADMITTED: proof` and the service's
+    statement mismatch, which is how a
     key the auditor rotated inside its epoch shows, since the struct names no auditor version); the person
     changes an input the record does not hold (another relayer's fee payee, an envelope added); or the record
     is lost (a restore from the mnemonic). It is PTX-0043's read again, in full and at one block, a **direct
     read**: no schedule hides it, and the node that serves it sees that this client asks about that seller
-    while a record to it is pending. The wallet may ask about several accounts in one batch, so that the node
-    does not see which one is being paid (PTX-0043's option, no rule on how many or which), and chooses the
+    while a record to it is pending. The wallet may ask about several accounts in one batch, so that the read
+    does not name the one being paid (PTX-0043's option, no rule on how many or which; no guarantee: the
+    pending record names its seller in public state), and chooses the
     nodes as PTX-0043 allows: its own, one it trusts, or discovered ones under the agreement. The person is
     shown what changed and confirms before anything is encrypted from the new read ([PPX-0030](#PPX-0030)).
   - **What a reused record cannot notice until the contract refuses.** Between the read and step B's landing
@@ -386,8 +388,9 @@ key's stored `R_REG` proof does not verify for either related key's bytes).
   - **A change of a recipient's quorum that the contract does not refuse.** An envelope is sealed to the
     payment KEM record the read checked against the `msig` state of that block. If the seller's or the tax
     account's quorum changes afterwards, the token still checks only that the envelope's KEM version exists
-    (PTX-0043), so the payment lands with that envelope: **the holders of the quorum at the time of the read can open it** and
-    read `payNo`, the later ones only if they hold that record's KEM secret. No amount is in an envelope. A
+    (PTX-0043), so the payment lands with that envelope: **whoever holds that record's KEM secret opens it** and
+    reads `payNo`, whatever the quorum is by then: for an `msig`, the member whose wallet built the version, not
+    the quorum that approved it ([PQP-0090](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0090)). No amount is in an envelope. A
     payer that wants the later quorum reads again before step B; the wallet does not do it unasked.
 - **The payer reads its own payment back from state**, by the page-driven reads of [PPX-0044](#PPX-0044), with its
   full view branch: the blob's `salt`, the parties and the key versions of the tail, with the keys of those
@@ -423,18 +426,19 @@ for the account the two agree on, and `X`'s secrets open nothing; the control, a
 mutant that puts only the keys under the rule returns ciphertexts under `X`'s keys),
 **`pool_tax_read_once_kept`** (against a counting RPC: after the read before step A, the link, the taxed step B,
 a retry with a new proof and a rebuild with another split are built with 0 calls that name the seller, the tax
-account, the auditor or the fee payee, and the sealed store's record holds every item listed above; the tax
+account, the auditor or the fee payee, 0 calls keyed by its own `nf`, and the sealed store's record holds every item listed above; the tax
 account remapped between the steps: the step B built from the record is `TaxAccountMismatch`, then one read,
 the new account shown, and nothing encrypted to it before the answer, by counters; the record deleted, as
 after a restore: one read and the whole payment shown again; the control, no change, lands with no second
-read; mutants: one that reads the seller's keys again at step B turns the first case red, and one that
-rebuilds silently after the refusal turns the second), **`pool_tax_read_partial_refused`** (the read's answer
+read; mutants: one that reads the seller's keys again at step B and one that calls `poolStepA(nf)` before the
+rebuild turn the first case red, and one that rebuilds silently after the refusal turns the second), **`pool_tax_read_partial_refused`** (the read's answer
 lacks one item, one case each for the tax account's evidence, the auditor's opening KEM key, an envelope's
 `msig` state and the class's words, and one sub-call that reverts: `TAX_READ_UNVERIFIED`, the encryption and
 the prover called 0 times and step A sent 0 times; the control with the whole answer builds; a mutant that
 fills the missing item from the key cache builds the first), **`pool_tax_envelope_quorum_at_read`** (an `msig`
 seller whose quorum changes between the read and step B with its payment KEM record unchanged: the payment
-lands, the envelope opens with the record's KEM secret, and the changed quorum is reported only by a read the
+lands, the envelope opens for member A, whose seed made the version, also after A's removal, and not for
+member B of the quorum that approved it, and the changed quorum is reported only by a read the
 caller asks for; the control with a newer payment KEM version published and read again seals to the newer),
 `pool_tax_key_cache`
 (PTX-0043's `tax_key_cache` on a pool build: a cached key whose current evidence differs is checked again) and `pool_tax_equal_opening_keys` (the fee
@@ -870,8 +874,7 @@ authorization, and `ctx` carries what the payer would have signed.** A pool spen
   values the builder returns without display (the key versions, each `salt`, the commitments and the roots).
   Every field of step A's struct, of `PqzPoolPayWithTax` and of the link's struct is among the returned
   values, **but the two hashes of ciphertexts, `openingsHash` and `linkHash`**. Those need the openings and
-  the link ciphertext, which do not exist at the confirmation and must not before the landed auditor is
-  compared (below). The checked builder derives the two afterwards, from the ciphertexts it makes of the
+  the link ciphertext, which do not exist at the confirmation. The checked builder derives the two afterwards, from the ciphertexts it makes of the
   confirmed values; they are not shown for confirmation, and no caller supplies one. The list of derived
   fields is pinned at those two: a field of a struct that is neither returned nor on it fails the test
   below. **A changed build asks again:**
@@ -883,17 +886,20 @@ authorization, and `ctx` carries what the payer would have signed.** A pool spen
   and before step A lands is so the record's auditor, and the link and either step B encrypt to it. No field of
   step A can bind the confirmed one, and step A is unchanged (P1), so the wallet holds the rule: **the
   continuation compares before it builds.** Once step A's record is on a page, the builder compares its
-  `auditorEpoch` with the epoch of the kept read ([PPX-0013](#PPX-0013)), before the link or a step B is
-  encrypted, proven or released: a page's word against the record, with no read about any party. Equal: it
+  `auditorEpoch` with the epoch of the kept read ([PPX-0013](#PPX-0013)), before a step B is
+  encrypted, proven or released: a page's word against the record, with no read about any party. **The link
+  goes with step A**, built after the confirmation to the kept read's auditor: the node takes a step A of a
+  link token only with its link and checks that link's proof first ([NODE-JOB-0032](../../node/job-api.md#NODE-JOB-0032)). Equal: it
   goes on from the record with no second question. Different: the record cannot serve, the read is taken
   again, the new auditor is shown and it waits, as for any changed build; nothing is encrypted to the new
-  auditor before the answer. **What is disclosed by then is step A alone**, which carries no ciphertext for
-  an auditor: its public words ([§8.1](#81-who-learns-what): the seller, `cw`, the fees, the change leaf and
-  its index), with `w` committed to the seller for good. The new auditor has read nothing of this payment. The
+  auditor before the answer. **What is disclosed by then is step A**, its public words ([§8.1](#81-who-learns-what): the seller, `cw`, the fees, the change leaf and
+  its index), with `w` committed to the seller for good, **and that link**: handed to the relayer under the
+  confirmed auditor's key, it cannot land (PQP-0029's statement takes the record's auditor) and is built again
+  after the answer. The new auditor has read nothing of this payment. The
   payer then finishes under the new auditor, which reads `N`, `T`, `F` and with the link the deposit, or leaves
   the record unfinished: no entry returns `w` ([PPX-0021](#PPX-0021)). A key the same auditor rotated inside the
-  epoch is the lesser case: the same reader, a new version. The record does not show it: the step B built from
-  the record is refused, and the rebuild shows the rotated key ([PPX-0013](#PPX-0013)). `F` has no upper bound
+  epoch is the lesser case: the same reader, a new version. The record does not show it: the link or step B
+  built from the record is refused, and the rebuild shows the rotated key ([PPX-0013](#PPX-0013)). `F` has no upper bound
   ([§8.5](#85-residual-risks)), so a caller above the SDK could send `w − N − T` to a UA of its own behind the
   word "fee": **the builder warns when `F` is above the relayer's quote for this payment or, without a quote,
   above the public floor `feeFloor + ⌊feeRateLo·N/10^6⌋`.** PTX-0015's warning before a `payId` is paid twice
@@ -911,8 +917,9 @@ and an incoming view handle asked to build: `AnonTierRefused`; the spend handle 
 of step A's struct, of `PqzPoolPayWithTax` and of the link's struct but `openingsHash` and `linkHash`, the
 pinned list of fields derived after the confirmation, and the witness amounts `w`, `N`, `T`, `F`, `v′`
 and the readers of the reference: a test over the three structs' field lists, so a field added to one and
-neither returned nor on the list fails it; **when the values are returned the encryption and the seal were
-called 0 times, by counters**, and a mutant that computes `openingsHash` or `linkHash` for the confirmation
+neither returned nor on the list fails it; **when the values are returned the encryption of a leg, an opening
+or the link and an envelope's seal were called 0 times, by counters**, step A's `delivery` of a passed change
+under `CREATOR` being the pool's and among the returned values, non-empty, the second case, and a mutant that computes `openingsHash` or `linkHash` for the confirmation
 turns that red; the step B and the link built after the confirmation carry the confirmed value in every
 other field and, in those two, the hashes of the ciphertexts the builder made, the control; a caller that
 supplies either hash is refused; `fee + feeB + feeL + w + v′` shown equals the note's value; a confirmation in which `feePayee`, `F`, `relayer` or `validUntilBlock` differs from what
@@ -925,12 +932,14 @@ rotation of the tax account between the steps: the step B built from the record 
 rebuilt one is shown and waits; a mutant that sends step
 A and asks at step B turns the first case red, and one that rebuilds silently the third),
 **`pool_tax_auditor_replaced_before_landing`** (the confirmation shows auditor A; B replaces A after it and
-before step A lands, so the record holds B's epoch: the link and step B are not built, the encryption and the
-prover called 0 times by counters, B is shown and the flow waits; after the answer both are built to B's key
+before step A lands, so the record holds B's epoch: step B is not built, the encryption and the
+prover called 0 times after step A's group by counters, B is shown and the flow waits; on a link token the
+link sent with step A to A's key does not land; after the answer the link and step B are built to B's key
 and land; the control with no replacement goes on with no second question and with no read that names a
 party. Apart from it, A rotates its key inside the epoch after step A landed: the step B built from the
-record is `ProofRejected` on a `PRECOMPILE` token, the read is taken once, the rotated version is shown and
-it waits. Mutants: one that continues
+record is `ProofRejected` on a `PRECOMPILE` token and `422 POOL_NOT_ADMITTED: proof` at the node on an
+`OFFCHAIN` one, and with the rotation before the link landed it is the link that is refused; in each the
+read is taken once, the rotated version is shown and it waits. Mutants: one that continues
 with the record's auditor without asking turns the first case red; one that builds for the confirmed auditor
 A is refused at landing, the statement holding B's key: `ProofRejected` on a `PRECOMPILE` token),
 **`pool_tax_only_checked_build_proves`** (each other exported route that reaches a prover with the spend handle,
@@ -1314,7 +1323,8 @@ from it.**
     those key hashes and an envelope is re-opened from that public key, so without this a payer would fetch
     them for its own payments only, and that read would point at them. A cache miss is filled on this schedule
     for the whole page, never for one entry. **The schedule covers landed payments: the scan and the recovery
-    of history.** It carries no read for a payment in progress (owner 2026-12-22).
+    of history.** It adds no read for a payment in progress (owner 2026-12-22); PQP-0092's reads for a pending
+    record, every wallet's alike, are unchanged, and the builder takes nothing from them.
   - **The payer between the steps builds from its kept record** ([PPX-0013](#PPX-0013)) and reads nothing
     about the seller. It holds `nf`, `w`, `ρ_w`, `cw` and the recipient from its own step A; that step A
     landed, and under which auditor epoch, it learns from its spend log pages (event 3 and the step-A
@@ -1378,9 +1388,10 @@ after a party of a landed payment rotated its key and with both caches empty**, 
 its envelopes. The trace is the scan's: a continuation and a rebuild are not in it. From the kept record
 they make no call that names a party, and when the record cannot serve their direct read is keyed by the
 parties and never by a nullifier, a blob or `cw` (`pool_tax_read_once_kept`, [PPX-0013](#PPX-0013)).
-Mutants, each turning it red: one that fetches only the matched entries' blobs, one that fetches a tail's
-key version or an envelope's KEM record for matched entries only, and one that calls `poolStepA(nf)` before
-a rebuild); `ua-rs` **`pool_tax_bundle_not_evidence`** (before step A, a seller's
+**A page whose only entry is a pending step A:** both wallets make PQP-0092's reads for it and no read of a
+tax account or a class. Mutants, each turning it red: one that fetches only the matched entries' blobs, one
+that fetches a tail's key version or an envelope's KEM record for matched entries only, and one that drops
+the pending record's reads on a token with feature 23); `ua-rs` **`pool_tax_bundle_not_evidence`** (before step A, a seller's
 bundle at key version 1 while the read gives version 2 as current: the build encrypts to version 2 and shows
 the difference; a bundle whose key the read returns with no `proven` and stored proof bytes that fail `R_REG`:
 `KEY_REGISTRATION_UNVERIFIED`, the encryption called 0 times; the control, a bundle equal to the read, builds;
@@ -1457,7 +1468,7 @@ row that depends on how a compliant node or relayer behaves says so.
 | Tax account's holder | `T`, the seller, the class. `N`: in T1 within `10^6/ρ` units, in T2 within the bounds, in T3 only `N ≥ minAmt`; on an opening token exactly, with `payNo` when given (P5). On a registry-key token `payNo` only with the second envelope | the buyer and the deposit, unless it holds the auditor-link key or is the feasible set's last member; `F` |
 | Fee payee | `F`, **from the moment it holds the payment's bytes**: a fee payee that is also the relayer has them before inclusion and can open its leg then; any other from wherever the bytes are available to it: on an `OFFCHAIN` token a verifier request is plain, and a request row on a public store shows the ciphertexts before the payment lands ([VS-0062](2026-11-30-pqz-verifier-service.md#VS-0062)); else at landing. In (d) `minAmt ≤ N < 10^6·(F + 1)/p_min`; in (c) nothing about `N` from `F` alone. Both hold with every key proven ([PPX-0012](#PPX-0012)) | `T` and `payNo` on every token class; the buyer on chain |
 | Relayer, the gateway it runs | the public data; in (b) `feeB`, in public; **the transport:** the submitter's network address and the time of every submission, refused and failed ones included, and that steps A and B came from one client when they did | every amount it is not the fee payee of; the buyer's UA from the chain |
-| An RPC node the wallet reads from | the reads of [PPX-0044](#PPX-0044): before step A the seller this client asks about, and again after it when the kept record cannot serve (a refusal, a restore), unless the wallet batches the read ([PPX-0013](#PPX-0013)); the client's address and timing | from the scan, which landed payment is the reader's (the read set is the same for every wallet) |
+| An RPC node the wallet reads from | the reads of [PPX-0044](#PPX-0044): before step A the seller this client asks about, and again after it when the kept record cannot serve (a refusal, a restore; [PPX-0013](#PPX-0013)); the client's address and timing | from the scan, which landed payment is the reader's (the read set is the same for every wallet) |
 | Auditor (when on) | `N`, `T`, `F`; on an opening token `payNo` when given; every deposit amount with its depositor, so the feasible set at its narrowest; with the link, which deposit | without the link, the deposit where several stay feasible |
 | Verifier of an `OFFCHAIN` token | every verdict request, landed or not, and who asked ([VS-0062](2026-11-30-pqz-verifier-service.md#VS-0062)); the amount of every disclosure it is asked to verify, a cleartext field of that request, with the leg and the party that asked | every amount of a payment it verifies and of a leg no disclosure names; `payNo`; the buyer |
 | The holder of an incoming view key of the payer's UA; of a full view key | what the pool's stated limits give them (the notes delivered to the UA and, under `CREATOR`, their spends; the full key the whole history), this payment included | — |
@@ -1549,14 +1560,16 @@ buyer.**
   ended a deposit that rules 1 and 2 had excluded already), and an observer with more knowledge (the auditor,
   a party to earlier spends) or more inference over earlier spends excludes more, so the set it faces can be
   smaller. The count decides which warning is shown and promises nothing.
-- **The snapshot is kept, and a rebuild counts from it.** With the pending operation the wallet keeps what it
-  counted from ([PPX-0013](#PPX-0013)'s record): step A's `root` and `aspRoot`, each candidate deposit with
-  its number and its denomination or hidden mark, and the number of ragequit entries taken away. State does
+- **The snapshot is kept, and a rebuild counts from it.** With each live step-A attempt of the pending
+  operation ([PQP-0093](2026-11-30-pqz-anonymity-sdk.md#PQP-0093)) the wallet keeps what it
+  counted from ([PPX-0013](#PPX-0013)'s record): that attempt's `root` and `aspRoot`, every deposit of rule 1,
+  before rule 2, with its number and its denomination or hidden mark, the deposits its own ragequits ended,
+  and the number of foreign ragequit entries. The one that counts is the landed attempt's, by the record's `salt`. State does
   not give them back: the step-A record and the nullifier record hold neither root, and a wallet drops an
   association list once its root has left the ring ([PQP-0092](2026-11-30-pqz-anonymity-sdk.md#PQP-0092)).
   Another class or a fee leg added between the steps changes `need`, so the rebuilt payment is counted again
-  **from the snapshot** and shown with the changed values ([PPX-0030](#PPX-0030)). **After a restore without
-  the record the count is unknown.** The wallet says so, gives no number, and asks the possible singleton's
+  **from the snapshot** and shown with the changed values ([PPX-0030](#PPX-0030)). **With no snapshot of the
+  landed attempt (a restore) the count is unknown.** The wallet says so, gives no number, and asks the possible singleton's
   own confirmation before it rebuilds. It does not count from the present tree, which holds deposits made
   after step A's root and may no longer have the list step A used.
 - **Before a ragequit.** The wallet also warns before a ragequit, with either payout, of a change that came
@@ -1601,7 +1614,11 @@ rebuild:** the count of a payment rebuilt between the steps in a class with a hi
 one more denomination, is shown again and waits; a mutant that keeps the first count turns it red. **From
 the snapshot:** the same rebuild after thirty later association roots displaced step A's and its list was
 dropped: the count equals the one made with the list at hand, and a mutant that counts from the present
-tree counts a deposit completed after the root. **After a restore:** a pending step A restored from the
+tree counts a deposit completed after the root. **A lower floor:** a rebuild in a class whose `need` falls
+from 1,100 to 1,000 counts the 1,000 deposit again; a mutant that keeps only the first count's deposits
+misses it. **The older attempt lands:** two live attempts under association roots that admit one deposit and
+twelve, the first lands: the rebuild counts from the first; a mutant that keeps the last snapshot alone
+counts twelve. **After a restore:** a pending step A restored from the
 mnemonic, the record gone: the count is reported unknown with no number, and the possible singleton's
 confirmation is asked before any rebuild; the control is the same rebuild with the record; a mutant that
 counts from the present tree returns a number. **The creator line:** on a
@@ -1677,11 +1694,11 @@ gives two answers and turns it red).
   ([PPX-0021](#PPX-0021), [PPX-0060](#PPX-0060)).
 - **A payment is built from the read taken before step A** ([PPX-0013](#PPX-0013)). A remap, a rotation or a
   changed term in between is noticed at the contract's refusal, after the ciphertexts under the record's keys
-  were handed to a relayer or a verifier; an envelope stays readable by the recipient's quorum of the time of
-  the read.
+  were handed to a relayer or a verifier; an envelope stays readable by the holder of the KEM secret of the
+  record read.
 - **The auditor that reads a payment is the one in force when step A lands**, which can differ from the one
-  confirmed; the wallet compares and asks again before it encrypts to it, and by then `w` is committed
-  ([PPX-0030](#PPX-0030)).
+  confirmed; the wallet compares and asks again before it encrypts to it, and by then `w` is committed and, on
+  a link token, the link under the confirmed auditor's key was handed to the relayer ([PPX-0030](#PPX-0030)).
 - **The feasible set can be small or one** ([PPX-0050](#PPX-0050)); the wallet warns and does not prevent. Its
   count is a warning count, and unknown after a restore without the kept record.
 - **The wallet's read names the seller to the node that serves it** ([PPX-0044](#PPX-0044)): before step A,
@@ -1824,11 +1841,11 @@ and the confirmation are settled before step A is sent.**
   confirmation carries "this token's administrator can revoke its verifier; while it is revoked no form of
   the payout lands, and if no administrator is left then, never" ([PPX-0021](#PPX-0021)). It is read from
   the token's own views (`pqzVerifyConfig()`, `admin()`), which name no payment.
-- **Then** step A by the pool's built call, unchanged (`recipient` the seller, `feeB` by the fee mode), the link
-  where the token has one, and the taxed step B directly after it (`PoolLinkPending()` until the link landed).
-  **Between step A's landing and the link or step B** the builder compares the landed record's auditor epoch
+- **Then** step A by the pool's built call, unchanged (`recipient` the seller, `feeB` by the fee mode), with its
+  link where the token has one, and the taxed step B directly after it (`PoolLinkPending()` until the link landed).
+  **Between step A's landing and step B** the builder compares the landed record's auditor epoch
   with the kept read's, and on a difference reads again, shows it and waits, with nothing encrypted or proven
-  for the continuation ([PPX-0030](#PPX-0030)). Otherwise the link and step B are built from the kept record
+  for the continuation ([PPX-0030](#PPX-0030)). Otherwise step B is built from the kept record
   with no read about a party ([PPX-0013](#PPX-0013)).
 - **Between the steps**, on a refusal that shows a changed value (PTX-0009, PTX-0015, a key version): the build read again, a new split of `w`, the
   changed values shown and confirmed again, never silently. When no split exists, report `POOL_TAX_SUM` with the ways out of
@@ -1850,7 +1867,8 @@ prover never called (two counters), the offer naming modes (a) and (b); at a blo
 transaction lands; a mutant that checks the fit after step A turns the first case red); `pool_tax_fit_capRead`
 (apart from it: the block limit high and the per-transaction cap at `2^24`, under the form's regular gas:
 refused, naming the cap); **`pool_tax_fit_link`** (a token with the auditor link: three transactions are
-priced, shown and sent in order, and step B sent before the link is `PoolLinkPending`; a chain whose limits hold
+priced, shown and sent in order, step A and its link as one group the node admits, and step B sent before the
+link is `PoolLinkPending`; a mutant that holds the link until step A landed has step A sent 0 times; a chain whose limits hold
 steps A and B and not the link: refused with step A unsent; a mutant that prices two transactions sends step
 A there); **`pool_tax_warns_untaxed_unfit`** (form `(1, 0, 1, 1)` at a 60 M block: the confirmation carries the
 "only the taxed form" line and the payment lands after it; on a registry-key token, where both fit: no line; a
