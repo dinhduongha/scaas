@@ -4,9 +4,10 @@
 //! generation and one slot of its arena, no secret bytes of its own; `lock()` revokes every one (`KeyRevoked`).
 //!
 //! ```text
-//! spend     [`PqzPoolSpend`]    slot: poolSeed                                   derives every line of PQP-0090
-//! full      [`PqzPoolFull`]     slot: fvkSeed ‖ ak per hash instance             the fvkSeed, ivkSeed and ivkSeed_v lines
-//! incoming  [`PqzPoolIncoming`] slot: ivkSeed (shared) or ivkSeed_v (one version) ‖ o per hash instance
+//! spend     [`PqzPoolSpend`]    slot: poolSeed ‖ kemRoot                         derives every line of PQP-0090
+//! full      [`PqzPoolFull`]     slot: fvkSeed ‖ ak per hash instance ‖ kemRoot   the fvkSeed, ivkSeed and ivkSeed_v lines
+//! incoming  [`PqzPoolIncoming`] slot: ivkSeed ‖ o per hash instance ‖ kemRoot (shared), or
+//!                                     ivkSeed_v ‖ o per hash instance ‖ kemSeed_v (one version)
 //!                                                                                its branch's lines (one version: its own)
 //! ```
 //!
@@ -15,19 +16,28 @@
 //! (`poolSeed` recomputed, never read from the spend slot) and holds nothing of a branch above its own. `poolSeed` is its
 //! own branch of the key worker (its salt and `info`, [`super::derive`]): never a signing, PQZ, KEM or Zether key. For an
 //! `msig` or group-key UA the seed is the building member's wallet seed with the group's `ua` in the `info` (PQP-0090):
-//! `ua` is any UA. The family-2 payment KEM root and seeds the tiers hold beside these are Task 4's. A handle's type has
+//! `ua` is any UA. `kemRoot` is ZAP-0054's family-2 payment KEM root of the UA (a sibling of `poolSeed` from the BIP-39
+//! seed, `wallet/kem.rs`'s one implementation) and `kemSeed_v` its version-`v` seed (Task 4): every tier rebuilds the
+//! version-`v` key of the spend tier, a one-version handle its own version's only. A handle's type has
 //! only its tier's calls: no proving and no signing call on a view handle, no `poolRecover` on an incoming one (the
 //! `compile_fail` tests on [`PqzPoolSpend`]). UNAUDITED.
 #![cfg_attr(not(feature = "vectors"), allow(dead_code))]
 
 use super::derive::{address, ak, at, branch, derive, ivk, pool_seed, Branch, Derived, Elem, Line};
-use crate::wallet::{hkdf_sha256, Error, Handle, KeyId, Result, SecretStore};
+use crate::wallet::{
+    hkdf_sha256, payment_kem_key_in, payment_kem_root, payment_kem_seed, Error, Handle, KeyId,
+    PaymentKemKey, Result, SecretStore,
+};
 use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
 use std::sync::Arc;
 use zeroize::Zeroizing;
 
 /// A seed's length; a view slot's elements follow it.
 const SEED: usize = 32;
+/// The hash instances a view slot holds an element of (PQP-0010's six).
+const INSTANCES: usize = PoolSet::ALL.len() * PoolMatrix::BOTH.len();
+/// The PQZ pool's payment KEM family (PQP-0080).
+const FAMILY: u8 = 2;
 
 /// The index of a hash instance in PQP-0010's order.
 fn instance(set: PoolSet, m: PoolMatrix) -> Result<usize> {
@@ -104,6 +114,28 @@ impl Slot {
         })
     }
 
+    /// Where the slot's KEM part starts: after `poolSeed` (spend) or after the elements (a view).
+    fn kem_at(&self) -> usize {
+        match self.held {
+            Branch::Pool => SEED,
+            _ => SEED + INSTANCES * 64,
+        }
+    }
+
+    /// The family-2 payment KEM key of `version` (ZAP-0054) from this slot's KEM part: the root's version seed, or a
+    /// one-version slot's own seed (its version only, else `Argument`).
+    fn payment_kem(&self, version: u64) -> Result<PaymentKemKey> {
+        let seed = self.with(|s| {
+            let kem = s.get(self.kem_at()..).ok_or(Error::Argument)?;
+            match self.held {
+                Branch::IvkV(v) if v == version => Ok(Zeroizing::new(kem.to_vec())),
+                Branch::IvkV(_) => Err(Error::Argument),
+                _ => payment_kem_seed(kem, version),
+            }
+        })?;
+        payment_kem_key_in(&self.secret, self.ua, FAMILY, version, seed)
+    }
+
     /// The element of hash instance `(set, m)` this slot holds (`ak` on a full slot, `o` on an incoming one).
     fn held_elem(s: &[u8], set: PoolSet, m: PoolMatrix) -> Result<Zeroizing<Elem>> {
         let at = SEED + instance(set, m)? * 64;
@@ -147,7 +179,9 @@ impl Slot {
 pub(crate) fn spend(store: &Arc<SecretStore>, ua: [u8; 32]) -> Result<PqzPoolSpend> {
     crate::facade::release_or_unlocked()?;
     let (secret, _) = store.key(KeyId::PqzPoolSpend(ua), |seed| {
-        Ok((pool_seed(seed, &ua)?, Vec::new()))
+        let mut out = pool_seed(seed, &ua)?;
+        out.extend(payment_kem_root(seed, FAMILY, &ua)?.iter());
+        Ok((out, Vec::new()))
     })?;
     Ok(PqzPoolSpend(Slot {
         ua,
@@ -216,6 +250,18 @@ impl PqzPoolSpend {
         self.0.address(set, m, version, k)
     }
 
+    /// The UA's family-2 payment KEM key of `version` (ZAP-0054), from the root this slot holds: its public key, hash and
+    /// record digest; its decapsulation stays inside the key worker, no public call:
+    /// ```compile_fail,E0624
+    /// fn f(h: &scaas_ua::facade::pqz_pool::PqzPoolSpend) {
+    ///     let _ = h.payment_kem_key(1).unwrap().decaps(&[], &[0; 32]);
+    /// }
+    /// ```
+    /// `KeyRevoked` once the wallet was locked.
+    pub fn payment_kem_key(&self, version: u64) -> Result<PaymentKemKey> {
+        self.0.payment_kem(version)
+    }
+
     /// A view slot of this UA in this handle's own store, from its seed (`KeyRevoked` once the wallet was locked).
     fn view(&self, id: KeyId, held: Branch, elements: ElemOf) -> Result<Slot> {
         let ua = self.0.ua;
@@ -229,6 +275,11 @@ impl PqzPoolSpend {
                     ElemOf::O => ivk(set, m, &ak, &*elem(derive(set, &ps, &Line::Nk)?)?),
                 }
             })?;
+            let root = payment_kem_root(seed, FAMILY, &ua)?;
+            match held {
+                Branch::IvkV(v) => out.extend(payment_kem_seed(&root, v)?.iter()),
+                _ => out.extend(root.iter()),
+            }
             Ok((out, Vec::new()))
         })?;
         Ok(Slot { ua, held, secret })
@@ -277,6 +328,11 @@ impl PqzPoolFull {
         self.0.ua
     }
 
+    /// [`PqzPoolSpend::payment_kem_key`] from the root this slot holds.
+    pub fn payment_kem_key(&self, version: u64) -> Result<PaymentKemKey> {
+        self.0.payment_kem(version)
+    }
+
     /// [`PqzPoolSpend::address`] from `fvkSeed` and `ak`.
     pub fn address(&self, set: PoolSet, m: PoolMatrix, version: u64, k: u32) -> Result<Elem> {
         self.0.address(set, m, version, k)
@@ -299,6 +355,12 @@ impl PqzPoolIncoming {
             Branch::IvkV(v) => Some(v),
             _ => None,
         }
+    }
+
+    /// [`PqzPoolSpend::payment_kem_key`] from this slot: a shared handle's root, or a per-version handle's own seed (its
+    /// version only, else `Argument`).
+    pub fn payment_kem_key(&self, version: u64) -> Result<PaymentKemKey> {
+        self.0.payment_kem(version)
     }
 
     /// [`PqzPoolSpend::address`] from `o` and this handle's branch: a per-version handle gives its own version's `a_k`

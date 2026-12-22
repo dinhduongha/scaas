@@ -346,14 +346,15 @@ mod v {
     }
 
     /// The spend handle derives every one of Task 1's rows at the three pool sets from `poolSeed` in its arena slot
-    /// (`vectors` read), and its slot is `poolSeed`.
+    /// (`vectors` read), and its slot starts with `poolSeed`.
     #[test]
     fn spend_handle_derives_every_row() {
         let w = wallet("pq_kat");
         let mut n = 0;
         for u in rows(PoolSet::N2304Kmax4096)["ua"].as_array().unwrap() {
             let s = w.pqz_pool_spend(arr(&u["ua"])).unwrap();
-            assert_eq!(s.vectors_slot().unwrap(), bytes(&u["poolSeed"]));
+            // the slot starts with poolSeed; its family-2 KEM root follows (Task 4, tests/pqz_pool_payment_kem.rs)
+            assert_eq!(s.vectors_slot().unwrap()[..32], bytes(&u["poolSeed"])[..]);
             let (own, above) = tier_rows(
                 "spend_handle_derives_every_row",
                 Branch::Pool,
@@ -384,7 +385,7 @@ mod v {
                 &slot,
                 u,
             );
-            assert_eq!(slot.len(), 32 + 6 * 64);
+            assert_eq!(slot.len(), 32 + 6 * 64 + 32);
             let fvk = s
                 .vectors_derive(PoolSet::N2304Kmax4096, &Line::FvkSeed)
                 .unwrap();
@@ -404,11 +405,11 @@ mod v {
             let v0 = num(&u["addresses"]["versions"][0]["version"]);
             let shared = s.incoming_view(None).unwrap();
             let one = s.incoming_view(Some(v0)).unwrap();
-            for (name, h, held, own_rows) in [
+            for (name, h, held, own_rows, kem) in [
                 // shared: ivkSeed, ivkSeedV, d0, d_k, the ivkSeed and ivkSeed_v box keys; one version (v0, the rows'
-                // version): ivkSeed_v, d_k, its box key
-                ("shared", &shared, Branch::Ivk, 6),
-                ("one version", &one, Branch::IvkV(v0), 3),
+                // version): ivkSeed_v, d_k, its box key; then the KEM root (32) or the version's KEM seed (96), Task 4
+                ("shared", &shared, Branch::Ivk, 6, 32),
+                ("one version", &one, Branch::IvkV(v0), 3, 96),
             ] {
                 let slot = h.vectors_slot().unwrap();
                 let (own, above) = tier_rows(
@@ -418,7 +419,7 @@ mod v {
                     &slot,
                     u,
                 );
-                assert_eq!(slot.len(), 32 + 6 * 64, "{name}");
+                assert_eq!(slot.len(), 32 + 6 * 64 + kem, "{name}");
                 assert_eq!(own + above, 3 * 21, "{name}");
                 assert_eq!(own, 3 * own_rows, "{name}");
             }
@@ -434,7 +435,7 @@ mod v {
         use scaas_ua::facade::zether::ZetherKey;
         let w = wallet("pq_kat");
         let ua = w.ua_key(0x0130, 0, 0).unwrap().ua().unwrap();
-        let ps = w.pqz_pool_spend(ua).unwrap().vectors_slot().unwrap();
+        let ps = w.pqz_pool_spend(ua).unwrap().vectors_slot().unwrap()[..32].to_vec();
         assert_eq!(
             ps,
             vectors_pqz_pool_seed(&bip39(&w), &ua).unwrap(),
@@ -513,8 +514,8 @@ mod v {
         let ua_b = b.ua_key(0x0130, 0, 0).unwrap().ua().unwrap();
         // the msig's UA: one value both members key by (PQP-0090 takes it as bytes; its derivation is not this rule's)
         let msig: [u8; 32] = scaas_ua::keccak256(&[&ua_a[..], &ua_b[..]].concat());
-        let pa = a.pqz_pool_spend(msig).unwrap().vectors_slot().unwrap();
-        let pb = b.pqz_pool_spend(msig).unwrap().vectors_slot().unwrap();
+        let pa = a.pqz_pool_spend(msig).unwrap().vectors_slot().unwrap()[..32].to_vec();
+        let pb = b.pqz_pool_spend(msig).unwrap().vectors_slot().unwrap()[..32].to_vec();
         assert_eq!(pa, vectors_pqz_pool_seed(&bip39(&a), &msig).unwrap());
         assert_eq!(pb, vectors_pqz_pool_seed(&bip39(&b), &msig).unwrap());
         assert_ne!(
@@ -523,7 +524,7 @@ mod v {
         );
         assert_ne!(
             pa,
-            a.pqz_pool_spend(ua_a).unwrap().vectors_slot().unwrap(),
+            a.pqz_pool_spend(ua_a).unwrap().vectors_slot().unwrap()[..32].to_vec(),
             "msig_ua_keyed_by_member_seed: the msig's ua not in the info"
         );
     }

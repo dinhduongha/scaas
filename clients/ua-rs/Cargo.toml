@@ -567,6 +567,11 @@ required-features = ["pqz"]
 name = "pqz_pool_tiers"
 required-features = ["pqz"]
 
+# pqz-pool L3 Task 4 (PQP-0080, PQP-0112, PQP-0115, PQP-0126's KEM column): the family-2 payment KEM key per tier, the entry at registration
+[[test]]
+name = "pqz_pool_payment_kem"
+required-features = ["pqz"]
+
 # ua-rs-sign T15e: PQZ on raw words (spec no-decryption-oracle §4.3–§4.6)
 [[test]]
 name = "facade_pqz_state"
