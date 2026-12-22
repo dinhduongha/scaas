@@ -33,7 +33,7 @@ TASKS["A4"] = [
         st(_reject),
         "taxRateLo",
     ),
-    ("rate-bound-off-by-one", [(TXR, "Some(x) if x <= max", "Some(x) if x < max")], st(_reject), "at its bound"),
+    ("rate-bound-off-by-one", [(TXR, "Some(x) if x <= max", "Some(x) if x < max")], st(_reject), "tests::tax_every_rule_rejects"),
     (
         "S-from-a-header-word",
         [
