@@ -301,7 +301,7 @@ TASKS["7"] = [
         "read-by-half-a-list",
         [(_P, 'held.clone().count() > n / 2', 'held.clone().count() >= n / 2')],
         _RB,
-        'a list it is half of',
+        'a member replaced',
     ),
     (
         # a source now discovered still taken for a decryption
@@ -315,6 +315,6 @@ TASKS["7"] = [
         "read-by-disagreed-majority",
         [(_P, 'by.agreed\n', '(by.agreed || held.clone().count() > 0)\n')],
         _RB,
-        'one source to the majority',
+        'two sources that did not agree',
     ),
 ]

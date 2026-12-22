@@ -1813,7 +1813,7 @@ async fn cached_inputs_held_to_the_read_policy() {
     step(2);
     relist(&w, &[&ub, &ua], Failover).await;
     clear();
-    assert_eq!(w.scan().await.notes, lied);
+    assert_eq!(w.scan().await.notes, lied, "A still listed");
     assert!(!from_zero(&b), "A still listed");
     // the store now holds A's pages and B's: with A gone neither stands for a read
     let held = w.items();

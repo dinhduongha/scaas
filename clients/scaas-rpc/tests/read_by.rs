@@ -16,6 +16,8 @@ fn accepted_only_by_a_policy_that_would_take_it() {
     use Policy::{Failover as F, StrictMajority as M};
     let one = by(false, &["a"]);
     let two = by(true, &["a", "b"]);
+    // two sources named with no agreement between them (no read gives it: one endpoint answers alone)
+    let apart = by(false, &["a", "b"]);
     for (what, classes, ids, policy, r, ok) in [
         ("the same source", vec![N], vec!["a"], F, &one, true),
         (
@@ -81,6 +83,14 @@ fn accepted_only_by_a_policy_that_would_take_it() {
             vec!["a", "b", "c", "d"],
             M,
             &two,
+            false,
+        ),
+        (
+            "two sources that did not agree",
+            vec![N, N, N],
+            vec!["a", "b", "c"],
+            M,
+            &apart,
             false,
         ),
         (

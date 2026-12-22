@@ -2309,7 +2309,8 @@ Kept by the coordinator until the round-end review rules on each.
 Ruled (controller's call of 2026-12-22; the owner may override): **a checkpoint read under another source or read policy.**
 [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#delivery-replay-policy) holds. A checkpoint, with the pages kept beside it,
 whose reads the current node list and agreement setting would not take is a discarded checkpoint: a reread from position 0,
-ZAP-0078's cause (d). Built with Task 7 (`cached_inputs_held_to_the_read_policy`); ZAP-0078's Change gets the sentence.
+ZAP-0078's cause (d). An agreed read names the nodes that agreed first, not every node that would have: taking one of
+those off the list may force a reread although another honest node stays (the safe direction, accepted). Built with Task 7 (`cached_inputs_held_to_the_read_policy`); ZAP-0078's Change gets the sentence.
 
 ## Open item: the versions a scan tries
 
