@@ -254,11 +254,13 @@ envelope to the tax account, off by default; no clear `payNo` on a confidential 
   on PQZ: the Σ proof shows each ciphertext well-formed before its recipient reads it. The envelope is not proven,
   so it is never an ElGamal ciphertext under the Zether key (which could carry only a small exponent anyway); it
   goes under the KEM key.
-- **The KEM key.** The owner's ruling is a new key attribute of the UA. The registry already has the mechanism it
-  fits: the payment KEM record of ZAP-0054, per `(ua, family)`, ML-KEM-1024 with X25519, with versions, rotation,
-  a seed path and views, open to a Zether UA. Proposal for the spec: the new attribute is a new family of that
-  record, with its own key and seed path, and never the pool families' keys. This holds for PQZ too; the PQZ note
-  names the UA-6 key-attribute spec as the one to amend and does not mention ZAP-0054.
+- **The KEM key.** The owner's ruling is a new key attribute of the UA (PQZ note, question 34). The registry
+  already specifies the mechanism it fits: the payment KEM record of ZAP-0054, per `(ua, family)`, ML-KEM-1024 with
+  X25519, with versions, rotation, a seed path and views, families `zether-pool` and `pqz-pool`, open to a Zether
+  UA. Proposal (the controller's, pending the owner's confirmation; the same text as the PQZ note's §4.7): the new
+  attribute is a new family of that record, not a new record type, for example one family per design (`pqz-pay`,
+  `zether-pay`) or one shared family `pay`, with its own key and seed path and never a pool family's key. The spec
+  to amend is ZAP-0054's, in place of, or beside, the UA-6 key-attribute design.
 - **Storage.** The Zether pool keeps delivery records in state by SSTORE2; the envelope is stored the same way, on
   both routes.
 
@@ -391,7 +393,7 @@ they start. Every figure for the taxed forms in this note is an estimate.
   beside ZAP-0061 to ZAP-0065, its row in the relay table (ZAP-0084), its gas rows.
 - CTR-AS-0018 (O8), ARCH-POS-0017, the fee-floor bit, the tax modes and the tax-account mapping: one text for both
   designs, naming Zether's relations beside PQZ's.
-- ZAP-0054 (the payment KEM record): the new family for the envelope's key, if the spec takes that route.
+- ZAP-0054 (the payment KEM record): the new family for the envelope's key, once the owner confirms that route.
 - Vectors: the shared known-answer table of the rule set; Zether's own proof vectors in `zether-prover` and every
   client.
 
