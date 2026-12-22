@@ -435,8 +435,8 @@ TASKS["rv"] += [
         [
             (
                 ".github/ci_changes.py",
-                '        "ua-rs-fndsa-wasm",\n        "ua-dart",\n    ]\n',
-                '        "ua-rs-fndsa-wasm",\n    ]\n',
+                '        "ua-rs-fndsa-wasm",\n        "ua-dart",\n        # zether-pool L4 Task 3',
+                '        "ua-rs-fndsa-wasm",\n        # zether-pool L4 Task 3',
             )
         ],
         "EVENT=workflow_dispatch FULL= python3 .github/ci_changes.py",
@@ -864,7 +864,14 @@ TASKS["rv"] += [
     # FR1-6 (ARCH-POS-0023): a run of named mutants adds its batch to the record
     (
         "FR1-6-subset-replaces",
-        [("runs/mutants_lib.py", '(out.read_text() if only and out.exists() else "")', '""')],
+        # the serial run's own line (`run_lanes` writes the same expression since ec2dc3302)
+        [
+            (
+                "runs/mutants_lib.py",
+                'out.write_text((out.read_text() if only and out.exists() else "") + batch)\n    print(summary)\n    return',
+                'out.write_text("" + batch)\n    print(summary)\n    return',
+            )
+        ],
         "python3 -I runs/test_mutants_lib.py",
         "a subset run replaced the record",
     ),
@@ -891,7 +898,7 @@ TASKS["rv"] += [
     ),
     # RR2-2 (T21 L82): the kept entries' and the outgoing name's opened `ρ` leased to their last use
     _lease("RR2-2-kept-read-unleased", _KEPT,
-           "        let _lease = self.lease();\n        key_used();\n        let opened = self.with_branch(|ps| {",
+           "        let _lease = self.lease();\n        key_used();\n        let opened =\n            self.with_branch(|ps| open_all(",
            "lock_waits_kept_read", "poolKeptRead"),
     _lease("RR2-2-outgoing-name-unleased", _KEPT,
            "        let _lease = self.secret.lease();\n        let e = self.open_entry(entry)?;",
