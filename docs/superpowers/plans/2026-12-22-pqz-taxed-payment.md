@@ -15,7 +15,8 @@ as linked libraries shared with the later Zether kinds, and the entry as one mor
 forwarders. `ua-rs` stays the one signer: a new facade command builds, a checked call signs. The SDK owns every chain
 read; the node relays on public words. The pieces the pool route and the two Zether routes reuse are their own early
 tasks, marked **generic**. **One plan, two parts, one pqz gate:** part 2's core work (Tasks PA1 to PA7) sits in
-Part A beside part 1's and the gate is asked for once; from the contract upward part 1 is complete without part
+Part A beside part 1's and the gate is asked for once, after Task PC6, when the pool's scripted entries are
+final; from the contract upward part 1 is complete without part
 2, whose tasks are Part P and take the shared pieces from part 1's tasks by name.
 
 **Tech Stack:** Rust 1.100.1, C (the oracle), Python 3 stdlib and Sage (the parameter records), Foundry 1.9.0 with
@@ -33,8 +34,9 @@ makes the build read, the answers of "Questions for the spec" below. **Part 2's 
 with [CTR-PQZ-0057](../../decisions/CTR-PQZ-0057.md); it names a shared rule by its PTX id and so do its tasks.
 
 **Status:** PLAN, not started (2026-12-22). Part 1 was reviewed the same day by a fresh agent: 62 tasks became 55.
-Part 2 was added after that review and is not reviewed: 24 tasks (PA1 to PA7 in Part A; PC1 to PC6, PD0 to PD3,
-PE1 to PE3, PF1, PF2, PV1 and PH1 in Part P), of which 9 wait for a round that is not built. Task ids are
+Part 2 was added after that review and reviewed the same way: 23 tasks (PA1 to PA7 in Part A; PC1 to PC6, PD0 to
+PD3, PE1 to PE3, PF1, PF2 and PV1 in Part P; PH1 is in H1, H4, PE2 and PE3), of which 9 wait for a round that is
+not built. Task ids are
 stable: a merged task's id is not reused (B3 is in B2, B4 in C16, C5 in C4, D10, G1 and G2 in "What waits" and H4,
 H3 in H5). Nothing of the spec is built and nothing is measured. Every relation,
 derivation, seal and contract path this plan builds is **UNAUDITED**
@@ -62,14 +64,14 @@ rewrites), `git diff --cached --name-only` read before each commit, the session'
 
 | Layer | Built by this plan, startable as its needs are met | Waits (PLANNED), and for what |
 |---|---|---|
-| L0 core, L1 library | Tasks PA1 to PA7: ids and tags, `pqz-stmt`, the relation in `pqzh`, its cached circuit, `pqz-ffi`, `pqz-offchain`, the vectors; all before the gate request | none |
+| L0 core, L1 library | Tasks PA1 to PA7: ids and tags, `pqz-stmt`, the relation in `pqzh`, its cached circuit, `pqz-ffi`, `pqz-offchain`, the vectors | none |
 | L1 plugin | Task B1, with part 1's op 16: op 17's rows, the two ids, the complete pool row set | none |
 | L1 verifier service | `pqz-offchain`'s dispatch (Task PA6) | Task PV1: the lean service's pool entries. The built service's request map holds no pool entry, no request class and no `requestSig` |
 | L2 contract | Tasks PC1 to PC6; the pool's contracts are in `dev` | other families (the spec's §2) |
 | L3 `ua-rs`, `clientkeys` | Task PD0 (the built holder check); `clientkeys`' vector rows in Task PA7 | Tasks PD1 to PD3: the PQZ pool's L3 round. `clients/ua-rs/src/facade/` holds no pool module of the PQZ facade in `dev`. The wrappers as in part 1 |
 | L4 SDK | — | Tasks PE1 to PE3: the PQZ pool's L4 round. The SDK has no PQZ pool operation, pending record or scan |
 | Node | the allow-list row, with Task PC3 | Tasks PF1, PF2: the PQZ pool's node round. The node has the pool entries' rows and no unsigned pool job, claim or dependent job; PF2 also the lean verifier service |
-| Operations | Task PH1; the calibration list in Task H5 | the release of the entry on a chain waits for the readers (Tasks PD3, PE3), PPX-0062 |
+| Operations | the catalogue rows in Task H1, the release order in Task H4; the calibration list in Task H5 | the release of the entry on a chain waits for the readers (Tasks PD3, PE3), PPX-0062 |
 
 ## Prerequisites and merge order
 
@@ -111,6 +113,14 @@ whose `inputs` pin the sha256 of `derive.json`, `typed.json` and the files after
 sha256 by adding rows. Whichever of the two merges second regenerates the other's `inputs` words, rows unchanged,
 in the merge commit; Task PA7 records the words it moved so that the merge can be checked.
 
+**What the Zether plan needs of the generic tasks** (its review, 2026-12-22): their code in `ua-rs`, the SDK and
+the node compiles and runs without the `pqz` feature, as Task D1 says of itself (a build with `zether` alone
+reaches Tasks D4, D5, D7, E1, E3, E5 and F2); `tax/envelope.json` holds rows at family 1 as at family 2, each
+row's seed an input (Task A10); `test_masks_unchanged_otherKinds` pins the masks per kind, so that the Zether round
+moves the rows of kinds 10 and 11 alone (Task C2); the configuration library enters a link list the Zether kinds
+can take (Task C3). The envelope's Rust seal exists twice by design, here under the seal guard and in
+`zether-prover`; the vector file once.
+
 **What later plans wait for here.** Part P and the two Zether plans take the **generic** tasks as built:
 A1 (the rule block and its known answers), A10 (the envelope), C1 (`proofStore` value 2), C2 (bits 33 and 34),
 C3, C4 and C6 (the tax classes, `minAmt` and the fee floors under `RELAY_FEE_MIN`, the tax account and its mapping),
@@ -150,7 +160,11 @@ decision).
   `pqz-core/{pqzl,pqzh/ligero/src,stmt,ffi/src,params}`, of the gate scripts
   and of a file a gate step reads (harnesses, vectors, `negative.json`, the relation counts) is in Part A. A task
   of a later part that finds it needs such an edit stops and reports; the edit goes back to Part A's branch state
-  and the gate restarts. The full gate is CI's `pqz-gate.yml`, a post-check: nothing waits for it.
+  and the gate restarts. The one exception is named: the taxed rows of the pool's `entries.json` need the
+  contract and are written by Task PC6, so **the one gate request is made after Task PC6** (controller,
+  2026-12-22), on a tree that holds `pqz-pool-l3-build` (its merge moves `inputs` words of gate-read files). Until
+  then each task runs the gate steps its change affects. The full gate is CI's `pqz-gate.yml`, a post-check:
+  nothing waits for it.
 - **Local runs** (AGENTS.md "Verify", [ARCH-POS-0043](../../decisions/ARCH-POS-0043.md),
   [ARCH-POS-0032](../../decisions/ARCH-POS-0032.md)): a task runs its red, its own tests at the default set, its
   mutants, the build and, for a contract task, the size gate. The other three sets, the sweeps and the full matrix
@@ -231,7 +245,7 @@ decision).
 
 | Group | Tasks | Its end runs once, before the next group depends on it |
 |---|---|---|
-| GA, the core tree | A1 to A13, PA1 to PA7 | Task A14 |
+| GA, the core tree | A1 to A13, PA1 to PA7 | Task A14 (the gate request is Task PC6's last step) |
 | GB, verification | B1, B2 | the suites of `pqz-core/nethermind` and `scaas-pqz-verifier`; the anvil run is Task C16's Step 4 |
 | GC, the bytecode | C1 to C15 | Task C16 |
 | GP, part 2's bytecode | PC1 to PC6 | the group end in Task PC6 |
@@ -355,14 +369,11 @@ gives no file name the name below is this plan's and is not an interface.
    Today's figures: `GovernanceRouter` 32,525 B against 35,286 B before six ops; module O of kind 12 34,429 B and
    module Q of kind 13 33,533 B against 35,570 B.
 
-10. **One gate request, at the core group's end; the scripted entries come after it.** The rows of
-    `V/pqz-pool/<set>/entries.json` for the taxed payout are made from live tokens
-    (`PqzPoolEntriesFixture.t.sol`, then `pqz-pool-vectors entries`), so they need the contract, and
-    `pqz-pool-vectors --check` reads the file in the gate's step `vectors`. They are written by Task PC6 as a
-    vectors-only commit: no file of `pqzl`, `pqzh/ligero/src`, `stmt`, `ffi/src` or the parameters moves (the
-    stage's code is in Task PA7), and the step `vectors` runs on them locally at the default set and on CI's `pqz`
-    job. The pool's own L2 round wrote its entries rows the same way, after L0's gate. The other way, the gate
-    asked for only after Task PC6, would hold the one gate behind most of the contract work (Owner question).
+10. **One gate request, after Task PC6** (controller, 2026-12-22). The rows of `V/pqz-pool/<set>/entries.json`
+    for the taxed payout are made from live tokens (`PqzPoolEntriesFixture.t.sol`, then `pqz-pool-vectors
+    entries`), so they need the contract, and `pqz-pool-vectors --check` reads the file in the gate's step
+    `vectors`. The gate is asked for once, when that file is final; Task A14 ends the core group without a
+    request, and from Part A to Task PC6 a task runs the affected steps of its change.
 11. **Op 17 verifies through the circuit cache, with the rate words' terms.** The spec leaves the choice between
     a circuit rebuilt per statement and a cached combination that adds the three rate words' terms. The built
     verifier has one interface for every pool op and a priced precompile never builds a circuit per call, so Task
@@ -370,7 +381,7 @@ gives no file name the name below is this plan's and is not an interface.
     bring it back with numbers.
 12. **The pool vector files keep their rows and move their `inputs`.** The spec puts part 2's rows in the pool's
     existing files. Each stage pins the sha256 of the files it read, so the chain of `inputs` objects moves once,
-    in Task PA7, before the gate. The pool's L3 round chose new files to leave L0's gate-read files alone; here
+    in Task PA7. The pool's L3 round chose new files to leave L0's gate-read files alone; here
     the files are regenerated before the gate is asked for, so the spec's files are used.
 13. **The spike is a reference, not a source.** `pqz-core/research/pool-spike/src/tax.rs` stays research code;
     Task PA3 says what its tests take from it and what is written from the spec.
@@ -646,8 +657,9 @@ for both groups and the equal-KEM-key row (written by Task A12; asserted here on
   it equals `payId`; every failure is one answer, "none".
 - Both are sealed through Task A9's guard; the reference's plaintext hash and each envelope's inputs are in the
   fingerprint.
-- `envelope.json` (both roles; section `groupRef`) is written by `CK/scripts/tax-vectors.mjs` and reproduced by
-  `pqz-ffi` byte for byte.
+- `envelope.json` (both roles, at family 1 and at family 2, the seed an input of each row; section `groupRef`) is
+  written by `CK/scripts/tax-vectors.mjs` and reproduced by `pqz-ffi` byte for byte. The Zether plan reads the
+  rows of family 1 in `zether-prover`.
 
 **Tests.** `CK/test/tax.envelope.test.js` and `PC/ffi/tests/tax_envelope.rs`: seal, open, the recomputed `payId`;
 the negatives of PTX-0011 and PTX-0016, one change each; a pool-delivery key from the same `ss` does not open;
@@ -892,13 +904,16 @@ id) and `PC/ffi/offchain/tests/pool.rs`; the wasm32 run of one proof per shape (
 
 ### Task PA7: The pool's vector rows for the taxed payout (part 2)
 
-**Closes** the spec's §9.9 but the scripted entries (Task PC6). **Needs** Tasks A1, A10, PA5 and PA6.
+**Closes** the spec's §9.9 but the scripted entries (Task PC6). **Needs** Tasks A1, A10, A12 (it wrote
+`opening.json`'s part 1 rows with the same generator; this task adds rows after them), PA5 and PA6.
 
 **Required properties.**
 - `V/tax/rule.json` gains the section `pool` with the three kinds of row and every known answer of the spec's
   table; the generator refuses a negative candidate that breaks two lines, a sum-range row with a `w` and a
   split-search row with a candidate. The pool reader skips a shared row with `fee ≠ 0`, and its test asserts
-  which rows it skipped.
+  which rows it skipped. The readers of `rule.json` that exist by then (Task A1's, Task A5's) read the sections
+  they name and are run here; each later reader (Tasks D1, F2, the Zether plan's) names its sections too, so a new
+  section turns none red.
 - Per pool set: `derive.json` gains `seed_pay` and one row per group seed; `typed.json` the type string, the
   typehash and one `ctx` per form of `PqzPoolPayWithTax`, with the domain-wrapped digest as the refused `ctx` and
   the struct with a `uint256` rate as the negative row; `stmts.json`, `proofs/`, `negatives.json`, `cheat.json`
@@ -928,17 +943,15 @@ id) and `PC/ffi/offchain/tests/pool.rs`; the wasm32 run of one proof per shape (
 - [ ] **Commit** `pqz-tax PA7: the taxed pool payout's vector rows at three sets`. Pins: each moved `inputs` word
   old → new; rows `— → new`.
 
-### Task A14: GA's end, and the gate request
+### Task A14: GA's end
 
 - [ ] **Step 1:** at the default set, once: R-gen, R-stmt, R-pqzl (the whole step), R-c, R-pqzh (every `pool_*`
   test), R-ffi, R-vec, R-ck; record
   `runs/2026-12-22-pqz-tax-group-a.txt` (`step | commit | rc | counts`).
-- [ ] **Step 2:** no edit of the core paths is left in Parts B to H: walk their "Files" lines; any found is pulled
-  into Part A now.
-- [ ] **Step 3:** ask the owner for the push of the commit to `pqz-gate/pqz-tax` (the secret scan first, as its own
-  step). One request covers both parts: it is made when Tasks A1 to A13 and PA1 to PA7 are all committed, never
-  for part 1's core alone. The gate is a post-check; Part B and Part C do not wait for it. Its table and URL go to
-  `runs/<date>-pqz-gate-<sets>-summary.txt`; a red is a finding, fixed after, and restarts the gate.
+- [ ] **Step 2:** no edit of the core paths or of a file a gate step reads is left in Parts B to H and P but Task
+  PC6's rows of `entries.json`: walk their "Files" lines; any other found is pulled into Part A now.
+- [ ] **Step 3:** no gate request here. The one request is Task PC6's last step; Parts B, C and P do not wait for
+  the gate, which is a post-check.
 
 ## Part B — L1: verification
 
@@ -1037,7 +1050,8 @@ enableable".
 **Required properties.** `GovernanceBits` declares 33 and 34. Kinds 12 and 13 add both to `_validBits()` and
 `_roleBits()` and 34 to `_contractOnlyBits()`; neither is in `ISSUER_BITS`, `_scalarBits()`, the scope mask or
 `_delayedRelaxBits()`. `REGULATED_ROLES` and the three masks of every other kind keep their built values; the
-`msig` clause of the grant check reads `MSIG_HOLDER_BITS`. A grant of 34 takes `validUntil`, `maxUses` and
+`msig` clause of the grant check reads `MSIG_HOLDER_BITS`. `test_masks_unchanged_otherKinds` pins each kind's
+masks in a row of its own: the Zether round moves the rows of kinds 10 and 11. A grant of 34 takes `validUntil`, `maxUses` and
 `delegable` and refuses the other words. Neither bit is enableable after creation; a wrap accepts an underlying
 token with bit 34. `governance_bits.json` gains the two rows and the sentence of bit 23 on kinds 12 and 13; bit
 21's rows do not move. Every reader of the file moves in this commit (File Structure): `ua-rs`'s row count, and
@@ -1841,7 +1855,8 @@ Tasks PC1, PC2, C10 (the shared effects of a taxed blob) and C13 (the envelope's
 
 **Required properties.**
 - Kinds 12 and 13 declare the entry through `E/script/modules/entries.json` and the generated forwarders; its body
-  is in a linked external library (`E/src/pqz/pool/PqzPoolTaxLib.sol`, with a `LinkClosure` pin). It is a direct
+  is in a linked external library (`E/src/pqz/pool/PqzPoolTaxLib.sol`, with a `LinkClosure` pin; it enters the
+  shared link closure, `E/script/PqzClosure.sol` and `E/test/helpers/Catalogue.sol`, as Task C3's library did). It is a direct
   call by anyone, by `relayer` alone when one is bound, at a fee of 0 too; not on `mtxSelectors()` or
   `_uaAllowed`; in `_isPoolEntry`, so not batchable; open under `PAUSE`; it reads no feature.
 - The commit adds the `selector_audit` rows of both kinds, the node's `PLAIN` row and its equality counts, and the
@@ -1950,14 +1965,18 @@ limit, a form over either a red row with its figure; `E/test/vectors/pqz-pool-ga
 on the new rows; the wrappers' readers of `entries.json` where they pin a count.
 
 - [ ] **Red / Green:** R-forge, R-size; `pqz-pool-vectors entries` at the three pool sets (generation), then
-  R-vec at the default set. **These rows are written after the gate request** (controller call 10): the step
-  `vectors` is run on them here and on CI's `pqz` job.
+  R-vec at the default set. With these rows the files the gate reads are final (controller call 10).
 - [ ] **Mutants** (`TAX_TASK=PC6`): a taxed pool blob sent to `rOf`; the window fixed at 0; the window taken as
   the leg index; leg 2 looked for in `other` when `feeShared`; the fee blob's record left unwritten.
 - [ ] **Commit** `pqz-tax PC6: readers, disclosure, scripted entries and gas pins of the taxed pool payout`.
   Pins: gas `— → new`; `entries.json`'s `inputs` words old → new.
 - [ ] **Group end** (GP): every forge directory at the default set once, `gen_faces.py --check`, R-size,
-  R-node-eq; every pin moved, old → new; the other sets on CI as a PQZ change.
+  R-node-eq; every pin moved, old → new; the other sets on CI as a PQZ change; the node's e2e deploy on anvil
+  (the link closure changed in Task PC3).
+- [ ] **The one gate request:** when Tasks A1 to A14, PA1 to PA7, Part C and PC1 to PC6 are committed and
+  `pqz-pool-l3-build` is merged in, ask the owner for the push of the commit to `pqz-gate/pqz-tax` (the secret
+  scan first, as its own step). Its table and URL go to `runs/<date>-pqz-gate-<sets>-summary.txt`; a red is a
+  finding, fixed after, and restarts the gate.
 
 ### Task PD0: The built holder check never turns a credit it cannot parse into a skip (starts today)
 
@@ -2094,7 +2113,8 @@ in no field but the commitments and the proof.
 **Tests** (`SDK/tests/confidential_pool_tax.rs`): `pool_tax_one_confirmation`, `pool_tax_fit_before_stepA`,
 `pool_tax_fit_capRead`, `pool_tax_fit_link`, `pool_tax_fit_envelopeCounts`, `pool_tax_warns_untaxed_unfit`,
 `pool_tax_warns_verifier_revocable`, `pool_tax_resplit_prompt`, `pool_tax_never_untaxed_silently`,
-`pool_tax_invoice_nothing_onchain`, `pool_tax_defaults`, `pool_tax_stepA_same_as_untaxed`.
+`pool_tax_invoice_nothing_onchain`, `pool_tax_defaults`, `pool_tax_stepA_same_as_untaxed`. The SDK's gas rows per
+chain profile for the entry (`SDK/gas/inputs.json`), provisional where they rest on the provisional price.
 
 - [ ] **Red / Green:** R-sdk; the anvil cases with `--test e2e -- --ignored`. **Mutants** (`TAX_TASK=PE2`): the
   fit after step A; two transactions priced on a link token; the untaxed fit not computed; a decision by form
@@ -2114,8 +2134,8 @@ The warning is counted before step A from the pages held, its snapshot kept per 
 from the snapshot of the landed attempt, unknown after a restore without it.
 
 **Tests** (`SDK/tests/confidential_pool_tax_scan.rs`): `pool_tax_read_trace_payer_equals_nonpayer`,
-`pool_scan_unknown_spend_event_refused` (its release check on the SDK release that precedes this round is run by
-Task PH1), `pool_tax_feasible_set_warning`, `pool_tax_ragequit_change_warns`.
+`pool_scan_unknown_spend_event_refused` (with its release check on the SDK release that precedes this round),
+`pool_tax_feasible_set_warning`, `pool_tax_ragequit_change_warns`.
 
 - [ ] **Red / Green:** R-sdk. **Mutants** (`TAX_TASK=PE3`): only the matched entries' blobs fetched; a tail's key
   fetched for matched entries only; every admitted deposit counted without rule 2; the present tree counted; one
@@ -2188,23 +2208,6 @@ service's path for op 17 takes no PQZ or KEM secret.
   receiver"; leg 2 looked for in `other` under `feeShared`; a KEM secret handed to the service. **Commit**
   `pqz-tax PV1: the verifier service admits the taxed pool payout`.
 
-### Task PH1: Part 2's catalogue rows, release order and gas rows
-
-**Closes** the spec's §9.10; PPX-0062 ("release order"). **Needs** Tasks PC6 and H1; its SDK rows wait for Task
-PE2.
-
-- [ ] **Step 1:** the catalogue rows of kinds 12 and 13 state `mtxPoolPayWithTax` and the tax pool ids per set and
-  matrix, in the deploy change of Task H1; the node's e2e deploy on anvil.
-- [ ] **Step 2: the release order, written in `docs/contracts/pq-zero-knowledge.md` and the operators' note:** the
-  reader of Task PD3 and the scan of Task PE3 are released before any chain's catalogue offers the entry; a tax
-  account or a hidden-fee UA is named only for a holder whose wallet has them; the image with op 17 and the
-  chainspec with the complete pool row set go onto a chain together. Until Tasks PD3 and PE3 are built the entry
-  is offered on no chain but a local one. The release check of `pool_scan_unknown_spend_event_refused` on the SDK
-  release that precedes this round is run here.
-- [ ] **Step 3:** the SDK's gas rows per chain profile for the entry (`SDK/gas/inputs.json`), provisional where
-  they rest on the provisional price, with Task PE2.
-- [ ] **Step 4: Commit** `pqz-tax PH1: catalogue rows and release order of the taxed pool payout`.
-
 ## What waits (PLANNED)
 
 No task: each line is recorded in its component doc by Task H4, with its reason.
@@ -2240,7 +2243,8 @@ No task: each line is recorded in its component doc by Task H4, with its reason.
 enter the factory's catalogue as new versions through the deploy scripts (the two libraries are in the link
 closure since Tasks C3 and C10, and the deploy ran in Task C16); the catalogue rows of kinds 12 and 13 state the taxed
 entry, the tax proof ids per set and the `minAmt` setter; a
-token's terms hash document names the tax mode at creation where the issuer discloses it. A new router address is
+token's terms hash document names the tax mode at creation where the issuer discloses it. For part 2 (the spec's
+§9.10) the same rows state `mtxPoolPayWithTax` and the tax pool ids per set and matrix. A new router address is
 a reset of each chain (CTR-GOV-0034's Change): recorded, done by the owner, who also has every deployed contract
 verified on the chain's explorer after a deploy. Nothing deployed is upgraded.
 
@@ -2275,7 +2279,11 @@ verified on the chain's explorer after a deploy. Nothing deployed is upgraded.
   governance bits' table (bits 33, 34), `docs/node/job-api.md`, `docs/clients/` (the signer, the SDK), `smartcontracts/vectors/README.md`
   (the `tax/` rows); each decision entry's status; the amended entries of the spec's §10 checked against the built
   code; the PLANNED lines of "What waits"; part 2's built rules (CTR-PQZ-0057; the Change notes of PQP-0028 and
-  VS-0003 checked against the built code) and the status of each task of Part P that still waits; `COMPLETED.md`. R-docs, `python3 scripts/decisions_split.py --check`,
+  VS-0003 checked against the built code); **part 2's release order** (PPX-0062), in
+  `docs/contracts/pq-zero-knowledge.md` and the operators' note: the reader of Task PD3 and the scan of Task PE3
+  are released before any chain's catalogue offers the entry, a tax account or a hidden-fee UA is named only for a
+  holder whose wallet has them, the image with op 17 and the chainspec with the complete pool row set go onto a
+  chain together, and until Tasks PD3 and PE3 are built the entry is offered on no chain but a local one; and the status of each task of Part P that still waits; `COMPLETED.md`. R-docs, `python3 scripts/decisions_split.py --check`,
   `python3 scripts/features_table.py --check`, `python3 scripts/test_docs_check.py`. Commit `pqz-tax H4: docs of
   the taxed confidential payment`.
 
@@ -2352,8 +2360,8 @@ Part 2, looked up on 2026-12-22 (spec lines of `docs/superpowers/specs/2026-12-2
 
 | # | Question | Answer | Where |
 |---|---|---|---|
-| 11 | PPX-0031 (`:972-979`, `:1006-1009`) has the invoice carry `tax_class` and names `TAX_CLASS_NOT_REQUESTED`; PTX-0015 as merged has a rate or an amount and `TAX_NO_MATCHING_CLASS` | PTX-0015 governs: PPX-0001 (`:92`) and PPX-0046 (`:1440-1442`) take it unchanged and the spec never repeats a shared rule. The wording of PPX-0031 is the spec's to correct in its own commit | controller call 14; Task PD1 |
-| 12 | The spec's §9.4 (`:1814-1817`): "`ua-rs` … reads go through a list of nodes" | As part 1's question 4: `ua-rs` has no network code; the SDK reads, `ua-rs` checks the value | Tasks PD1, PE1 |
+| 11 | PPX-0031 (`:972-979`, `:1006-1009`) has the invoice carry `tax_class` and names `TAX_CLASS_NOT_REQUESTED`; PTX-0015 as merged has a rate or an amount and `TAX_NO_MATCHING_CLASS` | PTX-0015 governs: PPX-0001 (`:92`) and PPX-0046 (`:1440-1442`) take it unchanged and the spec never repeats a shared rule. PPX-0031's wording is corrected in the spec's own commit | controller call 14; Task PD1 |
+| 12 | The spec's §9.4 (`:1814-1817`): "`ua-rs` … reads go through a list of nodes" | As part 1's question 4: `ua-rs` has no network code; the SDK reads, `ua-rs` checks the value; spec corrected | Tasks PD1, PE1 |
 | 13 | §9.9 (`:2067-2070`): "the existing rows of every file do not move", in files whose stages pin each other by sha256 (`clients/clientkeys/scripts/pqz-pool-vectors.mjs:384`, `:414`; `pqz-core/ffi/src/bin/pqz-pool-vectors.rs:623`) | The rows do not move; each file's `inputs` object does, once | controller call 12; Task PA7 |
 | 14 | PPX-0063 (`:2008-2011`): class `poolNoteOut`, field `requestSig`, a subject | None is in the built service: its map has ops 1, 2, 7 and the disclosure (`scaas-pqz-verifier/src/lib.rs` `Plan::of`) and its wire has no class and no request signature. The row waits for the lean service | Task PV1 |
 | 15 | PPX-0061 (`:1911-1918`): "one `call` row … an unsigned job of class `poolNoteOut`" | The node has the pool entries' allow-list rows (`scaas-node/src/typed.rs` `PLAIN`) and no pool job class, claim or dependent job. The row lands with the entry; the job waits for the node round | Tasks PC3, PF1, PF2 |
@@ -2363,13 +2371,11 @@ Part 2, looked up on 2026-12-22 (spec lines of `docs/superpowers/specs/2026-12-2
 
 ## Owner questions
 
-One is open, and blocks nothing: **the gate and the scripted entries** (controller call 10). Applied: one gate
-request at the core group's end, and the taxed rows of `entries.json`, which need the contract, added later as a
-vectors-only commit with the step `vectors` run on it. The other way: the one gate request waits for Task PC6.
+None is open: the gate is asked for once, after Task PC6 (controller call 10).
 
 Asked when they arise: a parameter ruling if a form misses a target at a set (Task A3); a split if a
 size line is crossed (controller call 9); a `debit_min_gas` bound a taxed form passes (Task C15). The owner's word
-is needed for the push to `pqz-gate/pqz-tax` (Task A14), for the full CI run and the calibration (Task H5), and for
+is needed for the push to `pqz-gate/pqz-tax` (Task PC6), for the full CI run and the calibration (Task H5), and for
 each chain's reset with the new router (Task H1).
 
 ## Coverage
@@ -2495,7 +2501,7 @@ Named by the spec without an identifier, each with its task: the `rule.json` row
 | PPX-0051 | PD3, PF1, PV1 (waiting) |
 | PPX-0060 | PE1, PE2 (waiting) |
 | PPX-0061 | the row PC3; PF1, PF2 (waiting) |
-| PPX-0062 | PD0, PA1, PA7 (nothing of the pool moves); PD3, PE3, PH1 |
+| PPX-0062 | PD0, PA1, PA7 (nothing of the pool moves); PD3, PE3; the release order H4 |
 | PPX-0063 | `pqz-offchain` PA6; PV1 (waiting) |
 | §9.1 | PA1 to PA7 |
 | §9.2 | PA6, B1 |
@@ -2506,7 +2512,7 @@ Named by the spec without an identifier, each with its task: the `rule.json` row
 | §9.7 | PC3 (the row); PF1, PF2 (waiting) |
 | §9.8 | PV1 (waiting) |
 | §9.9 | PA7, PC6 |
-| §9.10 | PC6, PH1, B1, H5 |
+| §9.10 | PC6, H1, H4, PE2, B1, H5 |
 | §10 | PC6 (the forge pins), H5 (the calibration list) |
 
 ### Part 2: tests its spec names
