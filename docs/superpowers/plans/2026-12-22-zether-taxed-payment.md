@@ -110,7 +110,7 @@ list 8 of 35 tasks) from its merge-base with this branch:
 | `smartcontracts/evm/`, `scaas-node/`, `clients/zether-prover/src/{bulletproofs,zether,typed,vectors}.rs`, `clients/zether-prover/pool/src/sigma.rs` | — | Parts ZA to ZC, Z23, P1 to P9, P15 |
 
 `pqz-pool-l3-build` (not in `dev` either) changes `clients/ua-rs/src/wallet/eip712.rs` and
-`wallet/entries/mod.rs`, where Tasks Z12, Z13, P3 and P6 add rows: they run after it is in `dev`, which the PQZ
+`wallet/entries/mod.rs`, where Tasks Z13, P3 and P6 add rows: they run after it is in `dev`, which the PQZ
 plan's router-op task already needs, or add their rows at the end of each table.
 
 **The order assumed.** (1) The spec branches and the PQZ plan into `dev`. (2) Groups ZA, ZB and ZC, and P1 to P9,
@@ -456,10 +456,11 @@ builder's and the verifier's part), ZTX-0030 (the prover).
 **Closes** ZTX-0015 (every line has no accepting proof), ZTX-0011 ("a decoder mutant has its own fixture").
 
 **Required properties.**
-- For each refusing row of `rule.json` the honest prover refuses by the row's name. For each row that refuses
-  for its witness (a line of the rule broken by `N`, `T` or `F`), a hook prover that skips the witness check gives
-  a proof every verifier rejects, one change each beside its accepting neighbour. A row that refuses for its
-  words (a class with another class's words) has no such fixture: it is the token's `TaxTermsMismatch`, Task Z14.
+- For each row of `rule.json` that refuses for its witness (a line of the rule broken by `N`, `T` or `F`, a
+  builder name of PTX-0012) the honest prover refuses by the row's name, and a hook prover that skips the witness
+  check gives a proof every verifier rejects, one change each beside its accepting neighbour. A row that refuses
+  for its words (a class with another class's words) meets the arithmetic it is given: the prover does not
+  refuse it and it has no such fixture; it is the token's `TaxTermsMismatch`, Task Z14.
 - For each decoder check there is a fixture consistent in itself (the statement holds the out-of-range word and
   the proof was made over it): the verifier refuses it and the verifier without that one check accepts it.
 - The wraparound fixtures are built as ZTX-0015's tests state, with the verifier called directly on a fabricated
@@ -688,7 +689,7 @@ wrapper and no node file reads it.
   `OpenFactory`'s runtime size and its baseline row old → new; the node's constant 5 → 7; `create3_kat.json`'s row
   count old → new.
 
-### Task Z12: The storage, the statement and its view, the typed structs and their rows
+### Task Z12: The storage, the statement and its view, the typed structs
 
 **Closes** ZTX-0011 (the token builds the statement), ZTX-0021 (types), ZTX-0020 (the typed struct), ZTX-0023 (the
 two appended mappings' layout).
@@ -852,7 +853,9 @@ dearest form lands under a block limit that holds it); the cross test.
   the tax verifier and position 4 `address(0)`. Today `_deployZether` hands the regulated kinds the five
   dependencies of kinds 2 and 3, the pool's verifier set at position 4; a sixth added to that list is `BadInit`
   (position 6 would be due). Kinds 2 and 3 keep their five; the test double of position 6 lives in forge fixtures
-  only; the release with the pool has seven and is Task P9's. The second store's bytes are compared with the
+  only; the release with the pool has seven and is Task P9's. `E/test/zether/ZetherDeploy.t.sol` asserts five
+  dependencies and the pool at position 4 for kinds 2, 3, 10 and 11: it moves here to six and `address(0)` at
+  position 4 for kinds 10 and 11, five as today for kinds 2 and 3. The second store's bytes are compared with the
   prover's `blob_ext()`. Then the
   node's e2e deploy on anvil (`cd scaas-node && ../scripts/capped cargo test --test e2e -- --ignored`, the deploy
   cases) and `smartcontracts/scripts/deploy.sh evm` on anvil as CI runs it. Never beside the PQZ round's edit of
@@ -1049,8 +1052,8 @@ makes no proof and names what fits; the payment is never changed. At a retry the
 payee with none recorded is priced at the dearest row. The decision is the payer's early answer and never the
 guard: the guard is the node's own read at send time and, **for a direct send, the wallet's gas estimate of the
 built transaction at the node it sends it through**. A `TX_EXCEEDS_CHAIN_LIMIT` from either, for a payment that
-fits by the record, is case (1) of Task Z20's refresh rule: one new read, the decision made again, and the
-refusal with what fits before any further proof. The rows come from `SDK/gas/`; until Task Z24 writes
+fits by the record, is case (1) of Task Z20's refresh rule: one new read, the decision made again, and where the
+payment no longer fits the refusal with what fits, before any further proof. The rows come from `SDK/gas/`; until Task Z24 writes
 measured rows the tests use rows of their own.
 
 **Tests** (`SDK/tests/confidential_ztax_fit.rs`): `ztax_fit_capRead`, `ztax_fit_blockRead`,
@@ -1383,9 +1386,10 @@ with its figure and is not removed. The entry has no gas, block or width conditi
 - [ ] **Step 1:** R-forge with the built gas tests' settings; `runs/2026-12-22-zether-pool-tax-gas-summary.txt`
   sets each figure beside §7's estimate. If a form is over the cap, the three levers of §7's item 6 go to the
   owner with numbers; none is taken here.
-- [ ] **Step 2 (the deploy):** as Task Z16's Step 3, for a release with the pool: the pool's taxed verifier at
-  position 6, seven dependencies, the pool's keys and digests the deployed ones; the node's e2e deploy on anvil,
-  before Tasks P13 and P15 deploy.
+- [ ] **Step 2 (the deploy):** as Task Z16's Step 3, which it extends and so needs, for a release with the pool:
+  the pool's taxed verifier at position 6, seven dependencies, the pool's keys and digests the deployed ones;
+  `ZetherDeploy.t.sol` moves to seven with the pool at position 4 for kinds 10 and 11; the node's e2e deploy on
+  anvil, before Tasks P13 and P15 deploy.
 - [ ] **PC's end:** every forge directory at the default set, R-size, R-node-eq; the byte-identity of the pool's
   built units and keys ("Global Constraints"). Record `runs/2026-12-22-zether-pool-tax-PC-summary.txt`.
 - [ ] **Commit** `zether-pool-tax P9: gas pins per taxed pool form; PC's end`.
@@ -1623,8 +1627,9 @@ Runs after Task P15; it does not wait for Group PF.
   no shared piece. The rest of ZA, all of ZB, Z11 (after Z8) and P2 to P5 need of the PQZ plan only its two early
   vector tasks ("The rule block and its known answers", "The payment envelope and the group's sealed reference").
 - **Before Zether L4 merges:** all of ZA, ZB and ZC (Z10 and Z12 to Z16 once the PQZ plan's contract tasks are
-  in); Z23, which touches no file L4 changed and needs the PQZ plan's "The fee decision"; P1 to P9 and P15 once
-  Part 1's Z1, Z2, Z7, Z10 and Z11 are in.
+  in); Z23, which touches no file L4 changed and needs the PQZ plan's "The fee decision" and Tasks Z13 and Z16
+  (the row, the deploy); P1 to P8 once Part 1's Z1, Z2, Z7, Z10 and Z11 are in, P9 after Z16 (its deploy extends
+  Z16's), P15 after P6 (the row) and P9 (the deploy).
 - **After L4 and the PQZ plan's `ua-rs` and SDK parts:** ZD, then ZE. **After L4 is finished:** P10 to P14.
   **After the node's pool round:** Group PF (P16, P17), after Part 2 merged.
 - **Side by side:** Z10 beside ZA and ZB; Z11 beside Z9; Z17 beside Z19; Z22 beside Z21 once Z20 is in; P1 beside

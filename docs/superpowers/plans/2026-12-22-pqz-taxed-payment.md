@@ -43,7 +43,7 @@ and nothing is measured. Every relation,
 derivation, seal and contract path this plan builds is **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). PQZ only: the Zether routes have their own plans.
 
-**Branch:** `pqz-tax`, its own worktree from `dev` (`scripts/vendor.sh link <main checkout> core kat research`, then
+**Branch:** `pqz-tax` (and `pqz-pool-tax` from it for Tasks PC1 to PC6, Part P), its own worktree from `dev` (`scripts/vendor.sh link <main checkout> core kat research`, then
 `check`). Commits local, staged by explicit path, `git commit --only -- <paths>` (`rtk proxy git …` where the hook
 rewrites), `git diff --cached --name-only` read before each commit, the session's attribution lines, no
 `Signed-off-by`. No push and no merge: the owner says so.
@@ -486,8 +486,9 @@ changed cell turns the reader red.
 refused`, `tax: the op tag and the eight codes`; a `PqzSet` test of the four ids.
 
 - [ ] **Red:** the controls; expected `BAD` on each.
-- [ ] **Green:** the generator. R-gen, R-fmt; `gen_set.py --all --check` stays red until Task A3, on the 32 tax
-  headers and their record lines and on nothing else.
+- [ ] **Green:** the generator: the `tax:` controls of `test_gen_set.py`, 8 of 8, and R-fmt. The complete R-gen
+  is Task A3's: until the 32 tax headers and their record lines exist, `gen_set.py --all --check` and the
+  controls that run it on a whole set are red, on those files and on nothing else.
 - [ ] **Mutants** (`TAX_TASK=A2`): the split label hashed for the unsplit id; a tax header folded into the built
   ids' digest; the split id written into `PqzSetIds.cs`; `F` or `A` dropped from the length formula; two forms given
   one code.
@@ -510,7 +511,8 @@ set stops the task**: the record's numbers go to the owner (a parameter ruling);
   `specs`, `e_s1`, `codegen`, `rust` and `e_s0` (run as the script's header says), one set at a time, the progress
   lines read; the four sets are generation, not test runs.
 - [ ] **Step 2:** the two tax rows of `id-digests.json` per set, over the headers just generated (Task A2's
-  rule). R-gen, `--all --check` green again; `tax_records_present` green; `to_rust.py --check`.
+  rule). The complete R-gen, green here for the first time since Task A2 (`--all --check`, every control of
+  `test_gen_set.py`, `tax_records_present` among them, `gate-controls.sh`); `to_rust.py --check`.
 - [ ] **Step 3:** record `runs/2026-12-22-pqz-tax-params.txt`: per form and set the proof size `codegen.txt`
   gives beside `MAX_PROOF` 98,304 B and the spec's §8 estimate, and each target's figure. A form over
   `MAX_PROOF` is one line here and no refusal (PTX-0041, R12).
@@ -734,7 +736,8 @@ moved to read it.
 
 ### Task A13: The gate scripts, the relation counts, CI
 
-**Closes** "every file the gate reads" (AGENTS.md "Gate once").
+**Closes** "every file the gate reads" (AGENTS.md "Gate once"). **Needs** Tasks A12 and, for what it names of part
+2 (the `cth` shapes, the fuzz target `pool_op17`, the pool counts), PA1 to PA4 and PA6.
 
 **Required properties.** Every written relation count and mask moves from the built 16 to the count with the eight
 forms, in one commit, in each place Task 0 listed but the two generation counts Task A2 moved (`make.sh`,
@@ -753,7 +756,9 @@ change this file, and a job selected before its reader exists costs nothing.
 
 ### Task PA1: `gen_set.py`: the tax pool ids, the six tags, the hint budget (part 2)
 
-**Closes** PPX-0011 (ids, tags, "what does not move"), PPX-0012's hint budget. **Needs** Task A2 (the same file).
+**Closes** PPX-0011 (ids, tags, "what does not move"), PPX-0012's hint budget. **Needs** Task A3: the same file as Task A2,
+and `gen_set.py` writes a new digest row only for a set whose records bind, which they do once Task A3 has
+generated the tax headers and records; before it this task can neither pin its rows nor pass R-gen.
 
 **Required properties.**
 - Per set with a pool and per `hashMatrix` one id from the spec's label, written as `PQZH_POOL_TAX_ID_MDS` and
@@ -944,6 +949,7 @@ id) and `PC/ffi/offchain/tests/pool.rs`; the wasm32 run of one proof per shape (
   `pqz_pool_rows`), in the commit that gives `stmts.json` its rows; the table and the file's keys stay equal row
   for row. From this commit a schedule that holds a pool row and lacks op 17's rows is incomplete: Task B1 adds
   the rows and names the table's readers.
+- Task A12's three other readers of `opening.json` replay the pool rows here, as they replay part 1's.
 - **Every existing row of every file is byte-identical. What moves is each file's `inputs` object** (controller
   call 12): a stage pins the sha256 of the files it read, so a row added to `derive.json` moves the `inputs` of
   `notes.json`, then of `typed.json`, then of every file that read those. The stages are regenerated once, in
@@ -969,6 +975,8 @@ id) and `PC/ffi/offchain/tests/pool.rs`; the wasm32 run of one proof per shape (
   old → new; rows `— → new`.
 
 ### Task A14: GA's end
+
+Runs after Tasks A13 and PA7.
 
 - [ ] **Step 1:** at the default set, once: R-gen, R-stmt, R-pqzl (the whole step), R-c, R-pqzh (every `pool_*`
   test), R-ffi, R-vec, R-ck; record
@@ -1869,7 +1877,11 @@ e2e on anvil with the verifier fake (`tests/e2e.rs`, `--ignored`).
 Spec: [part 2](../specs/2026-12-22-pqz-pool-taxed-payment.md) (PPX rules), with
 [CTR-PQZ-0057](../../decisions/CTR-PQZ-0057.md). Its core work is Tasks PA1 to PA7 in Part A, before the gate
 request; its plugin rows are Task B1's. This part holds the rest. **No task of Parts C to F waits for a task
-here.** A task marked **Waits** is PLANNED: it names the round it waits for and is not started before that round
+here.** **Tasks PC1 to PC6 are committed on a branch of their own, `pqz-pool-tax`,** made from `pqz-tax`'s head
+and kept level with it by merge commits from `pqz-tax`; it merges into `pqz-tax` only with the six tasks
+committed and reviewed (Task H6, else Task H5), so that nothing has to be taken out of a tree that merges. The
+gate request, Task PC6's last step, is made from it. What Tasks H1, H2 and H4 say of part 2's entry is done on
+the tree that holds the group. A task marked **Waits** is PLANNED: it names the round it waits for and is not started before that round
 is merged into `dev`. Every landing control of the contract tasks runs on kind 12 and on kind 13 and with both
 hash matrices (Review focus 6).
 
@@ -2368,11 +2380,16 @@ verified on the chain's explorer after a deploy. Nothing deployed is upgraded.
 ### Task H6: Part 1's merge checkpoint
 
 Runs once, before Task H5, when Parts A to F, Tasks H1 and H2 (its Steps 1 to 3) and Task H4 for what is built
-are committed and both build branches are in `dev`. It does not wait for Part P: what Part P has committed by
-then merges with it, each task complete in itself; the tasks that wait are PLANNED with their reason (Task H4),
-and the taxed pool entry is offered on no chain but a local one until its readers exist (PPX-0062).
+are committed and both build branches are in `dev`. It does not wait for Part P. **Part P's contract group merges
+with it only whole:** when Tasks PC1 to PC6 are all committed, their group end is green and this task's review
+covers them, the branch `pqz-pool-tax` is merged in first; otherwise none of its commits is on the tree that
+merges, and the group follows by Task H5. An entry without its checks (Task PC3 without PC4) so never reaches
+`dev`. The tasks that wait are PLANNED with their reason (Task H4), and the taxed pool entry is offered on no
+chain but a local one until its readers exist (PPX-0062).
 
-- [ ] **Step 1:** Task H5's Step 1 on that tree, with part 1's areas, and its Step 2.
+- [ ] **Step 1:** Task H5's Step 1 on that tree and its Step 2: part 1's areas, **and every change of part 2
+  that the tree holds**, whatever its part: the pool core of Tasks PA1 to PA7 (with part 2's cryptography area),
+  Task B1's op 17 rows, Task PD0, and Tasks PC1 to PC6 when merged in.
 - [ ] **Step 2:** Task H5's Step 3 without the gate: the full CI run on the branch after the owner's push word.
   **No gate request here.** The one request stays Task PC6's last step, on the final core tree; it is a
   post-check and blocks no merge. If Task PC6 is not committed yet, the request follows on the branch that
@@ -2382,7 +2399,8 @@ and the taxed pool entry is offered on no chain but a local one until its reader
 
 ### Task H5: The review and the round's end
 
-After Task H6 this task covers what was committed since: Part P's tasks, and whatever of part 1 changed.
+After Task H6 this task covers what Task H6 did not review: Part P's tasks merged since, and whatever changed
+after it. `pqz-pool-tax` is merged into `pqz-tax` before Step 1, with Tasks PC1 to PC6 complete.
 
 - [ ] **Step 1:** the review by the skill `scaas-review` ([docs/review.md](../../review.md), ARCH-POS-0022): the
   layer coverage first; one area per layer (core, verification, contract, `ua-rs` with `clientkeys`, SDK, node),
@@ -2416,18 +2434,19 @@ After Task H6 this task covers what was committed since: Part P's tasks, and wha
 
 ## What can run in parallel
 
-- **Today, before either build branch is in `dev`:** Task 0; Part A (one implementer at a time inside it, A1 → A14,
-  but A8 to A10 beside A5 to A7 once A4 is in); Tasks C1 to C4 and C6 (no core input); Task F2's decision on given
-  words (its simulation cases after Task C16).
+- **Today, before either build branch is in `dev`:** Task 0; Part A (one implementer at a time inside it, A1 → A12,
+  but A8 to A10 beside A5 to A7 once A4 is in; A13 after A12 and PA6; A14 last, after PA7); Tasks C1 to C4 and C6
+  (no core input); Task F2's decision on given words, after A1 (its simulation cases after Task C16).
 - **After A12:** Tasks B1 and B2 (the plugin calls the library's op 16 and replays the rows), and Task C8 onward.
   Tasks C7, C9 and C10 add rows to `ua-rs` files `pqz-pool-l3-build` changes: after it is in `dev`, or at the end
   of each table ("Prerequisites"). **After C7 and C10:** Task F1.
 - **After GC and both build branches in `dev`:** Part D in its order (D1 and D5, D2, D3 and D4, D6; D7 beside them;
   D8 and D9 after D3).
 - **After GD:** Part E (E3 and E6 beside E1 → E2; E4, E5, E7 after E2) and Task F3.
-- **Part 2, today:** Task PA1 after A2; PA2 after A4; PA3 and PA4 after PA2 and A1; Task PD0's two guard cases;
-  Task PC1 after PA1. **After A8 to A10:** PA5; then PA6, then PA7; Task B1's op 17 rows after PA7. **After C14 and PA7:**
-  PC2 to PC6 in their order, beside Part D. Nothing of Parts C to F waits for them.
+- **Part 2, today:** Task PA1 after A3; PA2 after A4 and PA1; PA3 after PA2 and A1, then PA4; Task PD0's two
+  guard cases; Task PC1 after PA1. **After A8 to A10:** PA5; PA6 after PA4, not beside PA5 (both edit `PC/ffi/src/pool.rs`); PA7 after PA5, PA6 and A12; Task
+  B1's op 17 rows after PA7. **After C14 and PA7:** PC2 to PC6 in their order, beside Part D. PC1 to PC6 are
+  committed on their own branch (Part P). Nothing of Parts C to F waits for them.
 - **Part 2, waiting:** PD1 to PD3 for the PQZ pool's L3 round; PE1 to PE3 for its L4 round; PF1 and PF2 for its
   node round; PV1 and the verdict side of PF2 for the lean verifier service.
 - **Never in parallel:** two tasks that edit `gen_set.py` or regenerate the pool's vector stages; two tasks that edit `E/script/modules/entries.json` or `typed_ops.json`'s generator; two
@@ -2517,7 +2536,7 @@ each chain's reset with the new router (Task H1).
 | §6.5 | E1 to E7 |
 | §6.6 | PLANNED ("What waits"); the surface entry in E2 |
 | §6.7 | F1 to F3 |
-| §6.8 | A1, A10, A12, C2, C7, C9, D7 |
+| §6.8 | A1, A10, A12, C2, C7, C9, C10, D7 |
 | §6.9 | C15, C16 (the deploy), H1, H2, H5 |
 | §7.4 | A5, A6, A7 |
 | §8 | A3, C15, H5 |
