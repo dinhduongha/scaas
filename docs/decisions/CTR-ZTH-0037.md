@@ -11,7 +11,7 @@ Change (2026-11-02, typed-signing CD; controller calls, owner may override, TS-D
 
 Change (owner 2026-12-22; status: SPECIFIED, nothing built): **the taxed confidential payment is this relation with a
 fixed layout.** Leg 0 the seller, leg 1 the tax account, leg 2 the relayer only with a hidden fee; no decoy leg and no
-`decoyFee`; the shared rule block and two further words in the statement; added range proofs; its own id
+`decoyFee`; the shared rule block and one further word, the class, in the statement; added range proofs; its own id
 (`…/v3/tax`), op tag, entry and verifier. The multi-recipient transfer, its ids, statement, proof and entries are
 unchanged, and neither proof is accepted for the other. Under the one `s` any two equal keys among the sender and the
 legs are refused by the verifier too. Rule: [CTR-ZTH-0054](CTR-ZTH-0054.md); spec
