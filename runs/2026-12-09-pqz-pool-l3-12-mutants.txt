@@ -1,0 +1,27 @@
+# 12 mutants at commit 67fa88011 (name | outcome | test)
+salt-from-caller-in-release | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test pqz_pool_payout -- --exact caller_salt_refused_outside_vectors
+seed-out-omits-auditor-key | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payout -- --exact v::auditor_only_rotation_new_seed_new_randomness
+payout-sealed-unguarded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payout -- --exact v::first_build_sealed_through_seal_leg
+seed-out-one-label | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payout -- --exact v::withdraw_and_ragequit_labels_differ
+prove-ignores-randomness-failure | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payout -- --exact v::prove_refused_when_randomness_fails_or_is_zero
+prove-l0-randomness-error-argument | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payout -- --exact v::prove_refused_when_randomness_fails_or_is_zero
+draw-ignores-failure | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payout -- --exact v::salt_refused_when_randomness_fails_or_is_zero
+draw-accepts-all-zero | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payout -- --exact v::salt_refused_when_randomness_fails_or_is_zero
+salt-fixed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payout -- --exact v::two_builds_two_salts
+step-b-draws-a-salt | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payout -- --exact v::two_builds_two_salts
+step-b-zero-salt-taken | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payout -- --exact v::step_b_without_a_record_salt_refused
+seed-out-omits-auditor-version | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payout -- --exact v::auditor_only_rotation_new_seed_new_randomness
+seed-out-no-auditor-zero-hash | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payout -- --exact v::no_auditor_copy_uses_empty_key_and_version_0
+seed-out-omits-recipient-version | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payout -- --exact v::recovery_rebuilds_the_same_leg_seed
+payout-half-auditor-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test pqz_pool_payout -- --exact half_given_readers_refused
+payout-openings-for-one-reader | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test pqz_pool_payout -- --exact half_given_readers_refused
+payout-stray-auditor-opening | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test pqz_pool_payout -- --exact half_given_readers_refused
+payout-kem-refusal-one-code | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payout -- --exact v::payout_refuses_equal_and_malformed_keys
+payout-keys-refused-by-the-seal | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_payout -- --exact v::a_refused_opening_key_blocks_no_retry
+sealer-full-as-reuse | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --lib -- --exact facade::pqz_pool::prove::tests::sealer_refusals_are_told_apart
+sealer-reuse-as-argument | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --lib -- --exact facade::pqz_pool::prove::tests::sealer_refusals_are_told_apart
+sealer-fault-as-kemcheck | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --lib -- --exact facade::pqz_pool::prove::tests::sealer_refusals_are_told_apart
+sealer-poison-ignored | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --lib -- --exact facade::pqz_pool::prove::tests::a_poisoned_sealer_is_unusable
+fresh-salt-takes-a-given-one | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --lib -- --exact facade::pqz_pool::prove::tests::a_given_salt_is_refused_outside_vectors
+prover-fault-as-argument | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --lib -- --exact facade::pqz_pool::prove::tests::prover_errors_are_told_apart
+25 mutants, 25 killed, 0 survived (0 killed elsewhere), 0 not loaded
