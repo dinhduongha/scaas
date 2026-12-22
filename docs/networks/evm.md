@@ -324,7 +324,7 @@ so a transaction priced at 1 wei is never mined; clients price at least `baseFee
   `test_one_flag_off_is_solidity_for_its_kinds`.
   <a id="pq-paths"></a>**Change (owner 2026-12-21, [ARCH-POS-0044](../decisions/ARCH-POS-0044.md)'s Change of that
   day; BUILT on branch `pq-kind-path`: the field and its validation `f91727968` (`test_deploybook.py`), the readers of
-  the table `87ad291f4` (`test_pq_paths_readers.py`, scaas-rpc's `evm_chain_profiles.rs`), the run-time profile in
+  the table `87ad291f4` (`test_pq_paths_readers.py`, scaas-rpc's `evm_chain_profiles.rs`), the run-time chain profile in
   the chain step `81975228d` and in `DeployBase` `c0d2877e8`; UNAUDITED;
   [spec](../superpowers/specs/2026-12-21-pq-kind-path.md)): a row may declare the path of each PQ verify kind,
   `pqPaths`.** Some chains serve only some PQ precompiles, each at an address of that chain's
@@ -342,14 +342,14 @@ so a transaction priced at 1 wei is never mined; clients price at least `baseFee
     two kinds at one address; `pqPaths` beside `keepsOwnPrecompiles` or `ownPrecompiles`; a key repeated in the
     text, `pqPaths` itself on the row or any key within it (the JSON reader keeps the last silently, so this case is
     the Python check's alone: `deploy.sh` runs it before forge, whose reader cannot see it). A declared address that
-    equals a Draft EIP's number (EIP-8355's `0x12`, `0x13`, `0x14`) is not refused: the profile states where that
+    equals a Draft EIP's number (EIP-8355's `0x12`, `0x13`, `0x14`) is not refused: the chain profile states where that
     chain serves the kind, and the deploy's checks (no code, the edge rows) hold for it as for any address
     ([CTR-UA-0069](../contracts/accounts.md#CTR-UA-0069)'s Change of 2026-12-21, owner).
-  - **A run-time test profile** takes the same field under the confinement of
+  - **A run-time test chain profile** takes the same field under the confinement of
     [CTR-UA-0069](../contracts/accounts.md#CTR-UA-0069), and the same validation: it never passes through the table,
-    so the sender applies the table's check to it and `DeployBase` refuses the same cases on the profile it reads.
-    `deploy.sh` and the chain step also refuse, before any send, a non-empty profile text that is no JSON object,
-    `PQ_PROFILE_JSON`, and a `genesisHash` that is not 32 bytes of hex, `PQ_PROFILE_GENESIS` (such a profile
+    so the sender applies the table's check to it and `DeployBase` refuses the same cases on the chain profile it reads.
+    `deploy.sh` and the chain step also refuse, before any send, a non-empty chain profile text that is no JSON object,
+    `PQ_PROFILE_JSON`, and a `genesisHash` that is not 32 bytes of hex, `PQ_PROFILE_GENESIS` (such a chain profile
     matches no chain and would be dropped silently, the flags deciding); `DeployBase` refuses the second by the same
     name, so a bare forge run does too (review A-4, D-4, D-5).
   - **Other precompiles.** The same shape for every other primitive with a precompile is PLANNED, each in its own
@@ -366,8 +366,8 @@ so a transaction priced at 1 wei is never mined; clients price at least `baseFee
     | `avalanche-testnet` | nothing listed | Falcon: Solidity; the three ML-DSA kinds in `disabledKinds` | `false` |
     | `bsc-*`, `gnosis-*`, `polygon-*`, `opbnb-*`, `etc-*`, `hedera-*` | nothing listed | no `chain-profile.json` | not declared |
 
-    The path column is what the rule gives where a deploy is taken. A chain whose profile says `cancun` or `osaka`,
-    or that has no profile file, takes none ([NET-EVM-0006](#NET-EVM-0006)); every profile with
+    The path column is what the rule gives where a deploy is taken. A chain whose chain profile says `cancun` or `osaka`,
+    or that has no chain profile file, takes none ([NET-EVM-0006](#NET-EVM-0006)); every chain profile with
     `eip2537: false` is one of them. The SCaaS testnet's row stays as it is: one chain carries two deploy sets there, which a declared path per kind
     would fix to one. A `pqPaths` row for a chain that serves one ML-DSA precompile (the owner's example is BNB Smart
     Chain with ML-DSA-65) waits for that chain to serve it, for its `chain-profile.json` at `amsterdam`, and for the deploy's
@@ -472,7 +472,7 @@ precompiles before a release is PLANNED (with `forkcheck.py`'s checks).
 [spec](../superpowers/specs/2026-12-21-pq-kind-path.md) §7): every EVM deploy target runs Amsterdam, and the deploy
 checks on the live chain that EIP-2537 and EIP-8037 are active; without either it is refused.**
 - **The declared fork is not enough.** The built gate (`script/forkcheck.py set-gate`, `FORKCHECK_SET_FORK`) reads
-  the profile's `evmFork` only and passes `scaas-testnet` and `local-…-testnet` without a profile file. A chain can
+  the chain profile's `evmFork` only and passes `scaas-testnet` and `local-…-testnet` without a chain profile file. A chain can
   declare Amsterdam and lack one of its EIPs: the SCaaS testnet runs Amsterdam without EIP-7954.
 - **Two live checks, before any transaction of the run**, by zero-send calls at one pinned block over the node
   list ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)). Both always run, and a refusal names each that failed.
