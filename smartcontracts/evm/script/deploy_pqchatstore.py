@@ -374,7 +374,7 @@ def gates(nodes, sign, out, key, pair, chain_profiles=None, say=print, live=None
 
 
 def live_gate(nodes, sender, out, pair):
-    """The probe built into `out` (the default build's profile), then the gate, every node asked (reads here take the strict
+    """The probe built into `out` (the default build's chain profile), then the gate, every node asked (reads here take the strict
     majority of the list), on the pair the key was resolved by (chain_key), the one the sends are bound to."""
     G.build_probe(out)
     return G.gate(nodes, sender, True, pair[0], pair[1], out)

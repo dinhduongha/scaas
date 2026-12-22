@@ -146,9 +146,10 @@ def _same_chain(node, chain, block0):
 
 def recipients(nodes, chain, block0, say=print):
     """The senders' recipients of one signed transaction (KP-23, ARCH-POS-0015; owner ruling 2026-12-22, reviews
-    R3-E-10, R3-E-11): every node identified first (a node on another pair refuses before any send), then each yielded
-    only right after its own identity read, so the caller's one attempt follows it (forkcheck._post never retries
-    a raw send). Another pair: Refused FORK_GATE_CHAIN; a failed identity read: the node left out, said.
+    R3-E-10, R3-E-11, R4-1): every node identified first (a node on another pair refuses before any send), then each
+    yielded only right after its own identity read, so the caller's first attempt follows it; a busy answer to the send
+    is asked again by the node yielded (`_retrying`), identified again before each attempt. Another pair: Refused
+    FORK_GATE_CHAIN; a failed identity read: the node left out, said.
     Accepted residual (spec §7): a backend switch to the same chain id between this read and the write."""
     ids = [_same_chain(n, chain, block0) for n in nodes]
     if False in ids:
@@ -162,9 +163,36 @@ def recipients(nodes, chain, block0, say=print):
                 f"FORK_GATE_CHAIN: node {i + 1} reports another chain than {chain} / {block0} right before its send"
             )
         if same:
-            yield n
+            yield _retrying(n, i, chain, block0)
         else:
             say(f"[fork-gate] node {i + 1} left out of the send: its identity read failed")
+
+
+def _retrying(n, i, chain, block0):
+    """Node `n` (number i + 1 of the list), whose busy answer (forkcheck._post: a 429 / 503 to a signed transaction) is
+    asked again as script/pqz/e2e.py's transport does (review R4-1): at most F.RETRIES more attempts, Retry-After
+    honoured (F._retry_delay), the node identified against the pair right before each. Another pair: Refused
+    FORK_GATE_CHAIN, no further send; a failed identity read: no further attempt. The last answer stands: still busy is
+    a failed send (fail closed). Every other answer and method passes through."""
+
+    def node(method, params):
+        a = n(method, params)
+        for attempt in range(F.RETRIES):
+            e = a.get("error") if isinstance(a, dict) else None
+            if not (isinstance(e, dict) and e.get("busy") is True):
+                break
+            F._sleep(F._retry_delay(e.get("retry_after"), attempt))
+            same = _same_chain(n, chain, block0)
+            if same is False:
+                raise Refused(
+                    f"FORK_GATE_CHAIN: node {i + 1} reports another chain than {chain} / {block0} before a retried send"
+                )
+            if same is None:
+                break
+            a = n(method, params)
+        return a
+
+    return node
 
 
 def _unidentified(method, params):

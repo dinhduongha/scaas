@@ -99,25 +99,25 @@ path; items 1 to 6 and item 7 (b), (c) and (d) stand.
   `precompile` with the address the chain serves it at, or the kind's software path, `cache` for `mldsa44`, `mldsa65`
   and `mldsa87` (the registry's check over the cached expanded key) and `solidity` for `fndsa512` and `fndsa1024`.
   Some chains serve only some PQ precompiles, for example ML-DSA-65 alone.
-- **The address is the chain's.** It is what the profile states for that chain, never taken from an EIP and never
+- **The address is the chain's.** It is what the chain profile states for that chain, never taken from an EIP and never
   assumed to be the `0x…5caa` address.
 - **Fail closed per kind.** A kind declared `precompile` whose wrapper probe fails refuses the deploy by name,
   `PQ_PROBE_FAILED <kind>`. Nothing detects a path and nothing falls back: the kind is not moved to its software path,
   no other address is tried, and no registry is installed without the kind. Item 7 (d) stands: an address is never
   probed because an EIP names it.
-- **The two flags stay** (item 7 (e)) as the rule of a profile that declares no per-kind path, with the listing and
+- **The two flags stay** (item 7 (e)) as the rule of a chain profile that declares no per-kind path, with the listing and
   the activation of item 7 (a). The deploy sets are unchanged.
 - **[ARCH-POS-0018](ARCH-POS-0018.md) holds.** A kind without a precompile runs on its software path. A software path
-  that does not fit 2^24 (the ML-DSA verify on the uncached FIPS 204 key) is no path a profile can declare; it goes to
+  that does not fit 2^24 (the ML-DSA verify on the uncached FIPS 204 key) is no path a chain profile can declare; it goes to
   the owner with numbers.
 - **The same rule for every other primitive with a precompile**, each in its own round (the spec's §9).
 
 The rule text is [accounts.md](../contracts/accounts.md#pq-kind-path) (the deploy, the verifiers, the deploy JSON)
-and [evm.md](../networks/evm.md#pq-paths) (the profile's field, its validation, today's values).
+and [evm.md](../networks/evm.md#pq-paths) (the chain profile's field, its validation, today's values).
 **Why.** As built, a kind has a candidate only at its own `0x…5caa` address on a chain that keeps its own precompiles,
 so a chain that serves one ML-DSA precompile at an address of its own cannot use it; and the flags are per family, so
 one kind cannot be put on its software path while a sibling keeps the precompile. A declared path per kind uses the
-one precompile and keeps each kind's path a reviewed line of the profile.
+one precompile and keeps each kind's path a reviewed line of the chain profile.
 **Cost if wrong.** A precompile of another chain whose acceptance set differs from `MlDsa.sol`'s or `FnDsa.sol`'s is a
 forgery or a lock-out there, and a chain that removes or re-prices it strands the holders of an immutable verifier
 (the spec's §10, items 1 and 2). The deploy narrows the first and does not remove it: a declared address must hold

@@ -428,9 +428,9 @@ def send(nodes, pair, key, nonce, init, what):
     )
     h = "0x" + E.keccak256(bytes.fromhex(raw[2:])).hex()
     # review R2-E-8, the class: the one way a signed transaction leaves the chain step. Every node of the list is
-    # identified again here, after every read before it, then each right before its own one attempt (R3-E-10; the
-    # transport never posts it again): one on another pair refuses the step (FORK_GATE_CHAIN, no send anywhere when it
-    # shows before the first); one whose identity read fails is not sent to, said
+    # identified again here, after every read before it, then each right before each of its attempts (R3-E-10; a busy
+    # answer asked again by the recipient, R4-1): one on another pair refuses the step (FORK_GATE_CHAIN, no send anywhere
+    # when it shows before the first); one whose identity read fails is not sent to, said
     sent, took = [], []
     try:
         for n in FG.recipients(nodes, *pair, say=lambda m: say(m.removeprefix("[fork-gate] "))):

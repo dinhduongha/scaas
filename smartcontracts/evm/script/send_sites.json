@@ -337,10 +337,10 @@
     },
     {
       "path": "smartcontracts/evm/script/forkcheck.py",
-      "line": "if e.code not in RETRY_STATUS or attempt == RETRIES or method == \"eth_sendRawTransaction\":",
+      "line": "if e.code in RETRY_STATUS and method == \"eth_sendRawTransaction\":",
       "count": 1,
       "list": "no deploy target",
-      "reason": "the transport's retry rule (review R3-E-10): a signed transaction posted once, never again; no send of its own"
+      "reason": "the transport's retry rule (reviews R3-E-10, R4-1): a busy signed transaction marked for the sender's identified retry (fork_live_gate.recipients), never posted again here; no send of its own"
     },
     {
       "path": "smartcontracts/evm/script/forkcheck.py",
