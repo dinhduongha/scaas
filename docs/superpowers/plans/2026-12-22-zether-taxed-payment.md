@@ -168,7 +168,7 @@ record and the refresh rule), Z22 (the occupancy pricing).
   A task that adds or changes rows of a shared file names every reader and every pin of it, the `ua-*` wrappers'
   included: a wrapper's taxed entry waits, its reader of a shared vector file does not. The shared files this plan
   touches are `governance/governance_bits.json` (Task Z10), `factory/create3_kat.json` (Task Z11) and
-  `typed/typed_ops.json` (Tasks Z12, P3); Task 0 lists, for each reader, whether it pins a row count.
+  `typed/typed_ops.json` (Tasks Z13, P3); Task 0 lists, for each reader, whether it pins a row count.
 - **Each task's inputs exist before it** in the order of its group; an input from another group or plan is named
   under "Depends on". A task that finds an input missing stops.
 - **Allow-lists stay equal in both directions.** A contract task that adds a selector adds, in its commit, the row
@@ -273,7 +273,7 @@ A path marked *new* is created by the task named.
 | `E/src/zether/ZetherTaxVerifier.sol` *new* (the verifier, the inner-product instance, the second store's reader), `IZetherVerifier.sol`, `E/test/zether/ZetherTaxIpa.t.sol`, `ZetherTaxVerifier.t.sol`, `ZetherTaxMsm.t.sol`, `ZetherTaxDifferential.t.sol` (all *new*), `E/test/zether/helpers/` | L1 of Part 1 | Z7 to Z9 |
 | `E/src/regulated/{Normal,Wrapped}ZetherRegulatedToken{,Core,Modules}.sol`, `E/test/as/confidential/ZetherTaxConfig.t.sol` *new*, `ZetherRegFixture.sol`, `PqzTaxConfig.t.sol` (two rows of `test_masks_unchanged_otherKinds`), `E/script/DeployBase.sol` (`_zetherLibs`), `E/test/helpers/Catalogue.sol`, `E/test/v2/LinkClosure.t.sol`, `V/governance/governance_bits.json`, `E/test/vectors/selector_audit/` | the configuration on kinds 10 and 11 | Z10 |
 | `E/src/factory/{ChainEnvCode,IFactoryToken,IOpenFactory}.sol`, `E/src/zether/ZetherTaxLib.sol` *new*, `E/test/v2/Factory.t.sol`, `E/test/zether/pool/PoolEnvCap.t.sol`, `CK/src/factory.js`, `V/factory/create3_kat.json`, `scaas-node/src/typed.rs` (`ENV_MAX_DEPS`), `ZP/src/bin/zether-read-balance.rs`, `UR/src/factory.rs`, `docs/node/job-api.md` | the dependency cap and the role validation | Z11 |
-| `E/src/zether/ZetherLib.sol` (`ZetherStorage`, appended only), `ZetherTaxLib.sol`, `IZetherToken.sol`, `ZetherStatements.sol` (not edited; its pattern), `E/test/v2/layout/`, `E/test/zether/ZetherTaxStatements.t.sol` *new*, `CK/scripts/typed-ops-vectors.mjs`, `CK/src/evm.js`, `V/typed/typed_ops.json`, `UR/src/wallet/eip712.rs`, `ZP/src/typed.rs`, `scaas-node/src/typed.rs` | storage, statement view, typed structs and their rows | Z12 |
+| `E/src/zether/ZetherLib.sol` (`ZetherStorage`, appended only), `ZetherTaxLib.sol`, `IZetherToken.sol`, `ZetherStatements.sol` (not edited; its pattern), `E/test/v2/layout/`, `E/test/zether/ZetherTaxStatements.t.sol` *new*, `CK/scripts/typed-ops-vectors.mjs`, `CK/src/evm.js`, `V/typed/typed_ops.json`, `UR/src/wallet/eip712.rs`, `ZP/src/typed.rs`, `scaas-node/src/typed.rs` | storage, statement view, typed structs (Z12) and their rows (Z13) | Z12, Z13 |
 | `E/src/zether/ZetherTaxLib.sol`, the kinds' cores and modules, `E/script/modules/entries.json` with what `gen_faces.py` generates, `E/test/zether/ZetherTax.t.sol`, `ZetherTaxLib.t.sol`, `ZetherTaxInvariants.t.sol`, `ZetherTaxGas.t.sol` (all *new*), `E/test/v2/LinkClosure.t.sol`, `E/test/helpers/Catalogue.sol`, `E/size-baseline/`, `E/test/zether/ZetherProverCross.t.sol` | the entry, its checks, effects, readers and pins | Z13 to Z16 |
 | `UR/src/wallet/entries/zether.rs`, `UR/src/facade/zether_tax.rs` *new*, `UR/src/tax/` (the PQZ plan's, read), `UR/src/wallet/{kem,sign,uasig}.rs`, `UR/tests/ztax_*.rs` *new*, `UR/tests/no_oracle.rs` | the builder, the readers, the checked `pay-request` call | Z17 to Z19 |
 | `SDK/src/confidential/ztax*.rs` *new*, `SDK/src/op/{state,prepared,quote,submit}.rs`, `SDK/src/{error,surface,binding_list}.rs`, `SDK/bindings/*/generated/` (regenerated with a new `SdkError` name), `SDK/tests/confidential_ztax*.rs` *new*, `SDK/gas/` | the build read on Zether, the payment, the fit | Z20 to Z22 |
@@ -456,8 +456,10 @@ builder's and the verifier's part), ZTX-0030 (the prover).
 **Closes** ZTX-0015 (every line has no accepting proof), ZTX-0011 ("a decoder mutant has its own fixture").
 
 **Required properties.**
-- For each refusing row of `rule.json` the honest prover refuses by the row's name, and a hook prover that skips
-  the witness check gives a proof every verifier rejects, one change each beside its accepting neighbour.
+- For each refusing row of `rule.json` the honest prover refuses by the row's name. For each row that refuses
+  for its witness (a line of the rule broken by `N`, `T` or `F`), a hook prover that skips the witness check gives
+  a proof every verifier rejects, one change each beside its accepting neighbour. A row that refuses for its
+  words (a class with another class's words) has no such fixture: it is the token's `TaxTermsMismatch`, Task Z14.
 - For each decoder check there is a fixture consistent in itself (the statement holds the out-of-range word and
   the proof was made over it): the verifier refuses it and the verifier without that one check accepts it.
 - The wraparound fixtures are built as ZTX-0015's tests state, with the verifier called directly on a fabricated
@@ -627,7 +629,9 @@ contract rows), ZTX-0002 (set time), CTR-GOV-0035's and CTR-AS-0032's Changes fo
   unregulated kinds do not.
 
 **Tests** (`E/test/as/confidential/ZetherTaxConfig.t.sol`, one suite per kind): the PQZ spec's test list of
-PTX-0005 to PTX-0009 and PTX-0014 under the same names (the PQZ plan's `test_noticeZero_inForceAtOnce` among them),
+PTX-0005 to PTX-0009 and PTX-0014 under the same names (the PQZ plan's `test_noticeZero_inForceAtOnce` among them;
+of a test that needs a payment, `test_feature34_off_mappingFrozen_taxStillPaid` among them, the setter part here
+and the payment part in Task Z14, as the PQZ plan splits them),
 `test_taxAccount_invalid`, the five `test_minAmt_*` tests, `test_configUnchanged_kinds10_11`,
 `test_bits33_34_inMask_kinds10_11`, `test_bit34_msigHolder_kinds10_11`, `test_taxAccount_bit34Only`,
 `test_taxAccount_grantWords_refused`, `test_bit21_unchanged`.
@@ -660,7 +664,8 @@ PTX-0005 to PTX-0009 and PTX-0014 under the same names (the PQZ plan's `test_not
   `taxRoleBalance()` and not `taxRolePool()`, position 6 the reverse, each probe made as the built `_answers` makes
   it; the two addresses differ; else `BadInit`. A length above the cap is refused at publication with
   `EnvInvalid()` before this validation.
-- Every copy of the cap moves in this commit: `CK/src/factory.js`, the node's `ENV_MAX_DEPS`,
+- Every copy of the cap moves in this commit: `CK/src/factory.js`, the node's `ENV_MAX_DEPS` with the bound
+  controls of its `Env` parse (seven passes, eight is refused; today five and six),
   `zether-read-balance`'s bound, `UR/src/factory.rs` where it holds one, `IOpenFactory.sol`'s comment,
   `docs/node/job-api.md`, and `create3_kat.json` gains rows of six and seven dependencies beside the unchanged ones.
 - Position 5 is Task Z8's verifier. Until Task P5 the pool's taxed verifier is a test double that answers
@@ -697,29 +702,23 @@ two appended mappings' layout).
   as every Zether debit (`ZTX_V1_DIRECT` with 0, or `ZTX_V1_RELAYED` with the envelope's binding). A statement view
   (the arguments and the binding in, the bytes out, `ZetherStatements`' pattern) returns the same bytes.
 - `ZetherTaxPay` has ZTX-0021's named members and types; a point is a `G1`; only a crypto object is `bytes`.
-  `UAZetherPayWithTax` is ZTX-0020's struct, generated and pinned. Their rows land in one commit in
-  `typed_ops.json` (one relayed row with non-zero unbound `relayer` and `feeRecipient` equal to the zeroed form),
-  `UR/src/wallet/eip712.rs`, `ZP/src/typed.rs`, `CK` and the node's `typed.rs`. **Every other reader of
-  `typed_ops.json` that pins the op count or walks every op moves with it** (Task 0's list): in `ua-rs`
-  `tests/entries.rs`, `tests/wallet_typed.rs`, `src/wallet/entries/mod.rs` and `fuzz/seeds.py`; in the SDK
-  `tests/completeness.rs`, `src/surface.rs` and `src/op/prepared.rs`; `clients/scaas-cli/tests/cli.rs`;
-  `CK/scripts/typed-ops-cast-check.mjs`; and the wrappers' readers (`ua-c` and `ua-py` `test_vectors.py`,
-  `ua-go/wallet/pool_test.go`, `ua-cs` `PoolTests.cs`, `ua-cxx/tests/pool_test.cpp`), each run once here.
+  `UAZetherPayWithTax` is ZTX-0020's struct, generated, its typehash pinned by forge here. Its rows of
+  `typed_ops.json` and every reader of them land in Task Z13, with the selector: the node resolves every op of
+  the file through a row of its own, and a node row that names an entry must equal `selector_audit` in both
+  directions.
 - The token answers `proofSystemIdTax` from the verifier at position 5.
 
 **Tests.** `ZetherTaxStatements.t.sol` (the view against `tax_proofs.json`'s statements, four forms; the
 `…_equalsVerified` case is completed in Task Z13); `test_UAZetherPayWithTaxTypehashIsPinned`;
-`E/test/v2/Layout.t.sol`; `E/test/metatx/TypedOps.t.sol`; `CK/test/typed-ops.test.js`; `ZP/tests/typed_ops.rs`;
-`UR/tests/wallet_typed.rs`; the node's `typed_ops_kat_every_entry`.
+`E/test/v2/Layout.t.sol`.
 
 - [ ] **Red:** the typehash pin against an absent constant.
-- [ ] **Green:** R-forge, R-ck, R-zp (`--test typed_ops`), R-ua (`--test entries --test wallet_typed`), R-sdk
-  (`--test completeness`), the readers of the list above by their own runners, R-node-eq, R-size.
+- [ ] **Green:** R-forge, R-size.
 - [ ] **Mutants** (`ZTAX_TASK=Z12`): `taxClass` left out of the statement; `envHash` taken from calldata; a
-  `uint64` rate in the type string; the unbound `relayer` not zeroed in the digest.
+  `uint64` rate in the type string.
 - [ ] **Commit** `zether-tax Z12: the taxed statement, its view, ZetherTaxPay and UAZetherPayWithTax`. Pins: the
-  layout's last label `entryAuditorEpoch` → the new last label; the typehash `— → new`; `typed_ops.json`'s op count
-  old → new; `ZetherLib`'s size row unchanged (asserted).
+  layout's last label `entryAuditorEpoch` → the new last label; the typehash `— → new`; `ZetherLib`'s size row
+  unchanged (asserted).
 
 ### Task Z13: The entry lands: direct, named and generic relay, one stored form
 
@@ -735,6 +734,14 @@ two appended mappings' layout).
 - The selector is on `mtxSelectors()` and `_uaAllowed` of kinds 10 and 11 only, fee class `ABSOLUTE`, refused in
   `mtxBatch`; the rows of kinds 2 and 3 do not gain it. `selector_audit/`, the node's row and `ua-rs`'s copy land
   in this commit.
+- `UAZetherPayWithTax`'s rows land in this commit in `typed_ops.json` (one relayed row with non-zero unbound
+  `relayer` and `feeRecipient` equal to the zeroed form), `UR/src/wallet/eip712.rs`, `ZP/src/typed.rs`, `CK` and
+  the node's `typed.rs`. **Every other reader of `typed_ops.json` that pins the op count or walks every op moves
+  with it** (Task 0's list): in `ua-rs` `tests/entries.rs`, `tests/wallet_typed.rs`, `src/wallet/entries/mod.rs`
+  and `fuzz/seeds.py`; in the SDK `tests/completeness.rs`, `src/surface.rs` and `src/op/prepared.rs`;
+  `clients/scaas-cli/tests/cli.rs`; `CK/scripts/typed-ops-cast-check.mjs`; and the wrappers' readers (`ua-c` and
+  `ua-py` `test_vectors.py`, `ua-go/wallet/pool_test.go`, `ua-cs` `PoolTests.cs`, `ua-cxx/tests/pool_test.cpp`),
+  each run once here.
 - One stored form on a `BUNDLE` token as on a `COMPACT` one. A payment that lands credits the three legs and debits
   the sender (the records and readers are Task Z15's).
 - No request type, parameter, field or refusal exists in the ABI, `typed_ops.json` or the node's row.
@@ -744,16 +751,20 @@ two appended mappings' layout).
 `test_uaPaths_oneBinding_twoSignatures`, `test_relayed_outerFeeRecipient`, `test_batch_refused`,
 `test_percentOuterFee_refused`, `test_bothTokenModes_sameStoredForm`, `test_taxSelector_absentOnKinds2_3`,
 `test_noRequestSurface`, `test_statementView_equalsVerified`; `ZetherTaxLib.t.sol` `test_delegatecallContext`;
-`SelectorAudit.t.sol`; `E/test/v2/LinkClosure.t.sol`.
+`SelectorAudit.t.sol`; `E/test/v2/LinkClosure.t.sol`; the typed rows' readers: `E/test/metatx/TypedOps.t.sol`,
+`CK/test/typed-ops.test.js`, `ZP/tests/typed_ops.rs`, `UR/tests/wallet_typed.rs`, the node's
+`typed_ops_kat_every_entry`.
 
 - [ ] **Red:** the file; expected: no such selector.
-- [ ] **Green:** R-forge, `python3 script/modules/gen_faces.py --check`, R-node-eq, R-ua (`--test entries`),
-  R-size. A crossed size line stops the task with the sizes.
+- [ ] **Green:** R-forge, `python3 script/modules/gen_faces.py --check`, R-ck, R-zp (`--test typed_ops`), R-ua
+  (`--test entries --test wallet_typed`), R-sdk (`--test completeness`), the readers of the list above by their
+  own runners, R-node-eq, R-size. A crossed size line stops the task with the sizes.
 - [ ] **Mutants** (`ZTAX_TASK=Z13`): `nonce` left out of the binding; the selector added to `_isZetherOp`; one more
-  parameter on the entry (the selector pin); the library reads its own storage; the entry admitted in `mtxBatch`.
+  parameter on the entry (the selector pin); the library reads its own storage; the entry admitted in `mtxBatch`;
+  the unbound `relayer` not zeroed in the digest.
 - [ ] **Commit** `zether-tax Z13: mtxConfidentialPayWithTax lands on kinds 10 and 11`. Pins: the faces' and one
   module's runtime sizes old → new; `ZetherTaxLib`'s row `— → new`; `LinkClosure`'s release pins; the node's
-  `ROWED` and allow-list counts old → new.
+  `ROWED` and allow-list counts old → new; `typed_ops.json`'s op count old → new.
 
 ### Task Z14: The checks in order, and every refusal before the proof
 
@@ -837,8 +848,12 @@ dearest form lands under a block limit that holds it); the cross test.
 - [ ] **Step 3 (the deploy):** from Task Z11 on a release of kinds 10 and 11 has six or seven dependencies and no
   other length, so the built deploy cannot create one, and Tasks Z21 and Z23 deploy on anvil. The deploy scripts
   (`E/script/DeployBase.sol`, `E/script/zether/`, `smartcontracts/scripts/deploy.sh`) deploy the tax verifier with
-  its inner-product instance and the second store, and publish kinds 10 and 11 with position 5 (position 4
-  `address(0)` without the pool); the second store's bytes are compared with the prover's `blob_ext()`. Then the
+  its inner-product instance and the second store, and publish kinds 10 and 11 with six dependencies: position 5
+  the tax verifier and position 4 `address(0)`. Today `_deployZether` hands the regulated kinds the five
+  dependencies of kinds 2 and 3, the pool's verifier set at position 4; a sixth added to that list is `BadInit`
+  (position 6 would be due). Kinds 2 and 3 keep their five; the test double of position 6 lives in forge fixtures
+  only; the release with the pool has seven and is Task P9's. The second store's bytes are compared with the
+  prover's `blob_ext()`. Then the
   node's e2e deploy on anvil (`cd scaas-node && ../scripts/capped cargo test --test e2e -- --ignored`, the deploy
   cases) and `smartcontracts/scripts/deploy.sh evm` on anvil as CI runs it. Never beside the PQZ round's edit of
   `DeployBase.sol`.
@@ -965,7 +980,8 @@ rule, the batch, the residuals), O9, the owner's rulings on the kept record and 
 - A retry or a rebuild uses the record and asks a node nothing about the seller. The wallet reads again only in
   the three cases of the refresh rule, and the person confirms what changed before anything is proven: (1) a
   refusal that shows a value of the record changed, `ProofRejected` for a proof the wallet's own reference
-  verifier accepts and the node's `TX_EXCEEDS_CHAIN_LIMIT` for a payment that fits by the record among them;
+  verifier accepts and a `TX_EXCEEDS_CHAIN_LIMIT` for a payment that fits by the record among them (the node's,
+  or for a direct send the wallet's own estimate's, Task Z22);
   (2) the landed state shows a change, or the record is lost; (3) a fee payee not in the record, for which `keyOf`
   of that UA alone is read. A new read that changes nothing but its block ends the retries.
 - Across payments nothing mutable is carried over. The batch option builds nothing until every item is there.
@@ -990,9 +1006,10 @@ of a collapsed interval"; L4's dedications and per-version key export (the notic
 flow), ZTX-0003 (the wallet), ZTX-0004 (the seller's wallet notice), ZTX-0005 ("the wallet shows what it resolved").
 
 **Required properties.**
-- One call reads (Task Z20), maps or takes the class, builds (Task Z17), shows `N`, `T`, `F`, the class with its
+- One call reads (Task Z20), maps or takes the class, shows `N`, `T`, `F`, the class with its
   mode and bounds and what the read resolved (the tax account, whether the auditor reads, each envelope's
-  recipient and version), and submits or relays after the confirmation. A tax account other than the one of its
+  recipient and version), and only after the confirmation builds (Task Z17; nothing is proven before it) and
+  submits or relays. A tax account other than the one of its
   last payment to that seller waits for the user. No fee leg for a fee of 0. On an `OPTIONAL` token it offers the
   auditor choice with the built default. `payId` on by default with a fresh salt; both envelopes off unless asked.
 - An invoice with a signature is checked before any read or proof; a wrong one is `QrSignatureInvalid` with zero
@@ -1012,7 +1029,8 @@ cases), `ztax_dedicated_version_notice`; added by this plan: `ztax_balance_in_pe
 `ztax_second_in_flight_refused_then_rebuilt`.
 
 - [ ] **Red / Green:** R-sdk; the anvil cases with `--test e2e -- --ignored` through `scripts/capped`.
-- [ ] **Mutants** (`ZTAX_TASK=Z21`): a proof before the confirmation of a changed account; a fee leg of 0 sent; an
+- [ ] **Mutants** (`ZTAX_TASK=Z21`): a proof before the first confirmation; a proof before the confirmation of a
+  changed account; a fee leg of 0 sent; an
   envelope on by default; a failed signature shown as unsigned; the notice given for a version that is not the
   last published; a silent rebuild after `StaleSendCounter`.
 - [ ] **Commit** `zether-tax Z21: the SDK's taxed Zether payment`.
@@ -1028,16 +1046,24 @@ each credited account the occupancy of the slots its credit writes (never credit
 just rolled over, where the points were deleted and `pendingSeq` stayed; one point set priced as it stands). Both
 limits are read through the list of nodes; `TX_EXCEEDS_CHAIN_LIMIT` carries the two figures and the two limits,
 makes no proof and names what fits; the payment is never changed. At a retry the occupancy is the record's; a fee
-payee with none recorded is priced at the dearest row. The rows come from `SDK/gas/`; until Task Z24 writes
+payee with none recorded is priced at the dearest row. The decision is the payer's early answer and never the
+guard: the guard is the node's own read at send time and, **for a direct send, the wallet's gas estimate of the
+built transaction at the node it sends it through**. A `TX_EXCEEDS_CHAIN_LIMIT` from either, for a payment that
+fits by the record, is case (1) of Task Z20's refresh rule: one new read, the decision made again, and the
+refusal with what fits before any further proof. The rows come from `SDK/gas/`; until Task Z24 writes
 measured rows the tests use rows of their own.
 
 **Tests** (`SDK/tests/confidential_ztax_fit.rs`): `ztax_fit_capRead`, `ztax_fit_blockRead`,
-`ztax_fit_paymentAtTheBoundary`, `ztax_fit_retry_after_rollover`.
+`ztax_fit_paymentAtTheBoundary`, `ztax_fit_retry_after_rollover`; added by this plan:
+`ztax_fit_direct_send_estimate` (`ztax_fit_retry_after_rollover`'s case sent directly: the retry fits by the
+record, the estimate at the sending node refuses it with zero sends, one new read, then the refusal before any
+further proof; the control without the rollover lands).
 
 - [ ] **Red / Green:** R-sdk.
 - [ ] **Mutants** (`ZTAX_TASK=Z22`): a literal `2^24`; a decision on regular gas alone; a decision on the form
   alone; a credit priced by `pendingSeq ≠ 0`; the occupancy read at every retry; a retry from the old record after
-  the node's refusal; a new fee payee priced at its cheapest row.
+  the node's refusal; a new fee payee priced at its cheapest row; a direct send without the estimate (the chain
+  refuses the transaction).
 - [ ] **Commit** `zether-tax Z22: TX_EXCEEDS_CHAIN_LIMIT for a taxed Zether payment, from the chain's limits`.
 
 ### Task Z23: The node: the row's job, the fee decision on it, fit and refusals; ZE's end
@@ -1051,16 +1077,18 @@ PTX-0040 on this row.
   `HEX_ARGS_REFUSED`; an unknown field (`tax_request` among them) and a missing one are `BAD_PAYLOAD`; no new job
   kind; never on the mesh. The node's calldata equals the wallet's and the contract's byte for byte. A job for a
   token of kind 2 or 3 is refused with nothing sent.
-- The fee decision is the PQZ plan's, on this row: `paid = pub + floorBase` converted once, `txFee` this entry's
-  public fee word, no verifier's fee, `hidden_fee_ua` as defined there; `minAmt` is the value in force at send
-  time.
+- The fee decision is the PQZ plan's, on this row: a job without a fee leg takes no decision and is relayed as
+  the built rows are; with one, `paid = pub + floorBase` converted once, `txFee` this entry's
+  public fee word, no verifier's fee, `hidden_fee_ua` as defined and loaded there; `minAmt` is the value in force
+  at send time.
 - The node holds no Zether secret of the fee payee and no KEM secret; two jobs equal in every public word get the
   same decision whatever their hidden `F`. It refuses `TX_EXCEEDS_CHAIN_LIMIT` from its own read; the refusals of
   PTX-0009 are terminal; never `dead` while a sent transaction may still land.
 - `docs/node/job-api.md` and `docs/node/ops.md` carry ZTX-0031's operators' note.
 
 **Tests** (`scaas-node`): `ztax_relay`, `ztax_job_reproduces_calldata`, `ztax_kind2_token_refused`,
-`ztax_hex_args_refused`, `ztax_fee_floor_below_quote_refused` and its control, `ztax_fee_floor_scale`,
+`ztax_hex_args_refused`, `ztax_fee_floor_below_quote_refused` and its control (with the case this plan adds: a
+fee of 0 and no fee leg under a converting rule and a positive quote is relayed), `ztax_fee_floor_scale`,
 `ztax_fee_pub_reaches_operator`, `ztax_fee_payee_not_operator_refused`, `ztax_fee_floor_reads_current_minAmt`,
 `ztax_relay_ignores_fee_leg`, `ztax_terms_mismatch_terminal`, `ztax_exceeds_chain_limit_twoLimits`; the e2e on
 anvil with real proofs (`tests/e2e.rs`, `--ignored`).
@@ -1184,8 +1212,9 @@ ZPX-0003 (the prover's side), ZPX-0009.
 - `ctx` is the EIP-712 digest of `ZetherPoolPayWithTaxCtx` reduced mod `r`, with `envHash` a member of the context
   and not of `p`. The recursive type string and its two `typed_ops.json` rows (one with both envelopes, one with
   none) are generated here, by `CK/scripts/typed-ops-vectors.mjs`, and reproduced by a literal EIP-712 encoder in
-  `zether-pool`; the readers of `typed_ops.json` that pin its op count move as in Task Z12; forge pins the same
-  rows in Task P6. `ctx` is the PLONK proof's public input, and the link, the range proofs, the auditor link
+  `zether-pool`; the readers of `typed_ops.json` that pin its op count move as in Task Z13, and the node's walk
+  of every op is one of them: the context gets a node row with no entry, as `PqzAuth` has (the entry's own row is
+  Task P6's); forge pins the same rows in Task P6. `ctx` is the PLONK proof's public input, and the link, the range proofs, the auditor link
   (role 3) and the opening proof take the unreduced digest of this entry.
 - A taxed withdraw's constraint system, verifying key and `POOL_KEY_DIGESTS` equal the hidden withdraw's byte for
   byte for each of the eight circuits (ids 8 to 15); `gates.json` does not move.
@@ -1203,7 +1232,7 @@ ZPX-0003 (the prover's side), ZPX-0009.
 `tax_seed_custody`; the `envelope.json` rows with family 1 and the pool seed; the two `typed_ops.json` rows of
 the context; `CK/test/typed-ops.test.js`.
 
-- [ ] **Red / Green:** R-pool; R-ck; the count readers of Task Z12's list; `git diff --exit-code --
+- [ ] **Red / Green:** R-pool; R-ck; the count readers of Task Z13's list; R-node-eq; `git diff --exit-code --
   smartcontracts/vectors/zether-pool/gates.json`.
 - [ ] **Mutants** (`ZTAX_TASK=P3`): the memo's info ends at `changeLeaf`; `ikm = nsec` for the seed; the depositing
   participant's branch taken; `kemVersionTax` left out of the info; the latest KEM version read at recovery; the
@@ -1259,13 +1288,16 @@ forwarders).
 
 **Required properties.**
 - Kinds 10 and 11 with the pool declare `mtxPoolPayWithTax` with ZPX-0010's named typed parameters; the body is
-  `ZetherPoolTaxLib`, a linked external library; `ZetherPoolLib` and `ZetherPoolSpendLib` are not edited. The
+  `ZetherPoolTaxLib`, a linked external library called by DELEGATECALL, which enters the link lists as Task Z13's
+  library did (`DeployBase.sol`'s `_zetherLibs` for the regulated kinds, `E/test/helpers/Catalogue.sol`,
+  `LinkClosure.t.sol`'s release pins); `ZetherPoolLib` and `ZetherPoolSpendLib` are not edited. The
   member order is the generated type string's; the typehashes of `ZetherPoolPayWithTax` and
   `ZetherPoolPayWithTaxCtx` are pinned against Task P3's `typed_ops.json` rows, which forge reads here.
 - `ctx` is computed by the contract and nothing it hashes is taken from calldata as a hash.
 - The entry is sent by anyone; it is on no allow-list and is not batchable; its `selector_audit` class is
   `PERMISSIONLESS(unsigned; the proof of the spend secret is the authority)`; the node's row and `ua-rs`'s copy
-  land in this commit.
+  land in this commit. The node's test `a_shared_pool_entry_names_its_contract` gains `mtxPoolPayWithTax` in the
+  commit that gives the entry its second family, here or in the PQZ plan.
 - Effects: the note side as ZAP-0063 with kind 4; per leg `pending_j += (c_j, dW)`; the credit record under
   `poolTaxCredits[nullifier]` (appended to the pool's store, never under `poolCredits`) with its `keyEpoch`; the
   tax record with ZPX-0012's named fields; `PoolPaidWithTax` with no amount but the public fee.
@@ -1273,15 +1305,16 @@ forwarders).
 **Tests** (`E/test/zether/pool/PoolWithdrawTax.t.sol`, both kinds): the landing per form;
 `test_PoolPayWithTaxCtxTypehashIsPinned`, `test_ZetherPoolPayWithTaxTypehashIsPinned`, `test_sentByAnyone`,
 `test_noteSide_asHiddenWithdraw`, `test_credits_eachLeg`, `test_creditRecord_perLeg`, `test_taxRecord_fields`;
-`PoolViews.t.sol` `test_noPoolSelectorOnAllowLists` with this entry; `SelectorAudit.t.sol`; the layout pins.
+`PoolViews.t.sol` `test_noPoolSelectorOnAllowLists` with this entry; `SelectorAudit.t.sol`; the layout pins;
+`E/test/v2/LinkClosure.t.sol`; `test_delegatecallContext` for this library, as Task Z13's.
 
 - [ ] **Red / Green:** R-forge, R-ck, R-pool (the context rows), R-node-eq, R-size. A crossed size line stops the
   task with the sizes.
 - [ ] **Mutants** (`ZTAX_TASK=P6`): `envHash` taken from calldata; the record written under `poolCredits`; kind 3
   written; the library edits a built pool view's type.
 - [ ] **Commit** `zether-pool-tax P6: mtxPoolPayWithTax lands on kinds 10 and 11 with the pool`. Pins: the pool
-  module's size old → new; `ZetherPoolTaxLib` `— → new`; the pool store's last label old → new; the two typehashes
-  `— → new`; the node's allow-list counts old → new.
+  module's size old → new; `ZetherPoolTaxLib` `— → new`; `LinkClosure`'s release pins of kinds 10 and 11; the pool store's last label
+  old → new; the two typehashes `— → new`; the node's allow-list counts old → new.
 
 ### Task P7: The checks in order, the class, the bindings between the two entries
 
@@ -1386,16 +1419,19 @@ values).
 with the change's leaf word, the change `v − w − fee`). A credit of a taxed spend is read per leg from the taxed
 page: a reader's credit is the leg whose `Y_j` is its key; without the Zether key a leg is `unknown` and never
 `w`; `unknown`, `unverified` and `above bound` keep their meaning per leg. The auditor reader returns one copy per
-leg with its `keyEpoch`. The payer's recovery and each receiver's walk take the pages as values and return the
-split, the parties, the class, `payId` and the envelope; a spend below a checkpoint is shown as a taxed payment
+leg with its `keyEpoch`. The payer's recovery and each receiver's walk take the pages as values. The payer's returns the
+split, the parties, the class, `payId` and its envelope. A receiver's returns its own leg alone, by ZPX-0012's
+table: the payee `N`, `payId`, the class and the envelope of role 0; the tax account's holder `T`, the seller and
+the envelope of role 1; the fee payee `F`; none of them the split. A spend below a checkpoint is shown as a taxed payment
 whose details are not recovered.
 
 **Tests** (`UR/tests/zpool_tax_read.rs`): `zpool_tax_recover_mixed_history`; the value cases of
-`zpool_tax_recovery_pages_only` (the recovered split, parties and envelope equal the ones sent); `no_oracle` rows.
+`zpool_tax_recovery_pages_only` (the payer's recovered split, parties and envelope equal the ones sent; each
+receiver's result holds its own leg's amount and no other); `no_oracle` rows.
 
 - [ ] **Red / Green:** R-ua.
 - [ ] **Mutants** (`ZTAX_TASK=P11`): the kind-3 fallback extended (reports `N + T`); kind 4 read as kind 3; one
-  auditor copy returned for `M` legs.
+  auditor copy returned for `M` legs; the fee payee's result filled with `N`.
 - [ ] **PD's end:** as ZD's. Record `runs/2026-12-22-zether-pool-tax-PD-summary.txt`.
 - [ ] **Commit** `zether-pool-tax P11: kind-4 branches of the pool's readers`.
 
@@ -1438,6 +1474,11 @@ ZPX-0008 (the wallet), P7.
 **Required properties.**
 - The call is a withdraw of the pool SDK and takes its rules whole: a relayer by default, a direct send only as
   the user's named choice, the newest root, the expiry rule, the confirmation gate before any proof.
+- L4's announce reader refuses a field it does not know and picks the minimum by entry, so it is extended here
+  (ZPX-0015 "The announce"): it takes `fee_min.pay_with_tax` and `hidden_fee_ua`, passes over a gateway without
+  this entry's minimum, and the call binds `relayer`, `fee` and `feePayee` from the one announce before it proves:
+  `fee`, in shielded units, so that `fee × shieldScale` plus the floor part that counts reaches the minimum; 32
+  zero bytes of `hidden_fee_ua` count the public part alone. An announce without the two fields reads as today.
 - Before it proves it shows, and the user approves, the list of part 2's §5 (the amounts, the public fee and its
   relayer, the class, the seller and the tax account, the change and who receives it, the auditor copies and link,
   each envelope's recipient and version, whether the invoice was signed, what a direct send links, what §6.2 says
@@ -1452,20 +1493,26 @@ ZPX-0008 (the wallet), P7.
 - The repeated-`payId` warning covers both routes.
 
 **Tests** (`SDK/src/confidential/pool_tax_tests.rs`): `zpool_tax_confirmation_gate`, `zpool_tax_read_trace`,
-`zpool_tax_effective_set_warning`, `zpool_tax_pending_record_reused`, `zpool_tax_cross_route_payId_warning`.
+`zpool_tax_effective_set_warning`, `zpool_tax_pending_record_reused`, `zpool_tax_cross_route_payId_warning`;
+added by this plan: `zpool_tax_announce_fields` (an announce with the two fields parses and the three fee fields
+are bound from it before the proof; a gateway without `fee_min.pay_with_tax` is passed over; the minimum of
+another entry is not taken; a zero `hidden_fee_ua` leaves the hidden part uncounted; today's announce still
+parses).
 
 - [ ] **Red / Green:** R-sdk.
 - [ ] **Mutants** (`ZTAX_TASK=P13`): a proof before the gate; every admitted deposit counted; a hidden deposit
   counted into `K_min`; the ragequits ignored; a read at every rebuild; pages newer than the kept positions
   counted; the first build's three numbers kept; a retry from the old record after the verifier's refusal;
-  `poolNullifier(nf)` asked before sending; the cached assignment reused; `paymentKemAt` skipped on a cache hit.
+  `poolNullifier(nf)` asked before sending; the cached assignment reused; `paymentKemAt` skipped on a cache hit;
+  `fee_min.withdraw_hidden` taken for this entry; `feePayee` bound from another gateway's announce.
 - [ ] **Commit** `zether-pool-tax P13: the SDK's taxed payment from the pool`.
 
 ### Task P14: Whether a pool payment fits
 
 **Depends on** Task Z22. **Closes** ZPX-0014 (the SDK).
 
-**Required properties.** Task Z22's decision with this entry's inputs: the form and its envelopes, which of the
+**Required properties.** Task Z22's decision and its two guards (the direct send's estimate among them) with this
+entry's inputs: the form and its envelopes, which of the
 eight hidden circuits the token uses, the delivery, each credited account's occupancy, a public fee of 0 or not.
 The dearest form is built and lands where the chain's cap holds it and is refused by name where it does not.
 
@@ -1478,17 +1525,18 @@ The dearest form is built and lands where the chain's cap holds it and is refuse
 
 ### Task P15: The node's row for the pool entry (before the node's pool round)
 
-**Depends on** the PQZ plan's "The fee decision" (the key `hidden_fee_ua`). **Closes** ZPX-0015 (the row, its
+**Depends on** the PQZ plan's "The fee decision" (the key `hidden_fee_ua` with its loader, shapes and
+inheritance, built and tested there, before the two balance routes read it). **Closes** ZPX-0015 (the row, its
 arguments, the key read for this function), ZAP-0084's row in the node.
 
 **Required properties.** One row for `mtxPoolPayWithTax` on contract kind `zether` beside the pool's built rows,
 equal to ZAP-0084's table in both directions; its arguments from ZPX-0010's named fields, every decode bounded by
 length and depth; a hex or packed form refused; a direct send from a lane key, never the mesh; a token of kind 2
 or 3 refused with nothing sent. The fee file's `hidden_fee_ua` resolves for the function `mtxPoolPayWithTax` under
-the job's token by NODE-JOB-0037's order; a malformed or zero value is `RELAY_FEE_CONFIG` at load.
+the job's token by NODE-JOB-0037's order, through that loader unchanged.
 
 **Tests** (`scaas-node`): `zpool_tax_relay`, `zpool_tax_hex_args_refused`, the load cases of
-`zpool_tax_hidden_fee_ua_config`; added by this plan: `zpool_tax_kind2_token_refused`.
+`zpool_tax_hidden_fee_ua_config` on this function's entry; added by this plan: `zpool_tax_kind2_token_refused`.
 
 - [ ] **Red / Green:** R-node, R-node-eq.
 - [ ] **Mutants** (`ZTAX_TASK=P15`): the token's value read past a function's override; the depth bound raised;
@@ -1686,7 +1734,7 @@ of the specs' number sections, if a form is over the cap (Tasks Z16, P9).
 Named by the specs without an identifier, each with its task: the decoder negatives and their consistent fixtures
 (Z2, Z4, Z8); the removal tests of E1 to E8 (Z9); the two constants against `tax_ids.json` (Z2); the
 `envelope.json` rows with family 1 (Z5, Z17) and with the pool seed (P3); the `typed_ops.json` rows of
-`UAZetherPayWithTax` (Z12) and of the context (P6, P3); the rows of `tax_transcript.json` (Z6, Z9) and of
+`UAZetherPayWithTax` (Z13) and of the context (P6, P3); the rows of `tax_transcript.json` (Z6, Z9) and of
 `tax_pool_transcript.json` (P4, P5); the `selector_audit` rows and the node's allow-list equality (Z13, P6); the
 layout pins (Z12, P6); the size gate and `LinkClosure` pins (Z7, Z8, Z13, P5, P6); the six- and seven-dependency
 rows of `create3_kat.json` (Z11); the contract tests of PTX-0011 (Z15, P8); the one negative per check (Z14, P7);
@@ -1697,7 +1745,9 @@ the SDK landing tests (Z21, P13); the e2e on anvil with real proofs (Z23, P17); 
 `test_relayer_isFeePayee_lands`,
 `test_zeroTax_lands`, `test_taxEntry_withoutPool_refused`, `test_poolTaxSelector_absentOnKinds2_3` (P7);
 `ztax_balance_in_pending_names_rollover`, `ztax_second_in_flight_refused_then_rebuilt` (Z21);
-`zpool_tax_kind2_token_refused` (P15).
+`zpool_tax_kind2_token_refused` (P15). Added after the Codex review of the plan:
+`ztax_fit_direct_send_estimate` (Z22), `zpool_tax_announce_fields` (P13), `test_delegatecallContext` of
+`ZetherPoolTaxLib` (P6).
 
 ## Execution notes
 
