@@ -7,14 +7,14 @@
 //! facade found stale (their positions now hold another leaf, or lie past the tree's end). UNAUDITED.
 #![cfg_attr(not(test), allow(dead_code))]
 
-use super::pool::on_spend;
+use super::pool::{on_handle, on_handle_with, Door};
 use super::pool_read::{Pages, SpendRow};
 use super::pool_store::Name;
 use crate::SdkError;
 use scaas_ua::facade::zether::ZetherKey;
 use scaas_ua::facade::zether_pool::cmd::{POOL_RUN_RECORDS, POOL_RUN_WORDS};
 use scaas_ua::facade::zether_pool::tree::PAGE_MAX;
-use scaas_ua::wallet::{ZetherPoolSpend, POOL_KEPT_MAX, POOL_MARK_REOPENABLE};
+use scaas_ua::wallet::{POOL_KEPT_MAX, POOL_MARK_REOPENABLE};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
@@ -42,43 +42,60 @@ pub(crate) fn position(n: &Name) -> Option<u64> {
 }
 
 /// `pages` scanned on `h` with the payment KEM versions `versions` (a creator's handle: `creator`), the kept `entries`
-/// rechecked at their positions on the way. Each page's call is one `poolScan`; an entry at a position the pages do not
-/// hold is not handed.
-pub(crate) fn scan(
-    h: &ZetherPoolSpend,
+/// rechecked at their positions on the way ([`scan_span`] over the read's own leaves).
+pub(crate) fn scan<H: Door>(
+    h: &H,
     versions: &[u64],
     creator: bool,
     pages: &Pages,
     entries: &[(Name, String)],
 ) -> Result<Scanned, SdkError> {
+    let span = Span {
+        first: pages.from.tree.next,
+        leaves: &pages.leaves,
+        deliveries: &pages.deliveries,
+        delivery_first: pages.from.delivery,
+        versions,
+    };
+    scan_span(h, creator, pages.next_index, &span, entries)
+}
+
+/// The leaves of `span` scanned on `h`. Each page's call is one `poolScan`; an entry at a position the span does not hold
+/// is not handed.
+pub(crate) fn scan_span<H: Door>(
+    h: &H,
+    creator: bool,
+    next_index: u64,
+    span: &Span<'_>,
+    entries: &[(Name, String)],
+) -> Result<Scanned, SdkError> {
     let mut out = Scanned::default();
-    let start = pages.from.tree.next;
-    for (i, page) in pages.leaves.chunks(PAGE_MAX).enumerate() {
-        let first = start + (i * PAGE_MAX) as u64;
+    for (i, page) in span.leaves.chunks(PAGE_MAX).enumerate() {
+        let first = span.first + (i * PAGE_MAX) as u64;
         let end = first + page.len() as u64;
         let within = |p: u64| (first..end).contains(&p);
         let handed: Vec<&(Name, String)> = entries
             .iter()
             .filter(|(n, _)| position(n).is_some_and(within))
             .collect();
-        let deliveries: Vec<Value> = pages
+        let deliveries: Vec<Value> = span
             .deliveries
             .iter()
             .filter(|(at, _)| within(*at))
             .map(|(at, code)| json!({"leafIndex": at, "code": crate::text::hex(code)}))
             .collect();
         let body = json!({
-            "versions": versions,
+            "versions": span.versions,
             "creator": creator,
             "run": {
                 "start": first,
                 "pages": [page.iter().map(|w| crate::text::hex(w)).collect::<Vec<_>>()],
-                "nextIndex": pages.next_index,
+                "nextIndex": next_index,
                 "deliveries": deliveries,
             },
             "entries": handed.iter().map(|(_, e)| e.clone()).collect::<Vec<_>>(),
         });
-        let r = on_spend(h, "poolScan", &body)?;
+        let r = on_handle(h, "poolScan", &body)?;
         let field = |k: &str| r.get(k).cloned().ok_or(SdkError::Internal);
         let stale: Vec<u64> =
             serde_json::from_value(field("stale")?).map_err(|_| SdkError::Internal)?;
@@ -136,6 +153,19 @@ pub(crate) struct Ctx<'a> {
     /// position in the pages (words requests of zether-prover `state`); none without the Zether key
     pub transfers: &'a [(u64, Value)],
     pub credits: &'a [(usize, Value)],
+    /// the UA's public Zether key, which parses those words where no Zether key is handed (a full view handle: the
+    /// amounts stay `unknown`)
+    pub y: Option<&'a [u8]>,
+}
+
+impl Ctx<'_> {
+    /// `body` with `Y`, where the words need it.
+    fn with_y(&self, zether: Option<&ZetherKey>, body: &mut Value) -> Result<(), SdkError> {
+        match self.y.filter(|_| zether.is_none()) {
+            Some(y) => super::set(body, "zetherY", json!(crate::text::hex(y))),
+            None => Ok(()),
+        }
+    }
 }
 
 /// Consecutive leaves of the read's tree (the new pages', or kept ones) with the delivery records read with them, the
@@ -157,6 +187,47 @@ pub(crate) struct Roots {
     pub stale: Vec<Name>,
 }
 
+/// [`roots`] on an incoming handle, which has no `poolRecover` and returns no nullifier: the notes its deliveries open and
+/// its box's entries rebuild (`poolScan`), each as a line of one received note that says nothing of a spend.
+pub(crate) fn received<H: Door>(
+    h: &H,
+    pages: &Pages,
+    span: &Span<'_>,
+    entries: &[(Name, String)],
+) -> Result<Roots, SdkError> {
+    let got = scan_span(h, pages.creator, pages.next_index, span, entries)?;
+    let mut out = Roots {
+        lines: BTreeMap::new(),
+        kept: got.staged.into_iter().collect(),
+        stale: got.stale,
+    };
+    for (n, t) in entries {
+        if position(n)
+            .is_some_and(|p| (span.first..span.first + span.leaves.len() as u64).contains(&p))
+            && !out.stale.contains(n)
+        {
+            out.kept.insert(n.clone(), t.clone());
+        }
+    }
+    for n in got.notes {
+        let root = fld(&n, "position").as_u64().ok_or(SdkError::Internal)?;
+        let line = json!({
+            "root": root,
+            "label": fld(&n, "label"),
+            "v": {"value": fld(&n, "v")},
+            "liveV": "unknown",
+            "passed": fld(&n, "passed"),
+            "k": fld(&n, "k"),
+            "outcome": {"received": fld(&n, "kemVersion")},
+            "end": {"live": root},
+            "spends": [],
+            "nullifier": null,
+        });
+        out.lines.entry(root).or_insert(line);
+    }
+    Ok(out)
+}
+
 fn hexes(ws: &[W]) -> Vec<String> {
     ws.iter().map(|w| crate::text::hex(w)).collect()
 }
@@ -175,8 +246,8 @@ fn list(r: &Value, k: &str) -> Result<Vec<Value>, SdkError> {
 /// (L3's run bound), each run handed no spend record: the deposit records whose leaf lies in the page, the own public
 /// nonces and transfers of those deposits, the delivery records in it, and the box's root `entries` at its positions.
 /// Own transfers or entries past one run's bound go in further runs of the same page.
-pub(crate) fn roots(
-    h: &ZetherPoolSpend,
+pub(crate) fn roots<H: Door>(
+    h: &H,
     zether: Option<&ZetherKey>,
     pages: &Pages,
     span: &Span<'_>,
@@ -236,7 +307,7 @@ pub(crate) fn roots(
             } else {
                 &[]
             };
-            let body = json!({
+            let mut body = json!({
                 "creator": pages.creator,
                 "group": ctx.group,
                 "run": {
@@ -256,7 +327,8 @@ pub(crate) fn roots(
                 "versions": versions,
                 "entries": es.iter().map(|(_, e)| e).collect::<Vec<_>>(),
             });
-            let r = super::pool::on_spend_with(h, zether, "poolRecover", &body)?;
+            ctx.with_y(zether, &mut body)?;
+            let r = on_handle_with(h, zether, "poolRecover", &body)?;
             for l in list(&r, "lines")? {
                 let root = fld(&l, "root").as_u64().ok_or(SdkError::Internal)?;
                 out.lines.entry(root).or_insert(l);
@@ -333,8 +405,8 @@ thread_local! {
 /// One line continued from its live opening `entry` alone (ZAP-0074's Change of 2026-12-22 (2)): handed the entry, the
 /// spend record that matched its nullifier (none: the entry checked against its leaf word), the leaf words named by
 /// index and, under `CREATOR`, the delivery records around the change. `None`: the entry's position holds another leaf.
-pub(crate) fn advance(
-    h: &ZetherPoolSpend,
+pub(crate) fn advance<H: Door>(
+    h: &H,
     pages: &Pages,
     versions: &[u64],
     last: Option<u64>,
@@ -366,7 +438,7 @@ pub(crate) fn advance(
         super::set(&mut body, "deliveryFirst", json!(first))?;
         super::set(&mut body, "deliveryCount", json!(pages.delivery_count))?;
     }
-    let r = on_spend(h, "poolRecover", &body)?;
+    let r = on_handle(h, "poolRecover", &body)?;
     if fld(&r, "stale").as_array().is_none_or(|s| !s.is_empty()) {
         return Ok(None);
     }
@@ -388,8 +460,8 @@ fn spend_json(s: &SpendRow) -> Value {
 
 /// The received hidden credits of the read (ZAP-0053 (3)), in runs of their own, of no leaf page: anyone may pay the UA
 /// any number of them, so they never fill a page's run past its bound.
-pub(crate) fn credits(
-    h: &ZetherPoolSpend,
+pub(crate) fn credits<H: Door>(
+    h: &H,
     zether: Option<&ZetherKey>,
     pages: &Pages,
     ctx: &Ctx<'_>,
@@ -401,7 +473,7 @@ pub(crate) fn credits(
             .filter_map(|(i, _)| pages.spends.get(*i))
             .map(spend_json)
             .collect();
-        let body = json!({
+        let mut body = json!({
             "creator": pages.creator,
             "group": ctx.group,
             "run": {"start": pages.next_index, "pages": [], "nextIndex": pages.next_index, "deliveries": []},
@@ -413,7 +485,8 @@ pub(crate) fn credits(
             "versions": [1],
             "entries": [],
         });
-        let r = super::pool::on_spend_with(h, zether, "poolRecover", &body)?;
+        ctx.with_y(zether, &mut body)?;
+        let r = on_handle_with(h, zether, "poolRecover", &body)?;
         out.extend(list(&r, "credits")?);
     }
     Ok(out)

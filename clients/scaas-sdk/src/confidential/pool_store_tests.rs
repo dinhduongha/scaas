@@ -12,7 +12,7 @@
 
 use super::*;
 use crate::confidential::pool::rows_tests::{bytes, import_body, load};
-use crate::confidential::pool::{on_spend, spend, view_import};
+use crate::confidential::pool::{on_handle, spend, view_import};
 use crate::vault::{ImportWords, MemoryStore, SecureStore, StoreLock, StoredItem, Unlock};
 use crate::{Limits, RuntimeChoice, SdkConfig};
 use scaas_ua::facade::zether_pool::cmd::PoolHandles;
@@ -170,7 +170,7 @@ fn pool_scope(chain_uid: W, ua: W, token: [u8; 20]) -> Scope {
 fn seal(sdk: &Sdk, set: &str, kind: u8, ua_scope: bool, plaintext: &[u8]) -> String {
     let (ua, uid, token) = pool_of();
     let (_s, h) = spend(sdk, set, ua, uid, token).unwrap();
-    let out = on_spend(
+    let out = on_handle(
         &h,
         "poolSealRecord",
         &json!({"recordType": kind, "uaScope": ua_scope, "plaintext": crate::text::hex(plaintext)}),

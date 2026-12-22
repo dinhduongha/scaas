@@ -11,8 +11,8 @@
 use super::*;
 use crate::confidential::pool_read::tests::fake_chain::Fake;
 use crate::confidential::pool_read::tests::{
-    failed_read, forget, get as get_word, history, keyed, log, one, put as put_word, set_words,
-    token_slots, FINAL,
+    chain_derived, failed_read, forget, get as get_word, history, keyed, log, one, pin_row,
+    positions, put as put_word, set_words, token_slots, FINAL,
 };
 use crate::confidential::pool_scan::ADVANCES;
 use crate::confidential::pool_store::ckpt_tests::{advance, reorganise};
@@ -28,6 +28,8 @@ fn sec(s: &str) -> Arc<SecretBytes> {
 }
 
 /// `bip39_test`'s wallet (`ua/keys.json`), whose BIP-39 passphrase makes it a hidden set of its seed (CLI-SDK-0004).
+const SPEND: &str = "spend";
+
 async fn bip39_set(s: &Arc<Sdk>) -> String {
     let keys = crate::confidential::pool::rows_tests::load("ua/keys.json");
     let m = keys["mnemonics"]
@@ -233,10 +235,28 @@ impl W1 {
     }
     async fn state(&self) -> State {
         let all = self.names().await;
-        State::load(&self.s, &self.set, &self.scope(), &self.spend(), &all)
-            .await
-            .unwrap()
-            .unwrap()
+        self.load(&all).await.unwrap().unwrap()
+    }
+    async fn load(&self, all: &BTreeSet<Name>) -> Result<Option<State>, SdkError> {
+        let Scope::Pool {
+            chain_uid,
+            ua,
+            token,
+        } = self.scope()
+        else {
+            unreachable!()
+        };
+        let on = On {
+            h: &self.spend(),
+            tier: Tier::Spend,
+            scope: self.scope(),
+            chain_uid,
+            ua,
+            token,
+            key: None,
+            y: None,
+        };
+        State::load(&self.s, &self.set, &on, all).await
     }
     async fn names(&self) -> BTreeSet<Name> {
         names(&self.s, &self.set, &self.scope())
@@ -251,7 +271,12 @@ impl W1 {
         let sealed: Vec<(Name, String)> = st
             .lines
             .iter()
-            .map(|(root, l)| (line_name(*root), seal(&self.spend(), l).unwrap()))
+            .map(|(root, l)| {
+                (
+                    line_name(Tier::Spend, *root),
+                    seal(&self.spend(), LINE_RECORD, l).unwrap(),
+                )
+            })
             .collect();
         let mut st = st;
         for (n, t) in sealed {
@@ -492,7 +517,10 @@ async fn scan_rereads_when_a_line_record_is_missing() {
         };
         good.keys().find(|x| x.ends_with(&k)).unwrap().clone()
     };
-    let (record, entry) = (key(&line_name(*root)), key(&l.entry_name(*root).unwrap()));
+    let (record, entry) = (
+        key(&line_name(Tier::Spend, *root)),
+        key(&l.entry_name(*root).unwrap()),
+    );
     for (k, to) in [(&record, None), (&entry, None), (&record, Some("0x00"))] {
         let mut bad = good.clone();
         bad.remove(k);
@@ -1017,6 +1045,338 @@ async fn live_nullifier_in_no_log_or_request() {
     assert!(!found(&shown) && !found(&held));
     t.push(json!(["eth_getStorageAt", [format!("0x{}", live[0])]]));
     assert!(found(&serde_json::to_string(&t).unwrap()), "the control");
+}
+
+/// `w`'s own view key of `tier` (2 full; 1 incoming, shared) exported and imported again, as a watching device holds it.
+fn view_of(w: &W1, tier: u8) -> ZetherPoolViewHandle {
+    use scaas_ua::wallet::{zether_pool_view_import, KemRecordPair, ViewKeyNamed};
+    let h = w.spend();
+    let (ua, set) = (
+        h.ua(),
+        crate::confidential::pool::open_set(&w.s, &w.set).unwrap(),
+    );
+    let rec = KemRecordPair {
+        version: 1,
+        kem_pk_hash: set.wallet.payment_kem_key(ua, 1, 1).unwrap().kem_pk_hash(),
+    };
+    let export = |check: Option<&W>| {
+        h.view_key_export(tier, None, &[], Some(&[1]), check)
+            .unwrap()
+    };
+    let shown = export(None).terms.check;
+    let bytes = export(Some(&shown)).bytes.unwrap().to_vec();
+    let named = ViewKeyNamed {
+        ua,
+        chain_uid: h.chain_uid(),
+        token: h.token(),
+        tier,
+        scope: 0,
+        version: None,
+    };
+    zether_pool_view_import(&bytes, &named, &[rec])
+        .unwrap()
+        .handle
+}
+
+/// ZAP-0078 "Scans by tier": a full view handle follows every line the spend handle does, across scans from its own
+/// checkpoint, with the same requests in the same order; a live note is shown watched, never spendable. An own hidden
+/// deposit's value is `unknown` and stays so past its spends, a received credit's too; with no `Y` neither is shown, and
+/// another UA's `Y` is refused. The control: the spend handle's scan of the same pages with its Zether account.
+#[tokio::test(flavor = "multi_thread")]
+async fn full_view_handle_shows_the_lines_watched() {
+    use ZetherAnonNoteState as S;
+    let mut hidden = 0;
+    for (name, sets, pq) in [
+        ("import_lines", ["unspent", "full"], false),
+        ("import_lines", ["unspent", "full"], true),
+        ("creator_lines", ["run1", "full"], false),
+    ] {
+        let over = |at| async move {
+            match pq {
+                true => W1::pq_kat(name, at, Some(0)).await,
+                false => W1::over(name, at).await,
+            }
+        };
+        let (w, mut v) = (over(sets[0]).await, over(sets[0]).await);
+        let h = view_of(&v, 2);
+        let y = zether_y(&v);
+        v.r.account = None;
+        for at in sets {
+            w.moves_to(at);
+            v.moves_to(at);
+            let sent = w.trace(&[1]).await;
+            forget(&v.c);
+            let got = scan_view(&v.s, &v.r, &h, Some(y.clone()), &[1])
+                .await
+                .unwrap();
+            assert_eq!(sends(&v), sent, "{name} {at}: the reads tell the tier");
+            assert_eq!(notes_view(&v.s, &v.r, &h).await.unwrap(), got);
+            let spend = notes(&w.s, &w.r).await.unwrap().notes;
+            assert_eq!(got.notes.len(), spend.len(), "{name} {at}");
+            for (f, n) in got.notes.iter().zip(&spend) {
+                assert_ne!(f.state, S::Spendable, "{f:?}");
+                let mut want = n.clone();
+                if f.value == ZetherAnonAmount::Unknown {
+                    // the own hidden deposit, whose value the Zether account reads: undetermined until a spend of it
+                    assert!(pq && n.kem_version.is_none(), "{f:?}");
+                    assert_eq!(f.live_value, ZetherAnonAmount::Unknown);
+                    assert!(matches!(f.state, S::Undetermined | S::Watched), "{f:?}");
+                    assert_eq!((f.root, &f.label), (n.root, &n.label));
+                    hidden += 1;
+                    continue;
+                }
+                if want.state == S::Spendable {
+                    want.state = S::Watched;
+                }
+                assert_eq!(f, &want, "{name} {at}");
+            }
+        }
+    }
+    assert!(hidden > 0, "an own hidden deposit");
+    // the received credits, `unknown`; without `Y` none; another UA's `Y` refused
+    let w = W1::over("bound_bundle", "final").await;
+    let (h, y) = (view_of(&w, 2), zether_y(&w));
+    let got = scan_view(&w.s, &w.r, &h, Some(y), &[1]).await.unwrap();
+    assert!(!got.credits.is_empty(), "{got:?}");
+    for c in &got.credits {
+        assert_eq!(c.amount, ZetherAnonAmount::Unknown);
+    }
+    let w = W1::pq_kat("import_lines", "full", None).await;
+    let theirs = zether_y(&W1::over("import_lines", "full").await);
+    let h = view_of(&w, 2);
+    let none = scan_view(&w.s, &w.r, &h, None, &[1]).await.unwrap();
+    assert!(none
+        .notes
+        .iter()
+        .all(|n| n.value != ZetherAnonAmount::Unknown));
+    let e = scan_view(&w.s, &w.r, &h, Some(theirs), &[1]).await;
+    assert!(e.is_err(), "another UA's Y: {e:?}");
+}
+
+/// What a scan sent since the log was cleared.
+fn sends(w: &W1) -> Vec<Value> {
+    log(&w.c)
+        .iter()
+        .map(|x| json!([x["method"], x["params"]]))
+        .collect()
+}
+
+/// The public Zether key of `w`'s account 0, whose UA its request names.
+fn zether_y(w: &W1) -> Vec<u8> {
+    let set = crate::confidential::pool::open_set(&w.s, &w.set).unwrap();
+    let k = set
+        .wallet
+        .zether_key(crate::confidential::COIN_EVM, 0, USE_CONF)
+        .unwrap();
+    assert_eq!(crate::text::hex(&k.ua()), w.r.ua);
+    k.y()
+}
+
+/// ZAP-0078 "Scans by tier": an incoming handle shows the received notes as received, with no live value, spent ones
+/// alike (it reads no spend status), across scans from its own checkpoint and after a discarded one, with the spend
+/// handle's requests; it keeps no line record and no nullifier. The control: the spend handle's own line records.
+#[tokio::test(flavor = "multi_thread")]
+async fn incoming_handle_keeps_no_line_record() {
+    use ZetherAnonNoteState as S;
+    let lines = |w: &W1| w.items().keys().filter(|k| k.contains(".r.8.")).count();
+    for (name, sets, state) in [
+        ("import_lines", ["unspent", "full"], S::Received),
+        ("creator_lines", ["run1", "full"], S::Revocable),
+    ] {
+        let (w, v) = (W1::over(name, sets[0]).await, W1::over(name, sets[0]).await);
+        let h = view_of(&v, 1);
+        let mut first = vec![];
+        for (i, at) in sets.into_iter().enumerate() {
+            w.moves_to(at);
+            v.moves_to(at);
+            let spend = w.trace(&[1]).await;
+            forget(&v.c);
+            let got = scan_view(&v.s, &v.r, &h, None, &[1]).await.unwrap();
+            assert_eq!(sends(&v), spend, "{name} {at}: the reads tell the tier");
+            assert_eq!(notes_view(&v.s, &v.r, &h).await.unwrap(), got);
+            let theirs = notes(&w.s, &w.r).await.unwrap().notes;
+            let received: Vec<_> = theirs.iter().filter(|n| n.kem_version.is_some()).collect();
+            assert_eq!(got.notes.len(), received.len());
+            for (n, r) in got.notes.iter().zip(received) {
+                assert_eq!((n.root, &n.value, &n.label), (r.root, &r.value, &r.label));
+                assert_eq!(
+                    (n.state, &n.live_value),
+                    (state, &ZetherAnonAmount::Unknown)
+                );
+                assert_eq!(n.position, Some(n.root), "{name}: no spend followed");
+            }
+            if i == 0 {
+                first = got.notes;
+            } else {
+                assert!(first.iter().all(|n| got.notes.contains(n)), "{name}: kept");
+            }
+        }
+        assert_eq!(lines(&v), 0);
+        assert!(lines(&w) > 0, "the control");
+        // discarded: read again from 0, the same notes
+        let before = notes_view(&v.s, &v.r, &h).await.unwrap().notes;
+        let at = v.c.lock().unwrap().finalized;
+        reorganise(&v.c, at);
+        v.moves_to(sets[1]);
+        forget(&v.c);
+        let again = scan_view(&v.s, &v.r, &h, None, &[1]).await.unwrap().notes;
+        assert!(v.read("leaves[U]", 0));
+        assert_eq!(again, before, "{name}");
+    }
+}
+
+/// ZAP-0056 "matching is local", ARCH-POS-0031 "never select reads by a match", "a completed trial that finds no match
+/// counts": from one checkpoint, the page's last delivery the reader's own, or one of the same length for another UA: the
+/// same requests, the coverage past it either way, no note and no event of the foreign one. The control: the own one
+/// yields its note.
+#[tokio::test(flavor = "multi_thread")]
+async fn foreign_delivery_reads_as_an_own_one() {
+    let mut got = vec![];
+    for own in [true, false] {
+        let w = W1::over("creator_lines", "run1").await;
+        w.scan().await;
+        w.moves_to("run2");
+        // the last delivery's record word: its pointer in bytes 8..28 (leaf index, then the pointer, right-aligned)
+        let slot = keyed(
+            "deliveries[U].leafIndex",
+            &crate::confidential::words::be(2),
+        );
+        let word = get_word(&w.c, &w.r.token, &slot);
+        let ptr = crate::text::hex(&word[8..28]);
+        if !own {
+            let mut cc = w.c.lock().unwrap();
+            let code = cc.code.get_mut(&ptr).expect("the delivery's code");
+            let mut b = crate::text::unhex(code).unwrap();
+            for x in b.iter_mut().skip(2) {
+                *x ^= 0x5a;
+            }
+            *code = crate::text::hex(&b);
+        }
+        let mut events = w.s.events.subscribe();
+        let sent = w.trace(&[1]).await;
+        assert!(events.try_recv().is_err(), "an event of a scan");
+        let (c, _) = w.ckpt().await;
+        assert_eq!(c.delivery, 3);
+        assert_eq!(c.coverage, [("1:1".to_owned(), 3)].into(), "own {own}");
+        got.push((sent, notes(&w.s, &w.r).await.unwrap().notes));
+    }
+    assert_eq!(got[0].0, got[1].0, "the requests tell the match");
+    assert_eq!(got[0].1.len(), got[1].1.len() + 1, "the own one's note");
+}
+
+/// ZAP-0056 "Before showing": a note found below the checkpoint (its delivery under a version listed since) whose deposit
+/// record is not read again carries its label's `excluded` flag as of the checkpoint: locked for another owner with the
+/// cooperative exit (`LINEAGE`, received), never spendable, on this scan and the next. The control: the other notes'
+/// states, and the same scan with no exclusion.
+#[tokio::test(flavor = "multi_thread")]
+async fn note_found_below_the_checkpoint_of_an_excluded_label_shown_excluded() {
+    use ZetherAnonNoteState as S;
+    for excluded in [true, false] {
+        let w = W1::over("lineage_bundle", "final").await;
+        chain_derived(&w.c, &w.r.token, 0);
+        let all = w.scan().await.notes;
+        let n = all
+            .iter()
+            .find(|n| n.kem_version.is_some() && n.state == S::Spendable)
+            .expect("a received note")
+            .clone();
+        let w = W1::over("lineage_bundle", "final").await;
+        if excluded {
+            let label = crate::confidential::pool_notes::hex_of(&n.label).unwrap();
+            let at = positions(&w.c, &w.r.token);
+            assert!(at.iter().any(|d| d.label == label));
+            let slot = keyed("deposits[V].excluded", &label);
+            let mut x = get_word(&w.c, &w.r.token, &slot);
+            x[31 - pin_row("deposits[V].excluded").2 as usize] = 1;
+            put_word(&w.c, &w.r.token, &slot, &x);
+        }
+        chain_derived(&w.c, &w.r.token, 1);
+        assert!(received(&scan(&w.s, &w.r, &[]).await.unwrap()).is_empty());
+        for _ in 0..2 {
+            let past = w.c.lock().unwrap().finalized - FINAL;
+            advance(&w.c, past + 2);
+            let got = w.scan().await.notes;
+            for g in &got {
+                let theirs = all.iter().find(|a| a.root == g.root).unwrap();
+                let hit = excluded && g.root == n.root;
+                let want = if hit {
+                    S::LockedForAnotherOwner
+                } else {
+                    theirs.state
+                };
+                assert_eq!(g.state, want, "excluded {excluded}: {g:?}");
+                assert_eq!(g.exit == Some(ZetherAnonExit::Cooperative), hit);
+            }
+            assert!(got.iter().any(|g| g.root == n.root));
+        }
+    }
+}
+
+/// A view handle's scan is of its own pool and UA alone and names no Zether account: each `Argument`, nothing sent.
+#[tokio::test(flavor = "multi_thread")]
+async fn view_scan_of_another_pool_or_account_refused() {
+    let w = W1::over("import_lines", "full").await;
+    let h = view_of(&w, 2);
+    let mut other_ua = w.r.clone();
+    other_ua.ua = format!("0x{}", "11".repeat(32));
+    let mut account = w.r.clone();
+    account.account = Some(0);
+    forget(&w.c);
+    for r in [other_ua, account] {
+        let e = scan_view(&w.s, &r, &h, None, &[1]).await.unwrap_err();
+        assert!(matches!(e, SdkError::Argument), "{e:?}");
+    }
+    assert!(log(&w.c).is_empty());
+    scan_view(&w.s, &w.r, &h, None, &[1]).await.unwrap();
+}
+
+/// The states a line takes by tier (ZAP-0078): an unpassed delivery is "unpassed" on every tier; a waiting line, an
+/// excluded label and a revocable note keep their names; only the last row differs by tier.
+#[test]
+fn note_states_by_tier() {
+    use ZetherAnonNoteState as S;
+    let line = |passed: bool, creator: bool, mode: u64, excluded: bool, at: Option<u64>| Line {
+        line: json!({"root": 3, "label": "0x01", "v": {"value": 5}, "liveV": {"value": 5}, "passed": passed,
+            "outcome": {"received": 1}, "end": {"live": 3}, "spends": [], "nullifier": null}),
+        entry: Some((3, POOL_MARK_REOPENABLE)),
+        at,
+        excluded,
+        creator,
+        mode,
+    };
+    for (l, want) in [
+        (
+            line(false, true, CHAIN_DERIVED, false, None),
+            [S::Unpassed; 3],
+        ),
+        (
+            line(true, true, CHAIN_DERIVED, false, None),
+            [S::Revocable; 3],
+        ),
+        (
+            line(true, false, CHAIN_DERIVED, true, None),
+            [S::LockedForAnotherOwner; 3],
+        ),
+        (
+            line(true, true, CHAIN_DERIVED, true, None),
+            [S::Excluded; 3],
+        ),
+        (
+            line(true, false, NAMED_ASP, false, None),
+            [S::NoVerifiedWitness; 3],
+        ),
+        (
+            line(true, false, CHAIN_DERIVED, false, Some(4)),
+            [S::Waiting; 3],
+        ),
+        (
+            line(false, false, CHAIN_DERIVED, false, None),
+            [S::Spendable, S::Watched, S::Received],
+        ),
+    ] {
+        let got = [Tier::Spend, Tier::Full, Tier::Incoming].map(|t| note(t, &l).state);
+        assert_eq!(got, want, "{l:?}");
+    }
 }
 
 /// ZAP-0056 "Which block", ZAP-0078: a note in a block above the final one is in no shown state; once that block is

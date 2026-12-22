@@ -4,6 +4,7 @@
 _R = "clients/scaas-sdk/src/confidential/pool_read.rs"
 _RT = "--lib confidential::pool_read::tests"
 _S = "clients/scaas-sdk/src/confidential/pool_store.rs"
+_C = "clients/scaas-sdk/src/confidential/pool_scan.rs"
 _N = "clients/scaas-sdk/src/confidential/pool_notes.rs"
 _NT = "--lib confidential::pool_notes::tests"
 TASKS["7"] = [
@@ -28,7 +29,7 @@ TASKS["7"] = [
     ),
     (
         "scan-checkpoint-ignored",
-        [(_N, "&ua, mark.as_ref()).await?", "&ua, None).await?")],
+        [(_N, "ua, mark.as_ref()).await?", "ua, None).await?")],
         sdk_test(f"{_NT}::scan_recovers_the_fixture_notes", POOL),
         "a delivery's code read again",
     ),
@@ -70,13 +71,13 @@ TASKS["7"] = [
     ),
     (
         "account-late-resumes",
-        [(_N, "c.account || key.is_none()", "true")],
+        [(_N, "c.account || y.is_none()", "true")],
         sdk_test(f"{_NT}::account_named_later_reads_from_zero", POOL),
         "the account's amounts missed",
     ),
     (
         "account-mark-kept",
-        [(_N, "account: key.is_some(),", "account: true,")],
+        [(_N, "account: y.is_some(),", "account: true,")],
         sdk_test(f"{_NT}::account_named_later_reads_from_zero", POOL),
         "the account's amounts missed",
     ),
@@ -113,7 +114,7 @@ TASKS["7"] = [
     (
         # the older deliveries of a version listed since compared from the checkpoint
         "scan-later-version-from-the-checkpoint",
-        [(_N, 'st.found(got.lines, got.kept, 0, &p)?;', 'st.found(got.lines, got.kept, passed, &p)?;')],
+        [(_N, 'st.found(got.lines, got.kept, 0, &p)?;\n        }\n        // --- the entries', 'st.found(got.lines, got.kept, passed, &p)?;\n        }\n        // --- the entries')],
         sdk_test(f"{_NT}::gains_below_the_checkpoint_matched_from_kept_pages", POOL),
         'its deliveries found, spent',
     ),
@@ -228,5 +229,47 @@ TASKS["7"] = [
         [(_N, '.map(|(at, _)| *at).or(last)', '.map(|(at, _)| *at).filter(|_| false)')],
         sdk_test(f"{_NT}::lines_of_unknown_value_followed_across_scans", POOL),
         'assertion `left == right` failed',
+    ),
+    (
+        # a full view handle shows a live note spendable
+        "notes-full-tier-spendable",
+        [(_N, 'Tier::Full => (S::Watched, None),', 'Tier::Full => (S::Spendable, None),')],
+        sdk_test(f"{_NT}::full_view_handle_shows_the_lines_watched", POOL),
+        '',
+    ),
+    (
+        # an incoming handle shows a received note at its value
+        "notes-incoming-as-balance",
+        [(_C, '"liveV": "unknown",', '"liveV": {"value": fld(&n, "v")},')],
+        sdk_test(f"{_NT}::incoming_handle_keeps_no_line_record", POOL),
+        'assertion `left == right` failed',
+    ),
+    (
+        # an incoming handle keeps line records
+        "notes-incoming-as-a-line-record",
+        [(_N, '            Tier::Incoming => DEPOSIT_RECORD,\n', '')],
+        sdk_test(f"{_NT}::incoming_handle_keeps_no_line_record", POOL),
+        'assertion `left == right` failed',
+    ),
+    (
+        # a view handle's scan of another pool or UA taken
+        "scan-view-of-another-pool",
+        [(_N, 'if of != (ua, chain_uid, token) || r.account.is_some() {', 'if false {')],
+        sdk_test(f"{_NT}::view_scan_of_another_pool_or_account_refused", POOL),
+        '',
+    ),
+    (
+        # a completed trial that finds no match not counted
+        "scan-coverage-skips-nonmatch",
+        [(_N, 'coverage.insert(k.clone(), p.delivery_count);', 'if st.lines.len() > before.len() {\n            coverage.insert(k.clone(), p.delivery_count);\n        }')],
+        sdk_test(f"{_NT}::foreign_delivery_reads_as_an_own_one", POOL),
+        'own false',
+    ),
+    (
+        # the label of a note found below the checkpoint not checked
+        "scan-label-unchecked-before-show",
+        [(_N, '(Some(a), Some(c)) if a.start > 0 => c.excluded.clone(),', '(Some(a), Some(c)) if a.start > 0 && c.number == 0 => c.excluded.clone(),')],
+        sdk_test(f"{_NT}::note_found_below_the_checkpoint_of_an_excluded_label_shown_excluded", POOL),
+        'excluded true',
     ),
 ]

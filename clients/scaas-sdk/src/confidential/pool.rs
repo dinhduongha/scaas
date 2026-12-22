@@ -90,15 +90,43 @@ pub(crate) fn spend(
     Ok((s, h))
 }
 
-/// A command of a handle's door on the named fields `body` (ZAP-0076): its JSON answer.
-pub(crate) fn on_spend(h: &ZetherPoolSpend, cmd: &str, body: &Value) -> Result<Value, SdkError> {
-    on_spend_with(h, None, cmd, body)
+/// A pool handle's door (ZAP-0076): the spend handle's, or an imported view handle's of its tier.
+pub(crate) trait Door {
+    fn door(&self, cmd: &str, json: &[u8], h: &PoolHandles<'_>)
+        -> scaas_ua::wallet::Result<String>;
 }
 
-/// [`on_spend`] with the UA's Zether key handed beside the pool handle (a recovery reads its own hidden deposits and
+impl Door for ZetherPoolSpend {
+    fn door(
+        &self,
+        cmd: &str,
+        json: &[u8],
+        h: &PoolHandles<'_>,
+    ) -> scaas_ua::wallet::Result<String> {
+        self.pool_call(cmd, json, h)
+    }
+}
+
+impl Door for ZetherPoolViewHandle {
+    fn door(
+        &self,
+        cmd: &str,
+        json: &[u8],
+        h: &PoolHandles<'_>,
+    ) -> scaas_ua::wallet::Result<String> {
+        self.pool_call(cmd, json, h)
+    }
+}
+
+/// A command of a handle's door on the named fields `body` (ZAP-0076): its JSON answer.
+pub(crate) fn on_handle<H: Door>(h: &H, cmd: &str, body: &Value) -> Result<Value, SdkError> {
+    on_handle_with(h, None, cmd, body)
+}
+
+/// [`on_handle`] with the UA's Zether key handed beside the pool handle (a recovery reads its own hidden deposits and
 /// credits with it, ZAP-0053 (1), (3)).
-pub(crate) fn on_spend_with(
-    h: &ZetherPoolSpend,
+pub(crate) fn on_handle_with<H: Door>(
+    h: &H,
     zether: Option<&ZetherKey>,
     cmd: &str,
     body: &Value,
@@ -108,7 +136,7 @@ pub(crate) fn on_spend_with(
         zether,
         ..PoolHandles::default()
     };
-    let out = h.pool_call(cmd, &b, &handles)?;
+    let out = h.door(cmd, &b, &handles)?;
     serde_json::from_str(&out).map_err(|_| SdkError::Internal)
 }
 

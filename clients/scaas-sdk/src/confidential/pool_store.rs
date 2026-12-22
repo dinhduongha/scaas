@@ -42,6 +42,15 @@ pub(crate) enum Scope {
         ua: W,
         token: [u8; 20],
     },
+    /// one pool as an imported view handle reads it (ZAP-0087): its tier, and the version of a per-version handle (else
+    /// 0). Its records are sealed under its own keys, and its lines and checkpoint are not the spend handle's
+    View {
+        chain_uid: W,
+        ua: W,
+        token: [u8; 20],
+        tier: u8,
+        version: u64,
+    },
     Ua {
         ua: W,
     },
@@ -56,6 +65,18 @@ impl Scope {
                 ua,
                 token,
             } => format!("{}.{}.{}", hex(chain_uid), hex(ua), hex(token)),
+            Scope::View {
+                chain_uid,
+                ua,
+                token,
+                tier,
+                version,
+            } => format!(
+                "view-{tier}-{version}.{}.{}.{}",
+                hex(chain_uid),
+                hex(ua),
+                hex(token)
+            ),
             Scope::Ua { ua } => format!("ua.{}", hex(ua)),
         }
     }
@@ -201,6 +222,9 @@ pub(crate) struct Checkpoint {
     /// the leaf index of the last delivery record below the checkpoint: it closes the records around a change of the next
     /// pages from below (a leaf with no record of its own)
     pub last_delivery: Option<u64>,
+    /// under `CHAIN_DERIVED`: the labels whose deposit record says `excluded` as of the checkpoint (public words), for a
+    /// note found below it, whose record is not read again (ZAP-0056 "Before showing")
+    pub excluded: BTreeSet<String>,
     /// [`lines_digest`] of the scope's live and waiting lines at the commit
     pub lines_digest: String,
 }
@@ -256,6 +280,7 @@ impl Checkpoint {
             coverage,
             evidence,
             last_delivery: None,
+            excluded: BTreeSet::new(),
             lines_digest: lines_digest(std::iter::empty()),
         }
     }
