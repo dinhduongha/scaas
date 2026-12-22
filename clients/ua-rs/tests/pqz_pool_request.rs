@@ -86,7 +86,10 @@ impl Rows {
     fn load() -> Rows {
         let set = own().unwrap_or(PoolSet::N2304Kmax4096);
         let v = load(&format!("pqz-pool/{}/requests.json", set.name()));
-        assert_eq!((&v["set"], &v["mnemonic"]), (&Value::from(set.name()), &Value::from("pq_kat")));
+        assert_eq!(
+            (&v["set"], &v["mnemonic"]),
+            (&Value::from(set.name()), &Value::from("pq_kat"))
+        );
         Rows(v)
     }
     fn fields(&self, name: &str) -> Value {
@@ -153,7 +156,15 @@ fn signatures() -> u64 {
 }
 
 /// A published record of `h`'s UA for the rows' token, family 2.
-fn record(h: &PqzPoolSpend, t: &PqzPoolToken, seq: u32, version: u64, k: u32, a_k: Vec<u8>, word: Word) -> PaymentRequestRecord {
+fn record(
+    h: &PqzPoolSpend,
+    t: &PqzPoolToken,
+    seq: u32,
+    version: u64,
+    k: u32,
+    a_k: Vec<u8>,
+    word: Word,
+) -> PaymentRequestRecord {
     PaymentRequestRecord {
         ua: h.ua(),
         family: 2,
@@ -190,11 +201,25 @@ fn verified(key: &UaKey, r: &PaymentRequestRecord, sig: Vec<u8>) -> bool {
         signature: sig,
         members: vec![],
     };
-    check_payment_request_record(key.kind(), &key.key_data(), r, &s, NO_MEMBERS, &|_, _| None, None).is_ok()
+    check_payment_request_record(
+        key.kind(),
+        &key.key_data(),
+        r,
+        &s,
+        NO_MEMBERS,
+        &|_, _| None,
+        None,
+    )
+    .is_ok()
 }
 
 /// The payer's flow on a request: its checks, then the proving call (Task 12's; a counted placeholder here).
-fn pay(h: &PqzPoolSpend, q: &PqzPoolRequest, t: &PqzPoolToken, p: &PqzPoolPayout<'_>) -> Result<()> {
+fn pay(
+    h: &PqzPoolSpend,
+    q: &PqzPoolRequest,
+    t: &PqzPoolToken,
+    p: &PqzPoolPayout<'_>,
+) -> Result<()> {
     q.payer_check(t, p)?;
     h.prove()
 }
@@ -213,24 +238,45 @@ fn issue_own_request() {
     let reg = registered(&h, 1);
     let note = rows.fields("genuine/note-only");
     assert_eq!(reg, arr::<32>(&note["kemPkHash"]));
-    assert_eq!(h.issue_request(&t, 1, 1, &read_of(reg, None), None).unwrap(), note);
+    assert_eq!(
+        h.issue_request(&t, 1, 1, &read_of(reg, None), None)
+            .unwrap(),
+        note
+    );
     let full = rows.fields("genuine/hidden-payout");
     let b = &full["bundle"];
-    let f = h.issue_request(&t, 1, 1, &read_of(reg, Some(b)), Some(b)).unwrap();
+    let f = h
+        .issue_request(&t, 1, 1, &read_of(reg, Some(b)), Some(b))
+        .unwrap();
     assert_eq!(f, full);
     let read = read_of(reg, Some(b));
-    assert_eq!(h.full_view().unwrap().issue_request(&t, 1, 1, &read, Some(b)).unwrap(), full);
+    assert_eq!(
+        h.full_view()
+            .unwrap()
+            .issue_request(&t, 1, 1, &read, Some(b))
+            .unwrap(),
+        full
+    );
     for v in [None, Some(1)] {
         let i = h.incoming_view(v).unwrap();
         assert_eq!(i.issue_request(&t, 1, 1, &read, Some(b)).unwrap(), full);
     }
     let q = offchain(&f).unwrap();
     assert_eq!(q.payer_check(&t, &hidden(2)).map_err(|e| e.code()), Ok(()));
-    assert_eq!(q.payer_check(&t, &PqzPoolPayout::Note).map_err(|e| e.code()), Ok(()));
+    assert_eq!(
+        q.payer_check(&t, &PqzPoolPayout::Note)
+            .map_err(|e| e.code()),
+        Ok(())
+    );
     for name in ["genuine/registry", "genuine/offchain-no-opening"] {
         let f = rows.fields(name);
         let b = &f["bundle"];
-        assert_eq!(h.issue_request(&t, 1, 1, &read_of(reg, Some(b)), Some(b)).unwrap(), f, "{name}");
+        assert_eq!(
+            h.issue_request(&t, 1, 1, &read_of(reg, Some(b)), Some(b))
+                .unwrap(),
+            f,
+            "{name}"
+        );
     }
 }
 
@@ -243,9 +289,16 @@ fn issue_refused_kempkhash_of_other_seed() {
     }
     let rows = Rows::load();
     let (w, wb) = (wallet("pq_kat"), wallet("bip39_test"));
-    let (h, other) = (w.pqz_pool_spend(rows.ua()).unwrap(), wb.pqz_pool_spend(rows.ua()).unwrap());
+    let (h, other) = (
+        w.pqz_pool_spend(rows.ua()).unwrap(),
+        wb.pqz_pool_spend(rows.ua()).unwrap(),
+    );
     let t = rows.token(PoolMatrix::Mds);
-    assert!(h.issue_request(&t, 1, 1, &read_of(registered(&h, 1), None), None).is_ok(), "control");
+    assert!(
+        h.issue_request(&t, 1, 1, &read_of(registered(&h, 1), None), None)
+            .is_ok(),
+        "control"
+    );
     let theirs = registered(&other, 1);
     assert_ne!(theirs, registered(&h, 1));
     assert_eq!(
@@ -317,16 +370,29 @@ fn issue_refused_nodes_disagree() {
     read.reads_agreed = false;
     #[cfg(feature = "vectors")]
     let n = derivations();
-    assert_eq!(code(h.issue_request(&t, 1, 1, &read, None)), "Argument", "reads that disagree");
+    assert_eq!(
+        code(h.issue_request(&t, 1, 1, &read, None)),
+        "Argument",
+        "reads that disagree"
+    );
     #[cfg(feature = "vectors")]
     assert_eq!(derivations(), n, "nothing derived");
     let r = record(&h, &t, 0, 1, 2, addr(&h, PoolMatrix::Mds, 1, 2), reg);
     let mut p = publish(reg, 0);
-    assert!(verified(&key, &r, h.sign_payment_request(&key, &t, &r, &p, &shown(&r)).unwrap()));
+    assert!(verified(
+        &key,
+        &r,
+        h.sign_payment_request(&key, &t, &r, &p, &shown(&r))
+            .unwrap()
+    ));
     p.reads_agreed = false;
     #[cfg(feature = "vectors")]
     let s = signatures();
-    assert_eq!(code(h.sign_payment_request(&key, &t, &r, &p, &shown(&r))), "Argument", "reads that disagree");
+    assert_eq!(
+        code(h.sign_payment_request(&key, &t, &r, &p, &shown(&r))),
+        "Argument",
+        "reads that disagree"
+    );
     #[cfg(feature = "vectors")]
     assert_eq!(signatures(), s, "nothing signed");
 }
@@ -354,7 +420,9 @@ fn bundle_hashes_from_registry_vectors() {
         f["bundle"] = b.clone();
         f
     };
-    let pay = |b: &Value, scope: u8| code(offchain(&with(b)).and_then(|q| q.payer_check(&t, &hidden(scope))));
+    let pay = |b: &Value, scope: u8| {
+        code(offchain(&with(b)).and_then(|q| q.payer_check(&t, &hidden(scope))))
+    };
     let issue = |b: &Value, r: PqzPoolKeyRecord| {
         let read = PqzPoolIssueRead {
             kem_pk_hash: reg,
@@ -365,12 +433,19 @@ fn bundle_hashes_from_registry_vectors() {
     };
     // the rows' genuine bundle: its hash the registry's, and the plain keccak256 refused
     let b = rows.fields("genuine/hidden-payout")["bundle"].clone();
-    assert_eq!(pqz_key_hash(&bytes(&b["pqzKey"])).unwrap(), arr::<32>(&b["pqzKeyHash"]));
+    assert_eq!(
+        pqz_key_hash(&bytes(&b["pqzKey"])).unwrap(),
+        arr::<32>(&b["pqzKeyHash"])
+    );
     assert_eq!(pay(&b, 2), "accept", "control");
     let mut raw = b.clone();
     raw["pqzKeyHash"] = hx(&keccak256(&bytes(&b["pqzKey"])));
     assert_eq!(pay(&raw, 2), "Argument", "the plain keccak256 of the key");
-    assert_eq!(issue(&raw, record_of(&raw)), "Argument", "the plain keccak256 of the key");
+    assert_eq!(
+        issue(&raw, record_of(&raw)),
+        "Argument",
+        "the plain keccak256 of the key"
+    );
     if pqz_ffi::stmt::SET != "n2304-kmax4096" {
         return; // pqz3k_kat.json's rows are of one set
     }
@@ -378,7 +453,10 @@ fn bundle_hashes_from_registry_vectors() {
     let kw = wallet_of(k["mnemonic"].as_str().unwrap(), "");
     let (ua, cu) = (arr::<32>(&k["ua"]), arr::<32>(&k["chainUid"]));
     let row = &k["handles"][0];
-    assert_eq!((row["keyClass"].as_str(), num(&row["version"])), (Some("offchain-shared"), 0));
+    assert_eq!(
+        (row["keyClass"].as_str(), num(&row["version"])),
+        (Some("offchain-shared"), 0)
+    );
     let scope = |token: Option<[u8; 20]>, version| scaas_ua::pqz3k::Scope {
         account: 0,
         index: 0,
@@ -415,9 +493,31 @@ fn bundle_hashes_from_registry_vectors() {
     let empty = keccak256(&[]);
     let mut bad = off.clone();
     bad["openKemHash"] = hx(&empty);
-    assert_eq!(pay(&bad, 3), "Argument", "keccak256(\"\") for no opening key");
-    assert_eq!(issue(&bad, PqzPoolKeyRecord { open_kem_hash: empty, ..r }), "Argument");
-    assert_eq!(issue(&off, PqzPoolKeyRecord { open_kem_hash: empty, ..r }), "Argument");
+    assert_eq!(
+        pay(&bad, 3),
+        "Argument",
+        "keccak256(\"\") for no opening key"
+    );
+    assert_eq!(
+        issue(
+            &bad,
+            PqzPoolKeyRecord {
+                open_kem_hash: empty,
+                ..r
+            }
+        ),
+        "Argument"
+    );
+    assert_eq!(
+        issue(
+            &off,
+            PqzPoolKeyRecord {
+                open_kem_hash: empty,
+                ..r
+            }
+        ),
+        "Argument"
+    );
 }
 
 /// A group whose operator drew its PQZ key fresh (CLI-SGN-0049): member A issues the `msig`'s request with the bundle of
@@ -432,11 +532,19 @@ fn group_bundle_from_record_not_seed() {
     let a = wallet("pq_kat");
     let ha = a.pqz_pool_spend(MSIG).unwrap();
     let b = rows.fields("genuine/hidden-payout")["bundle"].clone();
-    let f = ha.issue_request(&t, 1, 1, &read_of(registered(&ha, 1), Some(&b)), Some(&b)).unwrap();
+    let f = ha
+        .issue_request(&t, 1, 1, &read_of(registered(&ha, 1), Some(&b)), Some(&b))
+        .unwrap();
     assert_eq!(f["bundle"], b);
     let q = offchain(&f).unwrap();
     assert_eq!(code(q.payer_check(&t, &hidden(2))), "accept");
-    assert_eq!(q.a_k().iter().flat_map(|w| w.to_be_bytes()).collect::<Vec<_>>(), addr(&ha, PoolMatrix::Mds, 1, 1));
+    assert_eq!(
+        q.a_k()
+            .iter()
+            .flat_map(|w| w.to_be_bytes())
+            .collect::<Vec<_>>(),
+        addr(&ha, PoolMatrix::Mds, 1, 1)
+    );
 }
 
 /// A published record built by this seed (its `a_k` at the instance, `seq` the count, `kemPkHash` the rebuilt key's)
@@ -453,7 +561,9 @@ fn published_request_signed_after_check() {
     let t = rows.token(PoolMatrix::Mds);
     let reg = registered(&h, 1);
     let r = record(&h, &t, 5, 1, 2, addr(&h, PoolMatrix::Mds, 1, 2), reg);
-    let sig = h.sign_payment_request(&key, &t, &r, &publish(reg, 5), &shown(&r)).unwrap();
+    let sig = h
+        .sign_payment_request(&key, &t, &r, &publish(reg, 5), &shown(&r))
+        .unwrap();
     assert!(verified(&key, &r, sig.clone()));
     let mut moved = r.clone();
     moved.k = 3;
@@ -470,15 +580,25 @@ fn published_request_ak_of_other_seed_not_signed() {
     let (w, wb) = (wallet("pq_kat"), wallet("bip39_test"));
     let key = w.ua_key(0x0108, 0, 0).unwrap();
     let ua = key.ua().unwrap();
-    let (h, other) = (w.pqz_pool_spend(ua).unwrap(), wb.pqz_pool_spend(ua).unwrap());
+    let (h, other) = (
+        w.pqz_pool_spend(ua).unwrap(),
+        wb.pqz_pool_spend(ua).unwrap(),
+    );
     let t = rows.token(PoolMatrix::Mds);
     let reg = registered(&h, 1);
     let own_r = record(&h, &t, 0, 1, 2, addr(&h, PoolMatrix::Mds, 1, 2), reg);
-    assert!(h.sign_payment_request(&key, &t, &own_r, &publish(reg, 0), &shown(&own_r)).is_ok(), "control");
+    assert!(
+        h.sign_payment_request(&key, &t, &own_r, &publish(reg, 0), &shown(&own_r))
+            .is_ok(),
+        "control"
+    );
     let theirs = record(&h, &t, 0, 1, 2, addr(&other, PoolMatrix::Mds, 1, 2), reg);
     #[cfg(feature = "vectors")]
     let s = signatures();
-    assert_eq!(code(h.sign_payment_request(&key, &t, &theirs, &publish(reg, 0), &shown(&theirs))), "Argument");
+    assert_eq!(
+        code(h.sign_payment_request(&key, &t, &theirs, &publish(reg, 0), &shown(&theirs))),
+        "Argument"
+    );
     #[cfg(feature = "vectors")]
     assert_eq!(signatures(), s, "nothing signed");
 }
@@ -492,12 +612,20 @@ fn payer_refuses_other_token() {
     let rows = Rows::load();
     let q = offchain(&rows.fields("genuine/note-only")).unwrap();
     let t = rows.token(PoolMatrix::Mds);
-    assert_eq!(code(q.payer_check(&t, &PqzPoolPayout::Note)), "accept", "control");
+    assert_eq!(
+        code(q.payer_check(&t, &PqzPoolPayout::Note)),
+        "accept",
+        "control"
+    );
     let other = PqzPoolToken {
         token: [0x22; 20],
         ..t
     };
-    assert_eq!(code(q.payer_check(&other, &PqzPoolPayout::Note)), "AnonRequestForeign", "another token");
+    assert_eq!(
+        code(q.payer_check(&other, &PqzPoolPayout::Note)),
+        "AnonRequestForeign",
+        "another token"
+    );
 }
 
 /// The payer refuses a request of another chain word (`AnonRequestForeign`).
@@ -509,12 +637,19 @@ fn payer_refuses_other_chain_word() {
     let rows = Rows::load();
     let q = offchain(&rows.fields("genuine/note-only")).unwrap();
     let t = rows.token(PoolMatrix::Mds);
-    assert_eq!(code(q.payer_check(&t, &PqzPoolPayout::Note)), "accept", "control");
+    assert_eq!(
+        code(q.payer_check(&t, &PqzPoolPayout::Note)),
+        "accept",
+        "control"
+    );
     let other = PqzPoolToken {
         chain_uid: [0x08; 32],
         ..t
     };
-    assert_eq!(code(q.payer_check(&other, &PqzPoolPayout::Note)), "AnonRequestForeign");
+    assert_eq!(
+        code(q.payer_check(&other, &PqzPoolPayout::Note)),
+        "AnonRequestForeign"
+    );
 }
 
 /// The payer refuses a `kemPk` whose `keccak256` is not the request's `kemPkHash` (`KemHashMismatch`): another hash, and
@@ -533,7 +668,12 @@ fn payer_refuses_kempk_off_hash() {
     g["kemPkHash"] = hx(&[0x5a; 32]);
     assert_eq!(check(&g), "KemHashMismatch", "another hash");
     let w = wallet("pq_kat");
-    let other = w.pqz_pool_spend(rows.ua()).unwrap().payment_kem_key(2).unwrap().kem_pk();
+    let other = w
+        .pqz_pool_spend(rows.ua())
+        .unwrap()
+        .payment_kem_key(2)
+        .unwrap()
+        .kem_pk();
     let mut g = f.clone();
     g["kemPk"] = hx(&other);
     assert_eq!(check(&g), "KemHashMismatch", "another key");
@@ -554,17 +694,30 @@ fn note_only_request_refused_for_hidden_payout() {
     let note = offchain(&rows.fields("genuine/note-only")).unwrap();
     let full = offchain(&rows.fields("genuine/hidden-payout")).unwrap();
     #[cfg(feature = "vectors")]
-    let (d, p) = (derivations(), scaas_ua::facade::pqz_pool::vectors_pqz_pool_proves());
-    assert_eq!(code(pay(&h, &note, &t, &hidden(2))), "Argument", "note-only for a hidden payout");
+    let (d, p) = (
+        derivations(),
+        scaas_ua::facade::pqz_pool::vectors_pqz_pool_proves(),
+    );
+    assert_eq!(
+        code(pay(&h, &note, &t, &hidden(2))),
+        "Argument",
+        "note-only for a hidden payout"
+    );
     #[cfg(feature = "vectors")]
     assert_eq!(
-        (derivations(), scaas_ua::facade::pqz_pool::vectors_pqz_pool_proves()),
+        (
+            derivations(),
+            scaas_ua::facade::pqz_pool::vectors_pqz_pool_proves()
+        ),
         (d, p),
         "refused before any derivation or proving call"
     );
     // the controls reach the proving call (Task 12's; the placeholder refuses `KindUnavailable`)
     assert_eq!(code(pay(&h, &full, &t, &hidden(2))), "KindUnavailable");
-    assert_eq!(code(pay(&h, &note, &t, &PqzPoolPayout::Note)), "KindUnavailable");
+    assert_eq!(
+        code(pay(&h, &note, &t, &PqzPoolPayout::Note)),
+        "KindUnavailable"
+    );
     #[cfg(feature = "vectors")]
     assert_eq!(scaas_ua::facade::pqz_pool::vectors_pqz_pool_proves(), p + 2);
 }
@@ -583,13 +736,20 @@ fn secp256k1_ua_issues_note_only_request() {
     let h = w.pqz_pool_spend(key.ua().unwrap()).unwrap();
     let t = rows.token(PoolMatrix::Mds);
     let reg = registered(&h, 1);
-    let f = h.issue_request(&t, 1, 4, &read_of(reg, None), None).unwrap();
+    let f = h
+        .issue_request(&t, 1, 4, &read_of(reg, None), None)
+        .unwrap();
     let q = offchain(&f).unwrap();
     assert!(q.bundle().is_none());
     assert_eq!(code(q.payer_check(&t, &PqzPoolPayout::Note)), "accept");
     assert_eq!(code(q.payer_check(&t, &hidden(2))), "Argument");
     let r = record(&h, &t, 0, 1, 4, addr(&h, PoolMatrix::Mds, 1, 4), reg);
-    assert!(verified(&key, &r, h.sign_payment_request(&key, &t, &r, &publish(reg, 0), &shown(&r)).unwrap()));
+    assert!(verified(
+        &key,
+        &r,
+        h.sign_payment_request(&key, &t, &r, &publish(reg, 0), &shown(&r))
+            .unwrap()
+    ));
 }
 
 /// PQP-0090's vector: a two-member `msig` with two seeds, member A's family-2 KEM version published: member B's request
@@ -602,17 +762,34 @@ fn two_seed_msig_request() {
     let rows = Rows::load();
     let t = rows.token(PoolMatrix::Mds);
     let (a, b) = (wallet("pq_kat"), wallet("bip39_test"));
-    let (ha, hb) = (a.pqz_pool_spend(MSIG).unwrap(), b.pqz_pool_spend(MSIG).unwrap());
+    let (ha, hb) = (
+        a.pqz_pool_spend(MSIG).unwrap(),
+        b.pqz_pool_spend(MSIG).unwrap(),
+    );
     let reg = registered(&ha, 1);
-    assert_eq!(code(hb.issue_request(&t, 1, 1, &read_of(reg, None), None)), "KemHashMismatch");
-    let f = ha.issue_request(&t, 1, 1, &read_of(reg, None), None).unwrap();
+    assert_eq!(
+        code(hb.issue_request(&t, 1, 1, &read_of(reg, None), None)),
+        "KemHashMismatch"
+    );
+    let f = ha
+        .issue_request(&t, 1, 1, &read_of(reg, None), None)
+        .unwrap();
     let q = offchain(&f).unwrap();
     assert_eq!(code(q.payer_check(&t, &PqzPoolPayout::Note)), "accept");
-    assert_eq!(q.a_k().iter().flat_map(|w| w.to_be_bytes()).collect::<Vec<_>>(), addr(&ha, PoolMatrix::Mds, 1, 1));
+    assert_eq!(
+        q.a_k()
+            .iter()
+            .flat_map(|w| w.to_be_bytes())
+            .collect::<Vec<_>>(),
+        addr(&ha, PoolMatrix::Mds, 1, 1)
+    );
     // B's own record of the msig under A's version is not signed either
     let member = b.ua_key(0x0108, 0, 0).unwrap();
     let r = record(&hb, &t, 0, 1, 1, addr(&hb, PoolMatrix::Mds, 1, 1), reg);
-    assert_eq!(code(hb.sign_payment_request(&member, &t, &r, &publish(reg, 0), &shown(&r))), "KemHashMismatch");
+    assert_eq!(
+        code(hb.sign_payment_request(&member, &t, &r, &publish(reg, 0), &shown(&r))),
+        "KemHashMismatch"
+    );
 }
 
 /// `ua/payment_request.json`'s family-2 rows (Task 25d): the record's struct hash, digest and message built with the
@@ -640,7 +817,11 @@ fn request_digest_rows_zero_and_nonzero_word() {
             a_k: bytes(&x["aK"]),
         };
         assert_eq!(r.a_k.len(), 64);
-        assert_eq!(r.hash().unwrap(), arr::<32>(&row["hashStruct"]), "the row's hashStruct");
+        assert_eq!(
+            r.hash().unwrap(),
+            arr::<32>(&row["hashStruct"]),
+            "the row's hashStruct"
+        );
         assert_eq!(r.digest().unwrap(), arr::<32>(&row["digest"]));
         assert_eq!(r.message(kind).unwrap(), arr::<32>(&row["message"]));
         let s = UASig {
@@ -648,10 +829,27 @@ fn request_digest_rows_zero_and_nonzero_word() {
             signature: bytes(&row["signature"]),
             members: vec![],
         };
-        assert!(check_payment_request_record(kind, &key_data, &r, &s, NO_MEMBERS, &|_, _| None, None).is_ok());
+        assert!(check_payment_request_record(
+            kind,
+            &key_data,
+            &r,
+            &s,
+            NO_MEMBERS,
+            &|_, _| None,
+            None
+        )
+        .is_ok());
         let mut zeroed = r.clone();
-        zeroed.kem_pk_hash = if r.kem_pk_hash == [0; 32] { [1; 32] } else { [0; 32] };
-        assert_ne!(zeroed.digest().unwrap(), r.digest().unwrap(), "the word is signed");
+        zeroed.kem_pk_hash = if r.kem_pk_hash == [0; 32] {
+            [1; 32]
+        } else {
+            [0; 32]
+        };
+        assert_ne!(
+            zeroed.digest().unwrap(),
+            r.digest().unwrap(),
+            "the word is signed"
+        );
         words.push(r.kem_pk_hash == [0; 32]);
     }
     words.sort();
@@ -671,18 +869,26 @@ fn issue_signs_key_hash_by_default_zero_on_request() {
     let h = w.pqz_pool_spend(key.ua().unwrap()).unwrap();
     let t = rows.token(PoolMatrix::Mds);
     let reg = registered(&h, 1);
-    let f = h.issue_request(&t, 1, 2, &read_of(reg, None), None).unwrap();
+    let f = h
+        .issue_request(&t, 1, 2, &read_of(reg, None), None)
+        .unwrap();
     assert_eq!(f["kemPkHash"], hx(&reg));
     let a_k = addr(&h, PoolMatrix::Mds, 1, 2);
     for word in [reg, [0; 32]] {
         let r = record(&h, &t, 0, 1, 2, a_k.clone(), word);
-        let sig = h.sign_payment_request(&key, &t, &r, &publish(reg, 0), &shown(&r)).unwrap();
+        let sig = h
+            .sign_payment_request(&key, &t, &r, &publish(reg, 0), &shown(&r))
+            .unwrap();
         assert!(verified(&key, &r, sig));
     }
     let r = record(&h, &t, 0, 1, 2, a_k, [0; 32]);
     let mut s = shown(&r);
     s.zero_limit = false;
-    assert_eq!(code(h.sign_payment_request(&key, &t, &r, &publish(reg, 0), &s)), "Argument", "the limit not shown");
+    assert_eq!(
+        code(h.sign_payment_request(&key, &t, &r, &publish(reg, 0), &s)),
+        "Argument",
+        "the limit not shown"
+    );
 }
 
 /// Any other `kemPkHash` word (another version's key, any value) refused (`KemHashMismatch`), nothing signed.
@@ -699,7 +905,9 @@ fn issue_refuses_any_other_kempkhash() {
     let reg = registered(&h, 1);
     let a_k = addr(&h, PoolMatrix::Mds, 1, 2);
     let control = record(&h, &t, 0, 1, 2, a_k.clone(), reg);
-    assert!(h.sign_payment_request(&key, &t, &control, &publish(reg, 0), &shown(&control)).is_ok());
+    assert!(h
+        .sign_payment_request(&key, &t, &control, &publish(reg, 0), &shown(&control))
+        .is_ok());
     for word in [registered(&h, 2), [0x77; 32]] {
         let r = record(&h, &t, 0, 1, 2, a_k.clone(), word);
         #[cfg(feature = "vectors")]
@@ -724,17 +932,25 @@ fn msig_cosigner_accepts_zero_or_registered_hash_only() {
     let rows = Rows::load();
     let t = rows.token(PoolMatrix::Mds);
     let (a, b) = (wallet("pq_kat"), wallet("bip39_test"));
-    let (ha, hb) = (a.pqz_pool_spend(MSIG).unwrap(), b.pqz_pool_spend(MSIG).unwrap());
+    let (ha, hb) = (
+        a.pqz_pool_spend(MSIG).unwrap(),
+        b.pqz_pool_spend(MSIG).unwrap(),
+    );
     let reg = registered(&ha, 1);
     let cosigner = b.ua_key(0x0108, 0, 0).unwrap();
     let a_k = addr(&ha, PoolMatrix::Mds, 1, 1);
     for word in [reg, [0; 32]] {
         let r = record(&ha, &t, 0, 1, 1, a_k.clone(), word);
-        assert!(cosigner.cosign_payment_request(&r, &reg, &shown(&r)).is_ok());
+        assert!(cosigner
+            .cosign_payment_request(&r, &reg, &shown(&r))
+            .is_ok());
     }
     for word in [registered(&hb, 1), [0x33; 32]] {
         let r = record(&ha, &t, 0, 1, 1, a_k.clone(), word);
-        assert_eq!(code(cosigner.cosign_payment_request(&r, &reg, &shown(&r))), "KemHashMismatch");
+        assert_eq!(
+            code(cosigner.cosign_payment_request(&r, &reg, &shown(&r))),
+            "KemHashMismatch"
+        );
     }
 }
 
@@ -751,7 +967,11 @@ fn issue_refused_seq_not_current_count() {
     let t = rows.token(PoolMatrix::Mds);
     let reg = registered(&h, 1);
     let r = record(&h, &t, 3, 1, 2, addr(&h, PoolMatrix::Mds, 1, 2), reg);
-    assert!(h.sign_payment_request(&key, &t, &r, &publish(reg, 3), &shown(&r)).is_ok(), "control");
+    assert!(
+        h.sign_payment_request(&key, &t, &r, &publish(reg, 3), &shown(&r))
+            .is_ok(),
+        "control"
+    );
     for count in [2, 4] {
         #[cfg(feature = "vectors")]
         let s = signatures();
@@ -775,7 +995,8 @@ fn payer_refuses_bundle_field() {
     let rows = Rows::load();
     let t = rows.token(PoolMatrix::Mds);
     let f = rows.fields("genuine/hidden-payout");
-    let check = |f: &Value, scope: u8| code(offchain(f).and_then(|q| q.payer_check(&t, &hidden(scope))));
+    let check =
+        |f: &Value, scope: u8| code(offchain(f).and_then(|q| q.payer_check(&t, &hidden(scope))));
     assert_eq!(check(&f, 2), "accept", "control");
     assert_eq!(check(&f, 3), "Argument", "the scope");
     let mut g = f.clone();
@@ -835,17 +1056,49 @@ fn address_at_the_psid_instance() {
     let other_set = PoolSet::ALL.into_iter().find(|s| *s != set).unwrap();
     let q = offchain(&rows.fields("genuine/note-only")).unwrap();
     for (t, what) in [
-        (PqzPoolToken { matrix: PoolMatrix::P2, ..mds }, "the other matrix named"),
-        (PqzPoolToken { matrix: PoolMatrix::Mds, ..p2 }, "the other matrix named"),
-        (PqzPoolToken { set: other_set, ..mds }, "another set named"),
-        (PqzPoolToken { pool_psid: [0x42; 32], ..mds }, "no pool's word"),
+        (
+            PqzPoolToken {
+                matrix: PoolMatrix::P2,
+                ..mds
+            },
+            "the other matrix named",
+        ),
+        (
+            PqzPoolToken {
+                matrix: PoolMatrix::Mds,
+                ..p2
+            },
+            "the other matrix named",
+        ),
+        (
+            PqzPoolToken {
+                set: other_set,
+                ..mds
+            },
+            "another set named",
+        ),
+        (
+            PqzPoolToken {
+                pool_psid: [0x42; 32],
+                ..mds
+            },
+            "no pool's word",
+        ),
     ] {
         #[cfg(feature = "vectors")]
         let n = derivations();
-        assert_eq!(code(h.issue_request(&t, 1, 1, &read, None)), "PqzSetMismatch", "{what}");
+        assert_eq!(
+            code(h.issue_request(&t, 1, 1, &read, None)),
+            "PqzSetMismatch",
+            "{what}"
+        );
         #[cfg(feature = "vectors")]
         assert_eq!(derivations(), n, "{what}: nothing derived");
-        assert_eq!(code(q.payer_check(&t, &PqzPoolPayout::Note)), "PqzSetMismatch", "{what}");
+        assert_eq!(
+            code(q.payer_check(&t, &PqzPoolPayout::Note)),
+            "PqzSetMismatch",
+            "{what}"
+        );
     }
     let a = h.issue_request(&mds, 1, 1, &read, None).unwrap()["aK"].clone();
     let b = h.issue_request(&p2, 1, 1, &read, None).unwrap()["aK"].clone();
@@ -864,5 +1117,8 @@ fn no_pool_build_refuses() {
     let w = wallet("pq_kat");
     let h = w.pqz_pool_spend(rows.ua()).unwrap();
     let t = rows.token(PoolMatrix::Mds);
-    assert_eq!(code(h.issue_request(&t, 1, 1, &read_of([0; 32], None), None)), "PqzSetMismatch");
+    assert_eq!(
+        code(h.issue_request(&t, 1, 1, &read_of([0; 32], None), None)),
+        "PqzSetMismatch"
+    );
 }
