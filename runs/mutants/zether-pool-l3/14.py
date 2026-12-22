@@ -134,4 +134,11 @@ TASKS["14"] = [
         _T14,
         "the export's check",
     ),
+    (
+        # the export's terms say a watching device issues (L3 plan, "per_version_export_terms_say_issues_or_watch_only")
+        "vk-terms-watch-only-unsaid",
+        [(_V, "issues: k.scope == 0\n", "issues: k.scope <= 1\n")],
+        _T14,
+        "the spend handle: no entry",
+    ),
 ]

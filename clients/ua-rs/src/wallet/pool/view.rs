@@ -100,7 +100,9 @@ pub struct ViewKeyNamed {
 
 /// An export's terms (ZAP-0075's view key row): the tier, scope and version, the UA and the pool, the bytes' `check` (all
 /// 32 bytes shown), and whether the exporting store holds the dedication point and the earlier versions (the spend
-/// handle's) or not (an imported handle's: they are the spend wallet's to show; A-5).
+/// handle's) or not (an imported handle's: they are the spend wallet's to show; A-5); `issues`, whether the importing device
+/// may issue payment requests (a per-version key only when an entry it carries dedicates its token to its version, ZAP-0087's
+/// Change of 2026-12-14) or watches only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ViewKeyTerms {
     pub tier: u8,
@@ -111,6 +113,7 @@ pub struct ViewKeyTerms {
     pub token: [u8; 20],
     pub check: [u8; 32],
     pub point_and_versions_known: bool,
+    pub issues: bool,
 }
 
 /// An export: its terms, and its bytes once the shown `check` was confirmed (none before).
@@ -295,6 +298,10 @@ fn export(
         token: k.token,
         check,
         point_and_versions_known,
+        issues: k.scope == 0
+            || entries
+                .iter()
+                .any(|e| (e.chain_uid, e.token, e.version) == (k.chain_uid, k.token, k.version)),
     };
     let bytes = match confirmed {
         None => None,

@@ -1117,7 +1117,7 @@ fn export_json(e: &ViewKeyExport) -> Value {
     let t = &e.terms;
     json!({"terms": {"tier": t.tier, "scope": t.scope, "version": t.version, "ua": hx(&t.ua),
         "chainUid": hx(&t.chain_uid), "token": hx(&t.token), "check": hx(&t.check),
-        "pointAndVersionsKnown": t.point_and_versions_known}})
+        "pointAndVersionsKnown": t.point_and_versions_known, "issues": t.issues}})
 }
 
 // --- the free door ---

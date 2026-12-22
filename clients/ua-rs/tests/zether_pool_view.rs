@@ -504,6 +504,51 @@ fn secondary_export_shows_point_and_versions_unknown() {
     assert!(e.terms.point_and_versions_known);
 }
 
+/// ZAP-0075's export row (ZAP-0087's Change of 2026-12-14): a per-version key's terms say that the importing device issues only
+/// when the bytes dedicate its token to its version, on this chain; with no entry, or another token's or another chain's, that
+/// it watches only. The shared and the full key issue. From each handle that exports one.
+#[test]
+fn per_version_export_terms_say_issues_or_watch_only() {
+    let w = wallet("pq_kat");
+    let (h, f, sh) = (spend(&w), full(), shared());
+    let cases = |chain_uid: [u8; 32], token: [u8; 20]| {
+        let own = Dedication {
+            chain_uid,
+            token,
+            version: 2,
+        };
+        let (mut other, mut chain) = (own, own);
+        other.token[0] ^= 1;
+        chain.chain_uid[0] ^= 1;
+        [
+            ("its token", vec![own], true),
+            ("no entry", vec![], false),
+            ("another token", vec![other], false),
+            ("another chain", vec![chain], false),
+            ("its token beside another chain's", vec![chain, own], true),
+        ]
+    };
+    for (what, entries, issues) in cases(h.chain_uid(), h.token()) {
+        let e = h.view_key_export(1, Some(2), &entries, None, None).unwrap();
+        assert_eq!(e.terms.issues, issues, "the spend handle: {what}");
+    }
+    for (what, entries, issues) in cases(f.chain_uid(), f.token()) {
+        let e = f.view_key_export(Some(2), &entries, None, None).unwrap();
+        assert_eq!(e.terms.issues, issues, "the full handle: {what}");
+    }
+    for (what, entries, issues) in cases(sh.chain_uid(), sh.token()) {
+        let e = sh.view_key_export(2, &entries, None).unwrap();
+        assert_eq!(e.terms.issues, issues, "the shared handle: {what}");
+    }
+    for tier in [1, 2] {
+        let e = h.view_key_export(tier, None, &[], Some(&[1]), None);
+        assert!(
+            e.unwrap().terms.issues,
+            "the shared or full key of tier {tier}"
+        );
+    }
+}
+
 /// The entries carried through an export and an import byte for byte (258 of them).
 #[test]
 fn entries_carried_byte_for_byte() {
