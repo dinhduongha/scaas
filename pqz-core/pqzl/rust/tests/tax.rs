@@ -264,9 +264,9 @@ fn terms_of(w: &Value) -> TaxTerms {
 #[test]
 fn tax_rule_json() {
     let j = rule();
-    let answer = |r: &Value, b| {
+    let answer = |r: &Value, b: Option<u128>| {
         let am = ["N", "T", "F", "fee"].map(|k| num(&r[k]));
-        tax_refusal(&terms_of(&r["words"]), am, b).map_or("accept", TaxRefusal::name)
+        tax_refusal(&terms_of(&r["words"]), &am, b.as_ref()).map_or("accept", TaxRefusal::name)
     };
     let mut n = 0;
     for r in j["rows"]

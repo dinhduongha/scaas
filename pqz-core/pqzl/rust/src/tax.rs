@@ -3,7 +3,7 @@
 //! (PTX-0012), and its bound rows L, U, M, F over base-16 digits (PTX-0023), which `rel.rs` turns into evaluation
 //! equations (the verifier) and into digits and carries (the prover). UNAUDITED.
 use crate::rel::word64;
-use crate::HEADER_BYTES;
+use crate::{Wiped, HEADER_BYTES};
 use alloc::vec::Vec;
 
 /// 10^6 ppm = 100 %
@@ -96,24 +96,32 @@ impl TaxRefusal {
 }
 
 /// `None` when the amounts `[N, T, F, fee]` (F = 0 without a fee leg) meet the terms, else the first refusal: each width,
-/// then the sum (R), then the `balance` when it is given, then (L), (U), (M), (F). No branch on an amount until the answer.
-pub fn tax_refusal(t: &TaxTerms, amounts: [u128; 4], balance: Option<u128>) -> Option<TaxRefusal> {
+/// then the sum (R), then the `balance` when it is given, then (L), (U), (M), (F). No branch on an amount until the answer, and
+/// no copy of one is left behind.
+pub fn tax_refusal(
+    t: &TaxTerms,
+    amounts: &[u128; 4],
+    balance: Option<&u128>,
+) -> Option<TaxRefusal> {
     const W: u128 = 1 << 64;
     let p = PPM as u128;
     let mut wide = false;
-    let [n, tax, f, fee] = amounts.map(|x| {
-        wide |= x >= W;
-        x & (W - 1)
-    });
-    let total = n + tax + f + fee;
+    // N, T, F, fee, their sum
+    let mut v = Wiped([0u128; 5]);
+    for (i, x) in amounts.iter().enumerate() {
+        wide |= *x >= W;
+        v[i] = x & (W - 1);
+        v[4] += x & (W - 1);
+    }
+    let [n, tax, f, _, total] = &*v;
     let below =
-        |x: u128, rate: u64, floor: u64| p * x + (p - 1) < rate as u128 * n + p * floor as u128;
+        |x: &u128, rate: u64, floor: u64| p * x + (p - 1) < rate as u128 * n + p * floor as u128;
     let fails = [
-        wide | (total >= W),
+        wide | (*total >= W),
         balance.is_some_and(|b| total > b),
         below(tax, t.tax_rate_lo, t.tax_floor),
         t.tax_rate_hi as u128 * n + p * (t.tax_cap as u128) < p * tax,
-        n < t.min_amt as u128,
+        *n < t.min_amt as u128,
         t.fee_leg & below(f, t.fee_rate_lo, t.fee_floor),
     ];
     // the first failing condition's index + 1, or 0

@@ -132,7 +132,9 @@ pub enum Error {
     Internal,
     /// PQZ_ERR_INPUT (3): malformed input
     Input,
-    /// a taxed payment outside its rule (PTX-0012; C: PQZ_ERR_INPUT)
+    /// a taxed payment outside its rule (PTX-0012; C: PQZ_ERR_INPUT). `BalanceBelowTotal` depends on the decryption of the
+    /// total ciphertext in the statement: the name goes to the key holder only, never to whoever chose that ciphertext
+    /// (ARCH-POS-0013)
     Tax(TaxRefusal),
     /// PQZ_ERR_REJECT (4): a rejection-sampling loop hit its cap
     Reject,

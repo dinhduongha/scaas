@@ -631,6 +631,12 @@ fn shape_of(r: &Rel) -> Result<Shape, Error> {
     })
 }
 
+/// the evaluation equations: 16 per leg, auditor copy, v_f, row 6, row 7; R_TX_TAX's bound rows
+fn evals(h: &Shape) -> usize {
+    16 * (h.legs + 1 + h.aud * h.legs + 2)
+        + h.tax.map_or(0, |f| 16 + tax::POS * (2 + usize::from(f)))
+}
+
 /// `shape_ok`: the shape agrees with the generated parameters
 fn shape_ok(r: &Rel, h: &Shape) -> bool {
     let p = r.p;
@@ -640,7 +646,7 @@ fn shape_ok(r: &Rel, h: &Shape) -> bool {
         && h.m1 + p.z as usize == p.tbox.m1 as usize
         && h.legs <= maxl
         && h.groups <= groups(maxl, 1).max(3)
-        && 16 * (h.legs + 1 + h.aud * h.legs + 2) <= 16 * (3 + 2 * maxl)
+        && evals(h) <= 16 * (3 + 2 * maxl)
         && h.blk.iter().zip(p.n).all(|(b, &n)| b.1 == n as usize)
 }
 
@@ -772,9 +778,7 @@ fn build_debit(a: &mut PolyMat, stmt: &[u8], r: &Rel) -> Result<Built, Error> {
         p: r.p,
         a,
         quad: vec_try(K * (1 + h.groups))?,
-        eval: vec_try(
-            16 * (m + 1 + au * m + 2) + h.tax.map_or(0, |f| 16 + tax::POS * (2 + f as usize)),
-        )?,
+        eval: vec_try(evals(&h))?,
         bits: h.bits,
         nbin,
     };
@@ -960,45 +964,45 @@ fn tax_bits(h: &Shape, x: &TaxTerms, d: &[[i64; 16]], s1: &mut PolyVec) -> bool 
         }
     };
     let mut bad = false;
+    // the running value, the carry, row M's carry: secret, wiped on return
+    let mut st = Wiped([0i64; 3]);
     for b in &tax::bounds(x) {
-        let mut k = 0;
+        st[1] = 0;
         for i in 0..tax::POS {
-            let mut t = b.pubc[i] + k;
+            st[0] = b.pubc[i] + st[1];
             if i < 16 {
-                t += b.legs.iter().map(|&(j, c)| c * d[j][i]).sum::<i64>();
+                for &(j, c) in &b.legs {
+                    st[0] += c * d[j][i];
+                }
             }
             #[cfg(feature = "test-hooks")]
             if i == 16 && crate::cheat_high_digit() {
-                t += b
-                    .legs
-                    .iter()
-                    .map(|&(j, c)| if j == 1 { c } else { 0 })
-                    .sum::<i64>();
+                for &(j, c) in &b.legs {
+                    st[0] += if j == 1 { c } else { 0 };
+                }
             }
-            put(h.tb + b.base + 4 * i, 4, t & 15);
-            k = t >> 4;
+            put(h.tb + b.base + 4 * i, 4, st[0] & 15);
+            st[1] = st[0] >> 4;
             if i < tax::POS - 1 {
-                let u = k + tax::CARRY_OFF;
-                bad |= u < 0 || u >= 2 * tax::CARRY_OFF;
+                bad |= (st[1] < -tax::CARRY_OFF) | (st[1] >= tax::CARRY_OFF);
                 put(
                     h.tb + b.base + 4 * tax::POS + tax::CARRY_BITS * i,
                     tax::CARRY_BITS,
-                    u,
+                    st[1] + tax::CARRY_OFF,
                 );
             }
         }
-        bad |= k != 0;
+        bad |= st[1] != 0;
     }
-    let mut m = 0;
     for i in 0..16 {
-        let t = d[0][i] - digit(x.min_amt, i) - m;
-        put(h.tb + tax::MIN_BASE + 4 * i, 4, t & 15);
-        m = -(t >> 4);
+        st[0] = d[0][i] - digit(x.min_amt, i) - st[2];
+        put(h.tb + tax::MIN_BASE + 4 * i, 4, st[0] & 15);
+        st[2] = -(st[0] >> 4);
         if i < 15 {
-            put(h.tb + tax::MIN_BASE + 64 + i, 1, m);
+            put(h.tb + tax::MIN_BASE + 64 + i, 1, st[2]);
         }
     }
-    bad | (m != 0)
+    bad | (st[2] != 0)
 }
 
 /// `parse_disc`: amount (a word < 2^64), the kind word's window w (kind = OpeningKind + 256 w < 2^16, w < wmax;
@@ -1217,8 +1221,9 @@ fn debit_witness(t: &mut Pub, w: &[u8], s1: &mut PolyVec, r: &Rel) -> Result<boo
             }
             let val = |v: &[i64; 16]| (0..16).map(|i| (v[i] as u128) << (4 * i)).sum::<u128>();
             let f = if l > 2 { val(&d[2]) } else { 0 };
-            let am = Wiped([val(&d[0]), val(&d[1]), f, t.fee as u128, val(&mm)]);
-            if let Some(e) = crate::tax_refusal(x, [am[0], am[1], am[2], am[3]], Some(am[4])) {
+            let am = Wiped([val(&d[0]), val(&d[1]), f, t.fee as u128]);
+            let balance = Wiped([val(&mm)]);
+            if let Some(e) = crate::tax_refusal(x, &am, Some(&balance[0])) {
                 return Err(Error::Tax(e));
             }
         }
@@ -1584,6 +1589,62 @@ mod tests {
             st[HDR_LEGS + 31] = r.legs as u8;
         }
         st
+    }
+
+    /// `evals`: a form's equations, the bound rows included (spec 4.4: 22 for L, U and F, 16 for M), as `build` makes them
+    #[test]
+    fn bound_rows_are_counted() {
+        let mut a0 = None;
+        let a = a_of(&mut a0).unwrap();
+        for r in &RELS[TAX0..TXM0] {
+            let (_, f) = tax_form(r).unwrap();
+            let want = 16 * (r.legs + 3 + r.aud * r.legs) + 16 + 22 * (2 + usize::from(f));
+            assert_eq!(evals(&shape_of(r).unwrap()), want, "{}", r.name);
+            let (s, _) = build(a, r, &zero_stmt(r)).unwrap().unwrap();
+            assert_eq!(s.eval.len(), want, "{}", r.name);
+        }
+    }
+
+    /// every row of rule.json (PTX-0013) through the bound rows' own digits and carries: their verdict is the rule's
+    /// ((L), (U), (M), (F); the sum (R) is row 7's), floors and caps of every mode included
+    #[test]
+    fn bound_rows_agree_with_rule_json() {
+        let j: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../smartcontracts/vectors/tax/rule.json"
+        ))
+        .unwrap();
+        let num = |v: &serde_json::Value| v.as_str().unwrap().parse::<u64>().unwrap();
+        let mut seen = [0; 2];
+        for r in j["rows"].as_array().unwrap() {
+            let w = &r["words"];
+            let x = TaxTerms {
+                fee_leg: w["feePayee"].as_str().unwrap()[2..]
+                    .bytes()
+                    .any(|b| b != b'0'),
+                tax_rate_lo: num(&w["taxRateLo"]),
+                tax_floor: num(&w["taxFloor"]),
+                tax_rate_hi: num(&w["taxRateHi"]),
+                tax_cap: num(&w["taxCap"]),
+                min_amt: num(&w["minAmt"]),
+                fee_rate_lo: num(&w["feeRateLo"]),
+                fee_floor: num(&w["feeFloor"]),
+            };
+            let rel = RELS
+                .iter()
+                .find(|r| tax_form(r) == Some((false, x.fee_leg)))
+                .unwrap();
+            let h = shape_of(rel).unwrap();
+            let d: Vec<[i64; 16]> = ["N", "T", "F"][..h.legs]
+                .iter()
+                .map(|k| core::array::from_fn(|i| digit(num(&r[*k]), i)))
+                .collect();
+            let mut s1 = PolyVec::new(h.m1).unwrap();
+            let bad = tax_bits(&h, &x, &d, &mut s1);
+            let a = r["answer"].as_str().unwrap();
+            assert_eq!(bad, !["accept", "AMOUNT_RANGE"].contains(&a), "{}", r["id"]);
+            seen[usize::from(bad)] += 1;
+        }
+        assert!(seen[0] >= 20 && seen[1] >= 15, "{seen:?} rows");
     }
 
     /// fix A (review G-3 / H-4): a statement one byte longer or shorter than its relation's, and a proof over the
