@@ -930,3 +930,39 @@ fn pool_selftest_binds_ids() {
         assert_ne!(d.to_vec(), pinned, "id {k} changed, digest unchanged");
     }
 }
+
+/// op 16 (`R_TX_TAX`) decodes and has no prover here before Task A11 of its plan: a named refusal under both tax ids, never the
+/// PQZH prover's message, and no verdict on the precompile path
+#[test]
+#[cfg(feature = "prove")]
+fn tax_prove_is_unsupported() {
+    use stmt::tax::{Tax, TaxBlock, OP_TRANSFER_TAX};
+    let (pk, ct, v) = ([0u8; stmt::PK_BYTES], [0u8; stmt::CT_BYTES], [0u8; 256]);
+    for split in [false, true] {
+        let st = Tax {
+            header: Tax::header(split, false),
+            block: TaxBlock::default(),
+            pk_f: &pk,
+            pk_payee: &pk,
+            pk_tax: &pk,
+            pk_fee: None,
+            pk_a: None,
+            sigma: &ct,
+            u_pay: &pk,
+            u_fee: None,
+            u_f: split.then_some(&pk[..]),
+            vs: &v,
+            v_f: &v[..128],
+            v_as: None,
+        }
+        .encode()
+        .unwrap();
+        assert!(stmt::parse(OP_TRANSFER_TAX, &st).is_ok(), "the control");
+        assert_eq!(
+            prove(OP_TRANSFER_TAX, &st, &[], &[0; 32]),
+            Err(ProveError::Unsupported)
+        );
+        let input = stmt::input(OP_TRANSFER_TAX, &st, &[1]);
+        assert_eq!(verify_input(&input), Ok(false));
+    }
+}
