@@ -373,8 +373,8 @@ key's stored `R_REG` proof does not verify for either related key's bytes).
     statement mismatch, which is how a
     key the auditor rotated inside its epoch shows, since the struct names no auditor version); the person
     changes an input the record does not hold (an envelope added); or the record
-    is lost (a restore from the mnemonic). It is PTX-0043's read again, in full and at one block, no older than the scan that ended the
-    record (else `TAX_READ_UNVERIFIED`), a **direct read**; only another relayer's fee payee is read alone, its keys, and confirmed (PTX-0043), never an account
+    is lost (a restore from the mnemonic). It is PTX-0043's read again, in full and at one block, no older than the latest
+    completed scan that shows the pending record, a recovery scan included (else `TAX_READ_UNVERIFIED`), a **direct read**; only another relayer's fee payee is read alone, its keys, and confirmed (PTX-0043), never an account
     a token assignment selects (the tax account, the auditor): no schedule hides it, and the node that serves it sees that this client asks about that seller
     while a record to it is pending. The wallet may ask about several accounts in one batch, so that the read
     does not name the one being paid (PTX-0043's option, no rule on how many or which; no guarantee: the
@@ -946,8 +946,8 @@ record is `ProofRejected` on a `PRECOMPILE` token and `422 POOL_NOT_ADMITTED: pr
 read is taken once, the rotated version is shown and it waits. A grouped release, step A landed and the
 rotation final before the link is released, the job `dead` with `POOL_REPROVE`: the scan's version differs
 from the record's, one read, and zero proofs under the old key, where a mutant that takes nothing from the
-scan proves from the record again; that read answered at a block before the scan's is `TAX_READ_UNVERIFIED`
-with no proof, the control at the scan's block builds, and a mutant without the comparison proves under the
+scan proves from the record again; that read answered at a block after step A landed and before the rotation,
+showing the superseded version, is `TAX_READ_UNVERIFIED` with no proof, after a restore too; the control at the scan's block builds, and a mutant without the comparison proves under the
 superseded version it was served. Mutants: one that continues
 with the record's auditor without asking turns the first case red; one that builds for the confirmed auditor
 A is refused at landing, the statement holding B's key: `ProofRejected` on a `PRECOMPILE` token),
