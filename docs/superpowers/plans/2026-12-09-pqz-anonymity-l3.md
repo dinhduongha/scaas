@@ -1721,6 +1721,22 @@ Closes (Tasks 16 … 19): PQP-0112's reading calls and "a pool payout's location
 
 **Restated from the spec (round 2):** PQP-0114's step-1 row (round-2 review P-2): on an `msig`, that a pending hidden deposit is recovered from the mnemonic and the vault or backup entry `(ua, keyVersion, pqzKeyHash)` of the key version it uses, not from the mnemonic alone (PQP-0091's stated limit, CLI-SGN-0049). The view key export row shows the export's `check` (verdict P-1; Task 3); the published payment request row shows `kemPkHash`, and on a group UA with it zero ZAP-0054's stated limit (round-2 reread Q2-6), with its pin.
 
+**Restated from the spec (spec fix 2026-12-22; owner 2026-12-22 for the notice):** PQP-0126's Change of 2026-12-22,
+PQP-0114's view key export row. It extends Task 3's restatement of the limit ("a full key of a UA whose seed made no
+family-2 version imports on no chain"), which is true of every form: the import's KEM check binds the shared incoming
+and the per-version key the same. Task 3 is built (G1) and is not reopened; this task carries the change, in Task 3's
+files (the export's terms and `T/pqz_pool_viewkey.rs`). Required properties: the export's shown terms name the step
+that makes the bytes importable, `pqz_anon_publish_kem`, for each of the three exportable forms (the full key, the
+shared incoming key, a per-version incoming key), not for scope 0 alone; the step is one of the terms the caller
+confirms, so an export confirmed on terms naming no step or another one returns no bytes; no byte of any form, no
+`check` and no row of `V/viewkeys.json` moves, and no refusal is added (the export of a UA with no registered version
+is made: a notice, never a refusal). The notice's condition (what the exporting store knows) and its wording are the
+SDK's (L4 Task 16); this layer reads no store and no chain for it. Tests:
+`export_terms_name_the_publish_step_for_every_form` (the three forms; red on the per-version form before the change,
+the full key's `full_export_of_ua_without_family2_version` of Task 3 still green as the control; each form's bytes
+equal its `viewkeys.json` row), `export_refused_when_the_confirmed_step_differs` (a per-version export confirmed on
+terms with the step removed: no bytes; the same terms with the step: the bytes, the control).
+
 - [ ] **Step 1: Write the failing tests:** `envelope_row` (the digest of `typed_ops.json`);
   `envelope_not_signed_when_fields_rebuild_other_auth`; `envelope_signing_transfer_single_type_refused`;
   `envelope_unbound_relayer_nonzero_refused` (the policy's existing rule, a pool row); `exclude_row` and
@@ -1728,6 +1744,8 @@ Closes (Tasks 16 … 19): PQP-0112's reading calls and "a pool payout's location
   `published_request_terms` (chain, token, version, `k`, `kemPkHash`; a changed term `PolicyRefused`);
   `published_request_zero_word_on_a_group_ua_shows_the_limit` (the same request with the word set shows the key's
   hash instead: the control; P-1);
+  `export_terms_name_the_publish_step_for_every_form` and `export_refused_when_the_confirmed_step_differs` (the
+  restatement of 2026-12-22 above);
   `checked_calls_sign_the_records_the_routes_refused` (moved here from Task 11 by fix round 5, X5-6: beside
   Task 11's refusals and on their fixture, the checked call's signature over the same `UAPaymentKemRecord` and
   over the same published request with their terms, each with one shown term changed `PolicyRefused`; and Task
@@ -1737,7 +1755,8 @@ Closes (Tasks 16 … 19): PQP-0112's reading calls and "a pool payout's location
 - [ ] **Step 5: Mutants** (`POOL_TASK=20`): `envelope-skips-auth-rebuild` killed by
   `envelope_not_signed_when_fields_rebuild_other_auth`; `exclude-expect-skips-chainword` killed by
   `exclude_refused_on_changed_term`; `group-kem-version-default-signs` killed by
-  `group_kem_version_needs_custody_terms`.
+  `group_kem_version_needs_custody_terms`; `export-step-for-scope-0-only` killed by the per-version case of
+  `export_terms_name_the_publish_step_for_every_form`.
 - [ ] **Step 6: Commit** `pqz-pool L3 T20: relayed step-1 envelope, exclusion and KEM display rows`.
 
 Closes: PQP-0112's envelope and exclusion rows; PQP-0114's remaining signed rows.
@@ -2164,7 +2183,7 @@ families (was open point 3; controller call 9).
 | PQP-0112 | inside the key worker; proving; the salt | 2, 12 … 15 |
 | PQP-0112 | the reading calls; a pool payout's location | 16 … 19 |
 | PQP-0113 | the verifier request by class; the assembly is pure | 21 |
-| PQP-0114 | what is checked before each signature | 11, 13, 20, 21; the export's row 3; the cooperative ragequit 15 |
+| PQP-0114 | what is checked before each signature | 11, 13, 20, 21; the export's row 3, its publish step for every form 20; the cooperative ragequit 15 |
 | PQP-0115 | the surface and nothing else | 22 |
 | PQP-0115 | the entry at registration | 4 |
 | PQP-0115 | the public tree calls | 10 |
