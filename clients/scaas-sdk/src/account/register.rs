@@ -42,9 +42,12 @@ use std::sync::{Arc, PoisonError};
 pub struct RegisterAttrs {
     pub pqz_key: bool,
     pub kem: bool,
+    /// the payment KEM families published with the registration (ZAP-0077): both by default
+    #[serde(default)]
+    pub payment_kem: super::review::PaymentKemAttrs,
 }
 
-/// `prepare_register`: the UA key `key` (a seed's `KeyRef::Ua`) registered on `chain`, its writes self-relayed by `payer` (a
+/// `review_register`: the UA key `key` (a seed's `KeyRef::Ua`, or a stored key row) registered on `chain`, its writes self-relayed by `payer` (a
 /// native `evm` key).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
@@ -73,6 +76,8 @@ pub(crate) enum Landed {
     MsigUpdate(u64, [u8; 32]),
     /// `expandedKeyOf(ua)[p] != 0`: part `p` of an ML-DSA key's expanded-key cache stored (CTR-UA-0023 MD-3, MD-4)
     Cached(u64),
+    /// `paymentKemAt(ua, family, v).kem.scheme != 0`: the payment KEM record published (ZAP-0054; write-once)
+    PaymentKem(u8, u64),
 }
 
 impl Landed {
@@ -84,6 +89,7 @@ impl Landed {
             Landed::Accepted(i) => format!("accepted:{i}"),
             Landed::MsigUpdate(v, h) => format!("msigUpdate:{v}:{}", crate::op::hex(&h)),
             Landed::Cached(p) => format!("cached:{p}"),
+            Landed::PaymentKem(f, v) => format!("paymentKem:{f}:{v}"),
         }
     }
     pub(crate) fn parse(s: &str) -> Option<Landed> {
@@ -98,6 +104,10 @@ impl Landed {
                 v.parse().ok().map(|v| Landed::MsigUpdate(v, h))
             }
             Some(("cached", p)) => p.parse().ok().map(Landed::Cached),
+            Some(("paymentKem", r)) => {
+                let (f, v) = r.split_once(':')?;
+                Some(Landed::PaymentKem(f.parse().ok()?, v.parse().ok()?))
+            }
             _ => None,
         }
     }
@@ -251,9 +261,14 @@ pub(crate) fn record_call(landed: Landed, ua: &[u8; 32]) -> Bytes {
         Landed::Kem(_) => selector("kemKeyAt(bytes32,uint64)"),
         Landed::Accepted(_) | Landed::MsigUpdate(..) => selector("msigStateOf(bytes32)"),
         Landed::Cached(_) => selector("expandedKeyOf(bytes32)"),
+        Landed::PaymentKem(..) => selector("paymentKemAt(bytes32,uint8,uint64)"),
     };
     d.extend_from_slice(ua);
     match landed {
+        Landed::PaymentKem(f, v) => {
+            d.extend_from_slice(&word_u64(f.into()));
+            d.extend_from_slice(&word_u64(v));
+        }
         Landed::PqzPop(v) | Landed::Kem(v) => d.extend_from_slice(&word_u64(v)),
         Landed::Registered | Landed::Accepted(_) | Landed::MsigUpdate(..) | Landed::Cached(_) => {}
     }
@@ -300,8 +315,9 @@ pub(crate) fn record_holds(landed: Landed, out: &[u8]) -> Option<bool> {
             let end = off.checked_add(32)?.checked_add(len)?;
             (off % 32 == 0 && out.len() >= end).then_some(len > 0)
         }
-        // `(KemKey kem, bytes sig)`: the tuple's offset, then its first word the scheme
-        Landed::Kem(_) => {
+        // `(KemKey kem, bytes sig)` and `(KemKey kem, bytes32 kemPkHash, bytes sig)`: the key's offset, then its first word
+        // the scheme
+        Landed::Kem(_) | Landed::PaymentKem(..) => {
             let off = usize::try_from(word(out, 0)?).ok()?;
             Some(!out.get(off..off.checked_add(32)?)?.iter().all(|b| *b == 0))
         }
@@ -365,7 +381,7 @@ fn proven_of(out: &[u8]) -> Option<bool> {
 }
 
 /// `pqzKeyAt(ua, 0).pqzPopHash`: the hash of the proof the registration committed to (`storePqzPop` takes only that proof).
-async fn pqz_pop_hash(
+pub(super) async fn pqz_pop_hash(
     pool: &EvmPool,
     registry: Address,
     ua: &[u8; 32],
@@ -434,6 +450,10 @@ pub(crate) fn shape_of(entry: &str, args: &Value) -> GasShape {
         "registerMsig" | "acceptMembership" | "updateMsig" => Some("msig".into()),
         "storePqzPop" => Some("pqz".into()),
         "setKemKey" => Some("kem".into()),
+        "setPaymentKemKey" => args
+            .get("family")
+            .and_then(Value::as_u64)
+            .map(|f| format!("payment-kem-family{f}")),
         _ => None,
     };
     let Some(base) = base else { return g };
@@ -449,6 +469,17 @@ pub(crate) fn shape_of(entry: &str, args: &Value) -> GasShape {
             .is_some_and(|k| k != 0);
         if kem || set(a.get("kemPkHash")) {
             g.rows.push(("register".into(), "kem".into()));
+        }
+        // what one payment KEM entry and two add to a registration (more has no row: no figure)
+        match a
+            .get("paymentKems")
+            .and_then(Value::as_array)
+            .map_or(0, Vec::len)
+        {
+            0 => {}
+            1 => g.rows.push(("register".into(), "payment-kem-one".into())),
+            2 => g.rows.push(("register".into(), "payment-kem-two".into())),
+            n => g.rows.push(("register".into(), format!("payment-kem-{n}"))),
         }
         if a.get("pqzKey")
             .and_then(Value::as_str)
@@ -491,7 +522,7 @@ pub(crate) fn shape_of(entry: &str, args: &Value) -> GasShape {
 /// The gas table's figure of `shape` on `chain` for `len` bytes of calldata ([`crate::op::gas::registry_gas`]: the intrinsic
 /// cost, the calldata, the margin on the data-dependent parts only); `None` without every row. A slot's ML-DSA verify row on
 /// the chain's verify path (review X-1).
-async fn table_figure(
+pub(super) async fn step_figure(
     sdk: &Sdk,
     chain: &str,
     shape: &GasShape,
@@ -516,14 +547,14 @@ async fn table_figure(
 /// What a registration step is held to (owner 2026-11-20, ARCH-POS-0033): its regular gas to the regular cap (`Limits::max_regular_gas`,
 /// else the chain profile's per-transaction cap), its whole to 66 % of the block gas limit (`op::quote::block_share`; the
 /// node's latest block, the read the quote does: `GasAboveBlockShare`) and to `Limits::max_gas` (`GasAboveTxCap`).
-struct Caps {
+pub(super) struct Caps {
     tx: Option<u64>,
     share: u64,
     max: Option<u64>,
 }
 
 impl Caps {
-    async fn of(sdk: &Sdk, chain: &str, pool: &EvmPool) -> Result<Caps, SdkError> {
+    pub(super) async fn of(sdk: &Sdk, chain: &str, pool: &EvmPool) -> Result<Caps, SdkError> {
         let (chain_profile, _, _) = evm(sdk, chain)?;
         let block = pool.block_gas().await.map_err(sim)?;
         Ok(Caps {
@@ -534,7 +565,7 @@ impl Caps {
     }
 
     /// The step's refusal, `None` where it fits (a figure not known yet is not held).
-    fn refusal(&self, s: &StepGas) -> Option<SdkError> {
+    pub(super) fn refusal(&self, s: &StepGas) -> Option<SdkError> {
         if s.regular_gas.zip(self.tx).is_some_and(|(r, c)| r > c) {
             return Some(SdkError::GasAboveTxCap);
         }
@@ -563,7 +594,7 @@ async fn step(
     estimate: bool,
 ) -> Result<Option<StepGas>, SdkError> {
     let cd = registry_call(entry, args)?;
-    let table = table_figure(sdk, chain, &shape_of(entry, args), cd.len()).await?;
+    let table = step_figure(sdk, chain, &shape_of(entry, args), cd.len()).await?;
     let est = match estimate {
         false => None,
         true => match pool.simulate_from(from, registry, Bytes::from(cd)).await {
@@ -583,7 +614,7 @@ async fn step(
     }))
 }
 
-fn flatten(prefix: &str, v: &Value, out: &mut Vec<ReviewField>) {
+pub(super) fn flatten(prefix: &str, v: &Value, out: &mut Vec<ReviewField>) {
     match v {
         Value::Object(o) => {
             for (k, x) in o {
@@ -613,6 +644,17 @@ fn write_kind(entry: &str, args: &Value) -> Option<u16> {
             .and_then(Value::as_u64)
             .and_then(|k| u16::try_from(k).ok()),
     }
+}
+
+/// The proof kept for `ua`'s registration on `chain` (`None`: dropped, its write landed).
+async fn keep_pop(
+    sdk: &Sdk,
+    chain: &str,
+    ua: &[u8; 32],
+    pop: Option<&str>,
+) -> Result<(), SdkError> {
+    let k = super::review::kept_key(sdk, chain, ua)?;
+    state::keep_registration(sdk, &k, |r| r.pop = pop.map(str::to_owned)).await
 }
 
 /// One write kept in the table, its gas rows read from its arguments ([`shape_of`]).
@@ -646,17 +688,46 @@ pub(crate) async fn keep_with(
     let (bound, pool) = crate::line::bound(sdk, chain)?;
     let registry =
         crate::line::write_target(&pool, bound, entry, ua, write_kind(entry, args)).await?;
-    let calldata = registry_call(entry, args)?;
-    let mut review = vec![
+    keep_at(
+        sdk,
+        chain,
+        entry,
+        ua,
+        args,
+        payer,
+        landed,
+        shape,
+        registration,
+        registry,
+    )
+}
+
+/// The rows every registry write's review starts with.
+pub(super) fn head_fields(entry: &str, ua: &[u8; 32], to: Address) -> Vec<ReviewField> {
+    let (u, t) = (hex(ua), format!("{to:#x}"));
+    vec![
         field("entry", entry, entry, Source::Derived),
-        field("ua", &hex(&ua), &hex(&ua), Source::Derived),
-        field(
-            "registry",
-            &format!("{registry:#x}"),
-            &format!("{registry:#x}"),
-            Source::Derived,
-        ),
-    ];
+        field("ua", &u, &u, Source::Derived),
+        field("registry", &t, &t, Source::Derived),
+    ]
+}
+
+/// [`keep_with`] at the target `to` read before: nothing read here.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn keep_at(
+    sdk: &Sdk,
+    chain: &str,
+    entry: &str,
+    ua: [u8; 32],
+    args: &Value,
+    payer: &KeyRef,
+    landed: Landed,
+    shape: GasShape,
+    registration: Option<RegistrationGas>,
+    to: Address,
+) -> Result<Arc<RegistryWrite>, SdkError> {
+    let calldata = registry_call(entry, args)?;
+    let mut review = head_fields(entry, &ua, to);
     flatten("args", args, &mut review);
     let w = Arc::new(RegistryWrite {
         id: crate::vault::uuid4()?,
@@ -669,7 +740,7 @@ pub(crate) async fn keep_with(
         landed,
         shape,
         registration,
-        to: registry,
+        to,
     });
     let mut t = sdk
         .registry_writes
@@ -680,6 +751,37 @@ pub(crate) async fn keep_with(
     t.insert(w.id.clone(), Arc::downgrade(&w));
     drop(t);
     Ok(w)
+}
+
+/// The parts of `pk`'s expanded key the registry misses, each with its `cacheExpandedKey` arguments: an ML-DSA key on a
+/// registry that caches it (no precompile: `cacheExpandedKey` of part 0 simulates; with a precompile it reverts
+/// `UAKeyCache`), before the registration (CTR-UA-0023 MD-3). Empty for any other key.
+pub(super) async fn missing_cache(
+    pool: &EvmPool,
+    registry: Address,
+    from: Address,
+    kind: u16,
+    pk: &[u8],
+    ua: &[u8; 32],
+) -> Result<Vec<(u64, Value)>, SdkError> {
+    let parts = scaas_ua::mldsa_cache::parts(kind);
+    let mut out = vec![];
+    if parts == 0 {
+        return Ok(out);
+    }
+    let probe = scaas_ua::mldsa_cache::part_call(kind, pk, 0).map_err(|_| SdkError::Argument)?;
+    if pool
+        .simulate_from(from, registry, Bytes::from(probe))
+        .await
+        .is_ok()
+    {
+        for p in 0..parts {
+            if !read_record(pool, registry, Landed::Cached(p), ua).await? {
+                out.push((p, json!({"kind": kind, "pk": hex(pk), "part": p})));
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// The writes of a registration with its arguments `args` (named fields, `entry` among them, as `scaas-ua`'s
@@ -721,46 +823,23 @@ pub(crate) async fn writes(
     let mut out = Vec::new();
     let registered = read_record(&pool, registry, Landed::Registered, &ua).await?;
     if !registered {
-        // an ML-DSA key on a registry that caches its expanded key (no precompile: `cacheExpandedKey` of part 0 simulates;
-        // with a precompile it reverts `UAKeyCache`): each part not stored yet, before the registration (CTR-UA-0023 MD-3)
+        // the parts of an ML-DSA key's cache not stored yet, before the registration
         let mut cache_pending = false;
-        let kind = args
-            .get("kind")
-            .and_then(Value::as_u64)
-            .and_then(|k| u16::try_from(k).ok());
-        let parts = kind.map_or(0, scaas_ua::mldsa_cache::parts);
-        if entry == "register" && parts > 0 {
-            let kind = kind.ok_or(SdkError::Argument)?;
+        if entry == "register" {
+            let kind = args
+                .get("kind")
+                .and_then(Value::as_u64)
+                .and_then(|k| u16::try_from(k).ok())
+                .ok_or(SdkError::Argument)?;
             let pk = unhex(
                 args.get("keyData")
                     .and_then(Value::as_str)
                     .ok_or(SdkError::Argument)?,
             )?;
-            let probe =
-                scaas_ua::mldsa_cache::part_call(kind, &pk, 0).map_err(|_| SdkError::Argument)?;
-            if pool
-                .simulate_from(from, registry, Bytes::from(probe))
-                .await
-                .is_ok()
-            {
-                for p in 0..parts {
-                    if !read_record(&pool, registry, Landed::Cached(p), &ua).await? {
-                        let a = json!({"kind": kind, "pk": hex(&pk), "part": p});
-                        out.push(
-                            keep(
-                                sdk,
-                                chain,
-                                "cacheExpandedKey",
-                                ua,
-                                &a,
-                                payer,
-                                Landed::Cached(p),
-                            )
-                            .await?,
-                        );
-                        cache_pending = true;
-                    }
-                }
+            for (p, a) in missing_cache(&pool, registry, from, kind, &pk, &ua).await? {
+                let l = Landed::Cached(p);
+                out.push(keep(sdk, chain, "cacheExpandedKey", ua, &a, payer, l).await?);
+                cache_pending = true;
             }
         }
         let pqz_pop = args.get("pqzPop").and_then(Value::as_str).unwrap_or("0x");
@@ -865,7 +944,7 @@ pub(crate) async fn writes(
                 .await?,
             );
             // the second part's proof outlives this process (M1)
-            crate::op::state::keep_pop(sdk, &hex(&ua), Some(pqz_pop)).await?;
+            keep_pop(sdk, chain, &ua, Some(pqz_pop)).await?;
         }
     }
     // F22, M1 (reviews 2026-11-20): a split whose first part landed and whose `storePqzPop` did not (the app closed between
@@ -876,10 +955,12 @@ pub(crate) async fn writes(
     let uah = hex(&ua);
     if registered && pqz_pop != "0x" {
         if read_record(&pool, registry, Landed::PqzPop(0), &ua).await? {
-            crate::op::state::keep_pop(sdk, &uah, None).await?;
+            keep_pop(sdk, chain, &ua, None).await?;
         } else {
             let want = pqz_pop_hash(&pool, registry, &ua).await?;
-            let kept = crate::op::state::kept_pop(sdk, &uah).await?;
+            let kept = state::kept_registration(sdk, &super::review::kept_key(sdk, chain, &ua)?)
+                .await?
+                .pop;
             let pop = [Some(pqz_pop.to_string()), kept]
                 .into_iter()
                 .flatten()
@@ -1009,18 +1090,27 @@ pub(crate) fn build(
     };
     Ok((
         ua,
-        args_of(kind, &key_data, &pqz_key, &pqz_pop, &kem_pk, &pop)?,
+        args_of(
+            kind,
+            &key_data,
+            &pqz_key,
+            &pqz_pop,
+            &kem_pk,
+            &hex(&pop),
+            &[],
+        )?,
     ))
 }
 
 /// `scaas-ua`'s registration of these parts (`registration_args_json`): `{args, kemFill, …}`.
-fn args_of(
+pub(super) fn args_of(
     kind: u16,
     key_data: &[u8],
     pqz_key: &[u8],
     pqz_pop: &[u8],
     kem_pk: &[u8],
-    pop: &[u8],
+    pop: &str,
+    payment_kems: &[Value],
 ) -> Result<Value, SdkError> {
     let pop_hash = match pqz_pop.is_empty() {
         true => "0x".to_string(),
@@ -1028,7 +1118,7 @@ fn args_of(
     };
     let input = json!({
         "kind": kind, "keyData": hex(key_data), "pqzKey": hex(pqz_key), "pqzPopHash": pop_hash, "pqzPop": hex(pqz_pop),
-        "kemPk": hex(kem_pk), "pop": hex(pop),
+        "kemPk": hex(kem_pk), "pop": pop, "paymentKems": payment_kems,
     });
     serde_json::from_str(
         &scaas_ua::json::registration_args_json(&input.to_string())
@@ -1063,7 +1153,7 @@ pub(crate) async fn build_key(
     let pop = scaas_ua::wallet::ua_sig(&device, None, &tag, &hp.registration_digest)?.signature;
     Ok((
         row.ua,
-        args_of(row.kind, &row.key_data, &[], &[], &[], &pop)?,
+        args_of(row.kind, &row.key_data, &[], &[], &[], &hex(&pop), &[])?,
     ))
 }
 
@@ -1122,26 +1212,6 @@ fn pqz_attr(
 }
 
 impl Account {
-    /// Prepares the registration of `req.key` (spec §7): the arguments and the PoP by `scaas-ua`, then the writes (the
-    /// registration, `storePqzPop` when split, `setKemKey` for a hash-committed KEM key), in the order they must land; an
-    /// already registered UA gives only what it misses. `WalletLocked`; `Argument` (a key other than a seed's UA key, a KEM
-    /// key on a kind that holds none, a chain profile without a registry); `FeatureMissing` (`attrs.pqz_key` without feature
-    /// `pqz`; a PQZ key on a kind that holds none is `Argument`); `GasAboveTxCap`.
-    pub async fn prepare_register(
-        &self,
-        req: Register,
-    ) -> Result<Vec<Arc<RegistryWrite>>, SdkError> {
-        let sdk = self.sdk.clone();
-        self.sdk
-            .spawn(async move {
-                let (ua, r) = build_key(&sdk, &req.key, req.attrs).await?;
-                let args = r.get("args").ok_or(SdkError::Internal)?;
-                let fill = r.get("kemFill").filter(|f| !f.is_null());
-                writes(&sdk, &req.chain, &req.payer, ua, args, fill).await
-            })
-            .await
-    }
-
     /// The quote of `write` by its payer (spec §13.3): its gas (controller call, owner auto-run 2026-11-19: where the gas table
     /// has the write's rows, the gas limit max(the estimate of its calldata, the table's) and the regular bound the table's
     /// plus the estimate's excess over it, review B-1;
@@ -1166,7 +1236,7 @@ impl Account {
                     .await
                     .map_err(sim)?;
                 let len = write.calldata.len();
-                let fig = match table_figure(&sdk, &write.chain, &write.shape, len).await? {
+                let fig = match step_figure(&sdk, &write.chain, &write.shape, len).await? {
                     Some(t) => t.with_estimate(est),
                     None => Figure::whole(est, GasSources::both(GasFrom::Estimate)),
                 };

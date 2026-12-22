@@ -192,6 +192,15 @@ fn sdk_calls() -> BTreeSet<String> {
     out
 }
 
+/// The Zether pool's public calls awaiting their binding and their command (L6 Tasks 2 and 13; the L4 plan's "Coverage until
+/// L6"): left out of the missing-row check alone, each by its name; one bound since, or naming no call, fails.
+const ZETHER_POOL_UNTIL_L6: [&str; 4] = [
+    "Confidential::zether_anon_import_opening",
+    "Confidential::zether_anon_notes",
+    "Confidential::zether_anon_resend_opening",
+    "Confidential::zether_anon_scan",
+];
+
 #[test]
 fn one_command_per_sdk_call_both_ways() {
     let c = commands();
@@ -228,7 +237,13 @@ fn one_command_per_sdk_call_both_ways() {
     let missing: Vec<_> = sdk
         .iter()
         .filter(|s| !cli.contains(*s) && !excluded.contains(*s))
+        .filter(|s| !ZETHER_POOL_UNTIL_L6.contains(&s.as_str()))
         .collect();
+    let stale: Vec<_> = ZETHER_POOL_UNTIL_L6
+        .iter()
+        .filter(|s| cli.contains(**s) || excluded.contains(**s) || !sdk.contains(**s))
+        .collect();
+    assert!(stale.is_empty(), "exceptions to drop: {stale:?}");
     assert!(
         missing.is_empty(),
         "SDK calls without a command: {missing:?}"
@@ -3135,6 +3150,7 @@ fn every_signing_command_asks_first() {
     const APP_CONTRACT: &str = "0x00000000000000000000000000000000000000aa";
     const APP_ID: &str = "0x5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a";
     const ED25519: u16 = 0x0102;
+    const MLDSA44: u16 = 0x0130;
     let sel = |sig: &str| keccak_hex(sig.as_bytes())[..10].to_string();
     let word = |hex: &str| format!("{:0>64}", hex.trim_start_matches("0x"));
     let w = |n: u64| format!("{n:064x}");
@@ -3154,7 +3170,16 @@ fn every_signing_command_asks_first() {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_secs();
-    // the seed's ed25519 UA, from scaas-ua directly
+    // the seed's ml-dsa-44 UA, registered on the fake registry with no KEM key; its ed25519 one, from scaas-ua directly
+    let kem_ua: String = scaas_ua::wallet::Wallet::from_mnemonic(WORDS, "")
+        .unwrap()
+        .ua_key(MLDSA44, 0, 0)
+        .unwrap()
+        .ua()
+        .unwrap()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
     let ua: String = scaas_ua::wallet::Wallet::from_mnemonic(WORDS, "")
         .unwrap()
         .ua_key(ED25519, 0, 0)
@@ -3194,6 +3219,8 @@ fn every_signing_command_asks_first() {
             // the registry: the seed's ed25519 UA not registered (tests/account_ops.rs's fake registry)
             let u = &ua[2..];
             c.answers.push((REGISTRY.into(), format!("{}{u}", sel("isRegistered(bytes32)")), format!("0x{}", w(0))));
+            c.answers.push((REGISTRY.into(), format!("{}{kem_ua}", sel("isRegistered(bytes32)")), format!("0x{}", w(1))));
+            c.answers.push((REGISTRY.into(), format!("{}{kem_ua}", sel("kemKeyAt(bytes32,uint64)")), format!("0x{}{}{}{}{}{}", w(0x40), w(0xe0), w(0), w(0x60), w(0), w(0))));
             c.answers.push((REGISTRY.into(), format!("{}{u}", sel("registrationOf(bytes32)")),
                 format!("0x{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}", w(1), w(0xa0), w(0xc0), w(0x220), w(0x240), w(0), w(0xa0), w(0), w(0xc0), w(0),
                     w(0x140), w(0), w(0), w(0x60), w(0), w(0), w(0), w(0), w(0))));
@@ -3207,7 +3234,7 @@ fn every_signing_command_asks_first() {
         let chain_profile = json!({"chain_profiles": [{"key": "local", "family": "Evm", "chain_id": CHAIN_ID, "chain_uid": salt,
             "rpc": [{"url": rpc}], "gateways": [{"url": gw}], "finality": "Finalized", "tx_gas_cap": 16777216,
             "registry": REGISTRY, "factory": FACTORY, "router": null, "max_valid_secs": null,
-            "tokens": [{"address": token, "symbol": "VND", "decimals": 0}],
+            "tokens": [{"address": token, "symbol": "VND", "decimals": 0}], "gas_opt_in": ["reference"],
             "dexes": [{"address": DEX, "liquidity": true, "position_readers": []}]}]});
         let pf = dir.join("chain_profiles.json");
         std::fs::write(&pf, chain_profile.to_string()).unwrap();
@@ -3295,7 +3322,10 @@ fn every_signing_command_asks_first() {
             "--receive-token", RECEIVE, "--amount", "1000", "--receive-amount", "2000", "--min-fill", "250", "--fee", "3000",
             "--relayer", "0x000000000000000000000000000000000000beef", "--flags", "0", "--batch", "7", "--valid-until", valid]);
         let register = json!(["--as", "w", "account", "prepare-register", "--key", ua_key.to_string(), "--chain", "local",
-            "--attrs", "{\"pqz_key\":false,\"kem\":false}", "--payer", nk]);
+            "--attrs", "{\"pqz_key\":false,\"kem\":false,\"payment_kem\":{\"zether_pool\":false,\"pqz_pool\":false}}", "--payer", nk]);
+        // a registry write a session makes with nothing signed (`prepare-register` shows its review and asks, ZAP-0077)
+        let set_kem = json!(["--as", "w", "account", "prepare-set-kem-key", "--key",
+            json!({"Ua": {"seed": seed, "kind": MLDSA44, "account": 0, "index": 0}}).to_string(), "--chain", "local", "--version", "0", "--payer", nk]);
         let app_key = |n: &str| json!(["--as", n, "app-core", "random-key", "--seed", seed, "--usage", "Derive"]);
         enum Run {
             /// one command, stdin answers `n`
@@ -3330,7 +3360,7 @@ fn every_signing_command_asks_first() {
                 "op register-bls-multi" => Run::Session(prepared(), json!(["op", "register-bls-multi", "--chain", "local", "--key-data", "0x00", "--parts", "[]", "--quote", "q"])),
                 "account submit-registry-write" => {
                     let mut l = prepared();
-                    l.push(register.clone());
+                    l.push(set_kem.clone());
                     Run::Session(l, json!(["account", "submit-registry-write", "--write", "w.0", "--quote", "q"]))
                 }
                 "wallet submit-native-send" => zf(&["wallet", "submit-native-send"], zero::<scaas_sdk::wallet::NativeQuote>()),

@@ -54,7 +54,8 @@ macro_rules! binding_list {
                 #[cfg(feature = "evm")] async prepare_msig_register / prepare_msig_register_blocking (req: MsigRegister) -> Vec<Arc<RegistryWrite>>;
                 #[cfg(feature = "evm")] async prepare_accept_membership / prepare_accept_membership_blocking (req: AcceptMembership) -> Option<Arc<RegistryWrite>>;
                 #[cfg(feature = "evm")] async prepare_update_msig / prepare_update_msig_blocking (req: UpdateMsig) -> MsigUpdatePlan;
-                #[cfg(feature = "evm")] async prepare_register / prepare_register_blocking (req: Register) -> Vec<Arc<RegistryWrite>>;
+                #[cfg(feature = "evm")] async review_register / review_register_blocking (req: Register) -> Arc<UnsignedRegistration>;
+                #[cfg(feature = "evm")] async prepare_register / prepare_register_blocking (reviewed: Arc<UnsignedRegistration>) -> Vec<Arc<RegistryWrite>>;
                 #[cfg(feature = "evm")] async quote_registry_write / quote_registry_write_blocking (write: Arc<RegistryWrite>) -> SubmitQuote;
                 #[cfg(feature = "evm")] async submit_registry_write / submit_registry_write_blocking (write: Arc<RegistryWrite>, quote: SubmitQuote) -> String;
                 #[cfg(feature = "evm")] async registration_of / registration_of_blocking (chain: String, ua: String) -> RegistrationState;

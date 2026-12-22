@@ -30,6 +30,15 @@ use serde_json::Value;
 use std::sync::Arc;
 use zeroize::Zeroizing;
 
+#[allow(dead_code)]
+/// `req` reviewed, then signed (ZAP-0077).
+async fn reviewed_and_signed(
+    acc: &scaas_sdk::account::Account,
+    req: scaas_sdk::account::Register,
+) -> Result<Vec<std::sync::Arc<scaas_sdk::account::RegistryWrite>>, scaas_sdk::SdkError> {
+    acc.prepare_register(acc.review_register(req).await?).await
+}
+
 const KEYS: [&str; 15] = [
     "ethereum-mainnet",
     "ethereum-testnet",
@@ -379,6 +388,7 @@ async fn a_disabled_kind_is_refused_before_signing() {
         attrs: RegisterAttrs {
             pqz_key: false,
             kem: false,
+            payment_kem: scaas_sdk::account::PaymentKemAttrs::NONE,
         },
         payer: KeyRef::Native {
             seed: seed.into(),
@@ -424,10 +434,7 @@ async fn a_disabled_kind_is_refused_before_signing() {
         }
         let url = serve(c.clone()).await;
         let (s, seed) = open(chain_profile(key, &url).0).await;
-        let r = s
-            .account()
-            .prepare_register(register(&seed, key, kind))
-            .await;
+        let r = reviewed_and_signed(&s.account(), register(&seed, key, kind)).await;
         match (disabled, r) {
             (true, Err(SdkError::KindDisabled)) | (false, Err(SdkError::Argument)) => {}
             (_, r) => panic!("{key} {kind:#06x}: {:?}", r.map(|w| w.len())),

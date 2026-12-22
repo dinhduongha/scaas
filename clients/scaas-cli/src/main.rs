@@ -465,6 +465,16 @@ pub fn js<T: serde::Serialize>(v: T) -> Out {
     Out::Json(serde_json::to_value(v).unwrap_or(Value::Null))
 }
 
+/// A registration built and not signed (ZAP-0077): each write's rows and quote, in order, and the payment KEM families left out.
+pub fn unsigned(v: &scaas_sdk::account::UnsignedRegistration) -> Value {
+    let writes: Vec<Value> = v
+        .writes()
+        .iter()
+        .map(|w| json!({"entry": w.entry, "review": review(&w.review), "gas": w.gas, "signatures": w.signatures}))
+        .collect();
+    json!({"chain": v.chain(), "ua": v.ua(), "writes": writes, "familiesLeftOut": v.families_left_out()})
+}
+
 /// A named result: `{name: value}`.
 pub fn named<T: serde::Serialize>(name: &str, v: T) -> Out {
     Out::Json(json!({ name: v }))

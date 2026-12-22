@@ -376,6 +376,10 @@ pub struct Sdk {
     /// whose every handle the caller dropped can never be submitted and is pruned at the next preparation (review A2-9)
     #[cfg(all(feature = "account", feature = "evm"))]
     pub(crate) registry_writes: Mutex<HashMap<String, std::sync::Weak<account::RegistryWrite>>>,
+    /// the registrations built and not signed in this session, by id, held as `registry_writes` (ZAP-0077)
+    #[cfg(all(feature = "account", feature = "evm"))]
+    pub(crate) unsigned_registrations:
+        Mutex<HashMap<String, std::sync::Weak<account::UnsignedRegistration>>>,
     /// tokens read in this session, by (chain, address) (spec §8.2: metadata read once per session)
     #[cfg(feature = "evm")]
     pub(crate) tokens: Mutex<HashMap<(String, String), wallet::TokenInfo>>,
@@ -771,6 +775,8 @@ impl Sdk {
             prepared: Mutex::new(HashMap::new()),
             #[cfg(all(feature = "account", feature = "evm"))]
             registry_writes: Mutex::new(HashMap::new()),
+            #[cfg(all(feature = "account", feature = "evm"))]
+            unsigned_registrations: Mutex::new(HashMap::new()),
             #[cfg(feature = "evm")]
             tokens: Mutex::new(HashMap::new()),
             #[cfg(feature = "evm")]

@@ -198,9 +198,7 @@ async fn pq_registration_split() {
         "the kept proof, the one committed"
     );
     // nothing kept (another device): the new proof hashes otherwise, refused by name; the committed one itself is taken
-    crate::op::state::keep_pop(&sdk, &hex(&ua), None)
-        .await
-        .unwrap();
+    keep_pop(&sdk, "local", &ua, None).await.unwrap();
     assert!(matches!(
         writes(&sdk, "local", &payer, ua, &again, None).await,
         Err(SdkError::RegistrationPopInvalid)

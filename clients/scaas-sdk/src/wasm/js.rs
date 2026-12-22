@@ -309,6 +309,14 @@ free! {
     #[cfg(feature = "dex")]
     fn prepared_order_signer(p: Arc<PreparedOrder>) -> KeyRef = Ok(p.signer());
     #[cfg(all(feature = "account", feature = "evm"))]
+    fn unsigned_registration_chain(r: Arc<UnsignedRegistration>) -> String = Ok(r.chain());
+    #[cfg(all(feature = "account", feature = "evm"))]
+    fn unsigned_registration_ua(r: Arc<UnsignedRegistration>) -> String = Ok(r.ua());
+    #[cfg(all(feature = "account", feature = "evm"))]
+    fn unsigned_registration_writes(r: Arc<UnsignedRegistration>) -> Vec<UnsignedWrite> = Ok(r.writes());
+    #[cfg(all(feature = "account", feature = "evm"))]
+    fn unsigned_registration_families_left_out(r: Arc<UnsignedRegistration>) -> Vec<u8> = Ok(r.families_left_out());
+    #[cfg(all(feature = "account", feature = "evm"))]
     fn registry_write_id(w: Arc<RegistryWrite>) -> String = Ok(w.id());
     #[cfg(all(feature = "account", feature = "evm"))]
     fn registry_write_chain(w: Arc<RegistryWrite>) -> String = Ok(w.chain());

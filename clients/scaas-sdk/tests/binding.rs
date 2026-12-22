@@ -103,6 +103,15 @@ fn exported_async() -> BTreeSet<(String, String)> {
         .collect()
 }
 
+/// The Zether pool's public calls awaiting their binding and their command (L6 Tasks 2 and 13; the L4 plan's "Coverage until
+/// L6"): left out of the missing-row check alone, each by its name; one bound since, or naming no call, fails.
+const ZETHER_POOL_UNTIL_L6: [(&str, &str); 4] = [
+    ("Confidential", "zether_anon_import_opening"),
+    ("Confidential", "zether_anon_notes"),
+    ("Confidential", "zether_anon_resend_opening"),
+    ("Confidential", "zether_anon_scan"),
+];
+
 #[test]
 fn every_async_call_has_a_blocking_twin() {
     let list = scaas_sdk::binding::surface();
@@ -117,7 +126,19 @@ fn every_async_call_has_a_blocking_twin() {
     // the macro-made rows (`$f`) are read from the list's side only: the source names them by the macro's variable
     let src_named: BTreeSet<_> = src.iter().filter(|(_, f)| f != "$f").cloned().collect();
     assert!(src_named.len() > 100, "control: the source is read");
-    let missing: Vec<_> = src_named.difference(&listed).collect();
+    let later: BTreeSet<_> = ZETHER_POOL_UNTIL_L6
+        .iter()
+        .map(|(o, f)| (o.to_string(), f.to_string()))
+        .collect();
+    let stale: Vec<_> = later
+        .iter()
+        .filter(|c| listed.contains(*c) || !src_named.contains(*c))
+        .collect();
+    assert!(stale.is_empty(), "exceptions to drop: {stale:?}");
+    let missing: Vec<_> = src_named
+        .difference(&listed)
+        .filter(|c| !later.contains(*c))
+        .collect();
     assert!(
         missing.is_empty(),
         "async calls without a twin: {missing:?}"
@@ -218,7 +239,13 @@ fn every_sync_call_is_exported() {
 /// `SeedBackup`) as `<object>_<method>(handle)`, a free function under its name. Read from the two sources.
 #[test]
 fn wasm_exports_every_binding_call() {
-    let handle_objects = ["Prepared", "PreparedOrder", "RegistryWrite", "SeedBackup"];
+    let handle_objects = [
+        "Prepared",
+        "PreparedOrder",
+        "RegistryWrite",
+        "SeedBackup",
+        "UnsignedRegistration",
+    ];
     let snake = |s: &str| {
         let mut o = String::new();
         for (i, c) in s.chars().enumerate() {

@@ -12,6 +12,8 @@ mod register;
 #[cfg(feature = "evm")]
 mod restore;
 #[cfg(feature = "evm")]
+mod review;
+#[cfg(feature = "evm")]
 pub mod smart;
 #[cfg(feature = "evm")]
 mod sponsor;
@@ -29,6 +31,8 @@ pub use register::{
 };
 #[cfg(feature = "evm")]
 pub use restore::Restore;
+#[cfg(feature = "evm")]
+pub use review::{PaymentKemAttrs, UnsignedRegistration, UnsignedWrite};
 #[cfg(feature = "evm")]
 pub use smart::{smart_account_address, SmartCall, SmartOp, SubjectKeyArgs};
 #[cfg(feature = "evm")]

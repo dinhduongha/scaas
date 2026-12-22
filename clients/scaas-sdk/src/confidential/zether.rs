@@ -38,6 +38,18 @@ impl ZetherSigner {
     pub(crate) fn ua(&self) -> [u8; 32] {
         self.key.ua()
     }
+    /// `Y`, the registration's key data.
+    pub(crate) fn y(&self) -> Vec<u8> {
+        self.key.y()
+    }
+    /// The signature of this UA's own payment KEM record once `shown` equals it (`ZetherKey::sign_payment_kem_record`).
+    pub(crate) fn sign_payment_kem_record(
+        &self,
+        key: &scaas_ua::wallet::PaymentKemKey,
+        shown: &scaas_ua::wallet::KemVersionShown,
+    ) -> Result<Vec<u8>, SdkError> {
+        Ok(self.key.sign_payment_kem_record(key, shown)?)
+    }
     /// The registration's key data (`Y`) and its portable PoP (`pop` v2 over the registration of no attributes), by the
     /// facade's `pop` (plan T13).
     pub(crate) fn pop(&self) -> Result<(Vec<u8>, Vec<u8>), SdkError> {

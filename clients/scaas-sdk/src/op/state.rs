@@ -118,11 +118,27 @@ struct State {
     ops: Vec<Row>,
     #[serde(default)]
     cursors: std::collections::BTreeMap<String, u64>,
-    /// a split registration's `pqzPop` (`0x` hex) by its UA (`0x` hex), kept until `storePqzPop` lands: the proof is
-    /// hedged (fresh randomness each time), so only these bytes hash to the `pqzPopHash` the registration committed
-    /// (merged-tree review M1, 2026-11-20)
+    /// what a registration keeps until its writes land, by `chainUid:ua`
     #[serde(default)]
-    pops: std::collections::BTreeMap<String, String>,
+    registrations: std::collections::BTreeMap<String, KeptRegistration>,
+    /// an item written before `registrations`: its proofs, named by the UA alone, are not used (which chain's each is, is
+    /// not said), and not written again
+    #[serde(default, rename = "pops", skip_serializing)]
+    _pops: std::collections::BTreeMap<String, String>,
+}
+
+/// A registration's parts that outlive the process that signed them (ZAP-0054 as ruled; merged-tree review M1): never a
+/// built transaction.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct KeptRegistration {
+    /// a split's `pqzPop` (`0x` hex) until `storePqzPop` lands: the proof is hedged (fresh randomness each time), so only
+    /// these bytes hash to the `pqzPopHash` the registration committed
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pop: Option<String>,
+    /// each payment KEM entry's signature (`0x` hex) by family, version 1's, until its record is published
+    #[serde(default)]
+    pub entries: std::collections::BTreeMap<u8, String>,
 }
 
 /// `bytes` read as this SDK reads the item (an import's `sdk.state`, user-profiles spec §10.1, review C-5): `VaultFormat` for
@@ -191,19 +207,23 @@ pub(crate) async fn put_cursor(sdk: &Sdk, key: &str, block: u64) -> Result<(), S
     .await
 }
 
-/// The `pqzPop` kept for the UA `ua` (`0x` hex), if any.
-pub(crate) async fn kept_pop(sdk: &Sdk, ua: &str) -> Result<Option<String>, SdkError> {
-    Ok(load(sdk).await?.1.pops.get(ua).cloned())
+/// What is kept of the registration `key` (`chainUid:ua`).
+pub(crate) async fn kept_registration(sdk: &Sdk, key: &str) -> Result<KeptRegistration, SdkError> {
+    let st = load(sdk).await?.1;
+    Ok(st.registrations.get(key).cloned().unwrap_or_default())
 }
 
-/// Keeps `pop` for the UA `ua` (`None`: drops it).
-pub(crate) async fn keep_pop(sdk: &Sdk, ua: &str, pop: Option<&str>) -> Result<(), SdkError> {
-    update(sdk, |st| match pop {
-        Some(p) => {
-            st.pops.insert(ua.to_owned(), p.to_owned());
-        }
-        None => {
-            st.pops.remove(ua);
+/// Changes what is kept of the registration `key`; nothing left of it, its row goes.
+pub(crate) async fn keep_registration(
+    sdk: &Sdk,
+    key: &str,
+    f: impl Fn(&mut KeptRegistration),
+) -> Result<(), SdkError> {
+    update(sdk, |st| {
+        let mut r = st.registrations.remove(key).unwrap_or_default();
+        f(&mut r);
+        if r != KeptRegistration::default() {
+            st.registrations.insert(key.to_owned(), r);
         }
     })
     .await

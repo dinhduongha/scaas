@@ -56,6 +56,52 @@ fn low_s(kind: u16, sig: &[u8]) {
     );
 }
 
+/// `signature_len` is each single-key kind's own signature length as `sign_ua` makes it, for an authorization and for a
+/// `pop`; a passkey's is the encoding of the longest assertion the cap lets through (`sign.json`'s row at the cap), above
+/// every shorter row's. No figure for a kind whose answer is its members' or that signs nothing.
+#[test]
+fn signature_len_is_the_signers() {
+    use scaas_ua::verify::signature_len;
+    let w = wallet("pq_kat");
+    let mut kinds = vec![
+        0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0108,
+    ];
+    if cfg!(feature = "pq") {
+        kinds.extend(0x0130..=0x0135);
+    }
+    for kind in kinds {
+        let key = w.ua_key(kind, 0, 0).unwrap();
+        for tag in [
+            purpose_tag("metatx").unwrap(),
+            purpose_tag_v("pop", 2).unwrap(),
+        ] {
+            let sig = key.sign_ua(&tag, &[7; 32]).unwrap();
+            assert_eq!(signature_len(kind), Some(sig.len()), "{kind:#06x}");
+        }
+    }
+    #[cfg(feature = "zether")]
+    {
+        #[cfg(feature = "vectors")]
+        scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
+        let z = w
+            .zether_key(60, 0, scaas_ua::facade::zether::USE_CONF)
+            .unwrap();
+        let out = z.call("pop", br#"{"curve":"bls12381"}"#).unwrap();
+        let pop = bytes(&serde_json::from_str::<Value>(&out).unwrap()["pop"]);
+        assert_eq!(signature_len(0x0141), Some(pop.len()));
+    }
+    let s = load("sign.json");
+    let lens: Vec<usize> = arr(&s["webauthn"], "accepted")
+        .iter()
+        .map(|r| bytes(&r["assertion"]).len())
+        .collect();
+    assert_eq!(signature_len(0x0100), lens.iter().copied().max());
+    assert!(lens.iter().any(|n| *n < 1_248));
+    for none in [0x0110, 0x0113, 0x0120, 0x0121, 0x0140, 0x0200] {
+        assert_eq!(signature_len(none), None, "{none:#06x}");
+    }
+}
+
 /// Every `sign.json` `ua` row of the T3a kinds: key data, `ua_msg`, the role, the signed bytes; `compare: bytes` byte-equal
 /// through `sign_ua` (deterministic) or, with `fixed.aux`, through the `vectors` entry point; `compare: verify` verified, and
 /// the release signature of the same request verifies.

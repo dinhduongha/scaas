@@ -30,6 +30,15 @@ const PASS: &str = "river-otter-7 ünï";
 mod anvil_chain;
 use anvil_chain::*;
 
+#[allow(dead_code)]
+/// `req` reviewed, then signed (ZAP-0077).
+async fn reviewed_and_signed(
+    acc: &scaas_sdk::account::Account,
+    req: scaas_sdk::account::Register,
+) -> Result<Vec<std::sync::Arc<scaas_sdk::account::RegistryWrite>>, scaas_sdk::SdkError> {
+    acc.prepare_register(acc.review_register(req).await?).await
+}
+
 fn sec(s: &str) -> Arc<SecretBytes> {
     Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(s.as_bytes().to_vec())).unwrap())
 }
@@ -250,8 +259,9 @@ async fn register_with_sdk(
 ) -> String {
     use scaas_sdk::account::{Register, RegisterAttrs};
     let acc = sdk.account();
-    let writes = acc
-        .prepare_register(Register {
+    let writes = reviewed_and_signed(
+        &acc,
+        Register {
             key: KeyRef::Ua {
                 seed: seed.into(),
                 kind,
@@ -262,15 +272,17 @@ async fn register_with_sdk(
             attrs: RegisterAttrs {
                 pqz_key: false,
                 kem,
+                payment_kem: scaas_sdk::account::PaymentKemAttrs::NONE,
             },
             payer: KeyRef::Native {
                 seed: seed.into(),
                 network: "evm".into(),
                 index: 0,
             },
-        })
-        .await
-        .unwrap();
+        },
+    )
+    .await
+    .unwrap();
     assert!(!writes.is_empty());
     let ua = writes[0].ua();
     for w in writes {
@@ -565,6 +577,7 @@ async fn e2e_pqz_pop_split_stored_on_anvil() {
         attrs: RegisterAttrs {
             pqz_key: true,
             kem: false,
+            payment_kem: scaas_sdk::account::PaymentKemAttrs::NONE,
         },
         payer: KeyRef::Native {
             seed: seed.into(),
@@ -574,7 +587,9 @@ async fn e2e_pqz_pop_split_stored_on_anvil() {
     };
     // the full call, unsplit under no cap of the chain profile, and its estimate
     let (sdk, seed) = sdk_on(registry_profile(rpc, &registry, None)).await;
-    let full = sdk.account().prepare_register(req(&seed)).await.unwrap();
+    let full = reviewed_and_signed(&sdk.account(), req(&seed))
+        .await
+        .unwrap();
     assert_eq!(full.len(), 1, "no cap: one call");
     let est: u64 = cast(&[
         "estimate",
@@ -589,7 +604,7 @@ async fn e2e_pqz_pop_split_stored_on_anvil() {
     .unwrap();
     let (sdk, seed) = sdk_on(registry_profile(rpc, &registry, Some(est - 100_000))).await;
     let acc = sdk.account();
-    let writes = acc.prepare_register(req(&seed)).await.unwrap();
+    let writes = reviewed_and_signed(&acc, req(&seed)).await.unwrap();
     let entries: Vec<_> = writes.iter().map(|w| w.entry()).collect();
     assert_eq!(
         entries.len(),
@@ -1403,10 +1418,13 @@ async fn e2e_register_mldsa_cached_on_anvil() {
             index: 0,
         },
         chain: "anvil".into(),
-        attrs: RegisterAttrs::default(),
+        attrs: RegisterAttrs {
+            payment_kem: scaas_sdk::account::PaymentKemAttrs::NONE,
+            ..Default::default()
+        },
         payer: key0(&seed),
     };
-    let writes = acc.prepare_register(req()).await.unwrap();
+    let writes = reviewed_and_signed(&acc, req()).await.unwrap();
     let entries: Vec<_> = writes.iter().map(|w| w.entry()).collect();
     assert_eq!(
         entries,
@@ -1437,7 +1455,7 @@ async fn e2e_register_mldsa_cached_on_anvil() {
             .registered
     );
     assert!(
-        acc.prepare_register(req()).await.unwrap().is_empty(),
+        reviewed_and_signed(&acc, req()).await.unwrap().is_empty(),
         "nothing left to write"
     );
 }
@@ -1577,15 +1595,20 @@ async fn e2e_register_passkey_row_on_anvil() {
         })
         .await
         .unwrap();
-    let writes = acc
-        .prepare_register(Register {
+    let writes = reviewed_and_signed(
+        &acc,
+        Register {
             key,
             chain: "anvil".into(),
-            attrs: Default::default(),
+            attrs: scaas_sdk::account::RegisterAttrs {
+                payment_kem: scaas_sdk::account::PaymentKemAttrs::NONE,
+                ..Default::default()
+            },
             payer: key0(&seed),
-        })
-        .await
-        .unwrap();
+        },
+    )
+    .await
+    .unwrap();
     assert_eq!(
         writes.iter().map(|w| w.entry()).collect::<Vec<_>>(),
         ["registerWebAuthn"]
@@ -2300,18 +2323,21 @@ async fn e2e_pqz_debit_on_a_node() {
     let acc = sdk.account();
     let mut uas = vec![];
     for a in [1u32, 2] {
-        let writes = acc
-            .prepare_register(Register {
+        let writes = reviewed_and_signed(
+            &acc,
+            Register {
                 key: ua_key(a),
                 chain: "copy".into(),
                 attrs: RegisterAttrs {
                     pqz_key: true,
                     kem: false,
+                    payment_kem: scaas_sdk::account::PaymentKemAttrs::NONE,
                 },
                 payer: payer.clone(),
-            })
-            .await
-            .unwrap();
+            },
+        )
+        .await
+        .unwrap();
         uas.push(writes[0].ua());
         println!(
             "M20 register {a} form: {} transaction(s) {:?}",

@@ -183,7 +183,7 @@ pub(crate) async fn write_target(
         | "registerBlsMulti" | "cacheExpandedKey" => {
             register_target(pool, registry, kind.ok_or(SdkError::Argument)?).await
         }
-        "setKemKey" | "acceptMembership" | "updateMsig" => {
+        "setKemKey" | "setPaymentKemKey" | "acceptMembership" | "updateMsig" => {
             Ok(line().await?.map_or(registry, |(h, _, _)| h))
         }
         "storePqzPop" | "setPqzKey" | "setPqzScopedKey" | "storePqzScopedPop" => {

@@ -35,6 +35,15 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+#[allow(dead_code)]
+/// `req` reviewed, then signed (ZAP-0077).
+async fn reviewed_and_signed(
+    acc: &scaas_sdk::account::Account,
+    req: scaas_sdk::account::Register,
+) -> Result<Vec<std::sync::Arc<scaas_sdk::account::RegistryWrite>>, scaas_sdk::SdkError> {
+    acc.prepare_register(acc.review_register(req).await?).await
+}
+
 const REPO: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
 /// records.json `pqvAccount`'s mnemonic (public test words): member B
 const OTHER: &str = "math street property crazy mercy device click story exist velvet cute angle unusual satisfy limit copy resource media rough deal fragile panther acoustic agent";
@@ -394,18 +403,21 @@ async fn register(d: &Device, key: &KeyRef) {
 
 async fn register_on(d: &Device, key: &KeyRef, chain: &str) {
     let acc = d.sdk.account();
-    let writes = acc
-        .prepare_register(Register {
+    let writes = reviewed_and_signed(
+        &acc,
+        Register {
             key: key.clone(),
             chain: chain.into(),
             attrs: RegisterAttrs {
                 pqz_key: false,
                 kem: true,
+                payment_kem: scaas_sdk::account::PaymentKemAttrs::NONE,
             },
             payer: d.payer.clone(),
-        })
-        .await
-        .unwrap();
+        },
+    )
+    .await
+    .unwrap();
     for w in writes {
         let q = acc.quote_registry_write(w.clone()).await.unwrap();
         let op = acc.submit_registry_write(w.clone(), q).await.unwrap();

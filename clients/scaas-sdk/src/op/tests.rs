@@ -2941,7 +2941,11 @@ async fn key_rows_register() {
     for se in [false, true] {
         let dev = Arc::new(Device::default());
         let auth: Arc<dyn crate::platform::Authenticator> = dev.clone();
-        let t = setup_with(0, |p, _| p.registry = Some(REGISTRY.into()), Some(auth)).await;
+        let set = |p: &mut ChainProfile, _: &mut _| {
+            p.registry = Some(REGISTRY.into());
+            p.gas_opt_in = vec![gas::REFERENCE.into()];
+        };
+        let t = setup_with(0, set, Some(auth)).await;
         let acc = t.sdk.account();
         let key = if se {
             let policy = crate::platform::KeyPolicy {
@@ -2991,10 +2995,18 @@ async fn key_rows_register() {
             attrs,
             payer,
         };
-        let ws = acc
-            .prepare_register(req(Default::default(), payer.clone()))
-            .await
-            .unwrap();
+        use crate::account::{PaymentKemAttrs, RegisterAttrs};
+        let bare = RegisterAttrs {
+            payment_kem: PaymentKemAttrs::NONE,
+            ..Default::default()
+        };
+        let prepared = |r| {
+            let acc = &acc;
+            async move { acc.prepare_register(acc.review_register(r).await?).await }
+        };
+        let v = acc.review_register(req(bare, payer.clone())).await.unwrap();
+        assert_eq!(dev.asked.load(SeqCst), 0, "asked at the review");
+        let ws = acc.prepare_register(v).await.unwrap();
         assert_eq!(dev.asked.load(SeqCst), 1, "one answer for the PoP");
         assert_eq!(ws.len(), 1);
         assert_eq!(
@@ -3026,27 +3038,32 @@ async fn key_rows_register() {
             &|_| None,
         );
         assert_eq!(ok, Ok(()), "the PoP verifies (se: {se})");
-        let kem = crate::account::RegisterAttrs {
-            pqz_key: false,
-            kem: true,
+        // its payment KEM entries, one more answer each
+        let families = PaymentKemAttrs {
+            zether_pool: cfg!(feature = "zether-anon"),
+            pqz_pool: cfg!(feature = "pqz"),
         };
+        let n = u32::from(families.zether_pool) + u32::from(families.pqz_pool);
+        t.chain.lock().unwrap().answers.push((
+            REGISTRY.into(),
+            fake_chain::keccak_hex(b"paymentKemFamilies()")[..10].to_string(),
+            format!("0x{:064x}", 0b110),
+        ));
+        let with = RegisterAttrs {
+            payment_kem: families,
+            ..Default::default()
+        };
+        prepared(req(with, payer.clone())).await.unwrap();
+        assert_eq!(dev.asked.load(SeqCst), 2 + n, "the PoP, one per entry");
+        let kem = RegisterAttrs { kem: true, ..bare };
+        assert_eq!(code(prepared(req(kem, payer.clone())).await), "Argument");
         assert_eq!(
-            code(acc.prepare_register(req(kem, payer.clone())).await),
-            "Argument"
-        );
-        assert_eq!(
-            code(
-                acc.prepare_register(req(Default::default(), key.clone()))
-                    .await
-            ),
+            code(prepared(req(bare, key.clone())).await),
             "Argument",
             "a key row pays nothing"
         );
         dev.wrong_key.store(true, SeqCst);
-        let refused = code(
-            acc.prepare_register(req(Default::default(), payer.clone()))
-                .await,
-        );
+        let refused = code(prepared(req(bare, payer.clone())).await);
         assert_eq!(
             refused,
             if se {

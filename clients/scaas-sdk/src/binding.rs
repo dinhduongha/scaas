@@ -694,6 +694,28 @@ impl PreparedOrder {
 
 #[cfg(all(feature = "account", feature = "evm"))]
 #[uniffi::export]
+impl UnsignedRegistration {
+    #[uniffi::method(name = "chain")]
+    pub fn binding_chain(&self) -> String {
+        self.chain()
+    }
+    #[uniffi::method(name = "ua")]
+    pub fn binding_ua(&self) -> String {
+        self.ua()
+    }
+    #[uniffi::method(name = "writes")]
+    pub fn binding_writes(&self) -> Vec<UnsignedWrite> {
+        self.writes()
+    }
+    /// The payment KEM families (1, 2) asked for that the registry does not list.
+    #[uniffi::method(name = "families_left_out")]
+    pub fn binding_families_left_out(&self) -> Vec<u8> {
+        self.families_left_out()
+    }
+}
+
+#[cfg(all(feature = "account", feature = "evm"))]
+#[uniffi::export]
 impl RegistryWrite {
     #[uniffi::method(name = "id")]
     pub fn binding_id(&self) -> String {

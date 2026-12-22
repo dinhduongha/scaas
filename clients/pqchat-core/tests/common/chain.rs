@@ -28,6 +28,15 @@ use std::sync::Arc;
 use std::time::Duration;
 use zeroize::Zeroizing;
 
+#[allow(dead_code)]
+/// `req` reviewed, then signed (ZAP-0077).
+async fn reviewed_and_signed(
+    acc: &scaas_sdk::account::Account,
+    req: scaas_sdk::account::Register,
+) -> Result<Vec<std::sync::Arc<scaas_sdk::account::RegistryWrite>>, scaas_sdk::SdkError> {
+    acc.prepare_register(acc.review_register(req).await?).await
+}
+
 pub const REPO: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
 pub const PASS: &str = "river-otter-7 ünï";
 /// anvil's first key (a public test key): the deployer
@@ -854,18 +863,21 @@ pub async fn register_kind(sdk: &Arc<Sdk>, seed: &str, account: u32, kem: bool, 
         index: 0,
     };
     let acc = sdk.account();
-    let writes = acc
-        .prepare_register(Register {
+    let writes = reviewed_and_signed(
+        &acc,
+        Register {
             key: key.clone(),
             chain: CHAIN.into(),
             attrs: RegisterAttrs {
                 pqz_key: false,
                 kem,
+                payment_kem: scaas_sdk::account::PaymentKemAttrs::NONE,
             },
             payer: payer_of(seed),
-        })
-        .await
-        .unwrap();
+        },
+    )
+    .await
+    .unwrap();
     let ua = writes[0].ua();
     for w in writes {
         let q = acc.quote_registry_write(w.clone()).await.unwrap();

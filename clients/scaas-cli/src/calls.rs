@@ -3,7 +3,7 @@
 //! or one flag per parameter) and what it returns. `tests/cli.rs` holds this table equal to the SDK's public calls both ways,
 //! with [`EXCLUDED`] named and reasoned.
 use crate::flex::Flex;
-use crate::{handle, hexed, js, named, review, Cx, Fail, Out, H};
+use crate::{handle, hexed, js, named, review, unsigned, Cx, Fail, Out, H};
 use scaas_sdk::account::*;
 use scaas_sdk::admin::delay::HolderKind;
 use scaas_sdk::admin::*;
@@ -628,7 +628,13 @@ calls! { cx;
         if !plan.warnings.is_empty() { crate::print_warnings(cx, &plan.warnings)?; }
         vec![plan.write]
     };
-    "account prepare-register" "Account::prepare_register" (r: Register) @op => sdk(cx)?.account().prepare_register(r).await?;
+    "account review-register" "Account::review_register" (r: Register) => { let v = sdk(cx)?.account().review_register(r).await?; let shown = unsigned(&v); handle(v, shown) };
+    "account prepare-register" "Account::prepare_register" (r: Register) @op => {
+        let acc = sdk(cx)?.account();
+        let v = acc.review_register(r).await?;
+        cx.confirm(unsigned(&v))?;
+        acc.prepare_register(v).await?
+    };
     "account quote-registry-write" "Account::quote_registry_write" {write: H<Arc<RegistryWrite>>} => { let q = sdk(cx)?.account().quote_registry_write(write.0).await?; let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) };
     "account submit-registry-write" "Account::submit_registry_write" {write: H<Arc<RegistryWrite>>, quote: H<SubmitQuote>} @sign => {
         cx.confirm(json!({"review": review(&write.0.review()), "quote": quote.0, "write": write.0.id(), "chain": write.0.chain(), "entry": write.0.entry(), "ua": write.0.ua()}))?;
@@ -657,6 +663,10 @@ calls! { cx;
     "subject-key secp256k1" "SubjectKeyArgs::secp256k1" {address: String} => js(SubjectKeyArgs::secp256k1(&address)?);
     "registration-blob from-json" "RegistrationBlob::from_json" {text: String} => js(RegistrationBlob::from_json(&text)?);
     "registration-blob to-json" "RegistrationBlob::to_json" (b: RegistrationBlob) => named("json", b.to_json()?);
+    "unsigned-registration chain" "UnsignedRegistration::chain" {registration: H<Arc<UnsignedRegistration>>} => named("chain", registration.0.chain());
+    "unsigned-registration ua" "UnsignedRegistration::ua" {registration: H<Arc<UnsignedRegistration>>} => named("ua", registration.0.ua());
+    "unsigned-registration writes" "UnsignedRegistration::writes" {registration: H<Arc<UnsignedRegistration>>} => named("writes", registration.0.writes());
+    "unsigned-registration families-left-out" "UnsignedRegistration::families_left_out" {registration: H<Arc<UnsignedRegistration>>} => named("families_left_out", registration.0.families_left_out());
     "registry-write id" "RegistryWrite::id" {write: H<Arc<RegistryWrite>>} => named("id", write.0.id());
     // the registry line of ua-rs-sign (merged 6e7e71142): the bound registry's walk and its targets
     "account ua-line" "Account::ua_line" {chain: String, ua: String} => { let l = sdk(cx)?.account().ua_line(chain, ua).await?; let v = serde_json::json!({"holder": l.holder, "kind": l.kind, "pqz_home": l.pqz_home}); handle(l, v) };
