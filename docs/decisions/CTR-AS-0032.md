@@ -7,3 +7,10 @@
 **Why.** The state must set the terms and the place the tax goes; the buyer must not. The public tax's `taxRecipient` is a SIGNING UA paid in public units and its rate is on the gross, so neither serves a hidden leg on the net.
 **Cost if wrong.** A payer that picks the tax account or the rate; a moderator that redirects a seller's tax (bounded by the event, an immediate set-back and the owner's revoke); or payments failing after every change of an entry.
 **Source.** Owner rulings of 2026-12-22 (the note's §8, questions 1, 10, 11, 27 to 31): one default tax account and a mapping seller → account under bit 21, tokens share nothing, a changed mapping refuses a payment in flight; the mode per token under bit 23 with the rate's notice rule; `minAmt` optional, on the net, fixed at creation. The spec's choice that the default is its own word, not `taxRecipient`: its §11, D2.
+
+Change (2026-12-22; owner: no, the pool spec's proposal O4; status: SPECIFIED, nothing built): **on the pool route the
+request's `buyer` word is a payer tag.** A payment from the PQZ pool has no payer UA to compare the word with. There a
+non-zero `buyer` must equal `keccak256` of a label, the chain, the token and the step-A record's amount commitment,
+which only the note's spender can open; a `single` request therefore names a tag. The struct, its type string, its
+purpose and every other check are unchanged, and a request naming a UA lands only on the route from the balance.
+Spec: [PPX-0031](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0031).

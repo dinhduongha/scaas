@@ -934,6 +934,7 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [CTR-PQZ-0054](decisions/CTR-PQZ-0054.md) | `fndsa512-multi`: one vector file from one generator; negatives name their refusal; the calibration corpus is generated and valid only | current | no |
 | [CTR-PQZ-0055](decisions/CTR-PQZ-0055.md) | `fndsa512-multi`: the gate step, the sets, fuzzing and the review | current | no |
 | [CTR-PQZ-0056](decisions/CTR-PQZ-0056.md) | The taxed confidential payment: one shared rule block, and `R_TX_TAX` from the confidential balance | current | yes |
+| [CTR-PQZ-0057](decisions/CTR-PQZ-0057.md) | The taxed confidential payment from the PQZ pool: `R_NOTE_OUT_TAX`, the taxed step B, under its own pool id | current | yes |
 
 ## 26. Networks — common model
 

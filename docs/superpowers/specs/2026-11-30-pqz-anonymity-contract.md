@@ -847,6 +847,14 @@ the record and the struct (§7.5), the proof; then the credit as PQP-0027, `feeB
 Open under `PAUSE` (the note is already spent). `wMemo = w XOR first 8 bytes of HKDF(fvkSeed, "SCAAS-PQZ-POOL-WMEMO-V1" ‖
 chainUid ‖ token ‖ nf ‖ salt)` (`fvkSeed` the full view branch, PQP-0090) lets a wallet stopped between the steps recover `w` (checked against `cw`).
 
+**Change (owner 2026-12-22; SPECIFIED, nothing built): a taxed step B.** A step-A record can also be consumed by
+`mtxPoolPayWithTax`, the taxed confidential payment from the pool, under its own pool id and op 17
+([CTR-PQZ-0057](../../decisions/CTR-PQZ-0057.md), [spec](2026-12-22-pqz-pool-taxed-payment.md)). What it adds to the
+rules of this spec, each defined there: PQP-0003's form rule gains one condition, proposed (a token with feature 23 is
+two-step, PPX-0002); PQP-0009's spend log gains event 6 (PPX-0043); a taxed payout blob is not in op 1's layout of
+PQP-0027 and is read by the blob record (PPX-0043, PPX-0044); PQP-0124's table gains the entry's row, relayed as step
+B (PPX-0040). Step A and step B above do not change.
+
 <a id="PQP-0029"></a>**PQP-0029 — `mtxPoolLink(PqzPoolLinkOpen l, PqzPoolLink link, bytes proof, PqzSignedVerdict
 pqzVerdict)`**, the link transaction (PQP-0036), no signature, anyone may send it (only the withdrawer can prove it):
 

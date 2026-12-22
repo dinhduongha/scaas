@@ -7,3 +7,11 @@
 **Why.** A scalar multiple of a ciphertext stays under the same key, is never a percentage and cannot be subtracted, so it moves no tax; a split the payer does not prove lets the payer send 2 % for 10 %. Only a relation that binds both legs to one rule, with the terms written by the token, makes an underpaying buyer unable to prove.
 **Cost if wrong.** A row that wraps modulo `q`, a term the payer can choose, or a group seed that opens another group: a tax that is not enforced, or an amount read by the wrong party. A relation change costs new ids, vectors in every client, the full pqz gate and an audit round.
 **Source.** Owner rulings of 2026-12-22, recorded with their questions in [research/2026-12-22-pqz-scalar-tax.md](../research/2026-12-22-pqz-scalar-tax.md) §8 and "Ready for spec": the relation and its own proof id; the rate on the net; tax modes as a menu with one general pair of bound rows and floor rounding; four fee modes, no `p_max`, no fee leg at a fee of 0; sealed-opening tokens from the start, grouped by trust, the fee leg its own group; no relayer check of its opening before relaying; an optional `payId` and envelope, never a clear `payNo`; both routes before the freeze, this one first. The spec's own choices and where it differs from the note: its §11; its owner questions, all ruled: its §12.
+
+Change (owner 2026-12-22; status: SPECIFIED, nothing built): **the pool route is specified**
+([CTR-PQZ-0057](CTR-PQZ-0057.md), [spec](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md)). It takes the rule block unchanged but for the points its PPX-0001
+lists. Three of them reach this entry's text. (1) In the pool the hidden fee leg **shares the payment group** on a
+registry-key token (owner 2026-12-22, the second answer to question 25); on the route from the balance it keeps its
+own group. (2) The blob record `taxedBlob` gains two flags (`pool`, `feeShared`) and the auditor's epoch, with two
+reads by blob address; a taxed pool blob holds no sender object. (3) On the pool route the seller's request names
+no UA: its `buyer` word is a payer tag ([CTR-AS-0032](CTR-AS-0032.md)'s Change).

@@ -483,10 +483,18 @@ a = "–"
 
 [[feature]]
 name = "PQZ taxed confidential payment"
-specs = ["2026-12-22-pqz-taxed-payment.md"]
-note = "Part 1: the shared rule block and `R_TX_TAX` (from the confidential balance). Follow-ups with their own specs: the pool route `R_NOTE_OUT_TAX`, Zether. Nothing built or measured"
+specs = ["2026-12-22-pqz-taxed-payment.md", "2026-12-22-pqz-pool-taxed-payment.md"]
+note = "Part 1: the shared rule block and `R_TX_TAX` (from the confidential balance). Part 2: `R_NOTE_OUT_TAX`, the taxed step B of the PQZ pool; sizes at `n2304-kmax4096` measured by a research spike, nothing else. Follow-up with its own spec: Zether. Nothing built"
 
 [[feature.part]]
+name = "from the confidential balance (`R_TX_TAX`)"
+s = "F–C–"
+p = "–"
+b = "–"
+a = "–"
+
+[[feature.part]]
+name = "from the PQZ pool (`R_NOTE_OUT_TAX`)"
 s = "F–C–"
 p = "–"
 b = "–"
