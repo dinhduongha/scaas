@@ -306,7 +306,7 @@ TASKS["7"] = [
     (
         # a source now discovered still taken for a decryption
         "read-by-a-discovered-source",
-        [(_P, '                .usable(purpose)\n', '                .usable(Purpose::Plain)\n')],
+        [(_P, 'Policy::Failover => self.usable(purpose).is_ok_and(', 'Policy::Failover => self.usable(Purpose::Plain).is_ok_and(')],
         _RB,
         'the source now discovered',
     ),
