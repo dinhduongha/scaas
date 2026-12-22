@@ -1,9 +1,9 @@
 # PQZ taxed confidential payment, part 2: from the PQZ anonymous pool, `R_NOTE_OUT_TAX`
 
 **Status:** SPECIFIED; nothing is built. Sizes and counts at `n2304-kmax4096` are measured by a research spike
-(§10); no time, no gas and no price is measured. Reviewed once by Fable in two areas and once by Codex in three runs
-(the relation and its keys, the contract side, the wallet and privacy), each P1 and P2 verified before its fix
-(ARCH-POS-0037); not re-reviewed since. Every relation, derivation and format here is
+(§10); no time, no gas and no price is measured. Reviewed once by Fable in two areas and by Codex in three runs
+(the relation and its keys, the contract side, the wallet and privacy) and a closing run, each P1 and P2 verified
+before its fix (ARCH-POS-0037); not re-reviewed since the closing fixes. Every relation, derivation and format here is
 **UNAUDITED** design. Date 2026-12-22. PQZ only: the Zether pool's taxed payment is its own later spec and is never
 lumped with this one (PQZ ≠ Zether).
 
@@ -88,7 +88,7 @@ entry (§7), privacy (§8) and every layer the change reaches (§9).
 | PTX-0001, the twelve words, their order and ranges | unchanged, with two sources that differ: word 0 `payee` is the step-A record's `recipient` (state), not a call argument; there is no payer signature, so "the call, signed" reads "the call, bound by `ctx`" ([PPX-0030](#PPX-0030)) |
 | PTX-0002, the rule (L), (U), (M), (F) | unchanged. **(R) differs:** the pool statement has no public fee word, and the sum is an equation, `N + T + F = w` with `w < 2^64` the amount step A committed ([PPX-0015](#PPX-0015)); `F = 0` without a fee leg |
 | PTX-0003, PTX-0004, tax and fee modes | unchanged. Fee mode (b) is the pool's public `feeB`, fixed at step A and paid to the taxed step B's `feeRecipient`; a fee leg requires `feeB = 0` ([PPX-0042](#PPX-0042)) |
-| PTX-0005 to PTX-0009, PTX-0014, configuration and features | unchanged: the same state, setters, bits and refusals serve both entries of a token (`minAmt` as PTX-0005 has it; the per-seller tax account under bit 34 `TAX_ACCOUNT`, which holds that mapping only, R21). **One difference:** a disable of feature 23 refuses the setters and route (1)'s entry as PTX-0014 says, and does not refuse this route's entry, which finishes a note already spent ([PPX-0042](#PPX-0042) step 1, O8) |
+| PTX-0005 to PTX-0009, PTX-0014, configuration and features | unchanged: the same state, setters, bits and refusals serve both entries of a token (`minAmt` as PTX-0005 has it; the per-seller tax account under bit 34 `TAX_ACCOUNT`, which holds that mapping only, R21). **One difference:** a disable of feature 23 refuses bit 23's setters and route (1)'s entry as PTX-0014 says, and does not refuse this route's entry, which finishes a note already spent ([PPX-0042](#PPX-0042) step 1, O8); what stays settable and what is final after it is [PPX-0021](#PPX-0021)'s |
 | PTX-0015, the class | unchanged: the payer names a live class of the token; the contract sees no seller's request; the invoice is off chain. Here the class is a field of the struct `ctx` hashes, where route (1) has it under the buyer's signature ([PPX-0031](#PPX-0031)) |
 | PTX-0010, PTX-0011, `payId` and the envelope | unchanged; the family is `pqz-pool` (2); the version is the one `paymentKemLatest(ua, 2)` names; `seedPay` is the payment seed of [PPX-0013](#PPX-0013) |
 | PTX-0016, the sealed reference | unchanged in key, plaintext and bytes, over the pool's `seed_grp(1)`; `auditorUA` is the auditor of the step-A record's epoch. The payee's, the tax account's and the auditor's reading order is unchanged. **The payer's differs:** a pool blob's `ownTag` is zero, so the payer, and the holder of an exported full view key, read the reference after their own re-encryption of the group equals the stored bytes ([PPX-0013](#PPX-0013)) |
@@ -323,8 +323,10 @@ key's stored `R_REG` proof does not verify for either related key's bytes).
   **one read at one block**:
   - *the assignments:* `taxAccountOf(seller)`, the seller being the step-A record's `recipient`, which the payer
     committed itself; the token's auditor mode, and the auditor UA of the step-A record's epoch. The payer holds
-    that epoch from its own step A and its spend log page ([PPX-0044](#PPX-0044)), never from a read keyed by
-    its `nf`; an auditor replaced between the steps is still the one of that epoch;
+    that epoch from its spend log page ([PPX-0044](#PPX-0044)), never from a read keyed by its `nf`: it is the
+    epoch current when step A **landed**, which step A's struct does not name, so the payer compares it with
+    what it confirmed before it builds on it ([PPX-0030](#PPX-0030)). An auditor replaced between the steps is
+    still the one of that epoch;
   - *per party it encrypts to* (the seller, the tax account, a fee payee, that auditor): the current version of
     its PQZ key at the token's class and scope, the key, **its registration evidence** and, on an opening token,
     its opening KEM key;
@@ -520,11 +522,18 @@ carry of −1), which the unmutated circuit rejects. An end carry of +1 is not a
 limbs chosen freely is refused by the range and by nothing else), since in the whole relation `c = m` also
 breaks the low-limb equation (`Σ lo_j ≤ m·(2^32 − 1) < 2^32·m`); the relation keeps the pool's conservation
 test with the range mutant. Each mutant is shown beside its accepted control. **The cache:**
-`tests/pool_tax_cache.rs` `pool_tax_cache_equals_rebuild` (for each shape, successive statements that differ in
-one of `ρ_lo`, `ρ_hi`, `p_lo`, each from 0 to a non-zero value and between two non-zero values: the cached
-combination equals the rebuilt circuit's at the same challenge and both verify the proof; a proof made for a
-tax one below (L) at the true rate is rejected by both; on the preload, the file and the on-demand provider,
-native and wasm32; a mutant cache built at the zero statement alone accepts that proof and turns it red). The cheat rows are in the vectors (`cheat.json`, as the pool's `cheat_noteout_cw`).
+`tests/pool_tax_cache.rs` `pool_tax_cache_equals_rebuild` (for each shape and **each rate word that shape
+carries**: `ρ_lo` and `ρ_hi` on every shape, `p_lo` on the two shapes with the fee leg only, a two-leg
+statement's word 8 being 0 by the decoder ([PPX-0014](#PPX-0014)). Successive statements differ in that one
+word, from 0 to a non-zero value and between two non-zero values, the other rate words non-zero and fixed: the
+cached combination equals the rebuilt circuit's, coefficient for coefficient, at the same challenge, and both
+verify the statement's proof; on the preload, the file and the on-demand provider, native and wasm32. **One
+mutant per word**, a cache that leaves out that word's terms: each turns the comparison red on the statements
+that vary its word, with the other two words' terms present, so no mutant is covered by another. The comparison
+is what kills them: no proof is said to tell a mutant cache from the true one unless the run shows that mutant
+accepting it. End to end, a proof the test-hook prover makes for a tax one below (L) at the true rate is
+rejected by the cached and by the rebuilt verifier, beside the accepted proof of the same statement family).
+The cheat rows are in the vectors (`cheat.json`, as the pool's `cheat_noteout_cw`).
 
 ### 4.5 Why a wrong payment cannot verify
 
@@ -607,8 +616,15 @@ vector's).
   `w`. **A raised `minAmt` is treated as a changed class is:** the proof made for the old value is refused by
   PTX-0009's name for it, and a new split needs `N ≥` the new value, which `w` may not leave (below).
 - **Three more changes.** (1) **Feature 23 is disabled between the steps: this entry stays open**
-  ([PPX-0042](#PPX-0042) step 1, O8). The setters are refused from then on, so the classes, the accounts and
-  `minAmt` are the ones in force at the disable, and a taxed step B is proven against them. A feature switch so
+  ([PPX-0042](#PPX-0042) step 1, O8). A disable is final (PTX-0014), and from then on **bit 23's setters are
+  refused for good**: the class setter, the retirement, the default tax account and `setConfMinAmt`. **Two
+  setters stay available**, each while its own feature is set: a seller's tax account under bit 34 and the fee
+  floors under bit 33 (PTX-0014's rows), so a mapping and a floor can still change under a record.
+  **What was announced before the disable matures at its `eta` as announced** (a tightened class, a retirement,
+  a raised `minAmt`), and can no longer be cancelled, since the setter that would cancel it is refused: the rule
+  PTX-0014 writes for the floors under feature 33, read here for feature 23, where part 1 does not say (C6,
+  [§14](#14-owner-questions)). So a taxed step B after the disable is proven against the terms in force at its
+  landing, which differ from those at the disable only by what was already announced. A feature switch so
   never closes a way out of a spent note; route (1)'s entry is closed by the same disable (PTX-0014). (2) A second
   live class is added: nothing changes for a payment, which names its class ([PPX-0031](#PPX-0031)). (3) The tax account is the auditor of the record's epoch though no longer the
   current auditor (the setter checks the current `auditorUA` only): `AuditorAsParty` on every record of that
@@ -631,9 +647,21 @@ vector's).
   |---|---|---|
   | The seller is denied or not eligible, and not frozen | `PoolRecipientRefused`, until the issuer allows it again or freezes it (pool ruling 16: an issuer that never acts holds the payout, accepted) | the same refusal, by the same read (P11) |
   | The seller rotated its key; the link is pending; on `OFFCHAIN` the verifier refuses a key or is not reachable | re-prove at the new version; wait for the link; wait for the verifier | the same |
-  | No live class; the tax account frozen, denied, not eligible, the epoch's auditor, or without a usable key; no split of `w` | not concerned | refused by its name until the holder of bit 23 or 34, or the issuer, acts; a fee payee's seat is met by another relayer |
+  | No live class; the tax account frozen, denied, not eligible, the epoch's auditor, or without a usable key; no split of `w` | not concerned | refused by its name until the holder of bit 23 or 34, the issuer or the account's holder acts; **for good** where the act needs a setter whose feature is disabled (below); a fee payee's seat is met by another relayer |
   | `PAUSE`; a disable of feature 23 | open | open (P9; step 1) |
   | The chain's limits (below) | by the form's size | by the form's size |
+
+- **A wait, or closed for good.** A hold of the table ends when someone acts. Where the act is a setter and the
+  setter's feature is disabled, nobody can act again, because a disable is final (PTX-0014): feature 23 for a
+  class, the default tax account and `minAmt`; feature 34 for a seller's entry. **The taxed form of a record is
+  then closed for good.** The cases: no live class with feature 23 off (the last class retired before the
+  disable, or its announced retirement maturing after it), since no class can be added again; a tax account
+  that is the record's epoch auditor and can no longer be remapped; terms that leave `w` no split and can no
+  longer be relaxed. **The untaxed form is closed for good by nothing.** Its checks are the pool's, unchanged
+  (PQP-0028): it reads no class, account, floor, `minAmt` or tax feature, this spec adds no check to it, and
+  each of its holds is lifted by the payer's new proof, by the link landing, or by the issuer's allow or freeze
+  (pool ruling 16). **So after step A no order of authority actions leaves a record without any payout for
+  good: the untaxed step B remains.** What can still stand in its way is a chain's block limit, next.
 
 - **The fits, per token class, at `n2304-kmax4096` with the auditor** ([§10](#10-numbers), against a per-transaction
   cap of `2^24` and the example block of 60 M): on a **registry-key** token every form fits (untaxed 35.7 M,
@@ -641,7 +669,8 @@ vector's).
   two-leg form is 44,589,252 and fits; the taxed form with a fee leg fits neither limit. So on an audited
   opening token under that block **the taxed two-leg form is the only one the chain holds**, and whatever
   refuses it there (the last class retired, the tax account frozen, no split of `w`) leaves a record that waits
-  for the authority to act or for a block limit of at least 61,418,052. That gap exists **only because of the
+  for the authority to act or for a block limit of at least 61,418,052; where the taxed form is closed for good
+  (above), for that block limit alone. That gap exists **only because of the
   block limit**: no rule of the token closes the untaxed form, and no form is removed for a limit (P4). The
   untaxed form does not fit that block today, before this spec. Without the auditor the untaxed step B of an
   opening token is about 58.6 M [estimate: the audited figure less the auditor's copy, opening and version,
@@ -661,6 +690,19 @@ the terms in force and the tax account is credited; `setConfMinAmt` and a class 
 in a fresh state the untaxed step B lands; a step A made after the disable is finished taxed too; the control
 of the refusal is a token created without feature 23, which has no class: `ConfTaxNotConfigured`; a mutant that
 puts the entry behind `requireFeature(23)` turns the first case red),
+**`test_between_lastClassRetired_thenDisabled_untaxedLands`** (after step A the last live class is retired and
+its notice passes, then feature 23 is disabled: `setConfTaxClass` for a new id is `FeatureNotSet(23)`, the taxed
+step B is `ConfTaxNotConfigured`, and the untaxed step B of the same record lands; the same with the disable
+first and the announced retirement maturing after it; the control is the taxed step B landing before the
+retirement; a mutant that puts the untaxed step B behind a live class or behind `requireFeature(23)` turns it
+red), **`test_between_announcedMaturesAfterDisable`** (a class tightened from 8 % to 10 % and a raise of
+`minAmt`, each announced, then feature 23 disabled before either `eta`: before the `eta` the proof made for
+8 % lands; after it that proof is `TaxTermsMismatch` and one made for 10 % and the new `minAmt` lands; the
+class view reads the same words as the entry at both times; a mutant that keeps the words of the disable lands
+the 8 % proof after the `eta`), **`test_between_featureDisabled_otherSettersOpen`** (after the disable of
+feature 23 a holder of bit 34 remaps the seller and a holder of bit 33 lowers a floor: each old proof is
+refused by PTX-0009's name and a new one lands, the remapped account credited; with feature 34 disabled too
+the remap is `FeatureNotSet(34)`, the control of the refusal),
 `test_between_secondClassAdded` (the payment, which names class 1, lands in class 1),
 `test_between_classRetired` (the named class retired with another live: `ConfTaxClassRetired`, then lands
 naming the other; the last live class retired: `ConfTaxNotConfigured`, and the untaxed step B lands),
@@ -721,8 +763,10 @@ authorization, and `ctx` carries what the payer would have signed.** A pool spen
   difference is `PolicyRefused` with no prover called. Shown, from the same values the structs and the witness
   take:
   - the chain and the token; the seller (step A's `recipient`); the tax account, from the build read
-    ([PPX-0013](#PPX-0013)); whether the token has an auditor and a link, and the auditor's UA;
-  - the class the payment names, with its mode and bounds, and `minAmt`;
+    ([PPX-0013](#PPX-0013)); whether the token has an auditor and a link, and the auditor's UA **at the build
+    read, with the line that the auditor in force when step A lands is the one that reads the payment** (below);
+  - the class the payment names, with its mode and bounds, and `minAmt`; a change or a retirement of that
+    class and a raise of `minAmt` already announced, each with its `eta`, as the build read's views give them;
   - **the amounts of the whole operation:** the note spent and its value, `w`, `N`, `T`, **the fee payee and `F`,
     a hidden fee included, as an amount and as a share of `w`**, step A's public `fee` and its recipient, `feeB`
     and `feeRecipient`, the link's `feeL`, and the change `v′`; they add up to the note's value on the screen as
@@ -736,7 +780,22 @@ authorization, and `ctx` carries what the payer would have signed.** A pool spen
   The confirmation is bound to all of them, the key versions and each `salt` aside from display included: a
   field of either struct that is not in the returned list fails the test below. **A changed build asks again:**
   a rebuild of step B after a refusal (a new split, another tax account, a rotated key, another class) shows
-  the changed values and waits; an unchanged resend does not. `F` has no upper bound
+  the changed values and waits, the warnings of [PPX-0050](#PPX-0050) counted again for the rebuilt payment's
+  class and fee mode among them; an unchanged resend does not.
+- **The auditor is fixed when step A lands, not when it is confirmed.** Step A's struct names no auditor and no
+  epoch; the token records the epoch current at landing (PQP-0028). An auditor replaced after the confirmation
+  and before step A lands is so the record's auditor, and the link and either step B encrypt to it. No field of
+  step A can bind the confirmed one, and step A is unchanged (P1), so the wallet holds the rule: **the
+  continuation compares before it builds.** Once step A's record is on a page, the builder compares its
+  `auditorEpoch`, that epoch's UA and the current key version of every party with the confirmed preparation,
+  before the link or a step B is encrypted, proven or released. Equal: it goes on with no second question.
+  Different: the changed values are shown and it waits, as for any changed build; nothing is encrypted to the
+  new auditor before the answer. **What is disclosed by then is step A alone**, which carries no ciphertext for
+  an auditor: its public words ([§8.1](#81-who-learns-what): the seller, `cw`, the fees, the change leaf and
+  its index), with `w` committed to the seller for good. The new auditor has read nothing of this payment. The
+  payer then finishes under the new auditor, which reads `N`, `T`, `F` and with the link the deposit, or leaves
+  the record unfinished: no entry returns `w` ([PPX-0021](#PPX-0021)). A key the same auditor rotated inside the
+  epoch is the lesser case: the same reader, a new version, shown as a rotated key. `F` has no upper bound
   ([§8.5](#85-residual-risks)), so a caller above the SDK could send `w − N − T` to a UA of its own behind the
   word "fee": **the builder warns when `F` is above the relayer's quote for this payment or, without a quote,
   above the public floor `feeFloor + ⌊feeRateLo·N/10^6⌋`.** PTX-0015's warning before a `payId` is paid twice
@@ -761,6 +820,13 @@ SDK **`pool_tax_one_confirmation`** (against anvil: before the confirmation step
 is called, by counters; after it step A, the link where on, and step B are sent with no second question; a key
 rotation of the tax account between the steps: the rebuilt step B is shown and waits; a mutant that sends step
 A and asks at step B turns the first case red, and one that rebuilds silently the third),
+**`pool_tax_auditor_replaced_before_landing`** (the confirmation shows auditor A; B replaces A after it and
+before step A lands, so the record holds B's epoch: the link and step B are not built, the encryption and the
+prover called 0 times by counters, B is shown and the flow waits; after the answer both are built to B's key
+and land; the control with no replacement goes on with no second question. Apart from it, A rotates its key
+inside the epoch after step A landed: the rotated version is shown and waits. Mutants: one that continues
+with the record's auditor without asking turns the first case red; one that builds for the confirmed auditor
+A is refused at landing, the statement holding B's key: `ProofRejected` on a `PRECOMPILE` token),
 **`pool_tax_only_checked_build_proves`** (each other exported route that reaches a prover with the spend handle,
 asked for op 17 with a caller's statement, a caller's witness and through the pool's generic prove, one case each:
 refused, the prover never called; the control is the checked build, which proves once; a mutant that admits op 17
@@ -833,8 +899,9 @@ Its `selector_audit/` class is `PERMISSIONLESS(a proof of the recorded obligatio
 stays open under `PAUSE` (bit 7), as both step B entries do: the note is already spent, and a pause that closed
 only the taxed form would leave the untaxed one as the way out (ruled, P9). *Tests:* `PqzPoolTax.t.sol`
 `test_direct_anyone`, `test_relayerBound` (`PoolNotRelayer()`), `test_feeModeA_lands`, `test_batch_refused`
-(the entry inside `mtxBatch`: `MtxNotBatchable`; a mutant that leaves the selector out of `_isPoolEntry` runs
-it), `test_openUnderPause`; `selector_audit/` and the node's allow-list equality tests in both directions.
+(the entry inside `mtxBatch`: `MtxNotBatchable`, asserted by its name; a mutant that leaves the selector out
+of `_isPoolEntry` loses that name and is stopped by the ordinary selector allow-list's refusal instead, since
+the entry is not on `_uaAllowed`: the batch does not run it either way), `test_openUnderPause`; `selector_audit/` and the node's allow-list equality tests in both directions.
 
 <a id="PPX-0041"></a>**PPX-0041 — Named, typed parameters; nothing packed.** The arguments are the typed struct
 `PqzPoolPayWithTax`, the output object `PqzPoolTaxOutput`, `bytes proof`, and
@@ -883,8 +950,9 @@ carries the same names in snake case (`tax_class`, `sealed_ref`, never `pay_ref`
    `PoolDisabled()`, `PoolTokenMismatch()`, `ChainUidMismatch`, `PoolExpired()`, `PoolNotCanonical()`); a live
    class exists (`ConfTaxNotConfigured()`). **The entry does not read feature 23** (O8): a token that never had
    the feature has no class, since every setter is refused there, and stops at `ConfTaxNotConfigured()`; a token
-   whose feature was disabled keeps the classes in force and this entry, so the disable closes no way out of a
-   note already spent ([PPX-0021](#PPX-0021)). PTX-0014's rows for features 33 and 34 read the same way.
+   whose feature was disabled keeps the classes in force, with what was announced before the disable maturing
+   as announced, and this entry, so the disable closes no way out of a note already spent
+   ([PPX-0021](#PPX-0021)). PTX-0014's rows for features 33 and 34 read the same way.
 2. The record: known and unconsumed (`PoolStepAUnknown()`, `PoolStepAConsumed()`); with the link, landed
    (`PoolLinkPending()`); `relayer ≠ 0` ⇒ `msg.sender == relayer` (`PoolNotRelayer()`).
 3. The fee mode: with `feePayee ≠ 0` the record's `feeB` is 0, else `PoolFieldForMode()` (a payment is one fee
@@ -972,7 +1040,8 @@ denied case at `feeB = 0`. **Backstops no entry sequence reaches** (the payee as
 step A; a `feeB` above `maxFee`, refused at step A) are tested with the record written by the test's own storage
 write, apart from the entry tests. **First refusals:** `test_refusalOrder` pins, for a call that breaks two
 checks, the earlier one: a retired class beside a stale key version is `ConfTaxClassRetired`; no live class is
-`ConfTaxNotConfigured` whatever else. `test_verdict_idBound` (on an `OFFCHAIN` token, for
+`ConfTaxNotConfigured` whatever a later step would refuse, once the pool's common checks of step 1 pass (an
+expired call on a token with no live class is `PoolExpired`, its own case). `test_verdict_idBound` (on an `OFFCHAIN` token, for
 each matrix: a verdict whose field 2 is the token's `poolTaxPsid()` lands; the same verdict bytes signed with
 `poolPsid` in field 2, and one with the token's PQZL id, are `PqzVerdictMismatch(2)`; a mutant that passes
 `poolPsid` to the check turns the positive red); `test_noGasCondition_inEntry` (the form `(1, 1, 2, 1)` lands under a block limit
@@ -1106,8 +1175,15 @@ from it.**
   in `other`. **The kinds are the ones the token's key class has, as built:**
   - on a **registry-key** token, `RECEIVER_X` (kind 1) by the leg's owner and `AUDITOR` (kind 2) by the auditor of
     the entry, whose copy's window is the leg's index in its group ([PPX-0012](#PPX-0012)): 0, 1, 2 in the
-    shared group, and 0 for a fee leg in its own group. There is no `SENDER_S` disclosure: a pool payout has no
-    sender key;
+    shared group, and 0 for a fee leg in its own group. **`SENDER_S` (kind 0) is the built view's too:** the
+    relation takes the leg owner's key, the group's `u` and the leg's `v`, and no sender key
+    ([CTR-PQZ-0014](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0014)), so the token builds the kind-0
+    statement of the selected leg as for any entry, with no window. Whoever re-derives `r_g` and the leg's `e2`
+    can prove it: the payer from `seed_pay`, and the bytes of its full view key (whose handle refuses to prove,
+    PQP-0126). It discloses an amount its prover chose itself, and shows that the prover holds the payment's
+    randomness. What a pool payout lacks is not the capability but a **subject**: the verifier service
+    authenticates no role 1 for it ([PPX-0063](#PPX-0063)), so on a registry-key `OFFCHAIN` token no kind-0
+    verdict of a pool entry is signed, and on a `PRECOMPILE` token the view verifies the proof itself;
   - on an **opening** token, the one kind `SENDER_S` (kind 0), which a holder of the leg's seed proves: the
     leg's owner, and the auditor from its opening. Kinds 1 and 2 are `OpUnsupported()` there before any blob is
     read (CTR-PQZ-0014's Change), so no window applies.
@@ -1129,20 +1205,37 @@ from it.**
     each envelope the payment KEM record of its recipient at the `kemVersion` the blob names. `seed_pay` takes
     those key hashes and an envelope is re-opened from that public key, so without this a payer would fetch
     them for its own payments only, and that read would point at them. For every **pending** step-A record of
-    a token with a live class, matched or not, at every incremental read: `taxAccountOf(recipient)` and that
-    account's current key record (on an opening scope with its opening KEM key), beside the recipient's and the
-    epoch auditor's, which PQP-0092 reads already. A cache miss is filled on this schedule for the whole page,
-    never for one entry.
-  - **The payer between the steps** reads nothing keyed by its payment. It holds `nf`, `w`, `ρ_w`, `cw`, the
-    recipient and the auditor's epoch from its own step A; that step A landed it learns from its spend log pages
-    (event 3); the classes, the floors and `minAmt` are reads about the token; the tax
-    account and the keys of its pending record come with the schedule above, as they do for every wallet. The
-    build read of [PPX-0013](#PPX-0013) for a rebuild is that schedule's read at one block.
+    a token with a live class, matched or not, at every incremental read, **everything a rebuild of its taxed
+    step B can need**: `taxAccountOf(recipient)`; for the recipient, that account and the epoch's auditor the
+    current key record (on an opening scope with its opening KEM key) **with its registration evidence**
+    (`proven`, or on an `OFFCHAIN` scope the stored proof, whose bytes and check PTX-0043's cache keeps while
+    the current evidence is compared at every read); and
+    for the recipient and that account, the two UAs an envelope can go to, `paymentKemLatest(ua, 2)` and the
+    record at that version. PQP-0092 reads the recipient's and the epoch auditor's key records already; the
+    rest is new here. **A fee payee is in no page before step B:** it is the caller's input, named by a
+    relay's quote. Its current key record and evidence are read, at every incremental read and with a payment
+    pending or not, for the hidden-fee UA of **every relay the wallet is configured with for the token**: a
+    read keyed by the wallet's relay list, never by a payment. A relay named for one payment only is read at
+    that build; the read tells its node that this client prepares a hidden-fee payment through that relay, and
+    names no record. A cache miss is filled on this schedule for the whole page, never for one entry.
+  - **The payer between the steps** reads nothing keyed by its payment. It holds `nf`, `w`, `ρ_w`, `cw` and
+    the recipient from its own step A; that step A landed, and under which auditor epoch, it learns from its spend
+    log pages (event 3 and the step-A record); the classes, the floors and `minAmt` are reads about the token;
+    the tax account, the keys, their evidence and the payment KEM records of its pending record, and its
+    relays' hidden-fee keys, come with the schedule above, as they do for every wallet. The
+    build read of [PPX-0013](#PPX-0013) for a rebuild is that schedule's read at one block, served as PTX-0043
+    says; it holds every input of a rebuild, two envelopes and a hidden fee leg included.
   - **Before step A the seller is in no page.** The first build read then asks for `taxAccountOf(seller)` and
     that account's keys: a read keyed by the destination, which the untaxed flow avoids by the payout-key
     bundle (PQP-0092). The node that serves it, or the three under the agreement option, learn that this client
-    prepares a payment to that seller, and when. It is a stated limit ([PPX-0050](#PPX-0050)); the seller's own
-    keys still come from its bundle.
+    prepares a payment to that seller, and when. It is a stated limit ([PPX-0050](#PPX-0050)). **The bundle
+    does not replace the read for the seller's own key either:** it carries a version, the key bytes and the
+    opening KEM key, and neither registration evidence nor proof that its version is still the current one,
+    both of which [PPX-0013](#PPX-0013) takes from the protected read. So the same read returns the seller's
+    current key record, its evidence and, where an envelope is asked, its payment KEM record; it names the
+    seller already and so tells the node nothing more. The builder encrypts to what the read returns; a bundle
+    that differs from it (a version, key bytes, an opening KEM key) is not used and the difference is shown
+    with the key versions of the confirmation.
   - **A reader keyed by its own UA** (a pending slot of the payee, the tax account's holder or the fee payee)
     reads `taxedBlob` of the slot's blob before it parses. The slot's `(blob, uOff, vOff)` is correct unchanged
     for decrypting a credit; what needs the record is everything else: the opening (the payee's is the first, the
@@ -1154,7 +1247,7 @@ from it.**
   | Payer (recovery from its seed) | the spend log pages → every event-6 entry's nullifier record → `outBlob` → `taxedBlob` → `other` → the keys of the tails and the envelopes' KEM records, all of them; its own are the ones whose re-encryption under `seed_pay` equals the stored bytes ([PPX-0013](#PPX-0013)). It recovers `N`, `T`, `F`, `payId`, and `payNo` where a carrier is in the blob |
   | Payee, tax account's holder | its pending slot → the main blob → `taxedBlob` → `taxClass`, `auditorUA`, its `v`, its opening, `payId`, the envelope of its role or `sealedRef`. Its amount and `payId` always; `payNo` only from a carrier it can open |
   | Fee payee | its pending slot → the main blob (`feeShared`) or the fee blob (`part = 2`, then `other` for the parties and `payId`): `F` |
-  | Auditor | the spend log pages → every event-6 entry's nullifier record → `outBlob` → `taxedBlob`, whose `auditorEpoch` tells it which are its own → its copies and opening, `sealedRef`; `other` for the fee group. It does not start from `entryRef`: a page gives the record's key, a hash of `nf`, and `entryRef` needs `nf` itself. What the link adds (which deposit) it reads under PQP-0036's rule, on an `OFFCHAIN` token only with the verified op 14 evidence that rule asks |
+  | Auditor | the spend log pages → every event-6 entry's nullifier record → `outBlob` → `taxedBlob`, whose `auditorEpoch` tells it which are its own → its copies and opening, `sealedRef`; `other` for the fee group. It does not start from `entryRef`: a page gives the record's key, a hash of `nf`, and `entryRef` needs `nf` itself; a disclosure of a leg so needs a reference it does not get from the pages ([PPX-0045](#PPX-0045)). What the link adds (which deposit) it reads under PQP-0036's rule, on an `OFFCHAIN` token only with the verified op 14 evidence that rule asks |
   | The verifier service, a disclosure of any leg, and a reader that already holds `entryRef` | `entryRef` → `taxedEntry` (`entryPtr`) → the main blob and its record; `other` for the fee group |
 
 *Tests:* **`test_builtReaders_onTaxedPoolEntry`** (for each form, with and without envelopes or the reference:
@@ -1172,7 +1265,10 @@ holder check and the reference, and one that leaves the epoch out of the fee blo
 case red); `test_disclosure_taxedPoolEntry_byRecord` (on a registry-key token, kinds 1 and 2 of each leg: the
 auditor's windows 0, 1, 2 in the shared group at `n2304-kmax4096`, and 0, 1, 0 at `n2048-kmax1024`, where the fee
 leg is its own group; on a payment with one envelope and one with none. On an opening token kind 0 of each
-leg, by its owner and by the auditor, and kinds 1 and 2 `OpUnsupported`. Mutants: the window fixed at 0 turns
+leg, by its owner and by the auditor, and kinds 1 and 2 `OpUnsupported`. **Kind 0 on a registry-key
+`PRECOMPILE` token:** for each leg a proof made from the payment's `seed_pay` verifies for the true amount and
+is rejected for the amount plus one, the control; the statement the view builds holds the leg owner's key and
+no sender key. Mutants: the window fixed at 0 turns
 the shared group's legs 1 and 2 red; the window taken as the leg index `j` turns the two-group fee leg red;
 leg 2 looked for in `other` when `feeShared` turns it red); `ua-rs` **`pool_tax_reader_checks_record`** (a tax account's wallet on an opening token: with the
 record it takes the second opening and accepts the credit; the control reader of an untaxed payout is unchanged; a
@@ -1181,18 +1277,35 @@ test red); SDK **`pool_tax_read_trace_payer_equals_nonpayer`** (two wallets scan
 taxed payments, one the payer of some and one of none: the ordered list of RPC calls of the two is equal, call
 for call, and holds no call keyed by a nullifier, a blob chosen by a match, or the statement view; **the same
 after a party of a landed payment rotated its key and with both caches empty**, and after the payer re-opened
-its envelopes; a rebuild between the steps adds no such call either; mutants, each turning it red: one that
+its envelopes; a rebuild between the steps adds no such call either; **the rebuild with every input moved:**
+a pending record with two envelopes and a hidden fee leg whose seller, tax account and fee payee each rotated
+their key, and whose seller and tax account each published a newer payment KEM version, between the steps;
+both wallets configured with the same relay and both caches empty: the payer's rebuild lands at the new
+versions and its call list still equals the non-payer's; mutants, each turning it red: one that
 fetches only the matched entries' blobs, one that fetches a tail's key version or an envelope's KEM record for
-matched entries only, one that reads `taxAccountOf` for its own pending record only, and one that calls
-`poolStepA(nf)` before the rebuild); `test_reads_recoverWithoutEvents` (after one payment of each form and with no log read, each reader of
+matched entries only, one that reads `taxAccountOf` for its own pending record only, one that reads
+`paymentKemLatest` or the registration evidence for its own pending record only, one that reads the fee
+payee's key at the rebuild only, and one that calls
+`poolStepA(nf)` before the rebuild); `ua-rs` **`pool_tax_bundle_not_evidence`** (before step A, a seller's
+bundle at key version 1 while the read gives version 2 as current: the build encrypts to version 2 and shows
+the difference; a bundle whose key the read returns with no `proven` and stored proof bytes that fail `R_REG`:
+`KEY_REGISTRATION_UNVERIFIED`, the encryption called 0 times; the control, a bundle equal to the read, builds;
+a mutant that takes the seller's key from the bundle alone encrypts to version 1 and builds the second); `test_reads_recoverWithoutEvents` (after one payment of each form and with no log read, each reader of
 the table reaches its objects by views alone; the auditor from the pages and never from an `entryRef` it was
-handed).
+handed; **the starting point of a disclosure:** the same readers, with the views alone, hold no `entryRef`:
+a disclosure asked with the page's record key in its place is `UnknownEntry`, and with the `entryRef` of the
+`Credited` log of that credit it verifies, the control).
 
 ### 7.4 Events, reads and refusals
 
 <a id="PPX-0045"></a>**PPX-0045.** Events carry no amount but the public `feeB`: one `Credited` per leg as today,
 and `PoolPaidWithTax(nf, payee, taxAccount, feePayee, feeB, payId, taxClass, blob, feeBlob)`. **No reader needs an
-event.** Reads, all from state: `poolTaxPsid()`; the statement view (the node and the verifier service; never a
+event to read what it was paid, what it audits or what it paid.** A disclosure is another matter: it names its
+entry by `entryRef`, which is a hash over `nf`, and state gives `nf` to nobody: a page holds the record's key
+`keccak256(abi.encode(nf))`, and no blob or slot holds `entryRef`. The payer holds `nf`. The payee, the tax
+account's holder and the fee payee take `entryRef` from the `Credited` log of their credit, the auditor `nf`
+from this event, or each is handed it; a wallet restored from state alone reads its amounts and starts a
+disclosure only once it has that reference. Reads, all from state: `poolTaxPsid()`; the statement view (the node and the verifier service; never a
 wallet, [PPX-0044](#PPX-0044)); `taxedBlob` with the auditor of the landing, and `taxedEntry(entryRef)`
 (PTX-0034); a blob's bytes by its address, the fee blob's too (the code of an SSTORE2 pointer after its one-byte
 prefix, the read the built clients use for every pending slot's pointer; as in PTX-0035, no view is added for
@@ -1244,13 +1357,13 @@ row that depends on how a compliant node or relayer behaves says so.
 | Party | Able to learn | Not able to learn |
 |---|---|---|
 | Public | the above; `N ≥ minAmt`; in T1 the rate; the feasible deposits of [PPX-0050](#PPX-0050), down to one where the public values leave one | `N`, `T`, `F`, `w` beyond the public bounds; which of several feasible deposits paid; whether ten payments to a seller come from ten buyers or one, where their feasible sets do not tell |
-| Seller | `N`; `payNo` when given on chain; `payId`, so which order when it gave that `payId` to one customer; on an opening token also `T`. **A seller that created the spent note for its customer** (a deposit for another owner under `CREATOR`, PQP-0033) recognizes its spend and reads the amounts and the change of its line | the buyer's UA and deposit otherwise; `F` |
+| Seller | `N`; `payNo` when given on chain; `payId`, so which order when it gave that `payId` to one customer; on an opening token also `T`. **A seller that created the spent note for its customer** (a deposit for another owner under `CREATOR`, PQP-0033) recognizes its spend and reads the amounts and the change of its line, for the notes whose `ρ` it knows ([PPX-0050](#PPX-0050)); under `LINEAGE` it does not | the buyer's UA and deposit otherwise; `F` |
 | Tax account's holder | `T`, the seller, the class. `N`: in T1 within `10^6/ρ` units, in T2 within the bounds, in T3 only `N ≥ minAmt`; on an opening token exactly, with `payNo` when given (P5). On a registry-key token `payNo` only with the second envelope | the buyer and the deposit, unless it holds the auditor-link key or is the feasible set's last member; `F` |
-| Fee payee | `F`, **from the moment it holds the payment's bytes**: a fee payee that is also the relayer has them before inclusion and can open its leg then; any other at landing. In (d) `minAmt ≤ N < 10^6·(F + 1)/p_min`; in (c) nothing about `N` from `F` alone. Both hold with every key proven ([PPX-0012](#PPX-0012)) | `T` and `payNo` on every token class; the buyer on chain |
+| Fee payee | `F`, **from the moment it holds the payment's bytes**: a fee payee that is also the relayer has them before inclusion and can open its leg then; any other from wherever the bytes are available to it: on an `OFFCHAIN` token a verifier request is plain, and a request row on a public store shows the ciphertexts before the payment lands ([VS-0062](2026-11-30-pqz-verifier-service.md#VS-0062)); else at landing. In (d) `minAmt ≤ N < 10^6·(F + 1)/p_min`; in (c) nothing about `N` from `F` alone. Both hold with every key proven ([PPX-0012](#PPX-0012)) | `T` and `payNo` on every token class; the buyer on chain |
 | Relayer, the gateway it runs | the public data; in (b) `feeB`, in public; **the transport:** the submitter's network address and the time of every submission, refused and failed ones included, and that steps A and B came from one client when they did | every amount it is not the fee payee of; the buyer's UA from the chain |
 | An RPC node the wallet reads from | the reads of [PPX-0044](#PPX-0044): before step A the seller this client asks about; the client's address and timing | which landed payment is the reader's (the read set is the same for every wallet) |
 | Auditor (when on) | `N`, `T`, `F`; on an opening token `payNo` when given; every deposit amount with its depositor, so the feasible set at its narrowest; with the link, which deposit | without the link, the deposit where several stay feasible |
-| Verifier of an `OFFCHAIN` token | every verdict request, landed or not, and who asked ([VS-0062](2026-11-30-pqz-verifier-service.md#VS-0062)) | every amount; `payNo`; the buyer |
+| Verifier of an `OFFCHAIN` token | every verdict request, landed or not, and who asked ([VS-0062](2026-11-30-pqz-verifier-service.md#VS-0062)); the amount of every disclosure it is asked to verify, a cleartext field of that request, with the leg and the party that asked | every amount of a payment it verifies and of a leg no disclosure names; `payNo`; the buyer |
 | The holder of an incoming view key of the payer's UA; of a full view key | what the pool's stated limits give them (the notes delivered to the UA and, under `CREATOR`, their spends; the full key the whole history), this payment included | — |
 
 By fee mode the relayer learns: (a) nothing and earns nothing; (b) `feeB`, public at step A; (c) `F`; (d) `F` and
@@ -1278,7 +1391,8 @@ its depositor and every payout amount, so unique amounts link for it
 ([overview §13](2026-11-30-pqz-anonymity.md#13-privacy-what-each-step-reveals-specified)), and with the link key
 it names the deposit outright; a payer that relays its own step B from an address tied to its UA publishes
 itself ([PQP-0093](2026-11-30-pqz-anonymity-sdk.md#PQP-0093)); and **a later act can name an earlier
-purchase**: a public ragequit of the change publishes its `depositNo` and `leafIndex`, and that index equals step
+purchase**: a ragequit of the change, with either payout, publishes its `depositNo` and `leafIndex`
+(`PoolRagequit`), and that index equals step
 A's public `changeIndex`, so the deposit behind the purchase is then public (overview §13, the ragequit row).
 
 ### 8.2 What splits the anonymity set
@@ -1296,26 +1410,47 @@ buyer.**
      fee leg, `+ feeFloor + ⌊feeRateLo·minAmt/10^6⌋`: all public words. A **public deposit** has a public denomination: one
      below `need` is excluded. A **hidden deposit**'s amount is hidden from the public, so it stays, bounded
      by `maxShielded` only; the auditor reads its amount and excludes it the same way;
-  3. it is not publicly spent out: a deposit whose line ended in a public ragequit or public withdraws that
-     leave less than `need` is excluded.
+  3. **its line has not ended in a ragequit.** A ragequit, with the public or the hidden payout, publishes
+     its `depositNo` and `leafIndex` in `PoolRagequit`, so the public knows which deposit's line ended. No
+     other spend names its deposit, so no other excludes one by this rule.
 - **So the set can be one.** With public deposits of 1,000 and 1,200 as the only admitted ones, `minAmt = 1,000`,
   T1 at 10 % and no fees, `need = 1,100`: only the 1,200 deposit is feasible, and its depositor is public. A
   2,000 deposit that arrives between the steps does not help. The depositor is not always the buyer: a deposit
   made for another owner names the depositor, and the note's owner spent it.
-- **What the set does not cover**, each a stated limit of the pool carried here: the creator of a note under
-  `CREATOR` and the holder of an incoming view key of the payer recognize the spend
+- **What the set does not cover**, each a stated limit of the pool carried here. **Under `CREATOR` only**,
+  whoever knows a note's `ρ` computes its nullifier and so recognizes its spend: the creator of a note it
+  delivered (a deposit for another owner, a pass), the holder of an incoming view key of the payer for the
+  notes delivered to that UA, and both for every later note whose `ρ′` follows by `H_8`; not for the kept
+  successor of a delivery that was not passed on, whose `ρ′` is free
   ([PQP-0033](2026-11-30-pqz-anonymity-contract.md#PQP-0033),
-  [overview §13](2026-11-30-pqz-anonymity.md#13-privacy-what-each-step-reveals-specified)); the auditor with the
-  link names the deposit; a later public ragequit of the change names it for everyone ([§8.1](#81-who-learns-what)).
+  [overview §13](2026-11-30-pqz-anonymity.md#13-privacy-what-each-step-reveals-specified)). Under `LINEAGE` the
+  nullifier takes the owner's `nk` ([PQP-0032](2026-11-30-pqz-anonymity-contract.md#PQP-0032)), and neither
+  recognizes a spend. The auditor with the
+  link names the deposit; a later ragequit of the change, with either payout, names it for everyone
+  ([§8.1](#81-who-learns-what)).
 - **The wallet warns before step A**, in the one confirmation ([PPX-0030](#PPX-0030)), from the pages it already
-  holds and with no further read: it counts the feasible set by rules 1 to 3 as the public can, and
+  holds and with no further read and no log. **Its count is what a wallet restored from state can compute, and
+  where the pages do not tell, it takes the smaller set.** Rules 1 and 2 it applies as the public does. Rule 3
+  it cannot: a page's nullifier record holds no `depositNo` and no `leafIndex` (they are in the `PoolRagequit`
+  log, which no reader needs), so the pages show that a ragequit happened and not which deposit it ended. So
+  from the deposits feasible by rules 1 and 2 the wallet takes away **one for every ragequit entry** (event 2)
+  of the spend log that precedes its step A, whichever deposit it ended; a result of one or less is one. A
+  ragequit of the wallet's own note is the exception: the wallet knows the deposit it ended and excludes that
+  one, as rule 3 says. The public's set is never smaller than this count by rule 3; it is
+  larger where a ragequit ended a deposit that rules 1 and 2 had excluded already. Then:
   - a set of **one** is shown as "this payment shows which deposit paid" and needs its own confirmation;
   - a set under the wallet's threshold (default 10, the caller's to set) is shown with its size;
-  - a spend of a note **created by someone else** is shown as "its creator will recognize this payment";
+  - on a `CREATOR` token, a spend of a note whose `ρ` someone else knows (a note delivered to the wallet by
+    another party, or one that follows from it by `H_8`) is shown as "its creator will recognize this payment",
+    and so is one whose origin the wallet cannot establish; a kept successor with a `ρ′` the wallet drew
+    itself, and every note of a `LINEAGE` token, carries no such line;
   - on a token with an auditor it says that the auditor's set is narrower than the public one.
 
   The count is an upper bound on anonymity, not a promise: an observer with more knowledge (the auditor, a
-  party to earlier spends) excludes more. The wallet also warns before a public ragequit of a change that
+  party to earlier spends) or more inference over earlier spends excludes more. **A rebuild counts again:**
+  another class or a fee leg added between the steps changes `need`, so the set of the rebuilt payment is
+  counted under step A's root and shown with the changed values ([PPX-0030](#PPX-0030)). The wallet also warns
+  before a ragequit, with either payout, of a change that
   came from a hidden withdraw: it names that withdraw's deposit.
 - **Each public property sorts payments into classes.** Payments that agree on all of them look alike; a rare
   combination is a small class of payments. A row marked "values" also feeds rule 2.
@@ -1341,11 +1476,22 @@ that includes the seller. *Tests:* SDK `pool_tax_read_trace_payer_equals_nonpaye
 **`pool_tax_feasible_set_warning`** (a token whose admitted deposits are the public denominations 1,000 and
 1,200, `minAmt = 1,000`, T1 at 10 %: the confirmation carries "one feasible deposit" and step A is sent 0 times
 until that warning is confirmed on its own; with twelve deposits of 1,200: no warning; with nine: the size 9
-is shown; a 2,000 deposit completed after the root does not change the count; a note delivered by another
-depositor carries the creator warning; a mutant that counts every admitted deposit without rule 2 gives 2 and
-no warning in the first case, and one that counts deposits after the root turns the fourth red);
-`pool_tax_ragequit_change_warns` (a public ragequit of a change whose `changeIndex` a hidden withdraw
-published: the warning is returned before anything is signed; a ragequit of a note from a deposit gives none);
+is shown; a 2,000 deposit completed after the root does not change the count; a mutant that counts every
+admitted deposit without rule 2 gives 2 and no warning in the first case, and one that counts deposits after
+the root turns the fourth red. **From state alone:** two admitted deposits of 1,200 and one ragequit entry of
+another depositor in the spend log, the wallet restored from its mnemonic with no log read: the count is one
+and the singleton warning is asked; without the ragequit entry it is 2, the control; with the ragequit
+instead the wallet's own, of a third deposit of its own, that deposit is excluded and the count is 2; a mutant
+that ignores ragequit entries gives 2 in the first case. **A rebuild:** the count
+of a payment rebuilt between the steps in a class with a higher floor, which excludes one more denomination,
+is shown again and waits; a mutant that keeps the first count turns it red. **The creator line:** on a
+`CREATOR` token a note delivered by another depositor, and its successor by `H_8`, carry it; a kept successor
+with its own `ρ′` and the same delivery on a `LINEAGE` token carry none, the controls; a note whose origin
+the restored wallet cannot establish carries it; a mutant that warns by "delivered by another" alone warns on
+the `LINEAGE` token);
+`pool_tax_ragequit_change_warns` (a ragequit of a change whose `changeIndex` a hidden withdraw
+published, one case per payout: the warning is returned before anything is signed; a ragequit of a note from a
+deposit gives none; a mutant that warns for the public payout only turns the hidden case red);
 `pool_tax_defaults` (two payments built with default options to one seller differ in no public field but the
 commitments, `nf`, `salt`, `payId`, the ciphertexts and the proof: the test compares the two calls field by field
 against that list, and a default that varies another field turns it red); `pool_tax_stepA_same_as_untaxed` (step
@@ -1402,7 +1548,12 @@ gives two answers and turns it red).
 - **An invoice tied to one customer links the payment to that customer, for the seller** ([§8.1](#81-who-learns-what)).
 - **A record can wait.** A denied, unfrozen seller holds both forms until the issuer acts (pool ruling 16); on an
   audited opening token under a 60 M block only the taxed two-leg form fits, so what refuses that form there
-  holds the record until an authority acts or the block limit rises ([PPX-0021](#PPX-0021)).
+  holds the record until an authority acts or the block limit rises; where a disabled feature leaves no
+  authority that can act, until the block limit rises. No authority action closes the untaxed form for good
+  ([PPX-0021](#PPX-0021)).
+- **The auditor that reads a payment is the one in force when step A lands**, which can differ from the one
+  confirmed; the wallet compares and asks again before it encrypts to it, and by then `w` is committed
+  ([PPX-0030](#PPX-0030)).
 - **The feasible set can be small or one** ([PPX-0050](#PPX-0050)); the wallet warns and does not prevent.
 - **Before step A the wallet's read names the seller to the node that serves it** ([PPX-0044](#PPX-0044)).
 - **`maxFee` does not bound a hidden fee.** The pool bounds its public fees on kinds 12 and 13
@@ -1533,10 +1684,15 @@ and the confirmation are settled before step A is sent.**
   the limit it exceeds **with step A unsent**, and name what fits: the same payment with fee mode (a) or (b), or
   without an envelope or reference. When the taxed operation fits and the untaxed step B does not, the
   confirmation says so: "on this chain only the taxed form finishes this payment; if it is refused after step
-  A the payment waits" ([PPX-0021](#PPX-0021)). After step A the recipient and `w` are committed, so a fit
+  A the payment waits, and where the token's authority can no longer lift the refusal, until the chain's
+  block limit is raised" ([PPX-0021](#PPX-0021)), with the announced changes of the class and of `minAmt`
+  beside it ([PPX-0030](#PPX-0030)). After step A the recipient and `w` are committed, so a fit
   decided later could only choose between the taxed and the untaxed payout.
 - **Then** step A by the pool's built call, unchanged (`recipient` the seller, `feeB` by the fee mode), the link
   where the token has one, and the taxed step B directly after it (`PoolLinkPending()` until the link landed).
+  **Between step A's landing and the link or step B** the builder compares the landed record's auditor epoch,
+  that epoch's UA and every party's current key version with the confirmed preparation, and on a difference
+  shows it and waits, with nothing encrypted or proven for the continuation ([PPX-0030](#PPX-0030)).
 - **Between the steps**, on a refusal of PTX-0009 or PTX-0015: the build read again, a new split of `w`, the
   changed values shown and confirmed again, never silently. When no split exists, report `POOL_TAX_SUM` with the ways out of
   [PPX-0021](#PPX-0021). The SDK never sends the untaxed step B on its own: that is the user's choice, shown as
@@ -1561,7 +1717,9 @@ priced, shown and sent in order, and step B sent before the link is `PoolLinkPen
 steps A and B and not the link: refused with step A unsent; a mutant that prices two transactions sends step
 A there); **`pool_tax_warns_untaxed_unfit`** (form `(1, 0, 1, 1)` at a 60 M block: the confirmation carries the
 "only the taxed form" line and the payment lands after it; on a registry-key token, where both fit: no line; a
-mutant that does not compute the untaxed fit shows none);
+mutant that does not compute the untaxed fit shows none; with a retirement of the named class announced, its
+`eta` is among the shown values, and with none announced it is absent, the control; a mutant that reads the
+words in force only shows none);
 `pool_tax_fit_envelopeCounts` (a block limit between the cost of the same form without an envelope and with two:
 the first is sent, the second refused; a mutant that decides by form alone turns one of the two red);
 `pool_tax_resplit_prompt` (a class tightened between the steps: the new split shown, nothing sent before the
@@ -1604,7 +1762,15 @@ rounds: their screens depend on the SDK operation of §9.5 and on no rule of thi
   is admitted only with `relayer` the selected lane's address: `relayer = 0` or another address with no verdict
   held is refused at intake, since the node could not authenticate its request. A job that carries the
   recipient's own verdict (the seller asked the service, [PPX-0063](#PPX-0063)) needs no lane binding and is
-  simulated with that verdict.
+  simulated with that verdict. **The node never renews such a verdict.** A renewal is a new `poolNoteOut`
+  request, and the lane key signs one only for a struct whose `relayer` is that lane
+  ([NODE-JOB-0034](../../node/job-api.md#NODE-JOB-0034), renewal by class). When the verdict of a job under
+  `relayer = 0` or another address expires, its epoch passes or the token's verifier changes, the node sends
+  **no request**: the job takes [NODE-JOB-0022](../../node/job-api.md#NODE-JOB-0022)'s outcome for a job whose
+  own verdict ran out (`PQZ_VERDICT_EXPIRED`: requeued and waiting, a `~gateway` job `dead`, never while a
+  sent transaction of it may still land). The payment is finished by a new post of the same proof with the
+  recipient's fresh verdict, or by a job proven again with `relayer` the lane (`relayer` is in `ctx`), which
+  the node renews itself (C7, [§14](#14-owner-questions)).
 - **One claim for both step B entries.** The taxed and the untaxed step B of a record take the pool's built
   `step_b` claim, keyed by the nullifier (the pool claims of [NODE-JOB-0034](../../node/job-api.md#NODE-JOB-0034)): of two jobs for
   one record on this node only one is broadcast, the other waits and ends when the record is consumed. A payer
@@ -1618,7 +1784,7 @@ rounds: their screens depend on the SDK operation of §9.5 and on no rule of thi
   ([PQP-0170](2026-12-08-pqz-anonymity-node.md#PQP-0170)): its statement reads the record its parent writes. They
   run at its release, at a pinned block that holds the parent's record at a canonical block.
 - **The id is chosen by the entry.** For this entry the node's intake check, its verdict request, every verdict
-  renewal and the verdict it attaches take op 17 and the token's `poolTaxPsid()`, read from the token; the path
+  renewal it may make (above) and the verdict it attaches take op 17 and the token's `poolTaxPsid()`, read from the token; the path
   that serves the other pool entries with `poolPsid()` is not reused for it.
 - **Never an oracle.** The node holds no PQZ or KEM secret of the fee payee; no code path of the relay decision
   takes one, and no operator hook may add one before inclusion. The operator reads its fee in its wallet.
@@ -1648,7 +1814,12 @@ release each is 1; a mutant that checks the child at intake fails on the missing
 **`pool_tax_verdict_needs_bound_lane`** (an `OFFCHAIN` token, no verdict attached: `relayer` 0, and `relayer` a
 foreign address: refused at intake, no verdict requested; `relayer` the lane: admitted and the request signed
 by that lane; the job with the seller's own verdict and `relayer = 0`: admitted; a mutant that admits the
-first sends a request the service refuses); **`pool_tax_stepB_claim_shared`** (a taxed and an untaxed job for
+first sends a request the service refuses); **`pool_tax_seller_verdict_not_renewed`** (an `OFFCHAIN` token, a
+queued job with the seller's verdict and `relayer = 0`; the verdict expires while it is queued, and in a second
+case the token's verifier is replaced: the lane's verdict-request counter stays 0, the job is
+`PQZ_VERDICT_EXPIRED` and nothing is sent; the same proof posted with the seller's fresh verdict is sent and
+lands; the control, the same job with `relayer` the lane, is renewed by one lane-signed request; a mutant that
+renews with the lane key sends a request the service answers `SUBJECT_MISMATCH`); **`pool_tax_stepB_claim_shared`** (a taxed and an untaxed job for
 one nullifier: one is journaled, the other skipped with no attempt counted and ended when the record is
 consumed, 0 second broadcasts; a mutant with a claim class of its own for the taxed entry broadcasts both);
 `pool_tax_admission_by_kind` (a kind 4 token: refused by name; a kind 12 token of a release without the entry:
@@ -1678,9 +1849,16 @@ is widened for an entry whose record has `pool`: the subject is **the owner of t
 auditor of the entry where it has the copies. The owner is found by the record, never by a length: leg 0 the
 `payee` and leg 1 the `taxAccount` in the main blob; leg 2, only with `feeLeg`, the `feePayee`, in the main blob
 when `feeShared` and in `other` when not (PTX's lookup, which reads leg 2 from `other` always, is for route
-(1)'s blobs); any other leg is the lookup's `UNKNOWN_ENTRY`. The role fits the kind as built: on a registry-key
-token kind 1 with role 2 and kind 2 with role 3; on an opening token kind 0 with role 2 or 3; role 1 never, a
-pool payout having no sender. *Tests:*
+(1)'s blobs). **A leg the entry does not have** (leg 2 without `feeLeg`, leg 3 and above) is answered as part
+1 has it for a taxed entry: a role-2 request stops at the subject's read, which finds no party
+(`SUBJECT_MISMATCH`, VS-0018 step 4), before any statement view; the entry's auditor, whose subject is
+established without the leg, reaches the token's statement view, which reverts
+(`STATEMENT_VIEW_REVERTED`, step 6). `UNKNOWN_ENTRY` is the lookup's own refusal and is tested on the lookup
+alone. The role fits the kind as built: on a registry-key
+token kind 1 with role 2 and kind 2 with role 3; on an opening token kind 0 with role 2 or 3; **role 1 never:**
+a pool payout has no sender UA for the service to authenticate, so it signs no kind-0 verdict of a pool entry
+on a registry-key token. That is the absence of a subject, not of the proof: the payer can still make a
+`SENDER_S` proof ([PPX-0044](#PPX-0044)). *Tests:*
 `scaas-pqz-verifier` rows for the entry (valid, for the Cauchy and the Poseidon2 id, each verdict then landing on
 its token end to end; the subject not the relayer or the seller: `SUBJECT_MISMATCH`; the entry with a statement
 under `poolPsid`, and a request for step B carrying a taxed statement: refused); **`pool_tax_keys_all_checked`**
@@ -1695,7 +1873,10 @@ with the key of step A's block is a statement mismatch); **`pool_tax_disclose_ow
 HTTP service, for a payment of form `(0, 1, 1)` and one of `(1, 1, 2)`: the payee for leg 0, the tax account's
 holder for leg 1 and the fee payee for leg 2 each get their verdict; each asking for another's leg is
 `SUBJECT_MISMATCH`; the auditor gets each leg where the entry has copies; leg 2 of a payment without a fee leg
-is `STATEMENT_VIEW_REVERTED`; mutants: the pool payout rule left at "leg-0 receiver" refuses the tax account's
+is `SUBJECT_MISMATCH` asked with role 2 by any of the three parties, the statement view called 0 times, and
+`STATEMENT_VIEW_REVERTED` asked by the entry's auditor; the lookup alone, given leg 2 of that record,
+answers `UNKNOWN_ENTRY`; a role-1 request for a leg of a registry-key pool entry is `SUBJECT_MISMATCH`;
+mutants: the pool payout rule left at "leg-0 receiver" refuses the tax account's
 holder, and leg 2 looked for in `other` under `feeShared` fails the fee payee); `pool_tax_no_decrypt` (PPX-0051).
 
 ### 9.9 Vectors (SPECIFIED)
@@ -1822,10 +2003,16 @@ stops with its named error**, checked on that release before any catalogue offer
 scanner is not in this one, so this is a release check and not a claim about built code); `ua-rs` **`pool_tax_unknown_blob_never_skips`** (the L3 round's holder check, without this
 round's reader, given the payee's, the tax account's and the fee payee's credit of each opening form: each is
 "not checked", none a skip, and the marks it would sign are empty; the control, an op 1 credit with a bad
-opening, is a skip. Each guard has its own case, because one mutant does not reach both: **without the length
-check** the payee's credit, whose slot offsets are op 1's, is parsed in op 1's layout, fails and returns a skip,
-which turns its case red; **without the offset check** the tax account's and the fee payee's credit, whose
-offsets are not op 1's, are parsed and return a skip, which turns theirs red); a length test over every set and
+opening, is a skip. **Each guard has its own case on an op 1 fixture that is valid but for that guard**,
+because on a real taxed blob the guards cover each other: with the offset check removed the exact-length check
+still refuses the tax account's and the fee payee's credit, and with the length comparison removed an audited
+main blob is still refused by its `n` of 3 or 4, so neither mutant turns a taxed case red. **The offset
+guard:** a valid op 1 opening credit whose slot offsets alone are moved off `(16, 16 + P(u))` is "not checked";
+a mutant without the offset check runs the check on the wrong bytes and returns a skip. **The length guard:**
+a valid op 1 opening credit with op 1's offsets whose blob is one opening longer, its last byte still 1 or 2,
+is "not checked"; a mutant without the length comparison parses it, fails and returns a skip. A blob shorter
+than the layout is "not checked" before any slice is taken, its own case. The taxed credits above stay as
+the end-to-end controls); a length test over every set and
 form that no taxed blob equals an op 1 blob's length.
 
 ## 10. Numbers
@@ -1952,6 +2139,12 @@ does not restate it.
 | A key or KEM record fetched only for one's own payment | on the page-driven schedule ([PPX-0044](#PPX-0044)) |
 | `payNo` promised from state where no carrier was sent | [PPX-0013](#PPX-0013) |
 | An unsigned job relayed for a provable fee of 0 | the node's default ([PPX-0061](#PPX-0061)) |
+| A hold that a final disable makes permanent, written as a wait; a setter called refused that is not | the wait and the final hold told apart, the untaxed form closed for good by nothing ([PPX-0021](#PPX-0021)) |
+| A count the wallet cannot compute from state | the smaller set where the pages do not tell ([PPX-0050](#PPX-0050)) |
+| A rebuild input that only a read keyed by one's own payment gives; a bundle taken for evidence | the pending schedule and the relay list ([PPX-0044](#PPX-0044)) |
+| A value confirmed before step A and fixed only when it lands | the continuation compares and asks again ([PPX-0030](#PPX-0030)) |
+| A renewal the node cannot authenticate | no request; NODE-JOB-0022's outcome ([PPX-0061](#PPX-0061)) |
+| Two guards that cover each other under one mutant each | a fixture valid but for one guard ([PPX-0062](#PPX-0062), [PPX-0015](#PPX-0015)) |
 
 ## 12. Register entries
 
@@ -1996,13 +2189,13 @@ and the row says so.
 | D15 | PTX-0040: the hidden-fee floor check is the operator's option (R10) | on the pool's unsigned row it is the node's default, with the operator's setting to accept less | an unsigned job with a floor of 0 would have the lane key pay for nothing ([PPX-0061](#PPX-0061)) |
 | D16 | PTX-0014: with feature 23 disabled the taxed entry is refused `FeatureNotSet(23)` | this route's entry does not read feature 23; it needs a live class | the note is already spent, and on an audited opening token under a 60 M block the taxed two-leg form is the only one that fits ([PPX-0021](#PPX-0021); O8) |
 | D17 | PTX-0016: the sender reads the reference once the blob's `ownTag` verifies; an exported view key only through an opening | the payer and the full view key read it after their re-encryption equals the stored bytes | a pool blob's `ownTag` is zero and the payer holds no opening ([PPX-0013](#PPX-0013)) |
-| D18 | PQP-0092: a destination is never looked up during a build | before step A the build read asks for `taxAccountOf(seller)` and that account's keys | PTX-0043 takes the assignment from a verified read, and the one confirmation shows the tax account before step A; stated in [PPX-0050](#PPX-0050) (O9) |
+| D18 | PQP-0092: a destination is never looked up during a build; its keys come from the payout-key bundle | before step A the build read asks for `taxAccountOf(seller)`, that account's keys and the seller's own current key record with its evidence; the bundle is compared with it and never taken alone | PTX-0043 takes the assignment from a verified read, and the one confirmation shows the tax account before step A; stated in [PPX-0050](#PPX-0050) (O9) |
 
 ## 14. Owner questions
 
 O1 and O3 to O7 are ruled (owner 2026-12-22). C1 to C5 are the controller's calls, which the owner may
 override: C2 to C5 settle O7's open point and O8 to O10 as the fix round applied them (controller's call
-2026-12-22).
+2026-12-22). C6 and C7 are calls of the closing round's fixer, on the same footing.
 
 - **O1. Ruled** (P8): a pool token with feature 23 is always two-step ([PPX-0002](#PPX-0002)).
 - **O3. Ruled** (P9): the taxed step B stays open under `PAUSE` ([PPX-0040](#PPX-0040)).
@@ -2039,12 +2232,15 @@ override: C2 to C5 settle O7's open point and O8 to O10 as the fix round applied
   other way:* the taxed form refuses a frozen payee too; the two forms then differ for a frozen seller, who is
   paid by the untaxed one.
 - **O8 (C3, the controller's call, applied): a disable of feature 23 does not close the pool's taxed step B**
-  ([PPX-0042](#PPX-0042) step 1, D16). The entry needs a live class and does not read the feature; the setters
-  stay refused, so the terms are those in force at the disable. Reason: the note is spent at step A, and on an
+  ([PPX-0042](#PPX-0042) step 1, D16). The entry needs a live class and does not read the feature; bit 23's
+  setters stay refused, a seller's entry (bit 34) and the floors (bit 33) stay settable, and what was announced
+  before the disable matures (C6), so the terms are those in force at the disable but for those changes.
+  Reason: the note is spent at step A, and on an
   audited opening token at `n2304-kmax4096` under a 60 M block the taxed two-leg form is the only step B that
   fits, so the switch would close the last way out that the chain holds. Cost: on a pool token a disable ends
   route (1)'s taxed payments and not the pool's; an admin that wants both ended retires the classes first, and
-  then records already made wait as [PPX-0021](#PPX-0021) says. *The other way:* `FeatureNotSet(23)` as on
+  then the taxed form of records already made is closed for good: they are finished untaxed, or wait for a
+  block limit that holds the untaxed form, as [PPX-0021](#PPX-0021) says. *The other way:* `FeatureNotSet(23)` as on
   route (1), with the block of the disable and of each step A kept in state so that only earlier records stay
   open (two new state words), or with the wait accepted.
 - **O9 (C4, the controller's call: the limit is stated). Before step A the wallet's build read names the seller to the node that serves it**
@@ -2054,3 +2250,18 @@ override: C2 to C5 settle O7's open point and O8 to O10 as the fix round applied
   then commits `w` to the seller before it has seen the tax account or whether the taxed form will be refused.
 - **O10 (C5, the controller's call, applied): the wallet's threshold for the "small feasible set" warning is 10**, the caller's to
   set; a set of one always needs its own confirmation ([PPX-0050](#PPX-0050)).
+- **O11 (C6, the closing round's call, applied): a class change, a retirement or a raise of `minAmt` announced
+  before a disable of feature 23 matures at its `eta` after it, and can no longer be cancelled**
+  ([PPX-0021](#PPX-0021)). Part 1 says this for the floors under feature 33 and does not say it for feature 23
+  (PTX-0014's row; PTX-0005's "the value in force stays"), because route (1)'s entry is closed by the disable;
+  here the entry stays open and reads the terms. Reason: a term in force is a function of the stored words
+  and the time, which needs no state of the disable. Cost: a retirement announced for the last class and then
+  left by a disable closes the taxed form for good at its `eta`; the untaxed form remains. *The other way:* the
+  disable keeps the terms in force at it; that needs the time of the disable in state and a comparison in
+  every read of a term. **Part 1 is to state the rule it takes for feature 23**; until then this entry is the
+  reference for this route.
+- **O12 (C7, the closing round's call, applied): the node does not renew a verdict the recipient supplied for
+  a job whose `relayer` is not its lane** ([PPX-0061](#PPX-0061)): no request, NODE-JOB-0022's outcome for a
+  job whose own verdict ran out, and a new post with a fresh verdict. *The other way:* PQP-0130's second post,
+  today a step 2's, widened to this row so that the waiting row itself takes the fresh verdict: a change of the
+  node's door rule.
