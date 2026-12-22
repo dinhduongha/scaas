@@ -365,7 +365,9 @@ key's stored `R_REG` proof does not verify for either related key's bytes).
   candidate snapshot of the warning ([PPX-0050](#PPX-0050)). The link, the taxed step B, a retry and a rebuild are built from that
   record: **continuing a payment asks a node nothing about the seller.**
   - **A new read is taken only when the record cannot serve:** the landed step A shows another auditor epoch
-    than the record's ([PPX-0030](#PPX-0030)); the contract, a simulation, the node's proof check or the
+    than the record's ([PPX-0030](#PPX-0030)); for a link or step B still pending, PQP-0092's read of the
+    pending record shows a current key version (the recipient's, the epoch auditor's) other than the record's;
+    the contract, a simulation, the node's proof check or the
     verifier service refuses the built link or step B (`TaxAccountMismatch`, `TaxTermsMismatch`, `FeeFloorMismatch`, `ConfTaxClassRetired`,
     `StaleKeyVersion`, a fee-leg seat, or `ProofRejected`, the node's `POOL_NOT_ADMITTED: proof` and the service's
     statement mismatch, which is how a
@@ -895,12 +897,13 @@ authorization, and `ctx` carries what the payer would have signed.** A pool spen
   again, the new auditor is shown and it waits, as for any changed build; nothing is encrypted to the new
   auditor before the answer. **What is disclosed by then is step A**, its public words ([§8.1](#81-who-learns-what): the seller, `cw`, the fees, the change leaf and
   its index), with `w` committed to the seller for good, **and that link**: handed to the relayer under the
-  confirmed auditor's key, it cannot land (PQP-0029's statement takes the record's auditor) and is built again
-  after the answer. The new auditor has read nothing of this payment. The
+  confirmed auditor's key, it lands only if the record's auditor resolves to that same key (PQP-0029's
+  statement) and, still pending, is built again after the answer. The new auditor has read nothing of this payment. The
   payer then finishes under the new auditor, which reads `N`, `T`, `F` and with the link the deposit, or leaves
   the record unfinished: no entry returns `w` ([PPX-0021](#PPX-0021)). A key the same auditor rotated inside the
-  epoch is the lesser case: the same reader, a new version. The record does not show it: the link or step B
-  built from the record is refused, and the rebuild shows the rotated key ([PPX-0013](#PPX-0013)). `F` has no upper bound
+  epoch is the lesser case: the same reader, a new version. The scan's read of the pending record shows it,
+  else the refusal of what was built from the record does, and the rebuild shows the rotated key
+  ([PPX-0013](#PPX-0013)). `F` has no upper bound
   ([§8.5](#85-residual-risks)), so a caller above the SDK could send `w − N − T` to a UA of its own behind the
   word "fee": **the builder warns when `F` is above the relayer's quote for this payment or, without a quote,
   above the public floor `feeFloor + ⌊feeRateLo·N/10^6⌋`.** PTX-0015's warning before a `payId` is paid twice
@@ -940,7 +943,10 @@ and land; the control with no replacement goes on with no second question and wi
 party. Apart from it, A rotates its key inside the epoch after step A landed: the step B built from the
 record is `ProofRejected` on a `PRECOMPILE` token and `422 POOL_NOT_ADMITTED: proof` at the node on an
 `OFFCHAIN` one, and with the rotation before the link landed it is the link that is refused; in each the
-read is taken once, the rotated version is shown and it waits. Mutants: one that continues
+read is taken once, the rotated version is shown and it waits. A grouped release, step A landed and the
+rotation final before the link is released, the job `dead` with `POOL_REPROVE`: the scan's version differs
+from the record's, one read, and zero proofs under the old key, where a mutant that takes nothing from the
+scan proves from the record again. Mutants: one that continues
 with the record's auditor without asking turns the first case red; one that builds for the confirmed auditor
 A is refused at landing, the statement holding B's key: `ProofRejected` on a `PRECOMPILE` token),
 **`pool_tax_only_checked_build_proves`** (each other exported route that reaches a prover with the spend handle,
@@ -1325,7 +1331,8 @@ from it.**
     them for its own payments only, and that read would point at them. A cache miss is filled on this schedule
     for the whole page, never for one entry. **The schedule covers landed payments: the scan and the recovery
     of history.** It adds no read for a payment in progress (owner 2026-12-22); PQP-0092's reads for a pending
-    record, every wallet's alike, are unchanged, and the builder takes nothing from them.
+    record, every wallet's alike, are unchanged, and the builder takes from them only that a key version
+    differs from its record's ([PPX-0013](#PPX-0013)).
   - **The payer between the steps builds from its kept record** ([PPX-0013](#PPX-0013)) and reads nothing
     about the seller. It holds `nf`, `w`, `ρ_w`, `cw` and the recipient from its own step A; that step A
     landed, and under which auditor epoch, it learns from its spend log pages (event 3 and the step-A
@@ -1420,7 +1427,7 @@ prefix, the read the built clients use for every pending slot's pointer; as in P
 it); part 1's class, account, floor and `minAmt` views; the pool's views unchanged
 ([PQP-0042](2026-11-30-pqz-anonymity-contract.md#PQP-0042)). A seller checks a landed payment by its own pending
 slot: the blob's record gives `part ≠ 0` and `taxClass`, the blob gives `payId` and the tax account; what it knows
-of the tax is PTX-0015's result, `bound` by `S = 0`. *Tests:*
+of the tax is PTX-0015's result, `bound` under T2 or T3 when `S = 0`. *Tests:*
 `test_events_noAmount`; `test_feeBlob_readByAddress` (from the main blob's `other` and from the fee payee's slot,
 by the code read alone; its record has `part = 2`, and a mutant that leaves the fee blob's record unwritten turns
 it red); `test_seller_checksTaxed` (a seller's reader tells a taxed credit in class 2 from an untaxed payout of
@@ -1619,7 +1626,7 @@ dropped: the count equals the one made with the list at hand, and a mutant that 
 tree counts a deposit completed after the root. **A lower floor:** a rebuild in a class whose `need` falls
 from 1,100 to 1,000 counts the 1,000 deposit again; a mutant that keeps only the first count's deposits
 misses it. **The older attempt lands:** two live attempts under association roots that admit one deposit and
-twelve, the first lands: the rebuild counts from the first; a mutant that keeps the last snapshot alone
+twelve, the first lands: the rebuild counts from the first; a mutant that uses the latest snapshot whatever the landed `salt`
 counts twelve. **After a restore:** a pending step A restored from the
 mnemonic, the record gone: the count is reported unknown with no number, and the possible singleton's
 confirmation is asked before any rebuild; the control is the same rebuild with the record; a mutant that
@@ -1960,9 +1967,11 @@ rounds: their screens depend on the SDK operation of §9.5 and on no rule of thi
 
 *Tests:* `scaas-node` `pool_tax_relay` (the row from named fields, simulated);
 **`pool_tax_unsigned_floor_zero_refused_by_default`** (a token with no floor set, a job valid in everything, a
-valid proof and `feePayee` the operator's UA, the fee file naming no policy for the token: `RELAY_FEE_REFUSED`,
+valid proof and `feePayee` the operator's UA, the fee file naming a converting rule and that UA as
+`hidden_fee_ua` for the token, the under-quote setting off: `RELAY_FEE_REFUSED`,
 nothing sent, the lane key's nonce unchanged; the controls: the same job on a token whose public floor covers the
-quote is sent, and the first job is sent with the operator's setting on; a mutant that makes the floor check
+quote is sent, and the first job is sent with the operator's setting on; apart, a fee file that names no
+`hidden_fee_ua` refuses the covering job too; a mutant that makes the floor check
 optional, as on route (1), sends the first job and turns it red); `pool_tax_fee_floor_below_quote_refused`
 and its control; `pool_tax_fee_payee_not_operator_refused`; **`pool_tax_relay_ignores_opening`** (two jobs, each valid with its own proof, equal in every word the relay
 policy reads; the fee payee's opening of the first unseals, that of the second is 1,648 well-formed bytes that do
