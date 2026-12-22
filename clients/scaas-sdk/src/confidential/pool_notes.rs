@@ -15,12 +15,14 @@
 //!   (ARCH-POS-0031), committed with the lines after the whole range succeeded; a failed run commits nothing.
 
 use super::pool::{on_spend, spend};
-use super::pool_read::{final_scan, Pages};
+use super::pool_read::{final_scan, node_fault, Pages, TransferWords, Words, HIDDEN};
 use super::pool_scan::{fld, recover, Ctx};
 use super::pool_store::{checkpoints, commit, get, names, Checkpoint, Commit, Name, Scope};
 use crate::{Sdk, SdkError};
+use scaas_ua::facade::zether::USE_CONF;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
+use zether_prover::pool::DepositSource;
 
 type W = [u8; 32];
 
@@ -103,6 +105,18 @@ pub struct ZetherAnonNotes {
     /// the final block of the last scan (none before the first)
     pub block: Option<u64>,
     pub notes: Vec<ZetherAnonNote>,
+    /// the received hidden credits (ZAP-0053 (3)), by nullifier, read with the Zether account's key
+    pub credits: Vec<ZetherAnonCredit>,
+}
+
+/// A received hidden credit (ZAP-0053 (3)): the kind-3 spend's nullifier and the amount recovered from the slots of
+/// `poolCredits[nf]` with the Zether account's key.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZetherAnonCredit {
+    /// `0x` + 64 hex
+    pub nf: String,
+    pub amount: ZetherAnonAmount,
 }
 
 /// A scan or a notes read of one pool on a spend handle.
@@ -116,6 +130,16 @@ pub struct ZetherAnonScanRequest {
     pub chain: String,
     /// the Zether token, `0x` + 40 hex
     pub token: String,
+    /// the wallet's Zether account whose UA is `ua` (ZAP-0053 (1), (3)): its key reads the own hidden deposits' values
+    /// and the received hidden credits; none: no own transfer to the sink is matched (no own hidden deposit is found) and
+    /// no credit is read
+    #[serde(default)]
+    pub account: Option<u32>,
+    /// the device's discrete-log table and bound for those amounts, as `zether_balance`'s (none: the prover's)
+    #[serde(default)]
+    pub table_bits: Option<u32>,
+    #[serde(default)]
+    pub bound_bits: Option<u32>,
 }
 
 /// A line as kept: `poolRecover`'s line and the label's `excluded` flag as last read.
@@ -129,6 +153,9 @@ struct Line {
     mode: u64,
 }
 
+/// A received credit as kept, keyed `credit-<nf>` beside the lines.
+const CREDIT: &str = "credit-";
+
 fn line_name(root: u64) -> Name {
     Name::Record {
         kind: LINE_RECORD,
@@ -136,7 +163,10 @@ fn line_name(root: u64) -> Name {
     }
 }
 
-fn seal(h: &scaas_ua::wallet::ZetherPoolSpend, l: &Line) -> Result<String, SdkError> {
+fn seal<T: serde::Serialize>(
+    h: &scaas_ua::wallet::ZetherPoolSpend,
+    l: &T,
+) -> Result<String, SdkError> {
     let plain = serde_json::to_vec(l).map_err(|_| SdkError::Internal)?;
     let r = on_spend(
         h,
@@ -149,7 +179,10 @@ fn seal(h: &scaas_ua::wallet::ZetherPoolSpend, l: &Line) -> Result<String, SdkEr
         .to_owned())
 }
 
-fn open(h: &scaas_ua::wallet::ZetherPoolSpend, sealed: &str) -> Result<Line, SdkError> {
+fn open<T: serde::de::DeserializeOwned>(
+    h: &scaas_ua::wallet::ZetherPoolSpend,
+    sealed: &str,
+) -> Result<T, SdkError> {
     let r = on_spend(
         h,
         "poolOpenRecord",
@@ -267,6 +300,118 @@ async fn lines(
     Ok(out)
 }
 
+/// Every kept credit of `scope`, by its nullifier.
+async fn credits(
+    sdk: &Sdk,
+    seed: &str,
+    scope: &Scope,
+    h: &scaas_ua::wallet::ZetherPoolSpend,
+) -> Result<BTreeMap<String, ZetherAnonCredit>, SdkError> {
+    let mut out = BTreeMap::new();
+    for n in names(sdk, seed, scope).await? {
+        if matches!(&n, Name::Record { kind, key } if *kind == LINE_RECORD && key.starts_with(CREDIT))
+        {
+            if let Some(sealed) = get(sdk, seed, scope, &n).await? {
+                let c: ZetherAnonCredit = open(h, &sealed)?;
+                out.insert(c.nf.clone(), c);
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn words_json(w: &Words) -> Value {
+    let x = crate::text::hex;
+    w.iter()
+        .map(|(s, v)| json!({"slot": x(s), "word": x(v)}))
+        .collect()
+}
+
+/// The most own transfers a label's counter is looked for under.
+// ponytail: a search from 0 (one keccak each); ZAP-0010's stored `sendCounter` replaces it once the contract has it
+const COUNTER_MAX: u64 = 1 << 20;
+
+/// Credits' words requests, each with its spend's position in the pages.
+type Credits = Vec<(usize, Value)>;
+
+/// The words requests (zether-prover `state`) of `ua`'s own transfers to the sink, one per own hidden deposit of the
+/// pages with its leaf index (ZAP-0053 (1)), and of the credits whose public receiver key is `y`, with their spend's
+/// position in the pages (ZAP-0053 (3)). A deposit record naming `ua` under a label of no counter is the node's fault.
+fn account_words(
+    r: &ZetherAnonScanRequest,
+    chain_id: u64,
+    chain_uid: &W,
+    token: &[u8; 20],
+    ua: &W,
+    y: &[u8],
+    p: &Pages,
+) -> Result<(Vec<(u64, Value)>, Credits), SdkError> {
+    let x = |b: &[u8]| crate::text::hex(b);
+    let location = || {
+        let mut v = json!({"family": "evm", "chainId": chain_id, "chainUid": x(chain_uid), "token": x(token),
+            "block": p.block, "psid": x(&p.psid), "ua": x(ua)});
+        for (k, b) in [("tableBits", r.table_bits), ("boundBits", r.bound_bits)] {
+            if let Some(b) = b {
+                super::set(&mut v, k, json!(b))?;
+            }
+        }
+        Ok::<_, SdkError>(v)
+    };
+    let mut own: BTreeMap<W, (u64, &TransferWords)> = p
+        .deposits
+        .iter()
+        .filter(|d| d.source == HIDDEN && d.depositor == *ua)
+        .filter_map(|d| Some((d.label, (d.leaf_index, d.transfer.as_ref()?))))
+        .collect();
+    let mut transfers = vec![];
+    for n in 0..COUNTER_MAX {
+        if own.is_empty() {
+            break;
+        }
+        let label = zether_prover::pool::label(chain_uid, token, ua, DepositSource::Hidden, n);
+        let Some((leaf, t)) = own.remove(&label) else {
+            continue;
+        };
+        let mut v = location()?;
+        for (k, f) in [
+            ("fromUA", json!(x(ua))),
+            ("sendCounter", json!(n)),
+            ("entryWords", words_json(&t.entry)),
+            ("entryPtr", json!(x(&t.ptr))),
+            ("modes", json!(x(&p.zether_modes))),
+            ("entryAuditorEpoch", json!(x(&t.epoch))),
+            ("auditorKeyWords", words_json(&t.key)),
+        ] {
+            super::set(&mut v, k, f)?;
+        }
+        if let Some((code, memo)) = &t.blob {
+            let blob = json!({"address": x(&t.ptr[12..]), "code": x(code)});
+            super::set(&mut v, "blob", blob)?;
+            super::set(&mut v, "memoWords", words_json(memo))?;
+        }
+        transfers.push((leaf, v));
+    }
+    if !own.is_empty() {
+        return Err(node_fault());
+    }
+    let mut credits = vec![];
+    for (i, s) in p.spends.iter().enumerate() {
+        let Some(c) = s.credit.as_ref().filter(|c| c.leads_with(y)) else {
+            continue;
+        };
+        let mut v = location()?;
+        let words: Words = std::iter::once(c.head).chain(c.record.clone()).collect();
+        super::set(&mut v, "nf", json!(x(&s.nf)))?;
+        super::set(&mut v, "creditWords", words_json(&words))?;
+        if let Some(code) = &c.blob {
+            let blob = json!({"address": x(&c.head.1[12..]), "code": x(code)});
+            super::set(&mut v, "blob", blob)?;
+        }
+        credits.push((i, v));
+    }
+    Ok((transfers, credits))
+}
+
 /// The scan of `r` with the verified payment KEM versions `versions` (ZAP-0056): the final pages from the newest
 /// checkpoint (from 0 when its block is no longer canonical), recovered over the box, the lines merged, committed with
 /// the next checkpoint and its coverage; the notes as of that block.
@@ -279,9 +424,20 @@ pub(crate) async fn scan(
     let Scope::Pool { chain_uid, .. } = scope else {
         return Err(SdkError::Internal);
     };
-    let (_set, h) = spend(sdk, &r.seed, ua, chain_uid, token)?;
+    let (set, h) = spend(sdk, &r.seed, ua, chain_uid, token)?;
+    let key = r
+        .account
+        .map(|a| set.wallet.zether_key(super::COIN_EVM, a, USE_CONF))
+        .transpose()?;
+    if key.as_ref().is_some_and(|k| k.ua() != ua) {
+        return Err(SdkError::Argument);
+    }
     let (ckpts, base) = checkpoints(sdk, &r.seed, &scope, SPEND).await?;
-    let newest = ckpts.last().map(Checkpoint::mark).transpose()?;
+    let newest = ckpts
+        .last()
+        .filter(|c| c.account || key.is_none())
+        .map(Checkpoint::mark)
+        .transpose()?;
     let p = final_scan(sdk, &r.chain, &r.token, &ua, newest.as_slice()).await?;
     let resumed = p.resumed.is_some();
     let mut held = lines(sdk, &r.seed, &scope, &h).await?;
@@ -292,22 +448,35 @@ pub(crate) async fn scan(
             entries.push((n.clone(), e));
         }
     }
+    let mut paid = credits(sdk, &r.seed, &scope, &h).await?;
+    let credit_name = |nf: &str| Name::Record {
+        kind: LINE_RECORD,
+        key: format!("{CREDIT}{nf}"),
+    };
     let mut removed: Vec<Name> = vec![];
     if !resumed {
+        removed.extend(paid.keys().map(|nf| credit_name(nf)));
+        paid.clear();
         // read from 0: every line is rebuilt from the pages (ZAP-0056: what was read past a discarded checkpoint goes)
         removed.extend(held.values().map(|(n, _)| n.clone()));
         held.clear();
     }
+    let (transfers, received) = match &key {
+        Some(k) => {
+            let (_, chain_id, _) = crate::op::evm(sdk, &r.chain)?;
+            account_words(r, chain_id, &chain_uid, &token, &ua, &k.y(), &p)?
+        }
+        None => (vec![], vec![]),
+    };
     let got = recover(
         &h,
-        None,
+        key.as_ref(),
         &p,
         &Ctx {
             group: false,
             versions,
-            transfers: &[],
-            credits: &[],
-            zether_y: None,
+            transfers: &transfers,
+            credits: &received,
         },
         &entries,
     )?;
@@ -319,6 +488,14 @@ pub(crate) async fn scan(
         .map(|d| (crate::text::hex(&d.label), d.excluded))
         .collect();
     let mut staged: Vec<(Name, String)> = vec![];
+    for c in &got.credits {
+        let c = ZetherAnonCredit {
+            nf: fld(c, "nf").as_str().ok_or(SdkError::Internal)?.to_owned(),
+            amount: amount(fld(c, "w")),
+        };
+        staged.push((credit_name(&c.nf), seal(&h, &c)?));
+        paid.insert(c.nf.clone(), c);
+    }
     let mut changed: BTreeMap<u64, Line> = BTreeMap::new();
     for (root, l) in got.lines {
         let mut line = match held.get(&root) {
@@ -403,13 +580,17 @@ pub(crate) async fn scan(
             keep: if resumed { ckpts.len() } else { 0 },
             staged: &staged,
             removed: &removed,
-            next: Checkpoint::of(&mark, coverage, ev),
+            next: Checkpoint {
+                account: key.is_some(),
+                ..Checkpoint::of(&mark, coverage, ev)
+            },
         },
     )
     .await?;
     Ok(ZetherAnonNotes {
         block: Some(p.block),
         notes: held.values().map(|(_, l)| note(l)).collect(),
+        credits: paid.into_values().collect(),
     })
 }
 
@@ -430,6 +611,10 @@ pub(crate) async fn notes(
             .await?
             .values()
             .map(|(_, l)| note(l))
+            .collect(),
+        credits: credits(sdk, &r.seed, &scope, &h)
+            .await?
+            .into_values()
             .collect(),
     })
 }

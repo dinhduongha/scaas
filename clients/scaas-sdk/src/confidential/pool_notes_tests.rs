@@ -80,6 +80,9 @@ fn req(set: &str, ua: &str, token: &str) -> ZetherAnonScanRequest {
         ua: ua.into(),
         chain: "local".into(),
         token: token.into(),
+        account: None,
+        table_bits: None,
+        bound_bits: None,
     }
 }
 
@@ -199,4 +202,103 @@ async fn note_above_the_final_block_not_shown() {
     let fresh = scan(&s2, &req(&set2, &ua, &token), &[1]).await.unwrap();
     assert_eq!(at_final.notes, fresh.notes, "the head's pages not shown");
     let _ = c;
+}
+
+/// The notes no delivery brought (`kem_version` none): each one's value and live value.
+fn own(n: &ZetherAnonNotes) -> Vec<(ZetherAnonAmount, ZetherAnonAmount)> {
+    n.notes
+        .iter()
+        .filter(|x| x.kem_version.is_none())
+        .map(|x| (x.value.clone(), x.live_value.clone()))
+        .collect()
+}
+
+/// ZAP-0053 (1), the spend tier (ZAP-0078 "Display states"): b's own hidden self-deposit on `lineage_bundle` (1000,
+/// spent by a hidden-amount withdraw of 150 to a) shows the chain-confirmed value from transfer recovery with the
+/// Zether account's key, its live note 850; the same scan without the account matches no transfer to the sink, so no
+/// own hidden deposit (control).
+/// The reads are the same in both: every hidden deposit's transfer words, whole pages (ZAP-0056 "Privacy").
+#[tokio::test(flavor = "multi_thread")]
+async fn own_hidden_deposit_value_from_the_zether_account() {
+    let h = history("lineage_bundle");
+    let (ua, _) = expected(h, "final");
+    let mut traces = vec![];
+    let mut got = vec![];
+    for account in [Some(0), None] {
+        let (s, c, token) = one(h, "final", None).await;
+        let set = bip39_set(&s).await;
+        let mut r = req(&set, &ua, &token);
+        r.account = account;
+        (r.table_bits, r.bound_bits) = (Some(18), Some(20));
+        got.push(scan(&s, &r, &[1]).await.unwrap());
+        traces.push(token_slots(&c, &token).0);
+    }
+    assert_eq!(
+        own(&got[0]),
+        vec![(value(1000), value(850))],
+        "{:?}",
+        got[0]
+    );
+    assert_eq!(own(&got[1]), vec![], "{:?}", got[1]);
+    assert_eq!(traces[0], traces[1], "the account changed the reads");
+}
+
+/// ZAP-0053 (3): b's received hidden credits on `bound_bundle` (2^20 and 2^20 + 1) read from the slots of
+/// `poolCredits[nf]` with the Zether account's key: the first recovered, the second `above bound` (ZAP-0078: distinct
+/// from `unknown`); kept with the notes (`zether_anon_notes` answers them, nothing read). Without the account none is
+/// read. A Zether account of another UA is refused (`Argument`), nothing committed.
+#[tokio::test(flavor = "multi_thread")]
+async fn received_hidden_credits_from_the_slots() {
+    let h = history("bound_bundle");
+    // b's Zether UA, as `lineage_bundle`'s (the fixture's seeds are one per history)
+    let (ua, _) = expected(history("lineage_bundle"), "final");
+    let (s, c, token) = one(h, "final", None).await;
+    let set = bip39_set(&s).await;
+    let mut r = req(&set, &ua, &token);
+    (r.table_bits, r.bound_bits) = (Some(18), Some(20));
+    r.account = Some(1);
+    assert!(matches!(scan(&s, &r, &[1]).await, Err(SdkError::Argument)));
+    assert!(
+        log(&c).is_empty(),
+        "a page was read for another UA's account"
+    );
+    r.account = Some(0);
+    let got = scan(&s, &r, &[1]).await.unwrap();
+    let mut w: Vec<ZetherAnonAmount> = got.credits.iter().map(|x| x.amount.clone()).collect();
+    w.sort_by_key(|x| format!("{x:?}"));
+    assert_eq!(
+        w,
+        vec![ZetherAnonAmount::AboveBound, value(1 << 20)],
+        "{got:?}"
+    );
+    forget(&c);
+    assert_eq!(notes(&s, &r).await.unwrap(), got);
+    assert!(log(&c).is_empty());
+    let (s2, _c2, _) = one(h, "final", None).await;
+    let set2 = bip39_set(&s2).await;
+    let bare = scan(&s2, &req(&set2, &ua, &token), &[1]).await.unwrap();
+    assert!(bare.credits.is_empty(), "{bare:?}");
+}
+
+/// ZAP-0053 (1), (3): a scan without the account reads past the own hidden deposits and credits; the next scan with it
+/// reads from position 0 again and shows what a fresh wallet's shows, so nothing passed without the key is missed.
+#[tokio::test(flavor = "multi_thread")]
+async fn account_named_later_reads_from_zero() {
+    for name in ["lineage_bundle", "lineage_compact", "bound_bundle"] {
+        let h = history(name);
+        let (ua, _) = expected(history("lineage_bundle"), "final");
+        let (s, _c, token) = one(h, "final", None).await;
+        let set = bip39_set(&s).await;
+        let bare = req(&set, &ua, &token);
+        let mut keyed = bare.clone();
+        (keyed.account, keyed.table_bits, keyed.bound_bits) = (Some(0), Some(18), Some(20));
+        scan(&s, &bare, &[1]).await.unwrap();
+        let later = scan(&s, &keyed, &[1]).await.unwrap();
+        let (s2, _c2, _) = one(h, "final", None).await;
+        keyed.seed = bip39_set(&s2).await;
+        let fresh = scan(&s2, &keyed, &[1]).await.unwrap();
+        assert_eq!(later, fresh, "{name}: the account's amounts missed");
+        // from here on the checkpoint is the account's: the same answer, resumed
+        assert_eq!(scan(&s2, &keyed, &[1]).await.unwrap(), fresh, "{name}");
+    }
 }

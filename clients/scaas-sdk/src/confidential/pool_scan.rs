@@ -8,7 +8,7 @@
 #![cfg_attr(not(test), allow(dead_code))]
 
 use super::pool::on_spend;
-use super::pool_read::Pages;
+use super::pool_read::{Pages, SpendRow};
 use super::pool_store::Name;
 use crate::SdkError;
 use scaas_ua::facade::zether_pool::tree::PAGE_MAX;
@@ -138,9 +138,10 @@ pub(crate) struct Recovered {
 pub(crate) struct Ctx<'a> {
     pub group: bool,
     pub versions: &'a [u64],
-    pub transfers: &'a [Value],
-    pub credits: &'a [Value],
-    pub zether_y: Option<&'a [u8]>,
+    /// each own transfer to the sink with its deposit's leaf index, and each credit to the UA's key with its spend's
+    /// position in the pages (words requests of zether-prover `state`); none without the Zether key
+    pub transfers: &'a [(u64, Value)],
+    pub credits: &'a [(usize, Value)],
 }
 
 /// A spend record's change index (the record word's bytes after its kind, ZAP-0013).
@@ -148,6 +149,10 @@ fn change_index(record: &[u8; 32]) -> u64 {
     record
         .get(27..31)
         .map_or(0, |b| b.iter().fold(0u64, |a, x| (a << 8) | u64::from(*x)))
+}
+
+fn spend_json(s: &SpendRow) -> Value {
+    json!({"nf": crate::text::hex(&s.nf), "record": crate::text::hex(&s.record), "wMemo": crate::text::hex(&s.w_memo)})
 }
 
 /// `pages` recovered on `h` (with `zether`: the UA's Zether key, which reads its hidden deposits' and credits' values),
@@ -161,7 +166,7 @@ pub(crate) fn recover(
     ctx: &Ctx<'_>,
     entries: &[(Name, String)],
 ) -> Result<Recovered, SdkError> {
-    use scaas_ua::facade::zether_pool::cmd::POOL_RUN_RECORDS;
+    use scaas_ua::facade::zether_pool::cmd::{POOL_RUN_RECORDS, POOL_RUN_WORDS};
     let mut out = Recovered {
         kept: entries.to_vec(),
         ..Recovered::default()
@@ -198,12 +203,17 @@ pub(crate) fn recover(
             .spends
             .iter()
             .filter(|s| within(change_index(&s.record)))
-            .map(|s| {
-                json!({"nf": crate::text::hex(&s.nf), "record": crate::text::hex(&s.record),
-                    "wMemo": crate::text::hex(&s.w_memo)})
-            })
+            .map(spend_json)
             .collect();
-        let mut body = json!({
+        // ponytail: past POOL_RUN_WORDS own hidden deposits in one page the facade refuses the run (`Argument`), nothing
+        // committed; shorter runs need the lines carried across runs (L3's `poolRecover`)
+        let transfers: Vec<&Value> = ctx
+            .transfers
+            .iter()
+            .filter(|(at, _)| within(*at))
+            .map(|(_, t)| t)
+            .collect();
+        let body = json!({
             "creator": pages.creator,
             "group": ctx.group,
             "run": {
@@ -218,14 +228,11 @@ pub(crate) fn recover(
             "spends": spends,
             "publicNonceFirst": 0,
             "publicNonces": nonces,
-            "transfers": ctx.transfers,
-            "credits": ctx.credits,
+            "transfers": transfers,
+            "credits": [],
             "versions": ctx.versions,
             "entries": out.kept.iter().map(|(_, e)| e.clone()).collect::<Vec<_>>(),
         });
-        if let Some(y) = ctx.zether_y {
-            super::set(&mut body, "zetherY", json!(crate::text::hex(y)))?;
-        }
         let r = super::pool::on_spend_with(h, zether, "poolRecover", &body)?;
         let list = |k: &str| {
             r.get(k)
@@ -267,7 +274,34 @@ pub(crate) fn recover(
                 ))
             })
             .collect::<Result<_, SdkError>>()?;
-        out.credits.extend(list("credits")?);
+    }
+    // the credits in runs of their own, of no leaf page: anyone may pay the UA any number of them, so they never fill a
+    // page's run past its bound
+    for c in ctx.credits.chunks(POOL_RUN_WORDS) {
+        let spends: Vec<Value> = c
+            .iter()
+            .filter_map(|(i, _)| pages.spends.get(*i))
+            .map(spend_json)
+            .collect();
+        let body = json!({
+            "creator": pages.creator,
+            "group": ctx.group,
+            "run": {"start": pages.next_index, "pages": [], "nextIndex": pages.next_index, "deliveries": []},
+            "deposits": [],
+            "spends": spends,
+            "publicNonces": 0,
+            "transfers": [],
+            "credits": c.iter().map(|(_, v)| v).collect::<Vec<_>>(),
+            "versions": ctx.versions,
+            "entries": [],
+        });
+        let r = super::pool::on_spend_with(h, zether, "poolRecover", &body)?;
+        out.credits.extend(
+            fld(&r, "credits")
+                .as_array()
+                .cloned()
+                .ok_or(SdkError::Internal)?,
+        );
     }
     Ok(out)
 }

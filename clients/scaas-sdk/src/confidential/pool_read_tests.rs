@@ -121,6 +121,20 @@ fn idx(i: u64) -> W {
 fn record_slots(words: &Words, d0: u64, s0: u64) -> BTreeSet<String> {
     let get = |slot: &W| words.get(&hx(slot)).map_or([0; 32], |w| w32(w));
     let mut s = BTreeSet::new();
+    // `scaas.zether`'s slots by number (`namespaces.json`): 0 modes, 5 auditorKey, 6 psid, 9 entries, 10 entryPtrs,
+    // 11 memos, 16 auditorKeys, 17 entryAuditorEpoch
+    let z = |n: u64| add(&zether_prover::state::ROOT, n);
+    let zat = |n: u64, k: &W| scaas_ua::keccak256(&[&k[..], &z(n)[..]].concat());
+    let bytes = |s: &mut BTreeSet<String>, slot: W| {
+        let w = get(&slot);
+        s.insert(hx(&slot));
+        if w[31] & 1 == 1 {
+            let n = u64::from_be_bytes(w[24..].try_into().unwrap()) / 2;
+            let data = scaas_ua::keccak256(&slot);
+            s.extend((0..n.div_ceil(32)).map(|i| hx(&add(&data, i))));
+        }
+    };
+    s.extend([hx(&z(0)), hx(&z(6))]);
     let len = pin_slot("depositLabels.length");
     s.insert(hx(&len));
     let n = u64::from_be_bytes(get(&len)[24..].try_into().unwrap());
@@ -135,6 +149,18 @@ fn record_slots(words: &Words, d0: u64, s0: u64) -> BTreeSet<String> {
         ] {
             s.insert(hx(&keyed(l, &label)));
         }
+        // every hidden deposit's transfer, whoever made it
+        if get(&keyed("deposits[V].excluded", &label))[23] == 1 {
+            let e = get(&keyed("deposits[V].ref", &label));
+            bytes(&mut s, zat(9, &e));
+            s.extend([hx(&zat(10, &e)), hx(&zat(17, &e))]);
+            let epoch = get(&zat(17, &e));
+            let current = epoch[28..] == get(&z(0))[6..10];
+            bytes(&mut s, if current { z(5) } else { zat(16, &epoch) });
+            if get(&zat(10, &e)) != [0; 32] {
+                bytes(&mut s, zat(11, &e));
+            }
+        }
     }
     let count = get(&pin_slot("spendCount"));
     for i in s0..u64::from_be_bytes(count[8..16].try_into().unwrap()) {
@@ -142,6 +168,12 @@ fn record_slots(words: &Words, d0: u64, s0: u64) -> BTreeSet<String> {
         s.insert(hx(&keyed("spends[U]", &idx(i))));
         s.insert(hx(&keyed("nullifiers[V]", &nf)));
         s.insert(hx(&keyed("withdrawMemos[V]", &nf)));
+        // every hidden-amount withdraw's credit, whoever it pays
+        if get(&keyed("nullifiers[V]", &nf))[31] == 3 {
+            let c = keyed("poolCredits[V].pointer", &nf);
+            s.insert(hx(&c));
+            bytes(&mut s, add(&c, 1));
+        }
     }
     s
 }
@@ -486,6 +518,49 @@ async fn pool_reads_are_whole_pages() {
     let mut want = final_slots(10, 10, 2, 2);
     want.extend(record_slots(&words, p.deposits.len() as u64, p.spend_count));
     assert_eq!(token_slots(&c, &token).0, want);
+}
+
+/// ZAP-0056 "Privacy": the transfer of every hidden deposit and the credit of every hidden-amount withdraw are read
+/// whoever they belong to, on both storage forms, the same for a read naming a UA (but its `poolNonce`) and for one
+/// naming none.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_reads_are_whole_pages_of_hidden_records() {
+    for name in ["lineage_bundle", "lineage_compact"] {
+        let h = history(name);
+        let (words, hc) = set(h, "final");
+        let ua = w32(h["pageSets"][0]["expect"][0]["ua"].as_str().unwrap());
+        for who in [None, Some(ua)] {
+            let (s, c, token) = one(h, "final", None).await;
+            let p = match who {
+                None => final_pages(&s, "local", &token, &Cursor::default()).await,
+                Some(u) => final_scan(&s, "local", &token, &u, &[]).await,
+            }
+            .unwrap();
+            only_words_and_code(&c);
+            let mut want = final_slots(0, p.next_index, 0, p.delivery_count);
+            want.extend(record_slots(&words, 0, 0));
+            want.extend(who.map(|u| hx(&keyed("poolNonce[U]", &u))));
+            assert_eq!(
+                token_slots(&c, &token).0,
+                want,
+                "{name}: every hidden deposit's transfer and every credit"
+            );
+            let depositors: BTreeSet<W> = p
+                .deposits
+                .iter()
+                .filter(|d| d.transfer.is_some())
+                .map(|d| d.depositor)
+                .collect();
+            assert!(depositors.len() > 1, "{name}: hidden deposits of two UAs");
+            assert!(p.spends.iter().filter(|x| x.credit.is_some()).count() > 1);
+            let codes: BTreeSet<String> = log(&c)
+                .iter()
+                .filter(|r| r["method"] == "eth_getCode")
+                .map(|r| r["params"][0].as_str().unwrap().to_ascii_lowercase())
+                .collect();
+            assert!(codes.iter().all(|a| *a == token || hc.contains_key(a)));
+        }
+    }
 }
 
 /// ZAP-0056 "Which block": every word and code of a final read at the final block's hash, of a head read at the head's.

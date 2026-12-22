@@ -21,8 +21,8 @@ pub(crate) mod pool_read;
 pub(crate) mod pool_scan;
 #[cfg(feature = "zether-anon")]
 pub use pool_notes::{
-    ZetherAnonAmount, ZetherAnonExit, ZetherAnonNote, ZetherAnonNoteState, ZetherAnonNotes,
-    ZetherAnonScanRequest,
+    ZetherAnonAmount, ZetherAnonCredit, ZetherAnonExit, ZetherAnonNote, ZetherAnonNoteState,
+    ZetherAnonNotes, ZetherAnonScanRequest,
 };
 /// Zether anonymity L4 Task 5: the pool's sealed records
 #[cfg(feature = "zether-anon")]

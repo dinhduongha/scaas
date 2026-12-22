@@ -157,6 +157,9 @@ pub(crate) struct Checkpoint {
     /// the first deposit record and the first spend record not read
     pub deposit: u64,
     pub spend: u64,
+    /// every read behind it was recovered with the Zether account's key (ZAP-0053 (1), (3)): a scan with the account
+    /// resumes only from such a checkpoint, so no own hidden deposit or credit read without the key stays missed
+    pub account: bool,
     /// `family:version:kemPkHash` -> the delivery prefix processed under that key
     pub coverage: BTreeMap<String, u64>,
     /// `family:version:kemPkHash` -> the digest of the records of that prefix as tried (ARCH-POS-0031)
@@ -199,6 +202,7 @@ impl Checkpoint {
             assoc_frontier: frontier_text(&c.assoc.frontier),
             deposit: c.deposit,
             spend: c.spend,
+            account: false,
             coverage,
             evidence,
         }

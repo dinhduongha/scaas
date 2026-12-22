@@ -34,7 +34,7 @@ use scaas_ua::facade::zether_pool::tree::{
     association_tree, note_tree, DepositPosition, PathFollow, TreeRun, TreeState, DEPTH, PAGE_MAX,
     RUN_MAX_PAGES,
 };
-use zether_prover::state::{POOL_LAYOUT, POOL_ROOT};
+use zether_prover::state::{LAYOUT as ZETHER_LAYOUT, POOL_LAYOUT, POOL_ROOT, ROOT as ZETHER_ROOT};
 
 /// The Zether kinds of the factory record (R5), as the reading layer's.
 const ZETHER_KINDS: [u16; 4] = [2, 3, 10, 11];
@@ -49,6 +49,13 @@ const RAGEQUIT_CREATOR: u64 = 1;
 // ponytail: one read per call up to 2^16 new positions, so a node's `nextIndex` bounds no loop past it; a pool that
 // grows faster between two reads needs reads chunked under a later root (the checkpoints of Task 6).
 const READ_MAX: u64 = 1 << 16;
+/// The most bytes of one `bytes` value a read takes (an entry, a memo, an auditor key, a credit's record), checked
+/// before any of its data slots is read.
+const BYTES_MAX: u64 = 1 << 14;
+/// A deposit record's `source` of a hidden deposit (ZAP-0010).
+pub(crate) const HIDDEN: u8 = 1;
+/// A spend record's kind of a hidden-amount withdraw, its credit in `poolCredits[nf]` (ZAP-0013).
+const KIND_CREDIT: u8 = 3;
 
 fn lay(label: &str) -> Result<(u64, u64, usize, usize), SdkError> {
     POOL_LAYOUT
@@ -83,8 +90,139 @@ fn ring(label: &str) -> Result<Vec<W>, SdkError> {
     Ok((0..RING).map(|i| add(&first, i)).collect())
 }
 
+/// The `scaas.zether` slot of `label` (zether-prover's [`ZETHER_LAYOUT`]), at `key` for a mapping.
+fn zslot(label: &str, key: Option<&W>) -> Result<W, SdkError> {
+    let r = ZETHER_LAYOUT
+        .iter()
+        .find(|r| r.0 == label)
+        .ok_or(SdkError::Internal)?;
+    let base = add(&ZETHER_ROOT, r.1);
+    Ok(key.map_or(base, |k| add(&map_slot(k, &base), r.2)))
+}
+
+/// A `bytes` value's `(slot, word)`s in zether-prover `state`'s form: its length slot, then its data slots.
+pub(crate) type Words = Vec<(W, W)>;
+
+/// A hidden deposit's transfer at its `entryRef` (ZAP-0053 (1), CTR-ZTH-0095): `entries[ref]`, `entryPtrs[ref]`,
+/// `entryAuditorEpoch[ref]`, the auditor key of that epoch, and on a pointer its code and `memos[ref]`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct TransferWords {
+    pub entry: Words,
+    pub ptr: W,
+    pub epoch: W,
+    pub key: Words,
+    /// the pointer's code and the memo's words
+    pub blob: Option<(Vec<u8>, Words)>,
+}
+
+/// A kind-3 spend's credit (ZAP-0053 (3)): `poolCredits[nf]`'s first word, its `record`, and on a pointer its code.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct CreditWords {
+    pub head: (W, W),
+    pub record: Words,
+    pub blob: Option<Vec<u8>>,
+}
+
+impl CreditWords {
+    /// `R_w`'s first bytes: its public receiver key `Y_rcpt` leads them.
+    pub(crate) fn leads_with(&self, y: &[u8]) -> bool {
+        match &self.blob {
+            Some(c) => c.get(1..).is_some_and(|b| b.starts_with(y)),
+            // a record is longer than 31 bytes: its bytes are in the data slots
+            None => {
+                let b: Vec<u8> = self.record.iter().skip(1).flat_map(|(_, w)| *w).collect();
+                b.starts_with(y)
+            }
+        }
+    }
+}
+
+/// The words of the `bytes` at `slot` of `who`.
+async fn bytes_at(
+    pool: &EvmPool,
+    at: &ReadAt<B256>,
+    who: Address,
+    slot: W,
+) -> Result<Words, ReadError> {
+    let len = word(pool, at, who, &slot).await?;
+    let mut out = vec![(slot, len)];
+    if len[31] & 1 == 1 {
+        let n = u64::try_from(alloy::primitives::U256::from_be_bytes(len))
+            .map(|x| x / 2)
+            .ok()
+            .filter(|n| *n <= BYTES_MAX)
+            .ok_or_else(|| malformed(at, "a bytes value past the read's bound"))?;
+        let data = scaas_ua::keccak256(&slot);
+        for i in 0..n.div_ceil(32) {
+            let s = add(&data, i);
+            out.push((s, word(pool, at, who, &s).await?));
+        }
+    }
+    Ok(out)
+}
+
+/// The code at the pointer in the low 20 bytes of `w` (none: a zero pointer).
+async fn pointed(pool: &EvmPool, at: &ReadAt<B256>, w: &W) -> Result<Option<Vec<u8>>, ReadError> {
+    let a = Address::from_slice(&w[12..]);
+    Ok(if a.is_zero() {
+        None
+    } else {
+        Some(pool.code_at(at, a).await?.to_vec())
+    })
+}
+
+async fn transfer_at(
+    pool: &EvmPool,
+    at: &ReadAt<B256>,
+    token: Address,
+    modes: &W,
+    reference: &W,
+) -> Result<TransferWords, ReadError> {
+    let z = |label: &str, key: Option<&W>| zslot(label, key).map_err(|_| malformed(at, "layout"));
+    let r = Some(reference);
+    let entry = bytes_at(pool, at, token, z("entries[V]", r)?).await?;
+    let ptr = word(pool, at, token, &z("entryPtrs[V]", r)?).await?;
+    let epoch = word(pool, at, token, &z("entryAuditorEpoch[V]", r)?).await?;
+    // CTR-ZTH-0095: the token's key at the token's epoch, else the key kept for the entry's
+    let key_slot = if epoch[28..] == modes[6..10] {
+        z("auditorKey", None)?
+    } else {
+        let mut e = [0u8; 32];
+        e[28..].copy_from_slice(&epoch[28..]);
+        z("auditorKeys[E]", Some(&e))?
+    };
+    let key = bytes_at(pool, at, token, key_slot).await?;
+    let blob = match pointed(pool, at, &ptr).await? {
+        Some(c) => Some((c, bytes_at(pool, at, token, z("memos[V]", r)?).await?)),
+        None => None,
+    };
+    Ok(TransferWords {
+        entry,
+        ptr,
+        epoch,
+        key,
+        blob,
+    })
+}
+
+async fn credit_at(
+    pool: &EvmPool,
+    at: &ReadAt<B256>,
+    token: Address,
+    nf: &W,
+) -> Result<CreditWords, ReadError> {
+    let slot = |l: &str| slot_of(l, nf).map_err(|_| malformed(at, "layout"));
+    let s = slot("poolCredits[V].pointer")?;
+    let w = word(pool, at, token, &s).await?;
+    Ok(CreditWords {
+        head: (s, w),
+        record: bytes_at(pool, at, token, slot("poolCredits[V].record")?).await?,
+        blob: pointed(pool, at, &w).await?,
+    })
+}
+
 /// The node answered words that do not hold together (a page run rebuilding no ring root, a ring with no root).
-fn node_fault() -> SdkError {
+pub(crate) fn node_fault() -> SdkError {
     SdkError::Rpc(scaas_rpc::RpcError::EndpointAllFailed {
         last: None,
         failover_revert: None,
@@ -142,9 +280,11 @@ struct Raw {
     asp: Option<(W, Vec<W>)>,
     /// a final read's deposit records from `deposit_from`: each label, `depositor`, `ref` and the record's third word
     deposit_from: u64,
-    deposits: Vec<[W; 4]>,
+    deposits: Vec<([W; 4], Option<TransferWords>)>,
     /// a final read's spend records from the cursor's: each `nf`, `nullifiers[nf]` and `withdrawMemos[nf]`
-    spends: Vec<[W; 3]>,
+    spends: Vec<([W; 3], Option<CreditWords>)>,
+    /// a final read's `scaas.zether` `psid` and modes words
+    zether: Option<(W, W)>,
     /// the plan's UA's `poolNonce` word
     nonce: Option<W>,
     /// a final read from marks: the newest mark whose block is still canonical at this endpoint (none: from 0)
@@ -247,11 +387,27 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, Re
     let len_slot = ns("depositLabels.length").map_err(internal)?;
     let data = scaas_ua::keccak256(&len_slot);
     let count = |x: W| u64::try_from(alloy::primitives::U256::from_be_bytes(x)).unwrap_or(u64::MAX);
-    // a final read's deposit record at `label`, its third word `w2` already read
+    let zether = if final_read {
+        Some((
+            w(zslot("psid", None).map_err(internal)?).await?,
+            w(zslot("disclosureMode", None).map_err(internal)?).await?,
+        ))
+    } else {
+        None
+    };
+    let zmodes = zether.map_or([0; 32], |z| z.1);
+    // a final read's deposit record at `label`, its third word `w2` already read; a hidden one's transfer words too,
+    // whoever deposited it: nothing in the trace tells the reader's own (ZAP-0056 "Privacy")
     let record = |label: W, w2: W| async move {
         let d = w(slot_of("deposits[V].depositor", &label).map_err(internal)?).await?;
         let r = w(slot_of("deposits[V].ref", &label).map_err(internal)?).await?;
-        Ok::<_, ReadError>([label, d, r, w2])
+        let source = field(&w2, "deposits[V].source").map_err(internal)?;
+        let t = if source == u64::from(HIDDEN) {
+            Some(transfer_at(pool, at, p.token, &zmodes, &r).await?)
+        } else {
+            None
+        };
+        Ok::<_, ReadError>(([label, d, r, w2], t))
     };
     let (mut deposit_from, mut deposits) = (from.deposit, vec![]);
     // ZAP-0056: the association pages at the head (a proof's root) and at the final block (a scan's `excluded` flags)
@@ -305,7 +461,13 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, Re
             let nf = w(slot_of("spends[U]", &be(i)).map_err(internal)?).await?;
             let rec = w(slot_of("nullifiers[V]", &nf).map_err(internal)?).await?;
             let memo = w(slot_of("withdrawMemos[V]", &nf).map_err(internal)?).await?;
-            spends.push([nf, rec, memo]);
+            // every hidden-amount withdraw's credit, whoever it pays (ZAP-0056 "Privacy")
+            let credit = if rec[31] == KIND_CREDIT {
+                Some(credit_at(pool, at, p.token, &nf).await?)
+            } else {
+                None
+            };
+            spends.push(([nf, rec, memo], credit));
         }
     }
     let nonce = match (final_read, p.ua) {
@@ -332,6 +494,7 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, Re
         deposit_from,
         deposits,
         spends,
+        zether,
         nonce,
         resumed,
     })
@@ -428,6 +591,9 @@ pub(crate) struct Pages {
     pub mode: u64,
     /// the read's UA's `poolNonce` (a read for a UA)
     pub pool_nonce: Option<u64>,
+    /// the token's `scaas.zether` `psid` and modes words, the location of the transfer and credit words
+    pub psid: W,
+    pub zether_modes: W,
 }
 
 /// A deposit record of the `poolDeposits` pages (ZAP-0010), as read.
@@ -440,6 +606,8 @@ pub(crate) struct DepositRow {
     /// 1 hidden, 2 public
     pub source: u8,
     pub excluded: bool,
+    /// a hidden deposit's transfer
+    pub transfer: Option<TransferWords>,
 }
 
 /// A spend record of the `poolSpends` pages (ZAP-0013), as read: the nullifier, its record word and its `wMemo`.
@@ -448,6 +616,8 @@ pub(crate) struct SpendRow {
     pub nf: W,
     pub record: W,
     pub w_memo: W,
+    /// a hidden-amount withdraw's credit
+    pub credit: Option<CreditWords>,
 }
 
 impl Pages {
@@ -549,7 +719,7 @@ async fn pages_of(
     let deposits = r
         .deposits
         .iter()
-        .map(|[label, depositor, reference, w2]| {
+        .map(|([label, depositor, reference, w2], transfer)| {
             Ok(DepositRow {
                 label: *label,
                 depositor: *depositor,
@@ -558,19 +728,24 @@ async fn pages_of(
                 source: u8::try_from(field(w2, "deposits[V].source")?)
                     .map_err(|_| SdkError::Internal)?,
                 excluded: field(w2, "deposits[V].excluded")? != 0,
+                transfer: transfer.clone(),
             })
         })
         .collect::<Result<_, SdkError>>()?;
     let spends = r
         .spends
         .iter()
-        .map(|[nf, record, w_memo]| SpendRow {
+        .map(|([nf, record, w_memo], credit)| SpendRow {
             nf: *nf,
             record: *record,
             w_memo: *w_memo,
+            credit: credit.clone(),
         })
         .collect();
+    let (psid, zether_modes) = r.zether.ok_or(SdkError::Internal)?;
     Ok(Pages {
+        psid,
+        zether_modes,
         block: number,
         hash: hash.0,
         deposit_from: r.deposit_from,
