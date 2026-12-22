@@ -289,6 +289,27 @@ TABLE = [
         for s in ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384")
         for path in ("requests", "resends")
     ],
+    *[
+        # pqz-pool L3 Task 8 (PQP-0081): the delivery's open and the creator memo's, each malformed form beside its accept
+        # twin, per pool set; the wrappers' readers as above
+        {
+            "file": f"pqz-pool/{s}/delivery.json",
+            "path": path,
+            "class": "mixed",
+            "fields": {"error": vocab(), "accept": vocab(codes=False, accepted=(True,))},
+            "one_of": True,
+            "readers": readers(
+                "tests/pqz_pool_delivery.rs::delivery_refusals",
+                title,
+                *([NONE + " (the pool door: pqz-pool L3 Task 22, its readers Task 23)"] * 7),
+            ),
+        }
+        for s in ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384")
+        for path, title in (
+            ("deliveries", "test/pqz-pool-delivery.test.js::the deliveries, every row with its outcome"),
+            ("memos", "test/pqz-pool-delivery.test.js::the creator memos, every row with its outcome"),
+        )
+    ],
     {
         # the published-request check over the registry's storage words (Task 11b); clientkeys has no such check
         "file": "ua/payment_request_state.json",

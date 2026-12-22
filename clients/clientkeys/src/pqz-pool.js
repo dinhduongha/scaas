@@ -3,7 +3,8 @@
 // PQP-0005, PQP-0006), over BigInt. The hash's constants are the generator's (pqz-core/params/sets/gen_pool_hash.py), read from
 // a hash row file smartcontracts/vectors/pqz-pool/<set>/hash-<matrix>.json (its `constants`, controller call on Task 17:
 // one generator, every language reads the same rows); nothing is derived here but PQP-0090's seed derivations and key chain
-// (the ua-rs spec; pqz-pool L3 Task 1), the reference of seeds.json, not a wallet: no handle, no store. UNAUDITED.
+// (the ua-rs spec; pqz-pool L3 Task 1), the reference of seeds.json, and PQP-0081's delivery, the reference of
+// delivery.json (Task 8); not a wallet: no handle, no store. UNAUDITED.
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { hkdf } from "@noble/hashes/hkdf.js";

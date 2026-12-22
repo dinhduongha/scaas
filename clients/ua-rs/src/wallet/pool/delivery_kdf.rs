@@ -37,7 +37,12 @@ pub(crate) fn delivery_key(
     anchor: &[u8],
 ) -> Result<Zeroizing<[u8; 32]>> {
     anchor_ok(family, anchor)?;
-    let k = hkdf_sha256(ss, &[], &[LABEL, &[family], chain_uid, token, anchor].concat(), 32)?;
+    let k = hkdf_sha256(
+        ss,
+        &[],
+        &[LABEL, &[family], chain_uid, token, anchor].concat(),
+        32,
+    )?;
     Ok(Zeroizing::new(
         k.as_slice().try_into().map_err(|_| Error::Argument)?,
     ))
@@ -89,9 +94,7 @@ pub(crate) fn open(
     token: &[u8; 20],
     anchor: &[u8],
 ) -> Result<Zeroizing<Vec<u8>>> {
-    let (mlkem_ct, eph) = kem_ct
-        .split_at_checked(MLKEM_CT)
-        .ok_or(Error::Argument)?;
+    let (mlkem_ct, eph) = kem_ct.split_at_checked(MLKEM_CT).ok_or(Error::Argument)?;
     let ss = decaps(mlkem_ct, eph.try_into().map_err(|_| Error::Argument)?)?;
     let key = delivery_key(family, &*ss, chain_uid, token, anchor)?;
     aead_open(

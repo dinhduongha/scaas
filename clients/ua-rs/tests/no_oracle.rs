@@ -1151,3 +1151,65 @@ fn zether_pool_link_read_refuses_a_bare_ciphertext() {
     }
     assert_eq!(scaas_ua_zether_key_uses(), before, "the key unused");
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// pqz-pool L3 Task 8 (PQP-0081; RFP-0009): the PQZ pool's delivery open takes a location and raw words, refuses every input
+// the caller shapes before the KEM key, and answers a delivery that does not open with the same code.
+
+fn pqz_pool_kem_uses() -> usize {
+    #[cfg(feature = "vectors")]
+    return scaas_ua::facade::pqz_pool::vectors_pqz_pool_kem_uses();
+    #[cfg(not(feature = "vectors"))]
+    0
+}
+
+#[test]
+fn pqz_pool_open_refuses_shaped_inputs_before_the_key() {
+    use scaas_ua::facade::pqz_pool::{PqzPoolDeliveryAt, POOL_NO_DEPOSIT};
+    if pqz_ffi::pool::hash::PoolSet::from_name(pqz_ffi::stmt::SET).is_none() {
+        return; // no pool in this build: `PqzSetMismatch` (tests/pqz_pool_delivery.rs)
+    }
+    unlock();
+    let w = Wallet::from_mnemonic(WORDS, "").unwrap();
+    let h = w.pqz_pool_spend(A).unwrap();
+    let mut ct = vec![0u8; 1600];
+    ct[1568] = 9; // a full-order X25519 point: the decapsulation runs
+    let good = PqzPoolDeliveryAt {
+        chain_uid: [0x24; 32],
+        token: [0x5f; 20],
+        deposit_no: 7,
+        kem_version: 1,
+        kem_ct: ct,
+        sealed_note: vec![0; 133],
+        commitment: Some([1; 8]),
+        leaf: Some([2; 8]),
+    };
+    let with = |f: &dyn Fn(&mut PqzPoolDeliveryAt)| {
+        let mut d = good.clone();
+        f(&mut d);
+        d
+    };
+    let before = pqz_pool_kem_uses();
+    for (name, d) in [
+        ("kemCt short", with(&|d| d.kem_ct.truncate(1599))),
+        ("kemCt long", with(&|d| d.kem_ct.push(0))),
+        ("sealedNote short", with(&|d| d.sealed_note.truncate(132))),
+        ("sealedNote long", with(&|d| d.sealed_note.push(0))),
+        (
+            "commitment word >= q",
+            with(&|d| d.commitment = Some([1, 1, 1, 1, 1, 1, 1, Q])),
+        ),
+        ("no commitment", with(&|d| d.commitment = None)),
+        (
+            "no leaf",
+            with(&|d| (d.deposit_no, d.leaf) = (POOL_NO_DEPOSIT, None)),
+        ),
+    ] {
+        assert_eq!(h.open_delivery(&d).unwrap_err(), Error::Argument, "{name}");
+    }
+    assert_eq!(pqz_pool_kem_uses(), before, "the key unused");
+    // control: a well-shaped delivery that does not open uses the key once and is the same refusal
+    assert_eq!(h.open_delivery(&good).unwrap_err(), Error::Argument);
+    #[cfg(feature = "vectors")]
+    assert_eq!(pqz_pool_kem_uses(), before + 1, "the control used the key");
+}

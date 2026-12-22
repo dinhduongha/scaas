@@ -1200,8 +1200,26 @@ function delivery(set) {
   });
   // the accepted rows: [name, record depositNo, leafIndex, commitment, leaf, note, k, memo id]
   const specs = [
-    ["deposit", BigInt(N(0).depositNo), 3, N(0).p, N(0).leaf, { ...N(0), depositNo: POOL_NO_DEPOSIT, seedLeg: zero }, 1, { salt }],
-    ["pass", POOL_NO_DEPOSIT, 4, undefined, N(1).leaf, { ...N(1), depositNo: BigInt(N(1).depositNo), seedLeg: zero }, 2, { nf, salt }],
+    [
+      "deposit",
+      BigInt(N(0).depositNo),
+      3,
+      N(0).p,
+      N(0).leaf,
+      { ...N(0), depositNo: POOL_NO_DEPOSIT, seedLeg: zero },
+      1,
+      { salt },
+    ],
+    [
+      "pass",
+      POOL_NO_DEPOSIT,
+      4,
+      undefined,
+      N(1).leaf,
+      { ...N(1), depositNo: BigInt(N(1).depositNo), seedLeg: zero },
+      2,
+      { nf, salt },
+    ],
     [
       "hidden-opening",
       BigInt(N(2).depositNo),
@@ -1212,7 +1230,16 @@ function delivery(set) {
       3,
       { salt: salt2 },
     ],
-    ["k-max", POOL_NO_DEPOSIT, 6, undefined, N(3).leaf, { ...N(3), depositNo: BigInt(N(3).depositNo), seedLeg: zero }, K_MAX, { nf, salt: salt2 }],
+    [
+      "k-max",
+      POOL_NO_DEPOSIT,
+      6,
+      undefined,
+      N(3).leaf,
+      { ...N(3), depositNo: BigInt(N(3).depositNo), seedLeg: zero },
+      K_MAX,
+      { nf, salt: salt2 },
+    ],
   ];
   const open = (r) =>
     poolOpenDelivery({ kemKey: r.kemVersion === 2n ? kem2.key : kem.key, q, ...r, kemVersion: undefined });
