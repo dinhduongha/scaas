@@ -186,7 +186,7 @@ pub const POOL_COMMANDS: &[PoolCommand] = &[
     c(
         "poolSignPaymentRequest",
         HANDLE,
-        &["record", "registered", "shown"],
+        &["record", "registered", "shown", "count"],
     ),
     c(
         "poolSealDelivery",
@@ -1522,6 +1522,7 @@ trait Reads {
         r: &PaymentRequestRecord,
         registered: &Word,
         shown: &RequestShown,
+        count: u32,
     ) -> Result<Vec<u8>>;
     fn open(
         &self,
@@ -1572,8 +1573,9 @@ macro_rules! reads {
                 r: &PaymentRequestRecord,
                 registered: &Word,
                 shown: &RequestShown,
+                count: u32,
             ) -> Result<Vec<u8>> {
-                self.sign_payment_request(key, r, registered, shown)
+                self.sign_payment_request(key, r, registered, shown, count)
             }
             fn open(
                 &self,
@@ -1649,6 +1651,7 @@ fn shared(x: &dyn Reads, name: &str, f: &F<'_>, h: &PoolHandles<'_>) -> Result<O
             &request_record(f.v("record")?)?,
             &f.word("registered")?,
             &request_shown(f.v("shown")?)?,
+            f.u32("count")?,
         )?)}),
         "poolOpenDelivery" => {
             let o = x.open(

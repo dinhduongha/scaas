@@ -108,6 +108,23 @@ pub(super) trait Issuer {
         request_shown(shown, r)?;
         signed(key, r)
     }
+
+    /// [`Issuer::sign`] of a record whose `seq` is `count`, the token's current `paymentRequestCount(ua, family, token)`
+    /// as the caller read it (ZAP-0053 "One seed for both", ZAP-0054: the record's position in the token's list), else
+    /// `Argument`, nothing signed.
+    fn sign_current(
+        &self,
+        key: &UaKey,
+        r: &PaymentRequestRecord,
+        registered: &Word,
+        shown: &RequestShown,
+        count: u32,
+    ) -> Result<Vec<u8>> {
+        if r.seq != count {
+            return Err(Error::Argument);
+        }
+        self.sign(key, r, registered, shown)
+    }
 }
 
 /// The record's signature: under `PURPOSE_PAYMENT_KEM` by the UA's own key, or as a member of the `msig` `r.ua`.
@@ -139,18 +156,20 @@ impl ZetherPoolSpend {
         self.issue(version, k, registered)
     }
 
-    /// `key`'s signature of the published request `r` (`setPaymentRequest`) after the issuance check: `r` of this
-    /// handle's UA, family 1 and pool, its `a_k` this seed's of `(kemVersion, k)` (`Argument`), the key's hash
-    /// `registered` and `r.kem_pk_hash` that hash or zero (`KemHashMismatch`), then `shown` equal to `r` (ZAP-0075,
-    /// `Argument`). The UA's own key signs under `PURPOSE_PAYMENT_KEM`; another key as a member of the `msig` `r.ua`.
+    /// `key`'s signature of the published request `r` (`setPaymentRequest`) after the issuance check: `r.seq` the
+    /// token's current `paymentRequestCount` `count` the caller read (ZAP-0054, `Argument`), `r` of this handle's UA,
+    /// family 1 and pool, its `a_k` this seed's of `(kemVersion, k)` (`Argument`), the key's hash `registered` and
+    /// `r.kem_pk_hash` that hash or zero (`KemHashMismatch`), then `shown` equal to `r` (ZAP-0075, `Argument`). The UA's
+    /// own key signs under `PURPOSE_PAYMENT_KEM`; another key as a member of the `msig` `r.ua`.
     pub fn sign_payment_request(
         &self,
         key: &UaKey,
         r: &PaymentRequestRecord,
         registered: &Word,
         shown: &RequestShown,
+        count: u32,
     ) -> Result<Vec<u8>> {
-        self.sign(key, r, registered, shown)
+        self.sign_current(key, r, registered, shown, count)
     }
 }
 

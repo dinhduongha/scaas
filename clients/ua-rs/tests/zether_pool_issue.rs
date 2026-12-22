@@ -217,12 +217,12 @@ fn published_record_from_another_seed_refused() {
     let reg = registered(&w, ua, 1);
     let theirs = record(&h, 1, 2, other.address(1, 2).unwrap(), reg);
     assert_eq!(
-        code(h.sign_payment_request(&key, &theirs, &reg, &shown(&theirs))),
+        code(h.sign_payment_request(&key, &theirs, &reg, &shown(&theirs), theirs.seq)),
         "Argument"
     );
     let own = record(&h, 1, 2, h.address(1, 2).unwrap(), reg);
     let sig = h
-        .sign_payment_request(&key, &own, &reg, &shown(&own))
+        .sign_payment_request(&key, &own, &reg, &shown(&own), own.seq)
         .unwrap();
     assert!(verified(&key, &own, sig.clone()), "the own record verified");
     let mut moved = own.clone();
@@ -232,15 +232,50 @@ fn published_record_from_another_seed_refused() {
         "positive control of the check"
     );
     assert_eq!(
-        code(h.sign_payment_request(&key, &own, &registered(&w, ua, 2), &shown(&own))),
+        code(h.sign_payment_request(&key, &own, &registered(&w, ua, 2), &shown(&own), own.seq)),
         "KemHashMismatch"
     );
     let mut foreign = own.clone();
     foreign.token = [0x99; 20];
     assert_eq!(
-        code(h.sign_payment_request(&key, &foreign, &reg, &shown(&foreign))),
+        code(h.sign_payment_request(&key, &foreign, &reg, &shown(&foreign), foreign.seq)),
         "Argument"
     );
+}
+
+/// ZAP-0053 "One seed for both" (the published request): the wallet signs a `UAPaymentRequestRecord` only when its
+/// `seq` is the token's current `paymentRequestCount` the caller read (ZAP-0054's order); a record at another position
+/// (an earlier count, the next one) is refused `Argument` with nothing signed, on the spend and the view handle; at the
+/// count, signed (the control).
+#[test]
+fn published_record_signed_only_at_the_current_count() {
+    let w = wallet("pq_kat");
+    let key = w.ua_key(0x0108, 0, 0).unwrap();
+    let ua = key.ua().unwrap();
+    let h = spend(&w, ua);
+    let reg = registered(&w, ua, 1);
+    let mut r = record(&h, 1, 2, h.address(1, 2).unwrap(), reg);
+    r.seq = 3;
+    for count in [2, 4] {
+        assert_eq!(
+            code(h.sign_payment_request(&key, &r, &reg, &shown(&r), count)),
+            "Argument",
+            "seq 3 at count {count}"
+        );
+    }
+    let sig = h
+        .sign_payment_request(&key, &r, &reg, &shown(&r), 3)
+        .unwrap();
+    assert!(verified(&key, &r, sig), "the record at the count signed");
+    let v = per_version(&w, &h, 1);
+    assert_eq!(
+        code(v.sign_payment_request(&key, &r, &reg, &shown(&r), 4)),
+        "Argument",
+        "the view handle's"
+    );
+    assert!(v
+        .sign_payment_request(&key, &r, &reg, &shown(&r), 3)
+        .is_ok());
 }
 
 /// The record's `kemPkHash` (ZAP-0054, owner 2026-12-13): the issuing handle signs the rebuilt key's hash by default and
@@ -256,15 +291,15 @@ fn published_record_kem_pk_hash_word() {
     let full = record(&h, 1, 2, a_k, reg);
     let zero = record(&h, 1, 2, a_k, [0; 32]);
     let sf = h
-        .sign_payment_request(&key, &full, &reg, &shown(&full))
+        .sign_payment_request(&key, &full, &reg, &shown(&full), full.seq)
         .unwrap();
     let sz = h
-        .sign_payment_request(&key, &zero, &reg, &shown(&zero))
+        .sign_payment_request(&key, &zero, &reg, &shown(&zero), zero.seq)
         .unwrap();
     assert!(verified(&key, &full, sf) && verified(&key, &zero, sz));
     let off = record(&h, 1, 2, a_k, registered(&w, ua, 2));
     assert_eq!(
-        code(h.sign_payment_request(&key, &off, &reg, &shown(&off))),
+        code(h.sign_payment_request(&key, &off, &reg, &shown(&off), off.seq)),
         "KemHashMismatch"
     );
 }
@@ -299,7 +334,8 @@ fn cosigner_kem_pk_hash_word() {
             &member,
             &record(&ha, 1, 1, a_k, reg),
             &reg,
-            &shown(&record(&ha, 1, 1, a_k, reg))
+            &shown(&record(&ha, 1, 1, a_k, reg)),
+            record(&ha, 1, 1, a_k, reg).seq
         )
         .is_ok());
 }
@@ -328,19 +364,19 @@ fn view_handle_same_checks() {
     );
     let own = record(&h, 3, 5, h.address(3, 5).unwrap(), reg);
     let sig = v
-        .sign_payment_request(&key, &own, &reg, &shown(&own))
+        .sign_payment_request(&key, &own, &reg, &shown(&own), own.seq)
         .unwrap();
     assert!(verified(&key, &own, sig));
     let wb = wallet("bip39_test");
     let other = spend(&wb, ua);
     let theirs = record(&h, 3, 5, other.address(3, 5).unwrap(), reg);
     assert_eq!(
-        code(v.sign_payment_request(&key, &theirs, &reg, &shown(&theirs))),
+        code(v.sign_payment_request(&key, &theirs, &reg, &shown(&theirs), theirs.seq)),
         "Argument"
     );
     let off = record(&h, 3, 5, h.address(3, 5).unwrap(), registered(&w, ua, 4));
     assert_eq!(
-        code(v.sign_payment_request(&key, &off, &reg, &shown(&off))),
+        code(v.sign_payment_request(&key, &off, &reg, &shown(&off), off.seq)),
         "KemHashMismatch"
     );
 }

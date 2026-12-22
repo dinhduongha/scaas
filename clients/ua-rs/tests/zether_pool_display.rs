@@ -626,7 +626,7 @@ fn published_request_row() {
     let n0 = ua_signs();
     for (what, s) in request_changed(shown) {
         assert_eq!(
-            h.sign_payment_request(&key, &r, &reg, &s).err(),
+            h.sign_payment_request(&key, &r, &reg, &s, r.seq).err(),
             Some(Error::Argument),
             "pubreq: {what}"
         );
@@ -637,7 +637,9 @@ fn published_request_row() {
         );
     }
     assert_eq!(ua_signs(), n0, "pubreq: nothing signed");
-    let sig = h.sign_payment_request(&key, &r, &reg, &shown).unwrap();
+    let sig = h
+        .sign_payment_request(&key, &r, &reg, &shown, r.seq)
+        .unwrap();
     assert!(
         verifies(&key, "payment-kem", &r.digest().unwrap(), &sig),
         "pubreq under payment-kem"
