@@ -2306,6 +2306,15 @@ Kept by the coordinator until the round-end review rules on each.
    outcomes). The rule names no outcome for a line continued from an entry whose owner is none of the seed's addresses in
    the versions given. Built: a new outcome `Continued` beside the line; the caller keeps the outcome of its own record.
 
+And one gap between two rules, for a spec ruling:
+
+3. **A checkpoint read under another source or read policy.** [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#delivery-replay-policy)
+   asks for a fresh read from zero when the cached inputs came from a source, or under an agreement setting, that the
+   current policy does not accept (its tests: single-source cache, then the strict majority). ZAP-0078's Change of
+   2026-12-22 closes the list of reads below a checkpoint with four causes, (a) to (d), and a change of policy is none of
+   them. Built: the closed list; the checkpoint names no source. The majority-restart cases of Task 7 wait for this ruling
+   and for the registry's version list, as does the coverage key's `kemPkHash` (`1:<version>` until then).
+
 ## Open points for the owner
 
 1. **The default set of `validUntilBlock` offsets** (ZAP-0052's Change of 2026-12-09; ruling 9). The owner gives it
