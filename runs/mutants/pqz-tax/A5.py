@@ -68,8 +68,8 @@ TASKS["A5"] = [
         [
             (
                 TAXRS,
-                "        wide | (total >= W),\n        balance.is_some_and(|b| total > b),\n",
-                "        balance.is_some_and(|b| total > b),\n        wide | (total >= W),\n",
+                "        wide | (*total >= W),\n        balance.is_some_and(|b| total > b),\n",
+                "        balance.is_some_and(|b| total > b),\n        wide | (*total >= W),\n",
             )
         ],
         _RULE,
@@ -118,7 +118,38 @@ TASKS["A5"] = [
                 "                if i < 17 {\n                    for (j, c) in b.legs {",
             )
         ],
-        _FORMS,
-        "tax_every_form_proves_and_verifies",
+        pl("tax_high_digit_rejected"),
+        "a digit above index 15",
+    ),
+    (
+        "tax-floor-dropped",
+        [(TAXRS, "floor(0, 1, t.tax_rate_lo, t.tax_floor)", "floor(0, 1, t.tax_rate_lo, 0)")],
+        pl("tax_floor_and_cap_rows"),
+        "T = 70104, no checks",
+    ),
+    (
+        "tax-cap-dropped",
+        [(TAXRS, "p * digit(t.tax_cap, i))", "0 * p * digit(t.tax_cap, i))")],
+        pl("tax_floor_and_cap_rows"),
+        "T = 70105",
+    ),
+    (
+        "tax-cap-larger",
+        [(TAXRS, "p * digit(t.tax_cap, i))", "p * digit(t.tax_cap | 1, i))")],
+        pl("tax_floor_and_cap_rows"),
+        "T = 90121, no checks",
+    ),
+    (
+        "kappa-one-less",
+        [(TAXRS, "digit(PPM - 1, i) - p", "digit(PPM - 2, i) - p")],
+        pl("tax_floor_rounding_proves"),
+        "floor(0.999999) = 0",
+    ),
+    ("kappa-one-more", [(TAXRS, "digit(PPM - 1, i) - p", "digit(PPM, i) - p")], _REJ, "row L"),
+    (
+        "bound-rows-uncounted",
+        [(REL, "        + h.tax.map_or(0, |f| 16 + tax::POS * (2 + usize::from(f)))", "        + 0")],
+        pl("bound_rows_are_counted").replace("--test tax", "--lib"),
+        "bound_rows_are_counted",
     ),
 ]

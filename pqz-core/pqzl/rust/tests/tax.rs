@@ -229,6 +229,17 @@ fn tax_floor_rounding_proves() {
     );
     let pf = prove(&mut ctx, &st, &w).expect("floor(100.5) = 100");
     assert_eq!(verify(&mut ctx, &st, &pf), Ok(true));
+    // the largest remainder: 333,333 x 3 = 999,999, floored to a tax of 0
+    let t = TaxTerms {
+        tax_rate_lo: 333_333,
+        tax_rate_hi: 333_333,
+        min_amt: 0,
+        ..terms(false)
+    };
+    let form = (false, false, false);
+    let (st, w) = pay(&k, form, &t, [3, 0, 0], BALANCE, BALANCE - 3 - FEE);
+    let pf = prove(&mut ctx, &st, &w).expect("floor(0.999999) = 0");
+    assert_eq!(verify(&mut ctx, &st, &pf), Ok(true));
 }
 
 fn rule() -> Value {
@@ -375,8 +386,7 @@ fn tax_violated_row_refused_by_name() {
 
 /// §4.4, §7.4: the same witnesses through the prover that skips its checks (mode 5): the verifier rejects each. In the rows L,
 /// U, F and M the slack digits and carries satisfy every position but the last, so what rejects them is the end carry fixed
-/// to 0. Mode 15: slacks and carries for a tax of T + 2^64, every end carry 0: what rejects it is the digit above index 15
-/// being the constant 0. The control: mode 5 on an honest payment is accepted.
+/// to 0. The control: mode 5 on an honest payment is accepted.
 #[cfg(feature = "test-hooks")]
 #[test]
 fn tax_violated_row_rejected_by_the_verifier() {
@@ -404,18 +414,78 @@ fn tax_violated_row_rejected_by_the_verifier() {
             assert_eq!(hook(5, &st, &w), Ok(false), "row {row} {form:?}");
         }
     }
-    // T2 without a cap: T = 99 is below the floor of 100; T + 2^64 meets both L and U
+}
+
+/// a prove with the test hook's `mode`, then the verifiers
+#[cfg(feature = "test-hooks")]
+fn hooked(ctx: &mut Ctx, mode: u32, st: &[u8], w: &[u8]) -> Result<bool, Error> {
+    pqzl::set_cheat(mode);
+    let p = prove(ctx, st, w);
+    pqzl::set_cheat(0);
+    verify(ctx, st, &p.expect("the hook prover proves it"))
+}
+
+/// a rate beside a floor and a finite cap, several digits each: `10 % + 70,005 <= T <= 10 % + 90,020`. T at both bounds
+/// proves; one unit past each is refused by name and, through the prover that skips its checks, rejected by the verifiers
+#[cfg(feature = "test-hooks")]
+#[test]
+fn tax_floor_and_cap_rows() {
+    let (k, mut ctx) = (keys(), Ctx::new());
+    let t = TaxTerms {
+        tax_floor: 70_005,
+        tax_cap: 90_020,
+        ..terms(false)
+    };
+    let form = (false, false, false);
+    for (tax, want) in [
+        (70_105, None),
+        (90_120, None),
+        (70_104, Some(TaxRefusal::TaxBelowFloor)),
+        (90_121, Some(TaxRefusal::TaxAboveCap)),
+    ] {
+        let rest = BALANCE - 1000 - tax - FEE;
+        let (st, w) = pay(&k, form, &t, [1000, tax, 0], BALANCE, rest);
+        assert_eq!(
+            prove(&mut ctx, &st, &w).err(),
+            want.map(Error::Tax),
+            "T = {tax}"
+        );
+        assert_eq!(
+            hooked(&mut ctx, 5, &st, &w),
+            Ok(want.is_none()),
+            "T = {tax}, no checks"
+        );
+    }
+}
+
+/// a digit above index 15 is the constant 0 (§7.4). T2 without a cap: T = 96 is below the floor of 100, T + 2^64 meets both L
+/// and U; mode 15 gives the slacks and carries of T + 2^64, every end carry 0. The digits a widened row would read as index
+/// 16 are the next block's first: T's own first digit for N (0 here), and the new balance's for T: 1 in the last case, so
+/// a row that took it as a digit would accept
+#[cfg(feature = "test-hooks")]
+#[test]
+fn tax_high_digit_rejected() {
+    let (k, mut ctx) = (keys(), Ctx::new());
     let t = TaxTerms {
         tax_rate_hi: 1_000_000,
         tax_cap: u64::MAX,
         ..terms(false)
     };
-    let form = (false, false, false);
-    let (st, w) = pay(&k, form, &t, [1000, 100, 0], BALANCE, BALANCE - 1100 - FEE);
-    assert_eq!(hook(5, &st, &w), Ok(true), "the control of the high digit");
-    let (st, w) = pay(&k, form, &t, [1000, 99, 0], BALANCE, BALANCE - 1099 - FEE);
-    assert_eq!(hook(5, &st, &w), Ok(false), "row L");
-    assert_eq!(hook(15, &st, &w), Ok(false), "a digit above index 15");
+    let mut run = |mode, tax: u64, rest: u64| {
+        let (st, w) = pay(
+            &k,
+            (false, false, false),
+            &t,
+            [1000, tax, 0],
+            rest + 1000 + tax + FEE,
+            rest,
+        );
+        hooked(&mut ctx, mode, &st, &w)
+    };
+    assert_eq!(900_000 % 16, 0);
+    assert_eq!(run(5, 112, 900_000), Ok(true), "the control");
+    assert_eq!(run(5, 96, 900_000), Ok(false), "row L");
+    assert_eq!(run(15, 96, 900_001), Ok(false), "a digit above index 15");
 }
 
 /// rows 1 to 5 with the taxed groups, one false object each: the proof of the honest statement is rejected against it, and
