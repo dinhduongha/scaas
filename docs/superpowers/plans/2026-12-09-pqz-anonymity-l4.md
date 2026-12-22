@@ -642,7 +642,9 @@ with default features and once each with `test-hooks`.
 
 **Interfaces:**
 - Produces: a checkpoint bound to its block (number and hash), `assocEpoch` and, under `NAMED_ASP`, `aspSeq`;
-  every incremental read at one block; on a new `assocEpoch` the `poolDeposits` pages reread from 0 at one block
+  every incremental read at one block, a long one in runs of one fixed size and, when the node no longer serves
+  that block, on under a newer pin with the whole checked at the last one (PQP-0117's Change of 2026-12-23: no
+  history is refused for its length); on a new `assocEpoch` the `poolDeposits` pages reread from 0 at one block
   and accepted only when the association tree they give equals that block's root, every held note reclassified;
   where `poolAssocStep() = 2` the completion log followed from the last position, each entry's association leaf
   inserted unless the record is `excluded`; at every incremental read the held association tree compared with that

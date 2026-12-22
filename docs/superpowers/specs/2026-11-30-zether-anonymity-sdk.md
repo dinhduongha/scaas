@@ -50,7 +50,8 @@ least three); the wallet recomputes the root from the leaf pages and accepts onl
 that way. The note tree's root, the association root and an ASP list's root are computed by `ua-rs`'s public tree
 calls (ZAP-0076, controller call 68), never by SDK code. **Which block** (controller call 66, review Z-2): every read
 that feeds a scan, an acceptance, a recovery or anything shown as a balance is made at one **final** block
-([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010): storage words, not views, review R2-Z-4), so a note is shown as received only from final blocks; the
+([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010): storage words, not views, review R2-Z-4), so a note is shown as received only from final blocks (a read longer than the
+node serves that block: the Change of 2026-12-23 below); the
 proof's roots alone are read at the **head**, both of them (the note root and, with association, the association
 root: the contract checks each against its own window, ZAP-0020 (4), so call 66 reads as covering both; Codex L3L4
 E-8): the leaf pages from the wallet's last final checkpoint to the head and the newest root of `poolRoots()` there,
@@ -206,6 +207,31 @@ kept for proving alone (at most 30 such lists, each within the caller's size lim
 dropped once its root leaves the head ring (round-2 review Z-7); any other list is dropped
 (`AspListRefused`, local, nothing sent), each note then classified by ZAP-0026 over the verified lists that remain (an
 older verified list that includes the label keeps it spendable using an older root; Codex L3L4 B-11).
+
+**Change (controller 2026-12-23; owner: no, the owner may override): a history longer than one read** (one rule
+for both pools; [PQP-0117](2026-11-30-pqz-anonymity-sdk.md#PQP-0117)'s Change of this day is the PQZ pool's). A
+reader never refuses an honest history for its length.
+(1) **Runs, and a newer pin.** A list is read in runs of one fixed size at one pinned final block. When the node no
+longer serves that block, the reader keeps the runs already read, pins a newer final block and goes on from where
+it stopped. Nothing is committed (no checkpoint, no kept page, no note, no state, no balance) before the whole is
+checked **at the last pinned block**: the leaves against the tree root there, every counted page against its count
+there.
+(2) **Append-only data only.** The runs kept across a new pin are those of the append-only lists: the leaf,
+delivery, deposit and spend pages. State that can change is read at the last pinned block only: `assocEpoch` and
+the exclusions, the pause word, the roots, the registry records, any word that is overwritten. The deposit pages
+restart from position 0 when `assocEpoch` at the last pinned block is not the one they were read under.
+(3) **A page no root proves** (spends, deliveries) rests on what it rests on in a short read: the read policy,
+the same for every run of the read (ARCH-POS-0015's decryption-read rule), and the evidence
+[ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#delivery-replay-policy) keeps with the checkpoint (the agreement
+setting and the sources). A final block is never undone, but a lying or broken node may say so: when the newer
+block does not hold the older block's runs as its prefix (a count below what was read, a root the kept leaves do
+not lead to), the read restarts from position 0.
+(4) **Nothing of the wallet in the trace.** The new pin, the reads made under it and the size of a run are fixed
+by the call, the reader's checkpoint, the public state and the reader's UA; they do not depend on what the wallet
+holds.
+(5) **Memory** is one run plus what the store keeps by rule (the leaf and spend pages below the checkpoint,
+ZAP-0078). A delivery record is tried against the reader's versions and dropped with its run; what it opened is
+kept, uncommitted, until the whole is checked.
 
 <a id="ZAP-0059"></a>**ZAP-0059 — Wallet.** Shows what each step reveals (§12) before signing; submits a withdraw through a relayer's gateway door by default ([NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), controller
 call 65); a self-relay (the user's own account as sender, either withdraw, the generic `resend` of

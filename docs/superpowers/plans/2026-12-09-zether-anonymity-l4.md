@@ -536,7 +536,9 @@ dedication list under its pool's scope; test `imported_view_handle_dedication_li
 **Waits for:** Tasks 4, 5.
 
 **Required properties:** a wallet checkpoint (the last position per list) is bound to the final block it was read at
-(number and hash) and to `assocEpoch`; every incremental read runs at one final block; when `assocEpoch` moved the
+(number and hash) and to `assocEpoch`; every incremental read runs at one final block, a long one in runs of one fixed size and, when the node no
+longer serves that block, on under a newer pin with the whole checked at the last one (ZAP-0056's Change of
+2026-12-23: no history is refused for its length); when `assocEpoch` moved the
 `poolDeposits` pages are reread from position 0 at one block and accepted only when the association tree they give
 (the facade's tree call) equals that block's association root; a checkpoint whose block is no longer canonical is
 discarded with the notes, lines and spend states read under it, and every list is reread from position 0 (owner

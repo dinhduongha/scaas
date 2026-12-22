@@ -413,7 +413,8 @@ of `poolRoots()` read that way; one node per path build, failover between builds
 The roots of the leaf tree, of the association tree and of an ASP list are computed by `ua-rs`'s public tree calls
 (PQP-0115, controller call 68), never by SDK code. **Which block** (controller call 66, review Z-2): every read that
 feeds a scan, an acceptance, a recovery or anything shown as a balance is made at one **final** block
-([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)), so a note is shown as received only from final blocks; the
+([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)), so a note is shown as received only from final blocks (a read longer than
+the node serves that block: PQP-0117's Change of 2026-12-23); the
 proof's root alone is read at the **head**: the leaf pages from the wallet's last final checkpoint to the head and the
 newest root of `poolRoots()` there, the root recomputed from them and checked against it, never fed to a decapsulation
 and never shown. The 30-root window and the chain refuse a stale or reorganised root (`UnknownRoot`, the node's
@@ -1326,6 +1327,20 @@ of re-review 2 (the request sequence computed from public inputs with its plante
 short read, the discarded checkpoint reread from position 0 with and without lines, the entry above a lagging
 read's leaf count, the read behind the checkpoint, the imported entry proven unmatched kept and marked unused
 with the deleted opened-delivery entry as its control, the mark cleared only by a reread from position 0).
+
+**Change (controller 2026-12-23; owner: no, the owner may override): a history longer than one read**
+([ZAP-0056](2026-11-30-zether-anonymity-sdk.md#ZAP-0056)'s Change of this day is the rule, its five points word
+for word; here in this pool's terms). A reader never refuses an honest history for its length. It reads a list in
+runs of one fixed size at one pinned final block; when the node no longer serves that block it keeps the runs
+already read, pins a newer final block and goes on, and commits nothing before the whole is checked at the last
+pinned block: the leaves against the tree root there, every counted page against its count there. The runs kept
+are those of this pool's append-only lists (the leaf, delivery and deposit pages, the completion log, the spend
+records); `assocEpoch` and the exclusions, the pause word, the roots, the registry records and every word that is
+overwritten are read at the last pinned block only, and the deposit pages restart from position 0 when
+`assocEpoch` moved. The spend and delivery records, which no root proves, rest on the one read policy of the whole
+read and on the evidence of the read-policy case above; a newer block that does not hold the older block's runs
+as its prefix restarts the read from position 0. The new pin, its reads and the run's size do not depend on what
+the wallet holds. Memory is one run plus what **Kept** keeps; a delivery record is tried and dropped with its run.
 
 **Change (2026-12-22): a step that is owed and not yet signed.** A later step of a registry sequence (a first
 receive: the dedicated version after version 1, the request after its version; `pqz_anon_publish_kem`'s
