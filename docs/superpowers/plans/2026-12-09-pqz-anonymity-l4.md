@@ -1209,6 +1209,32 @@ under 2 and U under 1 issued on B), `version_published_after_the_import_refuses_
 (out of order, a duplicate, 2,049; `Argument`, nothing kept; 2,048 accepted). Mutants:
 `view-handle-issues-past-an-unknown-version`, killed by the second; `export-drops-the-known-versions`, killed by the first; `view-handle-confirm-keeps-entries`, killed by `dedications_confirm_on_a_view_handle_keeps_nothing`; `view-handle-exports-past-an-unknown-version`, killed by `stale_full_handle_export_refused_before_and_after_the_confirm`.
 
+**Restated from the spec (spec fix 2026-12-22; owner 2026-12-22 for the notice):** PQP-0126's Change of 2026-12-22,
+PQP-0114's view key export row. Required properties: the row `pqz_anon_view_key_export` shows before its
+confirmation carries, for each of the three forms (the full key, the shared incoming key, a per-version incoming
+key), the publish-step lines: the condition under which the bytes import on a chain, the step that meets it
+(`pqz_anon_publish_kem` on the spend handle of the exporting seed, a public and permanent registry write), and that
+bytes exported before the step landed give a handle that watches and issues no request until a new export (a shared
+or a full handle on that version's chains; a per-version one issues only by its carried entries); when the exporting
+handle's sealed store knows no registered version of the export's scope (any version for a shared or a full export,
+its own version for a per-version one) the row also shows the notice, worded as what this wallet knows ("if none is
+registered, the bytes import on no chain until the step has landed"), and with such a version known it shows none;
+the notice is decided from the store alone, with no read, send or refusal added (a per-version export still makes
+no version read); the export is never refused for it (owner 2026-12-22: unlike the Zether design's `KemKeyNotOwn`,
+ZAP-0087): once confirmed it returns its bytes, which import on no chain until the step has landed and import after
+it. Tests: `export_row_names_the_publish_step_for_every_form` (the three forms);
+`export_notice_shown_when_the_store_knows_no_registered_version` (each form; the same wallet after its
+`pqz_anon_publish_kem` landed shows no notice: the control; a per-version export of version 2 beside a registered
+version 1 shows it, the scope's own version deciding); `export_with_no_registered_version_is_made_not_refused` (each
+form: the bytes returned, their import refused on the chain, and imported after the step landed there);
+`export_before_the_publish_step_watches_and_issues_nothing` (a shared and a full export made before version 1 was
+published, imported after: version 1 shown unconfirmed, a delivery under it found, a request refused
+`KemDedicationsUnconfirmed`; a new export made after the step, imported and its `check` confirmed, issues: the
+control); `export_notice_makes_no_read` (the recorded reads of each form's export equal those of the same export with
+a version known). Mutants: `export-notice-for-the-full-key-only`, killed by the shared and per-version cases of the
+second; `export-notice-always-shown`, killed by its control; `export-refused-without-a-registered-version`, killed
+by the third. This replaces Step 1's line on the full key alone.
+
 - [ ] **Step 1: Write the failing tests:** start the tier table with the calls built through Task 15.
   For each restricted call test `view_handle_<call>_refused_zero_sends` on incoming and full handles with
   the same call on a spend handle as the positive control. Reset counters after setup. On `AnonTierRefused`
@@ -1220,7 +1246,8 @@ under 2 and U under 1 issued on B), `version_published_after_the_import_refuses_
   `per_version_export_from_shared_allowed`, `request_issued_on_each_view_handle` (the controls PQP-0118 names; the per-version handle's request is for a pool its bytes dedicate to it, owner 2026-12-14, Task 13);
   `import_naming_another_ua_refused` (every recorded read keyed by the named UA, the bytes' own UA
   named as control). Assert PQP-0126's notice precedes any read and covers later shared and full scans.
-  For a full key without a matching version check PQP-0114's export warning and failed import.
+  For every form without a registered version of its scope check PQP-0114's export notice and the failed import
+  (the tests of the restatement of 2026-12-22 above).
 - [ ] **Steps 2–4:** red; implement; G-sdk.
 - [ ] **Step 5: Mutants** (`POOL_TASK=16`): `gate-after-the-first-read` (KEM publication) killed by
   the zero-reads assertion even when the refusal and send counts are unchanged;
