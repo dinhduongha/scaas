@@ -993,7 +993,9 @@ turns it red).
   table (leg 0 and 1 in the main blob, leg 2 in `other`), and the auditor copy's window is the leg's index in its
   group (0, 1, 0), not `j mod S_AUD`. (3) **The fee blob is never given to `rOf`**: no `entryPtr` names it, and it
   is read only through `other` and the fee payee's pending slot, by the offsets above. `pqzEntryBlob` returns the
-  stored bytes and parses nothing.
+  stored bytes and parses nothing. (4) **A client's tail reader takes a taxed blob only with `taxedBlob.part = 1`**
+  (`pqzBlobTailOf` in `clientkeys`, its equals in every `ua-*`): the fee blob also ends in `kv ‖ u8(n)` but has no
+  `ownTag`, so the reader would return other bytes as the tag. With `part = 2` it refuses by name.
 - **The blob record** (state, one word per blob of a taxed payment, written by the token; `PqzStorage`, a mapping
   appended after its last slot): `taxedBlob(address blob)` returns the named fields `part` (0 = not a blob of a taxed
   payment, 1 the main blob, 2 the fee blob), `opening` (`S`), `auditorOn` (`A`), `feeLeg` (`F`), `envelope0` and
@@ -1043,6 +1045,8 @@ an `R` the test builds from the objects it sent, and `transferEntry(entryRef)` e
 `keccak256(R) ‖ memo`; the control is the same two views on an op 1 entry of the same token; a mutant that writes
 `n = 2 + F + A` turns both red); `test_entryPtr_isMainBlob` (`taxedBlob(entryPtr[entryRef]).part == 1` for every
 taxed entry; a mutant that stores the fee blob's address there turns it and the two views red);
+`clientkeys` and `ua-rs` **`tail_reader_refuses_fee_blob`** (a fee blob with its record, `part = 2`, is refused; the
+control is the main blob of the same payment, whose `ownTag` it returns; a reader that ignores `part` turns it red);
 `test_disclosure_taxedEntry_byRecord` (a disclosure of each leg, the auditor's copies at windows 0, 1, 0, verifies
 on a payment with one envelope and on one with none, whose `R` differ in length; a mutant that sends a taxed
 entry through the op 7 shape finder is `BadPayload` and turns it red); `ua-rs` **`tax_restore_after_key_rotation`**
