@@ -343,10 +343,13 @@ owner 2026-12-22, Z-R6):
 
 - **The same request serves both routes.** `ZetherTaxRequest` has six fields and names no buyer, so nothing in it
   needs a `fromUA`, which this route does not have. A request a seller signed serves a payment from a balance and
-  a payment from a note alike; `seller` is compared with `p.payee`. It writes no state and is never used up.
-- **Optional by default, however many classes are live; required where the token's setting under bit 23 is on**
-  (Z-R15 of part 1, PTX-0015: `TaxRequestRequired()` then, whatever the number of classes): the payer names a
-  live class in `p.taxClass`; with the setting off a payment without a request is accepted in it; a request that is given is checked in full (the
+  a payment from a note alike; `seller` is compared with `p.payee`. It writes no state and is never used up. It
+  always carries a `payId` and belongs to one order: there is no standing request (Z-R16 of part 1).
+- **Optional by default; required, where the token's setting under bit 23 is on, only of a seller with two or
+  more allowed live classes** (Z-R15 and Z-R16 of part 1; PTX-0008, PTX-0015): the payer names a live class in
+  `p.taxClass`, which must be one of the payee's allowed classes (set by the holder of bit 34; none named means
+  every live class), else PTX-0008's refusal at ZPX-0011 step 2; a payment without a request is accepted in it
+  unless that seller's request is required, which is `TaxRequestRequired()`; a request that is given is checked in full (the
   class comparison, a non-zero `payId` against the block word, the expiry, the signature), with the same
   refusals. The seller reads `taxClass` in the tax record and checks it with the amount and `payNo` before it
   delivers.
@@ -357,16 +360,19 @@ owner 2026-12-22, Z-R6):
   `BadProof`.
 - **A request is a tag the seller chose** ([§6.2](#62-the-anonymity-set)).
 
-*Tests:* `PoolWithdrawTax.t.sol` **`test_request_oneForBothRoutes`** (one signed standing request of a seller: a
-balance payment and a pool payment both land in its class; a second pool payment with it lands too, and the
+*Tests:* `PoolWithdrawTax.t.sol` **`test_request_oneForBothRoutes`** (one signed request of a seller for one
+`payId`: a balance payment and a pool payment that carry that `payId` both land in its class; a second pool
+payment with it lands too, and the
 regulated namespace's slots but the payments' own are unchanged), `test_request_optional` (part 1's, on this
 entry: with one live class and with three, a payment without a request lands in the class it names; a mutant
-that asks for a request with two live classes turns it red; with the token's setting on, the same payment is
-`TaxRequestRequired()` and lands with the seller's standing request),
+that asks for a request with two live classes turns it red; with the token's setting on, a payment to a seller
+with two allowed live classes is `TaxRequestRequired()` and lands with that seller's request for its `payId`,
+and one to a seller with one allowed class lands without a request), `test_sellerClasses` (part 1's, on this
+entry: a live class outside the payee's set is refused by name, the nullifier unspent),
 **`test_request_relayerCannotChangeClass`** (two live classes with equal words, the payer proved class 2: the
-request stripped: lands in class 2 with the same credits as the control (`TaxRequestRequired()` on a token that
-requires one); the seller's request for class 1 put in: `TaxClassMismatch(1, 2)`; the
-seller's standing request for class 2 put in: lands in class 2 with the same credits as the control; `p.taxClass`
+request stripped: lands in class 2 with the same credits as the control (`TaxRequestRequired()` where the
+seller's is required); the seller's request for class 1 put in: `TaxClassMismatch(1, 2)`; another request of
+the seller for class 2 and this `payId` put in: lands in class 2 with the same credits as the control; `p.taxClass`
 set to 1 with the request for class 1: `BadProof`; state hash unchanged on every refusal; a mutant `ctx` without
 `taxClass` lands the last case), and PTX-0015's class, expiry, token, chain, `payId` and signature negatives.
 
@@ -499,7 +505,8 @@ pool are ZAP-0062's, those of the tax PTX-0012's.
 
 1. The pool's common checks and `PAUSE` (ZAP-0062 (1)); feature 23 (`FeatureNotSet(23)`); a live class
    (`ConfTaxNotConfigured`); `block.number ≤ validUntilBlock`.
-2. The class and the terms against state; `taxAccount = taxAccountOf(payee)` (`TaxAccountMismatch`); the fee
+2. The class and the terms against state; `taxClass` among the payee's allowed classes (PTX-0008's name);
+   `taxAccount = taxAccountOf(payee)` (`TaxAccountMismatch`); the fee
    words with a fee leg (`FeeFloorMismatch`), 0 without one; the request, every check but its signature
    (ZPX-0008).
 3. Parties: `payee`, `taxAccount` and a non-zero `feePayee` registered Zether UAs (`AccountNotRegistered`),
@@ -700,7 +707,7 @@ standing rulings is the owner's.
   relayer; the class, its mode and bounds; the seller and the tax account it resolved; the change: its amount
   and, under `CREATOR` or with an in-pool delivery, who receives it; whether the auditor copies and the auditor
   link are carried and what each gives the auditor (§6.1); each envelope's recipient and version; whether the
-  request is the seller's posted one or one made for a customer; for a direct send, that the sending account is
+  a request is carried, and for which order; for a direct send, that the sending account is
   publicly linked to this purchase from this seller; what §6.2 says the payment makes public, with its warning
   when few deposits can have funded it. **A change of any of these on a rebuild** (a new fee quote, a changed
   class or account, another root that moves the change) **is approved again**, and the checked comparison of the
@@ -877,8 +884,8 @@ nothing further than the class does. T1 lets the state compute `N` from `T`, T2 
 payment, not about its payer.
 
 **Recognising a request is correlation, never proof of who paid.** The request is outside `ctx`: whoever submits
-can put another valid request of the same seller and class in its place (a posted one for a customer's, or the
-reverse when both fit the payment's `payId`), and the payment lands unchanged (accepted, PTX-0015). A seller
+can strip the request where it is not required, or put another valid request of the same seller, class and
+`payId` in its place, and the payment lands unchanged (accepted, PTX-0015). A seller
 attributes a payment by the proven `payId`, the `payNo` it opens and the amount, never by which request arrived.
 **Links across routes and attempts:** a `payId`, or a customer's request, used once from a balance, where
 `fromUA` is public, and once from the pool ties the anonymous payment to that account, so the wallet's
@@ -886,11 +893,11 @@ repeated-`payId` warning covers both routes; an attempt that did not land has sh
 relayer it went to, and a retry through another relayer shows the same nullifier there; a gateway that receives a
 job sees the client's network address whether the job lands or not.
 
-**The request is a tag the seller chose.** A posted standing request is the same bytes for every buyer and tells
-nothing. A request made for one customer (a `payId`, or only a different expiry) is recognised by the seller
-when it is used, and by anyone the seller shows it to: the seller then knows which customer paid, which is what
-an order match is. It learns no more: not the note, the deposit or the buyer's other payments. A buyer who does
-not want even that pays with the seller's posted request and hands the reference over off chain. `payId` itself
+**The request is a tag the seller chose.** A request is made for one order (it always carries that order's
+`payId`; there is no standing request), so the seller recognises it when it is used, and so does anyone the
+seller shows it to: the seller then knows which order was paid, which is what an order match is. It learns no
+more: not the note, the deposit or the buyer's other payments. A buyer who does not want even that pays
+without a request, where the seller's is not required, and hands the reference over off chain. `payId` itself
 is a commitment under a fresh salt; a repeated `payId` links instalments (PTX-0010).
 
 **Reads before the payment.** To build the payment a client needs values keyed by the seller:
@@ -926,9 +933,7 @@ and so does one that reuses the cached assignment); **`zpool_tax_effective_set_w
 count of 1 is shown and the call waits, before any proof; the control with two deposits of 200 shows 2; a hidden
 deposit beside the two shows "at least 2"; a mutant that counts every admitted deposit shows 2 in the first case
 and turns it red); `zpool_tax_cross_route_payId_warning` (a `payId` paid from the balance, then asked from the
-pool: warned before the proof; the control with a fresh `payId` is not); `zpool_tax_request_swapped` (a relayer
-puts the seller's posted request in place of a customer's, and the reverse: both land unchanged, and the
-seller's reader attributes by `payId` and amount in both).
+pool: warned before the proof; the control with a fresh `payId` is not); `zpool_tax_request_swapped` (a relayer strips an optional request, and puts another request of the seller for the same class and `payId` in its place: both land unchanged, and the seller's reader attributes by `payId` and amount in both).
 
 ### 6.3 Decryption oracles ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md))
 
