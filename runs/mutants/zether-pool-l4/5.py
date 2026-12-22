@@ -10,7 +10,7 @@ _INDEX_ADD = "        n.insert(text.clone());\n"
 _PUT_HEAD = "    let _held = sdk.store.lock(index_name(scope)).await.map_err(io)?;\n    let mut done = false;\n"
 _STATE = (
     '    let cur = sdk.store.get("sdk.state".into(), String::new()).await.ok().flatten().map(|i| i.rev);\n'
-    '    let _ = sdk.store.put_if("sdk.state".into(), cur, format!("{{\\"rev\\":{},\\"pool\\":\\"{sealed}\\"}}", cur.unwrap_or(0) + 1).into_bytes(), StorePolicy::default()).await;\n'
+    '    let _ = sdk.store.put_if("sdk.state".into(), cur, format!("{{\\"rev\\":7,\\"pool\\":\\"{sealed}\\"}}").into_bytes(), StorePolicy::default()).await;\n'
 )
 TASKS["5"] = [
     (

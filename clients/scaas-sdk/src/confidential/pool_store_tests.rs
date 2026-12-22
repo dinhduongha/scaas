@@ -732,7 +732,11 @@ async fn stale_entry_removed() {
     }
     remove(&sdk, &seed, &scope, &e(3)).await.unwrap();
     assert_eq!(names(&sdk, &seed, &scope).await.unwrap(), vec![e(4)]);
-    assert_eq!(get(&sdk, &seed, &scope, &e(3)).await.unwrap(), None);
+    assert_eq!(
+        get(&sdk, &seed, &scope, &e(3)).await.unwrap(),
+        None,
+        "no copy left in the store"
+    );
     let raw = store
         .inner
         .get(
