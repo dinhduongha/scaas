@@ -139,6 +139,9 @@ pub(crate) use eip712::{
 #[cfg(feature = "app-core")]
 pub use file::SealedFile;
 #[cfg(feature = "wallet")]
+#[cfg(feature = "zether")]
+pub(crate) use kem::own_record_digest;
+#[cfg(feature = "wallet")]
 pub use kem::{
     is_kem_holder, kem_encaps, KemKeyPair, KemVersionShown, PaymentKemKey, PaymentKemRecord,
     RegistrationFields, RegistrationOptions, RegistrationSignatures,

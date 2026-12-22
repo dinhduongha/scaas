@@ -467,7 +467,7 @@ impl ZetherKey {
         key: &crate::wallet::PaymentKemKey,
         shown: &crate::wallet::KemVersionShown,
     ) -> Result<Vec<u8>> {
-        let d = crate::wallet::kem::own_record_digest(&self.secret, self.ua, key, shown)?;
+        let d = crate::wallet::own_record_digest(&self.secret, self.ua, key, shown)?;
         let m = zether_prover::schnorr::ua_message::<Bls12381>(
             &crate::ua_portable::purpose_payment_kem(),
             &d,
