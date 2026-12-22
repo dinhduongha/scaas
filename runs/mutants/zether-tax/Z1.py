@@ -21,7 +21,7 @@ TASKS["Z1"] = [
             )
         ],
         zp("--lib", "tax_generators_slot_order"),
-        "G_64",
+        "H_0",
     ),
     (
         "seven-rounds-at-64",
