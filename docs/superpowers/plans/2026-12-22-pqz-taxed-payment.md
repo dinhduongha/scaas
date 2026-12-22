@@ -1280,13 +1280,20 @@ those of steps 4 and 5 named `test_shape_<field>_refused` and `test_feeWord_outO
 `test_staleSenderVersion_refused`, `test_creditSeats` (the tax account's three cases and the payee's),
 `test_keyReused_eachPair` (the pairs without the fee payee, `S = 0`). `PqzTaxKeys.t.sol`:
 `test_keyReused_precompileToken`, `test_unprovenKey_precompileToken_refused`. The class rows of `rule.json`.
+**The zero party** (added by this plan; PTX-0033 check 3): `pqz-stmt`'s decoder admits a zero `payee` and a zero
+`taxAccount` on purpose, as the built op 1 decoder admits a zero `toUA`, so the token is the only guard.
+`test_zeroPayee_refused` and `test_zeroTaxAccount_refused`: each is `AccountNotRegistered` with the state hash
+unchanged, beside the landing control. The second reaches check 3 only with the account's slot zeroed by the
+test's own storage write (no setter leaves it 0 while a class exists; check 2 refuses a call that differs from
+state first, and that refusal is asserted too).
 
 - [ ] **Red:** each negative beside the landing control of Task C10; expected: the call lands.
 - [ ] **Green:** R-forge, R-size.
 - [ ] **Mutants** (`TAX_TASK=C11`): the feature check removed; only the class's words compared (not `minAmt`); a
   carried `minAmt` below the value in force accepted; a payment marked stale on any change since signing; the
   mode bit of the envelope ignored; `_distinct` left out; the version comparison left out; the seat left off the
-  tax account; the tax account's key read without `_usable`; each block word left out of the digest in turn.
+  tax account; the tax account's key read without `_usable`; each block word left out of the digest in turn; the registration
+  check skipped for a zero UA (one mutant per party).
 - [ ] **Commit** `pqz-tax C11: the taxed entry's checks in order`.
 
 ### Task C12: The fee leg: its seat, its floors, its blob
@@ -1911,7 +1918,10 @@ step B.
 `…announcedMaturesAfterDisable`, `…featureDisabled_otherSettersOpen`, `…allClassIdsUsed_taxedClosed`,
 `…noHolderNoAdmin_taxedClosed`, `…verifierRevoked_bothFormsHeld`, `…secondClassAdded`, `…classRetired`,
 `…payeeDenied_bothForms`, `…taxAccountIsEpochAuditor`, `…keyRotated`, `…linkPending`); the backstops no entry
-sequence reaches, with the record written by the test's own storage write.
+sequence reaches, with the record written by the test's own storage write; among them, named,
+`test_zeroPayee_refused` (a record whose recipient is 0) and `test_zeroTaxAccount_refused` (the account's slot
+zeroed), each `AccountNotRegistered` with the record unconsumed beside the landing control: the decoder of op 17
+admits both zero words, so the token is the only guard.
 
 - [ ] **Red:** each negative beside the landing control of Task PC3.
 - [ ] **Green:** R-forge, R-size.
@@ -2471,7 +2481,7 @@ each chain's reset with the new router (Task H1).
 | `tax_fee_floor_below_quote_refused`, `tax_fee_floor_scale`, `tax_fee_pub_reaches_operator`, `tax_fee_floor_reads_current_minAmt`, `tax_fee_payee_not_operator_refused` | `scaas-node` | F2 |
 | `tax_exceeds_chain_limit_twoLimits`, `tax_terms_mismatch_terminal`, `tax_relay_ignores_opening` | `scaas-node` | F3 |
 
-Named by the spec without an identifier, each with its task: the `rule.json` rows and the generator's two self-test controls (A1); the decoder negatives of §4.3 (A4, `tax_every_rule_rejects`); `pqzl/rust/tests/tax.rs`'s per-form proofs, per-row negatives and hook provers, through C, wasm32 and both verifiers (A5, A6, A7); the `opening.json` rows and the equal-KEM-key row (A9, A12); the `envelope.json` rows and negatives (A10, D4); the `verify_input`, plugin and `pqz-offchain` rows of op 16 (A11, B1); `pqz-vectors --check` and `pqz_kat.py --check` (A12); the `typed_ops.json` rows (C7, C9, D7); the `selector_audit` rows and the node's allow-list equality (C7, C10); `PqzTaxInvariants.t.sol` (C14); the `guard_sealedref_…_otherContext_refused` case (A10); the SDK flow tests of §6.5 (E2); the node's e2e on anvil (F3); `worstcase_noise.json` unchanged (A12). The verifier-service spec's `tax_request_largest` and `tax_row_lands` wait with the lean service (Part B). Added by this plan (Review Focus): `test_feePayee_isBeneficiary_lands` (C12), `test_shieldIn_paysFromTopUp_bothKinds` (C10), `tax_rebuild_after_change_fresh_salt` (D2, E2), `tax_second_in_flight_refused_then_rebuilt` (E2), `test_noticeZero_inForceAtOnce` (C3, C4).
+Named by the spec without an identifier, each with its task: the `rule.json` rows and the generator's two self-test controls (A1); the decoder negatives of §4.3 (A4, `tax_every_rule_rejects`); `pqzl/rust/tests/tax.rs`'s per-form proofs, per-row negatives and hook provers, through C, wasm32 and both verifiers (A5, A6, A7); the `opening.json` rows and the equal-KEM-key row (A9, A12); the `envelope.json` rows and negatives (A10, D4); the `verify_input`, plugin and `pqz-offchain` rows of op 16 (A11, B1); `pqz-vectors --check` and `pqz_kat.py --check` (A12); the `typed_ops.json` rows (C7, C9, D7); the `selector_audit` rows and the node's allow-list equality (C7, C10); `PqzTaxInvariants.t.sol` (C14); the `guard_sealedref_…_otherContext_refused` case (A10); the SDK flow tests of §6.5 (E2); the node's e2e on anvil (F3); `worstcase_noise.json` unchanged (A12). The verifier-service spec's `tax_request_largest` and `tax_row_lands` wait with the lean service (Part B). Added by this plan (Review Focus): `test_feePayee_isBeneficiary_lands` (C12), `test_shieldIn_paysFromTopUp_bothKinds` (C10), `tax_rebuild_after_change_fresh_salt` (D2, E2), `tax_second_in_flight_refused_then_rebuilt` (E2), `test_noticeZero_inForceAtOnce` (C3, C4), `test_zeroPayee_refused` and `test_zeroTaxAccount_refused` (C11).
 
 ### Part 2: rules
 
@@ -2542,7 +2552,8 @@ Named by the spec without an identifier, each with its task: the `rule.json` row
 | `pool_tax_verdict_id`, `pool_tax_verdict_needs_bound_lane`, `pool_tax_seller_verdict_not_renewed`, `pool_tax_stepB_claim_shared`, `pool_tax_child_waits_for_stepA` | `scaas-node` | PF2, waits for the pool's node round and the lean verifier service |
 | `pool_tax_keys_all_checked`, `pool_tax_disclose_owner_by_record`, `pool_tax_no_decrypt` | `scaas-pqz-verifier` | PV1, waits for the lean verifier service |
 
-Named by part 2's spec without an identifier, each with its task: the tag hashes and the id rows (PA1); the decoder negatives of PPX-0014 (PA2); the per-row negatives, the `Leg(j)`, `Copy(j)` and `U(g)` cases and the gadget's carry range (PA3); PTX-0022's table-driven guard cases on a pool build (PA5); the op 17 rows of `verify_input`, `pool.rs`, `pool_precompile.rs` and `pqz-offchain`, the wasm32 run (PA6); the `rule.json` section `pool`, `derive.json`, `typed.json`, `stmts.json`, `negatives.json`, `cheat.json`, `max-proof-len.json` rows and each reader's changed-cell test (PA7); `PqzPoolTaxInvariants.t.sol` and the `entries.json` rows (PC6); the one negative per check of PPX-0042 and the backstops (PC4); the service's entry rows (PV1); the node's e2e (PF2). Added by this plan (Review Focus): `test_zeroTax_lands_slotTaken` (PC3), `pool_tax_restart_between_steps` (PE1).
+Named by part 2's spec without an identifier, each with its task: the tag hashes and the id rows (PA1); the decoder negatives of PPX-0014 (PA2); the per-row negatives, the `Leg(j)`, `Copy(j)` and `U(g)` cases and the gadget's carry range (PA3); PTX-0022's table-driven guard cases on a pool build (PA5); the op 17 rows of `verify_input`, `pool.rs`, `pool_precompile.rs` and `pqz-offchain`, the wasm32 run (PA6); the `rule.json` section `pool`, `derive.json`, `typed.json`, `stmts.json`, `negatives.json`, `cheat.json`, `max-proof-len.json` rows and each reader's changed-cell test (PA7); `PqzPoolTaxInvariants.t.sol` and the `entries.json` rows (PC6); the one negative per check of PPX-0042 and the backstops (PC4); the service's entry rows (PV1); the node's e2e (PF2). Added by this plan (Review Focus): `test_zeroTax_lands_slotTaken` (PC3), `test_zeroPayee_refused` and `test_zeroTaxAccount_refused` (PC4),
+`pool_tax_restart_between_steps` (PE1).
 
 ## Execution notes
 
