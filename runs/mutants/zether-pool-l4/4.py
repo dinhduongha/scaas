@@ -38,13 +38,13 @@ TASKS["4"] = [
     ),
     (
         "head-association-unchecked",
-        [(_R, "            if run.root != want {", "            if false {")],
+        [(_R, "    if run.root != want {", "    if false {")],
         sdk_test(f"{_T4}::head_association_checked", POOL),
         "an altered association page accepted",
     ),
     (
         "head-epoch-ignored",
-        [(_R, "let from = if epoch == u64::from(p.from.epoch) {", "let from = if epoch == epoch {")],
+        [(_R, "let from = if epoch == u64::from(from.epoch) {", "let from = if epoch == epoch {")],
         sdk_test(f"{_T4}::head_epoch_rereads_from_zero", POOL),
         "the reread from position 0 after an exclusion",
     ),

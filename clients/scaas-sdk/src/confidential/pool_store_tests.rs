@@ -90,6 +90,9 @@ impl SecureStore for Recording {
     async fn lock(&self, name: String) -> Result<Arc<StoreLock>, StoreError> {
         self.inner.lock(name).await
     }
+    async fn settle(&self) -> Result<(), StoreError> {
+        self.inner.settle().await
+    }
 }
 
 fn sec(s: &str) -> Arc<SecretBytes> {

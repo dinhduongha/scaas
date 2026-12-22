@@ -256,7 +256,7 @@ pub fn number_of_hash(h: &str) -> Option<u64> {
         .and_then(|v| v.checked_sub(0x7000))
 }
 
-fn block(c: &Chain, n: u64) -> Value {
+pub fn block(c: &Chain, n: u64) -> Value {
     let z = format!("0x{}", "00".repeat(32));
     let mut b = json!({"timestamp": format!("{:#x}", c.timestamp), "difficulty": "0x0", "extraData": "0x",
         "gasLimit": format!("{:#x}", c.block_gas_limit), "baseFeePerGas": format!("{:#x}", c.base_fee),

@@ -1185,6 +1185,12 @@ impl EvmPool {
             .await
             .map_err(|e| read_error(at.endpoint, &e, self.decode))
     }
+    /// Block `number`'s hash on the read's endpoint: a checkpoint's canonical check inside one pinned read (ZAP-0056).
+    pub async fn hash_at(&self, at: &ReadAt<B256>, number: u64) -> Result<B256, ReadError> {
+        self.header(at.endpoint, number, at.deadline)
+            .await
+            .map_err(ReadError::Failure)
+    }
     /// `eth_getCode` at the read's block.
     pub async fn code_at(&self, at: &ReadAt<B256>, who: Address) -> Result<Bytes, ReadError> {
         self.at(at.endpoint, at.deadline)

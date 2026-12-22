@@ -12,7 +12,7 @@
 )]
 #[allow(clippy::duplicate_mod)]
 #[path = "../../tests/common/fake_chain.rs"]
-mod fake_chain;
+pub(crate) mod fake_chain;
 
 use super::*;
 use crate::vault::MemoryStore;
@@ -26,8 +26,8 @@ use std::sync::{Arc, OnceLock};
 const FACTORY: &str = "0x5ca00000000000000000000000000000000000f0";
 const REGISTRY: &str = "0x5ca00000000000000000000000000000000000e0";
 const IMPL: &str = "0x5ca00000000000000000000000000000000000d0";
-const FINAL: u64 = 0x1c;
-const HEAD: u64 = 0x20;
+pub(crate) const FINAL: u64 = 0x1c;
+pub(crate) const HEAD: u64 = 0x20;
 
 fn read_json(path: &str) -> Value {
     let p = format!("{}/../../smartcontracts/{path}", env!("CARGO_MANIFEST_DIR"));
@@ -39,7 +39,7 @@ fn state() -> &'static Value {
     S.get_or_init(|| read_json("vectors/zether-pool/state.json"))
 }
 
-fn history(name: &str) -> &'static Value {
+pub(crate) fn history(name: &str) -> &'static Value {
     state()["histories"]
         .as_array()
         .unwrap()
@@ -48,11 +48,11 @@ fn history(name: &str) -> &'static Value {
         .unwrap()
 }
 
-fn hx(b: &[u8]) -> String {
+pub(crate) fn hx(b: &[u8]) -> String {
     crate::text::hex(b)
 }
 
-fn w32(s: &str) -> W {
+pub(crate) fn w32(s: &str) -> W {
     crate::text::unhex(s).unwrap().try_into().unwrap()
 }
 
@@ -88,7 +88,7 @@ fn pin() -> &'static Value {
     S.get_or_init(|| read_json("evm/test/v2/layout/namespaces.json")["zetherPool"].clone())
 }
 
-fn pin_row(label: &str) -> (u64, u64, u64, u64) {
+pub(crate) fn pin_row(label: &str) -> (u64, u64, u64, u64) {
     let p = pin();
     let i = p["labels"]
         .as_array()
@@ -100,11 +100,11 @@ fn pin_row(label: &str) -> (u64, u64, u64, u64) {
     (at("slots"), at("inner"), at("bytes"), at("widths"))
 }
 
-fn pin_slot(label: &str) -> W {
+pub(crate) fn pin_slot(label: &str) -> W {
     add(&w32(pin()["root"].as_str().unwrap()), pin_row(label).0)
 }
 
-fn keyed(label: &str, key: &W) -> W {
+pub(crate) fn keyed(label: &str, key: &W) -> W {
     let base = pin_slot(label);
     add(
         &scaas_ua::keccak256(&[&key[..], &base[..]].concat()),
@@ -135,14 +135,14 @@ fn final_slots(l0: u64, next: u64, d0: u64, dc: u64) -> BTreeSet<String> {
 
 // --- the fake ---
 
-fn put(c: &Fake, who: &str, slot: &W, word: &W) {
+pub(crate) fn put(c: &Fake, who: &str, slot: &W, word: &W) {
     c.lock()
         .unwrap()
         .storage
         .insert((who.to_ascii_lowercase(), hx(slot)), hx(word));
 }
 
-fn get(c: &Fake, who: &str, slot: &W) -> W {
+pub(crate) fn get(c: &Fake, who: &str, slot: &W) -> W {
     c.lock()
         .unwrap()
         .storage
@@ -151,9 +151,24 @@ fn get(c: &Fake, who: &str, slot: &W) -> W {
         .unwrap_or([0; 32])
 }
 
+/// The fake's token now holds history `h`'s page set `name` (its words replaced, its records' code added): the pages
+/// another branch holds.
+pub(crate) fn set_words(c: &Fake, h: &Value, name: &str) {
+    let token = h["token"].as_str().unwrap().to_ascii_lowercase();
+    let (words, code) = set(h, name);
+    let mut cc = c.lock().unwrap();
+    cc.storage.retain(|(t, _), _| *t != token);
+    for (k, v) in words {
+        cc.storage.insert((token.clone(), k), v);
+    }
+    for (k, v) in code {
+        cc.code.insert(k, v);
+    }
+}
+
 /// A fake holding history `h`'s page set `fin` at and below the final block, and `head` (when given) above it; the
 /// token catalogued by [`FACTORY`] as NORMAL_ZETHER, a clone whose `ChainEnv` is the history's chain.
-async fn pool_fake(h: &Value, fin: &str, head: Option<&str>) -> (Fake, String) {
+pub(crate) async fn pool_fake(h: &Value, fin: &str, head: Option<&str>) -> (Fake, String) {
     let c = fake();
     let token = h["token"].as_str().unwrap().to_ascii_lowercase();
     let (words, code) = set(h, fin);
@@ -215,7 +230,7 @@ async fn pool_fake(h: &Value, fin: &str, head: Option<&str>) -> (Fake, String) {
     (c, token)
 }
 
-async fn sdk_over(
+pub(crate) async fn sdk_over(
     urls: &[&str],
     class: scaas_rpc::Class,
     policy: scaas_rpc::Policy,
@@ -273,7 +288,7 @@ async fn sdk_over(
 }
 
 /// One named node serving history `h` (`fin`, and `head` above the final block).
-async fn one(h: &Value, fin: &str, head: Option<&str>) -> (Arc<Sdk>, Fake, String) {
+pub(crate) async fn one(h: &Value, fin: &str, head: Option<&str>) -> (Arc<Sdk>, Fake, String) {
     let (c, token) = pool_fake(h, fin, head).await;
     let url = serve(c.clone()).await;
     let s = sdk_over(
@@ -287,7 +302,7 @@ async fn one(h: &Value, fin: &str, head: Option<&str>) -> (Arc<Sdk>, Fake, Strin
 }
 
 /// Every JSON-RPC request a fake received, batches flattened.
-fn log(c: &Fake) -> Vec<Value> {
+pub(crate) fn log(c: &Fake) -> Vec<Value> {
     c.lock()
         .unwrap()
         .requests
@@ -299,12 +314,12 @@ fn log(c: &Fake) -> Vec<Value> {
         .collect()
 }
 
-fn forget(c: &Fake) {
+pub(crate) fn forget(c: &Fake) {
     c.lock().unwrap().requests.clear();
 }
 
 /// The token's storage slots read, in a set (a slot read twice is one), and the count of storage reads.
-fn token_slots(c: &Fake, token: &str) -> (BTreeSet<String>, usize) {
+pub(crate) fn token_slots(c: &Fake, token: &str) -> (BTreeSet<String>, usize) {
     let mut n = 0;
     let s = log(c)
         .iter()
@@ -344,7 +359,7 @@ fn only_words_and_code(c: &Fake) {
     }
 }
 
-fn is_node_fault(e: &SdkError) -> bool {
+pub(crate) fn is_node_fault(e: &SdkError) -> bool {
     matches!(
         e,
         SdkError::Rpc(scaas_rpc::RpcError::EndpointAllFailed {
@@ -598,7 +613,7 @@ async fn pool_reads_skip_discovered() {
 // --- CHAIN_DERIVED: the association window, set on a history's deposits (ALL in every history of state.json) ---
 
 /// The history's deposit positions as the fake holds them.
-fn positions(c: &Fake, token: &str) -> Vec<DepositPosition> {
+pub(crate) fn positions(c: &Fake, token: &str) -> Vec<DepositPosition> {
     let len = get(c, token, &pin_slot("depositLabels.length"));
     let n = u64::from_be_bytes(len[24..].try_into().unwrap());
     let data = scaas_ua::keccak256(&pin_slot("depositLabels.length"));
@@ -617,7 +632,7 @@ fn positions(c: &Fake, token: &str) -> Vec<DepositPosition> {
 
 /// `CHAIN_DERIVED` on the fake: the mode byte, the window (`assocRoots[0]` the tree's root of the deposits held,
 /// `assocWindow` 1) and `assocEpoch` = `epoch`.
-fn chain_derived(c: &Fake, token: &str, epoch: u32) {
+pub(crate) fn chain_derived(c: &Fake, token: &str, epoch: u32) {
     let m = pin_slot("associationMode");
     let mut w = get(c, token, &m);
     w[31 - pin_row("associationMode").2 as usize] = 1;

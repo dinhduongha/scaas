@@ -13,6 +13,9 @@ pub(crate) mod pool;
 /// Zether anonymity L4 Task 4: the pool's reads
 #[cfg(feature = "zether-anon")]
 pub(crate) mod pool_read;
+/// Zether anonymity L4 Task 6: one scan of a final read's pages (Task 7's scan builds on it)
+#[cfg(feature = "zether-anon")]
+pub(crate) mod pool_scan;
 /// Zether anonymity L4 Task 5: the pool's sealed records
 #[cfg(feature = "zether-anon")]
 pub(crate) mod pool_store;

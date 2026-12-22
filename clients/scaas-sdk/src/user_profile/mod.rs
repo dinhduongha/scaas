@@ -1119,6 +1119,10 @@ impl SecureStore for PartStore {
         let f = self.run(move |c, p| c.lock_item(p, &name)).await?;
         Ok(StoreLock::new(Box::new(f)))
     }
+
+    async fn settle(&self) -> Result<(), StoreError> {
+        self.run(|c, _| c.settle_anchor()).await
+    }
 }
 
 #[cfg(test)]

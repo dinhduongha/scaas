@@ -415,6 +415,9 @@ pub struct Core {
     /// a pool page's byte bound (16 MiB), lowered by a test (`set_pool_page_bytes`)
     #[cfg(feature = "test-hooks")]
     page_bytes: AtomicU64,
+    /// the next anchor write fails before writing (a test's crash between a manifest's publication and its anchor)
+    #[cfg(feature = "test-hooks")]
+    anchor_fails: AtomicBool,
 }
 
 impl Core {
@@ -453,6 +456,8 @@ impl Core {
             calls: AtomicU64::new(0),
             #[cfg(feature = "test-hooks")]
             page_bytes: AtomicU64::new(MAX_BYTES as u64),
+            #[cfg(feature = "test-hooks")]
+            anchor_fails: AtomicBool::new(false),
         };
         core.check_anchor()?;
         core.finish_deletes()?;
@@ -1158,12 +1163,25 @@ impl Core {
 
     /// The anchor of what is stored, to `profile.head` and the keychain.
     fn write_anchor(&self, g: &Gen) -> Result<(), Error> {
+        #[cfg(feature = "test-hooks")]
+        if self.anchor_fails.swap(false, SeqCst) {
+            return Err(Error::VaultIo);
+        }
         let a = self.stored(g)?.json()?;
         file::write(&self.dir, &self.dir.join(ANCHOR_FILE), &a)?;
         if let Some((kc, name)) = &self.keychain {
             kc.put(name, &a)?;
         }
         Ok(())
+    }
+
+    /// The open-time anchor comparison run again in a live session (ARCH-POS-0031 "Storage failure": before a retry after
+    /// a failed write, the stored revision is read under the anchor rule, CLI-UPR-0028): an anchor behind what is stored
+    /// follows it; one ahead, or another hash at the same revision, is `ProfileRollback`.
+    pub fn settle_anchor(&self) -> Result<(), Error> {
+        self.live()?;
+        let _w = self.write_lock()?;
+        self.check_anchor()
     }
 
     /// Open-time: each anchor present against what is stored (one rule); one that does not parse is `ProfileRollback`; a
@@ -1322,6 +1340,11 @@ impl Core {
     pub fn set_pool_page_bytes(&self, n: usize) {
         self.page_bytes
             .store(u64::try_from(n).unwrap_or(u64::MAX), SeqCst);
+    }
+
+    /// The next anchor write fails before it writes (`VaultIo`): what was published before it stays.
+    pub fn fail_next_anchor(&self) {
+        self.anchor_fails.store(true, SeqCst);
     }
 
     /// The store calls so far (each check of [`Core::live`]): a test's proof that a refused call did no store work.

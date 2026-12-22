@@ -100,6 +100,15 @@ pub(crate) struct Cursor {
     pub epoch: u32,
 }
 
+/// A final checkpoint's block and position (ZAP-0056 "Checkpoints"): the block it was read at, by number and hash, and
+/// the reader's cursor after it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Mark {
+    pub number: u64,
+    pub hash: W,
+    pub cursor: Cursor,
+}
+
 impl Default for Cursor {
     fn default() -> Self {
         Cursor {
@@ -124,6 +133,8 @@ struct Raw {
     deliveries: Vec<(W, Vec<u8>)>,
     assoc: Option<Assoc>,
     asp: Option<(W, Vec<W>)>,
+    /// a final read from marks: the newest mark whose block is still canonical at this endpoint (none: from 0)
+    resumed: Option<usize>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -147,6 +158,8 @@ struct Plan<'a> {
     factory: Address,
     token: Address,
     from: &'a Cursor,
+    /// a final read's checkpoints, oldest first: it resumes from the newest still canonical (ZAP-0056), else from 0
+    marks: &'a [Mark],
     kind: Kind,
 }
 
@@ -169,6 +182,20 @@ fn span(at: &ReadAt<B256>, from: u64, end: u64) -> Result<std::ops::Range<u64>, 
 
 async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, ReadError> {
     let at = &at;
+    let zero = Cursor::default();
+    let mut resumed = None;
+    let mut from = p.from;
+    if p.kind == Kind::Final && !p.marks.is_empty() {
+        from = &zero;
+        for (i, m) in p.marks.iter().enumerate().rev() {
+            // a mark above this read's block is not on its chain
+            if m.number <= at.number && pool.hash_at(at, m.number).await?.0 == m.hash {
+                resumed = Some(i);
+                from = &m.cursor;
+                break;
+            }
+        }
+    }
     let w = |slot: W| async move { word(pool, at, p.token, &slot).await };
     let internal = |_| malformed(at, "layout");
     let rec = word(pool, at, p.factory, &rec_slot(&p.token.into_array())).await?;
@@ -181,13 +208,13 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, Re
     }
     let next = field(&counters, "nextIndex").map_err(internal)?;
     let mut leaves = vec![];
-    for i in span(at, p.from.tree.next, next)? {
+    for i in span(at, from.tree.next, next)? {
         leaves.push(w(slot_of("leaves[U]", &be(i)).map_err(internal)?).await?);
     }
     let mut deliveries = vec![];
     if p.kind == Kind::Final {
         let end = field(&counters, "deliveryCount").map_err(internal)?;
-        for i in span(at, p.from.delivery, end)? {
+        for i in span(at, from.delivery, end)? {
             let r = w(slot_of("deliveries[U].leafIndex", &be(i)).map_err(internal)?).await?;
             let ptr = Address::from_slice(&r[8..28]);
             let c = if ptr.is_zero() {
@@ -200,7 +227,8 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, Re
     }
     let mode = field(&modes, "associationMode").map_err(internal)?;
     let (mut assoc, mut asp) = (None, None);
-    if p.kind == Kind::Head && mode == CHAIN_DERIVED {
+    // ZAP-0056: the association pages at the head (a proof's root) and at the final block (a scan's `excluded` flags)
+    if mode == CHAIN_DERIVED {
         let aw = w(ns("assocEpoch").map_err(internal)?).await?;
         let mut ar = Vec::with_capacity(RING as usize);
         for s in ring("assocRoots[0]").map_err(internal)? {
@@ -211,8 +239,8 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, Re
             .unwrap_or(u64::MAX);
         let epoch = field(&aw, "assocEpoch").map_err(internal)?;
         // ZAP-0056: from the checkpoint's position at its epoch, else (an exclusion rewrote a leaf behind it) from 0
-        let from = if epoch == u64::from(p.from.epoch) {
-            p.from.assoc.next
+        let from = if epoch == u64::from(from.epoch) {
+            from.assoc.next
         } else {
             0
         };
@@ -249,6 +277,7 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, Re
         deliveries,
         assoc,
         asp,
+        resumed,
     })
 }
 
@@ -316,6 +345,10 @@ fn note_run(from: &TreeState, leaves: &[W], follow: Option<u64>) -> Result<TreeR
 #[derive(Clone, Debug)]
 pub(crate) struct Pages {
     pub block: u64,
+    pub hash: W,
+    /// the cursor the pages start from: the one given, or the newest canonical mark's (`resumed`), or 0
+    pub from: Cursor,
+    pub resumed: Option<usize>,
     pub next_index: u64,
     pub delivery_count: u64,
     /// `leaves` from the cursor's tree position to `next_index`
@@ -325,6 +358,17 @@ pub(crate) struct Pages {
     /// the note tree after these leaves, and its root (the newest ring root)
     pub tree: TreeState,
     pub root: W,
+    /// under `CHAIN_DERIVED`: the association tree rebuilt and checked against the block's newest association root,
+    /// and the deposits read (from the cursor's position at its epoch, else from 0) with their `excluded` flags
+    pub assoc: Option<FinalAssoc>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct FinalAssoc {
+    pub head: HeadAssoc,
+    /// the position of the first deposit read
+    pub start: u64,
+    pub deposits: Vec<DepositPosition>,
 }
 
 /// The pool of Zether token `token` on `chain` read at the chain profile's final block from `from` (ZAP-0056).
@@ -336,7 +380,33 @@ pub(crate) async fn final_pages(
     token: &str,
     from: &Cursor,
 ) -> Result<Pages, SdkError> {
-    let (r, number, _) = read(sdk, chain, token, from, Kind::Final).await?;
+    pages_of(sdk, chain, token, from, &[]).await
+}
+
+/// [`final_pages`] from the checkpoints `marks` (oldest first): from the newest whose block is still canonical at the
+/// read's node, else from 0 (ZAP-0056: a checkpoint reorganised away is discarded with what was read past it).
+pub(crate) async fn final_resume(
+    sdk: &Sdk,
+    chain: &str,
+    token: &str,
+    marks: &[Mark],
+) -> Result<Pages, SdkError> {
+    pages_of(sdk, chain, token, &Cursor::default(), marks).await
+}
+
+async fn pages_of(
+    sdk: &Sdk,
+    chain: &str,
+    token: &str,
+    given: &Cursor,
+    marks: &[Mark],
+) -> Result<Pages, SdkError> {
+    let (r, number, hash) = read(sdk, chain, token, given, marks, Kind::Final).await?;
+    let from = match (marks.is_empty(), r.resumed) {
+        (true, _) => given.clone(),
+        (false, Some(i)) => marks.get(i).ok_or(SdkError::Internal)?.cursor.clone(),
+        (false, None) => Cursor::default(),
+    };
     let next_index = field(&r.counters, "nextIndex")?;
     let run = note_run(&from.tree, &r.leaves, None)?;
     let root = newest(&r.roots, field(&r.counters, "rootCount")?)?;
@@ -348,8 +418,23 @@ pub(crate) async fn final_pages(
         .iter()
         .map(|(w, c)| Ok((field(w, "deliveries[U].leafIndex")?, c.clone())))
         .collect::<Result<_, SdkError>>()?;
+    let assoc = match &r.assoc {
+        None => None,
+        Some(a) => {
+            let (head, deposits) = assoc_run(&from, a, None)?;
+            Some(FinalAssoc {
+                head,
+                start: a.from,
+                deposits,
+            })
+        }
+    };
     Ok(Pages {
         block: number,
+        hash: hash.0,
+        from,
+        resumed: r.resumed,
+        assoc,
         next_index,
         delivery_count: field(&r.counters, "deliveryCount")?,
         leaves: r.leaves,
@@ -393,7 +478,7 @@ pub(crate) async fn head_roots(
     note: Option<u64>,
     deposit: Option<u64>,
 ) -> Result<HeadRoots, SdkError> {
-    let (r, number, _) = read(sdk, chain, token, from, Kind::Head).await?;
+    let (r, number, _) = read(sdk, chain, token, from, &[], Kind::Head).await?;
     let run = note_run(&from.tree, &r.leaves, note)?;
     let root = newest(&r.roots, field(&r.counters, "rootCount")?)?;
     if run.root != root || run.state.next != field(&r.counters, "nextIndex")? {
@@ -401,36 +486,7 @@ pub(crate) async fn head_roots(
     }
     let assoc = match &r.assoc {
         None => None,
-        Some(a) => {
-            let epoch =
-                u32::try_from(field(&a.word, "assocEpoch")?).map_err(|_| SdkError::Internal)?;
-            let start = if a.from == 0 {
-                TreeState::empty()
-            } else {
-                from.assoc.clone()
-            };
-            let positions = a
-                .labels
-                .iter()
-                .map(|(label, w)| {
-                    Ok(DepositPosition {
-                        label: *label,
-                        excluded: field(w, "deposits[V].excluded")? != 0,
-                    })
-                })
-                .collect::<Result<Vec<_>, SdkError>>()?;
-            let run = rebuild(&start, &positions, deposit, association_tree)?;
-            let want = newest(&a.roots, field(&a.word, "assocWindow")?)?;
-            if run.root != want {
-                return Err(node_fault());
-            }
-            Some(HeadAssoc {
-                root: want,
-                path: run.path(),
-                tree: run.state,
-                epoch,
-            })
-        }
+        Some(a) => Some(assoc_run(from, a, deposit)?.0),
     };
     let asp = match &r.asp {
         None => None,
@@ -445,12 +501,52 @@ pub(crate) async fn head_roots(
     })
 }
 
+/// The association pages `a` read from `from` (from 0 at another epoch), rebuilt and checked against the newest
+/// association root read with them; with `deposit`, that position's path.
+fn assoc_run(
+    from: &Cursor,
+    a: &Assoc,
+    deposit: Option<u64>,
+) -> Result<(HeadAssoc, Vec<DepositPosition>), SdkError> {
+    let epoch = u32::try_from(field(&a.word, "assocEpoch")?).map_err(|_| SdkError::Internal)?;
+    let start = if a.from == 0 {
+        TreeState::empty()
+    } else {
+        from.assoc.clone()
+    };
+    let positions = a
+        .labels
+        .iter()
+        .map(|(label, w)| {
+            Ok(DepositPosition {
+                label: *label,
+                excluded: field(w, "deposits[V].excluded")? != 0,
+            })
+        })
+        .collect::<Result<Vec<_>, SdkError>>()?;
+    let run = rebuild(&start, &positions, deposit, association_tree)?;
+    let want = newest(&a.roots, field(&a.word, "assocWindow")?)?;
+    if run.root != want {
+        return Err(node_fault());
+    }
+    Ok((
+        HeadAssoc {
+            root: want,
+            path: run.path(),
+            tree: run.state,
+            epoch,
+        },
+        positions,
+    ))
+}
+
 /// One read of the plan's words at the block `kind` names, the token checked; `(words, block number, block hash)`.
 async fn read(
     sdk: &Sdk,
     chain: &str,
     token: &str,
     from: &Cursor,
+    marks: &[Mark],
     kind: Kind,
 ) -> Result<(Raw, u64, B256), SdkError> {
     let (chain_profile, _, pool) = evm(sdk, chain)?;
@@ -469,6 +565,7 @@ async fn read(
         factory: Address::from(factory),
         token: Address::from(t),
         from,
+        marks,
         kind,
     };
     let block = match kind {
@@ -486,4 +583,4 @@ async fn read(
 
 #[cfg(test)]
 #[path = "pool_read_tests.rs"]
-mod tests;
+pub(crate) mod tests;

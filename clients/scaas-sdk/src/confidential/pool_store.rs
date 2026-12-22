@@ -21,9 +21,11 @@
 // the pool's calls (Tasks 6 to 28) keep their records here; until they land only the store's tests (Task 5) do
 #![cfg_attr(not(test), allow(dead_code))]
 
+use super::pool_read::{Cursor, Mark};
 use super::words::W;
 use crate::vault::{io, StoreError, StorePolicy};
 use crate::{Sdk, SdkError};
+use scaas_ua::facade::zether_pool::tree::{TreeState, DEPTH};
 use scaas_ua::wallet::POOL_KEPT_MAX;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::PoisonError;
@@ -127,6 +129,98 @@ struct Item {
 struct Index {
     rev: u64,
     names: BTreeSet<String>,
+    /// each handle tier's checkpoints, oldest first (ZAP-0056), published with the names they cover
+    #[serde(default)]
+    ckpts: BTreeMap<String, Vec<Checkpoint>>,
+}
+
+/// How many checkpoints of a tier are kept to resume from after a reorganisation (ZAP-0056: "the reader resumes from
+/// its last canonical one").
+// ponytail: 16 kept; a reorganisation deeper than 16 scans starts from 0, which is a full rescan, not a loss
+pub(crate) const CKPT_KEPT: usize = 16;
+
+/// A final checkpoint (ZAP-0056 "Checkpoints"; ARCH-POS-0031 "Delivery coverage"): the final block it was read at
+/// (number and hash), the reader's cursor after it with its `assocEpoch`, and per verified payment KEM key the
+/// contiguous delivery prefix processed with the evidence of the records tried. Public chain data and the holder's own
+/// key hashes; kept with the scope's names, committed with them (a revision of the index).
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Checkpoint {
+    pub number: u64,
+    pub hash: String,
+    pub epoch: u32,
+    pub next: u64,
+    pub frontier: Vec<String>,
+    pub delivery: u64,
+    pub assoc_next: u64,
+    pub assoc_frontier: Vec<String>,
+    /// `family:version:kemPkHash` -> the delivery prefix processed under that key
+    pub coverage: BTreeMap<String, u64>,
+    /// `family:version:kemPkHash` -> the digest of the records of that prefix as tried (ARCH-POS-0031)
+    pub evidence: BTreeMap<String, String>,
+}
+
+fn frontier_text(f: &[W; DEPTH]) -> Vec<String> {
+    f.iter().map(|w| crate::text::hex(w)).collect()
+}
+
+fn frontier_of(v: &[String]) -> Result<[W; DEPTH], SdkError> {
+    let ws = v
+        .iter()
+        .map(|t| {
+            crate::text::unhex(t)
+                .ok()
+                .and_then(|b| W::try_from(b).ok())
+                .ok_or(SdkError::VaultFormat)
+        })
+        .collect::<Result<Vec<W>, SdkError>>()?;
+    ws.try_into().map_err(|_| SdkError::VaultFormat)
+}
+
+impl Checkpoint {
+    /// The checkpoint of a final read at `mark`, with its coverage and evidence.
+    pub(crate) fn of(
+        mark: &Mark,
+        coverage: BTreeMap<String, u64>,
+        evidence: BTreeMap<String, String>,
+    ) -> Checkpoint {
+        let c = &mark.cursor;
+        Checkpoint {
+            number: mark.number,
+            hash: crate::text::hex(&mark.hash),
+            epoch: c.epoch,
+            next: c.tree.next,
+            frontier: frontier_text(&c.tree.frontier),
+            delivery: c.delivery,
+            assoc_next: c.assoc.next,
+            assoc_frontier: frontier_text(&c.assoc.frontier),
+            coverage,
+            evidence,
+        }
+    }
+
+    /// Its block and cursor, for [`super::pool_read::final_resume`].
+    pub(crate) fn mark(&self) -> Result<Mark, SdkError> {
+        Ok(Mark {
+            number: self.number,
+            hash: crate::text::unhex(&self.hash)
+                .ok()
+                .and_then(|b| W::try_from(b).ok())
+                .ok_or(SdkError::VaultFormat)?,
+            cursor: Cursor {
+                tree: TreeState {
+                    next: self.next,
+                    frontier: frontier_of(&self.frontier)?,
+                },
+                delivery: self.delivery,
+                assoc: TreeState {
+                    next: self.assoc_next,
+                    frontier: frontier_of(&self.assoc_frontier)?,
+                },
+                epoch: self.epoch,
+            },
+        })
+    }
 }
 
 /// The session's items of the hidden sets (session id -> item name -> sealed text); never written.
@@ -294,6 +388,7 @@ pub(crate) async fn names(sdk: &Sdk, seed: &str, scope: &Scope) -> Result<Vec<Na
         session(sdk, seed, |s| {
             s.keys()
                 .filter_map(|k| k.strip_prefix(&prefix).map(str::to_owned))
+                .filter(|k| k != "index")
                 .collect()
         })
     } else {
@@ -306,6 +401,131 @@ pub(crate) async fn names(sdk: &Sdk, seed: &str, scope: &Scope) -> Result<Vec<Na
         .iter()
         .map(|t| Name::parse(t).ok_or(SdkError::VaultFormat))
         .collect()
+}
+
+/// The scope's stored state for tier `tier`: its checkpoints (oldest first) and the revision they were read at, which a
+/// [`commit`] names as its base.
+pub(crate) async fn checkpoints(
+    sdk: &Sdk,
+    seed: &str,
+    scope: &Scope,
+    tier: &str,
+) -> Result<(Vec<Checkpoint>, Option<u64>), SdkError> {
+    let hid = hidden(sdk, seed);
+    if !hid {
+        // the anchor rule before the stored revision is read (a write that failed after publishing it)
+        sdk.store.settle().await.map_err(io)?;
+    }
+    let ix = if hid {
+        session(sdk, seed, |s| s.get(&index_name(scope)).cloned())
+            .map(|t| serde_json::from_str::<Index>(&t).map_err(|_| SdkError::VaultFormat))
+            .transpose()?
+            .map(|ix| {
+                let r = ix.rev;
+                (ix, r)
+            })
+    } else {
+        read::<Index>(sdk, &index_name(scope)).await?
+    };
+    Ok(match ix {
+        None => (vec![], None),
+        Some((mut ix, rev)) => (ix.ckpts.remove(tier).unwrap_or_default(), Some(rev)),
+    })
+}
+
+/// One scan's result for tier `tier` of `scope`: the entries `staged` (new or replaced) and `removed` (stale, or read
+/// past a checkpoint a reorganisation discarded), the first `keep` stored checkpoints kept and `next` after them.
+pub(crate) struct Commit<'a> {
+    pub tier: &'a str,
+    pub base: Option<u64>,
+    pub keep: usize,
+    pub staged: &'a [(Name, String)],
+    pub removed: &'a [Name],
+    pub next: Checkpoint,
+}
+
+/// Publishes `c` (ARCH-POS-0031 "Storage failure"): every staged item written first; then the names, the checkpoint
+/// and its coverage together, by revision against `c.base` (another revision: `StoreConflict`, nothing published);
+/// then the removed items deleted. A failed write is returned by name: before publication the previous revision stays
+/// in force; after it the new one may stand, and the caller reads [`checkpoints`] again before any retry. A hidden
+/// set keeps the same order in its session.
+pub(crate) async fn commit(
+    sdk: &Sdk,
+    seed: &str,
+    scope: &Scope,
+    c: Commit<'_>,
+) -> Result<(), SdkError> {
+    let staged = c
+        .staged
+        .iter()
+        .map(|(n, v)| Ok((item_name(scope, n)?, n.text()?, v)))
+        .collect::<Result<Vec<_>, SdkError>>()?;
+    let removed = c
+        .removed
+        .iter()
+        .map(|n| Ok((item_name(scope, n)?, n.text()?)))
+        .collect::<Result<Vec<_>, SdkError>>()?;
+    let publish = |ix: &mut Index| {
+        for (_, t, _) in &staged {
+            ix.names.insert(t.clone());
+        }
+        for (_, t) in &removed {
+            ix.names.remove(t);
+        }
+        let h = ix.ckpts.entry(c.tier.to_owned()).or_default();
+        h.truncate(c.keep);
+        h.push(c.next.clone());
+        let over = h.len().saturating_sub(CKPT_KEPT);
+        h.drain(..over);
+        ix.rev = ix.rev.saturating_add(1);
+    };
+    if hidden(sdk, seed) {
+        let key = index_name(scope);
+        return session(sdk, seed, |s| {
+            let mut ix = match s.get(&key) {
+                Some(t) => serde_json::from_str::<Index>(t).map_err(|_| SdkError::VaultFormat)?,
+                None => Index::default(),
+            };
+            if s.get(&key).map(|_| ix.rev) != c.base {
+                return Err(SdkError::StoreConflict);
+            }
+            for (k, _, v) in &staged {
+                s.insert(k.clone(), (*v).clone());
+            }
+            publish(&mut ix);
+            s.insert(
+                key,
+                serde_json::to_string(&ix).map_err(|_| SdkError::Internal)?,
+            );
+            for (k, _) in &removed {
+                s.remove(k);
+            }
+            Ok(())
+        });
+    }
+    let _held = sdk.store.lock(index_name(scope)).await.map_err(io)?;
+    for (k, _, v) in &staged {
+        let prev = read::<Item>(sdk, k).await?.map(|(_, rev)| rev);
+        let it = Item {
+            rev: prev.map_or(1, |r| r.saturating_add(1)),
+            v: (*v).clone(),
+        };
+        write(sdk, k, prev, &it).await.map_err(io)?;
+    }
+    let name = index_name(scope);
+    let (mut ix, prev) = match read::<Index>(sdk, &name).await? {
+        Some((ix, rev)) => (ix, Some(rev)),
+        None => (Index::default(), None),
+    };
+    if prev != c.base {
+        return Err(SdkError::StoreConflict);
+    }
+    publish(&mut ix);
+    write(sdk, &name, prev, &ix).await.map_err(io)?;
+    for (k, _) in &removed {
+        sdk.store.delete(k.clone()).await.map_err(io)?;
+    }
+    Ok(())
 }
 
 /// An entry's place in a selection's order: `(position, root, mark)`.
@@ -371,3 +591,7 @@ pub(crate) async fn select(
 #[cfg(test)]
 #[path = "pool_store_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "pool_ckpt_tests.rs"]
+mod ckpt_tests;
