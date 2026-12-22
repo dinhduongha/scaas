@@ -582,7 +582,8 @@ and a head of unknown value holds no value; an entry of another UA, pool or hand
 `Argument` with nothing read; one whose position holds other words, or lies at or above the leaf count, is
 unmatched: nothing is derived from it and its line starts again at its root (`ua-rs` deletes nothing; what the
 caller deletes on this result is PQP-0117's "not yet visible is not unmatched", fix of 2026-12-22, re-review S2:
-the caller hands no entry at or above the leaf count of its read; no behaviour or byte of `ua-rs` moves); (4) the words named by index are at
+the caller hands no entry at or above the leaf count of its read, and restarts no single line: a discarded
+checkpoint rereads from position 0, owner 2026-12-22; no behaviour or byte of `ua-rs` moves); (4) the words named by index are at
 most one per entry and one per record handed, counted before any is read, and a word that is not canonical (a
 coefficient `≥ q`), an index named twice, an index the page given also covers and an index at or above the leaf
 count are each `Argument` before any key is used (the four refusals of ZAP-0074 (4)); (5) a recovery in any partition into calls equals one whole

@@ -615,7 +615,9 @@ again at its root in a run that is handed the root's inputs. `ua-rs` deletes not
 this result is [ZAP-0078](2026-11-30-zether-anonymity-sdk.md#ZAP-0078)'s rule, "not yet visible is not stale"
 (fix of 2026-12-22, re-review S2; this replaces "the caller drops it", and no behaviour, byte or vector of
 `ua-rs` moves): the caller hands no entry at or above the leaf count of its read, so for a scan stale means
-another leaf at the position. An entry whose word the run was not given is returned
+another leaf at the position. The SDK restarts no single line: a discarded checkpoint, and a head returned
+stale under a canonical one, reread from position 0, where every line starts at its root (owner 2026-12-22,
+ZAP-0078). An entry whose word the run was not given is returned
 as it was, neither advanced nor stale. A handed spend record whose change index is at or below the spent note's
 position, or at or above the leaf count, is `Argument` (two words of one read contradict), decided before any key
 is used.

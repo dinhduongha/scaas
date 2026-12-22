@@ -539,17 +539,19 @@ dedication list under its pool's scope; test `imported_view_handle_dedication_li
 (number and hash) and to `assocEpoch`; every incremental read runs at one final block; when `assocEpoch` moved the
 `poolDeposits` pages are reread from position 0 at one block and accepted only when the association tree they give
 (the facade's tree call) equals that block's association root; a checkpoint whose block is no longer canonical is
-discarded along with later notes, lines and spend states. Resume from the last canonical checkpoint. Before
+discarded with the notes, lines and spend states read under it, and every list is reread from position 0 (owner
+2026-12-22; no earlier checkpoint is resumed from). Before
 display, counting or use, give `ua-rs` the canonical leaf words and count for kept entries, including replacement
-openings. Drop entries the facade marks stale (ZAP-0074). Seal ZAP-0056's delivery coverage and its
+openings. Treat an entry the facade marks stale as ZAP-0078's "not yet visible is not stale" says (Task 7's
+addition of 2026-12-22): a reopenable entry deleted, an imported or outgoing one kept and marked unused. Seal ZAP-0056's delivery coverage and its
 content evidence with the checkpoint and restore them with the matching local state. Apply the
 [replay read policy](../../decisions/ARCH-POS-0031.md#delivery-replay-policy) before reusing any cached input.
 
 - [ ] **Step 1: tests** (ZAP-0056's checkpoint vectors): an exclusion behind the cursor with no deposit after it,
   the note shown excluded on the next scan; a checkpoint on a block reorganised away discarded; a rereading whose
   pages do not give the block's association root refused. In `replay_rechecks_kept_openings`, reuse a position
-  for another leaf. Assert no stale note, balance or proving input and removal of the stale entry. Replay with
-  the same leaf as the control. Task 9 repeats the test with a replacement opening. Roll back a covered
+  for another leaf. Assert no stale note, balance or proving input and removal of the stale reopenable entry. Replay with
+  the same leaf as the control. Task 9 repeats the test with a replacement opening, which is kept and marked unused, never removed. Roll back a covered
   delivery position, reuse it on the new branch and assert that the replacement is uncovered.
   In `checkpoint_survives_store_failure` reuse Task 5's boundary fixture on a plain store and a profile.
   Fail entry 65,537 and, separately, the checkpoint write just before publication. Reopen on the prior
@@ -608,13 +610,12 @@ words" above reads as the words named by index of ZAP-0074's Change. Required pr
 record (the record form's own kind, not a deposit's) with its live nullifier and its spends' ordinals; a scan from
 a checkpoint matches the kept nullifiers against the new spend records locally and hands `poolRecover` only the
 matched lines' entries, records and named words, again until nothing matches; no root input is handed for a kept
-line; the named words come from whole pages (the final read, or pages kept under a canonical checkpoint); a stale
-entry or a discarded checkpoint cuts the line back or restarts it at its root, a reread from 0 allowed; the scan
+line; the named words come from whole pages (the final read, or pages kept under a canonical checkpoint); a discarded checkpoint rereads every list from position 0; the scan
 tries every family-1 version of the UA's registry list at the final block, the list's length bounded first (the
 `namespaces.json` rows for `UAStore` are L2's to add; until then the constants are `ua-rs`'s). Tests:
 `scan_follows_lines_across_scans` no longer ignored; a line spent twice between two scans; the reorganised
 checkpoint with a line advanced past it; versions 1 and 2 with a delivery under 2 found; no read keyed by a
-position in the recorded trace of each. Mutants: only the first match followed; a stale entry kept; the first
+position in the recorded trace of each. Mutants: only the first match followed; the first
 listed version alone tried.
 
 **Added (fix of 2026-12-22 after the review of that Change; ZAP-0078, ZAP-0056).** Required properties: the live
@@ -626,16 +627,17 @@ shown waiting, and matched from that ordinal by the next scan: at most two conti
 ranges matched; **a record behind its checkpoint**: the checkpoint (Task 6's record) carries ZAP-0078's
 `linesDigest` over the live and waiting line records and their entries, written in their commit and taken again
 before any match, and a difference drops the pool scope's line records, head entries and checkpoint and rereads
-from position 0; a line whose root lies at or above a surviving checkpoint's leaf count is dropped whole; the version
+from position 0; the version
 list is read under ARCH-POS-0015's decryption-read rule and a list above the bound refuses the scan. Tests:
 `scan_rereads_when_a_line_record_is_behind_its_checkpoint` (an entry and line record of one spend earlier put back
 under the newer checkpoint, over a plain `SecureStore`: a reread from 0, the note shown spent; the untouched store
 scanning from its checkpoint with no reread, the control; red before the digest: the note shown live);
 `scan_rereads_when_a_line_record_is_missing`; `whole_store_put_back_scans_on_from_its_checkpoint` (the same notes
 as a fresh wallet's, no reread from 0); `scan_ends_on_a_line_returned_waiting` (the delivery evidence under
-`CREATOR` withheld: the continuations counted, at most the bound, the note shown waiting, never live; the next
-scan with the evidence served follows it; the evidence served at once, the control);
-`reorganised_line_with_its_root_past_the_checkpoint_dropped_whole`; `incoming_handle_keeps_no_line_record`;
+`CREATOR` neither kept nor read, an opening imported there whose note was spent below the checkpoint: the
+continuations counted, at most the bound, the note shown waiting, never live; the next reread from position 0
+follows it; the same import under `LINEAGE` followed at once, the control);
+`incoming_handle_keeps_no_line_record`;
 `live_nullifier_in_no_log_or_request` (a byte search of the trace, the events and the logs, a planted value as the
 positive control); `version_list_above_the_bound_refused_before_any_element` (the element reads counted at zero; a
 list at the bound scanned, the control); `version_of_another_seed_skipped` (a group UA: the member's own versions
@@ -643,92 +645,97 @@ tried, the other member's skipped with no fault); `version_list_read_under_the_d
 leaving version 2 out: under the majority option the delivery found; that node alone under the default mode, the
 control: not found, no fault shown). Mutants: `scan-skips-the-lines-digest`,
 killed by the first; `scan-rematches-an-unchanged-nullifier`, killed by the waiting test's count;
-`version-list-elements-before-length`, killed by the bound test; `scan-keeps-a-line-rooted-past-the-cut`.
+`version-list-elements-before-length`, killed by the bound test.
 
 **Added (fix of 2026-12-22 after the re-review, R1–R5; ZAP-0078's "what a match covers", "the spend records below
-the checkpoint" and "a mismatch and a cut delete only what a reread writes again").** Required properties: **a
+the checkpoint" and "a mismatch and a discarded checkpoint delete only what a reread writes again").** Required properties: **a
 note is shown live only after its nullifier was compared with every spend record from its floor to the read's
 spend count**, whichever call gave the line that nullifier (a continuation: one above the record that made the
 change; a root at or above the starting checkpoint's leaf count: that checkpoint's spend count; any other root,
 0), and is shown waiting until then; a waiting line is matched from its kept ordinal, so its record matches again
 with no step of its own; an opening imported outside a scan (Task 9) is committed waiting from ordinal 0; the
-spend records below the checkpoint come from kept spend pages or from `poolSpends` read whole from position 0, and
-are read only when a lower end or floor lies below the checkpoint; the line record gains no field; a discarded
-checkpoint lowers a waiting line's ordinal to the surviving spend count; **a digest mismatch and a cut delete
-only line records, the checkpoint and head entries**, never an imported, outgoing or reopenable entry nor another
+spend records below the checkpoint come from the kept spend pages, never from a read; the line record gains no
+field; **a digest mismatch and a discarded checkpoint delete
+only line records, the checkpoint with its kept pages and head entries**, never an imported, outgoing or reopenable entry nor another
 record of the scope, and the reread is handed the kept root entries; every commit that writes or deletes a line
-record or its entry (Tasks 7, 9, a landed spend, a cut) writes `linesDigest` with it; the digest's bytes are
+record or its entry (Tasks 7, 9, a landed spend) writes `linesDigest` with it; the digest's bytes are
 ZAP-0078's. Tests, each compared with a fresh wallet's scan of the same read, and each with the unspent case as
 its control (the note shown live, so the test can fail both ways):
-`waiting_line_resolved_is_matched_through_the_passed_pages` (the delivery evidence withheld, the change spent in a
-page that scan passed, the evidence then served: the note shown spent);
-`line_restarted_at_its_root_is_matched_from_zero` (two spends below the checkpoint, the head entry no longer held:
-followed through both); `imported_opening_spent_below_the_checkpoint_never_shown_live` (shown waiting after the
+`waiting_line_resolved_is_matched_through_the_passed_pages` (the waiting line of the test above, its change spent
+in a page that scan passed: shown spent after the reread from position 0);
+`imported_opening_spent_below_the_checkpoint_never_shown_live` (shown waiting after the
 import, spent after the scan); `later_version_delivery_spent_below_the_checkpoint_shown_spent`;
-`spend_pages_below_the_checkpoint_read_from_zero_or_not_at_all` (the trace of each case above holds no
-`poolSpends` read that starts anywhere but position 0 or the checkpoint's position, a planted read at a kept
-ordinal failing the check as the positive control; a scan with no waiting line and no gain below its checkpoint
-reads no spend word below it, counted); `digest_mismatch_keeps_imported_and_outgoing_entries` (a line rooted at
+`gains_below_the_checkpoint_matched_from_kept_pages` (below); `digest_mismatch_keeps_imported_and_outgoing_entries` (a line rooted at
 an imported opening and, under `LINEAGE`, an outgoing deposit's opening: after the reread the imported note shown
 and spendable, the outgoing opening held, the head entries equal to a fresh wallet's; the same store with no
 mismatch scanning from its checkpoint, the control); `import_between_scans_needs_no_reread` (the second scan reads
 no leaf page below its checkpoint); `lines_digest_known_answer` (two fixed line records and entries; a third
-record changing it). Mutants: `scan-matches-a-gained-nullifier-from-the-checkpoint`, killed by the first four;
-`scan-reads-spends-from-a-kept-ordinal`, killed by the trace test; `mismatch-drops-every-entry`, killed by the
+record changing it). Mutants: `scan-matches-a-gained-nullifier-from-the-checkpoint`, killed by the first three;
+`scan-reads-spends-from-a-kept-ordinal`, killed by the request-sequence test below; `mismatch-drops-every-entry`, killed by the
 digest test; `import-commits-without-the-digest`, killed by the import test's page count.
 
-**Added (fix of 2026-12-22 after re-review 2, S1–S4; ZAP-0078's "what a scan may read", "a read's own pages are
-whole" and "not yet visible is not stale").** These replace, above: "the spend records below the checkpoint come
-from kept spend pages or from `poolSpends` read whole from position 0, and are read only when a lower end or
-floor lies below the checkpoint", the test `spend_pages_below_the_checkpoint_read_from_zero_or_not_at_all`, the
-mutant `scan-reads-spends-from-a-kept-ordinal`'s killer (now the request-sequence test), the "evidence withheld,
-then served" setups of `scan_ends_on_a_line_returned_waiting` and
-`waiting_line_resolved_is_matched_through_the_passed_pages` (the waiting line is now the `CREATOR` import spent
-below the checkpoint, resolved by a reread from position 0), and Task 6's "Drop entries the facade marks stale".
+**Added (fix of 2026-12-22 after re-review 2, S1–S4, and the owner's three rulings of that day; ZAP-0078's "what
+a scan may read", "a read's own pages are whole", "a discarded checkpoint always rereads from position 0" and
+"not yet visible is not stale").** **Removed, here and in the additions above** (owner 2026-12-22; owner: yes: a
+discarded checkpoint always rereads from position 0; an imported or outgoing entry is never deleted): the cut of
+a line to a surviving checkpoint and the restart of a line at its root, with
+`reorganised_line_with_its_root_past_the_checkpoint_dropped_whole`,
+`line_restarted_at_its_root_is_matched_from_zero` and the mutants `scan-keeps-a-line-rooted-past-the-cut` and "a
+stale entry kept"; Task 6's "resume from the last canonical checkpoint" and "drop entries the facade marks stale";
+the read of `poolSpends` from position 0 for a line, with
+`spend_pages_below_the_checkpoint_read_from_zero_or_not_at_all`; the "evidence withheld, then served" setups.
 Required properties: **the requests a scan, an import or a recovery sends, and their order, are a function of
 the call, the checkpoint, the public state the read returns and the UA with its public registry records**, never
-of the store's lines; the leaf pages and the spend pages below the checkpoint are kept (Task 6's commit writes
-them with the checkpoint, a cut truncates them to the surviving counts) and used only when their counts equal the
-checkpoint's, a differing count taken as a digest mismatch; every match and every named leaf word below the
-checkpoint comes from them; a read whose pages stop short of its own counts commits nothing, whatever the wallet
-holds; under `CREATOR` a discarded checkpoint rereads from position 0 for every reader, under `LINEAGE` a restart
-takes its root's inputs from kept records and pages and reads nothing; no delivery record below the checkpoint is
-read for a line (the `CREATOR` import spent below the checkpoint waits for the next reread from 0, a stated
-limit); the change of a landed own spend is waiting until matched from one above its record. **A read behind the
+of the store's lines; the leaf pages and the spend pages below the checkpoint are always kept (owner 2026-12-22:
+96 B a spend record, 32 B a leaf, accepted; Task 6's commit writes them with the checkpoint) and used only when
+their counts equal the checkpoint's, a differing count taken as a digest mismatch; every match and every named
+leaf word below the checkpoint comes from them; a read whose pages stop short of its own counts commits nothing,
+whatever the wallet holds; **a discarded checkpoint drops the line records, the head entries, the checkpoint with
+its coverage and the kept pages and rereads every list from position 0**, in both delivery modes, for every
+reader; a head entry returned stale in a scan from a canonical checkpoint is a digest mismatch; no delivery
+record below the checkpoint is read for a line (the `CREATOR` import spent below the checkpoint waits for the
+next reread from 0, a stated limit the owner kept); the change of a landed own spend is waiting until matched
+from one above its record. **A read behind the
 checkpoint** (its final block number below the checkpoint's) changes nothing and discards nothing; **an entry at
 or above the read's leaf count** is handed to no call and neither it nor its line record is deleted, whatever its
 mark, the note shown waiting until a later read passes its position; **only an entry below the leaf count that
-`ua-rs` returns stale is proven stale**: a head or reopenable entry is then deleted and rebuilt by the scan, an
-imported or outgoing entry is deleted only when that read ran under the majority option with at least three
-nodes, and otherwise stays stored, unused, not shown, rechecked by every later scan. Tests, the fake chain
+`ua-rs` returns stale is proven stale**: a reopenable entry is then deleted and found again by the scan; **an
+imported or outgoing entry is never deleted**: it keeps its stored bytes and is marked unused (a record of the
+pool scope beside it), its line record dropped, its note not shown, handed to no run; **only a reread from
+position 0 clears the mark**: that reread has the facade recheck every imported and outgoing entry, marked or
+not, against its own pages before any run takes one, and a matched entry loses its mark and is a root of floor
+0; a scan from a checkpoint leaves the mark. Tests, the fake chain
 recording every request: `scan_requests_are_a_function_of_public_inputs` (the stores of ZAP-0078's list, each
 holding lines; the recorded sequence equal, in order, to the one the test computes from the call, the checkpoint,
 the read's counts and the version list with no access to the store; a planted `poolSpends` read from position 0
 for a waiting line failing it, the positive control); `gains_below_the_checkpoint_matched_from_kept_pages` (the
-four gain tests above run with zero `poolSpends` and `poolLeaves` requests below the checkpoint, counted; the same
+three gain tests above run with zero `poolSpends` and `poolLeaves` requests below the checkpoint, counted; the same
 cases with the kept pages removed reread from 0, the control that the count can be non-zero);
 `kept_pages_short_of_the_checkpoint_reread_from_zero` (one spend record short; the whole set, the control);
 `short_delivery_pages_commit_nothing_for_every_reader` (`CREATOR`: a wallet with the spent line and one with no
 line, both with the checkpoint unchanged; the complete read followed, the control);
-`creator_discarded_checkpoint_rereads_from_zero_with_or_without_lines`;
-`lineage_restart_after_a_cut_reads_nothing_below_the_surviving_checkpoint`;
-`creator_import_spent_below_the_checkpoint_waits_without_a_read` (shown waiting, never live, the continuations
-within the bound, no request below the checkpoint; followed after a reread from 0; the same import under
-`LINEAGE` followed at once, the control); `landed_spend_change_waits_until_matched`;
+`discarded_checkpoint_rereads_from_zero_with_or_without_lines` (each delivery mode; the notes equal to a fresh
+wallet's on the canonical branch, the trace holding no read that starts at an earlier checkpoint's position, a
+planted one failing it; a canonical checkpoint scanned from its own position, the control);
+`landed_spend_change_waits_until_matched`;
 `entry_above_a_lagging_reads_leaf_count_is_kept` (Task 9: an opening imported just after its deposit landed, then
 a scan through a node whose final block is older: the entry's stored bytes and the line record unchanged, the
 note waiting, no call handed the entry; a later read past its position shows it live; the same for an outgoing
 deposit's opening under `LINEAGE`; red before this fix: the entry gone and the later read showing nothing);
-`read_behind_the_checkpoint_changes_nothing` (the store's bytes equal before and after, no cut; a final block of
-the checkpoint's number with another hash discarding it, the control);
-`imported_entry_proven_stale_on_one_node_is_kept` (the default mode: still stored, not shown, nothing proved from
-it, shown again by a later read that holds its leaf; under the majority option with three nodes agreeing:
-deleted, the control that a deletion can happen); `reopenable_entry_proven_stale_is_found_again`. Mutants
-(`ZPL4_TASK=7`, `9`): `scan-keeps-no-spend-pages` and `scan-rereads-spends-for-a-waiting-line`, killed by the
+`read_behind_the_checkpoint_changes_nothing` (the store's bytes equal before and after, nothing dropped; a final
+block of the checkpoint's number with another hash discarding it, the control);
+`imported_entry_proven_stale_is_kept_and_marked_unused` (the default mode and the majority option alike: the
+stored bytes unchanged, the mark written, the note not shown, nothing proved from it, no run handed it; a
+reopenable entry proven stale by the same read deleted and found again, the control that a deletion can happen);
+`unused_mark_cleared_only_by_a_reread_from_zero` (a later scan from the checkpoint leaves it; a discarded
+checkpoint and a reread whose pages hold the leaf again: the mark gone, the note shown and spendable; a reread
+whose pages still hold another leaf: still marked, the control). Mutants
+(`ZPL4_TASK=6`, `7`, `9`): `scan-keeps-no-spend-pages` and `scan-rereads-spends-for-a-waiting-line`, killed by the
 request-sequence test; `scan-uses-kept-pages-past-a-differing-count`; `short-read-commits-a-waiting-line`;
 `scan-drops-an-entry-above-the-leaf-count`, killed by the lagging-read test;
-`behind-read-discards-the-checkpoint`; `stale-deletes-an-imported-entry-in-default-mode`, killed by the
-one-node test.
+`behind-read-discards-the-checkpoint`; `discarded-checkpoint-resumes-from-an-earlier-one`, killed by the trace of
+the discarded-checkpoint test; `stale-deletes-an-imported-entry`; `marked-entry-handed-to-a-run`;
+`unused-mark-never-cleared`, killed by the reread case.
 
 **Added (L3 plan review U-10, 2026-12-14; ZAP-0053's recovery on `dev`):** `poolRecover` (L3 Task 22) also returns a deposit as `unattributed`, as `own or outgoing, undetermined`, and a line's successor as `not followed`; the scan keeps each as returned, shows an `unattributed` deposit as such and outside the history and the balance, and turns it into an outgoing or an own one only from a record of the sealed store (Task 5), never by inference.
 
