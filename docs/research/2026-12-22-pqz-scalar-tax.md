@@ -341,7 +341,7 @@ leg's digits are not recoverable, and the reverse.
 
 **ARCH-POS-0013 for each recipient.** The seller, the state and the relayer each unseal their own opening,
 re-encrypt and compare; none uses a PQZ secret key on a ciphertext another party chose, which is the reason the
-opening exists. One point is open (question 24): the opening itself is not proven on chain, and a holder marks a
+opening exists. One point was open and is ruled (question 24, owner 2026-12-22: no check before relaying): the opening itself is not proven on chain, and a holder marks a
 credit with a bad opening (CTR-PQZ-0041). A relayer that unsealed its opening before relaying and refused on a bad
 one would act on the result of opening a ciphertext the submitter chose; the rule names "opens". So by the rule as
 written the relayer decides on `F_min` and the proof alone and carries the risk of a bad opening.
@@ -402,7 +402,7 @@ public kinds floor (CTR-AS-0019). With row 14 this can leave no valid `T`: `N = 
 `T ≤ 0`. A valid `T` is certain only for `N ≥ 10^6 / (ρ_max − ρ_min)` (50 units at 8 % and 10 %), and with
 `ρ_min = ρ_max` only where `ρ·N` is a multiple of `10^6`. The floor form avoids it at the same cost: row 13 with the
 public constant `10^6 − 1` on the left, `10^6·T + 10^6 − 1 = ρ_min·N + Y`, which is `T ≥ ⌊ρ_min·N / 10^6⌋`. Then
-every `N` has a valid `T`, and `ρ_min = ρ_max` is T1 exactly. Proposal: the floor form (question 29).
+every `N` has a valid `T`, and `ρ_min = ρ_max` is T1 exactly. Ruled: the floor form (owner 2026-12-22, question 29).
 
 **One relation per route, or one per mode?** A question for the spec, with a proposal.
 
@@ -444,9 +444,9 @@ for every payment of the token and split nothing. Chosen per seller, they follow
 the recipient, so they split nothing more than the seller does. T1 with several rates on one token splits by rate
 class (question 2, accepted); T2 with one pair of bounds does not, which is its gain over T1.
 
-**Where the mode is chosen.** Proposal, not a ruling: in the token's tax configuration beside the rates, under bit
+**Where the mode is chosen (owner 2026-12-22).** In the token's tax configuration beside the rates, under bit
 23 `TAX` and the rate's notice rule, as the fee mode and its floors are token configuration (§5.6, §5.7). The other
-choice is per seller, beside the tax account in the bit-21 `MODERATE` mapping (§4.4): question 31.
+choice, per seller beside the tax account in the bit-21 `MODERATE` mapping (§4.4), was not taken (question 31).
 
 **Fee modes × tax modes.** A payment is one tax mode and one fee mode, both read from configuration by the
 contract, neither chosen by the buyer beyond paying a relayer fee or not:
@@ -744,7 +744,7 @@ exact-rate rows 8–9; every term stays below `2^25`. The other form, `F_min = �
 tax rate is exact and public.
 
 **No upper bound.** Nothing stops `F` above the floor: the buyer, as prover, picks it, up to its balance, and its
-wallet shows it. Whether a bound `p_max` is wanted is question 20.
+wallet shows it. No bound `p_max` (owner 2026-12-22, question 20).
 
 **The relayer's guarantee without an oracle.** Before relaying the relayer has, from public words and a valid proof,
 `F ≥ ⌈p_min·minAmt / 10^6⌉` (from `10^6·F ≥ p_min·N` and `N ≥ minAmt`). It decides on that alone (ARCH-POS-0013,
@@ -758,9 +758,10 @@ if that public amount, at the rule's `rate`, covers its quote of the gas, else `
 854–860). That check is the relayer's own policy, not a rule of the protocol.
 
 `p_min` is **a floor in the token's configuration, and it can be changed** (owner 2026-12-22). The contract writes
-the value in force into the statement; the payer pays any `F` at or above it. Proposal for the spec (not a ruling):
-no existing bit sets a confidential fee, so the setter is the token's admin or a new fee bit recorded as a governance
-decision; the delay is the rate's rule (CTR-AS-0019), a raise after the factory's notice period and a decrease at
+the value in force into the statement; the payer pays any `F` at or above it. `F_min` and `p_min` are changed by the holder of one new
+governance bit, shared by both floors (owner 2026-12-22). Proposal for the spec: bit 33 `FEE_FLOOR`, the first free
+bit of the SCaaS band (bits 33–127 are free), valid on the PQZ kinds, a power with no scalar and no scope, any holder,
+relayed as every `mtx*` write; the delay is the rate's rule (CTR-AS-0019), a raise after the factory's notice period and a decrease at
 once, because a raise is what binds payers. A payment proved before a raise takes effect carries the old word and
 is refused after it, as a rate change refuses today; the notice period is what lets wallets avoid that. The setter
 is one entry with the named rate and the chain word, relayable, as `setTaxRate`.
@@ -818,7 +819,7 @@ and row 12, or row 11 with the opt-in, over the base-16 digits of each amount.
 | | Route (1): from the confidential balance | Route (2): from the pool |
 |---|---|---|
 | Relation | `R_TX_TAX`: `R_TXM`'s rows 1–7 and rows 8–11 | `R_NOTE_OUT_TAX`: `R_NOTE_OUT` (the hidden withdraw's step B) with two or three output ciphertexts and rows 8–11 (§6.2) |
-| Proof system, id | PQZL (LNP22), its own `proofSystemId` | PQZH (Ligero), its own pool id beside `poolPsid` (§6.2, a proposal) |
+| Proof system, id | PQZL (LNP22), its own `proofSystemId` | PQZH (Ligero), its own pool id beside `poolPsid` (§6.2; owner 2026-12-22, as proposed) |
 | Authority | the buyer's UA signature and the proof | the proof of the spend secret; no UA signature |
 | Relayer fee | modes (a) to (d) of §5.6 | the same four modes; (b) is the public fee in the withdraw's context word |
 | Transactions | one debit | a deposit earlier (two transactions), then the withdraw in two steps |
@@ -1089,7 +1090,10 @@ noise bound" holds and is simpler than stated: charge `c` units; but the budget 
 tax: the product stays under the payer's or the seller's key. The answer missed division and rounding, the key, the
 `2^64` bound on `c·m`, and the hidden change of supply.
 
-## 8. Open questions for the owner
+## 8. Questions for the owner: all answered
+
+Every question below is answered (owner 2026-12-22). "As proposed" means the proposal written in the entry is the
+ruling. The list for the spec follows the questions.
 
 1. **Does the state learn each purchase, or only a total per seller per period? Which tax account?** *Answered and
    closed (owner 2026-12-22, replacing the two earlier answers of that day): each token has one default tax account
@@ -1103,7 +1107,8 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
 3. **Does the state learn the buyer's identity?** *Answered (owner 2026-12-22): tracing a buyer on order is an
    option, not a requirement.* Outside the pool the buyer's UA is public on every transfer. In the pool it is hidden
    and tracing is the token's auditor-link option (§6.6).
-4. **Must the seller's declaration (output minus input tax) be computed on ciphertexts?** PQZ refuses the
+4. **Must the seller's declaration (output minus input tax) be computed on ciphertexts?** *Answered (owner 2026-12-22): as proposed: no
+   declaration on ciphertexts.* PQZ refuses the
    subtraction. Under the state's key the state subtracts plaintexts it can read (§4.4). A "no" costs nothing.
 5. **The base of the rate.** *Answered (owner 2026-12-22): on the net price. `T = ⌊ρ·N / 10^6⌋` and the buyer pays
    `N + T`.* The public `mtxPayWithTax` takes the rate on the gross; the two differ.
@@ -1132,11 +1137,12 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
     `N ≥ minAmt`, with `p_min` and `minAmt` public, so `minAmt ≤ N ≤ 10^6·F / p_min`. Example: `p_min` = 1 % and
     `F` = 500 give `N ≤ 50,000`. It learns neither `N` nor the rate the buyer chose. With the fixed floor `F_min`
     it learns nothing about `N`.
-15. **Who names the fee rate?** Closed by questions 19 and 23: the floors `F_min` and `p_min` are the token's; the
+15. **Who names the fee rate?** *Answered (owner 2026-12-22): as proposed.* In mode (b) the payer names the public fee, as today;
+    in the hidden modes, by questions 19 and 23: the floors `F_min` and `p_min` are the token's; the
     payer chooses `F` at or above the floor.
 16. **Is the pool route wanted, and when?** *Answered (owner 2026-12-22): both routes are built before the freeze;
     the buyer may pay by either.* The pool route is a new relation `R_NOTE_OUT_TAX` beside `R_NOTE_OUT` (the taxed
-    step B; step A unchanged). Open: its proof id. Proposal: its own pool id beside `poolPsid`, so the existing pool
+    step B; step A unchanged). Its proof id (owner 2026-12-22, as proposed): its own pool id beside `poolPsid`, so the existing pool
     relations' statements and vectors and L3's rows stay untouched (§6.2). Fit: §6.7.
 17. **Tracing per token or per group.** *Closed (owner 2026-12-22): the question was wrong as asked. Tokens share no
     tax account or configuration; tracing is per token, through the token's auditor link (§6.6).*
@@ -1145,8 +1151,8 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
     today's model, no fee leg; (c) a hidden fee with a fixed public floor `F_min`, a fee leg in its own group;
     (d) as the opt-in variant of (c), a hidden percentage with `p_min`.* Row 12 for (c), about 79 witness bits
     [estimate]; row 11 for (d), about 500 [estimate] (§5.6, §5.7). `F_min` is a changeable floor in the token's
-    configuration, as `p_min`; the bit is open.
-20. **Is an upper bound `p_max` on the fee wanted?** About 500 bits more [estimate]; it guards the buyer against a
+    configuration, as `p_min`; one governance bit changes both (question 23).
+20. **Is an upper bound `p_max` on the fee wanted?** *Answered (owner 2026-12-22): as proposed: no `p_max`.* About 500 bits more [estimate]; it guards the buyer against a
     faulty wallet, not against the relayer.
 21. **Gas and the hidden fee.** *Answered (owner 2026-12-22): the node's fee-quote check is not mandatory; a
     relayer's fee policy is its own option.* A relayer with a policy compares the public floor
@@ -1155,36 +1161,38 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
 22. **Does every relayed payment carry a fee leg, also at a fee of 0?** *Answered (owner 2026-12-22): no. A payment
     with no relayer fee carries no fee leg and no ciphertext of 0; that "no fee" is then public is accepted.*
 23. **Where `p_min` is set.** *Answered (owner 2026-12-22): a floor in the token's configuration, and it can be
-    changed.* Proposal for the spec: the token's admin or a new fee bit as setter; a raise after the notice period,
-    a decrease at once, as the tax rate (§5.7). Open: which bit.
+    changed.* Who changes it (owner 2026-12-22): one new dedicated governance bit, shared by `F_min` and `p_min`.
+    Proposal for the spec: bit 33 `FEE_FLOOR` (bits 33–127 of the SCaaS band are free); a raise after the factory's
+    notice period, a decrease at once, as the tax rate (CTR-AS-0019, §5.7); a payment signed against a lower floor
+    than the one in force is refused and signed again.
 
-24. **On an opening token, may a relayer check its sealed opening before it relays?** The opening is not proven on
+24. **On an opening token, may a relayer check its sealed opening before it relays?** *Answered (owner 2026-12-22): as proposed: no
+    check before relaying.* The opening is not proven on
     chain. By ARCH-POS-0013 as written ("opens") it may not act on that check, so it relays on `F_min` and the proof
     and carries the risk of a credit with a bad opening. Allowing the check needs the owner's ruling (§4.5).
 25. **The fee leg on registry-key tokens: its own group or the payment legs' group?** Its own group is one leg
-    layout for both key classes and costs one more `u`; sharing saves it within the hint budget (§5.6). Proposal:
-    its own group.
+    layout for both key classes and costs one more `u`; sharing saves it within the hint budget (§5.6). *Answered (owner 2026-12-22): as proposed:
+    its own group.*
 
 26. **A hidden relayer fee in the pool on opening tokens.** It needs a second group in step B: about 13,616 B more,
     about 26 M more state gas, and a proof of unknown size with about 17,000 B of room [estimate] (§6.7). Options:
-    modes (a) and (b) only there at first (the proposal); the fee leg as a separate third step; or admit it after
-    the measurement.
+    modes (a) and (b) only there at first; the fee leg as a separate third step; or admit it after
+    the measurement. *Answered (owner 2026-12-22): as proposed: modes (a) and (b) only, until measured.*
 
 27. **Which tax modes are offered?** *Answered (owner 2026-12-22): several modes, as for the relayer fee, not one
     fixed mode.* Recorded as T1 exact percentage, T2 hidden within percentage bounds, T3 hidden above a fixed
     floor (§4.6); a fixed public amount was dropped by the owner. T1 is the only one that enforces a rate class on chain; T3 does not
     follow the price.
-28. **Is `ρ_max` required, optional or absent?** Proposal: optional. It costs about 500 witness bits [estimate] and
+28. **Is `ρ_max` required, optional or absent?** *Answered (owner 2026-12-22): as proposed: optional.* It costs about 500 witness bits [estimate] and
     protects the buyer from an over-payment its own wallet already shows; it also bounds `N` from below for the
     state.
 29. **Rounding at the lower bound: floor or ceiling?** `10^6·T ≥ ρ_min·N` as stated is a ceiling and, with `ρ_max`,
-    leaves small amounts with no valid `T`. Proposal: the floor form `T ≥ ⌊ρ_min·N / 10^6⌋`, as CTR-AS-0019 and the
+    leaves small amounts with no valid `T`. *Answered (owner 2026-12-22): as proposed.* The floor form `T ≥ ⌊ρ_min·N / 10^6⌋`, as CTR-AS-0019 and the
     exact mode (§4.6).
-30. **One relation per route, or one per tax mode?** Proposal: one per route, with one general pair of bound rows
+30. **One relation per route, or one per tax mode?** *Answered (owner 2026-12-22): as proposed.* One per route, with one general pair of bound rows
     and four public words (`ρ_lo`, `T_lo`, `ρ_hi`, `T_hi`), about 1,050 witness bits against 360 for T1 alone
-    [estimate, unmeasured]; no id, gate and vector set per mode (§4.6). A question for the spec; the measurement of
-    proof size decides it.
-31. **Where is the tax mode chosen: per token, or per seller?** Proposal: per token, in the tax configuration
+    [estimate, unmeasured]; no id, gate and vector set per mode (§4.6). The proof size is still to be measured.
+31. **Where is the tax mode chosen: per token, or per seller?** *Answered (owner 2026-12-22): as proposed.* Per token, in the tax configuration
     under bit 23 `TAX` with the rate's notice rule. The other choice: per seller, in the bit-21 `MODERATE` mapping
     beside the tax account (§4.4).
 32. **An optional `payNo` on a taxed confidential payment (§4.7).** *Answered (owner 2026-12-22): `payId` is
@@ -1197,6 +1205,58 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
     parameter set, and whether the attribute may be set late and rotated.
 35. **Is the envelope kept in contract state?** *Answered (owner 2026-12-22): yes, like the sender memo.*
 36. **A second envelope to the tax account?** *Answered (owner 2026-12-22): optional, off by default.*
+
+### Ready for spec
+
+**The decided design.**
+
+- A taxed confidential payment is one relation per route: `R_TX_TAX` (PQZL, from the confidential balance) and
+  `R_NOTE_OUT_TAX` (PQZH, the pool's taxed step B), each with its own proof id; both before the freeze, route (1)
+  first.
+- Legs: the net `N` to the seller and the tax `T` to the tax account, the rate on the net; an optional hidden fee
+  leg `F` to the relayer. No decoys, no merchant flag, no maximum, no per-period bound, no ciphertext of 0.
+- Tax modes, per token under bit 23 `TAX`: T1 exact, T2 hidden within `ρ_min` and an optional `ρ_max` (floor form),
+  T3 hidden above `T_min`. One general pair of bound rows over four public words carries all three.
+- Fee modes: (a) none, (b) public fixed, (c) hidden above `F_min`, (d) hidden above `p_min`; no `p_max`; the floors
+  under one new governance bit (proposed: bit 33 `FEE_FLOOR`); a relayer's quote check is its own option.
+- `minAmt`: optional, on `N`, fixed at token creation.
+- Tax account: the token's default, or the seller's entry set by bit 21 `MODERATE`; a change refuses payments in
+  flight. Tracing a pool buyer: the token's auditor link, optional. No declaration on ciphertexts.
+- Sealed-opening tokens from the start: seller and tax account one group, the fee leg its own group (on
+  registry-key tokens too); a relayer does not check its opening before relaying. In the pool on opening tokens:
+  fee modes (a) and (b) only, until measured.
+- Payment reference: an optional `payId` as a statement word; an optional envelope to the seller under a new ML-KEM
+  key attribute of the UA, stored in state; an optional second envelope to the tax account, off by default; no
+  clear `payNo`.
+
+**To measure first.** The Ligero proof size and prover time of `R_NOTE_OUT_TAX` at each set, for two legs and for
+three legs in one group, against the room under `2^24` (§6.7); the same for three legs in two groups before a
+hidden fee is admitted in the pool on opening tokens. For `R_TX_TAX`: proof size and prover time with the general
+bound rows (about 1,050 witness bits [estimate]) and with the multi-group form. Every figure for these in this note
+is an estimate. Timing and gas runs are asked for before they start.
+
+**Specs and decisions to amend.**
+
+- CTR-AS-0018, ruling O8 (`asset-suite.md` lines 621–622): the replacement text of question 6.
+- ARCH-POS-0017: the Change of §4.7 (no clear `payNo` on a confidential payment).
+- The UA encryption-key attributes spec (`docs/superpowers/specs/2026-10-20-ua6-encryption-key-attributes.md`): the
+  KEM key attribute (§4.7).
+- CTR-PQZ-0039: several groups in one relation, one seed per group (§4.5).
+- The pool specs (`docs/superpowers/specs/2026-11-30-pqz-anonymity*.md`): `R_NOTE_OUT_TAX` and its pool id beside
+  `poolPsid` (§6.2).
+- New entries: the fee-floor bit (CTR-GOV), the tax modes and the tax-account mapping (beside CTR-AS-0019 and
+  CTR-GOV-0021), the two relations with their `proofSystemId`s, vectors in every client.
+
+**Left to the spec, not to the owner.**
+
+- The ML-KEM parameter set of the new key attribute (the sizes here assume ML-KEM-1024).
+- Whether that attribute may be set after registration and rotated, and the key version an envelope names.
+- Where the second envelope is switched on: the token's tax configuration, or the payer.
+- The number, name and holders of the fee-floor bit (bit 33 `FEE_FLOOR` is a proposal), and the kinds it is valid
+  on.
+- The envelope's AEAD, its padding sizes and its derivation labels.
+
+All of it is `UNAUDITED` design; nothing here is built.
 
 ## 9. References
 
