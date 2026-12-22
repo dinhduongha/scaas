@@ -99,6 +99,7 @@ pub const POOL_ROOT: W = [
 /// reads its whole pages and root rings at (zether-pool L4 Task 4, its controller call 3: the SDK writes no slot of its
 /// own beside this table).
 pub const POOL_LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
+    ("ragequitMode", 0, 0, 1, 1),
     ("associationMode", 0, 0, 3, 1),
     ("nextIndex", 5, 0, 0, 8),
     ("rootCount", 5, 0, 8, 8),

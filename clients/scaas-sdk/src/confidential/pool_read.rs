@@ -43,6 +43,8 @@ const RING: u64 = 30;
 /// `associationMode`: 1 `CHAIN_DERIVED`, 2 `NAMED_ASP` (ZAP-0044).
 const CHAIN_DERIVED: u64 = 1;
 const NAMED_ASP: u64 = 2;
+/// `ragequitMode`: 0 `LINEAGE`, 1 `CREATOR` (ZAP-0055).
+const RAGEQUIT_CREATOR: u64 = 1;
 /// The most new positions one read takes (leaves, delivery records, deposits each).
 // ponytail: one read per call up to 2^16 new positions, so a node's `nextIndex` bounds no loop past it; a pool that
 // grows faster between two reads needs reads chunked under a later root (the checkpoints of Task 6).
@@ -143,6 +145,8 @@ struct Raw {
     deposits: Vec<[W; 4]>,
     /// a final read's spend records from the cursor's: each `nf`, `nullifiers[nf]` and `withdrawMemos[nf]`
     spends: Vec<[W; 3]>,
+    /// the plan's UA's `poolNonce` word
+    nonce: Option<W>,
     /// a final read from marks: the newest mark whose block is still canonical at this endpoint (none: from 0)
     resumed: Option<usize>,
 }
@@ -171,6 +175,8 @@ struct Plan<'a> {
     /// a final read's checkpoints, oldest first: it resumes from the newest still canonical (ZAP-0056), else from 0
     marks: &'a [Mark],
     kind: Kind,
+    /// a final read for this UA: its `poolNonce` too (a read keyed by the reader's own UA, ZAP-0056)
+    ua: Option<W>,
 }
 
 /// An answer of the endpoint `at` the read cannot take.
@@ -302,6 +308,10 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, Re
             spends.push([nf, rec, memo]);
         }
     }
+    let nonce = match (final_read, p.ua) {
+        (true, Some(ua)) => Some(w(slot_of("poolNonce[U]", &ua).map_err(internal)?).await?),
+        _ => None,
+    };
     if p.kind == Kind::Head && mode == NAMED_ASP {
         let mut ar = Vec::with_capacity(RING as usize);
         for s in ring("aspRoots[0]").map_err(internal)? {
@@ -322,6 +332,7 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, Re
         deposit_from,
         deposits,
         spends,
+        nonce,
         resumed,
     })
 }
@@ -412,6 +423,11 @@ pub(crate) struct Pages {
     pub deposits: Vec<DepositRow>,
     pub spend_count: u64,
     pub spends: Vec<SpendRow>,
+    /// `ragequitMode` is `CREATOR` (ZAP-0055), and `associationMode`
+    pub creator: bool,
+    pub mode: u64,
+    /// the read's UA's `poolNonce` (a read for a UA)
+    pub pool_nonce: Option<u64>,
 }
 
 /// A deposit record of the `poolDeposits` pages (ZAP-0010), as read.
@@ -469,7 +485,7 @@ pub(crate) async fn final_pages(
     token: &str,
     from: &Cursor,
 ) -> Result<Pages, SdkError> {
-    pages_of(sdk, chain, token, from, &[]).await
+    pages_of(sdk, chain, token, from, &[], None).await
 }
 
 /// [`final_pages`] from the checkpoints `marks` (oldest first): from the newest whose block is still canonical at the
@@ -480,7 +496,18 @@ pub(crate) async fn final_resume(
     token: &str,
     marks: &[Mark],
 ) -> Result<Pages, SdkError> {
-    pages_of(sdk, chain, token, &Cursor::default(), marks).await
+    pages_of(sdk, chain, token, &Cursor::default(), marks, None).await
+}
+
+/// [`final_resume`] for `ua`'s scan: its `poolNonce` read with the pages.
+pub(crate) async fn final_scan(
+    sdk: &Sdk,
+    chain: &str,
+    token: &str,
+    ua: &W,
+    marks: &[Mark],
+) -> Result<Pages, SdkError> {
+    pages_of(sdk, chain, token, &Cursor::default(), marks, Some(*ua)).await
 }
 
 async fn pages_of(
@@ -489,8 +516,9 @@ async fn pages_of(
     token: &str,
     given: &Cursor,
     marks: &[Mark],
+    ua: Option<W>,
 ) -> Result<Pages, SdkError> {
-    let (r, number, hash) = read(sdk, chain, token, given, marks, Kind::Final).await?;
+    let (r, number, hash) = read(sdk, chain, token, given, marks, Kind::Final, ua).await?;
     let from = match (marks.is_empty(), r.resumed) {
         (true, _) => given.clone(),
         (false, Some(i)) => marks.get(i).ok_or(SdkError::Internal)?.cursor.clone(),
@@ -549,6 +577,9 @@ async fn pages_of(
         deposits,
         spend_count: field(&r.counters, "spendCount")?,
         spends,
+        creator: field(&r.modes, "ragequitMode")? == RAGEQUIT_CREATOR,
+        mode: field(&r.modes, "associationMode")?,
+        pool_nonce: r.nonce.map(|w| field(&w, "poolNonce[U]")).transpose()?,
         from,
         resumed: r.resumed,
         assoc,
@@ -595,7 +626,7 @@ pub(crate) async fn head_roots(
     note: Option<u64>,
     deposit: Option<u64>,
 ) -> Result<HeadRoots, SdkError> {
-    let (r, number, _) = read(sdk, chain, token, from, &[], Kind::Head).await?;
+    let (r, number, _) = read(sdk, chain, token, from, &[], Kind::Head, None).await?;
     let run = note_run(&from.tree, &r.leaves, note)?;
     let root = newest(&r.roots, field(&r.counters, "rootCount")?)?;
     if run.root != root || run.state.next != field(&r.counters, "nextIndex")? {
@@ -665,6 +696,7 @@ async fn read(
     from: &Cursor,
     marks: &[Mark],
     kind: Kind,
+    ua: Option<W>,
 ) -> Result<(Raw, u64, B256), SdkError> {
     let (chain_profile, _, pool) = evm(sdk, chain)?;
     let factory = addr20(
@@ -684,6 +716,7 @@ async fn read(
         from,
         marks,
         kind,
+        ua,
     };
     let block = match kind {
         Kind::Final => final_block(&chain_profile),

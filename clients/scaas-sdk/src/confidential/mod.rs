@@ -10,12 +10,20 @@
 /// Zether anonymity L4: the pool's calls into `scaas-ua`
 #[cfg(feature = "zether-anon")]
 pub(crate) mod pool;
+/// Zether anonymity L4 Task 7: `zether_anon_scan`, `zether_anon_notes`, the note states
+#[cfg(feature = "zether-anon")]
+pub mod pool_notes;
 /// Zether anonymity L4 Task 4: the pool's reads
 #[cfg(feature = "zether-anon")]
 pub(crate) mod pool_read;
 /// Zether anonymity L4 Task 6: one scan of a final read's pages (Task 7's scan builds on it)
 #[cfg(feature = "zether-anon")]
 pub(crate) mod pool_scan;
+#[cfg(feature = "zether-anon")]
+pub use pool_notes::{
+    ZetherAnonAmount, ZetherAnonExit, ZetherAnonNote, ZetherAnonNoteState, ZetherAnonNotes,
+    ZetherAnonScanRequest,
+};
 /// Zether anonymity L4 Task 5: the pool's sealed records
 #[cfg(feature = "zether-anon")]
 pub(crate) mod pool_store;

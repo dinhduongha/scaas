@@ -8,6 +8,7 @@
 
 use crate::vault::OpenSeed;
 use crate::{Sdk, SdkError};
+use scaas_ua::facade::zether::ZetherKey;
 use scaas_ua::facade::zether_pool::cmd::{
     pool_call, pool_keys_load, pool_view_import, PoolHandles,
 };
@@ -69,8 +70,23 @@ pub(crate) fn spend(
 
 /// A command of a handle's door on the named fields `body` (ZAP-0076): its JSON answer.
 pub(crate) fn on_spend(h: &ZetherPoolSpend, cmd: &str, body: &Value) -> Result<Value, SdkError> {
+    on_spend_with(h, None, cmd, body)
+}
+
+/// [`on_spend`] with the UA's Zether key handed beside the pool handle (a recovery reads its own hidden deposits and
+/// credits with it, ZAP-0053 (1), (3)).
+pub(crate) fn on_spend_with(
+    h: &ZetherPoolSpend,
+    zether: Option<&ZetherKey>,
+    cmd: &str,
+    body: &Value,
+) -> Result<Value, SdkError> {
     let b = serde_json::to_vec(body).map_err(|_| SdkError::Internal)?;
-    let out = h.pool_call(cmd, &b, &PoolHandles::default())?;
+    let handles = PoolHandles {
+        zether,
+        ..PoolHandles::default()
+    };
+    let out = h.pool_call(cmd, &b, &handles)?;
     serde_json::from_str(&out).map_err(|_| SdkError::Internal)
 }
 
