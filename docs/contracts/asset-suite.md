@@ -624,6 +624,12 @@ ERPs use AMOUNT (C7). Reconciliation of a taxed row: `net = value − tax`; a re
 expected_tax` and `Σ tax == expected_tax` ([integration.md](../integration.md#payment-references)). Tests: `test/as/Tax.t.sol`,
 `confidential/TaxConfidential.t.sol`, `invariant/PayTaxInvariants.t.sol` (J1–J5).
 
+**Change (owner 2026-12-22; SPECIFIED, nothing built).** "No confidential site has a tax leg (O8)" is replaced: a
+confidential payment carries tax only as a tax ciphertext proven in its own relation, to the tax account the token gives
+for the payee; no confidential site has a public tax leg, and `mtxPayWithTax` stays on public balances
+([decisions](../decisions/CTR-AS-0018.md), [CTR-AS-0032](../decisions/CTR-AS-0032.md),
+[CTR-PQZ-0056](../decisions/CTR-PQZ-0056.md)).
+
 <a id="CTR-AS-0019"></a>**CTR-AS-0019** — **One token-wide PERCENT rate: an increase after the factory's notice period, a decrease at
 once; floor rounding** (owner O10, Q3, Q9, pay-meta-tax PT-5). `setTaxRate(uint32 ratePpm, bytes32 chainUid_)` (bit 23; the chain word: [§2.3](#23-interface); `≤ 10^6`, else
 `TaxRateInvalid`): a matured pending folds in first; a value at or below the effective rate applies at once and clears the

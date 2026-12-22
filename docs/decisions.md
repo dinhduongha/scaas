@@ -476,6 +476,7 @@ These entries define themselves (`normative: decisions/<ID>.md#<ID>`): they are 
 | [CTR-GOV-0032](decisions/CTR-GOV-0032.md) | Router versions: registrar-approved catalogue rows by default; user routers only in a marked opt-in class | current | yes |
 | [CTR-GOV-0033](decisions/CTR-GOV-0033.md) | G1: one router for every registry generation; a derived signer checked on its target's env registry, its nonce keyed by that registry | current | yes |
 | [CTR-GOV-0034](decisions/CTR-GOV-0034.md) | Excluding a pool deposit: the token's direct entry `poolExclude`, relayed by a GovernanceRouter op per entry shape | current | yes |
+| [CTR-GOV-0035](decisions/CTR-GOV-0035.md) | FEE_FLOOR: bit 33, the floors of a hidden relayer fee, any holder, a raise after the notice period | current | yes |
 
 ## 17. Contracts — Meta-transactions
 
@@ -651,6 +652,7 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [CTR-AS-0014](decisions/CTR-AS-0014.md) | Asset templates are off-chain presets | current | yes |
 | [CTR-AS-0015](decisions/CTR-AS-0015.md) | Action contracts have no owner or upgrade | current | no |
 | [CTR-AS-0016](decisions/CTR-AS-0016.md) | ELIGIBLE_CONTRACT only on pass-through contracts | current | no |
+| [CTR-AS-0032](decisions/CTR-AS-0032.md) | Confidential tax configuration on the regulated confidential kinds: terms under bit 23, a tax account per seller under bit 21, `minAmt` at creation | current | yes |
 
 ## 23. Contracts — Zether (classical)
 
@@ -931,6 +933,7 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [CTR-PQZ-0053](decisions/CTR-PQZ-0053.md) | `FNDSA_MULTI` gas: a row per padded size plus a charge per input word, from `op`, `count` and the length only; keep and no rise | current | no |
 | [CTR-PQZ-0054](decisions/CTR-PQZ-0054.md) | `fndsa512-multi`: one vector file from one generator; negatives name their refusal; the calibration corpus is generated and valid only | current | no |
 | [CTR-PQZ-0055](decisions/CTR-PQZ-0055.md) | `fndsa512-multi`: the gate step, the sets, fuzzing and the review | current | no |
+| [CTR-PQZ-0056](decisions/CTR-PQZ-0056.md) | The taxed confidential payment: one shared rule block, and `R_TX_TAX` from the confidential balance | current | yes |
 
 ## 26. Networks — common model
 

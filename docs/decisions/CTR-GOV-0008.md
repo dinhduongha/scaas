@@ -9,3 +9,10 @@
 **Change (owner 2026-11-05).** The entry moves to bit 22. Old: bit 21 `MODERATE` carries `moderatedTransfer`, a contract-only holder moving units with no record. New: the transfer power, its entry and its refusals move unchanged to bit 22 `OPERATOR_TRANSFER` as `operatorTransfer` ([CTR-GOV-0020](CTR-GOV-0020.md)), any holder; bit 21 keeps its name and its contract-only rule (CTR-AS-0003, RK-1) and is re-scoped by the owner to other hierarchical moderation, meaning TBD, no body built. Why: the loyalty / point-of-sale case needs the transfer power for any holder within a daily cap, which is not what a moderation bit means. Cost if wrong: bit 21's meaning stays open until the owner states it. Status: SPECIFIED (`superpowers/specs/2026-11-05-regulated-kinds.md` §3.4).
 **Source.** `research/governance/permission-model.md` §3, §6; `research/governance/permission-model-attack.md` A4.
 Change (2026-11-10, ua-mtx-merge T19; owner 2026-11-05; status: the bit BUILT, its body SPECIFIED): bit 21 `MODERATE` is in the masks of the kinds 8–13 and contract-only (an `msig` UA counts, [CTR-AS-0020](../contracts/asset-suite.md#CTR-AS-0020); T24 `295e073b`, T25 `23eb0f37`); the owner re-scoped it to other hierarchical moderation, meaning to be stated, so no body is built. The transfer power this entry drafted is bit 22 `OPERATOR_TRANSFER`, any holder ([CTR-GOV-0020](CTR-GOV-0020.md), BUILT T32 `e46cdb71`).
+
+Change (owner 2026-12-22; status: SPECIFIED, nothing built): **bit 21 `MODERATE` carries the per-seller tax-account
+mapping of a taxed confidential payment.** Its holder sets, at once, the tax account of a seller UA on the token
+(0 returns the seller to the token's default, which a holder of bit 23 sets); no delay, since an entry can only point
+tax at another valid account and is set back at once. The bit keeps its contract-only rule (an `msig` UA counts) and
+its place in the masks of kinds 8–13; no other moderation power is stated by this Change. Rule:
+[CTR-AS-0032](CTR-AS-0032.md); spec [PTX-0008](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0008).
