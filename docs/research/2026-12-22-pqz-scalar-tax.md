@@ -420,7 +420,7 @@ amounts added to row 7 as the digits `f` and paid to public balances; the envelo
 - the public fees may stay beside it or be set to 0; a token that wants the fee hidden sets `confidentialFee = 0`.
 
 **Leak.** The relayer learns `F`, and so `N` within `10^6/p` units: at `p` = 0.1 % the purchase amount to ±1,000
-units. A flat public fee tells the relayer nothing about `N`. A hidden percentage fee hides the fee from the public
+units. Today's public fee amount tells the relayer nothing about `N`. A hidden percentage fee hides the fee from the public
 and shows the amount, roughly, to the relayer. This is the trade to decide.
 
 **Other uses of `minAmt`, open:** a dust floor on credits to a tax account (each credit is rollover work for the
@@ -456,22 +456,27 @@ faulty wallet or a template it did not read, since the wallet that builds the pr
 interval and not the amount; it never learns the exact rate, because `N` is not encrypted to it.
 
 **Where `p_min` comes from, against the fee model that exists.** Today a relay fee is an amount in the same token
-that the payer signs (`metatx.md` line 146), and the node relays only if that public amount, at the token's `rate`,
-covers its quote of the gas, else `RELAY_FEE_REFUSED`; the fee rule has `convert`, `rate` and `min_amount`
-(`docs/node/job-api.md` lines 176–180, 250–267, NODE-JOB-0037), and a pool job is held to the same quote
-(`POOL_FEE_BELOW_QUOTE`, lines 854–860). A hidden fee cannot be compared with a quote. Three sources for `p_min`:
+that the payer signs (`metatx.md` line 146). A node whose fee rule for the token sets `convert = true` relays only
+if that public amount, at the rule's `rate`, covers its quote of the gas, else `RELAY_FEE_REFUSED`; the rule also has
+`min_amount` (`docs/node/job-api.md` lines 176–180, 250–267, NODE-JOB-0037; a pool job: `POOL_FEE_BELOW_QUOTE`, lines
+854–860). That check is the relayer's own policy, not a rule of the protocol. Three sources for `p_min`:
 
 | Source | Fit |
 |---|---|
-| The relayer's published fee rule (one more field of the node's per-token rule) and the payer naming a `p_min` at least that | fits the open relayer: the word is public, the node checks it as it checks the fee today |
-| The token's configuration, as a floor for every relayer | fits a token that wants one commission everywhere; the relayer still checks it |
+| The relayer's published fee rule (one more field of the node's per-token rule) and the payer naming a `p_min` at least that | fits the open relayer: the word is public, and a node that has a policy reads it |
+| The token's configuration, as a floor for every relayer | fits a token that wants one rate floor everywhere |
 | The seller's request | no: the seller is not the party paid |
 
-The quote is the difficulty, not `p_min`. The node's check becomes "the public floor `⌈p_min·minAmt / 10^6⌉` at the
-token's `rate` covers the quote", so the floor must follow the gas price, and a payer that raises `minAmt` to reach
-it publishes a higher lower bound on `N`. The alternative keeps today's check as it is: **a public flat fee that
-covers the quote, and the hidden percentage on top** as the relayer's commission. Then `minAmt` is not needed for the
-relayer at all, and the public learns only the gas part.
+**The quote check is optional (owner 2026-12-22).** The node is open and a relayer's fee policy is its own. For a
+hidden fee the public floor `⌈p_min·minAmt / 10^6⌉` is what a relayer with a policy compares with its quote, at its
+own `rate`. So a relayer may:
+
+- relay or refuse by the public floor alone, with no decryption (ARCH-POS-0013);
+- relay with no check at all.
+
+No public flat fee beside the hidden one is needed or proposed. A payer that wants a relayer with a strict policy
+names a `p_min` and a `minAmt` whose floor reaches that relayer's quote, and so publishes that lower bound on `N`; a
+payer that does not, finds a relayer that asks less.
 
 **No fee (owner 2026-12-22): no fee leg, and no ciphertext of 0.** A payment without a relayer fee carries no fee
 leg, no row 11 and no credit to the relayer, so it costs nothing and it is public that the payment pays no hidden
@@ -487,7 +492,7 @@ a 79-bit decomposition [estimate]); with `p_min > 0` and `N ≥ minAmt > 0` row 
 |---|---|---|---|
 | Exact rate public (§5.6) | `p` | `F`, so `N` within `10^6/p` units | one per value of `p` |
 | Rate hidden, public floor | `p_min`, and that `F ≥ ⌈p_min·minAmt / 10^6⌉` | `F`; `minAmt ≤ N ≤ 10^6·F / p_min` | one per value of `p_min`, in practice one per relayer, which is public already |
-| Fee hidden, no floor (`p_min = 0`, leg present) | that a hidden fee is paid | `F`; nothing about `N` beyond `minAmt` | the class of payments with a fee leg; the relayer has no guarantee and needs the public flat fee |
+| Fee hidden, no floor (`p_min = 0`, leg present) | that a hidden fee is paid | `F`; nothing about `N` beyond `minAmt` | the class of payments with a fee leg; the public floor is 0, so only a relayer without a fee policy relays it |
 | No fee: no leg | that there is no hidden fee | nothing | the class of payments without a fee leg |
 
 Fee present or absent is a public partition (accepted, owner 2026-12-22), and so are the values of the words. They
@@ -707,7 +712,7 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
     the payer's past debits, not designed and not sized.
 
 14. **Hidden percentage relayer fee: is the relayer allowed to learn `N` within `10^6/p` units?** It follows from
-    the construction (§5.6). A flat public fee leaks nothing about `N` and shows the fee to everyone.
+    the construction (§5.6); with the hidden rate of §5.7 it learns only `minAmt ≤ N ≤ 10^6·F / p_min`.
 15. **Who names `p`:** the payer per payment (a public word the relayer accepts or not) or the token's
     configuration?
 16. **Is the taxed form wanted in the pool's first release?** *Answered in part (owner 2026-12-22): the buyer may
@@ -724,9 +729,10 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
     minimum rate is wanted.* Row 11, about 500 witness bits [estimate] (§5.7).
 20. **Is an upper bound `p_max` on the fee wanted?** About 500 bits more [estimate]; it guards the buyer against a
     faulty wallet, not against the relayer.
-21. **Gas and the hidden fee.** Either the public floor `⌈p_min·minAmt / 10^6⌉` must cover the node's quote, which
-    ties `minAmt` to the gas price and publishes a lower bound on `N`; or a public flat fee covers the quote as today
-    and the hidden percentage is a commission on top (the proposal).
+21. **Gas and the hidden fee.** *Answered (owner 2026-12-22): the node's fee-quote check is not mandatory; a
+    relayer's fee policy is its own option.* A relayer with a policy compares the public floor
+    `⌈p_min·minAmt / 10^6⌉` with its quote and decrypts nothing; a relayer may also relay with no check. No public
+    flat fee is added beside the hidden fee.
 22. **Does every relayed payment carry a fee leg, also at a fee of 0?** *Answered (owner 2026-12-22): no. A payment
     with no relayer fee carries no fee leg and no ciphertext of 0; that "no fee" is then public is accepted.*
 23. **Where `p_min` is set:** the relayer's published fee rule with the payer naming the word (the proposal), or a
