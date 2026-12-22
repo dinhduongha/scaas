@@ -715,7 +715,38 @@ pub(crate) fn figure(
     members: Option<u64>,
     precompiled: &[u16],
 ) -> Result<Option<Figure>, SdkError> {
+    figure_of(
+        sdk,
+        chain_profile,
+        key,
+        extra,
+        message,
+        fee,
+        app,
+        unsigned,
+        members,
+        precompiled,
+        &[],
+    )
+}
+
+/// [`figure`] over the rows of `variants` ([`super::gas::quoted_over`]).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn figure_of(
+    sdk: &Sdk,
+    chain_profile: &crate::ChainProfile,
+    key: (&str, &str, u16, bool),
+    extra: &serde_json::Value,
+    message: &serde_json::Value,
+    fee: &str,
+    app: Option<u64>,
+    unsigned: usize,
+    members: Option<u64>,
+    precompiled: &[u16],
+    variants: &[String],
+) -> Result<Option<Figure>, SdkError> {
     let op = super::gas::OpGas {
+        variant: None,
         len: &|input| super::gas::input_len(extra, message, input),
         // I1: the count a per-item part names; a group signer's n (bls-multi plan Task 17: `members`, from its key data)
         count: &|item| match (item, members) {
@@ -737,12 +768,13 @@ pub(crate) fn figure(
         // review X-1, KP-13: each PQ kind's verify row read on its own verifier's path
         precompiled,
     };
-    super::gas::quoted(
+    super::gas::quoted_over(
         &chain_profile.gas,
         &chain_profile.gas_opt_in,
         &sdk.gas_tables,
         app,
         key,
+        variants,
         unsigned,
         &op,
     )
@@ -896,11 +928,14 @@ impl Op {
                 // every path
                 let unsigned = super::submit::unsigned(&prepared)?;
                 let signer = signer_kind(&sdk, &prepared).await?;
-                let fresh = prepared
-                    .t
-                    .lane
-                    .as_ref()
-                    .is_some_and(|(_, _, n)| n.is_zero());
+                // a Zether pool entry: a pool's nonce is no lane, each of its rows a fresh one's
+                let variants = prepared.t.gas_variants.get();
+                let fresh = variants.is_some()
+                    || prepared
+                        .t
+                        .lane
+                        .as_ref()
+                        .is_some_and(|(_, _, n)| n.is_zero());
                 let entry = prepared.entry();
                 // a group signer's n (plan Task 17): `members`, read from its key data
                 let members = super::bls_multi::members(&prepared.signer());
@@ -918,7 +953,7 @@ impl Op {
                         .await?
                     }
                 };
-                let figure = figure(
+                let figure = figure_of(
                     &sdk,
                     &chain.chain_profile,
                     (&entry, prepared.t.kind, signer, fresh),
@@ -929,6 +964,7 @@ impl Op {
                     unsigned.calldata.len(),
                     members,
                     &precompiled,
+                    variants.map_or(&[], Vec::as_slice),
                 )?;
                 let gateway = || SubmitQuote {
                     path: SubmitPath::Gateway,

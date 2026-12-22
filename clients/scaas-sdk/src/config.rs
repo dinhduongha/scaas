@@ -453,6 +453,9 @@ pub struct PositionReader {
 pub struct GasBase {
     pub entry: String,
     pub kind: String,
+    /// a Zether pool entry's variant (ZAP-0078 "The row's key"): the values of ZAP-0080's columns of the entry, in that order;
+    /// `None`: an entry without one
+    pub variant: Option<String>,
     pub fresh: bool,
     pub gas: u64,
     /// the part that grows with an input's length (owner 2026-11-19, ruling B)
@@ -629,6 +632,7 @@ const GAS_TOP_KEYS: &[&str] = &[
 const GAS_BASE_KEYS: &[&str] = &[
     "entry",
     "kind",
+    "variant",
     "fresh",
     "gas",
     "measured",
@@ -708,7 +712,8 @@ fn rounded(gas: u64, measured: u64) -> bool {
 
 impl GasTable {
     /// Parses and checks a gas table file: at most 1 MiB and 1,024 rows (base and verify together); the format and version
-    /// 2; `name`, `entry` and `kind` 1–64 characters of `[A-Za-z0-9_:.-]`; `signer` a `u16`; each `gas` a multiple of 1,000
+    /// 2; `name`, `entry`, `kind` and a base row's optional `variant` (ZAP-0078: a part of its key) 1–64 characters of
+    /// `[A-Za-z0-9_:.-]`; `signer` a `u16`; each `gas` a multiple of 1,000
     /// with `measured <= gas < measured + 1000` (owner 2026-11-19: rounded up to the next 1,000), a base row's positive (a
     /// verify row's may be 0: the reference signer's own row); `source` present; a base row's optional `per_byte` names an
     /// input of [`GasPerByte`] with a `gas` of 1–1,000 and its `source`; a base row's optional `save`, `fee_extra` and
@@ -776,6 +781,10 @@ impl GasTable {
             let row = GasBase {
                 entry: name(r, "entry")?,
                 kind: name(r, "kind")?,
+                variant: match r.get("variant") {
+                    None => None,
+                    Some(_) => Some(name(r, "variant")?),
+                },
                 fresh: r.get("fresh")?.as_bool()?,
                 gas: figure(r).filter(|g| *g > 0)?,
                 save: match r.get("save") {
@@ -819,7 +828,11 @@ impl GasTable {
             {
                 return None;
             }
-            if rows.base.iter().any(|o| o.key() == row.key()) {
+            if rows
+                .base
+                .iter()
+                .any(|o| o.key() == row.key() && o.variant == row.variant)
+            {
                 return None;
             }
             rows.base.push(row);

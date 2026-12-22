@@ -538,6 +538,7 @@ async fn a_declared_path_is_not_read_from_the_profile() {
     const PRE: u64 = 100_000;
     const CACHE: u64 = 2_000_000;
     let base = |entry: &str, kind: &str, fresh: bool, gas: u64, per_byte| GasBase {
+        variant: None,
         entry: entry.into(),
         kind: kind.into(),
         fresh,

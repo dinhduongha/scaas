@@ -421,6 +421,7 @@ def table(inputs, m):
                         row["stand_in"] = inputs["base_stand_in"][f"{kind}:{entry}"]
                     base.append(row)
     ua_fallback(base, pending)
+    base += pool_rows(inputs, m, src)
     base += derived_rows(inputs)
     verify = [
         {
@@ -453,6 +454,31 @@ def table(inputs, m):
         "base": base,
         "verify": verify,
     }
+
+
+def pool_rows(inputs, m, src):
+    """ZAP-0078 "The row's key": the Zether pool's entries, one row a variant (ZAP-0080's columns by their values, `inputs`'
+    `pool_variants`), the worst of the measured runs named for it; a pool's nonce is no lane, so each row is `fresh`."""
+    out = []
+    for entry, rows in inputs.get("pool_variants", {}).items():
+        named = [x for names in rows.values() for x in names]
+        have = {k.split("_fresh_", 1)[1] for k in variants(m, f"zether_{entry}_fresh_") if not k.endswith("_calldata")}
+        if sorted(named) != sorted(have):
+            raise SystemExit(f"{entry}: the measured runs {sorted(have)} are not the variants' {sorted(named)}")
+        for variant, names in rows.items():
+            keys = [f"zether_{entry}_fresh_{x}" for x in names]
+            g, r = max(m[k] for k in keys), max(m[f"{k}_regular"] for k in keys)
+            row = {"entry": entry, "kind": "zether", "fresh": True, "gas": ceil1000(g), "measured": g}
+            row["source"] = f"{src}#{','.join(keys)}"
+            row["regular"] = {
+                "gas": ceil1000(r),
+                "measured": r,
+                "source": f"{src}#{','.join(f'{k}_regular' for k in keys)}",
+            }
+            if variant:
+                row["variant"] = variant
+            out.append(row)
+    return out
 
 
 def load_measurements(path):

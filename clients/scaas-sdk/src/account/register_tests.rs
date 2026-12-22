@@ -247,6 +247,7 @@ fn record_offsets_added_checked() {
 /// A chain row `(entry, kind)` at a fresh lane: `gas` whole, `regular` its regular part.
 fn row(entry: &str, kind: &str, gas: u64, regular: u64) -> crate::GasBase {
     crate::GasBase {
+        variant: None,
         per_item_also: None,
         entry: entry.into(),
         kind: kind.into(),

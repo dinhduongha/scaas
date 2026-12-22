@@ -214,6 +214,7 @@ fn gas_rows(g: u64) -> crate::GasRows {
         for k in r.kinds {
             for fresh in [true, false] {
                 base.push(crate::GasBase {
+                    variant: None,
                     per_item_also: None,
                     entry: r.entry.into(),
                     kind: (*k).into(),
@@ -3055,6 +3056,20 @@ async fn key_rows_register() {
         };
         prepared(req(with, payer.clone())).await.unwrap();
         assert_eq!(dev.asked.load(SeqCst), 2 + n, "the PoP, one per entry");
+        // registered since without its entries: the ones signed and kept, no PoP and no further answer
+        let answers = |sig: &str, out: String| {
+            let sel = fake_chain::keccak_hex(sig.as_bytes())[..10].to_string();
+            let mut c = t.chain.lock().unwrap();
+            c.answers.retain(|(_, d, _)| !d.starts_with(&sel));
+            c.answers.push((REGISTRY.into(), sel, out));
+        };
+        answers("isRegistered(bytes32)", format!("0x{:064x}", 1));
+        let none = format!("0x{:064x}{}", 96, "00".repeat(32 * 9));
+        answers("paymentKemAt(bytes32,uint8,uint64)", none);
+        let left = prepared(req(with, payer.clone())).await.unwrap();
+        assert_eq!(left.len(), n as usize);
+        assert_eq!(dev.asked.load(SeqCst), 2 + n, "nothing left to sign");
+        answers("isRegistered(bytes32)", format!("0x{:064x}", 0));
         let kem = RegisterAttrs { kem: true, ..bare };
         assert_eq!(code(prepared(req(kem, payer.clone())).await), "Argument");
         assert_eq!(
@@ -4561,4 +4576,268 @@ async fn w4_resend_after_follow() {
     t.sdk.op().resend(op, q).await.unwrap();
     let b = bodies(&t, 2).await;
     assert_eq!(b[1], b[0], "the same bytes");
+}
+
+/// The rows of a pool entry's variants (Zether anonymity L4 Task 17), `(variant, gas, regular)`, on an operation this file can
+/// prepare: the lookup is by the prepared entry and what [`prepared::Typed::gas_variants`] carries.
+#[cfg(feature = "zether-anon")]
+fn variant_rows(of: &[(&str, u64, u64)]) -> crate::GasRows {
+    let mut g = gas_rows(100_000);
+    let base = g
+        .base
+        .iter()
+        .find(|b| b.key() == ("mtxCancelNonce", "token", true) && b.entry != gas::TX_ENTRY);
+    let base = base.unwrap().clone();
+    g.base.retain(|b| b.entry == gas::TX_ENTRY);
+    for (v, gas, regular) in of {
+        g.base.push(crate::GasBase {
+            variant: Some((*v).into()),
+            gas: *gas,
+            regular: Some(*regular),
+            ..base.clone()
+        });
+    }
+    g
+}
+
+#[cfg(feature = "zether-anon")]
+async fn prepare_variant(
+    t: &T,
+    e: crate::confidential::pool_gas::PoolEntry,
+    f: &crate::confidential::pool_gas::PoolFacts,
+) -> Arc<Prepared> {
+    // a used lane: a pool entry's rows are a fresh one's whatever it says
+    t.chain.lock().unwrap().nonces.insert(TOKEN.into(), 1);
+    let p = prepare(t, cancel(t, "token", TOKEN, "5", "0")).await;
+    p.t.gas_variants.set(e.variants(f).unwrap()).unwrap();
+    p
+}
+
+/// The requests of a quote, each by its method, and that none asks for an estimate.
+#[cfg(feature = "zether-anon")]
+fn quote_trace(t: &T) -> Vec<String> {
+    let mut c = t.chain.lock().unwrap();
+    let r: Vec<String> = std::mem::take(&mut c.requests);
+    assert!(!r.iter().any(|b| b.contains("eth_estimateGas")), "{r:?}");
+    let method = |b: &String| {
+        b.split("\"method\":\"")
+            .nth(1)
+            .map(|m| m.split('"').next().unwrap().to_string())
+    };
+    r.iter().filter_map(method).collect()
+}
+
+/// ZAP-0078 (round-2 review Z-9): a first `CHAIN_DERIVED` public deposit is quoted at its first insert's row, the next one at
+/// the steady row, both parts; each held to both caps, at them quoted, one above either refused, nothing signed.
+#[cfg(feature = "zether-anon")]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pool_entry_is_quoted_at_the_row_of_its_variant() {
+    use crate::confidential::pool_gas::{PoolEntry, PoolFacts};
+    let e = PoolEntry::DepositPublic { delivery: false };
+    let steady = PoolFacts {
+        association: 1,
+        creator: false,
+        proof_system: 0,
+        compact: false,
+        next_index: 1,
+        deposit_count: 1,
+    };
+    let first = PoolFacts {
+        next_index: 0,
+        deposit_count: 0,
+        ..steady
+    };
+    let rows = |p: &mut ChainProfile| {
+        p.gas = variant_rows(&[
+            (
+                "derived.no-delivery.note-first.label-first",
+                9_000_000,
+                2_000_000,
+            ),
+            (
+                "derived.no-delivery.note-next.label-next",
+                5_000_000,
+                1_500_000,
+            ),
+        ]);
+    };
+    for (f, g, r) in [
+        (first, 9_000_000, 2_000_000),
+        (steady, 5_000_000, 1_500_000),
+    ] {
+        let t = setup(0, |p, _| rows(p)).await;
+        let p = prepare_variant(&t, e, &f).await;
+        let path = SubmitPath::SelfRelay { payer: payer(&t) };
+        let own = 21_000 + 64 * submit::unsigned(&p).unwrap().calldata.len() as u64;
+        t.chain.lock().unwrap().requests.clear();
+        let q = t.sdk.op().quote(p.clone(), path.clone()).await.unwrap();
+        quote_trace(&t);
+        let want = (gas::with_margin(g + own), gas::with_margin(r + own));
+        assert_eq!((q.gas_limit, q.regular_gas), want, "{f:?}");
+        assert_eq!(q.gas_from, Some(GasSources::both(GasFrom::Chain)));
+        // the block holds regular and state together
+        for (below, wants) in [(0, "Ok"), (1, "GasAboveTxCap")] {
+            t.chain.lock().unwrap().block_gas_limit = q.gas_limit - below;
+            let got = code(t.sdk.op().quote(p.clone(), path.clone()).await);
+            assert_eq!(got, wants, "the block {below} below");
+        }
+        // the per-transaction cap the regular part alone
+        for (below, wants) in [(0, "Ok"), (1, "GasAboveTxCap")] {
+            let t = setup(0, |p, _| {
+                rows(p);
+                p.tx_gas_cap = Some(q.regular_gas - below);
+            })
+            .await;
+            let p = prepare_variant(&t, e, &f).await;
+            let path = SubmitPath::SelfRelay { payer: payer(&t) };
+            let got = code(t.sdk.op().quote(p, path).await);
+            assert_eq!(got, wants, "the regular cap {below} below");
+            assert_eq!(signs(&t), 0);
+        }
+        assert_eq!(signs(&t), 0);
+    }
+}
+
+/// ZAP-0078 "Quotes": the recipient's account is a state the quote does not read: a hidden withdraw makes the requests of an
+/// entry with one variant, and takes the dearest row.
+#[cfg(feature = "zether-anon")]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pool_quote_reads_no_recipient() {
+    use crate::confidential::pool_gas::{PoolEntry, PoolFacts};
+    let f = PoolFacts {
+        association: 0,
+        creator: false,
+        proof_system: 0,
+        compact: false,
+        next_index: 1,
+        deposit_count: 1,
+    };
+    let t = setup(0, |p, _| {
+        p.gas = variant_rows(&[
+            ("public.all.no-delivery.no-link", 4_000_000, 3_000_000),
+            (
+                "all.lineage.no-link.no-delivery.bundle.first",
+                6_800_000,
+                3_900_000,
+            ),
+            (
+                "all.lineage.no-link.no-delivery.bundle.pendc",
+                6_200_000,
+                3_950_000,
+            ),
+            (
+                "all.lineage.no-link.no-delivery.bundle.full",
+                5_600_000,
+                3_800_000,
+            ),
+        ]);
+    })
+    .await;
+    let path = SubmitPath::SelfRelay { payer: payer(&t) };
+    let mut traces = vec![];
+    for (e, g, r) in [
+        (
+            PoolEntry::Withdraw {
+                zether: false,
+                delivery: false,
+                link: false,
+            },
+            4_000_000,
+            3_000_000,
+        ),
+        (
+            PoolEntry::WithdrawHidden {
+                delivery: false,
+                link: false,
+            },
+            6_800_000,
+            3_950_000,
+        ),
+    ] {
+        let p = prepare_variant(&t, e, &f).await;
+        let own = 21_000 + 64 * submit::unsigned(&p).unwrap().calldata.len() as u64;
+        t.chain.lock().unwrap().requests.clear();
+        let q = t.sdk.op().quote(p, path.clone()).await.unwrap();
+        let want = (gas::with_margin(g + own), gas::with_margin(r + own));
+        assert_eq!((q.gas_limit, q.regular_gas), want, "{e:?}");
+        let mut m = quote_trace(&t);
+        m.sort();
+        traces.push(m);
+    }
+    assert!(
+        !traces[0].is_empty(),
+        "the control: a quote reads the chain"
+    );
+    assert_eq!(traces[0], traces[1]);
+}
+
+/// A variant with no row and no figure of the app's: the self-relay is refused with nothing estimated, signed or sent; the
+/// app's figure is taken and named (the control).
+#[cfg(feature = "zether-anon")]
+#[tokio::test(flavor = "multi_thread")]
+async fn no_row_no_figure_self_relay_is_gas_unquoted() {
+    use crate::confidential::pool_gas::{PoolEntry, PoolFacts};
+    let (t, p) = unmeasured_variant(0, PoolEntry::DepositPublic { delivery: false }).await;
+    let path = SubmitPath::SelfRelay { payer: payer(&t) };
+    let op = t.sdk.op();
+    assert_eq!(code(op.quote(p.clone(), path.clone()).await), "GasUnquoted");
+    quote_trace(&t);
+    let q = op.quote_with_gas(p, path.clone(), 4_000_000).await.unwrap();
+    assert_eq!(q.gas_from, Some(GasSources::both(GasFrom::App)));
+    // the measured variant's
+    let measured = PoolFacts {
+        association: 0,
+        creator: false,
+        proof_system: 0,
+        compact: false,
+        next_index: 1,
+        deposit_count: 1,
+    };
+    let p = prepare_variant(&t, PoolEntry::DepositPublic { delivery: false }, &measured).await;
+    let q = t.sdk.op().quote(p, path).await.unwrap();
+    assert_eq!(q.gas_from, Some(GasSources::both(GasFrom::Chain)));
+    quote_trace(&t);
+    assert_eq!(signs(&t), 0);
+}
+
+/// The same at a gateway: quoted, its gas marked unquoted, nothing estimated; with the app's figure the gas is shown.
+#[cfg(feature = "zether-anon")]
+#[tokio::test(flavor = "multi_thread")]
+async fn no_row_no_figure_gateway_quote_is_unquoted() {
+    use crate::confidential::pool_gas::PoolEntry;
+    let (t, p) = unmeasured_variant(1, PoolEntry::DepositPublic { delivery: false }).await;
+    let q = gateway_quote(&t, &p).await;
+    assert_eq!((q.gas, q.gas_from), (None, None));
+    let q = t
+        .sdk
+        .op()
+        .quote_with_gas(p, SubmitPath::Gateway, 4_000_000)
+        .await
+        .unwrap();
+    assert!(q.gas.is_some_and(|g| g > 4_000_000));
+    quote_trace(&t);
+    assert_eq!(signs(&t), 0);
+}
+
+/// An operation under an ASP on a chain whose table measured `ALL` alone.
+#[cfg(feature = "zether-anon")]
+async fn unmeasured_variant(
+    gateways: usize,
+    e: crate::confidential::pool_gas::PoolEntry,
+) -> (T, Arc<Prepared>) {
+    let t = setup(gateways, |p, _| {
+        p.gas = variant_rows(&[("all.no-delivery.note-next.no-label", 3_000_000, 2_900_000)]);
+    })
+    .await;
+    let asp = crate::confidential::pool_gas::PoolFacts {
+        association: 2,
+        creator: false,
+        proof_system: 0,
+        compact: false,
+        next_index: 1,
+        deposit_count: 1,
+    };
+    let p = prepare_variant(&t, e, &asp).await;
+    t.chain.lock().unwrap().requests.clear();
+    (t, p)
 }

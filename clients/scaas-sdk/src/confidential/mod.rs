@@ -19,6 +19,9 @@ pub mod pool_custody;
 /// Zether anonymity L4 Task 12: the payment KEM versions dedicated to a token
 #[cfg(feature = "zether-anon")]
 pub mod pool_dedications;
+/// Zether anonymity L4 Task 17: the gas rows of the pool's entries
+#[cfg(feature = "zether-anon")]
+pub(crate) mod pool_gas;
 /// Zether anonymity L4 Task 7: `zether_anon_scan`, `zether_anon_notes`, the note states
 #[cfg(feature = "zether-anon")]
 pub mod pool_notes;

@@ -99,6 +99,9 @@ pub(crate) struct Typed {
     pub verdict: Option<Value>,
     /// a decrypting operation's review-quote inputs, read before the decryption (core-l0 G-1); `None` on every other
     pub quote: Option<super::quote::QuoteInputs>,
+    /// the gas rows a Zether pool entry may run (`confidential::pool_gas`), set by the operation that prepared it; without
+    /// them its quote finds no row (`GasUnquoted`). Unset on every other operation
+    pub gas_variants: std::sync::OnceLock<Vec<String>>,
 }
 
 impl Typed {
@@ -290,18 +293,18 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxConfidentialTransfer", &["pqz"]),
     ("mtxConfidentialTransferCompact", &["pqz"]),
     ("mtxRollOverSigned", &["pqz"]),
-    // zether-pool L2 Task 17 (ZAP-0017): the Zether pool's public deposit, no SDK entry point yet (`surface::PLANNED`); its
-    // sdk_gas rows and the three below's are measured since Task 32; no reference row until the entry point (the pool's
-    // nonce is the depositor's, not an envelope lane: its fresh / used split is the entry point's call)
-    ("mtxPoolDepositPublic", &["zether"]),
-    // zether-pool L2 Task 18 (ZAP-0015): the hidden deposit, likewise
-    ("mtxPoolDepositHidden", &["zether"]),
-    // zether-pool L2 Task 20 (ZAP-0022): the ragequit, likewise
-    ("mtxPoolRagequit", &["zether"]),
-    // zether-pool L2 Task 23 (ZAP-0026): the ASP root, likewise
-    ("mtxPoolSetAspRoot", &["zether"]),
     // pqz-pool L2 Task 10 (PQP-0020): the PQZ pool's hidden deposit, no SDK entry point yet (`surface::PLANNED`)
     ("mtxPoolDepositHidden", &["pqz"]),
+];
+
+/// The Zether pool's entries whose reference rows are keyed by variant (ZAP-0078 "The row's key"), each a fresh lane's alone: a
+/// pool's nonce is no envelope lane. `confidential::pool_gas` picks the variant.
+#[cfg(test)] // the coverage test's
+pub(crate) const BY_VARIANT: &[(&str, &[&str])] = &[
+    ("mtxPoolDepositPublic", &["zether"]),
+    ("mtxPoolDepositHidden", &["zether"]),
+    ("mtxPoolRagequit", &["zether"]),
+    ("mtxPoolSetAspRoot", &["zether"]),
 ];
 
 /// PWR-0015 (public-wraps spec §11 item 22): the entries that deposit an underlying into a wrap, each refused
@@ -860,6 +863,7 @@ impl Op {
                 fact,
                 verdict,
                 quote,
+                gas_variants: std::sync::OnceLock::new(),
             },
         });
         let mut table = sdk.prepared.lock().unwrap_or_else(PoisonError::into_inner);
@@ -886,7 +890,10 @@ mod deposit_tests {
 
     #[test]
     fn every_entry_is_classified_deposit_or_not() {
-        assert_eq!(deposit_classification(&[QUOTABLE, UNMEASURED]), Ok(()));
+        assert_eq!(
+            deposit_classification(&[QUOTABLE, UNMEASURED, BY_VARIANT]),
+            Ok(())
+        );
         // positive controls: an unclassified row and a row in both fail
         let fresh: &[(&str, &[&str])] = &[("mtxNewEntry", &["token"])];
         assert!(deposit_classification(&[QUOTABLE, fresh]).is_err());

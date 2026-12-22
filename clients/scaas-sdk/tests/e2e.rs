@@ -155,6 +155,7 @@ async fn e2e_pay_on_anvil() {
         // a measured figure for this chain (ruling B: the table has no native-key `mtxPay` row yet), rounded up
         gas: with_tx(GasRows {
             base: vec![GasBase {
+                variant: None,
                 per_item_also: None,
                 entry: "mtxPay".into(),
                 kind: "token".into(),
@@ -672,6 +673,7 @@ async fn e2e_sponsored_registration_then_pay_on_anvil() {
         }],
         gas: with_tx(GasRows {
             base: vec![GasBase {
+                variant: None,
                 per_item_also: None,
                 entry: "mtxPay".into(),
                 kind: "token".into(),
@@ -792,6 +794,7 @@ async fn e2e_sponsored_registration_then_pay_on_anvil() {
 /// rounded up.
 fn account_profile(rpc: &str) -> ChainProfile {
     let row = |entry: &str, fresh: bool| GasBase {
+        variant: None,
         per_item_also: None,
         entry: entry.into(),
         kind: "account".into(),
@@ -1167,6 +1170,7 @@ async fn e2e_msig_register_accept_transfer_update_on_anvil() {
     }];
     // measured figures of this chain, rounded up (the table has no `msig` rows)
     let base = |entry: &str, fresh: bool| GasBase {
+        variant: None,
         per_item_also: None,
         entry: entry.into(),
         kind: "token".into(),
@@ -1675,6 +1679,7 @@ async fn e2e_dex_cancel_order_on_anvil() {
     let token = dep["demo_token"].as_str().unwrap().to_ascii_lowercase();
     let uid = chain_uid_at(rpc);
     let row = |entry: &str, fresh: bool| GasBase {
+        variant: None,
         per_item_also: None,
         entry: entry.into(),
         kind: "token".into(),
@@ -2763,6 +2768,7 @@ async fn e2e_hand_off_on_anvil() {
     let token = dep["demo_token"].as_str().unwrap().to_ascii_lowercase();
     let uid = chain_uid_at(rpc);
     let row = |fresh| GasBase {
+        variant: None,
         per_item_also: None,
         entry: "mtxPay".into(),
         kind: "token".into(),
@@ -2908,6 +2914,7 @@ async fn e2e_hand_off_on_anvil() {
 /// `rows` with the transaction row at Ethereum's figures (T26 B2-1: the SDK carries no gas figure; a test's table does).
 fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
     rows.base.push(scaas_sdk::GasBase {
+        variant: None,
         per_item_also: None,
         entry: "transaction".into(),
         kind: "evm".into(),

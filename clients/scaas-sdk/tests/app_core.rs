@@ -1381,6 +1381,7 @@ async fn prepare_app_call_builds_named_calldata() {
 #[tokio::test(flavor = "multi_thread")]
 async fn quote_app_call_reads_the_gas_rows_before_the_signature() {
     let base = |entry: &str, gas: u64| scaas_sdk::GasBase {
+        variant: None,
         per_item_also: None,
         entry: entry.into(),
         kind: "app_7".into(),
@@ -1394,6 +1395,7 @@ async fn quote_app_call_reads_the_gas_rows_before_the_signature() {
         regular: None,
     };
     let tx = scaas_sdk::GasBase {
+        variant: None,
         entry: "transaction".into(),
         kind: "evm".into(),
         per_byte: Some(scaas_sdk::GasPerByte {
@@ -1530,6 +1532,7 @@ async fn quote_app_call_reads_the_gas_rows_before_the_signature() {
 #[tokio::test(flavor = "multi_thread")]
 async fn prepare_app_call_takes_the_rows_regular_bound() {
     let base = |entry: &str, gas: u64, regular: Option<u64>| scaas_sdk::GasBase {
+        variant: None,
         per_item_also: None,
         entry: entry.into(),
         kind: "app_7".into(),
@@ -1543,6 +1546,7 @@ async fn prepare_app_call_takes_the_rows_regular_bound() {
         regular,
     };
     let tx = scaas_sdk::GasBase {
+        variant: None,
         entry: "transaction".into(),
         kind: "evm".into(),
         per_byte: Some(scaas_sdk::GasPerByte {
@@ -1722,6 +1726,7 @@ async fn prepare_app_call_takes_the_rows_regular_bound() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_count_above_the_measured_range_is_refused_on_a_capped_chain() {
     let row = scaas_sdk::GasBase {
+        variant: None,
         entry: "putList".into(),
         kind: "app_7".into(),
         fresh: false,
@@ -1740,6 +1745,7 @@ async fn a_count_above_the_measured_range_is_refused_on_a_capped_chain() {
         regular: Some(160_000),
     };
     let tx = scaas_sdk::GasBase {
+        variant: None,
         entry: "transaction".into(),
         kind: "evm".into(),
         per_byte: Some(scaas_sdk::GasPerByte {
@@ -1840,6 +1846,7 @@ async fn a_count_above_the_measured_range_is_refused_on_a_capped_chain() {
 #[tokio::test(flavor = "multi_thread")]
 async fn app_rows_follow_the_class_the_counts_and_the_verify_path() {
     let base = |entry: &str, gas: u64| scaas_sdk::GasBase {
+        variant: None,
         entry: entry.into(),
         kind: "app_7".into(),
         fresh: false,
@@ -1853,6 +1860,7 @@ async fn app_rows_follow_the_class_the_counts_and_the_verify_path() {
         regular: None,
     };
     let tx = scaas_sdk::GasBase {
+        variant: None,
         entry: "transaction".into(),
         kind: "evm".into(),
         per_byte: Some(scaas_sdk::GasPerByte {

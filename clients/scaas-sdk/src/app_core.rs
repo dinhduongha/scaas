@@ -2041,6 +2041,7 @@ impl AppCore {
         let len = data.len();
         let counted = |path: &str| arg_count(o, path);
         let op = crate::op::gas::OpGas {
+            variant: None,
             len: &|i| (i == "calldata").then_some(len as u64),
             count: &counted,
             saves: false,
