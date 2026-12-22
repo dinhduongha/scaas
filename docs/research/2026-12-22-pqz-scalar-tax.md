@@ -222,7 +222,7 @@ full debit each (6,359,000 gas minimum at the default set), so it does not pay.
 | **C. One state account, the seller's id inside the ciphertext** | not available | — | the plaintext is the 64-bit amount and nothing else (line 388); an unproven encrypted note could name any seller |
 | **D. The state as the token's auditor** | the auditor copy of every leg (row 5) | every amount of every transfer on the token | built; the tax account must then be another UA with an unrelated key (`AuditorAsParty`, lines 530–535) |
 
-Design B also answers the seller's declaration. Output tax minus input tax is a subtraction, which PQZ refuses on
+Design B (not chosen by the owner's answer; kept as the totals-only route) also answers the seller's declaration. Output tax minus input tax is a subtraction, which PQZ refuses on
 ciphertexts. In B the seller pays its suppliers' tax legs **from** its tax account, by ordinary debits (each a proven
 fresh re-encryption), so the account's balance is the net position and the remittance is one transfer. In A the state
 holds the key of both sides, decrypts and subtracts in the clear, and refunds by its own debit. Neither needs
@@ -242,6 +242,47 @@ arithmetic on ciphertexts.
 are linked to one another as customers of `S`, and nothing shows that they bought the same item: equal amounts give
 unrelated ciphertexts. A UA is a person only where a KYC provider says so. To the state under A, the ten `T` values
 are equal, so the ten purchases are visibly the same price.
+
+### 4.4 The tax account's granularity: an option (owner 2026-12-22)
+
+The owner makes the granularity a configuration choice per token or group, with no default stated: an account per
+seller, an account per group (a regulated-kind group or a group of sellers), or one account. All are under the
+state's key. The contract requires the tax leg's UA to be the one the configuration gives for `S`.
+
+**Attribution is the same in all three.** Every tax credit sits in a transaction whose other leg names the seller in
+clear (`UA_0` in the payload, `recipientsHash` in the statement, lines 1186–1190). The state decrypts `T` from its
+credit and reads `S` from the same entry. A seller id inside the ciphertext is not needed, and the plaintext has no
+room for one (design C).
+
+| | Per seller | Per group | One account |
+|---|---|---|---|
+| The state gets a seller's tax | as the account's balance: one decryption of the rolled `acc`; and per payment | by adding the credits whose entry names `S`; and per payment | the same as per group |
+| Attribution if the seller leg is hidden among decoys | by the account, if each decoy carries its own account pair | only as the token's auditor (design D) | only as the token's auditor |
+| Public sees, beyond §4.3 | `S` named a second time; a public table seller → account | the seller's group | nothing more |
+| Setup | one registration per seller (`R_REG` 30,371 B at the default set), a table entry per seller | one per group | one |
+| Load on the state per account | a seller's own payments | a group's | all: at `n2304-kmax4096` one million credits a day are 15,625 rollovers and 245 refreshes (10^6 / 64, 10^6 / 4,094) |
+
+Three facts hold for every column:
+
+- "A total only" is not available under the state's key. Each tax credit is its own ciphertext in state
+  (CTR-PQZ-0007), the key holder can decrypt each one and, with `ρ`, rebuild each `N` within `10^6/ρ` units. Totals
+  only needs the seller-key account (design B).
+- While the seller leg is public, a per-seller account leaks nothing new: the count and timing of a seller's sales
+  are already visible on its own credits. It matters only against a future form that hides the seller: there the
+  per-seller account would name the seller again, so such a form needs the group or single account.
+- The seller's declaration (question 4): the state adds a seller's output tax and the input tax that seller paid as
+  a buyer in the clear. No subtraction on ciphertexts.
+
+**Who chooses, and how.** A named mode in the token's tax configuration (one, group, seller), set at creation, with
+the table `S` or group → account beside it. Changes belong to the holder of bit 23 `TAX`, by the rule of the rate
+(CTR-AS-0019): a change that binds payers in flight waits the notice period. An account must be a registered PQZ
+holder, not the auditor's UA, not a pool or the sink. A change moves future payments only; ciphertexts already
+credited stay where they are.
+
+**Proposed default (a proposal, not a ruling): per group**, with one group as its smallest case. Reason: attribution
+is free from the public seller leg, so a per-seller account buys only a ready-made total and the decoy case, at the
+price of a registration and a public table entry per seller; a single account for a whole token concentrates the
+rollover work. Groups bound the work and add no leak.
 
 ## 5. A minimum confidential amount
 
@@ -340,18 +381,174 @@ balance's own range proof and `MAX_TOTAL_SHIELDED = 2^54` holding the top. Keepi
 one 64-bit range to the aggregate [estimate, not measured]. It is a change to Zether's own statement and vectors, a
 separate item from PQZ's.
 
-## 6. Options and recommendation
+### 5.6 The intended use: a hidden percentage fee to the relayer (owner 2026-12-22)
+
+`minAmt` is an option of a token or an op, off unless set. The owner's intended use is a **token fee to the relayer
+that is hidden and charged as a percentage**.
+
+**Construction.** The fee is one more proven share: `F = ⌊p·N / 10^6⌋` to the relayer's key, by the same rows as the
+tax. `R_TXT` is then "a net amount and percentage shares to named parties": per share a public rate word and a
+recipient, rows 8–9 once per share (about 360 witness bits each [estimate]), row 7 summing every leg. With tax, fee
+and the floor at `M = 3`: `917 − 64 + 64·3 = 1,045` bits of `R_TXM`, plus `2·360 + 79`, about 1,850 [estimate]. Three
+legs share one randomness group with the auditor at `n2304-kmax4096` and above (`s_aud` 3 / 4 / 4); `n2048-kmax1024`
+(`s_aud = 2`) needs two groups.
+
+**What `minAmt` is for.** A relayer pays gas before it earns. With a hidden percentage and no floor the fee may be 0,
+and the relayer cannot know. With the floor it knows `F ≥ ⌊p·minAmt / 10^6⌋` from two public words and a valid proof,
+before it relays and without its key.
+
+**ARCH-POS-0013.** A relayer that decrypted the submitter's fee ciphertext and then chose whether to relay would be a
+decryption oracle: the ciphertext is the submitter's choice, and relaying or not is a later action that depends on
+the result. PQZ is IND-CPA, and 288 such answers recover the key at `n2304-kmax4096`. So the rule for a spec: the
+relay decision reads public words only (`p`, `minAmt`, the public fees, the proof's validity by a public check); the
+relayer decrypts its fee only after inclusion, as any holder reads its credits. The floor is what makes a hidden
+percentage fee compatible with the rule. Without it relayers have a reason to decrypt first.
+
+**Who sets `p`.** Unlike the tax rate, the payer may name `p`: it is a public word, and a relayer that finds it too
+low does not relay. A token may also fix it. `p = 0` stays valid: every `mtx*` write is relayable with a fee of 0.
+
+**Fit with the fees that exist.** `confidentialFee` (to the beneficiary), `verifierFee` and `decoyFee` are public
+amounts added to row 7 as the digits `f` and paid to public balances; the envelope's outer fee is public too
+(`metatx.md`). `F` is none of them: it is a transfer leg, hidden, credited to the relayer's PQZ queue. So:
+
+- the relayer needs a registered PQZ key, and each fee is one unit of its `K_MAX` and a credit it must roll and spend;
+- CTR-PQZ-0017's sum bound (`confidentialFee + verifierFeeMax + 8·minDecoyFee < 2^64`, line 904) is about the public
+  fee digits and does not change; `F < 2^64` by its own digits, and `N + T + F + f ≤ balance` by row 7;
+- the public fees may stay beside it or be set to 0; a token that wants the fee hidden sets `confidentialFee = 0`.
+
+**Leak.** The relayer learns `F`, and so `N` within `10^6/p` units: at `p` = 0.1 % the purchase amount to ±1,000
+units. A flat public fee tells the relayer nothing about `N`. A hidden percentage fee hides the fee from the public
+and shows the amount, roughly, to the relayer. This is the trade to decide.
+
+**Other uses of `minAmt`, open:** a dust floor on credits to a tax account (each credit is rollover work for the
+state, §4.4); a minimum order for a seller class; a floor on a bid or a fill. None is designed here.
+
+## 6. Tax payment with anonymity
+
+The owner asks (2026-12-22) whether the tax payment can be anonymous. It can: the buyer pays from the PQZ anonymity
+pool, and the taxed split moves into the pool's hidden-withdraw relation. This is the PQZ pool only (ARCH-POS-0031);
+the Zether pool is a separate design with its own proofs and is not analysed.
+
+### 6.1 The pool as specified
+
+Source: `docs/superpowers/specs/2026-11-30-pqz-anonymity.md` (overview; L0, L1 and L2 BUILT, L3 upward SPECIFIED, line
+3) and `docs/research/2026-12-17-pqz-anonymity-explained.md`.
+
+- A deposit becomes a note in a Merkle tree; a withdraw proves ownership of some note and publishes a nullifier. The
+  authority is the proof of the spend secret, with no UA signature (overview line 155).
+- Every pool op is a PQZH (Ligero) proof under the token's `poolPsid`, over the same `F_q` as the ciphertexts.
+- Op 10 `WITHDRAW-HIDDEN` pays a hidden amount as a PQZ ciphertext to the recipient's key, proven in the circuit. The
+  recipient UA, the fee and the relayer are public; the amount and the deposit are hidden (overview §13, line 440).
+- The merged one-transaction form exists only with association mode `ALL`, no auditor link, `hashMatrix = 0`,
+  `PRECOMPILE`, at `n2304-kmax4096` or `n2048-kmax1024`, and its worst rows sit about 0.13 M gas from 2^24 (overview
+  lines 835–845). Every other token takes two steps: step A spends the note, step B (op 11 `NOTE-OUT`) delivers the
+  ciphertext. Kinds 12 and 13 must use `CHAIN_DERIVED` (ARCH-POS-0031), so they are two-step already.
+- Options at creation: an association set, ragequit, the auditor link (op 14), view keys off chain.
+
+### 6.2 The taxed hidden withdraw
+
+```mermaid
+flowchart LR
+  NT["a note of the buyer<br/>value v, in the tree"] --> W["taxed hidden withdraw (Ligero)<br/>v = N + T + F + fee + v′"]
+  W -->|"Enc_pkS(N)"| S["seller S (public UA)"]
+  W -->|"Enc_pkTax(T)"| G["tax account"]
+  W -->|"Enc_pkR(F), optional"| R["relayer"]
+  W -->|"change note v′"| NT2["tree"]
+```
+
+The relation is the hidden withdraw with more outputs: two or three ciphertexts in place of one, the value equation
+over all of them, and the rows of §4.1 and §5 (`T = ⌊ρ·N / 10^6⌋`, `F = ⌊p·N / 10^6⌋`, `N ≥ minAmt`) with `ρ`, `p`,
+`minAmt` and the tax account written into the statement by the contract. Ligero proves integer rows directly; the
+field is 46 bits at the design set, so a 64-bit product is carried in the digits the encryption already has, with
+carries as in rows 8–10.
+
+**Cost [estimate, nothing measured].** The extra ciphertexts share the first one's `(r, e1)`, as `R_TXM`'s legs do,
+within the hint budget of the set (`s_aud` legs per group). Each adds 16 linear rows, 16 digit ranges and an `e2`
+range; the percentage rows add about 360 witness bits each and the floor 79. This is small beside the Merkle path
+(32 hashes), the key chain and the first encryption. The limit is not the circuit but the transaction: a pool proof
+is about 210–217 KB (`set.toml`: 216,594 B and 210,568 B), paid at the calldata floor of 64 gas per byte, and the
+largest pool entry at `n2304-kmax4096` is 14,896,024 gas (`verifier_rest_floor_gas`). To 2^24 that leaves
+`(16,777,216 − 14,896,024) / 64 ≈ 29,000 B` of proof growth for a step of that size. The merged form has no room
+(0.13 M); the taxed form is two-step, its rows in step B's relation, which is the form kinds 12 and 13 use anyway.
+
+**Place in the schedule.** It is a pool-relation change: L0 (the circuit, the statement, a new circuit id), L1 (the
+verify and precompile row, its calibration), L2 (the entry, the statement words, the tax account and rate reads),
+a new `poolPsid`, new vectors, the pool gate and an audit round. L0 to L2 are built and L3 (`ua-rs`: builders,
+proving through the facade, vectors in every wrapper) is planned next. If the taxed form is wanted, decide it before
+L3 starts, so that L3's builders and vector rows are written once; added after L3, every layer from L0 to L7 is
+reopened. It is independent of `R_TXT` in PQZL (a different proof system and id), but the rows, the rounding and the
+statement words should be one definition used by both.
+
+### 6.3 Compliance: the association set
+
+The withdraw proves that the note's label is in the set the provider publishes; under `CHAIN_DERIVED` the admission
+is decided at the deposit's step 1 and the issuer may exclude a label by a governance call (ARCH-POS-0031). So a
+taxed purchase from the pool proves "this money came from an admitted deposit" without naming it. The association
+set gives the state exclusion of funds, not the buyer's name.
+
+### 6.4 Who learns what
+
+| Party | Learns | Does not learn |
+|---|---|---|
+| Public | that a taxed purchase was paid to `S` at a time; the tax account; `ρ`, `p`, `minAmt`, the public fee, the relayer, the root used | the buyer, the deposit spent, `N`, `T`, `F`; whether ten payments to `S` come from ten buyers or one |
+| Seller | `N`; the buyer only through its own order data, off chain | the buyer's UA or deposit from the chain |
+| State | `T` per payment and the seller (the same entry), so `N` within `10^6/ρ` units; that the funds are in the association set | the buyer, unless tracing is on (§6.6) |
+| Relayer | what the public learns; with a hidden percentage fee, `F` and so `N` within `10^6/p` units, after inclusion | the buyer, `T` |
+| Auditor of the token (`FULL`) | the amounts of the output ciphertexts; with the link option, which deposit | without the link, the deposit |
+
+The ten buyers of the target case: the chain shows ten taxed payments to `S`. Nothing links them to one another, to
+their deposits or to the item.
+
+### 6.5 What still partitions the anonymity set
+
+The set of a hidden withdraw is every admitted deposit of the token (overview §13). A taxed withdraw adds public
+words, and each value of a word is a class:
+
+- **The rate class.** Buyers at 8 % and at 10 % are distinguishable; only buyers at the same rate mix with one
+  another as purchasers. The owner accepts this (question 2). It does not split the set of deposits a payment may
+  come from.
+- **`minAmt` and `p`.** A token-wide value splits nothing. Tiers split payments by tier. A per-request value marks
+  the order (§5.3).
+- **The tax account (§4.4).** In all three modes it follows from the seller, and the seller is public as the
+  recipient, so none of them shrinks the buyers' set. A per-seller account does show, in one public place and over
+  time, how many pool payments a seller received, which its own credits show already. It becomes a real leak only
+  if a later form hides the seller: per seller would then name the seller, per group would narrow the seller to its
+  group, one account would add nothing.
+- **The form.** A taxed withdraw is visibly a purchase; a plain withdraw is not.
+- **Timing and amounts at the edges.** A deposit shortly before a purchase, or a public deposit denomination next to
+  a known price, links the two in practice. The rule of every pool applies: deposit early, keep a balance in notes.
+- **The seller.** Public. Hiding the seller too means paying into a note of the seller, a transfer inside the pool,
+  which is not in the pool's design.
+
+### 6.6 Tracing a buyer on order: an option
+
+Not required (owner 2026-12-22); available per token, off by default, by what the pool already specifies:
+
+- **The auditor link** (op 14, a creation option): each withdraw carries the link to its deposit, encrypted to the
+  auditor key and proven; the payout waits for the link. Whoever holds that key can name the depositor UA of any
+  payment. It is always technically on for the token; "on order" is the custody rule of the key (a court-held or
+  threshold key), outside the chain. It is the auditor reading its own ciphertexts, not an oracle (ARCH-POS-0013).
+- **A view key from the buyer**: voluntary. A full view key shows every spend of that seed, past and future, in
+  every pool, more than one payment.
+- **The association set**: excludes a deposit from further withdraws; it traces nothing that was already paid.
+
+Per group, not per token, has no mechanism today: the link is a property of the token. One token per group gives it
+without a new design; a link key chosen by the seller's group inside one token would be another relation change.
+
+## 7. Options and recommendation
 
 | Option | What it is | Enforces the rate | Core change |
 |---|---|---|---|
 | 1 | Contract-only scalar multiply | no; no tax at all (§3.3, §3.4) | none |
 | 2 | Op 7 with a fixed leg layout, the state as auditor (design D) | no; the state detects every wrong ratio, per payment, with the payer's UA | none |
-| 3 | `R_TXT`, rate from the token's allowed set and the seller's signed request, tax account by design A or B | yes | one relation, §3.6 |
+| 3 | `R_TXT`, rate from the token's allowed set and the seller's signed request, the tax account by the token's mode (§4.4) | yes | one relation, §3.6 |
 
-**Recommendation: option 3**, with the rate public and floor rounding as CTR-AS-0019; design B if the state should
-see totals only, A if it should see every payment. It is the only option that answers the owner's objection on chain.
+**Recommendation: option 3**, with the rate public and floor rounding as CTR-AS-0019, and the tax account under the
+state's key at the granularity the token configures (§4.4; proposed default per group). It is the only option that answers the owner's objection on chain.
 Option 2 needs no cryptographic work and can ship first if detection is enough for a pilot. Do not build option 1 for
-tax. The minimum amount (§5) rides in the same relation as row 10. For interest and same-token distributions use a public index over shares, with no change to PQZ. A scalar entry
+tax. The minimum amount (§5) rides in the same relation as row 10, and the hidden percentage fee to the
+relayer (§5.6) as one more share. For anonymity the same rows go into the pool's hidden withdraw (§6), decided
+before the pool's L3. For interest and same-token distributions use a public index over shares, with no change to PQZ. A scalar entry
 is worth building only for an integer distribution in another token, and has no claimant today.
 
 **The first answer.** "No relinearization" holds trivially: PQZ never multiplies two ciphertexts. "Re-derive the
@@ -360,19 +557,21 @@ noise bound" holds and is simpler than stated: charge `c` units; but the budget 
 tax: the product stays under the payer's or the seller's key. The answer missed division and rounding, the key, the
 `2^64` bound on `c·m`, and the hidden change of supply.
 
-## 7. Open questions for the owner
+## 8. Open questions for the owner
 
-1. **Does the state learn each purchase, or only a total per seller per period?** Each purchase: design A or D,
-   simplest, the state can rebuild every `N` within ±`10^6/ρ` units. Totals only: design B, one more contract rule,
-   and the state depends on the seller's remittance.
-2. **Is the rate public, or hidden among {8 %, 10 %}?** Public: rows 8–9 as written, about 360 witness bits
-   [estimate]. Hidden: a secret selector bit times the digits, 16 quadratic terms that LNP22 can carry, not designed
-   and not sized; it hides one bit (the rate class) from the public, and the state and seller know it anyway.
-3. **Does the state learn the buyer's identity?** Today the buyer's UA is public to everyone on every PQZ transfer.
-   Hiding it means a taxed form of the pool, which is a second, larger design.
+1. **Does the state learn each purchase, or only a total per seller per period?** *Answered in part (owner
+   2026-12-22, the later of two answers that day): the tax account's granularity is an option per token or group:
+   per seller, per group, or one account; no default stated.* Proposed default: per group (§4.4). Under the state's
+   key the state can read every `T` in every mode; totals only needs the seller-key account (design B). Open: the
+   default, and how groups are formed.
+2. **Is the rate public, or hidden among {8 %, 10 %}?** *Answered (owner 2026-12-22): hiding the rate class is not
+   needed.* The rate stays a public word (rows 8–9); only buyers at the same rate mix with one another. The
+   selector-bit variant is dropped.
+3. **Does the state learn the buyer's identity?** *Answered (owner 2026-12-22): tracing a buyer on order is an
+   option, not a requirement.* Outside the pool the buyer's UA is public on every transfer. In the pool it is hidden
+   and tracing is the token's auditor-link option (§6.6).
 4. **Must the seller's declaration (output minus input tax) be computed on ciphertexts?** PQZ refuses the
-   subtraction. Design B gives the net as an account balance; design A lets the state subtract plaintexts. A "no"
-   costs nothing.
+   subtraction. Under the state's key the state subtracts plaintexts it can read (§4.4). A "no" costs nothing.
 5. **The base of the rate.** On the net (`T = ⌊ρ·N⌋`, the buyer pays `N + T`) or on the gross as `mtxPayWithTax`
    does (`T = ⌊ρ·(N + T)⌋`). One row differs.
 6. **Ruling O8** ("no confidential site has a tax leg", `asset-suite.md` lines 621–622) must be replaced for kinds 12 and
@@ -383,8 +582,9 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
    evasion and makes every payment to a merchant a two-leg debit.
 9. **Op 7 is off on opening tokens** (`OpUnsupported`, line 1239). A taxed transfer there needs the split-randomness
    form as well.
-10. **Is a minimum confidential amount wanted on the taxed payment, and on which amount?** The net `N` (79 witness
-    bits [estimate], §5.1) is the proposal; it must be decided with `R_TXT` so that there is one relation change.
+10. **Is a minimum confidential amount wanted on the taxed payment, and on which amount?** *Answered (owner
+    2026-12-22): an option, not always on; its intended use is a hidden percentage token fee to the relayer (§5.6);
+    other uses are open.* On the net `N`, 79 witness bits [estimate], in the same relation change as `R_TXT`.
 11. **Who sets `minAmt`?** Immutable at creation, or the holder of bit 23 `TAX` with the rate's delay rule. A
     seller's own floor leaks the order or the price unless it comes from a few public tiers (§5.3).
 12. **Is a confidential maximum wanted as well?** The same construction, another 79 bits [estimate]; the two publish
@@ -392,12 +592,26 @@ tax: the product stays under the payer's or the seller's key. The answer missed 
 13. **Is a bound on a payer's total per period wanted?** That is the control against splitting. It is a relation over
     the payer's past debits, not designed and not sized.
 
-## 8. References
+14. **Hidden percentage relayer fee: is the relayer allowed to learn `N` within `10^6/p` units?** It follows from
+    the construction (§5.6). A flat public fee leaks nothing about `N` and shows the fee to everyone.
+15. **Who names `p`:** the payer per payment (a public word the relayer accepts or not) or the token's
+    configuration?
+16. **Is the taxed form wanted in the pool, and before L3?** Decided before L3 it costs one pass over L0 to L2 and a
+    new `poolPsid`; after L3 every layer is reopened (§6.2). The proof growth must stay under about 29,000 B at
+    `n2304-kmax4096` [estimate], to be measured first.
+17. **Tracing per token or per group.** Per token exists (the auditor link, with the key's custody as the "order").
+    Per group inside one token is a further relation change; one token per group avoids it (§6.6).
+18. **Decoys on the taxed form outside the pool.** With decoy legs the state attributes a tax credit only by a
+    per-seller account pair or as the token's auditor (§4.4). Else the taxed form has no decoys.
+
+## 9. References
 
 - `docs/contracts/pq-zero-knowledge.md`: §4.2–4.3 (encoding, noise), §7.2 (CTR-PQZ-0006), §7.4 (`R_TX`, `R_TXM`,
   CTR-PQZ-0005, CTR-PQZ-0026), §7.5 (burn and refresh), §7.9 (disclosure).
 - `docs/contracts/asset-suite.md` §2.12 (CTR-AS-0018, CTR-AS-0019); `docs/decisions/CTR-GOV-0021.md` (bit 23 `TAX`).
 - `docs/contracts/zether.md` (CTR-ZTH-0004, CTR-ZTH-0026, the BSGS limits).
+- `docs/decisions/ARCH-POS-0031.md` (the pools); `docs/superpowers/specs/2026-11-30-pqz-anonymity.md` (overview, §13
+  privacy) and its layer specs; `docs/research/2026-12-17-pqz-anonymity-explained.md`.
 - `docs/decisions/ARCH-POS-0013.md` (never a decryption oracle: none of the options decrypts for another party),
   `ARCH-POS-0018.md` (software path), `ARCH-POS-0004.md` (no market named: rates here are examples).
 - `pqz-core/params/sets/<set>/set.toml` and `pqz_set.h`; `pqz-core/params/sets/README.md`.
