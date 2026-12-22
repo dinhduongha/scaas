@@ -32348,6 +32348,42 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     case PublicWrapsUnfinished(message: String)
     
     /**
+     * Zether anonymity L4 Task 1: the refusals of ZAP-0077's last column the SDK owns, spelled as the spec spells them
+     * (each refused with nothing sent; their conditions are ZAP-0077's); `AnonRequestForeign`, `AnonRequestUnverified` and
+     * `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared; `ViewKeyCheckUnconfirmed` and
+     * `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
+     */
+    case KemKeyNotOwn(message: String)
+    
+    case KemVersionDedicated(message: String)
+    
+    case KemDedicationsUnconfirmed(message: String)
+    
+    case AnonRequestForeign(message: String)
+    
+    case AnonRequestNone(message: String)
+    
+    case AnonRequestUnverified(message: String)
+    
+    case KemHashMismatch(message: String)
+    
+    case HandoffMismatch(message: String)
+    
+    case AspListRefused(message: String)
+    
+    case OpeningRefused(message: String)
+    
+    case CustodyAttestationRefused(message: String)
+    
+    case AnonTierRefused(message: String)
+    
+    case RegistryReleaseUnsupported(message: String)
+    
+    case ViewKeyCheckUnconfirmed(message: String)
+    
+    case AnonRecipientKeyMismatch(message: String)
+    
+    /**
      * A `scaas-ua` wallet error, by its own code.
      */
     case Ua(message: String)
@@ -32826,11 +32862,71 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 111: return .Ua(
+        case 111: return .KemKeyNotOwn(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 112: return .Rpc(
+        case 112: return .KemVersionDedicated(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 113: return .KemDedicationsUnconfirmed(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 114: return .AnonRequestForeign(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 115: return .AnonRequestNone(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 116: return .AnonRequestUnverified(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 117: return .KemHashMismatch(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 118: return .HandoffMismatch(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 119: return .AspListRefused(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 120: return .OpeningRefused(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 121: return .CustodyAttestationRefused(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 122: return .AnonTierRefused(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 123: return .RegistryReleaseUnsupported(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 124: return .ViewKeyCheckUnconfirmed(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 125: return .AnonRecipientKeyMismatch(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 126: return .Ua(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 127: return .Rpc(
             message: try FfiConverterString.read(from: &buf)
         )
         
@@ -33065,10 +33161,40 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(109))
         case .PublicWrapsUnfinished(_ /* message is ignored*/):
             writeInt(&buf, Int32(110))
-        case .Ua(_ /* message is ignored*/):
+        case .KemKeyNotOwn(_ /* message is ignored*/):
             writeInt(&buf, Int32(111))
-        case .Rpc(_ /* message is ignored*/):
+        case .KemVersionDedicated(_ /* message is ignored*/):
             writeInt(&buf, Int32(112))
+        case .KemDedicationsUnconfirmed(_ /* message is ignored*/):
+            writeInt(&buf, Int32(113))
+        case .AnonRequestForeign(_ /* message is ignored*/):
+            writeInt(&buf, Int32(114))
+        case .AnonRequestNone(_ /* message is ignored*/):
+            writeInt(&buf, Int32(115))
+        case .AnonRequestUnverified(_ /* message is ignored*/):
+            writeInt(&buf, Int32(116))
+        case .KemHashMismatch(_ /* message is ignored*/):
+            writeInt(&buf, Int32(117))
+        case .HandoffMismatch(_ /* message is ignored*/):
+            writeInt(&buf, Int32(118))
+        case .AspListRefused(_ /* message is ignored*/):
+            writeInt(&buf, Int32(119))
+        case .OpeningRefused(_ /* message is ignored*/):
+            writeInt(&buf, Int32(120))
+        case .CustodyAttestationRefused(_ /* message is ignored*/):
+            writeInt(&buf, Int32(121))
+        case .AnonTierRefused(_ /* message is ignored*/):
+            writeInt(&buf, Int32(122))
+        case .RegistryReleaseUnsupported(_ /* message is ignored*/):
+            writeInt(&buf, Int32(123))
+        case .ViewKeyCheckUnconfirmed(_ /* message is ignored*/):
+            writeInt(&buf, Int32(124))
+        case .AnonRecipientKeyMismatch(_ /* message is ignored*/):
+            writeInt(&buf, Int32(125))
+        case .Ua(_ /* message is ignored*/):
+            writeInt(&buf, Int32(126))
+        case .Rpc(_ /* message is ignored*/):
+            writeInt(&buf, Int32(127))
 
         
         }

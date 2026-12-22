@@ -219,6 +219,25 @@ own_codes! {
     /// public wraps (PWR-0005): a send reverted and the next simulation is not complete, three sends left something to make, or a
     /// receipt did not come; the next call reads what landed
     PublicWrapsUnfinished,
+    /// Zether anonymity L4 Task 1: the refusals of ZAP-0077's last column the SDK owns, spelled as the spec spells them
+    /// (each refused with nothing sent; their conditions are ZAP-0077's); `AnonRequestForeign`, `AnonRequestUnverified` and
+    /// `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared; `ViewKeyCheckUnconfirmed` and
+    /// `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
+    KemKeyNotOwn,
+    KemVersionDedicated,
+    KemDedicationsUnconfirmed,
+    AnonRequestForeign,
+    AnonRequestNone,
+    AnonRequestUnverified,
+    KemHashMismatch,
+    HandoffMismatch,
+    AspListRefused,
+    OpeningRefused,
+    CustodyAttestationRefused,
+    AnonTierRefused,
+    RegistryReleaseUnsupported,
+    ViewKeyCheckUnconfirmed,
+    AnonRecipientKeyMismatch,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).
@@ -239,6 +258,10 @@ pub const SHARED_CODES: &[&str] = &[
     "FileHashMismatch",
     // an Arweave data item its verifying parser refused (CLI-UAL-0064): `scaas-ua` for an item it built, the SDK for a kept one
     "ArweaveItem",
+    // Zether anonymity L4 Task 1 (ZAP-0077): the payer's checks `scaas-ua` raises and the SDK raises over its own reads
+    "AnonRequestForeign",
+    "AnonRequestUnverified",
+    "KemHashMismatch",
 ];
 
 impl std::fmt::Display for SdkError {
@@ -257,6 +280,9 @@ impl From<scaas_ua::wallet::Error> for SdkError {
             scaas_ua::wallet::Error::FileTooLarge => SdkError::FileTooLarge,
             scaas_ua::wallet::Error::FileHashMismatch => SdkError::FileHashMismatch,
             scaas_ua::wallet::Error::ArweaveItem => SdkError::ArweaveItem,
+            scaas_ua::wallet::Error::AnonRequestForeign => SdkError::AnonRequestForeign,
+            scaas_ua::wallet::Error::AnonRequestUnverified => SdkError::AnonRequestUnverified,
+            scaas_ua::wallet::Error::KemHashMismatch => SdkError::KemHashMismatch,
             e => SdkError::Ua(e),
         }
     }

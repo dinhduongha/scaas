@@ -117,8 +117,23 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case 108 -> new SdkException.CredentialFileReadable(FfiConverterString.INSTANCE.read(buf));
             case 109 -> new SdkException.UnderlyingFeeOnTop(FfiConverterString.INSTANCE.read(buf));
             case 110 -> new SdkException.PublicWrapsUnfinished(FfiConverterString.INSTANCE.read(buf));
-            case 111 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
-            case 112 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
+            case 111 -> new SdkException.KemKeyNotOwn(FfiConverterString.INSTANCE.read(buf));
+            case 112 -> new SdkException.KemVersionDedicated(FfiConverterString.INSTANCE.read(buf));
+            case 113 -> new SdkException.KemDedicationsUnconfirmed(FfiConverterString.INSTANCE.read(buf));
+            case 114 -> new SdkException.AnonRequestForeign(FfiConverterString.INSTANCE.read(buf));
+            case 115 -> new SdkException.AnonRequestNone(FfiConverterString.INSTANCE.read(buf));
+            case 116 -> new SdkException.AnonRequestUnverified(FfiConverterString.INSTANCE.read(buf));
+            case 117 -> new SdkException.KemHashMismatch(FfiConverterString.INSTANCE.read(buf));
+            case 118 -> new SdkException.HandoffMismatch(FfiConverterString.INSTANCE.read(buf));
+            case 119 -> new SdkException.AspListRefused(FfiConverterString.INSTANCE.read(buf));
+            case 120 -> new SdkException.OpeningRefused(FfiConverterString.INSTANCE.read(buf));
+            case 121 -> new SdkException.CustodyAttestationRefused(FfiConverterString.INSTANCE.read(buf));
+            case 122 -> new SdkException.AnonTierRefused(FfiConverterString.INSTANCE.read(buf));
+            case 123 -> new SdkException.RegistryReleaseUnsupported(FfiConverterString.INSTANCE.read(buf));
+            case 124 -> new SdkException.ViewKeyCheckUnconfirmed(FfiConverterString.INSTANCE.read(buf));
+            case 125 -> new SdkException.AnonRecipientKeyMismatch(FfiConverterString.INSTANCE.read(buf));
+            case 126 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
+            case 127 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };
     }
@@ -461,11 +476,56 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case SdkException.PublicWrapsUnfinished x -> {
                 buf.putInt(110);
             }
-            case SdkException.Ua x -> {
+            case SdkException.KemKeyNotOwn x -> {
                 buf.putInt(111);
             }
-            case SdkException.Rpc x -> {
+            case SdkException.KemVersionDedicated x -> {
                 buf.putInt(112);
+            }
+            case SdkException.KemDedicationsUnconfirmed x -> {
+                buf.putInt(113);
+            }
+            case SdkException.AnonRequestForeign x -> {
+                buf.putInt(114);
+            }
+            case SdkException.AnonRequestNone x -> {
+                buf.putInt(115);
+            }
+            case SdkException.AnonRequestUnverified x -> {
+                buf.putInt(116);
+            }
+            case SdkException.KemHashMismatch x -> {
+                buf.putInt(117);
+            }
+            case SdkException.HandoffMismatch x -> {
+                buf.putInt(118);
+            }
+            case SdkException.AspListRefused x -> {
+                buf.putInt(119);
+            }
+            case SdkException.OpeningRefused x -> {
+                buf.putInt(120);
+            }
+            case SdkException.CustodyAttestationRefused x -> {
+                buf.putInt(121);
+            }
+            case SdkException.AnonTierRefused x -> {
+                buf.putInt(122);
+            }
+            case SdkException.RegistryReleaseUnsupported x -> {
+                buf.putInt(123);
+            }
+            case SdkException.ViewKeyCheckUnconfirmed x -> {
+                buf.putInt(124);
+            }
+            case SdkException.AnonRecipientKeyMismatch x -> {
+                buf.putInt(125);
+            }
+            case SdkException.Ua x -> {
+                buf.putInt(126);
+            }
+            case SdkException.Rpc x -> {
+                buf.putInt(127);
             }
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };

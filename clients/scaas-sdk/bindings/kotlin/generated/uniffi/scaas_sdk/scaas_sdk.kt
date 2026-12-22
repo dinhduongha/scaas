@@ -36029,6 +36029,42 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class PublicWrapsUnfinished(message: String) : SdkException(message)
         
     /**
+     * Zether anonymity L4 Task 1: the refusals of ZAP-0077's last column the SDK owns, spelled as the spec spells them
+     * (each refused with nothing sent; their conditions are ZAP-0077's); `AnonRequestForeign`, `AnonRequestUnverified` and
+     * `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared; `ViewKeyCheckUnconfirmed` and
+     * `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
+     */
+        class KemKeyNotOwn(message: String) : SdkException(message)
+        
+        class KemVersionDedicated(message: String) : SdkException(message)
+        
+        class KemDedicationsUnconfirmed(message: String) : SdkException(message)
+        
+        class AnonRequestForeign(message: String) : SdkException(message)
+        
+        class AnonRequestNone(message: String) : SdkException(message)
+        
+        class AnonRequestUnverified(message: String) : SdkException(message)
+        
+        class KemHashMismatch(message: String) : SdkException(message)
+        
+        class HandoffMismatch(message: String) : SdkException(message)
+        
+        class AspListRefused(message: String) : SdkException(message)
+        
+        class OpeningRefused(message: String) : SdkException(message)
+        
+        class CustodyAttestationRefused(message: String) : SdkException(message)
+        
+        class AnonTierRefused(message: String) : SdkException(message)
+        
+        class RegistryReleaseUnsupported(message: String) : SdkException(message)
+        
+        class ViewKeyCheckUnconfirmed(message: String) : SdkException(message)
+        
+        class AnonRecipientKeyMismatch(message: String) : SdkException(message)
+        
+    /**
      * A `scaas-ua` wallet error, by its own code.
      */
         class Ua(message: String) : SdkException(message)
@@ -36161,8 +36197,23 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
             108 -> SdkException.CredentialFileReadable(FfiConverterString.read(buf))
             109 -> SdkException.UnderlyingFeeOnTop(FfiConverterString.read(buf))
             110 -> SdkException.PublicWrapsUnfinished(FfiConverterString.read(buf))
-            111 -> SdkException.Ua(FfiConverterString.read(buf))
-            112 -> SdkException.Rpc(FfiConverterString.read(buf))
+            111 -> SdkException.KemKeyNotOwn(FfiConverterString.read(buf))
+            112 -> SdkException.KemVersionDedicated(FfiConverterString.read(buf))
+            113 -> SdkException.KemDedicationsUnconfirmed(FfiConverterString.read(buf))
+            114 -> SdkException.AnonRequestForeign(FfiConverterString.read(buf))
+            115 -> SdkException.AnonRequestNone(FfiConverterString.read(buf))
+            116 -> SdkException.AnonRequestUnverified(FfiConverterString.read(buf))
+            117 -> SdkException.KemHashMismatch(FfiConverterString.read(buf))
+            118 -> SdkException.HandoffMismatch(FfiConverterString.read(buf))
+            119 -> SdkException.AspListRefused(FfiConverterString.read(buf))
+            120 -> SdkException.OpeningRefused(FfiConverterString.read(buf))
+            121 -> SdkException.CustodyAttestationRefused(FfiConverterString.read(buf))
+            122 -> SdkException.AnonTierRefused(FfiConverterString.read(buf))
+            123 -> SdkException.RegistryReleaseUnsupported(FfiConverterString.read(buf))
+            124 -> SdkException.ViewKeyCheckUnconfirmed(FfiConverterString.read(buf))
+            125 -> SdkException.AnonRecipientKeyMismatch(FfiConverterString.read(buf))
+            126 -> SdkException.Ua(FfiConverterString.read(buf))
+            127 -> SdkException.Rpc(FfiConverterString.read(buf))
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
         
@@ -36614,12 +36665,72 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
                 buf.putInt(110)
                 Unit
             }
-            is SdkException.Ua -> {
+            is SdkException.KemKeyNotOwn -> {
                 buf.putInt(111)
                 Unit
             }
-            is SdkException.Rpc -> {
+            is SdkException.KemVersionDedicated -> {
                 buf.putInt(112)
+                Unit
+            }
+            is SdkException.KemDedicationsUnconfirmed -> {
+                buf.putInt(113)
+                Unit
+            }
+            is SdkException.AnonRequestForeign -> {
+                buf.putInt(114)
+                Unit
+            }
+            is SdkException.AnonRequestNone -> {
+                buf.putInt(115)
+                Unit
+            }
+            is SdkException.AnonRequestUnverified -> {
+                buf.putInt(116)
+                Unit
+            }
+            is SdkException.KemHashMismatch -> {
+                buf.putInt(117)
+                Unit
+            }
+            is SdkException.HandoffMismatch -> {
+                buf.putInt(118)
+                Unit
+            }
+            is SdkException.AspListRefused -> {
+                buf.putInt(119)
+                Unit
+            }
+            is SdkException.OpeningRefused -> {
+                buf.putInt(120)
+                Unit
+            }
+            is SdkException.CustodyAttestationRefused -> {
+                buf.putInt(121)
+                Unit
+            }
+            is SdkException.AnonTierRefused -> {
+                buf.putInt(122)
+                Unit
+            }
+            is SdkException.RegistryReleaseUnsupported -> {
+                buf.putInt(123)
+                Unit
+            }
+            is SdkException.ViewKeyCheckUnconfirmed -> {
+                buf.putInt(124)
+                Unit
+            }
+            is SdkException.AnonRecipientKeyMismatch -> {
+                buf.putInt(125)
+                Unit
+            }
+            is SdkException.Ua -> {
+                buf.putInt(126)
+                Unit
+            }
+            is SdkException.Rpc -> {
+                buf.putInt(127)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }

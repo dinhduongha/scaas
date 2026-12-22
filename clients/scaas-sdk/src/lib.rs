@@ -184,6 +184,8 @@ pub mod bits {
     pub const USER_PROFILE: u64 = 1 << 33;
     /// user-profiles spec §7.5: the test KDF set and hooks; never in a release build nor a binding
     pub const TEST_HOOKS: u64 = 1 << 34;
+    /// Zether anonymity L4 Task 1 (ZAP-0077): the Zether pool's calls
+    pub const ZETHER_ANON: u64 = 1 << 35;
 }
 
 /// The load check of a binding (spec §16.3): `AbiMismatch` unless this library's `api_version` is `expect_api`, it has every
@@ -249,6 +251,7 @@ pub fn features() -> u64 {
         (cfg!(feature = "dev-chain-profiles"), DEV_CHAIN_PROFILES),
         (cfg!(feature = "user-profile"), USER_PROFILE),
         (cfg!(feature = "test-hooks"), TEST_HOOKS),
+        (cfg!(feature = "zether-anon"), ZETHER_ANON),
     ];
     on.iter()
         .filter(|(enabled, _)| *enabled)

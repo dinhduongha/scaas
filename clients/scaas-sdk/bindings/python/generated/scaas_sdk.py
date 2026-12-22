@@ -14696,6 +14696,72 @@ class SdkError:  # type: ignore
         def __repr__(self):
             return "SdkError.PublicWrapsUnfinished({})".format(repr(str(self)))
     _UniffiTempSdkError.PublicWrapsUnfinished = PublicWrapsUnfinished # type: ignore
+    class KemKeyNotOwn(_UniffiTempSdkError):
+        """
+        Zether anonymity L4 Task 1: the refusals of ZAP-0077's last column the SDK owns, spelled as the spec spells them
+        (each refused with nothing sent; their conditions are ZAP-0077's); `AnonRequestForeign`, `AnonRequestUnverified` and
+        `KemHashMismatch` are also `scaas-ua`'s (the payer's checks), shared; `ViewKeyCheckUnconfirmed` and
+        `AnonRecipientKeyMismatch` are round 2's (verdict Z-1, review Z-13)
+"""
+        def __repr__(self):
+            return "SdkError.KemKeyNotOwn({})".format(repr(str(self)))
+    _UniffiTempSdkError.KemKeyNotOwn = KemKeyNotOwn # type: ignore
+    class KemVersionDedicated(_UniffiTempSdkError):
+        def __repr__(self):
+            return "SdkError.KemVersionDedicated({})".format(repr(str(self)))
+    _UniffiTempSdkError.KemVersionDedicated = KemVersionDedicated # type: ignore
+    class KemDedicationsUnconfirmed(_UniffiTempSdkError):
+        def __repr__(self):
+            return "SdkError.KemDedicationsUnconfirmed({})".format(repr(str(self)))
+    _UniffiTempSdkError.KemDedicationsUnconfirmed = KemDedicationsUnconfirmed # type: ignore
+    class AnonRequestForeign(_UniffiTempSdkError):
+        def __repr__(self):
+            return "SdkError.AnonRequestForeign({})".format(repr(str(self)))
+    _UniffiTempSdkError.AnonRequestForeign = AnonRequestForeign # type: ignore
+    class AnonRequestNone(_UniffiTempSdkError):
+        def __repr__(self):
+            return "SdkError.AnonRequestNone({})".format(repr(str(self)))
+    _UniffiTempSdkError.AnonRequestNone = AnonRequestNone # type: ignore
+    class AnonRequestUnverified(_UniffiTempSdkError):
+        def __repr__(self):
+            return "SdkError.AnonRequestUnverified({})".format(repr(str(self)))
+    _UniffiTempSdkError.AnonRequestUnverified = AnonRequestUnverified # type: ignore
+    class KemHashMismatch(_UniffiTempSdkError):
+        def __repr__(self):
+            return "SdkError.KemHashMismatch({})".format(repr(str(self)))
+    _UniffiTempSdkError.KemHashMismatch = KemHashMismatch # type: ignore
+    class HandoffMismatch(_UniffiTempSdkError):
+        def __repr__(self):
+            return "SdkError.HandoffMismatch({})".format(repr(str(self)))
+    _UniffiTempSdkError.HandoffMismatch = HandoffMismatch # type: ignore
+    class AspListRefused(_UniffiTempSdkError):
+        def __repr__(self):
+            return "SdkError.AspListRefused({})".format(repr(str(self)))
+    _UniffiTempSdkError.AspListRefused = AspListRefused # type: ignore
+    class OpeningRefused(_UniffiTempSdkError):
+        def __repr__(self):
+            return "SdkError.OpeningRefused({})".format(repr(str(self)))
+    _UniffiTempSdkError.OpeningRefused = OpeningRefused # type: ignore
+    class CustodyAttestationRefused(_UniffiTempSdkError):
+        def __repr__(self):
+            return "SdkError.CustodyAttestationRefused({})".format(repr(str(self)))
+    _UniffiTempSdkError.CustodyAttestationRefused = CustodyAttestationRefused # type: ignore
+    class AnonTierRefused(_UniffiTempSdkError):
+        def __repr__(self):
+            return "SdkError.AnonTierRefused({})".format(repr(str(self)))
+    _UniffiTempSdkError.AnonTierRefused = AnonTierRefused # type: ignore
+    class RegistryReleaseUnsupported(_UniffiTempSdkError):
+        def __repr__(self):
+            return "SdkError.RegistryReleaseUnsupported({})".format(repr(str(self)))
+    _UniffiTempSdkError.RegistryReleaseUnsupported = RegistryReleaseUnsupported # type: ignore
+    class ViewKeyCheckUnconfirmed(_UniffiTempSdkError):
+        def __repr__(self):
+            return "SdkError.ViewKeyCheckUnconfirmed({})".format(repr(str(self)))
+    _UniffiTempSdkError.ViewKeyCheckUnconfirmed = ViewKeyCheckUnconfirmed # type: ignore
+    class AnonRecipientKeyMismatch(_UniffiTempSdkError):
+        def __repr__(self):
+            return "SdkError.AnonRecipientKeyMismatch({})".format(repr(str(self)))
+    _UniffiTempSdkError.AnonRecipientKeyMismatch = AnonRecipientKeyMismatch # type: ignore
     class Ua(_UniffiTempSdkError):
         """
         A `scaas-ua` wallet error, by its own code.
@@ -15160,10 +15226,70 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 111:
-            return SdkError.Ua(
+            return SdkError.KemKeyNotOwn(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 112:
+            return SdkError.KemVersionDedicated(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 113:
+            return SdkError.KemDedicationsUnconfirmed(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 114:
+            return SdkError.AnonRequestForeign(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 115:
+            return SdkError.AnonRequestNone(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 116:
+            return SdkError.AnonRequestUnverified(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 117:
+            return SdkError.KemHashMismatch(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 118:
+            return SdkError.HandoffMismatch(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 119:
+            return SdkError.AspListRefused(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 120:
+            return SdkError.OpeningRefused(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 121:
+            return SdkError.CustodyAttestationRefused(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 122:
+            return SdkError.AnonTierRefused(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 123:
+            return SdkError.RegistryReleaseUnsupported(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 124:
+            return SdkError.ViewKeyCheckUnconfirmed(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 125:
+            return SdkError.AnonRecipientKeyMismatch(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 126:
+            return SdkError.Ua(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 127:
             return SdkError.Rpc(
                 _UniffiFfiConverterString.read(buf),
             )
@@ -15390,6 +15516,36 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
         if isinstance(value, SdkError.UnderlyingFeeOnTop):
             return
         if isinstance(value, SdkError.PublicWrapsUnfinished):
+            return
+        if isinstance(value, SdkError.KemKeyNotOwn):
+            return
+        if isinstance(value, SdkError.KemVersionDedicated):
+            return
+        if isinstance(value, SdkError.KemDedicationsUnconfirmed):
+            return
+        if isinstance(value, SdkError.AnonRequestForeign):
+            return
+        if isinstance(value, SdkError.AnonRequestNone):
+            return
+        if isinstance(value, SdkError.AnonRequestUnverified):
+            return
+        if isinstance(value, SdkError.KemHashMismatch):
+            return
+        if isinstance(value, SdkError.HandoffMismatch):
+            return
+        if isinstance(value, SdkError.AspListRefused):
+            return
+        if isinstance(value, SdkError.OpeningRefused):
+            return
+        if isinstance(value, SdkError.CustodyAttestationRefused):
+            return
+        if isinstance(value, SdkError.AnonTierRefused):
+            return
+        if isinstance(value, SdkError.RegistryReleaseUnsupported):
+            return
+        if isinstance(value, SdkError.ViewKeyCheckUnconfirmed):
+            return
+        if isinstance(value, SdkError.AnonRecipientKeyMismatch):
             return
         if isinstance(value, SdkError.Ua):
             return
@@ -15618,10 +15774,40 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
             buf.write_i32(109)
         if isinstance(value, SdkError.PublicWrapsUnfinished):
             buf.write_i32(110)
-        if isinstance(value, SdkError.Ua):
+        if isinstance(value, SdkError.KemKeyNotOwn):
             buf.write_i32(111)
-        if isinstance(value, SdkError.Rpc):
+        if isinstance(value, SdkError.KemVersionDedicated):
             buf.write_i32(112)
+        if isinstance(value, SdkError.KemDedicationsUnconfirmed):
+            buf.write_i32(113)
+        if isinstance(value, SdkError.AnonRequestForeign):
+            buf.write_i32(114)
+        if isinstance(value, SdkError.AnonRequestNone):
+            buf.write_i32(115)
+        if isinstance(value, SdkError.AnonRequestUnverified):
+            buf.write_i32(116)
+        if isinstance(value, SdkError.KemHashMismatch):
+            buf.write_i32(117)
+        if isinstance(value, SdkError.HandoffMismatch):
+            buf.write_i32(118)
+        if isinstance(value, SdkError.AspListRefused):
+            buf.write_i32(119)
+        if isinstance(value, SdkError.OpeningRefused):
+            buf.write_i32(120)
+        if isinstance(value, SdkError.CustodyAttestationRefused):
+            buf.write_i32(121)
+        if isinstance(value, SdkError.AnonTierRefused):
+            buf.write_i32(122)
+        if isinstance(value, SdkError.RegistryReleaseUnsupported):
+            buf.write_i32(123)
+        if isinstance(value, SdkError.ViewKeyCheckUnconfirmed):
+            buf.write_i32(124)
+        if isinstance(value, SdkError.AnonRecipientKeyMismatch):
+            buf.write_i32(125)
+        if isinstance(value, SdkError.Ua):
+            buf.write_i32(126)
+        if isinstance(value, SdkError.Rpc):
+            buf.write_i32(127)
 
 
 class SeedBackupProtocol(typing.Protocol):

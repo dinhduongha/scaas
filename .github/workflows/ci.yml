@@ -150,6 +150,8 @@
 #   scaas-sdk:             in clients/scaas-sdk: first cargo deny --locked check -D index-failure and cargo audit (its deny.toml, .cargo/audit.toml);
 #                          python3 gas/generate.py --check and gas/test_generate.py (the reference table, ARCH-POS-0041);
 #                          cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton;
+#                          the Zether pool's cells (Zether anonymity L4): cargo test and cargo clippy --all-targets -- -D warnings with
+#                          <the same>,zether-anon, and with <the same>,zether-anon,user-profile,test-hooks;
 #                          cargo test --locked --no-default-features --features vault,file-store; without evm (T41.evm step 0) cargo test and cargo clippy --all-targets
 #                          -- -D warnings --no-default-features --features vault,account,wallet,file-store,mlock,near,algorand,cosmos,aptos,solana,soroban,sui,ton,native-networks,raw-native;
 #                          with arweave (T41.arweave) the same set's test --test arweave --test feature_tree and clippy, and --features
@@ -2147,6 +2149,15 @@ jobs:
           python3 -I gas/test_generate.py
       - name: cargo test (full feature set)
         run: cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton
+      # Zether anonymity L4 (plan "Gate recipes", G-sdk): the two pool cells, the full set with `zether-anon`, without and with
+      # the profile store and its test hooks (the pool's profile-backed records)
+      - name: the Zether pool's cells (zether-anon)
+        run: |
+          P=vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton,zether-anon
+          cargo test --locked --features "$P"
+          cargo clippy --locked --all-targets --features "$P" -- -D warnings
+          cargo test --locked --features "$P,user-profile,test-hooks"
+          cargo clippy --locked --all-targets --features "$P,user-profile,test-hooks" -- -D warnings
       - name: the test feature vectors (pqchat-core T1 rows, PqVault V9 rows)
         run: cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton,vectors --test pqchat_keys --test app_core_vault_rows
       - name: cargo test (vault and file store only)

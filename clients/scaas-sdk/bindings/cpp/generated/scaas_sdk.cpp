@@ -21495,9 +21495,54 @@ std::shared_ptr<SdkError> FfiConverterSdkError::read(RustStream &stream) {
         return std::make_shared<sdk_error::PublicWrapsUnfinished>(FfiConverterString::read(stream));
     
     case 111:
-        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::KemKeyNotOwn>(FfiConverterString::read(stream));
     
     case 112:
+        return std::make_shared<sdk_error::KemVersionDedicated>(FfiConverterString::read(stream));
+    
+    case 113:
+        return std::make_shared<sdk_error::KemDedicationsUnconfirmed>(FfiConverterString::read(stream));
+    
+    case 114:
+        return std::make_shared<sdk_error::AnonRequestForeign>(FfiConverterString::read(stream));
+    
+    case 115:
+        return std::make_shared<sdk_error::AnonRequestNone>(FfiConverterString::read(stream));
+    
+    case 116:
+        return std::make_shared<sdk_error::AnonRequestUnverified>(FfiConverterString::read(stream));
+    
+    case 117:
+        return std::make_shared<sdk_error::KemHashMismatch>(FfiConverterString::read(stream));
+    
+    case 118:
+        return std::make_shared<sdk_error::HandoffMismatch>(FfiConverterString::read(stream));
+    
+    case 119:
+        return std::make_shared<sdk_error::AspListRefused>(FfiConverterString::read(stream));
+    
+    case 120:
+        return std::make_shared<sdk_error::OpeningRefused>(FfiConverterString::read(stream));
+    
+    case 121:
+        return std::make_shared<sdk_error::CustodyAttestationRefused>(FfiConverterString::read(stream));
+    
+    case 122:
+        return std::make_shared<sdk_error::AnonTierRefused>(FfiConverterString::read(stream));
+    
+    case 123:
+        return std::make_shared<sdk_error::RegistryReleaseUnsupported>(FfiConverterString::read(stream));
+    
+    case 124:
+        return std::make_shared<sdk_error::ViewKeyCheckUnconfirmed>(FfiConverterString::read(stream));
+    
+    case 125:
+        return std::make_shared<sdk_error::AnonRecipientKeyMismatch>(FfiConverterString::read(stream));
+    
+    case 126:
+        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+    
+    case 127:
         return std::make_shared<sdk_error::Rpc>(FfiConverterString::read(stream));
     
     default:

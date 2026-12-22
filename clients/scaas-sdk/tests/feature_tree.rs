@@ -18,6 +18,7 @@ fn this_build() -> Vec<&'static str> {
         (cfg!(feature = "wallet"), "wallet"),
         (cfg!(feature = "evm"), "evm"),
         (cfg!(feature = "zether"), "zether"),
+        (cfg!(feature = "zether-anon"), "zether-anon"),
         (cfg!(feature = "pqz"), "pqz"),
         (
             cfg!(feature = "pqz-set-n2048-kmax1024"),
@@ -355,4 +356,109 @@ fn alloy_only_under_evm() {
             "SDK feature {name} names alloy"
         );
     }
+}
+
+/// Zether anonymity L4 Task 1 (ZAP-0077's feature sentence): `zether-anon` takes the SDK's `zether` and no dependency of its
+/// own, its bit is the next free one after `test-hooks` and is set exactly in a build with it, and no call of the pool's
+/// (`zether_anon_*`) is compiled without it: each sits under `feature = "zether-anon"` on itself or on its module.
+#[test]
+fn zether_anon_feature() {
+    let sdk = features_of("Cargo.toml");
+    let anon = sdk
+        .iter()
+        .find(|(n, _)| n == "zether-anon")
+        .expect("feature zether-anon");
+    assert_eq!(anon.1, ["zether"], "zether-anon takes zether alone");
+    assert_eq!(
+        scaas_sdk::bits::ZETHER_ANON,
+        scaas_sdk::bits::TEST_HOOKS << 1
+    );
+    assert_eq!(
+        scaas_sdk::features() & scaas_sdk::bits::ZETHER_ANON != 0,
+        cfg!(feature = "zether-anon")
+    );
+    let (calls, control) = anon_calls_ungated();
+    assert!(
+        control > 0,
+        "control: the scan found the plain Zether calls"
+    );
+    assert!(
+        calls.is_empty(),
+        "pool calls without zether-anon: {calls:?}"
+    );
+}
+
+/// The `fn zether_anon_*` of `src/` not gated by `feature = "zether-anon"` (on the item, in the three lines above it, or on
+/// the `mod` line of its file in the parent), and the count of `fn zether_*` found (the scan's control).
+fn anon_calls_ungated() -> (Vec<String>, usize) {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let (mut bad, mut control) = (vec![], 0);
+    let mut stack = vec![root.clone()];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                stack.push(p);
+                continue;
+            }
+            if p.extension().is_none_or(|x| x != "rs") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&p).unwrap();
+            let lines: Vec<&str> = text.lines().collect();
+            for (i, l) in lines.iter().enumerate() {
+                if l.contains("fn zether_") {
+                    control += 1;
+                }
+                if !l.contains("fn zether_anon_") {
+                    continue;
+                }
+                let above = lines[i.saturating_sub(3)..i].join("\n");
+                if !above.contains("feature = \"zether-anon\"") && !module_gated(&root, &p) {
+                    bad.push(format!("{}:{}", p.display(), i + 1));
+                }
+            }
+        }
+    }
+    (bad, control)
+}
+
+/// Whether `file`'s module, or a module above it, is declared under `feature = "zether-anon"` (its `mod` line in the parent
+/// module's file: `lib.rs`, `mod.rs` or the directory's own `.rs`).
+fn module_gated(root: &std::path::Path, file: &std::path::Path) -> bool {
+    let is_mod = file.file_name().is_some_and(|n| n == "mod.rs");
+    let (stem, dir) = if is_mod {
+        let d = file.parent().unwrap();
+        (
+            d.file_name().unwrap().to_str().unwrap().to_string(),
+            d.parent().unwrap(),
+        )
+    } else {
+        (
+            file.file_stem().unwrap().to_str().unwrap().to_string(),
+            file.parent().unwrap(),
+        )
+    };
+    if file == root.join("lib.rs") {
+        return false;
+    }
+    let parent = if dir == root {
+        root.join("lib.rs")
+    } else if dir.join("mod.rs").exists() {
+        dir.join("mod.rs")
+    } else {
+        dir.with_extension("rs")
+    };
+    let Ok(t) = std::fs::read_to_string(&parent) else {
+        return false;
+    };
+    let l: Vec<&str> = t.lines().collect();
+    let own = l.iter().enumerate().any(|(i, x)| {
+        let x = x.trim_start();
+        (x.starts_with(&format!("mod {stem};")) || x.contains(&format!(" mod {stem};")))
+            && l[i.saturating_sub(3)..i]
+                .join("\n")
+                .contains("feature = \"zether-anon\"")
+    });
+    own || module_gated(root, &parent)
 }
