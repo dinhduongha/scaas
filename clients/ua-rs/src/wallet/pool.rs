@@ -41,7 +41,7 @@ mod custody;
 mod delivery;
 mod deposit;
 mod hidden;
-mod issue;
+use super::issue;
 mod kept;
 mod ragequit;
 mod recover;
@@ -66,7 +66,6 @@ pub use deposit::{
 #[cfg(feature = "vectors")]
 pub use hidden::vectors_deposit_hidden_row;
 pub use hidden::{DepositBytes, HiddenDeposit, HiddenDepositArgs};
-pub use issue::RequestShown;
 #[cfg(feature = "vectors")]
 pub use kept::{vectors_box_key_aad, vectors_pool_entry_parses, vectors_record_key_aad};
 pub use kept::{
@@ -238,6 +237,22 @@ pub struct ZetherPoolSpend {
     chain_uid: Word,
     token: [u8; 20],
     secret: Handle,
+}
+
+/// The Zether handle as the issuance check's issuer (`issue.rs`, one for both families): family 1, `a_k` 32 B.
+impl issue::Issuer for ZetherPoolSpend {
+    fn pool(&self) -> (Word, Word, [u8; 20]) {
+        (self.ua, self.chain_uid, self.token)
+    }
+    fn family(&self) -> u8 {
+        1
+    }
+    fn kem_pk(&self, version: u64) -> Result<Vec<u8>> {
+        Ok(super::kem::payment_kem_key_of(&self.secret, self.ua, 1, version)?.kem_pk())
+    }
+    fn addr(&self, version: u64, k: u32) -> Result<Vec<u8>> {
+        Ok(self.address(version, k)?.to_vec())
+    }
 }
 
 impl ZetherPoolSpend {

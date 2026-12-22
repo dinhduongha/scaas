@@ -60,6 +60,11 @@ pub mod pairing;
 mod pairing;
 #[cfg(feature = "wallet")]
 mod policy;
+// the payment request's issuance check, one for both pool families (pqz-pool L3 controller call 6): the Zether pool's
+// file, compiled under either pool feature
+#[cfg(any(feature = "zether", feature = "pqz"))]
+#[path = "pool/issue.rs"]
+pub(crate) mod issue;
 #[cfg(feature = "zether")]
 mod pool;
 #[cfg(feature = "app-core")]
@@ -138,6 +143,8 @@ pub(crate) use eip712::{
 };
 #[cfg(feature = "app-core")]
 pub use file::SealedFile;
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub use issue::RequestShown;
 #[cfg(feature = "wallet")]
 pub use kem::{
     is_kem_holder, kem_encaps, KemKeyPair, KemVersionShown, PaymentKemKey, PaymentKemRecord,
@@ -179,7 +186,7 @@ pub use pool::{
 #[cfg(feature = "zether")]
 pub use pool::{
     custody_check, CustodyAsked, CustodyAttestation, CustodyAttested, CustodyMember, CustodyRecord,
-    CustodyShown, CustodyVerdict, RequestShown,
+    CustodyShown, CustodyVerdict,
 };
 #[cfg(feature = "zether")]
 pub use pool::{

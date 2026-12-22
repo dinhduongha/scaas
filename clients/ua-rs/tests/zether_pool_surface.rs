@@ -57,6 +57,8 @@ const ROUTES: &[(&str, &str, &str, &str)] = &[
     ("arweave.rs", "sig_type", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("bls_multi.rs", "verify_sig", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("bls_multi.rs", "member_sign", "c", "sees no struct: the bls12381-multi primitive over a finished uaMessage, the caller's secret"),
+    ("facade/pqz_pool/keys.rs", "sign", "-", "not a route: the PQZ pool's signing placeholder, refuses KindUnavailable (pqz-pool L3 Task 2; Task 11 builds it)"),
+    ("facade/pqz_pool/request.rs", "sign_payment_request", "a", "checked call (pqz-pool L3 Task 6, RequestShown; issue.rs's check with family 2)"),
     ("falcon/soft.rs", "sign", "c", "sees no struct: the FN-DSA primitive, the caller's key"),
     ("families/soroban.rs", "signed_op", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("frost.rs", "sign", "c", "sees no struct: the FROST primitive over a given message"),

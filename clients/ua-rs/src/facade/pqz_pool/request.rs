@@ -1,0 +1,294 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The payment request's issuance check and the payer's checks (pqz-pool L3 Task 6; ua-rs spec PQP-0090's issuance,
+//! bundle and published-request paragraphs, PQP-0092's payer checks, PQP-0115; ZAP-0054's `kemPkHash` word, owner
+//! 2026-12-13).
+//!
+//! **One rule for both families** (controller call 6): the same-seed check, the request form, the published record's
+//! check (its `kemPkHash` the rebuilt key's hash or zero, nothing else; its `seq` the token's current
+//! `paymentRequestCount`) and the `msig` cosigner's check are `crate::wallet::issue`'s (the Zether round's), called here with family 2
+//! through [`Issuing`]. Written here, PQZ only: `a_k` at the hash instance the token's `poolPsid` word names (a set and
+//! `hashMatrix` the caller names that are not that instance's: `PqzSetMismatch`, before any derivation; Codex ALL-1),
+//! the payout-key bundle against the issuer's own canonical record at the token's scope (`pqzKeyHash` as the registry
+//! computes it, `keyHashOf(0x0142, pqzKey)`; `openKemHash` the opening key's `keccak256`, zero without one), and the
+//! payer's checks of a request form.
+//!
+//! **Issuance** ([`PqzPoolSpend::issue_request`], also on the view tiers): the caller's statement that its registry
+//! reads agreed (ARCH-POS-0015's decryption-read rule, which it meets) first, else `Argument`; then the instance; then
+//! a bundle's checks (`Argument`); then the shared check: the family-2 KEM key of `(ua, version)` this slot rebuilds
+//! hashes to the registered `kemPkHash` (`KemHashMismatch`), `k ≥ 1`. Nothing is issued on any refusal. **The
+//! published record** ([`PqzPoolSpend::sign_payment_request`]): the agreement, the instance, then the shared check at
+//! the read `paymentRequestCount`. **The payer** ([`PqzPoolRequest::payer_check`]), on a form PQP-0115's reader passed
+//! (lengths, family 2, `k ≥ 1`, every `a_k` word `< q`, the bundle's form): the instance; the chain word and the token
+//! paid (`AnonRequestForeign`); `kemPk` against `kemPkHash` (`KemHashMismatch`); for a hidden PQZ-account payout the
+//! bundle (a note-only request refused), its scope the token's, its two hashes from its bytes, and the key the caller
+//! already holds for its `(ua, version)` (`Argument`). Each refusal comes before any proving call. Public data only.
+//! PQZ ≠ Zether: no Zether pool code is called. UNAUDITED.
+use super::keys::Slot;
+use super::wire::{pool_set, read_bundle, PqzPoolBundle, PqzPoolRequest};
+use super::{PqzPoolFull, PqzPoolIncoming, PqzPoolSpend};
+use crate::ua_portable::PaymentRequestRecord;
+use crate::wallet::issue::{Issuer, RequestShown};
+use crate::wallet::{Error, Result, UaKey};
+use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
+use pqz_ffi::stmt::pool::{PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2};
+use serde_json::Value;
+
+/// The PQZ pool's payment KEM family (PQP-0080).
+const FAMILY: u8 = 2;
+/// The registry's kind of a PQZ key in `keyHashOf` (the PQ holder's PQZ key attribute).
+const PQZ_KEY_KIND: u16 = 0x0142;
+
+/// The token a request is issued for or paid to: its chain word and address, the set and `hashMatrix` the caller
+/// names, and the token's `poolPsid()` word as read (PQP-0051's pool id of one set and matrix).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PqzPoolToken {
+    pub chain_uid: [u8; 32],
+    pub token: [u8; 20],
+    pub set: PoolSet,
+    pub matrix: PoolMatrix,
+    pub pool_psid: [u8; 32],
+}
+
+/// The issuer's own current canonical PQZ key record at the token's scope, as read (PQP-0092): its scope (1
+/// `registry`, 2 `offchain-shared`, 3 `offchain-token`), version, `pqzKeyHash` and `openKemHash` (zero without an
+/// opening key, and for `registry`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PqzPoolKeyRecord {
+    pub scope: u8,
+    pub version: u64,
+    pub pqz_key_hash: [u8; 32],
+    pub open_kem_hash: [u8; 32],
+}
+
+/// What an issuance reads: the registered `kemPkHash` of `(ua, 2, version)`, for a bundle the issuer's own record
+/// ([`PqzPoolKeyRecord`]), and the caller's statement that the reads agreed (without it: `Argument`, nothing issued).
+#[derive(Clone, Copy, Debug)]
+pub struct PqzPoolIssueRead {
+    pub kem_pk_hash: [u8; 32],
+    pub record: Option<PqzPoolKeyRecord>,
+    pub reads_agreed: bool,
+}
+
+/// What a published record's signature reads: the registered `kemPkHash` of `(ua, 2, kemVersion)`, the token's
+/// `paymentRequestCount(ua, 2, token)`, and the caller's statement that the reads agreed (without it: `Argument`).
+#[derive(Clone, Copy, Debug)]
+pub struct PqzPoolPublishRead {
+    pub kem_pk_hash: [u8; 32],
+    pub request_count: u32,
+    pub reads_agreed: bool,
+}
+
+/// What the payer pays on a request: a pool note (a deposit or a pass, delivered through the family-2 KEM and `a_k`),
+/// or a hidden PQZ-account payout (a merged hidden withdraw, or a step A naming it), which takes the request's bundle,
+/// of the scope the token paid takes, and, when the caller already holds the key from the pages for the bundle's
+/// `(ua, version)`, that key.
+#[derive(Clone, Copy, Debug)]
+pub enum PqzPoolPayout<'a> {
+    Note,
+    HiddenAccount { scope: u8, held: Option<&'a [u8]> },
+}
+
+/// `pqzKeyHash` as the registry computes it: `keyHashOf(0x0142, pqzKey)` (never the key's plain `keccak256`).
+pub fn pqz_key_hash(pqz_key: &[u8]) -> Result<[u8; 32]> {
+    crate::key_hash_of(PQZ_KEY_KIND, pqz_key)
+        .ok()
+        .flatten()
+        .ok_or(Error::Argument)
+}
+
+/// The hash instance the token's `poolPsid` names, at the build's set: the caller's set and matrix must be it
+/// (`PqzSetMismatch`; a word that names no pool of the build's set too).
+fn instance(t: &PqzPoolToken) -> Result<(PoolSet, PoolMatrix)> {
+    let set = pool_set()?;
+    let m = if t.pool_psid == PQZH_POOL_ID_MDS {
+        PoolMatrix::Mds
+    } else if t.pool_psid == PQZH_POOL_ID_P2 {
+        PoolMatrix::P2
+    } else {
+        return Err(Error::PqzSetMismatch);
+    };
+    if (t.set, t.matrix) != (set, m) {
+        return Err(Error::PqzSetMismatch);
+    }
+    Ok((set, m))
+}
+
+/// `Argument` unless the caller states that its reads agreed.
+fn agreed(reads_agreed: bool) -> Result<()> {
+    reads_agreed.then_some(()).ok_or(Error::Argument)
+}
+
+/// The bundle's two hashes recomputed from its bytes: `pqzKeyHash` from `pqzKey`, and on an `offchain` scope
+/// `openKemHash` from `openKem` (zero without one, never the hash of empty bytes). `Argument`.
+fn bundle_hashes(b: &PqzPoolBundle) -> Result<()> {
+    if b.pqz_key_hash != pqz_key_hash(&b.pqz_key)? {
+        return Err(Error::Argument);
+    }
+    let open = b.open_kem.as_deref().map_or([0; 32], crate::keccak256);
+    if b.scope != 1 && b.open_kem_hash != Some(open) {
+        return Err(Error::Argument);
+    }
+    Ok(())
+}
+
+/// The bundle equal to the issuer's record: its hashes from its bytes, then the scope, the version, `pqzKeyHash` and,
+/// on an `offchain` scope, `openKemHash` (`Argument`).
+fn on_record(b: &PqzPoolBundle, r: &PqzPoolKeyRecord) -> Result<()> {
+    bundle_hashes(b)?;
+    if (b.scope, b.version, b.pqz_key_hash) != (r.scope, r.version, r.pqz_key_hash) {
+        return Err(Error::Argument);
+    }
+    if b.scope != 1 && b.open_kem_hash != Some(r.open_kem_hash) {
+        return Err(Error::Argument);
+    }
+    Ok(())
+}
+
+/// A slot issuing for one token at the instance its `poolPsid` names: the shared check's family-2 issuer.
+struct Issuing<'a> {
+    slot: &'a Slot,
+    t: &'a PqzPoolToken,
+    set: PoolSet,
+    m: PoolMatrix,
+}
+
+impl<'a> Issuing<'a> {
+    fn at(slot: &'a Slot, t: &'a PqzPoolToken) -> Result<Self> {
+        let (set, m) = instance(t)?;
+        Ok(Issuing { slot, t, set, m })
+    }
+}
+
+impl Issuer for Issuing<'_> {
+    fn pool(&self) -> ([u8; 32], [u8; 32], [u8; 20]) {
+        (self.slot.ua, self.t.chain_uid, self.t.token)
+    }
+    fn family(&self) -> u8 {
+        FAMILY
+    }
+    fn kem_pk(&self, version: u64) -> Result<Vec<u8>> {
+        Ok(self.slot.payment_kem(version)?.kem_pk())
+    }
+    fn addr(&self, version: u64, k: u32) -> Result<Vec<u8>> {
+        let a = self.slot.address(self.set, self.m, version, k)?;
+        Ok(a.iter().flat_map(|w| w.to_be_bytes()).collect())
+    }
+}
+
+impl Slot {
+    fn issue_request(
+        &self,
+        t: &PqzPoolToken,
+        version: u64,
+        k: u32,
+        read: &PqzPoolIssueRead,
+        bundle: Option<&Value>,
+    ) -> Result<Value> {
+        agreed(read.reads_agreed)?;
+        let i = Issuing::at(self, t)?;
+        if let Some(b) = bundle {
+            on_record(
+                &read_bundle(b)?,
+                read.record.as_ref().ok_or(Error::Argument)?,
+            )?;
+        }
+        let mut f = i.issue(version, k, &read.kem_pk_hash)?;
+        if let Some(b) = bundle {
+            f["bundle"] = b.clone();
+        }
+        Ok(f)
+    }
+}
+
+impl PqzPoolSpend {
+    /// A payment request of this handle's UA for the token `t`, under payment KEM `version` at `k ≥ 1`, in PQP-0115's
+    /// named fields (module doc): issued only when the reads agreed, `t`'s instance is its `poolPsid`'s, this seed's
+    /// family-2 key of `version` hashes to `read.kem_pk_hash`, and a `bundle` (the request's `bundle` field, from the
+    /// UA's own record) equals `read.record`. A request without a bundle is note-only.
+    pub fn issue_request(
+        &self,
+        t: &PqzPoolToken,
+        version: u64,
+        k: u32,
+        read: &PqzPoolIssueRead,
+        bundle: Option<&Value>,
+    ) -> Result<Value> {
+        self.0.issue_request(t, version, k, read, bundle)
+    }
+
+    /// `key`'s signature of the published request `r` (`setPaymentRequest`; ZAP-0054: note-only) after the check: the
+    /// reads agreed (`Argument`), `t`'s instance its `poolPsid`'s (`PqzSetMismatch`), `r` of this UA, family 2 and
+    /// `t`'s pool, its `seq` `read.request_count`, its `a_k` this seed's of `(kemVersion, k)` (`Argument`), the key's
+    /// hash `read.kem_pk_hash` and `r.kem_pk_hash` that hash or zero (`KemHashMismatch`), then `shown` equal to `r`
+    /// (`Argument`). The UA's own key signs under `PURPOSE_PAYMENT_KEM`; another key as a member of the `msig` `r.ua`.
+    pub fn sign_payment_request(
+        &self,
+        key: &UaKey,
+        t: &PqzPoolToken,
+        r: &PaymentRequestRecord,
+        read: &PqzPoolPublishRead,
+        shown: &RequestShown,
+    ) -> Result<Vec<u8>> {
+        agreed(read.reads_agreed)?;
+        Issuing::at(&self.0, t)?.sign_current(key, r, &read.kem_pk_hash, shown, read.request_count)
+    }
+}
+
+impl PqzPoolFull {
+    /// [`PqzPoolSpend::issue_request`] from this handle's KEM root and `fvkSeed`, `ak`.
+    pub fn issue_request(
+        &self,
+        t: &PqzPoolToken,
+        version: u64,
+        k: u32,
+        read: &PqzPoolIssueRead,
+        bundle: Option<&Value>,
+    ) -> Result<Value> {
+        self.0.issue_request(t, version, k, read, bundle)
+    }
+}
+
+impl PqzPoolIncoming {
+    /// [`PqzPoolSpend::issue_request`] from this handle's KEM part and `o` (a per-version handle: its own version only,
+    /// another `Argument`). Which pools it may issue for is the SDK's (PQP-0126's Changes of 2026-12-14).
+    pub fn issue_request(
+        &self,
+        t: &PqzPoolToken,
+        version: u64,
+        k: u32,
+        read: &PqzPoolIssueRead,
+        bundle: Option<&Value>,
+    ) -> Result<Value> {
+        self.0.issue_request(t, version, k, read, bundle)
+    }
+}
+
+impl PqzPoolRequest {
+    /// The payer's checks (module doc) of this request for the token `t` and the payout `payout`: `PqzSetMismatch`,
+    /// `AnonRequestForeign`, `KemHashMismatch`, else `Argument` (a hidden payout on a note-only request, the bundle's
+    /// scope, hashes or held key). Nothing is decrypted; the caller proves only after `Ok`.
+    pub fn payer_check(&self, t: &PqzPoolToken, payout: &PqzPoolPayout<'_>) -> Result<()> {
+        instance(t)?;
+        if self.chain_uid != t.chain_uid {
+            return Err(Error::AnonRequestForeign);
+        }
+        if self.token != t.token {
+            return Err(Error::AnonRequestForeign);
+        }
+        if crate::keccak256(&self.kem_pk) != self.kem_pk_hash {
+            return Err(Error::KemHashMismatch);
+        }
+        let PqzPoolPayout::HiddenAccount { scope, held } = payout else {
+            return Ok(());
+        };
+        let b = self.bundle.as_ref().ok_or(Error::Argument)?;
+        if b.scope != *scope {
+            return Err(Error::Argument);
+        }
+        bundle_hashes(b)?;
+        if held.is_some_and(|k| k != b.pqz_key.as_slice()) {
+            return Err(Error::Argument);
+        }
+        Ok(())
+    }
+}

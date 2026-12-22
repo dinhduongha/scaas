@@ -3,11 +3,13 @@
 //! `ua-rs` holds the keys and gives the ABI; the pool hash, the statements and the proofs stay in `pqz-core`
 //! (`pqz_ffi::pool`). Task 1: the seed derivations and the key chain ([`derive`], PQP-0090); Task 2: the three key tiers
 //! as handles in the key worker ([`keys`], PQP-0126); Task 3: the view keys' export and import ([`viewkey`], PQP-0126); Task 5: the wire forms of the payment request, its
-//! bundle and the resend ([`wire`], PQP-0115).
+//! bundle and the resend ([`wire`], PQP-0115); Task 6: the issuance check and the payer's checks ([`request`], PQP-0090,
+//! PQP-0092).
 //! PQZ ≠ Zether. UNAUDITED.
 
 mod derive;
 mod keys;
+mod request;
 mod viewkey;
 mod wire;
 
@@ -19,7 +21,13 @@ pub use derive::vectors::{
 };
 pub use derive::{Branch, Elem, Line, MemoId, Spent};
 pub(crate) use keys::spend;
+#[cfg(feature = "vectors")]
+pub use keys::vectors_pqz_pool_proves;
 pub use keys::{PqzPoolFull, PqzPoolIncoming, PqzPoolSpend};
+pub use request::{
+    pqz_key_hash, PqzPoolIssueRead, PqzPoolKeyRecord, PqzPoolPayout, PqzPoolPublishRead,
+    PqzPoolToken,
+};
 pub(crate) use viewkey::view_import;
 #[cfg(feature = "vectors")]
 pub use viewkey::{vectors_pqz_pool_view_parses, vectors_pqz_pool_views};

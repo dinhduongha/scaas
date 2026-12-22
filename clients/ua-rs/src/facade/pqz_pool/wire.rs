@@ -8,7 +8,7 @@
 //! only on a request offering a hidden PQZ-account payout, never on a published one (ZAP-0054: note-only); its `scope` 1
 //! `registry` (no opening field), 2 `offchain-shared` or 3 `offchain-token` (`openKemHash` always, zero exactly when
 //! `openKem` is absent); `pqzKey` the build's PQZ key length. The payer's checks against a held key or the registry
-//! (`KemHashMismatch`, the bundle's hashes, chain and token) are Task 6's. A build without a pool (`n2816-kmax65536`)
+//! (`KemHashMismatch`, the bundle's hashes, chain and token) are Task 6's ([`super::request`]). A build without a pool (`n2816-kmax65536`)
 //! answers `PqzSetMismatch` (controller call 8). Zether ≠ PQZ: the Zether forms' shape (ZAP-0076), not their code. Public
 //! data only. UNAUDITED.
 use super::derive::q_of;
@@ -57,7 +57,7 @@ pub fn vectors_pqz_pool_wire_decodes() -> usize {
 }
 
 /// The build's pool set: `PqzSetMismatch` in a build without one.
-fn pool_set() -> Result<PoolSet> {
+pub(super) fn pool_set() -> Result<PoolSet> {
     PoolSet::from_name(pqz_ffi::stmt::SET).ok_or(Error::PqzSetMismatch)
 }
 
@@ -190,6 +190,13 @@ impl PqzPoolRequest {
     pub fn bundle(&self) -> Option<&PqzPoolBundle> {
         self.bundle.as_ref()
     }
+}
+
+/// A payout-key bundle alone, in the request's `bundle` form (the issuer's own, Task 6): every length first, then its
+/// scope's opening fields (`Argument`).
+pub(super) fn read_bundle(f: &Value) -> Result<PqzPoolBundle> {
+    pool_set()?;
+    bundle(lengths(f, &BUNDLE, &OPENING, None)?)
 }
 
 /// The bundle's fields (lengths checked), then its scope's opening fields.

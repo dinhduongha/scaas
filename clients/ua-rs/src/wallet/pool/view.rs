@@ -757,12 +757,15 @@ impl<T> Issuer for ZetherPoolView<T> {
     fn pool(&self) -> (Word, Word, [u8; 20]) {
         (self.ua, self.chain_uid, self.token)
     }
+    fn family(&self) -> u8 {
+        1
+    }
     fn kem_pk(&self, version: u64) -> Result<Vec<u8>> {
         let _lease = self.secret.lease();
         kem_pk_of(&self.with_secret(|s| self.kem_seed(s, version))?)
     }
-    fn addr(&self, version: u64, k: u32) -> Result<Word> {
-        self.address(version, k)
+    fn addr(&self, version: u64, k: u32) -> Result<Vec<u8>> {
+        Ok(self.address(version, k)?.to_vec())
     }
 }
 

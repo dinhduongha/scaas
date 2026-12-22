@@ -32,6 +32,16 @@ use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
 use std::sync::Arc;
 use zeroize::Zeroizing;
 
+thread_local! {
+    static PROVES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+}
+
+/// Test-only (feature `vectors`): how many proving calls this thread entered (a refusal before proving leaves it).
+#[cfg(feature = "vectors")]
+pub fn vectors_pqz_pool_proves() -> usize {
+    PROVES.with(|n| n.get())
+}
+
 /// A seed's length; a view slot's elements follow it.
 const SEED: usize = 32;
 /// The hash instances a view slot holds an element of (PQP-0010's six).
@@ -178,7 +188,7 @@ impl Slot {
 
     /// The family-2 payment KEM key of `version` (ZAP-0054) from this slot's KEM part: the root's version seed, or a
     /// one-version slot's own seed (its version only, else `Argument`).
-    fn payment_kem(&self, version: u64) -> Result<PaymentKemKey> {
+    pub(super) fn payment_kem(&self, version: u64) -> Result<PaymentKemKey> {
         let seed = self.with(|s| {
             let kem = s.get(self.kem_at()..).ok_or(Error::Argument)?;
             match self.held {
@@ -202,7 +212,13 @@ impl Slot {
     }
 
     /// `a_0` (`k = 0`) or `a_k` of payment KEM version `version` at hash instance `(set, m)`, within this tier's reach.
-    fn address(&self, set: PoolSet, m: PoolMatrix, version: u64, k: u32) -> Result<Elem> {
+    pub(super) fn address(
+        &self,
+        set: PoolSet,
+        m: PoolMatrix,
+        version: u64,
+        k: u32,
+    ) -> Result<Elem> {
         let d_line = if k == 0 {
             Line::D0
         } else {
@@ -354,8 +370,9 @@ impl PqzPoolSpend {
     }
 
     /// A proving call (a withdraw, a step B, a link): a placeholder that refuses with `KindUnavailable` until Task 12
-    /// builds it.
+    /// builds it. Each call is counted ([`vectors_pqz_pool_proves`]).
     pub fn prove(&self) -> Result<()> {
+        PROVES.with(|n| n.set(n.get() + 1));
         Err(Error::KindUnavailable)
     }
 

@@ -581,6 +581,11 @@ required-features = ["pqz"]
 name = "pqz_pool_wire"
 required-features = ["pqz"]
 
+# pqz-pool L3 Task 6 (PQP-0090, PQP-0092): the issuance check, the published record's check and the payer's checks
+[[test]]
+name = "pqz_pool_request"
+required-features = ["pqz"]
+
 # ua-rs-sign T15e: PQZ on raw words (spec no-decryption-oracle §4.3–§4.6)
 [[test]]
 name = "facade_pqz_state"
