@@ -365,7 +365,7 @@ impl super::Wallet {
         let (secret, kem_pk) = self
             .store
             .key(id, payment_kem_derive(ua, family, version))?;
-        payment_kem_built(ua, family, version, secret, kem_pk)
+        payment_kem_built(id, ua, family, version, secret, kem_pk)
     }
 }
 
@@ -380,14 +380,17 @@ fn payment_kem_derive(ua: [u8; 32], family: u8, version: u64) -> impl FnOnce(&[u
     }
 }
 
+/// The key's FIPS 203 §7.3 check runs once per store under `id`, the id it is stored under: another seed's key of the
+/// same `(ua, family, version)` (an imported view key's, `KeyId::PaymentKemIn`) is tested on its own (pqz-pool L3 Task 3).
 fn payment_kem_built(
+    id: KeyId,
     ua: [u8; 32],
     family: u8,
     version: u64,
     secret: Handle,
     kem_pk: Vec<u8>,
 ) -> Result<PaymentKemKey> {
-    secret.self_test(KeyId::PaymentKem(ua, family, version), self_test)?;
+    secret.self_test(id, self_test)?;
     let recipient = RecipientId::KemPkHash(crate::keccak256(&kem_pk));
     Ok(PaymentKemKey {
         ua,
@@ -420,7 +423,7 @@ pub(crate) fn payment_kem_key_in(
         let kem_pk = kem_pk_of(&seed)?;
         Ok((seed, kem_pk))
     })?;
-    payment_kem_built(ua, family, version, secret, kem_pk)
+    payment_kem_built(id, ua, family, version, secret, kem_pk)
 }
 
 /// [`super::Wallet::payment_kem_key`] from the store of `h`, a pool handle's own (no other wallet can be named):
@@ -435,7 +438,7 @@ pub(super) fn payment_kem_key_of(
     family_ok(family)?;
     let id = KeyId::PaymentKem(ua, family, version);
     let (secret, kem_pk) = h.derive(id, payment_kem_derive(ua, family, version))?;
-    payment_kem_built(ua, family, version, secret, kem_pk)
+    payment_kem_built(id, ua, family, version, secret, kem_pk)
 }
 
 #[cfg(feature = "zether")]

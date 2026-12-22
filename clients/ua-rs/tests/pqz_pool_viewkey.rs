@@ -370,7 +370,12 @@ fn view_key_fields_by_tier() {
             })
             .collect()
     };
-    let (pool, fvk, ivk, root) = (bytes(&u["poolSeed"]), line("fvkSeed"), line("ivkSeed"), bytes(&u["kem"]["root"]));
+    let (pool, fvk, ivk, root) = (
+        bytes(&u["poolSeed"]),
+        line("fvkSeed"),
+        line("ivkSeed"),
+        bytes(&u["kem"]["root"]),
+    );
     let ak = elems("ak");
     for r in file()["viewKeys"].as_array().unwrap() {
         let name = r["name"].as_str().unwrap();
@@ -381,17 +386,35 @@ fn view_key_fields_by_tier() {
         let ak_bytes: Vec<u8> = ak.iter().flatten().flat_map(|w| w.to_be_bytes()).collect();
         match (f.tier, f.scope) {
             (2, 0) => {
-                assert_eq!((f.seed.clone(), f.keys.clone(), f.kem.clone()), (fvk.clone(), ak.clone(), root.clone()), "{name}");
+                assert_eq!(
+                    (f.seed.clone(), f.keys.clone(), f.kem.clone()),
+                    (fvk.clone(), ak.clone(), root.clone()),
+                    "{name}"
+                );
             }
             (1, 0) => {
-                assert_eq!((f.seed.clone(), f.keys.clone(), f.kem.clone()), (ivk.clone(), elems("o"), root.clone()), "{name}");
-                assert!(!contains(&b, &fvk) && !contains(&b, &ak_bytes[..64]), "{name}: the full tier");
+                assert_eq!(
+                    (f.seed.clone(), f.keys.clone(), f.kem.clone()),
+                    (ivk.clone(), elems("o"), root.clone()),
+                    "{name}"
+                );
+                assert!(
+                    !contains(&b, &fvk) && !contains(&b, &ak_bytes[..64]),
+                    "{name}: the full tier"
+                );
             }
             (1, 1) => {
                 let v = f.version.unwrap();
-                assert_eq!((f.seed.clone(), f.keys.clone(), f.kem.clone()), (ivk_v(v), elems("o"), kem_v(v)), "{name}");
+                assert_eq!(
+                    (f.seed.clone(), f.keys.clone(), f.kem.clone()),
+                    (ivk_v(v), elems("o"), kem_v(v)),
+                    "{name}"
+                );
                 for higher in [&fvk, &ivk, &root, &ak_bytes[..64].to_vec()] {
-                    assert!(!contains(&b, higher), "{name}: a value of a higher tier or scope");
+                    assert!(
+                        !contains(&b, higher),
+                        "{name}: a value of a higher tier or scope"
+                    );
                 }
             }
             t => panic!("{name}: tier and scope {t:?}"),
@@ -400,16 +423,34 @@ fn view_key_fields_by_tier() {
     // the view handles' own exports equal the spend handle's rows
     let w = wallet("pq_kat");
     let fh = full_of(import(&w, &bytes(&row("viewKeys", "full/default")["bytes"]), ua()).unwrap());
-    let sh = incoming_of(import(&w, &bytes(&row("viewKeys", "shared/default")["bytes"]), ua()).unwrap());
+    let sh = incoming_of(
+        import(
+            &w,
+            &bytes(&row("viewKeys", "shared/default")["bytes"]),
+            ua(),
+        )
+        .unwrap(),
+    );
     for (h, rows) in [
-        (H::F(&fh), &["shared/default", "shared/entries", "version/258", "version/1"][..]),
+        (
+            H::F(&fh),
+            &[
+                "shared/default",
+                "shared/entries",
+                "version/258",
+                "version/1",
+            ][..],
+        ),
         (H::I(&sh), &["version/258", "version/1"][..]),
     ] {
         for n in rows {
             let r = row("viewKeys", n);
             let (t, b) = h.row(&r).unwrap();
             assert_eq!(hx(&b), r["bytes"].as_str().unwrap(), "{n}");
-            assert_eq!((t.tier, t.scope, t.version), (1, u8::from(version(&r).is_some()), version(&r)));
+            assert_eq!(
+                (t.tier, t.scope, t.version),
+                (1, u8::from(version(&r).is_some()), version(&r))
+            );
         }
     }
 }
@@ -422,7 +463,11 @@ fn export_refused_unconfirmed() {
     let s = w.pqz_pool_spend(ua()).unwrap();
     let fh = s.full_view().unwrap();
     let sh = s.incoming_view(None).unwrap();
-    for (h, n) in [(H::S(&s), "full/default"), (H::F(&fh), "shared/default"), (H::I(&sh), "version/1")] {
+    for (h, n) in [
+        (H::S(&s), "full/default"),
+        (H::F(&fh), "shared/default"),
+        (H::I(&sh), "version/1"),
+    ] {
         let r = row("viewKeys", n);
         let k = known(&r);
         let d = deds(&r["dedications"]);
@@ -442,7 +487,11 @@ fn export_refused_unconfirmed() {
                 ..ask
             })
             .unwrap();
-        assert_eq!(hx(&again.bytes.unwrap()), r["bytes"].as_str().unwrap(), "{n}");
+        assert_eq!(
+            hx(&again.bytes.unwrap()),
+            r["bytes"].as_str().unwrap(),
+            "{n}"
+        );
     }
 }
 
@@ -470,7 +519,9 @@ fn export_refused_on_changed_term() {
         ("scope", |t| t.scope = 1),
         ("version", |t| t.version = Some(1)),
         ("dedication", |t| t.dedications[0].version += 1),
-        ("knownVersions", |t| t.known_versions.as_mut().unwrap().push(u64::MAX)),
+        ("knownVersions", |t| {
+            t.known_versions.as_mut().unwrap().push(u64::MAX)
+        }),
         ("check", |t| t.check[31] ^= 1),
     ];
     for (name, change) in changes {
@@ -510,7 +561,14 @@ fn no_export_above_own_tier() {
         }))
     };
     let fi = full_of(import(&w, &bytes(&row("viewKeys", "full/default")["bytes"]), ua()).unwrap());
-    let si = incoming_of(import(&w, &bytes(&row("viewKeys", "shared/default")["bytes"]), ua()).unwrap());
+    let si = incoming_of(
+        import(
+            &w,
+            &bytes(&row("viewKeys", "shared/default")["bytes"]),
+            ua(),
+        )
+        .unwrap(),
+    );
     let vi = incoming_of(import(&w, &bytes(&row("viewKeys", "version/1")["bytes"]), ua()).unwrap());
     let (fw, sw, vw) = (
         s.full_view().unwrap(),
@@ -595,8 +653,9 @@ fn per_version_import_off_record_refused() {
     assert_eq!(im(&recs), "accept");
 }
 
-/// The registry read without the caller's statement that its reads agreed, and more records than 2,048, are `Argument`
-/// before the bytes are read; the statement given imports (the control).
+/// The registry read without the caller's statement that its reads agreed is `Argument` before the bytes are read; the
+/// statement given imports (the control), with more than 2,048 records too (PQP-0126: the registry bounds no count; the
+/// 2,048 cap is `knownVersions`' only).
 #[test]
 fn import_without_agreed_reads_refused() {
     let w = wallet("pq_kat");
@@ -606,7 +665,10 @@ fn import_without_agreed_reads_refused() {
         records: &recs,
         reads_agreed: false,
     };
-    assert_eq!(code(w.pqz_pool_view_import(&b, ua(), CHAIN, &no)), "Argument");
+    assert_eq!(
+        code(w.pqz_pool_view_import(&b, ua(), CHAIN, &no)),
+        "Argument"
+    );
     let many: Vec<_> = (0..2049u64)
         .map(|v| PqzPoolKemRecord {
             version: v + 1000,
@@ -614,8 +676,18 @@ fn import_without_agreed_reads_refused() {
         })
         .chain(recs.iter().copied())
         .collect();
-    assert_eq!(code(w.pqz_pool_view_import(&b, ua(), CHAIN, &agreed(&many))), "Argument");
-    assert_eq!(code(w.pqz_pool_view_import(&b, ua(), CHAIN, &agreed(&recs))), "accept");
+    let i = w
+        .pqz_pool_view_import(&b, ua(), CHAIN, &agreed(&many))
+        .unwrap();
+    assert_eq!(
+        (i.rebuilt, i.outside.len()),
+        (vec![1, 258], 2049),
+        "more than 2,048 records"
+    );
+    assert_eq!(
+        code(w.pqz_pool_view_import(&b, ua(), CHAIN, &agreed(&recs))),
+        "accept"
+    );
 }
 
 /// A shared (and a full) key whose root rebuilds no listed version is `Argument`: no record, or only another seed's; with
@@ -633,8 +705,16 @@ fn shared_import_no_listed_version_refused() {
     }];
     for n in ["shared/default", "full/default"] {
         let b = bytes(&row("viewKeys", n)["bytes"]);
-        assert_eq!(code(w.pqz_pool_view_import(&b, ua(), CHAIN, &agreed(&[]))), "Argument", "{n}");
-        assert_eq!(code(w.pqz_pool_view_import(&b, ua(), CHAIN, &agreed(&foreign))), "Argument", "{n}");
+        assert_eq!(
+            code(w.pqz_pool_view_import(&b, ua(), CHAIN, &agreed(&[]))),
+            "Argument",
+            "{n}"
+        );
+        assert_eq!(
+            code(w.pqz_pool_view_import(&b, ua(), CHAIN, &agreed(&foreign))),
+            "Argument",
+            "{n}"
+        );
         let i = import(&w, &b, ua()).unwrap();
         assert_eq!((i.rebuilt, i.outside), (vec![1, 258], vec![]), "{n}");
     }
@@ -659,7 +739,9 @@ fn two_seed_msig_shared_key() {
         let s = w.pqz_pool_spend(ua()).unwrap();
         let k = [own];
         let (_, bytes) = H::S(&s).confirmed(1, None, &[], Some(&k)).unwrap();
-        let i = a.pqz_pool_view_import(&bytes, ua(), CHAIN, &agreed(&recs)).unwrap();
+        let i = a
+            .pqz_pool_view_import(&bytes, ua(), CHAIN, &agreed(&recs))
+            .unwrap();
         assert_eq!((i.rebuilt, i.outside), (vec![own], vec![out]));
     }
 }
@@ -672,11 +754,18 @@ fn dedications_1024_accepted_1025_refused() {
     let ok = row_bytes("dedications/1024");
     let bad = row_bytes("dedications/1025");
     let (e1024, e1025) = (fields(&ok).entries, fields(&bad).entries);
-    assert_eq!((e1024.len(), e1025.len()), (POOL_VIEW_DEDICATIONS_MAX, POOL_VIEW_DEDICATIONS_MAX + 1));
+    assert_eq!(
+        (e1024.len(), e1025.len()),
+        (POOL_VIEW_DEDICATIONS_MAX, POOL_VIEW_DEDICATIONS_MAX + 1)
+    );
     let k = [1u64];
     let (_, b) = H::S(&s).confirmed(1, None, &e1024, Some(&k)).unwrap();
     assert_eq!(b, ok);
-    assert_eq!(code(H::S(&s).confirmed(1, None, &e1025, Some(&k))), "Argument", "1025 export");
+    assert_eq!(
+        code(H::S(&s).confirmed(1, None, &e1025, Some(&k))),
+        "Argument",
+        "1025 export"
+    );
     assert_eq!(code(import(&w, &ok, ua())), "accept", "1024 import");
     assert_eq!(code(import(&w, &bad, ua())), "Argument", "1025 import");
 }
@@ -696,7 +785,11 @@ fn dedication_list_form() {
     ] {
         let b = row_bytes(n);
         let e = fields(&b).entries;
-        assert_eq!(code(H::S(&s).confirmed(1, None, &e, Some(&k))), want, "{n} export");
+        assert_eq!(
+            code(H::S(&s).confirmed(1, None, &e, Some(&k))),
+            want,
+            "{n} export"
+        );
         assert_eq!(code(import(&w, &b, ua())), want, "{n} import");
     }
 }
@@ -755,7 +848,10 @@ fn import_returns_the_check() {
     let w = wallet("pq_kat");
     let r = row("viewKeys", "shared/default");
     let g = bytes(&r["bytes"]);
-    assert_eq!(hx(&import(&w, &g, ua()).unwrap().check), r["check"].as_str().unwrap());
+    assert_eq!(
+        hx(&import(&w, &g, ua()).unwrap().check),
+        r["check"].as_str().unwrap()
+    );
     let mut b = g.clone();
     let word = u64::from_be_bytes(b[66..74].try_into().unwrap());
     b[66..74].copy_from_slice(&((word + 1) % q(PoolSet::ALL[0])).to_be_bytes());
@@ -775,14 +871,25 @@ fn full_export_of_ua_without_family2_version() {
     let k = [1u64];
     let (t, b) = H::S(&s).confirmed(2, None, &[], Some(&k)).unwrap();
     assert_eq!(t.publish_step, Some("pqz_anon_publish_kem"));
+    let (ts, _) = H::S(&s).confirmed(1, None, &[], Some(&k)).unwrap();
+    assert_eq!(
+        ts.publish_step,
+        Some("pqz_anon_publish_kem"),
+        "the shared form"
+    );
     let (tv, _) = H::S(&s).confirmed(1, Some(1), &[], None).unwrap();
     assert_eq!(tv.publish_step, None);
-    assert_eq!(code(w.pqz_pool_view_import(&b, ua(), CHAIN, &agreed(&[]))), "Argument");
+    assert_eq!(
+        code(w.pqz_pool_view_import(&b, ua(), CHAIN, &agreed(&[]))),
+        "Argument"
+    );
     let published = [PqzPoolKemRecord {
         version: 1,
         kem_pk_hash: w.payment_kem_key(ua(), 2, 1).unwrap().kem_pk_hash(),
     }];
-    let i = w.pqz_pool_view_import(&b, ua(), CHAIN, &agreed(&published)).unwrap();
+    let i = w
+        .pqz_pool_view_import(&b, ua(), CHAIN, &agreed(&published))
+        .unwrap();
     assert_eq!((i.tier, i.rebuilt), (2, vec![1]));
 }
 
@@ -794,7 +901,13 @@ fn full_export_of_ua_without_family2_version() {
 fn export_same_bytes_in_every_pool_build() {
     let names: Vec<String> = instances()
         .iter()
-        .map(|(s, m)| format!("{}/{}", s.name(), if *m == PoolMatrix::Mds { "mds" } else { "p2" }))
+        .map(|(s, m)| {
+            format!(
+                "{}/{}",
+                s.name(),
+                if *m == PoolMatrix::Mds { "mds" } else { "p2" }
+            )
+        })
         .collect();
     let listed: Vec<String> = file()["instances"]
         .as_array()
@@ -829,7 +942,12 @@ fn export_same_bytes_in_every_pool_build() {
 fn known_versions_rows() {
     let w = wallet("pq_kat");
     let s = w.pqz_pool_spend(ua()).unwrap();
-    for n in ["full/default", "shared/default", "full/entries", "shared/entries"] {
+    for n in [
+        "full/default",
+        "shared/default",
+        "full/entries",
+        "shared/entries",
+    ] {
         let r = row("viewKeys", n);
         let kv = known(&r).unwrap();
         if n.ends_with("default") {
@@ -839,7 +957,11 @@ fn known_versions_rows() {
         }
         let (_, b) = H::S(&s).row(&r).unwrap();
         assert_eq!(hx(&b), r["bytes"].as_str().unwrap(), "{n}");
-        assert_eq!(import(&w, &b, ua()).unwrap().known_versions, Some(kv), "{n}");
+        assert_eq!(
+            import(&w, &b, ua()).unwrap().known_versions,
+            Some(kv),
+            "{n}"
+        );
     }
 }
 
@@ -868,7 +990,11 @@ fn known_versions_refusals() {
     let many: Vec<u64> = (1..=2049).collect();
     assert_eq!(ex(None, &many), "Argument");
     assert_eq!(ex(Some(258), &[258]), "Argument", "scope 1 with the field");
-    assert_eq!(code(H::S(&s).confirmed(1, None, &[], None)), "Argument", "scope 0 without it");
+    assert_eq!(
+        code(H::S(&s).confirmed(1, None, &[], None)),
+        "Argument",
+        "scope 0 without it"
+    );
     assert_eq!(ex(None, &many[..2048]), "accept");
 }
 
@@ -898,7 +1024,10 @@ fn scope_1_export_carries_no_known_versions() {
     assert_eq!(t.known_versions, None);
     assert_eq!(b.len(), HEAD + 104 + 2 + 60 * d.len() + 32);
     assert_eq!(fields(&b).known, None);
-    assert_eq!(code(H::S(&s).confirmed(1, Some(258), &d, Some(&[]))), "Argument");
+    assert_eq!(
+        code(H::S(&s).confirmed(1, Some(258), &d, Some(&[]))),
+        "Argument"
+    );
 }
 
 /// C-1: the import returns a per-version handle's scope, version and carried entries byte for byte, so the SDK decides
@@ -920,7 +1049,9 @@ fn per_version_import_returns_scope_version_and_entries() {
     };
     for (v, d) in [(2, vec![t]), (1, vec![])] {
         let (_, b) = H::S(&s).confirmed(1, Some(v), &d, None).unwrap();
-        let i = w.pqz_pool_view_import(&b, ua(), CHAIN, &agreed(&recs)).unwrap();
+        let i = w
+            .pqz_pool_view_import(&b, ua(), CHAIN, &agreed(&recs))
+            .unwrap();
         assert_eq!((i.tier, i.scope, i.version), (1, 1, Some(v)));
         assert_eq!(i.dedications, d);
         assert_eq!(incoming_of(i).version(), Some(v));
@@ -953,14 +1084,39 @@ fn imported_kem_key_is_its_own_seeds() {
     let (_, shared) = H::S(&o).confirmed(1, None, &[], Some(&k)).unwrap();
     let (_, full) = H::S(&o).confirmed(2, None, &[], Some(&k)).unwrap();
     let (_, one) = H::S(&o).confirmed(1, Some(7), &[], None).unwrap();
-    let si = incoming_of(w.pqz_pool_view_import(&shared, ua(), CHAIN, &agreed(&recs)).unwrap());
-    let fi = full_of(w.pqz_pool_view_import(&full, ua(), CHAIN, &agreed(&recs)).unwrap());
-    let vi = incoming_of(w.pqz_pool_view_import(&one, ua(), CHAIN, &agreed(&recs)).unwrap());
+    let si = incoming_of(
+        w.pqz_pool_view_import(&shared, ua(), CHAIN, &agreed(&recs))
+            .unwrap(),
+    );
+    let fi = full_of(
+        w.pqz_pool_view_import(&full, ua(), CHAIN, &agreed(&recs))
+            .unwrap(),
+    );
+    let vi = incoming_of(
+        w.pqz_pool_view_import(&one, ua(), CHAIN, &agreed(&recs))
+            .unwrap(),
+    );
     for (i, v) in [1, 7].into_iter().enumerate() {
-        assert_eq!(si.payment_kem_key(v).unwrap().kem_pk_hash(), theirs[i], "shared v{v}");
-        assert_eq!(fi.payment_kem_key(v).unwrap().kem_pk_hash(), theirs[i], "full v{v}");
-        assert_eq!(w.payment_kem_key(ua(), 2, v).unwrap().kem_pk_hash(), own[i], "own v{v}");
-        assert_eq!(mine.payment_kem_key(v).unwrap().kem_pk_hash(), own[i], "own tier v{v}");
+        assert_eq!(
+            si.payment_kem_key(v).unwrap().kem_pk_hash(),
+            theirs[i],
+            "shared v{v}"
+        );
+        assert_eq!(
+            fi.payment_kem_key(v).unwrap().kem_pk_hash(),
+            theirs[i],
+            "full v{v}"
+        );
+        assert_eq!(
+            w.payment_kem_key(ua(), 2, v).unwrap().kem_pk_hash(),
+            own[i],
+            "own v{v}"
+        );
+        assert_eq!(
+            mine.payment_kem_key(v).unwrap().kem_pk_hash(),
+            own[i],
+            "own tier v{v}"
+        );
     }
     assert_eq!(vi.payment_kem_key(7).unwrap().kem_pk_hash(), theirs[1]);
 }
@@ -984,4 +1140,85 @@ fn no_pool_build_exports_nothing() {
     let want = if nopool { "PqzSetMismatch" } else { "accept" };
     assert_eq!(code(s.view_key_export(&ask)), want);
     assert_eq!(code(import(&w, &b, ua())), want);
+}
+
+/// `lock()` revokes an imported handle (it lives in the importing wallet's arena): its address, payment KEM key and
+/// export each `KeyRevoked` after the lock; before it, each answers (the controls).
+#[test]
+fn lock_revokes_imported_handle() {
+    let w = wallet("pq_kat");
+    let f = full_of(import(&w, &row_bytes("genuine/full"), ua()).unwrap());
+    let i = incoming_of(import(&w, &row_bytes("genuine/shared"), ua()).unwrap());
+    let set = PoolSet::ALL[0];
+    let ask = ViewKeyAsk {
+        tier: 1,
+        version: Some(1),
+        dedications: &[],
+        known_versions: None,
+        confirmed: None,
+    };
+    let calls = |name: &str, want: Option<&str>| {
+        let got = [
+            ("full address", code(f.address(set, PoolMatrix::Mds, 0, 0))),
+            ("full payment_kem_key", code(f.payment_kem_key(1))),
+            ("full export", code(f.view_key_export(&ask))),
+            (
+                "incoming address",
+                code(i.address(set, PoolMatrix::Mds, 0, 0)),
+            ),
+            ("incoming payment_kem_key", code(i.payment_kem_key(1))),
+            ("incoming export", code(i.view_key_export(&ask))),
+        ];
+        for (call, c) in got {
+            assert_eq!(c, want.unwrap_or("accept"), "{name}: {call}");
+        }
+    };
+    calls("before lock", None);
+    w.lock();
+    calls("after lock", Some("KeyRevoked"));
+}
+
+/// The FIPS 203 §7.3 check runs on an imported key of another seed (review fix round 1): this wallet's own key of
+/// `(ua, 2, v)` tested first, the first `payment_kem_key(v)` of each imported handle tests once more, a second call does
+/// not.
+#[cfg(feature = "vectors")]
+#[test]
+fn imported_kem_key_self_tested() {
+    let w = wallet("pq_kat");
+    let other = wallet("bip39_test");
+    let theirs = |v| other.payment_kem_key(ua(), 2, v).unwrap().kem_pk_hash();
+    let recs = [1, 7].map(|v| PqzPoolKemRecord {
+        version: v,
+        kem_pk_hash: theirs(v),
+    });
+    for v in [1, 7] {
+        w.payment_kem_key(ua(), 2, v).unwrap();
+    }
+    let o = other.pqz_pool_spend(ua()).unwrap();
+    let k = [1u64, 7];
+    let (_, shared) = H::S(&o).confirmed(1, None, &[], Some(&k)).unwrap();
+    let (_, one) = H::S(&o).confirmed(1, Some(7), &[], None).unwrap();
+    let si = incoming_of(
+        w.pqz_pool_view_import(&shared, ua(), CHAIN, &agreed(&recs))
+            .unwrap(),
+    );
+    let vi = incoming_of(
+        w.pqz_pool_view_import(&one, ua(), CHAIN, &agreed(&recs))
+            .unwrap(),
+    );
+    for (name, h, v) in [("shared", &si, 1), ("shared", &si, 7), ("version", &vi, 7)] {
+        let before = w.vectors_kem_self_tests().unwrap();
+        assert_eq!(h.payment_kem_key(v).unwrap().kem_pk_hash(), theirs(v));
+        assert_eq!(
+            w.vectors_kem_self_tests().unwrap(),
+            before + 1,
+            "{name} v{v}: no self-test"
+        );
+        h.payment_kem_key(v).unwrap();
+        assert_eq!(
+            w.vectors_kem_self_tests().unwrap(),
+            before + 1,
+            "{name} v{v}: tested twice"
+        );
+    }
 }

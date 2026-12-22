@@ -130,4 +130,18 @@ TASKS["3"] = [
         _t3("imported_kem_key_is_its_own_seeds"),
         "shared v1",
     ),
+    (
+        # review fix round 1 (Important 1): the FIPS 203 self-test recorded under the shared id again, so another seed's
+        # imported key of the same (ua, family, version) goes untested
+        "kem-self-test-shared-id",
+        [
+            (
+                _KEM,
+                "    secret.self_test(id, self_test)?;\n    let recipient",
+                "    secret.self_test(KeyId::PaymentKem(ua, family, version), self_test)?;\n    let recipient",
+            )
+        ],
+        _t3("imported_kem_key_self_tested"),
+        "shared v1: no self-test",
+    ),
 ]

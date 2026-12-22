@@ -23,7 +23,9 @@
 //! statement that its registry reads agreed (ARCH-POS-0015's decryption-read rule, met by the caller); the length, fixed
 //! by the scope and both counts, before any parse; `check`; the bytes' `ua` equal to the named one; every key word `< q`
 //! of its set; the lists' form; the carried KEM key rebuilt against the registered `kemPkHash` (a per-version key its
-//! version's, a shared or full key at least one listed version, the others returned as outside the key). `ua-rs`
+//! version's, a shared or full key at least one listed version, the others returned as outside the key). The lists'
+//! form is checked before the KEM rebuild on purpose: the cheap checks go first, and the outcome is the same either
+//! way (`Argument`, nothing kept). `ua-rs`
 //! decides of the entries and `knownVersions` only their count and form: every dedication refusal is the SDK's. UNAUDITED.
 use super::derive::{q_of, Branch};
 use super::keys::{export_allowed, Slot, INSTANCES};
@@ -449,7 +451,8 @@ pub(crate) fn view_import(
 ) -> Result<PqzPoolViewImported> {
     crate::facade::release_or_unlocked()?;
     pool_build()?;
-    if !read.reads_agreed || read.records.len() > POOL_VIEW_KNOWN_VERSIONS_MAX {
+    // PQP-0126: the registry bounds no count; the records are the caller's own reads, the bytes' length bounds the key
+    if !read.reads_agreed {
         return Err(Error::Argument);
     }
     let p = parse(bytes)?;
