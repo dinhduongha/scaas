@@ -181,13 +181,17 @@ impl ZetherPoolSpend {
 impl UaKey {
     /// As a cosigner of the `msig` `r.ua`: the member signature of the record the issuing member built, when its
     /// `kemPkHash` is zero or `registered`, the version's registered hash the caller read (`KemHashMismatch`), and
-    /// `shown` equals it (ZAP-0075, `Argument`). Either family.
+    /// `shown` equals it (ZAP-0075, `Argument`); `k = 0` `Argument` first. Either family.
     pub fn cosign_payment_request(
         &self,
         r: &PaymentRequestRecord,
         registered: &Word,
         shown: &RequestShown,
     ) -> Result<Vec<u8>> {
+        // `k = 0` is no request's (every payer refuses it): nothing signed into a write-once slot (Codex P3-9)
+        if r.k == 0 {
+            return Err(Error::Argument);
+        }
         if r.kem_pk_hash != [0; 32] && r.kem_pk_hash != *registered {
             return Err(Error::KemHashMismatch);
         }

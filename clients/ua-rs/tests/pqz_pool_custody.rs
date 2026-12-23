@@ -1501,3 +1501,19 @@ fn commitments_of_the_notes_rows() {
         assert_eq!(got.unwrap(), arr(&r["memoHash"]));
     }
 }
+
+/// Codex P3-9: a role-3 record of `k = 0` (every payer refuses it; the registry stores it write-once): the attesting
+/// member's own call refuses it, and a cosigner handed one, attested by a member that lies, approves nothing.
+#[test]
+fn role3_k_zero_refused() {
+    let Some(s) = scene() else { return };
+    let mut r = s.record("A/request");
+    r.published.as_mut().unwrap().k = 0;
+    s.a.refused("the attester: k = 0", &r);
+    let a = s.forged(s.a.id, 3, r.digest());
+    assert_eq!(
+        s.check(&r, None, None, &a).err(),
+        Some(Error::Argument),
+        "the cosigner: k = 0"
+    );
+}

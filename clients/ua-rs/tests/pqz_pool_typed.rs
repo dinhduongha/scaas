@@ -1839,3 +1839,25 @@ fn chain_bound_app_route_refuses_the_pool_purposes() {
         }
     }
 }
+
+/// Codex P2-4 (PQP-0008): a `PqzPoolDigest` lane at or above the set's q is a struct the token refuses at every entry
+/// (`PoolNotCanonical`): `Argument`, the lane `q - 1` the control; a lane of the high word and one nested in a ragequit's
+/// `op` alike.
+#[test]
+fn digest_lanes_below_q() {
+    let q = pqz_ffi::stmt::Q;
+    let root = |w0: u64, w1: u64| {
+        let word = |x: u64| hx(&[[0u8; 24].as_slice(), &x.to_be_bytes()].concat());
+        json!({"chainUid": hx(&[7; 32]), "token": hx(&[0x11; 20]), "root": {"w0": word(w0), "w1": word(w1)},
+            "batch": 1, "nonce": "11", "validUntilBlock": 900})
+    };
+    let td = |m: &Value| pqz_pool_typed_data("PqzPoolAspRoot", &[0x11; 20], CHAIN, &[7; 32], m);
+    assert!(td(&root(q - 1, q - 1)).is_ok(), "q - 1");
+    assert_eq!(td(&root(q, 0)).err(), Some(Error::Argument), "w0 = q");
+    assert_eq!(td(&root(0, q)).err(), Some(Error::Argument), "w1 = q");
+    let mut op = ragequit([1; 32], false);
+    op["nullifier"] = json!({"w0": words(&[q; 8])["w0"], "w1": words(&[0; 8])["w1"]});
+    let m = json!({"op": op, "proofHash": hx(&[0; 32])});
+    let r = pqz_pool_typed_data("PqzPoolRagequitAuth", &[0x11; 20], CHAIN, &[7; 32], &m);
+    assert_eq!(r.err(), Some(Error::Argument), "nested in op");
+}

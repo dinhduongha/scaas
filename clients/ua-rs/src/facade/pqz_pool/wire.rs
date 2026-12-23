@@ -211,9 +211,12 @@ fn bundle(o: &Map<String, Value>) -> Result<PqzPoolBundle> {
         .then(|| field(o, "openKemHash").map(|h| arr::<32>(&h)))
         .transpose()?;
     let scope = s?[0];
+    // scope 2 (`offchain-shared`) always carries the opening key (`UARegistryAuxLib`: its class takes it), scope 3 as its
+    // token's `pqzOpening` says, which the payer's check holds it to (Codex P2-3)
     let opening_ok = match (scope, &open_kem_hash) {
         (1, None) => open_kem.is_none(),
-        (2 | 3, Some(h)) => open_kem.is_some() == (*h != [0; 32]),
+        (2, Some(h)) => open_kem.is_some() && *h != [0; 32],
+        (3, Some(h)) => open_kem.is_some() == (*h != [0; 32]),
         _ => false,
     };
     if !opening_ok {

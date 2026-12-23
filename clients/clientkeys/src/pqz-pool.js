@@ -379,8 +379,25 @@ export function poolCanonical(name, value) {
   };
 }
 
-/// a signed pool struct's EIP-712 digest in the token's domain, over its canonical form: `{ message, digest }`
-export function poolTypedDigest(name, { contract, chainId, chainUid }, value) {
+/// PQP-0008: every 64-bit lane of each `PqzPoolDigest` of the struct `name` valued `value`, nested ones too, below `q`
+/// (the token's `canonical` refuses any other at every entry, `PoolNotCanonical`; Codex P2-4), else `Argument`
+export function poolDigestsCanonical(name, value, q) {
+  for (const { name: n, type } of TYPES[name] ?? []) {
+    const v = value[n];
+    if (type === "PqzPoolDigest") {
+      for (const w of [v.w0, v.w1]) {
+        const x = BigInt(w);
+        for (let s = 0n; s < 256n; s += 64n)
+          if (((x >> s) & 0xffffffffffffffffn) >= BigInt(q)) refuse(`${n}: a lane >= q`);
+      }
+    } else if (TYPES[type]) poolDigestsCanonical(type, v, q);
+  }
+}
+
+/// a signed pool struct's EIP-712 digest in the token's domain, over its canonical form: `{ message, digest }`; with the
+/// set's `q` given, a digest lane at or above it is refused first (`poolDigestsCanonical`)
+export function poolTypedDigest(name, { contract, chainId, chainUid, q }, value) {
+  if (q !== undefined) poolDigestsCanonical(name, value, q);
   const message = poolCanonical(name, value);
   const digest = hashTypedData({
     types: { EIP712Domain: SALTED_DOMAIN_TYPE, ...TYPES },
@@ -778,6 +795,19 @@ function wireLengths(o, form, optional = [], nested) {
   }
 }
 
+/** A request's (or a resend's) named fields as their wire form spells them, `0x` hex of digits only (no sign, no space:
+ *  every reader the same; Codex P3-10), the bundle nested: their bytes, else `Argument`. */
+export function poolWireFields(f) {
+  return Object.fromEntries(
+    Object.entries(f).map(([n, v]) => {
+      if (typeof v !== "string") return [n, poolWireFields(v)];
+      const h = v.startsWith("0x") || v.startsWith("0X") ? v.slice(2) : v;
+      if (h.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(h)) refuse(`${n}: not hex`);
+      return [n, fromHex(h)];
+    }),
+  );
+}
+
 /** A payment request's named fields (`published`: read from the registry, note-only); `q` the set's, `pkLen` its PQZ key
  *  length. Returns `{ kemVersion, k, aK, bundle: { scope, version } | null }`. */
 export function poolRequestForm(fields, { q, pkLen, published }) {
@@ -798,7 +828,9 @@ export function poolRequestForm(fields, { q, pkLen, published }) {
     if (scope < 1 || scope > 3) refuse("scope");
     const open = "openKem" in b;
     const hashed = "openKemHash" in b;
-    if (scope === 1 ? open || hashed : !hashed || open !== b.openKemHash.some((x) => x !== 0))
+    // scope 2 (offchain-shared) always carries the opening key; scope 3 as its token's pqzOpening says (the payer's check)
+    const nonzero = hashed && b.openKemHash.some((x) => x !== 0);
+    if (scope === 1 ? open || hashed : scope === 2 ? !open || !nonzero : !hashed || open !== nonzero)
       refuse("the opening fields");
     bundle = { scope, version: word(b.version, 0) };
   }

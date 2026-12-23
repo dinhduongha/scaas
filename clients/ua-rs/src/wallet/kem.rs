@@ -752,6 +752,10 @@ impl UaKey {
             .iter()
             .zip(shown)
             .map(|(r, s)| {
+                // the registration's entry is version 1 of its family (PQP-0115; Codex P4-7)
+                if r.version != 1 {
+                    return Err(Error::Argument);
+                }
                 let k = self.own_payment_kem(r.family, r.version)?;
                 if r.ua != ua || r.kem_pk != k.kem_pk() || r.kem_pk_hash != k.kem_pk_hash() {
                     return Err(Error::Argument);

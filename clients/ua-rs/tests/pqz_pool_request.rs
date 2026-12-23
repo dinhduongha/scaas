@@ -140,7 +140,12 @@ fn offchain(f: &Value) -> Result<PqzPoolRequest> {
     PqzPoolRequest::read(f, PqzPoolRequestOrigin::OffChain)
 }
 fn hidden(scope: u8) -> PqzPoolPayout<'static> {
-    PqzPoolPayout::HiddenAccount { scope, held: None }
+    // the rows' scope-2 bundle carries the opening key, their scope-3 one none: a token of each kind
+    PqzPoolPayout::HiddenAccount {
+        scope,
+        held: None,
+        opening: scope == 2,
+    }
 }
 fn addr(h: &PqzPoolSpend, m: PoolMatrix, version: u64, k: u32) -> Vec<u8> {
     let a = h.address(own().unwrap(), m, version, k).unwrap();
@@ -1056,6 +1061,7 @@ fn payer_refuses_bundle_off_held_key() {
             &PqzPoolPayout::HiddenAccount {
                 scope: 2,
                 held: Some(k),
+                opening: true,
             },
         ))
     };
@@ -1147,5 +1153,34 @@ fn no_pool_build_refuses() {
     assert_eq!(
         code(h.issue_request(&t, 1, 1, &read_of([0; 32], None), None)),
         "PqzSetMismatch"
+    );
+}
+
+/// Codex P2-3: a scope-3 bundle's opening key follows its token's `pqzOpening`: the rows' scope-3 bundle (no opening key,
+/// the zero hash) is taken for a token without openings and refused for one with them; a scope-2 bundle always carries
+/// it (the wire refuses one without: the row `opening/shared-no-key`).
+#[test]
+fn scope3_opening_follows_the_token() {
+    if own().is_none() {
+        return;
+    }
+    let rows = Rows::load();
+    let t = rows.token(PoolMatrix::Mds);
+    let q = offchain(&rows.fields("genuine/offchain-no-opening")).unwrap();
+    let with = |opening| {
+        code(q.payer_check(
+            &t,
+            &PqzPoolPayout::HiddenAccount {
+                scope: 3,
+                held: None,
+                opening,
+            },
+        ))
+    };
+    assert_eq!(with(false), "accept", "a token without openings");
+    assert_eq!(with(true), "Argument", "a token with openings");
+    assert_eq!(
+        code(offchain(&rows.fields("opening/shared-no-key"))),
+        "Argument"
     );
 }

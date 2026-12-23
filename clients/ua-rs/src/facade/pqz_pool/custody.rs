@@ -369,7 +369,8 @@ pub fn custody_check(
             kept,
         } => {
             agreed(*reads_agreed)?;
-            if (record.ua, record.family) != (*msig, FAMILY) {
+            // `k = 0` is no request's: nothing approved for a write-once slot every payer refuses (Codex P3-9)
+            if (record.ua, record.family) != (*msig, FAMILY) || record.k == 0 {
                 return Err(Error::Argument);
             }
             if record.kem_pk_hash != [0; 32] && record.kem_pk_hash != *registered {

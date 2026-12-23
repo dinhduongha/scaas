@@ -95,11 +95,16 @@ pub struct PqzPoolPublishRead {
 /// What the payer pays on a request: a pool note (a deposit or a pass, delivered through the family-2 KEM and `a_k`),
 /// or a hidden PQZ-account payout (a merged hidden withdraw, or a step A naming it), which takes the request's bundle,
 /// of the scope the token paid takes, and, when the caller already holds the key from the pages for the bundle's
-/// `(ua, version)`, that key.
+/// `(ua, version)`, that key; `opening`, the token's `pqzOpening` as the caller read it, which a scope-3 bundle's opening key
+/// must follow (present exactly when the token has openings; Codex P2-3).
 #[derive(Clone, Copy, Debug)]
 pub enum PqzPoolPayout<'a> {
     Note,
-    HiddenAccount { scope: u8, held: Option<&'a [u8]> },
+    HiddenAccount {
+        scope: u8,
+        held: Option<&'a [u8]>,
+        opening: bool,
+    },
 }
 
 /// `pqzKeyHash` as the registry computes it: `keyHashOf(0x0142, pqzKey)` (never the key's plain `keccak256`).
@@ -301,12 +306,17 @@ impl PqzPoolRequest {
         if crate::keccak256(&self.kem_pk) != self.kem_pk_hash {
             return Err(Error::KemHashMismatch);
         }
-        let PqzPoolPayout::HiddenAccount { scope, held } = payout else {
+        let PqzPoolPayout::HiddenAccount {
+            scope,
+            held,
+            opening,
+        } = payout
+        else {
             // the note is sealed to this key: one no encapsulation takes is refused with the public inputs
             return kem_pk_check(&self.kem_pk);
         };
         let b = self.bundle.as_ref().ok_or(Error::Argument)?;
-        if b.scope != *scope {
+        if b.scope != *scope || (b.scope == 3 && b.open_kem.is_some() != *opening) {
             return Err(Error::Argument);
         }
         bundle_hashes(b)?;

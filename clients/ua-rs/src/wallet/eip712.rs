@@ -292,7 +292,8 @@ pub(crate) fn from_hex(s: &str) -> Option<Vec<u8>> {
         .strip_prefix("0x")
         .or_else(|| s.strip_prefix("0X"))
         .unwrap_or(s);
-    if !h.len().is_multiple_of(2) {
+    // hex digits only: `u8::from_str_radix` takes a sign, so "+2" read as 2 where another reader refuses it (Codex P3-10)
+    if !h.len().is_multiple_of(2) || !h.bytes().all(|c| c.is_ascii_hexdigit()) {
         return None;
     }
     (0..h.len() / 2)
@@ -1447,6 +1448,30 @@ const PQZ_POOL_STRUCTS: [&str; 10] = [
 ];
 
 /// Whether `v` names every field of struct `ty` of `types`, a nested struct's too (none of them is an array's element).
+/// Every `PqzPoolDigest` of the struct `ty` valued `v`, nested structs' included: each 64-bit lane of `w0` and `w1` below
+/// the build's set's q (`PqzPoolTypes.canonical`).
+#[cfg(feature = "pqz")]
+fn digests_canonical(types: &BTreeMap<String, Fields>, ty: &str, v: &Value) -> Result<bool> {
+    let Some(fields) = types.get(ty) else {
+        return Ok(true);
+    };
+    for (n, t) in fields {
+        let x = v.get(n).ok_or(Error::Argument)?;
+        if t == "PqzPoolDigest" {
+            for w in ["w0", "w1"] {
+                let word = encode_atom("uint256", x.get(w))?;
+                let below = |l: &[u8; 8]| u64::from_be_bytes(*l) < pqz_ffi::stmt::Q;
+                if !word.as_chunks::<8>().0.iter().all(below) {
+                    return Ok(false);
+                }
+            }
+        } else if !digests_canonical(types, t, x)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 fn complete(types: &BTreeMap<String, Fields>, ty: &str, v: &Value) -> bool {
     types.get(ty).is_none_or(|fields| {
         fields.iter().all(|(n, t)| {
@@ -1505,6 +1530,12 @@ pub fn pqz_pool_typed_data(
     };
     let td = typed_data_of(&d, None, contract, chain_id, chain_uid, message)?;
     if !complete(&td.types, primary, message) {
+        return Err(Error::Argument);
+    }
+    // PQP-0008: every lane of a `PqzPoolDigest` below the set's q, as the token's `canonical` holds them at every entry
+    // (`PoolNotCanonical`); a struct it refuses is never signed (Codex P2-4)
+    #[cfg(feature = "pqz")]
+    if !digests_canonical(&td.types, primary, &td.message)? {
         return Err(Error::Argument);
     }
     let m = td.message.get("op").unwrap_or(&td.message);

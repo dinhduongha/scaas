@@ -619,7 +619,15 @@ fn family_2_built_then_signed() {
     h.kem_pk_hash = [9; 32];
     let mut v = r.clone();
     v.version = 2;
-    for (what, rec) in [("another kemPkHash", h), ("another version", v)] {
+    // a genuine version-2 record, its own key (Codex P4-7: the registration's entry is version 1 of its family)
+    let pk2 = w.payment_kem_key(k.ua().unwrap(), 2, 2).unwrap();
+    let mut g = r.clone();
+    (g.version, g.kem_pk, g.kem_pk_hash) = (2, pk2.kem_pk(), pk2.kem_pk_hash());
+    for (what, rec) in [
+        ("another kemPkHash", h),
+        ("another version", v),
+        ("a genuine version 2", g),
+    ] {
         let one = std::slice::from_ref(&rec);
         assert_eq!(
             k.registration_sign(&f, one, &terms(one)).err(),

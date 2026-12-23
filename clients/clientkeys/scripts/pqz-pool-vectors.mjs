@@ -64,6 +64,7 @@ import {
   poolBundleForm,
   poolRequestForm,
   poolResendForm,
+  poolWireFields,
   poolNotePlain,
   poolSealDelivery,
   poolOpenDelivery,
@@ -1078,6 +1079,13 @@ function requests(set) {
       "Argument",
       "genuine/offchain-no-opening",
     ],
+    // Codex P2-3: scope 2 (offchain-shared) without its opening key, the zero hash
+    [
+      "opening/shared-no-key",
+      { ...base, bundle: { ...noOpening, scope: Uint8Array.of(2) } },
+      "Argument",
+      "genuine/hidden-payout",
+    ],
     ["fields/missing-aK", without(base, "aK"), "Argument", "genuine/note-only"],
     ["fields/extra", { ...base, extra: Uint8Array.of(0) }, "Argument", "genuine/note-only"],
     ["bundle/extra", { ...base, bundle: { ...opening, extra: Uint8Array.of(0) } }, "Argument", "genuine/hidden-payout"],
@@ -1117,6 +1125,21 @@ function requests(set) {
     }),
     ...(twin ? { twin } : {}),
   }));
+  // Codex P3-10: a field spelled with a sign, "0x+2" (Rust's `from_str_radix` took it as 2): every reader refuses it
+  const signed = { ...fieldsHex(base), family: "0x+2" };
+  try {
+    poolWireFields(signed);
+    throw new Error("pqz-pool-vectors forms: family/plus-sign: read");
+  } catch (e) {
+    if (e.code !== "Argument") throw e;
+  }
+  reqRows.push({
+    name: "family/plus-sign",
+    origin: "offchain",
+    fields: signed,
+    error: "Argument",
+    twin: "genuine/note-only",
+  });
 
   const rs = {
     chainUid,

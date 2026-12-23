@@ -292,6 +292,13 @@ fn cosigner_kem_pk_hash_word() {
         code(cosigner.cosign_payment_request(&off, &reg, &shown(&off))),
         "KemHashMismatch"
     );
+    // Codex P3-9: `k = 0`, which every payer refuses, into a write-once slot: nothing signed
+    let zero = record(&ha, 1, 0, a_k, reg);
+    assert_eq!(
+        code(cosigner.cosign_payment_request(&zero, &reg, &shown(&zero))),
+        "Argument",
+        "k = 0"
+    );
     // the issuing member's own signature over the record (member form) as the control
     let member = a.ua_key(0x0108, 0, 0).unwrap();
     assert!(ha

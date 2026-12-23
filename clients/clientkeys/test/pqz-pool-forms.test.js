@@ -18,6 +18,7 @@ import {
   poolViewKeyImport,
   poolRequestForm,
   poolResendForm,
+  poolWireFields,
 } from "../src/pqz-pool.js";
 import { paymentKemSeed, paymentKem } from "../src/zether-pool.js";
 import { fromHex, hex } from "../src/bytes.js";
@@ -145,9 +146,8 @@ test("check refuses a stale input of viewkeys.json and a missing one", () => {
   }
 });
 
-/// a row's named fields as bytes (the bundle nested)
-const bytesOf = (f) =>
-  Object.fromEntries(Object.entries(f).map(([n, v]) => [n, typeof v === "string" ? fromHex(v) : bytesOf(v)]));
+/// a row's named fields as bytes (the bundle nested), as the wire form is read: hex digits only
+const bytesOf = poolWireFields;
 
 test("the payment request and resend forms, every row with its outcome (PQP-0115)", () => {
   let ran = 0;
@@ -196,5 +196,5 @@ test("the payment request and resend forms, every row with its outcome (PQP-0115
       (x) => ({ depositNo: String(x.depositNo), leafIndex: x.leafIndex, kemVersion: String(x.kemVersion) }),
     );
   }
-  assert.equal(ran, 3 * (55 + 19));
+  assert.equal(ran, 3 * (57 + 19));
 });

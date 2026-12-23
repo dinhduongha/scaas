@@ -206,3 +206,37 @@ test("ragequit authorization signs the stored proof in the statement's domain", 
     assert.equal(P.poolTypedDigest(r.struct, r.domain, r.value).digest, r.digest, set);
   }
 });
+
+test("a digest lane at or above the set's q is refused before a pool struct is hashed (Codex P2-4)", () => {
+  const q = BigInt(JSON.parse(readFileSync(`${DIR}/n2304-kmax4096/requests.json`, "utf8")).q);
+  const domain = { contract: "0x" + "11".repeat(20), chainId: 1n, chainUid: "0x" + "07".repeat(32), q };
+  const root = (lane) => ({ w0: lane, w1: 0n });
+  const asp = (lane) => ({
+    chainUid: domain.chainUid,
+    token: domain.contract,
+    root: root(lane),
+    batch: 1n,
+    nonce: 1n,
+    validUntilBlock: 9n,
+  });
+  assert.ok(P.poolTypedDigest("PqzPoolAspRoot", domain, asp(q - 1n)).digest, "q - 1 taken");
+  assert.throws(() => P.poolTypedDigest("PqzPoolAspRoot", domain, asp(q)), { code: "Argument" }, "q refused");
+  // a lane of the high word, nested in the ragequit's `op`
+  const op = {
+    chainUid: domain.chainUid,
+    token: domain.contract,
+    depositor: "0x" + "00".repeat(32),
+    depositNo: 1n,
+    leafIndex: 0,
+    nullifier: { w0: 0n, w1: q << 192n },
+    payout: 1,
+    amount: 1n,
+    keyVersion: 0n,
+    salt: "0x" + "00".repeat(16),
+    openingsHash: "0x" + "00".repeat(32),
+    validUntilBlock: 9n,
+  };
+  assert.throws(() => P.poolTypedDigest("PqzPoolRagequitAuth", domain, { op, proofHash: "0x" + "00".repeat(32) }), {
+    code: "Argument",
+  });
+});

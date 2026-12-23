@@ -92,7 +92,7 @@ fn pool_rows() -> Option<(Vec<Value>, Vec<Value>)> {
 #[test]
 fn request_rows() {
     let Some((rows, _)) = pool_rows() else { return };
-    assert_eq!(rows.len(), 55);
+    assert_eq!(rows.len(), 57);
     let mut accepted = 0;
     for r in &rows {
         let name = r["name"].as_str().unwrap();
@@ -167,7 +167,7 @@ fn wire_refusals() {
             n += 1;
         }
     }
-    assert_eq!(n, 47 + 16);
+    assert_eq!(n, 49 + 16);
 }
 
 /// A length refusal (a field one byte short or long, one missing or one more) decodes no field: the field counter is
