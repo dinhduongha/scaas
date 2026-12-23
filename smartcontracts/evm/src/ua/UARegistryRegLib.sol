@@ -67,8 +67,10 @@ library UARegistryRegLib {
     uint256 internal constant MSIG_REGISTER_GAS = 350_000;
     /// The write mode's `setPqzKey` row, a PQ-eligible structure only: the largest PQZ key of the four sets (22,528 B) by two
     /// `mldsa65` members on a mock (`test_gas_pqzKeyWriteRowModel`): regular 1,510,296, plus the key's calldata raised from 16 to the
-    /// EIP-7976 floor of 64 gas a byte (+1,081,344): 2,591,640, rounded up (state gas 36,111,060, the block's).
-    uint256 internal constant PQZ_KEY_WRITE_GAS = 2_600_000;
+    /// EIP-7976 floor of 64 gas a byte (+1,081,344): 2,591,640 (state gas 36,306,900, the block's). That transaction sits at its
+    /// calldata floor, so the figure does not show what version 0's store appends to the rotation list (CTR-UA-0078): 22,439 regular
+    /// (`PqzRotationLists.t.sol` `test_gas_append`), added, and 2,048 for an `msig`'s version tag: rounded up.
+    uint256 internal constant PQZ_KEY_WRITE_GAS = 2_620_000;
     /// CTR-UA-0044 row 13 (TODO 3ze): what an `updateMsig` costs beyond its authorization (`_membersWorst`), so that a target whose
     /// next update would not fit the registry's `txGasCap` is refused: `MSIG_UPDATE_GAS` once (intrinsic, the fixed calldata, the nested
     /// DELEGATECALLs, the typed digest, the blob's CREATE and its 45 fixed bytes of EIP-8037 state gas), `MSIG_UPDATE_SLOT_GAS` per
@@ -544,6 +546,7 @@ library UARegistryRegLib {
         UAStore.Layout storage s = UAStore.layout();
         if (h == 0) return;
         s.pqzKey[ua][0].ptr = SSTORE2.write(attrs.pqzKey);
+        s.pqzRotations.push(ua); // CTR-UA-0078: version 0 stored
         s.pqzPopHash[ua][0] = attrs.pqzPopHash;
         s.pqzKeyUsed[ua][h] = true;
         if (pqzPop.length == 0) return;
@@ -603,6 +606,7 @@ library UARegistryRegLib {
         UAStore.PqzVersions storage vs = UAStore.layout().pqzVersions[ua];
         if (v < vs.current) return;
         vs.current = v;
+        UAStore.layout().pqzRotations.push(ua); // CTR-UA-0078: on equality too (version 0's proof), `listed` or not
         emit IUARegistry.UAPqzKeyCurrent(ua, v);
     }
 

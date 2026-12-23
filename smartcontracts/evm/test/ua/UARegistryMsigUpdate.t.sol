@@ -1541,8 +1541,10 @@ contract UARegistryMsigUpdateTest is UARegistryBase {
         uint256 g = vm.lastCallGas().gasTotalUsed;
         emit log_named_uint("setPqzKey regular gas, 22,528 B key, 2 mldsa65 members", g);
         emit log_named_uint("its state gas (the block's)", uint256(int256(vm.lastCallGas().gasStateUsed)));
-        // the key's calldata at the EIP-7976 floor: 64 gas a byte where the measured run paid 16
-        assertLe(g + 48 * key.length, UARegistryRegLib.PQZ_KEY_WRITE_GAS, "PQZ_KEY_WRITE_GAS");
+        // the key's calldata at the EIP-7976 floor, 64 gas a byte where the standard path pays 16; the rotation list's append
+        // (CTR-UA-0078, `PqzRotationLists.t.sol` `test_gas_append`: 22,439 measured), which a transaction at its floor does not show;
+        // 2,048 for an `msig`'s version tag
+        assertLe(g + 48 * key.length + 22_500 + 2_048, UARegistryRegLib.PQZ_KEY_WRITE_GAS, "PQZ_KEY_WRITE_GAS");
     }
 
     /// The hot path: `requireAuthorized` of a 2-of-3 EOA `msig`, never updated and updated (the blob read replaces the registration
