@@ -25,7 +25,7 @@ def ck(file, name):
 
 
 TASKS = {}
-ORDER = ["A1", "A2", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "A11"]
+ORDER = ["A1", "A2", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "A11", "F1"]
 DEFS = Path(__file__).parent / "mutants" / "pqz-tax"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"

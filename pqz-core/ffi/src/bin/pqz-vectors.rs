@@ -1093,6 +1093,7 @@ fn opening_file() -> (String, String) {
                 aud.then_some(&pk_a),
                 &seed_enc,
             )
+            .expect("no fault")
             .expect("enc_split");
             let to = Party {
                 ua: &[0x11; 32],
@@ -3017,6 +3018,7 @@ fn multi_rows() -> Vec<MRow> {
                 aud.then(|| pk_ref(&ka.pk)),
                 &seed,
             )
+            .expect("no fault")
             .expect("enc_multi");
             let ua_bytes: Vec<Vec<u8>> = (0..m)
                 .map(|j| {

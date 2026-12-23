@@ -143,6 +143,7 @@ fn main() {
             aud.then_some(arr(&pk_a)),
             &[0x7E; 32],
         )
+        .expect("no fault")
         .expect("enc_split");
         let kem_t = op::open_kem_pk(&seed_t);
         let kem_a = op::open_kem_pk(&seed_a);
@@ -339,6 +340,7 @@ fn main() {
             Some(arr(&pk_a)),
             &[0x7F; 32],
         )
+        .expect("no fault")
         .expect("enc_split");
         let mut c = C {
             chain,

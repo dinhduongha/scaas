@@ -406,7 +406,9 @@ fn guard_full_refuses() {
 #[test]
 fn guard_shared_with_single_transfer() {
     let i = base();
-    let x = enc_split(&i.pk_f, i.d_f, &i.ua[0], &i.pk[0], i.d[0], None, &SEED).expect("op 1");
+    let x = enc_split(&i.pk_f, i.d_f, &i.ua[0], &i.pk[0], i.d[0], None, &SEED)
+        .expect("no fault")
+        .expect("op 1");
     let credit = Credit {
         chain_uid: &i.chain,
         token: &i.token,

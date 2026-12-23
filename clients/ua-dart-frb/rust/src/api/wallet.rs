@@ -32,6 +32,11 @@ impl From<uw::Error> for UAError {
     fn from(e: uw::Error) -> Self {
         match e {
             uw::Error::Ua(e) => e.into(),
+            // one name for a fault of the library in every binding (ua-c's status 10)
+            uw::Error::InternalFault => UAError {
+                code: "UAInternal".into(),
+                reason: String::new(),
+            },
             e => UAError {
                 code: format!("UA{}", e.code()),
                 reason: String::new(),
@@ -1183,6 +1188,12 @@ mod tests {
     use super::*;
 
     /// The in-place path over ua-rs's `SecretBytes` (its blocks, zeroing and locking: ua-rs's `secret_bytes_zeroed_on_dispose`).
+    #[test]
+    fn a_library_fault_has_one_name() {
+        assert_eq!(UAError::from(uw::Error::InternalFault).code, "UAInternal");
+        assert_eq!(UAError::from(uw::Error::Argument).code, "UAArgument");
+    }
+
     #[test]
     fn secret_in_place_write_and_read() {
         let mut s = secret_alloc(100).unwrap();

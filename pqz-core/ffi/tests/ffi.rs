@@ -521,7 +521,9 @@ fn enc_multi_refuses_equal_keys() {
     let legs = |ix: &[usize]| ix.iter().map(|&i| (&*k[i], d)).collect::<Vec<_>>();
     let other: Vec<usize> = (2..s + 3).collect(); // s + 1 distinct leg keys: two groups with the auditor on
     assert!(
-        pqzl::enc_multi(f, d, &legs(&other), Some(a), &se).is_some(),
+        pqzl::enc_multi(f, d, &legs(&other), Some(a), &se)
+            .unwrap()
+            .is_some(),
         "distinct keys, two groups"
     );
     let mut cross = other.clone();
@@ -534,7 +536,10 @@ fn enc_multi_refuses_equal_keys() {
         (legs(&[2, 2]), None, "leg = leg, auditor off"),
         (legs(&cross), Some(a), "leg = leg in another group"),
     ] {
-        assert!(pqzl::enc_multi(f, d, &ls, aud, &se).is_none(), "{what}");
+        assert!(
+            pqzl::enc_multi(f, d, &ls, aud, &se).unwrap().is_none(),
+            "{what}"
+        );
     }
 }
 

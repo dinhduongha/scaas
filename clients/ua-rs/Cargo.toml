@@ -549,6 +549,11 @@ required-features = ["wallet"]
 name = "facade_pqz"
 required-features = ["pqz"]
 
+# a fault of this process is `InternalFault`, never `Argument` (its own allocator, so its own process)
+[[test]]
+name = "pqz_fault"
+required-features = ["pqz"]
+
 [[test]]
 name = "pqz_backup"
 required-features = ["pqz"]

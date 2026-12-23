@@ -22,7 +22,7 @@
 //!   `proveTransfer`, `proveBurn`, `proveRefresh`, `proveTransferMulti`, `auditRead`, `proveDisclose`, `proveDiscloseSender`,
 //!   `openMemo`; the raw `dec` and `raw*` commands only under feature `vectors`): named-field JSON (bounded reader, 4 MiB, depth 8), each field on its
 //!   command's allow-list (so no `key`, `seed32`, `s`, `e` or witness field passes, at any depth: the only nested objects are
-//!   the legs `{pk, ua, amount}`), parsed into typed values. `enc` (`pqzl::enc`), `dec` (`dec` / `dec_win`), the proofs
+//!   the legs `{pk, ua, amount}`), parsed into typed values. `enc` (`pqzl::try_enc_win`), `dec` (`dec` / `dec_win`), the proofs
 //!   `proveRegister` / `proveKeyRecord` (op 3 `R_REG`, under the build's PQZL id only (CTR-UA-0043), over `pqz_reg_message` / the `setPqzKey` message of the named key
 //!   `version`: `UAPqzKey` at 0, `UAPqzKeyVersion` from 1, group 3g), `proveTransfer`
 //!   (op 1, `R_TX` / `R_TX0`) and `proveTransferMulti` (op 7), each with an explicit `mode` (owner 2026-11-06; T15b, T15k): `HASH`
@@ -204,7 +204,13 @@ fn stmt_id(stmt: &[u8]) -> Result<Word> {
     )
 }
 
-/// `pqzl::enc` to `pks` (each `PK` bytes, canonical) of `values` (one each), from a fresh OS-RNG seed: `u` and one `v` per
+/// The core's answer: its refusal of the inputs is `Argument`; a fault of this process, which says nothing of them, is
+/// `InternalFault`.
+fn answered<T>(r: core::result::Result<Option<T>, pqz_ffi::NodeFault>) -> Result<T> {
+    r.map_err(|_| Error::InternalFault)?.ok_or(Error::Argument)
+}
+
+/// `pqzl::try_enc_win` to `pks` (each `PK` bytes, canonical) of `values` (one each), from a fresh OS-RNG seed: `u` and one `v` per
 /// recipient. Public data only (the randomness is dropped).
 pub fn enc(pks: &[Vec<u8>], values: &[u64]) -> Result<(Vec<u8>, Vec<Vec<u8>>)> {
     if pks.is_empty() || pks.len() != values.len() {
@@ -212,7 +218,7 @@ pub fn enc(pks: &[Vec<u8>], values: &[u64]) -> Result<(Vec<u8>, Vec<Vec<u8>>)> {
     }
     let pks: Vec<&[u8; PK_BYTES]> = pks.iter().map(|p| pk_ref(p)).collect::<Result<_>>()?;
     let msgs: Vec<[u8; 16]> = values.iter().map(|&v| digits(v)).collect();
-    let c = Wiped(pqzl::enc(&pks, &msgs, &os32()?).ok_or(Error::Argument)?);
+    let c = Wiped(answered(pqzl::try_enc_win(&pks, None, &msgs, &os32()?))?);
     Ok((c.0.u.to_vec(), c.0.vs.iter().map(|v| v.to_vec()).collect()))
 }
 
@@ -2788,7 +2794,12 @@ impl PqzKey {
             Some(s) => s,
             None => os32()?,
         });
-        let c = Wiped(pqzl::enc(&[&sk.0.pk], &[dr], &seed).ok_or(Error::Argument)?);
+        let c = Wiped(answered(pqzl::try_enc_win(
+            &[&sk.0.pk],
+            None,
+            &[dr],
+            &seed,
+        ))?);
         let v_f = c.0.vs.first().ok_or(Error::Argument)?;
         // 3h (proof-path spec C3): `memoHash = keccak256(ownTag)` on a burn, a refresh and an unwrap (the memo is empty)
         let tag = own_tag(seed32, &hd, &c.0.u[..], v_f)?;
@@ -2875,7 +2886,7 @@ impl PqzKey {
             pks.push(pk_ref(a)?);
             msgs.push(dv);
         }
-        let c = Wiped(pqzl::enc(&pks, &msgs, &seed).ok_or(Error::Argument)?);
+        let c = Wiped(answered(pqzl::try_enc_win(&pks, None, &msgs, &seed))?);
         let v = |i: usize| c.0.vs.get(i).map(|v| &v[..]).ok_or(Error::Argument);
         // 3h (proof-path spec C3): `memoHash = keccak256(memo ‖ ownTag)`, the memo `salt ‖ sealedMemo` on HASH, empty on BUNDLE
         let tag = own_tag(seed32, &hd, &c.0.u[..], v(1)?)?;
@@ -2970,9 +2981,9 @@ impl PqzKey {
             .map(|(l, dl)| Ok((pk_ref(&l.0)?, *dl)))
             .collect::<Result<_>>()?;
         let pk_a_ref = pk_a.map(pk_ref).transpose()?;
-        let c = WipedMulti(
-            pqzl::enc_multi(&sk.0.pk, df, &enc_legs, pk_a_ref, &seed).ok_or(Error::Argument)?,
-        );
+        let c = WipedMulti(answered(pqzl::enc_multi(
+            &sk.0.pk, df, &enc_legs, pk_a_ref, &seed,
+        ))?);
         // 3h (proof-path spec C3): `memoHash = keccak256(memo ‖ ownTag)` over `u_0` and `v_f`, the memo empty on BUNDLE
         let tag = own_tag(
             seed32,
@@ -3191,7 +3202,12 @@ impl PqzKey {
         *msgs.get_mut(i).ok_or(Error::Argument)? = dv;
         let seed = Zeroizing::new(seed);
         Ok((
-            Wiped(pqzl::enc_win(&pks, win.as_deref(), &msgs, &seed).ok_or(Error::Argument)?),
+            Wiped(answered(pqzl::try_enc_win(
+                &pks,
+                win.as_deref(),
+                &msgs,
+                &seed,
+            ))?),
             i,
         ))
     }

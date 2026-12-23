@@ -302,7 +302,7 @@ pub fn multi_case(id: &Word, m: usize, aud: bool) -> Option<MultiCase> {
         .zip(d_legs.iter().copied())
         .collect();
     let seed = [0x70 ^ m as u8 ^ ((aud as u8) << 7); 32];
-    let c = pqzl::enc_multi(&kf.pk, d_f, &legs, aud.then_some(&*ka.pk), &seed)?;
+    let c = pqzl::enc_multi(&kf.pk, d_f, &legs, aud.then_some(&*ka.pk), &seed).ok()??;
 
     let mut h = Multi::header(id, m, aud);
     for (i, w) in h.iter_mut().enumerate().skip(2) {
@@ -582,6 +582,7 @@ mod witness_tests {
             let lg: Vec<(&[u8; pqzl::PK_BYTES], [u8; 16])> =
                 pks[..m].iter().map(|p| (*p, [3u8; 16])).collect();
             let c = pqzl::enc_multi(&kf.pk, [4; 16], &lg, aud.then_some(&*ka.pk), &[6; 32])
+                .expect("no fault")
                 .expect("enc_multi");
             let w = wit_multi(&kf, &c, &vec![[3u8; 16]; m], [4; 16]);
             assert_eq!(w.len(), multi_wit_len(m, aud), "M = {m}, auditor {aud}");

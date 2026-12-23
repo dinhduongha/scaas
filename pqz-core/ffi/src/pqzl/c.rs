@@ -316,12 +316,13 @@ pub fn keygen(seed32: &[u8; 32]) -> Option<Key> {
     (rc == 0).then_some(k)
 }
 
+/// [`try_enc_win`] at window 0 with a fault folded into `None`: tests and generators only.
 pub fn enc(pks: &[&[u8; PK_BYTES]], msgs: &[[u8; 16]], seed_enc: &[u8; 32]) -> Option<Enc> {
     enc_win(pks, None, msgs, seed_enc)
 }
 
-/// `pqz_enc_seed_win`: recipient j's v at window `win[j]` < 4 (None: every window 0; R0-1). `None` on any failure;
-/// [`try_enc_win`] keeps a local fault apart.
+/// `pqz_enc_seed_win`: recipient j's v at window `win[j]` < 4 (None: every window 0; R0-1). `None` on any failure, a
+/// local fault included: tests and generators only; a caller that acts on the answer takes [`try_enc_win`].
 pub fn enc_win(
     pks: &[&[u8; PK_BYTES]],
     win: Option<&[u8]>,

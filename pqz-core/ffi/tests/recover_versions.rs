@@ -35,7 +35,9 @@ fn enc(
     pk_a: Option<&Pk>,
     seed: &[u8; 32],
 ) -> EncMulti {
-    pqzl::enc_multi(pk_f, d_f, legs, pk_a, seed).unwrap()
+    pqzl::enc_multi(pk_f, d_f, legs, pk_a, seed)
+        .unwrap()
+        .unwrap()
 }
 
 fn view(l: &[(Pk, [u8; 16])]) -> Vec<(&Pk, [u8; 16])> {

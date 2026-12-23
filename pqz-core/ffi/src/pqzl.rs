@@ -190,8 +190,9 @@ impl Drop for EncMulti {
     }
 }
 
-/// `legs` = `(pk_j, digits of a_j)` in leg order, `d_f` = the new balance's digits. `None` when two of the keys
-/// (`pk_f`, every leg's, `pk_a`) are equal: the contract refuses that statement (KV-9 `_distinct`, `KeyReused`), and
+/// `legs` = `(pk_j, digits of a_j)` in leg order, `d_f` = the new balance's digits. `Ok(None)`, the verdict on the inputs: no
+/// leg, `Enc`'s own refusal, or two equal keys. `Err(NodeFault)`: a fault of this process, no verdict. Two of the keys
+/// (`pk_f`, every leg's, `pk_a`) equal: the contract refuses that statement (KV-9 `_distinct`, `KeyReused`), and
 /// equal keys under one randomness publish digit differences (review 3w u3-4); the cores refuse an equal key at an
 /// equal window within one encryption too.
 pub fn enc_multi(
@@ -200,14 +201,14 @@ pub fn enc_multi(
     legs: &[(&[u8; PK_BYTES], [u8; 16])],
     pk_a: Option<&[u8; PK_BYTES]>,
     seed_enc: &[u8; 32],
-) -> Option<EncMulti> {
+) -> Result<Option<EncMulti>, NodeFault> {
     let m = legs.len();
     let keys: Vec<&[u8; PK_BYTES]> = std::iter::once(pk_f)
         .chain(legs.iter().map(|l| l.0))
         .chain(pk_a)
         .collect();
     if (1..keys.len()).any(|k| keys[..k].contains(&keys[k])) {
-        return None;
+        return Ok(None);
     }
     let mut out = EncMulti {
         groups: Vec::new(),
@@ -240,10 +241,12 @@ pub fn enc_multi(
             msgs.extend(grp.iter().map(|l| l.1));
             win.extend((0..n).map(|i| i as u8)); // the copy of the group's i-th leg at window i (R0-1)
         }
-        let c = enc_win(&pks, Some(&win), &msgs, &enc_group_seed(seed_enc, g));
+        let c = try_enc_win(&pks, Some(&win), &msgs, &enc_group_seed(seed_enc, g));
         debug_assert_eq!(msgs.capacity(), cap);
         clear(&mut msgs);
-        let c = c?;
+        let Some(c) = c? else {
+            return Ok(None);
+        };
         out.v.extend_from_slice(&c.vs[..n]);
         out.e2.extend_from_slice(&c.e2[..n]);
         let a0 = n + (g == 0) as usize;
@@ -254,5 +257,5 @@ pub fn enc_multi(
         out.e2_a.extend_from_slice(&c.e2[a0..]);
         out.groups.push(c);
     }
-    (m > 0).then_some(out)
+    Ok((m > 0).then_some(out))
 }

@@ -84,6 +84,7 @@ impl Fx {
         let seed_a = open_kem_seed(&[0x43; 64], &AUD, &CHAIN, None, 0);
         let d: [u8; 16] = core::array::from_fn(|i| (i as u8 * 7 + 3) % 16);
         let s = enc_split(pk_f, d_f, &TO, &pk_t, d, aud.then_some(&*pk_a), seed_enc)
+            .expect("no fault")
             .expect("enc_split");
         let mut f = Fx {
             kem_t: kem_t.clone(),
@@ -612,8 +613,12 @@ fn split_seeds() {
     assert_ne!(s0, leg_seed(&[10; 32], &TO, &pk_t));
     assert_ne!(s0, leg_seed(&[9; 32], &[0x12; 32], &pk_t));
     assert_ne!(s0, leg_seed(&[9; 32], &TO, &pk_a));
-    let a = enc_split(&pk_f, [1; 16], &TO, &pk_t, [2; 16], Some(&pk_a), &[9; 32]).unwrap();
-    let b = enc_split(&pk_f, [1; 16], &TO, &pk_t, [2; 16], Some(&pk_a), &[10; 32]).unwrap();
+    let a = enc_split(&pk_f, [1; 16], &TO, &pk_t, [2; 16], Some(&pk_a), &[9; 32])
+        .unwrap()
+        .unwrap();
+    let b = enc_split(&pk_f, [1; 16], &TO, &pk_t, [2; 16], Some(&pk_a), &[10; 32])
+        .unwrap()
+        .unwrap();
     assert_eq!(a.seed_leg, s0);
     assert_ne!(a.own.u, a.leg.u);
     assert!(a.own.u != b.own.u && a.leg.u != b.leg.u);
@@ -626,9 +631,21 @@ fn split_seeds() {
         a.leg.vs,
         pqzl::enc(&[&*pk_t, &*pk_a], &[[2; 16]; 2], &s0).unwrap().vs
     );
-    assert!(enc_split(&pk_f, [1; 16], &TO, &pk_f, [2; 16], None, &[9; 32]).is_none());
-    assert!(enc_split(&pk_f, [1; 16], &TO, &pk_t, [2; 16], Some(&pk_t), &[9; 32]).is_none());
-    assert!(enc_split(&pk_f, [1; 16], &TO, &pk_t, [2; 16], Some(&pk_f), &[9; 32]).is_none());
+    assert!(
+        enc_split(&pk_f, [1; 16], &TO, &pk_f, [2; 16], None, &[9; 32])
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        enc_split(&pk_f, [1; 16], &TO, &pk_t, [2; 16], Some(&pk_t), &[9; 32])
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        enc_split(&pk_f, [1; 16], &TO, &pk_t, [2; 16], Some(&pk_f), &[9; 32])
+            .unwrap()
+            .is_none()
+    );
 }
 
 /// K3-0006b and §14 items 7, 14: openKemSeed rows pairwise distinct over class, chain, token and version; mnemonic only

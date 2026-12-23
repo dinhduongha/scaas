@@ -60,7 +60,7 @@ pub const SCAAS_UA_ERR_PURPOSE_UNKNOWN: ScaasUaStatus = 7;
 pub const SCAAS_UA_ERR_ARGUMENT: ScaasUaStatus = 8;
 /// "UABuffer": `*out_len` was too small; it now holds the size needed.
 pub const SCAAS_UA_ERR_BUFFER: ScaasUaStatus = 9;
-/// "UAInternal": a caught panic (a bug).
+/// "UAInternal": a fault of the library, not of the input: a caught panic (a bug), or a worker or memory fault.
 pub const SCAAS_UA_ERR_INTERNAL: ScaasUaStatus = 10;
 /// "UAPqzHolder": a PQZ key given for a kind that may not hold one (only 0x0130-0x0132, 0x0134, 0x0135 and a PQ-eligible msig may).
 pub const SCAAS_UA_ERR_PQZ_HOLDER: ScaasUaStatus = 11;
@@ -264,6 +264,7 @@ impl From<uw::Error> for Fail {
             E::AnonRequestForeign => SCAAS_UA_ERR_ANON_REQUEST_FOREIGN,
             E::LeafMismatch => SCAAS_UA_ERR_LEAF_MISMATCH,
             E::AnonRequestUnverified => SCAAS_UA_ERR_ANON_REQUEST_UNVERIFIED,
+            E::InternalFault => SCAAS_UA_ERR_INTERNAL,
             _ => SCAAS_UA_ERR_INTERNAL, // `#[non_exhaustive]`: a variant added later maps here until it has its status
         };
         fail(status)

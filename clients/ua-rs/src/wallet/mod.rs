@@ -403,6 +403,8 @@ pub enum Error {
     /// rule): a word or a pointer missing, the key data not the payee's, a stored signature refused, an `msig` payee
     /// without agreed reads: nothing built.
     AnonRequestUnverified,
+    /// A fault of this process (a worker thread, memory, a caught panic): no verdict on the inputs, nothing returned.
+    InternalFault,
     /// A TreeKEM session's named refusal (`tree_public::TreeError`; spec 2026-11-23-pqchat-treekem §8, §10, §11).
     #[cfg(feature = "app-core")]
     Tree(tree_public::TreeError),
@@ -460,6 +462,7 @@ impl Error {
             Error::AnonRequestForeign => "AnonRequestForeign",
             Error::LeafMismatch => "LeafMismatch",
             Error::AnonRequestUnverified => "AnonRequestUnverified",
+            Error::InternalFault => "InternalFault",
             #[cfg(feature = "app-core")]
             Error::Tree(e) => e.code(),
             Error::Ua(e) => e.code(),

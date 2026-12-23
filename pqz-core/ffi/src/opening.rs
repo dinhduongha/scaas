@@ -89,8 +89,8 @@ impl Drop for Split {
     }
 }
 
-/// `None` when two of `pk_f`, `pk_t`, `pk_a` are equal (the contract refuses it), an `Enc` fails, or `u_f == u`
-/// (spec §14 item 21: the builder refuses it).
+/// `Ok(None)`, the verdict on the inputs: two of `pk_f`, `pk_t`, `pk_a` are equal (the contract refuses it), `Enc` refuses
+/// them, or `u_f == u` (spec §14 item 21: the builder refuses it). `Err(NodeFault)`: a fault of this process, no verdict.
 pub fn enc_split(
     pk_f: &[u8; PK_BYTES],
     d_f: [u8; 16],
@@ -99,22 +99,27 @@ pub fn enc_split(
     d: [u8; 16],
     pk_a: Option<&[u8; PK_BYTES]>,
     seed_enc: &[u8; 32],
-) -> Option<Split> {
+) -> Result<Option<Split>, NodeFault> {
     if pk_f == pk_t || pk_a.is_some_and(|a| a == pk_f || a == pk_t) {
-        return None;
+        return Ok(None);
     }
-    let own = pl::enc(&[pk_f], &[d_f], seed_enc)?;
+    let Some(own) = pl::try_enc_win(&[pk_f], None, &[d_f], seed_enc)? else {
+        return Ok(None);
+    };
     let mut seed_leg = leg_seed(seed_enc, to_ua, pk_t);
     let pks: Vec<&[u8; PK_BYTES]> = std::iter::once(pk_t).chain(pk_a).collect();
     let mut msgs = vec![d; pks.len()];
-    let leg = pl::enc(&pks, &msgs, &seed_leg);
+    let leg = pl::try_enc_win(&pks, None, &msgs, &seed_leg);
     msgs.iter_mut().for_each(|m| pl::clear(m)); // the amount's digits (review 3w-delta U2-1)
-    let Some(leg) = leg else {
-        pl::clear(&mut seed_leg); // an error exit before the clearing `Split` exists (U2-1)
-        return None;
+    let leg = match leg {
+        Ok(Some(leg)) => leg,
+        r => {
+            pl::clear(&mut seed_leg); // an error exit before the clearing `Split` exists (U2-1)
+            return r.map(|_| None);
+        }
     };
     let s = Split { own, leg, seed_leg };
-    (s.own.u != s.leg.u).then_some(s)
+    Ok((s.own.u != s.leg.u).then_some(s))
 }
 
 /// The opening's encapsulation coins (K3-0006): `m ‖ e`.
@@ -316,8 +321,8 @@ pub enum SealError {
     /// [`Role::Auditor`], or a `seed_enc` whose leg expansion does not give the credit's `u` (K3-0007 step 6's check: the
     /// recipient would skip that credit; 3zh Fable F-8)
     Refused,
-    /// [`Sealer::build_tax`] only: a fault of this process (the core did not run), which says nothing of the payment; the
-    /// seed is not recorded and the same build may be tried again
+    /// a fault of this process (the core did not run), which says nothing of the credit or the payment; the seed is not
+    /// recorded and the same call may be tried again
     NodeFault,
 }
 
@@ -365,18 +370,21 @@ impl Sealer {
         let pks: Vec<&[u8; PK_BYTES]> = std::iter::once(c.to.pk)
             .chain(c.auditor.map(|a| a.pk))
             .collect();
-        let gives_u = pl::enc(&pks, &vec![[0u8; 16]; pks.len()], &seed_leg).is_some_and(|mut e| {
-            let ok = e.u[..] == c.u[..];
-            e.vs.iter_mut().for_each(|v| pl::clear(v)); // the credit's masks (U2-1)
-            ok
+        let zero = vec![[0u8; 16]; pks.len()];
+        let gives_u = pl::try_enc_win(&pks, None, &zero, &seed_leg).map(|e| {
+            e.is_some_and(|mut e| {
+                let ok = e.u[..] == c.u[..];
+                e.vs.iter_mut().for_each(|v| pl::clear(v)); // the credit's masks (U2-1)
+                ok
+            })
         });
-        let out = if gives_u {
-            seal(role, c, &p, &seed_leg)
-        } else {
-            None
+        let out = match gives_u {
+            Ok(true) => seal(role, c, &p, &seed_leg).ok_or(SealError::Refused),
+            Ok(false) => Err(SealError::Refused),
+            Err(NodeFault) => Err(SealError::NodeFault),
         };
         pl::clear(&mut seed_leg);
-        let out = out.ok_or(SealError::Refused)?;
+        let out = out?;
         self.record(key, fp);
         Ok(out)
     }

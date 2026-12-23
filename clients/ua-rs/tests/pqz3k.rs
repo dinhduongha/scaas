@@ -402,6 +402,7 @@ mod handle {
             None,
             &[salt; 32],
         )
+        .unwrap()
         .unwrap();
         let mut v_t = s.leg.vs[0];
         if plant == Plant::CraftedV {
@@ -1404,6 +1405,7 @@ mod handle {
             Some(&ka.pk),
             &a(&r["seed_enc"]),
         )
+        .unwrap()
         .unwrap();
         assert_eq!(s.seed_leg, a::<32>(&r["seed_leg"]));
         assert_eq!(keccak256(&s.leg.u[..]), a::<32>(&r["u_keccak"]));

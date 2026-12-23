@@ -414,7 +414,7 @@ typedef struct {
 #define SCAAS_UA_ERR_BUFFER 9
 
 /**
- * "UAInternal": a caught panic (a bug).
+ * "UAInternal": a fault of the library, not of the input: a caught panic (a bug), or a worker or memory fault.
  */
 #define SCAAS_UA_ERR_INTERNAL 10
 
