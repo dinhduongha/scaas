@@ -450,17 +450,17 @@ mod v {
             let d = delivery(&h);
             (h, d)
         };
-        leased(&points, spend, |(h, d)| h.open_delivery(d));
+        leased(&points, spend, |(h, d)| h.vectors_open_delivery(d));
         let full = |w: &Wallet| {
             let (h, d) = spend(w);
             (h.full_view().unwrap(), d)
         };
-        leased(&points, full, |(h, d)| h.open_delivery(d));
+        leased(&points, full, |(h, d)| h.vectors_open_delivery(d));
         let incoming = |w: &Wallet| {
             let (h, d) = spend(w);
             (h.incoming_view(Some(1)).unwrap(), d)
         };
-        leased(&points, incoming, |(h, d)| h.open_delivery(d));
+        leased(&points, incoming, |(h, d)| h.vectors_open_delivery(d));
     }
 
     /// A delivery's seal, to the creator memo under the seed's key.

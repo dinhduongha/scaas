@@ -103,7 +103,7 @@ TASKS["lease"] = [
     # the source's guard
     (
         "slot-method-without-the-helper",
-        [(f"{_F}/delivery.rs", "impl Slot {\n    fn open_delivery", "impl Slot {\n    pub(super) fn by_hand(&self) -> [u8; 32] {\n        self.ua\n    }\n    fn open_delivery")],
+        [(f"{_F}/delivery.rs", "impl Slot {\n    #[cfg_attr", "impl Slot {\n    pub(super) fn by_hand(&self) -> [u8; 32] {\n        self.ua\n    }\n    #[cfg_attr")],
         _lt("a_secret_is_reached_through_the_helper_alone"),
         "a method of Slot, which holds no lease",
     ),

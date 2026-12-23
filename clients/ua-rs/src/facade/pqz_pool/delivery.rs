@@ -15,7 +15,7 @@
 //! ```
 //!
 //! The KDF and the AEAD are ZAP-0054's one rule for both pool designs (`wallet/pool/delivery_kdf.rs`, controller call 6);
-//! the plaintext, the anchor and the lengths are PQZ's own. The payer's seal ([`PqzPoolSpend`]) runs the payer's checks
+//! the plaintext, the anchor and the lengths are PQZ's own. The payer's seal ([`PqzPoolSpend`](super::PqzPoolSpend)) runs the payer's checks
 //! on the request (a note payout) and seals a creator memo on every non-empty delivery; its encapsulation randomness
 //! comes from the OS generator (given only under feature `vectors`). The payee's open, on every tier, takes the
 //! delivery's location and raw words ([`PqzPoolDeliveryAt`]), checks the lengths and the anchor's words before the key,
@@ -28,7 +28,6 @@ use super::derive::{q_of, Derived, Elem, Line, MemoId};
 use super::request::{PqzPoolPayout, PqzPoolToken};
 use super::slot::{Leased, PqzPoolUse, Slot};
 use super::wire::{pool_set, PqzPoolRequest, PqzPoolResend};
-use super::{PqzPoolFull, PqzPoolIncoming, PqzPoolSpend};
 use crate::wallet::delivery_kdf as kdf;
 use crate::wallet::{aead_open, aead_seal, Alg, Error, Result};
 use rand_core::{OsRng, RngCore};
@@ -372,7 +371,10 @@ impl Leased<'_> {
     }
 }
 
+// Internal: its amount is what a payer sealed, no note is rebuilt, and PQP-0115's surface has no such call; `poolScan` (Task 16)
+// is the public reading call. Feature `vectors` exports it for the tests.
 impl Slot {
+    #[cfg_attr(not(feature = "vectors"), allow(dead_code))]
     fn open_delivery(&self, at: &PqzPoolDeliveryAt) -> Result<PqzPoolOpened> {
         self.leased(|l| {
             let note = l.open_note(at)?;
@@ -387,31 +389,11 @@ impl Slot {
     }
 }
 
-impl PqzPoolSpend {
-    /// The open of a delivery sealed to this UA (module doc).
-    pub fn open_delivery(&self, at: &PqzPoolDeliveryAt) -> Result<PqzPoolOpened> {
-        self.0.open_delivery(at)
-    }
-}
-
-impl PqzPoolFull {
-    /// [`PqzPoolSpend::open_delivery`] with this handle's KEM root.
-    pub fn open_delivery(&self, at: &PqzPoolDeliveryAt) -> Result<PqzPoolOpened> {
-        self.0.open_delivery(at)
-    }
-}
-
-impl PqzPoolIncoming {
-    /// [`PqzPoolSpend::open_delivery`] with this handle's KEM part (a per-version handle: its own version only).
-    pub fn open_delivery(&self, at: &PqzPoolDeliveryAt) -> Result<PqzPoolOpened> {
-        self.0.open_delivery(at)
-    }
-}
-
 /// Test-only entry points (feature `vectors`, never in a release build): fixed randomness, the note's secrets given,
 /// the creator memo opened.
 #[cfg(feature = "vectors")]
 mod vectors {
+    use super::super::{PqzPoolFull, PqzPoolIncoming, PqzPoolSpend};
     use super::*;
 
     /// A note's fields as the rows hold them.
@@ -481,6 +463,22 @@ mod vectors {
                 .leased(|l| l.seal_with(req, t, note.note(), anchor, id, m, e))
         }
     }
+
+    macro_rules! open {
+        ($($t:ty),*) => {$(
+            impl $t {
+                /// The open of a delivery sealed to this UA (module doc), with this handle's KEM part (a per-version handle: its
+                /// own version only).
+                pub fn vectors_open_delivery(
+                    &self,
+                    at: &PqzPoolDeliveryAt,
+                ) -> Result<PqzPoolOpened> {
+                    self.0.open_delivery(at)
+                }
+            }
+        )*};
+    }
+    open!(PqzPoolSpend, PqzPoolFull, PqzPoolIncoming);
 
     macro_rules! memo {
         ($($t:ty),*) => {$(

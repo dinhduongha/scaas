@@ -1158,13 +1158,12 @@ fn zether_pool_link_read_refuses_a_bare_ciphertext() {
 // pqz-pool L3 Task 8 (PQP-0081; RFP-0009): the PQZ pool's delivery open takes a location and raw words, refuses every input
 // the caller shapes before the KEM key, and answers a delivery that does not open with the same code.
 
+#[cfg(feature = "vectors")]
 fn pqz_pool_kem_uses() -> usize {
-    #[cfg(feature = "vectors")]
-    return scaas_ua::facade::pqz_pool::vectors_pqz_pool_kem_uses();
-    #[cfg(not(feature = "vectors"))]
-    0
+    scaas_ua::facade::pqz_pool::vectors_pqz_pool_kem_uses()
 }
 
+#[cfg(feature = "vectors")] // the open has no product door (PQP-0115)
 #[test]
 fn pqz_pool_open_refuses_shaped_inputs_before_the_key() {
     use scaas_ua::facade::pqz_pool::{PqzPoolDeliveryAt, POOL_NO_DEPOSIT};
@@ -1207,12 +1206,15 @@ fn pqz_pool_open_refuses_shaped_inputs_before_the_key() {
             with(&|d| (d.deposit_no, d.leaf) = (POOL_NO_DEPOSIT, None)),
         ),
     ] {
-        assert_eq!(h.open_delivery(&d).unwrap_err(), Error::Argument, "{name}");
+        assert_eq!(
+            h.vectors_open_delivery(&d).unwrap_err(),
+            Error::Argument,
+            "{name}"
+        );
     }
     assert_eq!(pqz_pool_kem_uses(), before, "the key unused");
     // control: a well-shaped delivery that does not open uses the key once and is the same refusal
-    assert_eq!(h.open_delivery(&good).unwrap_err(), Error::Argument);
-    #[cfg(feature = "vectors")]
+    assert_eq!(h.vectors_open_delivery(&good).unwrap_err(), Error::Argument);
     assert_eq!(pqz_pool_kem_uses(), before + 1, "the control used the key");
 }
 

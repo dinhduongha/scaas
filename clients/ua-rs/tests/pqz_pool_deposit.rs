@@ -19,12 +19,14 @@ use scaas_ua::facade::pqz_pool::{
     cosign_hidden_deposit, cosign_public_deposit, custody_check, deposit_lines,
     hidden_deposit_amount, pqz_key_hash, Elem, PqzPoolAmount, PqzPoolCompleteArgs,
     PqzPoolCustodyAsked, PqzPoolCustodyRecord, PqzPoolCustodyShown, PqzPoolCustodyVerdict,
-    PqzPoolCustodyVerified, PqzPoolDeliveryAt, PqzPoolDepositComplete, PqzPoolDepositRecord,
-    PqzPoolDomain, PqzPoolHiddenDeposit, PqzPoolIssueRead, PqzPoolLine, PqzPoolModes,
-    PqzPoolPublicArgs, PqzPoolPublicDepositBuilt, PqzPoolRequest, PqzPoolRequestOrigin,
-    PqzPoolSignature, PqzPoolSigner, PqzPoolSpend, PqzPoolStep1Args, PqzPoolStep1Shown,
-    PqzPoolStep1Terms, PqzPoolToken, POOL_NO_DEPOSIT,
+    PqzPoolCustodyVerified, PqzPoolDepositComplete, PqzPoolDepositRecord, PqzPoolDomain,
+    PqzPoolHiddenDeposit, PqzPoolIssueRead, PqzPoolLine, PqzPoolModes, PqzPoolPublicArgs,
+    PqzPoolPublicDepositBuilt, PqzPoolRequest, PqzPoolRequestOrigin, PqzPoolSignature,
+    PqzPoolSigner, PqzPoolSpend, PqzPoolStep1Args, PqzPoolStep1Shown, PqzPoolStep1Terms,
+    PqzPoolToken,
 };
+#[cfg(feature = "vectors")]
+use scaas_ua::facade::pqz_pool::{PqzPoolDeliveryAt, POOL_NO_DEPOSIT};
 use scaas_ua::ua_portable::{MsigAt, MsigMember, MsigStructure};
 use scaas_ua::wallet::{
     pqz_pool_typed_data, scaas_typed_data, CustodyMember, Error, Expect, KeyRef, PqzPoolPayee,
@@ -387,6 +389,7 @@ impl World {
 fn digest_words(d: &Value) -> Elem {
     elem(&[h(&d["w0"]), h(&d["w1"])].concat())
 }
+#[cfg(feature = "vectors")]
 fn delivery_at(d: &Value, commitment: Elem, no: u64) -> PqzPoolDeliveryAt {
     PqzPoolDeliveryAt {
         chain_uid: UID,
@@ -971,10 +974,11 @@ fn step2_proof_verifies() {
         assert_eq!(lanes(&n.u), op1.u, "step 1's u");
         assert_eq!(lanes(&n.v_t), op1.v_t.unwrap(), "step 1's v_t");
         assert_eq!(lanes(&n.pk_pool), pk_pool(w.set, &UID));
+        #[cfg(feature = "vectors")]
         if to {
             let o = w
                 .payee
-                .open_delivery(&delivery_at(&d.delivery, d.commitment, 41));
+                .vectors_open_delivery(&delivery_at(&d.delivery, d.commitment, 41));
             let o = o.expect("the payee opens it");
             assert_eq!(
                 (o.v, o.beta, o.k),
@@ -982,7 +986,6 @@ fn step2_proof_verifies() {
                 "the payee opens it"
             );
             assert_eq!(o.deposit_no, POOL_NO_DEPOSIT);
-            #[cfg(feature = "vectors")]
             v::payee_rebuilds(&w, &d, &r, creator, 41, &c.leaf);
         }
     }
@@ -1194,13 +1197,14 @@ fn public_deposit_signed_as_confirmed() {
         assert_eq!(d.deposit["depositor"], hx(&w.ua));
         assert_eq!(d.digest, public_digest(&d.deposit));
         assert!(over(&w.k, &d.signature, &pool_tag(), &d.digest));
-        let p = digest_words(&d.deposit["precommitment"]);
+        let scheme = &d.deposit["delivery"]["kemScheme"];
+        assert_eq!(*scheme, u8::from(to.is_some()));
+        #[cfg(feature = "vectors")]
         if to.is_some() {
+            let p = digest_words(&d.deposit["precommitment"]);
             let at = delivery_at(&d.deposit["delivery"], p, 6);
-            let o = w.payee.open_delivery(&at).unwrap();
+            let o = w.payee.vectors_open_delivery(&at).unwrap();
             assert_eq!((o.v, o.beta, o.k), (1_000_000, passed, 5));
-        } else {
-            assert_eq!(d.deposit["delivery"]["kemScheme"], 0);
         }
     }
 }
@@ -1288,13 +1292,14 @@ fn public_deposit_seals_to_the_shown_request() {
         valid_until_block: _,
     } = w.public(Some(&r), LINEAGE);
     let d = w.sign_public(Some(&r), LINEAGE).deposit;
-    let at = delivery_at(&d["delivery"], digest_words(&d["precommitment"]), 6);
-    assert!(w.payee.open_delivery(&at).is_ok(), "the payee");
-    assert_eq!(
-        w.h.open_delivery(&at).err(),
-        Some(Error::Argument),
-        "not the depositor"
-    );
+    assert_eq!(d["delivery"]["kemScheme"], 1);
+    #[cfg(feature = "vectors")]
+    {
+        let at = delivery_at(&d["delivery"], digest_words(&d["precommitment"]), 6);
+        assert!(w.payee.vectors_open_delivery(&at).is_ok(), "the payee");
+        let e = w.h.vectors_open_delivery(&at).err();
+        assert_eq!(e, Some(Error::Argument), "not the depositor");
+    }
     let mut f = r.f.clone();
     f["kemPk"] = hx(&w.h.payment_kem_key(1).unwrap().kem_pk()).into();
     let bad = Req::read(f);

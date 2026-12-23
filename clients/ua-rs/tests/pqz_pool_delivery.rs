@@ -6,14 +6,12 @@
 //! data; a creator memo's `id` makes its key single-use; every malformed form is one refusal, `Argument`, before the
 //! key where the input shows it (RFP-0009: the KEM use counter). A sealed `k = 2^32 − 1` opens, also as a resend read
 //! by `PqzPoolResend::read` (R2-14), beside the sealed `k = 0` refused (P-10). Rows: `pqz-pool/<set>/delivery.json`
-//! (clientkeys `delivery`). The seal, the memo and the counter need feature `vectors`. UNAUDITED.
-#[cfg(feature = "vectors")]
+//! (clientkeys `delivery`). The seal, the open, the memo and the counter are test accessors: this file needs feature `vectors`. UNAUDITED.
 use pqz_ffi::pool::hash::PoolMatrix;
 use pqz_ffi::pool::hash::PoolSet;
 use scaas_ua::facade::pqz_pool::{
     Elem, PqzPoolDeliveryAt, PqzPoolOpened, PqzPoolResend, PqzPoolSpend,
 };
-#[cfg(feature = "vectors")]
 use scaas_ua::facade::pqz_pool::{MemoId, PqzPoolToken};
 use scaas_ua::wallet::{Result, Wallet};
 use serde_json::Value;
@@ -62,7 +60,6 @@ fn rows() -> Value {
     v
 }
 fn wallet() -> Wallet {
-    #[cfg(feature = "vectors")]
     scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
     let k = load("ua/keys.json");
     let m = k["mnemonics"]
@@ -121,7 +118,6 @@ fn opened(r: &Value) -> PqzPoolOpened {
         k: num(&o["k"]) as u32,
     }
 }
-#[cfg(feature = "vectors")]
 fn memo_id(r: &Value) -> MemoId {
     let id = &r["memoId"];
     match id.get("nf") {
@@ -132,14 +128,12 @@ fn memo_id(r: &Value) -> MemoId {
         None => MemoId::Deposit(arr(&id["salt"])),
     }
 }
-#[cfg(feature = "vectors")]
 fn anchor(r: &Value) -> Elem {
     elem(&r[r["anchor"].as_str().unwrap()])
 }
 fn payee(w: &Wallet, v: &Value) -> PqzPoolSpend {
     w.pqz_pool_spend(arr(&v["payee"])).unwrap()
 }
-#[cfg(feature = "vectors")]
 fn token(r: &Value) -> PqzPoolToken {
     PqzPoolToken {
         chain_uid: arr(&r["chainUid"]),
@@ -149,12 +143,10 @@ fn token(r: &Value) -> PqzPoolToken {
         pool_psid: pqz_ffi::stmt::pool::PQZH_POOL_ID_MDS,
     }
 }
-#[cfg(feature = "vectors")]
 fn kem_uses() -> usize {
     scaas_ua::facade::pqz_pool::vectors_pqz_pool_kem_uses()
 }
 
-#[cfg(feature = "vectors")]
 mod seal {
     use super::*;
     use scaas_ua::facade::pqz_pool::{
@@ -222,15 +214,19 @@ fn delivery_rows() {
     for r in &rs {
         let name = r["name"].as_str().unwrap();
         let (at, want) = (at(r), opened(r));
-        assert_eq!(h.open_delivery(&at), Ok(want), "{name}: opened");
-        assert_eq!(full.open_delivery(&at), Ok(want), "{name}: opened (full)");
+        assert_eq!(h.vectors_open_delivery(&at), Ok(want), "{name}: opened");
         assert_eq!(
-            inc.open_delivery(&at),
+            full.vectors_open_delivery(&at),
+            Ok(want),
+            "{name}: opened (full)"
+        );
+        assert_eq!(
+            inc.vectors_open_delivery(&at),
             Ok(want),
             "{name}: opened (incoming)"
         );
         assert_eq!(
-            one.open_delivery(&at),
+            one.vectors_open_delivery(&at),
             Ok(want),
             "{name}: opened (version 1)"
         );
@@ -244,11 +240,10 @@ fn delivery_rows() {
     let ra = resend.at(None, Some(elem(&km["leaf"])));
     assert_eq!(ra, at(km));
     assert_eq!(
-        h.open_delivery(&ra).map(|o| o.k),
+        h.vectors_open_delivery(&ra).map(|o| o.k),
         Ok(u32::MAX),
         "k-max: the resend opened"
     );
-    #[cfg(feature = "vectors")]
     {
         let p = seal::payer(&w, &v);
         for r in &rs {
@@ -299,14 +294,13 @@ fn delivery_refusals() {
     assert_eq!(rs.len(), 16);
     for r in &rs {
         let name = r["name"].as_str().unwrap();
-        assert_eq!(code(h.open_delivery(&at(r))), r["error"], "{name}");
+        assert_eq!(code(h.vectors_open_delivery(&at(r))), r["error"], "{name}");
         assert_eq!(
             row(&v, "deliveries", r["twin"].as_str().unwrap())["accept"],
             true,
             "{name}: its twin"
         );
     }
-    #[cfg(feature = "vectors")]
     {
         let p = seal::payer(&w, &v);
         let ms = refused(&v, "memos");
@@ -330,7 +324,6 @@ fn delivery_refusals() {
 }
 
 /// The production seal draws `m` and `e` afresh: two seals of one note share neither KEM part, and both open.
-#[cfg(feature = "vectors")]
 #[test]
 fn seal_draws_fresh_randomness() {
     if own().is_none() {
@@ -350,13 +343,12 @@ fn seal_draws_fresh_randomness() {
     assert_ne!(x.kem_ct[1568..], y.kem_ct[1568..], "x25519Eph");
     for d in [&x, &y] {
         let there = seal::with(r, d, "commitment", &a);
-        assert_eq!(h.open_delivery(&at(&there)), Ok(opened(r)));
+        assert_eq!(h.vectors_open_delivery(&at(&there)), Ok(opened(r)));
     }
 }
 
 /// The seal's refusals, each one change from a row that seals: another chain or token, a KEM key other than the
 /// request's hash names, an anchor word `= q`, and a KEM key the encapsulation refuses under its own matching hash.
-#[cfg(feature = "vectors")]
 #[test]
 fn seal_refusals() {
     let Some(set) = own() else { return };
@@ -398,7 +390,6 @@ fn seal_refusals() {
 }
 
 /// The same plaintext sealed under another anchor does not open at the first (PQP-0081: the anchor in the key).
-#[cfg(feature = "vectors")]
 #[test]
 fn anchor_binds_key() {
     if own().is_none() {
@@ -413,18 +404,17 @@ fn anchor_binds_key() {
     let d = seal::sealed(&p, r, &seal::request(r), &other, &memo_id(r));
     let moved = seal::with(r, &d, "commitment", &anchor(r));
     assert_eq!(
-        code(h.open_delivery(&at(&moved))),
+        code(h.vectors_open_delivery(&at(&moved))),
         "Argument",
         "opened at the first anchor"
     );
     // control: at the anchor it was sealed for, it opens
     let there = seal::with(r, &d, "commitment", &other);
-    assert_eq!(h.open_delivery(&at(&there)), Ok(opened(r)));
+    assert_eq!(h.vectors_open_delivery(&at(&there)), Ok(opened(r)));
 }
 
 /// The delivery key held fixed and the anchor changed in the associated data alone: no open (P-26). The key and the AAD
 /// are built here from ZAP-0054's bytes, not through the library.
-#[cfg(feature = "vectors")]
 #[test]
 fn aad_binds_anchor_under_a_fixed_key() {
     use scaas_ua::wallet::{aead_seal, hkdf_sha256, Alg};
@@ -470,17 +460,20 @@ fn aad_binds_anchor_under_a_fixed_key() {
         bytes(&r["sealedNote"]),
         "the control's bytes"
     );
-    assert_eq!(h.open_delivery(&d), Ok(opened(r)), "the control opens");
+    assert_eq!(
+        h.vectors_open_delivery(&d),
+        Ok(opened(r)),
+        "the control opens"
+    );
     d.sealed_note = sealed(&b);
     assert_eq!(
-        code(h.open_delivery(&d)),
+        code(h.vectors_open_delivery(&d)),
         "Argument",
         "another anchor in the AAD alone opened"
     );
 }
 
 /// A rebuilt withdraw with another `a′` takes the withdraw's fresh salt, so another creator memo key (PQP-0090's `id`).
-#[cfg(feature = "vectors")]
 #[test]
 fn creator_memo_id_single_use() {
     use scaas_ua::facade::pqz_pool::{Line, Out};
@@ -545,7 +538,7 @@ fn open_returns_no_rho_no_seedleg() {
     let h = payee(&w, &v);
     for r in accepted(&v, "deliveries") {
         let name = r["name"].as_str().unwrap();
-        let o = h.open_delivery(&at(&r)).unwrap();
+        let o = h.vectors_open_delivery(&at(&r)).unwrap();
         let PqzPoolOpened {
             v: value,
             beta,
@@ -586,7 +579,6 @@ fn open_refusal_one_code() {
     let v = rows();
     let w = wallet();
     let h = payee(&w, &v);
-    #[cfg(feature = "vectors")]
     const BEFORE: [&str; 7] = [
         "kemCt/short",
         "kemCt/long",
@@ -598,14 +590,12 @@ fn open_refusal_one_code() {
     ];
     for r in refused(&v, "deliveries") {
         let name = r["name"].as_str().unwrap();
-        #[cfg(feature = "vectors")]
         let uses = kem_uses();
         assert_eq!(
-            code(h.open_delivery(&at(&r))),
+            code(h.vectors_open_delivery(&at(&r))),
             "Argument",
             "{name}: one code"
         );
-        #[cfg(feature = "vectors")]
         assert_eq!(
             kem_uses(),
             uses + usize::from(!BEFORE.contains(&name)),
@@ -617,25 +607,20 @@ fn open_refusal_one_code() {
     let mut other = at(r);
     other.kem_version = 2;
     let one = h.incoming_view(Some(1)).unwrap();
-    #[cfg(feature = "vectors")]
     let uses = kem_uses();
-    assert_eq!(code(one.open_delivery(&other)), "Argument");
-    #[cfg(feature = "vectors")]
+    assert_eq!(code(one.vectors_open_delivery(&other)), "Argument");
     assert_eq!(kem_uses(), uses, "another version: the key unused");
     // the positive control: the row opens, the key used once
-    #[cfg(feature = "vectors")]
     let uses = kem_uses();
-    assert_eq!(h.open_delivery(&at(r)), Ok(opened(r)));
-    #[cfg(feature = "vectors")]
+    assert_eq!(h.vectors_open_delivery(&at(r)), Ok(opened(r)));
     assert_eq!(kem_uses(), uses + 1);
     // the one other answer: the wallet gone (CLI-UAL-0023)
     drop(w);
-    assert_eq!(code(h.open_delivery(&at(r))), "KeyRevoked");
+    assert_eq!(code(h.vectors_open_delivery(&at(r))), "KeyRevoked");
 }
 
 /// Codex P1-03: a delivery names its KEM version, so an open keeps no key of it: over refused opens under versions a stranger
 /// picks, and an accepted one, the store holds what it held; the holder's own `payment_kem_key` keeps its key (the control).
-#[cfg(feature = "vectors")]
 #[test]
 fn an_open_keeps_no_key() {
     if own().is_none() {
@@ -651,9 +636,9 @@ fn an_open_keeps_no_key() {
         let mut d = good.clone();
         d.kem_version = version;
         for r in [
-            h.open_delivery(&d),
-            full.open_delivery(&d),
-            inc.open_delivery(&d),
+            h.vectors_open_delivery(&d),
+            full.vectors_open_delivery(&d),
+            inc.vectors_open_delivery(&d),
         ] {
             assert_eq!(code(r), "Argument", "version {version}");
         }
@@ -663,7 +648,7 @@ fn an_open_keeps_no_key() {
             "a refused open of version {version} kept a key"
         );
     }
-    assert!(h.open_delivery(&good).is_ok());
+    assert!(h.vectors_open_delivery(&good).is_ok());
     assert_eq!(
         used(),
         before,
@@ -674,7 +659,7 @@ fn an_open_keeps_no_key() {
     let mut d = good.clone();
     d.kem_version = 7;
     let held = used();
-    assert_eq!(code(h.open_delivery(&d)), "Argument");
+    assert_eq!(code(h.vectors_open_delivery(&d)), "Argument");
     assert_eq!(used(), held, "a held key is used, not stored again");
 }
 
@@ -688,5 +673,5 @@ fn no_pool_build_refuses() {
     let w = wallet();
     let h = payee(&w, &v);
     let r = row(&v, "deliveries", "deposit");
-    assert_eq!(code(h.open_delivery(&at(r))), "PqzSetMismatch");
+    assert_eq!(code(h.vectors_open_delivery(&at(r))), "PqzSetMismatch");
 }

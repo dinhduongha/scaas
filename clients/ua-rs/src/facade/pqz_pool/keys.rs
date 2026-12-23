@@ -341,6 +341,16 @@ pub(crate) fn spend(store: &Arc<SecretStore>, ua: [u8; 32]) -> Result<PqzPoolSpe
 ///     let _ = v.pool_recover();
 /// }
 /// ```
+/// A delivery's open is no public call of any tier (PQP-0115: its answer is what a payer sealed, no note rebuilt):
+/// ```compile_fail,E0599
+/// let _ = scaas_ua::facade::pqz_pool::PqzPoolSpend::open_delivery;
+/// ```
+/// ```compile_fail,E0599
+/// let _ = scaas_ua::facade::pqz_pool::PqzPoolFull::open_delivery;
+/// ```
+/// ```compile_fail,E0599
+/// let _ = scaas_ua::facade::pqz_pool::PqzPoolIncoming::open_delivery;
+/// ```
 /// The spend handle has all three, and the full handle `poolRecover` (the positive control):
 /// ```no_run
 /// fn f(h: &scaas_ua::facade::pqz_pool::PqzPoolSpend, v: &scaas_ua::facade::pqz_pool::PqzPoolFull) {

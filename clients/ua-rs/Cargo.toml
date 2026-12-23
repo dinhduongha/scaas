@@ -593,7 +593,7 @@ required-features = ["pqz"]
 # pqz-pool L3 Task 8 (PQP-0081): the delivery's seal and open and the creator memo against smartcontracts/vectors/pqz-pool/<set>/delivery.json
 [[test]]
 name = "pqz_pool_delivery"
-required-features = ["pqz"]
+required-features = ["pqz", "vectors"]
 
 # pqz-pool L3 Task 12 (PQP-0112 "the salt", PQP-0064): when a salt is drawn, the hidden payout's seed, encryption and openings
 [[test]]
