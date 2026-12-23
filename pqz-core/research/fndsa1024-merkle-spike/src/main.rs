@@ -3,6 +3,7 @@
 //!
 //! `agg <logn> <N>`: Q1. N real round-3 Falcon keys (falcon-rs, the registry's signer), one 32-byte message, Aerie's
 //! per-record proof (one thread, as `fndsa512-multi`), its verify, and the negatives, each beside its honest twin.
+//! `aggc 10 <N>`: the same at degree 1024 in the pinned common-salt mode (one 40-byte salt in the proof).
 //!
 //! `keys <G> <N> <stride>`: R2. The committed key table of degree 1024: G members, N signers at member indexes
 //! `i * stride`. The table is committed once by Akita (C_keys); a stage-4 sumcheck proves the value `v_w` that stage 3
@@ -84,7 +85,10 @@ fn statement<P: AggregationParams>(keys: &[Vec<u8>], msg: &[u8]) -> AggregationS
     AggregationStatement::new(records).unwrap()
 }
 
-fn agg<P: AggregationParams + FalconParams>(logn: u32, n: usize) {
+/// `common`: the pinned common-salt mode (`v1c`, falcon.md §10.2): one salt for the batch, and each signer's sampler
+/// seeded from a dedicated secret, the salt and the message, so a repeated request returns the same signature.
+fn agg<P: AggregationParams + FalconParams>(logn: u32, n: usize, common: bool) {
+    let mode = if common { SaltMode::Common } else { SaltMode::PerRecord };
     let msg = [0x5c_u8; 32];
     let t = Instant::now();
     let mut keys = Vec::with_capacity(n + 1);
@@ -94,8 +98,16 @@ fn agg<P: AggregationParams + FalconParams>(logn: u32, n: usize) {
         shake(&[b"spike/key", &(i as u64).to_le_bytes(), &[logn as u8]], &mut seed);
         let (sk, pk) = keypair(logn, &seed);
         let mut salt = [0u8; 40];
-        shake(&[b"spike/salt", &(i as u64).to_le_bytes()], &mut salt);
-        sigs.push(sign(logn, &sk, &msg, &salt, &seed));
+        let mut sseed = seed;
+        if common {
+            shake(&[b"spike/common-salt"], &mut salt);
+            let mut kdet = [0u8; 32]; // the dedicated derandomization key, independent of the Falcon key pair
+            shake(&[b"spike/kdet", &(i as u64).to_le_bytes()], &mut kdet);
+            shake(&[b"spike/det", &kdet, &salt, &msg], &mut sseed);
+        } else {
+            shake(&[b"spike/salt", &(i as u64).to_le_bytes()], &mut salt);
+        }
+        sigs.push(sign(logn, &sk, &msg, &salt, &sseed));
         keys.push(pk);
     }
     let spare_key = keys.pop().unwrap();
@@ -109,7 +121,7 @@ fn agg<P: AggregationParams + FalconParams>(logn: u32, n: usize) {
     let wit = AggregationWitness::new(sigs.iter().map(|s| CanonicalSignatureBytes::<P>::parse(s).unwrap()).collect())
         .unwrap();
     let t = Instant::now();
-    let proof = prove_aggregate_with_mode(&setup, &st, &wit, SaltMode::PerRecord).unwrap();
+    let proof = prove_aggregate_with_mode(&setup, &st, &wit, mode).unwrap();
     let prove_s = t.elapsed().as_secs_f64();
     let v = setup.verifier();
     let mut verify_ms = f64::MAX;
@@ -157,7 +169,7 @@ fn agg<P: AggregationParams + FalconParams>(logn: u32, n: usize) {
         sigs_bad.iter().map(|s| CanonicalSignatureBytes::<P>::parse(s).unwrap()).collect(),
     )
     .unwrap();
-    let bad_proved = prove_aggregate_with_mode(&setup, &st, &wit_bad, SaltMode::PerRecord).is_ok();
+    let bad_proved = prove_aggregate_with_mode(&setup, &st, &wit_bad, mode).is_ok();
     neg.push(("prover_wrong_signature", true, bad_proved));
 
     let negs: Vec<String> = neg
@@ -165,7 +177,8 @@ fn agg<P: AggregationParams + FalconParams>(logn: u32, n: usize) {
         .map(|(name, twin, acc)| format!("{{\"case\":\"{name}\",\"honest_twin_accepted\":{twin},\"accepted\":{acc}}}"))
         .collect();
     println!(
-        "{{\"mode\":\"agg\",\"logn\":{logn},\"n\":{n},\"proof_bytes\":{},\"salt_found_in_proof\":{},\"keygen_sign_s\":{keygen_s:.2},\"setup_s\":{setup_s:.3},\"prove_s\":{prove_s:.3},\"verify_ms_min5\":{verify_ms:.3},\"peak_rss_kib\":{},\"negatives\":[{}]}}",
+        "{{\"mode\":\"agg\",\"salt_mode\":\"{}\",\"logn\":{logn},\"n\":{n},\"proof_bytes\":{},\"salt_found_in_proof\":{},\"keygen_sign_s\":{keygen_s:.2},\"setup_s\":{setup_s:.3},\"prove_s\":{prove_s:.3},\"verify_ms_min5\":{verify_ms:.3},\"peak_rss_kib\":{},\"negatives\":[{}]}}",
+        if common { "common" } else { "per_record" },
         proof.len(),
         pos.is_some(),
         peak_rss_kib(),
@@ -600,9 +613,10 @@ fn main() {
     let a: Vec<String> = std::env::args().collect();
     let num = |i: usize| a[i].parse::<usize>().expect("number");
     match a.get(1).map(String::as_str) {
-        Some("agg") if num(2) == 9 => agg::<Falcon512>(9, num(3)),
-        Some("agg") if num(2) == 10 => agg::<Falcon1024>(10, num(3)),
+        Some("agg") if num(2) == 9 => agg::<Falcon512>(9, num(3), false),
+        Some("agg") if num(2) == 10 => agg::<Falcon1024>(10, num(3), false),
+        Some("aggc") if num(2) == 10 => agg::<Falcon1024>(10, num(3), true),
         Some("keys") => keys(num(2), num(3), num(4)),
-        _ => eprintln!("usage: agg <9|10> <N> | keys <G> <N> <stride>"),
+        _ => eprintln!("usage: agg <9|10> <N> | aggc 10 <N> | keys <G> <N> <stride>"),
     }
 }

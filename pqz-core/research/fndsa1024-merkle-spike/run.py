@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """Run the spike binary once per case, each in its own process, and keep the JSON lines (research only).
 
-Usage: python3 run.py <label> agg|keys   (build first: scripts/capped cargo build --release --offline)
+Usage: python3 run.py <label> agg|keys|big|common   (build first: scripts/capped cargo build --release --offline)
 Writes results/<label>-<mode>.json: one row per case, the load average before and after each.
 Times under load are indicative only; read them as ratios inside one run.
 """
@@ -19,6 +19,10 @@ CASES = {
     "agg": [["agg", d, n] for n in (8, 64, 256, 1024) for d in ("9", "10")],
     "keys": [["keys", "8", "8", "1"], ["keys", "64", "64", "1"], ["keys", "256", "256", "1"], ["keys", "1024", "1024", "1"],
              ["keys", "1000", "8", "125"]],
+    # the addendum (owner 2026-12-23): way (d) past k = 10, degree 1024 only
+    # the addendum, item 4: the pinned common-salt mode beside per-record, degree 1024
+    "common": [["aggc", "10", n] for n in ("8", "1024")],
+    "big": [["agg", "10", "2048"], ["keys", "2048", "2048", "1"], ["agg", "10", "4096"], ["keys", "4096", "4096", "1"]],
 }
 
 

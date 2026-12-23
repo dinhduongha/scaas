@@ -179,3 +179,107 @@ change of tool, not a new gap.
 A Merkle root checked inside the proof (a Keccak or SHAKE circuit) would add a hash evaluated inside the relation.
 Its QROM treatment is the hardest of the three (extraction through a hash circuit). Nothing here changes that the
 whole system has no QROM claim today.
+
+## The addendum (owner 2026-12-23): does way (d) reach 10,240 signatures?
+
+Tags in this section: **[pin]** read in the vendored Aerie `49b6c21`, Akita `e023b6a` or this repository's chain
+profile; **[paper]** a published result, cited; **[ours]** this note's measurement, derivation or argument (a
+measurement says "measured", an argument is not proved).
+
+### A1. Way (d) at N = 2,048 and 4,096
+
+@@A1@@
+
+### A2. 10,240 signatures in batches under one `C_keys`
+
+@@A2@@
+
+### A3. Does the EIP-7976 floor apply on the SCaaS chains?
+
+Yes [pin]. The SCaaS testnet runs Amsterdam from block 1 on Nethermind 2.2.0 (NET-EVM-0006), and Nethermind caps
+a transaction's regular gas, intrinsic, the EIP-7976 calldata floor `15,000 + 64` a calldata byte and execution
+together, at 2^24 ([networks/evm.md](../networks/evm.md), the `TxPool.MaxTxSize` paragraph); the sender pays
+`max(standard, floor)` (the EIP-8037 paragraph there). Every EVM deploy target runs Amsterdam (NET-EVM-0006's Change
+of 2026-12-21), so the floor holds on every chain these contracts run on. A pre-Amsterdam chain would charge the
+EIP-7623 floor, `21,000 + 40` a non-zero byte, instead; it is kept in `gas.json` as `floor7623`. The tables give the
+charged figure and, beside it, the standard figure without any floor (`16` a non-zero calldata byte plus execution).
+@@A3@@
+
+### A4. Salts out of calldata
+
+**Where the salt enters the pinned verifier** [pin]:
+
+- **The transport.** The proof frame carries the `N` live 40-byte salts in record order right after its 27-byte
+  header (`specs/falcon.md` §10.2, magic `aerie/falcon/v1p`), so 40 B of every record's calldata is salt.
+- **The statement.** The public-record digest (§2.3, cSHAKE256 leaves with customization
+  `aerie/falcon/v1/public-records-binding`) hashes every record with its salt, before the first challenge; the
+  instance record (§10.1) binds a salt-mode byte beside it.
+- **The target.** The verifier derives each target itself, `C_i = HashToPoint(r_i ‖ m_i)` under our round-3
+  framing (`vendor/aerie-49b6c21.local/0004-round3.patch`, CTR-PQZ-0046 item 1; upstream absorbs
+  `r_i ‖ hpk_i ‖ 0x00 ‖ 0x00 ‖ m_i`), "never from prover-supplied rows" (§10.1); `C` enters the target evaluation.
+  So the verifier needs the salt bytes themselves, once per record, in both the digest and the target.
+
+**The four options.** Bytes saved are `40·N` (or `40·(N − 1)`): 40,960 B at N = 1,024, 163,840 B at 4,096 and
+409,600 B at 10,240 [ours, derived], which is 2.62 M, 10.49 M and 26.21 M gas at the floor's 64 a byte. The new
+largest N under 2^24 is in the table after the list.
+
+1. **Salts committed inside the proof** (the verifier never sees `r_i`). The verifier can then no longer derive
+   `C_i`, so the proof must show `C_i = HashToPoint(r_i ‖ m_i)` for a committed `r_i`: a SHAKE256 (Keccak-f[1600])
+   relation with HashToPoint's rejection sampling (16-bit draws below `5q = 61,445`, reduced mod `q`). At degree
+   1,024 that is about `2·1,024·65,536/61,445 ≈ 2,185` B of output, so about 17 permutations a record: about 17,400
+   at N = 1,024 and 174,000 at 10,240 [ours, derived]. Neither Aerie nor Akita has a hash relation [pin]. Committing
+   the salts or the targets **without** proving the hash is unsound: the prover then picks the target, and anyone
+   forges by choosing short `s1, s2` and setting `c = s1 + s2·h mod q` [ours, elementary]. Soundness cost: a new
+   relation with its own error terms and grinding in the ledger, a new `proofSystemId`, and knowledge extraction
+   through a hash circuit, which is the hardest case for a QROM argument (§13 below) [ours, not proved]. It saves the
+   40 B a record and adds an unmeasured proof and verify cost; not prototyped.
+2. **Salts in a blob, the contract checking only their versioned hash.** The EVM cannot read a blob: it sees only
+   `BLOBHASH` and the point-evaluation precompile `0x0a` (EIP-4844, 50,000 gas an opening of one 32-byte field
+   element) [paper: EIP-4844]. A 40 B salt spans two elements, so about 100,000 gas a salt through `0x0a`, against
+   2,560 gas of calldata at the floor [ours, derived]: 40 times worse. The other route, a KZG opening checked inside
+   the proof, needs a BLS12-381 pairing relation. **KZG is not post-quantum**: its binding rests on pairing
+   assumptions that Shor's algorithm breaks, so a quantum adversary could open the blob to other salts and the
+   aggregate would lose the binding its 128-bit ledger assumes [paper: KZG10 binding under q-SDH; ours: the
+   consequence]. Blobs are also pruned after about 18 days, and whether the SCaaS testnet's Clique sealer includes
+   type-3 transactions is not documented (its chainspec has Cancun active, `networks/evm.md`; not checked). Not viable.
+3. **Salts derived from a short seed or from the message (deterministic salts).** The proof needs no change: the
+   salts stay public inputs, and our precompile could expand them before it calls the verifier [ours]. What
+   changes is Falcon's security argument, and the facts are:
+   - The only ROM proof of Falcon draws a fresh salt on every signing attempt (inside the retry loop), and proves
+     unforgeability under that change; Falcon-1024 meets its claimed level, Falcon-512 barely [paper: Fouque,
+     Gajland, de Groote, Janneck, Kiltz, *A Closer Look at Falcon*, ePrint 2024/1769].
+   - Two calls of Falcon's sampler on the same target, with small floating-point differences between them (for
+     example the "dynamic" and "tree" signing paths), output two lattice points whose difference reveals the
+     secret key about once in a few thousand calls; the salt is what normally prevents the same target twice
+     [paper: Lin, Tibouchi, Yu, Zhang, *Do Not Disturb a Sleeping Falcon*, ePrint 2024/1709].
+   - A deterministic Falcon (fixed salt, sampler randomness derived from the key and the message) returns the same
+     signature for the same target, so it never gives two preimages; that is Lazar and Peikert's deterministic
+     Falcon, used by Algorand with one fixed salt [paper: Lazar, Peikert, *Deterministic Falcon Signatures*, cited
+     by `specs/falcon.md` §10.2 [pin]]. A single fault in its PRNG gives two signatures on one input, and the key
+     follows by lattice reduction [paper: Bauer, De Santis, *A Differential Fault Attack against Deterministic
+     Falcon Signatures*, ePrint 2023/422].
+   So a salt chosen by anyone but the signer at signing time needs a derandomized signer, and its unforgeability
+   is then an assumption, not covered by 2024/1769 [paper; pin: §10.2 says so of the common salt]. A seed per
+   batch saves 40·N − 32 B; a salt from the message saves 40·N, but it fixes one target per key and message for
+   ever. A per-signer seed shorter than 40 B lowers the salt's entropy below Falcon's 320 bits; no source read here
+   shows a shorter salt is enough. Neither is a mode of the pinned wire: both need our own frame expansion.
+4. **One common salt per batch.** This is a mode of the pin [pin]: frame magic `aerie/falcon/v1c`, exactly one
+   40-byte salt in the frame, the digest's customization `…/public-records-binding/common-salt`, the mode byte 1
+   in the instance, and re-encoding a proof under the other mode fails (`specs/falcon.md` §10.1–10.2,
+   `README.md`). The proof system is unchanged, so its soundness and the 128-bit ledger are unchanged [pin]. The
+   signer changes: it hashes with the supplied salt, retries at that fixed target, and MUST derive its sampler
+   randomness from a dedicated 256-bit secret (independent of the Falcon key), the salt and the message, so a
+   repeated request returns the same signature; one key signs with one implementation, version and feature set
+   (floating-point bit-identity). The pin states plainly: "Unforgeability under fixed-target retries is an
+   assumption of common-salt mode; no attack on it is known" [pin, citing 2024/1769 and Lazar–Peikert]. For us it
+   adds a coordination step (the salt is fixed before anyone signs), a derandomization secret beside each
+   `fndsa1024` key in `ua-rs`, and a bit-stability requirement on falcon-rs's round-3 signer, none of which exists
+   [ours]. CTR-PQZ-0046's claim would carry that assumption. It saves `40·(N − 1)` B.
+
+@@A4@@
+
+### A5. Recursive aggregation
+
+Open research only, no design here: proving the verification of one aggregate (or of several batches under one
+`C_keys`) inside another proof, so that one short proof stands for many batches and the calldata and verify rows
+no longer grow with N. Nothing in the pin does it, and it would add a new relation with its own soundness ledger.

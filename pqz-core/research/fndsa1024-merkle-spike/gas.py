@@ -1,13 +1,21 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Gas model of one `fndsa1024-multi` use, four ways to bring the keys (research only, nothing decided).
+"""Gas model of one `fndsa1024-multi` use, the ways to bring the keys (research only, nothing decided).
 
-Usage: python3 gas.py [results/<label>-agg.json results/<label>-keys.json]  -> gas.json and Markdown on stdout.
-Without the two files the placeholders below are used (they were the first table's).
+Usage: python3 gas.py [results/<label>-agg.json results/<label>-keys.json [results/<label>-big.json]]
+-> gas.json and Markdown on stdout. Without the files the placeholders below are used (they were the first table's).
+The third file (the addendum, owner 2026-12-23) adds degree-1024 rows at N = 2,048 and 4,096: the verify row past
+k = 10 is then the k = 10 row scaled by the measured verify time, and linear in N beyond the last measured N
+(extrapolated). Salt modes: "per" (40 B a record, as measured), "common" (the pinned v1c frame, one 40 B salt),
+"none" (no salt bytes at all: the bound for salts kept out of calldata by any means).
 
 Ways: (a) each key an SSTORE2 blob (CTR-UA-0077 as built for fndsa512-multi); (b) a Merkle root in state, keys and
 a multiproof in calldata, checked in the EVM; (c) the same, checked in the precompile; (d) an Akita commitment
-C_keys to the whole key table in state, opened inside the aggregate, no key in the input.
+C_keys to the whole key table in state, opened beside the aggregate by a second Akita proof, no key in the input: the
+spike measured both halves, so their sum is an upper bound; (e) the same with the opening batched into the aggregate's
+own, for which the pinned catalog has no row: an estimate, close to a lower bound (stage 4 measured, GROUP_EXTRA a guess,
+the fifth group's verify work not counted). Neither takes off the key work (d) and (e) save the verifier (key hashes and
+the ring weights' coefficient reads), which was not measured.
 
 Every figure is an estimate from the schedule below, except those the repo measured (Task 21 / Task 23 of the
 fndsa512-multi build, read from the spec and pq-zero-knowledge.md, not re-run here) and the spike's own sizes.
@@ -39,7 +47,10 @@ SINGLE_PRECOMPILE = 21_904 + 64
 SINGLE_SOLIDITY = 4_728_382
 HDR = 1 + 2 + 32  # op, count, message
 CKEYS = 128  # the compressed Akita commitment payload (measured by the spike: `c_keys_bytes`)
+GROUP_EXTRA = 4_096  # (e): what a fifth group adds to a batched opening, a guess [estimate]
 NS = [8, 16, 64, 128, 256, 512, 1024]
+MAX_RECORDS = 2**16  # Aerie's record cap (pin: aerie-falcon protocol.rs MAX_RECORDS)
+MARGIN = 0.9  # a batch is sized to 90 % of 2^24: the rows are estimates
 
 
 def words(n):
@@ -58,33 +69,55 @@ def k_of(n):
 class Model:
     """The measured or placeholder inputs."""
 
-    def __init__(self, agg=None, keys=None):
+    def __init__(self, agg=None, keys=None, big=None):
         self.source = "placeholders"
         self.ratio = {k: 1.5 for k in range(3, 11)}  # verify time, degree 1024 / degree 512
         self.proof = lambda n: 68_638 + SALT * n  # the degree-1024 frame, salts inside
         self.d_extra = lambda g: 20 * 2 * 16 + 32 + 4_096  # stage 4 + a fifth group
         self.d_verify_frac = lambda n: 0.0  # extra verify work of (d), as a fraction of (a)'s
+        self.e_extra = self.d_extra
+        self.e_verify_frac = lambda n: 0.0
         self.commit_ms_per_512row = None  # COMMIT_KEYS time over the 512-degree verify at 1,024
         if agg and keys:
             self.source = "measured (spike run): " + os.path.basename(agg) + ", " + os.path.basename(keys)
-            a = [r for r in json.load(open(agg)) if "proof_bytes" in r]
-            ks = [r for r in json.load(open(keys)) if "opening_bytes" in r]
+            extra = json.load(open(big)) if big else []
+            if big:
+                self.source += ", " + os.path.basename(big)
+            a = [r for r in json.load(open(agg)) + extra if "proof_bytes" in r and r.get("salt_mode") != "common"]
+            ks = [r for r in json.load(open(keys)) + extra if "opening_bytes" in r]
             t = {(r["logn"], r["n"]): r for r in a}
             meas = sorted(n for (lg, n) in t if lg == 10 and (9, n) in t)
             near = lambda n: min(meas, key=lambda m: abs(math.log2(m) - math.log2(n)))
             self.ratio = {k: t[(10, near(2**k))]["verify_ms_min5"] / t[(9, near(2**k))]["verify_ms_min5"]
                           for k in range(3, 11)}
             # proof bytes: measured points, linear in N between them (salts are 40 B a record)
-            pts = sorted((n, t[(10, n)]["proof_bytes"]) for n in meas)
+            pts = sorted((n, r["proof_bytes"]) for (lg, n), r in t.items() if lg == 10)
+            # the degree-1024 verify time at every measured N, for the rows past k = 10
+            self.t10 = sorted((n, r["verify_ms_min5"]) for (lg, n), r in t.items() if lg == 10)
             self.proof = lambda n: _interp(pts, n)
             kk = {r["g"]: r for r in ks if r["n"] == r["g"]}
             self.d_extra = lambda g: _gpick(kk, g, lambda r: r["stage4_bytes"] + r["opening_bytes"])
-            self.d_verify_frac = lambda n: _gpick(kk, n, lambda r: r["verify_ms_min5"]) / t[(10, near(n))]["verify_ms_min5"]
+            self.d_verify_frac = lambda n: _gpick(kk, n, lambda r: r["verify_ms_min5"]) / self.t1024(n)
+            self.e_extra = lambda g: _gpick(kk, g, lambda r: r["stage4_bytes"]) + GROUP_EXTRA
+            self.e_verify_frac = lambda n: (_gpick(kk, n, lambda r: r["stage4_verify_us_min5"]) / 1e3
+                                            / self.t1024(n))
             big = max(kk)
             self.commit_ms_per_512row = kk[big]["commit_ms"] / t[(9, near(1024))]["verify_ms_min5"]
             self.commit_g = big
             self.raw = {"ratio": self.ratio, "proof_points": pts, "keys": {g: {k: kk[g][k] for k in (
-                "stage4_bytes", "opening_bytes", "commit_ms", "verify_ms_min5")} for g in kk}}
+                "stage4_bytes", "opening_bytes", "commit_ms", "verify_ms_min5", "stage4_verify_us_min5")} for g in kk}}
+
+
+    def t1024(self, n):
+        """The degree-1024 verify time at N: measured points, linear in N between and beyond them."""
+        return _interp_lin(self.t10, n)
+
+
+def _interp_lin(pts, n):
+    for (n0, y0), (n1, y1) in zip(pts, pts[1:]):
+        if n <= n1 or (n1, y1) == pts[-1]:
+            return y0 + (y1 - y0) * (max(n, pts[0][0]) - n0) / (n1 - n0) if n >= n0 else y0
+    return pts[0][1]
 
 
 def _interp(pts, n):
@@ -97,13 +130,28 @@ def _interp(pts, n):
 
 
 def _gpick(kk, g, f):
+    """The nearest measured group in log2 G; past the largest, linear in log2 G from the last two [extrapolated]."""
+    ks = sorted(kk)
+    if g > ks[-1] and len(ks) > 1:
+        a, b = ks[-2], ks[-1]
+        return f(kk[b]) + (f(kk[b]) - f(kk[a])) * (math.log2(g) - math.log2(b)) / (math.log2(b) - math.log2(a))
     m = min(kk, key=lambda x: abs(math.log2(x) - math.log2(max(g, 8))))
     return f(kk[m])
 
 
 def row_of(m, n, scale):
+    """The verify row; past k = 10 only with measured degree-1024 points above 1,024 (the addendum's big run)."""
     k = k_of(n)
-    return round(ROW512[k] * m.ratio[k] * scale) if k <= 10 else None
+    if k <= 10:
+        return round(ROW512[k] * m.ratio[k] * scale)
+    if n > MAX_RECORDS or not hasattr(m, "t10") or m.t10[-1][0] <= 1024:
+        return None
+    return round(ROW512[10] * m.ratio[10] * m.t1024(n) / m.t1024(1024) * scale)
+
+
+def measured_n(m, n):
+    """Whether N's row rests on a measured degree-1024 verify (else interpolated or extrapolated)."""
+    return k_of(n) <= 10 or (hasattr(m, "t10") and n <= m.t10[-1][0])
 
 
 def blob_copy(n, g):
@@ -118,9 +166,11 @@ def merkle(n, g):
     return sib, n * (30 + 6 * words(PK + 2) + LOOP) + (n + sib) * (30 + 12 + 200)
 
 
-def use(m, way, n, g, scale=1.0):
+def use(m, way, n, g, scale=1.0, pscale=1.0, salt="per"):
+    """`scale` multiplies the verify row, `pscale` the proof without its salts (a proof above 128 bits, a guess);
+    `salt` is per, common or none (module docstring)."""
     row = row_of(m, n, scale)
-    proof = m.proof(n)
+    proof = round((m.proof(n) - SALT * n) * pscale) + {"per": SALT * n, "common": SALT, "none": 0}[salt]
     bitmap = math.ceil(g / 8)
     parts = {"row": row}
     if way == "a":
@@ -132,9 +182,9 @@ def use(m, way, n, g, scale=1.0):
         cd = proof + PK * n + 32 * sib + 2 * n
         parts["keys"] = SLOAD_COLD + 3 * words(PK * n) + hgas  # (c): the same hashing, inside the precompile
     else:
-        extra = m.d_extra(g)
+        extra = round((m.d_extra if way == "d" else m.e_extra)(g) * pscale)
         inp, cd = HDR + CKEYS + bitmap + proof + extra, proof + extra + bitmap
-        parts["row"] = round(row * (1 + m.d_verify_frac(n))) if row else None
+        parts["row"] = round(row * (1 + (m.d_verify_frac if way == "d" else m.e_verify_frac)(n))) if row else None
         parts["keys"] = 4 * SLOAD_COLD
     parts["len_term"] = 3 * words(inp)
     parts["memory"] = mem(inp)
@@ -145,15 +195,61 @@ def use(m, way, n, g, scale=1.0):
     charged = max(std, f7976)
     return {"way": way, "n": n, "g": g, "scale": scale, "input_bytes": inp, "calldata_bytes": cd, "parts": parts,
             "standard": std, "floor7623": f7623, "floor7976": f7976, "charged": charged,
-            "fits": charged <= CAP and k_of(n) <= 10}
+            "fits": charged <= CAP and row is not None}
 
 
 def singles(n):
     cd = SIG * n
     per = COLD_ACCT + EXT_READ + 3 * words(PK + 1) + LOOP
     fl = 15_000 + 64 * cd
-    return {"precompile": max(BASE_CALL + n * (SINGLE_PRECOMPILE + per) + 16 * cd, fl),
-            "solidity": max(BASE_CALL + n * (SINGLE_SOLIDITY + per) + 16 * cd, fl)}
+    std = {k: BASE_CALL + n * (v + per) + 16 * cd for k, v in (("precompile", SINGLE_PRECOMPILE),
+                                                              ("solidity", SINGLE_SOLIDITY))}
+    return {**{k: max(v, fl) for k, v in std.items()}, **{k + "_std": v for k, v in std.items()}}
+
+
+def max_n(m, way, g=None, scale=1.0, pscale=1.0, salt="per", cap=CAP, field="charged"):
+    """The largest N (bisection: the charge grows with N) whose use fits `cap`; g = N unless given; field
+    "standard" leaves the EIP-7976 floor out."""
+    lo, hi = 0, MAX_RECORDS
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        r = use(m, way, mid, g or mid, scale, pscale, salt)
+        if r["parts"]["row"] is not None and r[field] <= cap:
+            lo = mid
+        else:
+            hi = mid - 1
+    return lo
+
+
+def batches(m, way, total, salt="per", scale=1.0, pscale=1.0):
+    """`total` signatures of one group G = total, split into the fewest equal batches under one C_keys, each at most
+    MARGIN * 2^24; and the same signatures as single verifies, as many to a transaction as fit the same bound."""
+    b = max_n(m, way, total, scale, pscale, salt, cap=MARGIN * CAP)
+    if not b:
+        return {"way": way, "salt": salt, "batch": 0}
+    txs = math.ceil(total / b)
+    size = math.ceil(total / txs)
+    each = use(m, way, size, total, scale, pscale, salt)
+    out = {"way": way, "salt": salt, "batch": size, "txs": txs, "gas_each": each["charged"],
+           "gas_each_no_floor": each["standard"], "total": each["charged"] * txs,
+           "row_measured": measured_n(m, size)}
+    for kind in ("precompile", "solidity"):
+        per_tx = max(n for n in range(1, 4096) if singles(n)[kind] <= MARGIN * CAP or n == 1)
+        full, rest = divmod(total, per_tx)
+        out[f"singles_{kind}"] = {"per_tx": per_tx, "txs": full + (rest > 0),
+                                   "total": full * singles(per_tx)[kind] + (singles(rest)[kind] if rest else 0)}
+    return out
+
+
+def break_even(m, way, against, scale=1.0, pscale=1.0):
+    """The least N from which every larger N up to 1,024 costs no more than N singles; None if N = 1,024 costs more.
+    `against` ending in _std compares both sides without the calldata floor."""
+    field, last = "standard" if against.endswith("_std") else "charged", None
+    for n in range(1024, 0, -1):
+        if use(m, way, n, n, scale, pscale)[field] > singles(n)[against]:
+            break
+        last = n
+    return last
 
 
 def forming(m, way, g):
@@ -184,35 +280,35 @@ def forming(m, way, g):
 
 
 def main():
-    m = Model(*sys.argv[1:3]) if len(sys.argv) > 2 else Model()
+    m = Model(*sys.argv[1:4]) if len(sys.argv) > 2 else Model()
     out = {"source": m.source, "rows": [], "singles": {n: singles(n) for n in NS}, "sensitivity": {}, "forming": {}}
     if hasattr(m, "raw"):
         out["inputs"] = m.raw
     for n in NS:
-        for w in "abcd":
+        for w in "abcde":
             out["rows"].append(use(m, w, n, n))
-    for w in "abcd":
+    for w in "abcde":
         out["rows"].append(use(m, w, 8, 1000))
     print(f"inputs: {m.source}. Placeholders unless measured: the verify ratio 1024/512, the proof size, stage 4 and"
           " the fifth group (the grouped opening).\n")
-    print("| N (group) | (a) blobs | (b) Merkle, EVM | (c) Merkle, precompile | (d) C_keys | N singles, precompile |"
+    print("| N (group) | (a) blobs | (b) Merkle, EVM | (c) Merkle, precompile | (d) C_keys, second proof | (e) C_keys, batched (estimate) | N singles, precompile |"
           " N singles, Solidity |")
-    print("|---|---|---|---|---|---|---|")
+    print("|---|---|---|---|---|---|---|---|")
     by = {(r["way"], r["n"], r["g"]): r for r in out["rows"]}
     for n, g in [(n, n) for n in NS] + [(8, 1000)]:
-        cells = [f"{by[(w, n, g)]['charged'] / 1e6:.2f}{'' if by[(w, n, g)]['fits'] else ' over'}" for w in "abcd"]
+        cells = [f"{by[(w, n, g)]['charged'] / 1e6:.2f}{'' if by[(w, n, g)]['fits'] else ' over'}" for w in "abcde"]
         s = singles(n)
         print(f"| {n} ({g}) | " + " | ".join(cells) + f" | {s['precompile'] / 1e6:.2f} | {s['solidity'] / 1e6:.1f} |")
-    print("\nLargest N under 2^24 and break-even N against single precompile verifies, at 0.5x / 1x / 2x the verify:")
-    for w in "abcd":
-        cells = []
-        for scale in (0.5, 1.0, 2.0):
-            fit = max([n for n in range(1, 1025) if use(m, w, n, n, scale)["fits"]] or [0])
-            be = next((n for n in range(2, 1025) if use(m, w, n, n, scale)["charged"] <= singles(n)["precompile"]),
-                      None)
-            out["sensitivity"].setdefault(w, {})[scale] = {"max_n": fit, "break_even_precompile": be}
-            cells.append(f"{fit} / {be}")
-        print(f"- ({w}) " + "; ".join(cells))
+    print("\nLargest N under 2^24 (the model stops at 1,024) / break-even N against N singles:\n")
+    print("| Way | verify x proof | max N | gas at 1,024 (M) | vs precompile | vs precompile, no floor | vs Solidity |")
+    print("|---|---|---|---|---|---|---|")
+    for w in "abcde":
+        for scale, ps in ((0.5, 1.0), (1.0, 1.0), (2.0, 1.0), (2.0, 1.6), (4.0, 2.0)):
+            fit = max([n for n in range(1, 1025) if use(m, w, n, n, scale, ps)["fits"]] or [0])
+            top = use(m, w, 1024, 1024, scale, ps)["charged"]
+            be = {k: break_even(m, w, k, scale, ps) for k in ("precompile", "precompile_std", "solidity")}
+            out["sensitivity"].setdefault(w, {})[f"{scale}x{ps}"] = {"max_n": fit, "gas_1024": top, "break_even": be}
+            print(f"| ({w}) | {scale} x {ps} | {fit} | {top / 1e6:.2f} | " + " | ".join(str(v) for v in be.values()) + " |")
     print("\nForming a group of G and one replacement (state, regular):")
     for g in (8, 64, 256, 1024):
         for w in "abd":
@@ -227,6 +323,30 @@ def main():
               f"(d) form {fd['form_state'] / 1e6:.2f} M state + {fd['form_regular'] / 1e6:.2f} M, COMMIT_KEYS call "
               f"{fd['commit_keys_call'] / 1e6:.2f} M (row {fd['commit_row']}; fits 2^24: {fd['commit_keys_fits_2_24']});"
               f" use (a) {ua / 1e6:.2f} M vs (d) {ud / 1e6:.2f} M; (d) beats (a) after {uses} uses a change")
+    print("\nThe addendum: largest N under 2^24 by salt mode (G = N; 'per' as measured), at 1x the verify, and under"
+          " the 2^24 cap without the EIP-7976 floor:\n")
+    print("| Way | per | common | none | per, no floor |")
+    print("|---|---|---|---|---|")
+    for w in "de":
+        cells = [max_n(m, w, salt=sm) for sm in ("per", "common", "none")]
+        nf = max_n(m, w, field="standard")
+        out.setdefault("max_n_by_salt", {})[w] = dict(zip(("per", "common", "none", "per_no_floor"), cells + [nf]))
+        print(f"| ({w}) | " + " | ".join(str(c) for c in cells) + f" | {nf} |")
+    print("\n10,240 signatures of one group (G = 10,240) in batches at 90 % of 2^24, under one C_keys:\n")
+    print("| Way, salt | batch | txs | gas each (M) | no floor (M) | total (M) | row | singles precompile txs / total (M) |"
+          " singles Solidity txs / total (M) |")
+    print("|---|---|---|---|---|---|---|---|---|")
+    for w in "de":
+        for sm in ("per", "common"):
+            b = batches(m, w, 10_240, sm)
+            out.setdefault("batches_10240", []).append(b)
+            if not b["batch"]:
+                print(f"| ({w}) {sm} | none fits | | | | | | | |")
+                continue
+            sp, ss = b["singles_precompile"], b["singles_solidity"]
+            print(f"| ({w}) {sm} | {b['batch']} | {b['txs']} | {b['gas_each'] / 1e6:.2f} | {b['gas_each_no_floor'] / 1e6:.2f}"
+                  f" | {b['total'] / 1e6:.1f} | {'measured' if b['row_measured'] else 'extrapolated'} |"
+                  f" {sp['txs']} / {sp['total'] / 1e6:.0f} | {ss['txs']} / {ss['total'] / 1e6:.0f} |")
     json.dump(out, open(os.path.join(X, "gas.json"), "w"), indent=1, default=str)
 
 
