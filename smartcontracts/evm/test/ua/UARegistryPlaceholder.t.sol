@@ -26,8 +26,9 @@ import {UACall} from "./UACall.sol";
 /// CLI-SDK-0030's Changes of 2026-12-13, ZAP-0077 (zether-pool L4 Task 10 (5)): until the user confirms its send, a write of a
 /// registration leaves the device with fresh random bytes in each signature's place, of the longest signature of the kind.
 /// The client reads one revert as "only the signature is missing": `UAPoP()` of `register` and `registerWebAuthn`,
-/// `UAUnauthorized(ua)` of `setPaymentKemKey`. Pinned here for every single-key kind on its real verifier, the same
-/// arguments with the signature as the control. UNAUDITED.
+/// `UAUnauthorized(ua)` of `setPaymentKemKey` and of a `setKemKey` of version 1 or above. Pinned here for every single-key
+/// kind on its real verifier, the same arguments with the signature as the control. The `msig` writes too, a placeholder in
+/// each member's place: `UAPoP()` of `registerMsig`, `UAUnauthorized(ua)` of `acceptMembership` and `updateMsig`. UNAUDITED.
 contract UARegistryPlaceholderTest is UARegistryBase {
     uint256 internal constant KEY = 0xA11CE;
     uint256 internal constant ORDER = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551;
@@ -120,6 +121,128 @@ contract UARegistryPlaceholderTest is UARegistryBase {
         vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
         reg.setPaymentKemKey(ua, 1, 1, _kem(seed), s);
         assertEq(reg.paymentKemCount(ua, 1), 0);
+        if (kind < 0x0130 || kind > 0x0135 || kind == 0x0133) return; // a kind that holds no chat KEM key
+        vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
+        reg.setKemKey(ua, 1, _kem(seed), s);
+    }
+
+    uint256 internal constant NATIVE = 0xB0B;
+    uint16 internal constant ML = UAKinds.MLDSA65;
+
+    /// The two registered members of the `msig`s below: an ML-DSA-65 key (the stand-in verifier: a signature of its own
+    /// message alone passes) and an `msig` of two EOAs, both slots accepted.
+    function _members() internal returns (UARegistry r, bytes memory key, bytes32 inner) {
+        UARegistry.KindConfig[] memory c = new UARegistry.KindConfig[](1);
+        c[0] = UARegistry.KindConfig(ML, address(mock), 400_000, false, 0);
+        r = _deploy(address(uint160(REG_A) + 2), chainUidA, address(0), false, BUDGET, address(0), true, c);
+        key = _random(1, 1_952);
+        _register(r, ML, key);
+        Member[] memory m = new Member[](2);
+        (m[0], m[1]) = (Member(1, _pad(vm.addr(KEY)), 1), Member(1, _pad(vm.addr(NATIVE)), 1));
+        bytes memory d = _msigKey(2, m);
+        inner = r.registerMsig(UACall.structure(d), _none(), new IUARegistry.MemberSig[](0), "");
+        r.acceptMembership(inner, _acceptEoaSig(d, KEY));
+        r.acceptMembership(inner, _acceptEoaSig(d, NATIVE));
+    }
+
+    /// The inner `msig`'s slot `i` over `typed`, its two EOAs in their order.
+    function _innerSlot(uint16 i, bytes32 typed) internal pure returns (IUARegistry.MemberSig memory m) {
+        (uint256 a, uint256 b) = vm.addr(KEY) < vm.addr(NATIVE) ? (KEY, NATIVE) : (NATIVE, KEY);
+        m.index = i;
+        m.members = new IUARegistry.InnerSig[](2);
+        m.members[0] = IUARegistry.InnerSig(0, _ecdsa(a, typed));
+        m.members[1] = IUARegistry.InnerSig(1, _ecdsa(b, typed));
+    }
+
+    /// `m` with fresh random bytes of its length in each signature's place, a slot's and an inner member's.
+    function _blank(IUARegistry.MemberSig memory m, uint256 seed)
+        internal
+        pure
+        returns (IUARegistry.MemberSig memory b)
+    {
+        (b.index, b.sig) = (m.index, _random(seed, m.sig.length));
+        b.members = new IUARegistry.InnerSig[](m.members.length);
+        for (uint256 i; i < m.members.length; ++i) {
+            b.members[i] = IUARegistry.InnerSig(m.members[i].index, _random(seed + i + 7, m.members[i].sig.length));
+        }
+    }
+
+    function _blanks(IUARegistry.MemberSig[] memory m, uint256 seed)
+        internal
+        pure
+        returns (IUARegistry.MemberSig[] memory b)
+    {
+        b = new IUARegistry.MemberSig[](m.length);
+        for (uint256 i; i < m.length; ++i) {
+            b[i] = _blank(m[i], seed + 1_000 * i);
+        }
+    }
+
+    function _structureOf(bytes32 pq, bytes32 inner) internal pure returns (bytes memory) {
+        Member[] memory m = new Member[](2);
+        (m[0], m[1]) = (Member(ML, pq, 1), Member(UAKinds.MSIG, inner, 1));
+        return _msigKey(2, m);
+    }
+
+    /// The three `msig` writes with a placeholder in each member's place, then with the members' signatures: the control.
+    /// forge-config: default.fuzz.runs = 16
+    function testFuzz_placeholder_expectedRevert_msig(uint128 seed) public {
+        (UARegistry r, bytes memory key, bytes32 inner) = _members();
+        bytes memory d = _structureOf(UAKinds.uaOf(ML, key), inner);
+        bytes32 ua = UAKinds.uaOf(UAKinds.MSIG, d);
+        uint16 i = _indexOf(d, inner);
+        IUARegistry.MemberSig[] memory sigs = _signedBy(d, key, i, UAKinds.PURPOSE_POP_V2, _regDigest(ua, UAKinds.MSIG));
+        IUARegistry.MsigStructure memory st = UACall.structure(d);
+        IUARegistry.MemberSig[] memory none = _blanks(sigs, seed);
+        vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAPoP.selector));
+        r.registerMsig(st, _none(), none, "");
+        assertEq(r.registerMsig(st, _none(), sigs, ""), ua, "the control");
+        _update(r, d, key, i, seed);
+        _accept(r, inner, seed);
+    }
+
+    /// Both slots of `d` over `typed` under `purpose`: the ML-DSA-65 key's by the message of its hop, the inner's two EOAs'.
+    function _signedBy(bytes memory d, bytes memory key, uint16 i, bytes32 purpose, bytes32 typed)
+        internal
+        pure
+        returns (IUARegistry.MemberSig[] memory sigs)
+    {
+        bytes32 md = _memberDigest(UAKinds.uaOf(UAKinds.MSIG, d), purpose, typed);
+        sigs = new IUARegistry.MemberSig[](2);
+        sigs[i] = _innerSlot(i, typed);
+        (sigs[1 - i].index, sigs[1 - i].sig) = (1 - i, _sig(key, UAKinds.uaMessage(ML, UAKinds.PURPOSE_MEMBER, md)));
+    }
+
+    function _update(UARegistry r, bytes memory d, bytes memory key, uint16 i, uint256 seed) internal {
+        bytes32 ua = UAKinds.uaOf(UAKinds.MSIG, d);
+        IUARegistry.MsigStructure memory st = UACall.structure(d);
+        uint64 until = uint64(block.number + 9);
+        bytes32 typed = UAKinds.msigUpdateDigest(ua, chainUidA, address(r), 1, st, 3, until);
+        IUARegistry.MemberSig[] memory sigs = _signedBy(d, key, i, UAKinds.PURPOSE_MSIG_UPDATE, typed);
+        IUARegistry.MemberSig[] memory none = _blanks(sigs, seed);
+        vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
+        r.updateMsig(ua, 1, st, 3, until, none, chainUidA);
+        r.updateMsig(ua, 1, st, 3, until, sigs, chainUidA);
+        (uint64 v,,) = r.msigStateOf(ua);
+        assertEq(v, 1, "the control");
+    }
+
+    /// An `msig` slot's acceptance and an EOA's, in an `msig` registered without a PoP.
+    function _accept(UARegistry r, bytes32 inner, uint256 seed) internal {
+        Member[] memory m = new Member[](2);
+        (m[0], m[1]) = (Member(1, _pad(vm.addr(KEY)), 1), Member(UAKinds.MSIG, inner, 1));
+        bytes memory d = _msigKey(2, m);
+        bytes32 ua = r.registerMsig(UACall.structure(d), _none(), new IUARegistry.MemberSig[](0), "");
+        IUARegistry.MemberSig[2] memory s =
+            [_innerSlot(_indexOf(d, inner), UAKinds.membershipDigest(ua, inner)), _acceptEoaSig(d, KEY)];
+        for (uint256 k; k < 2; ++k) {
+            IUARegistry.MemberSig memory none = _blank(s[k], seed);
+            vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
+            r.acceptMembership(ua, none);
+            r.acceptMembership(ua, s[k]);
+        }
+        (,, uint256 accepted) = r.msigStateOf(ua);
+        assertEq(accepted, 3, "the control");
     }
 
     /// forge-config: default.fuzz.runs = 8
