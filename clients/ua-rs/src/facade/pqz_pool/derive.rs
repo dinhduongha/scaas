@@ -117,6 +117,8 @@ pub enum Line {
         kv_r: u64,
         pk_a_hash: [u8; 32],
         kv_a: u64,
+        /// a step B's three more inputs (PQP-0064's Change of 2026-12-23); `None` for a merged withdraw and a ragequit
+        step_b: Option<StepBKeys>,
     },
     /// the link group's seed (PQP-0036)
     LinkSeed { spent: Spent, pk_a_hash: [u8; 32] },
@@ -132,15 +134,28 @@ pub enum Line {
     },
 }
 
+/// A step B's `seed_out` inputs after `be64(kv_a)` (PQP-0064's Change of 2026-12-23, the key-refresh note's PKR-0004):
+/// the epoch auditor's UA (zero without the auditor copy), then the `keccak256` of the recipient's and of the auditor's
+/// opening KEM key it seals to (of the empty string where there is none). A rebuild to another opening key, or to another
+/// auditor with equal keys, so takes another seed and is not `SeedReused`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StepBKeys {
+    pub auditor: [u8; 32],
+    pub open_r_hash: [u8; 32],
+    pub open_a_hash: [u8; 32],
+}
+
 impl Line {
     /// `seed_out`'s line (PQP-0064) over the keys and versions the payout encrypts to, `(key, version)` each: a key enters
-    /// as its `keccak256`; without the auditor copy `pk_a` is empty (the hash of no bytes) and `kv_a` 0.
+    /// as its `keccak256`; without the auditor copy `pk_a` is empty (the hash of no bytes) and `kv_a` 0; `step_b`, a step
+    /// B's three more inputs ([`StepBKeys`]), `None` for a merged withdraw and a ragequit.
     pub(super) fn seed_out(
         ragequit: bool,
         spent: Spent,
         recipient: [u8; 32],
         to: (&[u8], u64),
         auditor: Option<(&[u8], u64)>,
+        step_b: Option<StepBKeys>,
     ) -> Line {
         let (pk_a, kv_a) = auditor.unwrap_or((&[], 0));
         Line::SeedOut {
@@ -151,6 +166,7 @@ impl Line {
             kv_r: to.1,
             pk_a_hash: crate::keccak256(pk_a),
             kv_a,
+            step_b,
         }
     }
 
@@ -205,6 +221,7 @@ impl Line {
                 kv_r,
                 pk_a_hash,
                 kv_a,
+                step_b,
             } => {
                 let label: &[u8] = if *ragequit {
                     b"SCAAS-PQZ-POOL-RQ-OUT-V1"
@@ -219,6 +236,9 @@ impl Line {
                     &kv_r.to_be_bytes(),
                     pk_a_hash,
                     &kv_a.to_be_bytes(),
+                    step_b.as_ref().map_or(&[][..], |s| &s.auditor),
+                    step_b.as_ref().map_or(&[][..], |s| &s.open_r_hash),
+                    step_b.as_ref().map_or(&[][..], |s| &s.open_a_hash),
                 ]
                 .concat()
             }

@@ -51,7 +51,7 @@ pub use derive::vectors::{
     vectors_pqz_pool_commitments, vectors_pqz_pool_derivations, vectors_pqz_pool_derive,
     vectors_pqz_pool_raw, vectors_pqz_pool_seed, vectors_pqz_pool_w_blocks, Out,
 };
-pub use derive::{Branch, Elem, Line, MemoId, Spent};
+pub use derive::{Branch, Elem, Line, MemoId, Spent, StepBKeys};
 pub(crate) use keys::spend;
 #[cfg(feature = "vectors")]
 pub use keys::vectors_pqz_pool_proves;

@@ -81,7 +81,7 @@ mod v {
     use scaas_ua::facade::pqz_pool::{
         vectors_pqz_pool_at, vectors_pqz_pool_branch, vectors_pqz_pool_chain,
         vectors_pqz_pool_derive, vectors_pqz_pool_raw, vectors_pqz_pool_seed,
-        vectors_pqz_pool_w_blocks, Branch, Line, MemoId, Out, Spent,
+        vectors_pqz_pool_w_blocks, Branch, Line, MemoId, Out, Spent, StepBKeys,
     };
     use scaas_ua::wallet::Wallet;
     use sha3::{Digest, Keccak256};
@@ -164,6 +164,11 @@ mod v {
                 kv_r: num(&x["kvR"]),
                 pk_a_hash: arr(&x["pkAHash"]),
                 kv_a: num(&x["kvA"]),
+                step_b: x.get("auditorUa").map(|_| StepBKeys {
+                    auditor: arr(&x["auditorUa"]),
+                    open_r_hash: arr(&x["openRHash"]),
+                    open_a_hash: arr(&x["openAHash"]),
+                }),
             },
             "linkSeed" => Line::LinkSeed {
                 spent: spent(x),
@@ -309,9 +314,9 @@ mod v {
             n += chain_notes(set, &v);
             n += step1_rows(set, &v, &seed, own == Some(set));
         }
-        // per set: 2 UAs x (21 lines + 2 versions x 2 d_k + 2 instances x 4 a_k + 2 KEM seeds), the sampler, 2 chain
-        // rows (one per matrix), 2 step-1 rows
-        assert_eq!(n, 3 * (2 * (21 + 4 + 8 + 2) + 1 + 2 + 2));
+        // per set: 2 UAs x (24 lines (key-refresh Task 2: three step-B seed_out rows) + 2 versions x 2 d_k + 2 instances
+        // x 4 a_k + 2 KEM seeds), the sampler, 2 chain rows (one per matrix), 2 step-1 rows
+        assert_eq!(n, 3 * (2 * (24 + 4 + 8 + 2) + 1 + 2 + 2));
     }
 
     /// `chainNotes`: notes.json's own `ak`, `o`, `a_k` from its test `ask`, `nk`, `d_k` (both readers of the rows).

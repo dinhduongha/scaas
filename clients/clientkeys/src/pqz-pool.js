@@ -511,6 +511,15 @@ export const POOL_LINES = Object.freeze({
         be64(x.kvR),
         sized(x.pkAHash, 32, "keccak256(pk_a)"),
         be64(x.kvA),
+        // a step B's three more (PQP-0064's Change of 2026-12-23): the epoch auditor's UA (zero without the copy), then
+        // keccak256 of the recipient's and of the auditor's opening KEM key (of the empty string where there is none)
+        ...(x.auditorUa === undefined
+          ? []
+          : [
+              sized(x.auditorUa, 32, "the auditor's UA"),
+              sized(x.openRHash, 32, "keccak256(openKem_R)"),
+              sized(x.openAHash, 32, "keccak256(openKem_a)"),
+            ]),
       );
     },
     out: 32,

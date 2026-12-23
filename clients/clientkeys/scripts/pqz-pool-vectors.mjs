@@ -570,6 +570,53 @@ function seeds(set) {
         kvA: 2 ** 32 + 5,
       },
     ],
+    // a step B (key-refresh Task 2, PQP-0064's Change of 2026-12-23): with the auditor copy and openings, without the
+    // copy, without openings
+    [
+      "seedOut",
+      {
+        label: "SCAAS-PQZ-POOL-OUT-V1",
+        ...spent,
+        recipient: tag("recipient"),
+        pkRHash: tag("pk_R"),
+        kvR: 3,
+        pkAHash: tag("pk_a"),
+        kvA: 2 ** 32 + 5,
+        auditorUa: tag("auditor"),
+        openRHash: tag("openKem_R"),
+        openAHash: tag("openKem_a"),
+      },
+    ],
+    [
+      "seedOut",
+      {
+        label: "SCAAS-PQZ-POOL-OUT-V1",
+        ...spent,
+        recipient: tag("recipient"),
+        pkRHash: tag("pk_R"),
+        kvR: 3,
+        pkAHash: keccak_256(new Uint8Array(0)),
+        kvA: 0,
+        auditorUa: new Uint8Array(32),
+        openRHash: tag("openKem_R"),
+        openAHash: keccak_256(new Uint8Array(0)),
+      },
+    ],
+    [
+      "seedOut",
+      {
+        label: "SCAAS-PQZ-POOL-OUT-V1",
+        ...spent,
+        recipient: tag("recipient"),
+        pkRHash: tag("pk_R"),
+        kvR: 3,
+        pkAHash: tag("pk_a"),
+        kvA: 2 ** 32 + 5,
+        auditorUa: tag("auditor"),
+        openRHash: keccak_256(new Uint8Array(0)),
+        openAHash: keccak_256(new Uint8Array(0)),
+      },
+    ],
     ["linkSeed", { ...spent, pkAHash: tag("pk_a") }],
     ["wMemoPad", spent],
     ...["poolSeed", "fvkSeed", "ivkSeed", "ivkSeedV"].map((b) => [

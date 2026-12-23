@@ -7,7 +7,8 @@
 //! salt      fresh from the OS generator for every deposit, withdraw, step A and ragequit; a step B's is its record's;
 //!           a caller's only under feature `vectors`
 //! seed_out  = HKDF(fvkSeed, label ‖ chainUid ‖ token ‖ nf ‖ salt ‖ recipient ‖ keccak256(pk_R) ‖ u64be(kv_R)
-//!                  ‖ keccak256(pk_a) ‖ u64be(kv_a))                      without the auditor copy: pk_a empty, kv_a 0
+//!                  ‖ keccak256(pk_a) ‖ u64be(kv_a)                       without the auditor copy: pk_a empty, kv_a 0
+//!                  [step B: ‖ auditor's UA ‖ keccak256(openKem_R) ‖ keccak256(openKem_a)])   zero UA, empty keys where none
 //! seed_leg  = leg_seed(seed_out, recipient, pk_R)
 //! (u, v_R, v_a; r, e1, e2) = Enc([pk_R, (pk_a)], [w, (w)], seed_leg)
 //! openings  = Sealer::seal_leg(seed_out, role, credit, u_f = 0, v_f = 0)      an opening token's
@@ -31,7 +32,7 @@
 //! facade's draw before it is a check of the same generator, not of those bytes. UNAUDITED.
 #![cfg_attr(not(feature = "vectors"), allow(dead_code))]
 
-use super::derive::{Derived, Elem, Line, Spent};
+use super::derive::{Derived, Elem, Line, Spent, StepBKeys};
 use super::request::{instance, PqzPoolToken};
 use super::slot::{Leased, PqzPoolUse};
 use super::wire::{arr, field, lengths, pool_set, KEM_PK};
@@ -211,7 +212,7 @@ impl Leased<'_> {
     pub(super) fn payout_seeds(
         &self,
         t: &PqzPoolToken,
-        ragequit: bool,
+        op: PayoutOp,
         nf: &Elem,
         salt: [u8; 16],
         keys: &PqzPoolPayoutKeys,
@@ -224,12 +225,22 @@ impl Leased<'_> {
             nf: *nf,
             salt,
         };
+        // a step B's seed also names the auditor and the opening keys it seals to (PQP-0064's Change of 2026-12-23)
+        let open_hash = |r: Option<&Reader>| {
+            crate::keccak256(r.and_then(|r| r.open_kem.as_deref()).unwrap_or_default())
+        };
+        let step_b = matches!(op, PayoutOp::StepB { .. }).then(|| StepBKeys {
+            auditor: keys.auditor.as_ref().map_or([0; 32], |a| a.ua),
+            open_r_hash: open_hash(Some(&keys.to)),
+            open_a_hash: open_hash(keys.auditor.as_ref()),
+        });
         let line = Line::seed_out(
-            ragequit,
+            op == PayoutOp::Ragequit,
             spent,
             keys.to.ua,
             (&keys.to.key, keys.to.version),
             keys.auditor.as_ref().map(|a| (&a.key[..], a.version)),
+            step_b,
         );
         let Derived::Bytes(b) = self.derive(set, &line)? else {
             return Err(Error::Argument);
@@ -267,8 +278,7 @@ impl Leased<'_> {
         for k in readers().filter_map(|r| r.open_kem.as_deref()) {
             kem_pk_check(k)?;
         }
-        let ragequit = op == PayoutOp::Ragequit;
-        let (seed_out, leg) = self.payout_seeds(t, ragequit, nf, salt, keys)?;
+        let (seed_out, leg) = self.payout_seeds(t, op, nf, salt, keys)?;
         let pks = readers().map(Reader::pk).collect::<Result<Vec<_>>>()?;
         let msgs = Zeroizing::new(vec![digits(amount); pks.len()]);
         let enc = try_enc_win(&pks, None, &msgs, &leg)
@@ -442,8 +452,9 @@ pub(super) mod vectors {
                     salt: [u8; 16],
                     keys: &PqzPoolPayoutKeys,
                 ) -> Result<[u8; 32]> {
-                    self.0
-                        .leased(|l| Ok(*l.payout_seeds(t, ragequit, nf, salt, keys)?.1))
+                    // a merged withdraw's or a ragequit's: a step B's `w` comes from `wMemo`
+                    let op = if ragequit { PayoutOp::Ragequit } else { PayoutOp::Withdraw };
+                    self.0.leased(|l| Ok(*l.payout_seeds(t, op, nf, salt, keys)?.1))
                 }
             }
         )*};

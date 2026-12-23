@@ -223,7 +223,7 @@ const GIVEN: &[(&str, &str, &str)] = &[
     (
         "prove.rs",
         "vectors_payout_leg_seed",
-        "Ok(*l.payout_seeds(t,ragequit,nf,salt,keys)?.1)",
+        "Ok(*l.payout_seeds(t,op,nf,salt,keys)?.1)",
     ),
 ];
 

@@ -50,7 +50,8 @@ TASKS["12"] = [
     ),
     (
         "seed-out-one-label",
-        [(_P, "        let ragequit = op == PayoutOp::Ragequit;\n", "        let ragequit = false;\n")],
+        # re-anchored by key-refresh Task 2 (payout_seeds takes the op)
+        [(_P, "            op == PayoutOp::Ragequit,\n", "            false,\n")],
         _t12("withdraw_and_ragequit_labels_differ"),
         "one label for both",
     ),
@@ -186,4 +187,14 @@ TASKS["12"] = [
         _t12lib("prover_errors_are_told_apart"),
         "proof length",
     ),
+]
+
+# key-refresh Task 2 (PQP-0064's Change of 2026-12-23): a step B's seed names the auditor's UA and both opening keys
+_STEPB = _t12("step_b_seed_names_the_auditor_and_the_opening_keys")
+TASKS["12"] += [
+    ("stepb-auditor-ua-left-out", [(_P, "            auditor: keys.auditor.as_ref().map_or([0; 32], |a| a.ua),\n", "            auditor: [0; 32],\n")], _STEPB, "another auditor UA, equal keys: a new seed"),
+    ("stepb-recipient-opening-left-out", [(_P, "            open_r_hash: open_hash(Some(&keys.to)),\n", "            open_r_hash: open_hash(None),\n")], _STEPB, "the recipient's opening key: a new seed"),
+    ("stepb-auditor-opening-left-out", [(_P, "            open_a_hash: open_hash(keys.auditor.as_ref()),\n", "            open_a_hash: open_hash(None),\n")], _STEPB, "the auditor's opening key: a new seed"),
+    ("stepb-opening-hashes-swapped", [(_DER, "                    step_b.as_ref().map_or(&[][..], |s| &s.open_r_hash),\n                    step_b.as_ref().map_or(&[][..], |s| &s.open_a_hash),\n", "                    step_b.as_ref().map_or(&[][..], |s| &s.open_a_hash),\n                    step_b.as_ref().map_or(&[][..], |s| &s.open_r_hash),\n")], _t12("seed_out_rows"), "SCAAS-PQZ-POOL-OUT-V1"),
+    ("merged-seed-given-the-step-b-inputs", [(_P, "        let step_b = matches!(op, PayoutOp::StepB { .. }).then(|| StepBKeys {\n", "        let step_b = (op != PayoutOp::Ragequit).then(|| StepBKeys {\n")], _STEPB, "the merged form"),
 ]

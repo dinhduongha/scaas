@@ -271,15 +271,17 @@ pub(crate) fn own_seed_address(
     version: u64,
     k: u32,
 ) -> Result<Option<Vec<u8>>> {
+    // a wallet locked meanwhile: the key's own refusal
+    let revoked = |e| match e {
+        Error::WalletLocked => Error::KeyRevoked,
+        e => e,
+    };
     let store = key.secret_store();
-    if !store.has_seed()? {
+    if !store.has_seed().map_err(revoked)? {
         return Ok(None);
     }
-    Ok(Some(
-        derive(store, ua, chain_uid, token)?
-            .address(version, k)?
-            .to_vec(),
-    ))
+    let h = derive(store, ua, chain_uid, token).map_err(revoked)?;
+    Ok(Some(h.address(version, k)?.to_vec()))
 }
 
 impl ZetherPoolSpend {

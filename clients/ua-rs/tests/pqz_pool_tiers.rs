@@ -191,7 +191,7 @@ mod v {
     use super::*;
     use scaas_ua::facade::pqz_pool::{
         vectors_pqz_pool_seed, Branch, Line, MemoId, Out, PqzPoolFull, PqzPoolIncoming,
-        PqzPoolSpend, Spent,
+        PqzPoolSpend, Spent, StepBKeys,
     };
 
     fn bip39(w: &Wallet) -> [u8; 64] {
@@ -236,6 +236,11 @@ mod v {
                 kv_r: num(&x["kvR"]),
                 pk_a_hash: arr(&x["pkAHash"]),
                 kv_a: num(&x["kvA"]),
+                step_b: x.get("auditorUa").map(|_| StepBKeys {
+                    auditor: arr(&x["auditorUa"]),
+                    open_r_hash: arr(&x["openRHash"]),
+                    open_a_hash: arr(&x["openAHash"]),
+                }),
             },
             "linkSeed" => Line::LinkSeed {
                 spent: spent(x),
@@ -365,8 +370,8 @@ mod v {
             assert_eq!(above, 0);
             n += own;
         }
-        // 3 sets x 2 UAs x 21 lines
-        assert_eq!(n, 3 * 2 * 21);
+        // 3 sets x 2 UAs x 24 lines (key-refresh Task 2: three step-B seed_out rows)
+        assert_eq!(n, 3 * 2 * 24);
     }
 
     /// The full handle's slot (`fvkSeed` and `ak` per hash instance) holds no row of the spend branch, and the handle
@@ -390,8 +395,8 @@ mod v {
                 .vectors_derive(PoolSet::N2304Kmax4096, &Line::FvkSeed)
                 .unwrap();
             assert_eq!(enc(&fvk), slot[..32], "the slot starts with fvkSeed");
-            // per set: ask, rhoW, rhoL, linkSeed, the poolSeed box key above; the 16 others its own or below
-            assert_eq!((own, above), (3 * 16, 3 * 5));
+            // per set: ask, rhoW, rhoL, linkSeed, the poolSeed box key above; the 19 others its own or below
+            assert_eq!((own, above), (3 * 19, 3 * 5));
         }
     }
 
@@ -420,7 +425,7 @@ mod v {
                     u,
                 );
                 assert_eq!(slot.len(), 32 + 6 * 64 + kem, "{name}");
-                assert_eq!(own + above, 3 * 21, "{name}");
+                assert_eq!(own + above, 3 * 24, "{name}");
                 assert_eq!(own, 3 * own_rows, "{name}");
             }
         }

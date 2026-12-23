@@ -118,7 +118,7 @@ mod v {
     use scaas_ua::facade::pqz_pool::{
         vectors_pqz_pool_prove, vectors_pqz_pool_proved, vectors_pqz_pool_rng, Elem, Line, Out,
         PqzPoolPayoutBuilt as Built, PqzPoolPayoutOp as Op, PqzPoolRng as Rng, PqzPoolSpend,
-        PqzPoolToken, Spent,
+        PqzPoolToken, Spent, StepBKeys,
     };
     use scaas_ua::wallet::Wallet;
     use sha3::{Digest, Keccak256};
@@ -228,6 +228,7 @@ mod v {
             kv_r: 3,
             pk_a_hash: aud.map_or(keccak(&[]), |(a, _)| keccak(&pk(a))),
             kv_a: aud.map_or(0, |(_, v)| v),
+            step_b: None,
         };
         match h.vectors_derive(t.set, &line).unwrap() {
             Out::Bytes(b) => b.try_into().unwrap(),
@@ -312,6 +313,11 @@ mod v {
                         kv_r: num(&x["kvR"]),
                         pk_a_hash: arr(&x["pkAHash"]),
                         kv_a: num(&x["kvA"]),
+                        step_b: x.get("auditorUa").map(|_| StepBKeys {
+                            auditor: arr(&x["auditorUa"]),
+                            open_r_hash: arr(&x["openRHash"]),
+                            open_a_hash: arr(&x["openAHash"]),
+                        }),
                     };
                     let want = Out::Bytes(bytes(&r["out"]));
                     assert_eq!(h.vectors_derive(set, &line).unwrap(), want, "{label}");
@@ -434,7 +440,80 @@ mod v {
         }
     }
 
-    /// A withdraw and a ragequit of one note under one salt share no seed; a step B's label is the withdraw's.
+    /// Key-refresh Task 2 (PQP-0064's Change of 2026-12-23, PKR-0004): a step B's seed names the auditor's UA and the
+    /// opening keys it seals to. In one process, each beside an unchanged retry (the same openings, no `SeedReused`) as
+    /// control: the recipient's opening key replaced under the same UA and version, the auditor's likewise, another
+    /// auditor UA with equal keys and version: each a new seed and a new guard entry, no `SeedReused`. A merged withdraw's
+    /// seed does not depend on the three.
+    #[test]
+    fn step_b_seed_names_the_auditor_and_the_opening_keys() {
+        let (w, t) = (wallet(), token());
+        let h = spend(&w);
+        let op = Op::StepB {
+            record_salt: [0x61; 16],
+        };
+        let other_kem = |seed: u8, ua| {
+            hx(&open_kem_pk(&open_kem_seed(
+                &[seed; 64],
+                ua,
+                &[0xC1; 32],
+                None,
+                3,
+            )))
+        };
+        let base = opening(Some((3, 5)));
+        let rows = [
+            (
+                "the recipient's opening key",
+                with(
+                    base.clone(),
+                    json!({"openKem": other_kem(0x44, &RECIPIENT)}),
+                ),
+            ),
+            (
+                "the auditor's opening key",
+                with(
+                    base.clone(),
+                    json!({"auditorOpenKem": other_kem(0x45, &AUDITOR)}),
+                ),
+            ),
+            (
+                "another auditor UA, equal keys",
+                with(base.clone(), json!({"auditor": hx(&[0xA1; 32])})),
+            ),
+        ];
+        let first = h.vectors_payout(&t, op, &nf(12), &keys(&base), W).unwrap();
+        let mut seen = vec![rand(&first)];
+        for (what, f) in &rows {
+            let again = h.vectors_payout(&t, op, &nf(12), &keys(&base), W);
+            let again = again.unwrap_or_else(|e| panic!("{what}: the unchanged retry: {e:?}"));
+            assert_eq!(
+                (&again.opening_to, &again.enc.u),
+                (&first.opening_to, &first.enc.u),
+                "{what}: retry"
+            );
+            let b = h.vectors_payout(&t, op, &nf(12), &keys(f), W);
+            let b = b.unwrap_or_else(|e| panic!("{what}: a new seed, not a reuse: {e:?}"));
+            assert!(!seen.contains(&rand(&b)), "{what}: new randomness");
+            seen.push(rand(&b));
+            assert_eq!(
+                code(h.vectors_payout(&t, op, &nf(12), &keys(f), W + 1)),
+                "PqzSeedReused",
+                "{what}: its own entry"
+            );
+        }
+        // a merged withdraw's seed: the same whatever the three
+        let leg = |f: &Value| {
+            h.vectors_payout_leg_seed(&t, false, &nf(13), [0x62; 16], &keys(f))
+                .unwrap()
+        };
+        for (what, f) in &rows {
+            assert_eq!(leg(f), leg(&base), "the merged form: {what}");
+        }
+    }
+
+    /// A withdraw and a ragequit of one note under one salt share no seed; a step B's label is the withdraw's, its seed
+    /// another (it names the auditor's UA and the opening keys).
     #[test]
     fn withdraw_and_ragequit_labels_differ() {
         let (w, t) = (wallet(), token());
@@ -444,7 +523,8 @@ mod v {
         let build = |op| rand(&h.vectors_payout(&t, op, &nf(5), &k, W).unwrap());
         let (a, r) = (build(Op::Withdraw), build(Op::Ragequit));
         assert_ne!(a, r, "one label for both");
-        assert_eq!(a, build(Op::StepB { record_salt: salt }));
+        // key-refresh Task 2: a step B's label is the withdraw's, its seed names three inputs more
+        assert_ne!(a, build(Op::StepB { record_salt: salt }), "a step B's seed");
         for (ragequit, got) in [(false, a), (true, r)] {
             let seed = seed_out(&h, ragequit, nf(5), salt, None);
             let leg = op::leg_seed(&seed, &RECIPIENT, &pk(2));
