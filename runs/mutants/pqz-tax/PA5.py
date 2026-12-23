@@ -76,7 +76,7 @@ TASKS["PA5"] = [
     *[
         (
             f"fingerprint-without-{x}",
-            [(TAX, f"            b.extend_from_slice({x});\n", f"            let _ = {x};\n")],
+            [(TAX, f"\n                .put({x})", f"\n                .put(&[])")],
             ffi(_PS, "guard_refuses_reused_seed"),
             f"S = true, {x}",
         )
