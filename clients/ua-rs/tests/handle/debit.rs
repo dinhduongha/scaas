@@ -1559,6 +1559,7 @@ fn a_token_key_without_the_opening() {
         ]
         .contains(&k.as_str())
     });
+    read["forOp7"] = false.into();
     let e = run(&k, "balance", s0, &st::PQZL_ID, &read).err();
     assert_eq!(e, Some(Error::Argument), "balance: not a debit");
     alice.w.lock();
