@@ -274,3 +274,19 @@ fn tax_files_cover_every_form() {
     let transcripts = read("tax_pool_transcript.json");
     assert_eq!(transcripts["rows"].as_array().unwrap().len(), 4);
 }
+
+/// `tax_pool_transcript.json` made again here: every state, `e` and the fold weight.
+#[test]
+fn tax_fold_weight_is_the_rows() {
+    let p = dir().join("tax_pool_transcript.json");
+    let file: serde_json::Value = serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap();
+    let made = zether_pool::tax_kat::transcripts().unwrap();
+    for (a, b) in made["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(file["rows"].as_array().unwrap())
+    {
+        assert_eq!(a, b);
+    }
+}
