@@ -143,6 +143,7 @@ pub(crate) mod vectors {
     std::thread_local! {
         static RELEASED: Cell<(usize, usize)> = const { Cell::new((0, 0)) };
         static PAUSE: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = std::cell::RefCell::new(None);
+        static WAITS: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = std::cell::RefCell::new(None);
     }
 
     pub(super) fn released(bytes: &[u8]) {
@@ -158,6 +159,18 @@ pub(crate) mod vectors {
     /// `f` runs once, on this thread, at the next point where a leased operation holds its copy of a store secret (T21 L82).
     pub fn pause_after_copy(f: impl FnOnce() + 'static) {
         PAUSE.with(|p| *p.borrow_mut() = Some(Box::new(f)));
+    }
+
+    /// `f` runs once, on this thread, when its next `lock()` finds a lease in flight, just before it waits: a test then knows
+    /// that `lock()` waits, with no clock.
+    pub fn before_lock_waits(f: impl FnOnce() + 'static) {
+        WAITS.with(|p| *p.borrow_mut() = Some(Box::new(f)));
+    }
+
+    pub(super) fn lock_waits() {
+        if let Some(f) = WAITS.with(|p| p.borrow_mut().take()) {
+            f();
+        }
     }
 
     pub(super) fn copied() {
@@ -574,6 +587,10 @@ impl SecretStore {
     /// the generation. The lease count stays held until the wipe, so no lease begins in between.
     pub(crate) fn lock(&self) {
         let n = self.leases.lock().unwrap_or_else(PoisonError::into_inner);
+        #[cfg(feature = "vectors")]
+        if *n > 0 {
+            vectors::lock_waits();
+        }
         let _n = self
             .ended
             .wait_while(n, |n| *n > 0)
@@ -713,6 +730,13 @@ impl SecretStore {
         f(self.read().arena.as_ref().ok_or(Error::WalletLocked)?)
     }
 
+    /// Whether the open arena holds a BIP-39 seed (a store of an ephemeral or profile arena holds none); `WalletLocked`
+    /// while locked.
+    #[cfg(any(feature = "zether", feature = "pqz"))]
+    pub(crate) fn has_seed(&self) -> Result<bool> {
+        self.with_arena(|a| Ok(a.seed.len == 64))
+    }
+
     #[cfg(feature = "wallet")]
     /// `f` over the seed under the read guard (a derivation that stores nothing: discovery); `WalletLocked` while locked.
     pub(crate) fn with_seed<R>(&self, f: impl FnOnce(&[u8; 64]) -> Result<R>) -> Result<R> {
@@ -790,6 +814,13 @@ impl Handle {
         }
     }
 
+    /// This handle's store: a call that derives from the store's own seed (a pool address from a signing key's wallet,
+    /// ZAP-0087's comparison of a published request's address).
+    #[cfg(any(feature = "zether", feature = "pqz"))]
+    pub(crate) fn store(&self) -> &Arc<SecretStore> {
+        &self.store
+    }
+
     /// Whether this handle is of store `s` (a backup's sender key of the wallet that seals).
     pub(crate) fn of_store(&self, s: &Arc<SecretStore>) -> bool {
         Arc::ptr_eq(&self.store, s)
@@ -804,6 +835,12 @@ impl Handle {
     /// A read lease of this handle's store ([`Lease`]).
     pub(crate) fn lease(&self) -> Lease<'_> {
         self.store.lease()
+    }
+
+    /// The slot this handle names: a derived key's origin within its store (pqz-pool L3 Task 3).
+    #[cfg(feature = "pqz")]
+    pub(crate) fn origin(&self) -> Slot {
+        self.slot
     }
 
     #[cfg(feature = "wallet")]
@@ -833,7 +870,7 @@ impl Handle {
         self.store.key_in(arena, self.generation, id, derive)
     }
 
-    #[cfg(feature = "zether")]
+    #[cfg(any(feature = "zether", feature = "pqz"))]
     /// Whether this handle's own store holds key `id`, nothing derived (review A-6): `KeyRevoked` once the store's
     /// generation moved.
     pub(crate) fn holds(&self, id: KeyId) -> Result<bool> {

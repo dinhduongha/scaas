@@ -765,7 +765,14 @@ impl PqzKey {
             .get(..16)
             .and_then(|s| s.try_into().ok())
             .ok_or(Error::Argument)?;
-        let seed = Zeroizing::new(seed_enc(seed32, &o.chain_uid, &o.token, &o.ua, c.k, &salt)?);
+        let seed = Zeroizing::new(seed_enc(
+            seed32,
+            &o.chain_uid,
+            &o.token,
+            &o.ua,
+            &u64_word(c.k),
+            &salt,
+        )?);
         let mut words = [[0u8; 32]; DISC_WORDS];
         *words.get_mut(1).ok_or(Error::Argument)? = o.id;
         let (enc, i) = self.sender_enc(&seed, &self.pk, l.e.aud, None, &words, [0; 16])?;

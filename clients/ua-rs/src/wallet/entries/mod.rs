@@ -594,7 +594,7 @@ pub(crate) fn check_named(fields: &str, j: &Value) -> Result<()> {
 }
 
 /// `abi.encode` of the values `vals` as the types `tys` (atoms and the structs of [`entry_structs`]), each parsed strictly.
-#[cfg(feature = "zether")]
+#[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) fn abi_encode(tys: &[&str], vals: &[&Value]) -> Result<Vec<u8>> {
     let parsed: Vec<Val> = tys
         .iter()

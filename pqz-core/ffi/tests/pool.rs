@@ -148,6 +148,247 @@ mod with_pool {
         );
     }
 
+    /// pqz-pool L3 Task 12b: the witness fields the word check leaves out by design (`rel.rs` `not_below_q`), each moved by
+    /// `q`, beside its honest witness. The amounts `v`, `change_v` and step A's `w` are `u64`s bound as two 32-bit limbs:
+    /// `"witness"`, no bytes. The short vectors `r`, `e1`, `e2` enter the field reduced, so moved by `q` they are the same
+    /// witness: the proof verifies on its own statement and on no other; moved out of their range they are `"witness"`.
+    /// `beta` is not read under `C0` (the constant 0), the same way; under `C1` a word that is no bit is `"witness"`. `idx`
+    /// and the link's `n` are `u32` by type.
+    #[test]
+    fn fields_left_out_of_the_word_check_prove_no_other_statement() {
+        use pool::Wit;
+        type Edit = fn(&mut Wit);
+        const Q: u64 = pqzh_ligero::fq::Q;
+        const QI: i64 = Q as i64;
+        fn wd(w: &mut Wit) -> &mut pool::WithdrawWit {
+            match w {
+                Wit::Withdraw(w) => w,
+                _ => unreachable!(),
+            }
+        }
+        fn ni(w: &mut Wit) -> &mut pool::NoteInWit {
+            match w {
+                Wit::NoteIn(w) => w,
+                _ => unreachable!(),
+            }
+        }
+        fn no(w: &mut Wit) -> &mut pool::OutWit {
+            match w {
+                Wit::NoteOut(w) => &mut w.out,
+                _ => unreachable!(),
+            }
+        }
+        fn li(w: &mut Wit) -> &mut pool::LinkWit {
+            match w {
+                Wit::Link(w) => w,
+                _ => unreachable!(),
+            }
+        }
+        fn rq(w: &mut Wit) -> &mut pool::RagequitWit {
+            match w {
+                Wit::Ragequit(w) => w,
+                _ => unreachable!(),
+            }
+        }
+        let u = Flags { u: true, ..Z };
+        let c1 = Flags { c: true, ..Z };
+        // (relation, flags, the edits refused, the edits that leave the witness the same)
+        type Case<'a> = (
+            PoolName,
+            Flags,
+            &'a [(&'a str, Edit)],
+            &'a [(&'a str, Edit)],
+        );
+        let cases: [Case; 7] = [
+            (
+                PoolName::Withdraw,
+                Z,
+                &[
+                    ("v + q", |w| wd(w).v += Q),
+                    ("change_v + q", |w| wd(w).change_v += Q),
+                    ("v + q and change_v + q", |w| {
+                        wd(w).v += Q;
+                        wd(w).change_v += Q;
+                    }),
+                ],
+                &[],
+            ),
+            (
+                PoolName::WithdrawCommit,
+                Z,
+                &[("w + q", |w| wd(w).cw.as_mut().expect("step A").0 += Q)],
+                &[],
+            ),
+            (
+                PoolName::RagequitPub,
+                Z,
+                &[("v + q", |w| rq(w).v += Q)],
+                &[("beta 1", |w| rq(w).beta = 1)],
+            ),
+            (
+                PoolName::RagequitPub,
+                c1,
+                &[("beta 2", |w| rq(w).beta = 2)],
+                &[],
+            ),
+            (
+                PoolName::NoteIn,
+                Z,
+                &[
+                    ("r out", |w| ni(w).r[0] = QI / 2),
+                    ("e1 out", |w| ni(w).e1[0] = QI / 2),
+                    ("e2 out", |w| ni(w).e2[0] = QI / 2),
+                ],
+                &[
+                    ("r + q", |w| ni(w).r[0] += QI),
+                    ("e1 + q", |w| ni(w).e1[0] += QI),
+                    ("e2 + q", |w| ni(w).e2[0] += QI),
+                ],
+            ),
+            (
+                PoolName::NoteOut,
+                u,
+                &[
+                    ("r out", |w| no(w).r[0] = QI / 2),
+                    ("e1 out", |w| no(w).e1[0] = QI / 2),
+                    ("e2_r out", |w| no(w).e2_r[0] = QI / 2),
+                    ("e2_a out", |w| no(w).e2_a.as_mut().expect("U1")[0] = QI / 2),
+                ],
+                &[
+                    ("r + q", |w| no(w).r[0] += QI),
+                    ("e1 + q", |w| no(w).e1[0] += QI),
+                    ("e2_r + q", |w| no(w).e2_r[0] += QI),
+                    ("e2_a + q", |w| no(w).e2_a.as_mut().expect("U1")[0] += QI),
+                ],
+            ),
+            (
+                PoolName::Link,
+                Z,
+                &[
+                    ("r out", |w| li(w).r[0] = QI / 2),
+                    ("e1 out", |w| li(w).e1[0] = QI / 2),
+                    ("e2 out", |w| li(w).e2[0] = QI / 2),
+                ],
+                &[
+                    ("r + q", |w| li(w).r[0] += QI),
+                    ("e1 + q", |w| li(w).e1[0] += QI),
+                    ("e2 + q", |w| li(w).e2[0] += QI),
+                ],
+            ),
+        ];
+        for (n, f, refused, same) in cases {
+            let x = honest(n, f, PoolMatrix::Mds);
+            let stmt = x.bytes();
+            let mut other = stmt.clone();
+            other[64] ^= 1; // `ctx`
+            let run = |edit: Edit| {
+                let mut w = x.wit.clone();
+                edit(&mut w);
+                pool::prove(x.op, &stmt, &w)
+            };
+            assert!(run(|_| ()).is_ok(), "{n:?}: control");
+            for (what, edit) in refused {
+                // compared as a flag: a proof is 200 kB of `Debug`
+                let r = run(*edit);
+                assert!(
+                    r == Err(pqz_ffi::ProveError::Pqzh("witness")),
+                    "{n:?} {what}: proved"
+                );
+            }
+            for (what, edit) in same {
+                let pf = run(*edit).unwrap_or_else(|e| panic!("{n:?} {what}: {e:?}"));
+                assert!(pool::verify(x.op, &stmt, &pf).unwrap(), "{n:?} {what}");
+                assert!(!pool::verify(x.op, &other, &pf).unwrap(), "{n:?} {what}");
+            }
+        }
+    }
+
+    /// pqz-pool L3 Task 12b: every exported witness type, built alone with nonzero secrets inside, prints its name and
+    /// nothing else (`rel.rs`'s `secret!`, L0's: this test holds that macro, no line of pqz-ffi)
+    #[test]
+    fn witness_types_print_their_name_only() {
+        use pool::{
+            d8, ChangeWit, Keys, LinkWit, NoteInWit, NoteOutWit, OutWit, Owner, RagequitWit, Wit,
+            WithdrawWit,
+        };
+        let s = d8(&[7; 8]);
+        let keys = || Keys {
+            ask: s,
+            nk: s,
+            d_k: s,
+        };
+        let out = || OutWit {
+            digits: [7; 16],
+            r: vec![7],
+            e1: vec![7],
+            e2_r: vec![7],
+            e2_a: Some(vec![7]),
+        };
+        let note_in = || NoteInWit {
+            r: vec![7],
+            e1: vec![7],
+            e2: vec![7],
+            digits: [7; 16],
+            beta: 1,
+            p: s,
+        };
+        let change = ChangeWit::Kept { rho2: s };
+        let (change_s, passed_s) = (
+            format!("{change:?}"),
+            format!("{:?}", ChangeWit::Passed { a2: s }),
+        );
+        let withdraw = WithdrawWit {
+            keys: keys(),
+            rho: s,
+            v: 7,
+            beta: 1,
+            label: s,
+            idx: 7,
+            path: [s; 32],
+            asp: Some((7, [s; 32])),
+            change_v: 7,
+            change,
+            link: Some((7, s)),
+            cw: Some((7, s)),
+            out: Some(out()),
+        };
+        let note_out = NoteOutWit {
+            rho_w: s,
+            out: out(),
+        };
+        let ragequit = RagequitWit {
+            v: 7,
+            beta: 1,
+            rho: s,
+            owner: Owner::Keys(keys()),
+            out: Some(out()),
+        };
+        let link = LinkWit {
+            digits: [7; 16],
+            rho_l: s,
+            r: vec![7],
+            e1: vec![7],
+            e2: vec![7],
+        };
+        for (got, name) in [
+            (format!("{:?}", keys()), "Keys"),
+            (change_s, "ChangeWit"),
+            (passed_s, "ChangeWit"),
+            (format!("{withdraw:?}"), "WithdrawWit"),
+            (format!("{withdraw:#?}"), "WithdrawWit"),
+            (format!("{:?}", note_in()), "NoteInWit"),
+            (format!("{:?}", out()), "OutWit"),
+            (format!("{note_out:?}"), "NoteOutWit"),
+            (format!("{:?}", Owner::Keys(keys())), "Owner"),
+            (format!("{:?}", Owner::Addr(s)), "Owner"),
+            (format!("{ragequit:?}"), "RagequitWit"),
+            (format!("{link:?}"), "LinkWit"),
+            (format!("{:?}", Wit::NoteIn(note_in())), "Wit"),
+        ] {
+            assert_eq!(got, format!("{name}(..)"));
+        }
+    }
+
     fn ok(op: u8, stmt: &PoolStmt, pf: &[u8]) -> bool {
         pool::verify(op, &stmt.encode().expect("canonical"), pf).expect("no node fault")
     }

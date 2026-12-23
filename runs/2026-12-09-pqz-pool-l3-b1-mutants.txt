@@ -1,0 +1,7 @@
+# b1 mutants at commit f7b191869 (name | outcome | test)
+decode-copies-unbounded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test nested -- --exact overlapping_ranges_refused_under_a_memory_bound
+replay-copies-unbounded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test nested -- --exact overlapping_ranges_refused_under_a_memory_bound
+members-not-resolved | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_published -- --exact msig_with_a_derived_or_nested_member_verified
+walk-version-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_published -- --exact msig_of_300_updates_read_in_steps
+carry-state-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_published -- --exact msig_of_300_updates_read_in_steps
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

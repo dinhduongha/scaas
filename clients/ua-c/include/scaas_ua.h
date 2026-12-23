@@ -414,7 +414,7 @@ typedef struct {
 #define SCAAS_UA_ERR_BUFFER 9
 
 /**
- * "UAInternal": a caught panic (a bug).
+ * "UAInternal": a fault of the library, not of the input: a caught panic (a bug), or a worker or memory fault.
  */
 #define SCAAS_UA_ERR_INTERNAL 10
 
@@ -629,6 +629,16 @@ typedef struct {
  * "UAAnonRequestUnverified": a payment request whose KEM key was not checked against its registered hash (zether-pool L3 Task 25: appended, ABI 8 kept).
  */
 #define SCAAS_UA_ERR_ANON_REQUEST_UNVERIFIED 51
+
+/**
+ * "UAPqzSeedReused": a PQZ pool payout whose seed this process already sealed for another credit: nothing returned (pqz-pool L3 Task 12: appended, ABI 8 kept).
+ */
+#define SCAAS_UA_ERR_PQZ_SEED_REUSED 52
+
+/**
+ * "UAPqzSealerUnusable": the process's PQZ opening sealer is full or was left broken by a panic: restart the process (pqz-pool L3 Task 12: appended, ABI 8 kept).
+ */
+#define SCAAS_UA_ERR_PQZ_SEALER_UNUSABLE 53
 
 #ifdef __cplusplus
 extern "C" {
