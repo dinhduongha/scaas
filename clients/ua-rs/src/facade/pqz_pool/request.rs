@@ -36,7 +36,7 @@ use super::{PqzPoolFull, PqzPoolIncoming, PqzPoolSpend};
 use crate::ua_portable::PaymentRequestRecord;
 use crate::wallet::issue::{Issuer, RequestShown};
 use crate::wallet::published::{kem_pieces_max, published_read};
-use crate::wallet::to_hex;
+use crate::wallet::{kem_pk_check, to_hex};
 use crate::wallet::{Error, Result, Signer, UaKey};
 use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
 use pqz_ffi::stmt::pool::{PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2};
@@ -48,7 +48,9 @@ const FAMILY: u8 = 2;
 const PQZ_KEY_KIND: u16 = 0x0142;
 
 /// The token a request is issued for or paid to: its chain word and address, the set and `hashMatrix` the caller
-/// names, and the token's `poolPsid()` word as read (PQP-0051's pool id of one set and matrix).
+/// names, and the token's `poolPsid()` word as read (PQP-0051's pool id of one set and matrix). The three say one thing, so
+/// a wrong read that agrees with itself passes [`instance`]: every address, commitment and leaf is then of the other hash, and
+/// what is paid to it is lost. A call that makes one takes the caller's `reads_agreed` for these words too.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PqzPoolToken {
     pub chain_uid: [u8; 32],
@@ -70,7 +72,8 @@ pub struct PqzPoolKeyRecord {
 }
 
 /// What an issuance reads: the registered `kemPkHash` of `(ua, 2, version)`, for a bundle the issuer's own record
-/// ([`PqzPoolKeyRecord`]), and the caller's statement that the reads agreed (without it: `Argument`, nothing issued).
+/// ([`PqzPoolKeyRecord`]), and the caller's statement that the reads agreed, the token's `poolPsid`, set and
+/// `hashMatrix` ([`PqzPoolToken`]) among them (without it: `Argument`, nothing issued).
 #[derive(Clone, Copy, Debug)]
 pub struct PqzPoolIssueRead {
     pub kem_pk_hash: [u8; 32],
@@ -79,7 +82,8 @@ pub struct PqzPoolIssueRead {
 }
 
 /// What a published record's signature reads: the registered `kemPkHash` of `(ua, 2, kemVersion)`, the token's
-/// `paymentRequestCount(ua, 2, token)`, and the caller's statement that the reads agreed (without it: `Argument`).
+/// `paymentRequestCount(ua, 2, token)`, and the caller's statement that the reads agreed, those of
+/// [`PqzPoolToken`] among them (without it: `Argument`).
 #[derive(Clone, Copy, Debug)]
 pub struct PqzPoolPublishRead {
     pub kem_pk_hash: [u8; 32],
@@ -282,7 +286,7 @@ impl PqzPoolIncoming {
 
 impl PqzPoolRequest {
     /// The payer's checks (module doc) of this request for the token `t` and the payout `payout`: `PqzSetMismatch`,
-    /// `AnonRequestForeign`, `KemHashMismatch`, else `Argument` (a hidden payout on a note-only request, the bundle's
+    /// `AnonRequestForeign`, `KemHashMismatch`, for a note `KemCheck` (a `kemPk` no encapsulation takes), else `Argument` (a hidden payout on a note-only request, the bundle's
     /// scope, hashes or held key). Nothing is decrypted; the caller proves only after `Ok`.
     pub fn payer_check(&self, t: &PqzPoolToken, payout: &PqzPoolPayout<'_>) -> Result<()> {
         instance(t)?;
@@ -296,7 +300,8 @@ impl PqzPoolRequest {
             return Err(Error::KemHashMismatch);
         }
         let PqzPoolPayout::HiddenAccount { scope, held } = payout else {
-            return Ok(());
+            // the note is sealed to this key: one no encapsulation takes is refused with the public inputs
+            return kem_pk_check(&self.kem_pk);
         };
         let b = self.bundle.as_ref().ok_or(Error::Argument)?;
         if b.scope != *scope {

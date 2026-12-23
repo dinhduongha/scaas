@@ -24,6 +24,9 @@ _DIGITS = _t13("v::step1_digits_recovered_by_reencryption")
 _OWNER = _t13("v::deposit_for_other_owner_uses_depositors_seed")
 _STEP2 = _t13("step2_proof_verifies")
 
+_AGREED = _t13("a_deposit_needs_agreed_reads")
+_MODE = _t13("the_shown_mode_is_the_mode_read")
+
 TASKS["13"] = [
     # Step 5's four
     (
@@ -171,7 +174,7 @@ TASKS["13"] = [
     ("public-payee-compared-late", [(_D13, "        shown_is(*payee == a.payee.map(payee_terms))?;\n", "        let _ = payee;\n")], _PUB, "payee: no key used"),
     (
         "public-lines-unchecked",
-        [(_D13, "        shown_is(lines == deposit_lines(a.modes, a.payee.is_some(), false, None, None))?;\n", "        let _ = lines;\n")],
+        [(_D13, "        shown_is(lines == deposit_lines(a.modes, a.payee.is_some(), false, false, None, None))?;\n", "        let _ = lines;\n")],
         _PUB,
         "changed: no line",
     ),
@@ -187,6 +190,7 @@ TASKS["13"] = [
         for name, term, line in (
             ("registry", "registry", '            ("registry", json!(to_hex(&self.registry))),\n'),
             ("fee", "fee", '            ("fee", json!(self.fee)),\n'),
+            ("from", "depositor", '            ("from", json!(to_hex(&self.depositor))),\n'),
             ("beneficiary", "beneficiary", '            ("beneficiary", json!(to_hex(&self.beneficiary))),\n'),
             ("shield-in", "shield_in", '            ("shieldIn", json!(self.shield_in)),\n            ("auditorOn"'),
             ("auditor", "auditor", '            ("auditorOn", json!(self.auditor)),\n'),
@@ -206,8 +210,17 @@ TASKS["13"] = [
     ("cosign-public-any-deposit", [(_D13, "    shown_is(confirmed(&td, shown)? == digest)?;\n", "    confirmed(&td, shown)?;\n")], _COSIGN_PUB, "changed: another deposit"),
     (
         "cosign-public-lines-unchecked",
-        [(_D13, "    shown_is(lines == deposit_lines(modes, bound.is_some(), false, None, Some(member)))?;\n", "    let _ = (lines, member);\n")],
+        [(_D13, "    shown_is(lines == deposit_lines(modes, bound.is_some(), false, false, None, Some(member)))?;\n", "    let _ = (lines, member);\n")],
         _COSIGN_PUB,
         "changed: the member not shown",
     ),
+    # review round 1: I1 (the reads that shape the commitment), M1, M2, M3
+    ("step1-reads-unagreed", [(_D13, "        agreed(a.modes.reads_agreed)?;\n        let (set, m) = instance(a.token)?;\n", "        let (set, m) = instance(a.token)?;\n")], _AGREED, "step 1 on reads that did not agree"),
+    ("public-reads-unagreed", [(_D13, "        agreed(a.modes.reads_agreed)?;\n        let (t, d)", "        let (t, d)")], _AGREED, "a public deposit on reads that did not agree"),
+    ("cosign-reads-unagreed", [(_D13, "    agreed(modes.reads_agreed)?;\n    let (digest, payee, member)", "    let (digest, payee, member)")], _AGREED, "a cosigner of step 1, no agreement"),
+    ("cosign-public-reads-unagreed", [(_D13, "    agreed(modes.reads_agreed)?;\n    let (digest, bound, member)", "    let (digest, bound, member)")], _AGREED, "a public cosigner, no agreement"),
+    ("verification-line-dropped", [(_D13, "            if relayed {\n", "            if relayed && other_owner && !other_owner {\n")], _t13("a_relayed_step1_and_its_cosigner"), "VerificationStated"),
+    ("payee-key-checked-at-the-seal", [(f"{UA}/src/facade/pqz_pool/request.rs", "            return kem_pk_check(&self.kem_pk);\n", "            return Ok(());\n")], _t13("deposits_refuse_a_foreign_or_malformed_request"), "scheme 2: no key used"),
+    ("public-creator-unchecked", [(_D13, "        shown_is(*creator == a.modes.creator)?;\n", "        let _ = creator;\n")], _MODE, "the builder's shown mode"),
+    ("cosign-public-creator-unchecked", [(_D13, "    shown_is(*creator == modes.creator)?;\n", "    let _ = creator;\n")], _MODE, "the cosigner's shown mode"),
 ]

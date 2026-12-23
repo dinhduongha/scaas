@@ -15,6 +15,7 @@ _ZREQ = ua_test("--features vectors --test zether_pool_issue -- --exact publishe
 _KEYLINE = "        self.0.one_wallet(Some(a.key.store_id()))?;\n"
 _SIGNLINE = "        by.map_or(Ok(()), |s| self.signs_here(s))?;\n"
 _NEXT = "        let (t, d) = (a.token, a.domain);\n"
+_AGREE = "        agreed(a.modes.reads_agreed)?;\n"
 
 TASKS["store"] = [
     (
@@ -25,13 +26,13 @@ TASKS["store"] = [
     ),
     (
         "public-deposit-store-unchecked",
-        [(f"{_FS}/deposit.rs", _SIGNLINE + _NEXT, _NEXT), (f"{_FS}/typed.rs", "        self.signs_here(by)?;\n", "")],
+        [(f"{_FS}/deposit.rs", _SIGNLINE + _AGREE + _NEXT, _AGREE + _NEXT), (f"{_FS}/typed.rs", "        self.signs_here(by)?;\n", "")],
         _PUBS,
         "another seed's handle, this UA's key",
     ),
     (
         "public-deposit-store-checked-late",
-        [(f"{_FS}/deposit.rs", _SIGNLINE + _NEXT, _NEXT)],
+        [(f"{_FS}/deposit.rs", _SIGNLINE + _AGREE + _NEXT, _AGREE + _NEXT)],
         _PUBS,
         "no key used, nothing signed",
     ),

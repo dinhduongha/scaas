@@ -39,7 +39,7 @@ use super::custody::{PqzPoolCustodyVerified, PqzPoolVerifiedRecord};
 use super::delivery::{Note, POOL_CREATOR_MEMO, POOL_NO_DEPOSIT};
 use super::derive::{note_leaf, q_of, step1_commitment, Elem, MemoId};
 use super::prove::fresh_salt;
-use super::request::{instance, pqz_key_hash, PqzPoolPayout, PqzPoolToken};
+use super::request::{agreed, instance, pqz_key_hash, PqzPoolPayout, PqzPoolToken};
 use super::slot::Leased;
 use super::tree::{pool_dom, sink_key, Trees};
 use super::typed::{payee_terms, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};
@@ -59,13 +59,22 @@ use zeroize::Zeroizing;
 type Word = [u8; 32];
 const OP_NOTE_IN: u8 = 8;
 
-/// The token's modes a deposit's display depends on, as the caller read them from its pool configuration.
+/// The token's modes as the caller read them from its pool configuration, and its statement about the reads.
+///
+/// **A wrong value loses the deposit.** `creator` sets β inside the commitment: a `LINEAGE` token read as `CREATOR` takes step
+/// 1's money under `C_11(p, (1, 0^7))`, which the token cannot see, step 2 cannot be proved, and no ragequit exists before
+/// step 2. The token's `poolPsid` word and `hashMatrix` ([`PqzPoolToken`]) choose the hash of every commitment and address: a
+/// wrong pair that agrees with itself makes a note nobody can open into the tree. No call here can tell, so none starts
+/// without `reads_agreed`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PqzPoolModes {
     /// `ragequitMode` is `CREATOR`, else `LINEAGE`
     pub creator: bool,
-    /// `associationMode` is `NAMED_ASP`
+    /// `associationMode` is `NAMED_ASP` (display only: the lock warning)
     pub named_asp: bool,
+    /// The caller's statement that the reads of `creator` and of the token's `poolPsid`, set and `hashMatrix` met the
+    /// decryption-read rule (ARCH-POS-0015). Without it: `Argument`, before any key.
+    pub reads_agreed: bool,
 }
 
 /// One statement a wallet shows before a deposit's signature beside its terms (PQP-0114's step-1 and public-deposit rows).
@@ -88,6 +97,9 @@ pub enum PqzPoolLine {
     /// A cosigner's of step 1: the signed struct names no amount and the attestation binds none, so the amount shown is the
     /// building member's word alone.
     AmountStated,
+    /// A cosigner's of a relayed step 1: the token's verification and its verifier fee are in no word of the signed struct (the
+    /// envelope's binding takes their place in the header), so the ones shown are the building member's word alone.
+    VerificationStated,
     /// A cosigner's: `member` attested the deposit, and the payee shown is its statement. That member's wallet alone holds
     /// the opening; the note is spent by the payee (`payee_spends`) or, for "self", by that member; the group ragequits by
     /// its threshold, within the line above that applies.
@@ -98,11 +110,13 @@ pub enum PqzPoolLine {
 }
 
 /// The lines of one deposit, in the order shown: `other_owner` (a payment request is paid), `step1`, on an `msig` the vault
-/// entry of the key version step 1 debits, and for a cosigner the attesting member.
+/// entry of the key version step 1 debits, and for a cosigner the attesting member; `relayed`: the step 1 is bound to an
+/// envelope.
 pub fn deposit_lines(
     modes: PqzPoolModes,
     other_owner: bool,
     step1: bool,
+    relayed: bool,
     vault: Option<(u64, [u8; 32])>,
     attested: Option<[u8; 32]>,
 ) -> Vec<PqzPoolLine> {
@@ -128,6 +142,9 @@ pub fn deposit_lines(
     if let Some(member) = attested {
         if step1 {
             l.push(PqzPoolLine::AmountStated);
+            if relayed {
+                l.push(PqzPoolLine::VerificationStated);
+            }
         }
         l.push(PqzPoolLine::Attested {
             member,
@@ -163,10 +180,18 @@ pub struct PqzPoolStep1Terms {
 }
 
 impl PqzPoolStep1Terms {
+    /// Whether step 1 is bound to an envelope.
+    fn relayed(&self) -> bool {
+        self.envelope != [0; 32]
+    }
+
     /// The digest of the `PqzAuth` `auth` with every word these terms name in place of its own: op 1, the sink, no public
     /// recipient. What it keeps of `auth`: `opTag`, `psid`, `sendCounter`, `p`, `salt`, `memoHash`, `bodyHash`, `proofHash`.
     /// The struct does not say `amount` (it is in the ciphertext `bodyHash` covers): the building call holds it to what it
-    /// encrypts, a cosigner's cannot ([`PqzPoolLine::AmountStated`]).
+    /// encrypts, a cosigner's cannot ([`PqzPoolLine::AmountStated`]). Nor does a relayed one say `verification`: with
+    /// `envelope` set the header's word is the envelope's and the mode's alone ([`bind_mode`]), so another verification or
+    /// verifier fee gives this same digest. The building call holds it to the account's words, a cosigner's cannot
+    /// ([`PqzPoolLine::VerificationStated`]).
     fn rebuilt(&self, auth: &Value) -> Result<Word> {
         let mut m = auth.clone();
         let d = &self.pool;
@@ -471,6 +496,7 @@ impl PqzPoolSpend {
         self.0.one_wallet(Some(a.key.store_id()))?;
         by.map_or(Ok(()), |s| self.signs_here(s))?;
         // public checks: what was shown is what is built, and every input parses
+        agreed(a.modes.reads_agreed)?;
         let (set, m) = instance(a.token)?;
         let (t, uid) = (&a.terms, &a.token.chain_uid);
         shown_is(shown.terms == *t)?;
@@ -486,7 +512,7 @@ impl PqzPoolSpend {
         let key_version = key_version.ok_or(Error::Argument)?;
         let pqz_key_hash = pqz_key_hash(&a.key.pk())?;
         let vault = by.is_none().then_some((key_version, pqz_key_hash));
-        let lines = deposit_lines(a.modes, a.payee.is_some(), true, vault, None);
+        let lines = deposit_lines(a.modes, a.payee.is_some(), true, t.relayed(), vault, None);
         shown_is(shown.lines == lines)?;
         let cmd = a.key.step1_cmd(a.debit()?, &sink_key(set, uid)?)?;
 
@@ -632,6 +658,7 @@ impl PqzPoolSpend {
         given: Option<[u8; 16]>,
     ) -> Result<PqzPoolPublicDepositBuilt> {
         by.map_or(Ok(()), |s| self.signs_here(s))?;
+        agreed(a.modes.reads_agreed)?;
         let (t, d) = (a.token, a.domain);
         let (set, m) = instance(t)?;
         self.depositor(t, d, by)?;
@@ -650,7 +677,7 @@ impl PqzPoolSpend {
         };
         shown_is(*payee == a.payee.map(payee_terms))?;
         shown_is(*creator == a.modes.creator)?;
-        shown_is(lines == deposit_lines(a.modes, a.payee.is_some(), false, None, None))?;
+        shown_is(lines == deposit_lines(a.modes, a.payee.is_some(), false, false, None, None))?;
         confirmed(&d.typed_data("PqzPoolPublicDeposit", &deposit)?, shown)?;
 
         let salt = fresh_salt(given)?;
@@ -802,13 +829,21 @@ pub fn cosign_hidden_deposit(
     verified: &PqzPoolCustodyVerified,
     by: &PqzPoolSigner<'_>,
 ) -> Result<PqzPoolSignature> {
+    agreed(modes.reads_agreed)?;
     let (digest, payee, member) = attested(verified, &shown.terms.pool.chain_uid, by)?;
     let auth = pqz_auth_message(1, stmt, proof)?;
     shown_is(shown.terms.rebuilt(&auth)? == digest)?;
     shown_is(shown.payee == payee)?;
     let pk_f = stmt.get(HEADER_BYTES..HEADER_BYTES + PK_BYTES);
     let vault = (key_version, pqz_key_hash(pk_f.ok_or(Error::Argument)?)?);
-    let lines = deposit_lines(modes, payee.is_some(), true, Some(vault), Some(member));
+    let lines = deposit_lines(
+        modes,
+        payee.is_some(),
+        true,
+        shown.terms.relayed(),
+        Some(vault),
+        Some(member),
+    );
     shown_is(shown.lines == lines)?;
     by.sign_auth(&digest)
 }
@@ -825,6 +860,7 @@ pub fn cosign_public_deposit(
     verified: &PqzPoolCustodyVerified,
     by: &PqzPoolSigner<'_>,
 ) -> Result<PqzPoolSignature> {
+    agreed(modes.reads_agreed)?;
     let (digest, bound, member) = attested(verified, &domain.chain_uid, by)?;
     let td = domain.typed_data("PqzPoolPublicDeposit", deposit)?;
     let Expect::PqzPoolPublicDeposit { payee, creator, .. } = shown else {
@@ -833,7 +869,7 @@ pub fn cosign_public_deposit(
     shown_is(confirmed(&td, shown)? == digest)?;
     shown_is(*payee == bound)?;
     shown_is(*creator == modes.creator)?;
-    shown_is(lines == deposit_lines(modes, bound.is_some(), false, None, Some(member)))?;
+    shown_is(lines == deposit_lines(modes, bound.is_some(), false, false, None, Some(member)))?;
     by.sign(&digest)
 }
 

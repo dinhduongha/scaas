@@ -44,10 +44,12 @@ const AUD: Word = [0xAD; 32];
 const LINEAGE: PqzPoolModes = PqzPoolModes {
     creator: false,
     named_asp: false,
+    reads_agreed: true,
 };
 const CREATOR: PqzPoolModes = PqzPoolModes {
     creator: true,
     named_asp: false,
+    reads_agreed: true,
 };
 
 fn sink() -> Word {
@@ -276,7 +278,14 @@ impl World {
         PqzPoolStep1Shown {
             terms: t,
             payee: r.map(Req::terms),
-            lines: deposit_lines(modes, r.is_some(), true, msig.then(|| self.vault()), None),
+            lines: deposit_lines(
+                modes,
+                r.is_some(),
+                true,
+                t.envelope != [0; 32],
+                msig.then(|| self.vault()),
+                None,
+            ),
         }
     }
     fn args<'a>(
@@ -364,7 +373,7 @@ impl World {
         }
     }
     fn sign_public(&self, r: Option<&Req>, modes: PqzPoolModes) -> PqzPoolPublicDepositBuilt {
-        let lines = deposit_lines(modes, r.is_some(), false, None, None);
+        let lines = deposit_lines(modes, r.is_some(), false, false, None, None);
         let by = PqzPoolSigner::Ua(&self.k);
         let shown = self.public_shown(r, modes.creator);
         self.h
@@ -654,6 +663,7 @@ fn step1_refused_on_changed_term() {
     let asp = PqzPoolModes {
         creator: false,
         named_asp: true,
+        reads_agreed: true,
     };
     let (t, r) = (w.terms(), w.request(3));
     let ok = w.shown(t, Some(&r), asp, false);
@@ -924,6 +934,7 @@ fn step2_proof_verifies() {
         let modes = PqzPoolModes {
             creator,
             named_asp: false,
+            reads_agreed: true,
         };
         let r = w.request(2);
         let t = PqzPoolStep1Terms {
@@ -1159,7 +1170,7 @@ fn public_deposit_refused_on_changed_term() {
     let Some(w) = world() else { return };
     let (r, c) = (w.request(5), Counted::new(&w.k));
     let by = PqzPoolSigner::Ua(&c);
-    let lines = deposit_lines(LINEAGE, true, false, None, None);
+    let lines = deposit_lines(LINEAGE, true, false, false, None, None);
     assert_eq!(lines, [PqzPoolLine::NoLoneRagequit]);
     let ok = w.public_shown(Some(&r), false);
     let before = uses();
@@ -1246,7 +1257,7 @@ fn public_deposit_seals_to_the_shown_request() {
     f["kemPk"] = hx(&w.h.payment_kem_key(1).unwrap().kem_pk()).into();
     let bad = Req::read(f);
     let (e, before) = (w.public_shown(Some(&bad), false), uses());
-    let l = deposit_lines(LINEAGE, true, false, None, None);
+    let l = deposit_lines(LINEAGE, true, false, false, None, None);
     let by = PqzPoolSigner::Ua(&w.k);
     let a = w.public(Some(&bad), LINEAGE);
     let got = w.h.seal_and_sign_public_deposit(&a, &e, &l, Some(&by));
@@ -1463,7 +1474,7 @@ fn cosign_hidden_deposit_over_the_attestation() {
     let v = g.verified(record(d), Some(&r), false);
     let vault = w.vault();
     let ok = PqzPoolStep1Shown {
-        lines: deposit_lines(LINEAGE, true, true, Some(vault), Some(ua_of(&w.k))),
+        lines: deposit_lines(LINEAGE, true, true, false, Some(vault), Some(ua_of(&w.k))),
         ..shown.clone()
     };
     let c = Counted::new(&g.b);
@@ -1504,7 +1515,7 @@ fn cosign_hidden_deposit_over_the_attestation() {
         refused(&format!("line {i}"), &s);
     }
     let with = |vault, member| PqzPoolStep1Shown {
-        lines: deposit_lines(LINEAGE, true, true, Some(vault), Some(member)),
+        lines: deposit_lines(LINEAGE, true, true, false, Some(vault), Some(member)),
         ..ok.clone()
     };
     assert!(ok.lines.contains(&PqzPoolLine::AmountStated));
@@ -1569,7 +1580,7 @@ fn cosign_public_deposit_over_the_attestation() {
     let Some(g) = Group::new() else { return };
     let (w, r) = (&g.w, g.w.request(3));
     let build = |r: Option<&Req>| {
-        let l = deposit_lines(CREATOR, r.is_some(), false, None, None);
+        let l = deposit_lines(CREATOR, r.is_some(), false, false, None, None);
         let shown = w.public_shown(r, true);
         keep(
             w.h.seal_and_sign_public_deposit(&w.public(r, CREATOR), &shown, &l, None)
@@ -1586,7 +1597,7 @@ fn cosign_public_deposit_over_the_attestation() {
         true,
     );
     let member = ua_of(&w.k);
-    let lines = deposit_lines(CREATOR, true, false, None, Some(member));
+    let lines = deposit_lines(CREATOR, true, false, false, None, Some(member));
     let attested = PqzPoolLine::Attested {
         member,
         payee_spends: true,
@@ -1619,7 +1630,7 @@ fn cosign_public_deposit_over_the_attestation() {
     *denomination += 1;
     refused("the denomination", &d.deposit, &e, &lines);
     refused("the member not shown", &d.deposit, &ok, &lines[..1]);
-    let theirs = deposit_lines(CREATOR, true, false, None, Some(ua_of(&g.b)));
+    let theirs = deposit_lines(CREATOR, true, false, false, None, Some(ua_of(&g.b)));
     refused("another member", &d.deposit, &ok, &theirs);
     refused("another deposit", &build(Some(&r)).deposit, &ok, &lines);
     let s = sign(&d.deposit, &ok, &lines).unwrap();
@@ -1891,6 +1902,335 @@ fn every_call_of_a_handle_and_a_key_checks_the_store() {
     );
 }
 
+/// PQP-0021, PQP-0032: what shapes the commitment (β from `ragequitMode`, the hash of `poolPsid`) is read under the caller's
+/// agreement: without it each of the four calls refuses before any key, the same inputs with it accepted.
+#[test]
+fn a_deposit_needs_agreed_reads() {
+    let Some(g) = Group::new() else { return };
+    let (w, t) = (&g.w, g.w.terms());
+    let r = w.request(3);
+    let alone = |m: PqzPoolModes| PqzPoolModes {
+        reads_agreed: false,
+        ..m
+    };
+    let account = w.c.own(&w.ua, 16);
+    let shown = w.shown(t, Some(&r), CREATOR, true);
+    let (l, e) = (
+        deposit_lines(CREATOR, true, false, false, None, None),
+        w.public_shown(Some(&r), true),
+    );
+    let step1 = |m| {
+        let a = w.args(&account, t, Some(&r), m);
+        w.h.prove_and_sign_hidden_deposit(&a, &shown, None)
+    };
+    let public = |m| {
+        w.h.seal_and_sign_public_deposit(&w.public(Some(&r), m), &e, &l, None)
+    };
+    let before = uses();
+    let e1 = step1(alone(CREATOR)).err();
+    assert_eq!(
+        e1,
+        Some(Error::Argument),
+        "step 1 on reads that did not agree"
+    );
+    let e2 = public(alone(CREATOR)).err();
+    assert_eq!(
+        e2,
+        Some(Error::Argument),
+        "a public deposit on reads that did not agree"
+    );
+    assert_eq!(uses(), before, "no key used");
+    let d = keep(step1(CREATOR).expect("control: step 1"));
+    let p = keep(public(CREATOR).expect("control: the public deposit"));
+
+    let hidden = || PqzPoolDepositRecord::Hidden {
+        auth: &d.auth,
+        op_memo_hash: &d.op_memo_hash,
+        commitment: &d.commitment,
+        delivery: &d.delivery,
+    };
+    let v = g.verified(hidden, Some(&r), true);
+    let who = Some(ua_of(&w.k));
+    let ok = PqzPoolStep1Shown {
+        lines: deposit_lines(CREATOR, true, true, false, Some(w.vault()), who),
+        ..shown.clone()
+    };
+    let c = Counted::new(&g.b);
+    let sign = |m| {
+        g.slot(&c, g.index(&g.b), |by| {
+            cosign_hidden_deposit(&d.stmt, &d.proof, 0, m, &ok, &v, by)
+        })
+    };
+    let got = sign(alone(CREATOR)).err();
+    assert_eq!(
+        (got, c.count()),
+        (Some(Error::Argument), 0),
+        "a cosigner of step 1, no agreement"
+    );
+    assert!(sign(CREATOR).is_ok(), "control: the cosigner of step 1");
+    let public = || PqzPoolDepositRecord::Public {
+        deposit: &p.deposit,
+    };
+    let v = g.verified(public, Some(&r), true);
+    let l = deposit_lines(CREATOR, true, false, false, None, who);
+    let c = Counted::new(&g.b);
+    let sign = |m| {
+        g.slot(&c, g.index(&g.b), |by| {
+            cosign_public_deposit(&DOMAIN, &p.deposit, m, &e, &l, &v, by)
+        })
+    };
+    let got = sign(alone(CREATOR)).err();
+    assert_eq!(
+        (got, c.count()),
+        (Some(Error::Argument), 0),
+        "a public cosigner, no agreement"
+    );
+    assert!(sign(CREATOR).is_ok(), "control: the public cosigner");
+}
+
+/// What the reads' agreement is for: a `LINEAGE` token's step 1 built under `CREATOR` lands, and no step 2 completes it.
+#[test]
+fn a_wrong_creator_read_cannot_be_completed() {
+    let Some(mut w) = world() else { return };
+    let r = w.request(2);
+    let d = w.step1(w.terms(), Some(&r), CREATOR);
+    let (credit, memo) = (w.land(&d), h(&d.delivery["creatorMemo"]));
+    let complete = |creator| {
+        let a = w.complete(&d, &credit, Some(&memo), creator, 0);
+        w.h.prove_deposit_complete(&a).err()
+    };
+    assert_eq!(
+        complete(false),
+        Some(Error::Argument),
+        "the token's own mode"
+    );
+    assert_eq!(complete(true), None, "control: the mode it was built under");
+}
+
+/// A request for another token or another chain, and one whose `kemPk` no encapsulation takes (its hash matching): refused
+/// with the public inputs at both deposits, no key used.
+#[test]
+fn deposits_refuse_a_foreign_or_malformed_request() {
+    let Some(w) = world() else { return };
+    let (t, account, r) = (w.terms(), w.c.own(&w.ua, 16), w.request(3));
+    let run = |r: &Req| {
+        let a = w.args(&account, t, Some(r), LINEAGE);
+        let s = w.shown(t, Some(r), LINEAGE, true);
+        let l = deposit_lines(LINEAGE, true, false, false, None, None);
+        let e = w.public_shown(Some(r), false);
+        (
+            w.h.prove_and_sign_hidden_deposit(&a, &s, None).err(),
+            w.h.seal_and_sign_public_deposit(&w.public(Some(r), LINEAGE), &e, &l, None)
+                .err(),
+        )
+    };
+    let with = |k: &str, v: Vec<u8>| {
+        let mut f = r.f.clone();
+        f[k] = hx(&v).into();
+        if k == "kemPk" {
+            f["kemPkHash"] = hx(&keccak256(&v)).into();
+        }
+        Req::read(f)
+    };
+    let mut scheme = h(&r.f["kemPk"]);
+    scheme[0] = 2;
+    let mut small_order = h(&r.f["kemPk"]);
+    small_order[1569..].fill(0);
+    let before = uses();
+    for (what, bad, want) in [
+        (
+            "another token",
+            with("token", vec![0x12; 20]),
+            Error::AnonRequestForeign,
+        ),
+        (
+            "another chain",
+            with("chainUid", vec![8; 32]),
+            Error::AnonRequestForeign,
+        ),
+        ("scheme 2", with("kemPk", scheme), Error::KemCheck),
+        (
+            "a small-order point",
+            with("kemPk", small_order),
+            Error::KemCheck,
+        ),
+    ] {
+        let got = run(&bad);
+        assert_eq!(got, (Some(want), Some(want)), "a request of {what}");
+        assert_eq!(uses(), before, "{what}: no key used");
+    }
+    assert_eq!(run(&r), (None, None), "control");
+}
+
+/// The mode shown against the mode read, by itself: a self-deposit's lines are the same in both modes, so only the shown
+/// `creator` differs. The builder's call and the cosigner's; and each cosigner's modes against the lines shown.
+#[test]
+fn the_shown_mode_is_the_mode_read() {
+    let Some(g) = Group::new() else { return };
+    let w = &g.w;
+    let same = |m| deposit_lines(m, false, false, false, None, None);
+    assert_eq!(same(CREATOR), same(LINEAGE), "a self-deposit's lines");
+    let build = |m, creator| {
+        let e = w.public_shown(None, creator);
+        w.h.seal_and_sign_public_deposit(&w.public(None, m), &e, &[], None)
+    };
+    let before = uses();
+    for (m, creator) in [(CREATOR, false), (LINEAGE, true)] {
+        let e = build(m, creator).err();
+        assert_eq!(e, Some(Error::PolicyRefused), "the builder's shown mode");
+    }
+    assert_eq!(uses(), before);
+    let c = Counted::new(&g.b);
+    let who = Some(ua_of(&w.k));
+    let d = keep(build(CREATOR, true).unwrap());
+    let v = g.verified(
+        || PqzPoolDepositRecord::Public {
+            deposit: &d.deposit,
+        },
+        None,
+        true,
+    );
+    let l = deposit_lines(CREATOR, false, false, false, None, who);
+    let sign = |m, creator| {
+        g.slot(&c, g.index(&g.b), |by| {
+            let e = w.public_shown(None, creator);
+            cosign_public_deposit(&DOMAIN, &d.deposit, m, &e, &l, &v, by)
+        })
+    };
+    for (m, creator) in [(CREATOR, false), (LINEAGE, true)] {
+        let e = sign(m, creator).err();
+        assert_eq!(e, Some(Error::PolicyRefused), "the cosigner's shown mode");
+    }
+    assert_eq!(c.count(), 0, "nothing signed");
+    assert!(sign(CREATOR, true).is_ok(), "control");
+
+    // for another owner: the cosigner's own modes are not the ones shown
+    let r = w.request(3);
+    let account = w.c.own(&w.ua, 16);
+    let a = w.args(&account, w.terms(), Some(&r), LINEAGE);
+    let shown = w.shown(w.terms(), Some(&r), LINEAGE, true);
+    let d = keep(w.h.prove_and_sign_hidden_deposit(&a, &shown, None).unwrap());
+    let v = g.verified(
+        || PqzPoolDepositRecord::Hidden {
+            auth: &d.auth,
+            op_memo_hash: &d.op_memo_hash,
+            commitment: &d.commitment,
+            delivery: &d.delivery,
+        },
+        Some(&r),
+        false,
+    );
+    let ok = PqzPoolStep1Shown {
+        lines: deposit_lines(LINEAGE, true, true, false, Some(w.vault()), who),
+        ..shown
+    };
+    let c = Counted::new(&g.b);
+    let sign = |m| {
+        g.slot(&c, g.index(&g.b), |by| {
+            cosign_hidden_deposit(&d.stmt, &d.proof, 0, m, &ok, &v, by)
+        })
+    };
+    let asp = PqzPoolModes {
+        named_asp: true,
+        ..LINEAGE
+    };
+    for m in [CREATOR, asp] {
+        let e = sign(m).err();
+        assert_eq!(
+            e,
+            Some(Error::PolicyRefused),
+            "the cosigner's modes at step 1"
+        );
+    }
+    assert_eq!(c.count(), 0, "nothing signed");
+    assert!(sign(LINEAGE).is_ok(), "control");
+}
+
+/// A relayed step 1 (an envelope's binding set): the header's word is the envelope's and the mode's; its cosigner is refused
+/// for each changed term but the two in no signed word, the amount and the verification, and those are lines of its display.
+#[test]
+fn a_relayed_step1_and_its_cosigner() {
+    let Some(g) = Group::new() else { return };
+    let w = &g.w;
+    let t = PqzPoolStep1Terms {
+        envelope: [0xE7; 32],
+        ..w.terms()
+    };
+    let account = w.c.own(&w.ua, 16);
+    let a = w.args(&account, t, None, LINEAGE);
+    let shown = w.shown(t, None, LINEAGE, true);
+    let d = keep(w.h.prove_and_sign_hidden_deposit(&a, &shown, None).unwrap());
+    assert!(op1_ok(&d.stmt, &d.proof));
+    let bound = bind_mode(&[0xE7; 32], Mode::Bundle, Verification::Precompile);
+    assert_eq!(word(&d.stmt, st::H_ENVELOPE), bound, "the envelope's word");
+    let v = g.verified(
+        || PqzPoolDepositRecord::Hidden {
+            auth: &d.auth,
+            op_memo_hash: &d.op_memo_hash,
+            commitment: &d.commitment,
+            delivery: &d.delivery,
+        },
+        None,
+        false,
+    );
+    let lines = |relayed| {
+        deposit_lines(
+            LINEAGE,
+            false,
+            true,
+            relayed,
+            Some(w.vault()),
+            Some(ua_of(&w.k)),
+        )
+    };
+    let ok = PqzPoolStep1Shown {
+        lines: lines(true),
+        ..shown
+    };
+    assert!(ok.lines.contains(&PqzPoolLine::VerificationStated));
+    assert!(!lines(false).contains(&PqzPoolLine::VerificationStated));
+    let c = Counted::new(&g.b);
+    let sign = |s: &PqzPoolStep1Shown| {
+        g.slot(&c, g.index(&g.b), |by| {
+            cosign_hidden_deposit(&d.stmt, &d.proof, 0, LINEAGE, s, &v, by)
+        })
+    };
+    for (what, terms) in changed_terms(t) {
+        let s = PqzPoolStep1Shown {
+            terms,
+            ..ok.clone()
+        };
+        let got = sign(&s).err();
+        if ["amount", "verification"].contains(&what) {
+            assert_eq!(got, None, "{what}: in no signed word, a line says so");
+        } else {
+            assert_eq!(got, Some(Error::PolicyRefused), "relayed, changed: {what}");
+        }
+    }
+    let s = PqzPoolStep1Shown {
+        lines: lines(false),
+        ..ok.clone()
+    };
+    let signed = c.count();
+    assert_eq!(
+        sign(&s).err(),
+        Some(Error::PolicyRefused),
+        "the verification's line not shown"
+    );
+    assert_eq!(c.count(), signed);
+    // the builder's own call compares it with the account's words
+    let offchain = PqzPoolStep1Terms {
+        verification: Verification::Offchain { verifier_fee: 7 },
+        ..t
+    };
+    let e = w.h.prove_and_sign_hidden_deposit(
+        &w.args(&account, offchain, None, LINEAGE),
+        &w.shown(offchain, None, LINEAGE, true),
+        None,
+    );
+    assert_eq!(e.err(), Some(Error::Argument), "the builder's verification");
+}
+
 // ------------------------------------------------------------------ an outside signer and the store's lease (P1-01)
 
 /// A signer that calls `lock()` on the wallet of the handle it signs for: when asked who it is, or once it signed.
@@ -2060,7 +2400,7 @@ fn a_signer_that_locks_the_wallet_does_not_deadlock() {
                 None,
                 false,
             );
-            let l = deposit_lines(LINEAGE, false, false, None, Some(ua_of(&g.w.k)));
+            let l = deposit_lines(LINEAGE, false, false, false, None, Some(ua_of(&g.w.k)));
             let shown = g.w.public_shown(None, false);
             g.slot(&locks(&g, &g.b), g.index(&g.b), |by| {
                 cosign_public_deposit(&DOMAIN, &d.deposit, LINEAGE, &shown, &l, &v, by)
@@ -2086,7 +2426,14 @@ fn a_signer_that_locks_the_wallet_does_not_deadlock() {
                 None,
                 false,
             );
-            shown.lines = deposit_lines(LINEAGE, false, true, Some(w.vault()), Some(ua_of(&w.k)));
+            shown.lines = deposit_lines(
+                LINEAGE,
+                false,
+                true,
+                false,
+                Some(w.vault()),
+                Some(ua_of(&w.k)),
+            );
             g.slot(&locks(&g, &g.b), g.index(&g.b), |by| {
                 cosign_hidden_deposit(&d.stmt, &d.proof, 0, LINEAGE, &shown, &v, by)
             })
@@ -2196,7 +2543,7 @@ mod v {
             let public = || {
                 let by = PqzPoolSigner::Ua(&w.k);
                 let (a, e) = (w.public(Some(&r), LINEAGE), w.public_shown(Some(&r), false));
-                let l = deposit_lines(LINEAGE, true, false, None, None);
+                let l = deposit_lines(LINEAGE, true, false, false, None, None);
                 w.h.seal_and_sign_public_deposit(&a, &e, &l, Some(&by))
                     .map(|d| d.signature.is_some())
             };
@@ -2601,6 +2948,7 @@ mod v {
             let modes = PqzPoolModes {
                 creator,
                 named_asp: false,
+                reads_agreed: true,
             };
             let text = |k: &str| v[k].to_string().trim_matches('"').to_string();
             let (batch, nonce) = (text("batch"), text("nonce"));
@@ -2630,7 +2978,7 @@ mod v {
                 nonce: nonce.clone(),
                 valid_until_block: until,
             };
-            let l = deposit_lines(modes, paid, false, None, None);
+            let l = deposit_lines(modes, paid, false, false, None, None);
             let salt = unhex(&v["salt"]).try_into().unwrap();
             let d = h
                 .vectors_sign_public_deposit_at(&a, &shown, &l, None, salt)
