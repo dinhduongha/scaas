@@ -443,6 +443,25 @@ and, in the proposal, payee Y's valid request, then "self": each refused, nothin
 and X shown (the control); a self-deposit's attestation approved as self and refused beside any request; each of the
 five terms changed alone refused; a mutant that rebuilds the record from the deposit digest alone killed by the swap.
 
+**Change (controller 2026-12-23; owner: no, the owner may override): the amount of a group's hidden deposit.** No
+signed word of a hidden deposit holds its amount: step 1's `PqzAuth` binds the ciphertexts, and role 1 of the
+custody attestation binds only the payee (above). **A cosigner whose handle holds the group's PQZ key recovers the
+amount and checks it before it signs; what it is shown is the checked amount.** The check takes the step-1 credit
+of the transaction it is asked to approve. From the sender's encryption seed
+([CTR-PQZ-0019](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0019)'s `seed_enc`: the group's `pqzKeySeed` with the
+header's `sendCounter` and salt) it derives the sink leg's randomness again, recovers the leg's digits, re-encrypts
+and compares the credit's `u` and `v` byte for byte, as the recovery of a step-1 credit does (PQP-0091); a credit
+that does not compare is refused with nothing signed. It decrypts nothing an outsider chose
+([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)): the PQZ secret key is applied to no ciphertext, the sink has no
+secret, and a credit the group's own seed did not make fails the comparison whatever its bytes, by the one
+refusal. **A cosigner without that key cannot check:** its terms (PQP-0114) carry a flag that the amount is the
+building member's word, and the amount is never shown to it as checked. **Where else the question arises.** A
+group's ordinary confidential transfers on the PQZ token (op 1 and op 7) sign `PqzAuth` over ciphertexts too and
+no rule says what a cosigner is shown of their amounts: this rule holds for them, each leg recovered from the same
+seed. A group's hidden withdraw raises no such question: a note of a group UA is held and recovered by the one
+member's wallet whose seed built it (PQP-0090), and the pool's spends are approved, not signed (PQP-0114), so no
+cosigner signs one.
+
 **Inside the key worker** (no export but PQP-0126's): `poolSeed` and every derivation of PQP-0090 (the spend secret `ask`, both view branches, `nk`, `d_k`), the imported view handles (PQP-0126), the payout's `seed_out` and leg seed
 (PQP-0064, sealed through the guarded `seal_leg`), the link's `ρ_l` and group seed (PQP-0036), `wMemo`'s pad (PQP-0028), the
 family-2 payment KEM key and its decapsulation (PQP-0080), the delivery's sealing and opening and the creator memo
