@@ -39,6 +39,7 @@ pub mod tax;
 pub mod tax_build;
 #[cfg(feature = "test-hooks")]
 pub mod tax_fixtures;
+pub mod tax_pool;
 pub mod tax_proof;
 pub mod tax_state;
 pub mod transcript;

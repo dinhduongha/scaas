@@ -32,6 +32,7 @@ mod poseidon_consts;
 pub mod setup;
 pub mod sigma;
 pub mod strict;
+pub mod tax_sigma;
 pub mod tree;
 
 /// The crate version, as built.

@@ -16,8 +16,8 @@ use crate::tax::{
     fr_of, is_wide, Amounts, Block, Body, Check, Equation, Range, Ranges, TaxStatement,
 };
 use crate::tax_build::{
-    env_hash, seal_envelope, seed_pay, tax_salt_context, Envelope, EnvelopeContext, EnvelopeSalt,
-    EnvelopeTo, PayRef, Role, FAMILY_ZETHER_POOL,
+    check_envelopes, env_hash, seal_envelopes, seed_pay, tax_salt_context, Envelope, EnvelopeSalt,
+    EnvelopeTo, PayRef,
 };
 use crate::transcript::Transcript;
 use crate::zether::{
@@ -136,16 +136,41 @@ fn prove_core<C: ZCurve, R: RngCore + CryptoRng>(
     })
 }
 
-/// The one MSM of the merged check (CTR-ZTH-0053): a scalar per slot, the next equation's weight a power of `ρ`.
-struct Fold<C: ZCurve> {
+/// The one MSM of the merged check (CTR-ZTH-0053): a scalar per slot, the next equation's weight a power of `ρ`. Its first
+/// slots are the generators', `gi` and `hi` as wide as the block's list needs.
+pub(crate) struct Fold<C: ZCurve> {
     points: Vec<G<C>>,
     f: Vec<Fr<C>>,
     rho: Fr<C>,
     w: Fr<C>,
+    pub g: usize,
+    pub hb: usize,
+    u: usize,
+    gi: Vec<usize>,
+    hi: Vec<usize>,
 }
 
 impl<C: ZCurve> Fold<C> {
-    fn slot(&mut self, p: G<C>) -> usize {
+    pub fn new(gens: &Gens<C>, ranges: &[Range], rho: Fr<C>) -> Result<Self, ZError> {
+        let n = check_gens(gens, ranges)?;
+        let mut f = Self {
+            points: Vec::new(),
+            f: Vec::new(),
+            rho,
+            w: Fr::<C>::one(),
+            g: 0,
+            hb: 0,
+            u: 0,
+            gi: Vec::new(),
+            hi: Vec::new(),
+        };
+        [f.g, f.hb, f.u] = f.slots([gens.g, gens.h, gens.u]);
+        f.gi = gens.gs[..n].iter().map(|p| f.slot(*p)).collect();
+        f.hi = gens.hs[..n].iter().map(|p| f.slot(*p)).collect();
+        Ok(f)
+    }
+
+    pub fn slot(&mut self, p: G<C>) -> usize {
         self.points.push(p);
         self.f.push(Fr::<C>::zero());
         self.points.len() - 1
@@ -155,11 +180,79 @@ impl<C: ZCurve> Fold<C> {
         p.map(|p| self.slot(p))
     }
 
-    fn equation(&mut self, terms: impl IntoIterator<Item = (usize, Fr<C>)>) {
+    pub fn equation(&mut self, terms: impl IntoIterator<Item = (usize, Fr<C>)>) {
         for (slot, s) in terms {
             self.f[slot] += self.w * s;
         }
         self.w *= self.rho;
+    }
+
+    /// BP-1 and BP-2 of every range proof, in wire order, each over its row's combination of the legs' commitments (slots
+    /// `v`; row 4 of `v_b`): what the taxed transfer and the pool's taxed credit fold alike.
+    pub fn ranges<'p>(
+        &mut self,
+        tr: &mut Transcript,
+        ranges: &[Range],
+        proofs: impl IntoIterator<Item = &'p RangeProof<C>>,
+        v: &[usize],
+        v_b: Option<usize>,
+        skip: Option<Check>,
+    ) -> Result<(), ZError>
+    where
+        C: 'p,
+    {
+        for (r, p) in ranges.iter().zip(proofs) {
+            let e = bp::equations::<C>(tr, r.width, p)?;
+            if skip == Some(Check::Range(r.row)) {
+                continue;
+            }
+            let [a, s, t1, t2] = self.slots([p.a, p.s, p.t1, p.t2]);
+            let lr: Vec<[usize; 2]> =
+                p.ls.iter()
+                    .zip(&p.rs)
+                    .map(|(l, r)| self.slots([*l, *r]))
+                    .collect();
+            // BP-1, `V` as its terms on V_0, V_1, V_2, V_b and G
+            let [e_g, e_hb, e_v, e_t1, e_t2] = e.bp1;
+            let shift = if skip == Some(Check::Shift(r.row)) && r.row <= 3 {
+                0
+            } else {
+                r.g
+            };
+            let mut terms = vec![
+                (self.g, e_g + e_v * fr_of::<C>(shift)),
+                (self.hb, e_hb),
+                (t1, e_t1),
+                (t2, e_t2),
+            ];
+            terms.extend(v.iter().zip(r.v).map(|(s, k)| (*s, e_v * fr_of::<C>(k))));
+            if r.vb {
+                terms.push((
+                    v_b.ok_or(ZError::BadStatement("tax: no balance commitment"))?,
+                    e_v,
+                ));
+            }
+            self.equation(terms);
+            // BP-2
+            let mut terms = vec![
+                (a, Fr::<C>::one()),
+                (s, e.s),
+                (self.hb, e.hb),
+                (self.u, e.u),
+            ];
+            terms.extend(self.gi.iter().copied().zip(e.g));
+            terms.extend(self.hi.iter().copied().zip(e.h));
+            terms.extend(lr.into_iter().flatten().zip(e.lr.into_iter().flatten()));
+            self.equation(terms);
+        }
+        Ok(())
+    }
+
+    pub fn holds(&self) -> Result<(), ZError> {
+        if !msm::<C>(&self.points, &self.f).is_zero() {
+            return Err(ZError::Verify("tax: the merged check"));
+        }
+        Ok(())
     }
 }
 
@@ -186,7 +279,7 @@ fn verify_but<C: ZCurve>(
     let st = Body::<C>::decode(statement, skip)?;
     st.refusals(skip)?;
     let ranges = st.block.range_list();
-    let n = check_gens(gens, &ranges)?;
+    check_gens(gens, &ranges)?;
     let p = TaxProof::<C>::decode(proof, &ranges)?;
     let m = &p.multi;
 
@@ -199,15 +292,8 @@ fn verify_but<C: ZCurve>(
     fork.absorb("fold.proof", proof);
     let rho = nz_challenge::<C>(&mut fork, "fold.rho")?;
 
-    let mut f = Fold {
-        points: Vec::new(),
-        f: Vec::new(),
-        rho,
-        w: Fr::<C>::one(),
-    };
-    let [g, hb, u] = f.slots([gens.g, gens.h, gens.u]);
-    let gi: Vec<usize> = gens.gs[..n].iter().map(|p| f.slot(*p)).collect();
-    let hi: Vec<usize> = gens.hs[..n].iter().map(|p| f.slot(*p)).collect();
+    let mut f = Fold::new(gens, &ranges, rho)?;
+    let (g, hb) = (f.g, f.hb);
     let [v_b, a_y, a_d, a_deb, a_bal, a_vb] =
         f.slots([m.v_b, m.a_y, m.a_d, m.a_deb, m.a_bal, m.a_vb]);
     let sigma: Vec<[usize; 5]> = m
@@ -274,46 +360,9 @@ fn verify_but<C: ZCurve>(
     // E8  [z_b]G + [z_gb]Hb − [c]V_b − A_Vb
     f.equation([(g, m.z_b), (hb, m.z_gb), (v_b, -c), (a_vb, -one)]);
 
-    for (r, p) in ranges.iter().zip(p.ranges()) {
-        let e = bp::equations::<C>(&mut tr, r.width, p)?;
-        if skip == Some(Check::Range(r.row)) {
-            continue;
-        }
-        let [a, s, t1, t2] = f.slots([p.a, p.s, p.t1, p.t2]);
-        let lr: Vec<[usize; 2]> =
-            p.ls.iter()
-                .zip(&p.rs)
-                .map(|(l, r)| f.slots([*l, *r]))
-                .collect();
-        // BP-1, `V` as its terms on V_0, V_1, V_2, V_b and G
-        let [e_g, e_hb, e_v, e_t1, e_t2] = e.bp1;
-        let shift = if skip == Some(Check::Shift(r.row)) && r.row <= 3 {
-            0
-        } else {
-            r.g
-        };
-        let mut terms = vec![
-            (g, e_g + e_v * fr_of::<C>(shift)),
-            (hb, e_hb),
-            (t1, e_t1),
-            (t2, e_t2),
-        ];
-        let on_legs = sigma.iter().zip(r.v);
-        terms.extend(on_legs.map(|(s, k)| (s[0], e_v * fr_of::<C>(k))));
-        if r.vb {
-            terms.push((v_b, e_v));
-        }
-        f.equation(terms);
-        // BP-2
-        let mut terms = vec![(a, one), (s, e.s), (hb, e.hb), (u, e.u)];
-        terms.extend(gi.iter().copied().zip(e.g));
-        terms.extend(hi.iter().copied().zip(e.h));
-        terms.extend(lr.into_iter().flatten().zip(e.lr.into_iter().flatten()));
-        f.equation(terms);
-    }
-    if !msm::<C>(&f.points, &f.f).is_zero() {
-        return Err(ZError::Verify("tax: the merged check"));
-    }
+    let v: Vec<usize> = sigma.iter().map(|s| s[0]).collect();
+    f.ranges(&mut tr, &ranges, p.ranges(), &v, Some(v_b), skip)?;
+    f.holds()?;
     Ok((tr, rho))
 }
 
@@ -345,13 +394,6 @@ pub struct TaxPayment<C: ZCurve> {
 }
 
 impl<C: ZCurve> TaxPayment<C> {
-    fn recipient(&self, role: Role) -> &[u8; 32] {
-        match role {
-            Role::Payee => &self.block.payee,
-            Role::TaxAccount => &self.block.tax_account,
-        }
-    }
-
     /// Each envelope's part of the salt's context.
     fn envelope_salts(&self) -> Vec<EnvelopeSalt> {
         let Some(r) = &self.reference else {
@@ -362,36 +404,10 @@ impl<C: ZCurve> TaxPayment<C> {
             .iter()
             .map(|e| EnvelopeSalt {
                 role: e.role,
-                recipient: *self.recipient(e.role),
+                recipient: *e.role.recipient(&self.block),
                 kem_version: e.kem_version,
                 kem_pk_hash: keccak256(&e.kem_pk),
                 reference_hash,
-            })
-            .collect()
-    }
-
-    /// The envelopes under `seedPay` of the drawn salt.
-    fn seal(&self, seed: &[u8; 32]) -> Result<Vec<Envelope>, ZError> {
-        let Some(r) = &self.reference else {
-            return Ok(Vec::new());
-        };
-        self.envelopes
-            .iter()
-            .map(|e| {
-                let c = EnvelopeContext {
-                    family: FAMILY_ZETHER_POOL,
-                    role: e.role,
-                    chain_uid: &self.header.chain_uid,
-                    token: &self.header.token,
-                    recipient: self.recipient(e.role),
-                    kem_version: e.kem_version,
-                    pay_id: &self.block.pay_id,
-                };
-                Ok(Envelope {
-                    role: e.role,
-                    kem_version: e.kem_version,
-                    bytes: seal_envelope(seed, &c, &e.kem_pk, r)?,
-                })
             })
             .collect()
     }
@@ -425,7 +441,7 @@ impl<C: ZCurve> TaxPayment<C> {
     }
 
     /// Every refusal of the builder that needs no secret but the amounts, before anything is drawn (PTX-0012, ZTX-0016).
-    /// A recipient's KEM key is not checked here: [`seal_envelope`] refuses one that is not scheme 1's by its length and
+    /// A recipient's KEM key is not checked here: [`seal_envelopes`] refuses one that is not scheme 1's by its length and
     /// scheme byte, after the draw and before any byte leaves.
     fn check(&self, y_from: &G<C>) -> Result<(), ZError> {
         let h = &self.header;
@@ -446,16 +462,7 @@ impl<C: ZCurve> TaxPayment<C> {
         if self.auditor && self.token_auditor.is_zero() {
             return Err(ZError::BadStatement("tax: no auditor key to copy to"));
         }
-        let reference = self.reference.as_ref();
-        if reference.is_some_and(|r| !r.commits_to(&self.block.pay_id)) {
-            return Err(ZError::BadStatement("tax: payId is not its reference's"));
-        }
-        if reference.is_none() && !self.envelopes.is_empty() {
-            return Err(ZError::BadStatement("tax: an envelope without a reference"));
-        }
-        if self.envelopes.len() > 2 || !self.envelopes.is_sorted_by(|a, b| a.role < b.role) {
-            return Err(ZError::BadStatement("tax: one envelope a role, in order"));
-        }
+        check_envelopes(&self.block, self.reference.as_ref(), &self.envelopes)?;
         let words = [
             self.block.payee,
             self.block.tax_account,
@@ -553,7 +560,13 @@ fn assemble<C: ZCurve, R: RngCore + CryptoRng>(
     let (salt, s, mut t) = draw_salt::<C, R>(&key.x, &header, &ua, n_t, &ctx, rng)?;
     t.resize(legs.len(), Fr::<C>::zero());
     let memo = seal_memo::<C>(&key.x, &header, &ua, &salt, p.auditor, &legs)?;
-    let envelopes = p.seal(&seed_pay::<C>(&key.x, &header, &ua, &salt))?;
+    let envelopes = seal_envelopes(
+        &seed_pay::<C>(&key.x, &header, &ua, &salt),
+        (&header.chain_uid, &header.token),
+        &p.block,
+        p.reference.as_ref(),
+        &p.envelopes,
+    )?;
     (header.salt, header.memo_hash) = (salt, keccak256(&memo));
     let sum: Fr<C> = vs.iter().sum();
     let st = TaxStatement {

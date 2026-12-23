@@ -49,6 +49,12 @@ serde_json = "1"
 # the EIP-4844 transcript read field by field, the witnesses skipped (src/setup.rs)
 serde = { version = "1", features = ["derive"] }
 
+# the taxed withdraw (src/tax_*.rs; plan 2026-12-22-zether-taxed-payment, controller call 7): the rule block, the 64- and
+# 128-bit Bulletproofs, the merged check and the payment envelope, called by bytes (arkworks 0.6 there)
+zether-prover = { path = "..", default-features = false }
+# the taxed withdraw's seedPay and split memo (ZPX-0009); the version zether-prover holds
+hkdf = "0.13"
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # the wasm32 smoke's binding (wasm-smoke.sh); exact: the wasm-bindgen CLI of CI (0.2.130) must equal it
 wasm-bindgen = "=0.2.130"
@@ -73,7 +79,7 @@ required-features = ["test-hooks"]
 # Test only (controller call 3), never in a product build: the seeded insecure SRS (`test-srs`), and in later tasks the
 # fixed prover seed, the nonce log, the cheat witnesses and the forged-fixture builders. Proofs made with it are not
 # zero knowledge.
-test-hooks = ["jf-plonk/test-srs"]
+test-hooks = ["jf-plonk/test-srs", "zether-prover/test-hooks"]
 
 [profile.dev]
 opt-level = 3

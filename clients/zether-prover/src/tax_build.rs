@@ -53,6 +53,16 @@ pub enum Role {
     TaxAccount = 1,
 }
 
+impl Role {
+    /// The block word of the envelope's recipient.
+    pub fn recipient(self, block: &Block) -> &[u8; 32] {
+        match self {
+            Role::Payee => &block.payee,
+            Role::TaxAccount => &block.tax_account,
+        }
+    }
+}
+
 /// The payment reference behind `payId`: `PayMeta{salt, payNo, save = false, schema = 0, body = empty}`.
 #[derive(Clone, PartialEq, Eq, Zeroize, ZeroizeOnDrop)]
 pub struct PayRef {
@@ -223,6 +233,58 @@ pub fn seal_envelope(
         ));
     }
     seal_unchecked(seed, c, kem_pk, r)
+}
+
+/// A build's reference and envelopes before anything is drawn: the reference `block.pay_id` commits to, no envelope without
+/// one, at most one a role and in role order. A KEM key is [`seal_envelope`]'s to refuse.
+pub fn check_envelopes(
+    block: &Block,
+    reference: Option<&PayRef>,
+    envelopes: &[EnvelopeTo],
+) -> Result<(), ZError> {
+    if reference.is_some_and(|r| !r.commits_to(&block.pay_id)) {
+        return Err(ZError::BadStatement("tax: payId is not its reference's"));
+    }
+    if reference.is_none() && !envelopes.is_empty() {
+        return Err(ZError::BadStatement("tax: an envelope without a reference"));
+    }
+    if envelopes.len() > 2 || !envelopes.is_sorted_by(|a, b| a.role < b.role) {
+        return Err(ZError::BadStatement("tax: one envelope a role, in order"));
+    }
+    Ok(())
+}
+
+/// The envelopes [`check_envelopes`] admits, each to its role's recipient in `block`, under the coins of `seed`; `chain`: the
+/// chain UID and the token.
+pub fn seal_envelopes(
+    seed: &[u8; 32],
+    chain: (&[u8; 32], &[u8; 20]),
+    block: &Block,
+    reference: Option<&PayRef>,
+    envelopes: &[EnvelopeTo],
+) -> Result<Vec<Envelope>, ZError> {
+    let Some(r) = reference else {
+        return Ok(Vec::new());
+    };
+    envelopes
+        .iter()
+        .map(|e| {
+            let c = EnvelopeContext {
+                family: FAMILY_ZETHER_POOL,
+                role: e.role,
+                chain_uid: chain.0,
+                token: chain.1,
+                recipient: e.role.recipient(block),
+                kem_version: e.kem_version,
+                pay_id: &block.pay_id,
+            };
+            Ok(Envelope {
+                role: e.role,
+                kem_version: e.kem_version,
+                bytes: seal_envelope(seed, &c, &e.kem_pk, r)?,
+            })
+        })
+        .collect()
 }
 
 fn seal_unchecked(

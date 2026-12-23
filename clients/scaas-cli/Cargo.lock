@@ -5907,6 +5907,7 @@ dependencies = [
  "ark-std 0.5.0",
  "getrandom 0.2.17",
  "hex",
+ "hkdf",
  "jf-pcs",
  "jf-plonk",
  "jf-relation",
@@ -5917,6 +5918,7 @@ dependencies = [
  "sha3 0.12.0",
  "wasm-bindgen",
  "zeroize",
+ "zether-prover",
 ]
 
 [[package]]

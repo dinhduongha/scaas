@@ -201,6 +201,19 @@ impl Block {
         Ok(self.range_list())
     }
 
+    /// The pool route's list (ZPX-0005): [`Self::ranges`] without row 4, whose place the pool's circuit takes (it ranges the
+    /// change).
+    pub fn pool_ranges(&self) -> Result<Ranges, ZError> {
+        self.pool_ranges_but(None)
+    }
+
+    pub(crate) fn pool_ranges_but(&self, skip: Option<Check>) -> Result<Ranges, ZError> {
+        self.check_but(skip)?;
+        let mut l = self.range_list();
+        l.0.retain(|r| !r.vb);
+        Ok(l)
+    }
+
     /// [`Self::ranges`] of a block already checked, by [`Block::check_but`] too: every word is below `2^96` ([`num`]).
     pub(crate) fn range_list(&self) -> Ranges {
         let i = |v: u128| v as i128;
