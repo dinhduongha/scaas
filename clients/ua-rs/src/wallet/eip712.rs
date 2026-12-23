@@ -892,6 +892,8 @@ const STRUCTS: &[(&str, &str)] = &[
     ("ZetherLeg", "G1 yTo,G1 cOut,G1 cAud,G1 dAud"),
     ("ZetherMulti", "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,uint256 decoyFee,G1 yFrom,G1 dOut,G1 cDeb,ZetherLeg[] legs,bytes sealedMemo"),
     ("ZetherBurn", "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes32 beneficiaryUA,G1 yFrom"),
+    // ZTX-0020: the taxed payment from the confidential balance (kinds 10, 11)
+    ("ZetherTaxPay", "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,G1 yFrom,G1 dOut,G1 cDeb,bytes sealedMemo,ZetherLeg net,ZetherLeg tax,ZetherLeg relayFee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee,bytes envelopeTax,uint64 kemVersionTax"),
     // ZAP-0015: the hidden deposit's statement, nested in `ZetherPoolDepositHidden` (`transfer` the transfer entries' `ZetherMulti`)
     ("ZetherPoolDepositHiddenStatement", "bytes32 chainUid,bytes32 depositor,ZetherMulti transfer,bytes32 leaf,bytes32 label,bytes32 deliveryHash,uint64 validUntilBlock"),
     // ZAP-0022: the ragequit's statement, nested in `ZetherPoolRagequit`
@@ -1012,6 +1014,7 @@ const OPS: &[Op] = &[
     op("UAZetherTransferCompact", "ZetherMulti args,bytes proof", &[Z], None),
     op("UAZetherUnshield", "ZetherBurn args,uint256 amount,bytes32 recipient,bytes proof", &[Z], None),
     op("UAZetherUnshieldUnwrap", "ZetherBurn args,Unwrap unwrap,bytes proof", &[Z], None),
+    op("UAZetherPayWithTax", "ZetherTaxPay args,bytes proof", &[Z], None),
     op("UARollOverSigned", "bytes32 ua,uint64 expectedPendingSeq,uint64 validUntilBlock", &[Z], None),
     op("UASetRollOverMode", "bytes32 ua,uint8 rollOverMode,uint64 validUntilBlock", &[Z], None),
     op("UARollOverBatch", "bytes32[] uas", &[Z], None),
@@ -1073,7 +1076,7 @@ const OPS: &[Op] = &[
     op("UAOperatorTransfer", "address target,bytes32 account,bytes32 to,uint256 amount,bytes32 ref,bytes32 chainUid", &[ROUTER], None),
     op("UASetTaxRate", "address target,uint32 ratePpm,bytes32 chainUid", &[ROUTER], None),
     op("UASetTaxRecipient", "address target,bytes32 taxRecipient,bytes32 chainUid", &[ROUTER], None),
-    // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 12, 13)
+    // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 10 to 13)
     op("UASetConfTaxClass", "address target,uint8 taxClass,uint8 taxMode,uint32 rateMinPpm,uint32 rateMaxPpm,bool capped,uint64 floor,bytes32 chainUid", &[ROUTER], None),
     op("UARetireConfTaxClass", "address target,uint8 taxClass,bytes32 chainUid", &[ROUTER], None),
     op("UASetConfMinAmt", "address target,uint64 minAmt,bytes32 chainUid", &[ROUTER], None),

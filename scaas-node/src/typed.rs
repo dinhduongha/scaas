@@ -80,6 +80,8 @@ const NESTED: &[(&str, &str)] = &[
     ("ZetherLeg", "G1 yTo,G1 cOut,G1 cAud,G1 dAud"),
     ("ZetherMulti", "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,uint256 decoyFee,G1 yFrom,G1 dOut,G1 cDeb,ZetherLeg[] legs,bytes sealedMemo"),
     ("ZetherBurn", "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes32 beneficiaryUA,G1 yFrom"),
+    // ZTX-0020: the taxed payment from the confidential balance (kinds 10, 11)
+    ("ZetherTaxPay", "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,G1 yFrom,G1 dOut,G1 cDeb,bytes sealedMemo,ZetherLeg net,ZetherLeg tax,ZetherLeg relayFee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee,bytes envelopeTax,uint64 kemVersionTax"),
     // group 3g (KV-8): every PQZ debit names its key version after `fromUA`; group 3h (pqz-proof-path spec §3.2, §10): the holder's
     // `ownTag` after `salt` (op 1, op 7) and after `beneficiaryUA` (the burn forms), a named field like every other
     // the three-key model (CTR-PQZ-0038, -0040): `uFrom` after `vAuditor`, the two sealed openings last (all empty without the opening)
@@ -290,6 +292,7 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
     ("UAZetherTransferCompact", "mtxConfidentialTransferCompact", Z, "bytes32 from,ZetherMulti args,bytes proof,E", ""),
     ("UAZetherUnshield", "mtxUnshield", Z, "bytes32 from,ZetherBurn args,uint256 amount,bytes32 recipient,bytes proof,E", ""),
     ("UAZetherUnshieldUnwrap", "mtxUnshieldUnwrap", Z, "bytes32 from,ZetherBurn args,Unwrap unwrap,bytes proof,E", ""),
+    ("UAZetherPayWithTax", "mtxConfidentialPayWithTax", Z, "bytes32 from,ZetherTaxPay args,bytes proof,E", ""),
     ("UARollOverSigned", "mtxRollOverSigned", Z, "bytes32 from,bytes32 ua,uint64 expectedPendingSeq,uint64 validUntilBlock,E", OWNER_ROLL_PLAN),
     ("UASetRollOverMode", "mtxSetRollOverMode", Z, "bytes32 from,bytes32 ua,uint8 rollOverMode,uint64 validUntilBlock,E", OWNER_MODE_PLAN),
     ("UARollOverBatch", "mtxRollOverBatch", Z, "bytes32 from,bytes32[] uas,E", ""),
@@ -367,7 +370,7 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
     // bit 23 `TAX` (pay-meta-tax spec §6.2): the one PERCENT rate, the recipient
     ("UASetTaxRate", "mtxSetTaxRate", GR, "bytes32 from,address target,uint32 ratePpm,bytes32 chainUid,E", ""),
     ("UASetTaxRecipient", "mtxSetTaxRecipient", GR, "bytes32 from,address target,bytes32 taxRecipient,bytes32 chainUid,E", ""),
-    // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 12, 13)
+    // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 10 to 13)
     ("UASetConfTaxClass", "mtxSetConfTaxClass", GR, "bytes32 from,address target,uint8 taxClass,uint8 taxMode,uint32 rateMinPpm,uint32 rateMaxPpm,bool capped,uint64 floor,bytes32 chainUid,E", ""),
     ("UARetireConfTaxClass", "mtxRetireConfTaxClass", GR, "bytes32 from,address target,uint8 taxClass,bytes32 chainUid,E", ""),
     ("UASetConfMinAmt", "mtxSetConfMinAmt", GR, "bytes32 from,address target,uint64 minAmt,bytes32 chainUid,E", ""),
@@ -970,7 +973,7 @@ const MSIG_MAX_MEMBERS: usize = 256;
 const LIQUIDITY_MAX: usize = 8;
 /// Round 3r (spec §5.4, Fable P3): an `Env`'s bounds, the factory's (`ChainEnvCode.MAX_DEPS`, `MAX_PARAMS`, `MAX_LIBS`), and a
 /// `UASetCompliance`'s rows (the registry's `TooManyRows`, spec §5.3.1), so the node and the contract refuse the same.
-const ENV_MAX_DEPS: usize = 5; // zether-pool L2 Task 13 (ZAP-0009; was 4)
+const ENV_MAX_DEPS: usize = 7; // the Zether taxed payment (ZTX-0025; was 5)
 const ENV_MAX_PARAMS: usize = 2;
 const ENV_MAX_LIBS: usize = 32;
 const COMPLIANCE_MAX_ROWS: usize = 256;
@@ -3469,7 +3472,8 @@ mod tests {
         // zether-pool-tax P3 (ZPX-0003): -> (123, 158, 154), the context `ZetherPoolPayWithTaxCtx` (no entry)
         assert_eq!(
             (structs, domains, calldata),
-            (123, 158, 154),
+            // zether-tax Z13 (ZTX-0020): -> (124, 159, 155), `UAZetherPayWithTax`
+            (124, 159, 155),
             "every row was walked (two creations and the approvals left out by vectors())"
         );
         // plan T32: 70 -> 78, the router's eight regulated controls; pay-meta-tax T42: -> 82, + UAPayWithTax, the two tax ops and
@@ -3489,7 +3493,7 @@ mod tests {
         // pqz-tax C7: -> 127, the router's six ops of the confidential tax configuration
         assert_eq!(
             rows().iter().filter(|r| r.typed).count(),
-            128, // zether-pool-tax P3 (ZPX-0003): 127 -> 128, `ZetherPoolPayWithTaxCtx`
+            129, // zether-pool-tax P3 (ZPX-0003): 127 -> 128, `ZetherPoolPayWithTaxCtx`; zether-tax Z13: 128 -> 129, `UAZetherPayWithTax`
             "123 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
         );
         // T93: 18 -> 30, `PqChat`'s twelve writes; UA-7 P48: -> 31, `remove`; ua-mtx-liquidity L6: -> 32, the DEX's `mtxLiquidity`
@@ -4060,8 +4064,19 @@ mod tests {
         );
     }
 
-    /// Round 3r (spec §5.4, Fable P3): the node refuses what the factory and the registry refuse: an `Env` of more than 5 deps
-    /// (zether-pool L2 Task 13, ZAP-0009; was 4), 2 params or 32 libs, or libs and code hashes of two lengths; `UASetCompliance`
+    /// ZTX-0025: the node's cap is the factory's, read from the contract's source, both directions.
+    #[test]
+    fn env_max_deps_equals_factory() {
+        let src = include_str!("../../smartcontracts/evm/src/factory/ChainEnvCode.sol");
+        let n = src
+            .split_once("uint256 internal constant MAX_DEPS = ")
+            .and_then(|(_, r)| r.split_once(';'))
+            .and_then(|(n, _)| n.parse::<usize>().ok());
+        assert_eq!(n, Some(ENV_MAX_DEPS));
+    }
+
+    /// Round 3r (spec §5.4, Fable P3): the node refuses what the factory and the registry refuse: an `Env` of more than 7 deps
+    /// (the Zether taxed payment, ZTX-0025; was 5), 2 params or 32 libs, or libs and code hashes of two lengths; `UASetCompliance`
     /// arrays of two lengths or over 256.
     #[test]
     fn admin_decode_bounds() {
@@ -4074,11 +4089,11 @@ mod tests {
             format!("0x{:040x}", 0), "hedera": false, "deps": a(d), "params": h(p), "libs": a(l), "libCodeHashes": h(c)})
         };
         assert!(
-            parse("Env", &env(5, 2, 32, 32), "env").is_ok(),
+            parse("Env", &env(7, 2, 32, 32), "env").is_ok(),
             "the bounds themselves pass"
         );
         for (bad, what) in [
-            (env(6, 2, 1, 1), "deps"),
+            (env(8, 2, 1, 1), "deps"),
             (env(1, 3, 1, 1), "params"),
             (env(1, 1, 33, 33), "libs"),
             (env(1, 1, 2, 1), "libs"),

@@ -327,6 +327,11 @@ const STRUCTS = Object.fromEntries(
       "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,uint256 decoyFee," +
       "G1 yFrom,G1 dOut,G1 cDeb,ZetherLeg[] legs,bytes sealedMemo",
     ZetherBurn: "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes32 beneficiaryUA,G1 yFrom",
+    // ZTX-0020: the taxed payment from the confidential balance (kinds 10, 11); `relayFee` all `O` without a hidden fee leg
+    ZetherTaxPay:
+      "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,G1 yFrom,G1 dOut,G1 cDeb,bytes sealedMemo," +
+      "ZetherLeg net,ZetherLeg tax,ZetherLeg relayFee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor," +
+      "uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee,bytes envelopeTax,uint64 kemVersionTax",
     Envelope: `address from,${E}`,
     UAEnvelope: `bytes32 from,${E}`,
     InnerSig: "uint16 index,bytes sig",
@@ -642,6 +647,13 @@ const OPS = {
       ["bytes", m.proof],
     ],
   },
+  // ZTX-0020: the regulated kinds 10 and 11 sign in the base kinds' domains
+  UAZetherPayWithTax: {
+    fields: "ZetherTaxPay args,bytes proof",
+    on: ZETHER,
+    entry: "ConfidentialPayWithTax",
+    args: zetherOp("ZetherTaxPay"),
+  },
   UARollOverSigned: {
     fields: "bytes32 ua,uint64 expectedPendingSeq,uint64 validUntilBlock",
     on: ZETHER,
@@ -937,7 +949,7 @@ const OPS = {
   // bit 23 `TAX` (pay-meta-tax spec §6.2): the one PERCENT rate, the recipient
   UASetTaxRate: { fields: "address target,uint32 ratePpm,bytes32 chainUid", on: ROUTER },
   UASetTaxRecipient: { fields: "address target,bytes32 taxRecipient,bytes32 chainUid", on: ROUTER },
-  // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 12, 13)
+  // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 10 to 13)
   UASetConfTaxClass: {
     fields:
       "address target,uint8 taxClass,uint8 taxMode,uint32 rateMinPpm,uint32 rateMaxPpm,bool capped,uint64 floor,bytes32 chainUid",
@@ -3052,7 +3064,7 @@ export const GOVERNANCE_BITS = Object.freeze(
     ["SUPPLY_CAP_ADJUSTABLE", "capability"],
     // the setAuditor round (CTR-GOV-0031): the confidential kinds' auditor replacement
     ["AUDITOR", "power"],
-    // CTR-GOV-0035, CTR-GOV-0036 (owner 2026-12-22): the hidden relayer fee's minimums, the per-seller tax account (12, 13)
+    // CTR-GOV-0035, CTR-GOV-0036 (owner 2026-12-22): the hidden relayer fee's minimums, the per-seller tax account (10 to 13)
     ["RELAY_FEE_MIN", "power"],
     ["TAX_ACCOUNT", "power"],
   ].map(([name, type], bit) => Object.freeze({ bit, name, type })),

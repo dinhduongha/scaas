@@ -72,7 +72,7 @@ abstract contract RegCore is Test {
     bytes32 internal constant SHP = bytes32(uint256(uint160(MetaTxLib.SHIELD_POOL)));
     // keccak256(abi.encode(uint256(keccak256("scaas.governance")) - 1)) & ~bytes32(uint256(0xff)) (GovernanceLib._STORAGE)
     uint256 internal constant GOV_SLOT = 0x0a3a361961b35589cdb03530b6f9e23a4db6ca9a0dad5ddf5d7761c7fabc8700;
-    uint256 internal constant REG_GAS = 50_000; // RegulatedBase.COMPLIANCE_REGISTRY_GAS
+    uint256 internal constant REG_GAS = 50_000; // RegulatedLib.COMPLIANCE_REGISTRY_GAS
     bytes32 internal constant CREF = bytes32(uint256(0xC0FFEE));
 
     address internal cT;

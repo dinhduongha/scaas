@@ -147,6 +147,9 @@ contract NamespaceProbe is UAMetaTxBase {
         (z.auditorEpoch, z.auditorEta, z.auditorProposerRoleEpoch) = (0xf9a1, 0xf9a2, 0xf9a3);
         (z.auditorProposer, z.pendingAuditorKeyHash) = (bytes32(uint256(0xf9a4)), bytes32(uint256(0xf9a5)));
         (z.auditorKeys[7], z.entryAuditorEpoch[V]) = (NamespaceProbeIds.blob(129), 0xf9a6);
+        // the taxed payment (ZTX-0023): the record and the credit index, appended
+        z.taxedEntries[V] = ZetherLib.TaxRecord(A, 0xf9, 0xfa, 0xf9a7, U, bytes32(uint256(0xf9a8)));
+        z.taxedCredits[ZetherTypes.UA.wrap(U)][3] = V;
     }
 
     /// zether-pool L2 Task 4 (ZAP-0004): every field of `scaas.zether.pool`, a mapping at the probe's keys.
@@ -610,6 +613,13 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("pendingAuditorKeyHash", 0, 0, 0xf9a5, 32));
         f = _more(f, F("auditorKeys[E]", 7, 0, 129, 32));
         f = _more(f, F("entryAuditorEpoch[V]", v, 0, 0xf9a6, 4));
+        f = _more(f, F("taxedEntries[V].envelopes", v, 0, a, 20));
+        f = _more(f, F("taxedEntries[V].taxClass", v, 0, 0xf9, 1));
+        f = _more(f, F("taxedEntries[V].flags", v, 0, 0xfa, 1));
+        f = _more(f, F("taxedEntries[V].sendCounter", v, 0, 0xf9a7, 8));
+        f = _more(f, F("taxedEntries[V].fromUA", v, 0, u, 32));
+        f = _more(f, F("taxedEntries[V].payId", v, 0, 0xf9a8, 32));
+        f = _more(f, F("taxedCredits[U][3]", u, 3, v, 32));
         _ns(address(p), "zether", "scaas.zether", f);
         // zether-pool L2 Task 4 (ZAP-0004): `scaas.zether.pool`, every field
         f = new F[](45);

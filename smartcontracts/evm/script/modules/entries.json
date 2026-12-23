@@ -32993,6 +32993,460 @@
     "vis": "external",
     "domain": "token-meta",
     "group": "A"
+   },
+   {
+    "sel": "bdb52834",
+    "sig": "setConfTaxClass(uint8,uint8,uint32,uint32,bool,uint64,bytes32)",
+    "name": "setConfTaxClass",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint8 taxClass",
+     "uint8 taxMode",
+     "uint32 rateMinPpm",
+     "uint32 rateMaxPpm",
+     "bool capped",
+     "uint64 floor",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "taxClass",
+     "taxMode",
+     "rateMinPpm",
+     "rateMaxPpm",
+     "capped",
+     "floor",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "d7baddee",
+    "sig": "retireConfTaxClass(uint8,bytes32)",
+    "name": "retireConfTaxClass",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint8 taxClass",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "taxClass",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "e78c41e0",
+    "sig": "confTaxClasses()",
+    "name": "confTaxClasses",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "IConfidentialTax.ConfTaxClass[] memory _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "4b1e51b6",
+    "sig": "confTaxClass(uint8)",
+    "name": "confTaxClass",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint8 taxClass"
+    ],
+    "names": [
+     "taxClass"
+    ],
+    "returns": "IConfidentialTax.ConfTaxClass memory _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "6d7af90f",
+    "sig": "liveTaxClassCount()",
+    "name": "liveTaxClassCount",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint256 _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "7831b5ed",
+    "sig": "setConfMinAmt(uint64,bytes32)",
+    "name": "setConfMinAmt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint64 minAmt",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "minAmt",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "e9377c34",
+    "sig": "confMinAmt()",
+    "name": "confMinAmt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 minAmt, uint64 pendingMinAmt, uint64 eta",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "b566a6f5",
+    "sig": "setConfFeeFloors(uint32,uint64,bytes32)",
+    "name": "setConfFeeFloors",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint32 feeRatePpm",
+     "uint64 feeFloor",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "feeRatePpm",
+     "feeFloor",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "7c04e4a2",
+    "sig": "confFeeFloors()",
+    "name": "confFeeFloors",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "6f18e107",
+    "sig": "setConfTaxAccount(bytes32,bytes32)",
+    "name": "setConfTaxAccount",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 account",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "account",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "0f071826",
+    "sig": "confTaxAccount()",
+    "name": "confTaxAccount",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "47a0d1b1",
+    "sig": "setTaxAccountOf(bytes32,bytes32,bytes32)",
+    "name": "setTaxAccountOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 seller",
+     "bytes32 account",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "seller",
+     "account",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "ab77e202",
+    "sig": "taxAccountOf(bytes32)",
+    "name": "taxAccountOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 seller"
+    ],
+    "names": [
+     "seller"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "11780747",
+    "sig": "mtxConfidentialPayWithTax(MetaTxLib.UAEnvelope,IZetherTaxToken.ZetherTaxPay,bytes,IUARegistry.UASig)",
+    "name": "mtxConfidentialPayWithTax",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IZetherTaxToken.ZetherTaxPay calldata t",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "e",
+     "t",
+     "proof",
+     "auth"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "e612fd14",
+    "sig": "mtxConfidentialPayWithTax(IZetherTaxToken.ZetherTaxPay,bytes)",
+    "name": "mtxConfidentialPayWithTax",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IZetherTaxToken.ZetherTaxPay calldata t",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "t",
+     "proof"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "568eda34",
+    "sig": "taxedEntry(bytes32)",
+    "name": "taxedEntry",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "IZetherTaxToken.TaxedEntry memory _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "dcc86f5c",
+    "sig": "payEnvelope(bytes32,uint8)",
+    "name": "payEnvelope",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef",
+     "uint8 role"
+    ],
+    "names": [
+     "entryRef",
+     "role"
+    ],
+    "returns": "bytes memory envelope, uint64 kemVersion",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "f6bd4704",
+    "sig": "taxedCreditAt(bytes32,uint64)",
+    "name": "taxedCreditAt",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua",
+     "uint64 pendingSeq"
+    ],
+    "names": [
+     "ua",
+     "pendingSeq"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "d4fe0b9b",
+    "sig": "proofSystemIdTax()",
+    "name": "proofSystemIdTax",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "6351d344",
+    "sig": "taxStatement(IZetherTaxToken.ZetherTaxPay,bytes32)",
+    "name": "taxStatement",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IZetherTaxToken.ZetherTaxPay calldata t",
+     "bytes32 envelopeBinding"
+    ],
+    "names": [
+     "t",
+     "envelopeBinding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
    }
   ],
   "WrappedZetherRegulatedToken": [
@@ -38140,6 +38594,460 @@
     "vis": "external",
     "domain": "wrapped",
     "group": "W"
+   },
+   {
+    "sel": "bdb52834",
+    "sig": "setConfTaxClass(uint8,uint8,uint32,uint32,bool,uint64,bytes32)",
+    "name": "setConfTaxClass",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint8 taxClass",
+     "uint8 taxMode",
+     "uint32 rateMinPpm",
+     "uint32 rateMaxPpm",
+     "bool capped",
+     "uint64 floor",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "taxClass",
+     "taxMode",
+     "rateMinPpm",
+     "rateMaxPpm",
+     "capped",
+     "floor",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "d7baddee",
+    "sig": "retireConfTaxClass(uint8,bytes32)",
+    "name": "retireConfTaxClass",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint8 taxClass",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "taxClass",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "e78c41e0",
+    "sig": "confTaxClasses()",
+    "name": "confTaxClasses",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "IConfidentialTax.ConfTaxClass[] memory _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "4b1e51b6",
+    "sig": "confTaxClass(uint8)",
+    "name": "confTaxClass",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint8 taxClass"
+    ],
+    "names": [
+     "taxClass"
+    ],
+    "returns": "IConfidentialTax.ConfTaxClass memory _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "6d7af90f",
+    "sig": "liveTaxClassCount()",
+    "name": "liveTaxClassCount",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint256 _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "7831b5ed",
+    "sig": "setConfMinAmt(uint64,bytes32)",
+    "name": "setConfMinAmt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint64 minAmt",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "minAmt",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "e9377c34",
+    "sig": "confMinAmt()",
+    "name": "confMinAmt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 minAmt, uint64 pendingMinAmt, uint64 eta",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "b566a6f5",
+    "sig": "setConfFeeFloors(uint32,uint64,bytes32)",
+    "name": "setConfFeeFloors",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint32 feeRatePpm",
+     "uint64 feeFloor",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "feeRatePpm",
+     "feeFloor",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "7c04e4a2",
+    "sig": "confFeeFloors()",
+    "name": "confFeeFloors",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "6f18e107",
+    "sig": "setConfTaxAccount(bytes32,bytes32)",
+    "name": "setConfTaxAccount",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 account",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "account",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "0f071826",
+    "sig": "confTaxAccount()",
+    "name": "confTaxAccount",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "47a0d1b1",
+    "sig": "setTaxAccountOf(bytes32,bytes32,bytes32)",
+    "name": "setTaxAccountOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 seller",
+     "bytes32 account",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "seller",
+     "account",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "ab77e202",
+    "sig": "taxAccountOf(bytes32)",
+    "name": "taxAccountOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 seller"
+    ],
+    "names": [
+     "seller"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "11780747",
+    "sig": "mtxConfidentialPayWithTax(MetaTxLib.UAEnvelope,IZetherTaxToken.ZetherTaxPay,bytes,IUARegistry.UASig)",
+    "name": "mtxConfidentialPayWithTax",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IZetherTaxToken.ZetherTaxPay calldata t",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata auth"
+    ],
+    "names": [
+     "e",
+     "t",
+     "proof",
+     "auth"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "e612fd14",
+    "sig": "mtxConfidentialPayWithTax(IZetherTaxToken.ZetherTaxPay,bytes)",
+    "name": "mtxConfidentialPayWithTax",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IZetherTaxToken.ZetherTaxPay calldata t",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "t",
+     "proof"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "568eda34",
+    "sig": "taxedEntry(bytes32)",
+    "name": "taxedEntry",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "IZetherTaxToken.TaxedEntry memory _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "dcc86f5c",
+    "sig": "payEnvelope(bytes32,uint8)",
+    "name": "payEnvelope",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef",
+     "uint8 role"
+    ],
+    "names": [
+     "entryRef",
+     "role"
+    ],
+    "returns": "bytes memory envelope, uint64 kemVersion",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "f6bd4704",
+    "sig": "taxedCreditAt(bytes32,uint64)",
+    "name": "taxedCreditAt",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 ua",
+     "uint64 pendingSeq"
+    ],
+    "names": [
+     "ua",
+     "pendingSeq"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "d4fe0b9b",
+    "sig": "proofSystemIdTax()",
+    "name": "proofSystemIdTax",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "6351d344",
+    "sig": "taxStatement(IZetherTaxToken.ZetherTaxPay,bytes32)",
+    "name": "taxStatement",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IZetherTaxToken.ZetherTaxPay calldata t",
+     "bytes32 envelopeBinding"
+    ],
+    "names": [
+     "t",
+     "envelopeBinding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
    }
   ],
   "NormalPqzRegulatedToken": [
@@ -49687,7 +50595,9 @@
    "IGovernance",
    "IRescuable",
    "IZetherToken",
-   "IRegulatedToken"
+   "IRegulatedToken",
+   "IZetherTaxToken",
+   "IConfidentialTax"
   ],
   "WrappedZetherRegulatedToken": [
    "IERC5267",
@@ -49704,7 +50614,9 @@
    "IWrappedToken",
    "IZetherToken",
    "IZetherWrappedToken",
-   "IRegulatedToken"
+   "IRegulatedToken",
+   "IZetherTaxToken",
+   "IConfidentialTax"
   ],
   "NormalPqzRegulatedToken": [
    "IERC5267",
@@ -49783,6 +50695,7 @@
   "ZetherPoolTypes": "src/zether/pool/ZetherPoolTypes.sol",
   "ZetherWrappedLib": "src/zether/ZetherWrappedLib.sol",
   "PqzWrappedLib": "src/pqz/PqzWrappedLib.sol",
-  "IConfidentialTax": "src/regulated/IRegulatedToken.sol"
+  "IConfidentialTax": "src/regulated/IRegulatedToken.sol",
+  "IZetherTaxToken": "src/zether/IZetherTaxToken.sol"
  }
 }

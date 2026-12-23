@@ -87,6 +87,8 @@
       {"label": "ZetherTransferVerifierBls12381", "artifact": "ZetherVerifier.sol/ZetherTransferVerifierBls12381"},
       {"label": "ZetherBurnVerifierBls12381", "artifact": "ZetherVerifier.sol/ZetherBurnVerifierBls12381"},
       {"label": "ZetherInnerProductVerifierBls12381", "artifact": "ZetherVerifier.sol/ZetherInnerProductVerifierBls12381"},
+      {"label": "ZetherTaxInnerProductVerifierBls12381", "artifact": "ZetherTaxInnerProduct.sol/ZetherTaxInnerProductVerifierBls12381"},
+      {"label": "ZetherTaxVerifierBls12381", "artifact": "ZetherTaxVerifier.sol/ZetherTaxVerifierBls12381"},
       {"label": "ZetherPoolVerifier", "artifact": "ZetherPoolVerifier.sol/ZetherPoolVerifier"}
     ],
     "libraries": [
@@ -94,6 +96,7 @@
       {"label": "HederaLib", "artifact": "HederaLib.sol/HederaLib", "via": ["tokens"], "needs": "Hedera"},
       {"label": "ZetherLib", "artifact": "ZetherLib.sol/ZetherLib", "via": ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},
       {"label": "ZetherWrappedLib", "artifact": "ZetherWrappedLib.sol/ZetherWrappedLib", "via": ["WrappedZetherToken", "WrappedZetherRegulatedToken"]},
+      {"label": "ZetherTaxLib", "artifact": "ZetherTaxLib.sol/ZetherTaxLib", "via": ["NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},
       {"label": "ZetherPoolLib", "artifact": "ZetherPoolLib.sol/ZetherPoolLib", "via": ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},
       {"label": "ZetherPoolSpendLib", "artifact": "ZetherPoolSpendLib.sol/ZetherPoolSpendLib", "via": ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},
       {"label": "PoseidonBls", "artifact": "PoseidonBls.sol/PoseidonBls", "via": ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},
@@ -103,7 +106,7 @@
       {"label": "ZetherPoolKeysPart2", "artifact": "ZetherPoolKeysPart2.sol/ZetherPoolKeysPart2", "via": ["ZetherPoolVerifier"]},
       {"label": "WrappedLib", "artifact": "WrappedLib.sol/WrappedLib", "via": ["WrappedToken", "WrappedZetherToken", "WrappedPqzToken", "WrappedRegulatedToken", "WrappedZetherRegulatedToken", "WrappedPqzRegulatedToken"]},
       {"label": "RegulatedLib", "artifact": "RegulatedLib.sol/RegulatedLib", "via": ["NormalRegulatedToken", "WrappedRegulatedToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
-      {"label": "ConfTaxLib", "artifact": "ConfTaxLib.sol/ConfTaxLib", "via": ["NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "ConfTaxLib", "artifact": "ConfTaxLib.sol/ConfTaxLib", "via": ["NormalZetherRegulatedToken", "WrappedZetherRegulatedToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
       {"label": "MtxPipelineLib", "artifact": "MtxPipelineLib.sol/MtxPipelineLib", "via": ["tokens"]},
       {"label": "TradeLib", "artifact": "TradeLib.sol/TradeLib", "via": ["tokens", "SCaaSDex"]},
       {"label": "PqzStateLib", "artifact": "PqzStateLib.sol/PqzStateLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},

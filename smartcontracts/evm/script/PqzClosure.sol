@@ -56,7 +56,7 @@ function withRegulatedLib(address[] memory libs) pure returns (address[] memory 
 }
 
 /// @notice `withRegulatedLib` and `ConfTaxLib` last: the closure of a kind that offers the taxed confidential payment (module R's
-///         link reference; it links only `GovernanceLib`). Today the PQZ kinds 12 and 13.
+///         link reference; it links only `GovernanceLib`). The confidential regulated kinds 10 to 13.
 function withConfTaxLib(address[] memory libs) pure returns (address[] memory l) {
     address[] memory r = withRegulatedLib(libs);
     l = new address[](r.length + 1);

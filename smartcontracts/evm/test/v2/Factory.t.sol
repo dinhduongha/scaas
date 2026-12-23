@@ -23,6 +23,12 @@ import {nid} from "../helpers/Ids.sol";
 import {ChainEnvCode} from "../../src/factory/ChainEnvCode.sol";
 import {StubUARegistry} from "../helpers/Mocks.sol";
 import {SCaaSDex} from "../../src/dex/SCaaSDex.sol";
+import {IZetherToken} from "../../src/zether/IZetherToken.sol";
+import {ZetherTaxLib} from "../../src/zether/ZetherTaxLib.sol";
+import {ZetherRegFixture} from "../as/confidential/ZetherRegFixture.sol";
+import {ZUID} from "../zether/helpers/ZetherFixture.sol";
+import {PoolVerifierTwin} from "../zether/pool/harness/PoolVerifierTwin.sol";
+import {PoolTaxVerifierTwin, instanceEnv} from "../helpers/Catalogue.sol";
 
 /// Answers nothing the factory asks.
 contract Muted {}
@@ -194,7 +200,7 @@ contract FactoryTest is Test {
         vm.expectRevert(abi.encodeWithSelector(IOpenFactory.EnvUnknown.selector, 0, 0));
         f.publishTokenEnv(NORMAL, 0, EnvKit.uidOf(address(f)), e);
         // chain-neutral releases (plan T71): the env carries neither the factory nor `chain_uid` (the factory fills them);
-        // a registry must name this chain, at most 5 deps (zether-pool L2 Task 13; was 4) and 2 params
+        // a registry must name this chain, at most 7 deps (the Zether taxed payment; was 5) and 2 params
         IFactoryToken.Env memory bad =
             plainEnv(address(f), address(0), UID_, address(new StubUARegistry(keccak256("other"))), false);
         vm.expectRevert(abi.encodeWithSelector(IAdmin.ChainUidMismatch.selector, UID_, keccak256("other")));
@@ -203,7 +209,7 @@ contract FactoryTest is Test {
         vm.expectRevert(abi.encodeWithSelector(IAdmin.ChainUidMismatch.selector, UID_, bytes32(0)));
         f.publishTokenEnv(NORMAL, 2, EnvKit.uidOf(address(f)), bad); // a registry that answers nothing
         bad = plainEnv(address(f), address(0), UID_, address(0), false);
-        bad.deps = new address[](6);
+        bad.deps = new address[](8);
         vm.expectRevert(IOpenFactory.EnvInvalid.selector);
         f.publishTokenEnv(NORMAL, 2, EnvKit.uidOf(address(f)), bad);
         bad.deps = new address[](4);
@@ -857,5 +863,145 @@ contract FactoryTest is Test {
         // Transitional (P1d D2): over EIP-170 until the size work (the only ceiling: 65,536 B, owner 2026-10-21); +973 B:
         // typed-signing R1's `UAKinds.uaSig`, as above
         assertLe(address(wrappedImpl).code.length, sizeBaseline("WrappedToken"));
+    }
+}
+
+/// Answers both role views and the id: in neither position (ZTX-0025).
+contract BothRolesVerifier is PoolTaxVerifierTwin {
+    function taxRoleBalance() external pure returns (bool) {
+        return true;
+    }
+}
+
+/// The balance's role with another proof system's id.
+contract OtherIdTaxVerifier {
+    function proofSystemIdTax() external pure returns (bytes32) {
+        return keccak256("another proof system");
+    }
+
+    function taxRoleBalance() external pure returns (bool) {
+        return true;
+    }
+}
+
+/// Answers each probe of `ZetherTaxLib.validateEnv` as the position it is asked for wants, told apart by a slot's warmth:
+/// `taxRoleBalance()` the first time only, `taxRolePool()` from the second time on. "No answer" returns nothing instead of
+/// reverting (a revert would make the slot cold again). Only the comparison of the two addresses refuses it.
+contract AdaptiveTaxVerifier {
+    function proofSystemIdTax() external pure returns (bytes32) {
+        return ZetherTaxLib.PSID_TAX;
+    }
+
+    function taxRoleBalance() external view returns (bool) {
+        _answerIf(0, true);
+    }
+
+    function taxRolePool() external view returns (bool) {
+        _answerIf(1, false);
+    }
+
+    function _answerIf(uint256 slot, bool cold) private view {
+        assembly ("memory-safe") {
+            let g := gas()
+            mstore(0, add(sload(slot), 1)) // the word it answers: an unused read is optimized away
+            if eq(gt(sub(g, gas()), 1000), cold) { return(0, 32) }
+            return(0, 0)
+        }
+    }
+}
+
+/// `OpenFactory` and the taxed releases of kinds 10 and 11 (ZTX-0025, CTR-TOK-0029): six dependencies without the pool, seven
+/// with it, no other length; the two taxed verifiers each in its position. UNAUDITED.
+contract FactoryTaxedReleaseTest is ZetherRegFixture {
+    IOpenFactory.TokenKind[2] internal kinds =
+        [IOpenFactory.TokenKind.NORMAL_ZETHER_REGULATED, IOpenFactory.TokenKind.WRAPPED_ZETHER_REGULATED];
+
+    function _isWrapped() internal pure override returns (bool) {
+        return false;
+    }
+
+    /// The fixture's env with `n` dependencies: the curve's four, position 4 the pool's set or zero, 5 and 6 the taxed
+    /// verifiers, an eighth with code.
+    function _env(uint256 n, bool pool) internal returns (IFactoryToken.Env memory e) {
+        e = _zenv();
+        address[8] memory all = [
+            e.deps[0],
+            e.deps[1],
+            e.deps[2],
+            e.deps[3],
+            pool ? address(new PoolVerifierTwin(address(0x0b), address(0x0c), address(0x0f))) : address(0),
+            Catalogue.taxVerifier(e.deps[2]),
+            address(new PoolTaxVerifierTwin()),
+            address(this)
+        ];
+        e.deps = new address[](n);
+        for (uint256 i; i < n; ++i) {
+            e.deps[i] = all[i];
+        }
+    }
+
+    function _check(IFactoryToken.Env memory e, bool ok, string memory what) internal {
+        IFactoryToken.ChainEnv memory c = instanceEnv(e, ZUID, address(0));
+        for (uint256 i; i < 2; ++i) {
+            address impl = factory.implementationOf(kinds[i], 1);
+            (bool got, bytes memory ret) = impl.staticcall(abi.encodeCall(IFactoryToken.validateEnv, (c)));
+            assertEq(got, ok, what);
+            if (!ok) assertEq(ret, abi.encodeWithSelector(IZetherToken.BadInit.selector), what);
+        }
+    }
+
+    function test_env_taxedRelease_lengths() public {
+        assertEq(ChainEnvCode.MAX_DEPS, 7, "the cap");
+        for (uint256 i; i < 2; ++i) {
+            assertEq(
+                factory.tokenEnvOf(kinds[i], 1).deps.length, 6, "the fixture's release: published and deployed on six"
+            );
+        }
+        _check(_env(6, false), true, "six, no pool");
+        _check(_env(7, true), true, "seven, the pool");
+        _check(_env(6, true), false, "six with the pool: its taxed verifier is due");
+        _check(_env(7, false), false, "seven without the pool");
+        for (uint256 n = 3; n < 6; ++n) {
+            _check(_env(n, true), false, "a base kind's length");
+        }
+        IFactoryToken.Env memory e = _env(7, true);
+        e.deps[4] = address(0x1234);
+        _check(e, false, "a pool set without code: ZetherLib's own check");
+        bytes32 uid = EnvKit.uidOf(address(factory));
+        IFactoryToken.Env memory seven = _env(7, true);
+        IFactoryToken.Env memory eight = _env(8, true);
+        vm.startPrank(registrar);
+        factory.publishTokenEnv(kinds[0], 2, uid, seven);
+        vm.expectRevert(IOpenFactory.EnvInvalid.selector);
+        factory.publishTokenEnv(kinds[0], 3, uid, eight);
+        vm.stopPrank();
+    }
+
+    /// Each verifier in its position, by what it answers and what it does not; every row is one change of a valid env.
+    function test_env_taxVerifierRoles() public {
+        IFactoryToken.Env memory e = _env(7, true);
+        (address bal, address pool) = (e.deps[5], e.deps[6]);
+        address both = address(new BothRolesVerifier());
+        address adaptive = address(new AdaptiveTaxVerifier());
+        _roles(bal, pool, true, "control");
+        _roles(pool, bal, false, "swapped");
+        _roles(bal, bal, false, "the balance's in both");
+        _roles(pool, pool, false, "the pool's in both");
+        _roles(both, pool, false, "both roles at 5");
+        _roles(bal, both, false, "both roles at 6");
+        _roles(adaptive, adaptive, false, "an adaptive verifier in both: the addresses differ");
+        _roles(address(new OtherIdTaxVerifier()), pool, false, "another id");
+        _roles(address(0x1234), pool, false, "no code at 5");
+        _roles(bal, address(0x1234), false, "no code at 6");
+        e = _env(6, false);
+        _check(e, true, "control: six");
+        e.deps[5] = pool;
+        _check(e, false, "six with the pool's taxed verifier at 5");
+    }
+
+    function _roles(address five, address six, bool ok, string memory what) internal {
+        IFactoryToken.Env memory e = _env(7, true);
+        (e.deps[5], e.deps[6]) = (five, six);
+        _check(e, ok, what);
     }
 }

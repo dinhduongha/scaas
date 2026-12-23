@@ -117,6 +117,64 @@ library RegulatedLib {
         return s.until > block.timestamp && (!s.recordBacked || c & C_RECORD != 0);
     }
 
+    /// @dev The compliance registry call's gas cap (spec §5, Codex 4): at least twice the canonical `hasFlags` measured
+    ///      cold, pinned (`RegistryFailure.t.sol`). The margin covers the call's own cost (a cold account) before the 63/64
+    ///      forward.
+    uint256 internal constant COMPLIANCE_REGISTRY_GAS = 50_000;
+    uint256 internal constant COMPLIANCE_REGISTRY_GAS_MARGIN = 5_000;
+
+    function notPaused() internal view {
+        if (paused()) revert IRegulatedToken.TokenPaused($().pausedUntil);
+    }
+
+    function notFrozen(bytes32 a) internal view {
+        if (frozen(a)) revert IRegulatedToken.Frozen(a);
+    }
+
+    /// @dev `L(a)` (round 3s, spec §4.2): both lists off, no read; else one `SLOAD` for both: under `ALLOWLIST` not
+    ///      `ALLOWED` ⇒ `NotAllowed(a)`, under `DENYLIST` `DENIED` ⇒ `Denied(a)`. On every account `F` or `R` checks, but a
+    ///      forced transfer's subject and the unwrap recipient.
+    function listed(bytes32 a) internal view {
+        RegulatedStorage storage r = $();
+        uint8 c = r.controls;
+        if (c & C_LISTS == 0) return;
+        uint8 fl = r.listFlags[a];
+        if (c & C_ALLOW != 0 && fl & ALLOWED == 0) revert IRegulatedToken.NotAllowed(a);
+        if (c & C_DENY != 0 && fl & DENIED != 0) revert IRegulatedToken.Denied(a);
+    }
+
+    /// @dev `R(a)` (CTR-GOV-0018, round 3s: under `KYC`), refused `NotEligible(a, 0)`: `KYC` off, no call; else the bounded
+    ///      `hasFlags(a, requiredFlags, deniedFlags)` (a zero mask constrains nothing).
+    function eligible(bytes32 a) internal view {
+        RegulatedStorage storage r = $();
+        uint8 c = r.controls;
+        if (c & C_KYC == 0) return;
+        address reg = r.complianceRegistry;
+        uint256 w =
+            regCall(reg, abi.encodeCall(IComplianceRegistry.hasFlags, (a, r.requiredFlags, r.deniedFlags)), 32)[0];
+        if (w > 1) revert IRegulatedToken.ComplianceRegistryUnavailable(reg);
+        if (w == 0) revert IRegulatedToken.NotEligible(a, 0);
+    }
+
+    /// @dev The bounded call (spec §5, Codex 4, F-11): never through a Solidity interface. With less than
+    ///      `COMPLIANCE_REGISTRY_GAS x 64/63 + margin` left the call is not made (`ComplianceRegistryGasStarved`: a relayer
+    ///      cannot starve it into a failure); a `STATICCALL` with gas `COMPLIANCE_REGISTRY_GAS` into a fixed buffer of `len`
+    ///      bytes; success iff the call succeeded and returned exactly `len` bytes, else `ComplianceRegistryUnavailable`. A
+    ///      failure never means eligible.
+    function regCall(address reg, bytes memory cd, uint256 len) internal view returns (uint256[3] memory out) {
+        uint256 left = gasleft();
+        if (left < COMPLIANCE_REGISTRY_GAS * 64 / 63 + COMPLIANCE_REGISTRY_GAS_MARGIN) {
+            revert IRegulatedToken.ComplianceRegistryGasStarved(COMPLIANCE_REGISTRY_GAS, left);
+        }
+        bool ok;
+        uint256 size;
+        assembly ("memory-safe") {
+            ok := staticcall(COMPLIANCE_REGISTRY_GAS, reg, add(cd, 0x20), mload(cd), out, len)
+            size := returndatasize()
+        }
+        if (!ok || size != len) revert IRegulatedToken.ComplianceRegistryUnavailable(reg);
+    }
+
     // ------------------------------------------------------------------ init (spec §2.4)
 
     /// @notice The checks of spec §2.4 (round 3s: §3's rows) on the factory's raw `initArgs`, before the kind's own init and any mint, and the

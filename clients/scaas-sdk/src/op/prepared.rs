@@ -310,6 +310,8 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxSetConfTaxAccount", &["gov_router"]),
     ("mtxSetConfTaxClass", &["gov_router"]),
     ("mtxSetTaxAccountOf", &["gov_router"]),
+    // zether-tax Z13 (ZTX-0020): the taxed payment from the confidential balance (kinds 10, 11), likewise
+    ("mtxConfidentialPayWithTax", &["zether"]),
 ];
 
 /// PWR-0015 (public-wraps spec §11 item 22): the entries that deposit an underlying into a wrap, each refused

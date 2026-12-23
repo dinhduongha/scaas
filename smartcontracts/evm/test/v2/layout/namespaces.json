@@ -935,7 +935,14 @@
       "auditorProposer",
       "pendingAuditorKeyHash",
       "auditorKeys[E]",
-      "entryAuditorEpoch[V]"
+      "entryAuditorEpoch[V]",
+      "taxedEntries[V].envelopes",
+      "taxedEntries[V].taxClass",
+      "taxedEntries[V].flags",
+      "taxedEntries[V].sendCounter",
+      "taxedEntries[V].fromUA",
+      "taxedEntries[V].payId",
+      "taxedCredits[U][3]"
     ],
     "slots": [
       0,
@@ -969,7 +976,14 @@
       14,
       15,
       16,
-      17
+      17,
+      18,
+      18,
+      18,
+      18,
+      18,
+      18,
+      19
     ],
     "inner": [
       0,
@@ -1003,6 +1017,13 @@
       0,
       0,
       0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      2,
       0
     ],
     "bytes": [
@@ -1035,6 +1056,13 @@
       0,
       8,
       0,
+      0,
+      0,
+      0,
+      0,
+      20,
+      21,
+      22,
       0,
       0,
       0
@@ -1071,7 +1099,14 @@
       32,
       32,
       32,
-      4
+      4,
+      20,
+      1,
+      1,
+      8,
+      32,
+      32,
+      32
     ],
     "encodings": [
       "inplace",
@@ -1105,7 +1140,14 @@
       "inplace",
       "inplace",
       "bytes",
-      "inplace"
+      "inplace",
+      "inplace",
+      "inplace",
+      "inplace",
+      "inplace",
+      "inplace",
+      "inplace",
+      "mapping"
     ]
   },
   "payRecords": {

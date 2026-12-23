@@ -7,7 +7,12 @@ usage (from smartcontracts/evm): python3 script/modules/add_conf_tax.py; then ge
 import json
 import subprocess
 
-KINDS = ("NormalPqzRegulatedToken", "WrappedPqzRegulatedToken")
+KINDS = (
+    "NormalZetherRegulatedToken",
+    "WrappedZetherRegulatedToken",
+    "NormalPqzRegulatedToken",
+    "WrappedPqzRegulatedToken",
+)
 CLASS = "IConfidentialTax.ConfTaxClass"
 # name, parameters, returns ("" for a setter)
 ROWS = [

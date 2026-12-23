@@ -50,7 +50,7 @@ contract GroupsTest is Test {
         "unfreeze",
         "unpause"
     ];
-    /// The taxed confidential payment's configuration (`IConfidentialTax`, PTX-0005 to PTX-0008): R too, on kinds 12 and 13 only.
+    /// The taxed confidential payment's configuration (`IConfidentialTax`, PTX-0005 to PTX-0008): R too, on kinds 10 to 13 only.
     string[13] internal confTaxNames = [
         "setConfTaxClass",
         "retireConfTaxClass",
@@ -229,7 +229,7 @@ contract GroupsTest is Test {
             }
             assertTrue(r != type(uint256).max, string.concat(faces[k], ": R"));
             string[] memory rs = _entries(kindModuleNames(k)[r]);
-            uint256 tax = k >= 12 ? confTaxNames.length : 0;
+            uint256 tax = k >= 10 ? confTaxNames.length : 0;
             assertEq(rs.length, rNames.length + tax, string.concat(faces[k], "R: the regulated entries and no other"));
             for (uint256 i; i < tax; ++i) {
                 assertTrue(_has(rs, confTaxNames[i]), string.concat(faces[k], "R: ", confTaxNames[i]));

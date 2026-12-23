@@ -15,6 +15,7 @@ import {HederaLib} from "../../src/hedera/HederaLib.sol";
 import {TradeLib} from "../../src/trade/TradeLib.sol";
 import {ZetherLib} from "../../src/zether/ZetherLib.sol";
 import {ZetherWrappedLib} from "../../src/zether/ZetherWrappedLib.sol";
+import {ZetherTaxLib} from "../../src/zether/ZetherTaxLib.sol";
 import {ZetherPoolLib} from "../../src/zether/pool/ZetherPoolLib.sol";
 import {ZetherPoolSpendLib} from "../../src/zether/pool/ZetherPoolSpendLib.sol";
 import {PoseidonBls} from "../../src/zether/pool/PoseidonBls.sol";
@@ -116,16 +117,19 @@ function instanceEnv(IFactoryToken.Env memory e, bytes32 uid, address govRouter)
 function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory l) {
     if (uint8(kind) >= 8) {
         // a regulated kind 8-13: its base kind's closure and `RegulatedLib` (regulated-kinds spec §6.1); the kinds that offer
-        // the taxed confidential payment (12, 13) also `ConfTaxLib`, module R's link reference
+        // the taxed confidential payment (10 to 13) also `ConfTaxLib` (module R's link reference), 10 and 11 then
+        // `ZetherTaxLib` (the face's and module Z's)
         address[] memory base = closureLibs(IOpenFactory.TokenKind(uint8(kind) - 8));
-        bool tax =
-            kind == IOpenFactory.TokenKind.NORMAL_PQZ_REGULATED || kind == IOpenFactory.TokenKind.WRAPPED_PQZ_REGULATED;
-        l = new address[](base.length + (tax ? 2 : 1));
+        bool tax = uint8(kind) >= 10;
+        bool ztax = kind == IOpenFactory.TokenKind.NORMAL_ZETHER_REGULATED
+            || kind == IOpenFactory.TokenKind.WRAPPED_ZETHER_REGULATED;
+        l = new address[](base.length + (ztax ? 3 : tax ? 2 : 1));
         for (uint256 i; i < base.length; ++i) {
             l[i] = base[i];
         }
         l[base.length] = address(RegulatedLib);
         if (tax) l[base.length + 1] = address(ConfTaxLib);
+        if (ztax) l[base.length + 2] = address(ZetherTaxLib);
         return l;
     }
     bool und = kind == IOpenFactory.TokenKind.WRAPPED || kind == IOpenFactory.TokenKind.WRAPPED_ZETHER
@@ -201,13 +205,64 @@ function withModules(IFactoryToken.Env memory e, address[] memory ms) view retur
     return e;
 }
 
+/// @notice The pool's taxed verifier at `ENV_ZETHER_POOL_TAX` until Part 2 builds it (ZTX-0025): the id and the role only.
+contract PoolTaxVerifierTwin {
+    function proofSystemIdTax() external pure returns (bytes32) {
+        return ZetherTaxLib.PSID_TAX;
+    }
+
+    function taxRolePool() external pure returns (bool) {
+        return true;
+    }
+}
+
 /// @notice The registrar's catalogue calls for tests (plan 5g-Z2): publish an env, deploy a release from init code.
 ///         Each call pranks the registrar once, so a caller must not hold a `startPrank`.
 library Catalogue {
     Vm internal constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
 
+    /// @dev ZTX-0025: `e` for kinds 10 and 11 with the taxed release's positions added to a base env of four (position 4
+    ///      zero, no pool) or five (the pool, with `PoolTaxVerifierTwin`); any other env as it is. The verifiers are at
+    ///      CREATE2 addresses of the caller, so equal envs stay equal.
+    function taxed(IOpenFactory.TokenKind kind, IFactoryToken.Env memory e)
+        internal
+        returns (IFactoryToken.Env memory)
+    {
+        bool ztax = kind == IOpenFactory.TokenKind.NORMAL_ZETHER_REGULATED
+            || kind == IOpenFactory.TokenKind.WRAPPED_ZETHER_REGULATED;
+        uint256 n = e.deps.length;
+        if (!ztax || (n != 4 && n != 5)) return e;
+        e = envCopy(e);
+        address[] memory d = new address[](n + 2);
+        for (uint256 i; i < n; ++i) {
+            d[i] = e.deps[i];
+        }
+        d[5] = taxVerifier(e.deps[2]);
+        if (n == 5) {
+            d[6] = vm.computeCreate2Address(0, keccak256(type(PoolTaxVerifierTwin).creationCode), address(this));
+            if (d[6].code.length == 0) new PoolTaxVerifierTwin{salt: 0}();
+        }
+        e.deps = d;
+        return e;
+    }
+
+    /// @dev The taxed verifier over the built inner-product verifier `ip`, by CREATE2 from artifacts (no creation code in
+    ///      the test's own bytecode), deployed once.
+    function taxVerifier(address ip) internal returns (address) {
+        return _once(
+            "ZetherTaxVerifier.sol:ZetherTaxVerifierBls12381",
+            abi.encode(_once("ZetherTaxInnerProduct.sol:ZetherTaxInnerProductVerifierBls12381", abi.encode(ip)))
+        );
+    }
+
+    function _once(string memory artifact, bytes memory args) private returns (address at) {
+        at = vm.computeCreate2Address(0, keccak256(bytes.concat(vm.getCode(artifact), args)), address(this));
+        if (at.code.length == 0) assert(vm.deployCode(artifact, args, bytes32(0)) == at);
+    }
+
     /// @dev `e` as the kind's latest env: reused when equal to the latest, else published as the next version.
     function env(OpenFactory f, IOpenFactory.TokenKind kind, IFactoryToken.Env memory e) internal returns (uint16 v) {
+        e = taxed(kind, e);
         if (e.libs.length == 0) e = pinned(e, kind); // an env with no pins gets the kind's link closure
         v = f.latestTokenEnvVersion(kind);
         if (v != 0 && keccak256(abi.encode(f.tokenEnvOf(kind, v))) == keccak256(abi.encode(e))) return v;

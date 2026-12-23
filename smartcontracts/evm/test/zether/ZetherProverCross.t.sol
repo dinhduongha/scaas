@@ -10,6 +10,8 @@ import {ZetherLayer} from "../../src/zether/ZetherLayer.sol";
 import {IZetherToken} from "../../src/zether/IZetherToken.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
+import {IZetherTaxToken} from "../../src/zether/IZetherTaxToken.sol";
+import {ZetherTaxCli} from "./helpers/ZetherTaxFixture.sol";
 import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
 
 /// @notice The Rust prover against real tokens (final review P3b m3): `zether-cli` through ffi builds the transfer, the
@@ -602,3 +604,194 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
 }
 
 contract ZetherProverCrossBls12381Test is ZetherProverCrossSuite {}
+
+/// @notice The taxed payment through the production builder and readers (spec 2026-12-22-zether-taxed-payment.md §6): `proveTax`'s
+///         statement is the token's byte for byte, its call lands, and every reader finds its own part from views alone.
+abstract contract ZetherProverCrossTaxSuite is ZetherTaxCli {
+    using stdJson for string;
+
+    function setUp() public override {
+        vm.skip(bytes(vm.envOr("ZETHER_CLI", string(""))).length == 0);
+        super.setUp();
+    }
+
+    /// `p` built by `zether-cli` for `binding`: the statement, then the call.
+    function _cliPay(Pay memory p, uint256 bal, bytes32 binding)
+        internal
+        returns (IZetherTaxToken.ZetherTaxPay memory t, bytes memory proof, bytes memory record)
+    {
+        string memory out = _cli("proveTax", _request(p, bal, binding));
+        t = _built(p, out);
+        assertEq(_x().taxStatement(t, binding), out.readBytes(".statement"), "statement bytes");
+        return (t, out.readBytes(".proof"), out.readBytes(".record"));
+    }
+
+    /// Every tax mode and fee form, direct, auditor on and out: one landing each.
+    function test_taxed_direct_everyForm() public {
+        uint256 snap = vm.snapshotState();
+        for (uint256 i; i < 6; ++i) {
+            if (i == 1) _class(1, 2, 80_000, 0, false, 0);
+            else if (i == 2) _class(1, 2, 80_000, 120_000, true, 0);
+            else if (i == 3) _class(1, 3, 0, 0, false, 5);
+            if (i == 2) _floors(0, 5);
+            else if (i == 4) _floors(5000, 0);
+            audOut = i == 5;
+            Pay memory p = i == 2 || i == 4 ? _payFee(1000, 100, 5) : _pay(1000, 100);
+            if (i == 1 || i == 4) p.ben = cId;
+            (IZetherTaxToken.ZetherTaxPay memory t, bytes memory proof, bytes memory r) = _cliPay(p, BAL, 0);
+            bytes32 ref = _x().mtxConfidentialPayWithTax(t, proof);
+            assertEq(tok.transferEntry(ref), r, "the record");
+            _hold(BAL - 1100 - p.fee - (p.ben == 0 ? 0 : FEE), 1000, 100, p.fee);
+            vm.revertToState(snap);
+        }
+        audOut = false;
+    }
+
+    function test_taxed_relayed_named() public {
+        _public(tok, payer, 1000);
+        MetaTxLib.UAEnvelope memory e = _nEnv(0, 3);
+        (IZetherTaxToken.ZetherTaxPay memory t, bytes memory proof,) =
+            _cliPay(_pay(1000, 100), BAL, _uaBindingOf(tok, e));
+        bytes memory cd = _named(e, t, proof);
+        vm.prank(relayer);
+        (bool ok,) = address(tok).call(cd);
+        assertTrue(ok, "settles");
+        _hold(BAL - 1100, 1000, 100, 0);
+    }
+
+    // ------------------------------------------------------------------ the readers (ZTX-0023)
+
+    /// After a payment in class 1 with a hidden fee and both envelopes and one in class 2 with neither, each reader reaches its
+    /// objects from its key, the token's address and views alone; class 1 then changes and class 2 retires, and every read
+    /// gives the same.
+    function test_reads_recoverWithoutEvents() public {
+        _kemRecords();
+        _class(1, 1, 80_000, 0, false, 0);
+        _class(2, 3, 0, 0, false, 0);
+        _floors(5000, 0);
+        Pay memory p = _payFee(1000, 80, 5);
+        p.payId = bytes32(_kem(0, "payId"));
+        (p.env, p.version) = ([_env1680(1), _env1680(2)], [uint64(3), 4]);
+        (IZetherTaxToken.ZetherTaxPay memory t, bytes memory proof,) = _cliPay(p, BAL, 0);
+        _x().mtxConfidentialPayWithTax(t, proof);
+        Pay memory q = _pay(300, 7);
+        q.class = 2;
+        (IZetherTaxToken.ZetherTaxPay memory u, bytes memory proof2,) = _cliPay(q, BAL - 1085, 0);
+        _x().mtxConfidentialPayWithTax(u, proof2);
+        bytes32 first = _readAll(t);
+        _class(1, 1, 100_000, 0, false, 0);
+        _retire(2);
+        assertEq(_readAll(t), first, "no read depends on the words in force");
+        assertEq(_c().confTaxClass(1).terms.taxRateLo, 100_000, "the class view: the words in force");
+        assertEq(_c().confTaxClass(2).terms.mode, 3, "a retired class, by its id");
+    }
+
+    function _readAll(IZetherTaxToken.ZetherTaxPay memory t) internal returns (bytes32 h) {
+        h = keccak256(abi.encode(h, _credit(bob, 1, 1, "payee", "net", 1000), _credit(bob, 2, 2, "payee", "net", 300)));
+        h = keccak256(
+            abi.encode(h, _credit(taxU, 1, 1, "taxAccount", "tax", 80), _credit(taxU, 2, 2, "taxAccount", "tax", 7))
+        );
+        h = keccak256(abi.encode(h, _credit(dave, 1, 1, "feePayee", "relayFee", 5)));
+        _envelope(bob, 0, t.envelopePayee, 3);
+        _envelope(taxU, 1, t.envelopeTax, 4);
+        _sender();
+        _auditor();
+    }
+
+    /// Credit `seq` of `u`: the index, the record, the production reader.
+    function _credit(User memory u, uint64 seq, uint8 class, string memory who, string memory field, uint256 v)
+        internal
+        returns (bytes memory)
+    {
+        bytes32 ref = _x().taxedCreditAt(ZetherTypes.UA.unwrap(u.ua), seq);
+        string memory o = _cli("readTaxedCredit", _entryReq(u.x, ref, ""));
+        assertEq(o.readString(".receiver"), who);
+        assertEq(o.readString(string.concat(".", field)), vm.toString(v), "the amount of its own leg");
+        assertEq(o.readBytes32(".fromUA"), aId, "the buyer");
+        assertEq(o.readBytes32(".payee"), bId, "the seller");
+        assertEq(o.readBytes32(".taxAccount"), tId);
+        assertEq(o.readUint(".taxClass"), class);
+        assertEq(o.readBytes32(".entryRef"), ref);
+        assertEq(_ref(tok, alice, vm.parseUint(o.readString(".sendCounter"))), ref);
+        return bytes(o);
+    }
+
+    /// A reader's request for `ref`: its key, the token and what `taxedEntry` and `transferEntry` return.
+    function _entryReq(uint256 x, bytes32 ref, string memory more) internal view returns (string memory) {
+        IZetherTaxToken.TaxedEntry memory e = _x().taxedEntry(ref);
+        string memory s = string.concat(
+            string.concat('"taxedEntry":{', _w("fromUA", e.fromUA), ",", _u("sendCounter", e.sendCounter)),
+            string.concat(
+                ",", _u("taxClass", e.taxClass), ",", _f("feeLeg", e.feeLeg), ",", _f("auditorOn", e.auditorOn)
+            ),
+            string.concat(",", _f("envelopePayee", e.envelopePayee), ",", _f("envelopeTax", e.envelopeTax)),
+            string.concat(",", _w("payId", e.payId), "}")
+        );
+        return string.concat(
+            string.concat(_start(x), ",", _w("entryRef", ref), ",", s, ',"tableBits":18,"boundBits":24'),
+            string.concat(",", _b("record", tok.transferEntry(ref)), more, "}")
+        );
+    }
+
+    /// `u`'s envelope of the first payment opened with its KEM seed: the reference that was sealed.
+    function _envelope(User memory u, uint8 role, bytes memory sent, uint64 version) internal {
+        bytes32 ref = _x().taxedCreditAt(ZetherTypes.UA.unwrap(u.ua), 1);
+        (bytes memory env, uint64 v) = _x().payEnvelope(ref, role);
+        assertEq(env, sent, "the envelope sent");
+        assertEq(v, version);
+        string memory more = string.concat(
+            string.concat(',"role":', vm.toString(role), ",", _w("recipientUA", ZetherTypes.UA.unwrap(u.ua))),
+            string.concat(",", _u("kemVersion", v), ",", _b("kemSeed", _kem(role, "kemSeed")), ",", _b("envelope", env))
+        );
+        string memory o = _cli("openPayEnvelope", _entryReq(u.x, ref, more));
+        assertEq(o.readBytes(".reference.salt"), _kem(0, "salt"), "the sealed reference");
+        assertEq(o.readBytes(".reference.payNo"), _kem(0, "payNo"));
+    }
+
+    /// The buyer from its key alone: each of its counters, the record and the memo.
+    function _sender() internal {
+        uint256[3][2] memory v = [[uint256(1000), 80, 5], [uint256(300), 7, 0]];
+        for (uint256 i; i < tok.sendCounter(alice.ua); ++i) {
+            bytes32 ref = _ref(tok, alice, i);
+            string memory o = _cli(
+                "recoverTransfer",
+                string.concat(
+                    string.concat(_start(alice.x), ",", _u("sendCounter", i), ",", _b("entry", tok.transferEntry(ref))),
+                    string.concat(",", _b("memo", tok.transferMemo(ref)), ",", _b("yAud", tok.auditorKeyOf(ref)), "}")
+                )
+            );
+            assertEq(o.readBytes(".bundles"), tok.transferEntry(ref), "the record rebuilt from the key");
+            for (uint256 j; j < 3 - i; ++j) {
+                assertEq(o.readString(string.concat(".legs[", vm.toString(j), "].amount")), vm.toString(v[i][j]));
+            }
+        }
+    }
+
+    /// The auditor: each leg's copy of the first payment opens to its amount under the key of the entry's epoch.
+    function _auditor() internal view {
+        bytes32 ref = _ref(tok, alice, 0);
+        assertEq(tok.auditorKeyOf(ref), ver.g1MulBase(X_AUD));
+        uint256[3] memory v = [uint256(1000), 80, 5];
+        for (uint256 j; j < 3; ++j) {
+            (bytes memory ct,) = dis.transferCiphertext(address(tok), ref, j);
+            bytes memory c = new bytes(128);
+            bytes memory d = new bytes(128);
+            for (uint256 k; k < 128; ++k) {
+                (c[k], d[k]) = (ct[256 + k], ct[384 + k]);
+            }
+            assertEq(ver.g1Sub(c, ver.g1Mul(d, X_AUD)), ver.g1MulBase(v[j]), "the auditor's copy");
+        }
+    }
+}
+
+contract ZetherProverCrossTaxKind10Test is ZetherProverCrossTaxSuite {
+    function _isWrapped() internal pure override returns (bool) {
+        return false;
+    }
+}
+
+contract ZetherProverCrossTaxKind11Test is ZetherProverCrossTaxSuite {
+    function _isWrapped() internal pure override returns (bool) {
+        return true;
+    }
+}

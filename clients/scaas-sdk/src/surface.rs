@@ -22,7 +22,8 @@ pub const EXCLUDED: &[(&str, &str)] = &[("PqzAuth", "pqz"), ("ZetherPoolPayWithT
 /// the anonymity design's layer L4 (PLANNED); so do the Zether pool's public and hidden deposits, its ragequit and its ASP root
 /// (ZAP-0017, ZAP-0015, ZAP-0022, ZAP-0026, ZAP-0071: their note, delivery and deposit choice are layer L3's, the entry
 /// points L4's); and the PQZ pool's hidden deposit (PQP-0020: its SDK entry point is the PQZ anonymity design's layer L4). The router's six
-/// ops of the confidential tax configuration (PTX-0005 to PTX-0008) wait for the SDK part of that round.
+/// ops of the confidential tax configuration (PTX-0005 to PTX-0008) and the Zether balance's taxed payment (ZTX-0020) wait for
+/// the SDK part of their rounds.
 pub const PLANNED: &[(&str, &str)] = &[
     ("PqzRollOver", "pqz"),
     ("UAPqzPoolDepositHidden", "pqz"),
@@ -33,6 +34,7 @@ pub const PLANNED: &[(&str, &str)] = &[
     ("UASetConfTaxAccount", "gov_router"),
     ("UASetConfTaxClass", "gov_router"),
     ("UASetTaxAccountOf", "gov_router"),
+    ("UAZetherPayWithTax", "zether"),
     ("UAZetherPoolExclude", "gov_router"),
     ("ZetherPoolDepositPublic", "zether"),
     ("ZetherPoolDepositHidden", "zether"),

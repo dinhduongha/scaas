@@ -254,7 +254,12 @@ W3ZC_ERRORS = [
 
 # The taxed confidential payment's configuration (PTX-0005 to PTX-0008; `ConfTaxLib`, `IConfidentialTax`): what the kinds
 # that offer it raise and emit
-CONF_TAX = ("NormalPqzRegulatedToken", "WrappedPqzRegulatedToken")
+CONF_TAX = (
+    "NormalZetherRegulatedToken",
+    "WrappedZetherRegulatedToken",
+    "NormalPqzRegulatedToken",
+    "WrappedPqzRegulatedToken",
+)
 CONF_TAX_EVENTS = [
     f"    event {e};"
     for e in [
@@ -275,6 +280,24 @@ CONF_TAX_ERRORS = [
         "FeeFloorInvalid()",
         "TaxAccountInvalid(bytes32 ua)",
     ]
+]
+
+# The taxed payment from the confidential balance (ZTX-0020 to ZTX-0025; `ZetherTaxLib`, `IZetherTaxToken`): what it raises and emits
+ZETHER_TAX = ("NormalZetherRegulatedToken", "WrappedZetherRegulatedToken")
+ZETHER_TAX_ERRORS = [
+    f"    error {e};"
+    for e in [
+        "PayEnvelopeLength(uint8 role, uint256 length)",
+        "PayEnvelopeWithoutPayId()",
+        "PayEnvelopeNoKey(bytes32 ua, uint64 version)",
+        "ConfTaxNotConfigured()",
+        "TaxTermsMismatch()",
+        "TaxAccountMismatch(bytes32 expected, bytes32 got)",
+        "FeeFloorMismatch()",
+    ]
+]
+ZETHER_TAX_EVENTS = [
+    "    event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee, bytes32 taxAccount, bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId, uint8 taxClass);"
 ]
 
 
@@ -307,6 +330,9 @@ def abi_iface(k):
     if k in CONF_TAX:
         er += CONF_TAX_ERRORS
         ev += CONF_TAX_EVENTS
+    if k in ZETHER_TAX:
+        er += ZETHER_TAX_ERRORS
+        ev += ZETHER_TAX_EVENTS
     return (
         f"""
 /// @notice The events and errors of `{k}` before the split (d142b57c) that its core does not declare: the face's ABI lists them
@@ -318,8 +344,30 @@ interface I{k}Abi {{
     )
 
 
+# Owner 2026-12-24 (ARCH-POS-0029): the face of kind 11 passed its size line with the taxed payment's entries, so what its own
+# ERC-20 and UA-ledger entries check before a move is `ZetherTaxLib`'s, a library of the kind's link closure. Its modules
+# keep the inlined hooks: the paths they run pay no library call for them.
+LIB_CHECKS = ("WrappedZetherRegulatedToken",)
+LIB_CHECKS_HOOKS = """
+    // the checks before a move of the entries this face keeps, in the kind's linked library (owner 2026-12-24)
+    function _regMove(bytes32 from, bytes32 to, uint256) internal view override {
+        ZetherTaxLib.checkMove(from, to);
+    }
+
+    function _regSender(bytes32 a) internal view override {
+        ZetherTaxLib.checkSender(a);
+    }
+
+    function _requireDerivedReceiver(bytes32 to) internal view override {
+        ZetherTaxLib.checkDerivedReceiver(_registry(), to);
+    }
+"""
+
+
 def face(k):
     gs = groups(k)
+    # at the size line the module immutables (33 B a read) are read in one place, by position: `modules()` loops over it
+    by_pos = k in LIB_CHECKS
     path = f"{KFILE[k]}/{k}.sol"
     imm = "\n".join(f"    address private immutable _M{g};" for g in gs)
     args = "RegulatedImplArgs" if REG(k) else "ImplArgs"
@@ -348,13 +396,19 @@ def face(k):
         elif e["mut"] == "view":
             body = f"_forwardView(_M{e['group']});"
         elif e["mut"] == "pure":
-            body = f"_forwardPure(_modulePure({GROUP_ID[e['group']]}));"
+            body = f"_forwardPure(_modulePure({gs.index(e['group']) if by_pos else GROUP_ID[e['group']]}));"
         else:
             body = f"_forwardRaw(_M{e['group']});"
         stubs.append(f"    function {e['name']}({p}) external{mut(e)}{ret(e)} {{\n        {body}\n    }}")
     n = len(gs)
     chain = (
-        "\n".join(f"        if (g == {GROUP_ID[g]}) return _M{g};" for g in gs[:-1]) + f"\n        return _M{gs[-1]};"
+        "\n".join(f"        if (g == {i if by_pos else GROUP_ID[g]}) return _M{g};" for i, g in enumerate(gs[:-1]))
+        + f"\n        return _M{gs[-1]};"
+    )
+    fill = (
+        f"for (uint256 i; i < {n}; ++i) m[i] = _moduleView(uint8(i));"
+        if by_pos
+        else f"({', '.join(f'm[{i}]' for i in range(n))}) = ({lst});"
     )
     return (
         path,
@@ -391,7 +445,7 @@ contract {k} is {k}Core, I{k}Abi {{
         }}{checks}
     }}
 
-    /// The module of group `g` inside a `pure` stub (S2): an immutable read is not `pure`, so the reader is cast, as the stubs are.
+    /// The module {"at position" if by_pos else "of group"} `g` inside a `pure` stub (S2): an immutable read is not `pure`, so the reader is cast, as the stubs are.
     function _moduleView(uint8 g) private view returns (address) {{
 {chain}
     }}
@@ -407,9 +461,9 @@ contract {k} is {k}Core, I{k}Abi {{
 
     function modules() external view returns (address[] memory m) {{
         m = new address[]({n});
-        ({", ".join(f"m[{i}]" for i in range(n))}) = ({lst});
+        {fill}
     }}
-
+{LIB_CHECKS_HOOKS if k in LIB_CHECKS else ""}
 """
         + "\n\n".join(stubs)
         + "\n}\n",

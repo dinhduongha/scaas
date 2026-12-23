@@ -67,6 +67,13 @@ pub(super) const ROWS: &[Def] = &[
         "",
     ),
     (
+        "UAZetherPayWithTax",
+        "mtxConfidentialPayWithTax",
+        Z,
+        "bytes32 from,ZetherTaxPay args,bytes proof,E",
+        "",
+    ),
+    (
         "UARollOverSigned",
         "mtxRollOverSigned",
         Z,

@@ -30,7 +30,7 @@ import {OnchainForwarder} from "./OnchainForwarder.sol";
 import {OnchainWallet} from "./OnchainWallet.sol";
 
 /// @notice zether-pool L2 Task 36, the on-chain run's group `zetherpool` (not `pool`: Zether ≠ PQZ), first slice: the pool
-///         entries on each pool-capable kind the deploy books (2, 3, 10, 11), on a token `P` of each made on the deploy's
+///         entries on each kind the deploy gives the pool (2, 3; 10 and 11 again with Part 2 of the taxed payment), on a token `P` of each made on the deploy's
 ///         factory and release (`CUSTOM` with one denomination 1000, `LINEAGE`, `ALL`, the auditor link off; kind 10 with
 ///         the deploy's `ComplianceRegistry`, KYC, as the zether group's regulated twin), every proof under the release
 ///         keys (`ZetherPoolProofs`, `zether-pool-vectors release <entry>`): alice's hidden deposit (circuit 18), the
@@ -97,8 +97,10 @@ contract ZetherPoolGroup is ZetherE2E {
         _register();
         (bool ok,) = payable(vm.addr(PAYER_PK)).call{value: 0.2 ether}(""); // the paid relayer's gas
         require(ok, "fund the relayer");
-        uint8[4] memory kinds = [2, 3, 10, 11];
-        for (uint256 i; i < 4; ++i) {
+        // kinds 10 and 11 come back, `_excludeKind` with them, once their release carries the pool and its taxed verifier
+        // (ZTX-0025: until then the deploy gives them six dependencies, position 4 zero)
+        uint8[2] memory kinds = [2, 3];
+        for (uint256 i; i < 2; ++i) {
             _kind(kinds[i]);
             _linkKind(kinds[i]);
             _aspKind(kinds[i]);
@@ -106,8 +108,6 @@ contract ZetherPoolGroup is ZetherE2E {
         (fw, wallet) = (new OnchainForwarder(), new OnchainWallet());
         _book(address(fw), "OnchainForwarder");
         _book(address(wallet), "OnchainWallet");
-        _excludeKind(10);
-        _excludeKind(11);
         _poolOff();
         vm.stopBroadcast();
         _poolProofsDone();

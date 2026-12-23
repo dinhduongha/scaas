@@ -78,7 +78,7 @@ contract Gas8037SitesTest is Test {
     }
 
     /// `OpenFactory._supports`, `ZetherLib._answers`: `_PROBE_GAS * 64 / 63 + margin` is the same floor as `cap + cap / 63
-    /// + margin` up to rounding; `RegulatedBase._regCall` likewise at `COMPLIANCE_REGISTRY_GAS` 50,000.
+    /// + margin` up to rounding; `RegulatedLib.regCall` likewise at `COMPLIANCE_REGISTRY_GAS` 50,000.
     function test_floor_probe() public {
         _floor(30_000, 5_000, 0);
         _floor(30_000, 5_000, 5);

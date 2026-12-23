@@ -192,7 +192,7 @@ const ROW = {
   UAPayUnderMandate: { entryRef: META_ID },
   UASetTaxRate: { ratePpm: 50000 },
   UASetTaxRecipient: { taxRecipient: padId("0x00000000000000000000000000000000000007a0") },
-  // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 12, 13)
+  // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 10 to 13)
   UASetConfTaxClass: { taxClass: 1, taxMode: 2, rateMinPpm: 50000, rateMaxPpm: 100000, capped: true, floor: 0 },
   UARetireConfTaxClass: { taxClass: 1 },
   UASetConfMinAmt: { minAmt: 1000 },
@@ -359,6 +359,8 @@ ROW.UAPqzPoolExclude = {
   fee: 0,
 };
 ROW.UAZetherPoolExclude = { mode: 0, fee: 0 };
+// ZTX-0020: relayed at fee 0 with the relayer and the fee recipient unbound (0 in the message, as `MetaTxLib.canon` hashes them)
+ROW.UAZetherPayWithTax = { mode: 0, fee: 0 };
 // CTR-GOV-0028 (owner 2026-11-13): every admin op of a token, the DEX or a registry names the target's chain word, context A's
 // (the router rows run there), as `UATransferAdmin` does
 // owner 2026-11-13 (renounceRole carries the chain word too): `UARenounceRole`, a holder's own, likewise

@@ -6104,6 +6104,364 @@
       },
       "structHash": "0x925c8fbac2a5372cde45dd558a0b156af878cdc3725c02d9b4ba9996c3379dc9"
     },
+    "UAZetherPayWithTax": {
+      "typeString": "UAZetherPayWithTax(bytes32 from,ZetherTaxPay args,bytes proof,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)ZetherLeg(G1 yTo,G1 cOut,G1 cAud,G1 dAud)ZetherTaxPay(uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,G1 yFrom,G1 dOut,G1 cDeb,bytes sealedMemo,ZetherLeg net,ZetherLeg tax,ZetherLeg relayFee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee,bytes envelopeTax,uint64 kemVersionTax)",
+      "typehash": "0xfb9e42278687d837d652677654849543801876338d3a9435ed1734410e7528f6",
+      "on": [
+        "NormalZetherToken",
+        "WrappedZetherToken"
+      ],
+      "types": {
+        "EIP712Domain": [
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "version",
+            "type": "string"
+          },
+          {
+            "name": "chainId",
+            "type": "uint256"
+          },
+          {
+            "name": "verifyingContract",
+            "type": "address"
+          },
+          {
+            "name": "salt",
+            "type": "bytes32"
+          }
+        ],
+        "UAZetherPayWithTax": [
+          {
+            "name": "from",
+            "type": "bytes32"
+          },
+          {
+            "name": "args",
+            "type": "ZetherTaxPay"
+          },
+          {
+            "name": "proof",
+            "type": "bytes"
+          },
+          {
+            "name": "batch",
+            "type": "uint256"
+          },
+          {
+            "name": "nonce",
+            "type": "uint256"
+          },
+          {
+            "name": "validUntil",
+            "type": "uint256"
+          },
+          {
+            "name": "mode",
+            "type": "uint32"
+          },
+          {
+            "name": "relayer",
+            "type": "address"
+          },
+          {
+            "name": "fee",
+            "type": "uint256"
+          },
+          {
+            "name": "feeRecipient",
+            "type": "address"
+          }
+        ],
+        "ZetherTaxPay": [
+          {
+            "name": "accSeq",
+            "type": "uint64"
+          },
+          {
+            "name": "sendCounter",
+            "type": "uint64"
+          },
+          {
+            "name": "validUntilBlock",
+            "type": "uint256"
+          },
+          {
+            "name": "salt",
+            "type": "bytes16"
+          },
+          {
+            "name": "beneficiaryUA",
+            "type": "bytes32"
+          },
+          {
+            "name": "yFrom",
+            "type": "G1"
+          },
+          {
+            "name": "dOut",
+            "type": "G1"
+          },
+          {
+            "name": "cDeb",
+            "type": "G1"
+          },
+          {
+            "name": "sealedMemo",
+            "type": "bytes"
+          },
+          {
+            "name": "net",
+            "type": "ZetherLeg"
+          },
+          {
+            "name": "tax",
+            "type": "ZetherLeg"
+          },
+          {
+            "name": "relayFee",
+            "type": "ZetherLeg"
+          },
+          {
+            "name": "taxClass",
+            "type": "uint8"
+          },
+          {
+            "name": "taxRateLo",
+            "type": "uint32"
+          },
+          {
+            "name": "taxFloor",
+            "type": "uint64"
+          },
+          {
+            "name": "taxRateHi",
+            "type": "uint32"
+          },
+          {
+            "name": "taxCap",
+            "type": "uint64"
+          },
+          {
+            "name": "minAmt",
+            "type": "uint64"
+          },
+          {
+            "name": "feeRateLo",
+            "type": "uint32"
+          },
+          {
+            "name": "feeFloor",
+            "type": "uint64"
+          },
+          {
+            "name": "payId",
+            "type": "bytes32"
+          },
+          {
+            "name": "envelopePayee",
+            "type": "bytes"
+          },
+          {
+            "name": "kemVersionPayee",
+            "type": "uint64"
+          },
+          {
+            "name": "envelopeTax",
+            "type": "bytes"
+          },
+          {
+            "name": "kemVersionTax",
+            "type": "uint64"
+          }
+        ],
+        "G1": [
+          {
+            "name": "x0",
+            "type": "bytes32"
+          },
+          {
+            "name": "x1",
+            "type": "bytes32"
+          },
+          {
+            "name": "y0",
+            "type": "bytes32"
+          },
+          {
+            "name": "y1",
+            "type": "bytes32"
+          }
+        ],
+        "ZetherLeg": [
+          {
+            "name": "yTo",
+            "type": "G1"
+          },
+          {
+            "name": "cOut",
+            "type": "G1"
+          },
+          {
+            "name": "cAud",
+            "type": "G1"
+          },
+          {
+            "name": "dAud",
+            "type": "G1"
+          }
+        ]
+      },
+      "domains": {
+        "zether": {
+          "domain": {
+            "name": "SCaaS ZetherToken",
+            "version": "1",
+            "chainId": "31337",
+            "verifyingContract": "0x5ca00000000000000000000000000000000000a2",
+            "salt": "0xfd5ae6a2375e412f1c037047add923e138f84c83e565e12d4000707f3d0eabcc"
+          },
+          "domainSeparator": "0x4c864a5f89324cd2bfff9ec8d99ed9ef7bcba70d8eb3c47e2464baa3bba966f3",
+          "digest": "0x8c03c10ba7efd1c7664395dd9bffea538b1a156be56344c2cfe82d2676d9ae09",
+          "signature": "0xca3f7109edb5c49357b36b301eaa43c74e1dd8342c8135c79635da65a66ab4eb5fd5d6ce7f0519c77f0b1b9bd73987592c21f8001b2636b3d68cde4c5846dc831c",
+          "abi": "mtxConfidentialPayWithTax((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint64,uint256,bytes16,bytes32,(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),bytes,((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32)),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32)),((bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32),(bytes32,bytes32,bytes32,bytes32)),uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+          "selector": "0x11780747",
+          "calldata": "0x11780747000000000000000000000000fc7e9498d8035077f1705eb85be95d66f31a89f900000000000000000000000000000000000000000000000000000000000000070000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006b49d32c000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001600000000000000000000000000000000000000000000000000000000000000c600000000000000000000000000000000000000000000000000000000000000cc00000000000000000000000000000000000000000000000000000000000023280000000000000000000000000000000000000000000000000000000000003bd080000000000000000000000000000000000000000000000000000000000035778fdb7cf20f4578479de60918495b7f09b00000000000000000000000000000000e07262b4271534ddf14ddf8f982574dc31e39ffb53cfa46c504c3358e65849e2ad3f3b6a2a5e6a1795e94b7a4baa7356624aeec314fc4c691257559699a5cccd850cd15085b135c5a67df752d268f71091c7f44395886848a62ec2b48f59857b6325b3322d228a2db81c8fdb19543042f5850300e5bf65d5d8db211bb8925df3be973e7fd6e2b3433e204c81d564602246358400b6d3c9b93bfda8ce841580acd29e64df41fc08c5dc97d34d5fa191b9f73e41e1332989be98929a939f3b41a128174839f442d705b0c84a7279471b08b60c8d74418e0cfecc07f8784e794b498da4ce5aa61bbd5541e8b2e12bee0e4fa184ea9a2d5be14e6f41a1fe3ee6797982298910c467ebe40a0cac3db0b5f2313fe6e4f368eed3a1068c217121d8661e4f061c74f2a4329d648d57062e045f9875234f3da64aea886ee8d67f40ba01b3554af54c475d36cfb4a56baeb55e11a362b3a88b9cb7b728cdf31ece767a3a95682853e06bd4929500512ecfc9283180b5da5fa43bf5bed7a507b3b879abe226316afbf6934bf3f29632ba56be5a240bf25f02fe5e3fab77824cfd3ca514b23100000000000000000000000000000000000000000000000000000000000009e04713dec7618c498dc47d5070ee4ccfe189f97f5a0bb2c679f1215636d82ae2a1374365b8c2d0872959dcdc786a1e84b474acff4e8b80ed5630e008c075137dffe950be66210a8673dc5b92b72a5f5bcc84e1e1e19ae599d084a0e6500df2a1b4ebb45ea66467f43ad8f721aff9d211709af29fdd7446b5359ee01f5c80b1f9ae28faa57b69ccd39ee33308379d4df7c07cd4971e96fc5787c2d9f2e43235372c3fca4aa25c36bbbe269ecfe4fefc607932e1cc8b14dafc17e87e2fc5ec521c6dd4a7b4ad245f72a49636827006ccb7c23760f3dae95dfe6b1751677ae90f1564030a44a823c6bd971c54b252b9dc545075f88a3efbd65f8c0a4bbc172d057d282f82f196a10f8b21a010d7034077ab7bfc9332c147eca7f22a318112ab4acdfdf48ab5b9a768fee7c1d35db1af0e97d9b419e9912147d964707a5e456facd82332b741bf035cedf2e99eec26b2c055371f95bf2c1b44f64a04bfc93e4928524f510f6704b106c43d571b1f9b0bcb1d9371c855007f94776f7aa5e23d48d20fecd3815fd275bd06e456bb21b5c4d9c203a684f07b459de02ba5b556516deca06589ae9dd248b3979af5c2cb45aa899b362d5e282a6b1282b71169e446ccbcc35d63eacf0220fa60a8e2f91587664e310551d3d0ff0dddc4bb7b84ba717f7032265cc674553dc2f4bf1079e2cc4ece670042cba4b29b745f03498f31c29f46bdbb1b35b96644cd553a68203ac7fc4a4eb07b3944a4f457616ba3a16603637901ad361449b653ccef625e6f086597543937bfc1e13d9ac0fe4da04aa24c99ce8e90f864f6946e19b6251999f93d7b0490df621addef2ac422821d11372aec2c13be414b7aa9cf917696f501589031ac95ffc2ea2f183caeedf00ea349f3bf70547ebcc74865fb2c43d6769d1a405ea92cdbdcd96088286f65c8aad1dd48677ea27475228d9c43cb5140ec39de426df05b1f8131d80096ad6d72952892944fe24fca8ef17d741d7d99f06c67fb35dacd82f2bb220b8e5ff7ede2c3a61c978c1d6c32cf16f5f85671054cd8a4bb4ad36bba27c6be22db186319f1978e40b89385ee436d02c4f57b57cbf9352853db2f7cf85e72a0c60449564ae00ecc91452573411002afc99bc50c873c3244c6ef7152b5217dded52b75fcddc60def726e452d645c968abe9fbd49987c0065d1fb8db34d693d65b8adbf877a87a9a1e2c0922ac4f27cc22f234cba7d7f05ad7a629045a802a1b0504f78e51b472e6502de69f94a7dba8b005796afe0ab5aaa8dbdc91f5f72da1f531d4c3ddcdc57592b9a639a85149628f23d2c36121f8257e8905a78c68dc9afec2dfd02dc4531bb80415d498aa3191748f7d69971127edaa538a5cfee98b9d7829dfe860d4792a86ce82d1d40f3e945c7d9695a50ced4ae5afa4a8d5aab8d95d7c2a08b6de80051e6c090c37e6de163496025e1f6817c7886c67a9f0c58e4eaa25af44bd7c0b441480e1a38f77fd8a91fa0c3fda8f81a69979ea7daee3275d082a996bbbbcb8a489d80eb2d5e5fa85f42fc2b03ee7d66d1419df09edcf834a18a0dfe9650d1eb990e8449e31c543479f7d1808190b9faff6a1f60407aaf84bb7d91ee8b70a8ea38751de518f162251cc477571738f486610b663215c48d7f099b4cd38564c9767018df6e5b8345ddbb5d149e48b842f92f3fd2918cc2e87ab3b770869d6d60864f334a495ed2217414ebe0ba08687429a3138f2eed3b7749c17213b4d15b838de213d51547b834de4acc0c04c03224b9b58dc528c9f9fa1ab9fb45651453869dc0c86dd1c17b72131b154adee68336865923ede8b4c0c54526970c26640f41ba2f12b139babba9cc71881cce31f13712101d4b3c732013ed878481889c539bf43144df30e400d662fbe6142c4bc1b5af463213c461ee9af24c472de73a14436996a5f2aa53f3307fe4cd46c1fddd727b3c6c8d00e26c5f11abc7e0b975d331b16f77bf7686ef40208cfdc54edbbf291ed2d1dc6246e7b58ffb878a48dbc650326f9d36e2ea0bf172dbc2887c42fff965f7440edfef2f216af76bb26688a6159b8137252f36ccb31905dea12dbdabec7eedac550683487da7fe62bd0ed1c5b94f54b94d3c5efe5f120da4ea90b3cf1cc208ce40ed39622e929002ed7b8f2b7e525f768e7f6c0cde000000000000000000000000000000000000000000000000000000000000003800000000000000000000000000000000000000000000000000000000000000a90000000000000000000000000000000000000000000000000000000000035778000000000000000000000000000000000000000000000000000000000000005e000000000000000000000000000000000000000000000000000000000000dac0000000000000000000000000000000000000000000000000000000000000b3b000000000000000000000000000000000000000000000000000000000000000e40000000000000000000000000000000000000000000000000000000000035778614f3ef79dccab874ba5d0cdb527bbea0206b0f43db2f2dd92a644abfbf888680000000000000000000000000000000000000000000000000000000000000a4000000000000000000000000000000000000000000000000000000000000027100000000000000000000000000000000000000000000000000000000000000aa00000000000000000000000000000000000000000000000000000000000038a400000000000000000000000000000000000000000000000000000000000000040cf792c4c7a6df860ea4c4d91eff5fa7425350e23e1283aeb6c9784c2de54fa8484e906c30dc5bed68efff771f7b82bf22edd592384af21d28dd565cebc22993b00000000000000000000000000000000000000000000000000000000000000402e03878251ece5c3bde38a1efbb0368251b66af6e80ad0ffa03347945b13b6637563d8aea0a7e808f9e3e3eb05ed459425fe1bda06dfb800542b7e976478671c00000000000000000000000000000000000000000000000000000000000000404f5cdc57c546318fd9bcf0098b8b0ee7018df9c9a065aae94b29bab8a5b906c7fcd467220d384e4aeb2beb87335d887347df1e5a642fc03c4cbf7ba21df6f6220000000000000000000000000000000000000000000000000000000000000040586d40ced7344cc002b35f5bb536cfd8f643ba2920afc7ee2e93b981d3b1193a93dfa3dfd066851c82a51e990fd3ee352450eb6efcb464ad1468b62f4a8ed51a00000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000041ca3f7109edb5c49357b36b301eaa43c74e1dd8342c8135c79635da65a66ab4eb5fd5d6ce7f0519c77f0b1b9bd73987592c21f8001b2636b3d68cde4c5846dc831c000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "message": {
+        "from": "0x000000000000000000000000fc7e9498d8035077f1705eb85be95d66f31a89f9",
+        "args": {
+          "accSeq": "144000",
+          "sendCounter": "245000",
+          "validUntilBlock": "219000",
+          "salt": "0xfdb7cf20f4578479de60918495b7f09b",
+          "beneficiaryUA": "0xe07262b4271534ddf14ddf8f982574dc31e39ffb53cfa46c504c3358e65849e2",
+          "yFrom": {
+            "x0": "0xad3f3b6a2a5e6a1795e94b7a4baa7356624aeec314fc4c691257559699a5cccd",
+            "x1": "0x850cd15085b135c5a67df752d268f71091c7f44395886848a62ec2b48f59857b",
+            "y0": "0x6325b3322d228a2db81c8fdb19543042f5850300e5bf65d5d8db211bb8925df3",
+            "y1": "0xbe973e7fd6e2b3433e204c81d564602246358400b6d3c9b93bfda8ce841580ac"
+          },
+          "dOut": {
+            "x0": "0xd29e64df41fc08c5dc97d34d5fa191b9f73e41e1332989be98929a939f3b41a1",
+            "x1": "0x28174839f442d705b0c84a7279471b08b60c8d74418e0cfecc07f8784e794b49",
+            "y0": "0x8da4ce5aa61bbd5541e8b2e12bee0e4fa184ea9a2d5be14e6f41a1fe3ee67979",
+            "y1": "0x82298910c467ebe40a0cac3db0b5f2313fe6e4f368eed3a1068c217121d8661e"
+          },
+          "cDeb": {
+            "x0": "0x4f061c74f2a4329d648d57062e045f9875234f3da64aea886ee8d67f40ba01b3",
+            "x1": "0x554af54c475d36cfb4a56baeb55e11a362b3a88b9cb7b728cdf31ece767a3a95",
+            "y0": "0x682853e06bd4929500512ecfc9283180b5da5fa43bf5bed7a507b3b879abe226",
+            "y1": "0x316afbf6934bf3f29632ba56be5a240bf25f02fe5e3fab77824cfd3ca514b231"
+          },
+          "sealedMemo": "0xcf792c4c7a6df860ea4c4d91eff5fa7425350e23e1283aeb6c9784c2de54fa8484e906c30dc5bed68efff771f7b82bf22edd592384af21d28dd565cebc22993b",
+          "net": {
+            "yTo": {
+              "x0": "0x4713dec7618c498dc47d5070ee4ccfe189f97f5a0bb2c679f1215636d82ae2a1",
+              "x1": "0x374365b8c2d0872959dcdc786a1e84b474acff4e8b80ed5630e008c075137dff",
+              "y0": "0xe950be66210a8673dc5b92b72a5f5bcc84e1e1e19ae599d084a0e6500df2a1b4",
+              "y1": "0xebb45ea66467f43ad8f721aff9d211709af29fdd7446b5359ee01f5c80b1f9ae"
+            },
+            "cOut": {
+              "x0": "0x28faa57b69ccd39ee33308379d4df7c07cd4971e96fc5787c2d9f2e43235372c",
+              "x1": "0x3fca4aa25c36bbbe269ecfe4fefc607932e1cc8b14dafc17e87e2fc5ec521c6d",
+              "y0": "0xd4a7b4ad245f72a49636827006ccb7c23760f3dae95dfe6b1751677ae90f1564",
+              "y1": "0x030a44a823c6bd971c54b252b9dc545075f88a3efbd65f8c0a4bbc172d057d28"
+            },
+            "cAud": {
+              "x0": "0x2f82f196a10f8b21a010d7034077ab7bfc9332c147eca7f22a318112ab4acdfd",
+              "x1": "0xf48ab5b9a768fee7c1d35db1af0e97d9b419e9912147d964707a5e456facd823",
+              "y0": "0x32b741bf035cedf2e99eec26b2c055371f95bf2c1b44f64a04bfc93e4928524f",
+              "y1": "0x510f6704b106c43d571b1f9b0bcb1d9371c855007f94776f7aa5e23d48d20fec"
+            },
+            "dAud": {
+              "x0": "0xd3815fd275bd06e456bb21b5c4d9c203a684f07b459de02ba5b556516deca065",
+              "x1": "0x89ae9dd248b3979af5c2cb45aa899b362d5e282a6b1282b71169e446ccbcc35d",
+              "y0": "0x63eacf0220fa60a8e2f91587664e310551d3d0ff0dddc4bb7b84ba717f703226",
+              "y1": "0x5cc674553dc2f4bf1079e2cc4ece670042cba4b29b745f03498f31c29f46bdbb"
+            }
+          },
+          "tax": {
+            "yTo": {
+              "x0": "0x1b35b96644cd553a68203ac7fc4a4eb07b3944a4f457616ba3a16603637901ad",
+              "x1": "0x361449b653ccef625e6f086597543937bfc1e13d9ac0fe4da04aa24c99ce8e90",
+              "y0": "0xf864f6946e19b6251999f93d7b0490df621addef2ac422821d11372aec2c13be",
+              "y1": "0x414b7aa9cf917696f501589031ac95ffc2ea2f183caeedf00ea349f3bf70547e"
+            },
+            "cOut": {
+              "x0": "0xbcc74865fb2c43d6769d1a405ea92cdbdcd96088286f65c8aad1dd48677ea274",
+              "x1": "0x75228d9c43cb5140ec39de426df05b1f8131d80096ad6d72952892944fe24fca",
+              "y0": "0x8ef17d741d7d99f06c67fb35dacd82f2bb220b8e5ff7ede2c3a61c978c1d6c32",
+              "y1": "0xcf16f5f85671054cd8a4bb4ad36bba27c6be22db186319f1978e40b89385ee43"
+            },
+            "cAud": {
+              "x0": "0x6d02c4f57b57cbf9352853db2f7cf85e72a0c60449564ae00ecc914525734110",
+              "x1": "0x02afc99bc50c873c3244c6ef7152b5217dded52b75fcddc60def726e452d645c",
+              "y0": "0x968abe9fbd49987c0065d1fb8db34d693d65b8adbf877a87a9a1e2c0922ac4f2",
+              "y1": "0x7cc22f234cba7d7f05ad7a629045a802a1b0504f78e51b472e6502de69f94a7d"
+            },
+            "dAud": {
+              "x0": "0xba8b005796afe0ab5aaa8dbdc91f5f72da1f531d4c3ddcdc57592b9a639a8514",
+              "x1": "0x9628f23d2c36121f8257e8905a78c68dc9afec2dfd02dc4531bb80415d498aa3",
+              "y0": "0x191748f7d69971127edaa538a5cfee98b9d7829dfe860d4792a86ce82d1d40f3",
+              "y1": "0xe945c7d9695a50ced4ae5afa4a8d5aab8d95d7c2a08b6de80051e6c090c37e6d"
+            }
+          },
+          "relayFee": {
+            "yTo": {
+              "x0": "0xe163496025e1f6817c7886c67a9f0c58e4eaa25af44bd7c0b441480e1a38f77f",
+              "x1": "0xd8a91fa0c3fda8f81a69979ea7daee3275d082a996bbbbcb8a489d80eb2d5e5f",
+              "y0": "0xa85f42fc2b03ee7d66d1419df09edcf834a18a0dfe9650d1eb990e8449e31c54",
+              "y1": "0x3479f7d1808190b9faff6a1f60407aaf84bb7d91ee8b70a8ea38751de518f162"
+            },
+            "cOut": {
+              "x0": "0x251cc477571738f486610b663215c48d7f099b4cd38564c9767018df6e5b8345",
+              "x1": "0xddbb5d149e48b842f92f3fd2918cc2e87ab3b770869d6d60864f334a495ed221",
+              "y0": "0x7414ebe0ba08687429a3138f2eed3b7749c17213b4d15b838de213d51547b834",
+              "y1": "0xde4acc0c04c03224b9b58dc528c9f9fa1ab9fb45651453869dc0c86dd1c17b72"
+            },
+            "cAud": {
+              "x0": "0x131b154adee68336865923ede8b4c0c54526970c26640f41ba2f12b139babba9",
+              "x1": "0xcc71881cce31f13712101d4b3c732013ed878481889c539bf43144df30e400d6",
+              "y0": "0x62fbe6142c4bc1b5af463213c461ee9af24c472de73a14436996a5f2aa53f330",
+              "y1": "0x7fe4cd46c1fddd727b3c6c8d00e26c5f11abc7e0b975d331b16f77bf7686ef40"
+            },
+            "dAud": {
+              "x0": "0x208cfdc54edbbf291ed2d1dc6246e7b58ffb878a48dbc650326f9d36e2ea0bf1",
+              "x1": "0x72dbc2887c42fff965f7440edfef2f216af76bb26688a6159b8137252f36ccb3",
+              "y0": "0x1905dea12dbdabec7eedac550683487da7fe62bd0ed1c5b94f54b94d3c5efe5f",
+              "y1": "0x120da4ea90b3cf1cc208ce40ed39622e929002ed7b8f2b7e525f768e7f6c0cde"
+            }
+          },
+          "taxClass": 56,
+          "taxRateLo": 169,
+          "taxFloor": "219000",
+          "taxRateHi": 94,
+          "taxCap": "56000",
+          "minAmt": "46000",
+          "feeRateLo": 228,
+          "feeFloor": "219000",
+          "payId": "0x614f3ef79dccab874ba5d0cdb527bbea0206b0f43db2f2dd92a644abfbf88868",
+          "envelopePayee": "0x2e03878251ece5c3bde38a1efbb0368251b66af6e80ad0ffa03347945b13b6637563d8aea0a7e808f9e3e3eb05ed459425fe1bda06dfb800542b7e976478671c",
+          "kemVersionPayee": "10000",
+          "envelopeTax": "0x4f5cdc57c546318fd9bcf0098b8b0ee7018df9c9a065aae94b29bab8a5b906c7fcd467220d384e4aeb2beb87335d887347df1e5a642fc03c4cbf7ba21df6f622",
+          "kemVersionTax": "232000"
+        },
+        "proof": "0x586d40ced7344cc002b35f5bb536cfd8f643ba2920afc7ee2e93b981d3b1193a93dfa3dfd066851c82a51e990fd3ee352450eb6efcb464ad1468b62f4a8ed51a",
+        "batch": "7",
+        "nonce": "0",
+        "validUntil": "1800000300",
+        "mode": 0,
+        "relayer": "0x0000000000000000000000000000000000000000",
+        "fee": "0",
+        "feeRecipient": "0x0000000000000000000000000000000000000000"
+      },
+      "structHash": "0x289b68c4159b1cdb58d3dc795252bb8bc22036b1b745e10d56db085ef7229d59"
+    },
     "UARollOverSigned": {
       "typeString": "UARollOverSigned(bytes32 from,bytes32 ua,uint64 expectedPendingSeq,uint64 validUntilBlock,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)",
       "typehash": "0xb71f5239053e29fad66cb12defe9ae4f3341a943dd960259f28692937a0aa1db",

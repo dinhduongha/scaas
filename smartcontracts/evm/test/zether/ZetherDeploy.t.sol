@@ -21,6 +21,9 @@ import {
     ZetherTransferVerifierBls12381,
     ZetherBurnVerifierBls12381
 } from "../../src/zether/ZetherVerifier.sol";
+import {IZetherInnerProductVerifier} from "../../src/zether/IZetherVerifier.sol";
+import {ZetherTaxInnerProductVerifierBls12381} from "../../src/zether/ZetherTaxInnerProduct.sol";
+import {ZetherTaxVerifierBls12381} from "../../src/zether/ZetherTaxVerifier.sol";
 import {SmartKeyAccountFactory} from "../../src/account/SmartKeyAccountFactory.sol";
 import {ZetherLayer} from "../../src/zether/ZetherLayer.sol";
 import {NormalZetherToken} from "../../src/zether/NormalZetherToken.sol";
@@ -300,14 +303,17 @@ contract ZetherDeployTest is Test {
         // T66b: each kind's `implArgs` names its body modules (deployed here for this factory, their own transactions)
         bytes memory zArgs = abi.encode(address(this), kindArgs(2, address(this), ""));
         bytes memory wArgs = abi.encode(address(this), kindArgs(3, address(this), ""));
-        bytes[7] memory codes = [
+        address taxIp = address(new ZetherTaxInnerProductVerifierBls12381(IZetherInnerProductVerifier(ip)));
+        bytes[9] memory codes = [
             type(ZetherDisclosure).creationCode,
             type(ZetherStatements).creationCode,
             type(ZetherInnerProductVerifierBls12381).creationCode,
             abi.encodePacked(type(ZetherTransferVerifierBls12381).creationCode, ipArg),
             abi.encodePacked(type(ZetherBurnVerifierBls12381).creationCode, ipArg),
             abi.encodePacked(type(NormalZetherToken).creationCode, zArgs),
-            abi.encodePacked(type(WrappedZetherToken).creationCode, wArgs)
+            abi.encodePacked(type(WrappedZetherToken).creationCode, wArgs),
+            abi.encodePacked(type(ZetherTaxInnerProductVerifierBls12381).creationCode, ipArg),
+            abi.encodePacked(type(ZetherTaxVerifierBls12381).creationCode, abi.encode(taxIp))
         ];
         Create2Probe probe = new Create2Probe();
         for (uint256 i; i < codes.length; ++i) {
@@ -335,7 +341,7 @@ contract ZetherDeployTest is Test {
 
     // ------------------------------------------------------------------ zether-pool L2 Task 31 (ZAP-0009, ZAP-0080)
 
-    /// The deploy publishes the release pool verifier set as `deps[4]` (`ENV_ZETHER_POOL`) of kinds 2, 3, 10 and 11, its
+    /// The deploy publishes the release pool verifier set as `deps[4]` (`ENV_ZETHER_POOL`) of kinds 2 and 3, its
     /// keys the committed release rows and the deploy's pins equal to them; a kind-2 token of the deployed catalogue with the pool's `DEFAULT` has it on, and
     /// its `mtxSelectors()` names no pool entry (the pre-pool list; `PoolViews.t.sol` checks `_uaAllowed`).
     function test_poolSetIsTheFifthDep() public {
@@ -354,11 +360,17 @@ contract ZetherDeployTest is Test {
             }
             assertEq(pin, d, "the deploy's pin is the release row");
         }
-        uint8[4] memory kinds = [2, 3, 10, 11];
-        for (uint256 i; i < 4; ++i) {
-            address[] memory d = f.tokenEnvOf(IOpenFactory.TokenKind(kinds[i]), 1).deps;
+        for (uint8 k = 2; k <= 3; ++k) {
+            address[] memory d = f.tokenEnvOf(IOpenFactory.TokenKind(k), 1).deps;
             assertEq(d.length, 5, "five deps");
             assertEq(d[4], pool, "deps[ENV_ZETHER_POOL]");
+            address[] memory r = f.tokenEnvOf(IOpenFactory.TokenKind(k + 8), 1).deps;
+            assertEq(r.length, 6, "six deps (ZTX-0025)");
+            assertEq(r[4], address(0), "no pool on kinds 10 and 11 until its taxed verifier exists");
+            for (uint256 i; i < 4; ++i) {
+                assertEq(r[i], d[i], "the base kind's four");
+            }
+            assertEq(r[5], _taxVerifier(h, json, r[2]), "deps[ENV_ZETHER_TAX]");
         }
         IFactoryToken.TokenConfig memory c;
         (c.name, c.symbol, c.decimals, c.features) = ("Z", "Z", 6, 1 << GovernanceBits.PAYABLE);
@@ -381,6 +393,22 @@ contract ZetherDeployTest is Test {
                 assertTrue(s[i] != pool_[k], "a pool entry on mtxSelectors");
             }
         }
+    }
+
+    /// ZTX-0025: the taxed verifier of the deploy, on its own inner-product verifier over the built `ip`; the second store's
+    /// bytes are the prover's `blob_ext()`.
+    function _taxVerifier(DeployHarness h, string memory json, address ip) internal view returns (address tv) {
+        address taxIp = _at(h, bytes.concat(type(ZetherTaxInnerProductVerifierBls12381).creationCode, abi.encode(ip)));
+        tv = _at(h, bytes.concat(type(ZetherTaxVerifierBls12381).creationCode, abi.encode(taxIp)));
+        assertEq(vm.parseJsonAddress(json, ".zether_tax_inner_product_verifier_bls12381"), taxIp);
+        assertEq(vm.parseJsonAddress(json, ".zether_tax_verifier_bls12381"), tv);
+        string memory ext =
+            vm.readFile(string.concat(vm.projectRoot(), "/../vectors/zether/generators_ext_bls12381.json"));
+        assertEq(
+            keccak256(ZetherTaxInnerProductVerifierBls12381(taxIp).generatorsExt()),
+            vm.parseJsonBytes32(ext, ".blobExtKeccak"),
+            "the second store is blob_ext()"
+        );
     }
 
     /// The deploy refuses a pool verifier set that is not the release's before any env names it: a test-key set with no

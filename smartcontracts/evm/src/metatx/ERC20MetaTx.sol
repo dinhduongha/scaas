@@ -354,7 +354,7 @@ abstract contract ERC20MetaTx is ERC20, UAMetaTxBaseCore {
 
     /// @dev The receiver of every `…ToUA` function (CTR-UA-0028): the ledger on and a registered SIGNING derived id; a
     ///      native id belongs to the address twin (`UANotRegistered`).
-    function _requireDerivedReceiver(bytes32 to) internal view {
+    function _requireDerivedReceiver(bytes32 to) internal view virtual {
         _uaOn();
         if (UAKinds.inNativeSpace(to)) revert IUALedger.UANotRegistered(to);
         MtxPipelineLib._checkTo(_registry(), to); // the one receiver rule (internal: inlined, no DELEGATECALL)
