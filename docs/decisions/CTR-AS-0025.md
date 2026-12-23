@@ -7,3 +7,4 @@
 **Source.** `superpowers/specs/2026-11-05-regulated-kinds.md` §13 RK-6, §3.2, the owner's five calls 1 and 2.
 
 Change (owner 2026-11-11, group 3t, [CTR-PQZ-0036](../contracts/pq-zero-knowledge.md#CTR-PQZ-0036); status: BUILT on `ua-mtx-3t`, UNAUDITED): on kinds 12, 13 the verifier fee is a fee leg: its payee, the current verifier UA, is checked as a fee recipient before effects while the fee is not 0.
+Change (owner 2026-12-22; [CTR-GOV-0017](CTR-GOV-0017.md)'s Change of the same day; status: SPECIFIED, nothing built): on the taxed confidential payment the tax account and a non-zero hidden-fee payee are checked as fee recipients before effects, whenever the leg exists (the amount is hidden, so the check does not wait for `fee ≠ 0`).

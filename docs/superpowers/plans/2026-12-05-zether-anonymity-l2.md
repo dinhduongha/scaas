@@ -1095,7 +1095,8 @@ faces; Modify `clients/zether-prover/pool/src/bin/zether-pool-vectors.rs` (`entr
 
 **Closes:** ZAP-0015, ZAP-0016, ZAP-0005 (both guards), ZAP-0045 (the hidden sender), part of ZAP-0014.
 
-**Follow-up to Task 18 (SPECIFIED, before L3 Task 20).** Pin [ZAP-0010](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-0010)'s
+**Follow-up to Task 18 (BUILT, UNAUDITED; mutant list `18b`).** The deposit after a real transfer comes with L3 Task 20's
+auditor rows; until then a counter set in storage, with stand-in verifiers, holds the whole width. Pin [ZAP-0010](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-0010)'s
 counter in the layout and both deposit views (Tasks 24 and 26). First test a hidden deposit at counter zero,
 then one after unrelated transfers by that sender. Check the stored word and both views against the signed
 counter, rebuild the label and `entryRef`, and check a public deposit returns zero. Run red, then update

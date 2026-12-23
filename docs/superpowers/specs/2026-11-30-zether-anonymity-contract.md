@@ -1,6 +1,6 @@
 # Zether anonymity: L2, the contract layer
 
-**Status:** SPECIFIED; ZAP-0010's sender counter is not built. EVM built on branch `zether-pool-l2` (its L2 plan, Tasks 1–27 and 35; the release deploy, the gas rows
+**Status:** SPECIFIED; ZAP-0010's sender counter is BUILT in the EVM (L2 plan, the follow-up to Task 18; UNAUDITED), its auditor's reader is not. EVM built on branch `zether-pool-l2` (its L2 plan, Tasks 1–27 and 35; the release deploy, the gas rows
 and the on-chain group are that plan's Tasks 31, 32 and 36, not built; [zether.md §23](../../contracts/zether.md#23-anonymity-pool-zetherpool)); the BLS12-381 verifiers, the CP construction and the Σ links are new code,
 **UNAUDITED**. Layer L2 of the Zether anonymity design (owner 2026-12-01: one file per layer); the overview,
 [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md), holds the rulings (§1), the scope and the shared Zether
@@ -245,7 +245,7 @@ sendCounter (u64)`,
 three slots. `ref` is the `entryRef` of a hidden deposit (its salt is `t.salt`, kept in its record `R`) and `denomination (u64) ‖ salt (bytes16)`
 of a public one. A label already present reverts `LabelTaken`.
 
-**Sender counter (SPECIFIED).** On a hidden deposit ZAP-0016 stores the checked `t.sendCounter` used for the
+**Sender counter (BUILT, UNAUDITED; the auditor's reader of it, ZAP-0074, is SPECIFIED).** On a hidden deposit ZAP-0016 stores the checked `t.sendCounter` used for the
 label and `entryRef`, before the sender's increment. On a public deposit the field is zero. Only `source`
 distinguishes the two, since a hidden deposit can use counter zero. The field fits after `excluded` in slot
 three (byte offset 10). Both `poolDeposit` and the ordered `poolDeposits` page return it as a named field.
@@ -685,6 +685,20 @@ changeIndex)`. The recipient opens the credit as any incoming transfer (its `pen
 reads `w` from `cWa − x_a·dWa`, a proven ciphertext in state (ZAP-0050), whenever the copy is present: always under
 `FULL`, and under `OPTIONAL` when the withdraw carries it (Codex S-10).
 
+**Change (owner 2026-12-22; SPECIFIED, nothing built): the taxed hidden withdraw is a second entry beside this
+one.** `mtxPoolPayWithTax` ([ZPX-0010](2026-12-22-zether-pool-taxed-payment.md#ZPX-0010)) spends a note through
+the same circuit, keys and public inputs, with `w` the sum of two or three credits (to the seller, the tax account
+and optionally a relayer), its own context type and its own Σ link. For this spec it adds: spend kind 4 in ZAP-0008's
+record (everything else of ZAP-0063's note side unchanged); a credit record of one `R_w` per leg in a store entry
+of its own (`poolTaxCredits[nf]`, never under `poolCredits`, whose reader decodes one `R_w`) and a tax record, both
+returned by a new ordered page view `poolTaxedSpends` beside `poolSpends`; `poolSpends`, `poolCredit` and their
+types are unchanged, a kind 4 position answering with an all-zero credit (ZAP-0066;
+[ZPX-0012](2026-12-22-zether-pool-taxed-payment.md#ZPX-0012)); the keyed
+`poolTaxed(nf)` under ZAP-0066's rule for keyed views (a job's public checks, never a wallet's recovery); one row in
+ZAP-0084's table (anyone sends it; not on the allow-lists; `PERMISSIONLESS`; the relayer's pay is `fee`, and a
+hidden credit where the payment carries one). `mtxPoolWithdrawHidden`, its statement, vectors and gas rows do not
+move.
+
 ### 5.8 Relay paths and type strings
 
 <a id="ZAP-0084"></a>**ZAP-0084 — Relay paths per entry** (owner 2026-12-01; the contract-layer
@@ -1014,7 +1028,7 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   the signature by SSTORE2 at ≈ 1,530 per byte and its code account's creation (controller call 79: its pointer packed,
   so no new slot; a 64 B signature ≈ + 0.1 M, an `mldsa65` one, 3,309 B, ≈ + 5.1 M), plus ≈ 0.05 M regular and the UA
   kind's signature verify; the list's slots and the payment KEM record's pointer list (`setPaymentKemKey`'s store; controller call 106, review R7-C-1) sit at a pinned layout (a `test/v2/layout/` row and `ua-rs`'s layout
-  constants when built), since the payer reads them as storage words; the entry adds
+  constants when built) (spec fix 2026-12-22; owner: no: `test/ua/UAStoreLayout.t.sol` alone pins them today, and the `namespaces.json` rows are those [ZAP-0056](2026-11-30-zether-anonymity-sdk.md#ZAP-0056)'s Change of that day names, PLANNED), since the payer reads them as storage words; the entry adds
   ≈ 1–2 KB to the registry's runtime (the SSTORE2 write is `setPaymentKemKey`'s, so keeping the signature adds
   little), held to the size gate when built (a split is the owner's). Its row is in §10.
   **The payer by UA** (ZAP-0056, PQP-0092; controller call 79, review R4-X-1): a payment by UA alone is built only from
@@ -1211,6 +1225,19 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   the vault already hold, before any balance is shown. Failures stay local: dropped, no read keyed by the note, nothing
   sent back. Tests: a valid resend accepted once; a wrong opening (amount or position) refused; a resend of a spent note
   not shown as a balance; the same opening sent twice, and one the scan already found, merged to one note.
+
+**Change (owner 2026-12-22; SPECIFIED, nothing built): the payment envelope is a second use of this record.** A taxed
+confidential payment may carry its payment metadata sealed to the payee's record of the token's pool family
+(`pqz-pool` on a PQZ token, `zether-pool` on a Zether token), and optionally to the tax account's: no new family,
+record type or registration. The envelope's key is derived from the scheme's shared secret under its own label,
+`scaas/pay-envelope/v1`, with the family and the role in the `info` and the chain, token, recipient, key version and
+`payId` in the associated data; that label is used by no delivery or note of either pool, so one KEM key never yields
+one derived key for two purposes. The envelope names the version it was sealed to; the token checks only that the
+registry holds it. Accepted: whoever holds the record's secret, the holder of an exported view key of a tier that
+carries it included, reads the pool deliveries and the envelopes. The one definition both designs use:
+[PTX-0011](2026-12-22-pqz-taxed-payment.md#PTX-0011). The payer of an envelope authenticates the record as this
+rule's payer does, an `msig` recipient's under the agreement of at least three nodes
+([PTX-0043](2026-12-22-pqz-taxed-payment.md#PTX-0043)).
 
 <a id="ZAP-0055"></a>**ZAP-0055 — Delivery records.** An [off-chain request](2026-11-28-qr-payloads.md#payment-requests)
 or one reconstructed from the registry (ZAP-0054) supplies the pool fields `(chainUid, token,

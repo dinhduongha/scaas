@@ -11,7 +11,7 @@ family: `zether-<family>` on that family's own BLS12-381 host functions (Soroban
 The fork gate already makes EIP-2537 present on every EVM deploy target: the declared fork and the live check of
 [NET-EVM-0006](../networks/evm.md#fork-live-gate)'s Change of 2026-12-21, whose `FORK_NO_EIP2537` refuses the whole
 deploy. This entry is the Zether-specific name beside it, `ZETHER_NO_EIP2537`, for a deploy that still meets a
-failing probe. It is derived from the live probe alone, with no list of chains and no profile field; the contracts'
+failing probe. It is derived from the live probe alone, with no list of chains and no chain profile field; the contracts'
 own refusals stay the authority. The names and the places are
 [zether.md](../contracts/zether.md#zether-no-eip2537).
 **Status.** The contracts' refusals BUILT ([CTR-ZTH-0052](CTR-ZTH-0052.md), `test/zether/ZetherNoEip2537.t.sol`);

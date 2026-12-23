@@ -2190,7 +2190,7 @@ async fn pq_verify_path_is_read_per_kind() {
 async fn precompiled_for_reads_the_signer_and_the_attached_kind() {
     const REG: &str = "0x00000000000000000000000000000000000000ab";
     let t = setup(0, |p, _| p.registry = Some(REG.into())).await;
-    let (profile, _, _) = evm(&t.sdk, "local").unwrap();
+    let (chain_profile, _, _) = evm(&t.sdk, "local").unwrap();
     let set = |to: &str, prefix: String, out: String| {
         let mut c = t.chain.lock().unwrap();
         c.answers.retain(|(a, p, _)| !(a == to && *p == prefix));
@@ -2209,9 +2209,9 @@ async fn precompiled_for_reads_the_signer_and_the_attached_kind() {
     }
     let null = Value::Null;
     let of = |signer: u16, extra: Value| {
-        let (sdk, profile) = (t.sdk.clone(), profile.clone());
+        let (sdk, chain_profile) = (t.sdk.clone(), chain_profile.clone());
         async move {
-            super::gas::precompiled_for(&sdk, &profile, signer, &extra, &Value::Null)
+            super::gas::precompiled_for(&sdk, &chain_profile, signer, &extra, &Value::Null)
                 .await
                 .unwrap()
         }

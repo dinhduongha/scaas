@@ -5,7 +5,8 @@ pragma solidity ^0.8.24;
 ///        of the anonymity contract spec §4 in one struct so its layout is pinned once (`test/v2/layout/namespaces.json`,
 ///        key `zetherPool`). Nothing of it is a UA record. UNAUDITED.
 library ZetherPoolStore {
-    /// ZAP-0010: a deposit's record, three slots: `depositor`, `ref`, then `leafIndex ‖ depositIndex ‖ source ‖ excluded`.
+    /// ZAP-0010: a deposit's record, three slots: `depositor`, `ref`, then `leafIndex ‖ depositIndex ‖ source ‖ excluded ‖
+    /// sendCounter`.
     struct Deposit {
         bytes32 depositor;
         bytes32 ref; // a hidden deposit's `entryRef`; a public one's `denomination (u64) ‖ salt (bytes16)`
@@ -13,6 +14,7 @@ library ZetherPoolStore {
         uint32 depositIndex; // the label's position in `depositLabels` (ZAP-0012)
         uint8 source; // 1 hidden, 2 public
         bool excluded;
+        uint64 sendCounter; // a hidden deposit's signed `t.sendCounter` (its label's and `entryRef`'s); 0 on a public one
     }
 
     /// ZAP-0011: a delivery record, its data by SSTORE2 at `pointer`.

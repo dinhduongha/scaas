@@ -14,6 +14,7 @@ test_sender_gate_probe_equals_deploybase (forge test --ffi). UNAUDITED."""
 import atexit
 import contextlib
 import io
+import json
 import os
 import shutil
 import socket
@@ -213,6 +214,72 @@ def probe_artifact_missing():
         shutil.rmtree(d)
 
 
+def send_retried_with_reidentification():
+    """Review R4-1: a busy answer to a signed transaction (forkcheck._post's 429 / 503, `busy`) is asked again by the
+    recipient `recipients` yields, at most F.RETRIES more times, Retry-After honoured, the node identified against the
+    gated pair right before each attempt; another pair then: FORK_GATE_CHAIN, no further send; a failed identity read
+    then: no further attempt, the busy answer stands; still busy after the last try: the busy answer (fail closed). A
+    plain transport error and every other method are not asked again."""
+    raw_send = "eth_send" + "RawTransaction"  # split: no send site for test_send_sites
+    b0 = "0x" + "b0" * 32
+
+    def busy(after=None):
+        return {
+            "error": {"message": "no answer (HTTPError 429)", "transport": True, "busy": True, "retry_after": after}
+        }
+
+    class N:
+        def __init__(self, sends, ids=()):
+            self.sends, self.ids, self.calls = list(sends), list(ids), []
+
+        def __call__(self, method, params):
+            self.calls.append(method)
+            if method == raw_send:
+                return self.sends.pop(0)
+            idn = self.ids.pop(0) if method == "eth_chainId" and self.ids else "same"
+            if idn == "fail":
+                return T.TRANSPORT
+            if method == "eth_chainId":
+                return {"result": hex(31338 if idn == "other" else 31337)}
+            return {"result": {"hash": b0}}
+
+    def go(n, method=raw_send):
+        slept, held = [], F._sleep
+        F._sleep = slept.append
+        try:
+            return [r(method, ["0x01"]) for r in G.recipients([n], 31337, b0, say=lambda m: None)], slept
+        finally:
+            F._sleep = held
+
+    ok = {"result": "0x" + "11" * 32}
+    n = N([busy("3"), busy(), ok])
+    a, slept = go(n)
+    assert a == [ok] and slept == [3.0, 2 * F.RETRY_BASE], (a, slept)
+    sends = [i for i, m in enumerate(n.calls) if m == raw_send]
+    assert len(sends) == 3 and all(n.calls[i - 2 : i] == ["eth_chainId", "eth_getBlockByNumber"] for i in sends), (
+        n.calls
+    )
+    n = N([busy()] * (F.RETRIES + 1))
+    a, slept = go(n)
+    assert a[0]["error"].get("busy") and n.calls.count(raw_send) == F.RETRIES + 1 and len(slept) == F.RETRIES, a
+    n = N([busy(), ok], ids=["same", "same", "other"])
+    try:
+        go(n)
+        raise AssertionError("another pair at a retry passed")
+    except G.Refused as e:
+        assert "FORK_GATE_CHAIN" in str(e) and n.calls.count(raw_send) == 1, (e, n.calls)
+    n = N([busy(), ok], ids=["same", "same", "fail"])
+    a, _ = go(n)
+    assert a[0]["error"].get("busy") and n.calls.count(raw_send) == 1, (a, n.calls)
+    n = N([T.TRANSPORT, ok])
+    a, slept = go(n)
+    assert a == [T.TRANSPORT] and n.calls.count(raw_send) == 1 and not slept, (a, n.calls)
+    n = N([], ids=["same", "same"])
+    n.sends = None  # a read is passed through as is, never retried
+    a, slept = go(n, "eth_getTransactionReceipt")
+    assert a == [{"result": {"hash": b0}}] and not slept, a
+
+
 def _anvil(fork, extra=()):
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
@@ -366,8 +433,9 @@ def deploy_sh_cases():
 
 
 # The stand-in forge of deploy_sh_batch_switch: a build runs the real forge; the simulation writes a plan of two
-# transactions; a DeploySend batch writes its receipts and counts itself (nothing is sent). After the step SWITCH_AT
-# names ("sim" or "batch1"), the URL's backend switches (the file SWITCH_FLAG).
+# transactions and records the CHAIN_UID it was given (UID_LOG); a DeploySend batch writes its receipts and counts
+# itself (nothing is sent). After the step SWITCH_AT names ("sim" or "batch1"), the URL's backend switches (the file
+# SWITCH_FLAG, holding SWITCH_MODE: "down" fails the block-0 read instead).
 STANDIN = r"""#!/usr/bin/env python3
 import json, os, sys
 a = sys.argv[1:]
@@ -380,6 +448,7 @@ if s in ("Deploy.s.sol", "DeployUAGen.s.sol"):
     d = f"broadcast/{s}/31337/dry-run"
     os.makedirs(d, exist_ok=True)
     json.dump({"transactions": t}, open(d + "/run-latest.json", "w"))
+    open(os.environ["UID_LOG"], "w").write(os.environ.get("CHAIN_UID", "unset"))
     step = "sim"
 else:
     lo = int(a[a.index("--sig") + 3])
@@ -392,7 +461,7 @@ else:
     open(os.environ["SEND_LOG"], "a").write(f"batch {lo}\n")
     step = f"batch{lo + 1}"
 if step == at:
-    open(os.environ["SWITCH_FLAG"], "w").close()
+    open(os.environ["SWITCH_FLAG"], "w").write(os.environ.get("SWITCH_MODE", ""))
 """
 
 
@@ -401,8 +470,9 @@ def deploy_sh_batch_switch():
     on one URL in front of two anvils of one chain id and two genesis blocks (a switching proxy), forge stood in past
     its builds (STANDIN): NET switching to the other genesis after the simulation is FORK_GATE_CHAIN before batch one,
     no batch run; after batch one, FORK_GATE_CHAIN before batch two, one batch run; in both arms (gen-1, through the
-    chain step, and UA_GEN_BOOK). The control: no switch, both batches run. CHAIN_UID is exported (the simulation's
-    word bound), a caller's other value refused before anything is sent."""
+    chain step, and UA_GEN_BOOK). The control: no switch, both batches run. A failed block-0 read before batch one
+    (review R4-2): FORK_GATE_READ, no batch run. The simulation runs under CHAIN_UID, the gated pair's word (review
+    R4-3), a caller's other value refused before anything is sent."""
     if os.environ.get("FORK_GATE_ANVIL") != "1":
         print("skip deploy_sh_batch_switch: FORK_GATE_ANVIL=1 runs it (local)")
         return
@@ -422,7 +492,13 @@ def deploy_sh_batch_switch():
     class Proxy(http.server.BaseHTTPRequestHandler):
         def do_POST(self):  # noqa: N802
             body = self.rfile.read(int(self.headers["Content-Length"]))
-            to = ub if os.path.exists(flag) else ua
+            mode = open(flag).read() if os.path.exists(flag) else None
+            if mode == "down" and json.loads(body).get("params", [None])[:1] == ["0x0"]:
+                self.send_response(503)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            to = ub if mode == "" else ua
             req = urllib.request.Request(to, body, {"content-type": "application/json"})
             out = urllib.request.urlopen(req, timeout=60).read()
             self.send_response(200)
@@ -442,12 +518,20 @@ def deploy_sh_batch_switch():
     with open(fb, "w") as f:
         f.write(STANDIN)
     os.chmod(fb, 0o755)
-    log = os.path.join(t, "sends")
+    log, uids = os.path.join(t, "sends"), os.path.join(t, "uid")
+    word = subprocess.run(
+        [sys.executable, "-I", "script/deploybook.py", "chain-uid", g[0], "31337"],
+        cwd=os.path.join(HERE, ".."),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
     base = {
         "PATH": os.path.join(t, "bin") + os.pathsep + os.environ["PATH"],
         "REAL_FORGE": real,
         "SWITCH_FLAG": flag,
         "SEND_LOG": log,
+        "UID_LOG": uids,
         "DEPLOY_NAME": "local-kp4switch-testnet",
         "DEPLOY_BATCH": "1",
         "DEPLOY_LOG": os.path.join(t, "deploy.log"),
@@ -457,7 +541,7 @@ def deploy_sh_batch_switch():
             for at, runs in (("", 2), ("sim", 0), ("batch1", 1)):
                 if at == "" and not arm:
                     continue  # the control once, in the faster arm
-                for x in (flag, log):
+                for x in (flag, log, uids):
                     if os.path.exists(x):
                         os.remove(x)
                 rc, out = _deploy_sh("evm", url, dict(base, SWITCH_AT=at, **arm))
@@ -465,19 +549,23 @@ def deploy_sh_batch_switch():
                 case = (sorted(arm), at, rc, n)
                 print(f"deploy.sh evm switch {case}: {[x for x in out.splitlines() if 'FORK_GATE_CHAIN' in x][:1]}")
                 assert "[fork-gate] ok" in out and n == runs, (case, out[-1500:])
+                assert open(uids).read().lower() == word.lower(), (case, open(uids).read(), word)
                 if at:
                     want = f"FAIL FORK_GATE_CHAIN: before batch {runs + 1}/2 the RPC reads chain 31337 / {g[1]}"
                     assert rc != 0 and want in out, (case, out[-1500:])
                 else:
                     assert "FORK_GATE_CHAIN" not in out and "batch 2/2 ok" in out, (case, out[-1500:])
-        rc, out = _deploy_sh(
-            "evm", url, dict(base, CHAIN_UID="0x" + "ab" * 32, UA_GEN_BOOK="deployments/none-kp4.json")
-        )
+        for x in (flag, log):
+            if os.path.exists(x):
+                os.remove(x)
+        gen = {"UA_GEN_BOOK": "deployments/none-kp4.json"}
+        rc, out = _deploy_sh("evm", url, dict(base, SWITCH_AT="sim", SWITCH_MODE="down", **gen))
+        n = len(open(log).read().splitlines()) if os.path.exists(log) else 0
+        want = "FAIL FORK_GATE_READ: before batch 1/2 the RPC's chain id or block 0 read failed"
+        assert rc != 0 and want in out and "FORK_GATE_CHAIN" not in out and n == 0, (rc, n, out[-1500:])
+        os.remove(flag)
+        rc, out = _deploy_sh("evm", url, dict(base, CHAIN_UID="0x" + "ab" * 32, **gen))
         assert rc != 0 and "FAIL CHAIN_UID 0xabab" in out and "fork-gate" not in out, out[-800:]
-        sh = open(DEPLOY_SH).read()
-        assert 'export CHAIN_UID="$UID0"' in sh and sh.index('export CHAIN_UID="$UID0"') < sh.index(
-            'say "simulate start'
-        )
     finally:
         srv.shutdown()
         srv.server_close()
@@ -498,6 +586,7 @@ CASES = (
     another_chain_refused,
     unidentified_node_no_verdict,
     probe_artifact_missing,
+    send_retried_with_reidentification,
     anvil_cases,
     deploy_sh_cases,
     deploy_sh_batch_switch,

@@ -1,0 +1,31 @@
+The taxed step B (R_NOTE_OUT_TAX) at n2304-kmax4096: sizes and counts, no timing. UNAUDITED research code.
+command: CAPPED_SLOT=1 pqz-core/research/pool-spike/note_out_tax.sh n2304-kmax4096 (one form per step; full logs local, runs/note-out-tax/)
+tree: this file's commit; preset n 45752 k 952 t 120 l 831; layout L3; the crate's builder, gadgets, prover and verifier
+tags: rows, triples, constraint weights, statement, proof [measured: proved and verified]; bound [the crate's max_len_rows]
+
+step | rc | result
+baseline against the record | 0 | rows 61, statement 55,856 B, bound 206,248 B: equal to max-proof-len.json / stmts.json; floor 14,168,984, state 21,514,860: equal to the contract spec and the forge pin
+form (auditor on, Cauchy) | rows | triples | weights | cells | statement B | bound B | one proof B
+base (op 11) | 61 | 53 | 7,399 | 50,691 | 55,856 | 206,248 | 202,386
+2 legs, 1 group | 63 | 55 | 7,549 | 52,353 | 74,928 | 207,688 | 203,784
+3 legs, 1 group | 64 | 56 | 7,655 | 53,184 | 93,616 | 208,408 | 203,856
+3 legs, 2 groups | 121 | 107 | 14,571 | 100,551 | 112,048 | 249,448 | 246,152
+variants, counts only (rows): 2 legs without bound rows 62, T1 rows only 62, T3 row only 62, T2 without the upper row 63, no auditor 63, Poseidon2 63;
+  3 legs 1 group with the F_min row only 64; 3 legs 2 groups with the F_min row only 120, no bound rows 119, no auditor 120, Poseidon2 121
+tests/tax.rs | 0 | 4 passed: every tax and fee mode at its bounds and one unit outside; proofs of T1, T2 with and without the upper bound,
+  T3, F_min and p_min accepted; refused by the verifier (LinearSum): T one below, T one above, N below minAmt, F one below each floor,
+  cw one over the sum, another amount in the tax leg, its auditor copy or the fee leg, the last group's u under another r
+
+fit [derived, note_out_tax fit]: calldata at the bound; regular = the floor 15,000 + 64 B; state = 1,530 a stored byte, 183,600 a blob, 97,920 a slot
+form | key class | calldata | regular | under 2^24 | stored B | state | regular + state | under 60 M
+base | registry | 221,156 | 14,168,984 | 2,608,232 | 13,621 | 21,514,860 | 35,683,844 | 24,316,156
+base | opening | 227,748 | 14,590,872 | 2,186,344 | 30,165 | 46,827,180 | 61,418,052 | -1,418,052
+2 legs, 1 group | registry | 224,324 | 14,371,736 | 2,405,480 | 13,728 | 21,972,330 | 36,344,066 | 23,655,934
+2 legs, 1 group | opening | 232,548 | 14,898,072 | 1,879,144 | 18,729 | 29,623,860 | 44,521,932 | 15,478,068
+3 legs, 1 group | registry | 225,220 | 14,429,080 | 2,348,136 | 13,944 | 22,498,650 | 36,927,730 | 23,072,270
+3 legs, 2 groups | registry | 279,524 | 17,904,536 | -1,127,320 | 27,192 | 43,051,140 | 60,955,676 | -955,676
+3 legs, 2 groups | opening | 291,012 | 18,639,768 | -1,862,552 | 35,506 | 55,771,560 | 74,411,328 | -14,411,328
+
+other sets (the owner narrowed the run to n2304-kmax4096 on 2026-12-22): counts and derived figures only in the note. Before that word the steps of
+n2048-kmax1024 had all passed (proofs 188,476 / 191,272 / 233,914 B for the three taxed forms, tests 4 passed) and the four proofs of
+n2560-kmax16384 (228,904 / 231,444 / 293,466 B); its tests were stopped and are not claimed. n2816-kmax65536 has no PQZH and no pool.

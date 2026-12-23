@@ -11,3 +11,6 @@ r3-e12-raw-send-unchecked | killed | python3 -I script/test_entry_gates.py e2e_s
 r3-e12-first-attempt-only | killed | python3 -I script/test_entry_gates.py e2e_send_reidentified
 r3-3-ctx-ignored-at-gate | killed | python3 -I script/test_entry_gates.py e2e_gate_checks_ctx
 11 mutants, 11 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 21d mutants at commit cf90cfbcf (name | outcome | test)
+r3-e10-raw-send-retried | killed | python3 -I script/test_forkcheck.py rate_limit_retried
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

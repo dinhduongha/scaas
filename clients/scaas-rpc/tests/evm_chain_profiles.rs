@@ -449,7 +449,7 @@ async fn a_sticky_read_stays_on_one_endpoint_and_retries_a_moved_head() {
 }
 
 /// Spec 2026-12-21-pq-kind-path KP-2's reader test (plan Task 9): over a fixture table (never the committed one) whose
-/// `ethereum-hoodi` row declares `pqPaths`, every profile reads as over the committed table.
+/// `ethereum-hoodi` row declares `pqPaths`, every chain profile reads as over the committed table.
 #[test]
 fn a_declaring_row_reads_as_committed() {
     let have = std::fs::read_to_string(format!("{EVM}/chain-uids.json")).unwrap();

@@ -28,8 +28,8 @@ deploy-time probe is PLANNED. Normative: [networks/evm.md](../networks/evm.md#NE
 
 **Change (owner 2026-12-21; owner: yes; BUILT on branch `pq-kind-path`, the commits and tests in [networks/evm.md](../networks/evm.md#fork-live-gate); passed on a Nethermind copy; UNAUDITED).** Every EVM deploy target runs Amsterdam, and the deploy
 checks on the live chain that EIP-2537 (BLS12-381 precompiles) and EIP-8037 (state gas) are active; without either
-the deploy is refused. The declared fork is not enough: `forkcheck.py set-gate` reads the profile's `evmFork` only and
-exempts `scaas-testnet` and `local-…-testnet` from a profile file, and a chain can declare Amsterdam and lack one of
+the deploy is refused. The declared fork is not enough: `forkcheck.py set-gate` reads the chain profile's `evmFork` only and
+exempts `scaas-testnet` and `local-…-testnet` from a chain profile file, and a chain can declare Amsterdam and lack one of
 its EIPs (the SCaaS testnet runs it without EIP-7954). So two live checks run before any transaction, by zero-send
 calls, one named refusal each, `FORK_NO_EIP2537` and `FORK_NO_EIP8037`, on every EVM chain, the SCaaS testnet and the
 local chains included, and a check that cannot be made refuses. They bind every entry that sends a creation of these

@@ -54,7 +54,8 @@ NAMESPACES = "smartcontracts/evm/test/v2/layout/namespaces.json"
 ZPOOL_WRAPPERS = ["ua-c", "ua-py", "ua-go", "ua-cs", "ua-cxx", "ua-qt", "ua-dart-frb"]
 
 JOBS = {
-    # clients/clientkeys: the default-set cell's e2e.py --self-test builds its messages through it (follow-up FF-2);
+    # contract-evm's output also starts contract-evm-pins, contract-evm-build and contract-evm-release.
+    # clients/clientkeys: contract-evm-pins' e2e.py --self-test builds its messages through it (follow-up FF-2);
     # clients/ua-rs and clients/zether-prover: its step builds ua-rs's zether_pool_history, the prover of state.json
     "contract-evm": ["smartcontracts/evm/", "clients/clientkeys/", "clients/ua-rs/", "clients/zether-prover/"]
     + SC

@@ -3065,6 +3065,15 @@ on `pqzOpening`** (owner 2026-11-13; spec K3-0001, K3-0001b). BUILT (`PqzThreeKe
   opening `offchain-token` record: is it drawn and released only by the ua-rs facade path (`facade/pqz.rs` `install` /
   `held`), with no holder check, or can `wallet::reconstruct_pqz_seed` serve it? Settled by naming where that seed is
   drawn and which path may release it, then a test that the other path refuses it.
+  **Answer, SPECIFIED, nothing built (owner 2026-12-23: an `msig` holder of an opening token is supported before the
+  freeze; until it is built a wallet refuses a send to an `msig` on such a token):**
+  [2026-12-23-pqz-msig-opening-keys.md](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md). The seed is drawn in
+  the operator's wallet store and serves a held handle with the holder check; the registry-class facade refuses it
+  ([MOK-0001](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0001),
+  [MOK-0003](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0003)); a rebuild from shares installs it
+  only with its opening key checked ([MOK-0005](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0005)).
+  No wallet puts the group's own value under a key version without an admitted handle and a stored proof, and a
+  shield only under the latest version (MOK-0003).
 
 <a id="CTR-PQZ-0038"></a>**CTR-PQZ-0038** — **Split randomness and `PQZL_SPLIT_ID` on opening tokens; the existing ids move in the same
 build** (owner 2026-11-13; spec K3-0004, K3-0004b). BUILT (`pqz-core`: `pqzl/rust/src/rel.rs`, `pqzl/src/pqz_rel.c`, `pqz-stmt`
@@ -3120,6 +3129,10 @@ tokens. A group's seed goes to each of its recipients, so legs sharing a group w
 from payments. The later form is one group per leg (each with its auditor copy), `M` extra `u` and a second new relation; not in
 this build. Tokens without the opening keep op 7.
 
+**Change (owner 2026-12-22; SPECIFIED, nothing built).** Op 7 stays unsupported on an opening token; the taxed
+confidential payment `R_TX_TAX` is offered there with several randomness groups in one relation, one seed per group,
+grouped by trust ([decisions](../decisions/CTR-PQZ-0039.md), [CTR-PQZ-0056](../decisions/CTR-PQZ-0056.md)).
+
 <a id="CTR-PQZ-0040"></a>**CTR-PQZ-0040** — **The sealed opening** (owner 2026-11-13; spec K3-0006). BUILT (`pqz-ffi` `opening.rs`,
 `ffi/tests/opening.rs`, `opening.json`; the contracts check the lengths and keep the openings in the op blob: `PqzThreeKeys.t.sol`
 opening rows). One opening per reader
@@ -3161,7 +3174,7 @@ transfers move for every class.
   `SeedReused`, since its GCM key and nonce and its PQZ randomness (`u`, `u_f`, `v_f`) would repeat. The credit is its
   fingerprint `keccak256("SCAAS-PQZ-SEAL-GUARD-V1" ‖ chainUid ‖ token ‖ P(u) ‖ party(to) ‖ [party(auditor)] ‖ P(u_f) ‖
   P(v_f))`, `party = ua ‖ be8(keyVersion) ‖ keccak256(pk) ‖ keccak256(kemPk) ‖ P(v)`: every input the build's `seed_enc`
-  fixes; both openings of one credit share it. A `seed_enc` whose leg expansion does not give the credit's `u` is
+  fixes; both openings of one credit share it. A pool step B's `seed_out` is to take the auditor's UA and both opening KEM keys' hashes too ([PQP-0064](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0064)'s Change of 2026-12-23, SPECIFIED), so a rebuild to another opening key or auditor is another seed, never `SeedReused`. A `seed_enc` whose leg expansion does not give the credit's `u` is
   `Refused` (K3-0007 step 6), as are `seal`'s own refusals. In memory and caller-owned, at most 4,096 seeds, then `Full`
   (never evicts); every error gives no opening; it keeps a SHA3-256 hash of `seed_enc` only. Caller rule: one `Sealer`
   per wallet process, for its life. Limit: one process; a restart forgets, and across processes

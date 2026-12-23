@@ -506,10 +506,16 @@ def rate_limit_retried():
         a = run([500])
         assert a["error"].get("transport") and plan["calls"] == 1 and not slept, (a, plan, slept)
         # review R3-E-10 (owner ruling 2026-12-22): a signed transaction is never posted again by the transport (the
-        # backend may have switched during the backoff); the sender's next attempt identifies the node first
-        for codes in ([429], [503]):
-            a = run(codes, method="eth_send" + "RawTransaction")  # split: no send site for test_send_sites
+        # backend may have switched during the backoff); the sender's next attempt identifies the node first. Review
+        # R4-1: the answer says busy and carries Retry-After for that attempt (fork_live_gate.recipients); other errors not
+        for codes, after in (([429], "4"), ([503], None)):
+            a = run(codes, after, method="eth_send" + "RawTransaction")  # split: no send site for test_send_sites
             assert a["error"].get("transport") and plan["calls"] == 1 and not slept, (codes, a, plan, slept)
+            assert a["error"].get("busy") is True and a["error"].get("retry_after") == after, a
+        a = run([500], method="eth_send" + "RawTransaction")
+        assert plan["calls"] == 1 and "busy" not in a["error"], a
+        a = run([429] * (f.RETRIES + 1))
+        assert "busy" not in a["error"], a  # a read's last busy answer: the transport error, nothing asks it again
     finally:
         f._sleep = held
         srv.shutdown()

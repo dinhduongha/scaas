@@ -2245,11 +2245,11 @@
       "kind": "gov_router",
       "fresh": true,
       "gas": 5158000,
-      "measured": 5157447,
+      "measured": 5157453,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_fresh_zetherpool1271",
       "regular": {
         "gas": 5060000,
-        "measured": 5059527,
+        "measured": 5059533,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_fresh_zetherpool1271_regular"
       }
     },
@@ -2258,11 +2258,11 @@
       "kind": "gov_router",
       "fresh": false,
       "gas": 5060000,
-      "measured": 5059527,
+      "measured": 5059533,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_used_zetherpool1271",
       "regular": {
         "gas": 5060000,
-        "measured": 5059527,
+        "measured": 5059533,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_used_zetherpool1271_regular"
       }
     }

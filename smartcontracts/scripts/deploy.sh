@@ -275,13 +275,19 @@ case "$FAMILY" in
         }
         # review R3-A-11 (owner ruling 2026-12-22): right before each forge batch, NET still reports the gated pair (chain
         # id and block 0), else FORK_GATE_CHAIN and nothing more sent; the window between this read and forge's own send
-        # is accepted (the spec's §7)
+        # is accepted (the spec's §7); a failed read of either is FORK_GATE_READ (review R4-2), nothing more sent
         onpair() {
-            local c g
+            local c g m
             c="$(cast chain-id --rpc-url "$NET" 2>/dev/null)" || c=
             g="$(cast block 0 --field hash --rpc-url "$NET" 2>/dev/null)" || g=
-            [ "$c" != "$C" ] || [ "$g" != "$G0" ] || return 0
-            say "FAIL FORK_GATE_CHAIN: before $1 the RPC reads chain ${c:-?} / ${g:-?}, not the gated $C / $G0; nothing more sent"
+            if [ -z "$c" ] || [ -z "$g" ]; then
+                m="FORK_GATE_READ: before $1 the RPC's chain id or block 0 read failed"
+            elif [ "$c" != "$C" ] || [ "$g" != "$G0" ]; then
+                m="FORK_GATE_CHAIN: before $1 the RPC reads chain $c / $g, not the gated $C / $G0"
+            else
+                return 0
+            fi
+            say "FAIL $m; nothing more sent"
             [ -f "$J.prev" ] && mv "$J.prev" "$J" || rm -f "$J"
             exit 1
         }
