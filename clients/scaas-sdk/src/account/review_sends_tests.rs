@@ -286,6 +286,7 @@ async fn a_part_stored_meanwhile_is_landed() {
         let view = select("expandedKeyOf(bytes32)");
         let head = (REGISTRY.to_string(), view, format!("0x{all}"));
         c.head_answers.push(head);
+        c.finalized = 0x18; // the head 0x20
     }
     assert!(
         acc.quote_registry_write(ws[0].clone())
@@ -294,7 +295,11 @@ async fn a_part_stored_meanwhile_is_landed() {
             .is_some(),
         "stored at the head alone"
     );
-    t.chain.lock().unwrap().head_answers.clear();
+    {
+        let mut c = t.chain.lock().unwrap();
+        c.head_answers.clear();
+        c.finalized = 0x20;
+    }
     cached(0xc1, 0xc2);
     assert!(
         acc.quote_registry_write(ws[0].clone())
