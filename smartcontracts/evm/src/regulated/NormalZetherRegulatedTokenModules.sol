@@ -17,6 +17,7 @@ import "./NormalZetherRegulatedTokenCore.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";
 import "../zether/ITransferDisclosure.sol";
+import "../zether/IZetherTaxToken.sol";
 import "../zether/IZetherToken.sol";
 import "../zether/IZetherVerifier.sol";
 import "../zether/ZetherTypes.sol";
@@ -912,6 +913,19 @@ contract NormalZetherRegulatedTokenZ is NormalZetherRegulatedTokenCore {
 
     function verifier() external view onlyDelegated returns (IZetherVerifier _p0) {
         return _verifierBody();
+    }
+
+    function proofSystemIdTax() external view onlyDelegated returns (bytes32 _p0) {
+        return _proofSystemIdTaxBody();
+    }
+
+    function taxStatement(IZetherTaxToken.ZetherTaxPay calldata t, bytes32 envelopeBinding)
+        external
+        view
+        onlyDelegated
+        returns (bytes memory _p0)
+    {
+        return _taxStatementBody(t, envelopeBinding);
     }
 }
 

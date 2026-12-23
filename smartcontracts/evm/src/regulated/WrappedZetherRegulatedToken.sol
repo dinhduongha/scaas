@@ -18,6 +18,7 @@ import "./WrappedZetherRegulatedTokenCore.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";
 import "../zether/ITransferDisclosure.sol";
+import "../zether/IZetherTaxToken.sol";
 import "../zether/IZetherToken.sol";
 import "../zether/IZetherVerifier.sol";
 import "../zether/ZetherTypes.sol";
@@ -446,6 +447,9 @@ interface IWrappedZetherRegulatedTokenAbi {
     error ListAccountZero();
     error ComplianceRegistryNotSet();
     error ListHolderMissing(uint8 bit);
+    error PayEnvelopeLength(uint8 role, uint256 length);
+    error PayEnvelopeWithoutPayId();
+    error PayEnvelopeNoKey(bytes32 ua, uint64 version);
 }
 
 /// @title WrappedZetherRegulatedToken: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA
@@ -1575,5 +1579,13 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
 
     function wrapToUA(address, uint256, bytes32) external payable returns (uint256 _p0) {
         _forward(_MW);
+    }
+
+    function proofSystemIdTax() external view returns (bytes32 _p0) {
+        _forwardView(_MZ);
+    }
+
+    function taxStatement(IZetherTaxToken.ZetherTaxPay calldata, bytes32) external view returns (bytes memory _p0) {
+        _forwardView(_MZ);
     }
 }

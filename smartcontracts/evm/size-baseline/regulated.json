@@ -35,11 +35,11 @@
   "NormalRegulatedToken": 18325,
   "NormalRegulatedTokenA": 27613,
   "NormalRegulatedTokenP": 29381,
-  "NormalZetherRegulatedToken": 26630,
+  "NormalZetherRegulatedToken": 26770,
   "NormalZetherRegulatedTokenA": 25900,
   "NormalZetherRegulatedTokenO": 26515,
   "NormalZetherRegulatedTokenP": 30398,
-  "NormalZetherRegulatedTokenZ": 26116,
+  "NormalZetherRegulatedTokenZ": 26618,
   "WrappedPqzRegulatedToken": 25553,
   "WrappedPqzRegulatedTokenO": 34443,
   "WrappedPqzRegulatedTokenP": 31587,
@@ -48,9 +48,9 @@
   "WrappedRegulatedToken": 24127,
   "WrappedRegulatedTokenP": 29816,
   "WrappedRegulatedTokenW": 28925,
-  "WrappedZetherRegulatedToken": 33864,
+  "WrappedZetherRegulatedToken": 34046,
   "WrappedZetherRegulatedTokenO": 26536,
   "WrappedZetherRegulatedTokenP": 30945,
   "WrappedZetherRegulatedTokenW": 29900,
-  "WrappedZetherRegulatedTokenZ": 31247
+  "WrappedZetherRegulatedTokenZ": 31773
 }

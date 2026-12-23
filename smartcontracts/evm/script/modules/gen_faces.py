@@ -277,6 +277,17 @@ CONF_TAX_ERRORS = [
     ]
 ]
 
+# The taxed payment from the confidential balance (ZTX-0020 to ZTX-0025; `ZetherTaxLib`, `IZetherTaxToken`): what it raises
+ZETHER_TAX = ("NormalZetherRegulatedToken", "WrappedZetherRegulatedToken")
+ZETHER_TAX_ERRORS = [
+    f"    error {e};"
+    for e in [
+        "PayEnvelopeLength(uint8 role, uint256 length)",
+        "PayEnvelopeWithoutPayId()",
+        "PayEnvelopeNoKey(bytes32 ua, uint64 version)",
+    ]
+]
+
 
 def abi_iface(k):
     """`I<k>Abi` (controller 2026-11-09, option B): the pre-split face's events and errors that the face does not declare
@@ -307,6 +318,8 @@ def abi_iface(k):
     if k in CONF_TAX:
         er += CONF_TAX_ERRORS
         ev += CONF_TAX_EVENTS
+    if k in ZETHER_TAX:
+        er += ZETHER_TAX_ERRORS
     return (
         f"""
 /// @notice The events and errors of `{k}` before the split (d142b57c) that its core does not declare: the face's ABI lists them

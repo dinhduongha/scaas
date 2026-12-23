@@ -6,6 +6,7 @@ import {IZetherToken} from "../zether/IZetherToken.sol";
 import {WrappedZetherTokenCore} from "../zether/WrappedZetherTokenCore.sol";
 import {ZetherLayer} from "../zether/ZetherLayer.sol";
 import {ZetherLib} from "../zether/ZetherLib.sol";
+import {ZetherTaxLib} from "../zether/ZetherTaxLib.sol";
 import {ZetherTypes} from "../zether/ZetherTypes.sol";
 import {WrappedTokenCore} from "../metatx/WrappedTokenCore.sol";
 import {WrappedLib} from "../metatx/WrappedLib.sol";
@@ -33,13 +34,14 @@ abstract contract WrappedZetherRegulatedTokenCore is WrappedZetherTokenCore, Reg
         RegulatedBase(implArgs)
     {}
 
-    /// @dev The base kind's env checks, restated for the second base.
+    /// @dev A taxed release's env (ZTX-0025): six dependencies without the pool, seven with it; the base kind's checks run
+    ///      inside on its own positions.
     function _validateEnv(IFactoryToken.ChainEnv calldata env)
         internal
         view
         override(MetaTokenBase, WrappedZetherTokenCore)
     {
-        WrappedZetherTokenCore._validateEnv(env);
+        ZetherTaxLib.validateEnv(env.deps, env.hedera, env.registry);
     }
 
     function kind() public pure override(MetaTokenBase, WrappedZetherTokenCore) returns (uint8) {

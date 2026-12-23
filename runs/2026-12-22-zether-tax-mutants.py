@@ -17,6 +17,7 @@ from mutants_lib import main
 
 ZP = "clients/zether-prover"
 CK = "clients/clientkeys"
+EVM = "smartcontracts/evm"
 CAPPED = "" if os.environ.get("CAPPED_SCOPE") else "../../scripts/capped "
 
 
@@ -30,8 +31,13 @@ def ck(file, name):
     return f"cd {CK} && node --test --test-name-pattern='{name}' test/{file}"
 
 
+def forge(path, name):
+    """One forge test at the default set, by its name in one file."""
+    return f"cd {EVM} && {CAPPED}forge test --match-path '{path}' --match-test '^{name}\\('"
+
+
 TASKS = {}
-ORDER = ["Z1", "Z2", "Z3", "Z4", "Z5", "Z6", "ZR", "Z7", "ZF", "Z8", "Z9"]
+ORDER = ["Z1", "Z2", "Z3", "Z4", "Z5", "Z6", "ZR", "Z7", "ZF", "Z8", "Z9", "ZC1"]
 DEFS = Path(__file__).parent / "mutants" / "zether-tax"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"

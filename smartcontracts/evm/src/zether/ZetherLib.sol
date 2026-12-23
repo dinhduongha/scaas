@@ -99,6 +99,22 @@ library ZetherLib {
         mapping(uint32 => bytes) auditorKeys;
         /// @dev The epoch of an audited transfer made at `auditorEpoch != 0` (absent: 0), spec §7.
         mapping(bytes32 => uint32) entryAuditorEpoch;
+        /// @dev The taxed payment's record (ZTX-0023; written and read by `ZetherTaxLib` on kinds 10 and 11 only).
+        mapping(bytes32 => TaxRecord) taxedEntries;
+        /// @dev `(ua, pendingSeq)` → the `entryRef` of the taxed payment whose leg was that credit; 0 for any other credit.
+        mapping(ZetherTypes.UA => mapping(uint64 => bytes32)) taxedCredits;
+    }
+
+    /// @notice A landed taxed payment (ZTX-0023), three words: the envelopes' SSTORE2 contract (0 without one), the class
+    ///         (0: not a taxed payment), the flags (`ZetherTaxLib.FLAG_*`) and the counter before the increment; the
+    ///         sender; `payId` (unwritten when 0). Never the words the class had.
+    struct TaxRecord {
+        address envelopes;
+        uint8 taxClass;
+        uint8 flags;
+        uint64 sendCounter;
+        bytes32 fromUA;
+        bytes32 payId;
     }
 
     /// @notice A pool deposit's transfer leg (Zether anonymity overview §2, ZAP-0015 (7)): with `on`, the one receiver key
@@ -201,11 +217,11 @@ library ZetherLib {
         keccak256("ZetherRollOver(bytes32 ua,uint64 accSeq,uint64 expectedPendingSeq,uint64 validUntilBlock)");
     bytes32 private constant TH_SET_MODE =
         keccak256("ZetherSetRollOverMode(bytes32 ua,uint8 mode,uint64 modeNonce,uint64 validUntilBlock)");
-    bytes32 private constant TH_G1 = keccak256("G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)");
+    bytes32 internal constant TH_G1 = keccak256("G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)");
     bytes32 private constant TH_SINGLE = keccak256(
         "ZetherSingle(uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,G1 yFrom,G1 yTo,G1 cOut,G1 dOut,G1 cDeb,G1 cAud)G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)"
     );
-    bytes32 private constant TH_LEG =
+    bytes32 internal constant TH_LEG =
         keccak256("ZetherLeg(G1 yTo,G1 cOut,G1 cAud,G1 dAud)G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)");
     bytes32 private constant TH_MULTI = keccak256(
         "ZetherMulti(uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,uint256 decoyFee,G1 yFrom,G1 dOut,G1 cDeb,ZetherLeg[] legs,bytes sealedMemo)G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)ZetherLeg(G1 yTo,G1 cOut,G1 cAud,G1 dAud)"
@@ -275,7 +291,7 @@ library ZetherLib {
     ///      `OpenFactory._supports` first) and a failed call that used all of it reverts `BadInit`: a starved or costly
     ///      answer never reads as "does not answer", so the negative probe of the burn verifier fails closed too (spec 3r
     ///      §5.6 N3; Fable 3r3s3t P3-9).
-    function _answers(address target, bytes4 sel) private view returns (bool) {
+    function _answers(address target, bytes4 sel) internal view returns (bool) {
         uint256 g = gasleft();
         if (g < _PROBE_GAS * 64 / 63 + _PROBE_GAS_MARGIN) revert IZetherToken.BadInit();
         (bool ok, bytes memory r) = target.staticcall{gas: _PROBE_GAS}(abi.encodeWithSelector(sel));
@@ -795,7 +811,7 @@ library ZetherLib {
         return keccak256(abi.encode(TH_UNWRAP, x));
     }
 
-    function _hash(IZetherToken.G1 calldata g) private pure returns (bytes32) {
+    function _hash(IZetherToken.G1 calldata g) internal pure returns (bytes32) {
         return keccak256(abi.encode(TH_G1, g));
     }
 
@@ -999,7 +1015,7 @@ library ZetherLib {
         Prepared memory pp,
         uint256 amount,
         bytes32 recipient
-    ) private view returns (bytes memory) {
+    ) internal view returns (bytes memory) {
         return bytes.concat(
             abi.encode(op, psid, block.chainid, c.chainUid, c.token, c.tag, c.binding, uint256(a.sendCounter)),
             abi.encode(uint256(a.accSeq), pp.fee, pp.beneficiary, amount, recipient, uint128(pp.salt), pp.memoHash),
@@ -1078,7 +1094,7 @@ library ZetherLib {
     /// @dev `accSeq`, `sendCounter` and `block.number ≤ validUntilBlock` (review C0-9, the PQZ header's rule; the word
     ///      is in the statement, so the proof binds it).
     function _checkSeqs(Acct memory a, uint64 provedAccSeq, uint64 provedSend, uint256 validUntil)
-        private
+        internal
         view
         returns (uint64, uint256)
     {
@@ -1090,13 +1106,13 @@ library ZetherLib {
 
     /// @dev `confidentialFee` when a beneficiary is named: any UA (CTR-ZTH-0005's Change of 2026-12-08), which the token
     ///      checks under an unshield's recipient rule (`ZetherLayer._requireBeneficiary`).
-    function _innerFee(Ctx memory c, ZetherTypes.UA beneficiary) private pure returns (uint256) {
+    function _innerFee(Ctx memory c, ZetherTypes.UA beneficiary) internal pure returns (uint256) {
         if (ZetherTypes.UA.unwrap(beneficiary) == bytes32(0)) return 0;
         return c.fee;
     }
 
     /// @dev Registered on the verifier's curve.
-    function _requireRegistered(Ctx memory c, ZetherTypes.UA ua) private view {
+    function _requireRegistered(Ctx memory c, ZetherTypes.UA ua) internal view {
         if (!registeredOn(c.registry, ua)) revert IZetherToken.AccountNotRegistered(ua);
     }
 
@@ -1128,18 +1144,18 @@ library ZetherLib {
 
     /// @dev The inner fee leaves the shielded set (D19, CTR-ZTH-0051): `totalShielded -= fee`; the layer then moves
     ///      `fee · shieldScale` public units from `SHIELD_POOL` to the beneficiary's public balance (no `pend_ben`).
-    function _payFee(ZetherStorage storage s, Prepared memory pp) private {
+    function _payFee(ZetherStorage storage s, Prepared memory pp) internal {
         if (pp.fee != 0) s.totalShielded -= pp.fee;
     }
 
     /// @dev `sendCounter_f++` once; the `entryRef` of this debit (with the counter before the increment).
-    function _sent(ZetherStorage storage s, Ctx memory c, Prepared memory pp) private returns (bytes32) {
+    function _sent(ZetherStorage storage s, Ctx memory c, Prepared memory pp) internal returns (bytes32) {
         s.acct[pp.from].sendCounter = pp.sendCounter + 1;
         return entryRefOf(c, pp.from, pp.sendCounter);
     }
 
     /// @dev `acc_f −= (C_deb + [fee]G, D_out)`.
-    function _debit(Ctx memory c, Account storage a, bytes memory cDeb, bytes memory dOut, uint256 fee) private {
+    function _debit(Ctx memory c, Account storage a, bytes memory cDeb, bytes memory dOut, uint256 fee) internal {
         bytes memory cc = c.ver.g1Sub(_pt(a.accC, c.p), cDeb);
         if (fee != 0) cc = c.ver.g1Sub(cc, c.ver.g1MulBase(fee));
         a.accC = cc;
@@ -1275,7 +1291,7 @@ library ZetherLib {
 
     /// @dev Spec §7: an audited transfer (`C_aud ≠ O`; one leg tells for all, `_auditorPoint`) made at `auditorEpoch ≠ 0`
     ///      records its epoch next to its record. Epoch 0 writes nothing.
-    function _auditorEntry(ZetherStorage storage s, bytes32 entryRef, bytes memory cAud) private {
+    function _auditorEntry(ZetherStorage storage s, bytes32 entryRef, bytes memory cAud) internal {
         uint32 e = s.auditorEpoch;
         if (e != 0 && !_isO(cAud)) s.entryAuditorEpoch[entryRef] = e;
     }
@@ -1317,7 +1333,7 @@ library ZetherLib {
 
     /// @dev `Y_a` of the statement (CTR-ZTH-0042) by the token's auditor mode: `NONE` takes every `C_aud_j = O` (`Y_a = O`);
     ///      `FULL` every `C_aud_j ≠ O` (the key); `OPTIONAL` either, all or nothing across the legs (a mix reverts).
-    function _auditorPoint(Ctx memory c, uint256 nOff, uint256 m) private pure returns (bytes memory) {
+    function _auditorPoint(Ctx memory c, uint256 nOff, uint256 m) internal pure returns (bytes memory) {
         if (c.auditorMode == ZetherTypes.AuditorMode.NONE) {
             if (nOff != m) revert IZetherToken.AuditorForbidden();
             return new bytes(c.p);

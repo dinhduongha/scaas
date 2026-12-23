@@ -32993,6 +32993,48 @@
     "vis": "external",
     "domain": "token-meta",
     "group": "A"
+   },
+   {
+    "sel": "d4fe0b9b",
+    "sig": "proofSystemIdTax()",
+    "name": "proofSystemIdTax",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "6351d344",
+    "sig": "taxStatement(IZetherTaxToken.ZetherTaxPay,bytes32)",
+    "name": "taxStatement",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IZetherTaxToken.ZetherTaxPay calldata t",
+     "bytes32 envelopeBinding"
+    ],
+    "names": [
+     "t",
+     "envelopeBinding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
    }
   ],
   "WrappedZetherRegulatedToken": [
@@ -38140,6 +38182,48 @@
     "vis": "external",
     "domain": "wrapped",
     "group": "W"
+   },
+   {
+    "sel": "d4fe0b9b",
+    "sig": "proofSystemIdTax()",
+    "name": "proofSystemIdTax",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
+   },
+   {
+    "sel": "6351d344",
+    "sig": "taxStatement(IZetherTaxToken.ZetherTaxPay,bytes32)",
+    "name": "taxStatement",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IZetherTaxToken.ZetherTaxPay calldata t",
+     "bytes32 envelopeBinding"
+    ],
+    "names": [
+     "t",
+     "envelopeBinding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IZetherTaxToken"
+    ],
+    "vis": "external",
+    "domain": "zether-tax",
+    "group": "Z"
    }
   ],
   "NormalPqzRegulatedToken": [
@@ -49687,7 +49771,8 @@
    "IGovernance",
    "IRescuable",
    "IZetherToken",
-   "IRegulatedToken"
+   "IRegulatedToken",
+   "IZetherTaxToken"
   ],
   "WrappedZetherRegulatedToken": [
    "IERC5267",
@@ -49704,7 +49789,8 @@
    "IWrappedToken",
    "IZetherToken",
    "IZetherWrappedToken",
-   "IRegulatedToken"
+   "IRegulatedToken",
+   "IZetherTaxToken"
   ],
   "NormalPqzRegulatedToken": [
    "IERC5267",
@@ -49783,6 +49869,7 @@
   "ZetherPoolTypes": "src/zether/pool/ZetherPoolTypes.sol",
   "ZetherWrappedLib": "src/zether/ZetherWrappedLib.sol",
   "PqzWrappedLib": "src/pqz/PqzWrappedLib.sol",
-  "IConfidentialTax": "src/regulated/IRegulatedToken.sol"
+  "IConfidentialTax": "src/regulated/IRegulatedToken.sol",
+  "IZetherTaxToken": "src/zether/IZetherTaxToken.sol"
  }
 }

@@ -22,6 +22,9 @@ import {HederaLib} from "../src/hedera/HederaLib.sol";
 import {TradeLib} from "../src/trade/TradeLib.sol";
 import {ZetherLib} from "../src/zether/ZetherLib.sol";
 import {ZetherWrappedLib} from "../src/zether/ZetherWrappedLib.sol";
+import {ZetherTaxLib} from "../src/zether/ZetherTaxLib.sol";
+import {ZetherTaxInnerProductVerifierBls12381} from "../src/zether/ZetherTaxInnerProduct.sol";
+import {ZetherTaxVerifierBls12381} from "../src/zether/ZetherTaxVerifier.sol";
 import {ZetherPoolLib} from "../src/zether/pool/ZetherPoolLib.sol";
 import {ZetherPoolSpendLib} from "../src/zether/pool/ZetherPoolSpendLib.sol";
 import {PoseidonBls} from "../src/zether/pool/PoseidonBls.sol";
@@ -2028,6 +2031,17 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         if (underlying) (l[7], l[8]) = (address(WrappedLib), address(ZetherWrappedLib));
     }
 
+    /// @notice The closure of kinds 10 and 11: the base kind's, `RegulatedLib`, and `ZetherTaxLib` last (ZTX-0025; the face's
+    ///         and module Z's link reference; it links `ZetherLib`).
+    function _zetherRegulatedLibs(bool underlying) internal view returns (address[] memory l) {
+        address[] memory r = withRegulatedLib(_zetherLibs(underlying));
+        l = new address[](r.length + 1);
+        for (uint256 i; i < r.length; ++i) {
+            l[i] = r[i];
+        }
+        l[r.length] = address(ZetherTaxLib);
+    }
+
     /// @notice Any chain but Hedera (CTR-ZTH-0052; `_deployTokenFactory` requires the EIP-2537 probe first, and a chain
     ///         without EIP-2537 would revert at the inner-product verifier): `ZetherStatements`,
     ///         `ZetherDisclosure`, the BLS12-381 inner-product verifier (the generators, ~14 M gas) and the transfer and
@@ -2059,11 +2073,24 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
             _zetherReleases(f, reg, smartKeyAccountImpl, deps);
             f.setTokenKindEnabled(IOpenFactory.TokenKind.NORMAL_ZETHER, true, f.chainUid());
             f.setTokenKindEnabled(IOpenFactory.TokenKind.WRAPPED_ZETHER, true, f.chainUid());
-            _deployZetherRegulated(f, reg, smartKeyAccountImpl, deps);
+            _deployZetherRegulated(f, reg, smartKeyAccountImpl, _taxedDeps(deps, ip));
         }
         vm.serializeAddress("deploy", "zether_disclosure", dis);
         vm.serializeAddress("deploy", "zether_registry", reg); // = ua_registry
         vm.serializeAddress("deploy", "zether_statements", zetherStatements);
+    }
+
+    /// @notice ZTX-0025: the six dependencies of a taxed release of kinds 10 and 11 without the pool, over the base kinds'
+    ///         four: position 4 (`ENV_ZETHER_POOL`) zero until the pool's taxed verifier exists (Part 2), position 5 the
+    ///         taxed verifier, on its own inner-product verifier (which derives and stores 128 more generators, one
+    ///         transaction of its own) over the built `ip`. JSON `zether_tax_{inner_product_,}verifier_bls12381`.
+    function _taxedDeps(address[] memory base, IZetherInnerProductVerifier ip) internal returns (address[] memory d) {
+        ZetherTaxInnerProductVerifierBls12381 taxIp = new ZetherTaxInnerProductVerifierBls12381{salt: salt}(ip);
+        d = new address[](6);
+        (d[0], d[1], d[2], d[3]) = (base[0], base[1], base[2], base[3]);
+        d[5] = address(new ZetherTaxVerifierBls12381{salt: salt}(taxIp));
+        vm.serializeAddress("deploy", "zether_tax_inner_product_verifier_bls12381", address(taxIp));
+        vm.serializeAddress("deploy", "zether_tax_verifier_bls12381", d[5]);
     }
 
     /// @notice ZAP-0009: the sha256 of the pool release's final transcript (`POOL_TRANSCRIPT_SHA256`, the committed
@@ -2077,8 +2104,8 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     bytes internal constant POOL_RELEASE_KEY_DIGESTS =
         hex"aea904caca5bc1a5f2084a9e2f5387a205f01d03ca3175ecfabd6214fe827962a39e2de6896e8bac40a3dc5743a7fa9e6bbd8b36a1869117a51c490ce749e330ed31b9f1e19582b3698e588b322cb89de89c1fb00eac06c6f289b50398a054aca795a0f31c9a05046d8cbfc2221a36ffa6a594ef8375a757fef1316b175ba10806bb68c48409ccb53afd76cd85b56d9d9e38e12025136362b297eb98a1ee0ec168e13769532a3b0354df24b4a58beeb59a19a96560db9d6407973ec19a6612809b2303abbb5903efb651aa8ca2cf493bc7d0e2b0705db9067de2e793a31d1b31c2357a499d8a9bc40b99416194b6468bf767ed08a0d8c867f7c43df938411c1f7bb2e92e9412f9fbe0f5fa3b552d45c69a72e1357abd306f7676ad4ee890dfe24c9ba5ec278b3dbe4b9f0c6d1709ab15c2edf4f4c8dc625ade028aa03e340818f3abc3f8691d6938077d47217d39fec78276a6cdbd56a2f04909a2d73daca6c822e9556aa4d8ae9c7d8466b803b77475c90fdd6792646c96f15ef59b1b480dbd34666fed37d317cff2f22db8afff068394cc539e3f901d55bc33289350fac6cdcea9fab13657ad036032636f7924701174286edef0c0fec6583999111d1d2518d3b77c53ade5e2566ffc59c7fa2033ed3522ce7e4a5fef3d476f584d91dddbbcf484677abfca77d2161059d9db76e08d0d646660c9be988ee60c643bf15604551558496143f1c03a94d1d142e13c15aa30c4157458d607dea89556a24c86150c97e5d6ee5fe84155d27c39478dae3270de5e23ab47c575748aad3c975761e6a102e02fd315b05cf8e9840b4e284932e18dabde83048579a55d305aef16f609b8";
 
-    /// @notice The pool verifier set (zether-pool L2 Task 31; ZAP-0009, ZAP-0080), `deps[ENV_ZETHER_POOL]` of kinds 2, 3,
-    ///         10 and 11: `ZetherPoolVerifier` by CREATE2 with `DEPLOY_SALT`, forge linking its key libraries
+    /// @notice The pool verifier set (zether-pool L2 Task 31; ZAP-0009, ZAP-0080), `deps[ENV_ZETHER_POOL]` of kinds 2 and
+    ///         3 (10 and 11 carry it again with the pool's taxed verifier, ZTX-0025): `ZetherPoolVerifier` by CREATE2 with `DEPLOY_SALT`, forge linking its key libraries
     ///         (`ZetherPoolKeys`, `ZetherPoolKeysPart0..2`). Tests put a test-key set here.
     function _poolVerifierSet() internal virtual returns (address) {
         return address(new ZetherPoolVerifier{salt: salt}());
@@ -2226,7 +2253,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     }
 
     /// @notice Regulated-kinds spec §6.1 (plan T30): with the Zether stack, env version 1 of `NORMAL_ZETHER_REGULATED` (10)
-    ///         and `WRAPPED_ZETHER_REGULATED` (11), each its base kind's `deps` and link closure with `RegulatedLib` added,
+    ///         and `WRAPPED_ZETHER_REGULATED` (11), each `_taxedDeps`' six `deps` and `_zetherRegulatedLibs`' link closure,
     ///         the releases, version 1, each refused first by `_requireReleaseGas`, `implArgs` the canonical
     ///         `ComplianceRegistry` runtime's code hash (F-11), then both kinds enabled. JSON
     ///         `implementation_{normal,wrapped}_zether_regulated_bls12381`. Never on Hedera (`ZetherLayer`).
@@ -2240,7 +2267,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
             "NormalZetherRegulatedToken",
             type(NormalZetherRegulatedToken).creationCode,
             coreArgs,
-            _env(f, reg, smartKeyAccountImpl, false, deps, withRegulatedLib(_zetherLibs(false)))
+            _env(f, reg, smartKeyAccountImpl, false, deps, _zetherRegulatedLibs(false))
         );
         address w = _kindRelease(
             f,
@@ -2248,7 +2275,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
             "WrappedZetherRegulatedToken",
             type(WrappedZetherRegulatedToken).creationCode,
             coreArgs,
-            _env(f, reg, smartKeyAccountImpl, false, deps, withRegulatedLib(_zetherLibs(true)))
+            _env(f, reg, smartKeyAccountImpl, false, deps, _zetherRegulatedLibs(true))
         );
         vm.serializeAddress("deploy", "implementation_normal_zether_regulated_bls12381", n);
         vm.serializeAddress("deploy", "implementation_wrapped_zether_regulated_bls12381", w);

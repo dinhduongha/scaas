@@ -47,9 +47,9 @@ export function create3Address({ factory, creatorId, contractClass, kind, salt }
 }
 
 /** The env bytes of a clone: `chainUid ‖ registry ‖ govRouter ‖ smartKeyAccountImpl ‖ hedera ‖ nDeps ‖ deps ‖ nParams ‖
- *  params` (at most 5 deps, 2 params; zether-pool L2 Task 13, was 4). */
+ *  params` (at most 7 deps, 2 params; ZTX-0025, was 5). */
 export function chainEnvBytes({ chainUid, registry, govRouter, smartKeyAccountImpl, hedera, deps = [], params = [] }) {
-  if (deps.length > 5 || params.length > 2) throw new Error("ChainEnv: at most 5 deps and 2 params");
+  if (deps.length > 7 || params.length > 2) throw new Error("ChainEnv: at most 7 deps and 2 params");
   return concatBytes(
     b32(chainUid, "chainUid"),
     addr(registry),
