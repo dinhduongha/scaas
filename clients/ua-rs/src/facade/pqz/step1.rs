@@ -194,12 +194,13 @@ impl PqzKey {
             return Err(Error::Argument);
         }
         let (u, v) = s.ct.split_at_checked(PK_BYTES).ok_or(Error::Argument)?;
+        let counter = u64_word(s.send_counter);
         let leg = OwnLeg {
             id: &s.id,
             chain_uid: &s.chain_uid,
             token: &s.token,
             from_ua: &s.from_ua,
-            send_counter: s.send_counter,
+            send_counter: &counter,
             salt: &s.salt,
             pk_f: &self.pk,
             pk_t: pk_pool,
@@ -223,10 +224,12 @@ impl PqzKey {
         let (Some(pk_t), Some(v_t)) = (d.pk_t, d.v_t) else {
             return Err(Error::Argument);
         };
-        if pk_t != pk_pool {
+        let w = |i: usize| d.header.get(i).ok_or(Error::Argument);
+        // to the sink under its key; the token word's high bytes clear (Codex part A A-3, review OA-3)
+        if pk_t != pk_pool || *w(st::H_TO)? != crate::pqz_pool_sink() {
             return Err(Error::Argument);
         }
-        let w = |i: usize| d.header.get(i).ok_or(Error::Argument);
+        only_low(w(st::H_TOKEN)?, 20)?;
         let low = |i: usize, n: usize| w(i)?.get(32 - n..).ok_or(Error::Argument);
         let leg = OwnLeg {
             id: &step1_system(w(st::H_ID)?)?,
@@ -235,7 +238,7 @@ impl PqzKey {
                 .try_into()
                 .map_err(|_| Error::Argument)?,
             from_ua: w(st::H_FROM)?,
-            send_counter: lo_u64(w(st::H_SEND_COUNTER)?, 0, 8)?,
+            send_counter: w(st::H_SEND_COUNTER)?,
             salt: low(st::H_SALT, 16)?
                 .try_into()
                 .map_err(|_| Error::Argument)?,
@@ -301,7 +304,7 @@ mod vectors {
                 chain_uid: &[0; 32],
                 token: &[0; 20],
                 from_ua: &[0; 32],
-                send_counter: 0,
+                send_counter: &[0; 32],
                 salt: &[0; 16],
                 pk_f: &self.pk,
                 pk_t: pk_pool,

@@ -379,7 +379,10 @@ nested object, and hands the key itself to the prover: `key`, `revealSecret` and
 `pqz_set()` names the build's set; a token's `proofSystemId` of another set is `PqzSetMismatch` before anything is parsed. BUILT.
 
 <a id="CLI-UAL-0007"></a>**CLI-UAL-0007** — **The external-key interface is fixed and tested; device implementations are phase 2.**
-Every signing path goes through `trait Signer { key_ref, sign_request }`; `UaKey` and `NativeKey` implement it, the `UASig`, typed,
+Every signing path goes through `trait Signer { key_ref, sign_request, wallet_store }`; `wallet_store` names the wallet store the
+key's secret lives in (an identity only), has no default, and is `None` for an external device's key: a wrapper answers for the
+key it wraps, and a call that builds from one wallet's seed refuses a wallet key of another (`Argument`), while an external key's
+binding to that wallet is its caller's. `UaKey` and `NativeKey` implement it, the `UASig`, typed,
 transaction, key-proof and raw-digest builders take `&dyn Signer` (`sign_typed_by`, `sign_transaction_by`, `sign_key_proof_by`,
 `sign_digest_by`). `SignRequest` has no public constructor. `ua-rs` normalises a device's answer (low-s, `v`) and verifies it
 against the `KeyRef` under the request's role before returning it, else `ExternalSignature`. `ExternalKey` (every build; owner

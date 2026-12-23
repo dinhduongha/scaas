@@ -30,7 +30,7 @@ use crate::ua_portable::{Inner, MemberSig, MsigAt, UASig};
 use crate::wallet::{
     confirmed, encode_atom, from_hex, msig_holds_pqz, msig_slot_sig_current, msig_slot_sig_pool,
     pool_digest, pqz_pool_typed_data, to_hex, ua_sig, ua_sig_pool, Error, Expect, KeyRef,
-    PoolFamily, PqzPoolPayee, Result, Signer, Slot, StoreId, TypedData,
+    PoolFamily, PqzPoolPayee, PqzPoolRagequitPayout, Result, Signer, Slot, StoreId, TypedData,
 };
 use crate::{Domain, UAError};
 use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
@@ -334,8 +334,8 @@ impl PqzPoolSpend {
 
 /// The signature of the `PqzPoolRagequitAuth` of the ragequit `op` (every field of `PqzPoolRagequit` by name) and `proof`,
 /// by its depositor, once `shown` ([`Expect::PqzPoolRagequit`]) rebuilds it. `proofHash` is computed here from `proof`'s
-/// bytes: no proof, no signature (`Argument`). `UAPqzHolder`, `Argument` (another UA's deposit, a value its type refuses)
-/// or `PolicyRefused` otherwise, nothing signed.
+/// bytes: no proof, no signature (`Argument`). `UAPqzHolder`, `Argument` (another UA's deposit, a value its type refuses, a
+/// public payout of 0, which the token refuses) or `PolicyRefused` otherwise, nothing signed.
 pub fn sign_ragequit(
     domain: &PqzPoolDomain,
     op: &Value,
@@ -356,7 +356,16 @@ pub fn sign_ragequit(
     if !matches!(shown, Expect::PqzPoolRagequit { .. }) {
         return Err(Error::PolicyRefused);
     }
-    by.sign(&confirmed(&td, shown)?)
+    let signed = confirmed(&td, shown)?;
+    // payout 1 of 0, shown and built: the token's `PoolPayoutKind` (PQP-0030; Codex part A B-4)
+    if let Expect::PqzPoolRagequit {
+        payout: PqzPoolRagequitPayout::Public { value: 0 },
+        ..
+    } = shown
+    {
+        return Err(Error::Argument);
+    }
+    by.sign(&signed)
 }
 
 /// The signature of the `PqzPoolAspRoot` `root` (every field by name) by the pool's `aspUA`, once `shown`

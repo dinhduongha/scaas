@@ -16,7 +16,7 @@ TASKS["amount"] = [
     ("checked-shown-as-stated", [(_FA, "            checked: key.is_some(),\n", "            checked: false,\n")], _AMT, "a key, shown as stated"),
     ("key-store-unchecked", [(_FA, "            one_store(k.store_id(), s)?;\n", "            let _ = one_store(k.store_id(), s);\n")], _AMT, "the key of another store"),
     ("leg-refusal-as-argument", [(_FB, "            LegCheck::Refused => Err(Error::PolicyRefused),\n", "            LegCheck::Refused => Err(Error::Argument),\n")], ua_test("--features vectors --test no_oracle -- --exact a_cosigners_amount_answers_no_crafted_query"), "query 0, 0"),
-    ("another-receiver", [(_FB, "        if pk_t != pk_pool {\n            return Err(Error::Argument);\n        }\n", "")], _READ, "not the sink's key"),
+    ("another-receiver", [(_FB, "        if pk_t != pk_pool || *w(st::H_TO)? != crate::pqz_pool_sink() {\n", "        if *w(st::H_TO)? != crate::pqz_pool_sink() {\n")], _READ, "not the sink's key"),
     # the leg's check by itself
     ("leg-not-compared", [(_FL, "        let same = enc.0.u[..].ct_eq(l.u) & v_eq;\n", "        let same = enc.0.u[..].ct_eq(l.u) | v_eq;\n")], _LEG, "op 1: recipient's key changed"),  # B0 item 9: `|` takes a leg whose u alone compares; the recipient's key changes v, not u
     ("leg-another-key-refused", [(_FL, "        if l.pk_f != self.pk {\n            return Err(Error::Argument);\n        }\n", "")], _LEG, "another key debited"),

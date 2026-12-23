@@ -1237,6 +1237,7 @@ fn a_cosigners_amount_answers_no_crafted_query() {
     word(st::H_ID, &st::PQZL_ID);
     word(st::H_CHAIN_ID, &st::u64_word(1));
     word(st::H_FROM, &A);
+    word(st::H_TO, &scaas_ua::pqz_pool_sink());
     word(st::H_SEND_COUNTER, &st::u64_word(1));
     word(st::H_CHAIN_UID, &uid);
     stmt[HEADER_BYTES..HEADER_BYTES + PK_BYTES].copy_from_slice(&k.pk());
@@ -1244,6 +1245,15 @@ fn a_cosigners_amount_answers_no_crafted_query() {
     stmt[to..to + PK_BYTES].copy_from_slice(&vectors_pqz_pool_sink_key(&uid).unwrap());
     let u_at = to + PK_BYTES + st::CT_BYTES;
     let (keys, decrypts) = (key_uses(), vectors_decrypts());
+    // a statement whose receiver is not the sink, under the sink's key: no step 1, refused before the key (A-3)
+    let mut to_ua = stmt.clone();
+    to_ua[32 * st::H_TO..32 * st::H_TO + 32].copy_from_slice(&A);
+    assert_eq!(
+        hidden_deposit_amount(&to_ua, &k).err(),
+        Some(Error::Argument),
+        "to a UA"
+    );
+    assert_eq!(key_uses(), keys, "to a UA: the key unused");
     let polys = s.len() / 64;
     for (j, off) in (0..polys).flat_map(|j| [(j, 0), (j, -1)]) {
         let (u, v) = query(j, off);

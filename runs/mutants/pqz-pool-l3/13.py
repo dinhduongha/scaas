@@ -183,9 +183,10 @@ TASKS["13"] = [
     # the cosigner
     (
         "cosign-any-deposit",
-        [(_D13, "    shown_is(shown.terms.rebuilt(&auth)? == digest)?;\n    shown_is(shown.payee", "    shown_is(shown.payee")],
+        [(_D13, "    shown_is(shown.terms.rebuilt(&auth)? == digest)?;\n    // the statement's own header", "    // the statement's own header")],
         _COSIGN,
-        # B0 item 9: the rebuilt digest is the check of every term; the first changed is the pool
+        # B0 item 9: the rebuilt digest is the check of every shown term; the first changed is the pool (measured again after B-1:
+        # the statement's own digest in a changed domain is refused as Argument, which the test does not take)
         "changed: pool",
     ),
     *(
@@ -222,7 +223,7 @@ TASKS["13"] = [
     # review round 1: I1 (the reads that shape the commitment), M1, M2, M3
     ("step1-reads-unagreed", [(_D13, "        agreed(a.modes.reads_agreed)?;\n        let (set, m) = instance(a.token)?;\n", "        let (set, m) = instance(a.token)?;\n")], _AGREED, "step 1 on reads that did not agree"),
     ("public-reads-unagreed", [(_D13, "        agreed(a.modes.reads_agreed)?;\n        let (t, d)", "        let (t, d)")], _AGREED, "a public deposit on reads that did not agree"),
-    ("cosign-reads-unagreed", [(_D13, "    agreed(modes.reads_agreed)?;\n    let (digest, payee, member)", "    let (digest, payee, member)")], _AGREED, "a cosigner of step 1, no agreement"),
+    ("cosign-reads-unagreed", [(_D13, "    agreed(modes.reads_agreed)?;\n    // no proof, no signature", "    // no proof, no signature")], _AGREED, "a cosigner of step 1, no agreement"),
     ("cosign-public-reads-unagreed", [(_D13, "    agreed(modes.reads_agreed)?;\n    let (digest, bound, member)", "    let (digest, bound, member)")], _AGREED, "a public cosigner, no agreement"),
     ("verification-line-dropped", [(_D13, "        if step1 && relayed {\n", "        if step1 && relayed && other_owner && !other_owner {\n")], _t13("a_relayed_step1_and_its_cosigner"), "VerificationStated"),
     ("payee-key-checked-at-the-seal", [(f"{UA}/src/facade/pqz_pool/request.rs", "            return kem_pk_check(&self.kem_pk);\n", "            return Ok(());\n")], _t13("deposits_refuse_a_foreign_or_malformed_request"), "scheme 2: no key used"),

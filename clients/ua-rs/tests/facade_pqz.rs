@@ -1265,12 +1265,13 @@ fn a_leg_is_checked_or_refused_or_a_fault() {
         d.header[st::H_SALT][16..].try_into().unwrap(),
     );
     let (apk, bpk, cpk, zpk) = (a.pk(), b.pk(), c.pk(), z.pk());
+    let (c8, c9) = (st::u64_word(8), st::u64_word(9));
     let leg7 = |j: usize| OwnLeg {
         id: &PQZL_ID,
         chain_uid: &[0xC1; 32],
         token: &[0x11; 20],
         from_ua: &[0xA1; 32],
-        send_counter: 9,
+        send_counter: &c9,
         salt: &sm,
         pk_f: &apk,
         pk_t: [&bpk, &zpk][j],
@@ -1280,7 +1281,7 @@ fn a_leg_is_checked_or_refused_or_a_fault() {
         v: m.v(j),
     };
     let leg1 = OwnLeg {
-        send_counter: 8,
+        send_counter: &c8,
         salt: &s1,
         pk_t: d.pk_t.unwrap(),
         aud: d.form.audited(),
@@ -1289,6 +1290,19 @@ fn a_leg_is_checked_or_refused_or_a_fault() {
         v: d.v_t.unwrap(),
         ..leg7(0)
     };
+    // op 7 with M = 4 (OA-4), proved before the count of decryptions starts
+    let (k4, k5) = (w.pqz_key(4, 0).unwrap(), w.pqz_key(5, 0).unwrap());
+    let four = json!([{"pk": hx(&b.pk()), "ua": hx(&[0xB0; 32]), "amount": 1}, {"pk": hx(&z.pk()), "ua": hx(&[0xB1; 32]), "amount": 2},
+        {"pk": hx(&k4.pk()), "ua": hx(&[0xB2; 32]), "amount": 3}, {"pk": hx(&k5.pk()), "ua": hx(&[0xB3; 32]), "amount": 4}]);
+    let req4 = merge(
+        header(9),
+        json!({"proofSystemId": hx(&PQZL_ID), "legs": four, "pkA": hx(&c.pk()), "T": hx(&balance(&a, 1000)), "mode": "HASH", "memoHash": hx(&[0xD1; 32])}),
+    );
+    let stmt4 = h(&call(&a, "rawProveTransferMulti", &req4).unwrap()["stmt"]);
+    let Stmt::Multi(m4) = st::parse(7, &stmt4).unwrap() else {
+        panic!()
+    };
+    let s4: [u8; 16] = m4.header[st::H_SALT][16..].try_into().unwrap();
     let decrypts = vectors_decrypts();
     let read = |l: &OwnLeg| match a.vectors_leg_amount(l) {
         Ok(LegCheck::Checked(x)) => Ok(Some(x.get())),
@@ -1308,6 +1322,10 @@ fn a_leg_is_checked_or_refused_or_a_fault() {
     };
     for (n, l) in [("op 1", leg1), ("op 7", leg7(1))] {
         let (u, v) = (flip(l.u, 7), flip(l.v, 7));
+        // the counter word as the statement holds it: +1, and +2^64 (its high bytes are no less the word: CTR-PQZ-0019, A-1)
+        let (next, high) = (flip(l.send_counter, 31), flip(l.send_counter, 23));
+        let (next, high): ([u8; 32], [u8; 32]) =
+            (next.try_into().unwrap(), high.try_into().unwrap());
         for (what, x) in [
             (
                 "chainUid",
@@ -1333,7 +1351,14 @@ fn a_leg_is_checked_or_refused_or_a_fault() {
             (
                 "sendCounter",
                 OwnLeg {
-                    send_counter: l.send_counter + 1,
+                    send_counter: &next,
+                    ..l
+                },
+            ),
+            (
+                "sendCounter + 2^64",
+                OwnLeg {
+                    send_counter: &high,
                     ..l
                 },
             ),
@@ -1348,6 +1373,15 @@ fn a_leg_is_checked_or_refused_or_a_fault() {
             ("u", OwnLeg { u: &u, ..l }),
             ("v", OwnLeg { v: &v, ..l }),
             ("v cut", OwnLeg { v: &l.v[8..], ..l }),
+            // cut at its end: the high digits must not go missing (OA-1, A-2)
+            (
+                "v cut at its end",
+                OwnLeg {
+                    v: &l.v[..l.v.len() - 8],
+                    ..l
+                },
+            ),
+            ("v empty", OwnLeg { v: &[], ..l }),
             ("u empty", OwnLeg { u: &[], ..l }),
         ] {
             assert_eq!(read(&x), Ok(None), "{n}: {what} changed");
@@ -1364,6 +1398,37 @@ fn a_leg_is_checked_or_refused_or_a_fault() {
             "{n}: no recipient's key"
         );
     }
+    // The limit the docs state (review F1, OA-2): a genuine leg with `Δ·δ` added to lane i of `v` is the encryption of digit
+    // `d_i + δ` under the same randomness: `Checked` as that amount while `d_i + δ ≤ 15`, else `Refused`. Op 1's 77 is 0x4D.
+    let shift = |v: &[u8], i: usize, d: u64| {
+        let mut v = v.to_vec();
+        let lane = u64::from_be_bytes(v[8 * i..8 * i + 8].try_into().unwrap());
+        let moved = (lane % st::Q + d * st::DELTA.unsigned_abs()) % st::Q;
+        v[8 * i..8 * i + 8].copy_from_slice(&moved.to_be_bytes());
+        v
+    };
+    let (up, over) = (shift(leg1.v, 1, 1), shift(leg1.v, 0, 3));
+    assert_eq!(
+        read(&OwnLeg { v: &up, ..leg1 }),
+        Ok(Some(0x5D)),
+        "digit 1 moved by 1"
+    );
+    assert_eq!(
+        read(&OwnLeg { v: &over, ..leg1 }),
+        Ok(None),
+        "digit 0 moved past 15"
+    );
+    // op 7 with M = 4: leg 3 sits in the second group of three legs (OA-4)
+    let fpk = k5.pk();
+    let leg3 = OwnLeg {
+        salt: &s4,
+        pk_t: &fpk,
+        multi: Some((4, 3)),
+        u: m4.u(3 / st::legs_per_group(true)),
+        v: m4.v(3),
+        ..leg7(1)
+    };
+    assert_eq!(read(&leg3), Ok(Some(4)), "op 7, M = 4: leg 3");
     let past = OwnLeg {
         multi: Some((2, 2)),
         ..leg7(0)

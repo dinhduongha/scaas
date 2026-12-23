@@ -221,8 +221,10 @@ fn typehash_rows() {
             let td = pqz_pool_typed_data(name, &arr(&tk["address"]), chain, &uid, &r["args"]);
             let ctx = td.unwrap().struct_hash().unwrap();
             let stmt = bytes(&rows(r["rowFile"].as_str().unwrap()).unwrap()["stmt"]);
-            assert!(
-                stmt.as_chunks::<32>().0.contains(&ctx),
+            // the header's `ctx` word itself (word 5, bytes 160..192), not any word that happens to equal it (P2-9, A-4)
+            assert_eq!(
+                stmt.get(160..192),
+                Some(&ctx[..]),
                 "{} {name}: the statement's ctx word",
                 tk["variant"]
             );
@@ -492,6 +494,32 @@ fn sign_ragequit_refused_on_changed_term() {
             Some(Error::Argument)
         );
         assert_eq!(c.count(), 0, "nothing signed");
+    }
+}
+
+/// Payout 1 of 0 (shown and struct alike) is one the token refuses (`PoolPayoutKind`, PQP-0030 "payout 1: `amount > 0`"):
+/// `Argument`, nothing signed; 1 is signed (Codex part A B-4).
+#[test]
+fn sign_ragequit_public_zero_refused() {
+    let w = wallet();
+    let k = w.ua_key(0x0131, 0, 0).unwrap();
+    let ua = ua_of(&k);
+    let c = Counted::new(&k);
+    let by = PqzPoolSigner::Ua(&c);
+    for value in [0u64, 1] {
+        let mut op = ragequit(ua, false);
+        op["amount"] = json!(value.to_string());
+        let shown = ragequit_shown(ua, PqzPoolRagequitPayout::Public { value });
+        let r = sign_ragequit(&domain(), &op, PROOF, &shown, &by);
+        if value == 0 {
+            assert_eq!(
+                (r.err(), c.count()),
+                (Some(Error::Argument), 0),
+                "0: refused, nothing signed"
+            );
+        } else {
+            assert!(r.is_ok() && c.count() == 1, "1: signed");
+        }
     }
 }
 

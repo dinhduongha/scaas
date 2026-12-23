@@ -798,6 +798,15 @@ fn step1_refusal_before_key() {
         registry: None,
     };
     bad("an msig slot", run(&account, t, Some(&slot)));
+    // Codex part A B-3: the sink as the fee's beneficiary, which the token reserves (`PoolSinkReserved`)
+    let sink = PqzPoolStep1Terms {
+        beneficiary: scaas_ua::pqz_pool_sink(),
+        ..t
+    };
+    bad(
+        "the sink as the beneficiary",
+        run(&account, sink, Some(&by)),
+    );
     assert_eq!(run(&account, t, Some(&by)), None, "control");
 }
 
@@ -1638,6 +1647,51 @@ fn cosign_hidden_deposit_over_the_attestation() {
     let e = cosign_hidden_deposit(&d.stmt, &d.proof, 0, None, LINEAGE, &ok, &v, &theirs);
     assert_eq!(e.err(), Some(Error::Argument), "another group's slot");
     assert_eq!(c.count(), 0);
+    // Codex part A B-1 (review F5): a header word the shown terms replace, changed in the statement alone
+    // (a chain word not the domain's is a value the typed data refuses: `Argument`)
+    let (refused, argument) = (Some(Error::PolicyRefused), Some(Error::Argument));
+    for (what, at, want) in [
+        ("fee", st::H_FEE, refused),
+        ("from", st::H_FROM, refused),
+        ("chainUid", st::H_CHAIN_UID, argument),
+    ] {
+        let mut x = d.stmt.clone();
+        x[32 * at + 31] ^= 1;
+        let e = g.slot(&c, g.index(&g.b), |by| {
+            cosign_hidden_deposit(&x, &d.proof, 0, None, LINEAGE, &ok, &v, by)
+        });
+        let e = e.err();
+        assert_eq!((e, c.count()), (want, 0), "a header word changed: {what}");
+    }
+    // B-3: the sink as the fee's beneficiary, which the token reserves (`PoolSinkReserved`): by name, nothing signed
+    let sink = PqzPoolStep1Shown {
+        terms: PqzPoolStep1Terms {
+            beneficiary: scaas_ua::pqz_pool_sink(),
+            ..ok.terms
+        },
+        ..ok.clone()
+    };
+    let e = sign(d, &sink, &v, 0).err();
+    assert_eq!(
+        (e, c.count()),
+        (Some(Error::Argument), 0),
+        "the sink as the beneficiary"
+    );
+    // B-2: an attested empty proof, which can never land: nothing signed
+    let mut auth = d.auth.clone();
+    auth["proofHash"] = json!(hx(&keccak256(&[])));
+    let empty = keep(PqzPoolHiddenDeposit {
+        proof: vec![],
+        auth,
+        ..d.clone()
+    });
+    let ve = g.verified(record(empty), Some(&r), false);
+    let e = sign(empty, &ok, &ve, 0).err();
+    assert_eq!(
+        (e, c.count()),
+        (Some(Error::Argument), 0),
+        "an attested empty proof"
+    );
     // both members sign
     let op1 = purpose_tag("zether-auth").unwrap();
     let s = sign(d, &ok, &v, 0).unwrap();
@@ -1692,6 +1746,11 @@ fn a_cosigner_with_the_key_checks_the_amount() {
     // what the holder of the key is shown is what the statement holds, whatever a proposal says
     let checked = hidden_deposit_amount(&d.stmt, &w.key).unwrap();
     assert_eq!((checked.amount(), checked.checked()), (AMOUNT, true));
+    // the counter word whole (CTR-PQZ-0019; Codex part A A-1): + 2^64 is another location, where the leg is not this key's
+    let mut high = d.stmt.clone();
+    high[32 * st::H_SEND_COUNTER + 23] ^= 1;
+    let e = hidden_deposit_amount(&high, &w.key).err();
+    assert_eq!(e, Some(Error::PolicyRefused), "the counter + 2^64");
     let more = PqzPoolStep1Terms {
         amount: AMOUNT + 1,
         ..t

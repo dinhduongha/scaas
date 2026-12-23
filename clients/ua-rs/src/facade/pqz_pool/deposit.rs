@@ -284,6 +284,15 @@ impl PqzPoolStep1Terms {
         pqz_auth_typed_data(&d.contract, d.chain_id, &d.chain_uid, &m)?.digest()
     }
 
+    /// `Argument` for terms the token refuses whatever was shown: the sink as the fee's beneficiary (`PoolSinkReserved`,
+    /// PQP-0005's reserved ids; Codex part A B-3). The builder asks it before the proof, a cosigner before its signature.
+    fn checked(&self) -> Result<()> {
+        if self.beneficiary == crate::pqz_pool_sink() {
+            return Err(Error::Argument);
+        }
+        Ok(())
+    }
+
     /// The header's envelope word: the binding, the mode and, direct on `OFFCHAIN`, the verifier fee.
     fn binding(&self) -> Word {
         bind_mode(&self.envelope, self.mode, self.verification)
@@ -411,6 +420,11 @@ pub struct PqzPoolPublicDepositBuilt {
     pub digest: [u8; 32],
     /// `None` for an `msig`, whose members sign by [`cosign_public_deposit`].
     pub signature: Option<PqzPoolSignature>,
+}
+
+/// `Argument` for no proof: a signature over none signs what can never land.
+fn some_proof(proof: &[u8]) -> Result<()> {
+    (!proof.is_empty()).then_some(()).ok_or(Error::Argument)
 }
 
 /// `PolicyRefused` unless what was shown is what is built.
@@ -576,6 +590,7 @@ impl PqzPoolSpend {
         let (set, m) = instance(a.token)?;
         let (t, uid) = (&a.terms, &a.token.chain_uid);
         shown_is(shown.terms == *t)?;
+        t.checked()?;
         self.depositor(a.token, &t.pool, by)?;
         if t.depositor != self.0.ua {
             return Err(Error::Argument);
@@ -909,7 +924,8 @@ fn attested(
 /// amount is confirmed as the building member's word.
 /// Nothing signed on a refusal: `UAPqzHolder`; `PqzSetMismatch`, `PqzOpeningUnsupported` for a statement of another build's or
 /// an opening token's relation; `KeyRevoked` for a `key` of a locked wallet; `Argument` for an attestation of another role or `msig`, a single key, a
-/// statement or a proof that is none, a `key` of another store, another key or version; `PolicyRefused` for an amount that is
+/// statement or a proof that is none, the sink as the beneficiary shown, a `key` of another store, another key or version;
+/// `PolicyRefused` for an amount that is
 /// not the statement's or a ciphertext not made from the key's seed, or for a deposit that is not the attested one and for any
 /// shown term, payee or line that differs. That one `PolicyRefused` covers a false amount and a changed shown term alike:
 /// [`hidden_deposit_amount`] tells the two apart, for this cosigner alone.
@@ -927,10 +943,18 @@ pub fn cosign_hidden_deposit(
     by: &PqzPoolSigner<'_>,
 ) -> Result<PqzPoolSignature> {
     agreed(modes.reads_agreed)?;
+    // no proof, no signature: an attested empty proof can never land (Codex part A B-2)
+    some_proof(proof)?;
+    shown.terms.checked()?;
     let (digest, payee, member) = attested(verified, &shown.terms.pool.chain_uid, by)?;
     let auth = pqz_auth_message(1, stmt, proof)?;
     step1_system(&word(&auth, "psid")?)?;
     shown_is(shown.terms.rebuilt(&auth)? == digest)?;
+    // the statement's own header too, so no word the shown terms replace goes unread (Codex part A B-1, review F5)
+    let d = &shown.terms.pool;
+    shown_is(
+        pqz_auth_typed_data(&d.contract, d.chain_id, &d.chain_uid, &auth)?.digest()? == digest,
+    )?;
     shown_is(shown.payee == payee)?;
     let pk_f = stmt.get(HEADER_BYTES..HEADER_BYTES + PK_BYTES);
     let vault = (key_version, pqz_key_hash(pk_f.ok_or(Error::Argument)?)?);

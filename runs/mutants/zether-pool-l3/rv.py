@@ -866,7 +866,8 @@ TASKS["rv"] += [
     # FR1-6 (ARCH-POS-0023): a run of named mutants adds its batch to the record
     (
         "FR1-6-subset-replaces",
-        [("runs/mutants_lib.py", '(out.read_text() if only and out.exists() else "")', '""')],
+        # anchored to `run`'s write, the one the test drives (the parallel runner's line has the same text; review D-3)
+        [("runs/mutants_lib.py", '(out.read_text() if only and out.exists() else "") + batch)\n    print(summary)\n    return 0 if counts["killed"] == total and not', '"" + batch)\n    print(summary)\n    return 0 if counts["killed"] == total and not')],
         "python3 -I runs/test_mutants_lib.py",
         "a subset run replaced the record",
     ),

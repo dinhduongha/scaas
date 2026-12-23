@@ -17,7 +17,8 @@ pub struct OwnLeg<'a> {
     pub chain_uid: &'a Word,
     pub token: &'a [u8; 20],
     pub from_ua: &'a Word,
-    pub send_counter: u64,
+    /// The statement's `sendCounter` word whole (CTR-PQZ-0019: no width conversion).
+    pub send_counter: &'a Word,
     pub salt: &'a [u8; 16],
     /// The key debited.
     pub pk_f: &'a [u8],

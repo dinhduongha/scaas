@@ -2081,7 +2081,11 @@ fn sender_amount(v: &[u8], v0: &[u8]) -> (u64, Choice) {
         amount |= k << (4 * i);
         want.extend(((z + delta * k) % Q).to_be_bytes());
     }
-    (amount, want.ct_eq(v))
+    // a `v` cut at its end must not compare on the lanes left (Codex part A A-2, review OA-1)
+    (
+        amount,
+        want.ct_eq(v) & Choice::from(u8::from(v.len() == v0.len())),
+    )
 }
 
 fn prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8>> {
@@ -2153,17 +2157,11 @@ fn seed_enc(
     chain_uid: &Word,
     token: &[u8; 20],
     from_ua: &Word,
-    send_counter: u64,
+    send_counter: &Word,
     salt: &[u8; 16],
 ) -> Result<[u8; 32]> {
-    let info = [
-        &chain_uid[..],
-        token,
-        from_ua,
-        &u64_word(send_counter),
-        salt,
-    ]
-    .concat();
+    // the counter's 32-byte word exactly as the statement holds it, no width conversion (CTR-PQZ-0019; Codex part A A-1)
+    let info = [&chain_uid[..], token, from_ua, send_counter, salt].concat();
     let mut out = [0u8; 32];
     Hkdf::<Sha256>::new(Some(ENC_SALT), seed32)
         .expand(&info, &mut out)
@@ -2891,7 +2889,7 @@ impl PqzKey {
                 &h.chain_uid,
                 &h.token,
                 &h.from_ua,
-                h.send_counter,
+                &u64_word(h.send_counter),
                 &salt,
             )?,
         });
@@ -2990,7 +2988,7 @@ impl PqzKey {
                 &h.chain_uid,
                 &h.token,
                 &h.from_ua,
-                h.send_counter,
+                &u64_word(h.send_counter),
                 &salt,
             )?,
         });
@@ -3176,7 +3174,14 @@ impl PqzKey {
             .ok_or(Error::Argument)?;
         Ok(Zeroizing::new(match d.seed_enc {
             Some(x) => x,
-            None => seed_enc(seed32, chain_uid, &token, from_ua, send_counter, salt)?,
+            None => seed_enc(
+                seed32,
+                chain_uid,
+                &token,
+                from_ua,
+                &u64_word(send_counter),
+                salt,
+            )?,
         }))
     }
 
