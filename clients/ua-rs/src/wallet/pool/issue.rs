@@ -225,7 +225,8 @@ impl UaKey {
         registered: &Word,
         shown: &RequestShown,
     ) -> Result<Vec<u8>> {
-        if r.kem_pk_hash != [0; 32] && r.kem_pk_hash != *registered {
+        // a zero `registered`: no version published, `UAPaymentRequestVersion` whatever the word (B-03)
+        if *registered == [0; 32] || (r.kem_pk_hash != [0; 32] && r.kem_pk_hash != *registered) {
             return Err(Error::KemHashMismatch);
         }
         request_shown(shown, r)?;

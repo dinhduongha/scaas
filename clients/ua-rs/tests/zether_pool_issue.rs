@@ -293,6 +293,15 @@ fn cosigner_kem_pk_hash_word() {
         code(cosigner.cosign_payment_request(&off, &reg, &shown(&off))),
         "KemHashMismatch"
     );
+    // B-03: no registered hash read (the version unpublished, `UAPaymentRequestVersion`), even for a zero word
+    for word in [reg, [0; 32]] {
+        let r = record(&ha, 1, 1, a_k, word);
+        assert_eq!(
+            code(cosigner.cosign_payment_request(&r, &[0; 32], &shown(&r))),
+            "KemHashMismatch",
+            "a zero registered hash"
+        );
+    }
     // Codex P3-9: `k = 0`, which every payer refuses, into a write-once slot: nothing signed
     let zero = record(&ha, 1, 0, a_k, reg);
     assert_eq!(

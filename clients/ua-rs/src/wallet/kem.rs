@@ -748,6 +748,14 @@ impl UaKey {
         if shown.len() != records.len() {
             return Err(Error::Argument);
         }
+        // at most one entry per family, or the registration reverts whole (`PaymentKemFamily`; B-04)
+        if records
+            .iter()
+            .enumerate()
+            .any(|(i, r)| records.iter().take(i).any(|q| q.family == r.family))
+        {
+            return Err(Error::Argument);
+        }
         let keys = records
             .iter()
             .zip(shown)

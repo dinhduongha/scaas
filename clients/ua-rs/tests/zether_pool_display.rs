@@ -715,6 +715,17 @@ fn group_published_request_row() {
             (Some(Error::KemHashMismatch), 0),
             "group pubreq: another word, native {with_native}"
         );
+        // B-03: no registered hash read (the version unpublished, `UAPaymentRequestVersion`), even for a zero word
+        for r in [&zero, &set] {
+            assert_eq!(
+                (
+                    sign_group_request(r, &[0; 32], &request_terms(r), &by).err(),
+                    count()
+                ),
+                (Some(Error::KemHashMismatch), 0),
+                "group pubreq: a zero registered hash, native {with_native}"
+            );
+        }
         let mine = PaymentRequestRecord {
             ua: ua_of(&a),
             ..set.clone()

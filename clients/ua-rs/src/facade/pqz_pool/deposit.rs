@@ -285,7 +285,8 @@ impl PqzPoolStep1Terms {
     }
 
     /// `Argument` for terms the token refuses whatever was shown: the sink as the fee's beneficiary (`PoolSinkReserved`,
-    /// PQP-0005's reserved ids; Codex part A B-3), and a fee no token word can be: the token's is `confidentialFee` when a
+    /// PQP-0005's reserved ids; Codex part A B-3), a native-space beneficiary, whose `kindOf` is 0 (`AccountNotRegistered`,
+    /// B-05), and a fee no token word can be: the token's is `confidentialFee` when a
     /// beneficiary is named, plus the verifier fee on `OFFCHAIN` (`PqzCore._common`), so below the verifier fee, or other than
     /// it with no beneficiary (review MB-2). A beneficiary at the verifier fee alone stands: `confidentialFee` may be 0. The
     /// builder asks it before the proof, a cosigner before its signature.
@@ -295,6 +296,7 @@ impl PqzPoolStep1Terms {
             Verification::Precompile => 0,
         };
         if self.beneficiary == crate::pqz_pool_sink()
+            || (self.beneficiary != [0; 32] && crate::in_native_space(&self.beneficiary))
             || self.fee < vf
             || (self.beneficiary == [0; 32] && self.fee != vf)
         {
@@ -1013,12 +1015,19 @@ pub fn cosign_public_deposit(
     agreed(modes.reads_agreed)?;
     let (digest, bound, member) = attested(verified, &domain.chain_uid, by)?;
     let td = domain.typed_data("PqzPoolPublicDeposit", deposit)?;
-    let Expect::PqzPoolPublicDeposit { payee, creator, .. } = shown else {
+    let Expect::PqzPoolPublicDeposit {
+        payee,
+        creator,
+        denomination,
+        ..
+    } = shown
+    else {
         return Err(Error::PolicyRefused);
     };
     shown_is(confirmed(&td, shown)? == digest)?;
-    // no token lists a denomination of 0 (review MB-1)
-    if deposit["denomination"] == 0 {
+    // no token lists a denomination of 0 (review MB-1); the shown `u64`, which `confirmed` holds to the struct's word in any
+    // JSON form (X-1)
+    if *denomination == 0 {
         return Err(Error::Argument);
     }
     shown_is(*payee == bound)?;

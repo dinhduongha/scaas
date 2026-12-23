@@ -817,6 +817,17 @@ fn step1_refusal_before_key() {
         "a fee with no beneficiary",
         run(&account, unpaid, Some(&by)),
     );
+    // B-05: a native-space beneficiary, which `kindOf` reads 0 (`AccountNotRegistered`)
+    let mut native = [0; 32];
+    native[31] = 0xBE;
+    let native = PqzPoolStep1Terms {
+        beneficiary: native,
+        ..t
+    };
+    bad(
+        "a native-space beneficiary",
+        run(&account, native, Some(&by)),
+    );
     assert_eq!(run(&account, t, Some(&by)), None, "control");
 }
 
@@ -1718,6 +1729,17 @@ fn cosign_hidden_deposit_over_the_attestation() {
             },
         ),
         (
+            "a native-space beneficiary",
+            PqzPoolStep1Terms {
+                beneficiary: {
+                    let mut b = [0; 32];
+                    b[31] = 0xBE;
+                    b
+                },
+                ..ok.terms
+            },
+        ),
+        (
             "a fee below the verifier fee",
             PqzPoolStep1Terms {
                 verification: Verification::Offchain { verifier_fee: 8 },
@@ -1933,30 +1955,32 @@ fn cosign_public_deposit_over_the_attestation() {
     let theirs = deposit_lines(CREATOR, true, false, false, None, Some(ua_of(&g.b)), None);
     refused("another member", &d.deposit, &ok, &theirs);
     refused("another deposit", &build(Some(&r)).deposit, &ok, &lines);
-    // review MB-1: an attested record of denomination 0, shown as such: by name, nothing signed
-    let mut zero_deposit = d.deposit.clone();
-    zero_deposit["denomination"] = 0.into();
-    let zero_deposit: &'static Value = Box::leak(Box::new(zero_deposit));
-    let zero_v = g.verified(
-        || PqzPoolDepositRecord::Public {
-            deposit: zero_deposit,
-        },
-        Some(&r),
-        true,
-    );
-    let mut zero = ok.clone();
-    let Expect::PqzPoolPublicDeposit { denomination, .. } = &mut zero else {
-        unreachable!()
-    };
-    *denomination = 0;
-    let got = g.slot(&c, g.index(&g.b), |by| {
-        cosign_public_deposit(&DOMAIN, zero_deposit, CREATOR, &zero, &lines, &zero_v, by)
-    });
-    assert_eq!(
-        (got.err(), c.count()),
-        (Some(Error::Argument), 0),
-        "a denomination of 0"
-    );
+    // review MB-1, X-1: an attested record of denomination 0, a number or the string "0", shown as such: by name, nothing signed
+    for zero_word in [json!(0), json!("0")] {
+        let mut zero_deposit = d.deposit.clone();
+        zero_deposit["denomination"] = zero_word.clone();
+        let zero_deposit: &'static Value = Box::leak(Box::new(zero_deposit));
+        let zero_v = g.verified(
+            || PqzPoolDepositRecord::Public {
+                deposit: zero_deposit,
+            },
+            Some(&r),
+            true,
+        );
+        let mut zero = ok.clone();
+        let Expect::PqzPoolPublicDeposit { denomination, .. } = &mut zero else {
+            unreachable!()
+        };
+        *denomination = 0;
+        let got = g.slot(&c, g.index(&g.b), |by| {
+            cosign_public_deposit(&DOMAIN, zero_deposit, CREATOR, &zero, &lines, &zero_v, by)
+        });
+        assert_eq!(
+            (got.err(), c.count()),
+            (Some(Error::Argument), 0),
+            "a denomination of {zero_word}"
+        );
+    }
     let s = sign(&d.deposit, &ok, &lines).unwrap();
     assert!(g.signed(&g.b, s, &pool_tag(), &d.digest));
     assert_eq!(c.count(), 1);
