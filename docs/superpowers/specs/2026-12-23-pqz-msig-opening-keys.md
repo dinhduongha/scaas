@@ -521,6 +521,10 @@ rollover of `ROLL_MAX` entries with marks (`ROLL_MAX` was sized on a 2-of-2 `mld
 bound counts the cheapest debit (CTR-PQZ-0012), so a group may be registered that can burn and cannot fit an op 1
 in 2^24 gas. If a row does not fit, its figure goes to the owner; the wallet then refuses that op by the node's
 name for it and MOK-0013's step 1 applies; nothing is disabled without the owner's word.
+As built (`PqzThreeKeys.t.sol`, `PqzRollSignedGas.t.sol`): the largest `msig` at `n2304-kmax4096` is 16-of-16 `mldsa65`
+(17 meets registration's bound first), its op 1 with the auditor 10,298,264 regular gas by `mtxExecute` and 10,515,352 by
+`uaExecute`, its rollover of 64 entries with 64 marks 14,816,548 and 15,012,521: all fit; the other sets' rows are logged by
+the full CI run.
 *Mutant:* a `rollOverSigned` that requires the current version, or writes 0 for it in its digest: that row turns red.
 
 ## 9. No decryption oracle, step by step
