@@ -6,20 +6,25 @@
 //! ```text
 //! key    = HKDF(the handle's own branch, ∅, "SCAAS-PQZ-POOL-BOX-V1" ‖ ua, 32)              (PQP-0090's box key row)
 //! aad    = "pqz-pool-box" ‖ chainUid ‖ token
-//! entry  = u8(mark) ‖ be64(depositNo) ‖ be32(leafIndex) ‖ be64(kemVersion) ‖ be32(k) ‖ be64(v) ‖ u8(β) ‖ ρ (8 × be8) ‖ seedLeg
+//! entry  = u8(kind | mark) ‖ be64(depositNo) ‖ be32(leafIndex) ‖ be64(kemVersion) ‖ be32(k) ‖ be64(v) ‖ u8(β) ‖ ρ ‖ seedLeg
 //! form   = {iv, ct}: AES-256-GCM, a fresh 12-byte IV of the OS generator per seal, base64url, of one length
 //! ```
 //!
-//! `depositNo` is the label's number. The identity and the mark are read inside the seal; the caller of the open rechecks the
-//! entry against the canonical leaf at its position and the tree's leaf count before any use. No call returns an entry's
+//! `ρ` is 8 × be8 and `depositNo` the label's number. The key (P-4; Task 16): `kind` 0x80 keys a deposit's delivery by
+//! `(pool, depositNo)`, its `leafIndex` 2^32 − 1 while the deposit is pending (never re-keyed when its step 2 lands: the scan
+//! seals it again with its leaf index under the same key); `kind` 0 keys a withdraw's change by
+//! `(pool, leafIndex)`, 2^32 − 1 included. The box key is the handle's own branch's (a full handle's box is not its spend
+//! handle's). The identity and the mark are read inside the seal; the caller of the open rechecks the entry against the
+//! canonical words at its position and the read's counts before any use. No call returns an entry's
 //! plaintext. Every refusal is `Argument`. PQZ ≠ Zether. UNAUDITED.
 use super::derive::{Branch, Derived, Elem, Line};
 use super::request::PqzPoolToken;
 use super::slot::Leased;
 use super::wire::pool_set;
-use crate::wallet::{aead_open, bounded, Alg, Error, Result};
+use crate::wallet::{aead_open, aead_seal, bounded, Alg, Error, Result};
 use base64ct::{Base64UrlUnpadded, Encoding};
-use serde_json::Value;
+use rand_core::{OsRng, RngCore};
+use serde_json::{json, Value};
 use zeroize::Zeroizing;
 
 /// An entry's marks: an opened delivery's (its record opens it again), a replacement opening's, a line's live state, and the
@@ -28,6 +33,8 @@ pub const POOL_ENTRY_REOPENABLE: u8 = 1;
 pub const POOL_ENTRY_IMPORTED: u8 = 2;
 pub const POOL_ENTRY_HEAD: u8 = 3;
 pub const POOL_ENTRY_HEAD_UNKNOWN: u8 = 4;
+/// The mark byte's high bit: the entry is keyed by its deposit number, else by its leaf index.
+const KIND_DEPOSIT: u8 = 0x80;
 
 const PLAIN: usize = 1 + 8 + 4 + 8 + 4 + 8 + 1 + 64 + 32;
 const fn b64(n: usize) -> usize {
@@ -39,6 +46,8 @@ pub const POOL_ENTRY_LEN: usize = 7 + b64(PLAIN + 16) + 8 + b64(12) + 2;
 /// An opened entry (secret: `ρ`, `seedLeg`).
 pub(super) struct Entry {
     pub(super) mark: u8,
+    /// keyed by `(pool, depositNo)` (a deposit's delivery), else by `(pool, leafIndex)`
+    pub(super) by_deposit: bool,
     pub(super) deposit_no: u64,
     pub(super) leaf_index: u32,
     pub(super) version: u64,
@@ -53,6 +62,25 @@ fn aad(t: &PqzPoolToken) -> Vec<u8> {
     [&b"pqz-pool-box"[..], &t.chain_uid, &t.token].concat()
 }
 
+impl Entry {
+    fn plain(&self) -> Zeroizing<Vec<u8>> {
+        let kind = if self.by_deposit { KIND_DEPOSIT } else { 0 };
+        let mut p = Zeroizing::new(Vec::with_capacity(PLAIN));
+        p.push(kind | self.mark);
+        p.extend_from_slice(&self.deposit_no.to_be_bytes());
+        p.extend_from_slice(&self.leaf_index.to_be_bytes());
+        p.extend_from_slice(&self.version.to_be_bytes());
+        p.extend_from_slice(&self.k.to_be_bytes());
+        p.extend_from_slice(&self.v.to_be_bytes());
+        p.push(u8::from(self.beta));
+        self.rho
+            .iter()
+            .for_each(|w| p.extend_from_slice(&w.to_be_bytes()));
+        p.extend_from_slice(&*self.seed_leg);
+        p
+    }
+}
+
 /// The next `N` bytes of `r`.
 fn take<const N: usize>(r: &mut &[u8]) -> Result<[u8; N]> {
     let (h, t) = r.split_first_chunk::<N>().ok_or(Error::Argument)?;
@@ -61,7 +89,7 @@ fn take<const N: usize>(r: &mut &[u8]) -> Result<[u8; N]> {
 }
 
 impl Leased<'_> {
-    fn box_key(&self, branch: Branch) -> Result<Zeroizing<[u8; 32]>> {
+    pub(super) fn box_key(&self, branch: Branch) -> Result<Zeroizing<[u8; 32]>> {
         let line = Line::BoxKey {
             branch,
             ua: self.ua(),
@@ -74,13 +102,29 @@ impl Leased<'_> {
         }
     }
 
-    /// The entry `s` of the spend handle's box for the pool of `t`. Its length was checked with the public inputs
+    /// `e` sealed on its own in this handle's box for the pool of `t`: a fresh IV of the OS generator.
+    pub(super) fn entry_seal(&self, t: &PqzPoolToken, e: &Entry) -> Result<String> {
+        let mut iv = [0u8; 12];
+        OsRng.try_fill_bytes(&mut iv).map_err(|_| Error::Rng)?;
+        let ct = aead_seal(
+            Alg::Aes256Gcm,
+            &*self.box_key(self.held())?,
+            &iv,
+            &aad(t),
+            &e.plain(),
+        )?;
+        Ok(json!({"iv": Base64UrlUnpadded::encode_string(&iv),
+            "ct": Base64UrlUnpadded::encode_string(&ct)})
+        .to_string())
+    }
+
+    /// The entry `s` of this handle's box for the pool of `t`. Its length was checked with the public inputs
     /// ([`entry_form`]).
     pub(super) fn entry_open(&self, t: &PqzPoolToken, s: &str) -> Result<Entry> {
         let (iv, ct) = entry_form(s)?;
         let p = aead_open(
             Alg::Aes256Gcm,
-            &*self.box_key(Branch::Pool)?,
+            &*self.box_key(self.held())?,
             &iv,
             &aad(t),
             &ct,
@@ -93,7 +137,8 @@ impl Leased<'_> {
             return Err(Error::Argument);
         }
         let mut r = &p[..];
-        let [mark] = take(&mut r)?;
+        let [byte] = take(&mut r)?;
+        let (by_deposit, mark) = (byte & KIND_DEPOSIT != 0, byte & !KIND_DEPOSIT);
         let deposit_no = u64::from_be_bytes(take(&mut r)?);
         let leaf_index = u32::from_be_bytes(take(&mut r)?);
         let version = u64::from_be_bytes(take(&mut r)?);
@@ -110,6 +155,7 @@ impl Leased<'_> {
         }
         Ok(Entry {
             mark,
+            by_deposit,
             deposit_no,
             leaf_index,
             version,
@@ -143,19 +189,18 @@ pub(super) fn entry_form(s: &str) -> Result<([u8; 12], Vec<u8>)> {
     Ok((iv, field("ct")?))
 }
 
-/// Test-only (feature `vectors`, never in a release build): an entry sealed from the fields given, as Tasks 16 to 18 will.
+/// Test-only (feature `vectors`, never in a release build): an entry sealed from the fields given, as the scan seals one.
 #[cfg(feature = "vectors")]
 mod vectors {
     use super::super::PqzPoolSpend;
     use super::*;
-    use crate::wallet::aead_seal;
-    use rand_core::{OsRng, RngCore};
-    use serde_json::json;
 
     /// An entry's fields.
     #[derive(Clone, Debug, PartialEq, Eq)]
     pub struct PqzPoolEntry {
         pub mark: u8,
+        /// keyed by `(pool, depositNo)`, else by `(pool, leafIndex)`
+        pub by_deposit: bool,
         pub deposit_no: u64,
         pub leaf_index: u32,
         pub version: u64,
@@ -168,27 +213,19 @@ mod vectors {
 
     impl PqzPoolSpend {
         pub fn vectors_keep_entry(&self, t: &PqzPoolToken, e: &PqzPoolEntry) -> Result<String> {
-            let mut iv = [0u8; 12];
-            OsRng.try_fill_bytes(&mut iv).map_err(|_| Error::Rng)?;
-            let rho: Vec<u8> = e.rho.iter().flat_map(|w| w.to_be_bytes()).collect();
-            let p = [
-                &[e.mark][..],
-                &e.deposit_no.to_be_bytes(),
-                &e.leaf_index.to_be_bytes(),
-                &e.version.to_be_bytes(),
-                &e.k.to_be_bytes(),
-                &e.v.to_be_bytes(),
-                &[u8::from(e.beta)],
-                &rho,
-                &e.seed_leg,
-            ]
-            .concat();
-            let ct = self.0.leased(|l| {
-                aead_seal(Alg::Aes256Gcm, &*l.box_key(Branch::Pool)?, &iv, &aad(t), &p)
-            })?;
-            Ok(json!({"iv": Base64UrlUnpadded::encode_string(&iv),
-                "ct": Base64UrlUnpadded::encode_string(&ct)})
-            .to_string())
+            let e = Entry {
+                mark: e.mark,
+                by_deposit: e.by_deposit,
+                deposit_no: e.deposit_no,
+                leaf_index: e.leaf_index,
+                version: e.version,
+                k: e.k,
+                v: e.v,
+                beta: e.beta,
+                rho: Zeroizing::new(e.rho),
+                seed_leg: Zeroizing::new(e.seed_leg),
+            };
+            self.0.leased(|l| l.entry_seal(t, &e))
         }
     }
 }

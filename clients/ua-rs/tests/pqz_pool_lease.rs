@@ -246,9 +246,24 @@ const GIVEN: &[(&str, &str, &str)] = &[
         "Ok(PqzPoolLinkBuilt{op,stmt,proof,u,v,})",
     ),
     (
+        "read.rs",
+        "pool_scan",
+        "l.scan_in(p,&w)",
+    ),
+    (
+        "read.rs",
+        "pool_record_seal",
+        "l.record_seal(kind,scope,plain)",
+    ),
+    (
+        "read.rs",
+        "pool_record_open",
+        "l.record_open(kind,scope,&iv,&ct)",
+    ),
+    (
         "kept.rs",
         "vectors_keep_entry",
-        "aead_seal(Alg::Aes256Gcm,&*l.box_key(Branch::Pool)?,&iv,&aad(t),&p)",
+        "l.entry_seal(t,&e)",
     ),
 ];
 

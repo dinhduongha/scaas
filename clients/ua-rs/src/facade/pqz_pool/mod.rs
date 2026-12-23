@@ -9,7 +9,8 @@
 //! structs and their checked calls ([`typed`], PQP-0112, PQP-0114); Task 9: a group's custody attestation ([`custody`],
 //! PQP-0090, PQP-0112); Task 12: the salt rule and the hidden payout's randomness ([`prove`], PQP-0112, PQP-0064); Task 13:
 //! the deposits ([`deposit`], PQP-0020, PQP-0021, PQP-0024); Task 14: the withdraws ([`withdraw`], PQP-0026 to PQP-0028) and
-//! a kept entry's open ([`kept`], PQP-0112); Task 15: the ragequit and the link ([`exit`], PQP-0030, PQP-0036).
+//! a kept entry's open ([`kept`], PQP-0112); Task 15: the ragequit and the link ([`exit`], PQP-0030, PQP-0036); Task 16:
+//! `poolScan`, the kept entries' seal and recheck, the SDK's own records ([`read`], PQP-0112).
 //! PQZ ≠ Zether. UNAUDITED.
 
 mod custody;
@@ -20,6 +21,7 @@ mod exit;
 mod kept;
 mod keys;
 mod prove;
+mod read;
 mod request;
 mod slot;
 pub mod tree;
@@ -80,6 +82,10 @@ pub use prove::{
     vectors::PqzPoolPayoutOp,
     vectors::{vectors_pqz_pool_proved, vectors_pqz_pool_rng, PqzPoolRng},
     vectors_pqz_pool_payouts, Payout as PqzPoolPayoutBuilt,
+};
+pub use read::{
+    PqzPoolDeliveryWords, PqzPoolDepositWords, PqzPoolIdentity, PqzPoolKept, PqzPoolPages,
+    PqzPoolRecordScope, PqzPoolScanNote, PqzPoolScanned, POOL_RECORD_MAX, POOL_SCAN_MAX,
 };
 #[cfg(feature = "vectors")]
 pub use request::vectors_pqz_pool_published_pieces;

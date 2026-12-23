@@ -1265,3 +1265,83 @@ fn a_cosigners_amount_answers_no_crafted_query() {
     assert_eq!(key_uses() - keys, 2 * polys, "each reached the comparison");
     assert_eq!(vectors_decrypts(), decrypts, "nothing decrypted");
 }
+
+/// pqz-pool L3 Task 16 (PQP-0112, ARCH-POS-0013): `poolScan` takes crafted words; each shape it can see is `Argument` before the
+/// payment KEM key; a well-shaped record that is not this UA's uses the key and gives no note, the same as any other.
+#[cfg(feature = "vectors")]
+#[test]
+fn scan_refusal_before_key() {
+    use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
+    use scaas_ua::facade::pqz_pool::{PqzPoolDeliveryWords, PqzPoolPages, PqzPoolToken};
+    let Some(set) = PoolSet::from_name(pqz_ffi::stmt::SET) else {
+        return; // no pool in this build
+    };
+    unlock();
+    let w = Wallet::from_mnemonic(WORDS, "").unwrap();
+    let h = w.pqz_pool_spend(A).unwrap();
+    let t = PqzPoolToken {
+        chain_uid: [0x24; 32],
+        token: [0x5f; 20],
+        set,
+        matrix: PoolMatrix::Mds,
+        pool_psid: pqz_ffi::stmt::pool::PQZH_POOL_ID_MDS,
+    };
+    let mut ct = vec![0u8; 1600];
+    ct[1568] = 9; // a full-order X25519 point: the decapsulation runs
+    let rec = PqzPoolDeliveryWords {
+        leaf_index: 0,
+        deposit_no: u64::MAX,
+        kem_scheme: 1,
+        kem_ct: ct,
+        sealed_note: vec![0; 133],
+        creator_memo: vec![],
+    };
+    let versions = [(
+        1,
+        scaas_ua::keccak256(&h.payment_kem_key(1).unwrap().kem_pk()),
+    )];
+    let leaves = [(0u32, [2u64; 8])];
+    let pages = |r: &[PqzPoolDeliveryWords]| -> Result<usize, Error> {
+        let p = PqzPoolPages {
+            token: &t,
+            creator: false,
+            opening: false,
+            reads_agreed: true,
+            next_index: Some(1),
+            deposit_count: Some(1),
+            delivery_count: r.len() as u64,
+            first_delivery: 0,
+            deliveries: r,
+            leaves: &leaves,
+            deposits: &[],
+            versions: &versions,
+            kept: &[],
+        };
+        h.pool_scan(&p).map(|s| s.notes.len())
+    };
+    let with = |f: &dyn Fn(&mut PqzPoolDeliveryWords)| {
+        let mut r = rec.clone();
+        f(&mut r);
+        vec![r]
+    };
+    let before = pqz_pool_kem_uses();
+    for (name, r) in [
+        ("kemCt short", with(&|r| r.kem_ct.truncate(1599))),
+        ("sealedNote long", with(&|r| r.sealed_note.push(0))),
+        (
+            "creatorMemo of another length",
+            with(&|r| r.creator_memo = vec![0; 80]),
+        ),
+        ("scheme 2", with(&|r| r.kem_scheme = 2)),
+        ("scheme 0 with fields", with(&|r| r.kem_scheme = 0)),
+    ] {
+        assert_eq!(pages(&r).unwrap_err(), Error::Argument, "{name}");
+    }
+    assert_eq!(pqz_pool_kem_uses(), before, "the key unused");
+    assert_eq!(
+        pages(core::slice::from_ref(&rec)),
+        Ok(0),
+        "control: not this UA's, no note"
+    );
+    assert_eq!(pqz_pool_kem_uses(), before + 1, "the control used the key");
+}

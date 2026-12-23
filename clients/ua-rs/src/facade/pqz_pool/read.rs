@@ -1,0 +1,555 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! `poolScan` and the SDK's own records (pqz-pool L3 Task 16; PQP-0112, PQP-0092's per-record scan, PQP-0126's versions;
+//! controller call 11; fix rounds 2 to 5: R2-1, R2-6, X5-3; Codex re-read of 2026-12-14: A-4).
+//!
+//! A scan takes the pool's raw words, named by their position ([`PqzPoolPages`]): the delivery records of one read with the
+//! ordinal of the first and the read's delivery count, the leaf words and deposit records at the positions the records and
+//! the kept entries name, the tree's leaf count and the deposit count of the same read, the own payment KEM versions with
+//! the `kemPkHash` each was read under, and the kept entries the caller hands (the box given). Every public check runs
+//! first, each refusal `Argument` before any key: the bounds and lengths, a word `≥ q`, a position given twice, a record
+//! past the delivery count, an entry of another length.
+//!
+//! ```text
+//! version    taken only when this handle's root rebuilds the kemPkHash read for it (P-11); a per-version handle its own only
+//! record     opened with each version taken (PQP-0081's anchor); a sealed k = 0 or β > 1 does not open
+//! rebuild    a = a_k of (version, k), p = C_7(a, ρ), label H_6(depositNo):
+//!              a deposit's delivery (depositNo ≠ 2^64 − 1): the deposit record at depositNo, below the deposit count;
+//!                hidden (source 1): C_11(p, β) = its commitment; public (source 2): p = its commitment, its leaf set;
+//!                then, once its leaf index is set (and equal to the entry's, if the entry names one), the leaf below
+//!              a change (depositNo = 2^64 − 1): leaves[leafIndex] below the leaf count, label the sealed depositNo,
+//!                itself below the deposit count
+//!            the leaf H_1(v, β, label, p) equal to the word there; a position past a count is no match, whatever word
+//!            was handed for it; a word not given leaves the note out, unnamed
+//! answer     per note: its key, position, v, β, k, the version that opened it, depositNo and, on a spend or full
+//!            handle and a leaf in the tree, its nullifier (none on an incoming handle, in both modes); never ρ, seedLeg
+//! box        each note this call accepted sealed on its own ([`super::kept`]); an entry handed is rebuilt by the same
+//!            rule before it is shown or counted: a mismatch is named unmatched by its key and not used; a pending
+//!            deposit's entry whose step 2 landed is returned sealed again with its leaf index, under the same key
+//! ```
+//!
+//! Not built yet, and refused (`KindUnavailable`) rather than half-checked: a token with openings (`pqzOpening`). There a
+//! received hidden deposit's note needs the payee's sink check with `seedLeg`, and a `CREATOR` pass's record its two calls
+//! (PQP-0112, A-2) and the step-1 credit's recheck (R3-1, R4-1). PQZ ≠ Zether. UNAUDITED.
+use super::delivery::{
+    PqzPoolDeliveryAt, POOL_CREATOR_MEMO, POOL_KEM_CT, POOL_NO_DEPOSIT, POOL_SEALED_NOTE,
+};
+use super::derive::{nullifier, precommitment, q_of, step1_commitment, Branch, Elem, Line};
+use super::kept::{entry_form, Entry, POOL_ENTRY_LEN, POOL_ENTRY_REOPENABLE};
+use super::request::PqzPoolToken;
+use super::slot::Leased;
+use super::tree::Trees;
+use super::viewkey::POOL_VIEW_KNOWN_VERSIONS_MAX;
+use super::withdraw::Hash;
+use super::{PqzPoolFull, PqzPoolIncoming, PqzPoolSpend};
+use crate::wallet::{aead_open, aead_seal, bounded, Alg, Error, Result};
+use base64ct::{Base64UrlUnpadded, Encoding};
+use rand_core::{OsRng, RngCore};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+use zeroize::Zeroizing;
+
+/// The most delivery records, leaf words, deposit records and kept entries one scan takes (each): the largest command
+/// (100 records of 3,632 hex bytes beside 100 entries) fits `CMD_MAX`.
+pub const POOL_SCAN_MAX: usize = 100;
+/// A deposit still in the sink: its record's leaf index.
+const PENDING: u32 = u32::MAX;
+
+/// A deposit record's words a scan reads (`poolDeposits`): its `commitment`, its leaf index (2^32 − 1 while pending) and its
+/// `source` (1 hidden, 2 public).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PqzPoolDepositWords {
+    pub commitment: Elem,
+    pub leaf_index: u32,
+    pub source: u8,
+}
+
+/// A delivery record as `poolDeliveries` gives it: its leaf index, its `depositNo` and its delivery's fields.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PqzPoolDeliveryWords {
+    pub leaf_index: u32,
+    pub deposit_no: u64,
+    pub kem_scheme: u8,
+    pub kem_ct: Vec<u8>,
+    pub sealed_note: Vec<u8>,
+    pub creator_memo: Vec<u8>,
+}
+
+/// What a scan reads, by position, all of one read (module doc).
+#[derive(Clone, Copy, Debug)]
+pub struct PqzPoolPages<'a> {
+    pub token: &'a PqzPoolToken,
+    /// `ragequitMode` is `CREATOR`: the nullifier's form
+    pub creator: bool,
+    /// The token carries openings (`pqzOpening`): not built yet, `KindUnavailable`.
+    pub opening: bool,
+    /// The caller's statement that these reads met the decryption-read rule (ARCH-POS-0015); without it `Argument`.
+    pub reads_agreed: bool,
+    /// `poolNextIndex` and `poolDepositCount()`: without either, `Argument`.
+    pub next_index: Option<u64>,
+    pub deposit_count: Option<u64>,
+    /// `poolDeliveryCount()` and the ordinal of `deliveries[0]`.
+    pub delivery_count: u64,
+    pub first_delivery: u64,
+    pub deliveries: &'a [PqzPoolDeliveryWords],
+    pub leaves: &'a [(u32, Elem)],
+    pub deposits: &'a [(u64, PqzPoolDepositWords)],
+    /// The own payment KEM versions to open with, each with the `kemPkHash` the UA's record was read under.
+    pub versions: &'a [(u64, [u8; 32])],
+    /// The kept entries handed: those at the identities of these records.
+    pub kept: &'a [&'a str],
+}
+
+/// A kept entry's key (P-4): a deposit's delivery by its deposit number, a withdraw's change by its leaf index.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum PqzPoolIdentity {
+    Deposit(u64),
+    Leaf(u32),
+}
+
+/// An accepted note's public outputs (never `ρ`, never `seedLeg`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct PqzPoolScanNote {
+    pub identity: PqzPoolIdentity,
+    /// Its leaf index; `None` while its deposit is still in the sink.
+    pub position: Option<u32>,
+    pub v: u64,
+    pub beta: bool,
+    pub k: u32,
+    /// The payment KEM version of the key that opened it.
+    pub kem_version: u64,
+    /// The label's deposit number.
+    pub deposit_no: u64,
+    /// On a spend or full handle, for a leaf in the tree; never on an incoming handle.
+    pub nullifier: Option<Elem>,
+}
+
+/// Prints its name alone: a log line that holds a wallet's answer must not tell what it was paid (Codex P3-6, P5-2).
+impl core::fmt::Debug for PqzPoolScanNote {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("PqzPoolScanNote").finish_non_exhaustive()
+    }
+}
+
+/// An entry this call sealed, named by its public key and mark.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PqzPoolKept {
+    pub identity: PqzPoolIdentity,
+    pub mark: u8,
+    pub entry: String,
+}
+
+/// A scan's answer: the notes, the entries made, and the keys of the handed entries that no longer rebuild.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PqzPoolScanned {
+    pub notes: Vec<PqzPoolScanNote>,
+    pub kept: Vec<PqzPoolKept>,
+    pub unmatched: Vec<PqzPoolIdentity>,
+}
+
+/// A recheck's outcome.
+enum Match {
+    /// rebuilt at this leaf index (`None`: pending)
+    At(Option<u32>),
+    Unmatched,
+    /// a word it needs was not given: not used, not named
+    Absent,
+}
+
+/// The words of one read, by position, after the public checks.
+struct Words {
+    trees: Trees,
+    next_index: u64,
+    deposit_count: u64,
+    leaves: BTreeMap<u32, Elem>,
+    deposits: BTreeMap<u64, PqzPoolDepositWords>,
+}
+
+/// A map of `items` by position: `Argument` for a position given twice.
+fn by_position<K: Ord + Copy, V: Copy>(items: &[(K, V)]) -> Result<BTreeMap<K, V>> {
+    let mut m = BTreeMap::new();
+    for (k, v) in items {
+        if m.insert(*k, *v).is_some() {
+            return Err(Error::Argument);
+        }
+    }
+    Ok(m)
+}
+
+/// Every public check, no key used (module doc).
+fn checked(p: &PqzPoolPages<'_>) -> Result<Words> {
+    let n = POOL_SCAN_MAX;
+    if p.kept.len() > n || p.kept.iter().any(|s| s.len() != POOL_ENTRY_LEN) {
+        return Err(Error::Argument);
+    }
+    if p.deliveries.len() > n
+        || p.leaves.len() > 2 * n
+        || p.deposits.len() > 2 * n
+        || p.versions.len() > POOL_VIEW_KNOWN_VERSIONS_MAX
+        || !p.reads_agreed
+    {
+        return Err(Error::Argument);
+    }
+    let (Some(next_index), Some(deposit_count)) = (p.next_index, p.deposit_count) else {
+        return Err(Error::Argument);
+    };
+    let end = p
+        .first_delivery
+        .checked_add(p.deliveries.len() as u64)
+        .ok_or(Error::Argument)?;
+    if end > p.delivery_count {
+        return Err(Error::Argument);
+    }
+    for r in p.deliveries {
+        let one = (r.kem_ct.len(), r.sealed_note.len());
+        let memo = r.creator_memo.is_empty() || r.creator_memo.len() == POOL_CREATOR_MEMO;
+        let ok = match r.kem_scheme {
+            0 => one == (0, 0) && r.creator_memo.is_empty(),
+            1 => one == (POOL_KEM_CT, POOL_SEALED_NOTE) && memo,
+            _ => false,
+        };
+        if !ok {
+            return Err(Error::Argument);
+        }
+    }
+    let q = q_of(p.token.set);
+    let words = p
+        .leaves
+        .iter()
+        .map(|(_, e)| e)
+        .chain(p.deposits.iter().map(|(_, d)| &d.commitment));
+    if words.flat_map(|e| e.iter()).any(|w| *w >= q) {
+        return Err(Error::Argument);
+    }
+    for s in p.kept {
+        entry_form(s)?;
+    }
+    if p.opening {
+        return Err(Error::KindUnavailable);
+    }
+    let t = p.token;
+    Ok(Words {
+        trees: Trees::new(t.set, t.matrix, &t.chain_uid, &t.token),
+        next_index,
+        deposit_count,
+        leaves: by_position(p.leaves)?,
+        deposits: by_position(p.deposits)?,
+    })
+}
+
+impl Words {
+    /// The entry `e`, keyed by `id`, rebuilt against these words (module doc, "rebuild").
+    fn rebuild(&self, l: &Leased<'_>, h: &Hash, e: &Entry, id: PqzPoolIdentity) -> Result<Match> {
+        // the counts decide before any word is read (X5-3)
+        if e.deposit_no >= self.deposit_count {
+            return Ok(Match::Unmatched);
+        }
+        let Ok(no) = u32::try_from(e.deposit_no) else {
+            return Ok(Match::Unmatched);
+        };
+        let at = match id {
+            PqzPoolIdentity::Leaf(i) => i,
+            PqzPoolIdentity::Deposit(_) => {
+                let Some(d) = self.deposits.get(&e.deposit_no) else {
+                    return Ok(Match::Absent);
+                };
+                let a = l.address(h.set, h.m, e.version, e.k)?;
+                let p = Zeroizing::new(precommitment(h.set, h.m, &h.pi, &a, &e.rho)?);
+                // a leaf that matches under a deposit record that does not is no match (R2-1)
+                let sink = match d.source {
+                    1 => step1_commitment(h.set, h.m, &h.pi, &p, e.beta)? == d.commitment,
+                    2 => *p == d.commitment && d.leaf_index != PENDING,
+                    _ => false,
+                };
+                let kept_at = e.leaf_index == PENDING || e.leaf_index == d.leaf_index;
+                if !sink || !kept_at {
+                    return Ok(Match::Unmatched);
+                }
+                if d.leaf_index == PENDING {
+                    return Ok(Match::At(None));
+                }
+                d.leaf_index
+            }
+        };
+        if u64::from(at) >= self.next_index {
+            return Ok(Match::Unmatched);
+        }
+        let Some(word) = self.leaves.get(&at) else {
+            return Ok(Match::Absent);
+        };
+        let a = l.address(h.set, h.m, e.version, e.k)?;
+        let leaf = h.leaf(e.v, e.beta, &self.trees.label(no), &a, &e.rho)?;
+        Ok(if leaf == *word {
+            Match::At(Some(at))
+        } else {
+            Match::Unmatched
+        })
+    }
+}
+
+impl Leased<'_> {
+    /// `poolScan` (module doc) after [`checked`].
+    fn scan_in(&self, p: &PqzPoolPages<'_>, w: &Words) -> Result<PqzPoolScanned> {
+        let t = p.token;
+        self.of_chain(&t.chain_uid)?;
+        let h = Hash::of(t)?;
+        let incoming = matches!(self.held(), Branch::Ivk | Branch::IvkV(_));
+        let nk = (!incoming && !p.creator)
+            .then(|| self.el(h.set, &Line::Nk))
+            .transpose()?;
+        let nf = |e: &Entry, at: Option<u32>| -> Result<Option<Elem>> {
+            match (incoming, at) {
+                (false, Some(i)) => {
+                    nullifier(h.set, h.m, &h.pi, i, &e.rho, nk.as_deref()).map(Some)
+                }
+                _ => Ok(None),
+            }
+        };
+        let note = |e: &Entry, id, at, nullifier| PqzPoolScanNote {
+            identity: id,
+            position: at,
+            v: e.v,
+            beta: e.beta,
+            k: e.k,
+            kem_version: e.version,
+            deposit_no: e.deposit_no,
+            nullifier,
+        };
+        let mut out = PqzPoolScanned::default();
+        let mut held = BTreeMap::new();
+        // the box given: each entry rebuilt before it is shown or counted
+        for s in p.kept {
+            let e = self.entry_open(t, s)?;
+            let id = identity(&e);
+            match w.rebuild(self, &h, &e, id)? {
+                Match::At(at) => {
+                    if held.insert(id, ()).is_none() {
+                        out.notes.push(note(&e, id, at, nf(&e, at)?));
+                        // a pending deposit's entry whose step 2 landed: sealed again with its leaf index, its key unchanged
+                        if let (true, Some(i)) = (e.leaf_index == PENDING, at) {
+                            let e = Entry { leaf_index: i, ..e };
+                            let entry = self.entry_seal(t, &e)?;
+                            out.kept.push(PqzPoolKept {
+                                identity: id,
+                                mark: e.mark,
+                                entry,
+                            });
+                        }
+                    }
+                }
+                Match::Unmatched => out.unmatched.push(id),
+                Match::Absent => {}
+            }
+        }
+        // the versions this handle's root rebuilds (P-11)
+        let versions: Vec<u64> = p
+            .versions
+            .iter()
+            .filter(|(v, hash)| {
+                self.payment_kem_pk(*v)
+                    .is_ok_and(|pk| crate::keccak256(&pk) == *hash)
+            })
+            .map(|(v, _)| *v)
+            .collect();
+        for r in p.deliveries.iter().filter(|r| r.kem_scheme == 1) {
+            let deposit = r.deposit_no != POOL_NO_DEPOSIT;
+            let id = if deposit {
+                PqzPoolIdentity::Deposit(r.deposit_no)
+            } else {
+                PqzPoolIdentity::Leaf(r.leaf_index)
+            };
+            if held.contains_key(&id) {
+                continue;
+            }
+            for &version in &versions {
+                let at = PqzPoolDeliveryAt {
+                    chain_uid: t.chain_uid,
+                    token: t.token,
+                    deposit_no: r.deposit_no,
+                    kem_version: version,
+                    kem_ct: r.kem_ct.clone(),
+                    sealed_note: r.sealed_note.clone(),
+                    commitment: w.deposits.get(&r.deposit_no).map(|d| d.commitment),
+                    leaf: w.leaves.get(&r.leaf_index).copied(),
+                };
+                // not this version's (or a sealed k = 0, β > 1): the next
+                let Ok(n) = self.open_note(&at) else {
+                    continue;
+                };
+                let leaf_index = match deposit {
+                    true => w
+                        .deposits
+                        .get(&r.deposit_no)
+                        .map_or(PENDING, |d| d.leaf_index),
+                    false => r.leaf_index,
+                };
+                let e = Entry {
+                    mark: POOL_ENTRY_REOPENABLE,
+                    by_deposit: deposit,
+                    deposit_no: if deposit { r.deposit_no } else { n.deposit_no },
+                    leaf_index,
+                    version,
+                    k: n.k,
+                    v: n.v,
+                    beta: n.beta,
+                    rho: n.rho,
+                    seed_leg: n.seed_leg,
+                };
+                // the leaf rebuilt before anything is reported (an opened value is the payer's word)
+                if let Match::At(at) = w.rebuild(self, &h, &e, id)? {
+                    held.insert(id, ());
+                    out.notes.push(note(&e, id, at, nf(&e, at)?));
+                    out.kept.push(PqzPoolKept {
+                        identity: id,
+                        mark: e.mark,
+                        entry: self.entry_seal(t, &e)?,
+                    });
+                }
+                break;
+            }
+        }
+        Ok(out)
+    }
+}
+
+/// An entry's key, read inside its seal.
+fn identity(e: &Entry) -> PqzPoolIdentity {
+    if e.by_deposit {
+        PqzPoolIdentity::Deposit(e.deposit_no)
+    } else {
+        PqzPoolIdentity::Leaf(e.leaf_index)
+    }
+}
+
+/// A record's scope (A-4): the UA, or one pool.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PqzPoolRecordScope {
+    Ua,
+    Pool {
+        chain_uid: [u8; 32],
+        token: [u8; 20],
+    },
+}
+
+/// The most plaintext bytes one record holds.
+pub const POOL_RECORD_MAX: usize = 16_384;
+const RECORD_FORM_MAX: usize = 7 + (4 * (POOL_RECORD_MAX + 16)).div_ceil(3) + 8 + 16 + 2;
+
+/// A record's associated data (A-4): `"pqz-pool-record" ‖ u8(type) ‖ u8(0)` for the UA's scope, `‖ u8(1) ‖ chainUid ‖ token`
+/// for a pool's. A kept entry's is `"pqz-pool-box" ‖ …`: the two never cross.
+fn record_aad(kind: u8, scope: &PqzPoolRecordScope) -> Vec<u8> {
+    let mut a = [&b"pqz-pool-record"[..], &[kind]].concat();
+    match scope {
+        PqzPoolRecordScope::Ua => a.push(0),
+        PqzPoolRecordScope::Pool { chain_uid, token } => {
+            a.push(1);
+            a.extend_from_slice(chain_uid);
+            a.extend_from_slice(token);
+        }
+    }
+    a
+}
+
+impl Leased<'_> {
+    fn record_key(&self) -> Result<Zeroizing<[u8; 32]>> {
+        self.box_key(self.held())
+    }
+
+    fn record_seal(&self, kind: u8, scope: &PqzPoolRecordScope, plain: &[u8]) -> Result<String> {
+        let mut iv = [0u8; 12];
+        OsRng.try_fill_bytes(&mut iv).map_err(|_| Error::Rng)?;
+        let ct = aead_seal(
+            Alg::Aes256Gcm,
+            &*self.record_key()?,
+            &iv,
+            &record_aad(kind, scope),
+            plain,
+        )?;
+        Ok(json!({"iv": Base64UrlUnpadded::encode_string(&iv),
+            "ct": Base64UrlUnpadded::encode_string(&ct)})
+        .to_string())
+    }
+
+    fn record_open(
+        &self,
+        kind: u8,
+        scope: &PqzPoolRecordScope,
+        iv: &[u8; 12],
+        ct: &[u8],
+    ) -> Result<Zeroizing<Vec<u8>>> {
+        let p = aead_open(
+            Alg::Aes256Gcm,
+            &*self.record_key()?,
+            iv,
+            &record_aad(kind, scope),
+            ct,
+        )
+        .map_err(|e| match e {
+            Error::KeyRevoked => e,
+            _ => Error::Argument,
+        })?;
+        Ok(Zeroizing::new(p.to_vec()))
+    }
+}
+
+/// `(iv, ct)` of a record's form: `Argument` past its bound, before any parse, and for another shape.
+fn record_form(s: &str) -> Result<([u8; 12], Vec<u8>)> {
+    if s.len() > RECORD_FORM_MAX {
+        return Err(Error::Argument);
+    }
+    let Value::Object(o) = bounded::json(s.as_bytes(), RECORD_FORM_MAX, 1)? else {
+        return Err(Error::Argument);
+    };
+    let field = |k: &str| {
+        o.get(k)
+            .and_then(Value::as_str)
+            .and_then(|s| Base64UrlUnpadded::decode_vec(s).ok())
+            .ok_or(Error::Argument)
+    };
+    if o.len() != 2 {
+        return Err(Error::Argument);
+    }
+    let iv = field("iv")?.try_into().map_err(|_| Error::Argument)?;
+    Ok((iv, field("ct")?))
+}
+
+macro_rules! reader {
+    ($($t:ty),*) => {$(
+        impl $t {
+            /// `poolScan` (module doc): every public check first, `Argument` before any key; a token with openings
+            /// `KindUnavailable`; `KeyRevoked` once the wallet was locked. Nothing is written: the caller keeps the entries
+            /// returned. **Unverified until rebuilt** holds for nothing it answers: each note's leaf (or a pending deposit's
+            /// commitment) was rebuilt here from the opened fields and this handle's address.
+            pub fn pool_scan(&self, p: &PqzPoolPages<'_>) -> Result<PqzPoolScanned> {
+                let w = checked(p)?;
+                self.0.leased(|l| l.scan_in(p, &w))
+            }
+
+            /// The SDK's own record `plain` of type `kind` and scope `scope`, sealed under this handle's box key (A-4).
+            /// `Argument` past [`POOL_RECORD_MAX`].
+            pub fn pool_record_seal(
+                &self,
+                kind: u8,
+                scope: &PqzPoolRecordScope,
+                plain: &[u8],
+            ) -> Result<String> {
+                if plain.len() > POOL_RECORD_MAX {
+                    return Err(Error::Argument);
+                }
+                self.0.leased(|l| l.record_seal(kind, scope, plain))
+            }
+
+            /// The plaintext of a record this handle sealed with this type and scope: one refusal (`Argument`) for any
+            /// other (another UA, tier, type or scope, a kept entry, one byte changed).
+            pub fn pool_record_open(
+                &self,
+                kind: u8,
+                scope: &PqzPoolRecordScope,
+                s: &str,
+            ) -> Result<Zeroizing<Vec<u8>>> {
+                let (iv, ct) = record_form(s)?;
+                self.0.leased(|l| l.record_open(kind, scope, &iv, &ct))
+            }
+        }
+    )*};
+}
+reader!(PqzPoolSpend, PqzPoolFull, PqzPoolIncoming);
