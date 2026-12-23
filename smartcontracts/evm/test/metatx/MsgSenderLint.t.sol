@@ -251,6 +251,7 @@ contract MsgSenderLintTest is Test {
         // ua-mtx-merge T27: the subject is `_govSubject()`, passed to `RegulatedLib` as a word (F-05)
         assertEq(_count("src/regulated/RegulatedBase.sol", "msg.sender", false), 0, "RegulatedBase");
         assertEq(_count("src/regulated/RegulatedLib.sol", "msg.sender", false), 0, "RegulatedLib");
+        assertEq(_count("src/regulated/ConfTaxLib.sol", "msg.sender", false), 0, "ConfTaxLib");
         assertEq(_count("src/regulated/WrappedRegulatedTokenCore.sol", "msg.sender", false), 0, "WrappedRegulatedToken");
         assertEq(
             _count("src/regulated/WrappedPqzRegulatedTokenCore.sol", "msg.sender", false), 0, "WrappedPqzRegulatedToken"

@@ -74,7 +74,7 @@ import {FndsaVerifier} from "../src/ua/FnDsa.sol";
 import {SlhdsaVerifier} from "../src/ua/SlhDsa.sol";
 import {UAPrecompileProbe} from "./UAPrecompileProbe.sol";
 import {kindModuleNames, kindImplArgs} from "./KindModules.sol";
-import {pqzLibs, withRegulatedLib} from "./PqzClosure.sol";
+import {pqzLibs, withRegulatedLib, withConfTaxLib} from "./PqzClosure.sol";
 import {ImplArgs} from "../src/metatx/ITokenModule.sol";
 import {ZetherDisclosure} from "../src/zether/ZetherDisclosure.sol";
 import {ZetherStatements} from "../src/zether/ZetherStatements.sol";
@@ -2394,7 +2394,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         vm.serializeAddress("deploy", key, _kindRelease(f, kind, name, code, coreArgs, e));
     }
 
-    /// @notice A PQZ kind's env 1: `deps` (`_deployPqz`'s), its closure (`pqzLibs`; `RegulatedLib` on 12, 13).
+    /// @notice A PQZ kind's env 1: `deps` (`_deployPqz`'s), its closure (`pqzLibs`; `RegulatedLib` and `ConfTaxLib` on 12, 13).
     function _pqzEnv(
         OpenFactory f,
         address reg,
@@ -2405,7 +2405,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     ) internal view returns (IFactoryToken.Env memory) {
         bool underlying = kind == IOpenFactory.TokenKind.WRAPPED_PQZ
             || kind == IOpenFactory.TokenKind.WRAPPED_PQZ_REGULATED;
-        address[] memory libs = uint8(kind) >= 8 ? withRegulatedLib(pqzLibs(underlying)) : pqzLibs(underlying);
+        address[] memory libs = uint8(kind) >= 8 ? withConfTaxLib(pqzLibs(underlying)) : pqzLibs(underlying);
         return _env(f, reg, ska, isHedera, deps, libs);
     }
 

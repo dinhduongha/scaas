@@ -39,6 +39,7 @@ import {UARegistryAuxLib} from "../../src/ua/UARegistryAuxLib.sol";
 import {UARegistryRegLib} from "../../src/ua/UARegistryRegLib.sol";
 import {UARegistryPayLib} from "../../src/ua/UARegistryPayLib.sol";
 import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
+import {ConfTaxLib} from "../../src/regulated/ConfTaxLib.sol";
 import {ZetherPoolKeys} from "../../src/zether/pool/keys/ZetherPoolKeys.sol";
 import {ZetherPoolKeysPart0} from "../../src/zether/pool/keys/ZetherPoolKeysPart0.sol";
 import {ZetherPoolKeysPart1} from "../../src/zether/pool/keys/ZetherPoolKeysPart1.sol";
@@ -88,6 +89,7 @@ contract LinkClosureTest is Test {
         "UARegistryRegLib",
         "UARegistryPayLib",
         "RegulatedLib",
+        "ConfTaxLib",
         "ZetherPoolKeys",
         "ZetherPoolKeysPart0",
         "ZetherPoolKeysPart1",
@@ -124,6 +126,7 @@ contract LinkClosureTest is Test {
         if (h == keccak256("UARegistryRegLib")) return address(UARegistryRegLib);
         if (h == keccak256("UARegistryPayLib")) return address(UARegistryPayLib);
         if (h == keccak256("RegulatedLib")) return address(RegulatedLib);
+        if (h == keccak256("ConfTaxLib")) return address(ConfTaxLib);
         if (h == keccak256("ZetherPoolKeys")) return address(ZetherPoolKeys);
         if (h == keccak256("ZetherPoolKeysPart0")) return address(ZetherPoolKeysPart0);
         if (h == keccak256("ZetherPoolKeysPart1")) return address(ZetherPoolKeysPart1);
@@ -506,6 +509,7 @@ contract LinkClosureTest is Test {
             // RegulatedLib: plan T28's bodies inline `GovernanceUse.use`, whose one call to `GovernanceLib.useLimited` is
             // its only DELEGATECALL (0 -> 1; its link reference, already in every regulated kind's closure); round 3s:
             // `setList` checks the role as `use` does without its feature test, its own `useLimited` call (1 -> 2)
+            // ConfTaxLib (PTX-0006): `GovernanceUse.use`'s one call to `useLimited`
             // ZetherPoolKeys (zether-pool L2 Task 9): its calls to the three part libraries' `key`, one DELEGATECALL site
             uint256 want = h == keccak256("ZetherPoolLib")
                 ? 7
@@ -516,6 +520,7 @@ contract LinkClosureTest is Test {
                         || h == keccak256("ZetherPoolKeys") || h == keccak256("UARegistryPayLib")
                         || h == keccak256("ZetherLib") || h == keccak256("ZetherPoolSpendLib")
                         || h == keccak256("PqzStateLib") || h == keccak256("PqzPoolDepositLib")
+                        || h == keccak256("ConfTaxLib")
                         ? 1
                         : 0;
             assertEq(delegates, want, string.concat(name, ": DELEGATECALL count"));

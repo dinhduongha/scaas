@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The taxed payment's encryption (spec 2026-12-22-pqz-taxed-payment PTX-0022; feature `prove`): legs grouped by trust, one
+//! `(r, e1)` per group, no group's seed an input of another. UNAUDITED.
+//!
+//! ```text
+//! seed_grp(g) = SHAKE256("SCAAS-PQZ-ENC-TAXGRP-V1" ‖ seed_enc ‖ be4(g) ‖ (UA_j ‖ keccak256(pk_j)) of the group's legs)[0..32)
+//! S = 0:  payment Enc([payee, tax, pk_f, (pk_a, pk_a)], seed_enc)   fee Enc([fee, (pk_a)], seed_enc_1)     (CTR-PQZ-0019)
+//! S = 1:  payment Enc([payee, tax, (pk_a, pk_a)], seed_grp(1))      fee Enc([fee, (pk_a)], seed_grp(2))
+//!         own     Enc([pk_f], seed_enc)
+//! ```
+//!
+//! `Enc` draws `r`, `e1`, then each `e2` in that order; the auditor's copy of a group's i-th leg is at window i, all else
+//! at window 0. This module is the raw encryption, without the per-payment seal guard, so it is never `pub` in a
+//! production build.
+use crate::opening::keccak;
+use crate::pqzl::{self as pl, Enc, EncMulti, PK_BYTES};
+use shake::{ExtendableOutput, Shake256, Update, XofReader};
+
+/// A leg of a taxed payment: the reader's UA and PQZ key, its amount's digits (secret, the caller's to clear).
+#[derive(Clone, Copy)]
+pub struct Leg<'a> {
+    pub ua: &'a [u8; 32],
+    pub pk: &'a [u8; PK_BYTES],
+    pub d: [u8; 16],
+}
+
+/// `seed_grp(g)` of `parent` (`seed_enc`; the pool payout's `seed_pay`) for the group `g` (1 payment, 2 fee) of `legs`.
+pub fn grp_seed(parent: &[u8; 32], g: u32, legs: &[Leg]) -> [u8; 32] {
+    let mut h = Shake256::default();
+    h.update(b"SCAAS-PQZ-ENC-TAXGRP-V1");
+    h.update(parent);
+    h.update(&g.to_be_bytes());
+    for l in legs {
+        h.update(l.ua);
+        h.update(&keccak(&[&l.pk[..]]));
+    }
+    let mut out = [0; 32];
+    h.finalize_xof().read(&mut out);
+    out
+}
+
+/// No two of `keys` have equal bytes (PTX-0012 `EQUAL_KEYS`), whatever their groups.
+pub fn distinct(keys: &[&[u8; PK_BYTES]]) -> bool {
+    (1..keys.len()).all(|k| !keys[..k].contains(&keys[k]))
+}
+
+/// One group from its seed: the legs, then `own` (the sender's new balance, when the group holds it), then the auditor's
+/// copy of leg i at window i. Appends the group and its legs' and copies' ciphertexts to `out`.
+pub fn enc_group(
+    out: &mut EncMulti,
+    legs: &[Leg],
+    own: Option<(&[u8; PK_BYTES], [u8; 16])>,
+    pk_a: Option<&[u8; PK_BYTES]>,
+    seed: &[u8; 32],
+) -> Option<()> {
+    let n = legs.len();
+    let cap = n + own.is_some() as usize + pk_a.map_or(0, |_| n);
+    // the digits (secret), at their final capacity and cleared before the drop
+    let (mut pks, mut msgs) = (Vec::with_capacity(cap), Vec::with_capacity(cap));
+    let mut win = vec![0u8; cap];
+    for l in legs {
+        pks.push(l.pk);
+        msgs.push(l.d);
+    }
+    if let Some((pk, d)) = own {
+        pks.push(pk);
+        msgs.push(d);
+    }
+    let a0 = pks.len();
+    if let Some(a) = pk_a {
+        for (i, l) in legs.iter().enumerate() {
+            win[a0 + i] = i as u8;
+            pks.push(a);
+            msgs.push(l.d);
+        }
+    }
+    debug_assert_eq!(msgs.capacity(), cap);
+    let c = pl::enc_win(&pks, Some(&win), &msgs, seed);
+    msgs.iter_mut().for_each(|m| pl::clear(m));
+    let c: Enc = c?;
+    out.v.extend_from_slice(&c.vs[..n]);
+    out.e2.extend_from_slice(&c.e2[..n]);
+    if own.is_some() {
+        (out.v_f, out.e2_f) = (c.vs[n], c.e2[n]);
+    }
+    out.v_a.extend_from_slice(&c.vs[a0..]);
+    out.e2_a.extend_from_slice(&c.e2[a0..]);
+    out.groups.push(c);
+    Some(())
+}
+
+/// The encryption of a form `(split, legs.len() == 3, pk_a.is_some())`: `legs` the payee, the tax account and, with a hidden
+/// fee, the fee payee; `d_f` the new balance. The groups come in the statement's order (`u_pay`, `[u_fee]`, `[u_f]`).
+/// `None`: another number of legs, two equal keys among all the statement names (compared before any draw), or `Enc`'s own refusal.
+pub fn enc_tax(
+    split: bool,
+    pk_f: &[u8; PK_BYTES],
+    d_f: [u8; 16],
+    legs: &[Leg],
+    pk_a: Option<&[u8; PK_BYTES]>,
+    seed_enc: &[u8; 32],
+) -> Option<EncMulti> {
+    if !matches!(legs.len(), 2 | 3) {
+        return None;
+    }
+    let keys: Vec<_> = std::iter::once(pk_f)
+        .chain(legs.iter().map(|l| l.pk))
+        .chain(pk_a)
+        .collect();
+    if !distinct(&keys) {
+        return None;
+    }
+    // full capacity: a grown buffer would free a copy of the noise uncleared
+    let mut out = EncMulti {
+        groups: Vec::with_capacity(3),
+        v: Vec::with_capacity(3),
+        e2: Vec::with_capacity(3),
+        v_f: [0; 128],
+        e2_f: [0; 16],
+        v_a: Vec::with_capacity(3),
+        e2_a: Vec::with_capacity(3),
+    };
+    for (g, legs) in [&legs[..2], &legs[2..]].into_iter().enumerate() {
+        if legs.is_empty() {
+            continue;
+        }
+        let mut seed = if split {
+            grp_seed(seed_enc, 1 + g as u32, legs)
+        } else {
+            pl::enc_group_seed(seed_enc, g)
+        };
+        let own = (g == 0 && !split).then_some((pk_f, d_f));
+        let done = enc_group(&mut out, legs, own, pk_a, &seed);
+        pl::clear(&mut seed);
+        done?;
+    }
+    if split {
+        enc_group(&mut out, &[], Some((pk_f, d_f)), None, seed_enc)?;
+    }
+    Some(out)
+}

@@ -192,6 +192,16 @@ const ROW = {
   UAPayUnderMandate: { entryRef: META_ID },
   UASetTaxRate: { ratePpm: 50000 },
   UASetTaxRecipient: { taxRecipient: padId("0x00000000000000000000000000000000000007a0") },
+  // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 12, 13)
+  UASetConfTaxClass: { taxClass: 1, taxMode: 2, rateMinPpm: 50000, rateMaxPpm: 100000, capped: true, floor: 0 },
+  UARetireConfTaxClass: { taxClass: 1 },
+  UASetConfMinAmt: { minAmt: 1000 },
+  UASetConfFeeFloors: { feeRatePpm: 1000, feeFloor: 0 },
+  UASetConfTaxAccount: { account: padId("0x00000000000000000000000000000000000007a1") },
+  UASetTaxAccountOf: {
+    seller: padId("0x00000000000000000000000000000000000007a2"),
+    account: padId("0x00000000000000000000000000000000000007a1"),
+  },
   // group 3f (T46): a native EOA as the next verifier (no registration needed, spec §4.1)
   UAPqzSetVerifier: { next: padId("0x5ca00000000000000000000000000000000000f1") },
   // group 3h (T61): LOG
@@ -461,6 +471,12 @@ for (const n of [
   "UARevokeOrder",
   "UASetTaxRate",
   "UASetTaxRecipient",
+  "UASetConfTaxClass",
+  "UARetireConfTaxClass",
+  "UASetConfMinAmt",
+  "UASetConfFeeFloors",
+  "UASetConfTaxAccount",
+  "UASetTaxAccountOf",
   "UASetProofStore",
   "UAOperatorTransfer",
   "UASetWrapLimits",
