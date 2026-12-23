@@ -1,0 +1,15 @@
+# Group ZA of the Zether taxed payment, its end run (UNAUDITED code): step | commit | rc | counts
+cargo test --locked, features: default | 2d4d634cf | 0 | 154 passed, 0 failed, 2 ignored
+cargo test --locked, features: hazmat | 2d4d634cf | 0 | 171 passed, 0 failed, 2 ignored
+cargo test --locked, features: test-hooks | 2d4d634cf | 0 | 165 passed, 0 failed, 2 ignored
+cargo test --locked, features: hazmat,test-hooks | 2d4d634cf | 0 | 182 passed, 0 failed, 2 ignored
+clippy-hazmat | 2d4d634cf | 0 | no warning (-D warnings)
+clippy-test-hooks | 2d4d634cf | 0 | no warning (-D warnings)
+clippy-hazmat,test-hooks | 2d4d634cf | 0 | no warning (-D warnings)
+clippy-default | 2d4d634cf | 0 | no warning (-D warnings)
+cargo fmt --check | 2d4d634cf | 0 | clean
+check_test_features.py | 2d4d634cf | 0 | ok
+clientkeys tax-vectors.mjs --check, node --test tax tests | 2d4d634cf | 0 | 21 passed, 0 failed
+wasm-smoke.sh | 2d4d634cf (run in the work tree before the commit, no input changed since) | 0 | 6 checks passed
+ZETHER_HAZMAT=1 wasm-smoke.sh | 2d4d634cf (the same) | 0 | 12 checks passed
+Not run here: the two ignored tests against anvil; the forge suites (group ZA changes no Solidity).
