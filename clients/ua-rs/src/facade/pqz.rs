@@ -84,11 +84,17 @@ use subtle::{Choice, ConstantTimeEq, ConstantTimeLess};
 use pqz_ffi::stmt::{check_ct, parse};
 use zeroize::{Zeroize, Zeroizing};
 
+/// An `msig` cosigner's check of an op 1 and an op 7 (CLI-SGN-0089), over [`leg`].
+mod cosign;
+mod leg;
 /// The debits of a token with the opening (CTR-PQZ-0040), for the scoped handle.
 pub(crate) mod opening;
 /// Path (B), the proof path (no-oracle spec §4.14; T20d4).
 mod proven;
 pub(crate) mod token_key;
+pub use cosign::{CosignLeg, CosignTerms};
+#[cfg(feature = "vectors")]
+pub use leg::{LegCheck, OwnLeg};
 pub use token_key::{AcceptTokenKeyExposure, PqzTokenKey};
 
 // one parameter set per build (owner 2026-10-21): pqz-stmt refuses two, and silently takes n2048-kmax1024 for none
@@ -2066,6 +2072,8 @@ impl Drop for WipedMulti {
 
 /// `Σ M_i 16^i` of a decryption, as a `u64` (else `Argument`: not a balance); the noise wiped (CTR-PQZ-0014: it never leaves).
 fn value(d: Option<([i64; 16], [i64; 16])>) -> Result<u64> {
+    #[cfg(feature = "vectors")]
+    DECRYPTS.with(|n| n.set(n.get() + 1));
     let (m, mut noise) = d.ok_or(Error::Argument)?;
     noise.zeroize();
     let v = m
@@ -2097,7 +2105,11 @@ fn sender_amount(v: &[u8], v0: &[u8]) -> (u64, Choice) {
         amount |= k << (4 * i);
         want.extend(((z + delta * k) % Q).to_be_bytes());
     }
-    (amount, want.ct_eq(v))
+    // a `v` cut at its end must not compare on the lanes left (Codex part A A-2, review OA-1)
+    (
+        amount,
+        want.ct_eq(v) & Choice::from(u8::from(v.len() == v0.len())),
+    )
 }
 
 fn prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8>> {
@@ -2118,6 +2130,13 @@ thread_local! {
     static KEY_USES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
     static SENDER_TRIALS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
     static VERIFIES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+    static DECRYPTS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+}
+
+/// Test-only (feature `vectors`): how many ciphertexts this thread's handles decrypted.
+#[cfg(feature = "vectors")]
+pub fn vectors_decrypts() -> usize {
+    DECRYPTS.with(|n| n.get())
 }
 
 /// Test-only (feature `vectors`): how many statements path (B) handed to `pqz_ffi::precompile` on this thread (T20d8: a request
@@ -2174,17 +2193,11 @@ fn seed_enc(
     chain_uid: &Word,
     token: &[u8; 20],
     from_ua: &Word,
-    send_counter: u64,
+    send_counter: &Word,
     salt: &[u8; 16],
 ) -> Result<[u8; 32]> {
-    let info = [
-        &chain_uid[..],
-        token,
-        from_ua,
-        &u64_word(send_counter),
-        salt,
-    ]
-    .concat();
+    // the counter's 32-byte word exactly as the statement holds it, no width conversion (CTR-PQZ-0019; Codex part A A-1)
+    let info = [&chain_uid[..], token, from_ua, send_counter, salt].concat();
     let mut out = [0u8; 32];
     Hkdf::<Sha256>::new(Some(ENC_SALT), seed32)
         .expand(&info, &mut out)
@@ -2922,7 +2935,7 @@ impl PqzKey {
                 &h.chain_uid,
                 &h.token,
                 &h.from_ua,
-                h.send_counter,
+                &u64_word(h.send_counter),
                 &salt,
             )?,
         });
@@ -3017,7 +3030,7 @@ impl PqzKey {
                 &h.chain_uid,
                 &h.token,
                 &h.from_ua,
-                h.send_counter,
+                &u64_word(h.send_counter),
                 &salt,
             )?,
         });
@@ -3203,7 +3216,14 @@ impl PqzKey {
             .ok_or(Error::Argument)?;
         Ok(Zeroizing::new(match d.seed_enc {
             Some(x) => x,
-            None => seed_enc(seed32, chain_uid, &token, from_ua, send_counter, salt)?,
+            None => seed_enc(
+                seed32,
+                chain_uid,
+                &token,
+                from_ua,
+                &u64_word(send_counter),
+                salt,
+            )?,
         }))
     }
 

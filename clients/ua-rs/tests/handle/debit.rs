@@ -53,14 +53,15 @@ impl Who {
     }
     /// The keys of `h` out of a record this holder signed.
     fn keys(&self, h: &PqzKeyHandle) -> ReaderKeys {
-        let (pk, kem) = (h.pk(), h.open_kem_pk());
-        let rec = record(h, &pk, &kem);
+        self.read(&record(h, &h.pk(), &h.open_kem_pk()))
+    }
+    fn read(&self, rec: &ScopedKeyRecord) -> ReaderKeys {
         ReaderKeys::verified(&ReaderRecord {
             ua: self.ua,
             kind: KIND,
             key_data: &self.key.key_data(),
-            record: &rec,
-            sig: &self.sig(&rec),
+            record: rec,
+            sig: &self.sig(rec),
             members: &|_| None,
             at: &|_, _| None,
             accepted: None,
@@ -424,8 +425,11 @@ fn refused_before_the_seed_is_used() {
     }
     let win = [e0, e1];
     let own = alice.keys(&h);
+    let mine = bob.read(&record(&h, &h.pk(), &hb.open_kem_pk()));
     for (what, to, a) in [
-        ("to its own key", &own, None),
+        ("to the version it debits", &own, None),
+        ("another UA with the debited key", &mine, None),
+        ("an auditor with the debited key", &to, Some(&mine)),
         ("the auditor is the recipient", &to, Some(&to)),
     ] {
         assert!(

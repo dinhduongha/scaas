@@ -159,7 +159,7 @@ TASKS["1"] = [
             (
                 _O,
                 "seal_leg(&seed, role, &credit, &c.own.u, v_f)",
-                "seal_leg(&os32()?, role, &credit, &c.own.u, v_f)",
+                "pqz_ffi::opening::Sealer::default().seal_leg(&seed, role, &credit, &c.own.u, v_f).map_err(|_| Error::InternalFault)",
             )
         ],
         _t("vectors::a_repeated_seed_is_refused"),
@@ -175,7 +175,7 @@ TASKS["1"] = [
             )
         ],
         _REF,
-        "the auditor is the recipient",
+        "another UA with the debited key",
     ),
     ("another-scope-let-through", [(_D, "if !readers().all(", "if false && !readers().all(")], _REF, "NotThisHandle"),
     (
@@ -203,8 +203,8 @@ TASKS["1"] = [
             (_D, _NO_MSIG, ""),
             (
                 _D,
-                "        Ok(ProvenDebit { op: 1, p, proven })",
-                "        if to.is_msig() {\n            return Err(Refused::MsigRecipient);\n        }\n        Ok(ProvenDebit { op: 1, p, proven })",
+                "        Ok(self.proven(1, d, terms, p, action, proven))",
+                "        if to.is_msig() {\n            return Err(Refused::MsigRecipient);\n        }\n        Ok(self.proven(1, d, terms, p, action, proven))",
             ),
         ],
         _MSIG,
@@ -484,6 +484,27 @@ TASKS["5"] = [
     ("another-tokens-debit", [(_T, 'f.arr::<20>("token")? != self.token || ', "")], _TOKEN, "another token"),
     ("another-chains-debit", [(_T, ' || f.word("chainUid")? != self.chain_uid', "")], _TOKEN, "another chainUid"),
     ("any-command", [(_T, " || !DEBITS.contains(&cmd)", "")], _TOKEN, "not a debit"),
+]
+
+# --- CLI-SGN-0089: an msig's cosigner ------------------------------------------------------------------------------------
+_L, _C, _F = f"{UA}/src/facade/pqz/leg.rs", f"{UA}/src/facade/pqz/cosign.rs", f"{UA}/src/facade/pqz.rs"
+_LEG = ua_test("--test facade_pqz a_leg_is_checked_or_refused_or_a_fault")
+_COSIGN = ua_test("--test facade_pqz an_msig_cosigner_checks_the_amounts")
+TASKS["7"] = [
+    ("leg-u-not-compared", [(_L, "enc.0.u[..].ct_eq(l.u) & v_eq", "v_eq")], _LEG, "u changed"),
+    ("leg-v-not-compared", [(_L, "enc.0.u[..].ct_eq(l.u) & v_eq", "enc.0.u[..].ct_eq(l.u)")], _LEG, "v changed"),
+    ("leg-v-cut", [(_F, " & Choice::from(u8::from(v.len() == v0.len()))", "")], _LEG, "v cut at its end"),
+    ("leg-of-another-key", [(_L, "if l.pk_f != self.pk {", "if false && l.pk_f != self.pk {")], _LEG, "another key"),
+    ("a-false-leg-skipped", [(_C, "return Err(Error::PolicyRefused);", "continue;")], _COSIGN, "part 0"),
+    ("the-word-shown-as-checked", [(_C, "checked: false,", "checked: true,")], _COSIGN, "op 1"),
+    ("another-msig", [(_C, "if *w(H_FROM)? != ", "if false && *w(H_FROM)? != ")], _COSIGN, "another msig"),
+    (
+        "the-opening-let-through",
+        [(_C, "system(id.ok_or(Error::Argument)?)?;", "let _ = system(id.ok_or(Error::Argument)?);")],
+        _COSIGN,
+        "the opening",
+    ),
+    ("amounts-not-counted", [(_C, "if amounts.len() != l.legs.len() {", "if false {")], _COSIGN, "0 amounts"),
 ]
 
 if __name__ == "__main__":

@@ -180,7 +180,7 @@ pub(crate) fn transfer(
             &h.chain_uid,
             &h.token,
             &h.from_ua,
-            h.send_counter,
+            &u64_word(h.send_counter),
             &salt,
         )?,
     });
