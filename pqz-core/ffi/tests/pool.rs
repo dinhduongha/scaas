@@ -162,7 +162,10 @@ mod with_pool {
             | PoolName::NoteOut
             | PoolName::RagequitPub
             | PoolName::RagequitHid
-            | PoolName::Link => honest(n, Z, PoolMatrix::Mds),
+            | PoolName::Link
+            | PoolName::NoteOutTax
+            | PoolName::NoteOutTaxFee
+            | PoolName::NoteOutTaxFee2 => honest(n, Z, PoolMatrix::Mds),
         }
     }
 
@@ -269,6 +272,10 @@ mod with_pool {
                 }
                 Payout::Hidden { .. } => false,
             },
+            Body::NoteOutTax(b) => {
+                b.block.min_amt += 1;
+                true
+            }
             Body::NoteIn(_) | Body::NoteOut(_) | Body::Link(_) => false,
         }
     }
@@ -291,6 +298,53 @@ mod with_pool {
         }
     }
 
+    /// Op 17 at every variant of this set and both matrices: `prove` draws fresh randomness and verifies; the bound is the
+    /// relation's exact one, and no answer under an id that does not serve the op
+    #[test]
+    fn pool_tax_dispatch() {
+        use pqz_stmt::pool::{self as sp, tax_variants, OP_POOL_NOTE_OUT_TAX};
+        let p = pqz_ffi::pqzh::PARAMS;
+        let mut bounds = std::collections::BTreeSet::new();
+        for (n, f) in tax_variants() {
+            for (m, own, foreign) in [
+                (
+                    PoolMatrix::Mds,
+                    sp::PQZH_POOL_TAX_ID_MDS,
+                    sp::PQZH_POOL_ID_MDS,
+                ),
+                (PoolMatrix::P2, sp::PQZH_POOL_TAX_ID_P2, sp::PQZH_POOL_ID_P2),
+            ] {
+                let x = honest(n, f, m);
+                let st = x.bytes();
+                assert_eq!((x.op, x.stmt.header.psid), (OP_POOL_NOTE_OUT_TAX, own));
+                let prove = || pool::prove(x.op, &st, &x.wit).expect("the honest prover");
+                let (a, b) = (prove(), prove());
+                assert_ne!(a, b, "{n:?} {m:?}: fresh randomness");
+                assert_eq!(pool::verify(x.op, &st, &a), Ok(true), "{n:?} {m:?}");
+                assert_eq!(pool::verify(x.op, &st, &b), Ok(true), "{n:?} {m:?}");
+                let tag = &x.stmt.header.op_tag;
+                let max = pool::max_proof_len(x.op, tag, &own).expect("a relation");
+                let exact = p.max_len_rows(rel::rows_of(x.op, &st, &p).expect("a relation"));
+                assert_eq!(max, exact, "{n:?} {m:?}: the bound");
+                assert!(a.len() <= max && b.len() <= max);
+                bounds.insert(max);
+                assert_eq!(pool::max_proof_len(x.op, tag, &foreign), None);
+                let w = sp::op_tag(PoolName::Withdraw, Z);
+                let withdraw = PoolName::Withdraw.op();
+                assert_eq!(pool::max_proof_len(withdraw, &w, &own), None);
+                assert!(pool::max_proof_len(withdraw, &w, &foreign).is_some());
+                let mut s = st.clone();
+                s[32..64].copy_from_slice(&foreign);
+                let r = pool::prove(x.op, &s, &x.wit).err();
+                assert_eq!(
+                    r,
+                    Some(pqz_ffi::ProveError::Statement(pqz_stmt::Reject::Id))
+                );
+            }
+        }
+        assert!(bounds.len() > 3, "a bound per shape and matrix: {bounds:?}");
+    }
+
     /// U-1's PQZL half: the PQZL relations `R_TX`, `R_TX0`, `R_TXS` prove the bounds `pqzl::{BETA_S, BETA_E, BETA_2}` (its
     /// keygen, encryption and proving thresholds), which equal `set.rs`'s that PQZH op 1 and `R_NOTE_IN` prove
     /// (the Rust crate's constants: `PQZL=c` builds no `pqzl` crate, L0 review group 9, Codex R-13)
@@ -309,7 +363,7 @@ mod with_pool {
 #[cfg(not(feature = "pqzh"))]
 #[test]
 fn no_pool_every_call_false() {
-    for op in 8..=15u8 {
+    for op in 8..=17u8 {
         assert!(matches!(
             pqz_ffi::pool::verify(op, &[0; 300], &[1; 64]),
             Ok(false)

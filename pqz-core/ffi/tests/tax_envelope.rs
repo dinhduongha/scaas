@@ -7,7 +7,7 @@ use pqz_ffi::pqzl;
 use pqz_ffi::selftest::digits;
 use pqz_ffi::tax::{
     hooks, open_envelope, opening_inputs, EnvelopeAt, EnvelopeTo, Party, Payment, RefContext,
-    Reference, ENVELOPE, SEALED_REF,
+    Reference, Source, ENVELOPE, SEALED_REF,
 };
 use pqz_ffi::tax_enc::{grp_seed, Leg};
 use shake::{ExtendableOutput, Shake256, Update, XofReader};
@@ -170,7 +170,21 @@ fn with_ref<R>(r: &Row, f: impl FnOnce(&RefContext, &[u8; 32]) -> R) -> R {
 fn sealed_ref_rows() {
     let s = sections();
     let rows = &s["groupRef.rows"];
-    assert_eq!(rows.len(), 3);
+    assert_eq!(rows.len(), 4);
+    let p = rows.iter().filter(|r| r.contains_key("seedPay"));
+    assert_eq!(p.clone().count(), 1, "one row of a pool payout");
+    for r in p {
+        let mut h = Shake256::default();
+        h.update(b"SCAAS-PQZ-ENC-TAXGRP-V1");
+        h.update(&a::<32>(r, "seedPay"));
+        h.update(&1u32.to_be_bytes());
+        for k in ["payee", "payeePkKeccak", "taxAccount", "taxPkKeccak"] {
+            h.update(&a::<32>(r, k));
+        }
+        let mut grp = [0; 32];
+        h.finalize_xof().read(&mut grp);
+        assert_eq!(grp, a::<32>(r, "seedGrp"), "seed_grp(1) of seedPay");
+    }
     for r in rows {
         with_ref(r, |at, seed| {
             assert_eq!(
@@ -372,8 +386,10 @@ impl In {
             chain_uid: &[0xC1; 32],
             token: &[0x70; 20],
             split: self.split,
-            pk_f: &self.pk[0],
-            d_f: digits(5),
+            source: Source::Balance {
+                pk_f: &self.pk[0],
+                d_f: digits(5),
+            },
             legs: &[
                 (p(0), digits(1000)),
                 (p(1), digits(100)),

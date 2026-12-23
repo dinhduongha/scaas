@@ -291,6 +291,15 @@ required-features = ["prove", "test-hooks"]
 name = "tax_guard"
 required-features = ["prove", "test-hooks"]
 
+# the pool's taxed payout: its groups, related keys and guard (part 2, PPX-0012, PPX-0013)
+[[test]]
+name = "pool_tax_groups"
+required-features = ["prove", "test-hooks"]
+
+[[test]]
+name = "pool_tax_guard"
+required-features = ["prove", "test-hooks"]
+
 # reading a taxed payment back: the recipient's and the auditor's checks of a group, the sender's reads (PTX-0016, PTX-0022)
 [[test]]
 name = "tax_read"

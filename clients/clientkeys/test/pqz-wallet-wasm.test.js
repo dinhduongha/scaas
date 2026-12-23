@@ -111,8 +111,10 @@ for (const set of SETS) {
   });
 
   test(`${set}: opening.json's tax rows = the taxed payments built natively, every reader's opening`, () => {
-    const want = K.tax.rows.map((r) => r.openings.map((o) => ({ role: o.role, leg: o.leg, opening: h0(o.opening) })));
-    assert.ok(want.length === 3 && want.flat().length === 12);
+    const want = [...K.tax.rows, ...(K.tax.pool_rows ?? [])].map((r) =>
+      r.openings.map((o) => ({ role: o.role, leg: o.leg, opening: h0(o.opening) })),
+    );
+    assert.deepEqual([want.length, want.flat().length], K.tax.pool_rows ? [5, 19] : [3, 12]);
     assert.deepEqual(C.tax, want);
   });
 

@@ -9,7 +9,7 @@ use pqz_ffi::selftest::digits;
 use pqz_ffi::stmt::Q;
 use pqz_ffi::tax::{
     check_auditor, check_recipient, open_own_envelope, Built, EnvelopeAt, EnvelopeTo, Group,
-    GroupAuditor, GroupLeg, Party, Payment, RefContext, Reference,
+    GroupAuditor, GroupLeg, Party, Payment, RefContext, Reference, Source,
 };
 
 const SEED: [u8; 32] = [0x5E; 32];
@@ -83,8 +83,10 @@ fn build(split: bool, fee: bool, aud: bool) -> (Stored, Built) {
                 chain_uid: &CHAIN,
                 token: &TOKEN,
                 split,
-                pk_f: &pk_f,
-                d_f: digits(5),
+                source: Source::Balance {
+                    pk_f: &pk_f,
+                    d_f: digits(5),
+                },
                 legs: &legs,
                 auditor: aud.then(|| s.party(AUD)),
                 pay_id: &s.pay_id,

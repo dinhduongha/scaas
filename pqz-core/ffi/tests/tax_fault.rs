@@ -7,7 +7,9 @@
 use pqz_ffi::opening::{open_kem_pk, SealError, Sealer};
 use pqz_ffi::pqzl::{self, EncMulti, NodeFault, PK_BYTES};
 use pqz_ffi::tax::{check_auditor, check_recipient, Group, GroupAuditor, GroupLeg};
-use pqz_ffi::tax::{open_envelope, EnvelopeAt, EnvelopeTo, Party, Payment, RefContext, Reference};
+use pqz_ffi::tax::{
+    open_envelope, EnvelopeAt, EnvelopeTo, Party, Payment, RefContext, Reference, Source,
+};
 use pqz_ffi::tax_enc::{enc_tax, grp_seed, Leg};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
@@ -359,8 +361,10 @@ fn tax_faults_and_freed_secrets() {
         chain_uid: &[0xC1; 32],
         token: &[0x70; 20],
         split: true,
-        pk_f: &pk[0],
-        d_f: d[3],
+        source: Source::Balance {
+            pk_f: &pk[0],
+            d_f: d[3],
+        },
         legs: &ls,
         auditor: Some(party(3)),
         pay_id: &R.pay_id(),
@@ -408,6 +412,33 @@ fn tax_faults_and_freed_secrets() {
     assert!(freed > 10, "{freed} blocks freed");
     let (r, _, dirty) = watched(|| build(&mut s, &other));
     assert_eq!((r, dirty), (Some(SealError::SeedReused), 0), "a refusal");
+    // a pool payout from the same seed: the same two groups without the sender's, four core calls
+    let pool = Payment {
+        source: Source::Pool {
+            nf: &[3; 64],
+            salt: &[4; 16],
+        },
+        ..p
+    };
+    let mut t = Sealer::new();
+    for n in 1..=4 {
+        pqzl::TEST_FAIL_WORKER_AT.store(n, SeqCst);
+        let (r, _, dirty) = watched(|| build(&mut t, &pool));
+        assert_eq!(
+            pqzl::TEST_FAIL_WORKER_AT.load(SeqCst),
+            0,
+            "pool: call {n} ran"
+        );
+        assert_eq!(
+            (r, dirty),
+            (Some(SealError::NodeFault), 0),
+            "pool: a fault at call {n}"
+        );
+    }
+    assert_eq!(build(&mut t, &p), None, "pool: a fault records no seed");
+    let (r, freed, dirty) = watched(|| build(&mut Sealer::new(), &pool));
+    assert_eq!((r, dirty), (None, 0), "a pool build");
+    assert!(freed > 10, "{freed} blocks freed");
     // the ciphertexts a refusal or a fault drops: beside those the seed published they give the digits' differences. Also their
     // packed copies, which the fingerprint and the openings' aad hash (fourth review OA-1, OS-1)
     let packed = |c: &EncMulti| -> Vec<[u8; 16]> {

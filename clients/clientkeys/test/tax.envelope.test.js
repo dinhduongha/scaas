@@ -14,6 +14,7 @@ import {
   payRefOpen,
   payRefHash,
 } from "../src/tax.js";
+import { taxGroupSeed } from "../src/pqzopen.js";
 import { ephemeralVector } from "../src/kem.js";
 import { fromHex, hex } from "../src/bytes.js";
 import { shake256 } from "@noble/hashes/sha3.js";
@@ -117,6 +118,18 @@ test("groupRef: every row seals to its bytes and opens; one change opens nothing
     "a zero salt",
   ])
     assert.ok(names.has(what), `no negative changes ${what}`);
+});
+
+test("groupRef: a pool payout's row has seed_grp(1) of its payment seed", () => {
+  const rows = v.groupRef.rows.filter((r) => r.seedPay);
+  assert.equal(rows.length, 1);
+  const [r] = rows;
+  const legs = [
+    { ua: r.payee, pkHash: r.payeePkKeccak },
+    { ua: r.taxAccount, pkHash: r.taxPkKeccak },
+  ];
+  assert.equal(hex(taxGroupSeed(r.seedPay, 1, legs)), r.seedGrp);
+  assert.notEqual(hex(taxGroupSeed(r.seedPay, 1, legs.toReversed())), r.seedGrp, "the legs' order");
 });
 
 test("groupRef: the key is apart from the seed's other streams and per payId", () => {

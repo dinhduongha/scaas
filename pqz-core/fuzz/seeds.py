@@ -17,7 +17,7 @@ seeds/codec/: one empty edit script per honest input and mode / codec and select
 
 The pool (pqz-pool L1 Task 25; smartcontracts/vectors/pqz-pool/<set>/, absent at a set without a pool):
 <out>/pool_honest.bin, every stored positive of stmts.json (op, stmt, its proof file's proof) as be32(len) || input
-records (empty without a pool); <out>/seeds/pool_op<op>/ for op 8..12, 14 and 15, without the op byte (the target adds
+records (empty without a pool); <out>/seeds/pool_op<op>/ for op 8..12, 14, 15 and 17, without the op byte (the target adds
 it): the op's positives, its forced.json rows and every negatives.json row whose input (rebuilt from its edits, its
 inputBytes and inputSha3 checked) has that op byte; pool_op15 (the pool self-test, op 13 until the owner's numbering of
 2026-12-08): the exact input `00000000` and two neighbours, at every set; seeds/offchain/pool-*: every one of those
@@ -161,7 +161,8 @@ PD = os.path.join(HERE, "../../smartcontracts/vectors/pqz-pool", k.SET)
 # whether the set has a pool is its generated metadata's word, never a vector file's absence: a file missing at a pool set
 # stops here (final L0 + L1 review B-4)
 with open(os.path.join(HERE, "../params/sets", k.SET, "rust/set.rs"), encoding="utf-8") as f:
-    HAS_POOL = re.search(r"const HAS_POOL: bool = (true|false);", f.read())[1] == "true"
+    SET_RS = f.read()
+HAS_POOL = re.search(r"const HAS_POOL: bool = (true|false);", SET_RS)[1] == "true"
 
 
 def pool_json(n):
@@ -177,7 +178,7 @@ def pin(op, s, p):
     return bytes([op]) + len(s).to_bytes(4, "big") + s + p
 
 
-ppos, pall, pseeds = [], [], {op: [] for op in (8, 9, 10, 11, 12, 14, 15)}
+ppos, pall, pseeds = [], [], {op: [] for op in (8, 9, 10, 11, 12, 14, 15, 17)}
 if HAS_POOL:
     pos = {}
     for r in pool_json("stmts.json")["rows"]:
@@ -217,6 +218,19 @@ if HAS_POOL:
             pseeds[b[0]].append(b[1:])
 # op 15's exact input and two neighbours at every set: without a pool op 15 is a miss (L0+L1 review cx L-11)
 pseeds[15] += [bytes(4), bytes(5), bytes(3) + b"\x01"]
+# op 17, as tax_op16's: one decodable statement per form of the generated table POOL_TAX and matrix, every word 0 but the tag,
+# the id and a fee payee where the form has its leg, behind a one-byte proof
+POOL_TAX = re.search(r"const POOL_TAX: .*? = &\[\n(.*?)^\];", SET_RS, re.S | re.M)[1]
+for tag, fee, fields in re.findall(r'"SCAAS[^"]*", \[([^]]*)\], \((true|false),.*?&\[(.*?)\]', POOL_TAX, re.S):
+    for m in ("MDS", "P2"):
+        pid = re.search(rf"PQZH_POOL_TAX_ID_{m}: \[u8; 32\] = \[([^]]*)\]", SET_RS)[1]
+        s = b""
+        for name, n in re.findall(r'"(\w+)", (\d+)', fields):
+            b = {"opTag": tag, "proofSystemId": pid, "feePayee": ", ".join(["0"] * 31 + [str(int(fee == "true"))])}.get(
+                name
+            )
+            s += bytes(int(x, 0) for x in b.split(", ")) if b else bytes(int(n))
+        pseeds[17].append(len(s).to_bytes(4, "big") + s + b"\1")
 # every pool input to the off-chain entry, and a row whose op edit leaves the dedicated keys to the precompile target
 # (cx L-11)
 for t, seeds in (("offchain", pall), ("precompile", [b for b in pall if b[0] not in pseeds])):

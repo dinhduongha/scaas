@@ -182,10 +182,11 @@ function openSeed({ opening, kemPk, dk, x25519Secret, aad }, info) {
 // ------------------------------------------------------------------ a taxed payment's openings (spec 2026-12-22-pqz-taxed-payment PTX-0022)
 
 /** `seed_grp(g) = SHAKE256("SCAAS-PQZ-ENC-TAXGRP-V1" ‖ seed_enc ‖ be4(g) ‖ (UA_j ‖ keccak256(pk_j)) of the group's legs)[0..32)`, g 1
- *  the payment (the payee, the tax account), 2 the hidden fee (the fee payee). `legs`: `[{ua, pkHash}]` in leg order. */
+ *  the payment (the payee, the tax account; a pool payout's fee payee too where its groups are one), 2 the hidden fee (the fee
+ *  payee). `legs`: `[{ua, pkHash}]` in leg order. A pool payout's `seedEnc` is its payment seed (`poolTaxPaySeed`). */
 export function taxGroupSeed(seedEnc, g, legs) {
-  if (legs.length !== { 1: 2, 2: 1 }[g])
-    throw new Error("group 1: the payee and the tax account; group 2: the fee payee");
+  if (!{ 1: [2, 3], 2: [1] }[g]?.includes(legs.length))
+    throw new Error("group 1: the payee, the tax account[, a pool payout's fee payee]; group 2: the fee payee");
   const named = legs.flatMap((l) => [asBytes(l.ua, 32, "ua"), asBytes(l.pkHash, 32, "keccak256(pk)")]);
   return shake256(
     concatBytes(utf8ToBytes("SCAAS-PQZ-ENC-TAXGRP-V1"), asBytes(seedEnc, 32, "seed_enc"), u32(g, "group"), ...named),

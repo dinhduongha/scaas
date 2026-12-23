@@ -417,11 +417,11 @@ fn pool_rows_c_abi() {
         }
     }
     if pqz_stmt::pool::HAS_POOL {
-        use pqz_stmt::pool::{stmt_len, OP_TAGS, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2};
-        let mut keys: Vec<(u8, usize)> = OP_TAGS
-            .iter()
-            .map(|&(n, f)| (n.op(), stmt_len(n, f)))
-            .collect();
+        use pqz_stmt::pool::{
+            is_pool_tax_id, stmt_len, variants, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2,
+        };
+        let mut keys: Vec<(u8, usize)> =
+            variants().map(|(n, f)| (n.op(), stmt_len(n, f))).collect();
         keys.sort();
         keys.dedup();
         assert_eq!(
@@ -429,9 +429,13 @@ fn pool_rows_c_abi() {
             2 * keys.len(),
             "each (op, stmtLen) under each pool id"
         );
-        assert!(rows
-            .iter()
-            .all(|r| r.id == PQZH_POOL_ID_MDS || r.id == PQZH_POOL_ID_P2));
+        // op 17 under the two tax pool ids alone, every other op under the two pool ids
+        assert!(rows.iter().any(|r| r.op == 17));
+        assert!(rows.iter().all(|r| if r.op == 17 {
+            is_pool_tax_id(&r.id)
+        } else {
+            r.id == PQZH_POOL_ID_MDS || r.id == PQZH_POOL_ID_P2
+        }));
     } else {
         assert_eq!(n, 0);
     }

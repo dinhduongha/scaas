@@ -386,7 +386,7 @@ pub struct TaxCase {
 /// fee of 7, from `BALANCE`; with `A` a reference too (its `payId` and `envHash` in the block), sealed for the group or in the
 /// payee's envelope. Built through the seal guard, on a table of its own.
 pub fn tax_case(form: (bool, bool, bool)) -> Option<TaxCase> {
-    use crate::tax::{EnvelopeTo, Party, Payment, Reference};
+    use crate::tax::{EnvelopeTo, Party, Payment, Reference, Source};
     let (split, fee_leg, aud) = form;
     let kf = pqzl::keygen(&TAX_SEEDS[0])?;
     let ks = TAX_SEEDS[1..]
@@ -437,8 +437,7 @@ pub fn tax_case(form: (bool, bool, bool)) -> Option<TaxCase> {
                 chain_uid: &chain,
                 token: &token,
                 split,
-                pk_f: &kf.pk,
-                d_f,
+                source: Source::Balance { pk_f: &kf.pk, d_f },
                 legs: &legs,
                 auditor: aud.then(|| party(3)),
                 pay_id: &pay_id,

@@ -1722,15 +1722,18 @@ def check_opening(j, d):
 def check_tax_opening(t):
     """opening.json `tax` (PTX-0022): the group seeds, the groups' ciphertexts, and of each opening the coins, the kek's info
     and the aad, rebuilt here; the KEM and the AES-256-GCM are pqz-vectors --check's and the clients'."""
-    bad, seen = [], set()
-    for r in t["rows"]:
+    bad, seen, pool = [], set(), t.get("pool_rows", [])
+    for r in t["rows"] + pool:  # a pool payout (PPX-0012): the same groups from its seed_pay, no sender's group
         n, uas = r["case"], [bytes.fromhex(x) for x in r["uas"]]
+        own = "pk_f" in r
         fee, aud = len(r["leg_keys"]) == 3, "auditorUA" in r
         pks = [key(x)[0] for x in r["leg_keys"]]
         pk_a = key(r["pk_a"])[0] if aud else None
         cmp(bad, f"{n} pk_keccak", r["pk_keccak"], [kec(x).hex() for x in pks])
         legs = [(x, y, digits(z)) for x, y, z in zip(uas, pks, r["amounts"])]
-        e = enc_tax(1, key(r["pk_f"])[0], digits(r["new_balance"]), legs, pk_a, bytes.fromhex(r["seed_enc"]))
+        pk_f, d_f = (key(r["pk_f"])[0], digits(r["new_balance"])) if own else (pks[0], digits(0))
+        e = enc_tax(1, pk_f, d_f, legs, pk_a, bytes.fromhex(r["seed_enc" if own else "seed_pay"]))
+        e["us"] = e["us"] if own else e["us"][:-1]
         cmp(bad, f"{n} seed_grp", r["seed_grp"], [x.hex() for x in e["seeds"]])
         cmp(bad, f"{n} u", r["u_keccak"], [kec(x).hex() for x in e["us"]])
         cmp(bad, f"{n} v", (r["v"], r["v_a"]), ([x.hex() for x in e["vs"]], [x.hex() for x in e["v_as"]]))
@@ -1753,10 +1756,12 @@ def check_tax_opening(t):
             cmp(bad, f"{at} opening length", len(x["opening"]), 2 * 1648)
             keks.add((x["kemPk_keccak"], x["kek_info"], x["coins"]))
         cmp(bad, f"{n} coins and kek info apart", len(keks), len(want))
-        seen.add((fee, aud, len({x["kemPk_keccak"] for x in r["openings"]}) == 1))
-    for w in [(True, True, False), (True, True, True), (False, False, False)]:
+        seen.add((own, fee, aud, len({x["kemPk_keccak"] for x in r["openings"]}) == 1))
+    want = [(True, True, True, False), (True, True, True, True), (True, False, False, False)]
+    want += [(False, True, True, False), (False, False, False, False)] * pool_mods()[0].has_pool(SET)
+    for w in want:
         if w not in seen:
-            bad.append(f"tax openings: no row with (fee, auditor, one KEM key) = {w}")
+            bad.append(f"tax openings: no row with (a balance's, fee, auditor, one KEM key) = {w}")
     return bad
 
 
@@ -3168,9 +3173,10 @@ def pool_fix_bytes(k, v, w):
 
 
 def pool_coverage(gs, rows):
-    """L0 review V-12 (PQP-0111, PQP-0119): the rows' (relation, flags, matrix) keys are PQP-0041's 31 variants under both
-    matrices, each exactly once"""
-    want = {(name, fl, m) for name, _, fl in gs.pool_tags() for m in gs.POOL_MATRICES}
+    """L0 review V-12 (PQP-0111, PQP-0119): the rows' (relation, flags, matrix) keys are PQP-0041's 31 variants and the set's
+    taxed payouts (PPX-0011) under both matrices, each exactly once"""
+    tags = [(name, fl) for name, _, fl in gs.pool_tags()] + [t[:2] for t in gs.pool_tax_tags(SET)]
+    want = {(name, fl, m) for name, fl in tags for m in gs.POOL_MATRICES}
     got = [(r["relation"], r["flags"], r["matrix"]) for r in rows]
     return (
         [f"no row of {' '.join(k)}" for k in sorted(want - set(got))]
@@ -3183,9 +3189,10 @@ def check_pool_stmts(j, d):
     """(a) and (b) over stmts.json"""
     gs, gph = pool_mods()
     bad = pool_coverage(gs, j["rows"])
-    lay = {pre: fs for pre, fs in gs.pool_layouts(N)}
+    lay = {pre: fs for pre, fs in gs.pool_layouts(N) + gs.pool_tax_layouts(SET)}
     ids = {m: x for m, (_, x) in gs.pool_ids(SET).items()}
-    op_of = {name: op for name, op, _ in gs.POOL_OPS}
+    tax_ids = {m: x for m, (_, x) in gs.pool_tax_ids(SET).items()}
+    op_of = {name: op for name, op, _ in gs.POOL_OPS} | {t[0]: gs.POOL_TAX_OP for t in gs.POOL_TAX_NAMES}
     typed = load(d, "typed.json")
     ctx = {(r["relation"], r["flags"], r["matrix"]): r for r in typed["ctx"]}
     fixtures = {(r["relation"], r["flags"], r["matrix"]): r for r in load(d, "notes.json")["fixtures"]}
@@ -3208,7 +3215,12 @@ def check_pool_stmts(j, d):
         fv = {nm: st[off : off + w] for nm, w, off in fs}
         cmp(bad, f"{tag} op", r["op"], op_of[rel])
         cmp(bad, f"{tag} opTag", (fv["opTag"].hex(), r["opTag"][2:]), (keccak256(pre.encode()).hex(),) * 2)
-        cmp(bad, f"{tag} proofSystemId", (fv["proofSystemId"].hex(), r["psid"][2:]), (ids[m].hex(),) * 2)
+        cmp(
+            bad,
+            f"{tag} proofSystemId",
+            (fv["proofSystemId"].hex(), r["psid"][2:]),
+            ((tax_ids if r["op"] == gs.POOL_TAX_OP else ids)[m].hex(),) * 2,
+        )
         for k, v in POOL_FIX.items():
             cmp(bad, f"{tag} {k}", fv[k].hex(), v.hex())
         c = ctx.get((rel, fl, m))
@@ -3218,6 +3230,12 @@ def check_pool_stmts(j, d):
             cmp(bad, f"{tag} ctx = typed.json's", (fv["ctx"].hex(), r["ctx"][2:]), (c["ctx"][2:],) * 2)
             cmp(bad, f"{tag} chainUid = typed.json's", fv["chainUid"].hex(), c["value"]["chainUid"][2:])
             cmp(bad, f"{tag} token = typed.json's", fv["token"][12:].hex(), c["value"]["token"][2:])
+            # the block's words the struct names too (PPX-0041; the payee and envHash are not in it)
+            for k in gs.TAX_BLOCK:
+                if k in fv and k in c["value"]:
+                    v = c["value"][k]
+                    want = v[2:] if str(v).startswith("0x") else word(int(v)).hex()
+                    cmp(bad, f"{tag} {k} = typed.json's", fv[k].hex(), want)
             if "salt" in fv:  # PQP-0008 (L0 review Fable X-1): the struct's bytes16 salt, each be64 half mod q
                 cmp(
                     bad,
@@ -3363,7 +3381,8 @@ def check_pool(pool_set, pool_dir, log):
     # the coverage rule's controls (V-12): stmts.json's checker refuses an empty corpus and its first row twice
     try:
         r0 = load(pool_dir, "stmts.json")["rows"][:1]
-        ok = len(check_pool_stmts({"rows": []}, pool_dir)) == 62 and any(
+        n = 2 * (31 + len(pool_mods()[0].pool_tax_tags(SET)))
+        ok = len(check_pool_stmts({"rows": []}, pool_dir)) == n and any(
             x.endswith(": a duplicate row") for x in check_pool_stmts({"rows": 2 * r0}, pool_dir)
         )
     except Exception:  # noqa: BLE001 (a missing or malformed file fails below with its name)

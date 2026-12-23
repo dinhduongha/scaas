@@ -79,6 +79,33 @@ export function taxRefusal({ N, T, F, fee, words }, balance) {
   return null;
 }
 
+/** The pool route's answer for a candidate `{N, T, F}` of a step-A record's `w` (spec 2026-12-22-pqz-pool-taxed-payment PPX-0046):
+ *  `null` or the builder's name. The sum has no public fee and is computed before `w` is looked at; without a `w` (a sum-range
+ *  row: none is representable) the sum must be out of range, else it throws. */
+export function poolTaxRefusal({ N, T, F, w, words }) {
+  const r = taxRefusal({ N, T, F, fee: 0n, words });
+  if (r === "AMOUNT_RANGE") return r;
+  if (w === undefined) throw new Error("a payment in range needs its w");
+  return r ?? (intOf(N, "N") + intOf(T, "T") + intOf(F, "F") === intOf(w, "w") ? null : "POOL_TAX_SUM");
+}
+
+/** The split `{N, T}` of a record's `w` without a fee leg, the one of the largest net, or `null` (`POOL_TAX_SUM`). With the least
+ *  tax `N + T` grows with `N`; a smaller `N` leaves a larger `T` under a lower cap, so where the largest `N` fails none is left. */
+export function poolTaxSplit(w, words) {
+  const b = checked(words);
+  if (b.feeLeg) throw new Error("a split with a fee leg takes its F from the caller");
+  const total = intOf(w, "w");
+  if (total < 0n || total >= W64) throw new Error("w is out of range");
+  let [lo, hi] = [0n, total];
+  while (lo < hi) {
+    const n = (lo + hi + 1n) / 2n;
+    if (n + (b.taxRateLo * n) / PPM + b.taxFloor <= total) lo = n;
+    else hi = n - 1n;
+  }
+  const split = { N: lo, T: total - lo };
+  return poolTaxRefusal({ ...split, F: 0n, w: total, words }) === null ? split : null;
+}
+
 /** The token's answer to the class a call names (PTX-0009): `null`, or `{name, args}`. `classes`: `{taxClass, retired,
  *  taxRateLo, taxFloor, taxRateHi, taxCap}`, the words in force. */
 export function taxClassRefusal(classes, { taxClass, words }) {
@@ -200,6 +227,26 @@ export function payEnvelopesHash(envelopes) {
       ...list.flatMap((e) => [role(e.role), sized(e.envelope, ENVELOPE, "envelope"), be8(e.kemVersion, "kemVersion")]),
     ),
   );
+}
+
+// ------------------------------------------------------------------ a pool payout's seed (PPX-0013)
+
+/** `HKDF-SHA256(fvkSeed, ∅, "SCAAS-PQZ-POOL-TAX-OUT-V1" ‖ chainUid ‖ token ‖ nf ‖ salt ‖ (UA_j ‖ keccak256(pk_j) ‖ be64(kv_j)) per
+ *  leg ‖ keccak256(pk_a) ‖ be64(kv_a))`, 32 B: a taxed pool payout's payment seed. `nullifier`: its eight words, 64 bytes; `legs`:
+ *  `{ua, pkKeccak, keyVersion}` in leg order; `auditor`: `{pkKeccak, keyVersion}`, or null (the hash of no bytes, version 0). */
+export function poolTaxPaySeed({ fvkSeed, chainUid, token, nullifier, salt, legs, auditor }) {
+  const a = auditor ?? { pkKeccak: keccak_256(EMPTY), keyVersion: 0 };
+  const key = (k) => [sized(k.pkKeccak, 32, "pkKeccak"), be8(k.keyVersion, "keyVersion")];
+  const info = concatBytes(
+    utf8ToBytes("SCAAS-PQZ-POOL-TAX-OUT-V1"),
+    sized(chainUid, 32, "chainUid"),
+    sized(token, 20, "token"),
+    sized(nullifier, 64, "nullifier"),
+    sized(salt, 16, "salt"),
+    ...legs.flatMap((l) => [sized(l.ua, 32, "ua"), ...key(l)]),
+    ...key(a),
+  );
+  return hkdf(sha256, sized(fvkSeed, 32, "fvkSeed"), EMPTY, info, 32);
 }
 
 // ------------------------------------------------------------------ an opening token's sealed reference (PTX-0016)

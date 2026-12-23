@@ -110,6 +110,10 @@ library PqzSet {
     bytes32 internal constant PQZH_POOL_ID_MDS = 0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21;
     /// the pool id of hashMatrix p2: keccak256("scaas/pqz/pqzh-pool/ligero-fq42-n32756k817t121-p2-keccak256-zk-proven/v1")
     bytes32 internal constant PQZH_POOL_ID_P2 = 0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d;
+    /// the tax pool id of hashMatrix mds (op 17 only, PPX-11): keccak256("scaas/pqz/pqzh-pool-tax/ligero-fq42-n32756k817t121-mds-keccak256-zk-proven/v1")
+    bytes32 internal constant PQZH_POOL_TAX_ID_MDS = 0xbc8efe1ca33488f8fa239d2f44c3332890193856d6f60d59772819f279578411;
+    /// the tax pool id of hashMatrix p2 (op 17 only, PPX-11): keccak256("scaas/pqz/pqzh-pool-tax/ligero-fq42-n32756k817t121-p2-keccak256-zk-proven/v1")
+    bytes32 internal constant PQZH_POOL_TAX_ID_P2 = 0x51aa1a0f436e96a36ecb29c290b1a13a64940e008788d26456918996c312a80d;
     /// the precompile's op 15 (OP_POOL_SELFTEST) answer at this set (PQP-51: smartcontracts/vectors/pqz-pool/<set>/
     /// selftest.json's digest; 0 at a set without a pool)
     bytes32 internal constant POOL_SELFTEST = 0x30d5bbd49efb1fc1aa6c5bdbb90e4e7cfb5d60a5dd2d2346f4943e06f2944a26;
@@ -124,7 +128,7 @@ library PqzSet {
     /// the build's set identity (T-26, review 3w u5-4; owner 2026-11-13): keccak256 of the generated constant block,
     /// gen_set.py set_digest: every `<type> [internal ]constant <NAME> = <value>;` of this file but SET_DIGEST, in
     /// file order, as `<type> <NAME> = <value>` joined by one newline (PQZ_ACC_WORDS included)
-    bytes32 internal constant SET_DIGEST = 0xa6543bb97938cf1b754f7432753ddc5bc347ddee70875b697ea7fe0a9afc17c4;
+    bytes32 internal constant SET_DIGEST = 0x0d02cc20a150d267cbe420e4b22306509774d2ed2dadd8c63293945ae7cfb1cf;
 
     /// op 7 statement bytes: header || pk_f || pk_0..pk_{M-1} || [pk_a] || T || u_0..u_{G-1} || v_0..v_{M-1} || v_f
     /// || [v_{a,0}..v_{a,M-1}], G = ceil(M / S_AUD) with the auditor, ceil(M / 4) without (pqz-stmt multi_len)

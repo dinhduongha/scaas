@@ -1,7 +1,7 @@
 #!/bin/sh
 # One fuzz campaign (P6e plan Task 10, D12), under scripts/capped, after build.sh:
 #   scripts/capped pqz-core/fuzz/run.sh <target> <seconds> [label]
-#     (target: precompile | mutate | codec | offchain | pool_op8 … pool_op12, pool_op14, pool_op15, one per pool op:
+#     (target: precompile | mutate | codec | offchain | pool_op8 … pool_op12, pool_op14, pool_op15, pool_op17, one per pool op:
 #     pqz-pool L1 Task 25; pool_op15 the pool self-test, op 13 until the owner's numbering of 2026-12-08 | tax_op16, op 16,
 #     the taxed payment R_TX_TAX | pool_merkle,
 #     op 13 OP_POOL_MERKLE_HASH through the counted entry, the Merkle hash plan's Task 7 | fndsa, the Falcon export

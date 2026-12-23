@@ -13,6 +13,7 @@
 //! are measurement options behind the feature `pool-layouts` (controller call 8).
 
 use super::hash::{consts, Dom, PoolMatrix, D8};
+use super::rel::SCALES;
 use crate::cs::Comb;
 use crate::fq::{Acc4, Fq, F4};
 use crate::ligero::Circuit;
@@ -80,6 +81,9 @@ pub trait Val: sealed::Sealed + From<Fq> + Copy {
     fn range_word(self, off: i64, bits: usize, over: &mut Self) -> Self;
     /// bit `j` of this word
     fn bit(self, j: usize) -> Self;
+    /// `(self mod 16, floor(self / 16))` of a small signed value, `|self| < 2^40` (a position of the tax bound rows is below
+    /// 2^27): the digit in `[0, 16)` and the carry, by shifts alone. Any other value gives two words that no row accepts
+    fn split16(self) -> (Self, Self);
     /// a conservation's carry: `floor(sum(lows) / 2^32)` of the low limbs `lows`
     fn carry(lows: &[Self]) -> Self;
     /// `d` when `c` is 1, else this value, by mask (`ct::mask`)
@@ -131,6 +135,11 @@ impl Val for Fq {
     }
     fn bit(self, j: usize) -> Fq {
         Fq((self.0 >> j) & 1)
+    }
+    fn split16(self) -> (Fq, Fq) {
+        // q > 2^41 at every set with a pool: self + 2^40 does not wrap for |self| < 2^40
+        let w = (self + Fq(1 << 40)).0;
+        (Fq(w & 15), Fq(w >> 4) - Fq(1 << 36))
     }
     fn carry(lows: &[Fq]) -> Fq {
         let low: u128 = lows.iter().map(|x| u128::from(x.0)).sum();
@@ -202,6 +211,9 @@ impl Val for NoVal {
     }
     fn bit(self, _: usize) -> NoVal {
         NoVal
+    }
+    fn split16(self) -> (NoVal, NoVal) {
+        (NoVal, NoVal)
     }
     fn carry(_: &[NoVal]) -> NoVal {
         NoVal
@@ -727,13 +739,18 @@ impl<X: Val> B<X> {
     }
     /// `x + off` in `bits` bits
     fn range_off(&mut self, x: &V<X>, bits: usize, off: i64) {
-        let w = x.v.range_word(off, bits, &mut self.over);
+        let s = self.int(x.v, bits, off);
+        self.eq(x, &s);
+    }
+    /// an integer of `bits` boolean slots less `off`, `v` its value, as a linear form (no slot of its own)
+    pub(crate) fn int(&mut self, v: X, bits: usize, off: i64) -> V<X> {
+        let w = v.range_word(off, bits, &mut self.over);
         let bs: Vec<V<X>> = (0..bits).map(|j| self.bit(w.bit(j))).collect();
         let mut s = V::konst(Fq::from_i64(-off));
         for (j, b) in bs.iter().enumerate() {
             s = s.add(&b.scale(Fq(1 << j)));
         }
-        self.eq(x, &s);
+        s
     }
     /// a short vector: each value in its Sq column with its range, and `sum x^2 + slack = bound^2`
     pub fn short(&mut self, xs: &[i64], bound: usize) -> Vec<V<X>> {
@@ -1037,10 +1054,10 @@ impl B {
 }
 
 impl Pass {
-    /// [`B::comb`] of a constants-only pass over the variant's cached circuits and the statement's salt words: the
+    /// [`B::comb`] of a constants-only pass over the variant's cached circuits and the statement's words that scale a form: the
     /// same combination as a full build of the statement (the pool circuit cache; `tests/pool_circuit_cache.rs`). The
     /// cache is required: the pass's own forms carry no term
-    pub fn comb_with(&self, cache: (&CachedCircuit, [Fq; 2]), rho: F4) -> Result<Comb, Oom> {
+    pub fn comb_with(&self, cache: (&CachedCircuit, [Fq; SCALES]), rho: F4) -> Result<Comb, Oom> {
         self.comb_in(Some(cache), rho, true)
     }
 }
@@ -1050,7 +1067,7 @@ impl<X: Val> B<X> {
     /// per-row sums (the reference). The same field values either way: F_q^4 is exact, only the order of the sums moves
     fn comb_in(
         &self,
-        cache: Option<(&CachedCircuit, [Fq; 2])>,
+        cache: Option<(&CachedCircuit, [Fq; SCALES])>,
         rho: F4,
         rec: bool,
     ) -> Result<Comb, Oom> {
@@ -1073,14 +1090,14 @@ impl<X: Val> B<X> {
             }
             *rhs += w * (b - k);
         };
-        let mut at = [0usize; 2];
+        let mut at = [0usize; SCALES];
         for (e, (t, b)) in self.lin.iter().enumerate() {
             let t = cache.map_or(&t[..], |(kp, _)| &kp.lin[e][..]);
             add(&mut acc, t, Fq::ZERO, *b, w, &mut rhs);
-            if let Some((kp, salt)) = cache {
-                for i in 0..2 {
-                    while let Some(&(_, s, c)) = kp.salt[i].get(at[i]).filter(|x| x.0 == e) {
-                        acc[s].add(&w, salt[i] * c);
+            if let Some((kp, x)) = cache {
+                for i in 0..SCALES {
+                    while let Some(&(_, s, c)) = kp.scaled[i].get(at[i]).filter(|x| x.0 == e) {
+                        acc[s].add(&w, x[i] * c);
                         at[i] += 1;
                     }
                 }
@@ -1214,16 +1231,16 @@ impl<X: Val> B<X> {
 }
 
 /// A variant's cached circuits (the pool circuit cache, 2026-12-07): the terms of its zero statement's linear constraints and ring forms,
-/// and per statement salt word the terms it multiplies (`creator_change`'s `x salt`, the only statement value that
+/// and per statement word that scales a form the terms it multiplies (`creator_change`'s `x salt`, op 17's rates; the only values that
 /// scales a form; every other one enters a constant, a right-hand side or a ring matrix). The terms of any statement
-/// of the variant are these plus `salt_i` times the salt's: [`CachedCircuit::new`] checks the rest of the shape is the same
+/// of the variant are these plus `word_i` times that word's: [`CachedCircuit::new`] checks the rest of the shape is the same
 pub struct CachedCircuit {
     pub m: usize,
     pub triples: Vec<(usize, usize, usize)>,
     /// per linear constraint its terms, a [`Form`] shared with every equal one ([`intern`])
     pub lin: Vec<Form>,
-    /// per salt word: `(constraint, slot, coefficient)`, constraints ascending
-    pub salt: [Vec<(usize, usize, Fq)>; 2],
+    /// per word of `rel::scales_mut`: `(constraint, slot, coefficient)`, constraints ascending
+    pub scaled: [Vec<(usize, usize, Fq)>; SCALES],
     /// per ring block: its `x` forms' and `extra` forms' terms
     pub rings: Vec<(Vec<Form>, Vec<Form>)>,
     /// the factored build's virtual slots ([`B::name`], owner 2026-12-07): slot `m l + x` stands for `virt[x]`'s terms,
@@ -1262,9 +1279,9 @@ pub fn interned() -> (usize, usize) {
 }
 
 impl CachedCircuit {
-    /// the cached circuits of `base` (the zero statement's build) and `unit` (its builds with salt word `i` 1, the variant
-    /// has a salt); `None` if a unit build differs from `base` in anything but its linear terms
-    pub fn new(base: &B, unit: Option<[B; 2]>) -> Option<CachedCircuit> {
+    /// the cached circuits of `base` (the zero statement's build) and `unit` (per word that scales a form its build with that
+    /// word 1); `None` if a unit build differs from `base` in anything but its linear terms
+    pub fn new(base: &B, unit: &[B]) -> Option<CachedCircuit> {
         let terms = |v: &[V]| v.iter().map(|x| x.t.clone()).collect::<Vec<_>>();
         // a virtual slot VIRT + x moved to m l + x (above every real slot: the terms' order is kept)
         let top = base.m() * base.ell;
@@ -1275,8 +1292,8 @@ impl CachedCircuit {
         let form =
             |t: &[(usize, Fq)]| intern(&t.iter().map(|&(s, c)| (re(s), c)).collect::<Vec<_>>());
         let forms = |v: &[V]| v.iter().map(|x| form(&x.t)).collect::<Vec<_>>();
-        let mut salt = [vec![], vec![]];
-        for (i, u) in unit.iter().flatten().enumerate() {
+        let mut scaled: [Vec<_>; SCALES] = Default::default();
+        for (u, scaled) in unit.iter().zip(&mut scaled) {
             let same = u.m() == base.m()
                 && u.virt == base.virt
                 && u.triples == base.triples
@@ -1295,7 +1312,7 @@ impl CachedCircuit {
                     k: Fq::ZERO,
                     v: Fq::ZERO,
                 };
-                salt[i].extend(
+                scaled.extend(
                     f(&a.0)
                         .sub(&f(&b.0))
                         .t
@@ -1308,7 +1325,7 @@ impl CachedCircuit {
             m: base.m(),
             triples: base.triples.clone(),
             lin: base.lin.iter().map(|x| form(&x.0)).collect(),
-            salt,
+            scaled,
             rings: base
                 .rings
                 .iter()
@@ -1318,7 +1335,7 @@ impl CachedCircuit {
         })
     }
 
-    /// the resident bytes of this shape without its forms' terms: its form references, triples and salt terms (the
+    /// the resident bytes of this shape without its forms' terms: its form references, triples and scaled terms (the
     /// terms are [`interned`]'s, once per process)
     pub fn bytes(&self) -> usize {
         16 * (self.lin.len()
@@ -1329,7 +1346,7 @@ impl CachedCircuit {
                 .sum::<usize>())
             + 16 * self.virt.len()
             + self.triples.len() * 24
-            + self.salt.iter().map(|x| x.len() * 24).sum::<usize>()
+            + self.scaled.iter().map(|x| x.len() * 24).sum::<usize>()
     }
 
     /// the bytes of this shape's distinct forms' terms, as if no other shape shared them (on-demand's cost of one variant)

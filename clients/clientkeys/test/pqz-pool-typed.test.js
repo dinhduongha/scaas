@@ -35,9 +35,22 @@ function specTable() {
   return out;
 }
 
+/// PPX-0041's table of `PqzPoolPayWithTax`, read from the spec: its fields in the rows' order, then the digest's type
+function payWithTaxType() {
+  const s = readFileSync(`${ROOT}docs/superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md`, "utf8");
+  const sec = s.slice(s.indexOf('<a id="PPX-0041">'));
+  const table = sec.slice(
+    sec.indexOf("| Group | Fields, in this order |"),
+    sec.indexOf("`PqzPoolTaxOutput`, in no typehash"),
+  );
+  const type = /`((?:bytes32|bytes16|address|uint\d+|PqzPoolDigest) \w+)`/g;
+  return `PqzPoolPayWithTax(${[...table.matchAll(type)].map((m) => m[1]).join(",")})PqzPoolDigest(uint256 w0,uint256 w1)`;
+}
+
 test("typehashes pinned", () => {
   const want = specTable();
   assert.equal(Object.keys(want).length, 11);
+  want.PqzPoolPayWithTax = payWithTaxType();
   // ARCH-POS-0031 (2026-12-06): the delivery's third member is `sealedNote` (`sealed` is a reserved word of Solidity)
   assert.equal(
     P.typeString("PqzPoolDelivery"),
@@ -148,6 +161,37 @@ test("typed rows reproduce and refuse stale notes", () => {
     assert.match(bad.stdout, /STALE_INPUT notes\.json/);
   } finally {
     rmSync(t, { recursive: true, force: true });
+  }
+});
+
+// spec 2026-12-22-pqz-pool-taxed-payment PPX-0030, PPX-0041: the taxed step B's rows of every pool set
+test("a taxed payout's ctx is the bare hashStruct, a rate is a uint32", () => {
+  const name = "PqzPoolPayWithTax";
+  for (const [set, tags] of [
+    ["n2048-kmax1024", 5],
+    ["n2304-kmax4096", 6],
+    ["n2560-kmax16384", 6],
+  ]) {
+    const j = JSON.parse(readFileSync(join(DIR, set, "typed.json"), "utf8"));
+    const rows = j.ctx.filter((r) => r.struct === name);
+    assert.equal(rows.length, 2 * tags, set);
+    assert.equal(j.refused.length, 2 * rows.length, set);
+    const fee = { "NOTE-OUT-TAX": 0, "NOTE-OUT-TAX-FEE": 1, "NOTE-OUT-TAX-FEE2": 1 };
+    rows.forEach((r, i) => {
+      assert.equal(P.ctxOf(name, r.value), r.ctx, `${set} ${r.relation}`);
+      assert.equal(BigInt(r.value.feePayee) !== 0n, fee[r.relation] === 1);
+      const [wrapped, wide] = j.refused.slice(2 * i, 2 * i + 2);
+      assert.equal(P.poolTypedDigest(name, wrapped.domain, r.value).digest, wrapped.refused);
+      assert.equal(wide.typehash, hex(keccak_256(utf8ToBytes(wide.typeString))));
+      assert.equal(wide.typeString.replace("uint256 taxRateLo", "uint32 taxRateLo"), P.typeString(name));
+      for (const x of [wrapped, wide]) assert.notEqual(x.refused, r.ctx, `${set} ${r.relation}: ${x.what}`);
+      // every field is bound, the relayer's too
+      for (const k of Object.keys(r.value)) {
+        const v = r.value[k];
+        const other = k === "nullifier" ? { ...v, w1: v.w0 } : /^0x/.test(v) ? v.slice(0, -1) + "5" : Number(v) + 1;
+        assert.notEqual(P.ctxOf(name, { ...r.value, [k]: other }), r.ctx, `${set} ${r.relation}: ${k}`);
+      }
+    });
   }
 });
 

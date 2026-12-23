@@ -6,7 +6,15 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { TAX_BLOCK_WORDS, taxBlock, taxRefusal, publicFeeFloor, taxClassRefusal } from "../src/tax.js";
+import {
+  TAX_BLOCK_WORDS,
+  taxBlock,
+  taxRefusal,
+  publicFeeFloor,
+  taxClassRefusal,
+  poolTaxRefusal,
+  poolTaxSplit,
+} from "../src/tax.js";
 import { metaPayId } from "../src/evm.js";
 import { hex } from "../src/bytes.js";
 import { failedRules, selfTest } from "../scripts/tax-vectors.mjs";
@@ -118,8 +126,53 @@ test("metaPayId rows: the public commitment with save = false", () => {
   }
 });
 
-test("the generator: --check regenerates the file; its two self-test controls are refused", () => {
-  assert.deepEqual(selfTest(), ["two rules fail", "a width row among the negatives"]);
+test("the pool's rows, by kind: each answer, each found split, and the shared rows the pool skips", () => {
+  const { pool } = rule;
+  const kinds = Object.groupBy(pool, (r) => r.kind);
+  assert.deepEqual([kinds.candidate.length, kinds["sum-range"].length, kinds["split-search"].length], [10, 2, 4]);
+  for (const r of [...kinds.candidate, ...kinds["sum-range"]])
+    assert.equal(poolTaxRefusal(r) ?? "accept", r.answer, r.id);
+  for (const r of kinds["split-search"]) {
+    const s = poolTaxSplit(r.w, r.words);
+    assert.equal(s ? "accept" : "POOL_TAX_SUM", r.answer, r.id);
+    assert.deepEqual(s && { N: String(s.N), T: String(s.T), F: "0" }, r.found ?? null, r.id);
+  }
+  for (const n of ["accept", "POOL_TAX_SUM", "TAX_BELOW_FLOOR", "NET_BELOW_MIN", "FEE_BELOW_FLOOR", "AMOUNT_RANGE"])
+    assert.ok(
+      pool.some((r) => r.answer === n),
+      n,
+    );
+  // a shared row reads the same with w = N + T + F; one with a public fee is route (1)'s
+  const skipped = rule.rows.filter((r) => BigInt(r.fee) !== 0n);
+  assert.deepEqual(
+    skipped.map((r) => r.id),
+    ["T1 10 %, top, with a fee of 1"],
+  );
+  for (const r of rule.rows.filter((r) => !skipped.includes(r))) {
+    const sum = BigInt(r.N) + BigInt(r.T) + BigInt(r.F);
+    assert.equal(poolTaxRefusal({ ...r, w: sum < 2n ** 64n ? sum : undefined }) ?? "accept", r.answer, r.id);
+  }
+});
+
+test("a split over a range of w: the one a scan of every N finds, or none", () => {
+  const { words } = rule.pool.find((r) => r.answer === "NET_BELOW_MIN"); // 10 %, minAmt 500
+  for (const x of [words, { ...words, taxRateHi: "200000", taxFloor: "3", taxCap: "4", minAmt: "10" }])
+    for (let w = 0n; w < 700n; w += 1n) {
+      let best = null;
+      for (let N = 0n; N <= w; N += 1n)
+        if (!poolTaxRefusal({ N, T: w - N, F: 0n, w, words: x })) best = { N, T: w - N };
+      assert.deepEqual(poolTaxSplit(w, x), best, `w = ${w}`);
+    }
+});
+
+test("the generator: --check regenerates the file; its self-test controls are refused", () => {
+  assert.deepEqual(selfTest(), [
+    "two rules fail",
+    "a width row among the negatives",
+    "a pool candidate that breaks two lines",
+    "a sum-range row with a w",
+    "a split-search row with a candidate",
+  ]);
   const p = spawnSync(process.execPath, [
     fileURLToPath(new URL("../scripts/tax-vectors.mjs", import.meta.url)),
     "--check",

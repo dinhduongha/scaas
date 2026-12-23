@@ -1598,18 +1598,30 @@ mod handle {
     #[test]
     fn tax_openings_equal_the_rows() {
         use op::Sealer;
-        use pqz_ffi::tax::{Party, Payment};
+        use pqz_ffi::tax::{Party, Payment, Source};
         use shake::{ExtendableOutput, Shake256, Update, XofReader};
         let o = load(&format!("pqz/{}opening.json", set_dir()));
         let rows = o["tax"]["rows"].as_array().unwrap();
         assert_eq!(rows.len(), 3);
+        // a pool's taxed payout (spec 2026-12-22-pqz-pool-taxed-payment PPX-0012), at a set with a pool
+        let pool = o["tax"]
+            .get("pool_rows")
+            .map_or(&[][..], |p| p.as_array().unwrap());
+        assert_eq!(
+            pool.len(),
+            if pqz_ffi::stmt::pool::HAS_POOL { 2 } else { 0 }
+        );
         let digits = |x: u64| core::array::from_fn(|i| ((x >> (4 * i)) & 15) as u8);
-        for r in rows {
+        for r in rows.iter().chain(pool) {
+            let of_pool = r.get("seed_pay").is_some();
             let list =
                 |k: &str| -> Vec<Vec<u8>> { r[k].as_array().unwrap().iter().map(b).collect() };
             let word = |x: &[u8]| -> [u8; 32] { x.try_into().unwrap() };
             let key = |s: &[u8]| pqzl::keygen(&word(s)).unwrap().pk.clone();
-            let (seed_enc, uas) = (a::<32>(&r["seed_enc"]), list("uas"));
+            let (seed_enc, uas) = (
+                a::<32>(&r[if of_pool { "seed_pay" } else { "seed_enc" }]),
+                list("uas"),
+            );
             let mut pks: Vec<_> = list("leg_keys").iter().map(|k| key(k)).collect();
             let mut who: Vec<[u8; 32]> = uas.iter().map(|x| word(x)).collect();
             let m = pks.len();
@@ -1652,6 +1664,20 @@ mod handle {
             };
             let am = r["amounts"].as_array().unwrap();
             let legs: Vec<_> = (0..m).map(|j| (party(j), digits(n(&am[j])))).collect();
+            let (nf, salt, own);
+            let source = if of_pool {
+                (nf, salt) = (a::<64>(&r["nullifier"]), a::<16>(&r["salt"]));
+                Source::Pool {
+                    nf: &nf,
+                    salt: &salt,
+                }
+            } else {
+                own = key(&b(&r["pk_f"]));
+                Source::Balance {
+                    pk_f: &own,
+                    d_f: digits(n(&r["new_balance"])),
+                }
+            };
             let x = Sealer::new()
                 .build_tax(
                     &seed_enc,
@@ -1659,8 +1685,7 @@ mod handle {
                         chain_uid: &a(&r["chainUid"]),
                         token: &a(&r["token"]),
                         split: true,
-                        pk_f: &key(&b(&r["pk_f"])),
-                        d_f: digits(n(&r["new_balance"])),
+                        source,
                         legs: &legs,
                         auditor: aud.then(|| party(m)),
                         pay_id: &[0; 32],

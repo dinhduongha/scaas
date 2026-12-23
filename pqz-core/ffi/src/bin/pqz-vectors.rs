@@ -1978,17 +1978,20 @@ fn tax_negatives(bases: &[TaxBase]) -> Vec<(String, usize, Vec<E>)> {
 
 /// opening.json `tax` (PTX-0022): the sealed openings of a taxed payment on an opening token, through the guarded build: the
 /// form (1, 1, 1), the same with one opening KEM key for every reader, and (1, 0, 0). The coins, the info and the aad are
-/// written here from the spec, apart from pqz-ffi's, whose sealed bytes they must open.
+/// written here from the spec, apart from pqz-ffi's, whose sealed bytes they must open. At a set with a pool, `pool_rows`: the
+/// openings of a pool's taxed payout (spec 2026-12-22-pqz-pool-taxed-payment PPX-0012), its `seed_pay` in `seed_enc`'s place.
 fn tax_opening_rows() -> J {
     use pqz_ffi::fixture::TAX_SEEDS;
     use pqz_ffi::opening::{self as op, Role, Sealer};
-    use pqz_ffi::tax::{Party, Payment};
+    use pqz_ffi::tax::{Party, Payment, Source};
     let keys: Vec<Key> = TAX_SEEDS.iter().map(|&s| keygen(s)).collect();
     let uas = [[0x11u8; 32], [0x22; 32], [0x33; 32], [0xA0; 32]];
     let (chain, token, seed_enc) = ([0xC1u8; 32], [0x70u8; 20], [0x7Fu8; 32]);
+    let (seed_pay, nf, salt) = ([0x6Fu8; 32], [1u8; 64], [0x5Au8; 16]);
     let (amounts, rest, kv) = ([1000u64, 100, 13], 998_880u64, [3u64, 4, 5, 6]);
     let own: Vec<[u8; 96]> = (0x71..0x75).map(|b| [b; 96]).collect();
-    let row = |case: &str, fee: bool, aud: bool, kems: &[[u8; 96]]| {
+    let row = |case: &str, pool: bool, fee: bool, aud: bool, kems: &[[u8; 96]]| {
+        let seed = if pool { seed_pay } else { seed_enc };
         let kem_pk: Vec<Vec<u8>> = kems.iter().map(op::open_kem_pk).collect();
         let p = |i: usize| Party {
             ua: &uas[i],
@@ -1998,15 +2001,25 @@ fn tax_opening_rows() -> J {
         };
         let m = 2 + fee as usize;
         let legs: Vec<_> = (0..m).map(|j| (p(j), digits(amounts[j]))).collect();
+        let source = if pool {
+            Source::Pool {
+                nf: &nf,
+                salt: &salt,
+            }
+        } else {
+            Source::Balance {
+                pk_f: pk_ref(&keys[0].pk),
+                d_f: digits(rest),
+            }
+        };
         let b = Sealer::new()
             .build_tax(
-                &seed_enc,
+                &seed,
                 &Payment {
                     chain_uid: &chain,
                     token: &token,
                     split: true,
-                    pk_f: pk_ref(&keys[0].pk),
-                    d_f: digits(rest),
+                    source,
                     legs: &legs,
                     auditor: aud.then(|| p(3)),
                     pay_id: &[0; 32],
@@ -2016,7 +2029,7 @@ fn tax_opening_rows() -> J {
             )
             .expect("the guarded build");
         let grp = |g: u32| {
-            let mut x = [&b"SCAAS-PQZ-ENC-TAXGRP-V1"[..], &seed_enc, &g.to_be_bytes()].concat();
+            let mut x = [&b"SCAAS-PQZ-ENC-TAXGRP-V1"[..], &seed, &g.to_be_bytes()].concat();
             for j in if g == 1 { 0..2 } else { 2..m } {
                 x.extend(uas[j]);
                 x.extend(keccak(&[&keys[1 + j].pk]));
@@ -2069,8 +2082,17 @@ fn tax_opening_rows() -> J {
             ("case", J::from(case)),
             ("chainUid", hx(&chain)),
             ("token", hx(&token)),
-            ("seed_enc", hx(&seed_enc)),
-            ("pk_f", hx(&TAX_SEEDS[0])),
+        ];
+        if pool {
+            kv.extend([
+                ("nullifier", hx(&nf)),
+                ("salt", hx(&salt)),
+                ("seed_pay", hx(&seed)),
+            ]);
+        } else {
+            kv.extend([("seed_enc", hx(&seed)), ("pk_f", hx(&TAX_SEEDS[0]))]);
+        }
+        kv.extend([
             (
                 "leg_keys",
                 hexes(TAX_SEEDS[1..1 + m].iter().map(|k| k.to_vec()).collect()),
@@ -2085,13 +2107,15 @@ fn tax_opening_rows() -> J {
                 ),
             ),
             ("uas", hexes(uas[..m].iter().map(|k| k.to_vec()).collect())),
-        ];
+        ]);
         if aud {
             kv.extend([("pk_a", hx(&TAX_SEEDS[4])), ("auditorUA", hx(&uas[3]))]);
         }
+        kv.push(("amounts", nums(&amounts[..m])));
+        if !pool {
+            kv.push(("new_balance", J::from(rest)));
+        }
         kv.extend([
-            ("amounts", nums(&amounts[..m])),
-            ("new_balance", J::from(rest)),
             ("seed_grp", hexes((1..=groups).map(grp).collect())),
             (
                 "u_keccak",
@@ -2110,16 +2134,17 @@ fn tax_opening_rows() -> J {
         o(kv)
     };
     let rows = vec![
-        row("S1F1A1", true, true, &own),
+        row("S1F1A1", false, true, true, &own),
         row(
             "S1F1A1, one opening KEM key for every reader",
+            false,
             true,
             true,
             &[own[0]; 4],
         ),
-        row("S1F0A0", false, false, &own),
+        row("S1F0A0", false, false, false, &own),
     ];
-    o(vec![
+    let mut out = vec![
         (
             "note",
             J::from(
@@ -2133,7 +2158,23 @@ fn tax_opening_rows() -> J {
             ),
         ),
         ("rows", J::A(rows)),
-    ])
+    ];
+    if st::pool::HAS_POOL {
+        let rows = vec![
+            row("pool S1F1A1", true, true, true, &own),
+            row("pool S1F0A0", true, false, false, &own),
+        ];
+        out.push((
+            "pool_note",
+            J::from(
+                "A pool's taxed payout on an opening token (spec 2026-12-22-pqz-pool-taxed-payment PPX-12; UNAUDITED): as rows, with \
+                 seed_pay in seed_enc's place, and no key, balance or group of a sender. seed_pay is given here: derive.json's seedPay \
+                 rows derive it.",
+            ),
+        ));
+        out.push(("pool_rows", J::A(rows)));
+    }
+    o(out)
 }
 
 fn keygen_file() -> (String, String) {

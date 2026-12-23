@@ -184,8 +184,8 @@ pub fn decode(input: &[u8]) -> Result<Input<'_>, Reject> {
     pqz_stmt::decode_input(input)
 }
 
-/// Decode and verify one input of op 1..5, 7, 8..12, 14 or 16: true only for a canonical input whose proof the id's
-/// verifier accepts; a pool statement (ops 8-12, 14) after the decoder's pre-checks (PQP-0050) goes to the one pool
+/// Decode and verify one input of op 1..5, 7, 8..12, 14, 16 or 17: true only for a canonical input whose proof the id's
+/// verifier accepts; a pool statement (ops 8-12, 14, 17) after the decoder's pre-checks (PQP-0050) goes to the one pool
 /// verify ([`pool::verify`], its inner tier `max_proof_len`; pqz-pool L1 Task 22). Op 16, the taxed payment, is
 /// served under `PQZL_TAX_ID` only: its split id is an opening token's and, as `PQZL_SPLIT_ID`, never the precompile's. Op 6 and op 15 (the self-tests)
 /// and anything undecodable is false. Panics propagate (callers: [`precompile`] catches them).

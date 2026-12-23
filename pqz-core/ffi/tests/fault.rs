@@ -184,6 +184,24 @@ fn holder_check_faults() {
         "flipped u: the opening fails before the core, still a skip"
     );
     assert_eq!(run(), read, "after the fault");
+    // the auditor's read of a sink credit (P-6): the same leg with no recipient opening; a fault is no answer
+    let zero = vec![0u8; op::OPENING];
+    let sink = Credit {
+        to: Party {
+            opening: &zero,
+            ..c.to
+        },
+        ..c
+    };
+    assert_eq!(
+        op::check_auditor_sink(&seed_a, &sink),
+        Ok(Some(d)),
+        "sink: read"
+    );
+    pqzl::TEST_FAIL_WORKER.store(true, Relaxed);
+    let r = op::check_auditor_sink(&seed_a, &sink);
+    pqzl::TEST_FAIL_WORKER.store(false, Relaxed);
+    assert_eq!(r, Err(NodeFault), "sink: a worker fault is not unreadable");
     // the Rust core's own Error::Memory inside Enc (its i16 noise box, 2N bytes, denied): Err(NodeFault) too, not a skip
     #[cfg(feature = "pqzl-rust")]
     {

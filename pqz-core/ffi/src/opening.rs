@@ -678,6 +678,32 @@ pub fn check_auditor(open_kem_seed: &[u8; 96], c: &Credit) -> Result<AuditorOutc
     })
 }
 
+/// The auditor's read of a pool sink credit (pqz-pool L3, the auditor's read P-6): a credit whose recipient slot holds no
+/// opening (`c.to.opening` is `OPENING` zero bytes), read from the auditor's own opening `O_a` as [`check_auditor`] reads
+/// one, `O_t` ignored. The digits only when `O_a` opens, the leg's expansion gives `u`, `O_a` is the seed's and both `v_t`
+/// and `v_a` decrypt to the same digits; `Ok(None)` for every other answer alike. Never returns `seed_leg`, never applies
+/// `s` (ARCH-POS-0013). `Err(NodeFault)`: the expansion did not run (PQH-1), no outcome.
+pub fn check_auditor_sink(
+    open_kem_seed: &[u8; 96],
+    c: &Credit,
+) -> Result<Option<[u8; 16]>, NodeFault> {
+    let Some(a) = c.auditor else {
+        return Ok(None);
+    };
+    if c.to.opening.len() != OPENING || c.to.opening.iter().any(|&b| b != 0) {
+        return Ok(None);
+    }
+    let Some(mut seed_leg) = open(open_kem_seed, c, &a) else {
+        return Ok(None);
+    };
+    let r = verify_leg(c, &seed_leg);
+    pl::clear(&mut seed_leg);
+    Ok(match r? {
+        Some((Some(d_t), Some(d_a), _, true)) if d_t == d_a => Some(d_a),
+        _ => None,
+    })
+}
+
 /// `unreadable, taken` (K3-0007): an entry the auditor found unreadable or recipient-unreadable that is not skip-marked
 /// and that the recipient's own rollover or debit has taken (index below the account's `rolled` or `floor`).
 pub fn taken(index: u64, rolled: u64, floor: u64, marked: bool) -> bool {

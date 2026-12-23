@@ -36,10 +36,19 @@
 //!                                                       number aside: 0 or 32 bytes, 105 bytes each, at the end)
 //! party   = ua ‖ keccak256(pk) ‖ be8(keyVersion) ‖ [keccak256(openKem) with S = 1]
 //! ```
+//!
+//! **The pool's taxed payout** (spec 2026-12-22-pqz-pool-taxed-payment PPX-0012, PPX-0013) is the same build with `seed_pay` in
+//! `seed_enc`'s place ([`Source::Pool`]): no sender leg, every group from `seed_grp` on both key classes, the fee leg in the
+//! payment group where the set's bound holds three legs. Its fingerprint has the pool's form and no sender's objects:
+//!
+//! ```text
+//! keccak256("SCAAS-PQZ-SEAL-GUARD-TAX-V1" ‖ chainUid ‖ token(20) ‖ u8(S) ‖ u8(F) ‖ u8(G) ‖ u8(A) ‖ nf(64) ‖ salt(16) ‖ P(u_pay)
+//!           ‖ [P(u_fee)] ‖ the legs, the auditor, payId and the reference's inputs as above)               G groups
+//! ```
 use crate::opening::{digits, keccak, open_from, seal_to, Hasher, Role, SealError, Sealer};
 use crate::opening::{KEM_PK, MLKEM_CT, OPENING};
 use crate::pqzl::{self as pl, EncMulti, NodeFault, PK_BYTES};
-use crate::tax_enc::{self, enc_tax, grp_seed};
+use crate::tax_enc::{self, enc_tax, enc_tax_pool, grp_seed, pool_groups};
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
 use hkdf::Hkdf;
@@ -55,6 +64,22 @@ pub struct Party<'a> {
     pub kem_pk: &'a [u8],
 }
 
+/// What a taxed payment is paid from.
+#[derive(Clone, Copy)]
+pub enum Source<'a> {
+    /// a confidential balance (op 16): the sender's key and its new balance's digits
+    Balance {
+        pk_f: &'a [u8; PK_BYTES],
+        d_f: [u8; 16],
+    },
+    /// a pool's step-A record (op 17): its nullifier's eight `be8` words, and this build's own fresh salt, both already in
+    /// `seed_pay`; the caller draws the salt, never step A's
+    Pool {
+        nf: &'a [u8; 64],
+        salt: &'a [u8; 16],
+    },
+}
+
 /// A taxed payment to build. The digits are secret and the caller's to clear.
 #[derive(Clone, Copy)]
 pub struct Payment<'a> {
@@ -62,9 +87,7 @@ pub struct Payment<'a> {
     pub token: &'a [u8; 20],
     /// `S`: an opening token
     pub split: bool,
-    /// the sender's key and its new balance's digits
-    pub pk_f: &'a [u8; PK_BYTES],
-    pub d_f: [u8; 16],
+    pub source: Source<'a>,
     /// the payee, the tax account and, with a hidden fee, the fee payee, each with its amount's digits
     pub legs: &'a [(Party<'a>, [u8; 16])],
     pub auditor: Option<Party<'a>>,
@@ -117,8 +140,8 @@ pub struct Opening {
     pub bytes: Vec<u8>,
 }
 
-/// A built payment: the groups in the statement's order (`u_pay`, `[u_fee]`, `[u_f]`); with `S = 1` its openings, group by
-/// group, the recipients in leg order, then the auditor.
+/// A built payment: the groups in the statement's order (`u_pay`, `[u_fee]`, `[u_f]`; a pool payout has no `u_f` and its
+/// `v_f` is 0); with `S = 1` its openings, group by group, the recipients in leg order, then the auditor.
 pub struct Built {
     pub enc: EncMulti,
     pub openings: Vec<Opening>,
@@ -482,11 +505,15 @@ fn seal_opening(seed: &[u8; 32], role: Role, leg: u8, who: &Party, aad: &[u8]) -
     o
 }
 
-/// A group's number and legs: 1 the payment's (payee, tax account), 2 the fee's.
-fn groups(legs: usize) -> impl Iterator<Item = (u8, std::ops::Range<usize>)> {
-    [(1, 0..2), (2, 2..legs)]
-        .into_iter()
-        .filter(|(_, r)| !r.is_empty())
+/// A group's number and legs: 1 the payment's (payee, tax account; the fee payee too where a pool payout's groups are one), 2
+/// the fee's.
+fn groups(p: &Payment) -> impl Iterator<Item = (u8, std::ops::Range<usize>)> {
+    let n = p.legs.len();
+    let [a, b] = match p.source {
+        Source::Balance { .. } => [0..2, 2..n],
+        Source::Pool { .. } => pool_groups(p.split, n, p.auditor.is_some()),
+    };
+    [(1, a), (2, b)].into_iter().filter(|(_, r)| !r.is_empty())
 }
 
 /// The legs as the encryption takes them; without `digits` with zero ones, for the seeds and the masks.
@@ -516,13 +543,23 @@ fn fingerprint(p: &Payment, c: &EncMulti) -> [u8; 32] {
     h.put(b"SCAAS-PQZ-SEAL-GUARD-TAX-V1")
         .put(p.chain_uid)
         .put(p.token);
-    h.put(&[p.split as u8, fee as u8, aud as u8]);
-    if p.split {
-        h.packed(&c.groups[1 + fee as usize].u[..]);
+    let n = groups(p).count();
+    match p.source {
+        Source::Balance { .. } => {
+            h.put(&[p.split as u8, fee as u8, aud as u8]);
+            if p.split {
+                h.packed(&c.groups[n].u[..]);
+            }
+            h.packed(&c.v_f);
+        }
+        Source::Pool { nf, salt } => {
+            h.put(&[p.split as u8, fee as u8, n as u8, aud as u8])
+                .put(nf)
+                .put(salt);
+        }
     }
-    h.packed(&c.v_f).packed(&c.groups[0].u[..]);
-    if fee {
-        h.packed(&c.groups[1].u[..]);
+    for g in &c.groups[..n] {
+        h.packed(&g.u[..]);
     }
     for (j, (w, _)) in p.legs.iter().enumerate() {
         party(&mut h, w);
@@ -552,7 +589,7 @@ fn openings(p: &Payment, c: &EncMulti, seed_enc: &[u8; 32]) -> Option<Vec<Openin
     let legs = raw_legs(p, false);
     let mut out = Vec::new();
     let mut ok = true;
-    for (g, js) in groups(p.legs.len()) {
+    for (g, js) in groups(p) {
         let mut seed = grp_seed(seed_enc, g as u32, &legs[js.clone()]);
         let u = &c.groups[g as usize - 1].u;
         let mut one = |role: Role, leg: u8, who: &Party, vs: &[[u8; 128]]| {
@@ -577,13 +614,26 @@ fn openings(p: &Payment, c: &EncMulti, seed_enc: &[u8; 32]) -> Option<Vec<Openin
     ok.then_some(out)
 }
 
+/// The payment's encryption; without `digits` its masks.
+fn encrypt(p: &Payment, digits: bool, seed: &[u8; 32]) -> Result<Option<EncMulti>, NodeFault> {
+    let mut legs = raw_legs(p, digits);
+    let pk_a = p.auditor.map(|a| a.pk);
+    let enc = match p.source {
+        Source::Balance { pk_f, d_f } => {
+            let d_f = if digits { d_f } else { [0; 16] };
+            enc_tax(p.split, pk_f, d_f, &legs, pk_a, seed)
+        }
+        Source::Pool { .. } => enc_tax_pool(p.split, &legs, pk_a, seed),
+    };
+    legs.iter_mut().for_each(|l| pl::clear(&mut l.d));
+    enc
+}
+
 /// Whether `seed_enc` gives every `u` of `c`: the build again with zero digits, `u` being a function of the seeds alone. It is a
 /// second encryption of the whole payment, and in [`Sealer::build_tax`] only a wrong core could make it `false`. Its ciphertexts
 /// are the payment's masks: their drop clears them on every exit, a fault after the first group included.
 fn gives_u(p: &Payment, c: &EncMulti, seed_enc: &[u8; 32]) -> Result<bool, NodeFault> {
-    let legs = raw_legs(p, false);
-    let pk_a = p.auditor.map(|a| a.pk);
-    let Some(e) = enc_tax(p.split, p.pk_f, [0; 16], &legs, pk_a, seed_enc)? else {
+    let Some(e) = encrypt(p, false, seed_enc)? else {
         return Ok(false);
     };
     Ok(e.groups.len() == c.groups.len() && e.groups.iter().zip(&c.groups).all(|(a, b)| a.u == b.u))
@@ -596,8 +646,8 @@ impl From<NodeFault> for SealError {
 }
 
 impl Sealer {
-    /// Builds a taxed payment from `seed_enc`: the encryption of its form, with `S = 1` its openings, and its reference sealed
-    /// as asked. **One `seed_enc` builds one payment:** the same payment again gives the same bytes, any other is
+    /// Builds a taxed payment from `seed_enc` (a pool payout: from its `seed_pay`): the encryption of its form, with `S = 1`
+    /// its openings, and its reference sealed as asked. **One `seed_enc` builds one payment:** the same payment again gives the same bytes, any other is
     /// [`SealError::SeedReused`], in every form, also when nothing is sealed: build it under a fresh build salt (the statement's),
     /// never under this seed. The reference's own salt is another value: 32 random secret bytes, never the statement's. The guard
     /// answers before the reference is looked at, so where the reference is sealed (a sealed reference with `S = 1`, an
@@ -621,11 +671,8 @@ impl Sealer {
         if !shape_ok(p) {
             return Err(SealError::Refused);
         }
-        let mut legs = raw_legs(p, true);
-        let pk_a = p.auditor.map(|a| a.pk);
-        let enc = enc_tax(p.split, p.pk_f, p.d_f, &legs, pk_a, seed_enc);
-        legs.iter_mut().for_each(|l| pl::clear(&mut l.d));
-        self.seal_tax(seed_enc, p, enc?.ok_or(SealError::Refused)?)
+        let enc = encrypt(p, true, seed_enc)?;
+        self.seal_tax(seed_enc, p, enc.ok_or(SealError::Refused)?)
     }
 
     /// The guard and the seals over a payment's ciphertexts.
@@ -922,7 +969,9 @@ pub fn check_recipient(
     let x = &legs[i];
     let d = x.own.filter(|_| x.opening && x.auditor);
     let d = d.filter(|_| c.auditor.is_none() || x.copy == x.own);
-    let other = legs.get(1 - i).and_then(|y| y.own);
+    // the payee's other leg is the tax account's and the reverse; a fee payee has none (a pool's group of three legs too)
+    let other = [Some(1), Some(0)].get(i).copied().flatten();
+    let other = other.and_then(|k| legs.get(k)).and_then(|y| y.own);
     Ok(d.map(|d| (d, other, seed)))
 }
 
@@ -980,7 +1029,7 @@ pub fn open_opening_hook(
             (p.legs.get(j)?.0, j / 2, c.v.get(j..j + 1)?)
         }
         Role::Auditor => {
-            let (_, js) = groups(p.legs.len()).find(|(g, _)| *g == o.leg)?;
+            let (_, js) = groups(p).find(|(g, _)| *g == o.leg)?;
             (p.auditor?, o.leg as usize - 1, c.v_a.get(js)?)
         }
     };

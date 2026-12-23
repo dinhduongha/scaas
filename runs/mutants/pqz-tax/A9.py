@@ -15,7 +15,11 @@ def _field(name, old, new, case):
 _PARTY = "        party(&mut h, w);\n"
 _AUD = "        party(&mut h, a);\n"
 _HEAD = '    h.put(b"SCAAS-PQZ-SEAL-GUARD-TAX-V1")\n        .put(p.chain_uid)\n        .put(p.token);\n'
-_VU = "    h.packed(&c.v_f).packed(&c.groups[0].u[..]);\n"
+_PU = "    for g in &c.groups[..n] {\n"
+
+
+def _no_u(g):
+    return f"    for g in c.groups[..n].iter().enumerate().filter(|x| x.0 != {g}).map(|x| x.1) {{\n"
 
 
 def _parties(what):
@@ -25,7 +29,7 @@ def _parties(what):
         label = ["the payee", "the tax account", "the fee payee", "the auditor"][k]
         zero = {
             "UA": "z.ua = &[0; 32];",
-            "key": "z.pk = p.pk_f;",
+            "key": "z.pk = &[0; PK_BYTES];",
             "key version": "z.key_version = 0;",
             "opening KEM key": "z.kem_pk = &[];",
         }[what]
@@ -44,10 +48,10 @@ TASKS["A9"] = [
     _field("chain", _HEAD, _HEAD.replace("\n        .put(p.chain_uid)", ""), "the chain"),
     _field("token", _HEAD, _HEAD.replace("\n        .put(p.token)", ""), "the token"),
     _field("pay-id", "    h.put(p.pay_id);\n", "", "payId"),
-    _field("u-f", "        h.packed(&c.groups[1 + fee as usize].u[..]);\n", "", "P(u_f)"),
-    _field("u-pay", _VU, "    h.packed(&c.v_f);\n", "P(u_pay)"),
-    _field("u-fee", "        h.packed(&c.groups[1].u[..]);\n", "", "P(u_fee)"),
-    _field("v-f", _VU, "    h.packed(&c.groups[0].u[..]);\n", "P(v_f)"),
+    _field("u-f", "                h.packed(&c.groups[n].u[..]);\n", "", "P(u_f)"),
+    _field("u-pay", _PU, _no_u(0), "P(u_pay)"),
+    _field("u-fee", _PU, _no_u(1), "P(u_fee)"),
+    _field("v-f", "            h.packed(&c.v_f);\n", "", "P(v_f)"),
     *[
         _field(
             f"v-{j}",
@@ -64,7 +68,7 @@ TASKS["A9"] = [
     *_parties("opening KEM key"),
     (
         "field-form",
-        [(TAX, "    h.put(&[p.split as u8, fee as u8, aud as u8]);\n", "")],
+        [(TAX, "            h.put(&[p.split as u8, fee as u8, aud as u8]);\n", "")],
         ffi(_G, "guard_fingerprint_bytes"),
         "tax_guard.rs",
     ),

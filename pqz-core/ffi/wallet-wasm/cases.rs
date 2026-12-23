@@ -100,22 +100,26 @@ fn flip(b: &mut [u8], i: usize) {
 }
 
 /// opening.json's `tax` rows (spec 2026-12-22-pqz-taxed-payment PTX-0022) built again here through the seal guard:
-/// `(fee leg, auditor, one opening KEM key for every reader)`, each opening with its role and index.
+/// `(a pool's payout, fee leg, auditor, one opening KEM key for every reader)`, each opening with its role and index.
 fn tax_rows(chain: &[u8; 32], token: &[u8; 20]) -> Vec<String> {
     use pqz_ffi::fixture::{TAX_AMOUNTS, TAX_SEEDS};
     use pqz_ffi::selftest::digits;
-    use pqz_ffi::tax::{Party, Payment};
+    use pqz_ffi::tax::{Party, Payment, Source};
     let pks: Vec<_> = TAX_SEEDS
         .iter()
         .map(|s| pqzl::keygen(s).expect("keygen").pk.clone())
         .collect();
     let uas = [[0x11u8; 32], [0x22; 32], [0x33; 32], [0xA0; 32]];
     let mut out = vec![];
-    for (fee, aud, one) in [
-        (true, true, false),
-        (true, true, true),
-        (false, false, false),
-    ] {
+    let forms = [
+        (false, true, true, false),
+        (false, true, true, true),
+        (false, false, false, false),
+        (true, true, true, false),
+        (true, false, false, false),
+    ];
+    let n = if pqz_ffi::stmt::pool::HAS_POOL { 5 } else { 3 };
+    for (pool, fee, aud, one) in forms.into_iter().take(n) {
         let kems: Vec<Vec<u8>> = (0..4)
             .map(|i| op::open_kem_pk(&[0x71 + if one { 0 } else { i }; 96]))
             .collect();
@@ -130,13 +134,22 @@ fn tax_rows(chain: &[u8; 32], token: &[u8; 20]) -> Vec<String> {
             .collect();
         let b = op::Sealer::new()
             .build_tax(
-                &[0x7F; 32],
+                &[if pool { 0x6F } else { 0x7F }; 32],
                 &Payment {
                     chain_uid: chain,
                     token,
                     split: true,
-                    pk_f: &pks[0],
-                    d_f: digits(998_880),
+                    source: if pool {
+                        Source::Pool {
+                            nf: &[1; 64],
+                            salt: &[0x5A; 16],
+                        }
+                    } else {
+                        Source::Balance {
+                            pk_f: &pks[0],
+                            d_f: digits(998_880),
+                        }
+                    },
                     legs: &legs,
                     auditor: aud.then(|| p(3)),
                     pay_id: &[0; 32],

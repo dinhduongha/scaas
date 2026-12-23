@@ -92,13 +92,13 @@ TASKS["R4"] = [
     # OW-2: the group's other leg
     (
         "no-other-leg",
-        [(_TAX, "let other = legs.get(1 - i).and_then(|y| y.own);", "let other = None::<[u8; 16]>;")],
+        [(_TAX, "let other = other.and_then(|k| legs.get(k)).and_then(|y| y.own);", "let other = None::<[u8; 16]>;")],
         ffi("tax_read", "each_reader_reads_its_own"),
         "left: (None, None)",
     ),
     (
         "own-leg-as-the-other",
-        [(_TAX, "legs.get(1 - i).and_then", "legs.get(i).and_then")],
+        [(_TAX, "[Some(1), Some(0)].get(i)", "[Some(0), Some(1)].get(i)")],
         ffi("tax_read", "each_reader_reads_its_own"),
         "right: (Some(100), Some(1000))",
     ),

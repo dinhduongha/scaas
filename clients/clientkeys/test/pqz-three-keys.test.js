@@ -636,10 +636,12 @@ test("PTX-22: opening.json tax, every set: the group seeds, coins, kek info and 
   for (const set of ["", "n2304-kmax4096/", "n2560-kmax16384/", "n2816-kmax65536/"]) {
     const T = JSON.parse(readFileSync(new URL(`smartcontracts/vectors/pqz/${set}opening.json`, ROOT), "utf8")).tax;
     assert.equal(T.rows.length, 3, set);
-    for (const r of T.rows) {
+    assert.equal(T.pool_rows?.length, set.startsWith("n2816") ? undefined : 2, set);
+    for (const r of [...T.rows, ...(T.pool_rows ?? [])]) {
+      const seed = h0(r.seed_enc ?? r.seed_pay); // a pool payout's groups come from its payment seed (PPX-0012)
       const legs = r.uas.map((ua, j) => ({ ua: h0(ua), pkHash: h0(r.pk_keccak[j]) }));
-      const seeds = [taxGroupSeed(h0(r.seed_enc), 1, legs.slice(0, 2))];
-      if (legs.length === 3) seeds.push(taxGroupSeed(h0(r.seed_enc), 2, legs.slice(2)));
+      const seeds = [taxGroupSeed(seed, 1, legs.slice(0, 2))];
+      if (legs.length === 3) seeds.push(taxGroupSeed(seed, 2, legs.slice(2)));
       assert.deepEqual(seeds.map(hex), r.seed_grp.map(h0), `${set}${r.case}`);
       const apart = new Set();
       for (const o of r.openings) {

@@ -6,8 +6,9 @@
 //! with the resampling sampler, so no seed expands over the bound), `u_f == u` (a SHAKE256 collision), the counting
 //! key handle (no function here takes the PQZ secret `s`: the check's inputs are public bytes and the opening KEM seed).
 use pqz_ffi::opening::{
-    self, check_auditor, check_recipient, coins, enc_split, leg_seed, open_kem_pk, open_kem_seed,
-    seal, taken, AuditorOutcome as Ao, Credit, Party, Role, SealError, Sealer, OPENING, SEALER_CAP,
+    self, check_auditor, check_auditor_sink, check_recipient, coins, enc_split, leg_seed,
+    open_kem_pk, open_kem_seed, seal, taken, AuditorOutcome as Ao, Credit, Party, Role, SealError,
+    Sealer, OPENING, SEALER_CAP,
 };
 use pqz_ffi::pqzl::{self, PK_BYTES};
 use pqz_ffi::stmt::{DELTA, Q};
@@ -737,6 +738,40 @@ fn held_labels_used_once() {
         let quoted = format!("b\"{label}\"");
         assert_eq!(all.matches(&quoted).count(), 1, "{label}");
     }
+}
+
+/// The auditor's read of a pool sink credit (pqz-pool L3, P-6): a recipient slot of zero bytes, read from `O_a` alone;
+/// each refusal one change of the credit that reads.
+#[test]
+fn auditor_reads_a_sink_credit() {
+    let mut f = Fx::new(true);
+    f.o_t = vec![0; OPENING];
+    let read = |f: &Fx| check_auditor_sink(&f.seed_a, &f.credit());
+    assert_eq!(read(&f), Ok(Some(f.d)), "a sink credit");
+    // the recipient's slot holds bytes: no sink credit
+    let mut g = f.clone();
+    g.o_t[OPENING - 1] = 1;
+    assert_eq!(read(&g), Ok(None), "a non-zero slot");
+    let mut g = f.clone();
+    g.o_t.pop();
+    assert_eq!(read(&g), Ok(None), "a slot one byte short");
+    // v_a of another amount (one more Delta in a digit below 15), O_a resealed over it: v_t and v_a disagree
+    let i = f.d.iter().position(|&x| x < 15).expect("a digit below 15");
+    let mut g = f.clone();
+    set_be8(&mut g.v_a, i, (be8(&f.v_a, i) + DELTA as u64) % Q);
+    g.reseal();
+    g.o_t = vec![0; OPENING];
+    assert_eq!(read(&g), Ok(None), "another d_a");
+    // another reader's KEM seed, no auditor
+    assert_eq!(
+        check_auditor_sink(&f.seed_t, &f.credit()),
+        Ok(None),
+        "the recipient's seed"
+    );
+    let mut g = f.clone();
+    g.aud = false;
+    assert_eq!(read(&g), Ok(None), "no auditor");
+    // a fault: tests/fault.rs (a process of its own)
 }
 
 /// Coins: one-way in seed_leg, distinct per role and key.

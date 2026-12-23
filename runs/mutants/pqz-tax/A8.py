@@ -12,6 +12,7 @@ def ffi(target, name):
 
 
 _SEED = "            grp_seed(seed_enc, 1 + g as u32, legs)"
+_DISTINCT = "    if !distinct(&keys) {\n        return Ok(None);\n    }\n    let mut out = empty();\n    for (g, legs) in [&legs"
 TASKS["A8"] = [
     (
         "fee-group-from-the-payment-seed",
@@ -29,7 +30,7 @@ TASKS["A8"] = [
     ),
     (
         "equal-keys-left-to-enc",
-        [(ENC, "    if !distinct(&keys) {", "    if false && !distinct(&keys) {")],
+        [(ENC, _DISTINCT, _DISTINCT.replace("if !", "if false && !"))],
         ffi("tax_groups", "tax_enc_equal_keys_refused"),
         "equal",
     ),

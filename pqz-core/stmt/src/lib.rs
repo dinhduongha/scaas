@@ -196,7 +196,7 @@ pub fn max_proof(id: &Word) -> Option<usize> {
     .contains(id)
     {
         Some(MAX_PROOF_PQZL)
-    } else if is_pqzh(id) || pool::is_pool_id(id) {
+    } else if is_pqzh(id) || pool::is_pool_id(id) || pool::is_pool_tax_id(id) {
         Some(MAX_PROOF_PQZH)
     } else {
         None
@@ -1192,7 +1192,7 @@ pub fn input(op: u8, stmt: &[u8], proof: &[u8]) -> Vec<u8> {
     out
 }
 
-/// The precompile's decoder (D5, D15, R6): `≤ MAX_INPUT`, the statement as `parse` (ops 8-12 and 14 as
+/// The precompile's decoder (D5, D15, R6): `≤ MAX_INPUT`, the statement as `parse` (ops 8-12, 14 and 17 as
 /// `pool::decode_pool`, PQP-0050: the opTag of the op, a pool id of this set, the variant's length, every word canonical),
 /// `1 ≤ len(proof) ≤ MAX_PROOF(id)`; SELFTEST is exactly `06 00000000` (op 15, the pool's, is pqz-ffi's: exactly
 /// `0f 00000000`, refused here as an unknown op). Op 13, the Merkle hash (PQP-0054), has no frame: byte 0 = 13 is

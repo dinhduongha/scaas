@@ -8,6 +8,7 @@ use pqz_ffi::selftest::digits;
 use pqz_ffi::stmt::Q;
 use pqz_ffi::tax::{
     fingerprint_hook, hooks, open_opening_hook, opening_inputs, Built, Opening, Party, Payment,
+    Source,
 };
 use pqz_ffi::tax_enc::{grp_seed, Leg};
 use shake::{ExtendableOutput, Shake256, Update, XofReader};
@@ -79,8 +80,10 @@ impl In {
             chain_uid: &self.chain,
             token: &self.token,
             split: self.form.0,
-            pk_f: &self.pk_f,
-            d_f: self.d_f,
+            source: Source::Balance {
+                pk_f: &self.pk_f,
+                d_f: self.d_f,
+            },
             legs: &legs,
             auditor: self.form.2.then(|| p(3)),
             pay_id: &self.pay_id,

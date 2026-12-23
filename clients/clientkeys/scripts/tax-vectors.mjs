@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { keccak_256, utf8ToBytes, concatBytes, fromHex, hex } from "../src/bytes.js";
 import { metaPayId } from "../src/evm.js";
 import { ephemeralVector } from "../src/kem.js";
+import { taxGroupSeed } from "../src/pqzopen.js";
 import { deliveryKey } from "../src/zether-pool.js";
 import {
   TAX_BLOCK_WORDS,
@@ -16,6 +17,8 @@ import {
   taxRefusal,
   publicFeeFloor,
   taxClassRefusal,
+  poolTaxRefusal,
+  poolTaxSplit,
   payEnvelopeAad,
   payEnvelopeCoins,
   payEnvelopeSeal,
@@ -75,6 +78,30 @@ function row(id, words, N, T, answer, { F = 0n, fee = 0n } = {}) {
   must((taxRefusal(r) ?? "accept") === answer, `${id}: src/tax.js answers ${taxRefusal(r)}`);
   return text({ ...r, publicFeeFloor: publicFeeFloor(words) });
 }
+/** A row of the section `pool` (spec 2026-12-22-pqz-pool-taxed-payment §9.9), `kind` by what it holds: a `candidate` names every
+ *  amount and its `w` and breaks at most one line, the one its answer says; a `sum-range` row has no `w`, since none is
+ *  representable, and meets every bound; a `split-search` row has `w` alone, and `found` where a split exists. */
+export function poolRow(id, kind, words, v, answer) {
+  const has = Object.keys(v).sort().join();
+  const want = { candidate: "F,N,T,w", "sum-range": "F,N,T", "split-search": v.found ? "found,w" : "w" }[kind];
+  must(has === want, `${id}: a ${kind} row holds ${want}, not ${has}`);
+  if (kind === "split-search") {
+    const s = poolTaxSplit(v.w, words);
+    must(
+      JSON.stringify(text(s)) === JSON.stringify(text(v.found ?? null)),
+      `${id}: src/tax.js finds ${JSON.stringify(text(s))}`,
+    );
+    must((s ? "accept" : "POOL_TAX_SUM") === answer, `${id}: not ${answer}`);
+    return text({ id, kind, w: v.w, words, ...(s && { found: { ...s, F: 0n } }), answer });
+  }
+  const failed = failedRules({ ...v, fee: 0n, words });
+  if (kind === "candidate" && v.N + v.T + v.F !== v.w) failed.push("S");
+  must(failed.length === (answer === "accept" ? 0 : 1), `${id}: fails ${failed.length} lines (${failed})`);
+  must((failed.length ? { ...NAME, S: "POOL_TAX_SUM" }[failed[0]] : "accept") === answer, `${id}: fails ${failed[0]}`);
+  must(kind !== "sum-range" || failed[0] === "R", `${id}: its sum has a w`);
+  must((poolTaxRefusal({ ...v, words }) ?? "accept") === answer, `${id}: src/tax.js answers otherwise`);
+  return text({ id, kind, ...v, words, answer });
+}
 /** bigint amounts as decimal strings */
 const text = (o) => JSON.parse(JSON.stringify(o, (_, v) => (typeof v === "bigint" ? String(v) : v)));
 
@@ -112,6 +139,21 @@ export function selfTest() {
   for (const [what, f, why] of [
     ["two rules fail", () => row("x", MIN, 499n, 48n, "TAX_BELOW_FLOOR"), /fails 2 rules/],
     ["a width row among the negatives", () => row("x", T3, 0n, MAX + 1n, "AMOUNT_RANGE"), /a width row/],
+    [
+      "a pool candidate that breaks two lines",
+      () => poolRow("x", "candidate", MIN, { N: 499n, T: 49n, F: 0n, w: 549n }, "NET_BELOW_MIN"),
+      /fails 2 lines/,
+    ],
+    [
+      "a sum-range row with a w",
+      () => poolRow("x", "sum-range", T3, { N: 1000n, T: MAX, F: 0n, w: 0n }, "AMOUNT_RANGE"),
+      /a sum-range row holds F,N,T, not F,N,T,w/,
+    ],
+    [
+      "a split-search row with a candidate",
+      () => poolRow("x", "split-search", T1_10, { N: 1000n, T: 100n, F: 0n, w: 1100n }, "accept"),
+      /a split-search row holds w, not/,
+    ],
   ]) {
     try {
       f();
@@ -123,7 +165,7 @@ export function selfTest() {
 }
 
 function ruleJson() {
-  must(selfTest().length === 2, "a self-test control was not refused");
+  must(selfTest().length === 5, "a self-test control was not refused");
   const topN = 16_769_767_339_735_956_014n;
   const topT = 1_676_976_733_973_595_601n;
   const [below, above] = ["TAX_BELOW_FLOOR", "TAX_ABOVE_CAP"];
@@ -180,6 +222,27 @@ function ruleJson() {
     row("fee 1 % and a floor of 7: their sum", FEE_SUM, 1000n, 100n, "accept", { F: 17n }),
     row("fee 1 % and a floor of 7: one below", FEE_SUM, 1000n, 100n, "FEE_BELOW_FLOOR", { F: 16n }),
   ];
+
+  const FEE_LEG = { ...T1_10, feePayee: id32("feePayee") };
+  const pool = [
+    ["T1 10 %", "candidate", T1_10, { N: 1000n, T: 100n, F: 0n, w: 1100n }, "accept"],
+    ["T1 10 %, sum", "candidate", T1_10, { N: 1000n, T: 100n, F: 0n, w: 1101n }, "POOL_TAX_SUM"],
+    ["T1 10 %, tax low", "candidate", T1_10, { N: 1001n, T: 99n, F: 0n, w: 1100n }, below],
+    ["T1 10 %, no split", "split-search", T1_10, { w: 1110n }, "POOL_TAX_SUM"],
+    ["T1 10 %, beside the skipped total", "split-search", T1_10, { w: 1109n, found: { N: 1009n, T: 100n } }, "accept"],
+    ["T1 10 %, beside it, above", "split-search", T1_10, { w: 1111n, found: { N: 1010n, T: 101n } }, "accept"],
+    ["fee (c)", "candidate", FEE_C, { N: 1000n, T: 100n, F: 7n, w: 1107n }, "accept"],
+    ["fee (c), low", "candidate", FEE_C, { N: 1000n, T: 100n, F: 6n, w: 1106n }, "FEE_BELOW_FLOOR"],
+    // the token's feeFloor is 7: without a fee leg the block's words 8 and 9 are 0 whatever is in force (PPX-0014)
+    ["no fee leg, floors in force", "candidate", T1_10, { N: 1000n, T: 100n, F: 0n, w: 1100n }, "accept"],
+    ["fee (d)", "candidate", FEE_D, { N: 1000n, T: 100n, F: 10n, w: 1110n }, "accept"],
+    ["T1 10 %, top", "candidate", T1_10, { N: topN, T: topT, F: 0n, w: MAX }, "accept"],
+    ["T1 10 %, top, with a fee leg", "sum-range", FEE_LEG, { N: topN, T: topT, F: 1n }, "AMOUNT_RANGE"],
+    ["T3 floor 5, largest T", "candidate", T3, { N: 1000n, T: MAX - 1000n, F: 0n, w: MAX }, "accept"],
+    ["T3 floor 5, one more", "sum-range", T3, { N: 1000n, T: MAX - 999n, F: 0n }, "AMOUNT_RANGE"],
+    ["minAmt, candidate", "candidate", MIN, { N: 499n, T: 49n, F: 0n, w: 548n }, "NET_BELOW_MIN"],
+    ["minAmt, the same w searched", "split-search", MIN, { w: 548n }, "POOL_TAX_SUM"],
+  ].map((r) => poolRow(...r));
 
   const W = MAX + 1n;
   const width = [
@@ -256,7 +319,9 @@ function ruleJson() {
       "PTX-0001, twelve 32-byte big-endian words. rows: {N, T, F, fee, words} -> accept or the builder's refusal name " +
       "(PTX-0012), and the public fee floor feeFloor + floor(feeRateLo * minAmt / 10^6); a negative fails exactly one of " +
       "(L), (U), (M), (F), (R). width: an amount of 2^64 is AMOUNT_RANGE before any rule. classes: the token's answer to the " +
-      "class a call names (PTX-0009; null: its words hold) and the builder's. metaPayId: PTX-0010, save = false. Amounts are " +
+      "class a call names (PTX-0009; null: its words hold) and the builder's. metaPayId: PTX-0010, save = false. pool: the pool " +
+      "route's rows (2026-12-22-pqz-pool-taxed-payment §9.9): a candidate breaks one line at most, a sum-range row has no w, a " +
+      "split-search row asks for the split of w with the largest net (found) or POOL_TAX_SUM. Amounts are " +
       "decimal shielded units. UNAUDITED.",
     layout: { words: layout, block: hex(bytes) },
     rows,
@@ -266,6 +331,7 @@ function ruleJson() {
       metaRow("a UUIDv7 payNo", { salt: id32("salt"), ...base }),
       metaRow("a 32-byte payNo", { salt: id32("salt.2"), ...base, payNo: id32("payNo") }),
     ],
+    pool,
   };
 }
 
@@ -385,6 +451,17 @@ export function envelopeJson() {
     refRow("the auditor on"),
     refRow("the same seed, another reference", { salt: id32("refSalt.2"), payNo: id32("refPayNo.2") }),
     refRow("the auditor off", { auditorUA: ZERO32 }),
+    // a pool's taxed payout (spec 2026-12-22-pqz-pool-taxed-payment PPX-0012): seedGrp is seed_grp(1) of its payment seed
+    ((p) =>
+      refRow("a pool payout's payment group", {
+        ...p,
+        seedGrp: hex(
+          taxGroupSeed(p.seedPay, 1, [
+            { ua: id32("payee"), pkHash: p.payeePkKeccak },
+            { ua: id32("taxAccount"), pkHash: p.taxPkKeccak },
+          ]),
+        ),
+      }))({ seedPay: id32("seedPay"), payeePkKeccak: id32("payee.pk"), taxPkKeccak: id32("taxAccount.pk") }),
   ];
   const refNegatives = refs.slice(0, 1).flatMap((r) => {
     must(payRefOpen(r) !== null, `${r.id}: the reference does not open`);
@@ -410,7 +487,8 @@ export function envelopeJson() {
       "seed, kemSeed d || z || sk_X of the recipient's KEM key, coins the encapsulation's randomness (m || e), aad and the " +
       "1,680-byte envelope. negatives: the named row with one change, which opens to nothing (a zero salt with " +
       "its own payId and seal). envHash: the block word of the " +
-      "envelopes named. groupRef: the sealed reference of an opening token (PTX-0016), seedGrp its payment group's seed. " +
+      "envelopes named. groupRef: the sealed reference of an opening token (PTX-0016), seedGrp its payment group's seed (a " +
+      "pool payout's from the payment seed seedPay and the two keys' hashes given). " +
       "Test secrets only. UNAUDITED.",
     rows,
     negatives,
