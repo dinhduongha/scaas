@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The debits of the scoped handle (CTR-PQZ-0037, CTR-PQZ-0038, CTR-PQZ-0040): op 1 on a token with the opening, a migration to
-//! the holder's own new key version included. One call takes the gated debit [`PqzKeyHandle::open_debit`] takes and the debit's
-//! public terms by name; no caller gives a ciphertext, a balance, `T`, a salt or a seed. The gates, `T`, the balance, the
-//! encryption, the seals, the witness and the proof run in one lease of the wallet's store, so `lock()` waits for the whole of
-//! it; nothing secret leaves it and no caller's code runs inside. The transaction may be refused by the token when the key
-//! version, the account or the verifier fee moved since the reads: build it again, never sign it again. UNAUDITED.
+//! The debits of the scoped handle (CTR-PQZ-0037, CTR-PQZ-0038, CTR-PQZ-0040): on a token with the opening, op 1 (a migration
+//! to the holder's own new key version included), burn, unwrap and refresh. One call takes the gated debit
+//! [`PqzKeyHandle::open_debit`] takes and the debit's public terms by name; no caller gives a ciphertext, a balance, `T`, a
+//! salt or a seed. The gates, `T`, the balance, the encryption, the seals, the witness and the proof run in one lease of the
+//! wallet's store, so `lock()` waits for the whole of it; nothing secret leaves it and no caller's code runs inside. The
+//! transaction may be refused by the token when the key version, the account or the verifier fee moved since the reads: build
+//! it again, never sign it again. UNAUDITED.
 use super::super::ReaderKeys;
 use super::{Debit, PqzKeyHandle, Refused};
 use crate::facade::pqz::opening::{self, Proven, Sender};
-use crate::facade::pqz::{Draw, Mode};
+use crate::facade::pqz::{Draw, Header, Mode};
 use pqz_ffi::stmt::Word;
 
 /// A debit's public terms, as the token's statement names them, read of one block with the debit's parts.
@@ -28,6 +29,13 @@ pub struct DebitTerms {
     pub valid_until_block: u64,
     /// The relayed envelope's binding ([`crate::facade::pqz::envelope_binding`]), 0 for a direct debit.
     pub envelope_binding: [u8; 32],
+}
+
+/// What a burn of a wrapped token unwraps to: the underlying and the least amount of it taken.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Unwrap {
+    pub underlying: [u8; 20],
+    pub min_out: u64,
 }
 
 /// A proven debit of this handle: its transaction's public bytes. Made by the handle's `prove_*` calls only.
@@ -121,6 +129,54 @@ impl PqzKeyHandle {
         self.transfer(d, terms, to, auditor, amount, mode, &draw, None)
     }
 
+    /// Op 2, a burn of `amount` to `recipient` (a padded address or a UA) on this handle's token; `unwrap`: a wrapped token's
+    /// unwrap. Refused as [`Self::prove_transfer`], without the readers. The token takes no burn from a stale key version.
+    pub fn prove_burn(
+        &self,
+        d: &Debit,
+        terms: &DebitTerms,
+        amount: u64,
+        recipient: [u8; 32],
+        unwrap: Option<Unwrap>,
+    ) -> Result<ProvenDebit, Refused> {
+        self.op2(d, terms, Some((amount, recipient)), unwrap)
+    }
+
+    /// Op 2, a refresh: the whole of `T` less the fee in one fresh ciphertext of the holder's own. A stale key version may.
+    pub fn prove_refresh(&self, d: &Debit, terms: &DebitTerms) -> Result<ProvenDebit, Refused> {
+        self.op2(d, terms, None, None)
+    }
+
+    fn op2(
+        &self,
+        d: &Debit,
+        terms: &DebitTerms,
+        burn: Option<(u64, [u8; 32])>,
+        unwrap: Option<Unwrap>,
+    ) -> Result<ProvenDebit, Refused> {
+        self.live()?;
+        let draw = Draw::os().map_err(Refused::Wallet)?;
+        let (p, mut h) = self.header(d, terms)?;
+        if let Some(u) = unwrap {
+            h = h.unwrapping(&u.underlying, u.min_out);
+        }
+        let proven = self.sender(d, |s| {
+            let rest = s
+                .rest(burn.map_or(0, |b| b.0).checked_add(h.fee()))
+                .ok_or(Refused::Balance)?;
+            opening::op2(s, &draw, &h, burn, rest).map_err(Refused::Wallet)
+        })?;
+        Ok(ProvenDebit { op: 2, p, proven })
+    }
+
+    /// The cut and the header words of `d` under `terms`.
+    fn header(&self, d: &Debit, terms: &DebitTerms) -> Result<(u64, Header), Refused> {
+        let p = Self::cut(d, terms.p_last)?;
+        opening::header(terms, &self.ua, &self.chain_uid, &d.token, p, d.shield_in)
+            .map(|h| (p, h))
+            .ok_or(Refused::Input("the fee word"))
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(super) fn transfer(
         &self,
@@ -150,9 +206,7 @@ impl PqzKeyHandle {
         if readers().any(|r| r.pk == self.pk) || auditor.is_some_and(|a| a.pk == to.pk) {
             return Err(Refused::Input("two parties hold the same PQZ key"));
         }
-        let p = Self::cut(d, terms.p_last)?;
-        let h = opening::header(terms, &self.ua, &self.chain_uid, &d.token, p, d.shield_in)
-            .ok_or(Refused::Input("the fee word"))?;
+        let (p, h) = self.header(d, terms)?;
         let proven = self.sender(d, |s| {
             let rest = s
                 .rest(amount.checked_add(h.fee()))

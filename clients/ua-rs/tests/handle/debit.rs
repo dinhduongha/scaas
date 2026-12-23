@@ -3,12 +3,12 @@
 //! checked by its recipient's own handle, the refusals with the counters unchanged. UNAUDITED.
 use super::*;
 use pqz_ffi::stmt::{
-    self as st, u64_word, Stmt, Word, H_CHAIN_UID, H_ENVELOPE, H_FEE, H_FROM, H_MEMO_HASH, H_P,
-    H_SEND_COUNTER, H_SHIELD_IN, H_TO, PQZL_SPLIT_ID,
+    self as st, u64_word, Stmt, Word, H_AMOUNT, H_CHAIN_UID, H_ENVELOPE, H_FEE, H_FROM,
+    H_MEMO_HASH, H_P, H_RECIPIENT, H_SEND_COUNTER, H_SHIELD_IN, H_TO, PQZL_SPLIT_ID,
 };
 use scaas_ua::encode_msig;
-use scaas_ua::facade::pqz::{bind_mode, Mode, Verification};
-use scaas_ua::pqz3k::{DebitTerms, ProvenDebit, ReaderKeys, ReaderRecord};
+use scaas_ua::facade::pqz::{bind_mode, unwrap_envelope, Mode, Verification};
+use scaas_ua::pqz3k::{DebitTerms, ProvenDebit, ReaderKeys, ReaderRecord, Unwrap};
 use scaas_ua::ua_portable::ScopedKeyRecord;
 use scaas_ua::wallet::{ua_sig, UaKey};
 
@@ -296,6 +296,90 @@ fn two_proofs_of_one_debit_differ() {
     assert_ne!(a.openings(), b.openings());
 }
 
+/// A burn, an unwrap (direct and relayed) and a refresh under the split id: the proof verifies, the header carries the amount,
+/// the recipient and the binding as given or folded, `memoHash = keccak256(ownTag)`, no memo and no opening; two proofs of one
+/// debit differ in their randomness; the holder's next debit opens on `(u′, v_f)`, its `ownTag`. The refresh is a stale version's
+/// too. A debit above the balance is refused with no proof.
+#[test]
+fn burn_unwrap_and_refresh() {
+    let alice = who(ALICE);
+    let h = alice.at(Some(T1), 0);
+    let win = hundred(T1);
+    let d = deb(T1, 0, None, &win);
+    let mut t = terms(4, 0);
+    t.envelope_binding = [0xEB; 32];
+    let direct = DebitTerms {
+        envelope_binding: [0; 32],
+        ..t
+    };
+    let to = [0x77; 32];
+    let u = Unwrap {
+        underlying: [0x0D; 20],
+        min_out: 9,
+    };
+    let folded = |t: &DebitTerms| unwrap_envelope(&t.envelope_binding, &u.underlying, u.min_out);
+    for (t, unwrap, amount, envelope) in [
+        (t, None, Some(40), t.envelope_binding),
+        (t, Some(u), Some(40), folded(&t)),
+        (direct, Some(u), Some(40), folded(&direct)),
+        (t, None, None, t.envelope_binding),
+    ] {
+        let run = || match amount {
+            Some(x) => h.prove_burn(&d, &t, x, to, unwrap),
+            None => h.prove_refresh(&d, &t),
+        };
+        let [b, b2] = [run().unwrap(), run().unwrap()];
+        assert!(verifies(&b) && verifies(&b2));
+        let (x, y) = (parsed(&b), parsed(&b2));
+        assert_eq!((b.op(), b.p()), (2, 1));
+        for (i, w) in [
+            (1, PQZL_SPLIT_ID),
+            (H_AMOUNT, u64_word(amount.unwrap_or(0))),
+            (H_RECIPIENT, amount.map_or([0; 32], |_| to)),
+            (H_FEE, u64_word(5)),
+            (H_SEND_COUNTER, u64_word(4)),
+            (H_ENVELOPE, envelope),
+            (H_MEMO_HASH, keccak256(&b.own_tag())),
+        ] {
+            assert_eq!(x.header[i], w, "header word {i}");
+        }
+        assert!(b.memo().is_empty() && b.openings().is_empty());
+        assert_ne!(x.u, y.u, "fresh randomness, never the counter's");
+        let (pu, pvf, own_tag) = own_parts(&b);
+        let own = Own {
+            pu: &pu,
+            pvf: &pvf,
+            own_tag,
+        };
+        assert_eq!(
+            balance(h.open_debit(&deb(T1, 5, Some(own), &[]))),
+            Ok(95 - amount.unwrap_or(0))
+        );
+    }
+    let before = counters(&h);
+    let high = DebitTerms {
+        verifier_fee: 99,
+        ..t
+    };
+    for r in [
+        h.prove_burn(&d, &t, 96, to, None),
+        h.prove_burn(&d, &t, u64::MAX, to, None),
+        h.prove_refresh(&d, &high),
+    ] {
+        assert_eq!(r.err(), Some(Refused::Balance));
+    }
+    assert_eq!(counters(&h).1, before.1, "no proof");
+    let gap = [we(T1, 1, TRIVIAL, None, None)];
+    let loads = h.secret_loads();
+    for r in [
+        h.prove_burn(&deb(T1, 0, None, &gap), &t, 1, to, None),
+        h.prove_refresh(&deb(T1, 0, None, &gap), &t),
+    ] {
+        assert_eq!(r.err(), Some(Refused::Window));
+    }
+    assert_eq!(h.secret_loads(), loads);
+}
+
 /// Each refusal, its counters unchanged: no seed use, no seal, no prover call. The control builds.
 #[test]
 fn refused_before_the_seed_is_used() {
@@ -508,22 +592,31 @@ mod vectors {
     use super::*;
     use scaas_ua::facade::pqz::{vectors_own_tag, vectors_pause_in_prove, Draw};
 
-    /// `lock()` waits for the end of the proof, then the handle is revoked.
+    /// `lock()` waits for the end of each kind of proof, then the handle is revoked.
     #[test]
     fn lock_waits_for_the_proof() {
-        let (alice, bob) = (who(ALICE), who(BOB));
-        let (h, to) = (alice.at(None, 0), bob.keys(&bob.at(None, 0)));
+        let bob = who(BOB);
+        let to = bob.keys(&bob.at(None, 0));
         let (win, t) = (hundred(T1), terms(0, 0));
-        let run = || h.prove_transfer(&deb(T1, 0, None, &win), &t, &to, None, 1, Mode::Hash);
-        let b = lock_while(&alice.w, |paused, go| {
-            vectors_pause_in_prove(move || {
-                paused.send(()).unwrap();
-                go.recv().unwrap();
+        let d = deb(T1, 0, None, &win);
+        for kind in 0..3 {
+            let alice = who(ALICE);
+            let h = alice.at(None, 0);
+            let run = || match kind {
+                0 => h.prove_transfer(&d, &t, &to, None, 1, Mode::Hash),
+                1 => h.prove_burn(&d, &t, 1, bob.ua, None),
+                _ => h.prove_refresh(&d, &t),
+            };
+            let b = lock_while(&alice.w, |paused, go| {
+                vectors_pause_in_prove(move || {
+                    paused.send(()).unwrap();
+                    go.recv().unwrap();
+                });
+                run()
             });
-            run()
-        });
-        assert!(verifies(&b.unwrap()));
-        assert_eq!(run().err(), Some(Refused::KeyRevoked));
+            assert!(verifies(&b.unwrap()));
+            assert_eq!(run().err(), Some(Refused::KeyRevoked));
+        }
     }
 
     /// One `seed_enc` seals one credit: the same draw for another amount is `PqzSeedReused`, nothing returned.

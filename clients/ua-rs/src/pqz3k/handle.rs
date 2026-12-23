@@ -27,7 +27,7 @@ use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
 
 mod debit;
-pub use debit::{DebitTerms, ProvenDebit};
+pub use debit::{DebitTerms, ProvenDebit, Unwrap};
 
 /// This build's set (spec §10.2: one set per build): `P(u)` and `P(v)` sizes of the stored form.
 pub const LAYOUT: Layout = Layout::of(N, B);

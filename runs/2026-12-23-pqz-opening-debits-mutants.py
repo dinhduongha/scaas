@@ -272,6 +272,78 @@ TASKS["1"] = [
     ),
 ]
 
+# --- commit 2: burn, unwrap and refresh ----------------------------------------------------------------------------------
+_OP2 = _t("burn_unwrap_and_refresh")
+_LOCK = _t("vectors::lock_waits_for_the_proof")
+TASKS["2"] = [
+    (
+        "op2-seed-from-the-counter",
+        [
+            (
+                f"{UA}/src/facade/pqz.rs",
+                "    let c = Wiped(pqzl::enc(&[&sk.0.pk], &[dr], &seed).ok_or(Error::Argument)?);\n    let v_f = c.0.vs.first().ok_or(Error::Argument)?;\n    // 3h (proof-path spec C3): `memoHash = keccak256(ownTag)`",
+                "    let _ = seed;\n    let seed = crate::keccak256(&hd.concat());\n    let c = Wiped(pqzl::enc(&[&sk.0.pk], &[dr], &seed).ok_or(Error::Argument)?);\n    let v_f = c.0.vs.first().ok_or(Error::Argument)?;\n    // 3h (proof-path spec C3): `memoHash = keccak256(ownTag)`",
+            )
+        ],
+        _OP2,
+        "fresh randomness",
+    ),
+    (
+        "op2-under-the-plain-id",
+        [
+            (
+                _O,
+                "h.fill(Debit::header(form, &PQZL_SPLIT_ID));\n    if let Some((amount",
+                "h.fill(Debit::header(form, &PQZL_ID));\n    if let Some((amount",
+            )
+        ],
+        _OP2,
+        "header word 1",
+    ),
+    (
+        "op2-balance-unchecked",
+        [
+            (
+                _D,
+                "                .rest(burn.map_or(0, |b| b.0).checked_add(h.fee()))\n                .ok_or(Refused::Balance)?;",
+                "                .rest(burn.map_or(0, |b| b.0).checked_add(h.fee()))\n                .unwrap_or(0);",
+            )
+        ],
+        _OP2,
+        "Balance",
+    ),
+    (
+        "unwrap-not-folded",
+        [
+            (
+                _D,
+                "            h = h.unwrapping(&u.underlying, u.min_out);",
+                "            let _ = h.clone().unwrapping(&u.underlying, u.min_out);",
+            )
+        ],
+        _OP2,
+        "header word 17",
+    ),
+    (
+        "burn-without-its-fee",
+        [(_D, "burn.map_or(0, |b| b.0).checked_add(h.fee())", "burn.map(|b| b.0).or(Some(h.fee()))")],
+        _OP2,
+        "burn_unwrap_and_refresh",
+    ),
+    (
+        "op2-outside-the-sender-step",
+        [
+            (
+                _H,
+                "        let _lease = self.secret.lease();\n        let copy = self\n            .secret\n            .with(|s| s.get(at)",
+                "        let _ = self.secret.lease();\n        let copy = self\n            .secret\n            .with(|s| s.get(at)",
+            )
+        ],
+        _LOCK,
+        "lock() returned during the use",
+    ),
+]
+
 if __name__ == "__main__":
     task = os.environ.get("PQZOD_TASK", "")
     if task not in TASKS:

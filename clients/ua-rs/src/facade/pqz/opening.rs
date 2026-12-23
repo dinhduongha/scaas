@@ -90,6 +90,13 @@ impl Header {
     pub(crate) fn fee(&self) -> u64 {
         self.fee
     }
+    /// The header of an unwrap: its envelope word carries the underlying and `min_out` ([`unwrap_envelope`]).
+    pub(crate) fn unwrapping(self, underlying: &[u8; 20], min_out: u64) -> Self {
+        Self {
+            envelope_binding: unwrap_envelope(&self.envelope_binding, underlying, min_out),
+            ..self
+        }
+    }
 }
 
 /// `R_TXS` / `R_TXS0`'s witness (CTR-PQZ-0038): `s_f ‖ e_f ‖ r ‖ e1 ‖ r_f ‖ e1_f ‖ e2_t ‖ e2_f ‖ [e2_a] ‖ d ‖ d′`, one buffer
@@ -236,5 +243,37 @@ pub(crate) fn transfer(
         own_tag,
         memo,
         openings,
+    })
+}
+
+/// Op 2 on an opening token: `burn` `(amount, recipient)`, else a refresh, its new balance `rest`. Its randomness is fresh from
+/// the OS RNG, never the counter's (CTR-PQZ-0019); no opening; `ownTag` over `u'`.
+pub(crate) fn op2(
+    s: &Sender,
+    d: &Draw,
+    h: &Header,
+    burn: Option<(u64, Word)>,
+    rest: u64,
+) -> Result<Proven> {
+    let form = match burn {
+        Some(_) => Form::Burn,
+        None => Form::Refresh,
+    };
+    let mut hd = h.fill(Debit::header(form, &PQZL_SPLIT_ID));
+    if let Some((amount, recipient)) = burn {
+        *hd.get_mut(H_AMOUNT).ok_or(Error::Argument)? = u64_word(amount);
+        *hd.get_mut(H_RECIPIENT).ok_or(Error::Argument)? = recipient;
+    }
+    let (stmt, proof, own_tag) = own_debit(s.seed32, &s.sk, d, form, hd, s.t, digits(rest), None)
+        .map_err(|e| match e {
+        Error::Rng => e,
+        _ => Error::InternalFault,
+    })?;
+    Ok(Proven {
+        stmt,
+        proof,
+        own_tag,
+        memo: vec![],
+        openings: vec![],
     })
 }

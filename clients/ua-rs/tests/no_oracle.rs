@@ -872,6 +872,8 @@ fn three_key_handle_refuses_the_crafted_query() {
             h.open_debit(d).err(),
             h.prove_transfer(d, &terms, &to, None, 0, Mode::Bundle)
                 .err(),
+            h.prove_burn(d, &terms, 0, A, None).err(),
+            h.prove_refresh(d, &terms).err(),
         ]
     };
     let mut slot = [0u8; 32]; // a credit at the op 1 offsets (16, 16 + P(u)), unmarked
@@ -900,7 +902,7 @@ fn three_key_handle_refuses_the_crafted_query() {
             };
             assert_eq!(
                 every(&own([0; 32])),
-                [Some(Refused::OwnTag); 2],
+                [Some(Refused::OwnTag); 4],
                 "a zero tag"
             );
             let code = [
@@ -933,7 +935,7 @@ fn three_key_handle_refuses_the_crafted_query() {
             };
             assert_eq!(
                 every(&d),
-                [Some(Refused::Window); 2],
+                [Some(Refused::Window); 4],
                 "an unaccepted window entry"
             );
             let c = Credit {
@@ -987,7 +989,7 @@ fn three_key_handle_refuses_the_crafted_query() {
         };
         assert_eq!(
             every(&d),
-            [Some(Refused::OwnTag); 2],
+            [Some(Refused::OwnTag); 4],
             "the holder's tag of another counter"
         );
         let pk: Box<[u8; PK_BYTES]> = h.pk().into_boxed_slice().try_into().unwrap();

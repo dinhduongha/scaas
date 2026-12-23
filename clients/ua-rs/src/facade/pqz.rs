@@ -2271,6 +2271,50 @@ fn keygen(seed32: &[u8]) -> Result<Sk> {
     Ok(Sk(pqzl::keygen(seed).ok_or(Error::Argument)?))
 }
 
+/// Op 2's encryption, statement and proof (burn, refresh), under the header's own proof system: the registry key's debit and the
+/// opening token's ([`opening`]). `dr` the new balance's digits: `(stmt, proof, ownTag)`.
+#[allow(clippy::too_many_arguments)]
+fn own_debit(
+    seed32: &[u8],
+    sk: &Sk,
+    d: &Draw,
+    form: Form,
+    mut hd: [Word; 20],
+    t: &[u8],
+    dr: [u8; 16],
+    memo_hash: Option<&Word>,
+) -> Result<(Vec<u8>, Vec<u8>, Word)> {
+    let seed = Zeroizing::new(match d.seed_enc {
+        Some(s) => s,
+        None => os32()?,
+    });
+    let c = Wiped(pqzl::enc(&[&sk.0.pk], &[dr], &seed).ok_or(Error::Argument)?);
+    let v_f = c.0.vs.first().ok_or(Error::Argument)?;
+    // 3h (proof-path spec C3): `memoHash = keccak256(ownTag)` on a burn, a refresh and an unwrap (the memo is empty)
+    let tag = own_tag(seed32, &hd, &c.0.u[..], v_f)?;
+    *hd.get_mut(H_MEMO_HASH).ok_or(Error::Argument)? = match memo_hash {
+        Some(w) => *w,
+        None => crate::keccak256(&tag),
+    };
+    let st = Debit {
+        form,
+        header: hd,
+        pk_f: &sk.0.pk[..],
+        pk_t: None,
+        pk_a: None,
+        t,
+        u: &c.0.u[..],
+        v_t: None,
+        v_f,
+        v_a: None,
+        u_f: None,
+    };
+    let stmt = Stmt::Debit(st).encode().map_err(|_| Error::Argument)?;
+    let wit = Zeroizing::new(wit_debit(&sk.0, &c.0, &[dr]));
+    let proof = prove(form.op(), &stmt, &wit, &d.rnd32)?;
+    Ok((stmt, proof, tag))
+}
+
 /// Op 3 `R_REG` over `message` of the key of `seed32` under proof system `id` (this build's): `(stmt, proof)`. The three-key handle's
 /// registration (T21 O5 (b), owner decision (a): the handle runs it, no caller code sees the seed); its seed copied under the
 /// store's lease by the caller.
@@ -2792,44 +2836,15 @@ impl PqzKey {
         sk: &Sk,
         d: &Draw,
         form: Form,
-        mut hd: [Word; 20],
+        hd: [Word; 20],
         t: &[u8],
         debit: Option<u64>,
         memo_hash: Option<&Word>,
     ) -> Result<Value> {
         system(hd.get(1).ok_or(Error::Argument)?)?;
         let (_, dr) = Self::rest(sk, t, debit)?;
-        let seed = Zeroizing::new(match d.seed_enc {
-            Some(s) => s,
-            None => os32()?,
-        });
-        let c = Wiped(pqzl::enc(&[&sk.0.pk], &[dr], &seed).ok_or(Error::Argument)?);
-        let v_f = c.0.vs.first().ok_or(Error::Argument)?;
-        // 3h (proof-path spec C3): `memoHash = keccak256(ownTag)` on a burn, a refresh and an unwrap (the memo is empty)
-        let tag = own_tag(seed32, &hd, &c.0.u[..], v_f)?;
-        *hd.get_mut(H_MEMO_HASH).ok_or(Error::Argument)? = match memo_hash {
-            Some(w) => *w,
-            None => crate::keccak256(&tag),
-        };
-        let st = Debit {
-            form,
-            header: hd,
-            pk_f: &sk.0.pk[..],
-            pk_t: None,
-            pk_a: None,
-            t,
-            u: &c.0.u[..],
-            v_t: None,
-            v_f,
-            v_a: None,
-            u_f: None,
-        };
-        let stmt = Stmt::Debit(st).encode().map_err(|_| Error::Argument)?;
-        let wit = Zeroizing::new(wit_debit(&sk.0, &c.0, &[dr]));
-        Ok(with_tag(
-            proved(&stmt, &prove(form.op(), &stmt, &wit, &d.rnd32)?),
-            &tag,
-        ))
+        let (stmt, proof, tag) = own_debit(seed32, sk, d, form, hd, t, dr, memo_hash)?;
+        Ok(with_tag(proved(&stmt, &proof), &tag))
     }
 
     /// Op 1: `Enc([pk_t, pk_f, pk_a], [amount, balance − amount − fee, amount])` from CTR-PQZ-0019's `seed_enc`; on `HASH` the
