@@ -152,7 +152,7 @@ contract NamespaceProbe is UAMetaTxBase {
         (z.leaves[uint256(U)], z.nullifiers[V], z.withdrawMemos[V]) =
         (bytes32(uint256(0x1d)), 0x1e, bytes32(uint256(0x1f)));
         z.spends[uint256(U)] = bytes32(uint256(0x20));
-        z.deposits[V] = ZetherPoolStore.Deposit(U, bytes32(uint256(0x21)), 0x22, 0x23, 2, true);
+        z.deposits[V] = ZetherPoolStore.Deposit(U, bytes32(uint256(0x21)), 0x22, 0x23, 2, true, 0x31);
         z.depositLabels.push(bytes32(uint256(0x31)));
         z.depositLabels.push(bytes32(uint256(0x32)));
         z.poolNonce[U] = 0x24;
@@ -645,6 +645,7 @@ contract LayoutTest is V2Fixture {
         f[42] = F("poolCredits[V].pointer", v, 0, a, 20);
         f[43] = F("poolCredits[V].keyEpoch", v, 0, 0x30, 4);
         f[44] = F("poolCredits[V].record", v, 0, 640, 32);
+        f = _more(f, F("deposits[V].sendCounter", v, 0, 0x31, 8));
         _ns(address(p), "zetherPool", "scaas.zether.pool", f);
         AdminProbe ap = new AdminProbe();
         ap.poke();

@@ -43,7 +43,8 @@ library ZetherPoolTypes {
     }
 
     /// ZAP-0010, ZAP-0066 (review B-10): a deposit record by named fields, as `poolDeposit` returns it; `ref` read as
-    /// `entryRef` on a hidden deposit (source 1), as `denomination` and `salt` on a public one (source 2).
+    /// `entryRef` on a hidden deposit (source 1), as `denomination` and `salt` on a public one (source 2); `sendCounter`
+    /// the hidden deposit's own (0 is a counter too: `source` alone tells the two apart), 0 on a public one.
     struct ZetherPoolDepositRecord {
         bytes32 depositor;
         bytes32 entryRef;
@@ -53,6 +54,7 @@ library ZetherPoolTypes {
         uint32 depositIndex;
         uint8 source;
         bool excluded;
+        uint64 sendCounter;
     }
 
     /// ZAP-0008, ZAP-0066 (review B-10): a nullifier's record by named fields, as `poolNullifier` returns it: `kind` 0
