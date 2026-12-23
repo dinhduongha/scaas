@@ -459,20 +459,22 @@ async fn pqz_token_checks() {
         "ChainProfileMismatch"
     );
     c.lock().unwrap().code.insert(TOKEN.into(), good);
-    // T16-b: `proofStore` read from slot 0's storage word, NONE / LOG; another value is a release before 3h
+    // T16-b: `proofStore` read from slot 0's storage word, NONE / LOG / NONE_FEE (PTX-0034); another value is a release before 3h
     let mut slot0 = [0u8; 32];
-    slot0[32 - 23 - 1] = 1;
-    put(&c, TOKEN, &root(), &slot0);
-    assert_eq!(
-        s.confidential()
-            .pqz_balance(req(&seed, 1, 0))
-            .await
-            .unwrap()
-            .amount,
-        "257",
-        "LOG"
-    );
-    slot0[32 - 23 - 1] = 2;
+    for (mode, name) in [(1, "LOG"), (2, "NONE_FEE")] {
+        slot0[32 - 23 - 1] = mode;
+        put(&c, TOKEN, &root(), &slot0);
+        assert_eq!(
+            s.confidential()
+                .pqz_balance(req(&seed, 1, 0))
+                .await
+                .unwrap()
+                .amount,
+            "257",
+            "{name}"
+        );
+    }
+    slot0[32 - 23 - 1] = 3;
     put(&c, TOKEN, &root(), &slot0);
     assert_eq!(
         code(s.confidential().pqz_balance(req(&seed, 1, 0)).await),
@@ -1411,6 +1413,17 @@ async fn pqz_transfer_single_pairs() {
             op["args"].get("pqz_verdict").is_none(),
             "no verdict on a PRECOMPILE token"
         );
+    }
+    // a token whose `proofStore` is 2 (`NONE_FEE`, PTX-0034) prepares as one of 0; 3 is no release of ours
+    let mut slot0 = [0u8; 32];
+    for (mode, want) in [(2, None), (3, Some("TokenUncatalogued")), (0, None)] {
+        slot0[32 - 23 - 1] = mode;
+        put(&c, TOKEN, &root(), &slot0);
+        let r = cf.prepare_pqz_transfer(transfer(&seed, &a, "100")).await;
+        match want {
+            None => assert_eq!(r.unwrap().entry(), DEBITS[0], "proofStore {mode}"),
+            Some(e) => assert_eq!(code(r), e, "proofStore {mode}"),
+        }
     }
     // the recipient's key pointer holding another key size: unregistered as the token reads it
     let ar = row("A v1");

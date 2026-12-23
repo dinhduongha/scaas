@@ -154,8 +154,8 @@ library PqzStateLib {
         if (!off && verifier == address(0)) revert PqzSafety.SelfTestFailed(address(0));
         PqzCore.PqzStorage storage s = PqzCore.$();
         s.pqzVerifyMode = m;
-        // group 3h (PP-4): `NONE` or `LOG`, any other value refused
-        if (c.proofStore > PqzCore.LOG) revert IPqzToken.ProofStoreInvalid(c.proofStore);
+        // group 3h (PP-4): `NONE`, `LOG` or `NONE_FEE` (PTX-0034), any other value refused
+        if (c.proofStore > PqzCore.NONE_FEE) revert IPqzToken.ProofStoreInvalid(c.proofStore);
         s.proofStore = c.proofStore;
         (s.pqzOwnKey, s.pqzOpening) = (c.pqzOwnKey, c.pqzOpening);
         // C2-3 / C2-4: an auditor is required whenever the mode is not NONE, and its key must be usable (`_keyPtr`, the
@@ -333,11 +333,12 @@ library PqzStateLib {
     }
 
     /// @notice Group 3h (PQZ proof path spec §5, O10): the body of bit 24's power, after the token's `use(24)` (in
-    ///         `PqzLayer`, so this library makes no DELEGATECALL into `GovernanceLib`): `next` 0 `NONE` or 1 `LOG`
+    ///         `PqzLayer`, so this library makes no DELEGATECALL into `GovernanceLib`): `next` 0 `NONE`, 1 `LOG` or
+    ///         2 `NONE_FEE`
     ///         (`ProofStoreInvalid` otherwise), slot 0 byte 23, read by the next debit in either direction; the current value
     ///         is a no-op without an event.
     function setProofStore(uint8 next) public {
-        if (next > PqzCore.LOG) revert IPqzToken.ProofStoreInvalid(next);
+        if (next > PqzCore.NONE_FEE) revert IPqzToken.ProofStoreInvalid(next);
         PqzCore.PqzStorage storage s = PqzCore.$();
         uint8 previous = s.proofStore;
         if (previous == next) return;

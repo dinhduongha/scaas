@@ -9286,7 +9286,7 @@ pub(crate) mod tests {
 
     /// NODE-JOB-0024 (group 3h, spec §10): a PQZ debit whose estimate under the token's `proofStore()` is above the lane's cap is
     /// refused `PROOF_STORE_OVER_LANE_CAP` before sending, back in the queue under `LOG` (a holder of bit 24 may switch to `NONE`);
-    /// under `NONE`, or on a release without the view, it is the plain cap refusal.
+    /// under `NONE` or `NONE_FEE`, or on a release without the view, it is the plain cap refusal.
     #[tokio::test]
     async fn proof_store_over_lane_cap_refused() {
         let over = |m: Option<u8>| Evm {
@@ -9303,7 +9303,8 @@ pub(crate) mod tests {
         );
         assert!(r[0].1.contains("above max_gas_per_tx 64000000"), "{r:?}");
         assert!(rpc.lock().unwrap().sent.is_empty(), "nothing sent");
-        for m in [Some(0), None] {
+        // 2 `NONE_FEE` (PTX-0034) logs no proof: `NONE`'s branch
+        for m in [Some(0), Some(2), None] {
             let (r, _) = outcomes(over(m), vec![pqz_job(7)], cap).await;
             assert!(
                 r.len() == 1

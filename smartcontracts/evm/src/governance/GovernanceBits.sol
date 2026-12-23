@@ -29,7 +29,7 @@ library GovernanceBits {
     ///      with the issuer seat; never delay-relaxed (Q5).
     uint8 internal constant TAX = 23;
     /// @dev The PQZ kinds' proof storage mode (group 3h, PQZ proof path spec §5, O10): `setProofStore`, `NONE` (the proof in
-    ///      calldata only) or `LOG` (each later debit's proof as an event); a power, no scalar, no scope; on kinds 4, 5, 12,
+    ///      calldata only), `LOG` (each later debit's proof as an event) or `NONE_FEE` (PTX-0034); a power, no scalar, no scope; on kinds 4, 5, 12,
     ///      13 only; any holder (an EOA, a single-key UA, an `msig`, a contract), never contract-only; granted with the
     ///      issuer seat; never delay-relaxed. Disabling it freezes the current mode.
     uint8 internal constant PQZ_PROOF = 24;
