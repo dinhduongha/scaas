@@ -1,0 +1,6 @@
+# C1 mutants at commit b8a8bee70 (name | outcome | test)
+init-keeps-the-built-bound | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/PqzProofStore.t.sol' --match-test 'test_proofStore_noneFee_op1'
+setter-keeps-the-built-bound | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/governance/GovProofBit.t.sol' --match-test 'test_proofStore_change_appliesNextDebit'
+ua-rs-record-keeps-the-built-bound | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --lib -- record_refusals
+sdk-token-check-keeps-the-built-bound | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_pqz -- pqz_token_checks
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
