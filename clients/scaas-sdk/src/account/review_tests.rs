@@ -37,7 +37,7 @@ struct T {
     chain: Fake,
     seed: String,
     /// what `sdk` was opened with, for a restart
-    #[cfg_attr(not(feature = "pqz"), allow(dead_code))]
+    #[cfg_attr(not(all(feature = "zether-anon", feature = "pqz")), allow(dead_code))]
     cfg: SdkConfig,
 }
 
