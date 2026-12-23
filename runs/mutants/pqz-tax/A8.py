@@ -69,7 +69,7 @@ TASKS["A8"] = [
         "auditor-noise-dropped",
         [(ENC, "    out.e2_a.extend_from_slice(&c.e2[a0..]);\n", "")],
         ffi("tax_groups", "tax_enc_every_form"),
-        "noise",
+        "tax_groups.rs:240",
     ),
     (
         "fault-answered-as-a-refusal",

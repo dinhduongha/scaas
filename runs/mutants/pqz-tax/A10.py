@@ -120,7 +120,7 @@ TASKS["A10"] = [
             )
         ],
         ffi("tax_envelope", "a_reference_its_form_does_not_take_is_refused"),
-        "a payId of another reference",
+        "a zero salt, in the group's reference",
     ),
     # the envelope's length check has no mutant: another length fails the tag or `Reference::of` as well (Codex X1-7)
     *[

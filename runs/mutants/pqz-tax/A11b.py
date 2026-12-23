@@ -37,7 +37,7 @@ TASKS["A11b"] = [
         "x.own.filter(|_| x.opening && x.auditor)",
         "x.own.filter(|_| x.opening)",
         _ONE,
-        "the auditor's UA",
+        "the auditor's KEM key one byte short",
     ),
     _read(
         "auditor-reports-no-one",

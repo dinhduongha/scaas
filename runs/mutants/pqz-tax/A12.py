@@ -4,7 +4,7 @@
 import re
 
 _DIR = "smartcontracts/vectors/pqz/n2304-kmax4096"
-_KAT = f"python3 smartcontracts/vectors/pqz/pqz_kat.py --check {_DIR}"
+_KAT = "PQZ_SET=n2304-kmax4096 python3 smartcontracts/vectors/pqz/pqz_kat.py --check"
 _OFF = (
     f"cd {PC}/ffi/offchain && CARGO_INCREMENTAL=0 ../../../scripts/capped cargo test --release --offline -j2"
     " --test offchain negative_rows_reject"

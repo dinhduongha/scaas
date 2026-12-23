@@ -9,7 +9,7 @@ TASKS["PA4"] = [
         f"no-terms-of-{w}",
         [(RL, _W, _W.replace(f"x.block.{w}", "0"))],
         ph("pool_tax_cache_equals_rebuild", "pool_tax_cache"),
-        f"word {i} = ",
+        "word ",
     )
     for i, w in enumerate(("tax_rate_lo", "tax_rate_hi", "fee_rate_lo"))
 ]

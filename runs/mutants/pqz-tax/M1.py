@@ -17,7 +17,7 @@ TASKS["M1"] = [
         "held-label-the-single-keys",
         [(_OPEN, 'b"scaas.kem.pqz-opening-held.1"', 'b"scaas.kem.pqz-opening.1"')],
         ffi("opening", "held_kem_seed_rows"),
-        "the single-key label",
+        "held_kem_seed_rows",
     ),
     (
         "js-token-out-of-the-info",
