@@ -8,38 +8,45 @@
 the texts its §8 moved. Rulings: [CTR-UA-0078](../../decisions/CTR-UA-0078.md),
 [ARCH-POS-0047](../../decisions/ARCH-POS-0047.md). Nothing here is built; everything is **UNAUDITED**.
 
-**Architecture:** one contract task first (Task 1). The rest are **edits to tasks of the [L3
-plan](2026-12-09-pqz-anonymity-l3.md) and the [L4 plan](2026-12-09-pqz-anonymity-l4.md)**, done inside those tasks, at
-their place in those plans' order, under their constraints, gate recipes, mutant runners and commits.
+**Architecture:** one contract task (Task 1) and one follow-up to built tasks of the [L3
+plan](2026-12-09-pqz-anonymity-l3.md) (Task 2). The rest are **edits to tasks of the [L4
+plan](2026-12-09-pqz-anonymity-l4.md)**, done inside those tasks, at their place in that plan's order. Tasks 2 to 8 keep
+those plans' constraints, gate recipes, mutant runners and commits.
 
 | Task | Built with | Starts when | Gate |
 |---|---|---|---|
-| 1 The registry's rotation lists | its own branch from `dev` | the note is in `dev` | Step 7 |
-| 2 `ua-rs`: a step B's seed | L3 Tasks 1, 12 | L3's own order | L3's G-ck, G-ua; G-sets at the group's end |
+| 1 The registry's rotation lists | branch `pqz-tax-contract` | after that branch's Task C7 | Step 7 |
+| 2 `ua-rs`: a step B's seed | its own task on `pqz-pool-l3-build` | L3 Task 12 as built; before L3 Task 14 | L3's G-ck, G-ua; G-sets at the group's end |
 | 3 `scaas-rpc`: the calls and who is asked | L4 Task 7 | Task 1 in `dev`, then L4's own order | L4's G-rpc |
 | 4 Records, cache, cursors, the pin budget | L4 Tasks 6, 8 | the same | L4's G-sdk, with Task 8's store and fault build |
 | 5 Which keys | L4 Task 9 | after Task 4 | L4's G-sdk |
-| 6 The scan's schedule, missing parts, the waits | L4 Tasks 10, 34 | after Task 5 | L4's G-sdk; G-bind for the exported states |
-| 7 Step B's continuation | L4 Tasks 23, 30, 31 | after Tasks 2, 6 | L4's G-sdk; `OFFCHAIN` cases by L4's ruling 14 |
+| 6 The scan's schedule, missing parts, the waits | L4 Tasks 10, 34 | Task 10 after Task 5; Task 34 in L4's own order, after Task 7 | L4's G-sdk; G-bind for the exported states |
+| 7 Step B's continuation, the comparison before a seal | L4 Tasks 23, 27, 30, 31, 32 | after Task 2 and Task 6's Task 10 | L4's G-sdk; `OFFCHAIN` cases by L4's ruling 14 |
 | 8 Entry, landing, docs | L4 Tasks 0, 36, 37 | L4's own order | Task 36's runner; the docs checks |
 
 ## Rules for every task
 - **The note's *Test* paragraphs are the test lists.** Each case is one test, each listed mutant is run and killed by a
   test of the same rule. A task says which cases are its own. One that cannot be built as stated stops the task.
+- **Mutants:** a task runs at most about five, the security ones; the whole lists run at the group's end (owner
+  2026-12-23).
+- **A case of Tasks 4 to 6 that needs a later task runs there:** one that reads words in Task 5; one that needs a build,
+  a landing or a verifier's answer in Task 7. PKR-0001's case of a seller's key waits for the taxed payment's plan.
 - **No waiting is a task** (ARCH-POS-0047): a read, scan or payout that waits because of what a node answers is a stated
   limit (the note's §6, point 4). No task adds a progress check, a deadline, a retry loop, a setting or a cap.
 - Test first and seen red, positive control first, one change per negative; gates by
   [ARCH-POS-0043](../../decisions/ARCH-POS-0043.md). No token, pool contract, node or `pqz-core` file is edited; the pqz
   gate is not run.
-- **Applying the edits:** before L3's Task 1 starts, one docs commit puts under each L3 and L4 task named here the line
-  "Changed by Task n of 2026-12-23-pqz-pool-key-refresh.md, which wins where they differ", and closes L4's open point
+- **Applying the edits:** before the first task named here that is not yet built, one docs commit puts under each L3 and
+  L4 task named here the line "Changed by Task n of 2026-12-23-pqz-pool-key-refresh.md, which wins where they differ",
+  under L3 Task 14 that it starts after Task 2, and closes L4's open point
   ("The keys of the pending obligations") with a link to the note.
 
 ## Task 1: The registry's rotation lists (CTR-UA-0078, PKR-0007; CTR-UA-0042, 0043, 0060, 0071, 0072)
 **Files** (under `smartcontracts/evm/`): Modify
 `src/ua/{UAStore,UARegistry,IUARegistry,UARegistryRegLib,UARegistryAuxLib,UARegistryPayLib}.sol`;
 `test/ua/UARegistryBase.sol` and `test/ua/{UARegistryLine,UARegistryVerifyOnly,UAStoreLayout,UARegistryRoom}.t.sol`,
-`test/ua/{RegistryWalkInterface,UARegistryMsigUpdate,UARegistryHardBound}.t.sol`; `size-baseline/ua.json`. Create
+`test/ua/{RegistryWalkInterface,UARegistryMsigUpdate,UARegistryHardBound}.t.sol`; `size-baseline/ua.json`; from the
+root, `clients/scaas-sdk/gas/gas8037_table.py`. Create
 `test/ua/PqzRotationLists.t.sol`, `runs/2026-12-23-pqz-rotation-lists-mutants.py` (on `scripts/mutant_guard.py`) and its
 `.txt` record.
 
@@ -55,7 +62,7 @@ their place in those plans' order, under their constraints, gate recipes, mutant
   `UARegistry` (34,386) 900 B to its 35,286. The view bodies go to `UARegistryPayLib` (17,773 B), which is linked
   already. If a file still passes its line, functions of it move to another linked external library, one with room first
   (a new one moves the `LinkClosure` pins and `script/DeployBase.sol`), never behind a `fallback()`; sizes before and
-  after in the commit. The size gate's ceiling, 65,536 B (CTR-GOV-0019), is under the note's 131,072 B and holds.
+  after in the commit.
 - [ ] **Step 1: Tests, red.** In `PqzRotationLists.t.sol`: every exact count and page case of PKR-0007's *Test*, for the
   registry key, scope 0 and a token scope; its property as an invariant over random writes on three-generation lines,
   each with and without `0x0142`. In the existing files: the probe list 11 → 13 selectors with its control;
@@ -65,30 +72,36 @@ their place in those plans' order, under their constraints, gate recipes, mutant
   (`test_everySelector_unchanged`); the walked interface, 55 → 59, and its hash (`RegistryWalkInterface.t.sol`); gas:
   `UARegistryRoom.t.sol`'s views, `register`, `setPqzKey`, `setPqzScopedKey`, `storePqzPop`, `storePqzScopedPop` in the
   suites that pin them, and the registry's callers where four more selectors move them (`UARegistryUaPortable`,
-  `PqChatTreeGas`, `PqChatSigGas`).
+  `PqChatTreeGas`, `PqChatSigGas`). Rows pinned at the other three sets move from the CI run's figures (Step 7).
 - [ ] **Step 3: `PQZ_KEY_WRITE_GAS` rises** from 2,600,000: measure with `test_gas_pqzKeyWriteRowModel`, the list empty
-  before the measured call (the dearest append), key calldata at the 64 floor; round up as today's is. About 2,615,840
-  is expected (computed); the measured figure goes into the constant, both comments of `UARegistryRegLib`, `accounts.md`
-  and CTR-UA-0060's status. `UARegistryHardBound.t.sol`'s boundary (at the bound passes, one gas below refused) follows
-  the constant. Record the measured regular and state gas of an append beside the note's 24,200 and 97,920.
+  before the measured call (the dearest append), key calldata at the 64 floor; the constant is at least 2,048 above it
+  (an `msig`'s version tag, `_authBytes`' comment). About 2,615,840 is expected (computed); the measured figure goes
+  into the constant, both comments of `UARegistryRegLib`, `accounts.md` and CTR-UA-0060's status.
+  `UARegistryHardBound.t.sol`'s boundary (at the bound passes, one gas below refused) follows the constant. Record the
+  measured regular and state gas of an append beside the note's 24,200 and 97,920.
 - [ ] **Step 4: SDK rows,** old → new: `test/vectors/sdk_gas/` (`SDK_GAS_WRITE=true`, then `script/sdk_gas.py check`),
   `clients/scaas-sdk/gas/reference/` (`gas/generate.py`, `--check`), `gas-8037-table.json` (`gas/gas8037_table.py`).
-  **Trap:** that last script also reads git-ignored logs (`runs/2026-11-30-gas8037-*.log`); on a tree without them its
-  `--check` is red already (2026-12-23) and a rewrite drops 83 rows and all 106 proof-hash rows. Make the logs again by
-  [the gas-8037 plan](2026-11-30-gas-8037.md)'s runs first; a table with fewer rows is refused.
-- [ ] **Step 5: Mutants:** PKR-0007's list, one at a time.
+  **Trap:** that last script also reads git-ignored logs (`runs/2026-11-30-gas8037-*.log`) and skips a missing one
+  silently; without them its `--check` is red already (2026-12-23) and a rewrite loses 367 rows and all 106 proof-hash
+  rows. The tree logs cannot be made again on today's sources (`2026-11-30-gas8037-tree1024.sh` patches those of
+  `a49daf3c8`). So, **first and in a commit of its own at the task's base:** where a log is missing the script keeps the
+  committed table's rows of that log, it refuses to write a table that lacks a committed row name (as often as it
+  stands there) or proof-hash row (set, system, form), and the table is regenerated once. Seen red with one row of each
+  taken out. Task 1's own diff then holds its own rows alone.
+- [ ] **Step 5: Mutants:** from PKR-0007's list, one at a time.
 - [ ] **Step 6: Docs.** CTR-UA-0078 and its pointers in `accounts.md`, the decision entries and the registry specs:
   BUILT for the contract part with the SHA and the measured gas, UNAUDITED.
-- [ ] **Step 7: Gate** (AGENTS.md, a contract change that is no PQZ change). Local, through `scripts/capped`: the
-  touched `test/ua` files at the default set, the mutants, the release build with `scripts/size_gate.py`,
-  `scripts/format.sh --check`, the docs checks. At the end, once, on CI (`gh workflow run ci.yml --ref <branch> -f
-  full=ci-full`, after the owner's word to push): every forge directory at the default set; at the other three sets the
-  set-sensitive tests and the modules (`at-set.sh others sensitive`, `others modules`); node and deploy e2e.
-- [ ] **Step 8: Review** by a fresh agent (skill `scaas-review`), then the PR into `dev` on the owner's word.
+- [ ] **Step 7: Gate** (this task's diff is no PQZ change). Local, through `scripts/capped`: the touched `test/ua` files
+  at the default set, the mutants, the release build with `scripts/size_gate.py`, `scripts/format.sh --check`, the docs
+  checks. The rest runs once, with the branch's round matrix on CI (its own `src/pqz` changes set that matrix's scope).
+  CI leaves `test/modules/*` out at the other three sets: `script/pqz/at-set.sh --clean others modules` runs locally
+  then, without an outer `capped`.
+- [ ] **Step 8: Review** by a fresh agent (skill `scaas-review`); it merges with the branch.
 
-## Task 2: Edit to L3 Tasks 1 and 12: a step B's seed names the auditor and the opening keys (PQP-0064, PQP-0090)
+## Task 2: Follow-up to L3 Tasks 1 and 12: a step B's seed names the auditor and the opening keys (PQP-0064, PQP-0090)
 **Files:** as L3 Tasks 1 and 12 list them (`F/derive.rs`, `F/prove.rs`, `CK/src/pqz-pool.js`, the generator's stage
-`seeds`, `V/seeds.json` at the three pool sets). No such row exists yet.
+`seeds`, `V/seeds.json` at the three pool sets). Both tasks are built on `pqz-pool-l3-build`, a step B's seed there as
+the merged form's: this task changes the built code, regenerates `seeds.json` and runs both tasks' mutants again.
 **Edit, "Produces" of both tasks.** A step B's `seed_out` takes, after `be64(kv_a)`: the epoch auditor's UA (zero
 without the auditor copy), then the `keccak256` of the recipient's and of the auditor's opening KEM key it seals to (of
 the empty string where there is none). They are named inputs of the step-B command. A merged withdraw's and a ragequit's
@@ -111,18 +124,17 @@ seeds stay as PQP-0064 has them, and reading `w` from a payout's blob by that se
   failed call. A timeout or a transport failure is a failed call and is never halved. The size and form a node accepted
   hold for it for the rest of the read.
 - **Start:** under failover a read starts at the node the caller names and goes on in cyclic order, the nodes before the
-  start included; a discovered node is still never asked for these reads. "The first endpoint" of the revert rule is the
-  one the read starts at.
+  start included; a discovered node is still never asked for these reads.
 - **Groups:** under the majority option the caller names the agreeing group; the candidates are every set of ⌊n/2⌋ + 1
   that CLI-RPC-0006 lets decide, in one fixed order, taken cyclically among those not asked, one without the endpoint
-  that did not answer first. CLI-RPC-0005's steps stay. A named group the Zether pool's L4 already built (ZAP-0056) is
-  reused. The caller hands in the round (Task 4).
+  that did not answer first. CLI-RPC-0005's steps stay. The named group is SPECIFIED only (ZAP-0056):
+  reused if the Zether pool's L4 has built it, else built here, once. The caller hands in the round (Task 4).
 - [ ] **Tests:** PKR-0005's order cases (the groups and their order, discovered nodes, the start at the second node
   reaching the first); PKR-0003's revert cases and its case of one node of three refusing 1,024 and answering two
   batches of 512; PKR-0002's nodes that refuse 1,024, then 512, and creation code.
 - [ ] **Mutants:** PKR-0005's groups as rotations alone and a read ended at the list's end; PKR-0003's batch answers
   compared as returned, a later endpoint's revert final, the first's a failed call; a half sent to another node; a group
-  of discovered nodes alone.
+  of discovered nodes alone; PKR-0002's batch halved by what the wallet holds.
 
 ## Task 4: Edit to L4 Tasks 6 and 8: records, the cache, the cursors, the pin budget (PKR-0001, 0003, 0005, 0006)
 **Edit, Task 6 "Produces" gains** (PQP-0117 "Kept"): the UA, version and part hashes each pending step B or link attempt
@@ -136,12 +148,12 @@ checkpoint. `each_kind_round_trips_sealed` and the hidden-set test cover them.
 - **When a scan opens,** everything kept is checked by PKR-0003 (the pin canonical, the evidence against the policy in
   force now, the bytes against their hashes), cursors and tails included; one failure rereads from position 0.
 - **A long read** follows PKR-0006 and PQP-0117: no progress is judged; a source fails only by PKR-0006's causes; a read
-  takes at most B pins (a named constant, 16, not a setting), lost pins counted; at B, or with no source left, it
-  commits nothing, keeps its checkpoint and the next scheduled scan resumes at the next source of the round; a length
-  below a cursor taken under another source restarts at position 0.
+  takes at most B pins (a named constant, 16, not a setting), lost pins counted; at B with work remaining, or with no
+  source left, it commits nothing, keeps its checkpoint and the next scheduled scan resumes at the next source of the
+  round; a length below a cursor taken under another source restarts at position 0.
 - [ ] **Tests:** all of PKR-0001's; PKR-0003's on the opening check; PKR-0005's on the round, kept over a restart;
-  PKR-0006's on the budget, the lost pins, the failed sources, the resume and the restart.
-  `key_cache_keyed_by_registry_and_scope` becomes one test per field.
+  PKR-0006's on the budget (a read complete at pin 16 commits, the control), the lost pins, the failed sources, the
+  resume and the restart. `key_cache_keyed_by_registry_and_scope` becomes one test per field.
 - [ ] **Mutants:** those the four rules list for these cases; `key-cache-ignores-scope` stays.
 
 ## Task 5: Edit to L4 Task 9: "Which keys" (PKR-0002, PKR-0003, PKR-0006, PKR-0007's views; PQP-0092)
@@ -164,14 +176,14 @@ only under PKR-0006's condition for **that pin's** followed set.
 `pqz_anon_notes` answers PKR-0005's waits by name, a party named only where the answer establishes it. A token whose
 registry lacks the length views is refused by a named error, zero sends. L4's controller call 3 stands: the SDK runs no
 schedule; the call's documentation has the app call the scan at times that do not follow what the wallet owes, and no
-SDK path calls one because something is owed. **Edit, Task 34:** no event or request differs by which pending record is
-the wallet's own.
+SDK path calls one because something is owed. **Edit, Task 34:** no request of a scan differs by which pending record
+is the wallet's own.
 - [ ] **Tests:** PKR-0005's on commits, waits and the parties named; PKR-0003's on the registry without the views;
   PKR-0002's equal traces run through `pqz_anon_scan` in Task 34 (a wallet that owes and one that does not).
 - [ ] **Mutants:** the commit held for a missing part; the old entry, or the superseded opening part, used while the new
   one is missing; the recipient named for every wait; a scan called because a step B is owed.
 
-## Task 7: Edit to L4 Tasks 23, 30 and 31: step B's continuation (PKR-0003, PKR-0004; PQP-0100)
+## Task 7: Edit to L4 Tasks 23, 27, 30, 31 and 32: step B's continuation (PKR-0003, PKR-0004; PQP-0100)
 **Edit, Task 30:** a step B is built from the first bundle until its step-A record is in a committed scan; after that
 from the held entries the current words name. **Before it seals,** every build makes PKR-0003's local comparison for
 every answer it uses (the first bundle keeps PQP-0092's rule); a failure seals nothing and sends nothing. At each
@@ -180,20 +192,27 @@ differs from what it sealed to. A link waits for the auditor's key part alone. *
 retry, the next relayer and a `dead` job stand; no answer of a relayer, job or verifier starts a key read or this
 rebuild. In `pending_obligation_proceeds_by_its_own_rule_after_a_dead_job` a scheduled scan runs between the rotation
 and the rebuilt step B. **Edit, Task 23:** for a step B and a link, the row of `STATEMENT_MISMATCH` and
-`STATEMENT_VIEW_REVERTED` reads the chain again by the next scheduled scan, with no request before it.
+`STATEMENT_VIEW_REVERTED` reads the chain again by the next scheduled scan, with no request before it. **Edit, Tasks 27
+and 32:** a step 1's auditor leg and a hidden ragequit, where they seal to a held key, make the same comparison first,
+with the same outcome.
 - [ ] **Tests:** all of PKR-0004's; PKR-0003's interval case (nothing sealed, zero requests) and its pinned limit (a
-  single eligible node's substitution is not refused); PKR-0006's restore cases up to step B's landing.
-- [ ] **Mutants:** PKR-0004's list (its two on `seed_out` are Task 2's); PKR-0003's entry compared alone and its read
-  made at use. `step-b-reproved-at-the-old-version` stays.
+  single eligible node's substitution is not refused); the interval case again on a hidden ragequit to an auditor with
+  an opening key; PKR-0006's restore cases up to step B's landing. `STATEMENT_MISMATCH` and `STATEMENT_VIEW_REVERTED`,
+  each for a step B and a link: zero requests before the next scheduled scan, a withdraw's own action as control.
+- [ ] **Mutants:** the comparison left out of the ragequit; PKR-0004's list (its two on `seed_out` are Task 2's);
+  PKR-0003's entry compared alone and its read made at use. `step-b-reproved-at-the-old-version` stays.
 
 ## Task 8: Edit to L4 Tasks 0, 36 and 37: entry, landing, docs
 - [ ] **Task 0:** the entry record gains Task 1's merge SHA and the four views; missing, they stop L4 Tasks 7 to 10.
-- [ ] **Task 36:** on the local chain, on an opening token, between step A and step B: the recipient's key rotates, and
-  in separate runs the auditor's key rotates and the auditor is replaced: each step B lands after one scheduled scan and
+- [ ] **Task 36:** on the local chain, on an opening token, in separate runs: the recipient's key rotates between step
+  A and step B; the auditor's likewise; the auditor is replaced after step B is first built and before step A lands. The
+  recipient's rotation runs on a `PRECOMPILE` token too, in that phase. Each step B lands after one scheduled scan and
   the recipient spends it. The batch call runs against the deployed registry, with no predecessor and on a line of 16:
   record its gas a UA and the largest batch the node takes, beside the note's computed figures.
-- [ ] **Task 37:** PKR-0001 to PKR-0006, PQP-0064, PQP-0092, PQP-0100, PQP-0117 and the two lines of `scaas-rpc.md` to
-  BUILT where code and tests exist; UNAUDITED.
+- [ ] **Task 37:** PKR-0001 to PKR-0006, PQP-0064, PQP-0092, PQP-0100, PQP-0117, the two lines of `scaas-rpc.md`,
+  ARCH-POS-0031's Change, ARCH-POS-0047's status and the seal-guard sentence of `pq-zero-knowledge.md` to BUILT where
+  code and tests exist; UNAUDITED. The clients spec's §28.16 question 4 and the L7 plan's Q4 gain PKR-0002's rule: the
+  scan's times do not follow what the wallet owes.
 - [ ] **Review and matrix:** L3 Task 26, L4 Task 38; Tasks 2 and 7 are in the cryptography area.
 
 ## Out of scope
