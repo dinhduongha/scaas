@@ -228,7 +228,7 @@ when `assocEpoch` there is the one they were read under, and are read again from
 association tree they give checked against that block's association root. *No list:* the counters, the root
 rings with their windows, `assocEpoch`, `aspSeq`, the pause word and the registry records are words that are
 overwritten; they are accepted from the last pin only (an earlier pin's values, `assocEpoch` and the cursors
-among them, serve the comparison between pins and nothing else).
+among them, serve the comparison between pins).
 (3) **Inputs no root proves** (deliveries with their pointed-to code, spend records). An earlier pin's bytes
 count at the last pin only with the evidence [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#delivery-replay-policy)
 asks for: authenticated local records that bind the exact bytes to the chain, the pool, the final block hash of
@@ -236,7 +236,10 @@ the pin they were read at and the sources that returned them, those sources bein
 the same strict majority, that serves the last pin under the current read policy. A long read's pins count as one
 read **for replay evidence only**, and only on this condition: each bounded RPC read keeps its own pin and its own
 deadline ([CLI-RPC-0005](../../clients/scaas-rpc.md#CLI-RPC-0005)), the same agreeing majority covering every
-retained run. Where it cannot be shown (another source after a failover, a changed
+retained run. Under the majority option the reader therefore asks each later bounded read of the long read for
+the **same** agreeing majority, the endpoints its first run stood on, while they can serve: each read within its
+own deadline and against the original list's threshold, never the first majority that happens to answer. Only
+when that majority cannot serve does the restart below apply. Where it cannot be shown (another source after a failover, a changed
 policy, a record missing after a restart), those pages are read again under the replay policy before any coverage
 advances. A final block is never undone, but a lying or broken node may say so: when the newer block does not hold
 the older block's runs as its prefix (a count below what was read, a root the kept leaves do not lead to), the

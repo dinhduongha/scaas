@@ -1349,9 +1349,11 @@ limit there). *Spend records:* the record a spend-log position returns changes w
 each appends an entry (events 4, 5) that returns the record as it then stands; the reader takes the record of a
 key from the last entry that names it, as **Checkpoints** has it, and rereads no older page for it. *No list:* the
 counters, the root rings, `assocEpoch`, `aspSeq`, the pause word and the registry records,
-accepted from the last pin only (an earlier pin's values serve the comparison between pins and nothing else). The spend and delivery records, which no root proves, count from an earlier pin only with the evidence of
+accepted from the last pin only (an earlier pin's values serve the comparison between pins). The spend and delivery records, which no root proves, count from an earlier pin only with the evidence of
 the read-policy case above, from the same source or strict majority that serves the last pin (the pins one read
-for replay evidence only, each bounded RPC read keeping its own pin and deadline), else they are read again under
+for replay evidence only, each bounded RPC read keeping its own pin and deadline; under the majority option each
+later read asks for the same agreeing majority while it can serve, against the original list's threshold), else
+they are read again under
 the replay policy before any coverage advances; a newer block that does not hold the older block's
 runs as its prefix restarts the read from position 0. A run of deliveries is dropped only when every trial the
 accepted registry list requires has been made on it; the list is read before the trials and again at the last

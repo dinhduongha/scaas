@@ -1340,7 +1340,9 @@ a read longer than a source serves one final block.
 go on under a newer pinned final block. Its pins count as one read here, for replay evidence only, when the same
 eligible source, or the same strict majority, serves every one of them and the local records bind each run's
 exact bytes to the final block hash it was read at; each bounded RPC read keeps its own pin and deadline
-([CLI-RPC-0005](../clients/scaas-rpc.md#CLI-RPC-0005)). Otherwise the paragraph above applies to the inputs no
+([CLI-RPC-0005](../clients/scaas-rpc.md#CLI-RPC-0005)). Under the majority option the later bounded reads ask for
+the same agreeing majority while it can serve, each within its own deadline and against the original list's
+threshold; only when it cannot serve does the restart apply. Otherwise the paragraph above applies to the inputs no
 root proves.
 
 Change (owner 2026-12-22; status: SPECIFIED, nothing built): **a taxed step B beside the untaxed one.** The two-step
