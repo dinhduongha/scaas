@@ -1,0 +1,342 @@
+[
+ {
+  "mode": "keys",
+  "g": 8,
+  "g_padded": 8,
+  "n": 8,
+  "stride": 1,
+  "table_vars": 13,
+  "c_keys_bytes": 128,
+  "stage4_rounds": 13,
+  "stage4_bytes": 448,
+  "opening_bytes": 43460,
+  "keys_s": 0.0,
+  "setup_s": 0.004,
+  "commit_ms": 3.2,
+  "prove_ms": 66.7,
+  "verify_ms_min5": 2.765,
+  "stage4_verify_us_min5": 353.4,
+  "trie_matches_definition": true,
+  "v_w_matches_upstream": true,
+  "grouped_row": "none: Unsupported proof schedule: no trusted schedule row matches the exact committed profiles",
+  "peak_rss_kib": 28580,
+  "negatives": [
+   {
+    "case": "key_not_in_table(open_committed)",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "key_not_in_table(open_claimed)",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "another_members_row_at_index",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "bitmap_bit_at_member_count",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_c_keys",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_c_keys_changes_challenges",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "wrong_v_w_honest_stage4",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "wrong_v_w_round0_patched",
+    "honest_twin_accepted": true,
+    "accepted": false
+   }
+  ],
+  "load_before": 17.1,
+  "load_after": 17.1
+ },
+ {
+  "mode": "keys",
+  "g": 64,
+  "g_padded": 64,
+  "n": 64,
+  "stride": 1,
+  "table_vars": 16,
+  "c_keys_bytes": 128,
+  "stage4_rounds": 16,
+  "stage4_bytes": 544,
+  "opening_bytes": 54831,
+  "keys_s": 0.0,
+  "setup_s": 0.011,
+  "commit_ms": 29.9,
+  "prove_ms": 503.6,
+  "verify_ms_min5": 5.033,
+  "stage4_verify_us_min5": 440.2,
+  "trie_matches_definition": true,
+  "v_w_matches_upstream": true,
+  "grouped_row": "none: Unsupported proof schedule: no trusted schedule row matches the exact committed profiles",
+  "peak_rss_kib": 43492,
+  "negatives": [
+   {
+    "case": "key_not_in_table(open_committed)",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "key_not_in_table(open_claimed)",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "another_members_row_at_index",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "bitmap_bit_at_member_count",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_c_keys",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_c_keys_changes_challenges",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "wrong_v_w_honest_stage4",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "wrong_v_w_round0_patched",
+    "honest_twin_accepted": true,
+    "accepted": false
+   }
+  ],
+  "load_before": 17.1,
+  "load_after": 17.1
+ },
+ {
+  "mode": "keys",
+  "g": 256,
+  "g_padded": 256,
+  "n": 256,
+  "stride": 1,
+  "table_vars": 18,
+  "c_keys_bytes": 128,
+  "stage4_rounds": 18,
+  "stage4_bytes": 608,
+  "opening_bytes": 56724,
+  "keys_s": 0.01,
+  "setup_s": 0.01,
+  "commit_ms": 14.8,
+  "prove_ms": 457.8,
+  "verify_ms_min5": 5.942,
+  "stage4_verify_us_min5": 987.1,
+  "trie_matches_definition": true,
+  "v_w_matches_upstream": true,
+  "grouped_row": "none: Unsupported proof schedule: no trusted schedule row matches the exact committed profiles",
+  "peak_rss_kib": 53288,
+  "negatives": [
+   {
+    "case": "key_not_in_table(open_committed)",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "key_not_in_table(open_claimed)",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "another_members_row_at_index",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "bitmap_bit_at_member_count",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_c_keys",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_c_keys_changes_challenges",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "wrong_v_w_honest_stage4",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "wrong_v_w_round0_patched",
+    "honest_twin_accepted": true,
+    "accepted": false
+   }
+  ],
+  "load_before": 17.1,
+  "load_after": 16.8
+ },
+ {
+  "mode": "keys",
+  "g": 1024,
+  "g_padded": 1024,
+  "n": 1024,
+  "stride": 1,
+  "table_vars": 20,
+  "c_keys_bytes": 128,
+  "stage4_rounds": 20,
+  "stage4_bytes": 672,
+  "opening_bytes": 58658,
+  "keys_s": 0.02,
+  "setup_s": 0.01,
+  "commit_ms": 35.7,
+  "prove_ms": 922.7,
+  "verify_ms_min5": 8.613,
+  "stage4_verify_us_min5": 1796.6,
+  "trie_matches_definition": true,
+  "v_w_matches_upstream": true,
+  "grouped_row": "none: Unsupported proof schedule: no trusted schedule row matches the exact committed profiles",
+  "peak_rss_kib": 113692,
+  "negatives": [
+   {
+    "case": "key_not_in_table(open_committed)",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "key_not_in_table(open_claimed)",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "another_members_row_at_index",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "bitmap_bit_at_member_count",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_c_keys",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_c_keys_changes_challenges",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "wrong_v_w_honest_stage4",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "wrong_v_w_round0_patched",
+    "honest_twin_accepted": true,
+    "accepted": false
+   }
+  ],
+  "load_before": 16.8,
+  "load_after": 16.4
+ },
+ {
+  "mode": "keys",
+  "g": 1000,
+  "g_padded": 1024,
+  "n": 8,
+  "stride": 125,
+  "table_vars": 20,
+  "c_keys_bytes": 128,
+  "stage4_rounds": 20,
+  "stage4_bytes": 672,
+  "opening_bytes": 58602,
+  "keys_s": 0.02,
+  "setup_s": 0.015,
+  "commit_ms": 38.3,
+  "prove_ms": 1149.6,
+  "verify_ms_min5": 7.923,
+  "stage4_verify_us_min5": 611.3,
+  "trie_matches_definition": true,
+  "v_w_matches_upstream": true,
+  "grouped_row": "none: Unsupported proof schedule: no trusted schedule row matches the exact committed profiles",
+  "peak_rss_kib": 113384,
+  "negatives": [
+   {
+    "case": "key_not_in_table(open_committed)",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "key_not_in_table(open_claimed)",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "another_members_row_at_index",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_bitmap",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_bitmap_changes_challenges",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "bitmap_bit_at_member_count",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_c_keys",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "changed_c_keys_changes_challenges",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "wrong_v_w_honest_stage4",
+    "honest_twin_accepted": true,
+    "accepted": false
+   },
+   {
+    "case": "wrong_v_w_round0_patched",
+    "honest_twin_accepted": true,
+    "accepted": false
+   }
+  ],
+  "load_before": 16.4,
+  "load_after": 16.5
+ }
+]
