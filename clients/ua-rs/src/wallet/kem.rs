@@ -433,6 +433,24 @@ pub(crate) fn payment_kem_key_in(
     payment_kem_built(id, ua, family, version, secret, kem_pk)
 }
 
+/// The key of [`payment_kem_key_in`] for an open, whose `version` another party names (a delivery's record, a resend; Codex
+/// P1-03; the Zether pool's is `payment_kem_open_key`): the stored key when the store of `h` holds it, else one of `seed` in a
+/// store of its own, gone with the value. A caller that names versions so grows nothing.
+#[cfg(feature = "pqz")]
+pub(crate) fn payment_kem_open_key_in(
+    h: &Handle,
+    ua: [u8; 32],
+    family: u8,
+    version: u64,
+    seed: Zeroizing<Vec<u8>>,
+) -> Result<KemKeyPair> {
+    family_ok(family)?;
+    if h.holds(KeyId::PaymentKemIn(h.origin(), family, version))? {
+        return Ok(payment_kem_key_in(h, ua, family, version, seed)?.kem);
+    }
+    KemKeyPair::ephemeral(&seed)
+}
+
 /// [`super::Wallet::payment_kem_key`] from the store of `h`, a pool handle's own (no other wallet can be named):
 /// `KeyRevoked` once that store's generation moved.
 #[cfg(feature = "zether")]

@@ -165,7 +165,9 @@ pub use kem::{
     RegistrationFields, RegistrationOptions, RegistrationSignatures,
 };
 #[cfg(feature = "pqz")]
-pub(crate) use kem::{kem_pk_of, payment_kem_key_in, payment_kem_root, payment_kem_seed};
+pub(crate) use kem::{
+    kem_pk_of, payment_kem_key_in, payment_kem_open_key_in, payment_kem_root, payment_kem_seed,
+};
 #[cfg(feature = "vectors")]
 pub use manifest::vectors_backup_payload;
 #[cfg(feature = "wallet")]

@@ -34,8 +34,8 @@
 use super::derive::{address, ak, at, branch, derive, ivk, pool_seed, Branch, Derived, Elem, Line};
 use super::slot::{Leased, PqzPoolUse, Slot};
 use crate::wallet::{
-    hkdf_sha256, payment_kem_root, payment_kem_seed, Error, KeyId, PaymentKemKey, Result,
-    SecretStore,
+    hkdf_sha256, kem_pk_of, payment_kem_root, payment_kem_seed, Error, KemKeyPair, KeyId,
+    PaymentKemKey, Result, SecretStore,
 };
 use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
 use std::sync::Arc;
@@ -191,17 +191,35 @@ impl Leased<'_> {
         }
     }
 
-    /// The family-2 payment KEM key of `version` (ZAP-0054) from this slot's KEM part: the root's version seed, or a
-    /// one-version slot's own seed (its version only, else `Argument`).
-    pub(super) fn payment_kem(&self, version: u64) -> Result<PaymentKemKey> {
-        let seed = self.with(|s| {
+    /// The key of `version` for one open, kept nowhere unless the store holds it already.
+    pub(super) fn payment_kem_open(&self, version: u64) -> Result<KemKeyPair> {
+        let seed = self.kem_seed(version)?;
+        self.open_kem(FAMILY, version, seed)
+    }
+
+    /// The public key of `version` alone, nothing kept: a record's check, whose version a proposer names.
+    pub(super) fn payment_kem_pk(&self, version: u64) -> Result<Vec<u8>> {
+        kem_pk_of(&self.kem_seed(version)?)
+    }
+
+    /// The 96-byte seed of `version` from this slot's KEM part ([`Leased::payment_kem`]).
+    fn kem_seed(&self, version: u64) -> Result<Zeroizing<Vec<u8>>> {
+        self.with(|s| {
             let kem = s.get(self.kem_at()..).ok_or(Error::Argument)?;
             match self.held() {
                 Branch::IvkV(v) if v == version => Ok(Zeroizing::new(kem.to_vec())),
                 Branch::IvkV(_) => Err(Error::Argument),
                 _ => payment_kem_seed(kem, version),
             }
-        })?;
+        })
+    }
+
+    /// The family-2 payment KEM key of `version` (ZAP-0054) from this slot's KEM part: the root's version seed, or a
+    /// one-version slot's own seed (its version only, else `Argument`).
+    /// Kept in the store until `lock()`: for the holder's own version, never for one another party names
+    /// ([`Leased::payment_kem_open`], [`Leased::payment_kem_pk`]).
+    pub(super) fn payment_kem(&self, version: u64) -> Result<PaymentKemKey> {
+        let seed = self.kem_seed(version)?;
         self.keep_kem(FAMILY, version, seed)
     }
 

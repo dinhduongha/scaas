@@ -184,7 +184,7 @@ impl Issuer for Issuing<'_> {
         FAMILY
     }
     fn kem_pk(&self, version: u64) -> Result<Vec<u8>> {
-        self.slot.leased(|l| Ok(l.payment_kem(version)?.kem_pk()))
+        self.slot.leased(|l| l.payment_kem_pk(version))
     }
     fn addr(&self, version: u64, k: u32) -> Result<Vec<u8>> {
         let a = self

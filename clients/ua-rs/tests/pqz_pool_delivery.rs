@@ -633,6 +633,51 @@ fn open_refusal_one_code() {
     assert_eq!(code(h.open_delivery(&at(r))), "KeyRevoked");
 }
 
+/// Codex P1-03: a delivery names its KEM version, so an open keeps no key of it: over refused opens under versions a stranger
+/// picks, and an accepted one, the store holds what it held; the holder's own `payment_kem_key` keeps its key (the control).
+#[cfg(feature = "vectors")]
+#[test]
+fn an_open_keeps_no_key() {
+    if own().is_none() {
+        return;
+    }
+    let (v, w) = (rows(), wallet());
+    let h = payee(&w, &v);
+    let (full, inc) = (h.full_view().unwrap(), h.incoming_view(None).unwrap());
+    let good = at(row(&v, "deliveries", "deposit"));
+    let used = || w.vectors_arena_used().unwrap();
+    let before = used();
+    for version in [2, 3, 1 << 40, u64::MAX] {
+        let mut d = good.clone();
+        d.kem_version = version;
+        for r in [
+            h.open_delivery(&d),
+            full.open_delivery(&d),
+            inc.open_delivery(&d),
+        ] {
+            assert_eq!(code(r), "Argument", "version {version}");
+        }
+        assert_eq!(
+            used(),
+            before,
+            "a refused open of version {version} kept a key"
+        );
+    }
+    assert!(h.open_delivery(&good).is_ok());
+    assert_eq!(
+        used(),
+        before,
+        "an accepted open: no leaf rebuilt here, nothing kept"
+    );
+    h.payment_kem_key(7).unwrap();
+    assert!(used() > before, "control: the holder's own key is kept");
+    let mut d = good.clone();
+    d.kem_version = 7;
+    let held = used();
+    assert_eq!(code(h.open_delivery(&d)), "Argument");
+    assert_eq!(used(), held, "a held key is used, not stored again");
+}
+
 /// A build without a pool (`n2816-kmax65536`): the open answers `PqzSetMismatch` (controller call 8).
 #[test]
 fn no_pool_build_refuses() {

@@ -88,7 +88,7 @@ const GIVEN: &[(&str, &str, &str)] = &[
     (
         "custody.rs",
         "custody_attest",
-        "Ok(l.payment_kem(k.version)?.kem_pk_hash())",
+        "Ok(crate::keccak256(&l.payment_kem_pk(k.version)?))",
     ),
     (
         "custody.rs",
@@ -158,7 +158,7 @@ const GIVEN: &[(&str, &str, &str)] = &[
     (
         "request.rs",
         "kem_pk",
-        "Ok(l.payment_kem(version)?.kem_pk())",
+        "l.payment_kem_pk(version)",
     ),
     (
         "request.rs",
@@ -592,6 +592,46 @@ mod v {
         let got = lock_during(PqzPoolUse::Copy, &w, attest);
         assert!(matches!(got, Ok(_) | Err(Error::KeyRevoked)), "{got:?}");
         assert_eq!(attest().err(), Some(Error::KeyRevoked), "after lock()");
+    }
+
+    /// Codex P1-03's class: a proposed KEM record (role 2) and a request (issued, or attested as role 3: one check) name a version;
+    /// the check rebuilds that version's public key and keeps no key of it.
+    #[test]
+    fn a_proposed_version_keeps_no_key() {
+        let w = wallet();
+        let (k, ua, _) = owner(&w);
+        let h = w.pqz_pool_spend([0x44; 32]).unwrap();
+        let shown = PqzPoolCustodyShown {
+            msig: [0x44; 32],
+            member: ua,
+            role: 2,
+            payee: None,
+        };
+        let used = || w.vectors_arena_used().unwrap();
+        let before = used();
+        for version in [2, 1 << 50, u64::MAX] {
+            let kem_pk = vec![1; 1601];
+            let r = PaymentKemRecord {
+                ua: [0x44; 32],
+                family: 2,
+                version,
+                kem_pk_hash: keccak256(&kem_pk),
+                kem_pk,
+            };
+            let got = h.custody_attest(&k, &PqzPoolCustodyRecord::KemRecord(&r), &shown);
+            assert_eq!(got.err(), Some(Error::Argument), "version {version}");
+            assert_eq!(used(), before, "role 2, version {version}: a key kept");
+            let read = PqzPoolIssueRead {
+                kem_pk_hash: [1; 32],
+                record: None,
+                reads_agreed: true,
+            };
+            let got = h.issue_request(&token(), version, 1, &read, None);
+            assert_eq!(got.err(), Some(Error::KemHashMismatch));
+            assert_eq!(used(), before, "a request, version {version}: a key kept");
+        }
+        h.payment_kem_key(2).unwrap();
+        assert!(used() > before, "control: the holder's own key");
     }
 
     /// A payout: its encryption's seed and randomness, to the openings.

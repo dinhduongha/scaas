@@ -432,7 +432,7 @@ impl PqzPoolSpend {
             PqzPoolCustodyRecord::KemRecord(k) => {
                 let own = || {
                     self.0
-                        .leased(|l| Ok(l.payment_kem(k.version)?.kem_pk_hash()))
+                        .leased(|l| Ok(crate::keccak256(&l.payment_kem_pk(k.version)?)))
                 };
                 kem_record(&self.0.ua, FAMILY, Some(&own), k)?
             }

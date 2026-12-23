@@ -5,8 +5,8 @@
 //! a secret given back by that closure, is `tests/pqz_pool_lease.rs`'s table of its calls. UNAUDITED.
 use super::derive::Branch;
 use crate::wallet::{
-    one_store, payment_kem_key_in, Error, Handle, KeyId, Lease, PaymentKemKey, Result, SecretStore,
-    StoreId,
+    one_store, payment_kem_key_in, payment_kem_open_key_in, Error, Handle, KemKeyPair, KeyId,
+    Lease, PaymentKemKey, Result, SecretStore, StoreId,
 };
 use std::sync::Arc;
 use zeroize::Zeroizing;
@@ -174,6 +174,16 @@ impl Leased<'_> {
         let b = s.secret.with(|s| Zeroizing::new(s.to_vec()))?;
         self.at(PqzPoolUse::Copy);
         Ok(b)
+    }
+
+    /// The payment KEM key of `seed` for one open: this store's when it holds the version, else kept nowhere.
+    pub(super) fn open_kem(
+        &self,
+        family: u8,
+        version: u64,
+        seed: Zeroizing<Vec<u8>>,
+    ) -> Result<KemKeyPair> {
+        payment_kem_open_key_in(&self.slot.secret, self.slot.ua, family, version, seed)
     }
 
     /// The payment KEM key of `seed`, kept in this store under this UA, `family` and `version`.

@@ -322,14 +322,15 @@ impl Leased<'_> {
         })
     }
 
-    /// The payee's open (module doc): the note, nothing kept.
+    /// The payee's open (module doc): the note. Nothing kept, the version's KEM key neither: the record names the version, and
+    /// only a scan that rebuilt the note's leaf may keep a key for it (Task 16).
     pub(crate) fn open_note(&self, at: &PqzPoolDeliveryAt) -> Result<Note> {
         pool_set()?;
         if at.kem_ct.len() != POOL_KEM_CT || at.sealed_note.len() != POOL_SEALED_NOTE {
             return Err(Error::Argument);
         }
         let anchor = be(&at.anchor()?);
-        let key = self.payment_kem(at.kem_version).map_err(one_code)?;
+        let key = self.payment_kem_open(at.kem_version).map_err(one_code)?;
         let decaps = |c: &[u8], e: &[u8; 32]| {
             KEM_USES.with(|n| n.set(n.get() + 1));
             key.decaps(c, e)

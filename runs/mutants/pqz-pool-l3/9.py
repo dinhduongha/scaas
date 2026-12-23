@@ -60,7 +60,7 @@ TASKS["9"] = [
     ),
     (
         "custody-attests-handed-record",
-        [(_C, "                        .leased(|l| Ok(l.payment_kem(k.version)?.kem_pk_hash()))\n", "                        .leased(|_| Ok(crate::keccak256(&k.kem_pk)))\n")],
+        [(_C, "                        .leased(|l| Ok(crate::keccak256(&l.payment_kem_pk(k.version)?)))\n", "                        .leased(|_| Ok(crate::keccak256(&k.kem_pk)))\n")],
         _SEED,
         "role 2: A handed B's kem",
     ),

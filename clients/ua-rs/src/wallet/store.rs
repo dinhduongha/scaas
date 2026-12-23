@@ -856,7 +856,7 @@ impl Handle {
         self.store.key_in(arena, self.generation, id, derive)
     }
 
-    #[cfg(feature = "zether")]
+    #[cfg(any(feature = "zether", feature = "pqz"))]
     /// Whether this handle's own store holds key `id`, nothing derived (review A-6): `KeyRevoked` once the store's
     /// generation moved.
     pub(crate) fn holds(&self, id: KeyId) -> Result<bool> {
