@@ -33,6 +33,8 @@ pub mod pool;
 pub mod schnorr;
 pub mod state;
 pub mod tax;
+#[cfg(feature = "test-hooks")]
+pub mod tax_fixtures;
 pub mod tax_proof;
 pub mod transcript;
 pub mod typed;
