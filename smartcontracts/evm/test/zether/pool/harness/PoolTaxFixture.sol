@@ -35,7 +35,12 @@ abstract contract PoolTaxFixture is Test {
         bytes ranges;
     }
 
-    // the JSON objects' members in byte order, as `vm.parseJson` encodes them
+    // The JSON objects, read by `vm.parseJsonType` under the type strings below: `vm.parseJson` orders an object's members by
+    // any compiled struct of the same names (`ZetherPoolTaxSigmaLeg` has `zV` before `zG`), so by what a run compiled.
+    string constant CREDIT = "JCredit(bytes cCpW,bytes dW,JLeg[] legs)JLeg(bytes V,bytes c,bytes cA,bytes dA)";
+    string constant SIGMA =
+        "JSigma(bytes a1,bytes a5,JSigmaLeg[] legs,bytes32 zR0,bytes32 zR1,bytes32 zS)JSigmaLeg(bytes a2,bytes a3,bytes a4,bytes a6,bytes32 zG,bytes32 zT,bytes32 zV)";
+
     struct JLeg {
         bytes V;
         bytes c;
@@ -97,8 +102,8 @@ abstract contract PoolTaxFixture is Test {
                 if (y.length != 0) r.s.yA = _g1(y);
             } catch {} // null
         }
-        _credit(r.c, abi.decode(vm.parseJson(j, string.concat(at, ".credit")), (JCredit)));
-        _sigma(r.z, abi.decode(vm.parseJson(j, string.concat(at, ".sigma")), (JSigma)));
+        _credit(r.c, abi.decode(vm.parseJsonType(j, string.concat(at, ".credit"), CREDIT), (JCredit)));
+        _sigma(r.z, abi.decode(vm.parseJsonType(j, string.concat(at, ".sigma"), SIGMA), (JSigma)));
         r.ranges = vm.parseJsonBytes(j, string.concat(at, ".rangeProofs"));
     }
 
