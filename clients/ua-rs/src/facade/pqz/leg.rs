@@ -77,6 +77,14 @@ impl PqzKey {
         })
     }
 
+    /// The number an auditor link's ciphertext `ct` (64-bit lanes) encrypts to this key (PQP-0036), on a token whose precompile
+    /// verified its proof: `auditRead`'s flow, the ciphertext rebuilt from the link record's words by the one caller,
+    /// [`PqzKey::pool_link_read`].
+    pub(crate) fn landed_link(&self, ct: &[u8]) -> Result<u64> {
+        let ct: &[u8; CT_BYTES] = ct.try_into().map_err(|_| Error::Argument)?;
+        self.with_sk(|_, sk| value(pqzl::dec_win(&sk.0.s, ct, 0)))
+    }
+
     /// The amount and the randomness of `l`, `None` when it does not compare; under a lease its caller holds.
     pub(super) fn leg_opened(&self, l: &OwnLeg<'_>) -> Result<Option<(u64, Wiped)>> {
         self.with_sk(|seed32, _| {

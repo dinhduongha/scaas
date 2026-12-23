@@ -10,7 +10,8 @@
 //! PQP-0090, PQP-0112); Task 12: the salt rule and the hidden payout's randomness ([`prove`], PQP-0112, PQP-0064); Task 13:
 //! the deposits ([`deposit`], PQP-0020, PQP-0021, PQP-0024); Task 14: the withdraws ([`withdraw`], PQP-0026 to PQP-0028) and
 //! a kept entry's open ([`kept`], PQP-0112); Task 15: the ragequit and the link ([`exit`], PQP-0030, PQP-0036); Task 16:
-//! `poolScan`, the kept entries' seal and recheck, the SDK's own records ([`read`], PQP-0112); Task 17: `poolRecover` ([`recover`], PQP-0112, PQP-0091); Task 18: `poolImport` ([`read`], PQP-0092).
+//! `poolScan`, the kept entries' seal and recheck, the SDK's own records ([`read`], PQP-0112); Task 17: `poolRecover` ([`recover`], PQP-0112, PQP-0091); Task 18: `poolImport` ([`read`], PQP-0092);
+//! Task 19: `poolLinkRead` ([`link`], PQP-0036, PQP-0112) and the pool verifier with its self-test ([`verify`], PQP-0051).
 //! PQZ ≠ Zether. UNAUDITED.
 
 mod custody;
@@ -20,6 +21,7 @@ mod derive;
 mod exit;
 mod kept;
 mod keys;
+mod link;
 mod prove;
 mod read;
 mod recover;
@@ -27,6 +29,7 @@ mod request;
 mod slot;
 pub mod tree;
 mod typed;
+mod verify;
 mod viewkey;
 mod wire;
 mod withdraw;
@@ -75,6 +78,7 @@ pub(crate) use keys::spend;
 #[cfg(feature = "vectors")]
 pub use keys::vectors_pqz_pool_proves;
 pub use keys::{PqzPoolFull, PqzPoolIncoming, PqzPoolSpend};
+pub use link::{PqzPoolLinkAuditor, PqzPoolLinkWords};
 #[cfg(all(feature = "vectors", not(feature = "pqz-set-n2816-kmax65536")))]
 pub use prove::vectors::vectors_pqz_pool_prove;
 pub use prove::PqzPoolPayoutKeys;
@@ -103,6 +107,8 @@ pub use request::{
 pub use slot::{vectors_pqz_pool_pause_at, PqzPoolUse};
 pub(crate) use slot::{Held, Leased};
 pub use typed::{sign_asp_root, sign_ragequit, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};
+#[cfg(feature = "vectors")]
+pub use verify::{vectors_pqz_pool_verifier, PqzPoolVerifierFault};
 pub(crate) use viewkey::view_import;
 #[cfg(feature = "vectors")]
 pub use viewkey::{vectors_pqz_pool_view_parses, vectors_pqz_pool_views};

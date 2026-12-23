@@ -21,6 +21,9 @@
 //! The same negatives run in one binding through the C ABI (`clients/ua-py`, `Pqz.test_no_oracle`,
 //! `Pqz.test_no_oracle_proof_path`). UNAUDITED.
 #![allow(non_snake_case)]
+#[cfg(not(feature = "pqz-set-n2816-kmax65536"))]
+#[path = "support/pool_link.rs"]
+mod pool_link;
 mod pqz_chain;
 use pqz_chain::*;
 use pqz_ffi::stmt::{DELTA, K_MAX, PK_BYTES, Q};
@@ -1428,4 +1431,210 @@ fn import_refusal_before_key() {
         "not this UA's"
     );
     assert_eq!(pqz_pool_kem_uses(), before + 1, "the control used the key");
+}
+
+// pqz-pool L3 Task 19 (PQP-0036, PQP-0112): `poolLinkRead` on an `OFFCHAIN` token uses the auditor's key only on a ciphertext whose
+// op-14 proof this process verified over the statement rebuilt from the record's words; on a `PRECOMPILE` token it reads the words.
+#[cfg(not(feature = "pqz-set-n2816-kmax65536"))]
+mod pool_link_read {
+    use super::pool_link::{auditor, key_record, Page, Spender, AUD, DOMAIN, NO, VERSION};
+    use super::*;
+    use scaas_ua::pqz3k::PqzKeyHandle;
+
+    fn read(
+        k: &PqzKeyHandle,
+        s: &Spender,
+        p: &Page,
+        op: &Value,
+        proof: &[u8],
+    ) -> Result<u32, Error> {
+        k.pool_link_read(&AUD, &p.view(&s.t), &DOMAIN, op, proof)
+    }
+
+    /// The oracle's own queries in the record's place: no proof, and the landed link's proof beside them.
+    #[test]
+    fn link_crafted_uv_no_proof_refused() {
+        let s = Spender::new();
+        let k = auditor(&s.w, AUD, VERSION);
+        let rec = s.withdraw();
+        let b = s.link(&rec, &k.pk(), 0xAB);
+        let page = Page::of(&rec, &b, true);
+        for off in [0, -1] {
+            let (u, v) = query(1, off);
+            let bad = page.with_ct(&u, &v);
+            for proof in [&[][..], &b.proof] {
+                assert_eq!(
+                    read(&k, &s, &bad, &b.op, proof),
+                    Err(Error::Argument),
+                    "a crafted (u, v), proof of {} bytes",
+                    proof.len()
+                );
+            }
+        }
+        assert_eq!(
+            read(&k, &s, &page, &b.op, &[]),
+            Err(Error::Argument),
+            "the landed pair without a proof"
+        );
+        assert_eq!(k.secret_loads(), 0, "the key unused");
+        assert_eq!(read(&k, &s, &page, &b.op, &b.proof), Ok(NO), "control");
+        assert_eq!(k.secret_loads(), 1, "the control used the key");
+    }
+
+    #[test]
+    fn link_proof_of_another_link_refused() {
+        let s = Spender::new();
+        let k = auditor(&s.w, AUD, VERSION);
+        let (a, b) = (s.withdraw(), s.withdraw());
+        let (la, lb) = (s.link(&a, &k.pk(), 0xAB), s.link(&b, &k.pk(), 0xAB));
+        let page = Page::of(&a, &la, true);
+        for op in [&la.op, &lb.op] {
+            assert_eq!(
+                read(&k, &s, &page, op, &lb.proof),
+                Err(Error::Argument),
+                "another link's proof"
+            );
+        }
+        assert_eq!(k.secret_loads(), 0, "the key unused");
+        assert_eq!(
+            read(&k, &s, &Page::of(&b, &lb, true), &lb.op, &lb.proof),
+            Ok(NO),
+            "control: that proof with its own link"
+        );
+    }
+
+    /// A link proved to another auditor's key (the replaced one, at an equal version): valid, and not this handle's.
+    #[test]
+    fn link_valid_proof_under_other_auditor_key_refused() {
+        let s = Spender::new();
+        let k = auditor(&s.w, AUD, VERSION);
+        let w = Wallet::from_mnemonic(
+            "letter advice cage absurd amount doctor acoustic avoid letter advice cage above",
+            "",
+        )
+        .unwrap();
+        let other = auditor(&w, AUD, VERSION);
+        let rec = s.withdraw();
+        let b = s.link(&rec, &other.pk(), 0xAB);
+        let page = Page::of(&rec, &b, true);
+        assert_eq!(
+            read(&k, &s, &page, &b.op, &b.proof),
+            Err(Error::Argument),
+            "another auditor key"
+        );
+        assert_eq!(k.secret_loads(), 0, "the key unused");
+        assert_eq!(
+            read(&other, &s, &page, &b.op, &b.proof),
+            Ok(NO),
+            "control: that key's own handle"
+        );
+    }
+
+    #[test]
+    fn link_landed_pair_read() {
+        let s = Spender::new();
+        let k = auditor(&s.w, AUD, VERSION);
+        let rec = s.withdraw();
+        let b = s.link(&rec, &k.pk(), 0xAB);
+        let page = Page::of(&rec, &b, true);
+        assert_eq!(read(&k, &s, &page, &b.op, &b.proof), Ok(NO));
+        assert_eq!(k.secret_loads(), 1);
+    }
+
+    /// PQP-0036: any proof that verifies against the state's words shows the stored ciphertext well formed, with any `ctx`.
+    #[test]
+    fn link_valid_proof_other_ctx_than_landed() {
+        let s = Spender::new();
+        let k = auditor(&s.w, AUD, VERSION);
+        let rec = s.withdraw();
+        let (landed, again) = (s.link(&rec, &k.pk(), 0xAB), s.link(&rec, &k.pk(), 0xAC));
+        assert_eq!((&landed.u, &landed.v), (&again.u, &again.v));
+        assert_ne!(landed.op["relayer"], again.op["relayer"]);
+        let page = Page::of(&rec, &landed, true);
+        assert_eq!(read(&k, &s, &page, &again.op, &again.proof), Ok(NO));
+        assert_eq!(
+            read(&k, &s, &page, &landed.op, &again.proof),
+            Err(Error::Argument),
+            "a proof beside the other ctx"
+        );
+    }
+
+    #[test]
+    fn link_precompile_token_reads_words() {
+        let s = Spender::new();
+        let k = s.w.pqz_key(4, 0).unwrap();
+        let rec = s.withdraw();
+        let b = s.link(&rec, &k.pk(), 0xAB);
+        let page = Page::of(&rec, &b, false);
+        let key = key_record(&k.pk(), VERSION);
+        let before = key_uses();
+        let no = |what: &str, p: &Page, r: scaas_ua::facade::pqz_pool::PqzPoolKeyRecord| {
+            assert_eq!(
+                k.pool_link_read(&AUD, &p.view(&s.t), &r),
+                Err(Error::Argument),
+                "{what}"
+            );
+        };
+        no(
+            "an OFFCHAIN token's words without a proof",
+            &Page::of(&rec, &b, true),
+            key,
+        );
+        no(
+            "another key version",
+            &page,
+            key_record(&k.pk(), VERSION + 1),
+        );
+        let foreign = s.w.pqz_key(5, 0).unwrap();
+        no(
+            "another key's record",
+            &page,
+            key_record(&foreign.pk(), VERSION),
+        );
+        assert_eq!(key_uses(), before, "the key unused");
+        assert_eq!(
+            k.pool_link_read(&AUD, &page.view(&s.t), &key),
+            Ok(NO),
+            "control"
+        );
+        #[cfg(feature = "vectors")]
+        assert_eq!(key_uses(), before + 1, "the control used the key");
+    }
+
+    /// The facade's own seam (feature `vectors`): what this thread's verifier fails at is the fault, never `Argument`.
+    #[cfg(feature = "vectors")]
+    fn faulted(f: scaas_ua::facade::pqz_pool::PqzPoolVerifierFault) {
+        use scaas_ua::facade::pqz_pool::vectors_pqz_pool_verifier;
+        let s = Spender::new();
+        let k = auditor(&s.w, AUD, VERSION);
+        let rec = s.withdraw();
+        let b = s.link(&rec, &k.pk(), 0xAB);
+        let page = Page::of(&rec, &b, true);
+        vectors_pqz_pool_verifier(Some(f));
+        for proof in [&b.proof[..], &[]] {
+            assert_eq!(
+                read(&k, &s, &page, &b.op, proof),
+                Err(Error::InternalFault),
+                "{f:?}: no verdict"
+            );
+        }
+        assert_eq!(k.secret_loads(), 0, "the key unused");
+        vectors_pqz_pool_verifier(None);
+        assert_eq!(read(&k, &s, &page, &b.op, &b.proof), Ok(NO), "control");
+    }
+    #[cfg(feature = "vectors")]
+    #[test]
+    fn link_local_verifier_fault_is_not_a_refusal() {
+        faulted(scaas_ua::facade::pqz_pool::PqzPoolVerifierFault::Verify);
+    }
+    #[cfg(feature = "vectors")]
+    #[test]
+    fn link_before_the_verifier_is_ready_is_a_fault() {
+        faulted(scaas_ua::facade::pqz_pool::PqzPoolVerifierFault::NotReady);
+    }
+    #[cfg(feature = "vectors")]
+    #[test]
+    fn link_after_a_failed_selftest_is_a_fault() {
+        faulted(scaas_ua::facade::pqz_pool::PqzPoolVerifierFault::SelfTest);
+    }
 }

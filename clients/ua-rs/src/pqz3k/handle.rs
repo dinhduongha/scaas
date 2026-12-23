@@ -292,6 +292,20 @@ fn amount(d: &[u8; 16]) -> u64 {
         .sum()
 }
 
+/// The amount `t` encrypts to the key of `seed`; the noise wiped.
+fn decrypted(seed: &[u8; 32], t: &[u8]) -> Result<u64, Refused> {
+    let none = Refused::Input("T does not decrypt to an amount");
+    let key = pqzl::keygen(seed).ok_or(Refused::Input("the key"))?;
+    let ct: &[u8; CT_BYTES] = t.try_into().map_err(|_| Refused::Input("T"))?;
+    let (m, mut noise) = pqzl::dec(&key.s, ct).ok_or(none)?;
+    noise.zeroize();
+    m.iter()
+        .rev()
+        .try_fold(0i128, |a, &x| a.checked_mul(16)?.checked_add(i128::from(x)))
+        .and_then(|v| u64::try_from(v).ok())
+        .ok_or(none)
+}
+
 /// The 64-bit lanes of a stored part, exactly `L` bytes of them.
 fn lanes<const L: usize>(p: &[u8], what: &'static str) -> Result<Box<[u8; L]>, Refused> {
     unpack(p)
@@ -659,22 +673,44 @@ impl PqzKeyHandle {
     /// amount (not reachable from gated parts within `K_MAX` units).
     pub fn open_debit(&self, d: &Debit) -> Result<OpenedDebit, Refused> {
         self.debit(d, |seed, t| {
-            let key = pqzl::keygen(seed).ok_or(Refused::Input("the key"))?;
-            let ct: &[u8; CT_BYTES] = t.try_into().map_err(|_| Refused::Input("T"))?;
-            let (m, mut noise) =
-                pqzl::dec(&key.s, ct).ok_or(Refused::Input("T does not decrypt to an amount"))?;
-            noise.zeroize();
-            let balance = m
-                .iter()
-                .rev()
-                .try_fold(0i128, |a, &x| a.checked_mul(16)?.checked_add(i128::from(x)))
-                .and_then(|v| u64::try_from(v).ok())
-                .ok_or(Refused::Input("T does not decrypt to an amount"))?;
             Ok(OpenedDebit {
                 t: t.to_vec(),
-                balance,
+                balance: decrypted(seed, t)?,
             })
         })
+    }
+
+    /// The number an auditor link's ciphertext encrypts to this key (PQP-0036). **Only for a ciphertext whose op-14 proof under
+    /// this handle's `pk` was verified by this process** (`facade::pqz_pool`'s `link`, its one caller). Counted in
+    /// [`Self::secret_loads`].
+    pub(crate) fn proven_link(&self, ct: &[u8]) -> Result<u64, Refused> {
+        self.leased(SEED, |s| {
+            let seed: &[u8; 32] = s.try_into().map_err(|_| Refused::KeyRevoked)?;
+            self.loads.fetch_add(1, Ordering::SeqCst);
+            decrypted(seed, ct)
+        })
+    }
+
+    /// Whether this is the auditor key of `ua` at `version` for `token` of the chain (public words).
+    pub(crate) fn is_of(
+        &self,
+        ua: &[u8; 32],
+        chain_uid: &[u8; 32],
+        token: &[u8; 20],
+        version: u64,
+    ) -> bool {
+        (&self.ua, &self.chain_uid, self.version) == (ua, chain_uid, version)
+            && self.token_ok(token)
+    }
+
+    /// The auditor's read of a pool sink credit (PQP-0020, PQP-0112): **not built, always refused**, no key used.
+    // TODO(P-6): `pqz_ffi::opening::check_auditor_sink`, added by the tax core branch: opens `O_a`, compares the re-encryption of
+    // `v_t` under `pk_pool` and of `v_a` under this key, decrypts nothing.
+    pub fn read_sink_credit(&self, _: &Credit) -> Result<u64, Refused> {
+        self.live()?;
+        Err(Refused::Input(
+            "the auditor's sink read is not built (needs pqz_ffi::opening::check_auditor_sink)",
+        ))
     }
 
     /// The `R_REG` proof of this handle's own scoped key record (T21 O5 (b), owner decision (a)): `pqzKeyHash` of its `pk`, the

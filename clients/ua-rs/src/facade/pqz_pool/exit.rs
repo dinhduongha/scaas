@@ -302,24 +302,12 @@ impl PqzPoolSpend {
                 "nullifier": pool_digest(&r.nullifier), "linkHash": to_hex(&link_hash(&u, &v)?),
                 "relayer": to_hex(&s.relayer), "feeRecipient": to_hex(&s.fee_recipient),
                 "validUntilBlock": s.valid_until_block});
-            let stmt = PoolStmt {
-                header: header(
-                    t,
-                    u64_word(d.chain_id),
-                    (PoolName::Link, NO_FLAGS),
-                    "PqzPoolLinkOpen",
-                    &op,
-                )?,
-                body: Body::Link(Link {
-                    pi: h.pi,
-                    link_commit: r.link_commit,
-                    pk_a: coeffs(pk),
-                    u_l: coeffs(&enc.u[..]),
-                    v_l: lanes(v_l)?,
-                }),
-            }
-            .encode()
-            .map_err(|_| Error::Argument)?;
+            let parts = LinkParts {
+                link_commit: r.link_commit,
+                pk_a: pk,
+                ct: &[&enc.u[..], &v_l[..]].concat(),
+            };
+            let stmt = link_statement(t, &h, d, &op, &parts)?;
             let proof = wit::link(l, &stmt, a.deposit_no, &rho_l, &enc)?;
             Ok(PqzPoolLinkBuilt {
                 op,
@@ -330,6 +318,41 @@ impl PqzPoolSpend {
             })
         })
     }
+}
+
+/// What op 14's statement holds beside its header: the record's commitment, the auditor's key and the link's `u_l ‖ v_l` in
+/// 64-bit lanes.
+pub(super) struct LinkParts<'a> {
+    pub(super) link_commit: Elem,
+    pub(super) pk_a: &'a [u8],
+    pub(super) ct: &'a [u8],
+}
+/// Op 14's statement for the `PqzPoolLinkOpen` `op`, as the prover and the auditor's read build it.
+pub(super) fn link_statement(
+    t: &PqzPoolToken,
+    h: &Hash,
+    d: &PqzPoolDomain,
+    op: &Value,
+    p: &LinkParts<'_>,
+) -> Result<Vec<u8>> {
+    let (u, v) = p.ct.split_at_checked(PK_BYTES).ok_or(Error::Argument)?;
+    let stmt = PoolStmt {
+        header: header(
+            t,
+            u64_word(d.chain_id),
+            (PoolName::Link, NO_FLAGS),
+            "PqzPoolLinkOpen",
+            op,
+        )?,
+        body: Body::Link(Link {
+            pi: h.pi,
+            link_commit: p.link_commit,
+            pk_a: coeffs(p.pk_a),
+            u_l: coeffs(u),
+            v_l: lanes(v)?,
+        }),
+    };
+    stmt.encode().map_err(|_| Error::Argument)
 }
 
 /// The depositor's signature over a cooperative exit's handoff (PQP-0030): `op` the complete `PqzPoolRagequit`, `stmt` and

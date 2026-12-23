@@ -12,7 +12,7 @@
 )]
 use super::pqz_pack::VP;
 use crate::wallet::{Error, Result};
-use pqz_ffi::stmt::{groups, Word};
+use pqz_ffi::stmt::{groups, u64_word, Word};
 
 /// `PqzCore` record flags: `RECORD` always set, `WIDE` when `w1` was written.
 const RECORD: u8 = 1;
@@ -108,6 +108,21 @@ pub fn tail(d: &[u8]) -> Result<Tail> {
         .map(|i| be64(d, at + 32 + 8 * i))
         .collect::<Result<_>>()?;
     Ok(Tail { r_len, own_tag, kv })
+}
+
+/// A pool payout's `entryRef` for the spender, who holds `nf` (PQP-0027, PQP-0112): `keccak256(abi.encode(
+/// "SCAAS-PQZ-POOL-ENTRY-V1", chainUid, token, nf))`, no sender and no `sendCounter`. A reader without `nf` finds the payout by
+/// its nullifier key (`auditRead`, `proveDisclose`: `nullifierKey`, `spendSlot`, `spendWord`).
+pub fn pool_entry_ref(chain_uid: &Word, token: &[u8; 20], nf: &[u64; 8]) -> Word {
+    const TAG: &[u8; 23] = b"SCAAS-PQZ-POOL-ENTRY-V1";
+    let mut b = [u64_word(160), *chain_uid].concat();
+    b.extend([0; 12]);
+    b.extend(token);
+    b.extend(nf.iter().flat_map(|w| w.to_be_bytes()));
+    b.extend(u64_word(TAG.len() as u64));
+    b.extend(TAG);
+    b.extend([0; 9]);
+    crate::keccak256(&b)
 }
 
 /// The shape `(G, M, auditorOn)` of a transfer op blob's `R` (`PqzCore._bundleShape`: `salt(16) ‖ u_0 … u_{G−1} ‖ (v_j ‖ [v_{a,j}] ‖
