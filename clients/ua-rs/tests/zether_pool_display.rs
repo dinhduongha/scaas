@@ -720,6 +720,12 @@ fn group_published_request_row() {
             ..set.clone()
         };
         refused(&mine, &request_terms(&mine), "another UA's request");
+        // review MD-3: `k = 0`, which every payer refuses, into a write-once slot
+        let k0 = PaymentRequestRecord {
+            k: 0,
+            ..set.clone()
+        };
+        refused(&k0, &request_terms(&k0), "k = 0");
         for r in [&zero, &set] {
             let Ok(DepositSignature::Member(m)) =
                 sign_group_request(r, &reg, &request_terms(r), &by)

@@ -1389,8 +1389,8 @@ impl Wallet {
     /// wallet's arena (`lock()` revokes it), after PQP-0126's checks against `read`, the caller's registry read of `ua`'s
     /// family-2 records on `chain_uid` ([`crate::facade::pqz_pool`]'s `viewkey` module). Each refusal is `Argument` with
     /// nothing kept; `PqzSetMismatch` in a build without a pool; `WalletLocked` while locked. **This import does not compare
-    /// the key's `check` with the exporting device's** (PQP-0126, ZAP-0087's rule): the caller (the SDK,
-    /// `ViewKeyCheckUnconfirmed`) must, before it imports. A PQZ view handle has no signing call; the spend handle's address
+    /// the key's `check` with the exporting device's** (PQP-0126, ZAP-0087's rule): the import returns `check`, and the caller
+    /// (the SDK, `ViewKeyCheckUnconfirmed`) compares it after the import, before the handle issues a request or exports. A PQZ view handle has no signing call; the spend handle's address
     /// is its own store's seed's (B6, `RequestShown::not_own_seed`).
     pub fn pqz_pool_view_import(
         &self,

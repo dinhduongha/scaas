@@ -1447,7 +1447,6 @@ const PQZ_POOL_STRUCTS: [&str; 10] = [
     "PqzPoolLinkOpen",
 ];
 
-/// Whether `v` names every field of struct `ty` of `types`, a nested struct's too (none of them is an array's element).
 /// Every `PqzPoolDigest` of the struct `ty` valued `v`, nested structs' included: each 64-bit lane of `w0` and `w1` below
 /// the build's set's q (`PqzPoolTypes.canonical`).
 #[cfg(feature = "pqz")]
@@ -1472,6 +1471,7 @@ fn digests_canonical(types: &BTreeMap<String, Fields>, ty: &str, v: &Value) -> R
     Ok(true)
 }
 
+/// Whether `v` names every field of struct `ty` of `types`, a nested struct's too (none of them is an array's element).
 fn complete(types: &BTreeMap<String, Fields>, ty: &str, v: &Value) -> bool {
     types.get(ty).is_none_or(|fields| {
         fields.iter().all(|(n, t)| {

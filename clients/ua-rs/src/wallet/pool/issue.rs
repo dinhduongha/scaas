@@ -57,8 +57,13 @@ pub(crate) fn not_own_seed(own: Option<&[u8]>, a_k: &[u8]) -> Option<NotOwnSeed>
     }
 }
 
-/// The shown terms those of the record `r`, the stated limit shown when its `kemPkHash` is zero (`Argument`).
+/// The shown terms those of the record `r`, the stated limit shown when its `kemPkHash` is zero (`Argument`); `k = 0`
+/// `Argument` first, for every signer of a record: no request's (every payer refuses it), and the slot is write-once (Codex
+/// P3-9, review MD-3).
 pub(crate) fn request_shown(s: &RequestShown, r: &PaymentRequestRecord) -> Result<()> {
+    if r.k == 0 {
+        return Err(Error::Argument);
+    }
     if s.chain_uid != r.chain_uid {
         return Err(Error::Argument);
     }
@@ -213,17 +218,13 @@ impl ZetherPoolSpend {
 impl UaKey {
     /// As a cosigner of the `msig` `r.ua`: the member signature of the record the issuing member built, when its
     /// `kemPkHash` is zero or `registered`, the version's registered hash the caller read (`KemHashMismatch`), and
-    /// `shown` equals it (ZAP-0075, `Argument`); `k = 0` `Argument` first. Either family.
+    /// `shown` equals it (ZAP-0075, `Argument`); `k = 0` `Argument` ([`request_shown`]). Either family.
     pub fn cosign_payment_request(
         &self,
         r: &PaymentRequestRecord,
         registered: &Word,
         shown: &RequestShown,
     ) -> Result<Vec<u8>> {
-        // `k = 0` is no request's (every payer refuses it): nothing signed into a write-once slot (Codex P3-9)
-        if r.k == 0 {
-            return Err(Error::Argument);
-        }
         if r.kem_pk_hash != [0; 32] && r.kem_pk_hash != *registered {
             return Err(Error::KemHashMismatch);
         }

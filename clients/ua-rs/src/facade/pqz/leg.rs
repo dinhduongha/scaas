@@ -173,6 +173,39 @@ mod debug_holds_no_amount {
         let enc = format!(r#"{{"pks": [], "values": [{A}]}}"#);
         let cmd = PqzCmd::from_json("enc", enc.as_bytes()).expect("an enc command parses");
         none_in("PqzCmd", format!("{cmd:?}"));
+        // a deposit's payee, which no log line may link to it (review MC-1 / ME-1): the name alone
+        let payee = crate::wallet::PqzPoolPayee {
+            recipient: [0xA7; 32],
+            kem_version: 1,
+            kem_pk_hash: [0xA8; 32],
+            k: 3,
+            a_k: [A; 8],
+        };
+        assert_eq!(format!("{payee:?}"), "PqzPoolPayee");
+        let e = crate::wallet::Expect::PqzPoolPublicDeposit {
+            token: [0; 20],
+            chain_id: 1,
+            chain_uid: [0; 32],
+            depositor: [0; 32],
+            denomination: 1,
+            creator: false,
+            payee: Some(payee),
+            batch: "0".into(),
+            nonce: "1".into(),
+            valid_until_block: 0,
+        };
+        none_in("Expect::PqzPoolPublicDeposit", format!("{e:?}"));
+        let attested = crate::wallet::CustodyAttested {
+            attestation: crate::wallet::CustodyAttestation {
+                msig: [0; 32],
+                member: [0; 32],
+                role: 1,
+                record_digest: [0; 32],
+                signature: vec![],
+            },
+            record: serde_json::json!({"payee": {"k": A}}),
+        };
+        assert_eq!(format!("{attested:?}"), "CustodyAttested");
         // the payee too (OE-2): name alone
         assert_eq!(format!("{shown:?}"), "PqzPoolStep1Shown { .. }");
         let custody = crate::facade::pqz_pool::PqzPoolCustodyShown {

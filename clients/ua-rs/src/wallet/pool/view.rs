@@ -460,8 +460,9 @@ fn parse(b: &[u8]) -> Result<Parsed> {
 /// the length before any parse, `check`, the bytes' `ua`, `chainUid`, `token`, `tier`, `scope` and `version` equal to
 /// `named`'s, the key word `< r`, and the carried KEM branch rebuilding the registered `kemPkHash` of `kem_records` (at
 /// most 2,048 pairs; a per-version key its version's, a shared or full key at least one, the others returned outside).
-/// **This import does not compare the key's `check` with the exporting device's** (ZAP-0087's rule): the caller (the SDK,
-/// `ViewKeyCheckUnconfirmed`) must, before it imports. The address fields are tied to nothing here; a published request
+/// **This import does not compare the key's `check` with the exporting device's** (ZAP-0087's rule): the import returns
+/// `check`, and the caller (the SDK, `ViewKeyCheckUnconfirmed`) compares it after the import, before the handle issues a
+/// request or exports. The address fields are tied to nothing here; a published request
 /// signed through the handle states it when its address is not the signing wallet's own (`RequestShown::not_own_seed`).
 pub fn zether_pool_view_import(
     bytes: &[u8],

@@ -295,13 +295,21 @@ pub enum Expect {
 }
 
 /// The five payee terms of the payment request a PQZ pool deposit pays (PQP-0114): shown together, compared with the request.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Prints its name alone: a log line of the terms a deposit was shown (an [`Expect`]) must not link the deposit to its payee
+/// (row 16's class, review MC-1 / ME-1).
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct PqzPoolPayee {
     pub recipient: [u8; 32],
     pub kem_version: u64,
     pub kem_pk_hash: [u8; 32],
     pub k: u32,
     pub a_k: [u64; 8],
+}
+
+impl core::fmt::Debug for PqzPoolPayee {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("PqzPoolPayee")
+    }
 }
 
 /// A PQZ pool ragequit's payout as shown (PQP-0030, PQP-0114).

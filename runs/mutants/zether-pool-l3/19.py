@@ -163,8 +163,9 @@ TASKS["19"] += [
         "group pubreq: zero word without the limit, native true",
     ),
     (
+        # re-anchored after B6: its own-seed check sits between the shown terms and the signature
         "disp-pubreq-unchecked",
-        [(_I, "        request_shown(shown, r)?;\n        signed(key, r)", "        signed(key, r)")],
+        [(_I, "        request_shown(shown, r)?;\n        // the address against", "        // the address against")],
         _PR,
         "pubreq: chain",
     ),

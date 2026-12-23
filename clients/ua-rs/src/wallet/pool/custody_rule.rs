@@ -54,12 +54,19 @@ pub struct CustodyShown {
     pub role: u8,
 }
 
-/// What an attesting call gives: the attestation and the record it covers, decoded for the display.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// What an attesting call gives: the attestation and the record it covers, decoded for the display. Prints its name alone: a
+/// role-1 record names the deposit beside its payee, a link a log line must not make (row 16's class, review MC-1 / ME-1).
+#[derive(Clone, PartialEq, Eq)]
 pub struct CustodyAttested {
     pub attestation: CustodyAttestation,
     /// `{role, msig, member, recordDigest, record}`, `record` the named fields attested.
     pub record: Value,
+}
+
+impl core::fmt::Debug for CustodyAttested {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("CustodyAttested")
+    }
 }
 
 /// A cosigner's answer: the attested member to show, or "the version's member is not verified" (nothing approved).

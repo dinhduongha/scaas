@@ -268,10 +268,13 @@ fn first_structure(first: &[u8]) -> Result<Structure> {
 
 /// Where the walk over an `msig` payee's updates stands between two steps of [`published_step`] (Codex P2-2, row 9;
 /// CTR-UA-0074: every version stays readable, and `updateMsig` has no cap, so neither has the walk). Public: every field is
-/// a value the chain holds, and none is trusted. A step reads the payee's current state again and must find `current`
+/// a value the chain holds, and none is trusted. It is the caller's own state between its own steps, never another party's:
+/// its `found` is bounded by nothing here (review MC-2). A step reads the payee's current state again and must find `current`
 /// and `lowest`; it reads `next`'s blob and requires it to hold that version, and only then takes the `prev` that blob
-/// stores; the last step reads each of `found` again and requires its version. A changed carry so fails to link (refused),
-/// or walks a genuine chain whose structures the record checks then judge as they judge any.
+/// stores; the last step reads each of `found` again and requires its version. The step ties `next` and `found` to no `prev`
+/// read before, and takes its reads as given (ARCH-POS-0015 is the caller's): a changed carry is refused when a version it
+/// names is not stored, and otherwise walks genuine versions, whose stored signatures the record checks then judge as they
+/// judge any (review F-1).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PublishedCarry {
     /// The payee's `keyPtr` and the version its blob holds: the state the walk started from.

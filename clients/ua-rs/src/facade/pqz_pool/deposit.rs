@@ -285,9 +285,19 @@ impl PqzPoolStep1Terms {
     }
 
     /// `Argument` for terms the token refuses whatever was shown: the sink as the fee's beneficiary (`PoolSinkReserved`,
-    /// PQP-0005's reserved ids; Codex part A B-3). The builder asks it before the proof, a cosigner before its signature.
+    /// PQP-0005's reserved ids; Codex part A B-3), and a fee no token word can be: the token's is `confidentialFee` when a
+    /// beneficiary is named, plus the verifier fee on `OFFCHAIN` (`PqzCore._common`), so below the verifier fee, or other than
+    /// it with no beneficiary (review MB-2). A beneficiary at the verifier fee alone stands: `confidentialFee` may be 0. The
+    /// builder asks it before the proof, a cosigner before its signature.
     fn checked(&self) -> Result<()> {
-        if self.beneficiary == crate::pqz_pool_sink() {
+        let vf = match self.verification {
+            Verification::Offchain { verifier_fee } => verifier_fee,
+            Verification::Precompile => 0,
+        };
+        if self.beneficiary == crate::pqz_pool_sink()
+            || self.fee < vf
+            || (self.beneficiary == [0; 32] && self.fee != vf)
+        {
             return Err(Error::Argument);
         }
         Ok(())
@@ -780,6 +790,10 @@ impl PqzPoolSpend {
         let want = deposit_lines(a.modes, a.payee.is_some(), false, false, None, None, None);
         shown_is(lines == want)?;
         confirmed(&d.typed_data("PqzPoolPublicDeposit", &deposit)?, shown)?;
+        // no token lists a denomination of 0 (`PoolConfigInvalid`), so it always reverts (review MB-1)
+        if a.denomination == 0 {
+            return Err(Error::Argument);
+        }
 
         let salt = fresh_salt(given)?;
         let (pre, delivery) = self.0.leased(|l| {
@@ -1003,6 +1017,10 @@ pub fn cosign_public_deposit(
         return Err(Error::PolicyRefused);
     };
     shown_is(confirmed(&td, shown)? == digest)?;
+    // no token lists a denomination of 0 (review MB-1)
+    if deposit["denomination"] == 0 {
+        return Err(Error::Argument);
+    }
     shown_is(*payee == bound)?;
     shown_is(*creator == modes.creator)?;
     let want = deposit_lines(

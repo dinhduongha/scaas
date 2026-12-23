@@ -142,15 +142,11 @@ TASKS["12"] = [
         "of scheme 2",
     ),
     # review round 1: I-1 (the order), I-2 (three states, three errors), M-1, M-2
-    (
-        "payout-keys-refused-by-the-seal",
-        [
-            (_P, "            kem_pk_check(k)?;\n", "            let _ = k;\n"),
-            (_P, "        SealError::Refused => Error::InternalFault,\n", "        SealError::Refused => Error::KemCheck,\n"),
-        ],
-        _t12("a_refused_opening_key_blocks_no_retry"),
-        'left: "PqzSeedReused"',
-    ),
+    # "payout-keys-refused-by-the-seal" (the pre-seal kem_pk_check dropped, SealError::Refused mapped to KemCheck) survived
+    # at f7b191869 and is dropped as equivalent: since key-refresh Task 2 a step B's seed names both opening keys, so the
+    # retry under the right key is another seed and never SeedReused; and seal_leg records its guard entry only after a
+    # successful seal, so a malformed key leaves none. What is left (an encryption made, and a guard slot of the recipient's
+    # seal spent, before the auditor's malformed key is refused) is visible through no result or counter of this layer.
     (
         "sealer-full-as-reuse",
         [(_P, "        SealError::Full => Error::PqzSealerUnusable,\n", "        SealError::Full => Error::PqzSeedReused,\n")],

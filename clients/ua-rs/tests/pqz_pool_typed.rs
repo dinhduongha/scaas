@@ -486,6 +486,14 @@ fn sign_ragequit_refused_on_changed_term() {
             assert_eq!(r.err(), Some(Error::PolicyRefused), "{credit}: {term}");
         }
         assert_eq!(c.count(), 0, "nothing signed");
+        // review MB-3: a credit whose struct carries an amount, which the token refuses (`PoolPayoutKind`)
+        if credit {
+            let mut op = op.clone();
+            op["amount"] = "5".into();
+            let r = sign_ragequit(&domain(), &op, PROOF, &shown, &by);
+            assert_eq!(r.err(), Some(Error::PolicyRefused), "a credit of amount 5");
+            assert_eq!(c.count(), 0, "a credit of amount 5: nothing signed");
+        }
         // another UA's deposit is not this signer's to leave with
         let theirs = ragequit([1; 32], credit);
         let e = ragequit_shown([1; 32], right);

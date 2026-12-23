@@ -57,7 +57,8 @@ TASKS["6"] = [
                 "        let early = signed(key, r);\n"
                 "        let (ua, chain_uid, token) = self.pool();\n        if (r.ua, r.family,",
             ),
-            (_ISSUE, "        request_shown(shown, r)?;\n        signed(key, r)\n", "        request_shown(shown, r)?;\n        early\n"),
+            # re-anchored after B6 (its own-seed check sits between the shown terms and the signature)
+            (_ISSUE, "        }\n        signed(key, r)\n    }\n", "        }\n        early\n    }\n"),
         ],
         _t6("published_request_ak_of_other_seed_not_signed"),
         "nothing signed",

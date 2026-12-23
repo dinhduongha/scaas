@@ -185,7 +185,8 @@ impl Issuer for Issuing<'_> {
         self.slot.one_wallet(key.wallet_store())
     }
     /// The address `key`'s own wallet derives for this UA and token (owner ruling 2026-12-23): one store being this
-    /// slot's (`one_wallet`, first), the spend handle's own; `None` for a store with no seed.
+    /// slot's (`one_wallet`, first), the spend handle's own; `None` for a store with no seed. On a PQZ spend handle the two
+    /// derivations are of the same seed, so the statement never arises here; it arises on the Zether path only (review F-2).
     fn own_seed_address(&self, key: &UaKey, version: u64, k: u32) -> Result<Option<Vec<u8>>> {
         // a wallet locked meanwhile: the key's own refusal
         let revoked = |e| match e {

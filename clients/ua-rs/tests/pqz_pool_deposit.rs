@@ -630,7 +630,8 @@ fn changed_terms(t: PqzPoolStep1Terms) -> Vec<(&'static str, PqzPoolStep1Terms)>
         depositor = [1; 32],
         amount = t.amount - 1,
         fee = t.fee + 1,
-        beneficiary = [0; 32],
+        // another non-zero UA: with none the fee must be the verifier fee, a refusal of its own (review MB-2)
+        beneficiary = [0xBF; 32],
         shield_in = t.shield_in + 1,
         auditor = !t.auditor,
         mode = Mode::Hash,
@@ -806,6 +807,15 @@ fn step1_refusal_before_key() {
     bad(
         "the sink as the beneficiary",
         run(&account, sink, Some(&by)),
+    );
+    // review MB-2: a fee no token word can be, with no beneficiary (the token's word is then the verifier fee, here 0)
+    let unpaid = PqzPoolStep1Terms {
+        beneficiary: [0; 32],
+        ..t
+    };
+    bad(
+        "a fee with no beneficiary",
+        run(&account, unpaid, Some(&by)),
     );
     assert_eq!(run(&account, t, Some(&by)), None, "control");
 }
@@ -1281,6 +1291,22 @@ fn public_deposit_refused_on_changed_term() {
     f["kemPk"] = hx(&other.kem_pk()).into();
     f["kemPkHash"] = hx(&other.kem_pk_hash()).into();
     refused("the request's key", &ok, &lines, &Req::read(f), LINEAGE);
+    // review MB-1: a denomination of 0, built and shown, which no token lists: by name, no key used
+    let mut zero = ok.clone();
+    let Expect::PqzPoolPublicDeposit { denomination, .. } = &mut zero else {
+        unreachable!()
+    };
+    *denomination = 0;
+    let mut a = w.public(Some(&r), LINEAGE);
+    a.denomination = 0;
+    let got =
+        w.h.seal_and_sign_public_deposit(&a, &zero, &lines, Some(&by));
+    assert_eq!(got.err(), Some(Error::Argument), "a denomination of 0");
+    assert_eq!(
+        (uses(), c.count()),
+        (before, 0),
+        "a denomination of 0: no key used"
+    );
     assert!(run(&ok, &lines, &r, LINEAGE).is_ok(), "control");
     assert_eq!(c.count(), 1);
 }
@@ -1682,6 +1708,30 @@ fn cosign_hidden_deposit_over_the_attestation() {
         (Some(Error::Argument), 0),
         "the sink as the beneficiary"
     );
+    // review MB-2: a fee no token word can be: none named and a fee, or below the verifier fee; nothing signed
+    for (what, terms) in [
+        (
+            "a fee with no beneficiary",
+            PqzPoolStep1Terms {
+                beneficiary: [0; 32],
+                ..ok.terms
+            },
+        ),
+        (
+            "a fee below the verifier fee",
+            PqzPoolStep1Terms {
+                verification: Verification::Offchain { verifier_fee: 8 },
+                ..ok.terms
+            },
+        ),
+    ] {
+        let x = PqzPoolStep1Shown {
+            terms,
+            ..ok.clone()
+        };
+        let e = sign(d, &x, &v, 0).err();
+        assert_eq!((e, c.count()), (Some(Error::Argument), 0), "{what}");
+    }
     // B-2: an attested empty proof, which can never land: nothing signed
     let mut auth = d.auth.clone();
     auth["proofHash"] = json!(hx(&keccak256(&[])));
@@ -1883,6 +1933,30 @@ fn cosign_public_deposit_over_the_attestation() {
     let theirs = deposit_lines(CREATOR, true, false, false, None, Some(ua_of(&g.b)), None);
     refused("another member", &d.deposit, &ok, &theirs);
     refused("another deposit", &build(Some(&r)).deposit, &ok, &lines);
+    // review MB-1: an attested record of denomination 0, shown as such: by name, nothing signed
+    let mut zero_deposit = d.deposit.clone();
+    zero_deposit["denomination"] = 0.into();
+    let zero_deposit: &'static Value = Box::leak(Box::new(zero_deposit));
+    let zero_v = g.verified(
+        || PqzPoolDepositRecord::Public {
+            deposit: zero_deposit,
+        },
+        Some(&r),
+        true,
+    );
+    let mut zero = ok.clone();
+    let Expect::PqzPoolPublicDeposit { denomination, .. } = &mut zero else {
+        unreachable!()
+    };
+    *denomination = 0;
+    let got = g.slot(&c, g.index(&g.b), |by| {
+        cosign_public_deposit(&DOMAIN, zero_deposit, CREATOR, &zero, &lines, &zero_v, by)
+    });
+    assert_eq!(
+        (got.err(), c.count()),
+        (Some(Error::Argument), 0),
+        "a denomination of 0"
+    );
     let s = sign(&d.deposit, &ok, &lines).unwrap();
     assert!(g.signed(&g.b, s, &pool_tag(), &d.digest));
     assert_eq!(c.count(), 1);

@@ -20,8 +20,9 @@
 //! On an opening token the process's one [`Sealer`] also refuses a second credit of a seed (`PqzSeedReused`, nothing
 //! returned) and answers an identical retry with the same openings; a token without openings has no such guard. The guard's
 //! credit holds both readers' opening keys, so every key is checked before the first seal: a refused key leaves no entry.
-//! A well-formed key that is not the reader's does leave one, and a step B then stays refused under the right key until
-//! the process restarts: **the caller authenticates both opening keys against their records first.**
+//! A well-formed key that is not the reader's receives the leg seed, so the amount: **the caller authenticates both opening
+//! keys against their records first.** (A step B's seed names both opening keys since PQP-0064's Change of 2026-12-23, so
+//! a rebuild under the right key is another seed, not refused.)
 //!
 //! **The witness.** L0's witness types (`pqz_ffi::pool`) wipe themselves when dropped and print their names only. A field
 //! read out of one is a plain `Copy` word: neither wiped nor guarded against `Debug`. So a command keeps its source words in
