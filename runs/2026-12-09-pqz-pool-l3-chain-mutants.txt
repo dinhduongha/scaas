@@ -1,0 +1,7 @@
+# chain mutants at commit b58cd8d67 (name | outcome | test)
+import-forgets-its-chain | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_viewkey -- --exact an_imported_handle_keeps_its_chain
+issue-any-chain | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_viewkey -- --exact an_imported_handle_keeps_its_chain
+open-any-chain | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_viewkey -- --exact an_imported_handle_keeps_its_chain
+memo-any-chain | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_viewkey -- --exact an_imported_handle_keeps_its_chain
+payout-seed-any-chain | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_viewkey -- --exact an_imported_handle_keeps_its_chain
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

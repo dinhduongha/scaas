@@ -1,0 +1,30 @@
+# lease mutants at commit b58cd8d67 (name | outcome | test)
+lease-ends-at-the-copy | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_lease -- --exact v::lock_waits_derive
+open-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_lease -- --exact v::lock_waits_open_delivery
+seal-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_lease -- --exact v::lock_waits_seal_delivery
+address-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_lease -- --exact v::lock_waits_derive
+issue-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_lease -- --exact v::lock_waits_issue_request
+attest-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_lease -- --exact v::lock_waits_custody_attest
+payout-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_lease -- --exact v::lock_waits_payout
+export-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_lease -- --exact v::lock_waits_view_key
+import-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_lease -- --exact v::lock_waits_view_key
+own-deposit-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact v::lock_waits_deposit_signed
+public-rebuild-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact v::lock_waits_public_deposit_rebuilt
+deposit-seal-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact v::lock_waits_deposit_signed
+prove-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact v::lock_waits_prove
+step1-signs-under-the-lease | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact a_signer_that_locks_the_wallet_does_not_deadlock
+step1-asks-the-signer-under-the-lease | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact a_signer_that_locks_the_wallet_does_not_deadlock
+public-asks-the-signer-under-the-lease | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact a_signer_that_locks_the_wallet_does_not_deadlock
+public-signs-under-the-lease | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact a_signer_that_locks_the_wallet_does_not_deadlock
+attest-signs-under-the-lease | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact a_signer_that_locks_the_wallet_does_not_deadlock
+attest-asks-the-signer-under-the-lease | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact a_signer_that_locks_the_wallet_does_not_deadlock
+slot-method-without-the-helper | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_lease -- --exact a_secret_is_reached_through_the_helper_alone
+guard-secret-copied-out | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_lease -- --exact a_secret_is_reached_through_the_helper_alone
+guard-rho-after-the-lease | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_lease -- --exact a_secret_is_reached_through_the_helper_alone
+guard-lease-by-hand | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_lease -- --exact a_secret_is_reached_through_the_helper_alone
+a-panic-keeps-the-flag | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_lease -- --exact v::a_panic_in_a_use_ends_its_lease
+view-slot-unleased | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_lease -- --exact v::lock_waits_derive
+public-asks-the-holder-under-the-lease | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact a_signer_that_locks_the_wallet_does_not_deadlock
+attest-asks-the-store-under-the-lease | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact a_signer_that_locks_the_wallet_does_not_deadlock
+sink-leg-covers-any-store | killed elsewhere | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact hidden_deposit_of_two_wallets_refused
+28 mutants, 27 killed, 1 survived (1 killed elsewhere), 0 not loaded

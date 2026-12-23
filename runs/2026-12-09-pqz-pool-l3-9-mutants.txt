@@ -1,4 +1,4 @@
-# 9 mutants at commit 2d3692ecb (name | outcome | test)
+# 9 mutants at commit b58cd8d67 (name | outcome | test)
 custody-digest-omits-role | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact custody_rows
 custody-member-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact attestation_naming_c_signed_by_a_refused
 custody-record-unbound | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact attestation_for_other_record_digest_refused
@@ -51,6 +51,6 @@ custody-check-no-zero-word | killed | CARGO_INCREMENTAL=0 ../../scripts/capped c
 custody-nested-msig-signs | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact nested_msig_attests_neither_as_itself_nor_by_a_leaf
 custody-first-structure-only | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact member_replaced_in_a_newer_structure
 custody-high-s-accepted | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact high_s_signature_refused
-custody-seed-before-the-terms | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact cheap_refusals_use_no_seed
+custody-seed-before-the-terms | not loaded | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact cheap_refusals_use_no_seed
 custody-seed-before-the-record | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact cheap_refusals_use_no_seed
-54 mutants, 54 killed, 0 survived (0 killed elsewhere), 0 not loaded
+54 mutants, 53 killed, 0 survived (0 killed elsewhere), 1 not loaded

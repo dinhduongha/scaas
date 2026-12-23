@@ -1,0 +1,12 @@
+# amount mutants at commit b58cd8d67 (name | outcome | test)
+comparison-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact a_cosigner_with_the_key_checks_the_amount
+stated-shown-as-checked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact a_cosigner_with_the_key_checks_the_amount
+checked-shown-as-stated | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact a_cosigner_with_the_key_checks_the_amount
+key-store-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact a_cosigner_with_the_key_checks_the_amount
+leg-refusal-as-argument | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test no_oracle -- --exact a_cosigners_amount_answers_no_crafted_query
+another-receiver | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact v::the_amount_is_read_by_re_encryption
+leg-not-compared | killed elsewhere | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test facade_pqz -- --exact a_leg_is_checked_or_refused_or_a_fault
+leg-another-key-refused | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test facade_pqz -- --exact a_leg_is_checked_or_refused_or_a_fault
+leg-fault-as-refusal | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test facade_pqz -- --exact a_leg_is_checked_or_refused_or_a_fault
+leg-index-ignored | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test facade_pqz -- --exact a_leg_is_checked_or_refused_or_a_fault
+10 mutants, 9 killed, 1 survived (1 killed elsewhere), 0 not loaded

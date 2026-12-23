@@ -1,0 +1,6 @@
+# unserved mutants at commit b58cd8d67 (name | outcome | test)
+opening-unnamed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact step1_carries_no_opening_to
+opening-unnamed-at-step2 | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact complete_other_set_psid
+opening-cosigned | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact cosign_hidden_deposit_over_the_attestation
+scoped-unnamed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact a_scoped_key_is_refused_by_name
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

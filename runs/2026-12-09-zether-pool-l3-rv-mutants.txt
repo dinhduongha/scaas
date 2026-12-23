@@ -149,3 +149,8 @@ b6-py-door-retries | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_
 b7-py-slot-untyped | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped python3 -m unittest tests.test_pool.WalletPool.test_door_one_call_and_typed_slots
 b7-go-nil-signer | killed | CGO_LDFLAGS=-L$UC LD_LIBRARY_PATH=$UC ../../scripts/capped go test -count=1 -run TestPoolNilSignerRefused ./wallet/
 3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# rv mutants at commit b58cd8d67 (name | outcome | test)
+cxF1-deposit-key-of-another-wallet | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,fam-evm --test zether_pool_deposit wallet_key_of_another_wallet
+cxF1-hidden-key-of-another-wallet | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_deposit_hidden zether_key_of_another
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# known gap (b58cd8d67): FR1-6-subset-replaces does not load ("the text occurs 2 times"), broken on dev by ec2dc3302, not run; Zether stream's
