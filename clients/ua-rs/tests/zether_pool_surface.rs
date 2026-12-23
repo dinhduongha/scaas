@@ -37,7 +37,7 @@ const SURFACE: &[(&str, &str)] = &[
     ("facade/zether_pool/typed.rs", "asp_root ctx_of custody_deposit deposit_hidden deposit_public exclude PayeeTerms PoolDomain PoolTyped ragequit type_string withdraw withdraw_hidden"),
     ("facade/zether_pool/wire.rs", "a_k k KEM_CT KEM_PK kem_pk_hash kem_version kem_version leaf_index PaymentRequest recipient request_check Resend resend_check SEALED_NOTE vectors_decodes"),
     ("wallet/pool.rs", "address chain_uid PoolChain token ua vectors_chain vectors_creator_memo_key vectors_diversifier vectors_fresh_rho vectors_ivk_seed_v vectors_pool_fs vectors_pool_key_uses vectors_rho vectors_rho_change Word ZetherPoolSpend"),
-    ("wallet/pool/custody.rs", "CustodyAsked custody_attest custody_check CustodyRecord"),
+    ("wallet/pool/custody.rs", "CustodyAsked custody_attest custody_check custody_decode CustodyRecord"),
     ("wallet/pool/custody_rule.rs", "CustodyAttestation CustodyAttested CustodyMember CustodyShown CustodyVerdict"),
     ("wallet/pool/delivery.rs", "Delivery dummy_delivery open_delivery Opened POOL_DUMMY_DRAWS seal_delivery SealedDelivery vectors_creator_memo_open vectors_creator_memo_seal vectors_delivery_aad vectors_delivery_key vectors_dummy vectors_open_with vectors_seal_delivery vectors_seal_to"),
     ("wallet/pool/deposit.rs", "cosign_deposit_public deposit_public DepositShown DepositSignature DepositSigner OutgoingEntry PublicDeposit PublicDepositArgs vectors_deposit_public"),

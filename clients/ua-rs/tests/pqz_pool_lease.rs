@@ -87,7 +87,7 @@ fn leased_calls(s: &str) -> Vec<(String, String)> {
 const GIVEN: &[(&str, &str, &str)] = &[
     (
         "custody.rs",
-        "custody_attest",
+        "rebuild",
         "Ok(crate::keccak256(&l.payment_kem_pk(k.version)?))",
     ),
     (
@@ -586,7 +586,9 @@ mod v {
             role: 2,
             payee: None,
         };
-        let attest = || h.custody_attest(&k, &PqzPoolCustodyRecord::KemRecord(&r), &shown);
+        let rec = PqzPoolCustodyRecord::KemRecord(&r);
+        let confirmed = h.custody_decode(&rec).unwrap();
+        let attest = || h.custody_attest(&k, &rec, &shown, &confirmed);
         assert!(attest().is_ok(), "control");
         // the signer is asked after the lease: `lock()` may come between, never during the rebuild
         let got = lock_during(PqzPoolUse::Copy, &w, attest);
@@ -618,7 +620,8 @@ mod v {
                 kem_pk_hash: keccak256(&kem_pk),
                 kem_pk,
             };
-            let got = h.custody_attest(&k, &PqzPoolCustodyRecord::KemRecord(&r), &shown);
+            let rec = PqzPoolCustodyRecord::KemRecord(&r);
+            let got = h.custody_attest(&k, &rec, &shown, &serde_json::Value::Null);
             assert_eq!(got.err(), Some(Error::Argument), "version {version}");
             assert_eq!(used(), before, "role 2, version {version}: a key kept");
             let read = PqzPoolIssueRead {

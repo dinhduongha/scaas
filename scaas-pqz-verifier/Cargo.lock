@@ -129,6 +129,7 @@ dependencies = [
  "ctr 0.10.1",
  "ctutils",
  "polyval",
+ "zeroize",
 ]
 
 [[package]]

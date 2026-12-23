@@ -4544,7 +4544,7 @@ class PoolPayment(PoolRows):
         a_k = d["seeds"][0]["versions"][0]["addresses"][0]["a"]
         hashes = [hx(kk(b(v["kemPk"]))) for v in d["paymentKem"][0]["versions"][:2]]
         rows = s["rows"]
-        self.assertEqual(len(rows), 19)
+        self.assertEqual(len(rows), 23)
         for r in rows:
             body = {
                 "words": r["words"],
@@ -4608,6 +4608,9 @@ class PoolCustodyAttest(PoolRows):
             shown = {"msig": sc["msig"], "member": twin["attestation"]["message"]["member"], "role": role}
             body = json.dumps({"record": rec, "shown": shown}).encode()
             st_, o = pool_json(L.pool_spend_call, s, b"poolCustodyAttest", body, C.byref(h))
+            if st_ == "":  # the decoded record first, then the attestation over it (Codex P4-3)
+                body = json.dumps({"record": rec, "shown": {**shown, "record": o["record"]}}).encode()
+                st_, o = pool_json(L.pool_spend_call, s, b"poolCustodyAttest", body, C.byref(h))
             if r["outcome"] == "Argument":
                 self.assertEqual((st_, o), ("UAArgument", None), r["name"])
                 continue

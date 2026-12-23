@@ -1012,7 +1012,12 @@ static void custody_attest_rows() {
             rec = {{"request", {{"record", r["record"]}, {"registered", reg}}}};
         json ta = twin["attestation"];
         json shown = {{"msig", sc["msig"]}, {"member", ta["message"]["member"]}, {"role", role}};
+        // the decoded record first (shown without its record signs nothing), then the attestation over it (Codex P4-3)
         Out o = spend_cmd(s, "poolCustodyAttest", {{"record", rec}, {"shown", shown}}, h);
+        if (o.first == "") {
+            shown["record"] = o.second["record"];
+            o = spend_cmd(s, "poolCustodyAttest", {{"record", rec}, {"shown", shown}}, h);
+        }
         if (r["outcome"] == "Argument") {
             EQ(o, Out("UAArgument", nullptr), name);
             continue;
@@ -1113,7 +1118,7 @@ static void payment_rows() {
     json aK = D["seeds"][0]["versions"][0]["addresses"][0]["a"];
     json pk = D["paymentKem"][0]["versions"];
     std::string hashes[2] = {hx(keccak256(bytes(pk[0]["kemPk"]))), hx(keccak256(bytes(pk[1]["kemPk"])))};
-    EQ(s["rows"].size(), 19, "published rows");
+    EQ(s["rows"].size(), 23, "published rows");
     for (auto &r : s["rows"]) {
         std::string name = r["name"].get<std::string>();
         json body = merge(pick(r, {"words", "code", "payee", "seq", "agreed"}),

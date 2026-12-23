@@ -776,16 +776,14 @@ fn custody_row() {
         ),
         ("role", CustodyShown { role: 3, ..shown }),
     ] {
-        let r = h.custody_attest(&c, CustodyRecord::KemRecord(&rec), &s);
+        let r = attest_confirmed(&h, &c, CustodyRecord::KemRecord(&rec), &s);
         assert_eq!(
             (r.err(), c.count()),
             (Some(Error::Argument), 0),
             "custody: {what}"
         );
     }
-    let got = h
-        .custody_attest(&c, CustodyRecord::KemRecord(&rec), &shown)
-        .unwrap();
+    let got = attest_confirmed(&h, &c, CustodyRecord::KemRecord(&rec), &shown).unwrap();
     assert_eq!(
         (
             got.attestation.msig,
@@ -886,4 +884,16 @@ fn generic_route_refuses_the_records() {
 }
 fn rec_digest(r: &PaymentKemRecord) -> Word {
     scaas_ua::ua_portable::payment_kem_record_digest(&r.ua, r.family, r.version, &r.kem_pk).unwrap()
+}
+
+/// `custody_attest` with the record's decoded fields as `custody_decode` gives them, the fields the member confirms
+/// (Codex P4-3); a record the rebuild refuses has none, and is refused before they are compared.
+fn attest_confirmed(
+    h: &scaas_ua::wallet::ZetherPoolSpend,
+    key: &dyn scaas_ua::wallet::Signer,
+    r: scaas_ua::wallet::CustodyRecord<'_>,
+    t: &scaas_ua::wallet::CustodyShown,
+) -> scaas_ua::wallet::Result<scaas_ua::wallet::CustodyAttested> {
+    let confirmed = h.custody_decode(r).unwrap_or_default();
+    h.custody_attest(key, r, t, &confirmed)
 }

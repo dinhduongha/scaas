@@ -48,8 +48,9 @@ TASKS["11b"] = [
         [
             (
                 _P,
-                "    let rest = first_bytes(&blob)?;",
-                "    let rest = first_bytes(&blob).unwrap_or(&[]);",
+                # re-anchored in part B's B1 (the registration read is `registered`, for the members too)
+                "    let rest = first_bytes(&blob)?.to_vec();",
+                "    let rest = first_bytes(&blob).unwrap_or(&[]).to_vec();",
             ),
             (
                 f"{UA}/src/ua_portable.rs",

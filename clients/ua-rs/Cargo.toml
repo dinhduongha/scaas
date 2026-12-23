@@ -84,7 +84,7 @@ ml-kem = { version = "0.3.4", default-features = false, features = ["zeroize"], 
 # ua-rs-sign T8: AEAD (spec §7: AES-256-GCM, AES-256-GCM-SIV, both on `aes` 0.9, the generation pqzl pins) and the containers'
 # base64url (spec §6.3, unpadded, constant time); pins of T0
 aes-gcm = { version = "0.11.1", default-features = false, features = ["aes", "alloc", "zeroize"], optional = true }
-aes-gcm-siv = { version = "0.12.1", default-features = false, features = ["aes", "alloc"], optional = true }
+aes-gcm-siv = { version = "0.12.1", default-features = false, features = ["aes", "alloc", "zeroize"], optional = true }
 base64ct = { version = "1.8.3", default-features = false, features = ["alloc"], optional = true }
 # ua-rs-sign T9: the clientkeys vault v1 pin envelope (spec §8.1, CLI-SGN-0002: scrypt N = 2^17, r = 8, p = 1), pin of T0; no
 # `simple` / `std` (password-hash is not taken): salsa20 0.11.0, pbkdf2 0.13.0 (MIT OR Apache-2.0)

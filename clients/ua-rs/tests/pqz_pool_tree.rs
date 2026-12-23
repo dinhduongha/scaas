@@ -1013,6 +1013,12 @@ fn asp_list_not_rebuilding_root_refused() {
         Err(Error::Argument),
         "no root to match"
     );
+    // Codex P2-8: the ring restarted, the posted root overwritten by later ones: no longer known
+    assert_eq!(
+        root_known(&root(&l), &[ZERO, elem(&r["root"]).map(|w| w ^ 1)]),
+        Err(Error::Argument),
+        "a restarted ring"
+    );
 }
 
 /// Op 13's rows of the build's set: each `APPEND` as one insert on the row's nodes (the root, the node the token stores),

@@ -196,6 +196,16 @@ impl Side {
         r: &Record,
         shown: &PqzPoolCustodyShown,
     ) -> (Result<CustodyAttested>, u32) {
+        self.try_attest_confirmed(key, r, shown, None)
+    }
+    /// [`Member::try_attest`] with the decoded fields `confirmed` the member was shown (`None`: the record's own).
+    fn try_attest_confirmed(
+        &self,
+        key: &dyn Signer,
+        r: &Record,
+        shown: &PqzPoolCustodyShown,
+        confirmed: Option<&Value>,
+    ) -> (Result<CustodyAttested>, u32) {
         let c = Counted(key, AtomicU32::new(0));
         let rec = match (&r.kem, &r.published) {
             (Some(k), _) => PqzPoolCustodyRecord::KemRecord(k),
@@ -212,7 +222,11 @@ impl Side {
                 creator: r.creator,
             },
         };
-        let a = self.h.custody_attest(&c, &rec, shown);
+        // the decoded fields shown: the record's own (a record the rebuild refuses has none; it is refused before them)
+        let own = self.h.custody_decode(&rec).unwrap_or_default();
+        let a = self
+            .h
+            .custody_attest(&c, &rec, shown, confirmed.unwrap_or(&own));
         let n = c.1.load(Ordering::SeqCst);
         (a, n)
     }
@@ -898,14 +912,15 @@ fn attest_refused_on_changed_shown_term() {
         member: s.b.id,
         ..s.a.shown(&r)
     };
-    let a = s.a.h.custody_attest(s.b.key(), &rec, &by_b);
+    let confirmed = s.a.h.custody_decode(&rec).unwrap();
+    let a = s.a.h.custody_attest(s.b.key(), &rec, &by_b, &confirmed);
     assert_eq!(a.err(), Some(Error::Argument), "another wallet's key");
     let own = s.a.w.ua_key(0x0108, 0, 0).unwrap();
     let as_own = PqzPoolCustodyShown {
         member: derive_ua(0x0108, &own.key_data(), false).unwrap(),
         ..by_b
     };
-    let a = s.a.h.custody_attest(&own, &rec, &as_own);
+    let a = s.a.h.custody_attest(&own, &rec, &as_own, &confirmed);
     assert!(a.is_ok(), "the wallet's own key: control");
 }
 
@@ -1268,7 +1283,8 @@ fn nested_msig_attests_neither_as_itself_nor_by_a_leaf() {
         payee: None,
     };
     let h = s.a.w.pqz_pool_spend(ua).unwrap();
-    let own = h.custody_attest(&d, &PqzPoolCustodyRecord::KemRecord(&k), &shown);
+    let rec = PqzPoolCustodyRecord::KemRecord(&k);
+    let own = h.custody_attest(&d, &rec, &shown, &h.custody_decode(&rec).unwrap());
     let v = check(&own.unwrap().attestation);
     assert!(
         matches!(&v, Ok(PqzPoolCustodyVerdict::Verified(v)) if v.member() == d_id),
@@ -1516,4 +1532,63 @@ fn role3_k_zero_refused() {
         Some(Error::Argument),
         "the cosigner: k = 0"
     );
+}
+
+/// Every leaf of a JSON value, each changed alone (a string's last character, a number + 1, a boolean flipped, a null set).
+fn each_leaf_changed(v: &Value) -> Vec<(String, Value)> {
+    fn walk(v: &Value, path: &str, root: &Value, out: &mut Vec<(String, Value)>) {
+        match v {
+            Value::Object(m) => {
+                for (k, x) in m {
+                    walk(x, &format!("{path}/{k}"), root, out)
+                }
+            }
+            Value::Array(a) => {
+                for (i, x) in a.iter().enumerate() {
+                    walk(x, &format!("{path}/{i}"), root, out)
+                }
+            }
+            leaf => {
+                let changed = match leaf {
+                    Value::String(s) => {
+                        let mut t = s.clone();
+                        let last = t.pop().unwrap_or('0');
+                        t.push(if last == '0' { '1' } else { '0' });
+                        Value::String(t)
+                    }
+                    Value::Number(n) => serde_json::json!(n.as_u64().unwrap_or(0) + 1),
+                    Value::Bool(b) => Value::Bool(!b),
+                    _ => serde_json::json!(0),
+                };
+                let mut r = root.clone();
+                *r.pointer_mut(path).unwrap() = changed;
+                out.push((path.to_string(), r));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(v, "", v, &mut out);
+    out
+}
+
+/// Codex P4-3 (PQP-0114's custody row: the record's named fields decoded are shown before the signature): the member
+/// confirms the decoded record `custody_decode` gives; `custody_attest` compares it with the record it rebuilt. Each field
+/// changed alone is refused, nothing signed, for the three roles; the fields as decoded the control.
+#[test]
+fn attest_refused_on_a_changed_decoded_field() {
+    let Some(s) = scene() else { return };
+    for name in ["A/public/X", "A/hidden/self", "A/kem", "A/request"] {
+        let r = s.record(name);
+        let shown = s.a.shown(&r);
+        let (ok, n) = s.a.try_attest(s.a.key(), &r, &shown);
+        assert!(ok.is_ok() && n == 1, "{name}: control");
+        let decoded = ok.unwrap().record["record"].clone();
+        let rows = each_leaf_changed(&decoded);
+        assert!(rows.len() >= 3, "{name}: fields to change");
+        for (path, changed) in rows {
+            let (a, n) =
+                s.a.try_attest_confirmed(s.a.key(), &r, &shown, Some(&changed));
+            assert_eq!((a.err(), n), (Some(Error::Argument), 0), "{name}: {path}");
+        }
+    }
 }

@@ -414,12 +414,14 @@ impl PqzPoolSpend {
     /// role and the payee of the request given. Nothing signed on a refusal: `Argument`; the payer's codes for a request
     /// (`PqzSetMismatch`, `AnonRequestForeign`, `KemHashMismatch`, `KemCheck`); `KeyRevoked` once the wallet was locked. A wallet key
     /// must be of this handle's wallet (`Argument`). An external key's binding to it is its caller's: another person's key would
-    /// attest, as its own, a record this handle's seed alone controls.
+    /// attest, as its own, a record this handle's seed alone controls. `confirmed`: the record's decoded fields as the member
+    /// was shown them ([`PqzPoolSpend::custody_decode`]), equal to the ones rebuilt here, else `Argument`, nothing signed.
     pub fn custody_attest(
         &self,
         key: &dyn Signer,
         record: &PqzPoolCustodyRecord<'_>,
         shown: &PqzPoolCustodyShown,
+        confirmed: &Value,
     ) -> Result<CustodyAttested> {
         self.0.one_wallet(key.wallet_store())?;
         // the terms shown first: no seed is used for a call they refuse
@@ -437,7 +439,29 @@ impl PqzPoolSpend {
             role: shown.role,
         };
         let who = attesting(key, self.0.ua, &terms, role)?;
-        let (digest, fields) = match record {
+        let (digest, fields) = self.rebuild(record)?;
+        // the record's decoded fields as the member confirmed them, from `custody_decode` (Codex P4-3): a record whose
+        // denomination, nonce, batch or any other field is not the one it was shown is attested by nobody
+        if fields != *confirmed {
+            return Err(Error::Argument);
+        }
+        attest(PoolFamily::Pqz, key, &who, digest, fields)
+    }
+
+    /// The decoded fields of `record` that [`PqzPoolSpend::custody_attest`] rebuilds and compares with the ones it is handed:
+    /// what the member is shown, and confirms, before it attests. Nothing signed; the same refusals as the attestation's
+    /// record checks.
+    pub fn custody_decode(&self, record: &PqzPoolCustodyRecord<'_>) -> Result<Value> {
+        Ok(self.rebuild(record)?.1)
+    }
+
+    /// The record's digest attested and its decoded fields, once this seed made it (module doc).
+    fn rebuild(&self, record: &PqzPoolCustodyRecord<'_>) -> Result<(Word, Value)> {
+        let paid = match record {
+            PqzPoolCustodyRecord::Deposit { payee, .. } => payee.map(payee_terms),
+            _ => None,
+        };
+        Ok(match record {
             PqzPoolCustodyRecord::Deposit {
                 token,
                 domain,
@@ -476,8 +500,7 @@ impl PqzPoolSpend {
                 let i = Issuing::at(&self.0, token)?;
                 request_record(&i, record, &read.kem_pk_hash)?
             }
-        };
-        attest(PoolFamily::Pqz, key, &who, digest, fields)
+        })
     }
 
     /// The signed digest of `deposit` once this seed built it (role 1): this handle's UA deposits into `t`'s pool, the

@@ -1458,7 +1458,12 @@ impl Group {
             role: 1,
             payee,
         };
-        let a = self.w.h.custody_attest(&self.w.k, &record, &shown).unwrap();
+        let confirmed = self.w.h.custody_decode(&record).unwrap();
+        let a = self
+            .w
+            .h
+            .custody_attest(&self.w.k, &record, &shown, &confirmed);
+        let a = a.unwrap();
         let asked = PqzPoolCustodyAsked::Deposit {
             domain: &DOMAIN,
             deposit: deposit(),
@@ -2654,7 +2659,8 @@ fn a_signer_that_locks_the_wallet_does_not_deadlock() {
                 key: &g.w.k,
                 when,
             };
-            let a = g.w.h.custody_attest(&by, &record, &shown)?;
+            let confirmed = g.w.h.custody_decode(&record)?;
+            let a = g.w.h.custody_attest(&by, &record, &shown, &confirmed)?;
             Ok(!a.attestation.signature.is_empty())
         });
         assert_eq!(got, revoked(when), "{name}");

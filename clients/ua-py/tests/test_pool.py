@@ -963,7 +963,7 @@ class PoolPayment(PoolRows):
         a_k = D["seeds"][0]["versions"][0]["addresses"][0]["a"]
         hashes = [hx(kk(b(v["kemPk"]))) for v in D["paymentKem"][0]["versions"][:2]]
         rows = s["rows"]
-        self.assertEqual(len(rows), 19)
+        self.assertEqual(len(rows), 23)
         for r in rows:
             body = {"words": r["words"], "code": r["code"], "chainUid": s["chainUid"], "payee": r["payee"]}
             body.update({"token": s["token"], "seq": r["seq"], "agreed": r["agreed"]})
@@ -1010,6 +1010,10 @@ class PoolCustodyAttest(PoolRows):
                 rec = {"request": {"record": r["record"], "registered": reg}}
             shown = {"msig": sc["msig"], "member": twin["attestation"]["message"]["member"], "role": role}
             st_, o = self.spend_cmd(s, "poolCustodyAttest", {"record": rec, "shown": shown}, h)
+            if st_ == "":  # the decoded record first, then the attestation over it (Codex P4-3)
+                st_, o = self.spend_cmd(
+                    s, "poolCustodyAttest", {"record": rec, "shown": {**shown, "record": o["record"]}}, h
+                )
             if r["outcome"] == "Argument":
                 self.assertEqual((st_, o), ("UAArgument", None), r["name"])
                 continue

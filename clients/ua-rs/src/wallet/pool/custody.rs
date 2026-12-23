@@ -34,6 +34,7 @@ use serde_json::{json, Value};
 pub(super) const DEPOSIT_FIELDS: &str = "bytes32 chainUid,bytes32 depositor,uint64 denomination,bytes32 rightPair,bytes16 salt,uint64 nonce,bytes32 deliveryHash,uint64 validUntilBlock";
 
 /// The record a member attests, by its named fields.
+#[derive(Clone, Copy)]
 pub enum CustodyRecord<'a> {
     /// Role 1: the prepared public deposit (the signed `ZetherPoolDepositPublic`'s fields, `chainUid` and `deliveryHash`
     /// included), the payee's request terms it was built on (`None`: a self-deposit), its delivery, and whether the
@@ -159,14 +160,33 @@ impl ZetherPoolSpend {
     /// given delivery's, the deposit this handle's (`depositor`, `chainUid`); role 2, the record's key is this seed's key
     /// of `(ua, 1, version)`; role 3, Task 12's same-seed check (`a_k` and the version's key from this seed). Otherwise
     /// `Argument`, nothing signed; a key with no member id (a MuSig2 participant, a non-EVM native key) `Argument`.
+    /// `confirmed`: the record's decoded fields as the member was shown them ([`ZetherPoolSpend::custody_decode`]), equal
+    /// to the ones rebuilt here, else `Argument`, nothing signed (Codex P4-3).
     pub fn custody_attest(
         &self,
         key: &dyn Signer,
         record: CustodyRecord<'_>,
         terms: &CustodyShown,
+        confirmed: &Value,
     ) -> Result<CustodyAttested> {
         self.same_wallet(key)?;
-        let (role, record_digest, shown) = match record {
+        let (role, record_digest, shown) = self.rebuild(record)?;
+        let who = attesting(key, self.ua, terms, role)?;
+        if shown != *confirmed {
+            return Err(Error::Argument);
+        }
+        attest(PoolFamily::Zether, key, &who, record_digest, shown)
+    }
+
+    /// The decoded fields of `record` that [`ZetherPoolSpend::custody_attest`] rebuilds and compares with the ones it is
+    /// handed: what the member is shown, and confirms, before it attests. Nothing signed; the same refusals.
+    pub fn custody_decode(&self, record: CustodyRecord<'_>) -> Result<Value> {
+        Ok(self.rebuild(record)?.2)
+    }
+
+    /// The record's role, its digest attested and its decoded fields, once this seed built it.
+    fn rebuild(&self, record: CustodyRecord<'_>) -> Result<(u8, Word, Value)> {
+        Ok(match record {
             CustodyRecord::Deposit {
                 domain,
                 deposit,
@@ -189,9 +209,7 @@ impl ZetherPoolSpend {
                 let (d, shown) = request_record(self, record, registered)?;
                 (3, d, shown)
             }
-        };
-        let who = attesting(key, self.ua, terms, role)?;
-        attest(PoolFamily::Zether, key, &who, record_digest, shown)
+        })
     }
 
     /// The signed `ZetherPoolDepositPublic` of `deposit` once this seed built it (role 1's checks).

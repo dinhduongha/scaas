@@ -177,7 +177,8 @@ pub struct AspRecord {
 }
 
 /// `Argument` unless `root` is one of the token's `known` roots (`poolRoots()`, `poolAspRoots()`): the check every rebuilt
-/// tree or list passes before its paths are used.
+/// tree or list passes before its paths are used. `known` is the ring as the token holds it now: its live entries, as many
+/// as it has written; once the ring has wrapped and restarted, a root it overwrote is no longer known (Codex P2-8).
 pub fn root_known(root: &Elem, known: &[Elem]) -> Result<()> {
     known.contains(root).then_some(()).ok_or(Error::Argument)
 }

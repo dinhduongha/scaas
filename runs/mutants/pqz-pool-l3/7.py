@@ -64,7 +64,8 @@ TASKS["7"] = [
         # the stored key Q alone taken as a stored kind's key data (the blob's keyRest dropped): the whole key data's
         # row no longer verifies (with the blob withheld, the id check alone refuses Q: the fallback is equivalent)
         "published-accepts-q-alone",
-        [(_PUB, "        _ => [reads.data(&key_ptr)?, rest].concat(),", "        _ => reads.data(&key_ptr)?.to_vec(),")],
+        # re-anchored in part B's B1 (`registered`)
+        [(_PUB, "        _ => [reads.data(&key_ptr)?, &rest].concat(),", "        _ => reads.data(&key_ptr)?.to_vec(),")],
         _t7("musig2_verified_from_key_data_refused_with_only_q"),
         "musig2 not verified from the whole key data",
     ),

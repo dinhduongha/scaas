@@ -194,7 +194,8 @@ TASKS["9"] = [
     ("custody-member-from-callers-list", [(_R, "    if !msig_ids(msig, of.first, of.current)?.contains(&m.id) {", "    if false {")], _t9("member_of_the_msigs_own_structure_only"), "an outsider in the members as read"),
     ("custody-disabled-slot", [(_R, "        .filter(|(_, i)| slot_enabled(&enabled, *i))\n", "        .filter(|(_, i)| true || slot_enabled(&enabled, *i))\n")], _t9("member_of_the_msigs_own_structure_only"), "A's slot enabled: false"),
     ("custody-key-data-unbound", [(_R, "crate::derive_ua(m.kind, &m.key_data, false).ok() != Some(m.id)", "m.key_data.is_empty()")], _t9("ua_member_key_data_bound_to_its_id"), "another key under B's id"),
-    ("custody-check-request-of-another-ua", _off("(record.ua, record.family) != (*msig, FAMILY)", pad=" " * 12), _MSIG, "A/request: another ua"),
+    # re-anchored in part B's B2 (the condition also refuses `k = 0`)
+    ("custody-check-request-of-another-ua", _off("(record.ua, record.family) != (*msig, FAMILY) || record.k == 0", pad=" " * 12), _MSIG, "A/request: another ua"),
     ("custody-check-kem-of-another-ua", _off("(k.ua, k.family) != (*ua, family)", _R, "    "), _MSIG, "A/kem: another ua"),
     ("custody-check-kem-hash-not-the-keys", _off("crate::keccak256(&k.kem_pk) != k.kem_pk_hash", _R, "    "), _MSIG, "a hash not the key's"),
     # review round 1: M1, M2 (the cosigner's reads and the request's word), M3 (what already held), M4 (the order)

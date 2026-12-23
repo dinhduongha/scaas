@@ -554,8 +554,7 @@ fn attesting_rows() {
                 registered: &reg,
             },
         };
-        let got =
-            s.h.custody_attest(&key, rec, &terms(&s.h, &key, num(&r["role"]) as u8));
+        let got = attest_confirmed(&s.h, &key, rec, &terms(&s.h, &key, num(&r["role"]) as u8));
         let n = key.1.load(Ordering::SeqCst);
         if r["outcome"] == "Argument" {
             assert_eq!((code(got), n), ("Argument".into(), 0), "{}", r["name"]);
@@ -569,6 +568,28 @@ fn attesting_rows() {
         let twin = check_row(&format!("role{}/native", r["role"]));
         assert_eq!(*a, attestation(&twin["attestation"]), "{}", r["name"]);
         assert_eq!(got.record["role"], r["role"], "{}", r["name"]);
+        // Codex P4-3: the decoded record the member confirms, each field changed alone: refused, nothing signed
+        let decoded = s.h.custody_decode(rec).unwrap();
+        assert_eq!(
+            decoded, got.record["record"],
+            "{}: the fields attested",
+            r["name"]
+        );
+        let rows = each_leaf_changed(&decoded);
+        assert!(rows.len() >= 3, "{}: fields to change", r["name"]);
+        for (path, changed) in rows {
+            let k2 = Counting(&s.a, AtomicUsize::new(0));
+            let role = num(&r["role"]) as u8;
+            let e =
+                s.h.custody_attest(&k2, rec, &terms(&s.h, &k2, role), &changed);
+            let n = k2.1.load(Ordering::SeqCst);
+            assert_eq!(
+                (code(e), n),
+                ("Argument".into(), 0),
+                "{}: {path}",
+                r["name"]
+            );
+        }
     }
 }
 fn kem_record_or_none(r: &Value) -> Option<PaymentKemRecord> {
@@ -585,19 +606,19 @@ fn ua_member_attests_by_ua_message() {
     let s = scene();
     let t = typed();
     let r = &t["custody"]["attesting"][0];
-    let got =
-        s.h.custody_attest(
-            &s.b,
-            CustodyRecord::Deposit {
-                domain: &domain_of(&r["domain"]),
-                deposit: &r["deposit"],
-                payee: None,
-                delivery: &r["delivery"],
-                creator: false,
-            },
-            &terms(&s.h, &s.b, 1),
-        )
-        .unwrap();
+    let got = attest_confirmed(
+        &s.h,
+        &s.b,
+        CustodyRecord::Deposit {
+            domain: &domain_of(&r["domain"]),
+            deposit: &r["deposit"],
+            payee: None,
+            delivery: &r["delivery"],
+            creator: false,
+        },
+        &terms(&s.h, &s.b, 1),
+    )
+    .unwrap();
     let row = check_row("role1/ua");
     assert_eq!(got.attestation, attestation(&row["attestation"]));
     let asked = CustodyAsked::Deposit {
@@ -618,7 +639,8 @@ fn attesting_call_takes_no_digest() {
     let dom = domain_of(&r["domain"]);
     let call = |dep: &Value| {
         let key = Counting(&s.a, AtomicUsize::new(0));
-        let c = code(s.h.custody_attest(
+        let c = code(attest_confirmed(
+            &s.h,
             &key,
             CustodyRecord::Deposit {
                 domain: &dom,
@@ -655,7 +677,8 @@ fn role1_payee_deposit_attested_for_its_payee_only() {
     let r = &t["custody"]["attesting"][0];
     let dom = domain_of(&r["domain"]);
     let call = |dep: &Value, p: Option<&PayeeTerms>| {
-        s.h.custody_attest(
+        attest_confirmed(
+            &s.h,
             &s.a,
             CustodyRecord::Deposit {
                 domain: &dom,
@@ -699,7 +722,8 @@ fn role3_foreign_seed_refused_whatever_its_word() {
     ));
     let call = |q: &PaymentRequestRecord, reg: &Word| {
         let key = Counting(&s.a, AtomicUsize::new(0));
-        let c = code(s.h.custody_attest(
+        let c = code(attest_confirmed(
+            &s.h,
             &key,
             CustodyRecord::Request {
                 record: q,
@@ -755,4 +779,53 @@ fn ua_member_key_data_bound_to_its_id() {
         ..a.clone()
     };
     assert_eq!(code(check(&[], &ms, &asked, &by_d)), "Argument");
+}
+
+/// `custody_attest` with the record's decoded fields as `custody_decode` gives them, the fields the member confirms
+/// (Codex P4-3); a record the rebuild refuses has none, and is refused before they are compared.
+fn attest_confirmed(
+    h: &scaas_ua::wallet::ZetherPoolSpend,
+    key: &dyn scaas_ua::wallet::Signer,
+    r: scaas_ua::wallet::CustodyRecord<'_>,
+    t: &scaas_ua::wallet::CustodyShown,
+) -> scaas_ua::wallet::Result<scaas_ua::wallet::CustodyAttested> {
+    let confirmed = h.custody_decode(r).unwrap_or_default();
+    h.custody_attest(key, r, t, &confirmed)
+}
+
+/// Every leaf of a JSON value, each changed alone (a string's last character, a number + 1, a boolean flipped, a null set).
+fn each_leaf_changed(v: &Value) -> Vec<(String, Value)> {
+    fn walk(v: &Value, path: &str, root: &Value, out: &mut Vec<(String, Value)>) {
+        match v {
+            Value::Object(m) => {
+                for (k, x) in m {
+                    walk(x, &format!("{path}/{k}"), root, out)
+                }
+            }
+            Value::Array(a) => {
+                for (i, x) in a.iter().enumerate() {
+                    walk(x, &format!("{path}/{i}"), root, out)
+                }
+            }
+            leaf => {
+                let changed = match leaf {
+                    Value::String(s) => {
+                        let mut t = s.clone();
+                        let last = t.pop().unwrap_or('0');
+                        t.push(if last == '0' { '1' } else { '0' });
+                        Value::String(t)
+                    }
+                    Value::Number(n) => serde_json::json!(n.as_u64().unwrap_or(0) + 1),
+                    Value::Bool(b) => Value::Bool(!b),
+                    _ => serde_json::json!(0),
+                };
+                let mut r = root.clone();
+                *r.pointer_mut(path).unwrap() = changed;
+                out.push((path.to_string(), r));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(v, "", v, &mut out);
+    out
 }

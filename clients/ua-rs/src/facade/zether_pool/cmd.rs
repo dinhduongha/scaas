@@ -2011,46 +2011,47 @@ impl ZetherPoolSpend {
                 json!({"circuitId": r.circuit_id, "fields": r.fields, "public": hx(&r.public)})
             }
             "poolCustodyAttest" => {
+                let r = f.obj("record", &["deposit", "kemRecord", "request"])?;
+                if r.0.len() != 1 {
+                    return Err(Error::Argument);
+                }
+                let (domain, payee, kem, req, registered);
+                let record = if let Some(d) = r.opt("deposit") {
+                    let d = of(d, &["domain", "deposit", "payee", "delivery", "creator"])?;
+                    domain = pool_domain(d.v("domain")?)?;
+                    payee = opt_payee(d.opt("payee"))?;
+                    CustodyRecord::Deposit {
+                        domain: &domain,
+                        deposit: d.v("deposit")?,
+                        payee: payee.as_ref(),
+                        delivery: d.v("delivery")?,
+                        // absent: `LINEAGE` (a `CREATOR` deposit for another owner then does not rebuild: refused)
+                        creator: d.opt_bool("creator")?,
+                    }
+                } else if let Some(k) = r.opt("kemRecord") {
+                    kem = kem_record(k)?;
+                    CustodyRecord::KemRecord(&kem)
+                } else {
+                    let q = r.obj("request", &["record", "registered"])?;
+                    (req, registered) = (request_record(q.v("record")?)?, q.word("registered")?);
+                    CustodyRecord::Request {
+                        record: &req,
+                        registered: &registered,
+                    }
+                };
+                // the decoded fields the member is shown first (Codex P4-3): `shown` without its `record` is that call,
+                // which signs nothing; the attestation takes them back as `shown.record`
+                let s = f.obj("shown", &["msig", "member", "role", "record"])?;
+                let Some(confirmed) = s.opt("record") else {
+                    return Ok(json!({"record": self.custody_decode(record)?}).to_string());
+                };
                 let key = *h.signers.first().ok_or(Error::Argument)?;
-                let s = f.obj("shown", &["msig", "member", "role"])?;
                 let shown = CustodyShown {
                     msig: s.word("msig")?,
                     member: s.word("member")?,
                     role: s.u8("role")?,
                 };
-                let r = f.obj("record", &["deposit", "kemRecord", "request"])?;
-                if r.0.len() != 1 {
-                    return Err(Error::Argument);
-                }
-                let a = if let Some(d) = r.opt("deposit") {
-                    let d = of(d, &["domain", "deposit", "payee", "delivery", "creator"])?;
-                    let domain = pool_domain(d.v("domain")?)?;
-                    let payee = opt_payee(d.opt("payee"))?;
-                    self.custody_attest(
-                        key,
-                        CustodyRecord::Deposit {
-                            domain: &domain,
-                            deposit: d.v("deposit")?,
-                            payee: payee.as_ref(),
-                            delivery: d.v("delivery")?,
-                            // absent: `LINEAGE` (a `CREATOR` deposit for another owner then does not rebuild: refused)
-                            creator: d.opt_bool("creator")?,
-                        },
-                        &shown,
-                    )?
-                } else if let Some(k) = r.opt("kemRecord") {
-                    self.custody_attest(key, CustodyRecord::KemRecord(&kem_record(k)?), &shown)?
-                } else {
-                    let q = r.obj("request", &["record", "registered"])?;
-                    self.custody_attest(
-                        key,
-                        CustodyRecord::Request {
-                            record: &request_record(q.v("record")?)?,
-                            registered: &q.word("registered")?,
-                        },
-                        &shown,
-                    )?
-                };
+                let a = self.custody_attest(key, record, &shown, confirmed)?;
                 json!({"attestation": attestation_json(&a.attestation), "record": a.record})
             }
             _ => return Err(Error::Argument),
