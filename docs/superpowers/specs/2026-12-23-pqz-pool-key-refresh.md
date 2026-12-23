@@ -99,10 +99,17 @@ Nothing is refreshed, no read is keyed by a match, and the cost follows the appe
 2. Step B accepts `recipientKeyVersion` equal to **the record's version or the current one**, anything else
    `StaleKeyVersion`. At the record's version the credit lands under a version that may be superseded.
 3. That is an exception to CTR-PQZ-0031's "credits go to `current`", an owner rule, for this one path. The state
-   is kept per `(ua, version)` and a stale version may still be rolled over and migrated by its holder, so the
-   payout is not lost; the recipient reads it with a key its seed still derives.
+   is kept per `(ua, version)`, so the payout is not lost and the recipient reads it with a key its seed still
+   derives; what it takes to spend it is the first cost below.
 
-**What it costs.** One owner rule gains an exception. A recipient that rotated because its old PQZ key leaked has
+**What it costs.** One owner rule gains an exception. **Every recipient that rotated between step A and step B
+pays one more operation.** A balance under a superseded version pays no one but its holder: `PqzCore._receiver`
+allows a debit from a version other than the current one only with `from == to`, the credit going to
+`(from, current)`, and refuses every other receiver with `StaleKeyVersion`; a multi-recipient transfer and a burn
+with an amount from a stale version are refused the same way. So such a payout is spendable only after a
+rollover, which reads no key (CTR-PQZ-0031), and one migration to the current version, with its own proof and its
+own fee. Under today's rule the spender carries the rotation (a stale attempt and a rebuild); under this one the
+recipient does. A recipient that rotated because its old PQZ key leaked has
 that one payout's amount readable by whoever holds the old key; nothing can be moved with it, since a debit needs
 the UA's signature. The spender cannot tell that case from a routine rotation, so the note recommends the record's
 version always, and the current one only for the two remedies of §1.
@@ -115,7 +122,13 @@ In the remedy case of [PKR-0005](#PKR-0005), nothing to a node, and to the recip
 
 <a id="PKR-0001"></a>**PKR-0001 — A pending record's recipient key is read once, with its page.** For every
 step-A record a page shows as not consumed, matched or not, the reader takes the key entry of
-`(recipient, recipientKeyVersion)` at the token's scope, on the page's own schedule and under its read policy. It
+`(recipient, recipientKeyVersion)` at the token's scope, on the page's own schedule and under its read policy.
+*Premise: a registered version never changes.* `setPqzScopedKey` accepts `version == latest + 1` only
+(`UARegistryAuxLib._scopedNext`, `UAPqzKeyVersion`), writes the key and the opening KEM key once as SSTORE2
+pointers, and no entry of the registry rewrites or removes a stored version; so the bytes at
+`(ua, scope, version)` are the same at every later block of the same chain, and one read is enough. A reorg below
+the pin is the one case that can change them: then the pin's checkpoint is no longer canonical, PKR-0002 refuses
+the entry, and the scan's reread brings the record's page and its entry again. It
 replaces "the current key record of the recipient it names … at every incremental read while the obligation
 pends" of "Which keys"; the rest of that rule stands. No later read asks for a recipient's key again.
 *Test:* a recording node, two wallets over the same pages, one owning a pending record and one not: the two
@@ -128,15 +141,54 @@ scope, the opening KEM key with `openKemHash`, bound by an authenticated local r
 block hash of the pin it was read at and the sources that returned it
 ([ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#delivery-replay-policy)'s form). Before anything is sealed or
 proven with it: its pin's checkpoint is canonical; its sources are eligible under the **current** decryption-read
-policy ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)); the bytes hash to the recorded hashes; and the entry
-has the registration evidence [PTX-0043](2026-12-22-pqz-taxed-payment.md#PTX-0043) asks of a key a payment
-encrypts to, the UA's signed scoped record, which covers `openKemHash`. An entry that fails one is not used and
-is read again by the read-policy case of the scan, from position 0, never by a read of its own.
-*Test:* the W3-1 case: source B returns the genuine PQZ key and its own opening KEM key, then leaves the eligible
-list: nothing is sealed, the entry is discarded, and the reread is the scan's from 0; the control with B eligible
-and an honest key seals. A substituted opening KEM key under a genuine scoped record is refused by the evidence
-check with B still eligible. Mutants: eligibility checked at read time only; the opening KEM key left out of the
-hash comparison.
+policy ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)); and the bytes hash to the recorded hashes. An entry
+that fails one is not used and is read again by the read-policy case of the scan, from position 0, never by a
+read of its own.
+
+*What this evidence is, and is not (for now).* It is the source's word: a named or default node alone, or the
+agreeing group of the majority option, as [PTX-0043](2026-12-22-pqz-taxed-payment.md#PTX-0043) accepts a build
+read today. It is not the UA's signature. `setPqzScopedKey` checks the UA's signed scoped record, which covers
+`openKemHash`, and then keeps in state the key's pointer, `scopedPopHash` and the opening KEM key's pointer; the
+record's signature and its `validUntilBlock` go to the event `UAPqzScopedKeyAdded` only. A wallet that reads state
+cannot recompute and check that record, so **it cannot tell a substituted opening KEM key by itself**. What a
+lying eligible source (the one node, or every member of the agreeing group) can do:
+
+- return its own opening KEM key for a recipient or an auditor: the token checks an opening's length and hash
+  only, so step B lands, the liar opens that payout's opening and the recipient cannot; not detected by the
+  spender, and not recoverable by it;
+- return its own PQZ key: the statement then names a key the registry does not hold and the token refuses it, but
+  the ciphertexts built for it are already with a relayer or a verifier, and the liar reads the amount there;
+- withhold or delay an entry: the operation waits, nothing is revealed.
+
+A source that is not eligible, or one node of three under the majority option, can do none of the first two.
+This is the trust every read that feeds a decryption already has; the note adds none and removes none.
+
+*The three ways to close it.* (i) Keep the source's word, as above. (ii) Read the event as well: a node that
+pruned its logs cannot serve it, a missing log cannot be told from a withheld one, state holds no registration
+block so the query is a range scan from the registry's deployment or a topic filter many nodes cap, and the
+entry of every pending record then costs a log query beside its three reads; R-c and R-d would hang on log
+retention. Not recommended. (iii) The registry keeps in state what the check needs, the stored signature bytes
+and `validUntilBlock` of each scoped version, as `setPqzKey` already keeps `pqzKeySig` for the registry key: one
+more SSTORE2 write of the signature's length (set by the holder's kind; an `msig` holder's is the longest) and
+one word per registration, gas to be measured. A reader then recomputes `pqzScopedKeyRecordDigest` from the
+entry and checks the UA's signature; a lying source is left with withholding. It serves every payment that seals
+an opening, not the pool alone.
+
+**Recommended: (i) now, (iii) as the end state**, built with the registry's pre-freeze changes; when (iii) lands,
+the signature check joins the list above and the first two bullets close. The check needs the holder's
+verification key authenticated by the UA itself, as `_portableOk` has it on chain: to confirm in the review for
+each holder kind.
+
+*Test (for now, way (i)):* the W3-1 case: source B returns the genuine PQZ key and its own opening KEM key, then
+leaves the eligible list: nothing is sealed, the entry is discarded, and the reread is the scan's from 0; the
+control with B eligible and an honest key seals. Under the majority option with three nodes, B alone substituting
+the opening KEM key is outvoted or the read ends `EndpointNoMajority`, and nothing is sealed to B's key. The
+stated limit, pinned as a test so that nobody reads more into the rule: B as the single eligible node
+substituting the opening KEM key is **not** refused. Mutants: eligibility checked at read time only; the opening
+KEM key left out of the hash comparison; the agreement taken per field instead of over the whole entry.
+*Test (end state, way (iii), with the registry change):* a substituted opening KEM key under a genuine scoped
+record is refused by the signature check with B still eligible and alone; a genuine record of another version or
+scope is refused the same way.
 
 <a id="PKR-0003"></a>**PKR-0003 — Step B uses the record's version; the link uses no recipient key** (R-d). Step
 B is built with the entry of PKR-0001 and names the record's `recipientKeyVersion`; a later rotation of the
@@ -176,10 +228,11 @@ lands at the record's version; the trace equals that of a restored wallet that o
 ## 6. Open points for the review
 
 1. **The exception to CTR-PQZ-0031** (§4): is a credit under a superseded version acceptable on this path, with
-   the leak case named there? The owner's. To confirm in the contract's code: that a credit queued under a stale
-   version rolls over and migrates as an older balance does.
-2. **PKR-0002's registration evidence**: PTX-0043 defines it for the taxed payment; whether the registry keeps
-   what a later reader needs to check a scoped record's signature for every key class is to be confirmed there.
+   the leak case and the recipient's extra migration named there? The owner's.
+2. **PKR-0002's evidence**: for now the source's word, with the limit stated there; the end state needs the
+   registry to keep each scoped version's signature and `validUntilBlock` in state (way (iii)), the owner's with
+   the pre-freeze registry changes. To confirm in the review: that a reader can authenticate the holder's
+   verification key from the UA for every holder kind.
 3. **The remedy case without a channel** (PKR-0005): a recipient that rotates and cannot reach the spender. Way
    B's slow pass could serve it at `3 × 64` reads an incremental read; left out as long as nobody needs it.
 4. **The taxed step B** ([its spec](2026-12-22-pqz-pool-taxed-payment.md)) names three recipients' key versions
@@ -194,7 +247,9 @@ Way B, with W3's corrections, and its limits stated:
 - every wallet reads, at each incremental read, the entries of the 64 newest pending records and of the next 64
   of a pass over all pending records in spend-log order; the pass has a fixed upper cursor, the pending count at
   the pin where it started, and the next pass starts when it ends (R-c);
-- each entry under PKR-0002 (R-a); the link and a native payout wait for no recipient entry (R-d);
+- each entry under PKR-0002 (R-a), with the same limit: the source's word until the registry keeps the scoped
+  record's signature in state, so the fallback closes nothing of that gap and reads the current entries far more
+  often through it; the link and a native payout wait for no recipient entry (R-d);
 - a stale attempt reads nothing; it waits for the entry to be read at a pin after the refusal's block, a minimum
   fixed when the wait starts (R-b, R-c);
 - the limits: 384 reads at every incremental read for every wallet, whatever it owns; a stale payout outside the
