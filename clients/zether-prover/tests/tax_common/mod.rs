@@ -7,7 +7,7 @@ use rand_chacha::rand_core::SeedableRng;
 use rand_chacha::ChaCha20Rng;
 use serde_json::Value;
 use zether_prover::curve::{Bls12381, Fr, G};
-use zether_prover::elgamal::encrypt;
+use zether_prover::elgamal::{encrypt, Ciphertext};
 use zether_prover::keys::ZetherKey;
 use zether_prover::tax::{Amounts, Block, PPM};
 use zether_prover::tax_proof::TaxPayment;
@@ -68,6 +68,11 @@ pub fn key(account: u32) -> ZetherKey<C> {
     ZetherKey::conf(&[7u8; 64], 60, account).unwrap()
 }
 
+/// `acc` of account 0 holding `balance`.
+pub fn acc_of(balance: u64) -> Ciphertext<C> {
+    encrypt(&key(0).y, balance, &Fr::<C>::from(987_654_321u64)).unwrap()
+}
+
 /// A payment of `a` from account 0 to accounts 1, 2 and, with a fee leg, 3 under `b`'s terms, its party words set; `extra`
 /// is what stays of the balance.
 pub fn payment(b: &Block, a: Amounts, auditor: bool, extra: u64) -> TaxPayment<C> {
@@ -107,7 +112,7 @@ pub fn payment(b: &Block, a: Amounts, auditor: bool, extra: u64) -> TaxPayment<C
         relay_fee: fee_leg.then_some((fee_payee.y, a.f)),
         token_auditor: if auditor { key(9).y } else { G::<C>::zero() },
         auditor,
-        acc: encrypt(&key(0).y, balance, &Fr::<C>::from(987_654_321u64)).unwrap(),
+        acc: acc_of(balance),
         balance,
         reference: None,
         envelopes: Vec::new(),

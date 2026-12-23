@@ -12,7 +12,7 @@ use crate::curve::{generator, keccak256, secret_mul, ua_of, Fr, ZCurve, G};
 use crate::elgamal::Ciphertext;
 use crate::keys::ZetherKey;
 use crate::nonce::Nonces;
-use crate::tax::{fr_of, is_wide, Amounts, Block, Check, Range, Ranges, TaxStatement};
+use crate::tax::{fr_of, is_wide, Amounts, Block, Body, Check, Range, Ranges, TaxStatement};
 use crate::tax_build::{
     env_hash, seal_envelope, seed_pay, tax_salt_context, Envelope, EnvelopeContext, EnvelopeSalt,
     EnvelopeTo, PayRef, Role, FAMILY_ZETHER_POOL,
@@ -158,7 +158,9 @@ impl<C: ZCurve> Fold<C> {
     }
 }
 
-/// The reference verifier (ZTX-0011's decoder, ZTX-0016's refusals, ZTX-0014's one MSM). The transcript on success.
+/// The reference verifier: ZTX-0011's decoder, ZTX-0016's refusals, ZTX-0014's one MSM, and nothing else, so its answer is
+/// the one the chain's verifier gives. What the token keeps itself is [`TaxStatement::token_rules`]. The transcript on
+/// success.
 /// `gens`: [`Gens::wide`] for any statement; [`Gens::new`] serves one whose block lists no 128-bit proof, and on another
 /// answers [`ZError::Generators`], the caller's fault and no verdict.
 pub fn verify_tax<C: ZCurve>(
@@ -176,8 +178,8 @@ fn verify_but<C: ZCurve>(
     proof: &[u8],
     skip: Option<Check>,
 ) -> Result<(Transcript, Fr<C>), ZError> {
-    let (st, fee) = TaxStatement::<C>::decode_but(statement, skip)?;
-    st.validate_but(skip)?;
+    let st = Body::<C>::decode(statement, skip)?;
+    st.refusals(skip)?;
     let ranges = st.block.range_list();
     let n = check_gens(gens, &ranges)?;
     let p = TaxProof::<C>::decode(proof, &ranges)?;
@@ -229,7 +231,9 @@ fn verify_but<C: ZCurve>(
             // E6_j  [z_vj]G + [z_tj]Y_a − [c]C_aud_j − A_aud_j        E6′_j  [z_tj]G − [c]D_aud_j − A_Daud_j
             f.equation([(g, z.z_v), (y_a, z.z_t), (c_aud, -c), (a_aud, -one)]);
             f.equation([(g, z.z_t), (d_aud, -c), (a_daud, -one)]);
-        } else if !(z.a_aud.is_zero() && z.a_daud.is_zero() && z.z_t.is_zero()) {
+        } else if !(z.a_aud.is_zero() && z.a_daud.is_zero() && z.z_t.is_zero())
+            && skip != Some(Check::ProofWithoutAuditor)
+        {
             return Err(ZError::Verify("auditor off but A_aud, A_Daud or z_t != 0"));
         }
         // E7_j  [z_vj]G + [z_gvj]Hb − [c]V_j − A_Vj
@@ -240,7 +244,7 @@ fn verify_but<C: ZCurve>(
     f.equation([(g, z_v), (y_f, m.z_s), (c_deb, -c), (a_deb, -one)]);
     // E5  [z_b + c·fee]G + [z_x](D_acc − D_out) − [c]C_acc + [c]C_deb − A_bal
     f.equation([
-        (g, m.z_b + c * Fr::<C>::from(fee)),
+        (g, m.z_b + c * Fr::<C>::from(st.fee)),
         (d_acc, m.z_x),
         (d_out, -m.z_x),
         (c_acc, -c),
@@ -288,7 +292,8 @@ fn verify_but<C: ZCurve>(
     Ok((tr, rho))
 }
 
-/// A taxed payment to build (`mtxConfidentialPayWithTax`).
+/// A taxed payment to build (`mtxConfidentialPayWithTax`). Every amount, `balance` and the inner fee are in shielded units: an
+/// invoice's base units divided by the token's `shieldScale`.
 #[derive(Clone)]
 pub struct TaxPayment<C: ZCurve> {
     /// `fee` the public inner fee; the salt and the memo hash are the builder's.
@@ -445,13 +450,24 @@ impl<C: ZCurve> TaxPayment<C> {
         if (0..keys.len()).any(|i| keys[..i].contains(&keys[i])) {
             return Err(ZError::Tax("EQUAL_KEYS"));
         }
-        match self
+        Ok(())
+    }
+
+    /// The witness check of PTX-0002 by PTX-0012's names, with `balance` compared with `acc` before it decides one: a stale
+    /// balance is an error of its own and never `BALANCE_BELOW_TOTAL`, on which a wallet would ask for a rollover.
+    fn check_amounts(&self, key: &ZetherKey<C>) -> Result<(), ZError> {
+        const BELOW: &str = "BALANCE_BELOW_TOTAL";
+        let name = self
             .block
-            .refusal(&self.amounts(), Some(self.balance as u128))?
-        {
-            Some(name) => Err(ZError::Tax(name)),
-            None => Ok(()),
+            .refusal(&self.amounts(), Some(self.balance as u128))?;
+        if let Some(name) = name.filter(|n| *n != BELOW) {
+            return Err(ZError::Tax(name));
         }
+        let b = generator::<C>() * Fr::<C>::from(self.balance);
+        if self.acc.c - secret_mul(&self.acc.d, &key.x)? != b {
+            return Err(ZError::BadStatement("balance does not decrypt from acc"));
+        }
+        name.map_or(Ok(()), |n| Err(ZError::Tax(n)))
     }
 }
 
@@ -473,15 +489,14 @@ pub fn prove_tax<C: ZCurve, R: RngCore + CryptoRng>(
     rng: &mut R,
 ) -> Result<TaxBuilt<C>, ZError> {
     p.check(&key.y)?;
+    p.check_amounts(key)?;
     check_gens(gens, &p.block.ranges()?)?;
     let b = Fr::<C>::from(p.balance);
-    if p.acc.c - secret_mul(&p.acc.d, &key.x)? != generator::<C>() * b {
-        return Err(ZError::BadStatement("balance does not decrypt from acc"));
-    }
     let b_prime = b - Fr::<C>::from(p.amounts().total());
     let (st, mut w, envelopes) = assemble(key, p, p.values(), b_prime, rng)?;
-    st.validate()?;
+    st.token_rules(&p.token_auditor)?;
     let stmt = st.encode();
+    Body::<C>::decode(&stmt, None)?.refusals(None)?;
     draw_blinds(&stmt, &mut w, rng)?;
     let proof = prove_core(gens, &stmt, &st, &w, false, rng)?;
     Ok(TaxBuilt {

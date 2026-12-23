@@ -7,7 +7,7 @@ mod tax_common;
 
 use ark_ff::Zero;
 use rand_core::{CryptoRng, RngCore};
-use tax_common::{amounts, block, key, least, load, payment, rng, C};
+use tax_common::{acc_of, amounts, block, key, least, load, payment, rng, C};
 use zether_prover::bulletproofs::Gens;
 use zether_prover::curve::{
     encode_scalar, generator, point_len, proof_system_id, proof_system_id_multi, ua_of, Fr, G,
@@ -307,7 +307,8 @@ fn tax_id_serves_only_tax() {
 }
 
 /// ZTX-0016: any two of the sender's, the legs' and the auditor's keys equal: the builder's `EQUAL_KEYS` before a random
-/// byte, whether or not the copies are present; the verifier refuses each of the six pairs without the auditor by itself.
+/// byte, whether or not the copies are present; the verifier refuses each of the six pairs without the auditor by itself,
+/// before it reads a proof.
 #[test]
 fn tax_equal_keys() {
     let g = Gens::<C>::wide();
@@ -320,7 +321,7 @@ fn tax_equal_keys() {
     let keys = [key(0).y, p.payee.0, p.tax.0, p.relay_fee.unwrap().0];
     let pairs = [(1, 0), (2, 0), (3, 0), (2, 1), (3, 1), (3, 2)];
     let st = TaxStatement::<C>::decode(&st).unwrap();
-    st.validate().unwrap();
+    st.token_rules(&p.token_auditor).unwrap();
     for (i, j) in pairs {
         let mut q = p.clone();
         let mut s = st.clone();
@@ -336,7 +337,8 @@ fn tax_equal_keys() {
         }
         assert_eq!(refused(&q), ZError::Tax("EQUAL_KEYS"), "{i} = {j}");
         let two = ZError::BadStatement("tax: two equal keys");
-        assert_eq!(s.validate(), Err(two), "{i} = {j}");
+        let r = verify_tax(&g, &s.encode(), &pr);
+        assert_eq!(r.err(), Some(two), "{i} = {j}");
     }
     for (j, y) in keys.into_iter().enumerate() {
         for auditor in [true, false] {
@@ -344,29 +346,50 @@ fn tax_equal_keys() {
             (q.token_auditor, q.auditor) = (y, auditor);
             assert_eq!(refused(&q), ZError::Tax("EQUAL_KEYS"), "the auditor = {j}");
         }
+        // the token's rule: with the copies by the statement's key, without them by the token's own
         let mut s = st.clone();
+        assert!(s.token_rules(&y).is_err(), "the auditor = {j}");
         s.y_a = y;
-        assert!(s.validate().is_err(), "the auditor = {j}");
+        assert!(s.token_rules(&G::<C>::zero()).is_err(), "the auditor = {j}");
     }
-    // what else the verifier refuses by bytes: D_out = O, D_aud_j = O, a copy shared by two legs, a word not its key's
-    st.validate().unwrap();
+}
+
+/// The rules the token keeps itself, apart from the verifier's (ruled 2026-12-23): each broken alone is refused by
+/// `token_rules`, and none is a refusal of `verify_tax` ([`tax_negative.rs`]'s `tax_token_rules_are_not_the_verifiers`).
+#[test]
+fn tax_token_rules() {
+    let (_, b, a) = settings().remove(4);
+    let (st, _) = prove(&Gens::wide(), &payment(&b, a, true, 1), 4);
+    let st = TaxStatement::<C>::decode(&st).unwrap();
     let o = G::<C>::zero();
-    type Edit = fn(&mut TaxStatement<C>, G<C>);
+    st.token_rules(&o).unwrap();
+    type Edit = (&'static str, fn(&mut TaxStatement<C>));
     let edits: [Edit; 8] = [
-        |s, o| s.d_out = o,
-        |s, o| s.legs[1].d_aud = o,
-        |s, _| s.legs[1].d_aud = s.legs[0].d_aud,
-        |s, _| s.legs[2].c_aud = s.legs[0].c_aud,
-        |s, o| s.y_f = o,
-        |s, _| s.block.tax_account = [1; 32],
-        |s, _| s.header.binding = Binding::Unwrap([1; 32]),
-        |s, _| s.header.memo_hash = [0; 32],
+        ("tax: a party word is not its key's UA", |s| {
+            s.block.payee = [1; 32]
+        }),
+        ("tax: a party word is not its key's UA", |s| {
+            s.block.tax_account = [1; 32]
+        }),
+        ("tax: a party word is not its key's UA", |s| {
+            s.block.fee_payee = [1; 32]
+        }),
+        ("tax: a direct call with a binding word", |s| {
+            s.header.binding = Binding::Unwrap([1; 32])
+        }),
+        ("a memo hash exactly on commit-reveal", |s| {
+            s.header.memo_hash = [0; 32]
+        }),
+        ("fee without beneficiary", |s| s.header.fee = 1),
+        ("transfer with amount/recipient", |s| s.header.amount = 1),
+        ("transfer with amount/recipient", |s| {
+            s.header.recipient = [1; 32]
+        }),
     ];
-    for (i, f) in edits.into_iter().enumerate() {
+    for (name, f) in edits {
         let mut s = st.clone();
-        f(&mut s, o);
-        assert!(s.validate().is_err(), "edit {i}");
-        assert!(verify_tax(&g, &s.encode(), &pr).is_err(), "edit {i}");
+        f(&mut s);
+        assert_eq!(s.token_rules(&o), Err(ZError::BadStatement(name)));
     }
 }
 
@@ -398,6 +421,7 @@ fn tax_refused_before_the_salt() {
             0,
         );
         (p.payee.1, p.tax.1, p.balance) = (a.n, a.t, u64::MAX);
+        p.acc = acc_of(u64::MAX); // its own encryption, so the rule alone refuses
         if let Some(l) = p.relay_fee.as_mut() {
             l.1 = a.f;
         }
@@ -411,6 +435,10 @@ fn tax_refused_before_the_salt() {
     prove(&Gens::wide(), &ok, 5);
     let mut p = ok.clone();
     p.balance -= 1;
+    // a stale balance beside an account that can pay is an error of its own, never the name that asks for a rollover
+    let stale = ZError::BadStatement("balance does not decrypt from acc");
+    assert_eq!(refused(&p), stale);
+    p.acc = acc_of(p.balance);
     assert_eq!(refused(&p), ZError::Tax("BALANCE_BELOW_TOTAL"));
     type Edit = fn(&mut TaxPayment<C>);
     let edits: [Edit; 3] = [

@@ -37,6 +37,9 @@ pub fn proof_system_id_tax<C: ZCurve>() -> [u8; 32] {
 /// [`crate::tax_proof::hooks`] leaves one out, the positive control of that check's own fixture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Check {
+    OpTag,
+    ProofSystemId,
+    Length,
     Fee,
     TaxRateLo,
     TaxFloor,
@@ -50,6 +53,14 @@ pub enum Check {
     TaxClass,
     /// Two equal keys among the sender's and the legs' (ZTX-0016).
     EqualKeys,
+    DOutZero,
+    KeyZero,
+    /// `C_aud_j` or `D_aud_j` in a statement without the auditor.
+    CopyWithoutAuditor,
+    DAudZero,
+    SharedCopy,
+    /// `A_aud_j`, `A_Daud_j` or `z_tj` in a proof without the auditor: no equation reads them.
+    ProofWithoutAuditor,
     /// The range proof of table row 1 to 7 (ZTX-0013).
     Range(u8),
 }
@@ -253,7 +264,7 @@ impl Block {
     }
 }
 
-/// The hidden amounts `N`, `T`, `F` and the public inner fee.
+/// The hidden amounts `N`, `T`, `F` and the public inner fee, in shielded units (PTX-0001), never an invoice's base units.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct Amounts {
     pub n: u128,
@@ -392,77 +403,21 @@ impl<C: ZCurve> TaxStatement<C> {
         b
     }
 
-    /// ZTX-0011's order: op tag, id, `M` from `feePayee`, the length, the header's fee, the block's ranges, `taxClass`;
-    /// then the header's other words; the points last.
+    /// The verifier's decoder ([`Body::decode`]), then the header's words as the token writes them.
     pub fn decode(b: &[u8]) -> Result<Self, ZError> {
-        Self::decode_but(b, None).map(|(st, _)| st)
-    }
-
-    /// [`Self::decode`] and the header's fee word. With `skip` one check left out; the fee is then the word read, and
-    /// `header.fee` 0 when it does not fit.
-    pub(crate) fn decode_but(b: &[u8], skip: Option<Check>) -> Result<(Self, u128), ZError> {
-        let at = HEADER_LEN + BLOCK_LEN;
-        if b.len() < at + 32 {
-            return Err(ZError::BadStatement("tax statement length"));
-        }
-        if b[..32] != op_tag_tax() {
-            return Err(ZError::BadStatement("opTag"));
-        }
-        if b[32..64] != proof_system_id_tax::<C>() {
-            return Err(ZError::BadStatement("proofSystemId"));
-        }
-        let fee_payee = &b[HEADER_LEN + 64..HEADER_LEN + 96];
-        let fee_leg = fee_payee.iter().any(|&b| b != 0);
-        let m = 2 + usize::from(fee_leg);
-        if b.len() != Self::len_for(fee_leg) {
-            return Err(ZError::BadStatement("tax statement length"));
-        }
-        let fee = num(&b[288..320])?;
-        if fee >= W64 && skip != Some(Check::Fee) {
-            return Err(ZError::BadStatement("tax: fee >= 2^64"));
-        }
-        let block = Block::decode(&b[HEADER_LEN..at])?;
-        block.check_but(skip)?;
-        let class = num(&b[at..at + 32])?;
-        let in_range = (1..=MAX_TAX_CLASS as u128).contains(&class);
-        if class > 255 || !in_range && skip != Some(Check::TaxClass) {
-            return Err(ZError::BadStatement("tax: taxClass"));
-        }
-        let mut head = b[..HEADER_LEN].to_vec();
-        if fee >= W64 {
-            head[288..320].fill(0);
-        }
-        let header = Header::decode_with(&head, op_tag_tax(), proof_system_id_tax::<C>())?;
-        let mut pts = b[at + 32..].chunks_exact(point_len::<C>());
-        let mut point = || decode_point::<C>(pts.next().ok_or(ZError::BadStatement("truncated"))?);
-        let (y_f, y_a) = (point()?, point()?);
-        let acc = Ciphertext {
-            c: point()?,
-            d: point()?,
-        };
-        let (d_out, c_deb) = (point()?, point()?);
-        let legs = (0..m)
-            .map(|_| {
-                Ok(Leg {
-                    y_t: point()?,
-                    c_out: point()?,
-                    c_aud: point()?,
-                    d_aud: point()?,
-                })
-            })
-            .collect::<Result<_, ZError>>()?;
-        let st = Self {
+        let body = Body::<C>::decode(b, None)?;
+        let header = Header::decode_with(b, op_tag_tax(), proof_system_id_tax::<C>())?;
+        Ok(Self {
             header,
-            block,
-            tax_class: class as u8,
-            y_f,
-            y_a,
-            acc,
-            d_out,
-            c_deb,
-            legs,
-        };
-        Ok((st, fee))
+            block: body.block,
+            tax_class: body.tax_class,
+            y_f: body.y_f,
+            y_a: body.y_a,
+            acc: body.acc,
+            d_out: body.d_out,
+            c_deb: body.c_deb,
+            legs: body.legs,
+        })
     }
 
     pub fn auditor_on(&self) -> bool {
@@ -485,22 +440,14 @@ impl<C: ZCurve> TaxStatement<C> {
         b
     }
 
-    /// What the verifier refuses outside its equations (ZTX-0016) and the rules the token's own statement always meets.
-    pub fn validate(&self) -> Result<(), ZError> {
-        self.validate_but(None)
-    }
-
-    pub(crate) fn validate_but(&self, skip: Option<Check>) -> Result<(), ZError> {
+    /// The rules the token keeps by building the statement itself or by its own state (ZTX-0002, ZTX-0011, ZTX-0016,
+    /// ZTX-0020, ZTX-0022), which no verifier checks and [`crate::tax_proof::verify_tax`] does not either: the party words
+    /// are the keys' UAs; a direct call has no binding word; `memoHash` is a memo's hash; an inner fee names its beneficiary;
+    /// `amount` and `recipient` are 0; no party holds the token's auditor key, `token_auditor` (`O` on a token without one),
+    /// with the copies or without them. The builder and a wallet call it.
+    pub fn token_rules(&self, token_auditor: &G<C>) -> Result<(), ZError> {
         let bad = |what| Err(ZError::BadStatement(what));
         let h = &self.header;
-        self.block.check_but(skip)?;
-        let in_range = (1..=MAX_TAX_CLASS).contains(&self.tax_class);
-        if !in_range && skip != Some(Check::TaxClass) {
-            return bad("tax: taxClass");
-        }
-        if self.legs.len() != 2 + usize::from(self.block.fee_leg()) {
-            return bad("tax: the leg count is not the block's");
-        }
         if h.beneficiary == [0u8; 32] && h.fee != 0 {
             return bad("fee without beneficiary");
         }
@@ -513,18 +460,6 @@ impl<C: ZCurve> TaxStatement<C> {
         if h.memo_hash == [0u8; 32] {
             return bad("a memo hash exactly on commit-reveal");
         }
-        if self.d_out.is_zero() {
-            return bad("D_out = O");
-        }
-        let mut keys = vec![self.y_f];
-        keys.extend(self.legs.iter().map(|l| l.y_t));
-        if keys.iter().any(|k| k.is_zero()) {
-            return bad("Y = O");
-        }
-        let equal = (0..keys.len()).any(|i| keys[..i].contains(&keys[i]));
-        if equal && skip != Some(Check::EqualKeys) {
-            return bad("tax: two equal keys");
-        }
         let words = [
             self.block.payee,
             self.block.tax_account,
@@ -534,18 +469,130 @@ impl<C: ZCurve> TaxStatement<C> {
         if uas.zip(words).any(|(ua, w)| ua != w) {
             return bad("tax: a party word is not its key's UA");
         }
+        let mut keys = vec![self.y_f];
+        keys.extend(self.legs.iter().map(|l| l.y_t));
+        no_auditor_party(self.y_a, &keys)?;
+        no_auditor_party(*token_auditor, &keys)
+    }
+}
+
+/// What the verifier reads of a statement: every word and point an equation, a range or a refusal of ZTX-0011 and ZTX-0016
+/// uses. The header's other words it only absorbs.
+pub(crate) struct Body<C: ZCurve> {
+    pub fee: u128,
+    pub block: Block,
+    pub tax_class: u8,
+    pub y_f: G<C>,
+    pub y_a: G<C>,
+    pub acc: Ciphertext<C>,
+    pub d_out: G<C>,
+    pub c_deb: G<C>,
+    pub legs: Vec<Leg<C>>,
+}
+
+impl<C: ZCurve> Body<C> {
+    /// ZTX-0011's order: op tag, id, `M` from `feePayee`, the length, the header's fee, the block's ranges, `taxClass`; the
+    /// points last. `skip`: one check left out.
+    pub(crate) fn decode(b: &[u8], skip: Option<Check>) -> Result<Self, ZError> {
+        let at = HEADER_LEN + BLOCK_LEN;
+        if b.len() < at + 32 {
+            return Err(ZError::BadStatement("tax statement length"));
+        }
+        if b[..32] != op_tag_tax() && skip != Some(Check::OpTag) {
+            return Err(ZError::BadStatement("opTag"));
+        }
+        if b[32..64] != proof_system_id_tax::<C>() && skip != Some(Check::ProofSystemId) {
+            return Err(ZError::BadStatement("proofSystemId"));
+        }
+        let fee_payee = &b[HEADER_LEN + 64..HEADER_LEN + 96];
+        let fee_leg = fee_payee.iter().any(|&b| b != 0);
+        if b.len() != TaxStatement::<C>::len_for(fee_leg) && skip != Some(Check::Length) {
+            return Err(ZError::BadStatement("tax statement length"));
+        }
+        let fee = num(&b[288..320])?;
+        if fee >= W64 && skip != Some(Check::Fee) {
+            return Err(ZError::BadStatement("tax: fee >= 2^64"));
+        }
+        let block = Block::decode(&b[HEADER_LEN..at])?;
+        block.check_but(skip)?;
+        let class = num(&b[at..at + 32])?;
+        let in_range = (1..=MAX_TAX_CLASS as u128).contains(&class);
+        if class > 255 || !in_range && skip != Some(Check::TaxClass) {
+            return Err(ZError::BadStatement("tax: taxClass"));
+        }
+        let mut pts = b[at + 32..].chunks_exact(point_len::<C>());
+        let mut point = || {
+            let p = pts
+                .next()
+                .ok_or(ZError::BadStatement("tax statement length"))?;
+            decode_point::<C>(p)
+        };
+        let (y_f, y_a) = (point()?, point()?);
+        let acc = Ciphertext {
+            c: point()?,
+            d: point()?,
+        };
+        let (d_out, c_deb) = (point()?, point()?);
+        let legs = (0..2 + usize::from(fee_leg))
+            .map(|_| {
+                Ok(Leg {
+                    y_t: point()?,
+                    c_out: point()?,
+                    c_aud: point()?,
+                    d_aud: point()?,
+                })
+            })
+            .collect::<Result<_, ZError>>()?;
+        Ok(Self {
+            fee,
+            block,
+            tax_class: class as u8,
+            y_f,
+            y_a,
+            acc,
+            d_out,
+            c_deb,
+            legs,
+        })
+    }
+
+    pub(crate) fn auditor_on(&self) -> bool {
+        !self.y_a.is_zero()
+    }
+
+    /// The verifier's refusals by the points' bytes (ZTX-0016, CTR-ZTH-0037), each of what would show an amount: a key or
+    /// `D_out` that is `O`, two equal keys, an auditor copy without the auditor, and with it a `D_aud_j = O` or a copy two
+    /// legs share. The proof's own auditor-off fields are checked beside its equations.
+    pub(crate) fn refusals(&self, skip: Option<Check>) -> Result<(), ZError> {
+        let on = |c: Check| skip != Some(c);
+        let bad = |what| Err(ZError::BadStatement(what));
+        if self.d_out.is_zero() && on(Check::DOutZero) {
+            return bad("D_out = O");
+        }
+        let mut keys = vec![self.y_f];
+        keys.extend(self.legs.iter().map(|l| l.y_t));
+        if keys.iter().any(|k| k.is_zero()) && on(Check::KeyZero) {
+            return bad("Y = O");
+        }
+        let equal = (0..keys.len()).any(|i| keys[..i].contains(&keys[i]));
+        if equal && on(Check::EqualKeys) {
+            return bad("tax: two equal keys");
+        }
         for (j, l) in self.legs.iter().enumerate() {
-            if !self.auditor_on() && !(l.c_aud.is_zero() && l.d_aud.is_zero()) {
-                return bad("auditor off but C_aud or D_aud != O");
+            if !self.auditor_on() {
+                if !(l.c_aud.is_zero() && l.d_aud.is_zero()) && on(Check::CopyWithoutAuditor) {
+                    return bad("auditor off but C_aud or D_aud != O");
+                }
+                continue;
             }
-            if self.auditor_on() && l.d_aud.is_zero() {
+            if l.d_aud.is_zero() && on(Check::DAudZero) {
                 return bad("auditor on but D_aud = O");
             }
             let shared = |o: &Leg<C>| o.c_aud == l.c_aud || o.d_aud == l.d_aud;
-            if self.auditor_on() && self.legs[..j].iter().any(shared) {
+            if self.legs[..j].iter().any(shared) && on(Check::SharedCopy) {
                 return bad("two legs share C_aud or D_aud");
             }
         }
-        no_auditor_party(self.y_a, &keys)
+        Ok(())
     }
 }
