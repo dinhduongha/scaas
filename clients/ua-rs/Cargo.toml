@@ -190,7 +190,14 @@ pqz-set-n2048-kmax1024 = ["pqz-ffi?/set-n2048-kmax1024"]
 pqz-set-n2304-kmax4096 = ["pqz-ffi?/set-n2304-kmax4096"]
 pqz-set-n2560-kmax16384 = ["pqz-ffi?/set-n2560-kmax16384"]
 pqz-set-n2816-kmax65536 = ["pqz-ffi?/set-n2816-kmax65536"]
-vectors = ["wallet", "scaas-ct/vectors", "ml-kem/hazmat", "zether-prover?/hazmat", "zether-pool?/test-hooks"]
+vectors = [
+  "wallet",
+  "scaas-ct/vectors",
+  "ml-kem/hazmat",
+  "pqz-ffi?/test-hooks",
+  "zether-prover?/hazmat",
+  "zether-pool?/test-hooks",
+]
 # T10: the arena's chunks `mlock`ed and no-dump (Linux, Android), best effort, reported by `Wallet::memory_protection` and
 # `ProfileKeys::memory_protection`; a no-op off Unix (wasm32: compiled out). It locks the arena of `wallet` or `key-handles`,
 # whichever the build has (owner 2026-11-27, user-profiles O15: was `["wallet", "dep:libc"]`; every dependent that enables it

@@ -4,6 +4,7 @@ local fault apart from a refusal, and ua-rs answers it `InternalFault`."""
 
 OPENING = f"{PC}/ffi/src/opening.rs"
 PQZL = f"{PC}/ffi/src/pqzl.rs"
+RUST = f"{PC}/ffi/src/pqzl/rust.rs"
 FACADE = "clients/ua-rs/src/facade/pqz.rs"
 _FAULT = ffi("fault", "node_faults_are_status_4")
 
@@ -62,4 +63,68 @@ TASKS["F1"] = [
         uars("pqz_fault", "a_fault_is_not_an_argument"),
         "block 0",
     ),
+    (
+        "keygen-fault-is-none",
+        [
+            (
+                RUST,
+                "Err(::pqzl::Error::Memory | ::pqzl::Error::Internal) => Err(NodeFault),\n        Err(_) => Ok(None),",
+                "Err(_) => Ok(None),",
+            )
+        ],
+        _FAULT,
+        "try_keygen: Error::Memory",
+    ),
+    (
+        "dec-fault-is-none",
+        [
+            (
+                RUST,
+                "    match with_ctx(|_| ::pqzl::dec_win(s, ct, win))? {",
+                "    match with_ctx(|_| ::pqzl::dec_win(s, ct, win)).unwrap_or(Err(::pqzl::Error::Input)) {",
+            )
+        ],
+        _FAULT,
+        "one answer",
+    ),
+    (
+        "ua-rs-keygen-fault-is-argument",
+        [(FACADE, "Sk(answered(pqzl::try_keygen(seed))?)", "Sk(pqzl::keygen(seed).ok_or(Error::Argument)?)")],
+        uars("pqz_fault", "a_fault_is_not_an_argument"),
+        "one answer",
+    ),
+    *[
+        (
+            f"proven-{name}",
+            [("clients/ua-rs/src/facade/pqz/proven.rs", old, new)],
+            uars("facade_pqz_proof", "a_check_that_did_not_run_is_no_refusal"),
+            text,
+        )
+        for name, old, new, text in [
+            (
+                "verify-fault-is-argument",
+                "        Err(pqz_ffi::Error::NodeFault) => Err(Error::InternalFault),\n",
+                "",
+                "the credit by its P: call 0",
+            ),
+            (
+                "proof-fault-is-refused",
+                "    verdict(verified(\n        holder, o, rec, c, slot, window, keys, proof, blobs,\n    ))",
+                "    Ok(verified(holder, o, rec, c, slot, window, keys, proof, blobs).ok())",
+                "the credit by its P: call 0",
+            ),
+            (
+                "reencryption-fault-is-refused",
+                "return verdict(self.reencrypted(o, c, slot, &seed, blobs))\n",
+                "return Ok(self.reencrypted(o, c, slot, &seed, blobs).ok())\n",
+                "the migration: call 1",
+            ),
+            (
+                "old-key-fault-is-no-key",
+                "let Some(h) = verdict(h)? else {",
+                "let Some(h) = h.ok() else {",
+                "the migration: call 0",
+            ),
+        ]
+    ],
 ]

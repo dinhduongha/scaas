@@ -82,7 +82,7 @@ fn a_fault_is_not_an_argument() {
     debits(&w, &pk);
 }
 
-/// Ops 1, 2 and 7: the encryption of each; the first two blocks are the key's, which every call rebuilds first.
+/// Ops 1, 2 and 7: every block of the key pair, which each call rebuilds first, and of the encryption.
 #[cfg(feature = "vectors")]
 fn debits(w: &Wallet, pk: &[Vec<u8>]) {
     use pqz_ffi::stmt::PQZL_ID;
@@ -90,6 +90,7 @@ fn debits(w: &Wallet, pk: &[Vec<u8>]) {
     let hx = |b: &[u8]| format!("0x{}", hex::encode(b));
     let k = w.pqz_key(0, 0).unwrap();
     let (u, vs) = enc(&[k.pk()], &[1000]).unwrap();
+    one_answer(&k, &[&u[..], &vs[0]].concat());
     let leg = |i: usize| json!({"pk": hx(&pk[i]), "ua": hx(&[0xB0 + i as u8; 32]), "amount": 5});
     for (cmd, own) in [
         (
@@ -117,14 +118,37 @@ fn debits(w: &Wallet, pk: &[Vec<u8>]) {
         let all = sweep(|| k.call(cmd, &bytes));
         let (last, faults) = all.split_last().unwrap();
         assert!(last.is_ok(), "{cmd}: {last:?}");
-        let faults = faults.get(KEYGEN_BLOCKS..).unwrap_or_default();
-        assert!(!faults.is_empty(), "{cmd}: the encryption's block");
+        // the key pair's noise vector and its blank, then the encryption's at least
+        assert!(faults.len() > 2, "{cmd}: {} denied", faults.len());
         for (i, r) in faults.iter().enumerate() {
             assert_eq!(r.as_ref().err(), Some(&Error::InternalFault), "{cmd}: {i}");
         }
     }
 }
 
-/// the key pair's noise vector and its blank
+/// ARCH-POS-0013, beside `tests/no_oracle.rs`: with the core not running, the calls that decrypt answer every ciphertext alike,
+/// one that carries an amount and one that does not. Controls: with it running, they are told apart to the key's holder.
 #[cfg(feature = "vectors")]
-const KEYGEN_BLOCKS: usize = 2;
+fn one_answer(k: &scaas_ua::facade::pqz::PqzKey, good: &[u8]) {
+    use serde_json::json;
+    let mut bad = good.to_vec();
+    // digit 15 moved by half the plaintext's range: canonical, and the sum of its digits is negative, no amount
+    let at = pqz_ffi::stmt::PK_BYTES + 15 * 8;
+    let c = u64::from_be_bytes(bad[at..at + 8].try_into().unwrap());
+    let c = (c + pqz_ffi::stmt::Q / 2) % pqz_ffi::stmt::Q;
+    bad[at..at + 8].copy_from_slice(&c.to_be_bytes());
+    let ask = |ct: &[u8]| {
+        let req = json!({"ct": format!("0x{}", hex::encode(ct)), "window": 0});
+        k.call("dec", req.to_string().as_bytes())
+    };
+    assert!(ask(good).is_ok(), "control: an amount");
+    assert_eq!(ask(&bad).err(), Some(Error::Argument), "control: none");
+    let denied = |ct: &[u8]| {
+        SIZE.store(2 * N, SeqCst);
+        let r = ask(ct);
+        SIZE.store(0, SeqCst);
+        r.err()
+    };
+    let (g, b) = (denied(good), denied(&bad));
+    assert_eq!((&g, &b), (&Some(Error::InternalFault), &g), "one answer");
+}

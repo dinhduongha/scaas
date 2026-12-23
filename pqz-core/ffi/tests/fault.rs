@@ -87,6 +87,9 @@ fn node_faults_are_status_4() {
     holder_check_faults();
     seal_leg_faults();
     sender_enc_faults();
+    keygen_faults();
+    #[cfg(feature = "hazmat")]
+    dec_faults();
     let st = precompile(&[6, 0, 0, 0, 0]).unwrap();
     assert_eq!(st, selftest::report().unwrap().hash);
     eprintln!(
@@ -302,6 +305,58 @@ fn sender_enc_faults() {
         }
         assert_eq!(f(1), Ok(true), "{what}: again");
     }
+}
+
+/// `try_keygen` under a node fault: `Err(NodeFault)`, never the `Ok(None)` of a refused seed (which no known seed gives).
+fn keygen_faults() {
+    let ok = || pqzl::try_keygen(&[1; 32]).map(|k| k.is_some());
+    assert_eq!(ok(), Ok(true), "control");
+    pqzl::TEST_FAIL_WORKER.store(true, Relaxed);
+    let r = ok();
+    pqzl::TEST_FAIL_WORKER.store(false, Relaxed);
+    assert_eq!(r, Err(NodeFault), "try_keygen: no worker");
+    #[cfg(feature = "pqzl-rust")]
+    {
+        deny::SIZE.store(2 * pqzl::N, Relaxed);
+        let r = ok();
+        deny::SIZE.store(0, Relaxed);
+        assert_eq!(r, Err(NodeFault), "try_keygen: Error::Memory");
+    }
+    assert_eq!(ok(), Ok(true), "again");
+}
+
+/// The first coefficient of `b` plus q / 2, mod q.
+#[cfg(feature = "hazmat")]
+fn half(b: &mut [u8]) {
+    let c = u64::from_be_bytes(b[..8].try_into().unwrap());
+    b[..8].copy_from_slice(&((c + pqz_ffi::stmt::Q / 2) % pqz_ffi::stmt::Q).to_be_bytes());
+}
+
+/// `try_dec_win` under a node fault (ARCH-POS-0013): with the worker gone every ciphertext gets the one `Err(NodeFault)`, one
+/// that decrypts, one to another plaintext and one that is not canonical; with it there, the last is `Ok(None)`, as before.
+#[cfg(feature = "hazmat")]
+fn dec_faults() {
+    let k = pqzl::keygen(&[1; 32]).expect("keygen");
+    let c = pqzl::enc(&[&k.pk], &[[5; 16]], &[9; 32]).expect("enc");
+    let good: [u8; pqzl::CT_BYTES] = [&c.u[..], &c.vs[0]].concat().try_into().unwrap();
+    let mut other = good; // digit 15 of the plaintext moved by half the range: canonical still
+    half(&mut other[pqzl::PK_BYTES + 15 * 8..]);
+    let mut bad = good;
+    bad[..8].fill(0xff); // a coefficient >= q
+    let run =
+        || [&good, &other, &bad].map(|ct| pqzl::try_dec_win(&k.s, ct, 0).map(|d| d.map(|d| d.0)));
+    let r = run();
+    assert_eq!(r[0], Ok(Some([5; 16])), "control: it decrypts");
+    assert!(
+        matches!(r[1], Ok(Some(_))) && r[1] != r[0],
+        "control: another plaintext"
+    );
+    assert_eq!(r[2], Ok(None), "control: not canonical");
+    pqzl::TEST_FAIL_WORKER.store(true, Relaxed);
+    let f = run();
+    pqzl::TEST_FAIL_WORKER.store(false, Relaxed);
+    assert_eq!(f, [Err(NodeFault); 3], "try_dec_win: no worker, one answer");
+    assert_eq!(run(), r, "again");
 }
 
 /// The process's allocator with two denials for the Rust backend's faults: allocations of exactly `SIZE` bytes (after the

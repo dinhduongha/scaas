@@ -613,7 +613,8 @@ impl PqzKey {
     }
 
     /// `provenAdd`: each credit checked on its own (keyless), `{accepted, refused}`; a refused one leaves the session as it was
-    /// (owner ruling 2026-11-09, no-oracle spec §7 item 11).
+    /// (owner ruling 2026-11-09, no-oracle spec §7 item 11). A check that did not run is not a refusal: `InternalFault` for the
+    /// whole call, the session as it was (controller 2026-12-23).
     pub(super) fn proven_add(
         &self,
         sid: &[u8; 16],
@@ -666,7 +667,7 @@ impl PqzKey {
         }
         let t: Vec<u8> = s.sum.iter().flat_map(|x| x.to_be_bytes()).collect();
         let t: &[u8; CT_BYTES] = t.as_slice().try_into().map_err(|_| Error::Argument)?;
-        let value = self.with_sk(|_, sk| value(pqzl::dec(&sk.0.s, t)))?;
+        let value = self.with_sk(|_, sk| value(pqzl::try_dec_win(&sk.0.s, t, 0)))?;
         let parts: Vec<Value> = s
             .parts
             .iter()
@@ -680,7 +681,7 @@ impl PqzKey {
     }
 
     /// One credit (§4.14.3, §4.14.4): `Some((u ‖ v, kind))` when it passes, `None` refused (the session unchanged); `Argument` for
-    /// the whole call when a credit that needs its P lacks the fields of one.
+    /// the whole call when a credit that needs its P lacks the fields of one, `InternalFault` when its check did not run.
     fn check_credit(
         &self,
         o: &Open,
@@ -701,12 +702,10 @@ impl PqzKey {
         // a migration credit (3g KV-11): the holder's own UA from a version below the handle's, re-encrypted from that seed
         if c.from_ua == o.ua && rec.key_version < o.v && !c.multi {
             let _lease = self.secret.lease(); // the old seed's copy, through the re-encryption (T21 L82)
-            match self.old_seed(o, &rec, c, blobs) {
+            match self.old_seed(o, &rec, c, blobs)? {
                 Some(seed) => {
-                    return Ok(self
-                        .reencrypted(o, c, slot, &seed, blobs)
-                        .ok()
-                        .map(|ct| (ct, Kind::Migration)))
+                    return verdict(self.reencrypted(o, c, slot, &seed, blobs))
+                        .map(|r| r.map(|ct| (ct, Kind::Migration)))
                 }
                 None => {
                     return by_proof(&self.pk, o, &rec, c, slot, blobs)
@@ -718,14 +717,15 @@ impl PqzKey {
     }
 
     /// The seed of the debited version `rec.keyVersion` from the handle's own store: a derived handle's `(account, index, v_old)`,
-    /// an installed one's by the old key's hash (its record in `keyRecords`); `None` when the store holds none.
+    /// an installed one's by the old key's hash (its record in `keyRecords`); `None` when the store holds none, `InternalFault` when
+    /// deriving it did not run.
     fn old_seed(
         &self,
         o: &Open,
         rec: &Record,
         c: &Credit,
         blobs: &mut Blobs,
-    ) -> Option<Zeroizing<Vec<u8>>> {
+    ) -> Result<Option<Zeroizing<Vec<u8>>>> {
         let h = if self.account != u32::MAX {
             let (account, index, v) = (self.account, self.index, rec.key_version);
             self.secret.derive(KeyId::Pqz(account, index, v), |seed| {
@@ -735,17 +735,23 @@ impl PqzKey {
                 Ok((seed32, pk))
             })
         } else {
-            let (_, _, w) = c
-                .key_records
-                .as_ref()?
-                .iter()
-                .find(|(u, x, _)| *u == o.ua && *x == rec.key_version)?;
-            let pk = registered_key(w, blobs, o.offchain).ok()?;
-            let kh = crate::key_hash_of(crate::PQZ_SCHEME, &pk).ok()??;
+            let of = |(u, x, _): &&(Word, u64, Word)| *u == o.ua && *x == rec.key_version;
+            let Some((_, _, w)) = c.key_records.iter().flatten().find(of) else {
+                return Ok(None);
+            };
+            let Ok(pk) = registered_key(w, blobs, o.offchain) else {
+                return Ok(None);
+            };
+            let Ok(Some(kh)) = crate::key_hash_of(crate::PQZ_SCHEME, &pk) else {
+                return Ok(None);
+            };
             self.secret
                 .derive(KeyId::PqzHeld(kh), |_| Err(Error::Argument))
         };
-        h.ok()?.0.with(|s| Zeroizing::new(s.to_vec())).ok()
+        let Some(h) = verdict(h)? else {
+            return Ok(None);
+        };
+        verdict(h.0.with(|s| Zeroizing::new(s.to_vec())))
     }
 
     /// A migration credit by re-encryption: CTR-PQZ-0019's `seed_enc` of the debit `(ua, k)` from `seed32` of the debited version,
@@ -781,7 +787,7 @@ impl PqzKey {
 
 /// A credit by its sender's P (§4.14.4 steps 1–6), `holder` the key at the holder's leg (the handle's `pk`, or a quorum member's
 /// record of the quorum's): `Some(u_{g(j)} ‖ v_j)` when `pqz_ffi::precompile` accepts the rebuilt statement, `None` when a check
-/// fails; `Argument` when the credit lacks P's fields.
+/// fails; `Argument` when the credit lacks P's fields, `InternalFault` when the check did not run.
 fn by_proof(
     holder: &[u8],
     o: &Open,
@@ -797,7 +803,17 @@ fn by_proof(
     if c.header.is_none() && c.call.is_none() {
         return Err(Error::Argument);
     }
-    Ok(verified(holder, o, rec, c, slot, window, keys, proof, blobs).ok())
+    verdict(verified(
+        holder, o, rec, c, slot, window, keys, proof, blobs,
+    ))
+}
+
+/// A check's outcome: `None`, whatever refused the credit; a fault of this process is no outcome and goes to the caller.
+fn verdict<T>(r: Result<T>) -> Result<Option<T>> {
+    match r {
+        Err(Error::InternalFault) => Err(Error::InternalFault),
+        r => Ok(r.ok()),
+    }
 }
 
 /// The key of `(ua, v)` from a credit's `keyRecords` (its code in the request's blobs).
@@ -1027,14 +1043,16 @@ fn known(
     Ok(())
 }
 
-/// `pqz_ffi::precompile` (the chain's own function, panics caught) over `op ‖ statement ‖ proof` answers `…01`.
+/// `pqz_ffi::precompile` (the chain's own function, panics caught) over `op ‖ statement ‖ proof` answers `…01`;
+/// `InternalFault` when it gives no verdict.
 fn verify_p(op: u8, stmt: &[u8], proof: &[u8]) -> Result<()> {
     #[cfg(feature = "vectors")]
     VERIFIES.with(|n| n.set(n.get() + 1));
-    if pqz_ffi::precompile(&pqz_ffi::stmt::input(op, stmt, proof)) != Ok(pqz_ffi::VALID) {
-        return Err(Error::Argument);
+    match pqz_ffi::precompile(&pqz_ffi::stmt::input(op, stmt, proof)) {
+        Ok(pqz_ffi::VALID) => Ok(()),
+        Err(pqz_ffi::Error::NodeFault) => Err(Error::InternalFault),
+        _ => Err(Error::Argument),
     }
-    Ok(())
 }
 
 /// A NONE transfer's header (§4.14.4 step 4, op 1 and op 7): the call's words, the record's `p` and `shieldIn`, the debit's

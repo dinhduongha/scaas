@@ -260,7 +260,9 @@ fn publics(secret: &[u8]) -> wallet::Result<Vec<u8>> {
         .get(OPEN_KEM)
         .and_then(|s| s.try_into().ok())
         .ok_or(Error::Argument)?;
-    let key = pqzl::keygen(seed32).ok_or(Error::Argument)?;
+    let key = pqzl::try_keygen(seed32)
+        .map_err(|_| Error::InternalFault)?
+        .ok_or(Error::Argument)?;
     Ok([&key.pk[..], &op::open_kem_pk(ok)].concat())
 }
 
@@ -650,10 +652,13 @@ impl PqzKeyHandle {
     /// amount (not reachable from gated parts within `K_MAX` units).
     pub fn open_debit(&self, d: &Debit) -> Result<OpenedDebit, Refused> {
         self.debit(d, |seed, t| {
-            let key = pqzl::keygen(seed).ok_or(Refused::Input("the key"))?;
+            let key = pqzl::try_keygen(seed)
+                .map_err(|_| Refused::Input(NOT_CHECKED))?
+                .ok_or(Refused::Input("the key"))?;
             let ct: &[u8; CT_BYTES] = t.try_into().map_err(|_| Refused::Input("T"))?;
-            let (m, mut noise) =
-                pqzl::dec(&key.s, ct).ok_or(Refused::Input("T does not decrypt to an amount"))?;
+            let (m, mut noise) = pqzl::try_dec_win(&key.s, ct, 0)
+                .map_err(|_| Refused::Input(NOT_CHECKED))?
+                .ok_or(Refused::Input("T does not decrypt to an amount"))?;
             noise.zeroize();
             let balance = m
                 .iter()

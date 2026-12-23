@@ -39,6 +39,10 @@ pub struct NodeFault;
 /// Test hook (feature `test-hooks`, never in a production build): a worker that refuses every job.
 #[cfg(feature = "test-hooks")]
 pub static TEST_FAIL_WORKER: AtomicBool = AtomicBool::new(false);
+/// Test hook: the n-th core call from now finds no worker, once (0: off), so that a fault can follow calls that ran.
+#[cfg(feature = "test-hooks")]
+pub static TEST_FAIL_WORKER_AT: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
 
 /// The largest PQZL op 7 M that `crate::prove` proves on wasm32; verify has no such limit. C backend: per set
 /// (set.toml [pqzl_c] wasm_max_legs, pqz-stmt `C_WASM_MAX_LEGS`; review R4-C1: 4 for every set before, while the C
@@ -77,7 +81,9 @@ fn on_worker<R: Send>(w: &mut Option<Worker>, f: impl FnOnce() -> R + Send) -> O
     use std::panic::{catch_unwind, AssertUnwindSafe};
     use std::sync::mpsc::channel;
     #[cfg(feature = "test-hooks")]
-    if TEST_FAIL_WORKER.load(Relaxed) {
+    if TEST_FAIL_WORKER.load(Relaxed)
+        || TEST_FAIL_WORKER_AT.try_update(Relaxed, Relaxed, |n| n.checked_sub(1)) == Ok(1)
+    {
         return None;
     }
     if w.is_none() {

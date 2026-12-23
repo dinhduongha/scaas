@@ -83,19 +83,22 @@ pub mod pool;
 pub mod pqzh;
 #[cfg_attr(
     not(feature = "hazmat"),
-    doc = "Without `hazmat` neither raw decryption entry is nameable (CLI-UAL-42):",
+    doc = "Without `hazmat` no raw decryption entry is nameable (CLI-UAL-42):",
     doc = "```compile_fail,E0603",
     doc = "let _ = pqz_ffi::pqzl::dec;",
     doc = "```",
     doc = "```compile_fail,E0603",
     doc = "let _ = pqz_ffi::pqzl::dec_win;",
+    doc = "```",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = pqz_ffi::pqzl::try_dec_win;",
     doc = "```"
 )]
 #[cfg_attr(
     feature = "hazmat",
-    doc = "With `hazmat` both are `pub` (the positive control of the `compile_fail` tests without it):",
+    doc = "With `hazmat` all are `pub` (the positive control of the `compile_fail` tests without it):",
     doc = "```no_run",
-    doc = "let _ = (pqz_ffi::pqzl::dec, pqz_ffi::pqzl::dec_win);",
+    doc = "let _ = (pqz_ffi::pqzl::dec, pqz_ffi::pqzl::dec_win, pqz_ffi::pqzl::try_dec_win);",
     doc = "```"
 )]
 pub mod pqzl;

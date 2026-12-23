@@ -41,7 +41,7 @@ def is_test(f):
 # fault library (P6f Task 2: pqz-ffi's `test-hooks` for the fault child process only, publish = false, its own workspace,
 # never in the image, which build-image.sh scans)
 # the one production enabler of a guarded test feature, by owner ruling: CLI-UAL-0042 (owner 2026-11-06) gates pqz-core's raw
-# decryption (`pqzl` `decrypt_raw*`, `dec`, `dec_win`; pqz-ffi's `dec`, `dec_win`) behind `hazmat`, which `scaas-ua`'s
+# decryption (`pqzl` `decrypt_raw*`, `dec`, `dec_win`; pqz-ffi's `dec`, `dec_win`, `try_dec_win`) behind `hazmat`, which `scaas-ua`'s
 # private decrypt path enables, so it is in every ua-rs + pqz binary (the command set is the boundary). (manifest, enabler
 # package, guarded package, feature)
 ALLOWED = {("clients/ua-rs/Cargo.toml", "scaas-ua", "pqz-ffi", "hazmat")}
