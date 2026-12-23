@@ -238,15 +238,17 @@ fn a_secret_is_reached_through_the_helper_alone() {
         .map(|e| e.unwrap().file_name().into_string().unwrap())
         .collect();
     files.push("../pqz/step1.rs".to_string());
+    files.push("../pqz/leg.rs".to_string());
     files.sort();
     assert!(files.len() >= 14 && files.contains(&"slot.rs".to_string()));
     let mut given = vec![];
     for f in &files {
         let s = code_of(&source(f));
         let count = |x: &str| s.matches(x).count();
-        // the helper takes the slot's lease; an import leases the store it fills, step 1 the PQZ key's: each a `Held`, whose
+        // the helper takes the slot's lease; an import leases the store it fills, step 1 and a leg's check the PQZ key's: each a `Held`, whose
         // nesting is checked
-        let by_hand = ["slot.rs", "viewkey.rs", "../pqz/step1.rs"].contains(&f.as_str());
+        let by_hand =
+            ["slot.rs", "viewkey.rs", "../pqz/step1.rs", "../pqz/leg.rs"].contains(&f.as_str());
         assert_eq!(
             (count(".lease()"), count("Held::new(")),
             (usize::from(by_hand), usize::from(by_hand)),

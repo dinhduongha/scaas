@@ -115,7 +115,7 @@ impl PqzPoolSigner<'_> {
     }
 
     /// The wallet store of each key that signs (a nested slot's keys too), `None` for an external signer's.
-    fn stores(&self) -> Vec<Option<StoreId>> {
+    pub(super) fn stores(&self) -> Vec<Option<StoreId>> {
         match self {
             PqzPoolSigner::Ua(key) => vec![key.wallet_store()],
             PqzPoolSigner::Msig { slot, .. } => match slot {

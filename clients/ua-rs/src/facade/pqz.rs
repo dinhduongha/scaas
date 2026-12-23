@@ -84,10 +84,15 @@ use subtle::{Choice, ConstantTimeEq, ConstantTimeLess};
 use pqz_ffi::stmt::{check_ct, parse};
 use zeroize::{Zeroize, Zeroizing};
 
+/// The amount of a debit's leg, checked by the holder of the debited key (CLI-SGN-0089).
+mod leg;
 /// Path (B), the proof path (no-oracle spec §4.14; T20d4).
 mod proven;
 /// The two steps of a hidden pool deposit over op 1 (pqz-pool L3 Task 13).
 mod step1;
+pub(crate) use leg::CheckedAmount;
+#[cfg(feature = "vectors")]
+pub use leg::{LegCheck, OwnLeg};
 pub(crate) use step1::SinkLeg;
 #[cfg(feature = "vectors")]
 pub use step1::Step1Drawn;

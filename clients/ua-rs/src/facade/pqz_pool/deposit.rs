@@ -24,8 +24,10 @@
 //! **An `msig`.** Its building member builds unsigned (`by` `None`), attests (`custody_attest`, role 1), and every member,
 //! itself among them, signs its slot by a cosigner's call over the verified attestation. Those calls show and rebuild the
 //! deposit, its payee and the attesting member. They cannot see β, the commitment's opening or the delivery's key: that the
-//! note is the shown payee's is the attesting member's statement (PQP-0112). Nor can they see step 1's amount, which is in no
-//! public word: it too is that member's word, and a line of the display says so.
+//! note is the shown payee's is the attesting member's statement (PQP-0112). Step 1's amount is in no public word: a
+//! cosigner that holds the group's PQZ key gives it and the call recovers the amount from the statement and compares it before the
+//! signature ([`hidden_deposit_amount`], CLI-SGN-0089); for one that does not, the amount is that member's word too, and the display says so
+//! ([`PqzPoolAmount`]).
 //!
 //! **One wallet.** A deposit's pool handle, PQZ key and signer are of one wallet store, else `Argument` before any key use: two
 //! wallets may be open, and a UA names no seed. **An external signer (`Signer::wallet_store` `None`) passes unchecked: its caller
@@ -43,16 +45,16 @@ use super::request::{agreed, instance, pqz_key_hash, PqzPoolPayout, PqzPoolToken
 use super::slot::Leased;
 use super::tree::{pool_dom, sink_key, Trees};
 use super::typed::{payee_terms, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};
-use super::wire::PqzPoolRequest;
+use super::wire::{pool_set, PqzPoolRequest};
 use super::PqzPoolSpend;
 use crate::facade::pqz::{bind_mode, pqz_auth_message, Mode, PqzKey, Verification};
 use crate::wallet::{
-    confirmed, from_hex, pool_digest, pqz_auth_typed_data, pqz_pool_typed_data, to_hex, Error,
-    Expect, PqzPoolPayee, Result,
+    confirmed, from_hex, one_store, pool_digest, pqz_auth_typed_data, pqz_pool_typed_data, to_hex,
+    Error, Expect, PqzPoolPayee, Result,
 };
 use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
 use pqz_ffi::stmt::pool::{op_tag, Body, Flags, Header, NoteIn, PoolName, PoolStmt};
-use pqz_ffi::stmt::{u64_word, HEADER_BYTES, PK_BYTES};
+use pqz_ffi::stmt::{u64_word, HEADER_BYTES, H_CHAIN_UID, PK_BYTES};
 use serde_json::{json, Map, Value};
 use zeroize::Zeroizing;
 
@@ -77,6 +79,44 @@ pub struct PqzPoolModes {
     pub reads_agreed: bool,
 }
 
+/// The amount a cosigner of step 1 is shown, and whether it was checked: no word of the signed struct names it (CLI-SGN-0089). A
+/// checked one comes from [`hidden_deposit_amount`] alone; nothing turns a stated one into it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PqzPoolAmount {
+    amount: u64,
+    checked: bool,
+}
+
+impl PqzPoolAmount {
+    /// The building member's word: this cosigner holds no key that could check it, and the attestation binds none.
+    pub fn stated(amount: u64) -> Self {
+        let checked = false;
+        PqzPoolAmount { amount, checked }
+    }
+    pub fn amount(&self) -> u64 {
+        self.amount
+    }
+    /// Whether it was recovered from the statement's ciphertext with the group's PQZ key; else it is the building member's word.
+    pub fn checked(&self) -> bool {
+        self.checked
+    }
+}
+
+/// What a cosigner that holds the group's PQZ key `key` (of the version debited) shows of the step 1 `stmt`: the amount recovered
+/// from its credit to the sink. The key's `seed_enc` of the statement's location and salt gives the leg's randomness, the digits are
+/// read, and the leg encrypted again must be the statement's `u` and `v` byte for byte; nothing is decrypted. `Argument`, before
+/// the key's use, for a statement that is not this key's step 1. `PolicyRefused` alone says that the leg is not what the group's key
+/// makes; any other error (`KeyRevoked`, a fault) says nothing of the amount.
+pub fn hidden_deposit_amount(stmt: &[u8], key: &PqzKey) -> Result<PqzPoolAmount> {
+    let at = 32 * H_CHAIN_UID;
+    let uid = stmt.get(at..at + 32).and_then(|w| w.try_into().ok());
+    let pk_pool = sink_key(pool_set()?, &uid.ok_or(Error::Argument)?)?;
+    Ok(PqzPoolAmount {
+        amount: key.step1_amount(stmt, &pk_pool)?.get(),
+        checked: true,
+    })
+}
+
 /// One statement a wallet shows before a deposit's signature beside its terms (PQP-0114's step-1 and public-deposit rows).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PqzPoolLine {
@@ -94,9 +134,8 @@ pub enum PqzPoolLine {
         key_version: u64,
         pqz_key_hash: [u8; 32],
     },
-    /// A cosigner's of step 1: the signed struct names no amount and the attestation binds none, so the amount shown is the
-    /// building member's word alone.
-    AmountStated,
+    /// A cosigner's of step 1: the amount, and whether it was checked.
+    Amount(PqzPoolAmount),
     /// A cosigner's of a relayed step 1: the token's verification and its verifier fee are in no word of the signed struct (the
     /// envelope's binding takes their place in the header), so the ones shown are the building member's word alone.
     VerificationStated,
@@ -111,7 +150,7 @@ pub enum PqzPoolLine {
 
 /// The lines of one deposit, in the order shown: `other_owner` (a payment request is paid), `step1`, on an `msig` the vault
 /// entry of the key version step 1 debits, and for a cosigner the attesting member; `relayed`: the step 1 is bound to an
-/// envelope.
+/// envelope; `amount`: a cosigner's of step 1, checked exactly when it gives the group's PQZ key.
 pub fn deposit_lines(
     modes: PqzPoolModes,
     other_owner: bool,
@@ -119,6 +158,7 @@ pub fn deposit_lines(
     relayed: bool,
     vault: Option<(u64, [u8; 32])>,
     attested: Option<[u8; 32]>,
+    amount: Option<PqzPoolAmount>,
 ) -> Vec<PqzPoolLine> {
     let mut l = Vec::new();
     if step1 {
@@ -140,11 +180,9 @@ pub fn deposit_lines(
         });
     }
     if let Some(member) = attested {
-        if step1 {
-            l.push(PqzPoolLine::AmountStated);
-            if relayed {
-                l.push(PqzPoolLine::VerificationStated);
-            }
+        l.extend(amount.map(PqzPoolLine::Amount));
+        if step1 && relayed {
+            l.push(PqzPoolLine::VerificationStated);
         }
         l.push(PqzPoolLine::Attested {
             member,
@@ -188,7 +226,7 @@ impl PqzPoolStep1Terms {
     /// The digest of the `PqzAuth` `auth` with every word these terms name in place of its own: op 1, the sink, no public
     /// recipient. What it keeps of `auth`: `opTag`, `psid`, `sendCounter`, `p`, `salt`, `memoHash`, `bodyHash`, `proofHash`.
     /// The struct does not say `amount` (it is in the ciphertext `bodyHash` covers): the building call holds it to what it
-    /// encrypts, a cosigner's cannot ([`PqzPoolLine::AmountStated`]). Nor does a relayed one say `verification`: with
+    /// encrypts, a cosigner's to the statement where it holds the key ([`PqzPoolAmount`]). Nor does a relayed one say `verification`: with
     /// `envelope` set the header's word is the envelope's and the mode's alone ([`bind_mode`]), so another verification or
     /// verifier fee gives this same digest. The building call holds it to the account's words, a cosigner's cannot
     /// ([`PqzPoolLine::VerificationStated`]).
@@ -512,7 +550,15 @@ impl PqzPoolSpend {
         let key_version = key_version.ok_or(Error::Argument)?;
         let pqz_key_hash = pqz_key_hash(&a.key.pk())?;
         let vault = by.is_none().then_some((key_version, pqz_key_hash));
-        let lines = deposit_lines(a.modes, a.payee.is_some(), true, t.relayed(), vault, None);
+        let lines = deposit_lines(
+            a.modes,
+            a.payee.is_some(),
+            true,
+            t.relayed(),
+            vault,
+            None,
+            None,
+        );
         shown_is(shown.lines == lines)?;
         let cmd = a.key.step1_cmd(a.debit()?, &sink_key(set, uid)?)?;
 
@@ -677,7 +723,8 @@ impl PqzPoolSpend {
         };
         shown_is(*payee == a.payee.map(payee_terms))?;
         shown_is(*creator == a.modes.creator)?;
-        shown_is(lines == deposit_lines(a.modes, a.payee.is_some(), false, false, None, None))?;
+        let want = deposit_lines(a.modes, a.payee.is_some(), false, false, None, None, None);
+        shown_is(lines == want)?;
         confirmed(&d.typed_data("PqzPoolPublicDeposit", &deposit)?, shown)?;
 
         let salt = fresh_salt(given)?;
@@ -816,14 +863,21 @@ fn attested(
 /// An `msig` slot's signature of the step 1 whose statement and proof are `stmt` and `proof` (the transaction's), over
 /// `verified`, `custody_check`'s answer for that same deposit: the `PqzAuth` rebuilt from them with the shown terms has the
 /// attested digest, the payee shown is the one the attestation binds, and the lines name the attesting member, the modes the
-/// cosigner read, the amount as stated only, and the vault entry of the transaction's `key_version` (which the token holds to the statement's key).
+/// cosigner read, the amount as checked or as stated only ([`PqzPoolAmount`]), and the vault entry of the transaction's
+/// `key_version` (which the token holds to the statement's key).
+/// `key`: the group's PQZ key of that version, of the wallet store of `by` (an external signer's is its caller's), when this
+/// cosigner holds it: the amount is recovered from the statement (nothing is decrypted) and must be the one shown. `None`: the
+/// amount is confirmed as the building member's word.
 /// Nothing signed on a refusal: `UAPqzHolder`; `Argument` for an attestation of another role or `msig`, a single key, a
-/// statement or a proof that is none; `PolicyRefused` for a deposit that is not the attested one and for any shown term,
-/// payee or line that differs.
+/// statement or a proof that is none, a `key` of another store, another key or version; `PolicyRefused` for an amount that is
+/// not the statement's or a ciphertext not made from the key's seed, or for a deposit that is not the attested one and for any
+/// shown term, payee or line that differs.
+#[allow(clippy::too_many_arguments)]
 pub fn cosign_hidden_deposit(
     stmt: &[u8],
     proof: &[u8],
     key_version: u64,
+    key: Option<&PqzKey>,
     modes: PqzPoolModes,
     shown: &PqzPoolStep1Shown,
     verified: &PqzPoolCustodyVerified,
@@ -843,8 +897,19 @@ pub fn cosign_hidden_deposit(
         shown.terms.relayed(),
         Some(vault),
         Some(member),
+        Some(PqzPoolAmount {
+            amount: shown.terms.amount,
+            checked: key.is_some(),
+        }),
     );
     shown_is(shown.lines == lines)?;
+    // the key last, once every public term is the shown one; its lease ends before the signer is asked
+    if let Some(k) = key {
+        for s in by.stores() {
+            one_store(k.store_id(), s)?;
+        }
+        shown_is(hidden_deposit_amount(stmt, k)?.amount == shown.terms.amount)?;
+    }
     by.sign_auth(&digest)
 }
 
@@ -869,7 +934,16 @@ pub fn cosign_public_deposit(
     shown_is(confirmed(&td, shown)? == digest)?;
     shown_is(*payee == bound)?;
     shown_is(*creator == modes.creator)?;
-    shown_is(lines == deposit_lines(modes, bound.is_some(), false, false, None, Some(member)))?;
+    let want = deposit_lines(
+        modes,
+        bound.is_some(),
+        false,
+        false,
+        None,
+        Some(member),
+        None,
+    );
+    shown_is(lines == want)?;
     by.sign(&digest)
 }
 

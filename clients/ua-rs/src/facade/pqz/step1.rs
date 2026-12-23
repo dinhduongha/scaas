@@ -8,11 +8,14 @@
 //!   parsed as `proveDiscloseSender`'s: its randomness is re-derived from CTR-PQZ-0019's `seed_enc`, the digits are read from
 //!   `v_t` less that encryption of zero, and `u`, `v_t` must be the re-encryption byte for byte. Nothing is decrypted: the
 //!   sink has no secret.
+//! - **A cosigner's amount** ([`PqzKey::step1_amount`]) is read the same way from step 1's statement, before it lands: the
+//!   general check of a debit's leg (`leg.rs`).
 //!
 //! **What op 1 does not serve yet, step 1 does not either** (scaas-sdk plan P-T16-7): an opening token's split relation
 //! (`R_TXS`, `PQZL_SPLIT_ID`; its `psid` is `PqzSetMismatch` in both steps), and the scoped key of an `OFFCHAIN` token's holder
 //! (`pqz3k`'s handle, which proves no debit; its record beside a registry key's handle is `Argument`), each before any key use.
 //! UNAUDITED.
+use super::leg::{LegCheck, OwnLeg};
 use super::*;
 use crate::facade::pqz_pool::{Held, Leased};
 
@@ -162,31 +165,63 @@ impl PqzKey {
         if !l.covers(self.store_id()) {
             return Err(Error::Argument);
         }
-        self.with_sk(|seed32, _| {
-            let (uid, from) = (&s.chain_uid, &s.from_ua);
-            let seed = seed_enc(seed32, uid, &s.token, from, s.send_counter, &s.salt)?;
-            self.sink_open(&Zeroizing::new(seed), &s.id, pk_pool, s.aud, &s.ct)
-        })
+        let (u, v) = s.ct.split_at_checked(PK_BYTES).ok_or(Error::Argument)?;
+        let leg = OwnLeg {
+            id: &s.id,
+            chain_uid: &s.chain_uid,
+            token: &s.token,
+            from_ua: &s.from_ua,
+            send_counter: s.send_counter,
+            salt: &s.salt,
+            pk_f: &self.pk,
+            pk_t: pk_pool,
+            aud: s.aud,
+            multi: None,
+            u,
+            v,
+        };
+        let (amount, enc) = self.leg_opened(&leg)?.ok_or(Error::Argument)?;
+        Ok(SinkLeg { amount, enc })
     }
 
-    /// [`PqzKey::sink_leg`] from the encryption's seed.
-    fn sink_open(
-        &self,
-        seed: &[u8; 32],
-        id: &Word,
-        pk_pool: &[u8],
-        aud: bool,
-        ct: &[u8],
-    ) -> Result<SinkLeg> {
-        let mut words = [[0u8; 32]; DISC_WORDS];
-        *words.get_mut(1).ok_or(Error::Argument)? = *id;
-        let (enc, i) = self.sender_enc(seed, pk_pool, aud, None, &words, [0; 16])?;
-        let (u, v) = ct.split_at_checked(PK_BYTES).ok_or(Error::Argument)?;
-        let (amount, v_eq) = sender_amount(v, enc.0.vs.get(i).ok_or(Error::Argument)?);
-        if !bool::from(enc.0.u[..].ct_eq(u) & v_eq) {
+    /// The amount step 1's statement `stmt` moves to the sink under `pk_pool`, checked ([`PqzKey::leg_amount`]). `PolicyRefused`: the
+    /// leg is not this key's own. Any other error is no verdict on it: `Argument`, before the key's use, for a statement that is not
+    /// op 1's to `pk_pool` by this key (another key of the group, another version); `KeyRevoked`; a fault.
+    pub(crate) fn step1_amount(&self, stmt: &[u8], pk_pool: &[u8]) -> Result<CheckedAmount> {
+        use pqz_ffi::stmt as st;
+        let Ok(st::Stmt::Debit(d)) = st::parse(1, stmt) else {
+            return Err(Error::Argument);
+        };
+        let (Some(pk_t), Some(v_t)) = (d.pk_t, d.v_t) else {
+            return Err(Error::Argument);
+        };
+        if pk_t != pk_pool {
             return Err(Error::Argument);
         }
-        Ok(SinkLeg { amount, enc })
+        let w = |i: usize| d.header.get(i).ok_or(Error::Argument);
+        let low = |i: usize, n: usize| w(i)?.get(32 - n..).ok_or(Error::Argument);
+        let leg = OwnLeg {
+            id: &system(w(st::H_ID)?)?,
+            chain_uid: w(st::H_CHAIN_UID)?,
+            token: low(st::H_TOKEN, 20)?
+                .try_into()
+                .map_err(|_| Error::Argument)?,
+            from_ua: w(st::H_FROM)?,
+            send_counter: lo_u64(w(st::H_SEND_COUNTER)?, 0, 8)?,
+            salt: low(st::H_SALT, 16)?
+                .try_into()
+                .map_err(|_| Error::Argument)?,
+            pk_f: d.pk_f,
+            pk_t,
+            aud: d.form.audited(),
+            multi: None,
+            u: d.u,
+            v: v_t,
+        };
+        match self.leg_amount(&leg)? {
+            LegCheck::Checked(amount) => Ok(amount),
+            LegCheck::Refused => Err(Error::PolicyRefused),
+        }
     }
 }
 
@@ -218,6 +253,11 @@ mod vectors {
             })
         }
 
+        /// [`PqzKey::step1_amount`].
+        pub fn vectors_step1_amount(&self, stmt: &[u8], pk_pool: &[u8]) -> Result<u64> {
+            Ok(self.step1_amount(stmt, pk_pool)?.get())
+        }
+
         /// The amount of the sink leg `ct` (`u ‖ v_t`) from its encryption's seed, by [`PqzKey::sink_leg`]'s re-encryption:
         /// `aud` its recipients' count (op 1: with the auditor copy; an opening token's own leg: without).
         pub fn vectors_sink_amount(
@@ -227,7 +267,22 @@ mod vectors {
             aud: bool,
             ct: &[u8],
         ) -> Result<u64> {
-            Ok(self.sink_open(seed, &PQZL_ID, pk_pool, aud, ct)?.amount)
+            let (u, v) = ct.split_at_checked(PK_BYTES).ok_or(Error::Argument)?;
+            let leg = OwnLeg {
+                id: &PQZL_ID,
+                chain_uid: &[0; 32],
+                token: &[0; 20],
+                from_ua: &[0; 32],
+                send_counter: 0,
+                salt: &[0; 16],
+                pk_f: &self.pk,
+                pk_t: pk_pool,
+                aud,
+                multi: None,
+                u,
+                v,
+            };
+            Ok(self.leg_opened_with(seed, &leg)?.ok_or(Error::Argument)?.0)
         }
     }
 }

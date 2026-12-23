@@ -38,9 +38,10 @@ pub use delivery::{
     POOL_NO_DEPOSIT, POOL_SEALED_NOTE,
 };
 pub use deposit::{
-    cosign_hidden_deposit, cosign_public_deposit, deposit_lines, PqzPoolCompleteArgs,
-    PqzPoolDepositComplete, PqzPoolHiddenDeposit, PqzPoolLine, PqzPoolModes, PqzPoolPublicArgs,
-    PqzPoolPublicDepositBuilt, PqzPoolStep1Args, PqzPoolStep1Shown, PqzPoolStep1Terms,
+    cosign_hidden_deposit, cosign_public_deposit, deposit_lines, hidden_deposit_amount,
+    PqzPoolAmount, PqzPoolCompleteArgs, PqzPoolDepositComplete, PqzPoolHiddenDeposit, PqzPoolLine,
+    PqzPoolModes, PqzPoolPublicArgs, PqzPoolPublicDepositBuilt, PqzPoolStep1Args,
+    PqzPoolStep1Shown, PqzPoolStep1Terms,
 };
 #[cfg(feature = "vectors")]
 pub use deposit::{vectors_pqz_pool_note_in, vectors_pqz_pool_sink_key};

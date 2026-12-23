@@ -7,6 +7,7 @@ _D13 = f"{UA}/src/facade/pqz_pool/deposit.rs"
 _C13 = f"{UA}/src/facade/pqz_pool/custody.rs"
 _T13 = f"{UA}/src/facade/pqz_pool/typed.rs"
 _S13 = f"{UA}/src/facade/pqz/step1.rs"
+_L13 = f"{UA}/src/facade/pqz/leg.rs"
 
 
 def _t13(name):
@@ -159,13 +160,13 @@ TASKS["13"] = [
     ),
     (
         "credit-u-unchecked",
-        [(_S13, "        if !bool::from(enc.0.u[..].ct_eq(u) & v_eq) {\n", "        let _ = u;\n        if !bool::from(v_eq) {\n")],
+        [(_L13, "        let same = enc.0.u[..].ct_eq(l.u) & v_eq;\n", "        let same = v_eq;\n")],
         _DIGITS,
         "byte 7 changed",
     ),
     (
         "credit-v-unchecked",
-        [(_S13, "        if !bool::from(enc.0.u[..].ct_eq(u) & v_eq) {\n", "        let _ = v_eq;\n        if !bool::from(enc.0.u[..].ct_eq(u)) {\n")],
+        [(_L13, "        let same = enc.0.u[..].ct_eq(l.u) & v_eq;\n", "        let _ = v_eq;\n        let same = enc.0.u[..].ct_eq(l.u);\n")],
         _DIGITS,
         "byte 18439 changed",  # the first of v_t's changed bytes at n2304-kmax4096
     ),
@@ -174,7 +175,7 @@ TASKS["13"] = [
     ("public-payee-compared-late", [(_D13, "        shown_is(*payee == a.payee.map(payee_terms))?;\n", "        let _ = payee;\n")], _PUB, "payee: no key used"),
     (
         "public-lines-unchecked",
-        [(_D13, "        shown_is(lines == deposit_lines(a.modes, a.payee.is_some(), false, false, None, None))?;\n", "        let _ = lines;\n")],
+        [(_D13, "        shown_is(lines == want)?;\n", "        let _ = (lines, want);\n")],
         _PUB,
         "changed: no line",
     ),
@@ -199,7 +200,7 @@ TASKS["13"] = [
         )
     ),
     ("cosign-payee-unchecked", [(_D13, "    shown_is(shown.payee == payee)?;\n", "")], _COSIGN, "changed: payee 0"),
-    ("cosign-lines-unchecked", [(_D13, "    shown_is(shown.lines == lines)?;\n    by", "    let _ = lines;\n    by")], _COSIGN, "changed: line 0"),
+    ("cosign-lines-unchecked", [(_D13, "    shown_is(shown.lines == lines)?;\n    // the key", "    let _ = lines;\n    // the key")], _COSIGN, "changed: line 0"),
     (
         "cosign-any-group",
         [(_D13, "by.holder(chain_uid)? != v.msig() {\n", "by.holder(chain_uid)? == [0; 32] {\n")],
@@ -210,7 +211,7 @@ TASKS["13"] = [
     ("cosign-public-any-deposit", [(_D13, "    shown_is(confirmed(&td, shown)? == digest)?;\n", "    confirmed(&td, shown)?;\n")], _COSIGN_PUB, "changed: another deposit"),
     (
         "cosign-public-lines-unchecked",
-        [(_D13, "    shown_is(lines == deposit_lines(modes, bound.is_some(), false, false, None, Some(member)))?;\n", "    let _ = (lines, member);\n")],
+        [(_D13, "    shown_is(lines == want)?;\n    by.sign", "    let _ = (lines, want);\n    by.sign")],
         _COSIGN_PUB,
         "changed: the member not shown",
     ),
@@ -219,7 +220,7 @@ TASKS["13"] = [
     ("public-reads-unagreed", [(_D13, "        agreed(a.modes.reads_agreed)?;\n        let (t, d)", "        let (t, d)")], _AGREED, "a public deposit on reads that did not agree"),
     ("cosign-reads-unagreed", [(_D13, "    agreed(modes.reads_agreed)?;\n    let (digest, payee, member)", "    let (digest, payee, member)")], _AGREED, "a cosigner of step 1, no agreement"),
     ("cosign-public-reads-unagreed", [(_D13, "    agreed(modes.reads_agreed)?;\n    let (digest, bound, member)", "    let (digest, bound, member)")], _AGREED, "a public cosigner, no agreement"),
-    ("verification-line-dropped", [(_D13, "            if relayed {\n", "            if relayed && other_owner && !other_owner {\n")], _t13("a_relayed_step1_and_its_cosigner"), "VerificationStated"),
+    ("verification-line-dropped", [(_D13, "        if step1 && relayed {\n", "        if step1 && relayed && other_owner && !other_owner {\n")], _t13("a_relayed_step1_and_its_cosigner"), "VerificationStated"),
     ("payee-key-checked-at-the-seal", [(f"{UA}/src/facade/pqz_pool/request.rs", "            return kem_pk_check(&self.kem_pk);\n", "            return Ok(());\n")], _t13("deposits_refuse_a_foreign_or_malformed_request"), "scheme 2: no key used"),
     ("public-creator-unchecked", [(_D13, "        shown_is(*creator == a.modes.creator)?;\n", "        let _ = creator;\n")], _MODE, "the builder's shown mode"),
     ("cosign-public-creator-unchecked", [(_D13, "    shown_is(*creator == modes.creator)?;\n", "    let _ = creator;\n")], _MODE, "the cosigner's shown mode"),
