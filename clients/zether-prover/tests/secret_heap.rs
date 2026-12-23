@@ -151,6 +151,8 @@ fn no_secret_is_freed_unwiped() {
         auditor: false,
         acc,
         balance: bal,
+        reference: None,
+        envelopes: Vec::new(),
     };
     hits.push((
         "prove_tax",

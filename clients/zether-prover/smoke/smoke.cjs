@@ -21,6 +21,10 @@ const HAZMAT = [
   "openMemo",
   "recoverTransfer",
   "openDisclosure",
+  "proveTax",
+  "readTaxedCredit",
+  "openPayEnvelope",
+  "reopenPayEnvelope",
 ];
 const mnemonic = Array(23).fill("abandon").concat("art").join(" ");
 const token = "0x5fbdb2315678afecb367f032d93f642f64180aa3";

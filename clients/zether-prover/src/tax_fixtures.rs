@@ -93,6 +93,8 @@ pub fn payment(b: &Block, a: Amounts, auditor: bool, extra: u64) -> TaxPayment<C
         auditor,
         acc: acc_of(Fr::<C>::from(balance)),
         balance,
+        reference: None,
+        envelopes: Vec::new(),
     }
 }
 

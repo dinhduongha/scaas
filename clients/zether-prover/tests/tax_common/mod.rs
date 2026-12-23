@@ -109,6 +109,8 @@ pub fn payment(b: &Block, a: Amounts, auditor: bool, extra: u64) -> TaxPayment<C
         auditor,
         acc: encrypt(&key(0).y, balance, &Fr::<C>::from(987_654_321u64)).unwrap(),
         balance,
+        reference: None,
+        envelopes: Vec::new(),
     }
 }
 

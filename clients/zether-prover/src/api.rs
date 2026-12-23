@@ -35,6 +35,10 @@ const WASM_TABLE_BITS_DEFAULT_MAX: u32 = 24;
 use crate::envelope::{self, MetaTx, UAMetaTx};
 use crate::keys::{seed_from_mnemonic, ZetherKey};
 use crate::schnorr;
+use crate::tax::{Block, W64};
+use crate::tax_build::{EnvelopeTo, PayRef, Role};
+use crate::tax_proof::{self, TaxPayment};
+use crate::tax_state::{self, Receiver, TaxedEntry, TokenAt};
 use crate::typed;
 use crate::zether::{
     self, Binding, BurnStatement, Header, MultiTransferProof, MultiTransferStatement, TransferMode,
@@ -98,7 +102,7 @@ type R<T> = Result<T, String>;
     doc = "let _ = zether_prover::schnorr::auditor_pop_with_k::<zether_prover::curve::Bls12381>;",
     doc = "```"
 )]
-pub const HAZMAT: [&str; 9] = [
+pub const HAZMAT: [&str; 13] = [
     "decrypt",
     "decryptPending",
     "checkBalance",
@@ -108,6 +112,10 @@ pub const HAZMAT: [&str; 9] = [
     "openMemo",
     "recoverTransfer",
     "openDisclosure",
+    "proveTax",
+    "readTaxedCredit",
+    "openPayEnvelope",
+    "reopenPayEnvelope",
 ];
 
 fn e<E: std::fmt::Display>(x: E) -> String {
@@ -487,11 +495,199 @@ pub(crate) fn prove_transfer_multi_with<C: ZCurve, Rn: RngCore + CryptoRng>(
         "directCalldata": hx(&envelope::transfer_multi_call(transfer_multi_name(mode, compact), &payload, &proof, &h.beneficiary)),
     });
     if include_witness(v) {
-        out["witness"] = json!({"x": sc::<C>(&w.x), "s": sc::<C>(&w.s), "b": sc::<C>(&w.b), "bPrime": sc::<C>(&w.b_prime),
-            "v": w.v.iter().map(sc::<C>).collect::<Vec<_>>(), "t": w.t.iter().map(sc::<C>).collect::<Vec<_>>(),
-            "gammaV": w.gamma_v.iter().map(sc::<C>).collect::<Vec<_>>(),
-            "gammaB": sc::<C>(&w.gamma_b)});
+        out["witness"] = witness_json(&w);
     }
+    Ok(out)
+}
+
+fn witness_json<C: ZCurve>(w: &zether::MultiTransferWitness<C>) -> Value {
+    let all = |s: &[Fr<C>]| s.iter().map(sc::<C>).collect::<Vec<_>>();
+    json!({"x": sc::<C>(&w.x), "s": sc::<C>(&w.s), "b": sc::<C>(&w.b), "bPrime": sc::<C>(&w.b_prime), "v": all(&w.v),
+        "t": all(&w.t), "gammaV": all(&w.gamma_v), "gammaB": sc::<C>(&w.gamma_b)})
+}
+
+/// A decimal amount that may be too wide for its rule, which then names it (`AMOUNT_RANGE`): `2^64` is an answer, never a
+/// parse error.
+fn amount(v: &Value, k: &str) -> R<u128> {
+    match get(v, k)? {
+        Value::String(s) if !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) => {
+            Ok(s.parse().unwrap_or(u128::MAX))
+        }
+        _ => num(v, k).map(u128::from),
+    }
+}
+
+fn envelope_role(v: &Value) -> R<Role> {
+    match num(v, "role")? {
+        0 => Ok(Role::Payee),
+        1 => Ok(Role::TaxAccount),
+        _ => Err("`role` must be 0 (the payee) or 1 (the tax account)".into()),
+    }
+}
+
+fn reference_json(r: &PayRef) -> Value {
+    json!({"salt": hx(&r.salt), "payNo": hx(&r.pay_no)})
+}
+
+/// The taxed payment from the confidential balance (spec 2026-12-22-zether-taxed-payment). Named fields: the header's as
+/// `proveTransferMulti` takes them; `terms` (`taxRateLo` … `feeFloor`), `taxClass`; `net`, `tax` and, for a hidden fee,
+/// `relayFee`, each `{ua, yTo, amount}` (the UA the payment is for and the key it is encrypted to, refused when they differ);
+/// `tokenAuditor` (the token's key, absent without one) and `auditor` (whether this payment carries the copies); `payId`,
+/// with `reference` `{salt, payNo}` and `envelopes` `[{role, kemVersion, kemPk}]` when one is sealed. A builder's refusal is
+/// its name alone (PTX-0012). `memo` is the stored `salt ‖ sealedMemo`.
+pub(crate) fn prove_tax_with<C: ZCurve, Rn: RngCore + CryptoRng>(
+    gens: &Gens<C>,
+    given: Option<&ZetherKey<C>>,
+    v: &Value,
+    rng: &mut Rn,
+) -> R<Value> {
+    let k = key_or::<C>(given, v)?;
+    let has = |f: &str| v.get(f).is_some_and(|x| !x.is_null());
+    if has("fee") && amount(v, "fee")? >= W64 {
+        return Err("AMOUNT_RANGE".into());
+    }
+    let h = header(v, 0, [0; 32], false)?;
+    let leg = |f: &str| -> R<([u8; 32], (G<C>, u128))> {
+        let l = get(v, f)?;
+        Ok((
+            fixed(l, "ua")?,
+            (point::<C>(l, "yTo")?, amount(l, "amount")?),
+        ))
+    };
+    let (payee, net) = leg("net")?;
+    let (tax_account, tax) = leg("tax")?;
+    let fee = has("relayFee").then(|| leg("relayFee")).transpose()?;
+    let t = get(v, "terms")?;
+    let reference = match v.get("reference").filter(|x| !x.is_null()) {
+        None => None,
+        Some(r) => Some(PayRef {
+            salt: fixed(r, "salt")?,
+            pay_no: fixed(r, "payNo")?,
+        }),
+    };
+    let envelopes = match v.get("envelopes").filter(|x| !x.is_null()) {
+        None => Vec::new(),
+        Some(l) => l
+            .as_array()
+            .ok_or("`envelopes` must be an array")?
+            .iter()
+            .map(|e| {
+                Ok(EnvelopeTo {
+                    role: envelope_role(e)?,
+                    kem_version: num(e, "kemVersion")?,
+                    kem_pk: bytes(e, "kemPk")?,
+                })
+            })
+            .collect::<R<Vec<_>>>()?,
+    };
+    let p = TaxPayment {
+        block: Block {
+            payee,
+            tax_account,
+            fee_payee: fee.map_or([0; 32], |f| f.0),
+            tax_rate_lo: amount(t, "taxRateLo")?,
+            tax_floor: amount(t, "taxFloor")?,
+            tax_rate_hi: amount(t, "taxRateHi")?,
+            tax_cap: amount(t, "taxCap")?,
+            min_amt: amount(t, "minAmt")?,
+            fee_rate_lo: amount(t, "feeRateLo")?,
+            fee_floor: amount(t, "feeFloor")?,
+            pay_id: opt_fixed(v, "payId")?,
+            env_hash: [0; 32],
+        },
+        header: h.clone(),
+        tax_class: u8::try_from(num(v, "taxClass")?).map_err(|_| "`taxClass` must be 1 to 16")?,
+        payee: net,
+        tax,
+        relay_fee: fee.map(|f| f.1),
+        token_auditor: if has("tokenAuditor") {
+            point::<C>(v, "tokenAuditor")?
+        } else {
+            G::<C>::zero()
+        },
+        auditor: get(v, "auditor")?
+            .as_bool()
+            .ok_or("`auditor` must be a bool")?,
+        acc: ct::<C>(v, "acc")?,
+        balance: num(v, "balance")?,
+        reference,
+        envelopes,
+    };
+    let b = tax_proof::prove_tax(gens, &k, &p, rng).map_err(e)?;
+    let (st, w) = (&b.statement, &b.witness);
+    let pt = |p: &G<C>| hx(&encode_point::<C>(p));
+    let mut out = json!({
+        "curve": C::NAME,
+        "statement": hx(&st.encode()),
+        "proof": hx(&b.proof.encode()),
+        "entryRef": hx(&schnorr::entry_ref(h.chain_id, &h.chain_uid, &h.token, &k.ua(), h.send_counter)),
+        "salt": hx(&st.header.salt),
+        "memo": hx(&w.memo),
+        "record": hx(&st.record()),
+        "yFrom": pt(&st.y_f), "dOut": pt(&st.d_out), "cDeb": pt(&st.c_deb),
+        "legs": st.legs.iter().map(|l| json!({"yTo": pt(&l.y_t), "cOut": pt(&l.c_out), "cAud": pt(&l.c_aud),
+            "dAud": pt(&l.d_aud)})).collect::<Vec<_>>(),
+        "envHash": hx(&st.block.env_hash),
+        "envelopes": b.envelopes.iter().map(|e| json!({"role": e.role as u8, "kemVersion": e.kem_version.to_string(),
+            "envelope": hx(&e.bytes)})).collect::<Vec<_>>(),
+    });
+    if include_witness(v) {
+        out["witness"] = witness_json(w);
+    }
+    Ok(out)
+}
+
+/// `taxedEntry(entryRef)` as the view names its fields (ZTX-0023).
+fn taxed_entry(v: &Value) -> R<TaxedEntry> {
+    let t = get(v, "taxedEntry")?;
+    let flag = |k: &str| -> R<bool> {
+        get(t, k)?
+            .as_bool()
+            .ok_or_else(|| format!("`{k}` must be a bool"))
+    };
+    Ok(TaxedEntry {
+        from_ua: fixed(t, "fromUA")?,
+        send_counter: num(t, "sendCounter")?,
+        tax_class: u8::try_from(num(t, "taxClass")?).map_err(|_| "`taxClass` must fit in u8")?,
+        fee_leg: flag("feeLeg")?,
+        auditor_on: flag("auditorOn")?,
+        envelope_payee: flag("envelopePayee")?,
+        envelope_tax: flag("envelopeTax")?,
+        pay_id: fixed(t, "payId")?,
+    })
+}
+
+fn token_at(v: &Value) -> R<TokenAt> {
+    Ok(TokenAt {
+        chain_id: num(v, "chainId")?,
+        chain_uid: fixed(v, "chainUid")?,
+        token: fixed(v, "token")?,
+    })
+}
+
+/// A receiver's own leg of the payment `entryRef` (`taxedCreditAt`), from `taxedEntry` and `record` (`transferEntry`) read
+/// from state: `net`, `tax` or `relayFee` by the leg this key holds, and no other amount or rate.
+fn read_taxed_credit_json<C: ZCurve>(k: &ZetherKey<C>, v: &Value) -> R<Value> {
+    let c = tax_state::read_taxed_credit(
+        k,
+        &token_at(v)?,
+        &fixed(v, "entryRef")?,
+        &taxed_entry(v)?,
+        &bytes(v, "record")?,
+        bsgs_params::<C>(v, BsgsParams::for_target())?,
+    )
+    .map_err(e)?;
+    let (receiver, field) = match c.receiver {
+        Receiver::Payee => ("payee", "net"),
+        Receiver::TaxAccount => ("taxAccount", "tax"),
+        Receiver::FeePayee => ("feePayee", "relayFee"),
+    };
+    let mut out = json!({
+        "receiver": receiver, "entryRef": hx(&c.entry_ref), "fromUA": hx(&c.from_ua),
+        "sendCounter": c.send_counter.to_string(), "taxClass": c.tax_class, "payId": hx(&c.pay_id),
+        "payee": hx(&c.payee), "taxAccount": hx(&c.tax_account), "feePayee": c.fee_payee.map(|u| hx(&u)),
+    });
+    out[field] = json!(c.amount.to_string());
     Ok(out)
 }
 
@@ -1006,6 +1202,33 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
         "verifyTransfer" => verify_json::<C>(&gens(), v, false),
         "verifyTransferMulti" => verify_multi_json::<C>(&gens(), v),
         "verifyBurn" => verify_json::<C>(&gens(), v, true),
+        "proveTax" => prove_tax_with::<C, _>(&Gens::wide(), given, v, rng),
+        "verifyTax" => {
+            let (stmt, proof) = (bytes(v, "statement")?, bytes(v, "proof")?);
+            Ok(
+                match tax_proof::verify_tax::<C>(&Gens::wide(), &stmt, &proof) {
+                    Ok(_) => json!({"ok": true}),
+                    Err(x) => json!({"ok": false, "error": x.to_string()}),
+                },
+            )
+        }
+        "readTaxedCredit" => read_taxed_credit_json::<C>(&key(v)?, v),
+        "openPayEnvelope" => {
+            let (at, entry) = (token_at(v)?, taxed_entry(v)?);
+            let seed = Zeroizing::new(fixed::<96>(v, "kemSeed")?);
+            let (role, to) = (envelope_role(v)?, fixed::<32>(v, "recipientUA")?);
+            let (version, env) = (num(v, "kemVersion")?, bytes(v, "envelope")?);
+            let r = tax_state::open(&at, &entry, role, &to, version, &seed, &env);
+            Ok(json!({"reference": r.map(|r| reference_json(&r))}))
+        }
+        "reopenPayEnvelope" => {
+            let (at, entry) = (token_at(v)?, taxed_entry(v)?);
+            let (record, pk) = (bytes(v, "record")?, bytes(v, "kemPk")?);
+            let (version, env) = (num(v, "kemVersion")?, bytes(v, "envelope")?);
+            let (k, role) = (key(v)?, envelope_role(v)?);
+            let r = tax_state::reopen(&k, &at, &entry, &record, role, version, &pk, &env);
+            Ok(json!({"reference": r.map(|r| reference_json(&r))}))
+        }
         // The `register` PoP (UA-8 P1, portable: no chain, chainUid or registry; a Zether UA holds no PQZ key or KEM record),
         // over the typed `UARegistration` (typed-signing TS-D3); `popDigest` is the typed `UAPortableRecord` digest.
         "pop" => {

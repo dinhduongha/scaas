@@ -85,7 +85,11 @@ fn release_has_no_raw_decrypt() {
             "proveBurn",
             "openMemo",
             "recoverTransfer",
-            "openDisclosure"
+            "openDisclosure",
+            "proveTax",
+            "readTaxedCredit",
+            "openPayEnvelope",
+            "reopenPayEnvelope"
         ]
     );
     let (k, mut rng) = (key(0), ChaCha20Rng::seed_from_u64(3));

@@ -664,7 +664,7 @@ pub fn verify_transfer<C: ZCurve>(
 }
 
 /// `info = tag ‖ chainUid ‖ token(20) ‖ fromUA ‖ be32(sendCounter) ‖ salt` (CTR-ZTH-0030, CTR-ZTH-0050).
-fn sender_info(tag: &[u8], h: &Header, from_ua: &[u8; 32], salt: &[u8; 16]) -> Vec<u8> {
+pub(crate) fn sender_info(tag: &[u8], h: &Header, from_ua: &[u8; 32], salt: &[u8; 16]) -> Vec<u8> {
     [
         tag,
         &h.chain_uid,
@@ -678,7 +678,7 @@ fn sender_info(tag: &[u8], h: &Header, from_ua: &[u8; 32], salt: &[u8; 16]) -> V
 
 /// `HKDF-SHA256(IKM = seed_zether, salt = ∅, info, L)`; `seed_zether` is the R33 conf key `x` (the per-account Zether
 /// secret the wallet seed determines; controller ruling, pending the owner).
-fn sender_hkdf<C: ZCurve>(x: &Fr<C>, info: &[u8], out: &mut [u8]) {
+pub(crate) fn sender_hkdf<C: ZCurve>(x: &Fr<C>, info: &[u8], out: &mut [u8]) {
     let mut ikm = encode_scalar::<C>(x);
     Hkdf::<Sha256>::new(None, &ikm)
         .expand(info, out)

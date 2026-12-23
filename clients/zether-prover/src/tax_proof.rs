@@ -13,10 +13,14 @@ use crate::elgamal::Ciphertext;
 use crate::keys::ZetherKey;
 use crate::nonce::Nonces;
 use crate::tax::{fr_of, is_wide, Amounts, Block, Check, Range, TaxStatement};
+use crate::tax_build::{
+    env_hash, seal_envelope, seed_pay, tax_salt_context, Envelope, EnvelopeContext, EnvelopeSalt,
+    EnvelopeTo, PayRef, Role, FAMILY_ZETHER_POOL,
+};
 use crate::transcript::Transcript;
 use crate::zether::{
-    draw_salt, encrypt_legs, prove_sigma_multi, salt_context, seal_memo, witness_bytes, Binding,
-    Header, MultiTransferProof, MultiTransferWitness, SigmaPoints,
+    draw_salt, encrypt_legs, prove_sigma_multi, seal_memo, witness_bytes, Binding, Header,
+    MultiTransferProof, MultiTransferWitness, SigmaPoints,
 };
 use crate::ZError;
 
@@ -304,9 +308,64 @@ pub struct TaxPayment<C: ZCurve> {
     /// The sender's `acc` and its plaintext.
     pub acc: Ciphertext<C>,
     pub balance: u64,
+    /// The reference `block.pay_id` commits to; needed for an envelope alone.
+    pub reference: Option<PayRef>,
+    /// The envelopes to seal it in, in role order. Each KEM key is the record's the caller authenticated.
+    pub envelopes: Vec<EnvelopeTo>,
 }
 
 impl<C: ZCurve> TaxPayment<C> {
+    fn recipient(&self, role: Role) -> &[u8; 32] {
+        match role {
+            Role::Payee => &self.block.payee,
+            Role::TaxAccount => &self.block.tax_account,
+        }
+    }
+
+    /// Each envelope's part of the salt's context.
+    fn envelope_salts(&self) -> Vec<EnvelopeSalt> {
+        let Some(r) = &self.reference else {
+            return Vec::new();
+        };
+        let reference_hash = keccak256(&crate::secret_cat(&[&r.salt, &r.pay_no]));
+        self.envelopes
+            .iter()
+            .map(|e| EnvelopeSalt {
+                role: e.role,
+                recipient: *self.recipient(e.role),
+                kem_version: e.kem_version,
+                kem_pk_hash: keccak256(&e.kem_pk),
+                reference_hash,
+            })
+            .collect()
+    }
+
+    /// The envelopes under `seedPay` of the drawn salt.
+    fn seal(&self, seed: &[u8; 32]) -> Result<Vec<Envelope>, ZError> {
+        let Some(r) = &self.reference else {
+            return Ok(Vec::new());
+        };
+        self.envelopes
+            .iter()
+            .map(|e| {
+                let c = EnvelopeContext {
+                    family: FAMILY_ZETHER_POOL,
+                    role: e.role,
+                    chain_uid: &self.header.chain_uid,
+                    token: &self.header.token,
+                    recipient: self.recipient(e.role),
+                    kem_version: e.kem_version,
+                    pay_id: &self.block.pay_id,
+                };
+                Ok(Envelope {
+                    role: e.role,
+                    kem_version: e.kem_version,
+                    bytes: seal_envelope(seed, &c, &e.kem_pk, r)?,
+                })
+            })
+            .collect()
+    }
+
     fn legs(&self) -> Zeroizing<Vec<(G<C>, u128)>> {
         let legs = [Some(self.payee), Some(self.tax), self.relay_fee];
         let mut l = Zeroizing::new(Vec::with_capacity(legs.len())); // no growth: one block, wiped
@@ -355,6 +414,16 @@ impl<C: ZCurve> TaxPayment<C> {
         if self.auditor && self.token_auditor.is_zero() {
             return Err(ZError::BadStatement("tax: no auditor key to copy to"));
         }
+        let id = self.reference.as_ref().map(PayRef::pay_id);
+        if id.is_some_and(|id| id != self.block.pay_id) {
+            return Err(ZError::BadStatement("tax: payId is not its reference's"));
+        }
+        if id.is_none() && !self.envelopes.is_empty() {
+            return Err(ZError::BadStatement("tax: an envelope without a reference"));
+        }
+        if self.envelopes.len() > 2 || !self.envelopes.is_sorted_by(|a, b| a.role < b.role) {
+            return Err(ZError::BadStatement("tax: one envelope a role, in order"));
+        }
         let words = [
             self.block.payee,
             self.block.tax_account,
@@ -391,6 +460,8 @@ pub struct TaxBuilt<C: ZCurve> {
     pub statement: TaxStatement<C>,
     pub proof: TaxProof<C>,
     pub witness: MultiTransferWitness<C>,
+    /// As asked, in role order; `envHash` is their hash.
+    pub envelopes: Vec<Envelope>,
 }
 
 /// Build and prove a taxed payment. Refused by name before a salt is drawn; no gas table and no gas cap applies
@@ -408,7 +479,7 @@ pub fn prove_tax<C: ZCurve, R: RngCore + CryptoRng>(
         return Err(ZError::BadStatement("balance does not decrypt from acc"));
     }
     let b_prime = b - Fr::<C>::from(p.amounts().total());
-    let (st, mut w) = assemble(key, p, p.values(), b_prime, rng)?;
+    let (st, mut w, envelopes) = assemble(key, p, p.values(), b_prime, rng)?;
     st.validate()?;
     let stmt = st.encode();
     draw_blinds(&stmt, &mut w, rng)?;
@@ -417,6 +488,7 @@ pub fn prove_tax<C: ZCurve, R: RngCore + CryptoRng>(
         statement: st,
         proof,
         witness: w,
+        envelopes,
     })
 }
 
@@ -428,22 +500,26 @@ fn assemble<C: ZCurve, R: RngCore + CryptoRng>(
     mut vs: Zeroizing<Vec<Fr<C>>>,
     b_prime: Fr<C>,
     rng: &mut R,
-) -> Result<(TaxStatement<C>, MultiTransferWitness<C>), ZError> {
+) -> Result<(TaxStatement<C>, MultiTransferWitness<C>, Vec<Envelope>), ZError> {
     let g = generator::<C>();
     let (mut header, y_aud, ua) = (p.header.clone(), p.y_aud(), key.ua());
     let legs: Zeroizing<Vec<(G<C>, u64)>> =
         Zeroizing::new(p.legs().iter().map(|(y, v)| (*y, *v as u64)).collect());
-    let ctx = salt_context::<C>(&header, &p.acc, &y_aud, &legs);
-    let ctx = crate::secret_cat(&[&ctx, &p.block.encode()[..352], &[p.tax_class]]);
+    let env = p.envelope_salts();
+    let ctx = tax_salt_context::<C>(&header, &p.acc, &y_aud, &legs, &p.block, p.tax_class, &env);
     let n_t = if p.auditor { legs.len() } else { 0 };
     let (salt, s, mut t) = draw_salt::<C, R>(&key.x, &header, &ua, n_t, &ctx, rng)?;
     t.resize(legs.len(), Fr::<C>::zero());
     let memo = seal_memo::<C>(&key.x, &header, &ua, &salt, p.auditor, &legs)?;
+    let envelopes = p.seal(&seed_pay::<C>(&key.x, &header, &ua, &salt))?;
     (header.salt, header.memo_hash) = (salt, keccak256(&memo));
     let sum: Fr<C> = vs.iter().sum();
     let st = TaxStatement {
         header,
-        block: p.block.clone(),
+        block: Block {
+            env_hash: env_hash(&envelopes),
+            ..p.block.clone()
+        },
         tax_class: p.tax_class,
         y_f: key.y,
         y_a: y_aud,
@@ -464,7 +540,7 @@ fn assemble<C: ZCurve, R: RngCore + CryptoRng>(
         memo,
         decoy_fee: 0,
     };
-    Ok((st, w))
+    Ok((st, w, envelopes))
 }
 
 /// `γ_N`, `γ_T`, `[γ_F]`, `γ_b`, hedged over the final statement as the multi-recipient transfer's.
@@ -507,7 +583,7 @@ pub mod hooks {
         let vs = how.v.map_or_else(|| p.values(), Zeroizing::new);
         let fee = Fr::<C>::from(how.fee.unwrap_or(p.header.fee as u128));
         let rest = Fr::<C>::from(p.balance) - vs.iter().sum::<Fr<C>>() - fee;
-        let (st, mut w) = assemble(key, p, vs, how.b_prime.unwrap_or(rest), rng)?;
+        let (st, mut w, _) = assemble(key, p, vs, how.b_prime.unwrap_or(rest), rng)?;
         let mut stmt = st.encode();
         if let Some(fee) = how.fee {
             stmt[304..320].copy_from_slice(&fee.to_be_bytes());
@@ -515,6 +591,25 @@ pub mod hooks {
         draw_blinds(&stmt, &mut w, rng)?;
         let proof = prove_core(gens, &stmt, &st, &w, true, rng)?;
         Ok((stmt, proof.encode()))
+    }
+
+    /// The salt a build with these fields draws from `rng`: the context's encoder and the draw alone, with synthetic fields
+    /// (a whole build cannot move one of an envelope's fields by itself).
+    #[allow(clippy::too_many_arguments)]
+    pub fn salt_of<C: ZCurve, R: RngCore + CryptoRng>(
+        key: &ZetherKey<C>,
+        h: &Header,
+        acc: &Ciphertext<C>,
+        legs: &[(G<C>, u64)],
+        block: &Block,
+        tax_class: u8,
+        envelopes: &[EnvelopeSalt],
+        rng: &mut R,
+    ) -> Result<(Vec<u8>, [u8; 16]), ZError> {
+        let o = G::<C>::zero();
+        let ctx = tax_salt_context::<C>(h, acc, &o, legs, block, tax_class, envelopes);
+        let (salt, _, _) = draw_salt::<C, R>(&key.x, h, &key.ua(), 0, &ctx, rng)?;
+        Ok((ctx.to_vec(), salt))
     }
 
     /// [`verify_tax`] without `check`.
