@@ -730,6 +730,13 @@ impl SecretStore {
         f(self.read().arena.as_ref().ok_or(Error::WalletLocked)?)
     }
 
+    /// Whether the open arena holds a BIP-39 seed (a store of an ephemeral or profile arena holds none); `WalletLocked`
+    /// while locked.
+    #[cfg(any(feature = "zether", feature = "pqz"))]
+    pub(crate) fn has_seed(&self) -> Result<bool> {
+        self.with_arena(|a| Ok(a.seed.len == 64))
+    }
+
     #[cfg(feature = "wallet")]
     /// `f` over the seed under the read guard (a derivation that stores nothing: discovery); `WalletLocked` while locked.
     pub(crate) fn with_seed<R>(&self, f: impl FnOnce(&[u8; 64]) -> Result<R>) -> Result<R> {
@@ -805,6 +812,13 @@ impl Handle {
             generation: self.generation,
             slot: self.slot,
         }
+    }
+
+    /// This handle's store: a call that derives from the store's own seed (a pool address from a signing key's wallet,
+    /// ZAP-0087's comparison of a published request's address).
+    #[cfg(any(feature = "zether", feature = "pqz"))]
+    pub(crate) fn store(&self) -> &Arc<SecretStore> {
+        &self.store
     }
 
     /// Whether this handle is of store `s` (a backup's sender key of the wallet that seals).

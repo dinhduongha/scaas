@@ -42,7 +42,7 @@ const SURFACE: &[(&str, &str)] = &[
     ("wallet/pool/delivery.rs", "Delivery dummy_delivery open_delivery Opened POOL_DUMMY_DRAWS seal_delivery SealedDelivery vectors_creator_memo_open vectors_creator_memo_seal vectors_delivery_aad vectors_delivery_key vectors_dummy vectors_open_with vectors_seal_delivery vectors_seal_to"),
     ("wallet/pool/deposit.rs", "cosign_deposit_public deposit_public DepositShown DepositSignature DepositSigner OutgoingEntry PublicDeposit PublicDepositArgs vectors_deposit_public"),
     ("wallet/pool/hidden.rs", "deposit_hidden HiddenDeposit HiddenDepositArgs vectors_deposit_hidden vectors_deposit_hidden_row"),
-    ("wallet/pool/issue.rs", "cosign_payment_request issue_request RequestShown sign_payment_request"),
+    ("wallet/pool/issue.rs", "cosign_payment_request issue_request NotOwnSeed RequestShown sign_payment_request"),
     ("wallet/pool/published.rs", "PublishedCarry"),
     ("wallet/pool/kept.rs", "KeptNote kept_read KeptRead open_record outgoing_name POOL_ENTRY_LEN POOL_ENTRY_PLAIN POOL_KEPT_MAX POOL_MARK_HEAD POOL_MARK_HEAD_UNKNOWN POOL_MARK_IMPORTED POOL_MARK_OUTGOING POOL_MARK_REOPENABLE POOL_POSITION_UNKNOWN POOL_RECORD_TYPES seal_record vectors_box_key_aad vectors_box_key_aad vectors_keep vectors_pool_entry_parses vectors_record_key_aad vectors_record_key_aad"),
     ("wallet/pool/ragequit.rs", "LabelRecord ragequit Ragequit RagequitArgs RagequitShown sign_ragequit vectors_opening_rho vectors_ragequit_row"),

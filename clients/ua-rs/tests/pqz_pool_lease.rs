@@ -554,6 +554,7 @@ mod v {
                 k: 2,
                 kem_pk_hash: hash,
                 zero_limit: false,
+                not_own_seed: None,
             };
             let sign = || h.sign_payment_request(&k, &t, &r, &read, &shown);
             assert!(sign().is_ok(), "control");

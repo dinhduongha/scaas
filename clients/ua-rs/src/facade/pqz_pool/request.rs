@@ -184,6 +184,16 @@ impl Issuer for Issuing<'_> {
     fn one_wallet(&self, key: &UaKey) -> Result<()> {
         self.slot.one_wallet(key.wallet_store())
     }
+    /// The address `key`'s own wallet derives for this UA and token (owner ruling 2026-12-23): one store being this
+    /// slot's (`one_wallet`, first), the spend handle's own; `None` for a store with no seed.
+    fn own_seed_address(&self, key: &UaKey, version: u64, k: u32) -> Result<Option<Vec<u8>>> {
+        let store = key.secret_store();
+        if !store.has_seed()? {
+            return Ok(None);
+        }
+        let a = super::spend(store, self.slot.ua)?.address(self.set, self.m, version, k)?;
+        Ok(Some(a.iter().flat_map(|w| w.to_be_bytes()).collect()))
+    }
     fn pool(&self) -> ([u8; 32], [u8; 32], [u8; 20]) {
         (self.slot.ua, self.t.chain_uid, self.t.token)
     }

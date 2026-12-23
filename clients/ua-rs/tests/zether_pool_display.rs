@@ -577,6 +577,7 @@ fn request_terms(r: &PaymentRequestRecord) -> RequestShown {
         k: r.k,
         kem_pk_hash: r.kem_pk_hash,
         zero_limit: r.kem_pk_hash == [0; 32],
+        not_own_seed: None,
     }
 }
 /// `shown` with one term changed, each named.

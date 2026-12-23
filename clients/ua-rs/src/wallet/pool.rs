@@ -253,6 +253,33 @@ impl issue::Issuer for ZetherPoolSpend {
     fn one_wallet(&self, key: &super::UaKey) -> Result<()> {
         self.same_wallet(key)
     }
+    fn own_seed_address(
+        &self,
+        key: &super::UaKey,
+        version: u64,
+        k: u32,
+    ) -> Result<Option<Vec<u8>>> {
+        own_seed_address(key, (self.ua, self.chain_uid, self.token), version, k)
+    }
+}
+
+/// The address the seed of `key`'s wallet derives for the pool `(ua, chainUid, token)` at `(version, k)` (owner ruling
+/// 2026-12-23: a published request's address compared with the signing wallet's own); `None` for a store with no seed.
+pub(crate) fn own_seed_address(
+    key: &super::UaKey,
+    (ua, chain_uid, token): (Word, Word, [u8; 20]),
+    version: u64,
+    k: u32,
+) -> Result<Option<Vec<u8>>> {
+    let store = key.secret_store();
+    if !store.has_seed()? {
+        return Ok(None);
+    }
+    Ok(Some(
+        derive(store, ua, chain_uid, token)?
+            .address(version, k)?
+            .to_vec(),
+    ))
 }
 
 impl ZetherPoolSpend {

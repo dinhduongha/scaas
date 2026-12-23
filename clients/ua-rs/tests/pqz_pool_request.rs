@@ -190,6 +190,7 @@ fn shown(r: &PaymentRequestRecord) -> RequestShown {
         k: r.k,
         kem_pk_hash: r.kem_pk_hash,
         zero_limit: r.kem_pk_hash == [0; 32],
+        not_own_seed: None,
     }
 }
 fn publish(kem_pk_hash: Word, request_count: u32) -> PqzPoolPublishRead {

@@ -32,12 +32,12 @@ use crate::wallet::{
     AspRootShown, CustodyAsked, CustodyAttestation, CustodyMember, CustodyRecord, CustodyShown,
     CustodyVerdict, Dedication, DeliveryRecord, DepositShown, DepositSignature, DepositSigner,
     Error, ExcludeShown, KemRecordPair, KemVersionShown, KeptRead, LabelRecord, LineEnd, LineRoot,
-    NoteOpening, PaymentKemKey, PaymentKemRecord, PoolAmount, PoolDepositRecord, PoolPages,
-    PoolSpendRecord, PublicDepositArgs, RagequitArgs, RagequitShown, RecordSigner, RecoverInput,
-    RecoverOut, RequestShown, ResendFrom, Result, ScanNote, Signer, Slot, TransferShown, UaKey,
-    ViewFull, ViewIncoming, ViewKeyExport, ViewKeyImported, ViewKeyNamed, WithdrawArgs,
-    WithdrawAuditor, WithdrawPayout, ZetherPoolSpend, ZetherPoolView, ZetherPoolViewHandle,
-    POOL_KEPT_MAX, POOL_KNOWN_VERSIONS_MAX,
+    NotOwnSeed, NoteOpening, PaymentKemKey, PaymentKemRecord, PoolAmount, PoolDepositRecord,
+    PoolPages, PoolSpendRecord, PublicDepositArgs, RagequitArgs, RagequitShown, RecordSigner,
+    RecoverInput, RecoverOut, RequestShown, ResendFrom, Result, ScanNote, Signer, Slot,
+    TransferShown, UaKey, ViewFull, ViewIncoming, ViewKeyExport, ViewKeyImported, ViewKeyNamed,
+    WithdrawArgs, WithdrawAuditor, WithdrawPayout, ZetherPoolSpend, ZetherPoolView,
+    ZetherPoolViewHandle, POOL_KEPT_MAX, POOL_KNOWN_VERSIONS_MAX,
 };
 use crate::Domain;
 use serde_json::{json, Map, Value};
@@ -737,8 +737,16 @@ fn request_shown(v: &Value) -> Result<RequestShown> {
             "k",
             "kemPkHash",
             "zeroLimit",
+            "notOwnSeed",
         ],
     )?;
+    // absent: the address is the signing wallet's own; "differs" / "noSeed": the statement shown (owner ruling 2026-12-23)
+    let not_own_seed = match f.opt("notOwnSeed").map(|v| v.as_str()) {
+        None => None,
+        Some(Some("differs")) => Some(NotOwnSeed::Differs),
+        Some(Some("noSeed")) => Some(NotOwnSeed::NoSeed),
+        _ => return Err(Error::Argument),
+    };
     Ok(RequestShown {
         chain_uid: f.word("chainUid")?,
         token: f.arr("token")?,
@@ -746,6 +754,7 @@ fn request_shown(v: &Value) -> Result<RequestShown> {
         k: f.u32("k")?,
         kem_pk_hash: f.word("kemPkHash")?,
         zero_limit: f.bool("zeroLimit")?,
+        not_own_seed,
     })
 }
 

@@ -33,6 +33,28 @@ pub struct RequestShown {
     pub k: u32,
     pub kem_pk_hash: Word,
     pub zero_limit: bool,
+    /// The statement "this address is not derived from this wallet's own seed" ([`NotOwnSeed`]), shown exactly when it
+    /// holds; `None` when the signing key's wallet derives the record's address itself (owner ruling 2026-12-23).
+    pub not_own_seed: Option<NotOwnSeed>,
+}
+
+/// Why a published request's address is not the signing wallet's own (owner ruling 2026-12-23, beside ZAP-0087's
+/// comparison of `check`): the signing key's wallet derives another address for the request's UA, chain, token,
+/// version and `k` from its own seed (`Differs`), or holds no seed to derive one (`NoSeed`). Not a refusal: the call signs
+/// once the shown terms hold the statement, as any checked term.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotOwnSeed {
+    Differs,
+    NoSeed,
+}
+
+/// The statement due for a record of address `a_k` when the signing wallet's own seed gives `own` (`None`: no seed).
+pub(crate) fn not_own_seed(own: Option<&[u8]>, a_k: &[u8]) -> Option<NotOwnSeed> {
+    match own {
+        None => Some(NotOwnSeed::NoSeed),
+        Some(a) if a == a_k => None,
+        Some(_) => Some(NotOwnSeed::Differs),
+    }
 }
 
 /// The shown terms those of the record `r`, the stated limit shown when its `kemPkHash` is zero (`Argument`).
@@ -69,6 +91,9 @@ pub(crate) trait Issuer {
     /// another wallet's key would publish, under its UA, an address its own seed cannot spend from. An imported view handle has
     /// no wallet's store: nothing to compare (its impl).
     fn one_wallet(&self, key: &UaKey) -> Result<()>;
+    /// The address `key`'s own wallet derives from its seed for this handle's UA, chain and token at `(version, k)`, under
+    /// that store's lease; `None` for a wallet that holds no seed.
+    fn own_seed_address(&self, key: &UaKey, version: u64, k: u32) -> Result<Option<Vec<u8>>>;
 
     /// The rebuilt key and `a_k` of `(version, k)`, `k ≥ 1`, once the key's hash is `registered`.
     fn checked(&self, version: u64, k: u32, registered: &Word) -> Result<(Vec<u8>, Vec<u8>)> {
@@ -101,7 +126,8 @@ pub(crate) trait Issuer {
     }
 
     /// `key`'s signature of the record `r` once it passed the check and `shown` equals it (the UA's own key, or an
-    /// `msig` member's), `key` of this handle's wallet store (`Argument` first).
+    /// `msig` member's), `key` of this handle's wallet store (`Argument` first); `shown.not_own_seed` the statement due
+    /// when `key`'s wallet derives another address, or none ([`NotOwnSeed`]).
     fn sign(
         &self,
         key: &UaKey,
@@ -122,6 +148,12 @@ pub(crate) trait Issuer {
             return Err(Error::KemHashMismatch);
         }
         request_shown(shown, r)?;
+        // the address against the signing wallet's own seed (owner ruling 2026-12-23): another, or none to compare with,
+        // signs only once the shown terms say so; a statement shown when none is due is refused as any other term
+        let own = self.own_seed_address(key, r.kem_version, r.k)?;
+        if shown.not_own_seed != not_own_seed(own.as_deref(), &r.a_k) {
+            return Err(Error::Argument);
+        }
         signed(key, r)
     }
 
@@ -197,5 +229,28 @@ impl UaKey {
         }
         request_shown(shown, r)?;
         self.sign_member(&r.ua, &r.message(0x0120).map_err(|_| Error::Argument)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// B6: an address the signing wallet derives itself needs no statement; another is `Differs`, and a wallet with no
+    /// seed to compare with is `NoSeed`, never taken as equal.
+    #[test]
+    fn not_own_seed_tells_differs_from_no_seed() {
+        let a = [7u8; 32];
+        assert_eq!(not_own_seed(Some(&a), &a), None, "its own");
+        assert_eq!(
+            not_own_seed(Some(&[8; 32]), &a),
+            Some(NotOwnSeed::Differs),
+            "another seed's"
+        );
+        assert_eq!(
+            not_own_seed(None, &a),
+            Some(NotOwnSeed::NoSeed),
+            "no seed to compare with"
+        );
     }
 }

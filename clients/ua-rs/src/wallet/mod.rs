@@ -158,7 +158,7 @@ pub(crate) use eip712::{pool_statement_typed_data, pool_type_string};
 #[cfg(feature = "app-core")]
 pub use file::SealedFile;
 #[cfg(any(feature = "zether", feature = "pqz"))]
-pub use issue::RequestShown;
+pub use issue::{NotOwnSeed, RequestShown};
 #[cfg(feature = "wallet")]
 pub use kem::{
     is_kem_holder, kem_encaps, KemKeyPair, KemVersionShown, PaymentKemKey, PaymentKemRecord,
@@ -1388,7 +1388,10 @@ impl Wallet {
     /// `poolViewKeyImport(bytes, ua, chainUid)` (PQP-0126; pqz-pool L3 Task 3): the view handle the bytes name, in this
     /// wallet's arena (`lock()` revokes it), after PQP-0126's checks against `read`, the caller's registry read of `ua`'s
     /// family-2 records on `chain_uid` ([`crate::facade::pqz_pool`]'s `viewkey` module). Each refusal is `Argument` with
-    /// nothing kept; `PqzSetMismatch` in a build without a pool; `WalletLocked` while locked.
+    /// nothing kept; `PqzSetMismatch` in a build without a pool; `WalletLocked` while locked. **This import does not compare
+    /// the key's `check` with the exporting device's** (PQP-0126, ZAP-0087's rule): the caller (the SDK,
+    /// `ViewKeyCheckUnconfirmed`) must, before it imports. A PQZ view handle has no signing call; the spend handle's address
+    /// is its own store's seed's (B6, `RequestShown::not_own_seed`).
     pub fn pqz_pool_view_import(
         &self,
         bytes: &[u8],
@@ -1592,6 +1595,12 @@ impl UaKey {
     /// The UA; `None` for a MuSig2 participant (`0x0110`, `0x0112`).
     pub fn ua(&self) -> Option<[u8; 32]> {
         self.ua
+    }
+    /// The store this key's secret lives in, and so the wallet's seed beside it (B6: a published request's address
+    /// compared with that seed's).
+    #[cfg(any(feature = "zether", feature = "pqz"))]
+    pub(crate) fn secret_store(&self) -> &std::sync::Arc<store::SecretStore> {
+        self.secret.store()
     }
 }
 
