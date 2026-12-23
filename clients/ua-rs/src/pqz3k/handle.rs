@@ -27,7 +27,8 @@ use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
 
 mod debit;
-pub use debit::{DebitTerms, ProvenDebit, Unwrap};
+mod sign;
+pub use debit::{Action, DebitShown, DebitTerms, ProvenDebit, Unwrap};
 
 /// This build's set (spec §10.2: one set per build): `P(u)` and `P(v)` sizes of the stored form.
 pub const LAYOUT: Layout = Layout::of(N, B);
@@ -83,6 +84,12 @@ pub enum Refused {
     MsigRecipient,
     /// The amount with its fees is above the balance of the debit's `T`. Nothing drawn, nothing sealed.
     Balance,
+    /// What the wallet showed its user is not what would be signed. Nothing signed.
+    NotShown,
+    /// An `msig`'s key asked to sign: a single key signs here (the `msig` holder's own entries are another round's).
+    MsigSigner,
+    /// The signing key is not a single key of the handle's own UA.
+    NotThisUa,
     /// The wallet's own refusal, by its name.
     Wallet(Error),
     /// The wallet was locked (or freed) after the handle was made (spec §8.2); every entry answers it first.

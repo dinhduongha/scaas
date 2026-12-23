@@ -344,6 +344,61 @@ TASKS["2"] = [
     ),
 ]
 
+# --- commit 3: the debit's PqzAuth ---------------------------------------------------------------------------------------
+_S = f"{UA}/src/pqz3k/handle/sign.rs"
+_SIGN = _t("a_debit_is_signed_as_shown")
+TASKS["3"] = [
+    ("shown-not-compared", [(_S, "if *shown != b.shown {", "if false && *shown != b.shown {")], _SIGN, "change 0"),
+    (
+        "another-handles-debit",
+        [(_S, "if b.handle != self.id {", "if false && b.handle != self.id {")],
+        _SIGN,
+        "NotThisHandle",
+    ),
+    (
+        "signers-ua-not-compared",
+        [
+            (
+                _S,
+                "if crate::derive_ua(kind, &key_data, false) == Ok(self.ua) =>",
+                "if crate::derive_ua(kind, &key_data, false).is_ok() =>",
+            )
+        ],
+        _SIGN,
+        "NotThisUa",
+    ),
+    (
+        "signers-store-not-checked",
+        [
+            (
+                _S,
+                "one_store(self.secret.store_id(), key.wallet_store()).map_err(Refused::Wallet)?;",
+                "let _ = one_store(self.secret.store_id(), key.wallet_store());",
+            )
+        ],
+        _SIGN,
+        "Argument",
+    ),
+    (
+        "msig-signer-by-no-name",
+        [(_S, "            KeyRef::Ua { kind: MSIG, .. } => return Err(Refused::MsigSigner),\n", "")],
+        _SIGN,
+        "MsigSigner",
+    ),
+    (
+        "lease-held-over-the-signer",
+        [(_S, "        let sign = || {", "        let _lease = self.secret.lease();\n        let sign = || {")],
+        _SIGN,
+        "timeout",
+    ),
+    (
+        "proof-of-another-debit-signed",
+        [(_S, "pqz_auth_message(b.op(), b.stmt(), b.proof())", "pqz_auth_message(b.op(), b.stmt(), b.stmt())")],
+        _SIGN,
+        "debit 0",
+    ),
+]
+
 if __name__ == "__main__":
     task = os.environ.get("PQZOD_TASK", "")
     if task not in TASKS:

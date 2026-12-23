@@ -8,9 +8,14 @@ use pqz_ffi::stmt::{
 };
 use scaas_ua::encode_msig;
 use scaas_ua::facade::pqz::{bind_mode, unwrap_envelope, Mode, Verification};
-use scaas_ua::pqz3k::{DebitTerms, ProvenDebit, ReaderKeys, ReaderRecord, Unwrap};
+use scaas_ua::pqz3k::{
+    Action, DebitShown, DebitTerms, ProvenDebit, ReaderKeys, ReaderRecord, Unwrap,
+};
 use scaas_ua::ua_portable::ScopedKeyRecord;
-use scaas_ua::wallet::{ua_sig, UaKey};
+use scaas_ua::wallet::{
+    scaas_purpose, scaas_typed_data, ua_sig, KeyRef, SignRequest, Signer, StoreId, UaKey,
+};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 const ALICE: &str =
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
@@ -776,4 +781,226 @@ fn the_facade_refuses_an_opening_token() {
         assert_eq!(scaas_ua::facade::pqz::vectors_key_uses(), uses);
         assert_eq!(run(&st::PQZL_ID), Some(Error::Argument), "{cmd}: control");
     }
+}
+
+/// A signer that counts what it is asked, claims `claim` (else its own key) and `store`, and runs `at` first.
+struct Asked<'a> {
+    key: &'a UaKey,
+    claim: Option<KeyRef>,
+    store: Option<StoreId>,
+    n: AtomicU32,
+    at: &'a (dyn Fn() + Sync),
+}
+impl<'a> Asked<'a> {
+    fn new(key: &'a UaKey) -> Self {
+        Self {
+            key,
+            claim: None,
+            store: key.wallet_store(),
+            n: AtomicU32::new(0),
+            at: &|| {},
+        }
+    }
+    fn n(&self) -> u32 {
+        self.n.load(Ordering::SeqCst)
+    }
+}
+impl Signer for Asked<'_> {
+    fn key_ref(&self) -> KeyRef {
+        self.claim.clone().unwrap_or_else(|| self.key.key_ref())
+    }
+    fn sign_request(&self, r: &SignRequest) -> scaas_ua::wallet::Result<Vec<u8>> {
+        self.n.fetch_add(1, Ordering::SeqCst);
+        (self.at)();
+        self.key.sign_request(r)
+    }
+    fn wallet_store(&self) -> Option<StoreId> {
+        self.store
+    }
+}
+
+/// `sig` is `ua`'s `zether-auth` signature of the typed `primary` with `m` on token `T1`.
+fn signed(who: &Who, sig: &scaas_ua::ua_portable::UASig, primary: &str, m: &Value) -> bool {
+    let td = scaas_typed_data(primary, Some("SCaaS PqzToken"), &T1, 22779, &CU, m).unwrap();
+    let msg = scaas_ua::ua_message(
+        KIND,
+        &scaas_ua::purpose_tag("zether-auth").unwrap(),
+        &td.digest().unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        scaas_purpose(&td).unwrap(),
+        scaas_ua::purpose_tag("zether-auth").unwrap()
+    );
+    sig.members.is_empty()
+        && scaas_ua::verify::verify(KIND, &who.key.key_data(), &msg, &sig.signature, false, true)
+}
+
+/// Commit 3: a debit's `PqzAuth` is signed over `pqz_auth_message` of the handle's own statement and proof once the terms shown
+/// equal the ones built; each term changed alone, an `msig`'s key, a key of another UA, one of another wallet, another handle's
+/// debit sign nothing and use no key. The signer runs outside every lease: it locks the wallet itself.
+#[test]
+fn a_debit_is_signed_as_shown() {
+    let (alice, bob, aud) = (who(ALICE), who(BOB), who(AUDITOR));
+    let h = alice.at(None, 0);
+    let (to, au) = (bob.keys(&bob.at(None, 0)), aud.keys(&aud.at(None, 0)));
+    let (win, t) = (hundred(T1), terms(0, 0));
+    let d = Debit {
+        shield_in: 7,
+        ..deb(T1, 0, None, &win)
+    };
+    let u = Unwrap {
+        underlying: [0x0D; 20],
+        min_out: 9,
+    };
+    let base = |action| DebitShown {
+        token: T1,
+        terms: t,
+        p: 1,
+        shield_in: 7,
+        action,
+    };
+    let transfer = Action::Transfer {
+        to_ua: bob.ua,
+        amount: 30,
+        mode: Mode::Hash,
+        auditor_ua: Some(aud.ua),
+    };
+    let burn = Action::Burn {
+        amount: 30,
+        recipient: [0x77; 32],
+        unwrap: Some(u),
+    };
+    let made = [
+        (
+            h.prove_transfer(&d, &t, &to, Some(&au), 30, Mode::Hash)
+                .unwrap(),
+            base(transfer),
+        ),
+        (
+            h.prove_burn(&d, &t, 30, [0x77; 32], Some(u)).unwrap(),
+            base(burn),
+        ),
+        (h.prove_refresh(&d, &t).unwrap(), base(Action::Refresh)),
+    ];
+    let before = counters(&h);
+    let key = Asked::new(&alice.key);
+    for (i, (b, shown)) in made.iter().enumerate() {
+        let sig = h.sign_debit(b, shown, &key).unwrap();
+        let m = scaas_ua::facade::pqz::pqz_auth_message(b.op(), b.stmt(), b.proof()).unwrap();
+        assert!(signed(&alice, &sig, "PqzAuth", &m), "debit {i}");
+        assert_eq!(key.n(), i as u32 + 1);
+    }
+    let (b, shown) = &made[0];
+    type Change = fn(&mut DebitShown);
+    let changes: [Change; 12] = [
+        |s| s.token[0] ^= 1,
+        |s| s.p += 1,
+        |s| s.shield_in += 1,
+        |s| s.terms.chain_id += 1,
+        |s| s.terms.registry[0] ^= 1,
+        |s| s.terms.send_counter += 1,
+        |s| s.terms.p_last += 1,
+        |s| s.terms.beneficiary_ua[0] ^= 1,
+        |s| s.terms.confidential_fee += 1,
+        |s| s.terms.verifier_fee += 1,
+        |s| s.terms.valid_until_block += 1,
+        |s| s.terms.envelope_binding[0] ^= 1,
+    ];
+    let mut wrong: Vec<(&ProvenDebit, DebitShown)> = changes
+        .iter()
+        .map(|c| {
+            let mut s = *shown;
+            c(&mut s);
+            (b, s)
+        })
+        .collect();
+    let op1 = |to_ua, amount, mode, auditor_ua| {
+        base(Action::Transfer {
+            to_ua,
+            amount,
+            mode,
+            auditor_ua,
+        })
+    };
+    let op2 = |amount, recipient, unwrap| {
+        base(Action::Burn {
+            amount,
+            recipient,
+            unwrap,
+        })
+    };
+    let more = Unwrap { min_out: 8, ..u };
+    let other = Unwrap {
+        underlying: [0x0E; 20],
+        ..u
+    };
+    wrong.extend([
+        (b, op1(aud.ua, 30, Mode::Hash, Some(aud.ua))),
+        (b, op1(bob.ua, 31, Mode::Hash, Some(aud.ua))),
+        (b, op1(bob.ua, 30, Mode::Bundle, Some(aud.ua))),
+        (b, op1(bob.ua, 30, Mode::Hash, None)),
+        (b, base(burn)),
+        (&made[1].0, op2(31, [0x77; 32], Some(u))),
+        (&made[1].0, op2(30, [0x78; 32], Some(u))),
+        (&made[1].0, op2(30, [0x77; 32], None)),
+        (&made[1].0, op2(30, [0x77; 32], Some(more))),
+        (&made[1].0, op2(30, [0x77; 32], Some(other))),
+        (&made[2].0, base(burn)),
+    ]);
+    let key = Asked::new(&alice.key);
+    for (i, (b, s)) in wrong.iter().enumerate() {
+        assert_eq!(
+            h.sign_debit(b, s, &key).err(),
+            Some(Refused::NotShown),
+            "change {i}"
+        );
+    }
+    assert_eq!(
+        alice.at(Some(T1), 0).sign_debit(b, shown, &key).err(),
+        Some(Refused::NotThisHandle)
+    );
+    assert_eq!(key.n(), 0, "nothing signed");
+    let msig = Asked {
+        claim: Some(KeyRef::Ua {
+            kind: 0x0120,
+            key_data: vec![1],
+        }),
+        ..Asked::new(&alice.key)
+    };
+    let theirs = Asked::new(&bob.key);
+    let native = Asked {
+        claim: Some(KeyRef::Native {
+            network: scaas_ua::wallet::Network::Evm,
+            coin_type: None,
+            address: None,
+            public_key: vec![2; 33],
+        }),
+        ..Asked::new(&alice.key)
+    };
+    // the same phrase in a second open wallet: the same UA, another store
+    let twin = who(ALICE);
+    let elsewhere = Asked::new(&twin.key);
+    for (key, why) in [
+        (&msig, Refused::MsigSigner),
+        (&theirs, Refused::NotThisUa),
+        (&native, Refused::NotThisUa),
+        (&elsewhere, Refused::Wallet(Error::Argument)),
+    ] {
+        assert_eq!(h.sign_debit(b, shown, key).err(), Some(why));
+        assert_eq!(key.n(), 0, "{why:?}: nothing signed");
+    }
+    assert_eq!(counters(&h), before, "no PQZ key use");
+    // an external signer (no store) of the UA, which locks the wallet while it signs
+    let external = Asked {
+        store: None,
+        at: &|| alice.w.lock(),
+        ..Asked::new(&twin.key)
+    };
+    assert!(h.sign_debit(b, shown, &external).is_ok());
+    assert_eq!(
+        h.sign_debit(b, shown, &external).err(),
+        Some(Refused::KeyRevoked)
+    );
+    assert_eq!(external.n(), 1);
 }

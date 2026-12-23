@@ -684,6 +684,29 @@ fn a_rebuilt_key_survives_lock_and_unlock_through_its_vault() {
         Some(Error::Argument),
         "another hash"
     );
+    // XPQZ2-5: an `msig`'s held key runs nothing on a token with the opening, refused before any key use (the scoped handle
+    // refuses an `msig`'s signer by its own name)
+    let uses = scaas_ua::facade::pqz::vectors_key_uses();
+    for cmd in [
+        "balance",
+        "proveTransfer",
+        "proveTransferMulti",
+        "proveBurn",
+        "proveRefresh",
+    ] {
+        let req = format!(
+            r#"{{"psid":"0x{}"}}"#,
+            hex::encode(scaas_ua::facade::pqz::PQZL_SPLIT_ID)
+        );
+        for key in [&k, &w.pqz_held_key(&kh).unwrap()] {
+            assert_eq!(
+                key.call(cmd, req.as_bytes()).err(),
+                Some(Error::PqzSetMismatch),
+                "{cmd}"
+            );
+        }
+    }
+    assert_eq!(scaas_ua::facade::pqz::vectors_key_uses(), uses);
     let label = held_label(&g.msig_ua, 0, &kh);
     let seed_v = w.seal_vault(PIN, None).unwrap();
     let held_v = Vault::from_json(

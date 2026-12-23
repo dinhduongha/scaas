@@ -38,11 +38,41 @@ pub struct Unwrap {
     pub min_out: u64,
 }
 
+/// What a debit does, in the terms a wallet shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Action {
+    /// Op 1 (to the holder's own UA: a migration).
+    Transfer {
+        to_ua: [u8; 32],
+        amount: u64,
+        mode: Mode,
+        /// The auditor a copy is sealed to, `None` with the token's auditor off.
+        auditor_ua: Option<[u8; 32]>,
+    },
+    Burn {
+        amount: u64,
+        recipient: [u8; 32],
+        unwrap: Option<Unwrap>,
+    },
+    Refresh,
+}
+
+/// The terms of a debit a wallet shows its user before [`PqzKeyHandle::sign_debit`], all of them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DebitShown {
+    pub token: [u8; 20],
+    pub terms: DebitTerms,
+    pub p: u64,
+    pub shield_in: u64,
+    pub action: Action,
+}
+
 /// A proven debit of this handle: its transaction's public bytes. Made by the handle's `prove_*` calls only.
 #[derive(Clone, PartialEq, Eq)]
 pub struct ProvenDebit {
+    pub(super) handle: [u8; 32],
     op: u8,
-    p: u64,
+    pub(super) shown: DebitShown,
     proven: Proven,
 }
 impl ProvenDebit {
@@ -51,7 +81,7 @@ impl ProvenDebit {
     }
     /// The debit's cut `p`: the end of its window.
     pub fn p(&self) -> u64 {
-        self.p
+        self.shown.p
     }
     pub fn stmt(&self) -> &[u8] {
         &self.proven.stmt
@@ -75,7 +105,7 @@ impl core::fmt::Debug for ProvenDebit {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("ProvenDebit")
             .field("op", &self.op)
-            .field("p", &self.p)
+            .field("p", &self.shown.p)
             .finish_non_exhaustive()
     }
 }
@@ -166,7 +196,38 @@ impl PqzKeyHandle {
                 .ok_or(Refused::Balance)?;
             opening::op2(s, &draw, &h, burn, rest).map_err(Refused::Wallet)
         })?;
-        Ok(ProvenDebit { op: 2, p, proven })
+        let action = match burn {
+            Some((amount, recipient)) => Action::Burn {
+                amount,
+                recipient,
+                unwrap,
+            },
+            None => Action::Refresh,
+        };
+        Ok(self.proven(2, d, terms, p, action, proven))
+    }
+
+    fn proven(
+        &self,
+        op: u8,
+        d: &Debit,
+        terms: &DebitTerms,
+        p: u64,
+        action: Action,
+        proven: Proven,
+    ) -> ProvenDebit {
+        ProvenDebit {
+            handle: self.id,
+            op,
+            shown: DebitShown {
+                token: d.token,
+                terms: *terms,
+                p,
+                shield_in: d.shield_in,
+                action,
+            },
+            proven,
+        }
     }
 
     /// The cut and the header words of `d` under `terms`.
@@ -225,7 +286,13 @@ impl PqzKeyHandle {
             )
             .map_err(Refused::Wallet)
         })?;
-        Ok(ProvenDebit { op: 1, p, proven })
+        let action = Action::Transfer {
+            to_ua: to.ua(),
+            amount,
+            mode,
+            auditor_ua: auditor.map(ReaderKeys::ua),
+        };
+        Ok(self.proven(1, d, terms, p, action, proven))
     }
 }
 
