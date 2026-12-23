@@ -1,0 +1,14 @@
+# Group PA of the Zether taxed payment, its end run (UNAUDITED code): step | commit | rc | counts
+pool: cargo test --locked --release --features test-hooks | d670747e6 | 0 | 248 passed, 0 failed, 0 ignored
+pool: vectors.rs tax_fold_weight_is_the_rows (added after the row above) | 389427771 | 0 | passed (the P2 mutants' baseline)
+pool: cargo test --locked --release | 389427771 | 0 | 28 passed, 0 failed, 0 ignored
+pool: clippy --all-targets, default and test-hooks | 389427771 | 0 | no warning (-D warnings)
+pool: zether-pool-vectors <rows> --check, 11 forms, tax among them | d670747e6 (run in the work tree before the commit, no input changed since) | 0 | all current, the built rows unchanged
+pool: wasm-smoke.sh | d670747e6 (the same) | 0 | ok
+zether-prover: clippy --all-targets, default, hazmat, test-hooks, both | 389427771 | 0 | no warning (-D warnings)
+zether-prover: zether-cli tax-vectors --check; clientkeys tax-vectors.mjs --check | 389427771 | 0 | current
+clientkeys: npm test | 389427771 | 0 | 802 passed, 0 failed, 5 skipped
+check_test_features.py | d670747e6 (the same) | 0 | ok
+format.sh --check rust, python | 389427771 | 0 | clean
+mutants P1, P2, P3 | 389427771 | 0 | 15 of 15 killed, each by its named test (P4: no new check, no mutant)
+Not run here: the forge suites (group PA changes no Solidity); the full CI run.

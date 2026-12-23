@@ -1,0 +1,7 @@
+# P2 mutants at commit 389427771 (name | outcome | test)
+row-7-at-the-tax-rows-width | killed | cargo test --locked --release --features test-hooks --test tax_range -- tax_pool_range_list
+empty-secrets | killed | cargo test --locked --release --features test-hooks --test tax_range -- tax_repeated_source
+the-tax-leg-not-ranged | killed | cargo test --locked --release --features test-hooks --test tax_range -- tax_leg_proof_excludes_wraparound
+the-word-ranges-not-checked | killed | cargo test --locked --release --features test-hooks --test tax_range -- tax_word_ranges
+the-fold-weight-without-the-responses | killed | cargo test --locked --release --features test-hooks --test vectors -- tax_fold_weight_is_the_rows
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
