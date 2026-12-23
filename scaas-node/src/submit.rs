@@ -3363,12 +3363,15 @@ pub(crate) mod tests {
     }
     /// Group 3f: what the fake token's views answer: its `proofSystemId()`, the relayed op's `envelopeBinding`, the statement.
     const PSID: B256 = B256::repeat_byte(0x9d);
+    /// PTX-0021: its `proofSystemIdTax()`.
+    const PSID_TAX: B256 = B256::repeat_byte(0x9e);
     const BINDING: B256 = B256::repeat_byte(0xb1);
     const STATEMENT: [u8; 40] = [0x5a; 40];
     /// The PQZ views of the fake token: `pqzVerifyConfig`, `proofSystemId`, `envelopeBinding`, the five statement views (the forge
     /// artifact's selectors, pinned in `pqz::tests::views_are_the_contracts`).
     // group 3h T59: the four statement views after `ownTag` (pqz.rs `views_are_the_contracts`)
-    const PQZ_VIEWS: [[u8; 4]; 8] = [
+    // pqz-tax C8: `taxStatement`, `proofSystemIdTax`
+    const PQZ_VIEWS: [[u8; 4]; 10] = [
         [0xdc, 0x59, 0xc6, 0x6e],
         [0x1f, 0x3b, 0x28, 0xf2],
         [0x35, 0xad, 0x08, 0xaa],
@@ -3377,6 +3380,8 @@ pub(crate) mod tests {
         [0xda, 0x8c, 0x9e, 0xed],
         [0x8e, 0x4c, 0xcf, 0x2e],
         [0xfe, 0x15, 0x70, 0x8b],
+        [0x44, 0xdf, 0x76, 0xd2],
+        crate::abi::IPqzToken::proofSystemIdTaxCall::SELECTOR,
     ];
     const PQZ_KEY0: Address = Address::repeat_byte(0xe0);
     const PQZ_KEY1: Address = Address::repeat_byte(0xe1);
@@ -3607,6 +3612,8 @@ pub(crate) mod tests {
                             }
                         } else if s4 == crate::abi::IPqzToken::proofSystemIdCall::SELECTOR {
                             Ok(json!(format!("{PSID:#x}")))
+                        } else if s4 == crate::abi::IPqzToken::proofSystemIdTaxCall::SELECTOR {
+                            Ok(json!(format!("{PSID_TAX:#x}")))
                         } else if s4 == crate::abi::IPqzToken::envelopeBindingCall::SELECTOR {
                             Ok(json!(format!("{BINDING:#x}")))
                         } else if e.stmt_revert {
@@ -6308,9 +6315,9 @@ pub(crate) mod tests {
         // zether-pool T17 (ZAP-0084): -> 141, `ZetherPoolDepositPublic`; zether-pool T18 (ZAP-0084): -> 142, `ZetherPoolDepositHidden`
         // zether-pool T20 (ZAP-0084): -> 143, `ZetherPoolRagequit`; T23: -> 144, `ZetherPoolAspRoot`
         // pqz-pool L2 T10 (PQP-0020): -> 145, `UAPqzPoolDepositHidden`
-        // pqz-tax C7: -> 151, the router's six ops of the confidential tax configuration
+        // pqz-tax C7: -> 151, the router's six ops of the confidential tax configuration; C10: -> 152, `UAPqzPayWithTax`
         assert_eq!(
-            n, 151,
+            n, 152,
             "every row with an entry, but the relay fees (relay_fee_call_object)"
         );
     }
@@ -10873,6 +10880,13 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             );
             let v = sent_verdict(name, &e.sent[0].2);
             assert_eq!(v.pqzVerdict.pqzVerifierEpoch, 2, "{name}");
+            // PTX-0021: a taxed payment's verdict under the tax id, every other debit's under the token's own
+            let id = if name == "UAPqzPayWithTax" {
+                PSID_TAX
+            } else {
+                PSID
+            };
+            assert_eq!(v.pqzVerdict.proofSystemId, id, "{name}");
             assert_eq!(v.sig, ua_sig(&verdict_auth(0x7e)), "{name}");
         }
     }

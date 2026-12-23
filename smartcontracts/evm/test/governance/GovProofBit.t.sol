@@ -10,6 +10,7 @@ import {PqzOffchainBase} from "../pqz/helpers/PqzOffchainBase.sol";
 import {PQZ_UID} from "../pqz/helpers/PqzRegistryBase.sol";
 import {PqzLayer} from "../../src/pqz/PqzLayer.sol";
 import {PqzCore} from "../../src/pqz/PqzCore.sol";
+import {IPqzTaxedPayment} from "../../src/pqz/IPqzTaxedPayment.sol";
 import {IPqzToken} from "../../src/pqz/IPqzToken.sol";
 import {NormalPqzToken} from "../../src/pqz/NormalPqzToken.sol";
 import {WrappedPqzToken} from "../../src/pqz/WrappedPqzToken.sol";
@@ -445,15 +446,21 @@ contract GovProofBitTest is PqzOffchainBase {
                 assertTrue(s[j] != IPqzToken.setProofStore.selector, "not allow-listed");
             }
             assertEq(keccak256(abi.encode(s)), pin[i], vm.toString(ks[i]));
+            if (i < 2) continue;
+            // the regulated kinds: the base kind's list, then the taxed payment
+            assertEq(s[s.length - 1], IPqzTaxedPayment.mtxConfidentialPayWithTax.selector);
+            assembly ("memory-safe") { mstore(s, sub(mload(s), 1)) }
+            assertEq(keccak256(abi.encode(s)), pin[i - 2], "the base kind's list before it");
         }
     }
 
     // keccak256(abi.encode(mtxSelectors().selectors)) at 6dbb5d3d (T60), before bit 24: 10 entries on 4 and 12, 18 on 5 and 13;
     // the three-key model (CTR-PQZ-0040, -0041): the two single-transfer selectors move (`PqzTransferArgs`) and `mtxRollOverSigned`
     // is appended, 11 / 19: 4 0xf6b2b024… -> 0x7af66375…, 5 0x2138d643… -> 0xeb88d7e0…; pqz-pool L2 Task 10 (PQP-0020) appends
-    // `mtxPoolDepositHidden`, 12 / 20: 4 0x7af66375… -> 0xa4971055…, 5 0xeb88d7e0… -> 0x2b101408…
+    // `mtxPoolDepositHidden`, 12 / 20: 4 0x7af66375… -> 0xa4971055…, 5 0xeb88d7e0… -> 0x2b101408…; the taxed payment (PTX-0030)
+    // appends `mtxConfidentialPayWithTax` on 12 and 13 only, 13 / 21: 12 0xa4971055… -> 0x3355ad38…, 13 0x2b101408… -> 0x20f1cbac…
     bytes32 internal constant MTX_SELECTORS_4 = 0xa4971055978865f5dcac49a55ff2b3995659534c0fe43c33245f4c4a5359441d;
     bytes32 internal constant MTX_SELECTORS_5 = 0x2b101408ab04d36e49699d6800228b094cfbf4183714e93d9fec43771851d24a;
-    bytes32 internal constant MTX_SELECTORS_12 = MTX_SELECTORS_4;
-    bytes32 internal constant MTX_SELECTORS_13 = MTX_SELECTORS_5;
+    bytes32 internal constant MTX_SELECTORS_12 = 0x3355ad38f6d93b0e991c8b5a1ea189c74016b83ea288a78defc02918c2021058;
+    bytes32 internal constant MTX_SELECTORS_13 = 0x20f1cbacbad695b21b711c676f87b27ee226689ca214312df0fbe4c9b0166a3c;
 }

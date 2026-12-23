@@ -16,7 +16,9 @@ import {IMetaTx} from "../metatx/IMetaTx.sol";
 import {RegulatedBase} from "./RegulatedBase.sol";
 import {PqzCore} from "../pqz/PqzCore.sol";
 import {POOL_SINK} from "../pqz/pool/PqzPoolTypes.sol";
+import {PqzLayer} from "../pqz/PqzLayer.sol";
 import {PqzPoolLayer} from "../pqz/pool/PqzPoolLayer.sol";
+import {PqzTaxLayer} from "../pqz/PqzTaxLayer.sol";
 
 /// @title Kind `NORMAL_PQZ_REGULATED` (12, CTR-GOV-0016, CTR-GOV-0017, regulated-kinds spec §2.1, §4.2, §4.3): `NormalPqzToken`
 ///        with the regulated layer. PQZ only (Zether ≠ PQZ).
@@ -27,7 +29,7 @@ import {PqzPoolLayer} from "../pqz/pool/PqzPoolLayer.sol";
 ///         `PAUSE` (U1, U2); roll-over and prepare take no hook. No leg, `toUA` or entry is read (I9). `FORCE` moves the public
 ///         balance only (`_poolMove`); `acc`, pending and `totalShielded` are never touched (I8). `ALLOWLIST` (8) is outside
 ///         the kind's mask (CTR-GOV-0017).
-abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, RegulatedBase {
+abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, PqzTaxLayer, RegulatedBase {
     /// @dev `implArgs = abi.encode(COMPLIANCE_REGISTRY_CODEHASH)` (plan T29).
     constructor(address factory_, bytes memory implArgs)
         NormalPqzTokenCore(factory_, implArgs)
@@ -38,7 +40,7 @@ abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, RegulatedBa
     function _validateEnv(IFactoryToken.ChainEnv calldata env)
         internal
         view
-        override(MetaTokenBase, NormalPqzTokenCore)
+        override(PqzLayer, MetaTokenBase, NormalPqzTokenCore)
     {
         NormalPqzTokenCore._validateEnv(env);
     }
@@ -157,7 +159,8 @@ abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, RegulatedBa
         override(MetaTxBaseCore, NormalPqzTokenCore)
         returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a)
     {
-        return super._mtxSelectorsBody();
+        (s, c, a) = super._mtxSelectorsBody();
+        return _withPayWithTax(s, c, a);
     }
 
     function _mtxRule(bytes4 sel) internal view override(MetaTxBaseCore, NormalPqzTokenCore) returns (MtxRule memory) {
@@ -168,14 +171,14 @@ abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, RegulatedBa
         return super._uaAllowed(sel);
     }
 
-    function _domainName() internal pure override(ERC20MetaTx, NormalPqzTokenCore) returns (string memory) {
+    function _domainName() internal pure override(PqzLayer, ERC20MetaTx, NormalPqzTokenCore) returns (string memory) {
         return super._domainName();
     }
 
     function _envelopeBinding(MetaTxLib.MetaTransaction memory m)
         internal
         view
-        override(MetaTxBaseCore, NormalPqzTokenCore)
+        override(PqzLayer, MetaTxBaseCore, NormalPqzTokenCore)
         returns (bytes32)
     {
         return super._envelopeBinding(m);
@@ -184,13 +187,23 @@ abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, RegulatedBa
     function _uaEnvelopeBinding(MetaTxLib.UAMetaTransaction memory m)
         internal
         view
-        override(NormalPqzTokenCore, UAMetaTxBaseCore)
+        override(PqzLayer, NormalPqzTokenCore, UAMetaTxBaseCore)
         returns (bytes32)
     {
         return super._uaEnvelopeBinding(m);
     }
 
-    function _batchable(bytes4 sel) internal view override(MetaTxBaseCore, NormalPqzTokenCore) returns (bool) {
+    function _isPqzOp(bytes4 sel) internal pure override(PqzLayer, PqzTaxLayer) returns (bool) {
+        return super._isPqzOp(sel);
+    }
+
+    /// @dev The taxed payment's two forms are in no batch (PTX-0030).
+    function _batchable(bytes4 sel)
+        internal
+        view
+        override(MetaTxBaseCore, NormalPqzTokenCore, PqzTaxLayer)
+        returns (bool)
+    {
         return super._batchable(sel);
     }
 }

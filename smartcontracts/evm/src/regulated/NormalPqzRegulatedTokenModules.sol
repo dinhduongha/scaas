@@ -11,6 +11,7 @@ import "../factory/IOpenFactory.sol";
 import "../governance/IGovernance.sol";
 import "../metatx/ITokenModule.sol";
 import "../metatx/MtxPipelineLib.sol";
+import "../pqz/IPqzTaxedPayment.sol";
 import "../pqz/IPqzToken.sol";
 import "../pqz/PqzSet.sol";
 import "../pqz/pool/PqzPoolHashMds.sol";
@@ -1232,6 +1233,63 @@ contract NormalPqzRegulatedTokenR is NormalPqzRegulatedTokenCore {
 
     function taxAccountOf(bytes32 seller) external view onlyDelegated returns (bytes32 _p0) {
         return _taxAccountOfBody(seller);
+    }
+
+    function mtxConfidentialPayWithTax(
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialPayWithTaxBody(t, proof, pqzAuth, accHint, pqzVerdict);
+    }
+
+    function mtxConfidentialPayWithTax(
+        MetaTxLib.UAEnvelope calldata e,
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IUARegistry.UASig calldata auth,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialPayWithTaxBody(e, t, proof, pqzAuth, accHint, auth, pqzVerdict);
+    }
+
+    function taxStatement(IPqzTaxedPayment.PqzPayWithTaxArgs calldata t, bytes32 binding)
+        external
+        view
+        onlyDelegated
+        returns (bytes memory _p0)
+    {
+        return _taxStatementBody(t, binding);
+    }
+
+    function proofSystemIdTax() external view onlyDelegated returns (bytes32 _p0) {
+        return _proofSystemIdTaxBody();
+    }
+
+    function taxedBlob(address blob) external view onlyDelegated returns (IPqzTaxedPayment.TaxedBlobView memory _p0) {
+        return _taxedBlobBody(blob);
+    }
+
+    function taxedEntry(bytes32 entryRef)
+        external
+        view
+        onlyDelegated
+        returns (address blob, IPqzTaxedPayment.TaxedBlobView memory record)
+    {
+        return _taxedEntryBody(entryRef);
+    }
+
+    function taxedFeeOf(bytes32 entryRef)
+        external
+        view
+        onlyDelegated
+        returns (bool stored, uint64 fee, uint64 verifierFee)
+    {
+        return _taxedFeeOfBody(entryRef);
     }
 }
 

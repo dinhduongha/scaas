@@ -310,6 +310,15 @@ const STRUCTS = Object.fromEntries(
     PqzTransferArgs:
       "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 toUA,bytes32 beneficiaryUA,bytes16 salt," +
       "bytes32 ownTag,bytes u,bytes vTo,bytes vFrom,bytes vAuditor,bytes uFrom,bytes sealedMemo,PqzOpening openingTo,PqzOpening openingAuditor",
+    // PTX-0031: the taxed confidential payment of the kinds 12 and 13; a field its form does not use is empty or 0
+    PqzPayWithTaxArgs:
+      "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA," +
+      "bytes16 salt,bytes32 ownTag,bytes vFrom,bytes uFrom,bytes sealedMemo,bytes32 payee,bytes32 taxAccount," +
+      "bytes32 feePayee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap," +
+      "uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee," +
+      "bytes envelopeTax,uint64 kemVersionTax,bytes sealedRef,bytes uPay,bytes vNet,bytes vTax," +
+      "bytes vNetAuditor,bytes vTaxAuditor,bytes uFee,bytes vFee,bytes vFeeAuditor,PqzOpening openingPayee," +
+      "PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingFeePayee,PqzOpening openingFeeAuditor",
     PqzOpening: "bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed",
     PqzLeg: "bytes32 ua,bytes v,bytes vAuditor",
     PqzMultiArgs:
@@ -401,6 +410,7 @@ const TOKENS = [...NORMAL, ...WRAPPED];
 const ZETHER = ["NormalZetherToken", "WrappedZetherToken"];
 const PQZ = ["NormalPqzToken", "WrappedPqzToken"];
 const CONFIDENTIAL = [...ZETHER, ...PQZ];
+const PQZ_REGULATED = ["NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"];
 const WRAPPED_CONFIDENTIAL = ["WrappedZetherToken", "WrappedPqzToken"];
 const WALLET = ["MandateWallet"];
 const ACCOUNT = ["SmartKeyAccount"];
@@ -567,6 +577,14 @@ const OPS = {
       pqzAuthOf(x),
       ["bytes", m.accHint],
     ],
+    tail: pqzVerdictTail,
+  },
+  // PTX-0030: the taxed confidential payment (op 16), the kinds 12 and 13 only
+  UAPqzPayWithTax: {
+    fields: `PqzPayWithTaxArgs args,${PQZ_TAIL}`,
+    on: PQZ_REGULATED,
+    entry: "ConfidentialPayWithTax",
+    args: pqzOp("PqzPayWithTaxArgs"),
     tail: pqzVerdictTail,
   },
   UAPqzTransfer: {
@@ -1067,6 +1085,18 @@ const OPS = {
       "uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn," +
       "bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash",
     on: PQZ,
+  },
+  // PTX-0032: the buyer's authorization of a taxed payment (purpose `pqz-tax-auth`, `pqzAuth` of `UAPqzPayWithTax`): the header
+  // words, the twelve words of the rule block, the class, the body and the proof by hash; no entry of its own
+  PqzTaxAuth: {
+    raw:
+      "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from," +
+      "bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p," +
+      "uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt," +
+      "bytes32 memoHash,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor," +
+      "uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId," +
+      "bytes32 envHash,uint8 taxClass,bytes32 bodyHash,bytes32 proofHash",
+    on: PQZ_REGULATED,
   },
 };
 

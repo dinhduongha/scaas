@@ -268,7 +268,7 @@ interface IPqzToken is IConfidentialToken {
     /// @notice Group 3h (PP-4): a `proofStore` other than 0 `NONE`, 1 `LOG` and 2 `NONE_FEE`.
     error ProofStoreInvalid(uint8 proofStore);
     /// @notice Group 3h (spec §4.2, PP-4, C7): under `proofStore` `LOG`, each debit's verified statement header (its first 640
-    ///         bytes) and the calldata proof, `blob` the debit's op blob, `sendCounter` its counter (the record's key).
+    ///         bytes; a taxed payment's 1,024, PTX-0034) and the calldata proof, `blob` the debit's op blob, `sendCounter` its counter (the record's key).
     event PqzDebitProof(
         address indexed blob, bytes32 indexed ua, uint64 indexed sendCounter, bytes header, bytes proof
     );

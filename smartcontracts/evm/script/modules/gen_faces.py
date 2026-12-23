@@ -264,6 +264,7 @@ CONF_TAX_EVENTS = [
         "ConfFeeFloorsSet(uint32 previousFeeRatePpm, uint64 previousFeeFloor, uint32 feeRatePpm, uint64 feeFloor, uint64 eta)",
         "ConfTaxAccountSet(bytes32 previous, bytes32 next)",
         "TaxAccountOfSet(bytes32 indexed seller, bytes32 previous, bytes32 next)",
+        "ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee, bytes32 taxAccount, bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId, uint8 taxClass, address blob, address feeBlob)",
     ]
 ]
 CONF_TAX_ERRORS = [
@@ -274,6 +275,13 @@ CONF_TAX_ERRORS = [
         "ConfTaxTermsInvalid()",
         "FeeFloorInvalid()",
         "TaxAccountInvalid(bytes32 ua)",
+        "ConfTaxNotConfigured()",
+        "TaxAccountMismatch(bytes32 expected, bytes32 got)",
+        "TaxTermsMismatch()",
+        "FeeFloorMismatch()",
+        "PayEnvelopeNoKey(bytes32 ua, uint64 version)",
+        "PayEnvelopeLength(uint8 role, uint256 length)",
+        "PayEnvelopeWithoutPayId()",
     ]
 ]
 

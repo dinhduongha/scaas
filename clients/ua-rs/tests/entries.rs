@@ -332,7 +332,7 @@ fn vector_pairs(kind: &str) -> usize {
             continue;
         };
         // no entry of their own: `PqzAuth` (attached by the PQZ facade), `AuditorConsent` (set-auditor, relayed beside the op)
-        if matches!(name.as_str(), "PqzAuth" | "AuditorConsent") {
+        if matches!(name.as_str(), "PqzAuth" | "PqzTaxAuth" | "AuditorConsent") {
             assert!(
                 d.get("calldata").is_none(),
                 "{name} has no entry of its own"
@@ -687,9 +687,9 @@ fn entries_pqz() {
     table_both_ways("pqz");
     assert_eq!(
         vector_pairs("pqz"),
-        // pqz-pool L2 Task 10 (PQP-0020): 26 -> 27, `UAPqzPoolDepositHidden`
-        27,
-        "every pqz pair of typed_ops.json with an entry (PqzAuth has none)"
+        // pqz-pool L2 Task 10 (PQP-0020): 26 -> 27, `UAPqzPoolDepositHidden`; pqz-tax C10: 27 -> 28, `UAPqzPayWithTax`
+        28,
+        "every pqz pair of typed_ops.json with an entry (PqzAuth and PqzTaxAuth have none)"
     );
     canon_unbound("pqz");
     refusals("pqz", "UAPqzTransferSingle");

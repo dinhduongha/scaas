@@ -3122,7 +3122,8 @@ pub(crate) mod tests {
         assert_eq!(
             (sent, relayed, refused),
             // pqz-tax C7: -> (151, 3, 151), the router's six ops of the confidential tax configuration
-            (151, 3, 151),
+            // pqz-tax C10 (PTX-0030): -> (152, 3, 152), `UAPqzPayWithTax` (`mtxConfidentialPayWithTax`'s twin)
+            (152, 3, 152),
             "the walk reached every row with an entry; the relay fees: submit.rs"
         );
         // plan T32: 87 -> 95, the router's eight regulated controls; pay-meta-tax T42: -> 99, mtxPay, mtxPayWithTax, the two tax ops
@@ -3154,8 +3155,9 @@ pub(crate) mod tests {
         assert_eq!(
             typed::rows().iter().filter(|r| !r.entry.is_empty()).count(),
             // pqz-tax C7: 185 -> 191, the router's six ops of the confidential tax configuration
-            191,
-            "table rows: 125 typed with an entry, 66 plain"
+            // pqz-tax C10 (PTX-0030): 191 -> 192, `UAPqzPayWithTax`
+            192,
+            "table rows: 126 typed with an entry, 66 plain"
         );
         // selectors with no row: refused on every kind, on a target that would otherwise pass
         let target = Address::repeat_byte(0x31);
@@ -4322,11 +4324,15 @@ pub(crate) mod tests {
         };
         // ua-mtx-merge T66b: the kind's logic is `<Kind>Core`; the face (`<Kind>.sol`) and `<Kind>Modules.sol` forward to it.
         let src = read(&format!("src/regulated/{kind}Core.sol"));
+        // pqz-tax C10: the regulated PQZ kinds add the taxed payment's layer
+        let bases = if node_kind == "pqz" {
+            format!("{base}Core, PqzTaxLayer, RegulatedBase")
+        } else {
+            format!("{base}Core, RegulatedBase")
+        };
         assert!(
-            src.contains(&format!(
-                "abstract contract {kind}Core is {base}Core, RegulatedBase {{"
-            )),
-            "{kind}Core is {base}Core, RegulatedBase"
+            src.contains(&format!("abstract contract {kind}Core is {bases} {{")),
+            "{kind}Core is {bases}"
         );
         assert!(
             read(&format!("src/{base_dir}/{base}Core.sol"))
@@ -4365,10 +4371,19 @@ pub(crate) mod tests {
                 over.contains(&format!("{base}Core").as_str()),
                 "{kind}Core.{f} overrides {base}Core's: {over:?}"
             );
+            // pqz-tax C10: the regulated PQZ kinds append `mtxConfidentialPayWithTax` to the base kind's list
+            let want = if node_kind == "pqz" && f == "_mtxSelectorsBody" {
+                vec![
+                    format!("(s, c, a) = super.{f}{args}"),
+                    "return _withPayWithTax(s, c, a)".to_string(),
+                ]
+            } else {
+                vec![format!("return super.{f}{args}")]
+            };
             assert_eq!(
                 stmts(&body),
-                [format!("return super.{f}{args}")],
-                "{kind}Core.{f}: the base kind's, unchanged"
+                want,
+                "{kind}Core.{f}: the base kind's, unchanged (kinds 12 and 13: with the taxed payment)"
             );
         }
         let modules = read(&format!("src/regulated/{kind}Modules.sol"));
@@ -4423,16 +4438,30 @@ pub(crate) mod tests {
 address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,bytes32,bool,uint16,bytes))";
         let mut want = signed(&b);
         want.insert(PAY_WITH_TAX.to_string());
+        // pqz-tax C10 (PTX-0030): + the two forms of `mtxConfidentialPayWithTax` on the kinds 12 and 13
+        if node_kind == "pqz" {
+            let taxed: Vec<String> = signed(&k)
+                .into_iter()
+                .filter(|s| s.starts_with("mtxConfidentialPayWithTax("))
+                .collect();
+            assert_eq!(taxed.len(), 2, "{kind}: the direct form and its twin");
+            want.extend(taxed);
+        }
         assert_eq!(
             signed(&k),
             want,
-            "{kind}: SIGNED entries are {base}'s and mtxPayWithTax, both directions"
+            "{kind}: SIGNED entries are {base}'s and the taxed payments, both directions"
         );
         for (s, c) in &b {
             assert_eq!(k.get(s), Some(c), "{kind}: {s} keeps {base}'s class");
         }
-        let added: std::collections::BTreeMap<&String, &String> =
-            k.iter().filter(|(s, _)| !b.contains_key(*s)).collect();
+        let added: std::collections::BTreeMap<&String, &String> = k
+            .iter()
+            .filter(|(s, _)| {
+                // the taxed confidential payment's two forms: SIGNED, checked above
+                !b.contains_key(*s) && !s.starts_with("mtxConfidentialPayWithTax(")
+            })
+            .collect();
         // the Change of CTR-GOV-0028 in round 3zb + 3zc (O6): every control takes the token's chain word last
         let controls = [
             "freeze(bytes32,bytes32,bytes32,bytes32)",
@@ -4519,9 +4548,12 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         let (rk, mut rb) = (rows_on(&k), rows_on(&b));
         assert!(!rk.is_empty(), "{kind}: no {node_kind} row");
         rb.insert("UAPayWithTax");
+        if node_kind == "pqz" {
+            rb.insert("UAPqzPayWithTax");
+        }
         assert_eq!(
             rk, rb,
-            "{kind}: the {node_kind} rows are {base}'s and UAPayWithTax, both directions"
+            "{kind}: the {node_kind} rows are {base}'s and the taxed payments', both directions"
         );
         for s in signed(&k) {
             if let Some(r) = typed::rows().iter().find(|r| {
@@ -4594,7 +4626,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     /// Group 3f (spec §5.3): the `PqzSignedVerdict` ABI, last on every proof-carrying PQZ entry.
     const VERDICT_ABI: &str = "((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))";
     const UASIG_ABI: &str = "(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])";
-    const PQZ_PROOF_OPS: [&str; 7] = [
+    const PQZ_PROOF_OPS: [&str; 8] = [
         "mtxConfidentialTransfer",
         "mtxConfidentialTransferCompact",
         "mtxConfidentialTransferSingle",
@@ -4602,6 +4634,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         "mtxUnshield",
         "mtxUnshieldUnwrap",
         "mtxPoolDepositHidden", // pqz-pool L2 Task 10 (PQP-0020): the hidden deposit's step 1, op 1's verdict last
+        "mtxConfidentialPayWithTax", // pqz-tax C10 (PTX-0030): the taxed payment, on the kinds 12 and 13 only
     ];
 
     /// Group 3f (spec §5.3, §11.1, §11.3), one PQZ kind against `selector_audit/`, both directions: its proof-carrying entries
@@ -4727,11 +4760,11 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     }
     #[test]
     fn pqz_verdict_rows_equal_contract_12() {
-        pqz_verdict_rows_equal_contract("NormalPqzRegulatedToken", 12); // pqz-pool L2 Task 10: 10 -> 12, `mtxPoolDepositHidden`
+        pqz_verdict_rows_equal_contract("NormalPqzRegulatedToken", 14); // pqz-pool L2 Task 10: 10 -> 12, `mtxPoolDepositHidden`; pqz-tax C10: 12 -> 14, `mtxConfidentialPayWithTax`
     }
     #[test]
     fn pqz_verdict_rows_equal_contract_13() {
-        pqz_verdict_rows_equal_contract("WrappedPqzRegulatedToken", 14); // pqz-pool L2 Task 10: 12 -> 14, `mtxPoolDepositHidden`
+        pqz_verdict_rows_equal_contract("WrappedPqzRegulatedToken", 16); // pqz-pool L2 Task 10: 12 -> 14, `mtxPoolDepositHidden`; pqz-tax C10: 14 -> 16, `mtxConfidentialPayWithTax`
     }
 
     /// CTR-GOV-0028: the three verifier ops and the fee op sign the token's `chainUid` last (selectors old -> new: 0x065bf7fd ->
@@ -5286,9 +5319,11 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     // public wraps A7 (PWR-0014): 379 -> 380, `OpenFactory`'s `createPublicWraps` (PERMISSIONLESS, unsigned, the kind
     // `open_factory`)
     // pqz-tax C7: ROWED 380 -> 386, the router's six ops of the confidential tax configuration
-    const ROWED: usize = 386;
+    // pqz-tax C10 (PTX-0030): ROWED 386 -> 388, EXEMPT 210 -> 212, the `UAEnvelope` twin of `mtxConfidentialPayWithTax` on the
+    // kinds 12 and 13 (SIGNED, rowed) and its direct form on the two (SIGNED, the twin's inner self-call, no row: as op 1's)
+    const ROWED: usize = 388;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
-    const EXEMPT: usize = 210;
+    const EXEMPT: usize = 212;
     // pqz-tax C3: GOVERNED 321 -> 325, `setConfTaxClass`, `retireConfTaxClass` on the kinds 12 and 13 (no node row: their router ops)
     // pqz-tax C4: GOVERNED 325 -> 329, `setConfMinAmt`, `setConfFeeFloors` on the kinds 12 and 13 (no node row: their router ops)
     // pqz-tax C6: GOVERNED 329 -> 333, `setConfTaxAccount`, `setTaxAccountOf` on the kinds 12 and 13 (no node row: their router ops)

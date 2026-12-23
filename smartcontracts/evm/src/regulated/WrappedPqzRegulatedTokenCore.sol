@@ -18,7 +18,9 @@ import {IMetaTx} from "../metatx/IMetaTx.sol";
 import {RegulatedBase} from "./RegulatedBase.sol";
 import {PqzCore} from "../pqz/PqzCore.sol";
 import {POOL_SINK} from "../pqz/pool/PqzPoolTypes.sol";
+import {PqzLayer} from "../pqz/PqzLayer.sol";
 import {PqzPoolLayer} from "../pqz/pool/PqzPoolLayer.sol";
+import {PqzTaxLayer} from "../pqz/PqzTaxLayer.sol";
 
 /// @title Kind `WRAPPED_PQZ_REGULATED` (13, CTR-GOV-0016, CTR-GOV-0017, regulated-kinds spec §2.1, §4.2): `WrappedPqzToken` with
 ///        the regulated layer; the tight one under the 64,512 B stop line (owner 2026-11-06).
@@ -26,7 +28,7 @@ import {PqzPoolLayer} from "../pqz/pool/PqzPoolLayer.sol";
 ///         (`_regSender(fromUA)`, the `shieldIn` payer, the beneficiary, the unshield recipient) reach `RegulatedBase`'s
 ///         hooks through `PqzLayer` and `WrappedPqzToken`; the refresh and the roll-over take none (U1, U2). `ALLOWLIST` (8)
 ///         is outside the kind's mask (CTR-GOV-0017).
-abstract contract WrappedPqzRegulatedTokenCore is WrappedPqzTokenCore, RegulatedBase {
+abstract contract WrappedPqzRegulatedTokenCore is WrappedPqzTokenCore, PqzTaxLayer, RegulatedBase {
     /// @dev `implArgs = abi.encode(COMPLIANCE_REGISTRY_CODEHASH)` (plan T29).
     constructor(address factory_, bytes memory implArgs)
         WrappedPqzTokenCore(factory_, implArgs)
@@ -37,7 +39,7 @@ abstract contract WrappedPqzRegulatedTokenCore is WrappedPqzTokenCore, Regulated
     function _validateEnv(IFactoryToken.ChainEnv calldata env)
         internal
         view
-        override(MetaTokenBase, WrappedPqzTokenCore)
+        override(PqzLayer, MetaTokenBase, WrappedPqzTokenCore)
     {
         WrappedPqzTokenCore._validateEnv(env);
     }
@@ -71,12 +73,12 @@ abstract contract WrappedPqzRegulatedTokenCore is WrappedPqzTokenCore, Regulated
         return a != POOL_SINK && a != PqzCore.$().auditorUA && PqzCore._usable(proven, ptr);
     }
 
-    function _initRaw(bytes calldata initArgs) internal override(RegulatedBase, WrappedPqzTokenCore) {
+    function _initRaw(bytes calldata initArgs) internal override(MetaTokenBase, RegulatedBase, WrappedPqzTokenCore) {
         super._initRaw(initArgs);
     }
 
     /// @notice As kind 9: the pending-rate drop and the mirror sync, each only once the disable applied.
-    function _disableFeatureBody(uint8 bit) internal override(RegulatedBase, WrappedPqzTokenCore) {
+    function _disableFeatureBody(uint8 bit) internal override(GovernanceBaseCore, RegulatedBase, WrappedPqzTokenCore) {
         _wrapControlsOff(bit); // group 3l
         if (!GovernanceLib.disableFeature(bit, _govSubject(), _delayedRelaxBits())) return;
         if (bit == GovernanceBits.RATE_ADJUSTABLE) WrappedLib.dropPending();
@@ -118,7 +120,7 @@ abstract contract WrappedPqzRegulatedTokenCore is WrappedPqzTokenCore, Regulated
     // paths mention): the regulated layer's, then the base kind's
 
     /// @dev The regulated scalars and bit 27 (group 3l, R27).
-    function _scalarBits() internal pure override(WrappedPqzTokenCore, RegulatedBase) returns (uint256) {
+    function _scalarBits() internal pure override(MetaTokenBase, WrappedPqzTokenCore, RegulatedBase) returns (uint256) {
         return super._scalarBits() | (uint256(1) << GovernanceBits.REDEEMER);
     }
 
@@ -168,7 +170,8 @@ abstract contract WrappedPqzRegulatedTokenCore is WrappedPqzTokenCore, Regulated
         override(MetaTxBaseCore, WrappedPqzTokenCore)
         returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a)
     {
-        return super._mtxSelectorsBody();
+        (s, c, a) = super._mtxSelectorsBody();
+        return _withPayWithTax(s, c, a);
     }
 
     function _mtxRule(bytes4 sel) internal view override(MetaTxBaseCore, WrappedPqzTokenCore) returns (MtxRule memory) {
@@ -179,14 +182,14 @@ abstract contract WrappedPqzRegulatedTokenCore is WrappedPqzTokenCore, Regulated
         return super._uaAllowed(sel);
     }
 
-    function _domainName() internal pure override(ERC20MetaTx, WrappedPqzTokenCore) returns (string memory) {
+    function _domainName() internal pure override(PqzLayer, ERC20MetaTx, WrappedPqzTokenCore) returns (string memory) {
         return super._domainName();
     }
 
     function _envelopeBinding(MetaTxLib.MetaTransaction memory m)
         internal
         view
-        override(MetaTxBaseCore, WrappedPqzTokenCore)
+        override(PqzLayer, MetaTxBaseCore, WrappedPqzTokenCore)
         returns (bytes32)
     {
         return super._envelopeBinding(m);
@@ -195,13 +198,23 @@ abstract contract WrappedPqzRegulatedTokenCore is WrappedPqzTokenCore, Regulated
     function _uaEnvelopeBinding(MetaTxLib.UAMetaTransaction memory m)
         internal
         view
-        override(UAMetaTxBaseCore, WrappedPqzTokenCore)
+        override(PqzLayer, UAMetaTxBaseCore, WrappedPqzTokenCore)
         returns (bytes32)
     {
         return super._uaEnvelopeBinding(m);
     }
 
-    function _batchable(bytes4 sel) internal view override(MetaTxBaseCore, WrappedPqzTokenCore) returns (bool) {
+    function _isPqzOp(bytes4 sel) internal pure override(WrappedPqzTokenCore, PqzTaxLayer) returns (bool) {
+        return super._isPqzOp(sel);
+    }
+
+    /// @dev The taxed payment's two forms are in no batch (PTX-0030).
+    function _batchable(bytes4 sel)
+        internal
+        view
+        override(MetaTxBaseCore, WrappedPqzTokenCore, PqzTaxLayer)
+        returns (bool)
+    {
         return super._batchable(sel);
     }
 }
