@@ -53,6 +53,9 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
     bytes32[] internal slots;
     bytes32[] internal values;
     address[] internal ptrs;
+    // their positions + 1 (a lookup instead of a scan: a row of an msig of 300 versions reads thousands of words)
+    mapping(bytes32 => uint256) internal slotAt;
+    mapping(address => uint256) internal ptrAt;
 
     struct Payee {
         UARegistry r;
@@ -189,6 +192,12 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
     // ----- the reads -----
 
     function _clear() internal {
+        for (uint256 i; i < slots.length; ++i) {
+            delete slotAt[slots[i]];
+        }
+        for (uint256 i; i < ptrs.length; ++i) {
+            delete ptrAt[ptrs[i]];
+        }
         delete slots;
         delete values;
         delete ptrs;
@@ -214,22 +223,20 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
     }
 
     function _word(bytes32 slot, bytes32 v) internal {
-        for (uint256 i; i < slots.length; ++i) {
-            if (slots[i] == slot) {
-                require(values[i] == v, "one value per slot");
-                return;
-            }
+        uint256 at = slotAt[slot];
+        if (at != 0) {
+            require(values[at - 1] == v, "one value per slot");
+            return;
         }
         slots.push(slot);
         values.push(v);
+        slotAt[slot] = slots.length;
     }
 
     function _ptr(address p) internal {
-        if (p.code.length == 0) return;
-        for (uint256 i; i < ptrs.length; ++i) {
-            if (ptrs[i] == p) return;
-        }
+        if (p.code.length == 0 || ptrAt[p] != 0) return;
         ptrs.push(p);
+        ptrAt[p] = ptrs.length;
     }
 
     function _readKey(Payee memory p) internal {
@@ -376,6 +383,7 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
         _open("payment_request_state.json", COMMENT_1);
         _secpRows();
         _msigRows();
+        _memberRows();
         _groupRows();
         _kemHashRows();
         _close();
@@ -387,6 +395,7 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
         _open("payment_request_state_family2.json", COMMENT_2);
         _secpRows();
         _msigRows();
+        _memberRows();
         _groupRows();
         _kemHashRows();
         _kRows();
@@ -543,16 +552,196 @@ contract PaymentRequestStateTest is UARegistryBase, GroupFixtures {
         _row("msig/version-0-record-at-version-1/one-node", "AnonRequestUnverified", false, p, 0, false);
         _readAll(p, 0);
         _row("msig/version-0-record-at-version-1/agreed", "built", true, p, 0, false);
-        // review C-2: the version-1 blob served as the largest version's, its pointer to itself (twin: the row above)
-        uint256 snap = vm.snapshotState();
-        _readAll(p, 0);
-        (address bp, bytes memory bc) = _ptrOf(1 + 4 + 72 + 60, 0, 0);
-        _put(bc, 1 + 76 + 32, abi.encodePacked(type(uint64).max));
-        _put(bc, 1 + 76 + 40, abi.encodePacked(bp));
-        vm.etch(bp, bc);
-        _row("msig/largest-version-blob/agreed", "AnonRequestUnverified", true, p, 0, false);
-        vm.revertToState(snap);
         _erc1271Row();
+    }
+
+    // ----- members that are not native (Codex P2-1, row 8 of the pqz-pool L3 verification) -----
+
+    /// An `msig` of the two members `a` and `b` at threshold `t`, registered; no slot accepted yet.
+    function _pair(Member memory a, Member memory b, uint16 t) internal returns (bytes32 u, bytes memory d) {
+        Member[] memory m = new Member[](2);
+        (m[0], m[1]) = (a, b);
+        d = _msigKey(t, m);
+        u = UACall.register(rp, UAKinds.MSIG, d, _none(), "", "");
+    }
+
+    /// The slot signature of the secp256k1 UA member `id` (key `k`) of the `msig` `u` (structure `d`) over `(purpose, digest)`:
+    /// a derived member signs `uaMessage(SECP, member, memberDigest(u, uaMessage(MSIG, purpose, digest)))`.
+    function _derivedSig(bytes memory d, bytes32 u, bytes32 id, uint256 k, bytes32 purpose, bytes32 digest)
+        internal
+        pure
+        returns (IUARegistry.MemberSig memory)
+    {
+        bytes32 md = _memberDigest(u, purpose, digest);
+        return IUARegistry.MemberSig(
+            _indexOf(d, id),
+            new IUARegistry.InnerSig[](0),
+            _ecdsa(k, UAKinds.uaMessage(SECP, UAKinds.PURPOSE_MEMBER, md))
+        );
+    }
+
+    /// The slot signature of the `msig` member `iu` (structure `di`, version 0) of `u` (structure `d`), by its native member
+    /// `pk`, which signs the portable `digest` itself; the slot carries `iu`'s version tag (empty at 0).
+    function _nestedSig(bytes memory d, bytes32 iu, bytes memory di, uint256 pk, bytes32 digest)
+        internal
+        pure
+        returns (IUARegistry.MemberSig memory)
+    {
+        IUARegistry.InnerSig[] memory l = new IUARegistry.InnerSig[](1);
+        l[0] = IUARegistry.InnerSig(_indexOf(di, _pad(vm.addr(pk))), _ecdsa(pk, digest));
+        return IUARegistry.MemberSig(_indexOf(d, iu), l, "");
+    }
+
+    /// The native member `pk`'s slot signature of `d` over the portable `digest`.
+    function _nativeSig(bytes memory d, uint256 pk, bytes32 digest)
+        internal
+        pure
+        returns (IUARegistry.MemberSig memory)
+    {
+        return IUARegistry.MemberSig(_indexOf(d, _pad(vm.addr(pk))), new IUARegistry.InnerSig[](0), _ecdsa(pk, digest));
+    }
+
+    function _two(IUARegistry.MemberSig memory a, IUARegistry.MemberSig memory b)
+        internal
+        pure
+        returns (IUARegistry.UASig memory s)
+    {
+        s.members = new IUARegistry.MemberSig[](2);
+        (s.members[0], s.members[1]) = a.index < b.index ? (a, b) : (b, a);
+    }
+
+    /// A 2-of-2 `msig` of alice's EOA and a secp256k1 UA (a derived member), and a 2-of-2 `msig` of bob's EOA and an `msig`
+    /// member (alice and carol, threshold 1), each with key A and one request signed by both slots: built with the agreed
+    /// reads, which give each member's registration (and the `msig` member's structures and accepted word) beside the
+    /// payee's. The derived member's registration served as another secp256k1 UA's: its key data does not hash to its id.
+    function _memberRows() internal {
+        (bytes32 sm, uint256 sk) = _secp(rp, "scaas.vectors.payment-request-state.member");
+        (bytes32 h, bytes memory dh) = _pair(_eoa(ALICE_K), Member(SECP, sm, 1), 2);
+        rp.acceptMembership(h, _acceptEoaSig(dh, ALICE_K));
+        rp.acceptMembership(h, _derivedSig(dh, h, sm, sk, UAKinds.PURPOSE_MEMBERSHIP, UAKinds.membershipDigest(h, sm)));
+        bytes32 rd;
+        rd = UAKinds.paymentKemRecordDigest(h, fam, 1, kemA);
+        _setKem(
+            rp, h, kemA, _two(_nativeSig(dh, ALICE_K, rd), _derivedSig(dh, h, sm, sk, UAKinds.PURPOSE_PAYMENT_KEM, rd))
+        );
+        rd = _reqDigest(h, 0, keccak256(kemA), aK1);
+        _publish(
+            rp,
+            h,
+            0,
+            keccak256(kemA),
+            _two(_nativeSig(dh, ALICE_K, rd), _derivedSig(dh, h, sm, sk, UAKinds.PURPOSE_PAYMENT_KEM, rd))
+        );
+        Payee memory p = Payee(rp, h, UAKinds.MSIG, 2, 0);
+        Payee memory pm = Payee(rp, sm, SECP, 0, 0);
+        _readAll(p, 0);
+        _readKey(pm);
+        _row("msig/derived-member/agreed", "built", true, p, 0, false);
+        uint256 snap = vm.snapshotState();
+        (bytes32 v,) = _secp(rp, "scaas.vectors.payment-request-state.member-other");
+        _serveAs(address(rp), v, sm);
+        _readAll(p, 0);
+        _readKey(pm);
+        _row("msig/derived-member/substituted-key/agreed", "AnonRequestUnverified", true, p, 0, false);
+        vm.revertToState(snap);
+        _readAll(p, 0);
+        _row("msig/derived-member/member-not-read/agreed", "AnonRequestUnverified", true, p, 0, false);
+        _nestedRow();
+    }
+
+    /// The nested row of [`_memberRows`].
+    function _nestedRow() internal {
+        uint256 carol = 0xCA202;
+        (bytes32 iu, bytes memory di) = _msig(rp, 1, _eoa(carol), carol);
+        (bytes32 n, bytes memory dn) = _pair(_eoa(BOB_K), Member(UAKinds.MSIG, iu, 1), 2);
+        rp.acceptMembership(n, _acceptEoaSig(dn, BOB_K));
+        rp.acceptMembership(n, _nestedSig(dn, iu, di, ALICE_K, UAKinds.membershipDigest(n, iu)));
+        bytes32 rd = UAKinds.paymentKemRecordDigest(n, fam, 1, kemA);
+        _setKem(rp, n, kemA, _two(_nativeSig(dn, BOB_K, rd), _nestedSig(dn, iu, di, ALICE_K, rd)));
+        rd = _reqDigest(n, 0, keccak256(kemA), aK1);
+        _publish(rp, n, 0, keccak256(kemA), _two(_nativeSig(dn, BOB_K, rd), _nestedSig(dn, iu, di, ALICE_K, rd)));
+        Payee memory p = Payee(rp, n, UAKinds.MSIG, 2, 0);
+        _readAll(p, 0);
+        _readKey(Payee(rp, iu, UAKinds.MSIG, 2, 0));
+        _row("msig/nested-member/agreed", "built", true, p, 0, false);
+        _manyUpdatesRow();
+    }
+
+    /// Codex P2-2 (row 9; CTR-UA-0074: every version stays readable, `updateMsig` has no cap): an `msig` whose records were
+    /// signed at version 5 (their tag) and which was then updated to version 300. The reads give every version, more pointers
+    /// than one call takes (`Argument` for the one-call form); the resumable walk reads them in steps.
+    function _manyUpdatesRow() internal {
+        uint256 dave = 0xDA7E;
+        (bytes32 m, bytes memory dm) = _msig(rp, 1, _eoa(dave), dave);
+        for (uint256 i; i < 5; ++i) {
+            _updateMsig(rp, m, dm);
+        }
+        IUARegistry.UASig memory s = _aliceSig(dm, UAKinds.paymentKemRecordDigest(m, fam, 1, kemA));
+        s.signature = abi.encodePacked(uint64(5));
+        _setKem(rp, m, kemA, s);
+        s = _aliceSig(dm, _reqDigest(m, 0, keccak256(kemA), aK1));
+        s.signature = abi.encodePacked(uint64(5));
+        _publish(rp, m, 0, keccak256(kemA), s);
+        for (uint256 i = 5; i < 300; ++i) {
+            _updateMsig(rp, m, dm);
+        }
+        Payee memory p = Payee(rp, m, UAKinds.MSIG, 2, 300);
+        // what the check reads: the registration, the current state, `msigAt(5)` (the walk from version 300 down to the tag's,
+        // every blob between) and the accepted slots; reading every version alone would walk the chain 300 times
+        _read(rp, abi.encodeWithSignature("registrationOf(bytes32)", m));
+        _read(rp, abi.encodeWithSignature("msigStateOf(bytes32)", m));
+        _read(rp, abi.encodeWithSignature("msigAt(bytes32,uint64)", m, uint64(5)));
+        for (uint256 i; i < 2; ++i) {
+            _read(rp, abi.encodeWithSignature("memberAccepted(bytes32,uint256)", m, i));
+        }
+        _readKem(p);
+        _readRequest(p, 0);
+        _rowLong("msig/300-updates-record-at-5/agreed", "Argument", true, p, 0);
+    }
+
+    /// [`_row`] with each word and each pointer on a line of its own (a row of hundreds of pointers built as one string
+    /// runs out of gas); the same JSON.
+    function _rowLong(string memory name, string memory outcome, bool agreed, Payee memory p, uint32 seq) internal {
+        _line(
+            string.concat(
+                "{\"name\": ",
+                _q(name),
+                ", \"outcome\": ",
+                _q(outcome),
+                ", \"agreed\": ",
+                agreed ? "true" : "false",
+                ", \"payee\": ",
+                _hx(abi.encodePacked(p.ua)),
+                ", \"kind\": ",
+                vm.toString(uint256(p.kind)),
+                ", \"family\": ",
+                vm.toString(uint256(fam)),
+                ", \"seq\": ",
+                vm.toString(uint256(seq)),
+                ", \"kemVersion\": 1, \"words\": ["
+            )
+        );
+        for (uint256 i; i < slots.length; ++i) {
+            _line(
+                string.concat(
+                    "[",
+                    _hx(abi.encodePacked(slots[i])),
+                    ",",
+                    _hx(abi.encodePacked(values[i])),
+                    i + 1 < slots.length ? "]," : "]"
+                )
+            );
+        }
+        _line("], \"code\": [");
+        for (uint256 i; i < ptrs.length; ++i) {
+            _line(
+                string.concat(
+                    "[", _hx(abi.encodePacked(ptrs[i])), ",", _hx(ptrs[i].code), i + 1 < ptrs.length ? "]," : "]"
+                )
+            );
+        }
+        _line("]},");
+        _clear();
     }
 
     /// A quorum needing an ERC-1271 member (threshold 2: alice and the wallet).

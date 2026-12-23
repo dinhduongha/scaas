@@ -1859,12 +1859,22 @@ fn req(cmd: &str, f: &Fields<'_>) -> Result<(Req, Option<Vec<u8>>)> {
 
 /// A PQZ command as the facade runs it: its name, its fields (each on the command's allow-list), their typed values and, for a
 /// words command, the registered key the handle must hold. Public data only.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct PqzCmd {
     cmd: &'static str,
     v: Map<String, Value>,
     req: Req,
     key: Option<Vec<u8>>,
+}
+
+/// Prints the command's name alone: its fields and typed request hold amounts (`enc`'s `values`, a debit's `amount`; row
+/// 16's class), and the derived `Debug` of [`Req`] is reached through this one only.
+impl core::fmt::Debug for PqzCmd {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("PqzCmd")
+            .field("cmd", &self.cmd)
+            .finish_non_exhaustive()
+    }
 }
 
 impl PqzCmd {

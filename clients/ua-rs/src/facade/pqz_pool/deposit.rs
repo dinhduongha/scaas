@@ -924,7 +924,8 @@ fn attested(
 /// amount is confirmed as the building member's word.
 /// Nothing signed on a refusal: `UAPqzHolder`; `PqzSetMismatch`, `PqzOpeningUnsupported` for a statement of another build's or
 /// an opening token's relation; `KeyRevoked` for a `key` of a locked wallet; `Argument` for an attestation of another role or `msig`, a single key, a
-/// statement or a proof that is none, the sink as the beneficiary shown, a `key` of another store, another key or version;
+/// statement or a proof that is none, a statement whose chain words are not the shown domain's, the sink as the beneficiary
+/// shown, a `key` of another store, another key or version;
 /// `PolicyRefused` for an amount that is
 /// not the statement's or a ciphertext not made from the key's seed, or for a deposit that is not the attested one and for any
 /// shown term, payee or line that differs. That one `PolicyRefused` covers a false amount and a changed shown term alike:

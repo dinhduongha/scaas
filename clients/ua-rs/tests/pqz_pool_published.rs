@@ -7,7 +7,9 @@
 //! registrations and records, the forged rows by `vm.store` / `vm.etch`); the edits below are what a node serving forged
 //! words gives, each beside the unchanged row as its control. The piece counter needs feature `vectors`. UNAUDITED.
 use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
-use scaas_ua::facade::pqz_pool::{PqzPoolRequest, PqzPoolToken};
+use scaas_ua::facade::pqz_pool::{
+    PqzPoolPublishedStep, PqzPoolRequest, PqzPoolToken, PublishedCarry,
+};
 use scaas_ua::keccak256;
 use serde_json::Value;
 
@@ -139,7 +141,7 @@ fn plus(w: &Word, n: u64) -> Word {
 #[test]
 fn published_request_verified() {
     let s = state();
-    assert_eq!(s.rows.len(), 21);
+    assert_eq!(s.rows.len(), 25);
     for r in &s.rows {
         let name = r["name"].as_str().unwrap();
         assert_eq!(r["family"], 2, "{name}");
@@ -399,11 +401,6 @@ fn msig_v0_before_update_with_agreement_verified() {
     let s = state();
     let q = s.run("msig/version-0-record-at-version-1/agreed").unwrap();
     assert_eq!((q.kem_version(), q.k()), (1, 1));
-    assert_eq!(
-        code(&s.run("msig/largest-version-blob/agreed")),
-        "AnonRequestUnverified",
-        "a forged blob of the largest version"
-    );
 }
 
 /// MuSig2: verified from the blob's whole key data; the stored key `Q` alone (the blob withheld) refused.
@@ -440,4 +437,166 @@ fn bls12381_multi_verified() {
     let s = state();
     let q = s.run("bls12381-multi").unwrap();
     assert_eq!((q.kem_version(), q.k()), (1, 1));
+}
+
+/// Codex P2-1 (row 8; PQP-0115: an `msig` payee is refused only without agreement): an `msig` with a derived member (a
+/// secp256k1 UA) and one with an `msig` member, each read with its members' registrations (and the inner `msig`'s
+/// structures and accepted word): built. The derived member's registration served as another UA's (its key data does not
+/// hash to its id), and the member's reads left out: refused.
+#[test]
+fn msig_with_a_derived_or_nested_member_verified() {
+    let s = state();
+    assert_eq!(
+        code(&s.run("msig/derived-member/agreed")),
+        "built",
+        "a derived member"
+    );
+    assert_eq!(
+        code(&s.run("msig/nested-member/agreed")),
+        "built",
+        "an msig member"
+    );
+    assert_eq!(
+        code(&s.run("msig/derived-member/substituted-key/agreed")),
+        "AnonRequestUnverified",
+        "the member's key substituted"
+    );
+    assert_eq!(
+        code(&s.run("msig/derived-member/member-not-read/agreed")),
+        "AnonRequestUnverified",
+        "the member not read"
+    );
+}
+
+/// Codex P2-2 (row 9; CTR-UA-0074, `updateMsig` has no cap): an `msig` updated to version 300 whose records carry the tag 5.
+/// One call takes fewer pointers than the walk from 300 down to 5 needs (`Argument`); the resumable steps read it, the
+/// carry public between them: two steps and three give the one same request, each step's reads within one call's bounds.
+/// Each field of a carry changed alone is refused (`Argument` for another state, `AnonRequestUnverified` for a link
+/// that does not hold).
+#[test]
+fn msig_of_300_updates_read_in_steps() {
+    let s = state();
+    let r = s.row("msig/300-updates-record-at-5/agreed");
+    let (w, c, payee) = (words(r), ptrs(r), arr::<32>(&r["payee"]));
+    assert_eq!(code(&s.check(r, &w, &c)), "Argument", "one call");
+    // an `updateMsig` blob of two slots: STOP, 76 bytes of structure, enabled, version, prev
+    let ver =
+        |b: &[u8]| (b.len() == 137).then(|| u64::from_be_bytes(b[109..117].try_into().unwrap()));
+    let (blobs, base): (Code, Code) = c.iter().cloned().partition(|(_, b)| ver(b).is_some());
+    let at = |v: u64| {
+        blobs
+            .iter()
+            .find(|(_, b)| ver(b) == Some(v))
+            .unwrap()
+            .clone()
+    };
+    let step = |code: &Code, carry: Option<&PublishedCarry>| {
+        PqzPoolRequest::published_step(&w, code, &s.token, &payee, 0, true, carry)
+    };
+    // the reads of a step: the base, the current blob, `window` blobs from `hi` down, the carry's found ones
+    let reads = |hi: u64, window: u64, carry: Option<&PublishedCarry>| {
+        let mut code = base.clone();
+        code.push(at(300));
+        for v in (hi.saturating_sub(window - 1).max(5)..=hi).rev() {
+            code.push(at(v));
+        }
+        for (v, _) in carry.map(|k| k.found.clone()).unwrap_or_default() {
+            code.push(at(v));
+        }
+        code.sort();
+        code.dedup();
+        assert!(code.len() <= 256, "one call's bound");
+        code
+    };
+    let walk = |window: u64| {
+        let (mut carry, mut steps) = (None::<PublishedCarry>, 0);
+        loop {
+            steps += 1;
+            let hi = carry.as_ref().map_or(299, |k| k.next.1);
+            match step(&reads(hi, window, carry.as_ref()), carry.as_ref()).unwrap() {
+                PqzPoolPublishedStep::Done(q) => return (q, steps),
+                PqzPoolPublishedStep::More(k) => carry = Some(k),
+            }
+        }
+    };
+    let (two, n2) = walk(250);
+    let (three, n3) = walk(100);
+    assert_eq!((n2, n3), (2, 3), "the steps taken");
+    assert_eq!(two, three, "two steps give what three give");
+    assert_eq!((two.kem_version(), two.k()), (1, 1));
+    // the carry after the first of three steps, each field changed alone
+    let PqzPoolPublishedStep::More(k) = step(&reads(299, 100, None), None).unwrap() else {
+        panic!("a first step")
+    };
+    assert_eq!((k.lowest, k.next.1, k.current.1), (5, 199, 300));
+    let rest = |k: &PublishedCarry| reads(k.next.1.min(199), 250, Some(k));
+    assert!(
+        matches!(step(&rest(&k), Some(&k)), Ok(PqzPoolPublishedStep::Done(_))),
+        "control"
+    );
+    let other = at(150).0;
+    for (what, x, want) in [
+        (
+            "current's pointer",
+            PublishedCarry {
+                current: (other, 300),
+                ..k.clone()
+            },
+            "Argument",
+        ),
+        (
+            "current's version",
+            PublishedCarry {
+                current: (k.current.0, 299),
+                ..k.clone()
+            },
+            "Argument",
+        ),
+        (
+            "lowest",
+            PublishedCarry {
+                lowest: 4,
+                ..k.clone()
+            },
+            "Argument",
+        ),
+        (
+            "next's pointer",
+            PublishedCarry {
+                next: (other, 199),
+                ..k.clone()
+            },
+            "AnonRequestUnverified",
+        ),
+        (
+            "next's version",
+            PublishedCarry {
+                next: (k.next.0, 198),
+                ..k.clone()
+            },
+            "AnonRequestUnverified",
+        ),
+        (
+            "a found version on another blob",
+            PublishedCarry {
+                found: vec![(7, at(8).0)],
+                ..k.clone()
+            },
+            "AnonRequestUnverified",
+        ),
+    ] {
+        let mut code = rest(&x);
+        code.extend([at(8), at(199)]);
+        code.sort();
+        code.dedup();
+        let got = step(&code, Some(&x)).map(|_| ());
+        assert_eq!(code_of(&got), want, "{what}");
+    }
+}
+
+fn code_of(r: &scaas_ua::wallet::Result<()>) -> String {
+    match r {
+        Ok(()) => "built or more".into(),
+        Err(e) => e.code().into(),
+    }
 }

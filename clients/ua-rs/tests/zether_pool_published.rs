@@ -4,7 +4,8 @@
 //! (`smartcontracts/vectors/ua/payment_request_state.json`, the forge writer `PaymentRequestState.t.sol`), and the
 //! request record's check on `ua/payment_request.json` (clientkeys). Public data only. UNAUDITED.
 use scaas_ua::facade::zether_pool::published::{
-    published_request_check, PUB_CODE_MAX, PUB_WORDS_MAX,
+    published_request_check, published_request_step, PublishedCarry, PublishedRequestStep,
+    PUB_CODE_MAX, PUB_WORDS_MAX,
 };
 use scaas_ua::facade::zether_pool::wire::PaymentRequest;
 use scaas_ua::ua_portable::{check_payment_request_record, PaymentRequestRecord, UASig};
@@ -101,7 +102,7 @@ fn every_row_with_its_outcome() {
     let d = load("zether-pool/derivations.json");
     let a_k = b32(&d["seeds"][0]["versions"][0]["addresses"][0]["a"]);
     let hash = |i: usize| scaas_ua::keccak256(&bytes(&d["paymentKem"][0]["versions"][i]["kemPk"]));
-    assert_eq!(s.rows.len(), 19);
+    assert_eq!(s.rows.len(), 23);
     for r in &s.rows {
         let name = r["name"].as_str().unwrap();
         let got = check(&s, r, &words(r), &ptrs(r));
@@ -329,10 +330,11 @@ fn request_record_rows() {
     assert!(zero > 0 && set > 0, "rows of both words");
 }
 
-/// An `msig`'s `updateMsig` blob served with version `2^64 - 1` and itself as its `prev` (a forged trailer): refused,
-/// never a panic; the row unchanged built (the control).
+/// An `msig`'s `updateMsig` blob served with version `2^64 - 1` and itself as its `prev`: never a panic (no version
+/// arithmetic overflows); the row unchanged built (the control). Whether it is refused is not asked: reads are taken as
+/// given under ARCH-POS-0015 (owner 2026-12-23), and a record tagged 0 needs no walk below the current blob.
 #[test]
-fn msig_blob_of_the_largest_version_refused() {
+fn msig_blob_of_the_largest_version_no_panic() {
     let s = state();
     let r = row(&s, "msig/version-0-record-at-version-1/agreed");
     let mut c = ptrs(r);
@@ -344,5 +346,53 @@ fn msig_blob_of_the_largest_version_refused() {
     blob.1[1 + 76 + 32..1 + 76 + 40].fill(0xff);
     let own = blob.0;
     blob.1[1 + 76 + 40..].copy_from_slice(&own);
-    assert_eq!(code(check(&s, r, &words(r), &c)), "AnonRequestUnverified");
+    let _ = check(&s, r, &words(r), &c);
+}
+
+/// Codex P2-2 (row 9), family 1: the `msig` updated to version 300 with its records at tag 5, read in two steps of
+/// resumable reads (the one rule of `wallet::published`; the PQZ suite changes each carry field): built.
+#[test]
+fn msig_of_300_updates_read_in_two_steps() {
+    let s = state();
+    let r = row(&s, "msig/300-updates-record-at-5/agreed");
+    let (w, c) = (words(r), ptrs(r));
+    let ver =
+        |b: &[u8]| (b.len() == 137).then(|| u64::from_be_bytes(b[109..117].try_into().unwrap()));
+    let (blobs, base): (Code, Code) = c.iter().cloned().partition(|(_, b)| ver(b).is_some());
+    let at = |v: u64| {
+        blobs
+            .iter()
+            .find(|(_, b)| ver(b) == Some(v))
+            .unwrap()
+            .clone()
+    };
+    let reads = |hi: u64| {
+        let mut code = base.clone();
+        code.push(at(300));
+        code.extend((hi.saturating_sub(249).max(5)..=hi).rev().map(at));
+        code
+    };
+    let step = |code: &Code, carry: Option<&PublishedCarry>| {
+        published_request_step(
+            &w,
+            code,
+            &s.chain_uid,
+            &b32(&r["payee"]),
+            &s.token,
+            0,
+            true,
+            carry,
+        )
+        .unwrap()
+    };
+    let PublishedRequestStep::More(k) = step(&reads(299), None) else {
+        panic!("a first step")
+    };
+    assert!(
+        matches!(
+            step(&reads(k.next.1), Some(&k)),
+            PublishedRequestStep::Done(_)
+        ),
+        "built in two steps"
+    );
 }

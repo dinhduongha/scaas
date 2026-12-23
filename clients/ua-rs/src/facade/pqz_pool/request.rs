@@ -35,7 +35,8 @@ use super::wire::{pool_set, read_bundle, PqzPoolBundle, PqzPoolRequest, PqzPoolR
 use super::{PqzPoolFull, PqzPoolIncoming, PqzPoolSpend};
 use crate::ua_portable::PaymentRequestRecord;
 use crate::wallet::issue::{Issuer, RequestShown};
-use crate::wallet::published::{kem_pieces_max, published_read};
+pub use crate::wallet::published::PublishedCarry;
+use crate::wallet::published::{kem_pieces_max, published_step, PublishedStep};
 use crate::wallet::{kem_pk_check, to_hex};
 use crate::wallet::{Error, Result, Signer, UaKey};
 use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
@@ -330,6 +331,13 @@ pub fn vectors_pqz_pool_published_pieces() -> usize {
     crate::wallet::published::kem_pieces_read()
 }
 
+/// A step of [`PqzPoolRequest::published_step`]: the request, or where the walk over an `msig`'s updates stands.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PqzPoolPublishedStep {
+    Done(Box<PqzPoolRequest>),
+    More(PublishedCarry),
+}
+
 impl PqzPoolRequest {
     /// `payee`'s published request `seq` for the token `t` (family 2), from the registry's storage words and pointer code
     /// (`words`: `[slot, value]`; `code`: `[address, runtime code]`) as `registrationOf` (an `msig`: `msigStateOf`,
@@ -348,8 +356,29 @@ impl PqzPoolRequest {
         seq: u32,
         agreed: bool,
     ) -> Result<Self> {
+        match Self::published_step(words, code, t, payee, seq, agreed, None)? {
+            PqzPoolPublishedStep::Done(q) => Ok(*q),
+            PqzPoolPublishedStep::More(_) => Err(Error::AnonRequestUnverified),
+        }
+    }
+
+    /// [`PqzPoolRequest::published`] in resumable steps (Codex P2-2): an `msig` payee updated more often than one call's
+    /// reads hold is read from its current version down to the lowest version its stored tags name, a step at a time, each
+    /// with the bounds of one call; `carry` the last step's [`PqzPoolPublishedStep::More`] (`None` for the first). What
+    /// the caller owes between steps: reads of one block, each step's holding the registration, the current blob, the
+    /// request and its key record again (`wallet::published`'s `published_step` lists them). `Argument` for a carry whose
+    /// state is not this step's reads'. [`PqzPoolRequest::published`] is the one step of a walk that needs one.
+    pub fn published_step(
+        words: &[([u8; 32], [u8; 32])],
+        code: &[([u8; 20], Vec<u8>)],
+        t: &PqzPoolToken,
+        payee: &[u8; 32],
+        seq: u32,
+        agreed: bool,
+        carry: Option<&PublishedCarry>,
+    ) -> Result<PqzPoolPublishedStep> {
         instance(t)?;
-        let p = published_read(
+        let p = match published_step(
             words,
             code,
             &t.chain_uid,
@@ -358,7 +387,11 @@ impl PqzPoolRequest {
             &t.token,
             seq,
             agreed,
-        )?;
+            carry,
+        )? {
+            PublishedStep::Done(p) => p,
+            PublishedStep::More(c) => return Ok(PqzPoolPublishedStep::More(c)),
+        };
         let form = serde_json::json!({
             "recipient": to_hex(payee),
             "family": "0x02",
@@ -373,6 +406,6 @@ impl PqzPoolRequest {
         let q = Self::read(&form, PqzPoolRequestOrigin::Published)?;
         q.payer_check(t, &PqzPoolPayout::Note)?;
         p.request_word_check()?;
-        Ok(q)
+        Ok(PqzPoolPublishedStep::Done(Box::new(q)))
     }
 }

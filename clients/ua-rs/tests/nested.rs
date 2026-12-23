@@ -697,3 +697,124 @@ mod verdicts {
         assert_eq!(native(&slots[0]), native(&slots[1]));
     }
 }
+
+/// Codex P3-4 (row 14): both member-signature decoders copy no more than the blob holds. Overlapping ranges (every inner
+/// entry, and every slot, naming the same 64 KiB signature) are refused before the copies, under a fixed memory bound
+/// measured here: the peak of this thread's live allocation during the call, at most four times the blob's length
+/// (the decoder's copies, its answer and the canonical re-encoding it compares). Before the bound the copies alone were
+/// 16 times the blob (`decode_member_sigs`) and 16 times its signature (`replayed_member_sig`).
+#[test]
+fn overlapping_ranges_refused_under_a_memory_bound() {
+    let big = vec![7u8; 1 << 16];
+    let inner = |big: &[u8]| -> Vec<InnerSig> {
+        (0..16)
+            .map(|index| InnerSig {
+                index,
+                sig: if index == 0 { big.to_vec() } else { vec![1] },
+            })
+            .collect()
+    };
+    let word = |b: &[u8], o: usize| {
+        usize::try_from(u64::from_be_bytes(b[o + 24..o + 32].try_into().unwrap())).unwrap()
+    };
+    // every inner head of each slot names its entry 0
+    let slots: Vec<MemberSig> = (0..16)
+        .map(|index| MemberSig {
+            index,
+            members: inner(&big),
+            sig: vec![2],
+        })
+        .collect();
+    let mut blob = encode_member_sigs(&slots);
+    assert_eq!(
+        decode_member_sigs(&blob).map(|s| s.len()),
+        Some(16),
+        "control: canonical"
+    );
+    for i in 0..16 {
+        let t = word(&blob, 64 + 32 * i) + 64;
+        let l = t + word(&blob, t + 32);
+        let head0 = blob[l + 32..l + 64].to_vec();
+        for j in 1..16 {
+            blob[l + 32 + 32 * j..l + 64 + 32 * j].copy_from_slice(&head0);
+        }
+    }
+    let (got, peak) = bound::peak(|| decode_member_sigs(&blob));
+    assert_eq!(got, None, "overlapping inner ranges");
+    assert!(
+        peak <= 4 * blob.len(),
+        "decode_member_sigs: peak {peak} B for a blob of {} B",
+        blob.len()
+    );
+    // one slot's stored inner signatures (replayed_member_sig), its 16 heads on entry 0, then its version tag
+    let d = MsigStructure {
+        threshold: 1,
+        members: vec![MsigMember {
+            kind: 0x0120,
+            id: [1; 32],
+            weight: 1,
+        }],
+    }
+    .key_data();
+    let mut stored = encode_inner_sigs(&inner(&big));
+    let tag = 1u64.to_be_bytes();
+    let ok = [stored.as_slice(), &tag].concat();
+    assert!(
+        replayed_member_sig(&d, 0, &ok).is_ok(),
+        "control: canonical"
+    );
+    let head0 = stored[64..96].to_vec();
+    for j in 1..16 {
+        stored[64 + 32 * j..96 + 32 * j].copy_from_slice(&head0);
+    }
+    let stored = [stored.as_slice(), &tag].concat();
+    let (got, peak) = bound::peak(|| replayed_member_sig(&d, 0, &stored));
+    assert_eq!(got, Err(UAError::Unauthorized), "overlapping ranges");
+    assert!(
+        peak <= 4 * stored.len(),
+        "replayed_member_sig: peak {peak} B for {} B stored",
+        stored.len()
+    );
+}
+
+/// This binary's allocator: `peak(f)` measures the most live bytes this thread holds while `f` runs.
+mod bound {
+    use std::alloc::{GlobalAlloc, Layout, System};
+    use std::cell::Cell;
+
+    thread_local! {
+        static ARMED: Cell<bool> = const { Cell::new(false) };
+        static LIVE: Cell<usize> = const { Cell::new(0) };
+        static PEAK: Cell<usize> = const { Cell::new(0) };
+    }
+
+    pub fn peak<R>(f: impl FnOnce() -> R) -> (R, usize) {
+        LIVE.set(0);
+        PEAK.set(0);
+        ARMED.set(true);
+        let r = f();
+        ARMED.set(false);
+        (r, PEAK.get())
+    }
+
+    struct Peak;
+    unsafe impl GlobalAlloc for Peak {
+        unsafe fn alloc(&self, l: Layout) -> *mut u8 {
+            if ARMED.get() {
+                let live = LIVE.get() + l.size();
+                LIVE.set(live);
+                PEAK.set(PEAK.get().max(live));
+            }
+            unsafe { System.alloc(l) }
+        }
+        unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
+            if ARMED.get() {
+                LIVE.set(LIVE.get().saturating_sub(l.size()));
+            }
+            unsafe { System.dealloc(p, l) }
+        }
+    }
+
+    #[global_allocator]
+    static A: Peak = Peak;
+}

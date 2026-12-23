@@ -129,6 +129,7 @@ mod debug_holds_no_amount {
     }
 
     #[test]
+    #[allow(clippy::expect_used)]
     fn debug_prints_no_hidden_amount() {
         let c = CheckedAmount(A);
         none_in("CheckedAmount", format!("{c:?}"));
@@ -163,6 +164,15 @@ mod debug_holds_no_amount {
             lines,
         };
         none_in("PqzPoolStep1Shown", format!("{shown:?}"));
+        // the debit a scoped key opened, and a command's fields (B0's check, review P3s 1 and 3)
+        let opened = crate::pqz3k::OpenedDebit {
+            t: vec![1, 2, 3],
+            balance: A,
+        };
+        none_in("OpenedDebit", format!("{opened:?}"));
+        let enc = format!(r#"{{"pks": [], "values": [{A}]}}"#);
+        let cmd = PqzCmd::from_json("enc", enc.as_bytes()).expect("an enc command parses");
+        none_in("PqzCmd", format!("{cmd:?}"));
         // the payee too (OE-2): name alone
         assert_eq!(format!("{shown:?}"), "PqzPoolStep1Shown { .. }");
         let custody = crate::facade::pqz_pool::PqzPoolCustodyShown {
@@ -266,5 +276,13 @@ mod debug_holds_no_amount {
             nf: [0; 32],
         };
         none_in("ResendFrom", format!("{change:?}"));
+        // an auditor's copy of a hidden withdraw (review P3 2)
+        use crate::facade::zether_pool::link::{LinkCredit, LinkLabel, LinkRead};
+        let read = LinkRead {
+            nf: [0; 32],
+            link: LinkLabel::Absent,
+            credit: LinkCredit::Value(A),
+        };
+        none_in("LinkRead", format!("{read:?}"));
     }
 }

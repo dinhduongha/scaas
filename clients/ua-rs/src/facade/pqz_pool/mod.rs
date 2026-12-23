@@ -68,7 +68,7 @@ pub use prove::{
 pub use request::vectors_pqz_pool_published_pieces;
 pub use request::{
     pqz_key_hash, published_kem_pieces_max, PqzPoolIssueRead, PqzPoolKeyRecord, PqzPoolPayout,
-    PqzPoolPublishRead, PqzPoolToken,
+    PqzPoolPublishRead, PqzPoolPublishedStep, PqzPoolToken, PublishedCarry,
 };
 #[cfg(feature = "vectors")]
 pub use slot::{vectors_pqz_pool_pause_at, PqzPoolUse};
