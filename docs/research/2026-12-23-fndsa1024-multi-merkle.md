@@ -7,8 +7,8 @@ committed instead of passed, starting from [2026-12-17-aerie-akita-explained.md]
 §10 onwards. §11.1 of that note is the core: it argues that a plain Merkle tree of keys does not help and names an
 Akita commitment to the key table (`C_keys`) as the direction that could. This note checks the first claim with a gas
 table, then tests the second: R1 (feasibility, read from the pinned code) and R2 (a stand-alone prototype at degree
-1024). Status: **research, DRAFT: the measured numbers (Q1, R2) are pending, marked [PENDING]**. It decides nothing, adds no rule, and every line of code it describes is research code,
-UNAUDITED.
+1024). Status: **research**; the runs of 2026-12-23 (Q1, R2 and the addendum's) are in. It decides nothing, adds no rule,
+and every line of code it describes is research code, UNAUDITED.
 
 - Code: `pqz-core/research/fndsa1024-merkle-spike/` (`gas.py`, the Rust crate, `run.py`; raw results as small JSON
   in `results/`).
@@ -18,7 +18,92 @@ UNAUDITED.
 - Ruled earlier and not reopened: `fndsa1024-multi` needs a proof soundness above 128 bits, so Aerie's published
   parameter set is not enough (owner 2026-12-17, [CTR-UA-0076](../decisions/CTR-UA-0076.md)).
 
-**[PENDING]** The gas table (ways a to d, at N = 8 to 1,024), Q1 (degree 1024 against 512, measured) and their sensitivity go here, from `gas.py results/<label>-agg.json results/<label>-keys.json`. The first table, on placeholders, is in `gas.json` at commit `2c5838a80`.
+## Q1. Degree 1024 against 512, measured
+
+Real round-3 keys and signatures from falcon-rs (the registry's signer), one 32-byte message, Aerie's per-record proof
+and verify, one thread, `results/2026-12-23-agg.json` [measured; machine load 10 to 12, so times are indicative and
+only their ratios inside the run are used]:
+
+| N | proof 512 (B) | proof 1024 (B) | verify 512 (ms) | verify 1024 (ms) | ratio 1024/512 | prove 512 / 1024 (s) |
+|---|---|---|---|---|---|---|
+| 8 | 60,548 | 60,752 | 29.3 | 26.9 | 0.92 | 0.33 / 0.28 |
+| 64 | 63,310 | 63,753 | 36.2 | 47.2 | 1.30 | 0.36 / 0.42 |
+| 256 | 73,115 | 73,448 | 67.2 | 100.8 | 1.50 | 0.77 / 0.99 |
+| 1,024 | 104,294 | 105,322 | 167.5 | 303.8 | 1.81 | 1.07 / 1.90 |
+
+- **The proof barely grows with the degree**: 0.3 % to 1 % more at 1024. The 40-byte salts are most of the growth
+  in N (40,960 of the 105,322 B at N = 1,024).
+- **The verify grows with the degree**, more as N grows: 1.81 times at N = 1,024. The gas model scales the
+  calibrated `fndsa512-multi` rows (Task 23, CTR-PQZ-0053) by this ratio. Absolute times are about ten times the
+  calibrated row's (16.9 ms at k = 10 against 167.5 ms here, under load, one thread), so only the ratio is used.
+- Every negative (changed message, key, salt, proof byte, one signer missing, a wrong signature at the prover) is
+  refused beside its accepted honest twin, at both degrees and every N.
+
+## The gas table: five ways to bring the keys, measured inputs
+
+`python3 gas.py results/2026-12-23-agg.json results/2026-12-23-keys.json results/2026-12-23-big.json` (`gas.json`).
+Ways: (a) SSTORE2 key blobs (CTR-UA-0077 as built); (b) a Merkle root, the keys and a multiproof in calldata,
+checked in the EVM; (c) the same, checked in the precompile; (d) `C_keys`, opened by a second, stand-alone Akita
+proof (the sum of the two measured proofs, an upper bound); (e) `C_keys` batched into the aggregate's opening, an
+estimate (no catalog row exists; stage 4 measured, a fifth group guessed at 4,096 B). Million gas, charged =
+max(standard, EIP-7976 floor); "over" = above 2^24 [ours, derived from measured inputs; the cost schedule is spec
+§7's, the single verifies CTR-UA-0040's]:
+
+| N (group) | (a) blobs | (b) Merkle, EVM | (c) Merkle, precompile | (d) C_keys, second proof | (e) C_keys, batched (estimate) | N singles, precompile | N singles, Solidity |
+|---|---|---|---|---|---|---|---|
+| 8 (8) | 3.90 | 4.82 | 4.82 | 6.71 | 4.19 | 0.67 | 38.1 |
+| 16 (16) | 4.02 | 5.77 | 5.77 | 6.74 | 4.22 | 1.33 | 76.1 |
+| 64 (64) | 5.95 | 11.45 | 11.45 | 7.64 | 5.78 | 5.26 | 304.2 |
+| 128 (128) | 6.56 | 19.01 over | 19.01 over | 7.85 | 6.02 | 10.50 | 608.3 |
+| 256 (256) | 9.42 | 34.12 over | 34.12 over | 9.25 | 8.05 | 20.99 | 1216.6 |
+| 512 (512) | 13.28 | 64.21 over | 64.21 over | 10.63 | 9.52 | 41.96 | 2433.2 |
+| 1024 (1024) | 24.43 over | 124.39 over | 124.39 over | 14.61 | 13.44 | 83.90 | 4866.4 |
+| 8 (1000) | 3.93 | 4.94 | 4.94 | 7.71 | 4.22 | 0.67 | 38.1 |
+
+Largest N under 2^24 and break-even N against N single verifies, with the verify row scaled (0.5 to 4 times) and the
+proof without its salts scaled (1 to 2 times, a proof above 128 bits, §"Above 128 bits"):
+
+| Way | verify x proof | max N | gas at 1,024 (M) | vs precompile | vs precompile, no floor | vs Solidity |
+|---|---|---|---|---|---|---|
+| (a) | 0.5 x 1.0 | 915 | 18.67 | 50 | 84 | 1 |
+| (a) | 1.0 x 1.0 | 512 | 24.43 | 76 | 194 | 1 |
+| (a) | 2.0 x 1.0 | 256 | 35.93 | 190 | 656 | 2 |
+| (a) | 2.0 x 1.6 | 256 | 36.84 | 199 | 681 | 2 |
+| (a) | 4.0 x 2.0 | 16 | 60.46 | 667 | None | 3 |
+| (b) | 0.5 x 1.0 | 109 | 124.39 | None | 634 | 1 |
+| (b) | 1.0 x 1.0 | 109 | 124.39 | None | None | 1 |
+| (b) | 2.0 x 1.0 | 109 | 124.39 | None | None | 2 |
+| (b) | 2.0 x 1.6 | 89 | 126.86 | None | None | 2 |
+| (b) | 4.0 x 2.0 | 16 | 128.51 | None | None | 3 |
+| (c) | 0.5 x 1.0 | 109 | 124.39 | None | 635 | 1 |
+| (c) | 1.0 x 1.0 | 109 | 124.39 | None | None | 1 |
+| (c) | 2.0 x 1.0 | 109 | 124.39 | None | None | 2 |
+| (c) | 2.0 x 1.6 | 89 | 126.86 | None | None | 2 |
+| (c) | 4.0 x 2.0 | 16 | 128.51 | None | None | 3 |
+| (d) | 0.5 x 1.0 | 2553 | 10.56 | 95 | 100 | 2 |
+| (d) | 1.0 x 1.0 | 1250 | 14.61 | 95 | 202 | 2 |
+| (d) | 2.0 x 1.0 | 256 | 26.44 | 200 | 578 | 2 |
+| (d) | 2.0 x 1.6 | 128 | 27.70 | 215 | 605 | 3 |
+| (d) | 4.0 x 2.0 | 16 | 52.21 | 642 | None | 4 |
+| (e) | 0.5 x 1.0 | 2748 | 7.65 | 53 | 78 | 1 |
+| (e) | 1.0 x 1.0 | 1372 | 13.44 | 73 | 174 | 1 |
+| (e) | 2.0 x 1.0 | 256 | 25.01 | 180 | 540 | 2 |
+| (e) | 2.0 x 1.6 | 256 | 25.70 | 188 | 555 | 2 |
+| (e) | 4.0 x 2.0 | 16 | 49.31 | 600 | None | 3 |
+
+**The Merkle claim of §11.1 holds** [ours, derived]: (b) and (c) are the most expensive at every N from 64 on and
+stop at N = 109, because each key's 1,793 B crosses calldata (at 64 gas a byte under the floor), whoever hashes it.
+A Merkle root saves only state, which (a) pays once at forming.
+
+**Forming a group and changing one member** (state and regular gas, [ours, estimate]; (a)'s list from Task 21):
+
+- G = 256: (a) 8.50 M state + 1.80 M; (d) 8.89 M state + 3.47 M, `COMMIT_KEYS` 1.67 M; one use (a) 9.42 M, (d)
+  9.25 M, so (d) pays back one member change after 10 uses.
+- G = 1,024: (a) 33.70 M state + 7.20 M; (d) 34.09 M + 18.56 M, `COMMIT_KEYS` 11.36 M (fits 2^24); one use (a)
+  24.43 M (over 2^24), (d) 14.61 M, payback after 2 uses.
+- (d) keeps (a)'s key list (the contract needs every key to recompute `C_keys`), so its state is (a)'s plus four
+  slots. At G = 64 and below (d) never pays back: its fixed second proof (43 to 59 KB) costs more than the key
+  copies it saves.
 
 ## R1. Is way (d) feasible with the pinned code?
 
@@ -120,7 +205,52 @@ Way (d) is a new relation: a new `proofSystemId`, a spec (Fable), a review (Code
 
 ## R2. The prototype
 
-**[PENDING]** Built (`src/main.rs`, mode `keys`), not yet run: slot 4 stayed busy. It commits a degree-1024 key table with Akita, runs stage 4 and the opening, checks `v_w` against upstream `functional_evaluation`, runs nine negatives each beside its honest twin, and looks up a grouped width-4 catalog row with the key table as a fifth group.
+`src/main.rs` mode `keys`, `results/2026-12-23-keys.json` and the two G rows of `results/2026-12-23-big.json`
+[measured; load 12 to 17, one thread]. It commits a degree-1024 key table of G members with Akita, runs stage 4 and
+the stand-alone opening at stage 3's points, and checks `v_w` against upstream's own `functional_evaluation`:
+
+| G = N | table vars | stage 4 (B) | opening (B) | commit (ms) | prove (ms) | verify (ms) | stage-4 verify (µs) |
+|---|---|---|---|---|---|---|---|
+| 8 | 13 | 448 | 43,460 | 3.2 | 67 | 2.8 | 353 |
+| 64 | 16 | 544 | 54,831 | 29.9 | 504 | 5.0 | 440 |
+| 256 | 18 | 608 | 56,724 | 14.8 | 458 | 5.9 | 987 |
+| 1,024 | 20 | 672 | 58,658 | 35.7 | 923 | 8.6 | 1,797 |
+| 2,048 | 21 | 704 | 58,624 | 88.4 | 1,266 | 11.2 | 3,389 |
+| 4,096 | 22 | 736 | 59,442 | 95.2 | 1,622 | 11.2 | 4,435 |
+| 8 of 1,000 | 20 | 672 | 58,602 | 38.3 | 1,150 | 7.9 | 611 |
+
+- **It works as R1 says.** The prefix trie matches its definition, `v_w` matches upstream, and all eight negatives
+  are refused beside their accepted honest twins in every run: a key not in the table (opened from the committed
+  table, and the claimed one), another member's row at the index, a bitmap bit at the member count, a changed
+  `C_keys`, the challenges changing with `C_keys` and with the bitmap, a wrong `v_w` with an honest stage 4, and a
+  wrong `v_w` with round 0 patched.
+- **Sizes.** `C_keys` is 128 B. Stage 4 is `32·(rounds) + 32` B, 448 to 736 B. The stand-alone opening is 43 to
+  59 KB and nearly flat in G.
+- **No grouped row.** The trusted width-4 catalog has no schedule for the key table as a fifth group ("no trusted
+  schedule row matches the exact committed profiles"). Way (d) therefore carries the stand-alone opening (the upper
+  bound); (e) needs a new catalog row from Akita's planner and its audit.
+- 8 signers of 1,000 members cost the proof of 1,024 members (58.6 KB) and a third of its stage-4 verify.
+
+## Recommendation
+
+- **The way.** (d), `C_keys` with a second Akita proof, is the cheapest use from G ≈ 256 up to about 1,250 signers
+  a transaction: 14.61 M at 1,024 against 24.43 M for (a), which no longer fits 2^24 there. (a) stays the cheaper
+  way at G = 64 and below. A Merkle root, in the EVM or in the precompile, is never the cheaper way. (e) would save
+  about 1.2 M more a use, but needs a new grouped catalog row.
+- **For whom.** Groups of a few hundred to about a thousand signers, on a chain with the aggregate precompile (an
+  aggregate has no software path on an EVM chain without it, as [pq-mpc-threshold.md](pq-mpc-threshold.md)
+  estimates for `fndsa512-multi`; the Solidity singles column is the cost of not aggregating there). For 10,240 signatures: ten groups of 1,024,
+  about 146 M against 840 M of precompile singles.
+- **Confidence.** Medium for sizes (measured), low to medium for gas: the binding term is the verify row, a
+  calibrated `fndsa512-multi` row scaled by ratios measured under load on one thread. Half the row doubles the
+  largest N (2,553); twice the row cuts it to 256.
+- **What is missing.** A calibrated degree-1024 verify row; the parameters above 128 bits (CTR-UA-0076), which
+  scale both the row and the proof; the stage-4 soundness term with its grinding, the evaluation binding of
+  `C_keys` and the `hpk_i` replacement, written and reviewed; a grouped catalog row for (e); a `COMMIT_KEYS` for
+  groups above about 1,300 members.
+- **What would change the view.** A calibrated verify row well below the one used here (the calldata and the floor
+  would bind, and the salt options would start to matter); a grouped row (e would replace d); upstream parameters
+  above 128 bits that grow the verify more than twice (then (d) fits only a few hundred signers).
 
 ## Above 128 bits: the five items of the 2026-12-17 note §10, against the pinned code
 
@@ -188,11 +318,54 @@ measurement says "measured", an argument is not proved).
 
 ### A1. Way (d) at N = 2,048 and 4,096
 
-@@A1@@
+`results/2026-12-23-big.json` [ours, measured; load 12 to 13, one thread]. Way (d) is the aggregate plus the
+stand-alone opening of `C_keys`, so its figures are the sums of the two proofs:
+
+| N = G | aggregate proof (B) | (d) proof (B) | prove, aggregate + keys (s) | verify, aggregate + keys (ms) | verify / N = 1,024 |
+|---|---|---|---|---|---|
+| 1,024 | 105,322 | 164,652 | 1.90 + 0.92 | 303.8 + 8.6 | 1 |
+| 2,048 | 146,429 | 205,757 | 3.17 + 1.27 | 544.6 + 11.2 | 1.79 |
+| 4,096 | 230,118 | 290,296 | 5.64 + 1.62 | 1,063.8 + 11.2 | 3.50 |
+
+The aggregate's prover peaked at 447 MB RSS at N = 4,096, and every negative was refused beside its accepted twin at
+both N. Without the salts the aggregate proof is 64,362, 64,509 and 66,278 B: almost flat, so the proof grows with
+N only through the salts.
+
+**The model past k = 10** (`gas.py`, the third input) [ours]: the verify row at N > 1,024 is the k = 10 row of
+degree 1024 (the calibrated 512 row times the measured ratio 1.81) scaled by the measured verify time `t(N)/t(1,024)`:
+**measured** at 2,048 and 4,096, **interpolated** linearly in N between the points, **extrapolated** linearly in N
+beyond 4,096 (to Aerie's cap of 2^16 records [pin]). The second proof's opening is extrapolated linearly in
+`log2 G` past G = 4,096. So (d) charges 14.61 M at N = 1,024, 24.52 M at 2,048 and 45.64 M at 4,096 [derived from
+measured points], and 109.0 M at 10,240 [extrapolated].
+
+**What binds is the verify, not the calldata.** At N = 2,048 the verify row alone is 21.0 M, above 2^24, while the
+calldata (206,013 B) costs 13.2 M at the floor. The verify grows about 1.8 times a doubling of N. So way (d) does
+not reach 10,240 in one transaction, nor 2,000 to 4,000 as estimated before the run: its largest N is about
+**1,250** per-record and **1,344** with one salt (at the calibrated row; 2,553 if the row is half, 256 if it is
+twice) [ours, interpolated between measured points].
 
 ### A2. 10,240 signatures in batches under one `C_keys`
 
-@@A2@@
+The batch is the largest equal size whose use fits 90 % of 2^24 (the rows are estimates); the group is G = 10,240
+(bitmap 1,280 B, table padded to 16,384 members). Singles: as many signatures to a transaction as fit the same bound
+(183 on the precompile, at the floor's 81,920 gas a 1,280 B signature; 3 on the Solidity verifier) [ours, derived]:
+
+| Way, salt | batch | txs | gas each (M) | no floor (M) | total (M) | row | singles precompile txs / total (M) | singles Solidity txs / total (M) |
+|---|---|---|---|---|---|---|---|---|
+| (d) per | 1024 | 10 | 14.76 | 14.76 | 147.6 | measured | 56 / 840 | 3414 / 48834 |
+| (d) common | 1138 | 9 | 15.09 | 15.09 | 135.8 | interpolated | 56 / 840 | 3414 / 48834 |
+| (e) per | 1138 | 9 | 14.70 | 14.70 | 132.3 | interpolated | 56 / 840 | 3414 / 48834 |
+| (e) common | 1138 | 9 | 13.95 | 13.95 | 125.5 | interpolated | 56 / 840 | 3414 / 48834 |
+
+- **Per use**: ten transactions of 1,024 at 14.76 M, 147.6 M in all (135.8 M in nine with one salt), against
+  **840 M** in 56 transactions of single precompile verifies (472.5 M if there were no floor) and **48.8 G** in 3,414
+  transactions of the Solidity verifier. The precompile singles cost 5.7 times as much as (d).
+- **But one `C_keys` for 10,240 cannot be formed in one call.** `COMMIT_KEYS` with every key in its input costs
+  about 692 M, nearly all of it the memory of an 18.4 MB input; the largest group one call fits is G = 1,308
+  [ours, estimate]. One `C_keys` of 10,240 needs a commit that does not take every key in one input (R1's
+  incremental update, or the precompile reading the key blobs itself): not built, not designed. What fits today is
+  **ten groups of 1,024, each its own `C_keys`**: 146.1 M in ten transactions, each `COMMIT_KEYS` 11.36 M. The key
+  list of 10,240 members costs about 336 M of state gas to form, in either case [ours, estimate].
 
 ### A3. Does the EIP-7976 floor apply on the SCaaS chains?
 
@@ -203,7 +376,11 @@ together, at 2^24 ([networks/evm.md](../networks/evm.md), the `TxPool.MaxTxSize`
 of 2026-12-21), so the floor holds on every chain these contracts run on. A pre-Amsterdam chain would charge the
 EIP-7623 floor, `21,000 + 40` a non-zero byte, instead; it is kept in `gas.json` as `floor7623`. The tables give the
 charged figure and, beside it, the standard figure without any floor (`16` a non-zero calldata byte plus execution).
-@@A3@@
+
+For way (d) the floor does not bind at any N in the tables: at N = 1,024 the standard figure is 14.61 M against a
+floor of 10.56 M, at 4,096 45.64 M against 18.63 M, so the charged and standard figures are equal and the largest N
+is 1,250 with or without it [ours, derived]. The floor binds the single verifies: 840 M charged against 472.5 M
+standard for 10,240 precompile singles. It binds (d) only if the verify row falls well below the calibrated one.
 
 ### A4. Salts out of calldata
 
@@ -276,7 +453,33 @@ largest N under 2^24 is in the table after the list.
    `fndsa1024` key in `ua-rs`, and a bit-stability requirement on falcon-rs's round-3 signer, none of which exists
    [ours]. CTR-PQZ-0046's claim would carry that assumption. It saves `40·(N − 1)` B.
 
-@@A4@@
+Bytes saved and the largest N of way (d) under 2^24 at the calibrated row [ours, derived; the table above for
+`per`, `common` and `none`]:
+
+| Option | saved at N = 1,024 / 4,096 / 10,240 (B) | largest N | what it rests on |
+|---|---|---|---|
+| per-record salts (today) | 0 | 1,250 | [pin] |
+| committed in the proof | 40,960 / 163,840 / 409,600 | below 1,344 (the hash relation's own proof and verify not counted) | a new relation [ours, not proved] |
+| a blob | the same, out of calldata | about 92 (100,000 gas a salt through `0x0a`) | KZG, not post-quantum [paper] |
+| a seed per batch | 40·N − 32 | 1,344 | fixed-target signing, an assumption [paper, pin] |
+| from the message | 40·N | 1,344 | fixed target per key and message, an assumption [paper] |
+| one common salt (`v1c`) | 40·(N − 1) | 1,344 | the pinned mode; fixed-target signing, an assumption [pin] |
+
+| Way | per | common | none | per, no floor |
+|---|---|---|---|---|
+| (d) | 1250 | 1344 | 1344 | 1250 |
+| (e) | 1372 | 1467 | 1467 | 1372 |
+
+**Prototype: the common salt** (the cheapest; it is the pin's own mode and fits the harness). `aggc 10 <N>`,
+`results/2026-12-23-common.json` [ours, measured]: every signer hashes one batch salt and seeds its sampler from a
+dedicated 32-byte secret, the salt and the message. The proof is 60,486 B at N = 8 and **64,338 B at N = 1,024**,
+against 60,752 and 105,322 B per-record (40,984 B less at 1,024, the 1,023 salts plus 64 B of Akita's own
+variation). The verify is the same work (287.6 against 303.8 ms, inside the load's noise): the verifier still
+hashes every record with the salt. All six negatives are refused beside their accepted twins.
+
+**What it buys is small**, because the verify row binds: 1,250 to 1,344 signers a transaction, 147.6 to 135.8 M for
+10,240. Its price is a new signer (the derandomized, bit-stable one, with a coordination round) and an assumption
+in CTR-PQZ-0046's claim. Per-record salts stay the simpler choice until the verify row falls.
 
 ### A5. Recursive aggregation
 

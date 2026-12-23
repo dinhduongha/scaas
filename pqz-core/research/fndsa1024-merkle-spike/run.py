@@ -17,8 +17,13 @@ BIN = os.path.join(X, "target", "release", "fndsa1024-merkle-spike")
 CASES = {
     # degree 512 and 1024 interleaved, so a load change hits both
     "agg": [["agg", d, n] for n in (8, 64, 256, 1024) for d in ("9", "10")],
-    "keys": [["keys", "8", "8", "1"], ["keys", "64", "64", "1"], ["keys", "256", "256", "1"], ["keys", "1024", "1024", "1"],
-             ["keys", "1000", "8", "125"]],
+    "keys": [
+        ["keys", "8", "8", "1"],
+        ["keys", "64", "64", "1"],
+        ["keys", "256", "256", "1"],
+        ["keys", "1024", "1024", "1"],
+        ["keys", "1000", "8", "125"],
+    ],
     # the addendum (owner 2026-12-23): way (d) past k = 10, degree 1024 only
     # the addendum, item 4: the pinned common-salt mode beside per-record, degree 1024
     "common": [["aggc", "10", n] for n in ("8", "1024")],

@@ -1,25 +1,25 @@
 {
- "source": "placeholders",
+ "source": "measured (spike run): 2026-12-23-agg.json, 2026-12-23-keys.json, 2026-12-23-big.json",
  "rows": [
   {
    "way": "a",
    "n": 8,
    "g": 8,
    "scale": 1.0,
-   "input_bytes": 83337,
-   "calldata_bytes": 68959,
+   "input_bytes": 75131,
+   "calldata_bytes": 60753,
    "parts": {
-    "row": 4590000,
+    "row": 2812197,
     "keys": 33587,
-    "len_term": 7815,
-    "memory": 21068,
-    "calldata_std": 1103344,
+    "len_term": 7044,
+    "memory": 17811,
+    "calldata_std": 972048,
     "base_call": 50000
    },
-   "standard": 5805814,
-   "floor7623": 2779360,
-   "floor7976": 4428376,
-   "charged": 5805814,
+   "standard": 3892687,
+   "floor7623": 2451120,
+   "floor7976": 3903192,
+   "charged": 3903192,
    "fits": true
   },
   {
@@ -27,20 +27,20 @@
    "n": 8,
    "g": 8,
    "scale": 1.0,
-   "input_bytes": 83337,
-   "calldata_bytes": 83318,
+   "input_bytes": 75131,
+   "calldata_bytes": 75112,
    "parts": {
-    "row": 4590000,
+    "row": 2812197,
     "keys": 9559,
-    "len_term": 7815,
-    "memory": 21068,
-    "calldata_std": 1333088,
+    "len_term": 7044,
+    "memory": 17811,
+    "calldata_std": 1201792,
     "base_call": 50000
    },
-   "standard": 6011530,
-   "floor7623": 3353720,
-   "floor7976": 5347352,
-   "charged": 6011530,
+   "standard": 4098403,
+   "floor7623": 3025480,
+   "floor7976": 4822168,
+   "charged": 4822168,
    "fits": true
   },
   {
@@ -48,20 +48,20 @@
    "n": 8,
    "g": 8,
    "scale": 1.0,
-   "input_bytes": 83385,
-   "calldata_bytes": 83318,
+   "input_bytes": 75179,
+   "calldata_bytes": 75112,
    "parts": {
-    "row": 4590000,
+    "row": 2812197,
     "keys": 9559,
-    "len_term": 7818,
-    "memory": 21082,
-    "calldata_std": 1333088,
+    "len_term": 7050,
+    "memory": 17836,
+    "calldata_std": 1201792,
     "base_call": 50000
    },
-   "standard": 6011547,
-   "floor7623": 3353720,
-   "floor7976": 5347352,
-   "charged": 6011547,
+   "standard": 4098434,
+   "floor7623": 3025480,
+   "floor7976": 4822168,
+   "charged": 4822168,
    "fits": true
   },
   {
@@ -69,20 +69,41 @@
    "n": 8,
    "g": 8,
    "scale": 1.0,
-   "input_bytes": 73890,
-   "calldata_bytes": 73727,
+   "input_bytes": 104824,
+   "calldata_bytes": 104661,
    "parts": {
-    "row": 4590000,
+    "row": 3100935,
     "keys": 8400,
-    "len_term": 6930,
-    "memory": 17352,
-    "calldata_std": 1179632,
+    "len_term": 9828,
+    "memory": 30789,
+    "calldata_std": 1674576,
     "base_call": 50000
    },
-   "standard": 5852314,
-   "floor7623": 2970080,
-   "floor7976": 4733528,
-   "charged": 5852314,
+   "standard": 4874528,
+   "floor7623": 4207440,
+   "floor7976": 6713304,
+   "charged": 6713304,
+   "fits": true
+  },
+  {
+   "way": "e",
+   "n": 8,
+   "g": 8,
+   "scale": 1.0,
+   "input_bytes": 65460,
+   "calldata_bytes": 65297,
+   "parts": {
+    "row": 2849101,
+    "keys": 8400,
+    "len_term": 6138,
+    "memory": 14314,
+    "calldata_std": 1044752,
+    "base_call": 50000
+   },
+   "standard": 3972705,
+   "floor7623": 2632880,
+   "floor7976": 4194008,
+   "charged": 4194008,
    "fits": true
   },
   {
@@ -90,20 +111,20 @@
    "n": 16,
    "g": 16,
    "scale": 1.0,
-   "input_bytes": 98001,
-   "calldata_bytes": 69280,
+   "input_bytes": 89904,
+   "calldata_bytes": 61183,
    "parts": {
-    "row": 4722000,
+    "row": 2893070,
     "keys": 61605,
-    "len_term": 9189,
-    "memory": 27513,
-    "calldata_std": 1108480,
+    "len_term": 8430,
+    "memory": 23852,
+    "calldata_std": 978928,
     "base_call": 50000
    },
-   "standard": 5978787,
-   "floor7623": 2792200,
-   "floor7976": 4448920,
-   "charged": 5978787,
+   "standard": 4015885,
+   "floor7623": 2468320,
+   "floor7976": 3930712,
+   "charged": 4015885,
    "fits": true
   },
   {
@@ -111,20 +132,20 @@
    "n": 16,
    "g": 16,
    "scale": 1.0,
-   "input_bytes": 98001,
-   "calldata_bytes": 97998,
+   "input_bytes": 89904,
+   "calldata_bytes": 89901,
    "parts": {
-    "row": 4722000,
+    "row": 2893070,
     "keys": 17015,
-    "len_term": 9189,
-    "memory": 27513,
-    "calldata_std": 1567968,
+    "len_term": 8430,
+    "memory": 23852,
+    "calldata_std": 1438416,
     "base_call": 50000
    },
-   "standard": 6393685,
-   "floor7623": 3940920,
-   "floor7976": 6286872,
-   "charged": 6393685,
+   "standard": 4430783,
+   "floor7623": 3617040,
+   "floor7976": 5768664,
+   "charged": 5768664,
    "fits": true
   },
   {
@@ -132,20 +153,20 @@
    "n": 16,
    "g": 16,
    "scale": 1.0,
-   "input_bytes": 98065,
-   "calldata_bytes": 97998,
+   "input_bytes": 89968,
+   "calldata_bytes": 89901,
    "parts": {
-    "row": 4722000,
+    "row": 2893070,
     "keys": 17015,
-    "len_term": 9195,
-    "memory": 27543,
-    "calldata_std": 1567968,
+    "len_term": 8436,
+    "memory": 23880,
+    "calldata_std": 1438416,
     "base_call": 50000
    },
-   "standard": 6393721,
-   "floor7623": 3940920,
-   "floor7976": 6286872,
-   "charged": 6393721,
+   "standard": 4430817,
+   "floor7623": 3617040,
+   "floor7976": 5768664,
+   "charged": 5768664,
    "fits": true
   },
   {
@@ -153,20 +174,41 @@
    "n": 16,
    "g": 16,
    "scale": 1.0,
-   "input_bytes": 74211,
-   "calldata_bytes": 74048,
+   "input_bytes": 105254,
+   "calldata_bytes": 105091,
    "parts": {
-    "row": 4722000,
+    "row": 3161212,
     "keys": 8400,
-    "len_term": 6960,
-    "memory": 17472,
-    "calldata_std": 1184768,
+    "len_term": 9870,
+    "memory": 31010,
+    "calldata_std": 1681456,
     "base_call": 50000
    },
-   "standard": 5989600,
-   "floor7623": 2982920,
-   "floor7976": 4754072,
-   "charged": 5989600,
+   "standard": 4941948,
+   "floor7623": 4224640,
+   "floor7976": 6740824,
+   "charged": 6740824,
+   "fits": true
+  },
+  {
+   "way": "e",
+   "n": 16,
+   "g": 16,
+   "scale": 1.0,
+   "input_bytes": 65890,
+   "calldata_bytes": 65727,
+   "parts": {
+    "row": 2927342,
+    "keys": 8400,
+    "len_term": 6180,
+    "memory": 14468,
+    "calldata_std": 1051632,
+    "base_call": 50000
+   },
+   "standard": 4058022,
+   "floor7623": 2650080,
+   "floor7976": 4221528,
+   "charged": 4221528,
    "fits": true
   },
   {
@@ -174,20 +216,20 @@
    "n": 64,
    "g": 64,
    "scale": 1.0,
-   "input_bytes": 185985,
-   "calldata_bytes": 71206,
+   "input_bytes": 178540,
+   "calldata_bytes": 63761,
    "parts": {
-    "row": 5248500,
+    "row": 4560602,
     "keys": 229712,
-    "len_term": 17439,
-    "memory": 83436,
-    "calldata_std": 1139296,
+    "len_term": 16740,
+    "memory": 77553,
+    "calldata_std": 1020176,
     "base_call": 50000
    },
-   "standard": 6768383,
-   "floor7623": 2869240,
-   "floor7976": 4572184,
-   "charged": 6768383,
+   "standard": 5954783,
+   "floor7623": 2571440,
+   "floor7976": 4095704,
+   "charged": 5954783,
    "fits": true
   },
   {
@@ -195,20 +237,20 @@
    "n": 64,
    "g": 64,
    "scale": 1.0,
-   "input_bytes": 185985,
-   "calldata_bytes": 186078,
+   "input_bytes": 178540,
+   "calldata_bytes": 178633,
    "parts": {
-    "row": 5248500,
+    "row": 4560602,
     "keys": 61754,
-    "len_term": 17439,
-    "memory": 83436,
-    "calldata_std": 2977248,
+    "len_term": 16740,
+    "memory": 77553,
+    "calldata_std": 2858128,
     "base_call": 50000
    },
-   "standard": 8438377,
-   "floor7623": 7464120,
-   "floor7976": 11923992,
-   "charged": 11923992,
+   "standard": 7624777,
+   "floor7623": 7166320,
+   "floor7976": 11447512,
+   "charged": 11447512,
    "fits": true
   },
   {
@@ -216,20 +258,20 @@
    "n": 64,
    "g": 64,
    "scale": 1.0,
-   "input_bytes": 186145,
-   "calldata_bytes": 186078,
+   "input_bytes": 178700,
+   "calldata_bytes": 178633,
    "parts": {
-    "row": 5248500,
+    "row": 4560602,
     "keys": 61754,
-    "len_term": 17454,
-    "memory": 83565,
-    "calldata_std": 2977248,
+    "len_term": 16755,
+    "memory": 77677,
+    "calldata_std": 2858128,
     "base_call": 50000
    },
-   "standard": 8438521,
-   "floor7623": 7464120,
-   "floor7976": 11923992,
-   "charged": 11923992,
+   "standard": 7624916,
+   "floor7623": 7166320,
+   "floor7976": 11447512,
+   "charged": 11447512,
    "fits": true
   },
   {
@@ -237,20 +279,41 @@
    "n": 64,
    "g": 64,
    "scale": 1.0,
-   "input_bytes": 76137,
-   "calldata_bytes": 75974,
+   "input_bytes": 119299,
+   "calldata_bytes": 119136,
    "parts": {
-    "row": 5248500,
+    "row": 5046421,
     "keys": 8400,
-    "len_term": 7140,
-    "memory": 18203,
-    "calldata_std": 1215584,
+    "len_term": 11187,
+    "memory": 38346,
+    "calldata_std": 1906176,
     "base_call": 50000
    },
-   "standard": 6547827,
-   "floor7623": 3059960,
-   "floor7976": 4877336,
-   "charged": 6547827,
+   "standard": 7060530,
+   "floor7623": 4786440,
+   "floor7976": 7639704,
+   "charged": 7639704,
+   "fits": true
+  },
+  {
+   "way": "e",
+   "n": 64,
+   "g": 64,
+   "scale": 1.0,
+   "input_bytes": 68564,
+   "calldata_bytes": 68401,
+   "parts": {
+    "row": 4603093,
+    "keys": 8400,
+    "len_term": 6429,
+    "memory": 15398,
+    "calldata_std": 1094416,
+    "base_call": 50000
+   },
+   "standard": 5777736,
+   "floor7623": 2757040,
+   "floor7976": 4392664,
+   "charged": 5777736,
    "fits": true
   },
   {
@@ -258,20 +321,20 @@
    "n": 128,
    "g": 128,
    "scale": 1.0,
-   "input_bytes": 303297,
-   "calldata_bytes": 73774,
+   "input_bytes": 296524,
+   "calldata_bytes": 67001,
    "parts": {
-    "row": 5476500,
+    "row": 4758719,
     "keys": 453854,
-    "len_term": 28437,
-    "memory": 203928,
-    "calldata_std": 1180384,
+    "len_term": 27801,
+    "memory": 195530,
+    "calldata_std": 1072016,
     "base_call": 50000
    },
-   "standard": 7393103,
-   "floor7623": 2971960,
-   "floor7976": 4736536,
-   "charged": 7393103,
+   "standard": 6557920,
+   "floor7623": 2701040,
+   "floor7976": 4303064,
+   "charged": 6557920,
    "fits": true
   },
   {
@@ -279,20 +342,20 @@
    "n": 128,
    "g": 128,
    "scale": 1.0,
-   "input_bytes": 303297,
-   "calldata_bytes": 303518,
+   "input_bytes": 296524,
+   "calldata_bytes": 296745,
    "parts": {
-    "row": 5476500,
+    "row": 4758719,
     "keys": 121408,
-    "len_term": 28437,
-    "memory": 203928,
-    "calldata_std": 4856288,
+    "len_term": 27801,
+    "memory": 195530,
+    "calldata_std": 4747920,
     "base_call": 50000
    },
-   "standard": 10736561,
-   "floor7623": 12161720,
-   "floor7976": 19440152,
-   "charged": 19440152,
+   "standard": 9901378,
+   "floor7623": 11890800,
+   "floor7976": 19006680,
+   "charged": 19006680,
    "fits": false
   },
   {
@@ -300,20 +363,20 @@
    "n": 128,
    "g": 128,
    "scale": 1.0,
-   "input_bytes": 303585,
-   "calldata_bytes": 303518,
+   "input_bytes": 296812,
+   "calldata_bytes": 296745,
    "parts": {
-    "row": 5476500,
+    "row": 4758719,
     "keys": 121408,
-    "len_term": 28464,
-    "memory": 204288,
-    "calldata_std": 4856288,
+    "len_term": 27828,
+    "memory": 195883,
+    "calldata_std": 4747920,
     "base_call": 50000
    },
-   "standard": 10736948,
-   "floor7623": 12161720,
-   "floor7976": 19440152,
-   "charged": 19440152,
+   "standard": 9901758,
+   "floor7623": 11890800,
+   "floor7976": 19006680,
+   "charged": 19006680,
    "fits": false
   },
   {
@@ -321,20 +384,41 @@
    "n": 128,
    "g": 128,
    "scale": 1.0,
-   "input_bytes": 78705,
-   "calldata_bytes": 78542,
+   "input_bytes": 122539,
+   "calldata_bytes": 122376,
    "parts": {
-    "row": 5476500,
+    "row": 5126720,
     "keys": 8400,
-    "len_term": 7380,
-    "memory": 19199,
-    "calldata_std": 1256672,
+    "len_term": 11490,
+    "memory": 40140,
+    "calldata_std": 1958016,
     "base_call": 50000
    },
-   "standard": 6818151,
-   "floor7623": 3162680,
-   "floor7976": 5041688,
-   "charged": 6818151,
+   "standard": 7194766,
+   "floor7623": 4916040,
+   "floor7976": 7847064,
+   "charged": 7847064,
+   "fits": true
+  },
+  {
+   "way": "e",
+   "n": 128,
+   "g": 128,
+   "scale": 1.0,
+   "input_bytes": 71804,
+   "calldata_bytes": 71641,
+   "parts": {
+    "row": 4790905,
+    "keys": 8400,
+    "len_term": 6732,
+    "memory": 16567,
+    "calldata_std": 1146256,
+    "base_call": 50000
+   },
+   "standard": 6018860,
+   "floor7623": 2886640,
+   "floor7976": 4600024,
+   "charged": 6018860,
    "fits": true
   },
   {
@@ -342,20 +426,20 @@
    "n": 256,
    "g": 256,
    "scale": 1.0,
-   "input_bytes": 537921,
-   "calldata_bytes": 78910,
+   "input_bytes": 532491,
+   "calldata_bytes": 73480,
    "parts": {
-    "row": 6651000,
+    "row": 6649812,
     "keys": 907708,
-    "len_term": 50433,
-    "memory": 602405,
-    "calldata_std": 1262560,
+    "len_term": 49923,
+    "memory": 590788,
+    "calldata_std": 1175680,
     "base_call": 50000
    },
-   "standard": 9524106,
-   "floor7623": 3177400,
-   "floor7976": 5065240,
-   "charged": 9524106,
+   "standard": 9423911,
+   "floor7623": 2960200,
+   "floor7976": 4717720,
+   "charged": 9423911,
    "fits": true
   },
   {
@@ -363,20 +447,20 @@
    "n": 256,
    "g": 256,
    "scale": 1.0,
-   "input_bytes": 537921,
-   "calldata_bytes": 538398,
+   "input_bytes": 532491,
+   "calldata_bytes": 532968,
    "parts": {
-    "row": 6651000,
+    "row": 6649812,
     "keys": 240716,
-    "len_term": 50433,
-    "memory": 602405,
-    "calldata_std": 8614368,
+    "len_term": 49923,
+    "memory": 590788,
+    "calldata_std": 8527488,
     "base_call": 50000
    },
-   "standard": 16208922,
-   "floor7623": 21556920,
-   "floor7976": 34472472,
-   "charged": 34472472,
+   "standard": 16108727,
+   "floor7623": 21339720,
+   "floor7976": 34124952,
+   "charged": 34124952,
    "fits": false
   },
   {
@@ -384,20 +468,20 @@
    "n": 256,
    "g": 256,
    "scale": 1.0,
-   "input_bytes": 538465,
-   "calldata_bytes": 538398,
+   "input_bytes": 533035,
+   "calldata_bytes": 532968,
    "parts": {
-    "row": 6651000,
+    "row": 6649812,
     "keys": 240716,
-    "len_term": 50484,
-    "memory": 603573,
-    "calldata_std": 8614368,
+    "len_term": 49974,
+    "memory": 591944,
+    "calldata_std": 8527488,
     "base_call": 50000
    },
-   "standard": 16210141,
-   "floor7623": 21556920,
-   "floor7976": 34472472,
-   "charged": 34472472,
+   "standard": 16109934,
+   "floor7623": 21339720,
+   "floor7976": 34124952,
+   "charged": 34124952,
    "fits": false
   },
   {
@@ -405,20 +489,41 @@
    "n": 256,
    "g": 256,
    "scale": 1.0,
-   "input_bytes": 83841,
-   "calldata_bytes": 83678,
+   "input_bytes": 130975,
+   "calldata_bytes": 130812,
    "parts": {
-    "row": 6651000,
+    "row": 7041983,
     "keys": 8400,
-    "len_term": 7863,
-    "memory": 21280,
-    "calldata_std": 1338848,
+    "len_term": 12279,
+    "memory": 44999,
+    "calldata_std": 2092992,
     "base_call": 50000
    },
-   "standard": 8077391,
-   "floor7623": 3368120,
-   "floor7976": 5370392,
-   "charged": 8077391,
+   "standard": 9250653,
+   "floor7623": 5253480,
+   "floor7976": 8386968,
+   "charged": 9250653,
+   "fits": true
+  },
+  {
+   "way": "e",
+   "n": 256,
+   "g": 256,
+   "scale": 1.0,
+   "input_bytes": 78347,
+   "calldata_bytes": 78184,
+   "parts": {
+    "row": 6714960,
+    "keys": 8400,
+    "len_term": 7347,
+    "memory": 19061,
+    "calldata_std": 1250944,
+    "base_call": 50000
+   },
+   "standard": 8050712,
+   "floor7623": 3148360,
+   "floor7976": 5018776,
+   "charged": 8050712,
    "fits": true
   },
   {
@@ -426,20 +531,20 @@
    "n": 512,
    "g": 512,
    "scale": 1.0,
-   "input_bytes": 1007169,
-   "calldata_bytes": 89182,
+   "input_bytes": 1002124,
+   "calldata_bytes": 84137,
    "parts": {
-    "row": 7968000,
+    "row": 7966577,
     "keys": 1815417,
-    "len_term": 94425,
-    "memory": 2029338,
-    "calldata_std": 1426912,
+    "len_term": 93951,
+    "memory": 2009487,
+    "calldata_std": 1346192,
     "base_call": 50000
    },
-   "standard": 13384092,
-   "floor7623": 3588280,
-   "floor7976": 5722648,
-   "charged": 13384092,
+   "standard": 13281624,
+   "floor7623": 3386480,
+   "floor7976": 5399768,
+   "charged": 13281624,
    "fits": true
   },
   {
@@ -447,20 +552,20 @@
    "n": 512,
    "g": 512,
    "scale": 1.0,
-   "input_bytes": 1007169,
-   "calldata_bytes": 1008158,
+   "input_bytes": 1002124,
+   "calldata_bytes": 1003113,
    "parts": {
-    "row": 7968000,
+    "row": 7966577,
     "keys": 479332,
-    "len_term": 94425,
-    "memory": 2029338,
-    "calldata_std": 16130528,
+    "len_term": 93951,
+    "memory": 2009487,
+    "calldata_std": 16049808,
     "base_call": 50000
    },
-   "standard": 26751623,
-   "floor7623": 40347320,
-   "floor7976": 64537112,
-   "charged": 64537112,
+   "standard": 26649155,
+   "floor7623": 40145520,
+   "floor7976": 64214232,
+   "charged": 64214232,
    "fits": false
   },
   {
@@ -468,20 +573,20 @@
    "n": 512,
    "g": 512,
    "scale": 1.0,
-   "input_bytes": 1008225,
-   "calldata_bytes": 1008158,
+   "input_bytes": 1003180,
+   "calldata_bytes": 1003113,
    "parts": {
-    "row": 7968000,
+    "row": 7966577,
     "keys": 479332,
-    "len_term": 94524,
-    "memory": 2033496,
-    "calldata_std": 16130528,
+    "len_term": 94050,
+    "memory": 2013625,
+    "calldata_std": 16049808,
     "base_call": 50000
    },
-   "standard": 26755880,
-   "floor7623": 40347320,
-   "floor7976": 64537112,
-   "charged": 64537112,
+   "standard": 26653392,
+   "floor7623": 40145520,
+   "floor7976": 64214232,
+   "charged": 64214232,
    "fits": false
   },
   {
@@ -489,20 +594,41 @@
    "n": 512,
    "g": 512,
    "scale": 1.0,
-   "input_bytes": 94113,
-   "calldata_bytes": 93950,
+   "input_bytes": 141632,
+   "calldata_bytes": 141469,
    "parts": {
-    "row": 7968000,
+    "row": 8247638,
     "keys": 8400,
-    "len_term": 8826,
-    "memory": 25731,
-    "calldata_std": 1503200,
+    "len_term": 13278,
+    "memory": 51538,
+    "calldata_std": 2263504,
     "base_call": 50000
    },
-   "standard": 9564157,
-   "floor7623": 3779000,
-   "floor7976": 6027800,
-   "charged": 9564157,
+   "standard": 10634358,
+   "floor7623": 5679760,
+   "floor7976": 9069016,
+   "charged": 10634358,
+   "fits": true
+  },
+  {
+   "way": "e",
+   "n": 512,
+   "g": 512,
+   "scale": 1.0,
+   "input_bytes": 89004,
+   "calldata_bytes": 88841,
+   "parts": {
+    "row": 8013268,
+    "keys": 8400,
+    "len_term": 8346,
+    "memory": 23462,
+    "calldata_std": 1421456,
+    "base_call": 50000
+   },
+   "standard": 9524932,
+   "floor7623": 3574640,
+   "floor7976": 5700824,
+   "charged": 9524932,
    "fits": true
   },
   {
@@ -510,20 +636,20 @@
    "n": 1024,
    "g": 1024,
    "scale": 1.0,
-   "input_bytes": 1945665,
-   "calldata_bytes": 109726,
+   "input_bytes": 1941389,
+   "calldata_bytes": 105450,
    "parts": {
-    "row": 9516000,
+    "row": 11504048,
     "keys": 3630833,
-    "len_term": 182409,
-    "memory": 7403121,
-    "calldata_std": 1755616,
+    "len_term": 182007,
+    "memory": 7370928,
+    "calldata_std": 1687200,
     "base_call": 50000
    },
-   "standard": 22537979,
-   "floor7623": 4410040,
-   "floor7976": 7037464,
-   "charged": 22537979,
+   "standard": 24425016,
+   "floor7623": 4239000,
+   "floor7976": 6763800,
+   "charged": 24425016,
    "fits": false
   },
   {
@@ -531,20 +657,20 @@
    "n": 1024,
    "g": 1024,
    "scale": 1.0,
-   "input_bytes": 1945665,
-   "calldata_bytes": 1947678,
+   "input_bytes": 1941389,
+   "calldata_bytes": 1943402,
    "parts": {
-    "row": 9516000,
+    "row": 11504048,
     "keys": 956564,
-    "len_term": 182409,
-    "memory": 7403121,
-    "calldata_std": 31162848,
+    "len_term": 182007,
+    "memory": 7370928,
+    "calldata_std": 31094432,
     "base_call": 50000
    },
-   "standard": 49270942,
-   "floor7623": 77928120,
-   "floor7976": 124666392,
-   "charged": 124666392,
+   "standard": 51157979,
+   "floor7623": 77757080,
+   "floor7976": 124392728,
+   "charged": 124392728,
    "fits": false
   },
   {
@@ -552,20 +678,20 @@
    "n": 1024,
    "g": 1024,
    "scale": 1.0,
-   "input_bytes": 1947745,
-   "calldata_bytes": 1947678,
+   "input_bytes": 1943469,
+   "calldata_bytes": 1943402,
    "parts": {
-    "row": 9516000,
+    "row": 11504048,
     "keys": 956564,
-    "len_term": 182604,
-    "memory": 7418763,
-    "calldata_std": 31162848,
+    "len_term": 182202,
+    "memory": 7386535,
+    "calldata_std": 31094432,
     "base_call": 50000
    },
-   "standard": 49286779,
-   "floor7623": 77928120,
-   "floor7976": 124666392,
-   "charged": 124666392,
+   "standard": 51173781,
+   "floor7623": 77757080,
+   "floor7976": 124392728,
+   "charged": 124392728,
    "fits": false
   },
   {
@@ -573,20 +699,41 @@
    "n": 1024,
    "g": 1024,
    "scale": 1.0,
-   "input_bytes": 114657,
-   "calldata_bytes": 114494,
+   "input_bytes": 164943,
+   "calldata_bytes": 164780,
    "parts": {
-    "row": 9516000,
+    "row": 11830239,
     "keys": 8400,
-    "len_term": 10752,
-    "memory": 35840,
-    "calldata_std": 1831904,
+    "len_term": 15465,
+    "memory": 67367,
+    "calldata_std": 2636480,
     "base_call": 50000
    },
-   "standard": 11452896,
-   "floor7623": 4600760,
-   "floor7976": 7342616,
-   "charged": 11452896,
+   "standard": 14607951,
+   "floor7623": 6612200,
+   "floor7976": 10560920,
+   "charged": 14607951,
+   "fits": true
+  },
+  {
+   "way": "e",
+   "n": 1024,
+   "g": 1024,
+   "scale": 1.0,
+   "input_bytes": 110381,
+   "calldata_bytes": 110218,
+   "parts": {
+    "row": 11572089,
+    "keys": 8400,
+    "len_term": 10350,
+    "memory": 33597,
+    "calldata_std": 1763488,
+    "base_call": 50000
+   },
+   "standard": 13437924,
+   "floor7623": 4429720,
+   "floor7976": 7068952,
+   "charged": 13437924,
    "fits": true
   },
   {
@@ -594,20 +741,20 @@
    "n": 8,
    "g": 1000,
    "scale": 1.0,
-   "input_bytes": 83337,
-   "calldata_bytes": 69083,
+   "input_bytes": 75131,
+   "calldata_bytes": 60877,
    "parts": {
-    "row": 4590000,
+    "row": 2812197,
     "keys": 72571,
-    "len_term": 7815,
-    "memory": 21068,
-    "calldata_std": 1105328,
+    "len_term": 7044,
+    "memory": 17811,
+    "calldata_std": 974032,
     "base_call": 50000
    },
-   "standard": 5846782,
-   "floor7623": 2784320,
-   "floor7976": 4436312,
-   "charged": 5846782,
+   "standard": 3933655,
+   "floor7623": 2456080,
+   "floor7976": 3911128,
+   "charged": 3933655,
    "fits": true
   },
   {
@@ -615,20 +762,20 @@
    "n": 8,
    "g": 1000,
    "scale": 1.0,
-   "input_bytes": 83337,
-   "calldata_bytes": 85110,
+   "input_bytes": 75131,
+   "calldata_bytes": 76904,
    "parts": {
-    "row": 4590000,
+    "row": 2812197,
     "keys": 23111,
-    "len_term": 7815,
-    "memory": 21068,
-    "calldata_std": 1361760,
+    "len_term": 7044,
+    "memory": 17811,
+    "calldata_std": 1230464,
     "base_call": 50000
    },
-   "standard": 6053754,
-   "floor7623": 3425400,
-   "floor7976": 5462040,
-   "charged": 6053754,
+   "standard": 4140627,
+   "floor7623": 3097160,
+   "floor7976": 4936856,
+   "charged": 4936856,
    "fits": true
   },
   {
@@ -636,20 +783,20 @@
    "n": 8,
    "g": 1000,
    "scale": 1.0,
-   "input_bytes": 85177,
-   "calldata_bytes": 85110,
+   "input_bytes": 76971,
+   "calldata_bytes": 76904,
    "parts": {
-    "row": 4590000,
+    "row": 2812197,
     "keys": 23111,
-    "len_term": 7986,
-    "memory": 21826,
-    "calldata_std": 1361760,
+    "len_term": 7218,
+    "memory": 18524,
+    "calldata_std": 1230464,
     "base_call": 50000
    },
-   "standard": 6054683,
-   "floor7623": 3425400,
-   "floor7976": 5462040,
-   "charged": 6054683,
+   "standard": 4141514,
+   "floor7623": 3097160,
+   "floor7976": 4936856,
+   "charged": 4936856,
    "fits": true
   },
   {
@@ -657,108 +804,322 @@
    "n": 8,
    "g": 1000,
    "scale": 1.0,
-   "input_bytes": 74014,
-   "calldata_bytes": 73851,
+   "input_bytes": 120370,
+   "calldata_bytes": 120207,
    "parts": {
-    "row": 4590000,
+    "row": 3711620,
     "keys": 8400,
-    "len_term": 6939,
-    "memory": 17388,
-    "calldata_std": 1181616,
+    "len_term": 11286,
+    "memory": 38927,
+    "calldata_std": 1923312,
     "base_call": 50000
    },
-   "standard": 5854343,
-   "floor7623": 2975040,
-   "floor7976": 4741464,
-   "charged": 5854343,
+   "standard": 5743545,
+   "floor7623": 4829280,
+   "floor7976": 7708248,
+   "charged": 7708248,
+   "fits": true
+  },
+  {
+   "way": "e",
+   "n": 8,
+   "g": 1000,
+   "scale": 1.0,
+   "input_bytes": 65808,
+   "calldata_bytes": 65645,
+   "parts": {
+    "row": 2999809,
+    "keys": 8400,
+    "len_term": 6171,
+    "memory": 14435,
+    "calldata_std": 1050320,
+    "base_call": 50000
+   },
+   "standard": 4129135,
+   "floor7623": 2646800,
+   "floor7976": 4216280,
+   "charged": 4216280,
    "fits": true
   }
  ],
  "singles": {
   "8": {
    "precompile": 670360,
-   "solidity": 38068264
+   "solidity": 38068264,
+   "precompile_std": 416952,
+   "solidity_std": 38068264
   },
   "16": {
    "precompile": 1325720,
-   "solidity": 76086528
+   "solidity": 76086528,
+   "precompile_std": 783904,
+   "solidity_std": 76086528
   },
   "64": {
    "precompile": 5257880,
-   "solidity": 304196112
+   "solidity": 304196112,
+   "precompile_std": 2985616,
+   "solidity_std": 304196112
   },
   "128": {
    "precompile": 10500760,
-   "solidity": 608342224
+   "solidity": 608342224,
+   "precompile_std": 5921232,
+   "solidity_std": 608342224
   },
   "256": {
    "precompile": 20986520,
-   "solidity": 1216634448
+   "solidity": 1216634448,
+   "precompile_std": 11792464,
+   "solidity_std": 1216634448
   },
   "512": {
    "precompile": 41958040,
-   "solidity": 2433218896
+   "solidity": 2433218896,
+   "precompile_std": 23534928,
+   "solidity_std": 2433218896
   },
   "1024": {
    "precompile": 83901080,
-   "solidity": 4866387792
+   "solidity": 4866387792,
+   "precompile_std": 47019856,
+   "solidity_std": 4866387792
   }
  },
  "sensitivity": {
   "a": {
-   "0.5": {
-    "max_n": 967,
-    "break_even_precompile": 56
+   "0.5x1.0": {
+    "max_n": 915,
+    "gas_1024": 18672992,
+    "break_even": {
+     "precompile": 50,
+     "precompile_std": 84,
+     "solidity": 1
+    }
    },
-   "1.0": {
-    "max_n": 659,
-    "break_even_precompile": 87
+   "1.0x1.0": {
+    "max_n": 512,
+    "gas_1024": 24425016,
+    "break_even": {
+     "precompile": 76,
+     "precompile_std": 194,
+     "solidity": 1
+    }
    },
-   "2.0": {
+   "2.0x1.0": {
     "max_n": 256,
-    "break_even_precompile": 192
+    "gas_1024": 35929064,
+    "break_even": {
+     "precompile": 190,
+     "precompile_std": 656,
+     "solidity": 2
+    }
+   },
+   "2.0x1.6": {
+    "max_n": 256,
+    "gas_1024": 36843068,
+    "break_even": {
+     "precompile": 199,
+     "precompile_std": 681,
+     "solidity": 2
+    }
+   },
+   "4.0x2.0": {
+    "max_n": 16,
+    "gas_1024": 60463501,
+    "break_even": {
+     "precompile": 667,
+     "precompile_std": null,
+     "solidity": 3
+    }
    }
   },
   "b": {
-   "0.5": {
-    "max_n": 105,
-    "break_even_precompile": null
+   "0.5x1.0": {
+    "max_n": 109,
+    "gas_1024": 124392728,
+    "break_even": {
+     "precompile": null,
+     "precompile_std": 634,
+     "solidity": 1
+    }
    },
-   "1.0": {
-    "max_n": 105,
-    "break_even_precompile": null
+   "1.0x1.0": {
+    "max_n": 109,
+    "gas_1024": 124392728,
+    "break_even": {
+     "precompile": null,
+     "precompile_std": null,
+     "solidity": 1
+    }
    },
-   "2.0": {
-    "max_n": 105,
-    "break_even_precompile": null
+   "2.0x1.0": {
+    "max_n": 109,
+    "gas_1024": 124392728,
+    "break_even": {
+     "precompile": null,
+     "precompile_std": null,
+     "solidity": 2
+    }
+   },
+   "2.0x1.6": {
+    "max_n": 89,
+    "gas_1024": 126864216,
+    "break_even": {
+     "precompile": null,
+     "precompile_std": null,
+     "solidity": 2
+    }
+   },
+   "4.0x2.0": {
+    "max_n": 16,
+    "gas_1024": 128511896,
+    "break_even": {
+     "precompile": null,
+     "precompile_std": null,
+     "solidity": 3
+    }
    }
   },
   "c": {
-   "0.5": {
-    "max_n": 105,
-    "break_even_precompile": null
+   "0.5x1.0": {
+    "max_n": 109,
+    "gas_1024": 124392728,
+    "break_even": {
+     "precompile": null,
+     "precompile_std": 635,
+     "solidity": 1
+    }
    },
-   "1.0": {
-    "max_n": 105,
-    "break_even_precompile": null
+   "1.0x1.0": {
+    "max_n": 109,
+    "gas_1024": 124392728,
+    "break_even": {
+     "precompile": null,
+     "precompile_std": null,
+     "solidity": 1
+    }
    },
-   "2.0": {
-    "max_n": 105,
-    "break_even_precompile": null
+   "2.0x1.0": {
+    "max_n": 109,
+    "gas_1024": 124392728,
+    "break_even": {
+     "precompile": null,
+     "precompile_std": null,
+     "solidity": 2
+    }
+   },
+   "2.0x1.6": {
+    "max_n": 89,
+    "gas_1024": 126864216,
+    "break_even": {
+     "precompile": null,
+     "precompile_std": null,
+     "solidity": 2
+    }
+   },
+   "4.0x2.0": {
+    "max_n": 16,
+    "gas_1024": 128511896,
+    "break_even": {
+     "precompile": null,
+     "precompile_std": null,
+     "solidity": 3
+    }
    }
   },
   "d": {
-   "0.5": {
-    "max_n": 1024,
-    "break_even_precompile": 60
+   "0.5x1.0": {
+    "max_n": 2553,
+    "gas_1024": 10560920,
+    "break_even": {
+     "precompile": 95,
+     "precompile_std": 100,
+     "solidity": 2
+    }
    },
-   "1.0": {
-    "max_n": 1024,
-    "break_even_precompile": 83
+   "1.0x1.0": {
+    "max_n": 1250,
+    "gas_1024": 14607951,
+    "break_even": {
+     "precompile": 95,
+     "precompile_std": 202,
+     "solidity": 2
+    }
    },
-   "2.0": {
+   "2.0x1.0": {
     "max_n": 256,
-    "break_even_precompile": 179
+    "gas_1024": 26438190,
+    "break_even": {
+     "precompile": 200,
+     "precompile_std": 578,
+     "solidity": 2
+    }
+   },
+   "2.0x1.6": {
+    "max_n": 128,
+    "gas_1024": 27696744,
+    "break_even": {
+     "precompile": 215,
+     "precompile_std": 605,
+     "solidity": 3
+    }
+   },
+   "4.0x2.0": {
+    "max_n": 16,
+    "gas_1024": 52207935,
+    "break_even": {
+     "precompile": 642,
+     "precompile_std": null,
+     "solidity": 4
+    }
+   }
+  },
+  "e": {
+   "0.5x1.0": {
+    "max_n": 2748,
+    "gas_1024": 7651879,
+    "break_even": {
+     "precompile": 53,
+     "precompile_std": 78,
+     "solidity": 1
+    }
+   },
+   "1.0x1.0": {
+    "max_n": 1372,
+    "gas_1024": 13437924,
+    "break_even": {
+     "precompile": 73,
+     "precompile_std": 174,
+     "solidity": 1
+    }
+   },
+   "2.0x1.0": {
+    "max_n": 256,
+    "gas_1024": 25010012,
+    "break_even": {
+     "precompile": 180,
+     "precompile_std": 540,
+     "solidity": 2
+    }
+   },
+   "2.0x1.6": {
+    "max_n": 256,
+    "gas_1024": 25702182,
+    "break_even": {
+     "precompile": 188,
+     "precompile_std": 555,
+     "solidity": 2
+    }
+   },
+   "4.0x2.0": {
+    "max_n": 16,
+    "gas_1024": 49311452,
+    "break_even": {
+     "precompile": 600,
+     "precompile_std": null,
+     "solidity": 3
+    }
    }
   }
  },
@@ -818,44 +1179,227 @@
   "d": {
    "8": {
     "form_state": 1017450,
-    "form_regular": 986682,
+    "form_regular": 993724,
     "change_state": 429930,
-    "change_regular": 705555,
-    "commit_keys_call": 86682,
-    "commit_row": null,
+    "change_regular": 712597,
+    "commit_keys_call": 93724,
+    "commit_row": 7042,
     "commit_keys_fits_2_24": true,
     "uses_to_beat_a_per_change": null
    },
    "64": {
     "form_state": 2731050,
-    "form_regular": 1226384,
+    "form_regular": 1282718,
     "change_state": 2143530,
-    "change_regular": 945257,
-    "commit_keys_call": 326384,
-    "commit_row": null,
+    "change_regular": 1001591,
+    "commit_keys_call": 382718,
+    "commit_row": 56334,
     "commit_keys_fits_2_24": true,
-    "uses_to_beat_a_per_change": 2
+    "uses_to_beat_a_per_change": null
    },
    "256": {
     "form_state": 8889300,
-    "form_regular": 3245752,
+    "form_regular": 3471090,
     "change_state": 4101930,
-    "change_regular": 2064625,
-    "commit_keys_call": 1445752,
-    "commit_row": null,
+    "change_regular": 2289963,
+    "commit_keys_call": 1671090,
+    "commit_row": 225338,
     "commit_keys_fits_2_24": true,
-    "uses_to_beat_a_per_change": 1
+    "uses_to_beat_a_per_change": 10
    },
    "1024": {
     "form_state": 34088400,
-    "form_regular": 17655247,
+    "form_regular": 18556599,
     "change_state": 4101930,
-    "change_regular": 11074120,
-    "commit_keys_call": 10455247,
-    "commit_row": null,
+    "change_regular": 11975472,
+    "commit_keys_call": 11356599,
+    "commit_row": 901352,
     "commit_keys_fits_2_24": true,
-    "uses_to_beat_a_per_change": 1
+    "uses_to_beat_a_per_change": 2
    }
   }
+ },
+ "inputs": {
+  "ratio": {
+   "3": 0.9190185305258847,
+   "4": 0.9190185305258847,
+   "5": 1.3034014731440866,
+   "6": 1.3034014731440866,
+   "7": 1.3034014731440866,
+   "8": 1.4997320710904705,
+   "9": 1.4997320710904705,
+   "10": 1.8133745642103252
+  },
+  "proof_points": [
+   [
+    8,
+    60752
+   ],
+   [
+    64,
+    63753
+   ],
+   [
+    256,
+    73448
+   ],
+   [
+    1024,
+    105322
+   ],
+   [
+    2048,
+    146429
+   ],
+   [
+    4096,
+    230118
+   ]
+  ],
+  "keys": {
+   "8": {
+    "stage4_bytes": 448,
+    "opening_bytes": 43460,
+    "commit_ms": 3.2,
+    "verify_ms_min5": 2.765,
+    "stage4_verify_us_min5": 353.4
+   },
+   "64": {
+    "stage4_bytes": 544,
+    "opening_bytes": 54831,
+    "commit_ms": 29.9,
+    "verify_ms_min5": 5.033,
+    "stage4_verify_us_min5": 440.2
+   },
+   "256": {
+    "stage4_bytes": 608,
+    "opening_bytes": 56724,
+    "commit_ms": 14.8,
+    "verify_ms_min5": 5.942,
+    "stage4_verify_us_min5": 987.1
+   },
+   "1024": {
+    "stage4_bytes": 672,
+    "opening_bytes": 58658,
+    "commit_ms": 35.7,
+    "verify_ms_min5": 8.613,
+    "stage4_verify_us_min5": 1796.6
+   },
+   "2048": {
+    "stage4_bytes": 704,
+    "opening_bytes": 58624,
+    "commit_ms": 88.4,
+    "verify_ms_min5": 11.169,
+    "stage4_verify_us_min5": 3389.4
+   },
+   "4096": {
+    "stage4_bytes": 736,
+    "opening_bytes": 59442,
+    "commit_ms": 95.2,
+    "verify_ms_min5": 11.185,
+    "stage4_verify_us_min5": 4434.5
+   }
+  }
+ },
+ "max_n_by_salt": {
+  "d": {
+   "per": 1250,
+   "common": 1344,
+   "none": 1344,
+   "per_no_floor": 1250
+  },
+  "e": {
+   "per": 1372,
+   "common": 1467,
+   "none": 1467,
+   "per_no_floor": 1372
+  }
+ },
+ "batches_10240": [
+  {
+   "way": "d",
+   "salt": "per",
+   "batch": 1024,
+   "txs": 10,
+   "gas_each": 14758722,
+   "gas_each_no_floor": 14758722,
+   "total": 147587220,
+   "row_measured": "measured",
+   "singles_precompile": {
+    "per_tx": 184,
+    "txs": 56,
+    "total": 839700800
+   },
+   "singles_solidity": {
+    "per_tx": 3,
+    "txs": 3414,
+    "total": 48834077920
+   }
+  },
+  {
+   "way": "d",
+   "salt": "common",
+   "batch": 1138,
+   "txs": 9,
+   "gas_each": 15088815,
+   "gas_each_no_floor": 15088815,
+   "total": 135799335,
+   "row_measured": "interpolated",
+   "singles_precompile": {
+    "per_tx": 184,
+    "txs": 56,
+    "total": 839700800
+   },
+   "singles_solidity": {
+    "per_tx": 3,
+    "txs": 3414,
+    "total": 48834077920
+   }
+  },
+  {
+   "way": "e",
+   "salt": "per",
+   "batch": 1138,
+   "txs": 9,
+   "gas_each": 14702381,
+   "gas_each_no_floor": 14702381,
+   "total": 132321429,
+   "row_measured": "interpolated",
+   "singles_precompile": {
+    "per_tx": 184,
+    "txs": 56,
+    "total": 839700800
+   },
+   "singles_solidity": {
+    "per_tx": 3,
+    "txs": 3414,
+    "total": 48834077920
+   }
+  },
+  {
+   "way": "e",
+   "salt": "common",
+   "batch": 1138,
+   "txs": 9,
+   "gas_each": 13949958,
+   "gas_each_no_floor": 13949958,
+   "total": 125549622,
+   "row_measured": "interpolated",
+   "singles_precompile": {
+    "per_tx": 184,
+    "txs": 56,
+    "total": 839700800
+   },
+   "singles_solidity": {
+    "per_tx": 3,
+    "txs": 3414,
+    "total": 48834077920
+   }
+  }
+ ],
+ "commit_keys_10240": {
+  "call": 691788702,
+  "largest_g_in_one_call": 1308,
+  "ten_groups_of_1024": 146079510
  }
 }

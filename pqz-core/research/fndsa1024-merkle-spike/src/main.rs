@@ -17,12 +17,16 @@ use aerie_falcon::protocol::pcs::serialized_commitment;
 use aerie_falcon::protocol::ring::functional_evaluation;
 use aerie_falcon::substrate::{BaseField as F, OpeningField as E, Width14Config};
 use aerie_falcon::{
-    verify_aggregate, AggregationParams, AggregationRecord, AggregationStatement, CanonicalPublicKeyBytes,
-    CanonicalSignatureBytes, Falcon1024, Falcon512, FalconParams, SaltMode,
+    verify_aggregate, AggregationParams, AggregationRecord, AggregationStatement,
+    CanonicalPublicKeyBytes, CanonicalSignatureBytes, Falcon1024, Falcon512, FalconParams,
+    SaltMode,
 };
 use aerie_prover::{prove_aggregate_with_mode, AggregationWitness, FalconAggregateSetup};
 use akita_params::{lagrange_weights, CommittedGroupBatchProfile};
-use akita_pcs::{AkitaCommitmentScheme, BasisMode, CpuBackend, DensePoly, GroupContext, SelectedProverOpeningData};
+use akita_pcs::{
+    AkitaCommitmentScheme, BasisMode, CpuBackend, DensePoly, GroupContext,
+    SelectedProverOpeningData,
+};
 use akita_types::{GroupBatchStatement, OpeningClaims, PolynomialGroupClaims};
 use falcon::round3::{falcon as r3, shake::InnerShake256Context};
 use jolt_field::{Field, One, Ring, Zero};
@@ -58,7 +62,10 @@ fn keypair(logn: u32, seed: &[u8; 48]) -> (Vec<u8>, Vec<u8>) {
     let mut sk = vec![0; r3::falcon_privkey_size(logn)];
     let mut pk = vec![0; r3::falcon_pubkey_size(logn)];
     let mut tmp = vec![0; r3::falcon_tmpsize_keygen(logn)];
-    assert_eq!(r3::falcon_keygen_make(&mut rng, logn, &mut sk, Some(&mut pk), &mut tmp), 0);
+    assert_eq!(
+        r3::falcon_keygen_make(&mut rng, logn, &mut sk, Some(&mut pk), &mut tmp),
+        0
+    );
     (sk, pk)
 }
 
@@ -72,7 +79,16 @@ fn sign(logn: u32, sk: &[u8], msg: &[u8], salt: &[u8; 40], seed: &[u8; 48]) -> V
     let mut sig = vec![0; r3::falcon_sig_padded_size(logn)];
     let mut len = sig.len();
     let mut tmp = vec![0; r3::falcon_tmpsize_signdyn(logn)];
-    let rc = r3::falcon_sign_dyn_finish(&mut rng, &mut sig, &mut len, r3::FALCON_SIG_PADDED, sk, &mut hash, salt, &mut tmp);
+    let rc = r3::falcon_sign_dyn_finish(
+        &mut rng,
+        &mut sig,
+        &mut len,
+        r3::FALCON_SIG_PADDED,
+        sk,
+        &mut hash,
+        salt,
+        &mut tmp,
+    );
     assert_eq!((rc, len), (0, sig.len()));
     sig
 }
@@ -80,7 +96,13 @@ fn sign(logn: u32, sk: &[u8], msg: &[u8], salt: &[u8; 40], seed: &[u8; 48]) -> V
 fn statement<P: AggregationParams>(keys: &[Vec<u8>], msg: &[u8]) -> AggregationStatement<P> {
     let records = keys
         .iter()
-        .map(|k| AggregationRecord::new(CanonicalPublicKeyBytes::<P>::parse(k).unwrap(), msg.to_vec()).unwrap())
+        .map(|k| {
+            AggregationRecord::new(
+                CanonicalPublicKeyBytes::<P>::parse(k).unwrap(),
+                msg.to_vec(),
+            )
+            .unwrap()
+        })
         .collect();
     AggregationStatement::new(records).unwrap()
 }
@@ -88,14 +110,21 @@ fn statement<P: AggregationParams>(keys: &[Vec<u8>], msg: &[u8]) -> AggregationS
 /// `common`: the pinned common-salt mode (`v1c`, falcon.md §10.2): one salt for the batch, and each signer's sampler
 /// seeded from a dedicated secret, the salt and the message, so a repeated request returns the same signature.
 fn agg<P: AggregationParams + FalconParams>(logn: u32, n: usize, common: bool) {
-    let mode = if common { SaltMode::Common } else { SaltMode::PerRecord };
+    let mode = if common {
+        SaltMode::Common
+    } else {
+        SaltMode::PerRecord
+    };
     let msg = [0x5c_u8; 32];
     let t = Instant::now();
     let mut keys = Vec::with_capacity(n + 1);
     let mut sigs = Vec::with_capacity(n + 1);
     for i in 0..=n {
         let mut seed = [0u8; 48];
-        shake(&[b"spike/key", &(i as u64).to_le_bytes(), &[logn as u8]], &mut seed);
+        shake(
+            &[b"spike/key", &(i as u64).to_le_bytes(), &[logn as u8]],
+            &mut seed,
+        );
         let (sk, pk) = keypair(logn, &seed);
         let mut salt = [0u8; 40];
         let mut sseed = seed;
@@ -118,8 +147,12 @@ fn agg<P: AggregationParams + FalconParams>(logn: u32, n: usize, common: bool) {
     let setup = FalconAggregateSetup::<P>::new(n).unwrap();
     let setup_s = t.elapsed().as_secs_f64();
     let st = statement::<P>(&keys, &msg);
-    let wit = AggregationWitness::new(sigs.iter().map(|s| CanonicalSignatureBytes::<P>::parse(s).unwrap()).collect())
-        .unwrap();
+    let wit = AggregationWitness::new(
+        sigs.iter()
+            .map(|s| CanonicalSignatureBytes::<P>::parse(s).unwrap())
+            .collect(),
+    )
+    .unwrap();
     let t = Instant::now();
     let proof = prove_aggregate_with_mode(&setup, &st, &wit, mode).unwrap();
     let prove_s = t.elapsed().as_secs_f64();
@@ -136,10 +169,18 @@ fn agg<P: AggregationParams + FalconParams>(logn: u32, n: usize, common: bool) {
     let mut neg = Vec::new();
     let mut msg2 = msg;
     msg2[0] ^= 1;
-    neg.push(("changed_message", honest(&st), verify_aggregate(v, &statement::<P>(&keys, &msg2), &proof).is_ok()));
+    neg.push((
+        "changed_message",
+        honest(&st),
+        verify_aggregate(v, &statement::<P>(&keys, &msg2), &proof).is_ok(),
+    ));
     let mut k2 = keys.clone();
     k2[0] = spare_key.clone();
-    neg.push(("changed_key", honest(&st), verify_aggregate(v, &statement::<P>(&k2, &msg), &proof).is_ok()));
+    neg.push((
+        "changed_key",
+        honest(&st),
+        verify_aggregate(v, &statement::<P>(&k2, &msg), &proof).is_ok(),
+    ));
     let salt0 = &sigs[0][1..41];
     let pos = proof.windows(40).position(|w| w == salt0);
     let mut p2 = proof.clone();
@@ -150,11 +191,19 @@ fn agg<P: AggregationParams + FalconParams>(logn: u32, n: usize, common: bool) {
             p2[l] ^= 1
         }
     }
-    neg.push(("changed_signature_salt_in_proof", honest(&st), verify_aggregate(v, &st, &p2).is_ok()));
+    neg.push((
+        "changed_signature_salt_in_proof",
+        honest(&st),
+        verify_aggregate(v, &st, &p2).is_ok(),
+    ));
     let mut p3 = proof.clone();
     let l = p3.len() * 3 / 4;
     p3[l] ^= 1;
-    neg.push(("changed_proof_byte", honest(&st), verify_aggregate(v, &st, &p3).is_ok()));
+    neg.push((
+        "changed_proof_byte",
+        honest(&st),
+        verify_aggregate(v, &st, &p3).is_ok(),
+    ));
     let missing = if n > 1 {
         let vs = FalconAggregateSetup::<P>::new(n - 1).unwrap();
         verify_aggregate(vs.verifier(), &statement::<P>(&keys[..n - 1], &msg), &proof).is_ok()
@@ -166,7 +215,10 @@ fn agg<P: AggregationParams + FalconParams>(logn: u32, n: usize, common: bool) {
     let mut sigs_bad = sigs.clone();
     sigs_bad[0] = spare_sig;
     let wit_bad = AggregationWitness::new(
-        sigs_bad.iter().map(|s| CanonicalSignatureBytes::<P>::parse(s).unwrap()).collect(),
+        sigs_bad
+            .iter()
+            .map(|s| CanonicalSignatureBytes::<P>::parse(s).unwrap())
+            .collect(),
     )
     .unwrap();
     let bad_proved = prove_aggregate_with_mode(&setup, &st, &wit_bad, mode).is_ok();
@@ -174,7 +226,9 @@ fn agg<P: AggregationParams + FalconParams>(logn: u32, n: usize, common: bool) {
 
     let negs: Vec<String> = neg
         .iter()
-        .map(|(name, twin, acc)| format!("{{\"case\":\"{name}\",\"honest_twin_accepted\":{twin},\"accepted\":{acc}}}"))
+        .map(|(name, twin, acc)| {
+            format!("{{\"case\":\"{name}\",\"honest_twin_accepted\":{twin},\"accepted\":{acc}}}")
+        })
         .collect();
     println!(
         "{{\"mode\":\"agg\",\"salt_mode\":\"{}\",\"logn\":{logn},\"n\":{n},\"proof_bytes\":{},\"salt_found_in_proof\":{},\"keygen_sign_s\":{keygen_s:.2},\"setup_s\":{setup_s:.3},\"prove_s\":{prove_s:.3},\"verify_ms_min5\":{verify_ms:.3},\"peak_rss_kib\":{},\"negatives\":[{}]}}",
@@ -191,7 +245,8 @@ fn agg<P: AggregationParams + FalconParams>(logn: u32, n: usize, common: bool) {
 struct Transcript(Vec<u8>);
 impl Transcript {
     fn absorb(&mut self, label: &[u8], data: &[u8]) {
-        self.0.extend_from_slice(&(label.len() as u64).to_le_bytes());
+        self.0
+            .extend_from_slice(&(label.len() as u64).to_le_bytes());
         self.0.extend_from_slice(label);
         self.0.extend_from_slice(&(data.len() as u64).to_le_bytes());
         self.0.extend_from_slice(data);
@@ -219,9 +274,9 @@ impl Transcript {
 }
 
 fn eq_bits(z: &[E], k: usize) -> E {
-    z.iter()
-        .enumerate()
-        .fold(E::one(), |acc, (t, &zt)| acc * if (k >> t) & 1 == 1 { zt } else { E::one() - zt })
+    z.iter().enumerate().fold(E::one(), |acc, (t, &zt)| {
+        acc * if (k >> t) & 1 == 1 { zt } else { E::one() - zt }
+    })
 }
 
 fn eq_table(z: &[E]) -> Vec<E> {
@@ -262,7 +317,11 @@ fn lambdas_def(l: &[E], nn: &[E]) -> Vec<E> {
         .map(|a| {
             (0..n).fold(E::zero(), |acc, j| {
                 let s = el[(a + j) % n] * en[j];
-                if a + j >= n { acc - s } else { acc + s }
+                if a + j >= n {
+                    acc - s
+                } else {
+                    acc + s
+                }
             })
         })
         .collect()
@@ -275,7 +334,13 @@ struct Stage4 {
 
 /// Prove Σ_x H(x)·W(x) = claim, binding the variables least significant first. `shift` is a cheating offset added
 /// to g(0) in round 0 (zero for an honest prover).
-fn prove_stage4(mut h: Vec<E>, mut w: Vec<E>, claim: E, tr: &mut Transcript, shift: E) -> (Stage4, Vec<E>) {
+fn prove_stage4(
+    mut h: Vec<E>,
+    mut w: Vec<E>,
+    claim: E,
+    tr: &mut Transcript,
+    shift: E,
+) -> (Stage4, Vec<E>) {
     let mut rounds = Vec::new();
     let mut point = Vec::new();
     let mut claim = claim;
@@ -300,8 +365,12 @@ fn prove_stage4(mut h: Vec<E>, mut w: Vec<E>, claim: E, tr: &mut Transcript, shi
         claim = interp(g0, g1, g2, r, two);
         rounds.push((g0, g2));
         point.push(r);
-        h = (0..half).map(|k| h[2 * k] + r * (h[2 * k + 1] - h[2 * k])).collect();
-        w = (0..half).map(|k| w[2 * k] + r * (w[2 * k + 1] - w[2 * k])).collect();
+        h = (0..half)
+            .map(|k| h[2 * k] + r * (h[2 * k + 1] - h[2 * k]))
+            .collect();
+        w = (0..half)
+            .map(|k| w[2 * k] + r * (w[2 * k + 1] - w[2 * k]))
+            .collect();
     }
     let y = h[0];
     tr.absorb_e(b"s4/y", y);
@@ -361,14 +430,21 @@ fn bind(tr: &mut Transcript, p: &Public<'_>) {
     tr.absorb(b"members", &(p.g as u64).to_le_bytes());
     tr.absorb(b"signers", &(p.n_sig as u64).to_le_bytes());
     tr.absorb(b"c_keys", p.c_keys);
-    let idx: Vec<u8> = p.indexes.iter().flat_map(|&i| (i as u32).to_le_bytes()).collect();
+    let idx: Vec<u8> = p
+        .indexes
+        .iter()
+        .flat_map(|&i| (i as u32).to_le_bytes())
+        .collect();
     tr.absorb(b"indexes", &idx);
 }
 
 fn keys(g: usize, n: usize, stride: usize) {
     const DEG: usize = 1024;
     const DC: usize = 10;
-    assert!(n >= 1 && (n - 1) * stride < g, "signer indexes inside the group");
+    assert!(
+        n >= 1 && (n - 1) * stride < g,
+        "signer indexes inside the group"
+    );
     let gp = g.next_power_of_two().max(8); // the table holds at least 2^13 cells, as an Aerie group
     let dg = gp.trailing_zeros() as usize;
     let n_star = n.next_power_of_two().max(4); // Aerie's padded rows at degree 1024
@@ -383,7 +459,10 @@ fn keys(g: usize, n: usize, stride: usize) {
     for m in 0..=g {
         let mut buf = vec![0u8; 2 * DEG];
         shake(&[b"spike/member", &(m as u64).to_le_bytes()], &mut buf);
-        let h: Vec<i64> = buf.chunks(2).map(|c| i64::from(u16::from_le_bytes([c[0], c[1]])) % Q).collect();
+        let h: Vec<i64> = buf
+            .chunks(2)
+            .map(|c| i64::from(u16::from_le_bytes([c[0], c[1]])) % Q)
+            .collect();
         let kb = key_bytes(&h);
         let parsed = CanonicalPublicKeyBytes::<Falcon1024>::parse(&kb).expect("canonical key");
         let centred: Vec<i16> = parsed.centered_coefficients().collect();
@@ -396,7 +475,8 @@ fn keys(g: usize, n: usize, stride: usize) {
     let keys_s = t.elapsed().as_secs_f64();
 
     // Commit once (who forms the group: the COMMIT_KEYS work).
-    let scheme = AkitaCommitmentScheme::<Width14Config>::new(Width14Config::catalog().unwrap().clone());
+    let scheme =
+        AkitaCommitmentScheme::<Width14Config>::new(Width14Config::catalog().unwrap().clone());
     let nv = DC + dg;
     let t = Instant::now();
     let setup = scheme.setup_prover(nv, 1).expect("setup");
@@ -407,7 +487,11 @@ fn keys(g: usize, n: usize, stride: usize) {
         let evals: Vec<F> = tab.iter().map(|&c| F::from_i64(i64::from(c))).collect();
         let poly = DensePoly::from_field_evals(nv, evals).unwrap();
         backend
-            .commit(scheme.schedules(), &backend.import_source(vec![poly]).unwrap(), GroupContext::scheduler_without_precommitted_groups())
+            .commit(
+                scheme.schedules(),
+                &backend.import_source(vec![poly]).unwrap(),
+                GroupContext::scheduler_without_precommitted_groups(),
+            )
             .unwrap()
     };
     let t = Instant::now();
@@ -422,7 +506,12 @@ fn keys(g: usize, n: usize, stride: usize) {
         assert!((0..16).all(|x| lw[x] == eq_bits(&z, x)), "MLE bit order");
     }
 
-    let public = Public { g, n_sig: n, indexes: &indexes, c_keys: &c_keys };
+    let public = Public {
+        g,
+        n_sig: n,
+        indexes: &indexes,
+        c_keys: &c_keys,
+    };
     // Stand-ins for stages 1 to 3: their points from the same transcript, after the binding.
     let stage_points = |tr: &mut Transcript| {
         let rp = tr.points(b"r_pi", DC + ds);
@@ -430,7 +519,9 @@ fn keys(g: usize, n: usize, stride: usize) {
         (rp, r3p)
     };
     let j_rows = |rp: &[E], r3p: &[E]| -> Vec<E> {
-        (0..n_star).map(|i| eq_bits(&rp[DC..], i) * eq_bits(&r3p[DC..], i)).collect()
+        (0..n_star)
+            .map(|i| eq_bits(&rp[DC..], i) * eq_bits(&r3p[DC..], i))
+            .collect()
     };
 
     // ------------------------------------------------------------ prover
@@ -439,9 +530,20 @@ fn keys(g: usize, n: usize, stride: usize) {
         s4: Stage4,
         opening: Vec<u8>,
     }
-    let prove = |rows: &dyn Fn(usize) -> Vec<i16>, idx: &[usize], v_shift: E, s4_shift: E, open_true: bool| -> Proof {
+    let prove = |rows: &dyn Fn(usize) -> Vec<i16>,
+                 idx: &[usize],
+                 v_shift: E,
+                 s4_shift: E,
+                 open_true: bool|
+     -> Proof {
         let mut tr = Transcript(Vec::new());
-        bind(&mut tr, &Public { indexes: idx, ..public });
+        bind(
+            &mut tr,
+            &Public {
+                indexes: idx,
+                ..public
+            },
+        );
         let (rp, r3p) = stage_points(&mut tr);
         let lam = lambdas(&rp[..DC], &r3p[..DC]);
         let j = j_rows(&rp, &r3p);
@@ -464,25 +566,55 @@ fn keys(g: usize, n: usize, stride: usize) {
         // The opening of C_keys at ρ. An honest prover opens the committed table; a prover whose table differs can
         // only open the committed one, so it opens the true value when `open_true`, else the claim fails at once.
         let lw = lagrange_weights(&rho).unwrap();
-        let y_true = table.iter().zip(&lw).fold(E::zero(), |s, (&c, &w)| s + w * E::from_i64(i64::from(c)));
+        let y_true = table
+            .iter()
+            .zip(&lw)
+            .fold(E::zero(), |s, (&c, &w)| s + w * E::from_i64(i64::from(c)));
         let y = if open_true { y_true } else { s4.y };
         let fresh = commit(&table);
-        let claims = OpeningClaims::from_groups(vec![PolynomialGroupClaims::new(rho.clone(), vec![y], fresh.committed_group).unwrap()]).unwrap();
-        let opening = SelectedProverOpeningData::from_committed_claims::<Width14Config>(claims, vec![fresh.private_handle], scheme.schedules())
-            .ok()
-            .and_then(|o| scheme.batched_prove(&setup, o, &backend, &tr.session(), BasisMode::Lagrange).ok())
-            .unwrap_or_default();
+        let claims = OpeningClaims::from_groups(vec![PolynomialGroupClaims::new(
+            rho.clone(),
+            vec![y],
+            fresh.committed_group,
+        )
+        .unwrap()])
+        .unwrap();
+        let opening = SelectedProverOpeningData::from_committed_claims::<Width14Config>(
+            claims,
+            vec![fresh.private_handle],
+            scheme.schedules(),
+        )
+        .ok()
+        .and_then(|o| {
+            scheme
+                .batched_prove(&setup, o, &backend, &tr.session(), BasisMode::Lagrange)
+                .ok()
+        })
+        .unwrap_or_default();
         Proof { v_w, s4, opening }
     };
 
     // ------------------------------------------------------------ verifier (C_keys, indexes, proof)
     let verifier = scheme.verifier(vsetup).unwrap();
-    let verify = |c: &[u8], committed: &akita_types::CommittedGroup<F>, idx: &[usize], members: usize, p: &Proof| -> (bool, E) {
+    let verify = |c: &[u8],
+                  committed: &akita_types::CommittedGroup<F>,
+                  idx: &[usize],
+                  members: usize,
+                  p: &Proof|
+     -> (bool, E) {
         if idx.iter().any(|&m| m >= members) || idx.windows(2).any(|w| w[0] >= w[1]) {
             return (false, E::zero()); // BITMAP_OUT_OF_RANGE / not ascending: refused before any work
         }
         let mut tr = Transcript(Vec::new());
-        bind(&mut tr, &Public { g: members, n_sig: idx.len(), indexes: idx, c_keys: c });
+        bind(
+            &mut tr,
+            &Public {
+                g: members,
+                n_sig: idx.len(),
+                indexes: idx,
+                c_keys: c,
+            },
+        );
         let (rp, r3p) = stage_points(&mut tr);
         let first = rp[0];
         // Stage 3 takes this v_w in place of its own w_ring(r3); it is absorbed before stage 4's first challenge.
@@ -490,17 +622,41 @@ fn keys(g: usize, n: usize, stride: usize) {
         let (rho, claim) = verify_stage4(&p.s4, p.v_w, &mut tr);
         let lam = lambdas(&rp[..DC], &r3p[..DC]);
         let ela = eq_table(&rho[..DC]);
-        let lam_r = lam.iter().zip(&ela).fold(E::zero(), |s, (&l, &e)| s + l * e);
+        let lam_r = lam
+            .iter()
+            .zip(&ela)
+            .fold(E::zero(), |s, (&l, &e)| s + l * e);
         let j = j_rows(&rp, &r3p);
-        let j_r = idx.iter().enumerate().fold(E::zero(), |s, (i, &m)| s + j[i] * eq_bits(&rho[DC..], m));
+        let j_r = idx
+            .iter()
+            .enumerate()
+            .fold(E::zero(), |s, (i, &m)| s + j[i] * eq_bits(&rho[DC..], m));
         if claim != p.s4.y * lam_r * j_r {
             return (false, first);
         }
-        let claims = OpeningClaims::from_groups(vec![PolynomialGroupClaims::new(rho, vec![p.s4.y], committed).unwrap()]).unwrap();
-        let prof = CommittedGroupBatchProfile { final_group: *committed.profile(), precommitteds: vec![] };
-        let sel = scheme.schedules().resolve_profiles(&prof).unwrap().selection();
+        let claims = OpeningClaims::from_groups(vec![PolynomialGroupClaims::new(
+            rho,
+            vec![p.s4.y],
+            committed,
+        )
+        .unwrap()])
+        .unwrap();
+        let prof = CommittedGroupBatchProfile {
+            final_group: *committed.profile(),
+            precommitteds: vec![],
+        };
+        let sel = scheme
+            .schedules()
+            .resolve_profiles(&prof)
+            .unwrap()
+            .selection();
         let ok = verifier
-            .batched_verify(&p.opening, &tr.session(), GroupBatchStatement::new(sel, claims).unwrap(), BasisMode::Lagrange)
+            .batched_verify(
+                &p.opening,
+                &tr.session(),
+                GroupBatchStatement::new(sel, claims).unwrap(),
+                BasisMode::Lagrange,
+            )
             .is_ok();
         (ok, first)
     };
@@ -525,9 +681,15 @@ fn keys(g: usize, n: usize, stride: usize) {
         let (rho, _) = verify_stage4(&honest.s4, honest.v_w, &mut tr);
         let lam = lambdas(&rp[..DC], &r3p[..DC]);
         let ela = eq_table(&rho[..DC]);
-        let _ = lam.iter().zip(&ela).fold(E::zero(), |s, (&l, &e)| s + l * e);
+        let _ = lam
+            .iter()
+            .zip(&ela)
+            .fold(E::zero(), |s, (&l, &e)| s + l * e);
         let j = j_rows(&rp, &r3p);
-        let _ = indexes.iter().enumerate().fold(E::zero(), |s, (i, &m)| s + j[i] * eq_bits(&rho[DC..], m));
+        let _ = indexes
+            .iter()
+            .enumerate()
+            .fold(E::zero(), |s, (i, &m)| s + j[i] * eq_bits(&rho[DC..], m));
         s4_us = s4_us.min(t.elapsed().as_secs_f64() * 1e6);
     }
 
@@ -548,12 +710,33 @@ fn keys(g: usize, n: usize, stride: usize) {
     let outsider_rows = |_m: usize| outsider.clone();
     for open_true in [true, false] {
         let p = prove(&outsider_rows, &indexes, E::zero(), E::zero(), open_true);
-        neg.push((format!("key_not_in_table(open_{})", if open_true { "committed" } else { "claimed" }), twin(), verify(&c_keys, cg, &indexes, g, &p).0));
+        neg.push((
+            format!(
+                "key_not_in_table(open_{})",
+                if open_true { "committed" } else { "claimed" }
+            ),
+            twin(),
+            verify(&c_keys, cg, &indexes, g, &p).0,
+        ));
     }
     if g > 1 {
-        let other = if indexes[0] + 1 < g { indexes[0] + 1 } else { indexes[0] - 1 };
-        let p = prove(&|_m| member_keys[other].clone(), &indexes, E::zero(), E::zero(), true);
-        neg.push(("another_members_row_at_index".into(), twin(), verify(&c_keys, cg, &indexes, g, &p).0));
+        let other = if indexes[0] + 1 < g {
+            indexes[0] + 1
+        } else {
+            indexes[0] - 1
+        };
+        let p = prove(
+            &|_m| member_keys[other].clone(),
+            &indexes,
+            E::zero(),
+            E::zero(),
+            true,
+        );
+        neg.push((
+            "another_members_row_at_index".into(),
+            twin(),
+            verify(&c_keys, cg, &indexes, g, &p).0,
+        ));
     }
     let mut moved = indexes.clone();
     let last = moved.len() - 1;
@@ -568,7 +751,11 @@ fn keys(g: usize, n: usize, stride: usize) {
     }
     let mut beyond = indexes.clone();
     beyond[last] = g; // a bit at the member count
-    neg.push(("bitmap_bit_at_member_count".into(), twin(), verify(&c_keys, cg, &beyond, g, &honest).0));
+    neg.push((
+        "bitmap_bit_at_member_count".into(),
+        twin(),
+        verify(&c_keys, cg, &beyond, g, &honest).0,
+    ));
     let mut t2 = table.clone();
     t2[1] = if t2[1] == 0 { 1 } else { 0 };
     let out2 = commit(&t2);
@@ -576,19 +763,38 @@ fn keys(g: usize, n: usize, stride: usize) {
     let (acc, f2) = verify(&c2, &out2.committed_group, &indexes, g, &honest);
     let f1 = verify(&c_keys, cg, &indexes, g, &honest).1;
     neg.push(("changed_c_keys".into(), twin(), acc));
-    neg.push(("changed_c_keys_changes_challenges".into(), true, f1 == f2 || c2 == c_keys));
+    neg.push((
+        "changed_c_keys_changes_challenges".into(),
+        true,
+        f1 == f2 || c2 == c_keys,
+    ));
     let p = prove(&own, &indexes, E::one(), E::zero(), true);
-    neg.push(("wrong_v_w_honest_stage4".into(), twin(), verify(&c_keys, cg, &indexes, g, &p).0));
+    neg.push((
+        "wrong_v_w_honest_stage4".into(),
+        twin(),
+        verify(&c_keys, cg, &indexes, g, &p).0,
+    ));
     let p = prove(&own, &indexes, E::one(), -E::one(), true);
-    neg.push(("wrong_v_w_round0_patched".into(), twin(), verify(&c_keys, cg, &indexes, g, &p).0));
+    neg.push((
+        "wrong_v_w_round0_patched".into(),
+        twin(),
+        verify(&c_keys, cg, &indexes, g, &p).0,
+    ));
 
     // Point 5: does the pinned width-4 catalog hold a grouped row with the key table as a fifth group?
     let grouped_row = {
         let deg = aerie_falcon::protocol::FalconDegree::from_degree(DEG).unwrap();
-        let (mut pre, fin, _) = aerie_falcon::protocol::pcs::verifier_group_profiles_of(deg, n).unwrap();
+        let (mut pre, fin, _) =
+            aerie_falcon::protocol::pcs::verifier_group_profiles_of(deg, n).unwrap();
         pre.insert(0, *cg.profile());
-        let prof = CommittedGroupBatchProfile { final_group: fin, precommitteds: pre };
-        match aerie_falcon::substrate::Width4Config::catalog().unwrap().resolve_profiles(&prof) {
+        let prof = CommittedGroupBatchProfile {
+            final_group: fin,
+            precommitteds: pre,
+        };
+        match aerie_falcon::substrate::Width4Config::catalog()
+            .unwrap()
+            .resolve_profiles(&prof)
+        {
             Ok(_) => "found".to_string(),
             Err(e) => format!("none: {e}").replace('"', "'"),
         }
@@ -596,7 +802,9 @@ fn keys(g: usize, n: usize, stride: usize) {
 
     let negs: Vec<String> = neg
         .iter()
-        .map(|(c, t, a)| format!("{{\"case\":\"{c}\",\"honest_twin_accepted\":{t},\"accepted\":{a}}}"))
+        .map(|(c, t, a)| {
+            format!("{{\"case\":\"{c}\",\"honest_twin_accepted\":{t},\"accepted\":{a}}}")
+        })
         .collect();
     let s4_bytes = honest.s4.rounds.len() * 2 * 16 + 16 + 16;
     println!(
