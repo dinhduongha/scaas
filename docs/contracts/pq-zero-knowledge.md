@@ -3072,6 +3072,8 @@ on `pqzOpening`** (owner 2026-11-13; spec K3-0001, K3-0001b). BUILT (`PqzThreeKe
   ([MOK-0001](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0001),
   [MOK-0003](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0003)); a rebuild from shares installs it
   only with its opening key checked ([MOK-0005](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0005)).
+  No wallet puts the group's own value under a key version without an admitted handle and a stored proof, and a
+  shield only under the latest version (MOK-0003).
 
 <a id="CTR-PQZ-0038"></a>**CTR-PQZ-0038** — **Split randomness and `PQZL_SPLIT_ID` on opening tokens; the existing ids move in the same
 build** (owner 2026-11-13; spec K3-0004, K3-0004b). BUILT (`pqz-core`: `pqzl/rust/src/rel.rs`, `pqzl/src/pqz_rel.c`, `pqz-stmt`
