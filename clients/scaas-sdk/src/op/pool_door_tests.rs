@@ -360,8 +360,8 @@ fn withdraw_path_by_its_statement() {
         };
         let gw = SubmitPath::Gateway;
         assert_eq!(
-            at(Some(&door(0x11)), &gw).unwrap(),
-            Some(id(0x11)),
+            at(Some(&door(0x11)), &gw).ok(),
+            Some(Some(id(0x11))),
             "{entry}"
         );
         assert_eq!(code(at(Some(&door(0x22)), &gw)), "Argument", "{entry}");
