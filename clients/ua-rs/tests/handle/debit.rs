@@ -1279,6 +1279,28 @@ fn a_rollover_accounts_for_each_index() {
         ),
         Some(Refused::Input(_))
     ));
+    // the good entry 2 marked with the skip of another handle, one of the wrong index: the same bytes are no credit to its key
+    let index1 = Scope {
+        index: 1,
+        ..scope(alice.ua, CU, None, 0)
+    };
+    let skip1 = check(
+        &alice.w.pqz_scoped_key(&index1).unwrap(),
+        T1,
+        2,
+        good,
+        READF,
+    );
+    assert!(matches!(skip1, Checked::Skip(_)));
+    let mut v = entries.to_vec();
+    v[0].outcome = Some(&skip1);
+    let r = RollOver {
+        marks: &[2, 4, 7],
+        entries: &v,
+        ..base
+    };
+    let e = run(&h, &r).err();
+    assert_eq!(e, unaccounted(2), "another handle's skip");
     // the call's own fields
     let not_final = Reads {
         finalized: false,

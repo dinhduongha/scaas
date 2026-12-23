@@ -431,7 +431,7 @@ TASKS["4"] = [
         "outcome-of-another-handle",
         [(_L, "*handle == self.id && *token", "handle != &[0; 32] && *token")],
         _ROLL,
-        "Unaccounted(2)",
+        "another handle's skip",
     ),
     (
         "mark-from-unfinalized-reads",
