@@ -1,6 +1,6 @@
 # `msig` holders of PQZ tokens with sealed openings: the group's keys, checks, marks and debits
 
-Status: **SPECIFIED**; nothing built. UNAUDITED. Twelfth revision: the eleventh (the owner's rulings R3 to R8 of
+Status: **SPECIFIED**; nothing built. UNAUDITED. Thirteenth revision: the twelfth (the owner's rulings R3 to R8 of
 [§2](#2-rulings-and-choices)) with the fixes of its review; the fixes are not yet reviewed.
 
 **Source.** Owner 2026-12-23, R1 to R8 of [§2](#2-rulings-and-choices)
@@ -21,9 +21,10 @@ CTR-PQZ-0041 (the three key classes, the sealed opening, the signed rollover and
 [PTX-0043](2026-12-22-pqz-taxed-payment.md#PTX-0043) (who is sealed to is read and authenticated first),
 [CTR-PQZ-0043](../../decisions/CTR-PQZ-0043.md) (an entry keeps the auditor of its epoch).
 
-**Rounds it needs first:** the single-key debits and rollover on these tokens in `ua-rs` (branch
-`pqz-opening-debits`, the SDK's P-T16-7 gap), and the checked member call of CLI-SGN-0088. Neither is in `dev`.
-It also needs the keyless verification of that token's proof system reachable from `ua-rs` ([MOK-0010](#MOK-0010)).
+**Rounds it needs first:** the single-key debits and rollover on these tokens in `ua-rs` (branch `pqz-opening-debits`,
+the SDK's P-T16-7 gap), and the checked member call of CLI-SGN-0088. Neither is in `dev`. It also needs the keyless
+verification of that token's proof system, and of `R_REG` under `PQZL_ID` ([MOK-0013](#MOK-0013)), reachable from
+`ua-rs` ([MOK-0010](#MOK-0010)).
 
 **Words.** *Opening token*: a token with `pqzOpening = true`. *Operator*: the member whose wallet holds the group's PQZ
 seed. *Opening secret*: the 96-byte seed of a record's opening KEM key. *Cosigner*: a member asked to sign what another
@@ -119,31 +120,36 @@ derived key's, its scope has the opening. Any difference is refused before a sec
 record, never from the caller. **No value goes under a version without such a handle:** no wallet proposes for the group
 a write that puts its own value under a version (the migration of [MOK-0013](#MOK-0013)'s step 5, a shield to the
 group's own record, a pool exit credited to it, which the pool's round tests) unless it holds a handle of that version
-that this rule admits and that version's proof is stored, on the agreed read of that proposal. A cosigner of such a
-shield tests what needs no secret (R8): by its own agreed read the group's current version, under which the shield
-lands, has its proof stored, or it does not sign. The handle it cannot test: that is the word of whoever asks (R6),
-which no signature names since a shield has no signed container, and its wallet says so before it signs, as
-[MOK-0010](#MOK-0010)'s step 5 does for a migration. The record's signature is not asked for: the registry checked it. A
-held seed listed for an opening record is refused by the registry-class facade (`Wallet::pqz_held_key`, the proof path's
-lookup), and a held seed not so listed makes no such handle: the same seed never reaches both the code that decrypts
-credits and the code that must not.
+that this rule admits and that version's proof is stored, on the agreed read of that proposal. A shield's signed words
+name no version and it lands under the version current when it lands, so for a shield, and not for a migration, that
+version must also be `latest` (`pqzScopedKeyLatest`): no record already registered then becomes current before it lands.
+A cosigner of such a shield tests what needs no secret (R8): by its own agreed read the group's current version, under
+which the shield lands, has its proof stored and is `latest`, or it does not sign. The handle it cannot test: that is
+the word of whoever asks (R6), which no signature names since a shield has no signed container, and its wallet says so
+before it signs, as [MOK-0010](#MOK-0010)'s step 5 does for a migration. The record's signature is not asked for: the
+registry checked it. A held seed listed for an opening record is refused by the registry-class facade
+(`Wallet::pqz_held_key`, the proof path's lookup), and a held seed not so listed makes no such handle: the same seed
+never reaches both the code that decrypts credits and the code that must not.
 *Tests:* `held_handle_needs_its_record` (one changed field of the record, or a read not agreed: refused, key counters at
 0; the control builds); `held_opening_seed_refused_by_facade` (every command, counters at 0);
 `held_registry_seed_makes_no_opening_handle`; `no_value_under_unadmitted_version` (a shield and a migration to a version
 whose seed the wallet lacks, a member's wallet with no seed of the group among them, or whose record names another
 `openKemHash`, a shield under version 0 before its proof is stored: nothing proposed, key counters at 0; the control
 proposes; a cosigner of a shield to the group's own record is shown the word, and refuses one under a current version
-whose proof its own read does not show stored); mutants: that test dropped at the shield, the stored proof not required
-of the proposer or not read by the cosigner, the word not shown at a shield, the `openKemHash` comparison dropped, the
-manifest's mark ignored by the facade, a read of one node taken.
+whose proof its own read does not show stored; `latest` above `current`, the later record landed and its proof not
+stored, the wallet holding the current version's handle: no shield proposed and the cosigner refuses one, and a
+migration to the current version is proposed); mutants: that test dropped at the shield, the stored proof not required
+of the proposer or not read by the cosigner, `latest` not required at a shield of the proposer or of the cosigner, the
+word not shown at a shield, the `openKemHash` comparison dropped, the manifest's mark ignored by the facade, a read of
+one node taken.
 
 <a id="MOK-0004"></a>**MOK-0004 — Only the operator's wallet holds the group's secrets, and the operator is the holder
 of the key, not an admin of the group (R3, R5).** Neither `seed32` nor the opening secret is sealed, shown or handed to
 a member, but as the shares of [MOK-0005](#MOK-0005). Whatever needs a secret is an entry of the held handle in the
 operator's wallet: the balance, the check of a credit ([MOK-0006](#MOK-0006)), the proposal of a rollover and its marks
 ([MOK-0007](#MOK-0007)), every proof ([MOK-0009](#MOK-0009)), the next version ([MOK-0013](#MOK-0013)). A member's
-wallet needs no secret of the group to cosign, and no rule counts shares or their holders before a record, a
-signature or a change of the group.
+wallet needs no secret of the group to cosign, and no rule refuses a record, a signature or a change of the group for
+want of shares or their holders.
 **The key gives no power over the group.** `updateMsig` needs a threshold of the stored structure (CTR-UA-0044), where
 the operator's signature counts as any member's, by its weight; every record, mark, rollover or debit it proposes lands
 only with the `msig` threshold's signatures. No contract knows who the operator is, and no wallet rule gives it a
@@ -175,13 +181,16 @@ without one) receives none. Four things are added around the format:
    is the threshold in force (a sum of weights, taken as a count of shares) where that is at most the number of
    recipients, else none: the person chooses; at `k` = 1 each share is the seed, and the wallet says so. Each container
    is handed on with the chain and registry it was made for, beside the unchanged format.
-2. **The record.** The operator's wallet keeps the record of every backup it made of each held key (the header,
-   public data, and no container) with the UA of each recipient, for [MOK-0012](#MOK-0012)'s warnings. The latest is
-   the current one; it is a new polynomial. A backup is named by its key's `pqzKeyHash`, its signer and the `created`
-   time of its containers (one value per backup, as built), so the entry refuses one whose time an earlier backup of
-   that key has. The record says to whom a share was sealed, not that it is kept: no receipt is asked (R4), and a
-   recipient that answered with item 3's refusal is recorded as holding none. A rebuilder's wallet has no record of
-   the backups made before it.
+2. **The record.** The operator's wallet keeps the record of every backup it made of each held key (the header, public
+   data, and no container) with the UA of each recipient, for [MOK-0012](#MOK-0012)'s warnings. The latest is the
+   current one; it is a new polynomial. A backup is named by its key's `pqzKeyHash`, its signer and the `created` time
+   of its containers (one value per backup, as built), so the entry refuses one whose time an earlier backup of that key
+   has. The record says to whom a share was sealed, not that it is kept: no receipt is asked (R4), and a recipient that
+   answered with item 3's refusal is recorded as holding none. A rebuilder's wallet has no record of the backups made
+   before it. The records are bounded: the entry makes a backup only if the wallet's backup payload with the new record
+   still fits the half of `MAX_PT` that item 3 leaves to the wallet's own entries; else a named refusal
+   (`PQZ_BACKUP_RECORDS_FULL`), nothing sealed, and the person may drop, by name, the records of a version that is
+   emptied.
 3. **A share received, and handed on.** A member's wallet opens a share when it is received and keeps it only if, by its
    own agreed read on the registry the share came with (the header names neither chain nor scope, and a group's members
    differ by registry, CTR-UA-0044), the group its header names lists both the signer and the wallet's own UA; else
@@ -191,8 +200,11 @@ without one) receives none. Four things are added around the format:
    (about 100 KB at the largest container) a share only on its person's confirmation: a share not kept for either reason
    is refused by name (`PQZ_SHARES_FULL`), and the sender is told, off chain. It drops none it accepted, but by its
    person's choice, named by backup. It reseals a share only to a rebuilder that is a listed member under item 1's
-   agreed read and KEM record check, on a person's confirmation that names the rebuilder; otherwise nothing is sealed. A
-   kept share is opened, for a reseal and at a rebuild, under the signer it was accepted from, still listed or not.
+   agreed read and KEM record check, and only if an agreed read on the kept registry shows the header's `pqzKeyHash`
+   used by that group (`pqzKeyUsed`), on a person's confirmation that names the rebuilder; otherwise nothing is sealed.
+   A resealed container is signed by its reseller, with a new `created`: the receipt test applies to it, and the
+   backup's name (item 2) is handed on beside it with the chain and registry. A kept share is opened, for a reseal and
+   at a rebuild, under the signer it was accepted from, still listed or not.
 4. **The rebuild.** Shares of two backups of one key combine to no registered key, so nothing is installed (the built
    hash check); the SDK asks the members for the shares of one backup, by its name. The rebuild takes the record
    (class, scope, version) from an agreed read, never the class from its caller. The seed is installed only if its
@@ -205,25 +217,31 @@ A missing backup is a warning, never a refusal (CLI-SGN-0047), told from item 2'
 *Tests:* the `v: 1` known answers unchanged, byte for byte, from the held handle's entry; `backup_for_members_in_force`
 (a member appended after the first structure receives a share; a member disabled or not accepted, a UA with another
 holder's KEM key, a read of one node: refused, nothing sealed; a second backup of one key in the same second: refused; a
-second backup in the same second as a backup of another key: made, and each rebuilds by its name; `k` = 1: the notice);
+second backup in the same second as a backup of another key: made, and each rebuilds by its name; `k` = 1: the notice;
+the last record that fits the wallet's half of `MAX_PT`: made; the next: `PQZ_BACKUP_RECORDS_FULL`, nothing sealed, the
+wallet's backup and link still seal, and MOK-0013's record is still proposed under the missing backup's warning);
 `facade_backup_refused_for_opening_seed`; `share_accepted_from_listed_signer` (a signer that is not listed, a group that
 does not list the wallet: nothing kept; a second backup received: both kept; signer A's ninth: kept on the person's
 confirmation, else `PQZ_SHARES_FULL`, A told and the recipient recorded by A as holding none; signer B's share kept
 unasked; shares past half of `MAX_PT`: refused, the earlier kept, and a wallet's own entries that fill the other half
 still seal); `share_read_on_its_registry` (a group of A, B and C on one registry and of A and B on another: C keeps the
 share that came with the first and nothing of one that came with the second; a reseal and a rebuild asked under the
-second read the first, kept with the share); `reseal_refuses_unauthenticated_rebuilder` (a former member, a UA with
-another holder's KEM key, an ephemeral key, a read of one node, no confirmation: nothing sealed; the control seals);
-`rebuild_restores_checks_and_debits` (the operator disabled after its backup: the shares it signed still open, and the
-new operator checks a pending credit and proves a debit); `rebuild_refuses_foreign_opening_key`;
-`built_rebuild_refuses_opening_record` (an opening record's hash in a wallet with no mark of it, a seed listed for one:
-refused, nothing installed); `rebuild_mixed_backups_installs_nothing` (`k` ≥ 2 and `k` shares taken from two backups of
-the same key: nothing installed, the named error; `k` of either backup: installed); mutants: the recipients taken from
-the first structure, the KEM record's check dropped at the backup or at the reseal, a read of one node taken, the
-signer's test dropped at receipt or made again at the rebuild, the wallet's own membership not tested, the registry
-taken from the reseal's caller, the 8 counted over all signers or kept past without the confirmation, the total's bound
-dropped, the `openKemHash` comparison dropped at the rebuild, the class taken from the caller, a share dropped on
-receipt of another.
+second read the first, kept with the share; a true container delivered again with a registry that lists its signer and C
+and holds no record of its `pqzKeyHash`: no reseal to a member listed there); `reseal_refuses_unauthenticated_rebuilder`
+(a former member, a UA with another holder's KEM key, an ephemeral key, a read of one node, no confirmation: nothing
+sealed; the control seals; a share resealed by a disabled holder: not kept by the rebuilder; that holder enabled again:
+kept); `rebuild_restores_checks_and_debits` (the operator disabled after its backup: the shares it signed still open,
+and the new operator checks a pending credit and proves a debit; two holders reseal, each under its own signature and
+time: the rebuilder groups the shares by the backup's name handed on, and rebuilds);
+`rebuild_refuses_foreign_opening_key`; `built_rebuild_refuses_opening_record` (an opening record's hash in a wallet with
+no mark of it, a seed listed for one: refused, nothing installed); `rebuild_mixed_backups_installs_nothing` (`k` ≥ 2 and
+`k` shares taken from two backups of the same key: nothing installed, the named error; `k` of either backup: installed);
+mutants: the recipients taken from the first structure, the KEM record's check dropped at the backup or at the reseal, a
+read of one node taken, the signer's test dropped at receipt or made again at the rebuild, the wallet's own membership
+not tested, the registry taken from the reseal's caller, the `pqzKeyUsed` read dropped at the reseal, the receipt test
+skipped for a resealed container, the records' bound dropped, the 8 counted over all signers or kept past without the
+confirmation, the total's bound dropped, the `openKemHash` comparison dropped at the rebuild, the class taken from the
+caller, a share dropped on receipt of another.
 
 ## 4. Credits
 
@@ -311,9 +329,9 @@ container and, before any use of a signing key (its own KEM key opens the leg se
 5. shows who proposes (the container's signer), the recipient, the checked amount, each fee with its payee (the
    beneficiary, the verifier, a relayer), an unwrap's `underlying` and `minOut`, `shieldIn`, whether the auditor reads
    the leg, the validity, on every debit that the credits it folds in were checked by the proposer alone (the rolled
-   ones are folded too, and the last debit's `p` is not in state), and for a migration that the leg goes under the new
-   version and, on the proposer's word, that the debit empties v (the checked amount and the fees stay apart) and that
-   the proposer holds the new key (MOK-0003); then signs, and keeps the container ([MOK-0017](#MOK-0017)).
+   ones are folded too), and for a migration that the leg goes under the new version and, on the proposer's word, that
+   the debit empties v (the checked amount and the fees stay apart) and that the proposer holds the new key (MOK-0003);
+   then signs, and keeps the container ([MOK-0017](#MOK-0017)).
 
 A proof that does not verify, a missing leg seed or any difference: one named refusal, nothing signed. A verification
 that could not run is `NOT_CHECKED`, nothing signed. So no member below the threshold, with or without the token's
@@ -327,25 +345,26 @@ debit's line in its history, no value.
 a proof that does not verify, for op 1, burn and refresh: refused; the verifier made to fail: `NOT_CHECKED`; the control
 signs); `cosigner_rebuilds_statement` (an own part or a window other than its read's, a burn whose typed amount, fee or
 beneficiary differs from the statement's, a typed `validUntilBlock` or a direct unwrap's typed `binding` (`underlying`,
-`minOut`) other than the arguments': refused); `cosigner_window_flagged` (`p > rolled`, and `p = rolled` with ten
-credits rolled since the last debit: the flag and the proposer are in what is shown; a migration: step 5's two words,
-and on a balance of 100 with a verifier's fee of 2 the checked amount 98 and the fee apart); `cosigner_shows_every_term`
-(a table: the recipient, an unwrap's `underlying` and `minOut`, a refresh's `shieldIn`, the auditor's reading, the
-validity, each in what is shown); `cosigner_shows_every_fee` (a verifier's fee with no beneficiary, both fees, a relayed
-unwrap, a refresh: each fee with its payee); `cosigner_amount_is_checked` (a proposal's stated amount differs from the
-leg's: the wallet shows the leg's, and a typed term naming the other is refused); `cosigner_refuses_wrong_opening` (one
-byte of `O_t`, of `O_a`, an opening to another KEM key, a record served by one node; the control and a leg to the pool's
-sink sign); `cosigner_refuses_shifted_noise` (a valid proof whose `e1`, `e2_t` or `e2_a` is the leg seed's plus one
-unit: each refused, by `u`, `v_t`, `v_a` alone); `cosigner_refuses_memo_hash_of_other_openings` (the arguments for
-review correct and unchanged, word 19 over other openings: refused by step 2); `cosigner_refuses_other_leg_seed` (the
-proof and ciphertexts of one seed; the leg seed, openings and `memoHash` of another);
-`cosigner_refuses_foreign_container` (another counter, chain, version or signer, a signer listed by a single node's
-read; a refresh with no container); `cosigner_refuses_without_leg_seed`; `cosigner_uses_no_group_secret` (counters at
-0); mutants: dropped, one at a time: the proof's verification, the `u`, the `v_t`, the `v_a` comparison, the opening
-comparison, a typed word's comparison, the signer's test; the signer's test made on one node's read, a record of one
-node taken, the statement taken from the proposal, a verifier fault taken as true, the flag shown only for `p > rolled`,
-and not shown, one at a time: the proposer, the verifier's fee, the flag, a migration's words, each term of
-`cosigner_shows_every_term`.
+`minOut`) other than the arguments', a typed `bodyHash` or `proofHash` other than the rebuilt one, the arguments with an
+entry or a relay envelope other than the one the container names: refused); `cosigner_window_flagged` (`p > rolled`, and
+`p = rolled` with ten credits rolled since the last debit: the flag and the proposer are in what is shown; a migration:
+step 5's two words, and on a balance of 100 with a verifier's fee of 2 the checked amount 98 and the fee apart);
+`cosigner_shows_every_term` (a table: the recipient, an unwrap's `underlying` and `minOut`, a refresh's `shieldIn`, the
+auditor's reading, the validity, each in what is shown); `cosigner_shows_every_fee` (a verifier's fee with no
+beneficiary, both fees, a relayed unwrap, a refresh: each fee with its payee); `cosigner_amount_is_checked` (a
+proposal's stated amount differs from the leg's: the wallet shows the leg's, and a typed term naming the other is
+refused); `cosigner_refuses_wrong_opening` (one byte of `O_t`, of `O_a`, an opening to another KEM key, a record served
+by one node; the control and a leg to the pool's sink sign); `cosigner_refuses_shifted_noise` (a valid proof whose `e1`,
+`e2_t` or `e2_a` is the leg seed's plus one unit: each refused, by `u`, `v_t`, `v_a` alone);
+`cosigner_refuses_memo_hash_of_other_openings` (the arguments for review correct and unchanged, word 19 over other
+openings: refused by step 2); `cosigner_refuses_other_leg_seed` (the proof and ciphertexts of one seed; the leg seed,
+openings and `memoHash` of another); `cosigner_refuses_foreign_container` (another counter, chain, version or signer, a
+signer listed by a single node's read; a refresh with no container); `cosigner_refuses_without_leg_seed`;
+`cosigner_uses_no_group_secret` (counters at 0); mutants: dropped, one at a time: the proof's verification, the `u`, the
+`v_t`, the `v_a` comparison, the opening comparison, a typed word's comparison, `bodyHash`'s, `proofHash`'s, the
+signer's test; the signer's test made on one node's read, a record of one node taken, the statement taken from the
+proposal, a verifier fault taken as true, the flag shown only for `p > rolled`, and not shown, one at a time: the
+proposer, the verifier's fee, the flag, a migration's words, each term of `cosigner_shows_every_term`.
 
 <a id="MOK-0017"></a>**MOK-0017 — An own part whose tag fails is opened only with the proof of the debit that wrote
 it.** The tag stays the built one (CTR-PQZ-0034, keyed from `seed32`), and the held handle checks it as a single key's
@@ -396,8 +415,9 @@ drawn and not yet current, or still holds a balance or credits, and warns, by na
 - the key was installed by a rebuild, a restore or a link: the backups made before a rebuild, or after the copy
   restored, are unknown to this wallet and their recipients are not named, until that version is emptied (MOK-0004);
 - fewer than `k` recipients of the current backup that did not refuse it, the operator not counted, are still listed
-  members: without the operator's wallet the others could not rebuild from that backup; whether a share sealed is still
-  held the operator does not learn (R4);
+  members: without the operator's wallet the other listed recipients alone could not rebuild from that backup (a former
+  holder's share serves again once the group enables it, MOK-0005); whether a share sealed is still held the operator
+  does not learn (R4);
 - the operator itself is no longer a listed member: it still holds the seed and its proposals are refused
   (MOK-0007, MOK-0010, MOK-0013), so the group lists it again or rebuilds from shares, then rotates.
 
@@ -405,14 +425,14 @@ A new backup, made when the operator chooses, clears the first (but for a kind w
 with a `k` the others reach, the fourth. A rotation protects what comes after it: v's past and the amount migrated
 stay readable to `k` holders of one backup, former members among them, and to a former operator (R7).
 *Tests:* `group_change_asks_nothing_of_keys` (a wallet that cosigned opening records signs a member disabled and another
-appended, a threshold raised and lowered, a member disabled, with no read of a backup or a key; after each lands the
-operator still checks a credit and a 2-of-3 of the new members cosigns its debit); `backup_warnings` (one row for each
-warning above; a recipient that refused: the first, not counted in the fourth, named in the second once it left; a
-listed `msig` member: the first; an n-of-n group with the default `k`: the fourth; a drawn version not yet registered
-whose recipient left: the second; none for a group whose recipients are its listed members and whose `k` the others
-reach); `warning_never_refuses` (under each of the first four the next record, rollover and debit are still proposed and
-signed; under the fifth the operator's are refused and a listed rebuilder's are signed; an unlock with no agreed read:
-no warning, unlocked); `new_backup_clears_warning` (a share to the appended member, `k` of the new backup rebuild; a
+appended, a threshold raised and lowered, with no read of a backup or a key; after each lands the operator still checks
+a credit and a 2-of-3 of the new members cosigns its debit); `backup_warnings` (one row for each warning above; a
+recipient that refused: the first, not counted in the fourth, named in the second once it left; a listed `msig` member:
+the first; an n-of-n group with the default `k`: the fourth; a drawn version not yet registered whose recipient left:
+the second; none for a group whose recipients are its listed members and whose `k` the others reach);
+`warning_never_refuses` (under each of the first four the next record, rollover and debit are still proposed and signed;
+under the fifth the operator's are refused and a listed rebuilder's are signed; an unlock with no agreed read: no
+warning, unlocked); `new_backup_clears_warning` (a share to the appended member, `k` of the new backup rebuild; a
 recipient of the earlier backup that left is still named, and no longer once the old version is emptied); mutants: a
 warning turned into a refusal, the recipients compared with the first structure, a former member compared with the
 current backup only, the operator or a refusing recipient counted in the fourth, a refusing recipient left out of the
@@ -457,23 +477,26 @@ version it holds one of.
 that is not a listed member or is one by a single node's read, a field other than the typed data's: refused; a proposal
 entry given a key hash or an `openKemHash` by its caller: none built; a cosigner with no share and no secret: signs, the
 proposer and the flag in what it is shown); `rotation_resumes` (stopped after each step, also between the record and its
-proof: a member other than the operator stores the proof; the proof's bytes lost everywhere: the group registers the
-next version and credits follow it; an empty scope resumes at version 0; the new version current and its seed not in the
+proof: a member other than the operator stores the proof, from the copy it kept, which no wallet backup holds and which
+it drops only once its read shows the proof stored; the proof's bytes lost everywhere: the group registers the next
+version and credits follow it; an empty scope resumes at version 0; the new version current and its seed not in the
 wallet, restored from an earlier backup or rebuilt from v's shares: no migration, v's balance intact, the next version
 registered and v migrated to it; the new record's `openKemHash` not the held key's: the same; version 0 credited before
 its proof is stored and the proof's bytes lost: step 1 refuses the next record, and proceeds on the confirmation);
 `rotation_refused_when_value_cannot_move` (an op 1 that does not fit, with and without a balance: refused; v with a
 balance and no prover: refused; `{mldsa65 w1, p256 w1}` at threshold 2 with the `mldsa65` member as operator: refused,
-and warned at its first record; the operator of weight 1 and a 2-of-2 `msig` of KEM holders of weight 1 at threshold 2:
-not refused; each with the person's confirmation: proceeds, the shown credits exact and the balance exact with a prover,
+and warned at its first record; these two, the fit and the quorum, also at a cosigner, which does not sign, and signs on
+its person's confirmation; the operator of weight 1 and a 2-of-2 `msig` of KEM holders of weight 1 at threshold 2: not
+refused; each with the person's confirmation: proceeds, the shown credits exact and the balance exact with a prover,
 named unknown without); `rotation_with_pending_credits` (two good and one bad credit under v, one of them landing
 between the record and its proof: marked, rolled, migrated on a token with a verifier's fee; the balance under the new
 version is the two less the migration's fees); `rotation_without_backup_warns` (no backup made: the warning, the record
 still proposed); a forge row that a signed rollover with marks on stale version 1, current 2, is accepted; mutants: the
 proof's hash not compared, the proof not verified, the signer's test dropped, the proposer not shown, the KEM records
-not counted in step 1, an inner member never counted, the stored proof not counted, a share required of a cosigner,
-`latest + 1` sent to an empty scope, the migration started on `latest` in place of `current` or without an admitted
-handle of the new version, the fit test made only when v holds value, the signer's test made on one node's read.
+not counted in step 1, an inner member never counted, the stored proof not counted, a share required of a cosigner, step
+1's test dropped at the cosigner, the kept proof put in the wallet's backup or dropped before state stores it, `latest +
+1` sent to an empty scope, the migration started on `latest` in place of `current` or without an admitted handle of the
+new version, the fit test made only when v holds value, the signer's test made on one node's read.
 
 ## 7. Records from before this round
 
@@ -521,26 +544,27 @@ only in the read structure; no entry returns an outcome for a second party's byt
 On chain a group's transactions differ from a single key's by the signature form, whose slot indices show which members
 signed, as today. The nodes of an agreed read see the wallets of one group read its slots and records: the members'
 addresses, when each acts (the operator's wallet at every unlock, and for which groups), and the recipient of a proposal
-that was refused. The channel that carries containers sees their purpose, sender, recipient and time (so who the
-operator is, and that a rotation, a backup or a debit is prepared), a debit container's unsealed part (the statement:
-recipient, fees, a burn's amount) and a rollover container's `n` and marks, which are the operator's outcomes, landed or
-not. Inside the group the operator's wallet reads every amount, in and out, and the balance; a cosigner reads the amount
-of each leg it is asked to sign, signed or not (at a migration, with the fees, v's whole balance); holders of fewer than
-`k` shares read nothing, but the holder of a key that a wrongly signed record names (MOK-0013); and `k` of one backup, a
-former operator, or whoever holds the operator's wallet backup, read all of that version and can prove under it, before
-a rotation and after, the amount migrated included (R7).
+that was refused. The channel that carries containers sees their purpose, sender, recipient and time, and for a share
+its chain, registry and, resealed, its backup's name (so who the operator is, and that a rotation, a backup or a debit
+is prepared), a debit container's unsealed part (the statement: recipient, fees, a burn's amount) and a rollover
+container's `n` and marks, which are the operator's outcomes, landed or not. Inside the group the operator's wallet
+reads every amount, in and out, and the balance; a cosigner reads the amount of each leg it is asked to sign, signed or
+not (at a migration, with the fees, v's whole balance); holders of fewer than `k` shares read nothing, but the holder of
+a key that a wrongly signed record names (MOK-0013); and `k` of one backup, a former operator, or whoever holds the
+operator's wallet backup, read all of that version and can prove under it, before a rotation and after, the amount
+migrated included (R7).
 
 ## 11. Layers
 
-L3 `ua-rs` holds nearly all of it; it needs the split proof system's keyless verification from `pqz-ffi`. `clientkeys`:
-MOK-0002's derivation and the containers' digests; it verifies no proof, so a member on it cannot cosign a debit or a
-record. Vectors: known-answer rows for the derivation and the three proposal containers (record, rollover, debit), read
-by every signer's reader, and the backup and link payloads' rows of a held opening seed (its record, the backup
-records); the share's rows are CLI-SGN-0047's, unchanged. L4 SDK: the agreed reads; the transport of proposals, shares
-and kept debits between members; the assembly of a quorum's `PqzAuth` and of the relay envelope through the checked
-call; the resume of MOK-0013; an operator's restore from the wallet's backup; the warnings; one named error for each
-refusal above. L2: forge rows only. L0, L1, the node: none. The bindings follow `ua-rs` in their own round and return no
-secret; the C ABI's backup calls gain the held handle's entry.
+L3 `ua-rs` holds nearly all of it; it needs the split proof system's keyless verification from `pqz-ffi`, and that of
+`R_REG` under `PQZL_ID`. `clientkeys`: MOK-0002's derivation and the containers' digests; it verifies no proof, so a
+member on it cannot cosign a debit or a record. Vectors: known-answer rows for the derivation and the three proposal
+containers (record, rollover, debit), read by every signer's reader, and the backup and link payloads' rows of a held
+opening seed (its record, the backup records); the share's rows are CLI-SGN-0047's, unchanged. L4 SDK: the agreed reads;
+the transport of proposals, shares and kept debits between members; the assembly of a quorum's `PqzAuth` and of the
+relay envelope through the checked call; the resume of MOK-0013; an operator's restore from the wallet's backup; the
+warnings; one named error for each refusal above. L2: forge rows only. L0, L1, the node: none. The bindings follow
+`ua-rs` in their own round and return no secret; the C ABI's backup calls gain the held handle's entry.
 
 ## 12. For the owner
 
@@ -549,15 +573,17 @@ from R6 and are not in R7's list: a false mark signed by a quorum voids a good c
 without its mark, once more than 16 entries behind `rolled`, freezes that version's balance ([MOK-0007](#MOK-0007)); a
 record signed with a wrong `openKemHash` leaves every credit to its version unusable and readable to the holder of the
 named key ([MOK-0013](#MOK-0013)); a migration or a shield signed on a false word that the proposer holds that version's
-key cannot move again ([MOK-0003](#MOK-0003)); a wrong `ownTag` whose proof is never found (C9).
+key cannot move again ([MOK-0003](#MOK-0003)); a wrong `ownTag` whose proof is never found (C9). Beside R8's list a
+cosigner also takes on the proposer's word that a leg seed is `seed_enc`'s, that a migration empties v and that the
+proposer holds the new version's handle ([MOK-0010](#MOK-0010)).
 
 **R8's cost, accepted with it.** One proof verification per cosigner and debit (not measured). A cosigner needs a
-`ua-rs` wallet: a member on `clientkeys` cosigns no debit, burn, refresh or record (§11). For a hidden leg it also
-needs a KEM record, so a group that reaches its threshold only with other members cannot send or migrate through the
-checked call: `{mldsa65 w1, p256 w1}` at threshold 2 (CTR-PQZ-0012) with the `mldsa65` member as operator. Its
-rotation would leave the old version's balance where it is, since a burn of a stale version reverts
-(`StaleKeyVersion`); MOK-0013's step 1 stops it. The taxed payment stays refused for a group until its call does the
-same (MOK-0011).
+`ua-rs` wallet: a member on `clientkeys`, or on a port without `pqz-ffi`'s keyless verification, cosigns no debit, burn,
+refresh or record (§11). For a hidden leg it also needs a KEM record, so a group that reaches its threshold only with
+other members cannot send or migrate through the checked call: `{mldsa65 w1, p256 w1}` at threshold 2 (CTR-PQZ-0012)
+with the `mldsa65` member as operator. Its rotation would leave the old version's balance where it is, since a burn of a
+stale version reverts (`StaleKeyVersion`); MOK-0013's step 1 stops it. The taxed payment stays refused for a group until
+its call does the same (MOK-0011).
 
 Still this spec's choices:
 
