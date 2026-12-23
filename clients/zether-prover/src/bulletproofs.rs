@@ -56,8 +56,8 @@ impl<C: ZCurve> Gens<C> {
         let mut b = Vec::with_capacity(130 * point_len::<C>());
         for p in [&self.h, &self.u]
             .into_iter()
-            .chain(&self.gs[..NMAX])
-            .chain(&self.hs[..NMAX])
+            .chain(self.gs.iter().take(NMAX))
+            .chain(self.hs.iter().take(NMAX))
         {
             b.extend_from_slice(&encode_point::<C>(p));
         }
@@ -76,6 +76,8 @@ impl<C: ZCurve> Gens<C> {
 
     /// The 128-wide list read back from the two stores in the slot order of ZTX-0013: `G_0 … G_63` from `blob` (points 2 to
     /// 65), `G_64 … G_127` from `ext` (0 to 63), `H_0 … H_63` from `blob` (66 to 129), `H_64 … H_127` from `ext` (64 to 127).
+    /// It checks lengths and points, not whose they are: the caller has compared both blobs' keccak-256 with their pinned
+    /// hashes first (under other points a commitment opens to any value and a verified proof proves nothing).
     pub fn from_blobs(blob: &[u8], ext: &[u8]) -> Result<Self, ZError> {
         let pl = point_len::<C>();
         if blob.len() != (2 + 2 * NMAX) * pl || ext.len() != 2 * (NMAX_EXT - NMAX) * pl {
@@ -171,8 +173,11 @@ fn rounds(n: usize) -> usize {
 
 /// A width this module proves, with the generators for it.
 fn check_width<C: ZCurve>(gens: &Gens<C>, n: usize) -> Result<(), ZError> {
-    if !matches!(n, 32 | 64 | 128) || gens.gs.len() < n || gens.hs.len() < n {
+    if !matches!(n, 32 | 64 | 128) {
         return Err(ZError::BadStatement("range proof width"));
+    }
+    if gens.gs.len() < n || gens.hs.len() < n {
+        return Err(ZError::Generators("fewer than the range proof's width"));
     }
     Ok(())
 }
@@ -215,7 +220,9 @@ pub(crate) fn nz_challenge<C: ZCurve>(tr: &mut Transcript, label: &str) -> Resul
 
 /// `v < 2^n` as a field element.
 pub fn in_range<C: ZCurve>(v: &Fr<C>, n: usize) -> bool {
-    v.into_bigint().to_bits_le().iter().skip(n).all(|b| !b)
+    // no bit vector: `to_bits_le` allocates one and frees it, and each block it grew out of, unwiped (Codex U2-1)
+    let k = Zeroizing::new(v.into_bigint());
+    (n..Fr::<C>::MODULUS_BIT_SIZE as usize).all(|i| !k.get_bit(i))
 }
 
 /// Prove `v ∈ [0, 2^n)`. Refuses an out-of-range witness.
@@ -261,10 +268,16 @@ pub(crate) fn prove_low_bits<C: ZCurve>(
     // Early audit CZT-3: the bits of `v` and every vector derived from them or from the nonces are wiped on every exit
     // (`Zeroizing`); scalar copies on the stack are not (`TransferWitness`'s note).
     let one = Fr::<C>::one();
-    let bits = Zeroizing::new(v.into_bigint().to_bits_le());
+    let bits = Zeroizing::new(v.into_bigint());
     let a_l: Zeroizing<Vec<Fr<C>>> = Zeroizing::new(
         (0..n)
-            .map(|i| if bits[i] { one } else { Fr::<C>::zero() })
+            .map(|i| {
+                if bits.get_bit(i) {
+                    one
+                } else {
+                    Fr::<C>::zero()
+                }
+            })
             .collect(),
     );
     let a_r: Zeroizing<Vec<Fr<C>>> = Zeroizing::new(a_l.iter().map(|b| *b - one).collect());
@@ -716,6 +729,23 @@ mod tests {
                 assert_eq!(f[l][i], format!("0x{}", hex::encode(enc)), "{l}_{}", 64 + i);
             }
         }
+    }
+
+    /// A list shortened by its holder: `blob()` does not panic, and a proof over it is the caller's fault by its own error,
+    /// never a verdict on a proof (Codex U2-5, Fable 3).
+    #[test]
+    fn short_generators_are_the_callers_fault() {
+        type C = Bls12381;
+        let mut g = Gens::<C>::new();
+        let (vc, p) = setup::<C>(&g, 64, Fr::<C>::from(7u64));
+        check(&g, 64, &vc, &p).unwrap();
+        g.gs.truncate(63);
+        assert_eq!(g.blob().len(), 129 * 128);
+        assert!(matches!(check(&g, 64, &vc, &p), Err(ZError::Generators(_))));
+        let wide = Gens::<C>::wide();
+        let (vc, p) = setup::<C>(&wide, 128, Fr::<C>::from(7u64));
+        let r = check(&Gens::<C>::new(), 128, &vc, &p);
+        assert!(matches!(r, Err(ZError::Generators(_))));
     }
 
     /// The list rebuilt from the two stores is the derivation, index by index, and the file's runs say where each slot is.

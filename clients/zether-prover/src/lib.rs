@@ -76,6 +76,10 @@ pub enum ZError {
     /// A builder's named refusal (PTX-0012), the message the name alone: `TAX_BELOW_FLOOR`, `EQUAL_KEYS`, …
     #[error("{0}")]
     Tax(&'static str),
+    /// The caller's generator list is not the one the proof needs: a fault of the call, never a verdict on a statement or a
+    /// proof (a wallet that classifies a refused proof must not read it as one).
+    #[error("the caller's generators: {0}")]
+    Generators(&'static str),
     #[error("verification failed: {0}")]
     Verify(&'static str),
     #[error("{what}, M = {m}: about {gas} gas (zether.md §19, measured; under Amsterdam the transfer's regular gas, state gas on top) is over the EIP-7825 per-transaction cap {cap} less the prover's {margin} margin; send at most {max_m} recipients in this form, or at M = {m} a cheaper form: {alternatives} (`bundle` needs a BUNDLE token, leaving the auditor out an OPTIONAL one)")]

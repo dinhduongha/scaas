@@ -1739,6 +1739,10 @@ pub(crate) fn prove_sigma_multi<C: ZCurve, R: RngCore + CryptoRng>(
 ) -> Result<(SigmaMulti<C>, Transcript, Nonces), ZError> {
     let (g, hb) = (gens.g, gens.h);
     let aud = !st.y_a.is_zero();
+    let m = st.legs.len();
+    if w.v.len() != m || w.gamma_v.len() != m || w.t.len() != m {
+        return Err(ZError::BadStatement("witness: one v, gamma and t a leg"));
+    }
     let mut secrets = vec![&w.x, &w.s, &w.b_prime, &w.gamma_b];
     secrets.extend(w.v.iter().chain(&w.t).chain(&w.gamma_v));
     let mut n = Nonces::new(&witness_bytes::<C>(&secrets, stmt), rng)?;

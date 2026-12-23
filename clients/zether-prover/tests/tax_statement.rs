@@ -7,7 +7,7 @@ use rand_chacha::ChaCha20Rng;
 use serde_json::Value;
 use zether_prover::curve::{encode_scalar, keccak256, ua_of, Bls12381, Fr};
 use zether_prover::tax::{
-    is_wide, op_tag_tax, proof_system_id_tax, Amounts, Block, Range, TaxStatement, PPM, W64,
+    is_wide, op_tag_tax, proof_system_id_tax, Amounts, Block, Range, Ranges, TaxStatement, PPM, W64,
 };
 use zether_prover::ZError;
 
@@ -91,7 +91,7 @@ fn tax_statement_len() {
         let b = hx(&r["statement"]);
         assert_eq!(b.len(), 928 + 6 * 128 + 4 * 128 * m);
         assert_eq!(b.len(), if m == 2 { 2_720 } else { 3_232 });
-        assert_eq!(b.len(), TaxStatement::<C>::len_for(m));
+        assert_eq!(b.len(), TaxStatement::<C>::len_for(m == 3));
         assert_eq!(b[..32], op_tag_tax());
         assert_eq!(b[32..64], proof_system_id_tax::<C>());
         assert_eq!(b[512..896], block(&r["words"]).encode());
@@ -280,12 +280,24 @@ fn tax_range_list() {
             }
         }
     }
+    // a hand-made member of the list answers and does not panic (Codex U2-5)
+    let odd = Range {
+        width: 129,
+        v: [i128::MAX; 3],
+        ..rows_of(&rows[0])[0].clone()
+    };
+    assert!(odd.holds(1) && !odd.holds(-1));
+    assert_eq!(odd.value([2, 2, 2], 0), None);
     // a block out of its ranges has no list
     let bad = Block {
         tax_rate_lo: PPM + 1,
         ..block(&rows[0]["words"])
     };
     assert!(bad.ranges().is_err());
+}
+
+fn rows_of(r: &Value) -> Ranges {
+    block(&r["words"]).ranges().unwrap()
 }
 
 /// The four lines of PTX-0002 in their floor forms, apart from the inequalities `Block::refusal` evaluates.
@@ -356,9 +368,9 @@ fn tax_complete_on_rule() {
         };
         let a = Amounts { n, t, f, fee: 0 };
         let holds = lines(&b, &a);
-        let list: Vec<Range> = b.ranges().unwrap();
+        let list = b.ranges().unwrap();
         let v = [n as u64, t as u64, f as u64];
-        let in_width = list.iter().all(|r| r.holds(r.value(v, 1)));
+        let in_width = list.iter().all(|r| r.holds(r.value(v, 1).unwrap()));
         assert_eq!(holds.iter().all(|h| *h), in_width, "{b:?} {a:?}");
         held += u32::from(in_width);
         for (c, h) in failed.iter_mut().zip(holds) {

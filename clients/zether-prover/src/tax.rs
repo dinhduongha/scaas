@@ -168,13 +168,13 @@ impl Block {
 
     /// Which range proofs the block carries, on which combination, at which width, in wire order (ZTX-0013): a function of
     /// the words alone, total over every block [`Block::check`] admits; another block is an error.
-    pub fn ranges(&self) -> Result<Vec<Range>, ZError> {
+    pub fn ranges(&self) -> Result<Ranges, ZError> {
         self.check()?;
         Ok(self.range_list())
     }
 
     /// [`Self::ranges`] of a block already checked, by [`Block::check_but`] too: every word is below `2^96` ([`num`]).
-    pub(crate) fn range_list(&self) -> Vec<Range> {
+    pub(crate) fn range_list(&self) -> Ranges {
         let i = |v: u128| v as i128;
         let ppm = i(PPM);
         let lower_by_shift = self.tax_rate_lo == 0;
@@ -213,7 +213,7 @@ impl Block {
             let g = ppm - 1 - ppm * i(self.fee_floor);
             l.push(row(7, 128, [-i(self.fee_rate_lo), 0, ppm], g));
         }
-        l
+        Ranges(l)
     }
 
     /// `None` when the amounts meet the block's rule, else the builder's name (PTX-0012), decided from the row alone: each
@@ -276,6 +276,18 @@ impl Amounts {
     }
 }
 
+/// The range proofs of one block, at most seven, in wire order. Made by [`Block::ranges`] alone, so whoever sizes a proof
+/// by it ([`crate::tax_proof::TaxProof::decode`]) never meets a list no block gives.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ranges(Vec<Range>);
+
+impl std::ops::Deref for Ranges {
+    type Target = [Range];
+    fn deref(&self) -> &[Range] {
+        &self.0
+    }
+}
+
 /// One range proof of the list: its value and commitment are `Σ v[j]·v_j + g` (`vb`: of `b′`), never sent and never
 /// absorbed, since both sides form it from absorbed commitments and block words.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -302,14 +314,18 @@ pub(crate) fn fr_of<C: ZCurve>(v: i128) -> Fr<C> {
 }
 
 impl Range {
-    /// The combination's integer value at `(N, T, F)` and `b′`, amounts below `2^64`.
-    pub fn value(&self, amounts: [u64; 3], b_prime: u64) -> i128 {
-        let sum: i128 = self.v.iter().zip(amounts).map(|(c, a)| c * a as i128).sum();
-        sum + self.g + if self.vb { b_prime as i128 } else { 0 }
+    /// The combination's integer value at `(N, T, F)` and `b′`. Always `Some` for a member of [`Block::ranges`]; `None` when
+    /// other coefficients leave `i128`.
+    pub fn value(&self, amounts: [u64; 3], b_prime: u64) -> Option<i128> {
+        let mut sum = self.g;
+        for (c, a) in self.v.iter().zip(amounts) {
+            sum = sum.checked_add(c.checked_mul(a as i128)?)?;
+        }
+        sum.checked_add(if self.vb { b_prime as i128 } else { 0 })
     }
 
     pub fn holds(&self, value: i128) -> bool {
-        value >= 0 && (self.width == 128 || (value as u128) >> self.width == 0)
+        value >= 0 && (self.width >= 128 || (value as u128) >> self.width == 0)
     }
 
     /// `Σ v[j]·x_j` in the scalar field (`x_b` for row 4), without the constant: a blinding, or with
@@ -351,7 +367,8 @@ pub struct TaxStatement<C: ZCurve> {
 
 impl<C: ZCurve> TaxStatement<C> {
     /// `928 + 6P + 4P·M`: 2,720 B or 3,232 B on BLS12-381.
-    pub fn len_for(m: usize) -> usize {
+    pub fn len_for(fee_leg: bool) -> usize {
+        let m = 2 + usize::from(fee_leg);
         HEADER_LEN + BLOCK_LEN + 32 + (6 + 4 * m) * point_len::<C>()
     }
 
@@ -395,8 +412,9 @@ impl<C: ZCurve> TaxStatement<C> {
             return Err(ZError::BadStatement("proofSystemId"));
         }
         let fee_payee = &b[HEADER_LEN + 64..HEADER_LEN + 96];
-        let m = 2 + usize::from(fee_payee.iter().any(|&b| b != 0));
-        if b.len() != Self::len_for(m) {
+        let fee_leg = fee_payee.iter().any(|&b| b != 0);
+        let m = 2 + usize::from(fee_leg);
+        if b.len() != Self::len_for(fee_leg) {
             return Err(ZError::BadStatement("tax statement length"));
         }
         let fee = num(&b[288..320])?;

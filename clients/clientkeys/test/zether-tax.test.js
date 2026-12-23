@@ -27,6 +27,13 @@ test("the statement's bytes, four forms", () => {
   assert.throws(out({ taxClass: 0 }), /taxClass/);
   assert.throws(out({ taxClass: 17 }), /taxClass/);
   assert.throws(out({ legs: s.legs.slice(0, 2) }), /legs/);
+  // a hole counts in `length` and is skipped by `flatMap` (Codex U2-4)
+  for (const x of ids.statements)
+    for (let j = 0; j < x.legs.length; j++) {
+      const legs = x.legs.slice();
+      delete legs[j];
+      assert.throws(() => zetherTaxStatement({ ...x, legs }), /legs/, `leg ${j} missing`);
+    }
   assert.throws(out({ words: { ...s.words, taxRateLo: "1000001" } }), /taxRateLo/);
   assert.throws(out({ header: { ...s.header, fee: String(2n ** 64n) } }), /fee/);
   assert.throws(out({ header: { ...s.header, relayed: false } }), /envelopeBinding/);

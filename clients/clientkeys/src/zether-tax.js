@@ -28,11 +28,14 @@ const point = (v, what) => {
 
 /** The bytes of the statement (ZTX-0011), `928 + 6P + 4P·M`. `header`: the named header words (`relayed`: the envelope's
  *  `envelopeBinding`, else direct with 0); `words`: the rule block; the points as 128-byte hex, `legs` the payee's, the tax
- *  account's and, exactly with a fee payee, the fee payee's. */
+ *  account's and, exactly with a fee payee, the fee payee's. It encodes only: whether a proof can exist over the bytes is
+ *  zether-prover's answer. */
 export function zetherTaxStatement({ header: h, words, taxClass, yFrom, yAuditor, accC, accD, dOut, cDeb, legs }) {
   const block = taxBlock(words);
   const feeLeg = block.subarray(64, 96).some((b) => b !== 0);
-  if (legs.length !== (feeLeg ? 3 : 2)) throw new Error("zether tax: the legs are not the block's");
+  const legList = Array.from(legs); // a hole becomes undefined: `flatMap` would skip it
+  if (legList.length !== (feeLeg ? 3 : 2) || legList.some((l) => l === null || typeof l !== "object"))
+    throw new Error("zether tax: the legs are not the block's");
   const cls = intOf(taxClass, "taxClass");
   if (cls < 1n || cls > 16n) throw new Error("taxClass: 1 to 16");
   if (typeof h.relayed !== "boolean") throw new Error("relayed: not a bool");
@@ -60,7 +63,7 @@ export function zetherTaxStatement({ header: h, words, taxClass, yFrom, yAuditor
     block,
     word(cls),
     ...Object.entries({ yFrom, yAuditor, accC, accD, dOut, cDeb }).map(([k, v]) => point(v, k)),
-    ...legs.flatMap((l) => ["yTo", "cOut", "cAud", "dAud"].map((k) => point(l[k], k))),
+    ...legList.flatMap((l) => ["yTo", "cOut", "cAud", "dAud"].map((k) => point(l[k], k))),
   );
 }
 

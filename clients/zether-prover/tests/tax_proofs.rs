@@ -135,8 +135,11 @@ fn tax_roundtrip() {
             (b.fee_leg(), auditor)
         );
         assert!(
-            verify_tax(&Gens::<C>::new(), &st.encode(), &pr).is_err(),
-            "128 bits"
+            matches!(
+                verify_tax(&Gens::<C>::new(), &st.encode(), &pr),
+                Err(ZError::Generators(_))
+            ),
+            "128 bits over the built generators: the caller's fault, no verdict"
         );
     }
     // T = 0: an exact 10 % of 9, and a rate of 0; 64-bit proofs alone, over the built generators
@@ -169,7 +172,7 @@ fn tax_transcript_order() {
         ("sigma.c", None),
     ];
     let mut at = (6 + 5 * 3) * 128 + (4 + 3 * 3) * 32;
-    for r in &ranges {
+    for r in ranges.iter() {
         let k = if r.width == 64 { 6 } else { 7 };
         let pts = |i: usize, n: usize| pr[at + 128 * i..at + 128 * (i + n)].to_vec();
         let width = (r.width as u32).to_be_bytes().to_vec();
@@ -230,7 +233,7 @@ fn tax_every_part_bound() {
     let mut parts: Vec<(usize, bool)> = (0..21).map(|i| (128 * i, true)).collect();
     parts.extend((0..13).map(|i| (sigma + 32 * i, false)));
     let mut at = sigma + zs;
-    for r in b.ranges().unwrap() {
+    for r in b.ranges().unwrap().iter() {
         let n = if r.width == 64 { 16 } else { 18 };
         parts.extend((0..n).map(|i| (at + 128 * i, true)));
         parts.extend((0..5).map(|i| (at + 128 * n + 32 * i, false)));
@@ -567,4 +570,47 @@ fn tax_fold_rho() {
     let rho = fork.challenge::<C>("fold.rho");
     let got = zether_prover::tax_proof::hooks::fold_rho(&g, &st, &pr).unwrap();
     assert!(got == rho);
+}
+
+/// Codex U2-3: a witness whose vectors are not the statement's legs is an error before a nonce, never a panic or a dropped
+/// range proof.
+#[test]
+fn witness_lengths_checked() {
+    use zether_prover::zether::{prove_transfer_multi_core, verify_transfer_multi};
+    let g = Gens::<C>::new();
+    let p = payment(&settings()[0].1, settings()[0].2, true, 1);
+    let to = [(p.payee.0, 5), (p.tax.0, 6)];
+    let (st, _, w) = prove_transfer_multi(
+        &g,
+        &key(0),
+        zether_prover::zether::Header {
+            binding: Binding::Direct,
+            ..p.header.clone()
+        },
+        0,
+        TransferMode::Hash,
+        &to,
+        p.token_auditor,
+        p.acc,
+        p.balance,
+        &mut rng(1),
+    )
+    .unwrap();
+    let pr = prove_transfer_multi_core(&g, &st, &w, &mut rng(2)).unwrap();
+    verify_transfer_multi(&g, &st, &pr).unwrap();
+    type W = zether_prover::zether::MultiTransferWitness<C>;
+    let edits: [fn(&mut W); 6] = [
+        |w| w.v.truncate(1),
+        |w| w.gamma_v.truncate(1),
+        |w| w.t.truncate(1),
+        |w| w.v.push(Fr::<C>::from(1u64)),
+        |w| w.gamma_v.push(Fr::<C>::from(1u64)),
+        |w| w.t.push(Fr::<C>::from(1u64)),
+    ];
+    for (i, f) in edits.into_iter().enumerate() {
+        let mut w = w.clone();
+        f(&mut w);
+        let r = prove_transfer_multi_core(&g, &st, &w, &mut NoRng);
+        assert!(matches!(r, Err(ZError::BadStatement(_))), "edit {i}");
+    }
 }

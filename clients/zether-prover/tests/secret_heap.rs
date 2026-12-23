@@ -2,7 +2,8 @@
 //! Fable F-3 / cx D-12 (ZP-CZT-4, zether spec §8 invariant 7): no heap block that held a secret is freed unwiped. A spy
 //! allocator scans every block freed while it is armed (a `Vec` that grows frees its old block through `dealloc`) for the
 //! secret's 32 bytes: the key scalar `x` of a Schnorr signature, an auditor PoP, a burn, a transfer and a taxed payment's proof (the witness
-//! bytes, the salt's input), and the EIP-2333 seed of a key derivation. One test, so no other test frees blocks meanwhile.
+//! bytes, the salt's input), and the EIP-2333 seed of a key derivation; and the bits of a hidden amount, a difference and the
+//! remaining balance, one byte a bit, as arkworks' `to_bits_le` lays them out (Codex U2-1). One test, so no other test frees blocks meanwhile.
 //! UNAUDITED.
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering::SeqCst};
@@ -160,6 +161,33 @@ fn no_secret_is_freed_unwiped() {
             assert!(prove_tax(&gens, &k, &payment, &mut rng).is_ok());
         }),
     ));
+    // the first 32 bits of N − minAmt, T and b′ of a taxed payment, and of a transfer's amount and remaining balance
+    let bits = |v: u64| -> [u8; 32] { core::array::from_fn(|i| (v >> i & 1) as u8) };
+    let (n, t, big) = (0xa5c3_96e1u64, 0x9d2b_71f3u64, 1u64 << 40);
+    let mut taxed = payment.clone();
+    (taxed.block.tax_rate_hi, taxed.block.tax_cap) = (1_000_000, u64::MAX as u128);
+    taxed.block.min_amt = 0x1234_5678;
+    (taxed.payee.1, taxed.tax.1) = (n as u128 + 0x1234_5678, t as u128);
+    taxed.balance = big;
+    taxed.acc = zether_prover::elgamal::encrypt(&k.y, big, &Fr::<C>::from(5u64)).unwrap();
+    let rest = big - (n + 0x1234_5678) - t;
+    for (what, v) in [("N - minAmt", n), ("T", t), ("b'", rest)] {
+        hits.push((
+            what,
+            freed_holding(bits(v), || {
+                assert!(prove_tax(&gens, &k, &taxed, &mut rng).is_ok());
+            }),
+        ));
+    }
+    for (what, v) in [("a transfer's amount", n), ("a transfer's b'", big - n)] {
+        hits.push((
+            what,
+            freed_holding(bits(v), || {
+                let o = G::<C>::zero();
+                prove_transfer(&gens, &k, header(), to.y, o, taxed.acc, big, n, &mut rng).unwrap();
+            }),
+        ));
+    }
     #[cfg(feature = "hazmat")]
     {
         use zether_prover::schnorr::{

@@ -12,7 +12,7 @@ use crate::curve::{generator, keccak256, secret_mul, ua_of, Fr, ZCurve, G};
 use crate::elgamal::Ciphertext;
 use crate::keys::ZetherKey;
 use crate::nonce::Nonces;
-use crate::tax::{fr_of, is_wide, Amounts, Block, Check, Range, TaxStatement};
+use crate::tax::{fr_of, is_wide, Amounts, Block, Check, Range, Ranges, TaxStatement};
 use crate::tax_build::{
     env_hash, seal_envelope, seed_pay, tax_salt_context, Envelope, EnvelopeContext, EnvelopeSalt,
     EnvelopeTo, PayRef, Role, FAMILY_ZETHER_POOL,
@@ -44,7 +44,7 @@ impl<C: ZCurve> TaxProof<C> {
     }
 
     /// `8,992 + 2,944·F` B and 2,208 B or 2,464 B a bound proof (BLS12-381).
-    pub fn wire_len(ranges: &[Range]) -> usize {
+    pub fn wire_len(ranges: &Ranges) -> usize {
         let bounds = ranges.iter().filter(is_bound);
         Self::prefix_len(ranges)
             + bounds
@@ -53,11 +53,11 @@ impl<C: ZCurve> TaxProof<C> {
     }
 
     /// The prefix to `BP64(b′)`.
-    fn prefix_len(ranges: &[Range]) -> usize {
+    fn prefix_len(ranges: &Ranges) -> usize {
         MultiTransferProof::<C>::wire_len(legs_of(ranges))
     }
 
-    pub fn decode(b: &[u8], ranges: &[Range]) -> Result<Self, ZError> {
+    pub fn decode(b: &[u8], ranges: &Ranges) -> Result<Self, ZError> {
         if b.len() != Self::wire_len(ranges) {
             return Err(ZError::BadProof("tax proof length"));
         }
@@ -87,9 +87,7 @@ fn legs_of(ranges: &[Range]) -> usize {
 fn check_gens<C: ZCurve>(gens: &Gens<C>, ranges: &[Range]) -> Result<usize, ZError> {
     let n = if is_wide(ranges) { NMAX_EXT } else { NMAX };
     if gens.gs.len() < n || gens.hs.len() < n {
-        return Err(ZError::BadStatement(
-            "a 128-bit range proof needs Gens::wide",
-        ));
+        return Err(ZError::Generators("a 128-bit range proof needs Gens::wide"));
     }
     Ok(n)
 }
@@ -116,7 +114,7 @@ fn prove_core<C: ZCurve, R: RngCore + CryptoRng>(
     };
     let (sigma, mut tr, mut n) = prove_sigma_multi(gens, stmt, &points, w, rng)?;
     let mut proofs = Vec::with_capacity(ranges.len());
-    for r in &ranges {
+    for r in ranges.iter() {
         let v = Zeroizing::new(r.value_fr::<C>(&w.v, &w.b_prime));
         let gamma = Zeroizing::new(r.combine::<C>(&w.gamma_v, &w.gamma_b));
         proofs.push(if low_bits {
@@ -161,6 +159,8 @@ impl<C: ZCurve> Fold<C> {
 }
 
 /// The reference verifier (ZTX-0011's decoder, ZTX-0016's refusals, ZTX-0014's one MSM). The transcript on success.
+/// `gens`: [`Gens::wide`] for any statement; [`Gens::new`] serves one whose block lists no 128-bit proof, and on another
+/// answers [`ZError::Generators`], the caller's fault and no verdict.
 pub fn verify_tax<C: ZCurve>(
     gens: &Gens<C>,
     statement: &[u8],
