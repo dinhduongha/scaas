@@ -1352,7 +1352,7 @@ counters, the root rings, `assocEpoch`, `aspSeq`, the pause word and the registr
 accepted from the last pin only (an earlier pin's values serve the comparison between pins). The spend and delivery records, which no root proves, count from an earlier pin only with the evidence of
 the read-policy case above, from the same source or strict majority that serves the last pin (the pins one read
 for replay evidence only, each bounded RPC read keeping its own pin and deadline; under the majority option each
-later read asks for the same agreeing majority while it can serve, against the original list's threshold), else
+later read asks for the same agreeing group, by CLI-RPC-0005), else
 they are read again under
 the replay policy before any coverage advances; a newer block that does not hold the older block's
 runs as its prefix restarts the read from position 0. A run of deliveries is dropped only when every trial the

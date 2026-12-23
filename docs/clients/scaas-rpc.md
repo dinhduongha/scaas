@@ -120,12 +120,15 @@ endpoints are no longer waited for. (6) Otherwise one more round runs at the nex
 then `EndpointNoMajority`. A failing endpoint counts against the majority. Each request has its timeout and the whole read one
 deadline. A read stands while at most ⌈n/2⌉ − 1 endpoints fail or lie: `n = 2` detects one liar (on content, and on the block's age
 through `max_lag`) and tolerates no failure,
-tolerance of one needs `n ≥ 3`, an even `n` adds nothing over `n − 1`. **A caller may name the majority it
+tolerance of one needs `n ≥ 3`, an even `n` adds nothing over `n − 1`. **A caller may name the agreeing group it
 wants** (SPECIFIED, controller 2026-12-23, nothing built; for a read that continues an earlier agreed one,
-[ZAP-0056](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0056)): the ⌊n/2⌋ + 1 endpoints of the list
-an earlier read stood on; the read then stands only on equal answers of those endpoints, under (1) to (4) and its
-own deadline, the threshold still the original list's, and is `EndpointNoMajority` when one of them fails or
-differs. Simulations and gas estimates stay failover; under this policy
+[ZAP-0056](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0056)). The group is an eligible subset of
+⌊n/2⌋ + 1 of the endpoints the earlier read agreed on, fixed for the later reads. Naming it changes only which
+agreeing group may decide the read: the whole procedure (1) to (6) stays, the header recheck of every member of
+the group in (5) and the second round at the next lower number in (6) included, both rounds asking for the same
+group, the threshold the list's; the read is `EndpointNoMajority` only after that procedure has failed. When the
+group fails, the next eligible subset of that earlier agreement is tried, in the list's order, before any other
+majority, so that the choice always moves on. Simulations and gas estimates stay failover; under this policy
 a new transaction's nonce is the agreed committed nonce at `b` plus the caller's own count, and fee data is the (⌊n/2⌋ + 1)-th highest
 of the endpoints' values. Under `failover` the caller caps fee and gas from its own configuration, never from the answering
 endpoint; in the node every family has its caps (Soroban `max_resource_fee_per_job`, Solana `max_cu` and

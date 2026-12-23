@@ -237,9 +237,8 @@ the same strict majority, that serves the last pin under the current read policy
 read **for replay evidence only**, and only on this condition: each bounded RPC read keeps its own pin and its own
 deadline ([CLI-RPC-0005](../../clients/scaas-rpc.md#CLI-RPC-0005)), the same agreeing majority covering every
 retained run. Under the majority option the reader therefore asks each later bounded read of the long read for
-the **same** agreeing majority, the endpoints its first run stood on, while they can serve: each read within its
-own deadline and against the original list's threshold, never the first majority that happens to answer. Only
-when that majority cannot serve does the restart below apply. Where it cannot be shown (another source after a failover, a changed
+the same agreeing group, by CLI-RPC-0005; only when no group of the earlier agreement can serve does the restart
+below apply. Where it cannot be shown (another source after a failover, a changed
 policy, a record missing after a restart), those pages are read again under the replay policy before any coverage
 advances. A final block is never undone, but a lying or broken node may say so: when the newer block does not hold
 the older block's runs as its prefix (a count below what was read, a root the kept leaves do not lead to), the
