@@ -227,13 +227,16 @@ and every exclusion moves `assocEpoch` (`exclude` → `_assocZero`); so retained
 when `assocEpoch` there is the one they were read under, and are read again from position 0 when it is not, the
 association tree they give checked against that block's association root. *No list:* the counters, the root
 rings with their windows, `assocEpoch`, `aspSeq`, the pause word and the registry records are words that are
-overwritten; they are read at the last pin only.
+overwritten; they are accepted from the last pin only (an earlier pin's values, `assocEpoch` and the cursors
+among them, serve the comparison between pins and nothing else).
 (3) **Inputs no root proves** (deliveries with their pointed-to code, spend records). An earlier pin's bytes
 count at the last pin only with the evidence [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#delivery-replay-policy)
 asks for: authenticated local records that bind the exact bytes to the chain, the pool, the final block hash of
 the pin they were read at and the sources that returned them, those sources being the same eligible source, or
 the same strict majority, that serves the last pin under the current read policy. A long read's pins count as one
-read for that rule only on this condition. Where it cannot be shown (another source after a failover, a changed
+read **for replay evidence only**, and only on this condition: each bounded RPC read keeps its own pin and its own
+deadline ([CLI-RPC-0005](../../clients/scaas-rpc.md#CLI-RPC-0005)), the same agreeing majority covering every
+retained run. Where it cannot be shown (another source after a failover, a changed
 policy, a record missing after a restart), those pages are read again under the replay policy before any coverage
 advances. A final block is never undone, but a lying or broken node may say so: when the newer block does not hold
 the older block's runs as its prefix (a count below what was read, a root the kept leaves do not lead to), the
@@ -249,10 +252,15 @@ not depend on what the wallet holds.
 (6) **Progress.** The final pass, the reads that must all be answered at the last pin, is: the words of (2)'s last
 item, the registry list, and the tail each list gained since the pin before. It is bounded by what the chain
 appended during one pin's life and is small against a pin's life; a reread of the deposit pages after a moved
-`assocEpoch` is itself a long read under this rule and restarts only at another exclusion (a stated limit). A
-source that cannot serve even the final pass is left for the next one of the list
-([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)), under (3); with none left the scan ends by its named read
-refusal, nothing committed, the checkpoint and the store as they were.
+`assocEpoch` is itself a long read under this rule and restarts only at another exclusion (a stated limit).
+**A source counts as failed** when it cannot serve the final pass, when it cannot serve one run at a pin, or when
+the outstanding work under it has not shrunk over a fixed number of consecutive pins. The outstanding work is the
+public counts at the pin less the reader's cursors, summed over the lists: public numbers alone, the same
+whatever the wallet holds. A failed source is left for the next one of the list
+([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)), with the restart and evidence rules of (3). With none left
+the scan ends by the reading layer's own refusal, `EndpointAllFailed`
+([CLI-RPC-0004](../../clients/scaas-rpc.md#CLI-RPC-0004), `EndpointNoMajority` under the majority option,
+[CLI-RPC-0005](../../clients/scaas-rpc.md#CLI-RPC-0005)), nothing committed, the checkpoint and the store as they were.
 (7) **Memory** is one run plus what the store keeps by rule (the leaf and spend pages below the checkpoint,
 ZAP-0078) and (3)'s evidence records. What a dropped run opened is kept, uncommitted, until the whole is checked.
 
