@@ -931,38 +931,184 @@ fn pool_selftest_binds_ids() {
     }
 }
 
-/// op 16 (`R_TX_TAX`) decodes and has no prover here before Task A11 of its plan: a named refusal under both tax ids, never the
-/// PQZH prover's message, and no verdict on the precompile path
+/// Op 16, `R_TX_TAX` (PTX-0021): every form of the two tax ids proves and its proof verifies in the PQZL core; the precompile
+/// path serves `PQZL_TAX_ID` only, and answers 0 for the split id's honest input. Each negative is one change of a valid
+/// input: the decoder's name, or `None` where it decodes and the verifier refuses.
 #[test]
 #[cfg(feature = "prove")]
-fn tax_prove_is_unsupported() {
-    use stmt::tax::{Tax, TaxBlock, OP_TRANSFER_TAX};
-    let (pk, ct, v) = ([0u8; stmt::PK_BYTES], [0u8; stmt::CT_BYTES], [0u8; 256]);
+fn tax_every_rejection() {
+    use stmt::tax::{OP_TRANSFER_TAX as OP, PQZL_TAX_ID, PQZL_TAX_SPLIT_ID, TAX_PPM};
+    use stmt::{Form, H_AUDITOR_ON, H_FEE, H_SALT, MAX_PROOF_PQZL};
+    let word = |i: usize, w: Word| (32 * i, w.to_vec());
+    let num = |i: usize, x: u64| word(i, stmt::u64_word(x));
+    let mut n = 0;
     for split in [false, true] {
-        let st = Tax {
-            header: Tax::header(split, false),
-            block: TaxBlock::default(),
-            pk_f: &pk,
-            pk_payee: &pk,
-            pk_tax: &pk,
-            pk_fee: None,
-            pk_a: None,
-            sigma: &ct,
-            u_pay: &pk,
-            u_fee: None,
-            u_f: split.then_some(&pk[..]),
-            vs: &v,
-            v_f: &v[..128],
-            v_as: None,
+        for c in fixture::tax_cases(split).expect("the taxed cases") {
+            let pf =
+                prove(OP, &c.stmt, &c.wit, &RND).unwrap_or_else(|e| panic!("{:?}: {e:?}", c.form));
+            let ok = stmt::input(OP, &c.stmt, &pf);
+            assert_eq!(
+                pqzl::verify_fast(OP, &c.stmt, &pf),
+                Ok(true),
+                "{:?}",
+                c.form
+            );
+            let served = if split { INVALID } else { VALID };
+            assert_eq!(
+                precompile(&ok),
+                Ok(served),
+                "{:?}: the honest input",
+                c.form
+            );
+            assert_eq!(verify_input(&ok), Ok(!split), "{:?}", c.form);
+            let (_, fee_leg, aud) = c.form;
+            let end = c.stmt.len() - 8;
+            let b = stmt::HEADER_BYTES / 32; // the rule block's first word
+            let other = if split {
+                PQZL_TAX_ID
+            } else {
+                PQZL_TAX_SPLIT_ID
+            };
+            let mut st: Vec<(&str, (usize, Vec<u8>), Option<Reject>)> = vec![
+                (
+                    "opTag",
+                    word(0, Form::Transfer.op_tag()),
+                    Some(Reject::OpTag),
+                ),
+                (
+                    "the plain id",
+                    word(1, PQZL_ID),
+                    Some(Reject::ProofSystemId),
+                ),
+                (
+                    "the plain split id",
+                    word(1, stmt::PQZL_SPLIT_ID),
+                    Some(Reject::ProofSystemId),
+                ),
+                ("the other tax id", word(1, other), Some(Reject::Length)),
+                ("auditorOn 2", num(H_AUDITOR_ON, 2), Some(Reject::AuditorOn)),
+                (
+                    "auditorOn flipped",
+                    num(H_AUDITOR_ON, !aud as u64),
+                    Some(Reject::Length),
+                ),
+                ("fee 2^64", (32 * H_FEE + 23, vec![1]), Some(Reject::Fee)),
+                ("fee + 1", num(H_FEE, fixture::FEE + 1), None),
+                ("toUA", num(stmt::H_TO, 1), Some(Reject::MustBeZero("toUA"))),
+                (
+                    "amount",
+                    num(stmt::H_AMOUNT, 1),
+                    Some(Reject::MustBeZero("amount")),
+                ),
+                (
+                    "recipient",
+                    num(stmt::H_RECIPIENT, 1),
+                    Some(Reject::MustBeZero("recipient")),
+                ),
+                ("salt", (32 * H_SALT, vec![1]), Some(Reject::Salt)),
+                ("the payee", num(b, 7), None),
+                (
+                    "taxRateLo over 100 %",
+                    num(b + 3, TAX_PPM + 1),
+                    Some(Reject::TaxWord("taxRateLo")),
+                ),
+                ("taxRateLo - 1", num(b + 3, 99_999), None),
+                ("taxCap + 1", num(b + 6, 1), None),
+                ("minAmt - 1", num(b + 7, 499), None),
+                ("payId", num(b + 10, 1), None),
+                ("envHash", num(b + 11, 1), None),
+                (
+                    "coefficient = q",
+                    (end, stmt::Q.to_be_bytes().to_vec()),
+                    Some(Reject::Coefficient),
+                ),
+                (
+                    "the last coefficient",
+                    (end + 7, vec![c.stmt[end + 7] ^ 1]),
+                    None,
+                ),
+            ];
+            if fee_leg {
+                st.push(("feePayee 0", num(b + 2, 0), Some(Reject::Length)));
+            } else {
+                st.push(("feePayee 1", num(b + 2, 1), Some(Reject::Length)));
+                st.push((
+                    "feeFloor 1",
+                    num(b + 9, 1),
+                    Some(Reject::MustBeZero("feeFloor")),
+                ));
+            }
+            let mut inputs: Vec<(&str, Vec<u8>, Option<Reject>)> = st
+                .into_iter()
+                .map(|(name, (at, x), why)| {
+                    let mut s = c.stmt.clone();
+                    s[at..at + x.len()].copy_from_slice(&x);
+                    assert_ne!(s, c.stmt, "{name}: a change");
+                    (name, stmt::input(OP, &s, &pf), why)
+                })
+                .collect();
+            let input = |s: &[u8], p: &[u8]| stmt::input(OP, s, p);
+            let mut bit = pf.clone();
+            bit[pf.len() / 2] ^= 8;
+            inputs.extend([
+                (
+                    "statement - 1",
+                    input(&c.stmt[..end + 7], &pf),
+                    Some(Reject::Length),
+                ),
+                (
+                    "statement + 1",
+                    input(&[&c.stmt[..], &[0]].concat(), &pf),
+                    Some(Reject::Length),
+                ),
+                ("op 7", stmt::input(7, &c.stmt, &pf), Some(Reject::OpTag)),
+                (
+                    "empty proof",
+                    input(&c.stmt, &[]),
+                    Some(Reject::ProofLength),
+                ),
+                (
+                    "MAX_PROOF + 1",
+                    input(&c.stmt, &vec![0; MAX_PROOF_PQZL + 1]),
+                    Some(Reject::ProofLength),
+                ),
+                ("proof truncated", input(&c.stmt, &pf[..pf.len() - 1]), None),
+                ("proof bit", input(&c.stmt, &bit), None),
+            ]);
+            for (name, x, why) in inputs {
+                match (decode(&x), &why) {
+                    (Err(e), Some(r)) => assert_eq!(e, *r, "{:?} {name}", c.form),
+                    (Ok(i), None) => assert_eq!(
+                        pqzl::verify_fast(OP, i.stmt_bytes, i.proof),
+                        Ok(false),
+                        "{:?} {name}: in the core",
+                        c.form
+                    ),
+                    (d, _) => panic!("{:?} {name}: decoded {}, want {why:?}", c.form, d.is_ok()),
+                }
+                assert_eq!(precompile(&x), Ok(INVALID), "{:?} {name}", c.form);
+                n += 1;
+            }
         }
-        .encode()
-        .unwrap();
-        assert!(stmt::parse(OP_TRANSFER_TAX, &st).is_ok(), "the control");
-        assert_eq!(
-            prove(OP_TRANSFER_TAX, &st, &[], &[0; 32]),
-            Err(ProveError::Unsupported)
-        );
-        let input = stmt::input(OP_TRANSFER_TAX, &st, &[1]);
-        assert_eq!(verify_input(&input), Ok(false));
+    }
+    eprintln!("op 16 rejection cases: {n}");
+}
+
+/// The transcript binds the form: a taxed payment's proof for no other relation over like legs, and the reverse. An `R_TXM`
+/// statement at `M = 2` decodes under op 7 only, so the proofs are crossed, each beside its own control.
+#[test]
+#[cfg(feature = "prove")]
+fn tax_and_multi_proofs_do_not_cross() {
+    use stmt::tax::OP_TRANSFER_TAX as OP;
+    for aud in [false, true] {
+        let m = fixture::multi_case(&PQZL_ID, 2, aud).expect("op 7, M = 2");
+        let t = fixture::tax_case((false, false, aud)).expect("op 16");
+        let pm = prove(7, &m.stmt, &m.wit, &RND).expect("prove op 7");
+        let pt = prove(OP, &t.stmt, &t.wit, &RND).expect("prove op 16");
+        let check = |op, st: &[u8], pf: &[u8]| verify_input(&stmt::input(op, st, pf));
+        assert_eq!(check(7, &m.stmt, &pm), Ok(true), "control, op 7");
+        assert_eq!(check(OP, &t.stmt, &pt), Ok(true), "control, op 16");
+        assert_eq!(check(OP, &t.stmt, &pm), Ok(false), "op 7's proof on op 16");
+        assert_eq!(check(7, &m.stmt, &pt), Ok(false), "op 16's proof on op 7");
     }
 }

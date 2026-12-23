@@ -34,7 +34,7 @@ cargo build --release --offline --target $TRIPLE $F
 LIB=$CARGO_TARGET_DIR/$TRIPLE/release/libpqz_fuzz.a
 # fndsa: the Falcon export pqz_fndsa_verify (fndsa-precompile FP-8, the Merkle hash plan's Task 7c), at every set
 # fndsa_multi: the fndsa512-multi verifier (the crate's verify; plan 2026-12-13-fndsa-multi-l01 Task 10), at every set
-for t in precompile mutate codec offchain pool_op8 pool_op9 pool_op10 pool_op11 pool_op12 pool_op14 pool_op15 pool_merkle fndsa fndsa_multi; do
+for t in precompile mutate codec offchain pool_op8 pool_op9 pool_op10 pool_op11 pool_op12 pool_op14 pool_op15 tax_op16 pool_merkle fndsa fndsa_multi; do
     clang-18 -g -O1 -fsanitize=fuzzer,address,undefined -o "$B/$t$S" "targets/$t.c" "$LIB" -lpthread -ldl -lm -lrt -lgcc_s
 done
-ls -l "$B/precompile$S" "$B/mutate$S" "$B/codec$S" "$B/offchain$S" "$B/pool_op"*"$S" "$B/pool_merkle$S" "$B/fndsa$S" "$B/fndsa_multi$S"
+ls -l "$B/precompile$S" "$B/mutate$S" "$B/codec$S" "$B/offchain$S" "$B/pool_op"*"$S" "$B/tax_op16$S" "$B/pool_merkle$S" "$B/fndsa$S" "$B/fndsa_multi$S"

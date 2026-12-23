@@ -7,6 +7,7 @@
  * the pool's stored positives among them; op 15's digest exactly for `0f 00000000`; `...00` otherwise).
  * Seeds (seeds.py, at run time): the op's stored positives and named negatives of smartcontracts/vectors/pqz-pool/<set>/
  * without their op byte; op 15: its exact input and two neighbours. -max_len as precompile's.
+ * `tax_op16` (R_TX_TAX, not a pool op) is the same body under its own name OP_TARGET.
  */
 #include <stdlib.h>
 #include <string.h>
@@ -18,10 +19,13 @@ void pqz_fuzz_check(const uint8_t *data, size_t len, int rc1, const uint8_t *out
 
 #define STR2(x) #x
 #define STR(x) STR2(x)
+#ifndef OP_TARGET
+#define OP_TARGET "pool_op" STR(POOL_OP)
+#endif
 
 int LLVMFuzzerInitialize(int *argc, char ***argv) {
     (void)argc, (void)argv;
-    pqz_fuzz_init("pool_op" STR(POOL_OP));
+    pqz_fuzz_init(OP_TARGET);
     return 0;
 }
 

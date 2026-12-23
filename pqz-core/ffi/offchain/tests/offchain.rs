@@ -349,3 +349,60 @@ fn split_rows_refused_offchain() {
         assert_eq!(precompile(&inp), Ok(INVALID), "{name}");
     }
 }
+
+/// Op 16, the taxed payment (PTX-0021): `verify_offchain` serves both tax ids, `verify_input` and the precompile
+/// `PQZL_TAX_ID` alone. Then every cross of an id and a form: a taxed statement under each of the other ids, and op 1's
+/// under the tax ids, is refused by the decoder; the transcript binds the form, so no form's proof passes on another's
+/// statement.
+#[test]
+fn taxed_payment_both_ids() {
+    use st::tax::{OP_TRANSFER_TAX as OP, PQZL_TAX_ID, PQZL_TAX_SPLIT_ID};
+    let mut all = Vec::new();
+    for split in [false, true] {
+        for c in pqz_ffi::fixture::tax_cases(split).expect("the taxed cases") {
+            let p = pqz_ffi::prove(OP, &c.stmt, &c.wit, &[0x33; 32]).expect("prove op 16");
+            let x = st::input(OP, &c.stmt, &p);
+            assert_eq!(verify_offchain(&x), Ok(true), "{:?}: honest", c.form);
+            assert_eq!(verify_input(&x), Ok(!split), "{:?}", c.form);
+            let want = if split { INVALID } else { VALID };
+            assert_eq!(precompile(&x), Ok(want), "{:?}", c.form);
+            let other = if split {
+                PQZL_TAX_ID
+            } else {
+                PQZL_TAX_SPLIT_ID
+            };
+            for id in [other, PQZL_ID, PQZL_SPLIT_ID, PQZH_ID, [0; 32]] {
+                let y = st::input(OP, &with_id(&c.stmt, &id), &p);
+                assert!(pqz_ffi::decode(&y).is_err(), "{:?}: {:02x}", c.form, id[0]);
+                assert_eq!(verify_offchain(&y), Ok(false));
+            }
+            let mut q = p.clone();
+            q[p.len() / 2] ^= 8;
+            let y = st::input(OP, &c.stmt, &q);
+            assert_eq!(verify_offchain(&y), Ok(false), "{:?}: a proof bit", c.form);
+            all.push((c, p));
+        }
+    }
+    assert_eq!(all.len(), 8);
+    for (i, (c, _)) in all.iter().enumerate() {
+        for (j, (d, p)) in all.iter().enumerate().filter(|(j, _)| *j != i) {
+            let y = st::input(OP, &c.stmt, p);
+            assert!(pqz_ffi::decode(&y).is_ok(), "{i} {j}: decodes");
+            assert_eq!(
+                verify_offchain(&y),
+                Ok(false),
+                "{:?} on {:?}",
+                d.form,
+                c.form
+            );
+        }
+    }
+    let s = &values("statement_transfer.json", "stmt")[0];
+    let p = &values("proof_pqzl.json", "proof")[0];
+    let x = st::input(1, &with_id(s, &PQZL_ID), p);
+    assert_eq!(verify_offchain(&x), Ok(true), "op 1's control");
+    for id in [PQZL_TAX_ID, PQZL_TAX_SPLIT_ID] {
+        let y = st::input(1, &with_id(s, &id), p);
+        assert_eq!(verify_offchain(&y), Ok(false), "op 1 under a tax id");
+    }
+}

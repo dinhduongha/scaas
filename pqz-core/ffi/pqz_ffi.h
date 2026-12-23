@@ -3,7 +3,8 @@
  * Nethermind P/Invoke). Hand-written; tests/c_abi.c compiles against it and links libpqz_ffi (run.sh), and the Rust
  * test `header_matches` checks every constant here against the crate.
  *
- * input  = u8(op) || be32(len(stmt)) || stmt || proof   (op 1..5 and 7; op 6 = SELFTEST, exactly 06 00000000; at a
+ * input  = u8(op) || be32(len(stmt)) || stmt || proof   (op 1..5, 7 and 16, the taxed payment under its
+ *          PQZL_TAX_ID only; op 6 = SELFTEST, exactly 06 00000000; at a
  *          set with a pool the pool ops 8..12 and 14, and op 15 = the pool self-test, exactly 0f 00000000, PQP-0050 / 0051)
  * output = 32 bytes: ...01 valid, ...00 anything else (malformed, unknown op / opTag / proofSystemId, wrong length,
  *          non-canonical encoding, failed check), or the self-test hash for op 6 and the pool digest for op 15;

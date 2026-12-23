@@ -358,6 +358,121 @@ pub fn multi_cases(id: &Word, max_m: usize) -> Option<Vec<MultiCase>> {
         .collect()
 }
 
+/// One honest taxed payment (op 16, `R_TX_TAX`; spec 2026-12-22-pqz-taxed-payment) of a form `(S, F, A)`.
+pub struct TaxCase {
+    pub form: (bool, bool, bool),
+    pub stmt: Vec<u8>,
+    pub wit: Vec<u8>,
+    /// the sender memo whose keccak256 is the header's `memoHash`
+    pub memo: Vec<u8>,
+}
+
+/// The form `(S, F, A)`'s case: a net of 1,000, a tax of 100 (exactly 10 %), with `F` a hidden fee of 13 (at least 1 % and 3), a
+/// public fee of 7, from `BALANCE`. Built through the seal guard, on a table of its own.
+pub fn tax_case(form: (bool, bool, bool)) -> Option<TaxCase> {
+    use crate::tax::{Party, Payment};
+    let (split, fee_leg, aud) = form;
+    let kf = pqzl::keygen(&[0x46; 32])?;
+    let ks = [0x60, 0x61, 0x62, 0x41]
+        .iter()
+        .map(|&b| pqzl::keygen(&[b; 32]))
+        .collect::<Option<Vec<_>>>()?;
+    let kems = [0x71, 0x72, 0x73, 0x74].map(|b| crate::opening::open_kem_pk(&[b; 96]));
+    let uas: [Word; 4] = [leg_ua(0), leg_ua(1), leg_ua(2), [0xA0; 32]];
+    let party = |i: usize| Party {
+        ua: &uas[i],
+        key_version: 1,
+        pk: &ks[i].pk,
+        kem_pk: &kems[i],
+    };
+    let m = 2 + fee_leg as usize;
+    let amounts = &[1000u64, 100, 13][..m];
+    let d: Vec<[u8; 16]> = amounts.iter().map(|&a| digits(a)).collect();
+    let d_f = digits(BALANCE - FEE - amounts.iter().sum::<u64>());
+    let legs: Vec<_> = (0..m).map(|j| (party(j), d[j])).collect();
+    let bal = pqzl::enc(&[&kf.pk], &[digits(BALANCE)], &[0x10; 32])?;
+    let sigma = [&bal.u[..], &bal.vs[0]].concat();
+
+    let mut h = tax::Tax::header(split, aud);
+    for (i, w) in h.iter_mut().enumerate().skip(2) {
+        if ![H_FEE, H_AMOUNT, H_AUDITOR_ON, H_SALT, H_TO, H_RECIPIENT].contains(&i) {
+            *w = u64_word(0x2277_6000 + i as u64);
+        }
+    }
+    h[H_FEE] = u64_word(FEE);
+    h[H_SALT][16..].copy_from_slice(&[0xA5; 16]);
+    let chain = h[H_CHAIN_UID];
+    let token: [u8; 20] = h[H_TOKEN][12..].try_into().ok()?;
+    let seed = [0x90 | (split as u8) << 2 | (fee_leg as u8) << 1 | aud as u8; 32];
+    let c = crate::opening::Sealer::new()
+        .build_tax(
+            &seed,
+            &Payment {
+                chain_uid: &chain,
+                token: &token,
+                split,
+                pk_f: &kf.pk,
+                d_f,
+                legs: &legs,
+                auditor: aud.then(|| party(3)),
+                pay_id: &[0; 32],
+                reference: None,
+                envelopes: &[],
+            },
+        )
+        .ok()?
+        .enc;
+    let named: Vec<(u64, Word)> = amounts.iter().copied().zip(uas).collect();
+    let memo = crate::memo::seal(&MEMO_KEY_SEED, &h, aud, &named)?;
+    h[H_MEMO_HASH] = crate::selftest::keccak(&[&memo]);
+    let on = fee_leg as u64;
+    let block = tax::TaxBlock {
+        payee: uas[0],
+        tax_account: uas[1],
+        fee_payee: if fee_leg { uas[2] } else { [0; 32] },
+        tax_rate_lo: 100_000,
+        tax_rate_hi: 100_000,
+        min_amt: 500,
+        fee_rate_lo: 10_000 * on,
+        fee_floor: 3 * on,
+        ..Default::default()
+    };
+    let (vs, v_as) = (c.v.concat(), c.v_a.concat());
+    let stmt = tax::Tax {
+        header: h,
+        block,
+        pk_f: pk(&kf),
+        pk_payee: pk(&ks[0]),
+        pk_tax: pk(&ks[1]),
+        pk_fee: fee_leg.then(|| pk(&ks[2])),
+        pk_a: aud.then(|| pk(&ks[3])),
+        sigma: &sigma,
+        u_pay: &c.groups[0].u[..],
+        u_fee: fee_leg.then(|| &c.groups[1].u[..]),
+        u_f: split.then(|| &c.groups[1 + fee_leg as usize].u[..]),
+        vs: &vs,
+        v_f: &c.v_f,
+        v_as: aud.then_some(&v_as[..]),
+    }
+    .encode()
+    .ok()?;
+    let wit = wit_multi(&kf, &c, &d, d_f);
+    Some(TaxCase {
+        form,
+        stmt,
+        wit,
+        memo,
+    })
+}
+
+/// The four forms of a tax id (`split`: `PQZL_TAX_SPLIT_ID`), `(F, A)` ascending.
+pub fn tax_cases(split: bool) -> Option<Vec<TaxCase>> {
+    [(false, false), (false, true), (true, false), (true, true)]
+        .into_iter()
+        .map(|(f, a)| tax_case((split, f, a)))
+        .collect()
+}
+
 fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }

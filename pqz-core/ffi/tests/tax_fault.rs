@@ -153,4 +153,17 @@ fn tax_faults_and_freed_secrets() {
     assert!(freed > 10, "{freed} blocks freed");
     let (r, _, dirty) = watched(|| build(&mut s, &other));
     assert_eq!((r, dirty), (Some(SealError::SeedReused), 0), "a refusal");
+
+    // op 16 in the library: a fault is no answer of the verify, and the prove's own code
+    let c = pqz_ffi::fixture::tax_case((false, false, false)).expect("a case");
+    let op = pqz_ffi::stmt::tax::OP_TRANSFER_TAX;
+    let pf = pqz_ffi::prove(op, &c.stmt, &c.wit, &[7; 32]).expect("prove op 16");
+    let x = pqz_ffi::stmt::input(op, &c.stmt, &pf);
+    assert_eq!(pqz_ffi::verify_input(&x), Ok(true), "the control");
+    worker_off(true);
+    assert_eq!(pqz_ffi::verify_input(&x), Err(NodeFault));
+    let r = pqz_ffi::prove(op, &c.stmt, &c.wit, &[7; 32]);
+    worker_off(false);
+    assert_eq!(r, Err(pqz_ffi::ProveError::Pqzl(-1)));
+    assert_eq!(pqz_ffi::verify_input(&x), Ok(true), "again");
 }

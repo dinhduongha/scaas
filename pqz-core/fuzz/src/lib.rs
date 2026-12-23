@@ -264,7 +264,9 @@ fn check(inp: &[u8], a: (i32, Word), b: (i32, Word)) -> bool {
         DECODED.fetch_add(1, Relaxed);
         MULTI.fetch_add((i.op == 7) as u64, Relaxed);
         #[cfg(feature = "pqzl-diff")]
-        if i.stmt.proof_system_id() == Some(&PQZL_ID) {
+        if [Some(&PQZL_ID), Some(&pqz_ffi::stmt::tax::PQZL_TAX_ID)]
+            .contains(&i.stmt.proof_system_id())
+        {
             let c = pqzl::c::verify_fast(i.op, i.stmt_bytes, i.proof)
                 .unwrap_or_else(|_| die("node fault in the C core"));
             if c != (a.1 == VALID) {

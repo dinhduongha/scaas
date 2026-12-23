@@ -4,6 +4,7 @@
 
 use std::panic::catch_unwind;
 
+use pqz_ffi::stmt::tax::{PQZL_TAX_ID, PQZL_TAX_SPLIT_ID};
 use pqz_ffi::stmt::{Stmt, PQZL_SPLIT_ID};
 use pqz_ffi::{decode, pqzh, pqzl, NodeFault, PQZH_ID, PQZL_ID};
 
@@ -16,7 +17,7 @@ pub use pqz_ffi::selftest::pool_digest as pool_selftest_digest;
 /// [`pqz_ffi::verify_input`] plus PQZL_SPLIT_ID, whose split transfers (R_TXS / R_TXS0, opening tokens) are OFFCHAIN
 /// only and never served by the precompile. Same input `u8(op) ‖ be32(len(stmt)) ‖ stmt ‖ proof`, same decode
 /// (`pqz_stmt::decode_input`, which ties the split forms to PQZL_SPLIT_ID and the others to their ids), same verifiers:
-/// PQZL_ID and PQZL_SPLIT_ID to the specialised PQZL verifier, PQZH_ID to Ligero, a pool statement (ops 8-12, 14; the
+/// PQZL_ID, PQZL_SPLIT_ID and the taxed payment's two ids (op 16, PTX-0021) to the specialised PQZL verifier, PQZH_ID to Ligero, a pool statement (ops 8-12, 14; the
 /// pool ids are not OFFCHAIN-only, so the precompile's answer) to the one pool verify `pqz_ffi::pool::verify` after the
 /// decoder's pre-checks (pqz-pool L1 Task 23, PQP-0050). `Ok(true)` only for a canonical input
 /// whose proof verifies; anything undecodable, op 6 or an unknown id is `Ok(false)`; a fault of this node is
@@ -32,7 +33,7 @@ pub fn verify_offchain(input: &[u8]) -> Result<bool, NodeFault> {
             return pqz_ffi::pool::verify(inp.op, inp.stmt_bytes, inp.proof);
         }
         match inp.stmt.proof_system_id() {
-            Some(id) if *id == PQZL_ID || *id == PQZL_SPLIT_ID => {
+            Some(id) if [PQZL_ID, PQZL_SPLIT_ID, PQZL_TAX_ID, PQZL_TAX_SPLIT_ID].contains(id) => {
                 pqzl::verify_fast(inp.op, inp.stmt_bytes, inp.proof)
             }
             Some(id) if *id == PQZH_ID => pqzh::verify(inp.op, inp.stmt_bytes, inp.proof),
