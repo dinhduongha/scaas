@@ -11,6 +11,9 @@ import {GovernanceBits} from "../governance/GovernanceBits.sol";
 import {GovernanceLib} from "../governance/GovernanceLib.sol";
 import {IGovernance} from "../governance/IGovernance.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
+import {RegulatedLib} from "../regulated/RegulatedLib.sol";
+import {IUALedger} from "../metatx/IUALedger.sol";
+import {UAKinds} from "../ua/UAKinds.sol";
 import {ConfTaxLib} from "../regulated/ConfTaxLib.sol";
 import {IRegulatedToken, IConfidentialTax} from "../regulated/IRegulatedToken.sol";
 import {IZetherToken} from "./IZetherToken.sol";
@@ -70,6 +73,39 @@ library ZetherTaxLib {
             !SigCheck.isContract(v) || !ZetherLib._answers(v, own) || ZetherLib._answers(v, other)
                 || IZetherTaxVerifier(v).proofSystemIdTax() != PSID_TAX
         ) revert IZetherToken.BadInit();
+    }
+
+    // ------------------------------------------------------------------ kind 11's face (CTR-TOK-0030's size lines)
+    // The taxed payment's entries put the face of kind 11 over its line; what its own ERC-20 and UA-ledger entries check
+    // before a move is here instead of in its code. The rules are `RegulatedLib`'s and `MtxPipelineLib`'s, compiled in; the
+    // order is `RegulatedBase`'s and `ERC20MetaTx`'s, which the kind's body modules run. No write, no `msg.sender`; the
+    // registry call's gas floor is read in this frame, the one that makes the call.
+
+    /// @notice `RegulatedBase._regMove` for the face: a mint `P`, `L(to)`, `R(to)`; a burn `F(from)`, `L(from)`; a move all.
+    function checkMove(bytes32 from, bytes32 to) public view {
+        if (to != 0) RegulatedLib.notPaused();
+        if (from != 0) {
+            RegulatedLib.notFrozen(from);
+            RegulatedLib.listed(from);
+        }
+        if (to != 0) {
+            RegulatedLib.listed(to);
+            RegulatedLib.eligible(to);
+        }
+    }
+
+    /// @notice `RegulatedBase._regSender` for the face: `P`, `F(a)`, `L(a)`.
+    function checkSender(bytes32 a) public view {
+        RegulatedLib.notPaused();
+        RegulatedLib.notFrozen(a);
+        RegulatedLib.listed(a);
+    }
+
+    /// @notice `ERC20MetaTx._requireDerivedReceiver` for the face: the ledger on, `to` a registered SIGNING derived id.
+    function checkDerivedReceiver(address registry, bytes32 to) public view {
+        if (registry == address(0)) revert IUALedger.UALedgerOff();
+        if (UAKinds.inNativeSpace(to)) revert IUALedger.UANotRegistered(to);
+        MtxPipelineLib._checkTo(registry, to);
     }
 
     // ------------------------------------------------------------------ the entry (ZTX-0020, ZTX-0022, ZTX-0023)

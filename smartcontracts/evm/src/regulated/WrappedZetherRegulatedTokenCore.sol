@@ -22,6 +22,7 @@ import {UAMetaTxBase, UAMetaTxBaseCore} from "../metatx/UAMetaTxBase.sol";
 import {MetaTxBase, MetaTxBaseCore} from "../metatx/MetaTxBase.sol";
 import {IMetaTx} from "../metatx/IMetaTx.sol";
 import {RegulatedBase} from "./RegulatedBase.sol";
+import {RegulatedLib} from "./RegulatedLib.sol";
 
 /// @title Kind `WRAPPED_ZETHER_REGULATED` (11, CTR-GOV-0016, CTR-GOV-0017, regulated-kinds spec §2.1, §4.1, §4.3):
 ///        `WrappedZetherToken` with the regulated layer. Zether only (Zether ≠ PQZ).
@@ -117,14 +118,19 @@ abstract contract WrappedZetherRegulatedTokenCore is WrappedZetherTokenCore, Reg
 
     /// @dev ZAP-0017, ZAP-0045: the pool deposits' `PAUSE` step.
     function _regPoolPause() internal view override {
-        _notPaused();
+        RegulatedLib.notPaused();
     }
 
     function _regFeeTo(bytes32 feeTo, uint256 fee) internal view override(RegulatedBase, UAMetaTxBaseCore) {
         super._regFeeTo(feeTo, fee);
     }
 
-    function _regMove(bytes32 from, bytes32 to, uint256 value) internal view override(ERC20MetaTx, RegulatedBase) {
+    function _regMove(bytes32 from, bytes32 to, uint256 value)
+        internal
+        view
+        virtual
+        override(ERC20MetaTx, RegulatedBase)
+    {
         super._regMove(from, to, value);
     }
 
@@ -132,7 +138,7 @@ abstract contract WrappedZetherRegulatedTokenCore is WrappedZetherTokenCore, Reg
         super._regPayer();
     }
 
-    function _regSender(bytes32 a) internal view override(ERC20MetaTx, RegulatedBase) {
+    function _regSender(bytes32 a) internal view virtual override(ERC20MetaTx, RegulatedBase) {
         super._regSender(a);
     }
 

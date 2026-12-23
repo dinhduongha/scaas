@@ -16,7 +16,11 @@ PAY = (
 )
 ENVELOPE = "(bytes32,uint256,uint256,uint256,uint32,address,uint256,address)"
 UASIG = "(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])"
-ABI = {"IZetherTaxToken.ZetherTaxPay": PAY, "MetaTxLib.UAEnvelope": ENVELOPE, "IUARegistry.UASig": UASIG}  # a parameter's type as the selector spells it
+ABI = {
+    "IZetherTaxToken.ZetherTaxPay": PAY,
+    "MetaTxLib.UAEnvelope": ENVELOPE,
+    "IUARegistry.UASig": UASIG,
+}  # a parameter's type as the selector spells it
 T = "IZetherTaxToken.ZetherTaxPay calldata t"
 # name, parameters, returns, guard
 ROWS = [

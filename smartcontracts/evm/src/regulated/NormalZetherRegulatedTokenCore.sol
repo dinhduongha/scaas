@@ -21,6 +21,7 @@ import {UAMetaTxBase, UAMetaTxBaseCore} from "../metatx/UAMetaTxBase.sol";
 import {MetaTxBase, MetaTxBaseCore} from "../metatx/MetaTxBase.sol";
 import {IMetaTx} from "../metatx/IMetaTx.sol";
 import {RegulatedBase} from "./RegulatedBase.sol";
+import {RegulatedLib} from "./RegulatedLib.sol";
 
 /// @title Kind `NORMAL_ZETHER_REGULATED` (10, CTR-GOV-0016, CTR-GOV-0017, regulated-kinds spec §2.1, §4.1, §4.3):
 ///        `NormalZetherToken` with the regulated layer. Zether only (Zether ≠ PQZ).
@@ -116,7 +117,7 @@ abstract contract NormalZetherRegulatedTokenCore is NormalZetherTokenCore, Regul
 
     /// @dev ZAP-0017, ZAP-0045: the pool deposits' `PAUSE` step.
     function _regPoolPause() internal view override {
-        _notPaused();
+        RegulatedLib.notPaused();
     }
 
     function _regFeeTo(bytes32 feeTo, uint256 fee) internal view override(RegulatedBase, UAMetaTxBaseCore) {

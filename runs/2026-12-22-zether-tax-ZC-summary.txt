@@ -23,3 +23,7 @@ format.sh --check js | d8094986f | 1 | 8 files, none of this round's (from dev)
 mutants ZC1 | d8094986f, 6fd03e0ef | 0 | 5 killed of 5 (one survived at d8094986f: its test double read nothing; fixed, rerun and appended)
 mutants ZC2 | d8094986f | 0 | 5 killed of 5
 not run here, CI's: the other three sets, test/modules/Diff* (the pre-split build), FactoryPreMove; red and not this round's: sdk_gas rows of the PQZ kinds 12 and 13 since 1a730500d
+after the owner's ruling of 2026-12-24 (functions of the face into the linked library), on top of 87a24c36e:
+size_gate.py over script/release.sh's build | this commit | 0 | 242 contracts, 0 errors; WrappedZetherRegulatedToken 36,060 -> 33,837 B (row 34,046 not moved), ZetherTaxLib 19,198 -> 21,325 B; every other src contract under src/regulated byte-identical
+forge test 'test/{as/**,v2/LinkClosure,modules/Groups,gas8037/**}', default set | this commit | 0 | 608 tests: 602 passed; 6 gas pins of RegulatedGas red since d8094986f (+47 in the test's own frame, the token's frames equal), moved, 6 passed
+forge test, the 22 files that deploy or measure kind 11 (gas, wrap, liquidity, metatx, merge, modules, v2, governance, zether) | this commit | 1 | 348 tests: 344 passed; SdkGasOrder's rows of kinds 10 and 11 red since d8094986f, moved, passed; 3 red and not this branch's: sdk_gas rows of kind 12 since 1a730500d

@@ -529,14 +529,14 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
         if (ITokenModule(m).COMPLIANCE_REGISTRY_CODEHASH() != COMPLIANCE_REGISTRY_CODEHASH) revert ModuleMismatch(i);
     }
 
-    /// The module of group `g` inside a `pure` stub (S2): an immutable read is not `pure`, so the reader is cast, as the stubs are.
+    /// The module at position `g` inside a `pure` stub (S2): an immutable read is not `pure`, so the reader is cast, as the stubs are.
     function _moduleView(uint8 g) private view returns (address) {
-        if (g == 1) return _MP;
-        if (g == 2) return _MT;
-        if (g == 3) return _MA;
-        if (g == 4) return _MW;
-        if (g == 5) return _MZ;
-        if (g == 12) return _MR;
+        if (g == 0) return _MP;
+        if (g == 1) return _MT;
+        if (g == 2) return _MA;
+        if (g == 3) return _MW;
+        if (g == 4) return _MZ;
+        if (g == 5) return _MR;
         return _MO;
     }
 
@@ -551,7 +551,22 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
 
     function modules() external view returns (address[] memory m) {
         m = new address[](7);
-        (m[0], m[1], m[2], m[3], m[4], m[5], m[6]) = (_MP, _MT, _MA, _MW, _MZ, _MR, _MO);
+        for (uint256 i; i < 7; ++i) {
+            m[i] = _moduleView(uint8(i));
+        }
+    }
+
+    // the checks before a move of the entries this face keeps, in the kind's linked library (owner 2026-12-24)
+    function _regMove(bytes32 from, bytes32 to, uint256) internal view override {
+        ZetherTaxLib.checkMove(from, to);
+    }
+
+    function _regSender(bytes32 a) internal view override {
+        ZetherTaxLib.checkSender(a);
+    }
+
+    function _requireDerivedReceiver(bytes32 to) internal view override {
+        ZetherTaxLib.checkDerivedReceiver(_registry(), to);
     }
 
     function GOV_ROUTER() external view returns (address _p0) {
@@ -775,7 +790,7 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
     }
 
     function metaPayId(MetaTxLib.PayMeta calldata) external pure returns (bytes32 _p0) {
-        _forwardPure(_modulePure(1));
+        _forwardPure(_modulePure(0));
     }
 
     function minDecoyFee() external view returns (uint256 _p0) {
@@ -1040,7 +1055,7 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
     }
 
     function mtxSelectors() external pure returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a) {
-        _forwardPure(_modulePure(3));
+        _forwardPure(_modulePure(2));
     }
 
     function mtxSetRollOverMode(
@@ -1216,7 +1231,7 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
     }
 
     function payLane(bytes32) external pure returns (uint256 _p0) {
-        _forwardPure(_modulePure(1));
+        _forwardPure(_modulePure(0));
     }
 
     function payWithFee(address, uint256, FeeMode, uint256, address, bytes32, MetaTxLib.PayMeta calldata)
@@ -1492,7 +1507,7 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
     }
 
     function supportedModes() external pure returns (uint32 _p0) {
-        _forwardPure(_modulePure(1));
+        _forwardPure(_modulePure(0));
     }
 
     function supportsInterface(bytes4) external view returns (bool _p0) {
@@ -1560,7 +1575,7 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
     }
 
     function validBits() external pure returns (uint256 _p0) {
-        _forwardPure(_modulePure(3));
+        _forwardPure(_modulePure(2));
     }
 
     function validateEnv(IFactoryToken.ChainEnv calldata) external view {
