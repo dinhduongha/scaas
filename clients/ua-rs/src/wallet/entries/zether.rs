@@ -137,6 +137,14 @@ pub(super) const ROWS: &[Def] = &[
         "bytes32 chainUid,bytes32 root,uint64 seq,uint64 validUntilBlock",
         "root seq validUntilBlock @ua",
     ),
+    // ZPX-0003: the context the taxed pool withdraw is proven over, no entry of its own
+    (
+        "ZetherPoolPayWithTaxCtx",
+        "",
+        Z,
+        "ZetherPoolPayWithTax p,bytes32 envHash,bytes32 creditHash,bytes32 memoHash,bytes32 deliveryHash,bytes32 auditorLinkHash",
+        "",
+    ),
     // set-auditor (spec §5.2): the new auditor's consent in a confidential token's domain, no entry (relayed beside the
     // holder's op, never built here)
     (

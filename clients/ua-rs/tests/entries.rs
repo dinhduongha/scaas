@@ -331,8 +331,12 @@ fn vector_pairs(kind: &str) -> usize {
         let Some(d) = o["domains"].get(kind) else {
             continue;
         };
-        // no entry of their own: `PqzAuth` (attached by the PQZ facade), `AuditorConsent` (set-auditor, relayed beside the op)
-        if matches!(name.as_str(), "PqzAuth" | "AuditorConsent") {
+        // no entry of their own: `PqzAuth` (attached by the PQZ facade), `AuditorConsent` (set-auditor, relayed beside the op),
+        // `ZetherPoolPayWithTaxCtx` (ZPX-0003, a proof's context)
+        if matches!(
+            name.as_str(),
+            "PqzAuth" | "AuditorConsent" | "ZetherPoolPayWithTaxCtx"
+        ) {
             assert!(
                 d.get("calldata").is_none(),
                 "{name} has no entry of its own"

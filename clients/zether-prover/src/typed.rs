@@ -17,7 +17,7 @@ use std::collections::BTreeSet;
 type R<T> = Result<T, String>;
 
 /// Every typed op the Zether token kinds take (the rows of `typed_ops.json` with a `zether` domain).
-pub const OPS: [(&str, &str); 33] = [
+pub const OPS: [(&str, &str); 34] = [
     // set-auditor (CTR-ZTH-0095, spec §5.2): the new auditor's consent, signed by its proof of possession (`auditorPop`)
     ("AuditorConsent", "AuditorConsent(address token,bytes32 auditor,uint32 epoch,bytes32 chainUid)"),
     ("UABurn", "UABurn(bytes32 from,uint256 amount,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"),
@@ -59,6 +59,8 @@ pub const OPS: [(&str, &str); 33] = [
     // zether-pool L2 Task 20 (ZAP-0022, spec §5.4): the ragequit, its statement nested; the proof enters by its hash
     ("ZetherPoolRagequit", "ZetherPoolRagequit(ZetherPoolRagequitStatement statement,bytes32 proofHash)ZetherPoolRagequitStatement(bytes32 chainUid,bytes32 label,uint32 leafIndex,uint64 amount,bytes32 nullifier,uint64 validUntilBlock)"),
     // zether-pool L2 Task 23 (ZAP-0026, spec §5.6): an ASP root, signed by the pool's `aspUA`
+    // ZPX-0003: the context the pool's taxed withdraw is proven over; nobody signs it
+    ("ZetherPoolPayWithTaxCtx", "ZetherPoolPayWithTaxCtx(ZetherPoolPayWithTax p,bytes32 envHash,bytes32 creditHash,bytes32 memoHash,bytes32 deliveryHash,bytes32 auditorLinkHash)ZetherPoolPayWithTax(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,uint64 kemVersionPayee,uint64 kemVersionTax,uint8 taxClass)"),
     ("ZetherPoolAspRoot", "ZetherPoolAspRoot(bytes32 chainUid,bytes32 root,uint64 seq,uint64 validUntilBlock)"),
 ];
 

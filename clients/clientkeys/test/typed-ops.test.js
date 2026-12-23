@@ -95,6 +95,8 @@ const PLAN = {
   ZetherPoolRagequit: "0x13b6730a…3e0fbe4d5",
   // ZAP-0026 (zether-pool L2 Task 23): an ASP root, ZetherPoolLib.TH_ASP_ROOT (zether-pool/typed.json's typehash)
   ZetherPoolAspRoot: "0x08e5f49d…4bbf4e82",
+  // ZPX-0003 (zether-pool-tax P3): the taxed withdraw's context; `cast keccak` of its type string
+  ZetherPoolPayWithTaxCtx: "0x78fcb39fe16ab304b2dbeaaf756dde2c6975d2e09168bcebbb96c1c5f29df2df",
   UACancelNonce: "0xcd17c2129240241748e841a7f0572558b9c5a900a47bc540170a8c258d291c54",
   UASetMandate: "0x77cac4912d9b5ea899e4894cd527290f239809543c0a3604b89ef74796d88492",
   UASetPayee: "0xf0fb362dece88eadf659a55ed5c2606877293dbd69f9bb7eba806da921a77dc4",
@@ -311,7 +313,8 @@ test("the table covers every allowlisted entry of every contract, one row per op
   // zether-pool L2 Task 20 (ZAP-0084): + the raw `ZetherPoolRagequit` (its own `UASig`, no envelope): 120, 105
   // zether-pool L2 Task 23 (ZAP-0084): + the raw `ZetherPoolAspRoot` (its own `UASig`, no envelope): 121, 105
   // pqz-pool L2 Task 10 (PQP-0020): + the envelope twin `UAPqzPoolDepositHidden`: 122, 106
-  assert.equal(Object.keys(TYPED_OPS).length, 122);
+  // zether-pool-tax P3 (ZPX-0003): + the taxed withdraw's context `ZetherPoolPayWithTaxCtx` (raw, no entry): 123, 106
+  assert.equal(Object.keys(TYPED_OPS).length, 123);
   assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 106);
   for (const o of Object.values(TYPED_OPS)) {
     if (o.envelope) assert.ok(o.entry.startsWith("mtx"), o.primary);
@@ -339,11 +342,27 @@ test("hashTypedData(td) == row.digest; the builder rebuilds the wallet's JSON; t
   }
 });
 
+test("ZetherPoolPayWithTaxCtx: the second row, no envelope, differs from the first in its versions and envHash alone", () => {
+  const r = V.ops.ZetherPoolPayWithTaxCtx;
+  const d = r.domains.zether;
+  const n = d.withoutEnvelopes;
+  const td = (message) => ({ types: r.types, primaryType: "ZetherPoolPayWithTaxCtx", domain: d.domain, message });
+  assert.equal(hex(hashTypedData(td(n.message))), n.digest);
+  assert.equal(hex(hashStruct(r.types, "ZetherPoolPayWithTaxCtx", n.message)), n.structHash);
+  assert.notEqual(n.digest, d.digest);
+  assert.deepEqual([n.message.p.kemVersionPayee, n.message.p.kemVersionTax, BigInt(n.message.envHash)], ["0", "0", 0n]);
+  const { kemVersionPayee, kemVersionTax } = r.message.p;
+  assert.deepEqual(
+    { ...n.message, envHash: r.message.envHash, p: { ...n.message.p, kemVersionPayee, kemVersionTax } },
+    r.message,
+  );
+});
+
 test("calldata decodes to the message: selector of the full signature, every parameter in place", () => {
   for (const [name, r] of rows()) {
     for (const [kind, d] of domains(r)) {
       if (!d.abi) {
-        assert.ok(["PqzAuth", "AuditorConsent"].includes(name), name);
+        assert.ok(["PqzAuth", "AuditorConsent", "ZetherPoolPayWithTaxCtx"].includes(name), name);
         assert.equal(d.calldata, undefined);
         continue;
       }

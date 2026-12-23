@@ -371,6 +371,11 @@ const STRUCTS = Object.fromEntries(
       "bytes32 chainUid,bytes32 depositor,ZetherMulti transfer,bytes32 leaf,bytes32 label,bytes32 deliveryHash,uint64 validUntilBlock",
     ZetherPoolOpeningPok: "G1 a,uint256 zV,uint256 zR0,uint256 zR1",
     ZetherPoolSigma: "G1 cCp,G1 a1,G1 a2,uint256 zV,uint256 zS,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok",
+    // ZPX-0010 (pool taxed payment): the taxed withdraw's named arguments, as its context hashes them
+    ZetherPoolPayWithTax:
+      "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 wMemo,bytes32 relayer,uint64 fee," +
+      "uint64 validUntilBlock,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi," +
+      "uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,uint64 kemVersionPayee,uint64 kemVersionTax,uint8 taxClass",
     // ZAP-0022, ZAP-0084 (anonymity contract spec §5.4): the ragequit's signed statement
     ZetherPoolRagequitStatement:
       "bytes32 chainUid,bytes32 label,uint32 leafIndex,uint64 amount,bytes32 nullifier,uint64 validUntilBlock",
@@ -1049,6 +1054,12 @@ const OPS = {
   // proving; purpose `zether-auth`); signed into `pqzAuth`, no entry of its own.
   // The new auditor's consent (set-auditor spec §5.2): typed under the token's own domain, signed by the new auditor (PQZ: its
   // `UASig` under `PURPOSE_AUDITOR_CONSENT`; Zether: the proof of possession of its key over the digest); no entry of its own
+  // ZPX-0003 (pool taxed payment): the context the taxed withdraw's PLONK proof, links and opening proofs are made over; nobody
+  // signs it and it has no entry of its own
+  ZetherPoolPayWithTaxCtx: {
+    raw: "ZetherPoolPayWithTax p,bytes32 envHash,bytes32 creditHash,bytes32 memoHash,bytes32 deliveryHash,bytes32 auditorLinkHash",
+    on: ZETHER,
+  },
   AuditorConsent: { raw: "address token,bytes32 auditor,uint32 epoch,bytes32 chainUid", on: [...ZETHER, ...PQZ] },
   PqzAuth: {
     raw:

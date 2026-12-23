@@ -179,6 +179,8 @@ const NESTED: &[(&str, &str)] = &[
     ("ZetherPoolOpeningPok", "G1 a,uint256 zV,uint256 zR0,uint256 zR1"),
     ("ZetherPoolSigma", "G1 cCp,G1 a1,G1 a2,uint256 zV,uint256 zS,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok"),
     // ZAP-0022, ZAP-0084 (anonymity contract spec §5.4): the ragequit's signed statement
+    // ZPX-0010 (pool taxed payment): the taxed withdraw's named arguments, as its context hashes them
+    ("ZetherPoolPayWithTax", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,uint64 kemVersionPayee,uint64 kemVersionTax,uint8 taxClass"),
     ("ZetherPoolRagequitStatement", "bytes32 chainUid,bytes32 label,uint32 leafIndex,uint64 amount,bytes32 nullifier,uint64 validUntilBlock"),
     // ZAP-0019, ZAP-0084 (anonymity contract spec §5.3): the withdraw's own fields (unsigned: the proof is the authority) and the
     // auditor link it carries (all zero where the token takes none, ZAP-0020 (6))
@@ -320,6 +322,8 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
     // ZAP-0026, ZAP-0084 (anonymity contract spec §5.6): an ASP root, signed by the pool's `aspUA` (purpose `zether-pool`); the
     // call takes `root`, `seq`, `validUntilBlock`; the token reads `chainUid`
     ("ZetherPoolAspRoot", "mtxPoolSetAspRoot", Z, "bytes32 chainUid,bytes32 root,uint64 seq,uint64 validUntilBlock", "root seq validUntilBlock @ua"),
+    // ZPX-0003 (pool taxed payment): the context the taxed withdraw is proven over; no entry of its own, nobody signs it
+    ("ZetherPoolPayWithTaxCtx", "", Z, "ZetherPoolPayWithTax p,bytes32 envHash,bytes32 creditHash,bytes32 memoHash,bytes32 deliveryHash,bytes32 auditorLinkHash", ""),
     // set-auditor (spec §5.2): the new auditor's `AuditorConsent` in a confidential token's domain, no entry (the node relays the
     // consent a client built beside the holder's op, it never builds one)
     ("AuditorConsent", "", ZP, "address token,bytes32 auditor,uint32 epoch,bytes32 chainUid", ""),
@@ -3454,9 +3458,10 @@ mod tests {
         // zether-pool T18 (ZAP-0084): -> (113, 148, 145), `ZetherPoolDepositHidden`; T20: -> (114, 149, 146), `ZetherPoolRagequit`
         // zether-pool T23 (ZAP-0084): -> (115, 150, 147), `ZetherPoolAspRoot`
         // pqz-pool L2 T10 (PQP-0020): -> (116, 151, 148), `UAPqzPoolDepositHidden`
+        // zether-pool-tax P3 (ZPX-0003): -> (117, 152, 148), the context `ZetherPoolPayWithTaxCtx` (no entry)
         assert_eq!(
             (structs, domains, calldata),
-            (116, 151, 148),
+            (117, 152, 148),
             "every row was walked (two creations and the approvals left out by vectors())"
         );
         // plan T32: 70 -> 78, the router's eight regulated controls; pay-meta-tax T42: -> 82, + UAPayWithTax, the two tax ops and
@@ -3475,8 +3480,8 @@ mod tests {
         // `ZetherPoolRagequit`; T23: -> 120, `ZetherPoolAspRoot`; pqz-pool L2 T10 (PQP-0020): -> 121, `UAPqzPoolDepositHidden`
         assert_eq!(
             rows().iter().filter(|r| r.typed).count(),
-            121,
-            "116 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
+            122, // zether-pool-tax P3 (ZPX-0003): 121 -> 122, `ZetherPoolPayWithTaxCtx`
+            "117 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
         );
         // T93: 18 -> 30, `PqChat`'s twelve writes; UA-7 P48: -> 31, `remove`; ua-mtx-liquidity L6: -> 32, the DEX's `mtxLiquidity`
         // (CTR-DEX-0030)

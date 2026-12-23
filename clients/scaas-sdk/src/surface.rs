@@ -13,8 +13,9 @@ pub struct EntryPoint {
     pub pairs: &'static [(&'static str, &'static str)],
 }
 
-/// Pairs no SDK function prepares by design: `PqzAuth` is attached by the PQZ facade to a debit (no `abi`, no entry).
-pub const EXCLUDED: &[(&str, &str)] = &[("PqzAuth", "pqz")];
+/// Pairs no SDK function prepares by design: `PqzAuth` is attached by the PQZ facade to a debit (no `abi`, no entry);
+/// `ZetherPoolPayWithTaxCtx` is the context the pool's taxed withdraw is proven over (ZPX-0003), which nobody signs.
+pub const EXCLUDED: &[(&str, &str)] = &[("PqzAuth", "pqz"), ("ZetherPoolPayWithTaxCtx", "zether")];
 
 /// Pairs without an entry point yet: `PqzRollOver` waits with the opening-token reads and the scoped key's debit (P-T16-7,
 /// decisions CLI-SDK-0030, PLANNED); the router's two pool exclusions (CTR-GOV-0034) wait for their SDK entry points, which are

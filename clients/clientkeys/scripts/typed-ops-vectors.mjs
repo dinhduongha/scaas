@@ -531,6 +531,18 @@ ROW.ZetherPoolRagequit = {
 };
 // ZAP-0026 (zether-pool L2 Task 23): an ASP root, signed by the pool's `aspUA`; `root` a field element, `seq` the first
 ROW.ZetherPoolAspRoot = { chainUid: contexts.A.chainUid, root: hex(be(0xa5n, 32)), seq: 1 };
+// ZPX-0003 (pool taxed payment): the taxed withdraw's context with both envelopes; its second row, `withoutEnvelopes`, has none
+// (both versions and `envHash` 0)
+ROW.ZetherPoolPayWithTaxCtx = {
+  p: {
+    chainUid: contexts.A.chainUid,
+    taxRateLo: 100000,
+    taxRateHi: 100000,
+    kemVersionPayee: 3,
+    kemVersionTax: 8,
+    taxClass: 1,
+  },
+};
 
 function sample(name, op) {
   const own = {};
@@ -644,6 +656,12 @@ for (const [name, op] of Object.entries(TYPED_OPS)) {
     }
     if (name === "AuditorConsent")
       Object.assign(d, { message: td.message, structHash: row.structHash, consent: consentRows(op, at) });
+    if (name === "ZetherPoolPayWithTaxCtx") {
+      const p = { ...message.p, kemVersionPayee: 0, kemVersionTax: 0 };
+      const none = OP_BUILDERS[`${op.builder}TypedData`]({ ...at, message: { ...message, p, envHash: NO_ID } });
+      const structHash = hex(hashStruct(none.types, op.primary, none.message));
+      d.withoutEnvelopes = { message: none.message, structHash, digest: hex(hashTypedData(none)) };
+    }
     if (plan)
       Object.assign(d, {
         router: ROUTER,
@@ -677,7 +695,8 @@ const out = {
     "`mtxPoolDepositPublic` and `mtxPoolDepositHidden` take, its hash the signed `deliveryHash`, ZAP-55; `transferProof`, `sigma`, " +
     "`depositProof`: what `mtxPoolDepositHidden` takes unsigned, their hashes the signed `transferProofHash`, `sigmaHash`, " +
     "`depositProofHash`, ZAP-15; `proof`: what `mtxPoolRagequit` takes unsigned, its hash the signed `proofHash`, ZAP-22; " +
-    "`mtxPoolSetAspRoot` takes no extra, ZAP-26). " +
+    "`mtxPoolSetAspRoot` takes no extra, ZAP-26). `ZetherPoolPayWithTaxCtx` (ZPX-3) is a context a proof is made over, with no " +
+    "entry of its own; its domain's `withoutEnvelopes` is the second row, no envelope sent. " +
     '`release: "3h"` (group 3h, pqz-proof-path spec §9.3, C9): a row of a format 3h moved (the six PQZ debits gain `ownTag`); those rows ' +
     'leave the relayer and the fee recipient unbound at fee 0 (mode 0), 0 in the message and the calldata. `release: "three-keys"` ' +
     "(spec 2026-11-13 pqz-three-keys, CTR-PQZ-38, -40, -41): `PqzTransferArgs` gains `uFrom` and the two `PqzOpening`s (the two single " +
