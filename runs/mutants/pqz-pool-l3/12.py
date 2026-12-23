@@ -50,8 +50,8 @@ TASKS["12"] = [
     ),
     (
         "seed-out-one-label",
-        # re-anchored by key-refresh Task 2 (payout_seeds takes the op)
-        [(_P, "            op == PayoutOp::Ragequit,\n", "            false,\n")],
+        # re-anchored by key-refresh Task 2 (payout_seeds takes the op), then by Task 14 (the op holds its salt and amount)
+        [(_P, "            matches!(op, PayoutOp::Ragequit { .. }),\n", "            false,\n")],
         _t12("withdraw_and_ragequit_labels_differ"),
         "one label for both",
     ),
@@ -89,13 +89,13 @@ TASKS["12"] = [
     ),
     (
         "step-b-draws-a-salt",
-        [(_P, "            PayoutOp::StepB { record_salt } => record_salt,\n", "            PayoutOp::StepB { .. } => fresh_salt(None)?,\n")],
+        [(_P, "            PayoutOp::StepB(r) => (r.salt(), r.amount()),\n", "            PayoutOp::StepB(r) => (fresh_salt(None).unwrap_or([1; 16]), r.amount()),\n")],
         _t12("two_builds_two_salts"),
         "a step B's salt is its record's",
     ),
     (
         "step-b-zero-salt-taken",
-        [(_P, "            PayoutOp::StepB { record_salt } if record_salt == [0; 16] => {\n", "            PayoutOp::StepB { record_salt } if record_salt == [0; 16] && t.token == [0; 20] => {\n")],
+        [(f"{UA}/src/facade/pqz_pool/withdraw.rs", "        if salt == [0; 16] {\n", "        if salt == [0; 16] && amount == u64::MAX {\n")],
         _t12("step_b_without_a_record_salt_refused"),
         "a zero record salt",
     ),
@@ -142,11 +142,18 @@ TASKS["12"] = [
         "of scheme 2",
     ),
     # review round 1: I-1 (the order), I-2 (three states, three errors), M-1, M-2
-    # "payout-keys-refused-by-the-seal" (the pre-seal kem_pk_check dropped, SealError::Refused mapped to KemCheck) survived
-    # at f7b191869 and is dropped as equivalent: since key-refresh Task 2 a step B's seed names both opening keys, so the
-    # retry under the right key is another seed and never SeedReused; and seal_leg records its guard entry only after a
-    # successful seal, so a malformed key leaves none. What is left (an encryption made, and a guard slot of the recipient's
-    # seal spent, before the auditor's malformed key is refused) is visible through no result or counter of this layer.
+    # survived at f7b191869 with the retry as its test (since key-refresh Task 2 the retry under the right key is another
+    # seed, and seal_leg records an entry only after a successful seal); back with Task 14's encryption counter, which sees
+    # the encryption spent before the seal refuses the malformed key
+    (
+        "payout-keys-refused-by-the-seal",
+        [
+            (_P, "            kem_pk_check(k)?;\n", "            let _ = k;\n"),
+            (_P, "        SealError::Refused => Error::InternalFault,\n", "        SealError::Refused => Error::KemCheck,\n"),
+        ],
+        _t12("a_refused_opening_key_blocks_no_retry"),
+        "no encryption spent on a malformed opening key",
+    ),
     (
         "sealer-full-as-reuse",
         [(_P, "        SealError::Full => Error::PqzSealerUnusable,\n", "        SealError::Full => Error::PqzSeedReused,\n")],
@@ -192,5 +199,5 @@ TASKS["12"] += [
     ("stepb-recipient-opening-left-out", [(_P, "            open_r_hash: open_hash(Some(&keys.to)),\n", "            open_r_hash: open_hash(None),\n")], _STEPB, "the recipient's opening key: a new seed"),
     ("stepb-auditor-opening-left-out", [(_P, "            open_a_hash: open_hash(keys.auditor.as_ref()),\n", "            open_a_hash: open_hash(None),\n")], _STEPB, "the auditor's opening key: a new seed"),
     ("stepb-opening-hashes-swapped", [(_DER, "                    step_b.as_ref().map_or(&[][..], |s| &s.open_r_hash),\n                    step_b.as_ref().map_or(&[][..], |s| &s.open_a_hash),\n", "                    step_b.as_ref().map_or(&[][..], |s| &s.open_a_hash),\n                    step_b.as_ref().map_or(&[][..], |s| &s.open_r_hash),\n")], _t12("seed_out_rows"), "SCAAS-PQZ-POOL-OUT-V1"),
-    ("merged-seed-given-the-step-b-inputs", [(_P, "        let step_b = matches!(op, PayoutOp::StepB { .. }).then(|| StepBKeys {\n", "        let step_b = (op != PayoutOp::Ragequit).then(|| StepBKeys {\n")], _STEPB, "the merged form"),
+    ("merged-seed-given-the-step-b-inputs", [(_P, "        let step_b = matches!(op, PayoutOp::StepB(_)).then(|| StepBKeys {\n", "        let step_b = (!matches!(op, PayoutOp::Ragequit { .. })).then(|| StepBKeys {\n")], _STEPB, "the merged form"),
 ]

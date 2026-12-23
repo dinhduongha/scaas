@@ -218,12 +218,37 @@ const GIVEN: &[(&str, &str, &str)] = &[
     (
         "prove.rs",
         "vectors_payout",
-        "l.payout(t,op,nf,keys,amount)",
+        "l.payout(t,&op,nf,keys)",
     ),
     (
         "prove.rs",
         "vectors_payout_leg_seed",
-        "Ok(*l.payout_seeds(t,op,nf,salt,keys)?.1)",
+        "Ok(*l.payout_seeds(t,&op,nf,keys)?.1)",
+    ),
+    (
+        "withdraw.rs",
+        "spend",
+        "Ok(PqzPoolWithdrawBuilt{op,stmt,proof,out,})",
+    ),
+    (
+        "withdraw.rs",
+        "prove_withdraw_step_b",
+        "Ok(PqzPoolWithdrawBuilt{op,stmt,proof,out:Some(out),})",
+    ),
+    (
+        "exit.rs",
+        "prove_ragequit",
+        "Ok(PqzPoolWithdrawBuilt{op,stmt,proof,out:paid.map(|(_,_,out,_)|out),})",
+    ),
+    (
+        "exit.rs",
+        "prove_link",
+        "Ok(PqzPoolLinkBuilt{op,stmt,proof,u,v,})",
+    ),
+    (
+        "kept.rs",
+        "vectors_keep_entry",
+        "aead_seal(Alg::Aes256Gcm,&*l.box_key(Branch::Pool)?,&iv,&aad(t),&p)",
     ),
 ];
 

@@ -8,13 +8,16 @@
 //! creator memo ([`delivery`], PQP-0081); Task 10: the public tree calls ([`tree`], PQP-0115); Task 11: the three signed
 //! structs and their checked calls ([`typed`], PQP-0112, PQP-0114); Task 9: a group's custody attestation ([`custody`],
 //! PQP-0090, PQP-0112); Task 12: the salt rule and the hidden payout's randomness ([`prove`], PQP-0112, PQP-0064); Task 13:
-//! the deposits ([`deposit`], PQP-0020, PQP-0021, PQP-0024).
+//! the deposits ([`deposit`], PQP-0020, PQP-0021, PQP-0024); Task 14: the withdraws ([`withdraw`], PQP-0026 to PQP-0028) and
+//! a kept entry's open ([`kept`], PQP-0112); Task 15: the ragequit and the link ([`exit`], PQP-0030, PQP-0036).
 //! PQZ ≠ Zether. UNAUDITED.
 
 mod custody;
 mod delivery;
 mod deposit;
 mod derive;
+mod exit;
+mod kept;
 mod keys;
 mod prove;
 mod request;
@@ -23,6 +26,7 @@ pub mod tree;
 mod typed;
 mod viewkey;
 mod wire;
+mod withdraw;
 
 #[cfg(feature = "vectors")]
 pub use custody::vectors_pqz_pool_fold_memo_hash;
@@ -52,6 +56,18 @@ pub use derive::vectors::{
     vectors_pqz_pool_raw, vectors_pqz_pool_seed, vectors_pqz_pool_w_blocks, Out,
 };
 pub use derive::{Branch, Elem, Line, MemoId, Spent, StepBKeys};
+#[cfg(feature = "vectors")]
+pub use exit::vectors_pqz_pool_link_hash;
+pub use exit::{
+    sign_ragequit_handoff, PqzPoolLinkArgs, PqzPoolLinkBuilt, PqzPoolLinkRecord,
+    PqzPoolRagequitArgs, PqzPoolRagequitTo,
+};
+#[cfg(feature = "vectors")]
+pub use kept::PqzPoolEntry;
+pub use kept::{
+    POOL_ENTRY_HEAD, POOL_ENTRY_HEAD_UNKNOWN, POOL_ENTRY_IMPORTED, POOL_ENTRY_LEN,
+    POOL_ENTRY_REOPENABLE,
+};
 pub(crate) use keys::spend;
 #[cfg(feature = "vectors")]
 pub use keys::vectors_pqz_pool_proves;
@@ -61,8 +77,9 @@ pub use prove::vectors::vectors_pqz_pool_prove;
 pub use prove::PqzPoolPayoutKeys;
 #[cfg(feature = "vectors")]
 pub use prove::{
+    vectors::PqzPoolPayoutOp,
     vectors::{vectors_pqz_pool_proved, vectors_pqz_pool_rng, PqzPoolRng},
-    Payout as PqzPoolPayoutBuilt, PayoutOp as PqzPoolPayoutOp,
+    vectors_pqz_pool_payouts, Payout as PqzPoolPayoutBuilt,
 };
 #[cfg(feature = "vectors")]
 pub use request::vectors_pqz_pool_published_pieces;
@@ -85,3 +102,8 @@ pub use viewkey::{
 #[cfg(feature = "vectors")]
 pub use wire::vectors_pqz_pool_wire_decodes;
 pub use wire::{PqzPoolBundle, PqzPoolRequest, PqzPoolRequestOrigin, PqzPoolResend};
+pub use withdraw::{
+    pass_lines, PqzPoolNoteSpent, PqzPoolOpening, PqzPoolOutput, PqzPoolPass, PqzPoolPassLine,
+    PqzPoolPassShown, PqzPoolPayTo, PqzPoolReaderKey, PqzPoolRules, PqzPoolSender,
+    PqzPoolSpendArgs, PqzPoolStepARecord, PqzPoolStepBArgs, PqzPoolStepBTo, PqzPoolWithdrawBuilt,
+};

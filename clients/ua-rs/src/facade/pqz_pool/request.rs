@@ -163,6 +163,27 @@ fn on_record(b: &PqzPoolBundle, r: &PqzPoolKeyRecord) -> Result<()> {
     Ok(())
 }
 
+/// A reader's PQZ key and opening key held to its registry record `r` at the token's `scope`, as a bundle is ([`on_record`]).
+pub(super) fn key_on_record(
+    scope: u8,
+    key: &[u8],
+    open_kem: Option<&[u8]>,
+    r: &PqzPoolKeyRecord,
+) -> Result<()> {
+    if !(1..=3).contains(&scope) || (scope == 1 && open_kem.is_some()) {
+        return Err(Error::Argument);
+    }
+    let b = PqzPoolBundle {
+        scope,
+        version: r.version,
+        pqz_key: key.to_vec(),
+        pqz_key_hash: r.pqz_key_hash,
+        open_kem: open_kem.map(<[u8]>::to_vec),
+        open_kem_hash: (scope != 1).then_some(r.open_kem_hash),
+    };
+    on_record(&b, r)
+}
+
 /// A slot issuing for one token at the instance its `poolPsid` names: the shared check's family-2 issuer. Each of its two
 /// reads of the seed is leased by itself and gives a public value, so the shared check signs with no lease held.
 pub(super) struct Issuing<'a> {

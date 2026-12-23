@@ -1,0 +1,1377 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The withdraws, proved (pqz-pool L3 Task 14; PQP-0026, PQP-0027, PQP-0028; the change: PQP-0032, PQP-0033; the terms
+//! confirmed: PQP-0114): the public withdraw ([`PqzPoolSpend::prove_withdraw`]), step A
+//! ([`PqzPoolSpend::prove_withdraw_step_a`]), the merged hidden withdraw ([`PqzPoolSpend::prove_withdraw_hidden`]) and step B
+//! ([`PqzPoolSpend::prove_withdraw_step_b`]). None is signed: the proof is the whole authority, so each call refuses before it.
+//!
+//! ```text
+//! note      opened from the seed and its deposit's words, from its delivery record, or from a kept entry; never a caller's:
+//!           used only once the leaf rebuilt from it is leaves[leafIndex], below the tree's leaf count
+//! nf        LINEAGE C_10(ρ, nk; π + idx), CREATOR H_2(ρ; π + idx)
+//! salt      fresh for every build (`prove::fresh_salt`); a step B's is its record's
+//! change    v′ = v − w − fee − feeB − feeL. Kept: owner a, ρ′ the own-change line's, β′ 0; of a β = 1 note ρ′ = H_8(ρ), β′ 1.
+//!           Passed (CREATOR, a β = 0 note only): owner the request's a_k, ρ′ = H_8(ρ; π + salt), β′ 1, sealed to the request
+//! vMemo     CREATOR: v′'s halves with C_9(ρ′, nf; π + salt)'s first two words added
+//! cw, wMemo step A: H_4(w, ρ_w), and w XOR the pad line's 8 bytes
+//! ```
+//!
+//! **One record fixes one amount** (PQP-0064, ruling of 2026-12-22). A step B's keys and salt give one `(r, e1, e2)`, and two
+//! amounts under it publish their difference. So [`CheckedStepA`], which holds the salt and the amount together, is made by one
+//! check, the amount against the record's `cw` under this seed's `ρ_w`, and the payout takes nothing else: on a mismatch
+//! nothing is derived for the payout, encrypted, sealed or proved. It needs no memory of an earlier call.
+//!
+//! **What was confirmed.** A pass takes the payee's five terms, the change value and the lines the user was shown; the payee and
+//! the lines are compared with the request and the token's words before any key use, the change value as soon as the note's
+//! value is known (a public deposit's before any key use; else the note must be opened first), before anything is derived for
+//! the spend. A difference is `Argument`, no proof. The prover reads neither β under `LINEAGE` nor a kept change's `ρ′` of a
+//! β = 1 note: both are held here.
+//!
+//! No answer holds a secret; a failed proof answers nothing. PQZ ≠ Zether. UNAUDITED.
+use super::delivery::{Note as Sealed, PqzPoolDeliveryAt, POOL_NO_DEPOSIT};
+use super::derive::{
+    amount_commitment, link_commitment, note_leaf, nullifier, precommitment, q_of, rho_next,
+    salt_words, value_memo, Derived, Elem, Line, MemoId, Spent as SpentId,
+};
+use super::kept::{entry_form, POOL_ENTRY_HEAD_UNKNOWN};
+use super::keys::elem;
+use super::prove::{fresh_salt, Payout, PayoutOp, PqzPoolPayoutKeys};
+use super::request::{
+    agreed, instance, key_on_record, PqzPoolKeyRecord, PqzPoolPayout, PqzPoolToken,
+};
+use super::slot::Leased;
+use super::tree::{pool_dom, root_known, sink_key, TreePath, Trees};
+use super::typed::{payee_terms, PqzPoolDomain};
+use super::wire::PqzPoolRequest;
+use super::PqzPoolSpend;
+use crate::facade::pqz::{PqzKey, SinkCredit};
+use crate::facade::pqz_pack::pack;
+use crate::wallet::entries::abi_encode;
+use crate::wallet::{pool_digest, pqz_pool_typed_data, to_hex, Error, PqzPoolPayee, Result};
+use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
+use pqz_ffi::stmt::pool::{
+    op_tag, Amount, Body, Flags, Header, NoteOut, PoolName, PoolStmt, Withdraw, WithdrawHidden,
+};
+use pqz_ffi::stmt::u64_word;
+use serde_json::{json, Value};
+use zeroize::Zeroizing;
+
+type Word = [u8; 32];
+const ZERO: Elem = [0; 8];
+
+/// The words of the token that choose a withdraw's relation and shape its statement, as the caller read them.
+///
+/// Each is money or a refusal: a wrong `creator` or a wrong `poolPsid` / `hashMatrix` pair ([`PqzPoolToken`]) rebuilds another
+/// leaf, so the call refuses; a wrong `association`, `auditor_link`, `auditor` or `withdraw_form` gives a proof the token
+/// refuses, the note unspent and the gas lost; a wrong `opening` a payout without the openings the token asks. After a step A
+/// has landed the same words shape its step B, which can be built again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PqzPoolRules {
+    /// `ragequitMode` is `CREATOR`, else `LINEAGE`
+    pub creator: bool,
+    /// `associationMode` is not `ALL`
+    pub association: bool,
+    pub auditor_link: bool,
+    /// `poolWithdrawForm()`: 1 merged, 2 two steps
+    pub withdraw_form: u8,
+    /// `auditorMode` is not `NONE`: a hidden payout carries the auditor's copy
+    pub auditor: bool,
+    /// The token carries openings (`pqzOpening`).
+    pub opening: bool,
+    /// The scope of the PQZ keys the token reads: 1 `registry`, 2 `offchain-shared`, 3 `offchain-token`
+    pub key_scope: u8,
+    /// The caller's statement that these reads, the token's hash instance, the roots, the leaf count and the records given met
+    /// the decryption-read rule (ARCH-POS-0015). Without it: `Argument`, before any key.
+    pub reads_agreed: bool,
+}
+
+/// Where the opening of the note spent comes from: never the opening itself.
+pub enum PqzPoolOpening<'a> {
+    /// This UA's public deposit for itself: the deposit record's words.
+    PublicDeposit {
+        deposit_no: u32,
+        salt: [u8; 16],
+        denomination: u64,
+    },
+    /// This UA's completed hidden deposit for itself: its amount from the step-1 credit, by re-encryption with the depositor's
+    /// PQZ key (`credit` as [`super::PqzPoolCompleteArgs`]'s).
+    HiddenDeposit {
+        deposit_no: u32,
+        key: &'a PqzKey,
+        credit: &'a Value,
+    },
+    /// A received note: its delivery record.
+    Delivered(&'a PqzPoolDeliveryAt),
+    /// A kept entry: a change's from its line's head, a received note's kept or imported opening.
+    Kept(&'a str),
+}
+
+impl PqzPoolOpening<'_> {
+    /// The source's public checks for the leaf `leaf` of the pool `d`, no key used: an own hidden deposit's parsed step-1
+    /// credit.
+    pub(super) fn check(&self, d: &PqzPoolDomain, leaf: &Elem) -> Result<Option<SinkCredit>> {
+        match self {
+            PqzPoolOpening::PublicDeposit { .. } => Ok(None),
+            PqzPoolOpening::HiddenDeposit { key, credit, .. } => {
+                let s = key.sink_credit(credit)?;
+                if (s.chain_id, s.chain_uid, s.token) != (d.chain_id, d.chain_uid, d.contract) {
+                    return Err(Error::Argument);
+                }
+                Ok(Some(s))
+            }
+            PqzPoolOpening::Delivered(a) => {
+                let of_leaf = a.deposit_no != POOL_NO_DEPOSIT || a.leaf == Some(*leaf);
+                if (a.chain_uid, a.token) != (d.chain_uid, d.contract) || !of_leaf {
+                    return Err(Error::Argument);
+                }
+                Ok(None)
+            }
+            PqzPoolOpening::Kept(s) => entry_form(s).map(|_| None),
+        }
+    }
+
+    /// One wallet store: an own hidden deposit's PQZ key is the handle's, before any key use.
+    pub(super) fn one_wallet(&self, h: &PqzPoolSpend) -> Result<()> {
+        match self {
+            PqzPoolOpening::HiddenDeposit { key, .. } => h.0.one_wallet(Some(key.store_id())),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// The note spent, by its public position.
+pub struct PqzPoolNoteSpent<'a> {
+    /// `leaves[leafIndex]` and its path at the head.
+    pub path: &'a TreePath,
+    /// `poolRoots()`
+    pub roots: &'a [Elem],
+    /// `poolNextIndex` of the same read.
+    pub leaf_count: u64,
+    pub opening: PqzPoolOpening<'a>,
+    /// With an association mode: the path of the note's label and the association roots.
+    pub association: Option<(&'a TreePath, &'a [Elem])>,
+}
+
+/// Who sends the transaction and what it is paid, every withdraw's own fields.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PqzPoolSender {
+    /// zero: anyone
+    pub relayer: [u8; 20],
+    pub fee_recipient: [u8; 32],
+    pub valid_until_block: u64,
+}
+
+/// One statement a wallet shows before a pass (PQP-0114).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PqzPoolPassLine {
+    /// The pass publishes a delivery.
+    PublishesDelivery,
+    /// The payee learns the line's deposit number and its step-1 amount through the sealed `seedLeg`.
+    LearnsDeposit,
+}
+
+/// The lines of a pass: `opening` the token's, `hidden_line` whether the line's deposit was hidden (its record's `source` 1).
+pub fn pass_lines(opening: bool, hidden_line: bool) -> Vec<PqzPoolPassLine> {
+    let mut l = vec![PqzPoolPassLine::PublishesDelivery];
+    if opening && hidden_line {
+        l.push(PqzPoolPassLine::LearnsDeposit);
+    }
+    l
+}
+
+/// What the user was shown of a pass.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PqzPoolPassShown {
+    pub payee: PqzPoolPayee,
+    /// The change value the payee receives.
+    pub change: u64,
+    /// [`pass_lines`] of it.
+    pub lines: Vec<PqzPoolPassLine>,
+}
+
+/// The change passed to another owner (`CREATOR`, a note not passed before).
+pub struct PqzPoolPass<'a> {
+    pub request: &'a PqzPoolRequest,
+    /// The `source` of the line's deposit record is 1.
+    pub hidden_line: bool,
+    pub shown: &'a PqzPoolPassShown,
+}
+
+/// What every spend of a note takes.
+pub struct PqzPoolSpendArgs<'a> {
+    pub token: &'a PqzPoolToken,
+    pub domain: &'a PqzPoolDomain,
+    pub rules: PqzPoolRules,
+    pub note: PqzPoolNoteSpent<'a>,
+    pub sender: PqzPoolSender,
+    /// Paid by this transaction; with the link, by the link's.
+    pub fee: u64,
+    /// The link transaction's fee, 0 without the link.
+    pub fee_l: u64,
+    /// `None`: the change stays this UA's.
+    pub pass: Option<PqzPoolPass<'a>>,
+}
+
+/// Whom a hidden payout pays, by its payment request: the bundle's key and opening key, checked as the payer's
+/// ([`PqzPoolRequest::payer_check`]).
+pub struct PqzPoolPayTo<'a> {
+    pub request: &'a PqzPoolRequest,
+    /// The key the caller already holds from the pages for the bundle's `(ua, version)`.
+    pub held: Option<&'a [u8]>,
+}
+
+/// A reader's PQZ key and, on an opening token, its opening key, with its current registry record at the token's scope, which
+/// both are held to.
+pub struct PqzPoolReaderKey<'a> {
+    pub ua: [u8; 32],
+    pub key: &'a [u8],
+    pub open_kem: Option<&'a [u8]>,
+    pub record: &'a PqzPoolKeyRecord,
+}
+
+/// A step B's recipient: its request, or, where that is stale (the recipient rotated) or gone (a restored wallet), its current
+/// key record from the pages.
+pub enum PqzPoolStepBTo<'a> {
+    Request(PqzPoolPayTo<'a>),
+    Registered(PqzPoolReaderKey<'a>),
+}
+
+/// A step-A record as read, with its nullifier record's salt.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PqzPoolStepARecord {
+    pub nullifier: Elem,
+    pub salt: [u8; 16],
+    pub cw: Elem,
+    pub w_memo: [u8; 8],
+    pub recipient: [u8; 32],
+}
+
+/// A step B to build.
+pub struct PqzPoolStepBArgs<'a> {
+    pub token: &'a PqzPoolToken,
+    pub domain: &'a PqzPoolDomain,
+    pub rules: PqzPoolRules,
+    pub record: &'a PqzPoolStepARecord,
+    /// The amount the wallet holds; `None`: read from the record's `wMemo`. Either is held to the record's `cw`.
+    pub amount: Option<u64>,
+    pub to: PqzPoolStepBTo<'a>,
+    /// The auditor of the record's epoch, exactly when `rules.auditor`.
+    pub auditor: Option<PqzPoolReaderKey<'a>>,
+    pub sender: PqzPoolSender,
+}
+
+/// A hidden payout as the entry takes it (`PqzPoolOutput`): each ciphertext part in the token's stored form, `v_auditor` empty
+/// without the copy, the openings empty on a token without them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PqzPoolOutput {
+    pub u: Vec<u8>,
+    pub v_recipient: Vec<u8>,
+    pub v_auditor: Vec<u8>,
+    /// `{mlkemCt, x25519Eph, sealedSeed}`
+    pub opening_to: Value,
+    pub opening_auditor: Value,
+}
+
+/// A withdraw, proved. Public outputs only.
+///
+/// **Rebuilt from the seed and chain state once it landed:** the change's opening and, after a step A, all its step B needs.
+/// **Only the caller can keep:** the payee's and the recipient's requests. Until it lands every build is another, with another
+/// salt; at most one of them lands.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PqzPoolWithdrawBuilt {
+    /// The entry's struct by its named fields: `PqzPoolWithdraw`, `PqzPoolWithdrawStepA`, `PqzPoolWithdrawHidden` or
+    /// `PqzPoolWithdrawStepB`.
+    pub op: Value,
+    pub stmt: Vec<u8>,
+    pub proof: Vec<u8>,
+    /// A hidden payout's ciphertext and openings; `None` for the public withdraw and step A.
+    pub out: Option<PqzPoolOutput>,
+}
+
+/// A note opened (secret).
+pub(super) struct Note {
+    pub(super) v: u64,
+    pub(super) beta: bool,
+    pub(super) rho: Zeroizing<Elem>,
+    pub(super) deposit_no: u32,
+    seed_leg: Zeroizing<Word>,
+    /// its address: `a_0`, or `a_k` of payment KEM `version`
+    pub(super) version: u64,
+    pub(super) k: u32,
+}
+
+/// The keys the relation proves (secret).
+pub(super) struct Keys {
+    pub(super) ask: Zeroizing<Elem>,
+    pub(super) nk: Zeroizing<Elem>,
+    pub(super) d_k: Zeroizing<Elem>,
+    pub(super) a: Elem,
+}
+
+/// One spend's change and what is derived for it (`ρ`, `ρ′` secret).
+struct Spend {
+    note: Note,
+    keys: Keys,
+    nf: Elem,
+    salt: [u8; 16],
+    change_v: u64,
+    beta2: bool,
+    /// a passed change's owner
+    a2: Option<Elem>,
+    rho2: Zeroizing<Elem>,
+    change_leaf: Elem,
+}
+
+/// A hash instance and its pool.
+#[derive(Clone, Copy)]
+pub(super) struct Hash {
+    pub(super) set: PoolSet,
+    pub(super) m: PoolMatrix,
+    pub(super) pi: [u64; 6],
+}
+
+impl Hash {
+    pub(super) fn of(t: &PqzPoolToken) -> Result<Hash> {
+        let (set, m) = instance(t)?;
+        let pi = pool_dom(q_of(set), &t.chain_uid, &t.token);
+        Ok(Hash { set, m, pi })
+    }
+
+    pub(super) fn leaf(
+        &self,
+        v: u64,
+        beta: bool,
+        label: &Elem,
+        a: &Elem,
+        rho: &Elem,
+    ) -> Result<Elem> {
+        let p = Zeroizing::new(precommitment(self.set, self.m, &self.pi, a, rho)?);
+        note_leaf(self.set, self.m, &self.pi, v, beta, label, &p)
+    }
+
+    /// The change of `note` at leaf `idx` after `spent` left it, passed to `a2` or kept (module doc); `free` gives an own
+    /// change's `ρ′` under the nullifier.
+    #[allow(clippy::too_many_arguments)]
+    fn spend(
+        &self,
+        creator: bool,
+        idx: u32,
+        label: &Elem,
+        note: Note,
+        keys: Keys,
+        salt: [u8; 16],
+        spent: u64,
+        a2: Option<Elem>,
+        free: impl FnOnce(&Elem) -> Result<Zeroizing<Elem>>,
+    ) -> Result<Spend> {
+        // `LINEAGE`'s relation has β the constant 0 and reads neither; a note is passed once (PQP-0033)
+        if (note.beta && !creator) || (a2.is_some() && (!creator || note.beta)) {
+            return Err(Error::Argument);
+        }
+        let change_v = note.v.checked_sub(spent).ok_or(Error::Argument)?;
+        let nk = (!creator).then_some(&*keys.nk);
+        let nf = nullifier(self.set, self.m, &self.pi, idx, &note.rho, nk)?;
+        let beta2 = note.beta || a2.is_some();
+        let rho2 = if beta2 {
+            let s = a2.map(|_| salt_words(self.set, &salt));
+            rho_next(self.set, self.m, &self.pi, &note.rho, s)?
+        } else {
+            free(&nf)?
+        };
+        let owner = a2.unwrap_or(keys.a);
+        let change_leaf = self.leaf(change_v, beta2, label, &owner, &rho2)?;
+        Ok(Spend {
+            note,
+            keys,
+            nf,
+            salt,
+            change_v,
+            beta2,
+            a2,
+            rho2,
+            change_leaf,
+        })
+    }
+
+    /// `CREATOR`'s memo and salt words, `None` under `LINEAGE`.
+    fn memo(&self, creator: bool, s: &Spend) -> Result<Option<([u64; 2], [u64; 2])>> {
+        if !creator {
+            return Ok(None);
+        }
+        let salt = salt_words(self.set, &s.salt);
+        let v = value_memo(self.set, self.m, &self.pi, salt, &s.rho2, &s.nf, s.change_v)?;
+        Ok(Some((v, salt)))
+    }
+}
+
+/// A step-A record whose amount was checked: the salt and the amount one `cw` fixes. Made by [`Leased::checked_step_a`] alone.
+pub(crate) struct CheckedStepA {
+    salt: [u8; 16],
+    amount: u64,
+}
+
+impl CheckedStepA {
+    /// `Argument` for the zero salt: a record that is not there, no build writes it.
+    pub(super) fn of(salt: [u8; 16], amount: u64) -> Result<CheckedStepA> {
+        if salt == [0; 16] {
+            return Err(Error::Argument);
+        }
+        Ok(CheckedStepA { salt, amount })
+    }
+    pub(super) fn salt(&self) -> [u8; 16] {
+        self.salt
+    }
+    pub(super) fn amount(&self) -> u64 {
+        self.amount
+    }
+}
+
+pub(super) fn spent_id(t: &PqzPoolToken, nf: &Elem, salt: [u8; 16]) -> SpentId {
+    SpentId {
+        chain_uid: t.chain_uid,
+        token: t.token,
+        nf: *nf,
+        salt,
+    }
+}
+
+impl Leased<'_> {
+    pub(super) fn el(&self, set: PoolSet, line: &Line) -> Result<Zeroizing<Elem>> {
+        elem(self.derive(set, line)?)
+    }
+
+    /// `wMemo` of `w`, and `w` of a `wMemo`: XOR with the pad line's 8 bytes (PQP-0028), its own inverse.
+    fn w_memo(&self, set: PoolSet, id: &SpentId, w: [u8; 8]) -> Result<[u8; 8]> {
+        let Derived::Bytes(pad) = self.derive(set, &Line::WMemoPad(id.clone()))? else {
+            return Err(Error::Argument);
+        };
+        let pad: &[u8; 8] = pad[..].try_into().map_err(|_| Error::Argument)?;
+        Ok(core::array::from_fn(|i| w[i] ^ pad[i]))
+    }
+
+    /// The record `r` once its amount (`amount`, else its `wMemo`'s) is the one its `cw` commits to under this seed's `ρ_w`, and
+    /// that `ρ_w`: the one maker of a [`CheckedStepA`] (module doc). `Argument` otherwise, nothing else derived.
+    fn checked_step_a(
+        &self,
+        h: &Hash,
+        t: &PqzPoolToken,
+        r: &PqzPoolStepARecord,
+        amount: Option<u64>,
+    ) -> Result<(CheckedStepA, Zeroizing<Elem>)> {
+        let id = spent_id(t, &r.nullifier, r.salt);
+        let amount = match amount {
+            Some(w) => w,
+            None => u64::from_be_bytes(self.w_memo(h.set, &id, r.w_memo)?),
+        };
+        let rho_w = self.el(h.set, &Line::RhoW(id))?;
+        if amount_commitment(h.set, h.m, &h.pi, amount, &rho_w)? != r.cw {
+            return Err(Error::Argument);
+        }
+        Ok((CheckedStepA::of(r.salt, amount)?, rho_w))
+    }
+
+    /// The note at leaf `index` from its source `opening`, not yet held to the leaf.
+    pub(super) fn note(
+        &self,
+        h: &Hash,
+        t: &PqzPoolToken,
+        opening: &PqzPoolOpening<'_>,
+        index: u32,
+        credit: Option<&SinkCredit>,
+    ) -> Result<Note> {
+        let own = |v, rho, deposit_no| Note {
+            v,
+            beta: false,
+            rho,
+            deposit_no,
+            seed_leg: Zeroizing::new([0; 32]),
+            version: 0,
+            k: 0,
+        };
+        Ok(match opening {
+            PqzPoolOpening::PublicDeposit {
+                deposit_no,
+                salt,
+                denomination,
+            } => own(
+                *denomination,
+                self.deposit_rho(h.set, t, *salt)?,
+                *deposit_no,
+            ),
+            PqzPoolOpening::HiddenDeposit {
+                deposit_no, key, ..
+            } => {
+                let s = credit.ok_or(Error::Argument)?;
+                let leg = key.sink_leg(s, &sink_key(h.set, &t.chain_uid)?, self)?;
+                own(leg.amount, self.deposit_rho(h.set, t, s.salt)?, *deposit_no)
+            }
+            PqzPoolOpening::Delivered(d) => {
+                let o = self.open_note(d)?;
+                // a pass's record carries the sentinel: the label's number is the sealed one
+                let no = if d.deposit_no == POOL_NO_DEPOSIT {
+                    o.deposit_no
+                } else {
+                    d.deposit_no
+                };
+                Note {
+                    v: o.v,
+                    beta: o.beta,
+                    rho: o.rho,
+                    deposit_no: u32::try_from(no).map_err(|_| Error::Argument)?,
+                    seed_leg: o.seed_leg,
+                    version: d.kem_version,
+                    k: o.k,
+                }
+            }
+            PqzPoolOpening::Kept(s) => {
+                let e = self.entry_open(t, s)?;
+                if e.mark == POOL_ENTRY_HEAD_UNKNOWN || e.leaf_index != index {
+                    return Err(Error::Argument);
+                }
+                Note {
+                    v: e.v,
+                    beta: e.beta,
+                    rho: e.rho,
+                    deposit_no: u32::try_from(e.deposit_no).map_err(|_| Error::Argument)?,
+                    seed_leg: e.seed_leg,
+                    version: e.version,
+                    k: e.k,
+                }
+            }
+        })
+    }
+
+    pub(super) fn spend_keys(&self, h: &Hash, version: u64, k: u32) -> Result<Keys> {
+        let d = if k == 0 {
+            Line::D0
+        } else {
+            Line::Dk { version, k }
+        };
+        Ok(Keys {
+            ask: self.el(h.set, &Line::Ask)?,
+            nk: self.el(h.set, &Line::Nk)?,
+            d_k: self.el(h.set, &d)?,
+            a: self.address(h.set, h.m, version, k)?,
+        })
+    }
+}
+
+/// How a spend pays.
+enum Pay<'a> {
+    Public(u64),
+    StepA {
+        amount: u64,
+        fee_b: u64,
+    },
+    Hidden {
+        amount: u64,
+        keys: &'a PqzPoolPayoutKeys,
+    },
+}
+
+impl Pay<'_> {
+    fn name(&self) -> PoolName {
+        match self {
+            Pay::Public(_) => PoolName::Withdraw,
+            Pay::StepA { .. } => PoolName::WithdrawCommit,
+            Pay::Hidden { .. } => PoolName::WithdrawHidden,
+        }
+    }
+    /// What leaves the note beside `fee` and `feeL`.
+    fn amounts(&self) -> [u64; 2] {
+        match self {
+            Pay::Public(w) | Pay::Hidden { amount: w, .. } => [*w, 0],
+            Pay::StepA { amount, fee_b } => [*amount, *fee_b],
+        }
+    }
+}
+
+pub(super) fn lanes<const N: usize>(b: &[u8]) -> Result<[u64; N]> {
+    coeffs(b).try_into().map_err(|_| Error::Argument)
+}
+pub(super) fn coeffs(b: &[u8]) -> Vec<u64> {
+    b.as_chunks::<8>()
+        .0
+        .iter()
+        .map(|w| u64::from_be_bytes(*w))
+        .collect()
+}
+
+/// `{mlkemCt, x25519Eph, sealedSeed}` of an opening's bytes; the empty form without one.
+fn opening_fields(o: Option<&[u8]>) -> Result<Value> {
+    let (ct, eph, sealed) = match o {
+        None => (&[][..], &[0; 32][..], &[][..]),
+        Some(o) => {
+            let (ct, rest) = o.split_at_checked(1_568).ok_or(Error::InternalFault)?;
+            let (eph, sealed) = rest.split_at_checked(32).ok_or(Error::InternalFault)?;
+            (ct, eph, sealed)
+        }
+    };
+    Ok(json!({"mlkemCt": to_hex(ct), "x25519Eph": to_hex(eph), "sealedSeed": to_hex(sealed)}))
+}
+
+impl PqzPoolOutput {
+    /// The payout `p` as the entry's fields, and `openingsHash`: the two openings' hash on an opening token, else zero.
+    pub(super) fn of(p: &Payout) -> Result<(PqzPoolOutput, Word)> {
+        let part = |b: &[u8]| pack(b).ok_or(Error::InternalFault);
+        let (to, aud) = (p.opening_to.as_deref(), p.opening_auditor.as_deref());
+        let out = PqzPoolOutput {
+            u: part(&p.enc.u[..])?,
+            v_recipient: part(p.enc.vs.first().ok_or(Error::InternalFault)?)?,
+            v_auditor: p.enc.vs.get(1).map_or(Ok(vec![]), |v| part(v))?,
+            opening_to: opening_fields(to)?,
+            opening_auditor: opening_fields(aud)?,
+        };
+        let hash = match to {
+            None => [0; 32],
+            Some(_) => crate::keccak256(&abi_encode(
+                &["PqzOpening", "PqzOpening"],
+                &[&out.opening_to, &out.opening_auditor],
+            )?),
+        };
+        Ok((out, hash))
+    }
+}
+
+/// The statement's header for `op` under the struct `name`: `ctx` its `hashStruct`.
+pub(super) fn header(
+    t: &PqzPoolToken,
+    chain_id: Word,
+    tag: (PoolName, Flags),
+    name: &str,
+    op: &Value,
+) -> Result<Header> {
+    // the struct's hash takes no domain, so the chain id named here does not enter it
+    let td = pqz_pool_typed_data(name, &t.token, 0, &t.chain_uid, op)?;
+    Ok(Header {
+        op_tag: op_tag(tag.0, tag.1),
+        psid: t.pool_psid,
+        chain_id,
+        token: t.token,
+        chain_uid: t.chain_uid,
+        ctx: td.struct_hash()?,
+    })
+}
+
+/// What a spend's struct holds beside the note's own values; the hidden payout's keys and ciphertext too.
+struct Terms<'a> {
+    t: &'a PqzPoolToken,
+    chain_id: Word,
+    rules: PqzPoolRules,
+    sender: PqzPoolSender,
+    fee: u64,
+    recipient: Word,
+    root: Elem,
+    asp_root: Option<Elem>,
+    /// `(linkCommit, feeL)`
+    link: Option<(Elem, u64)>,
+    delivery: Value,
+}
+
+/// The amount as the statement and the struct hold it.
+enum Paid<'a> {
+    Public(u64),
+    StepA {
+        cw: Elem,
+        w_memo: [u8; 8],
+        fee_b: u64,
+    },
+    Hidden {
+        key_version: u64,
+        pk_r: &'a [u8],
+        pk_a: Option<&'a [u8]>,
+        u: &'a [u8],
+        v_r: &'a [u8],
+        v_a: Option<&'a [u8]>,
+        openings_hash: Word,
+    },
+}
+
+impl Terms<'_> {
+    /// `(the struct, the statement)` of the spend `s` paying `paid`.
+    fn build(&self, h: &Hash, s: &Spend, paid: &Paid<'_>) -> Result<(Value, Vec<u8>)> {
+        let t = self.t;
+        let memo = h.memo(self.rules.creator, s)?;
+        let v_memo = memo.map_or(ZERO, |(v, _)| [v[0], v[1], 0, 0, 0, 0, 0, 0]);
+        let mut op = json!({"chainUid": to_hex(&t.chain_uid), "token": to_hex(&t.token), "root": pool_digest(&self.root),
+            "nullifier": pool_digest(&s.nf), "changeLeaf": pool_digest(&s.change_leaf), "vMemo": pool_digest(&v_memo),
+            "salt": to_hex(&s.salt), "recipient": to_hex(&self.recipient), "relayer": to_hex(&self.sender.relayer),
+            "fee": self.fee, "feeRecipient": to_hex(&self.sender.fee_recipient), "delivery": self.delivery,
+            "validUntilBlock": self.sender.valid_until_block});
+        let mut f = Flags {
+            a: self.rules.association,
+            c: self.rules.creator,
+            l: self.rules.auditor_link,
+            u: false,
+        };
+        if !matches!(paid, Paid::Hidden { .. }) {
+            let (lc, fee_l) = self.link.unwrap_or((ZERO, 0));
+            op["aspRoot"] = pool_digest(&self.asp_root.unwrap_or(ZERO));
+            op["linkCommit"] = pool_digest(&lc);
+            op["feeL"] = fee_l.into();
+        }
+        let open = |amount| {
+            Body::Withdraw(Withdraw {
+                pi: h.pi,
+                root: self.root,
+                asp_root: self.asp_root,
+                nf: s.nf,
+                change_leaf: s.change_leaf,
+                v_memo_salt: memo,
+                amount,
+                fee: self.fee,
+                link: self.link,
+            })
+        };
+        let (name, tag, body) = match paid {
+            Paid::Public(w) => {
+                op["amount"] = (*w).into();
+                (
+                    "PqzPoolWithdraw",
+                    PoolName::Withdraw,
+                    open(Amount::Public(*w)),
+                )
+            }
+            Paid::StepA { cw, w_memo, fee_b } => {
+                op["cw"] = pool_digest(cw);
+                op["wMemo"] = to_hex(w_memo).into();
+                op["feeB"] = (*fee_b).into();
+                let amount = Amount::Commit {
+                    cw: *cw,
+                    fee_b: *fee_b,
+                };
+                (
+                    "PqzPoolWithdrawStepA",
+                    PoolName::WithdrawCommit,
+                    open(amount),
+                )
+            }
+            Paid::Hidden {
+                key_version,
+                pk_r,
+                pk_a,
+                u,
+                v_r,
+                v_a,
+                openings_hash,
+            } => {
+                op["recipientKeyVersion"] = (*key_version).into();
+                op["openingsHash"] = to_hex(openings_hash).into();
+                f = Flags {
+                    a: false,
+                    l: false,
+                    u: pk_a.is_some(),
+                    ..f
+                };
+                let body = Body::WithdrawHidden(WithdrawHidden {
+                    pi: h.pi,
+                    root: self.root,
+                    nf: s.nf,
+                    change_leaf: s.change_leaf,
+                    v_memo_salt: memo,
+                    fee: self.fee,
+                    pk_r: coeffs(pk_r),
+                    pk_a: pk_a.map(coeffs),
+                    u: coeffs(u),
+                    v_r: lanes(v_r)?,
+                    v_a: v_a.map(lanes).transpose()?,
+                });
+                ("PqzPoolWithdrawHidden", PoolName::WithdrawHidden, body)
+            }
+        };
+        let stmt = PoolStmt {
+            header: header(t, self.chain_id, (tag, f), name, &op)?,
+            body,
+        };
+        Ok((op, stmt.encode().map_err(|_| Error::Argument)?))
+    }
+}
+
+/// Step B's `(struct, statement)` for the record's `nf` and `cw`.
+#[allow(clippy::too_many_arguments)]
+fn step_b_build(
+    t: &PqzPoolToken,
+    chain_id: Word,
+    h: &Hash,
+    nf: &Elem,
+    cw: &Elem,
+    sender: &PqzPoolSender,
+    paid: &Paid<'_>,
+) -> Result<(Value, Vec<u8>)> {
+    let Paid::Hidden {
+        key_version,
+        pk_r,
+        pk_a,
+        u,
+        v_r,
+        v_a,
+        openings_hash,
+    } = paid
+    else {
+        return Err(Error::InternalFault);
+    };
+    let op = json!({"chainUid": to_hex(&t.chain_uid), "token": to_hex(&t.token), "nullifier": pool_digest(nf),
+        "recipientKeyVersion": key_version, "openingsHash": to_hex(openings_hash), "relayer": to_hex(&sender.relayer),
+        "feeRecipient": to_hex(&sender.fee_recipient), "validUntilBlock": sender.valid_until_block});
+    let f = Flags {
+        a: false,
+        c: false,
+        l: false,
+        u: pk_a.is_some(),
+    };
+    let stmt = PoolStmt {
+        header: header(
+            t,
+            chain_id,
+            (PoolName::NoteOut, f),
+            "PqzPoolWithdrawStepB",
+            &op,
+        )?,
+        body: Body::NoteOut(NoteOut {
+            pi: h.pi,
+            cw: *cw,
+            pk_r: coeffs(pk_r),
+            pk_a: pk_a.map(coeffs),
+            u: coeffs(u),
+            v_r: lanes(v_r)?,
+            v_a: v_a.map(lanes).transpose()?,
+        }),
+    };
+    Ok((op, stmt.encode().map_err(|_| Error::Argument)?))
+}
+
+/// The witnesses, each built at the prover's call and wiped by its own drop.
+#[cfg(not(feature = "pqz-set-n2816-kmax65536"))]
+pub(super) mod wit {
+    use super::*;
+    use pqz_ffi::pool::{d8, ChangeWit, Keys as KeysWit, NoteOutWit, OutWit, Wit, WithdrawWit};
+    use pqz_ffi::selftest::digits;
+
+    pub(in super::super) fn out(p: &Payout, amount: u64) -> Result<OutWit> {
+        let e2 = |i: usize| -> Option<Vec<i64>> {
+            Some(p.enc.e2.get(i)?.iter().map(|x| i64::from(*x)).collect())
+        };
+        Ok(OutWit {
+            digits: digits(amount).map(u64::from),
+            r: p.enc.r.iter().map(|x| i64::from(*x)).collect(),
+            e1: p.enc.e1.iter().map(|x| i64::from(*x)).collect(),
+            e2_r: e2(0).ok_or(Error::InternalFault)?,
+            e2_a: e2(1),
+        })
+    }
+
+    /// Op 9's and op 10's.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn spend(
+        l: &Leased<'_>,
+        name: PoolName,
+        stmt: &[u8],
+        s: &Spend,
+        label: &Elem,
+        path: &TreePath,
+        asp: Option<&TreePath>,
+        rho_l: Option<&Elem>,
+        cw: Option<(u64, &Elem)>,
+        payout: Option<(&Payout, u64)>,
+    ) -> Result<Vec<u8>> {
+        let siblings = |p: &TreePath| p.siblings.map(|x| d8(&x));
+        let wit = Wit::Withdraw(WithdrawWit {
+            keys: KeysWit {
+                ask: d8(&s.keys.ask),
+                nk: d8(&s.keys.nk),
+                d_k: d8(&s.keys.d_k),
+            },
+            rho: d8(&s.note.rho),
+            v: s.note.v,
+            beta: s.note.beta.into(),
+            label: d8(label),
+            idx: path.index,
+            path: siblings(path),
+            asp: asp.map(|p| (p.index, siblings(p))),
+            change_v: s.change_v,
+            change: match &s.a2 {
+                Some(a2) => ChangeWit::Passed { a2: d8(a2) },
+                None => ChangeWit::Kept { rho2: d8(&s.rho2) },
+            },
+            link: rho_l.map(|r| (s.note.deposit_no, d8(r))),
+            cw: cw.map(|(w, r)| (w, d8(r))),
+            out: payout.map(|(p, w)| out(p, w)).transpose()?,
+        });
+        l.prove(name.op(), stmt, &wit)
+    }
+
+    /// Op 11's.
+    pub(super) fn note_out(
+        l: &Leased<'_>,
+        stmt: &[u8],
+        rho_w: &Elem,
+        p: &Payout,
+        amount: u64,
+    ) -> Result<Vec<u8>> {
+        let wit = Wit::NoteOut(NoteOutWit {
+            rho_w: d8(rho_w),
+            out: out(p, amount)?,
+        });
+        l.prove(PoolName::NoteOut.op(), stmt, &wit)
+    }
+}
+/// A build without a pool proves nothing (its `instance` refused before).
+#[cfg(feature = "pqz-set-n2816-kmax65536")]
+mod wit {
+    use super::*;
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn spend(
+        _: &Leased<'_>,
+        _: PoolName,
+        _: &[u8],
+        s: &Spend,
+        _: &Elem,
+        _: &TreePath,
+        _: Option<&TreePath>,
+        _: Option<&Elem>,
+        _: Option<(u64, &Elem)>,
+        _: Option<(&Payout, u64)>,
+    ) -> Result<Vec<u8>> {
+        let _ = (&s.keys.ask, &s.keys.d_k, &s.a2);
+        Err(Error::PqzSetMismatch)
+    }
+    pub(super) fn note_out(
+        _: &Leased<'_>,
+        _: &[u8],
+        _: &Elem,
+        _: &Payout,
+        _: u64,
+    ) -> Result<Vec<u8>> {
+        Err(Error::PqzSetMismatch)
+    }
+}
+
+/// The readers of a hidden payout, authenticated: the recipient by its request's bundle, the auditor by its registry record.
+pub(super) fn readers(
+    rules: &PqzPoolRules,
+    to: PqzPoolPayoutKeys,
+    auditor: Option<&PqzPoolReaderKey<'_>>,
+) -> Result<PqzPoolPayoutKeys> {
+    if auditor.is_some() != rules.auditor {
+        return Err(Error::Argument);
+    }
+    let a = auditor.map(|a| registered(rules, a)).transpose()?;
+    to.with_auditor(a)
+}
+/// A reader's keys once they are its record's at the token's scope; the opening key only on an opening token, and then needed.
+pub(super) fn registered(
+    rules: &PqzPoolRules,
+    r: &PqzPoolReaderKey<'_>,
+) -> Result<PqzPoolPayoutKeys> {
+    key_on_record(rules.key_scope, r.key, r.open_kem, r.record)?;
+    PqzPoolPayoutKeys::one(
+        r.ua,
+        r.record.version,
+        r.key,
+        opening_key(rules, r.open_kem)?,
+    )
+}
+fn opening_key<'a>(rules: &PqzPoolRules, k: Option<&'a [u8]>) -> Result<Option<&'a [u8]>> {
+    match (rules.opening, k) {
+        (true, None) => Err(Error::Argument),
+        (true, k) => Ok(k),
+        (false, _) => Ok(None),
+    }
+}
+
+impl PqzPoolPayTo<'_> {
+    /// The payer's checks of a hidden payout, then the bundle's keys.
+    fn keys(&self, t: &PqzPoolToken, rules: &PqzPoolRules) -> Result<PqzPoolPayoutKeys> {
+        self.request.payer_check(
+            t,
+            &PqzPoolPayout::HiddenAccount {
+                scope: rules.key_scope,
+                held: self.held,
+                opening: rules.opening,
+            },
+        )?;
+        let b = self.request.bundle.as_ref().ok_or(Error::Argument)?;
+        PqzPoolPayoutKeys::one(
+            self.request.recipient,
+            b.version,
+            &b.pqz_key,
+            opening_key(rules, b.open_kem.as_deref())?,
+        )
+    }
+}
+
+impl PqzPoolRules {
+    /// The rules agreed on, consistent with PQP-0003, and of the form `form` where the command has one.
+    fn check(&self, form: Option<u8>) -> Result<()> {
+        agreed(self.reads_agreed)?;
+        let merged = match self.withdraw_form {
+            1 => true,
+            2 => false,
+            _ => return Err(Error::Argument),
+        };
+        if form.is_some_and(|f| f != self.withdraw_form)
+            || (merged && (self.association || self.auditor_link))
+            || (self.auditor_link && !self.auditor)
+        {
+            return Err(Error::Argument);
+        }
+        Ok(())
+    }
+}
+
+impl PqzPoolSpendArgs<'_> {
+    /// Every public check of a spend paying `pay` (module doc), no key used: the parsed step-1 credit of an own hidden deposit.
+    fn check(&self, h: &Hash, pay: &Pay<'_>) -> Result<Option<SinkCredit>> {
+        let (t, d, n, rules) = (self.token, self.domain, &self.note, &self.rules);
+        if (t.chain_uid, t.token) != (d.chain_uid, d.contract) {
+            return Err(Error::Argument);
+        }
+        if let Some(p) = &self.pass {
+            p.request.payer_check(t, &PqzPoolPayout::Note)?;
+            if !rules.creator
+                || p.shown.payee != payee_terms(p.request)
+                || p.shown.lines != pass_lines(rules.opening, p.hidden_line)
+            {
+                return Err(Error::Argument);
+            }
+        }
+        if self.fee_l != 0 && !rules.auditor_link {
+            return Err(Error::Argument);
+        }
+        // the position: at or above the leaf count there is no leaf, whatever word was handed for it
+        if u64::from(n.path.index) >= n.leaf_count {
+            return Err(Error::Argument);
+        }
+        let trees = Trees::new(h.set, h.m, &t.chain_uid, &t.token);
+        root_known(&trees.path_root(n.path)?, n.roots)?;
+        if n.association.is_some() != rules.association {
+            return Err(Error::Argument);
+        }
+        if let Some((p, roots)) = n.association {
+            root_known(&trees.path_root(p)?, roots)?;
+        }
+        if let PqzPoolOpening::PublicDeposit { denomination, .. } = &n.opening {
+            self.shown_change(*denomination, pay)?;
+        }
+        n.opening.check(d, &n.path.leaf)
+    }
+
+    /// What leaves the note.
+    fn spent(&self, pay: &Pay<'_>) -> Result<u64> {
+        let [w, fee_b] = pay.amounts();
+        [fee_b, self.fee, self.fee_l]
+            .iter()
+            .try_fold(w, |s, x| s.checked_add(*x))
+            .ok_or(Error::Argument)
+    }
+
+    /// `Argument` for a value `v` that does not cover the spend, and for a pass whose shown change is not `v` less the spend.
+    fn shown_change(&self, v: u64, pay: &Pay<'_>) -> Result<()> {
+        let change = v.checked_sub(self.spent(pay)?).ok_or(Error::Argument)?;
+        match &self.pass {
+            Some(p) if p.shown.change != change => Err(Error::Argument),
+            _ => Ok(()),
+        }
+    }
+}
+
+impl PqzPoolSpend {
+    /// The public withdraw (op 9, PQP-0026) of `amount` to `recipient`, proved; nothing signs it. The answer's `op` is the
+    /// entry's `PqzPoolWithdraw`. With the auditor link the payout waits for the link transaction.
+    ///
+    /// Nothing derived, sealed or proved on: `Argument` for reads the caller does not state agreed, a pass outside `CREATOR`, of
+    /// a passed note, or whose shown payee, change value or line differs, a position at or above the leaf count, a root that is
+    /// not the token's, a note its source does not open at that leaf, a value below the spend; `PqzSetMismatch`,
+    /// `AnonRequestForeign`, `KemHashMismatch`, `KemCheck`, the request's; then `Rng`, `KeyRevoked`, `InternalFault`.
+    ///
+    /// Only the spend handle has it, as every call of this module:
+    /// ```compile_fail,E0599
+    /// let _ = scaas_ua::facade::pqz_pool::PqzPoolFull::prove_withdraw;
+    /// ```
+    /// ```no_run
+    /// let _ = scaas_ua::facade::pqz_pool::PqzPoolSpend::prove_withdraw;
+    /// ```
+    pub fn prove_withdraw(
+        &self,
+        a: &PqzPoolSpendArgs<'_>,
+        recipient: [u8; 32],
+        amount: u64,
+    ) -> Result<PqzPoolWithdrawBuilt> {
+        a.rules.check(None)?;
+        self.spend(a, recipient, &Pay::Public(amount))
+    }
+
+    /// Step A (op 9, PQP-0028) of a hidden withdraw of `amount` to the UA of the request `to`, `fee_b` kept for step B, on a
+    /// token of the two-step form. The request's payout checks come first: a note-only request, or one whose bundle does not
+    /// check, is refused before the note is spent. The refusals are [`PqzPoolSpend::prove_withdraw`]'s.
+    /// ```compile_fail,E0599
+    /// let _ = scaas_ua::facade::pqz_pool::PqzPoolFull::prove_withdraw_step_a;
+    /// ```
+    /// ```no_run
+    /// let _ = scaas_ua::facade::pqz_pool::PqzPoolSpend::prove_withdraw_step_a;
+    /// ```
+    pub fn prove_withdraw_step_a(
+        &self,
+        a: &PqzPoolSpendArgs<'_>,
+        to: &PqzPoolPayTo<'_>,
+        amount: u64,
+        fee_b: u64,
+    ) -> Result<PqzPoolWithdrawBuilt> {
+        to.keys(a.token, &a.rules)?;
+        a.rules.check(Some(2))?;
+        self.spend(a, to.request.recipient, &Pay::StepA { amount, fee_b })
+    }
+
+    /// The merged hidden withdraw (op 10, PQP-0027) of `amount` to the UA of the request `to`, encrypted to the bundle's key and,
+    /// where the token has one, the `auditor`'s, on a token whose `poolWithdrawForm()` word is 1. The refusals are
+    /// [`PqzPoolSpend::prove_withdraw`]'s, and `Argument` for an auditor's key that is not its record's, `KemCheck` for an
+    /// opening key no encapsulation takes.
+    /// ```compile_fail,E0599
+    /// let _ = scaas_ua::facade::pqz_pool::PqzPoolFull::prove_withdraw_hidden;
+    /// ```
+    /// ```no_run
+    /// let _ = scaas_ua::facade::pqz_pool::PqzPoolSpend::prove_withdraw_hidden;
+    /// ```
+    pub fn prove_withdraw_hidden(
+        &self,
+        a: &PqzPoolSpendArgs<'_>,
+        to: &PqzPoolPayTo<'_>,
+        auditor: Option<&PqzPoolReaderKey<'_>>,
+        amount: u64,
+    ) -> Result<PqzPoolWithdrawBuilt> {
+        let keys = to.keys(a.token, &a.rules)?;
+        a.rules.check(Some(1))?;
+        let keys = readers(&a.rules, keys, auditor)?;
+        self.spend(
+            a,
+            to.request.recipient,
+            &Pay::Hidden {
+                amount,
+                keys: &keys,
+            },
+        )
+    }
+
+    fn spend(
+        &self,
+        a: &PqzPoolSpendArgs<'_>,
+        recipient: Word,
+        pay: &Pay<'_>,
+    ) -> Result<PqzPoolWithdrawBuilt> {
+        let (t, rules, path) = (a.token, &a.rules, a.note.path);
+        let h = Hash::of(t)?;
+        a.note.opening.one_wallet(self)?;
+        let credit = a.check(&h, pay)?;
+        if credit.as_ref().is_some_and(|s| s.from_ua != self.0.ua) {
+            return Err(Error::Argument);
+        }
+        self.0.leased(|l| {
+            // the note, held to its leaf
+            let note = l.note(&h, t, &a.note.opening, path.index, credit.as_ref())?;
+            let keys = l.spend_keys(&h, note.version, note.k)?;
+            let trees = Trees::new(h.set, h.m, &t.chain_uid, &t.token);
+            let label = trees.label(note.deposit_no);
+            if h.leaf(note.v, note.beta, &label, &keys.a, &note.rho)? != path.leaf {
+                return Err(Error::Argument);
+            }
+            if let Some((p, _)) = a.note.association {
+                if p.leaf != trees.association_leaf(&label)? {
+                    return Err(Error::Argument);
+                }
+            }
+            a.shown_change(note.v, pay)?;
+            if let Some(p) = &a.pass {
+                // an opening token's payee checks the line's step-1 credit with this seed, and must be able to
+                let has = *note.seed_leg != [0; 32];
+                if rules.opening && has != p.hidden_line {
+                    return Err(Error::Argument);
+                }
+            }
+
+            // the change
+            let salt = fresh_salt(None)?;
+            let a2 = a.pass.as_ref().map(|p| p.request.a_k);
+            let free = |nf: &Elem| l.el(h.set, &Line::RhoChange(spent_id(t, nf, salt)));
+            let spent = a.spent(pay)?;
+            let s = h.spend(
+                rules.creator,
+                path.index,
+                &label,
+                note,
+                keys,
+                salt,
+                spent,
+                a2,
+                free,
+            )?;
+            let id = spent_id(t, &s.nf, salt);
+            let delivery = match &a.pass {
+                None => {
+                    json!({"kemScheme": 0, "kemCt": "0x", "sealedNote": "0x", "creatorMemo": "0x"})
+                }
+                Some(p) => {
+                    let sealed = Sealed {
+                        v: s.change_v,
+                        beta: s.beta2,
+                        rho: Zeroizing::new(*s.rho2),
+                        deposit_no: s.note.deposit_no.into(),
+                        k: p.request.k,
+                        seed_leg: Zeroizing::new(if rules.opening {
+                            *s.note.seed_leg
+                        } else {
+                            [0; 32]
+                        }),
+                    };
+                    let memo = MemoId::Passed { nf: s.nf, salt };
+                    let d = l.seal(p.request, t, sealed, &s.change_leaf, &memo)?;
+                    json!({"kemScheme": 1, "kemCt": to_hex(&d.kem_ct), "sealedNote": to_hex(&d.sealed_note),
+                        "creatorMemo": to_hex(&d.creator_memo)})
+                }
+            };
+            let rho_l = rules
+                .auditor_link
+                .then(|| l.el(h.set, &Line::RhoL(id.clone())))
+                .transpose()?;
+            let link = rho_l
+                .as_ref()
+                .map(|r| link_commitment(h.set, h.m, &h.pi, r, s.note.deposit_no))
+                .transpose()?
+                .map(|c| (c, a.fee_l));
+            let terms = Terms {
+                t,
+                chain_id: u64_word(a.domain.chain_id),
+                rules: *rules,
+                sender: a.sender,
+                fee: a.fee,
+                recipient,
+                root: trees.path_root(path)?,
+                asp_root: a
+                    .note
+                    .association
+                    .map(|(p, _)| trees.path_root(p))
+                    .transpose()?,
+                link,
+                delivery,
+            };
+
+            // the payout, then the one proof
+            let asp = a.note.association.map(|(p, _)| p);
+            let prove = |stmt: &[u8], cw, payout| {
+                wit::spend(
+                    l,
+                    pay.name(),
+                    stmt,
+                    &s,
+                    &label,
+                    path,
+                    asp,
+                    rho_l.as_deref(),
+                    cw,
+                    payout,
+                )
+            };
+            let (op, stmt, proof, out) = match pay {
+                Pay::Public(w) => {
+                    let (op, stmt) = terms.build(&h, &s, &Paid::Public(*w))?;
+                    let proof = prove(&stmt, None, None)?;
+                    (op, stmt, proof, None)
+                }
+                Pay::StepA { amount, fee_b } => {
+                    let rho_w = l.el(h.set, &Line::RhoW(id.clone()))?;
+                    let paid = Paid::StepA {
+                        cw: amount_commitment(h.set, h.m, &h.pi, *amount, &rho_w)?,
+                        w_memo: l.w_memo(h.set, &id, amount.to_be_bytes())?,
+                        fee_b: *fee_b,
+                    };
+                    let (op, stmt) = terms.build(&h, &s, &paid)?;
+                    let proof = prove(&stmt, Some((*amount, &*rho_w)), None)?;
+                    (op, stmt, proof, None)
+                }
+                Pay::Hidden { amount, keys } => {
+                    let op = PayoutOp::Withdraw {
+                        salt,
+                        amount: *amount,
+                    };
+                    let p = l.payout(t, &op, &s.nf, keys)?;
+                    let (out, hash) = PqzPoolOutput::of(&p)?;
+                    let (op, stmt) = terms.build(&h, &s, &paid_to(keys, &p, hash)?)?;
+                    let proof = prove(&stmt, None, Some((&p, *amount)))?;
+                    (op, stmt, proof, Some(out))
+                }
+            };
+            Ok(PqzPoolWithdrawBuilt {
+                op,
+                stmt,
+                proof,
+                out,
+            })
+        })
+    }
+
+    /// Step B (op 11, PQP-0028) of the landed step A `a.record`, to its recipient at the key version given: the salt and the
+    /// amount are the record's, the amount held to `cw` first (module doc), so it is built again after a rotation or a restart
+    /// with nothing kept.
+    ///
+    /// Nothing encrypted, sealed, proved or answered on: `Argument` for reads not agreed, a token of the merged form, a
+    /// recipient that is not the record's, a reader's key that is not its record's, a record that is not this seed's under its
+    /// nullifier and salt, an amount or a `wMemo` its `cw` does not commit to; the request's codes; `KemCheck`;
+    /// `PqzSeedReused`, `PqzSealerUnusable` of an opening token; `Rng`, `KeyRevoked`, `InternalFault`.
+    /// ```compile_fail,E0599
+    /// let _ = scaas_ua::facade::pqz_pool::PqzPoolFull::prove_withdraw_step_b;
+    /// ```
+    /// ```no_run
+    /// let _ = scaas_ua::facade::pqz_pool::PqzPoolSpend::prove_withdraw_step_b;
+    /// ```
+    pub fn prove_withdraw_step_b(&self, a: &PqzPoolStepBArgs<'_>) -> Result<PqzPoolWithdrawBuilt> {
+        let (t, d, r) = (a.token, a.domain, a.record);
+        let to = match &a.to {
+            PqzPoolStepBTo::Request(p) => p.keys(t, &a.rules)?,
+            PqzPoolStepBTo::Registered(k) => registered(&a.rules, k)?,
+        };
+        a.rules.check(Some(2))?;
+        let h = Hash::of(t)?;
+        if (t.chain_uid, t.token) != (d.chain_uid, d.contract) || to.recipient() != r.recipient {
+            return Err(Error::Argument);
+        }
+        let keys = readers(&a.rules, to, a.auditor.as_ref())?;
+        self.0.leased(|l| {
+            let (checked, rho_w) = l.checked_step_a(&h, t, r, a.amount)?;
+            let amount = checked.amount();
+            let p = l.payout(t, &PayoutOp::StepB(checked), &r.nullifier, &keys)?;
+            let (out, hash) = PqzPoolOutput::of(&p)?;
+            let (op, stmt) = step_b_build(
+                t,
+                u64_word(d.chain_id),
+                &h,
+                &r.nullifier,
+                &r.cw,
+                &a.sender,
+                &paid_to(&keys, &p, hash)?,
+            )?;
+            let proof = wit::note_out(l, &stmt, &rho_w, &p, amount)?;
+            Ok(PqzPoolWithdrawBuilt {
+                op,
+                stmt,
+                proof,
+                out: Some(out),
+            })
+        })
+    }
+}
+
+/// The payout `p` to `keys` as a statement holds it.
+fn paid_to<'a>(
+    keys: &'a PqzPoolPayoutKeys,
+    p: &'a Payout,
+    openings_hash: Word,
+) -> Result<Paid<'a>> {
+    let (key_version, pk_r, pk_a) = keys.stated();
+    Ok(Paid::Hidden {
+        key_version,
+        pk_r,
+        pk_a,
+        u: &p.enc.u[..],
+        v_r: p.enc.vs.first().ok_or(Error::InternalFault)?,
+        v_a: p.enc.vs.get(1).map(|v| &v[..]),
+        openings_hash,
+    })
+}
