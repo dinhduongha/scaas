@@ -1415,3 +1415,127 @@ fn a_rollover_accounts_for_each_index() {
     );
     assert_eq!((theirs.n(), h.secret_loads()), (0, 0));
 }
+
+/// A request of `cmd` for `ua`'s first debit on token `T1`: its account holds one TRIVIAL entry of 100, its registered key `pk`.
+fn plain_request(cmd: &str, ua: &[u8; 32], pk: &[u8], to: &[u8]) -> Value {
+    let x = |b: &[u8]| format!("0x{}", hex::encode(b));
+    let word = |at: usize, v: &[u8]| {
+        let mut w = [0u8; 32];
+        w[32 - at - v.len()..32 - at].copy_from_slice(v);
+        x(&w)
+    };
+    let zero = x(&[0; 32]);
+    let ptr = [0x9e; 20];
+    let mut r = serde_json::json!({
+        "chainUid": x(&CU), "token": x(&T1), "block": 7, "psid": x(&st::PQZL_ID), "pqzVerifyMode": 1,
+        "blobs": [{"address": x(&ptr), "code": x(&[&[0u8][..], pk].concat())}],
+        "keyRecord": word(0, &ptr), "ua": x(ua),
+        "account": [word(0, &1u64.to_be_bytes()), zero, zero, zero],
+        "pending": [{"index": 0, "word": x(&TRIVIAL)}], "accWords": [],
+        "sendCounterWord": zero, "keyVersion": 0, "keyVersions": zero,
+        "chainId": 22779, "registry": x(&[0x4e; 20]), "fee": 0, "validUntilBlock": 5000, "shieldIn": 0,
+        "envelopeBinding": x(&[0xEB; 32]),
+    });
+    let own = match cmd {
+        "proveTransfer" => {
+            serde_json::json!({"toUA": x(&[0xB0; 32]), "pkT": x(to), "amount": 9, "mode": "BUNDLE"})
+        }
+        "proveTransferMulti" => serde_json::json!({"mode": "BUNDLE",
+            "legs": [{"pk": x(to), "ua": x(&[0xB0; 32]), "amount": 9}]}),
+        "proveBurn" => serde_json::json!({"amount": 9, "recipient": x(&[0x77; 32])}),
+        _ => serde_json::json!({}),
+    };
+    r.as_object_mut()
+        .unwrap()
+        .extend(own.as_object().unwrap().clone());
+    r
+}
+
+/// Commit 5: the key of a token without the opening proves the facade's debits of its own token under `PQZL_ID`, once the
+/// token's raw slot 0 says `OFFCHAIN`, own key, no opening and slot 2 `PQZL_ID`. Each word, the token, the chain and the
+/// command changed alone: refused before any key use.
+#[test]
+fn a_token_key_without_the_opening() {
+    use scaas_ua::facade::pqz::{AcceptTokenKeyExposure, PqzTokenKey};
+    fn uses() -> usize {
+        #[cfg(feature = "vectors")]
+        return scaas_ua::facade::pqz::vectors_key_uses();
+        #[cfg(not(feature = "vectors"))]
+        0
+    }
+    let (alice, bob) = (who(ALICE), who(BOB));
+    let at = |token: &[u8; 20], cu: &[u8; 32]| -> PqzTokenKey {
+        let ok = AcceptTokenKeyExposure;
+        alice
+            .w
+            .pqz_token_key_without_opening(0, 0, cu, token, 0, ok)
+            .unwrap()
+    };
+    let k = at(&T1, &CU);
+    assert_eq!(k.pk(), alice.at(Some(T1), 0).pk(), "K3-0002: one seed");
+    let to = bob.at(Some(T1), 0).pk();
+    let req = |cmd: &str| plain_request(cmd, &alice.ua, &k.pk(), &to);
+    let run = |k: &PqzTokenKey, cmd: &str, s0, s2: &[u8; 32], r: &Value| {
+        k.call(cmd, &s0, s2, r.to_string().as_bytes())
+    };
+    let s0 = slot0(1, 1, 0);
+    for (cmd, op) in [
+        ("proveTransfer", 1),
+        ("proveTransferMulti", 7),
+        ("proveBurn", 2),
+        ("proveRefresh", 2),
+    ] {
+        let out: Value =
+            serde_json::from_str(&run(&k, cmd, s0, &st::PQZL_ID, &req(cmd)).unwrap()).unwrap();
+        let (stmt, proof) = (b(&out["stmt"]), b(&out["proof"]));
+        assert_eq!(stmt[32..64], st::PQZL_ID, "{cmd}");
+        assert!(
+            matches!(pqzl::verify_fast(op, &stmt, &proof), Ok(true)),
+            "{cmd}"
+        );
+        let before = uses();
+        let r = req(cmd);
+        for (s0, why) in [
+            (slot0(0, 1, 0), "PRECOMPILE"),
+            (slot0(1, 0, 0), "a shared key"),
+            (slot0(1, 1, 1), "the opening"),
+            (slot0(1, 1, 2), "no flag"),
+            ([0; 32], "no word"),
+        ] {
+            let e = run(&k, cmd, s0, &st::PQZL_ID, &r).err();
+            assert_eq!(e, Some(Error::Argument), "{cmd}: {why}");
+        }
+        let split = run(&k, cmd, s0, &PQZL_SPLIT_ID, &r).err();
+        assert_eq!(split, Some(Error::PqzSetMismatch), "{cmd}: slot 2");
+        let mut r2 = r.clone();
+        r2["psid"] = format!("0x{}", hex::encode(PQZL_SPLIT_ID)).into();
+        let split = run(&k, cmd, s0, &st::PQZL_ID, &r2).err();
+        assert_eq!(split, Some(Error::PqzSetMismatch), "{cmd}: psid");
+        for (field, other) in [("token", vec![0xa2; 20]), ("chainUid", vec![0xC6; 32])] {
+            let mut r2 = r.clone();
+            r2[field] = format!("0x{}", hex::encode(other)).into();
+            let e = run(&k, cmd, s0, &st::PQZL_ID, &r2).err();
+            assert_eq!(e, Some(Error::Argument), "{cmd}: another {field}");
+        }
+        assert_eq!(uses(), before, "{cmd}: refused before any key use");
+    }
+    // a well-formed `balance` request: the command alone is refused
+    let r = req("proveRefresh");
+    let mut read = r.clone();
+    read.as_object_mut().unwrap().retain(|k, _| {
+        ![
+            "chainId",
+            "registry",
+            "fee",
+            "validUntilBlock",
+            "shieldIn",
+            "envelopeBinding",
+        ]
+        .contains(&k.as_str())
+    });
+    let e = run(&k, "balance", s0, &st::PQZL_ID, &read).err();
+    assert_eq!(e, Some(Error::Argument), "balance: not a debit");
+    alice.w.lock();
+    let e = run(&k, "proveRefresh", s0, &st::PQZL_ID, &r).err();
+    assert_eq!(e, Some(Error::KeyRevoked));
+}

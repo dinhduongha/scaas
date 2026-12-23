@@ -88,6 +88,8 @@ use zeroize::{Zeroize, Zeroizing};
 pub(crate) mod opening;
 /// Path (B), the proof path (no-oracle spec §4.14; T20d4).
 mod proven;
+pub(crate) mod token_key;
+pub use token_key::{AcceptTokenKeyExposure, PqzTokenKey};
 
 // one parameter set per build (owner 2026-10-21): pqz-stmt refuses two, and silently takes n2048-kmax1024 for none
 const _: () = assert!(

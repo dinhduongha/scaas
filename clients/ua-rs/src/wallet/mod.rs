@@ -727,6 +727,10 @@ pub(crate) enum KeyId {
     /// `offchain-shared`) / key version (T21 O5 (b), feature `pqz`).
     #[cfg(feature = "pqz")]
     PqzScoped(u32, u32, [u8; 32], [u8; 32], Option<[u8; 20]>, u64),
+    /// The `offchain-token` seed of a token without the opening: account / index / chainUid / token / key version (CTR-PQZ-0037,
+    /// feature `pqz`).
+    #[cfg(feature = "pqz")]
+    PqzToken(u32, u32, [u8; 32], [u8; 20], u64),
 }
 
 /// A mnemonic as clientkeys `normalizeMnemonic` (NFKD, lower case, single spaces), at most 1 KiB and 24 words (spec §9.3),
@@ -1348,6 +1352,30 @@ impl Wallet {
         scope: &crate::pqz3k::Scope,
     ) -> Result<crate::pqz3k::PqzKeyHandle> {
         crate::pqz3k::derive(&self.store, scope)
+    }
+
+    /// The PQZ key of `account` / `index` at key version `version` for one `OFFCHAIN` token that has its own key and **no
+    /// opening** (class `offchain-token`, CTR-PQZ-0037; owner 2026-11-13). Its acceptance is the caller's explicit marker,
+    /// taken per token: the token's verifier can recover the holder's key OF THIS TOKEN, and then every chain observer reads
+    /// the holder's amounts in it; nothing else is exposed. The handle proves debits of that token only, and only when the
+    /// token's raw words say so ([`crate::facade::pqz::PqzTokenKey::call`]). `WalletLocked` while locked.
+    pub fn pqz_token_key_without_opening(
+        &self,
+        account: u32,
+        index: u32,
+        chain_uid: &[u8; 32],
+        token: &[u8; 20],
+        version: u64,
+        _: crate::facade::pqz::AcceptTokenKeyExposure,
+    ) -> Result<crate::facade::pqz::PqzTokenKey> {
+        crate::facade::pqz::token_key::derive(
+            &self.store,
+            account,
+            index,
+            chain_uid,
+            token,
+            version,
+        )
     }
 
     /// The PQZ key of an `msig` rebuilt from its k-of-n backup (T16a, owner 2026-11-06; [`crate::facade::pqz_backup`]): the
