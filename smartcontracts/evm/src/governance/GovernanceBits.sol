@@ -70,6 +70,16 @@ library GovernanceBits {
     uint8 internal constant AUDITOR = 32;
     /// @dev What the confidential kinds 2, 3, 4, 5, 10, 11, 12, 13 add to their valid and role masks (bit 32).
     uint256 internal constant AUDITOR_BITS = uint256(1) << AUDITOR;
+    /// @dev The taxed confidential payment (spec 2026-12-22-pqz-taxed-payment.md PTX-0007, CTR-GOV-0035, owner 2026-12-22): the two
+    ///      minimums of a hidden relayer fee (`setConfFeeFloors`); a power, no scalar, no scope; any holder, never contract-only,
+    ///      not granted with the issuer seat, never delay-relaxed; chosen at creation, not enableable.
+    uint8 internal constant RELAY_FEE_MIN = 33;
+    /// @dev PTX-0008, CTR-GOV-0036: a seller's tax account (`setTaxAccountOf`); a power, no scalar, no scope; contract-only,
+    ///      an `msig` UA counts (`MSIG_HOLDER_BITS`); not granted with the issuer seat, never delay-relaxed; not enableable. A
+    ///      wrap accepts an underlying token that carries it (its holder moves no balance).
+    uint8 internal constant TAX_ACCOUNT = 34;
+    /// @dev What the kinds that offer the taxed confidential payment (12, 13) add to their valid and role masks (bits 33, 34).
+    uint256 internal constant CONF_TAX_BITS = (uint256(1) << RELAY_FEE_MIN) | (uint256(1) << TAX_ACCOUNT);
     /// @dev The bits `enableFeature` may switch on (spec §5.2): 8, 9, 28, each only where the kind's mask holds it and not
     ///      locked. 8 and 9 are never disabled (`FeatureNotDisableable`). No plain kind's mask holds them.
     uint256 internal constant ENABLEABLE = (1 << ALLOWLIST) | (1 << DENYLIST) | (1 << KYC);
@@ -90,6 +100,9 @@ library GovernanceBits {
     ///      2026-11-05); any other contract-only bit (`RATE_ADJUSTABLE`) still takes a native id with code.
     uint256 internal constant REGULATED_ROLES =
         (1 << FREEZE) | (1 << FORCE) | (1 << PAUSE) | (1 << RECORD) | (1 << MODERATE);
+    /// @dev What the grant check's `msig` clause reads: `REGULATED_ROLES` and bit 34, which is not added to that shared constant
+    ///      (it is also the role and contract-only mask of kinds 8 to 13).
+    uint256 internal constant MSIG_HOLDER_BITS = REGULATED_ROLES | (uint256(1) << TAX_ACCOUNT);
     uint256 internal constant ALWAYS_LOCKED = (1 << PAYABLE) | (1 << BURNABLE) | (1 << RESCUABLE);
 
     // Per kind (CTR-TOK-0022, spec §1.2). No plain kind takes a bit of 5-9 or 28: each refuses them as invalid for the kind;

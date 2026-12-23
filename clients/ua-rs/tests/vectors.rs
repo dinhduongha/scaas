@@ -299,7 +299,7 @@ fn structures() {
     }
 }
 
-/// governance T14: `governance_bit` against the file on disk, every row (a stale compiled-in copy fails here), and none past bit 32 (CTR-GOV-0031: bit 32 `AUDITOR`; round 3s: bit 28 `KYC`; CTR-DEX-0032: bit 29 `CLOSED_MARKETS`; round 3zb + 3zc: bits 30 `BURNER`, 31 `SUPPLY_CAP_ADJUSTABLE`)
+/// governance T14: `governance_bit` against the file on disk, every row (a stale compiled-in copy fails here), and none past bit 34 (CTR-GOV-0035, -0036: bits 33 `RELAY_FEE_MIN`, 34 `TAX_ACCOUNT`; CTR-GOV-0031: bit 32 `AUDITOR`; round 3s: bit 28 `KYC`; CTR-DEX-0032: bit 29 `CLOSED_MARKETS`; round 3zb + 3zc: bits 30 `BURNER`, 31 `SUPPLY_CAP_ADJUSTABLE`)
 /// (ua-mtx-merge T34: bit 22 `OPERATOR_TRANSFER`, CTR-GOV-0020; T39 / T41: bit 23 `TAX`; 3h T61: bit 24 `PQZ_PROOF`; 3l: bits 25-27,
 /// the hybrids' wrap controls).
 #[test]
@@ -310,7 +310,7 @@ fn governance_bits_rows() {
     );
     let v: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     let rows = v["bits"].as_array().unwrap();
-    assert_eq!(rows.len(), 33); // 3l: 24 -> 28 (bit 24 was already in the file; 25, 26, 27); round 3s: -> 29 (bit 28 KYC); CTR-DEX-0032: -> 30 (bit 29 CLOSED_MARKETS); 3zb + 3zc: -> 32 (30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE); CTR-GOV-0031: -> 33 (32 AUDITOR)
+    assert_eq!(rows.len(), 35); // 3l: 24 -> 28 (bit 24 was already in the file; 25, 26, 27); round 3s: -> 29 (bit 28 KYC); CTR-DEX-0032: -> 30 (bit 29 CLOSED_MARKETS); 3zb + 3zc: -> 32 (30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE); CTR-GOV-0031: -> 33 (32 AUDITOR); CTR-GOV-0035, -0036: -> 35 (33 RELAY_FEE_MIN, 34 TAX_ACCOUNT)
     for bit in 0..=255u8 {
         match (rows.get(bit as usize), governance_bit(bit)) {
             (Some(row), Some(ours)) => assert_eq!(

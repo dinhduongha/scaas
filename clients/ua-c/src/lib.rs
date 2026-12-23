@@ -584,7 +584,7 @@ pub extern "C" fn scaas_ua_kind_tag_string(
 }
 
 /// Governance bit `bit`'s row of `governance_bits.json` (spec 2026-11-02-governance §1.2) as JSON, `{bit, name, type, sentences}`
-/// (NUL-terminated; `*out_len` counts the NUL). Bits 0-32; any other bit is `SCAAS_UA_ERR_ARGUMENT` (33-127 free, 128-255 the
+/// (NUL-terminated; `*out_len` counts the NUL). Bits 0-34; any other bit is `SCAAS_UA_ERR_ARGUMENT` (35-127 free, 128-255 the
 /// application's `bitLabel`).
 #[no_mangle]
 pub extern "C" fn scaas_ua_governance_bit(

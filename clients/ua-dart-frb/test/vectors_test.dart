@@ -1256,15 +1256,15 @@ void main() {
     }
   });
 
-  // governance T14: governanceBit against governance_bits.json on disk, every row; past bit 32 UAArgument (3h T61: bit 24 PQZ_PROOF; group 3l: bits 25-27)
+  // governance T14: governanceBit against governance_bits.json on disk, every row; past bit 34 UAArgument (3h T61: bit 24 PQZ_PROOF; group 3l: bits 25-27)
   test('governance bits rows', () {
     final v = jsonDecode(File('$vectors/../governance/governance_bits.json').readAsStringSync()) as Map;
     final rows = v['bits'] as List;
-    expect(rows.length, 33); // round 3s: bit 28 KYC; CTR-DEX-0032: bit 29 CLOSED_MARKETS; round 3zb + 3zc: bits 30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE; CTR-GOV-0031: bit 32 AUDITOR
+    expect(rows.length, 35); // CTR-GOV-0035, -0036: bits 33, 34; round 3s: bit 28 KYC; CTR-DEX-0032: bit 29 CLOSED_MARKETS; round 3zb + 3zc: bits 30 BURNER, 31 SUPPLY_CAP_ADJUSTABLE; CTR-GOV-0031: bit 32 AUDITOR
     for (final r in rows) {
       expect(jsonDecode(governanceBit(bit: r['bit'] as int)), r, reason: 'bit ${r['bit']}');
     }
-    for (final bit in [33, 127, 128, 255, 256, -1]) {
+    for (final bit in [35, 127, 128, 255, 256, -1]) {
       expect(errCode(() => governanceBit(bit: bit)), 'UAArgument', reason: '$bit');
     }
   });

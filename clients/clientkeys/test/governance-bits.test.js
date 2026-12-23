@@ -48,6 +48,8 @@ test("governance_bits.json: the regulated rows carry their kinds and holder rule
     30: [[0, 2, 4, 8, 10, 12], "any"],
     31: [[1, 3, 5, 9, 11, 13], undefined],
     32: [[2, 3, 4, 5, 10, 11, 12, 13], "any"],
+    33: [[12, 13], "any"],
+    34: [[12, 13], "contractOrMsig"],
   };
   for (const row of v.bits) {
     const w = want[row.bit];
@@ -58,21 +60,38 @@ test("governance_bits.json: the regulated rows carry their kinds and holder rule
   // CTR-DEX-0032: bit 29 `CLOSED_MARKETS` (the DEX's capability, no kinds row) the last row
   // round 3zb + 3zc (CTR-GOV-0029, CTR-GOV-0030): bit 30 `BURNER` (a power), bit 31 `SUPPLY_CAP_ADJUSTABLE` (a capability) the last row;
   // `sentences.wrapCap`, selected by `maxWrapSupply() != 0`
-  // the setAuditor round (CTR-GOV-0031): bit 32 `AUDITOR` (a power of the confidential kinds, any holder) the last row, its four
+  // the setAuditor round (CTR-GOV-0031): bit 32 `AUDITOR` (a power of the confidential kinds, any holder), its four
   // sentences and the rule that selects them (`sentencesWhen`)
-  assert.equal(v.bits.at(-1).bit, 32, "bit 32 AUDITOR is the last row (CTR-GOV-31)");
+  // CTR-GOV-0035, CTR-GOV-0036: bits 33 `RELAY_FEE_MIN` (any holder) and 34 `TAX_ACCOUNT` (contract-only, an `msig` UA counts), kinds
+  // 12 and 13, the last rows; bit 23's sentence of those kinds names its confidential powers
+  assert.equal(v.bits.at(-1).bit, 34, "bit 34 TAX_ACCOUNT is the last row (CTR-GOV-0036)");
+  assert.deepEqual(Object.keys(v.bits[23].sentences), ["all", "confidential"]);
+  for (const k of ["kinds 12 and 13", "tax classes", "default tax account", "minAmt"])
+    assert.ok(v.bits[23].sentences.confidential.includes(k), k);
+  assert.ok(v.sentences.msig.includes("34"), "bit 34's holder rule");
   assert.deepEqual(
     v.bits.slice(25).map((r) => r.name),
-    ["WRAP_LIMIT", "WRAP_LIST", "REDEEMER", "KYC", "CLOSED_MARKETS", "BURNER", "SUPPLY_CAP_ADJUSTABLE", "AUDITOR"],
+    [
+      "WRAP_LIMIT",
+      "WRAP_LIST",
+      "REDEEMER",
+      "KYC",
+      "CLOSED_MARKETS",
+      "BURNER",
+      "SUPPLY_CAP_ADJUSTABLE",
+      "AUDITOR",
+      "RELAY_FEE_MIN",
+      "TAX_ACCOUNT",
+    ],
   );
   assert.deepEqual(
     v.bits.slice(29).map((r) => r.type),
-    ["capability", "power", "capability", "power"],
+    ["capability", "power", "capability", "power", "power", "power"],
   );
   assert.deepEqual(Object.keys(v.bits[32].sentences), ["all", "atOnce", "singleKey", "locked"]);
   assert.ok(v.bits[32].sentences.all.includes("{auditorDelay}"), "the delay is a value read on chain");
   for (const k of ["atOnce", "singleKey", "locked"]) assert.ok(v.bits[32].sentencesWhen.includes(k), k);
-  assert.ok(v.note.includes("Bits 33-127 are free"));
+  assert.ok(v.note.includes("Bits 35-127 are free"));
   for (const k of ["wrapCap", "wrapCapWhen"]) assert.ok(v.sentences[k], k);
   for (const b of [8, 9])
     assert.deepEqual([v.bits[b].type, Object.keys(v.bits[b].sentences).includes("enableable")], ["power", true]);

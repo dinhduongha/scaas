@@ -46,18 +46,17 @@ abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, RegulatedBa
     }
 
     function _validBits() internal pure override(GovernanceBaseCore, NormalPqzTokenCore) returns (uint256) {
-        return
-            GovernanceBits.NORMAL_BITS | REG_BITS_CONFIDENTIAL | GovernanceBits.PQZ_KIND_BITS
-                | GovernanceBits.AUDITOR_BITS;
+        return GovernanceBits.NORMAL_BITS | REG_BITS_CONFIDENTIAL | GovernanceBits.PQZ_KIND_BITS
+            | GovernanceBits.AUDITOR_BITS | GovernanceBits.CONF_TAX_BITS;
     }
 
     function _roleBits() internal pure override(MetaTokenBase, NormalPqzTokenCore) returns (uint256) {
         return GovernanceBits.NORMAL_ROLES | REG_ROLES_CONFIDENTIAL | GovernanceBits.PQZ_KIND_BITS
-            | GovernanceBits.AUDITOR_BITS;
+            | GovernanceBits.AUDITOR_BITS | GovernanceBits.CONF_TAX_BITS;
     }
 
     function _contractOnlyBits() internal pure override returns (uint256) {
-        return REG_CONTRACT_ONLY;
+        return REG_CONTRACT_ONLY | (uint256(1) << GovernanceBits.TAX_ACCOUNT);
     }
 
     function _initRaw(bytes calldata initArgs) internal override(MetaTokenBase, RegulatedBase) {

@@ -46,16 +46,16 @@ abstract contract WrappedPqzRegulatedTokenCore is WrappedPqzTokenCore, Regulated
 
     function _validBits() internal pure override(GovernanceBaseCore, WrappedPqzTokenCore) returns (uint256) {
         return GovernanceBits.WRAPPED_BITS | REG_BITS_CONFIDENTIAL | GovernanceBits.PQZ_KIND_BITS
-            | GovernanceBits.AUDITOR_BITS;
+            | GovernanceBits.AUDITOR_BITS | GovernanceBits.CONF_TAX_BITS;
     }
 
     function _roleBits() internal pure override(MetaTokenBase, WrappedPqzTokenCore) returns (uint256) {
         return GovernanceBits.WRAPPED_ROLES | REG_ROLES_CONFIDENTIAL | GovernanceBits.PQZ_KIND_BITS
-            | GovernanceBits.AUDITOR_BITS;
+            | GovernanceBits.AUDITOR_BITS | GovernanceBits.CONF_TAX_BITS;
     }
 
     function _contractOnlyBits() internal pure override(MetaTokenBase, WrappedPqzTokenCore) returns (uint256) {
-        return GovernanceBits.WRAPPED_CONTRACT_ONLY | REG_CONTRACT_ONLY;
+        return GovernanceBits.WRAPPED_CONTRACT_ONLY | REG_CONTRACT_ONLY | (uint256(1) << GovernanceBits.TAX_ACCOUNT);
     }
 
     function _initRaw(bytes calldata initArgs) internal override(RegulatedBase, WrappedPqzTokenCore) {

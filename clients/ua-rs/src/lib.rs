@@ -398,7 +398,7 @@ pub(crate) fn keccak(parts: &[&[u8]]) -> [u8; 32] {
 pub const GOVERNANCE_BITS_JSON: &str =
     include_str!("../../../smartcontracts/vectors/governance/governance_bits.json");
 
-/// Governance bit `bit`'s row as the file's JSON object, `{bit, name, type, sentences}` (bit 32's also `sentencesWhen`): rows 0-32; `None` past them (bits 33-127
+/// Governance bit `bit`'s row as the file's JSON object, `{bit, name, type, sentences}` (bit 32's also `sentencesWhen`): rows 0-34; `None` past them (bits 35-127
 /// are free, bits 128-255 the application contract's own, labelled by its `bitLabel(bit)`).
 pub fn governance_bit(bit: u8) -> Option<&'static str> {
     let head = format!("{{\"bit\": {bit}, ");
