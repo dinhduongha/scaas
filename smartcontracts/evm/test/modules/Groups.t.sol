@@ -50,6 +50,9 @@ contract GroupsTest is Test {
         "unfreeze",
         "unpause"
     ];
+    /// The taxed confidential payment's configuration (`IConfidentialTax`, PTX-0005 to PTX-0008): R too, on kinds 12 and 13 only.
+    string[5] internal confTaxNames =
+        ["setConfTaxClass", "retireConfTaxClass", "confTaxClasses", "confTaxClass", "liveTaxClassCount"];
     /// S on 5, 12 and 13: the PQZ state, the four setters and the views but `verifyTransferAmount`; on 13 without `underlyings`
     /// (kind 13 restates it from the wrapped layer: its W holds it); on 12 (owner 2026-11-13) without the three wrap-only
     /// entries at the end (`unshieldUnwrapStatement`, `unwrapBinding`, `underlyings`).
@@ -213,7 +216,11 @@ contract GroupsTest is Test {
             }
             assertTrue(r != type(uint256).max, string.concat(faces[k], ": R"));
             string[] memory rs = _entries(kindModuleNames(k)[r]);
-            assertEq(rs.length, rNames.length, string.concat(faces[k], "R: the regulated entries and no other"));
+            uint256 tax = k >= 12 ? confTaxNames.length : 0;
+            assertEq(rs.length, rNames.length + tax, string.concat(faces[k], "R: the regulated entries and no other"));
+            for (uint256 i; i < tax; ++i) {
+                assertTrue(_has(rs, confTaxNames[i]), string.concat(faces[k], "R: ", confTaxNames[i]));
+            }
             for (uint256 i; i < rNames.length; ++i) {
                 assertTrue(_has(rs, rNames[i]), string.concat(faces[k], "R: ", rNames[i]));
             }

@@ -4458,6 +4458,11 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             "poolExclude(uint64,bytes32,(uint256,uint256)[],bytes32)"
         }];
         let pool_kind = kind.contains("Zether") || kind.contains("PqzRegulated");
+        // the taxed confidential payment's configuration (PTX-0005 to PTX-0008), kinds 12, 13: the router relays each setter
+        let conf_tax = [
+            "setConfTaxClass(uint8,uint8,uint32,uint32,bool,uint64,bytes32)",
+            "retireConfTaxClass(uint8,bytes32)",
+        ];
         assert_eq!(
             added
                 .keys()
@@ -4466,6 +4471,11 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             controls
                 .into_iter()
                 .chain(pool_exclude.into_iter().filter(|_| pool_kind))
+                .chain(
+                    conf_tax
+                        .into_iter()
+                        .filter(|_| kind.contains("PqzRegulated"))
+                )
                 .collect(),
             "{kind}"
         );
@@ -5271,7 +5281,8 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     const ROWED: usize = 380;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
     const EXEMPT: usize = 210;
-    const GOVERNED: usize = 321;
+    // pqz-tax C3: GOVERNED 321 -> 325, `setConfTaxClass`, `retireConfTaxClass` on the kinds 12 and 13 (no node row: their router ops)
+    const GOVERNED: usize = 325;
 
     /// As [`bound`], `registry()` answering `registry` (`Address::ZERO`: the UA ledger off, R9).
     async fn bound_with_registry(uid: B256, registry: Address) -> ChainCfg {

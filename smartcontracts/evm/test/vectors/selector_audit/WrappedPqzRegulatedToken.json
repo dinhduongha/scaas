@@ -491,6 +491,16 @@
    "error": "MissingRole(uint8,bytes32)"
   },
   {
+   "sig": "setConfTaxClass(uint8,uint8,uint32,uint32,bool,uint64,bytes32)",
+   "class": "BIT(23)",
+   "error": "MissingRole(uint8,bytes32)"
+  },
+  {
+   "sig": "retireConfTaxClass(uint8,bytes32)",
+   "class": "BIT(23)",
+   "error": "MissingRole(uint8,bytes32)"
+  },
+  {
    "sig": "setVerifierFee(uint64,bytes32)",
    "class": "ADMIN",
    "error": "NotAdmin(bytes32)"

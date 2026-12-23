@@ -1163,6 +1163,39 @@ contract NormalPqzRegulatedTokenR is NormalPqzRegulatedTokenCore {
     function unpause(bytes32 ref, bytes32 chainUid_) external onlyDelegated {
         _unpauseBody(ref, chainUid_);
     }
+
+    function setConfTaxClass(
+        uint8 taxClass,
+        uint8 taxMode,
+        uint32 rateMinPpm,
+        uint32 rateMaxPpm,
+        bool capped,
+        uint64 floor,
+        bytes32 chainUid_
+    ) external onlyDelegated {
+        _setConfTaxClassBody(taxClass, taxMode, rateMinPpm, rateMaxPpm, capped, floor, chainUid_);
+    }
+
+    function retireConfTaxClass(uint8 taxClass, bytes32 chainUid_) external onlyDelegated {
+        _retireConfTaxClassBody(taxClass, chainUid_);
+    }
+
+    function confTaxClasses() external view onlyDelegated returns (IConfidentialTax.ConfTaxClass[] memory _p0) {
+        return _confTaxClassesBody();
+    }
+
+    function confTaxClass(uint8 taxClass)
+        external
+        view
+        onlyDelegated
+        returns (IConfidentialTax.ConfTaxClass memory _p0)
+    {
+        return _confTaxClassBody(taxClass);
+    }
+
+    function liveTaxClassCount() external view onlyDelegated returns (uint256 _p0) {
+        return _liveTaxClassCountBody();
+    }
 }
 
 /// @title NormalPqzRegulatedTokenO: the body module O of NormalPqzRegulatedToken (the anonymity pool; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):

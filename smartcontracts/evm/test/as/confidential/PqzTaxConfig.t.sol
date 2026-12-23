@@ -7,6 +7,8 @@ import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
 import {WrappedPqzToken} from "../../../src/pqz/WrappedPqzToken.sol";
 import {GovernanceBits} from "../../../src/governance/GovernanceBits.sol";
 import {IGovernance} from "../../../src/governance/IGovernance.sol";
+import {IAdmin} from "../../../src/governance/IAdmin.sol";
+import {IRegulatedToken, IConfidentialTax} from "../../../src/regulated/IRegulatedToken.sol";
 import {IFactoryToken} from "../../../src/factory/IFactoryToken.sol";
 import {IOpenFactory} from "../../../src/factory/IOpenFactory.sol";
 import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
@@ -25,6 +27,8 @@ abstract contract PqzTaxConfigBase is PqzRegFixture {
     uint8 internal constant FEE_MIN = 33;
     uint8 internal constant ACCOUNT = 34;
     bytes32 internal constant TAX_TO = bytes32(uint256(0x7A0));
+    /// `scaas.regulated` (RegulatedLib._STORAGE)
+    bytes32 internal constant REGULATED_SLOT = 0xb2c09f76d73c73fd19cb676c5bc2ea2b05d0674d12ed1b6dc6508457a3913d00;
 
     function setUp() public virtual override {
         super.setUp();
@@ -153,6 +157,362 @@ abstract contract PqzTaxConfigBase is PqzRegFixture {
                 _r().enableFeature(bits[i], c);
             }
         }
+    }
+
+    // ------------------------------------------------------------------ the tax classes (PTX-0006, PTX-0003)
+
+    uint64 internal constant NOTICE = 3 days;
+    uint32 internal constant PPM = 1_000_000;
+    uint64 internal constant ALL = type(uint64).max;
+
+    function _t() internal view returns (IConfidentialTax) {
+        return IConfidentialTax(address(tok));
+    }
+
+    function _notice(uint64 n) internal {
+        vm.mockCall(address(factory), abi.encodeCall(IOpenFactory.noticePeriod, ()), abi.encode(n));
+    }
+
+    /// `setConfTaxClass` by the holder of bit 23, the issuer.
+    function _class(uint8 id, uint8 mode, uint32 lo, uint32 hi, bool capped, uint64 floor) internal {
+        bytes32 c = _word();
+        vm.prank(issuer);
+        _t().setConfTaxClass(id, mode, lo, hi, capped, floor, c);
+    }
+
+    function _classRefused(bytes memory err, uint8 id, uint8 mode, uint32 lo, uint32 hi, bool capped, uint64 floor)
+        internal
+    {
+        bytes32 c = _word();
+        vm.prank(issuer);
+        vm.expectRevert(err);
+        _t().setConfTaxClass(id, mode, lo, hi, capped, floor, c);
+    }
+
+    function _t1(uint8 id, uint32 rate) internal {
+        _class(id, 1, rate, 0, false, 0);
+    }
+
+    function _retire(uint8 id) internal {
+        bytes32 c = _word();
+        vm.prank(issuer);
+        _t().retireConfTaxClass(id, c);
+    }
+
+    function _terms(uint8 mode, uint32 lo, uint64 floor, uint32 hi, uint64 cap)
+        internal
+        pure
+        returns (IConfidentialTax.TaxTerms memory)
+    {
+        return IConfidentialTax.TaxTerms(mode, lo, floor, hi, cap);
+    }
+
+    function _is(IConfidentialTax.TaxTerms memory a, IConfidentialTax.TaxTerms memory b, string memory what)
+        internal
+        pure
+    {
+        assertEq(abi.encode(a), abi.encode(b), what);
+    }
+
+    /// Class `id` is `t` in force, `p` pending until `eta` (0: nothing pending), retiring at `at`; the list says the same.
+    function _shows(
+        uint8 id,
+        IConfidentialTax.TaxTerms memory t,
+        IConfidentialTax.TaxTerms memory p,
+        uint64 eta,
+        uint64 at
+    ) internal view {
+        IConfidentialTax.ConfTaxClass memory c = _t().confTaxClass(id);
+        assertEq(c.taxClass, id);
+        _is(c.terms, t, "in force");
+        _is(c.pending, p, "pending");
+        assertEq(c.eta, eta, "eta");
+        assertEq(c.retiresAt, at, "retirement");
+        IConfidentialTax.ConfTaxClass[] memory l = _t().confTaxClasses();
+        for (uint256 i; i < l.length; ++i) {
+            if (l[i].taxClass == id) {
+                assertEq(abi.encode(l[i]), abi.encode(c), "the list");
+                return;
+            }
+        }
+        revert("not listed");
+    }
+
+    /// A default tax account of the token (no class without one).
+    function _default() internal {
+        vm.store(address(tok), bytes32(uint256(REGULATED_SLOT) + 11), carol); // Task C6 sets it
+    }
+
+    /// The default account, the notice period and class 1, T1 10 %.
+    function _one() internal {
+        _default();
+        _notice(NOTICE);
+        _t1(1, 100_000);
+    }
+
+    IConfidentialTax.TaxTerms internal none;
+
+    function test_class_modeTable() public {
+        _default();
+        assertEq(_t().confTaxClasses().length, 0, "no class at creation");
+        assertEq(_t().liveTaxClassCount(), 0);
+        _class(1, 1, 80_000, 0, false, 0);
+        _class(2, 2, 50_000, 100_000, true, 0);
+        _class(3, 2, 50_000, 0, false, 0);
+        _class(4, 3, 0, 0, false, 5);
+        _class(16, 2, 0, PPM, true, 0);
+        _shows(1, _terms(1, 80_000, 0, 80_000, 0), none, 0, 0);
+        _shows(2, _terms(2, 50_000, 0, 100_000, 0), none, 0, 0);
+        _shows(3, _terms(2, 50_000, 0, PPM, ALL), none, 0, 0);
+        _shows(4, _terms(3, 0, 5, PPM, ALL), none, 0, 0);
+        _shows(16, _terms(2, 0, 0, PPM, 0), none, 0, 0);
+        assertEq(_t().liveTaxClassCount(), 5);
+        vm.expectRevert(abi.encodeWithSelector(IConfidentialTax.ConfTaxClassUnknown.selector, uint8(5)));
+        _t().confTaxClass(5);
+    }
+
+    function test_class_unusedParam_refused() public {
+        _default();
+        bytes memory e = abi.encodeWithSelector(IConfidentialTax.ConfTaxTermsInvalid.selector);
+        // T1: a second rate, `capped`, a floor; a rate above 100 %
+        _classRefused(e, 1, 1, 80_000, 80_000, false, 0);
+        _classRefused(e, 1, 1, 80_000, 0, true, 0);
+        _classRefused(e, 1, 1, 80_000, 0, false, 1);
+        _classRefused(e, 1, 1, PPM + 1, 0, false, 0);
+        // T2: a maximum without `capped`, a floor, a minimum above the maximum, each rate above 100 %
+        _classRefused(e, 1, 2, 80_000, 90_000, false, 0);
+        _classRefused(e, 1, 2, 80_000, 90_000, true, 1);
+        _classRefused(e, 1, 2, 80_000, 79_999, true, 0);
+        _classRefused(e, 1, 2, 80_000, PPM + 1, true, 0);
+        _classRefused(e, 1, 2, PPM + 1, 0, false, 0);
+        // T3: each rate, `capped`, a floor above `maxShielded`
+        _classRefused(e, 1, 3, 1, 0, false, 5);
+        _classRefused(e, 1, 3, 0, 1, false, 5);
+        _classRefused(e, 1, 3, 0, 0, true, 5);
+        _classRefused(e, 1, 3, 0, 0, false, uint64(1 << 40) + 1);
+        // no other mode
+        _classRefused(e, 1, 0, 0, 0, false, 0);
+        _classRefused(e, 1, 4, 0, 0, false, 0);
+        assertEq(_t().confTaxClasses().length, 0, "nothing was added");
+        _class(1, 1, PPM, 0, false, 0); // controls: each bound itself
+        _class(2, 2, 80_000, 80_000, true, 0);
+        _class(3, 3, 0, 0, false, uint64(1 << 40));
+    }
+
+    function test_class_add_atOnce() public {
+        _default();
+        _notice(NOTICE);
+        vm.expectEmit(address(tok));
+        emit IConfidentialTax.ConfTaxClassSet(7, none, _terms(1, 80_000, 0, 80_000, 0), 0);
+        _t1(7, 80_000);
+        _shows(7, _terms(1, 80_000, 0, 80_000, 0), none, 0, 0);
+        assertEq(_t().liveTaxClassCount(), 1);
+    }
+
+    function test_class_seventeenth_refused() public {
+        _default();
+        for (uint8 id = 1; id <= 16; ++id) {
+            _t1(id, id);
+        }
+        assertEq(_t().liveTaxClassCount(), 16);
+        assertEq(_t().confTaxClasses().length, 16);
+        _classRefused(abi.encodeWithSelector(IConfidentialTax.ConfTaxClassUnknown.selector, 17), 17, 1, 1, 0, false, 0);
+        _classRefused(abi.encodeWithSelector(IConfidentialTax.ConfTaxClassUnknown.selector, 0), 0, 1, 1, 0, false, 0);
+    }
+
+    /// Each word that moves against the payer waits: the old terms until `eta`, the new ones from it on.
+    function test_class_tighten_waits() public {
+        _one();
+        uint64 eta = uint64(block.timestamp) + NOTICE;
+        vm.expectEmit(address(tok));
+        emit IConfidentialTax.ConfTaxClassSet(
+            1, _terms(1, 100_000, 0, 100_000, 0), _terms(1, 120_000, 0, 120_000, 0), eta
+        );
+        _t1(1, 120_000);
+        _shows(1, _terms(1, 100_000, 0, 100_000, 0), _terms(1, 120_000, 0, 120_000, 0), eta, 0);
+        vm.warp(eta - 1);
+        _is(_t().confTaxClass(1).terms, _terms(1, 100_000, 0, 100_000, 0), "a second before");
+        vm.warp(eta);
+        _shows(1, _terms(1, 120_000, 0, 120_000, 0), none, 0, 0);
+        // a lower T1 rate lowers the upper bound too: it is no relaxation either
+        _t1(1, 80_000);
+        assertEq(_t().confTaxClass(1).eta, eta + NOTICE, "a lower exact rate waits");
+        // T3: a raised floor waits; T2: a lowered maximum waits
+        _class(2, 3, 0, 0, false, 5);
+        _class(2, 3, 0, 0, false, 6);
+        assertEq(_t().confTaxClass(2).eta, eta + NOTICE, "taxFloor");
+        _class(3, 2, 10, 90, true, 0);
+        _class(3, 2, 10, 89, true, 0);
+        assertEq(_t().confTaxClass(3).eta, eta + NOTICE, "taxRateHi");
+        _class(4, 2, 10, 0, false, 0);
+        _class(4, 2, 10, PPM, true, 0);
+        assertEq(_t().confTaxClass(4).eta, eta + NOTICE, "taxCap");
+    }
+
+    function test_class_relax_atOnce_clearsPending() public {
+        _one();
+        _t1(1, 120_000); // pending
+        vm.expectEmit(address(tok));
+        emit IConfidentialTax.ConfTaxClassSet(1, _terms(1, 100_000, 0, 100_000, 0), _terms(2, 90_000, 0, 110_000, 0), 0);
+        _class(1, 2, 90_000, 110_000, true, 0); // wider on both sides, another mode
+        _shows(1, _terms(2, 90_000, 0, 110_000, 0), none, 0, 0);
+        vm.warp(block.timestamp + NOTICE);
+        _shows(1, _terms(2, 90_000, 0, 110_000, 0), none, 0, 0); // the cancelled change never matures
+    }
+
+    /// A later change is judged against the matured terms, not against the ones they replaced.
+    function test_class_maturedPendingFolds() public {
+        _one();
+        _class(1, 2, 150_000, 200_000, true, 0);
+        vm.warp(block.timestamp + NOTICE);
+        _class(1, 2, 140_000, 200_000, true, 0); // a relaxation of 15 %, a tightening of the 10 % before it
+        _shows(1, _terms(2, 140_000, 0, 200_000, 0), none, 0, 0);
+        _class(1, 2, 160_000, 200_000, true, 0);
+        vm.warp(block.timestamp + NOTICE);
+        _class(1, 2, 170_000, 200_000, true, 0); // the matured 16 % stays in force while 17 % waits
+        _shows(
+            1, _terms(2, 160_000, 0, 200_000, 0), _terms(2, 170_000, 0, 200_000, 0), uint64(block.timestamp) + NOTICE, 0
+        );
+    }
+
+    function test_class_retire_waitsNotice() public {
+        _one();
+        uint64 at = uint64(block.timestamp) + NOTICE;
+        vm.expectEmit(address(tok));
+        emit IConfidentialTax.ConfTaxClassRetirementSet(1, 0, at);
+        _retire(1);
+        _shows(1, _terms(1, 100_000, 0, 100_000, 0), none, 0, at);
+        vm.warp(at - 1);
+        assertEq(_t().liveTaxClassCount(), 1, "live until then");
+        vm.warp(at);
+        assertEq(_t().liveTaxClassCount(), 0, "retired");
+        assertEq(_t().confTaxClass(1).retiresAt, at, "still listed");
+        bytes32 c = _word();
+        vm.prank(issuer);
+        vm.expectRevert(abi.encodeWithSelector(IConfidentialTax.ConfTaxClassUnknown.selector, uint8(2)));
+        _t().retireConfTaxClass(2, c);
+    }
+
+    /// A pending change of the mode: each set of words is shown with its own mode, before and after its `eta`.
+    function test_class_modeChange_showsEachMode() public {
+        _one();
+        uint64 eta = uint64(block.timestamp) + NOTICE;
+        _class(1, 3, 0, 0, false, 5); // T1 10 % -> T3: `taxFloor` rises
+        _shows(1, _terms(1, 100_000, 0, 100_000, 0), _terms(3, 0, 5, PPM, ALL), eta, 0);
+        vm.warp(eta - 1);
+        _shows(1, _terms(1, 100_000, 0, 100_000, 0), _terms(3, 0, 5, PPM, ALL), eta, 0);
+        vm.warp(eta);
+        _shows(1, _terms(3, 0, 5, PPM, ALL), none, 0, 0);
+    }
+
+    /// A second retirement call just before the first matures restarts the time: the class stays live until the new one.
+    function test_class_retire_again_restarts() public {
+        _one();
+        uint64 first = uint64(block.timestamp) + NOTICE;
+        _retire(1);
+        vm.warp(first - 1);
+        vm.expectEmit(address(tok));
+        emit IConfidentialTax.ConfTaxClassRetirementSet(1, first, first - 1 + NOTICE);
+        _retire(1);
+        vm.warp(first);
+        assertEq(_t().liveTaxClassCount(), 1, "live past the first time");
+        vm.warp(first - 1 + NOTICE);
+        assertEq(_t().liveTaxClassCount(), 0, "retired at the second");
+    }
+
+    function test_class_retire_cancelledBySet() public {
+        _one();
+        _retire(1);
+        _t1(1, 100_000);
+        vm.warp(block.timestamp + NOTICE);
+        _shows(1, _terms(1, 100_000, 0, 100_000, 0), none, 0, 0);
+        _retire(1);
+        _t1(1, 120_000); // a tightening cancels it too, and waits itself
+        vm.warp(block.timestamp + NOTICE);
+        _shows(1, _terms(1, 120_000, 0, 120_000, 0), none, 0, 0);
+        assertEq(_t().liveTaxClassCount(), 1);
+    }
+
+    function test_class_retiredIdNeverReused() public {
+        _one();
+        _t1(2, 80_000);
+        _retire(1);
+        vm.warp(block.timestamp + NOTICE);
+        bytes memory e = abi.encodeWithSelector(IConfidentialTax.ConfTaxClassRetired.selector, 1);
+        _classRefused(e, 1, 1, 100_000, 0, false, 0);
+        _classRefused(e, 1, 2, 0, 0, false, 0);
+        bytes32 c = _word();
+        vm.prank(issuer);
+        vm.expectRevert(e);
+        _t().retireConfTaxClass(1, c);
+        _t1(2, 80_000); // control: the live one
+    }
+
+    function test_class_changeOneLeavesOthers() public {
+        _one();
+        _t1(2, 80_000);
+        bytes memory two = abi.encode(_t().confTaxClass(2));
+        _t1(1, 120_000);
+        _retire(1);
+        assertEq(abi.encode(_t().confTaxClass(2)), two);
+        vm.warp(block.timestamp + NOTICE);
+        assertEq(abi.encode(_t().confTaxClass(2)), two);
+    }
+
+    function test_class_missingRole() public {
+        _one();
+        address h = address(new Holder());
+        bytes32 c = _word();
+        for (uint8 b = FEE_MIN; b <= ACCOUNT; ++b) {
+            _grantTo(b, nid(h));
+        }
+        bytes memory e = abi.encodeWithSelector(IGovernance.MissingRole.selector, TAX, nid(h));
+        vm.prank(h);
+        vm.expectRevert(e);
+        _t().setConfTaxClass(1, 1, 1, 0, false, 0, c);
+        vm.prank(h);
+        vm.expectRevert(e);
+        _t().retireConfTaxClass(1, c);
+        _grantTo(TAX, nid(h)); // control
+        vm.prank(h);
+        _t().retireConfTaxClass(1, c);
+    }
+
+    function test_class_wrongChainWord() public {
+        _one();
+        bytes32 c = _word();
+        bytes memory e = abi.encodeWithSelector(IAdmin.ChainUidMismatch.selector, c, bytes32(uint256(1)));
+        vm.startPrank(issuer);
+        vm.expectRevert(e);
+        _t().setConfTaxClass(1, 1, 1, 0, false, 0, bytes32(uint256(1)));
+        vm.expectRevert(e);
+        _t().retireConfTaxClass(1, bytes32(uint256(1)));
+        _t().retireConfTaxClass(1, c);
+        vm.stopPrank();
+    }
+
+    /// Feature 23 without a public `taxRecipient`, and the reverse, are refused at creation as before (R15).
+    function test_init_taxRecipientRuleUnchanged() public {
+        IFactoryToken.TokenConfig memory c = _taxCfg();
+        c.reg.taxRecipient = 0;
+        vm.expectRevert(IRegulatedToken.RegulatedConfigInvalid.selector);
+        factory.createToken(_kind(), 1, abi.encode(c), "r");
+        c = _taxCfg();
+        c.features &= ~(uint256(1) << TAX);
+        vm.expectRevert(IRegulatedToken.RegulatedConfigInvalid.selector);
+        factory.createToken(_kind(), 1, abi.encode(c), "r");
+        factory.createToken(_kind(), 1, abi.encode(_taxCfg()), "r");
+    }
+
+    /// Review Focus 5: with a notice period of 0 every change is in force for the next call and nothing stays pending.
+    function test_noticeZero_inForceAtOnce() public {
+        _default();
+        _notice(0);
+        _t1(1, 100_000);
+        _t1(1, 120_000);
+        _shows(1, _terms(1, 120_000, 0, 120_000, 0), none, 0, 0);
+        _retire(1);
+        assertEq(_t().liveTaxClassCount(), 0);
     }
 }
 

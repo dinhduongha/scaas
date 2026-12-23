@@ -252,6 +252,25 @@ W3ZC_ERRORS = [
     ]
 ]
 
+# The taxed confidential payment's configuration (PTX-0005 to PTX-0008; `ConfTaxLib`, `IConfidentialTax`): what the kinds
+# that offer it raise and emit
+CONF_TAX = ("NormalPqzRegulatedToken", "WrappedPqzRegulatedToken")
+CONF_TAX_EVENTS = [
+    f"    event {e};"
+    for e in [
+        "ConfTaxClassSet(uint8 indexed taxClass, IConfidentialTax.TaxTerms previous, IConfidentialTax.TaxTerms next, uint64 eta)",
+        "ConfTaxClassRetirementSet(uint8 indexed taxClass, uint64 previousRetiresAt, uint64 retiresAt)",
+    ]
+]
+CONF_TAX_ERRORS = [
+    f"    error {e};"
+    for e in [
+        "ConfTaxClassUnknown(uint8 taxClass)",
+        "ConfTaxClassRetired(uint8 taxClass)",
+        "ConfTaxTermsInvalid()",
+    ]
+]
+
 
 def abi_iface(k):
     """`I<k>Abi` (controller 2026-11-09, option B): the pre-split face's events and errors that the face does not declare
@@ -279,6 +298,9 @@ def abi_iface(k):
     if REG(k):
         er += REG3R_ERRORS + REG3S_ERRORS
         ev += REG3S_EVENTS
+    if k in CONF_TAX:
+        er += CONF_TAX_ERRORS
+        ev += CONF_TAX_EVENTS
     return (
         f"""
 /// @notice The events and errors of `{k}` before the split (d142b57c) that its core does not declare: the face's ABI lists them

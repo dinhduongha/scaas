@@ -5,7 +5,7 @@ import {console2} from "forge-std/console2.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Tokens} from "./Tokens.s.sol";
 import {kindModuleNames, kindImplArgs} from "../KindModules.sol";
-import {pqzLibs, withRegulatedLib} from "../PqzClosure.sol";
+import {pqzLibs, withConfTaxLib} from "../PqzClosure.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
@@ -688,7 +688,7 @@ contract PqzKeysSetup is PqzKeysKit {
     ///      whether the token has a pool or not); referenced here, so forge links and deploys them.
     function _libs(uint8 k_) internal pure returns (address[] memory) {
         address[] memory l = pqzLibs(k_ == 5 || k_ == 13);
-        return k_ >= 12 ? withRegulatedLib(l) : l;
+        return k_ >= 12 ? withConfTaxLib(l) : l;
     }
 
     function _release(uint8 k_, IFactoryToken.Env memory e) internal {

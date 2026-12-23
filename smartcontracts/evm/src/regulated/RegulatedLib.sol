@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-import {IRegulatedToken} from "./IRegulatedToken.sol";
+import {IRegulatedToken, IConfidentialTax} from "./IRegulatedToken.sol";
 import {IFactoryToken} from "../factory/IFactoryToken.sol";
 import {GovernanceLib} from "../governance/GovernanceLib.sol";
 import {GovernanceUse} from "../governance/GovernanceBase.sol";
@@ -63,6 +63,27 @@ library RegulatedLib {
         bytes32 taxRecipient; // +5 (pay-meta-tax spec §6.2)
         IRegulatedToken.TaxRate taxRate; // +6
         mapping(bytes32 account => uint8) listFlags; // +7 (round 3s, spec §4.1): ALLOWED | DENIED
+        // the taxed confidential payment (PTX-0005 to PTX-0008; `ConfTaxLib`): the classes, `minAmt`, the fee floors, the tax account
+        mapping(uint8 taxClass => TaxClassState) taxClasses; // +8
+        uint32 usedTaxClasses; // +9: bit `taxClass` of every id ever added, live or retired
+        uint64 minAmt;
+        uint64 pendingMinAmt;
+        uint64 minAmtEta;
+        uint32 feeRateLo;
+        uint64 feeFloor; // +10
+        uint32 pendingFeeRateLo;
+        uint64 pendingFeeFloor;
+        uint64 feeFloorsEta;
+        bytes32 defaultTaxAccount; // +11
+        mapping(bytes32 seller => bytes32) taxAccounts; // +12: 0 the default
+    }
+
+    /// @dev PTX-0006: a class's terms, the pending ones with their `eta` (0: none), its retirement time (0: none). Three slots.
+    struct TaxClassState {
+        IConfidentialTax.TaxTerms terms;
+        IConfidentialTax.TaxTerms pending;
+        uint64 eta;
+        uint64 retiresAt;
     }
 
     // keccak256(abi.encode(uint256(keccak256("scaas.regulated")) - 1)) & ~bytes32(uint256(0xff))

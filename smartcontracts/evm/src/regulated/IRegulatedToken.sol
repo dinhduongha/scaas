@@ -212,3 +212,57 @@ interface IRegulatedToken {
     function canReceive(bytes32 account) external view returns (bool ok, uint8 reason);
     function order(bytes32 recordId) external view returns (OrderRecord memory);
 }
+
+/// @title The configuration of the taxed confidential payment (spec 2026-12-22-pqz-taxed-payment.md §3.3; CTR-GOV-0035,
+///        CTR-GOV-0036): the setters, views, events and refusals of the kinds that offer it (12, 13; not in
+///        `IRegulatedToken`, whose ERC-165 id every regulated kind answers).
+/// @notice **UNAUDITED.** Each setter is a holder's direct entry with the chain word last; the `GovernanceRouter` relays it.
+///         Each emits one event with the old and the new value and `eta`, the time a pending change applies (0: at once).
+interface IConfidentialTax {
+    /// @notice PTX-0003: a mode (1 T1 exact percentage, 2 T2 within rates, 3 T3 above a floor) and the four words it gives.
+    struct TaxTerms {
+        uint8 mode;
+        uint32 taxRateLo;
+        uint64 taxFloor;
+        uint32 taxRateHi;
+        uint64 taxCap;
+    }
+
+    /// @notice A tax class: its terms in force, the pending ones (all 0 when none) with their `eta`, its retirement time (0:
+    ///         none; retired once it passed).
+    struct ConfTaxClass {
+        uint8 taxClass;
+        TaxTerms terms;
+        TaxTerms pending;
+        uint64 eta;
+        uint64 retiresAt;
+    }
+
+    event ConfTaxClassSet(uint8 indexed taxClass, TaxTerms previous, TaxTerms next, uint64 eta);
+    event ConfTaxClassRetirementSet(uint8 indexed taxClass, uint64 previousRetiresAt, uint64 retiresAt);
+
+    /// @notice A tax class id that is 0, above 16 or was never added.
+    error ConfTaxClassUnknown(uint8 taxClass);
+    /// @notice A retired class id: retired for good, never given to another class.
+    error ConfTaxClassRetired(uint8 taxClass);
+    /// @notice A parameter outside PTX-0003's table (one its mode does not use included), a `minAmt` or `floor` above
+    ///         `maxShielded`, or a class added while the token has no default tax account.
+    error ConfTaxTermsInvalid();
+
+    /// @notice Bit 23 (PTX-0006): adds class `taxClass` (1 to 16) or changes a live one. `taxMode` 1 to 3. T1: `rateMinPpm` is the rate; T2:
+    ///         `rateMinPpm`, and `rateMaxPpm` when `capped`; T3: `floor`. A parameter the mode does not use is 0 or false.
+    function setConfTaxClass(
+        uint8 taxClass,
+        uint8 taxMode,
+        uint32 rateMinPpm,
+        uint32 rateMaxPpm,
+        bool capped,
+        uint64 floor,
+        bytes32 chainUid_
+    ) external;
+    /// @notice Bit 23: retires a live class after the notice period; `setConfTaxClass` on it before then cancels it.
+    function retireConfTaxClass(uint8 taxClass, bytes32 chainUid_) external;
+    function confTaxClasses() external view returns (ConfTaxClass[] memory);
+    function confTaxClass(uint8 taxClass) external view returns (ConfTaxClass memory);
+    function liveTaxClassCount() external view returns (uint256);
+}

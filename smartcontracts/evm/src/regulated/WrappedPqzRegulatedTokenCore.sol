@@ -16,6 +16,7 @@ import {UAMetaTxBase, UAMetaTxBaseCore} from "../metatx/UAMetaTxBase.sol";
 import {MetaTxBase, MetaTxBaseCore} from "../metatx/MetaTxBase.sol";
 import {IMetaTx} from "../metatx/IMetaTx.sol";
 import {RegulatedBase} from "./RegulatedBase.sol";
+import {PqzCore} from "../pqz/PqzCore.sol";
 import {PqzPoolLayer} from "../pqz/pool/PqzPoolLayer.sol";
 
 /// @title Kind `WRAPPED_PQZ_REGULATED` (13, CTR-GOV-0016, CTR-GOV-0017, regulated-kinds spec §2.1, §4.2): `WrappedPqzToken` with
@@ -56,6 +57,11 @@ abstract contract WrappedPqzRegulatedTokenCore is WrappedPqzTokenCore, Regulated
 
     function _contractOnlyBits() internal pure override(MetaTokenBase, WrappedPqzTokenCore) returns (uint256) {
         return GovernanceBits.WRAPPED_CONTRACT_ONLY | REG_CONTRACT_ONLY | (uint256(1) << GovernanceBits.TAX_ACCOUNT);
+    }
+
+    /// @dev PTX-0005, PTX-0007: the token's own `maxShielded`.
+    function _confMaxShielded() internal view override returns (uint256) {
+        return PqzCore.$().maxShielded;
     }
 
     function _initRaw(bytes calldata initArgs) internal override(RegulatedBase, WrappedPqzTokenCore) {
