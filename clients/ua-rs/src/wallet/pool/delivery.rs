@@ -54,7 +54,6 @@ pub struct SealedDelivery {
 }
 
 /// An opened delivery's public outputs (ZAP-0074: never `ρ`) and the kept entry of its `ρ` (mark reopenable).
-#[derive(Debug)]
 pub struct Opened {
     pub position: u64,
     pub v: u64,
@@ -62,6 +61,13 @@ pub struct Opened {
     pub passed: bool,
     pub k: u32,
     pub entry: String,
+}
+
+/// Prints its name alone: a log line that holds a wallet's answer must not tell what it was paid (Codex P3-6, P5-2).
+impl core::fmt::Debug for Opened {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Opened").finish_non_exhaustive()
+    }
 }
 
 /// A note's opening.

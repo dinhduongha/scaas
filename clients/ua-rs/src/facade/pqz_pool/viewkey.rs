@@ -39,8 +39,7 @@ use zeroize::Zeroizing;
 
 /// The most dedication entries a view key carries (PQP-0126, controller call 82).
 pub const POOL_VIEW_DEDICATIONS_MAX: usize = 1_024;
-/// The most `knownVersions` a shared or full view key carries (PQP-0126's second Change of 2026-12-14); also the most
-/// registry records an import takes.
+/// The most `knownVersions` a shared or full view key carries (PQP-0126's second Change of 2026-12-14).
 pub const POOL_VIEW_KNOWN_VERSIONS_MAX: usize = 2_048;
 const SEED: usize = 32;
 /// tier, scope, ua, seed, keys

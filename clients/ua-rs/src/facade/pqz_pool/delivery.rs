@@ -197,12 +197,19 @@ impl PqzPoolResend {
 /// An opened delivery's public outputs: never `ρ`, never `seedLeg`. **Unverified:** they are what the payer sealed, and
 /// anyone can seal any amount to a published address. `v` is not a received amount until the scan (Task 16) has rebuilt
 /// the note's leaf and matched it to the chain's: a caller must neither credit nor act on it before that.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct PqzPoolOpened {
     pub v: u64,
     pub beta: bool,
     pub deposit_no: u64,
     pub k: u32,
+}
+
+/// Prints its name alone: a log line that holds a wallet's answer must not tell what it was paid (Codex P3-6, P5-2).
+impl core::fmt::Debug for PqzPoolOpened {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("PqzPoolOpened").finish_non_exhaustive()
+    }
 }
 
 /// The open's one code: `KeyRevoked` stays, every other refusal is `Argument`.

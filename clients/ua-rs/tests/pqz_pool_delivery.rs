@@ -546,12 +546,15 @@ fn open_returns_no_rho_no_seedleg() {
             k,
         } = o;
         let shown = format!("{o:?}");
+        // its public outputs, all named above, are the row's; printed, none is told
+        let answered = (value, beta, deposit_no, k);
+        let want = opened(&r);
         assert_eq!(
-            shown,
-            format!(
-                "PqzPoolOpened {{ v: {value}, beta: {beta}, deposit_no: {deposit_no}, k: {k} }}"
-            )
+            answered,
+            (want.v, want.beta, want.deposit_no, want.k),
+            "{name}"
         );
+        assert_eq!(shown, "PqzPoolOpened { .. }", "{name}: printed");
         for w in elem(&r["note"]["rho"]) {
             assert!(
                 !shown.contains(&w.to_string()),
@@ -566,6 +569,60 @@ fn open_returns_no_rho_no_seedleg() {
                 "{name}: seedLeg in the answer"
             );
         }
+    }
+}
+
+/// Codex P5-3: a genuine delivery under payment KEM version 2 beside one under version 1: the spend, the full and the shared handle
+/// open both, a per-version handle its own alone.
+#[test]
+fn each_version_handle_opens_its_own() {
+    use scaas_ua::facade::pqz_pool::{PqzPoolIssueRead, PqzPoolRequest, PqzPoolRequestOrigin};
+    if own().is_none() {
+        return;
+    }
+    let (v, w) = (rows(), wallet());
+    let h = payee(&w, &v);
+    let r = row(&v, "deliveries", "deposit");
+    let (one, t) = (at(r), token(r));
+    let read = PqzPoolIssueRead {
+        kem_pk_hash: h.payment_kem_key(2).unwrap().kem_pk_hash(),
+        record: None,
+        reads_agreed: true,
+    };
+    let f = h.issue_request(&t, 2, 9, &read, None).unwrap();
+    let q = PqzPoolRequest::read(&f, PqzPoolRequestOrigin::OffChain).unwrap();
+    let note = scaas_ua::facade::pqz_pool::PqzPoolNote {
+        v: 77,
+        beta: true,
+        rho: [6; 8],
+        deposit_no: u64::MAX,
+        seed_leg: [0; 32],
+    };
+    let anchor = one.commitment.unwrap();
+    let d = h
+        .vectors_seal_os(&q, &t, &note, &anchor, &MemoId::Deposit([9; 16]))
+        .unwrap();
+    let mut two = one.clone();
+    (two.kem_version, two.kem_ct, two.sealed_note) = (2, d.kem_ct, d.sealed_note);
+    let (full, inc) = (h.full_view().unwrap(), h.incoming_view(None).unwrap());
+    for (n, x) in [(1, &one), (2, &two)] {
+        assert!(h.vectors_open_delivery(x).is_ok(), "spend, version {n}");
+        assert!(full.vectors_open_delivery(x).is_ok(), "full, version {n}");
+        assert!(inc.vectors_open_delivery(x).is_ok(), "shared, version {n}");
+    }
+    let o = h.vectors_open_delivery(&two).unwrap();
+    assert_eq!((o.v, o.beta, o.k), (77, true, 9));
+    for (mine, own, other) in [(1, &one, &two), (2, &two, &one)] {
+        let i = h.incoming_view(Some(mine)).unwrap();
+        assert!(
+            i.vectors_open_delivery(own).is_ok(),
+            "handle {mine}: its own"
+        );
+        assert_eq!(
+            code(i.vectors_open_delivery(other)),
+            "Argument",
+            "handle {mine}: the other"
+        );
     }
 }
 

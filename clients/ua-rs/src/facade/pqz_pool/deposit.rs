@@ -511,6 +511,8 @@ impl PqzPoolSpend {
     /// `Argument`, any other input. Then `Argument` for a balance below the amount and the fee, `Rng`, `KeyRevoked`,
     /// `InternalFault`.
     ///
+    /// `modes.reads_agreed` is the caller's statement: this call cannot detect a wrong read, and one loses the deposit ([`PqzPoolModes`]).
+    ///
     /// Only the spend handle has it, as every call of this module:
     /// ```compile_fail,E0599
     /// let _ = scaas_ua::facade::pqz_pool::PqzPoolFull::prove_and_sign_hidden_deposit;
@@ -683,6 +685,7 @@ impl PqzPoolSpend {
     /// build's (module doc); `by` `None` builds unsigned, for an `msig`. What the caller keeps:
     /// [`PqzPoolPublicDepositBuilt`]. An external signer is not checked to be of this handle's seed: of another, it pays for a note it
     /// cannot spend or recover (module doc). The refusals are [`PqzPoolSpend::prove_and_sign_hidden_deposit`]'s, before any key.
+    /// `modes.reads_agreed` is the caller's statement: this call cannot detect a wrong read, and one loses the deposit ([`PqzPoolModes`]).
     /// ```compile_fail,E0599
     /// let _ = scaas_ua::facade::pqz_pool::PqzPoolFull::seal_and_sign_public_deposit;
     /// ```
@@ -876,6 +879,8 @@ fn attested(
 /// statement or a proof that is none, a `key` of another store, another key or version; `PolicyRefused` for an amount that is
 /// not the statement's or a ciphertext not made from the key's seed, or for a deposit that is not the attested one and for any
 /// shown term, payee or line that differs.
+///
+/// `modes.reads_agreed` is the cosigner's own statement: this call cannot detect a wrong read, and one loses the deposit ([`PqzPoolModes`]).
 #[allow(clippy::too_many_arguments)]
 pub fn cosign_hidden_deposit(
     stmt: &[u8],
@@ -921,6 +926,8 @@ pub fn cosign_hidden_deposit(
 /// An `msig` slot's signature of the `PqzPoolPublicDeposit` `deposit` (the transaction's, every field by name), over
 /// `verified` as [`cosign_hidden_deposit`]: the struct rebuilt with `shown` has the attested digest, the payee shown is the
 /// one bound, the lines name the attesting member. The refusals are the same.
+///
+/// `modes.reads_agreed` is the cosigner's own statement: this call cannot detect a wrong read, and one loses the deposit ([`PqzPoolModes`]).
 pub fn cosign_public_deposit(
     domain: &PqzPoolDomain,
     deposit: &Value,
