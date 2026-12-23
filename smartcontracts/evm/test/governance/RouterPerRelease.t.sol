@@ -1425,7 +1425,8 @@ contract RouterG1Test is RegistryLineFixture {
         // PQZ L2 Task 25d (the registry face's dispatch, -22 a registry call): 94,377 -> 94,355, 92,490 -> 92,468,
         // 88,923 -> 88,901; own native unchanged
         // merge of the PQZ L2 head into public-wraps-build (A3's +22 on the gen 2 env row over Task 25d's): 94,355 -> 94,377
-        uint256[4] memory pin = [uint256(94_377), 92_468, 75_607, 88_901];
+        // pqz-tax C7 (the router's dispatch with the six ops of the confidential tax configuration): 94,377 -> 94,355, 92,468 -> 92,446, 75,607 -> 75,585, 88,901 -> 88,945
+        uint256[4] memory pin = [uint256(94_355), 92_446, 75_585, 88_945];
         for (uint256 i; i < 4; ++i) {
             emit log_named_uint(n[i], g[i]);
         }

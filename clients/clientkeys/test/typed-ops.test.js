@@ -311,8 +311,9 @@ test("the table covers every allowlisted entry of every contract, one row per op
   // zether-pool L2 Task 20 (ZAP-0084): + the raw `ZetherPoolRagequit` (its own `UASig`, no envelope): 120, 105
   // zether-pool L2 Task 23 (ZAP-0084): + the raw `ZetherPoolAspRoot` (its own `UASig`, no envelope): 121, 105
   // pqz-pool L2 Task 10 (PQP-0020): + the envelope twin `UAPqzPoolDepositHidden`: 122, 106
-  assert.equal(Object.keys(TYPED_OPS).length, 122);
-  assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 106);
+  // pqz-tax C7 (PTX-0005 to PTX-0008): + the router's six ops of the confidential tax configuration: 128, 112
+  assert.equal(Object.keys(TYPED_OPS).length, 128);
+  assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 112);
   for (const o of Object.values(TYPED_OPS)) {
     if (o.envelope) assert.ok(o.entry.startsWith("mtx"), o.primary);
     if (o.ua) assert.equal(o.fields[0].type, "bytes32", o.primary);
@@ -488,9 +489,10 @@ test("GovernanceRouter: 53 rows equal GovRouterTypehash.t.sol, target the first 
   // group 3h T61: + `UASetProofStore` (bit 24); group 3l: + `UASetWrapLimits`, `UASetWrapMember` and the two struct pins;
   // round 3s: + `UASetAllowed`, `UASetDenied`, `UAEnableFeature`; round 3t: + `UASetVerifierFee`
   // CTR-GOV-0027: + the `ChainEntries` struct pin; round 3zc: + `UASetMaxSupply`, `UASetMaxWrapSupply`; set-auditor: + the two
-  // bit-32 ops; CTR-GOV-0033 Change: + `UACancelNonceFor`; CTR-GOV-0034: + the two pool exclusions and the `PqzPoolDigest` pin
-  assert.equal(pins.length - pqzPinned, 67);
-  assert.equal(rows.length - pqzPinned, 61);
+  // bit-32 ops; CTR-GOV-0033 Change: + `UACancelNonceFor`; CTR-GOV-0034: + the two pool exclusions and the `PqzPoolDigest` pin;
+  // pqz-tax C7: + the six ops of the confidential tax configuration
+  assert.equal(pins.length - pqzPinned, 73);
+  assert.equal(rows.length - pqzPinned, 67);
   for (const [s, hash] of rows) {
     const name = s.slice(0, s.indexOf("("));
     const op = TYPED_OPS[name];
@@ -518,7 +520,7 @@ test("GovernanceRouter: 53 rows equal GovRouterTypehash.t.sol, target the first 
     ].includes(name);
     assert.deepEqual([r.message.mode, r.message.fee], [open ? 0 : 1, "0"], `${name}: fee mode NONE`);
   }
-  assert.equal(Object.values(TYPED_OPS).filter((o) => o.on.includes("GovernanceRouter")).length, 65); // 3h T61: + UASetProofStore; 3l: + 2; 3r: + 15; 3s: + 3; 3t: + 1; 3zc: + 2; set-auditor: + 2; CTR-GOV-0033 Change: + UACancelNonceFor; CTR-GOV-0034: + 2
+  assert.equal(Object.values(TYPED_OPS).filter((o) => o.on.includes("GovernanceRouter")).length, 71); // pqz-tax C7: + 6; 3h T61: + UASetProofStore; 3l: + 2; 3r: + 15; 3s: + 3; 3t: + 1; 3zc: + 2; set-auditor: + 2; CTR-GOV-0033 Change: + UACancelNonceFor; CTR-GOV-0034: + 2
   assert.equal(V.ops.UACancelNonce.domains.gov_router.domain.name, "SCaaS GovernanceRouter");
   assert.equal(V.ops.CancelNonce.domains.gov_router, undefined);
 });
@@ -632,6 +634,12 @@ const CHAIN_WORD_OPS = [
   "UARevokeOrder",
   "UASetTaxRate",
   "UASetTaxRecipient",
+  "UASetConfTaxClass",
+  "UARetireConfTaxClass",
+  "UASetConfMinAmt",
+  "UASetConfFeeFloors",
+  "UASetConfTaxAccount",
+  "UASetTaxAccountOf",
   "UASetProofStore",
   "UAOperatorTransfer",
   "UASetWrapLimits",
@@ -643,9 +651,9 @@ const CHAIN_WORD_OPS = [
   "UASetAuditorKey",
   "UASetAuditorUA",
 ];
-test("CTR-GOV-28: the forty-two ops sign the chain word last", () => {
+test("CTR-GOV-28: the forty-eight ops sign the chain word last", () => {
   const ops = CHAIN_WORD_OPS;
-  assert.equal(ops.length, 42); // set-auditor: + the two bit-32 ops
+  assert.equal(ops.length, 48); // pqz-tax C7: + 6; set-auditor: + the two bit-32 ops
   // the only router ops without the word: the two nonce cancels (the router calls no target), the admin's accept (CTR-GOV-0028's
   // reading) and the three creations
   const without = Object.entries(TYPED_OPS)

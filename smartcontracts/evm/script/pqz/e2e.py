@@ -1668,7 +1668,8 @@ def verdict_rows():
 
 def release_rows():
     """ua-mtx-merge T33 (regulated-kinds spec §6.1): the releases `run` publishes, the regulated PQZ kinds 12 and 13 among
-    them: `RegulatedLib` linked in each regulated one's init code (so in its env's link closure) and in no base kind's, and
+    them: `RegulatedLib` and `ConfTaxLib` (PTX-0006) linked in each regulated one's init code (so in its env's link closure)
+    and in no base kind's, and
     each regulated release's `implArgs` the `ComplianceRegistry` runtime's code hash, the pin of test/as/Registry.t.sol."""
     check([k for k, _ in RELEASES] == [0, 4, 5, 12, 13], f"releases: kinds {[k for k, _ in RELEASES]}")
     pin = re.search(
@@ -1681,11 +1682,11 @@ def release_rows():
     for kind, name in RELEASES:
         mods = kind_modules(kind)
         closure = release_closure(kind, name)
-        reg = "RegulatedLib" in closure
+        reg, tax = "RegulatedLib" in closure, "ConfTaxLib" in closure
         check(
-            len(mods) >= 3 and reg == (kind >= 8),
+            len(mods) >= 3 and reg == tax == (kind >= 8),
             f"{name} (kind {kind}): {len(mods)} modules, closure {len(closure)} contracts, RegulatedLib "
-            f"{'in it' if reg else 'not in it'}",
+            f"{'in it' if reg else 'not in it'}, ConfTaxLib {'in it' if tax else 'not in it'}",
         )
         ms = ["0x" + f"{i + 1:040x}" for i in range(len(mods))]
         a = impl_args(kind, ms)

@@ -44,7 +44,7 @@ pub struct Record {
 }
 
 /// [`Record`] of debit `counter` from its two words, both read as storage (`w1` is zero when the record is narrow): `w0 = 0` is no
-/// record (the contract's `DebitRecordUnknown`); `RECORD` set and no other flag than `WIDE`; `proofStore` 0 (NONE) or 1 (LOG); a
+/// record (the contract's `DebitRecordUnknown`); `RECORD` set and no other flag than `WIDE`; `proofStore` 0 (NONE), 1 (LOG) or 2 (NONE_FEE); a
 /// narrow record has `w1 = 0`, no `shieldIn`, version 0 and, with a predecessor, `prevCounter = counter − 1`; `w1`'s low 64 bits
 /// are 0. A wide record's `w1` may be zero too (a gap in the counters alone makes it wide).
 pub fn record(w0: &Word, w1: &Word, counter: u64) -> Result<Record> {
@@ -52,7 +52,7 @@ pub fn record(w0: &Word, w1: &Word, counter: u64) -> Result<Record> {
     if *w0 == [0; 32]
         || flags & RECORD == 0
         || flags & !(RECORD | WIDE) != 0
-        || proof_store > 1
+        || proof_store > 2
         || be64(w1, 24)? != 0
     {
         return Err(Error::Argument);
@@ -221,7 +221,12 @@ mod tests {
         assert_eq!(record(&[0; 32], &[0; 32], k), no, "no record (w0 = 0)");
         assert_eq!(with(&|a, _| a[31] &= !RECORD), no, "RECORD clear");
         assert_eq!(with(&|a, _| a[31] |= 4), no, "an unknown flag");
-        assert_eq!(with(&|a, _| a[30] = 2), no, "proofStore 2");
+        assert_eq!(
+            with(&|a, _| a[30] = 2).unwrap().proof_store,
+            2,
+            "proofStore 2 (NONE_FEE)"
+        );
+        assert_eq!(with(&|a, _| a[30] = 3), no, "proofStore 3");
         assert_eq!(with(&|_, b| b[7] = 1), no, "a narrow record with a w1");
         assert_eq!(
             with(&|a, b| {

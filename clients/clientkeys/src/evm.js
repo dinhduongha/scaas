@@ -932,6 +932,17 @@ const OPS = {
   // bit 23 `TAX` (pay-meta-tax spec §6.2): the one PERCENT rate, the recipient
   UASetTaxRate: { fields: "address target,uint32 ratePpm,bytes32 chainUid", on: ROUTER },
   UASetTaxRecipient: { fields: "address target,bytes32 taxRecipient,bytes32 chainUid", on: ROUTER },
+  // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 12, 13)
+  UASetConfTaxClass: {
+    fields:
+      "address target,uint8 taxClass,uint8 taxMode,uint32 rateMinPpm,uint32 rateMaxPpm,bool capped,uint64 floor,bytes32 chainUid",
+    on: ROUTER,
+  },
+  UARetireConfTaxClass: { fields: "address target,uint8 taxClass,bytes32 chainUid", on: ROUTER },
+  UASetConfMinAmt: { fields: "address target,uint64 minAmt,bytes32 chainUid", on: ROUTER },
+  UASetConfFeeFloors: { fields: "address target,uint32 feeRatePpm,uint64 feeFloor,bytes32 chainUid", on: ROUTER },
+  UASetConfTaxAccount: { fields: "address target,bytes32 account,bytes32 chainUid", on: ROUTER },
+  UASetTaxAccountOf: { fields: "address target,bytes32 seller,bytes32 account,bytes32 chainUid", on: ROUTER },
   // the PQZ verifier UA of the PQZ kinds 4, 5, 12, 13 (group 3f, PQZ verifier mode spec §4.2, §4.3): the owner's, no bit
   UAPqzSetVerifier: { fields: "address target,bytes32 next,bytes32 chainUid", on: ROUTER },
   UAPqzCancelVerifier: { fields: "address target,bytes32 chainUid", on: ROUTER },
@@ -2987,9 +2998,9 @@ export function bidMinBase(minFill, amount, receiveAmount) {
   return (uint(minFill, "minFill") * uint(receiveAmount, "the price") + a - 1n) / a;
 }
 
-// The governance bits 0-32 (spec 2026-11-02-governance §1.2; bit 22 CTR-GOV-0020; bit 23 pay-meta-tax §6.1; bit 24 PQZ proof path §5; bits 25-27 wrap limits §2; bits 8, 9 the token's lists and 28 KYC, CTR-GOV-0024; 29 CLOSED_MARKETS, CTR-DEX-0032; 30 BURNER, CTR-GOV-0029; 31 SUPPLY_CAP_ADJUSTABLE, CTR-GOV-0030; 32 AUDITOR, CTR-GOV-0031): name and type. The disclosure sentences are the file's,
+// The governance bits 0-34 (spec 2026-11-02-governance §1.2; bit 22 CTR-GOV-0020; bit 23 pay-meta-tax §6.1; bit 24 PQZ proof path §5; bits 25-27 wrap limits §2; bits 8, 9 the token's lists and 28 KYC, CTR-GOV-0024; 29 CLOSED_MARKETS, CTR-DEX-0032; 30 BURNER, CTR-GOV-0029; 31 SUPPLY_CAP_ADJUSTABLE, CTR-GOV-0030; 32 AUDITOR, CTR-GOV-0031; 33 RELAY_FEE_MIN, CTR-GOV-0035; 34 TAX_ACCOUNT, CTR-GOV-0036): name and type. The disclosure sentences are the file's,
 // smartcontracts/vectors/governance/governance_bits.json, which the app reads; test/governance-bits.test.js holds this table to it.
-// Bits 33-127 are free; bits 128-255 are the application contract's own, the word is its bitLabel(bit) (CTR-GOV-0010's Change).
+// Bits 35-127 are free; bits 128-255 are the application contract's own, the word is its bitLabel(bit) (CTR-GOV-0010's Change).
 export const GOVERNANCE_BITS = Object.freeze(
   [
     ["PAYABLE", "capability"],
@@ -3030,6 +3041,9 @@ export const GOVERNANCE_BITS = Object.freeze(
     ["SUPPLY_CAP_ADJUSTABLE", "capability"],
     // the setAuditor round (CTR-GOV-0031): the confidential kinds' auditor replacement
     ["AUDITOR", "power"],
+    // CTR-GOV-0035, CTR-GOV-0036 (owner 2026-12-22): the hidden relayer fee's minimums, the per-seller tax account (12, 13)
+    ["RELAY_FEE_MIN", "power"],
+    ["TAX_ACCOUNT", "power"],
   ].map(([name, type], bit) => Object.freeze({ bit, name, type })),
 );
 

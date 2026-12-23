@@ -171,6 +171,16 @@ interface INormalPqzRegulatedTokenAbi {
     event Unshielded(bytes32 indexed ua, uint256 amount, bytes32 indexed recipient, address blob);
     event AllowedSet(bytes32 indexed account, bytes32 indexed by, bool on);
     event DeniedSet(bytes32 indexed account, bytes32 indexed by, bool on);
+    event ConfTaxClassSet(
+        uint8 indexed taxClass, IConfidentialTax.TaxTerms previous, IConfidentialTax.TaxTerms next, uint64 eta
+    );
+    event ConfTaxClassRetirementSet(uint8 indexed taxClass, uint64 previousRetiresAt, uint64 retiresAt);
+    event ConfMinAmtSet(uint64 previous, uint64 next, uint64 eta);
+    event ConfFeeFloorsSet(
+        uint32 previousFeeRatePpm, uint64 previousFeeFloor, uint32 feeRatePpm, uint64 feeFloor, uint64 eta
+    );
+    event ConfTaxAccountSet(bytes32 previous, bytes32 next);
+    event TaxAccountOfSet(bytes32 indexed seller, bytes32 previous, bytes32 next);
     error AccNotPrepared(bytes32 ua);
     error AccountNotRegistered(bytes32 ua);
     error AdminAccountPool(bytes32 account);
@@ -391,6 +401,11 @@ interface INormalPqzRegulatedTokenAbi {
     error ListAccountZero();
     error ComplianceRegistryNotSet();
     error ListHolderMissing(uint8 bit);
+    error ConfTaxClassUnknown(uint8 taxClass);
+    error ConfTaxClassRetired(uint8 taxClass);
+    error ConfTaxTermsInvalid();
+    error FeeFloorInvalid();
+    error TaxAccountInvalid(bytes32 ua);
 }
 
 /// @title NormalPqzRegulatedToken: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA
@@ -1493,5 +1508,61 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
 
     function poolSpends(uint64, uint64) external view returns (PqzPoolSpendRecord[] memory _p0, uint64 _p1) {
         _forwardView(_MO);
+    }
+
+    function setConfTaxClass(uint8, uint8, uint32, uint32, bool, uint64, bytes32) external {
+        _forward(_MR);
+    }
+
+    function retireConfTaxClass(uint8, bytes32) external {
+        _forward(_MR);
+    }
+
+    function confTaxClasses() external view returns (IConfidentialTax.ConfTaxClass[] memory _p0) {
+        _forwardView(_MR);
+    }
+
+    function confTaxClass(uint8) external view returns (IConfidentialTax.ConfTaxClass memory _p0) {
+        _forwardView(_MR);
+    }
+
+    function liveTaxClassCount() external view returns (uint256 _p0) {
+        _forwardView(_MR);
+    }
+
+    function setConfMinAmt(uint64, bytes32) external {
+        _forward(_MR);
+    }
+
+    function confMinAmt() external view returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta) {
+        _forwardView(_MR);
+    }
+
+    function setConfFeeFloors(uint32, uint64, bytes32) external {
+        _forward(_MR);
+    }
+
+    function confFeeFloors()
+        external
+        view
+        returns (uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta)
+    {
+        _forwardView(_MR);
+    }
+
+    function setConfTaxAccount(bytes32, bytes32) external {
+        _forward(_MR);
+    }
+
+    function confTaxAccount() external view returns (bytes32 _p0) {
+        _forwardView(_MR);
+    }
+
+    function setTaxAccountOf(bytes32, bytes32, bytes32) external {
+        _forward(_MR);
+    }
+
+    function taxAccountOf(bytes32) external view returns (bytes32 _p0) {
+        _forwardView(_MR);
     }
 }

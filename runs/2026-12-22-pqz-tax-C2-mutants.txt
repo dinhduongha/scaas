@@ -1,0 +1,6 @@
+# C2 mutants at commit 3303fe417 (name | outcome | test)
+msig-clause-reads-regulated-roles | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_bit34_msigGrant'
+bit34-in-regulated-roles | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_masks_unchanged_otherKinds'
+bit34-not-contract-only | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_bit34_msigGrant'
+bit33-contract-only | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_bit34_msigGrant'
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

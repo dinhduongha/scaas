@@ -1071,6 +1071,13 @@ const OPS: &[Op] = &[
     op("UAOperatorTransfer", "address target,bytes32 account,bytes32 to,uint256 amount,bytes32 ref,bytes32 chainUid", &[ROUTER], None),
     op("UASetTaxRate", "address target,uint32 ratePpm,bytes32 chainUid", &[ROUTER], None),
     op("UASetTaxRecipient", "address target,bytes32 taxRecipient,bytes32 chainUid", &[ROUTER], None),
+    // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 12, 13)
+    op("UASetConfTaxClass", "address target,uint8 taxClass,uint8 taxMode,uint32 rateMinPpm,uint32 rateMaxPpm,bool capped,uint64 floor,bytes32 chainUid", &[ROUTER], None),
+    op("UARetireConfTaxClass", "address target,uint8 taxClass,bytes32 chainUid", &[ROUTER], None),
+    op("UASetConfMinAmt", "address target,uint64 minAmt,bytes32 chainUid", &[ROUTER], None),
+    op("UASetConfFeeFloors", "address target,uint32 feeRatePpm,uint64 feeFloor,bytes32 chainUid", &[ROUTER], None),
+    op("UASetConfTaxAccount", "address target,bytes32 account,bytes32 chainUid", &[ROUTER], None),
+    op("UASetTaxAccountOf", "address target,bytes32 seller,bytes32 account,bytes32 chainUid", &[ROUTER], None),
     // the PQZ verifier UA of the PQZ kinds 4, 5, 12, 13 (group 3f, PQZ verifier mode spec §4.2, §4.3): the owner's, no bit
     op("UAPqzSetVerifier", "address target,bytes32 next,bytes32 chainUid", &[ROUTER], None),
     op("UAPqzCancelVerifier", "address target,bytes32 chainUid", &[ROUTER], None),

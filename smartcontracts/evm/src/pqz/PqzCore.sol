@@ -70,7 +70,7 @@ library PqzCore {
         ZetherTypes.DisclosureMode disclosureMode;
         ZetherTypes.AuditorMode auditorMode;
         uint8 pqzVerifyMode; // group 3f (spec §3): byte 22 of slot 0, `PRECOMPILE` 0 / `OFFCHAIN` 1, written by `init` only
-        uint8 proofStore; // group 3h (PP-4, C8): byte 23 of slot 0, `NONE` 0 / `LOG` 1 for the next debit (`init`, bit 24's setter)
+        uint8 proofStore; // group 3h (PP-4, C8): byte 23 of slot 0, `NONE` 0 / `LOG` 1 / `NONE_FEE` 2 for the next debit (`init`, bit 24's setter)
         // the three-key model (CTR-PQZ-0037), bytes 24 and 25 of slot 0, written by `init` only: the key class (`OFFCHAIN` with
         // `pqzOwnKey` false: `offchain-shared`, scope 0; true: `offchain-token`, scope the token) and the sealed opening
         bool pqzOwnKey;
@@ -273,9 +273,11 @@ library PqzCore {
     ///      D3, final review I1).
     uint256 internal constant ACC_MARK = 1 << 255;
     uint8 internal constant RECORD = 1; // a debit record's `flags`: written
-    /// @notice `proofStore` (group 3h, spec §4, PP-4): calldata only, or also a `PqzDebitProof` event per debit.
+    /// @notice `proofStore` (group 3h, spec §4, PP-4): calldata only, or also a `PqzDebitProof` event per debit. `NONE_FEE`
+    ///         (PTX-0034): as `NONE` on every built debit; a taxed payment also keeps the fee of its landing in state.
     uint8 internal constant NONE = 0;
     uint8 internal constant LOG = 1;
+    uint8 internal constant NONE_FEE = 2;
     uint8 internal constant WIDE = 2; // a debit record's `flags`: `w1` written
     uint256 internal constant MAX_TOTAL_SHIELDED = 1 << 62;
     uint256 internal constant VALUE_BOUND = 1 << 64;

@@ -14,6 +14,8 @@ import {UAMetaTxBase, UAMetaTxBaseCore} from "../metatx/UAMetaTxBase.sol";
 import {MetaTxBase, MetaTxBaseCore} from "../metatx/MetaTxBase.sol";
 import {IMetaTx} from "../metatx/IMetaTx.sol";
 import {RegulatedBase} from "./RegulatedBase.sol";
+import {PqzCore} from "../pqz/PqzCore.sol";
+import {POOL_SINK} from "../pqz/pool/PqzPoolTypes.sol";
 import {PqzPoolLayer} from "../pqz/pool/PqzPoolLayer.sol";
 
 /// @title Kind `NORMAL_PQZ_REGULATED` (12, CTR-GOV-0016, CTR-GOV-0017, regulated-kinds spec §2.1, §4.2, §4.3): `NormalPqzToken`
@@ -46,18 +48,28 @@ abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, RegulatedBa
     }
 
     function _validBits() internal pure override(GovernanceBaseCore, NormalPqzTokenCore) returns (uint256) {
-        return
-            GovernanceBits.NORMAL_BITS | REG_BITS_CONFIDENTIAL | GovernanceBits.PQZ_KIND_BITS
-                | GovernanceBits.AUDITOR_BITS;
+        return GovernanceBits.NORMAL_BITS | REG_BITS_CONFIDENTIAL | GovernanceBits.PQZ_KIND_BITS
+            | GovernanceBits.AUDITOR_BITS | GovernanceBits.CONF_TAX_BITS;
     }
 
     function _roleBits() internal pure override(MetaTokenBase, NormalPqzTokenCore) returns (uint256) {
         return GovernanceBits.NORMAL_ROLES | REG_ROLES_CONFIDENTIAL | GovernanceBits.PQZ_KIND_BITS
-            | GovernanceBits.AUDITOR_BITS;
+            | GovernanceBits.AUDITOR_BITS | GovernanceBits.CONF_TAX_BITS;
     }
 
     function _contractOnlyBits() internal pure override returns (uint256) {
-        return REG_CONTRACT_ONLY;
+        return REG_CONTRACT_ONLY | (uint256(1) << GovernanceBits.TAX_ACCOUNT);
+    }
+
+    /// @dev PTX-0005, PTX-0007: the token's own `maxShielded`.
+    function _confMaxShielded() internal view override returns (uint256) {
+        return PqzCore.$().maxShielded;
+    }
+
+    /// @dev PTX-0008: a current PQZ key as every credit of this token reads it (`PqzCore._keyOf`, `_usable`).
+    function _confTaxAccountOk(bytes32 a) internal view override returns (bool) {
+        (, address ptr, bool proven) = PqzCore._keyOf(_registry(), a);
+        return a != POOL_SINK && a != PqzCore.$().auditorUA && PqzCore._usable(proven, ptr);
     }
 
     function _initRaw(bytes calldata initArgs) internal override(MetaTokenBase, RegulatedBase) {

@@ -896,8 +896,8 @@ fn entries_router() {
     assert_eq!(
         vector_pairs("gov_router"),
         // set-auditor (CTR-GOV-0031): 60 -> 62, `UASetAuditorKey`, `UASetAuditorUA`; CTR-GOV-0033 Change: 62 -> 63, `UACancelNonceFor`;
-        // CTR-GOV-0034: 63 -> 65, `UAPqzPoolExclude`, `UAZetherPoolExclude`
-        65,
+        // CTR-GOV-0034: 63 -> 65, `UAPqzPoolExclude`, `UAZetherPoolExclude`; pqz-tax C7: 65 -> 71, the six ops of the confidential tax configuration
+        71,
         "every GovernanceRouter pair of typed_ops.json"
     );
     canon_unbound("gov_router");

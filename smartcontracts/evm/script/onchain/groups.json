@@ -103,6 +103,7 @@
       {"label": "ZetherPoolKeysPart2", "artifact": "ZetherPoolKeysPart2.sol/ZetherPoolKeysPart2", "via": ["ZetherPoolVerifier"]},
       {"label": "WrappedLib", "artifact": "WrappedLib.sol/WrappedLib", "via": ["WrappedToken", "WrappedZetherToken", "WrappedPqzToken", "WrappedRegulatedToken", "WrappedZetherRegulatedToken", "WrappedPqzRegulatedToken"]},
       {"label": "RegulatedLib", "artifact": "RegulatedLib.sol/RegulatedLib", "via": ["NormalRegulatedToken", "WrappedRegulatedToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "ConfTaxLib", "artifact": "ConfTaxLib.sol/ConfTaxLib", "via": ["NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
       {"label": "MtxPipelineLib", "artifact": "MtxPipelineLib.sol/MtxPipelineLib", "via": ["tokens"]},
       {"label": "TradeLib", "artifact": "TradeLib.sol/TradeLib", "via": ["tokens", "SCaaSDex"]},
       {"label": "PqzStateLib", "artifact": "PqzStateLib.sol/PqzStateLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},

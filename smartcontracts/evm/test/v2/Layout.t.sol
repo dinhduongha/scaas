@@ -12,7 +12,7 @@ import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {UAMetaTxBase, UAMetaTxBaseCore} from "../../src/metatx/UAMetaTxBase.sol";
 import {GovernanceLib} from "../../src/governance/GovernanceLib.sol";
 import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
-import {IRegulatedToken} from "../../src/regulated/IRegulatedToken.sol";
+import {IRegulatedToken, IConfidentialTax} from "../../src/regulated/IRegulatedToken.sol";
 import {PqzCore} from "../../src/pqz/PqzCore.sol";
 import {ZetherLib} from "../../src/zether/ZetherLib.sol";
 import {ZetherPoolStore} from "../../src/zether/pool/ZetherPoolStore.sol";
@@ -88,6 +88,18 @@ contract NamespaceProbe is UAMetaTxBase {
         // pay-meta-tax T39 (spec §6.2): +5 `taxRecipient`, +6 `TaxRate`
         (r.taxRecipient, r.taxRate) = (bytes32(uint256(0xc0)), IRegulatedToken.TaxRate(0xbd, 0xbe, 0xbf));
         r.listFlags[U] = 0xce; // round 3s (spec 2026-11-10-token-lists.md §4.1, §8): +7 `listFlags`, appended
+        // the taxed confidential payment (PTX-0005 to PTX-0008): +8 .. +12, appended
+        r.taxClasses[3] = RegulatedLib.TaxClassState(
+            IConfidentialTax.TaxTerms(0x21, 0x22, 0x23, 0x24, 0x25),
+            IConfidentialTax.TaxTerms(0x26, 0x27, 0x28, 0x29, 0x2a),
+            0x2b,
+            0x2c
+        );
+        (r.usedTaxClasses, r.minAmt, r.pendingMinAmt, r.minAmtEta) = (0x2d, 0x2e, 0x2f, 0x30);
+        (r.feeRateLo, r.feeFloor, r.pendingFeeRateLo, r.pendingFeeFloor, r.feeFloorsEta) =
+        (0x31, 0x32, 0x33, 0x34, 0x35);
+        r.defaultTaxAccount = bytes32(uint256(0x36));
+        r.taxAccounts[U] = bytes32(uint256(0x37));
         // plan T19c (no-decryption-oracle spec §4.4, §4.7): `scaas.pqz` and `scaas.zether`, read by `ua-rs` from the pin
         PqzCore.PqzStorage storage q = PqzCore.$();
         (q.pqz, q.disclosureMode, q.auditorMode, q.verifier) =
@@ -502,6 +514,7 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("taxRate.pendingPpm", 0, 0, 0xbe, 4));
         f = _more(f, F("taxRate.eta", 0, 0, 0xbf, 8));
         f = _more(f, F("listFlags[A]", u, 0, 0xce, 1)); // round 3s: appended, slots +0..+6 unmoved
+        f = _confTaxPinned(f, u);
         _ns(address(p), "regulated", "scaas.regulated", f);
         // plan T19c: a `bytes` row's value is its length; a `mapping` row's `k2` is the key of the struct member's mapping
         f = new F[](29);
@@ -744,6 +757,34 @@ contract LayoutTest is V2Fixture {
         f[27] = F("pendingEta", 0, 0, 0x11b, 8);
         f[28] = F("pendingGeneration", 0, 0, 0x11c, 4);
         _ns(p, "wrapLimit", "scaas.wraplimit", f);
+    }
+
+    /// The taxed confidential payment's fields of `scaas.regulated` (PTX-0005 to PTX-0008), appended: +0..+7 unmoved.
+    function _confTaxPinned(F[] memory f, uint256 u) internal pure returns (F[] memory) {
+        f = _more(f, F("taxClasses[3].terms.mode", 3, 0, 0x21, 1));
+        f = _more(f, F("taxClasses[3].terms.taxRateLo", 3, 0, 0x22, 4));
+        f = _more(f, F("taxClasses[3].terms.taxFloor", 3, 0, 0x23, 8));
+        f = _more(f, F("taxClasses[3].terms.taxRateHi", 3, 0, 0x24, 4));
+        f = _more(f, F("taxClasses[3].terms.taxCap", 3, 0, 0x25, 8));
+        f = _more(f, F("taxClasses[3].pending.mode", 3, 0, 0x26, 1));
+        f = _more(f, F("taxClasses[3].pending.taxRateLo", 3, 0, 0x27, 4));
+        f = _more(f, F("taxClasses[3].pending.taxFloor", 3, 0, 0x28, 8));
+        f = _more(f, F("taxClasses[3].pending.taxRateHi", 3, 0, 0x29, 4));
+        f = _more(f, F("taxClasses[3].pending.taxCap", 3, 0, 0x2a, 8));
+        f = _more(f, F("taxClasses[3].eta", 3, 0, 0x2b, 8));
+        f = _more(f, F("taxClasses[3].retiresAt", 3, 0, 0x2c, 8));
+        f = _more(f, F("usedTaxClasses", 0, 0, 0x2d, 4));
+        f = _more(f, F("minAmt", 0, 0, 0x2e, 8));
+        f = _more(f, F("pendingMinAmt", 0, 0, 0x2f, 8));
+        f = _more(f, F("minAmtEta", 0, 0, 0x30, 8));
+        f = _more(f, F("feeRateLo", 0, 0, 0x31, 4));
+        f = _more(f, F("feeFloor", 0, 0, 0x32, 8));
+        f = _more(f, F("pendingFeeRateLo", 0, 0, 0x33, 4));
+        f = _more(f, F("pendingFeeFloor", 0, 0, 0x34, 8));
+        f = _more(f, F("feeFloorsEta", 0, 0, 0x35, 8));
+        f = _more(f, F("defaultTaxAccount", 0, 0, 0x36, 32));
+        f = _more(f, F("taxAccounts[A]", u, 0, 0x37, 32));
+        return f;
     }
 
     function _more(F[] memory f, F memory x) internal pure returns (F[] memory g) {

@@ -336,6 +336,8 @@ abstract contract LegacyDiff is Test {
         }
         // set-auditor A1 (CTR-GOV-0031): bit 32 `AUDITOR` on the confidential kinds 2-5 and 10-13
         if ((k >= 2 && k <= 5) || (k >= 10 && k <= 13)) b |= GovernanceBits.AUDITOR_BITS;
+        // CTR-GOV-0035, CTR-GOV-0036: bits 33, 34 on the kinds of the taxed confidential payment
+        if (k == 12 || k == 13) b |= GovernanceBits.CONF_TAX_BITS;
         return abi.encode(b);
     }
 

@@ -134,18 +134,23 @@ contract RegulatedSkeletonTest is PqzFixture {
         (v, r, c, s, d) =
             new WrappedPqzRegulatedMasks(address(factory), kindArgs(13, address(factory), regArgs())).masks();
         // group 3h T61: + bit 24 `PQZ_PROOF` on 13, not on 9 (valid, any holder, never contract-only, never delay-relaxed);
-        // set-auditor A1 (CTR-GOV-0031): + bit 32 `AUDITOR` on 13, not on 9, the same way
+        // set-auditor A1 (CTR-GOV-0031): + bit 32 `AUDITOR` on 13, not on 9, the same way; CTR-GOV-0035,
+        // CTR-GOV-0036: + bits 33 `RELAY_FEE_MIN` (any holder) and 34 `TAX_ACCOUNT` (contract-only) on 13, not on 9
         assertEq(
             v,
-            GovernanceBits.WRAPPED_BITS | (reg & ~uint256(1 << 8)) | (1 << 24) | (uint256(1) << 32),
-            "13 valid: no ALLOWLIST, bits 24, 32"
+            GovernanceBits.WRAPPED_BITS | (reg & ~uint256(1 << 8)) | (1 << 24) | (uint256(7) << 32),
+            "13 valid: no ALLOWLIST, bits 24, 32, 33, 34"
         );
         assertEq(
             r,
-            GovernanceBits.WRAPPED_ROLES | (REG_ROLES & ~uint256(1 << 8)) | (1 << 24) | (uint256(1) << 32),
+            GovernanceBits.WRAPPED_ROLES | (REG_ROLES & ~uint256(1 << 8)) | (1 << 24) | (uint256(7) << 32),
             "13 roles: no ALLOWLIST"
         );
-        assertEq(c, GovernanceBits.WRAPPED_CONTRACT_ONLY | REG_CONTRACT_ONLY, "13 contract-only");
+        assertEq(
+            c,
+            GovernanceBits.WRAPPED_CONTRACT_ONLY | REG_CONTRACT_ONLY | (uint256(1) << 34),
+            "13 contract-only: + bit 34"
+        );
         assertEq(
             s, (1 << 1) | (1 << 6) | (1 << 21) | (1 << 22) | (1 << 27) | (1 << 30), "13 scalar: bits 27, 30 as on 9"
         );
