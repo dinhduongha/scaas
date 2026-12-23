@@ -110,6 +110,12 @@ for (const set of SETS) {
     });
   });
 
+  test(`${set}: opening.json's tax rows = the taxed payments built natively, every reader's opening`, () => {
+    const want = K.tax.rows.map((r) => r.openings.map((o) => ({ role: o.role, leg: o.leg, opening: h0(o.opening) })));
+    assert.ok(want.length === 3 && want.flat().length === 12);
+    assert.deepEqual(C.tax, want);
+  });
+
   test(`${set}: every case, wasm = native (pqz-ffi opening::check_recipient / check_auditor)`, async () => {
     const w = await loadPqzWallet(bytes);
     assert.ok(isPqzWallet(w) && Object.isFrozen(w));

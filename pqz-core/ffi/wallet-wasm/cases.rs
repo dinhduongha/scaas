@@ -99,6 +99,69 @@ fn flip(b: &mut [u8], i: usize) {
     b[i] ^= 1;
 }
 
+/// opening.json's `tax` rows (spec 2026-12-22-pqz-taxed-payment PTX-0022) built again here through the seal guard:
+/// `(fee leg, auditor, one opening KEM key for every reader)`, each opening with its role and index.
+fn tax_rows(chain: &[u8; 32], token: &[u8; 20]) -> Vec<String> {
+    use pqz_ffi::fixture::{TAX_AMOUNTS, TAX_SEEDS};
+    use pqz_ffi::selftest::digits;
+    use pqz_ffi::tax::{Party, Payment};
+    let pks: Vec<_> = TAX_SEEDS
+        .iter()
+        .map(|s| pqzl::keygen(s).expect("keygen").pk.clone())
+        .collect();
+    let uas = [[0x11u8; 32], [0x22; 32], [0x33; 32], [0xA0; 32]];
+    let mut out = vec![];
+    for (fee, aud, one) in [
+        (true, true, false),
+        (true, true, true),
+        (false, false, false),
+    ] {
+        let kems: Vec<Vec<u8>> = (0..4)
+            .map(|i| op::open_kem_pk(&[0x71 + if one { 0 } else { i }; 96]))
+            .collect();
+        let p = |i: usize| Party {
+            ua: &uas[i],
+            key_version: 3 + i as u64,
+            pk: &pks[1 + i],
+            kem_pk: &kems[i],
+        };
+        let legs: Vec<_> = (0..2 + fee as usize)
+            .map(|j| (p(j), digits(TAX_AMOUNTS[j])))
+            .collect();
+        let b = op::Sealer::new()
+            .build_tax(
+                &[0x7F; 32],
+                &Payment {
+                    chain_uid: chain,
+                    token,
+                    split: true,
+                    pk_f: &pks[0],
+                    d_f: digits(998_880),
+                    legs: &legs,
+                    auditor: aud.then(|| p(3)),
+                    pay_id: &[0; 32],
+                    reference: None,
+                    envelopes: &[],
+                },
+            )
+            .expect("the guarded build");
+        let os: Vec<String> = b
+            .openings
+            .iter()
+            .map(|o| {
+                format!(
+                    "{{\"role\":{},\"leg\":{},\"opening\":{}}}",
+                    o.role as u8,
+                    o.leg,
+                    hex(&o.bytes)
+                )
+            })
+            .collect();
+        out.push(format!("[{}]", os.join(",")));
+    }
+    out
+}
+
 fn main() {
     let set = pqz_ffi::stmt::SET;
     let (chain, token, to_ua, au_ua) = ([0xC1u8; 32], [0x70u8; 20], [0x11u8; 32], [0xA0u8; 32]);
@@ -379,9 +442,10 @@ fn main() {
         ));
     }
     println!(
-        "{{\"set\":\"{set}\",\"pkBytes\":{PK_BYTES},\"q\":{q},\"rows\":[{}],\"handle\":[{}],\"cases\":[\n{}\n]}}",
+        "{{\"set\":\"{set}\",\"pkBytes\":{PK_BYTES},\"q\":{q},\"rows\":[{}],\"handle\":[{}],\"tax\":[{}],\"cases\":[\n{}\n]}}",
         rows.join(","),
         handle.join(","),
+        tax_rows(&chain, &token).join(","),
         cases.join(",\n")
     );
 }

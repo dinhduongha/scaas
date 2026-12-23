@@ -160,6 +160,10 @@ PQZL_ID = keccak256(_S["pqzl_label"].encode())
 PQZH_ID = keccak256(_S["pqzh_label"].encode()) if HAS_PQZH else bytes(32)
 # PQZL_SPLIT_ID (three-key spec K3-0004): opening tokens' id, SPLIT_FORMS only (FORMS_OF)
 PQZL_SPLIT_ID = keccak256(_S["pqzl_split_label"].encode())
+# the taxed confidential payment's two ids (op 16, R_TX_TAX; spec 2026-12-22-pqz-taxed-payment PTX-0021): the forms with
+# S = 0 and those of an opening token (S = 1); neither serves any other op
+PQZL_TAX_ID = keccak256(_S["pqzl_tax_label"].encode())
+PQZL_TAX_SPLIT_ID = keccak256(_S["pqzl_tax_split_label"].encode())
 KNOWN_IDS = (PQZL_ID, PQZL_SPLIT_ID, PQZH_ID) if HAS_PQZH else (PQZL_ID, PQZL_SPLIT_ID)
 # the "other id" negative rows: the other proof system's id, at a set without PQZH another set's PQZL id (n2304-kmax4096's;
 # review 8d1b M2: not the zero word, which the "unknown proofSystemId" rows already carry)
@@ -748,6 +752,119 @@ def parse_multi(stmt, psid):
     return out
 
 
+# ---------------------------------------------------------------- op 16 R_TX_TAX (spec 2026-12-22-pqz-taxed-payment §3.1, §4)
+OP_TAX, TAX_TAG = 16, keccak256(b"SCAAS-PQZ-OP-TRANSFER-TAX-V1")
+assert TAX_TAG.hex() == _S["tax_op"][1] and _S["pqzl_tax_id"] == PQZL_TAX_ID.hex()
+assert _S["pqzl_tax_split_id"] == PQZL_TAX_SPLIT_ID.hex()
+TAX_BLOCK = [
+    "payee",
+    "taxAccount",
+    "feePayee",
+    "taxRateLo",
+    "taxFloor",
+    "taxRateHi",
+    "taxCap",
+    "minAmt",
+    "feeRateLo",
+    "feeFloor",
+    "payId",
+    "envHash",
+]  # PTX-0001, 32-byte words after the header
+TAX_NUM = {k: 10**6 if k.endswith(("RateLo", "RateHi")) else 2**64 - 1 for k in TAX_BLOCK[3:10]}
+TAX_IDS = {"pqzl_tax": PQZL_TAX_ID, "pqzl_tax_split": PQZL_TAX_SPLIT_ID}
+
+
+def tax_len(s, f, a):
+    """§4.3: 1,024 + PK (5 + 2F + A + S) + 128 (4 + F + A (2 + F))"""
+    return HEADER_BYTES + 384 + PK_BYTES * (5 + 2 * f + a + s) + V_BYTES * (4 + f + a * (2 + f))
+
+
+def parse_tax(stmt):
+    """An op 16 statement, in §4.3's decoder order: opTag, id, header present, auditorOn 0 / 1, F from feePayee, S from
+    the id, the length of (S, F, A), each block word's range (the fee words 0 without a fee payee), fee, amount, salt, the
+    header words that are 0, coefficients."""
+    if stmt[:32] != TAX_TAG:
+        raise ValueError("opTag does not belong to op")
+    if stmt[32:64] not in TAX_IDS.values():
+        raise ValueError("unknown proofSystemId")
+    s = int(stmt[32:64] == PQZL_TAX_SPLIT_ID)
+    if len(stmt) < HEADER_BYTES:
+        raise ValueError("length")
+    out = {k: stmt[32 * i : 32 * i + 32] for i, k in enumerate(HEADER)}
+    a = int.from_bytes(out["auditorOn"], "big")
+    if a > 1:
+        raise ValueError("auditorOn does not match the length")
+    if len(stmt) < HEADER_BYTES + 384:
+        raise ValueError("length")
+    b = {k: stmt[HEADER_BYTES + 32 * i : HEADER_BYTES + 32 * i + 32] for i, k in enumerate(TAX_BLOCK)}
+    f = int(any(b["feePayee"]))
+    if len(stmt) != tax_len(s, f, a):
+        raise ValueError("length")
+    for k, top in TAX_NUM.items():
+        if int.from_bytes(b[k], "big") > top:
+            raise NonCanonical(f"TaxWord({k})")
+    for k in ("feeRateLo", "feeFloor"):
+        if not f and any(b[k]):
+            raise NonCanonical(k + " must be 0")
+    _scalar(out["fee"], "fee")
+    _scalar(out["amount"], "amount")
+    if out["salt"][:16] != bytes(16):
+        raise NonCanonical("salt word not 16 zero bytes || salt")
+    for k in ("toUA", "amount", "recipient"):
+        if any(out[k]):
+            raise NonCanonical(k + " must be 0")
+    dec_coeffs(stmt[HEADER_BYTES + 384 :])
+    return dict(out, op="TRANSFER-TAX", form=(s, f, a), block=b)
+
+
+def tax_group_seed(seed_enc, g, legs):
+    """PTX-0022: seed_grp(g) = SHAKE256("SCAAS-PQZ-ENC-TAXGRP-V1" || seed_enc || be4(g) || (UA_j || keccak256(pk_j)) for the
+    group's legs)[0..32); legs: [(UA, pk)]"""
+    named = b"".join(ua + kec(pk) for ua, pk in legs)
+    return shake256(b"SCAAS-PQZ-ENC-TAXGRP-V1" + seed_enc + g.to_bytes(4, "big") + named, 32)
+
+
+def enc_tax(s, pk_f, d_f, legs, pk_a, seed_enc):
+    """R_TX_TAX's encryption (PTX-0022). legs: [(UA, pk, digits)], the payee, the tax account[, the fee payee]. S = 0: the
+    payment group from seed_enc with the new balance after its legs, the fee group from seed_enc_1; S = 1: seed_grp(1),
+    seed_grp(2), and the sender's own group, the last, from seed_enc. The auditor's copy of a group's i-th leg at window i."""
+    o = {k: [] for k in ("us", "vs", "v_as", "rs", "e1s", "e2", "e2_a", "seeds")}
+    for g, grp in ((1, legs[:2]), (2, legs[2:])):
+        if not grp:
+            continue
+        n, own = len(grp), g == 1 and not s
+        aud = grp if pk_a is not None else []
+        pks = [x[1] for x in grp] + [pk_f] * own + [pk_a] * len(aud)
+        msgs = [x[2] for x in grp] + [d_f] * own + [x[2] for x in aud]
+        win = [0] * (n + own) + list(range(len(aud)))
+        seed = tax_group_seed(seed_enc, g, [x[:2] for x in grp]) if s else enc_group_seed(seed_enc, g - 1)
+        r, e1, e2, _ = enc_sample(seed, len(pks))
+        u, vs = encrypt(pks, msgs, r, e1, e2, win)
+        o["us"].append(u), o["rs"].append(r), o["e1s"].append(e1), o["seeds"].append(seed)
+        o["vs"] += vs[:n]
+        o["e2"] += e2[:n]
+        if own:
+            o["v_f"], o["e2_f"] = vs[n], e2[n]
+        o["v_as"] += vs[n + own :]
+        o["e2_a"] += e2[n + own :]
+    if s:
+        r, e1, e2, _ = enc_sample(seed_enc, 1)
+        u, vs = encrypt([pk_f], [d_f], r, e1, e2)
+        o["us"].append(u), o["rs"].append(r), o["e1s"].append(e1)
+        o["v_f"], o["e2_f"] = vs[0], e2[0]
+    return o
+
+
+def tax_rule_ok(b, n, t, f):
+    """PTX-0002 by its right-hand (floor) forms: T between the floor and the cap, N at least minAmt, F at least its floor"""
+    x = {k: int.from_bytes(b[k], "big") for k in TAX_NUM}
+    return (
+        x["taxRateLo"] * n // 10**6 + x["taxFloor"] <= t <= (x["taxRateHi"] * n + 10**6 * x["taxCap"]) // 10**6
+        and n >= x["minAmt"]
+        and f >= x["feeRateLo"] * n // 10**6 + x["feeFloor"]
+    )
+
+
 def enc_group_seed(seed_enc, g):
     """seed_enc_g of R_TXM group g (P6-ANON D13): seed_enc for g = 0, else SHAKE256("SCAAS-PQZ-ENC-GROUP-V1" ||
     seed_enc || be4(g))[0..32)."""
@@ -1294,8 +1411,10 @@ MAX_INPUT = _S["max_input"]  # 524,288 at every set (n2048-kmax1024: 393,216 unt
 MAX_PROOF = {
     PQZL_ID: 98304,
     PQZL_SPLIT_ID: 98304,
+    PQZL_TAX_ID: 98304,
+    PQZL_TAX_SPLIT_ID: 98304,
     PQZH_ID: _S["max_proof_pqzh"],
-}  # PQZH: 327,680 at every PQZH set (owner 2026-10-23 / 25); PQZL_SPLIT_ID: PQZL's (K3-0004)
+}  # PQZH: 327,680 at every PQZH set (owner 2026-10-23 / 25); PQZL_SPLIT_ID and the tax ids: PQZL's (K3-0004, PTX-0021)
 REASON = {
     "length": "Length",
     "opTag does not belong to op": "OpTag",
@@ -1330,10 +1449,10 @@ def decode_input(b):
         if proof:
             raise Rejected("ProofLength")
         return op, None, stmt, proof
-    if not (1 <= op <= 5 or op == 7):
+    if not (1 <= op <= 5 or op in (7, OP_TAX)):
         raise Rejected("Op")
     try:
-        f = parse(op, stmt)
+        f = parse_tax(stmt) if op == OP_TAX else parse(op, stmt)
     except ValueError as x:
         m = str(x)
         raise Rejected(REASON.get(m) or (f"MustBeZero({m[: -len(' must be 0')]})" if m.endswith(" must be 0") else m))
@@ -1597,6 +1716,71 @@ def check_opening(j, d):
             cmp(bad, f"row {i} aad_{role}", r.get(f"aad_{role}"), (head + kec(pack_stored(u) + pack_stored(v))).hex())
             if r.get(f"aad_{role}") == (head + kec(u + v)).hex():
                 bad.append(f"row {i} aad_{role}: keccak256 over the unpacked lanes, not P(u) || P(v)")
+    return bad + check_held_kem(j) + check_tax_opening(j["tax"])
+
+
+def check_tax_opening(t):
+    """opening.json `tax` (PTX-0022): the group seeds, the groups' ciphertexts, and of each opening the coins, the kek's info
+    and the aad, rebuilt here; the KEM and the AES-256-GCM are pqz-vectors --check's and the clients'."""
+    bad, seen = [], set()
+    for r in t["rows"]:
+        n, uas = r["case"], [bytes.fromhex(x) for x in r["uas"]]
+        fee, aud = len(r["leg_keys"]) == 3, "auditorUA" in r
+        pks = [key(x)[0] for x in r["leg_keys"]]
+        pk_a = key(r["pk_a"])[0] if aud else None
+        cmp(bad, f"{n} pk_keccak", r["pk_keccak"], [kec(x).hex() for x in pks])
+        legs = [(x, y, digits(z)) for x, y, z in zip(uas, pks, r["amounts"])]
+        e = enc_tax(1, key(r["pk_f"])[0], digits(r["new_balance"]), legs, pk_a, bytes.fromhex(r["seed_enc"]))
+        cmp(bad, f"{n} seed_grp", r["seed_grp"], [x.hex() for x in e["seeds"]])
+        cmp(bad, f"{n} u", r["u_keccak"], [kec(x).hex() for x in e["us"]])
+        cmp(bad, f"{n} v", (r["v"], r["v_a"]), ([x.hex() for x in e["vs"]], [x.hex() for x in e["v_as"]]))
+        want = [(0, 0), (0, 1)] + [(1, 1)] * aud + [(0, 2)] * fee + [(1, 2)] * (aud and fee)
+        cmp(bad, f"{n} readers", [(x["role"], x["leg"]) for x in r["openings"]], want)
+        keks = set()
+        for x in r["openings"]:
+            role, leg = x["role"], x["leg"]
+            g = leg - 1 if role else leg // 2
+            js = ([0, 1] if g == 0 else [2]) if role else [leg]
+            vs = [(e["v_as"] if role else e["vs"])[i] for i in js]
+            ua = bytes.fromhex(r["auditorUA"]) if role else uas[leg]
+            at, w = f"{n} role {role} leg {leg}", bytes([role, leg])
+            cn = shake256(b"SCAAS-PQZ-OPEN-TAX-COINS-V1" + e["seeds"][g] + w + bytes.fromhex(x["kemPk_keccak"]), 64)
+            cmp(bad, f"{at} coins", x["coins"], cn.hex())
+            cmp(bad, f"{at} kek_info", x["kek_info"], (b"SCAAS-PQZ-OPEN-TAX-KEK-V1" + w).hex())
+            h = kec(pack_stored(e["us"][g]) + b"".join(pack_stored(v) for v in vs))
+            aad = bytes.fromhex(r["chainUid"] + r["token"]) + ua + x["keyVersion"].to_bytes(8, "big") + h
+            cmp(bad, f"{at} aad", x["aad"], aad.hex())
+            cmp(bad, f"{at} opening length", len(x["opening"]), 2 * 1648)
+            keks.add((x["kemPk_keccak"], x["kek_info"], x["coins"]))
+        cmp(bad, f"{n} coins and kek info apart", len(keks), len(want))
+        seen.add((fee, aud, len({x["kemPk_keccak"] for x in r["openings"]}) == 1))
+    for w in [(True, True, False), (True, True, True), (False, False, False)]:
+        if w not in seen:
+            bad.append(f"tax openings: no row with (fee, auditor, one KEM key) = {w}")
+    return bad
+
+
+def check_held_kem(j):
+    """opening.json `heldKemSeeds` (spec 2026-12-23-pqz-msig-opening-keys MOK-0002): HKDF-SHA256(held_seed32,
+    scaas.ua.kem.v1, label || ua || chainUid || [token] || be64(v), 96), the two held labels; pairwise distinct and
+    distinct from the single-key labels over the same ikm. The kemPk is pqz-vectors --check's (no ML-KEM here)."""
+    bad, seen = [], set()
+    ikm = bytes.fromhex(j["held_seed32"])
+    prk = hmac.new(b"scaas.ua.kem.v1", ikm, hashlib.sha256).digest()
+    rows = j["heldKemSeeds"]
+    for r in rows:
+        tok = bytes.fromhex(r["token"])
+        tail = bytes.fromhex(r["ua"]) + bytes.fromhex(r["chainUid"]) + tok + r["version"].to_bytes(8, "big")
+        held = b"scaas.kem.pqz-opening-held-token.1" if tok else b"scaas.kem.pqz-opening-held.1"
+        single = b"scaas.kem.pqz-opening-token.1" if tok else b"scaas.kem.pqz-opening.1"
+        at = f"held {r['chainUid'][:4]} {r['token'][:4]} v{r['version']}"
+        got = hkdf_expand(prk, held + tail, 96)
+        cmp(bad, f"{at} openKemSeed", r["openKemSeed"], got.hex())
+        if hkdf_expand(prk, single + tail, 96) == got:
+            bad.append(f"{at}: equal to the single-key derivation")
+        seen.add(r["openKemSeed"])
+    cmp(bad, "held rows", (len(rows), len(seen)), (12, 12))
+    cmp(bad, "held rows of each label", sorted({bool(r["token"]) for r in rows}), [False, True])
     return bad
 
 
@@ -1955,6 +2139,151 @@ def check_split(j, d):
     return bad
 
 
+TAX_FILE = "proof_pqzl_tax.json"
+
+
+def check_tax(j, d):
+    """proof_pqzl_tax.json (spec 2026-12-22-pqz-taxed-payment; UNAUDITED): the eight forms (S, F, A) of R_TX_TAX, each statement
+    and witness rebuilt from the row's seeds, words and amounts; the rule over the amounts and the sum; the memo; the
+    decoder's acceptance. Proof validity is pqz-vectors' (both verifiers)."""
+    bad = []
+    cmp(bad, "ids", j["proof_system_ids"], {k: v.hex() for k, v in TAX_IDS.items()})
+    cmp(bad, "params", j["params"], {"max_proof": MAX_PROOF[PQZL_TAX_ID]})
+    for r in j["rows"]:
+        s, f, a = form = (r["split"], r["feeLeg"], r["auditorOn"])
+        name = "S%dF%dA%d" % form
+        cmp(bad, "case", (r["case"], r["op"], r["id"]), (name, OP_TAX, "pqzl_tax_split" if s else "pqzl_tax"))
+        cmp(bad, f"{name} words", (list(r["header"]), list(r["block"])), (HEADER, TAX_BLOCK))
+        cmp(bad, f"{name} keys", len(r["leg_keys"]), 2 + f)
+        hw = {k: bytes.fromhex(v) for k, v in r["header"].items()}
+        bw = {k: bytes.fromhex(v) for k, v in r["block"].items()}
+        cmp(bad, f"{name} F", any(bw["feePayee"]), bool(f))
+        pk_f, pks = key(r["pk_f"])[0], [key(x)[0] for x in r["leg_keys"]]
+        pk_a = key(r["pk_a"])[0] if a else None
+        cmp(bad, f"{name} pk_a", "pk_a" in r, bool(a))
+        am, bal = r["amounts"], r["balance"]
+        rest = bal - int.from_bytes(hw["fee"], "big") - sum(am)
+        cmp(bad, f"{name} rule", tax_rule_ok(bw, am[0], am[1], am[2] if f else 0) and rest >= 0, True)
+        uas = [bw["payee"], bw["taxAccount"], bw["feePayee"]]
+        e = enc_tax(
+            s,
+            pk_f,
+            digits(rest),
+            [(x, y, digits(z)) for x, y, z in zip(uas, pks, am)],
+            pk_a,
+            bytes.fromhex(r["seed_enc"]),
+        )
+        uT, vT, _ = enc_of({"seed_enc": r["sigma_seed_enc"], "recipients": [r["pk_f"]], "values": [bal]})
+        memo_ = memo_seal(bytes.fromhex(r["memo_key_seed"]), hw, a, list(zip(am, uas)))
+        cmp(bad, f"{name} memo", (r["memo"], hw["memoHash"]), (memo_.hex(), keccak256(memo_)))
+        st = (
+            b"".join(hw[k] for k in HEADER)
+            + b"".join(bw[k] for k in TAX_BLOCK)
+            + pk_f
+            + b"".join(pks)
+            + (pk_a or b"")
+            + uT
+            + vT[0]
+            + b"".join(e["us"])
+            + b"".join(e["vs"])
+            + e["v_f"]
+            + b"".join(e["v_as"])
+        )
+        cmp(bad, f"{name} stmt", (r["stmt"], r["stmt_keccak"]), (st.hex(), kec(st).hex()))
+        w = (
+            key_wit(r["pk_f"])
+            + b"".join(i8(x) + i16(y) for x, y in zip(e["rs"], e["e1s"]))
+            + b"".join(i16(x) for x in e["e2"] + [e["e2_f"]] + e["e2_a"])
+            + b"".join(bytes(digits(x)) for x in am + [rest])
+        )
+        cmp(bad, f"{name} wit", (r["wit"], r["wit_keccak"]), (w.hex(), keccak256(w).hex()))
+        proof = bytes.fromhex(r["proof"])
+        got = (r["proof_bytes"], r["proof_keccak"], r["proof_fnv"])
+        cmp(bad, f"{name} proof", got, (len(proof), kec(proof).hex(), fnv(proof)))
+        if proof[-1] == 0:
+            bad.append(f"{name}: PQZL proof ends in a zero byte")
+        try:
+            cmp(bad, f"{name} form", decode_input(precompile_input(OP_TAX, st, proof))[1]["form"], form)
+        except Rejected as x:
+            bad.append(f"{name}: the honest input is rejected: {x}")
+        cmp(bad, f"{name} length", (len(st), len(st)), (tax_len(*form), _S["lengths"]["tax"][name]))
+        cmp(bad, f"{name} expect", (r["expect"], r["precompile"]), (True, not s))
+    cmp(bad, "forms", [r["case"] for r in j["rows"]], ["S%dF%dA%d" % (i >> 2, i >> 1 & 1, i & 1) for i in range(8)])
+    return bad
+
+
+def check_tax_negative(j, d):
+    """negative.json tax_rows (PTX-0021, §4.3, §4.4; UNAUDITED): edits on a row of proof_pqzl_tax.json; the precompile and the
+    off-chain entry give 0; the reason is this decoder's. Required per form: every decoder rule and every relation row."""
+    bad, names = [], set()
+    base = {
+        r["case"]: (OP_TAX, bytes.fromhex(r["stmt"]), bytes.fromhex(r["proof"]), r["id"])
+        for r in load(d, TAX_FILE)["rows"]
+    }
+    honest = {precompile_input(*x[:3]) for x in base.values()}
+    for r in j.get("tax_rows", []):
+        if r["name"] in names:
+            bad.append("duplicate tax row " + r["name"])
+        names.add(r["name"])
+        cmp(bad, r["name"] + " id", (r["form"], r["id"]), ("TRANSFER-TAX", base[r["case"]][3]))
+        b = apply_edits(r, {}, {c: x[2] for c, x in base.items()}, base[r["case"]][:3])
+        cmp(bad, r["name"] + " input", (r["input_bytes"], r["input_sha3"]), (len(b), hashlib.sha3_256(b).hexdigest()))
+        if b in honest:
+            bad.append(r["name"] + ": the edits give an honest input")
+        try:
+            decode_input(b)
+            why = "verify"
+        except Rejected as x:
+            why = x.args[0]
+        cmp(bad, r["name"] + " reason", r["reason"], why)
+        cmp(bad, r["name"] + " answers", (r["expect"], r["offchain"]), ("0", "0"))
+    want = {
+        "opTag of op 1": "OpTag",
+        "under op 7": "OpTag",
+        "unknown proofSystemId (zero word)": "ProofSystemId",
+        "PQZL proofSystemId": "ProofSystemId",
+        "PQZL split proofSystemId": "ProofSystemId",
+        "the other tax proofSystemId": "Length",
+        "auditorOn 2": "AuditorOn",
+        "auditorOn flipped": "Length",
+        "feePayee flipped": "Length",
+        "statement length - 1": "Length",
+        "statement length + 1": "Length",
+        "header cut": "Length",
+        "fee 2^64": "Fee",
+        "amount 2^64": "Amount",
+        "salt high half": "Salt",
+        "toUA 1": "MustBeZero(toUA)",
+        "amount 1": "MustBeZero(amount)",
+        "recipient 1": "MustBeZero(recipient)",
+        "last coefficient = q": "Coefficient",
+        "empty proof": "ProofLength",
+        "MAX_PROOF + 1": "ProofLength",
+        "row L: taxFloor + 1": "verify",
+        "row U: taxRateHi - 1": "verify",
+        "row M: minAmt over N": "verify",
+        "row 7: fee + 1": "verify",
+        "payId changed": "verify",
+        "memoHash changed": "verify",
+        "v_f low bit flipped": "verify",
+        "proof middle byte bit 3 flipped": "verify",
+        "another form's proof": "verify",
+    } | {f"{k} over its range": f"TaxWord({k})" for k in TAX_NUM if not k.startswith("fee")}
+    got = {r["name"]: r["reason"] for r in j.get("tax_rows", [])}
+    for c, x in base.items():
+        fee = c[2:4] == "F1"
+        w = dict(want)
+        if fee:
+            w |= {f"{k} over its range": f"TaxWord({k})" for k in ("feeRateLo", "feeFloor")}
+            w["row F: feeFloor + 1"] = "verify"
+        else:
+            w |= {f"{k} 1 without a fee payee": f"MustBeZero({k})" for k in ("feeRateLo", "feeFloor")}
+        for n, why in w.items():
+            cmp(bad, f"tax row {c}: {n}", got.pop(f"{c}: {n}", None), why)
+    cmp(bad, "tax rows nobody asked for", sorted(got), [])
+    return bad
+
+
 def check_proofs(j, d):
     if j.get("proof_system_id") == PQZL_SPLIT_ID.hex():
         return check_split(j, d)
@@ -2062,6 +2391,8 @@ def apply_edits(r, stmts, proofs, base=None):
             op = v
         elif k == "proof_from":
             p = bytearray(proofs[v, r["id"]])
+        elif k == "tax_proof_from":  # op 16: proofs by the case of proof_pqzl_tax.json
+            p = bytearray(proofs[v])
         elif k == "proof_set":
             b = bytes.fromhex(v[1])
             p[v[0] : v[0] + len(b)] = b
@@ -2239,6 +2570,7 @@ def check_negative(j, d):
     if sorted({r["reason"] for r in j["openings"]}) != ["Opening", "ok"]:
         bad.append("openings: need the canonical one and Opening rejections")
     bad += check_split_negative(j, d, stmts, proofs, honest)
+    bad += check_tax_negative(j, d)
     return bad
 
 
@@ -2673,6 +3005,7 @@ CHECKERS = {
     "enc.json": check_enc,
     "opening.json": check_opening,
     "statement_*": check_statement,
+    TAX_FILE: check_tax,
     "proof_*": check_proofs,
     "negative.json": check_negative,
     "selftest.json": check_selftest,
@@ -2707,7 +3040,8 @@ REQUIRED = ["state.json"] + [n for n, (s, _) in OTHER_WRITERS.items() if s == SE
 # changed state.json leaves were not caught); the file's writer and its other readers bind the rest. tamper.py counts
 # them but requires only that some change is caught.
 PARTIAL_CHECKERS = {
-    "opening.json": "check_opening rebuilds seed_leg and the split Enc; the KEM rows (coins, openings, "
+    "opening.json": "check_opening rebuilds seed_leg and the split Enc, and the taxed groups with their coins, kek info "
+    "and aad; the KEM rows (openings, "
     "openKemSeeds) are pqz-vectors --check's (a second generation, byte for byte) and the "
     "clients' (clientkeys, ua-rs)",
     "state.json": "check_state rebuilds T, accHash, entryRef and the leg ciphertexts from the raw words; "

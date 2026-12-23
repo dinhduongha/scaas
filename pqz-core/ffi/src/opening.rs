@@ -150,6 +150,36 @@ pub fn open_kem_seed(
     } else {
         b"scaas.kem.pqz-opening.1"
     };
+    kem_seed(bip39_seed, label, ua, chain_uid, token, v)
+}
+
+/// The opening KEM seed of a key held for an `msig` (spec 2026-12-23-pqz-msig-opening-keys MOK-0002): the same derivation
+/// from the group's `seed32`, under the two held labels, which nothing else uses; `ua` is the group's UA, `v` the record's
+/// version. The key pair and `kemPk` follow K3-0006b ([`open_kem_pk`]). UNAUDITED.
+pub fn held_kem_seed(
+    seed32: &[u8; 32],
+    ua: &[u8; 32],
+    chain_uid: &[u8; 32],
+    token: Option<&[u8; 20]>,
+    v: u64,
+) -> [u8; 96] {
+    let label: &[u8] = if token.is_some() {
+        b"scaas.kem.pqz-opening-held-token.1"
+    } else {
+        b"scaas.kem.pqz-opening-held.1"
+    };
+    kem_seed(seed32, label, ua, chain_uid, token, v)
+}
+
+/// `HKDF-SHA256(ikm, salt = "scaas.ua.kem.v1", info = label ‖ ua ‖ chainUid ‖ [token] ‖ be64(v), L = 96)`
+fn kem_seed(
+    ikm: &[u8],
+    label: &[u8],
+    ua: &[u8; 32],
+    chain_uid: &[u8; 32],
+    token: Option<&[u8; 20]>,
+    v: u64,
+) -> [u8; 96] {
     let mut okm = [0u8; 96];
     let info = [
         label,
@@ -159,7 +189,7 @@ pub fn open_kem_seed(
         &v.to_be_bytes(),
     ];
     // 96 <= 255 * 32: never fails
-    Hkdf::<Sha256>::new(Some(b"scaas.ua.kem.v1"), bip39_seed)
+    Hkdf::<Sha256>::new(Some(b"scaas.ua.kem.v1"), ikm)
         .expand_multi_info(&info, &mut okm)
         .expect("HKDF length");
     okm

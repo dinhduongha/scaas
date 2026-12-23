@@ -138,7 +138,8 @@ start of every run. It is light: it uses `pqz_kat.py`'s helpers, and the fuzz pr
   to `selftest.json`'s non-zero digest; no observation fails.
 - **Target `tax_op16`** (the taxed confidential payment `R_TX_TAX`, spec 2026-12-22-pqz-taxed-payment; UNAUDITED): the body of
   the pool targets with the op byte 16. The precompile serves the forms of `PQZL_TAX_ID` only; those of the split id are the
-  target `offchain`'s. Seeds: one decodable statement per form. `run.sh tax_op16 <seconds>`.
+  target `offchain`'s. Honest inputs: the four of `<build>/tax_honest.bin` (`proof_pqzl_tax.json`), checked valid at init; seeds: one
+  decodable statement per form, the eight honest inputs and `negative.json`'s `tax_rows`. `run.sh tax_op16 <seconds>`.
 - **Target `pool_merkle`** (the Merkle hash plan's Task 7, PQP-0054 / PQP-0111; UNAUDITED): op 13
   `OP_POOL_MERKLE_HASH`. `targets/pool_merkle.c` feeds `u8(13) ‖ data` into the counted entry `pqz_precompile_bytes`
   twice, each time with a 2,048-byte buffer prefilled with a sentinel. Oracle (`pqz_fuzz_merkle`, `merkle_ref`): both

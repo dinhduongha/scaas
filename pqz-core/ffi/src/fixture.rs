@@ -358,6 +358,17 @@ pub fn multi_cases(id: &Word, max_m: usize) -> Option<Vec<MultiCase>> {
         .collect()
 }
 
+/// The taxed cases' KeyGen seeds: the sender, the payee, the tax account, the fee payee, the auditor.
+pub const TAX_SEEDS: [[u8; 32]; 5] = [[0x46; 32], [0x60; 32], [0x61; 32], [0x62; 32], [0x41; 32]];
+/// the net, the tax, the hidden fee
+pub const TAX_AMOUNTS: [u64; 3] = [1000, 100, 13];
+/// the seed of the sender's total
+pub const TAX_SIGMA_SEED: [u8; 32] = [0x10; 32];
+/// the `seed_enc` of a form's case
+pub const fn tax_seed_enc((s, f, a): (bool, bool, bool)) -> [u8; 32] {
+    [0x90 | (s as u8) << 2 | (f as u8) << 1 | a as u8; 32]
+}
+
 /// One honest taxed payment of the relation (op 16, `R_TX_TAX`; spec 2026-12-22-pqz-taxed-payment) of a form `(S, F, A)`.
 pub struct TaxCase {
     pub form: (bool, bool, bool),
@@ -377,10 +388,10 @@ pub struct TaxCase {
 pub fn tax_case(form: (bool, bool, bool)) -> Option<TaxCase> {
     use crate::tax::{EnvelopeTo, Party, Payment, Reference};
     let (split, fee_leg, aud) = form;
-    let kf = pqzl::keygen(&[0x46; 32])?;
-    let ks = [0x60, 0x61, 0x62, 0x41]
+    let kf = pqzl::keygen(&TAX_SEEDS[0])?;
+    let ks = TAX_SEEDS[1..]
         .iter()
-        .map(|&b| pqzl::keygen(&[b; 32]))
+        .map(pqzl::keygen)
         .collect::<Option<Vec<_>>>()?;
     let kems = [0x71, 0x72, 0x73, 0x74].map(|b| crate::opening::open_kem_pk(&[b; 96]));
     let uas: [Word; 4] = [leg_ua(0), leg_ua(1), leg_ua(2), [0xA0; 32]];
@@ -391,11 +402,11 @@ pub fn tax_case(form: (bool, bool, bool)) -> Option<TaxCase> {
         kem_pk: &kems[i],
     };
     let m = 2 + fee_leg as usize;
-    let amounts = &[1000u64, 100, 13][..m];
+    let amounts = &TAX_AMOUNTS[..m];
     let d: Vec<[u8; 16]> = amounts.iter().map(|&a| digits(a)).collect();
     let d_f = digits(BALANCE - FEE - amounts.iter().sum::<u64>());
     let legs: Vec<_> = (0..m).map(|j| (party(j), d[j])).collect();
-    let bal = pqzl::enc(&[&kf.pk], &[digits(BALANCE)], &[0x10; 32])?;
+    let bal = pqzl::enc(&[&kf.pk], &[digits(BALANCE)], &TAX_SIGMA_SEED)?;
     let sigma = [&bal.u[..], &bal.vs[0]].concat();
 
     let mut h = tax::Tax::header(split, aud);
@@ -408,7 +419,6 @@ pub fn tax_case(form: (bool, bool, bool)) -> Option<TaxCase> {
     h[H_SALT][16..].copy_from_slice(&[0xA5; 16]);
     let chain = h[H_CHAIN_UID];
     let token: [u8; 20] = h[H_TOKEN][12..].try_into().ok()?;
-    let seed = [0x90 | (split as u8) << 2 | (fee_leg as u8) << 1 | aud as u8; 32];
     let reference = aud.then_some(Reference {
         salt: [0x5A; 32],
         pay_no: [0x9A; 32],
@@ -422,7 +432,7 @@ pub fn tax_case(form: (bool, bool, bool)) -> Option<TaxCase> {
     }];
     let b = crate::opening::Sealer::new()
         .build_tax(
-            &seed,
+            &tax_seed_enc(form),
             &Payment {
                 chain_uid: &chain,
                 token: &token,

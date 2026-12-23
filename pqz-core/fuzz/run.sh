@@ -52,7 +52,7 @@ case $T in precompile | offchain | pool_op* | tax_op16 | pool_merkle) ML=$((MI +
 # memory: the C core's arenas (mode pqzl-diff: ARENA_SMALL 1 GiB; the C generic verifier's ARENA_BIG = 1 GiB is one
 # malloc of exactly 1024 MiB, which -malloc_limit_mb=1024 reported as an OOM in P6-ANON S5); scripts/capped caps at 4 GB
 LIM="-rss_limit_mb=3072 -malloc_limit_mb=1536"
-export PQZ_FUZZ_HONEST=$B/honest.bin PQZ_FUZZ_SPLIT=$B/honest_split.bin PQZ_FUZZ_POOL=$B/pool_honest.bin PQZ_FUZZ_FNDSA_MULTI=$B/fndsa_multi_honest.bin ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1
+export PQZ_FUZZ_HONEST=$B/honest.bin PQZ_FUZZ_SPLIT=$B/honest_split.bin PQZ_FUZZ_POOL=$B/pool_honest.bin PQZ_FUZZ_TAX=$B/tax_honest.bin PQZ_FUZZ_FNDSA_MULTI=$B/fndsa_multi_honest.bin ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1
 # seeds.py also checks what it wrote, read back from disk (op 13's seeds against merkle-op.json, the Merkle hash plan's
 # Task 7): a failed check fails the run
 python3 -I seeds.py "$B" >"$LOG" 2>&1 || {
@@ -83,7 +83,7 @@ if [ "$T" = pool_op15 ]; then
     else echo "pool_op15_seed_digest: no pool at $PQZ_SET" | tee -a "$LOG"; fi
 fi
 # a work corpus from other honest inputs holds valid proofs the oracle does not know (a false "wrong accept"): drop it
-H=$(cat "$B/honest.bin" "$B/pool_honest.bin" | sha256sum | cut -c1-64)
+H=$(cat "$B/honest.bin" "$B/pool_honest.bin" "$B/tax_honest.bin" | sha256sum | cut -c1-64)
 [ "$(cat "$W.honest" 2>/dev/null)" = "$H" ] || { rm -rf "$W" && mkdir -p "$W" && echo "$H" >"$W.honest"; }
 # fndsa (FP-8): an input longer than -max_len would be truncated, never replayed whole: refused, in every directory the
 # campaign reads (the seeds, the work corpus, corpus/ and regress/)

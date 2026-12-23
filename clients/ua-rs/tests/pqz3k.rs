@@ -1592,6 +1592,107 @@ mod handle {
         );
     }
 
+    /// opening.json's `tax` rows (spec 2026-12-22-pqz-taxed-payment PTX-0022; UNAUDITED): the group seeds computed here, and the
+    /// payment built again through pqz-ffi's seal guard from the row's inputs: the same `u`, `v` and sealed openings, each with
+    /// its reader's role and index.
+    #[test]
+    fn tax_openings_equal_the_rows() {
+        use op::Sealer;
+        use pqz_ffi::tax::{Party, Payment};
+        use shake::{ExtendableOutput, Shake256, Update, XofReader};
+        let o = load(&format!("pqz/{}opening.json", set_dir()));
+        let rows = o["tax"]["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 3);
+        let digits = |x: u64| core::array::from_fn(|i| ((x >> (4 * i)) & 15) as u8);
+        for r in rows {
+            let list =
+                |k: &str| -> Vec<Vec<u8>> { r[k].as_array().unwrap().iter().map(b).collect() };
+            let word = |x: &[u8]| -> [u8; 32] { x.try_into().unwrap() };
+            let key = |s: &[u8]| pqzl::keygen(&word(s)).unwrap().pk.clone();
+            let (seed_enc, uas) = (a::<32>(&r["seed_enc"]), list("uas"));
+            let mut pks: Vec<_> = list("leg_keys").iter().map(|k| key(k)).collect();
+            let mut who: Vec<[u8; 32]> = uas.iter().map(|x| word(x)).collect();
+            let m = pks.len();
+            for (g, js) in [(1u32, 0..2), (2, 2..m)] {
+                if js.is_empty() {
+                    continue;
+                }
+                let mut h = Shake256::default();
+                h.update(b"SCAAS-PQZ-ENC-TAXGRP-V1");
+                h.update(&seed_enc);
+                h.update(&g.to_be_bytes());
+                for j in js {
+                    h.update(&who[j]);
+                    h.update(&keccak256(&pks[j][..]));
+                }
+                let mut s = [0; 32];
+                h.finalize_xof().read(&mut s);
+                assert_eq!(s.to_vec(), list("seed_grp")[g as usize - 1], "group {g}");
+            }
+            let aud = r.get("auditorUA").is_some();
+            if aud {
+                pks.push(key(&b(&r["pk_a"])));
+                who.push(a(&r["auditorUA"]));
+            }
+            // each reader's opening KEM key and key version, by its own opening
+            let reader = |i: usize| {
+                let (role, leg) = if i < m { (0, i as u64) } else { (1, 1) };
+                let os = r["openings"].as_array().unwrap().iter();
+                os.clone()
+                    .find(|x| n(&x["role"]) == role && n(&x["leg"]) == leg)
+                    .map(|x| (op::open_kem_pk(&a(&x["openKemSeed"])), n(&x["keyVersion"])))
+                    .unwrap()
+            };
+            let kems: Vec<_> = (0..who.len()).map(reader).collect();
+            let party = |i: usize| Party {
+                ua: &who[i],
+                key_version: kems[i].1,
+                pk: &pks[i],
+                kem_pk: &kems[i].0,
+            };
+            let am = r["amounts"].as_array().unwrap();
+            let legs: Vec<_> = (0..m).map(|j| (party(j), digits(n(&am[j])))).collect();
+            let x = Sealer::new()
+                .build_tax(
+                    &seed_enc,
+                    &Payment {
+                        chain_uid: &a(&r["chainUid"]),
+                        token: &a(&r["token"]),
+                        split: true,
+                        pk_f: &key(&b(&r["pk_f"])),
+                        d_f: digits(n(&r["new_balance"])),
+                        legs: &legs,
+                        auditor: aud.then(|| party(m)),
+                        pay_id: &[0; 32],
+                        reference: None,
+                        envelopes: &[],
+                    },
+                )
+                .unwrap_or_else(|e| panic!("{}: {e:?}", r["case"]));
+            let us: Vec<_> = x
+                .enc
+                .groups
+                .iter()
+                .map(|g| keccak256(&g.u[..]).to_vec())
+                .collect();
+            assert_eq!(us, list("u_keccak"), "{}", r["case"]);
+            let vs = |v: &[[u8; 128]]| -> Vec<Vec<u8>> { v.iter().map(|x| x.to_vec()).collect() };
+            assert_eq!((vs(&x.enc.v), vs(&x.enc.v_a)), (list("v"), list("v_a")));
+            let got: Vec<_> = x
+                .openings
+                .iter()
+                .map(|o| (o.role as u64, o.leg as u64, o.bytes.clone()))
+                .collect();
+            let want: Vec<_> = r["openings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|x| (n(&x["role"]), n(&x["leg"]), b(&x["opening"])))
+                .collect();
+            assert!(got == want, "{}: the openings", r["case"]);
+        }
+    }
+
     /// The same rows through `PqzKeyHandle::check` (the handle of the row's recipient from its two secrets): every row whose
     /// field the handle takes from the credit skips (a stored opening of another length is no op 1 blob: `Input`, never an
     /// acceptance); the unchanged credit is accepted with the row's amount. The `to.kemPk` rows do not apply (the handle's

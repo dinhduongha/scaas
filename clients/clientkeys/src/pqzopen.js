@@ -77,6 +77,20 @@ export function pqzTokenKeySeedWithoutOpening(seed, { account, index, chainUid, 
 export function openKemSeed(seed, { ua, chainUid, token, version }) {
   asBytes(seed, 64, "seed");
   const label = token === undefined ? "scaas.kem.pqz-opening.1" : "scaas.kem.pqz-opening-token.1";
+  return kemSeed(seed, label, { ua, chainUid, token, version });
+}
+
+/** The opening KEM seed of a key held for an `msig` (spec 2026-12-23-pqz-msig-opening-keys MOK-0002): the same derivation
+ *  from the group's `seed32` under the two held labels, which nothing else uses; `ua` is the group's UA, `version` the
+ *  record's. The key pair and `kemPk` follow K3-0006b (`openKemKey`). UNAUDITED. */
+export function heldOpenKemSeed(seed32, { ua, chainUid, token, version }) {
+  asBytes(seed32, 32, "seed32");
+  const label = token === undefined ? "scaas.kem.pqz-opening-held.1" : "scaas.kem.pqz-opening-held-token.1";
+  return kemSeed(seed32, label, { ua, chainUid, token, version });
+}
+
+/** `HKDF-SHA256(ikm, salt = "scaas.ua.kem.v1", info = label ‖ ua ‖ chainUid ‖ [token] ‖ be64(version), L = 96)` */
+function kemSeed(seed, label, { ua, chainUid, token, version }) {
   const info = concatBytes(
     utf8ToBytes(label),
     asBytes(ua, 32, "ua"),
@@ -129,24 +143,29 @@ export function openingCoins(seedLeg, role, kemPk) {
   );
 }
 
-const kek = (ss) => hkdf(sha256, ss, new Uint8Array(0), utf8ToBytes("PQZ/opening/kek/v1"), 32);
+const KEK_INFO = utf8ToBytes("PQZ/opening/kek/v1");
+const kek = (ss, info) => hkdf(sha256, ss, new Uint8Array(0), info, 32);
 const NONCE = new Uint8Array(12);
 
 /** K3-0006: the sealed opening of `seed_leg` to a reader's `kemPk`, deterministic: `(mlkemCt, E, ss) = encaps(kemPk, m = coins[0..32),
  *  e = coins[32..64))`, `sealedSeed = AES-256-GCM(HKDF(ss, ∅, "PQZ/opening/kek/v1"), 0^96, seed_leg, aad)`. `aad` is the caller's:
  *  `chainUid ‖ token(20) ‖ ua ‖ be8(keyVersion) ‖ keccak256(…)` of the reader's leg as CTR-PQZ-0040 states it. Returns the
  *  `PqzOpening` fields and its stored form `mlkemCt ‖ x25519Eph ‖ sealedSeed` (1,648 B). */
-export function sealOpening({ seedLeg, role, kemPk, aad }) {
-  const c = openingCoins(seedLeg, role, kemPk);
+export const sealOpening = ({ seedLeg, role, kemPk, aad }) =>
+  sealSeed(seedLeg, openingCoins(seedLeg, role, kemPk), kemPk, aad, KEK_INFO);
+
+function sealSeed(seed, c, kemPk, aad, info) {
   const enc = encaps(kemPk, c.subarray(0, 32), c.subarray(32));
-  const sealedSeed = gcm(kek(enc.ss), NONCE, asBytes(aad, undefined, "aad")).encrypt(asBytes(seedLeg, 32, "seed_leg"));
+  const sealedSeed = gcm(kek(enc.ss, info), NONCE, asBytes(aad, undefined, "aad")).encrypt(asBytes(seed, 32, "seed"));
   return { mlkemCt: enc.ctM, x25519Eph: enc.E, sealedSeed, bytes: concatBytes(enc.ctM, enc.E, sealedSeed) };
 }
 
 /** The reader's side: decapsulates with its opening KEM secret and opens `seed_leg`; `null` for every failure (a wrong length,
  *  a low-order X25519 point, a tag that fails), one outcome, no detail (CLI-SGN-0051). ML-KEM's implicit rejection gives a wrong
  *  `ss`, hence the same `null`. */
-export function openOpening({ opening, kemPk, dk, x25519Secret, aad }) {
+export const openOpening = (r) => openSeed(r, KEK_INFO);
+
+function openSeed({ opening, kemPk, dk, x25519Secret, aad }, info) {
   try {
     const o = asBytes(opening, 1648, "opening");
     const { pkX } = checkKemPk(kemPk);
@@ -154,11 +173,56 @@ export function openOpening({ opening, kemPk, dk, x25519Secret, aad }) {
     const E = o.subarray(1568, 1600);
     const ssX = x25519.getSharedSecret(asBytes(x25519Secret, 32, "x25519Secret"), E);
     if (ssX.every((b) => b === 0)) return null;
-    return gcm(kek(combine(ssM, ssX, E, pkX)), NONCE, asBytes(aad, undefined, "aad")).decrypt(o.subarray(1600));
+    return gcm(kek(combine(ssM, ssX, E, pkX), info), NONCE, asBytes(aad, undefined, "aad")).decrypt(o.subarray(1600));
   } catch {
     return null;
   }
 }
+
+// ------------------------------------------------------------------ a taxed payment's openings (spec 2026-12-22-pqz-taxed-payment PTX-0022)
+
+/** `seed_grp(g) = SHAKE256("SCAAS-PQZ-ENC-TAXGRP-V1" ‖ seed_enc ‖ be4(g) ‖ (UA_j ‖ keccak256(pk_j)) of the group's legs)[0..32)`, g 1
+ *  the payment (the payee, the tax account), 2 the hidden fee (the fee payee). `legs`: `[{ua, pkHash}]` in leg order. */
+export function taxGroupSeed(seedEnc, g, legs) {
+  if (legs.length !== { 1: 2, 2: 1 }[g])
+    throw new Error("group 1: the payee and the tax account; group 2: the fee payee");
+  const named = legs.flatMap((l) => [asBytes(l.ua, 32, "ua"), asBytes(l.pkHash, 32, "keccak256(pk)")]);
+  return shake256(
+    concatBytes(utf8ToBytes("SCAAS-PQZ-ENC-TAXGRP-V1"), asBytes(seedEnc, 32, "seed_enc"), u32(g, "group"), ...named),
+    { dkLen: 32 },
+  );
+}
+
+/** Who reads a taxed opening: `role` 0 a recipient, `leg` its index (0 the payee, 1 the tax account, 2 the fee payee); role 1 the
+ *  auditor, `leg` the group's number (1 the payment, 2 the fee). */
+function taxReader(role, leg) {
+  if (!(role === 0 ? [0, 1, 2] : role === 1 ? [1, 2] : []).includes(leg))
+    throw new Error("role 0 with a leg 0 to 2, or role 1 with a group 1 or 2");
+  return Uint8Array.of(role, leg);
+}
+
+/** `SHAKE256("SCAAS-PQZ-OPEN-TAX-COINS-V1" ‖ seed_grp ‖ u8(role) ‖ u8(leg) ‖ keccak256(kemPk))[0..64)`. */
+export const taxOpeningCoins = (seedGrp, role, leg, kemPk) =>
+  shake256(
+    concatBytes(
+      utf8ToBytes("SCAAS-PQZ-OPEN-TAX-COINS-V1"),
+      asBytes(seedGrp, 32, "seed_grp"),
+      taxReader(role, leg),
+      keccak_256(asBytes(kemPk, 1601, "kemPk")),
+    ),
+    { dkLen: 64 },
+  );
+
+/** The `info` of a taxed opening's `kek`: `"SCAAS-PQZ-OPEN-TAX-KEK-V1" ‖ u8(role) ‖ u8(leg)`. */
+export const taxKekInfo = (role, leg) => concatBytes(utf8ToBytes("SCAAS-PQZ-OPEN-TAX-KEK-V1"), taxReader(role, leg));
+
+/** `sealOpening` of a taxed payment: the group's seed under the taxed coins and `kek`; the `aad` as there, its ciphertext hash over
+ *  `P(u_g)` and the reader's `P(v)` (the auditor's: its copies of the group in leg order). */
+export const sealTaxOpening = ({ seedGrp, role, leg, kemPk, aad }) =>
+  sealSeed(seedGrp, taxOpeningCoins(seedGrp, role, leg, kemPk), kemPk, aad, taxKekInfo(role, leg));
+
+/** `openOpening` of a taxed payment, by the reader's role and index; `null` for every failure. */
+export const openTaxOpening = ({ role, leg, ...r }) => openSeed(r, taxKekInfo(role, leg));
 
 /** CTR-PQZ-0040 / CTR-PQZ-0034's Change: an opening token's op 1 `memoHash = keccak256(memo ‖ ownTag ‖ keccak256(O_t ‖ [O_a]))`,
  *  `O` the stored form of each opening (recipient first). */

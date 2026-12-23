@@ -679,6 +679,66 @@ fn open_kem_seeds_and_restore() {
     assert_eq!(check_recipient(&f.seed_t, &g.credit()), Ok(None));
 }
 
+/// MOK-0002 (spec 2026-12-23-pqz-msig-opening-keys): a held key's opening KEM seeds are opening.json's `heldKemSeeds`, at
+/// every set's file: both labels, two chains, two tokens, versions 0 and 1, pairwise distinct and distinct from the
+/// single-key derivation of the same inputs.
+#[test]
+fn held_kem_seed_rows() {
+    use pqz_ffi::opening::held_kem_seed;
+    let dir = env!("CARGO_MANIFEST_DIR");
+    let mut seen = std::collections::HashSet::new();
+    for set in [
+        "",
+        "n2304-kmax4096/",
+        "n2560-kmax16384/",
+        "n2816-kmax65536/",
+    ] {
+        let f = std::fs::read_to_string(format!(
+            "{dir}/../../smartcontracts/vectors/pqz/{set}opening.json"
+        ))
+        .unwrap();
+        let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
+        let mut n = 0;
+        for chain in [[0xC1u8; 32], [0xC2; 32]] {
+            for token in [None, Some([0x70u8; 20]), Some([0x71; 20])] {
+                for v in [0u64, 1] {
+                    let s = held_kem_seed(&[0x5D; 32], &[0x6A; 32], &chain, token.as_ref(), v);
+                    assert!(f.contains(&hex(&s)), "{set}: {chain:x?} {token:?} {v}");
+                    let single = open_kem_seed(&[0x5D; 64], &[0x6A; 32], &chain, token.as_ref(), v);
+                    assert_ne!(s, single, "the single-key label");
+                    seen.insert(s);
+                    n += 1;
+                }
+            }
+        }
+        assert_eq!(n, 12);
+    }
+    assert_eq!(seen.len(), 12, "pairwise distinct");
+}
+
+/// MOK-0002: each held label is used by one derivation, and nowhere else in the crate's sources.
+#[test]
+fn held_labels_used_once() {
+    let src = concat!(env!("CARGO_MANIFEST_DIR"), "/src");
+    let mut all = String::new();
+    for e in std::fs::read_dir(src)
+        .unwrap()
+        .chain(std::fs::read_dir(format!("{src}/bin")).unwrap())
+    {
+        let p = e.unwrap().path();
+        if p.extension().is_some_and(|x| x == "rs") {
+            all += &std::fs::read_to_string(p).unwrap();
+        }
+    }
+    for label in [
+        "scaas.kem.pqz-opening-held.1",
+        "scaas.kem.pqz-opening-held-token.1",
+    ] {
+        let quoted = format!("b\"{label}\"");
+        assert_eq!(all.matches(&quoted).count(), 1, "{label}");
+    }
+}
+
 /// Coins: one-way in seed_leg, distinct per role and key.
 #[test]
 fn coins_distinct() {

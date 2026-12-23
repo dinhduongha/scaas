@@ -100,6 +100,22 @@ sp = {
     for r in k.load(V, "proof_pqzl_split.json")["rows"]
 }
 split = [k.precompile_input(*x) for x in sp.values()]
+# op 16, the taxed payment (proof_pqzl_tax.json): the forms of PQZL_TAX_ID, valid on the precompile, to tax_honest.bin; those of
+# PQZL_TAX_SPLIT_ID, off-chain only, beside the split transfer
+taxed = {r["case"]: r for r in k.load(V, k.TAX_FILE)["rows"]}
+tp = {c: bytes.fromhex(r["proof"]) for c, r in taxed.items()}
+tb = {c: (r["op"], bytes.fromhex(r["stmt"]), tp[c]) for c, r in taxed.items()}
+tax0 = [k.precompile_input(*tb[c]) for c, r in taxed.items() if not r["split"]]
+split += [k.precompile_input(*tb[c]) for c, r in taxed.items() if r["split"]]
+tneg = [k.apply_edits(r, {}, tp, tb[r["case"]]) for r in k.load(V, "negative.json").get("tax_rows", [])]
+with open(os.path.join(out, "tax_honest.bin"), "wb") as f:
+    for b in tax0:
+        f.write(len(b).to_bytes(4, "big") + b)
+d = os.path.join(out, "seeds", "tax_op16")  # without the op byte: the target adds it
+os.makedirs(d, exist_ok=True)
+for i, b in enumerate(b for b in tax0 + split + tneg if b[0] == k.OP_TAX):
+    with open(os.path.join(d, f"vec-{i:03}"), "wb") as f:
+        f.write(b[1:])
 with open(os.path.join(out, "honest_split.bin"), "wb") as f:
     for b in split:
         f.write(len(b).to_bytes(4, "big") + b)
@@ -114,7 +130,7 @@ for i, b in enumerate(honest + [bytes([6, 0, 0, 0, 0]), bytes([15, 0, 0, 0, 0])]
         f.write(b)
 d = os.path.join(out, "seeds", "offchain")
 os.makedirs(d, exist_ok=True)
-for i, b in enumerate(honest + split + sneg):
+for i, b in enumerate(honest + split + sneg + tax0 + tneg):
     with open(os.path.join(d, f"vec-{i:03}"), "wb") as f:
         f.write(b)
 # tax_op16, without the op byte: one decodable statement of each form of R_TX_TAX (the set's own lengths, every other word and
@@ -227,8 +243,8 @@ print(
     f"{sum(r['form'] == 'TRANSFER-MULTI' for r in k.load(V, 'negative.json')['rows'])} of them op 7)"
 )
 print(
-    f"seeds.py: {len(split)} honest split inputs -> honest_split.bin; {len(honest) + len(split) + len(sneg)} offchain seeds "
-    f"({len(sneg)} negative.json split_rows)"
+    f"seeds.py: {len(split)} honest split inputs -> honest_split.bin; {len(honest) + len(split) + len(sneg) + len(tax0) + len(tneg)} "
+    f"offchain seeds ({len(sneg)} negative.json split_rows, {len(tneg)} tax_rows); {len(tax0)} taxed inputs -> tax_honest.bin"
 )
 
 

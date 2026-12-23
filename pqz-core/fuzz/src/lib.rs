@@ -432,9 +432,17 @@ pub unsafe extern "C" fn pqz_fuzz_init(target: *const std::ffi::c_char) {
             if pool.is_empty() { "" } else { "out" }
         ));
     }
+    // op 16 (proof_pqzl_tax.json): the forms of PQZL_TAX_ID, valid on both paths as the pool's
+    let path = std::env::var("PQZ_FUZZ_TAX").unwrap_or_else(|_| "tax_honest.bin".into());
+    let taxed = records(&path);
+    if taxed.len() != 4 {
+        die(&format!("{path}: {} taxed inputs, not 4", taxed.len()));
+    }
+    let mut pool = pool;
+    pool.extend(taxed);
     for x in &pool {
         if call(x) != (PQZ_FFI_OK, VALID) || pqz_offchain::verify_offchain(x) != Ok(true) {
-            die("honest pool input not valid");
+            die("honest pool or taxed input not valid");
         }
     }
     POOL_HONEST.set(pool).ok();
