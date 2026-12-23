@@ -1,0 +1,10 @@
+# ZC1 mutants at commit d8094986f (name | outcome | test)
+role-by-the-id-alone | killed | ../../scripts/capped forge test --match-path 'test/v2/Factory.t.sol' --match-test '^test_env_taxVerifierRoles\('
+role-without-the-other-absent | killed | ../../scripts/capped forge test --match-path 'test/v2/Factory.t.sol' --match-test '^test_env_taxVerifierRoles\('
+one-verifier-in-both-positions | survived | ../../scripts/capped forge test --match-path 'test/v2/Factory.t.sol' --match-test '^test_env_taxVerifierRoles\('
+tax-class-out-of-the-statement | killed | ../../scripts/capped forge test --match-path 'test/zether/ZetherTaxStatements.t.sol' --match-test '^test_taxStatement_equalsVectors\('
+cap-kept-at-five | killed | ../../scripts/capped forge test --match-path 'test/v2/Factory.t.sol' --match-test '^test_env_taxedRelease_lengths\('
+5 mutants, 4 killed, 1 survived (0 killed elsewhere), 0 not loaded
+# ZC1 mutants at commit 6fd03e0ef (name | outcome | test)
+one-verifier-in-both-positions | killed | ../../scripts/capped forge test --match-path 'test/v2/Factory.t.sol' --match-test '^test_env_taxVerifierRoles\('
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

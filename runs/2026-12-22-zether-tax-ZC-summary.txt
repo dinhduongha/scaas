@@ -1,0 +1,25 @@
+# Group ZC of the Zether taxed payment, its end (UNAUDITED code): step | commit | rc | counts
+forge test --match-path 'test/zether/**', default set | the tree of d8094986f before its pool gas pins moved | 1 | 85 suites: 913 passed, 5 failed (gas pins of kind 10's pool entries, -22 to +65), 7 skipped
+the same 5 and every pool gas row, pins moved | d8094986f | 0 | 18 passed
+forge test, ZetherTax and ZetherTaxGas | d8094986f | 0 | 90 passed
+forge test --ffi ZetherProverCross.t.sol with zether-cli (release, hazmat) | d8094986f | 0 | 18 passed
+forge test --match-path 'test/governance/**' | d8094986f | 0 | 724 passed
+forge test --match-path 'test/{metatx,as/confidential,merge}/**' | d8094986f | 0 | 896 passed
+forge test --match-path 'test/v2/**' | d8094986f | 1 | 776 passed, 1 failed: FactoryPreMove needs script/factory/premove-build.sh's output, which CI builds
+forge test, sdk_gas rows of kinds 10 and 11 | d8094986f | 0 | 11 passed
+forge test, test/v2/Factory.t.sol | 6fd03e0ef | 0 | 29 passed (2 suites)
+size_gate.py over script/release.sh's build | d8094986f | 1 | 242 contracts; one contract red: WrappedZetherRegulatedToken 36,060 B over the release line of 35,386 (row 34,046 not moved); open, the owner's
+the same face alone by via-IR (a measurement, nothing kept) | d8094986f | - | WrappedZetherRegulatedToken 22,084 B, NormalZetherRegulatedToken 19,131 B
+deploy.sh evm on anvil, release build, CI's environment | d8094986f | 0 | kinds 10 and 11 published on six dependencies
+node e2e relayed_zether_proof_under_the_ua_tag | d8094986f | 0 | 1 passed
+node typed::, guard::, submit:: (the equality tests); clippy | d8094986f | 0 | 244 passed; 0 warnings
+clientkeys (4 files), typed-ops-cast-check | d8094986f | 0 | 0 failed
+ua-rs vectors, entries, wallet_typed | d8094986f | 0 | 55 passed
+zether-prover typed_ops; SDK governance_delay, completeness; scaas-cli cli | d8094986f | 0 | 9; 6; 37 passed
+ua-c 150, ua-py 107, ua-cs 86, ua-cxx 67, ua-go 2 packages | d8094986f | 0 | 0 failed
+byte identity, the default build before and after ZC | 3db32eaba -> d8094986f | 0 | runtime and init equal: ZetherLib, the transfer, burn and inner-product verifiers, ZetherDisclosure, ZetherPoolLib, ZetherPoolSpendLib, ZetherPoolVerifier, NormalZetherToken, WrappedZetherToken
+format.sh --check sol rust; docs_check.py check, paths; gen_faces.py --check | d8094986f | 0 | ok; 0 errors; 27 files, 0 differ
+format.sh --check js | d8094986f | 1 | 8 files, none of this round's (from dev)
+mutants ZC1 | d8094986f, 6fd03e0ef | 0 | 5 killed of 5 (one survived at d8094986f: its test double read nothing; fixed, rerun and appended)
+mutants ZC2 | d8094986f | 0 | 5 killed of 5
+not run here, CI's: the other three sets, test/modules/Diff* (the pre-split build), FactoryPreMove; red and not this round's: sdk_gas rows of the PQZ kinds 12 and 13 since 1a730500d
