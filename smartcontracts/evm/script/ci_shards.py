@@ -29,7 +29,9 @@ SHARDS = {
     "zether": dirs("zether pqvault pqchat gas gas8037"),
     # test/[A-Z]*: the files of test/ itself (a directory's name starts in lower case)
     "core": ["test/[A-Z]*"]
-    + dirs("account as common confidential factory fork governance hedera liquidity merge metatx p6f research v2 wallet wrap"),
+    + dirs(
+        "account as common confidential factory fork governance hedera liquidity merge metatx p6f research v2 wallet wrap"
+    ),
     # compares with the pre-split releases, built at the committed set: that set only (at another set: at-set.sh's `modules`)
     "modules": dirs("modules"),
 }
