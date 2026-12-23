@@ -169,6 +169,7 @@ pub(super) struct Issuing<'a> {
 impl<'a> Issuing<'a> {
     pub(super) fn at(slot: &'a Slot, t: &'a PqzPoolToken) -> Result<Self> {
         let (set, m) = instance(t)?;
+        slot.of_chain(&t.chain_uid)?;
         Ok(Issuing { slot, t, set, m })
     }
 }

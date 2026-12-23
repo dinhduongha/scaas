@@ -217,6 +217,7 @@ impl Leased<'_> {
         keys: &PqzPoolPayoutKeys,
     ) -> Result<(Seed, Seed)> {
         let (set, _) = instance(t)?;
+        self.of_chain(&t.chain_uid)?;
         let spent = Spent {
             chain_uid: t.chain_uid,
             token: t.token,

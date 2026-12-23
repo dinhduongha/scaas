@@ -439,7 +439,8 @@ fn words_canonical(secret: &[u8]) -> Result<()> {
     Ok(())
 }
 
-/// `poolViewKeyImport(bytes, ua, chainUid)` into `store` (the importing wallet's arena; `lock()` revokes the handle).
+/// `poolViewKeyImport(bytes, ua, chainUid)` into `store` (the importing wallet's arena; `lock()` revokes the handle). The handle
+/// serves the pools of `chain_uid` alone: another chain's token is `Argument` at each of its calls, and another import.
 ///
 /// **What it does not prove.** The registry read holds the KEM part alone; the address fields are tied to nothing, so a key with
 /// the genuine KEM part and another seed's address fields passes. PQP-0126's comparison of `check` on the two devices covers it.
@@ -500,7 +501,7 @@ pub(crate) fn view_import(
         (_, 0) => Branch::Ivk,
         _ => Branch::IvkV(p.version),
     };
-    let slot = Slot::of_bytes(store, ua, held, &p.secret)?;
+    let slot = Slot::of_bytes(store, ua, held, chain_uid, &p.secret)?;
     VIEWS.with(|n| n.set(n.get() + 1));
     let handle = match held {
         Branch::Fvk => PqzPoolViewHandle::Full(PqzPoolFull(slot)),

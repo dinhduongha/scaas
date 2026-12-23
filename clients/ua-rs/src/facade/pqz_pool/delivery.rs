@@ -225,6 +225,7 @@ impl Leased<'_> {
         token: &[u8; 20],
         id: &MemoId,
     ) -> Result<Zeroizing<[u8; 32]>> {
+        self.of_chain(chain_uid)?;
         let line = Line::CreatorMemoKey {
             chain_uid: *chain_uid,
             token: *token,
@@ -328,6 +329,7 @@ impl Leased<'_> {
         if at.kem_ct.len() != POOL_KEM_CT || at.sealed_note.len() != POOL_SEALED_NOTE {
             return Err(Error::Argument);
         }
+        self.of_chain(&at.chain_uid)?;
         let anchor = be(&at.anchor()?);
         let key = self.payment_kem_open(at.kem_version).map_err(one_code)?;
         let decaps = |c: &[u8], e: &[u8; 32]| {

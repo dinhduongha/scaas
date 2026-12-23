@@ -273,7 +273,7 @@ fn a_secret_is_reached_through_the_helper_alone() {
             );
         }
         let allowed: &[&str] = match f.as_str() {
-            "slot.rs" => &["of_seed", "of_bytes", "one_wallet", "leased"],
+            "slot.rs" => &["of_seed", "of_bytes", "of_chain", "one_wallet", "leased"],
             "keys.rs" => &["vectors_slot", "vectors_derive"],
             "delivery.rs" => &["open_delivery"],
             "request.rs" => &["issue_request"],

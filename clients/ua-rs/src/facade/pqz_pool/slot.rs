@@ -15,6 +15,9 @@ use zeroize::Zeroizing;
 pub(super) struct Slot {
     pub(super) ua: [u8; 32],
     pub(super) held: Branch,
+    /// The chain an imported view key was checked on (PQP-0126: "for the pools of that chain", another chain another import of
+    /// the same bytes); `None` on a handle of this wallet's own seed, which takes its token per call.
+    chain: Option<[u8; 32]>,
     secret: Handle,
 }
 
@@ -91,18 +94,40 @@ impl Slot {
         secret: impl FnOnce(&[u8; 64]) -> Result<Zeroizing<Vec<u8>>>,
     ) -> Result<Slot> {
         let (secret, _) = store.key(id, |seed| Ok((secret(seed)?, Vec::new())))?;
-        Ok(Slot { ua, held, secret })
+        let chain = None;
+        Ok(Slot {
+            ua,
+            held,
+            chain,
+            secret,
+        })
     }
 
-    /// The slot of `ua` holding the branch `held` from its bytes (an import), kept in `store`.
+    /// The slot of `ua` holding the branch `held` from its bytes, kept in `store`: an imported view key, for the pools of
+    /// `chain` alone.
     pub(super) fn of_bytes(
         store: &Arc<SecretStore>,
         ua: [u8; 32],
         held: Branch,
+        chain: [u8; 32],
         secret: &[u8],
     ) -> Result<Slot> {
         let secret = store.put(secret)?;
-        Ok(Slot { ua, held, secret })
+        let chain = Some(chain);
+        Ok(Slot {
+            ua,
+            held,
+            chain,
+            secret,
+        })
+    }
+
+    /// `Argument`, before any key use, for a pool of another chain than an imported handle's.
+    pub(super) fn of_chain(&self, chain_uid: &[u8; 32]) -> Result<()> {
+        match &self.chain {
+            Some(c) if c != chain_uid => Err(Error::Argument),
+            _ => Ok(()),
+        }
     }
 
     /// A key used beside this slot, or another handle, is of its wallet store: [`one_store`], before any key use. In this module
@@ -124,6 +149,11 @@ impl Slot {
 impl Leased<'_> {
     pub(super) fn ua(&self) -> [u8; 32] {
         self.slot.ua
+    }
+
+    /// [`Slot::of_chain`].
+    pub(super) fn of_chain(&self, chain_uid: &[u8; 32]) -> Result<()> {
+        self.slot.of_chain(chain_uid)
     }
 
     pub(super) fn held(&self) -> Branch {
@@ -162,8 +192,13 @@ impl Leased<'_> {
         let from = |seed: &[u8; 64]| Ok((secret(seed)?, Vec::new()));
         let (secret, _) = self.slot.secret.derive(id, from)?;
         self.at(PqzPoolUse::Copy);
-        let ua = self.slot.ua;
-        Ok(Slot { ua, held, secret })
+        let (ua, chain) = (self.slot.ua, self.slot.chain);
+        Ok(Slot {
+            ua,
+            held,
+            chain,
+            secret,
+        })
     }
 
     /// The bytes of `s`, a slot of the store leased here (`Argument` for another's).

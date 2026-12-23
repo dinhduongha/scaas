@@ -1222,3 +1222,133 @@ fn imported_kem_key_self_tested() {
         );
     }
 }
+
+/// Codex P4-6 (PQP-0126): a handle imported for one chain serves that chain's pools: a request issued, a delivery opened, a memo
+/// opened and a payout's seed for another chain's token are `Argument` before any key use, on both incoming scopes and the full
+/// key; the same bytes imported for the other chain serve it (the control), and a handle of the seed serves both.
+#[cfg(feature = "vectors")]
+#[test]
+fn an_imported_handle_keeps_its_chain() {
+    use pqz_ffi::stmt::pool::PQZH_POOL_ID_MDS;
+    use scaas_ua::facade::pqz_pool::{
+        vectors_pqz_pool_derivations, vectors_pqz_pool_kem_uses, MemoId, PqzPoolDeliveryAt,
+        PqzPoolIssueRead, PqzPoolNote, PqzPoolPayoutKeys, PqzPoolRequest, PqzPoolRequestOrigin,
+        PqzPoolToken, POOL_NO_DEPOSIT,
+    };
+    use scaas_ua::wallet::Error;
+    let Some(set) = PoolSet::from_name(pqz_ffi::stmt::SET) else {
+        return;
+    };
+    const OTHER: [u8; 32] = [8; 32];
+    let own = wallet("pq_kat");
+    let h = own.pqz_pool_spend(ua()).unwrap();
+    let hash = h.payment_kem_key(1).unwrap().kem_pk_hash();
+    let records = [PqzPoolKemRecord {
+        version: 1,
+        kem_pk_hash: hash,
+    }];
+    let token = |chain_uid| PqzPoolToken {
+        chain_uid,
+        token: [0x11; 20],
+        set,
+        matrix: PoolMatrix::Mds,
+        pool_psid: PQZH_POOL_ID_MDS,
+    };
+    let read = PqzPoolIssueRead {
+        kem_pk_hash: hash,
+        record: None,
+        reads_agreed: true,
+    };
+    let id = MemoId::Deposit([1; 16]);
+    // a delivery and its creator memo on each chain, made by the seed's own handle
+    let sealed = |chain| {
+        let t = token(chain);
+        let f = h.issue_request(&t, 1, 1, &read, None).unwrap();
+        let r = PqzPoolRequest::read(&f, PqzPoolRequestOrigin::OffChain).unwrap();
+        let n = PqzPoolNote {
+            v: 5,
+            beta: false,
+            rho: [3; 8],
+            deposit_no: POOL_NO_DEPOSIT,
+            seed_leg: [0; 32],
+        };
+        let d = h.vectors_seal_os(&r, &t, &n, &[2; 8], &id).unwrap();
+        let at = PqzPoolDeliveryAt {
+            chain_uid: chain,
+            token: t.token,
+            deposit_no: 4,
+            kem_version: 1,
+            kem_ct: d.kem_ct,
+            sealed_note: d.sealed_note,
+            commitment: Some([2; 8]),
+            leaf: None,
+        };
+        (at, d.creator_memo)
+    };
+    let (here, there) = (sealed(CHAIN), sealed(OTHER));
+    let export = |tier, version: Option<u64>| {
+        let ask = |confirmed| ViewKeyAsk {
+            tier,
+            version,
+            dedications: &[],
+            known_versions: version.is_none().then_some(&[1][..]),
+            confirmed,
+        };
+        let terms = h.view_key_export(&ask(None)).unwrap().terms;
+        h.view_key_export(&ask(Some(&terms)))
+            .unwrap()
+            .bytes
+            .unwrap()
+    };
+    let pk = pqz_ffi::pqzl::keygen(&[2; 32]).unwrap().pk.to_vec();
+    let payout = PqzPoolPayoutKeys::read(&serde_json::json!({"recipient": hx(&[1; 32]),
+        "keyVersion": hx(&[0; 8]), "pqzKey": hx(&pk)}))
+    .unwrap();
+    let viewer = wallet("bip39_test");
+    let uses = || (vectors_pqz_pool_derivations(), vectors_pqz_pool_kem_uses());
+    for (tier, version) in [(1, None), (1, Some(1)), (2, None)] {
+        let bytes = export(tier, version);
+        let on = |chain| {
+            viewer
+                .pqz_pool_view_import(&bytes, ua(), chain, &agreed(&records))
+                .unwrap()
+                .handle
+        };
+        // a request, an open, and on a full key a memo and a payout's seed, for a pool of `chain`
+        let run = |v: &PqzPoolViewHandle, chain, (at, memo): &(PqzPoolDeliveryAt, Vec<u8>)| {
+            let t = token(chain);
+            match v {
+                PqzPoolViewHandle::Incoming(v) => vec![
+                    v.issue_request(&t, 1, 2, &read, None).map(drop),
+                    v.vectors_open_delivery(at).map(drop),
+                ],
+                PqzPoolViewHandle::Full(v) => vec![
+                    v.issue_request(&t, 1, 2, &read, None).map(drop),
+                    v.vectors_open_delivery(at).map(drop),
+                    v.vectors_memo_open(&chain, &t.token, &id, memo).map(drop),
+                    v.vectors_payout_leg_seed(&t, false, &[1; 8], [4; 16], &payout)
+                        .map(drop),
+                ],
+            }
+        };
+        let v = on(CHAIN);
+        let before = uses();
+        for (i, r) in run(&v, OTHER, &there).into_iter().enumerate() {
+            assert_eq!(
+                r,
+                Err(Error::Argument),
+                "another chain: call {i} of tier {tier}"
+            );
+        }
+        assert_eq!(uses(), before, "no key used");
+        assert!(
+            run(&v, CHAIN, &here).iter().all(|r| r.is_ok()),
+            "control: its chain"
+        );
+        let again = run(&on(OTHER), OTHER, &there);
+        assert!(again.iter().all(|r| r.is_ok()), "control: a second import");
+    }
+    for d in [&here.0, &there.0] {
+        assert!(h.vectors_open_delivery(d).is_ok(), "the seed's own handle");
+    }
+}
