@@ -41,7 +41,8 @@ while :; do
     i=$j; [ -z "$any" ] || i=$((first + last - j))
     f="$dir/heavy"; ((i > 1)) && f="$dir/heavy.$i"
     exec {fd}>"$f"
-    if flock -n "$fd"; then
+    # A job pinned to one slot, once it waits, queues in the kernel: polling loses the slot to a loop that takes it again at once.
+    if flock -n "$fd" || { [ -n "$said" ] && ((first == last)) && flock "$fd"; }; then
       [ -z "$said" ] || echo "[capped] slot $i free after $((SECONDS - said)) s: $1" >&2
       # the slot is held: scripts/mutant_guard.py starts a mutant's deadline at this line (ARCH-POS-0023)
       echo "[capped] slot acquired" >&2
