@@ -56,12 +56,30 @@ TASKS["A8"] = [
         [
             (
                 ENC,
-                "        enc_group(&mut out, &[], Some((pk_f, d_f)), None, seed_enc)?;",
-                "        let s1 = grp_seed(seed_enc, 1, &legs[..2]);\n"
-                "        enc_group(&mut out, &[], Some((pk_f, d_f)), None, &s1)?;",
+                "    if split && enc_group(&mut out, &[], Some((pk_f, d_f)), None, seed_enc)?.is_none() {",
+                "    let s1 = grp_seed(seed_enc, 1, &legs[..2]);\n"
+                "    if split && enc_group(&mut out, &[], Some((pk_f, d_f)), None, &s1)?.is_none() {",
             )
         ],
         ffi("tax_groups", "tax_enc_every_form"),
         "seed_enc",
+    ),
+    (
+        "auditor-noise-dropped",
+        [(ENC, "    out.e2_a.extend_from_slice(&c.e2[a0..]);\n", "")],
+        ffi("tax_groups", "tax_enc_every_form"),
+        "noise",
+    ),
+    (
+        "fault-answered-as-a-refusal",
+        [(ENC, "    let Some(c) = c? else {", "    let Some(c) = c.ok().flatten() else {")],
+        ffi("tax_fault", "tax_faults_and_freed_secrets"),
+        "no worker",
+    ),
+    (
+        "digits-not-cleared",
+        [(ENC, "    msgs.iter_mut().for_each(|m| pl::clear(m));\n", "")],
+        ffi("tax_fault", "tax_faults_and_freed_secrets"),
+        "a fault",
     ),
 ]

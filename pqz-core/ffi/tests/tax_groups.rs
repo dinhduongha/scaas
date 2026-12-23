@@ -55,6 +55,7 @@ fn build(form: (bool, bool, bool), pk: &[Pk], uas: &[[u8; 32]; 3]) -> Option<Enc
         a.then_some(&*pk[4]),
         &SEED,
     )
+    .expect("no fault of this process")
 }
 
 fn forms() -> impl Iterator<Item = (bool, bool, bool)> {
@@ -293,16 +294,25 @@ fn tax_enc_every_form() {
             let e = pqzl::enc_win(&ks, Some(&ws), &ms, &seeds[g]).expect("a group");
             let mut got = c.v[js.clone()].to_vec();
             got.extend((g == own).then_some(c.v_f));
-            got.extend_from_slice(if a { &c.v_a[js] } else { &[] });
+            got.extend_from_slice(if a { &c.v_a[js.clone()] } else { &[] });
             assert!(
                 e.u == c.groups[g].u && e.vs == got,
                 "{form:?}: group {g}'s draws"
+            );
+            // the witness's noise: the legs', the new balance's, the auditor copies', as drawn
+            let mut e2 = c.e2[js.clone()].to_vec();
+            e2.extend((g == own).then_some(c.e2_f));
+            e2.extend_from_slice(if a { &c.e2_a[js] } else { &[] });
+            let x = &c.groups[g];
+            assert!(
+                e.e2 == e2 && e.r == x.r && e.e1 == x.e1,
+                "{form:?}: group {g}'s noise"
             );
         }
         if s {
             let e = pqzl::enc(&[&pk[0]], &[d[3]], &SEED).expect("the sender's group");
             assert!(
-                e.u == c.groups[own].u && e.vs[0] == c.v_f,
+                e.u == c.groups[own].u && e.vs[0] == c.v_f && e.e2[0] == c.e2_f,
                 "{form:?}: seed_enc"
             );
         }
@@ -332,6 +342,19 @@ fn tax_enc_equal_keys_refused() {
         }
     }
     assert_eq!(pairs.len(), 10, "every pair of the five keys");
+    // another number of legs than two or three, beside the controls above
+    let pk = pks();
+    for n in [0, 1, 4] {
+        let legs: Vec<Leg> = (0..n)
+            .map(|j| Leg {
+                ua: &UAS[j % 3],
+                pk: &pk[1 + j],
+                d: [1; 16],
+            })
+            .collect();
+        let r = enc_tax(true, &pk[0], [0; 16], &legs, None, &SEED);
+        assert!(r.expect("no fault").is_none(), "{n} legs");
+    }
 }
 
 /// The two auditor copies of the payment group share a key and an `r`: at windows 0 and 1 their difference says nothing;

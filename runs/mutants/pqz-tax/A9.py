@@ -102,7 +102,7 @@ TASKS["A9"] = [
     ),
     (
         "u-not-checked",
-        [(TAX, "        if !gives_u(p, &enc, seed_enc) {", "        if false && !gives_u(p, &enc, seed_enc) {")],
+        [(TAX, "        if !gives_u(p, &enc, seed_enc)? {", "        if false && !gives_u(p, &enc, seed_enc)? {")],
         ffi(_G, "guard_fingerprint_is_the_sealers"),
         "u of group 0",
     ),

@@ -840,7 +840,7 @@ mod harness {
             let np = if rel < 6 {
                 nps[rel]
             } else if rel >= TAX_REL {
-                ntxm.min(1)
+                ntx.min(1) // pqz_sv_diff.c's rule
             } else if rel >= TXS_REL {
                 ntxs
             } else {
@@ -927,6 +927,23 @@ mod harness {
                 );
             }
         }
+        /// one honest proof of each of the eight forms of R_TX_TAX, accepted by both, with its mutations, whenever n_tx > 0
+        /// (T1-5: a comparison that ran no taxed proof said nothing of it)
+        pub fn assert_tax(&self, a: &[u64; 10]) {
+            let n = a[1].min(1) as usize;
+            for rel in TAX_REL..NREL {
+                let what = name(rel);
+                assert_eq!(
+                    (self.cases[rel][0], self.acc[rel][0]),
+                    (n, n),
+                    "{what}: honest"
+                );
+                let all: usize = self.cases[rel].iter().sum();
+                assert!(all >= n * (1 + 14 * a[2] as usize), "{what}: {all} cases");
+                eprintln!("{what}: {all} cases");
+            }
+            assert_eq!(NREL - TAX_REL, 8);
+        }
         /// prints the JSON lines; returns (cases of the six forms, all cases, mismatches)
         pub fn report(&self, label: &str) -> (usize, usize, usize) {
             let (mut six, mut tot, mut mism) = (0, 0, 0);
@@ -1001,6 +1018,7 @@ fn sv_eq_generic() {
         assert_eq!(six, 3484, "the C run's case count of rel3.sh's sample");
     }
     assert_eq!((fails, mism, t.aud_accepted), (0, 0, 0));
+    t.assert_tax(&a);
 }
 
 /// Rust verify_fast = C pqz_verify_fast on every case
@@ -1026,4 +1044,5 @@ fn sv_eq_c_sv() {
         assert_eq!(six, 3484, "the C run's case count of rel3.sh's sample");
     }
     assert_eq!((fails, mism, t.aud_accepted), (0, 0, 0));
+    t.assert_tax(&a);
 }

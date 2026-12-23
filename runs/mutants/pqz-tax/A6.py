@@ -63,4 +63,31 @@ TASKS["A6"] = [
         _DIFF,
     ),
     ("digit-16-witness", [(SV, _W, _W.replace("i < 16", "i < 17"))], pl("tax_high_digit_rejected", feat=FAST), _DIFF),
+    # a slack digit's range one bit wider (T1-2): row L's and row M's digit 0
+    (
+        "row-L-digit-0-of-5-bits",
+        [
+            (
+                SV,
+                "                tx_bit(ab, slot(y, 4, i, b), -(1 << b), w);\n            }\n",
+                "                tx_bit(ab, slot(y, 4, i, b), -(1 << b), w);\n            }\n"
+                "            if i == 0 {\n                tx_bit(ab, slot(y, 4, 1, 0), -16, w);\n            }\n",
+            )
+        ],
+        _FORMS,
+        _DIFF,
+    ),
+    (
+        "row-M-digit-0-of-5-bits",
+        [
+            (
+                SV,
+                "            tx_bit(ab, slot(sl, 4, i, b), 1 << b, w);\n",
+                "            tx_bit(ab, slot(sl, 4, i, b), 1 << b, w);\n"
+                "            if i == 0 && b == 0 {\n                tx_bit(ab, slot(sl, 4, 1, 0), 16, w);\n            }\n",
+            )
+        ],
+        _FORMS,
+        _DIFF,
+    ),
 ]

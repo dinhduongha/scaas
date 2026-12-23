@@ -37,8 +37,7 @@ function checked(words) {
   for (const k of TAX_BLOCK_WORDS) {
     if (words[k] === undefined) throw new Error(`tax block: ${k} is missing`);
     if (BYTES32.has(k)) {
-      w[k] = fromHex(words[k]);
-      if (w[k].length !== 32) throw new Error(`tax block: ${k} is not 32 bytes`);
+      w[k] = sized(words[k], 32, `tax block: ${k}`); // hex, or the bytes the envHash helpers return
     } else {
       w[k] = intOf(words[k], k);
       if (w[k] < 0n || (RATES.has(k) ? w[k] > PPM : w[k] >= W64)) throw new Error(`tax block: ${k} is out of range`);

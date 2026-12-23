@@ -186,6 +186,32 @@ fn sealed_ref_rows() {
     }
 }
 
+/// The two readers take exactly their format's bytes: one fewer or one more is `None`, beside the control.
+#[test]
+fn readers_take_the_exact_length() {
+    let s = sections();
+    let with = |r: &Row, k: &str, n: i32| {
+        let mut c = r.clone();
+        let h = &r[k];
+        let h = if n < 0 {
+            h[..h.len() - 2].to_string()
+        } else {
+            format!("{h}00")
+        };
+        c.insert(k.into(), h);
+        c
+    };
+    let e = &s["rows"][0];
+    assert_eq!(envelope(e).1, Some(reference(e)), "the control");
+    let r = &s["groupRef.rows"][0];
+    let open = |r: &Row| with_ref(r, |at, seed| at.open(seed, &b(&r["sealedRef"])));
+    assert_eq!(open(r), Some(reference(r)), "the control");
+    for n in [-1, 1] {
+        assert_eq!(envelope(&with(e, "envelope", n)).1, None, "1,680 {n:+}");
+        assert_eq!(open(&with(r, "sealedRef", n)), None, "80 {n:+}");
+    }
+}
+
 #[test]
 fn sealedref_key_per_pay_id_and_per_context() {
     let s = sections();

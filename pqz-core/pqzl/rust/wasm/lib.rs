@@ -24,6 +24,11 @@ fn code(e: Error) -> i32 {
     }
 }
 
+/// a verdict: 1 valid, 0 not, -1 no verdict (a memory fault), which no runner takes for a rejection
+fn answer(r: Result<bool, Error>) -> i32 {
+    r.map_or(-1, i32::from)
+}
+
 /// the statements and witnesses of every relation; 0, or the error code
 #[no_mangle]
 pub extern "C" fn step_init() -> i32 {
@@ -53,12 +58,12 @@ pub extern "C" fn step_len(rel: u32) -> u32 {
 
 #[no_mangle]
 pub extern "C" fn step_verify(rel: u32) -> i32 {
-    with(|b| b.verify(rel as usize) as i32)
+    with(|b| answer(b.verify(rel as usize)))
 }
 
 #[no_mangle]
 pub extern "C" fn step_verify_bad(rel: u32, kind: u32, seed: u32) -> i32 {
-    with(|b| b.verify_bad(rel as usize, kind, seed) as i32)
+    with(|b| answer(b.verify_bad(rel as usize, kind, seed)))
 }
 
 #[no_mangle]
@@ -114,12 +119,12 @@ pub extern "C" fn proof_ptr() -> *const u8 {
     PROOF.with(|o| o.borrow().as_ptr())
 }
 
-/// `Ctx::verify` (fast = 0) / `Ctx::verify_fast` (fast = 1): 1 valid, 0 not
+/// `Ctx::try_verify` (fast = 0) / `Ctx::try_verify_fast` (fast = 1): `answer`
 #[no_mangle]
-pub extern "C" fn verify_v(op: u32, st: *const u8, sn: u32, pf: *const u8, pn: u32, fast: u32) -> u32 {
+pub extern "C" fn verify_v(op: u32, st: *const u8, sn: u32, pf: *const u8, pn: u32, fast: u32) -> i32 {
     CTX.with(|c| {
         let mut c = c.borrow_mut();
         let (st, pf) = (sl(st, sn), sl(pf, pn));
-        (if fast != 0 { c.verify_fast(op as u8, st, pf) } else { c.verify(op as u8, st, pf) }) as u32
+        answer(if fast != 0 { c.try_verify_fast(op as u8, st, pf) } else { c.try_verify(op as u8, st, pf) })
     })
 }

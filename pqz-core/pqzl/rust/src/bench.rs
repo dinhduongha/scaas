@@ -224,14 +224,15 @@ fn key_wit(out: &mut Vec<u8>, k: &Key) {
     le16s(out, &k.e[..]);
 }
 
-/// `vfy`: the generic verifier, or with `fast` the specialised one (builds with feature `sv`)
-fn vfy(ctx: &mut Ctx, fast: bool, op: u8, st: &[u8], pf: &[u8]) -> bool {
+/// `vfy`: the generic verifier, or with `fast` the specialised one (builds with feature `sv`); a memory fault is an error, never
+/// a rejection (Codex T4-7: the runners count rejections)
+fn vfy(ctx: &mut Ctx, fast: bool, op: u8, st: &[u8], pf: &[u8]) -> Result<bool, Error> {
     #[cfg(feature = "sv")]
     if fast {
-        return ctx.verify_fast(op, st, pf);
+        return ctx.try_verify_fast(op, st, pf);
     }
     let _ = fast;
-    ctx.verify(op, st, pf)
+    ctx.try_verify(op, st, pf)
 }
 
 /// the bench state (`step_init`'s setup) and the last proof per relation
@@ -548,7 +549,7 @@ impl Bench {
     }
 
     /// `step_verify`
-    pub fn verify(&mut self, rel: usize) -> bool {
+    pub fn verify(&mut self, rel: usize) -> Result<bool, Error> {
         vfy(
             &mut self.ctx,
             self.fast,
@@ -561,10 +562,10 @@ impl Bench {
     /// `step_verify_bad`: kind 0 one random bit flipped in the proof, 1 random bytes of the valid length, 2 one
     /// statement coefficient changed, 3 the proof truncated by one byte, 4 an all-ones tail, 5 a public scalar
     /// changed; deterministic in (kind, seed): the test RNG state is restored
-    pub fn verify_bad(&mut self, rel: usize, kind: u32, seed: u32) -> bool {
+    pub fn verify_bad(&mut self, rel: usize, kind: u32, seed: u32) -> Result<bool, Error> {
         let (op, len) = (self.ops[rel], self.proofs[rel].len());
         if len == 0 {
-            return false; // no proof (C: undefined for kinds 0 and 3); the test RNG is untouched
+            return Err(Error::Internal); // no proof (C: undefined for kinds 0 and 3); the test RNG is untouched
         }
         let xs0 = self.xs.0; // step_verify_bad saves and restores it around verify_bad
         self.xs.0 ^= (seed as u64).wrapping_mul(0x9E3779B97F4A7C15);

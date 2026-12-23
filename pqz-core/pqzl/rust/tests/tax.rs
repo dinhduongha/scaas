@@ -5,7 +5,8 @@
 //! `test-hooks` prover that skips its checks, rejected by the verifier; a statement whose rule block changed after the proof.
 use pqzl::{
     enc_seed_win, encrypt, keygen, tax_refusal, Ctx, Enc, Error, Key, TaxRefusal, TaxTerms,
-    HEADER_BYTES, N, OP_TRANSFER_TAX, PROOF_SYSTEM_TAX_ID, PROOF_SYSTEM_TAX_SPLIT_ID, TAX_OP_TAG,
+    TaxWords, HEADER_BYTES, N, OP_TRANSFER_TAX, PROOF_SYSTEM_TAX_ID, PROOF_SYSTEM_TAX_SPLIT_ID,
+    TAX_OP_TAG,
 };
 use serde_json::Value;
 
@@ -30,8 +31,8 @@ fn keys() -> Keys {
 }
 
 /// T1 at 10 %, `minAmt` 500, and with a fee leg at least 1 % + 3
-fn terms(fee_leg: bool) -> TaxTerms {
-    TaxTerms {
+fn terms(fee_leg: bool) -> TaxWords {
+    TaxWords {
         fee_leg,
         tax_rate_lo: 100_000,
         tax_floor: 0,
@@ -43,7 +44,7 @@ fn terms(fee_leg: bool) -> TaxTerms {
     }
 }
 
-fn block(t: &TaxTerms) -> Vec<u8> {
+fn block(t: &TaxWords) -> Vec<u8> {
     let mut b = vec![0u8; 384];
     b[..32].fill(0x11);
     b[32..64].fill(0x22);
@@ -72,7 +73,7 @@ fn block(t: &TaxTerms) -> Vec<u8> {
 fn pay(
     k: &Keys,
     (s, f, a): Form,
-    t: &TaxTerms,
+    t: &TaxWords,
     am: [u64; 3],
     balance: u64,
     rest: u64,
@@ -84,7 +85,7 @@ fn pay(
 fn pay_fee(
     k: &Keys,
     (s, f, a): Form,
-    t: &TaxTerms,
+    t: &TaxWords,
     am: [u64; 3],
     fee: u64,
     balance: u64,
@@ -214,7 +215,29 @@ fn verify_op(ctx: &mut Ctx, op: u8, st: &[u8], pf: &[u8]) -> Result<bool, Error>
         [g, g],
         "C's verifiers != verify"
     );
+    record(op, st, pf, g);
     g
+}
+
+/// With `PQZL_TAX_ROWS=<file>`: every verdict of this binary's tests appended as `u8(verdict) ‖ u8(op) ‖ be4(len stmt) ‖ be4(len
+/// proof) ‖ stmt ‖ proof`, which test/run_wasm_rows.mjs replays through both wasm32 modules' verifiers.
+fn record(op: u8, st: &[u8], pf: &[u8], g: Result<bool, Error>) {
+    use std::io::Write;
+    static FILE: std::sync::OnceLock<Option<std::sync::Mutex<std::fs::File>>> =
+        std::sync::OnceLock::new();
+    let f = FILE.get_or_init(|| {
+        let p = std::env::var_os("PQZL_TAX_ROWS")?;
+        Some(std::fs::File::create(p).expect("PQZL_TAX_ROWS").into())
+    });
+    if let (Some(f), Ok(v)) = (f, g) {
+        let mut b = vec![v as u8, op];
+        b.extend_from_slice(&(st.len() as u32).to_be_bytes());
+        b.extend_from_slice(&(pf.len() as u32).to_be_bytes());
+        b.extend_from_slice(st);
+        b.extend_from_slice(pf);
+        let mut f = f.lock().unwrap_or_else(|e| e.into_inner());
+        f.write_all(&b).expect("PQZL_TAX_ROWS");
+    }
 }
 
 fn verify(ctx: &mut Ctx, st: &[u8], pf: &[u8]) -> Result<bool, Error> {
@@ -236,6 +259,10 @@ fn tax_every_form_proves_and_verifies() {
             st.len(),
             pf.len()
         );
+        // a witness one byte longer or shorter: refused before it is read
+        for bad in [&w[..w.len() - 1], &[&w[..], &[0]].concat()] {
+            assert_eq!(prove(&mut ctx, &st, bad), Err(Error::Input), "{form:?}");
+        }
         // the same proof under another op, and one byte of it changed
         assert_eq!(
             verify_op(&mut ctx, pqzl::OP_TRANSFER_MULTI, &st, &pf),
@@ -263,7 +290,7 @@ fn tax_floor_rounding_proves() {
     let pf = prove(&mut ctx, &st, &w).expect("floor(100.5) = 100");
     assert_eq!(verify(&mut ctx, &st, &pf), Ok(true));
     // the largest remainder: 333,333 x 3 = 999,999, floored to a tax of 0
-    let t = TaxTerms {
+    let t = TaxWords {
         tax_rate_lo: 333_333,
         tax_rate_hi: 333_333,
         min_amt: 0,
@@ -287,9 +314,9 @@ fn num(v: &Value) -> u128 {
     v.as_str().unwrap().parse().unwrap()
 }
 
-fn terms_of(w: &Value) -> TaxTerms {
+fn terms_of(w: &Value) -> TaxWords {
     let x = |k: &str| num(&w[k]) as u64;
-    TaxTerms {
+    TaxWords {
         fee_leg: w["feePayee"].as_str().unwrap()[2..]
             .bytes()
             .any(|b| b != b'0'),
@@ -310,7 +337,10 @@ fn tax_rule_json() {
     let j = rule();
     let answer = |r: &Value, b: Option<u128>| {
         let am = ["N", "T", "F", "fee"].map(|k| num(&r[k]));
-        tax_refusal(&terms_of(&r["words"]), &am, b.as_ref()).map_or("accept", TaxRefusal::name)
+        let t = TaxTerms::new(terms_of(&r["words"])).expect("words in range");
+        tax_refusal(&t, &am, b.as_ref())
+            .expect("a well-formed row")
+            .map_or("accept", TaxRefusal::name)
     };
     let mut n = 0;
     for r in j["rows"]
@@ -328,7 +358,7 @@ fn tax_rule_json() {
     let b: Vec<u8> = hex
         .map(|c| u8::from_str_radix(std::str::from_utf8(c).unwrap(), 16).unwrap())
         .collect();
-    assert_eq!(TaxTerms::read(&b), Some(terms_of(&l["words"])));
+    assert_eq!(TaxTerms::read(&b).map(|t| *t), Some(terms_of(&l["words"])));
     let find = |a: &str| {
         j["rows"]
             .as_array()
@@ -342,6 +372,79 @@ fn tax_rule_json() {
     assert_eq!(answer(ok, Some(total)), "accept");
     assert_eq!(answer(ok, Some(total - 1)), "BALANCE_BELOW_TOTAL");
     assert_eq!(answer(find("AMOUNT_RANGE"), Some(0)), "AMOUNT_RANGE");
+    // a malformed payment is an error, never an answer (Codex T3-2; clientkeys' taxRefusal throws)
+    let am = ["N", "T", "F", "fee"].map(|k| num(&ok[k]));
+    let w = terms_of(&ok["words"]);
+    let t = TaxTerms::new(w).unwrap();
+    assert!(!t.fee_leg && am[2] == 0);
+    assert_eq!(tax_refusal(&t, &am, None), Ok(None), "the control");
+    let f1 = [am[0], am[1], 1, am[3]];
+    let got = tax_refusal(&t, &f1, Some(&u128::MAX));
+    assert_eq!(got, Err(Error::Input), "F = 1 without a fee payee");
+    for (what, w) in [
+        ("feeFloor", TaxWords { fee_floor: 1, ..w }),
+        (
+            "feeRateLo",
+            TaxWords {
+                fee_rate_lo: 1,
+                ..w
+            },
+        ),
+    ] {
+        assert_eq!(TaxTerms::new(w), None, "{what} without a fee payee");
+    }
+}
+
+/// Codex T4-1: no terms with a rate above 10^6, whose rule would leave 128 bits: `N = taxRateLo = 2^64 - 1` with this floor makes
+/// the right side of (L) 2^128 + 896,769, a panic with overflow checks and an acceptance of T = 0 without them. The largest
+/// terms there are answer at the largest amounts.
+#[test]
+fn tax_terms_only_in_range() {
+    let max = TaxWords {
+        fee_leg: true,
+        tax_rate_lo: 1_000_000,
+        tax_floor: u64::MAX,
+        tax_rate_hi: 1_000_000,
+        tax_cap: u64::MAX,
+        min_amt: u64::MAX,
+        fee_rate_lo: 1_000_000,
+        fee_floor: u64::MAX,
+    };
+    let t = TaxTerms::new(max).expect("the largest terms");
+    let n = u64::MAX as u128;
+    let below = Ok(Some(TaxRefusal::TaxBelowFloor));
+    assert_eq!(tax_refusal(&t, &[n, 0, 0, 0], None), below);
+    let bad = TaxWords {
+        tax_rate_lo: u64::MAX,
+        tax_floor: 36_893_488_147_420,
+        ..Default::default()
+    };
+    assert_eq!(TaxTerms::new(bad), None);
+    for (what, w) in [
+        (
+            "taxRateLo",
+            TaxWords {
+                tax_rate_lo: 1_000_001,
+                ..max
+            },
+        ),
+        (
+            "taxRateHi",
+            TaxWords {
+                tax_rate_hi: 1_000_001,
+                ..max
+            },
+        ),
+        (
+            "feeRateLo",
+            TaxWords {
+                fee_rate_lo: 1_000_001,
+                ..max
+            },
+        ),
+    ] {
+        assert_eq!(TaxTerms::new(w), None, "{what}");
+    }
 }
 
 /// a statement whose rule block changed after the proof, one word at a time, each still decodable: rejected
@@ -380,7 +483,7 @@ fn tax_block_word_changed_rejected() {
 }
 
 /// one violated row: (what, terms, [N, T, F], balance less the total, the name)
-type Row = (&'static str, TaxTerms, [u64; 3], i64, TaxRefusal);
+type Row = (&'static str, TaxWords, [u64; 3], i64, TaxRefusal);
 
 fn violations() -> Vec<Row> {
     let t = terms(true);
@@ -471,7 +574,7 @@ fn hooked(ctx: &mut Ctx, mode: u32, st: &[u8], w: &[u8]) -> Result<bool, Error> 
 #[test]
 fn tax_floor_and_cap_rows() {
     let (k, mut ctx) = (keys(), Ctx::new());
-    let t = TaxTerms {
+    let t = TaxWords {
         tax_floor: 70_005,
         tax_cap: 90_020,
         ..terms(false)
@@ -523,7 +626,7 @@ fn tax_sum_of_2_64_rejected() {
 fn tax_last_unit_of_each_term() {
     let (k, mut ctx) = (keys(), Ctx::new());
     let form = (false, true, false);
-    let ppm = TaxTerms {
+    let ppm = TaxWords {
         tax_rate_lo: 1,
         tax_rate_hi: 1,
         min_amt: 0,
@@ -531,12 +634,12 @@ fn tax_last_unit_of_each_term() {
         fee_floor: 0,
         ..terms(true)
     };
-    let fixed = TaxTerms {
+    let fixed = TaxWords {
         fee_rate_lo: 0,
         fee_floor: 7,
         ..terms(true)
     };
-    let percent = TaxTerms {
+    let percent = TaxWords {
         fee_rate_lo: 10_000,
         fee_floor: 0,
         ..terms(true)
@@ -585,7 +688,7 @@ fn tax_last_unit_of_each_term() {
 #[test]
 fn tax_high_digit_rejected() {
     let (k, mut ctx) = (keys(), Ctx::new());
-    let t = TaxTerms {
+    let t = TaxWords {
         tax_rate_hi: 1_000_000,
         tax_cap: u64::MAX,
         ..terms(false)
@@ -607,14 +710,41 @@ fn tax_high_digit_rejected() {
     assert_eq!(run(15, 96, 900_001), Ok(false), "a digit above index 15");
 }
 
-/// rows 1 to 5 with the taxed groups, one false object each: the proof of the honest statement is rejected against it, and
-/// the honest prover either refuses it or proves what the verifier rejects
+/// each slack digit is four bits: the witness that only a fifth bit on digit 0 (the next digit's first, what a range one bit
+/// wider in the rows' layout reads) would make true is rejected, row L's and row M's, beside the honest one. rate 1 ppm of
+/// N = 999,967 and T = 0 leave row L a slack of 32, and minAmt = N - 32 leaves row M the same; row U's digit 1 is even
+#[cfg(feature = "test-hooks")]
+#[test]
+fn tax_slack_digit_of_five_bits_rejected() {
+    let (k, mut ctx) = (keys(), Ctx::new());
+    let t = TaxWords {
+        tax_rate_lo: 1,
+        tax_rate_hi: 17,
+        min_amt: 999_935,
+        ..terms(false)
+    };
+    let am = [999_967, 0, 0];
+    let (st, w) = pay(&k, (false, false, false), &t, am, 2_000_000, 1_000_026);
+    assert_eq!(hooked(&mut ctx, 5, &st, &w), Ok(true), "the control");
+    for (mode, row) in [(16, "row L"), (17, "row M")] {
+        assert_eq!(
+            hooked(&mut ctx, mode, &st, &w),
+            Ok(false),
+            "{row}, a digit of five bits"
+        );
+    }
+}
+
+/// rows 1 to 5 with the taxed groups, one false object each: the proof of the honest statement is rejected against it, and so
+/// is a fresh proof of the false statement by the prover that skips its checks, which proves the honest one
+#[cfg(feature = "test-hooks")]
 #[test]
 fn tax_ciphertext_rows() {
     let (k, mut ctx) = (keys(), Ctx::new());
     let form = (true, true, true);
     let (st, w) = honest(&k, form);
     let pf = prove(&mut ctx, &st, &w).unwrap();
+    assert_eq!(hooked(&mut ctx, 5, &st, &w), Ok(true), "the control");
     let pk = pqzl::POLYVEC_BYTES;
     let u = HEADER_BYTES + 384 + 6 * pk + 128; // u_pay, u_fee, u_f, then the v's: v_N, v_T, v_F, v_f, three copies
     let other = encrypt(&[&k.0[0].pk], &[[1; 16]], &[1; N], &[1; N], &[[1; 16]]).unwrap();
@@ -632,8 +762,10 @@ fn tax_ciphertext_rows() {
         let mut x = st.clone();
         x[off..off + b.len()].copy_from_slice(b);
         assert_eq!(verify(&mut ctx, &x, &pf), Ok(false), "{what}");
-        if let Ok(p) = prove(&mut ctx, &x, &w) {
-            assert_eq!(verify(&mut ctx, &x, &p), Ok(false), "{what}, proved");
-        }
+        assert_eq!(
+            hooked(&mut ctx, 5, &x, &w),
+            Ok(false),
+            "{what}, a fresh proof"
+        );
     }
 }

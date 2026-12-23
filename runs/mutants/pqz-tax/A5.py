@@ -84,9 +84,9 @@ TASKS["A5"] = [
     ),
     (
         "block-range-unchecked",
-        [(TAXRS, "(x, true) if x <= max => Some(x),", "(x, true) => Some(x),")],
-        pl("tax_block_word_changed_rejected"),
-        "word 3",
+        [(TAXRS, "(rates.iter().all(|&r| r <= PPM) && fee_words)", "((rates[0] <= u64::MAX) && fee_words)")],
+        pl("tax_terms_only_in_range"),
+        "tax_terms_only_in_range",
     ),
     (
         "fee-leg-unchecked",
@@ -267,5 +267,51 @@ TASKS["A5"] = [
         [(TAXRS, "if block.len() != 384 {", "if block.len() < 320 {")],
         pl("terms_take_exactly_one_block").replace("--test tax", "--lib"),
         "terms_take_exactly_one_block",
+    ),
+    # a slack digit's range one bit wider, the fifth bit the next one in the layout (T1-2)
+    (
+        "row-L-digit-0-of-5-bits",
+        [
+            (
+                REL,
+                "                add_bit(acc, slot(y, 4, i, bit), -(1 << bit));\n            }\n",
+                "                add_bit(acc, slot(y, 4, i, bit), -(1 << bit));\n            }\n"
+                "            if i == 0 {\n                add_bit(acc, slot(y, 4, 1, 0), -16);\n            }\n",
+            )
+        ],
+        pl("tax_slack_digit_of_five_bits_rejected"),
+        "row L, a digit of five bits",
+    ),
+    (
+        "row-M-digit-0-of-5-bits",
+        [
+            (
+                REL,
+                "            add_bit(acc, slot(0, 4, i, bit), -(1 << bit));\n        }\n        if i > 0 {\n            add_bit(acc, m",
+                "            add_bit(acc, slot(0, 4, i, bit), -(1 << bit));\n        }\n        if i == 0 {\n"
+                "            add_bit(acc, slot(w, 4, 1, 0), 16);\n        }\n        if i > 0 {\n            add_bit(acc, m",
+            )
+        ],
+        pl("tax_slack_digit_of_five_bits_rejected"),
+        "row M, a digit of five bits",
+    ),
+    (
+        "carry-of-23-bits",
+        [
+            (
+                REL,
+                "                    add_bit(acc, slot(k, tax::CARRY_BITS, i, bit), -(16 << bit));\n                }\n",
+                "                    add_bit(acc, slot(k, tax::CARRY_BITS, i, bit), -(16 << bit));\n                }\n"
+                "                if i + 1 < tax::POS - 1 {\n                    add_bit(acc, slot(k, tax::CARRY_BITS, i + 1, 0), -(16 << 22));\n                }\n",
+            )
+        ],
+        _FORMS,
+        "tax_every_form_proves_and_verifies",
+    ),
+    (
+        "fee-without-a-payee-answered",
+        [(TAXRS, "crate::ct::verdict(lost_fee)", "crate::ct::verdict(lost_fee && false)")],
+        _RULE,
+        "F = 1",
     ),
 ]

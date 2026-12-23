@@ -9,7 +9,8 @@
 //! `chainUid`, `token` (its low 20 bytes), `fromUA`, `sendCounter` (the 32-byte statement word as it stands, owner
 //! 2026-12-02: no width conversion, no bound) and `salt` (the low 16 bytes of the salt word) are the op 7 header's words,
 //! so the sender rebuilds the memo key from its seed and chain data alone;
-//! `memoHash = keccak256(memo)` goes into header word 19. No MAC (as classical): a wrong key or a tampered memo rebuilds
+//! the memo is bound by header word 19, whose preimage is CTR-PQZ-0034's (`memo ‖ ownTag`, on an opening token its openings'
+//! hash too; it is not `keccak256(memo)` alone). No MAC (as classical): a wrong key or a tampered memo rebuilds
 //! legs that miss the statement. The keystream label `"PQZ/memo/ks/v1"` (classical `"ZTX/memo/ks/v1"`) and the M
 //! byte are controller proposals (decisions.md, P6-ANON S3), owner may override.
 use hkdf::Hkdf;

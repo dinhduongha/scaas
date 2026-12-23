@@ -36,7 +36,7 @@
 //! party   = ua ‖ keccak256(pk) ‖ be8(keyVersion) ‖ [keccak256(openKem) with S = 1]
 //! ```
 use crate::opening::{keccak, open_from, pack, seal_to, Role, SealError, Sealer, MLKEM_CT};
-use crate::pqzl::{self as pl, EncMulti, PK_BYTES};
+use crate::pqzl::{self as pl, EncMulti, NodeFault, PK_BYTES};
 use crate::tax_enc::{self, enc_tax, grp_seed};
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
@@ -474,12 +474,12 @@ fn openings(p: &Payment, c: &EncMulti, seed_enc: &[u8; 32]) -> Option<Vec<Openin
 }
 
 /// Whether `seed_enc` gives every `u` of `c`: the build again with zero digits, `u` being a function of the seeds alone.
-fn gives_u(p: &Payment, c: &EncMulti, seed_enc: &[u8; 32]) -> bool {
+fn gives_u(p: &Payment, c: &EncMulti, seed_enc: &[u8; 32]) -> Result<bool, NodeFault> {
     let mut legs = raw_legs(p);
     legs.iter_mut().for_each(|l| pl::clear(&mut l.d));
     let pk_a = p.auditor.map(|a| a.pk);
-    let Some(mut e) = enc_tax(p.split, p.pk_f, [0; 16], &legs, pk_a, seed_enc) else {
-        return false;
+    let Some(mut e) = enc_tax(p.split, p.pk_f, [0; 16], &legs, pk_a, seed_enc)? else {
+        return Ok(false);
     };
     let ok =
         e.groups.len() == c.groups.len() && e.groups.iter().zip(&c.groups).all(|(a, b)| a.u == b.u);
@@ -490,7 +490,13 @@ fn gives_u(p: &Payment, c: &EncMulti, seed_enc: &[u8; 32]) -> bool {
         .iter_mut()
         .flat_map(|g| &mut g.vs)
         .for_each(|v| pl::clear(v));
-    ok
+    Ok(ok)
+}
+
+impl From<NodeFault> for SealError {
+    fn from(_: NodeFault) -> SealError {
+        SealError::NodeFault
+    }
 }
 
 impl Sealer {
@@ -498,13 +504,14 @@ impl Sealer {
     /// as asked. **One `seed_enc`
     /// builds one payment:** the same payment again gives the same bytes, any other is [`SealError::SeedReused`], in every
     /// form, also when nothing is sealed. `Refused`: not two or three legs, two equal keys (compared before any draw), an
-    /// opening KEM key that is not scheme 1, a reference `payId` does not commit to, an envelope its form does not take. Nothing is returned, and the seed is not recorded, on any error.
+    /// opening KEM key that is not scheme 1, a reference `payId` does not commit to, an envelope its form does not take.
+    /// `NodeFault`: a fault of this process, never a verdict on the payment. Nothing is returned, and the seed is not recorded, on any error.
     pub fn build_tax(&mut self, seed_enc: &[u8; 32], p: &Payment) -> Result<Built, SealError> {
         let mut legs = raw_legs(p);
         let pk_a = p.auditor.map(|a| a.pk);
         let enc = enc_tax(p.split, p.pk_f, p.d_f, &legs, pk_a, seed_enc);
         legs.iter_mut().for_each(|l| pl::clear(&mut l.d));
-        self.seal_tax(seed_enc, p, enc.ok_or(SealError::Refused)?)
+        self.seal_tax(seed_enc, p, enc?.ok_or(SealError::Refused)?)
     }
 
     /// The guard and the seals over a payment's ciphertexts.
@@ -516,7 +523,7 @@ impl Sealer {
     ) -> Result<Built, SealError> {
         let fp = fingerprint(p, &enc);
         let key = self.admit(seed_enc, &fp)?;
-        if !gives_u(p, &enc, seed_enc) {
+        if !gives_u(p, &enc, seed_enc)? {
             return Err(SealError::Refused);
         }
         if !reference_ok(p) {

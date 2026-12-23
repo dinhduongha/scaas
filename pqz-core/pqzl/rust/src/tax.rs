@@ -3,7 +3,7 @@
 //! (PTX-0012), and its bound rows L, U, M, F over base-16 digits (PTX-0023), which `rel.rs` turns into evaluation
 //! equations (the verifier) and into digits and carries (the prover). UNAUDITED.
 use crate::rel::word64;
-use crate::{Wiped, HEADER_BYTES};
+use crate::{Error, Wiped, HEADER_BYTES};
 
 /// 10^6 ppm = 100 %
 const PPM: u64 = 1_000_000;
@@ -17,9 +17,9 @@ pub(crate) const BOUND_BITS: usize = POS * 4 + (POS - 1) * CARRY_BITS;
 /// row M's: 16 slack digits, then 15 carries of one bit
 pub(crate) const MIN_BITS: usize = 16 * 4 + 15;
 
-/// The amounts' terms of a rule block (PTX-0001's words 2 to 9), each in its range.
+/// The amounts' words of a rule block (PTX-0001's words 2 to 9), of any value: [`TaxTerms::new`] checks them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct TaxTerms {
+pub struct TaxWords {
     /// `feePayee ≠ 0`
     pub fee_leg: bool,
     pub tax_rate_lo: u64,
@@ -31,7 +31,26 @@ pub struct TaxTerms {
     pub fee_floor: u64,
 }
 
+/// [`TaxWords`] in their ranges: every rate at most 10^6, no fee word without a fee payee. Made by [`TaxTerms::new`] and
+/// [`TaxTerms::read`] only (the words read through it, never written), so the rule's integers stay below 2^128 and the bound
+/// rows inside their digits whoever calls (Codex T4-1).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TaxTerms(TaxWords);
+
+impl core::ops::Deref for TaxTerms {
+    type Target = TaxWords;
+    fn deref(&self) -> &TaxWords {
+        &self.0
+    }
+}
+
 impl TaxTerms {
+    /// `None` for a rate above 10^6 ppm, or a fee word without a fee payee
+    pub fn new(w: TaxWords) -> Option<TaxTerms> {
+        let rates = [w.tax_rate_lo, w.tax_rate_hi, w.fee_rate_lo];
+        let fee_words = w.fee_leg || (w.fee_rate_lo == 0 && w.fee_floor == 0);
+        (rates.iter().all(|&r| r <= PPM) && fee_words).then_some(TaxTerms(w))
+    }
     /// The terms of a statement's block, the 384 bytes after the header; `None` for another length, for a word above its
     /// range, or for a fee word set without a fee payee. Prover and verifier take every public coefficient of the bound rows
     /// from here.
@@ -39,21 +58,20 @@ impl TaxTerms {
         if block.len() != 384 {
             return None;
         }
-        let word = |i: usize, max: u64| match word64(&block[32 * i..32 * i + 32]) {
-            (x, true) if x <= max => Some(x),
+        let word = |i: usize| match word64(&block[32 * i..32 * i + 32]) {
+            (x, true) => Some(x),
             _ => None,
         };
-        let t = TaxTerms {
+        TaxTerms::new(TaxWords {
             fee_leg: block[64..96].iter().any(|&b| b != 0),
-            tax_rate_lo: word(3, PPM)?,
-            tax_floor: word(4, u64::MAX)?,
-            tax_rate_hi: word(5, PPM)?,
-            tax_cap: word(6, u64::MAX)?,
-            min_amt: word(7, u64::MAX)?,
-            fee_rate_lo: word(8, PPM)?,
-            fee_floor: word(9, u64::MAX)?,
-        };
-        (t.fee_leg || (t.fee_rate_lo == 0 && t.fee_floor == 0)).then_some(t)
+            tax_rate_lo: word(3)?,
+            tax_floor: word(4)?,
+            tax_rate_hi: word(5)?,
+            tax_cap: word(6)?,
+            min_amt: word(7)?,
+            fee_rate_lo: word(8)?,
+            fee_floor: word(9)?,
+        })
     }
     pub(crate) fn of_stmt(stmt: &[u8]) -> Option<TaxTerms> {
         TaxTerms::read(&stmt[HEADER_BYTES..HEADER_BYTES + 384])
@@ -98,14 +116,19 @@ impl TaxRefusal {
     }
 }
 
-/// `None` when the amounts `[N, T, F, fee]` (F = 0 without a fee leg) meet the terms, else the first refusal: each width,
-/// then the sum (R), then the `balance` when it is given, then (L), (U), (M), (F). No branch on an amount until the answer, and
-/// no copy of one is left behind.
+/// `Ok(None)` when the amounts `[N, T, F, fee]` meet the terms, else the first refusal: each width, then the sum (R), then the
+/// `balance` when it is given, then (L), (U), (M), (F). `Error::Input`, no answer: a hidden fee without a fee payee, a
+/// payment no statement can say. No branch on an amount until the answer, and no copy of one is
+/// left behind.
 pub fn tax_refusal(
     t: &TaxTerms,
     amounts: &[u128; 4],
     balance: Option<&u128>,
-) -> Option<TaxRefusal> {
+) -> Result<Option<TaxRefusal>, Error> {
+    let lost_fee = !t.fee_leg & (amounts[2] != 0);
+    if crate::ct::verdict(lost_fee) {
+        return Err(Error::Input);
+    }
     const W: u128 = 1 << 64;
     let p = PPM as u128;
     let mut wide = false;
@@ -134,10 +157,10 @@ pub fn tax_refusal(
         code = (code & !m) | ((i as u8 + 1) & m);
     }
     if !crate::ct::verdict(code != 0) {
-        return None;
+        return Ok(None);
     }
     crate::ct::public(&code); // a refusal is public: the prove fails, to the key holder
-    TaxRefusal::ALL.get(code as usize - 1).copied()
+    Ok(TaxRefusal::ALL.get(code as usize - 1).copied())
 }
 
 fn digit(x: u64, i: usize) -> i64 {
@@ -216,10 +239,10 @@ mod tests {
         assert_eq!((POS, CARRY_BITS, CARRY_OFF), (22, 22, 1 << 21));
         assert_eq!((BOUND_BITS, MIN_BITS), (22 * 4 + 21 * 22, 16 * 4 + 15));
         assert_eq!((bits(false), bits(true)), (1_179, 1_729));
-        let t = TaxTerms {
+        let t = TaxTerms(TaxWords {
             fee_leg: true,
-            ..TaxTerms::default()
-        };
+            ..Default::default()
+        });
         assert_eq!(bounds(&t).map(|b| b.base), [0, 550, 1_179]);
         assert_eq!(MIN_BASE, 1_100);
         assert_eq!((rows(&t), rows(&TaxTerms::default())), (3, 2));

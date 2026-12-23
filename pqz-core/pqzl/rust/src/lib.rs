@@ -44,7 +44,7 @@ mod params; // generated (plan D8): pqzl/params/to_rust.py; the parameter set's 
 mod proof;
 mod rel;
 mod tax;
-pub use tax::{tax_refusal, TaxRefusal, TaxTerms};
+pub use tax::{tax_refusal, TaxRefusal, TaxTerms, TaxWords};
 #[cfg(feature = "sv")]
 mod sv;
 #[cfg(any(feature = "test-hooks", feature = "c-oracle"))]
@@ -662,7 +662,7 @@ pub mod fstrace {
 /// bound, its upsilon left 0); the bound cheats of Fable PQL-1 (`tests/bound_cheat.rs`): 6 / 7 h_0's coefficient 0 /
 /// d/2 is 1, 9 / 10 ||z1||^2 just below / above its bound, 11 / 12 ||z3||^2 Bz3sqr's, 13 / 14 z4's coefficient 0 at
 /// Bz4 / Bz4 + 1 (without rejection sampling); 15 is mode 5 with a digit above index 15 in R_TX_TAX's
-/// tax (`tests/tax.rs`). The cancellation folds the z3 / z4 error with the V
+/// tax, 16 / 17 mode 5 with row L's / row M's slack digit 0 one bit wider (`tests/tax.rs`). The cancellation folds the z3 / z4 error with the V
 /// the cheater can know before `tg`, i.e. V seeded from hz (`tbox::prove`); since B-1 V is drawn after `tg`, so the
 /// proofs of modes 1 and 2 no longer verify. Never set in a production build (no `test-hooks`: always 0).
 #[cfg(feature = "test-hooks")]
@@ -699,7 +699,7 @@ std::thread_local! {
 #[cfg(feature = "test-hooks")]
 pub(crate) fn cheat() -> u32 {
     match CHEAT.with(|c| c.get()) {
-        15 => 5, // mode 5 with R_TX_TAX's high tax digit
+        15..=17 => 5, // mode 5 with one of R_TX_TAX's false digits
         m => m,
     }
 }
@@ -708,6 +708,14 @@ pub(crate) fn cheat() -> u32 {
 #[cfg(feature = "test-hooks")]
 pub(crate) fn cheat_high_digit() -> bool {
     CHEAT.with(|c| c.get()) == 15
+}
+
+/// modes 16 and 17: whether row L's / row M's witness is the one that only a slack digit 0 of five bits, its fifth the next
+/// digit's first, would make true: 16 more in digit 0, one less in the carry after it (one more in row M's, which is a
+/// borrow) and in digit 1
+#[cfg(feature = "test-hooks")]
+pub(crate) fn cheat_wide_digit(row_m: bool) -> bool {
+    CHEAT.with(|c| c.get()) == 16 + row_m as u32
 }
 
 /// Test hook (feature `test-hooks`; core-l0 F-CPZ-2): the relation code whose specialised-verifier `setup` refuses, 0 = none.

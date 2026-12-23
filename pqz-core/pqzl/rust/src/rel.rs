@@ -983,6 +983,10 @@ fn tax_bits(h: &Shape, x: &TaxTerms, d: &[[i64; 16]], s1: &mut PolyVec) -> bool 
             }
             put(h.tb + b.base + 4 * i, 4, st[0] & 15);
             st[1] = st[0] >> 4;
+            #[cfg(feature = "test-hooks")]
+            if i == 0 && b.base == 0 && crate::cheat_wide_digit(false) {
+                st[1] -= 1;
+            }
             if i < tax::POS - 1 {
                 bad |= (st[1] < -tax::CARRY_OFF) | (st[1] >= tax::CARRY_OFF);
                 put(
@@ -998,6 +1002,10 @@ fn tax_bits(h: &Shape, x: &TaxTerms, d: &[[i64; 16]], s1: &mut PolyVec) -> bool 
         st[0] = d[0][i] - digit(x.min_amt, i) - st[2];
         put(h.tb + tax::MIN_BASE + 4 * i, 4, st[0] & 15);
         st[2] = -(st[0] >> 4);
+        #[cfg(feature = "test-hooks")]
+        if i == 0 && crate::cheat_wide_digit(true) {
+            st[2] += 1;
+        }
         if i < 15 {
             put(h.tb + tax::MIN_BASE + 64 + i, 1, st[2]);
         }
@@ -1223,7 +1231,7 @@ fn debit_witness(t: &mut Pub, w: &[u8], s1: &mut PolyVec, r: &Rel) -> Result<boo
             let f = if l > 2 { val(&d[2]) } else { 0 };
             let am = Wiped([val(&d[0]), val(&d[1]), f, t.fee as u128]);
             let balance = Wiped([val(&mm)]);
-            if let Some(e) = crate::tax_refusal(x, &am, Some(&balance[0])) {
+            if let Some(e) = crate::tax_refusal(x, &am, Some(&balance[0]))? {
                 return Err(Error::Tax(e));
             }
         }
@@ -1634,7 +1642,7 @@ mod tests {
         let mut seen = [0; 2];
         for r in j["rows"].as_array().unwrap() {
             let w = &r["words"];
-            let x = TaxTerms {
+            let x = TaxTerms::new(tax::TaxWords {
                 fee_leg: w["feePayee"].as_str().unwrap()[2..]
                     .bytes()
                     .any(|b| b != b'0'),
@@ -1645,7 +1653,8 @@ mod tests {
                 min_amt: num(&w["minAmt"]),
                 fee_rate_lo: num(&w["feeRateLo"]),
                 fee_floor: num(&w["feeFloor"]),
-            };
+            })
+            .unwrap();
             let rel = RELS
                 .iter()
                 .find(|r| tax_form(r) == Some((false, x.fee_leg)))

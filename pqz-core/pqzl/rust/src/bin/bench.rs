@@ -61,7 +61,7 @@ fn main() {
             }
             maxlen = maxlen.max(b.len(tx));
             hall = (hall ^ b.hash(tx)).wrapping_mul(16777619);
-            if !b.verify(tx) {
+            if b.verify(tx) != Ok(true) {
                 println!("{{\"rel\": \"{rel}\", \"verify_honest\": 0, \"run\": {i}}}");
                 fails += 1;
             }
@@ -74,7 +74,7 @@ fn main() {
         let mut tv = Vec::new();
         for _ in 0..nv {
             let t0 = Instant::now();
-            fails += !b.verify(tx) as u32;
+            fails += (b.verify(tx) != Ok(true)) as u32;
             tv.push(t0.elapsed().as_micros());
         }
         stats(&format!("{rel} verify valid"), &mut tv);
@@ -84,8 +84,10 @@ fn main() {
                 let t0 = Instant::now();
                 let ok = b.verify_bad(tx, kind, i * 7 + kind);
                 ta.push(t0.elapsed().as_micros());
-                if ok {
-                    println!("{{\"rel\": \"{rel}\", \"accepted_bad_kind\": {kind}}}");
+                if ok != Ok(false) {
+                    println!(
+                        "{{\"rel\": \"{rel}\", \"bad_kind\": {kind}, \"answer\": \"{ok:?}\"}}"
+                    );
                     fails += 1;
                 }
             }

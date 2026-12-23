@@ -316,6 +316,9 @@ pub enum SealError {
     /// [`Role::Auditor`], or a `seed_enc` whose leg expansion does not give the credit's `u` (K3-0007 step 6's check: the
     /// recipient would skip that credit; 3zh Fable F-8)
     Refused,
+    /// [`Sealer::build_tax`] only: a fault of this process (the core did not run), which says nothing of the payment; the
+    /// seed is not recorded and the same build may be tried again
+    NodeFault,
 }
 
 /// The most `seed_enc` values one [`Sealer`] remembers. **Caller rule** (3zh Fable F-8): one `Sealer` per wallet

@@ -276,6 +276,11 @@ required-features = ["prove"]
 name = "tax_groups"
 required-features = ["prove", "test-hooks"]
 
+# faults of this process and freed secrets in the taxed build: a process of its own
+[[test]]
+name = "tax_fault"
+required-features = ["prove", "test-hooks"]
+
 # the taxed openings and the per-payment seal guard (PTX-0022)
 [[test]]
 name = "tax_guard"

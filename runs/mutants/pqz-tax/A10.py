@@ -111,4 +111,10 @@ TASKS["A10"] = [
         ffi("tax_envelope", "a_reference_its_form_does_not_take_is_refused"),
         "a payId of another reference",
     ),
+    (
+        "envelope-length-not-checked",
+        [(TRS, "    if envelope.len() != ENVELOPE {", "    if false && envelope.len() != ENVELOPE {")],
+        ffi("tax_envelope", "readers_take_the_exact_length"),
+        "readers_take_the_exact_length",
+    ),
 ]

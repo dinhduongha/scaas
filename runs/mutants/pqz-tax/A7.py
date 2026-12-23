@@ -88,4 +88,57 @@ TASKS["A7"] = [
     ("sv-min-ignored", [(CS, "(int64_t)digit (x[4], i)", "(int64_t)digit (x[4] * 0, i)")], _FORMS, _CV),
     ("sv-window", [(CS, "S->tax ? (j == 2 ? 0 : j) : j % lpg", "S->tax ? 0 : j % lpg")], _FORMS, _CV),
     ("sv-own-group", [(CS, "if (S->split || (S->tax && tf >> 2))", "if (S->split)")], _FORMS, _CV),
+    # a slack digit's range one bit wider (T1-2), in each of C's verifiers
+    (
+        "rel-row-L-digit-0-of-5-bits",
+        [
+            (
+                CR,
+                "            add_bit (acc, SLOT (B[t].base, 4, i, b), -((int64_t)1 << b));\n",
+                "            add_bit (acc, SLOT (B[t].base, 4, i, b), -((int64_t)1 << b));\n"
+                "            if (i == 0 && b == 0)\n              add_bit (acc, SLOT (B[t].base, 4, 1, 0), -16);\n",
+            )
+        ],
+        _FORMS,
+        _CP,
+    ),
+    (
+        "rel-row-M-digit-0-of-5-bits",
+        [
+            (
+                CR,
+                "          add_bit (acc, SLOT (w, 4, i, b), (int64_t)1 << b);\n",
+                "          add_bit (acc, SLOT (w, 4, i, b), (int64_t)1 << b);\n"
+                "          if (i == 0 && b == 0)\n            add_bit (acc, SLOT (w, 4, 1, 0), 16);\n",
+            )
+        ],
+        _FORMS,
+        _CP,
+    ),
+    (
+        "sv-row-L-digit-0-of-5-bits",
+        [
+            (
+                CS,
+                "            tx_bit (Ab, SLOT (y, 4, i, b), -((int64_t)1 << b), g[e]);\n",
+                "            tx_bit (Ab, SLOT (y, 4, i, b), -((int64_t)1 << b), g[e]);\n"
+                "            if (i == 0 && b == 0)\n              tx_bit (Ab, SLOT (y, 4, 1, 0), -16, g[e]);\n",
+            )
+        ],
+        _FORMS,
+        _CV,
+    ),
+    (
+        "sv-row-M-digit-0-of-5-bits",
+        [
+            (
+                CS,
+                "          tx_bit (Ab, SLOT (w, 4, i, b), (int64_t)1 << b, g[e]);\n",
+                "          tx_bit (Ab, SLOT (w, 4, i, b), (int64_t)1 << b, g[e]);\n"
+                "          if (i == 0 && b == 0)\n            tx_bit (Ab, SLOT (w, 4, 1, 0), 16, g[e]);\n",
+            )
+        ],
+        _FORMS,
+        _CV,
+    ),
 ]

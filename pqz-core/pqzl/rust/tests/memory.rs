@@ -171,6 +171,26 @@ fn tax_statement_denials() {
     }
 }
 
+/// the bench's rejection count (the native and wasm32 runners') never takes a memory fault for a rejection (Codex T4-7): with an
+/// allocation of the verify denied the answer is `Error::Memory`, by both verifiers, beside the honest and the false proof's
+#[cfg(feature = "bench")]
+#[test]
+fn bench_fault_is_no_rejection() {
+    let mut b = pqzl::bench::Bench::new().expect("bench setup");
+    b.prove(0, 1).expect("R_REG");
+    for fast in [false, true] {
+        b.fast = fast;
+        assert_eq!(b.verify(0), Ok(true), "honest");
+        assert_eq!(b.verify_bad(0, 0, 1), Ok(false), "a flipped bit");
+        // allocation 1 is the bench's own copy of the proof
+        let (r, _, _, denied) = measure(None, 2, || b.verify_bad(0, 0, 1));
+        assert_eq!((r, denied), (Err(Error::Memory), 1), "fast {fast}");
+        let (r, _, _, denied) = measure(None, 1, || b.verify(0));
+        assert_eq!((r, denied), (Err(Error::Memory), 1), "fast {fast}");
+        assert_eq!(b.verify_bad(0, 0, 1), Ok(false), "usable after");
+    }
+}
+
 const MIB: usize = 1 << 20;
 /// the C core's arena peak for R_TX prove (research/pqzl-measure `layout-*` relfix run)
 const C_TX_PROVE_PEAK: usize = 312_151_904;
