@@ -399,6 +399,80 @@ TASKS["3"] = [
     ),
 ]
 
+# --- commit 4: PqzRollOver -----------------------------------------------------------------------------------------------
+_L = f"{UA}/src/pqz3k/handle/roll.rs"
+_ROLL = _t("a_rollover_accounts_for_each_index")
+TASKS["4"] = [
+    (
+        "unaccounted-index-rolled",
+        [
+            (
+                _L,
+                "if !(good || trivial || slot_marked(&e.slot)) {",
+                "if false && !(good || trivial || slot_marked(&e.slot)) {",
+            )
+        ],
+        _ROLL,
+        "no outcome",
+    ),
+    (
+        "mark-without-its-skip",
+        [(_L, "                    _ => return Err(Refused::Unaccounted(e.index)),", "                    _ => {}")],
+        _ROLL,
+        "Unaccounted(4)",
+    ),
+    (
+        "outcome-of-other-bytes",
+        [(_L, "index == e.index && *content == h", "index == e.index && content != &[0; 32]")],
+        _ROLL,
+        "bytes",
+    ),
+    (
+        "outcome-of-another-handle",
+        [(_L, "*handle == self.id && *token", "handle != &[0; 32] && *token")],
+        _ROLL,
+        "Unaccounted(2)",
+    ),
+    (
+        "mark-from-unfinalized-reads",
+        [(_L, "if !r.marks.is_empty() && !confirmed(&r.reads) {", "if false && !confirmed(&r.reads) {")],
+        _ROLL,
+        "Unconfirmed",
+    ),
+    (
+        "mark-from-one-nodes-check",
+        [(_L, "if !confirmed(&s.reads) {", "if false && !confirmed(&s.reads) {")],
+        _ROLL,
+        "a skip of one node's reads",
+    ),
+    (
+        "token-without-openings",
+        [(_L, "if !(modes.offchain && modes.opening) {", "if false && !(modes.offchain && modes.opening) {")],
+        _ROLL,
+        "NoOpening",
+    ),
+    ("roll-shown-not-compared", [(_L, "        if *shown\n", "        if false && *shown\n")], _ROLL, "NotShown"),
+    ("mark-hashed-once", [(_L, ".chain(r.marks.iter().copied())", ".chain(past())")], _ROLL, "rollover 0"),
+    (
+        "fault-counted-as-a-skip",
+        [
+            (
+                _H,
+                "            .map_err(|_| Refused::Input(NOT_CHECKED))\n        })?;",
+                "            .or(Ok(None))\n        })?;",
+            )
+        ],
+        ua_test("--test pqz3k handle::check_that_did_not_run_is_refused_not_skipped"),
+        "check_that_did_not_run_is_refused_not_skipped",
+    ),
+    (
+        "marks-of-another-handle",
+        [(_H, "s.handle != self.id || s.token != next.token", "s.token != next.token")],
+        ua_test("--test pqz3k handle::debit_gates_the_secret"),
+        "NotThisHandle",
+    ),
+]
+
 if __name__ == "__main__":
     task = os.environ.get("PQZOD_TASK", "")
     if task not in TASKS:

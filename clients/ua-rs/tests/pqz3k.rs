@@ -776,15 +776,16 @@ mod handle {
             );
             assert_eq!(h.secret_loads(), 0, "the secret was never loaded");
             // a skip read from one node at an unfinalized block is no reason to mark (Fable P2-1)
-            assert_eq!(PqzKeyHandle::marks(&skips), Err(Refused::Unconfirmed));
-            let again: Vec<_> = skips
-                .iter()
-                .map(|s| pqz3k::Skip {
-                    reads: READF,
-                    ..s.clone()
-                })
-                .collect();
-            assert_eq!(PqzKeyHandle::marks(&again), Ok(vec![1]));
+            assert_eq!(h.marks(&skips), Err(Refused::Unconfirmed));
+            let c = Credit {
+                reads: READF,
+                ..credit(t1, 1, bad)
+            };
+            let Ok(Checked::Skip(s)) = h.check(&c) else {
+                panic!("a skip at a finalized block")
+            };
+            assert_eq!(h.marks(&[s.clone(), s.clone()]), Ok(vec![1]));
+            assert_eq!(other.marks(&[s]), Err(Refused::NotThisHandle));
             let wm = win(marked(SLOT));
             // the KAT's own part passes its tag but is no ciphertext of this key: that it opened is the seed's use (counted)
             let opens = |d: &Debit| {

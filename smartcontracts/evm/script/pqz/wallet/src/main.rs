@@ -304,7 +304,7 @@ fn wallet(r: &Value) -> Value {
             }
             Ok(Checked::Skip(s)) => {
                 out.push(
-                    json!({"index": e.index, "outcome": "skip", "entryHash": hex(&s.entry_hash)}),
+                    json!({"index": e.index, "outcome": "skip", "entryHash": hex(&s.entry_hash())}),
                 );
                 skips.push(s);
             }
@@ -313,7 +313,7 @@ fn wallet(r: &Value) -> Value {
             }
         }
     }
-    let marks = match PqzKeyHandle::marks(&skips) {
+    let marks = match h.marks(&skips) {
         Ok(m) => json!(m),
         Err(x) => json!(format!("refused: {x:?}")),
     };

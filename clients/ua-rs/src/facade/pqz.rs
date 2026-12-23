@@ -1238,6 +1238,32 @@ impl Entry {
     }
 }
 
+/// What a token's raw slot 0 says of its keys (CTR-PQZ-0037): `pqzVerifyMode` is `OFFCHAIN`, the key's scope is the token
+/// (`pqzOwnKey`), credits carry a sealed opening (`pqzOpening`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct TokenModes {
+    pub(crate) offchain: bool,
+    pub(crate) own_key: bool,
+    pub(crate) opening: bool,
+}
+
+impl TokenModes {
+    /// `Argument`: one of the three is neither 0 nor 1, or a byte above `auditorEpoch` is set.
+    pub(crate) fn of(slot0: &Word) -> Result<Self> {
+        only_low(slot0, 30)?;
+        let flag = |at| match lo_u64(slot0, at, 1)? {
+            0 => Ok(false),
+            1 => Ok(true),
+            _ => Err(Error::Argument),
+        };
+        Ok(Self {
+            offchain: flag(22)?,
+            own_key: flag(24)?,
+            opening: flag(25)?,
+        })
+    }
+}
+
 /// The auditor of the entry `e` (CTR-PQZ-0043, set-auditor spec §9) from raw words: `auditorMode` (slot 0, nothing above
 /// `auditorEpoch`, the mode not NONE; review I1: `pqzVerifyMode`, `proofStore`, `pqzOwnKey` and `pqzOpening` are read past),
 /// `entryAuditorEpoch` (the word of `entryAuditorEpoch[entryRef]`, 0 when absent) at most the token's `auditorEpoch`, then

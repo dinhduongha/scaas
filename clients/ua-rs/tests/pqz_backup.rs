@@ -686,6 +686,7 @@ fn a_rebuilt_key_survives_lock_and_unlock_through_its_vault() {
     );
     // XPQZ2-5: an `msig`'s held key runs nothing on a token with the opening, refused before any key use (the scoped handle
     // refuses an `msig`'s signer by its own name)
+    #[cfg(feature = "vectors")]
     let uses = scaas_ua::facade::pqz::vectors_key_uses();
     for cmd in [
         "balance",
@@ -706,6 +707,7 @@ fn a_rebuilt_key_survives_lock_and_unlock_through_its_vault() {
             );
         }
     }
+    #[cfg(feature = "vectors")]
     assert_eq!(scaas_ua::facade::pqz::vectors_key_uses(), uses);
     let label = held_label(&g.msig_ua, 0, &kh);
     let seed_v = w.seal_vault(PIN, None).unwrap();

@@ -27,8 +27,10 @@ use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
 
 mod debit;
+mod roll;
 mod sign;
 pub use debit::{Action, DebitShown, DebitTerms, ProvenDebit, Unwrap};
+pub use roll::{RollEntry, RollOver, RollShown};
 
 /// This build's set (spec §10.2: one set per build): `P(u)` and `P(v)` sizes of the stored form.
 pub const LAYOUT: Layout = Layout::of(N, B);
@@ -90,6 +92,10 @@ pub enum Refused {
     MsigSigner,
     /// The signing key is not a single key of the handle's own UA.
     NotThisUa,
+    /// The token has no sealed opening: it takes no signed rollover (CTR-PQZ-0041).
+    NoOpening,
+    /// The index has no outcome of this handle's check that lets it be rolled, or marked.
+    Unaccounted(u64),
     /// The wallet's own refusal, by its name.
     Wallet(Error),
     /// The wallet was locked (or freed) after the handle was made (spec §8.2); every entry answers it first.
@@ -149,12 +155,33 @@ impl Accepted {
     }
 }
 
-/// A credit the check refused: the one outcome, with how its inputs were read.
+/// A credit the check refused: the one outcome, with how its inputs were read. Made by [`PqzKeyHandle::check`] only and bound
+/// as [`Accepted`] is: a mark is permanent, so no caller makes a skip.
+/// ```
+/// let _ = |s: &scaas_ua::pqz3k::Skip| (s.index(), s.entry_hash(), s.reads());
+/// ```
+/// ```compile_fail,E0616
+/// let _ = |s: &mut scaas_ua::pqz3k::Skip, r| s.reads = r;
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Skip {
-    pub index: u64,
-    pub entry_hash: [u8; 32],
-    pub reads: Reads,
+    handle: [u8; 32],
+    token: [u8; 20],
+    index: u64,
+    content: [u8; 32],
+    reads: Reads,
+}
+impl Skip {
+    pub fn index(&self) -> u64 {
+        self.index
+    }
+    /// `h(i)` of the refused bytes.
+    pub fn entry_hash(&self) -> [u8; 32] {
+        self.content
+    }
+    pub fn reads(&self) -> Reads {
+        self.reads
+    }
 }
 
 /// The check's outcome: accepted with its amount (`Σ dᵢ·16ⁱ`), or skip.
@@ -519,16 +546,26 @@ impl PqzKeyHandle {
                 amount(&d),
             ),
             None => Checked::Skip(Skip {
+                handle: self.id,
+                token: c.token,
                 index: c.index,
-                entry_hash: content,
+                content,
                 reads: c.reads,
             }),
         })
     }
 
     /// The skip marks a wallet may sign (Fable P2-1): every skip reproduced with reads at a finalized block from the node list in
-    /// strict-majority mode, ascending; else `Unconfirmed` and no mark.
-    pub fn marks(skips: &[Skip]) -> Result<Vec<u64>, Refused> {
+    /// strict-majority mode, ascending; else `Unconfirmed` and no mark. `NotThisHandle`: a skip of another handle, or skips of
+    /// two tokens.
+    pub fn marks(&self, skips: &[Skip]) -> Result<Vec<u64>, Refused> {
+        if skips
+            .iter()
+            .zip(skips.iter().skip(1).chain(skips.last()))
+            .any(|(s, next)| s.handle != self.id || s.token != next.token)
+        {
+            return Err(Refused::NotThisHandle);
+        }
         if skips
             .iter()
             .any(|s| !(s.reads.finalized && s.reads.strict_majority))

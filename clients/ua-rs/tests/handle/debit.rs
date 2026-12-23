@@ -9,7 +9,8 @@ use pqz_ffi::stmt::{
 use scaas_ua::encode_msig;
 use scaas_ua::facade::pqz::{bind_mode, unwrap_envelope, Mode, Verification};
 use scaas_ua::pqz3k::{
-    Action, DebitShown, DebitTerms, ProvenDebit, ReaderKeys, ReaderRecord, Unwrap,
+    Action, DebitShown, DebitTerms, ProvenDebit, ReaderKeys, ReaderRecord, RollEntry, RollOver,
+    RollShown, Unwrap,
 };
 use scaas_ua::ua_portable::ScopedKeyRecord;
 use scaas_ua::wallet::{
@@ -1003,4 +1004,414 @@ fn a_debit_is_signed_as_shown() {
         Some(Refused::KeyRevoked)
     );
     assert_eq!(external.n(), 1);
+}
+
+/// A token's slot 0: `pqzVerifyMode`, `pqzOwnKey`, `pqzOpening`, with other modes and an auditor epoch set.
+fn slot0(verify: u8, own_key: u8, opening: u8) -> [u8; 32] {
+    let mut w = [0x11; 32];
+    w[..2].fill(0);
+    (w[9], w[7], w[6]) = (verify, own_key, opening);
+    w
+}
+
+/// Commit 4: a rollover is signed when each of its indexes has its outcome of this handle's own check. Entries: 2 good, 3
+/// TRIVIAL, 4 bad, 5 marked before, 6 good, 7 bad; `rolled` 2, `n` 4, marks 4 (inside the range, hashed twice) and 7 (past it).
+/// The digest is `roll_over_struct_hash`'s over `entries_hash`; every refusal signs nothing.
+#[test]
+fn a_rollover_accounts_for_each_index() {
+    let (alice, bob) = (who(ALICE), who(BOB));
+    let h = alice.at(None, 0);
+    let codes: Vec<Vec<u8>> = [Plant::Honest, Plant::Junk, Plant::Junk]
+        .into_iter()
+        .zip(1..)
+        .map(|(p, salt)| credit_to(&h, &alice.ua, &CU, &T1, 9, p, salt))
+        .collect();
+    let (good, bad, bad7) = (&codes[0][..], &codes[1][..], &codes[2][..]);
+    let check = |h: &PqzKeyHandle, token, i, code, reads| {
+        h.check(&Credit {
+            reads,
+            ..credit(token, i, code)
+        })
+        .unwrap()
+    };
+    let (g2, g6) = (check(&h, T1, 2, good, READ1), check(&h, T1, 6, good, READ1));
+    let (s4, s7) = (check(&h, T1, 4, bad, READF), check(&h, T1, 7, bad7, READF));
+    assert!(matches!(
+        (&g2, &s4),
+        (Checked::Accepted(_, 9), Checked::Skip(_))
+    ));
+    fn e<'a>(
+        index: u64,
+        slot: [u8; 32],
+        code: Option<&'a [u8]>,
+        outcome: Option<&'a Checked>,
+    ) -> RollEntry<'a> {
+        RollEntry {
+            index,
+            slot,
+            code,
+            outcome,
+        }
+    }
+    let all = [
+        e(2, SLOT, Some(good), Some(&g2)),
+        e(3, TRIVIAL, None, None),
+        e(4, SLOT, Some(bad), Some(&s4)),
+        e(5, marked(SLOT), Some(bad), None),
+        e(6, SLOT, Some(good), Some(&g6)),
+        e(7, SLOT, Some(bad7), Some(&s7)),
+    ];
+    let entries = [all[0], all[1], all[2], all[3], all[5]];
+    let base = RollOver {
+        token: T1,
+        token_slot0: slot0(1, 0, 1),
+        chain_id: 22779,
+        roll_seq: 3,
+        rolled: 2,
+        n: 4,
+        marks: &[4, 7],
+        entries: &entries,
+        valid_until_block: 5000,
+        reads: READF,
+    };
+    let key = Asked::new(&alice.key);
+    let run = |h: &PqzKeyHandle, r: &RollOver| {
+        let shown = RollShown {
+            n: r.n,
+            mark_count: r.marks.len() as u64,
+            marks: r.marks,
+        };
+        h.sign_roll_over(r, &shown, &key)
+    };
+    let hash = |i: usize| pqz3k::entry_hash(all[i].index, &all[i].slot, all[i].code);
+    // (n, marks, the entries, the hashes in the token's order, how it was read)
+    type Row<'a> = (u64, &'a [u64], &'a [RollEntry<'a>], Vec<usize>, Reads);
+    let rows: [Row; 5] = [
+        (4, &[4, 7], &entries, vec![0, 1, 2, 3, 2, 5], READF),
+        (2, &[], &all[..2], vec![0, 1], READ1),
+        (0, &[4, 7], &[all[2], all[5]], vec![2, 5], READF),
+        (0, &[7], &all[5..], vec![5], READF),
+        (3, &[4], &all[..3], vec![0, 1, 2, 2], READF),
+    ];
+    for (i, (n, marks, entries, order, reads)) in rows.iter().enumerate() {
+        let r = RollOver {
+            n: *n,
+            marks,
+            entries,
+            reads: *reads,
+            ..base
+        };
+        let eh = pqz3k::entries_hash(&order.iter().map(|i| hash(*i)).collect::<Vec<_>>());
+        let sig = run(&h, &r).unwrap();
+        let m = serde_json::json!({
+            "ua": format!("0x{}", hex::encode(alice.ua)), "keyVersion": 0, "rollSeq": 3,
+            "rolled": 2, "n": n, "skip": marks, "entriesHash": format!("0x{}", hex::encode(eh)),
+            "validUntilBlock": 5000, "chainUid": format!("0x{}", hex::encode(CU)),
+        });
+        assert!(signed(&alice, &sig, "PqzRollOver", &m), "rollover {i}");
+        let td =
+            scaas_typed_data("PqzRollOver", Some("SCaaS PqzToken"), &T1, 22779, &CU, &m).unwrap();
+        assert_eq!(
+            td.struct_hash().unwrap(),
+            pqz3k::roll_over_struct_hash(&alice.ua, 0, 3, 2, *n, marks, &eh, 5000, &CU)
+        );
+    }
+    let signs = key.n();
+
+    let swap = |at: usize, e: RollEntry| {
+        let mut v = entries.to_vec();
+        v[at] = e;
+        run(
+            &h,
+            &RollOver {
+                entries: &v,
+                ..base
+            },
+        )
+        .err()
+    };
+    let g2_of_7 = check(&h, T1, 7, good, READF);
+    let s4_once = check(&h, T1, 4, bad, READ1);
+    let other = alice.at(None, 1);
+    let code1 = credit_to(&other, &alice.ua, &CU, &T1, 9, Plant::Honest, 9);
+    let theirs = check(&other, T1, 2, &code1, READ1);
+    let t2 = check(&h, [0xa2; 20], 2, good, READ1);
+    let unaccounted = |i| Some(Refused::Unaccounted(i));
+    // an entry's outcome, one change at a time
+    assert_eq!(
+        swap(
+            0,
+            RollEntry {
+                outcome: None,
+                ..entries[0]
+            }
+        ),
+        unaccounted(2),
+        "no outcome"
+    );
+    assert_eq!(
+        swap(
+            0,
+            RollEntry {
+                outcome: Some(&g6),
+                ..entries[0]
+            }
+        ),
+        unaccounted(2),
+        "of 6"
+    );
+    assert_eq!(
+        swap(
+            0,
+            RollEntry {
+                outcome: Some(&s4),
+                ..entries[0]
+            }
+        ),
+        unaccounted(2),
+        "a skip"
+    );
+    assert_eq!(
+        swap(
+            0,
+            RollEntry {
+                outcome: Some(&theirs),
+                ..entries[0]
+            }
+        ),
+        unaccounted(2)
+    );
+    assert_eq!(
+        swap(
+            0,
+            RollEntry {
+                outcome: Some(&t2),
+                ..entries[0]
+            }
+        ),
+        unaccounted(2)
+    );
+    assert_eq!(
+        swap(
+            0,
+            RollEntry {
+                code: Some(bad),
+                ..entries[0]
+            }
+        ),
+        unaccounted(2),
+        "bytes"
+    );
+    assert_eq!(
+        swap(
+            3,
+            RollEntry {
+                slot: SLOT,
+                ..entries[3]
+            }
+        ),
+        unaccounted(5),
+        "not marked"
+    );
+    assert_eq!(
+        swap(
+            2,
+            RollEntry {
+                outcome: None,
+                ..entries[2]
+            }
+        ),
+        unaccounted(4)
+    );
+    assert_eq!(
+        swap(
+            4,
+            RollEntry {
+                outcome: Some(&g2_of_7),
+                ..entries[4]
+            }
+        ),
+        unaccounted(7)
+    );
+    assert_eq!(
+        swap(
+            4,
+            RollEntry {
+                outcome: Some(&s4),
+                ..entries[4]
+            }
+        ),
+        unaccounted(7),
+        "of 4"
+    );
+    assert_eq!(
+        swap(
+            2,
+            RollEntry {
+                outcome: Some(&s4_once),
+                ..entries[2]
+            }
+        ),
+        Some(Refused::Unconfirmed),
+        "a skip of one node's reads"
+    );
+    assert!(matches!(
+        swap(
+            0,
+            RollEntry {
+                code: None,
+                ..entries[0]
+            }
+        ),
+        Some(Refused::Input(_))
+    ));
+    assert!(matches!(
+        swap(
+            0,
+            RollEntry {
+                index: 1,
+                ..entries[0]
+            }
+        ),
+        Some(Refused::Input(_))
+    ));
+    // the call's own fields
+    let not_final = Reads {
+        finalized: false,
+        ..READF
+    };
+    let one_node = Reads {
+        strict_majority: false,
+        ..READF
+    };
+    // the bad entry 4 rolled without its mark; the good entry 2 marked
+    for (r, why) in [
+        (
+            RollOver {
+                reads: not_final,
+                ..base
+            },
+            Refused::Unconfirmed,
+        ),
+        (
+            RollOver {
+                reads: one_node,
+                ..base
+            },
+            Refused::Unconfirmed,
+        ),
+        (
+            RollOver {
+                marks: &[7],
+                ..base
+            },
+            Refused::Unaccounted(4),
+        ),
+        (
+            RollOver {
+                marks: &[2, 4, 7],
+                ..base
+            },
+            Refused::Unaccounted(2),
+        ),
+        (
+            RollOver {
+                token: [0xa2; 20],
+                ..base
+            },
+            Refused::Unaccounted(2),
+        ),
+        (
+            RollOver {
+                token_slot0: slot0(1, 0, 0),
+                ..base
+            },
+            Refused::NoOpening,
+        ),
+        (
+            RollOver {
+                token_slot0: slot0(0, 0, 1),
+                ..base
+            },
+            Refused::NoOpening,
+        ),
+        (
+            RollOver {
+                token_slot0: slot0(1, 1, 1),
+                ..base
+            },
+            Refused::NotThisHandle,
+        ),
+        (
+            RollOver {
+                token_slot0: slot0(1, 0, 2),
+                ..base
+            },
+            Refused::Wallet(Error::Argument),
+        ),
+    ] {
+        assert_eq!(run(&h, &r).err(), Some(why));
+    }
+    for r in [
+        RollOver {
+            marks: &[7, 4],
+            ..base
+        },
+        RollOver {
+            marks: &[4, 4, 7],
+            ..base
+        },
+        RollOver {
+            rolled: 5,
+            n: 0,
+            marks: &[4, 7],
+            entries: &[all[2], all[5]],
+            ..base
+        },
+        RollOver {
+            n: 0,
+            marks: &[],
+            entries: &[],
+            ..base
+        },
+        RollOver { n: 5, ..base },
+        RollOver {
+            n: u64::MAX,
+            ..base
+        },
+        RollOver {
+            entries: &entries[..4],
+            ..base
+        },
+    ] {
+        assert!(matches!(run(&h, &r), Err(Refused::Input(_))), "{r:?}");
+    }
+    let shown = RollShown {
+        n: 4,
+        mark_count: 2,
+        marks: &[4, 7],
+    };
+    for s in [
+        RollShown { n: 3, ..shown },
+        RollShown {
+            mark_count: 1,
+            ..shown
+        },
+        RollShown {
+            marks: &[4, 6],
+            ..shown
+        },
+    ] {
+        assert_eq!(
+            h.sign_roll_over(&base, &s, &key).err(),
+            Some(Refused::NotShown)
+        );
+    }
+    assert_eq!(key.n(), signs, "nothing signed");
+    let theirs = Asked::new(&bob.key);
+    assert_eq!(
+        h.sign_roll_over(&base, &shown, &theirs).err(),
+        Some(Refused::NotThisUa)
+    );
+    assert_eq!((theirs.n(), h.secret_loads()), (0, 0));
 }
