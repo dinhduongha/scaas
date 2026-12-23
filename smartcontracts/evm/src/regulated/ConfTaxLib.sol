@@ -215,4 +215,43 @@ library ConfTaxLib {
             (feeRateLo, feeFloor, pendingFeeRateLo, pendingFeeFloor, eta) = (pendingFeeRateLo, pendingFeeFloor, 0, 0, 0);
         }
     }
+
+    // ------------------------------------------------------------------ the tax account (PTX-0008)
+
+    /// @notice Bit 23, at once: the account of every seller without an entry. 0 only while no class was ever added.
+    function setDefaultAccount(bytes32 account, bytes32 subject) public {
+        GovernanceUse.use(GovernanceBits.TAX, subject, 0);
+        RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
+        if (account != 0) _account(account);
+        else if (r.usedTaxClasses != 0) revert IConfidentialTax.TaxAccountInvalid(0);
+        bytes32 previous = r.defaultTaxAccount;
+        r.defaultTaxAccount = account;
+        emit IConfidentialTax.ConfTaxAccountSet(previous, account);
+    }
+
+    /// @notice Bit 34, at once: `seller`'s own tax account, never `seller` itself; 0 returns it to the default.
+    function setAccountOf(bytes32 seller, bytes32 account, bytes32 subject) public {
+        GovernanceUse.use(GovernanceBits.TAX_ACCOUNT, subject, 0);
+        if (account != 0) {
+            if (account == seller) revert IConfidentialTax.TaxAccountInvalid(account);
+            _account(account);
+        }
+        mapping(bytes32 => bytes32) storage m = RegulatedLib.$().taxAccounts;
+        bytes32 previous = m[seller];
+        m[seller] = account;
+        emit IConfidentialTax.TaxAccountOfSet(seller, previous, account);
+    }
+
+    /// @notice The tax account of a payment to `seller`: its entry when set, else the default.
+    function accountOf(bytes32 seller) internal view returns (bytes32 a) {
+        a = RegulatedLib.$().taxAccounts[seller];
+        if (a == 0) a = RegulatedLib.$().defaultTaxAccount;
+    }
+
+    /// @dev A valid account at set time: no pool and not the token (`TaxAccountInvalid`), not frozen (`Frozen`). The token
+    ///      checks the kind's key and `R` after it (`RegulatedBase._confTaxAccountChecks`), as `R` for `setTaxRecipient`.
+    function _account(bytes32 a) private view {
+        if (RegulatedLib._pool(a)) revert IConfidentialTax.TaxAccountInvalid(a);
+        if (RegulatedLib.frozen(a)) revert IRegulatedToken.Frozen(a);
+    }
 }

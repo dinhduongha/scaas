@@ -244,6 +244,8 @@ interface IConfidentialTax {
     event ConfFeeFloorsSet(
         uint32 previousFeeRatePpm, uint64 previousFeeFloor, uint32 feeRatePpm, uint64 feeFloor, uint64 eta
     );
+    event ConfTaxAccountSet(bytes32 previous, bytes32 next);
+    event TaxAccountOfSet(bytes32 indexed seller, bytes32 previous, bytes32 next);
 
     /// @notice A tax class id that is 0, above 16 or was never added.
     error ConfTaxClassUnknown(uint8 taxClass);
@@ -254,6 +256,9 @@ interface IConfidentialTax {
     error ConfTaxTermsInvalid();
     /// @notice A fee rate above 10^6 ppm, a fee floor above `maxShielded`, or both non-zero.
     error FeeFloorInvalid();
+    /// @notice No tax account of this token: no current key of its class and scope, its auditor, a pool, the sink, the token,
+    ///         the seller itself, or 0 while a class exists.
+    error TaxAccountInvalid(bytes32 ua);
 
     /// @notice Bit 23 (PTX-0006): adds class `taxClass` (1 to 16) or changes a live one. `taxMode` 1 to 3. T1: `rateMinPpm` is the rate; T2:
     ///         `rateMinPpm`, and `rateMaxPpm` when `capped`; T3: `floor`. A parameter the mode does not use is 0 or false.
@@ -280,4 +285,11 @@ interface IConfidentialTax {
         external
         view
         returns (uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta);
+    /// @notice Bit 23 (PTX-0008): the tax account of every seller without an entry of its own.
+    function setConfTaxAccount(bytes32 account, bytes32 chainUid_) external;
+    function confTaxAccount() external view returns (bytes32);
+    /// @notice Bit 34 `TAX_ACCOUNT` (PTX-0008): `seller`'s own tax account; an `account` of 0 returns it to the default.
+    function setTaxAccountOf(bytes32 seller, bytes32 account, bytes32 chainUid_) external;
+    /// @notice The account that receives the tax of a payment to `seller`.
+    function taxAccountOf(bytes32 seller) external view returns (bytes32);
 }

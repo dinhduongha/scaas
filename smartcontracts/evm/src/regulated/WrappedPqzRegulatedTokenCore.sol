@@ -17,6 +17,7 @@ import {MetaTxBase, MetaTxBaseCore} from "../metatx/MetaTxBase.sol";
 import {IMetaTx} from "../metatx/IMetaTx.sol";
 import {RegulatedBase} from "./RegulatedBase.sol";
 import {PqzCore} from "../pqz/PqzCore.sol";
+import {POOL_SINK} from "../pqz/pool/PqzPoolTypes.sol";
 import {PqzPoolLayer} from "../pqz/pool/PqzPoolLayer.sol";
 
 /// @title Kind `WRAPPED_PQZ_REGULATED` (13, CTR-GOV-0016, CTR-GOV-0017, regulated-kinds spec §2.1, §4.2): `WrappedPqzToken` with
@@ -62,6 +63,12 @@ abstract contract WrappedPqzRegulatedTokenCore is WrappedPqzTokenCore, Regulated
     /// @dev PTX-0005, PTX-0007: the token's own `maxShielded`.
     function _confMaxShielded() internal view override returns (uint256) {
         return PqzCore.$().maxShielded;
+    }
+
+    /// @dev PTX-0008: a current PQZ key as every credit of this token reads it (`PqzCore._keyOf`, `_usable`).
+    function _confTaxAccountOk(bytes32 a) internal view override returns (bool) {
+        (, address ptr, bool proven) = PqzCore._keyOf(_registry(), a);
+        return a != POOL_SINK && a != PqzCore.$().auditorUA && PqzCore._usable(proven, ptr);
     }
 
     function _initRaw(bytes calldata initArgs) internal override(RegulatedBase, WrappedPqzTokenCore) {

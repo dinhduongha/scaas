@@ -342,7 +342,7 @@ library RegulatedLib {
         if (a == 0 || _pool(a)) revert IRegulatedToken.FreezeTargetRefused(a);
     }
 
-    function _pool(bytes32 a) private view returns (bool) {
+    function _pool(bytes32 a) internal view returns (bool) {
         return a == MetaTxLib.pad(MetaTxLib.UA_POOL) || a == MetaTxLib.pad(MetaTxLib.SHIELD_POOL)
             || a == MetaTxLib.pad(address(this));
     }

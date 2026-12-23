@@ -43203,6 +43203,96 @@
     "vis": "external",
     "domain": "regulated",
     "group": "R"
+   },
+   {
+    "sel": "6f18e107",
+    "sig": "setConfTaxAccount(bytes32,bytes32)",
+    "name": "setConfTaxAccount",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 account",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "account",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "0f071826",
+    "sig": "confTaxAccount()",
+    "name": "confTaxAccount",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "47a0d1b1",
+    "sig": "setTaxAccountOf(bytes32,bytes32,bytes32)",
+    "name": "setTaxAccountOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 seller",
+     "bytes32 account",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "seller",
+     "account",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "ab77e202",
+    "sig": "taxAccountOf(bytes32)",
+    "name": "taxAccountOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 seller"
+    ],
+    "names": [
+     "seller"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
    }
   ],
   "WrappedPqzRegulatedToken": [
@@ -49368,6 +49458,96 @@
     "params": [],
     "names": [],
     "returns": "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "6f18e107",
+    "sig": "setConfTaxAccount(bytes32,bytes32)",
+    "name": "setConfTaxAccount",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 account",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "account",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "0f071826",
+    "sig": "confTaxAccount()",
+    "name": "confTaxAccount",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "47a0d1b1",
+    "sig": "setTaxAccountOf(bytes32,bytes32,bytes32)",
+    "name": "setTaxAccountOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "bytes32 seller",
+     "bytes32 account",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "seller",
+     "account",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "ab77e202",
+    "sig": "taxAccountOf(bytes32)",
+    "name": "taxAccountOf",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 seller"
+    ],
+    "names": [
+     "seller"
+    ],
+    "returns": "bytes32 _p0",
     "ifaces": [
      "IConfidentialTax"
     ],

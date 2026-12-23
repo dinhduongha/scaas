@@ -28,6 +28,10 @@ ROWS = [
         "",
         "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta",
     ),
+    ("setConfTaxAccount", "bytes32 account,bytes32 chainUid_", ""),
+    ("confTaxAccount", "", "bytes32 _p0"),
+    ("setTaxAccountOf", "bytes32 seller,bytes32 account,bytes32 chainUid_", ""),
+    ("taxAccountOf", "bytes32 seller", "bytes32 _p0"),
 ]
 
 

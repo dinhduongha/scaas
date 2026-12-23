@@ -262,6 +262,8 @@ CONF_TAX_EVENTS = [
         "ConfTaxClassRetirementSet(uint8 indexed taxClass, uint64 previousRetiresAt, uint64 retiresAt)",
         "ConfMinAmtSet(uint64 previous, uint64 next, uint64 eta)",
         "ConfFeeFloorsSet(uint32 previousFeeRatePpm, uint64 previousFeeFloor, uint32 feeRatePpm, uint64 feeFloor, uint64 eta)",
+        "ConfTaxAccountSet(bytes32 previous, bytes32 next)",
+        "TaxAccountOfSet(bytes32 indexed seller, bytes32 previous, bytes32 next)",
     ]
 ]
 CONF_TAX_ERRORS = [
@@ -271,6 +273,7 @@ CONF_TAX_ERRORS = [
         "ConfTaxClassRetired(uint8 taxClass)",
         "ConfTaxTermsInvalid()",
         "FeeFloorInvalid()",
+        "TaxAccountInvalid(bytes32 ua)",
     ]
 ]
 

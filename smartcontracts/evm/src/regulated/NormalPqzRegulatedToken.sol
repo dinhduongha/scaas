@@ -179,6 +179,8 @@ interface INormalPqzRegulatedTokenAbi {
     event ConfFeeFloorsSet(
         uint32 previousFeeRatePpm, uint64 previousFeeFloor, uint32 feeRatePpm, uint64 feeFloor, uint64 eta
     );
+    event ConfTaxAccountSet(bytes32 previous, bytes32 next);
+    event TaxAccountOfSet(bytes32 indexed seller, bytes32 previous, bytes32 next);
     error AccNotPrepared(bytes32 ua);
     error AccountNotRegistered(bytes32 ua);
     error AdminAccountPool(bytes32 account);
@@ -403,6 +405,7 @@ interface INormalPqzRegulatedTokenAbi {
     error ConfTaxClassRetired(uint8 taxClass);
     error ConfTaxTermsInvalid();
     error FeeFloorInvalid();
+    error TaxAccountInvalid(bytes32 ua);
 }
 
 /// @title NormalPqzRegulatedToken: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA
@@ -1544,6 +1547,22 @@ contract NormalPqzRegulatedToken is NormalPqzRegulatedTokenCore, INormalPqzRegul
         view
         returns (uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta)
     {
+        _forwardView(_MR);
+    }
+
+    function setConfTaxAccount(bytes32, bytes32) external {
+        _forward(_MR);
+    }
+
+    function confTaxAccount() external view returns (bytes32 _p0) {
+        _forwardView(_MR);
+    }
+
+    function setTaxAccountOf(bytes32, bytes32, bytes32) external {
+        _forward(_MR);
+    }
+
+    function taxAccountOf(bytes32) external view returns (bytes32 _p0) {
         _forwardView(_MR);
     }
 }

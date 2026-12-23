@@ -9,6 +9,8 @@ import {GovernanceBits} from "../../../src/governance/GovernanceBits.sol";
 import {IGovernance} from "../../../src/governance/IGovernance.sol";
 import {IAdmin} from "../../../src/governance/IAdmin.sol";
 import {IRegulatedToken, IConfidentialTax} from "../../../src/regulated/IRegulatedToken.sol";
+import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
+import {POOL_SINK} from "../../../src/pqz/pool/PqzPoolTypes.sol";
 import {IFactoryToken} from "../../../src/factory/IFactoryToken.sol";
 import {IOpenFactory} from "../../../src/factory/IOpenFactory.sol";
 import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
@@ -240,7 +242,9 @@ abstract contract PqzTaxConfigBase is PqzRegFixture {
 
     /// A default tax account of the token (no class without one).
     function _default() internal {
-        vm.store(address(tok), bytes32(uint256(REGULATED_SLOT) + 11), carol); // Task C6 sets it
+        bytes32 c = _word();
+        vm.prank(issuer);
+        _t().setConfTaxAccount(carol, c);
     }
 
     /// The default account, the notice period and class 1, T1 10 %.
@@ -659,6 +663,7 @@ abstract contract PqzTaxConfigBase is PqzRegFixture {
         cds[2] = abi.encodeCall(IConfidentialTax.retireConfTaxClass, (1, c));
         cds[3] = abi.encodeCall(IConfidentialTax.setConfMinAmt, (0, c));
         cds[4] = cds[3];
+        cds[4] = abi.encodeCall(IConfidentialTax.setConfTaxAccount, (alice, c));
         for (uint256 i; i < cds.length; ++i) {
             uint256 snap = vm.snapshotState();
             vm.prank(issuer);
@@ -828,6 +833,214 @@ abstract contract PqzTaxConfigBase is PqzRegFixture {
         _floorsAre(0, 5, 0, 9, eta);
         vm.warp(eta);
         _floorsAre(0, 9, 0, 0, 0);
+    }
+
+    // ------------------------------------------------------------------ the tax account (PTX-0008, bits 23 and 34)
+
+    address internal mapHolder;
+
+    /// `setTaxAccountOf` by a contract holder of bit 34 alone.
+    function _map(bytes32 seller, bytes32 account) internal {
+        if (mapHolder == address(0)) {
+            mapHolder = address(new Holder());
+            _grantTo(ACCOUNT, nid(mapHolder));
+        }
+        bytes32 c = _word();
+        vm.prank(mapHolder);
+        _t().setTaxAccountOf(seller, account, c);
+    }
+
+    function _mapRefused(bytes memory err, address who, bytes32 seller, bytes32 account) internal {
+        bytes32 c = _word();
+        vm.prank(who);
+        vm.expectRevert(err);
+        _t().setTaxAccountOf(seller, account, c);
+    }
+
+    function test_taxAccount_defaultWhenUnset() public {
+        assertEq(_t().confTaxAccount(), 0, "0 at creation");
+        assertEq(_t().taxAccountOf(alice), 0);
+        vm.expectEmit(address(tok));
+        emit IConfidentialTax.ConfTaxAccountSet(0, carol);
+        _default();
+        assertEq(_t().confTaxAccount(), carol);
+        assertEq(_t().taxAccountOf(alice), carol);
+        assertEq(_t().taxAccountOf(bob), carol);
+    }
+
+    function test_taxAccount_entryWins() public {
+        _default();
+        _map(alice, carol); // the holder granted
+        vm.expectEmit(address(tok));
+        emit IConfidentialTax.TaxAccountOfSet(alice, carol, more[2]);
+        _map(alice, more[2]); // at once
+        assertEq(_t().taxAccountOf(alice), more[2]);
+        assertEq(_t().taxAccountOf(bob), carol, "another seller");
+        assertEq(_t().confTaxAccount(), carol);
+    }
+
+    function test_taxAccount_zeroReturnsToDefault() public {
+        _default();
+        _map(alice, more[2]);
+        _map(alice, 0);
+        assertEq(_t().taxAccountOf(alice), carol);
+    }
+
+    /// Each account that is not a valid one, for both setters; the control is `more[2]`, one change apart.
+    function test_taxAccount_invalid() public {
+        aMode = 2; // `OPTIONAL`: the token has an auditor
+        IFactoryToken.TokenConfig memory f = _taxCfg();
+        f.features |= uint256(1) << GovernanceBits.KYC;
+        (f.reg.complianceRegistry, f.reg.deniedFlags) = (address(creg), SANCTIONED);
+        tok = _taxToken(f, "invalid");
+        _map(bob, more[2]);
+        bytes32[7] memory bad = [
+            nid(address(0xE0A)), // no PQZ key
+            aud,
+            nid(address(tok)),
+            nid(MetaTxLib.UA_POOL),
+            nid(MetaTxLib.SHIELD_POOL),
+            POOL_SINK,
+            alice // the seller itself
+        ];
+        bytes32 c = _word();
+        for (uint256 i; i < 7; ++i) {
+            bytes memory e = abi.encodeWithSelector(IConfidentialTax.TaxAccountInvalid.selector, bad[i]);
+            _mapRefused(e, mapHolder, alice, bad[i]);
+            if (i == 6) break; // `alice` is a valid default
+            vm.prank(issuer);
+            vm.expectRevert(e);
+            _t().setConfTaxAccount(bad[i], c);
+        }
+        _freeze(more[3]);
+        _attestDenied(more[4]);
+        bytes[2] memory errs = [
+            abi.encodeWithSelector(IRegulatedToken.Frozen.selector, more[3]),
+            abi.encodeWithSelector(IRegulatedToken.NotEligible.selector, more[4], uint8(0))
+        ];
+        for (uint256 i; i < 2; ++i) {
+            _mapRefused(errs[i], mapHolder, alice, more[3 + i]);
+            vm.prank(issuer);
+            vm.expectRevert(errs[i]);
+            _t().setConfTaxAccount(more[3 + i], c);
+        }
+        assertEq(_t().taxAccountOf(alice), 0, "nothing was set");
+        _map(alice, more[2]); // controls
+        vm.prank(issuer);
+        _t().setConfTaxAccount(alice, c);
+    }
+
+    function test_taxAccount_bit34Only() public {
+        _default();
+        bytes32 c = _word();
+        address h = address(new Holder());
+        _grantTo(FEE_MIN, nid(h));
+        _grantTo(TAX, nid(h));
+        _mapRefused(abi.encodeWithSelector(IGovernance.MissingRole.selector, ACCOUNT, nid(h)), h, alice, more[2]);
+        // an EOA is refused at the grant, so it never holds the bit
+        vm.prank(ownerA);
+        vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, ACCOUNT, nid(address(0xE0A))));
+        _gov().grantRole(ACCOUNT, nid(address(0xE0A)), c);
+        _mapRefused(
+            abi.encodeWithSelector(IGovernance.MissingRole.selector, ACCOUNT, nid(address(0xE0A))),
+            address(0xE0A),
+            alice,
+            more[2]
+        );
+        _map(alice, more[2]); // control: a contract holder, and an `msig` UA (`test_bit34_msigGrant`)
+        vm.prank(mapHolder);
+        vm.expectRevert(abi.encodeWithSelector(IAdmin.ChainUidMismatch.selector, c, bytes32(0)));
+        _t().setTaxAccountOf(alice, 0, 0);
+    }
+
+    function test_taxAccount_bit34CannotSetClassOrDefault() public {
+        _default();
+        _map(alice, more[2]);
+        bytes32 c = _word();
+        bytes memory e = abi.encodeWithSelector(IGovernance.MissingRole.selector, TAX, nid(mapHolder));
+        vm.startPrank(mapHolder);
+        vm.expectRevert(e);
+        _t().setConfTaxAccount(more[2], c);
+        vm.expectRevert(e);
+        _t().setConfTaxClass(1, 1, 1, 0, false, 0, c);
+        vm.stopPrank();
+        _t1(1, 1); // control: the holder of bit 23
+    }
+
+    function _limited(uint32 maxUses, uint64 validUntil) internal {
+        mapHolder = address(new Holder());
+        IGovernance.GrantTerms memory t = _terms();
+        (t.maxUses, t.validUntil) = (maxUses, validUntil);
+        _setGrant(ACCOUNT, nid(mapHolder), t);
+    }
+
+    function test_taxAccount_limitedGrant_maxUses() public {
+        _limited(2, 0);
+        _map(alice, more[2]);
+        _map(bob, more[2]); // two different sellers: no scope
+        _mapRefused(abi.encodeWithSelector(IGovernance.GrantExhausted.selector, uint8(5)), mapHolder, alice, 0);
+        _limited(3, 0); // control
+        _map(alice, more[3]);
+        _map(bob, more[3]);
+        _map(alice, 0);
+    }
+
+    function test_taxAccount_limitedGrant_validUntil() public {
+        uint64 until = uint64(block.timestamp + 1 days);
+        _limited(0, until);
+        vm.warp(until);
+        _map(alice, more[2]);
+        vm.warp(until + 1);
+        _mapRefused(
+            abi.encodeWithSelector(IGovernance.GrantExpired.selector, ACCOUNT, nid(mapHolder)), mapHolder, alice, 0
+        );
+    }
+
+    function test_class_withoutDefaultAccount_refused() public {
+        _map(alice, more[2]); // a seller's entry is no default
+        _classRefused(abi.encodeWithSelector(IConfidentialTax.ConfTaxTermsInvalid.selector), 1, 1, 1, 0, false, 0);
+        _default();
+        _t1(1, 1);
+    }
+
+    function test_defaultAccount_zeroWhileClassExists_refused() public {
+        _default();
+        bytes32 c = _word();
+        vm.startPrank(issuer);
+        _t().setConfTaxAccount(0, c); // control: no class yet
+        _t().setConfTaxAccount(carol, c);
+        vm.stopPrank();
+        _t1(1, 1);
+        vm.startPrank(issuer);
+        vm.expectRevert(abi.encodeWithSelector(IConfidentialTax.TaxAccountInvalid.selector, bytes32(0)));
+        _t().setConfTaxAccount(0, c);
+        _t().setConfTaxAccount(more[2], c); // another account is fine
+        vm.stopPrank();
+    }
+
+    /// An id once added counts for good: with one retired class only, the default still cannot go back to 0.
+    function test_defaultAccount_zeroWithRetiredClassOnly_refused() public {
+        _default();
+        _notice(0);
+        _t1(1, 1);
+        _retire(1);
+        assertEq(_t().liveTaxClassCount(), 0);
+        bytes32 c = _word();
+        vm.prank(issuer);
+        vm.expectRevert(abi.encodeWithSelector(IConfidentialTax.TaxAccountInvalid.selector, bytes32(0)));
+        _t().setConfTaxAccount(0, c);
+        assertEq(_t().confTaxAccount(), carol);
+    }
+
+    /// PTX-0014: feature 34 off: the per-seller setter is refused, the entries stay in force.
+    function test_feature34_off_mappingFrozen_taxStillPaid() public {
+        _default();
+        _map(alice, more[2]);
+        _disable(ACCOUNT);
+        _notSet(ACCOUNT, mapHolder, abi.encodeCall(IConfidentialTax.setTaxAccountOf, (alice, bytes32(0), _word())));
+        _notSet(ACCOUNT, mapHolder, abi.encodeCall(IConfidentialTax.setTaxAccountOf, (bob, more[2], _word())));
+        assertEq(_t().taxAccountOf(alice), more[2]);
+        assertEq(_t().taxAccountOf(bob), carol);
     }
 }
 

@@ -4464,6 +4464,8 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             "retireConfTaxClass(uint8,bytes32)",
             "setConfMinAmt(uint64,bytes32)",
             "setConfFeeFloors(uint32,uint64,bytes32)",
+            "setConfTaxAccount(bytes32,bytes32)",
+            "setTaxAccountOf(bytes32,bytes32,bytes32)",
         ];
         assert_eq!(
             added
@@ -5285,7 +5287,8 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     const EXEMPT: usize = 210;
     // pqz-tax C3: GOVERNED 321 -> 325, `setConfTaxClass`, `retireConfTaxClass` on the kinds 12 and 13 (no node row: their router ops)
     // pqz-tax C4: GOVERNED 325 -> 329, `setConfMinAmt`, `setConfFeeFloors` on the kinds 12 and 13 (no node row: their router ops)
-    const GOVERNED: usize = 329;
+    // pqz-tax C6: GOVERNED 329 -> 333, `setConfTaxAccount`, `setTaxAccountOf` on the kinds 12 and 13 (no node row: their router ops)
+    const GOVERNED: usize = 333;
 
     /// As [`bound`], `registry()` answering `registry` (`Address::ZERO`: the UA ledger off, R9).
     async fn bound_with_registry(uid: B256, registry: Address) -> ChainCfg {

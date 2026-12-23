@@ -178,6 +178,12 @@ contract HolderChainWordTest is Test {
         if (k == keccak256("setConfFeeFloors(uint32,uint64,bytes32)")) {
             return abi.encodeWithSelector(sel, uint32(7), uint64(0), word);
         }
+        if (k == keccak256("setConfTaxAccount(bytes32,bytes32)")) {
+            return abi.encodeWithSelector(sel, bytes32(uint256(0x7A1)), word);
+        }
+        if (k == keccak256("setTaxAccountOf(bytes32,bytes32,bytes32)")) {
+            return abi.encodeWithSelector(sel, bytes32(uint256(0xACC)), bytes32(uint256(0x7A1)), word);
+        }
         revert(string.concat("no calldata for ", e.sig));
     }
 
@@ -221,7 +227,7 @@ contract HolderChainWordTest is Test {
     }
 
     function _entries() internal pure returns (Entry[] memory es) {
-        es = new Entry[](28);
+        es = new Entry[](30);
         es[0] = Entry("mint(address,uint256,bytes32)", "mint(address,uint256)", GovernanceBits.MINTABLE);
         es[1] = Entry("mintToUA(bytes32,uint256,bytes32)", "mintToUA(bytes32,uint256)", GovernanceBits.MINTABLE);
         es[2] = Entry(
@@ -275,6 +281,10 @@ contract HolderChainWordTest is Test {
         es[27] = Entry(
             "setConfFeeFloors(uint32,uint64,bytes32)", "setConfFeeFloors(uint32,uint64)", GovernanceBits.RELAY_FEE_MIN
         );
+        es[28] = Entry("setConfTaxAccount(bytes32,bytes32)", "setConfTaxAccount(bytes32)", GovernanceBits.TAX);
+        es[29] = Entry(
+            "setTaxAccountOf(bytes32,bytes32,bytes32)", "setTaxAccountOf(bytes32,bytes32)", GovernanceBits.TAX_ACCOUNT
+        );
     }
 
     /// Whether kind `k` has entry `i` (§3.9's table): 0-1 every kind, 2-6 wrapped, 7-18 regulated, 19 PQZ, 20-23 the DEX
@@ -298,7 +308,7 @@ contract HolderChainWordTest is Test {
         if (k % 2 == 1) c += 5;
         if (k >= 8) c += 12;
         if (k == 4 || k == 5 || k == 12 || k == 13) c += 1;
-        if (k == 12 || k == 13) c += 4; // `IConfidentialTax`'s setters
+        if (k == 12 || k == 13) c += 6; // `IConfidentialTax`'s setters
     }
 
     function _token(string memory name, uint8 kind) internal {

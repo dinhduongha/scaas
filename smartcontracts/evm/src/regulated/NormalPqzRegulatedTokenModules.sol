@@ -1217,6 +1217,22 @@ contract NormalPqzRegulatedTokenR is NormalPqzRegulatedTokenCore {
     {
         return _confFeeFloorsBody();
     }
+
+    function setConfTaxAccount(bytes32 account, bytes32 chainUid_) external onlyDelegated {
+        _setConfTaxAccountBody(account, chainUid_);
+    }
+
+    function confTaxAccount() external view onlyDelegated returns (bytes32 _p0) {
+        return _confTaxAccountBody();
+    }
+
+    function setTaxAccountOf(bytes32 seller, bytes32 account, bytes32 chainUid_) external onlyDelegated {
+        _setTaxAccountOfBody(seller, account, chainUid_);
+    }
+
+    function taxAccountOf(bytes32 seller) external view onlyDelegated returns (bytes32 _p0) {
+        return _taxAccountOfBody(seller);
+    }
 }
 
 /// @title NormalPqzRegulatedTokenO: the body module O of NormalPqzRegulatedToken (the anonymity pool; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):

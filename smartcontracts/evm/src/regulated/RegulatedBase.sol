@@ -324,6 +324,38 @@ abstract contract RegulatedBase is MetaTokenBase {
         return ConfTaxLib.feeFloors();
     }
 
+    /// @dev The kind's own part of "a valid tax account" (PTX-0008): `a` holds a current key of the token's class and scope and
+    ///      is neither its auditor nor its sink. False on a kind that does not offer the payment.
+    function _confTaxAccountOk(bytes32) internal view virtual returns (bool) {
+        return false;
+    }
+
+    /// @notice Bit 23, at once; the library's checks, then the kind's key and `R` here, as `setTaxRecipient`'s.
+    function _setConfTaxAccountBody(bytes32 account, bytes32 chainUid_) internal {
+        ConfTaxLib.setDefaultAccount(account, _holderOnChain(GovernanceBits.TAX, chainUid_));
+        _confTaxAccountChecks(account);
+    }
+
+    /// @notice Bit 34, at once.
+    function _setTaxAccountOfBody(bytes32 seller, bytes32 account, bytes32 chainUid_) internal {
+        ConfTaxLib.setAccountOf(seller, account, _holderOnChain(GovernanceBits.TAX_ACCOUNT, chainUid_));
+        _confTaxAccountChecks(account);
+    }
+
+    function _confTaxAccountChecks(bytes32 a) private view {
+        if (a == 0) return;
+        if (!_confTaxAccountOk(a)) revert IConfidentialTax.TaxAccountInvalid(a);
+        _eligible(a);
+    }
+
+    function _confTaxAccountBody() internal view returns (bytes32) {
+        return RegulatedLib.$().defaultTaxAccount;
+    }
+
+    function _taxAccountOfBody(bytes32 seller) internal view returns (bytes32) {
+        return ConfTaxLib.accountOf(seller);
+    }
+
     // ------------------------------------------------------------------ views
 
     function _regulatedConfigBody() internal view returns (IRegulatedToken.RegulatedConfig memory) {
