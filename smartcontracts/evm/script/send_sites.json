@@ -324,7 +324,7 @@
       "list": "gated",
       "entry": "script/deploy_pqchatstore.py (deploy, probe, local)",
       "test": "smartcontracts/evm/script/test_deploy_pqchatstore.py::fork_gates_run_before_the_send",
-      "positive": "CI's contract-evm: deploy_pqchatstore.py local (amsterdam anvil)"
+      "positive": "CI's contract-evm-build: deploy_pqchatstore.py local (amsterdam anvil)"
     },
     {
       "path": "smartcontracts/evm/script/deploy_pqchatstore.py",
@@ -333,7 +333,7 @@
       "list": "gated",
       "entry": "script/deploy_pqchatstore.py (deploy, probe, local)",
       "test": "smartcontracts/evm/script/test_deploy_pqchatstore.py::fork_gates_run_before_the_send",
-      "positive": "CI's contract-evm: deploy_pqchatstore.py local (amsterdam anvil)"
+      "positive": "CI's contract-evm-build: deploy_pqchatstore.py local (amsterdam anvil)"
     },
     {
       "path": "smartcontracts/evm/script/forkcheck.py",

@@ -216,7 +216,10 @@ forge-std v1.17.0 (`f3dae6e6`), in `vendor/`, `lib/<name>` a link to each — be
 (`check` also verifies a local `lib/` before a deploying build; review W-N, 2026-10-19); both profiles; (b) cargo test + clippy `-D warnings` + the anvil end-to-end tests; (c) one job per on-chain
 family, `contract-<family>` (`contract-evm`, `contract-soroban`, `contract-solana`, `contract-near`, `contract-algorand`,
 `contract-aptos`, `contract-sui`, `contract-cosmos`, `contract-ton`), each running `smartcontracts/scripts/test.sh <family>`
-with the local toolchain versions; `contract-evm` runs the whole forge suite at every PQZ parameter set (`at-set.sh`).
+with the local toolchain versions; `contract-evm` runs the whole forge suite at every PQZ parameter set (`at-set.sh`), one cell per set and shard of test
+directories (`smartcontracts/evm/script/ci_shards.py`; the job `changes` fails if a test file is in no shard or in two);
+at the committed set, once, `contract-evm-pins` (generated files, cold gas, SDK gas pins, the pool's state rows) and
+`contract-evm-build` (the `scaas-testnet` build, the script tests); `contract-evm-release` checks the release build.
 
 | Pin | Value |
 |---|---|
