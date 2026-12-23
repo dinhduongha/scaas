@@ -72,10 +72,10 @@ TASKS["A9"] = [
         [
             (
                 TAX,
-                "            let mut cn = coins(&seed, role, leg, who.kem_pk);\n",
+                "            let o = seal_opening(\n",
                 "            let one = keccak(&[&[role as u8, leg]]);\n"
                 "            ok &= guard.admit(seed_enc, &one).map(|k| guard.record(k, one)).is_ok();\n"
-                "            let mut cn = coins(&seed, role, leg, who.kem_pk);\n",
+                "            let o = seal_opening(\n",
             ),
             (TAX, "fn openings(p: &Payment,", "fn openings(guard: &mut Sealer, p: &Payment,"),
             (TAX, "openings(p, &enc, seed_enc)", "openings(self, p, &enc, seed_enc)"),
@@ -177,7 +177,7 @@ TASKS["A9"] = [
         [
             (
                 TAX,
-                "let mut cn = coins(&seed, role, leg, who.kem_pk);",
+                "let mut cn = coins(seed, role, leg, who.kem_pk);",
                 "let mut cn = coins(&[0; 32], role, leg, who.kem_pk);",
             )
         ],

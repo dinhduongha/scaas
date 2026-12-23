@@ -280,6 +280,46 @@ pub(crate) fn seal_to(
     msg: &[u8],
     aad: &[u8],
 ) -> Option<Vec<u8>> {
+    let mut e = encaps(kem_pk, cn)?;
+    let mut k = kek(&e.ss, info);
+    pl::clear(&mut e.ss);
+    let sealed = Aes256Gcm::new_from_slice(&k)
+        .expect("32-byte key")
+        .encrypt(&Nonce::from([0; 12]), Payload { msg, aad });
+    pl::clear(&mut k);
+    sealed.ok().map(|s| [&e.ct[..], &e.eph, &s].concat())
+}
+
+/// [`seal_to`]'s bytes read back by who drew `cn`: they must be this encapsulation's; the plaintext is the caller's to clear.
+pub(crate) fn open_own(
+    kem_pk: &[u8],
+    cn: &[u8; 64],
+    info: &[u8],
+    bytes: &[u8],
+    aad: &[u8],
+) -> Option<Vec<u8>> {
+    let mut e = encaps(kem_pk, cn)?;
+    let mut k = kek(&e.ss, info);
+    pl::clear(&mut e.ss);
+    let head = [&e.ct[..], &e.eph].concat();
+    let pt = bytes.strip_prefix(&head[..]).and_then(|sealed| {
+        Aes256Gcm::new_from_slice(&k)
+            .expect("32-byte key")
+            .decrypt(&Nonce::from([0; 12]), Payload { msg: sealed, aad })
+            .ok()
+    });
+    pl::clear(&mut k);
+    pt
+}
+
+/// An encapsulation of scheme 1; `ss` is secret and its user's to clear.
+struct Encaps {
+    ct: Vec<u8>,
+    eph: [u8; 32],
+    ss: [u8; 32],
+}
+
+fn encaps(kem_pk: &[u8], cn: &[u8; 64]) -> Option<Encaps> {
     if kem_pk.len() != KEM_PK || kem_pk[0] != 1 {
         return None;
     }
@@ -295,19 +335,17 @@ pub(crate) fn seal_to(
     pl::clear(&mut e);
     let out = (ss_x != [0; 32]).then(|| {
         let (ct, mut ss_m) = ek.encapsulate_deterministic(&m);
-        let mut ss = combine(&ss_m, &ss_x, &big_e, &pk_x);
+        let ss = combine(&ss_m, &ss_x, &big_e, &pk_x);
         pl::clear(&mut ss_m);
-        let mut k = kek(&ss, info);
-        pl::clear(&mut ss);
-        let sealed = Aes256Gcm::new_from_slice(&k)
-            .expect("32-byte key")
-            .encrypt(&Nonce::from([0; 12]), Payload { msg, aad });
-        pl::clear(&mut k);
-        sealed.ok().map(|s| [&ct[..], &big_e, &s].concat())
+        Encaps {
+            ct: ct.to_vec(),
+            eph: big_e,
+            ss,
+        }
     });
     pl::clear(&mut m);
     pl::clear(&mut ss_x);
-    out.flatten()
+    out
 }
 
 /// Why [`Sealer::seal_leg`] or [`Sealer::build_tax`] refused (review 3w-delta, the seal-side `seed_enc` repeat guard; owner
@@ -486,7 +524,7 @@ pub(crate) fn open_from(
 
 /// K3-0007 step 7: `w_i = v_i − v0_i (mod q)` must be exactly `Δ·d_i`, `d_i < 16`, with `v` canonical (every be8 < q),
 /// `v0` the zero-message encryption under the leg's randomness.
-fn digits(v: &[u8; 128], v0: &[u8; 128]) -> Option<[u8; 16]> {
+pub(crate) fn digits(v: &[u8; 128], v0: &[u8; 128]) -> Option<[u8; 16]> {
     let (q, delta) = (crate::stmt::Q, crate::stmt::DELTA as u64);
     let be =
         |b: &[u8], i: usize| u64::from_be_bytes(b[8 * i..8 * i + 8].try_into().expect("8 bytes"));

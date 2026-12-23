@@ -165,7 +165,7 @@ TASKS["A10"] = [
     ),
     (
         "any-family-or-role",
-        [(TRS, " || !matches!((at.family, at.role), (1 | 2, 0 | 1))", "")],
+        [(TRS, "matches!((self.family, self.role), (1 | 2, 0 | 1))", "true")],
         ffi("tax_envelope", "an_envelope_of_no_family_or_role_does_not_open"),
         "family 0, role 0",
     ),

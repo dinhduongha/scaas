@@ -185,7 +185,7 @@ fn sealed_ref_rows() {
             assert_eq!(keccak(&[&[1, 2], &sealed]), a(r, "envHash"), "{}", r["id"]);
         });
     }
-    let open = |r: &Row| with_ref(r, |at, seed| at.open(seed, &b(&r["sealedRef"])));
+    let open = |r: &Row| with_ref(r, |at, seed| hooks::open_ref(at, seed, &b(&r["sealedRef"])));
     let ns = &s["groupRef.negatives"];
     assert!(ns.len() >= 10, "{} negatives", ns.len());
     for n in ns {
@@ -251,7 +251,7 @@ fn readers_take_the_exact_length() {
     let e = &s["rows"][0];
     assert_eq!(envelope(e).1, Some(reference(e)), "the control");
     let r = &s["groupRef.rows"][0];
-    let open = |r: &Row| with_ref(r, |at, seed| at.open(seed, &b(&r["sealedRef"])));
+    let open = |r: &Row| with_ref(r, |at, seed| hooks::open_ref(at, seed, &b(&r["sealedRef"])));
     assert_eq!(open(r), Some(reference(r)), "the control");
     for n in [-1, 1] {
         assert_eq!(envelope(&with(e, "envelope", n)).1, None, "1,680 {n:+}");
@@ -447,7 +447,7 @@ fn guard_seals_whole_payment_with_its_reference() {
         let sealed = x.sealed_ref.expect("the reference");
         assert_eq!((x.openings.len(), x.envelopes.len()), (5, 0));
         assert_eq!(x.env_hash, keccak(&[&[1, 2], &sealed]));
-        assert_eq!(i.ctx(|c| c.open(&i.grp(1), &sealed)), Some(R));
+        assert_eq!(i.ctx(|c| hooks::open_ref(c, &i.grp(1), &sealed)), Some(R));
     }
     let (i, mut s) = (In::new(false), Sealer::new());
     for _ in 0..2 {
@@ -464,7 +464,11 @@ fn guard_seals_whole_payment_with_its_reference() {
     i.aud = false;
     let sealed = i.build(&mut Sealer::new()).expect("no auditor").sealed_ref;
     let sealed = sealed.expect("the reference");
-    assert_eq!(i.ctx(|c| c.open(&i.grp(1), &sealed)), Some(R), "no auditor");
+    assert_eq!(
+        i.ctx(|c| hooks::open_ref(c, &i.grp(1), &sealed)),
+        Some(R),
+        "no auditor"
+    );
     assert_eq!(i.ctx(|c| hooks::sealed_ref(c, &i.grp(1), &R)), Some(sealed));
     let mut i = In::new(false);
     i.env.clear();
@@ -478,12 +482,12 @@ fn fee_seed_does_not_open_sealedref() {
     let sealed = i.build(&mut Sealer::new()).expect("a build").sealed_ref;
     let sealed = sealed.expect("the reference");
     assert_eq!(
-        i.ctx(|c| c.open(&i.grp(2), &sealed)),
+        i.ctx(|c| hooks::open_ref(c, &i.grp(2), &sealed)),
         None,
         "the fee payee's seed"
     );
     assert_eq!(
-        i.ctx(|c| c.open(&i.grp(1), &sealed)),
+        i.ctx(|c| hooks::open_ref(c, &i.grp(1), &sealed)),
         Some(R),
         "control: the payment group's"
     );

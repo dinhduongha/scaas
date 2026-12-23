@@ -6,6 +6,7 @@
 //! digits, a leg's noise, a group's seed, a mask (`v` at zero digits) or a reference (heap only: stack copies and spills are not seen). UNAUDITED.
 use pqz_ffi::opening::{open_kem_pk, SealError, Sealer};
 use pqz_ffi::pqzl::{self, EncMulti, NodeFault, PK_BYTES};
+use pqz_ffi::tax::{check_auditor, check_recipient, Group, GroupAuditor, GroupLeg};
 use pqz_ffi::tax::{open_envelope, EnvelopeAt, EnvelopeTo, Party, Payment, RefContext, Reference};
 use pqz_ffi::tax_enc::{enc_tax, grp_seed, Leg};
 use std::alloc::{GlobalAlloc, Layout, System};
@@ -98,14 +99,63 @@ fn readers_clear_what_they_open(legs: &[Leg], seed: &[u8; 32], p: &Payment, kem:
     let env = |at: &EnvelopeAt| pqz_ffi::tax::hooks::envelope(at, &R, kem, seed).unwrap();
     let (good, bad) = (env(&at(p.pay_id)), env(&at(&[7; 32])));
     let open = |at: &EnvelopeAt, e: &[u8]| open_envelope(at, &[0x61; 96], kem, e);
-    let r = watched(|| ctx(p.pay_id).open(&grp, &sealed));
+    let r = watched(|| pqz_ffi::tax::hooks::open_ref(&ctx(p.pay_id), &grp, &sealed));
     assert_eq!((r.0, r.2), (Some(R), 0), "the reference");
-    let r = watched(|| ctx(&[7; 32]).open(&grp, &forged));
+    let r = watched(|| pqz_ffi::tax::hooks::open_ref(&ctx(&[7; 32]), &grp, &forged));
     assert_eq!((r.0, r.2), (None, 0), "a reference of another payId");
     let r = watched(|| open(&at(p.pay_id), &good));
     assert_eq!((r.0, r.2), (Some(R), 0), "an envelope");
     let r = watched(|| open(&at(&[7; 32]), &bad));
     assert_eq!((r.0, r.2), (None, 0), "an envelope of another payId");
+}
+
+/// The two checks of a stored group: no worker is `Err(NodeFault)`, never the `Ok(None)` a wallet marks, and nothing they free
+/// holds a secret, whatever they answer (PQH-1). A credit whose opening does not open is refused before the core is asked.
+fn a_check_that_did_not_run_is_no_skip(seed: &[u8; 32], p: &Payment) {
+    let b = Sealer::new().build_tax(seed, p).expect("a build");
+    let opening = |k: usize| &b.openings[k].bytes[..]; // payee, tax account, auditor, ...
+    let leg = |j: usize| GroupLeg {
+        who: p.legs[j].0,
+        v: &b.enc.v[j],
+        opening: opening(j),
+    };
+    let legs = [leg(0), leg(1)];
+    let c = Group {
+        chain_uid: p.chain_uid,
+        token: p.token,
+        u: &b.enc.groups[0].u,
+        legs: &legs,
+        auditor: p.auditor.map(|who| GroupAuditor {
+            who,
+            vs: &b.enc.v_a[..2],
+            opening: opening(2),
+        }),
+    };
+    let swapped = [leg(1), leg(0)];
+    let bad = Group {
+        legs: &swapped,
+        ..c
+    };
+    let kem_seed = [0x61; 96];
+    let recipient = |c: &Group| check_recipient(&kem_seed, c, 0).map(|r| r.map(|x| x.0));
+    let auditor = |c: &Group| check_auditor(&kem_seed, c).map(|r| r.map(|x| x.0.len()));
+    let amount = p.legs[0].1;
+    for off in [false, true] {
+        worker_off(off);
+        let (r, _, dirty) = watched(|| recipient(&c));
+        let want = if off {
+            Err(NodeFault)
+        } else {
+            Ok(Some(amount))
+        };
+        assert_eq!((r, dirty), (want, 0), "the recipient, no worker: {off}");
+        let (r, _, dirty) = watched(|| auditor(&c));
+        let want = if off { Err(NodeFault) } else { Ok(Some(2)) };
+        assert_eq!((r, dirty), (want, 0), "the auditor, no worker: {off}");
+        let (r, _, dirty) = watched(|| recipient(&bad));
+        assert_eq!((r, dirty), (Ok(None), 0), "another's opening: {off}");
+    }
+    worker_off(false);
 }
 
 /// What no build takes is `Refused` before the encryption is asked for: with no worker, where a payment in shape is
@@ -311,6 +361,7 @@ fn tax_faults_and_freed_secrets() {
     );
     look_for(&secrets);
     readers_clear_what_they_open(&legs, &seed, &p, &kem);
+    a_check_that_did_not_run_is_no_skip(&seed, &p);
     a_payment_out_of_shape_reaches_no_core_call(&seed, &p, &party(0), &kem);
 
     // op 16 in the library: a fault is no answer of the verify, and the prove's own code

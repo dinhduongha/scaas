@@ -713,6 +713,28 @@ precompile path); `PC/ffi/offchain/tests/offchain.rs`: rows for both ids, the cr
   transcript; `MAX_PROOF` not applied to op 16.
 - [ ] **Commit** `pqz-tax A11: op 16 in pqz-ffi and pqz-offchain`.
 
+### Task A11b: Reading back what a release build sealed
+
+**Closes** the library side of PTX-0016 ("Reading"), PTX-0011 ("Reading" and the sender's re-open) and PTX-0022 (the holder
+check on the reader's own leg). Added on 2026-12-23 after the review of A9 to A11 (OW-1): the core's release build could
+seal and not read, so Task D8 would have written the derivations a second time in `ua-rs`, or changed the core after its gate.
+
+**Required properties.** `pqz-ffi` exports, under `prove` alone, the holder check of a taxed credit for a recipient and for
+the auditor of a group, from public bytes and the reader's opening KEM seed, never the PQZ secret: one undivided answer for
+every failure (ARCH-POS-0013), a fault of the process kept apart and no outcome (PQH-1). The recipient's check is
+CLI-SGN-0051's on its own leg: `u_g`, its `v`, its opening and, with the auditor, that leg's copy and the auditor's opening
+of the group; another leg's bytes do not decide it. The auditor's requires its copies and its opening, and reports per leg
+whether the recipient's part is good. The sealed reference opens for a reader only with a seed that such a check returned, in
+a type nothing else makes. The sender reads its reference and its envelopes from `seed_enc`.
+
+**Tests** (`PC/ffi/tests/tax_read.rs`): each reader of every form with `S = 1`; one change per input of each check, beside its
+control; a ciphertext under a resealed opening that the seed does not give; the sender's reads;
+`PC/ffi/tests/tax_fault.rs`: no worker is a fault, never a skip, and nothing freed holds a secret.
+
+- [ ] **Red / Green:** R-ffi `--test tax_read --test tax_fault`.
+- [ ] **Mutants** (`TAX_TASK=A11b`): each comparison of the two checks left out; the fault folded into the skip.
+- [ ] **Commit** `pqz-tax A11b: the taxed holder check and the sender's read in pqz-ffi`.
+
 ### Task A12: The proof vectors and their checker
 
 **Closes** the spec's §6.8 for `proof_pqzl_tax.json`, `negative.json`, `opening.json`.
@@ -2508,15 +2530,15 @@ each chain's reset with the new router (Task H1).
 | PTX-0008 | C2, C6, C11 |
 | PTX-0009 | C11, C12 |
 | PTX-0010 | A1, C10, E2 |
-| PTX-0011 | A10, C13, D4, E1 |
+| PTX-0011 | A10, A11b, C13, D4, E1 |
 | PTX-0012 | A1, A8, C11, D1 to D5 |
 | PTX-0013 | A1, A5, D1, C11 (the class rows), F2 (the public-floor column) |
 | PTX-0014 | C2, C3, C4, C6, C11 |
 | PTX-0015 | C10, C11, D1, E2, E3, E4; the wire form and the signature PLANNED ("What waits") |
-| PTX-0016 | A10, C13, D3, D8 |
+| PTX-0016 | A10, A11b, C13, D3, D8 |
 | PTX-0020 | A4, A5, C10, C12, C13, D2, D3 |
 | PTX-0021 | A2, A4, A11, B1, B2, C8, C10, F1 |
-| PTX-0022 | A8, A9, A10, D2, D8 |
+| PTX-0022 | A8, A9, A10, A11b, D2, D8 |
 | PTX-0023 | A2, A3, A5, A6, A7 |
 | PTX-0030 | C9, C10 |
 | PTX-0031 | C10, C13, F1 |
