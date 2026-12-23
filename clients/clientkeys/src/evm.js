@@ -310,6 +310,15 @@ const STRUCTS = Object.fromEntries(
     PqzTransferArgs:
       "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 toUA,bytes32 beneficiaryUA,bytes16 salt," +
       "bytes32 ownTag,bytes u,bytes vTo,bytes vFrom,bytes vAuditor,bytes uFrom,bytes sealedMemo,PqzOpening openingTo,PqzOpening openingAuditor",
+    // PTX-0031: the taxed confidential payment of the kinds 12 and 13; a field its form does not use is empty or 0
+    PqzPayWithTaxArgs:
+      "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA," +
+      "bytes16 salt,bytes32 ownTag,bytes vFrom,bytes uFrom,bytes sealedMemo,bytes32 payee,bytes32 taxAccount," +
+      "bytes32 feePayee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap," +
+      "uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee," +
+      "bytes envelopeTax,uint64 kemVersionTax,bytes sealedRef,bytes uPay,bytes vNet,bytes vTax," +
+      "bytes vNetAuditor,bytes vTaxAuditor,bytes uFee,bytes vFee,bytes vFeeAuditor,PqzOpening openingPayee," +
+      "PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingFeePayee,PqzOpening openingFeeAuditor",
     PqzOpening: "bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed",
     PqzLeg: "bytes32 ua,bytes v,bytes vAuditor",
     PqzMultiArgs:
@@ -401,6 +410,7 @@ const TOKENS = [...NORMAL, ...WRAPPED];
 const ZETHER = ["NormalZetherToken", "WrappedZetherToken"];
 const PQZ = ["NormalPqzToken", "WrappedPqzToken"];
 const CONFIDENTIAL = [...ZETHER, ...PQZ];
+const PQZ_REGULATED = ["NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"];
 const WRAPPED_CONFIDENTIAL = ["WrappedZetherToken", "WrappedPqzToken"];
 const WALLET = ["MandateWallet"];
 const ACCOUNT = ["SmartKeyAccount"];
@@ -567,6 +577,14 @@ const OPS = {
       pqzAuthOf(x),
       ["bytes", m.accHint],
     ],
+    tail: pqzVerdictTail,
+  },
+  // PTX-0030: the taxed confidential payment (op 16), the kinds 12 and 13 only
+  UAPqzPayWithTax: {
+    fields: `PqzPayWithTaxArgs args,${PQZ_TAIL}`,
+    on: PQZ_REGULATED,
+    entry: "ConfidentialPayWithTax",
+    args: pqzOp("PqzPayWithTaxArgs"),
     tail: pqzVerdictTail,
   },
   UAPqzTransfer: {
@@ -932,6 +950,17 @@ const OPS = {
   // bit 23 `TAX` (pay-meta-tax spec §6.2): the one PERCENT rate, the recipient
   UASetTaxRate: { fields: "address target,uint32 ratePpm,bytes32 chainUid", on: ROUTER },
   UASetTaxRecipient: { fields: "address target,bytes32 taxRecipient,bytes32 chainUid", on: ROUTER },
+  // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 12, 13)
+  UASetConfTaxClass: {
+    fields:
+      "address target,uint8 taxClass,uint8 taxMode,uint32 rateMinPpm,uint32 rateMaxPpm,bool capped,uint64 floor,bytes32 chainUid",
+    on: ROUTER,
+  },
+  UARetireConfTaxClass: { fields: "address target,uint8 taxClass,bytes32 chainUid", on: ROUTER },
+  UASetConfMinAmt: { fields: "address target,uint64 minAmt,bytes32 chainUid", on: ROUTER },
+  UASetConfFeeFloors: { fields: "address target,uint32 feeRatePpm,uint64 feeFloor,bytes32 chainUid", on: ROUTER },
+  UASetConfTaxAccount: { fields: "address target,bytes32 account,bytes32 chainUid", on: ROUTER },
+  UASetTaxAccountOf: { fields: "address target,bytes32 seller,bytes32 account,bytes32 chainUid", on: ROUTER },
   // the PQZ verifier UA of the PQZ kinds 4, 5, 12, 13 (group 3f, PQZ verifier mode spec §4.2, §4.3): the owner's, no bit
   UAPqzSetVerifier: { fields: "address target,bytes32 next,bytes32 chainUid", on: ROUTER },
   UAPqzCancelVerifier: { fields: "address target,bytes32 chainUid", on: ROUTER },
@@ -1056,6 +1085,18 @@ const OPS = {
       "uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn," +
       "bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash",
     on: PQZ,
+  },
+  // PTX-0032: the buyer's authorization of a taxed payment (purpose `pqz-tax-auth`, `pqzAuth` of `UAPqzPayWithTax`): the header
+  // words, the twelve words of the rule block, the class, the body and the proof by hash; no entry of its own
+  PqzTaxAuth: {
+    raw:
+      "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from," +
+      "bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p," +
+      "uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt," +
+      "bytes32 memoHash,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor," +
+      "uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId," +
+      "bytes32 envHash,uint8 taxClass,bytes32 bodyHash,bytes32 proofHash",
+    on: PQZ_REGULATED,
   },
 };
 
@@ -2987,9 +3028,9 @@ export function bidMinBase(minFill, amount, receiveAmount) {
   return (uint(minFill, "minFill") * uint(receiveAmount, "the price") + a - 1n) / a;
 }
 
-// The governance bits 0-32 (spec 2026-11-02-governance §1.2; bit 22 CTR-GOV-0020; bit 23 pay-meta-tax §6.1; bit 24 PQZ proof path §5; bits 25-27 wrap limits §2; bits 8, 9 the token's lists and 28 KYC, CTR-GOV-0024; 29 CLOSED_MARKETS, CTR-DEX-0032; 30 BURNER, CTR-GOV-0029; 31 SUPPLY_CAP_ADJUSTABLE, CTR-GOV-0030; 32 AUDITOR, CTR-GOV-0031): name and type. The disclosure sentences are the file's,
+// The governance bits 0-34 (spec 2026-11-02-governance §1.2; bit 22 CTR-GOV-0020; bit 23 pay-meta-tax §6.1; bit 24 PQZ proof path §5; bits 25-27 wrap limits §2; bits 8, 9 the token's lists and 28 KYC, CTR-GOV-0024; 29 CLOSED_MARKETS, CTR-DEX-0032; 30 BURNER, CTR-GOV-0029; 31 SUPPLY_CAP_ADJUSTABLE, CTR-GOV-0030; 32 AUDITOR, CTR-GOV-0031; 33 RELAY_FEE_MIN, CTR-GOV-0035; 34 TAX_ACCOUNT, CTR-GOV-0036): name and type. The disclosure sentences are the file's,
 // smartcontracts/vectors/governance/governance_bits.json, which the app reads; test/governance-bits.test.js holds this table to it.
-// Bits 33-127 are free; bits 128-255 are the application contract's own, the word is its bitLabel(bit) (CTR-GOV-0010's Change).
+// Bits 35-127 are free; bits 128-255 are the application contract's own, the word is its bitLabel(bit) (CTR-GOV-0010's Change).
 export const GOVERNANCE_BITS = Object.freeze(
   [
     ["PAYABLE", "capability"],
@@ -3030,6 +3071,9 @@ export const GOVERNANCE_BITS = Object.freeze(
     ["SUPPLY_CAP_ADJUSTABLE", "capability"],
     // the setAuditor round (CTR-GOV-0031): the confidential kinds' auditor replacement
     ["AUDITOR", "power"],
+    // CTR-GOV-0035, CTR-GOV-0036 (owner 2026-12-22): the hidden relayer fee's minimums, the per-seller tax account (12, 13)
+    ["RELAY_FEE_MIN", "power"],
+    ["TAX_ACCOUNT", "power"],
   ].map(([name, type], bit) => Object.freeze({ bit, name, type })),
 );
 

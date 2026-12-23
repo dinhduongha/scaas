@@ -233,8 +233,8 @@ library ZetherPoolLib {
     /// ZAP-0010, ZAP-0066: the record of `label` by named fields (all zero when none).
     function poolDeposit(bytes32 label) public view returns (ZetherPoolTypes.ZetherPoolDepositRecord memory r) {
         ZetherPoolStore.Deposit storage d = ZetherPoolStore.$().deposits[label];
-        (r.depositor, r.leafIndex, r.depositIndex, r.source, r.excluded) =
-        (d.depositor, d.leafIndex, d.depositIndex, d.source, d.excluded);
+        (r.depositor, r.leafIndex, r.depositIndex, r.source, r.excluded, r.sendCounter) =
+        (d.depositor, d.leafIndex, d.depositIndex, d.source, d.excluded, d.sendCounter);
         if (d.source == ZetherPoolTypes.SOURCE_PUBLIC) {
             (r.denomination, r.salt) = (uint64(uint256(d.ref) >> 192), bytes16(d.ref << 64));
         } else {
@@ -423,13 +423,27 @@ library ZetherPoolLib {
         );
         uint32 leafIndex = _insert(leaf);
         bytes32 ref = bytes32((uint256(denomination) << 192) | (uint256(uint128(salt)) << 64));
-        l.deposits[label] = ZetherPoolStore.Deposit(
-            depositor, ref, leafIndex, uint32(l.depositLabels.length), ZetherPoolTypes.SOURCE_PUBLIC, false
-        );
-        l.depositLabels.push(label);
+        _record(l, label, depositor, ref, leafIndex, ZetherPoolTypes.SOURCE_PUBLIC, 0);
         if (l.associationMode == CHAIN_DERIVED) _assocInsert(label);
         _storeDelivery(leafIndex, delivery);
         emit IZetherPool.PoolDeposited(label, depositor, leafIndex, ZetherPoolTypes.SOURCE_PUBLIC, bytes32(0));
+    }
+
+    /// ZAP-0010, ZAP-0012: a new deposit's record, not excluded, its label the next of `depositLabels`; the record's third
+    /// slot by one store.
+    function _record(
+        ZetherPoolStore.Layout storage l,
+        bytes32 label,
+        bytes32 depositor,
+        bytes32 ref,
+        uint32 leafIndex,
+        uint8 source,
+        uint64 sendCounter
+    ) private {
+        l.deposits[label] = ZetherPoolStore.Deposit(
+            depositor, ref, leafIndex, uint32(l.depositLabels.length), source, false, sendCounter
+        );
+        l.depositLabels.push(label);
     }
 
     // ------------------------------------------------------------------ the hidden deposit (ZAP-0015, ZAP-0016), module O
@@ -622,10 +636,8 @@ library ZetherPoolLib {
         ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
         bytes32 depositor = ZetherTypes.UA.unwrap(ZetherLib.uaOf(t.yFrom));
         uint32 leafIndex = _insert(leaf);
-        l.deposits[label] = ZetherPoolStore.Deposit(
-            depositor, entryRef, leafIndex, uint32(l.depositLabels.length), ZetherPoolTypes.SOURCE_HIDDEN, false
-        );
-        l.depositLabels.push(label);
+        // ZAP-0016: the signed counter, whatever the transfer made of the account's since
+        _record(l, label, depositor, entryRef, leafIndex, ZetherPoolTypes.SOURCE_HIDDEN, t.sendCounter);
         if (l.associationMode == CHAIN_DERIVED) _assocInsert(label);
         _storeDelivery(leafIndex, delivery);
         emit IZetherPool.PoolDeposited(label, depositor, leafIndex, ZetherPoolTypes.SOURCE_HIDDEN, entryRef);

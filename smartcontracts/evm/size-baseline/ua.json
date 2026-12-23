@@ -8,9 +8,9 @@
     "UARegistryRegLib": "library"
   },
   "UAMemberKeysLib": 3239,
-  "UARegistry": 34386,
-  "UARegistryAuxLib": 35303,
+  "UARegistry": 34745,
+  "UARegistryAuxLib": 35327,
   "UARegistryCoreLib": 23887,
-  "UARegistryPayLib": 17773,
-  "UARegistryRegLib": 34517
+  "UARegistryPayLib": 18416,
+  "UARegistryRegLib": 34591
 }

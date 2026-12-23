@@ -243,6 +243,7 @@ contract PoolDepositPublicTest is PoolFixture {
         assertEq(r.depositIndex, 0);
         assertEq(r.source, 2);
         assertFalse(r.excluded);
+        assertEq(r.sendCounter, 0, "no sender counter on a public deposit");
         assertEq(p.poolNonce(dep), 1, "nonce + 1");
         assertEq(p.poolDepositCount(), 1, "depositLabels appended");
         assertEq(p.poolNextIndex(), 1);
@@ -266,6 +267,7 @@ contract PoolDepositPublicTest is PoolFixture {
         assertEq(l2, _label(t, dep, 1));
         assertEq(p.poolDeposit(l2).leafIndex, 1);
         assertEq(p.poolDeposit(l2).depositIndex, 1);
+        assertEq(p.poolDeposit(l2).sendCounter, 0, "its nonce is not a sender counter");
         assertEq(p.poolNonce(dep), 2);
     }
 

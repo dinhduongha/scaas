@@ -1,0 +1,24 @@
+# pqz-tax plan Task C15 (PTX-0041, the spec's section 8): the gas of a taxed confidential payment per form, default set n2304-kmax4096.
+# test/as/confidential/PqzTaxGas.t.sol: the whole relayed transaction (`mtxExecute`, one ECDSA envelope), every account and slot cold
+# (isolate), the op 16 precompile at its provisional price (interpolated on the measured proof size), ML-DSA-65 at its price; forge
+# figures, not the calibration. Limits, each on its own: regular at most 2^24 = 16,777,216 (EIP-7825); regular + state at most the
+# block's limit (EIP-8037). S: opening token; F: hidden fee leg; A: auditor on; env: envelopes, or 1 the sealed reference on S1. UNAUDITED
+form | regular | state | regular + state | spec section 8, regular / state (auditor on) | 60 M block | 100 M block
+S0F0A0 env 0 | 8,599,654 | 22,200,300 | 30,799,954 | - | fits | fits
+S0F0A1 env 0 | 8,748,266 | 22,494,060 | 31,242,326 | 8.5 M / 22.1 M | fits | fits
+S0F0A1 env 1 | 8,783,873 | 25,076,700 | 33,860,573 | 8.6 M / 24.7 M | fits | fits
+S0F0A1 env 2 | 8,819,213 | 27,659,340 | 36,478,553 | 8.7 M / 27.3 M | fits | fits
+S0F1A0 env 0 | 11,737,745 | 43,152,120 | 54,889,865 | - | fits | fits
+S0F1A1 env 0 | 11,981,488 | 43,598,880 | 55,580,368 | 11.6 M / 42.9 M | fits | fits
+S0F1A1 env 1 | 12,020,216 | 46,181,520 | 58,201,736 | 11.7 M / 45.5 M | fits | fits
+S0F1A1 env 2 | 12,067,494 | 48,764,160 | 60,831,654 | 11.8 M / 48.1 M | OVER (the spec: at the limit) | fits
+S1F0A0 env 0 | 7,234,456 | 47,512,620 | 54,747,076 | - | fits | fits
+S1F0A1 env 0 | 7,402,392 | 50,327,820 | 57,730,212 | 7.6 M / 50.2 M | fits | fits
+S1F0A1 env 1 | 7,408,536 | 50,450,220 | 57,858,756 | 7.6 M / 50.3 M | fits | fits
+S1F1A0 env 0 | 9,474,968 | 70,985,880 | 80,460,848 | - | OVER | fits
+S1F1A1 env 0 | 9,776,024 | 76,475,520 | 86,251,544 | 9.8 M / 76.1 M | OVER | fits
+S1F1A1 env 1 | 9,782,168 | 76,597,920 | 86,380,088 | 9.8 M / 76.2 M | OVER | fits
+# every form is under both limits asserted (2^24; 100 M). No form is refused by the entry for a gas or block reason (PTX-0041).
+# the debit bound (PqzSet.PQZ_DEBIT_MIN_GAS 6,359,000): under the cheapest form with a precompile call, 8,599,654 less its 151,718 ML-DSA-65
+# check. The dearest form leaves a signer's check 16,777,216 - (12,067,494 - 151,718) = 4,861,440 regular gas; the registry admits an msig
+# of a dearer check (up to about 9.3 M), which signs op 1 and not this form: a figure for the owner, no parameter moved.

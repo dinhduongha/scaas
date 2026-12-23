@@ -13,6 +13,7 @@ import "../governance/IGovernance.sol";
 import "../metatx/ITokenModule.sol";
 import "../metatx/IWrappedToken.sol";
 import "../metatx/MtxPipelineLib.sol";
+import "../pqz/IPqzTaxedPayment.sol";
 import "../pqz/IPqzToken.sol";
 import "../pqz/PqzSet.sol";
 import "../pqz/pool/PqzPoolHashMds.sol";
@@ -1473,6 +1474,133 @@ contract WrappedPqzRegulatedTokenR is WrappedPqzRegulatedTokenCore {
 
     function unpause(bytes32 ref, bytes32 chainUid_) external onlyDelegated {
         _unpauseBody(ref, chainUid_);
+    }
+
+    function setConfTaxClass(
+        uint8 taxClass,
+        uint8 taxMode,
+        uint32 rateMinPpm,
+        uint32 rateMaxPpm,
+        bool capped,
+        uint64 floor,
+        bytes32 chainUid_
+    ) external onlyDelegated {
+        _setConfTaxClassBody(taxClass, taxMode, rateMinPpm, rateMaxPpm, capped, floor, chainUid_);
+    }
+
+    function retireConfTaxClass(uint8 taxClass, bytes32 chainUid_) external onlyDelegated {
+        _retireConfTaxClassBody(taxClass, chainUid_);
+    }
+
+    function confTaxClasses() external view onlyDelegated returns (IConfidentialTax.ConfTaxClass[] memory _p0) {
+        return _confTaxClassesBody();
+    }
+
+    function confTaxClass(uint8 taxClass)
+        external
+        view
+        onlyDelegated
+        returns (IConfidentialTax.ConfTaxClass memory _p0)
+    {
+        return _confTaxClassBody(taxClass);
+    }
+
+    function liveTaxClassCount() external view onlyDelegated returns (uint256 _p0) {
+        return _liveTaxClassCountBody();
+    }
+
+    function setConfMinAmt(uint64 minAmt, bytes32 chainUid_) external onlyDelegated {
+        _setConfMinAmtBody(minAmt, chainUid_);
+    }
+
+    function confMinAmt() external view onlyDelegated returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta) {
+        return _confMinAmtBody();
+    }
+
+    function setConfFeeFloors(uint32 feeRatePpm, uint64 feeFloor, bytes32 chainUid_) external onlyDelegated {
+        _setConfFeeFloorsBody(feeRatePpm, feeFloor, chainUid_);
+    }
+
+    function confFeeFloors()
+        external
+        view
+        onlyDelegated
+        returns (uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta)
+    {
+        return _confFeeFloorsBody();
+    }
+
+    function setConfTaxAccount(bytes32 account, bytes32 chainUid_) external onlyDelegated {
+        _setConfTaxAccountBody(account, chainUid_);
+    }
+
+    function confTaxAccount() external view onlyDelegated returns (bytes32 _p0) {
+        return _confTaxAccountBody();
+    }
+
+    function setTaxAccountOf(bytes32 seller, bytes32 account, bytes32 chainUid_) external onlyDelegated {
+        _setTaxAccountOfBody(seller, account, chainUid_);
+    }
+
+    function taxAccountOf(bytes32 seller) external view onlyDelegated returns (bytes32 _p0) {
+        return _taxAccountOfBody(seller);
+    }
+
+    function mtxConfidentialPayWithTax(
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialPayWithTaxBody(t, proof, pqzAuth, accHint, pqzVerdict);
+    }
+
+    function mtxConfidentialPayWithTax(
+        MetaTxLib.UAEnvelope calldata e,
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IUARegistry.UASig calldata auth,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialPayWithTaxBody(e, t, proof, pqzAuth, accHint, auth, pqzVerdict);
+    }
+
+    function taxStatement(IPqzTaxedPayment.PqzPayWithTaxArgs calldata t, bytes32 binding)
+        external
+        view
+        onlyDelegated
+        returns (bytes memory _p0)
+    {
+        return _taxStatementBody(t, binding);
+    }
+
+    function proofSystemIdTax() external view onlyDelegated returns (bytes32 _p0) {
+        return _proofSystemIdTaxBody();
+    }
+
+    function taxedBlob(address blob) external view onlyDelegated returns (IPqzTaxedPayment.TaxedBlobView memory _p0) {
+        return _taxedBlobBody(blob);
+    }
+
+    function taxedEntry(bytes32 entryRef)
+        external
+        view
+        onlyDelegated
+        returns (address blob, IPqzTaxedPayment.TaxedBlobView memory record)
+    {
+        return _taxedEntryBody(entryRef);
+    }
+
+    function taxedFeeOf(bytes32 entryRef)
+        external
+        view
+        onlyDelegated
+        returns (bool stored, uint64 fee, uint64 verifierFee)
+    {
+        return _taxedFeeOfBody(entryRef);
     }
 }
 

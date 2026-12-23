@@ -248,7 +248,7 @@ abstract contract WrappedPqzTokenCore is WrappedTokenCore, PqzLayer, PqzPoolLaye
         return PqzLayer._uaEnvelopeBinding(m);
     }
 
-    function _isPqzOp(bytes4 sel) internal pure override returns (bool) {
+    function _isPqzOp(bytes4 sel) internal pure virtual override returns (bool) {
         return PqzLayer._isPqzOp(sel) || sel == IConfidentialWrappedToken.mtxWrapShield.selector
             || sel == IPqzWrappedToken.mtxUnshieldUnwrap.selector;
     }

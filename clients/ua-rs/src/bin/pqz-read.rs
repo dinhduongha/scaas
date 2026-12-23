@@ -39,7 +39,7 @@
 //!   slot 8: `contractClass` TOKEN, `kind` NORMAL_PQZ, WRAPPED_PQZ, NORMAL_PQZ_REGULATED or WRAPPED_PQZ_REGULATED), its slot
 //!   and packing held to their pin, ua-mtx-merge's `test/zether/ZetherStateVectors.t.sol` (T20b, T15m2); and its code is a clone
 //!   of a chain-neutral release, the EIP-1167 proxy with its `ChainEnv` (owner 2026-11-08; `factory::clone_env`); and it is of
-//!   release 3h or later: `proofStore()` (`eth_call` at the read block) answers 0 or 1 (proof-path spec C9). An earlier release
+//!   release 3h or later: `proofStore()` (`eth_call` at the read block) answers 0, 1 or 2 (proof-path spec C9; PTX-0034). An earlier release
 //!   is refused by name, for every command, since `ua-rs` parses 3h's layout only (owner 2026-11-09, no-oracle spec §4.2 R5's
 //!   Change, §4.14.1).
 //! - **R6** `--registry` is the registry the token's `ChainEnv` names (owner 2026-11-08); `keyRecord` is `--registry`'s `pqzKey[--ua][--key-version]` (`UAStore.Layout` slot 2, per version) and its code
@@ -449,7 +449,7 @@ impl Reader<'_> {
                 .ok_or("eth_getCode: not bytes")?,
         )
     }
-    /// R5 (owner 2026-11-09): the token answers `proofStore()` with 0 (NONE) or 1 (LOG) at this block, so it is of release 3h or
+    /// R5 (owner 2026-11-09): the token answers `proofStore()` with 0 (NONE), 1 (LOG) or 2 (NONE_FEE) at this block, so it is of release 3h or
     /// later (proof-path spec C9); a revert, an empty or any other answer is a release before 3h.
     fn release_3h(&self, token: &[u8; 20]) -> Result<(), String> {
         let call = json!({"to": hx(token), "data": hx(&keccak256(b"proofStore()")[..4])});
@@ -457,7 +457,7 @@ impl Reader<'_> {
             .ok()
             .and_then(|v| v.as_str().map(unhex));
         match answer {
-            Some(Ok(w)) if w.len() == 32 && w[..31] == [0; 31] && w[31] <= 1 => Ok(()),
+            Some(Ok(w)) if w.len() == 32 && w[..31] == [0; 31] && w[31] <= 2 => Ok(()),
             _ => Err("R5: the token is of a release before 3h (proofStore() does not answer); ua-rs reads release 3h only".into()),
         }
     }

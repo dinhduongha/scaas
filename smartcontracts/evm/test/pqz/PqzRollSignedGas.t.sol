@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {console2, Vm} from "forge-std/Test.sol";
 import {PqzSlots} from "./PqzState.t.sol";
+import {PqzOffchainBase} from "./helpers/PqzOffchainBase.sol";
 import {GasBurner, _qm1BlobCode} from "./PqzStateGas.t.sol";
 import {SlhStandIn, PQZ_UID} from "./helpers/PqzRegistryBase.sol";
 import {PqzCt} from "../../src/pqz/PqzCt.sol";
@@ -75,6 +76,12 @@ abstract contract PqzRollSignedGasBase is PqzSlots {
         for (uint8 i; i < n; ++i) {
             ids[i] = _mldsaUA(nextSeed++);
         }
+        return _msigOf(ids);
+    }
+
+    /// The same `msig` over registered `mldsa65` UAs.
+    function _msigOf(bytes32[] memory ids) internal returns (bytes32 ua, bytes memory auth) {
+        uint256 n = ids.length;
         for (uint256 i = 1; i < n; ++i) {
             for (uint256 j = i; j > 0 && ids[j - 1] > ids[j]; --j) {
                 (ids[j - 1], ids[j]) = (ids[j], ids[j - 1]);
@@ -252,6 +259,142 @@ contract PqzRollSignedGasTest is PqzRollSignedGasBase {
 
     function test_rollSigned_msig_uaExecute() public {
         _pinned("msig 2-of-2 mldsa65 (precompile)", true, true, ML65_SIG);
+    }
+}
+
+/// @notice MOK-0016: what the largest `msig` this registry's bounds admit (`n`-of-`n` `mldsa65`: registration's, `_pqzHolder`'s) pays to act on
+///         an opening token with an auditor, against `2^24`: a signed rollover of `ROLL_MAX` entries with `ROLL_MAX` marks, and
+///         an op 1 with the auditor (the set's split proof length). Relayed full transactions, the prices `PqzRollSignedGasTest`'s.
+///         `_pqzHolder`'s counts the cheapest debit (CTR-PQZ-0012), so a row may be over: a measurement, logged as `MSIGMAX`.
+contract PqzMsigMaxGasTest is PqzRollSignedGasBase, PqzOffchainBase {
+    uint256 internal constant TX = uint256(1) << 24;
+    bytes32 internal big;
+    bytes internal bigAuth;
+    uint256 internal bigN;
+    string internal boundBy; // the refusal of the next larger one
+
+    function setUp() public {
+        vm.pauseGasMetering();
+        _offStack();
+        (vMode, vUA, vOwnKey, vOpening) = (PqzCore.OFFCHAIN, vA, true, true);
+        tok = _newToken("msigmax");
+        (vMode, vUA, vOwnKey, vOpening) = (0, bytes32(0), false, false);
+        fee = _mldsaUA(50);
+        _fund(fee);
+        bytes32[] memory all = new bytes32[](80);
+        for (uint8 i; i < 80; ++i) {
+            all[i] = _mldsaUA(nextSeed++);
+        }
+        for (uint256 n = 2; n <= 80; ++n) {
+            bytes32[] memory ids = new bytes32[](n);
+            for (uint256 i; i < n; ++i) {
+                ids[i] = all[i];
+            }
+            try this.admit(ids) returns (bytes32 ua, bytes memory auth) {
+                (big, bigAuth, bigN) = (ua, auth, n);
+            } catch (bytes memory err) {
+                // the registry's own bounds: the holder's (a debit fits) or, met first, the registration's (an authorization fits)
+                bytes4 r = bytes4(err);
+                assertTrue(
+                    r == IUARegistry.UAPqzHolder.selector || r == IUARegistry.UAKeyData.selector, "refused by a bound"
+                );
+                boundBy = r == IUARegistry.UAPqzHolder.selector ? "UAPqzHolder" : "UAKeyData(msig)";
+                break;
+            }
+        }
+        assertGt(bigN, 2, "wider than the 2-of-2 ROLL_MAX is sized on");
+        assertLt(bigN, 80, "the bound was reached");
+        vm.resumeGasMetering();
+    }
+
+    function _burners() internal override {
+        vm.etch(ML65, address(new GasBurner(151_718 - 2_900)).code);
+    }
+
+    /// The `msig` and its record on the token, or the registry's refusal.
+    function admit(bytes32[] memory ids) external returns (bytes32 ua, bytes memory auth) {
+        (ua, auth) = _msigOf(ids);
+        _record(ua, auth);
+    }
+
+    function _row(string memory op, bool ua, uint256 g) internal view {
+        assertGt(g, bigN * 148_818, "every member's signature is in the figure");
+        console2.log(
+            string.concat(
+                "MSIGMAX ",
+                PqzSet.NAME,
+                " | ",
+                vm.toString(bigN),
+                "-of-n mldsa65 | ",
+                op,
+                ua ? " | uaExecute" : " | mtxExecute",
+                " | regular ",
+                vm.toString(g),
+                g <= TX ? " | fits 2^24" : " | OVER 2^24",
+                " | n + 1: ",
+                boundBy
+            )
+        );
+    }
+
+    function test_msigMax_rollOverSigned() public {
+        _seed(big, PRE + 2 * RM, _qm1BlobCode());
+        vm.roll(block.number + 100);
+        tok.mtxPrepareAcc(big, 0, 0);
+        tok.mtxPrepareAcc(big, 0, 1);
+        tok.mtxRollOverSigned(
+            big, 0, uint64(PRE), new uint64[](0), uint64(block.number + 1000), UACall.auth(big, bigAuth)
+        );
+        bytes memory data = _call(big, bigAuth, RM);
+        for (uint256 k; k < 2; ++k) {
+            uint256 snap = vm.snapshotState();
+            uint256 g = _fullTx(k == 1, ML65_SIG, data);
+            vm.revertToState(snap);
+            _row(string.concat("roll ", vm.toString(RM), " + ", vm.toString(RM), " marks"), k == 1, g);
+        }
+    }
+
+    function test_msigMax_op1Auditor() public {
+        _shieldOn(tok, big, 100);
+        vm.roll(block.number + 1);
+        IPqzToken.PqzTransferArgs memory a = _ts(_payload(1, 0, big, alice, bytes32(0), _out(61, true), ""));
+        a.uFrom = _blob(68, PqzCt.PK);
+        (a.openingTo, a.openingAuditor) = (_open(61), _open(64));
+        bytes memory proof = _proof(vm.envOr("PQZ_PROOF_TXS", uint256(61_276)));
+        for (uint256 k; k < 2; ++k) {
+            bytes32 b = k == 1 ? tok.envelopeBinding(_envU()) : _addrBinding(tok, _envM());
+            IPqzToken.PqzSignedVerdict memory sv =
+                _sign(tok, VKEY, _verdict(tok, tok.transferSingleStatement(a, b), proof));
+            bytes memory data =
+                abi.encodeCall(IPqzToken.mtxConfidentialTransferSingle, (a, proof, UACall.auth(big, bigAuth), "", sv));
+            uint256 snap = vm.snapshotState();
+            uint256 g = _fullTx(k == 1, ML65_SIG, data);
+            vm.revertToState(snap);
+            _row(string.concat("op 1, auditor, proof ", vm.toString(proof.length), " B"), k == 1, g);
+        }
+    }
+
+    /// `_fullTx`'s two envelopes, without `data` (the binding covers every other field).
+    function _envU() internal view returns (MetaTxLib.UAMetaTransaction memory u) {
+        (u.from, u.validUntil, u.mode, u.fee) = (fee, block.timestamp + 1 hours, MetaTxLib.MODE_FEE_FIXED, 7);
+    }
+
+    function _envM() internal view returns (MetaTxLib.MetaTransaction memory m) {
+        (m.from, m.validUntil, m.mode, m.fee) = (vm.addr(RKEY), block.timestamp + 1 hours, MetaTxLib.MODE_FEE_FIXED, 7);
+    }
+
+    function _open(uint256 seed) internal pure returns (IPqzToken.PqzOpening memory o) {
+        (o.mlkemCt, o.x25519Eph, o.sealedSeed) =
+        (_blob(seed, PqzCore.MLKEM_CT), keccak256(abi.encode("eph", seed)), _blob(seed + 1, PqzCore.SEALED_SEED));
+    }
+
+    /// Pseudo-random bytes: the calldata price of a real proof.
+    function _proof(uint256 n) internal pure returns (bytes memory p) {
+        p = new bytes(n);
+        for (uint256 i; i < n; i += 32) {
+            bytes32 w = keccak256(abi.encode("proof", i));
+            assembly ("memory-safe") { mstore(add(add(p, 32), i), w) }
+        }
     }
 }
 

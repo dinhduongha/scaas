@@ -2219,9 +2219,10 @@ Zether envelopes (`metatx`/`ua_metatx` jobs naming a PQ Zether token are never e
 ## 23. Anonymity pool (`zetherPool`)
 
 **Status: BUILT on branch `zether-pool-l2` (the Zether anonymity design's L2 plan, `superpowers/plans/2026-12-05-zether-anonymity-l2.md`,
-Tasks 1–27, 31 (Step 0, Step 1) and 35, and Task 32's measurable rows), UNAUDITED; the release's anvil e2e (Task 31
-Steps 2–4), the integrated-maximum gas row, the on-chain group (Task 36) and
-[ZAP-0010's sender counter](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0010) are SPECIFIED.** The rules are the spec's ([L2 contract](../superpowers/specs/2026-11-30-zether-anonymity-contract.md), ZAP-0001 … ZAP-0085; the
+Tasks 1–27, 31 (Step 0, Step 1) and 35, Task 32's measurable rows, and Task 18's follow-up,
+[ZAP-0010's sender counter](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0010)), UNAUDITED; the
+release's anvil e2e (Task 31 Steps 2–4), the integrated-maximum gas row, the on-chain group (Task 36) and the auditor's
+reader of that counter ([ZAP-0074](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#deposit-auditor-read)) are SPECIFIED.** The rules are the spec's ([L2 contract](../superpowers/specs/2026-11-30-zether-anonymity-contract.md), ZAP-0001 … ZAP-0085; the
 [overview](../superpowers/specs/2026-11-30-zether-anonymity.md)); this section names what is built and where, and restates
 no rule.
 

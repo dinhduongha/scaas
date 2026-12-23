@@ -1,6 +1,6 @@
 # Zether anonymity: L2, the contract layer
 
-**Status:** SPECIFIED; ZAP-0010's sender counter is not built. EVM built on branch `zether-pool-l2` (its L2 plan, Tasks 1–27 and 35; the release deploy, the gas rows
+**Status:** SPECIFIED; ZAP-0010's sender counter is BUILT in the EVM (L2 plan, the follow-up to Task 18; UNAUDITED), its auditor's reader is not. EVM built on branch `zether-pool-l2` (its L2 plan, Tasks 1–27 and 35; the release deploy, the gas rows
 and the on-chain group are that plan's Tasks 31, 32 and 36, not built; [zether.md §23](../../contracts/zether.md#23-anonymity-pool-zetherpool)); the BLS12-381 verifiers, the CP construction and the Σ links are new code,
 **UNAUDITED**. Layer L2 of the Zether anonymity design (owner 2026-12-01: one file per layer); the overview,
 [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md), holds the rulings (§1), the scope and the shared Zether
@@ -245,7 +245,7 @@ sendCounter (u64)`,
 three slots. `ref` is the `entryRef` of a hidden deposit (its salt is `t.salt`, kept in its record `R`) and `denomination (u64) ‖ salt (bytes16)`
 of a public one. A label already present reverts `LabelTaken`.
 
-**Sender counter (SPECIFIED).** On a hidden deposit ZAP-0016 stores the checked `t.sendCounter` used for the
+**Sender counter (BUILT, UNAUDITED; the auditor's reader of it, ZAP-0074, is SPECIFIED).** On a hidden deposit ZAP-0016 stores the checked `t.sendCounter` used for the
 label and `entryRef`, before the sender's increment. On a public deposit the field is zero. Only `source`
 distinguishes the two, since a hidden deposit can use counter zero. The field fits after `excluded` in slot
 three (byte offset 10). Both `poolDeposit` and the ordered `poolDeposits` page return it as a named field.
