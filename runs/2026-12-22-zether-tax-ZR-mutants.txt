@@ -1,0 +1,41 @@
+# ZR mutants at commit eab412f9e (name | outcome | test)
+bits-of-the-range-check-unwiped | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test secret_heap -- no_secret_is_freed_unwiped
+bits-of-the-proof-grown | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test secret_heap -- no_secret_is_freed_unwiped
+witness-lengths-unchecked | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- witness_lengths_checked
+short-generators-a-verdict | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_roundtrip
+clientkeys-hole-skipped | killed | node --test --test-name-pattern='the statement' test/zether-tax.test.js
+token-rules-in-the-verifier | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_token_rules_are_not_the_verifiers
+a-stale-balance-named-below | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_refused_before_the_salt
+without-E1 | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_sigma_fixtures
+without-E2 | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_sigma_fixtures
+without-E3 | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_sigma_fixtures
+without-E4 | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_sigma_fixtures
+without-E5 | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_sigma_fixtures
+without-E6 | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_sigma_fixtures
+without-E6Prime | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_sigma_fixtures
+without-E7 | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_every_part_bound
+without-E8 | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_every_part_bound
+D_out-zero-taken | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_shape_fixtures
+key-zero-taken | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_shape_fixtures
+D_aud-zero-taken | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_shape_fixtures
+shared-copy-with-leg-0-alone | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_shape_fixtures
+shared-C_aud-taken | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_shape_fixtures
+C_aud-without-the-auditor | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_shape_fixtures
+D_aud-without-the-auditor | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_shape_fixtures
+A_aud-without-the-auditor | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_shape_fixtures
+A_Daud-without-the-auditor | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_shape_fixtures
+z_t-without-the-auditor | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_shape_fixtures
+op-tag-unread | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_decoder_fixtures
+id-unread | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_decoder_fixtures
+length-unread | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_decoder_fixtures
+blindings-zero | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_built_statement
+one-blinding | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_built_statement
+salt-without-the-amounts | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_salt_hedged
+salt-without-the-block | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_salt_hedged
+salt-without-the-class | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_salt_hedged
+memo-hash-over-the-sealed-part | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_built_statement
+memo-with-the-other-auditor-flag | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_built_statement
+record-copies-swapped | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_built_statement
+auditor-left-out-kept | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_built_statement
+balance-check-variable-time | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test secret_mul -- every_x_multiplication
+39 mutants, 39 killed, 0 survived (0 killed elsewhere), 0 not loaded

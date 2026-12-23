@@ -1,0 +1,9 @@
+# Z4 mutants at commit b574cd391 (name | outcome | test)
+verifier-without-proof-1 | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_wrap_rows
+verifier-without-proof-2 | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_wrap_rows
+verifier-without-proof-3 | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_wrap_rows
+decoder-without-the-rate-bound | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_decoder_fixtures
+decoder-without-the-fee-bound | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_decoder_fixtures
+decoder-without-the-floor-bound | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_decoder_fixtures
+header-fee-out-of-the-balance | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_negative -- tax_decoder_fixtures
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -1,0 +1,13 @@
+# Z5 mutants at commit eab412f9e (name | outcome | test)
+label-of-s-reused | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_build -- tax_env_seed_apart
+context-without-the-second-envelope | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_build -- tax_salt_covers_envelope
+context-without-the-role | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_build -- tax_salt_covers_envelope
+context-without-the-recipient | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_build -- tax_salt_covers_envelope
+context-without-kemVersion | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_build -- tax_salt_covers_envelope
+context-without-kemPk | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_build -- tax_salt_covers_envelope
+context-without-the-reference | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_build -- tax_salt_covers_envelope
+builder-role-0-for-both | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_build -- tax_salt_covers_envelope
+reader-fills-N | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_build -- tax_commands
+commitment-uncompared | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_build -- tax_envelope_rows
+coins-without-payId | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_build -- tax_envelope_rows
+11 mutants, 11 killed, 0 survived (0 killed elsewhere), 0 not loaded
