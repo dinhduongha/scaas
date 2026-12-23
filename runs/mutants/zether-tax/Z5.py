@@ -52,7 +52,7 @@ TASKS["Z5"] = [
     ),
     (
         "commitment-uncompared",
-        [(BUILD, "        (r.pay_id() == *self.pay_id).then_some(r)\n", "        Some(r)\n")],
+        [(BUILD, "        r.commits_to(self.pay_id).then_some(r)\n", "        Some(r)\n")],
         zp("--test tax_build", "tax_envelope_rows"),
         "another commitment",
     ),

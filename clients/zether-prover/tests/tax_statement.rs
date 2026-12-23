@@ -2,11 +2,10 @@
 //! `Z_TX_TAX`'s statement, decoder, range list and rule (spec 2026-12-22-zether-taxed-payment, ZTX-0010, ZTX-0011, ZTX-0013,
 //! ZTX-0001) against `smartcontracts/vectors/zether/tax_{ids,ranges}.json` and the shared `tax/rule.json` (PTX-0013).
 
-use ark_ff::Zero;
 use rand_chacha::rand_core::{RngCore, SeedableRng};
 use rand_chacha::ChaCha20Rng;
 use serde_json::Value;
-use zether_prover::curve::{encode_scalar, keccak256, ua_of, Bls12381, Fr, G};
+use zether_prover::curve::{encode_scalar, keccak256, ua_of, Bls12381, Fr};
 use zether_prover::tax::{
     is_wide, op_tag_tax, proof_system_id_tax, Amounts, Block, Range, Ranges, TaxStatement, PPM, W64,
 };
@@ -113,7 +112,7 @@ fn tax_statement_len() {
         assert_eq!(st.encode(), b);
         assert_eq!(st.legs.len(), m);
         assert_eq!(st.auditor_on(), r["auditorOn"] == true);
-        st.token_rules(&G::<C>::zero()).unwrap();
+        st.token_rules(&st.y_a).unwrap();
         assert_eq!(st.block.payee, ua_of::<C>(&st.legs[0].y_t));
         // R = salt ‖ B_0 ‖ B_1 ‖ [B_2] (ZTX-0023)
         assert_eq!(st.record().len(), if m == 2 { 1_296 } else { 1_936 });

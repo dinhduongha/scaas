@@ -13,8 +13,8 @@ use zether_prover::bulletproofs::Gens;
 use zether_prover::curve::{generator, Fr, G};
 use zether_prover::tax::{Check, TaxStatement, W64};
 use zether_prover::tax_fixtures::{
-    decoder_cases, equal_key_cases, forged, fr, key, payment, rule_cases, shape_cases, sigma_cases,
-    token_rule_pairs, wrap_cases, Case, Pair,
+    decoder_cases, equal_key_cases, forged, fr, key, payment, rule_cases, shape_cases, shift_cases,
+    sigma_cases, token_rule_pairs, wrap_cases, Case, Pair,
 };
 use zether_prover::tax_proof::hooks::{verify_without, Forge};
 use zether_prover::tax_proof::{prove_tax, verify_tax};
@@ -36,7 +36,9 @@ fn run(g: &Gens<C>, c: &Case) {
     verify_tax(g, st, pr).unwrap_or_else(|e| panic!("{}: its control: {e}", c.id));
     let e = only(g, &c.bad, c.check, &c.id);
     let want = match c.check {
-        Check::Range(_) | Check::Sigma(_) | Check::ProofWithoutAuditor => ZError::Verify(c.refusal),
+        Check::Range(_) | Check::Shift(_) | Check::Sigma(_) | Check::ProofWithoutAuditor => {
+            ZError::Verify(c.refusal)
+        }
         _ => ZError::BadStatement(c.refusal),
     };
     assert_eq!(e, want, "{}", c.id);
@@ -207,7 +209,16 @@ fn tax_equal_key_fixtures() {
 fn tax_sigma_fixtures() {
     let g = Gens::<C>::wide();
     let cases = sigma_cases(&g);
-    assert_eq!(cases.len(), 7);
+    assert_eq!(cases.len(), 4 + 3 * 3);
+    cases.iter().for_each(|c| run(&g, c));
+}
+
+/// ZTX-0013: each shift applied to the commitment its proof is checked on (`test_shiftApplied` in forge reads the same rows).
+#[test]
+fn tax_shift_fixtures() {
+    let g = Gens::<C>::wide();
+    let cases = shift_cases(&g);
+    assert_eq!(cases.len(), 3);
     cases.iter().for_each(|c| run(&g, c));
 }
 
@@ -217,7 +228,7 @@ fn tax_sigma_fixtures() {
 fn tax_shape_fixtures() {
     let g = Gens::<C>::wide();
     let cases = shape_cases(&g);
-    assert_eq!(cases.len(), 3 + 6 + 12 + 3);
+    assert_eq!(cases.len(), 3 + 5 + 6 + 12 + 3);
     cases.iter().for_each(|c| run(&g, c));
     let c = cases.iter().find(|c| c.id == "D_aud_2 = D_aud_1").unwrap();
     let st = TaxStatement::<C>::decode(&c.bad.0).unwrap();
@@ -234,10 +245,10 @@ fn tax_shape_fixtures() {
 fn tax_token_rules_are_not_the_verifiers() {
     let g = Gens::<C>::wide();
     let pairs = token_rule_pairs(&g);
-    assert_eq!(pairs.len(), 10);
+    assert_eq!(pairs.len(), 11);
     for (id, (st, pr)) in pairs {
         verify_tax(&g, &st, &pr).unwrap_or_else(|e| panic!("{id}: the verifier refuses it: {e}"));
-        let r = TaxStatement::<C>::decode(&st).and_then(|s| s.token_rules(&G::<C>::zero()));
+        let r = TaxStatement::<C>::decode(&st).and_then(|s| s.token_rules(&key(9).y));
         assert!(r.is_err(), "{id}: no token rule refuses it");
     }
 }

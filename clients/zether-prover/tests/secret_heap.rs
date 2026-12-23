@@ -188,6 +188,33 @@ fn no_secret_is_freed_unwiped() {
             }),
         ));
     }
+    // a recipient's KEM seed read by the opening command (review OS-1): decoded into its array, never a freed copy
+    #[cfg(feature = "hazmat")]
+    {
+        let kem_seed: [u8; 96] =
+            core::array::from_fn(|i| (i as u8).wrapping_mul(53).wrapping_add(7));
+        let req = serde_json::json!({
+            "curve": "bls12381", "chainId": 31337, "chainUid": format!("0x{}", hex::encode([0x24u8; 32])),
+            "token": format!("0x{}", hex::encode([0x11u8; 20])),
+            "taxedEntry": {"fromUA": format!("0x{}", hex::encode([1u8; 32])), "sendCounter": 3, "taxClass": 2,
+                "feeLeg": false, "auditorOn": false, "envelopePayee": true, "envelopeTax": false,
+                "payId": format!("0x{}", hex::encode([2u8; 32]))},
+            "role": 0, "kemVersion": "3", "envelope": format!("0x{}", hex::encode([0u8; 1_680])),
+            "recipientUA": format!("0x{}", hex::encode([3u8; 32])), "kemSeed": format!("0x{}", hex::encode(kem_seed)),
+        })
+        .to_string();
+        let mut answer = String::new();
+        hits.push((
+            "openPayEnvelope's kemSeed",
+            freed_holding(kem_seed[..32].try_into().unwrap(), || {
+                answer = zether_prover::api::call("openPayEnvelope", &req).unwrap();
+            }),
+        ));
+        assert_eq!(
+            answer, r#"{"reference":null}"#,
+            "the command ran to its answer"
+        );
+    }
     #[cfg(feature = "hazmat")]
     {
         use zether_prover::schnorr::{

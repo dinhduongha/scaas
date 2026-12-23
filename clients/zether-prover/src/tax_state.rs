@@ -64,7 +64,7 @@ pub struct TaxedCredit {
     pub pay_id: [u8; 32],
 }
 
-/// The keys `Y_j` of a taxed record `R = salt ‖ B_0 ‖ B_1 ‖ [B_2]`, its length and shared `D_out` checked.
+/// The keys `Y_j` of a taxed record `R = salt ‖ B_0 ‖ B_1 ‖ [B_2]`, its length checked.
 fn record_legs<C: ZCurve>(e: &TaxedEntry, record: &[u8]) -> Result<Vec<[G<C>; 3]>, ZError> {
     let (p, m) = (point_len::<C>(), 2 + usize::from(e.fee_leg));
     if record.len() != 16 + 5 * p * m {

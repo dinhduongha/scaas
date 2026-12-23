@@ -286,6 +286,51 @@ pub fn decoder_cases(g: &Gens<C>) -> Vec<Case> {
     cases
 }
 
+/// ZTX-0013: per shift of rows 1 to 3 (`[minAmt]G`, `[T_lo]G` at `ρ_lo = 0`, `[F_lo]G` at `p_lo = 0`) a proof made for the
+/// commitment without it: proven over words with the floor at 0, then the statement's word set, so the transcript holds the
+/// floor and the range proof does not. The control is the same proof over the words it was made for.
+pub fn shift_cases(g: &Gens<C>) -> Vec<Case> {
+    let max = W64 - 1;
+    // (row, the block proven, the word index of the floor, its value in the statement)
+    let rows: [(u8, &str, Block, usize, u128); 3] = [
+        (
+            1,
+            "minAmt",
+            terms([100_000, 0, 1_000_000, max], 0, None),
+            23,
+            500,
+        ),
+        (2, "T_lo", terms([0, 0, 1_000_000, max], 0, None), 20, 5),
+        (
+            3,
+            "F_lo",
+            terms([0, 0, 1_000_000, max], 0, Some([0, 0])),
+            25,
+            7,
+        ),
+    ];
+    rows.into_iter()
+        .enumerate()
+        .map(|(i, (row, what, b, word, v))| {
+            let p = payment(&b, amounts_of([1_000, 100, 50]), true, 60);
+            let mut w = [0u8; 32];
+            w[16..].copy_from_slice(&v.to_be_bytes());
+            let seed = 900 + i as u64;
+            let bad = Forge {
+                words: vec![(word, w)],
+                ..Forge::default()
+            };
+            Case {
+                id: format!("{what} unshifted"),
+                check: Check::Shift(row),
+                refusal: MERGED,
+                bad: forged(g, &p, bad, seed),
+                control: forged(g, &p, Forge::default(), seed),
+            }
+        })
+        .collect()
+}
+
 fn amounts_of(v: [u128; 3]) -> Amounts {
     let [n, t, f] = v;
     Amounts { n, t, f, fee: 0 }
@@ -322,7 +367,6 @@ pub fn sigma_cases(g: &Gens<C>) -> Vec<Case> {
                 st.acc.c -= delta * w.x;
             }),
         ),
-        (E3, Box::new(move |st, _| st.legs[0].c_out += delta)),
         (
             E4,
             Box::new(move |st, w| {
@@ -332,21 +376,43 @@ pub fn sigma_cases(g: &Gens<C>) -> Vec<Case> {
             }),
         ),
         (E5, Box::new(move |_, w| w.b_prime += fr(5))),
-        (E6, Box::new(move |st, _| st.legs[1].c_aud += delta)),
-        (E6Prime, Box::new(move |st, _| st.legs[2].d_aud += delta)),
     ];
+    // E3, E6 and E6′ hold per leg: one negative on each leg (review OA-1)
+    let mut legs: Vec<(String, Equation, Edit<C>)> = Vec::new();
+    for j in 0..3usize {
+        legs.push((
+            format!("E3_{j}"),
+            E3,
+            Box::new(move |st, _| st.legs[j].c_out += delta),
+        ));
+        legs.push((
+            format!("E6_{j}"),
+            E6,
+            Box::new(move |st, _| st.legs[j].c_aud += delta),
+        ));
+        legs.push((
+            format!("E6Prime_{j}"),
+            E6Prime,
+            Box::new(move |st, _| st.legs[j].d_aud += delta),
+        ));
+    }
+    let edits: Vec<(String, Equation, Edit<C>)> = edits
+        .into_iter()
+        .map(|(e, f)| (format!("{e:?}"), e, f))
+        .chain(legs)
+        .collect();
     let p = plain_payment(true);
     let control = forged(g, &p, Forge::default(), 700);
     edits
         .into_iter()
         .enumerate()
-        .map(|(i, (e, edit))| {
+        .map(|(i, (id, e, edit))| {
             let how = Forge {
                 edit: Some(edit),
                 ..Forge::default()
             };
             Case {
-                id: format!("{e:?}"),
+                id,
                 check: Check::Sigma(e),
                 refusal: MERGED,
                 bad: forged(g, &p, how, 701 + i as u64),
@@ -411,6 +477,43 @@ pub fn shape_cases(g: &Gens<C>) -> Vec<Case> {
             edit(Box::new(move |st, w| copy(st, w, 1, zero()))),
         ),
     ];
+    // every key and every leg's D_aud (review OA-1): Y_f, then Y_1 and Y_2 beside Y_0 above; D_aud_0 and D_aud_2
+    rows.push((
+        "Y_f = O",
+        true,
+        Check::KeyZero,
+        "Y = O",
+        edit(Box::new(move |st, w| {
+            // the sender's key O and x = 0: its debit and account without their Y_f parts, so E1 and E5 hold
+            st.acc.c -= st.acc.d * w.x;
+            st.c_deb -= st.y_f * w.s;
+            st.y_f = o();
+            w.x = zero();
+        })),
+    ));
+    for j in [1usize, 2] {
+        let id = ["", "Y_1 = O", "Y_2 = O"][j];
+        rows.push((
+            id,
+            true,
+            Check::KeyZero,
+            "Y = O",
+            edit(Box::new(move |st, w| {
+                st.legs[j].y_t = o();
+                st.legs[j].c_out = base() * w.v[j];
+            })),
+        ));
+    }
+    for j in [0usize, 2] {
+        let id = ["D_aud_0 = O", "", "D_aud_2 = O"][j];
+        rows.push((
+            id,
+            true,
+            Check::DAudZero,
+            "auditor on but D_aud = O",
+            edit(Box::new(move |st, w| copy(st, w, j, zero()))),
+        ));
+    }
     for (j, k) in [(1, 0), (2, 0), (2, 1)] {
         let id = [
             "D_aud_1 = D_aud_0",
@@ -525,6 +628,15 @@ pub fn token_rule_pairs(g: &Gens<C>) -> Vec<(&'static str, Pair)> {
         (
             "a recipient",
             Box::new(|st, _| st.header.recipient = [1; 32]),
+        ),
+        (
+            "copies under a key that is not the token's",
+            Box::new(|st, w| {
+                st.y_a = key(8).y;
+                for (l, (v, t)) in st.legs.iter_mut().zip(w.v.iter().zip(&w.t)) {
+                    l.c_aud = generator::<C>() * v + st.y_a * t;
+                }
+            }),
         ),
     ];
     let mut pairs: Vec<_> = rows

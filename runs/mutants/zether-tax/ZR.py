@@ -18,7 +18,9 @@ def off(name, on, case, test=SHAPE):
 
 def equation(e):
     line = f"if on(Equation::{e}) {{"
-    return (f"without-{e}", [(PROOF, line, line.replace("if on", "if false && on"))], neg("tax_sigma_fixtures"), f"{e}: ACCEPTED")
+    # E3, E6 and E6′ have a row per leg (review OA-1): leg 0's names the kill
+    case = f"{e}_0" if e in ("E3", "E6", "E6Prime") else e
+    return (f"without-{e}", [(PROOF, line, line.replace("if on", "if false && on"))], neg("tax_sigma_fixtures"), f"{case}: ACCEPTED")
 
 
 TASKS["ZR"] = [
@@ -40,7 +42,7 @@ TASKS["ZR"] = [
     ),
     (
         "short-generators-a-verdict",
-        [(PROOF, 'ZError::Generators("a 128-bit', 'ZError::BadStatement("a 128-bit')],
+        [(PROOF, 'ZError::Generators(\n            "fewer generators', 'ZError::BadStatement(\n            "fewer generators')],
         proofs("tax_roundtrip"),
         "the caller's fault, no verdict",
     ),

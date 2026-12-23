@@ -139,10 +139,18 @@ fn bytes(v: &Value, k: &str) -> R<Vec<u8>> {
     hex::decode(s.strip_prefix("0x").unwrap_or(s)).map_err(|_| format!("`{k}` is not hex"))
 }
 
+/// Decoded straight into its array: no heap copy of a secret field (a KEM seed) is freed unwiped.
 fn fixed<const N: usize>(v: &Value, k: &str) -> R<[u8; N]> {
-    bytes(v, k)?
-        .try_into()
-        .map_err(|_| format!("`{k}` must be {N} bytes"))
+    let s = get(v, k)?
+        .as_str()
+        .ok_or_else(|| format!("`{k}` must be a hex string"))?;
+    let s = s.strip_prefix("0x").unwrap_or(s);
+    if s.len() != 2 * N {
+        return Err(format!("`{k}` must be {N} bytes"));
+    }
+    let mut o = [0u8; N];
+    hex::decode_to_slice(s, &mut o).map_err(|_| format!("`{k}` is not hex"))?;
+    Ok(o)
 }
 
 fn opt_fixed<const N: usize>(v: &Value, k: &str) -> R<[u8; N]> {
@@ -525,6 +533,16 @@ fn envelope_role(v: &Value) -> R<Role> {
     }
 }
 
+/// A reference with a schema other than 0 or a body that is not empty: not the simple `PayMeta{salt, payNo}`.
+fn meta_beyond_simple(r: &Value) -> bool {
+    let schema = r.get("schema").filter(|x| !x.is_null());
+    let body = r.get("body").filter(|x| !x.is_null());
+    let zero =
+        |x: &Value| x.as_u64() == Some(0) || x.as_str().is_some_and(|s| s == "0" || s == "0x0");
+    let empty = |x: &Value| x.as_str().is_some_and(|s| s.is_empty() || s == "0x");
+    schema.is_some_and(|x| !zero(x)) || body.is_some_and(|x| !empty(x))
+}
+
 fn reference_json(r: &PayRef) -> Value {
     json!({"salt": hx(&r.salt), "payNo": hx(&r.pay_no)})
 }
@@ -534,7 +552,8 @@ fn reference_json(r: &PayRef) -> Value {
 /// `relayFee`, each `{ua, yTo, amount}` (the UA the payment is for and the key it is encrypted to, refused when they differ);
 /// `tokenAuditor` (the token's key, absent without one) and `auditor` (whether this payment carries the copies); `payId`,
 /// with `reference` `{salt, payNo}` and `envelopes` `[{role, kemVersion, kemPk}]` when one is sealed. A builder's refusal is
-/// its name alone (PTX-0012). `memo` is the stored `salt ‖ sealedMemo`.
+/// its name alone (PTX-0012). `memo` is the stored `salt ‖ sealedMemo`. Every `amount`, `balance` and `fee` is in shielded
+/// units (an invoice's base units divided by the token's `shieldScale`).
 pub(crate) fn prove_tax_with<C: ZCurve, Rn: RngCore + CryptoRng>(
     gens: &Gens<C>,
     given: Option<&ZetherKey<C>>,
@@ -560,6 +579,8 @@ pub(crate) fn prove_tax_with<C: ZCurve, Rn: RngCore + CryptoRng>(
     let t = get(v, "terms")?;
     let reference = match v.get("reference").filter(|x| !x.is_null()) {
         None => None,
+        // PTX-0011, PTX-0012: an envelope carries the simple reference alone; a schema or a body is a full `PayMeta`
+        Some(r) if meta_beyond_simple(r) => return Err("PAY_ENVELOPE_META".into()),
         Some(r) => Some(PayRef {
             salt: fixed(r, "salt")?,
             pay_no: fixed(r, "payNo")?,

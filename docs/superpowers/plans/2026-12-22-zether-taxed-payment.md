@@ -561,7 +561,7 @@ ZTX-0016 (the verifier's refusals), ZTX-0025 (row 1; the role view).
 - The decoder runs before any scalar is formed and checks every range the integer argument uses, the header fee's
   among them. The combination scalars are those of ZTX-0013 for the decoded words; a shift is applied to the
   commitment its proof is checked on; proofs 2 and 3 are in every list.
-- The six key pairs are refused by their bytes; `Y_j = O`, `D_out = O`, `D_aud_j = O` and an auditor copy that any two
+- The six key pairs are refused by their bytes; `Y_f` or `Y_j = O`, `D_out = O`, `D_aud_j = O` and an auditor copy that any two
   legs share (each of the three pairs, `C_aud` and `D_aud`) are refused.
 - **Without the auditor (`Y_a = O`)** every `C_aud_j`, `D_aud_j`, `A_aud_j` and `A_Daud_j` is `O` and every `z_tj` is 0, else
   refused: no equation reads these slots, so nothing else does. `A_aud_j = [k_vj]G` there would publish the amount.
@@ -578,7 +578,8 @@ ZTX-0016 (the verifier's refusals), ZTX-0025 (row 1; the role view).
 `test_blockWordOutOfRange_refused` (with the consistent fixtures of Task Z4), `test_widthBound`,
 `test_boundProofDropped`, `test_shiftApplied`, `test_equalKeys_eachPair` (the mutant's control recovers `N − T`),
 `test_auditorCopiesDistinct_tax`, `test_auditorOffLegFieldsRefused_tax` (each field of each leg, a proof made for the junk
-it carries), `test_sigmaEquations_eachHasAFixture`, `test_dOutZero_refused`, the `tax_wrap.json` rows.
+it carries), `test_sigmaEquations_eachHasAFixture` (E3, E6 and E6′ on each leg), `test_dOutZero_refused`, the `tax_wrap.json` rows, the
+list of every block of `tax_ranges.json` against the verifier's.
 
 - [ ] **Red:** the file against the absent contract.
 - [ ] **Green:** R-forge, R-size.
@@ -805,8 +806,8 @@ A field its form does not use is empty, 0 or `O`, else `BadPayload`.
 `test_equalParties_refused`, `test_unusedField_refused`, `test_eachBoundWordBound`,
 `test_legProofDropped_ledger`, `test_overspend_refused`, `test_taxToAccount`, `tax_related_keys_limit` (the
 payment lands); added by this plan: `test_feePayee_isBeneficiary_lands`, `test_zeroTax_lands`,
-`test_zeroPayeeKey_refused` and `test_zeroTaxKey_refused` (`net.yTo`, then `tax.yTo`, the point `O`: the statement
-decoder reads no point, so the token is the only guard; each is refused before the proof with the state hash
+`test_zeroPayeeKey_refused` and `test_zeroTaxKey_refused` (`net.yTo`, then `tax.yTo`, the point `O`: the token refuses it
+before the verifier's `KeyZero`, which stays beside it; each is refused before the proof with the state hash
 unchanged, `AccountNotRegistered` for the payee and, for the tax leg, step 2's refusal and then
 `AccountNotRegistered` with the account's slot written by the test; each beside the landing control).
 

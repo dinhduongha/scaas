@@ -378,7 +378,7 @@ fn tax_rows_verify() {
     let verify = |p: &Value| verify_tax(&g, &h(&p["statement"]), &h(&p["proof"]));
     let proofs = load("tax_proofs.json");
     let rows = proofs["rows"].as_array().unwrap();
-    assert_eq!(rows.len(), 16);
+    assert_eq!(rows.len(), 17);
     let mut forms = std::collections::BTreeSet::new();
     let word = |v: &Value| {
         let mut o = [0u8; 32];
@@ -459,7 +459,7 @@ fn tax_rows_verify() {
     assert_eq!(forms.len(), 4);
     let v = load("tax_negative.json");
     let mut n = 0;
-    for k in ["decoder", "rule"] {
+    for k in ["decoder", "rule", "shift"] {
         for r in v[k].as_array().unwrap() {
             verify(&r["control"]).unwrap_or_else(|e| panic!("{}: {e}", r["id"]));
             assert!(verify(&r["bad"]).is_err(), "{}", r["id"]);
@@ -481,7 +481,7 @@ fn tax_rows_verify() {
         assert!(verify(&r["bad"]).is_err(), "{}", r["id"]);
         n += 1;
     }
-    assert_eq!(n, 15 + 7 + 6 + 7 + 24 + 3);
+    assert_eq!(n, 15 + 7 + 3 + 6 + 13 + 29 + 3);
     let v = load("tax_transcript.json");
     let rows_t = v["rows"].as_array().unwrap();
     assert_eq!(rows_t.len(), 4);
@@ -545,7 +545,8 @@ fn tax_check_refuses_another_row() {
     for n in names {
         std::fs::copy(format!("{dir}/{n}.json"), t.join(format!("{n}.json"))).unwrap();
     }
-    // a row with another valid salt has the same length and other digits
+    // one hex digit of a salt changed, the same length (review ZT2-U3-5: this shows a one-byte edit refused, not that a
+    // whole row under another salt is)
     let p = t.join("tax_proofs.json");
     let text = std::fs::read_to_string(&p).unwrap();
     let at = text.find("\"salt\": \"0x").unwrap() + 11;

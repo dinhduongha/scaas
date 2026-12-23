@@ -392,10 +392,13 @@ fn tax_token_rules() {
     let (_, b, a) = settings().remove(4);
     let (st, _) = prove(&Gens::wide(), &payment(&b, a, true, 1), 4);
     let st = TaxStatement::<C>::decode(&st).unwrap();
-    let o = G::<C>::zero();
+    let o = st.y_a; // the token's auditor key
     st.token_rules(&o).unwrap();
     type Edit = (&'static str, fn(&mut TaxStatement<C>));
-    let edits: [Edit; 8] = [
+    let edits: [Edit; 9] = [
+        ("tax: an auditor key that is not the token's", |s| {
+            s.y_a = key(8).y
+        }),
         ("tax: a party word is not its key's UA", |s| {
             s.block.payee = [1; 32]
         }),
@@ -686,14 +689,19 @@ fn tax_built_statement() {
         let mut p = payment(&b, Amounts { fee: 3, ..a }, auditor, 1);
         p.token_auditor = key(9).y;
         p.block.pay_id = [0x71; 32];
+        // the caller's envHash is never taken: the token writes keccak of the envelopes, 32 zero bytes without one
+        p.block.env_hash = [0x5e; 32];
         let t = prove_tax(&g, &key(0), &p, &mut rng(10)).unwrap_or_else(|e| panic!("{e}"));
         let (st, w) = (&t.statement, &t.witness);
         verify_tax(&g, &st.encode(), &t.proof.encode()).unwrap();
         let mut h = st.header.clone();
         (h.salt, h.memo_hash) = (p.header.salt, p.header.memo_hash);
+        assert_eq!(st.block.env_hash, [0; 32], "no envelope: 32 zero bytes");
+        let mut block = p.block.clone();
+        block.env_hash = [0; 32];
         assert_eq!(
             (&h, &st.block, st.tax_class),
-            (&p.header, &p.block, p.tax_class)
+            (&p.header, &block, p.tax_class)
         );
         assert_ne!(st.header.salt, [0; 16]);
         assert_eq!(

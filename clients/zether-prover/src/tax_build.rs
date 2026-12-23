@@ -75,6 +75,12 @@ impl PayRef {
         ]))
     }
 
+    /// Whether this reference commits to `pay_id`: a salt that is not 0 (CTR-MTX-0026, as `MtxPipelineLib` and every
+    /// other reader of a payment reference) and its commitment. The one test of the builder, the sealer and the opener.
+    pub fn commits_to(&self, pay_id: &[u8; 32]) -> bool {
+        self.salt != [0u8; 32] && self.pay_id() == *pay_id
+    }
+
     fn plain(&self) -> Zeroizing<[u8; 64]> {
         let mut p = Zeroizing::new([0u8; 64]);
         p[..32].copy_from_slice(&self.salt);
@@ -153,7 +159,7 @@ impl EnvelopeContext<'_> {
             salt: plain.get(..32)?.try_into().ok()?,
             pay_no: plain.get(32..)?.try_into().ok()?,
         };
-        (r.pay_id() == *self.pay_id).then_some(r)
+        r.commits_to(self.pay_id).then_some(r)
     }
 }
 
@@ -211,11 +217,20 @@ pub fn seal_envelope(
     kem_pk: &[u8],
     r: &PayRef,
 ) -> Result<Vec<u8>, ZError> {
-    if r.pay_id() != *c.pay_id {
+    if !r.commits_to(c.pay_id) {
         return Err(ZError::BadStatement(
             "envelope: payId is not its reference's",
         ));
     }
+    seal_unchecked(seed, c, kem_pk, r)
+}
+
+fn seal_unchecked(
+    seed: &[u8; 32],
+    c: &EnvelopeContext,
+    kem_pk: &[u8],
+    r: &PayRef,
+) -> Result<Vec<u8>, ZError> {
     let (mut out, ss) = encapsulate(seed, c, kem_pk)
         .ok_or(ZError::BadStatement("envelope: not a scheme 1 KEM key"))?;
     let (plain, aad) = (r.plain(), c.aad());
@@ -280,8 +295,8 @@ pub fn env_hash(envelopes: &[Envelope]) -> [u8; 32] {
     keccak256(&b)
 }
 
-/// `seedPay` (ZTX-0004): its label is used by no other derivation, so an envelope's coins share nothing with `s`, a `t_j` or
-/// the memo key.
+/// `seedPay` (ZTX-0004): its label is used by no other derivation, so for the same chain UID and token an envelope's coins
+/// share nothing with `s`, a `t_j` or the memo key.
 pub fn seed_pay<C: ZCurve>(
     x: &Fr<C>,
     h: &Header,
@@ -345,4 +360,20 @@ pub fn kem_public_key(kem_seed: &[u8; 96]) -> Vec<u8> {
     let sk_x: [u8; 32] = kem_seed[64..].try_into().expect("32 bytes");
     let pk_x = MontgomeryPoint::mul_base_clamped(sk_x).to_bytes();
     [&[1u8][..], &ek, &pk_x].concat()
+}
+
+/// The sealer without its reference check, so that a test shows the opener refuses a pair that does not commit itself (a
+/// salt of 0, CTR-MTX-0026). Never in a product build.
+#[cfg(feature = "test-hooks")]
+pub mod hooks {
+    use super::*;
+
+    pub fn seal_any(
+        seed: &[u8; 32],
+        c: &EnvelopeContext,
+        kem_pk: &[u8],
+        r: &PayRef,
+    ) -> Result<Vec<u8>, ZError> {
+        seal_unchecked(seed, c, kem_pk, r)
+    }
 }

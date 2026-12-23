@@ -65,6 +65,8 @@ pub enum Check {
     Sigma(Equation),
     /// The range proof of table row 1 to 7 (ZTX-0013).
     Range(u8),
+    /// The shift of row 1, 2 or 3's commitment (`[minAmt]G`, `[T_lo]G`, `[F_lo]G`; ZTX-0013): the commitment formed without it.
+    Shift(u8),
 }
 
 /// The equations a changed response or point never singles out: each of their scalars is also in another equation. Only a
@@ -474,7 +476,7 @@ impl<C: ZCurve> TaxStatement<C> {
     /// | block 0, 1, 2: the parties | the token, from the keys | the word is the key's UA (ZTX-0011, Block); `taxAccountOf(payee)` (ZTX-0022 step 2) | not the key's UA |
     /// | block 3 to 9: the terms | the caller | equal to state (ZTX-0022 step 2); the verifier's ranges beside it | |
     /// | block 10, 11, class: `payId`, `envHash`, `taxClass` | the caller; the token; the caller | ZTX-0022 steps 4 and 2; the class's range is the verifier's too | |
-    /// | the points | the caller; `C_acc`, `D_acc`, `Y_a` the token | no party holds the auditor's key, with the copies or without them (ZTX-0022 step 3, ZTX-0016); the verifier's refusals (`Body::refusals`) | the auditor's key as a party |
+    /// | the points | the caller; `C_acc`, `D_acc`, `Y_a` the token | every party a registered key (`AccountNotRegistered`), the parties pairwise distinct (`SelfTransfer`, `TaxRecipientIsPayee`, `DuplicateRecipient`), the copies by the token's auditor mode, and no party holds the auditor's key with the copies or without them (ZTX-0022 step 3, ZTX-0016); the verifier's refusals (`Body::refusals`) | the auditor's key as a party; a `Y_a` neither `O` nor the token's key |
     pub fn token_rules(&self, token_auditor: &G<C>) -> Result<(), ZError> {
         let bad = |what| Err(ZError::BadStatement(what));
         let h = &self.header;
@@ -502,7 +504,12 @@ impl<C: ZCurve> TaxStatement<C> {
         let mut keys = vec![self.y_f];
         keys.extend(self.legs.iter().map(|l| l.y_t));
         no_auditor_party(self.y_a, &keys)?;
-        no_auditor_party(*token_auditor, &keys)
+        no_auditor_party(*token_auditor, &keys)?;
+        // the copies by the token's mode (ZTX-0022 step 3): under the token's own key or none
+        if !(self.y_a.is_zero() || self.y_a == *token_auditor) {
+            return bad("tax: an auditor key that is not the token's");
+        }
+        Ok(())
     }
 }
 

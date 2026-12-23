@@ -199,6 +199,40 @@ fn tax_envelope_roundtrip() {
         ..r.clone()
     };
     assert!(seal_envelope(&seed, &c, &pk, &other).is_err());
+    // CTR-MTX-0026: a salt of 0 commits to nothing, sealed or opened, beside the non-zero control above
+    let zero = PayRef {
+        salt: [0; 32],
+        ..r.clone()
+    };
+    let zid = zero.pay_id();
+    let cz = EnvelopeContext { pay_id: &zid, ..c };
+    assert!(
+        seal_envelope(&seed, &cz, &pk, &zero).is_err(),
+        "a salt of 0 sealed"
+    );
+    #[cfg(feature = "test-hooks")]
+    {
+        let env0 = zether_prover::tax_build::hooks::seal_any(&seed, &cz, &pk, &zero).unwrap();
+        assert!(
+            open_envelope(&sk, &cz, &env0).is_none(),
+            "a salt of 0 opened"
+        );
+        assert!(
+            reopen_envelope(&seed, &cz, &pk, &env0).is_none(),
+            "a salt of 0 reopened"
+        );
+        let one = PayRef {
+            salt: [1; 32],
+            ..r.clone()
+        };
+        let oid = one.pay_id();
+        let co = EnvelopeContext { pay_id: &oid, ..c };
+        let env1 = zether_prover::tax_build::hooks::seal_any(&seed, &co, &pk, &one).unwrap();
+        assert!(
+            open_envelope(&sk, &co, &env1) == Some(one),
+            "the control: salt 1 opens"
+        );
+    }
     let mut bad_x = pk.clone();
     bad_x[1_569..].fill(0);
     let mut scheme = pk.clone();
@@ -445,8 +479,17 @@ fn tax_build_envelopes() {
     let one = build(&second, 2);
     assert_eq!(one.envelopes[0].role, Role::TaxAccount);
     type Edit = fn(&mut TaxPayment<C>);
-    let edits: [Edit; 5] = [
+    let edits: [Edit; 6] = [
         |p| p.block.pay_id = [1; 32],
+        // CTR-MTX-0026: a salt of 0, its own payId (the unedited payment above is the control)
+        |p| {
+            let r = PayRef {
+                salt: [0; 32],
+                ..p.reference.clone().unwrap()
+            };
+            p.block.pay_id = r.pay_id();
+            p.reference = Some(r);
+        },
         |p| p.reference = None,
         |p| p.envelopes.swap(0, 1),
         |p| p.envelopes[1].role = Role::Payee,
@@ -606,6 +649,20 @@ mod reader {
                 {"role": 1, "kemVersion": "8", "kemPk": hex0(&kem(2).1)}],
         });
         let b = run("proveTax", &req);
+        assert!(b.get("witness").is_none(), "the answer carries no witness");
+        // the token has an auditor key, this payment carries no copies: every copy O (review OC-3)
+        let mut no_copies = req.clone();
+        no_copies["auditor"] = json!(false);
+        let nc = run("proveTax", &no_copies);
+        let st = hex::decode(&nc["statement"].as_str().unwrap()[2..]).unwrap();
+        for j in 0..3 {
+            let at = 928 + (6 + 4 * j) * 128;
+            assert!(
+                st[at + 256..at + 512].iter().all(|x| *x == 0),
+                "leg {j}: C_aud and D_aud are O"
+            );
+        }
+        assert!(st[928 + 128..928 + 256].iter().all(|x| *x == 0), "Y_a = O");
         assert_eq!(
             run(
                 "verifyTax",
@@ -633,9 +690,18 @@ mod reader {
                 "RECIPIENT_KEY_MISMATCH",
             ),
             ("/tokenAuditor", json!(pt(key(2).y)), "EQUAL_KEYS"),
+            // PTX-0011, PTX-0012: a reference beyond the simple one
+            ("/reference/schema", json!(1), "PAY_ENVELOPE_META"),
+            ("/reference/body", json!("0x01"), "PAY_ENVELOPE_META"),
         ] {
             let mut q = req.clone();
-            *q.pointer_mut(path).unwrap() = v;
+            match q.pointer_mut(path) {
+                Some(at) => *at = v,
+                None => {
+                    let (parent, field) = path.rsplit_once('/').unwrap();
+                    q.pointer_mut(parent).unwrap()[field] = v;
+                }
+            }
             assert_eq!(call("proveTax", &q.to_string()), Err(name.to_string()));
         }
         let entry = json!({"fromUA": hex0(&key(0).ua()), "sendCounter": 3, "taxClass": 2, "feeLeg": true, "auditorOn": true,

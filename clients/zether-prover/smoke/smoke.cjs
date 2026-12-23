@@ -63,7 +63,7 @@ for (const curve of ["bls12381"]) {
   const taxOk = (p) => call("verifyTax", { curve, statement: p.statement, proof: p.proof }).ok;
   for (const r of tax("tax_proofs").rows) assert.equal(taxOk(r), true, r.id);
   const neg = tax("tax_negative");
-  for (const r of [...neg.decoder, ...neg.rule, ...tax("tax_wrap").rows]) {
+  for (const r of [...neg.decoder, ...neg.rule, ...neg.shift, ...tax("tax_wrap").rows]) {
     assert.equal(taxOk(r.control), true, r.id);
     assert.equal(taxOk(r.bad), false, r.id);
   }

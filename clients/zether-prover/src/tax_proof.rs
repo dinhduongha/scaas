@@ -89,7 +89,9 @@ fn legs_of(ranges: &[Range]) -> usize {
 fn check_gens<C: ZCurve>(gens: &Gens<C>, ranges: &[Range]) -> Result<usize, ZError> {
     let n = if is_wide(ranges) { NMAX_EXT } else { NMAX };
     if gens.gs.len() < n || gens.hs.len() < n {
-        return Err(ZError::Generators("a 128-bit range proof needs Gens::wide"));
+        return Err(ZError::Generators(
+            "fewer generators than the required proof width",
+        ));
     }
     Ok(n)
 }
@@ -285,8 +287,13 @@ fn verify_but<C: ZCurve>(
                 .collect();
         // BP-1, `V` as its terms on V_0, V_1, V_2, V_b and G
         let [e_g, e_hb, e_v, e_t1, e_t2] = e.bp1;
+        let shift = if skip == Some(Check::Shift(r.row)) && r.row <= 3 {
+            0
+        } else {
+            r.g
+        };
         let mut terms = vec![
-            (g, e_g + e_v * fr_of::<C>(r.g)),
+            (g, e_g + e_v * fr_of::<C>(shift)),
             (hb, e_hb),
             (t1, e_t1),
             (t2, e_t2),
@@ -418,6 +425,8 @@ impl<C: ZCurve> TaxPayment<C> {
     }
 
     /// Every refusal of the builder that needs no secret but the amounts, before anything is drawn (PTX-0012, ZTX-0016).
+    /// A recipient's KEM key is not checked here: [`seal_envelope`] refuses one that is not scheme 1's by its length and
+    /// scheme byte, after the draw and before any byte leaves.
     fn check(&self, y_from: &G<C>) -> Result<(), ZError> {
         let h = &self.header;
         if matches!(h.binding, Binding::Unwrap(_)) || h.amount != 0 || h.recipient != [0u8; 32] {
@@ -437,11 +446,11 @@ impl<C: ZCurve> TaxPayment<C> {
         if self.auditor && self.token_auditor.is_zero() {
             return Err(ZError::BadStatement("tax: no auditor key to copy to"));
         }
-        let id = self.reference.as_ref().map(PayRef::pay_id);
-        if id.is_some_and(|id| id != self.block.pay_id) {
+        let reference = self.reference.as_ref();
+        if reference.is_some_and(|r| !r.commits_to(&self.block.pay_id)) {
             return Err(ZError::BadStatement("tax: payId is not its reference's"));
         }
-        if id.is_none() && !self.envelopes.is_empty() {
+        if reference.is_none() && !self.envelopes.is_empty() {
             return Err(ZError::BadStatement("tax: an envelope without a reference"));
         }
         if self.envelopes.len() > 2 || !self.envelopes.is_sorted_by(|a, b| a.role < b.role) {

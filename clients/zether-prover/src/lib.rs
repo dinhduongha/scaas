@@ -9,6 +9,9 @@
 /// ARCH-POS-0013 (ua-rs-sign T15c2, Codex C3; spec no-decryption-oracle §4.7): a helper that decrypts or opens a ciphertext,
 /// entry or memo the caller hands over is `pub` only under feature `hazmat`, `pub(crate)` otherwise (the crate's own code,
 /// the dispatcher behind [`api::HAZMAT`] and the vector generator keep it), so no in-process caller bypasses the gate.
+/// The payment-reference envelope (`tax_build::open_envelope`, `reopen_envelope`, and their readers in `tax_state`) is outside
+/// the rule: an IND-CCA KEM and an AEAD whose every failure is the one answer `None`, so opening a chosen envelope tells its
+/// caller nothing about any plaintext but its own (PTX-0011).
 macro_rules! hazmat_pub {
     ($(#[$m:meta])* fn $($t:tt)*) => {
         #[cfg(feature = "hazmat")]
