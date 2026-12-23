@@ -95,9 +95,37 @@ TASKS["18"] = [
     (
         # an entry whose signed payee is another's taken
         "door-payee-unchecked",
-        [(_D, "if bound_relayer(e, &p.t.message) != Some(door.relayer) {", "if bound_relayer(e, &p.t.message).is_none() {")],
+        [(_D, "if bound_relayer(e, m) != Some(door.relayer) {", "if bound_relayer(e, m).is_none() {")],
         sdk_test(f"{_DT}::relayer_bound_entry_names_its_gateway", POOL),
         'right: "Argument"',
+    ),
+    (
+        # a hidden-amount withdraw charged where the gateway names no recipient (review finding 2)
+        "door-hidden-unset-recipient-charged",
+        [(_D, "t.fee_min.withdraw_hidden.filter(|m| !unset || *m == 0)", "t.fee_min.withdraw_hidden")],
+        sdk_test(f"{_DT}::hidden_deposit_gateway_by_its_effective_fee", POOL),
+        "a hidden-amount withdraw with no recipient",
+    ),
+    (
+        # an entry whose gateway left the list written all the same (review finding 3)
+        "door-gone-gateway-admitted",
+        [(_D, "            gateway_of(sdk, &chain, &door.source).await?;\n", "")],
+        sdk_test(f"{_DT}::relayer_bound_entry_names_its_gateway", POOL),
+        'right: "SubmitPathNone"',
+    ),
+    (
+        # the withdraw's payee read elsewhere than in its statement (review finding 1)
+        "door-withdraw-payee-pointer",
+        [(_D, '"/w/relayer"', '"/w/recipient"')],
+        sdk_test(f"{_DT}::withdraw_path_by_its_statement", POOL),
+        "mtxPoolWithdraw",
+    ),
+    (
+        # an unread announce fails the status (review finding 5)
+        "door-status-fails-on-an-unread-announce",
+        [(_D, "            return Ok(vec![(i, None)]);", "            return Err(SdkError::SubmitPathNone);")],
+        sdk_test(f"{_DT}::job_status_ends_no_row", POOL),
+        "SubmitPathNone",
     ),
     (
         # a standalone registry write posted to the gateways' registration route

@@ -1607,6 +1607,11 @@ Apply this to Task 23 too. Task 28 covers generic `resend`. A view handle is ref
 recipient UA, the KEM version and `a_k` (ZAP-0075). Test: `confirmation_shows_the_request_kem_hash_and_k` (a `CREATOR` in-pool transfer). The payee terms and the amount the payee receives are handed to L3's proving call as named
 fields: at the prepare the terms proposed for the review, at a later build the approved five terms kept with the operation and the amount under that build's fee (with a chosen change, `q` on every build), a new fee's amount shown and confirmed as ZAP-0059 states (ZAP-0075; Codex fix re-read of 2026-12-14, Z-1; re-read 3, Z-5; fix re-read 4, Z-13, its test in Task 28; L3 Task 17).
 
+**Owed from Task 18 (its review, finding 1):** `withdraw_path_by_its_statement` holds the path rule on both withdraw
+statements alone. This task's first test takes a prepared withdraw through `submit`: posted to the gateway it was built for,
+`Argument` when the statement's `w.relayer` is not that gateway's, `ConfirmationMissing` on a self-relay without the
+confirmation.
+
 - [ ] **Step 1: tests:** a withdraw on each leg landed; the in-pool payee's refusals; a free `validUntilBlock`
   impossible by the call's inputs and an offset outside the configured set refused (a `Limits` set of the test's
   own, so the test names no default); the two warnings present as review items; a full public withdraw sent at

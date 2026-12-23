@@ -220,6 +220,13 @@ async fn hidden_deposit_gateway_by_its_effective_fee() {
         .await
         .unwrap();
     assert_eq!(got.iter().map(|d| d.gateway).collect::<Vec<_>>(), [1]);
+    let h = |r: &str, m: &str| listing(r, json!({"withdraw_hidden": m}), &[]);
+    let (t, _) = door_setup(&[h(ZERO, "1"), h(ZERO, "0")]).await;
+    let got = pool_door::relayers(&t.sdk, "local", &token(), Priced::WithdrawHidden)
+        .await
+        .unwrap();
+    let hidden: Vec<_> = got.iter().map(|d| d.gateway).collect();
+    assert_eq!(hidden, [1], "a hidden-amount withdraw with no recipient");
     // none left
     let (t, _) = door_setup(&[hid(RECIPIENT, "6"), hid(ZERO, "1")]).await;
     let r = pool_door::relayers(&t.sdk, "local", &token(), e).await;
@@ -301,9 +308,67 @@ async fn relayer_bound_entry_names_its_gateway() {
     let q = gateway_quote(&t, &p).await;
     refused(&t, &g, p, q.clone(), "Argument").await;
     let p = hidden(&t, &native(OTHER), Some(door.clone())).await;
-    refused(&t, &g, p, q, "Argument").await;
+    refused(&t, &g, p, q.clone(), "Argument").await;
+    // its gateway left the list between the preparation and the submit
+    let gone = Door {
+        source: "00".repeat(32),
+        ..door.clone()
+    };
+    let p = hidden(&t, &native(RECIPIENT), Some(gone)).await;
+    refused(&t, &g, p, q, "SubmitPathNone").await;
     sent(&t, &hidden(&t, &native(RECIPIENT), Some(door)).await).await;
     assert_eq!(posts(&g), [1], "control");
+}
+
+/// ZAP-0059 for the withdraws, whose own call is Task 22's: the payee is read from the statement's `w.relayer`, both forms
+/// alike; a self-relay asks its confirmation; another payee, and no gateway, are refused.
+#[test]
+fn withdraw_path_by_its_statement() {
+    let id = |b: u8| {
+        let mut x = [0u8; 32];
+        x[12..].fill(b);
+        x
+    };
+    let door = |b| Door {
+        gateway: 0,
+        source: "s".into(),
+        relayer: id(b),
+        fee: 2,
+    };
+    let own = SubmitPath::SelfRelay {
+        payer: KeyRef::Signed { signer: ua() },
+    };
+    let d = PoolDomain {
+        contract: token(),
+        chain_id: CHAIN_ID,
+        chain_uid: unhex(&uid()).unwrap().try_into().unwrap(),
+    };
+    for (row, entry) in [
+        ("withdraw/public/link", "mtxPoolWithdraw"),
+        ("withdrawHidden/link", "mtxPoolWithdrawHidden"),
+    ] {
+        let (_, mut f) = rows_tests::typed_input(row).unwrap();
+        f["w"]["relayer"] = json!(hex(&id(0x11)));
+        let t = match entry {
+            "mtxPoolWithdraw" => typed::withdraw(&d, &f),
+            _ => typed::withdraw_hidden(&d, &f),
+        };
+        let m = t.unwrap().statement.unwrap().to_value()["message"].clone();
+        let e = pool_door::pool_entry("zether", entry).unwrap();
+        let at = |door: Option<&Door>, path: &SubmitPath| {
+            pool_door::path_of(e, &m, door, path).map(|d| d.map(|d| d.relayer))
+        };
+        let gw = SubmitPath::Gateway;
+        assert_eq!(
+            at(Some(&door(0x11)), &gw).unwrap(),
+            Some(id(0x11)),
+            "{entry}"
+        );
+        assert_eq!(code(at(Some(&door(0x22)), &gw)), "Argument", "{entry}");
+        assert_eq!(code(at(None, &gw)), "Argument", "{entry}");
+        let r = at(Some(&door(0x11)), &own);
+        assert_eq!(code(r), "ConfirmationMissing", "{entry}");
+    }
 }
 
 /// ZAP-0077, ZAP-0089: a fee-0 entry goes, the same bytes, to every gateway that lists it for the token and to no other; the
@@ -424,6 +489,10 @@ async fn job_status_ends_no_row() {
             "{state}: the row is untouched"
         );
     }
+    // its announce unread: no answer, not a failure, and nothing asked of it
+    g[0].lock().unwrap().gw_info = json!({"api": 1, "chains": []});
+    let unread = pool_door::status(&t.sdk, &row).await.unwrap();
+    assert_eq!(unread, [(0, None)], "an unread announce");
     let path = format!("/v1/intents/{}", p.id());
     let asked = g[0].lock().unwrap().intent_gets.clone();
     assert_eq!(asked, vec![path; 4], "by the id computed here");

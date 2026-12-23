@@ -150,6 +150,31 @@ fn bound_relayer(e: PoolEntry, m: &Value) -> Option<[u8; 32]> {
     unhex(m.pointer(at)?.as_str()?).ok()?.try_into().ok()
 }
 
+/// The rule of a pool entry's path, read from the signed (or proved) message `m` alone: the gateway a relayer-bound entry was
+/// built for, `None` for a fee-0 one. The errors are [`admit`]'s.
+pub(super) fn path_of<'a>(
+    e: PoolEntry,
+    m: &Value,
+    door: Option<&'a Door>,
+    path: &SubmitPath,
+) -> Result<Option<&'a Door>, SdkError> {
+    if *path != SubmitPath::Gateway {
+        // the confirmation is an input of the withdraw's own call (zether-pool L4 Task 22)
+        return Err(match e {
+            PoolEntry::Withdraw => SdkError::ConfirmationMissing,
+            _ => SdkError::SubmitPathNone,
+        });
+    }
+    if e == PoolEntry::Fee0 {
+        return Ok(None);
+    }
+    let door = door.ok_or(SdkError::Argument)?;
+    if bound_relayer(e, m) != Some(door.relayer) {
+        return Err(SdkError::Argument);
+    }
+    Ok(Some(door))
+}
+
 /// `submit`'s check of a pool entry's path, before anything is signed or written: the source id its row keeps (a
 /// relayer-bound entry), or `None` (a fee-0 entry some gateway lists, any other operation). `SubmitPathNone`: no gateway
 /// takes it, or a self-relay of an entry that has none; `ConfirmationMissing`: a withdraw self-relayed without the
@@ -159,37 +184,34 @@ pub(crate) async fn admit(
     p: &Prepared,
     path: &SubmitPath,
 ) -> Result<Option<String>, SdkError> {
-    let Some(e) = pool_entry(p.t.kind, &p.entry()) else {
+    let (chain, entry) = (p.chain(), p.entry());
+    let Some(e) = pool_entry(p.t.kind, &entry) else {
         return Ok(None);
     };
-    if *path != SubmitPath::Gateway {
-        // the confirmation is an input of the withdraw's own call (zether-pool L4 Task 22)
-        return Err(match e {
-            PoolEntry::Withdraw => SdkError::ConfirmationMissing,
-            _ => SdkError::SubmitPathNone,
-        });
+    match path_of(e, &p.t.message, p.t.door.as_ref(), path)? {
+        Some(door) => {
+            gateway_of(sdk, &chain, &door.source).await?;
+            Ok(Some(door.source.clone()))
+        }
+        None => {
+            fee0_gateways(sdk, &chain, &p.t.entry_contract(), &entry).await?;
+            Ok(None)
+        }
     }
-    if e == PoolEntry::Fee0 {
-        fee0_gateways(sdk, &p.chain(), &p.t.entry_contract(), &p.entry()).await?;
-        return Ok(None);
-    }
-    let door = p.t.door.as_ref().ok_or(SdkError::Argument)?;
-    if bound_relayer(e, &p.t.message) != Some(door.relayer) {
-        return Err(SdkError::Argument);
-    }
-    gateway_of(sdk, &p.chain(), &door.source).await?;
-    Ok(Some(door.source.clone()))
 }
 
-/// The index in `chain`'s list of the gateway `source`, which announces the chain profile's chain now. `SubmitPathNone`: it
-/// left the list.
-async fn gateway_of(sdk: &Sdk, chain: &str, source: &str) -> Result<u32, SdkError> {
+/// The index in `chain`'s list of the gateway `source`. `SubmitPathNone`: it left the list.
+fn position(sdk: &Sdk, chain: &str, source: &str) -> Result<u32, SdkError> {
     let list = sdk.chain(chain)?.gateways.clone();
-    let i = list
-        .as_ref()
+    list.as_ref()
         .and_then(|l| l.endpoints().iter().position(|e| e.source_id() == source))
         .and_then(|i| u32::try_from(i).ok())
-        .ok_or(SdkError::SubmitPathNone)?;
+        .ok_or(SdkError::SubmitPathNone)
+}
+
+/// [`position`] of a gateway that announces the chain profile's chain now.
+async fn gateway_of(sdk: &Sdk, chain: &str, source: &str) -> Result<u32, SdkError> {
+    let i = position(sdk, chain, source)?;
     announces(sdk, chain, Some(i)).await?;
     Ok(i)
 }
@@ -232,7 +254,8 @@ pub(crate) async fn post(
 
 /// What each gateway of the pool row `row` reports of its job (ZAP-0091): a hint to show beside the operation's state. It
 /// writes no row and ends nothing, `dead` and `POOL_REPROVE` included. `None`: the gateway does not know the id or could
-/// not be asked.
+/// not be asked (its announce unread or of another chain: nothing is asked of it). A fee-0 row's are the gateways that list
+/// the entry now, which may not be the ones it was posted to.
 #[cfg_attr(not(test), allow(dead_code))] // shown with the operation's result (zether-pool L4 Tasks 25, 28)
 pub(crate) async fn status(
     sdk: &Sdk,
@@ -241,6 +264,12 @@ pub(crate) async fn status(
     let e = pool_entry(&row.kind, &row.entry).ok_or(SdkError::Argument)?;
     let c = client(sdk, &row.chain)?;
     let mut out = vec![];
+    if let (true, Some(source)) = (e != PoolEntry::Fee0, row.door.as_deref()) {
+        let i = position(sdk, &row.chain, source)?;
+        if announces(sdk, &row.chain, Some(i)).await.is_err() {
+            return Ok(vec![(i, None)]);
+        }
+    }
     for i in gateways_of(sdk, row, e).await? {
         let s = c.intent_at(i as usize, &row.digest).await;
         out.push((i, s.ok().flatten()));
