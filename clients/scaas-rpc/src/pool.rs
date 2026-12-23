@@ -129,6 +129,41 @@ pub struct ReadBy {
     pub sources: std::collections::BTreeSet<String>,
 }
 
+/// Whose answer a read takes: a read that goes on from an earlier one asks for the endpoints that gave that one
+/// (CLI-RPC-0005 "A caller may name the agreeing group", ZAP-0056's Change of 2026-12-23).
+#[derive(Debug, Clone, Copy, Default)]
+pub enum Source<'a> {
+    /// any the list's policy takes
+    #[default]
+    Any,
+    /// this group's alone ([`Pool::group_of`]): the one endpoint under failover; under strict majority the group that must
+    /// agree, the threshold and every step the list's
+    These(&'a [usize]),
+    /// any group but these, which failed
+    Not(&'a [Vec<usize>]),
+}
+
+/// The first `need` of `from`, in order, that `ok` takes, appended to `chosen`.
+// ponytail: walks the combinations; an endpoint list is a handful long
+fn first_group(
+    from: &[usize],
+    need: usize,
+    chosen: &mut Vec<usize>,
+    ok: &impl Fn(&[usize]) -> bool,
+) -> bool {
+    if need == 0 {
+        return ok(chosen);
+    }
+    for (i, &m) in from.iter().enumerate() {
+        chosen.push(m);
+        if first_group(&from[i + 1..], need - 1, chosen, ok) {
+            return true;
+        }
+        chosen.pop();
+    }
+    false
+}
+
 /// The pool of one endpoint list (spec §4.3–§4.5).
 pub struct Pool {
     classes: Vec<Class>,
@@ -305,6 +340,31 @@ impl Pool {
         }
     }
 
+    /// The group that may give the reads after one `members` answered ([`Source::These`]): the first in the list's order that is
+    /// none of `failed`. One endpoint under failover; under strict majority ⌊n/2⌋ + 1 of them, a trusted one among them for a
+    /// read that feeds a decryption. `None`: no other group of that answer.
+    pub fn group_of(
+        &self,
+        members: &[usize],
+        failed: &[Vec<usize>],
+        purpose: Purpose,
+    ) -> Option<Vec<usize>> {
+        let mut from = members.to_vec();
+        from.sort_unstable();
+        let need = match self.policy {
+            Policy::Failover => 1,
+            Policy::StrictMajority => self.len() / 2 + 1,
+        };
+        let trusted = |g: &[usize]| {
+            purpose == Purpose::Plain || g.iter().any(|&m| self.classes[m] != Class::Discovered)
+        };
+        let mut g = vec![];
+        first_group(&from, need, &mut g, &|g| {
+            trusted(g) && !failed.iter().any(|f| f == g)
+        })
+        .then_some(g)
+    }
+
     /// Endpoint `i` may be asked anything at all (T13 S3): it passes identity (every endpoint, the first included: T13 point 6).
     /// Every read and send outside the pool's own rules (the first-endpoint reads, a broadcast, the strict-majority fee) goes
     /// through this, so a dropped endpoint is never asked again.
@@ -401,10 +461,32 @@ impl Pool {
         F: Fn(usize) -> Fut,
         Fut: Future<Output = Result<T, ReadError>>,
     {
+        self.failover_from(probe, purpose, Source::Any, f).await
+    }
+
+    /// [`Pool::failover`] over the endpoints `source` takes, each held to the same checks as in the whole list; none of them
+    /// left is `EndpointAllFailed`.
+    pub async fn failover_from<T, P, F, Fut>(
+        &self,
+        probe: &P,
+        purpose: Purpose,
+        source: Source<'_>,
+        f: F,
+    ) -> Result<Answer<T>, RpcError>
+    where
+        P: Probe,
+        F: Fn(usize) -> Fut,
+        Fut: Future<Output = Result<T, ReadError>>,
+    {
         let order = self.usable(purpose)?;
         let first = order[0];
+        let takes = |i: &&usize| match source {
+            Source::Any => true,
+            Source::These(g) => g.contains(i),
+            Source::Not(failed) => !failed.iter().any(|g| g.contains(i)),
+        };
         let (mut last, mut failover_revert) = (None, None);
-        for &i in &order {
+        for &i in order.iter().filter(takes) {
             let fresh = async {
                 self.identity_ok(probe, i, None).await?;
                 if i != first {
@@ -491,7 +573,28 @@ impl Pool {
         F: Fn(ReadAt<P::Hash>) -> Fut,
         Fut: Future<Output = Result<T, ReadError>>,
     {
-        self.agree_among(probe, choice, purpose, false, f).await
+        self.agree_from(probe, choice, purpose, Source::Any, f)
+            .await
+    }
+
+    /// [`Pool::agree`] decided by the groups `source` takes alone: every step, both rounds, the threshold and the deadline are
+    /// the same, `EndpointNoMajority` only after them all.
+    pub async fn agree_from<T, P, F, Fut>(
+        &self,
+        probe: &P,
+        choice: BlockChoice,
+        purpose: Purpose,
+        source: Source<'_>,
+        f: F,
+    ) -> Result<Agreed<T, P::Hash>, RpcError>
+    where
+        T: Clone + PartialEq,
+        P: Probe,
+        F: Fn(ReadAt<P::Hash>) -> Fut,
+        Fut: Future<Output = Result<T, ReadError>>,
+    {
+        self.agree_among(probe, choice, purpose, false, source, f)
+            .await
     }
 
     /// [`Pool::agree`] over the list's `named` endpoints only (R13 of the TreeKEM spec, ARCH-POS-0015: a strict majority over at
@@ -510,7 +613,8 @@ impl Pool {
         F: Fn(ReadAt<P::Hash>) -> Fut,
         Fut: Future<Output = Result<T, ReadError>>,
     {
-        self.agree_among(probe, choice, purpose, true, f).await
+        self.agree_among(probe, choice, purpose, true, Source::Any, f)
+            .await
     }
 
     async fn agree_among<T, P, F, Fut>(
@@ -519,6 +623,7 @@ impl Pool {
         choice: BlockChoice,
         purpose: Purpose,
         only_named: bool,
+        source: Source<'_>,
         f: F,
     ) -> Result<Agreed<T, P::Hash>, RpcError>
     where
@@ -610,7 +715,7 @@ impl Pool {
         let mut largest = 0;
         for number in std::iter::once(b).chain(fallback) {
             match self
-                .round(probe, number, &names, deadline, need, purpose, &f)
+                .round(probe, number, &names, deadline, need, purpose, source, &f)
                 .await
             {
                 Ok((value, hash, members)) => {
@@ -656,6 +761,7 @@ impl Pool {
         deadline: Option<Instant>,
         need: usize,
         purpose: Purpose,
+        source: Source<'_>,
         f: &F,
     ) -> Result<(Result<T, (Vec<u8>, String)>, P::Hash, Vec<usize>), (usize, Vec<EndpointFailure>)>
     where
@@ -676,8 +782,10 @@ impl Pool {
                 &format!("block {number} is more than {} below its own", self.max_lag),
             )));
         }
+        // another endpoint's answer decides nothing for a named group: not asked for one
+        let asked = |i: usize| !matches!(source, Source::These(g) if !g.contains(&i));
         let mut pending: FuturesUnordered<_> = (0..n)
-            .filter(|&i| fresh(i))
+            .filter(|&i| fresh(i) && asked(i))
             .map(|i| async move {
                 let r = async {
                     self.identity_ok(probe, i, deadline).await?;
@@ -768,8 +876,11 @@ impl Pool {
             let ok = &groups[g].3;
             let trusted_member = purpose == Purpose::Plain
                 || ok.iter().any(|&m| self.classes[m] != Class::Discovered);
-            if ok.len() >= need && trusted_member {
-                let mut members = ok.clone();
+            let decided = match source {
+                Source::Not(failed) => self.group_of(ok, failed, purpose),
+                _ => (ok.len() >= need && trusted_member).then(|| ok.clone()),
+            };
+            if let Some(mut members) = decided {
                 members.sort_unstable();
                 let (v, h) = (groups[g].0.clone(), groups[g].1.clone());
                 return Ok((v, h, members));

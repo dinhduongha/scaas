@@ -314,6 +314,8 @@ pub(crate) struct Checkpoint {
     pub coverage: BTreeMap<String, u64>,
     /// `family:version:kemPkHash` -> the digest of the records of that prefix as tried (ARCH-POS-0031)
     pub evidence: BTreeMap<String, String>,
+    /// `family:version:kemPkHash` of the listed versions whose key is not this handle's (another seed's of a group UA)
+    pub skipped: BTreeSet<String>,
     /// the leaf index of the last delivery record below the checkpoint: it closes the records around a change of the next
     /// pages from below (a leaf with no record of its own)
     pub last_delivery: Option<u64>,
@@ -394,6 +396,7 @@ impl Checkpoint {
             account: false,
             coverage,
             evidence,
+            skipped: BTreeSet::new(),
             last_delivery: None,
             reads: BTreeSet::new(),
             excluded: None,

@@ -778,6 +778,14 @@ impl<T> Issuer for ZetherPoolView<T> {
 }
 
 impl<T> ZetherPoolView<T> {
+    /// `keccak256(kemPk)` of the payment KEM key this handle holds for `version` (a per-version handle: its own, another
+    /// `Argument`): what the registry's `payKemHash` of that version is when the key published is this seed's (ZAP-0053).
+    pub fn kem_pk_hash(&self, version: u64) -> Result<Word> {
+        Ok(crate::keccak256(
+            &Reader::kem_key(self, version)?.0.kem_pk(),
+        ))
+    }
+
     /// [`ZetherPoolSpend::issue_request`] with this handle's KEM key of `version` (the export's) and its `a_k` (a
     /// per-version handle: its own version only, another `Argument`).
     pub fn issue_request(&self, version: u64, k: u32, registered: &Word) -> Result<Value> {

@@ -20,6 +20,7 @@ import {UAAdmin} from "../../src/governance/UAAdmin.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {IZetherVerifier} from "../../src/zether/IZetherVerifier.sol";
 import {PqzPoolStore} from "../../src/pqz/pool/PqzPoolStore.sol";
+import {UAStore} from "../../src/ua/UAStore.sol";
 
 library NamespaceProbeIds {
     bytes32 internal constant U = 0xcafe00000000000000000000000000000000000000000000000000000000a11a;
@@ -31,6 +32,28 @@ library NamespaceProbeIds {
             b = bytes.concat(b, keccak256(abi.encode(len, j)));
         }
         assembly ("memory-safe") { mstore(b, len) }
+    }
+}
+
+/// Writes the fields of the registry's `UAStore.Layout` that `uaStore` pins, through the source's own accessor. Element 0 of
+/// every array is written too, so a row's element 1 is held to its stride.
+contract UAStoreRowsProbe {
+    bytes32 internal constant U = NamespaceProbeIds.U;
+    address internal constant T = address(uint160(uint256(NamespaceProbeIds.V)));
+
+    function poke() external {
+        UAStore.Layout storage s = UAStore.layout();
+        (s.records[U].kind, s.records[U].registeredAt) = (0x71, 0x72);
+        (s.records[U].keyPtr, s.records[U].index) = (address(0x73), 0x74);
+        s.reg[U] = [address(0x75), address(0x76)];
+        s.accepted[U] = 0x77;
+        s.payKem[U][1][7] = [address(0x78), address(0x79)];
+        s.payKemHash[U][1][7] = bytes32(uint256(0x7a));
+        s.payKemList[U][1] = [uint256(0x7b), 0x7c];
+        s.payReq[U][1][T].push().kemVersion = 0x7d;
+        UAStore.PayReq storage q = s.payReq[U][1][T].push();
+        (q.kemVersion, q.k, q.sig) = (0x7e, 0x7f, address(0x80));
+        (q.aK[0], q.aK[1], q.kemPkHash) = (bytes32(uint256(0x81)), bytes32(uint256(0x82)), bytes32(uint256(0x83)));
     }
 }
 
@@ -697,6 +720,39 @@ contract LayoutTest is V2Fixture {
                 + pin.readUintArray(".payRecords.inner")[i];
         uint256 mask = width == 32 ? type(uint256).max : (uint256(1) << (8 * width)) - 1;
         return (uint256(vm.load(p, bytes32(s))) >> (8 * pin.readUintArray(".payRecords.bytes")[i])) & mask;
+    }
+
+    /// ZAP-0056 / ZAP-0054: `uaStore` in the pin, the rows of the registry's `UAStore.Layout` a client reads as words: each one
+    /// written through `UAStore.layout()`, then read where the row says it is.
+    function test_uaStoreSlotsArePinned() public {
+        UAStoreRowsProbe p = new UAStoreRowsProbe();
+        p.poke();
+        string memory pin = vm.readFile("./test/v2/layout/namespaces.json");
+        assertEq(pin.readString(".uaStore.id"), "UAStore.Layout");
+        assertEq(pin.readBytes32(".uaStore.root"), bytes32(0), "the registry's first slot");
+        string[] memory labels = pin.readStringArray(".uaStore.labels");
+        uint8[19] memory want =
+            [0x71, 0x72, 0x73, 0x74, 2, 0x76, 0x77, 2, 0x79, 0x7a, 2, 0x7c, 2, 0x7e, 0x7f, 0x80, 0x81, 0x82, 0x83];
+        assertEq(labels.length, want.length, "uaStore rows");
+        for (uint256 i; i < want.length; ++i) {
+            assertEq(_uaStoreAt(address(p), pin, i), want[i], labels[i]);
+        }
+    }
+
+    /// Row `i` of `uaStore`: the word its keys, index and inner slot lead to, shifted to `bytes`, `widths` bytes wide.
+    function _uaStoreAt(address p, string memory pin, uint256 i) internal view returns (uint256) {
+        uint256 keys = pin.readUintArray(".uaStore.keys")[i];
+        uint256 s = uint256(keccak256(abi.encode(NamespaceProbeIds.U, pin.readUintArray(".uaStore.slots")[i])));
+        if (keys > 1) s = uint256(keccak256(abi.encode(uint256(1), s)));
+        if (keys == 3) s = uint256(keccak256(abi.encode(uint256(7), s)));
+        if (keys == 4) s = uint256(keccak256(abi.encode(address(uint160(uint256(NamespaceProbeIds.V))), s)));
+        if (keccak256(bytes(pin.readStringArray(".uaStore.encodings")[i])) == keccak256("array")) {
+            s = uint256(keccak256(abi.encode(s))) + pin.readUintArray(".uaStore.stride")[i]
+                * pin.readUintArray(".uaStore.index")[i];
+        }
+        uint256 width = pin.readUintArray(".uaStore.widths")[i];
+        uint256 word = uint256(vm.load(p, bytes32(s + pin.readUintArray(".uaStore.inner")[i])));
+        return (word >> (8 * pin.readUintArray(".uaStore.bytes")[i])) & (type(uint256).max >> (256 - 8 * width));
     }
 
     /// Group 3l (wrap limits spec §5, R26): `scaas.wraplimit` at the probe's keys (leg 1, `U`).

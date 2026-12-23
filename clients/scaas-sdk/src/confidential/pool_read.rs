@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The Zether pool's reads (Zether anonymity L4 Task 4; ZAP-0056 "Integrity", "Which block", "Privacy"; ZAP-0078
-//! "Reads"), over the Zether reading layer ([`super::read`]'s rules R1 to R5): storage words and code only, at one block,
-//! every request `Purpose::FeedsDecryption` through the chain profile's list (named or default nodes; discovered ones
-//! only under the majority option with at least three).
+//! "Reads"), over the Zether reading layer ([`super::read`]'s rules R1 to R5): storage words and code only, but for the
+//! address a UA's payment KEM versions are read at (`holderOf`, R4's exception), at one block, every request
+//! `Purpose::FeedsDecryption` through the chain profile's list (named or default nodes; discovered ones only under the
+//! majority option with at least three).
 //!
 //! - **Whole pages.** A read asks the counters, the root rings, and every position from the reader's last one to the
 //!   end: `leaves`, the delivery records (and the code of each record's pointer), at the head the deposits' labels and
@@ -24,19 +25,21 @@
 // the pool's calls (Tasks 6 to 28) take these reads; until they land only the reads' tests (Task 4) do
 #![cfg_attr(not(test), allow(dead_code))]
 use super::words::{
-    add, be, class_kind, code_within, map_slot, rec_slot, word, CLASS_TOKEN, CODE_MAX, PURPOSE, W,
+    add, be, class_kind, code_within, held_at, map_slot, rec_slot, word, CLASS_TOKEN, CODE_MAX,
+    PURPOSE, W,
 };
 use crate::op::{addr20, evm, final_block, unhex};
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, B256};
 use scaas_rpc::evm::EvmPool;
-use scaas_rpc::pool::ReadBy;
-use scaas_rpc::pool::{BlockChoice, ReadAt, ReadError};
+use scaas_rpc::pool::{BlockChoice, ReadAt, ReadBy, ReadError, Source};
 use scaas_rpc::{EndpointFailure, FailureKind};
 use scaas_ua::facade::zether_pool::tree::{
     association_tree, note_tree, DepositPosition, PathFollow, TreeRun, TreeState, DEPTH, PAGE_MAX,
     RUN_MAX_PAGES,
 };
+use scaas_ua::wallet::POOL_KNOWN_VERSIONS_MAX;
+use std::collections::{BTreeMap, BTreeSet};
 use zether_prover::state::{LAYOUT as ZETHER_LAYOUT, POOL_LAYOUT, POOL_ROOT, ROOT as ZETHER_ROOT};
 
 /// The Zether kinds of the factory record (R5), as the reading layer's.
@@ -80,6 +83,14 @@ const RAGEQUIT_CREATOR: u64 = 1;
 /// The leaves of one run (ZAP-0056's Change of 2026-12-23), and with them the records of those leaves; the same for every
 /// reader. A longer history takes more runs, each a read of its own under its own deadline.
 pub(crate) const RUN: u64 = 1 << 12;
+/// The pins in a row under which what is left to read did not shrink, after which a source counts as failed (ZAP-0056's
+/// Change of 2026-12-23 (6)).
+const PINS: u32 = 3;
+/// The payment KEM records of the pool's family in the UA registry's words (`UAStore.Layout`, `namespaces.json`'s
+/// `uaStore`): `payKemHash[ua][family][version]`, `payKemList[ua][family]`.
+const FAMILY: u64 = 1;
+const PAY_KEM_HASH: u64 = 28;
+const PAY_KEM_LIST: u64 = 29;
 /// The most bytes of one `bytes` value a read takes (an entry, a memo, an auditor key, a credit's record), checked
 /// before any of its data slots is read.
 const BYTES_MAX: u64 = 1 << 14;
@@ -330,6 +341,30 @@ struct Raw {
     resumed: bool,
     /// further runs are to come: no root was read
     more: bool,
+    /// the first run at a block for a UA: the payment KEM versions its registry lists ([`kem_versions`])
+    versions: Option<Versions>,
+    /// the first delivery record of this run: the reader's, or 0 when a version is listed that it does not know
+    delivery_from: u64,
+    /// what the pool's counts leave to read, from where this run starts
+    left: u64,
+}
+
+/// A UA's payment KEM versions of family 1, each with its key's hash.
+pub(crate) type Versions = BTreeMap<u64, W>;
+
+/// `family:version:kemPkHash`: a listed version as a checkpoint names it.
+pub(crate) fn version_key(version: u64, hash: &W) -> String {
+    format!("{FAMILY}:{version}:{}", crate::text::hex(hash))
+}
+
+/// What one endpoint answered to a run's plan.
+#[derive(Clone, Debug, PartialEq)]
+enum Got {
+    Run(Box<Raw>),
+    /// the newer block does not hold what the runs before it read as its lists' prefix
+    OtherPrefix,
+    /// more versions than a scan takes: nothing read past the list's length
+    ManyVersions,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -358,8 +393,18 @@ struct Plan<'a> {
     kind: Kind,
     /// a final read for this UA: its `poolNonce` too (a read keyed by the reader's own UA, ZAP-0056)
     ua: Option<W>,
-    /// a further run: the block the runs before it stood at
-    pin: Option<(u64, W)>,
+    /// a further run: the block the one before it stood at
+    after: Option<After>,
+    /// the first run at its block: the UA's versions are read, and with one that is not among these the deliveries start at 0
+    known: Option<&'a BTreeSet<String>>,
+}
+
+/// The block a further run goes on from, and whether it stands there too or at a newer final one.
+#[derive(Clone, Copy)]
+struct After {
+    number: u64,
+    hash: W,
+    same: bool,
 }
 
 /// A spend record word's change index (the bytes after its kind, ZAP-0013).
@@ -378,14 +423,49 @@ fn malformed(at: &ReadAt<B256>, text: &str) -> ReadError {
     ))
 }
 
-async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, ReadError> {
+/// The payment KEM versions of family 1 `ua` published, as the registry on `reg`'s line that holds it lists them, each with
+/// its `payKemHash` (ZAP-0056's Change of 2026-12-22): keyed by the reader's own UA. `None`: more than
+/// [`POOL_KNOWN_VERSIONS_MAX`], nothing read past the length.
+async fn kem_versions(
+    pool: &EvmPool,
+    at: &ReadAt<B256>,
+    reg: Address,
+    ua: &W,
+) -> Result<Option<Versions>, ReadError> {
+    let (held, _) = held_at(pool, at, reg, ua).await?;
+    let of = |slot: u64| map_slot(&be(FAMILY), &map_slot(ua, &be(slot)));
+    let int = |w: W| u64::try_from(alloy::primitives::U256::from_be_bytes(w)).unwrap_or(u64::MAX);
+    let list = of(PAY_KEM_LIST);
+    let n = int(word(pool, at, held, &list).await?);
+    if n > POOL_KNOWN_VERSIONS_MAX as u64 {
+        return Ok(None);
+    }
+    let data = scaas_ua::keccak256(&list);
+    let mut out = Versions::new();
+    for i in 0..n {
+        let version = word(pool, at, held, &add(&data, i)).await?;
+        let hash = word(pool, at, held, &map_slot(&version, &of(PAY_KEM_HASH))).await?;
+        // a version is a u64, listed once, its key's hash written with it
+        if version[..24] != [0; 24] || hash == [0; 32] || out.insert(int(version), hash).is_some() {
+            return Err(malformed(at, "a version list that does not hold together"));
+        }
+    }
+    Ok(Some(out))
+}
+
+async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, ReadError> {
     let at = &at;
-    if p.pin.is_some_and(|(_, hash)| at.hash.0 != hash) {
-        return Err(ReadError::Failure(EndpointFailure::new(
-            at.endpoint,
-            FailureKind::BlockChanged,
-            "not the block of the runs before",
-        )));
+    if let Some(a) = p.after {
+        if (a.same && at.hash.0 != a.hash) || (!a.same && at.number <= a.number) {
+            return Err(ReadError::Failure(EndpointFailure::new(
+                at.endpoint,
+                FailureKind::BlockChanged,
+                "not the block a further run asks for",
+            )));
+        }
+        if !a.same && pool.hash_at(at, a.number).await?.0 != a.hash {
+            return Ok(Got::OtherPrefix);
+        }
     }
     let zero = Cursor::default();
     let mut resumed = false;
@@ -409,6 +489,24 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, Re
     let short = || malformed(at, "a pool page short of its count");
     let rec = word(pool, at, p.factory, &rec_slot(&p.token.into_array())).await?;
     let code = code_within(pool, at, p.token, CODE_MAX).await?;
+    let env = scaas_ua::factory::clone_env(&code).map(|(_, env)| Address::from(env.registry));
+    // before any page, and so before any trial (ZAP-0056's Change of 2026-12-23 (4))
+    let versions = match (p.known, p.ua, env) {
+        (Some(_), Some(ua), Some(reg)) => match kem_versions(pool, at, reg, &ua).await? {
+            Some(v) => Some(v),
+            None => return Ok(Got::ManyVersions),
+        },
+        _ => None,
+    };
+    let fresh = |known: &BTreeSet<String>| {
+        let mut listed = versions.iter().flatten();
+        listed.any(|(v, h)| !known.contains(&version_key(*v, h)))
+    };
+    // a version listed since: every delivery record from the first (ZAP-0056 (4)), whoever holds its key
+    let delivery_from = match p.known {
+        Some(known) if fresh(known) => 0,
+        _ => from.delivery,
+    };
     let modes = w(ns("associationMode").map_err(internal)?).await?;
     let counters = w(ns("nextIndex").map_err(internal)?).await?;
     let next = field(&counters, "nextIndex").map_err(internal)?;
@@ -436,6 +534,23 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, Re
         Some(_) => 0,
         None => from.deposit,
     };
+    // a list below what the runs before read of it (ZAP-0056 (3)): the older block is not this one's prefix
+    if p.after.is_some()
+        && (next < from.tree.next
+            || (final_read && (delivery_count < from.delivery || spend_count < from.spend))
+            || ((final_read || mode == CHAIN_DERIVED) && deposit_count < from.deposit))
+    {
+        return Ok(Got::OtherPrefix);
+    }
+    let left = [
+        (next, from.tree.next),
+        (delivery_count, delivery_from),
+        (deposit_count, deposit_from),
+        (spend_count, from.spend),
+    ];
+    let left = left.iter().fold(0u64, |a, (count, read)| {
+        a.saturating_add(count.saturating_sub(*read))
+    });
     // the records behind the leaves this run starts at (a version listed since, an epoch that moved) come first, a run of them
     // at a time; the leaves wait until none is left
     let mut paused = false;
@@ -497,7 +612,7 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, Re
         Ok((r, ptr, leaf))
     };
     let mut above = None;
-    let mut delivery_to = from.delivery;
+    let mut delivery_to = delivery_from;
     let leaf_end = loop {
         // where the leaves of this run end, once no record behind them is left
         let end = match paused {
@@ -585,7 +700,7 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, Re
     let more = paused
         || leaf_end < next
         || ((final_read || mode == CHAIN_DERIVED) && deposit_to < deposit_count);
-    // the roots, at the block of the last run alone (ZAP-0056's Change of 2026-12-23 (2)): the note tree's, the association
+    // the roots, at the block of the last run alone (ZAP-0056 (2)): the note tree's, the association
     // pages' at the head (a proof's root) and at the final block (a scan's `excluded` flags), the ASP's
     let ring_at = |label: &'static str| async move {
         let mut out = Vec::with_capacity(RING as usize);
@@ -624,7 +739,7 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, Re
         }
         false => None,
     };
-    Ok(Raw {
+    Ok(Got::Run(Box::new(Raw {
         rec,
         code,
         modes,
@@ -643,7 +758,10 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Raw, Re
         nonce,
         resumed,
         more,
-    })
+        versions,
+        delivery_from,
+        left,
+    })))
 }
 
 /// R2, R4, R5 as the reading layer's: catalogued by the chain profile's factory as a Zether kind, a clone of a
@@ -746,6 +864,8 @@ pub(crate) struct Pages {
     pub resumed: bool,
     /// further runs are to come: these are the pool as it stood at `next_index` leaves, held to no root yet
     pub more: bool,
+    /// the first run at its block: the UA's payment KEM versions, as its registry lists them there
+    pub versions: Option<Versions>,
     /// how this read was made
     pub by: ReadBy,
     pub next_index: u64,
@@ -830,11 +950,29 @@ pub(crate) struct FinalAssoc {
     pub deposits: Vec<DepositPosition>,
 }
 
-/// A read of the pool of a Zether token in as many runs as its history takes (ZAP-0056's Change of 2026-12-23), all at the block
-/// the first one stood at: each goes on from the cursor of the one before. A run holds every list up to one leaf, so it reads
-/// as the whole pool did when it had that many; the last one checks all of them: the tree they lead to against the newest
-/// root, every list against its count. The runs and their order come from the pool, the starting checkpoint and the UA alone.
-/// A block no endpoint serves any more fails the read, nothing kept: going on at a newer one waits for its rule's text.
+/// Who gives the runs of one read, across its restarts (ZAP-0056's Change of 2026-12-23 (3), (6)): the endpoint, or under the
+/// majority the agreeing group, of the first run gives them all.
+#[derive(Default)]
+pub(crate) struct Sources {
+    /// the endpoints that agreed on the first run, and the group of them that gives the runs
+    agreed: Vec<usize>,
+    these: Option<Vec<usize>>,
+    failed: Vec<Vec<usize>>,
+    /// why the last of them failed
+    why: Option<SdkError>,
+    /// what was left to read at this source's last block, and the blocks in a row at which that had not shrunk
+    left: Option<u64>,
+    stuck: u32,
+    /// a newer block of this source did not hold what an older one's runs read: the read starts from position 0
+    pub zero: bool,
+}
+
+/// A read of the pool of a Zether token in as many runs as its history takes (ZAP-0056's Change of 2026-12-23): each goes on from
+/// the cursor of the one before, at the block that one stood at or, once its source serves that block no more, at the source's
+/// newer final block, as an incremental read from the older one. A run holds every list up to one leaf, so it reads as the
+/// whole pool did when it had that many; the last one checks all of them: the tree they lead to against the newest root,
+/// every list against its count, at its block. The blocks, the runs, their sources and their order come from the pool, the
+/// starting checkpoint and the UA alone.
 pub(crate) struct Reader<'a> {
     sdk: &'a Sdk,
     chain: &'a str,
@@ -844,18 +982,26 @@ pub(crate) struct Reader<'a> {
     /// the checkpoint the first run resumes from while its block is canonical at its node, else from 0 (owner 2026-12-22: a
     /// discarded checkpoint rereads from position 0). A final block below the checkpoint's is that node's failed read
     mark: Option<&'a Mark>,
-    /// the block of the runs so far
+    /// the block of the last run
     pin: Option<(u64, W)>,
+    /// whether the runs stood at more than one block
+    moved: bool,
+    /// the listed versions whose trials cover what was read, or that are not this reader's
+    known: BTreeSet<String>,
+    src: &'a mut Sources,
 }
 
 impl<'a> Reader<'a> {
-    /// At the chain profile's final block for `ua`'s scan, its `poolNonce` read with the pages.
+    /// At the chain profile's final block for `ua`'s scan, its `poolNonce` and its payment KEM versions read with the pages:
+    /// one listed that is not among `known` starts the deliveries from the first record.
     pub(crate) fn scan(
         sdk: &'a Sdk,
         chain: &'a str,
         token: &'a str,
         ua: Option<&W>,
         mark: Option<&'a Mark>,
+        known: BTreeSet<String>,
+        src: &'a mut Sources,
     ) -> Reader<'a> {
         Reader {
             sdk,
@@ -865,137 +1011,281 @@ impl<'a> Reader<'a> {
             ua: ua.copied(),
             mark,
             pin: None,
+            moved: false,
+            known,
+            src,
         }
     }
 
-    /// The run from `from` (the first one's: from the mark, if any).
-    async fn raw(&mut self, from: &Cursor) -> Result<(Raw, u64, B256, ReadBy), SdkError> {
-        let mark = self.mark.filter(|_| self.pin.is_none());
-        let got = read(
-            self.sdk, self.chain, self.token, from, mark, self.kind, self.ua, self.pin,
-        )
-        .await?;
-        self.pin = Some((got.1, got.2 .0));
-        Ok(got)
+    /// The run from `from` at the block after `after`, or at the pass's first one.
+    async fn at(
+        &self,
+        from: &Cursor,
+        after: Option<After>,
+    ) -> Result<(Got, u64, B256, Vec<usize>, ReadBy), SdkError> {
+        let first = !after.is_some_and(|a| a.same);
+        let plan = |factory, token| Plan {
+            factory,
+            token,
+            from,
+            mark: self.mark.filter(|_| after.is_none()),
+            kind: self.kind,
+            ua: self.ua,
+            after,
+            known: first.then_some(&self.known),
+        };
+        let source = match &self.src.these {
+            Some(g) => Source::These(g),
+            None if self.src.failed.is_empty() => Source::Any,
+            None => Source::Not(&self.src.failed),
+        };
+        read(self.sdk, self.chain, self.token, plan, source).await
+    }
+
+    /// The run from `from` (the first one's: from the mark, if any). `None`: the read starts again, as [`Reader::next`]'s.
+    async fn raw(
+        &mut self,
+        from: &Cursor,
+    ) -> Result<Option<(Box<Raw>, u64, B256, ReadBy)>, SdkError> {
+        let pin = self.pin.map(|(number, hash)| After {
+            number,
+            hash,
+            same: true,
+        });
+        let mut got = self.at(from, pin).await;
+        let mut new = pin.is_none();
+        if let (Err(SdkError::Rpc(_)), Some(a)) = (&got, pin) {
+            (new, self.moved) = (true, true);
+            got = self.at(from, Some(After { same: false, ..a })).await;
+        }
+        let (got, number, hash, members, by) = match got {
+            Err(SdkError::Rpc(e)) => return self.leave(SdkError::Rpc(e)).map(|()| None),
+            got => got?,
+        };
+        if self.src.these.is_none() {
+            let (_, _, pool) = evm(self.sdk, self.chain)?;
+            self.src.these = pool.group_of(&members, &self.src.failed, PURPOSE);
+            self.src.agreed = members;
+        }
+        let r = match got {
+            Got::Run(r) => r,
+            Got::OtherPrefix => return self.denied(),
+            Got::ManyVersions => return Err(SdkError::Argument),
+        };
+        self.pin = Some((number, hash.0));
+        if new {
+            let listed = r.versions.iter().flatten();
+            self.known.extend(listed.map(|(v, h)| version_key(*v, h)));
+            self.src.stuck = match self.src.left {
+                Some(l) if r.left >= l => self.src.stuck + 1,
+                _ => 0,
+            };
+            self.src.left = Some(r.left);
+            if r.more && self.src.stuck == PINS {
+                return self.leave(node_fault()).map(|()| None);
+            }
+        }
+        Ok(Some((r, number, hash, by)))
+    }
+
+    /// The source failed with `e`: the next pass, from the checkpoint, asks another group of the same agreement, then any
+    /// other source of the list. With none left, the refusal.
+    fn leave(&mut self, e: SdkError) -> Result<(), SdkError> {
+        let Some(these) = self.src.these.take() else {
+            // every source of the list was asked
+            let none = |e: &SdkError| {
+                matches!(
+                    e,
+                    SdkError::Rpc(scaas_rpc::RpcError::EndpointAllFailed { last: None, .. })
+                )
+            };
+            return Err(self.src.why.take().filter(|_| none(&e)).unwrap_or(e));
+        };
+        let (_, _, pool) = evm(self.sdk, self.chain)?;
+        let mut failed = std::mem::take(&mut self.src.failed);
+        failed.push(these);
+        *self.src = Sources {
+            these: pool.group_of(&self.src.agreed, &failed, PURPOSE),
+            agreed: std::mem::take(&mut self.src.agreed),
+            failed,
+            why: Some(e),
+            ..Sources::default()
+        };
+        Ok(())
+    }
+
+    /// The source's newer block is not the older one's: once, the read starts from position 0; a source that says so again is
+    /// a failed one (a final block is never undone).
+    fn denied<T>(&mut self) -> Result<Option<T>, SdkError> {
+        if self.src.zero {
+            self.leave(node_fault())?;
+        } else {
+            self.src.zero = true;
+        }
+        Ok(None)
     }
 
     /// The next run's pages, from `from` (the first one's: from the mark, if any). `ChainUnknown`; `Argument`: no factory in
-    /// the chain profile or a malformed address; `TokenUncatalogued`, `ChainProfileMismatch` (R5, R2); a read the node's
-    /// words do not hold together, or the pool's codes, as a failed read.
-    pub(crate) async fn next(&mut self, from: &Cursor) -> Result<Pages, SdkError> {
+    /// the chain profile or a malformed address, a UA with more versions than a scan takes; `TokenUncatalogued`,
+    /// `ChainProfileMismatch` (R5, R2); a read the node's words do not hold together, or the pool's codes, as a failed read.
+    /// `None`: nothing of the runs before counts, the read starts again with the same [`Sources`]: from the checkpoint with
+    /// another source, or from position 0 ([`Sources::zero`]).
+    pub(crate) async fn next(&mut self, from: &Cursor) -> Result<Option<Pages>, SdkError> {
         let mark = self.mark.filter(|_| self.pin.is_none());
-        let (r, number, hash, by) = self.raw(from).await?;
-        let from = match mark {
-            None => from.clone(),
-            Some(m) if r.resumed => m.cursor.clone(),
-            Some(_) => Cursor::default(),
+        let Some((r, number, hash, by)) = self.raw(from).await? else {
+            return Ok(None);
         };
-        let run = note_run(&from.tree, &r.leaves, None)?;
-        if !r.more
-            && (run.root != newest(&r.roots, field(&r.counters, "rootCount")?)?
-                || run.state.next != field(&r.counters, "nextIndex")?)
-        {
-            return Err(node_fault());
-        }
-        let assoc = match &r.assoc {
-            None => None,
-            Some(a) => {
-                let (head, deposits) = assoc_run(&from, a, None)?;
-                if !r.more && head.root != newest(&a.roots, field(&a.word, "assocWindow")?)? {
-                    return Err(node_fault());
-                }
-                Some(FinalAssoc {
-                    head,
-                    start: a.from,
-                    deposits,
-                })
-            }
-        };
-        let deliveries: Vec<(u64, Vec<u8>)> = r
-            .deliveries
-            .into_iter()
-            .map(|(w, c)| Ok((field(&w, "deliveries[U].leafIndex")?, c)))
-            .collect::<Result<_, SdkError>>()?;
-        let deposits = r
-            .deposits
-            .into_iter()
-            .map(|([label, depositor, reference, w2], transfer)| {
-                Ok(DepositRow {
-                    label,
-                    depositor,
-                    reference,
-                    leaf_index: field(&w2, "deposits[V].leafIndex")?,
-                    source: u8::try_from(field(&w2, "deposits[V].source")?)
-                        .map_err(|_| SdkError::Internal)?,
-                    excluded: field(&w2, "deposits[V].excluded")? != 0,
-                    transfer,
-                })
-            })
-            .collect::<Result<_, SdkError>>()?;
-        let spends: Vec<SpendRow> = r
-            .spends
-            .into_iter()
-            .map(|([nf, record, w_memo], credit)| SpendRow {
-                nf,
-                record,
-                w_memo,
-                credit,
-            })
-            .collect();
-        let (psid, zether_modes) = r.zether.ok_or(SdkError::Internal)?;
-        Ok(Pages {
-            psid,
-            zether_modes,
-            block: number,
-            hash: hash.0,
-            deposit_from: r.deposit_from,
-            deposits,
-            spend_count: from.spend + spends.len() as u64,
-            spends,
-            creator: field(&r.modes, "ragequitMode")? == RAGEQUIT_CREATOR,
-            mode: field(&r.modes, "associationMode")?,
-            paused_until: r.pause.as_ref().and_then(pause_end),
-            pool_nonce: r.nonce.map(|w| field(&w, "poolNonce[U]")).transpose()?,
-            next_index: run.state.next,
-            delivery_count: from.delivery + deliveries.len() as u64,
-            from,
-            resumed: r.resumed,
-            more: r.more,
-            by,
-            assoc,
-            asp: match &r.asp {
-                Some((w, ring)) => window(ring, field(w, "aspSeq")?)?,
-                None => vec![],
-            },
-            leaves: r.leaves,
-            deliveries,
-            tree: run.state,
-            root: run.root,
-        })
+        self.held(pages(from, mark, *r, number, hash, by))
     }
+
+    /// `checked`, the runs' words held to the roots. Of the runs of two blocks, a root they do not lead to says the older is
+    /// not the newer one's prefix (ZAP-0056 (3)); of one block's, that its source is at fault.
+    fn held<T>(&mut self, checked: Result<T, SdkError>) -> Result<Option<T>, SdkError> {
+        match checked {
+            Err(SdkError::Rpc(_)) if self.moved => self.denied(),
+            Err(SdkError::Rpc(e)) => self.leave(SdkError::Rpc(e)).map(|()| None),
+            got => got.map(Some),
+        }
+    }
+}
+
+/// A run's words as pages, from the cursor it started at, its trees rebuilt; the last one's held to the roots.
+fn pages(
+    from: &Cursor,
+    mark: Option<&Mark>,
+    r: Raw,
+    number: u64,
+    hash: B256,
+    by: ReadBy,
+) -> Result<Pages, SdkError> {
+    let mut from = match mark {
+        None => from.clone(),
+        Some(m) if r.resumed => m.cursor.clone(),
+        Some(_) => Cursor::default(),
+    };
+    from.delivery = r.delivery_from;
+    let run = note_run(&from.tree, &r.leaves, None)?;
+    if !r.more
+        && (run.root != newest(&r.roots, field(&r.counters, "rootCount")?)?
+            || run.state.next != field(&r.counters, "nextIndex")?)
+    {
+        return Err(node_fault());
+    }
+    let assoc = match &r.assoc {
+        None => None,
+        Some(a) => {
+            let (head, deposits) = assoc_run(&from, a, None)?;
+            if !r.more && head.root != newest(&a.roots, field(&a.word, "assocWindow")?)? {
+                return Err(node_fault());
+            }
+            Some(FinalAssoc {
+                head,
+                start: a.from,
+                deposits,
+            })
+        }
+    };
+    let deliveries: Vec<(u64, Vec<u8>)> = r
+        .deliveries
+        .into_iter()
+        .map(|(w, c)| Ok((field(&w, "deliveries[U].leafIndex")?, c)))
+        .collect::<Result<_, SdkError>>()?;
+    let deposits = r
+        .deposits
+        .into_iter()
+        .map(|([label, depositor, reference, w2], transfer)| {
+            Ok(DepositRow {
+                label,
+                depositor,
+                reference,
+                leaf_index: field(&w2, "deposits[V].leafIndex")?,
+                source: u8::try_from(field(&w2, "deposits[V].source")?)
+                    .map_err(|_| SdkError::Internal)?,
+                excluded: field(&w2, "deposits[V].excluded")? != 0,
+                transfer,
+            })
+        })
+        .collect::<Result<_, SdkError>>()?;
+    let spends: Vec<SpendRow> = r
+        .spends
+        .into_iter()
+        .map(|([nf, record, w_memo], credit)| SpendRow {
+            nf,
+            record,
+            w_memo,
+            credit,
+        })
+        .collect();
+    let (psid, zether_modes) = r.zether.ok_or(SdkError::Internal)?;
+    Ok(Pages {
+        psid,
+        zether_modes,
+        block: number,
+        hash: hash.0,
+        deposit_from: r.deposit_from,
+        deposits,
+        spend_count: from.spend + spends.len() as u64,
+        spends,
+        creator: field(&r.modes, "ragequitMode")? == RAGEQUIT_CREATOR,
+        mode: field(&r.modes, "associationMode")?,
+        paused_until: r.pause.as_ref().and_then(pause_end),
+        pool_nonce: r.nonce.map(|w| field(&w, "poolNonce[U]")).transpose()?,
+        next_index: run.state.next,
+        delivery_count: from.delivery + deliveries.len() as u64,
+        from,
+        resumed: r.resumed,
+        more: r.more,
+        versions: r.versions,
+        by,
+        assoc,
+        asp: match &r.asp {
+            Some((w, ring)) => window(ring, field(w, "aspSeq")?)?,
+            None => vec![],
+        },
+        leaves: r.leaves,
+        deliveries,
+        tree: run.state,
+        root: run.root,
+    })
 }
 
 /// Every run of a read as one page set: what a test asks of a short history.
 #[cfg(test)]
-async fn joined(mut r: Reader<'_>, from: &Cursor) -> Result<Pages, SdkError> {
-    let mut out = r.next(from).await?;
-    while out.more {
-        let p = r.next(&out.cursor()).await?;
-        out.leaves.extend(p.leaves);
-        out.deliveries.extend(p.deliveries);
-        out.deposits.extend(p.deposits);
-        out.spends.extend(p.spends);
-        if let (Some(a), Some(b)) = (&mut out.assoc, p.assoc) {
-            a.head = b.head;
-            a.deposits.extend(b.deposits);
+async fn joined(
+    sdk: &Sdk,
+    chain: &str,
+    token: &str,
+    ua: Option<&W>,
+    mark: Option<&Mark>,
+    from: &Cursor,
+) -> Result<Pages, SdkError> {
+    let mut src = Sources::default();
+    'pass: loop {
+        let mark = mark.filter(|_| !src.zero);
+        let mut r = Reader::scan(sdk, chain, token, ua, mark, BTreeSet::new(), &mut src);
+        let Some(mut out) = r.next(from).await? else {
+            continue;
+        };
+        while out.more {
+            let Some(p) = r.next(&out.cursor()).await? else {
+                continue 'pass;
+            };
+            out.leaves.extend(p.leaves);
+            out.deliveries.extend(p.deliveries);
+            out.deposits.extend(p.deposits);
+            out.spends.extend(p.spends);
+            if let (Some(a), Some(b)) = (&mut out.assoc, p.assoc) {
+                a.head = b.head;
+                a.deposits.extend(b.deposits);
+            }
+            (out.block, out.hash, out.asp, out.more) = (p.block, p.hash, p.asp, p.more);
+            out.paused_until = p.paused_until;
+            (out.next_index, out.delivery_count, out.spend_count) =
+                (p.next_index, p.delivery_count, p.spend_count);
+            (out.tree, out.root) = (p.tree, p.root);
         }
-        (out.block, out.hash, out.asp, out.more) = (p.block, p.hash, p.asp, p.more);
-        out.paused_until = p.paused_until;
-        (out.next_index, out.delivery_count, out.spend_count) =
-            (p.next_index, p.delivery_count, p.spend_count);
-        (out.tree, out.root) = (p.tree, p.root);
+        return Ok(out);
     }
-    Ok(out)
 }
 
 #[cfg(test)]
@@ -1005,7 +1295,7 @@ pub(crate) async fn final_pages(
     token: &str,
     from: &Cursor,
 ) -> Result<Pages, SdkError> {
-    joined(Reader::scan(sdk, chain, token, None, None), from).await
+    joined(sdk, chain, token, None, None, from).await
 }
 
 #[cfg(test)]
@@ -1015,8 +1305,7 @@ pub(crate) async fn final_resume(
     token: &str,
     mark: Option<&Mark>,
 ) -> Result<Pages, SdkError> {
-    let r = Reader::scan(sdk, chain, token, None, mark);
-    joined(r, &Cursor::default()).await
+    joined(sdk, chain, token, None, mark, &Cursor::default()).await
 }
 
 #[cfg(test)]
@@ -1027,8 +1316,7 @@ pub(crate) async fn final_scan(
     ua: &W,
     mark: Option<&Mark>,
 ) -> Result<Pages, SdkError> {
-    let r = Reader::scan(sdk, chain, token, Some(ua), mark);
-    joined(r, &Cursor::default()).await
+    joined(sdk, chain, token, Some(ua), mark, &Cursor::default()).await
 }
 
 /// A head read: a proof's roots, nothing to decapsulate or show.
@@ -1092,21 +1380,45 @@ pub(crate) async fn head_roots(
         deposit: if deposit.is_some() { 0 } else { from.deposit },
         ..from.clone()
     };
+    let mut src = Sources::default();
+    loop {
+        if let Some(roots) = head_pass(sdk, chain, token, from, &follow, deposit, &mut src).await? {
+            return Ok(roots);
+        }
+    }
+}
+
+/// One pass of [`head_roots`]' runs over the source `src` names. `None`: another pass is due.
+async fn head_pass(
+    sdk: &Sdk,
+    chain: &str,
+    token: &str,
+    from: &Cursor,
+    follow: &Option<PathFollow>,
+    deposit: Option<u64>,
+    src: &mut Sources,
+) -> Result<Option<HeadRoots>, SdkError> {
     let mut reader = Reader {
         kind: Kind::Head,
-        ..Reader::scan(sdk, chain, token, None, None)
+        ..Reader::scan(sdk, chain, token, None, None, BTreeSet::new(), src)
     };
     // the leaves and labels since the checkpoint, run by run: a proof's path is rebuilt over them all
     let mut at = from.clone();
     let (mut leaves, mut labels, mut first) = (vec![], vec![], None);
     let (r, number) = loop {
-        let (mut r, number, ..) = reader.raw(&at).await?;
+        let Some((mut r, number, ..)) = reader.raw(&at).await? else {
+            return Ok(None);
+        };
         leaves.append(&mut r.leaves);
         at.tree.next = from.tree.next + leaves.len() as u64;
         if let Some(a) = &mut r.assoc {
             let epoch = u32::try_from(field(&a.word, "assocEpoch")?);
             let epoch = epoch.map_err(|_| SdkError::Internal)?;
-            first.get_or_insert(a.from);
+            // the first run's, or an epoch that moved between two blocks: the labels start again from 0
+            if a.from == 0 || first.is_none() {
+                labels.clear();
+                first = Some(a.from);
+            }
             labels.append(&mut a.labels);
             at.epoch = epoch;
             at.assoc.next = first.unwrap_or(0) + labels.len() as u64;
@@ -1116,38 +1428,41 @@ pub(crate) async fn head_roots(
             break (r, number);
         }
     };
-    let run = note_run(&from.tree, &leaves, follow)?;
-    let root = newest(&r.roots, field(&r.counters, "rootCount")?)?;
-    if run.root != root || run.state.next != field(&r.counters, "nextIndex")? {
-        return Err(node_fault());
-    }
-    let assoc = match &r.assoc {
-        None => None,
-        Some(a) => {
-            let a = Assoc {
-                word: a.word,
-                roots: a.roots.clone(),
-                from: first.unwrap_or(0),
-                labels,
-            };
-            let head = assoc_run(from, &a, deposit)?.0;
-            if head.root != newest(&a.roots, field(&a.word, "assocWindow")?)? {
-                return Err(node_fault());
-            }
-            Some(head)
+    let roots = || {
+        let run = note_run(&from.tree, &leaves, follow.clone())?;
+        let root = newest(&r.roots, field(&r.counters, "rootCount")?)?;
+        if run.root != root || run.state.next != field(&r.counters, "nextIndex")? {
+            return Err(node_fault());
         }
+        let assoc = match &r.assoc {
+            None => None,
+            Some(a) => {
+                let a = Assoc {
+                    word: a.word,
+                    roots: a.roots.clone(),
+                    from: first.unwrap_or(0),
+                    labels,
+                };
+                let head = assoc_run(from, &a, deposit)?.0;
+                if head.root != newest(&a.roots, field(&a.word, "assocWindow")?)? {
+                    return Err(node_fault());
+                }
+                Some(head)
+            }
+        };
+        let asp = match &r.asp {
+            None => None,
+            Some((w, ring)) => Some((field(w, "aspSeq")?, ring.clone())),
+        };
+        Ok(HeadRoots {
+            block: number,
+            root,
+            path: run.path(),
+            assoc,
+            asp,
+        })
     };
-    let asp = match &r.asp {
-        None => None,
-        Some((w, ring)) => Some((field(w, "aspSeq")?, ring.clone())),
-    };
-    Ok(HeadRoots {
-        block: number,
-        root,
-        path: run.path(),
-        assoc,
-        asp,
-    })
+    reader.held(roots())
 }
 
 /// The association pages `a` read from `from` (from 0 at another epoch), rebuilt; with `deposit`, that position's path. The
@@ -1191,18 +1506,15 @@ fn assoc_run(
     ))
 }
 
-/// One run of the plan's words at the block `kind` or `pin` names, the token checked; `(words, block number, block hash)`.
-#[allow(clippy::too_many_arguments)]
-async fn read(
+/// One run of `plan`'s words given by `source`, at the block its kind names or the one it goes on from, the token checked;
+/// with the block's number and hash, the endpoints that gave it and how.
+async fn read<'a>(
     sdk: &Sdk,
     chain: &str,
     token: &str,
-    from: &Cursor,
-    mark: Option<&Mark>,
-    kind: Kind,
-    ua: Option<W>,
-    pin: Option<(u64, W)>,
-) -> Result<(Raw, u64, B256, ReadBy), SdkError> {
+    plan: impl FnOnce(Address, Address) -> Plan<'a>,
+    source: Source<'_>,
+) -> Result<(Got, u64, B256, Vec<usize>, ReadBy), SdkError> {
     let (chain_profile, _, pool) = evm(sdk, chain)?;
     let factory = addr20(
         &chain_profile
@@ -1215,28 +1527,22 @@ async fn read(
     let uid: W = unhex(&chain_profile.chain_uid)?
         .try_into()
         .map_err(|_| SdkError::Argument)?;
-    let plan = Plan {
-        factory: Address::from(factory),
-        token: Address::from(t),
-        from,
-        mark,
-        kind,
-        ua,
-        pin,
-    };
-    let block = match kind {
-        _ if pin.is_some() => BlockChoice::Number(pin.map_or(0, |(n, _)| n)),
-        Kind::Final => final_block(&chain_profile),
+    let plan = plan(Address::from(factory), Address::from(t));
+    let block = match (plan.after, plan.kind) {
+        (Some(a), _) if a.same => BlockChoice::Number(a.number),
+        (_, Kind::Final) => final_block(&chain_profile),
         // ZAP-0056: a proof's roots alone are read at the head
-        Kind::Head => BlockChoice::Latest,
+        (_, Kind::Head) => BlockChoice::Latest,
     };
     let (pool, plan) = (&pool, &plan);
     let a = pool
-        .read_at_block(block, PURPOSE, |at| fetch(pool, at, plan))
+        .read_at_block_from(block, PURPOSE, source, |at| fetch(pool, at, plan))
         .await?;
-    token_checked(&a.value, &uid)?;
+    if let Got::Run(r) = &a.value {
+        token_checked(r, &uid)?;
+    }
     let by = pool.read_by(&a.members);
-    Ok((a.value, a.number, a.hash, by))
+    Ok((a.value, a.number, a.hash, a.members, by))
 }
 
 /// Whether the chain profile's current list and policy would take the answers of the reads made `by`

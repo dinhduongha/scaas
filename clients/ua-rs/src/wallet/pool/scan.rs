@@ -394,6 +394,14 @@ impl Reader for ZetherPoolSpend {
 }
 
 impl ZetherPoolSpend {
+    /// `keccak256(kemPk)` of this seed's payment KEM key of `version`, kept nowhere (review A-6: a listed version may be another
+    /// seed's of a group UA): what the registry's `payKemHash` of that version is when the key published is this seed's.
+    pub fn kem_pk_hash(&self, version: u64) -> Result<Word> {
+        Ok(crate::keccak256(
+            &Reader::kem_key(self, version)?.0.kem_pk(),
+        ))
+    }
+
     /// `poolScan` on the spend handle ([`Reader::scan`]); `creator`: the token's ragequit mode is `CREATOR`.
     pub fn pool_scan(
         &self,

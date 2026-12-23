@@ -2,7 +2,7 @@
 //! Plan T3: failover (CLI-RPC-0004), agreement (CLI-RPC-0005) and the decryption rule (CLI-RPC-0006) over fake endpoints given by
 //! index: no network. Time is real and short (a pool deadline is `web-time`'s clock, which a paused tokio clock does not move).
 //! Each refusal has its positive control beside it.
-use scaas_rpc::pool::{Agreed, BlockChoice, Pool, Probe, ReadAt, ReadError};
+use scaas_rpc::pool::{Agreed, BlockChoice, Pool, Probe, ReadAt, ReadError, Source};
 use scaas_rpc::{
     Class, Endpoint, EndpointFailure, FailureKind, NodeList, Policy, Purpose, RpcError,
 };
@@ -1561,4 +1561,158 @@ async fn the_named_agreement_counts_named_endpoints_only() {
         )
         .await;
     assert!(matches!(r, Err(RpcError::AgreementNeedsThree)), "{r:?}");
+}
+
+// ---------------------------------------------------------------- a read that goes on from an earlier one (ZAP-0056)
+
+async fn agree_from(
+    p: &Pool,
+    f: &Arc<Fake>,
+    source: Source<'_>,
+    answers: Vec<A>,
+) -> Result<Agreed<u64, (u8, u64)>, RpcError> {
+    p.agree_from(
+        &**f,
+        BlockChoice::Depth(1),
+        Purpose::Plain,
+        source,
+        at(f, answers, false),
+    )
+    .await
+}
+
+/// CLI-RPC-0005 "A caller may name the agreeing group": the named group decides, whoever else agrees and answers first; one
+/// of it down and the read is `EndpointNoMajority` though a majority of the list agrees (the control, any group).
+#[tokio::test]
+async fn a_named_group_alone_decides() {
+    let mut eps = vec![ep(100); 5];
+    for e in &mut eps[2..] {
+        e.delay_ms = 20;
+    }
+    let f = Fake::new(eps);
+    let p = named(5, Policy::StrictMajority);
+    let these = Source::These(&[2, 3, 4]);
+    let a = agree_from(&p, &f, these, vec![A::V(5); 5]).await.unwrap();
+    assert_eq!((a.value, a.members), (5, vec![2, 3, 4]));
+    let down = vec![A::V(5), A::V(5), A::V(5), A::V(5), A::Down];
+    let e = agree_from(&p, &f, these, down.clone()).await.unwrap_err();
+    let RpcError::EndpointNoMajority {
+        n, need, largest, ..
+    } = e
+    else {
+        panic!("{e:?}")
+    };
+    assert_eq!((n, need, largest), (5, 3, 2), "the list's threshold");
+    let a = agree_from(&p, &f, Source::Any, down).await.unwrap();
+    assert_eq!(a.members.len(), 3);
+}
+
+/// The whole procedure stays for a named group: the second round at the next lower number, and the header read again by every
+/// member (a member whose block moves under the read is out of it, with no other to take its place).
+#[tokio::test]
+async fn a_named_group_keeps_both_rounds_and_the_recheck() {
+    let p = named(3, Policy::StrictMajority);
+    let these = Source::These(&[1, 2]);
+    let f = Fake::new(vec![ep(100), ep(100), ep(98)]);
+    let a = agree_from(&p, &f, these, vec![A::V(5); 3]).await.unwrap();
+    assert_eq!((a.number, a.members), (98, vec![1, 2]));
+    let mut moves = ep(100);
+    moves.reorg_after = Some(1);
+    let f = Fake::new(vec![ep(100), ep(100), moves]);
+    let p = named(3, Policy::StrictMajority);
+    let e = agree_from(&p, &f, these, vec![A::V(5); 3])
+        .await
+        .unwrap_err();
+    let RpcError::EndpointNoMajority { failures, .. } = &e else {
+        panic!("{e:?}")
+    };
+    assert!(failures
+        .iter()
+        .any(|x| x.endpoint == 2 && x.kind == FailureKind::BlockChanged));
+}
+
+/// Any group but the ones that failed: another one of the same endpoints is taken, and with each of them failed no majority
+/// is left.
+#[tokio::test]
+async fn a_failed_group_never_decides_again() {
+    let p = named(3, Policy::StrictMajority);
+    let f = Fake::new(vec![ep(100); 3]);
+    let mut failed: Vec<Vec<usize>> = vec![];
+    for _ in 0..3 {
+        let a = agree_from(&p, &f, Source::Not(&failed), vec![A::V(5); 3])
+            .await
+            .unwrap();
+        assert_eq!(a.members.len(), 2);
+        assert!(!failed.contains(&a.members), "{:?}", a.members);
+        failed.push(a.members);
+    }
+    let e = agree_from(&p, &f, Source::Not(&failed), vec![A::V(5); 3]).await;
+    assert!(
+        matches!(e, Err(RpcError::EndpointNoMajority { .. })),
+        "{e:?}"
+    );
+}
+
+/// The groups of one answer in the list's order, each a strict majority of the list with a trusted endpoint in it for a read
+/// that feeds a decryption; one endpoint under failover.
+#[test]
+fn the_groups_of_an_answer_come_in_the_lists_order() {
+    use Class::{Discovered, Named};
+    let classes = [Discovered, Discovered, Discovered, Named, Named];
+    let p = Pool::new(&list_of(&classes, Policy::StrictMajority, 5_000), true);
+    let mut failed = vec![];
+    while let Some(g) = p.group_of(&[3, 1, 0, 2], &failed, Purpose::FeedsDecryption) {
+        failed.push(g);
+    }
+    assert_eq!(failed, [[0, 1, 3], [0, 2, 3], [1, 2, 3]]);
+    assert_eq!(
+        p.group_of(&[3, 1, 0, 2], &[], Purpose::Plain),
+        Some(vec![0, 1, 2])
+    );
+    assert_eq!(p.group_of(&[3, 4], &[], Purpose::Plain), None);
+    let p = Pool::new(&list_of(&classes, Policy::Failover, 5_000), true);
+    assert_eq!(p.group_of(&[3], &[], Purpose::Plain), Some(vec![3]));
+    assert_eq!(p.group_of(&[3], &[vec![3]], Purpose::Plain), None);
+}
+
+/// Failover from an endpoint: it alone is asked, or every one but those that failed; none left is `EndpointAllFailed`, and a
+/// later endpoint stays a later one (its revert no verdict, its head held to the highest seen).
+#[tokio::test]
+async fn failover_goes_on_from_one_endpoint_or_without_the_failed_ones() {
+    let p = named(3, Policy::Failover);
+    let f = Fake::new(vec![ep(100), ep(100), ep(90)]);
+    let ask = |source: Vec<Vec<usize>>, these: bool, answers: Vec<A>| {
+        let (p, f) = (&p, &f);
+        async move {
+            let s = match these {
+                true => Source::These(&source[0]),
+                false => Source::Not(&source),
+            };
+            p.failover_from(&**f, Purpose::Plain, s, read(f, answers))
+                .await
+        }
+    };
+    let all = || vec![A::V(1), A::V(2), A::V(3)];
+    let a = ask(vec![vec![1]], true, all()).await.unwrap();
+    assert_eq!((a.value, a.endpoint), (2, 1));
+    assert_eq!(f.reqs[0].load(SeqCst), 0);
+    let a = ask(vec![vec![0]], false, all()).await.unwrap();
+    assert_eq!((a.value, a.endpoint), (2, 1));
+    assert_eq!(f.reqs[0].load(SeqCst), 0);
+    let e = ask(vec![vec![0], vec![1], vec![2]], false, all()).await;
+    assert!(
+        matches!(e, Err(RpcError::EndpointAllFailed { last: None, .. })),
+        "{e:?}"
+    );
+    let e = ask(vec![vec![1]], true, vec![A::V(1), A::Rev, A::V(3)]).await;
+    assert!(
+        matches!(&e, Err(RpcError::EndpointAllFailed { last: Some(l), .. }) if l.kind == FailureKind::FailoverRevert),
+        "{e:?}"
+    );
+    p.saw_block(100);
+    let e = ask(vec![vec![2]], true, all()).await;
+    assert!(
+        matches!(&e, Err(RpcError::EndpointAllFailed { last: Some(l), .. }) if l.kind == FailureKind::BehindHead),
+        "{e:?}"
+    );
 }

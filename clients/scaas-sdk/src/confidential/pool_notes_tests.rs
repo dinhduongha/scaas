@@ -12,7 +12,7 @@ use super::*;
 use crate::confidential::pool_read::tests::fake_chain::Fake;
 use crate::confidential::pool_read::tests::{
     chain_derived, failed_read, forget, get as get_word, history, keyed, log, one, pin_row,
-    pool_fake, positions, put as put_word, sdk_over, set_words, token_slots, FINAL,
+    pool_fake, positions, publish, put as put_word, sdk_over, set_words, token_slots, FINAL,
 };
 use crate::confidential::pool_scan::ADVANCES;
 use crate::confidential::pool_store::by_id::{get, kept_pages, names, session};
@@ -94,6 +94,17 @@ fn req(set: &str, ua: &str, token: &str) -> ZetherAnonScanRequest {
     }
 }
 
+/// `r`'s UA has published its wallet's own keys of `versions`, and none other.
+fn published(s: &Sdk, c: &Fake, r: &ZetherAnonScanRequest, versions: &[u64]) {
+    let (scope, ua, token) = scope_of(s, r).unwrap();
+    let Scope::Pool { chain_uid, .. } = scope else {
+        unreachable!()
+    };
+    let h = spend(s, &r.seed, ua, chain_uid, token).unwrap().1;
+    let own = |v: &u64| (*v, h.kem_pk_hash(*v).unwrap());
+    publish(c, &ua, &versions.iter().map(own).collect::<Vec<_>>());
+}
+
 /// The received notes' `(root, value, kem version)`, in root order.
 fn received(n: &ZetherAnonNotes) -> Vec<(u64, ZetherAnonAmount, Option<u64>)> {
     n.notes
@@ -129,7 +140,8 @@ async fn scan_recovers_the_fixture_notes() {
     let set = bip39_set(&s).await;
     let (ua, want) = expected(h, "final");
     let r = req(&set, &ua, &token);
-    let got = scan(&s, &r, &[1]).await.unwrap();
+    published(&s, &c, &r, &[1]);
+    let got = scan(&s, &r).await.unwrap();
     assert_eq!(got.block, Some(FINAL));
     let want: Vec<_> = want
         .iter()
@@ -147,7 +159,7 @@ async fn scan_recovers_the_fixture_notes() {
     assert_eq!(notes(&s, &r).await.unwrap(), got);
     assert!(log(&c).is_empty(), "zether_anon_notes sent {:?}", log(&c));
     // unchanged pages: nothing read past the checkpoint, the same notes
-    let again = scan(&s, &r, &[1]).await.unwrap();
+    let again = scan(&s, &r).await.unwrap();
     assert_eq!(again, got);
     assert_eq!(code_reads(&c, &token), 0, "a delivery's code read again");
     let leaves = (0..16u64)
@@ -175,6 +187,7 @@ impl W1 {
         let set = bip39_set(&s).await;
         let (ua, _) = expected(history("lineage_bundle"), "final");
         let r = req(&set, &ua, &token);
+        published(&s, &c, &r, &[1]);
         W1 { s, c, set, r, h }
     }
     /// The same for `pq_kat` on its main set, with its Zether account `account`.
@@ -200,10 +213,11 @@ impl W1 {
         if account.is_some() {
             (r.table_bits, r.bound_bits) = (Some(18), Some(20));
         }
+        published(&s, &c, &r, &[1]);
         W1 { s, c, set, r, h }
     }
     async fn scan(&self) -> ZetherAnonNotes {
-        scan(&self.s, &self.r, &[1]).await.unwrap()
+        scan(&self.s, &self.r).await.unwrap()
     }
     /// the pool moved on by two blocks, now holding page set `at`
     fn moves_to(&self, at: &str) {
@@ -319,9 +333,9 @@ impl W1 {
         self.commit(st).await;
     }
     /// what a scan sends, in order
-    async fn trace(&self, versions: &[u64]) -> Vec<Value> {
+    async fn trace(&self) -> Vec<Value> {
         forget(&self.c);
-        scan(&self.s, &self.r, versions).await.unwrap();
+        scan(&self.s, &self.r).await.unwrap();
         log(&self.c)
             .iter()
             .map(|x| json!([x["method"], x["params"]]))
@@ -449,14 +463,14 @@ async fn discarded_checkpoint_rereads_from_zero_with_or_without_lines() {
             }
             let (c, _) = w.ckpt().await;
             advance(&w.c, 2);
-            w.trace(&[1]).await;
+            w.trace().await;
             assert!(!w.read("leaves[U]", 0), "the control: from its position");
             // the block the second scan's checkpoint was read at, reorganised away
             let (c2, _) = w.ckpt().await;
             assert_eq!(c2.number, c.number + 2);
             reorganise(&w.c, c2.number);
             w.moves_to(now);
-            traces.push(w.trace(&[1]).await);
+            traces.push(w.trace().await);
             for l in ["leaves[U]", "spends[U]", "deliveries[U].leafIndex"] {
                 assert!(w.read(l, 0), "{name}: {l} from 0");
             }
@@ -675,7 +689,9 @@ async fn gains_below_the_checkpoint_matched_from_kept_pages() {
     assert!(w.read("spends[U]", 0) && w.read("leaves[U]", 0));
     // a version listed later
     let w = W1::over("import_lines", "full").await;
-    assert!(received(&scan(&w.s, &w.r, &[]).await.unwrap()).is_empty());
+    published(&w.s, &w.c, &w.r, &[]);
+    assert!(received(&w.scan().await).is_empty());
+    published(&w.s, &w.c, &w.r, &[1]);
     advance(&w.c, 2);
     forget(&w.c);
     assert_eq!(w.scan().await.notes, want, "its deliveries found, spent");
@@ -767,7 +783,7 @@ async fn scan_requests_are_a_function_of_public_inputs() {
             }
             w.moves_to(now);
             let (c, _) = w.ckpt().await;
-            let mut t = w.trace(&[1]).await;
+            let mut t = w.trace().await;
             let n = |l: &str| (0..64).filter(|i| w.read(l, *i)).collect::<Vec<u64>>();
             let (d, _) = w.ckpt().await;
             assert_eq!(n("leaves[U]"), (c.next..d.next).collect::<Vec<_>>());
@@ -854,7 +870,7 @@ async fn short_delivery_pages_commit_nothing_for_every_reader() {
             let word = get_word(&w.c, &w.r.token, &slot);
             assert_ne!(word, zero, "{label}");
             put_word(&w.c, &w.r.token, &slot, &zero);
-            let e = scan(&w.s, &w.r, &[1]).await.expect_err(label);
+            let e = scan(&w.s, &w.r).await.expect_err(label);
             assert!(
                 failed_read(&e, FailureKind::AnswerMalformed),
                 "{label}: {e:?}"
@@ -878,7 +894,7 @@ async fn read_behind_the_checkpoint_changes_nothing() {
     let before = w.items();
     set_words(&w.c, w.h, "unspent");
     w.c.lock().unwrap().finalized = FINAL - 2;
-    let e = scan(&w.s, &w.r, &[1]).await.expect_err("a read behind");
+    let e = scan(&w.s, &w.r).await.expect_err("a read behind");
     assert!(failed_read(&e, FailureKind::BehindHead), "{e:?}");
     assert_eq!(w.items(), before);
     assert_eq!(notes(&w.s, &w.r).await.unwrap(), shown);
@@ -1059,7 +1075,7 @@ async fn live_nullifier_in_no_log_or_request() {
     let w = W1::over("import_lines", "unspent").await;
     w.scan().await;
     w.moves_to("full");
-    let mut t = w.trace(&[1]).await;
+    let mut t = w.trace().await;
     let st = w.state().await;
     let live: Vec<String> = st
         .lines
@@ -1137,11 +1153,9 @@ async fn full_view_handle_shows_the_lines_watched() {
         for at in sets {
             w.moves_to(at);
             v.moves_to(at);
-            let sent = w.trace(&[1]).await;
+            let sent = w.trace().await;
             forget(&v.c);
-            let got = scan_view(&v.s, &v.r, &h, Some(y.clone()), &[1])
-                .await
-                .unwrap();
+            let got = scan_view(&v.s, &v.r, &h, Some(y.clone())).await.unwrap();
             assert_eq!(sends(&v), sent, "{name} {at}: the reads tell the tier");
             assert_eq!(notes_view(&v.s, &v.r, &h).await.unwrap(), got);
             let spend = notes(&w.s, &w.r).await.unwrap().notes;
@@ -1169,7 +1183,7 @@ async fn full_view_handle_shows_the_lines_watched() {
     // the received credits, `unknown`; without `Y` none; another UA's `Y` refused
     let w = W1::over("bound_bundle", "final").await;
     let (h, y) = (view_of(&w, 2), zether_y(&w));
-    let got = scan_view(&w.s, &w.r, &h, Some(y), &[1]).await.unwrap();
+    let got = scan_view(&w.s, &w.r, &h, Some(y)).await.unwrap();
     assert!(!got.credits.is_empty(), "{got:?}");
     for c in &got.credits {
         assert_eq!(c.amount, ZetherAnonAmount::Unknown);
@@ -1177,12 +1191,12 @@ async fn full_view_handle_shows_the_lines_watched() {
     let w = W1::pq_kat("import_lines", "full", None).await;
     let theirs = zether_y(&W1::over("import_lines", "full").await);
     let h = view_of(&w, 2);
-    let none = scan_view(&w.s, &w.r, &h, None, &[1]).await.unwrap();
+    let none = scan_view(&w.s, &w.r, &h, None).await.unwrap();
     assert!(none
         .notes
         .iter()
         .all(|n| n.value != ZetherAnonAmount::Unknown));
-    let e = scan_view(&w.s, &w.r, &h, Some(theirs), &[1]).await;
+    let e = scan_view(&w.s, &w.r, &h, Some(theirs)).await;
     assert!(e.is_err(), "another UA's Y: {e:?}");
 }
 
@@ -1222,9 +1236,9 @@ async fn incoming_handle_keeps_no_line_record() {
         for (i, at) in sets.into_iter().enumerate() {
             w.moves_to(at);
             v.moves_to(at);
-            let spend = w.trace(&[1]).await;
+            let spend = w.trace().await;
             forget(&v.c);
-            let got = scan_view(&v.s, &v.r, &h, None, &[1]).await.unwrap();
+            let got = scan_view(&v.s, &v.r, &h, None).await.unwrap();
             assert_eq!(sends(&v), spend, "{name} {at}: the reads tell the tier");
             assert_eq!(notes_view(&v.s, &v.r, &h).await.unwrap(), got);
             let theirs = notes(&w.s, &w.r).await.unwrap().notes;
@@ -1252,7 +1266,7 @@ async fn incoming_handle_keeps_no_line_record() {
         reorganise(&v.c, at);
         v.moves_to(sets[1]);
         forget(&v.c);
-        let again = scan_view(&v.s, &v.r, &h, None, &[1]).await.unwrap().notes;
+        let again = scan_view(&v.s, &v.r, &h, None).await.unwrap().notes;
         assert!(v.read("leaves[U]", 0));
         assert_eq!(again, before, "{name}");
     }
@@ -1286,11 +1300,12 @@ async fn foreign_delivery_reads_as_an_own_one() {
             *code = crate::text::hex(&b);
         }
         let mut events = w.s.events.subscribe();
-        let sent = w.trace(&[1]).await;
+        let sent = w.trace().await;
         assert!(events.try_recv().is_err(), "an event of a scan");
         let (c, _) = w.ckpt().await;
         assert_eq!(c.delivery, 3);
-        assert_eq!(c.coverage, [("1:1".to_owned(), 3)].into(), "own {own}");
+        let key = version_key(1, &w.spend().kem_pk_hash(1).unwrap());
+        assert_eq!(c.coverage, [(key, 3)].into(), "own {own}");
         got.push((sent, notes(&w.s, &w.r).await.unwrap().notes));
     }
     assert_eq!(got[0].0, got[1].0, "the requests tell the match");
@@ -1324,7 +1339,9 @@ async fn note_found_below_the_checkpoint_of_an_excluded_label_shown_excluded() {
             put_word(&w.c, &w.r.token, &slot, &x);
         }
         chain_derived(&w.c, &w.r.token, 1);
-        assert!(received(&scan(&w.s, &w.r, &[]).await.unwrap()).is_empty());
+        published(&w.s, &w.c, &w.r, &[]);
+        assert!(received(&w.scan().await).is_empty());
+        published(&w.s, &w.c, &w.r, &[1]);
         for _ in 0..2 {
             let past = w.c.lock().unwrap().finalized - FINAL;
             advance(&w.c, past + 2);
@@ -1359,11 +1376,11 @@ async fn view_scan_of_another_pool_or_account_refused() {
     account.account = Some(0);
     forget(&w.c);
     for r in [other_ua, account] {
-        let e = scan_view(&w.s, &r, &h, None, &[1]).await.unwrap_err();
+        let e = scan_view(&w.s, &r, &h, None).await.unwrap_err();
         assert!(matches!(e, SdkError::Argument), "{e:?}");
     }
     assert!(log(&w.c).is_empty());
-    scan_view(&w.s, &w.r, &h, None, &[1]).await.unwrap();
+    scan_view(&w.s, &w.r, &h, None).await.unwrap();
 }
 
 /// The delivery record of ordinal `i` of the token `w` reads: its slot word's pointer, its leaf index and its code.
@@ -1402,7 +1419,7 @@ fn ordinal_of(w: &W1, root: u64) -> u64 {
 }
 
 async fn take(w: &W1, r: &Value) -> Result<ZetherAnonNote, SdkError> {
-    import_opening(&w.s, &w.r, &[1], &r.to_string()).await
+    import_opening(&w.s, &w.r, &r.to_string()).await
 }
 
 /// ZAP-0054 "Importing a replacement opening", ZAP-0078: an opening whose delivery the scan could not open, imported
@@ -1518,7 +1535,7 @@ async fn refused_import_reads_as_an_accepted_one() {
     }
     let (w, _) = start().await;
     for t in ["", "{", &"[".repeat(5_000), &" ".repeat(OPENING_MAX + 1)] {
-        let e = import_opening(&w.s, &w.r, &[1], t).await.unwrap_err();
+        let e = import_opening(&w.s, &w.r, t).await.unwrap_err();
         assert!(matches!(e, SdkError::OpeningRefused));
     }
     assert!(sends(&w).is_empty());
@@ -1585,9 +1602,9 @@ async fn view_handles_keep_an_import() {
         let w = W1::over("import_lines", "unspent").await;
         let r = lost(&w, 0);
         let h = view_of(&w, tier);
-        let before = scan_view(&w.s, &w.r, &h, None, &[1]).await.unwrap().notes;
+        let before = scan_view(&w.s, &w.r, &h, None).await.unwrap().notes;
         advance(&w.c, 2);
-        let got = import_view(&w.s, &w.r, &h, None, &[1], &r.to_string())
+        let got = import_view(&w.s, &w.r, &h, None, &r.to_string())
             .await
             .unwrap();
         assert_eq!(got.state, state);
@@ -1597,7 +1614,7 @@ async fn view_handles_keep_an_import() {
         }
         advance(&w.c, 4);
         forget(&w.c);
-        let after = scan_view(&w.s, &w.r, &h, None, &[1]).await.unwrap().notes;
+        let after = scan_view(&w.s, &w.r, &h, None).await.unwrap().notes;
         assert!(!w.read("leaves[U]", 0));
         assert_eq!(after.len(), before.len() + 1);
         assert!(after.contains(&got));
@@ -1680,20 +1697,18 @@ async fn deposit_for_another_owner_resent_and_imported() {
     native(&mut plain);
     plain.scan().await;
     advance(&plain.c, 2);
-    let sent = plain.trace(&[1]).await;
+    let sent = plain.trace().await;
     forget(&a.c);
-    let text = resend_opening(&a.s, &a.r, &[1], n.root).await.unwrap();
+    let text = resend_opening(&a.s, &a.r, n.root).await.unwrap();
     assert_eq!(sends(&a), sent, "a read beside the scan's");
     let payee = W1::over("import_lines", "unspent").await;
     lost(&payee, ordinal_of(&payee, n.root));
     payee.scan().await;
     advance(&payee.c, 2);
-    let got = import_opening(&payee.s, &payee.r, &[1], &text)
-        .await
-        .unwrap();
+    let got = import_opening(&payee.s, &payee.r, &text).await.unwrap();
     assert_eq!(&got, n, "the note as b's own scan shows it");
     // refused
-    let e = resend_opening(&a.s, &a.r, &[1], n.root + 1).await;
+    let e = resend_opening(&a.s, &a.r, n.root + 1).await;
     assert!(matches!(e, Err(SdkError::Argument)), "no payment: {e:?}");
     let mut other = good.clone();
     other.from["deposit"]["v"] = json!(999);
@@ -1705,7 +1720,7 @@ async fn deposit_for_another_owner_resent_and_imported() {
     request.request["aK"] = json!(crate::text::hex(&a_k));
     for (what, p) in [("value", other), ("key", key), ("address", request)] {
         keep_paid(&a.s, &a.r, n.root, &p).await.unwrap();
-        let e = resend_opening(&a.s, &a.r, &[1], n.root).await;
+        let e = resend_opening(&a.s, &a.r, n.root).await;
         assert!(e.is_err(), "{what}: {e:?}");
     }
 }
@@ -1742,20 +1757,18 @@ async fn in_pool_change_resent_and_imported() {
     keep_paid(&a.s, &a.r, n.root, &paid(&b, n, k, change(v - 3)))
         .await
         .unwrap();
-    let e = resend_opening(&a.s, &a.r, &[1], n.root).await;
+    let e = resend_opening(&a.s, &a.r, n.root).await;
     assert!(e.is_err(), "an attempt that did not land: {e:?}");
     keep_paid(&a.s, &a.r, n.root, &paid(&b, n, k, change(v)))
         .await
         .unwrap();
-    let text = resend_opening(&a.s, &a.r, &[1], n.root).await.unwrap();
+    let text = resend_opening(&a.s, &a.r, n.root).await.unwrap();
     let payee = W1::over("creator_lines", "full").await;
     lost(&payee, ordinal_of(&payee, n.root));
     let missed = payee.scan().await.notes;
     assert!(missed.iter().all(|x| x.root != n.root));
     advance(&payee.c, 2);
-    let got = import_opening(&payee.s, &payee.r, &[1], &text)
-        .await
-        .unwrap();
+    let got = import_opening(&payee.s, &payee.r, &text).await.unwrap();
     assert_eq!(&got, n, "spent and followed as b's own scan shows it");
 }
 
@@ -1804,6 +1817,9 @@ async fn cached_inputs_held_to_the_read_policy() {
         set,
         h,
     };
+    [&a, &b, &c]
+        .into_iter()
+        .for_each(|c| published(&w.s, c, &w.r, &[1]));
     let want = fresh("import_lines", "full").await;
     // A alone gives the last spend of the reader's under another nullifier
     let slot = |w: &W1, i: u64| {
@@ -1868,7 +1884,7 @@ async fn cached_inputs_held_to_the_read_policy() {
     let mut other = c_word;
     other[30] ^= 1;
     put_word(&c, &token, &at, &other);
-    let e = scan(&w.s, &w.r, &[1]).await.unwrap_err();
+    let e = scan(&w.s, &w.r).await.unwrap_err();
     let none = matches!(
         e,
         SdkError::Rpc(scaas_rpc::RpcError::EndpointNoMajority { .. })
@@ -1954,12 +1970,13 @@ async fn note_above_the_final_block_not_shown() {
     let set = bip39_set(&s).await;
     let (ua, _) = expected(h, "unspent");
     let r = req(&set, &ua, &token);
-    let at_final = scan(&s, &r, &[1]).await.unwrap();
-    let (s2, _c2, _) = one(h, "unspent", None).await;
-    let set2 = bip39_set(&s2).await;
-    let fresh = scan(&s2, &req(&set2, &ua, &token), &[1]).await.unwrap();
+    published(&s, &c, &r, &[1]);
+    let at_final = scan(&s, &r).await.unwrap();
+    let (s2, c2, _) = one(h, "unspent", None).await;
+    let r2 = req(&bip39_set(&s2).await, &ua, &token);
+    published(&s2, &c2, &r2, &[1]);
+    let fresh = scan(&s2, &r2).await.unwrap();
     assert_eq!(at_final.notes, fresh.notes, "the head's pages not shown");
-    let _ = c;
 }
 
 /// The notes no delivery brought (`kem_version` none): each one's value and live value.
@@ -1986,9 +2003,10 @@ async fn own_hidden_deposit_value_from_the_zether_account() {
         let (s, c, token) = one(h, "final", None).await;
         let set = bip39_set(&s).await;
         let mut r = req(&set, &ua, &token);
+        published(&s, &c, &r, &[1]);
         r.account = account;
         (r.table_bits, r.bound_bits) = (Some(18), Some(20));
-        got.push(scan(&s, &r, &[1]).await.unwrap());
+        got.push(scan(&s, &r).await.unwrap());
         traces.push(token_slots(&c, &token).0);
     }
     assert_eq!(
@@ -2015,13 +2033,13 @@ async fn received_hidden_credits_from_the_slots() {
     let mut r = req(&set, &ua, &token);
     (r.table_bits, r.bound_bits) = (Some(18), Some(20));
     r.account = Some(1);
-    assert!(matches!(scan(&s, &r, &[1]).await, Err(SdkError::Argument)));
+    assert!(matches!(scan(&s, &r).await, Err(SdkError::Argument)));
     assert!(
         log(&c).is_empty(),
         "a page was read for another UA's account"
     );
     r.account = Some(0);
-    let got = scan(&s, &r, &[1]).await.unwrap();
+    let got = scan(&s, &r).await.unwrap();
     let mut w: Vec<ZetherAnonAmount> = got.credits.iter().map(|x| x.amount.clone()).collect();
     w.sort_by_key(|x| format!("{x:?}"));
     assert_eq!(
@@ -2034,7 +2052,7 @@ async fn received_hidden_credits_from_the_slots() {
     assert!(log(&c).is_empty());
     let (s2, _c2, _) = one(h, "final", None).await;
     let set2 = bip39_set(&s2).await;
-    let bare = scan(&s2, &req(&set2, &ua, &token), &[1]).await.unwrap();
+    let bare = scan(&s2, &req(&set2, &ua, &token)).await.unwrap();
     assert!(bare.credits.is_empty(), "{bare:?}");
 }
 
@@ -2045,19 +2063,21 @@ async fn account_named_later_reads_from_zero() {
     for name in ["lineage_bundle", "lineage_compact", "bound_bundle"] {
         let h = history(name);
         let (ua, _) = expected(history("lineage_bundle"), "final");
-        let (s, _c, token) = one(h, "final", None).await;
+        let (s, c, token) = one(h, "final", None).await;
         let set = bip39_set(&s).await;
         let bare = req(&set, &ua, &token);
+        published(&s, &c, &bare, &[1]);
         let mut keyed = bare.clone();
         (keyed.account, keyed.table_bits, keyed.bound_bits) = (Some(0), Some(18), Some(20));
-        scan(&s, &bare, &[1]).await.unwrap();
-        let later = scan(&s, &keyed, &[1]).await.unwrap();
-        let (s2, _c2, _) = one(h, "final", None).await;
+        scan(&s, &bare).await.unwrap();
+        let later = scan(&s, &keyed).await.unwrap();
+        let (s2, c2, _) = one(h, "final", None).await;
         keyed.seed = bip39_set(&s2).await;
-        let fresh = scan(&s2, &keyed, &[1]).await.unwrap();
+        published(&s2, &c2, &keyed, &[1]);
+        let fresh = scan(&s2, &keyed).await.unwrap();
         assert_eq!(later, fresh, "{name}: the account's amounts missed");
         // from here on the checkpoint is the account's: the same answer, resumed
-        assert_eq!(scan(&s2, &keyed, &[1]).await.unwrap(), fresh, "{name}");
+        assert_eq!(scan(&s2, &keyed).await.unwrap(), fresh, "{name}");
     }
 }
 

@@ -25,7 +25,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, OnceLock};
 
 const FACTORY: &str = "0x5ca00000000000000000000000000000000000f0";
-const REGISTRY: &str = "0x5ca00000000000000000000000000000000000e0";
+pub(crate) const REGISTRY: &str = "0x5ca00000000000000000000000000000000000e0";
 const IMPL: &str = "0x5ca00000000000000000000000000000000000d0";
 pub(crate) const FINAL: u64 = 0x1c;
 pub(crate) const HEAD: u64 = 0x20;
@@ -222,6 +222,24 @@ pub(crate) fn get(c: &Fake, who: &str, slot: &W) -> W {
         .unwrap_or([0; 32])
 }
 
+/// The UA registry lists these payment KEM versions of family 1 for `ua`, each under its key's hash, at the pin's rows.
+pub(crate) fn publish(c: &Fake, ua: &W, listed: &[(u64, W)]) {
+    let p = read_json("evm/test/v2/layout/namespaces.json")["uaStore"].clone();
+    let of = |label: &str| {
+        let i = p["labels"].as_array().unwrap().iter();
+        let i = i.enumerate().find(|(_, l)| *l == label).unwrap().0;
+        let base = be(p["slots"][i].as_u64().unwrap());
+        map_slot(&be(1), &map_slot(ua, &base))
+    };
+    let (list, hash) = (of("payKemList[U][1].length"), of("payKemHash[U][1][7]"));
+    put(c, REGISTRY, &list, &be(listed.len() as u64));
+    let data = scaas_ua::keccak256(&list);
+    for (i, (v, h)) in listed.iter().enumerate() {
+        put(c, REGISTRY, &add(&data, i as u64), &be(*v));
+        put(c, REGISTRY, &map_slot(&be(*v), &hash), h);
+    }
+}
+
 /// The fake's token now holds history `h`'s page set `name` (its words replaced, its records' code added): the pages
 /// another branch holds.
 pub(crate) fn set_words(c: &Fake, h: &Value, name: &str) {
@@ -411,10 +429,20 @@ pub(crate) fn token_slots(c: &Fake, token: &str) -> (BTreeSet<String>, usize) {
     (s, n)
 }
 
-/// ZAP-0056 "Privacy": the methods a pool read may send, none of them a view.
-fn only_words_and_code(c: &Fake) {
+/// ZAP-0056 "Privacy": the methods a pool read may send, none of them a view, but for a UA's own read's one address (the reading
+/// layer's R4): `holderOf(ua)` on the token's registry, once.
+fn only_words_and_code(c: &Fake, ua: Option<W>) {
+    let mut holder = 0;
     for r in log(c) {
         let m = r["method"].as_str().unwrap();
+        if let ("eth_call", Some(u)) = (m, ua) {
+            let q = &r["params"][0];
+            assert_eq!(q["to"], REGISTRY, "{r}");
+            let data = format!("0xfe6a9a8c{}", &crate::text::hex(&u)[2..]);
+            assert_eq!(q["input"], data, "{r}");
+            holder += 1;
+            continue;
+        }
         assert!(
             [
                 "eth_chainId",
@@ -428,6 +456,7 @@ fn only_words_and_code(c: &Fake) {
             "a pool read sent {m}: {r}"
         );
     }
+    assert_eq!(holder, usize::from(ua.is_some()));
 }
 
 /// A read no endpoint answered, the last one's failure of `kind`.
@@ -546,7 +575,7 @@ async fn pool_reads_are_whole_pages() {
     let p = final_pages(&s, "local", &token, &Cursor::default())
         .await
         .unwrap();
-    only_words_and_code(&c);
+    only_words_and_code(&c, None);
     let (slots, _) = token_slots(&c, &token);
     let (words, _) = set(h, "full");
     let mut want = final_slots(0, 10, 0, 2);
@@ -590,7 +619,7 @@ async fn pool_reads_are_whole_pages() {
     assert!(q.leaves.is_empty() && q.deliveries.is_empty());
     assert!(q.deposits.is_empty() && q.spends.is_empty());
     assert_eq!(q.root, p.root);
-    only_words_and_code(&c);
+    only_words_and_code(&c, None);
     let mut want = final_slots(10, 10, 2, 2);
     want.extend(record_slots(&words, p.deposits.len() as u64, p.spend_count));
     assert_eq!(token_slots(&c, &token).0, want);
@@ -612,7 +641,7 @@ async fn pool_reads_are_whole_pages_of_hidden_records() {
                 Some(u) => final_scan(&s, "local", &token, &u, None).await,
             }
             .unwrap();
-            only_words_and_code(&c);
+            only_words_and_code(&c, who);
             let mut want = final_slots(0, p.next_index, 0, p.delivery_count);
             want.extend(record_slots(&words, 0, 0));
             want.extend(who.map(|u| hx(&keyed("poolNonce[U]", &u))));

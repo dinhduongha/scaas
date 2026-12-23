@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! A history longer than one read (ZAP-0056's Change of 2026-12-23): `state.json`'s pools followed by leaves of nobody, read in
-//! runs at one block. UNAUDITED.
+//! runs, the pinned block pruned between them; and the payment KEM versions a scan tries. UNAUDITED.
 use super::*;
 use crate::confidential::pool_read::tests::{fake_chain, note_root};
 use crate::confidential::pool_read::RUN;
@@ -68,7 +68,17 @@ fn prune_at(
     k: usize,
     then: impl Fn(&mut crate::confidential::pool_read::tests::fake_chain::Chain) + Send + Sync + 'static,
 ) {
-    let at = crate::text::hex(&keyed("leaves[U]", &be(leaf)));
+    prune_when(w, &keyed("leaves[U]", &be(leaf)), k, then)
+}
+
+/// [`prune_at`] at the `k`-th request for the word `at`.
+fn prune_when(
+    w: &W1,
+    at: &W,
+    k: usize,
+    then: impl Fn(&mut crate::confidential::pool_read::tests::fake_chain::Chain) + Send + Sync + 'static,
+) {
+    let at = crate::text::hex(at);
     let prev = w.c.lock().unwrap().on_rpc.take();
     let state = std::sync::Mutex::new((0usize, 0u64));
     w.c.lock().unwrap().on_rpc = Some(Arc::new(move |cc, r| {
@@ -137,23 +147,111 @@ async fn history_above_one_read_is_read_in_runs() {
     assert!(!w.read("leaves[U]", 65_536), "from the checkpoint");
 }
 
-/// The pinned block no longer served in the middle of the second run: the read fails, and nothing of the first run is kept or
-/// shown; served again, the next scan reads the whole (the control).
+/// The pinned block pruned in the middle of the second run, and the newer one in the third: the runs already read stay (their
+/// leaves asked once), the read ends at the last block, and the notes are the short pool's.
 #[tokio::test(flavor = "multi_thread")]
-async fn unfinished_read_commits_nothing() {
-    let want = fresh("import_lines", "full").await;
-    let w = long("import_lines", "full", 2 * RUN + 1).await;
-    prune_at(&w, RUN + 9, 1, |_| {});
-    let e = scan(&w.s, &w.r, &[1]).await.unwrap_err();
-    assert_eq!(e.code(), "EndpointAllFailed", "{e:?}");
-    assert_eq!(asked(&w, 0), 1, "the first run was read");
-    assert!(w.items().is_empty(), "{:?}", w.items().keys());
-    assert!(notes(&w.s, &w.r).await.unwrap().notes.is_empty());
-    assert_eq!(w.scan().await.notes, want);
-    assert_eq!(asked(&w, 0), 2);
+async fn pruned_block_keeps_the_runs_read() {
+    for name in ["import_lines", "creator_lines"] {
+        let want = fresh(name, "full").await;
+        let w = long(name, "full", 3 * RUN + 7).await;
+        prune_at(&w, RUN + 9, 1, |_| {});
+        prune_at(&w, 2 * RUN + 3, 1, |_| {});
+        assert_eq!(w.scan().await.notes, want, "{name}");
+        assert_eq!(w.ckpt().await.0.number, FINAL + 4, "{name}: the last block");
+        for i in [0, RUN - 1, RUN + 8, 2 * RUN + 2, 3 * RUN + 6] {
+            // the pruned run's own first part is asked again with it
+            let again = usize::from(i == RUN + 8 || i == 2 * RUN + 2);
+            assert_eq!(asked(&w, i), 1 + again, "{name}: leaf {i}");
+        }
+        assert_eq!(notes(&w.s, &w.r).await.unwrap().notes, want);
+    }
 }
 
-/// Every run stands at the first one's block, though the chain goes on between them.
+/// Nothing is kept before the last run: with no block served any more the scan fails, and the store holds what it held.
+#[tokio::test(flavor = "multi_thread")]
+async fn unfinished_read_commits_nothing() {
+    let w = long("import_lines", "full", 2 * RUN + 1).await;
+    // the newer block too, at once
+    prune_at(&w, RUN, 1, |cc| {
+        cc.finalized -= 2;
+    });
+    let e = scan(&w.s, &w.r).await.unwrap_err();
+    assert_eq!(e.code(), "EndpointAllFailed", "{e:?}");
+    assert!(w.items().is_empty(), "{:?}", w.items().keys());
+    assert!(notes(&w.s, &w.r).await.unwrap().notes.is_empty());
+}
+
+/// A newer block that does not hold the runs read as its prefix (another leaf below them, fewer leaves, another block at the
+/// height they were read at): the read starts again from position 0 at that block, and shows its notes.
+#[tokio::test(flavor = "multi_thread")]
+async fn newer_block_of_another_prefix_restarts_the_read() {
+    use core::sync::atomic::{AtomicBool, Ordering::SeqCst};
+    let want = fresh("import_lines", "full").await;
+    for what in ["another leaf", "shorter", "another block"] {
+        let w = long("import_lines", "full", 2 * RUN + 1).await;
+        // the other branch's words, taken from a pool of its own
+        let other = long("import_lines", "full", 2 * RUN + 1).await;
+        match what {
+            "shorter" => lengthen(&other, 20, |i| i),
+            "another leaf" => lengthen(&other, 2 * RUN + 1, |i| i + u64::from(i == 100)),
+            _ => {}
+        }
+        let words = other.c.lock().unwrap().storage.clone();
+        let undone = Arc::new(AtomicBool::new(false));
+        let now = undone.clone();
+        let named = format!("0x{FINAL:x}");
+        w.c.lock().unwrap().on_rpc = Some(Arc::new(move |cc, r| {
+            let of = r["method"] == "eth_getBlockByNumber" && r["params"][0] == named.as_str();
+            (of && now.load(SeqCst)).then(|| {
+                let mut b = fake_chain::block(cc, FINAL);
+                b["hash"] = json!(fake_chain::hash_of(FINAL - 1));
+                json!({ "result": b })
+            })
+        }));
+        prune_at(&w, RUN + 9, 1, move |cc| {
+            cc.storage = words.clone();
+            undone.store(what == "another block", SeqCst);
+        });
+        assert_eq!(w.scan().await.notes, want, "{what}");
+        assert_eq!(asked(&w, 0), 2, "{what}: from position 0");
+        let (c, _) = w.ckpt().await;
+        let end = if what == "shorter" { 20 } else { 2 * RUN + 1 };
+        assert_eq!((c.next, c.number), (end, FINAL + 2), "{what}");
+    }
+}
+
+/// Under `CHAIN_DERIVED` an exclusion between two runs moves the epoch: the deposit pages are read again from position 0 at the
+/// newer block, and the note under the excluded label is shown so.
+#[tokio::test(flavor = "multi_thread")]
+async fn epoch_moved_between_runs_rereads_the_deposits() {
+    let w = long("import_lines", "full", 2 * RUN + 1).await;
+    let t = token(&w);
+    chain_derived(&w.c, &t, 0);
+    let plain = w.scan().await.notes;
+    let under = |l: &W| plain.iter().any(|n| n.label == crate::text::hex(l));
+    let all = positions(&w.c, &t);
+    let label = all.iter().map(|d| d.label).find(under);
+    let label = label.expect("a note under a deposit's label");
+    let v = long("import_lines", "full", 2 * RUN + 1).await;
+    chain_derived(&v.c, &t, 0);
+    // the same pool with that deposit excluded
+    let x = long("import_lines", "full", 2 * RUN + 1).await;
+    let s = keyed("deposits[V].excluded", &label);
+    let mut b = get_word(&x.c, &t, &s);
+    b[31 - pin_row("deposits[V].excluded").2 as usize] = 1;
+    put_word(&x.c, &t, &s, &b);
+    chain_derived(&x.c, &t, 1);
+    let words = x.c.lock().unwrap().storage.clone();
+    let want = x.scan().await.notes;
+    assert_ne!(want, plain, "the exclusion shows");
+    prune_at(&v, RUN + 9, 1, move |cc| cc.storage = words.clone());
+    assert_eq!(v.scan().await.notes, want);
+    assert_eq!(asked(&v, 0), 1, "the leaves of the first run stay");
+    let (c, _) = v.ckpt().await;
+    assert_eq!((c.epoch, c.number), (1, FINAL + 2));
+}
+
+/// Every run stands at the first one's block while the node serves it, though the chain goes on between them.
 #[tokio::test(flavor = "multi_thread")]
 async fn runs_stand_at_one_block() {
     let w = long("import_lines", "full", 2 * RUN + 1).await;
@@ -203,7 +301,7 @@ async fn another_block_at_the_pinned_number_is_a_failed_read() {
             }
             Some(json!({ "result": b }))
         }));
-        let got = scan(&w.s, &w.r, &[1]).await;
+        let got = scan(&w.s, &w.r).await;
         assert_eq!(asked(&w, 0), 1, "the first run was read");
         if replaced {
             let e = got.unwrap_err();
@@ -216,8 +314,8 @@ async fn another_block_at_the_pinned_number_is_a_failed_read() {
     }
 }
 
-/// The runs and their order say nothing of what the wallet holds: the same requests, one for one, whether the pool's
-/// deliveries open for it or not.
+/// The blocks, the runs and their order say nothing of what the wallet holds: the same requests, one for one, whether the
+/// pool's deliveries open for it or not, with a block pruned on the way.
 #[tokio::test(flavor = "multi_thread")]
 async fn runs_do_not_tell_what_the_wallet_holds() {
     let mut traces = vec![];
@@ -231,6 +329,7 @@ async fn runs_do_not_tell_what_the_wallet_holds() {
                 code.replace_range(code.len() - 2.., last);
             }
         }
+        prune_at(&w, RUN + 9, 1, |_| {});
         let got = w.scan().await.notes;
         assert_eq!(got.iter().any(|n| n.kem_version.is_some()), opens);
         let all: Vec<Value> = log(&w.c)
@@ -326,7 +425,8 @@ async fn records_behind_the_checkpoint_come_in_runs() {
         chain_derived(&w.c, &t, 1);
         advance(&w.c, 2);
         forget(&w.c);
-        let got = scan(&w.s, &w.r, versions).await.unwrap().notes;
+        published(&w.s, &w.c, &w.r, versions);
+        let got = w.scan().await.notes;
         assert_eq!(got.len(), plain.len());
         assert_ne!(got, plain, "the exclusion shows");
         let (d, _) = w.ckpt().await;
@@ -350,9 +450,9 @@ async fn records_behind_the_checkpoint_come_in_runs() {
             let at = keyed("deliveries[U].leafIndex", &be(i));
             assert_eq!(times(&w, &at), want, "delivery {i}");
         }
+        let key = |v: u64| version_key(v, &w.spend().kem_pk_hash(v).unwrap());
         for v in versions {
-            let key = format!("1:{v}");
-            assert_eq!(d.evidence[&key], c.evidence["1:1"], "version {v}");
+            assert_eq!(d.evidence[&key(*v)], c.evidence[&key(1)], "version {v}");
         }
     }
 }
@@ -374,4 +474,315 @@ async fn opening_in_a_later_run_is_imported_in_it() {
     assert!(matches!(e, SdkError::OpeningRefused), "{e:?}");
     r["leafIndex"] = json!(crate::text::hex(&(RUN + 5).to_be_bytes()));
     assert_eq!(take(&w, &r).await.unwrap().root, RUN + 5);
+}
+
+/// A note of 7 paid to `w`'s UA under its payment KEM key of `version`, the leaf `leaf` of a [`crowd`]: the leaf, the delivery
+/// record and its code in place of nobody's, the newest root the new leaves'.
+fn pay(w: &W1, leaf: u64, version: u64) {
+    use scaas_ua::facade::zether_pool::wire::request_check;
+    let (t, h) = (token(w), w.spend());
+    let hash = h.kem_pk_hash(version).unwrap();
+    let req = h.issue_request(version, 1, &hash).unwrap();
+    let req = request_check(&req, &h.chain_uid(), &h.token()).unwrap();
+    let label = positions(&w.c, &t)[0].label;
+    let d = h.seal_delivery(&req, 7, &label, false, 0, 9, false);
+    let d = d.unwrap();
+    put_word(&w.c, &t, &keyed("leaves[U]", &be(leaf)), &d.leaf);
+    let code = [&[0, 1][..], &d.delivery.kem_ct, &d.delivery.sealed_note].concat();
+    let ptr = [version as u8; 20];
+    let code = crate::text::hex(&code);
+    (w.c.lock().unwrap().code).insert(crate::text::hex(&ptr), code);
+    let at = |i: u64| keyed("deliveries[U].leafIndex", &be(i));
+    let of = |i: &u64| get_word(&w.c, &t, &at(*i))[28..] == (leaf as u32).to_be_bytes();
+    let i = (0..).find(of).unwrap();
+    let mut r = get_word(&w.c, &t, &at(i));
+    r[8..28].copy_from_slice(&ptr);
+    put_word(&w.c, &t, &at(i), &r);
+    reroot(w);
+}
+
+/// The newest root of `w`'s pool as its leaves give it.
+fn reroot(w: &W1) {
+    let t = token(w);
+    let (_, _, byte, width) = pin_row("nextIndex");
+    let c = get_word(&w.c, &t, &slot("nextIndex"));
+    let n = &c[32 - (byte + width) as usize..32 - byte as usize];
+    let n = n.iter().fold(0u64, |a, x| (a << 8) | u64::from(*x));
+    let at = |i: u64| get_word(&w.c, &t, &keyed("leaves[U]", &be(i)));
+    let root = note_root(&(0..n).map(at).collect::<Vec<_>>());
+    put_word(&w.c, &t, &slot("roots[0]"), &root);
+}
+
+/// `import_lines` with a note under version 2 at leaf 10 of 12.
+async fn under_two() -> W1 {
+    let w = long("import_lines", "full", 12).await;
+    crowd(&w, 10, 12);
+    pay(&w, 10, 2);
+    w
+}
+
+/// The leaf and version of each received note of a scan.
+fn versions_of(n: &[ZetherAnonNote]) -> Vec<(u64, u64)> {
+    n.iter()
+        .filter_map(|n| Some((n.root, n.kem_version?)))
+        .collect()
+}
+
+/// `ws`' nodes, each its own copy of the pool, read by one new wallet under `policy`; the first one's chain is its `c`.
+async fn over_nodes(ws: &[&W1], policy: scaas_rpc::Policy) -> W1 {
+    let mut urls = vec![];
+    for w in ws {
+        urls.push(crate::confidential::pool_read::tests::serve(w.c.clone()).await);
+    }
+    let urls: Vec<&str> = urls.iter().map(String::as_str).collect();
+    let uid = ws[0].h["chainUid"].as_str().unwrap();
+    let s = sdk_over(&urls, scaas_rpc::Class::Named, policy, uid).await;
+    let set = bip39_set(&s).await;
+    let r = ZetherAnonScanRequest {
+        seed: set.clone(),
+        ..ws[0].r.clone()
+    };
+    W1 {
+        s,
+        c: ws[0].c.clone(),
+        set,
+        r,
+        h: ws[0].h,
+    }
+}
+
+/// ZAP-0056's Change of 2026-12-22: the scan names no version and tries those the UA's registry lists: a note under version 2
+/// is found once it is published, one listed since the last scan as well, from the first delivery record and no leaf again;
+/// not listed, it is not found (the control).
+#[tokio::test(flavor = "multi_thread")]
+async fn every_published_version_is_tried() {
+    let w = under_two().await;
+    let one = w.scan().await.notes;
+    assert!(versions_of(&one).iter().all(|(_, v)| *v == 1), "{one:?}");
+    published(&w.s, &w.c, &w.r, &[1, 2]);
+    advance(&w.c, 2);
+    forget(&w.c);
+    let two = w.scan().await.notes;
+    assert!(versions_of(&two).contains(&(10, 2)), "{two:?}");
+    assert_eq!(two.len(), one.len() + 1);
+    assert!(w.read("deliveries[U].leafIndex", 0) && !w.read("leaves[U]", 0));
+    let f = under_two().await;
+    published(&f.s, &f.c, &f.r, &[1, 2]);
+    assert_eq!(f.scan().await.notes, two, "a fresh wallet's");
+}
+
+/// A listed version of another seed (a member of a group UA) is skipped with no fault, the own ones tried, and it does not make
+/// the next scan read the deliveries again.
+#[tokio::test(flavor = "multi_thread")]
+async fn version_of_another_seed_skipped() {
+    let w = under_two().await;
+    let own = |v| (v, w.spend().kem_pk_hash(v).unwrap());
+    let (_, ua, _) = scope_of(&w.s, &w.r).unwrap();
+    publish(&w.c, &ua, &[(3, [0x77; 32]), own(1), own(2)]);
+    let got = w.scan().await.notes;
+    assert!(versions_of(&got).contains(&(10, 2)), "{got:?}");
+    let (c, _) = w.ckpt().await;
+    assert_eq!(c.coverage.len(), 2);
+    assert_eq!(c.skipped, [version_key(3, &[0x77; 32])].into());
+    advance(&w.c, 2);
+    forget(&w.c);
+    assert_eq!(w.scan().await.notes, got);
+    assert!(!w.read("deliveries[U].leafIndex", 0));
+}
+
+/// A list above the bound refuses the scan, nothing read past its length and nothing kept; at the bound it is scanned.
+#[tokio::test(flavor = "multi_thread")]
+async fn version_list_above_the_bound_refused_before_any_element() {
+    let w = long("import_lines", "full", 10).await;
+    let (_, ua, _) = scope_of(&w.s, &w.r).unwrap();
+    let max = scaas_ua::wallet::POOL_KNOWN_VERSIONS_MAX as u64;
+    let foreign = (2..=max + 1).map(|v| (v, be(v)));
+    let own = (1, w.spend().kem_pk_hash(1).unwrap());
+    let all: Vec<(u64, W)> = [own].into_iter().chain(foreign).collect();
+    publish(&w.c, &ua, &all);
+    let e = scan(&w.s, &w.r).await.unwrap_err();
+    assert!(matches!(e, SdkError::Argument), "{e:?}");
+    let reg = |w: &W1| {
+        let of = |r: &&Value| {
+            let to = r["params"][0].as_str().map(str::to_ascii_lowercase);
+            r["method"] == "eth_getStorageAt"
+                && to.as_deref() == Some(crate::confidential::pool_read::tests::REGISTRY)
+        };
+        log(&w.c).iter().filter(of).count() as u64
+    };
+    assert_eq!(reg(&w), 1, "the length alone");
+    assert!(!w.read("leaves[U]", 0) && w.items().is_empty());
+    publish(&w.c, &ua, &all[..max as usize]);
+    forget(&w.c);
+    assert_eq!(w.scan().await.notes, fresh("import_lines", "full").await);
+    assert_eq!(reg(&w), 1 + 2 * max);
+}
+
+/// The list decides which keys a scan tries, so it is read under the decryption-read rule: a node that leaves version 2 out is
+/// outvoted; alone, the note is not found and no fault is shown (the stated limit).
+#[tokio::test(flavor = "multi_thread")]
+async fn version_list_read_under_the_decryption_read_rule() {
+    use scaas_rpc::Policy::{Failover, StrictMajority};
+    let ws = [under_two().await, under_two().await, under_two().await];
+    // one pool on the three nodes (a delivery is sealed with fresh randomness): they differ in the list alone
+    let (words, code) = {
+        let c = ws[0].c.lock().unwrap();
+        (c.storage.clone(), c.code.clone())
+    };
+    for w in &ws[1..] {
+        {
+            let mut c = w.c.lock().unwrap();
+            (c.storage, c.code) = (words.clone(), code.clone());
+        }
+        published(&w.s, &w.c, &w.r, &[1, 2]);
+    }
+    let all: Vec<&W1> = ws.iter().collect();
+    let got = over_nodes(&all, StrictMajority).await.scan().await.notes;
+    assert!(versions_of(&got).contains(&(10, 2)), "{got:?}");
+    let got = over_nodes(&all[..1], Failover).await.scan().await.notes;
+    assert!(!versions_of(&got).is_empty());
+    assert!(!versions_of(&got).contains(&(10, 2)), "{got:?}");
+}
+
+/// A version published between two pins of one read, its note in a run already dropped: the deliveries are read again from the
+/// first at the newer block and tried, the leaves are not.
+#[tokio::test(flavor = "multi_thread")]
+async fn version_listed_between_two_pins_is_tried_on_the_runs_before() {
+    let w = long("import_lines", "full", 2 * RUN + 1).await;
+    crowd(&w, 10, 12);
+    pay(&w, 10, 2);
+    let before = w.c.lock().unwrap().storage.clone();
+    published(&w.s, &w.c, &w.r, &[1, 2]);
+    let after = std::mem::replace(&mut w.c.lock().unwrap().storage, before);
+    prune_at(&w, RUN + 9, 1, move |cc| cc.storage = after.clone());
+    let got = w.scan().await.notes;
+    assert!(versions_of(&got).contains(&(10, 2)), "{got:?}");
+    assert_eq!(asked(&w, 0), 1, "the first run's leaves stay");
+    let first = keyed("deliveries[U].leafIndex", &be(0));
+    assert_eq!(times(&w, &first), 2, "the deliveries from the first");
+    let (c, _) = w.ckpt().await;
+    assert!(c.coverage.values().all(|n| *n == c.delivery) && c.coverage.len() == 2);
+}
+
+/// Under the strict majority every run comes from the group that agreed on the first one, over newer pins too, and no page is read
+/// twice; the third node, first in the list and disagreeing once, is asked for none of them after it.
+#[tokio::test(flavor = "multi_thread")]
+async fn one_agreeing_group_serves_every_run() {
+    let n = 5 * RUN + 7;
+    let mut ws = vec![];
+    for _ in 0..3 {
+        ws.push(long("import_lines", "full", n).await);
+    }
+    // the first node alone holds another leaf in the first run
+    let t = token(&ws[0]);
+    let odd = keyed("leaves[U]", &be(3));
+    put_word(&ws[0].c, &t, &odd, &be(99));
+    for w in &ws[1..] {
+        prune_at(w, 2 * RUN + 9, 1, |_| {});
+        prune_at(w, 4 * RUN + 9, 1, |_| {});
+    }
+    let w = over_nodes(
+        &ws.iter().collect::<Vec<_>>(),
+        scaas_rpc::Policy::StrictMajority,
+    )
+    .await;
+    let got = w.scan().await.notes;
+    assert_eq!(got, fresh("import_lines", "full").await);
+    assert_eq!(w.ckpt().await.0.number, FINAL + 4);
+    assert_eq!(asked(&ws[0], RUN + 1), 0, "another node's word taken");
+    for w in &ws[1..] {
+        for i in [0, RUN + 1, 2 * RUN + 9, 3 * RUN + 1, 5 * RUN + 6] {
+            let again = usize::from(i == 2 * RUN + 9);
+            assert_eq!(asked(w, i), 1 + again, "leaf {i}");
+        }
+    }
+}
+
+/// A source that serves its pinned block no more and no newer one is left for the next of the list: nothing it gave counts, the
+/// deliveries among it, and its successor's pages are read from the checkpoint on. The control: an honest first node, no
+/// other asked.
+#[tokio::test(flavor = "multi_thread")]
+async fn failed_source_is_left_with_all_it_gave() {
+    let want = fresh("import_lines", "full").await;
+    for fails in [true, false] {
+        let a = long("import_lines", "full", 2 * RUN + 1).await;
+        let b = long("import_lines", "full", 2 * RUN + 1).await;
+        if fails {
+            for code in a.c.lock().unwrap().code.values_mut() {
+                if code.len() == 2 + 2 * 1_695 {
+                    let last = if code.ends_with("00") { "01" } else { "00" };
+                    code.replace_range(code.len() - 2.., last);
+                }
+            }
+            prune_at(&a, RUN + 9, 1, |cc| cc.finalized -= 2);
+        }
+        let w = over_nodes(&[&a, &b], scaas_rpc::Policy::Failover).await;
+        assert_eq!(w.scan().await.notes, want, "fails {fails}");
+        assert_eq!(asked(&b, 0), usize::from(fails));
+    }
+}
+
+/// The deliveries to try again for a version listed since are work that shrinks: with every list read to its end and one run of
+/// them at a pin, more pins than a standstill has, the one source is not left and the scan ends (ZAP-0056 (6)).
+#[tokio::test(flavor = "multi_thread")]
+async fn replay_of_old_deliveries_is_progress() {
+    let end = 5 * RUN + 60;
+    let w = long("import_lines", "full", end).await;
+    crowd(&w, 10, end);
+    published(&w.s, &w.c, &w.r, &[]);
+    assert!(versions_of(&w.scan().await.notes).is_empty());
+    let (c, _) = w.ckpt().await;
+    assert!(c.next == end && c.delivery > 5 * RUN && c.coverage.is_empty());
+    advance(&w.c, 2);
+    forget(&w.c);
+    published(&w.s, &w.c, &w.r, &[1]);
+    for i in 1..6 {
+        let at = keyed("deliveries[U].leafIndex", &be(i * RUN + 9));
+        prune_when(&w, &at, 1, |_| {});
+    }
+    assert!(!versions_of(&w.scan().await.notes).is_empty());
+    let (d, _) = w.ckpt().await;
+    assert_eq!((d.delivery, d.number), (c.delivery, FINAL + 2 + 2 * 5));
+    assert!(d.coverage.values().all(|n| *n == c.delivery) && d.coverage.len() == 1);
+    assert_eq!(asked(&w, 0), 0, "no leaf again");
+}
+
+/// A node under which what is left to read does not shrink for three pins in a row is a failed source, and with no other the scan
+/// ends by the reading layer's refusal, nothing kept. The control: the same pins on a pool that stands still.
+#[tokio::test(flavor = "multi_thread")]
+async fn source_without_progress_over_three_pins_is_left() {
+    for grows in [true, false] {
+        let w = long("import_lines", "full", 7 * RUN).await;
+        // the leaves are there, the counter behind them
+        let t = token(&w);
+        let at = (t.clone(), crate::text::hex(&slot("nextIndex")));
+        let word = get_word(&w.c, &t, &slot("nextIndex"));
+        let count = move |n: u64| crate::text::hex(&with_field(word, "nextIndex", n));
+        if grows {
+            w.c.lock()
+                .unwrap()
+                .storage
+                .insert(at.clone(), count(2 * RUN));
+        }
+        for i in 1..5 {
+            let (at, to) = (at.clone(), count((2 + i) * RUN));
+            prune_at(&w, i * RUN + 9, 1, move |cc| {
+                if grows {
+                    cc.storage.insert(at.clone(), to.clone());
+                }
+            });
+        }
+        let got = scan(&w.s, &w.r).await;
+        if grows {
+            let e = got.unwrap_err();
+            assert_eq!(e.code(), "EndpointAllFailed", "{e:?}");
+            assert!(w.items().is_empty());
+            // the first newer pin did shrink it, by the short pool's own records, read with the first run; the three after not
+            assert_eq!(asked(&w, 4 * RUN + 1), 2, "the third of them");
+            assert_eq!(asked(&w, 5 * RUN + 1), 0, "and no more");
+        } else {
+            got.unwrap();
+            assert_eq!(w.ckpt().await.0.next, 7 * RUN);
+        }
+    }
 }

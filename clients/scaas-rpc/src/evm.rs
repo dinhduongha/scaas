@@ -1002,16 +1002,43 @@ impl EvmPool {
         F: Fn(ReadAt<B256>) -> Fut,
         Fut: Future<Output = Result<T, ReadError>>,
     {
+        self.read_at_block_from(choice, purpose, crate::pool::Source::Any, f)
+            .await
+    }
+
+    /// The group that may give the reads after one `members` answered ([`crate::pool::Pool::group_of`]).
+    pub fn group_of(
+        &self,
+        members: &[usize],
+        failed: &[Vec<usize>],
+        purpose: Purpose,
+    ) -> Option<Vec<usize>> {
+        self.pool.group_of(members, failed, purpose)
+    }
+
+    /// [`EvmPool::read_at_block`] answered by the endpoints `source` takes alone.
+    pub async fn read_at_block_from<T, F, Fut>(
+        &self,
+        choice: BlockChoice,
+        purpose: Purpose,
+        source: crate::pool::Source<'_>,
+        f: F,
+    ) -> Result<Agreed<T, B256>, RpcError>
+    where
+        T: Clone + PartialEq,
+        F: Fn(ReadAt<B256>) -> Fut,
+        Fut: Future<Output = Result<T, ReadError>>,
+    {
         if !self.pinned_reads {
             return Err(RpcError::PinnedReadsUntrusted);
         }
         if self.pool.policy() == crate::Policy::StrictMajority {
-            return self.pool.agree(self, choice, purpose, f).await;
+            return self.pool.agree_from(self, choice, purpose, source, f).await;
         }
         let f = &f;
         let a = self
             .pool
-            .failover(self, purpose, |i| async move {
+            .failover_from(self, purpose, source, |i| async move {
                 let number = self.named(i, choice, None).await?;
                 let hash = self.header(i, number, None).await?;
                 let v = f(ReadAt {

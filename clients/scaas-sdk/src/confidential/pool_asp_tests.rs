@@ -155,7 +155,7 @@ async fn label_classified_over_the_window() {
     ] {
         restart(&mut w, &roots);
         hand(&mut w, 1 << 20, &lists);
-        traces.push((roots.len(), w.trace(&[1]).await));
+        traces.push((roots.len(), w.trace().await));
         let kept = notes(&w.s, &w.r).await.unwrap().notes;
         let state_of = |n: &[ZetherAnonNote]| n.iter().find(|n| n.root == root).unwrap().state;
         assert_eq!(state_of(&kept), state, "{what}");

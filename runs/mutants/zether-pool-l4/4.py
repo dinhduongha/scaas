@@ -14,7 +14,7 @@ TASKS["4"] = [
     ),
     (
         "read-latest-not-final",
-        [(_R, "Kind::Final => final_block(&chain_profile),", "Kind::Final => BlockChoice::Latest,")],
+        [(_R, "(_, Kind::Final) => final_block(&chain_profile),", "(_, Kind::Final) => BlockChoice::Latest,")],
         sdk_test(f"{_T4}::pool_reads_at_one_final_block", POOL),
         "a final read at the final block",
     ),
@@ -32,7 +32,7 @@ TASKS["4"] = [
     ),
     (
         "read-plain-purpose",
-        [(_R, ".read_at_block(block, PURPOSE, |at|", ".read_at_block(block, scaas_rpc::Purpose::Plain, |at|")],
+        [(_R, ".read_at_block_from(block, PURPOSE, source, |at|", ".read_at_block_from(block, scaas_rpc::Purpose::Plain, source, |at|")],
         sdk_test(f"{_T4}::pool_reads_skip_discovered", POOL),
         "a discovered node served a pool read",
     ),

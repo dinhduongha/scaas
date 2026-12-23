@@ -94,6 +94,8 @@ pub(crate) fn spend(
 pub(crate) trait Door {
     fn door(&self, cmd: &str, json: &[u8], h: &PoolHandles<'_>)
         -> scaas_ua::wallet::Result<String>;
+    /// `keccak256(kemPk)` of the handle's payment KEM key of `version`; `Argument`: a version out of its reach.
+    fn kem_pk_hash(&self, version: u64) -> scaas_ua::wallet::Result<[u8; 32]>;
 }
 
 impl Door for ZetherPoolSpend {
@@ -105,6 +107,9 @@ impl Door for ZetherPoolSpend {
     ) -> scaas_ua::wallet::Result<String> {
         self.pool_call(cmd, json, h)
     }
+    fn kem_pk_hash(&self, version: u64) -> scaas_ua::wallet::Result<[u8; 32]> {
+        ZetherPoolSpend::kem_pk_hash(self, version)
+    }
 }
 
 impl Door for ZetherPoolViewHandle {
@@ -115,6 +120,12 @@ impl Door for ZetherPoolViewHandle {
         h: &PoolHandles<'_>,
     ) -> scaas_ua::wallet::Result<String> {
         self.pool_call(cmd, json, h)
+    }
+    fn kem_pk_hash(&self, version: u64) -> scaas_ua::wallet::Result<[u8; 32]> {
+        match self {
+            ZetherPoolViewHandle::Full(v) => v.kem_pk_hash(version),
+            ZetherPoolViewHandle::Incoming(v) => v.kem_pk_hash(version),
+        }
     }
 }
 

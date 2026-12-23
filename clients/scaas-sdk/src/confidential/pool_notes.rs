@@ -26,8 +26,8 @@
 use super::pool::{on_handle, open_set, spend, Door};
 use super::pool_asp::{classify, parse, AspList, LabelState};
 use super::pool_read::{
-    accepts, asp_window_at_head, change_index, node_fault, Cursor, Pages, Reader, TransferWords,
-    Words, HIDDEN,
+    accepts, asp_window_at_head, change_index, node_fault, version_key, Cursor, Pages, Reader,
+    Sources, TransferWords, Words, HIDDEN,
 };
 use super::pool_scan::{
     advance, credits as credits_of, fld, import, position, received, resend, roots, Ctx, Moved,
@@ -450,8 +450,14 @@ fn scope_of(sdk: &Sdk, r: &ZetherAnonScanRequest) -> Result<(Scope, W, [u8; 20])
     ))
 }
 
-fn coverage_key(version: u64) -> String {
-    format!("1:{version}")
+/// Whether the key published as `version` under `hash` is one `h` holds (ZAP-0053's same-seed check).
+fn holds<H: Door>(h: &H, version: u64, hash: &W) -> Result<bool, SdkError> {
+    match h.kem_pk_hash(version) {
+        Ok(own) => Ok(own == *hash),
+        // a version out of a per-version handle's reach
+        Err(scaas_ua::wallet::Error::Argument) => Ok(false),
+        Err(e) => Err(e.into()),
+    }
 }
 
 /// The evidence after the delivery records of `p` from the ordinal `from` on, as tried, over `prev`'s (ARCH-POS-0031): a chain,
@@ -901,28 +907,26 @@ impl State {
     }
 }
 
-/// The scan of `r` with the verified payment KEM versions `versions` (ZAP-0056, ZAP-0078's Change of 2026-12-22): the
-/// final pages from the checkpoint, the new roots found page by page, each line's nullifier compared with every spend
+/// The scan of `r` with every payment KEM version its UA's registry lists and this handle's seed holds (ZAP-0056, ZAP-0078's
+/// Change of 2026-12-22): the final pages from the checkpoint, the new roots found page by page, each line's nullifier compared with every spend
 /// record from its floor and the line continued on a match, all committed with the next checkpoint; the notes as of
 /// that block.
 pub(crate) async fn scan(
     sdk: &Sdk,
     r: &ZetherAnonScanRequest,
-    versions: &[u64],
 ) -> Result<ZetherAnonNotes, SdkError> {
     let (set, h, key) = own(sdk, r)?;
-    scan_on(sdk, r, &spending(sdk, r, &set, &h, key)?, versions).await
+    scan_on(sdk, r, &spending(sdk, r, &set, &h, key)?).await
 }
 
 /// ZAP-0077's `zether_anon_import_opening` on the spend handle: [`import_on`].
 pub(crate) async fn import_opening(
     sdk: &Sdk,
     r: &ZetherAnonScanRequest,
-    versions: &[u64],
     opening: &str,
 ) -> Result<ZetherAnonNote, SdkError> {
     let (set, h, key) = own(sdk, r)?;
-    import_on(sdk, r, &spending(sdk, r, &set, &h, key)?, versions, opening).await
+    import_on(sdk, r, &spending(sdk, r, &set, &h, key)?, opening).await
 }
 
 /// Keeps the payment `paid` that landed at the leaf `at` for its resend.
@@ -945,7 +949,6 @@ async fn keep_paid(
 pub(crate) async fn resend_opening(
     sdk: &Sdk,
     r: &ZetherAnonScanRequest,
-    versions: &[u64],
     at: u64,
 ) -> Result<String, SdkError> {
     let (set, h, key) = own(sdk, r)?;
@@ -953,7 +956,7 @@ pub(crate) async fn resend_opening(
     let sealed = get(&on.at, &paid_name(at)).await?;
     let paid: Paid = open(&h, PAID_RECORD, &sealed.ok_or(SdkError::Argument)?)?;
     let ask = Ask::Resend { at, paid: &paid };
-    match read(sdk, r, &on, versions, Some(ask)).await?.1 {
+    match read(sdk, r, &on, Some(ask)).await?.1 {
         Got::Resent(v) => Ok(v.to_string()),
         _ => Err(SdkError::Internal),
     }
@@ -1046,16 +1049,15 @@ fn view<'a>(
 
 /// [`scan`] on an imported view handle (ZAP-0078 "Scans by tier"), its items kept in the store of `r.seed`: the same reads,
 /// the full tier's lines shown as watched, the incoming tier's notes as received.
-// the import that names a handle to a caller is Task 16's, and the registry read of `y` the own-UA read's (`VERSIONS`)
+// the import that names a handle to a caller is Task 16's, and the registry read of `y`
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) async fn scan_view(
     sdk: &Sdk,
     r: &ZetherAnonScanRequest,
     h: &ZetherPoolViewHandle,
     y: Option<Vec<u8>>,
-    versions: &[u64],
 ) -> Result<ZetherAnonNotes, SdkError> {
-    scan_on(sdk, r, &view(sdk, r, h, y)?, versions).await
+    scan_on(sdk, r, &view(sdk, r, h, y)?).await
 }
 
 /// [`import_opening`] on an imported view handle, which keeps the import as its scan keeps its notes.
@@ -1065,10 +1067,9 @@ pub(crate) async fn import_view(
     r: &ZetherAnonScanRequest,
     h: &ZetherPoolViewHandle,
     y: Option<Vec<u8>>,
-    versions: &[u64],
     opening: &str,
 ) -> Result<ZetherAnonNote, SdkError> {
-    import_on(sdk, r, &view(sdk, r, h, y)?, versions, opening).await
+    import_on(sdk, r, &view(sdk, r, h, y)?, opening).await
 }
 
 /// [`notes`] on an imported view handle.
@@ -1085,9 +1086,8 @@ async fn scan_on<H: Door>(
     sdk: &Sdk,
     r: &ZetherAnonScanRequest,
     on: &On<'_, H>,
-    versions: &[u64],
 ) -> Result<ZetherAnonNotes, SdkError> {
-    Ok(read(sdk, r, on, versions, None).await?.0)
+    Ok(read(sdk, r, on, None).await?.0)
 }
 
 /// A scan's reads and what `ask` asks of them, in one pass: the notes, and what came of it ([`Got::Nothing`]: an opening
@@ -1096,16 +1096,27 @@ async fn read<H: Door>(
     sdk: &Sdk,
     r: &ZetherAnonScanRequest,
     on: &On<'_, H>,
-    versions: &[u64],
     ask: Option<Ask<'_>>,
 ) -> Result<(ZetherAnonNotes, Got), SdkError> {
-    if let Some(n) = attempt(sdk, r, on, versions, ask, false).await? {
-        return Ok(n);
+    let (mut src, mut fresh) = (Sources::default(), false);
+    loop {
+        match attempt(sdk, r, on, ask, fresh || src.zero, &mut src).await? {
+            Pass::Done(got) => return Ok(*got),
+            Pass::Again => {}
+            // a head found in this very read is not contradicted by it
+            Pass::Fresh if fresh => return Err(node_fault()),
+            Pass::Fresh => fresh = true,
+        }
     }
-    // a head found in this very read is not contradicted by it
-    attempt(sdk, r, on, versions, ask, true)
-        .await?
-        .ok_or_else(node_fault)
+}
+
+/// How one pass of a scan ended.
+enum Pass {
+    Done(Box<(ZetherAnonNotes, Got)>),
+    /// its reads do not stand together: the next pass starts as [`Sources`] says, with nothing of this one
+    Again,
+    /// what the store derived is not trusted: every list from position 0
+    Fresh,
 }
 
 /// The most bytes an opening's text may have: ZAP-0076's resend is six named hex fields of fixed length, under 4 KiB.
@@ -1118,7 +1129,6 @@ async fn import_on<H: Door>(
     sdk: &Sdk,
     r: &ZetherAnonScanRequest,
     on: &On<'_, H>,
-    versions: &[u64],
     opening: &str,
 ) -> Result<ZetherAnonNote, SdkError> {
     // an opening of no such text is refused before any read: its caller's, never the chain's, to tell
@@ -1126,7 +1136,7 @@ async fn import_on<H: Door>(
         .filter(|t| t.len() <= OPENING_MAX)
         .and_then(|t| serde_json::from_str(t).ok())
         .ok_or(SdkError::OpeningRefused)?;
-    let (notes, got) = read(sdk, r, on, versions, Some(Ask::Import(&opening))).await?;
+    let (notes, got) = read(sdk, r, on, Some(Ask::Import(&opening))).await?;
     let Got::Imported(at) = got else {
         return Err(SdkError::OpeningRefused);
     };
@@ -1151,16 +1161,16 @@ fn roots_on<H: Door>(
     }
 }
 
-/// One read and its matching ([`scan`]); with `fresh`, every list from position 0 whatever the store holds. `None`: a kept
-/// head's position holds another leaf, so what the store derived is not trusted (ZAP-0078: a digest mismatch).
+/// One read and its matching ([`scan`]); with `fresh`, every list from position 0 whatever the store holds.
+/// [`Pass::Fresh`]: a kept head's position holds another leaf (ZAP-0078: a digest mismatch).
 async fn attempt<H: Door>(
     sdk: &Sdk,
     r: &ZetherAnonScanRequest,
     on: &On<'_, H>,
-    versions: &[u64],
     ask: Option<Ask<'_>>,
     fresh: bool,
-) -> Result<Option<(ZetherAnonNotes, Got)>, SdkError> {
+    src: &mut Sources,
+) -> Result<Pass, SdkError> {
     let On {
         h,
         tier,
@@ -1191,20 +1201,17 @@ async fn attempt<H: Door>(
             }
         }
     }
-    // a version the coverage does not hold: the delivery pages from position 0 (ZAP-0056)
-    let covered = |c: &Checkpoint, v: u64| c.coverage.get(&coverage_key(v)) == Some(&c.delivery);
-    let mark = match &from {
-        None => None,
-        Some((c, ..)) => {
-            let mut m = c.mark()?;
-            if !versions.iter().all(|v| covered(c, *v)) {
-                m.cursor.delivery = 0;
-            }
-            Some(m)
-        }
+    let mark = from.as_ref().map(|(c, ..)| c.mark()).transpose()?;
+    // the versions with nothing left to try below the checkpoint; any other one listed: the delivery pages from position 0
+    let known = from.iter().flat_map(|(c, ..)| {
+        let covered = c.coverage.iter().filter(|(_, n)| **n == c.delivery);
+        covered.map(|(k, _)| k).chain(&c.skipped).cloned()
+    });
+    let known = known.collect();
+    let mut reader = Reader::scan(sdk, &r.chain, &r.token, Some(ua), mark.as_ref(), known, src);
+    let Some(mut p) = reader.next(&Cursor::default()).await? else {
+        return Ok(Pass::Again);
     };
-    let mut reader = Reader::scan(sdk, &r.chain, &r.token, Some(ua), mark.as_ref());
-    let mut p = reader.next(&Cursor::default()).await?;
     let (start, mut st, mut kept, was_excluded) = match from.filter(|_| p.resumed) {
         Some((c, st, k, x)) => (Some(c), st, k, x),
         None => (None, State::new(*tier), Kept::default(), BTreeSet::new()),
@@ -1226,10 +1233,13 @@ async fn attempt<H: Door>(
         ),
     }
     let mut last = start.as_ref().and_then(|c| c.last_delivery);
-    let (mut coverage, mut ev) = start
+    // each version's delivery records tried: a prefix, never below the read's own start
+    let (mut coverage, mut ev, mut skipped) = start
         .as_ref()
-        .map(|c| (c.coverage.clone(), c.evidence.clone()))
+        .map(|c| (c.coverage.clone(), c.evidence.clone(), c.skipped.clone()))
         .unwrap_or_default();
+    // the listed versions whose key is this handle's, by their coverage key
+    let mut own: BTreeMap<u64, String> = BTreeMap::new();
     let mut reads = start.as_ref().map(|c| c.reads.clone()).unwrap_or_default();
     let mut excluded = was_excluded;
     let kept_before = (kept.leaves.len(), kept.spends.len());
@@ -1241,6 +1251,19 @@ async fn attempt<H: Door>(
     let mut run = 0;
     loop {
         let passed = p.from.spend;
+        for (v, hash) in p.versions.iter().flatten() {
+            let k = version_key(*v, hash);
+            if skipped.contains(&k) {
+                continue;
+            }
+            if coverage.contains_key(&k) || holds(*h, *v, hash)? {
+                own.insert(*v, k);
+            } else {
+                skipped.insert(k);
+            }
+        }
+        let versions: Vec<u64> = own.keys().copied().collect();
+        let tried = |c: &BTreeMap<String, u64>, k: &String| c.get(k).copied().unwrap_or(0);
 
         // --- the lines whose live note these leaves make visible ---
         // a live line is compared with the new records, a waiting one from its ordinal. An entry at or above the read's leaf
@@ -1306,7 +1329,7 @@ async fn attempt<H: Door>(
                 leaves: &p.leaves,
                 deliveries: p.deliveries.get(old..).ok_or(SdkError::Internal)?,
                 delivery_first: p.from.delivery + old as u64,
-                versions,
+                versions: &versions,
             },
             &ctx,
             &boxed,
@@ -1323,14 +1346,16 @@ async fn attempt<H: Door>(
         }
         st.found(got.lines, got.kept, passed, &p)?;
 
-        if let Some(c) = &start {
-            // --- the older delivery records under a version listed since: their notes' leaves are kept ones, their floor 0 ---
-            let new: Vec<u64> = versions
-                .iter()
-                .copied()
-                .filter(|v| !covered(c, *v))
-                .collect();
-            let older = p.deliveries.get(..old).ok_or(SdkError::Internal)?;
+        // --- the older delivery records, each under the versions not yet tried on it: their notes' leaves are kept ones, their
+        // floor 0 ---
+        let mut due: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
+        for (v, k) in &own {
+            due.entry(tried(&coverage, k)).or_default().push(*v);
+        }
+        for (from, versions) in &due {
+            let skip = usize::try_from(from.saturating_sub(p.from.delivery)).unwrap_or(old);
+            let skip = skip.min(old);
+            let older = p.deliveries.get(skip..old).ok_or(SdkError::Internal)?;
             for (i, page) in kept.leaves.chunks(PAGE_MAX).enumerate() {
                 let at = (i * PAGE_MAX) as u64;
                 let lo = older.partition_point(|(l, _)| *l < at);
@@ -1345,14 +1370,16 @@ async fn attempt<H: Door>(
                         first: at,
                         leaves: page,
                         deliveries: older.get(lo..hi).ok_or(SdkError::Internal)?,
-                        delivery_first: p.from.delivery + lo as u64,
-                        versions: &new,
+                        delivery_first: p.from.delivery + (skip + lo) as u64,
+                        versions,
                     },
                     &Ctx::default(),
                     &[],
                 )?;
                 st.found(got.lines, got.kept, 0, &p)?;
             }
+        }
+        if start.is_some() {
             // --- the entries to check with no record of a spend: a root entry of no line, a head past the checkpoint ---
             let mut check: Vec<(Name, String)> = boxed
                 .iter()
@@ -1379,7 +1406,7 @@ async fn attempt<H: Door>(
                         leaves: page.ok_or(SdkError::Internal)?,
                         deliveries: &[],
                         delivery_first: 0,
-                        versions,
+                        versions: &versions,
                     };
                     let got = received(*h, &p, &span, &[(n, t)])?;
                     got.stale.iter().for_each(|n| st.stale(n));
@@ -1387,8 +1414,8 @@ async fn attempt<H: Door>(
                     continue;
                 }
                 let word = leaf(&kept, &p, at).ok_or(SdkError::Internal)?;
-                match advance(*h, &p, versions, last, &[(at, word)], None, &t)? {
-                    None if is_head(&n) => return Ok(None),
+                match advance(*h, &p, &versions, last, &[(at, word)], None, &t)? {
+                    None if is_head(&n) => return Ok(Pass::Fresh),
                     None => st.stale(&n),
                     Some(_) if is_head(&n) => {}
                     Some(mut m) => {
@@ -1458,9 +1485,9 @@ async fn attempt<H: Door>(
                 .flatten()
                 .filter_map(|at| Some((at, leaf(&kept, &p, at)?)))
                 .collect();
-            match advance(*h, &p, versions, last, &words, Some(&rec), &text)? {
+            match advance(*h, &p, &versions, last, &words, Some(&rec), &text)? {
                 Some(m) => st.moved(root, &rec[0], i, m)?,
-                None if is_head(&n) => return Ok(None),
+                None if is_head(&n) => return Ok(Pass::Fresh),
                 None => st.stale(&n),
             }
         }
@@ -1490,19 +1517,14 @@ async fn attempt<H: Door>(
             let out = a.deposits.iter().filter(|d| d.excluded);
             excluded.extend(out.map(|d| crate::text::hex(&d.label)));
         }
-        for v in versions {
-            let k = coverage_key(*v);
-            // a covered version's records go on from its prefix; one listed since was tried on every record
-            let done = start
-                .as_ref()
-                .filter(|c| covered(c, *v))
-                .map_or(0, |c| c.delivery);
-            if done == 0 && run == 0 {
-                ev.remove(&k);
+        for k in own.values() {
+            let done = tried(&coverage, k);
+            if done == 0 {
+                ev.remove(k);
             }
-            let e = evidence(ev.get(&k), &p, done);
-            coverage.insert(k.clone(), p.delivery_count);
-            ev.insert(k, e);
+            let e = evidence(ev.get(k), &p, done);
+            coverage.insert(k.clone(), done.max(p.delivery_count));
+            ev.insert(k.clone(), e);
         }
         reads.insert(p.by.clone());
         last = p
@@ -1517,7 +1539,10 @@ async fn attempt<H: Door>(
         if !p.more {
             break;
         }
-        p = reader.next(&p.cursor()).await?;
+        let Some(next) = reader.next(&p.cursor()).await? else {
+            return Ok(Pass::Again);
+        };
+        p = next;
         run += 1;
     }
     if matches!(asked, Some(Ask::Resend { .. })) {
@@ -1586,6 +1611,7 @@ async fn attempt<H: Door>(
     let next = Checkpoint {
         account: y.is_some(),
         reads,
+        skipped,
         last_delivery: last,
         excluded,
         lines_digest: st.digest()?,
@@ -1615,7 +1641,7 @@ async fn attempt<H: Door>(
         credits: paid.into_values().collect(),
         asp_refused,
     };
-    Ok(Some((notes, outcome)))
+    Ok(Pass::Done(Box::new((notes, outcome))))
 }
 
 /// The ASP lists held after a scan: the kept ones and those `r` hands, each of a root of the final block's window or of the
@@ -1748,11 +1774,6 @@ async fn notes_on<H: Door>(
     })
 }
 
-// ponytail: the versions scanned are version 1 alone (the registration's, ZAP-0054's first receive); the UA's other
-// verified versions join when the registry's own-UA read is built (the `UAStore` payment KEM rows are not in the
-// layout pin yet; Tasks 11 and 12)
-const VERSIONS: [u64; 1] = [1];
-
 impl super::Confidential {
     /// Scans the pool of `req.token` for `req.ua` on its spend handle at the chain profile's final block (ZAP-0077's
     /// scanning row, ZAP-0056): the notes and their states (ZAP-0078). `WalletLocked`, `ChainUnknown`,
@@ -1762,9 +1783,7 @@ impl super::Confidential {
         req: ZetherAnonScanRequest,
     ) -> Result<ZetherAnonNotes, SdkError> {
         let sdk = self.sdk.clone();
-        self.sdk
-            .spawn(async move { scan(&sdk, &req, &VERSIONS).await })
-            .await
+        self.sdk.spawn(async move { scan(&sdk, &req).await }).await
     }
 
     /// Takes a replacement opening the payer resent off chain (ZAP-0054, ZAP-0077; `opening`: ZAP-0076's resend form as JSON
@@ -1778,7 +1797,7 @@ impl super::Confidential {
     ) -> Result<ZetherAnonNote, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
-            .spawn(async move { import_opening(&sdk, &req, &VERSIONS, &opening).await })
+            .spawn(async move { import_opening(&sdk, &req, &opening).await })
             .await
     }
 
@@ -1792,7 +1811,7 @@ impl super::Confidential {
     ) -> Result<String, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
-            .spawn(async move { resend_opening(&sdk, &req, &VERSIONS, position).await })
+            .spawn(async move { resend_opening(&sdk, &req, position).await })
             .await
     }
 
