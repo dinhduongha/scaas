@@ -80,7 +80,10 @@ public class PqzStartupCheck(ChainSpec chainSpec, ISpecProvider sp, IPrecompileP
         p.CheckKeys();
         // the pool ids (PQP-0051) join the library's ids where the set has a pool
         string[] poolIds = PqzSetIds.PoolIdMds == "" ? [] : [PqzSetIds.PoolIdMds, PqzSetIds.PoolIdP2];
-        p.CheckIds(head, [.. (PqzSetIds.PqzhId == "" ? [PqzSetIds.PqzlId] : new[] { PqzSetIds.PqzlId, PqzSetIds.PqzhId }), .. poolIds]);
+        // the taxed payment (plan 2026-12-22-pqz-taxed-payment B1): op 16 under PQZL_TAX_ID (never the split id: it has no
+        // row and answers zero as a row absent from the schedule), op 17 under the two tax pool ids where the set has a pool
+        string[] taxPoolIds = PqzSetIds.PoolTaxIdMds == "" ? [] : [PqzSetIds.PoolTaxIdMds, PqzSetIds.PoolTaxIdP2];
+        p.CheckIds(head, [.. (PqzSetIds.PqzhId == "" ? [PqzSetIds.PqzlId] : new[] { PqzSetIds.PqzlId, PqzSetIds.PqzhId }), PqzSetIds.PqzlTaxId, .. poolIds, .. taxPoolIds]);
         // the reviewed library, its OP_SELFTEST, and the R_REG probe under PqzSetIds' ids (core-l0 CPZ-1)
         (string sha, string st) = SelfTest.CheckLibrary(PqzNative.Call, expectedLibrarySha256);
         // fndsa-precompile FP-5: the Falcon export's known answers, after the pin, before the precompile set is built
@@ -93,7 +96,7 @@ public class PqzStartupCheck(ChainSpec chainSpec, ISpecProvider sp, IPrecompileP
         if (maxInput <= 0) throw new InvalidOperationException($"pqz_max_input() = {maxInput}");
         // PQP-0051: the pool rows of the schedules against the library's pool table (pqz_pool_rows)
         PoolRow[] poolRows = PqzNative.PoolRows();
-        p.CheckPool(head, poolRows, poolIds);
+        p.CheckPool(head, poolRows, poolIds, taxPoolIds);
         PqzSchedule? atHead = p.ScheduleAt(head);
         return $"PQZ-START sha256={sha} selftest={st} max_input={maxInput} pool_rows={poolRows.Length} pool_at_head={(atHead?.PoolComplete == true ? "on" : "off")} id_check_head={head} ({headFrom}) openssl={MlDsaKat.OpenSslVersion} mldsa_kat={kat} fndsa_kat={fnKat} fndsa_multi_selftest={multiSt} fndsa_multi_max_input={PqzNative.FnDsaMultiMaxInput} set={SelfTest.Set} addresses=PQZ:{PqzAddresses.Pqz},MLDSA44:{PqzAddresses.MlDsa44},MLDSA65:{PqzAddresses.MlDsa65},MLDSA87:{PqzAddresses.MlDsa87},FNDSA512:{PqzAddresses.FnDsa512},FNDSA1024:{PqzAddresses.FnDsa1024},FNDSA_MULTI:{PqzAddresses.FnDsaMulti} mldsa87_at_head={(atHead?.MlDsa87Gas is { } g87 ? $"on ({g87} gas)" : "off (no mldsa87Gas)")} fndsa_at_head=512:{(atHead?.FnDsa512Gas is { } f9 ? $"on ({f9} gas)" : "off")},1024:{(atHead?.FnDsa1024Gas is { } f10 ? $"on ({f10} gas)" : "off")} fndsa_multi_at_head={(atHead?.FnDsaMulti is not null ? "on" : "off")} schedules=[{string.Join("; ", p.Schedules)}]";
     }
