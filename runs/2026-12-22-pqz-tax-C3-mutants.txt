@@ -8,3 +8,6 @@ matured-pending-not-folded | killed | smartcontracts/evm/script/pqz/at-set.sh mu
 mode-change-counts-as-tightening | survived | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_class_modeChange_showsEachMode'
 second-retirement-keeps-the-time | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_class_retire_again_restarts'
 8 mutants, 7 killed, 1 survived (0 killed elsewhere), 0 not loaded
+# C3 mutants at commit 1a730500d (name | outcome | test)
+mode-change-counts-as-tightening | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_class_modeChange_showsEachMode'
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
