@@ -123,6 +123,7 @@ These entries define themselves (`normative: decisions/<ID>.md#<ID>`): they are 
 | [ARCH-POS-0044](decisions/ARCH-POS-0044.md) | Falcon verify precompiles in the PQZ plugin, and one decider for the deploy of the five PQ verify kinds | current | yes |
 | [ARCH-POS-0045](decisions/ARCH-POS-0045.md) | The node and the verifier service deploy as one compose bundle: two images, two containers, the verdict key in the verifier's only | current | yes |
 | [ARCH-POS-0046](decisions/ARCH-POS-0046.md) | An EVM chain without EIP-2537 refuses classical Zether; no software BLS12-381 verify is built for it | current | yes |
+| [ARCH-POS-0047](decisions/ARCH-POS-0047.md) | A wait caused by what a node answers is a stated limit, never a P0 to P2 finding | current | yes |
 
 ## 2. Node — General
 
@@ -810,6 +811,7 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [CTR-UA-0072](decisions/CTR-UA-0072.md) | Every generation carries the walked views; the walked interface is frozen; predecessors are trusted fully | current | yes |
 | [CTR-UA-0076](decisions/CTR-UA-0076.md) | `fndsa512-multi`: a Falcon-only group kind on one aggregate proof; the core and the precompile are built first | current | yes |
 | [CTR-UA-0077](decisions/CTR-UA-0077.md) | `fndsa512-multi`: a member's key is its own registry blob; the group's member list is pages of blob addresses in member-index order | current | yes |
+| [CTR-UA-0078](decisions/CTR-UA-0078.md) | The registry carries PQZ rotation lists | current | yes |
 
 ## 25. Contracts — Post-quantum Zether
 

@@ -873,7 +873,8 @@ sequenceDiagram
     node (Codex RR-8, R2-9: the earlier reread from the lowest pending position could repeat a scan from 0 for every
     completion behind one old pending credit; PQP-0009, PQP-0092).
 40. The payout's parent seed `seed_out` over both keys and both versions, rather than a fresh step-B salt kept for
-    recovery, its leg seed derived by op 1's `leg_seed` through the guarded `seal_leg` (Codex RR-9, R2-2; PQP-0064).
+    recovery, its leg seed derived by op 1's `leg_seed` through the guarded `seal_leg` (Codex RR-9, R2-2; PQP-0064);
+    a step B's also over the epoch auditor's UA and the opening KEM keys' hashes (PQP-0064's Change of 2026-12-23).
 41. Every mandatory continuation priced with the actual authorization shape before the first irreversible step, the
     SDK refusing there with zero sends: step 2 before step 1 too, the authorization the worst encoded `UASig` over the
     signing lists the verdict's own check accepts (`requireAuthorized` → `UARegistry._msig`: enabled and accepted
@@ -913,7 +914,8 @@ sequenceDiagram
     transport key is withdrawn, no signed payload bound it), not the UA's latest version; the group approval names
     the payee as spender of a deposit for another owner and its `LINEAGE` ragequit limit (Codex R2-4; PQP-0039, PQP-0090).
 47. Key reads chosen by the scanned pages and the token's configuration (every hidden-payout recipient's and
-    auditor's version list and recorded keys, the current keys of every pending obligation's recipient and auditor,
+    auditor's version list and recorded keys, the current keys of every pending obligation's recipient and auditor
+    (read by the registry's rotation lists since 2026-12-23, [PKR-0002](2026-12-23-pqz-pool-key-refresh.md#PKR-0002)),
     and the active auditor's current key and opening key), every destination's key, seen in history or not, from the
     payout-key bundle of its payment request (key class, scope, version, `pqzKey`, `openKem`, with `pqzKeyHash =
     keyHashOf(0x0142, pqzKey)` and `openKemHash` over the 1,601-byte key or zero, as the registry signs them), which
@@ -943,7 +945,8 @@ sequenceDiagram
     and with public denominations off without any SDK deposit route) and the deposit availability shown before
     funding (Codex R3-1; §10, PQP-0091).
 50. Wallet caches of pointer bytes and key records, and the node's cached scoped-key proof results, bound to the chain
-    and the canonical checkpoint they were learned under, keys identified by `(registry, scope, ua, version)` (the
+    and the canonical checkpoint they were learned under, keys identified by PKR-0001's name (registry, key class and scope, UA, version
+    and pointer; was `(registry, scope, ua, version)`) (the
     node's by the registration evidence too, `pqzKeyHash` and `pqzPopHash`), entries after a discarded checkpoint
     dropped (Codex R3-5, R5-2; PQP-0092, PQP-0094).
 51. A fresh request authorization attached to a waiting job by a job-API addition, `POST /v1/jobs/{uid}/request-auth`
@@ -2643,7 +2646,8 @@ Codex review unless marked) it came from.
   (§2); `typed_ops.json`, and `selector_audit/` with the `mtxSelectors()` / `_uaAllowed` lists as PQP-0124's table
   gives them.
 - **Registry release:** the payment KEM record space with family 2 (PQP-0080; ZAP-0054's record, one release for both
-  designs). **GovernanceRouter release:** `mtxPqzPoolExclude` ([CTR-GOV-0034](../../decisions/CTR-GOV-0034.md)), in the contract
+  designs), and the PQZ rotation lists ([CTR-UA-0078](../../contracts/accounts.md#CTR-UA-0078), owner 2026-12-23).
+  **GovernanceRouter release:** `mtxPqzPoolExclude` ([CTR-GOV-0034](../../decisions/CTR-GOV-0034.md)), in the contract
   release before the pre-freeze tag with the next testnet reset (a new router address; owner 2026-12-01), with its
   size-gate row, before or with the contract layer.
 - **Chains:** the precompile's proof ops 8–12 and 14 and their chainspec price rows (PQP-0050, PQP-0053), the self-test op 15

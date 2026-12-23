@@ -417,6 +417,7 @@ specs = [
   "2026-11-30-pqz-anonymity-cli-bindings.md",
   "2026-11-30-pqz-anonymity-clients.md",
   "2026-12-08-pqz-anonymity-node.md",
+  "2026-12-23-pqz-pool-key-refresh.md",
 ]
 plans = [
   "2026-11-30-pqz-anonymity-spike.md",
@@ -429,6 +430,7 @@ plans = [
   "2026-12-09-pqz-anonymity-l6.md",
   "2026-12-09-pqz-anonymity-l7.md",
   "2026-12-09-pqz-anonymity-node.md",
+  "2026-12-23-pqz-pool-key-refresh.md",
 ]
 note = "L0/L1 merged (PR #87), L2 merged (PR #119, 2026-12-21; `dev` into `main` PR #120, 2026-12-21), UNAUDITED. C◐ on L1 and L2: Codex read only the earlier single-file spec. C✓ on the L3 and L4 specs: after its rounds of 2026-12-12 and 2026-12-13 Codex read both specs whole again on 2026-12-14 at `2691f7eed` (3 P1 and 14 P2 rows); the rows are fixed on branch `pqz-l3l4-spec-fix-20261214`, C-1 (a per-version view key and a pool dedicated elsewhere) by the owner's ruling of 2026-12-14, a per-version view handle issuing only for a pool its bytes dedicate to it, and P-7 by the owner's ruling of the same day, a shared or a full view handle failing closed on a version its bytes do not know (controller call 297); Codex read the fix diffs in re-reads 1 to 5 and ended clean at re-read 5 (2026-12-14, no P0 to P2 at `bf8e24267`; its five P3 rows fixed after it, `43d04bc60`, not read again). L1's op 13 plan (pqz-merkle-hash): Codex, 8 rounds, clean 2026-12-08. L2 Task 25d merged into `dev` (PR #100). L3 plan: in `dev` with its review fixes (PR #99); its Codex review ended clean at re-read 4 (2026-12-14, no P0 to P2 at `633fca194`; its one P3 row, F-4, fixed after it, not read again); the L3 and L4 plans' paragraphs restated from the spec fixes of 2026-12-14 were read by Codex in those fix diffs (re-reads 1 to 5, clean at re-read 5; the P3 fixes after it not read again). P C◐ on L4 records that read alone, a part of the plan. The `n2816-kmax65536` pool is parked (PR #102): three sets have a pool. L5 to L7: Fable reviewed the specs (2026-12-08, fixed in revision 2); Codex reviewed specs and plans (2026-12-13, fixes `fc3e8f6bb`, then rounds to round 12, `84b16ce6c`); a clean round on the current text is not recorded. Node spec: the owner cancelled its Codex review"
 

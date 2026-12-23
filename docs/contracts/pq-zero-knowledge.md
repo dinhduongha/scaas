@@ -3165,7 +3165,7 @@ transfers move for every class.
   `SeedReused`, since its GCM key and nonce and its PQZ randomness (`u`, `u_f`, `v_f`) would repeat. The credit is its
   fingerprint `keccak256("SCAAS-PQZ-SEAL-GUARD-V1" ‖ chainUid ‖ token ‖ P(u) ‖ party(to) ‖ [party(auditor)] ‖ P(u_f) ‖
   P(v_f))`, `party = ua ‖ be8(keyVersion) ‖ keccak256(pk) ‖ keccak256(kemPk) ‖ P(v)`: every input the build's `seed_enc`
-  fixes; both openings of one credit share it. A `seed_enc` whose leg expansion does not give the credit's `u` is
+  fixes; both openings of one credit share it. A pool step B's `seed_out` is to take the auditor's UA and both opening KEM keys' hashes too ([PQP-0064](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0064)'s Change of 2026-12-23, SPECIFIED), so a rebuild to another opening key or auditor is another seed, never `SeedReused`. A `seed_enc` whose leg expansion does not give the credit's `u` is
   `Refused` (K3-0007 step 6), as are `seal`'s own refusals. In memory and caller-owned, at most 4,096 seeds, then `Full`
   (never evicts); every error gives no opening; it keeps a SHA3-256 hash of `seed_enc` only. Caller rule: one `Sealer`
   per wallet process, for its life. Limit: one process; a restart forgets, and across processes

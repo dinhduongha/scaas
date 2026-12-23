@@ -124,6 +124,10 @@ class 1 is byte for byte today's rule. `HKDF-SHA256(ikm = BIP-39 seed, salt = "s
 nothing deployed is upgraded), beside the unchanged class-1 records: `(ua, scope, version)` with
 `scope = address(0)` for class 2 and `scope = token` for class 3.
 
+**Change (owner 2026-12-23; SPECIFIED, nothing built): the rotation list of a scope.** Each scope's record space has an
+append-only list of the UAs whose current word it wrote, appended at each version-0 store and each write of `current`
+([CTR-UA-0078](../../contracts/accounts.md#CTR-UA-0078)).
+
 - **Write.** `setPqzScopedKey(bytes32 ua, address scope, uint64 version, bytes pqzKey, bytes32 pqzPopHash,
   KemKey openKem, uint64 validUntilBlock, UASig sig)` (`openKem` present exactly when the record carries an opening KEM key, see below; the complete entry point, pinned
   in the vectors),
