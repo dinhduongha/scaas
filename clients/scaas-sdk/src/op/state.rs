@@ -136,9 +136,22 @@ pub(crate) struct KeptRegistration {
     /// these bytes hash to the `pqzPopHash` the registration committed
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pop: Option<String>,
+    /// the same of reviewed registrations: every proof signed under and not stored yet, none in another's place, since the
+    /// chain may still take any of the registrations
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub proofs: Vec<KeptProof>,
     /// each payment KEM entry's signature (`0x` hex) by family, version 1's, until its record is published
     #[serde(default)]
     pub entries: std::collections::BTreeMap<u8, String>,
+}
+
+/// One hedged proof and what it proves (`0x` hex).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct KeptProof {
+    /// `keccak256(pqzKey || kemPk)`: the statement's keys beside the UA (`kemPk` empty: none registered)
+    pub keys: String,
+    pub proof: String,
 }
 
 /// `bytes` read as this SDK reads the item (an import's `sdk.state`, user-profiles spec §10.1, review C-5): `VaultFormat` for

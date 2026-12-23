@@ -98,7 +98,7 @@ async fn setup_auth(
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
-        gas_opt_in: vec![],
+        gas_opt_in: vec![crate::op::gas::REFERENCE.into()],
         dexes: vec![],
         wrappers: vec![],
         l1_fee: None,
@@ -1310,4 +1310,234 @@ async fn msig_line(pinned: bool) {
         views(&t.sdk, "local", &[ua]).await.is_ok(),
         "the control again"
     );
+}
+
+/// The signatures the members of `w` made, by their length: an inner slot's version tag is no signature.
+fn member_sigs(w: &RegistryWrite) -> Vec<String> {
+    let r = w.review();
+    let sigs = r.iter().filter(|f| f.name.ends_with(".sig"));
+    sigs.map(|f| f.value.trim_start_matches("0x").to_string())
+        .filter(|s| s.len() > 128)
+        .collect()
+}
+
+/// CLI-SDK-0030 (1) of the `msig` forms: no request made for a `registerMsig`, an `acceptMembership` or an `updateMsig` before
+/// its confirmation carries a member's signature, a direct member's or an inner `msig`'s leaf's; its unsigned call passes by
+/// the signature check's own revert alone, and its figure is the gas table's, the inner `msig`'s row in it. Confirmed, it is
+/// sent with them.
+#[tokio::test(flavor = "multi_thread")]
+async fn member_signatures_stay_until_the_confirmation() {
+    let t = setup(REGISTRY, None).await;
+    let acc = t.sdk.account();
+    let wallet = Wallet::from_mnemonic(REPO, "").unwrap();
+    let id_of = |kind, i| hex(&wallet.ua_key(kind, 0, i).unwrap().ua().unwrap());
+    let of = |kind, id: String| MsigMemberArgs {
+        kind,
+        id,
+        weight: 1,
+    };
+    let leaves = (0..2).map(|i| of(FNDSA512, id_of(FNDSA512, i))).collect();
+    let inner = msig_structure(leaves, 2).unwrap();
+    let ikd = inner.typed().unwrap().key_data();
+    record(&t, REGISTRY, &ikd, &ikd, 0, 0b11, 0b11);
+    let inner_id = inner.ua().unwrap();
+    let direct = of(MLDSA65, id_of(MLDSA65, 1));
+    let both = vec![direct.clone(), of(MSIG, inner_id.clone())];
+    let outer = msig_structure(both, 2).unwrap();
+    let kd = outer.typed().unwrap().key_data();
+    let ua = outer.ua().unwrap();
+    let at = |s: &MsigStructureArgs, id: &str| {
+        let i = s.members.iter().position(|m| m.id == id);
+        i.unwrap() as u16
+    };
+    let nested = || MsigSlot::Msig {
+        index: at(&outer, &inner_id),
+        members: (0..2)
+            .map(|i| (at(&inner, &id_of(FNDSA512, i)), i))
+            .collect::<std::collections::BTreeMap<_, _>>()
+            .into_iter()
+            .map(|(index, i)| MsigLeaf {
+                index,
+                key: ua_ref(&t, FNDSA512, i),
+            })
+            .collect(),
+    };
+    let quorum = || {
+        let mut s = vec![member(&t, at(&outer, &direct.id), MLDSA65, 1), nested()];
+        s.sort_by_key(MsigSlot::index);
+        s
+    };
+    let payer = KeyRef::Native {
+        seed: t.seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let is = format!("{}{}", sel("isRegistered(bytes32)"), &ua[2..]);
+    let key = sel("pqzKeyAt(bytes32,uint64)");
+    answer(&t, REGISTRY, key, format!("0x{}{}{}", w(0), w(0), w(0)));
+    answer(&t, REGISTRY, is, format!("0x{}", w(0)));
+    let new = acc
+        .prepare_msig_register(MsigRegister {
+            chain: "local".into(),
+            structure: outer.clone(),
+            slots: quorum(),
+            payer: payer.clone(),
+        })
+        .await
+        .unwrap()
+        .remove(0);
+    record(&t, REGISTRY, &kd, &kd, 0, 0b11, 0);
+    let accept = acc
+        .prepare_accept_membership(AcceptMembership {
+            chain: "local".into(),
+            ua: ua.clone(),
+            slot: nested(),
+            payer: payer.clone(),
+        })
+        .await
+        .unwrap()
+        .unwrap();
+    record(&t, REGISTRY, &kd, &kd, 0, 0b11, 0b11);
+    let update = acc
+        .prepare_update_msig(UpdateMsig {
+            chain: "local".into(),
+            ua: ua.clone(),
+            structure: MsigStructureArgs {
+                threshold: 1,
+                ..outer.clone()
+            },
+            enabled: vec![0, 1],
+            valid_until_block: 1 << 40,
+            slots: quorum(),
+            payer,
+            verifier: false,
+            family_without_update: false,
+        })
+        .await
+        .unwrap()
+        .write;
+    let pop = sel("UAPoP()");
+    let not = format!("{}{}", sel("UAUnauthorized(bytes32)"), &ua[2..]);
+    let one = at(&outer, &direct.id) == 0;
+    let two = match one {
+        true => vec![MLDSA65, FNDSA512, FNDSA512],
+        false => vec![FNDSA512, FNDSA512, MLDSA65],
+    };
+    let cases = [
+        (new, 3, two.clone(), pop),
+        (accept, 2, vec![FNDSA512; 2], not.clone()),
+        (update, 3, two, not),
+    ];
+    for (w, n, signers, refusal) in cases {
+        let entry = w.entry();
+        let sigs = member_sigs(&w);
+        assert_eq!(sigs.len(), n, "{entry}");
+        let row = |k: &str| (entry.clone(), k.to_string());
+        assert_eq!(w.shape.rows, [row("msig"), row("msig-inner")]);
+        assert_eq!((w.shape.members, &w.shape.signers), (2, &signers));
+        // the registry: the signature check's revert unless the call is the signed one; `other` a revert of another check
+        let other = Arc::new(std::sync::Mutex::new(None::<String>));
+        let (signed, now) = (w.calldata(), other.clone());
+        let asked = Arc::new(std::sync::Mutex::new(vec![]));
+        let seen = asked.clone();
+        {
+            let mut c = t.chain.lock().unwrap();
+            c.gas = 77_000_000;
+            c.on_rpc = Some(Arc::new(move |_, q| {
+                let data = q["params"][0]["input"].as_str()?;
+                if data[..10] != signed[..10] || data == signed {
+                    return None;
+                }
+                seen.lock().unwrap().push(data.to_string());
+                let e = now.lock().unwrap().clone().unwrap_or(refusal.clone());
+                Some(json!({"error": {"code": 3, "message": "execution reverted", "data": e}}))
+            }));
+        }
+        let from = t.chain.lock().unwrap().requests.len();
+        let leaks = |from: usize| {
+            let c = t.chain.lock().unwrap();
+            let r = c.requests.iter().skip(from);
+            r.filter(|q| sigs.iter().any(|s| q.contains(s.as_str())))
+                .count()
+        };
+        *other.lock().unwrap() = Some(sel("UAMsigVersion(bytes32,uint64)"));
+        let e = acc.quote_registry_write(w.clone()).await.unwrap_err();
+        assert_eq!(e.code(), "Revert", "{entry}");
+        *other.lock().unwrap() = None;
+        let q = acc.quote_registry_write(w.clone()).await.unwrap().unwrap();
+        assert_eq!(leaks(from), 0, "{entry}: a member's signature");
+        assert!(q.gas_limit < 77_000_000, "{entry}: the table's figure");
+        // each unsigned call is as long as the longest signed one, and no two are one
+        let asked = asked.lock().unwrap().clone();
+        assert_eq!(asked.len(), 2, "{entry}");
+        assert!(asked[0] != asked[1] && asked[0].len() >= w.calldata().len());
+        let sent = t.chain.lock().unwrap().sent.len();
+        t.chain.lock().unwrap().gas = q.gas_limit;
+        acc.submit_registry_write(w.clone(), q).await.unwrap();
+        for _ in 0..100 {
+            if t.chain.lock().unwrap().sent.len() > sent {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        assert!(leaks(from) >= 2, "{entry}: after the confirmation");
+    }
+}
+
+/// Each signature's placeholder is as long as the longest its signer makes, or the signature itself where that is longer (a
+/// contract wallet's); an inner `msig` with more slots than its gas row counts has no figure; an `msig` slot whose inner
+/// structure was not read is refused.
+#[test]
+fn members_held_by_their_longest_signature() {
+    let m = |kind, id: u8| MsigMember {
+        kind,
+        id: [id; 32],
+        weight: 1,
+    };
+    let of = |members: Vec<MsigMember>| MsigStructure {
+        threshold: 1,
+        members,
+    };
+    let view = |n: u8| {
+        let kd = of((1..=n).map(|i| m(1, i)).collect()).key_data();
+        View {
+            first: kd.clone(),
+            current: kd,
+            enabled: [0xff; 32],
+            accepted: [0xff; 32],
+            version: 0,
+            holder: Default::default(),
+        }
+    };
+    let s = of(vec![m(1, 1), m(FNDSA512, 2), m(MSIG, 3)]);
+    let sig = |index, len: usize| MemberSig {
+        index,
+        members: vec![],
+        sig: vec![7; len],
+    };
+    let nested = MemberSig {
+        index: 2,
+        members: vec![InnerSig {
+            index: 4,
+            sig: vec![7; 65],
+        }],
+        sig: vec![0; 8],
+    };
+    let all = [sig(0, 200), sig(1, 600), nested];
+    let place = |i| format!("/sigs/{i}");
+    let views = |n| HashMap::from([([3u8; 32], view(n))]);
+    let (g, at) = held_by("updateMsig", &s, 3, &views(16), &all, place).unwrap();
+    let longest = scaas_ua::verify::signature_len(FNDSA512).unwrap();
+    assert!(longest > 600);
+    let want = [
+        ("/sigs/0/sig".to_string(), 200),
+        ("/sigs/1/sig".to_string(), longest),
+        ("/sigs/2/members/0/sig".to_string(), 65),
+    ];
+    assert_eq!(at, want);
+    assert_eq!((g.members, g.signers), (3, vec![0, FNDSA512, 0]));
+    let (g, _) = held_by("updateMsig", &s, 3, &views(17), &all, place).unwrap();
+    assert!(g.signers.contains(&u16::MAX), "17 inner slots");
+    let none = held_by("updateMsig", &s, 3, &HashMap::new(), &all, place);
+    assert_eq!(code(none), "Argument");
 }

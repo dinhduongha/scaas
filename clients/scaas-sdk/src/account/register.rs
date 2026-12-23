@@ -30,6 +30,7 @@ use crate::{Sdk, SdkError};
 use alloy::network::TransactionBuilder;
 use alloy::primitives::{Address, Bytes, U256};
 use alloy::rpc::types::TransactionRequest;
+use alloy::sol_types::SolCall;
 use scaas_rpc::evm::EvmPool;
 use scaas_ua::wallet::entries::registry_call;
 use serde_json::{json, Value};
@@ -57,6 +58,12 @@ pub struct Register {
     pub chain: String,
     pub attrs: RegisterAttrs,
     pub payer: KeyRef,
+}
+
+alloy::sol! {
+    struct StoredKem { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
+    function kemKeyAt(bytes32 ua, uint64 version) external view returns (StoredKem kem, bytes sig);
+    function paymentKemAt(bytes32 ua, uint8 family, uint64 version) external view returns (StoredKem kem, bytes32 kemPkHash, bytes sig);
 }
 
 /// The record that shows a registry write landed (read at the chain profile's final block).
@@ -171,9 +178,18 @@ pub struct RegistryWrite {
     registration: Option<RegistrationGas>,
     /// the generation the write goes to on the bound registry's line (`line::write_target`)
     pub(crate) to: Address,
-    /// a write of a reviewed registration (ZAP-0077, CLI-SDK-0030's Changes of 2026-12-13): its arguments and the UA's kind.
-    /// No request made for it before the user confirms its send carries a signature, and its fees follow that Change's table
-    unsigned: Option<(Value, u16)>,
+    /// a write of a reviewed registration, or any other that carries a signature
+    held: Option<Held>,
+}
+
+/// A write no request made for before the user confirms its send carries a signature of (ZAP-0077, CLI-SDK-0030's Changes of
+/// 2026-12-13); its fees follow that Change's table.
+struct Held {
+    args: Value,
+    /// each signature's place in `args` and its longest length; none: the write carries none, its call is its own
+    at: super::review::Blanks,
+    /// a write of a reviewed registration, held to both caps (its cache parts, its proof and its KEM fill too)
+    reviewed: bool,
 }
 
 impl std::fmt::Debug for RegistryWrite {
@@ -318,11 +334,14 @@ pub(crate) fn record_holds(landed: Landed, out: &[u8]) -> Option<bool> {
             let end = off.checked_add(32)?.checked_add(len)?;
             (off % 32 == 0 && out.len() >= end).then_some(len > 0)
         }
-        // `(KemKey kem, bytes sig)` and `(KemKey kem, bytes32 kemPkHash, bytes sig)`: the key's offset, then its first word
-        // the scheme
-        Landed::Kem(_) | Landed::PaymentKem(..) => {
-            let off = usize::try_from(word(out, 0)?).ok()?;
-            Some(!out.get(off..off.checked_add(32)?)?.iter().all(|b| *b == 0))
+        // the whole answer, as the ABI writes it: a stored key's scheme is not 0
+        Landed::Kem(_) => {
+            let r = kemKeyAtCall::abi_decode_returns(out).ok()?;
+            (kemKeyAtCall::abi_encode_returns(&r) == out).then_some(r.kem.scheme != 0)
+        }
+        Landed::PaymentKem(..) => {
+            let r = paymentKemAtCall::abi_decode_returns(out).ok()?;
+            (paymentKemAtCall::abi_encode_returns(&r) == out).then_some(r.kem.scheme != 0)
         }
         // `(uint64 version, uint256 enabled, uint256 accepted)`
         Landed::Accepted(i) => (out.len() == 96)
@@ -445,6 +464,13 @@ pub(crate) fn slot_signer(kind: u16) -> u16 {
 /// `members` and its `pop` slots' signers. `acceptMembership` and `updateMsig` take their count and signers from the
 /// registry's structure ([`keep_with`]).
 pub(crate) fn shape_of(entry: &str, args: &Value) -> GasShape {
+    shape_by(entry, args, write_kind(entry, args))
+}
+
+/// [`shape_of`] of a UA of kind `kind`: the row of a write that stores a signature of it beside a KEM key (a payment KEM
+/// record, a registration's payment entries, a `setKemKey` above version 0) is its kind's, since a signature's length and
+/// its check are; without the kind such a write has no row.
+pub(super) fn shape_by(entry: &str, args: &Value, kind: Option<u16>) -> GasShape {
     let mut g = GasShape::default();
     let ua = |k: u64| format!("ua-{k:#06x}");
     let base = match entry {
@@ -452,11 +478,12 @@ pub(crate) fn shape_of(entry: &str, args: &Value) -> GasShape {
         "registerWebAuthn" => Some(ua(0x0100)),
         "registerMsig" | "acceptMembership" | "updateMsig" => Some("msig".into()),
         "storePqzPop" => Some("pqz".into()),
-        "setKemKey" => Some("kem".into()),
-        "setPaymentKemKey" => args
-            .get("family")
-            .and_then(Value::as_u64)
-            .map(|f| format!("payment-kem-family{f}")),
+        // version 0 fills a commit and carries no signature
+        "setKemKey" => match args.get("version").and_then(Value::as_u64) {
+            Some(0) => Some("kem".into()),
+            _ => kind.map(|k| format!("kem-{k:#06x}")),
+        },
+        "setPaymentKemKey" => kind.map(|k| format!("payment-kem-{k:#06x}")),
         _ => None,
     };
     let Some(base) = base else { return g };
@@ -474,15 +501,22 @@ pub(crate) fn shape_of(entry: &str, args: &Value) -> GasShape {
             g.rows.push(("register".into(), "kem".into()));
         }
         // what one payment KEM entry and two add to a registration (more has no row: no figure)
+        let of = kind.map_or("unknown".into(), |k| format!("{k:#06x}"));
         match a
             .get("paymentKems")
             .and_then(Value::as_array)
             .map_or(0, Vec::len)
         {
             0 => {}
-            1 => g.rows.push(("register".into(), "payment-kem-one".into())),
-            2 => g.rows.push(("register".into(), "payment-kem-two".into())),
-            n => g.rows.push(("register".into(), format!("payment-kem-{n}"))),
+            1 => g
+                .rows
+                .push(("register".into(), format!("payment-kem-one-{of}"))),
+            2 => g
+                .rows
+                .push(("register".into(), format!("payment-kem-two-{of}"))),
+            n => g
+                .rows
+                .push(("register".into(), format!("payment-kem-{n}-entries"))),
         }
         if a.get("pqzKey")
             .and_then(Value::as_str)
@@ -657,7 +691,13 @@ async fn keep_pop(
     pop: Option<&str>,
 ) -> Result<(), SdkError> {
     let k = super::review::kept_key(sdk, chain, ua)?;
-    state::keep_registration(sdk, &k, |r| r.pop = pop.map(str::to_owned)).await
+    state::keep_registration(sdk, &k, |r| {
+        r.pop = pop.map(str::to_owned);
+        if pop.is_none() {
+            r.proofs.clear();
+        }
+    })
+    .await
 }
 
 /// One write kept in the table, its gas rows read from its arguments ([`shape_of`]).
@@ -706,6 +746,26 @@ pub(crate) async fn keep_with(
     )
 }
 
+/// [`keep_with`] of a write that carries a signature at each of `at`: none leaves the device before its send is confirmed.
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn keep_signed(
+    sdk: &Sdk,
+    chain: &str,
+    entry: &str,
+    ua: [u8; 32],
+    args: &Value,
+    payer: &KeyRef,
+    landed: Landed,
+    (shape, at): (GasShape, super::review::Blanks),
+) -> Result<Arc<RegistryWrite>, SdkError> {
+    let (bound, pool) = crate::line::bound(sdk, chain)?;
+    let to = crate::line::write_target(&pool, bound, entry, ua, write_kind(entry, args)).await?;
+    let held = Some((at, false));
+    keep_at(
+        sdk, chain, entry, ua, args, payer, landed, shape, None, to, held,
+    )
+}
+
 /// The rows every registry write's review starts with.
 pub(super) fn head_fields(entry: &str, ua: &[u8; 32], to: Address) -> Vec<ReviewField> {
     let (u, t) = (hex(ua), format!("{to:#x}"));
@@ -729,7 +789,7 @@ pub(super) fn keep_at(
     shape: GasShape,
     registration: Option<RegistrationGas>,
     to: Address,
-    reviewed: Option<u16>,
+    held: Option<(super::review::Blanks, bool)>,
 ) -> Result<Arc<RegistryWrite>, SdkError> {
     let calldata = registry_call(entry, args)?;
     let mut review = head_fields(entry, &ua, to);
@@ -746,7 +806,11 @@ pub(super) fn keep_at(
         shape,
         registration,
         to,
-        unsigned: reviewed.map(|kind| (args.clone(), kind)),
+        held: held.map(|(at, reviewed)| Held {
+            args: args.clone(),
+            at,
+            reviewed,
+        }),
     });
     let mut t = sdk
         .registry_writes
@@ -803,6 +867,20 @@ pub(crate) async fn writes(
     args: &Value,
     kem_fill: Option<&Value>,
 ) -> Result<Vec<Arc<RegistryWrite>>, SdkError> {
+    writes_by(sdk, chain, payer, ua, args, kem_fill, None).await
+}
+
+/// [`writes`]; `signed`: the gas rows and the signatures' places of a registration without a proof whose signatures stay on
+/// the device until its send is confirmed ([`keep_signed`]).
+pub(super) async fn writes_by(
+    sdk: &Arc<Sdk>,
+    chain: &str,
+    payer: &KeyRef,
+    ua: [u8; 32],
+    args: &Value,
+    kem_fill: Option<&Value>,
+    signed: Option<(GasShape, super::review::Blanks)>,
+) -> Result<Vec<Arc<RegistryWrite>>, SdkError> {
     let (chain_profile, _, pool) = evm(sdk, chain)?;
     // a kind the chain profile disables (owner 2026-11-22): the key's kind, a PQZ key attachment, before anything is signed
     if let Some(k) = args
@@ -857,7 +935,11 @@ pub(crate) async fn writes(
             false => None,
         };
         if pqz_pop == "0x" {
-            out.push(keep(sdk, chain, &entry, ua, args, payer, Landed::Registered).await?);
+            let l = Landed::Registered;
+            out.push(match signed {
+                Some(s) => keep_signed(sdk, chain, &entry, ua, args, payer, l, s).await?,
+                None => keep(sdk, chain, &entry, ua, args, payer, l).await?,
+            });
         } else if let Some(s) = one.filter(|s| caps.refusal(s).is_none()) {
             let plan = RegistrationGas {
                 transactions: 1,
@@ -1163,6 +1245,26 @@ pub(crate) async fn build_key(
     ))
 }
 
+/// The PQZ key a seed's UA key registers (`Wallet::pqz_key`, version 0), unproved.
+#[cfg(feature = "pqz")]
+pub(super) fn pqz_public(sdk: &Sdk, key_ref: &KeyRef) -> Result<Vec<u8>, SdkError> {
+    let KeyRef::Ua {
+        seed,
+        account,
+        index,
+        ..
+    } = key_ref
+    else {
+        return Err(SdkError::Argument);
+    };
+    Ok(sdk.open_seed(seed)?.wallet.pqz_key(*account, *index)?.pk())
+}
+
+#[cfg(not(feature = "pqz"))]
+pub(super) fn pqz_public(_: &Sdk, _: &KeyRef) -> Result<Vec<u8>, SdkError> {
+    Err(SdkError::FeatureMissing)
+}
+
 /// The PQZ key attribute of a seed's UA key (spec §7): the PQZ key of the same wallet account and index
 /// (`Wallet::pqz_key`, version 0) and its `R_REG` proof by `scaas-ua`'s `proveRegister` over `pqz_reg_message(kind, ua, pk,
 /// kem)`, under this build's PQZL `proofSystemId` (`pqz_set`, the set the build carries; the registry's PoP verifier takes
@@ -1235,24 +1337,34 @@ impl Account {
             .spawn(async move {
                 known(&sdk, &write)?;
                 let registry = write.to;
-                let (_, _, pool) = evm(&sdk, &write.chain)?;
+                let (chain_profile, _, pool) = evm(&sdk, &write.chain)?;
                 let from = payer_address(&sdk, &write.payer)?;
-                let reviewed = write.unsigned.as_ref();
-                // stored meanwhile is landed (CLI-SDK-0030's Change of 2026-12-13): no transaction
+                let held = write.held.as_ref();
+                let reviewed = held.is_some_and(|h| h.reviewed);
+                // stored meanwhile is landed (CLI-SDK-0030's Change of 2026-12-13), by the read that ends a sent write: no
+                // transaction
                 let stored = matches!(write.landed, Landed::Cached(_) | Landed::PqzPop(_));
-                if reviewed.is_some()
+                if reviewed
                     && stored
-                    && read_record(&pool, registry, write.landed, &write.ua).await?
+                    && crate::op::follow::record_landed(
+                        &pool,
+                        &chain_profile,
+                        registry,
+                        write.landed,
+                        write.ua,
+                    )
+                    .await?
                 {
                     return Ok(None);
                 }
-                let call = match reviewed {
-                    Some((args, kind)) => super::review::unsigned_call(&write.entry, args, *kind)?,
-                    None => None,
+                // a placeholder is of one request alone
+                let call = || match held {
+                    Some(h) => super::review::unsigned_call(&write.entry, &h.args, &h.at),
+                    None => Ok(None),
                 };
                 let len = write.calldata.len();
                 let table = step_figure(&sdk, &write.chain, &write.shape, len).await?;
-                let (fig, data) = match call {
+                let (fig, data) = match call()? {
                     // a write that carries a signature: the unsigned call only checks for a refusal, the figure is the table's
                     Some(data) => {
                         super::review::refusal_check(
@@ -1264,7 +1376,8 @@ impl Account {
                             &data,
                         )
                         .await?;
-                        (table.ok_or(SdkError::GasUnquoted)?, Bytes::from(data))
+                        let next = call()?.ok_or(SdkError::Internal)?;
+                        (table.ok_or(SdkError::GasUnquoted)?, Bytes::from(next))
                     }
                     None => {
                         let data = Bytes::from(write.calldata.clone());
@@ -1279,7 +1392,7 @@ impl Account {
                         (fig, data)
                     }
                 };
-                if write.registration.is_some() {
+                if write.registration.is_some() || reviewed {
                     let s = StepGas {
                         entry: write.entry.clone(),
                         gas: Some(fig.gas),
@@ -1296,7 +1409,7 @@ impl Account {
                     registry,
                     data,
                     fig,
-                    reviewed.is_some(),
+                    held.is_some(),
                 )
                 .await
                 .map(Some)
@@ -1344,7 +1457,7 @@ impl Account {
                     gas: Some(quote.gas_limit),
                     regular_gas: Some(quote.regular_gas),
                 };
-                if write.registration.is_some() {
+                if write.registration.is_some() || write.held.as_ref().is_some_and(|h| h.reviewed) {
                     if let Some(e) = Caps::of(&sdk, &write.chain, &pool)
                         .await?
                         .refusal(&handed_back)
@@ -1353,6 +1466,17 @@ impl Account {
                     }
                 }
                 let registry = write.to;
+                // the cost as its quote held it, the L1 data fee among it
+                crate::op::quote::cost_with_l1(
+                    &sdk,
+                    &write.chain,
+                    &quote,
+                    registry,
+                    U256::ZERO,
+                    &write.calldata,
+                    write.held.is_some(),
+                )
+                .await?;
                 let from_block = crate::op::final_number(&pool, &chain_profile).await?;
                 // one submit of a write: taken out of the table before it is signed, put back when the signing fails (owner
                 // 2026-11-19, R4: as `Op::submit`)
@@ -1624,17 +1748,12 @@ impl Account {
                 if read_record(&pool, registry, Landed::Kem(version), &ua).await? {
                     return Ok(None);
                 }
+                let entry = "setKemKey";
+                let shape = shape_by(entry, &args, Some(k.kind()));
+                let at = super::review::blanks(entry, &args, k.kind())?;
+                let l = Landed::Kem(version);
                 Ok(Some(
-                    keep(
-                        &sdk,
-                        &chain,
-                        "setKemKey",
-                        ua,
-                        &args,
-                        &payer,
-                        Landed::Kem(version),
-                    )
-                    .await?,
+                    keep_signed(&sdk, &chain, entry, ua, &args, &payer, l, (shape, at)).await?,
                 ))
             })
             .await

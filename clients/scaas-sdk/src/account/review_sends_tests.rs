@@ -161,7 +161,8 @@ fn placeholders_are_fresh_random_bytes() {
     ] {
         let mut seen = std::collections::HashSet::new();
         for _ in 0..2 {
-            let v = placeheld(&args(&hex(&vec![7; sig])), kind).unwrap();
+            let a = args(&hex(&vec![7; sig]));
+            let v = placeheld(&a, &blanks("register", &a, kind).unwrap()).unwrap();
             for f in fields(&v) {
                 assert_eq!(f.len(), len, "{kind:#06x}");
                 assert!(f.iter().any(|b| *b != f[0]), "{kind:#06x}: not random");
@@ -171,7 +172,8 @@ fn placeholders_are_fresh_random_bytes() {
     }
     // a write that needs no signature keeps its call
     let fill = json!({"ua": "0x", "version": 0, "sig": {"keyData": "0x", "signature": "0x", "members": []}});
-    assert_eq!(unsigned_call("setKemKey", &fill, ED25519).unwrap(), None);
+    let at = blanks("setKemKey", &fill, ED25519).unwrap();
+    assert_eq!(unsigned_call("setKemKey", &fill, &at).unwrap(), None);
 }
 
 /// The unsigned call passes by the registration's own signature revert alone, the figure the gas table's; any other revert is
@@ -234,6 +236,18 @@ async fn set_payment_kem_key_goes_to_the_holder() {
     t.answers("predecessor()", format!("0x{FIRST:0>64}"));
     let held = format!("0x{FIRST:0>64}{ED25519:064x}{:064x}", 0);
     t.answers("holderOf(bytes32)", held);
+    // each generation answers for its own records: the holder's
+    let record = |scheme: u64| {
+        let view = select("paymentKemAt(bytes32,uint8,uint64)");
+        let to = format!("0x{FIRST}");
+        let mut c = t.chain.lock().unwrap();
+        c.answers.retain(|(a, d, _)| (a, d) != (&to, &view));
+        c.answers.push((to, view, payment_record(scheme)));
+    };
+    record(1);
+    let v = acc.review_register(t.req(ED25519, zether)).await.unwrap();
+    assert!(v.writes().is_empty(), "published at the holder");
+    record(0);
     let e = acc.quote_registry_write(ws[0].clone()).await.unwrap_err();
     assert_eq!(e.code(), "Revert", "a target other than the holder");
     let v = acc.review_register(t.req(ED25519, zether)).await.unwrap();
@@ -265,6 +279,22 @@ async fn a_part_stored_meanwhile_is_landed() {
         .await
         .unwrap()
         .is_some());
+    // stored at the head alone is not landed: a reorganisation may take it away
+    {
+        let mut c = t.chain.lock().unwrap();
+        let all = [0xc1u64, 0xc2, 0].map(|n| format!("{n:064x}")).concat();
+        let view = select("expandedKeyOf(bytes32)");
+        let head = (REGISTRY.to_string(), view, format!("0x{all}"));
+        c.head_answers.push(head);
+    }
+    assert!(
+        acc.quote_registry_write(ws[0].clone())
+            .await
+            .unwrap()
+            .is_some(),
+        "stored at the head alone"
+    );
+    t.chain.lock().unwrap().head_answers.clear();
     cached(0xc1, 0xc2);
     assert!(
         acc.quote_registry_write(ws[0].clone())
@@ -493,6 +523,20 @@ async fn fee_requests_are_the_tables() {
             .unwrap()
             .unwrap();
         assert_eq!(asked(&t, from, l1), component, "{l1_fee:?}");
+        if component == 1 {
+            // a placeholder is of one request alone: the refusal check's PoP is not the fee request's
+            let c = t.chain.lock().unwrap();
+            let r = c.requests.iter().skip(from);
+            let call = &ws[0].calldata()[..10];
+            let checked = r
+                .clone()
+                .find(|q| q.contains(call) && !q.contains(&select(l1)));
+            let at = ws[0].calldata().find(&sigs[0]).unwrap();
+            let checked = checked.unwrap().split(call).nth(1).unwrap();
+            let pop = &checked[at - 10..at - 10 + sigs[0].len()];
+            assert!(pop.bytes().any(|b| b != b'0'));
+            assert_eq!(r.filter(|q| q.contains(pop)).count(), 1, "one used twice");
+        }
         assert_eq!(
             leaks(&t, 0, &sigs),
             0,
@@ -630,6 +674,7 @@ async fn a_pending_cache_part_puts_the_proof_in_store_pqz_pop() {
     let e = |s: &str, n| (s.to_string(), n);
     cached(0);
     let v = acc.review_register(req()).await.unwrap();
+    let beside = acc.review_register(req()).await.unwrap();
     let split = [
         e("cacheExpandedKey", 0),
         e("register", 1),
@@ -639,15 +684,47 @@ async fn a_pending_cache_part_puts_the_proof_in_store_pqz_pop() {
     let ws = acc.prepare_register(v).await.unwrap();
     assert_eq!(row(&ws[1].review(), "args.pqzPop"), "0x");
     let proof = row(&ws[2].review(), "args.pqzPop").to_string();
+    // the registration may be on its way: until it lands a new review registers under the same proof, whatever the split
+    let v = acc.review_register(req()).await.unwrap();
+    assert_eq!(entries(&v), split);
+    let w = acc.prepare_register(v).await.unwrap();
+    assert!(row(&w[2].review(), "args.pqzPop") == proof, "a second one");
+    let commit = |w: &RegistryWrite| row(&w.review(), "args.attrs.pqzPopHash").to_string();
+    assert_eq!(commit(&w[1]), commit(&ws[1]));
+    cached(2);
+    let v = acc.review_register(req()).await.unwrap();
+    assert_eq!(entries(&v), [e("register", 1)]);
+    let w = acc.prepare_register(v).await.unwrap();
+    assert!(row(&w[0].review(), "args.pqzPop") == proof, "a second one");
+    cached(0);
+    // the proof is of the chat KEM key too: with one, another proof, and neither takes the other's place
+    let mut with_kem = req();
+    with_kem.attrs.kem = true;
+    let v = acc.review_register(with_kem).await.unwrap();
+    let w = acc.prepare_register(v).await.unwrap();
+    let other = w.iter().find(|w| w.entry() == "storePqzPop").unwrap();
+    assert!(row(&other.review(), "args.pqzPop") != proof);
+    // a value reviewed before any was kept has its own: signed, it takes no other's place
+    let w = acc.prepare_register(beside).await.unwrap();
+    let second = row(&w[2].review(), "args.pqzPop").to_string();
+    assert!(second != proof);
     // registered since: the registry holds the hash of that proof and not the proof
     t.answers("isRegistered(bytes32)", word(1));
     t.answers(
         "pqzPopOf(bytes32,uint64)",
         format!("0x{:064x}{:064x}", 0x20, 0),
     );
-    let hash = keccak_hex(&unhex(&proof).unwrap());
-    let key = format!("0x{:064x}{}{:064x}", 1, &hash[2..], 0);
-    t.answers("pqzKeyAt(bytes32,uint64)", key);
+    let committed = |proof: &str| {
+        let hash = keccak_hex(&unhex(proof).unwrap());
+        let key = format!("0x{:064x}{}{:064x}", 1, &hash[2..], 0);
+        t.answers("pqzKeyAt(bytes32,uint64)", key);
+    };
+    committed(&second);
+    let v = acc.review_register(req()).await.unwrap();
+    let left = acc.prepare_register(v).await.unwrap();
+    let it = row(&left[0].review(), "args.pqzPop").to_string();
+    assert!(it == second, "the proof of another registration");
+    committed(&proof);
     let v = acc.review_register(req()).await.unwrap();
     assert_eq!(entries(&v), [e("storePqzPop", 0)]);
     let left = acc.prepare_register(v).await.unwrap();
@@ -661,7 +738,7 @@ async fn a_pending_cache_part_puts_the_proof_in_store_pqz_pop() {
         format!("{}:{}", uid.to_lowercase(), hex(&ua)),
         "kept by the UA alone"
     );
-    crate::op::state::keep_registration(&t.sdk, &name, |k| k.pop = None)
+    crate::op::state::keep_registration(&t.sdk, &name, |k| k.proofs.clear())
         .await
         .unwrap();
     let none = acc.review_register(req()).await.unwrap_err();
@@ -783,7 +860,9 @@ async fn prepare_register_signs_the_reviewed_bytes() {
         assert_eq!(t.requests(), asked, "the signing read the chain");
         assert_eq!(signed.len(), reviewed.len());
         let rest = |r: &[ReviewField]| -> Vec<(String, String)> {
-            let own = |n: &str| n == "args.pop" || n.ends_with("sig.signature") || n == "kemPkHash";
+            let own = |n: &str| {
+                n == "args.pop" || n.ends_with("sig.signature") || n.starts_with("kemPkHash.family")
+            };
             let r = r.iter().filter(|f| !own(&f.name));
             r.map(|f| (f.name.clone(), f.value.clone())).collect()
         };
@@ -814,7 +893,8 @@ async fn review_register_lists_a_missing_kem_fill() {
         t.answers("registrationOf(bytes32)", format!("0x{head}"));
     };
     let stored = |scheme: u64| {
-        let kem = format!("0x{}{}{}{}", w(0x40), w(0), w(scheme), w(0).repeat(6));
+        let kem = [0x40, 0xc0, scheme, 0x60, 0, 0, 0].map(w).concat();
+        let kem = format!("0x{kem}");
         t.answers("kemKeyAt(bytes32,uint64)", kem);
     };
     let review = || {
@@ -916,4 +996,178 @@ async fn a_restart_sends_no_later_write() {
     last.unwrap();
     sent(&t, 1).await;
     assert_eq!(n(), 2);
+}
+
+/// Another SDK over `t`'s store and chain, its chain profile changed by `edit`, its seed open.
+async fn reopened(t: &T, edit: impl FnOnce(&mut SdkConfig)) -> Arc<Sdk> {
+    let mut cfg = t.cfg.clone();
+    edit(&mut cfg);
+    let sdk = Sdk::open(cfg).await.unwrap();
+    let pass = Unlock::Passphrase(sec(PASS));
+    sdk.vault().unlock(t.seed.clone(), pass).await.unwrap();
+    sdk
+}
+
+fn named(url: String) -> EndpointConfig {
+    EndpointConfig {
+        url,
+        class: scaas_rpc::Class::Named,
+        label: None,
+        auth: None,
+    }
+}
+
+/// Under the strict majority option the expected refusal is an agreed revert (by its data; the endpoints' texts differ), and so
+/// is any other. Under failover a later endpoint's expected refusal passes too, another of its reverts is no quote.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_placeholder_refusal_is_agreed() {
+    let t = setup(BIG, Limits::default()).await;
+    let (r, ws) = ready(&t, ED25519, PaymentKemAttrs::NONE).await;
+    let inner = t.chain.lock().unwrap().on_rpc.clone().unwrap();
+    let n = std::sync::atomic::AtomicUsize::new(0);
+    t.chain.lock().unwrap().on_rpc = Some(Arc::new(move |c, q| {
+        let mut a = inner(c, q)?;
+        if a.get("error").is_some() {
+            let i = n.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            a["error"]["message"] = json!(format!("execution reverted: node {i}"));
+        }
+        Some(a)
+    }));
+    let more = [serve(t.chain.clone()).await, serve(t.chain.clone()).await];
+    let strict = reopened(&t, |c| {
+        let p = &mut c.chain_profiles[0];
+        p.rpc.extend(more.map(named));
+        p.rpc_policy = scaas_rpc::Policy::StrictMajority;
+    })
+    .await;
+    let acc = strict.account();
+    let v = acc.review_register(t.req(ED25519, PaymentKemAttrs::NONE));
+    let ws2 = acc.prepare_register(v.await.unwrap()).await.unwrap();
+    assert_eq!(ws2[0].calldata(), ws[0].calldata());
+    assert!(acc
+        .quote_registry_write(ws2[0].clone())
+        .await
+        .unwrap()
+        .is_some());
+    *r.refuse.lock().unwrap() = Some(select("UAAlreadyRegistered(bytes32)"));
+    let e = acc.quote_registry_write(ws2[0].clone()).await.unwrap_err();
+    assert_eq!(e.code(), "Revert");
+    *r.refuse.lock().unwrap() = None;
+    // failover: the first endpoint simulates nothing
+    let down = fake();
+    down.lock().unwrap().sim_down = true;
+    let first = serve(down).await;
+    let sdk = reopened(&t, |c| c.chain_profiles[0].rpc.insert(0, named(first))).await;
+    let acc = sdk.account();
+    let v = acc.review_register(t.req(ED25519, PaymentKemAttrs::NONE));
+    let ws3 = acc.prepare_register(v.await.unwrap()).await.unwrap();
+    assert!(acc
+        .quote_registry_write(ws3[0].clone())
+        .await
+        .unwrap()
+        .is_some());
+    *r.refuse.lock().unwrap() = Some(select("UAAlreadyRegistered(bytes32)"));
+    let e = acc.quote_registry_write(ws3[0].clone()).await.unwrap_err();
+    assert_eq!(e.code(), "EndpointAllFailed");
+}
+
+/// Every write of a review is held to both caps at its quote and at its submit, one without the plan of its registration too:
+/// a cache part estimated above the block share is not quoted, nor sent with a quote handed back above it.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_write_of_a_review_is_held_to_both_caps() {
+    let t = setup(BIG, Limits::default()).await;
+    let acc = t.sdk.account();
+    let part = |n: u64| format!("{n:064x}");
+    let one = format!("0x{}{}{}", part(0xc1), part(0), part(0));
+    t.answers("expandedKeyOf(bytes32)", one);
+    let (_r, ws) = ready(&t, MLDSA65, PaymentKemAttrs::NONE).await;
+    assert_eq!(ws[0].entry(), "cacheExpandedKey");
+    assert!(ws[0].registration_gas().is_none());
+    let mut q = acc
+        .quote_registry_write(ws[0].clone())
+        .await
+        .unwrap()
+        .unwrap();
+    q.gas_limit = BIG / 100 * 70;
+    let e = acc.submit_registry_write(ws[0].clone(), q.clone()).await;
+    assert_eq!(e.unwrap_err().code(), "GasAboveBlockShare");
+    t.chain.lock().unwrap().gas = BIG / 100 * 70;
+    // its regular part is above the transaction cap first
+    let e = acc.quote_registry_write(ws[0].clone()).await.unwrap_err();
+    assert_eq!(e.code(), "GasAboveTxCap");
+    assert!(t.chain.lock().unwrap().sent.is_empty());
+}
+
+/// The submit holds a write's cost with the L1 data fee in it, as its quote did: an L1 fee risen above the cap since is
+/// refused, nothing signed; the write stays, and goes at the first fee.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_submit_holds_the_l1_fee() {
+    let t = setup_on(BIG, Limits::default(), Some(L1Fee::OpStack)).await;
+    let acc = t.sdk.account();
+    let r = Registry::on(&t);
+    let inner = t.chain.lock().unwrap().on_rpc.clone().unwrap();
+    let fee = Arc::new(Mutex::new(1_000u128));
+    let now = fee.clone();
+    t.chain.lock().unwrap().on_rpc = Some(Arc::new(move |c, q| {
+        let p = &q["params"][0];
+        let to = p["to"].as_str().unwrap_or_default().to_ascii_lowercase();
+        if q["method"] != "eth_call" || to != ORACLE {
+            return inner(c, q);
+        }
+        let fjord = p["input"].as_str()?.starts_with(&select("isFjord()"));
+        let n = if fjord { 1 } else { *now.lock().unwrap() };
+        Some(json!({"result": format!("0x{n:064x}")}))
+    }));
+    let v = acc.review_register(t.req(ED25519, PaymentKemAttrs::NONE));
+    let ws = acc.prepare_register(v.await.unwrap()).await.unwrap();
+    r.takes(&ws);
+    let q = acc
+        .quote_registry_write(ws[0].clone())
+        .await
+        .unwrap()
+        .unwrap();
+    *fee.lock().unwrap() = u128::MAX;
+    let e = acc.submit_registry_write(ws[0].clone(), q.clone()).await;
+    assert_eq!(e.unwrap_err().code(), "FeeAboveCap");
+    assert!(t.chain.lock().unwrap().sent.is_empty());
+    *fee.lock().unwrap() = 1_000;
+    acc.submit_registry_write(ws[0].clone(), q).await.unwrap();
+    sent(&t, 0).await;
+}
+
+/// A chat KEM key's rotation carries the UA's signature: no request before its confirmation does; its unsigned call passes by
+/// `UAUnauthorized(ua)` alone and its figure is its kind's row.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_kem_rotation_keeps_its_signature() {
+    let t = setup(BIG, Limits::default()).await;
+    let acc = t.sdk.account();
+    t.answers("isRegistered(bytes32)", word(1));
+    let none = [0x40u64, 0xc0, 0, 0x60, 0, 0, 0].map(|n| format!("{n:064x}"));
+    t.answers("kemKeyAt(bytes32,uint64)", format!("0x{}", none.concat()));
+    let req = t.req(MLDSA65, PaymentKemAttrs::NONE);
+    let w = acc
+        .prepare_set_kem_key(req.key, "local".into(), 1, req.payer)
+        .await
+        .unwrap()
+        .unwrap();
+    let sigs = signatures_of(&w);
+    assert_eq!(sigs.len(), 1);
+    let r = Registry::on(&t);
+    let me = (w.calldata(), true);
+    r.signed.lock().unwrap().push(me);
+    t.chain.lock().unwrap().gas = 77_000_000;
+    let q = acc.quote_registry_write(w.clone()).await.unwrap().unwrap();
+    let row = [("setKemKey".to_string(), "kem-0x0131".to_string())];
+    assert_eq!(w.shape.rows, row);
+    assert!(q.gas_limit < 77_000_000, "the table's figure");
+    assert_eq!(leaks(&t, 0, &sigs), 0);
+    *r.refuse.lock().unwrap() = Some(select("UAKemVersion(bytes32,uint64)"));
+    let e = acc.quote_registry_write(w.clone()).await.unwrap_err();
+    assert_eq!(e.code(), "Revert");
+    *r.refuse.lock().unwrap() = None;
+    let from = t.requests();
+    t.chain.lock().unwrap().gas = q.gas_limit;
+    acc.submit_registry_write(w, q).await.unwrap();
+    sent(&t, 0).await;
+    assert!(leaks(&t, from, &sigs) >= 2, "after the confirmation");
 }

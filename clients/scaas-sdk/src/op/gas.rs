@@ -229,11 +229,12 @@ pub(crate) fn with_margin(g: u64) -> u64 {
 /// worst case), FN-DSA-512 / -1024 (the most of 64 salts plus `margin`).
 pub(crate) const DATA_DEPENDENT: [u16; 3] = [0x0102, 0x0132, 0x0135];
 
-/// A registry write's base row `kind` (`ua-<kind>`) whose measured part holds a data-dependent verify ([`DATA_DEPENDENT`]:
-/// the registration's PoP).
+/// A registry write's base row `kind` (`ua-<kind>`, `kem-<kind>`, `payment-kem-<kind>`, `payment-kem-one-<kind>`,
+/// `payment-kem-two-<kind>`) whose measured part holds a data-dependent verify ([`DATA_DEPENDENT`]: the registration's PoP,
+/// a KEM record's signature).
 fn data_dependent_row(kind: &str) -> bool {
-    kind.strip_prefix("ua-0x")
-        .and_then(|h| u16::from_str_radix(h, 16).ok())
+    kind.rsplit_once("-0x")
+        .and_then(|(_, h)| u16::from_str_radix(h, 16).ok())
         .is_some_and(|k| DATA_DEPENDENT.contains(&k))
 }
 
@@ -662,7 +663,9 @@ pub(crate) fn base_gas(
 /// The quote's figure of a registry write whose calldata is `len` bytes (controller call, owner auto-run 2026-11-19; owner
 /// 2026-11-20): the sum of its base rows `rows` (each `(entry, kind)` by [`base_gas`] at `members`) and of each signing
 /// slot's verify row (`signers`: its kind's excess over the native reference; the slot's bytes are in the calldata already,
-/// a row counting `members` not read: no figure), plus the intrinsic cost and 64 gas a calldata byte. The margin (owner
+/// a row counting `members` not read: no figure; a kind without a verify row, an ML-DSA one on the registry's cache, the
+/// regular part of its own registration's row, which holds one check on that path), plus the intrinsic cost and 64 gas a
+/// calldata byte. The margin (owner
 /// 2026-11-20, approved lowering the registry-write margin): a registry write is measured fixed cost, so a row whose
 /// measured part has no data-dependent verify, and the intrinsic cost and the calldata (64 gas a byte, at or above what any
 /// transaction pays for it), are quoted as measured; the large margin ([`with_margin`]) stays on the parts whose gas depends
@@ -710,7 +713,12 @@ pub(crate) fn registry_gas(
             precompiled,
             false,
             &uncounted,
-        ) else {
+        )
+        .or_else(|| {
+            let kind = format!("ua-{s:#06x}");
+            let row = base_gas(chain, opt_in, tables, "register", &kind, 0);
+            row.ok().flatten().map(|(_, regular, from)| (regular, from))
+        }) else {
             return Ok(None);
         };
         add(DATA_DEPENDENT.contains(s), v, v);

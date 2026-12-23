@@ -235,11 +235,12 @@ fn registry(t: &T, ua: &str, registered: bool, kem_pk_hash: &str, kem_stored: bo
         REGISTRY.into(),
         format!("{}{ua}", sel("kemKeyAt(bytes32,uint64)")),
         format!(
-            "0x{}{}{}{}{}{}",
+            "0x{}{}{}{}{}{}{}",
             w(0x40),
-            w(0xe0),
+            w(0xc0),
             w(u64::from(kem_stored)),
             w(0x60),
+            w(0),
             w(0),
             w(0)
         ),

@@ -3064,7 +3064,8 @@ async fn key_rows_register() {
             c.answers.push((REGISTRY.into(), sel, out));
         };
         answers("isRegistered(bytes32)", format!("0x{:064x}", 1));
-        let none = format!("0x{:064x}{}", 96, "00".repeat(32 * 9));
+        let none = [96u64, 0, 224, 0, 96, 0, 0, 0].map(|n| format!("{n:064x}"));
+        let none = format!("0x{}", none.concat());
         answers("paymentKemAt(bytes32,uint8,uint64)", none);
         let left = prepared(req(with, payer.clone())).await.unwrap();
         assert_eq!(left.len(), n as usize);

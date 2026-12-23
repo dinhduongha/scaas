@@ -306,7 +306,7 @@ fn profile_of(rpc: &str, chain_id: u64, registry: &str, factory: &str) -> ChainP
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
-        gas_opt_in: vec![],
+        gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
         l1_fee: None,
@@ -2314,10 +2314,23 @@ async fn pqvault_records_on_a_two_generation_line() {
         })
     };
     let plan = update(1, 1).await.unwrap();
-    let e = acc2.quote_registry_write(plan.write).await.unwrap_err();
+    // a check past the signature's: the quote sends no signature (CLI-SDK-0030), so it is met once the send is confirmed, by
+    // the sender's simulation: kept, not sent
+    let q = acc2.quote_registry_write(plan.write.clone()).await;
+    let q = q.unwrap().expect("not stored yet");
+    let op = acc2.submit_registry_write(plan.write, q).await.unwrap();
+    let mut why = None;
+    for _ in 0..120 {
+        why = d2.sdk.op().refusal(op.clone()).await.unwrap();
+        if why.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    let why = why.expect("refused by its simulation");
     assert!(
-        format!("{e:?}").contains("UAPqzHolder") || format!("{e:?}").contains("5c98ad17"),
-        "the chain's reason: {e:?}"
+        why.contains("UAPqzHolder") || why.contains("5c98ad17"),
+        "the chain's reason: {why}"
     );
     // the twin: the PQ member weighs 2, threshold 2: every quorum holds it, M stays PQ-eligible
     let plan = update(2, 2).await.unwrap();

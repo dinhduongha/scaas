@@ -61,7 +61,7 @@ TASKS["10"] = [
     (
         # a registered UA's published record written again
         "reg-published-record-resent",
-        [(_V, "            if !has(Landed::PaymentKem(r.family, r.version)).await? {", "            if !has(Landed::PaymentKem(r.family, r.version)).await? || true {")],
+        [(_V, "            if !super::register::read_record(pool, holder, l, &b.ua).await? {", "            if !super::register::read_record(pool, holder, l, &b.ua).await? || true {")],
         _PAY,
         "a_payment_only_value_signs_one_record_and_no_pop",
     ),
@@ -75,14 +75,14 @@ def _s(t):
     return sdk_test(f"{_T}::sends::{t}", POOL)
 TASKS["10"] += [
     # the signed calldata in the requests before the confirmation
-    ("register-quote-sends-signature", [(_V, "    Ok(Some(registry_call(entry, &placeheld(args, kind)?)?))", "    let _ = placeheld(args, kind)?;\n    Ok(Some(registry_call(entry, args)?))")], _s("no_signature_leaves_before_the_confirmation"), "a signature before the confirmation"),
+    ("register-quote-sends-signature", [(_V, "    Ok(Some(registry_call(entry, &placeheld(args, at)?)?))", "    let _ = placeheld(args, at)?;\n    Ok(Some(registry_call(entry, args)?))")], _s("no_signature_leaves_before_the_confirmation"), "a signature before the confirmation"),
     # every revert of the unsigned call passes
-    ("register-any-revert-passes", [(_V, "if expected.is_some_and(|e| e == data) {", "if expected.is_some_and(|e| e == data || true) {")], _s("register_unsigned_call_is_a_refusal_check"), "register_unsigned_call_is_a_refusal_check"),
+    ("register-any-revert-passes", [(_V, "if expected.is_some_and(|x| x == *got) {", "if expected.is_some_and(|x| x == *got || true) {")], _s("register_unsigned_call_is_a_refusal_check"), "register_unsigned_call_is_a_refusal_check"),
     # the write's figure from an estimate of its unsigned call
-    ("register-quote-from-estimate", [(_R, "(table.ok_or(SdkError::GasUnquoted)?, Bytes::from(data))", "(Figure::whole(77_000_000, table.ok_or(SdkError::GasUnquoted)?.from), Bytes::from(data))")], _s("register_unsigned_call_is_a_refusal_check"), "the table's figure"),
+    ("register-quote-from-estimate", [(_R, "(table.ok_or(SdkError::GasUnquoted)?, Bytes::from(next))", "(Figure::whole(77_000_000, table.ok_or(SdkError::GasUnquoted)?.from), Bytes::from(next))")], _s("register_unsigned_call_is_a_refusal_check"), "the table's figure"),
     # one placeholder in every field
-    ("register-placeholder-repeated", [(_V, "        let mut b = vec![0u8; len];\n        getrandom::getrandom(&mut b).map_err(|_| SdkError::Internal)?;\n        *args", "        static ONE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();\n        let b = ONE.get_or_init(|| {\n            let mut b = vec![0u8; 8_192];\n            let _ = getrandom::getrandom(&mut b);\n            b\n        });\n        let b = b.get(..len).unwrap_or_default();\n        *args")], _s("placeholders_are_fresh_random_bytes"), "a placeholder repeated"),
-    ("placeholder-at-the-padded-length", [(_V, "    let len = scaas_ua::verify::signature_len(kind).ok_or(SdkError::Argument)?;\n    let mut args", "    let len = scaas_ua::verify::signature_len(kind).ok_or(SdkError::Argument)?.next_multiple_of(128);\n    let mut args")], _s("placeholders_are_fresh_random_bytes"), "placeholders_are_fresh_random_bytes"),
+    ("register-placeholder-repeated", [(_V, "        let mut b = vec![0u8; *len];\n        getrandom::getrandom(&mut b).map_err(|_| SdkError::Internal)?;\n        *args", "        static ONE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();\n        let b = ONE.get_or_init(|| {\n            let mut b = vec![0u8; 8_192];\n            let _ = getrandom::getrandom(&mut b);\n            b\n        });\n        let b = b.get(..*len).unwrap_or_default();\n        *args")], _s("placeholders_are_fresh_random_bytes"), "a placeholder repeated"),
+    ("placeholder-at-the-padded-length", [(_V, "Ok(signed_fields(args).into_iter().map(|p| (p, len)).collect())", "Ok(signed_fields(args).into_iter().map(|p| (p, len.next_multiple_of(128))).collect())")], _s("placeholders_are_fresh_random_bytes"), "placeholders_are_fresh_random_bytes"),
     # a cache part stored since the review sent all the same
     ("register-stored-part-resent", [(_R, "Landed::Cached(_) | Landed::PqzPop(_)", "Landed::PqzPop(_)")], _s("a_part_stored_meanwhile_is_landed"), "stored meanwhile"),
     ("payment-kem-unauthorized-passes-off-holder", [(_V, ".filter(|_| holder.parse() == Ok(to))", ".filter(|_| holder.parse() == Ok(to) || true)")], _s("set_payment_kem_key_goes_to_the_holder"), "a target other than the holder"),
@@ -94,8 +94,8 @@ TASKS["10"] += [
     ("reverted-from-an-earlier-record-read", [(_F, "self.decisive && !self.holds && self.block >= block", "self.decisive && !self.holds && (self.block >= block || true)")], _s("a_record_landed_by_another_sender_is_landed"), "landed between the two reads"),
     # the split with a cache part pending, and what a resumed registration sends
     ("register-split-ignores-pending-cache", [(_V, "                || (has_pop && proof && !cache.is_empty())\n", "")], _s("a_pending_cache_part_puts_the_proof_in_store_pqz_pop"), "the proof with a cache part pending"),
-    ("pending-proof-dropped-at-the-signing", [(_V, "        if proof.is_some() {\n            kept.pop.clone_from(&proof);\n        }", "        let _ = (&proof, &kept.pop);")], _s("a_pending_cache_part_puts_the_proof_in_store_pqz_pop"), "RegistrationPopInvalid"),
-    ("proof-not-held-to-the-registered-hash", [(_V, ".filter(|p| unhex(p).is_ok_and(|b| scaas_ua::keccak256(&b) == want))", ".or(Some(hex(&want)))")], _s("a_pending_cache_part_puts_the_proof_in_store_pqz_pop"), "a second proof sent"),
+    ("pending-proof-dropped-at-the-signing", [(_V, "            if kept.proofs.iter().all(|p| p.proof != *proof) {", "            if kept.proofs.iter().all(|p| p.proof != *proof) && false {")], _s("a_pending_cache_part_puts_the_proof_in_store_pqz_pop"), "RegistrationPopInvalid"),
+    ("proof-not-held-to-the-registered-hash", [(_V, ".find(|p| unhex(p).is_ok_and(|b| scaas_ua::keccak256(&b) == want))", ".find(|p| unhex(p).is_ok_and(|b| scaas_ua::keccak256(&b) != [0; 32]) || want == [0; 32])")], _s("a_pending_cache_part_puts_the_proof_in_store_pqz_pop"), "the proof of another registration"),
     ("pop-kept-by-ua-alone", [(_V, 'Ok(format!("{}:{}", p.chain_uid.to_ascii_lowercase(), hex(ua)))', "let _ = &p.chain_uid;\n    Ok(hex(ua))")], _s("a_pending_cache_part_puts_the_proof_in_store_pqz_pop"), "kept by the UA alone"),
     # what a write's state is told from
     ("landed-from-a-fallback-record", [(_F, "        (self.holds && self.decisive).then(|| OpState::Landed {", "        self.holds.then(|| OpState::Landed {")], _s("a_record_decides_only_on_a_decisive_read"), "a later endpoint's record"),
@@ -119,7 +119,7 @@ TASKS["10"] += [
     ("review-register-unquoted", [(_V, "            .ok_or(SdkError::GasUnquoted)?;\n        Ok((", "            .unwrap_or_else(|| Figure::whole(1, GasSources::both(crate::op::gas::GasFrom::App)));\n        Ok((")], _s("review_register_quotes_every_write"), "review_register_quotes_every_write"),
     ("payment-kem-write-to-the-bound-registry", [(_V, "        let mut review = super::register::head_fields(d.entry, &self.ua, to);", "        let to = if d.entry == \"setPaymentKemKey\" { self.chain.registry } else { to };\n        let mut review = super::register::head_fields(d.entry, &self.ua, to);")], _s("set_payment_kem_key_goes_to_the_holder"), "set_payment_kem_key_goes_to_the_holder"),
     ("later-write-sent-after-restart", [(_S, '                        && row.detail != "SimRefused"\n', "")], _s("a_restart_sends_no_later_write"), "a later write sent after the restart"),
-    ("reg-repair-skipped-on-already-registered", [(_V, "            if !has(Landed::PaymentKem(r.family, r.version)).await? {", "            if !has(Landed::PaymentKem(r.family, r.version)).await? && false {")], _PAY, "a_payment_only_value_signs_one_record_and_no_pop"),
+    ("reg-repair-skipped-on-already-registered", [(_V, "            if !super::register::read_record(pool, holder, l, &b.ua).await? {", "            if !super::register::read_record(pool, holder, l, &b.ua).await? && false {")], _PAY, "a_payment_only_value_signs_one_record_and_no_pop"),
     ("reg-msig-carries-entry", [(_M, '"pop": pop, "inner": inner});', '"pop": pop, "inner": inner,\n                    "paymentKems": [{"family": 1, "version": "1", "kemPk": hex(&vec![1u8; 1601]), "sig": {"keyData": "0x", "signature": "0x", "members": []}}]});')], sdk_test("--lib account::msig::tests::msig_writes_landed_by_record", POOL), "msig_writes_landed_by_record"),
     ("reg-missing-signer-family-dropped", [(_V, "                return Err(SdkError::FeatureMissing);", "                continue;")], sdk_test(f"{_T}::registration_without_a_pool_signer_refused", _FEW), "registration_without_a_pool_signer_refused"),
 ]

@@ -180,7 +180,7 @@ async fn e2e_pay_on_anvil() {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
-        gas_opt_in: vec![],
+        gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
         l1_fee: None,
@@ -368,7 +368,7 @@ async fn e2e_zether_shield_transfer_balance_on_anvil() {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
-        gas_opt_in: vec![],
+        gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
         l1_fee: None,
@@ -544,7 +544,7 @@ fn registry_profile(rpc: &str, registry: &str, cap: Option<u64>) -> ChainProfile
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
-        gas_opt_in: vec![],
+        gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
         l1_fee: None,
@@ -554,11 +554,10 @@ fn registry_profile(rpc: &str, registry: &str, cap: Option<u64>) -> ChainProfile
     }
 }
 
-/// Owner 2026-11-19, S2 (spec §7): an `fndsa512` UA with its PQZ key on a chain profile whose per-transaction cap is under the full
-/// registration's estimate (`cast estimate`) splits into the registration without `pqzPop`, then `storePqzPop`; each lands by
-/// its record, and the registry then shows the proof stored (`pqz_pop_stored`), whether a PoP verifier proved it or not. The
-/// cap is the estimate − 100,000, not − 1: each preparation makes a new PoP and `R_REG` proof, whose estimates differ by a few
-/// thousand gas (14,663,705 and 14,656,822 in one run); the part without the proof is millions below.
+/// Owner 2026-11-19, S2 (spec §7): an `fndsa512` UA with its PQZ key on a chain profile whose per-transaction cap is one gas under the full
+/// registration's regular figure (the gas table's: a review quotes by it alone) splits into the registration without
+/// `pqzPop`, then `storePqzPop`; each lands by its record, and the registry then shows the proof stored (`pqz_pop_stored`),
+/// whether a PoP verifier proved it or not.
 #[cfg(feature = "pqz")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate sdk-e2e)"]
@@ -568,7 +567,7 @@ async fn e2e_pqz_pop_split_stored_on_anvil() {
     let (_anvil, rpc) = anvil().await;
     let rpc = rpc.as_str();
     let port = rpc.rsplit(':').next().unwrap();
-    let payer_address = funded_holder(rpc);
+    funded_holder(rpc);
     let dep = deploy(rpc, &format!("local-31337-{port}-testnet"), &[]);
     let registry = dep["ua_registry"].as_str().unwrap().to_ascii_lowercase();
     let req = |seed: &str| Register {
@@ -590,31 +589,20 @@ async fn e2e_pqz_pop_split_stored_on_anvil() {
             index: 0,
         },
     };
-    // the full call, unsplit under no cap of the chain profile, and its estimate
+    // the full call, unsplit under no cap of the chain profile, and the regular gas of its figure
     let (sdk, seed) = sdk_on(registry_profile(rpc, &registry, None)).await;
-    let full = reviewed_and_signed(&sdk.account(), req(&seed))
-        .await
-        .unwrap();
+    let full = sdk.account().review_register(req(&seed)).await.unwrap();
+    let full = full.writes();
     assert_eq!(full.len(), 1, "no cap: one call");
-    let est: u64 = cast(&[
-        "estimate",
-        "--from",
-        &payer_address,
-        &registry,
-        &full[0].calldata(),
-        "--rpc-url",
-        rpc,
-    ])
-    .parse()
-    .unwrap();
-    let (sdk, seed) = sdk_on(registry_profile(rpc, &registry, Some(est - 100_000))).await;
+    let cap = full[0].gas.regular_gas.unwrap() - 1;
+    let (sdk, seed) = sdk_on(registry_profile(rpc, &registry, Some(cap))).await;
     let acc = sdk.account();
     let writes = reviewed_and_signed(&acc, req(&seed)).await.unwrap();
     let entries: Vec<_> = writes.iter().map(|w| w.entry()).collect();
     assert_eq!(
         entries.len(),
         2,
-        "split under the full call's estimate: {entries:?}"
+        "split under the full call's regular gas: {entries:?}"
     );
     assert_eq!(entries[1], "storePqzPop");
     let ua = writes[0].ua();
@@ -698,7 +686,7 @@ async fn e2e_sponsored_registration_then_pay_on_anvil() {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
-        gas_opt_in: vec![],
+        gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
         l1_fee: None,
@@ -838,7 +826,7 @@ fn account_profile(rpc: &str) -> ChainProfile {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
-        gas_opt_in: vec![],
+        gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
         l1_fee: None,
@@ -1721,7 +1709,7 @@ async fn e2e_dex_cancel_order_on_anvil() {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
-        gas_opt_in: vec![],
+        gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
         l1_fee: None,
@@ -2813,7 +2801,7 @@ async fn e2e_hand_off_on_anvil() {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
-        gas_opt_in: vec![],
+        gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
         l1_fee: None,

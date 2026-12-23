@@ -420,12 +420,37 @@ async fn record_at(
     row: &Row,
     choice: scaas_rpc::pool::BlockChoice,
 ) -> Result<RecordRead, SdkError> {
-    use crate::account::{record_call, record_call2, record_holds, record_holds2, Landed};
-    let landed = Landed::parse(&row.batch).ok_or(SdkError::Internal)?;
+    let landed = crate::account::Landed::parse(&row.batch).ok_or(SdkError::Internal)?;
     let ua: [u8; 32] = unhex(&row.from)?
         .try_into()
         .map_err(|_| SdkError::Internal)?;
     let registry: Address = row.contract.parse().map_err(|_| SdkError::Internal)?;
+    record_of(pool, registry, landed, ua, choice).await
+}
+
+/// The record of `landed` on `ua` at `registry` is a landed write's: held at `p`'s final block by a decisive read, what
+/// [`registry_state`] says `Landed` by.
+#[cfg(feature = "account")]
+pub(crate) async fn record_landed(
+    pool: &scaas_rpc::evm::EvmPool,
+    p: &crate::ChainProfile,
+    registry: Address,
+    landed: crate::account::Landed,
+    ua: [u8; 32],
+) -> Result<bool, SdkError> {
+    let r = record_of(pool, registry, landed, ua, super::final_block(p)).await?;
+    Ok(r.landed().is_some())
+}
+
+#[cfg(feature = "account")]
+async fn record_of(
+    pool: &scaas_rpc::evm::EvmPool,
+    registry: Address,
+    landed: crate::account::Landed,
+    ua: [u8; 32],
+    choice: scaas_rpc::pool::BlockChoice,
+) -> Result<RecordRead, SdkError> {
+    use crate::account::{record_call, record_call2, record_holds, record_holds2};
     let a = pool
         .read_at_block(choice, Purpose::Plain, |at| async move {
             let out = pool

@@ -3220,14 +3220,14 @@ fn every_signing_command_asks_first() {
             let u = &ua[2..];
             c.answers.push((REGISTRY.into(), format!("{}{u}", sel("isRegistered(bytes32)")), format!("0x{}", w(0))));
             c.answers.push((REGISTRY.into(), format!("{}{kem_ua}", sel("isRegistered(bytes32)")), format!("0x{}", w(1))));
-            c.answers.push((REGISTRY.into(), format!("{}{kem_ua}", sel("kemKeyAt(bytes32,uint64)")), format!("0x{}{}{}{}{}{}", w(0x40), w(0xe0), w(0), w(0x60), w(0), w(0))));
+            c.answers.push((REGISTRY.into(), format!("{}{kem_ua}", sel("kemKeyAt(bytes32,uint64)")), format!("0x{}{}{}{}{}", w(0x40), w(0xc0), w(0), w(0x60), w(0).repeat(3))));
             c.answers.push((REGISTRY.into(), format!("{}{u}", sel("registrationOf(bytes32)")),
                 format!("0x{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}", w(1), w(0xa0), w(0xc0), w(0x220), w(0x240), w(0), w(0xa0), w(0), w(0xc0), w(0),
                     w(0x140), w(0), w(0), w(0x60), w(0), w(0), w(0), w(0), w(0))));
             c.answers.push((REGISTRY.into(), format!("{}{u}", sel("expandedKeyOf(bytes32)")), format!("0x{}{}{}", w(0xc1), w(0xc2), w(0xc3))));
             c.answers.push((REGISTRY.into(), format!("{}{u}", sel("pqzKeyAt(bytes32,uint64)")), format!("0x{}{}{}", w(0), w(0), w(0))));
             c.answers.push((REGISTRY.into(), format!("{}{u}", sel("pqzPopOf(bytes32,uint64)")), format!("0x{}{}", w(0x20), w(0))));
-            c.answers.push((REGISTRY.into(), format!("{}{u}", sel("kemKeyAt(bytes32,uint64)")), format!("0x{}{}{}{}{}{}", w(0x40), w(0xe0), w(0), w(0x60), w(0), w(0))));
+            c.answers.push((REGISTRY.into(), format!("{}{u}", sel("kemKeyAt(bytes32,uint64)")), format!("0x{}{}{}{}{}", w(0x40), w(0xc0), w(0), w(0x60), w(0).repeat(3))));
         }
         let rpc = serve(chain.clone()).await;
         let gw = serve(chain.clone()).await;

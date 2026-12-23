@@ -257,7 +257,7 @@ async fn with_l1_by(
     data: &[u8],
     registration: bool,
 ) -> Result<(), SdkError> {
-    let (chain_profile, chain_id, pool) = evm(sdk, chain)?;
+    let (chain_profile, _, pool) = evm(sdk, chain)?;
     let estimated = q
         .gas_from
         .as_ref()
@@ -294,6 +294,24 @@ async fn with_l1_by(
         }
         _ => {}
     }
+    q.max_cost = cost_with_l1(sdk, chain, q, to, value, data, registration)
+        .await?
+        .to_string();
+    Ok(())
+}
+
+/// The most `q`'s transaction to `to` with `value` and `data` costs, its L1 data fee among it, held to the SDK's caps
+/// ([`check_cost`]): at the quote, and again of a quote handed back. `registration` as [`with_l1_by`] takes it.
+pub(crate) async fn cost_with_l1(
+    sdk: &Sdk,
+    chain: &str,
+    q: &SubmitQuote,
+    to: Address,
+    value: U256,
+    data: &[u8],
+    registration: bool,
+) -> Result<U256, SdkError> {
+    let (chain_profile, chain_id, pool) = evm(sdk, chain)?;
     let fee = q
         .max_fee_per_gas
         .parse::<u128>()
@@ -304,8 +322,7 @@ async fn with_l1_by(
         true => l1_bound(&chain_profile, &pool, unsigned.len()).await?,
         false => l1_fee(&chain_profile, &pool, &unsigned).await?,
     };
-    q.max_cost = check_cost(sdk, q.gas_limit, fee, l1)?.to_string();
-    Ok(())
+    check_cost(sdk, q.gas_limit, fee, l1)
 }
 
 /// An EIP-7702 designator: `0xef0100 ‖ address`.

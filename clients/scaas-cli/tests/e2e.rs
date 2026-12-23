@@ -91,7 +91,7 @@ async fn cli_pay_on_anvil() {
     let gas = scaas_sdk::GasRows {
         base: vec![
             scaas_sdk::GasBase {
-variant: None,
+                variant: None,
                 per_item_also: None,
                 entry: "mtxPay".into(),
                 kind: "token".into(),
@@ -105,7 +105,7 @@ variant: None,
                 regular: None,
             },
             scaas_sdk::GasBase {
-variant: None,
+                variant: None,
                 per_item_also: None,
                 entry: "transaction".into(),
                 kind: "evm".into(),

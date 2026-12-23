@@ -174,11 +174,19 @@ async fn setup_with(
     t.answers("isRegistered(bytes32)", word(0));
     t.answers("paymentKemFamilies()", word(0b110));
     // `(KemKey, bytes32, bytes)`: no record of any version
-    t.answers(
-        "paymentKemAt(bytes32,uint8,uint64)",
-        format!("0x{:064x}{}", 96, "00".repeat(32 * 9)),
-    );
+    t.answers("paymentKemAt(bytes32,uint8,uint64)", no_record());
     t
+}
+
+/// `paymentKemAt`'s answer without a record: the key's offset, no hash, the signature's offset, then `(0, "", 0)` and `""`.
+fn no_record() -> String {
+    payment_record(0)
+}
+
+/// The same of a record whose key's scheme is `scheme`, its bytes left empty.
+fn payment_record(scheme: u64) -> String {
+    let w = [96, 0, 224, scheme, 96, 0, 0, 0];
+    w.iter().fold("0x".into(), |s, n| format!("{s}{n:064x}"))
 }
 
 const BIG: u64 = 200_000_000;
@@ -261,7 +269,12 @@ async fn review_register_signs_and_sends_nothing() {
         assert_eq!(row(r, f), "0x", "{f}: a signature in the review");
     }
     assert!(ws[0].gas.gas.is_some() && ws[0].gas.regular_gas.is_some());
-    assert_eq!(r.iter().filter(|f| f.name == "kemPkHash").count(), 2);
+    assert_eq!(
+        r.iter()
+            .filter(|f| f.name.starts_with("kemPkHash.family"))
+            .count(),
+        2
+    );
     assert!(v.families_left_out().is_empty());
     assert!(t.chain.lock().unwrap().sent.is_empty());
     let asked = t.requests();
@@ -272,7 +285,7 @@ async fn review_register_signs_and_sends_nothing() {
     let sig = |n: &str| n == "args.pop" || n.ends_with(".sig.signature");
     let rest = |r: &[ReviewField]| -> Vec<(String, String)> {
         r.iter()
-            .filter(|f| !sig(&f.name) && f.name != "kemPkHash")
+            .filter(|f| !sig(&f.name) && !f.name.starts_with("kemPkHash.family"))
             .map(|f| (f.name.clone(), f.value.clone()))
             .collect()
     };
@@ -379,6 +392,12 @@ async fn split_entries_signed_once_and_kept() {
             e("setPaymentKemKey", 0)
         ]
     );
+    // the key each write publishes is shown by its family, its signature kept too
+    for (i, w) in v.writes().iter().enumerate().skip(1) {
+        let name = format!("kemPkHash.family{i}");
+        assert_eq!(row(&w.review, "args.family"), i.to_string());
+        assert_eq!(unhex(row(&w.review, &name)).unwrap().len(), 32);
+    }
     let again = acc.prepare_register(v).await.unwrap();
     for i in 1..3 {
         assert_eq!(
@@ -435,16 +454,7 @@ async fn a_payment_only_value_signs_one_record_and_no_pop() {
     let w = acc.prepare_register(v).await.unwrap();
     assert_eq!(records(&t, &w[0], ED25519), [1]);
     // published already: nothing to do
-    t.answers(
-        "paymentKemAt(bytes32,uint8,uint64)",
-        format!(
-            "0x{:064x}{}{:064x}{}",
-            96,
-            "11".repeat(64),
-            1,
-            "00".repeat(32 * 6)
-        ),
-    );
+    t.answers("paymentKemAt(bytes32,uint8,uint64)", payment_record(1));
     let v = acc.review_register(t.req(ED25519, zether)).await.unwrap();
     assert!(v.writes().is_empty());
     assert!(acc.prepare_register(v).await.unwrap().is_empty());

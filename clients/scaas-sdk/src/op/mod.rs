@@ -6,7 +6,7 @@
 //! the send runs on as a task and reports as `Event::OpState`. An operation ends only on a chain fact. UNAUDITED.
 pub(crate) mod bls_multi;
 pub(crate) mod external;
-mod follow;
+pub(crate) mod follow;
 pub(crate) mod gas;
 mod handoff;
 mod prepared;

@@ -18,7 +18,10 @@
 //! secure-element row signs a slot through the external flow (M5): a dry run that only refuses, then the device asked for
 //! `uaMessage(kind, member, memberDigest(msig, uaMessage(msig, purpose, digest)))`, then `scaas-ua` verifies its answer.
 //! UNAUDITED.
-use super::register::{keep_with, slot_signer, writes, GasShape, Landed, RegistryWrite};
+use super::register::{
+    keep_signed, slot_signer, writes, writes_by, GasShape, Landed, RegistryWrite,
+};
+use super::review::Blanks;
 use super::Account;
 use crate::line::{call_at, read_line, At, Line};
 use crate::op::{evm, hex, key_opened, unhex, Key, KeyRef, MsigSlot};
@@ -465,6 +468,57 @@ fn slots_active(
         }
     }
     leaves_active(views, &structure(&v.current)?, slots)
+}
+
+/// The most slots an inner `msig` has under the `msig-inner` rows: they are measured at this count, every slot signing.
+const INNER_SLOTS: usize = 16;
+
+/// What the signatures `members`, of the slots of `s` (its inner structures in `views`), bring to the write `entry`: its gas
+/// rows by the structure's `count` of members, and each signature's place, `place(i)` that of `members[i]`, at the longest its
+/// signer makes. An `msig` slot's own `sig` is its version's public tag and stays. An inner `msig` above [`INNER_SLOTS`] has no
+/// row: no figure, so no quote.
+fn held_by(
+    entry: &str,
+    s: &MsigStructure,
+    count: usize,
+    views: &HashMap<[u8; 32], View>,
+    members: &[MemberSig],
+    place: impl Fn(usize) -> String,
+) -> Result<(GasShape, Blanks), SdkError> {
+    let mut g = GasShape {
+        rows: vec![(entry.into(), "msig".into())],
+        members: count as u64,
+        signers: vec![],
+    };
+    let mut at = vec![];
+    let longest = |kind: u16, sig: &[u8]| {
+        let l = scaas_ua::verify::signature_len(kind).unwrap_or(0);
+        l.max(sig.len())
+    };
+    let slot = |s: &MsigStructure, i: u16| {
+        let m = s.members.get(usize::from(i)).ok_or(SdkError::Argument)?;
+        Ok::<_, SdkError>((m.kind, m.id))
+    };
+    for (i, m) in members.iter().enumerate() {
+        let (kind, id) = slot(s, m.index)?;
+        let p = place(i);
+        if kind != MSIG {
+            g.signers.push(slot_signer(kind));
+            at.push((format!("{p}/sig"), longest(kind, &m.sig)));
+            continue;
+        }
+        let inner = structure(&views.get(&id).ok_or(SdkError::Argument)?.current)?;
+        g.rows.push((entry.into(), "msig-inner".into()));
+        if inner.members.len() > INNER_SLOTS {
+            g.signers.push(u16::MAX);
+        }
+        for (j, l) in m.members.iter().enumerate() {
+            let (kind, _) = slot(&inner, l.index)?;
+            g.signers.push(slot_signer(kind));
+            at.push((format!("{p}/members/{j}/sig"), longest(kind, &l.sig)));
+        }
+    }
+    Ok((g, at))
 }
 
 fn ua_err(e: scaas_ua::UAError) -> SdkError {
@@ -948,6 +1002,7 @@ impl Account {
                 let ua = scaas_ua::derive_ua(MSIG, &kd, false).map_err(ua_err)?;
                 let inners: Vec<[u8; 32]> = s.members.iter().filter(|m| m.kind == MSIG).map(|m| m.id).collect();
                 let (views, _) = views(&sdk, &req.chain, &inners).await?;
+                let mut signed = None;
                 let pop = match req.slots.is_empty() {
                     true => json!([]),
                     false => {
@@ -969,6 +1024,8 @@ impl Account {
                             Some(&record),
                             &ua_slots(&req.slots, &keys)?,
                         )?;
+                        let place = |i| format!("/pop/{i}");
+                        signed = Some(held_by("registerMsig", &s, s.members.len(), &views, &sig.members, place)?);
                         members_json(&sig)?
                     }
                 };
@@ -981,7 +1038,11 @@ impl Account {
                 )
                 .map_err(|_| SdkError::Internal)?;
                 let args = r.get("args").ok_or(SdkError::Internal)?;
-                writes(&sdk, &req.chain, &req.payer, ua, args, None).await
+                match signed {
+                    None => writes(&sdk, &req.chain, &req.payer, ua, args, None).await,
+                    // no member's signature leaves the device before the send is confirmed (CLI-SDK-0030)
+                    s => writes_by(&sdk, &req.chain, &req.payer, ua, args, None, s).await,
+                }
             })
             .await
     }
@@ -1007,16 +1068,6 @@ impl Account {
                 let slots = [req.slot.clone()];
                 let cur = structure(&v.current)?;
                 leaves_active(&views, &cur, &slots)?;
-                // its gas rows (controller call, owner auto-run 2026-11-19): by the current structure's members, the slot's
-                // verify row
-                let shape = GasShape {
-                    rows: vec![("acceptMembership".into(), "msig".into())],
-                    members: cur.members.len() as u64,
-                    signers: vec![cur
-                        .members
-                        .get(usize::from(index))
-                        .map_or(u16::MAX, |m| slot_signer(m.kind))],
-                };
                 let keys = open(&sdk, &slots).await?;
                 let current = |id: [u8; 32], _: Option<u64>| {
                     views
@@ -1031,6 +1082,13 @@ impl Account {
                     &inner,
                     s.first().ok_or(SdkError::Internal)?,
                 )?;
+                let entry = "acceptMembership";
+                let one = std::slice::from_ref(&m);
+                // its gas rows (controller call, owner auto-run 2026-11-19): by the current structure's members, the slot's
+                // verify row
+                let held = held_by(entry, &cur, cur.members.len(), &views, one, |_| {
+                    "/memberSig".into()
+                })?;
                 let ms = members_json(&UASig {
                     members: vec![m],
                     ..Default::default()
@@ -1038,16 +1096,15 @@ impl Account {
                 let args =
                     json!({"ua": hex(&ua), "memberSig": ms.get(0).ok_or(SdkError::Internal)?});
                 Ok(Some(
-                    keep_with(
+                    keep_signed(
                         &sdk,
                         &req.chain,
-                        "acceptMembership",
+                        entry,
                         ua,
                         &args,
                         &req.payer,
                         Landed::Accepted(index),
-                        shape,
-                        None,
+                        held,
                     )
                     .await?,
                 ))
@@ -1142,19 +1199,10 @@ impl Account {
                 let hash = scaas_ua::keccak256(&u.structure.key_data());
                 // its gas rows (controller call, owner auto-run 2026-11-19): by the new structure's members, each signing slot of
                 // the stored one by its verify row
-                let shape = GasShape {
-                    rows: vec![("updateMsig".into(), "msig".into())],
-                    members: u.structure.members.len() as u64,
-                    signers: sig
-                        .members
-                        .iter()
-                        .map(|m| {
-                            state.current.members.get(usize::from(m.index)).map_or(u16::MAX, |x| slot_signer(x.kind))
-                        })
-                        .collect(),
-                };
+                let (n, place) = (u.structure.members.len(), |i| format!("/sigs/{i}"));
+                let held = held_by("updateMsig", &state.current, n, &views, &sig.members, place)?;
                 let landed = Landed::MsigUpdate(u.version, hash);
-                let write = keep_with(&sdk, &req.chain, "updateMsig", ua, args, &req.payer, landed, shape, None).await?;
+                let write = keep_signed(&sdk, &req.chain, "updateMsig", ua, args, &req.payer, landed, held).await?;
                 Ok(MsigUpdatePlan {
                     write,
                     warnings: warnings.iter().map(|w| format!("{w:?}")).collect(),
