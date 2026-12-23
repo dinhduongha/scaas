@@ -254,10 +254,7 @@ impl ZetherPoolSpend {
     /// Review cx-F-1 (ZAP-0053, ZAP-0074): `key`, a wallet key, is of this handle's wallet (its store); `Argument`
     /// otherwise. An external key (no store) passes: its binding to this wallet is the caller's.
     pub(crate) fn same_wallet(&self, key: &dyn super::Signer) -> Result<()> {
-        match key.wallet_store() {
-            Some(s) if s != self.secret.store_id() => Err(Error::Argument),
-            _ => Ok(()),
-        }
+        super::one_store(self.secret.store_id(), key.wallet_store())
     }
 
     /// `f` over `poolSeed` under the store's guard: `KeyRevoked` once the wallet was locked.

@@ -137,6 +137,9 @@ impl Native {
     }
 }
 impl Signer for Native {
+    fn wallet_store(&self) -> Option<scaas_ua::wallet::StoreId> {
+        None
+    }
     fn key_ref(&self) -> KeyRef {
         let public_key = self
             .0
@@ -187,6 +190,12 @@ impl S<'_> {
     }
 }
 impl Signer for S<'_> {
+    fn wallet_store(&self) -> Option<scaas_ua::wallet::StoreId> {
+        match self {
+            S::Ua(k) => k.wallet_store(),
+            S::Native(n) => n.wallet_store(),
+        }
+    }
     fn key_ref(&self) -> KeyRef {
         match self {
             S::Ua(k) => k.key_ref(),
@@ -325,6 +334,9 @@ fn sorted(m: &[MemberSig]) -> bool {
 /// A signer that counts its signatures.
 struct Count<'a>(&'a dyn Signer, AtomicUsize);
 impl Signer for Count<'_> {
+    fn wallet_store(&self) -> Option<scaas_ua::wallet::StoreId> {
+        self.0.wallet_store()
+    }
     fn key_ref(&self) -> KeyRef {
         self.0.key_ref()
     }

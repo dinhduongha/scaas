@@ -150,6 +150,14 @@ pub(super) fn encaps(kem_pk: &[u8], m: &[u8; 32], e: &[u8; 32]) -> Result<Encaps
     Ok((ct.to_vec(), big_e, ss))
 }
 
+/// `KemCheck` for a `kem_pk` that [`kem_encaps`] refuses (scheme, length, modulus, a small-order `pk_X`): an encapsulation to
+/// it under fixed coins, thrown away. Nothing is sealed under them.
+#[cfg(feature = "pqz")]
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) fn kem_pk_check(kem_pk: &[u8]) -> Result<()> {
+    encaps(kem_pk, &[1; 32], &[1; 32]).map(drop)
+}
+
 /// `(mlkem_ct, x25519_eph, ss)` to `kem_pk`, `m` and `e` from the OS RNG: `KemCheck` for a scheme other than 1, a length other
 /// than 1,601, an `ek` coefficient ≥ q, or an all-zero `ss_X` (a small-order `pk_X`). Needs no secret.
 pub fn kem_encaps(kem_pk: &[u8]) -> Result<Encapsulated> {
@@ -841,3 +849,30 @@ mod vectors {
 pub use vectors::{
     vectors_encaps, vectors_mlkem_decaps, vectors_mlkem_encaps, vectors_mlkem_keygen,
 };
+
+#[cfg(all(test, feature = "pqz"))]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+mod tests {
+    use super::*;
+
+    /// [`kem_pk_check`] passes a key and refuses each malformed one by `KemCheck`.
+    #[test]
+    fn a_malformed_kem_pk_is_refused() {
+        let good = kem_pk_of(&[7; SEED]).unwrap();
+        assert_eq!(kem_pk_check(&good), Ok(()), "control");
+        let with = |f: &dyn Fn(&mut Vec<u8>)| {
+            let mut k = good.clone();
+            f(&mut k);
+            kem_pk_check(&k)
+        };
+        for (what, r) in [
+            ("scheme 2", with(&|k| k[0] = 2)),
+            ("a byte short", with(&|k| k.truncate(k.len() - 1))),
+            ("a byte more", with(&|k| k.push(0))),
+            ("a coefficient of q or more", with(&|k| k[1..4].fill(0xff))),
+            ("pk_X zero", with(&|k| k[1 + EK..].fill(0))),
+        ] {
+            assert_eq!(r, Err(Error::KemCheck), "{what}");
+        }
+    }
+}

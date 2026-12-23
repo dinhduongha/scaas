@@ -549,6 +549,11 @@ required-features = ["wallet"]
 name = "facade_pqz"
 required-features = ["pqz"]
 
+# the process's one sealer of PQZ openings (CTR-PQZ-0040); a file of its own: it fills the table
+[[test]]
+name = "pqz_sealer"
+required-features = ["pqz"]
+
 [[test]]
 name = "pqz_backup"
 required-features = ["pqz"]

@@ -1180,34 +1180,44 @@ mod handle {
     }
 
     /// T21 L82 for the handle: runs `op` on its own thread, paused (the `vectors` hook) where it holds its copy of the store's
-    /// secret, before it uses the copy; `lock()` from a second thread meanwhile must not return (a bounded wait, no loop) until
-    /// `op` ended. `op`'s result.
+    /// secret, before it uses the copy; `lock()` from a second thread meanwhile finds the lease and waits (its own hook: events,
+    /// no clock) until `op` ended. `op`'s result.
     #[cfg(feature = "vectors")]
     fn lock_during<R: Send>(w: &Wallet, op: impl FnOnce() -> R + Send) -> R {
+        lock_while(w, |paused, go| {
+            scaas_ua::wallet::vectors_pause_after_copy(move || {
+                paused.send(()).unwrap();
+                go.recv().unwrap();
+            });
+            op()
+        })
+    }
+
+    /// `op` on its own thread, which reports at a point of its leased use and goes on when told; `w` is locked meanwhile.
+    #[cfg(feature = "vectors")]
+    fn lock_while<R: Send>(
+        w: &Wallet,
+        op: impl FnOnce(std::sync::mpsc::Sender<()>, std::sync::mpsc::Receiver<()>) -> R + Send,
+    ) -> R {
         use std::sync::mpsc;
         let (in_tx, in_rx) = mpsc::channel();
         let (go_tx, go_rx) = mpsc::channel::<()>();
-        let (locked_tx, locked_rx) = mpsc::channel();
+        let (lock_tx, lock_rx) = mpsc::channel();
         std::thread::scope(|s| {
-            let a = s.spawn(move || {
-                scaas_ua::wallet::vectors_pause_after_copy(move || {
-                    in_tx.send(()).unwrap();
-                    go_rx.recv().unwrap();
-                });
-                op()
-            });
-            in_rx.recv().expect("the operation reached no leased copy");
+            let a = s.spawn(move || op(in_tx, go_rx));
+            in_rx.recv().expect("the operation reached no such point");
             let locker = s.spawn(move || {
+                let waits = lock_tx.clone();
+                scaas_ua::wallet::vectors_before_lock_waits(move || waits.send("waits").unwrap());
                 w.lock();
-                locked_tx.send(()).unwrap();
+                lock_tx.send("returned").unwrap();
             });
-            let early = locked_rx
-                .recv_timeout(std::time::Duration::from_millis(500))
-                .is_ok();
+            // read, not asserted here: a failed assert inside the scope would leave `op` waiting for `go` forever
+            let first = lock_rx.recv().unwrap();
             go_tx.send(()).unwrap();
             let r = a.join().unwrap();
             locker.join().unwrap();
-            assert!(!early, "lock() returned while the operation used its copy");
+            assert_eq!(first, "waits", "lock() returned during the use");
             r
         })
     }
@@ -1218,7 +1228,6 @@ mod handle {
     #[cfg(feature = "vectors")]
     #[test]
     fn lock_waits_for_a_leased_check_and_debit() {
-        use std::sync::mpsc;
         let (k, w, ua, cu) = kat();
         let vault = w.seal_vault(PASS, None).unwrap();
         let t1 = a::<20>(&k["ownTagOpening"][0]["token"]);
@@ -1234,32 +1243,13 @@ mod handle {
         let win = [we(t1, 0, SLOT, Some(&good), Some(&acc2))];
         let d = deb(t1, 0, None, &win);
         let want = h2.seed_commitment().unwrap();
-        let (in_tx, in_rx) = mpsc::channel();
-        let (go_tx, go_rx) = mpsc::channel::<()>();
-        let (locked_tx, locked_rx) = mpsc::channel();
-        let (early, r) = std::thread::scope(|s| {
-            let (h2, d) = (&h2, &d);
-            let op = s.spawn(move || {
-                h2.with_secret_debit(d, |seed, _t| {
-                    in_tx.send(()).unwrap(); // inside the closure: the seed in use
-                    go_rx.recv().unwrap();
-                    keccak256(seed)
-                })
-            });
-            in_rx.recv().expect("the closure ran");
-            let locker = s.spawn(|| {
-                w.lock();
-                locked_tx.send(()).unwrap();
-            });
-            let early = locked_rx
-                .recv_timeout(std::time::Duration::from_millis(500))
-                .is_ok();
-            go_tx.send(()).unwrap();
-            let r = op.join().unwrap();
-            locker.join().unwrap();
-            (early, r)
+        let r = lock_while(&w, |paused, go| {
+            h2.with_secret_debit(&d, |seed, _t| {
+                paused.send(()).unwrap(); // inside the closure: the seed in use
+                go.recv().unwrap();
+                keccak256(seed)
+            })
         });
-        assert!(!early, "lock() returned while the closure used the seed");
         assert_eq!(r, Ok(want));
         assert_eq!(h2.open_debit(&d).err(), Some(Refused::KeyRevoked));
     }

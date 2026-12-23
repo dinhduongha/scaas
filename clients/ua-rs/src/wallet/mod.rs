@@ -238,6 +238,9 @@ pub use sign::{
     vectors_fail_os_rng, vectors_one_shot_reads, vectors_taproot_sign, vectors_taproot_sign_check,
     vectors_ua_signatures,
 };
+#[cfg(feature = "wallet")]
+#[cfg(any(feature = "pqz", feature = "zether"))]
+pub(crate) use signer::one_store;
 #[cfg(feature = "vectors")]
 pub use signer::TestExternalKey;
 #[cfg(feature = "wallet")]
@@ -260,13 +263,16 @@ pub use uasig::{
 #[cfg(feature = "wallet")]
 pub use vault::{check_passphrase, PrfEnvelope, Unlock, Vault};
 #[cfg(feature = "vectors")]
-pub use vectors::{vectors_chunks_released, vectors_pause_after_copy};
+pub use vectors::{vectors_before_lock_waits, vectors_chunks_released, vectors_pause_after_copy};
 #[cfg(feature = "wallet")]
 pub use webauthn::{webauthn_assertion, webauthn_challenge, WEBAUTHN_MAX_ASSERTION};
 #[cfg(feature = "wallet")]
 pub use zeroize::ZeroizeOnDrop;
 
 use crate::UAError;
+#[cfg(feature = "pqz")]
+#[allow(unused_imports)]
+pub(crate) use kem::kem_pk_check;
 #[cfg(feature = "wallet")]
 use rand_core::{OsRng, RngCore};
 #[cfg(feature = "wallet")]
@@ -403,6 +409,14 @@ pub enum Error {
     /// rule): a word or a pointer missing, the key data not the payee's, a stored signature refused, an `msig` payee
     /// without agreed reads: nothing built.
     AnonRequestUnverified,
+    /// A pool payout whose seed this process already sealed for another credit (another amount or key; PQP-0064): a second one
+    /// would repeat its randomness. Nothing returned; the same credit again is answered.
+    PqzSeedReused,
+    /// The process's PQZ opening sealer takes no more seeds (its cap of 4,096) or was left broken by a panic: restart the
+    /// process. Nothing sealed.
+    PqzSealerUnusable,
+    /// A fault of this process (a worker thread, memory, a caught panic): no verdict on the inputs, nothing returned.
+    InternalFault,
     /// A TreeKEM session's named refusal (`tree_public::TreeError`; spec 2026-11-23-pqchat-treekem §8, §10, §11).
     #[cfg(feature = "app-core")]
     Tree(tree_public::TreeError),
@@ -460,6 +474,9 @@ impl Error {
             Error::AnonRequestForeign => "AnonRequestForeign",
             Error::LeafMismatch => "LeafMismatch",
             Error::AnonRequestUnverified => "AnonRequestUnverified",
+            Error::PqzSeedReused => "PqzSeedReused",
+            Error::PqzSealerUnusable => "PqzSealerUnusable",
+            Error::InternalFault => "InternalFault",
             #[cfg(feature = "app-core")]
             Error::Tree(e) => e.code(),
             Error::Ua(e) => e.code(),
@@ -1556,6 +1573,11 @@ mod vectors {
     /// (T21 L82).
     pub fn vectors_pause_after_copy(f: impl FnOnce() + 'static) {
         store::vectors::pause_after_copy(f)
+    }
+
+    /// `f` runs once, on this thread, when its next `lock()` finds a leased operation in flight, just before it waits for it.
+    pub fn vectors_before_lock_waits(f: impl FnOnce() + 'static) {
+        store::vectors::before_lock_waits(f)
     }
 
     impl Wallet {

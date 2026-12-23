@@ -126,6 +126,9 @@ impl<'a> Counted<'a> {
     }
 }
 impl Signer for Counted<'_> {
+    fn wallet_store(&self) -> Option<scaas_ua::wallet::StoreId> {
+        self.key.wallet_store()
+    }
     fn key_ref(&self) -> KeyRef {
         self.key.key_ref()
     }
@@ -1346,6 +1349,9 @@ fn a_signer_that_locks_the_wallet_does_not_deadlock() {
         in_key_ref: bool,
     }
     impl Signer for Locking {
+        fn wallet_store(&self) -> Option<scaas_ua::wallet::StoreId> {
+            self.key.wallet_store()
+        }
         fn key_ref(&self) -> KeyRef {
             if self.in_key_ref {
                 self.w.lock();

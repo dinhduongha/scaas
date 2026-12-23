@@ -10,10 +10,14 @@ pub mod pqz_backup;
 pub mod pqz_pack;
 #[cfg(feature = "pqz")]
 pub mod pqz_path;
+#[cfg(feature = "pqz")]
+pub(crate) mod pqz_sealer;
 #[cfg(feature = "zether")]
 pub mod zether;
 #[cfg(feature = "zether")]
 pub mod zether_pool;
+#[cfg(all(feature = "pqz", feature = "vectors"))]
+pub use pqz_sealer::vectors::{vectors_seal_leg, vectors_seals};
 
 /// Test-only (feature `vectors`; spec no-decryption-oracle §4.8, Codex C1): the marker that lets a `vectors` build make key
 /// handles. Cargo unifies features, so a dependency that turns on `scaas-ua/vectors` would hand a release build the raw
