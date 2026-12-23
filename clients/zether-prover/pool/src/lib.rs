@@ -33,6 +33,8 @@ pub mod setup;
 pub mod sigma;
 pub mod strict;
 pub mod tax_ctx;
+#[cfg(feature = "test-hooks")]
+pub mod tax_kat;
 pub mod tax_range;
 pub mod tax_sigma;
 pub mod tree;
@@ -53,6 +55,14 @@ mod wasm {
     pub fn ragequit17_js() -> Result<Vec<String>, String> {
         let (d, p) = crate::kat::ragequit17()?;
         Ok(vec![hex::encode(d), hex::encode(p)])
+    }
+
+    /// Test only (`test-hooks`): `tax_pool_transcript.json`'s rows made and verified on wasm32 (`tax_kat::transcripts`), as JSON:
+    /// the taxed credit's link, its range proofs and the merged check of both curve crates.
+    #[cfg(feature = "test-hooks")]
+    #[wasm_bindgen(js_name = taxPoolTranscripts)]
+    pub fn tax_pool_transcripts_js() -> Result<String, String> {
+        Ok(crate::tax_kat::transcripts()?.to_string())
     }
 
     /// Test only (`test-hooks`): the prove-cost harness's case on wasm32 (`smoke/bench.cjs`; ZAP-0034): one circuit's

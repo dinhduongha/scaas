@@ -1482,6 +1482,8 @@ jobs:
           cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- exclude-ragequits --check
           # L2 Task 32: the integrated maximum's key-15 rows (integrated-entries.json) from the fixture's file
           cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- integrated --check
+          # Zether taxed payment, Task P4: the taxed withdraw's rows (tax_proofs.json, tax_negative.json, tax_pool_transcript.json)
+          cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- tax --check
       - name: pool wasm build and node smoke
         working-directory: clients/zether-prover/pool
         run: WASM_BINDGEN=wasm-bindgen ./wasm-smoke.sh

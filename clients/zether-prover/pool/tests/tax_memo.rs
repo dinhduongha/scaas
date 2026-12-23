@@ -316,7 +316,6 @@ fn tax_ctx_typed_rows() {
                 fee_floor: n("feeFloor"),
                 pay_id: w("payId"),
                 env_hash: rest[0],
-                ..Block::default()
             },
             kem_versions: [n("kemVersionPayee") as u64, n("kemVersionTax") as u64],
             tax_class: n("taxClass") as u8,
@@ -336,11 +335,8 @@ fn tax_ctx_typed_rows() {
 fn tax_uses_hidden_circuit() {
     let file = load("zether-pool/keys.json");
     for id in 8..16u8 {
-        let row = file["rows"].as_array().unwrap().iter();
-        let row = row
-            .filter(|r| r["circuitId"] == u64::from(id))
-            .next()
-            .unwrap();
+        let mut row = file["rows"].as_array().unwrap().iter();
+        let row = row.find(|r| r["circuitId"] == u64::from(id)).unwrap();
         assert_eq!(keys(id).2, b32(&row["digest"]), "circuit {id}");
         let st = stmt(id & 1 == 0, id & 2 == 0);
         let (out, t) = pay(id, &st, split_of(&st), None, &TaxForge::default()).unwrap();
