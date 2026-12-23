@@ -34,6 +34,10 @@
 //! must know that it is the user of this handle's seed**, or that signer pays, as its own deposit, into a note only this
 //! handle's seed can spend, and cannot recover it. The cosigners' calls take no handle.
 //!
+//! **Not served, refused by name before a key use or a signature** (`facade::pqz`'s step 1 module): a hidden deposit on a token
+//! with openings, `PqzOpeningUnsupported`; from an `OFFCHAIN` account under a scoped key, `PqzScopedKeyUnsupported`. A public
+//! deposit debits no PQZ account and takes neither.
+//!
 //! **What to keep.** Each call says it. No answer holds a secret: neither `ρ`, `p` of a hidden deposit, an encryption's
 //! randomness nor a seed. PQZ ≠ Zether. UNAUDITED.
 use super::custody::{fold_memo_hash, PqzPoolDepositRecord};
@@ -44,10 +48,10 @@ use super::prove::fresh_salt;
 use super::request::{agreed, instance, pqz_key_hash, PqzPoolPayout, PqzPoolToken};
 use super::slot::Leased;
 use super::tree::{pool_dom, sink_key, Trees};
-use super::typed::{payee_terms, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};
+use super::typed::{payee_terms, word, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};
 use super::wire::{pool_set, PqzPoolRequest};
 use super::PqzPoolSpend;
-use crate::facade::pqz::{bind_mode, pqz_auth_message, Mode, PqzKey, Verification};
+use crate::facade::pqz::{bind_mode, pqz_auth_message, step1_system, Mode, PqzKey, Verification};
 use crate::wallet::{
     confirmed, from_hex, one_store, pool_digest, pqz_auth_typed_data, pqz_pool_typed_data, to_hex,
     Error, Expect, PqzPoolPayee, Result,
@@ -502,7 +506,7 @@ impl PqzPoolSpend {
     /// checked to be of this handle's seed: of another, it pays for a note it cannot spend or recover (module doc).
     ///
     /// Nothing derived, sealed, proved or signed on: `PolicyRefused`, a shown term, payee or line that is not the build's;
-    /// `PqzSetMismatch`, a pool or a `psid` not of this build (an opening token's among them: no prover here yet);
+    /// `PqzSetMismatch`, a pool or a `psid` not of this build; `PqzOpeningUnsupported`, `PqzScopedKeyUnsupported` (module doc);
     /// `AnonRequestForeign`, `KemHashMismatch`, the request's; `UAPqzHolder`, a signer of a kind that holds no PQZ key;
     /// `Argument`, any other input. Then `Argument` for a balance below the amount and the fee, `Rng`, `KeyRevoked`,
     /// `InternalFault`.
@@ -886,6 +890,7 @@ pub fn cosign_hidden_deposit(
     agreed(modes.reads_agreed)?;
     let (digest, payee, member) = attested(verified, &shown.terms.pool.chain_uid, by)?;
     let auth = pqz_auth_message(1, stmt, proof)?;
+    step1_system(&word(&auth, "psid")?)?;
     shown_is(shown.terms.rebuilt(&auth)? == digest)?;
     shown_is(shown.payee == payee)?;
     let pk_f = stmt.get(HEADER_BYTES..HEADER_BYTES + PK_BYTES);

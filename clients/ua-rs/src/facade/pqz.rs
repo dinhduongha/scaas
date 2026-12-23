@@ -93,9 +93,9 @@ mod step1;
 pub(crate) use leg::CheckedAmount;
 #[cfg(feature = "vectors")]
 pub use leg::{LegCheck, OwnLeg};
-pub(crate) use step1::SinkLeg;
 #[cfg(feature = "vectors")]
 pub use step1::Step1Drawn;
+pub(crate) use step1::{step1_system, SinkLeg};
 
 // one parameter set per build (owner 2026-10-21): pqz-stmt refuses two, and silently takes n2048-kmax1024 for none
 const _: () = assert!(

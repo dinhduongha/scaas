@@ -154,7 +154,7 @@ TASKS["13"] = [
     ),
     (
         "complete-any-transfer",
-        [(_S13, "        if key != self.pk || e.m != 1 || e.owner(0)? != crate::pqz_pool_sink() {\n", "        if key != self.pk || e.m != 1 {\n")],
+        [(_S13, "        if e.m != 1 || e.owner(0)? != crate::pqz_pool_sink() {\n", "        if e.m != 1 {\n")],
         _COMPLETE,
         "no sink credit: no key used",
     ),
@@ -182,7 +182,7 @@ TASKS["13"] = [
     # the cosigner
     (
         "cosign-any-deposit",
-        [(_D13, "    let auth = pqz_auth_message(1, stmt, proof)?;\n    shown_is(shown.terms.rebuilt(&auth)? == digest)?;\n", "    let _ = pqz_auth_message(1, stmt, proof)?;\n")],
+        [(_D13, "    shown_is(shown.terms.rebuilt(&auth)? == digest)?;\n    shown_is(shown.payee", "    shown_is(shown.payee")],
         _COSIGN,
         "changed: registry",
     ),

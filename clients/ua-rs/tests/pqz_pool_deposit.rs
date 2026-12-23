@@ -557,7 +557,8 @@ fn step1_carries_no_opening_to() {
     let by = PqzPoolSigner::Ua(&w.k);
     let e =
         w.h.prove_and_sign_hidden_deposit(&w.args(&account, a, None, LINEAGE), &s, Some(&by));
-    assert_eq!(e.err(), Some(Error::PqzSetMismatch), "an opening token");
+    let opening = Some(Error::PqzOpeningUnsupported);
+    assert_eq!(e.err(), opening, "an opening token");
     assert_eq!(uses(), before);
 }
 
@@ -1109,18 +1110,57 @@ fn complete_answer_holds_no_secret() {
     no_secret(&w.h, w.set, &w.t, d.salt, Some(&r), &all);
 }
 
+/// An `OFFCHAIN` token's holder has a scoped key: the account's key record is not the registry-class handle's. Named in both
+/// steps, no key used; the same record on a `PRECOMPILE` token is another key, `Argument`.
+#[test]
+fn a_scoped_key_is_refused_by_name() {
+    let Some(mut w) = world() else { return };
+    let d = w.step1(w.terms(), None, LINEAGE);
+    let credit = w.land(&d);
+    let account = w.c.own(&w.ua, 16);
+    let next = w._w.pqz_key(0, 1).unwrap();
+    let before = uses();
+    for (offchain, want) in [
+        (true, Error::PqzScopedKeyUnsupported),
+        (false, Error::Argument),
+    ] {
+        let mut t = w.terms();
+        let (mut account, mut credit) = (account.clone(), credit.clone());
+        if offchain {
+            t.verification = Verification::Offchain { verifier_fee: 7 };
+            account["pqzVerifyMode"] = 1.into();
+            credit["pqzVerifyMode"] = 1.into();
+        }
+        let mut shown = w.shown(t, None, LINEAGE, true);
+        let vault = Some((w.vault().0, pqz_key_hash(&next.pk()).unwrap()));
+        shown.lines = deposit_lines(LINEAGE, false, true, false, vault, None, None);
+        let mut a = w.args(&account, t, None, LINEAGE);
+        a.key = &next;
+        let e = w.h.prove_and_sign_hidden_deposit(&a, &shown, None);
+        assert_eq!(e.err(), Some(want), "step 1, OFFCHAIN: {offchain}");
+        let mut a = w.complete(&d, &credit, None, false, 0);
+        a.key = &next;
+        let e = w.h.prove_deposit_complete(&a);
+        assert_eq!(e.err(), Some(want), "step 2, OFFCHAIN: {offchain}");
+    }
+    assert_eq!(uses(), before, "no key used");
+}
+
 #[test]
 fn complete_other_set_psid() {
     let Some(mut w) = world() else { return };
     let d = w.step1(w.terms(), None, LINEAGE);
     let credit = w.land(&d);
     let before = uses();
-    for id in [st::PQZL_SPLIT_ID, [9; 32]] {
+    for (id, want) in [
+        (st::PQZL_SPLIT_ID, Error::PqzOpeningUnsupported),
+        ([9; 32], Error::PqzSetMismatch),
+    ] {
         let mut c = credit.clone();
         c["psid"] = hx(&id).into();
         let e =
             w.h.prove_deposit_complete(&w.complete(&d, &c, None, false, 0));
-        assert_eq!(e.err(), Some(Error::PqzSetMismatch));
+        assert_eq!(e.err(), Some(want));
     }
     w.t.pool_psid = PQZH_POOL_ID_P2;
     let e =
@@ -1543,6 +1583,14 @@ fn cosign_hidden_deposit_over_the_attestation() {
     // another deposit of the same terms: not the attested one
     let d2 = build();
     assert_eq!(sign(d2, &ok, &v, 0).err(), Some(Error::PolicyRefused));
+    // an opening token's statement, by name
+    let mut split = d.stmt.clone();
+    split[32..64].copy_from_slice(&st::PQZL_SPLIT_ID);
+    let e = g.slot(&c, g.index(&g.b), |by| {
+        cosign_hidden_deposit(&split, &d.proof, 0, None, LINEAGE, &ok, &v, by)
+    });
+    let opening = Some(Error::PqzOpeningUnsupported);
+    assert_eq!((e.err(), c.count()), (opening, 0), "an opening token's");
     // an attestation of another role 1 (the public deposit's), a single key
     let public = keep(
         w.h.seal_and_sign_public_deposit(

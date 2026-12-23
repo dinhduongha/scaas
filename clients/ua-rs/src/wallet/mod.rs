@@ -371,6 +371,12 @@ pub enum Error {
     WalletMismatch,
     /// A PQZ call whose `proofSystemId` or deployed parameter set is not this build's (spec §10.2: one set per build).
     PqzSetMismatch,
+    /// A pool deposit on a PQZ token with openings (`PQZL_SPLIT_ID`): this build has no op 1 prover for the split relation, so
+    /// nothing is proved or signed. The token is not at fault, and another set does not help.
+    PqzOpeningUnsupported,
+    /// A pool deposit from an `OFFCHAIN` token's account whose key is a scoped one (`pqz3k`): this build has no op 1 prover over
+    /// a scoped key's handle, and the registry-class key given is not the account's. Nothing is proved or signed.
+    PqzScopedKeyUnsupported,
     /// An external key's answer that, once normalised (low-s, `v`), does not verify against its [`KeyRef`] under the request's
     /// role (spec §9.4, MD-13): nothing is returned.
     ExternalSignature,
@@ -474,6 +480,8 @@ impl Error {
             Error::BackupRollback => "BackupRollback",
             Error::WalletMismatch => "WalletMismatch",
             Error::PqzSetMismatch => "PqzSetMismatch",
+            Error::PqzOpeningUnsupported => "PqzOpeningUnsupported",
+            Error::PqzScopedKeyUnsupported => "PqzScopedKeyUnsupported",
             Error::ExternalSignature => "ExternalSignature",
             Error::AppKeyUsage => "AppKeyUsage",
             Error::AppHandleForeign => "AppHandleForeign",

@@ -11,13 +11,31 @@
 //! - **A cosigner's amount** ([`PqzKey::step1_amount`]) is read the same way from step 1's statement, before it lands: the
 //!   general check of a debit's leg (`leg.rs`).
 //!
-//! **What op 1 does not serve yet, step 1 does not either** (scaas-sdk plan P-T16-7): an opening token's split relation
-//! (`R_TXS`, `PQZL_SPLIT_ID`; its `psid` is `PqzSetMismatch` in both steps), and the scoped key of an `OFFCHAIN` token's holder
-//! (`pqz3k`'s handle, which proves no debit; its record beside a registry key's handle is `Argument`), each before any key use.
+//! **What op 1 does not serve yet, no step here does either, and each is refused by name** before any key use (scaas-sdk plan
+//! P-T16-7): an opening token's split relation (`R_TXS`, `PQZL_SPLIT_ID`): `PqzOpeningUnsupported`, in both steps and at a
+//! cosigner's; and the scoped key of an `OFFCHAIN` token's holder (`pqz3k`'s handle, which proves no debit): on an `OFFCHAIN`
+//! token an account or an entry whose key is not this registry-class handle's is `PqzScopedKeyUnsupported`, in both steps.
 //! UNAUDITED.
 use super::leg::{LegCheck, OwnLeg};
 use super::*;
 use crate::facade::pqz_pool::{Held, Leased};
+
+/// The value relation of a deposit's token: an opening token's by its own name, another build's `PqzSetMismatch`.
+pub(crate) fn step1_system(id: &Word) -> Result<Word> {
+    if *id == PQZL_SPLIT_ID {
+        return Err(Error::PqzOpeningUnsupported);
+    }
+    system(id)
+}
+
+/// A key that is not this handle's: on an `OFFCHAIN` token the holder's scoped one.
+fn not_this_key(offchain: bool) -> Error {
+    if offchain {
+        Error::PqzScopedKeyUnsupported
+    } else {
+        Error::Argument
+    }
+}
 
 /// Op 1's own `memoHash` word to the one step 1's statement carries.
 pub(crate) type Fold = Box<dyn Fn(&Word) -> Result<Word>>;
@@ -67,7 +85,8 @@ impl SinkLeg {
 
 impl PqzKey {
     /// Step 1's debit, parsed and checked as `proveTransfer`'s, no key used: `debit` its fields but the receiver's two, which
-    /// are set here (given: `Argument`). `Argument` too unless this handle holds the depositor's registered key.
+    /// are set here (given: `Argument`). `Argument` too unless this handle holds the depositor's registered key; the two forms with
+    /// no prover by name (module doc).
     pub(crate) fn step1_cmd(
         &self,
         mut debit: Map<String, Value>,
@@ -81,9 +100,14 @@ impl PqzKey {
                 return Err(Error::Argument);
             }
         }
+        let off = {
+            let f = Fields(&debit);
+            step1_system(&f.word("psid")?)?;
+            offchain(&f)?
+        };
         let c = PqzCmd::from_json("proveTransfer", Value::Object(debit).to_string().as_bytes())?;
         if c.key.as_ref() != Some(&self.pk) {
-            return Err(Error::Argument);
+            return Err(not_this_key(off));
         }
         Ok(c)
     }
@@ -130,12 +154,16 @@ impl PqzKey {
             words.as_object().ok_or(Error::Argument)?,
             &[LOC, ENTRY].concat(),
         )?;
-        let id = system(&f.word("psid")?)?;
+        let id = step1_system(&f.word("psid")?)?;
+        let off = offchain(&f)?;
         let mut blobs = Blobs::new(&f)?;
-        let key = registered_key(&f.word("keyRecord")?, &mut blobs, offchain(&f)?)?;
+        let key = registered_key(&f.word("keyRecord")?, &mut blobs, off)?;
         let e = entry(&f, &mut blobs)?;
         blobs.done()?;
-        if key != self.pk || e.m != 1 || e.owner(0)? != crate::pqz_pool_sink() {
+        if key != self.pk {
+            return Err(not_this_key(off));
+        }
+        if e.m != 1 || e.owner(0)? != crate::pqz_pool_sink() {
             return Err(Error::Argument);
         }
         let salt = e.r.get(..16).and_then(|x| x.try_into().ok());
@@ -201,7 +229,7 @@ impl PqzKey {
         let w = |i: usize| d.header.get(i).ok_or(Error::Argument);
         let low = |i: usize, n: usize| w(i)?.get(32 - n..).ok_or(Error::Argument);
         let leg = OwnLeg {
-            id: &system(w(st::H_ID)?)?,
+            id: &step1_system(w(st::H_ID)?)?,
             chain_uid: w(st::H_CHAIN_UID)?,
             token: low(st::H_TOKEN, 20)?
                 .try_into()
