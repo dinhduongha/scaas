@@ -7,7 +7,7 @@ use pqz_ffi::pqzl::{self, EncMulti, PK_BYTES};
 use pqz_ffi::selftest::digits;
 use pqz_ffi::stmt::Q;
 use pqz_ffi::tax::{
-    fingerprint_hook, open_opening_hook, opening_inputs, Built, Opening, Party, Payment,
+    fingerprint_hook, hooks, open_opening_hook, opening_inputs, Built, Opening, Party, Payment,
 };
 use pqz_ffi::tax_enc::{grp_seed, Leg};
 use shake::{ExtendableOutput, Shake256, Update, XofReader};
@@ -177,6 +177,31 @@ fn guard_seals_whole_payment() {
             let open = |k: usize| i.with(|p| open_opening_hook(&i.kem_seed[k], p, &a.enc, o));
             assert_eq!(open(who), Some(seed), "{form:?} {:?} {}", o.role, o.leg);
             assert_eq!(open((who + 1) % 4), None, "another reader's KEM key");
+            // the same bytes from the specification's formulas: the coins of this payment's own group seed, every field of
+            // the aad (Fable X-1, Opus OC-1)
+            let (r, c) = ([o.role as u8, o.leg], &a.enc);
+            let vs = match (o.role, o.leg) {
+                (Role::Recipient, j) => &c.v[j as usize..j as usize + 1],
+                (Role::Auditor, 1) => &c.v_a[..2],
+                (Role::Auditor, _) => &c.v_a[2..],
+            };
+            let mut cts = pack(&c.groups[g as usize - 1].u[..]);
+            cts.extend(vs.iter().flat_map(|v| pack(v)));
+            let mut aad = i.chain.to_vec();
+            aad.extend(i.token);
+            aad.extend(i.ua[who]);
+            aad.extend(i.kv[who].to_be_bytes());
+            aad.extend(keccak(&[&cts]));
+            let mut h = Shake256::default();
+            h.update(b"SCAAS-PQZ-OPEN-TAX-COINS-V1");
+            h.update(&seed);
+            h.update(&r);
+            h.update(&keccak(&[&i.kem[who]]));
+            let mut coins = [0; 64];
+            h.finalize_xof().read(&mut coins);
+            let info = [&b"SCAAS-PQZ-OPEN-TAX-KEK-V1"[..], &r].concat();
+            let want = hooks::seal_raw(&i.kem[who], &coins, &info, &seed, &aad);
+            assert_eq!(Some(&o.bytes), want.as_ref(), "{form:?} {r:?}: the bytes");
         }
     }
 }
@@ -380,8 +405,21 @@ fn guard_fingerprint_is_the_sealers() {
     assert!(i.build(&mut s).is_ok(), "the seed was not recorded");
 }
 
+/// A third leg whose UA is 0: the block's `feePayee = 0` says there is no fee leg, so no statement could carry the build.
+#[test]
+fn a_fee_leg_without_a_ua_is_refused() {
+    for form in [(false, true, false), (true, true, true)] {
+        let i = In::form(form);
+        let (mut s, mut bad) = (Sealer::new(), i.clone());
+        bad.ua[2] = [0; 32];
+        assert_eq!(err(bad.build(&mut s)), Some(SealError::Refused), "{form:?}");
+        assert!(i.build(&mut s).is_ok(), "the control: the seed stayed free");
+    }
+}
+
 #[test]
 fn guard_full_refuses() {
+    assert_eq!(SEALER_CAP, 4096, "PTX-0022");
     let i = In::form((false, false, false));
     let mut s = Sealer::new();
     let build = |s: &mut Sealer, n: usize| {
@@ -397,7 +435,7 @@ fn guard_full_refuses() {
         Some(SealError::Full),
         "one seed more"
     );
-    for n in [0, SEALER_CAP / 2, SEALER_CAP - 1] {
+    for n in 0..SEALER_CAP {
         assert!(build(&mut s, n).is_ok(), "a recorded payment, {n}");
     }
 }

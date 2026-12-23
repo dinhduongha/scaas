@@ -80,9 +80,18 @@ fn changed(rows: &[Row], n: &Row) -> (Row, Row) {
         .iter()
         .filter_map(|(k, v)| k.strip_prefix("change.").map(|k| (k, v)))
         .collect();
-    assert_eq!(ch.len(), 1, "{}: one change", n["id"]);
-    assert_ne!(&c[ch[0].0], ch[0].1, "{}: a change", n["id"]);
-    c.insert(ch[0].0.into(), ch[0].1.clone());
+    // another salt is another payId, so another ciphertext: one change in three fields
+    let salt = n["id"].ends_with(": a zero salt");
+    assert_eq!(
+        ch.len(),
+        if salt { 3 } else { 1 },
+        "{}: one change",
+        n["id"]
+    );
+    for (k, v) in ch {
+        assert_ne!(&c[k], v, "{}: a change", n["id"]);
+        c.insert(k.into(), v.clone());
+    }
     (r.clone(), c)
 }
 
@@ -127,7 +136,7 @@ fn envelope_rows() {
     }
     assert_eq!(kinds.len(), 4, "both roles at both families");
     let ns = &s["negatives"];
-    assert!(ns.len() >= 11 * rows.len(), "{} negatives", ns.len());
+    assert!(ns.len() >= 12 * rows.len(), "{} negatives", ns.len());
     for n in ns {
         let (r, c) = changed(rows, n);
         assert_eq!(envelope(&r).1, Some(reference(&r)), "{}: control", n["id"]);
@@ -178,12 +187,50 @@ fn sealed_ref_rows() {
     }
     let open = |r: &Row| with_ref(r, |at, seed| at.open(seed, &b(&r["sealedRef"])));
     let ns = &s["groupRef.negatives"];
-    assert!(ns.len() >= 9, "{} negatives", ns.len());
+    assert!(ns.len() >= 10, "{} negatives", ns.len());
     for n in ns {
         let (r, c) = changed(rows, n);
         assert_eq!(open(&r), Some(reference(&r)), "{}: control", n["id"]);
         assert_eq!(open(&c), None, "{}", n["id"]);
     }
+}
+
+/// A family or a role the format does not have opens nothing, though the bytes authenticate under it (Codex X2-5).
+#[test]
+fn an_envelope_of_no_family_or_role_does_not_open() {
+    let kem = open_kem_pk(&[0x61; 96]);
+    let pay_id = R.pay_id();
+    for (family, role, opens) in [
+        (1, 0, true),
+        (2, 1, true),
+        (0, 0, false),
+        (3, 0, false),
+        (2, 2, false),
+    ] {
+        let at = EnvelopeAt {
+            family,
+            role,
+            chain_uid: &[0xC1; 32],
+            token: &[0x70; 20],
+            recipient: &[0x11; 32],
+            kem_version: 7,
+            pay_id: &pay_id,
+        };
+        let e = hooks::envelope(&at, &R, &kem, &SEED).expect("seals");
+        let opened = open_envelope(&at, &[0x61; 96], &kem, &e);
+        assert_eq!(opened, opens.then_some(R), "family {family}, role {role}");
+    }
+}
+
+/// A diagnostic of a reader's result shows neither the salt nor `payNo` (Codex X1-1, X3-3).
+#[test]
+fn a_reference_does_not_print_itself() {
+    let r = Reference {
+        salt: [0xAB; 32],
+        pay_no: [0xCD; 32],
+    };
+    let shown = format!("{:?} {:#?}", Some(r), r);
+    assert_eq!(shown, "Some(Reference(..)) Reference(..)");
 }
 
 /// The two readers take exactly their format's bytes: one fewer or one more is `None`, beside the control.
@@ -276,6 +323,8 @@ struct In {
     aud: bool,
 }
 const SEED: [u8; 32] = [0x5E; 32];
+/// the payment KEM versions of the payee and the tax account: every byte of the word counts
+const KV: [u64; 2] = [7, 0x0102_0304_0506_0708];
 const R: Reference = Reference {
     salt: [0x31; 32],
     pay_no: [0x32; 32],
@@ -285,7 +334,10 @@ impl In {
     fn new(split: bool) -> In {
         let ua = [[0x11; 32], [0x22; 32], [0x33; 32], [0xA0; 32]];
         let kem: Vec<_> = (0x61..0x65).map(|b| open_kem_pk(&[b; 96])).collect();
-        let env = [(0, ua[0], 7, kem[0].clone()), (1, ua[1], 8, kem[1].clone())];
+        let env = [
+            (0, ua[0], KV[0], kem[0].clone()),
+            (1, ua[1], KV[1], kem[1].clone()),
+        ];
         In {
             split,
             pk: (1..=5)
@@ -358,6 +410,34 @@ impl In {
     }
 }
 
+/// A build with `S = 0`: each envelope opens with its reader's key and is the one sealed from this payment's own `seed_enc`
+/// (Opus OC-1), and `envHash` is over them in role order.
+fn envelopes_of(i: &In, s: &mut Sealer) {
+    let x = i.build(s).expect("form (0, 1, 1)");
+    assert!(x.sealed_ref.is_none() && x.openings.is_empty());
+    assert_eq!(x.envelopes.len(), i.env.len());
+    let mut h = vec![i.env.len() as u8];
+    for ((role, ua, kv, kem), e) in i.env.iter().zip(&x.envelopes) {
+        let at = EnvelopeAt {
+            family: 2,
+            role: *role,
+            chain_uid: &[0xC1; 32],
+            token: &[0x70; 20],
+            recipient: ua,
+            kem_version: *kv,
+            pay_id: &i.pay_id,
+        };
+        let opened = open_envelope(&at, &[0x61 + role; 96], kem, e);
+        assert_eq!(opened, Some(R), "role {role}");
+        let want = hooks::envelope(&at, &R, kem, &SEED);
+        assert_eq!(Some(e), want.as_ref(), "role {role}: from seed_enc");
+        h.push(*role);
+        h.extend_from_slice(e);
+        h.extend_from_slice(&kv.to_be_bytes());
+    }
+    assert_eq!(x.env_hash, keccak(&[&h]), "{} envelopes", i.env.len());
+}
+
 /// Task A9's control completed: the reference of form (1, 1, 1) and both envelopes of form (0, 1, 1) seal, twice.
 #[test]
 fn guard_seals_whole_payment_with_its_reference() {
@@ -371,28 +451,21 @@ fn guard_seals_whole_payment_with_its_reference() {
     }
     let (i, mut s) = (In::new(false), Sealer::new());
     for _ in 0..2 {
-        let x = i.build(&mut s).expect("form (0, 1, 1)");
-        assert!(x.sealed_ref.is_none() && x.openings.is_empty());
-        let mut h = vec![2];
-        for (j, e) in x.envelopes.iter().enumerate() {
-            let at = EnvelopeAt {
-                family: 2,
-                role: j as u8,
-                chain_uid: &[0xC1; 32],
-                token: &[0x70; 20],
-                recipient: &i.ua[j],
-                kem_version: 7 + j as u64,
-                pay_id: &i.pay_id,
-            };
-            let seed = [0x61 + j as u8; 96];
-            assert_eq!(open_envelope(&at, &seed, &i.kem[j], e), Some(R), "role {j}");
-            h.push(j as u8);
-            h.extend_from_slice(e);
-            h.extend_from_slice(&(7 + j as u64).to_be_bytes());
-        }
-        assert_eq!(x.envelopes.len(), 2);
-        assert_eq!(x.env_hash, keccak(&[&h]));
+        envelopes_of(&i, &mut s);
     }
+    // one envelope alone, the payee's and the tax account's (Opus OK-3)
+    for drop in [1, 0] {
+        let mut i = In::new(false);
+        i.env.remove(drop);
+        envelopes_of(&i, &mut Sealer::new());
+    }
+    // the auditor off: the context's 0 (Opus OC-2)
+    let mut i = In::new(true);
+    i.aud = false;
+    let sealed = i.build(&mut Sealer::new()).expect("no auditor").sealed_ref;
+    let sealed = sealed.expect("the reference");
+    assert_eq!(i.ctx(|c| c.open(&i.grp(1), &sealed)), Some(R), "no auditor");
+    assert_eq!(i.ctx(|c| hooks::sealed_ref(c, &i.grp(1), &R)), Some(sealed));
     let mut i = In::new(false);
     i.env.clear();
     let x = i.build(&mut Sealer::new()).expect("a reference off chain");
@@ -459,7 +532,17 @@ fn guard_refuses_another_reference() {
 #[test]
 fn a_reference_its_form_does_not_take_is_refused() {
     type Edit = fn(&mut In);
-    let cases: [(bool, &str, Edit); 6] = [
+    let zero = |i: &mut In| {
+        let r = Reference { salt: [0; 32], ..R };
+        (i.r, i.pay_id) = (Some(r), r.pay_id());
+    };
+    let cases: [(bool, &str, Edit); 10] = [
+        (true, "a zero salt, in the group's reference", zero),
+        (false, "a zero salt, in the envelopes", zero),
+        (false, "the roles out of order", |i| i.env.reverse()),
+        (false, "an envelope to a KEM key of another scheme", |i| {
+            i.env[1].3[0] = 2
+        }),
         (true, "a payId of another reference", |i| i.pay_id[0] ^= 1),
         (true, "an envelope on an opening token", |i| {
             i.env = In::new(false).env

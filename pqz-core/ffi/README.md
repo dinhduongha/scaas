@@ -18,7 +18,7 @@ proving for clients. For the terms used here (op, form, `proofSystemId`, SV) see
   since 2026-10-18); the C core is opt-in (feature `pqzl-c`). Both give the same proofs and verdicts. See "PQZL
   backends" below.
 
-How one call flows. Ops 1–5 and the multi-recipient transfer (`R_TXM`, op 7) verify a proof; op 6 is the self-test.
+How one call flows. Ops 1–5, the multi-recipient transfer (`R_TXM`, op 7) and the taxed payment (`R_TX_TAX`, op 16) verify a proof; op 6 is the self-test.
 The status numbers are explained in the next section.
 
 ```mermaid
@@ -28,7 +28,7 @@ flowchart LR
   R -->|no| CU["catch_unwind<br/>(a caught panic: …00, status 3)"]
   CU --> D["pqz_stmt::decode_input (D5, D15, R6)"]
   D -->|"06 00000000"| S["self-test (cached)"]
-  D -->|"PQZL id, ops 1–5 and 7"| L["lock → PQZL specialised verifier<br/>(Rust pqzl::Ctx; C core with pqzl-c)"]
+  D -->|"PQZL id, ops 1–5 and 7; PQZL tax id, op 16"| L["lock → PQZL specialised verifier<br/>(Rust pqzl::Ctx; C core with pqzl-c)"]
   D -->|"PQZH id, ops 1–5 and 7"| H["pqzh-ligero verify (no lock)"]
   D -->|"reject"| Z["…00"]
   L --> O["…01 / …00"]
@@ -75,7 +75,7 @@ clients only; a native build with `panic = abort` is a compile error.
 | `precompile(&[u8]) -> Result<[u8; 32], Error>` | the same in Rust: `Error::Revert`, `Error::NodeFault`, `Error::Capacity` (an op 13 result, longer than a word); a caught input-caused panic gives `…00` |
 | `precompile_bytes(&[u8]) -> Result<Vec<u8>, Error>` | the one dispatch's whole answer in Rust (a word, or an op 13 result) |
 | `decode(&[u8])` | `pqz_stmt::decode_input` (the crate re-exports `pqz_stmt` as `stmt`) |
-| `verify_input(&[u8]) -> Result<bool, NodeFault>` | decode, then run the id's verifier (ops 1–5 and 7) |
+| `verify_input(&[u8]) -> Result<bool, NodeFault>` | decode, then run the id's verifier (ops 1–5 and 7; op 16 under `PQZL_TAX_ID` only, never `PQZL_TAX_SPLIT_ID`) |
 | `pqz_offchain::verify_offchain(&[u8]) -> Result<bool, NodeFault>` (crate `offchain/`) | the off-chain verifier's entry (three-key spec K3-0004; UNAUDITED): `verify_input` plus `PQZL_SPLIT_ID` (the split transfer of opening tokens, `R_TXS` / `R_TXS0`) and `PQZL_TAX_SPLIT_ID` (their taxed payment, op 16 `R_TX_TAX`), which the precompile never serves, same decode, same verifiers; an input-caused panic gives `false`. A crate of its own because the plugin's library carries the checksums of this crate's sources in its debug info (an edit here, a comment too, moves `ExpectedLibrarySha256`). Tests: `offchain/tests/offchain.rs`; `vectors/replay_wasm.mjs` (wasm32); `negative.json` `split_rows` |
 | `pqzl::verify_fast` / `pqzl::verify_generic` / `pqzh::verify` | the verifiers, on already-decoded parts. The generic PQZL verifier is only the reference for the differential test; it is never on the precompile path (R5) |
 | `selftest::selftest()`, `selftest::report()` | `OP_SELFTEST` (P6e D13); see "Self-test" below |
@@ -85,6 +85,7 @@ clients only; a native build with `panic = abort` is a compile error.
 | feature `prove`: `fixture::{wit_key, wit_debit, wit_ds, cases, digest_lines}` | the witness layouts of the prover API (R3), and one honest instance of every form, built from seeds (for the tests, the bench, the wasm32 run and the vector generator of P6e Task 11) |
 | feature `prove`: `fixture::{wit_multi, multi_case, multi_cases, recipients_hash}`, `pqzl::{enc_group_seed, enc_multi}`, `memo::{seal, open}` | the multi-recipient transfer (`R_TXM`, op 7; P6-ANON S3): encryption per group of legs (P6-ANON D13: group seeds; first the legs, then `pk_f`, then the auditor copies), the `R_TXM` witness layout, `recipientsHash`, the sender memo of spec §5.4; one honest case per built (M, auditorOn) of each id |
 | feature `prove`: `pqzl::enc_leg_seed`, `opening::{leg_seed, enc_split, coins, Sealer, seal, open_kem_seed, open_kem_pk, check_recipient, check_auditor, taken}` | opening tokens (spec three-key model K3-0004, K3-0006, K3-0006b, K3-0007; UNAUDITED): the leg seed and split randomness of op 1, the deterministic sealed opening (CTR-UA-0032's hybrid KEM + one-shot AES-256-GCM): a sender seals with `Sealer::seal_leg` (it derives `seed_leg` from `seed_enc` itself and refuses a second credit under one `seed_enc`, `SeedReused`, CTR-PQZ-0040's repeat guard); the raw `seal` is the deterministic primitive under it, which the holder check re-seals with and which a sender must not call directly, the opening KEM seed, and the holder check / auditor tool, which take public bytes and the opening KEM seed only (never the PQZ secret) and give one outcome per failure; `opening.json` in the vectors. Tests: `tests/opening.rs` |
+| feature `prove`: `opening::Sealer::build_tax`, `tax::{Payment, Party, Reference, EnvelopeTo, Built, open_envelope, RefContext}`, `fixture::{tax_case, tax_cases}` | the taxed payment (op 16; spec 2026-12-22-pqz-taxed-payment PTX-0011, PTX-0016, PTX-0022; UNAUDITED): one call encrypts, seals the openings of an opening token and the reference (envelopes, or the group's `sealedRef`), behind the guard "one `seed_enc` builds one payment", in every form; nothing else of the route is public without `test-hooks` (`compile_fail` doctests). What the call leaves to its caller (key registration, equal opening KEM keys, the terms, the statement's words) is in its doc. `fixture::tax_case`'s `memoHash` is a stand-in. Tests: `tests/tax_groups.rs`, `tests/tax_guard.rs`, `tests/tax_envelope.rs` (`smartcontracts/vectors/tax/envelope.json`), `tests/tax_fault.rs` |
 
 ## Inside
 

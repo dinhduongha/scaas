@@ -117,18 +117,14 @@ impl TaxRefusal {
 }
 
 /// `Ok(None)` when the amounts `[N, T, F, fee]` meet the terms, else the first refusal: each width, then the sum (R), then the
-/// `balance` when it is given, then (L), (U), (M), (F). `Error::Input`, no answer: a hidden fee without a fee payee, a
-/// payment no statement can say. No branch on an amount until the answer, and no copy of one is
+/// `balance` when it is given, then (L), (U), (M), (F). `Error::Input`, no answer: a hidden fee below 2^64 without a
+/// fee payee, a payment no statement can say. No branch on an amount until the answer, and no copy of one is
 /// left behind.
 pub fn tax_refusal(
     t: &TaxTerms,
     amounts: &[u128; 4],
     balance: Option<&u128>,
 ) -> Result<Option<TaxRefusal>, Error> {
-    let lost_fee = !t.fee_leg & (amounts[2] != 0);
-    if crate::ct::verdict(lost_fee) {
-        return Err(Error::Input);
-    }
     const W: u128 = 1 << 64;
     let p = PPM as u128;
     let mut wide = false;
@@ -138,6 +134,11 @@ pub fn tax_refusal(
         wide |= *x >= W;
         v[i] = x & (W - 1);
         v[4] += x & (W - 1);
+    }
+    // a width first, as clientkeys' `taxRefusal` (PTX-0013): 2^64 is AMOUNT_RANGE, fee payee or not
+    let lost_fee = !wide & !t.fee_leg & (amounts[2] != 0);
+    if crate::ct::verdict(lost_fee) {
+        return Err(Error::Input);
     }
     let [n, tax, f, _, total] = &*v;
     let below =

@@ -358,19 +358,21 @@ pub fn multi_cases(id: &Word, max_m: usize) -> Option<Vec<MultiCase>> {
         .collect()
 }
 
-/// One honest taxed payment (op 16, `R_TX_TAX`; spec 2026-12-22-pqz-taxed-payment) of a form `(S, F, A)`.
+/// One honest taxed payment of the relation (op 16, `R_TX_TAX`; spec 2026-12-22-pqz-taxed-payment) of a form `(S, F, A)`.
 pub struct TaxCase {
     pub form: (bool, bool, bool),
     pub stmt: Vec<u8>,
     pub wit: Vec<u8>,
-    /// the sender memo whose keccak256 is the header's `memoHash`
+    /// the sender memo. The header's `memoHash` is its keccak256 alone, **a stand-in** that no relation reads: a token hashes
+    /// `memo ‖ ownTag ‖ [the openings' hash]` (CTR-PQZ-0034), so nothing may take that word from here
     pub memo: Vec<u8>,
 }
 
-/// The form `(S, F, A)`'s case: a net of 1,000, a tax of 100 (exactly 10 %), with `F` a hidden fee of 13 (at least 1 % and 3), a
-/// public fee of 7, from `BALANCE`. Built through the seal guard, on a table of its own.
+/// The form `(S, F, A)`'s case: a net of 1,000, a tax of 100 (exactly 10 %), with `F` a hidden fee of 13 (at least 1 %), a public
+/// fee of 7, from `BALANCE`; with `A` a reference too (its `payId` and `envHash` in the block), sealed for the group or in the
+/// payee's envelope. Built through the seal guard, on a table of its own.
 pub fn tax_case(form: (bool, bool, bool)) -> Option<TaxCase> {
-    use crate::tax::{Party, Payment};
+    use crate::tax::{EnvelopeTo, Party, Payment, Reference};
     let (split, fee_leg, aud) = form;
     let kf = pqzl::keygen(&[0x46; 32])?;
     let ks = [0x60, 0x61, 0x62, 0x41]
@@ -404,7 +406,18 @@ pub fn tax_case(form: (bool, bool, bool)) -> Option<TaxCase> {
     let chain = h[H_CHAIN_UID];
     let token: [u8; 20] = h[H_TOKEN][12..].try_into().ok()?;
     let seed = [0x90 | (split as u8) << 2 | (fee_leg as u8) << 1 | aud as u8; 32];
-    let c = crate::opening::Sealer::new()
+    let reference = aud.then_some(Reference {
+        salt: [0x5A; 32],
+        pay_no: [0x9A; 32],
+    });
+    let pay_id = reference.map_or([0; 32], |r| r.pay_id());
+    let to_payee = [EnvelopeTo {
+        role: 0,
+        ua: &uas[0],
+        kem_version: 1,
+        kem_pk: &kems[0],
+    }];
+    let b = crate::opening::Sealer::new()
         .build_tax(
             &seed,
             &Payment {
@@ -415,13 +428,13 @@ pub fn tax_case(form: (bool, bool, bool)) -> Option<TaxCase> {
                 d_f,
                 legs: &legs,
                 auditor: aud.then(|| party(3)),
-                pay_id: &[0; 32],
-                reference: None,
-                envelopes: &[],
+                pay_id: &pay_id,
+                reference,
+                envelopes: if aud && !split { &to_payee } else { &[] },
             },
         )
-        .ok()?
-        .enc;
+        .ok()?;
+    let c = b.enc;
     let named: Vec<(u64, Word)> = amounts.iter().copied().zip(uas).collect();
     let memo = crate::memo::seal(&MEMO_KEY_SEED, &h, aud, &named)?;
     h[H_MEMO_HASH] = crate::selftest::keccak(&[&memo]);
@@ -434,7 +447,8 @@ pub fn tax_case(form: (bool, bool, bool)) -> Option<TaxCase> {
         tax_rate_hi: 100_000,
         min_amt: 500,
         fee_rate_lo: 10_000 * on,
-        fee_floor: 3 * on,
+        pay_id,
+        env_hash: b.env_hash,
         ..Default::default()
     };
     let (vs, v_as) = (c.v.concat(), c.v_a.concat());

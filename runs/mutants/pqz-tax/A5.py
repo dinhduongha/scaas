@@ -309,6 +309,25 @@ TASKS["A5"] = [
         "tax_every_form_proves_and_verifies",
     ),
     (
+        "row-M-borrow-of-2-bits",
+        [
+            (
+                REL,
+                "        if i < 15 {\n            add_bit(acc, m + i, -16);\n        }\n",
+                "        if i < 15 {\n            add_bit(acc, m + i, -16);\n        }\n"
+                "        if i < 14 {\n            add_bit(acc, m + i + 1, -32);\n        }\n",
+            )
+        ],
+        _FORMS,
+        "tax_every_form_proves_and_verifies",
+    ),
+    (
+        "a-lost-fee-before-the-width",
+        [(TAXRS, "let lost_fee = !wide & ", "let lost_fee = ")],
+        _RULE,
+        "a well-formed row",
+    ),
+    (
         "fee-without-a-payee-answered",
         [(TAXRS, "crate::ct::verdict(lost_fee)", "crate::ct::verdict(lost_fee && false)")],
         _RULE,

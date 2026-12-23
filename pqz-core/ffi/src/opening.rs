@@ -310,10 +310,12 @@ pub(crate) fn seal_to(
     out.flatten()
 }
 
-/// Why [`Sealer::seal_leg`] refused (review 3w-delta, the seal-side `seed_enc` repeat guard; owner 2026-11-15).
+/// Why [`Sealer::seal_leg`] or [`Sealer::build_tax`] refused (review 3w-delta, the seal-side `seed_enc` repeat guard; owner
+/// 2026-11-15).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SealError {
-    /// this `seed_enc` was sealed for another credit before (another amount, recipient, token, chain or key)
+    /// this `seed_enc` was sealed for another credit or payment before (another amount, recipient, token, chain, key, key version
+    /// or KEM key; for a taxed payment also another form, `payId`, reference or envelope): build again under a fresh salt
     SeedReused,
     /// the table holds [`SEALER_CAP`] seeds: it refuses, it never evicts
     Full,

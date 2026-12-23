@@ -43,7 +43,7 @@ test("envelope: one change of a row opens nothing", () => {
   }
   for (const what of ["payId", "token", "chainUid", "recipientUA", "kemVersion", "role", "family", "kemSeed"])
     assert.ok(names.has(what), `no negative changes ${what}`);
-  assert.ok(names.has("another commitment") && names.has("a pool delivery's key"));
+  for (const what of ["another commitment", "a zero salt", "a pool delivery's key"]) assert.ok(names.has(what), what);
 });
 
 test("envelope: a plaintext the payId does not commit to is not sealed", () => {
@@ -114,6 +114,7 @@ test("groupRef: every row seals to its bytes and opens; one change opens nothing
     "auditorUA",
     "seedGrp",
     "another commitment",
+    "a zero salt",
   ])
     assert.ok(names.has(what), `no negative changes ${what}`);
 });

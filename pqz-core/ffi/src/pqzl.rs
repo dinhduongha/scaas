@@ -178,21 +178,27 @@ impl Drop for Key {
     }
 }
 
-/// The encryption randomness and noise are cleared on drop (review 3w u3-3); `u`, `vs` are the ciphertext.
+/// The encryption randomness and noise are cleared on drop (review 3w u3-3), and `vs` too: at zero digits, or beside another
+/// ciphertext of the same randomness, they are masks that give the digits, whatever exit drops them (Codex X1-2, X2-2).
 impl Drop for Enc {
     fn drop(&mut self) {
         clear(&mut self.r[..]);
         clear(&mut self.e1[..]);
         clear(&mut self.e2[..]);
+        clear(self.vs.as_flattened_mut());
     }
 }
 
-/// The leg, balance and auditor-copy noise are cleared on drop (review 3w u3-3); each group's `Enc` clears itself.
+/// The leg, balance and auditor-copy noise are cleared on drop (review 3w u3-3), and the ciphertexts as in [`Enc`]; each group's
+/// `Enc` clears itself.
 impl Drop for EncMulti {
     fn drop(&mut self) {
         clear(&mut self.e2[..]);
         clear(&mut self.e2_f[..]);
         clear(&mut self.e2_a[..]);
+        clear(self.v.as_flattened_mut());
+        clear(self.v_a.as_flattened_mut());
+        clear(&mut self.v_f[..]);
     }
 }
 
@@ -216,19 +222,18 @@ pub fn enc_multi(
     if (1..keys.len()).any(|k| keys[..k].contains(&keys[k])) {
         return Ok(None);
     }
+    let per = pqz_stmt::legs_per_group(pk_a.is_some());
     let mut out = EncMulti {
-        groups: Vec::new(),
+        // room for all of it: a list that grew would leave its old copy uncleared
+        groups: Vec::with_capacity(m.div_ceil(per)),
         v: Vec::with_capacity(m),
         e2: Vec::with_capacity(m),
         v_f: [0; 128],
         e2_f: [0; 16],
-        v_a: Vec::new(),
-        e2_a: Vec::new(),
+        v_a: Vec::with_capacity(m),
+        e2_a: Vec::with_capacity(m),
     };
-    for (g, grp) in legs
-        .chunks(pqz_stmt::legs_per_group(pk_a.is_some()))
-        .enumerate()
-    {
+    for (g, grp) in legs.chunks(per).enumerate() {
         let n = grp.len();
         // the digits (secret), at their final capacity and cleared before the drop (early audit 2026-12-02, PQH-3)
         let cap = n + (g == 0) as usize + pk_a.map_or(0, |_| n);

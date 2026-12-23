@@ -32,10 +32,11 @@
 //!           ‖ (party_j ‖ P(v_j) ‖ [P(v_a,j)]) in leg order ‖ [party_a] ‖ payId
 //!           ‖ S = 1: [keccak256(salt ‖ payNo)]
 //!           ‖ S = 0: (u8(role) ‖ recipientUA ‖ be8(kemVersion) ‖ keccak256(kemPk) ‖ keccak256(salt ‖ payNo)) per envelope)
-//! form    = u8(S) ‖ u8(F) ‖ u8(A), each 0 or 1                       (what each bracket holds follows from these three bytes)
+//! form    = u8(S) ‖ u8(F) ‖ u8(A), each 0 or 1         (they say which brackets are there, the reference's and the envelopes'
+//!                                                       number aside: 0 or 32 bytes, 105 bytes each, at the end)
 //! party   = ua ‖ keccak256(pk) ‖ be8(keyVersion) ‖ [keccak256(openKem) with S = 1]
 //! ```
-use crate::opening::{keccak, open_from, pack, seal_to, Role, SealError, Sealer, MLKEM_CT};
+use crate::opening::{keccak, open_from, pack, seal_to, Role, SealError, Sealer, KEM_PK, MLKEM_CT};
 use crate::pqzl::{self as pl, EncMulti, NodeFault, PK_BYTES};
 use crate::tax_enc::{self, enc_tax, grp_seed};
 use aes_gcm::aead::{Aead, KeyInit, Payload};
@@ -68,17 +69,33 @@ pub struct Payment<'a> {
     pub auditor: Option<Party<'a>>,
     /// the block word, 0 without a reference
     pub pay_id: &'a [u8; 32],
-    /// the reference to seal, which `pay_id` commits to: `None` seals none (it may be handed over off chain)
+    /// the reference to seal, which `pay_id` commits to: `None` seals none (it may be handed over off chain). With `S = 0` and no
+    /// envelope it is checked against `pay_id` and **not sealed**: the payee then sees `payId` alone.
     pub reference: Option<Reference>,
     /// `S = 0` with a reference: who gets an envelope, in role order; empty on an opening token
     pub envelopes: &'a [EnvelopeTo<'a>],
 }
 
-/// `salt ‖ payNo`, the opening of a `payId` (`save = false`, `schema = 0`, an empty body).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// `salt ‖ payNo`, the opening of a `payId` (`save = false`, `schema = 0`, an empty body). Its `Debug` names neither: a log line
+/// would publish the document's number and the opening of its public commitment.
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Reference {
     pub salt: [u8; 32],
     pub pay_no: [u8; 32],
+}
+
+impl std::fmt::Debug for Reference {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("Reference(..)")
+    }
+}
+
+/// `salt ‖ payNo` in one buffer, cleared on drop.
+struct Plain([u8; 64]);
+impl Drop for Plain {
+    fn drop(&mut self) {
+        pl::clear(&mut self.0);
+    }
 }
 
 /// A recipient of an envelope: role 0 the payee, 1 the tax account, its UA and its payment KEM key at `kem_version`.
@@ -119,10 +136,10 @@ pub const ENVELOPE: usize = MLKEM_CT + 32 + 80;
 pub const SEALED_REF: usize = 80;
 
 impl Reference {
-    fn plain(&self) -> [u8; 64] {
-        let mut b = [0; 64];
-        b[..32].copy_from_slice(&self.salt);
-        b[32..].copy_from_slice(&self.pay_no);
+    fn plain(&self) -> Plain {
+        let mut b = Plain([0; 64]);
+        b.0[..32].copy_from_slice(&self.salt);
+        b.0[32..].copy_from_slice(&self.pay_no);
         b
     }
 
@@ -134,13 +151,22 @@ impl Reference {
         keccak(&[b"scaas.pay.meta.v3", &self.salt, &keccak(&[&meta])])
     }
 
-    /// The reference in an opened plaintext, when it commits to `pay_id`.
-    fn of(plain: &[u8], pay_id: &[u8; 32]) -> Option<Reference> {
-        let r = Reference {
-            salt: plain.get(..32)?.try_into().ok()?,
-            pay_no: plain.get(32..)?.try_into().ok()?,
-        };
-        (r.pay_id() == *pay_id).then_some(r)
+    /// Whether it is the opening of `pay_id`. A zero salt is none, as in the contract, `ua-rs` and `clientkeys`: `payNo` could be
+    /// guessed from such a `payId` (PTX-0010).
+    fn commits_to(&self, pay_id: &[u8; 32]) -> bool {
+        self.salt != [0; 32] && self.pay_id() == *pay_id
+    }
+
+    /// The reference in an opened plaintext, when it commits to `pay_id`; the plaintext is cleared either way.
+    fn of(mut plain: Vec<u8>, pay_id: &[u8; 32]) -> Option<Reference> {
+        let r = plain.split_at_checked(32).and_then(|(salt, pay_no)| {
+            Some(Reference {
+                salt: salt.try_into().ok()?,
+                pay_no: pay_no.try_into().ok()?,
+            })
+        });
+        pl::clear(&mut plain);
+        r.filter(|r| r.commits_to(pay_id))
     }
 }
 
@@ -189,24 +215,24 @@ fn seal_envelope(
     h.update(&keccak(&[kem_pk]));
     let mut cn = [0; 64];
     h.finalize_xof().read(&mut cn);
-    let out = seal_to(kem_pk, &cn, &at.info(), &r.plain(), &at.aad());
+    let out = seal_to(kem_pk, &cn, &at.info(), &r.plain().0, &at.aad());
     pl::clear(&mut cn);
     out
 }
 
 /// The reference in an envelope, with the recipient's KEM seed (`d ‖ z ‖ sk_X`) and key; `None` for every failure, a
-/// plaintext that does not commit to `payId` included.
+/// plaintext that does not commit to `payId` and a family or role the format does not have included.
 pub fn open_envelope(
     at: &EnvelopeAt,
     kem_seed: &[u8; 96],
     kem_pk: &[u8],
     envelope: &[u8],
 ) -> Option<Reference> {
-    if envelope.len() != ENVELOPE {
+    if envelope.len() != ENVELOPE || !matches!((at.family, at.role), (1 | 2, 0 | 1)) {
         return None;
     }
     Reference::of(
-        &open_from(kem_seed, kem_pk, envelope, &at.info(), &at.aad())?,
+        open_from(kem_seed, kem_pk, envelope, &at.info(), &at.aad())?,
         at.pay_id,
     )
 }
@@ -249,7 +275,7 @@ impl RefContext<'_> {
         let out = Aes256Gcm::new_from_slice(&k).expect("32-byte key").encrypt(
             &Nonce::from([0; 12]),
             Payload {
-                msg: &r.plain(),
+                msg: &r.plain().0,
                 aad: &self.bytes(),
             },
         );
@@ -272,7 +298,7 @@ impl RefContext<'_> {
             },
         );
         pl::clear(&mut k);
-        Reference::of(&pt.ok()?, self.pay_id)
+        Reference::of(pt.ok()?, self.pay_id)
     }
 }
 
@@ -287,13 +313,30 @@ fn ref_context<'a>(p: &Payment<'a>) -> RefContext<'a> {
     }
 }
 
-/// What a payment may ask to seal: a reference its `payId` commits to; envelopes only with `S = 0` and a reference, each role
+/// What every step after it takes for granted, checked before anything is copied, hashed or encrypted: two or three legs, a third
+/// one with a UA (the block's `feePayee = 0` says there is none, so no statement could carry it), at most two envelopes, and
+/// each KEM key that is read of scheme 1's length.
+fn shape_ok(p: &Payment) -> bool {
+    let kem = |k: &[u8]| k.len() == KEM_PK;
+    matches!(p.legs.len(), 2 | 3)
+        && p.legs.get(2).is_none_or(|(w, _)| *w.ua != [0; 32])
+        && p.envelopes.len() <= 2
+        && p.envelopes.iter().all(|e| kem(e.kem_pk))
+        && (!p.split
+            || p.legs
+                .iter()
+                .map(|l| &l.0)
+                .chain(&p.auditor)
+                .all(|w| kem(w.kem_pk)))
+}
+
+/// What a payment may ask to seal: a reference its `payId` commits to, under a salt that is not 0; envelopes only with `S = 0` and a reference, each role
 /// once, in order, to that role's own UA.
 fn reference_ok(p: &Payment) -> bool {
     let named = p.envelopes.iter().map(|e| e.role);
     let roles =
         named.clone().all(|r| r < 2) && named.clone().zip(named.skip(1)).all(|(a, b)| a < b);
-    p.reference.is_none_or(|r| r.pay_id() == *p.pay_id)
+    p.reference.is_none_or(|r| r.commits_to(p.pay_id))
         && (p.envelopes.is_empty() || (!p.split && p.reference.is_some()))
         && roles
         && p.envelopes
@@ -308,9 +351,7 @@ fn seal_reference(p: &Payment, seed_enc: &[u8; 32]) -> Option<Sealed> {
         return Some((None, Vec::new(), [0; 32]));
     };
     if p.split {
-        let mut legs = raw_legs(p);
-        let mut seed = grp_seed(seed_enc, 1, &legs[..2]);
-        legs.iter_mut().for_each(|l| pl::clear(&mut l.d));
+        let mut seed = grp_seed(seed_enc, 1, &raw_legs(p, false)[..2]);
         let s = ref_context(p).seal(&seed, r);
         pl::clear(&mut seed);
         let s = s?;
@@ -379,13 +420,14 @@ fn groups(legs: usize) -> impl Iterator<Item = (u8, std::ops::Range<usize>)> {
         .filter(|(_, r)| !r.is_empty())
 }
 
-fn raw_legs<'a>(p: &Payment<'a>) -> Vec<tax_enc::Leg<'a>> {
+/// The legs as the encryption takes them; without `digits` with zero ones, for the seeds and the masks.
+fn raw_legs<'a>(p: &Payment<'a>, digits: bool) -> Vec<tax_enc::Leg<'a>> {
     p.legs
         .iter()
-        .map(|&(w, d)| tax_enc::Leg {
+        .map(|(w, d)| tax_enc::Leg {
             ua: w.ua,
             pk: w.pk,
-            d,
+            d: if digits { *d } else { [0; 16] },
         })
         .collect()
 }
@@ -426,7 +468,7 @@ fn fingerprint(p: &Payment, c: &EncMulti) -> [u8; 32] {
         b.extend(party(a));
     }
     b.extend_from_slice(p.pay_id);
-    let plain = p.reference.map(|r| keccak(&[&r.plain()]));
+    let plain = p.reference.map(|r| keccak(&[&r.plain().0]));
     if p.split {
         b.extend(plain.iter().flatten());
     }
@@ -442,7 +484,7 @@ fn fingerprint(p: &Payment, c: &EncMulti) -> [u8; 32] {
 
 /// The openings of an opening token's payment, each group's seed derived here from `seed_enc`.
 fn openings(p: &Payment, c: &EncMulti, seed_enc: &[u8; 32]) -> Option<Vec<Opening>> {
-    let mut legs = raw_legs(p);
+    let legs = raw_legs(p, false);
     let mut out = Vec::new();
     let mut ok = true;
     for (g, js) in groups(p.legs.len()) {
@@ -469,28 +511,19 @@ fn openings(p: &Payment, c: &EncMulti, seed_enc: &[u8; 32]) -> Option<Vec<Openin
         }
         pl::clear(&mut seed);
     }
-    legs.iter_mut().for_each(|l| pl::clear(&mut l.d));
     ok.then_some(out)
 }
 
-/// Whether `seed_enc` gives every `u` of `c`: the build again with zero digits, `u` being a function of the seeds alone.
+/// Whether `seed_enc` gives every `u` of `c`: the build again with zero digits, `u` being a function of the seeds alone. It is a
+/// second encryption of the whole payment, and in [`Sealer::build_tax`] only a wrong core could make it `false`. Its ciphertexts
+/// are the payment's masks: their drop clears them on every exit, a fault after the first group included.
 fn gives_u(p: &Payment, c: &EncMulti, seed_enc: &[u8; 32]) -> Result<bool, NodeFault> {
-    let mut legs = raw_legs(p);
-    legs.iter_mut().for_each(|l| pl::clear(&mut l.d));
+    let legs = raw_legs(p, false);
     let pk_a = p.auditor.map(|a| a.pk);
-    let Some(mut e) = enc_tax(p.split, p.pk_f, [0; 16], &legs, pk_a, seed_enc)? else {
+    let Some(e) = enc_tax(p.split, p.pk_f, [0; 16], &legs, pk_a, seed_enc)? else {
         return Ok(false);
     };
-    let ok =
-        e.groups.len() == c.groups.len() && e.groups.iter().zip(&c.groups).all(|(a, b)| a.u == b.u);
-    // the zero-digit ciphertexts are the payment's masks
-    let vs = e.v.iter_mut().chain(&mut e.v_a).chain([&mut e.v_f]);
-    vs.for_each(|v| pl::clear(v));
-    e.groups
-        .iter_mut()
-        .flat_map(|g| &mut g.vs)
-        .for_each(|v| pl::clear(v));
-    Ok(ok)
+    Ok(e.groups.len() == c.groups.len() && e.groups.iter().zip(&c.groups).all(|(a, b)| a.u == b.u))
 }
 
 impl From<NodeFault> for SealError {
@@ -501,13 +534,28 @@ impl From<NodeFault> for SealError {
 
 impl Sealer {
     /// Builds a taxed payment from `seed_enc`: the encryption of its form, with `S = 1` its openings, and its reference sealed
-    /// as asked. **One `seed_enc`
-    /// builds one payment:** the same payment again gives the same bytes, any other is [`SealError::SeedReused`], in every
-    /// form, also when nothing is sealed. `Refused`: not two or three legs, two equal keys (compared before any draw), an
-    /// opening KEM key that is not scheme 1, a reference `payId` does not commit to, an envelope its form does not take.
-    /// `NodeFault`: a fault of this process, never a verdict on the payment. Nothing is returned, and the seed is not recorded, on any error.
+    /// as asked. **One `seed_enc` builds one payment:** the same payment again gives the same bytes, any other is
+    /// [`SealError::SeedReused`], in every form, also when nothing is sealed: build it under a fresh salt, never under this seed.
+    /// The guard answers before the reference is looked at, so a retry with a mistyped `payNo` is `SeedReused` first.
+    ///
+    /// `Refused`: not two or three legs, a third one with UA 0, two equal PQZ keys (compared before any draw) or one that is
+    /// not canonical, a digit above 15, a KEM key that is not scheme 1 (a party's opening key with `S = 1`, an envelope's
+    /// recipient's), a reference `payId` does not commit to or with a zero salt, an envelope its form does not take, or not
+    /// in role order. It does not say which, nor whose key. `NodeFault`: a fault of this process, never a verdict on the payment.
+    /// Nothing is returned, and the seed is not recorded, on any error.
+    ///
+    /// **The caller's, not checked here:** `split` is the token's opening flag; each key belongs to its UA and version and is
+    /// registered; the payee is the first leg and the tax account the second; `kem_pk` of a [`Party`] is its opening KEM key and
+    /// that of an [`EnvelopeTo`] its payment KEM key (both have one length); the fee payee's opening KEM key is no other
+    /// reader's (`EQUAL_OPENING_KEYS`: that key would read the payment group too); the memo is sealed after this call
+    /// answered (its keystream is the salt's); the amounts meet the terms. The statement must name the same chain, token,
+    /// UAs, key versions and `payId` as `p` and the `envHash` returned: no relation ties a UA or a version to an opening, so
+    /// with another one the proof verifies and that reader skips its credit.
     pub fn build_tax(&mut self, seed_enc: &[u8; 32], p: &Payment) -> Result<Built, SealError> {
-        let mut legs = raw_legs(p);
+        if !shape_ok(p) {
+            return Err(SealError::Refused);
+        }
+        let mut legs = raw_legs(p, true);
         let pk_a = p.auditor.map(|a| a.pk);
         let enc = enc_tax(p.split, p.pk_f, p.d_f, &legs, pk_a, seed_enc);
         legs.iter_mut().for_each(|l| pl::clear(&mut l.d));
@@ -569,10 +617,20 @@ pub fn opening_inputs(
     (coins(seed_grp, role, leg, kem_pk), kek_info(role, leg))
 }
 
-/// Test hooks: an envelope and a sealed reference outside the guard, and the reference's key (the vectors' rows).
+/// Test hooks: an envelope and a sealed reference outside the guard, the reference's key (the vectors' rows), and the KEM and
+/// AEAD of an opening from coins, `info` and `aad` a test writes itself.
 #[cfg(feature = "test-hooks")]
 pub mod hooks {
     use super::*;
+    pub fn seal_raw(
+        kem_pk: &[u8],
+        coins: &[u8; 64],
+        info: &[u8],
+        msg: &[u8],
+        aad: &[u8],
+    ) -> Option<Vec<u8>> {
+        seal_to(kem_pk, coins, info, msg, aad)
+    }
     pub fn envelope(
         at: &EnvelopeAt,
         r: &Reference,

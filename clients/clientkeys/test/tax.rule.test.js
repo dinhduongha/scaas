@@ -72,7 +72,7 @@ test("every negative row fails exactly one of (L), (U), (M), (F), (R), by the fl
 });
 
 test("width rows: AMOUNT_RANGE before any rule", () => {
-  assert.equal(rule.width.length, 5);
+  assert.equal(rule.width.length, 6);
   for (const r of rule.width) assert.equal(answer(r), "AMOUNT_RANGE", r.id);
   // a width of one amount decides before a rule that also fails: T = 2^64 with N below minAmt is not NET_BELOW_MIN
   const m = rule.rows.find((r) => r.answer === "NET_BELOW_MIN");

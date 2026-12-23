@@ -110,6 +110,31 @@ pub mod tax;
 pub mod tax_enc;
 #[cfg(all(feature = "prove", not(feature = "test-hooks")))]
 mod tax_enc;
+#[cfg_attr(
+    all(feature = "prove", not(feature = "test-hooks")),
+    doc = "PTX-0022: a release build returns nothing of a taxed payment but through the guard ([`opening::Sealer::build_tax`]):",
+    doc = "```no_run",
+    doc = "let _ = pqz_ffi::opening::Sealer::build_tax;",
+    doc = "```",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = pqz_ffi::tax_enc::enc_tax;",
+    doc = "```",
+    doc = "```compile_fail,E0433",
+    doc = "let _ = pqz_ffi::tax::hooks::envelope;",
+    doc = "```",
+    doc = "```compile_fail,E0599",
+    doc = "let _ = pqz_ffi::opening::Sealer::seal_tax_hook;",
+    doc = "```"
+)]
+#[cfg_attr(
+    all(feature = "prove", feature = "test-hooks"),
+    doc = "With `test-hooks` all are `pub` (the positive control of the `compile_fail` tests without it):",
+    doc = "```no_run",
+    doc = "let _ = (pqz_ffi::tax_enc::enc_tax, pqz_ffi::tax::hooks::envelope);",
+    doc = "let _ = pqz_ffi::opening::Sealer::seal_tax_hook;",
+    doc = "```"
+)]
+const _: () = ();
 
 pub use pqzl::NodeFault;
 

@@ -1243,6 +1243,8 @@ jobs:
           # tests/fndsa_multi.rs (the fndsa512-multi export, CTR-PQZ-0051) needs feature fndsa-multi; its
           # default_and_wallet_builds_carry_no_verifier runs `cargo tree --offline` on wallet-wasm too, so that lock is fetched
           (cd ffi && cargo fetch --locked && cargo fetch --locked --manifest-path wallet-wasm/Cargo.toml && cargo test --locked --release --features prove,test-hooks,fndsa-multi -- --test-threads 2)
+          # a release build with the prover names no entry of the taxed encryption outside its guard (PTX-0022, compile_fail)
+          (cd ffi && cargo test --locked --release --features prove --doc)
           # PQP-0126 "every build computes all six": the pool hash at the build without PQZH (n2816-kmax65536, no pqzh-ligero in
           # its tree), so a hash compiled only under feature pqzh fails a blocking check (PQZ L2 Task 4b review A-2)
           (cd ffi && cargo test --locked --release --no-default-features --features pqzl-rust,set-n2816-kmax65536 --test pool_hash)
@@ -1250,6 +1252,9 @@ jobs:
           (cd ffi/offchain && cargo test --locked --release --test pool)
           # a node-side fault in the off-chain entry: an error, never a verdict (final L0 + L1 review B-1)
           (cd ffi/offchain && cargo test --locked --release --features test-hooks --test pool_fault)
+          # ops 1 and 16 under the ids the precompile never serves (the taxed payment's PTX-0021), and a fault is no verdict
+          (cd ffi/offchain && cargo test --locked --release --test offchain)
+          (cd ffi/offchain && cargo test --locked --release --features test-hooks --test tax_fault)
           # the on-demand provider out of memory on a cold cache: a node fault, nothing built per call (review A-1, A-2)
           (cd ffi && cargo test --locked --release --no-default-features --features "pqzl-rust,set-$PQZ_SET,prove,test-hooks,pool-circuit-cache-on-demand" --test pool_oom_cold)
           # PQZL=c (ffi/run.sh's C-only configuration) compiles every test target: build only (L0 review group 9, Codex R-13)

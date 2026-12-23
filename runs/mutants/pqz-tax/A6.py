@@ -90,4 +90,29 @@ TASKS["A6"] = [
         _FORMS,
         _DIFF,
     ),
+    (
+        "carry-of-23-bits",
+        [
+            (
+                SV,
+                "                    tx_bit(ab, slot(k, TAX_CB, i, b), -(16 << b), w);\n                }\n",
+                "                    tx_bit(ab, slot(k, TAX_CB, i, b), -(16 << b), w);\n                }\n"
+                "                if i + 2 < TAX_POS {\n                    tx_bit(ab, slot(k, TAX_CB, i + 1, 0), -(16 << 22), w);\n                }\n",
+            )
+        ],
+        _FORMS,
+        _DIFF,
+    ),
+    (
+        "row-M-borrow-of-2-bits",
+        [
+            (
+                SV,
+                "            tx_bit(ab, m + i, -16, w);\n        }\n",
+                "            tx_bit(ab, m + i, -16, w);\n        }\n        if i < 14 {\n            tx_bit(ab, m + i + 1, -32, w);\n        }\n",
+            )
+        ],
+        _FORMS,
+        _DIFF,
+    ),
 ]

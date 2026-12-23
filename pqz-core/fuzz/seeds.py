@@ -118,7 +118,8 @@ for i, b in enumerate(honest + split + sneg):
     with open(os.path.join(d, f"vec-{i:03}"), "wb") as f:
         f.write(b)
 # tax_op16, without the op byte: one decodable statement of each form of R_TX_TAX (the set's own lengths, every other word and
-# coefficient 0) behind a one-byte proof, so that the campaign starts past the length check
+# coefficient 0) behind a one-byte proof, so that the campaign starts past the length check; with the op byte, the same eight
+# for `offchain`, the only target whose entry serves the split id's four
 d = os.path.join(out, "seeds", "tax_op16")
 os.makedirs(d, exist_ok=True)
 for f, n in k._S["lengths"]["tax"].items():
@@ -127,8 +128,9 @@ for f, n in k._S["lengths"]["tax"].items():
     s[32:64] = bytes.fromhex(k._S["pqzl_tax_split_id" if f[1] == "1" else "pqzl_tax_id"])
     s[32 * 14 + 31] = int(f[5])  # auditorOn
     s[32 * 22 + 31] = int(f[3])  # feePayee
-    with open(os.path.join(d, f"form-{f}"), "wb") as o:
-        o.write(n.to_bytes(4, "big") + s + b"\1")
+    for t, op in (("tax_op16", b""), ("offchain", b"\x10")):
+        with open(os.path.join(out, "seeds", t, f"form-{f}"), "wb") as o:
+            o.write(op + n.to_bytes(4, "big") + s + b"\1")
 # codec: byte 0 = codec + 5 x (honest index >> 4), byte 1 bits 0..3 = honest index & 15 (src/lib.rs pqz_fuzz_codec)
 for t, seeds in (
     ("mutate", [bytes([c, m]) for c in range(len(honest)) for m in range(4)]),

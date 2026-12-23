@@ -141,4 +141,55 @@ TASKS["A7"] = [
         _FORMS,
         _CV,
     ),
+    # the carry's and row M's borrow's range one bit wider (Codex X1-8), in each of C's verifiers
+    (
+        "rel-carry-of-23-bits",
+        [
+            (
+                CR,
+                "              add_bit (acc, SLOT (k, TAX_CB, i, b), -((int64_t)16 << b));\n",
+                "              add_bit (acc, SLOT (k, TAX_CB, i, b), -((int64_t)16 << b));\n"
+                "            if (i < TAX_POS - 2)\n              add_bit (acc, SLOT (k, TAX_CB, i + 1, 0), -((int64_t)16 << 22));\n",
+            )
+        ],
+        _FORMS,
+        _CP,
+    ),
+    (
+        "rel-row-M-borrow-of-2-bits",
+        [
+            (
+                CR,
+                "        add_bit (acc, m + i, -16);\n",
+                "        add_bit (acc, m + i, -16);\n      if (i < 14)\n        add_bit (acc, m + i + 1, -32);\n",
+            )
+        ],
+        _FORMS,
+        _CP,
+    ),
+    (
+        "sv-carry-of-23-bits",
+        [
+            (
+                CS,
+                "              tx_bit (Ab, SLOT (k, SVT_CB, i, b), -((int64_t)16 << b), g[e]);\n",
+                "              tx_bit (Ab, SLOT (k, SVT_CB, i, b), -((int64_t)16 << b), g[e]);\n"
+                "            if (i < SVT_POS - 2)\n              tx_bit (Ab, SLOT (k, SVT_CB, i + 1, 0), -((int64_t)16 << 22), g[e]);\n",
+            )
+        ],
+        _FORMS,
+        _CV,
+    ),
+    (
+        "sv-row-M-borrow-of-2-bits",
+        [
+            (
+                CS,
+                "        tx_bit (Ab, m + i, -16, g[e]);\n",
+                "        tx_bit (Ab, m + i, -16, g[e]);\n      if (i < 14)\n        tx_bit (Ab, m + i + 1, -32, g[e]);\n",
+            )
+        ],
+        _FORMS,
+        _CV,
+    ),
 ]

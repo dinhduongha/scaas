@@ -24,12 +24,16 @@ sha3 = { version = "0.12.0", default-features = false }
 # pqz-ffi/pqzl-rust,pqz-ffi/set-<set>; a crate that picks the set itself depends on this one with default-features = false
 [features]
 default = ["pqz-ffi/default"]
-# tests only (tests/pool_fault.rs): pqz-ffi's fault hooks; never in a normal build (scripts/check_test_features.py)
+# tests only (tests/pool_fault.rs, tests/tax_fault.rs): pqz-ffi's fault hooks; never in a normal build (scripts/check_test_features.py)
 test-hooks = ["pqz-ffi/test-hooks"]
 
 # a build with PQZH only (re-review X-3: the hook it sets is not in a build without it)
 [[test]]
 name = "pool_fault"
 required-features = ["test-hooks", "pqz-ffi/pqzh"]
+
+[[test]]
+name = "tax_fault"
+required-features = ["test-hooks"]
 
 [workspace]

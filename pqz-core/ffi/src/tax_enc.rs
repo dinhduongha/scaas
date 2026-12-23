@@ -96,7 +96,7 @@ pub fn enc_group(
 /// fee, the fee payee; `d_f` the new balance. The groups come in the statement's order (`u_pay`, `[u_fee]`, `[u_f]`).
 /// `Ok(None)`, the verdict on the inputs: another number of legs, two equal keys among all the statement names (compared before
 /// any draw), or `Enc`'s own refusal. `Err(NodeFault)`: a fault of this process, no verdict (Codex T4-2); what was encrypted
-/// before it is cleared.
+/// before it is cleared, its ciphertexts too ([`EncMulti`]'s drop).
 pub fn enc_tax(
     split: bool,
     pk_f: &[u8; PK_BYTES],

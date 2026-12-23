@@ -58,7 +58,8 @@ ffi_test() {
     {
         echo "# PQZL backend: ${PQZL:-the default feature} (cargo flags: ${BF:-none})"
         OUT cargo test --release --offline $BF --lib || f=1
-        OUT cargo test --release --offline $BF --doc || f=1 # CLI-UAL-0042: compile_fail without hazmat
+        OUT cargo test --release --offline $BF --doc || f=1                  # CLI-UAL-0042: compile_fail without hazmat
+        OUT cargo test --release --offline $BF --features prove --doc || f=1 # PTX-0022: compile_fail without test-hooks
         PQZ_FFI_DIGESTS=$X/native.jsonl PQZ_FFI_FILL_OUT=$X/fill.txt OUT cargo test --release --offline $BF --features prove,test-hooks,fndsa-multi -- --nocapture --test-threads 4 || f=1
     } >"$L-test.txt" 2>&1
     return $f

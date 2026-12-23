@@ -120,7 +120,8 @@ start of every run. It is light: it uses `pqz_kat.py`'s helpers, and the fuzz pr
   verifier's entry, `ffi/offchain`) twice; oracle: no panic, no node fault, the same result twice, `true` exactly for
   the honest inputs above or an honest split input. Its honest split inputs: `<build>/honest_split.bin`, the set's
   own `proof_pqzl_split.json` rows (2 at every set; the init checks each is valid off-chain and refused by the
-  precompile); its seeds: the honest inputs, the honest split inputs and `negative.json`'s `split_rows`.
+  precompile); its seeds: the honest inputs, the honest split inputs, `negative.json`'s `split_rows` and one decodable statement per form
+  of op 16 (`form-*`: the only fuzzed way into the split id's four, `PQZL_TAX_SPLIT_ID`).
   `run.sh offchain <seconds>`.
 - **Targets `pool_op8` … `pool_op12`, `pool_op14` and `pool_op15`** (pqz-pool L1 Task 25, PQP-0050 / PQP-0051;
   UNAUDITED; op 15 the pool self-test, op 13 until the owner's numbering of 2026-12-08): one per pool op,

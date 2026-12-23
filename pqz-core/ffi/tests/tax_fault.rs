@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The taxed encryption and its guarded build under a fault of this process (Codex T4-2), and what they leave in freed memory
 //! (T4, "Secrets"), in a process of their own: the hook disturbs every other PQZL call, and this binary's allocator reads each
-//! block it frees. An unavailable worker is `NodeFault`, never the answer two equal keys get; the seed is not recorded, and the
+//! block it frees. An unavailable worker, at any of the build's core calls, is `NodeFault`, never the answer two equal keys get; the seed is not recorded, and the
 //! same build succeeds afterwards. No block freed during a build, successful, refused or faulted, still holds an amount's
-//! digits, a leg's noise or a group's seed (heap only: stack copies and spills are not seen). UNAUDITED.
+//! digits, a leg's noise, a group's seed, a mask (`v` at zero digits) or a reference (heap only: stack copies and spills are not seen). UNAUDITED.
 use pqz_ffi::opening::{open_kem_pk, SealError, Sealer};
-use pqz_ffi::pqzl::{self, NodeFault, PK_BYTES};
-use pqz_ffi::tax::{Party, Payment};
+use pqz_ffi::pqzl::{self, EncMulti, NodeFault, PK_BYTES};
+use pqz_ffi::tax::{open_envelope, EnvelopeAt, EnvelopeTo, Party, Payment, RefContext, Reference};
 use pqz_ffi::tax_enc::{enc_tax, grp_seed, Leg};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 
-const NEEDLES: usize = 16;
+const NEEDLES: usize = 32;
 /// the first 16 bytes of each secret looked for; read while `ON`, written only while it is off
 static mut WANT: [[u8; 16]; NEEDLES] = [[0; 16]; NEEDLES];
 static COUNT: AtomicUsize = AtomicUsize::new(0);
@@ -20,10 +20,11 @@ static FREED: AtomicUsize = AtomicUsize::new(0);
 static DIRTY: AtomicUsize = AtomicUsize::new(0);
 
 struct Watch;
-// SAFETY: every call goes to `System`; `dealloc` only reads the live block before it frees it
+// SAFETY: every call goes to `System`; `dealloc` only reads the live block before it frees it. Every block starts zeroed, so that
+// a buffer's spare capacity is initialised when `dealloc` reads it (Codex X2-6; `realloc` is `alloc`, copy, `dealloc`)
 unsafe impl GlobalAlloc for Watch {
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
-        unsafe { System.alloc(l) }
+        unsafe { System.alloc_zeroed(l) }
     }
     unsafe fn alloc_zeroed(&self, l: Layout) -> *mut u8 {
         unsafe { System.alloc_zeroed(l) }
@@ -64,6 +65,135 @@ fn watched<R>(f: impl FnOnce() -> R) -> (R, usize, usize) {
 
 fn worker_off(off: bool) {
     pqzl::TEST_FAIL_WORKER.store(off, SeqCst);
+}
+
+const R: Reference = Reference {
+    salt: *b"a salt that is no chance finding",
+    pay_no: *b"a payNo that is no chance either",
+};
+
+/// Both readers of the reference free the opened plaintext cleared, also when it does not commit to the `payId` asked for
+/// (Codex X1-1, X2-1).
+fn readers_clear_what_they_open(legs: &[Leg], seed: &[u8; 32], p: &Payment, kem: &[u8]) {
+    let ctx = |pay_id| RefContext {
+        chain_uid: p.chain_uid,
+        token: p.token,
+        payee: legs[0].ua,
+        tax_account: legs[1].ua,
+        auditor: p.auditor.expect("on").ua,
+        pay_id,
+    };
+    let grp = grp_seed(seed, 1, &legs[..2]);
+    let sealed = pqz_ffi::tax::hooks::sealed_ref(&ctx(p.pay_id), &grp, &R).unwrap();
+    let forged = pqz_ffi::tax::hooks::sealed_ref(&ctx(&[7; 32]), &grp, &R).unwrap();
+    let at = |pay_id| EnvelopeAt {
+        family: 2,
+        role: 0,
+        chain_uid: p.chain_uid,
+        token: p.token,
+        recipient: legs[0].ua,
+        kem_version: 1,
+        pay_id,
+    };
+    let env = |at: &EnvelopeAt| pqz_ffi::tax::hooks::envelope(at, &R, kem, seed).unwrap();
+    let (good, bad) = (env(&at(p.pay_id)), env(&at(&[7; 32])));
+    let open = |at: &EnvelopeAt, e: &[u8]| open_envelope(at, &[0x61; 96], kem, e);
+    let r = watched(|| ctx(p.pay_id).open(&grp, &sealed));
+    assert_eq!((r.0, r.2), (Some(R), 0), "the reference");
+    let r = watched(|| ctx(&[7; 32]).open(&grp, &forged));
+    assert_eq!((r.0, r.2), (None, 0), "a reference of another payId");
+    let r = watched(|| open(&at(p.pay_id), &good));
+    assert_eq!((r.0, r.2), (Some(R), 0), "an envelope");
+    let r = watched(|| open(&at(&[7; 32]), &bad));
+    assert_eq!((r.0, r.2), (None, 0), "an envelope of another payId");
+}
+
+/// What no build takes is `Refused` before the encryption is asked for: with no worker, where a payment in shape is
+/// `NodeFault` (Codex X2-3, X2-4).
+fn a_payment_out_of_shape_reaches_no_core_call(
+    seed: &[u8; 32],
+    p: &Payment,
+    w: &Party,
+    kem: &[u8],
+) {
+    let build = |p: &Payment| Sealer::new().build_tax(seed, p).map(drop).err();
+    let ls = p.legs;
+    let to = |role, kem_pk| EnvelopeTo {
+        role,
+        ua: w.ua,
+        kem_version: 1,
+        kem_pk,
+    };
+    let plain = Payment { split: false, ..*p };
+    let four = [ls[0], ls[1], ls[2], ls[2]];
+    let mut no_ua = ls.to_vec();
+    no_ua[2].0.ua = &[0; 32];
+    let mut short = ls.to_vec();
+    short[1].0.kem_pk = &kem[..1600];
+    let auditor = p.auditor.map(|a| Party {
+        kem_pk: &kem[..1600],
+        ..a
+    });
+    let three = [to(0, kem), to(1, kem), to(1, kem)];
+    let cut = [to(0, &kem[..1600])];
+    worker_off(true);
+    for (name, q, want) in [
+        ("the control", *p, SealError::NodeFault),
+        ("the control, S = 0", plain, SealError::NodeFault),
+        (
+            "one leg",
+            Payment {
+                legs: &ls[..1],
+                ..*p
+            },
+            SealError::Refused,
+        ),
+        (
+            "four legs",
+            Payment { legs: &four, ..*p },
+            SealError::Refused,
+        ),
+        (
+            "a fee leg to UA 0",
+            Payment { legs: &no_ua, ..*p },
+            SealError::Refused,
+        ),
+        (
+            "a short opening KEM key",
+            Payment { legs: &short, ..*p },
+            SealError::Refused,
+        ),
+        (
+            "the auditor's",
+            Payment { auditor, ..*p },
+            SealError::Refused,
+        ),
+        (
+            "three envelopes",
+            Payment {
+                envelopes: &three,
+                ..plain
+            },
+            SealError::Refused,
+        ),
+        (
+            "a short payment KEM key",
+            Payment {
+                envelopes: &cut,
+                ..plain
+            },
+            SealError::Refused,
+        ),
+    ] {
+        assert_eq!(build(&q), Some(want), "{name}");
+    }
+    // S = 0 reads no opening KEM key
+    let q = Payment {
+        legs: &short,
+        ..plain
+    };
+    assert_eq!(build(&q), Some(SealError::NodeFault), "unread keys");
+    worker_off(false);
 }
 
 #[test]
@@ -107,7 +237,16 @@ fn tax_faults_and_freed_secrets() {
     for (g, l) in [(1, &legs[..2]), (2, &legs[2..])] {
         secrets.push(grp_seed(&seed, g, l)[..16].try_into().unwrap());
     }
-    assert_eq!(secrets.len(), 4 + 7 + 2);
+    // the masks: what a freed copy of them and the published ciphertexts give is the digits (Codex X1-2, X2-2)
+    let zero: Vec<Leg> = legs.iter().map(|l| Leg { d: [0; 16], ..*l }).collect();
+    let z = enc_tax(true, &pk[0], [0; 16], &zero, Some(&pk[4]), &seed);
+    let head = |v: &[u8; 128]| -> [u8; 16] { v[..16].try_into().unwrap() };
+    let vs = |c: &EncMulti| -> Vec<[u8; 16]> {
+        c.v.iter().chain([&c.v_f]).chain(&c.v_a).map(head).collect()
+    };
+    secrets.extend(vs(&z.unwrap().unwrap()));
+    secrets.extend([R.salt, R.pay_no].map(|x| <[u8; 16]>::try_from(&x[..16]).unwrap()));
+    assert_eq!(secrets.len(), 4 + 7 + 2 + 7 + 2);
     look_for(&secrets);
     // the allocator sees a secret in a freed block
     let (_, freed, dirty) = watched(|| drop(vec![d[0]; 3]));
@@ -128,8 +267,8 @@ fn tax_faults_and_freed_secrets() {
         d_f: d[3],
         legs: &ls,
         auditor: Some(party(3)),
-        pay_id: &[0; 32],
-        reference: None,
+        pay_id: &R.pay_id(),
+        reference: Some(R),
         envelopes: &[],
     };
     let mut s = Sealer::new();
@@ -141,6 +280,7 @@ fn tax_faults_and_freed_secrets() {
     // not recorded: another payment takes the seed
     let other = Payment {
         pay_id: &[1; 32],
+        reference: None,
         ..p
     };
     let mut t = Sealer::new();
@@ -148,11 +288,30 @@ fn tax_faults_and_freed_secrets() {
     assert_eq!(build(&mut t, &p), Some(SealError::NodeFault));
     worker_off(false);
     assert_eq!(build(&mut t, &other), None, "the seed stayed free");
+    // a fault at each of the six core calls, three groups encrypted and then rebuilt at zero digits
+    for n in 1..=6 {
+        pqzl::TEST_FAIL_WORKER_AT.store(n, SeqCst);
+        let (r, _, dirty) = watched(|| build(&mut s, &p));
+        assert_eq!(pqzl::TEST_FAIL_WORKER_AT.load(SeqCst), 0, "call {n} ran");
+        assert_eq!(r, Some(SealError::NodeFault), "a fault at call {n}");
+        assert_eq!(dirty, 0, "freed secrets after a fault at call {n}");
+    }
     let (r, freed, dirty) = watched(|| build(&mut s, &p));
     assert_eq!((r, dirty), (None, 0), "a build");
     assert!(freed > 10, "{freed} blocks freed");
     let (r, _, dirty) = watched(|| build(&mut s, &other));
     assert_eq!((r, dirty), (Some(SealError::SeedReused), 0), "a refusal");
+    // the ciphertexts a refusal drops: beside those the seed published they give the digits' differences
+    look_for(&vs(&c));
+    let (r, _, dirty) = watched(|| build(&mut s, &other));
+    assert_eq!(
+        (r, dirty),
+        (Some(SealError::SeedReused), 0),
+        "its ciphertexts"
+    );
+    look_for(&secrets);
+    readers_clear_what_they_open(&legs, &seed, &p, &kem);
+    a_payment_out_of_shape_reaches_no_core_call(&seed, &p, &party(0), &kem);
 
     // op 16 in the library: a fault is no answer of the verify, and the prove's own code
     let c = pqz_ffi::fixture::tax_case((false, false, false)).expect("a case");
