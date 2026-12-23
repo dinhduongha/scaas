@@ -2072,7 +2072,7 @@ fn value(d: Option<([i64; 16], [i64; 16])>) -> Result<u64> {
 /// The amount a leg `v` carries over the sender's re-encryption of zero `v0` (the same randomness and key): each of the 16
 /// coefficients `(v − v0) mod q` is `Δ·digit`, the digit counted branch-free (`digit < 16`); and whether `v` is exactly `v0 +
 /// Δ·digits` (constant time). A `v` that is not the sender's encryption of some amount gives `false`.
-fn sender_amount(v: &[u8], v0: &[u8]) -> (u64, Choice) {
+pub(crate) fn sender_amount(v: &[u8], v0: &[u8]) -> (u64, Choice) {
     let delta = DELTA.unsigned_abs();
     let lane = |b: &[u8]| b.iter().fold(0u64, |a, x| a << 8 | u64::from(*x));
     let (mut amount, mut want) = (0u64, Vec::with_capacity(v0.len()));

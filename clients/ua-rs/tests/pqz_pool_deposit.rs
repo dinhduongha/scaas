@@ -2168,6 +2168,14 @@ fn every_call_of_a_handle_and_a_key_checks_the_store() {
             "public_deposit",
             "self.signs_here(s))?",
         ),
+        // the depositor's signature over an owner's finished operation: no value of a seed
+        ("exit.rs", "sign_ragequit_handoff", NONE, NONE),
+        (
+            "recover.rs",
+            "pool_recover",
+            "credit",
+            "slot.one_wallet(Some(key.store_id()))?",
+        ),
         // through `Issuer::sign`, below
         (
             "request.rs",
@@ -2204,19 +2212,27 @@ fn every_call_of_a_handle_and_a_key_checks_the_store() {
     let mut keys = ["Signer", "PqzPoolSigner", "UaKey", "PqzKey"]
         .map(String::from)
         .to_vec();
-    for (_, s) in &files {
+    // twice: a struct may hold a list of another
+    for (_, s) in files.iter().chain(&files) {
         for part in s.split("\npub struct ").skip(1) {
             let body = &part[..part.find("\n}").unwrap_or(part.len())];
             let holds = |k: &String| {
                 let form = |by: &str| body.contains(&format!(": &'a {by}{k}"));
-                form("") || form("dyn ")
+                form("")
+                    || form("dyn ")
+                    || body.contains(&format!("(&'a {k}"))
+                    || body.contains(&format!("[{k}<"))
             };
-            if keys[..4].iter().any(holds) {
+            if keys.iter().any(holds) {
                 keys.push(body.split(['<', ' ', '(']).next().unwrap().to_string());
             }
         }
     }
-    for k in ["PqzPoolStep1Args", "PqzPoolCompleteArgs"] {
+    for k in [
+        "PqzPoolStep1Args",
+        "PqzPoolCompleteArgs",
+        "PqzPoolRecoverRead",
+    ] {
         assert!(keys.iter().any(|x| x == k), "control: {k} holds a key");
     }
     let mut found = vec![];
@@ -3444,6 +3460,128 @@ mod v {
         w.h.prove_deposit_complete(&w.complete(&d, &credit, None, false, 0))
             .unwrap();
         assert_eq!(vectors_decrypts(), before + 1, "step 2 decrypts nothing");
+    }
+
+    /// PQP-0091 through `poolRecover` (Task 17): the pending deposit of a landed step 1 found from the seed and its records, for
+    /// itself and for another owner, its amount the credit's; one byte of the stored `u` changed, still canonical: the credit
+    /// is rejected and no amount shown. Nothing is decrypted. A full handle finds the same deposit without its amount.
+    #[test]
+    fn recover_rejects_altered_step1_credit() {
+        use scaas_ua::facade::pqz_pool::{
+            PqzPoolDepositWords, PqzPoolLineEnd, PqzPoolOwnDeposit, PqzPoolRecoverRead,
+        };
+        for paid in [false, true] {
+            let Some(mut w) = world() else { return };
+            let modes = if paid { CREATOR } else { LINEAGE };
+            let r = paid.then(|| w.request(4));
+            let d = w.step1(w.terms(), r.as_ref(), modes);
+            let u = match st::parse(1, &d.stmt) {
+                Ok(st::Stmt::Debit(x)) => x.u.to_vec(),
+                _ => panic!("a debit"),
+            };
+            let at = d.stmt.windows(u.len()).position(|x| x == u).unwrap();
+            let mut bad = d.clone();
+            bad.stmt[at + 7] ^= 1;
+            assert!(st::parse(1, &bad.stmt).is_ok(), "still canonical");
+            let memo = h(&d.delivery["creatorMemo"]);
+            let before = vectors_decrypts();
+            let full = w.h.full_view().unwrap();
+            for (d, genuine) in [(bad, false), (d, true)] {
+                let credit = w.land(&d);
+                let pending = [(
+                    0,
+                    PqzPoolDepositWords {
+                        commitment: d.commitment,
+                        leaf_index: u32::MAX,
+                        source: 1,
+                    },
+                )];
+                let own = |credit| {
+                    [PqzPoolOwnDeposit {
+                        deposit_no: 0,
+                        salt: d.salt,
+                        denomination: 0,
+                        credit,
+                        creator_memo: paid.then_some(&memo[..]),
+                    }]
+                };
+                let with = own(Some((&w.key, &credit)));
+                let read = PqzPoolRecoverRead {
+                    token: &w.t,
+                    creator: modes.creator,
+                    opening: false,
+                    reads_agreed: true,
+                    next_index: Some(0),
+                    deposit_count: Some(1),
+                    leaf_page: (0, &[]),
+                    leaves: &[],
+                    deposits: &pending,
+                    own: &with,
+                    spends: &[],
+                    deliveries: &[],
+                    first_delivery: None,
+                    delivery_count: None,
+                    carries: &[],
+                    entries: &[],
+                };
+                let l = w.h.pool_recover(&read).unwrap().lines.remove(0);
+                if !genuine {
+                    assert_eq!(l.end, PqzPoolLineEnd::Dropped, "an altered credit");
+                    assert!(l.notes.is_empty() && l.entry.is_none());
+                    continue;
+                }
+                assert_eq!(l.end, PqzPoolLineEnd::Pending);
+                let n = l.notes[0];
+                assert_eq!((n.v, n.position, n.passed), (Some(AMOUNT), None, paid));
+                // the same key of the same seed opened in another store: refused before any key use
+                let again = wallet(WORDS);
+                let foreign = again.pqz_key(0, 0).unwrap();
+                let bad = own(Some((&foreign, &credit)));
+                let used = uses();
+                let bad = PqzPoolRecoverRead { own: &bad, ..read };
+                assert_eq!(
+                    w.h.pool_recover(&bad).err(),
+                    Some(Error::Argument),
+                    "another store's PQZ key"
+                );
+                assert_eq!(uses(), used, "no key used");
+                // the full handle: the same deposit, no amount; a credit handed to it is refused
+                assert_eq!(full.pool_recover(&read).err(), Some(Error::Argument));
+                let bare = own(None);
+                let f = PqzPoolRecoverRead { own: &bare, ..read };
+                let f = full.pool_recover(&f).unwrap().lines.remove(0);
+                assert_eq!((f.end, f.notes[0].v), (PqzPoolLineEnd::Pending, None));
+                assert_eq!((n.beta, n.passed), (f.notes[0].beta, f.notes[0].passed));
+                // its step 2 lands: from its entry alone, at its leaf, sealed again
+                let c = w.complete(&d, &credit, paid.then_some(&memo[..]), modes.creator, 0);
+                let leaf = w.h.prove_deposit_complete(&c).unwrap().leaf;
+                let mut landed = pending;
+                landed[0].1.leaf_index = 0;
+                let kept = l.entry.unwrap();
+                let e = [&kept.entry[..]];
+                let read = PqzPoolRecoverRead {
+                    next_index: Some(1),
+                    leaf_page: (0, core::slice::from_ref(&leaf)),
+                    deposits: &landed,
+                    own: &[],
+                    entries: &e,
+                    ..read
+                };
+                let l = w.h.pool_recover(&read).unwrap().lines.remove(0);
+                assert_eq!((l.end, l.notes[0].v), (PqzPoolLineEnd::Live, Some(AMOUNT)));
+                let again = l.entry.unwrap();
+                assert_ne!(again.entry, kept.entry, "sealed again with its leaf");
+                let e = [&again.entry[..]];
+                let read = PqzPoolRecoverRead {
+                    deposits: &[],
+                    entries: &e,
+                    ..read
+                };
+                let l = w.h.pool_recover(&read).unwrap().lines.remove(0);
+                assert_eq!(l.end, PqzPoolLineEnd::Live, "its leaf word alone");
+            }
+            assert_eq!(vectors_decrypts(), before, "nothing decrypted");
+        }
     }
 
     /// A generator that fails or leaves zeros: `Rng` for both deposits, nothing proved or signed.

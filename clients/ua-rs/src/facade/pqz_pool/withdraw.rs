@@ -297,6 +297,8 @@ pub(super) struct Note {
     /// its address: `a_0`, or `a_k` of payment KEM `version`
     pub(super) version: u64,
     pub(super) k: u32,
+    /// another owner's address: a creator's head of a passed note, which only its depositor's ragequit takes
+    pub(super) other: Option<Elem>,
 }
 
 /// The keys the relation proves (secret).
@@ -440,7 +442,7 @@ impl Leased<'_> {
     }
 
     /// `wMemo` of `w`, and `w` of a `wMemo`: XOR with the pad line's 8 bytes (PQP-0028), its own inverse.
-    fn w_memo(&self, set: PoolSet, id: &SpentId, w: [u8; 8]) -> Result<[u8; 8]> {
+    pub(super) fn w_memo(&self, set: PoolSet, id: &SpentId, w: [u8; 8]) -> Result<[u8; 8]> {
         let Derived::Bytes(pad) = self.derive(set, &Line::WMemoPad(id.clone()))? else {
             return Err(Error::Argument);
         };
@@ -450,7 +452,7 @@ impl Leased<'_> {
 
     /// The record `r` once its amount (`amount`, else its `wMemo`'s) is the one its `cw` commits to under this seed's `ρ_w`, and
     /// that `ρ_w`: the one maker of a [`CheckedStepA`] (module doc). `Argument` otherwise, nothing else derived.
-    fn checked_step_a(
+    pub(super) fn checked_step_a(
         &self,
         h: &Hash,
         t: &PqzPoolToken,
@@ -486,6 +488,7 @@ impl Leased<'_> {
             seed_leg: Zeroizing::new([0; 32]),
             version: 0,
             k: 0,
+            other: None,
         };
         Ok(match opening {
             PqzPoolOpening::PublicDeposit {
@@ -520,6 +523,7 @@ impl Leased<'_> {
                     seed_leg: o.seed_leg,
                     version: d.kem_version,
                     k: o.k,
+                    other: None,
                 }
             }
             PqzPoolOpening::Kept(s) => {
@@ -528,6 +532,7 @@ impl Leased<'_> {
                     return Err(Error::Argument);
                 }
                 Note {
+                    other: e.owner().copied(),
                     v: e.v,
                     beta: e.beta,
                     rho: e.rho,

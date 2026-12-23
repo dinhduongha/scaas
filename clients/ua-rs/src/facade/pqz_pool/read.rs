@@ -34,7 +34,9 @@ use super::delivery::{
     PqzPoolDeliveryAt, POOL_CREATOR_MEMO, POOL_KEM_CT, POOL_NO_DEPOSIT, POOL_SEALED_NOTE,
 };
 use super::derive::{nullifier, precommitment, q_of, step1_commitment, Branch, Elem, Line};
-use super::kept::{entry_form, Entry, POOL_ENTRY_LEN, POOL_ENTRY_REOPENABLE};
+use super::kept::{
+    entry_form, Entry, POOL_ENTRY_HEAD_UNKNOWN, POOL_ENTRY_LEN, POOL_ENTRY_REOPENABLE,
+};
 use super::request::PqzPoolToken;
 use super::slot::Leased;
 use super::tree::Trees;
@@ -52,7 +54,7 @@ use zeroize::Zeroizing;
 /// (100 records of 3,632 hex bytes beside 100 entries) fits `CMD_MAX`.
 pub const POOL_SCAN_MAX: usize = 100;
 /// A deposit still in the sink: its record's leaf index.
-const PENDING: u32 = u32::MAX;
+pub(super) const PENDING: u32 = u32::MAX;
 
 /// A deposit record's words a scan reads (`poolDeposits`): its `commitment`, its leaf index (2^32 − 1 while pending) and its
 /// `source` (1 hidden, 2 public).
@@ -147,7 +149,7 @@ pub struct PqzPoolScanned {
 }
 
 /// A recheck's outcome.
-enum Match {
+pub(super) enum Match {
     /// rebuilt at this leaf index (`None`: pending)
     At(Option<u32>),
     Unmatched,
@@ -156,16 +158,16 @@ enum Match {
 }
 
 /// The words of one read, by position, after the public checks.
-struct Words {
-    trees: Trees,
-    next_index: u64,
-    deposit_count: u64,
-    leaves: BTreeMap<u32, Elem>,
-    deposits: BTreeMap<u64, PqzPoolDepositWords>,
+pub(super) struct Words {
+    pub(super) trees: Trees,
+    pub(super) next_index: u64,
+    pub(super) deposit_count: u64,
+    pub(super) leaves: BTreeMap<u32, Elem>,
+    pub(super) deposits: BTreeMap<u64, PqzPoolDepositWords>,
 }
 
 /// A map of `items` by position: `Argument` for a position given twice.
-fn by_position<K: Ord + Copy, V: Copy>(items: &[(K, V)]) -> Result<BTreeMap<K, V>> {
+pub(super) fn by_position<K: Ord + Copy, V: Copy>(items: &[(K, V)]) -> Result<BTreeMap<K, V>> {
     let mut m = BTreeMap::new();
     for (k, v) in items {
         if m.insert(*k, *v).is_some() {
@@ -173,6 +175,23 @@ fn by_position<K: Ord + Copy, V: Copy>(items: &[(K, V)]) -> Result<BTreeMap<K, V
         }
     }
     Ok(m)
+}
+
+/// Each record's fields of its scheme's lengths.
+pub(super) fn records_ok(deliveries: &[PqzPoolDeliveryWords]) -> Result<()> {
+    for r in deliveries {
+        let one = (r.kem_ct.len(), r.sealed_note.len());
+        let memo = r.creator_memo.is_empty() || r.creator_memo.len() == POOL_CREATOR_MEMO;
+        let ok = match r.kem_scheme {
+            0 => one == (0, 0) && r.creator_memo.is_empty(),
+            1 => one == (POOL_KEM_CT, POOL_SEALED_NOTE) && memo,
+            _ => false,
+        };
+        if !ok {
+            return Err(Error::Argument);
+        }
+    }
+    Ok(())
 }
 
 /// Every public check, no key used (module doc).
@@ -199,18 +218,7 @@ fn checked(p: &PqzPoolPages<'_>) -> Result<Words> {
     if end > p.delivery_count {
         return Err(Error::Argument);
     }
-    for r in p.deliveries {
-        let one = (r.kem_ct.len(), r.sealed_note.len());
-        let memo = r.creator_memo.is_empty() || r.creator_memo.len() == POOL_CREATOR_MEMO;
-        let ok = match r.kem_scheme {
-            0 => one == (0, 0) && r.creator_memo.is_empty(),
-            1 => one == (POOL_KEM_CT, POOL_SEALED_NOTE) && memo,
-            _ => false,
-        };
-        if !ok {
-            return Err(Error::Argument);
-        }
-    }
+    records_ok(p.deliveries)?;
     let q = q_of(p.token.set);
     let words = p
         .leaves
@@ -237,8 +245,15 @@ fn checked(p: &PqzPoolPages<'_>) -> Result<Words> {
 }
 
 impl Words {
-    /// The entry `e`, keyed by `id`, rebuilt against these words (module doc, "rebuild").
-    fn rebuild(&self, l: &Leased<'_>, h: &Hash, e: &Entry, id: PqzPoolIdentity) -> Result<Match> {
+    /// The entry `e`, keyed by `id`, rebuilt against these words (module doc, "rebuild"); a head of unknown value, which no
+    /// leaf is rebuilt from, by the leaf word it holds.
+    pub(super) fn rebuild(
+        &self,
+        l: &Leased<'_>,
+        h: &Hash,
+        e: &Entry,
+        id: PqzPoolIdentity,
+    ) -> Result<Match> {
         // the counts decide before any word is read (X5-3)
         if e.deposit_no >= self.deposit_count {
             return Ok(Match::Unmatched);
@@ -246,14 +261,18 @@ impl Words {
         let Ok(no) = u32::try_from(e.deposit_no) else {
             return Ok(Match::Unmatched);
         };
+        let unknown = e.mark == POOL_ENTRY_HEAD_UNKNOWN;
+        let owner = || match e.owner() {
+            Some(a) => Ok(*a),
+            None => l.address(h.set, h.m, e.version, e.k),
+        };
         let at = match id {
             PqzPoolIdentity::Leaf(i) => i,
             PqzPoolIdentity::Deposit(_) => {
                 let Some(d) = self.deposits.get(&e.deposit_no) else {
                     return Ok(Match::Absent);
                 };
-                let a = l.address(h.set, h.m, e.version, e.k)?;
-                let p = Zeroizing::new(precommitment(h.set, h.m, &h.pi, &a, &e.rho)?);
+                let p = Zeroizing::new(precommitment(h.set, h.m, &h.pi, &owner()?, &e.rho)?);
                 // a leaf that matches under a deposit record that does not is no match (R2-1)
                 let sink = match d.source {
                     1 => step1_commitment(h.set, h.m, &h.pi, &p, e.beta)? == d.commitment,
@@ -276,8 +295,11 @@ impl Words {
         let Some(word) = self.leaves.get(&at) else {
             return Ok(Match::Absent);
         };
-        let a = l.address(h.set, h.m, e.version, e.k)?;
-        let leaf = h.leaf(e.v, e.beta, &self.trees.label(no), &a, &e.rho)?;
+        let leaf = if unknown {
+            e.word
+        } else {
+            h.leaf(e.v, e.beta, &self.trees.label(no), &owner()?, &e.rho)?
+        };
         Ok(if leaf == *word {
             Match::At(Some(at))
         } else {
@@ -321,6 +343,8 @@ impl Leased<'_> {
             let e = self.entry_open(t, s)?;
             let id = identity(&e);
             match w.rebuild(self, &h, &e, id)? {
+                // a recovery's head of another owner's note or of unknown value is no note of this answer
+                Match::At(_) if e.other || e.mark == POOL_ENTRY_HEAD_UNKNOWN => {}
                 Match::At(at) => {
                     if held.insert(id, ()).is_none() {
                         out.notes.push(note(&e, id, at, nf(&e, at)?));
@@ -393,6 +417,8 @@ impl Leased<'_> {
                     beta: n.beta,
                     rho: n.rho,
                     seed_leg: n.seed_leg,
+                    other: false,
+                    word: [0; 8],
                 };
                 // the leaf rebuilt before anything is reported (an opened value is the payer's word)
                 if let Match::At(at) = w.rebuild(self, &h, &e, id)? {
@@ -412,7 +438,7 @@ impl Leased<'_> {
 }
 
 /// An entry's key, read inside its seal.
-fn identity(e: &Entry) -> PqzPoolIdentity {
+pub(super) fn identity(e: &Entry) -> PqzPoolIdentity {
     if e.by_deposit {
         PqzPoolIdentity::Deposit(e.deposit_no)
     } else {

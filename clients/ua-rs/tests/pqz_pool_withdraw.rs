@@ -2231,3 +2231,240 @@ fn link_hash_rows() {
     }
     assert_eq!(n, 2);
 }
+
+// ------------------------------------------------------------------ Task 17: a recovery's heads
+
+/// A read of the pool after the withdraw `b` of the note at leaf 3: its change at leaf 5.
+#[cfg(feature = "vectors")]
+mod recovered {
+    use super::*;
+    use scaas_ua::facade::pqz_pool::{
+        PqzPoolDeliveryWords, PqzPoolDepositWords, PqzPoolEntry, PqzPoolLineEnd, PqzPoolOwnDeposit,
+        PqzPoolPaidWords, PqzPoolPayoutKeys, PqzPoolRecoverRead, PqzPoolRecovered,
+        PqzPoolSpendWords, POOL_ENTRY_HEAD, POOL_ENTRY_HEAD_UNKNOWN,
+    };
+
+    fn key_of(b: &PqzPoolWithdrawBuilt) -> [u8; 32] {
+        let n = &b.op["nullifier"];
+        keccak256(&[h(&n["w0"]), h(&n["w1"])].concat())
+    }
+    fn recover(
+        w: &World,
+        b: &PqzPoolWithdrawBuilt,
+        creator: bool,
+        paid: Option<PqzPoolPaidWords>,
+    ) -> PqzPoolRecovered {
+        let change = digest(&b.op["changeLeaf"]);
+        let leaves = [[1; 8], [2; 8], [3; 8], w.tree.path.leaf, [5; 8], change];
+        let rho = rho_of(&w.h, &w.t, &SALT);
+        let a = w.h.address(w.t.set, w.t.matrix, 0, 0).unwrap();
+        let rec = PqzPoolDepositWords {
+            commitment: H(w.t).two(7, &[], &a, &rho),
+            leaf_index: 3,
+            source: 2,
+        };
+        let deposits = [(u64::from(NO), rec)];
+        let own = [PqzPoolOwnDeposit {
+            deposit_no: NO.into(),
+            salt: SALT,
+            denomination: V,
+            credit: None,
+            creator_memo: None,
+        }];
+        let memo = &b.op["vMemo"];
+        let v_memo = digest(memo);
+        let spends = [PqzPoolSpendWords {
+            key: key_of(b),
+            kind: 1,
+            change_index: 5,
+            w: b.op.get("amount").and_then(Value::as_u64).unwrap_or(0),
+            fee: 11,
+            fee_b: 0,
+            fee_l: 0,
+            salt: h(&b.op["salt"]).try_into().unwrap(),
+            v_memo: [v_memo[0], v_memo[1]],
+            cw: [0; 8],
+            w_memo: [0; 8],
+            hidden: b.out.is_some(),
+            paid,
+        }];
+        let d = &b.op["delivery"];
+        let delivery = [PqzPoolDeliveryWords {
+            leaf_index: 5,
+            deposit_no: POOL_NO_DEPOSIT,
+            kem_scheme: 1,
+            kem_ct: h(&d["kemCt"]),
+            sealed_note: h(&d["sealedNote"]),
+            creator_memo: h(&d["creatorMemo"]),
+        }];
+        let n = usize::from(!delivery[0].kem_ct.is_empty());
+        let read = PqzPoolRecoverRead {
+            token: &w.t,
+            creator,
+            opening: false,
+            reads_agreed: true,
+            next_index: Some(6),
+            deposit_count: Some(u64::from(NO) + 1),
+            leaf_page: (0, &leaves),
+            leaves: &[],
+            deposits: &deposits,
+            own: &own,
+            spends: &spends,
+            deliveries: &delivery[..n],
+            first_delivery: Some(0),
+            delivery_count: Some(n as u64),
+            carries: &[],
+            entries: &[],
+        };
+        let r = w.h.pool_recover(&read).unwrap();
+        let f = w.h.full_view().unwrap().pool_recover(&read).unwrap();
+        assert_eq!(r.lines[0].notes, f.lines[0].notes, "the full handle's");
+        r
+    }
+    /// The tree after `b`, the path of its change.
+    fn change_tree(w: &World, b: &PqzPoolWithdrawBuilt) -> Tree {
+        let trees = Trees::new(w.t.set, w.t.matrix, &w.t.chain_uid, &w.t.token);
+        let leaf = digest(&b.op["changeLeaf"]);
+        let leaves = [[1; 8], [2; 8], [3; 8], w.tree.path.leaf, [5; 8], leaf];
+        let run = trees
+            .leaf_run(&TreeState::empty(), &[&leaves], Some(&TreeFollow::new(5)))
+            .unwrap();
+        Tree {
+            path: run.path.unwrap(),
+            roots: vec![run.root],
+            count: 6,
+        }
+    }
+
+    /// The product's own withdraw found by the recovery; its change spent from the head; the head of unknown value of the same
+    /// note refused by the same call, and the head at or above the leaf count (X5-3): no proof.
+    #[test]
+    fn change_spent_from_its_head_and_never_from_an_unknown_one() {
+        let w = world(PoolMatrix::Mds);
+        let b = w.h.prove_withdraw(&w.own(MERGED), [0xEE; 32], W).unwrap();
+        let l = recover(&w, &b, false, None).lines.remove(0);
+        assert_eq!(
+            (l.end, l.notes[1].v),
+            (PqzPoolLineEnd::Live, Some(V - W - 11))
+        );
+        let head = l.entry.unwrap();
+        let t2 = change_tree(&w, &b);
+        let run = |s: &str, count| {
+            let mut a = w.args(MERGED, &t2, PqzPoolOpening::Kept(s), None);
+            a.note.leaf_count = count;
+            w.h.prove_withdraw(&a, [0xEE; 32], 5)
+        };
+        let e = w.h.vectors_entry_fields(&w.t, &head.entry).unwrap();
+        assert_eq!(e.mark, POOL_ENTRY_HEAD);
+        let unknown = PqzPoolEntry {
+            mark: POOL_ENTRY_HEAD_UNKNOWN,
+            ..e
+        };
+        let unknown = w.h.vectors_keep_entry(&w.t, &unknown).unwrap();
+        let before = proves();
+        assert_eq!(
+            run(&unknown, 6).err(),
+            Some(Error::Argument),
+            "unknown value"
+        );
+        assert_eq!(
+            run(&head.entry, 5).err(),
+            Some(Error::Argument),
+            "the count at it"
+        );
+        assert_eq!(proves(), before, "no proof");
+        let b2 = run(&head.entry, 6).unwrap();
+        verified(9, &b2);
+        let nf = l.nullifier.unwrap();
+        assert_eq!(digest(&b2.op["nullifier"]), nf, "the live nullifier");
+    }
+
+    /// A merged hidden withdraw's `w` by re-encryption under the keys at its versions; another key, or a byte of the
+    /// ciphertext, is no payout of this seed; without the words the line waits.
+    #[test]
+    fn merged_hidden_w_read_from_its_payout() {
+        let w = world(PoolMatrix::Mds);
+        let r = w.request(3, Some(1));
+        let b =
+            w.h.prove_withdraw_hidden(&w.own(MERGED), &pay(&r), None, W)
+                .unwrap();
+        let o = b.out.as_ref().unwrap();
+        let keys = |key: &[u8]| {
+            PqzPoolPayoutKeys::read(&json!({"recipient": hx(&PAYEE_UA),
+                "keyVersion": hx(&3u64.to_be_bytes()), "pqzKey": hx(key)}))
+            .unwrap()
+        };
+        let (good, other) = (keys(&w.pk_r), keys(&w.pk_a));
+        let mut u = o.u.clone();
+        u[0] ^= 1;
+        let paid = |keys, u| {
+            Some(PqzPoolPaidWords {
+                keys,
+                u,
+                v_recipient: &o.v_recipient,
+            })
+        };
+        let l = recover(&w, &b, false, paid(&good, &o.u)).lines.remove(0);
+        assert_eq!(l.end, PqzPoolLineEnd::Live);
+        let s = l.notes[0].spent.unwrap();
+        assert_eq!((s.w, s.w_verified), (Some(W), true));
+        for (what, p) in [
+            ("another key", paid(&other, &o.u)),
+            ("a byte of u", paid(&good, &u)),
+        ] {
+            let l = recover(&w, &b, false, p).lines.remove(0);
+            assert_eq!(l.end, PqzPoolLineEnd::Dropped, "{what}");
+        }
+        let l = recover(&w, &b, false, None).lines.remove(0);
+        assert!(
+            matches!(l.end, PqzPoolLineEnd::Waiting { position: 5, .. }),
+            "no words: waiting"
+        );
+    }
+
+    /// The depositor's ragequit under `CREATOR` of the note it passed to another owner, from the head its recovery gave (PQP-0033;
+    /// carried from Task 15): the owner is the creator memo's. No other handle call spends that head.
+    #[test]
+    fn creator_ragequits_a_passed_note() {
+        let w = world(PoolMatrix::Mds);
+        let r = w.request(3, None);
+        let show = shown(&r, change_of(&CREATOR, W, 0));
+        let a = w.args(CREATOR, &w.tree, OWN, pass(&r, &show));
+        let b = w.h.prove_withdraw(&a, [0xEE; 32], W).unwrap();
+        let l = recover(&w, &b, true, None).lines.remove(0);
+        assert_eq!((l.end, l.notes[1].passed), (PqzPoolLineEnd::Live, true));
+        let head = l.entry.unwrap();
+        let t2 = change_tree(&w, &b);
+        let rq = |rules, depositor, to| PqzPoolRagequitArgs {
+            leaf: t2.path.leaf,
+            leaf_index: 5,
+            leaf_count: 6,
+            opening: PqzPoolOpening::Kept(&head.entry),
+            ..w.ragequit(rules, depositor, to)
+        };
+        let before = proves();
+        let coop = PqzPoolRagequitTo::Cooperative {
+            depositor: PAYEE_UA,
+            value: V - W - 11,
+        };
+        for (what, a) in [
+            ("as its owner", rq(CREATOR, PAYEE_UA, coop)),
+            ("LINEAGE", rq(MERGED, UA, PqzPoolRagequitTo::Public)),
+        ] {
+            assert_eq!(
+                w.h.prove_ragequit(&a).err(),
+                Some(Error::Argument),
+                "{what}"
+            );
+        }
+        let a = w.args(CREATOR, &t2, PqzPoolOpening::Kept(&head.entry), None);
+        let got = w.h.prove_withdraw(&a, [0xEE; 32], 5).err();
+        assert_eq!(got, Some(Error::Argument), "not its note to withdraw");
+        assert_eq!(proves(), before, "no proof");
+        let q =
+            w.h.prove_ragequit(&rq(CREATOR, UA, PqzPoolRagequitTo::Public))
+                .unwrap();
+        verified(12, &q);
+        assert_eq!(digest(&q.op["nullifier"]), l.nullifier.unwrap());
+    }
+}

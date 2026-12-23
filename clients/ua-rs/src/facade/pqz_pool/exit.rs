@@ -136,7 +136,7 @@ impl PqzPoolSpend {
     /// leaf count, a payout 1 or 2 not built by the depositor itself, a credit to another UA or to a key off its record, a
     /// cooperative exit whose shown depositor is not the record's; then, once the note is opened, for a note its source does not
     /// open at that leaf, another deposit number, `β` 1 under `LINEAGE`, a value of 0, a cooperative exit whose shown value
-    /// is not the note's; `PqzSetMismatch`; the payout's codes (Task 12); `Rng`, `KeyRevoked`, `InternalFault`.
+    /// is not the note's, a head of another owner's note (`poolRecover`) but by its own depositor under `CREATOR`; `PqzSetMismatch`; the payout's codes (Task 12); `Rng`, `KeyRevoked`, `InternalFault`.
     /// ```compile_fail,E0599
     /// let _ = scaas_ua::facade::pqz_pool::PqzPoolFull::prove_ragequit;
     /// ```
@@ -176,12 +176,15 @@ impl PqzPoolSpend {
                 || (note.beta && !rules.creator)
                 || note.v == 0
                 || shown_value != note.v
+                // another owner's note: its depositor's own ragequit under CREATOR, whose relation takes the address alone
+                || (note.other.is_some() && !(own && rules.creator))
             {
                 return Err(Error::Argument);
             }
             let trees = Trees::new(h.set, h.m, &t.chain_uid, &t.token);
             let label = trees.label(note.deposit_no);
-            let owner = l.spend_keys(&h, note.version, note.k)?;
+            let mut owner = l.spend_keys(&h, note.version, note.k)?;
+            owner.a = note.other.unwrap_or(owner.a);
             if h.leaf(note.v, note.beta, &label, &owner.a, &note.rho)? != a.leaf {
                 return Err(Error::Argument);
             }

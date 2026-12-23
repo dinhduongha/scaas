@@ -261,9 +261,24 @@ const GIVEN: &[(&str, &str, &str)] = &[
         "l.record_open(kind,scope,&iv,&ct)",
     ),
     (
+        "recover.rs",
+        "pool_recover",
+        "l.recover_in(p,&c)",
+    ),
+    (
         "kept.rs",
         "vectors_keep_entry",
         "l.entry_seal(t,&e)",
+    ),
+    (
+        "kept.rs",
+        "vectors_entry_fields",
+        "Ok(fields(&l.entry_open(t,s)?))",
+    ),
+    (
+        "kept.rs",
+        "vectors_entry_fields",
+        "Ok(fields(&l.entry_open(t,s)?))",
     ),
 ];
 

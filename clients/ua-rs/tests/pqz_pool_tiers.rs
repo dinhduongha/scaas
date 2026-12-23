@@ -534,16 +534,14 @@ mod v {
         );
     }
 
-    /// The spend type alone has the calls a view handle lacks (the `compile_fail` doc tests); proving and
-    /// `poolRecover` are stubs until their tasks (12, 17) and refuse (`KindUnavailable`); the signing call is `pqz_pool_typed`'s.
+    /// The spend type alone has the calls a view handle lacks (the `compile_fail` doc tests); the bare
+    /// `prove` is a stub that refuses (`KindUnavailable`); the signing call is `pqz_pool_typed`'s.
     #[test]
     fn spend_only_calls_refuse_until_built() {
         let w = wallet("pq_kat");
         let s: PqzPoolSpend = w.pqz_pool_spend([7; 32]).unwrap();
-        let f: PqzPoolFull = s.full_view().unwrap();
+        let _: PqzPoolFull = s.full_view().unwrap();
         let _: PqzPoolIncoming = s.incoming_view(None).unwrap();
         assert_eq!(s.prove().err(), Some(Error::KindUnavailable));
-        assert_eq!(s.pool_recover().err(), Some(Error::KindUnavailable));
-        assert_eq!(f.pool_recover().err(), Some(Error::KindUnavailable));
     }
 }

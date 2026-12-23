@@ -38,6 +38,8 @@ use super::request::{instance, PqzPoolToken};
 use super::slot::{Leased, PqzPoolUse};
 use super::wire::{arr, field, lengths, pool_set, KEM_PK};
 use super::withdraw::CheckedStepA;
+use crate::facade::pqz::sender_amount;
+use crate::facade::pqz_pack::unpack;
 use crate::wallet::{kem_pk_check, Error, Result};
 use pqz_ffi::opening::{leg_seed, Credit, Party, Role, SealError, Sealer};
 use pqz_ffi::pqzl::{try_enc_win, Enc, PK_BYTES};
@@ -46,6 +48,7 @@ use pqz_ffi::ProveError;
 use rand_core::{OsRng, RngCore};
 use serde_json::Value;
 use std::sync::{LazyLock, Mutex, MutexGuard};
+use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
 
 /// A caller's `salt` is a field of a build under feature `vectors` only (CLI-UAL-0025); elsewhere it is an unknown field.
@@ -364,6 +367,28 @@ impl Leased<'_> {
             opening_to,
             opening_auditor,
         })
+    }
+
+    /// The amount of this seed's own merged hidden payout (`u`, `v_r` in the stored form) to `keys` as they were at its
+    /// versions, by re-encryption (PQP-0091; nothing decrypted); `None` when it is not that encryption byte for byte.
+    pub(super) fn payout_amount(
+        &self,
+        t: &PqzPoolToken,
+        (nf, salt): (&Elem, [u8; 16]),
+        keys: &PqzPoolPayoutKeys,
+        (u, v_r): (&[u8], &[u8]),
+    ) -> Result<Option<u64>> {
+        let (Some(u), Some(v_r)) = (unpack(u), unpack(v_r)) else {
+            return Ok(None);
+        };
+        // the seed takes no amount
+        let (_, leg) = self.payout_seeds(t, &PayoutOp::Withdraw { salt, amount: 0 }, nf, keys)?;
+        let pks = std::iter::once(&keys.to)
+            .chain(&keys.auditor)
+            .map(Reader::pk);
+        let zero = encrypt(&pks.collect::<Result<Vec<_>>>()?, 0, &leg)?;
+        let (amount, same) = sender_amount(&v_r, zero.vs.first().ok_or(Error::InternalFault)?);
+        Ok(bool::from(zero.u[..].ct_eq(&u[..]) & same).then_some(amount))
     }
 
     /// [`prove`], the witness this lease's.

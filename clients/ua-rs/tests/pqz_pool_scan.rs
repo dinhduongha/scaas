@@ -826,7 +826,7 @@ fn entry_and_record_never_cross() {
         );
     }
     // a record of an entry's plaintext length has an entry's form length: refused by the associated data, not the length
-    let r = w.payee.pool_record_seal(1, &pool, &[0; 130]).unwrap();
+    let r = w.payee.pool_record_seal(1, &pool, &[0; 194]).unwrap();
     assert_eq!(r.len(), scaas_ua::facade::pqz_pool::POOL_ENTRY_LEN);
     assert_eq!(
         scan_all(&w, &w.hist, &[&r], |p| w.payee.pool_scan(p)).unwrap_err(),
@@ -866,6 +866,8 @@ fn pending_entry_sealed_again_once_landed() {
         beta: o.beta,
         rho: o.rho,
         seed_leg: o.seed_leg,
+        other: false,
+        word: [0; 8],
     };
     let k = w.payee.vectors_keep_entry(&w.t(), &pending).unwrap();
     let mut bare = w.hist.clone();
