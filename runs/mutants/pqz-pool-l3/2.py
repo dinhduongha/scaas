@@ -43,11 +43,11 @@ TASKS["2"] = [
         "pool-handle-ignores-lock",
         [
             (
-                _KEYS,
+                f"{UA}/src/facade/pqz_pool/slot.rs",
                 "        let r = self.slot.secret.with(f)??;\n",
                 "        let r = match self.slot.secret.with(|s| Zeroizing::new(s.to_vec())) {\n"
                 "            Ok(s) => f(&s),\n"
-                "            Err(_) => f(&[0; SEED + 6 * 64]),\n"
+                "            Err(_) => f(&[0; 32 + 6 * 64]),\n"
                 "        }?;\n",
             )
         ],

@@ -25,8 +25,8 @@
 //! nothing here calls the Zether pool's code. UNAUDITED.
 
 use super::derive::{q_of, Derived, Elem, Line, MemoId};
-use super::keys::{Leased, PqzPoolUse, Slot};
 use super::request::{PqzPoolPayout, PqzPoolToken};
+use super::slot::{Leased, PqzPoolUse, Slot};
 use super::wire::{pool_set, PqzPoolRequest, PqzPoolResend};
 use super::{PqzPoolFull, PqzPoolIncoming, PqzPoolSpend};
 use crate::wallet::delivery_kdf as kdf;

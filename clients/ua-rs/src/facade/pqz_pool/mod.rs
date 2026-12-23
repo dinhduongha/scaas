@@ -18,6 +18,7 @@ mod derive;
 mod keys;
 mod prove;
 mod request;
+mod slot;
 pub mod tree;
 mod typed;
 mod viewkey;
@@ -50,9 +51,9 @@ pub use derive::vectors::{
     vectors_pqz_pool_raw, vectors_pqz_pool_seed, vectors_pqz_pool_w_blocks, Out,
 };
 pub use derive::{Branch, Elem, Line, MemoId, Spent};
-pub(crate) use keys::{spend, Leased};
+pub(crate) use keys::spend;
 #[cfg(feature = "vectors")]
-pub use keys::{vectors_pqz_pool_pause_at, vectors_pqz_pool_proves, PqzPoolUse};
+pub use keys::vectors_pqz_pool_proves;
 pub use keys::{PqzPoolFull, PqzPoolIncoming, PqzPoolSpend};
 #[cfg(all(feature = "vectors", not(feature = "pqz-set-n2816-kmax65536")))]
 pub use prove::vectors::vectors_pqz_pool_prove;
@@ -68,6 +69,9 @@ pub use request::{
     pqz_key_hash, published_kem_pieces_max, PqzPoolIssueRead, PqzPoolKeyRecord, PqzPoolPayout,
     PqzPoolPublishRead, PqzPoolToken,
 };
+#[cfg(feature = "vectors")]
+pub use slot::{vectors_pqz_pool_pause_at, PqzPoolUse};
+pub(crate) use slot::{Held, Leased};
 pub use typed::{sign_asp_root, sign_ragequit, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};
 pub(crate) use viewkey::view_import;
 #[cfg(feature = "vectors")]

@@ -20,8 +20,9 @@
 //! The entries' calldata is not built here. UNAUDITED.
 use super::delivery::{POOL_CREATOR_MEMO, POOL_KEM_CT, POOL_SEALED_NOTE};
 use super::derive::{precommitment, q_of, Line};
-use super::keys::{elem, Leased, PqzPoolSpend, PqzPoolUse};
+use super::keys::{elem, PqzPoolSpend};
 use super::request::{instance, PqzPoolPayout, PqzPoolToken};
+use super::slot::{Leased, PqzPoolUse};
 use super::tree::pool_dom;
 use super::wire::PqzPoolRequest;
 use super::Elem;

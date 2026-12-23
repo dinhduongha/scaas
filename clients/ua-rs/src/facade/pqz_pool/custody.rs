@@ -24,8 +24,9 @@
 //! so a member that attests one payee and builds for another is not caught here; its attestation names it. Keeping the
 //! role-2 attestations is the SDK's sealed store (PQP-0117). PQZ ≠ Zether. UNAUDITED.
 use super::derive::{q_of, step1_commitment};
-use super::keys::{PqzPoolSpend, PqzPoolUse};
+use super::keys::PqzPoolSpend;
 use super::request::{agreed, instance, Issuing, PqzPoolPayout, PqzPoolPublishRead, PqzPoolToken};
+use super::slot::PqzPoolUse;
 use super::tree::pool_dom;
 use super::typed::{delivery_form, payee_terms, word, PqzPoolDomain};
 use super::wire::PqzPoolRequest;
@@ -42,6 +43,7 @@ use crate::wallet::{
     Error, PaymentKemRecord, PoolFamily, PqzPoolPayee, Result, Signer, TypedData,
 };
 use serde_json::{json, Value};
+use zeroize::Zeroizing;
 
 type Word = [u8; 32];
 
@@ -474,7 +476,7 @@ impl PqzPoolSpend {
         }
         let passed = creator && payee.is_some();
         let own = self.0.leased(|l| {
-            let p = l.precommitment(set, m, t, d.salt, payee)?;
+            let p = Zeroizing::new(l.precommitment(set, m, t, d.salt, payee)?);
             l.at(PqzPoolUse::Rebuild);
             Ok(match deposit {
                 PqzPoolDepositRecord::Hidden { commitment, .. } => {

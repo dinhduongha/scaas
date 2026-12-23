@@ -28,7 +28,8 @@
 //! way (`Argument`, nothing kept). `ua-rs`
 //! decides of the entries and `knownVersions` only their count and form: every dedication refusal is the SDK's. UNAUDITED.
 use super::derive::{q_of, Branch};
-use super::keys::{export_allowed, slot_buf, Leased, PqzPoolUse, Slot, INSTANCES};
+use super::keys::{export_allowed, slot_buf, INSTANCES};
+use super::slot::{Held, Leased, PqzPoolUse, Slot};
 use super::{PqzPoolFull, PqzPoolIncoming, PqzPoolSpend};
 use crate::wallet::{copied, kem_pk_of, payment_kem_seed, Error, Result, SecretStore};
 use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
@@ -453,7 +454,7 @@ pub(crate) fn view_import(
         return Err(Error::Argument);
     }
     // the parsed key, a secret of the caller's until the arena holds it: `lock()` waits for its copy too
-    let _lease = store.lease();
+    let _lease = Held::new(store.lease());
     let p = parse(bytes)?;
     copied();
     if p.ua != ua {
@@ -494,7 +495,7 @@ pub(crate) fn view_import(
         (_, 0) => Branch::Ivk,
         _ => Branch::IvkV(p.version),
     };
-    let slot = Slot::new(ua, held, store.put(&p.secret)?);
+    let slot = Slot::of_bytes(store, ua, held, &p.secret)?;
     VIEWS.with(|n| n.set(n.get() + 1));
     let handle = match held {
         Branch::Fvk => PqzPoolViewHandle::Full(PqzPoolFull(slot)),

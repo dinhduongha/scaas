@@ -42,9 +42,194 @@ fn fns_of(s: &str, name: &str) -> Vec<String> {
     out
 }
 
-/// What reaches a slot's secret without the helper is refused by its text: a handle's bytes (`.secret`), a lease taken by
-/// hand, the derivations over a seed, a new method of `Slot` (it holds the secret and no lease). A function of the module
-/// that copies a secret takes `&Leased` or this test names it.
+/// Every call `.leased(..)` of `s`: the function it is in, and what its closure gives back: the last expression, or the whole
+/// closure where that is only names (`Ok(p)`), spaces and line ends removed.
+fn leased_calls(s: &str) -> Vec<(String, String)> {
+    const CALL: &str = ".leased(";
+    let mut out = vec![];
+    for (at, _) in s.match_indices(CALL) {
+        let head = &s[..at];
+        let name = &head[head.rfind("fn ").unwrap() + 3..];
+        let name = name.split(['(', '<']).next().unwrap().to_string();
+        let mut depth = 1;
+        let body: String = s[at + CALL.len()..]
+            .chars()
+            .take_while(|c| {
+                depth += i32::from("({[".contains(*c)) - i32::from(")}]".contains(*c));
+                depth > 0
+            })
+            .filter(|c| !c.is_whitespace())
+            .collect();
+        let body = body.trim_start_matches("|l|").trim_end_matches(',');
+        let body = body
+            .strip_prefix('{')
+            .and_then(|b| b.strip_suffix('}'))
+            .unwrap_or(body);
+        let mut last = 0;
+        for (k, c) in body.char_indices() {
+            depth += i32::from("({[".contains(c)) - i32::from(")}]".contains(c));
+            if c == ';' && depth == 0 {
+                last = k + 1;
+            }
+        }
+        let tail = &body[last..];
+        let names = tail
+            .trim_start_matches("Ok")
+            .chars()
+            .all(|c| c.is_alphanumeric() || "_(),".contains(c));
+        out.push((name, if names { body } else { tail }.to_string()));
+    }
+    out
+}
+
+/// What a leased closure gives back lives on after the lease, so none is a secret: every call with what it gives (public, or a
+/// handle into the store), the test accessors last. A new call, or a call that gives back something else, fails.
+const GIVEN: &[(&str, &str, &str)] = &[
+    (
+        "custody.rs",
+        "custody_attest",
+        "Ok(l.payment_kem(k.version)?.kem_pk_hash())",
+    ),
+    (
+        "custody.rs",
+        "own_deposit",
+        r#"Ok(matchdeposit{PqzPoolDepositRecord::Hidden{commitment,..}=>{letdom=pool_dom(q_of(set),&t.chain_uid,&t.token);step1_commitment(set,m,&dom,&p,passed)?==**commitment}PqzPoolDepositRecord::Public{..}=>{letmutown=d.td.message().clone();own["precommitment"]=pool_digest(&p);own["passed"]=u8::from(passed).into();domain.typed_data("PqzPoolPublicDeposit",&own)?.digest()?==d.digest}})"#,
+    ),
+    (
+        "delivery.rs",
+        "open_delivery",
+        "Ok(PqzPoolOpened{v:note.v,beta:note.beta,deposit_no:note.deposit_no,k:note.k,})",
+    ),
+    (
+        "deposit.rs",
+        "hidden_deposit",
+        "letpre=Zeroizing::new(l.precommitment(set,m,a.token,salt,a.payee)?);letc=step1_commitment(set,m,&dom,&pre,beta)?;letd=l.deposit_delivery(set,a.token,a.payee,t.amount,beta,salt,&c)?;Ok((c,d))",
+    ),
+    (
+        "deposit.rs",
+        "prove_deposit_complete",
+        "Ok(PqzPoolDepositComplete{stmt,proof,note_in,leaf,})",
+    ),
+    (
+        "deposit.rs",
+        "public_deposit",
+        "letp=l.precommitment(set,m,t,salt,a.payee)?;letd=l.deposit_delivery(set,t,a.payee,a.denomination,beta,salt,&p)?;Ok((p,d))",
+    ),
+    (
+        "keys.rs",
+        "address",
+        "l.address(set,m,version,k)",
+    ),
+    (
+        "keys.rs",
+        "payment_kem_key",
+        "l.payment_kem(version)",
+    ),
+    (
+        "keys.rs",
+        "full_view",
+        "l.view_of(Branch::Fvk)",
+    ),
+    (
+        "keys.rs",
+        "incoming_view",
+        "l.view_of(held)",
+    ),
+    (
+        "keys.rs",
+        "payment_kem_key",
+        "l.payment_kem(version)",
+    ),
+    (
+        "keys.rs",
+        "address",
+        "l.address(set,m,version,k)",
+    ),
+    (
+        "keys.rs",
+        "payment_kem_key",
+        "l.payment_kem(version)",
+    ),
+    (
+        "keys.rs",
+        "address",
+        "l.address(set,m,version,k)",
+    ),
+    (
+        "request.rs",
+        "kem_pk",
+        "Ok(l.payment_kem(version)?.kem_pk())",
+    ),
+    (
+        "request.rs",
+        "addr",
+        "l.address(self.set,self.m,version,k)",
+    ),
+    (
+        "typed.rs",
+        "sign_public_deposit",
+        "letp=l.precommitment(set,m,t,salt,payee)?;l.at(PqzPoolUse::Rebuild);Ok(p)",
+    ),
+    (
+        "viewkey.rs",
+        "view_key_export",
+        "export(l,self.0.held,ask,|want|l.view_bytes(want))",
+    ),
+    (
+        "viewkey.rs",
+        "view_key_export",
+        "export(l,self.0.held,ask,|want|l.view_form(want))",
+    ),
+    (
+        "viewkey.rs",
+        "view_key_export",
+        "export(l,self.0.held,ask,|want|l.view_form(want))",
+    ),
+    (
+        "delivery.rs",
+        "vectors_open_note",
+        "Ok(PqzPoolNote{v:n.v,beta:n.beta,rho:*n.rho,deposit_no:n.deposit_no,seed_leg:*n.seed_leg,})",
+    ),
+    (
+        "delivery.rs",
+        "vectors_seal_os",
+        "l.seal(req,t,note.note(),anchor,id)",
+    ),
+    (
+        "delivery.rs",
+        "vectors_seal",
+        "l.seal_with(req,t,note.note(),anchor,id,m,e)",
+    ),
+    (
+        "delivery.rs",
+        "vectors_memo_open",
+        "l.memo_open(chain_uid,token,id,memo)",
+    ),
+    (
+        "keys.rs",
+        "vectors_slot",
+        "l.with(|s|Ok(s.to_vec()))",
+    ),
+    (
+        "keys.rs",
+        "vectors_derive",
+        "Ok(out(l.derive(set,line)?))",
+    ),
+    (
+        "prove.rs",
+        "vectors_payout",
+        "l.payout(t,op,nf,keys,amount)",
+    ),
+    (
+        "prove.rs",
+        "vectors_payout_leg_seed",
+        "Ok(*l.payout_seeds(t,ragequit,nf,salt,keys)?.1)",
+    ),
+];
+
+/// The compiler keeps the store handle inside `slot.rs`. This test keeps what it cannot see: a method there of `Slot` (it holds
+/// the handle and no lease), a closure that gives a secret back ([`GIVEN`]), a lease taken by hand, a derivation over a seed and
+/// a decapsulation outside the leased functions; in the module and in step 2's part of the PQZ key.
 #[test]
 fn a_secret_is_reached_through_the_helper_alone() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/facade/pqz_pool");
@@ -52,64 +237,69 @@ fn a_secret_is_reached_through_the_helper_alone() {
         .unwrap()
         .map(|e| e.unwrap().file_name().into_string().unwrap())
         .collect();
+    files.push("../pqz/step1.rs".to_string());
     files.sort();
-    assert!(files.len() >= 12 && files.contains(&"keys.rs".to_string()));
+    assert!(files.len() >= 14 && files.contains(&"slot.rs".to_string()));
+    let mut given = vec![];
     for f in &files {
         let s = code_of(&source(f));
         let count = |x: &str| s.matches(x).count();
-        // the helper takes the slot's lease; an import leases the store it is about to put its bytes in
-        let leases = usize::from(["keys.rs", "viewkey.rs"].contains(&f.as_str()));
-        assert_eq!(count(".lease()"), leases, "{f}: a lease taken by hand");
-        if f != "keys.rs" {
-            // `Parsed.secret`: the imported bytes, no slot's
-            let parsed = count("p.secret")
-                + if f == "viewkey.rs" {
-                    count(".secret\n")
-                } else {
-                    0
-                };
-            let all =
-                count(".secret.") + count(".secret)") + count(".secret,") + count(".secret\n");
-            assert!(all <= parsed, "{f}: a slot's secret read outside keys.rs");
-            assert!(
-                !s.contains("wallet::Handle") && !s.contains(" Handle,"),
-                "{f}: a store handle"
-            );
-            for x in [
-                "pool_seed(",
-                "branch(pool",
-                "derive::{at",
-                "derive::derive",
-                "derive::raw",
-            ] {
-                assert!(
-                    f == "derive.rs" || !s.contains(x),
-                    "{f}: a derivation over a seed ({x})"
-                );
-            }
+        // the helper takes the slot's lease; an import leases the store it fills, step 1 the PQZ key's: each a `Held`, whose
+        // nesting is checked
+        let by_hand = ["slot.rs", "viewkey.rs", "../pqz/step1.rs"].contains(&f.as_str());
+        assert_eq!(
+            (count(".lease()"), count("Held::new(")),
+            (usize::from(by_hand), usize::from(by_hand)),
+            "{f}: a lease taken by hand"
+        );
+        if f != "slot.rs" {
+            let handle = s.contains("wallet::Handle") || s.contains(" Handle,");
+            assert!(!handle, "{f}: a store handle");
         }
-        let on_slot: Vec<String> = fns_of(&s, "Slot");
+        let decaps = usize::from(f == "delivery.rs");
+        assert_eq!(count(".decaps("), decaps, "{f}: a decapsulation");
+        for x in [
+            "pool_seed(",
+            "branch(pool",
+            "derive::{at",
+            "derive::derive",
+            "derive::raw",
+        ] {
+            assert!(
+                ["derive.rs", "keys.rs"].contains(&f.as_str()) || !s.contains(x),
+                "{f}: a derivation over a seed ({x})"
+            );
+        }
         let allowed: &[&str] = match f.as_str() {
-            "keys.rs" => &[
-                "new",
-                "one_wallet",
-                "leased",
-                "vectors_slot",
-                "vectors_derive",
-            ],
+            "slot.rs" => &["of_seed", "of_bytes", "one_wallet", "leased"],
+            "keys.rs" => &["vectors_slot", "vectors_derive"],
             "delivery.rs" => &["open_delivery"],
             "request.rs" => &["issue_request"],
             _ => &[],
         };
         assert_eq!(
-            on_slot, allowed,
+            fns_of(&s, "Slot"),
+            allowed,
             "{f}: a method of Slot, which holds no lease"
         );
+        given.extend(leased_calls(&s).into_iter().map(|(n, t)| (f.clone(), n, t)));
     }
-    // the control: the reader finds a method, and a hand-made read of a slot
-    let bad = "impl Slot {\n    pub(super) fn leak(&self) {\n        self.secret.with(|s| s.to_vec())\n    }\n}\n";
+    let table: Vec<_> = GIVEN
+        .iter()
+        .map(|g| (g.0.to_string(), g.1.to_string(), g.2.to_string()))
+        .collect();
+    for g in &given {
+        assert!(
+            table.contains(g),
+            "a leased call that gives back what the table does not name: {g:?}"
+        );
+    }
+    assert_eq!(given.len(), table.len(), "a call gone: its row too");
+    // the control: the readers find a method, a closure's result and a closure of names whole
+    let bad = "impl Slot {\n    pub(super) fn leak(&self) {\n        self.0.leased(|l| { let r = l.rho()?; Ok(r) })\n    }\n}\n";
     assert_eq!(fns_of(bad, "Slot"), ["leak"]);
-    assert!(bad.contains(".secret."));
+    let want = ("leak".to_string(), "letr=l.rho()?;Ok(r)".to_string());
+    assert_eq!(leased_calls(bad), [want]);
 }
 
 #[cfg(all(feature = "vectors", not(feature = "pqz-set-n2816-kmax65536")))]
@@ -118,13 +308,17 @@ mod v {
     use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
     use pqz_ffi::pqzl::keygen;
     use scaas_ua::facade::pqz_pool::{
-        Elem, MemoId, PqzPoolCustodyRecord, PqzPoolCustodyShown, PqzPoolDeliveryAt,
-        PqzPoolIssueRead, PqzPoolKemRead, PqzPoolKemRecord, PqzPoolNote, PqzPoolPayoutKeys,
-        PqzPoolPayoutOp, PqzPoolPublishRead, PqzPoolRequest, PqzPoolRequestOrigin, PqzPoolSpend,
-        PqzPoolToken, PqzPoolUse, PqzPoolViewTerms, ViewKeyAsk, POOL_NO_DEPOSIT,
+        vectors_pqz_pool_pause_at, Elem, MemoId, PqzPoolCustodyRecord, PqzPoolCustodyShown,
+        PqzPoolDeliveryAt, PqzPoolIssueRead, PqzPoolKemRead, PqzPoolKemRecord, PqzPoolNote,
+        PqzPoolPayoutKeys, PqzPoolPayoutOp, PqzPoolPublishRead, PqzPoolRequest,
+        PqzPoolRequestOrigin, PqzPoolSpend, PqzPoolToken, PqzPoolUse, PqzPoolViewTerms, ViewKeyAsk,
+        POOL_NO_DEPOSIT,
     };
     use scaas_ua::ua_portable::PaymentRequestRecord;
-    use scaas_ua::wallet::{Error, PaymentKemRecord, RequestShown, Result, UaKey, Wallet};
+    use scaas_ua::wallet::{
+        vectors_before_lock_waits, vectors_pause_after_copy, Error, PaymentKemRecord, RequestShown,
+        Result, UaKey, Wallet,
+    };
     use scaas_ua::{derive_ua, keccak256};
     use serde_json::json;
 
@@ -143,6 +337,25 @@ mod v {
         let h = w.pqz_pool_spend(ua).unwrap();
         (k, ua, h)
     }
+    /// A panic inside a leased use (its hook's) ends the lease: `lock()` returns with nothing to wait for, and before it the
+    /// same thread leases again.
+    #[test]
+    fn a_panic_in_a_use_ends_its_lease() {
+        let w = wallet();
+        let h = owner(&w).2;
+        let t = token();
+        vectors_pqz_pool_pause_at(PqzPoolUse::Copy);
+        vectors_pause_after_copy(|| panic!("inside the use"));
+        let used = std::panic::AssertUnwindSafe(|| h.address(t.set, t.matrix, 1, 3));
+        let r = std::panic::catch_unwind(used);
+        assert!(r.is_err(), "control: the use panicked");
+        assert!(h.address(t.set, t.matrix, 1, 3).is_ok(), "a lease again");
+        vectors_before_lock_waits(|| panic!("lock() waits for a lease that ended"));
+        w.lock();
+        let after = h.address(t.set, t.matrix, 1, 3);
+        assert_eq!(after.err(), Some(Error::KeyRevoked));
+    }
+
     fn token() -> PqzPoolToken {
         PqzPoolToken {
             chain_uid: [0xC1; 32],
@@ -275,6 +488,10 @@ mod v {
         leased(&points[..1], spend, |h| h.payment_kem_key(1));
         leased(&points[..1], full, |h| h.payment_kem_key(1));
         leased(&points[..1], incoming, |h| h.payment_kem_key(1));
+        leased(&points[..1], spend, |h| h.full_view().map(|v| v.ua()));
+        leased(&points[..1], spend, |h| {
+            h.incoming_view(Some(2)).map(|v| v.ua())
+        });
     }
 
     /// A request issued, on each tier, and a published one signed.

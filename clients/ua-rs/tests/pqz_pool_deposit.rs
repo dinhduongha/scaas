@@ -1879,54 +1879,73 @@ fn every_call_of_a_handle_and_a_key_checks_the_store() {
 struct Locking<'a> {
     w: Arc<Wallet>,
     key: &'a UaKey,
-    in_key_ref: bool,
+    when: Asked,
+}
+/// The question a [`Locking`] signer answers with a `lock()`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Asked {
+    Store,
+    KeyRef,
+    Sign,
+}
+impl Locking<'_> {
+    fn asked(&self, what: Asked) {
+        if self.when == what {
+            self.w.lock();
+        }
+    }
 }
 impl Signer for Locking<'_> {
     fn key_ref(&self) -> KeyRef {
-        if self.in_key_ref {
-            self.w.lock();
-        }
+        self.asked(Asked::KeyRef);
         self.key.key_ref()
+    }
+    fn wallet_store(&self) -> Option<StoreId> {
+        self.asked(Asked::Store);
+        None
     }
     fn sign_request(&self, req: &SignRequest) -> Result<Vec<u8>> {
         let s = self.key.sign_request(req);
-        self.w.lock();
+        self.asked(Asked::Sign);
         s
     }
 }
-/// `call` on a thread of its own, `true` for a signature; a signer waiting on its caller's lease never answers.
-fn answers(what: &str, call: impl FnOnce() -> Result<bool> + Send + 'static) -> Result<bool> {
-    let (tx, rx) = std::sync::mpsc::channel();
-    // not scoped: a deadlocked call must not hold the test at a join
-    std::thread::spawn(move || {
-        let _ = tx.send(call());
-    });
-    rx.recv_timeout(std::time::Duration::from_secs(120))
-        .unwrap_or_else(|e| panic!("{what}: the signer's lock() waited on its caller's lease: {e}"))
+/// `call`, `true` for a signature. A `lock()` that finds a lease of its own thread fails here (feature `vectors`) instead of
+/// waiting for ever.
+fn answers(what: &str, call: impl FnOnce() -> Result<bool>) -> Result<bool> {
+    #[cfg(feature = "vectors")]
+    {
+        let what = what.to_string();
+        scaas_ua::wallet::vectors_before_lock_waits(move || {
+            panic!("{what}: the signer's lock() waited on its caller's lease")
+        });
+    }
+    let _ = what;
+    call()
 }
 
 /// Every call that asks an outside signer asks it with no lease held: it may call `lock()` on the very wallet, when asked who
-/// it is (the seed is gone then: `KeyRevoked`, nothing signed) or while it signs (the signature is given). The cosigner's
+/// it is or for its store (the seed is gone then: `KeyRevoked`, nothing signed) or while it signs (the signature is given). The cosigner's
 /// calls take no pool handle: they answer in both cases.
 #[test]
 fn a_signer_that_locks_the_wallet_does_not_deadlock() {
     if world().is_none() {
         return;
     }
-    let revoked = |in_key_ref| {
-        if in_key_ref {
-            Err(Error::KeyRevoked)
-        } else {
+    let revoked = |when| {
+        if when == Asked::Sign {
             Ok(true)
+        } else {
+            Err(Error::KeyRevoked)
         }
     };
-    for in_key_ref in [false, true] {
-        let what = |call: &str| format!("{call}, lock() in key_ref: {in_key_ref}");
+    for when in [Asked::Sign, Asked::KeyRef, Asked::Store] {
+        let what = |call: &str| format!("{call}, lock() at {when:?}");
         let locking = move |w: &World, f: &dyn Fn(&PqzPoolSigner) -> Result<bool>| {
             let by = Locking {
                 w: w._w.clone(),
                 key: &w.k,
-                in_key_ref,
+                when,
             };
             f(&PqzPoolSigner::Ua(&by))
         };
@@ -1941,7 +1960,7 @@ fn a_signer_that_locks_the_wallet_does_not_deadlock() {
                 Ok(d.signature.is_some())
             })
         });
-        assert_eq!(got, revoked(in_key_ref), "{name}");
+        assert_eq!(got, revoked(when), "{name}");
         let name = what("the public deposit");
         let got = answers(&name, move || {
             let w = world().unwrap();
@@ -1953,13 +1972,28 @@ fn a_signer_that_locks_the_wallet_does_not_deadlock() {
                 Ok(d.signature.is_some())
             })
         });
-        assert_eq!(got, revoked(in_key_ref), "{name}");
+        assert_eq!(got, revoked(when), "{name}");
+        // its inner signature by itself: the signer's id is asked again there
+        #[cfg(feature = "vectors")]
+        {
+            let name = what("the public deposit handed in");
+            let got = answers(&name, move || {
+                let w = world().unwrap();
+                let d = w.sign_public(None, LINEAGE).deposit;
+                let shown = w.public_shown(None, false);
+                locking(&w, &|by| {
+                    w.h.vectors_sign_public_deposit(&w.t, &DOMAIN, &d, None, &shown, by)
+                        .map(|_| true)
+                })
+            });
+            assert_eq!(got, revoked(when), "{name}");
+        }
 
         // an msig: the building member's attestation, then a cosigner's slot over each deposit
         let locks = move |g: &Group, key: &UaKey| Locking {
             w: g.w._w.clone(),
             key: keep(g._b.ua_key(key.kind(), 1, 0).unwrap()),
-            in_key_ref,
+            when,
         };
         let public = |g: &Group| {
             let w = &g.w;
@@ -1991,12 +2025,12 @@ fn a_signer_that_locks_the_wallet_does_not_deadlock() {
             let by = Locking {
                 w: g.w._w.clone(),
                 key: &g.w.k,
-                in_key_ref,
+                when,
             };
             let a = g.w.h.custody_attest(&by, &record, &shown)?;
             Ok(!a.attestation.signature.is_empty())
         });
-        assert_eq!(got, revoked(in_key_ref), "{name}");
+        assert_eq!(got, revoked(when), "{name}");
         let name = what("the public deposit's cosigner");
         let got = answers(&name, move || {
             let g = Group::new().unwrap();

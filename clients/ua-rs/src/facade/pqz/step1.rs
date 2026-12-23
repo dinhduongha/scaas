@@ -14,7 +14,7 @@
 //! (`pqz3k`'s handle, which proves no debit; its record beside a registry key's handle is `Argument`), each before any key use.
 //! UNAUDITED.
 use super::*;
-use crate::facade::pqz_pool::Leased;
+use crate::facade::pqz_pool::{Held, Leased};
 
 /// Op 1's own `memoHash` word to the one step 1's statement carries.
 pub(crate) type Fold = Box<dyn Fn(&Word) -> Result<Word>>;
@@ -88,7 +88,7 @@ impl PqzKey {
     /// Step 1's proof: [`PqzKey::step1_cmd`]'s op 1 with the deposit's `salt` and its `memoHash` folded.
     pub(crate) fn step1(&self, c: &PqzCmd, salt: [u8; 16], fold: Fold) -> Result<Proved> {
         // op 1 runs whole under the store's guard (`with_sk`); the lease is the pool's rule for every use of a secret
-        let _lease = self.lease();
+        let _lease = Held::new(self.lease());
         let d = Draw {
             salt: Some(salt),
             fold: Some(fold),

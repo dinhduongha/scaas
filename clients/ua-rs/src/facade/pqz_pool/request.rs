@@ -30,7 +30,7 @@
 //! published form (PQP-0115's reader: family 2, `k ≥ 1`, every `a_k` word `< q`) and passed through the payer's checks
 //! above (a note payout), then the request's own non-zero `kemPkHash` word against the key read (`KemHashMismatch`).
 //! PQZ ≠ Zether: no Zether pool code is called. UNAUDITED.
-use super::keys::Slot;
+use super::slot::Slot;
 use super::wire::{pool_set, read_bundle, PqzPoolBundle, PqzPoolRequest, PqzPoolRequestOrigin};
 use super::{PqzPoolFull, PqzPoolIncoming, PqzPoolSpend};
 use crate::ua_portable::PaymentRequestRecord;

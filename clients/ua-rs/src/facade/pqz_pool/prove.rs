@@ -32,8 +32,8 @@
 #![cfg_attr(not(feature = "vectors"), allow(dead_code))]
 
 use super::derive::{Derived, Elem, Line, Spent};
-use super::keys::{Leased, PqzPoolUse};
 use super::request::{instance, PqzPoolToken};
+use super::slot::{Leased, PqzPoolUse};
 use super::wire::{arr, field, lengths, pool_set, KEM_PK};
 use crate::wallet::{kem_pk_check, Error, Result};
 use pqz_ffi::opening::{leg_seed, Credit, Party, Role, SealError, Sealer};

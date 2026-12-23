@@ -532,7 +532,8 @@ fn sign_asp_root_as_confirmed() {
 }
 
 /// A signer is caller code: the ragequit's and the ASP root's calls hold no lease of any store (they take no handle), so one
-/// that locks its own wallet when asked who it is, and after it signed, is answered (P1-01).
+/// that locks its own wallet once it signed is answered (P1-01). A `lock()` that finds a lease fails here (feature `vectors`)
+/// instead of waiting for its own thread.
 #[test]
 fn a_signer_that_locks_its_wallet_signs_ragequit_and_asp_root() {
     struct Locking(Wallet, UaKey, KeyRef);
@@ -547,32 +548,20 @@ fn a_signer_that_locks_its_wallet_signs_ragequit_and_asp_root() {
         }
     }
     for asp in [false, true] {
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let w = wallet();
-            let k = w.ua_key(0x0131, 0, 0).unwrap();
-            let (ua, id) = (ua_of(&k), k.key_ref());
-            let c = Locking(w, k, id);
-            let by = PqzPoolSigner::Ua(&c);
-            let r = if asp {
-                sign_asp_root(&domain(), &asp_root(), &asp_shown(), &by)
-            } else {
-                sign_ragequit(
-                    &domain(),
-                    &ragequit(ua, false),
-                    PROOF,
-                    &ragequit_shown(ua, PUBLIC),
-                    &by,
-                )
-            };
-            let _ = tx.send(r.map(drop));
-        });
-        let got = rx.recv_timeout(std::time::Duration::from_secs(60));
-        assert_eq!(
-            got.expect("the signer's lock() was waited on"),
-            Ok(()),
-            "asp: {asp}"
-        );
+        let w = wallet();
+        let k = w.ua_key(0x0131, 0, 0).unwrap();
+        let (ua, id) = (ua_of(&k), k.key_ref());
+        let c = Locking(w, k, id);
+        let by = PqzPoolSigner::Ua(&c);
+        #[cfg(feature = "vectors")]
+        scaas_ua::wallet::vectors_before_lock_waits(|| panic!("the signer's lock() was waited on"));
+        let r = if asp {
+            sign_asp_root(&domain(), &asp_root(), &asp_shown(), &by)
+        } else {
+            let shown = ragequit_shown(ua, PUBLIC);
+            sign_ragequit(&domain(), &ragequit(ua, false), PROOF, &shown, &by)
+        };
+        assert_eq!(r.map(drop), Ok(()), "asp: {asp}");
     }
 }
 
