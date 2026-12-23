@@ -1862,6 +1862,10 @@ not have, the member path:
   only then signs. For `PqzTaxAuth` it computes `bodyHash` and `proofHash` from the statement body and the proof
   it is handed, never takes them as words; a cosigner that holds no seed of the payment cannot open `N`, `T`
   and `F` and is told so in their place. Combining the members' signatures into the `UASig` signs nothing.
+  **Exception:** for an `msig` buyer on a token with sealed openings this member call, and the SDK's assembly, refuse
+  `PqzTaxAuth` until the call does the cosigner's checks of
+  [MOK-0011](2026-12-23-pqz-msig-opening-keys.md#MOK-0011); until then `tax_member_checked_call` and
+  `tax_msig_uses_checked_call` ([PTX-0044](#PTX-0044)) run on a token without them.
 - **What this rule covers, plainly.** The refusal of the purpose and the struct covers the digest
   routes, the typed routes and the SDK, whose `msig` flow signs through the member call above. It does not cover
   `ua-rs`'s opaque member call: `UaKey::sign_member(structure_ua, structure_ua_msg)`, the UA signature under the
