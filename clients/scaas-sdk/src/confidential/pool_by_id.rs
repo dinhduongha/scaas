@@ -68,11 +68,10 @@ pub(crate) async fn kept_pages(
     id: &str,
     scope: &Scope,
     names: &[Name],
-    next: u64,
-    spend: u64,
+    counts: [u64; 3],
 ) -> Result<Option<Kept>, SdkError> {
     let at = shelf(sdk, id, scope).await;
-    super::kept_pages(&stored(&at).await?, names, next, spend).await
+    super::kept_pages(&stored(&at).await?, names, counts).await
 }
 
 pub(crate) async fn checkpoint(
@@ -135,11 +134,13 @@ impl Kept {
         &mut self,
         leaves: &[W],
         spends: &[[W; 3]],
+        deposits: &[[W; 2]],
         names: &[Name],
     ) -> (Vec<(Name, String)>, Vec<Name>) {
-        let before = (self.leaves.len(), self.spends.len());
+        let before = self.counts();
         self.leaves.extend_from_slice(leaves);
         self.spends.extend_from_slice(spends);
+        self.deposits.extend_from_slice(deposits);
         self.staged(before, names)
     }
 }

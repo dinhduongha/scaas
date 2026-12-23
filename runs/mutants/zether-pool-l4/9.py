@@ -8,14 +8,14 @@ TASKS["9"] = [
     (
         # an opening of another pool refused before the read a taken one makes
         "imp-refusal-skips-the-read",
-        [(_N, '    let (notes, got) = read(sdk, r, on, versions, Some(Ask::Import(&opening))).await?;', '    if fld(&opening, "token").as_str() != Some(crate::text::hex(&on.token).as_str()) {\n        return Err(SdkError::OpeningRefused);\n    }\n    let (notes, got) = read(sdk, r, on, versions, Some(Ask::Import(&opening))).await?;')],
+        [(_N, '    let (notes, got) = read(sdk, r, on, Some(Ask::Import(&opening))).await?;', '    if fld(&opening, "token").as_str() != Some(crate::text::hex(&on.token).as_str()) {\n        return Err(SdkError::OpeningRefused);\n    }\n    let (notes, got) = read(sdk, r, on, Some(Ask::Import(&opening))).await?;')],
         sdk_test(f"{_NT}::refused_import_reads_as_an_accepted_one", POOL),
         'another token: the requests tell the refusal',
     ),
     (
         # a refused opening followed by another scan
         "imp-refusal-triggers-rescan",
-        [(_N, '    let Got::Imported(at) = got else {\n        return', '    let Got::Imported(at) = got else {\n        read(sdk, r, on, versions, None).await?;\n        return')],
+        [(_N, '    let Got::Imported(at) = got else {\n        return', '    let Got::Imported(at) = got else {\n        read(sdk, r, on, None).await?;\n        return')],
         sdk_test(f"{_NT}::refused_import_reads_as_an_accepted_one", POOL),
         'the requests tell the refusal',
     ),

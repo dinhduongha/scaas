@@ -12,11 +12,12 @@ use super::*;
 use crate::confidential::pool_read::tests::fake_chain::Fake;
 use crate::confidential::pool_read::tests::{
     chain_derived, failed_read, forget, get as get_word, history, keyed, log, one, pin_row,
-    pool_fake, positions, publish, put as put_word, sdk_over, set_words, token_slots, FINAL,
+    pool_fake, positions, publish, put as put_word, register, sdk_over, sdk_with, set_words,
+    token_slots, FINAL,
 };
 use crate::confidential::pool_scan::ADVANCES;
 use crate::confidential::pool_store::by_id::{get, kept_pages, names, session};
-use crate::confidential::pool_store::ckpt_tests::{advance, reorganise};
+use crate::confidential::pool_store::ckpt_tests::{advance, reorganise, Faulty};
 use crate::vault::{ImportWords, Unlock};
 use scaas_rpc::FailureKind;
 use scaas_ua::wallet::SecretBytes;
@@ -192,8 +193,21 @@ impl W1 {
     }
     /// The same for `pq_kat` on its main set, with its Zether account `account`.
     async fn pq_kat(name: &str, at: &str, account: Option<u32>) -> W1 {
+        W1::pq_kat_in(crate::vault::store::MemoryStore::new(), name, at, account).await
+    }
+    /// The same with its items in `store`.
+    async fn pq_kat_in(
+        store: Arc<dyn crate::vault::store::SecureStore>,
+        name: &str,
+        at: &str,
+        account: Option<u32>,
+    ) -> W1 {
         let h = history(name);
-        let (s, c, token) = one(h, at, None).await;
+        let (c, token) = pool_fake(h, at, None).await;
+        let url = crate::confidential::pool_read::tests::fake_chain::serve(c.clone()).await;
+        let (class, policy) = (scaas_rpc::Class::Named, scaas_rpc::Policy::Failover);
+        let uid = h["chainUid"].as_str().unwrap();
+        let s = sdk_with(store, &[&url], class, policy, uid).await;
         let keys = crate::confidential::pool::rows_tests::load("ua/keys.json");
         let all = keys["mnemonics"].as_array().unwrap();
         let m = all.iter().find(|m| m["id"] == "pq_kat").unwrap();
@@ -793,7 +807,7 @@ async fn scan_requests_are_a_function_of_public_inputs() {
                 (c.delivery..d.delivery).collect::<Vec<_>>()
             );
             let all: Vec<Name> = w.names().await.into_iter().collect();
-            let k = kept_pages(&w.s, &w.set, &w.scope(), &all, d.next, d.spend).await;
+            let k = kept_pages(&w.s, &w.set, &w.scope(), &all, [d.next, d.spend, d.deposit]).await;
             assert!(k.unwrap().is_some(), "the kept pages' counts");
             traces.push(t.clone());
             if !holds {
@@ -820,16 +834,17 @@ async fn kept_pages_short_of_the_checkpoint_reread_from_zero() {
     let want = w.scan().await.notes;
     let (good, (c, _)) = (w.items(), w.ckpt().await);
     let all: Vec<Name> = w.names().await.into_iter().collect();
-    let k = kept_pages(&w.s, &w.set, &w.scope(), &all, c.next, c.spend)
+    let k = kept_pages(&w.s, &w.set, &w.scope(), &all, [c.next, c.spend, c.deposit])
         .await
         .unwrap()
         .unwrap();
-    for (l, s) in [(0, 0), (0, 1), (1, 0)] {
+    for (l, s, d) in [(0, 0, 0), (0, 1, 0), (1, 0, 0), (0, 0, 1)] {
         w.put_back(good.clone());
         let mut short = Kept::default();
         let (staged, _) = short.extend(
             &k.leaves[..k.leaves.len() - l],
             &k.spends[..k.spends.len() - s],
+            &k.deposits[..k.deposits.len() - d],
             &[],
         );
         let pages = all.iter().filter(|n| matches!(n, Name::Pages { .. }));
@@ -840,8 +855,8 @@ async fn kept_pages_short_of_the_checkpoint_reread_from_zero() {
         w.publish(&staged, &removed, c.clone()).await;
         forget(&w.c);
         assert_eq!(w.scan().await.notes, want);
-        assert_eq!(w.read("spends[U]", 0), l + s > 0, "{l} {s}");
-        assert_eq!(w.read("leaves[U]", 0), l + s > 0, "{l} {s}");
+        assert_eq!(w.read("spends[U]", 0), l + s + d > 0, "{l} {s} {d}");
+        assert_eq!(w.read("leaves[U]", 0), l + s + d > 0, "{l} {s} {d}");
     }
 }
 
@@ -1927,6 +1942,7 @@ fn note_states_by_tier() {
         at,
         label,
         creator,
+        depositor: None,
     };
     for (l, want) in [
         (line(false, true, LabelState::Open, None), [S::Unpassed; 3]),
@@ -1956,8 +1972,43 @@ fn note_states_by_tier() {
             [S::SpendableOlderRoot, S::Watched, S::Received],
         ),
     ] {
-        let got = [Tier::Spend, Tier::Full, Tier::Incoming].map(|t| note(t, &l).state);
+        let got =
+            [Tier::Spend, Tier::Full, Tier::Incoming].map(|t| note(t, &l, CAPACITY - 1).state);
         assert_eq!(got, want, "{l:?}");
+    }
+    // ZAP-0069: at a full tree no withdraw passes. A received `LINEAGE` note is locked, its exit the cooperative one; an
+    // own one keeps its ragequit; a received `CREATOR` one stays the depositor's to revoke. The control: one leaf less
+    let mut own = line(false, false, LabelState::Open, None);
+    own.line["outcome"] = json!("own");
+    for (l, state, exit) in [
+        (
+            line(false, false, LabelState::Open, None),
+            [
+                S::LockedForAnotherOwner,
+                S::LockedForAnotherOwner,
+                S::Received,
+            ],
+            Some(ZetherAnonExit::Cooperative),
+        ),
+        (
+            own,
+            [S::Spendable, S::Watched, S::Received],
+            Some(ZetherAnonExit::Ragequit),
+        ),
+        (
+            line(true, true, LabelState::Open, None),
+            [S::Revocable; 3],
+            None,
+        ),
+    ] {
+        for (tier, state) in [Tier::Spend, Tier::Full, Tier::Incoming]
+            .into_iter()
+            .zip(state)
+        {
+            let got = note(tier, &l, CAPACITY);
+            assert_eq!((got.state, got.exit), (state, exit), "{l:?}");
+            assert_eq!(note(tier, &l, CAPACITY - 1).exit, None, "the control");
+        }
     }
 }
 
@@ -2086,3 +2137,6 @@ mod asp;
 
 #[path = "pool_long_tests.rs"]
 mod long;
+
+#[path = "pool_state_tests.rs"]
+mod state;

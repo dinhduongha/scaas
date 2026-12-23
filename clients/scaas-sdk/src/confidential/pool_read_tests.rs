@@ -240,6 +240,21 @@ pub(crate) fn publish(c: &Fake, ua: &W, listed: &[(u64, W)]) {
     }
 }
 
+/// The UA registry's record of `ua` names the key kind `kind`.
+pub(crate) fn register(c: &Fake, ua: &W, kind: u16) {
+    let p = read_json("evm/test/v2/layout/namespaces.json")["uaStore"].clone();
+    assert_eq!(
+        (&p["labels"][0], &p["slots"][0]),
+        (&json!("records[U].kind"), &json!(0))
+    );
+    assert_eq!((&p["bytes"][0], &p["widths"][0]), (&json!(0), &json!(2)));
+    // beside it `registeredAt`, of another value
+    let mut w = [0u8; 32];
+    w[25..30].copy_from_slice(&[1, 0x20, 0x01, 0x20, 0x01]);
+    w[30..].copy_from_slice(&kind.to_be_bytes());
+    put(c, REGISTRY, &map_slot(ua, &be(0)), &w);
+}
+
 /// The fake's token now holds history `h`'s page set `name` (its words replaced, its records' code added): the pages
 /// another branch holds.
 pub(crate) fn set_words(c: &Fake, h: &Value, name: &str) {
@@ -325,6 +340,17 @@ pub(crate) async fn sdk_over(
     policy: scaas_rpc::Policy,
     uid: &str,
 ) -> Arc<Sdk> {
+    sdk_with(MemoryStore::new(), urls, class, policy, uid).await
+}
+
+/// [`sdk_over`] with its items in `store`.
+pub(crate) async fn sdk_with(
+    store: Arc<dyn crate::vault::store::SecureStore>,
+    urls: &[&str],
+    class: scaas_rpc::Class,
+    policy: scaas_rpc::Policy,
+    uid: &str,
+) -> Arc<Sdk> {
     let p = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
@@ -362,7 +388,7 @@ pub(crate) async fn sdk_over(
     Sdk::open_with_checkpoints(
         SdkConfig {
             chain_profiles: vec![p],
-            store: MemoryStore::new(),
+            store,
             authenticator: None,
             rp_id: None,
             runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),

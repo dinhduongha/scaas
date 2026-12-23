@@ -62,7 +62,7 @@ const CONTROL_PAUSE: u8 = 1 << 2;
 const BIT_PAUSE: u64 = 7;
 
 /// The slots a pause is told from: the control word, the counts of its governance bit.
-fn pause_slots() -> [W; 2] {
+pub(crate) fn pause_slots() -> [W; 2] {
     [
         REGULATED_ROOT,
         map_slot(&be(BIT_PAUSE), &add(&GOVERNANCE_ROOT, 6)),
@@ -89,6 +89,10 @@ const PINS: u32 = 3;
 /// The payment KEM records of the pool's family in the UA registry's words (`UAStore.Layout`, `namespaces.json`'s
 /// `uaStore`): `payKemHash[ua][family][version]`, `payKemList[ua][family]`.
 const FAMILY: u64 = 1;
+/// The registration record (`records[ua]`), its `kind` the low 16 bits; the kinds of several holders: MuSig2 and FROST
+/// keys, `msig`, `bls12381-multi` (CTR-UA-0011).
+const RECORDS: u64 = 0;
+const GROUP_KINDS: [u16; 6] = [0x0110, 0x0111, 0x0112, 0x0113, 0x0120, 0x0121];
 const PAY_KEM_HASH: u64 = 28;
 const PAY_KEM_LIST: u64 = 29;
 /// The most bytes of one `bytes` value a read takes (an entry, a memo, an auditor key, a credit's record), checked
@@ -341,8 +345,8 @@ struct Raw {
     resumed: bool,
     /// further runs are to come: no root was read
     more: bool,
-    /// the first run at a block for a UA: the payment KEM versions its registry lists ([`kem_versions`])
-    versions: Option<Versions>,
+    /// the first run at a block for a UA: what its registry holds of it ([`registered`])
+    registered: Option<Registered>,
     /// the first delivery record of this run: the reader's, or 0 when a version is listed that it does not know
     delivery_from: u64,
     /// what the pool's counts leave to read, from where this run starts
@@ -351,6 +355,14 @@ struct Raw {
 
 /// A UA's payment KEM versions of family 1, each with its key's hash.
 pub(crate) type Versions = BTreeMap<u64, W>;
+
+/// What the registry holds of a scanned UA.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Registered {
+    /// a UA of several holders: an `msig` or a group key (ZAP-0053: a deposit of another of them is `Unattributed`)
+    pub group: bool,
+    pub versions: Versions,
+}
 
 /// `family:version:kemPkHash`: a listed version as a checkpoint names it.
 pub(crate) fn version_key(version: u64, hash: &W) -> String {
@@ -424,14 +436,14 @@ fn malformed(at: &ReadAt<B256>, text: &str) -> ReadError {
 }
 
 /// The payment KEM versions of family 1 `ua` published, as the registry on `reg`'s line that holds it lists them, each with
-/// its `payKemHash` (ZAP-0056's Change of 2026-12-22): keyed by the reader's own UA. `None`: more than
+/// its `payKemHash` (ZAP-0056's Change of 2026-12-22), and the UA's kind: keyed by the reader's own UA. `None`: more than
 /// [`POOL_KNOWN_VERSIONS_MAX`], nothing read past the length.
-async fn kem_versions(
+async fn registered(
     pool: &EvmPool,
     at: &ReadAt<B256>,
     reg: Address,
     ua: &W,
-) -> Result<Option<Versions>, ReadError> {
+) -> Result<Option<Registered>, ReadError> {
     let (held, _) = held_at(pool, at, reg, ua).await?;
     let of = |slot: u64| map_slot(&be(FAMILY), &map_slot(ua, &be(slot)));
     let int = |w: W| u64::try_from(alloy::primitives::U256::from_be_bytes(w)).unwrap_or(u64::MAX);
@@ -450,7 +462,11 @@ async fn kem_versions(
             return Err(malformed(at, "a version list that does not hold together"));
         }
     }
-    Ok(Some(out))
+    let record = word(pool, at, held, &map_slot(ua, &be(RECORDS))).await?;
+    Ok(Some(Registered {
+        group: GROUP_KINDS.contains(&u16::from_be_bytes([record[30], record[31]])),
+        versions: out,
+    }))
 }
 
 async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, ReadError> {
@@ -491,15 +507,15 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, Re
     let code = code_within(pool, at, p.token, CODE_MAX).await?;
     let env = scaas_ua::factory::clone_env(&code).map(|(_, env)| Address::from(env.registry));
     // before any page, and so before any trial (ZAP-0056's Change of 2026-12-23 (4))
-    let versions = match (p.known, p.ua, env) {
-        (Some(_), Some(ua), Some(reg)) => match kem_versions(pool, at, reg, &ua).await? {
+    let registered = match (p.known, p.ua, env) {
+        (Some(_), Some(ua), Some(reg)) => match registered(pool, at, reg, &ua).await? {
             Some(v) => Some(v),
             None => return Ok(Got::ManyVersions),
         },
         _ => None,
     };
     let fresh = |known: &BTreeSet<String>| {
-        let mut listed = versions.iter().flatten();
+        let mut listed = registered.iter().flat_map(|r| &r.versions);
         listed.any(|(v, h)| !known.contains(&version_key(*v, h)))
     };
     // a version listed since: every delivery record from the first (ZAP-0056 (4)), whoever holds its key
@@ -758,7 +774,7 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, Re
         nonce,
         resumed,
         more,
-        versions,
+        registered,
         delivery_from,
         left,
     })))
@@ -864,8 +880,8 @@ pub(crate) struct Pages {
     pub resumed: bool,
     /// further runs are to come: these are the pool as it stood at `next_index` leaves, held to no root yet
     pub more: bool,
-    /// the first run at its block: the UA's payment KEM versions, as its registry lists them there
-    pub versions: Option<Versions>,
+    /// the first run at its block: what its registry holds of the UA there
+    pub registered: Option<Registered>,
     /// how this read was made
     pub by: ReadBy,
     pub next_index: u64,
@@ -1074,7 +1090,7 @@ impl<'a> Reader<'a> {
         };
         self.pin = Some((number, hash.0));
         if new {
-            let listed = r.versions.iter().flatten();
+            let listed = r.registered.iter().flat_map(|r| &r.versions);
             self.known.extend(listed.map(|(v, h)| version_key(*v, h)));
             self.src.stuck = match self.src.left {
                 Some(l) if r.left >= l => self.src.stuck + 1,
@@ -1235,7 +1251,7 @@ fn pages(
         from,
         resumed: r.resumed,
         more: r.more,
-        versions: r.versions,
+        registered: r.registered,
         by,
         assoc,
         asp: match &r.asp {

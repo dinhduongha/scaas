@@ -13,21 +13,25 @@
 //! - **Matching.** One pass over the spend records in their order: a nullifier is compared with every record from its
 //!   line's floor, a match hands `ua-rs` that line's entry alone, and the nullifier it gains is compared from the next
 //!   record on. One record moves one line at most once, so the pass ends. A line returned as it was stays waiting at that
-//!   record's ordinal, shown waiting and never live.
+//!   record's ordinal, shown waiting and never live. A line a ragequit ended has no live note: it goes.
 //! - **Reads.** One final read a pass, before any matching; what lies below the checkpoint comes from the kept pages. So
 //!   the requests are a function of the call, the checkpoint, the public state and the UA's versions, never of the lines.
 //! - **Rereads from position 0.** A checkpoint whose block is no longer canonical, one made by reads the current node list
 //!   and policy would not take (ARCH-POS-0031), a store whose lines, entries or kept
 //!   pages are not its checkpoint's (`linesDigest`), a head the read contradicts. Only what the reread writes again is
 //!   dropped; an imported or outgoing entry never is: proven stale it is marked unused.
-//! - **Coverage.** Per verified payment KEM version, the delivery prefix processed and the digest of the records tried
-//!   (ARCH-POS-0031), committed with the lines after the whole range succeeded; a failed run commits nothing.
+//! - **Coverage.** Per verified payment KEM version, the delivery prefix processed, and one chain of digests over the records
+//!   tried (ARCH-POS-0031): records read again are compared with it before any trial is skipped, and from the first that
+//!   differs no version counts as covered. Committed with the lines after the whole range succeeded; a failed run commits
+//!   nothing.
+//! - **Time.** The first request leaves before any line, entry or page is read from the store: its moment says nothing of
+//!   how many there are. The moment of a long read's later runs is not covered.
 
 use super::pool::{on_handle, open_set, spend, Door};
 use super::pool_asp::{classify, parse, AspList, LabelState};
 use super::pool_read::{
     accepts, asp_window_at_head, change_index, node_fault, version_key, Cursor, Pages, Reader,
-    Sources, TransferWords, Words, HIDDEN,
+    Sources, TransferWords, Words, HIDDEN, RUN,
 };
 use super::pool_scan::{
     advance, credits as credits_of, fld, import, position, received, resend, roots, Ctx, Moved,
@@ -171,8 +175,8 @@ pub enum ZetherAnonNoteState {
     NoVerifiedWitness,
     /// under `CREATOR`, received: revocable by the label's depositor until withdrawn (ZAP-0033)
     Revocable,
-    /// received under `LINEAGE`, its label excluded: the ragequit pays the depositor's line, the cooperative exit
-    /// (ZAP-0046)
+    /// received under `LINEAGE`, its label excluded (ZAP-0046) or the tree full (ZAP-0069): the ragequit pays the
+    /// depositor's line, the cooperative exit
     LockedForAnotherOwner,
     /// a deposit for another owner (ZAP-0053 "An outgoing deposit")
     Outgoing,
@@ -206,6 +210,9 @@ pub struct ZetherAnonNote {
     pub position: Option<u64>,
     /// the root deposit's label
     pub label: String,
+    /// that label's depositor, `0x` + 64 hex: who can revoke a received `CREATOR` note until it is withdrawn, the token
+    /// paused or not (ZAP-0059), and who signs the cooperative exit (none: no deposit read has the label)
+    pub depositor: Option<String>,
     /// the root's value and the live note's
     pub value: ZetherAnonAmount,
     pub live_value: ZetherAnonAmount,
@@ -221,6 +228,9 @@ pub struct ZetherAnonNote {
 pub struct ZetherAnonNotes {
     /// the final block of the last scan (none before the first)
     pub block: Option<u64>,
+    /// the end of the token's pause as of that block (unix seconds), past or not (none: not paused): while it lasts no note
+    /// can be withdrawn, and the depositor of a received `CREATOR` note can still revoke it (ZAP-0059)
+    pub paused_until: Option<u64>,
     pub notes: Vec<ZetherAnonNote>,
     /// the received hidden credits (ZAP-0053 (3)), by nullifier, read with the Zether account's key
     pub credits: Vec<ZetherAnonCredit>,
@@ -288,6 +298,8 @@ struct Line {
     label: LabelState,
     /// the pool's `ragequitMode` is `CREATOR` (constant per pool)
     creator: bool,
+    /// the label's depositor in the deposit records
+    depositor: Option<String>,
 }
 
 impl Line {
@@ -376,8 +388,11 @@ fn amount(v: &Value) -> ZetherAnonAmount {
     }
 }
 
-/// A kept line's note under its pool's modes (ZAP-0078's states), as `tier` shows it.
-fn note(tier: Tier, l: &Line) -> ZetherAnonNote {
+/// The leaves of a full tree (ZAP-0069): every withdraw reverts, only a ragequit passes.
+const CAPACITY: u64 = 1 << 32;
+
+/// A kept line's note under its pool's modes (ZAP-0078's states) in a tree of `leaves` leaves, as `tier` shows it.
+fn note(tier: Tier, l: &Line, leaves: u64) -> ZetherAnonNote {
     use ZetherAnonNoteState as S;
     let creator = l.creator;
     let line = &l.line;
@@ -408,17 +423,27 @@ fn note(tier: Tier, l: &Line) -> ZetherAnonNote {
             (state, Some(exit))
         }
         _ if creator && received.is_some() => (S::Revocable, None),
-        _ => match tier {
-            Tier::Spend if l.label == LabelState::OlderRoot => (S::SpendableOlderRoot, None),
-            Tier::Spend => (S::Spendable, None),
-            Tier::Full => (S::Watched, None),
-            Tier::Incoming => (S::Received, None),
-        },
+        _ => {
+            let full = leaves >= CAPACITY;
+            let exit = full.then_some(match received {
+                Some(_) => ZetherAnonExit::Cooperative,
+                None => ZetherAnonExit::Ragequit,
+            });
+            let state = match tier {
+                Tier::Incoming => S::Received,
+                _ if full && received.is_some() => S::LockedForAnotherOwner,
+                Tier::Spend if l.label == LabelState::OlderRoot => S::SpendableOlderRoot,
+                Tier::Spend => S::Spendable,
+                Tier::Full => S::Watched,
+            };
+            (state, exit)
+        }
     };
     ZetherAnonNote {
         root: fld(line, "root").as_u64().unwrap_or_default(),
         position: live,
         label: fld(line, "label").as_str().unwrap_or_default().to_owned(),
+        depositor: l.depositor.clone(),
         value: amount(fld(line, "v")),
         live_value: amount(fld(line, "liveV")),
         state,
@@ -460,23 +485,45 @@ fn holds<H: Door>(h: &H, version: u64, hash: &W) -> Result<bool, SdkError> {
     }
 }
 
-/// The evidence after the delivery records of `p` from the ordinal `from` on, as tried, over `prev`'s (ARCH-POS-0031): a chain,
-/// one keccak256 a record, of the evidence before it, its ordinal, its leaf index and its pointed-to bytes' hash. It names no
-/// block, so the same records give it whenever and in however many runs they are read.
-fn evidence(prev: Option<&String>, p: &Pages, from: u64) -> String {
-    let mut e = prev.cloned().unwrap_or_default();
-    for (i, (at, code)) in p.deliveries.iter().enumerate() {
-        let ordinal = p.from.delivery + i as u64;
-        if ordinal < from {
-            continue;
-        }
+/// Holds the delivery records of `p` to the evidence `ev` of the records tried, before any of them is skipped, and goes on
+/// with it to their end (ARCH-POS-0031): a chain, one keccak256 a record, of the evidence before it, its ordinal, its leaf
+/// index and its pointed-to bytes' hash. It names no block, so the same records give it whenever and in however many runs
+/// they are read. At the first value that differs, no version in `coverage`, listed or not, is covered past the last one
+/// that agreed: a record another source gave differently then may hold a note its trial missed.
+fn verify(
+    ev: &mut BTreeMap<u64, String>,
+    coverage: &mut BTreeMap<String, u64>,
+    p: &Pages,
+) -> Result<(), SdkError> {
+    let mut at = p.from.delivery;
+    let mut e = match at {
+        0 => String::new(),
+        n => ev.get(&n).cloned().ok_or(SdkError::Internal)?,
+    };
+    let mut agreed = at;
+    for (leaf, code) in &p.deliveries {
         let mut b = e.into_bytes();
-        b.extend_from_slice(&ordinal.to_be_bytes());
         b.extend_from_slice(&at.to_be_bytes());
+        b.extend_from_slice(&leaf.to_be_bytes());
         b.extend_from_slice(&scaas_ua::keccak256(code));
         e = crate::text::hex(&scaas_ua::keccak256(&b));
+        at += 1;
+        match ev.get(&at) {
+            Some(was) if *was != e => {
+                ev.retain(|n, _| *n <= agreed);
+                coverage.values_mut().for_each(|n| *n = agreed.min(*n));
+            }
+            Some(_) => agreed = at,
+            None => {}
+        }
+        if at.is_multiple_of(RUN) {
+            ev.insert(at, e.clone());
+        }
     }
-    e
+    if at > 0 {
+        ev.insert(at, e);
+    }
+    Ok(())
 }
 
 /// Every kept credit of `of`, by its nullifier.
@@ -797,6 +844,7 @@ impl State {
                 at: None,
                 label: LabelState::Open,
                 creator: p.creator,
+                depositor: None,
             };
             let nf = l.nullifier();
             self.lines.insert(root, l);
@@ -865,9 +913,10 @@ impl State {
                 position: at,
                 mark: POOL_MARK_IMPORTED,
             };
-            // ponytail: an imported entry marked unused keeps its place (ZAP-0078: never deleted), so another opening of
-            // its position is refused until a reread from 0 finds the first one's leaf; a second name if that ever happens
-            if marked(&n) {
+            // ponytail: an imported entry marked unused, before this scan or by it, keeps its place (ZAP-0078: never
+            // deleted), so another opening of its position is refused until a reread from 0 finds the first one's leaf; a
+            // second name if that ever happens
+            if marked(&n) || unused(&n).is_some_and(|u| self.written.contains(&u)) {
                 return Ok(None);
             }
             let floor = if at < first { 0 } else { passed };
@@ -878,6 +927,17 @@ impl State {
 
     /// The line at `root` as `ua-rs` returned it on the spend record `ordinal`, which matched the nullifier `nf`.
     fn moved(&mut self, root: u64, nf: &W, ordinal: u64, m: Moved) -> Result<(), SdkError> {
+        if fld(&m.line, "end") == "ragequit" {
+            // no live note is left: nothing of the line is shown, and its delivery record gives the entry again
+            // ponytail: an imported root entry stays (never deleted), so each later scan finds the line and ends it anew
+            self.end_line(root);
+            self.remove(Name::Entry {
+                root,
+                position: root,
+                mark: POOL_MARK_REOPENABLE,
+            });
+            return Ok(());
+        }
         self.move_to(root, m.entry);
         let l = self.lines.get_mut(&root).ok_or(SdkError::Internal)?;
         let mut more = fld(&m.line, "spends")
@@ -1185,36 +1245,39 @@ async fn attempt<H: Door>(
     let ckpt = checkpoint(on, &of)?;
     let stored: BTreeSet<Name> = of.names()?.into_iter().collect();
     let all: Vec<Name> = stored.iter().cloned().collect();
-    // the checkpoint with the lines and the kept pages it covers, or none of the three
-    let mut from = None;
-    // one whose inputs the current list and policy would not take is discarded too, with its pages (ARCH-POS-0031)
+    // one whose inputs the current list and policy would not take is discarded, with its pages (ARCH-POS-0031)
     let taken = match &ckpt {
         Some(c) => held_to_policy(sdk, r, c)?,
         None => false,
     };
-    if let Some(c) = ckpt.filter(|c| !fresh && taken && (c.account || y.is_none())) {
-        if let Some(st) = State::load(on, &of, &stored).await? {
-            let kept = kept_pages(&of, &all, c.next, c.spend).await?;
-            let kept = kept.filter(|_| st.digest().is_ok_and(|d| d == c.lines_digest));
-            if let (Some(k), Some(x)) = (kept, labels(&of, c.excluded.as_ref()).await?) {
-                from = Some((c, st, k, x));
-            }
-        }
-    }
-    let mark = from.as_ref().map(|(c, ..)| c.mark()).transpose()?;
+    let from = ckpt.filter(|c| !fresh && taken && (c.account || y.is_none()));
+    let mark = from.as_ref().map(Checkpoint::mark).transpose()?;
     // the versions with nothing left to try below the checkpoint; any other one listed: the delivery pages from position 0
-    let known = from.iter().flat_map(|(c, ..)| {
+    let known = from.iter().flat_map(|c| {
         let covered = c.coverage.iter().filter(|(_, n)| **n == c.delivery);
         covered.map(|(k, _)| k).chain(&c.skipped).cloned()
     });
     let known = known.collect();
     let mut reader = Reader::scan(sdk, &r.chain, &r.token, Some(ua), mark.as_ref(), known, src);
+    // the first request before the store gives any line, entry or page: its moment tells the node nothing of their count
     let Some(mut p) = reader.next(&Cursor::default()).await? else {
         return Ok(Pass::Again);
     };
-    let (start, mut st, mut kept, was_excluded) = match from.filter(|_| p.resumed) {
-        Some((c, st, k, x)) => (Some(c), st, k, x),
-        None => (None, State::new(*tier), Kept::default(), BTreeSet::new()),
+    // the checkpoint with the lines and the kept pages it covers, or every list from position 0
+    let start = from.filter(|_| p.resumed);
+    let (mut st, mut kept, was_excluded) = match &start {
+        Some(c) => {
+            let Some(st) = State::load(on, &of, &stored).await? else {
+                return Ok(Pass::Fresh);
+            };
+            let kept = kept_pages(&of, &all, [c.next, c.spend, c.deposit]).await?;
+            let kept = kept.filter(|_| st.digest().is_ok_and(|d| d == c.lines_digest));
+            let (Some(k), Some(x)) = (kept, labels(&of, c.excluded.as_ref()).await?) else {
+                return Ok(Pass::Fresh);
+            };
+            (st, k, x)
+        }
+        None => (State::new(*tier), Kept::default(), BTreeSet::new()),
     };
     let before = st.lines.clone();
     let mut paid = BTreeMap::new();
@@ -1242,7 +1305,8 @@ async fn attempt<H: Door>(
     let mut own: BTreeMap<u64, String> = BTreeMap::new();
     let mut reads = start.as_ref().map(|c| c.reads.clone()).unwrap_or_default();
     let mut excluded = was_excluded;
-    let kept_before = (kept.leaves.len(), kept.spends.len());
+    let kept_before = kept.counts();
+    let mut group = false;
     let mut outcome = Got::Nothing;
     let mut asked = ask;
     // ZAP-0056's Change of 2026-12-23: the runs of one read, each taken as a scan from where the one before it ended; its
@@ -1251,7 +1315,12 @@ async fn attempt<H: Door>(
     let mut run = 0;
     loop {
         let passed = p.from.spend;
-        for (v, hash) in p.versions.iter().flatten() {
+        // before anything is skipped as tried
+        verify(&mut ev, &mut coverage, &p)?;
+        if let Some(r) = &p.registered {
+            group = r.group;
+        }
+        for (v, hash) in p.registered.iter().flat_map(|r| &r.versions) {
             let k = version_key(*v, hash);
             if skipped.contains(&k) {
                 continue;
@@ -1314,7 +1383,7 @@ async fn attempt<H: Door>(
         };
         let public = public_nonces(chain_uid, token, ua, &p)?;
         let ctx = Ctx {
-            group: false,
+            group,
             public: &public,
             transfers: &transfers,
             credits: &credited,
@@ -1519,12 +1588,7 @@ async fn attempt<H: Door>(
         }
         for k in own.values() {
             let done = tried(&coverage, k);
-            if done == 0 {
-                ev.remove(k);
-            }
-            let e = evidence(ev.get(k), &p, done);
             coverage.insert(k.clone(), done.max(p.delivery_count));
-            ev.insert(k.clone(), e);
         }
         reads.insert(p.by.clone());
         last = p
@@ -1536,6 +1600,10 @@ async fn attempt<H: Door>(
         kept.leaves.extend_from_slice(&p.leaves);
         kept.spends
             .extend(p.spends.iter().map(|s| [s.nf, s.record, s.w_memo]));
+        // those read again behind the cursor (another `assocEpoch`) are kept already
+        let behind = (kept.deposits.len() as u64).saturating_sub(p.deposit_from) as usize;
+        let new = p.deposits.iter().skip(behind);
+        kept.deposits.extend(new.map(|d| [d.label, d.depositor]));
         if !p.more {
             break;
         }
@@ -1554,6 +1622,20 @@ async fn attempt<H: Door>(
             l.at = None;
         }
     }
+    // an opening whose note a ragequit has ended: refused, nothing of it kept
+    if let Got::Imported(root) = outcome {
+        if !st.lines.contains_key(&root) {
+            outcome = Got::Nothing;
+            let n = Name::Entry {
+                root,
+                position: root,
+                mark: POOL_MARK_IMPORTED,
+            };
+            if !stored.contains(&n) {
+                st.remove(n);
+            }
+        }
+    }
     // the window a proof is made against, for the lists kept for proving alone: read by every scan of such a pool, so the
     // requests say nothing of the lists handed
     let head_window = match p.mode {
@@ -1564,8 +1646,14 @@ async fn attempt<H: Door>(
     // --- what is kept, and the checkpoint it is kept with ---
     // under `NAMED_ASP` the label's state over the lists held of the final block's window (ZAP-0026)
     let (held, asp_refused) = asp_lists(r, &of, &p, &head_window, &all, &mut st).await?;
+    let depositors: BTreeMap<String, &W> = kept
+        .deposits
+        .iter()
+        .map(|[l, d]| (crate::text::hex(l), d))
+        .collect();
     for l in st.lines.values_mut() {
         let label = fld(&l.line, "label").as_str().unwrap_or_default();
+        l.depositor = depositors.get(label).map(|d| crate::text::hex(*d));
         l.label = match p.mode {
             NAMED_ASP => match hex_of(label) {
                 Ok(w) => classify(&w, &p.asp, &held),
@@ -1576,10 +1664,12 @@ async fn attempt<H: Door>(
             _ => LabelState::Open,
         };
     }
+    // a line found again as it was lost its record when it was replaced
+    let again = |root: &u64| st.gone.contains(&line_name(*tier, *root));
     let changed: Vec<(Name, String)> = st
         .lines
         .iter()
-        .filter(|(root, l)| before.get(root) != Some(l))
+        .filter(|(root, l)| before.get(root) != Some(l) || again(root))
         .map(|(root, l)| Ok((line_name(*tier, *root), seal(*h, tier.kind(), l)?)))
         .collect::<Result<_, SdkError>>()?;
     let (pages, replaced) = kept.staged(kept_before, if start.is_some() { &all } else { &[] });
@@ -1608,8 +1698,13 @@ async fn attempt<H: Door>(
         }
         hash
     });
+    // the chain's values a later read compares: every run's, and where each version's prefix ends
+    ev.retain(|n, _| {
+        n.is_multiple_of(RUN) || *n == p.delivery_count || coverage.values().any(|c| c == n)
+    });
     let next = Checkpoint {
         account: y.is_some(),
+        paused_until: p.paused_until,
         reads,
         skipped,
         last_delivery: last,
@@ -1637,7 +1732,12 @@ async fn attempt<H: Door>(
     .await?;
     let notes = ZetherAnonNotes {
         block: Some(p.block),
-        notes: st.lines.values().map(|l| note(*tier, l)).collect(),
+        paused_until: p.paused_until,
+        notes: st
+            .lines
+            .values()
+            .map(|l| note(*tier, l, p.next_index))
+            .collect(),
         credits: paid.into_values().collect(),
         asp_refused,
     };
@@ -1761,6 +1861,7 @@ async fn notes_on<H: Door>(
     let Some((c, st)) = held else {
         return Ok(ZetherAnonNotes {
             block: None,
+            paused_until: None,
             notes: vec![],
             credits: vec![],
             asp_refused: vec![],
@@ -1768,7 +1869,12 @@ async fn notes_on<H: Door>(
     };
     Ok(ZetherAnonNotes {
         block: Some(c.number),
-        notes: st.lines.values().map(|l| note(on.tier, l)).collect(),
+        paused_until: c.paused_until,
+        notes: st
+            .lines
+            .values()
+            .map(|l| note(on.tier, l, c.next))
+            .collect(),
         credits: credits(&of, on.h).await?.into_values().collect(),
         asp_refused: vec![],
     })

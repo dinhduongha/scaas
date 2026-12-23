@@ -279,15 +279,16 @@ async fn kept_pages_are_whole_or_none() {
     };
     let leaves: Vec<W> = (0..5_000).map(|i| w(1, i)).collect();
     let spends: Vec<[W; 3]> = (0..4_100).map(|i| [w(2, i), w(3, i), w(4, i)]).collect();
+    let deposits: Vec<[W; 2]> = (0..4_097).map(|i| [w(5, i), w(6, i)]).collect();
     let mut all: Vec<Name> = vec![];
     let mut kept = Kept::default();
     // three scans' pages: the short last item written again longer, the full ones left
-    for (l, sp) in [
-        (0..10, 0..0),
-        (10..4_097, 0..4_096),
-        (4_097..5_000, 4_096..4_100),
+    for (l, sp, d) in [
+        (0..10, 0..0, 0..1),
+        (10..4_097, 0..4_096, 1..1),
+        (4_097..5_000, 4_096..4_100, 1..4_097),
     ] {
-        let (staged, removed) = kept.extend(&leaves[l], &spends[sp], &all);
+        let (staged, removed) = kept.extend(&leaves[l], &spends[sp], &deposits[d], &all);
         for (n, t) in &staged {
             put(&s, "main", &scope, n, t).await.unwrap();
         }
@@ -296,30 +297,51 @@ async fn kept_pages_are_whole_or_none() {
         }
         all = names(&s, "main", &scope).await.unwrap();
     }
-    assert_eq!(all.len(), 4, "{all:?}");
-    let read = |all: Vec<Name>, n: u64, m: u64| {
+    assert_eq!(all.len(), 6, "{all:?}");
+    let read = |all: Vec<Name>, n: u64, m: u64, d: u64| {
         let s = s.clone();
-        async move { kept_pages(&s, "main", &scope, &all, n, m).await.unwrap() }
+        async move {
+            kept_pages(&s, "main", &scope, &all, [n, m, d])
+                .await
+                .unwrap()
+        }
     };
-    let got = read(all.clone(), 5_000, 4_100).await;
-    assert_eq!(got, Some(Kept { leaves, spends }));
-    for (n, m) in [
-        (4_999, 4_100),
-        (5_001, 4_100),
-        (5_000, 4_099),
-        (5_000, 4_101),
+    let got = read(all.clone(), 5_000, 4_100, 4_097).await;
+    assert_eq!(
+        got,
+        Some(Kept {
+            leaves,
+            spends,
+            deposits
+        })
+    );
+    for (n, m, d) in [
+        (4_999, 4_100, 4_097),
+        (5_001, 4_100, 4_097),
+        (5_000, 4_099, 4_097),
+        (5_000, 4_101, 4_097),
+        (5_000, 4_100, 4_096),
+        (5_000, 4_100, 4_098),
     ] {
-        assert_eq!(read(all.clone(), n, m).await, None, "{n} {m}");
+        assert_eq!(read(all.clone(), n, m, d).await, None, "{n} {m} {d}");
     }
     for i in 0..all.len() {
         let mut short = all.clone();
         short.remove(i);
-        assert_eq!(read(short, 5_000, 4_100).await, None, "item {i} missing");
+        assert_eq!(
+            read(short, 5_000, 4_100, 4_097).await,
+            None,
+            "item {i} missing"
+        );
     }
-    let (n, t) = pages_item(false, 4_096, &[[5; 32]; 904], 1);
+    let (n, t) = pages_item(List::Leaves, 4_096, &[[5; 32]; 904]);
     assert!(!all.contains(&n));
     put(&s, "main", &scope, &all[1], &t).await.unwrap();
-    assert_eq!(read(all, 5_000, 4_100).await, None, "an item changed");
+    assert_eq!(
+        read(all, 5_000, 4_100, 4_097).await,
+        None,
+        "an item changed"
+    );
 }
 
 /// ZAP-0078's `linesDigest` as a known answer over two fixed pairs (`u64be(2)`, then each record's and each entry's
@@ -494,24 +516,28 @@ enum Fault {
     Publish,
 }
 
+type OnGet = Box<dyn Fn(&str) + Send>;
+
 /// A store over `inner` that fails one write as [`Fault`] says, once, and counts the publications that landed; with
-/// `on_publish`, that runs once just before the next publication's write.
-struct Faulty {
+/// `on_publish`, that runs once just before the next publication's write; with `on_get`, that is told each item read.
+pub(crate) struct Faulty {
     inner: Arc<dyn SecureStore>,
     fault: Mutex<Option<Fault>>,
     entries: AtomicUsize,
     published: AtomicUsize,
     on_publish: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    pub(crate) on_get: Mutex<Option<OnGet>>,
 }
 
 impl Faulty {
-    fn over(inner: Arc<dyn SecureStore>) -> Arc<Faulty> {
+    pub(crate) fn over(inner: Arc<dyn SecureStore>) -> Arc<Faulty> {
         Arc::new(Faulty {
             inner,
             fault: Mutex::default(),
             entries: AtomicUsize::default(),
             published: AtomicUsize::default(),
             on_publish: Mutex::default(),
+            on_get: Mutex::default(),
         })
     }
     fn arm(&self, f: Fault) {
@@ -523,6 +549,9 @@ impl Faulty {
 #[async_trait::async_trait]
 impl SecureStore for Faulty {
     async fn get(&self, name: String, reason: String) -> Result<Option<StoredItem>, StoreError> {
+        if let Some(f) = &*self.on_get.lock().unwrap() {
+            f(&name);
+        }
         self.inner.get(name, reason).await
     }
     async fn put_if(
@@ -584,11 +613,7 @@ async fn sdk_on(store: Arc<dyn SecureStore>) -> Arc<Sdk> {
 fn ck(n: u64) -> Checkpoint {
     let mut cov = BTreeMap::new();
     cov.insert(format!("1:1:{}", "ab".repeat(32)), n);
-    let mut ev = BTreeMap::new();
-    ev.insert(
-        format!("1:1:{}", "ab".repeat(32)),
-        crate::text::hex(&[n as u8; 32]),
-    );
+    let ev = [(n, crate::text::hex(&[n as u8; 32]))].into();
     Checkpoint::of(
         &Mark {
             number: n,

@@ -941,7 +941,7 @@ async fn longest_names_kept_by_a_file_store() {
             mark: 5,
         },
         Name::Pages {
-            spends: false,
+            of: List::Leaves,
             from: max - 4_096,
             to: max,
             hash: long.clone(),

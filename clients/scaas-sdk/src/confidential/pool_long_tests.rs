@@ -7,23 +7,23 @@ use crate::confidential::pool_read::RUN;
 use crate::confidential::words::be;
 
 /// `w` with its byte field `label` holding `v`.
-fn with_field(mut w: W, label: &str, v: u64) -> W {
+pub(super) fn with_field(mut w: W, label: &str, v: u64) -> W {
     let (_, _, byte, width) = pin_row(label);
     let (byte, width) = (byte as usize, width as usize);
     w[32 - byte - width..32 - byte].copy_from_slice(&v.to_be_bytes()[8 - width..]);
     w
 }
 
-fn token(w: &W1) -> String {
+pub(super) fn token(w: &W1) -> String {
     w.r.token.to_ascii_lowercase()
 }
 
-fn slot(label: &str) -> W {
+pub(super) fn slot(label: &str) -> W {
     crate::confidential::pool_read::tests::pin_slot(label)
 }
 
 /// `w`'s pool holds `n` leaves: those of its page set, then `filler`'s; its newest root theirs.
-fn lengthen(w: &W1, n: u64, filler: impl Fn(u64) -> u64) {
+pub(super) fn lengthen(w: &W1, n: u64, filler: impl Fn(u64) -> u64) {
     let t = token(w);
     let counters = get_word(&w.c, &t, &slot("nextIndex"));
     let own = u64::from_be_bytes({
@@ -53,7 +53,7 @@ thread_local! {
     static OWN: core::cell::Cell<Option<u64>> = const { core::cell::Cell::new(None) };
 }
 
-async fn long(name: &str, at: &str, n: u64) -> W1 {
+pub(super) async fn long(name: &str, at: &str, n: u64) -> W1 {
     OWN.with(|o| o.set(None));
     let w = W1::over(name, at).await;
     lengthen(&w, n, |i| i);
@@ -343,7 +343,7 @@ async fn runs_do_not_tell_what_the_wallet_holds() {
 }
 
 /// Each leaf of `w`'s pool from `from` to `to` a public deposit of nobody's with a delivery nobody opens.
-fn crowd(w: &W1, from: u64, to: u64) {
+pub(super) fn crowd(w: &W1, from: u64, to: u64) {
     let t = token(w);
     let len = slot("depositLabels.length");
     let n = u64::from_be_bytes(get_word(&w.c, &t, &len)[24..].try_into().unwrap());
@@ -452,8 +452,15 @@ async fn records_behind_the_checkpoint_come_in_runs() {
         }
         let key = |v: u64| version_key(v, &w.spend().kem_pk_hash(v).unwrap());
         for v in versions {
-            assert_eq!(d.evidence[&key(*v)], c.evidence[&key(1)], "version {v}");
+            assert_eq!(d.coverage[&key(*v)], c.delivery, "version {v}");
         }
+        assert_eq!(d.evidence, c.evidence);
+        let at: Vec<u64> = c.evidence.keys().copied().collect();
+        assert_eq!(at, [RUN, c.delivery], "one value a run, one at the end");
+        // the deposits read again behind the cursor are kept once
+        let all: Vec<Name> = w.names().await.into_iter().collect();
+        let k = kept_pages(&w.s, &w.set, &w.scope(), &all, [d.next, d.spend, d.deposit]).await;
+        assert!(k.unwrap().is_some(), "the kept pages' counts");
     }
 }
 
@@ -478,7 +485,7 @@ async fn opening_in_a_later_run_is_imported_in_it() {
 
 /// A note of 7 paid to `w`'s UA under its payment KEM key of `version`, the leaf `leaf` of a [`crowd`]: the leaf, the delivery
 /// record and its code in place of nobody's, the newest root the new leaves'.
-fn pay(w: &W1, leaf: u64, version: u64) {
+pub(super) fn pay(w: &W1, leaf: u64, version: u64) {
     use scaas_ua::facade::zether_pool::wire::request_check;
     let (t, h) = (token(w), w.spend());
     let hash = h.kem_pk_hash(version).unwrap();
@@ -502,7 +509,7 @@ fn pay(w: &W1, leaf: u64, version: u64) {
 }
 
 /// The newest root of `w`'s pool as its leaves give it.
-fn reroot(w: &W1) {
+pub(super) fn reroot(w: &W1) {
     let t = token(w);
     let (_, _, byte, width) = pin_row("nextIndex");
     let c = get_word(&w.c, &t, &slot("nextIndex"));
@@ -615,7 +622,11 @@ async fn version_list_above_the_bound_refused_before_any_element() {
     publish(&w.c, &ua, &all[..max as usize]);
     forget(&w.c);
     assert_eq!(w.scan().await.notes, fresh("import_lines", "full").await);
-    assert_eq!(reg(&w), 1 + 2 * max);
+    assert_eq!(
+        reg(&w),
+        1 + 2 * max + 1,
+        "the elements and the UA's own record"
+    );
 }
 
 /// The list decides which keys a scan tries, so it is read under the decryption-read rule: a node that leaves version 2 out is

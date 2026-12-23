@@ -52,8 +52,7 @@ TASKS["B"] = [
     ("new-leaves-before-the-deposits-behind", [(_R, "        let end = match paused {", "        let end = match false {")], _BEHIND, "a new leaf before"),
     ("each-run-at-the-final-block", [(_R, "        (Some(a), _) if a.same => BlockChoice::Number(a.number),\n", "")], _ONE, "runs_stand_at_one_block"),
     ("block-replaced-under-the-pin", [(_R, "(a.same && at.hash.0 != a.hash)", "(a.same && at.hash.0 != a.hash && a.hash == [0; 32])")], _OTHER, "called `Result::unwrap_err()`"),
-    ("evidence-restarts-each-run", [(_N, "            if done == 0 {\n                ev.remove(k);", "            if done == 0 || run > 0 {\n                ev.remove(k);")], _BEHIND, "version 2"),
-    ("evidence-of-the-prefix-again", [(_N, "        if ordinal < from {\n            continue;\n        }\n", "        let _ = from;\n")], _BEHIND, "version 1"),
+    ("evidence-restarts-each-run", [(_N, "    let mut at = p.from.delivery;\n    let mut e = match at {\n        0 => String::new(),", "    let mut at = p.from.delivery;\n    let mut e = match at % RUN {\n        0 => String::new(),")], _BEHIND, "records_behind_the_checkpoint_come_in_runs"),
     ("ask-in-the-first-run", [(_N, "asked.take_if(|_| here)", "asked.take_if(|_| here || run == 0)")], _LATER, "called `Result::unwrap()`"),
     # a proof's path below the checkpoint: the kept leaves are the checkpoint's, every deposit read
     ("leaves-below-not-compared", [(_R, "        if run.state != from.tree {\n            return Err(SdkError::VaultFormat);\n        }\n", "")], _HEAD, "head_root_is_not_shown"),

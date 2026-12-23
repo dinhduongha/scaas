@@ -107,13 +107,35 @@ pub(crate) enum Name {
     AspList { root: W, hash: W },
     /// the excluded labels as of the checkpoint (public words), by their content's hash
     Labels(String),
-    /// kept pages (`spends`: the spend records, else the leaves) of the positions `from..to`, by their content's hash
+    /// kept pages of the list `of`, its positions `from..to`, by their content's hash
     Pages {
-        spends: bool,
+        of: List,
         from: u64,
         to: u64,
         hash: String,
     },
+}
+
+/// A list whose pages below the checkpoint are kept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum List {
+    /// each leaf word
+    Leaves,
+    /// each spend record's `nf`, record word and `withdrawMemos[nf]`
+    Spends,
+    /// each deposit's label and depositor
+    Deposits,
+}
+
+impl List {
+    /// Its letter in a name, and the words of one position.
+    fn of(self) -> (&'static str, usize) {
+        match self {
+            List::Leaves => ("l", 1),
+            List::Spends => ("s", 3),
+            List::Deposits => ("d", 2),
+        }
+    }
 }
 
 impl Name {
@@ -131,15 +153,9 @@ impl Name {
                 position,
                 mark,
             } => Ok(format!("u.{root}.{position}.{mark}")),
-            Name::Pages {
-                spends,
-                from,
-                to,
-                hash,
-            } if ok(hash) => Ok(format!(
-                "{}.{from}.{to}.{hash}",
-                if *spends { "s" } else { "l" }
-            )),
+            Name::Pages { of, from, to, hash } if ok(hash) => {
+                Ok(format!("{}.{from}.{to}.{hash}", of.of().0))
+            }
             Name::AspList { root, hash } => {
                 let x = |w: &W| crate::text::hex(w).trim_start_matches("0x").to_owned();
                 Ok(format!("a.{}.{}", x(root), x(hash)))
@@ -164,8 +180,12 @@ impl Name {
                 position: q.parse().ok()?,
                 mark: m.parse().ok()?,
             }),
-            (k @ ("l" | "s"), Some(f), Some(t), Some(h)) => Some(Name::Pages {
-                spends: k == "s",
+            (k @ ("l" | "s" | "d"), Some(f), Some(t), Some(h)) => Some(Name::Pages {
+                of: match k {
+                    "l" => List::Leaves,
+                    "s" => List::Spends,
+                    _ => List::Deposits,
+                },
                 from: f.parse().ok()?,
                 to: t.parse().ok()?,
                 hash: h.into(),
@@ -312,8 +332,9 @@ pub(crate) struct Checkpoint {
     pub account: bool,
     /// `family:version:kemPkHash` -> the delivery prefix processed under that key
     pub coverage: BTreeMap<String, u64>,
-    /// `family:version:kemPkHash` -> the digest of the records of that prefix as tried (ARCH-POS-0031)
-    pub evidence: BTreeMap<String, String>,
+    /// the delivery records tried, as a chain (ARCH-POS-0031): after how many of them -> its value there, at every
+    /// [`super::pool_read::RUN`]-th and at each prefix `coverage` names, so a changed record is told within a run of it
+    pub evidence: BTreeMap<u64, String>,
     /// `family:version:kemPkHash` of the listed versions whose key is not this handle's (another seed's of a group UA)
     pub skipped: BTreeSet<String>,
     /// the leaf index of the last delivery record below the checkpoint: it closes the records around a change of the next
@@ -326,6 +347,8 @@ pub(crate) struct Checkpoint {
     /// under `CHAIN_DERIVED`: the hash of the kept labels ([`Name::Labels`]) whose deposit record says `excluded` as of the
     /// checkpoint (public words), for a note found below it, whose record is not read again (ZAP-0056 "Before showing")
     pub excluded: Option<String>,
+    /// the end of the token's pause at the block (unix seconds), past or not; none: not paused
+    pub paused_until: Option<u64>,
     /// [`lines_digest`] of the scope's live and waiting lines at the commit
     pub lines_digest: String,
     /// [`names_digest`] of the scope at the commit
@@ -335,7 +358,7 @@ pub(crate) struct Checkpoint {
 /// The digest of the names among `texts` that say what is kept in clear: the pages, ASP lists and labels, each named by its
 /// content's hash, and the marks. With it the sealed checkpoint answers for them all.
 pub(crate) fn names_digest<'a>(texts: impl Iterator<Item = &'a str>) -> String {
-    let clear = |t: &&str| matches!(t.split('.').next(), Some("l" | "s" | "u" | "a" | "x"));
+    let clear = |t: &&str| matches!(t.split('.').next(), Some("l" | "s" | "d" | "u" | "a" | "x"));
     let set: BTreeSet<&str> = texts.filter(clear).collect();
     let b: Vec<u8> = set
         .iter()
@@ -379,7 +402,7 @@ impl Checkpoint {
     pub(crate) fn of(
         mark: &Mark,
         coverage: BTreeMap<String, u64>,
-        evidence: BTreeMap<String, String>,
+        evidence: BTreeMap<u64, String>,
     ) -> Checkpoint {
         let c = &mark.cursor;
         Checkpoint {
@@ -400,6 +423,7 @@ impl Checkpoint {
             last_delivery: None,
             reads: BTreeSet::new(),
             excluded: None,
+            paused_until: None,
             lines_digest: lines_digest(std::iter::empty()),
             names_digest: names_digest(std::iter::empty()),
         }
@@ -758,104 +782,114 @@ pub(crate) async fn labels(
 /// The most positions of one item of kept pages.
 const SEGMENT: usize = 4_096;
 
-/// The kept pages below a checkpoint: each leaf word, and each spend record's `nf`, record word and `withdrawMemos[nf]`.
+/// The kept pages below a checkpoint, each list as [`List`] says.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct Kept {
     pub leaves: Vec<W>,
     pub spends: Vec<[W; 3]>,
+    pub deposits: Vec<[W; 2]>,
 }
 
-fn pages_item(spends: bool, from: u64, words: &[W], width: usize) -> (Name, String) {
+/// How many positions of each list ([`Kept`]'s order).
+pub(crate) type Counts = [usize; 3];
+
+fn pages_item(of: List, from: u64, words: &[W]) -> (Name, String) {
     use base64::Engine;
     let b = words.concat();
     let hash = crate::text::hex(&scaas_ua::keccak256(&b));
     (
         Name::Pages {
-            spends,
+            of,
             from,
-            to: from + (words.len() / width) as u64,
+            to: from + (words.len() / of.of().1) as u64,
             hash: hash.trim_start_matches("0x").to_owned(),
         },
         base64::engine::general_purpose::STANDARD_NO_PAD.encode(b),
     )
 }
 
+/// The kept pages of `list` among `names`, whole: `None` as [`kept_pages`].
+async fn kept_list(
+    of: &Stored<'_>,
+    names: &[Name],
+    list: List,
+    count: u64,
+) -> Result<Option<Vec<W>>, SdkError> {
+    use base64::Engine;
+    let width = list.of().1;
+    let mut items: Vec<(u64, &Name)> = names
+        .iter()
+        .filter_map(|n| match n {
+            Name::Pages { of, from, .. } if *of == list => Some((*from, n)),
+            _ => None,
+        })
+        .collect();
+    items.sort_by_key(|(f, _)| *f);
+    let mut all: Vec<W> = vec![];
+    for (from, n) in items {
+        let Some(text) = of.get(n).await? else {
+            return Ok(None);
+        };
+        let Ok(b) = base64::engine::general_purpose::STANDARD_NO_PAD.decode(&text) else {
+            return Ok(None);
+        };
+        let ws: Vec<W> = b.chunks(32).filter_map(|c| W::try_from(c).ok()).collect();
+        if from != (all.len() / width) as u64 || pages_item(list, from, &ws).0 != *n {
+            return Ok(None);
+        }
+        all.extend(ws);
+    }
+    Ok(Some(all).filter(|a| a.len() as u64 == count * width as u64))
+}
+
 /// The kept pages among `names`, whole: `None` when the items are missing, changed, or do not hold exactly the leaves
-/// `0..next` and the spend records `0..spend` (ZAP-0078: a store fault, taken as a digest mismatch).
+/// `0..next`, the spend records `0..spend` and the deposits `0..deposit` (ZAP-0078: a store fault, taken as a digest mismatch).
 // ponytail: read whole at every scan (0.13 MB per 1,000 spends); per item when a pool passes ~10^6 records
 pub(crate) async fn kept_pages(
     of: &Stored<'_>,
     names: &[Name],
-    next: u64,
-    spend: u64,
+    [next, spend, deposit]: [u64; 3],
 ) -> Result<Option<Kept>, SdkError> {
-    use base64::Engine;
-    let mut out = [vec![], vec![]];
-    for (words, spends, count, width) in [(0, false, next, 1), (1, true, spend, 3)] {
-        let mut items: Vec<(u64, &Name)> = names
-            .iter()
-            .filter_map(|n| match n {
-                Name::Pages {
-                    spends: s, from, ..
-                } if *s == spends => Some((*from, n)),
-                _ => None,
-            })
-            .collect();
-        items.sort_by_key(|(f, _)| *f);
-        let Some(all) = out.get_mut(words) else {
-            return Err(SdkError::Internal);
-        };
-        for (from, n) in items {
-            let Some(text) = of.get(n).await? else {
-                return Ok(None);
-            };
-            let Ok(b) = base64::engine::general_purpose::STANDARD_NO_PAD.decode(&text) else {
-                return Ok(None);
-            };
-            let ws: Vec<W> = b.chunks(32).filter_map(|c| W::try_from(c).ok()).collect();
-            if from != (all.len() / width) as u64 || pages_item(spends, from, &ws, width).0 != *n {
-                return Ok(None);
-            }
-            all.extend(ws);
-        }
-        if all.len() as u64 != count * width as u64 {
-            return Ok(None);
-        }
-    }
-    let [leaves, spends] = out;
+    let Some(leaves) = kept_list(of, names, List::Leaves, next).await? else {
+        return Ok(None);
+    };
+    let Some(spends) = kept_list(of, names, List::Spends, spend).await? else {
+        return Ok(None);
+    };
+    let Some(deposits) = kept_list(of, names, List::Deposits, deposit).await? else {
+        return Ok(None);
+    };
     Ok(Some(Kept {
         leaves,
         spends: spends.as_chunks::<3>().0.to_vec(),
+        deposits: deposits.as_chunks::<2>().0.to_vec(),
     }))
 }
 
 impl Kept {
-    /// The items that keep the leaves and the spend records after the first `(l0, s0)`, which `names` keep: the short last item
+    pub(crate) fn counts(&self) -> Counts {
+        [self.leaves.len(), self.spends.len(), self.deposits.len()]
+    }
+
+    /// The items that keep what each list holds after its first `was` positions, which `names` keep: the short last item
     /// of each list written again longer under a new name, and the names it replaces.
-    pub(crate) fn staged(
-        &self,
-        (l0, s0): (usize, usize),
-        names: &[Name],
-    ) -> (Vec<(Name, String)>, Vec<Name>) {
+    pub(crate) fn staged(&self, was: Counts, names: &[Name]) -> (Vec<(Name, String)>, Vec<Name>) {
         let (mut staged, mut removed) = (vec![], vec![]);
-        for (spends, was, now) in [
-            (false, l0, self.leaves.len()),
-            (true, s0, self.spends.len()),
-        ] {
+        let lists = [List::Leaves, List::Spends, List::Deposits];
+        for ((list, was), now) in lists.into_iter().zip(was).zip(self.counts()) {
             if was == now {
                 continue;
             }
             let from = was - was % SEGMENT;
-            removed.extend(names.iter().filter(|n| matches!(n, Name::Pages { spends: s, from: f, .. } if *s == spends && *f == from as u64)).cloned());
+            removed.extend(names.iter().filter(|n| matches!(n, Name::Pages { of, from: f, .. } if *of == list && *f == from as u64)).cloned());
             for at in (from..now).step_by(SEGMENT) {
-                let end = now.min(at + SEGMENT);
-                staged.push(if spends {
-                    let ws = self.spends.get(at..end).unwrap_or_default().concat();
-                    pages_item(true, at as u64, &ws, 3)
-                } else {
-                    let ws = self.leaves.get(at..end).unwrap_or_default();
-                    pages_item(false, at as u64, ws, 1)
-                });
+                let r = at..now.min(at + SEGMENT);
+                let ws = match list {
+                    List::Leaves => self.leaves.get(r).unwrap_or_default().to_vec(),
+                    List::Spends => self.spends.get(r).unwrap_or_default().concat(),
+                    List::Deposits => self.deposits.get(r).unwrap_or_default().concat(),
+                };
+                staged.push(pages_item(list, at as u64, &ws));
             }
         }
         (staged, removed)
