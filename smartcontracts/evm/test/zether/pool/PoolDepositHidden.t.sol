@@ -35,7 +35,7 @@ contract PoolDepositHiddenTest is PoolEntryBase {
     /// Row 0's whole call (`gasTotalUsed`, the token's first deposit, bundle mode), measured. §10's estimate beside it:
     /// ≈ 7.52 M regular (transfer 3.98, Schnorr 0.15, verify 0.49, Σ 0.08, PoK 0.06, insert 2.69, ...) + ≈ 2.6 M state
     /// ≈ 10.1 M; the token's first deposit ≈ 13.5 M.
-    uint256 constant GAS_DEPOSIT_HIDDEN = 6_059_419; // Task 25d: 6,059,441 -> 6,059,419 (the registry's dispatch)
+    uint256 constant GAS_DEPOSIT_HIDDEN = 6_058_774; // Task 18b: 6,059,419 -> 6,058,774 (the record's word, one store of four)
     uint64 constant SANCTIONED = 1 << 16;
     /// a stale deposit's whole call, measured; the depositor's Schnorr verify alone adds more (EIP-2537 MSMs)
     uint256 constant CHEAP = 200_000;
@@ -84,6 +84,13 @@ contract PoolDepositHiddenTest is PoolEntryBase {
         assertEq(d.entryRef, r.entryRef, "ref = entryRef");
         assertEq(d.source, 1, "source hidden");
         assertEq(d.leafIndex, 0);
+        assertEq(d.sendCounter, r.m.sendCounter, "the signed counter, before the increment (ZAP-0010)");
+        (, ZetherPoolTypes.ZetherPoolDepositRecord[] memory page) = IZetherPool(r.t).poolDeposits(0, 1);
+        assertEq(page[0].sendCounter, r.m.sendCounter, "the page's");
+        bytes32 slot = keccak256(abi.encode(label, uint256(ZetherPoolStore.SLOT) + 72));
+        assertEq(
+            uint64(uint256(vm.load(r.t, bytes32(uint256(slot) + 2))) >> 80), r.m.sendCounter, "slot three, byte 10"
+        );
         assertEq(IZetherPool(r.t).poolLeaves(0, 1)[0], r.leaf);
         assertEq(IZetherPool(r.t).poolNextIndex(), 1, "one leaf");
         assertEq(IZetherPool(r.t).poolDepositCount(), 1, "one label");

@@ -865,6 +865,13 @@ contract PoolStateVectorsTest is PoolEntryBase {
             assertEq(uint32(w2), r.leafIndex, "leafIndex");
             assertEq(uint32(w2 >> 32), r.depositIndex, "depositIndex");
             assertEq(uint8(w2 >> 64), r.source, "source");
+            assertEq(uint64(w2 >> 80), r.sendCounter, "sendCounter at byte 10");
+            if (r.source == ZetherPoolTypes.SOURCE_HIDDEN) {
+                assertEq(_labelOf(t, r.depositor, r.sendCounter), labels[i], "the label from the stored counter");
+                assertEq(_entryRefOf(t, r.depositor, r.sendCounter), r.entryRef, "entryRef from the stored counter");
+            } else {
+                assertEq(r.sendCounter, 0, "no sender counter on a public deposit");
+            }
         }
     }
 
