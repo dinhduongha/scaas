@@ -280,7 +280,7 @@ pub use uasig::{
 #[cfg(feature = "wallet")]
 pub use vault::{check_passphrase, PrfEnvelope, Unlock, Vault};
 #[cfg(feature = "vectors")]
-pub use vectors::{vectors_chunks_released, vectors_pause_after_copy};
+pub use vectors::{vectors_before_lock_waits, vectors_chunks_released, vectors_pause_after_copy};
 #[cfg(feature = "wallet")]
 pub use webauthn::{webauthn_assertion, webauthn_challenge, WEBAUTHN_MAX_ASSERTION};
 #[cfg(feature = "wallet")]
@@ -1630,6 +1630,11 @@ mod vectors {
     /// (T21 L82).
     pub fn vectors_pause_after_copy(f: impl FnOnce() + 'static) {
         store::vectors::pause_after_copy(f)
+    }
+
+    /// `f` runs once, on this thread, when its next `lock()` finds a leased operation in flight, just before it waits for it.
+    pub fn vectors_before_lock_waits(f: impl FnOnce() + 'static) {
+        store::vectors::before_lock_waits(f)
     }
 
     impl Wallet {

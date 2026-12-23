@@ -50,9 +50,9 @@ pub use derive::vectors::{
     vectors_pqz_pool_raw, vectors_pqz_pool_seed, vectors_pqz_pool_w_blocks, Out,
 };
 pub use derive::{Branch, Elem, Line, MemoId, Spent};
-pub(crate) use keys::spend;
+pub(crate) use keys::{spend, Leased};
 #[cfg(feature = "vectors")]
-pub use keys::vectors_pqz_pool_proves;
+pub use keys::{vectors_pqz_pool_pause_at, vectors_pqz_pool_proves, PqzPoolUse};
 pub use keys::{PqzPoolFull, PqzPoolIncoming, PqzPoolSpend};
 #[cfg(all(feature = "vectors", not(feature = "pqz-set-n2816-kmax65536")))]
 pub use prove::vectors::vectors_pqz_pool_prove;

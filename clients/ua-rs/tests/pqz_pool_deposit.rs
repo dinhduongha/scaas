@@ -7,6 +7,8 @@
 // a build without a pool makes no deposit: every command refuses there (controller call 8, Task 22's test)
 #![cfg(not(feature = "pqz-set-n2816-kmax65536"))]
 #![allow(clippy::too_many_arguments)]
+#[cfg(feature = "vectors")]
+mod lock_during;
 mod pqz_chain;
 use pqz_chain::*;
 use pqz_ffi::pool::hash::{self as ph, PoolMatrix, PoolSet};
@@ -30,6 +32,7 @@ use scaas_ua::wallet::{
 use scaas_ua::{derive_ua, keccak256, purpose_tag, ua_message};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use std::sync::Arc;
 
 const WORDS: &str = "legal winner thank year wave sausage worth useful legal winner thank yellow";
 const PAYEE: &str =
@@ -140,7 +143,7 @@ fn uses() -> (usize, usize, usize, usize) {
 struct World {
     set: PoolSet,
     t: PqzPoolToken,
-    _w: Wallet,
+    _w: Arc<Wallet>,
     k: UaKey,
     ua: Word,
     h: PqzPoolSpend,
@@ -188,7 +191,7 @@ fn world_of(matrix: PoolMatrix, ua: Option<Word>) -> Option<World> {
         set,
         t: token(set, matrix),
         h: w.pqz_pool_spend(ua).unwrap(),
-        _w: w,
+        _w: Arc::new(w),
         k,
         ua,
         key,
@@ -1621,6 +1624,177 @@ fn cosign_public_deposit_over_the_attestation() {
     assert_eq!(c.count(), 1);
 }
 
+// ------------------------------------------------------------------ an outside signer and the store's lease (P1-01)
+
+/// A signer that calls `lock()` on the wallet of the handle it signs for: when asked who it is, or once it signed.
+struct Locking<'a> {
+    w: Arc<Wallet>,
+    key: &'a UaKey,
+    in_key_ref: bool,
+}
+impl Signer for Locking<'_> {
+    fn key_ref(&self) -> KeyRef {
+        if self.in_key_ref {
+            self.w.lock();
+        }
+        self.key.key_ref()
+    }
+    fn sign_request(&self, req: &SignRequest) -> Result<Vec<u8>> {
+        let s = self.key.sign_request(req);
+        self.w.lock();
+        s
+    }
+}
+/// `call` on a thread of its own, `true` for a signature; a signer waiting on its caller's lease never answers.
+fn answers(what: &str, call: impl FnOnce() -> Result<bool> + Send + 'static) -> Result<bool> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    // not scoped: a deadlocked call must not hold the test at a join
+    std::thread::spawn(move || {
+        let _ = tx.send(call());
+    });
+    rx.recv_timeout(std::time::Duration::from_secs(120))
+        .unwrap_or_else(|e| panic!("{what}: the signer's lock() waited on its caller's lease: {e}"))
+}
+
+/// Every call that asks an outside signer asks it with no lease held: it may call `lock()` on the very wallet, when asked who
+/// it is (the seed is gone then: `KeyRevoked`, nothing signed) or while it signs (the signature is given). The cosigner's
+/// calls take no pool handle: they answer in both cases.
+#[test]
+fn a_signer_that_locks_the_wallet_does_not_deadlock() {
+    if world().is_none() {
+        return;
+    }
+    let revoked = |in_key_ref| {
+        if in_key_ref {
+            Err(Error::KeyRevoked)
+        } else {
+            Ok(true)
+        }
+    };
+    for in_key_ref in [false, true] {
+        let what = |call: &str| format!("{call}, lock() in key_ref: {in_key_ref}");
+        let locking = move |w: &World, f: &dyn Fn(&PqzPoolSigner) -> Result<bool>| {
+            let by = Locking {
+                w: w._w.clone(),
+                key: &w.k,
+                in_key_ref,
+            };
+            f(&PqzPoolSigner::Ua(&by))
+        };
+        let name = what("step 1");
+        let got = answers(&name, move || {
+            let w = world().unwrap();
+            let (t, account) = (w.terms(), w.c.own(&w.ua, 16));
+            let a = w.args(&account, t, None, LINEAGE);
+            let shown = w.shown(t, None, LINEAGE, false);
+            locking(&w, &|by| {
+                let d = w.h.prove_and_sign_hidden_deposit(&a, &shown, Some(by))?;
+                Ok(d.signature.is_some())
+            })
+        });
+        assert_eq!(got, revoked(in_key_ref), "{name}");
+        let name = what("the public deposit");
+        let got = answers(&name, move || {
+            let w = world().unwrap();
+            let shown = w.public_shown(None, false);
+            locking(&w, &|by| {
+                let a = w.public(None, LINEAGE);
+                let d =
+                    w.h.seal_and_sign_public_deposit(&a, &shown, &[], Some(by))?;
+                Ok(d.signature.is_some())
+            })
+        });
+        assert_eq!(got, revoked(in_key_ref), "{name}");
+
+        // an msig: the building member's attestation, then a cosigner's slot over each deposit
+        let locks = move |g: &Group, key: &UaKey| Locking {
+            w: g.w._w.clone(),
+            key: keep(g._b.ua_key(key.kind(), 1, 0).unwrap()),
+            in_key_ref,
+        };
+        let public = |g: &Group| {
+            let w = &g.w;
+            let shown = w.public_shown(None, false);
+            keep(
+                w.h.seal_and_sign_public_deposit(&w.public(None, LINEAGE), &shown, &[], None)
+                    .unwrap(),
+            )
+        };
+        let name = what("the attestation");
+        let got = answers(&name, move || {
+            let g = Group::new().unwrap();
+            let d = public(&g);
+            let record = PqzPoolCustodyRecord::Deposit {
+                token: &g.w.t,
+                domain: &DOMAIN,
+                deposit: PqzPoolDepositRecord::Public {
+                    deposit: &d.deposit,
+                },
+                payee: None,
+                creator: false,
+            };
+            let shown = PqzPoolCustodyShown {
+                msig: g.w.ua,
+                member: ua_of(&g.w.k),
+                role: 1,
+                payee: None,
+            };
+            let by = Locking {
+                w: g.w._w.clone(),
+                key: &g.w.k,
+                in_key_ref,
+            };
+            let a = g.w.h.custody_attest(&by, &record, &shown)?;
+            Ok(!a.attestation.signature.is_empty())
+        });
+        assert_eq!(got, revoked(in_key_ref), "{name}");
+        let name = what("the public deposit's cosigner");
+        let got = answers(&name, move || {
+            let g = Group::new().unwrap();
+            let d = public(&g);
+            let v = g.verified(
+                || PqzPoolDepositRecord::Public {
+                    deposit: &d.deposit,
+                },
+                None,
+                false,
+            );
+            let l = deposit_lines(LINEAGE, false, false, None, Some(ua_of(&g.w.k)));
+            let shown = g.w.public_shown(None, false);
+            g.slot(&locks(&g, &g.b), g.index(&g.b), |by| {
+                cosign_public_deposit(&DOMAIN, &d.deposit, LINEAGE, &shown, &l, &v, by)
+            })
+            .map(|_| true)
+        });
+        assert_eq!(got, Ok(true), "{name}");
+        let name = what("step 1's cosigner");
+        let got = answers(&name, move || {
+            let g = Group::new().unwrap();
+            let (w, t) = (&g.w, g.w.terms());
+            let account = w.c.own(&w.ua, 16);
+            let a = w.args(&account, t, None, LINEAGE);
+            let mut shown = w.shown(t, None, LINEAGE, true);
+            let d = keep(w.h.prove_and_sign_hidden_deposit(&a, &shown, None).unwrap());
+            let v = g.verified(
+                || PqzPoolDepositRecord::Hidden {
+                    auth: &d.auth,
+                    op_memo_hash: &d.op_memo_hash,
+                    commitment: &d.commitment,
+                    delivery: &d.delivery,
+                },
+                None,
+                false,
+            );
+            shown.lines = deposit_lines(LINEAGE, false, true, Some(w.vault()), Some(ua_of(&w.k)));
+            g.slot(&locks(&g, &g.b), g.index(&g.b), |by| {
+                cosign_hidden_deposit(&d.stmt, &d.proof, 0, LINEAGE, &shown, &v, by)
+            })
+            .map(|_| true)
+        });
+        assert_eq!(got, Ok(true), "{name}");
+    }
+}
+
 fn load(f: &str) -> Value {
     let p = format!(
         "{}/../../smartcontracts/vectors/{f}",
@@ -1633,14 +1807,91 @@ fn load(f: &str) -> Value {
 
 #[cfg(feature = "vectors")]
 mod v {
+    use super::lock_during::lock_during;
     use super::*;
     use scaas_ua::facade::pqz::{vectors_decrypts, vectors_prover_calls, Draw};
     pub use scaas_ua::facade::pqz_pool::Line;
     use scaas_ua::facade::pqz_pool::{
         vectors_pqz_pool_chain, vectors_pqz_pool_commitments, vectors_pqz_pool_fold_memo_hash,
         vectors_pqz_pool_note_in, vectors_pqz_pool_prove, vectors_pqz_pool_rng,
-        vectors_pqz_pool_sink_key, Out, PqzPoolRng,
+        vectors_pqz_pool_sink_key, Out, PqzPoolRng, PqzPoolUse,
     };
+
+    /// P1-01: `lock()` waits while a deposit is built (the delivery sealed) and while the signed struct is rebuilt from the
+    /// seed; it may come between two leased parts, so the call is whole or `KeyRevoked`, never half; after it, `KeyRevoked`.
+    #[test]
+    fn lock_waits_deposit_signed() {
+        if world().is_none() {
+            return;
+        }
+        for point in [PqzPoolUse::Copy, PqzPoolUse::Seal, PqzPoolUse::Rebuild] {
+            let w = world().unwrap();
+            let r = w.request(1);
+            let account = w.c.own(&w.ua, 16);
+            let shown = w.shown(w.terms(), Some(&r), LINEAGE, false);
+            let step1 = || {
+                let by = PqzPoolSigner::Ua(&w.k);
+                let a = w.args(&account, w.terms(), Some(&r), LINEAGE);
+                w.h.prove_and_sign_hidden_deposit(&a, &shown, Some(&by))
+                    .map(|d| d.signature.is_some())
+            };
+            let got = lock_during(point, &w._w, step1);
+            assert!(matches!(got, Ok(true) | Err(Error::KeyRevoked)), "{got:?}");
+            assert_eq!(
+                step1().err(),
+                Some(Error::KeyRevoked),
+                "step 1 after lock()"
+            );
+            let w = world().unwrap();
+            let r = w.request(1);
+            let public = || {
+                let by = PqzPoolSigner::Ua(&w.k);
+                let (a, e) = (w.public(Some(&r), LINEAGE), w.public_shown(Some(&r), false));
+                let l = deposit_lines(LINEAGE, true, false, None, None);
+                w.h.seal_and_sign_public_deposit(&a, &e, &l, Some(&by))
+                    .map(|d| d.signature.is_some())
+            };
+            let got = lock_during(point, &w._w, public);
+            assert!(matches!(got, Ok(true) | Err(Error::KeyRevoked)), "{got:?}");
+            assert_eq!(
+                public().err(),
+                Some(Error::KeyRevoked),
+                "public after lock()"
+            );
+        }
+    }
+
+    /// P1-01: the public deposit's own rebuild before its signature (`sign_public_deposit`), by itself.
+    #[test]
+    fn lock_waits_public_deposit_rebuilt() {
+        let Some(w) = world() else { return };
+        let d = w.sign_public(None, LINEAGE).deposit;
+        let shown = w.public_shown(None, false);
+        let sign = || {
+            let by = PqzPoolSigner::Ua(&w.k);
+            w.h.vectors_sign_public_deposit(&w.t, &DOMAIN, &d, None, &shown, &by)
+                .map(drop)
+        };
+        let got = lock_during(PqzPoolUse::Rebuild, &w._w, sign);
+        assert!(matches!(got, Ok(()) | Err(Error::KeyRevoked)), "{got:?}");
+        assert_eq!(sign().err(), Some(Error::KeyRevoked), "after lock()");
+    }
+
+    /// P1-01: step 2's witness (the note, and the credit's randomness, the PQZ key's) is in use until the proof is made: `lock()`
+    /// waits; the proof is whole.
+    #[test]
+    fn lock_waits_prove() {
+        let Some(mut w) = world() else { return };
+        let d = w.step1(w.terms(), None, LINEAGE);
+        let credit = w.land(&d);
+        let step2 = || {
+            w.h.prove_deposit_complete(&w.complete(&d, &credit, None, false, 0))
+        };
+        let c = lock_during(PqzPoolUse::Prove, &w._w, step2).unwrap();
+        pqz_ffi::pool::init().unwrap();
+        assert_eq!(pqz_ffi::pool::verify(8, &c.stmt, &c.proof), Ok(true));
+        assert_eq!(step2().err(), Some(Error::KeyRevoked), "after lock()");
+    }
 
     /// `π` of the token, from the rule (`derive.json`'s rows are Task 1's test).
     fn dom(set: PoolSet, uid: &Word, token: &[u8; 20]) -> [u64; 6] {

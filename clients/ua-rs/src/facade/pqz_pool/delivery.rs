@@ -25,7 +25,7 @@
 //! nothing here calls the Zether pool's code. UNAUDITED.
 
 use super::derive::{q_of, Derived, Elem, Line, MemoId};
-use super::keys::Slot;
+use super::keys::{Leased, PqzPoolUse, Slot};
 use super::request::{PqzPoolPayout, PqzPoolToken};
 use super::wire::{pool_set, PqzPoolRequest, PqzPoolResend};
 use super::{PqzPoolFull, PqzPoolIncoming, PqzPoolSpend};
@@ -218,7 +218,7 @@ fn memo_aad(chain_uid: &[u8; 32], token: &[u8; 20], id: &MemoId) -> Vec<u8> {
     [&chain_uid[..], token, &id.bytes()].concat()
 }
 
-impl Slot {
+impl Leased<'_> {
     /// The creator memo key of `id` (PQP-0090's line, on `fvkSeed`: `Argument` on an incoming slot).
     fn memo_key(
         &self,
@@ -313,6 +313,7 @@ impl Slot {
             &be(anchor),
             &note.plain(),
         )?;
+        self.at(PqzPoolUse::Seal);
         let creator_memo = self.memo_seal(&t.chain_uid, &t.token, id, &req.a_k, note.beta)?;
         Ok(PqzPoolDelivery {
             kem_ct,
@@ -346,22 +347,11 @@ impl Slot {
         Note::of(&p)
     }
 
-    fn open_delivery(&self, at: &PqzPoolDeliveryAt) -> Result<PqzPoolOpened> {
-        let note = self.open_note(at)?;
-        Ok(PqzPoolOpened {
-            v: note.v,
-            beta: note.beta,
-            deposit_no: note.deposit_no,
-            k: note.k,
-        })
-    }
-}
-
-impl PqzPoolSpend {
     /// The payer's delivery of `note` (its `k` taken from `req`) to `req` for the token `t`, sealed for the record's
     /// `anchor` (module doc), with the creator memo under `id` (a deposit's salt, or a passed change's `nf ‖ salt`):
     /// the payer's checks first (`PqzSetMismatch`, `AnonRequestForeign`, `KemHashMismatch`), `Argument` for an anchor
-    /// word `≥ q`, `KemCheck` for a key the encapsulation refuses. `m` and `e` from the OS generator.
+    /// word `≥ q`, `KemCheck` for a key the encapsulation refuses. `m` and `e` from the OS generator. The spend handle's
+    /// calls are its only callers.
     ///
     /// **The caller owes `id` a fresh salt.** The memo is sealed under nonce 0, so its key must seal once, and only the
     /// salt in `id` makes the key new: the deposit's own, or the withdraw's, drawn again for every rebuild (PQP-0090).
@@ -377,9 +367,26 @@ impl PqzPoolSpend {
         let (mut m, mut e) = (Zeroizing::new([0u8; 32]), Zeroizing::new([0u8; 32]));
         OsRng.try_fill_bytes(&mut m[..]).map_err(|_| Error::Rng)?;
         OsRng.try_fill_bytes(&mut e[..]).map_err(|_| Error::Rng)?;
-        self.0.seal_with(req, t, note, anchor, id, &m, &e)
+        self.seal_with(req, t, note, anchor, id, &m, &e)
     }
+}
 
+impl Slot {
+    fn open_delivery(&self, at: &PqzPoolDeliveryAt) -> Result<PqzPoolOpened> {
+        self.leased(|l| {
+            let note = l.open_note(at)?;
+            l.at(PqzPoolUse::Open);
+            Ok(PqzPoolOpened {
+                v: note.v,
+                beta: note.beta,
+                deposit_no: note.deposit_no,
+                k: note.k,
+            })
+        })
+    }
+}
+
+impl PqzPoolSpend {
     /// The open of a delivery sealed to this UA (module doc).
     pub fn open_delivery(&self, at: &PqzPoolDeliveryAt) -> Result<PqzPoolOpened> {
         self.0.open_delivery(at)
@@ -433,17 +440,19 @@ mod vectors {
     impl PqzPoolSpend {
         /// The whole note of a delivery sealed to this UA: what the payee's wallet keeps.
         pub fn vectors_open_note(&self, at: &PqzPoolDeliveryAt) -> Result<PqzPoolNote> {
-            let n = self.0.open_note(at)?;
-            Ok(PqzPoolNote {
-                v: n.v,
-                beta: n.beta,
-                rho: *n.rho,
-                deposit_no: n.deposit_no,
-                seed_leg: *n.seed_leg,
+            self.0.leased(|l| {
+                let n = l.open_note(at)?;
+                Ok(PqzPoolNote {
+                    v: n.v,
+                    beta: n.beta,
+                    rho: *n.rho,
+                    deposit_no: n.deposit_no,
+                    seed_leg: *n.seed_leg,
+                })
             })
         }
 
-        /// [`PqzPoolSpend::seal`] itself, its randomness from the OS generator.
+        /// The product's `seal` itself, its randomness from the OS generator.
         pub fn vectors_seal_os(
             &self,
             req: &PqzPoolRequest,
@@ -452,10 +461,10 @@ mod vectors {
             anchor: &Elem,
             id: &MemoId,
         ) -> Result<PqzPoolDelivery> {
-            self.seal(req, t, note.note(), anchor, id)
+            self.0.leased(|l| l.seal(req, t, note.note(), anchor, id))
         }
 
-        /// [`PqzPoolSpend::seal`] at the given `m`, `e`.
+        /// The product's `seal` at the given `m`, `e`.
         #[allow(clippy::too_many_arguments)]
         pub fn vectors_seal(
             &self,
@@ -467,7 +476,8 @@ mod vectors {
             m: &[u8; 32],
             e: &[u8; 32],
         ) -> Result<PqzPoolDelivery> {
-            self.0.seal_with(req, t, note.note(), anchor, id, m, e)
+            self.0
+                .leased(|l| l.seal_with(req, t, note.note(), anchor, id, m, e))
         }
     }
 
@@ -482,7 +492,7 @@ mod vectors {
                     id: &MemoId,
                     memo: &[u8],
                 ) -> Result<(Elem, bool)> {
-                    self.0.memo_open(chain_uid, token, id, memo)
+                    self.0.leased(|l| l.memo_open(chain_uid, token, id, memo))
                 }
             }
         )*};

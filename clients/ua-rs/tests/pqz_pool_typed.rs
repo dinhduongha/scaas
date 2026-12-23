@@ -531,6 +531,51 @@ fn sign_asp_root_as_confirmed() {
     assert!(over(&k, &s, &pool_tag(), &td.digest().unwrap()));
 }
 
+/// A signer is caller code: the ragequit's and the ASP root's calls hold no lease of any store (they take no handle), so one
+/// that locks its own wallet when asked who it is, and after it signed, is answered (P1-01).
+#[test]
+fn a_signer_that_locks_its_wallet_signs_ragequit_and_asp_root() {
+    struct Locking(Wallet, UaKey, KeyRef);
+    impl Signer for Locking {
+        fn key_ref(&self) -> KeyRef {
+            self.2.clone()
+        }
+        fn sign_request(&self, r: &SignRequest) -> scaas_ua::wallet::Result<Vec<u8>> {
+            let s = self.1.sign_request(r);
+            self.0.lock();
+            s
+        }
+    }
+    for asp in [false, true] {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let w = wallet();
+            let k = w.ua_key(0x0131, 0, 0).unwrap();
+            let (ua, id) = (ua_of(&k), k.key_ref());
+            let c = Locking(w, k, id);
+            let by = PqzPoolSigner::Ua(&c);
+            let r = if asp {
+                sign_asp_root(&domain(), &asp_root(), &asp_shown(), &by)
+            } else {
+                sign_ragequit(
+                    &domain(),
+                    &ragequit(ua, false),
+                    PROOF,
+                    &ragequit_shown(ua, PUBLIC),
+                    &by,
+                )
+            };
+            let _ = tx.send(r.map(drop));
+        });
+        let got = rx.recv_timeout(std::time::Duration::from_secs(60));
+        assert_eq!(
+            got.expect("the signer's lock() was waited on"),
+            Ok(()),
+            "asp: {asp}"
+        );
+    }
+}
+
 /// PQP-0114's ASP root row, each term changed alone.
 #[test]
 fn sign_asp_root_refused_on_changed_term() {

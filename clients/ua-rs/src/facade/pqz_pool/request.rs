@@ -153,7 +153,8 @@ fn on_record(b: &PqzPoolBundle, r: &PqzPoolKeyRecord) -> Result<()> {
     Ok(())
 }
 
-/// A slot issuing for one token at the instance its `poolPsid` names: the shared check's family-2 issuer.
+/// A slot issuing for one token at the instance its `poolPsid` names: the shared check's family-2 issuer. Each of its two
+/// reads of the seed is leased by itself and gives a public value, so the shared check signs with no lease held.
 pub(super) struct Issuing<'a> {
     slot: &'a Slot,
     t: &'a PqzPoolToken,
@@ -176,10 +177,12 @@ impl Issuer for Issuing<'_> {
         FAMILY
     }
     fn kem_pk(&self, version: u64) -> Result<Vec<u8>> {
-        Ok(self.slot.payment_kem(version)?.kem_pk())
+        self.slot.leased(|l| Ok(l.payment_kem(version)?.kem_pk()))
     }
     fn addr(&self, version: u64, k: u32) -> Result<Vec<u8>> {
-        let a = self.slot.address(self.set, self.m, version, k)?;
+        let a = self
+            .slot
+            .leased(|l| l.address(self.set, self.m, version, k))?;
         Ok(a.iter().flat_map(|w| w.to_be_bytes()).collect())
     }
 }

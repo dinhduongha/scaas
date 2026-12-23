@@ -605,6 +605,11 @@ required-features = ["pqz"]
 name = "pqz_pool_deposit"
 required-features = ["pqz"]
 
+# pqz-pool L3, Codex P1-01 (CLI-UAL-0009): every use of a slot's secret under its store's lease
+[[test]]
+name = "pqz_pool_lease"
+required-features = ["pqz"]
+
 # pqz-pool L3 Task 10 (PQP-0115's public tree calls): the leaf, association and ASP trees against smartcontracts/vectors/pqz-pool/<set>/{hash-mds,hash-p2,merkle-op,trees}.json
 [[test]]
 name = "pqz_pool_tree"

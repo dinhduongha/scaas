@@ -113,13 +113,13 @@ TASKS["13"] = [
     ),
     (
         "public-salt-fixed",
-        [(_D13, "        let salt = fresh_salt(given)?;\n        let pre", "        let salt = given.unwrap_or([7; 16]);\n        let pre")],
+        [(_D13, "        let salt = fresh_salt(given)?;\n        let (pre", "        let salt = given.unwrap_or([7; 16]);\n        let (pre")],
         _SALT,
         "public: a fresh salt a build",
     ),
     (
         "delivery-anchored-to-the-precommitment",
-        [(_D13, "a.payee, t.amount, beta, salt, &commitment)?;", "a.payee, t.amount, beta, salt, &pre)?;")],
+        [(_D13, "a.payee, t.amount, beta, salt, &c)?;", "a.payee, t.amount, beta, salt, &pre)?;")],
         _STEP2,
         "the payee opens it",
     ),

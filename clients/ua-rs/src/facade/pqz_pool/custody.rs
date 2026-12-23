@@ -24,7 +24,7 @@
 //! so a member that attests one payee and builds for another is not caught here; its attestation names it. Keeping the
 //! role-2 attestations is the SDK's sealed store (PQP-0117). PQZ ≠ Zether. UNAUDITED.
 use super::derive::{q_of, step1_commitment};
-use super::keys::PqzPoolSpend;
+use super::keys::{PqzPoolSpend, PqzPoolUse};
 use super::request::{agreed, instance, Issuing, PqzPoolPayout, PqzPoolPublishRead, PqzPoolToken};
 use super::tree::pool_dom;
 use super::typed::{delivery_form, payee_terms, word, PqzPoolDomain};
@@ -390,10 +390,7 @@ impl PqzPoolSpend {
         record: &PqzPoolCustodyRecord<'_>,
         shown: &PqzPoolCustodyShown,
     ) -> Result<CustodyAttested> {
-        if key
-            .wallet_store()
-            .is_some_and(|s| s != self.0.secret.store_id())
-        {
+        if key.wallet_store().is_some_and(|s| s != self.0.store_id()) {
             return Err(Error::Argument);
         }
         // the terms shown first: no seed is used for a call they refuse
@@ -432,7 +429,10 @@ impl PqzPoolSpend {
                 (bound.struct_hash()?, fields)
             }
             PqzPoolCustodyRecord::KemRecord(k) => {
-                let own = || Ok(self.0.payment_kem(k.version)?.kem_pk_hash());
+                let own = || {
+                    self.0
+                        .leased(|l| Ok(l.payment_kem(k.version)?.kem_pk_hash()))
+                };
                 kem_record(&self.0.ua, FAMILY, Some(&own), k)?
             }
             PqzPoolCustodyRecord::Request {
@@ -474,19 +474,22 @@ impl PqzPoolSpend {
             r.payer_check(t, &PqzPoolPayout::Note)?;
         }
         let passed = creator && payee.is_some();
-        let p = self.precommitment(set, m, t, d.salt, payee)?;
-        let own = match deposit {
-            PqzPoolDepositRecord::Hidden { commitment, .. } => {
-                let dom = pool_dom(q_of(set), &t.chain_uid, &t.token);
-                step1_commitment(set, m, &dom, &p, passed)? == **commitment
-            }
-            PqzPoolDepositRecord::Public { .. } => {
-                let mut own = d.td.message().clone();
-                own["precommitment"] = pool_digest(&p);
-                own["passed"] = u8::from(passed).into();
-                domain.typed_data("PqzPoolPublicDeposit", &own)?.digest()? == d.digest
-            }
-        };
+        let own = self.0.leased(|l| {
+            let p = l.precommitment(set, m, t, d.salt, payee)?;
+            l.at(PqzPoolUse::Rebuild);
+            Ok(match deposit {
+                PqzPoolDepositRecord::Hidden { commitment, .. } => {
+                    let dom = pool_dom(q_of(set), &t.chain_uid, &t.token);
+                    step1_commitment(set, m, &dom, &p, passed)? == **commitment
+                }
+                PqzPoolDepositRecord::Public { .. } => {
+                    let mut own = d.td.message().clone();
+                    own["precommitment"] = pool_digest(&p);
+                    own["passed"] = u8::from(passed).into();
+                    domain.typed_data("PqzPoolPublicDeposit", &own)?.digest()? == d.digest
+                }
+            })
+        })?;
         own.then_some(d.digest).ok_or(Error::Argument)
     }
 }

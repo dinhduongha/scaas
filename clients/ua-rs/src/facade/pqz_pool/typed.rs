@@ -20,7 +20,7 @@
 //! The entries' calldata is not built here. UNAUDITED.
 use super::delivery::{POOL_CREATOR_MEMO, POOL_KEM_CT, POOL_SEALED_NOTE};
 use super::derive::{precommitment, q_of, Line};
-use super::keys::{elem, PqzPoolSpend};
+use super::keys::{elem, Leased, PqzPoolSpend, PqzPoolUse};
 use super::request::{instance, PqzPoolPayout, PqzPoolToken};
 use super::tree::pool_dom;
 use super::wire::PqzPoolRequest;
@@ -186,7 +186,7 @@ pub(super) fn word(m: &Value, name: &str) -> Result<[u8; 32]> {
     encode_atom("bytes32", m.get(name))
 }
 
-impl PqzPoolSpend {
+impl Leased<'_> {
     /// The precommitment of this handle's deposit under the record's `salt` for its owner, `payee`'s `a_k` or (`None`: a
     /// self-deposit) this UA's `a_0`: `ρ` from this seed (PQP-0090). The one derivation of the public deposit's signature,
     /// of role 1's custody check and, by [`step1_commitment`](super::derive::step1_commitment) over it, of step 1's
@@ -206,7 +206,7 @@ impl PqzPoolSpend {
         self.precommitment_of(set, m, t, salt, &owner)
     }
 
-    /// [`PqzPoolSpend::precommitment`] for an owner's address.
+    /// [`Leased::precommitment`] for an owner's address.
     pub(super) fn precommitment_of(
         &self,
         set: PoolSet,
@@ -226,7 +226,7 @@ impl PqzPoolSpend {
         t: &PqzPoolToken,
         salt: [u8; 16],
     ) -> Result<Zeroizing<Elem>> {
-        elem(self.0.derive(
+        elem(self.derive(
             set,
             &Line::Rho {
                 chain_uid: t.chain_uid,
@@ -235,7 +235,9 @@ impl PqzPoolSpend {
             },
         )?)
     }
+}
 
+impl PqzPoolSpend {
     /// The signature of the `PqzPoolPublicDeposit` `deposit` (every field by name) of this handle's UA into the pool of
     /// `t`, by `by`, once `shown` ([`Expect::PqzPoolPublicDeposit`]) rebuilds it (module doc). `payee`: the request paid,
     /// or `None` for a self-deposit. Nothing signed on a refusal: `UAPqzHolder`; `Argument` for a domain or a signer not
@@ -278,7 +280,11 @@ impl PqzPoolSpend {
 
         let salt = encode_atom("bytes16", td.message().get("salt"))?;
         let salt = core::array::from_fn(|i| salt[i]);
-        let pre = self.precommitment(set, m, t, salt, payee)?;
+        let pre = self.0.leased(|l| {
+            let p = l.precommitment(set, m, t, salt, payee)?;
+            l.at(PqzPoolUse::Rebuild);
+            Ok(p)
+        })?;
         let mut own = td.message().clone();
         own["precommitment"] = pool_digest(&pre);
         if domain.typed_data("PqzPoolPublicDeposit", &own)?.digest()? != digest {

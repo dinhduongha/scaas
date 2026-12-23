@@ -38,7 +38,7 @@ TASKS["8"] = [
     ),
     (
         "open-returns-rho",
-        [(_DEL, "Ok(PqzPoolOpened {\n            v: note.v,", "Ok(PqzPoolOpened {\n            v: note.rho[0],")],
+        [(_DEL, "Ok(PqzPoolOpened {\n                v: note.v,", "Ok(PqzPoolOpened {\n                v: note.rho[0],")],
         _t8("open_returns_no_rho_no_seedleg"),
         "a ρ word in the answer",
     ),

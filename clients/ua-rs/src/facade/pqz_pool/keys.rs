@@ -20,13 +20,20 @@
 //! seed, `wallet/kem.rs`'s one implementation) and `kemSeed_v` its version-`v` seed (Task 4): every tier rebuilds the
 //! version-`v` key of the spend tier, a one-version handle its own version's only. A handle's type has
 //! only its tier's calls: no proving and no signing call on a view handle, no `poolRecover` on an incoming one (the
-//! `compile_fail` tests on [`PqzPoolSpend`]). UNAUDITED.
+//! `compile_fail` tests on [`PqzPoolSpend`]).
+//!
+//! **The store's lease** (CLI-UAL-0009; Codex P1-01). `lock()` waits for the leases in flight, wipes the arena, then returns.
+//! A slot's secret, and every value derived from one, is reached through [`Leased`] alone, which [`Slot::leased`] makes for the
+//! length of one closure: the lease is taken before the first copy and dropped after the closure's last use, a proof
+//! included. A function that needs a secret takes `&Leased`; none inside can take a second lease (a nested one panics under
+//! feature `vectors`). No code of the caller (a `dyn Signer`, an `MsigAt`) runs inside: it may call `lock()`, which would wait
+//! for this very thread. UNAUDITED.
 #![cfg_attr(not(feature = "vectors"), allow(dead_code))]
 
 use super::derive::{address, ak, at, branch, derive, ivk, pool_seed, Branch, Derived, Elem, Line};
 use crate::wallet::{
     hkdf_sha256, payment_kem_key_in, payment_kem_root, payment_kem_seed, Error, Handle, KeyId,
-    PaymentKemKey, Result, SecretStore,
+    Lease, PaymentKemKey, Result, SecretStore, StoreId,
 };
 use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
 use std::sync::Arc;
@@ -106,11 +113,58 @@ fn branch_from(held: Branch, s: &[u8], want: Branch) -> Result<Zeroizing<Vec<u8>
     }
 }
 
-/// One tier's slot: the UA, the branch its seed is, and the handle of `seed ‖ elements`.
+/// One tier's slot: the UA, the branch its seed is, and the handle of `seed ‖ elements`, read through [`Leased`] only.
 pub(super) struct Slot {
     pub(super) ua: [u8; 32],
     pub(super) held: Branch,
-    pub(super) secret: Handle,
+    secret: Handle,
+}
+
+/// Where a leased operation stands: the test-only pause of [`Leased::at`] (feature `vectors`), else nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PqzPoolUse {
+    /// a copy of the slot's secret was just made
+    Copy,
+    /// an address about to be computed from `o` and `d`
+    Derive,
+    /// an opened delivery's note about to be read
+    Open,
+    /// a delivery sealed, its creator memo about to be
+    Seal,
+    /// a rebuilt deposit about to be compared
+    Rebuild,
+    /// a payout encrypted, its openings about to be sealed
+    Payout,
+    /// a witness about to be proved
+    Prove,
+    /// a view key's bytes about to be built
+    Export,
+}
+
+#[cfg(feature = "vectors")]
+thread_local! {
+    static PAUSE_AT: core::cell::Cell<PqzPoolUse> = const { core::cell::Cell::new(PqzPoolUse::Copy) };
+    static HELD: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
+}
+
+/// Test-only (feature `vectors`): the point at which this thread's `vectors_pause_after_copy` hook runs in a pool call.
+#[cfg(feature = "vectors")]
+pub fn vectors_pqz_pool_pause_at(point: PqzPoolUse) {
+    PAUSE_AT.with(|p| p.set(point));
+}
+
+/// A slot under the lease of its store (module doc): the only way to its secret. Made by [`Slot::leased`] alone, for one
+/// closure.
+pub(crate) struct Leased<'a> {
+    slot: &'a Slot,
+    _own: Lease<'a>,
+}
+
+#[cfg(feature = "vectors")]
+impl Drop for Leased<'_> {
+    fn drop(&mut self) {
+        HELD.with(|h| h.set(false));
+    }
 }
 
 /// A tier's rank: spend 3, full 2, shared incoming 1, one version 0. A handle exports only a form below its own rank
@@ -134,9 +188,52 @@ pub(super) fn export_allowed(held: Branch, want: Branch) -> Result<()> {
 }
 
 impl Slot {
-    /// `f` over the slot under the store's guard: `KeyRevoked` once the wallet was locked.
+    /// The slot of `ua` whose secret `secret` holds the branch `held`.
+    pub(super) fn new(ua: [u8; 32], held: Branch, secret: Handle) -> Slot {
+        Slot { ua, held, secret }
+    }
+
+    /// The store's identity.
+    pub(super) fn store_id(&self) -> StoreId {
+        self.secret.store_id()
+    }
+
+    /// `f` over this slot under its store's lease, held until `f` returned (module doc).
+    pub(super) fn leased<R>(&self, f: impl FnOnce(&Leased<'_>) -> Result<R>) -> Result<R> {
+        #[cfg(feature = "vectors")]
+        assert!(!HELD.with(|h| h.replace(true)), "a lease inside a lease");
+        let l = Leased {
+            slot: self,
+            _own: self.secret.lease(),
+        };
+        f(&l)
+    }
+}
+
+impl Leased<'_> {
+    pub(super) fn ua(&self) -> [u8; 32] {
+        self.slot.ua
+    }
+
+    /// Whether the store `s` is leased here.
+    pub(crate) fn covers(&self, s: StoreId) -> bool {
+        s == self.slot.store_id()
+    }
+
+    /// The point `point` of a leased use: the test-only pause there, else nothing.
+    pub(super) fn at(&self, point: PqzPoolUse) {
+        #[cfg(feature = "vectors")]
+        if PAUSE_AT.with(core::cell::Cell::get) == point {
+            crate::wallet::copied();
+        }
+        let _ = point;
+    }
+
+    /// `f` over the slot's bytes under the store's guard: `KeyRevoked` once the wallet was locked.
     fn with<R>(&self, f: impl FnOnce(&[u8]) -> Result<R>) -> Result<R> {
-        self.secret.with(f)?
+        let r = self.slot.secret.with(f)??;
+        self.at(PqzPoolUse::Copy);
+        Ok(r)
     }
 
     /// A line of PQP-0090 from this slot's branch: a branch line (`fvkSeed`, `ivkSeed`, `ivkSeed_v`) is that branch's
@@ -151,28 +248,27 @@ impl Slot {
                 _ => None,
             };
             match root {
-                Some(b) => Ok(Derived::Bytes(branch_from(self.held, seed, b)?)),
-                None => at(set, &branch_from(self.held, seed, line.branch())?, line),
+                Some(b) => Ok(Derived::Bytes(branch_from(self.slot.held, seed, b)?)),
+                None => at(
+                    set,
+                    &branch_from(self.slot.held, seed, line.branch())?,
+                    line,
+                ),
             }
         })
     }
 
-    /// The slot's bytes (a view tier's are PQP-0126's wire form's secret fields, in its order).
-    pub(super) fn bytes(&self) -> Result<Zeroizing<Vec<u8>>> {
-        self.with(|s| Ok(Zeroizing::new(s.to_vec())))
-    }
-
     /// The slot of the view form `want` from this view slot (a full slot: either incoming form; a shared incoming slot: a
     /// per-version one), for an export: `seed ‖ elements ‖ KEM part` as the tier's own slot holds it. The spend slot's
-    /// forms are its view tiers' slots ([`PqzPoolSpend::full_view`], [`PqzPoolSpend::incoming_view`]). The export checks
+    /// forms are its view tiers' slots ([`Leased::view_bytes`]). The export checks
     /// the form against this slot's tier first ([`export_allowed`]).
     pub(super) fn view_form(&self, want: Branch) -> Result<Zeroizing<Vec<u8>>> {
         self.with(|s| {
             let seed = s.get(..SEED).ok_or(Error::Argument)?;
-            let mut out = slot_buf(&branch_from(self.held, seed, want)?);
+            let mut out = slot_buf(&branch_from(self.slot.held, seed, want)?);
             per_instance(&mut out, |set, m| {
                 let held = Self::held_elem(s, set, m)?;
-                match (self.held, want) {
+                match (self.slot.held, want) {
                     (Branch::Fvk, Branch::Ivk | Branch::IvkV(_)) => {
                         ivk(set, m, &held, &*elem(at(set, seed, &Line::Nk)?)?)
                     }
@@ -181,7 +277,7 @@ impl Slot {
                 }
             })?;
             let kem = s.get(self.kem_at()..).ok_or(Error::Argument)?;
-            match (self.held, want) {
+            match (self.slot.held, want) {
                 (Branch::IvkV(h), Branch::IvkV(v)) if h == v => out.extend(kem),
                 (Branch::IvkV(_), _) => return Err(Error::Argument),
                 (_, Branch::IvkV(v)) => out.extend(payment_kem_seed(kem, v)?.iter()),
@@ -193,7 +289,7 @@ impl Slot {
 
     /// Where the slot's KEM part starts: after `poolSeed` (spend) or after the elements (a view).
     fn kem_at(&self) -> usize {
-        match self.held {
+        match self.slot.held {
             Branch::Pool => SEED,
             _ => SEED + INSTANCES * 64,
         }
@@ -204,13 +300,13 @@ impl Slot {
     pub(super) fn payment_kem(&self, version: u64) -> Result<PaymentKemKey> {
         let seed = self.with(|s| {
             let kem = s.get(self.kem_at()..).ok_or(Error::Argument)?;
-            match self.held {
+            match self.slot.held {
                 Branch::IvkV(v) if v == version => Ok(Zeroizing::new(kem.to_vec())),
                 Branch::IvkV(_) => Err(Error::Argument),
                 _ => payment_kem_seed(kem, version),
             }
         })?;
-        payment_kem_key_in(&self.secret, self.ua, FAMILY, version, seed)
+        payment_kem_key_in(&self.slot.secret, self.slot.ua, FAMILY, version, seed)
     }
 
     /// The element of hash instance `(set, m)` this slot holds (`ak` on a full slot, `o` on an incoming one).
@@ -240,7 +336,7 @@ impl Slot {
         let d = elem(self.derive(set, &d_line)?)?;
         let o = self.with(|s| {
             let seed = s.get(..SEED).ok_or(Error::Argument)?;
-            match self.held {
+            match self.slot.held {
                 Branch::Pool => {
                     let ak = ak(set, m, &*elem(derive(set, seed, &Line::Ask)?)?)?;
                     ivk(set, m, &ak, &*elem(derive(set, seed, &Line::Nk)?)?)
@@ -254,7 +350,50 @@ impl Slot {
                 _ => Self::held_elem(s, set, m),
             }
         })?;
+        self.at(PqzPoolUse::Derive);
         address(set, m, &o, &d)
+    }
+
+    /// A view slot of the spend slot's UA in this same store, from its seed (`KeyRevoked` once the wallet was locked).
+    fn view(&self, id: KeyId, held: Branch, elements: ElemOf) -> Result<Slot> {
+        let ua = self.slot.ua;
+        let (secret, _) = self.slot.secret.derive(id, |seed| {
+            let ps = pool_seed(seed, &ua)?;
+            let mut out = slot_buf(&branch(&ps, held)?);
+            per_instance(&mut out, |set, m| {
+                let ak = ak(set, m, &*elem(derive(set, &ps, &Line::Ask)?)?)?;
+                match elements {
+                    ElemOf::Ak => Ok(ak),
+                    ElemOf::O => ivk(set, m, &ak, &*elem(derive(set, &ps, &Line::Nk)?)?),
+                }
+            })?;
+            let root = payment_kem_root(seed, FAMILY, &ua)?;
+            match held {
+                Branch::IvkV(v) => out.extend(payment_kem_seed(&root, v)?.iter()),
+                _ => out.extend(root.iter()),
+            }
+            Ok((out, Vec::new()))
+        })?;
+        Ok(Slot::new(ua, held, secret))
+    }
+
+    /// The view slot of the form `held` ([`Leased::view`]).
+    fn view_of(&self, held: Branch) -> Result<Slot> {
+        let ua = self.slot.ua;
+        match held {
+            Branch::Fvk => self.view(KeyId::PqzPoolFull(ua), held, ElemOf::Ak),
+            Branch::Ivk => self.view(KeyId::PqzPoolIncoming(ua, None), held, ElemOf::O),
+            Branch::IvkV(v) => self.view(KeyId::PqzPoolIncoming(ua, Some(v)), held, ElemOf::O),
+            Branch::Pool => Err(Error::Argument),
+        }
+    }
+
+    /// The bytes of the view slot of the form `held`, for the spend handle's export: that slot is of this same store.
+    pub(super) fn view_bytes(&self, held: Branch) -> Result<Zeroizing<Vec<u8>>> {
+        let v = self.view_of(held)?;
+        let b = v.secret.with(|s| Zeroizing::new(s.to_vec()))?;
+        self.at(PqzPoolUse::Copy);
+        Ok(b)
     }
 }
 
@@ -266,11 +405,7 @@ pub(crate) fn spend(store: &Arc<SecretStore>, ua: [u8; 32]) -> Result<PqzPoolSpe
         out.extend(payment_kem_root(seed, FAMILY, &ua)?.iter());
         Ok((out, Vec::new()))
     })?;
-    Ok(PqzPoolSpend(Slot {
-        ua,
-        held: Branch::Pool,
-        secret,
-    }))
+    Ok(PqzPoolSpend(Slot::new(ua, Branch::Pool, secret)))
 }
 
 /// The spend handle of one UA's pool keys (PQP-0126's spend tier): its slot holds `poolSeed`, every value of PQP-0090
@@ -330,7 +465,7 @@ impl PqzPoolSpend {
     /// The UA's address `a_0` (`k = 0`) or `a_k` of payment KEM version `version` at hash instance `(set, m)` (public).
     /// `KeyRevoked` once the wallet was locked.
     pub fn address(&self, set: PoolSet, m: PoolMatrix, version: u64, k: u32) -> Result<Elem> {
-        self.0.address(set, m, version, k)
+        self.0.leased(|l| l.address(set, m, version, k))
     }
 
     /// The UA's family-2 payment KEM key of `version` (ZAP-0054), from the root this slot holds: its public key, hash and
@@ -342,44 +477,19 @@ impl PqzPoolSpend {
     /// ```
     /// `KeyRevoked` once the wallet was locked.
     pub fn payment_kem_key(&self, version: u64) -> Result<PaymentKemKey> {
-        self.0.payment_kem(version)
-    }
-
-    /// A view slot of this UA in this handle's own store, from its seed (`KeyRevoked` once the wallet was locked).
-    fn view(&self, id: KeyId, held: Branch, elements: ElemOf) -> Result<Slot> {
-        let ua = self.0.ua;
-        let (secret, _) = self.0.secret.derive(id, |seed| {
-            let ps = pool_seed(seed, &ua)?;
-            let mut out = slot_buf(&branch(&ps, held)?);
-            per_instance(&mut out, |set, m| {
-                let ak = ak(set, m, &*elem(derive(set, &ps, &Line::Ask)?)?)?;
-                match elements {
-                    ElemOf::Ak => Ok(ak),
-                    ElemOf::O => ivk(set, m, &ak, &*elem(derive(set, &ps, &Line::Nk)?)?),
-                }
-            })?;
-            let root = payment_kem_root(seed, FAMILY, &ua)?;
-            match held {
-                Branch::IvkV(v) => out.extend(payment_kem_seed(&root, v)?.iter()),
-                _ => out.extend(root.iter()),
-            }
-            Ok((out, Vec::new()))
-        })?;
-        Ok(Slot { ua, held, secret })
+        self.0.leased(|l| l.payment_kem(version))
     }
 
     /// The full view handle of this UA: `fvkSeed` and `ak` per hash instance in this wallet's arena.
     pub fn full_view(&self) -> Result<PqzPoolFull> {
-        let id = KeyId::PqzPoolFull(self.0.ua);
-        Ok(PqzPoolFull(self.view(id, Branch::Fvk, ElemOf::Ak)?))
+        Ok(PqzPoolFull(self.0.leased(|l| l.view_of(Branch::Fvk))?))
     }
 
     /// The incoming view handle of this UA: shared (`version` none: `ivkSeed`) or of one payment KEM version
     /// (`ivkSeed_v`), with `o` per hash instance, in this wallet's arena.
     pub fn incoming_view(&self, version: Option<u64>) -> Result<PqzPoolIncoming> {
-        let id = KeyId::PqzPoolIncoming(self.0.ua, version);
         let held = version.map_or(Branch::Ivk, Branch::IvkV);
-        Ok(PqzPoolIncoming(self.view(id, held, ElemOf::O)?))
+        Ok(PqzPoolIncoming(self.0.leased(|l| l.view_of(held))?))
     }
 
     /// A proving call (a withdraw, a step B, a link): a placeholder that refuses with `KindUnavailable` until the
@@ -409,12 +519,12 @@ impl PqzPoolFull {
 
     /// [`PqzPoolSpend::payment_kem_key`] from the root this slot holds.
     pub fn payment_kem_key(&self, version: u64) -> Result<PaymentKemKey> {
-        self.0.payment_kem(version)
+        self.0.leased(|l| l.payment_kem(version))
     }
 
     /// [`PqzPoolSpend::address`] from `fvkSeed` and `ak`.
     pub fn address(&self, set: PoolSet, m: PoolMatrix, version: u64, k: u32) -> Result<Elem> {
-        self.0.address(set, m, version, k)
+        self.0.leased(|l| l.address(set, m, version, k))
     }
 
     /// `poolRecover`: a placeholder that refuses with `KindUnavailable` until Task 17 builds it.
@@ -439,13 +549,13 @@ impl PqzPoolIncoming {
     /// [`PqzPoolSpend::payment_kem_key`] from this slot: a shared handle's root, or a per-version handle's own seed (its
     /// version only, else `Argument`).
     pub fn payment_kem_key(&self, version: u64) -> Result<PaymentKemKey> {
-        self.0.payment_kem(version)
+        self.0.leased(|l| l.payment_kem(version))
     }
 
     /// [`PqzPoolSpend::address`] from `o` and this handle's branch: a per-version handle gives its own version's `a_k`
     /// (`k ≥ 1`) only, else `Argument`.
     pub fn address(&self, set: PoolSet, m: PoolMatrix, version: u64, k: u32) -> Result<Elem> {
-        self.0.address(set, m, version, k)
+        self.0.leased(|l| l.address(set, m, version, k))
     }
 }
 
@@ -464,10 +574,10 @@ mod vectors {
 
     impl Slot {
         fn vectors_slot(&self) -> Result<Vec<u8>> {
-            self.with(|s| Ok(s.to_vec()))
+            self.leased(|l| l.with(|s| Ok(s.to_vec())))
         }
         fn vectors_derive(&self, set: PoolSet, line: &Line) -> Result<Out> {
-            Ok(out(self.derive(set, line)?))
+            self.leased(|l| Ok(out(l.derive(set, line)?)))
         }
     }
 

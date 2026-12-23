@@ -2442,6 +2442,11 @@ impl PqzKey {
         self.secret.lease()
     }
 
+    /// The key's store, as an identity.
+    pub(crate) fn store_id(&self) -> crate::wallet::StoreId {
+        self.secret.store_id()
+    }
+
     /// `seed32` in the clear ([`crate::wallet::Wallet::export_pqz_leaf_raw`] and the k-of-n backup under a lease only).
     pub(crate) fn leaf(&self) -> Result<Zeroizing<[u8; 32]>> {
         self.secret.with(|s| {

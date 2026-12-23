@@ -32,10 +32,9 @@
 #![cfg_attr(not(feature = "vectors"), allow(dead_code))]
 
 use super::derive::{Derived, Elem, Line, Spent};
-use super::keys::Slot;
+use super::keys::{Leased, PqzPoolUse};
 use super::request::{instance, PqzPoolToken};
 use super::wire::{arr, field, lengths, pool_set, KEM_PK};
-use super::PqzPoolSpend;
 use crate::wallet::{kem_pk_check, Error, Result};
 use pqz_ffi::opening::{leg_seed, Credit, Party, Role, SealError, Sealer};
 use pqz_ffi::pqzl::{try_enc_win, Enc, PK_BYTES};
@@ -207,7 +206,7 @@ pub struct Payout {
 
 type Seed = Zeroizing<[u8; 32]>;
 
-impl Slot {
+impl Leased<'_> {
     /// `(seed_out, seed_leg)` of a payout, for the encryption, the openings and the recovery alike (the full view branch).
     pub(super) fn payout_seeds(
         &self,
@@ -239,25 +238,9 @@ impl Slot {
         let leg = Zeroizing::new(leg_seed(&out, &keys.to.ua, keys.to.pk()?));
         Ok((out, leg))
     }
-}
 
-/// The sealer, for one payout; `PqzSealerUnusable` when a panic left it locked (what it had recorded is not known).
-fn sealer(m: &Mutex<Sealer>) -> Result<MutexGuard<'_, Sealer>> {
-    m.lock().map_err(|_| Error::PqzSealerUnusable)
-}
-
-/// The sealer's refusal, once every reader's opening key passed [`kem_pk_check`].
-fn seal_error(e: SealError) -> Error {
-    match e {
-        SealError::SeedReused => Error::PqzSeedReused,
-        SealError::Full => Error::PqzSealerUnusable,
-        // the keys are good, the auditor is there and the seed gives this `u`: a fault of this process (the core's worker)
-        SealError::Refused => Error::InternalFault,
-    }
-}
-
-impl PqzPoolSpend {
-    /// The payout of `amount` (module doc), on the spend handle alone: a view handle reads one, it builds none. `KemCheck`
+    /// The payout of `amount` (module doc), for the spend handle's calls alone: a view handle reads one, it builds none. Its
+    /// randomness is a witness: used under this same lease. `KemCheck`
     /// for an opening key no encapsulation takes, before anything is sealed; `Rng` when no salt can be drawn; `Argument` for
     /// a step-A record without a salt and for keys the encryption refuses (not canonical, the two equal); `PqzSeedReused`
     /// for a seed already sealed for another credit; `PqzSealerUnusable` when the process's sealer is full or was left
@@ -284,12 +267,13 @@ impl PqzPoolSpend {
             kem_pk_check(k)?;
         }
         let ragequit = op == PayoutOp::Ragequit;
-        let (seed_out, leg) = self.0.payout_seeds(t, ragequit, nf, salt, keys)?;
+        let (seed_out, leg) = self.payout_seeds(t, ragequit, nf, salt, keys)?;
         let pks = readers().map(Reader::pk).collect::<Result<Vec<_>>>()?;
         let msgs = Zeroizing::new(vec![digits(amount); pks.len()]);
         let enc = try_enc_win(&pks, None, &msgs, &leg)
             .map_err(|_| Error::InternalFault)?
             .ok_or(Error::Argument)?;
+        self.at(PqzPoolUse::Payout);
         let (mut opening_to, mut opening_auditor) = (None, None);
         if keys.to.open_kem.is_some() {
             let parties = readers()
@@ -319,6 +303,28 @@ impl PqzPoolSpend {
             opening_auditor,
         })
     }
+
+    /// [`prove`], the witness this lease's.
+    #[cfg(not(feature = "pqz-set-n2816-kmax65536"))]
+    pub(super) fn prove(&self, op: u8, stmt: &[u8], wit: &pqz_ffi::pool::Wit) -> Result<Vec<u8>> {
+        self.at(PqzPoolUse::Prove);
+        prove(op, stmt, wit)
+    }
+}
+
+/// The sealer, for one payout; `PqzSealerUnusable` when a panic left it locked (what it had recorded is not known).
+fn sealer(m: &Mutex<Sealer>) -> Result<MutexGuard<'_, Sealer>> {
+    m.lock().map_err(|_| Error::PqzSealerUnusable)
+}
+
+/// The sealer's refusal, once every reader's opening key passed [`kem_pk_check`].
+fn seal_error(e: SealError) -> Error {
+    match e {
+        SealError::SeedReused => Error::PqzSeedReused,
+        SealError::Full => Error::PqzSealerUnusable,
+        // the keys are good, the auditor is there and the seed gives this `u`: a fault of this process (the core's worker)
+        SealError::Refused => Error::InternalFault,
+    }
 }
 
 /// L0's prover's refusal: `Argument` for the inputs' (the statement, the witness), `Rng` for its native draw, which has a
@@ -345,7 +351,7 @@ fn proved(
 /// A proof of the pool statement `stmt` with the witness `wit` (PQP-0112): the only call of L0's pool prover. A build
 /// without a pool has none (controller call 8).
 #[cfg(not(feature = "pqz-set-n2816-kmax65536"))]
-pub(super) fn prove(op: u8, stmt: &[u8], wit: &pqz_ffi::pool::Wit) -> Result<Vec<u8>> {
+fn prove(op: u8, stmt: &[u8], wit: &pqz_ffi::pool::Wit) -> Result<Vec<u8>> {
     super::keys::count_prove();
     #[cfg(target_arch = "wasm32")]
     return proved(|rnd| {
@@ -362,7 +368,7 @@ pub(super) fn prove(op: u8, stmt: &[u8], wit: &pqz_ffi::pool::Wit) -> Result<Vec
 /// randomness source's faults.
 #[cfg(feature = "vectors")]
 pub(super) mod vectors {
-    use super::super::PqzPoolFull;
+    use super::super::{PqzPoolFull, PqzPoolSpend};
     use super::*;
 
     /// What this thread's randomness source does.
@@ -403,7 +409,7 @@ pub(super) mod vectors {
     }
 
     impl PqzPoolSpend {
-        /// [`PqzPoolSpend::payout`]. A full view handle has none:
+        /// The product's `payout`. A full view handle has none:
         /// ```compile_fail,E0599
         /// let _ = scaas_ua::facade::pqz_pool::PqzPoolFull::vectors_payout;
         /// ```
@@ -419,7 +425,7 @@ pub(super) mod vectors {
             keys: &PqzPoolPayoutKeys,
             amount: u64,
         ) -> Result<Payout> {
-            self.payout(t, op, nf, keys, amount)
+            self.0.leased(|l| l.payout(t, op, nf, keys, amount))
         }
     }
 
@@ -435,7 +441,8 @@ pub(super) mod vectors {
                     salt: [u8; 16],
                     keys: &PqzPoolPayoutKeys,
                 ) -> Result<[u8; 32]> {
-                    Ok(*self.0.payout_seeds(t, ragequit, nf, salt, keys)?.1)
+                    self.0
+                        .leased(|l| Ok(*l.payout_seeds(t, ragequit, nf, salt, keys)?.1))
                 }
             }
         )*};

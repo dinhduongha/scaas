@@ -44,11 +44,11 @@ TASKS["2"] = [
         [
             (
                 _KEYS,
-                "        self.secret.with(f)?\n",
-                "        match self.secret.with(|s| Zeroizing::new(s.to_vec())) {\n"
+                "        let r = self.slot.secret.with(f)??;\n",
+                "        let r = match self.slot.secret.with(|s| Zeroizing::new(s.to_vec())) {\n"
                 "            Ok(s) => f(&s),\n"
                 "            Err(_) => f(&[0; SEED + 6 * 64]),\n"
-                "        }\n",
+                "        }?;\n",
             )
         ],
         _t2("locked_wallet_revokes_pool_handles"),

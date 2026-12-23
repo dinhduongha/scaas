@@ -143,6 +143,7 @@ pub(crate) mod vectors {
     std::thread_local! {
         static RELEASED: Cell<(usize, usize)> = const { Cell::new((0, 0)) };
         static PAUSE: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = std::cell::RefCell::new(None);
+        static WAITS: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = std::cell::RefCell::new(None);
     }
 
     pub(super) fn released(bytes: &[u8]) {
@@ -158,6 +159,18 @@ pub(crate) mod vectors {
     /// `f` runs once, on this thread, at the next point where a leased operation holds its copy of a store secret (T21 L82).
     pub fn pause_after_copy(f: impl FnOnce() + 'static) {
         PAUSE.with(|p| *p.borrow_mut() = Some(Box::new(f)));
+    }
+
+    /// `f` runs once, on this thread, when its next `lock()` finds a lease in flight, just before it waits: a test then knows
+    /// that `lock()` waits, with no clock.
+    pub fn before_lock_waits(f: impl FnOnce() + 'static) {
+        WAITS.with(|p| *p.borrow_mut() = Some(Box::new(f)));
+    }
+
+    pub(super) fn lock_waits() {
+        if let Some(f) = WAITS.with(|p| p.borrow_mut().take()) {
+            f();
+        }
     }
 
     pub(super) fn copied() {
@@ -574,6 +587,10 @@ impl SecretStore {
     /// the generation. The lease count stays held until the wipe, so no lease begins in between.
     pub(crate) fn lock(&self) {
         let n = self.leases.lock().unwrap_or_else(PoisonError::into_inner);
+        #[cfg(feature = "vectors")]
+        if *n > 0 {
+            vectors::lock_waits();
+        }
         let _n = self
             .ended
             .wait_while(n, |n| *n > 0)

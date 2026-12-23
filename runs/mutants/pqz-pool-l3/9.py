@@ -60,7 +60,7 @@ TASKS["9"] = [
     ),
     (
         "custody-attests-handed-record",
-        [(_C, "let own = || Ok(self.0.payment_kem(k.version)?.kem_pk_hash());", "let own = || Ok(crate::keccak256(&k.kem_pk));")],
+        [(_C, "                        .leased(|l| Ok(l.payment_kem(k.version)?.kem_pk_hash()))\n", "                        .leased(|_| Ok(crate::keccak256(&k.kem_pk)))\n")],
         _SEED,
         "role 2: A handed B's kem",
     ),
@@ -131,7 +131,7 @@ TASKS["9"] = [
     ("custody-shown-payee", _off("shown.payee != paid"), _SHOWN, "public/self: payee Y"),
     (
         "custody-key-of-another-wallet",
-        [(_C, "            .is_some_and(|s| s != self.0.secret.store_id())", "            .is_some_and(|s| s != self.0.secret.store_id() && std::hint::black_box(false))")],
+        [(_C, ".is_some_and(|s| s != self.0.store_id())", ".is_some_and(|s| s != self.0.store_id() && std::hint::black_box(false))")],
         _SHOWN,
         "another wallet's key",
     ),

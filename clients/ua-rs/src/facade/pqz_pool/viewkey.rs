@@ -28,7 +28,7 @@
 //! way (`Argument`, nothing kept). `ua-rs`
 //! decides of the entries and `knownVersions` only their count and form: every dedication refusal is the SDK's. UNAUDITED.
 use super::derive::{q_of, Branch};
-use super::keys::{export_allowed, slot_buf, Slot, INSTANCES};
+use super::keys::{export_allowed, slot_buf, Leased, PqzPoolUse, Slot, INSTANCES};
 use super::{PqzPoolFull, PqzPoolIncoming, PqzPoolSpend};
 use crate::wallet::{copied, kem_pk_of, payment_kem_seed, Error, Result, SecretStore};
 use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
@@ -239,21 +239,22 @@ pub struct ViewKeyAsk<'a> {
     pub confirmed: Option<&'a PqzPoolViewTerms>,
 }
 
-/// An export of form `ask` by a handle holding `held` of `ua`: `slot` builds the form's slot once every check passed.
+/// An export of form `ask` by a leased handle holding `held`: `slot` builds the form's slot once every check passed.
 fn export(
+    l: &Leased<'_>,
     held: Branch,
-    ua: [u8; 32],
     ask: &ViewKeyAsk<'_>,
     slot: impl FnOnce(Branch) -> Result<Zeroizing<Vec<u8>>>,
 ) -> Result<PqzPoolViewExport> {
     pool_build()?;
+    let ua = l.ua();
     let want = form(ask.tier, ask.version)?;
     export_allowed(held, want)?;
     let scope = u8::from(ask.version.is_some());
     let version = ask.version.unwrap_or(0);
     lists(scope, version, ask.dedications, ask.known_versions)?;
     let secret = slot(want)?;
-    copied();
+    l.at(PqzPoolUse::Export);
     let mut b = body(
         ask.tier,
         scope,
@@ -290,13 +291,8 @@ impl PqzPoolSpend {
     /// (another: `PolicyRefused`). `Argument` for another tier, a full key of one version or lists PQP-0126 refuses, before
     /// any secret is read; `PqzSetMismatch` in a build without a pool.
     pub fn view_key_export(&self, ask: &ViewKeyAsk<'_>) -> Result<PqzPoolViewExport> {
-        let _lease = self.0.secret.lease();
-        export(self.0.held, self.0.ua, ask, |want| match want {
-            Branch::Fvk => self.full_view()?.0.bytes(),
-            Branch::Ivk => self.incoming_view(None)?.0.bytes(),
-            Branch::IvkV(v) => self.incoming_view(Some(v))?.0.bytes(),
-            Branch::Pool => Err(Error::Argument),
-        })
+        self.0
+            .leased(|l| export(l, self.0.held, ask, |want| l.view_bytes(want)))
     }
 }
 
@@ -304,8 +300,8 @@ impl PqzPoolFull {
     /// [`PqzPoolSpend::view_key_export`] of an incoming key (shared or per-version) from this full handle; the full key
     /// itself is `Argument`.
     pub fn view_key_export(&self, ask: &ViewKeyAsk<'_>) -> Result<PqzPoolViewExport> {
-        let _lease = self.0.secret.lease();
-        export(self.0.held, self.0.ua, ask, |want| self.0.view_form(want))
+        self.0
+            .leased(|l| export(l, self.0.held, ask, |want| l.view_form(want)))
     }
 }
 
@@ -313,8 +309,8 @@ impl PqzPoolIncoming {
     /// [`PqzPoolSpend::view_key_export`] of a per-version key from this shared incoming handle; any other form, and any
     /// export of a per-version handle, is `Argument`.
     pub fn view_key_export(&self, ask: &ViewKeyAsk<'_>) -> Result<PqzPoolViewExport> {
-        let _lease = self.0.secret.lease();
-        export(self.0.held, self.0.ua, ask, |want| self.0.view_form(want))
+        self.0
+            .leased(|l| export(l, self.0.held, ask, |want| l.view_form(want)))
     }
 }
 
@@ -456,7 +452,10 @@ pub(crate) fn view_import(
     if !read.reads_agreed {
         return Err(Error::Argument);
     }
+    // the parsed key, a secret of the caller's until the arena holds it: `lock()` waits for its copy too
+    let _lease = store.lease();
     let p = parse(bytes)?;
+    copied();
     if p.ua != ua {
         return Err(Error::Argument);
     }
@@ -495,11 +494,7 @@ pub(crate) fn view_import(
         (_, 0) => Branch::Ivk,
         _ => Branch::IvkV(p.version),
     };
-    let slot = Slot {
-        ua,
-        held,
-        secret: store.put(&p.secret)?,
-    };
+    let slot = Slot::new(ua, held, store.put(&p.secret)?);
     VIEWS.with(|n| n.set(n.get() + 1));
     let handle = match held {
         Branch::Fvk => PqzPoolViewHandle::Full(PqzPoolFull(slot)),

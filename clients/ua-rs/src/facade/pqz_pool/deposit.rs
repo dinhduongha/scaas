@@ -33,6 +33,7 @@ use super::custody::{fold_memo_hash, PqzPoolDepositRecord};
 use super::custody::{PqzPoolCustodyVerified, PqzPoolVerifiedRecord};
 use super::delivery::{Note, POOL_CREATOR_MEMO, POOL_NO_DEPOSIT};
 use super::derive::{note_leaf, q_of, step1_commitment, Elem, MemoId};
+use super::keys::Leased;
 use super::prove::fresh_salt;
 use super::request::{instance, pqz_key_hash, PqzPoolPayout, PqzPoolToken};
 use super::tree::{pool_dom, sink_key, Trees};
@@ -373,26 +374,7 @@ impl PqzPoolStep1Args<'_> {
     }
 }
 
-impl PqzPoolSpend {
-    /// `t` the pool of `domain` and, for a single key, `by` the depositor's own (this handle's UA), a PQZ key holder.
-    fn depositor(
-        &self,
-        t: &PqzPoolToken,
-        domain: &PqzPoolDomain,
-        by: Option<&PqzPoolSigner<'_>>,
-    ) -> Result<()> {
-        if (t.chain_uid, t.token) != (domain.chain_uid, domain.contract) {
-            return Err(Error::Argument);
-        }
-        match by {
-            None => Ok(()),
-            // a slot signs over the attestation of what was built (the cosigner's calls)
-            Some(PqzPoolSigner::Msig { .. }) => Err(Error::Argument),
-            Some(s) if s.holder(&domain.chain_uid)? == self.0.ua => Ok(()),
-            Some(_) => Err(Error::Argument),
-        }
-    }
-
+impl Leased<'_> {
     /// The delivery of a deposit of `v` under `salt`, for the record's `anchor`: sealed to the request paid with this seed's
     /// `ρ` and creator memo, the empty form for a self-deposit.
     #[allow(clippy::too_many_arguments)]
@@ -424,6 +406,27 @@ impl PqzPoolSpend {
             json!({"kemScheme": 1, "kemCt": to_hex(&d.kem_ct), "sealedNote": to_hex(&d.sealed_note),
             "creatorMemo": to_hex(&d.creator_memo)}),
         )
+    }
+}
+
+impl PqzPoolSpend {
+    /// `t` the pool of `domain` and, for a single key, `by` the depositor's own (this handle's UA), a PQZ key holder.
+    fn depositor(
+        &self,
+        t: &PqzPoolToken,
+        domain: &PqzPoolDomain,
+        by: Option<&PqzPoolSigner<'_>>,
+    ) -> Result<()> {
+        if (t.chain_uid, t.token) != (domain.chain_uid, domain.contract) {
+            return Err(Error::Argument);
+        }
+        match by {
+            None => Ok(()),
+            // a slot signs over the attestation of what was built (the cosigner's calls)
+            Some(PqzPoolSigner::Msig { .. }) => Err(Error::Argument),
+            Some(s) if s.holder(&domain.chain_uid)? == self.0.ua => Ok(()),
+            Some(_) => Err(Error::Argument),
+        }
     }
 
     /// Step 1 of a hidden deposit of this handle's UA: proved, then, by a single key `by`, its `PqzAuth` signed (module
@@ -482,10 +485,12 @@ impl PqzPoolSpend {
         let salt = fresh_salt(given)?;
         let beta = a.modes.creator && a.payee.is_some();
         let dom = pool_dom(q_of(set), uid, &a.token.token);
-        let pre = Zeroizing::new(self.precommitment(set, m, a.token, salt, a.payee)?);
-        let commitment = step1_commitment(set, m, &dom, &pre, beta)?;
-        let delivery =
-            self.deposit_delivery(set, a.token, a.payee, t.amount, beta, salt, &commitment)?;
+        let (commitment, delivery) = self.0.leased(|l| {
+            let pre = Zeroizing::new(l.precommitment(set, m, a.token, salt, a.payee)?);
+            let c = step1_commitment(set, m, &dom, &pre, beta)?;
+            let d = l.deposit_delivery(set, a.token, a.payee, t.amount, beta, salt, &c)?;
+            Ok((c, d))
+        })?;
         let folded = delivery.clone();
         let fold = Box::new(move |m1: &Word| fold_memo_hash(m1, &commitment, &folded));
         let r = a.key.step1(&cmd, salt, fold)?;
@@ -550,38 +555,40 @@ impl PqzPoolSpend {
             return Err(Error::Argument);
         }
 
-        let (owner, beta) = match a.creator_memo {
-            Some(x) => {
-                let id = MemoId::Deposit(s.salt);
-                self.0.memo_open(&t.chain_uid, &t.token, &id, x)?
+        self.0.leased(|l| {
+            let (owner, beta) = match a.creator_memo {
+                Some(x) => {
+                    let id = MemoId::Deposit(s.salt);
+                    l.memo_open(&t.chain_uid, &t.token, &id, x)?
+                }
+                None => (l.address(set, m, 0, 0)?, false),
+            };
+            // `LINEAGE`'s relation has β the constant 0 and does not read the witness's
+            if beta && !a.creator {
+                return Err(Error::Argument);
             }
-            None => (self.address(set, m, 0, 0)?, false),
-        };
-        // `LINEAGE`'s relation has β the constant 0 and does not read the witness's
-        if beta && !a.creator {
-            return Err(Error::Argument);
-        }
-        let dom = pool_dom(q_of(set), &t.chain_uid, &t.token);
-        let pre = Zeroizing::new(self.precommitment_of(set, m, t, s.salt, &owner)?);
-        if step1_commitment(set, m, &dom, &pre, beta)? != *a.commitment {
-            return Err(Error::Argument);
-        }
-        let leg = a.key.sink_leg(&s, &sink_key(set, &t.chain_uid)?)?;
-        let n = NoteInBuild {
-            token: t,
-            chain_id: u64_word(d.chain_id),
-            creator: a.creator,
-            deposit_no: a.deposit_no,
-            valid_until_block: a.valid_until_block,
-            ct: &s.ct,
-        };
-        let (stmt, note_in, leaf) = n.build(set, m, leg.amount, beta, &pre)?;
-        let proof = prove_note_in(&stmt, &leg, beta, &pre)?;
-        Ok(PqzPoolDepositComplete {
-            stmt,
-            proof,
-            note_in,
-            leaf,
+            let dom = pool_dom(q_of(set), &t.chain_uid, &t.token);
+            let pre = Zeroizing::new(l.precommitment_of(set, m, t, s.salt, &owner)?);
+            if step1_commitment(set, m, &dom, &pre, beta)? != *a.commitment {
+                return Err(Error::Argument);
+            }
+            let leg = a.key.sink_leg(&s, &sink_key(set, &t.chain_uid)?, l)?;
+            let n = NoteInBuild {
+                token: t,
+                chain_id: u64_word(d.chain_id),
+                creator: a.creator,
+                deposit_no: a.deposit_no,
+                valid_until_block: a.valid_until_block,
+                ct: &s.ct,
+            };
+            let (stmt, note_in, leaf) = n.build(set, m, leg.amount, beta, &pre)?;
+            let proof = prove_note_in(l, &stmt, &leg, beta, &pre)?;
+            Ok(PqzPoolDepositComplete {
+                stmt,
+                proof,
+                note_in,
+                leaf,
+            })
         })
     }
 
@@ -635,11 +642,14 @@ impl PqzPoolSpend {
         confirmed(&d.typed_data("PqzPoolPublicDeposit", &deposit)?, shown)?;
 
         let salt = fresh_salt(given)?;
-        let pre = self.precommitment(set, m, t, salt, a.payee)?;
+        let (pre, delivery) = self.0.leased(|l| {
+            let p = l.precommitment(set, m, t, salt, a.payee)?;
+            let d = l.deposit_delivery(set, t, a.payee, a.denomination, beta, salt, &p)?;
+            Ok((p, d))
+        })?;
         deposit["salt"] = to_hex(&salt).into();
         deposit["precommitment"] = pool_digest(&pre);
-        deposit["delivery"] =
-            self.deposit_delivery(set, t, a.payee, a.denomination, beta, salt, &pre)?;
+        deposit["delivery"] = delivery;
         let record = PqzPoolDepositRecord::Public { deposit: &deposit };
         let digest = self.own_deposit(t, d, &record, a.payee, a.modes.creator)?;
         let signature = by
@@ -716,6 +726,7 @@ impl NoteInBuild<'_> {
 /// Step 2's proof; the witness wipes itself.
 #[cfg(not(feature = "pqz-set-n2816-kmax65536"))]
 fn prove_note_in(
+    l: &Leased<'_>,
     stmt: &[u8],
     leg: &crate::facade::pqz::SinkLeg,
     beta: bool,
@@ -731,12 +742,13 @@ fn prove_note_in(
         beta: u64::from(beta),
         p: d8(p),
     });
-    super::prove::prove(OP_NOTE_IN, stmt, &wit)
+    l.prove(OP_NOTE_IN, stmt, &wit)
 }
 
 /// A build without a pool has none (its `instance` refused before).
 #[cfg(feature = "pqz-set-n2816-kmax65536")]
 fn prove_note_in(
+    _: &Leased<'_>,
     _: &[u8],
     leg: &crate::facade::pqz::SinkLeg,
     _: bool,
