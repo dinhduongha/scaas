@@ -933,7 +933,8 @@ pub type Recipient = ([u8; 16], Option<[u8; 16]>, GroupSeed);
 /// opening is the seed's. Then one result per leg, in order: the digits of its copy, `None` for a copy that has none (that
 /// leg's alone: the other leg still reads, fourth review OW-1), and the group's seed. `Ok(None)` (`unreadable`) when the
 /// opening does not open, the seed does not give `u` or the opening is not the seed's, alike; `Err(NodeFault)` as
-/// [`check_recipient`].
+/// [`check_recipient`]. So an auditor whose PQZ key in the record is another key reads the seed and no copy (every `d` is
+/// `None`): its own opening gave it that seed, and nothing else is revealed (controller 2026-12-23).
 ///
 /// PTX-0016 "Reading": "the auditor only after the check of its own opening of the payment group has passed (the seed re-encrypts
 /// to its copies, CTR-PQZ-0040; an unreadable opening reads nothing)". Per leg here; the spec's sentence is to say so (text
