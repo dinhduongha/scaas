@@ -501,6 +501,16 @@
    "error": "MissingRole(uint8,bytes32)"
   },
   {
+   "sig": "setConfMinAmt(uint64,bytes32)",
+   "class": "BIT(23)",
+   "error": "MissingRole(uint8,bytes32)"
+  },
+  {
+   "sig": "setConfFeeFloors(uint32,uint64,bytes32)",
+   "class": "BIT(33)",
+   "error": "MissingRole(uint8,bytes32)"
+  },
+  {
    "sig": "setVerifierFee(uint64,bytes32)",
    "class": "ADMIN",
    "error": "NotAdmin(bytes32)"

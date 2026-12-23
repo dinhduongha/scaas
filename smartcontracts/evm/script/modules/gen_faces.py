@@ -260,6 +260,8 @@ CONF_TAX_EVENTS = [
     for e in [
         "ConfTaxClassSet(uint8 indexed taxClass, IConfidentialTax.TaxTerms previous, IConfidentialTax.TaxTerms next, uint64 eta)",
         "ConfTaxClassRetirementSet(uint8 indexed taxClass, uint64 previousRetiresAt, uint64 retiresAt)",
+        "ConfMinAmtSet(uint64 previous, uint64 next, uint64 eta)",
+        "ConfFeeFloorsSet(uint32 previousFeeRatePpm, uint64 previousFeeFloor, uint32 feeRatePpm, uint64 feeFloor, uint64 eta)",
     ]
 ]
 CONF_TAX_ERRORS = [
@@ -268,6 +270,7 @@ CONF_TAX_ERRORS = [
         "ConfTaxClassUnknown(uint8 taxClass)",
         "ConfTaxClassRetired(uint8 taxClass)",
         "ConfTaxTermsInvalid()",
+        "FeeFloorInvalid()",
     ]
 ]
 

@@ -240,6 +240,10 @@ interface IConfidentialTax {
 
     event ConfTaxClassSet(uint8 indexed taxClass, TaxTerms previous, TaxTerms next, uint64 eta);
     event ConfTaxClassRetirementSet(uint8 indexed taxClass, uint64 previousRetiresAt, uint64 retiresAt);
+    event ConfMinAmtSet(uint64 previous, uint64 next, uint64 eta);
+    event ConfFeeFloorsSet(
+        uint32 previousFeeRatePpm, uint64 previousFeeFloor, uint32 feeRatePpm, uint64 feeFloor, uint64 eta
+    );
 
     /// @notice A tax class id that is 0, above 16 or was never added.
     error ConfTaxClassUnknown(uint8 taxClass);
@@ -248,6 +252,8 @@ interface IConfidentialTax {
     /// @notice A parameter outside PTX-0003's table (one its mode does not use included), a `minAmt` or `floor` above
     ///         `maxShielded`, or a class added while the token has no default tax account.
     error ConfTaxTermsInvalid();
+    /// @notice A fee rate above 10^6 ppm, a fee floor above `maxShielded`, or both non-zero.
+    error FeeFloorInvalid();
 
     /// @notice Bit 23 (PTX-0006): adds class `taxClass` (1 to 16) or changes a live one. `taxMode` 1 to 3. T1: `rateMinPpm` is the rate; T2:
     ///         `rateMinPpm`, and `rateMaxPpm` when `capped`; T3: `floor`. A parameter the mode does not use is 0 or false.
@@ -265,4 +271,13 @@ interface IConfidentialTax {
     function confTaxClasses() external view returns (ConfTaxClass[] memory);
     function confTaxClass(uint8 taxClass) external view returns (ConfTaxClass memory);
     function liveTaxClassCount() external view returns (uint256);
+    /// @notice Bit 23 (PTX-0005): the floor on the net amount of every taxed payment, `≤ maxShielded`; a raise waits.
+    function setConfMinAmt(uint64 minAmt, bytes32 chainUid_) external;
+    function confMinAmt() external view returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta);
+    /// @notice Bit 33 `RELAY_FEE_MIN` (PTX-0007): the two floors of a hidden relayer fee, not both non-zero; a raise waits.
+    function setConfFeeFloors(uint32 feeRatePpm, uint64 feeFloor, bytes32 chainUid_) external;
+    function confFeeFloors()
+        external
+        view
+        returns (uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta);
 }

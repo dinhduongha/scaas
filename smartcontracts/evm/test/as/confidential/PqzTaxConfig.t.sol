@@ -513,6 +513,321 @@ abstract contract PqzTaxConfigBase is PqzRegFixture {
         _shows(1, _terms(1, 120_000, 0, 120_000, 0), none, 0, 0);
         _retire(1);
         assertEq(_t().liveTaxClassCount(), 0);
+        _min(100);
+        _minIs(100, 0, 0);
+        _floors(7, 0);
+        _floorsAre(7, 0, 0, 0, 0);
+        _floors(0, 9);
+        _floorsAre(0, 9, 0, 0, 0);
+    }
+
+    // ------------------------------------------------------------------ `minAmt` (PTX-0005)
+
+    function _min(uint64 v) internal {
+        bytes32 c = _word();
+        vm.prank(issuer);
+        _t().setConfMinAmt(v, c);
+    }
+
+    function _minIs(uint64 v, uint64 p, uint64 eta) internal view {
+        (uint64 a, uint64 b, uint64 e) = _t().confMinAmt();
+        assertEq(abi.encode(a, b, e), abi.encode(v, p, eta), "confMinAmt()");
+    }
+
+    function test_minAmt_zeroAtCreation() public view {
+        _minIs(0, 0, 0);
+    }
+
+    function test_minAmt_raise_waits() public {
+        _notice(NOTICE);
+        uint64 eta = uint64(block.timestamp) + NOTICE;
+        vm.expectEmit(address(tok));
+        emit IConfidentialTax.ConfMinAmtSet(0, 100, eta);
+        _min(100);
+        _minIs(0, 100, eta);
+        vm.warp(eta - 1);
+        _minIs(0, 100, eta);
+        vm.warp(eta);
+        _minIs(100, 0, 0);
+    }
+
+    function test_minAmt_lower_atOnce_clearsPending() public {
+        _notice(NOTICE);
+        _min(100);
+        vm.warp(block.timestamp + NOTICE);
+        _min(200);
+        vm.expectEmit(address(tok));
+        emit IConfidentialTax.ConfMinAmtSet(100, 100, 0);
+        _min(100); // not above the one in force: at once, the raise cancelled
+        _minIs(100, 0, 0);
+        _min(40);
+        _minIs(40, 0, 0);
+        vm.warp(block.timestamp + NOTICE);
+        _minIs(40, 0, 0);
+    }
+
+    function test_minAmt_maturedPendingFolds() public {
+        _notice(NOTICE);
+        _min(100);
+        vm.warp(block.timestamp + NOTICE);
+        _min(60); // below the matured 100, above the 0 before it
+        _minIs(60, 0, 0);
+        _min(100);
+        vm.warp(block.timestamp + NOTICE);
+        _min(150);
+        _minIs(100, 150, uint64(block.timestamp) + NOTICE);
+    }
+
+    function test_minAmt_aboveMaxShielded_refused() public {
+        uint64 max = uint64(tok.maxShielded());
+        bytes32 c = _word();
+        vm.prank(issuer);
+        vm.expectRevert(IConfidentialTax.ConfTaxTermsInvalid.selector);
+        _t().setConfMinAmt(max + 1, c);
+        _min(max);
+        _minIs(max, 0, 0);
+    }
+
+    function test_minAmt_missingRole() public {
+        bytes32 c = _word();
+        for (uint8 b = FEE_MIN; b <= ACCOUNT; ++b) {
+            address h = address(new Holder());
+            _grantTo(b, nid(h));
+            vm.prank(h);
+            vm.expectRevert(abi.encodeWithSelector(IGovernance.MissingRole.selector, TAX, nid(h)));
+            _t().setConfMinAmt(1, c);
+        }
+        _min(1); // control: the holder of bit 23
+    }
+
+    function test_minAmt_wrongChainWord() public {
+        bytes32 c = _word();
+        vm.startPrank(issuer);
+        vm.expectRevert(abi.encodeWithSelector(IAdmin.ChainUidMismatch.selector, c, bytes32(0)));
+        _t().setConfMinAmt(1, 0);
+        _t().setConfMinAmt(1, c);
+        vm.stopPrank();
+    }
+
+    function test_minAmt_changeLeavesClasses() public {
+        _one();
+        _t1(2, 80_000);
+        bytes memory before = abi.encode(_t().confTaxClasses());
+        _min(100);
+        vm.warp(block.timestamp + NOTICE);
+        assertEq(abi.encode(_t().confTaxClasses()), before);
+    }
+
+    /// The creation config is the built one: the encoding of `ConfidentialConfig` that every client holds, and no slot of
+    /// the configuration is written by a creation (R25).
+    function test_configUnchanged() public {
+        assertEq(
+            keccak256(abi.encode(_taxCfg().conf)),
+            keccak256(abi.encode(_regCfg().conf)),
+            "no field of the taxed payment in the config"
+        );
+        IFactoryToken.ConfidentialConfig memory empty;
+        // 37 words: the offset, the 17 fields, the empty key, and the two pool properties of 10 and 8 words
+        assertEq(abi.encode(empty).length, 37 * 32, "the built encoding");
+        for (uint256 i = 9; i <= 11; ++i) {
+            assertEq(vm.load(address(tok), bytes32(uint256(REGULATED_SLOT) + i)), 0);
+        }
+    }
+
+    function _disable(uint8 bit) internal {
+        bytes32 c = _word();
+        vm.prank(ownerA);
+        _gov().disableFeature(bit, c);
+    }
+
+    function _notSet(uint8 bit, address who, bytes memory cd) internal {
+        vm.prank(who);
+        vm.expectRevert(abi.encodeWithSelector(IGovernance.FeatureNotSet.selector, bit));
+        (bool ok,) = address(tok).call(cd);
+        ok;
+    }
+
+    /// PTX-0014: feature 23 off (disabled, and never set): each setter bit 23 holds is refused; the stored terms stay readable.
+    function test_feature23_off_settersRefused() public {
+        _one();
+        _min(9);
+        bytes memory before = abi.encode(_t().confTaxClasses());
+        bytes32 c = _word();
+        bytes[] memory cds = new bytes[](5);
+        cds[0] = abi.encodeCall(IConfidentialTax.setConfTaxClass, (1, 1, 1, 0, false, 0, c));
+        cds[1] = abi.encodeCall(IConfidentialTax.setConfTaxClass, (2, 1, 1, 0, false, 0, c));
+        cds[2] = abi.encodeCall(IConfidentialTax.retireConfTaxClass, (1, c));
+        cds[3] = abi.encodeCall(IConfidentialTax.setConfMinAmt, (0, c));
+        cds[4] = cds[3];
+        for (uint256 i; i < cds.length; ++i) {
+            uint256 snap = vm.snapshotState();
+            vm.prank(issuer);
+            (bool ok,) = address(tok).call(cds[i]);
+            assertTrue(ok, "control: feature 23 on");
+            vm.revertToState(snap);
+        }
+        _disable(TAX);
+        for (uint256 i; i < cds.length; ++i) {
+            _notSet(TAX, issuer, cds[i]);
+        }
+        assertEq(abi.encode(_t().confTaxClasses()), before, "readable");
+        IFactoryToken.TokenConfig memory f = _taxCfg();
+        (f.features, f.reg.taxRecipient) = (f.features & ~(uint256(1) << TAX), 0);
+        tok = _taxToken(f, "never");
+        cds[3] = abi.encodeCall(IConfidentialTax.setConfMinAmt, (0, _word()));
+        _notSet(TAX, issuer, cds[3]);
+        assertEq(_t().confTaxClasses().length, 0);
+    }
+
+    /// PTX-0014: what was announced before the disable matures at its `eta` and can no longer be cancelled.
+    function test_feature23_off_pendingMatures() public {
+        _one();
+        _t1(2, 80_000);
+        uint64 eta = uint64(block.timestamp) + NOTICE;
+        _t1(1, 120_000);
+        _retire(2);
+        _min(50);
+        uint256 snap = vm.snapshotState();
+        _t1(1, 100_000); // the control without the disable cancels each by its setter
+        _t1(2, 80_000);
+        _min(0);
+        vm.warp(eta);
+        _is(_t().confTaxClass(1).terms, _terms(1, 100_000, 0, 100_000, 0), "control");
+        assertEq(_t().liveTaxClassCount(), 2, "control");
+        _minIs(0, 0, 0);
+        vm.revertToState(snap);
+        _disable(TAX);
+        bytes32 c = _word();
+        _notSet(TAX, issuer, abi.encodeCall(IConfidentialTax.setConfTaxClass, (1, 1, 100_000, 0, false, 0, c)));
+        _notSet(TAX, issuer, abi.encodeCall(IConfidentialTax.setConfTaxClass, (2, 1, 80_000, 0, false, 0, c)));
+        _notSet(TAX, issuer, abi.encodeCall(IConfidentialTax.setConfMinAmt, (0, c)));
+        vm.warp(eta - 1);
+        _shows(1, _terms(1, 100_000, 0, 100_000, 0), _terms(1, 120_000, 0, 120_000, 0), eta, 0);
+        assertEq(_t().liveTaxClassCount(), 2);
+        _minIs(0, 50, eta);
+        vm.warp(eta);
+        _shows(1, _terms(1, 120_000, 0, 120_000, 0), none, 0, 0);
+        assertEq(_t().liveTaxClassCount(), 1, "class 2 retired");
+        _minIs(50, 0, 0);
+    }
+
+    function test_minAmt_feature23_off_frozen() public {
+        _notice(NOTICE);
+        _min(100);
+        vm.warp(block.timestamp + NOTICE);
+        _disable(TAX);
+        _notSet(TAX, issuer, abi.encodeCall(IConfidentialTax.setConfMinAmt, (0, _word())));
+        _minIs(100, 0, 0);
+    }
+
+    // ------------------------------------------------------------------ the fee floors (PTX-0007, bit 33)
+
+    address internal feeHolder;
+
+    /// `setConfFeeFloors` by a holder of bit 33 alone.
+    function _floors(uint32 rate, uint64 floor) internal {
+        if (feeHolder == address(0)) {
+            feeHolder = address(0xFEE1);
+            _grantTo(FEE_MIN, nid(feeHolder));
+        }
+        bytes32 c = _word();
+        vm.prank(feeHolder);
+        _t().setConfFeeFloors(rate, floor, c);
+    }
+
+    function _floorsAre(uint32 r, uint64 f, uint32 pr, uint64 pf, uint64 eta) internal view {
+        (uint32 a, uint64 b, uint32 d, uint64 e, uint64 g) = _t().confFeeFloors();
+        assertEq(abi.encode(a, b, d, e, g), abi.encode(r, f, pr, pf, eta), "confFeeFloors()");
+    }
+
+    function test_feeFloor_raise_waits() public {
+        _floorsAre(0, 0, 0, 0, 0); // at creation
+        _notice(NOTICE);
+        _floors(0, 0);
+        uint64 eta = uint64(block.timestamp) + NOTICE;
+        vm.expectEmit(address(tok));
+        emit IConfidentialTax.ConfFeeFloorsSet(0, 0, 0, 5, eta);
+        _floors(0, 5);
+        _floorsAre(0, 0, 0, 5, eta);
+        vm.warp(eta - 1);
+        _floorsAre(0, 0, 0, 5, eta);
+        vm.warp(eta);
+        _floorsAre(0, 5, 0, 0, 0);
+        _floors(10, 0); // one floor for the other raises the rate: it waits, the pair in force whole until then
+        _floorsAre(0, 5, 10, 0, eta + NOTICE);
+        vm.warp(eta + NOTICE);
+        _floorsAre(10, 0, 0, 0, 0);
+        _floors(11, 0);
+        _floorsAre(10, 0, 11, 0, eta + 2 * NOTICE);
+    }
+
+    function test_feeFloor_lower_atOnce() public {
+        _notice(NOTICE);
+        _floors(0, 5);
+        vm.warp(block.timestamp + NOTICE);
+        _floors(0, 9);
+        vm.expectEmit(address(tok));
+        emit IConfidentialTax.ConfFeeFloorsSet(0, 5, 0, 4, 0);
+        _floors(0, 4);
+        _floorsAre(0, 4, 0, 0, 0);
+        vm.warp(block.timestamp + NOTICE);
+        _floorsAre(0, 4, 0, 0, 0); // the raise to 9 was cancelled
+    }
+
+    function test_feeFloor_bothNonZero_refused() public {
+        _floors(0, 0);
+        uint64 max = uint64(tok.maxShielded());
+        bytes32 c = _word();
+        bytes4 e = IConfidentialTax.FeeFloorInvalid.selector;
+        vm.startPrank(feeHolder);
+        vm.expectRevert(e);
+        _t().setConfFeeFloors(1, 1, c);
+        vm.expectRevert(e);
+        _t().setConfFeeFloors(PPM + 1, 0, c);
+        vm.expectRevert(e);
+        _t().setConfFeeFloors(0, max + 1, c);
+        _t().setConfFeeFloors(PPM, 0, c); // controls: each alone, at its bound
+        _t().setConfFeeFloors(0, max, c);
+        vm.stopPrank();
+    }
+
+    function test_feeFloor_missingRole() public {
+        bytes32 c = _word();
+        address h = address(new Holder());
+        _grantTo(ACCOUNT, nid(h));
+        vm.prank(h);
+        vm.expectRevert(abi.encodeWithSelector(IGovernance.MissingRole.selector, FEE_MIN, nid(h)));
+        _t().setConfFeeFloors(0, 1, c);
+        _floors(0, 1); // control
+        vm.prank(feeHolder);
+        vm.expectRevert(abi.encodeWithSelector(IAdmin.ChainUidMismatch.selector, c, bytes32(0)));
+        _t().setConfFeeFloors(0, 1, 0);
+    }
+
+    function test_feeFloor_bit23HolderRefused() public {
+        bytes32 c = _word();
+        assertTrue(_gov().hasRole(TAX, nid(issuer)));
+        vm.prank(issuer);
+        vm.expectRevert(abi.encodeWithSelector(IGovernance.MissingRole.selector, FEE_MIN, nid(issuer)));
+        _t().setConfFeeFloors(0, 1, c);
+        _floors(0, 1); // control
+        vm.prank(feeHolder);
+        vm.expectRevert(abi.encodeWithSelector(IGovernance.MissingRole.selector, TAX, nid(feeHolder)));
+        _t().setConfTaxClass(1, 1, 1, 0, false, 0, c);
+    }
+
+    /// PTX-0014: feature 33 off: the setter is refused, the floors in force stay, a pending raise matures at its `eta`.
+    function test_feature33_off_floorsFrozen_feeLegChecked() public {
+        _notice(NOTICE);
+        _floors(0, 5);
+        vm.warp(block.timestamp + NOTICE);
+        _floors(0, 9);
+        uint64 eta = uint64(block.timestamp) + NOTICE;
+        _disable(FEE_MIN);
+        _notSet(FEE_MIN, feeHolder, abi.encodeCall(IConfidentialTax.setConfFeeFloors, (0, 0, _word())));
+        _floorsAre(0, 5, 0, 9, eta);
+        vm.warp(eta);
+        _floorsAre(0, 9, 0, 0, 0);
     }
 }
 

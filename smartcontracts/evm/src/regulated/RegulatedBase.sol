@@ -306,6 +306,24 @@ abstract contract RegulatedBase is MetaTokenBase {
         return ConfTaxLib.liveCount();
     }
 
+    function _setConfMinAmtBody(uint64 minAmt, bytes32 chainUid_) internal {
+        ConfTaxLib.setMinAmt(minAmt, _confMaxShielded(), FACTORY, _holderOnChain(GovernanceBits.TAX, chainUid_));
+    }
+
+    function _confMinAmtBody() internal view returns (uint64, uint64, uint64) {
+        return ConfTaxLib.minAmt();
+    }
+
+    function _setConfFeeFloorsBody(uint32 feeRatePpm, uint64 feeFloor, bytes32 chainUid_) internal {
+        ConfTaxLib.setFeeFloors(
+            feeRatePpm, feeFloor, _confMaxShielded(), FACTORY, _holderOnChain(GovernanceBits.RELAY_FEE_MIN, chainUid_)
+        );
+    }
+
+    function _confFeeFloorsBody() internal view returns (uint32, uint64, uint32, uint64, uint64) {
+        return ConfTaxLib.feeFloors();
+    }
+
     // ------------------------------------------------------------------ views
 
     function _regulatedConfigBody() internal view returns (IRegulatedToken.RegulatedConfig memory) {

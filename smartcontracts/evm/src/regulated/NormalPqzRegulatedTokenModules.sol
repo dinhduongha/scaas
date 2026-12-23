@@ -1196,6 +1196,27 @@ contract NormalPqzRegulatedTokenR is NormalPqzRegulatedTokenCore {
     function liveTaxClassCount() external view onlyDelegated returns (uint256 _p0) {
         return _liveTaxClassCountBody();
     }
+
+    function setConfMinAmt(uint64 minAmt, bytes32 chainUid_) external onlyDelegated {
+        _setConfMinAmtBody(minAmt, chainUid_);
+    }
+
+    function confMinAmt() external view onlyDelegated returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta) {
+        return _confMinAmtBody();
+    }
+
+    function setConfFeeFloors(uint32 feeRatePpm, uint64 feeFloor, bytes32 chainUid_) external onlyDelegated {
+        _setConfFeeFloorsBody(feeRatePpm, feeFloor, chainUid_);
+    }
+
+    function confFeeFloors()
+        external
+        view
+        onlyDelegated
+        returns (uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta)
+    {
+        return _confFeeFloorsBody();
+    }
 }
 
 /// @title NormalPqzRegulatedTokenO: the body module O of NormalPqzRegulatedToken (the anonymity pool; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):

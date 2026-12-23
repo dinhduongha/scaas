@@ -20,6 +20,14 @@ ROWS = [
     ("confTaxClasses", "", f"{CLASS}[] memory _p0"),
     ("confTaxClass", "uint8 taxClass", f"{CLASS} memory _p0"),
     ("liveTaxClassCount", "", "uint256 _p0"),
+    ("setConfMinAmt", "uint64 minAmt,bytes32 chainUid_", ""),
+    ("confMinAmt", "", "uint64 minAmt, uint64 pendingMinAmt, uint64 eta"),
+    ("setConfFeeFloors", "uint32 feeRatePpm,uint64 feeFloor,bytes32 chainUid_", ""),
+    (
+        "confFeeFloors",
+        "",
+        "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta",
+    ),
 ]
 
 

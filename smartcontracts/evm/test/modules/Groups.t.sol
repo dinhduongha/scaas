@@ -51,8 +51,17 @@ contract GroupsTest is Test {
         "unpause"
     ];
     /// The taxed confidential payment's configuration (`IConfidentialTax`, PTX-0005 to PTX-0008): R too, on kinds 12 and 13 only.
-    string[5] internal confTaxNames =
-        ["setConfTaxClass", "retireConfTaxClass", "confTaxClasses", "confTaxClass", "liveTaxClassCount"];
+    string[9] internal confTaxNames = [
+        "setConfTaxClass",
+        "retireConfTaxClass",
+        "confTaxClasses",
+        "confTaxClass",
+        "liveTaxClassCount",
+        "setConfMinAmt",
+        "setConfFeeFloors",
+        "confMinAmt",
+        "confFeeFloors"
+    ];
     /// S on 5, 12 and 13: the PQZ state, the four setters and the views but `verifyTransferAmount`; on 13 without `underlyings`
     /// (kind 13 restates it from the wrapped layer: its W holds it); on 12 (owner 2026-11-13) without the three wrap-only
     /// entries at the end (`unshieldUnwrapStatement`, `unwrapBinding`, `underlyings`).

@@ -172,6 +172,12 @@ contract HolderChainWordTest is Test {
         if (k == keccak256("retireConfTaxClass(uint8,bytes32)")) {
             return abi.encodeWithSelector(sel, uint8(1), word);
         }
+        if (k == keccak256("setConfMinAmt(uint64,bytes32)")) {
+            return abi.encodeWithSelector(sel, uint64(1), word);
+        }
+        if (k == keccak256("setConfFeeFloors(uint32,uint64,bytes32)")) {
+            return abi.encodeWithSelector(sel, uint32(7), uint64(0), word);
+        }
         revert(string.concat("no calldata for ", e.sig));
     }
 
@@ -215,7 +221,7 @@ contract HolderChainWordTest is Test {
     }
 
     function _entries() internal pure returns (Entry[] memory es) {
-        es = new Entry[](26);
+        es = new Entry[](28);
         es[0] = Entry("mint(address,uint256,bytes32)", "mint(address,uint256)", GovernanceBits.MINTABLE);
         es[1] = Entry("mintToUA(bytes32,uint256,bytes32)", "mintToUA(bytes32,uint256)", GovernanceBits.MINTABLE);
         es[2] = Entry(
@@ -265,6 +271,10 @@ contract HolderChainWordTest is Test {
             GovernanceBits.TAX
         );
         es[25] = Entry("retireConfTaxClass(uint8,bytes32)", "retireConfTaxClass(uint8)", GovernanceBits.TAX);
+        es[26] = Entry("setConfMinAmt(uint64,bytes32)", "setConfMinAmt(uint64)", GovernanceBits.TAX);
+        es[27] = Entry(
+            "setConfFeeFloors(uint32,uint64,bytes32)", "setConfFeeFloors(uint32,uint64)", GovernanceBits.RELAY_FEE_MIN
+        );
     }
 
     /// Whether kind `k` has entry `i` (§3.9's table): 0-1 every kind, 2-6 wrapped, 7-18 regulated, 19 PQZ, 20-23 the DEX
@@ -288,7 +298,7 @@ contract HolderChainWordTest is Test {
         if (k % 2 == 1) c += 5;
         if (k >= 8) c += 12;
         if (k == 4 || k == 5 || k == 12 || k == 13) c += 1;
-        if (k == 12 || k == 13) c += 2; // `IConfidentialTax`'s setters
+        if (k == 12 || k == 13) c += 4; // `IConfidentialTax`'s setters
     }
 
     function _token(string memory name, uint8 kind) internal {

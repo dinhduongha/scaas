@@ -152,4 +152,67 @@ library ConfTaxLib {
         else if (block.timestamp >= eta) (t, eta) = (c.pending, 0);
         else (t, pending) = (c.terms, c.pending);
     }
+
+    // ------------------------------------------------------------------ `minAmt` (PTX-0005, bit 23)
+
+    /// @notice The least net amount of every taxed payment: a value not above the one in force at once, a raise after the
+    ///         notice period.
+    function setMinAmt(uint64 next, uint256 maxShielded, address factory, bytes32 subject) public {
+        GovernanceUse.use(GovernanceBits.TAX, subject, 0);
+        if (next > maxShielded) revert IConfidentialTax.ConfTaxTermsInvalid();
+        RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
+        (uint64 cur,,) = minAmt();
+        uint64 eta;
+        if (next <= cur) {
+            (r.minAmt, r.pendingMinAmt) = (next, 0);
+        } else {
+            eta = uint64(block.timestamp) + IOpenFactory(factory).noticePeriod();
+            (r.minAmt, r.pendingMinAmt) = (cur, next);
+        }
+        r.minAmtEta = eta;
+        emit IConfidentialTax.ConfMinAmtSet(cur, next, eta);
+    }
+
+    /// @notice The value in force, the pending one and its `eta` (0, 0 when none waits).
+    function minAmt() public view returns (uint64 value, uint64 pending, uint64 eta) {
+        RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
+        (value, pending, eta) = (r.minAmt, r.pendingMinAmt, r.minAmtEta);
+        if (eta != 0 && block.timestamp >= eta) (value, pending, eta) = (pending, 0, 0);
+    }
+
+    // ------------------------------------------------------------------ the floors of a hidden relayer fee (PTX-0007, bit 33)
+
+    /// @notice Both floors at once, at most one of them non-zero: a change that raises neither at once, any other after the
+    ///         notice period.
+    function setFeeFloors(uint32 ratePpm, uint64 floor, uint256 maxShielded, address factory, bytes32 subject) public {
+        GovernanceUse.use(GovernanceBits.RELAY_FEE_MIN, subject, 0);
+        if (ratePpm > PPM || floor > maxShielded || (ratePpm != 0 && floor != 0)) {
+            revert IConfidentialTax.FeeFloorInvalid();
+        }
+        RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
+        (uint32 rate_, uint64 floor_,,,) = feeFloors();
+        uint64 eta;
+        if (ratePpm <= rate_ && floor <= floor_) {
+            (r.feeRateLo, r.feeFloor, r.pendingFeeRateLo, r.pendingFeeFloor) = (ratePpm, floor, 0, 0);
+        } else {
+            eta = uint64(block.timestamp) + IOpenFactory(factory).noticePeriod();
+            (r.feeRateLo, r.feeFloor, r.pendingFeeRateLo, r.pendingFeeFloor) = (rate_, floor_, ratePpm, floor);
+        }
+        r.feeFloorsEta = eta;
+        emit IConfidentialTax.ConfFeeFloorsSet(rate_, floor_, ratePpm, floor, eta);
+    }
+
+    /// @notice The pair in force, the pending pair and its `eta` (0 when none waits).
+    function feeFloors()
+        public
+        view
+        returns (uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta)
+    {
+        RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
+        (feeRateLo, feeFloor, pendingFeeRateLo, pendingFeeFloor, eta) =
+        (r.feeRateLo, r.feeFloor, r.pendingFeeRateLo, r.pendingFeeFloor, r.feeFloorsEta);
+        if (eta != 0 && block.timestamp >= eta) {
+            (feeRateLo, feeFloor, pendingFeeRateLo, pendingFeeFloor, eta) = (pendingFeeRateLo, pendingFeeFloor, 0, 0, 0);
+        }
+    }
 }

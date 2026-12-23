@@ -43117,6 +43117,92 @@
     "vis": "external",
     "domain": "regulated",
     "group": "R"
+   },
+   {
+    "sel": "7831b5ed",
+    "sig": "setConfMinAmt(uint64,bytes32)",
+    "name": "setConfMinAmt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint64 minAmt",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "minAmt",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "e9377c34",
+    "sig": "confMinAmt()",
+    "name": "confMinAmt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 minAmt, uint64 pendingMinAmt, uint64 eta",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "b566a6f5",
+    "sig": "setConfFeeFloors(uint32,uint64,bytes32)",
+    "name": "setConfFeeFloors",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint32 feeRatePpm",
+     "uint64 feeFloor",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "feeRatePpm",
+     "feeFloor",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "7c04e4a2",
+    "sig": "confFeeFloors()",
+    "name": "confFeeFloors",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
    }
   ],
   "WrappedPqzRegulatedToken": [
@@ -49196,6 +49282,92 @@
     "params": [],
     "names": [],
     "returns": "uint256 _p0",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "7831b5ed",
+    "sig": "setConfMinAmt(uint64,bytes32)",
+    "name": "setConfMinAmt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint64 minAmt",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "minAmt",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "e9377c34",
+    "sig": "confMinAmt()",
+    "name": "confMinAmt",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 minAmt, uint64 pendingMinAmt, uint64 eta",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "b566a6f5",
+    "sig": "setConfFeeFloors(uint32,uint64,bytes32)",
+    "name": "setConfFeeFloors",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "uint32 feeRatePpm",
+     "uint64 feeFloor",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "feeRatePpm",
+     "feeFloor",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IConfidentialTax"
+    ],
+    "vis": "external",
+    "domain": "regulated",
+    "group": "R"
+   },
+   {
+    "sel": "7c04e4a2",
+    "sig": "confFeeFloors()",
+    "name": "confFeeFloors",
+    "decl": "RegulatedBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta",
     "ifaces": [
      "IConfidentialTax"
     ],
