@@ -87,12 +87,20 @@ pub enum PqzPoolCustodyRecord<'a> {
 
 /// What the attesting member was shown besides the record's decoded fields (PQP-0114's custody row): the `msig`, the
 /// member, the role and, for role 1, the payee bound (`None`: "self"; for roles 2 and 3 there is none).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct PqzPoolCustodyShown {
     pub msig: [u8; 32],
     pub member: [u8; 32],
     pub role: u8,
     pub payee: Option<PqzPoolPayee>,
+}
+
+/// Prints its name alone: a log line must not link a deposit to its payee (row 16's class, review OE-2).
+impl core::fmt::Debug for PqzPoolCustodyShown {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("PqzPoolCustodyShown")
+            .finish_non_exhaustive()
+    }
 }
 
 /// What a cosigner is asked to approve: the record, from the transaction itself.
@@ -119,7 +127,7 @@ pub enum PqzPoolCustodyAsked<'a> {
 }
 
 /// What a verified attestation covers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum PqzPoolVerifiedRecord {
     /// Role 1: the deposit's signed digest (never the attestation's `recordDigest`) and the payee it binds, `None`: "self".
     Deposit {
@@ -132,17 +140,36 @@ pub enum PqzPoolVerifiedRecord {
     Request { digest: [u8; 32] },
 }
 
+/// Prints the role alone: a log line must not link a deposit's digest to its payee (row 16's class, review OE-2).
+impl core::fmt::Debug for PqzPoolVerifiedRecord {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            PqzPoolVerifiedRecord::Deposit { .. } => "Deposit { .. }",
+            PqzPoolVerifiedRecord::KemRecord { .. } => "KemRecord { .. }",
+            PqzPoolVerifiedRecord::Request { .. } => "Request { .. }",
+        })
+    }
+}
+
 /// A verified custody attestation, made by [`custody_check`] alone:
 /// ```compile_fail,E0451
 /// use scaas_ua::facade::pqz_pool::{PqzPoolCustodyVerified, PqzPoolVerifiedRecord};
 /// let record = PqzPoolVerifiedRecord::KemRecord { digest: [0; 32] };
 /// let _ = PqzPoolCustodyVerified { msig: [0; 32], member: [0; 32], record };
 /// ```
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct PqzPoolCustodyVerified {
     msig: Word,
     member: Word,
     record: PqzPoolVerifiedRecord,
+}
+
+/// Prints its name alone: a log line must not link a deposit to its payee (row 16's class, review OE-2).
+impl core::fmt::Debug for PqzPoolCustodyVerified {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("PqzPoolCustodyVerified")
+            .finish_non_exhaustive()
+    }
 }
 
 impl PqzPoolCustodyVerified {
@@ -384,7 +411,7 @@ impl PqzPoolSpend {
     /// `key`'s attestation of `record` for this handle's `msig` (its UA), with the record decoded for the display: signed
     /// only when this handle's seed made the record (module doc) and `shown` names this `msig`, `key`'s own member id, the
     /// role and the payee of the request given. Nothing signed on a refusal: `Argument`; the payer's codes for a request
-    /// (`PqzSetMismatch`, `AnonRequestForeign`, `KemHashMismatch`); `KeyRevoked` once the wallet was locked. A wallet key
+    /// (`PqzSetMismatch`, `AnonRequestForeign`, `KemHashMismatch`, `KemCheck`); `KeyRevoked` once the wallet was locked. A wallet key
     /// must be of this handle's wallet (`Argument`). An external key's binding to it is its caller's: another person's key would
     /// attest, as its own, a record this handle's seed alone controls.
     pub fn custody_attest(

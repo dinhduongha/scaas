@@ -15,7 +15,8 @@
 //! step 2    R_NOTE_IN over the step-1 credit's own words, unsigned (PQP-0021: its authority is the proof)
 //! ```
 //!
-//! **Order.** Every shown term is compared, and every public input parsed and checked, before the first key use; the proof
+//! **Order.** Every shown public term is compared, and every public input parsed and checked, before the first key use (a
+//! cosigner's checked amount is compared with the key, before the signature); the proof
 //! comes before the signature; and a signature is given only once the signed struct, rebuilt with the shown terms in place of
 //! its own, has the same digest and this handle's seed gives its commitment (`custody`'s role-1 check). A shown term that
 //! differs is `PolicyRefused`; nothing is then derived, sealed, proved or signed. A delivery is never an input: one sealed to
@@ -70,25 +71,35 @@ const OP_NOTE_IN: u8 = 8;
 /// **A wrong value loses the deposit.** `creator` sets β inside the commitment: a `LINEAGE` token read as `CREATOR` takes step
 /// 1's money under `C_11(p, (1, 0^7))`, which the token cannot see, step 2 cannot be proved, and no ragequit exists before
 /// step 2. The token's `poolPsid` word and `hashMatrix` ([`PqzPoolToken`]) choose the hash of every commitment and address: a
-/// wrong pair that agrees with itself makes a note nobody can open into the tree. No call here can tell, so none starts
-/// without `reads_agreed`.
+/// wrong pair that agrees with itself makes a note nobody can open into the tree. No call here can tell, so none that moves
+/// value starts without `reads_agreed`. The auditor's PQZ key is such a read too (review OE-1): step 1 encrypts the amount to
+/// the key given ([`PqzPoolStep1Args::auditor_key`]), and the token refuses another, but only after the statement was made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PqzPoolModes {
     /// `ragequitMode` is `CREATOR`, else `LINEAGE`
     pub creator: bool,
     /// `associationMode` is `NAMED_ASP` (display only: the lock warning)
     pub named_asp: bool,
-    /// The caller's statement that the reads of `creator` and of the token's `poolPsid`, set and `hashMatrix` met the
-    /// decryption-read rule (ARCH-POS-0015). Without it: `Argument`, before any key.
+    /// The caller's statement that the reads of `creator`, of the token's `poolPsid`, set and `hashMatrix`, and of the auditor's
+    /// PQZ key met the decryption-read rule (ARCH-POS-0015). Without it: `Argument`, before any key.
     pub reads_agreed: bool,
 }
 
 /// The amount a cosigner of step 1 is shown, and whether it was checked: no word of the signed struct names it (CLI-SGN-0089). A
 /// checked one comes from [`hidden_deposit_amount`] alone; nothing turns a stated one into it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct PqzPoolAmount {
     amount: u64,
     checked: bool,
+}
+
+/// Prints whether it was checked, never the amount (row 16's class).
+impl core::fmt::Debug for PqzPoolAmount {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("PqzPoolAmount")
+            .field("checked", &self.checked)
+            .finish_non_exhaustive()
+    }
 }
 
 impl PqzPoolAmount {
@@ -110,7 +121,11 @@ impl PqzPoolAmount {
 /// from its credit to the sink. The key's `seed_enc` of the statement's location and salt gives the leg's randomness, the digits are
 /// read, and the leg encrypted again must be the statement's `u` and `v` byte for byte; nothing is decrypted. `Argument`, before
 /// the key's use, for a statement that is not this key's step 1. `PolicyRefused` alone says that the leg is not what the group's key
-/// makes; any other error (`KeyRevoked`, a fault) says nothing of the amount.
+/// makes at the statement's own location and salt; any other error (`KeyRevoked`, a fault) says nothing of the amount.
+/// **Not checked here:** the statement's freshness (the limit of the leg check's `Refused`, review F1): an earlier step 1 of the
+/// group with its `v` moved by a multiple of `Δ` answers another amount, or `PolicyRefused`. The answer and its kind are for this
+/// cosigner's review alone and never go back to the proposal's source; a caller that knows the account's `sendCounter` compares
+/// it with the statement's first.
 pub fn hidden_deposit_amount(stmt: &[u8], key: &PqzKey) -> Result<PqzPoolAmount> {
     let at = 32 * H_CHAIN_UID;
     let uid = stmt.get(at..at + 32).and_then(|w| w.try_into().ok());
@@ -196,8 +211,8 @@ pub fn deposit_lines(
     l
 }
 
-/// Step 1's terms: what the call builds, and, apart, what the signer was shown.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Step 1's terms: what the call builds, and, apart, what the signer was shown. `Debug` prints the name alone (the amount).
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct PqzPoolStep1Terms {
     /// The token and the chain whose pool the value enters.
     pub pool: PqzPoolDomain,
@@ -213,12 +228,21 @@ pub struct PqzPoolStep1Terms {
     pub shield_in: u64,
     /// Whether the credit carries the auditor's copy.
     pub auditor: bool,
+    /// The token's default form: `Hash` on `COMPACT`, else `Bundle`; step 1 has no other form (the token parses it in its
+    /// default, review OB-3).
     pub mode: Mode,
     /// The token's verification and, on `OFFCHAIN`, the verifier fee in force.
     pub verification: Verification,
     /// The relayed envelope's binding (`facade::pqz::envelope_binding`); zero for a direct call.
     pub envelope: [u8; 32],
     pub valid_until_block: u64,
+}
+
+/// Prints its name alone: a log line that holds a wallet's answer must not tell an amount it holds (row 16's class).
+impl core::fmt::Debug for PqzPoolStep1Terms {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("PqzPoolStep1Terms").finish_non_exhaustive()
+    }
 }
 
 impl PqzPoolStep1Terms {
@@ -232,8 +256,8 @@ impl PqzPoolStep1Terms {
     /// The struct does not say `amount` (it is in the ciphertext `bodyHash` covers): the building call holds it to what it
     /// encrypts, a cosigner's to the statement where it holds the key ([`PqzPoolAmount`]). Nor does a relayed one say `verification`: with
     /// `envelope` set the header's word is the envelope's and the mode's alone ([`bind_mode`]), so another verification or
-    /// verifier fee gives this same digest. The building call holds it to the account's words, a cosigner's cannot
-    /// ([`PqzPoolLine::VerificationStated`]).
+    /// verifier fee gives this same digest. The building call holds its kind to the account's words (the verifier fee is in no
+    /// account word: it is the caller's read), a cosigner's cannot ([`PqzPoolLine::VerificationStated`]).
     fn rebuilt(&self, auth: &Value) -> Result<Word> {
         let mut m = auth.clone();
         let d = &self.pool;
@@ -267,13 +291,20 @@ impl PqzPoolStep1Terms {
 }
 
 /// What the signer of a step 1 was shown (PQP-0114).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct PqzPoolStep1Shown {
     pub terms: PqzPoolStep1Terms,
     /// The payee's five terms, `None`: "self".
     pub payee: Option<PqzPoolPayee>,
     /// [`deposit_lines`] of this deposit.
     pub lines: Vec<PqzPoolLine>,
+}
+
+/// Prints its name alone: a log line must not link a deposit to its payee (row 16's class, review OE-2).
+impl core::fmt::Debug for PqzPoolStep1Shown {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("PqzPoolStep1Shown").finish_non_exhaustive()
+    }
 }
 
 /// A hidden deposit's step 1 to build.
@@ -288,7 +319,8 @@ pub struct PqzPoolStep1Args<'a> {
     /// `keyVersion`, `keyVersions`). Its reads feed a decryption (ARCH-POS-0015).
     pub account: &'a Value,
     pub terms: PqzPoolStep1Terms,
-    /// The auditor's PQZ key, given exactly when `terms.auditor`.
+    /// The auditor's PQZ key, given exactly when `terms.auditor`. A read that feeds a decryption: a wrong one discloses the amount
+    /// to whoever holds that key and sees the statement (the token then refuses it; nothing is lost but the amount's secrecy).
     pub auditor_key: Option<&'a [u8]>,
     /// The request paid, `None`: a self-deposit.
     pub payee: Option<&'a PqzPoolRequest>,
@@ -507,7 +539,7 @@ impl PqzPoolSpend {
     ///
     /// Nothing derived, sealed, proved or signed on: `PolicyRefused`, a shown term, payee or line that is not the build's;
     /// `PqzSetMismatch`, a pool or a `psid` not of this build; `PqzOpeningUnsupported`, `PqzScopedKeyUnsupported` (module doc);
-    /// `AnonRequestForeign`, `KemHashMismatch`, the request's; `UAPqzHolder`, a signer of a kind that holds no PQZ key;
+    /// `AnonRequestForeign`, `KemHashMismatch`, `KemCheck`, the request's; `UAPqzHolder`, a signer of a kind that holds no PQZ key;
     /// `Argument`, any other input. Then `Argument` for a balance below the amount and the fee, `Rng`, `KeyRevoked`,
     /// `InternalFault`.
     ///
@@ -875,10 +907,12 @@ fn attested(
 /// `key`: the group's PQZ key of that version, of the wallet store of `by` (an external signer's is its caller's), when this
 /// cosigner holds it: the amount is recovered from the statement (nothing is decrypted) and must be the one shown. `None`: the
 /// amount is confirmed as the building member's word.
-/// Nothing signed on a refusal: `UAPqzHolder`; `Argument` for an attestation of another role or `msig`, a single key, a
+/// Nothing signed on a refusal: `UAPqzHolder`; `PqzSetMismatch`, `PqzOpeningUnsupported` for a statement of another build's or
+/// an opening token's relation; `KeyRevoked` for a `key` of a locked wallet; `Argument` for an attestation of another role or `msig`, a single key, a
 /// statement or a proof that is none, a `key` of another store, another key or version; `PolicyRefused` for an amount that is
 /// not the statement's or a ciphertext not made from the key's seed, or for a deposit that is not the attested one and for any
-/// shown term, payee or line that differs.
+/// shown term, payee or line that differs. That one `PolicyRefused` covers a false amount and a changed shown term alike:
+/// [`hidden_deposit_amount`] tells the two apart, for this cosigner alone.
 ///
 /// `modes.reads_agreed` is the cosigner's own statement: this call cannot detect a wrong read, and one loses the deposit ([`PqzPoolModes`]).
 #[allow(clippy::too_many_arguments)]

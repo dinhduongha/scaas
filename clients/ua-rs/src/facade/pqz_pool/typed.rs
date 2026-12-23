@@ -264,7 +264,7 @@ impl PqzPoolSpend {
     /// or `None` for a self-deposit. Nothing signed on a refusal: `UAPqzHolder`; `Argument` for a domain or a signer not
     /// this pool's or this UA's, a value its type refuses and a delivery not of its form ([`delivery_form`]; its key is not
     /// checked); the payer's codes for a request (`PqzSetMismatch`,
-    /// `AnonRequestForeign`, `KemHashMismatch`); `PolicyRefused` for a shown term that differs and for a precommitment
+    /// `AnonRequestForeign`, `KemHashMismatch`, `KemCheck`); `PolicyRefused` for a shown term that differs and for a precommitment
     /// that is not this seed's `ρ` for the owner shown; `KeyRevoked` once the wallet was locked.
     ///
     /// Internal: a delivery handed in is held to its form and not to its key, so the public call

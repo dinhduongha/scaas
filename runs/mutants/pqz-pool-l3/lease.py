@@ -156,6 +156,7 @@ TASKS["lease"] = [
         "sink-leg-covers-any-store",
         [(_S, "        s == self.slot.secret.store_id()\n", "        s == self.slot.secret.store_id() || s != self.slot.secret.store_id()\n"), (f"{_F}/deposit.rs", "        self.0.one_wallet(Some(a.key.store_id()))?;\n        let (t, d) = (a.token, a.domain);\n", "        let (t, d) = (a.token, a.domain);\n")],
         _dt("hidden_deposit_of_two_wallets_refused"),
-        "step 2: another store's PQZ key",
+        # B0 item 4: the named test's first assertion to fail is the handle's store (left None, right Some(Argument))
+        "step 2: another store's handle",
     ),
 ]

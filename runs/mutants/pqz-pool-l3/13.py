@@ -131,7 +131,8 @@ TASKS["13"] = [
         "delivery-seals-beta-zero",
         [(_D13, "            v,\n            beta,\n            rho:", "            v,\n            beta: beta && v == 0,\n            rho:")],
         _STEP2,
-        "the payee opens it",
+        # B0 item 9: step 2 refuses first (the creator memo's β is not the commitment's); its unwrap now says so
+        "step 2 proved from the landed step 1",
     ),
     # step 2
     (
@@ -184,7 +185,8 @@ TASKS["13"] = [
         "cosign-any-deposit",
         [(_D13, "    shown_is(shown.terms.rebuilt(&auth)? == digest)?;\n    shown_is(shown.payee", "    shown_is(shown.payee")],
         _COSIGN,
-        "changed: registry",
+        # B0 item 9: the rebuilt digest is the check of every term; the first changed is the pool
+        "changed: pool",
     ),
     *(
         (f"rebuilt-skips-{name}", [(_D13, line, line.partition("\n")[2])], _COSIGN, f"changed: {term}")
@@ -200,8 +202,10 @@ TASKS["13"] = [
         )
     ),
     ("cosign-payee-unchecked", [(_D13, "    shown_is(shown.payee == payee)?;\n", "")], _COSIGN, "changed: payee 0"),
-    ("cosign-lines-unchecked", [(_D13, "    shown_is(shown.lines == lines)?;\n    // the key", "    let _ = lines;\n    // the key")], _COSIGN, "changed: line 0"),
+    ("cosign-lines-unchecked", [(_D13, "    shown_is(shown.lines == lines)?;\n    // the key", "    let _ = lines;\n    // the key")], _COSIGN, "changed: amount"),  # B0 item 9: without the key the amount's line alone holds the amount
     (
+        # B0 item 9: survived at b97586bf8, not equivalent: the test's other group put the cosigner at another index, so the slot's
+        # own check refused it first; the test now gives its own index, and nothing but this line refuses that slot
         "cosign-any-group",
         [(_D13, "by.holder(chain_uid)? != v.msig() {\n", "by.holder(chain_uid)? == [0; 32] {\n")],
         _COSIGN,

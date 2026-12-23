@@ -40,7 +40,8 @@ TASKS["8"] = [
         "open-returns-rho",
         [(_DEL, "Ok(PqzPoolOpened {\n                v: note.v,", "Ok(PqzPoolOpened {\n                v: note.rho[0],")],
         _t8("open_returns_no_rho_no_seedleg"),
-        "a ρ word in the answer",
+        # B0 item 9: `Debug` prints no field since A7, so the answer's own fields catch it
+        "deposit: its public outputs",
     ),
     (
         "open-two-codes",

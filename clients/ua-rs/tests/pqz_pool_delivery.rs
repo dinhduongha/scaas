@@ -552,7 +552,7 @@ fn open_returns_no_rho_no_seedleg() {
         assert_eq!(
             answered,
             (want.v, want.beta, want.deposit_no, want.k),
-            "{name}"
+            "{name}: its public outputs"
         );
         assert_eq!(shown, "PqzPoolOpened { .. }", "{name}: printed");
         for w in elem(&r["note"]["rho"]) {

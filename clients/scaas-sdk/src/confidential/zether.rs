@@ -58,7 +58,8 @@ impl ZetherSigner {
 }
 
 impl Signer for ZetherSigner {
-    /// A Zether key signs its account's own structs, never beside a pool handle: no store to compare.
+    /// A Zether key signs its account's own structs, never beside a pool handle: no store to compare. It serves `UaMsg` only
+    /// (`sign_request` refuses every other request), so no pool struct reaches it (review F6).
     fn wallet_store(&self) -> Option<scaas_ua::wallet::StoreId> {
         None
     }

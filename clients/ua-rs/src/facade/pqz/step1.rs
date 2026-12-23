@@ -28,7 +28,7 @@ pub(crate) fn step1_system(id: &Word) -> Result<Word> {
     system(id)
 }
 
-/// A key that is not this handle's: on an `OFFCHAIN` token the holder's scoped one.
+/// A key that is not this handle's: on an `OFFCHAIN` token a scoped key, or another version's: this call cannot tell (review F4).
 fn not_this_key(offchain: bool) -> Error {
     if offchain {
         Error::PqzScopedKeyUnsupported

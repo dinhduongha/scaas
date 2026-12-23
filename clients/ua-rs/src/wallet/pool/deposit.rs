@@ -38,8 +38,9 @@ use zether_prover::pool::{label, DepositSource};
 pub(super) const MSIG: u16 = 0x0120;
 pub(super) const BLS_MULTI: u16 = 0x0121;
 
-/// What the signer was shown (ZAP-0075), as named fields; each is compared with what the call builds or checks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// What the signer was shown (ZAP-0075), as named fields; each is compared with what the call builds or checks. `Debug`
+/// prints the name alone (a hidden deposit's amount).
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct DepositShown {
     /// The denomination of a public deposit.
     pub amount: u64,
@@ -53,6 +54,13 @@ pub struct DepositShown {
     pub group_terms: bool,
     /// On an `msig`: the attesting member shown (ZAP-0053's custody line).
     pub attesting: Option<Word>,
+}
+
+/// Prints its name alone: a log line that holds a wallet's answer must not tell an amount it holds (row 16's class).
+impl core::fmt::Debug for DepositShown {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("DepositShown").finish_non_exhaustive()
+    }
 }
 
 /// Who signs a public deposit or a ragequit (ZAP-0074's rows).

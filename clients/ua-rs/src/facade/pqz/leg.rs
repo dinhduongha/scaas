@@ -33,8 +33,15 @@ pub struct OwnLeg<'a> {
 }
 
 /// An amount this module recovered from a leg: made nowhere else.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct CheckedAmount(u64);
+
+/// Prints no amount (row 16's class): a log line of a cosigner's review must not tell the group's hidden amount.
+impl core::fmt::Debug for CheckedAmount {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("CheckedAmount(..)")
+    }
+}
 
 impl CheckedAmount {
     pub fn get(self) -> u64 {
@@ -46,7 +53,11 @@ impl CheckedAmount {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LegCheck {
     Checked(CheckedAmount),
-    /// The leg is not this key's encryption under the debit's own location and salt, whatever its bytes: nothing to be approved.
+    /// The leg is not this key's encryption under the debit's own location and salt: nothing to be approved. Checked: `u` and `v`
+    /// are what the seed makes there for the amount read. Not checked: that the statement is fresh (its `sendCounter` the
+    /// account's current one): an earlier debit's location, salt and `u` with `v` moved by a multiple of `Δ` is `Checked` as
+    /// another amount (review F1, OA-2). So the verdict and its kind are for the key holder's review alone, never told to the
+    /// proposal's source; a caller that knows the account's `sendCounter` compares it first.
     Refused,
 }
 
@@ -94,5 +105,165 @@ impl PqzKey {
     /// [`PqzKey::leg_amount`], for the tests.
     pub fn vectors_leg_amount(&self, l: &OwnLeg<'_>) -> Result<LegCheck> {
         self.leg_amount(l)
+    }
+}
+
+/// Row 16's class (Codex P3-6, P5-2; review OC-2, OD-1, OE-2, F3): `Debug` of every type that holds a hidden amount prints no amount,
+/// of either pool, whatever holds it. A distinctive amount, looked for in decimal and in hex.
+#[cfg(test)]
+mod debug_holds_no_amount {
+    use super::*;
+    use crate::facade::pqz_pool::{
+        PqzPoolAmount, PqzPoolDomain, PqzPoolLine, PqzPoolStep1Shown, PqzPoolStep1Terms,
+    };
+
+    const A: u64 = 0x1234_5678_9abc;
+
+    fn none_in(what: &str, s: String) {
+        let (dec, hex) = (A.to_string(), format!("{A:x}"));
+        assert!(
+            !s.contains(&dec) && !s.to_ascii_lowercase().contains(&hex),
+            "{what}: {s}"
+        );
+    }
+
+    #[test]
+    fn debug_prints_no_hidden_amount() {
+        let c = CheckedAmount(A);
+        none_in("CheckedAmount", format!("{c:?}"));
+        none_in("LegCheck", format!("{:?}", LegCheck::Checked(c)));
+        let p = PqzPoolAmount::stated(A);
+        none_in("PqzPoolAmount", format!("{p:?}"));
+        none_in("PqzPoolLine", format!("{:?}", PqzPoolLine::Amount(p)));
+        let pool = PqzPoolDomain {
+            contract: [0; 20],
+            chain_id: 1,
+            chain_uid: [0; 32],
+        };
+        let terms = PqzPoolStep1Terms {
+            pool,
+            registry: [0; 20],
+            depositor: [0; 32],
+            amount: A,
+            fee: 0,
+            beneficiary: [0; 32],
+            shield_in: 0,
+            auditor: false,
+            mode: Mode::Hash,
+            verification: Verification::Precompile,
+            envelope: [0; 32],
+            valid_until_block: 0,
+        };
+        none_in("PqzPoolStep1Terms", format!("{terms:?}"));
+        let lines = vec![PqzPoolLine::Amount(p)];
+        let shown = PqzPoolStep1Shown {
+            terms,
+            payee: None,
+            lines,
+        };
+        none_in("PqzPoolStep1Shown", format!("{shown:?}"));
+        // the payee too (OE-2): name alone
+        assert_eq!(format!("{shown:?}"), "PqzPoolStep1Shown { .. }");
+        let custody = crate::facade::pqz_pool::PqzPoolCustodyShown {
+            msig: [0; 32],
+            member: [0; 32],
+            role: 1,
+            payee: None,
+        };
+        assert_eq!(format!("{custody:?}"), "PqzPoolCustodyShown { .. }");
+        let record = crate::facade::pqz_pool::PqzPoolVerifiedRecord::Deposit {
+            digest: [0; 32],
+            payee: None,
+        };
+        assert_eq!(format!("{record:?}"), "Deposit { .. }");
+        #[cfg(feature = "zether")]
+        zether_types();
+    }
+
+    /// The Zether pool's types, beside: one rule for both pools' logs (Zether ≠ PQZ: nothing here calls Zether code).
+    #[cfg(feature = "zether")]
+    fn zether_types() {
+        use crate::facade::zether_pool::typed::PayeeTerms;
+        use crate::wallet::{
+            DepositShown, KeptNote, KeptRead, LineEnd, LineRoot, PoolAmount, ReceivedCredit,
+            RecoverOut, RecoveredLine, RecoveredSpend, ResendFrom, TransferShown,
+        };
+        for w in [PoolAmount::Value(A), PoolAmount::Unverified(A)] {
+            none_in("PoolAmount", format!("{w:?}"));
+            let spend = RecoveredSpend {
+                nf: [0; 32],
+                kind: 1,
+                change_index: 0,
+                w,
+                fee: 0,
+            };
+            none_in("RecoveredSpend", format!("{spend:?}"));
+            let line = RecoveredLine {
+                root: 0,
+                label: [0; 32],
+                v: w,
+                passed: false,
+                k: 1,
+                outcome: LineRoot::Own,
+                spends: vec![spend],
+                end: LineEnd::Live(0),
+                live_v: w,
+            };
+            let credits = vec![ReceivedCredit { nf: [0; 32], w }];
+            let out = RecoverOut {
+                lines: vec![line],
+                kept: Vec::new(),
+                stale: Vec::new(),
+                credits,
+            };
+            none_in("RecoverOut", format!("{out:?}"));
+        }
+        let note = KeptNote {
+            entry: 0,
+            position: 0,
+            mark: 0,
+            v: A,
+            label: [0; 32],
+            passed: false,
+            k: 1,
+        };
+        none_in("KeptNote", format!("{note:?}"));
+        let read = KeptRead {
+            notes: vec![note],
+            kept: Vec::new(),
+            stale: Vec::new(),
+        };
+        none_in("KeptRead", format!("{read:?}"));
+        let payee = PayeeTerms {
+            recipient: [0; 32],
+            kem_version: 1,
+            kem_pk_hash: [0; 32],
+            k: 1,
+            a_k: [0; 32],
+        };
+        let transfer = TransferShown { payee, amount: A };
+        none_in("TransferShown", format!("{transfer:?}"));
+        let deposit = DepositShown {
+            amount: A,
+            fee: 0,
+            auditor: false,
+            payee: Some(payee),
+            group_terms: false,
+            attesting: None,
+        };
+        none_in("DepositShown", format!("{deposit:?}"));
+        let from = ResendFrom::Deposit {
+            v: A,
+            source: 1,
+            nonce: 0,
+            salt: [0; 16],
+        };
+        none_in("ResendFrom", format!("{from:?}"));
+        let change = ResendFrom::Change {
+            v: A,
+            label: [0; 32],
+            nf: [0; 32],
+        };
+        none_in("ResendFrom", format!("{change:?}"));
     }
 }

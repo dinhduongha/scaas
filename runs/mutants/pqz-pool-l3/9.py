@@ -210,6 +210,6 @@ TASKS["9"] = [
         _t9("high_s_signature_refused"),
         "high s",
     ),
-    ("custody-seed-before-the-terms", [(_C, "        let who = attesting(key,", "        self.0.payment_kem(1)?;\n        let who = attesting(key,")], _t9("cheap_refusals_use_no_seed"), "public/self: msig"),
+    ("custody-seed-before-the-terms", [(_C, "        let who = attesting(key,", "        self.0.leased(|l| l.payment_kem_pk(1).map(drop))?;\n        let who = attesting(key,")], _t9("cheap_refusals_use_no_seed"), "public/self: msig"),
     ("custody-seed-before-the-record", [(_R, "    if (k.ua, k.family) != (*ua, family) {\n", "    own.map(|f| f()).transpose()?;\n    if (k.ua, k.family) != (*ua, family) {\n")], _t9("cheap_refusals_use_no_seed"), "A/kem: another ua"),
 ]

@@ -338,7 +338,8 @@ impl PqzPoolRequest {
     /// three nodes (module doc). `PqzSetMismatch` first: `t`'s instance not its `poolPsid`'s (a build without a pool
     /// too). `Argument`: more reads than the bounds, a slot given twice with two values, or a form
     /// PQP-0115's reader refuses (`k = 0`); `AnonRequestUnverified`: the check, nothing built; then the payer's checks
-    /// (`PqzSetMismatch`, `AnonRequestForeign`, `KemHashMismatch`) and the request's own word (`KemHashMismatch`).
+    /// (`PqzSetMismatch`, `AnonRequestForeign`, `KemHashMismatch`, for a note `KemCheck`) and the request's own word
+    /// (`KemHashMismatch`).
     pub fn published(
         words: &[([u8; 32], [u8; 32])],
         code: &[([u8; 20], Vec<u8>)],

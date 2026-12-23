@@ -376,8 +376,9 @@ pub enum Error {
     /// A pool deposit on a PQZ token with openings (`PQZL_SPLIT_ID`): this build has no op 1 prover for the split relation, so
     /// nothing is proved or signed. The token is not at fault, and another set does not help.
     PqzOpeningUnsupported,
-    /// A pool deposit from an `OFFCHAIN` token's account whose key is a scoped one (`pqz3k`): this build has no op 1 prover over
-    /// a scoped key's handle, and the registry-class key given is not the account's. Nothing is proved or signed.
+    /// A pool deposit from an `OFFCHAIN` token's account whose key is not the registry-class key given: a scoped one (`pqz3k`),
+    /// for which this build has no op 1 prover, or another version's registry-class key; the call cannot tell the two apart
+    /// (review F4). Nothing is proved or signed.
     PqzScopedKeyUnsupported,
     /// An external key's answer that, once normalised (low-s, `v`), does not verify against its [`KeyRef`] under the request's
     /// role (spec §9.4, MD-13): nothing is returned.

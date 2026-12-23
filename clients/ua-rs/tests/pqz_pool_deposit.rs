@@ -951,7 +951,8 @@ fn step2_proof_verifies() {
         let credit = w.land(&d);
         let memo = to.then(|| h(&d.delivery["creatorMemo"]));
         let a = w.complete(&d, &credit, memo.as_deref(), creator, 41);
-        let c = w.h.prove_deposit_complete(&a).unwrap();
+        let c = w.h.prove_deposit_complete(&a);
+        let c = c.expect("step 2 proved from the landed step 1");
         #[cfg(feature = "vectors")]
         {
             pqz_ffi::pool::init().unwrap();
@@ -1060,25 +1061,25 @@ fn complete_refusal_before_key() {
     assert_eq!(e, Some(Error::Argument));
     assert_eq!(uses(), before, "another pool's credit: no key used");
 
-    // past the parse: the note does not rebuild
-    let proofs = uses().2;
+    // past the parse: the note does not rebuild; each row's own count of proofs (B0 item 9: a count taken once for all rows
+    // blamed the first row for a proof another row made)
     let mut flipped = memo.clone();
     flipped[3] ^= 1;
     let mut c = d.commitment;
     c[0] ^= 1;
-    for (what, e) in [
-        ("another memo", run(&credit, Some(&flipped))),
-        ("no memo, another owner's", run(&credit, None)),
-        (
-            "beta under LINEAGE",
-            of(&credit, Some(&memo), false, &d.commitment, &DOMAIN),
-        ),
-        (
-            "another commitment",
-            of(&credit, Some(&memo), true, &c, &DOMAIN),
-        ),
-    ] {
-        assert_eq!(e, Some(Error::Argument), "{what}");
+    let rows: [(&str, &dyn Fn() -> Option<Error>); 4] = [
+        ("another memo", &|| run(&credit, Some(&flipped))),
+        ("no memo, another owner's", &|| run(&credit, None)),
+        ("beta under LINEAGE", &|| {
+            of(&credit, Some(&memo), false, &d.commitment, &DOMAIN)
+        }),
+        ("another commitment", &|| {
+            of(&credit, Some(&memo), true, &c, &DOMAIN)
+        }),
+    ];
+    for (what, row) in rows {
+        let proofs = uses().2;
+        assert_eq!(row(), Some(Error::Argument), "{what}");
         assert_eq!(uses().2, proofs, "{what}: no proof");
     }
     assert_eq!(run(&credit, Some(&memo)), None, "control");
@@ -1621,10 +1622,12 @@ fn cosign_hidden_deposit_over_the_attestation() {
         (Some(Error::Argument), 0),
         "a single key"
     );
-    // a slot of another group
+    // a slot of another group, the cosigner's own place in it (B0 item 9: at another index the slot's own check refused it,
+    // and the group's check went untested)
     let mut s = MsigStructure::from_key_data(&g.first).unwrap();
     s.threshold = 1;
-    let (first, slot) = (s.key_data(), Slot::Member { index: 0, key: &c });
+    let index = g.index(&g.b);
+    let (first, slot) = (s.key_data(), Slot::Member { index, key: &c });
     let theirs = PqzPoolSigner::Msig {
         first: &first,
         current: &now,
