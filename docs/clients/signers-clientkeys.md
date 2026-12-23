@@ -1375,8 +1375,8 @@ covered by anything a cosigner signs.
    from the leg seed, with no use of the group's key, and refuses when it cannot
    ([MOK-0010](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0010)).
 3. **No oracle** ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)): the check applies the PQZ secret key to no
-   ciphertext; a leg the group's own seed did not make fails the comparison whatever its bytes, by the one refusal,
-   and the result goes to this cosigner's review alone.
+   ciphertext; off a token with the sealed opening, a leg the group's own seed did not make fails the comparison
+   whatever its bytes, by the one refusal, and the result goes to this cosigner's review alone.
 
 <a id="pqz-verdict-clients"></a>**PQZ verifier mode in the clients** (group 3f). `clientkeys` builds the `PqzVerdict` digest,
 the empty and the signed `PqzSignedVerdict` and the proof-carrying entries with the verdict last (**BUILT**, T46: `test/pqz-verdict.test.js`, reading
