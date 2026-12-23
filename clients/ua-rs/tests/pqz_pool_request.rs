@@ -792,6 +792,33 @@ fn two_seed_msig_request() {
     );
 }
 
+/// Codex P0: a published request signed by the UA's own key for a handle of another wallet's store: this seed opened a second time,
+/// so nothing but the store differs. `Argument` before any derivation; the matching stores sign.
+#[test]
+fn published_request_of_two_wallets_refused() {
+    if own().is_none() {
+        return;
+    }
+    let t = Rows::load().token(PoolMatrix::Mds);
+    let (w, again) = (wallet("pq_kat"), wallet("pq_kat"));
+    let key = w.ua_key(0x0108, 0, 0).unwrap();
+    let ua = key.ua().unwrap();
+    let (h, h2) = (
+        w.pqz_pool_spend(ua).unwrap(),
+        again.pqz_pool_spend(ua).unwrap(),
+    );
+    let reg = registered(&h, 1);
+    let r = record(&h, &t, 0, 1, 4, addr(&h, PoolMatrix::Mds, 1, 4), reg);
+    let sign =
+        |h: &PqzPoolSpend| code(h.sign_payment_request(&key, &t, &r, &publish(reg, 0), &shown(&r)));
+    #[cfg(feature = "vectors")]
+    let before = derivations();
+    assert_eq!(sign(&h2), "Argument", "another store's handle");
+    #[cfg(feature = "vectors")]
+    assert_eq!(derivations(), before, "no key used");
+    assert_eq!(sign(&h), "accept", "control");
+}
+
 /// `ua/payment_request.json`'s family-2 rows (Task 25d): the record's struct hash, digest and message built with the
 /// `kemPkHash` word, a zero and a non-zero one, and each stored signature verified.
 #[test]

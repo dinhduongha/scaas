@@ -383,16 +383,15 @@ impl PqzPoolSpend {
     /// only when this handle's seed made the record (module doc) and `shown` names this `msig`, `key`'s own member id, the
     /// role and the payee of the request given. Nothing signed on a refusal: `Argument`; the payer's codes for a request
     /// (`PqzSetMismatch`, `AnonRequestForeign`, `KemHashMismatch`); `KeyRevoked` once the wallet was locked. A wallet key
-    /// must be of this handle's wallet; an external key's binding to it is its caller's.
+    /// must be of this handle's wallet (`Argument`). An external key's binding to it is its caller's: another person's key would
+    /// attest, as its own, a record this handle's seed alone controls.
     pub fn custody_attest(
         &self,
         key: &dyn Signer,
         record: &PqzPoolCustodyRecord<'_>,
         shown: &PqzPoolCustodyShown,
     ) -> Result<CustodyAttested> {
-        if key.wallet_store().is_some_and(|s| s != self.0.store_id()) {
-            return Err(Error::Argument);
-        }
+        self.0.one_wallet(key.wallet_store())?;
         // the terms shown first: no seed is used for a call they refuse
         let (role, paid) = match record {
             PqzPoolCustodyRecord::Deposit { payee, .. } => (1, payee.map(payee_terms)),

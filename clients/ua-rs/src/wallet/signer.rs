@@ -174,6 +174,20 @@ pub trait Signer: Send + Sync {
     }
 }
 
+/// The one check that a key, or another handle, is of the wallet store `handle` names (review cx-F-1; Codex P0): `Argument` for
+/// another store's, before any key use. Two wallets may be open at once and a UA names no seed: with a key of one and a handle
+/// of the other, a wallet signs away under its own UA what only the other's seed controls.
+///
+/// `None`, a key of no wallet of this crate (an external signer), passes: **that it belongs to the user of the handle's seed is
+/// its caller's to know**, and if it does not, the same thing happens.
+#[cfg(any(feature = "pqz", feature = "zether"))]
+pub(crate) fn one_store(handle: StoreId, key: Option<StoreId>) -> Result<()> {
+    match key {
+        Some(s) if s != handle => Err(Error::Argument),
+        _ => Ok(()),
+    }
+}
+
 /// A wallet store's identity ([`Signer::wallet_store`]): equal only for keys of one open store.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StoreId(pub(crate) usize);

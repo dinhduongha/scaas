@@ -92,7 +92,7 @@ fn a_secret_is_reached_through_the_helper_alone() {
         let allowed: &[&str] = match f.as_str() {
             "keys.rs" => &[
                 "new",
-                "store_id",
+                "one_wallet",
                 "leased",
                 "vectors_slot",
                 "vectors_derive",

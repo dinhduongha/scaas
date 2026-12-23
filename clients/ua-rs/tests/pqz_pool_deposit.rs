@@ -27,7 +27,7 @@ use scaas_ua::facade::pqz_pool::{
 use scaas_ua::ua_portable::{MsigAt, MsigMember, MsigStructure};
 use scaas_ua::wallet::{
     pqz_pool_typed_data, scaas_typed_data, CustodyMember, Error, Expect, KeyRef, PqzPoolPayee,
-    Result, SignRequest, Signer, Slot, UaKey, Wallet,
+    Result, SignRequest, Signer, Slot, StoreId, UaKey, Wallet,
 };
 use scaas_ua::{derive_ua, keccak256, purpose_tag, ua_message};
 use serde_json::{json, Value};
@@ -116,6 +116,9 @@ impl<'a> Counted<'a> {
 impl Signer for Counted<'_> {
     fn key_ref(&self) -> KeyRef {
         self.key.key_ref()
+    }
+    fn wallet_store(&self) -> Option<StoreId> {
+        self.key.wallet_store()
     }
     fn sign_request(&self, req: &SignRequest) -> Result<Vec<u8>> {
         self.n.fetch_add(1, Ordering::SeqCst);
@@ -1624,6 +1627,252 @@ fn cosign_public_deposit_over_the_attestation() {
     assert_eq!(c.count(), 1);
 }
 
+// ------------------------------------------------------------------ one wallet store (Codex P0)
+
+/// Two wallets on one device. The public deposit: the handle of the other seed for this depositor's UA, with the depositor's
+/// own key; and this seed opened a second time, so that nothing but the store differs. Nothing signed, no key used.
+#[test]
+fn public_deposit_of_two_wallets_refused() {
+    let Some(w) = world() else { return };
+    let (theirs, again) = (wallet(PAYEE), wallet(WORDS));
+    let c = Counted::new(&w.k);
+    let by = PqzPoolSigner::Ua(&c);
+    let run = |h: &PqzPoolSpend, by: &PqzPoolSigner| {
+        let e = w.public_shown(None, false);
+        h.seal_and_sign_public_deposit(&w.public(None, LINEAGE), &e, &[], Some(by))
+            .map(drop)
+    };
+    let before = uses();
+    let h = theirs.pqz_pool_spend(w.ua).unwrap();
+    assert_eq!(
+        run(&h, &by),
+        Err(Error::Argument),
+        "another seed's handle, this UA's key"
+    );
+    let h = again.pqz_pool_spend(w.ua).unwrap();
+    assert_eq!(run(&h, &by), Err(Error::Argument), "another store's handle");
+    let k = again.ua_key(KIND, 0, 0).unwrap();
+    assert_eq!(
+        run(&w.h, &PqzPoolSigner::Ua(&k)),
+        Err(Error::Argument),
+        "another store's key"
+    );
+    assert_eq!(
+        (uses(), c.count()),
+        (before, 0),
+        "no key used, nothing signed"
+    );
+    assert_eq!(run(&w.h, &by), Ok(()), "control");
+    // an external signer (no store) passes: its binding is its caller's
+    struct External<'a>(&'a UaKey);
+    impl Signer for External<'_> {
+        fn key_ref(&self) -> KeyRef {
+            self.0.key_ref()
+        }
+        fn sign_request(&self, r: &SignRequest) -> Result<Vec<u8>> {
+            self.0.sign_request(r)
+        }
+    }
+    assert_eq!(
+        run(&w.h, &PqzPoolSigner::Ua(&External(&k))),
+        Ok(()),
+        "an external signer"
+    );
+}
+
+/// The hidden deposit: the pool handle, the PQZ key and the signer, each of another store by itself, at step 1; the handle and
+/// the PQZ key at step 2.
+#[test]
+fn hidden_deposit_of_two_wallets_refused() {
+    let Some(mut w) = world() else { return };
+    let (theirs, again) = (wallet(PAYEE), wallet(WORDS));
+    let account = w.c.own(&w.ua, 16);
+    let t = w.terms();
+    let c = Counted::new(keep(w._w.ua_key(KIND, 0, 0).unwrap()));
+    let (h2, h3) = (
+        theirs.pqz_pool_spend(w.ua).unwrap(),
+        again.pqz_pool_spend(w.ua).unwrap(),
+    );
+    let (key, k) = (
+        again.pqz_key(0, 0).unwrap(),
+        again.ua_key(KIND, 0, 0).unwrap(),
+    );
+    assert_eq!(key.pk(), w.key.pk(), "the same key of another store");
+    let run = |w: &World, h: &PqzPoolSpend, key: &PqzKey, by: Option<&dyn Signer>| {
+        let mut a = w.args(&account, t, None, LINEAGE);
+        a.key = key;
+        let shown = w.shown(t, None, LINEAGE, by.is_none());
+        let by = by.map(PqzPoolSigner::Ua);
+        h.prove_and_sign_hidden_deposit(&a, &shown, by.as_ref())
+    };
+    let before = uses();
+    for (what, h, key, by) in [
+        (
+            "another seed's handle",
+            &h2,
+            &w.key,
+            Some(&c as &dyn Signer),
+        ),
+        ("another store's handle", &h3, &w.key, Some(&c)),
+        ("another store's PQZ key", &w.h, &key, Some(&c)),
+        ("another store's PQZ key, unsigned", &w.h, &key, None),
+        ("another store's signer", &w.h, &w.key, Some(&k)),
+    ] {
+        assert_eq!(
+            run(&w, h, key, by).err(),
+            Some(Error::Argument),
+            "step 1: {what}"
+        );
+        assert_eq!(
+            (uses(), c.count()),
+            (before, 0),
+            "{what}: no key used, nothing signed"
+        );
+    }
+    let d = run(&w, &w.h, &w.key, Some(&c)).expect("control: step 1");
+    let credit = w.land(&d);
+    let step2 = |h: &PqzPoolSpend, key: &PqzKey| {
+        let mut a = w.complete(&d, &credit, None, false, 0);
+        a.key = key;
+        h.prove_deposit_complete(&a).err()
+    };
+    let before = uses();
+    assert_eq!(
+        step2(&h3, &w.key),
+        Some(Error::Argument),
+        "step 2: another store's handle"
+    );
+    assert_eq!(
+        step2(&w.h, &key),
+        Some(Error::Argument),
+        "step 2: another store's PQZ key"
+    );
+    assert_eq!(uses(), before, "step 2: no key used");
+    assert_eq!(step2(&w.h, &w.key), None, "control: step 2");
+}
+
+/// Every public call of the module that takes a handle and a key, by its source: the signing or PQZ key is among its arguments
+/// or in a struct of them, and the call (or the one inner function named) makes the shared check. A new such call that is not
+/// here, or one that lost its check, fails.
+#[test]
+fn every_call_of_a_handle_and_a_key_checks_the_store() {
+    // (file, call, the function that checks, the check)
+    const CALLS: &[(&str, &str, &str, &str)] = &[
+        (
+            "custody.rs",
+            "custody_attest",
+            "custody_attest",
+            "self.0.one_wallet(key.wallet_store())?",
+        ),
+        (
+            "deposit.rs",
+            "prove_and_sign_hidden_deposit",
+            "hidden_deposit",
+            "self.signs_here(s))?",
+        ),
+        (
+            "deposit.rs",
+            "prove_deposit_complete",
+            "prove_deposit_complete",
+            "one_wallet(Some(a.key.store_id()))?",
+        ),
+        (
+            "deposit.rs",
+            "seal_and_sign_public_deposit",
+            "public_deposit",
+            "self.signs_here(s))?",
+        ),
+        (
+            "deposit.rs",
+            "vectors_sign_hidden_deposit",
+            "hidden_deposit",
+            "one_wallet(Some(a.key.store_id()))?",
+        ),
+        (
+            "deposit.rs",
+            "vectors_sign_public_deposit_at",
+            "public_deposit",
+            "self.signs_here(s))?",
+        ),
+        // through `Issuer::sign`, below
+        (
+            "request.rs",
+            "sign_payment_request",
+            "sign_payment_request",
+            ".sign_current(key,",
+        ),
+        (
+            "typed.rs",
+            "vectors_sign_public_deposit",
+            "sign_public_deposit",
+            "self.signs_here(by)?",
+        ),
+    ];
+    let src = concat!(env!("CARGO_MANIFEST_DIR"), "/src/");
+    let mut files: Vec<(String, String)> = std::fs::read_dir(format!("{src}facade/pqz_pool"))
+        .unwrap()
+        .map(|e| e.unwrap())
+        .map(|e| {
+            let s = std::fs::read_to_string(e.path()).unwrap();
+            (e.file_name().into_string().unwrap(), s)
+        })
+        .collect();
+    files.sort();
+    // the key types, and the module's structs that hold one
+    let mut keys = ["dyn Signer", "PqzPoolSigner", "UaKey", "PqzKey"]
+        .map(String::from)
+        .to_vec();
+    for (_, s) in &files {
+        for part in s.split("\npub struct ").skip(1) {
+            let body = &part[..part.find("\n}").unwrap_or(part.len())];
+            let holds = |k: &String| body.contains(&format!(": &'a {k}"));
+            if keys[..4].iter().any(holds) {
+                keys.push(body.split(['<', ' ', '(']).next().unwrap().to_string());
+            }
+        }
+    }
+    for k in ["PqzPoolStep1Args", "PqzPoolCompleteArgs"] {
+        assert!(keys.iter().any(|x| x == k), "control: {k} holds a key");
+    }
+    let mut found = vec![];
+    for (f, s) in &files {
+        for part in s.split(" pub fn ").skip(1) {
+            let sig = &part[..part.find('{').unwrap()];
+            // `PqzPoolSigner`'s own methods take no handle
+            if sig.contains("&self") && keys.iter().any(|k| sig.contains(k.as_str())) {
+                let name = sig.split(['(', '<']).next().unwrap();
+                found.push((f.clone(), name.to_string()));
+            }
+        }
+    }
+    found.sort();
+    let table: Vec<(String, String)> = CALLS.iter().map(|c| (c.0.into(), c.1.into())).collect();
+    assert_eq!(
+        found, table,
+        "a public call of a handle and a key not in the table, or gone"
+    );
+    let body_of = |s: &str, name: &str| {
+        let at = s
+            .find(&format!("    fn {name}("))
+            .or(s.find(&format!("fn {name}(")))
+            .unwrap();
+        s[at..at + s[at..].find("\n    }\n").unwrap()].to_string()
+    };
+    for (f, call, inner, check) in CALLS {
+        let s = &files.iter().find(|x| x.0 == *f).unwrap().1;
+        assert!(
+            body_of(s, inner).contains(check),
+            "{call}: no store check in {inner}"
+        );
+    }
+    // both pools' published requests sign through the one `Issuer::sign`
+    let s = std::fs::read_to_string(format!("{src}wallet/pool/issue.rs")).unwrap();
+    assert!(
+        body_of(&s, "sign").contains("self.one_wallet(key)?;"),
+        "Issuer::sign: no store check"
+    );
+}
+
 // ------------------------------------------------------------------ an outside signer and the store's lease (P1-01)
 
 /// A signer that calls `lock()` on the wallet of the handle it signs for: when asked who it is, or once it signed.
@@ -1816,6 +2065,54 @@ mod v {
         vectors_pqz_pool_note_in, vectors_pqz_pool_prove, vectors_pqz_pool_rng,
         vectors_pqz_pool_sink_key, Out, PqzPoolRng, PqzPoolUse,
     };
+
+    /// Codex P0: every key of an `msig` slot, a nested slot's too, is of the handle's store at the public deposit's signature (the
+    /// internal call; the public ones take no slot). The refusal comes before any key use.
+    #[test]
+    fn msig_slot_of_two_wallets_refused() {
+        let Some(g) = Group::new() else { return };
+        let (w, again) = (&g.w, wallet(WORDS));
+        let shown = w.public_shown(None, false);
+        let a = w.public(None, LINEAGE);
+        let d = w.h.seal_and_sign_public_deposit(&a, &shown, &[], None);
+        let d = d.unwrap().deposit;
+        let k = again.ua_key(KIND, 0, 0).unwrap();
+        let run = |slot: Slot| {
+            let by = PqzPoolSigner::Msig {
+                first: &g.first,
+                current: &now,
+                inner: &|_| None,
+                slot: &slot,
+                registry: None,
+            };
+            let before = uses();
+            let r =
+                w.h.vectors_sign_public_deposit(&w.t, &DOMAIN, &d, None, &shown, &by);
+            (r.map(drop), uses() == before)
+        };
+        let index = g.index(&w.k);
+        let member = |key| Slot::Member { index, key };
+        assert_eq!(
+            run(member(&k)),
+            (Err(Error::Argument), true),
+            "another store's member"
+        );
+        assert_eq!(run(member(&w.k)).0, Ok(()), "control: the member");
+        let nested = |second| Slot::Msig {
+            index,
+            members: vec![(0, &w.k as &dyn Signer), (1, second)],
+        };
+        assert_eq!(
+            run(nested(&k)),
+            (Err(Error::Argument), true),
+            "a nested slot's second key"
+        );
+        // this group nests no msig there: refused too, but only after the rebuild
+        assert!(
+            !run(nested(&w.k)).1,
+            "control: matching keys reach the rebuild"
+        );
+    }
 
     /// P1-01: `lock()` waits while a deposit is built (the delivery sealed) and while the signed struct is rebuilt from the
     /// seed; it may come between two leased parts, so the call is whole or `KeyRevoked`, never half; after it, `KeyRevoked`.

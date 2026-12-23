@@ -258,9 +258,11 @@ pub use sign::{
     vectors_fail_os_rng, vectors_one_shot_reads, vectors_taproot_sign, vectors_taproot_sign_check,
     vectors_ua_signatures,
 };
+#[cfg(feature = "wallet")]
+#[cfg(any(feature = "pqz", feature = "zether"))]
+pub(crate) use signer::one_store;
 #[cfg(feature = "vectors")]
 pub use signer::TestExternalKey;
-#[cfg(feature = "wallet")]
 pub use signer::{AllowRawDigest, ExternalKey, KeyRef, SigRole, SignRequest, Signer, StoreId};
 #[cfg(feature = "fam-dot")]
 pub use substrate::{ss58_public_key, system_account_key};

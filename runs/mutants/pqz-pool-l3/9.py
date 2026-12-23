@@ -131,7 +131,7 @@ TASKS["9"] = [
     ("custody-shown-payee", _off("shown.payee != paid"), _SHOWN, "public/self: payee Y"),
     (
         "custody-key-of-another-wallet",
-        [(_C, ".is_some_and(|s| s != self.0.store_id())", ".is_some_and(|s| s != self.0.store_id() && std::hint::black_box(false))")],
+        [(_C, "self.0.one_wallet(key.wallet_store())?;", "let _ = key.wallet_store();")],
         _SHOWN,
         "another wallet's key",
     ),

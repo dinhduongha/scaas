@@ -27,6 +27,11 @@
 //! note is the shown payee's is the attesting member's statement (PQP-0112). Nor can they see step 1's amount, which is in no
 //! public word: it too is that member's word, and a line of the display says so.
 //!
+//! **One wallet.** A deposit's pool handle, PQZ key and signer are of one wallet store, else `Argument` before any key use: two
+//! wallets may be open, and a UA names no seed. **An external signer (`Signer::wallet_store` `None`) passes unchecked: its caller
+//! must know that it is the user of this handle's seed**, or that signer pays, as its own deposit, into a note only this
+//! handle's seed can spend, and cannot recover it. The cosigners' calls take no handle.
+//!
 //! **What to keep.** Each call says it. No answer holds a secret: neither `ρ`, `p` of a hidden deposit, an encryption's
 //! randomness nor a seed. PQZ ≠ Zether. UNAUDITED.
 use super::custody::{fold_memo_hash, PqzPoolDepositRecord};
@@ -461,6 +466,9 @@ impl PqzPoolSpend {
         by: Option<&PqzPoolSigner<'_>>,
         given: Option<[u8; 16]>,
     ) -> Result<PqzPoolHiddenDeposit> {
+        // one wallet: the pool handle, the PQZ key debited and the signer
+        self.0.one_wallet(Some(a.key.store_id()))?;
+        by.map_or(Ok(()), |s| self.signs_here(s))?;
         // public checks: what was shown is what is built, and every input parses
         let (set, m) = instance(a.token)?;
         let (t, uid) = (&a.terms, &a.token.chain_uid);
@@ -542,6 +550,7 @@ impl PqzPoolSpend {
         &self,
         a: &PqzPoolCompleteArgs<'_>,
     ) -> Result<PqzPoolDepositComplete> {
+        self.0.one_wallet(Some(a.key.store_id()))?;
         let (t, d) = (a.token, a.domain);
         let (set, m) = instance(t)?;
         self.depositor(t, d, None)?;
@@ -620,6 +629,7 @@ impl PqzPoolSpend {
         by: Option<&PqzPoolSigner<'_>>,
         given: Option<[u8; 16]>,
     ) -> Result<PqzPoolPublicDepositBuilt> {
+        by.map_or(Ok(()), |s| self.signs_here(s))?;
         let (t, d) = (a.token, a.domain);
         let (set, m) = instance(t)?;
         self.depositor(t, d, by)?;

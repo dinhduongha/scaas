@@ -32,8 +32,8 @@
 
 use super::derive::{address, ak, at, branch, derive, ivk, pool_seed, Branch, Derived, Elem, Line};
 use crate::wallet::{
-    hkdf_sha256, payment_kem_key_in, payment_kem_root, payment_kem_seed, Error, Handle, KeyId,
-    Lease, PaymentKemKey, Result, SecretStore, StoreId,
+    hkdf_sha256, one_store, payment_kem_key_in, payment_kem_root, payment_kem_seed, Error, Handle,
+    KeyId, Lease, PaymentKemKey, Result, SecretStore, StoreId,
 };
 use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
 use std::sync::Arc;
@@ -193,9 +193,10 @@ impl Slot {
         Slot { ua, held, secret }
     }
 
-    /// The store's identity.
-    pub(super) fn store_id(&self) -> StoreId {
-        self.secret.store_id()
+    /// A key used beside this slot, or another handle, is of its wallet store: [`one_store`], before any key use. In this module
+    /// a deposit signed with one wallet's key over another's handle pays into a note only the other's seed can spend.
+    pub(super) fn one_wallet(&self, other: Option<StoreId>) -> Result<()> {
+        one_store(self.secret.store_id(), other)
     }
 
     /// `f` over this slot under its store's lease, held until `f` returned (module doc).
@@ -217,7 +218,7 @@ impl Leased<'_> {
 
     /// Whether the store `s` is leased here.
     pub(crate) fn covers(&self, s: StoreId) -> bool {
-        s == self.slot.store_id()
+        s == self.slot.secret.store_id()
     }
 
     /// The point `point` of a leased use: the test-only pause there, else nothing.

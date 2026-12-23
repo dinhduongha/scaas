@@ -65,6 +65,10 @@ pub(crate) trait Issuer {
     fn family(&self) -> u8;
     fn kem_pk(&self, version: u64) -> Result<Vec<u8>>;
     fn addr(&self, version: u64, k: u32) -> Result<Vec<u8>>;
+    /// `key` is of this handle's wallet store ([`crate::wallet::one_store`]): the request's address is this handle's seed's, so
+    /// another wallet's key would publish, under its UA, an address its own seed cannot spend from. An imported view handle has
+    /// no wallet's store: nothing to compare (its impl).
+    fn one_wallet(&self, key: &UaKey) -> Result<()>;
 
     /// The rebuilt key and `a_k` of `(version, k)`, `k ≥ 1`, once the key's hash is `registered`.
     fn checked(&self, version: u64, k: u32, registered: &Word) -> Result<(Vec<u8>, Vec<u8>)> {
@@ -97,7 +101,7 @@ pub(crate) trait Issuer {
     }
 
     /// `key`'s signature of the record `r` once it passed the check and `shown` equals it (the UA's own key, or an
-    /// `msig` member's).
+    /// `msig` member's), `key` of this handle's wallet store (`Argument` first).
     fn sign(
         &self,
         key: &UaKey,
@@ -105,6 +109,7 @@ pub(crate) trait Issuer {
         registered: &Word,
         shown: &RequestShown,
     ) -> Result<Vec<u8>> {
+        self.one_wallet(key)?;
         let (ua, chain_uid, token) = self.pool();
         if (r.ua, r.family, r.chain_uid, r.token) != (ua, self.family(), chain_uid, token) {
             return Err(Error::Argument);

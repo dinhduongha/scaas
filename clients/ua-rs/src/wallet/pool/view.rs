@@ -767,6 +767,12 @@ impl<T> Issuer for ZetherPoolView<T> {
     fn addr(&self, version: u64, k: u32) -> Result<Vec<u8>> {
         Ok(self.address(version, k)?.to_vec())
     }
+    /// A view handle has a store of its own (`SecretStore::single`), so no key's store equals it and nothing can be compared here.
+    /// Its import held it to the UA's registered KEM key. The rest is the caller's: a view key imported for this UA but made by
+    /// another seed would have `key` publish an address its own seed cannot spend from.
+    fn one_wallet(&self, _: &UaKey) -> Result<()> {
+        Ok(())
+    }
 }
 
 impl<T> ZetherPoolView<T> {

@@ -29,7 +29,7 @@ use crate::ua_portable::{Inner, MemberSig, MsigAt, UASig};
 use crate::wallet::{
     confirmed, encode_atom, from_hex, msig_holds_pqz, msig_slot_sig_current, msig_slot_sig_pool,
     pool_digest, pqz_pool_typed_data, to_hex, ua_sig, ua_sig_pool, Error, Expect, KeyRef,
-    PoolFamily, PqzPoolPayee, Result, Signer, Slot, TypedData,
+    PoolFamily, PqzPoolPayee, Result, Signer, Slot, StoreId, TypedData,
 };
 use crate::{Domain, UAError};
 use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
@@ -110,6 +110,17 @@ impl PqzPoolSigner<'_> {
                 }
                 Ok(crate::derive_ua(MSIG, first, false)?)
             }
+        }
+    }
+
+    /// The wallet store of each key that signs (a nested slot's keys too), `None` for an external signer's.
+    fn stores(&self) -> Vec<Option<StoreId>> {
+        match self {
+            PqzPoolSigner::Ua(key) => vec![key.wallet_store()],
+            PqzPoolSigner::Msig { slot, .. } => match slot {
+                Slot::Member { key, .. } => vec![key.wallet_store()],
+                Slot::Msig { members, .. } => members.iter().map(|m| m.1.wallet_store()).collect(),
+            },
         }
     }
 
@@ -238,6 +249,15 @@ impl Leased<'_> {
 }
 
 impl PqzPoolSpend {
+    /// Every key of `by` is of this handle's wallet store; an external signer's binding is its caller's ([`one_store`]'s doc).
+    ///
+    /// [`one_store`]: crate::wallet::one_store
+    pub(super) fn signs_here(&self, by: &PqzPoolSigner<'_>) -> Result<()> {
+        by.stores()
+            .into_iter()
+            .try_for_each(|s| self.0.one_wallet(s))
+    }
+
     /// The signature of the `PqzPoolPublicDeposit` `deposit` (every field by name) of this handle's UA into the pool of
     /// `t`, by `by`, once `shown` ([`Expect::PqzPoolPublicDeposit`]) rebuilds it (module doc). `payee`: the request paid,
     /// or `None` for a self-deposit. Nothing signed on a refusal: `UAPqzHolder`; `Argument` for a domain or a signer not
@@ -260,6 +280,7 @@ impl PqzPoolSpend {
         if (t.chain_uid, t.token) != (domain.chain_uid, domain.contract) {
             return Err(Error::Argument);
         }
+        self.signs_here(by)?;
         let (set, m) = instance(t)?;
         let td = domain.typed_data("PqzPoolPublicDeposit", deposit)?;
         if by.holder(&domain.chain_uid)? != self.0.ua

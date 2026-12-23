@@ -37,7 +37,7 @@ use crate::ua_portable::PaymentRequestRecord;
 use crate::wallet::issue::{Issuer, RequestShown};
 use crate::wallet::published::{kem_pieces_max, published_read};
 use crate::wallet::to_hex;
-use crate::wallet::{Error, Result, UaKey};
+use crate::wallet::{Error, Result, Signer, UaKey};
 use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
 use pqz_ffi::stmt::pool::{PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2};
 use serde_json::Value;
@@ -170,6 +170,9 @@ impl<'a> Issuing<'a> {
 }
 
 impl Issuer for Issuing<'_> {
+    fn one_wallet(&self, key: &UaKey) -> Result<()> {
+        self.slot.one_wallet(key.wallet_store())
+    }
     fn pool(&self) -> ([u8; 32], [u8; 32], [u8; 20]) {
         (self.slot.ua, self.t.chain_uid, self.t.token)
     }
@@ -233,6 +236,7 @@ impl PqzPoolSpend {
     /// `t`'s pool, its `seq` `read.request_count`, its `a_k` this seed's of `(kemVersion, k)` (`Argument`), the key's
     /// hash `read.kem_pk_hash` and `r.kem_pk_hash` that hash or zero (`KemHashMismatch`), then `shown` equal to `r`
     /// (`Argument`). The UA's own key signs under `PURPOSE_PAYMENT_KEM`; another key as a member of the `msig` `r.ua`.
+    /// `key` is of this handle's wallet store, else `Argument` before any key use.
     pub fn sign_payment_request(
         &self,
         key: &UaKey,

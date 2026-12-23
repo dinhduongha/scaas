@@ -304,6 +304,35 @@ fn cosigner_kem_pk_hash_word() {
         .is_ok());
 }
 
+/// Codex P0: the UA's own key with a spend handle of another wallet's store: this seed opened a second time, so nothing but the
+/// store differs. `Argument`, nothing signed; the matching stores sign. An imported view handle has a store of its own, no
+/// wallet's: it signs with the UA's key as before.
+#[test]
+fn published_request_of_two_wallets_refused() {
+    let (w, again) = (wallet("pq_kat"), wallet("pq_kat"));
+    let key = w.ua_key(0x0108, 0, 0).unwrap();
+    let ua = key.ua().unwrap();
+    let (h, h2) = (spend(&w, ua), spend(&again, ua));
+    let reg = registered(&w, ua, 3);
+    let own = record(&h, 3, 5, h.address(3, 5).unwrap(), reg);
+    let v = per_version(&w, &h, 3);
+    let s = shown(&own);
+    let of = |r: scaas_ua::wallet::Result<Vec<u8>>| code(r);
+    assert_eq!(
+        of(h2.sign_payment_request(&key, &own, &reg, &s)),
+        "Argument",
+        "another store's handle"
+    );
+    assert!(
+        h.sign_payment_request(&key, &own, &reg, &s).is_ok(),
+        "control"
+    );
+    assert!(
+        v.sign_payment_request(&key, &own, &reg, &s).is_ok(),
+        "a view handle, of no wallet's store"
+    );
+}
+
 /// On a view handle (ZAP-0087) the KEM seed comes from the export and `a_k` from the handle's `o` and `ivkSeed_v`:
 /// the request it issues is the spend handle's byte for byte, the same refusals, and its record signed and verified.
 #[test]
