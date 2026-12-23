@@ -312,7 +312,11 @@ fn tax_enc_every_form() {
         if s {
             let e = pqzl::enc(&[&pk[0]], &[d[3]], &SEED).expect("the sender's group");
             assert!(
-                e.u == c.groups[own].u && e.vs[0] == c.v_f && e.e2[0] == c.e2_f,
+                e.u == c.groups[own].u
+                    && e.vs[0] == c.v_f
+                    && e.e2[0] == c.e2_f
+                    && e.r == c.groups[own].r
+                    && e.e1 == c.groups[own].e1,
                 "{form:?}: seed_enc"
             );
         }

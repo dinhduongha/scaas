@@ -36,7 +36,7 @@
 //!                                                       number aside: 0 or 32 bytes, 105 bytes each, at the end)
 //! party   = ua ‖ keccak256(pk) ‖ be8(keyVersion) ‖ [keccak256(openKem) with S = 1]
 //! ```
-use crate::opening::{digits, keccak, open_from, pack, seal_to, Role, SealError, Sealer};
+use crate::opening::{digits, keccak, open_from, seal_to, Hasher, Role, SealError, Sealer};
 use crate::opening::{KEM_PK, MLKEM_CT, OPENING};
 use crate::pqzl::{self as pl, EncMulti, NodeFault, PK_BYTES};
 use crate::tax_enc::{self, enc_tax, grp_seed};
@@ -149,7 +149,9 @@ impl Reference {
         let mut meta = [0u8; 160]; // payNo ‖ save ‖ schema ‖ the body's offset 128 ‖ its length 0
         meta[..32].copy_from_slice(&self.pay_no);
         meta[127] = 128;
-        keccak(&[b"scaas.pay.meta.v3", &self.salt, &keccak(&[&meta])])
+        let h = keccak(&[&meta]);
+        pl::clear(&mut meta);
+        keccak(&[b"scaas.pay.meta.v3", &self.salt, &h])
     }
 
     /// Whether it is the opening of `pay_id`. A zero salt is none, as in the contract, `ua-rs` and `clientkeys`: `payNo` could be
@@ -248,14 +250,14 @@ pub fn open_envelope(
 }
 
 /// The sender's own read of an envelope it sealed, from `seed_pay` (`seed_enc` on this route) and the recipient's KEM key of that
-/// version; `None` for every failure, as [`open_envelope`].
+/// version, once the blob's `ownTag` verifies (the blob is the sender's own); `None` for every failure, as [`open_envelope`].
 pub fn open_own_envelope(
     at: &EnvelopeAt,
     seed_pay: &[u8; 32],
     kem_pk: &[u8],
     envelope: &[u8],
 ) -> Option<Reference> {
-    if envelope.len() != ENVELOPE || !at.known() {
+    if envelope.len() != ENVELOPE || kem_pk.len() != KEM_PK || !at.known() {
         return None;
     }
     let mut cn = envelope_coins(at, kem_pk, seed_pay);
@@ -318,7 +320,8 @@ impl RefContext<'_> {
         self.open_with(&seed.0, sealed)
     }
 
-    /// The sender's own read, from its `seed_enc` and the PQZ keys of the payee and the tax account the payment named.
+    /// The sender's own read, from its `seed_enc` and the PQZ keys of the payee and the tax account the payment named, once the
+    /// blob's `ownTag` verifies (the blob is the sender's own).
     pub fn open_own(
         &self,
         seed_enc: &[u8; 32],
@@ -385,7 +388,7 @@ fn reference_ok(p: &Payment) -> bool {
     let named = p.envelopes.iter().map(|e| e.role);
     let roles =
         named.clone().all(|r| r < 2) && named.clone().zip(named.skip(1)).all(|(a, b)| a < b);
-    p.reference.is_none_or(|r| r.commits_to(p.pay_id))
+    p.reference.as_ref().is_none_or(|r| r.commits_to(p.pay_id))
         && (p.envelopes.is_empty() || (!p.split && p.reference.is_some()))
         && roles
         && p.envelopes
@@ -458,13 +461,15 @@ fn aad(
     u: &[u8; PK_BYTES],
     vs: &[[u8; 128]],
 ) -> Vec<u8> {
-    let vs: Vec<u8> = vs.iter().flat_map(|v| pack(v)).collect();
+    let mut h = Hasher::new();
+    h.packed(&u[..]);
+    vs.iter().for_each(|v| _ = h.packed(v));
     [
         &chain_uid[..],
         token,
         who.ua,
         &who.key_version.to_be_bytes(),
-        &keccak(&[&pack(&u[..]), &vs]),
+        &h.done(),
     ]
     .concat()
 }
@@ -498,52 +503,48 @@ fn raw_legs<'a>(p: &Payment<'a>, digits: bool) -> Vec<tax_enc::Leg<'a>> {
 
 /// The payment's fingerprint (this module's doc): every input of the build `seed_enc` fixes.
 fn fingerprint(p: &Payment, c: &EncMulti) -> [u8; 32] {
-    let party = |w: &Party| {
-        let kem = p.split.then(|| keccak(&[w.kem_pk]));
-        [
-            &w.ua[..],
-            &keccak(&[&w.pk[..]]),
-            &w.key_version.to_be_bytes(),
-            kem.as_ref().map_or(&[], |k| &k[..]),
-        ]
-        .concat()
+    let mut h = Hasher::new();
+    let party = |h: &mut Hasher, w: &Party| {
+        h.put(w.ua)
+            .put(&keccak(&[&w.pk[..]]))
+            .put(&w.key_version.to_be_bytes());
+        if p.split {
+            h.put(&keccak(&[w.kem_pk]));
+        }
     };
     let (fee, aud) = (p.legs.len() == 3, p.auditor.is_some());
-    let mut b = b"SCAAS-PQZ-SEAL-GUARD-TAX-V1".to_vec();
-    b.extend_from_slice(p.chain_uid);
-    b.extend_from_slice(p.token);
-    b.extend_from_slice(&[p.split as u8, fee as u8, aud as u8]);
+    h.put(b"SCAAS-PQZ-SEAL-GUARD-TAX-V1")
+        .put(p.chain_uid)
+        .put(p.token);
+    h.put(&[p.split as u8, fee as u8, aud as u8]);
     if p.split {
-        b.extend(pack(&c.groups[1 + fee as usize].u[..]));
+        h.packed(&c.groups[1 + fee as usize].u[..]);
     }
-    b.extend(pack(&c.v_f));
-    b.extend(pack(&c.groups[0].u[..]));
+    h.packed(&c.v_f).packed(&c.groups[0].u[..]);
     if fee {
-        b.extend(pack(&c.groups[1].u[..]));
+        h.packed(&c.groups[1].u[..]);
     }
     for (j, (w, _)) in p.legs.iter().enumerate() {
-        b.extend(party(w));
-        b.extend(pack(&c.v[j]));
+        party(&mut h, w);
+        h.packed(&c.v[j]);
         if aud {
-            b.extend(pack(&c.v_a[j]));
+            h.packed(&c.v_a[j]);
         }
     }
     if let Some(a) = &p.auditor {
-        b.extend(party(a));
+        party(&mut h, a);
     }
-    b.extend_from_slice(p.pay_id);
-    let plain = p.reference.map(|r| keccak(&[&r.plain().0]));
+    h.put(p.pay_id);
+    let plain = p.reference.as_ref().map(|r| keccak(&[&r.plain().0]));
     if p.split {
-        b.extend(plain.iter().flatten());
+        plain.iter().for_each(|x| _ = h.put(x));
     }
     for e in p.envelopes {
-        b.push(e.role);
-        b.extend_from_slice(e.ua);
-        b.extend_from_slice(&e.kem_version.to_be_bytes());
-        b.extend(keccak(&[e.kem_pk]));
-        b.extend(plain.iter().flatten());
+        h.put(&[e.role]).put(e.ua).put(&e.kem_version.to_be_bytes());
+        h.put(&keccak(&[e.kem_pk]));
+        plain.iter().for_each(|x| _ = h.put(x));
     }
-    keccak(&[&b])
+    h.done()
 }
 
 /// The openings of an opening token's payment, each group's seed derived here from `seed_enc`.
@@ -597,8 +598,11 @@ impl From<NodeFault> for SealError {
 impl Sealer {
     /// Builds a taxed payment from `seed_enc`: the encryption of its form, with `S = 1` its openings, and its reference sealed
     /// as asked. **One `seed_enc` builds one payment:** the same payment again gives the same bytes, any other is
-    /// [`SealError::SeedReused`], in every form, also when nothing is sealed: build it under a fresh salt, never under this seed.
-    /// The guard answers before the reference is looked at, so a retry with a mistyped `payNo` is `SeedReused` first.
+    /// [`SealError::SeedReused`], in every form, also when nothing is sealed: build it under a fresh build salt (the statement's),
+    /// never under this seed. The reference's own salt is another value: 32 random secret bytes, never the statement's. The guard
+    /// answers before the reference is looked at, so where the reference is sealed (a sealed reference with `S = 1`, an
+    /// envelope with `S = 0`) a retry with a mistyped `payNo` is `SeedReused` first; with `S = 0` and no envelope the fingerprint
+    /// holds nothing of it, and that retry is `Refused`.
     ///
     /// `Refused`: not two or three legs, a third one with UA 0, two equal PQZ keys (compared before any draw) or one that is
     /// not canonical, a digit above 15, a KEM key that is not scheme 1 (a party's opening key with `S = 1`, an envelope's
@@ -611,8 +615,8 @@ impl Sealer {
     /// that of an [`EnvelopeTo`] its payment KEM key (both have one length); the fee payee's opening KEM key is no other
     /// reader's (`EQUAL_OPENING_KEYS`: that key would read the payment group too); the memo is sealed after this call
     /// answered (its keystream is the salt's); the amounts meet the terms. The statement must name the same chain, token,
-    /// UAs, key versions and `payId` as `p` and the `envHash` returned: no relation ties a UA or a version to an opening, so
-    /// with another one the proof verifies and that reader skips its credit.
+    /// UAs, public keys and `payId` as `p` and the `envHash` returned, and the stored record the same key versions: no relation
+    /// ties a UA or a version to an opening, so with another one the proof verifies and that reader skips its credit.
     pub fn build_tax(&mut self, seed_enc: &[u8; 32], p: &Payment) -> Result<Built, SealError> {
         if !shape_ok(p) {
             return Err(SealError::Refused);
@@ -767,7 +771,8 @@ impl std::fmt::Debug for GroupSeed {
 /// A leg as its auditor finds it; the digits are cleared on drop.
 #[derive(Clone, PartialEq, Eq)]
 pub struct AuditedLeg {
-    pub d: [u8; 16],
+    /// the digits of the auditor's copy of this leg; `None`: that copy has none, which says nothing of the other leg
+    pub d: Option<[u8; 16]>,
     /// the recipient's own ciphertext and opening are good too; `false`: an honest recipient skips the credit
     /// (`recipient-unreadable`, CLI-SGN-0051). For the auditor's own report alone: never sent, and no payment depends on it
     pub recipient_reads: bool,
@@ -775,7 +780,9 @@ pub struct AuditedLeg {
 
 impl Drop for AuditedLeg {
     fn drop(&mut self) {
-        pl::clear(&mut self.d);
+        if let Some(d) = &mut self.d {
+            pl::clear(d);
+        }
     }
 }
 
@@ -784,7 +791,7 @@ impl Group<'_> {
     fn number(&self) -> Option<u8> {
         let n = self.legs.len();
         let copies = self.auditor.is_none_or(|a| a.vs.len() == n);
-        (matches!(n, 1 | 2) && copies).then_some(3 - n as u8)
+        (matches!(n, 1 | 2) && copies).then(|| 3 - n as u8)
     }
 
     fn aad(&self, who: &Party, vs: &[[u8; 128]]) -> Vec<u8> {
@@ -838,8 +845,11 @@ impl Group<'_> {
         {
             return Ok(None);
         }
+        // a KEM key of another length is refused before it is hashed, so it decides only its own reader's opening (X2-2)
         let sealed = |role, leg, who: &Party, vs: &[[u8; 128]], stored: &[u8]| {
-            seal_opening(&seed.0, role, leg, who, &self.aad(who, vs)).is_some_and(|o| o == stored)
+            who.kem_pk.len() == KEM_PK
+                && seal_opening(&seed.0, role, leg, who, &self.aad(who, vs))
+                    .is_some_and(|o| o == stored)
         };
         let auditor = self
             .auditor
@@ -877,18 +887,25 @@ impl Drop for CheckedLeg {
 /// The holder check of a taxed credit on its reader's own leg (PTX-0022, CLI-SGN-0051 with `seed_leg` replaced by the group's
 /// seed), with the reader's opening KEM seed of the key version the leg is encrypted to; `leg` is the payment's index (0 the
 /// payee, 1 the tax account, 2 the fee payee). Unseal, re-encrypt the group, compare `u`, the leg's `v` and opening byte for
-/// byte and, with an auditor, its copy of this leg and its opening. The digits of an accepted credit and the group's seed;
-/// `Ok(None)` for every failure alike: skip. The PQZ secret is never an input. `Err(NodeFault)`: the check did not run,
-/// which is no outcome, never a skip and never a mark (PQH-1).
+/// byte and, with an auditor, its copy of this leg and its opening. The digits of an accepted credit, those of the group's other
+/// leg (the tax account's to the payee, the payee's to the tax account; `None` for the fee group or a `v` of no digits) and the
+/// group's seed; `Ok(None)` for every failure alike: skip. The other leg's digits are read only once the reader's own credit is
+/// accepted and decide nothing (the seller's `opened` read, PTX-0015). The PQZ secret is never an input. `Err(NodeFault)`: the
+/// check did not run, which is no outcome, never a skip and never a mark (PQH-1).
 ///
 /// PTX-0022: "The recipient's check is the holder check (CLI-SGN-0051) on its own leg: re-derive the group, re-encrypt, compare
 /// `u_g` and its `v` bytes; it never applies its PQZ secret to the credit." So another leg's ciphertext or opening decides
 /// nothing here.
+///
+/// **The caller's, not checked here** (each is a skip if wrong, and a skip may be marked): `leg` is the reader's index in the
+/// payment; `c` holds every leg of the group and, when the blob record names an auditor, that auditor with all its copies
+/// (`auditor: None` for an audited group skips the auditor's part of the check); each key and KEM key is the one of its UA
+/// and version the record names; the KEM seed is the reader's of the version the leg is encrypted to.
 pub fn check_recipient(
     open_kem_seed: &[u8; 96],
     c: &Group,
     leg: u8,
-) -> Result<Option<([u8; 16], GroupSeed)>, NodeFault> {
+) -> Result<Option<Recipient>, NodeFault> {
     let Some((g, i, l)) = c.number().and_then(|g| {
         let i = (leg as usize).checked_sub(2 * (g as usize - 1))?;
         Some((g, i, c.legs.get(i)?))
@@ -905,15 +922,26 @@ pub fn check_recipient(
     let x = &legs[i];
     let d = x.own.filter(|_| x.opening && x.auditor);
     let d = d.filter(|_| c.auditor.is_none() || x.copy == x.own);
-    Ok(d.map(|d| (d, seed)))
+    let other = legs.get(1 - i).and_then(|y| y.own);
+    Ok(d.map(|d| (d, other, seed)))
 }
 
-/// The auditor's check of its opening of a group, with its opening KEM seed: the seed re-encrypts to all its copies and the
-/// opening is the seed's. Each leg in order, and the group's seed; `Ok(None)` (`unreadable`) for every failure alike;
-/// `Err(NodeFault)` as [`check_recipient`].
+/// What [`check_recipient`] accepts: the reader's digits, the group's other leg's digits if it has them, and the group's seed.
+pub type Recipient = ([u8; 16], Option<[u8; 16]>, GroupSeed);
+
+/// The auditor's check of its opening of a group, with its opening KEM seed: the opening opens, its seed gives `u` and the
+/// opening is the seed's. Then one result per leg, in order: the digits of its copy, `None` for a copy that has none (that
+/// leg's alone: the other leg still reads, fourth review OW-1), and the group's seed. `Ok(None)` (`unreadable`) when the
+/// opening does not open, the seed does not give `u` or the opening is not the seed's, alike; `Err(NodeFault)` as
+/// [`check_recipient`].
 ///
 /// PTX-0016 "Reading": "the auditor only after the check of its own opening of the payment group has passed (the seed re-encrypts
-/// to its copies, CTR-PQZ-0040; an unreadable opening reads nothing)".
+/// to its copies, CTR-PQZ-0040; an unreadable opening reads nothing)". Per leg here; the spec's sentence is to say so (text
+/// batch).
+///
+/// **The caller's, not checked here:** `c` holds every leg of the group and all the auditor's copies in leg order, as the blob
+/// record of the landing names them, with the auditor's own key, version and KEM key; the KEM seed is the auditor's of that
+/// version. A wrong one is `unreadable`.
 pub fn check_auditor(
     open_kem_seed: &[u8; 96],
     c: &Group,
@@ -924,18 +952,17 @@ pub fn check_auditor(
     let Some(seed) = c.unseal(open_kem_seed, Role::Auditor, g, &a.who, a.vs, a.opening) else {
         return Ok(None);
     };
-    let legs = c.verify(g, &seed)?.unwrap_or_default();
-    let read: Option<Vec<_>> = legs
-        .iter()
-        .map(|x| {
-            let d = x.copy.filter(|_| x.auditor)?;
-            Some(AuditedLeg {
-                d,
-                recipient_reads: x.opening && x.own == Some(d),
-            })
-        })
-        .collect();
-    Ok(read.filter(|r| !r.is_empty()).map(|r| (r, seed)))
+    let Some(legs) = c.verify(g, &seed)? else {
+        return Ok(None);
+    };
+    if !legs.iter().all(|x| x.auditor) {
+        return Ok(None);
+    }
+    let read = legs.iter().map(|x| AuditedLeg {
+        d: x.copy,
+        recipient_reads: x.copy.is_some() && x.opening && x.own == x.copy,
+    });
+    Ok(Some((read.collect(), seed)))
 }
 
 /// Test hook: the seed one opening of a built payment carries, without the check.

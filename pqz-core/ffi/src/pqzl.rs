@@ -163,6 +163,9 @@ pub struct EncMulti {
     pub e2_a: Vec<[i16; 16]>,
 }
 
+/// A window's decryption: the digits' coefficients and the noise
+pub type Decrypted = ([i64; 16], [i64; 16]);
+
 /// Clears a secret buffer (review 3w u3-3, as the cores' `Wiped`): plain stores plus `black_box`, best effort; copies
 /// the compiler or the allocator made (moves, spills, a reallocated buffer) are not reached.
 pub(crate) fn clear<T: Default + Copy>(x: &mut [T]) {

@@ -532,6 +532,28 @@ fn guard_refuses_another_reference() {
     }
 }
 
+/// A retry with a mistyped `payNo` (fourth review X3-1, OW-4): `SeedReused` where the reference is sealed (the group's
+/// reference, an envelope), `Refused` with `S = 0` and no envelope, whose fingerprint holds nothing of the reference.
+#[test]
+fn a_mistyped_pay_no_retried() {
+    for (split, env, want) in [
+        (true, true, SealError::SeedReused),
+        (false, true, SealError::SeedReused),
+        (false, false, SealError::Refused),
+    ] {
+        let (mut s, mut i) = (Sealer::new(), In::new(split));
+        if !env {
+            i.env.clear();
+        }
+        assert!(i.build(&mut s).is_ok(), "{split} {env}: the control");
+        i.r = Some(Reference {
+            pay_no: [0x33; 32],
+            ..R
+        });
+        assert_eq!(i.build(&mut s).err(), Some(want), "{split} {env}");
+    }
+}
+
 /// What a build refuses to seal at all, on a fresh table: nothing returned, the seed not recorded.
 #[test]
 fn a_reference_its_form_does_not_take_is_refused() {
@@ -540,7 +562,7 @@ fn a_reference_its_form_does_not_take_is_refused() {
         let r = Reference { salt: [0; 32], ..R };
         (i.r, i.pay_id) = (Some(r), r.pay_id());
     };
-    let cases: [(bool, &str, Edit); 10] = [
+    let cases: [(bool, &str, Edit); 11] = [
         (true, "a zero salt, in the group's reference", zero),
         (false, "a zero salt, in the envelopes", zero),
         (false, "the roles out of order", |i| i.env.reverse()),
@@ -553,6 +575,9 @@ fn a_reference_its_form_does_not_take_is_refused() {
         }),
         (false, "an envelope without a reference", |i| i.r = None),
         (false, "an envelope to another UA", |i| i.env[0].1[0] ^= 1),
+        (false, "a role 1 envelope to the fee payee", |i| {
+            i.env[1].1 = i.ua[2]
+        }),
         (false, "one role twice", |i| i.env[1] = i.env[0].clone()),
         (false, "a role 2", |i| i.env[1].0 = 2),
     ];

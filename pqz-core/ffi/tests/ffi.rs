@@ -969,6 +969,32 @@ fn tax_every_rejection() {
             let (_, fee_leg, aud) = c.form;
             let end = c.stmt.len() - 8;
             let b = stmt::HEADER_BYTES / 32; // the rule block's first word
+                                             // the block's payId and envHash are those of the reference the build sealed (fourth review OK-2)
+            let at = |k: usize| &c.stmt[32 * (b + k)..32 * (b + k + 1)];
+            let r = pqz_ffi::tax::Reference {
+                salt: [0x5A; 32],
+                pay_no: [0x9A; 32],
+            };
+            let env_hash = match (aud, split) {
+                (false, _) => [0; 32],
+                (true, true) => pqz_ffi::opening::keccak(&[&[1, 2], &c.sealed]),
+                (true, false) => {
+                    pqz_ffi::opening::keccak(&[&[1, 0], &c.sealed, &1u64.to_be_bytes()])
+                }
+            };
+            let pay_id = if aud { r.pay_id() } else { [0; 32] };
+            assert_eq!(
+                (at(10), at(11)),
+                (&pay_id[..], &env_hash[..]),
+                "{:?}",
+                c.form
+            );
+            assert_eq!(
+                c.sealed.len(),
+                [0, if split { 80 } else { 1680 }][aud as usize],
+                "{:?}: what was sealed",
+                c.form
+            );
             let other = if split {
                 PQZL_TAX_ID
             } else {

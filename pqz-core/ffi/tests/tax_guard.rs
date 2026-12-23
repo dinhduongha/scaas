@@ -318,43 +318,98 @@ fn guard_refuses_reused_seed() {
     );
 }
 
+/// The fingerprint's bytes, written again from its definition, up to and with `payId`.
+fn fp_bytes(i: &In, c: &EncMulti, pay_id: &[u8; 32]) -> Vec<u8> {
+    let (s, f, a) = i.form;
+    let mut b = b"SCAAS-PQZ-SEAL-GUARD-TAX-V1".to_vec();
+    b.extend(i.chain);
+    b.extend(i.token);
+    b.extend([s as u8, f as u8, a as u8]);
+    if s {
+        b.extend(pack(&c.groups.last().expect("the sender's group").u[..]));
+    }
+    b.extend(pack(&c.v_f));
+    b.extend(pack(&c.groups[0].u[..]));
+    if f {
+        b.extend(pack(&c.groups[1].u[..]));
+    }
+    let party = |k: usize| {
+        let mut p = i.ua[k].to_vec();
+        p.extend(keccak(&[&i.pk[k][..]]));
+        p.extend(i.kv[k].to_be_bytes());
+        p.extend(s.then(|| keccak(&[&i.kem[k]])).into_iter().flatten());
+        p
+    };
+    for j in 0..2 + f as usize {
+        b.extend(party(j));
+        b.extend(pack(&c.v[j]));
+        b.extend(a.then(|| pack(&c.v_a[j])).into_iter().flatten());
+    }
+    b.extend(a.then(|| party(3)).into_iter().flatten());
+    b.extend(pay_id);
+    b
+}
+
 /// The fingerprint, written again from its definition, in every form.
 #[test]
 fn guard_fingerprint_bytes() {
     for form in forms() {
-        let (i, (s, f, a)) = (In::form(form), form);
+        let i = In::form(form);
         let c = i.enc();
-        let mut b = b"SCAAS-PQZ-SEAL-GUARD-TAX-V1".to_vec();
-        b.extend(i.chain);
-        b.extend(i.token);
-        b.extend([s as u8, f as u8, a as u8]);
-        if s {
-            b.extend(pack(&c.groups.last().expect("the sender's group").u[..]));
-        }
-        b.extend(pack(&c.v_f));
-        b.extend(pack(&c.groups[0].u[..]));
-        if f {
-            b.extend(pack(&c.groups[1].u[..]));
-        }
-        let party = |k: usize| {
-            let mut p = i.ua[k].to_vec();
-            p.extend(keccak(&[&i.pk[k][..]]));
-            p.extend(i.kv[k].to_be_bytes());
-            p.extend(s.then(|| keccak(&[&i.kem[k]])).into_iter().flatten());
-            p
-        };
-        for j in 0..2 + f as usize {
-            b.extend(party(j));
-            b.extend(pack(&c.v[j]));
-            b.extend(a.then(|| pack(&c.v_a[j])).into_iter().flatten());
-        }
-        b.extend(a.then(|| party(3)).into_iter().flatten());
-        b.extend(i.pay_id);
         assert_eq!(
             i.with(|p| fingerprint_hook(p, &c)),
-            keccak(&[&b]),
+            keccak(&[&fp_bytes(&i, &c, &i.pay_id)]),
             "{form:?}"
         );
+    }
+}
+
+/// The same with a reference (fourth review X1-3): with `S = 1` its plaintext's hash once, the sealed reference's; with `S = 0`
+/// after each envelope in role order its role, UA, version and KEM key's hash, then the plaintext's hash.
+#[test]
+fn guard_fingerprint_bytes_with_a_reference() {
+    use pqz_ffi::tax::{EnvelopeTo, Reference};
+    let r = Reference {
+        salt: [0x31; 32],
+        pay_no: [0x32; 32],
+    };
+    let pay_id = r.pay_id();
+    let plain = keccak(&[&[&r.salt[..], &r.pay_no].concat()]);
+    for form in [
+        (true, true, true),
+        (false, true, true),
+        (false, false, false),
+    ] {
+        let i = In::form(form);
+        let c = i.enc();
+        let envs = [(0u8, 7u64), (1, 8)].map(|(role, kem_version)| EnvelopeTo {
+            role,
+            ua: &i.ua[role as usize],
+            kem_version,
+            kem_pk: &i.kem[role as usize],
+        });
+        let envs: &[EnvelopeTo] = if form.0 { &[] } else { &envs };
+        let mut b = fp_bytes(&i, &c, &pay_id);
+        if form.0 {
+            b.extend(plain);
+        }
+        for e in envs {
+            b.push(e.role);
+            b.extend(e.ua);
+            b.extend(e.kem_version.to_be_bytes());
+            b.extend(keccak(&[e.kem_pk]));
+            b.extend(plain);
+        }
+        let got = i.with(|p| {
+            let q = Payment {
+                pay_id: &pay_id,
+                reference: Some(r),
+                envelopes: envs,
+                ..*p
+            };
+            fingerprint_hook(&q, &c)
+        });
+        assert_eq!(got, keccak(&[&b]), "{form:?}");
     }
 }
 

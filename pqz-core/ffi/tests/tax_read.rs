@@ -115,7 +115,7 @@ fn build(split: bool, fee: bool, aud: bool) -> (Stored, Built) {
     (s, b)
 }
 
-type Amounts = Option<Vec<(u64, bool)>>;
+type Amounts = Option<Vec<(Option<u64>, bool)>>;
 
 impl Stored {
     fn party(&self, i: usize) -> Party<'_> {
@@ -160,7 +160,7 @@ impl Stored {
     /// recipient `i`'s amount and the reference its seed opens
     fn read(&self, i: usize) -> (Option<u64>, Option<Reference>) {
         let r = self.group(i / 2, |c| check_recipient(&kem_seed(i), c, i as u8));
-        let Some((d, seed)) = r.expect("no fault") else {
+        let Some((d, _, seed)) = r.expect("no fault") else {
             return (None, None);
         };
         (
@@ -177,11 +177,26 @@ impl Stored {
         (
             Some(
                 legs.iter()
-                    .map(|l| (amount(&l.d), l.recipient_reads))
+                    .map(|l| (l.d.as_ref().map(amount), l.recipient_reads))
                     .collect(),
             ),
             self.ctx(|c| c.open(&seed, &self.sealed_ref)),
         )
+    }
+}
+
+/// A group of no leg (fourth review X1-1, X2-1, OS-2: `Group::number` names no group for it, and does not underflow)
+fn no_leg(s: &mut Stored) {
+    let k = &mut s.groups[0];
+    (k.v.clear(), k.openings.clear(), k.v_a.clear());
+}
+
+/// `n` more legs and auditor copies, copies of the first: three or four legs, no group
+fn more_legs(s: &mut Stored, n: usize) {
+    let k = &mut s.groups[0];
+    for _ in 0..n {
+        (k.v.push(k.v[0]), k.openings.push(k.openings[0].clone()));
+        k.v_a.push(k.v_a[0]);
     }
 }
 
@@ -206,7 +221,7 @@ fn each_reader_reads_its_own() {
         if fee {
             assert_eq!(s.read(2), (Some(AMOUNTS[2]), None), "the fee payee");
         }
-        let want = |a: &[u64]| Some(a.iter().map(|&x| (x, true)).collect::<Vec<_>>());
+        let want = |a: &[u64]| Some(a.iter().map(|&x| (Some(x), true)).collect::<Vec<_>>());
         if aud {
             assert_eq!(s.audit(0), (want(&AMOUNTS[..2]), Some(R)));
         } else {
@@ -214,6 +229,15 @@ fn each_reader_reads_its_own() {
         }
         if fee && aud {
             assert_eq!(s.audit(1), (want(&AMOUNTS[2..]), None));
+        }
+        // the group's other leg, read beside an accepted credit (PTX-0015's `opened`; fourth review OW-2); the fee group has none
+        let other = |i: usize| {
+            let r = s.group(i / 2, |c| check_recipient(&kem_seed(i), c, i as u8));
+            r.expect("no fault").expect("reads").1.as_ref().map(amount)
+        };
+        assert_eq!((other(0), other(1)), (Some(AMOUNTS[1]), Some(AMOUNTS[0])));
+        if fee {
+            assert_eq!(other(2), None, "the fee group");
         }
     }
 }
@@ -224,7 +248,21 @@ fn each_reader_reads_its_own() {
 fn recipient_check_refuses() {
     type Edit = fn(&mut Stored);
     let (s, _) = build(true, true, true);
-    let cases: [(&str, Edit, bool); 21] = [
+    let cases: [(&str, Edit, bool); 26] = [
+        ("no leg", |s| no_leg(s), false),
+        ("three legs", |s| more_legs(s, 1), false),
+        ("four legs", |s| more_legs(s, 2), false),
+        // a KEM key of another length decides only its own reader's opening (fourth review X2-2)
+        (
+            "the tax account's KEM key one byte short",
+            |s| drop(s.kem[1].pop()),
+            true,
+        ),
+        (
+            "the auditor's KEM key one byte short",
+            |s| drop(s.kem[AUD].pop()),
+            false,
+        ),
         ("the chain", |s| s.chain[0] ^= 1, false),
         ("the token", |s| s.token[0] ^= 1, false),
         ("its UA", |s| s.ua[0][0] ^= 1, false),
@@ -317,7 +355,7 @@ fn a_ciphertext_the_seed_does_not_give_is_refused() {
     reseal(&mut same, Role::Auditor, AUD);
     assert!(same.groups[0].openings == s.groups[0].openings, "control");
     assert!(same.groups[0].opening_a == s.groups[0].opening_a, "control");
-    let both = |a, b| Some(vec![(AMOUNTS[0], a), (AMOUNTS[1], b)]);
+    let both = |a, b| Some(vec![(Some(AMOUNTS[0]), a), (Some(AMOUNTS[1]), b)]);
     // a u the seed does not give, under openings that name it
     let mut x = s.clone();
     bump(&mut x.groups[0].u[..]);
@@ -365,7 +403,7 @@ fn a_ciphertext_the_seed_does_not_give_is_refused() {
     );
     let mut y = x.clone();
     y.aud = false;
-    let (d, _) = y
+    let (d, _, _) = y
         .group(0, |c| {
             // without the auditor `u` is the same: its copies take no part in `r` and `e1`
             check_recipient(&kem_seed(0), c, 0)
@@ -373,13 +411,22 @@ fn a_ciphertext_the_seed_does_not_give_is_refused() {
         .expect("no fault")
         .expect("control: the amount alone is well formed");
     assert_eq!(amount(&d), AMOUNTS[0] + 1);
-    // the auditor's copy one unit off: nobody reads the leg, the other recipient does
-    let mut x = s.clone();
-    bump(&mut x.groups[0].v_a[0]);
-    reseal(&mut x, Role::Auditor, AUD);
-    assert_eq!(x.audit(0).0, None, "a copy of no digits");
-    assert_eq!(x.read(0).0, None, "a blinded auditor");
-    assert_eq!(x.read(1).0, Some(AMOUNTS[1]), "the tax account's own leg");
+    // one auditor copy one unit off: nobody reads that leg; the other leg's recipient and the auditor read the other leg
+    // (fourth review OW-1: one result per leg)
+    for k in 0..2 {
+        let mut x = s.clone();
+        bump(&mut x.groups[0].v_a[k]);
+        reseal(&mut x, Role::Auditor, AUD);
+        let mut want = vec![(Some(AMOUNTS[0]), true), (Some(AMOUNTS[1]), true)];
+        want[k] = (None, false);
+        assert_eq!(x.audit(0), (Some(want), Some(R)), "copy {k} of no digits");
+        assert_eq!(x.read(k).0, None, "copy {k}: a blinded auditor");
+        assert_eq!(
+            x.read(1 - k).0,
+            Some(AMOUNTS[1 - k]),
+            "copy {k}: the other leg"
+        );
+    }
 }
 
 /// One change each of what the auditor's check reads.
@@ -387,13 +434,16 @@ fn a_ciphertext_the_seed_does_not_give_is_refused() {
 fn auditor_check_refuses() {
     type Edit = fn(&mut Stored);
     let (s, _) = build(true, true, true);
-    let all = Some(vec![(AMOUNTS[0], true), (AMOUNTS[1], true)]);
-    let cases: [(&str, Edit); 9] = [
+    let all = Some(vec![(Some(AMOUNTS[0]), true), (Some(AMOUNTS[1]), true)]);
+    let cases: [(&str, Edit); 12] = [
+        ("no leg", |s| no_leg(s)),
+        ("three legs", |s| more_legs(s, 1)),
+        ("four legs", |s| more_legs(s, 2)),
+        ("its KEM key one byte short", |s| drop(s.kem[AUD].pop())),
         ("the chain", |s| s.chain[0] ^= 1),
         ("the token", |s| s.token[0] ^= 1),
         ("its UA", |s| s.ua[AUD][0] ^= 1),
         ("its key version", |s| s.kv[AUD] += 1),
-        ("its key", |s| s.pk[AUD] = s.pk[2].clone()),
         ("u", |s| bump(&mut s.groups[0].u[..])),
         ("its first copy", |s| bump(&mut s.groups[0].v_a[0])),
         ("its second copy", |s| bump(&mut s.groups[0].v_a[1])),
@@ -405,6 +455,15 @@ fn auditor_check_refuses() {
         assert_eq!(s.audit(0).0, all, "{name}: the control");
         assert_eq!(x.audit(0), (None, None), "{name}");
     }
+    // another PQZ key of the auditor: its opening opens and its seed gives u, so it reads the seed, and no copy (one result per
+    // leg, fourth review OW-1)
+    let mut x = s.clone();
+    x.pk[AUD] = s.pk[2].clone();
+    assert_eq!(
+        x.audit(0),
+        (Some(vec![(None, false), (None, false)]), Some(R)),
+        "its key"
+    );
     // a recipient's own part is the auditor's report, not its refusal
     for (name, edit) in [
         ("v", (|s| bump(&mut s.groups[0].v[1])) as Edit),
@@ -412,7 +471,7 @@ fn auditor_check_refuses() {
     ] {
         let mut x = s.clone();
         edit(&mut x);
-        let want = Some(vec![(AMOUNTS[0], true), (AMOUNTS[1], false)]);
+        let want = Some(vec![(Some(AMOUNTS[0]), true), (Some(AMOUNTS[1]), false)]);
         assert_eq!(x.audit(0), (want, Some(R)), "the tax account's {name}");
     }
 }
@@ -454,6 +513,12 @@ fn the_sender_reads_its_own() {
         assert_eq!(own(&at, &SEED, i, e), Some(R), "role {role}: the control");
         assert_eq!(own(&at, &[1; 32], i, e), None, "another seed");
         assert_eq!(own(&at, &SEED, 2, e), None, "another KEM key");
+        let short = &s.kem[i][..1600];
+        assert_eq!(
+            open_own_envelope(&at, &SEED, short, e),
+            None,
+            "a KEM key one byte short"
+        );
         let other = EnvelopeAt {
             kem_version: 8,
             ..at
@@ -475,6 +540,6 @@ fn the_sender_reads_its_own() {
 fn a_checked_seed_does_not_print_itself() {
     let (s, _) = build(true, false, false);
     let r = s.group(0, |c| check_recipient(&kem_seed(0), c, 0));
-    let (_, seed) = r.expect("no fault").expect("reads");
+    let (_, _, seed) = r.expect("no fault").expect("reads");
     assert_eq!(format!("{seed:?}"), "GroupSeed(..)");
 }

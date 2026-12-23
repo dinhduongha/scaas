@@ -2101,6 +2101,8 @@ fn only_a_missing_worker_is_an_internal_fault() {
         let e = prove_error(ProveError::Pqzl(code));
         assert_eq!(e, Error::Argument, "code {code}");
     }
+    // a panic below the prover, caught, as code 2
+    assert_eq!(prove_error(ProveError::Panic), Error::Argument);
 }
 
 fn prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8>> {

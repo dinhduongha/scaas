@@ -24,7 +24,7 @@ use std::sync::Mutex;
 
 use ::pqzl::Ctx;
 
-use super::{on_worker, Enc, Key, NodeFault, Worker, CT_BYTES, N, PK_BYTES};
+use super::{on_worker, Decrypted, Enc, Key, NodeFault, Worker, CT_BYTES, N, PK_BYTES};
 
 const _: () = assert!(
     super::WASM_PQZL_MAX_LEGS == ::pqzl::WASM_MAX_LEGS
@@ -253,7 +253,7 @@ hazmat_pub! {
 /// parameter set's size and asked for before the key meets the ciphertext.
 /// The one thing looked at before those blocks is the ciphertext's encoding (every coefficient < q), which is public.
 /// Whatever is found while decrypting is the one `Ok(None)`. The result goes to the key's holder only.
-fn try_dec_win(s: &[i8; N], ct: &[u8; CT_BYTES], win: usize) -> Result<Option<([i64; 16], [i64; 16])>, NodeFault> {
+fn try_dec_win(s: &[i8; N], ct: &[u8; CT_BYTES], win: usize) -> Result<Option<Decrypted>, NodeFault> {
     match with_ctx(|_| ::pqzl::dec_win(s, ct, win))? {
         Ok(d) => Ok(Some(d)),
         Err(::pqzl::Error::Memory) => Err(NodeFault),

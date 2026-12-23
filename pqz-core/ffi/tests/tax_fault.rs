@@ -246,6 +246,52 @@ fn a_payment_out_of_shape_reaches_no_core_call(
     worker_off(false);
 }
 
+/// Op 1's seal guard and aad clear their packed copies too (fourth review OS-1, `opening.rs`): a refused seal (the seed taken by
+/// another credit) and a seal its KEM key refuses free no packed copy of the credit's ciphertexts.
+fn op1_packed_copies_cleared(pk: &[Box<[u8; PK_BYTES]>], kem: &[u8]) {
+    use pqz_ffi::opening::{leg_seed, pack, Credit, Party as Reader, Role};
+    let (to, seed) = ([0x11u8; 32], [9u8; 32]);
+    let d: [u8; 16] = core::array::from_fn(|i| ((5 * i + 2) % 16) as u8);
+    let own = pqzl::enc(&[&pk[0]], &[d], &seed).expect("the sender's part");
+    let leg = pqzl::enc(&[&pk[1]], &[d], &leg_seed(&seed, &to, &pk[1])).expect("the leg");
+    let mut not_one = kem.to_vec();
+    not_one[0] = 2;
+    let credit = |kem_pk| Credit {
+        chain_uid: &[0xC1; 32],
+        token: &[0x70; 20],
+        u: &leg.u,
+        to: Reader {
+            ua: &to,
+            key_version: 0,
+            pk: &pk[1],
+            kem_pk,
+            v: &leg.vs[0],
+            opening: &[],
+        },
+        auditor: None,
+    };
+    let head = |v: &[u8; 128]| -> [u8; 16] { pack(v)[..16].try_into().unwrap() };
+    look_for(&[head(&leg.vs[0]), head(&own.vs[0])]);
+    let seal = |s: &mut Sealer, kem_pk, v: &[u8; 128]| {
+        s.seal_leg(&seed, Role::Recipient, &credit(kem_pk), &own.u, v)
+            .map(drop)
+    };
+    let mut s = Sealer::new();
+    let (r, _, dirty) = watched(|| seal(&mut s, &not_one[..], &own.vs[0]));
+    assert_eq!(
+        (r, dirty),
+        (Err(SealError::Refused), 0),
+        "op 1: a KEM key not of scheme 1"
+    );
+    assert_eq!(seal(&mut s, kem, &own.vs[0]), Ok(()), "op 1: the control");
+    let (r, _, dirty) = watched(|| seal(&mut s, kem, &[3; 128]));
+    assert_eq!(
+        (r, dirty),
+        (Err(SealError::SeedReused), 0),
+        "op 1: a refusal"
+    );
+}
+
 #[test]
 fn tax_faults_and_freed_secrets() {
     let pk: Vec<Box<[u8; PK_BYTES]>> = (1..=5)
@@ -338,27 +384,71 @@ fn tax_faults_and_freed_secrets() {
     assert_eq!(build(&mut t, &p), Some(SealError::NodeFault));
     worker_off(false);
     assert_eq!(build(&mut t, &other), None, "the seed stayed free");
-    // a fault at each of the six core calls, three groups encrypted and then rebuilt at zero digits
-    for n in 1..=6 {
+    // a fault at each of the six core calls, three groups encrypted and then rebuilt at zero digits; each on a fresh table, then
+    // another payment under the seed, which a seed recorded too early would refuse (fourth review X2-4)
+    let fault_at = |n: usize, t: &mut Sealer| {
         pqzl::TEST_FAIL_WORKER_AT.store(n, SeqCst);
-        let (r, _, dirty) = watched(|| build(&mut s, &p));
+        let (r, _, dirty) = watched(|| build(t, &p));
         assert_eq!(pqzl::TEST_FAIL_WORKER_AT.load(SeqCst), 0, "call {n} ran");
+        (r, dirty)
+    };
+    for n in 1..=6 {
+        let mut t = Sealer::new();
+        let (r, dirty) = fault_at(n, &mut t);
         assert_eq!(r, Some(SealError::NodeFault), "a fault at call {n}");
         assert_eq!(dirty, 0, "freed secrets after a fault at call {n}");
+        assert_eq!(
+            build(&mut t, &other),
+            None,
+            "call {n}: the seed stayed free"
+        );
     }
     let (r, freed, dirty) = watched(|| build(&mut s, &p));
     assert_eq!((r, dirty), (None, 0), "a build");
     assert!(freed > 10, "{freed} blocks freed");
     let (r, _, dirty) = watched(|| build(&mut s, &other));
     assert_eq!((r, dirty), (Some(SealError::SeedReused), 0), "a refusal");
-    // the ciphertexts a refusal drops: beside those the seed published they give the digits' differences
-    look_for(&vs(&c));
+    // the ciphertexts a refusal or a fault drops: beside those the seed published they give the digits' differences. Also their
+    // packed copies, which the fingerprint and the openings' aad hash (fourth review OA-1, OS-1)
+    let packed = |c: &EncMulti| -> Vec<[u8; 16]> {
+        let all = c.v.iter().chain([&c.v_f]).chain(&c.v_a);
+        all.map(|v| pqz_ffi::opening::pack(v)[..16].try_into().unwrap())
+            .collect()
+    };
+    look_for(&[vs(&c), packed(&c)].concat());
     let (r, _, dirty) = watched(|| build(&mut s, &other));
     assert_eq!(
         (r, dirty),
         (Some(SealError::SeedReused), 0),
         "its ciphertexts"
     );
+    // calls 4 to 6: the fingerprint is taken, the rebuild at zero digits faults
+    for n in 4..=6 {
+        let (r, dirty) = fault_at(n, &mut Sealer::new());
+        assert_eq!(
+            (r, dirty),
+            (Some(SealError::NodeFault), 0),
+            "the ciphertexts of a fault at call {n}"
+        );
+    }
+    // a refusal at the openings, after the fingerprint: a KEM key of the right length, not of scheme 1 (the aad's packed copies)
+    let mut not_one = kem.clone();
+    not_one[0] = 2;
+    let ls2: Vec<_> = (0..3)
+        .map(|j| {
+            let w = party(j);
+            let k = if j == 1 { &not_one[..] } else { w.kem_pk };
+            (Party { kem_pk: k, ..w }, d[j])
+        })
+        .collect();
+    let q = Payment { legs: &ls2, ..p };
+    let (r, _, dirty) = watched(|| build(&mut Sealer::new(), &q));
+    assert_eq!(
+        (r, dirty),
+        (Some(SealError::Refused), 0),
+        "a refusal at the openings"
+    );
+    op1_packed_copies_cleared(&pk, &kem);
     look_for(&secrets);
     readers_clear_what_they_open(&legs, &seed, &p, &kem);
     a_check_that_did_not_run_is_no_skip(&seed, &p);

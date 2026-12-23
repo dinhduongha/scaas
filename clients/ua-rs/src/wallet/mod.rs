@@ -403,7 +403,9 @@ pub enum Error {
     /// rule): a word or a pointer missing, the key data not the payee's, a stored signature refused, an `msig` payee
     /// without agreed reads: nothing built.
     AnonRequestUnverified,
-    /// A fault of this process (a worker thread, memory, a caught panic): no verdict on the inputs, nothing returned.
+    /// A fault of this process that says nothing of the inputs (a worker thread or its context missing; outside the prover also
+    /// memory and a caught panic): no verdict on the inputs, nothing returned. A prove that runs out of memory or panics is
+    /// `Argument` (ARCH-POS-0013: whether it does can depend on what the statement's ciphertext decrypts to).
     InternalFault,
     /// A TreeKEM session's named refusal (`tree_public::TreeError`; spec 2026-11-23-pqchat-treekem §8, §10, §11).
     #[cfg(feature = "app-core")]

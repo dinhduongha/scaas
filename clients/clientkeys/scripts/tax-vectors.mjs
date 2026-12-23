@@ -187,6 +187,8 @@ function ruleJson() {
     ["T = 2^64", T1_10, { N: 0n, T: W, F: 0n, fee: 0n }],
     ["F = 2^64", FEE_C, { N: 0n, T: 0n, F: W, fee: 0n }],
     ["F = 2^64 without a fee payee: the width first", T1_10, { N: 0n, T: 0n, F: W, fee: 0n }],
+    // fourth review fable X1-3: another amount wide beside a small F and no fee payee, the width still first
+    ["N = 2^64, F = 1 without a fee payee: the width first", T1_10, { N: W, T: 0n, F: 1n, fee: 0n }],
     ["fee = 2^64", T1_10, { N: 0n, T: 0n, F: 0n, fee: W }],
     ["T3 floor 5, N = 0, T = 2^64: (U) and (R) fail too", T3, { N: 0n, T: W, F: 0n, fee: 0n }],
   ].map(([id, words, a]) => {

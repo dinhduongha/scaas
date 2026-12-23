@@ -248,10 +248,35 @@ pub fn pack(lanes: &[u8]) -> Vec<u8> {
     out
 }
 
+/// Keccak-256 over parts given in order: the same bytes as [`keccak`] of their concatenation, with no buffer of them. A
+/// ciphertext part goes in [`pack`]ed and its packed copy is cleared at once: the ciphertexts of a refused or faulted build were
+/// never published, and beside those its seed did publish they give the digits' differences (fourth review OA-1, OS-1).
+pub(crate) struct Hasher(Keccak256);
+
+impl Hasher {
+    pub(crate) fn new() -> Hasher {
+        Hasher(Keccak256::new())
+    }
+    pub(crate) fn put(&mut self, b: &[u8]) -> &mut Hasher {
+        Digest::update(&mut self.0, b);
+        self
+    }
+    /// `P(lanes)`, cleared after it is hashed
+    pub(crate) fn packed(&mut self, lanes: &[u8]) -> &mut Hasher {
+        let mut p = pack(lanes);
+        self.put(&p);
+        pl::clear(&mut p);
+        self
+    }
+    pub(crate) fn done(&mut self) -> [u8; 32] {
+        std::mem::take(&mut self.0).finalize().into()
+    }
+}
+
 /// The sealed seed's `aad` (CTR-PQZ-0040): `chainUid ‖ token(20) ‖ ua ‖ be8(keyVersion) ‖ keccak256(P(u) ‖ P(v))`, `P` the
 /// stored form ([`pack`]) the reader finds in the op blob, with the reader's `ua`, `keyVersion` and `v`.
 pub fn aad(c: &Credit, p: &Party) -> Vec<u8> {
-    let h = keccak(&[&pack(&c.u[..]), &pack(&p.v[..])]);
+    let h = Hasher::new().packed(&c.u[..]).packed(&p.v[..]).done();
     [
         &c.chain_uid[..],
         c.token,
@@ -353,7 +378,8 @@ fn encaps(kem_pk: &[u8], cn: &[u8; 64]) -> Option<Encaps> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SealError {
     /// this `seed_enc` was sealed for another credit or payment before (another amount, recipient, token, chain, key, key version
-    /// or KEM key; for a taxed payment also another form, `payId`, reference or envelope): build again under a fresh salt
+    /// or KEM key; for a taxed payment also another form, `payId`, reference or envelope): build again under a fresh build salt
+    /// (the statement's; a taxed payment's reference salt is another, secret value)
     SeedReused,
     /// the table holds [`SEALER_CAP`] seeds: it refuses, it never evicts
     Full,
@@ -453,27 +479,21 @@ impl Sealer {
 /// P(v_f))`, `party(p) = ua ‖ be8(keyVersion) ‖ keccak256(pk) ‖ keccak256(kemPk) ‖ P(v)` (each reader's AAD inputs and
 /// its key). Both roles of one credit share it.
 fn credit_fingerprint(c: &Credit, own_u: &[u8; PK_BYTES], own_v: &[u8; 128]) -> [u8; 32] {
-    let party = |p: &Party| {
-        [
-            &p.ua[..],
-            &p.key_version.to_be_bytes(),
-            &keccak(&[&p.pk[..]]),
-            &keccak(&[p.kem_pk]),
-            &pack(&p.v[..]),
-        ]
-        .concat()
+    let mut h = Hasher::new();
+    let party = |h: &mut Hasher, p: &Party| {
+        h.put(p.ua).put(&p.key_version.to_be_bytes());
+        h.put(&keccak(&[&p.pk[..]])).put(&keccak(&[p.kem_pk]));
+        h.packed(&p.v[..]);
     };
-    let aud = c.auditor.map(|a| party(&a)).unwrap_or_default();
-    keccak(&[
-        b"SCAAS-PQZ-SEAL-GUARD-V1",
-        c.chain_uid,
-        c.token,
-        &pack(&c.u[..]),
-        &party(&c.to),
-        &aud,
-        &pack(&own_u[..]),
-        &pack(&own_v[..]),
-    ])
+    h.put(b"SCAAS-PQZ-SEAL-GUARD-V1")
+        .put(c.chain_uid)
+        .put(c.token);
+    h.packed(&c.u[..]);
+    party(&mut h, &c.to);
+    if let Some(a) = &c.auditor {
+        party(&mut h, a);
+    }
+    h.packed(&own_u[..]).packed(&own_v[..]).done()
 }
 
 /// K3-0007 steps 3–4: decapsulate `p.opening` with the opening KEM seed and open the sealed seed.

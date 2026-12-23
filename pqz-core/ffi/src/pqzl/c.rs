@@ -21,7 +21,7 @@
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering::Relaxed};
 use std::sync::Mutex;
 
-use super::{on_worker, Enc, Key, NodeFault, Worker, CT_BYTES, N, PK_BYTES};
+use super::{on_worker, Decrypted, Enc, Key, NodeFault, Worker, CT_BYTES, N, PK_BYTES};
 
 const PQZ_ERR_ARENA: i32 = 2; // pqz_rt.h
 const PQZ_ERR_INPUT: i32 = 3;
@@ -425,12 +425,12 @@ fn dec_win(s: &[i8; N], ct: &[u8; CT_BYTES], win: usize) -> Option<([i64; 16], [
 }
 
 hazmat_pub! {
-/// [`dec_win`] with a fault of this process kept apart. **ARCH-POS-0013:** `Err(NodeFault)` only for a cause that neither the
-/// plaintext nor the key's work on the ciphertext can be: the worker, the core, or its arena, whose blocks here have the
-/// parameter set's size.
+/// [`dec_win`] with a fault of this process kept apart. **ARCH-POS-0013:** `Err(NodeFault)` only through `with_core`, for a
+/// cause that neither the plaintext nor the key's work on the ciphertext can be: the worker, or its arena, whose blocks here
+/// have the parameter set's size. Any `rc` of the core itself is `Ok(None)`.
 /// The one thing looked at before those blocks is the ciphertext's encoding (every coefficient < q), which is public.
 /// Whatever is found while decrypting is the one `Ok(None)`. The result goes to the key's holder only.
-fn try_dec_win(s: &[i8; N], ct: &[u8; CT_BYTES], win: usize) -> Result<Option<([i64; 16], [i64; 16])>, NodeFault> {
+fn try_dec_win(s: &[i8; N], ct: &[u8; CT_BYTES], win: usize) -> Result<Option<Decrypted>, NodeFault> {
     let (mut m, mut noise) = ([0i64; 16], [0i64; 16]);
     let Ok(w) = u32::try_from(win) else {
         return Ok(None);

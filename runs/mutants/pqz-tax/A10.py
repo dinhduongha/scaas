@@ -86,28 +86,39 @@ TASKS["A10"] = [
     ),
     (
         "field-reference",
-        [(TRS, "    if p.split {\n        b.extend(plain.iter().flatten());\n    }\n", "")],
+        [(TRS, "    if p.split {\n        plain.iter().for_each(|x| _ = h.put(x));\n    }\n", "")],
         ffi("tax_envelope", "guard_refuses_another_reference"),
         "samePayId_otherPlaintext",
     ),
     *[
         (
             f"field-envelope-{slug}",
-            [(TRS, old, "    }\n    keccak" if slug == "plaintext" else "")],
+            [(TRS, old, new)],
             ffi("tax_envelope", "guard_refuses_another_reference"),
             f"an envelope's {name}",
         )
-        for slug, name, old in [
-            ("role", "role", "        b.push(e.role);\n"),
-            ("recipient", "recipient", "        b.extend_from_slice(e.ua);\n"),
-            ("version", "kemVersion", "        b.extend_from_slice(&e.kem_version.to_be_bytes());\n"),
-            ("key", "kemPk", "        b.extend(keccak(&[e.kem_pk]));\n"),
-            ("plaintext", "plaintext", "        b.extend(plain.iter().flatten());\n    }\n    keccak"),
+        for slug, name, old, new in [
+            ("role", "role", "h.put(&[e.role]).put(e.ua)", "h.put(e.ua)"),
+            ("recipient", "recipient", ".put(&[e.role]).put(e.ua).put(&e.kem", ".put(&[e.role]).put(&e.kem"),
+            ("version", "kemVersion", ".put(e.ua).put(&e.kem_version.to_be_bytes());", ".put(e.ua);"),
+            ("key", "kemPk", "        h.put(&keccak(&[e.kem_pk]));\n        plain", "        plain"),
+            (
+                "plaintext",
+                "plaintext",
+                "        plain.iter().for_each(|x| _ = h.put(x));\n    }\n    h.done()",
+                "    }\n    h.done()",
+            ),
         ]
     ],
     (
         "any-payid-sealed",
-        [(TRS, "p.reference.is_none_or(|r| r.commits_to(p.pay_id))", "p.reference.is_none_or(|_| true)")],
+        [
+            (
+                TRS,
+                "p.reference.as_ref().is_none_or(|r| r.commits_to(p.pay_id))",
+                "p.reference.as_ref().is_none_or(|_| true)",
+            )
+        ],
         ffi("tax_envelope", "a_reference_its_form_does_not_take_is_refused"),
         "a payId of another reference",
     ),
@@ -180,5 +191,18 @@ TASKS["A10"] = [
         [(TRS, "        pl::clear(&mut plain);\n        r.filter", "        r.filter")],
         ffi("tax_fault", "tax_faults_and_freed_secrets"),
         "the reference",
+    ),
+    # fourth review OC-1: an envelope of role 1 to another UA than the tax account's
+    (
+        "role-1-envelope-to-any-ua",
+        [
+            (
+                TRS,
+                "            .all(|e| e.ua == p.legs[e.role as usize].0.ua)",
+                "            .all(|e| e.role == 1 || e.ua == p.legs[e.role as usize].0.ua)",
+            )
+        ],
+        ffi("tax_envelope", "a_reference_its_form_does_not_take_is_refused"),
+        "a role 1 envelope to the fee payee",
     ),
 ]

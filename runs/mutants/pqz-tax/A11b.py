@@ -41,22 +41,22 @@ TASKS["A11b"] = [
     ),
     _read(
         "auditor-reports-no-one",
-        "recipient_reads: x.opening && x.own == Some(d),",
-        "recipient_reads: true,",
+        "recipient_reads: x.copy.is_some() && x.opening && x.own == x.copy,",
+        "recipient_reads: x.copy.is_some(),",
         "auditor_check_refuses",
         "the tax account's v",
     ),
     _read(
         "auditor-ignores-the-opening",
-        "recipient_reads: x.opening && x.own == Some(d),",
-        "recipient_reads: x.own == Some(d),",
+        "recipient_reads: x.copy.is_some() && x.opening && x.own == x.copy,",
+        "recipient_reads: x.copy.is_some() && x.own == x.copy,",
         "auditor_check_refuses",
         "the tax account's opening",
     ),
     _read(
         "auditor-ignores-the-v",
-        "recipient_reads: x.opening && x.own == Some(d),",
-        "recipient_reads: x.opening,",
+        "recipient_reads: x.copy.is_some() && x.opening && x.own == x.copy,",
+        "recipient_reads: x.copy.is_some() && x.opening,",
         _GIVEN,
         "the auditor says who",
     ),
@@ -76,8 +76,8 @@ TASKS["A11b"] = [
     ),
     _read(
         "auditors-own-opening-not-compared",
-        "x.copy.filter(|_| x.auditor)?",
-        "x.copy?",
+        "    if !legs.iter().all(|x| x.auditor) {",
+        "    if false {",
         _GIVEN,
         "other coins, the auditor's",
     ),
@@ -92,8 +92,8 @@ TASKS["A11b"] = [
         [
             (
                 _TAX,
-                "let Some(legs) = c.verify(g, &seed)? else {",
-                "let Some(legs) = c.verify(g, &seed).ok().flatten() else {",
+                "let Some(legs) = c.verify(g, &seed)? else {\n        return Ok(None);\n    };\n    let x",
+                "let Some(legs) = c.verify(g, &seed).ok().flatten() else {\n        return Ok(None);\n    };\n    let x",
             )
         ],
         ffi("tax_fault", "tax_faults_and_freed_secrets"),
@@ -101,7 +101,13 @@ TASKS["A11b"] = [
     ),
     (
         "an-auditors-fault-is-unreadable",
-        [(_TAX, "c.verify(g, &seed)?.unwrap_or_default()", "c.verify(g, &seed).ok().flatten().unwrap_or_default()")],
+        [
+            (
+                _TAX,
+                "let Some(legs) = c.verify(g, &seed)? else {\n        return Ok(None);\n    };\n    if !legs",
+                "let Some(legs) = c.verify(g, &seed).ok().flatten() else {\n        return Ok(None);\n    };\n    if !legs",
+            )
+        ],
         ffi("tax_fault", "tax_faults_and_freed_secrets"),
         "the auditor, no worker: true",
     ),

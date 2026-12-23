@@ -1282,6 +1282,28 @@
    "answer": "AMOUNT_RANGE"
   },
   {
+   "id": "N = 2^64, F = 1 without a fee payee: the width first",
+   "N": "18446744073709551616",
+   "T": "0",
+   "F": "1",
+   "fee": "0",
+   "words": {
+    "payee": "0x7e49c5b1712e546a4a6909aec397e936d491562aaa6f03fa087a7e394923ad94",
+    "taxAccount": "0xf0fefaa1db3aa0689f4043f784b7ac5b818a1f1898e005a2f6b706d68f2536a9",
+    "feePayee": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "taxRateLo": "100000",
+    "taxFloor": "0",
+    "taxRateHi": "100000",
+    "taxCap": "0",
+    "minAmt": "0",
+    "feeRateLo": "0",
+    "feeFloor": "0",
+    "payId": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "envHash": "0x0000000000000000000000000000000000000000000000000000000000000000"
+   },
+   "answer": "AMOUNT_RANGE"
+  },
+  {
    "id": "fee = 2^64",
    "N": "0",
    "T": "0",

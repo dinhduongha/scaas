@@ -366,6 +366,9 @@ pub struct TaxCase {
     /// the sender memo. The header's `memoHash` is its keccak256 alone, **a stand-in** that no relation reads: a token hashes
     /// `memo ‖ ownTag ‖ [the openings' hash]` (CTR-PQZ-0034), so nothing may take that word from here
     pub memo: Vec<u8>,
+    /// with `A`: the reference sealed, the group's (`S = 1`) or the payee's envelope (`S = 0`), whose hash is the block's
+    /// `envHash`; empty without `A`
+    pub sealed: Vec<u8>,
 }
 
 /// The form `(S, F, A)`'s case: a net of 1,000, a tax of 100 (exactly 10 %), with `F` a hidden fee of 13 (at least 1 %), a public
@@ -434,6 +437,10 @@ pub fn tax_case(form: (bool, bool, bool)) -> Option<TaxCase> {
             },
         )
         .ok()?;
+    let sealed = b
+        .sealed_ref
+        .clone()
+        .or_else(|| b.envelopes.first().cloned());
     let c = b.enc;
     let named: Vec<(u64, Word)> = amounts.iter().copied().zip(uas).collect();
     let memo = crate::memo::seal(&MEMO_KEY_SEED, &h, aud, &named)?;
@@ -476,6 +483,7 @@ pub fn tax_case(form: (bool, bool, bool)) -> Option<TaxCase> {
         stmt,
         wit,
         memo,
+        sealed: sealed.unwrap_or_default(),
     })
 }
 

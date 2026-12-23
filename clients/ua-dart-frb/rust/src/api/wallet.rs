@@ -1187,13 +1187,14 @@ impl UaPqzKey {
 mod tests {
     use super::*;
 
-    /// The in-place path over ua-rs's `SecretBytes` (its blocks, zeroing and locking: ua-rs's `secret_bytes_zeroed_on_dispose`).
+    /// A fault of the library has one name in every binding (ua-c's status 10); another error keeps its own.
     #[test]
     fn a_library_fault_has_one_name() {
         assert_eq!(UAError::from(uw::Error::InternalFault).code, "UAInternal");
         assert_eq!(UAError::from(uw::Error::Argument).code, "UAArgument");
     }
 
+    /// The in-place path over ua-rs's `SecretBytes` (its blocks, zeroing and locking: ua-rs's `secret_bytes_zeroed_on_dispose`).
     #[test]
     fn secret_in_place_write_and_read() {
         let mut s = secret_alloc(100).unwrap();

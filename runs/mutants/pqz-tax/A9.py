@@ -12,9 +12,10 @@ def _field(name, old, new, case):
     return (f"field-{name}", [(TAX, old, new)], ffi(_G, "guard_refuses_reused_seed"), case)
 
 
-_PU = "b.extend(pack(&c.groups[{}].u[..]));"
-_PARTY = "        b.extend(party(w));\n"
-_AUD = "        b.extend(party(a));\n"
+_PARTY = "        party(&mut h, w);\n"
+_AUD = "        party(&mut h, a);\n"
+_HEAD = '    h.put(b"SCAAS-PQZ-SEAL-GUARD-TAX-V1")\n        .put(p.chain_uid)\n        .put(p.token);\n'
+_VU = "    h.packed(&c.v_f).packed(&c.groups[0].u[..]);\n"
 
 
 def _parties(what):
@@ -29,10 +30,10 @@ def _parties(what):
             "opening KEM key": "z.kem_pk = &[];",
         }[what]
         if k < 3:
-            new = f"        let mut z = *w;\n        if j == {k} {{\n            {zero}\n        }}\n        b.extend(party(&z));\n"
+            new = f"        let mut z = *w;\n        if j == {k} {{\n            {zero}\n        }}\n        party(&mut h, &z);\n"
             edit = (TAX, _PARTY, new)
         else:
-            edit = (TAX, _AUD, f"        let mut z = *a;\n        {zero}\n        b.extend(party(&z));\n")
+            edit = (TAX, _AUD, f"        let mut z = *a;\n        {zero}\n        party(&mut h, &z);\n")
         slug = what.replace(" ", "-").lower()
         out.append((f"field-{who}-{slug}", [edit], ffi(_G, "guard_refuses_reused_seed"), f"{label}'s {what}"))
     return out
@@ -40,18 +41,18 @@ def _parties(what):
 
 _FP = "        let key = self.admit(seed_enc, &fp)?;\n        if !gives_u"
 TASKS["A9"] = [
-    _field("chain", "    b.extend_from_slice(p.chain_uid);\n", "", "the chain"),
-    _field("token", "    b.extend_from_slice(p.token);\n", "", "the token"),
-    _field("pay-id", "    b.extend_from_slice(p.pay_id);\n", "", "payId"),
-    _field("u-f", _PU.format("1 + fee as usize"), "", "P(u_f)"),
-    _field("u-pay", _PU.format("0"), "", "P(u_pay)"),
-    _field("u-fee", _PU.format("1"), "", "P(u_fee)"),
-    _field("v-f", "    b.extend(pack(&c.v_f));\n", "", "P(v_f)"),
+    _field("chain", _HEAD, _HEAD.replace("\n        .put(p.chain_uid)", ""), "the chain"),
+    _field("token", _HEAD, _HEAD.replace("\n        .put(p.token)", ""), "the token"),
+    _field("pay-id", "    h.put(p.pay_id);\n", "", "payId"),
+    _field("u-f", "        h.packed(&c.groups[1 + fee as usize].u[..]);\n", "", "P(u_f)"),
+    _field("u-pay", _VU, "    h.packed(&c.v_f);\n", "P(u_pay)"),
+    _field("u-fee", "        h.packed(&c.groups[1].u[..]);\n", "", "P(u_fee)"),
+    _field("v-f", _VU, "    h.packed(&c.groups[0].u[..]);\n", "P(v_f)"),
     *[
         _field(
             f"v-{j}",
-            "        b.extend(pack(&c.v[j]));\n",
-            f"        if j != {j} {{ b.extend(pack(&c.v[j])); }}\n",
+            "        h.packed(&c.v[j]);\n",
+            f"        if j != {j} {{ h.packed(&c.v[j]); }}\n",
             f"P(v_{j})",
         )
         for j in range(3)
@@ -63,7 +64,7 @@ TASKS["A9"] = [
     *_parties("opening KEM key"),
     (
         "field-form",
-        [(TAX, "    b.extend_from_slice(&[p.split as u8, fee as u8, aud as u8]);\n", "")],
+        [(TAX, "    h.put(&[p.split as u8, fee as u8, aud as u8]);\n", "")],
         ffi(_G, "guard_fingerprint_bytes"),
         "tax_guard.rs",
     ),
@@ -166,10 +167,10 @@ TASKS["A9"] = [
         for slug, old, new in [
             (
                 "the-key-version",
-                "        &who.key_version.to_be_bytes(),\n        &keccak(",
-                "        &[0; 8],\n        &keccak(",
+                "        &who.key_version.to_be_bytes(),\n        &h.done(),",
+                "        &[0; 8],\n        &h.done(),",
             ),
-            ("the-v", "&keccak(&[&pack(&u[..]), &vs]),", "&keccak(&[&pack(&u[..])]),"),
+            ("the-v", "    vs.iter().for_each(|v| _ = h.packed(v));\n", ""),
         ]
     ],
     (
