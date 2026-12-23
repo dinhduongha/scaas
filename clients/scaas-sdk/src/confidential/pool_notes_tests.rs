@@ -1930,6 +1930,23 @@ async fn cached_inputs_held_to_the_read_policy() {
     assert!(from_zero(&a), "the source gone from the list");
 }
 
+/// Codex L4 row 8: a kept line prints its fields without the live note's nullifier.
+#[test]
+fn a_kept_line_prints_no_nullifier() {
+    let nf = format!("0x{}", "ab".repeat(32));
+    let l = Line {
+        line: json!({"root": 3, "liveV": {"value": 5}, "nullifier": nf}),
+        entry: None,
+        at: None,
+        label: LabelState::Open,
+        creator: false,
+        depositor: None,
+    };
+    let x = format!("{l:?}");
+    assert!(x.contains("liveV") && !x.contains("abab"), "{x}");
+    assert!(l.nullifier().is_some(), "the control");
+}
+
 /// The states a line takes by tier (ZAP-0078): an unpassed delivery is "unpassed" on every tier; a waiting line, an
 /// excluded label and a revocable note keep their names; only the last row differs by tier.
 #[test]

@@ -234,7 +234,7 @@ pub struct RecoveredSpend {
 
 /// A line: its root's position and public outputs, the spends followed, where it stops, the live note's value and its
 /// nullifier.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct RecoveredLine {
     /// The root's position; `None` on a line continued from a head that holds none (one of known value).
     pub root: Option<u64>,
@@ -254,6 +254,25 @@ pub struct RecoveredLine {
     /// The live note's nullifier, on a line followed that ends live or waiting and on an undetermined deposit.
     /// Secret-derived, of `poolScan`'s class: kept sealed, matched against the spend pages locally, never logged or sent.
     pub nullifier: Option<Word>,
+}
+
+/// Without the live note's nullifier: whether there is one.
+impl core::fmt::Debug for RecoveredLine {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("RecoveredLine")
+            .field("root", &self.root)
+            .field("from", &self.from)
+            .field("label", &self.label)
+            .field("v", &self.v)
+            .field("passed", &self.passed)
+            .field("k", &self.k)
+            .field("outcome", &self.outcome)
+            .field("spends", &self.spends)
+            .field("end", &self.end)
+            .field("live_v", &self.live_v)
+            .field("nullifier", &self.nullifier.map(|_| ".."))
+            .finish()
+    }
 }
 
 /// A kept entry the run returns, named by public fields: its line's root (or, as the line, the position of the entry
@@ -884,7 +903,8 @@ pub(super) trait Recover: Reader {
                 k: start.note.k,
                 outcome: match self.version_of(&start.owner, start.note.k, input.versions) {
                     Ok(_) if undetermined => LineRoot::Undetermined,
-                    Ok(0) => LineRoot::Own,
+                    // own by the note's index: a payment KEM version may be 0 too
+                    Ok(_) if start.note.k == 0 => LineRoot::Own,
                     Ok(kem_version) => LineRoot::Received { kem_version },
                     Err(Error::Argument) => LineRoot::Continued,
                     Err(e) => return Err(e),

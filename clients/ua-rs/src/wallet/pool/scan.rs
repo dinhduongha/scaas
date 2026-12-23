@@ -54,7 +54,7 @@ pub struct PoolPages<'a> {
 }
 
 /// An accepted note's public outputs (ZAP-0074; never `ρ` or an owner).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct ScanNote {
     pub position: u64,
     pub v: u64,
@@ -65,6 +65,21 @@ pub struct ScanNote {
     /// note under versions without its own, or `k = 0`: review A-8, never 0 in its place).
     pub kem_version: Option<u64>,
     pub nullifier: Option<Word>,
+}
+
+/// Without the nullifier: whether there is one.
+impl core::fmt::Debug for ScanNote {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("ScanNote")
+            .field("position", &self.position)
+            .field("v", &self.v)
+            .field("label", &self.label)
+            .field("passed", &self.passed)
+            .field("k", &self.k)
+            .field("kem_version", &self.kem_version)
+            .field("nullifier", &self.nullifier.map(|_| ".."))
+            .finish()
+    }
 }
 
 /// What a scan returns: its notes, the box returned and the positions of the entries found stale.

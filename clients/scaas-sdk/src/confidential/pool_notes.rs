@@ -287,7 +287,7 @@ pub struct ZetherAnonScanRequest {
 
 /// A line as kept: `poolRecover`'s line (each spend with its ordinal in `poolSpends`) and its label's state as
 /// last read.
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct Line {
     line: Value,
@@ -300,6 +300,24 @@ struct Line {
     creator: bool,
     /// the label's depositor in the deposit records
     depositor: Option<String>,
+}
+
+/// `line` without the live note's nullifier.
+impl std::fmt::Debug for Line {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut line = self.line.clone();
+        if let Some(l) = line.as_object_mut() {
+            l.remove("nullifier");
+        }
+        f.debug_struct("Line")
+            .field("line", &line)
+            .field("entry", &self.entry)
+            .field("at", &self.at)
+            .field("label", &self.label)
+            .field("creator", &self.creator)
+            .field("depositor", &self.depositor)
+            .finish()
+    }
 }
 
 impl Line {

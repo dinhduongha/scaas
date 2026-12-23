@@ -444,6 +444,8 @@ struct Opt<'f> {
     words: Vec<(u64, Word)>,
     /// No input of any root (no deposit record, nonce, transfer or credit): a continuation.
     rootless: bool,
+    /// The payment KEM versions (else version 1).
+    versions: Option<Vec<u64>>,
 }
 
 type Delivery = (Option<u64>, Option<u64>, Vec<(u64, Vec<u8>)>);
@@ -527,7 +529,7 @@ fn try_run_over(
             transfers: &transfers,
             credits: &credits,
             zether_y: Some(&y),
-            versions: &[1],
+            versions: o.versions.as_deref().unwrap_or(&[1]),
             entries,
         };
         match o.full {
@@ -2682,6 +2684,61 @@ fn own_line() -> (Value, Set, ZetherPoolSpend, RecoveredLine, KeptEntry) {
         .clone();
     assert_eq!((k.position, k.mark), (l.root.unwrap(), POOL_MARK_HEAD));
     (h, s, sp, l, k)
+}
+
+/// Codex L4 row 11: an entry handed alone whose owner is an address of payment KEM version 0 is received under version 0; own
+/// is the note index 0 alone (the controls: `a_0`'s entry own, version 1's received under it).
+#[cfg(feature = "vectors")]
+#[test]
+fn recover_version_0_is_received() {
+    let (b, h) = (wallet(B), history("lineage_bundle"));
+    let (s, sp) = (set(&h, "final"), spend(b, &h));
+    let outcome = |version: u64, k: u32| {
+        let (lb, r, owner) = (field(5), field(6), sp.address(version, k).unwrap());
+        let (e, leaf) = sp
+            .vectors_keep(POOL_MARK_HEAD, 0, 7, &lb, &r, false, k, &owner)
+            .unwrap();
+        let o = Opt {
+            words: vec![(0, leaf)],
+            versions: Some(vec![0, 1]),
+            ..alone(&s, &[], vec![])
+        };
+        let out = run_over(b, &sp, &h, &s, false, false, true, &[e], &o);
+        assert_eq!((out.lines.len(), out.stale.len()), (1, 0), "{out:?}");
+        (out.lines[0].outcome, out.lines[0].k)
+    };
+    let received = |kem_version| LineRoot::Received { kem_version };
+    assert_eq!(outcome(0, 3), (received(0), 3), "version 0 is not own");
+    assert_eq!(outcome(1, 3), (received(1), 3));
+    assert_eq!(outcome(0, 0), (LineRoot::Own, 0));
+}
+
+/// Codex L4 row 8: neither a recovered line nor a scanned note prints its live nullifier, only that it has one.
+#[test]
+fn debug_leaves_the_live_nullifier_out() {
+    let (.., l, _) = own_line();
+    let nf = [0xab; 32];
+    let line = RecoveredLine {
+        spends: vec![],
+        nullifier: Some(nf),
+        ..l
+    };
+    let note = scaas_ua::wallet::ScanNote {
+        position: 1,
+        v: 7,
+        label: [1; 32],
+        passed: false,
+        k: 1,
+        kem_version: Some(1),
+        nullifier: Some(nf),
+    };
+    let bytes = format!("{:?}", &nf[..4]);
+    let bytes = bytes.trim_matches(['[', ']']);
+    for x in [format!("{line:?}"), format!("{note:?}")] {
+        assert!(!x.contains(bytes), "{x}");
+        assert!(x.contains(r#"nullifier: Some("..")"#), "{x}");
+    }
+    assert!(format!("{nf:?}").contains(bytes), "the control");
 }
 
 /// A change past the page its note lies in, its word named by index: followed in one run; the same run without the
