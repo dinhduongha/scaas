@@ -57,7 +57,7 @@ bytes only where a word names an entry it does not hold. No token and no pool ch
 |---|---|
 | R-a | Every answer a build uses carries its own authenticated block and source evidence and is used only under the decryption-read policy in force |
 | R-b | What is asked, when and how often depends on public inputs alone, a failed attempt included; the app calls the scan at times that do not follow what the wallet owes |
-| R-c | With an honest source that serves more than the chain appends in one pin's life and what those appends bring (PQP-0117's bound) it always finishes, whatever N is: bounded steps, every pass with a fixed upper end |
+| R-c | With an honest source that serves more than the chain appends in one pin's life and what those appends bring (PQP-0117's bound) it finishes, whatever N is, in one scheduled scan or over several (§6, point 4): bounded steps, every pass with a fixed upper end |
 | R-d | Each operation waits only for the keys it uses |
 | R-e | A wallet restored from its seed at any point between step A and step B still gets there |
 
@@ -297,43 +297,44 @@ without its opening KEM keys' hashes.
 
 <a id="PKR-0005"></a>**PKR-0005 — One part's failure holds only what uses it; waiting has a name and no deadline** (R-d,
 R-c). A part that could not be read is recorded missing for its UA; the scan commits without it, and **the reads that
-leave a part missing go round the eligible list: the next scheduled read starts at a node or agreeing group not yet
-asked in this round, in cyclic order, one without the endpoint that did not answer before any with it**. A read goes on
-from its start through the rest of the list in cyclic order, the nodes before its start included. An agreeing group is
-any ⌊n/2⌋ + 1 nodes of the list (CLI-RPC-0005), and a round takes all of them, in one fixed order: 3 groups of three
-nodes, 10 of five, 167,960 of twenty, so a round reaches every group and no time to its end is claimed. A round ends
-when all were asked or no part is missing, and the groups it asked and the endpoint that did not answer are kept with
-the scan; every source that a read reached (PKR-0006) counts as asked, and a new round starts at the list's first. Where
-the list has no other, the same one is asked again. Operations that do not use the part go on; those that do wait, and
-no superseded part of that UA is used while its replacement is missing. A wait shows its cause, the party named only
-where the answer establishes it: "waiting for a key to be read" (a part is missing); "waiting for a new key of the
-recipient or of the auditor" (their held keys are equal); "waiting for a usable opening key of" the party whose opening
-KEM key the sealer refuses; "waiting on the verifier" where its refusal stands
-([PQP-0100](2026-11-30-pqz-anonymity-sdk.md#PQP-0100)). A party that stores no new key leaves the payout pending, not
-lost.
+leave a part missing, or that stop by PKR-0006, go round the eligible list: the next scheduled read starts at a node or
+agreeing group not yet asked in this round, in cyclic order, one without the endpoint that did not answer before any
+with it**. A read goes on from its start through the rest of the list in cyclic order, the nodes before its start
+included. An agreeing group is any ⌊n/2⌋ + 1 nodes of the list that the policy lets decide the read (CLI-RPC-0005;
+CLI-RPC-0006 refuses a group of discovered nodes alone), and a round takes all of them, in one fixed order: where every
+such set may decide, 3 groups of three nodes, 10 of five, 167,960 of twenty, so a round reaches every group and no time
+to its end is claimed. A round ends when all were asked or no part is missing and no read is stopped, and the groups it
+asked and the endpoint that did not answer are kept with the scan; every source that a read reached (PKR-0006) counts as
+asked, and a new round starts at the list's first. Where the list has no other, the same one is asked again. Operations
+that do not use the part go on; those that do wait, and no superseded part of that UA is used while its replacement is
+missing. A wait shows its cause, the party named only where the answer establishes it: "waiting for a key to be read" (a
+part is missing); "waiting for a new key of the recipient or of the auditor" (their held keys are equal); "waiting for a
+usable opening key of" the party whose opening KEM key the sealer refuses; "waiting on the verifier" where its refusal
+stands ([PQP-0100](2026-11-30-pqz-anonymity-sdk.md#PQP-0100)). A party that stores no new key leaves the payout pending,
+not lost.
 *Test:* an unrelated recipient's entry unavailable: a link and another payout of the same scan complete, and both
 wallets of PKR-0002's test ask it again; a first node that serves the scan and never that entry, an honest second node,
 the wallet started anew between the reads: the next read starts at the second and step B lands; under the majority
 option with three nodes A, B, C (the pairs in the order AB, BC, AC), the first never serving the part: the next read
-names BC; the second never serving it: the next read names AC, the wallet started anew between the reads too; part X
-equal at A and C alone, B answering it with other bytes, and part Y answered by B alone: the reads go AB, BC, AC, X's
-step B lands and the next round starts at AB; under failover with three nodes, two never serving it: the third read asks
-the third, and a discovered node is never asked; a read that moved from the first node to the second and left a part
-missing: the next starts at the third; one that went from the first to the second to the third of three: the round is
-over, the next starts at the first; under the majority option with five nodes A to E, C and E never serving a part: the
-group A, B, D is asked within the round and step B lands; with two nodes, one timing out on a part and then serving it:
-the same pair is asked at the next read and step B lands; under failover with two nodes, the first serving all but one
-part, the second down: the next read starts at the second, goes on to the first and commits, never `EndpointAllFailed`;
-a rotated recipient whose new entry is missing: no step B at the old version; the recipient's, then the auditor's,
-opening part missing with its key part held: no step B, "waiting for a key to be read", the link lands; `KeyReused`
-shown by equal bytes, the auditor rotates, step B lands with no message between the parties; an opening KEM key the
-sealer refuses: that party named, step B after its rotation; a verifier refusing the auditor's key: the recipient is not
-named. Mutants: the scan's commit held for a missing part; the same node first each time; the failed node or group left
-out of the next round; plain cyclic order; the round's asked groups not remembered, or kept in memory alone; a source
-reached inside a read not counted as asked; a read ended at the list's end, the nodes before its start not asked; the
-endpoint that did not answer not kept; the groups taken as the list's rotations alone; a new round begun where the last
-ended; the old entry used while the new one is missing; the superseded opening part used with the new key part; the
-recipient named for every wait.
+names BC; the second never serving it: the next read names AC, the wallet started anew between the reads too; with A
+named and B, C discovered: the groups are AB and AC, never BC; part X equal at A and C alone, B answering it with other
+bytes, and part Y answered by B alone: the reads go AB, BC, AC, X's step B lands and the next round starts at AB; under
+failover with three nodes, two never serving it: the third read asks the third, and a discovered node is never asked; a
+read that moved from the first node to the second and left a part missing: the next starts at the third; one that went
+from the first to the second to the third of three: the round is over, the next starts at the first; under the majority
+option with five nodes A to E, C and E never serving a part: the group A, B, D is asked within the round and step B
+lands; with two nodes, one timing out on a part and then serving it: the same pair is asked at the next read and step B
+lands; under failover with two nodes, the first serving all but one part, the second down: the next read starts at the
+second, goes on to the first and commits, never `EndpointAllFailed`; a rotated recipient whose new entry is missing: no
+step B at the old version; the recipient's, then the auditor's, opening part missing with its key part held: no step B,
+"waiting for a key to be read", the link lands; `KeyReused` shown by equal bytes, the auditor rotates, step B lands with
+no message between the parties; an opening KEM key the sealer refuses: that party named, step B after its rotation; a
+verifier refusing the auditor's key: the recipient is not named. Mutants: the scan's commit held for a missing part; the
+same node first each time; the failed node or group left out of the next round; plain cyclic order; the round's asked
+groups not remembered, or kept in memory alone; a source reached inside a read not counted as asked; a read ended at the
+list's end, the nodes before its start not asked; the endpoint that did not answer not kept; the groups taken as the
+list's rotations alone; a new round begun where the last ended; the old entry used while the new one is missing; the
+superseded opening part used with the new key part; the recipient named for every wait.
 
 <a id="PKR-0006"></a>**PKR-0006 — A first scan, a restore, and any read that one pin does not serve** (R-e, R-c). A scan
 from position 0 reads every page, then the words and the entries of the followed set by PKR-0002. It need not end at one
@@ -342,85 +343,62 @@ pin: it continues at later pins in bounded batches by the long-read rule
 ARCH-POS-0031). A scan from position 0 and a read of the words of all take each list's length as a cursor at their first
 pin, not yet committed; any other read keeps its committed cursors. At each later pin it first reads each tail from that
 cursor, as many pages as the pin serves, and moves the cursor by them, never the tail from the first pin's cursor again;
-then it asks the words of that pin's followed set that are not confirmed, as many batches as the pin serves. A length
-below its cursor at a later pin restarts the read from position 0, its pair begun anew (PQP-0117's prefix rule). A page
-of a tail and a part of an entry, once read, stand (a list is append-only and a version's bytes never change). The scan
+then it asks the words of that pin's followed set that are not confirmed, as many batches as the pin serves. A page of a
+tail and a part of an entry, once read, stand (a list is append-only and a version's bytes never change). The scan
 commits at the pin at which every cursor is at its list's length, every UA of **that pin's** followed set is confirmed,
 and every part of every word's entry is held or was recorded missing **by this read, at the source it commits at**: a
 part that an earlier commit left missing is asked again, and a move to another source or group drops the read's missing
 marks. **So once the first pass is through, a pin's pass is the tails since the pin before, the words they name and
-those of the UAs that joined since, and their parts: what the chain appended in one pin's life, whatever N is.** Its
-outstanding work is two public numbers, **each taken when a pin's reads end** and compared in that order: the **entries
-not yet read** (PQP-0117's public counts less the list cursors, and each list word from a cursor to its length, one
-each), then **what they bring** (PQP-0117's reread ranges less their cursors, **counted in pages**, one for each page
-still to read again; each followed UA not confirmed as its word and every part its scope gives an entry, three on an
-opening scope, else two; each part of an answered word neither held nor recorded missing by this read at its source).
-**A source fails at a pin whose pair is not below the pair of three pins before under it**: the first number lower, or
-equal and the second lower; the pair with which the source began stands for the pin before its first: the last pair
-taken under the source before it, with that source's missing marks dropped, or, for a read's first source, the pair its
-first pin's counts and lengths give before an entry, a word or a part is read there. A pin lost before its counts are
-answered keeps the pair before it. **What a reread range that no entry brings (the sweep, the pages after a moved
-`assocEpoch`, the replay of a newly listed version) adds to the second number when it appears is added to the earlier
-pairs too**: the source owes the range from that pin and is compared on what it served. The entries are read before the
-words, and the words in PKR-0002's order, those this pin's tails name or that joined at it first. So a source that
-serves at every pin the entries the chain appended, the reread ranges, words and parts they bring and one answer more
-lowers the pair at every pin; one whose pair at a pin is not below that of three pins before fails at that pin (§6,
-point 4). The scan needs nothing the wallet kept: no bundle, and no waiting state that the entries do not give again.
+those of the UAs that joined since, and their parts: what the chain appended in one pin's life, whatever N is.** **Ruled
+(owner 2026-12-23): progress is not judged; a source failed wrongly, or kept too long, is acceptable and never a
+finding.** A source fails only by a failed call, a timeout or an answer that contradicts a proof or an agreed read
+(PKR-0003), or by a length below a cursor that the read took or moved under that same source; the next source is then
+taken. A length below a cursor taken under another source restarts the read from position 0 at this one (PQP-0117's
+prefix rule). **Controller call 2026-12-23, under that ruling (the owner may override): the budget.** A read takes at
+most **B** pins (a named constant, default 16), whatever its sources, a pin lost before any answer counted. When they
+are spent, or when no source is left, the read stops: it commits nothing that the rule above does not commit, keeps its
+checkpoint (the cursors it moved, the pages and parts that stand, the confirmed words), and the next scheduled scan
+resumes from that checkpoint, after PKR-0003's opening check, at the next source of PKR-0005's round. A source that
+takes over is judged on nothing it reads again (PQP-0117's evidence rule for deliveries and spends): no progress is
+compared, so that holds by construction. The limits are §6, point 4. The scan needs nothing the wallet kept: no bundle,
+and no waiting state that the entries do not give again.
 *Test:* the store deleted and restored from the mnemonic before step A is final, after it, with a link pending, after
 the recipient rotated, and with equal keys: step B lands or the same state is shown; a pass over five pins, the source
-dropping each pin's state, nothing appended: it finishes, no source failed, no word asked twice; 1,024 UAs not confirmed
-on an opening scope, nothing appended, 128 words a pin: the second number, 3,072 when the source began, is at most
-2,944, then 2,816, no source failed; 5,000 unread tail words naming distinct confirmed UAs of a set of 10,000, an
-opening scope, one page a pin and no word, nothing appended: the first number 3,976, 2,952, 1,928 while the second rises
-by 3,072 a pin, no source failed; the same with 300 words of UAs outside the set appended between pins: 3,976, 3,252,
-2,528, no source failed; 10,000 UAs not confirmed on an opening scope, 100, 110, 120 and 130 words of UAs outside the
-set appended before four pins, the source answering 2,400 a pin, the tails first: (0; 27,700), (0; 25,410), (0; 23,130),
-(0; 20,860), no source failed; eight UAs that an earlier pin left not confirmed, on an opening scope, each pin's tail
-naming one other confirmed UA that sorts above them, its entry unchanged, the source serving the tail and two words a
-pin: the named UA's word is asked first, the second number 23, 22, 21 from 24, no source failed; 10,000 unread
-completion entries, each naming a page of 100 deposits to read again, 1,000 answers a pin, nothing appended: the first
-number falls at every pin while the second rises, no source failed; a first scan with leaves and deliveries still
-unread, 100 step A appended a pin (300 entries naming 100 new recipients: 300 words and parts on an opening scope), the
-source serving 500 entries a pin and, once none is unread, each pin's 300 and 400 words and parts: the first number
-falls by 200 a pin to 0, then the second by 100 a pin, and the scan finishes; 40,000 UAs not confirmed on an opening
-scope, nothing appended, 2,400 answers a pin, `assocEpoch` moved before the fifth pin in a pool of 10,000 deposit pages:
-(0; 118,000) there against (0; 115,200) three pins before, raised to (0; 125,200), no source failed, the commit at pin
-55; a sweep of 8,000 pages falling due at a later pin of a read, and a newly listed version's replay of 500 pages at the
-third pin of a source that began at (0; 400) and serves 100 a pin: no source failed; the `assocEpoch` case with every
-pin lost before an answer from the fifth on: failed at the third of them; a source that reads each pin's counts and
-tails and never a page, a word or a part, `assocEpoch` moved at every pin: failed at its third pin; each taken after
-another source, one serving 300 entries a pin where 400 are appended, one that reads each pin's appends and answers
-fewer words than they name, and one whose every pin is lost before an answer: each failed at its third pin; the first of
-the three as a read's first source: failed at its fourth; likewise after another source, one serving 10 entries a pin
-where 150 are appended at every other pin, one that reads the appended entries at every third pin and never a word, and
-one that reads every tail and no word while a recipient joins by a step A and leaves by its step B in turn (the second
-number 33, 30, 33 from 30): each failed at its third pin, the next source taken; 1,024 parts that a committed scan left
-missing, the next read's source serving 128 a pin, nothing appended: 896, 768, the commit at the eighth pin, no source
-failed; 1,024 parts recorded missing at a first node, the read moved to a second that serves 128 a pin: it begins at (0;
-1,024), then 896, 768, 640, no source failed; a first scan's first pin answered by a node that gives a list's length as
-1,000 where it is 10, that node failed, an honest second: the read starts again from position 0 there and commits; under
-failover a first node that times out on a part, then fails a word at a later pin, the second honest: the part is asked
-of the second and read in the same scan; under the majority option the same of the group AB, then BC: BC is asked for
-it; in such a pass a recipient rotates after its word was answered, a pending recipient becomes the auditor while its
-record is consumed, and a busy payee's records are each consumed before the pass reaches them with a newer one pending:
-every UA of the last pin's set has its current entry at the commit; a set no source serves in one pin, 100 appends
-between pins: a pin after the set's last batch asks the tail, at most 100 words and their parts; rotations summed over
-the pass above what one pin serves, each interval's within it: it finishes; the trace equals that of a restored wallet
-that owns nothing; a source that still serves the pin and answers its tail in part, or a batch's words but one in every
-smaller batch and in the plain view too (§4): that read failed, the next source taken; a batch one word short whose two
-halves answer whole: no source failed; a pin lost among the entries: no part recorded missing, the rest read at the next
-pin. Mutants: the words asked for the first pin's set only; the pages, tails or words read again at each new pin; the
-tail read from the first pin's cursor at the last pin; a commit with a followed UA not confirmed; a word answered before
-a tail that names its UA counted as confirmed; a commit with a cursor below its length; a UA not confirmed counted as
-one; the two numbers added into one; an unread entry weighed by the UAs it may bring; a reread range counted with the
-entries; the second number compared while the first fell; the first number compared alone; any answer taken as progress;
-the numbers taken at a pin's opening; the pair compared with that of the pin before; a range that no entry brings left
-out of the earlier pairs; the comparison begun anew when such a range appears; a reread range counted in deposits; a
-read's first source begun at the counts kept before its first pin; a new source begun with the old one's missing marks
-still counted out; a length below its cursor at a later pin waited for; a short batch answer taken as the source's
-failure before §4's halves; the words asked in one order by UA; an earlier commit's missing mark counted at the commit,
-or left out of the second number; a missing mark kept over a move to another source or group; a part recorded missing
-when its pin was lost.
+dropping each pin's state, nothing appended: it finishes, no source failed, no word asked twice; **the budget:** three
+nodes, a first scan whose work is 40 pins at each, B = 16: the read stops after 16 pins at the first, no source failed,
+nothing committed; the next scheduled scan resumes at the second from the checkpoint, no page of a tail, part or
+confirmed word asked again; the third scan, at the third, commits; a read's first source that names a final block and
+refuses every call at it for want of state: sixteen pins lost, no source failed, the read stops, and the next scan
+starts at the honest second and commits; an honest source that serves less than the chain appends: never failed, left
+when the budget is spent; with one node the next scan resumes at it; **a source fails:** one whose length call answers
+an error, and one that stays silent until the timeout: each failed at that pin, the next source taken in the same read;
+two nodes, each timing out once in a long read: it stops with no source left, nothing committed, and the next scan
+resumes from the checkpoint and commits; a first source failed by a timeout after 1,000 delivery entries, the second
+reading them again at 100 a pin: not failed, the commit within the budget; eight UAs that an earlier pin left not
+confirmed, a pin's tail naming one other confirmed UA that sorts above them: its word is asked first; 1,024 parts that a
+committed scan left missing, the next read's source serving 128 a pin, nothing appended: the commit at the eighth pin;
+the same parts recorded missing at a first node, the read moved to a second: all asked of the second; a first scan's
+first pin answered by a node that gives a list's length as 1,000 where it is 10 and then times out, an honest second:
+the read starts again from position 0 there, the second not failed, and commits; a source that gives 1,000 and at a
+later pin 10: failed; under failover a first node that times out on a part, then fails a word at a later pin, the second
+honest: the part is asked of the second and read in the same scan; under the majority option the same of the group AB,
+then BC: BC is asked for it; in such a pass a recipient rotates after its word was answered, a pending recipient becomes
+the auditor while its record is consumed, and a busy payee's records are each consumed before the pass reaches them with
+a newer one pending: every UA of the last pin's set has its current entry at the commit; a set no source serves in one
+pin, 100 appends between pins: a pin after the set's last batch asks the tail, at most 100 words and their parts;
+rotations summed over the pass above what one pin serves, each interval's within it: it finishes; the trace equals that
+of a restored wallet that owns nothing; a source that still serves the pin and answers its tail in part, or a batch's
+words but one in every smaller batch and in the plain view too (§4): that read failed, the next source taken; a batch
+one word short whose two halves answer whole: no source failed; a pin lost among the entries: no part recorded missing,
+no source failed, the rest read at the next pin. Mutants: the words asked for the first pin's set only; the pages, tails
+or words read again at each new pin; the tail read from the first pin's cursor at the last pin; a commit with a followed
+UA not confirmed; a word answered before a tail that names its UA counted as confirmed; a commit with a cursor below its
+length; the budget ignored; the resume at the same source where the list has another; a lost pin left out of the budget;
+the checkpoint dropped when the budget is spent, or when no source is left; a source failed for answering slowly; a
+source failed for what it reads again; a length below a cursor taken under another source failing this one; a length
+below its cursor at a later pin waited for; a short batch answer taken as the source's failure before §4's halves; the
+words asked in one order by UA; an earlier commit's missing mark counted at the commit; a missing mark kept over a move
+to another source or group; a part recorded missing when its pin was lost.
 
 <a id="PKR-0007"></a>**PKR-0007 — The registry appends a UA wherever it writes a field that UA's current word reads**
 (contract; §4). In each generation, for the registry key and for each scope, the UA is appended to that list once where
@@ -450,15 +428,21 @@ the probe.
 
 1. **The first bundle** (PKR-0004) carries no source evidence; it is PQP-0092's rule, not changed here.
 2. **A step-A record has no deadline: an accepted cost.** The entries and the words of all at a first scan (20.2 GB at a
-   million pending records) are paid in every way that keeps R-b; PKR-0006 spreads them over pins and bounds the
-   commit's pass, it does not shorten the scan. A cap on a pool's unconsumed step-A records would shorten it and turn
-   the cost into a refusal others can cause; it is not proposed.
+   million pending records) are paid in every way that keeps R-b; PKR-0006 spreads them over pins and scheduled scans
+   and bounds the commit's pass, it does not shorten the scan. A cap on a pool's unconsumed step-A records would shorten
+   it and turn the cost into a refusal others can cause; it is not proposed.
 3. **For the owner.** §1's limit at scope 0: a `KeyReused` or a verifier's refusal of a key of another set than the
    registry's build is cleared by no new key.
-4. **Limits of PKR-0006's comparison, stated.** With the first number at 0, one pin whose appends pass what the source
-   serves in it fails the source at that pin: outside R-c, and the next source or the next scheduled scan goes on. A
-   range that no entry brings never counts against the source it appears under, so a source whose service stays below
-   such ranges (a day's sweep above a day's net service) neither finishes nor fails by them.
+4. **Limits of PKR-0006's long read, stated once. Ruled (owner 2026-12-23):** a source failed wrongly, or kept too long,
+   is acceptable and never a finding: the reader moves to the next source (PKR-0005's round), and when every source of
+   the list is used up the read stops and the next scheduled scan resumes from its checkpoint. So, with the budget
+   (controller call 2026-12-23): a source that is honest but slower than the chain never finishes alone and is left only
+   when the budget is spent; a read whose work is more than B pins at every source finishes over several scheduled
+   scans; a source that loses every pin costs one scan's budget. Delay only: nothing is lost, and no request depends on
+   what the wallet owes. **Ruled (owner 2026-12-23), for every rule of this note:** a key read, a scan or a payout that
+   waits because of what a node answers or fails to answer (slow, stale, wrong, missing, refusing, pruned, wrongly
+   failed or kept) is a stated limit whose remedy is the next node, never a P2; only a loss of funds, of a key or of a
+   plaintext, a forgery, or a wrong value accepted as current stays P0 to P2.
 
 ## 7. The taxed step B and the Zether pool
 
@@ -473,9 +457,11 @@ key can change.
   with the tests' predecessor fixtures, which gain the two length views (`MockPredecessor`, `FakeRegistry`,
   `ReadFailsLine`), and the probe test's selector list, eleven to thirteen; the two layout pins (slots 31 and 32;
   `UAStoreLayout`, `UARegistryRoomTest`) and the face's entry list (`UARegistryRoomTest`); the walked interface's pin,
-  55 entries to 59 (`RegistryWalkInterfaceIsPinned`; owner 2026-12-23); the gas pins of `register`, `setPqzKey`,
-  `setPqzScopedKey`, `storePqzPop` and `storePqzScopedPop` and the view pins of `UARegistryRoomTest`, old → new, with
-  the SDK's reference table `clients/scaas-sdk/gas/reference/UARegistry.json` regenerated and checked;
+  55 entries to 59 (`RegistryWalkInterfaceIsPinned`; owner 2026-12-23); every gas pin that moves, old → new: those of
+  `register`, `setPqzKey`, `setPqzScopedKey`, `storePqzPop` and `storePqzScopedPop`, the view pins of
+  `UARegistryRoomTest`, and those of the registry's callers, which four more selectors on the face can move
+  (`UARegistryUaPortable`, `PqChatTreeGas`, `PqChatSigGas`), with the measured rows `test/vectors/sdk_gas/`, the SDK's
+  reference tables `clients/scaas-sdk/gas/reference/` and `gas-8037-table.json` regenerated and checked;
   `PQZ_KEY_WRITE_GAS`, which **rises** (CTR-UA-0060's bound for `setPqzKey`: 2,591,640 measured and about 24,200 of the
   append pass 2,600,000), with its figure in `accounts.md` and CTR-UA-0060's status; `size-baseline/ua.json`, by §4's
   size ruling, and the `LinkClosure` pins where a function moves to a new library.
@@ -492,7 +478,9 @@ key can change.
   [overview](2026-11-30-pqz-anonymity.md)'s registry release the rotation lists.
 - **A decision entry** for the rulings of 2026-12-23: a registry change is normal while nothing is deployed, and the
   registry carries the rotation lists; §4's size ruling, and the controller call that it holds for `UARegistry` itself;
-  the walked interface's pin at 59.
+  the walked interface's pin at 59; that a long read's progress is not judged and a source failed wrongly or kept too
+  long is no finding, that a wait caused by a node's answers is a stated limit and never a P2 (§6, point 4), and the
+  controller call of PKR-0006's budget.
 - [PQP-0092](2026-11-30-pqz-anonymity-sdk.md#PQP-0092) "Which keys": the pending-obligation clause and the active
   auditor's read, by PKR-0001 to PKR-0006 (the order of the words asked is PKR-0002's), the name of a cached key in "The
   cache" (PKR-0001: the key class and the pointer), and in **Checkpoints** a cursor for each list of each generation, of
@@ -508,15 +496,16 @@ key can change.
   seal-guard text, and Tasks 1 and 12 of the L3 plan.
 - [PQP-0117](2026-11-30-pqz-anonymity-sdk.md#PQP-0117): the open point of its long-read Change **closes**: the final
   pass gains each registry list's tail since the pin before, the words it names and their parts; its failed source reads
-  with PKR-0005's commit without a missing part, its outstanding work becomes PKR-0006's two numbers, taken when a pin's
-  reads end (its public counts less the list cursors with the lists' words, then its reread ranges with the words and
-  parts) and "has not shrunk over three consecutive pins" PKR-0006's comparison with the pair of three pins before, a
-  range that no entry brings added to the earlier pairs and every range counted in pages; its "cannot serve the final
-  pass or one run at a pin" reads as PKR-0003's failed call at a pin the source still serves, a lost pin failing no
-  source by itself; a move to another source or group drops the read's missing marks, "the registry records accepted
-  from the last pin only" reads with PKR-0006's confirmed words and standing parts, its note states gain PKR-0005's
-  waits, **Kept** gains the UA, version and part hashes each attempt sealed to and the nodes or groups PKR-0005's round
-  asked with the endpoint that did not answer, and its scan's time may not follow what the wallet owes.
+  with PKR-0005's commit without a missing part, its "outstanding work under it has not shrunk over three consecutive
+  pins" **goes, with the outstanding-work numbers** (owner 2026-12-23): a source fails only by PKR-0006's causes, and a
+  read takes at most B pins (default 16; controller call 2026-12-23); when they are spent or no source is left it stops,
+  nothing committed, keeps its checkpoint and resumes at the next scheduled scan, at the next source of PKR-0005's
+  round; its "cannot serve the final pass or one run at a pin" reads as PKR-0003's failed call at a pin the source still
+  serves, a lost pin failing no source and counted in the budget; a move to another source or group drops the read's
+  missing marks, "the registry records accepted from the last pin only" reads with PKR-0006's confirmed words and
+  standing parts, its note states gain PKR-0005's waits, **Kept** gains the UA, version and part hashes each attempt
+  sealed to and the nodes or groups PKR-0005's round asked with the endpoint that did not answer and a stopped read's
+  checkpoint, and its scan's time may not follow what the wallet owes.
 - [PQP-0100](2026-11-30-pqz-anonymity-sdk.md#PQP-0100)'s row for `STATEMENT_MISMATCH` and `STATEMENT_VIEW_REVERTED`: for
   a step B and a link the chain is read again by the next scheduled scan (PKR-0004).
 - [CLI-RPC-0004](../../clients/scaas-rpc.md#CLI-RPC-0004): a call with no `to`, a batch halved on an error or an answer
@@ -526,8 +515,8 @@ key can change.
   of the agreement's size in one fixed order, in cyclic order among those the round has not asked, one without the
   endpoint that did not answer first.
 - [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#delivery-replay-policy)'s replay policy: PKR-0005's start at another
-  node or group under an unchanged policy keeps the checkpoint (PKR-0003's opening check decides what stands) and is no
-  failover of a read.
+  node or group, PKR-0006's resume after a stopped read included, under an unchanged policy keeps the checkpoint
+  (PKR-0003's opening check decides what stands) and is no failover of a read.
 - The PQZ pool's L3 and L4 plans: the tasks that build "Which keys", the cache (L4 Task 8), step B's continuation and
   the scan's schedule; a registry task before them.
 - Not moved: the token and pool contracts; PQP-0028, CTR-PQZ-0031, PQP-0091, PQP-0093, PQP-0116 and PQP-0092's other
