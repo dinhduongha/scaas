@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# Research spike (2026-12-23): fndsa1024-multi measured at degree 1024 beside 512 (Q1), and a stand-alone prototype of
+# the committed key table C_keys (R2). Research only, UNAUDITED, nothing here is built into a product.
+[package]
+name = "fndsa1024-merkle-spike"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "LicenseRef-Vegan-Community-1.0"
+
+[workspace]
+
+[dependencies]
+aerie-falcon = { path = "../../../vendor/aerie-49b6c21/crates/aerie-falcon", features = ["internals"] }
+aerie-prover = { path = "../../../vendor/aerie-49b6c21/crates/aerie-prover", default-features = false }
+akita-pcs = { path = "../../../vendor/akita-e023b6a/crates/akita-pcs", default-features = false }
+akita-params = { path = "../../../vendor/akita-e023b6a/crates/akita-params" }
+akita-types = { path = "../../../vendor/akita-e023b6a/crates/akita-types" }
+jolt-field = { git = "https://github.com/a16z/jolt", rev = "c7c2d08d5bb0c7c80501f29f723e595af7fcff3c", default-features = false, features = [
+  "solinas",
+] }
+falcon-rs = { path = "../../../vendor/falcon-rs-0.4.0", default-features = false, features = ["round3"] }
+
+[profile.release]
+debug = false

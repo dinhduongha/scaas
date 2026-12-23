@@ -1,14 +1,11 @@
 {
- "ratio": 1.5,
- "proof": 68638,
- "proof_d_extra": 4752,
- "source": "estimate",
+ "source": "placeholders",
  "rows": [
   {
    "way": "a",
    "n": 8,
    "g": 8,
-   "k": 3,
+   "scale": 1.0,
    "input_bytes": 83337,
    "calldata_bytes": 68959,
    "parts": {
@@ -22,14 +19,14 @@
    "standard": 5805814,
    "floor7623": 2779360,
    "floor7976": 4428376,
-   "charged_7976": 5805814,
-   "fits_2_24": true
+   "charged": 5805814,
+   "fits": true
   },
   {
    "way": "b",
    "n": 8,
    "g": 8,
-   "k": 3,
+   "scale": 1.0,
    "input_bytes": 83337,
    "calldata_bytes": 83318,
    "parts": {
@@ -43,20 +40,19 @@
    "standard": 6011530,
    "floor7623": 3353720,
    "floor7976": 5347352,
-   "charged_7976": 6011530,
-   "fits_2_24": true
+   "charged": 6011530,
+   "fits": true
   },
   {
    "way": "c",
    "n": 8,
    "g": 8,
-   "k": 3,
+   "scale": 1.0,
    "input_bytes": 83385,
    "calldata_bytes": 83318,
    "parts": {
     "row": 4590000,
-    "keys": 3447,
-    "row_hash_extra_est": 6112,
+    "keys": 9559,
     "len_term": 7818,
     "memory": 21082,
     "calldata_std": 1333088,
@@ -65,35 +61,35 @@
    "standard": 6011547,
    "floor7623": 3353720,
    "floor7976": 5347352,
-   "charged_7976": 6011547,
-   "fits_2_24": true
+   "charged": 6011547,
+   "fits": true
   },
   {
    "way": "d",
    "n": 8,
    "g": 8,
-   "k": 3,
-   "input_bytes": 73874,
-   "calldata_bytes": 73711,
+   "scale": 1.0,
+   "input_bytes": 73890,
+   "calldata_bytes": 73727,
    "parts": {
     "row": 4590000,
     "keys": 8400,
-    "len_term": 6927,
-    "memory": 17340,
-    "calldata_std": 1179376,
+    "len_term": 6930,
+    "memory": 17352,
+    "calldata_std": 1179632,
     "base_call": 50000
    },
-   "standard": 5852043,
-   "floor7623": 2969440,
-   "floor7976": 4732504,
-   "charged_7976": 5852043,
-   "fits_2_24": true
+   "standard": 5852314,
+   "floor7623": 2970080,
+   "floor7976": 4733528,
+   "charged": 5852314,
+   "fits": true
   },
   {
    "way": "a",
    "n": 16,
    "g": 16,
-   "k": 4,
+   "scale": 1.0,
    "input_bytes": 98001,
    "calldata_bytes": 69280,
    "parts": {
@@ -107,14 +103,14 @@
    "standard": 5978787,
    "floor7623": 2792200,
    "floor7976": 4448920,
-   "charged_7976": 5978787,
-   "fits_2_24": true
+   "charged": 5978787,
+   "fits": true
   },
   {
    "way": "b",
    "n": 16,
    "g": 16,
-   "k": 4,
+   "scale": 1.0,
    "input_bytes": 98001,
    "calldata_bytes": 97998,
    "parts": {
@@ -128,20 +124,19 @@
    "standard": 6393685,
    "floor7623": 3940920,
    "floor7976": 6286872,
-   "charged_7976": 6393685,
-   "fits_2_24": true
+   "charged": 6393685,
+   "fits": true
   },
   {
    "way": "c",
    "n": 16,
    "g": 16,
-   "k": 4,
+   "scale": 1.0,
    "input_bytes": 98065,
    "calldata_bytes": 97998,
    "parts": {
     "row": 4722000,
-    "keys": 4791,
-    "row_hash_extra_est": 12224,
+    "keys": 17015,
     "len_term": 9195,
     "memory": 27543,
     "calldata_std": 1567968,
@@ -150,35 +145,35 @@
    "standard": 6393721,
    "floor7623": 3940920,
    "floor7976": 6286872,
-   "charged_7976": 6393721,
-   "fits_2_24": true
+   "charged": 6393721,
+   "fits": true
   },
   {
    "way": "d",
    "n": 16,
    "g": 16,
-   "k": 4,
-   "input_bytes": 74195,
-   "calldata_bytes": 74032,
+   "scale": 1.0,
+   "input_bytes": 74211,
+   "calldata_bytes": 74048,
    "parts": {
     "row": 4722000,
     "keys": 8400,
-    "len_term": 6957,
-    "memory": 17460,
-    "calldata_std": 1184512,
+    "len_term": 6960,
+    "memory": 17472,
+    "calldata_std": 1184768,
     "base_call": 50000
    },
-   "standard": 5989329,
-   "floor7623": 2982280,
-   "floor7976": 4753048,
-   "charged_7976": 5989329,
-   "fits_2_24": true
+   "standard": 5989600,
+   "floor7623": 2982920,
+   "floor7976": 4754072,
+   "charged": 5989600,
+   "fits": true
   },
   {
    "way": "a",
    "n": 64,
    "g": 64,
-   "k": 6,
+   "scale": 1.0,
    "input_bytes": 185985,
    "calldata_bytes": 71206,
    "parts": {
@@ -192,14 +187,14 @@
    "standard": 6768383,
    "floor7623": 2869240,
    "floor7976": 4572184,
-   "charged_7976": 6768383,
-   "fits_2_24": true
+   "charged": 6768383,
+   "fits": true
   },
   {
    "way": "b",
    "n": 64,
    "g": 64,
-   "k": 6,
+   "scale": 1.0,
    "input_bytes": 185985,
    "calldata_bytes": 186078,
    "parts": {
@@ -213,20 +208,19 @@
    "standard": 8438377,
    "floor7623": 7464120,
    "floor7976": 11923992,
-   "charged_7976": 11923992,
-   "fits_2_24": true
+   "charged": 11923992,
+   "fits": true
   },
   {
    "way": "c",
    "n": 64,
    "g": 64,
-   "k": 6,
+   "scale": 1.0,
    "input_bytes": 186145,
    "calldata_bytes": 186078,
    "parts": {
     "row": 5248500,
-    "keys": 12858,
-    "row_hash_extra_est": 48896,
+    "keys": 61754,
     "len_term": 17454,
     "memory": 83565,
     "calldata_std": 2977248,
@@ -235,35 +229,35 @@
    "standard": 8438521,
    "floor7623": 7464120,
    "floor7976": 11923992,
-   "charged_7976": 11923992,
-   "fits_2_24": true
+   "charged": 11923992,
+   "fits": true
   },
   {
    "way": "d",
    "n": 64,
    "g": 64,
-   "k": 6,
-   "input_bytes": 76121,
-   "calldata_bytes": 75958,
+   "scale": 1.0,
+   "input_bytes": 76137,
+   "calldata_bytes": 75974,
    "parts": {
     "row": 5248500,
     "keys": 8400,
-    "len_term": 7137,
-    "memory": 18190,
-    "calldata_std": 1215328,
+    "len_term": 7140,
+    "memory": 18203,
+    "calldata_std": 1215584,
     "base_call": 50000
    },
-   "standard": 6547555,
-   "floor7623": 3059320,
-   "floor7976": 4876312,
-   "charged_7976": 6547555,
-   "fits_2_24": true
+   "standard": 6547827,
+   "floor7623": 3059960,
+   "floor7976": 4877336,
+   "charged": 6547827,
+   "fits": true
   },
   {
    "way": "a",
    "n": 128,
    "g": 128,
-   "k": 7,
+   "scale": 1.0,
    "input_bytes": 303297,
    "calldata_bytes": 73774,
    "parts": {
@@ -277,14 +271,14 @@
    "standard": 7393103,
    "floor7623": 2971960,
    "floor7976": 4736536,
-   "charged_7976": 7393103,
-   "fits_2_24": true
+   "charged": 7393103,
+   "fits": true
   },
   {
    "way": "b",
    "n": 128,
    "g": 128,
-   "k": 7,
+   "scale": 1.0,
    "input_bytes": 303297,
    "calldata_bytes": 303518,
    "parts": {
@@ -298,20 +292,19 @@
    "standard": 10736561,
    "floor7623": 12161720,
    "floor7976": 19440152,
-   "charged_7976": 19440152,
-   "fits_2_24": false
+   "charged": 19440152,
+   "fits": false
   },
   {
    "way": "c",
    "n": 128,
    "g": 128,
-   "k": 7,
+   "scale": 1.0,
    "input_bytes": 303585,
    "calldata_bytes": 303518,
    "parts": {
     "row": 5476500,
-    "keys": 23616,
-    "row_hash_extra_est": 97792,
+    "keys": 121408,
     "len_term": 28464,
     "memory": 204288,
     "calldata_std": 4856288,
@@ -320,35 +313,35 @@
    "standard": 10736948,
    "floor7623": 12161720,
    "floor7976": 19440152,
-   "charged_7976": 19440152,
-   "fits_2_24": false
+   "charged": 19440152,
+   "fits": false
   },
   {
    "way": "d",
    "n": 128,
    "g": 128,
-   "k": 7,
-   "input_bytes": 78689,
-   "calldata_bytes": 78526,
+   "scale": 1.0,
+   "input_bytes": 78705,
+   "calldata_bytes": 78542,
    "parts": {
     "row": 5476500,
     "keys": 8400,
     "len_term": 7380,
     "memory": 19199,
-    "calldata_std": 1256416,
+    "calldata_std": 1256672,
     "base_call": 50000
    },
-   "standard": 6817895,
-   "floor7623": 3162040,
-   "floor7976": 5040664,
-   "charged_7976": 6817895,
-   "fits_2_24": true
+   "standard": 6818151,
+   "floor7623": 3162680,
+   "floor7976": 5041688,
+   "charged": 6818151,
+   "fits": true
   },
   {
    "way": "a",
    "n": 256,
    "g": 256,
-   "k": 8,
+   "scale": 1.0,
    "input_bytes": 537921,
    "calldata_bytes": 78910,
    "parts": {
@@ -362,14 +355,14 @@
    "standard": 9524106,
    "floor7623": 3177400,
    "floor7976": 5065240,
-   "charged_7976": 9524106,
-   "fits_2_24": true
+   "charged": 9524106,
+   "fits": true
   },
   {
    "way": "b",
    "n": 256,
    "g": 256,
-   "k": 8,
+   "scale": 1.0,
    "input_bytes": 537921,
    "calldata_bytes": 538398,
    "parts": {
@@ -383,20 +376,19 @@
    "standard": 16208922,
    "floor7623": 21556920,
    "floor7976": 34472472,
-   "charged_7976": 34472472,
-   "fits_2_24": false
+   "charged": 34472472,
+   "fits": false
   },
   {
    "way": "c",
    "n": 256,
    "g": 256,
-   "k": 8,
+   "scale": 1.0,
    "input_bytes": 538465,
    "calldata_bytes": 538398,
    "parts": {
     "row": 6651000,
-    "keys": 45132,
-    "row_hash_extra_est": 195584,
+    "keys": 240716,
     "len_term": 50484,
     "memory": 603573,
     "calldata_std": 8614368,
@@ -405,35 +397,35 @@
    "standard": 16210141,
    "floor7623": 21556920,
    "floor7976": 34472472,
-   "charged_7976": 34472472,
-   "fits_2_24": false
+   "charged": 34472472,
+   "fits": false
   },
   {
    "way": "d",
    "n": 256,
    "g": 256,
-   "k": 8,
-   "input_bytes": 83825,
-   "calldata_bytes": 83662,
+   "scale": 1.0,
+   "input_bytes": 83841,
+   "calldata_bytes": 83678,
    "parts": {
     "row": 6651000,
     "keys": 8400,
-    "len_term": 7860,
-    "memory": 21267,
-    "calldata_std": 1338592,
+    "len_term": 7863,
+    "memory": 21280,
+    "calldata_std": 1338848,
     "base_call": 50000
    },
-   "standard": 8077119,
-   "floor7623": 3367480,
-   "floor7976": 5369368,
-   "charged_7976": 8077119,
-   "fits_2_24": true
+   "standard": 8077391,
+   "floor7623": 3368120,
+   "floor7976": 5370392,
+   "charged": 8077391,
+   "fits": true
   },
   {
    "way": "a",
    "n": 512,
    "g": 512,
-   "k": 9,
+   "scale": 1.0,
    "input_bytes": 1007169,
    "calldata_bytes": 89182,
    "parts": {
@@ -447,14 +439,14 @@
    "standard": 13384092,
    "floor7623": 3588280,
    "floor7976": 5722648,
-   "charged_7976": 13384092,
-   "fits_2_24": true
+   "charged": 13384092,
+   "fits": true
   },
   {
    "way": "b",
    "n": 512,
    "g": 512,
-   "k": 9,
+   "scale": 1.0,
    "input_bytes": 1007169,
    "calldata_bytes": 1008158,
    "parts": {
@@ -468,20 +460,19 @@
    "standard": 26751623,
    "floor7623": 40347320,
    "floor7976": 64537112,
-   "charged_7976": 64537112,
-   "fits_2_24": false
+   "charged": 64537112,
+   "fits": false
   },
   {
    "way": "c",
    "n": 512,
    "g": 512,
-   "k": 9,
+   "scale": 1.0,
    "input_bytes": 1008225,
    "calldata_bytes": 1008158,
    "parts": {
     "row": 7968000,
-    "keys": 88164,
-    "row_hash_extra_est": 391168,
+    "keys": 479332,
     "len_term": 94524,
     "memory": 2033496,
     "calldata_std": 16130528,
@@ -490,35 +481,35 @@
    "standard": 26755880,
    "floor7623": 40347320,
    "floor7976": 64537112,
-   "charged_7976": 64537112,
-   "fits_2_24": false
+   "charged": 64537112,
+   "fits": false
   },
   {
    "way": "d",
    "n": 512,
    "g": 512,
-   "k": 9,
-   "input_bytes": 94097,
-   "calldata_bytes": 93934,
+   "scale": 1.0,
+   "input_bytes": 94113,
+   "calldata_bytes": 93950,
    "parts": {
     "row": 7968000,
     "keys": 8400,
-    "len_term": 8823,
-    "memory": 25716,
-    "calldata_std": 1502944,
+    "len_term": 8826,
+    "memory": 25731,
+    "calldata_std": 1503200,
     "base_call": 50000
    },
-   "standard": 9563883,
-   "floor7623": 3778360,
-   "floor7976": 6026776,
-   "charged_7976": 9563883,
-   "fits_2_24": true
+   "standard": 9564157,
+   "floor7623": 3779000,
+   "floor7976": 6027800,
+   "charged": 9564157,
+   "fits": true
   },
   {
    "way": "a",
    "n": 1024,
    "g": 1024,
-   "k": 10,
+   "scale": 1.0,
    "input_bytes": 1945665,
    "calldata_bytes": 109726,
    "parts": {
@@ -532,14 +523,14 @@
    "standard": 22537979,
    "floor7623": 4410040,
    "floor7976": 7037464,
-   "charged_7976": 22537979,
-   "fits_2_24": false
+   "charged": 22537979,
+   "fits": false
   },
   {
    "way": "b",
    "n": 1024,
    "g": 1024,
-   "k": 10,
+   "scale": 1.0,
    "input_bytes": 1945665,
    "calldata_bytes": 1947678,
    "parts": {
@@ -553,20 +544,19 @@
    "standard": 49270942,
    "floor7623": 77928120,
    "floor7976": 124666392,
-   "charged_7976": 124666392,
-   "fits_2_24": false
+   "charged": 124666392,
+   "fits": false
   },
   {
    "way": "c",
    "n": 1024,
    "g": 1024,
-   "k": 10,
+   "scale": 1.0,
    "input_bytes": 1947745,
    "calldata_bytes": 1947678,
    "parts": {
     "row": 9516000,
-    "keys": 174228,
-    "row_hash_extra_est": 782336,
+    "keys": 956564,
     "len_term": 182604,
     "memory": 7418763,
     "calldata_std": 31162848,
@@ -575,35 +565,35 @@
    "standard": 49286779,
    "floor7623": 77928120,
    "floor7976": 124666392,
-   "charged_7976": 124666392,
-   "fits_2_24": false
+   "charged": 124666392,
+   "fits": false
   },
   {
    "way": "d",
    "n": 1024,
    "g": 1024,
-   "k": 10,
-   "input_bytes": 114641,
-   "calldata_bytes": 114478,
+   "scale": 1.0,
+   "input_bytes": 114657,
+   "calldata_bytes": 114494,
    "parts": {
     "row": 9516000,
     "keys": 8400,
-    "len_term": 10749,
-    "memory": 35823,
-    "calldata_std": 1831648,
+    "len_term": 10752,
+    "memory": 35840,
+    "calldata_std": 1831904,
     "base_call": 50000
    },
-   "standard": 11452620,
-   "floor7623": 4600120,
-   "floor7976": 7341592,
-   "charged_7976": 11452620,
-   "fits_2_24": true
+   "standard": 11452896,
+   "floor7623": 4600760,
+   "floor7976": 7342616,
+   "charged": 11452896,
+   "fits": true
   },
   {
    "way": "a",
    "n": 8,
    "g": 1000,
-   "k": 3,
+   "scale": 1.0,
    "input_bytes": 83337,
    "calldata_bytes": 69083,
    "parts": {
@@ -617,14 +607,14 @@
    "standard": 5846782,
    "floor7623": 2784320,
    "floor7976": 4436312,
-   "charged_7976": 5846782,
-   "fits_2_24": true
+   "charged": 5846782,
+   "fits": true
   },
   {
    "way": "b",
    "n": 8,
    "g": 1000,
-   "k": 3,
+   "scale": 1.0,
    "input_bytes": 83337,
    "calldata_bytes": 85110,
    "parts": {
@@ -638,20 +628,19 @@
    "standard": 6053754,
    "floor7623": 3425400,
    "floor7976": 5462040,
-   "charged_7976": 6053754,
-   "fits_2_24": true
+   "charged": 6053754,
+   "fits": true
   },
   {
    "way": "c",
    "n": 8,
    "g": 1000,
-   "k": 3,
+   "scale": 1.0,
    "input_bytes": 85177,
    "calldata_bytes": 85110,
    "parts": {
     "row": 4590000,
-    "keys": 3447,
-    "row_hash_extra_est": 19664,
+    "keys": 23111,
     "len_term": 7986,
     "memory": 21826,
     "calldata_std": 1361760,
@@ -660,29 +649,29 @@
    "standard": 6054683,
    "floor7623": 3425400,
    "floor7976": 5462040,
-   "charged_7976": 6054683,
-   "fits_2_24": true
+   "charged": 6054683,
+   "fits": true
   },
   {
    "way": "d",
    "n": 8,
    "g": 1000,
-   "k": 3,
-   "input_bytes": 73998,
-   "calldata_bytes": 73835,
+   "scale": 1.0,
+   "input_bytes": 74014,
+   "calldata_bytes": 73851,
    "parts": {
     "row": 4590000,
     "keys": 8400,
     "len_term": 6939,
     "memory": 17388,
-    "calldata_std": 1181360,
+    "calldata_std": 1181616,
     "base_call": 50000
    },
-   "standard": 5854087,
-   "floor7623": 2974400,
-   "floor7976": 4740440,
-   "charged_7976": 5854087,
-   "fits_2_24": true
+   "standard": 5854343,
+   "floor7623": 2975040,
+   "floor7976": 4741464,
+   "charged": 5854343,
+   "fits": true
   }
  ],
  "singles": {
@@ -715,35 +704,158 @@
    "solidity": 4866387792
   }
  },
- "changes": {
+ "sensitivity": {
   "a": {
-   "state": 4101930,
-   "regular": 618873
+   "0.5": {
+    "max_n": 967,
+    "break_even_precompile": 56
+   },
+   "1.0": {
+    "max_n": 659,
+    "break_even_precompile": 87
+   },
+   "2.0": {
+    "max_n": 256,
+    "break_even_precompile": 192
+   }
   },
   "b": {
-   "state": 0,
-   "regular": 44995
+   "0.5": {
+    "max_n": 105,
+    "break_even_precompile": null
+   },
+   "1.0": {
+    "max_n": 105,
+    "break_even_precompile": null
+   },
+   "2.0": {
+    "max_n": 105,
+    "break_even_precompile": null
+   }
   },
   "c": {
-   "state": 0,
-   "regular": 44995
+   "0.5": {
+    "max_n": 105,
+    "break_even_precompile": null
+   },
+   "1.0": {
+    "max_n": 105,
+    "break_even_precompile": null
+   },
+   "2.0": {
+    "max_n": 105,
+    "break_even_precompile": null
+   }
   },
   "d": {
-   "state": 4101930,
-   "regular": 10863132,
-   "commit_row": "unmeasured"
+   "0.5": {
+    "max_n": 1024,
+    "break_even_precompile": 60
+   },
+   "1.0": {
+    "max_n": 1024,
+    "break_even_precompile": 83
+   },
+   "2.0": {
+    "max_n": 256,
+    "break_even_precompile": 179
+   }
   }
  },
- "max_n": {
-  "a": 659,
-  "b": 105,
-  "c": 105,
-  "d": 1024
- },
- "break_even_precompile": {
-  "a": 87,
-  "b": null,
-  "c": null,
-  "d": 83
+ "forming": {
+  "a": {
+   "8": {
+    "form_state": 625770,
+    "form_regular": 900000,
+    "change_state": 429930,
+    "change_regular": 618873
+   },
+   "64": {
+    "form_state": 2339370,
+    "form_regular": 900000,
+    "change_state": 2143530,
+    "change_regular": 618873
+   },
+   "256": {
+    "form_state": 8497620,
+    "form_regular": 1800000,
+    "change_state": 4101930,
+    "change_regular": 618873
+   },
+   "1024": {
+    "form_state": 33696720,
+    "form_regular": 7200000,
+    "change_state": 4101930,
+    "change_regular": 618873
+   }
+  },
+  "b": {
+   "8": {
+    "form_state": 97920,
+    "form_regular": 70280,
+    "change_state": 0,
+    "change_regular": 33695
+   },
+   "64": {
+    "form_state": 97920,
+    "form_regular": 562240,
+    "change_state": 0,
+    "change_regular": 38219
+   },
+   "256": {
+    "form_state": 97920,
+    "form_regular": 2248960,
+    "change_state": 0,
+    "change_regular": 41235
+   },
+   "1024": {
+    "form_state": 97920,
+    "form_regular": 8995840,
+    "change_state": 0,
+    "change_regular": 44251
+   }
+  },
+  "d": {
+   "8": {
+    "form_state": 1017450,
+    "form_regular": 986682,
+    "change_state": 429930,
+    "change_regular": 705555,
+    "commit_keys_call": 86682,
+    "commit_row": null,
+    "commit_keys_fits_2_24": true,
+    "uses_to_beat_a_per_change": null
+   },
+   "64": {
+    "form_state": 2731050,
+    "form_regular": 1226384,
+    "change_state": 2143530,
+    "change_regular": 945257,
+    "commit_keys_call": 326384,
+    "commit_row": null,
+    "commit_keys_fits_2_24": true,
+    "uses_to_beat_a_per_change": 2
+   },
+   "256": {
+    "form_state": 8889300,
+    "form_regular": 3245752,
+    "change_state": 4101930,
+    "change_regular": 2064625,
+    "commit_keys_call": 1445752,
+    "commit_row": null,
+    "commit_keys_fits_2_24": true,
+    "uses_to_beat_a_per_change": 1
+   },
+   "1024": {
+    "form_state": 34088400,
+    "form_regular": 17655247,
+    "change_state": 4101930,
+    "change_regular": 11074120,
+    "commit_keys_call": 10455247,
+    "commit_row": null,
+    "commit_keys_fits_2_24": true,
+    "uses_to_beat_a_per_change": 1
+   }
+  }
  }
 }
