@@ -18,13 +18,13 @@ TASKS["Z9"] = [
         "a-statement-point-out-of-the-msm",
         [(TIP, "_copy(pts, (3 + 2 * n) * b.p, fold.points, 0, fold.points.length);", "_copy(pts, (3 + 2 * n) * b.p, fold.points, 0, fold.points.length - 128);")],
         msm("test_everyTaxPointReachesTheMsm"),
-        "the statement's points",
+        "honest: O",
     ),
     (
         "a-shared-slot-overwritten",
         [(TIP, "_term(b.f, g.slots[t], w, mulmod(nz2, g.coeffs[t] % r, r), r);", "b.f[g.slots[t]] = mulmod(w, mulmod(nz2, g.coeffs[t] % r, r), r);")],
         msm("test_sharedSlotsAddModR_tax"),
-        "two terms on one slot",
+        "the control",
     ),
     ("rho-without-the-proof", [(TVS, "x.rho = _rho(x.st, proof);", 'x.rho = _rho(x.st, "");')], msm("test_foldRho_againstVectors"), "foldRho"),
 ]
