@@ -1372,6 +1372,7 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [CLI-SGN-0054](decisions/CLI-SGN-0054.md) | The caller's half of the guard on raw native signing | current | yes |
 | [CLI-SGN-0055](decisions/CLI-SGN-0055.md) | The registry-class PQZ leaf is sealed alone (`sealPqKey`, key worker) and opened alone (`openPqKey`); one refusal class | current | yes |
 | [CLI-SGN-0088](decisions/CLI-SGN-0088.md) | `ua-rs` has two member routes: a checked member call beside the opaque one; the SDK and our apps use the checked call | current | yes |
+| [CLI-SGN-0089](decisions/CLI-SGN-0089.md) | What a group's cosigner is shown of a hidden PQZ amount: checked from the sender's seed when it holds the group's PQZ key, else the building member's word, flagged | current | no |
 
 ## 38. Clients — SCaaS app
 

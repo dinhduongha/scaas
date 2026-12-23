@@ -536,7 +536,9 @@ dedication list under its pool's scope; test `imported_view_handle_dedication_li
 **Waits for:** Tasks 4, 5.
 
 **Required properties:** a wallet checkpoint (the last position per list) is bound to the final block it was read at
-(number and hash) and to `assocEpoch`; every incremental read runs at one final block; when `assocEpoch` moved the
+(number and hash) and to `assocEpoch`; every incremental read runs at one final block, a long one in runs of one fixed size and, when the node no
+longer serves that block, on under a newer pin with the whole checked at the last one (ZAP-0056's Change of
+2026-12-23: no history is refused for its length); when `assocEpoch` moved the
 `poolDeposits` pages are reread from position 0 at one block and accepted only when the association tree they give
 (the facade's tree call) equals that block's association root; a checkpoint whose block is no longer canonical is
 discarded with the notes, lines and spend states read under it, and every list is reread from position 0 (owner
@@ -934,7 +936,12 @@ its test and its mutant are not built. (5) **The expected revert is pinned on th
 reverts with the error the SDK expects for that kind (the same arguments with the PoP register, the control), and
 `setPaymentKemKey` with such a placeholder as `sig` reverts `UAUnauthorized(ua)` (signed: stored, the control). A kind
 whose verifier reverts with its own error has that error pinned as its expected one. `registerMsig` is not a write
-of this value and not in this test (a classical-dominant `msig` registers with no signature). (6) **The callers that
+of this value, but the ruling covers the `msig` writes (ZAP-0077's Change of 2026-12-23): the PoP slots of a
+PQ-eligible `msig` are signed, so `registerMsig`, `acceptMembership` and `updateMsig` get the unsigned form with a
+placeholder per signed slot, and their placeholder reverts are pinned in this test, each beside its signed
+control (`UAUnauthorized(ua)` for a failed membership or update signature, the membership case on an unaccepted
+slot; an accepted slot's return without a change pinned apart). Only a classical-dominant `registerMsig` carries
+no signature and is quoted from its real call. (6) **The callers that
 break (round-6 reread Z6-7):** `clients/pqvault-core/tests/e2e.rs` and `clients/pqchat-core/tests/common/chain.rs`
 call `prepare_register(Register { .. })`; this task's commit, part of its one exception, moves both to
 `review_register` then `prepare_register`, with `cargo test --no-run` of both crates under `scripts/capped` in this

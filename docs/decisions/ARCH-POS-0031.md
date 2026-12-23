@@ -1334,6 +1334,17 @@ Reread the complete ordered pages and all referenced bytes needed for replay tog
 data, bypassing ineligible caches. Do this before decapsulation, even after restart. If the read fails,
 refuse replay without publishing results or advancing coverage or the checkpoint.
 
+Change (controller 2026-12-23; owner: no, the owner may override; SPECIFIED): "the entire read at that block" in
+a read longer than a source serves one final block.
+[ZAP-0056](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0056)'s Change of that day lets such a read
+go on under a newer pinned final block. Its pins count as one read here, for replay evidence only, when the same
+eligible source, or the same strict majority, serves every one of them and the local records bind each run's
+exact bytes to the final block hash it was read at; each bounded RPC read keeps its own pin and deadline
+([CLI-RPC-0005](../clients/scaas-rpc.md#CLI-RPC-0005)). Under the majority option the later bounded reads ask for
+the same agreeing group, by CLI-RPC-0005; only when no group of the earlier agreement can serve does the restart
+apply. Otherwise the paragraph above applies to the inputs no
+root proves.
+
 Change (owner 2026-12-22; status: SPECIFIED, nothing built): **a taxed step B beside the untaxed one.** The two-step
 hidden withdraw gains a second way to consume a step-A record: `mtxPoolPayWithTax`, whose relation `R_NOTE_OUT_TAX`
 pays the committed amount as a net to the recipient, a tax to the token's tax account for that recipient and an
