@@ -1345,6 +1345,11 @@ the same agreeing group, by CLI-RPC-0005; only when no group of the earlier agre
 apply. Otherwise the paragraph above applies to the inputs no
 root proves.
 
+Change (2026-12-23; SPECIFIED): the start of a scan's key read at another node or group
+([PKR-0005](../superpowers/specs/2026-12-23-pqz-pool-key-refresh.md#PKR-0005)), the resume after a stopped read included
+(PKR-0006), under an unchanged policy keeps the checkpoint (PKR-0003's check when the scan opens decides what stands)
+and is no failover of a read.
+
 Change (owner 2026-12-22; status: SPECIFIED, nothing built): **a taxed step B beside the untaxed one.** The two-step
 hidden withdraw gains a second way to consume a step-A record: `mtxPoolPayWithTax`, whose relation `R_NOTE_OUT_TAX`
 pays the committed amount as a net to the recipient, a tax to the token's tax account for that recipient and an

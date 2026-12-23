@@ -1335,7 +1335,7 @@ from it.**
     them for its own payments only, and that read would point at them. A cache miss is filled on this schedule
     for the whole page, never for one entry. **The schedule covers landed payments: the scan and the recovery
     of history.** It adds no read for a payment in progress (owner 2026-12-22); PQP-0092's reads for a pending
-    record, every wallet's alike, are unchanged, and the builder takes from them only that a key version
+    record, every wallet's alike ([PKR-0002](2026-12-23-pqz-pool-key-refresh.md#PKR-0002) since 2026-12-23), are not changed by this spec, and the builder takes from them only that a key version
     differs from its record's ([PPX-0013](#PPX-0013)).
   - **The payer between the steps builds from its kept record** ([PPX-0013](#PPX-0013)) and reads nothing
     about the seller. It holds `nf`, `w`, `ρ_w`, `cw` and the recipient from its own step A; that step A

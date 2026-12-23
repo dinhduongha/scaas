@@ -43,6 +43,14 @@ between step A and step B (a new `seed_out`, a new guard entry, another `(r, e1,
 `openingAuditor` from that seed (CTR-PQZ-0040's coins and AEAD), bound by `openingsHash` in `ctx`; the recipient's holder
 check (CLI-SGN-0051) applies to it as to any credit. The sink reads nothing, so step 1 carries no `openingTo` (C6).
 
+**Change (2026-12-23, the key-refresh spec, [PKR-0004](2026-12-23-pqz-pool-key-refresh.md#PKR-0004); SPECIFIED, nothing
+built): a step B's seed also names the auditor and the opening keys.** A step B's `seed_out` takes, after `be64(kv_a)`,
+the epoch auditor's UA (zero without the auditor copy) and the `keccak256` of each opening KEM key it seals to, the
+recipient's then the auditor's (of the empty string without one), so a rebuild to another opening key, or to another
+auditor with equal keys, is not `SeedReused`. A merged withdraw's seed stays as it is, and PQP-0091's read of `w` from a
+payout's blob by that seed is the merged form's (a step B's `w` comes from `wMemo`). The pins above and the shared
+vector rows move with the build.
+
 **Change (controller 2026-12-22; owner: no, the owner may override): the record's value is checked before a seed is
 used.** In step B and in the link, the value the record fixes is checked against the record's commitment (`cw` of
 the step-A record, `linkCommit` of the link record, PQP-0036) before the parent seed `seed_out` or the link group's
@@ -87,7 +95,7 @@ needs; `ivkSeed`, below it, holds the addresses alone; so a view key cannot prov
 | an own change's `ρ′` | `fvkSeed` | `"SCAAS-PQZ-POOL-CHANGE-V1" ‖ chainUid ‖ token ‖ nf ‖ salt` | `W` |
 | a withdraw's `ρ_w` | `poolSeed` | `"SCAAS-PQZ-POOL-RHOW-V1" ‖ chainUid ‖ token ‖ nf ‖ salt` | `W` |
 | the link's `ρ_l` (PQP-0036) | `poolSeed` | `"SCAAS-PQZ-POOL-LINK-V1" ‖ chainUid ‖ token ‖ nf ‖ salt` | `W` |
-| the payout parent seed `seed_out` (PQP-0064; the leg seed derived from it) | `fvkSeed` | `label ‖ chainUid ‖ token ‖ nf ‖ salt ‖ recipient ‖ keccak256(pk_R) ‖ u64be(kv_R) ‖ keccak256(pk_a) ‖ u64be(kv_a)` | 32 B |
+| the payout parent seed `seed_out` (PQP-0064; the leg seed derived from it) | `fvkSeed` | `label ‖ chainUid ‖ token ‖ nf ‖ salt ‖ recipient ‖ keccak256(pk_R) ‖ u64be(kv_R) ‖ keccak256(pk_a) ‖ u64be(kv_a)`; a step B's also the auditor's UA and both opening KEM keys' hashes (PQP-0064's Change of 2026-12-23) | 32 B |
 | the link group's seed (PQP-0036) | `poolSeed` | `"SCAAS-PQZ-POOL-LINK-ENC-V1" ‖ chainUid ‖ token ‖ nf ‖ salt ‖ keccak256(pk_a)` | 32 B |
 | `wMemo`'s pad (PQP-0028) | `fvkSeed` | `"SCAAS-PQZ-POOL-WMEMO-V1" ‖ chainUid ‖ token ‖ nf ‖ salt` | 8 B |
 | the kept-entries box key (PQP-0112's Change of 2026-12-09) | the handle's own branch: `poolSeed`, `fvkSeed`, `ivkSeed` or `ivkSeed_v` | `"SCAAS-PQZ-POOL-BOX-V1" ‖ ua` | 32 B |

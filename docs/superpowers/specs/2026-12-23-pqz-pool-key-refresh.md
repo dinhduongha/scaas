@@ -1,8 +1,8 @@
 # PQZ anonymity pool: the keys of a pending payout (design note)
 
-**Status:** PROPOSED; a design note with a recommendation, nothing built. It changes no other text: the rules it would
-move are listed in §8 and stay as written until they are taken into those texts. The owner ruled 2026-12-23 that a
-registry change is normal while nothing is deployed, so the registry's rotation feed is part of the recommendation.
+**Status:** TAKEN IN 2026-12-23; SPECIFIED, nothing built. The rules PKR-0001 to PKR-0007 are defined here; the texts of
+§8 point to them by a Change of that day. The owner ruled 2026-12-23 that a registry change is normal while nothing is
+deployed, so the registry carries the rotation lists ([CTR-UA-0078](../../contracts/accounts.md#CTR-UA-0078)).
 **UNAUDITED** design. Date 2026-12-23. PQZ only: the Zether pool has no two-step withdraw (PQZ ≠ Zether; §7).
 
 **Goal.** A wallet that owes a step B or a link must hold the keys it encrypts to, without a read that tells its RPC
@@ -451,7 +451,12 @@ scope, read by the same view and followed by the same list; its step-A record na
 UAs join the followed set is that spec's to say. The Zether pool has no two-step withdraw and no pending payout whose
 key can change.
 
-## 8. What taking this in would move (not edited by this note)
+## 8. What taking this in moves
+
+Taken into the docs and specs on 2026-12-23, each by a Change that points here: the rule for the lists is
+[CTR-UA-0078](../../contracts/accounts.md#CTR-UA-0078), the rulings [CTR-UA-0078](../../decisions/CTR-UA-0078.md) and
+[ARCH-POS-0047](../../decisions/ARCH-POS-0047.md). Left for the build and its plan: the registry's code and pins (the
+first point), PQP-0064's pins and vector rows, and the L3 and L4 plans' tasks.
 
 - **The registry, in code:** PKR-0007's lists, their four views (in `IUARegistry` too) and the probe of the two lengths,
   with the tests' predecessor fixtures, which gain the two length views (`MockPredecessor`, `FakeRegistry`,
