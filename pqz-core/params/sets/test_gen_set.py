@@ -369,8 +369,8 @@ def tax_records(t):
             ):
                 if not ok:
                     bad.append(f"{s} {r}: {what}")
-        for row in ("R_TX_TAX row 7", "R_TX_TAX rows L, U, F", "R_TX_TAX row M", "GATE"):
-            if not re.search(rf"^{row}.*: (OK|MET)$", e0, re.M):
+        for row in ("R1 ", "R2 ", "R3 ", "R_TX_TAX row 7", "R_TX_TAX rows L, U, F", "R_TX_TAX row M", "GATE"):
+            if not re.search(rf"^{row}.*(: | bits )(OK|MET)( |$)", e0, re.M):
                 bad.append(f"{s}: e-s0.txt {row}")
     return (1, "records missing or missed: " + "; ".join(bad)) if bad else (0, "every record met")
 
@@ -694,6 +694,14 @@ def main():
         0,
         "tax bits ok",
     )
+    for r in ("R1", "R2", "R3"):
+        case(
+            f"tax_records_present: the round {r} missing in e-s0.txt: refused",
+            lambda t, r=r: edit(t, f"pqz-core/params/sets/{S}/e-s0.txt", f"\n{r} ", f"\n({r}) "),
+            tax_records,
+            1,
+            rf"{S}: e-s0.txt {r} $",
+        )
     case("tax: the op tag and the eight codes", nothing, tax_op_and_codes, 0, "tax op ok")
     print(f"test_gen_set: {'FAIL ' + str(len(BAD)) if BAD else 'ok'}")
     return 1 if BAD else 0

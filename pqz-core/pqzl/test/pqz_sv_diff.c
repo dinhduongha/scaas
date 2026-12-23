@@ -6,7 +6,8 @@
  *
  *   pqz_sv_diff [n_reg] [n_tx] [muts] [seed] [fuzz] [n_burn] [n_ds] [n_dr] [n_tx0] [n_txm] [n_txs]
  *     n_*           honest proofs per relation, each on a fresh statement (new keys, amounts, fee); n_burn,
- *                   n_ds, n_dr, n_tx0 and n_txs (each of R_TXS, R_TXS0) default to n_tx; n_txm (per R_TXM shape) to 0
+ *                   n_ds, n_dr, n_tx0 and n_txs (each of R_TXS, R_TXS0) default to n_tx; n_txm (per R_TXM shape) to 0;
+ *                   each form of R_TX_TAX one proof of the bench's statement when n_tx > 0
  *   PQZ_ARENA_MB    arena size (default 768 MiB)
  *     muts          rounds of the mutation list per proof (each round runs every kind once)
  *     fuzz          random multi-edit mutations per proof
@@ -703,7 +704,7 @@ int main(int argc, char **argv) {
                            argc > 8 ? atoi(argv[8]) : ntx,
                            argc > 9 ? atoi(argv[9]) : ntx};
     const int ntxm = argc > 10 ? atoi(argv[10]) : 0, ntxs = argc > 11 ? atoi(argv[11]) : ntx;
-#define NP(rel) ((rel) < 6 ? nps[rel] : (rel) >= TAX_REL0 ? ntxm > 0 : (rel) >= TXS_REL ? ntxs : ntxm)
+#define NP(rel) ((rel) < 6 ? nps[rel] : (rel) >= TAX_REL0 ? ntx > 0 : (rel) >= TXS_REL ? ntxs : ntxm)
     const char *amb = getenv("PQZ_ARENA_MB");
     const size_t arena_bytes = amb != NULL ? (size_t)atoi(amb) << 20 : ARENA_BYTES;
     void *arena = malloc(arena_bytes);

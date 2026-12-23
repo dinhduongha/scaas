@@ -12,7 +12,9 @@ def weight(cond):
     return [(SV, _W, _W.replace("let w = g[e];", f"let w = if {cond} {{ 0 }} else {{ g[e] }};"))]
 
 
-_BLOCK = pl("tax_block_word_changed_rejected")
+_BLOCK = pl("tax_block_word_changed_rejected", feat=FAST)
+_FORMS = pl("tax_every_form_proves_and_verifies", feat=FAST)
+_REJ = pl("tax_violated_row_rejected_by_the_verifier", feat=FAST)
 TASKS["A6"] = [
     ("million-off-by-one", [(SV, "sign * (TAX_PPM << b)", "sign * ((TAX_PPM + 1) << b)")], _FORMS, _DIFF),
     (
@@ -60,5 +62,5 @@ TASKS["A6"] = [
         _FORMS,
         _DIFF,
     ),
-    ("digit-16-witness", [(SV, _W, _W.replace("i < 16", "i < 17"))], pl("tax_high_digit_rejected"), _DIFF),
+    ("digit-16-witness", [(SV, _W, _W.replace("i < 16", "i < 17"))], pl("tax_high_digit_rejected", feat=FAST), _DIFF),
 ]

@@ -6,10 +6,17 @@ TAXRS = f"{PC}/pqzl/rust/src/tax.rs"
 REL = f"{PC}/pqzl/rust/src/rel.rs"
 
 
-def pl(name, test="tax"):
+# the reference of a mutant is what it does not change: A5 the generic verifier alone (no specialised one, no C core, whose
+# disagreement would end the test before the row it is about), A6 the generic one beside sv.rs, A7 Rust beside the C core
+GENERIC = f"--no-default-features --features set-{SET},test-hooks"
+FAST = "--features test-hooks"
+ORACLE = "--features c-oracle,test-hooks"
+
+
+def pl(name, test="tax", feat=GENERIC):
     return (
         f"cd {PC}/pqzl/rust && CARGO_INCREMENTAL=0 ../../../scripts/capped cargo test -j2 --release --offline"
-        f" --features c-oracle,test-hooks,bench --test {test} {name}"
+        f" {feat} --test {test} {name}"
     )
 
 
@@ -92,19 +99,19 @@ TASKS["A5"] = [
     ("end-carry-F-free", end("b.base > tax::MIN_BASE"), _REJ, "row F"),
     ("end-carry-M-free", [(REL, _ROWM, _ROWM.replace("0..16", "0..15"))], _REJ, "row M"),
     (
-        "carry-range-widened",
+        "layout-carry-bits",
         [(TAXRS, "const CARRY_BITS: usize = 22;", "const CARRY_BITS: usize = 23;")],
         _SHAPE,
         "bound_rows_have_the_specs_shape",
     ),
     (
-        "slack-range-widened",
+        "layout-slack-bits",
         [(TAXRS, "BOUND_BITS: usize = POS * 4 +", "BOUND_BITS: usize = POS * 5 +")],
         _SHAPE,
         "bound_rows_have_the_specs_shape",
     ),
     (
-        "min-range-widened",
+        "layout-row-M-bits",
         [(TAXRS, "MIN_BITS: usize = 16 * 4 + 15;", "MIN_BITS: usize = 16 * 5 + 15;")],
         _SHAPE,
         "bound_rows_have_the_specs_shape",
@@ -151,5 +158,114 @@ TASKS["A5"] = [
         [(REL, "        + h.tax.map_or(0, |f| 16 + tax::POS * (2 + usize::from(f)))", "        + 0")],
         pl("bound_rows_are_counted").replace("--test tax", "--lib"),
         "bound_rows_are_counted",
+    ),
+    # the widths the equations read, not only the layout's
+    (
+        "slack-digit-of-3-bits",
+        [
+            (
+                REL,
+                "                add_bit(acc, slot(y, 4, i, bit), -(1 << bit));",
+                "                add_bit(acc, slot(y, 4, i, bit), if bit == 3 { 0 } else { -(1 << bit) });",
+            )
+        ],
+        _FORMS,
+        "tax_every_form_proves_and_verifies",
+    ),
+    (
+        "carry-of-21-bits",
+        [
+            (
+                REL,
+                "                    add_bit(acc, slot(k, tax::CARRY_BITS, i, bit), -(16 << bit));",
+                "                    add_bit(acc, slot(k, tax::CARRY_BITS, i, bit), if bit == 21 { 0 } else { -(16 << bit) });",
+            )
+        ],
+        _FORMS,
+        "tax_every_form_proves_and_verifies",
+    ),
+    (
+        "row-M-slack-of-3-bits",
+        [
+            (
+                REL,
+                "            add_bit(acc, slot(w, 4, i, bit), 1 << bit);",
+                "            add_bit(acc, slot(w, 4, i, bit), if bit == 3 { 0 } else { 1 << bit });",
+            )
+        ],
+        _FORMS,
+        "tax_every_form_proves_and_verifies",
+    ),
+    (
+        "row-M-carry-doubled",
+        [(REL, "            add_bit(acc, m + i, -16);", "            add_bit(acc, m + i, -32);")],
+        _FORMS,
+        "tax_every_form_proves_and_verifies",
+    ),
+    (
+        "cap-rounded-up",
+        [
+            (
+                TAXRS,
+                "pubc: core::array::from_fn(|i| p * digit(t.tax_cap, i)),",
+                "pubc: core::array::from_fn(|i| p * digit(t.tax_cap, i) + digit(PPM - 1, i)),",
+            )
+        ],
+        pl("tax_last_unit_of_each_term"),
+        "T = 1, no checks",
+    ),
+    (
+        "fee-floor-dropped",
+        [
+            (
+                TAXRS,
+                "floor(2 * BOUND_BITS + MIN_BITS, 2, t.fee_rate_lo, t.fee_floor)",
+                "floor(2 * BOUND_BITS + MIN_BITS, 2, t.fee_rate_lo, 0)",
+            )
+        ],
+        pl("tax_last_unit_of_each_term"),
+        "F = 6, no checks",
+    ),
+    (
+        "fee-rate-dropped",
+        [
+            (
+                TAXRS,
+                "floor(2 * BOUND_BITS + MIN_BITS, 2, t.fee_rate_lo, t.fee_floor)",
+                "floor(2 * BOUND_BITS + MIN_BITS, 2, 0, t.fee_floor)",
+            )
+        ],
+        pl("tax_last_unit_of_each_term"),
+        "F = 4, no checks",
+    ),
+    (
+        "row-7-end-carry-free",
+        [
+            (
+                REL,
+                "        s.evaleq(None, 0, i, i, None, &mut acc, rhs)?;\n    }\n    if let Some(x) = &t.tax {",
+                "        if i == 15 && h.tax.is_some() {\n            continue;\n        }\n        s.evaleq(None, 0, i, i, None, &mut acc, rhs)?;\n    }\n    if let Some(x) = &t.tax {",
+            )
+        ],
+        pl("tax_sum_of_2_64_rejected"),
+        "the sum is 2^64",
+    ),
+    (
+        "memo-hash-unbound",
+        [
+            (
+                REL,
+                "&len.to_be_bytes(), stmt]).squeeze(&mut h);",
+                "&len.to_be_bytes(), &if op == 16 { [&stmt[..608], &stmt[640..]].concat() } else { stmt.to_vec() }]).squeeze(&mut h);",
+            )
+        ],
+        pl("tax_block_word_changed_rejected"),
+        "header word 19",
+    ),
+    (
+        "length-check-dropped",
+        [(TAXRS, "if block.len() != 384 {", "if block.len() < 320 {")],
+        pl("terms_take_exactly_one_block").replace("--test tax", "--lib"),
+        "terms_take_exactly_one_block",
     ),
 ]
