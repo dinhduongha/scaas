@@ -576,6 +576,72 @@ fn published_request_signed_after_check() {
     assert!(!verified(&key, &moved, sig), "the check's positive control");
 }
 
+/// PQP-0114's published-request row: the chain, the token, the version, `k` and `kemPkHash`, each shown changed alone:
+/// refused, nothing signed.
+#[test]
+fn published_request_terms() {
+    if own().is_none() {
+        return;
+    }
+    let rows = Rows::load();
+    let w = wallet("pq_kat");
+    let key = w.ua_key(0x0108, 0, 0).unwrap();
+    let h = w.pqz_pool_spend(key.ua().unwrap()).unwrap();
+    let t = rows.token(PoolMatrix::Mds);
+    let reg = registered(&h, 1);
+    let r = record(&h, &t, 0, 1, 2, addr(&h, PoolMatrix::Mds, 1, 2), reg);
+    let sign = |s: &RequestShown| h.sign_payment_request(&key, &t, &r, &publish(reg, 0), s);
+    type Change = fn(&mut RequestShown);
+    let changes: [(&str, Change); 5] = [
+        ("chain", |s| s.chain_uid[0] ^= 1),
+        ("token", |s| s.token[0] ^= 1),
+        ("version", |s| s.version += 1),
+        ("k", |s| s.k += 1),
+        ("kemPkHash", |s| s.kem_pk_hash[0] ^= 1),
+    ];
+    #[cfg(feature = "vectors")]
+    let n = signatures();
+    for (what, change) in changes {
+        let mut s = shown(&r);
+        change(&mut s);
+        assert_eq!(code(sign(&s)), "Argument", "changed: {what}");
+    }
+    #[cfg(feature = "vectors")]
+    assert_eq!(signatures(), n, "nothing signed");
+    assert!(sign(&shown(&r)).is_ok(), "control");
+}
+
+/// On a group UA a request whose `kemPkHash` is zero is signed only once ZAP-0054's stated limit was shown; with the word set
+/// the shown terms name the key's hash and no limit is due (the control).
+#[test]
+fn published_request_zero_word_on_a_group_ua_shows_the_limit() {
+    if own().is_none() {
+        return;
+    }
+    let rows = Rows::load();
+    let t = rows.token(PoolMatrix::Mds);
+    let (a, b) = (wallet("pq_kat"), wallet("bip39_test"));
+    let ha = a.pqz_pool_spend(MSIG).unwrap();
+    let reg = registered(&ha, 1);
+    let (member, cosigner) = (
+        a.ua_key(0x0108, 0, 0).unwrap(),
+        b.ua_key(0x0108, 0, 0).unwrap(),
+    );
+    let a_k = addr(&ha, PoolMatrix::Mds, 1, 1);
+    for word in [[0; 32], reg] {
+        let r = record(&ha, &t, 0, 1, 1, a_k.clone(), word);
+        for limit in [false, true] {
+            let mut s = shown(&r);
+            s.zero_limit = limit;
+            let want = limit || word == reg;
+            let built = ha.sign_payment_request(&member, &t, &r, &publish(reg, 0), &s);
+            let co = cosigner.cosign_payment_request(&r, &reg, &s);
+            assert_eq!(built.is_ok(), want, "limit shown {limit}");
+            assert_eq!(co.is_ok(), want, "a cosigner, limit shown {limit}");
+        }
+    }
+}
+
 /// A published record whose `a_k` another seed derived for this UA: `Argument`, nothing signed.
 #[test]
 fn published_request_ak_of_other_seed_not_signed() {

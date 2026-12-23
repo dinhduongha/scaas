@@ -52,7 +52,7 @@ pub fn auditor(w: &Wallet, ua: Word, version: u64) -> PqzKeyHandle {
 
 pub struct Spender {
     pub w: Wallet,
-    h: PqzPoolSpend,
+    pub h: PqzPoolSpend,
     pub t: PqzPoolToken,
     path: TreePath,
     roots: Vec<Elem>,
@@ -119,7 +119,7 @@ impl Spender {
         }
     }
 
-    fn rules(&self) -> PqzPoolRules {
+    pub fn rules(&self) -> PqzPoolRules {
         PqzPoolRules {
             creator: false,
             association: false,
@@ -132,12 +132,12 @@ impl Spender {
         }
     }
 
-    /// A public withdraw with the link on: its link record.
-    pub fn withdraw(&self) -> PqzPoolLinkRecord {
-        let a = PqzPoolSpendArgs {
+    /// The deposit's spend on a token of `rules`.
+    pub fn args(&self, rules: PqzPoolRules, sender: PqzPoolSender) -> PqzPoolSpendArgs<'_> {
+        PqzPoolSpendArgs {
             token: &self.t,
             domain: &DOMAIN,
-            rules: self.rules(),
+            rules,
             note: PqzPoolNoteSpent {
                 path: &self.path,
                 roots: &self.roots,
@@ -149,21 +149,31 @@ impl Spender {
                 },
                 association: None,
             },
-            sender: sender(0xAB),
+            sender,
             fee: 11,
-            fee_l: 5,
+            fee_l: if rules.auditor_link { 5 } else { 0 },
             pass: None,
-        };
-        let b = self.h.prove_withdraw(&a, [0xEE; 32], 400).unwrap();
-        PqzPoolLinkRecord {
-            nullifier: history_digest(&b.op["nullifier"]),
-            salt: history_hex(&b.op["salt"]).try_into().unwrap(),
-            link_commit: history_digest(&b.op["linkCommit"]),
         }
+    }
+
+    /// A public withdraw with the link on: its link record.
+    pub fn withdraw(&self) -> PqzPoolLinkRecord {
+        let a = self.args(self.rules(), sender(0xAB));
+        let b = self.h.prove_withdraw(&a, [0xEE; 32], 400).unwrap();
+        link_record(&b.op)
     }
 
     /// The link of `rec` to the auditor's key `pk`, sent by `relayer`.
     pub fn link(&self, rec: &PqzPoolLinkRecord, pk: &[u8], relayer: u8) -> PqzPoolLinkBuilt {
+        self.link_by(rec, pk, sender(relayer))
+    }
+
+    pub fn link_by(
+        &self,
+        rec: &PqzPoolLinkRecord,
+        pk: &[u8],
+        sender: PqzPoolSender,
+    ) -> PqzPoolLinkBuilt {
         let record = key_record(pk, VERSION);
         self.h
             .prove_link(&PqzPoolLinkArgs {
@@ -178,9 +188,18 @@ impl Spender {
                     open_kem: None,
                     record: &record,
                 },
-                sender: sender(relayer),
+                sender,
             })
             .unwrap()
+    }
+}
+
+/// The link record the withdraw `op` leaves.
+pub fn link_record(op: &serde_json::Value) -> PqzPoolLinkRecord {
+    PqzPoolLinkRecord {
+        nullifier: history_digest(&op["nullifier"]),
+        salt: history_hex(&op["salt"]).try_into().unwrap(),
+        link_commit: history_digest(&op["linkCommit"]),
     }
 }
 

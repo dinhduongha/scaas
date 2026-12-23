@@ -4,6 +4,7 @@
 //! `pqz-ffi` never prepares itself on a first call. A verifier that could not run is this process's fault (`InternalFault`),
 //! never a refusal of the proof (`Argument`). UNAUDITED.
 use crate::wallet::{Error, Result};
+use pqz_ffi::stmt::PQZL_SPLIT_ID;
 use std::sync::OnceLock;
 
 /// `Ok` for a proof of `stmt` under relation `op`; `Argument` for any other; `InternalFault` when no verdict was reached.
@@ -15,6 +16,25 @@ pub(super) fn verified(op: u8, stmt: &[u8], proof: &[u8]) -> Result<()> {
         Ok(true) => Ok(()),
         Ok(false) => Err(Error::Argument),
         Err(pqz_ffi::NodeFault) => Err(Error::InternalFault),
+    }
+}
+
+/// [`verified`] for a disclosure's statement (ops 4, 5): the precompile's answer, and an opening token's split id, which only an
+/// `OFFCHAIN` token has (`pqz-offchain`'s rule). The pool's self-test is not its: `pqzl` has no circuit to make.
+pub(super) fn disclosed(op: u8, stmt: &[u8], proof: &[u8]) -> Result<()> {
+    #[cfg(feature = "vectors")]
+    fault(PqzPoolVerifierFault::Verify)?;
+    let input = pqz_ffi::stmt::input(op, stmt, proof);
+    let split = stmt.get(32..64) == Some(&PQZL_SPLIT_ID[..]);
+    let run = || match pqz_ffi::decode(&input) {
+        Err(_) => Ok(false),
+        Ok(_) if split => pqz_ffi::pqzl::verify_fast(op, stmt, proof),
+        Ok(_) => pqz_ffi::verify_input(&input),
+    };
+    match std::panic::catch_unwind(run) {
+        Ok(Ok(true)) => Ok(()),
+        Ok(Ok(false)) | Err(_) => Err(Error::Argument),
+        Ok(Err(pqz_ffi::NodeFault)) => Err(Error::InternalFault),
     }
 }
 

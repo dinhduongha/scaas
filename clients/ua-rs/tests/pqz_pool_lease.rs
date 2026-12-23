@@ -107,7 +107,7 @@ const GIVEN: &[(&str, &str, &str)] = &[
     ),
     (
         "deposit.rs",
-        "prove_deposit_complete",
+        "completed",
         "Ok(PqzPoolDepositComplete{stmt,proof,note_in,leaf,})",
     ),
     (

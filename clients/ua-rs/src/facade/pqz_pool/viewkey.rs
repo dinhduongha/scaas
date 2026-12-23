@@ -49,7 +49,8 @@ const ENTRY: usize = 60;
 pub const POOL_VIEW_KEY_MAX: usize =
     HEAD + 32 + 2 + ENTRY * POOL_VIEW_DEDICATIONS_MAX + 2 + 8 * POOL_VIEW_KNOWN_VERSIONS_MAX + 32;
 const CHECK_TAG: &[u8] = b"SCAAS-PQZ-POOL-VIEWKEY-V2";
-/// The step that publishes a family-2 version: a shared or full key imports only where one its root rebuilds is listed.
+/// The step that publishes a family-2 version: a shared or full key imports only where one its root rebuilds is listed, a
+/// per-version key only where its own is.
 const PUBLISH_STEP: &str = "pqz_anon_publish_kem";
 
 thread_local! {
@@ -94,8 +95,9 @@ pub struct PqzPoolKemRead<'a> {
 }
 
 /// An export's terms (PQP-0114's view key row): the tier, scope and version, the UA, the entries and `knownVersions` the
-/// bytes carry, their `check` (all 32 bytes shown), and for a shared or full key the step that makes it importable (it
-/// imports on no chain whose registry lists no family-2 version its root rebuilds).
+/// bytes carry, their `check` (all 32 bytes shown), and, for every form, the step that makes the bytes importable (they import
+/// on no chain whose registry lists no family-2 version their KEM material rebuilds; PQP-0126's Change of 2026-12-22). Whether
+/// one is registered is not known here: the notice is the SDK's.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PqzPoolViewTerms {
     pub tier: u8,
@@ -273,7 +275,7 @@ fn export(
         dedications: ask.dedications.to_vec(),
         known_versions: ask.known_versions.map(<[u64]>::to_vec),
         check,
-        publish_step: (scope == 0).then_some(PUBLISH_STEP),
+        publish_step: Some(PUBLISH_STEP),
     };
     let bytes = match ask.confirmed {
         None => None,

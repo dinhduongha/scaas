@@ -40,13 +40,15 @@ use super::request::{
 };
 use super::slot::Leased;
 use super::tree::{pool_dom, root_known, sink_key, TreePath, Trees};
-use super::typed::{payee_terms, PqzPoolDomain};
+use super::typed::{digest_elem, payee_terms, PqzPoolDomain};
 use super::wire::PqzPoolRequest;
 use super::PqzPoolSpend;
 use crate::facade::pqz::{PqzKey, SinkCredit};
 use crate::facade::pqz_pack::pack;
 use crate::wallet::entries::abi_encode;
-use crate::wallet::{pool_digest, pqz_pool_typed_data, to_hex, Error, PqzPoolPayee, Result};
+use crate::wallet::{
+    encode_atom, pool_digest, pqz_pool_typed_data, to_hex, Error, PqzPoolPayee, Result,
+};
 use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
 use pqz_ffi::stmt::pool::{
     op_tag, Amount, Body, Flags, Header, NoteOut, PoolName, PoolStmt, Withdraw, WithdrawHidden,
@@ -601,8 +603,14 @@ pub(super) fn coeffs(b: &[u8]) -> Vec<u64> {
         .collect()
 }
 
+/// `openingsHash` of an opening token's payout: its two openings' hash.
+pub(super) fn openings_hash(to: &Value, auditor: &Value) -> Result<Word> {
+    let b = abi_encode(&["PqzOpening", "PqzOpening"], &[to, auditor])?;
+    Ok(crate::keccak256(&b))
+}
+
 /// `{mlkemCt, x25519Eph, sealedSeed}` of an opening's bytes; the empty form without one.
-fn opening_fields(o: Option<&[u8]>) -> Result<Value> {
+pub(super) fn opening_fields(o: Option<&[u8]>) -> Result<Value> {
     let (ct, eph, sealed) = match o {
         None => (&[][..], &[0; 32][..], &[][..]),
         Some(o) => {
@@ -628,10 +636,7 @@ impl PqzPoolOutput {
         };
         let hash = match to {
             None => [0; 32],
-            Some(_) => crate::keccak256(&abi_encode(
-                &["PqzOpening", "PqzOpening"],
-                &[&out.opening_to, &out.opening_auditor],
-            )?),
+            Some(_) => openings_hash(&out.opening_to, &out.opening_auditor)?,
         };
         Ok((out, hash))
     }
@@ -682,13 +687,18 @@ enum Paid<'a> {
     },
     Hidden {
         key_version: u64,
-        pk_r: &'a [u8],
-        pk_a: Option<&'a [u8]>,
-        u: &'a [u8],
-        v_r: &'a [u8],
-        v_a: Option<&'a [u8]>,
+        ct: PaidCt<'a>,
         openings_hash: Word,
     },
+}
+
+/// A hidden payout's keys and ciphertext as a statement holds them, 64-bit lanes; the auditor's two both or neither.
+pub(super) struct PaidCt<'a> {
+    pub(super) pk_r: &'a [u8],
+    pub(super) pk_a: Option<&'a [u8]>,
+    pub(super) u: &'a [u8],
+    pub(super) v_r: &'a [u8],
+    pub(super) v_a: Option<&'a [u8]>,
 }
 
 impl Terms<'_> {
@@ -702,93 +712,155 @@ impl Terms<'_> {
             "salt": to_hex(&s.salt), "recipient": to_hex(&self.recipient), "relayer": to_hex(&self.sender.relayer),
             "fee": self.fee, "feeRecipient": to_hex(&self.sender.fee_recipient), "delivery": self.delivery,
             "validUntilBlock": self.sender.valid_until_block});
-        let mut f = Flags {
-            a: self.rules.association,
-            c: self.rules.creator,
-            l: self.rules.auditor_link,
-            u: false,
-        };
         if !matches!(paid, Paid::Hidden { .. }) {
             let (lc, fee_l) = self.link.unwrap_or((ZERO, 0));
             op["aspRoot"] = pool_digest(&self.asp_root.unwrap_or(ZERO));
             op["linkCommit"] = pool_digest(&lc);
             op["feeL"] = fee_l.into();
         }
-        let open = |amount| {
-            Body::Withdraw(Withdraw {
-                pi: h.pi,
-                root: self.root,
-                asp_root: self.asp_root,
-                nf: s.nf,
-                change_leaf: s.change_leaf,
-                v_memo_salt: memo,
-                amount,
-                fee: self.fee,
-                link: self.link,
-            })
-        };
-        let (name, tag, body) = match paid {
+        let (name, out) = match paid {
             Paid::Public(w) => {
                 op["amount"] = (*w).into();
-                (
-                    "PqzPoolWithdraw",
-                    PoolName::Withdraw,
-                    open(Amount::Public(*w)),
-                )
+                ("PqzPoolWithdraw", None)
             }
             Paid::StepA { cw, w_memo, fee_b } => {
                 op["cw"] = pool_digest(cw);
                 op["wMemo"] = to_hex(w_memo).into();
                 op["feeB"] = (*fee_b).into();
-                let amount = Amount::Commit {
-                    cw: *cw,
-                    fee_b: *fee_b,
-                };
-                (
-                    "PqzPoolWithdrawStepA",
-                    PoolName::WithdrawCommit,
-                    open(amount),
-                )
+                ("PqzPoolWithdrawStepA", None)
             }
             Paid::Hidden {
                 key_version,
-                pk_r,
-                pk_a,
-                u,
-                v_r,
-                v_a,
+                ct,
                 openings_hash,
             } => {
                 op["recipientKeyVersion"] = (*key_version).into();
                 op["openingsHash"] = to_hex(openings_hash).into();
-                f = Flags {
-                    a: false,
-                    l: false,
-                    u: pk_a.is_some(),
-                    ..f
-                };
-                let body = Body::WithdrawHidden(WithdrawHidden {
-                    pi: h.pi,
-                    root: self.root,
-                    nf: s.nf,
-                    change_leaf: s.change_leaf,
-                    v_memo_salt: memo,
-                    fee: self.fee,
-                    pk_r: coeffs(pk_r),
-                    pk_a: pk_a.map(coeffs),
-                    u: coeffs(u),
-                    v_r: lanes(v_r)?,
-                    v_a: v_a.map(lanes).transpose()?,
-                });
-                ("PqzPoolWithdrawHidden", PoolName::WithdrawHidden, body)
+                ("PqzPoolWithdrawHidden", Some(ct))
             }
         };
-        let stmt = PoolStmt {
-            header: header(t, self.chain_id, (tag, f), name, &op)?,
-            body,
-        };
-        Ok((op, stmt.encode().map_err(|_| Error::Argument)?))
+        let stmt = withdraw_statement(t, self.chain_id, h, &self.rules, name, &op, out)?;
+        Ok((op, stmt))
     }
+}
+
+/// A `uint64` field of a struct's message.
+pub(super) fn number(m: &Value, name: &str) -> Result<u64> {
+    let w = encode_atom("uint64", m.get(name))?;
+    let [.., n] = w.as_chunks::<8>().0 else {
+        return Err(Error::Argument);
+    };
+    Ok(u64::from_be_bytes(*n))
+}
+
+/// The statement of the withdraw `op`, the struct `name`, under the token's `rules`: every word from the struct and `out`, a hidden
+/// payout's keys and ciphertext. The prover's builder and a verifier request's (`verdict`).
+pub(super) fn withdraw_statement(
+    t: &PqzPoolToken,
+    chain_id: Word,
+    h: &Hash,
+    rules: &PqzPoolRules,
+    name: &str,
+    op: &Value,
+    out: Option<&PaidCt<'_>>,
+) -> Result<Vec<u8>> {
+    let el = |k: &str| digest_elem(op.get(k).ok_or(Error::Argument)?);
+    let memo = if rules.creator {
+        let [v0, v1, ..] = el("vMemo")?;
+        let salt = *encode_atom("bytes16", op.get("salt"))?
+            .first_chunk()
+            .ok_or(Error::Argument)?;
+        Some(([v0, v1], salt_words(h.set, &salt)))
+    } else {
+        None
+    };
+    let mut f = Flags {
+        a: rules.association,
+        c: rules.creator,
+        l: rules.auditor_link,
+        u: false,
+    };
+    let (root, nf, change_leaf) = (el("root")?, el("nullifier")?, el("changeLeaf")?);
+    let fee = number(op, "fee")?;
+    let (tag, body) = match (name, out) {
+        ("PqzPoolWithdraw" | "PqzPoolWithdrawStepA", None) => {
+            let (tag, amount) = if name == "PqzPoolWithdraw" {
+                (PoolName::Withdraw, Amount::Public(number(op, "amount")?))
+            } else {
+                let (cw, fee_b) = (el("cw")?, number(op, "feeB")?);
+                (PoolName::WithdrawCommit, Amount::Commit { cw, fee_b })
+            };
+            let body = Withdraw {
+                pi: h.pi,
+                root,
+                asp_root: f.a.then(|| el("aspRoot")).transpose()?,
+                nf,
+                change_leaf,
+                v_memo_salt: memo,
+                amount,
+                fee,
+                link: f
+                    .l
+                    .then(|| Ok::<_, Error>((el("linkCommit")?, number(op, "feeL")?)))
+                    .transpose()?,
+            };
+            (tag, Body::Withdraw(body))
+        }
+        ("PqzPoolWithdrawHidden", Some(c)) => {
+            (f.a, f.l, f.u) = (false, false, c.pk_a.is_some());
+            let body = WithdrawHidden {
+                pi: h.pi,
+                root,
+                nf,
+                change_leaf,
+                v_memo_salt: memo,
+                fee,
+                pk_r: coeffs(c.pk_r),
+                pk_a: c.pk_a.map(coeffs),
+                u: coeffs(c.u),
+                v_r: lanes(c.v_r)?,
+                v_a: c.v_a.map(lanes).transpose()?,
+            };
+            (PoolName::WithdrawHidden, Body::WithdrawHidden(body))
+        }
+        _ => return Err(Error::Argument),
+    };
+    let stmt = PoolStmt {
+        header: header(t, chain_id, (tag, f), name, op)?,
+        body,
+    };
+    stmt.encode().map_err(|_| Error::Argument)
+}
+
+/// Op 11's statement of the struct `op`, `cw` its record's.
+pub(super) fn step_b_statement(
+    t: &PqzPoolToken,
+    chain_id: Word,
+    h: &Hash,
+    op: &Value,
+    cw: &Elem,
+    c: &PaidCt<'_>,
+) -> Result<Vec<u8>> {
+    let f = Flags {
+        a: false,
+        c: false,
+        l: false,
+        u: c.pk_a.is_some(),
+    };
+    let tag = (PoolName::NoteOut, f);
+    let stmt = PoolStmt {
+        header: header(t, chain_id, tag, "PqzPoolWithdrawStepB", op)?,
+        body: Body::NoteOut(NoteOut {
+            pi: h.pi,
+            cw: *cw,
+            pk_r: coeffs(c.pk_r),
+            pk_a: c.pk_a.map(coeffs),
+            u: coeffs(c.u),
+            v_r: lanes(c.v_r)?,
+            v_a: c.v_a.map(lanes).transpose()?,
+        }),
+    };
+    stmt.encode().map_err(|_| Error::Argument)
 }
 
 /// Step B's `(struct, statement)` for the record's `nf` and `cw`.
@@ -804,11 +876,7 @@ fn step_b_build(
 ) -> Result<(Value, Vec<u8>)> {
     let Paid::Hidden {
         key_version,
-        pk_r,
-        pk_a,
-        u,
-        v_r,
-        v_a,
+        ct,
         openings_hash,
     } = paid
     else {
@@ -817,31 +885,8 @@ fn step_b_build(
     let op = json!({"chainUid": to_hex(&t.chain_uid), "token": to_hex(&t.token), "nullifier": pool_digest(nf),
         "recipientKeyVersion": key_version, "openingsHash": to_hex(openings_hash), "relayer": to_hex(&sender.relayer),
         "feeRecipient": to_hex(&sender.fee_recipient), "validUntilBlock": sender.valid_until_block});
-    let f = Flags {
-        a: false,
-        c: false,
-        l: false,
-        u: pk_a.is_some(),
-    };
-    let stmt = PoolStmt {
-        header: header(
-            t,
-            chain_id,
-            (PoolName::NoteOut, f),
-            "PqzPoolWithdrawStepB",
-            &op,
-        )?,
-        body: Body::NoteOut(NoteOut {
-            pi: h.pi,
-            cw: *cw,
-            pk_r: coeffs(pk_r),
-            pk_a: pk_a.map(coeffs),
-            u: coeffs(u),
-            v_r: lanes(v_r)?,
-            v_a: v_a.map(lanes).transpose()?,
-        }),
-    };
-    Ok((op, stmt.encode().map_err(|_| Error::Argument)?))
+    let stmt = step_b_statement(t, chain_id, h, &op, cw, ct)?;
+    Ok((op, stmt))
 }
 
 /// The witnesses, each built at the prover's call and wiped by its own drop.
@@ -1006,7 +1051,7 @@ impl PqzPoolPayTo<'_> {
 
 impl PqzPoolRules {
     /// The rules agreed on, consistent with PQP-0003, and of the form `form` where the command has one.
-    fn check(&self, form: Option<u8>) -> Result<()> {
+    pub(super) fn check(&self, form: Option<u8>) -> Result<()> {
         agreed(self.reads_agreed)?;
         let merged = match self.withdraw_form {
             1 => true,
@@ -1372,11 +1417,13 @@ fn paid_to<'a>(
     let (key_version, pk_r, pk_a) = keys.stated();
     Ok(Paid::Hidden {
         key_version,
-        pk_r,
-        pk_a,
-        u: &p.enc.u[..],
-        v_r: p.enc.vs.first().ok_or(Error::InternalFault)?,
-        v_a: p.enc.vs.get(1).map(|v| &v[..]),
+        ct: PaidCt {
+            pk_r,
+            pk_a,
+            u: &p.enc.u[..],
+            v_r: p.enc.vs.first().ok_or(Error::InternalFault)?,
+            v_a: p.enc.vs.get(1).map(|v| &v[..]),
+        },
         openings_hash,
     })
 }

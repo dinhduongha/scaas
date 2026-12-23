@@ -2775,6 +2775,55 @@ pub fn check_authorization_current(
         UAError::Unauthorized,
     )
 }
+/// PQP-0099: the slot signatures of `parts` that count, for the `msig` whose first structure is `key_data` at the version `tag`
+/// names: each at an enabled slot `accepted` there and verifying alone, one a slot (the first handed), by index, the shortest
+/// prefix whose weight reaches the threshold. `None`: they do not reach it. A part is judged as [`check_authorization_current`]
+/// judges a slot, over the same structure with that slot's weight as its threshold.
+#[cfg(feature = "pqz")]
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn msig_prefix(
+    key_data: &[u8],
+    purpose: &[u8; 32],
+    digest: &[u8; 32],
+    tag: &[u8],
+    parts: &[MemberSig],
+    domain: &Domain,
+    members: &Members,
+    at: &MsigAt,
+    accepted: &Accepted,
+) -> Result<Option<Vec<MemberSig>>> {
+    let ua = derive_ua(0x0120, key_data, false)?;
+    let md = member_digest(&ua, &ua_message(0x0120, purpose, digest)?);
+    let cx = Cx { members, at };
+    let (d, en) = cx.tagged(&ua, key_data, tag)?;
+    let s = MsigStructure::from_key_data(&d)?;
+    let rows: Vec<_> = s.members.iter().map(|m| (m.kind, m.id, m.weight)).collect();
+    let mut kept = std::collections::BTreeMap::new();
+    for p in parts {
+        let Some(m) = s.members.get(usize::from(p.index)) else {
+            continue;
+        };
+        if kept.contains_key(&p.index) {
+            continue;
+        }
+        let alone = encode_msig(m.weight, &rows);
+        let bits = Bits::new(Some(accepted));
+        let one = std::slice::from_ref(p);
+        // a part that cannot be judged (a member's key or structure not found) is dropped as one that does not verify
+        if auth_ok(&ua, &alone, &en, &md, one, domain, &cx, &bits).unwrap_or(false) {
+            kept.insert(p.index, (p, m.weight));
+        }
+    }
+    let (mut sum, mut out) = (0u32, vec![]);
+    for (p, w) in kept.into_values() {
+        out.push(p.clone());
+        sum += u32::from(w);
+        if sum >= u32::from(s.threshold) {
+            return Ok(Some(out));
+        }
+    }
+    Ok(None)
+}
 /// `requirePortable(ua, purpose, digest, sig)` / `requirePortableApp` of the record `(kind, key_data)` (UARegistryCoreLib
 /// `_portable`; scaas-sdk spec §12.2, review r2 R7), on the target registry's state: never the registration's `pop`; a single key
 /// `signature` only (its kind's check, a surplus-form kind's minimal form); an `msig` `members` over its structure at the version its

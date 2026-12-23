@@ -113,7 +113,7 @@ pub struct PqzPoolLinkBuilt {
 
 /// `linkHash = keccak256(abi.encode(PqzPoolLink(u, v)))` of the stored forms (PQP-0029): the struct's offset, then its
 /// fields.
-fn link_hash(u: &[u8], v: &[u8]) -> Result<[u8; 32]> {
+pub(super) fn link_hash(u: &[u8], v: &[u8]) -> Result<[u8; 32]> {
     let mut offset = [0u8; 32];
     offset[31] = 32;
     let fields = abi_encode(&["bytes", "bytes"], &[&to_hex(u).into(), &to_hex(v).into()])?;

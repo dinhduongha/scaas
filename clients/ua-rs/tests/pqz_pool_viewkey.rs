@@ -862,8 +862,7 @@ fn import_returns_the_check() {
 }
 
 /// A full key of a UA for which the seed made no family-2 version: the export's terms name the step that makes it
-/// importable (a per-version key's none); the import is refused while the registry lists none, and imports once version
-/// 1 is published.
+/// importable; the import is refused while the registry lists none, and imports once version 1 is published.
 #[test]
 fn full_export_of_ua_without_family2_version() {
     let w = wallet("pq_kat");
@@ -871,14 +870,6 @@ fn full_export_of_ua_without_family2_version() {
     let k = [1u64];
     let (t, b) = H::S(&s).confirmed(2, None, &[], Some(&k)).unwrap();
     assert_eq!(t.publish_step, Some("pqz_anon_publish_kem"));
-    let (ts, _) = H::S(&s).confirmed(1, None, &[], Some(&k)).unwrap();
-    assert_eq!(
-        ts.publish_step,
-        Some("pqz_anon_publish_kem"),
-        "the shared form"
-    );
-    let (tv, _) = H::S(&s).confirmed(1, Some(1), &[], None).unwrap();
-    assert_eq!(tv.publish_step, None);
     assert_eq!(
         code(w.pqz_pool_view_import(&b, ua(), CHAIN, &agreed(&[]))),
         "Argument"
@@ -891,6 +882,55 @@ fn full_export_of_ua_without_family2_version() {
         .pqz_pool_view_import(&b, ua(), CHAIN, &agreed(&published))
         .unwrap();
     assert_eq!((i.tier, i.rebuilt), (2, vec![1]));
+}
+
+/// PQP-0126's Change of 2026-12-22: the terms of each of the three exportable forms name the step that makes the bytes
+/// importable, and no byte moves (each form's are its row's).
+#[test]
+fn export_terms_name_the_publish_step_for_every_form() {
+    let w = wallet("pq_kat");
+    let s = w.pqz_pool_spend(ua()).unwrap();
+    for n in ["full/default", "shared/default", "version/1"] {
+        let r = row("viewKeys", n);
+        let (k, d) = (known(&r), deds(&r["dedications"]));
+        let tier = r["tier"].as_u64().unwrap() as u8;
+        let (t, b) = H::S(&s)
+            .confirmed(tier, version(&r), &d, k.as_deref())
+            .unwrap();
+        assert_eq!(t.publish_step, Some("pqz_anon_publish_kem"), "{n}");
+        assert_eq!(hx(&b), r["bytes"].as_str().unwrap(), "{n}");
+    }
+}
+
+/// The step is a term the caller confirms: a per-version export confirmed on terms without it, or naming another, gives no
+/// bytes; the same terms with it do (the control).
+#[test]
+fn export_refused_when_the_confirmed_step_differs() {
+    let w = wallet("pq_kat");
+    let s = w.pqz_pool_spend(ua()).unwrap();
+    let ask = ViewKeyAsk {
+        tier: 1,
+        version: Some(1),
+        dedications: &[],
+        known_versions: None,
+        confirmed: None,
+    };
+    let t = s.view_key_export(&ask).unwrap().terms;
+    let of = |step| {
+        let c = PqzPoolViewTerms {
+            publish_step: step,
+            ..t.clone()
+        };
+        s.view_key_export(&ViewKeyAsk {
+            confirmed: Some(&c),
+            ..ask
+        })
+    };
+    for step in [None, Some("pqz_anon_request")] {
+        assert_eq!(code(of(step)), "PolicyRefused", "step {step:?}");
+    }
+    let step = t.publish_step;
+    assert!(of(step).unwrap().bytes.is_some(), "control");
 }
 
 /// One export in every pool build (F-4): each row's inputs exported by this build's spend handle give the shared row's

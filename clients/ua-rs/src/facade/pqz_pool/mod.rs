@@ -11,7 +11,9 @@
 //! the deposits ([`deposit`], PQP-0020, PQP-0021, PQP-0024); Task 14: the withdraws ([`withdraw`], PQP-0026 to PQP-0028) and
 //! a kept entry's open ([`kept`], PQP-0112); Task 15: the ragequit and the link ([`exit`], PQP-0030, PQP-0036); Task 16:
 //! `poolScan`, the kept entries' seal and recheck, the SDK's own records ([`read`], PQP-0112); Task 17: `poolRecover` ([`recover`], PQP-0112, PQP-0091); Task 18: `poolImport` ([`read`], PQP-0092);
-//! Task 19: `poolLinkRead` ([`link`], PQP-0036, PQP-0112) and the pool verifier with its self-test ([`verify`], PQP-0051).
+//! Task 19: `poolLinkRead` ([`link`], PQP-0036, PQP-0112) and the pool verifier with its self-test ([`verify`], PQP-0051);
+//! Task 20: step 1's relayed envelope and the exclusion ([`relayed`], PQP-0114); Task 21: the verifier request and the verdict's
+//! assembly ([`verdict`], PQP-0113, PQP-0099).
 //! PQZ ≠ Zether. UNAUDITED.
 
 mod custody;
@@ -25,10 +27,12 @@ mod link;
 mod prove;
 mod read;
 mod recover;
+mod relayed;
 mod request;
 mod slot;
 pub mod tree;
 mod typed;
+mod verdict;
 mod verify;
 mod viewkey;
 mod wire;
@@ -97,6 +101,7 @@ pub use recover::{
     PqzPoolRecoverRead, PqzPoolRecovered, PqzPoolRecoveredLine, PqzPoolSpendWords,
     PqzPoolSpentNote, PqzPoolWaits, POOL_RECOVER_BLOBS_MAX,
 };
+pub use relayed::{sign_envelope, sign_exclude, PqzPoolStep1Ref};
 #[cfg(feature = "vectors")]
 pub use request::vectors_pqz_pool_published_pieces;
 pub use request::{
@@ -107,6 +112,11 @@ pub use request::{
 pub use slot::{vectors_pqz_pool_pause_at, PqzPoolUse};
 pub(crate) use slot::{Held, Leased};
 pub use typed::{sign_asp_root, sign_ragequit, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};
+pub use verdict::{
+    assemble_verdict, pqz_request_id, sign_verify_request, verify_request_typed_data,
+    PqzPoolOwnNote, PqzPoolPayoutWords, PqzPoolRecordWords, PqzPoolVerifier, PqzPoolVerifyClass,
+    PqzPoolVerifyOf, PqzPoolVerifyShown,
+};
 #[cfg(feature = "vectors")]
 pub use verify::{vectors_pqz_pool_verifier, PqzPoolVerifierFault};
 pub(crate) use viewkey::view_import;

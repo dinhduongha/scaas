@@ -403,7 +403,8 @@ const POOL_ROOT: Word = [
     0x99, 0x7b, 0x26, 0x7b, 0x15, 0x21, 0x88, 0x52, 0x16, 0x82, 0x9d, 0xbe, 0x1f, 0x28, 0xe2, 0xdd,
     0xf1, 0x0c, 0x1e, 0x4e, 0x8d, 0x7d, 0x36, 0x05, 0xae, 0x7d, 0x1a, 0x67, 0x7a, 0x88, 0x51, 0x00,
 ];
-const POOL_SPENDS: u64 = 129;
+pub(super) const POOL_SPENDS: u64 = 129;
+pub(super) const POOL_STEP_A: u64 = 130;
 pub(super) const POOL_LINKS: u64 = 135;
 
 /// `PqzCore.INLINE_MAX`, `INLINE_MAX_PQZH` (op 7 of a PQZH token), the `MAT` flag (`acc` in `accWords`).
@@ -1207,12 +1208,19 @@ struct Entry {
 /// The blob and the auditor epoch of a pool payout, from its spend record's first word (`outBlob ‖ auditorEpoch ‖ w`) at
 /// `nullifierKey`'s own slot; `w` is 0 beside a blob.
 fn payout(f: &Fields<'_>) -> Result<(Word, u64)> {
-    let w = f.word("spendWord")?;
-    only_low(&w, 24)?;
-    if f.word("spendSlot")? != pool_slot(&f.word("nullifierKey")?, POOL_SPENDS) {
+    payout_at(
+        &f.word("nullifierKey")?,
+        &f.word("spendSlot")?,
+        &f.word("spendWord")?,
+    )
+}
+
+fn payout_at(key: &Word, slot: &Word, w: &Word) -> Result<(Word, u64)> {
+    only_low(w, 24)?;
+    if *slot != pool_slot(key, POOL_SPENDS) {
         return Err(Error::Argument);
     }
-    Ok((addr(&lo_addr(&w, 0)?), lo_u64(&w, 20, 4)?))
+    Ok((addr(&lo_addr(w, 0)?), lo_u64(w, 20, 4)?))
 }
 
 fn entry(f: &Fields<'_>, blobs: &mut Blobs) -> Result<Entry> {
@@ -1250,7 +1258,12 @@ fn entry_at(ptr: &Word, entry_ref: Word, blobs: &mut Blobs) -> Result<Entry> {
     only_low(ptr, 20)?;
     let d = blobs.data(&lo_addr(ptr, 0)?)?;
     let t = super::pqz_path::tail(d)?;
-    let r = d.get(..t.r_len).ok_or(Error::Argument)?.to_vec();
+    entry_of(d, t.r_len, &t, entry_ref)
+}
+
+/// The entry of the op blob's data `d` whose `R` is `r_len` long and whose tail is `t`.
+fn entry_of(d: &[u8], r_len: usize, t: &super::pqz_path::Tail, entry_ref: Word) -> Result<Entry> {
+    let r = d.get(..r_len).ok_or(Error::Argument)?.to_vec();
     // `PqzCore._bundleShape`, exactly one fit (Fable P3-6)
     let (g, m, aud) = super::pqz_path::bundle_shape(r.len(), PKP, VP)?;
     let kv_a = if aud {
@@ -1343,6 +1356,112 @@ pub(super) fn auditor_slot(w: &Word, at: u64) -> Result<Word> {
     } else {
         crate::keccak256(&[u64_word(at), slot_add(&PQZ_ROOT, 25)].concat())
     })
+}
+
+/// A pool payout's one leg as the token reads it for a disclosure (`PqzCore.disclosureBuffer`; pqz-pool L3 Task 21), from raw
+/// words: whose it is, never who asks. Public data, no key.
+pub(super) struct PaidLeg {
+    pub(super) receiver: Word,
+    /// The auditor of the payout's epoch, where the blob has its copies.
+    pub(super) auditor: Option<Word>,
+    /// The token carries openings (`pqzOpening`).
+    pub(super) opening: bool,
+    /// The scope of the PQZ keys the token reads (1 `registry`, 2 `offchain-shared`, 3 `offchain-token`).
+    pub(super) scope: u8,
+    e: Entry,
+}
+
+impl PaidLeg {
+    /// `key`, `slot` and `word`: the nullifier key, the slot of its spend record and the word there; `code` the SSTORE2 code read
+    /// at that word's pointer; `mode` the token's slot 0; `at` and `auditor` the auditor's slot and UA, read only with the copies.
+    pub(super) fn of(
+        [key, slot, word]: [&Word; 3],
+        code: &[u8],
+        mode: &Word,
+        [at, auditor]: [&Word; 2],
+    ) -> Result<PaidLeg> {
+        let (ptr, epoch) = payout_at(key, slot, word)?;
+        let d = match code.split_first() {
+            Some((0, d)) if ptr != [0; 32] => d,
+            _ => return Err(Error::Argument),
+        };
+        only_low(mode, 30)?;
+        let flag = |i| match lo_u64(mode, i, 1)? {
+            0 => Ok(false),
+            1 => Ok(true),
+            _ => Err(Error::Argument),
+        };
+        let (offchain, own_key, opening) = (flag(22)?, flag(24)?, flag(25)?);
+        let t = super::pqz_path::tail(d)?;
+        // `PqzCore.rOf`: an opening token keeps `P(u_f)` and one opening per reader beside `P(v_f)`
+        let more = if opening {
+            PKP + t.kv.len() * crate::pqz3k::OPENING
+        } else {
+            0
+        };
+        let r_len = t.r_len.checked_sub(more).ok_or(Error::Argument)?;
+        let e = entry_of(d, r_len, &t, [0; 32])?;
+        if e.m != 1 {
+            return Err(Error::Argument);
+        }
+        if e.aud && *at != auditor_slot(mode, epoch)? {
+            return Err(Error::Argument);
+        }
+        Ok(PaidLeg {
+            receiver: e.owner(0)?,
+            auditor: e.aud.then_some(*auditor),
+            opening,
+            scope: match (offchain, own_key) {
+                (false, _) => 1,
+                (true, false) => 2,
+                (true, true) => 3,
+            },
+            e,
+        })
+    }
+
+    /// `(op, statement)` of the leg's disclosure of `amount` under `kind` (`OpeningKind`) against the key `pk` of its owner, `at` the
+    /// statement's chain id, chain UID, token, registry and entry reference. `PqzSetMismatch` for an `id` the token's proof system
+    /// is not.
+    pub(super) fn disclosure(
+        &self,
+        id: &Word,
+        at: [Word; 5],
+        amount: u64,
+        kind: u8,
+        pk: &[u8],
+    ) -> Result<(u8, Vec<u8>)> {
+        let form = match kind {
+            0 => Form::DiscloseSender,
+            1 => Form::DiscloseReceiver,
+            2 => Form::DiscloseAuditor,
+            _ => return Err(Error::Argument),
+        };
+        if self.opening != (*id == PQZL_SPLIT_ID) {
+            return Err(Error::PqzSetMismatch);
+        }
+        if !self.opening {
+            system(id)?;
+        }
+        let mut words = Disclose::words(form, id);
+        for (w, x) in words
+            .iter_mut()
+            .skip(2)
+            .zip(at.into_iter().chain([u64_word(amount)]))
+        {
+            *w = x;
+        }
+        let ct = self.e.ct(0, kind == 2)?;
+        let (u, v) = ct.split_at_checked(PK_BYTES).ok_or(Error::Argument)?;
+        let stmt = Stmt::Disclose(Disclose {
+            form,
+            words,
+            pk: pk_ref(pk)?,
+            u,
+            v,
+        });
+        Ok((form.op(), stmt.encode().map_err(|_| Error::Argument)?))
+    }
 }
 
 /// The first slot of the record `key` in the pool's mapping `map` (`PqzPoolStore.Layout`).

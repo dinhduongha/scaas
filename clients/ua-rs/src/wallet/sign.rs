@@ -202,9 +202,19 @@ pub(crate) fn pool_request(
     kind: u16,
     digest: &[u8; 32],
 ) -> Result<SignRequest> {
+    checked_request(&family.purpose()?, kind, digest)
+}
+
+/// [`pool_request`] under the purpose tag named: a checked call's own (the pool's, the verifier request's).
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(super) fn checked_request(
+    purpose: &[u8; 32],
+    kind: u16,
+    digest: &[u8; 32],
+) -> Result<SignRequest> {
     Ok(request(
         kind,
-        ua_message(kind, &family.purpose()?, digest)?,
+        ua_message(kind, purpose, digest)?,
         SigRole::Authorization,
     ))
 }
