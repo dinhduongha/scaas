@@ -363,6 +363,13 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
     // bit 23 `TAX` (pay-meta-tax spec §6.2): the one PERCENT rate, the recipient
     ("UASetTaxRate", "mtxSetTaxRate", GR, "bytes32 from,address target,uint32 ratePpm,bytes32 chainUid,E", ""),
     ("UASetTaxRecipient", "mtxSetTaxRecipient", GR, "bytes32 from,address target,bytes32 taxRecipient,bytes32 chainUid,E", ""),
+    // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 12, 13)
+    ("UASetConfTaxClass", "mtxSetConfTaxClass", GR, "bytes32 from,address target,uint8 taxClass,uint8 taxMode,uint32 rateMinPpm,uint32 rateMaxPpm,bool capped,uint64 floor,bytes32 chainUid,E", ""),
+    ("UARetireConfTaxClass", "mtxRetireConfTaxClass", GR, "bytes32 from,address target,uint8 taxClass,bytes32 chainUid,E", ""),
+    ("UASetConfMinAmt", "mtxSetConfMinAmt", GR, "bytes32 from,address target,uint64 minAmt,bytes32 chainUid,E", ""),
+    ("UASetConfFeeFloors", "mtxSetConfFeeFloors", GR, "bytes32 from,address target,uint32 feeRatePpm,uint64 feeFloor,bytes32 chainUid,E", ""),
+    ("UASetConfTaxAccount", "mtxSetConfTaxAccount", GR, "bytes32 from,address target,bytes32 account,bytes32 chainUid,E", ""),
+    ("UASetTaxAccountOf", "mtxSetTaxAccountOf", GR, "bytes32 from,address target,bytes32 seller,bytes32 account,bytes32 chainUid,E", ""),
     // group 3f (spec §4.2): the owner's verifier transfer of a PQZ token (propose, confirm after the notice), its cancel, the
     // immediate revocation
     ("UAPqzSetVerifier", "mtxPqzSetVerifier", GR, "bytes32 from,address target,bytes32 next,bytes32 chainUid,E", ""),
@@ -3456,7 +3463,8 @@ mod tests {
         // pqz-pool L2 T10 (PQP-0020): -> (116, 151, 148), `UAPqzPoolDepositHidden`
         assert_eq!(
             (structs, domains, calldata),
-            (116, 151, 148),
+            // pqz-tax C7: -> (122, 157, 154), the router's six ops of the confidential tax configuration
+            (122, 157, 154),
             "every row was walked (two creations and the approvals left out by vectors())"
         );
         // plan T32: 70 -> 78, the router's eight regulated controls; pay-meta-tax T42: -> 82, + UAPayWithTax, the two tax ops and
@@ -3473,10 +3481,11 @@ mod tests {
         // CTR-GOV-0033 Change: -> 114, `UACancelNonceFor`; CTR-GOV-0034: -> 116, the two pool exclusions; zether-pool T17 (ZAP-0084):
         // -> 117, `ZetherPoolDepositPublic`; zether-pool T18 (ZAP-0084): -> 118, `ZetherPoolDepositHidden`; T20: -> 119,
         // `ZetherPoolRagequit`; T23: -> 120, `ZetherPoolAspRoot`; pqz-pool L2 T10 (PQP-0020): -> 121, `UAPqzPoolDepositHidden`
+        // pqz-tax C7: -> 127, the router's six ops of the confidential tax configuration
         assert_eq!(
             rows().iter().filter(|r| r.typed).count(),
-            121,
-            "116 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
+            127,
+            "122 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
         );
         // T93: 18 -> 30, `PqChat`'s twelve writes; UA-7 P48: -> 31, `remove`; ua-mtx-liquidity L6: -> 32, the DEX's `mtxLiquidity`
         // (CTR-DEX-0030)
@@ -5071,8 +5080,9 @@ mod tests {
             .map(|r| r.0)
             .collect();
         // owner 2026-11-13: + UARenounceRole; round 3zb + 3zc: 24 -> 51 (the 25 rows of O5 / O6, the two cap setters);
-        // set-auditor (CTR-GOV-0031): -> 53, `UASetAuditorKey`, `UASetAuditorUA`; CTR-GOV-0034: -> 55, the two pool exclusions
-        assert_eq!(rows.len(), 55, "{rows:?}");
+        // set-auditor (CTR-GOV-0031): -> 53, `UASetAuditorKey`, `UASetAuditorUA`; CTR-GOV-0034: -> 55, the two pool exclusions; pqz-tax C7:
+        // -> 61, the six ops of the confidential tax configuration
+        assert_eq!(rows.len(), 61, "{rows:?}");
         for op in rows {
             let good = op_of(op, "gov_router", &v).unwrap();
             Op::parse(&good, FEE).unwrap();

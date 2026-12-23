@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {GovernanceRouterBase, GovernanceRouterTypes as T} from "./GovernanceRouterBase.sol";
 import {IWrappedToken} from "../metatx/IWrappedToken.sol";
 import {ISCaaSDex} from "../dex/ISCaaSDex.sol";
-import {IRegulatedToken} from "../regulated/IRegulatedToken.sol";
+import {IRegulatedToken, IConfidentialTax} from "../regulated/IRegulatedToken.sol";
 import {MetaTxLib} from "../common/MetaTxLib.sol";
 import {RescueLib} from "../governance/RescueLib.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
@@ -243,6 +243,124 @@ contract GovernanceRouter is GovernanceRouterBase {
             target,
             IRegulatedToken.setTaxRecipient.selector,
             abi.encode(taxRecipient, chainUid),
+            auth
+        );
+    }
+
+    // ------------------------------------------------------------------ the taxed confidential payment's configuration
+    // (PTX-0005 to PTX-0008; the kinds that offer it): each twin relays one setter, fee mode `NONE`, relayable at fee 0
+
+    /// @notice Bit 23: adds or changes a tax class; `taxMode` is the class's mode (`mode` is the envelope's).
+    function mtxSetConfTaxClass(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        uint8 taxClass,
+        uint8 taxMode,
+        uint32 rateMinPpm,
+        uint32 rateMaxPpm,
+        bool capped,
+        uint64 floor,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _ua(
+            T.UA_SET_CONF_TAX_CLASS,
+            e,
+            target,
+            IConfidentialTax.setConfTaxClass.selector,
+            abi.encode(taxClass, taxMode, rateMinPpm, rateMaxPpm, capped, floor, chainUid),
+            auth
+        );
+    }
+
+    /// @notice Bit 23: retires a class after the notice period.
+    function mtxRetireConfTaxClass(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        uint8 taxClass,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _ua(
+            T.UA_RETIRE_CONF_TAX_CLASS,
+            e,
+            target,
+            IConfidentialTax.retireConfTaxClass.selector,
+            abi.encode(taxClass, chainUid),
+            auth
+        );
+    }
+
+    /// @notice Bit 23: the least net amount of a taxed payment.
+    function mtxSetConfMinAmt(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        uint64 minAmt,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _ua(
+            T.UA_SET_CONF_MIN_AMT,
+            e,
+            target,
+            IConfidentialTax.setConfMinAmt.selector,
+            abi.encode(minAmt, chainUid),
+            auth
+        );
+    }
+
+    /// @notice Bit 33 `RELAY_FEE_MIN`: the two floors of a hidden relayer fee.
+    function mtxSetConfFeeFloors(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        uint32 feeRatePpm,
+        uint64 feeFloor,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _ua(
+            T.UA_SET_CONF_FEE_FLOORS,
+            e,
+            target,
+            IConfidentialTax.setConfFeeFloors.selector,
+            abi.encode(feeRatePpm, feeFloor, chainUid),
+            auth
+        );
+    }
+
+    /// @notice Bit 23: the default tax account.
+    function mtxSetConfTaxAccount(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        bytes32 account,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _ua(
+            T.UA_SET_CONF_TAX_ACCOUNT,
+            e,
+            target,
+            IConfidentialTax.setConfTaxAccount.selector,
+            abi.encode(account, chainUid),
+            auth
+        );
+    }
+
+    /// @notice Bit 34 `TAX_ACCOUNT`: one seller's tax account (0: the default).
+    function mtxSetTaxAccountOf(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        bytes32 seller,
+        bytes32 account,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _ua(
+            T.UA_SET_TAX_ACCOUNT_OF,
+            e,
+            target,
+            IConfidentialTax.setTaxAccountOf.selector,
+            abi.encode(seller, account, chainUid),
             auth
         );
     }

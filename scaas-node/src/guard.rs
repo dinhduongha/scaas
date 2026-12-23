@@ -3121,7 +3121,8 @@ pub(crate) mod tests {
         // pqz-pool L2 T10 (PQP-0020): -> (145, 3, 145), `UAPqzPoolDepositHidden` (`mtxPoolDepositHidden`'s twin)
         assert_eq!(
             (sent, relayed, refused),
-            (145, 3, 145),
+            // pqz-tax C7: -> (151, 3, 151), the router's six ops of the confidential tax configuration
+            (151, 3, 151),
             "the walk reached every row with an entry; the relay fees: submit.rs"
         );
         // plan T32: 87 -> 95, the router's eight regulated controls; pay-meta-tax T42: -> 99, mtxPay, mtxPayWithTax, the two tax ops
@@ -3152,8 +3153,9 @@ pub(crate) mod tests {
         // `OpenFactory`'s `createPublicWraps` (contract kind `open_factory`)
         assert_eq!(
             typed::rows().iter().filter(|r| !r.entry.is_empty()).count(),
-            185,
-            "table rows: 119 typed with an entry, 66 plain"
+            // pqz-tax C7: 185 -> 191, the router's six ops of the confidential tax configuration
+            191,
+            "table rows: 125 typed with an entry, 66 plain"
         );
         // selectors with no row: refused on every kind, on a target that would otherwise pass
         let target = Address::repeat_byte(0x31);
@@ -4290,7 +4292,8 @@ pub(crate) mod tests {
         // `mtxSetMaxSupply`, `mtxSetMaxWrapSupply` (the 25 ops of the Change of CTR-GOV-0028 moved selector in place); set-auditor
         // (CTR-GOV-0031): -> 58, `mtxSetAuditorKey`, `mtxSetAuditorUA`; CTR-GOV-0033 Change: -> 59, `mtxCancelNonceFor`; CTR-GOV-0034:
         // -> 61, `mtxPqzPoolExclude`, `mtxZetherPoolExclude`
-        assert_eq!(router.len(), 61, "19 ops, the eight regulated controls (plan T32), the ordered cancel and the keyed one, the two tax ops (pay-meta-tax T39), the three verifier ops (3f), bit 24's op (3h), the two wrap-limit ops (3l), the eleven admin ops (3r), the three creations (a token, a DEX, an instance), bit 32's two ops, the two pool exclusions (CTR-GOV-34); the four release approvals (3r) in NOT_ROWS");
+        // pqz-tax C7: -> 67, the router's six ops of the confidential tax configuration
+        assert_eq!(router.len(), 67, "the six confidential tax ops (pqz-tax C7), 19 ops, the eight regulated controls (plan T32), the ordered cancel and the keyed one, the two tax ops (pay-meta-tax T39), the three verifier ops (3f), bit 24's op (3h), the two wrap-limit ops (3l), the eleven admin ops (3r), the three creations (a token, a DEX, an instance), bit 32's two ops, the two pool exclusions (CTR-GOV-34); the four release approvals (3r) in NOT_ROWS");
         let ours: HashSet<[u8; 4]> = typed::rows()
             .iter()
             .filter(|r| !r.entry.is_empty() && r.contracts.contains(&"gov_router"))
@@ -5282,7 +5285,8 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     // the four PQZ kinds (SIGNED, a plain row: `auth` in its arguments)
     // public wraps A7 (PWR-0014): 379 -> 380, `OpenFactory`'s `createPublicWraps` (PERMISSIONLESS, unsigned, the kind
     // `open_factory`)
-    const ROWED: usize = 380;
+    // pqz-tax C7: ROWED 380 -> 386, the router's six ops of the confidential tax configuration
+    const ROWED: usize = 386;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
     const EXEMPT: usize = 210;
     // pqz-tax C3: GOVERNED 321 -> 325, `setConfTaxClass`, `retireConfTaxClass` on the kinds 12 and 13 (no node row: their router ops)

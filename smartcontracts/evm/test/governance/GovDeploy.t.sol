@@ -1096,8 +1096,9 @@ contract GovDeployTest is Test {
         // contract toolchain round 2026-11-29 (solc 0.8.38, OpenZeppelin 5.7.0, the rebuilt `RescueVault`'s
         // `SCAAS_DEV_RESCUE`): 0x4a95459be8D974daFf7D3694cE9152043F5C1fb1; the vault rebuilt with a new first admin (owner
         // 2026-12-03, `SCAAS_DEV_RESCUE`): 0x51CfB85F8BA8Cb7e4775C44EFdfDCA7133765d07; CTR-GOV-0034 (the two pool exclusions
-        // `mtxPqzPoolExclude`, `mtxZetherPoolExclude`): -> this
-        assertEq(router, 0xAe27Ac2b3777553D0deA20e45817553b0319b2ec, "GovernanceRouter");
+        // `mtxPqzPoolExclude`, `mtxZetherPoolExclude`): 0xAe27Ac2b3777553D0deA20e45817553b0319b2ec; pqz-tax C7 (PTX-0005 to
+        // PTX-0008: the six ops of the confidential tax configuration): -> this
+        assertEq(router, 0x40e38DB0f5dE4132EB37c6088000c486954D82b4, "GovernanceRouter");
     }
 
     /// A kind's init code with the factory's append: chain-neutral releases (plan T72), `abi.encode(factory, implArgs)`;

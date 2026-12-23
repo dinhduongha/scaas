@@ -5,7 +5,7 @@ use zether_prover::api::call;
 
 /// Rows of the vector the Zether prover does not build, each with its reason: another contract kind's domain (the row has no
 /// `zether` domain), so a Zether key never signs it. Any other row without a `zether` domain fails the test.
-const NOT_ZETHER: [&str; 89] = [
+const NOT_ZETHER: [&str; 95] = [
     // the token kind's own (non-Zether) accounts: UA prepare is a NormalToken / WrappedToken entry
     "UAPrepareAcc",
     // SmartKeyAccount: signed by its owner's keys, not by a Zether key
@@ -72,6 +72,13 @@ const NOT_ZETHER: [&str; 89] = [
     // pay-meta-tax T39 / T41: bit 23's two router ops
     "UASetTaxRate",
     "UASetTaxRecipient",
+    // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 12, 13)
+    "UASetConfTaxClass",
+    "UARetireConfTaxClass",
+    "UASetConfMinAmt",
+    "UASetConfFeeFloors",
+    "UASetConfTaxAccount",
+    "UASetTaxAccountOf",
     // ua-mtx-merge T76: the factory's creations through the router (chain-neutral spec §4.4)
     "UACreateToken",
     "UACreateDex",

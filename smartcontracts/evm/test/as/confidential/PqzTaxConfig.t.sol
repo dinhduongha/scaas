@@ -2,21 +2,29 @@
 pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
+import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 import {PqzRegFixture} from "./PqzRegFixture.sol";
 import {NormalPqzToken} from "../../../src/pqz/NormalPqzToken.sol";
 import {WrappedPqzToken} from "../../../src/pqz/WrappedPqzToken.sol";
 import {GovernanceBits} from "../../../src/governance/GovernanceBits.sol";
 import {IGovernance} from "../../../src/governance/IGovernance.sol";
+import {GovernanceRouter} from "../../../src/governance/GovernanceRouter.sol";
+import {GovernanceRouterTypes as T} from "../../../src/governance/GovernanceRouterBase.sol";
 import {IAdmin} from "../../../src/governance/IAdmin.sol";
 import {IRegulatedToken, IConfidentialTax} from "../../../src/regulated/IRegulatedToken.sol";
 import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
 import {POOL_SINK} from "../../../src/pqz/pool/PqzPoolTypes.sol";
 import {IFactoryToken} from "../../../src/factory/IFactoryToken.sol";
 import {IOpenFactory} from "../../../src/factory/IOpenFactory.sol";
+import {OpenFactory} from "../../../src/factory/OpenFactory.sol";
 import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
 import {UAKinds} from "../../../src/ua/UAKinds.sol";
 import {Holder} from "../helpers/RegFixture.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
+import {MockWallet} from "../../ua/UARegistryBase.sol";
+import {IMetaTx} from "../../../src/metatx/IMetaTx.sol";
+import {SALTED_DOMAIN} from "../../metatx/NamedEntry.t.sol";
+import {PQZ_UID} from "../../pqz/helpers/PqzRegistryBase.sol";
 import {regArgs} from "../../helpers/Catalogue.sol";
 import {IKindMasks, kindMasks} from "../../helpers/KindMasks.sol";
 import {nid} from "../../helpers/Ids.sol";
@@ -1041,6 +1049,142 @@ abstract contract PqzTaxConfigBase is PqzRegFixture {
         _notSet(ACCOUNT, mapHolder, abi.encodeCall(IConfidentialTax.setTaxAccountOf, (bob, more[2], _word())));
         assertEq(_t().taxAccountOf(alice), more[2]);
         assertEq(_t().taxAccountOf(bob), carol);
+    }
+
+    // ------------------------------------------------------------------ the router's six ops (Task C7)
+
+    uint256 internal constant RKEY = 0xC7;
+    uint256 internal constant ROUTER_LANE = 7;
+    GovernanceRouter internal router;
+
+    struct Twin {
+        bytes4 sel;
+        bytes32 typehash;
+        bytes args;
+        uint8 bit;
+    }
+
+    /// The factory's tokens name a real router (made first, at the factory's address-to-be).
+    function _newFactory() internal override returns (OpenFactory) {
+        router = new GovernanceRouter(PQZ_UID, address(reg), address(0), false, EnvKit.nextCreate(2));
+        return EnvKit.factory(registrar, PQZ_UID, notice, address(router));
+    }
+
+    /// The six ops in an order in which each one is valid.
+    function _twins() internal view returns (Twin[6] memory t) {
+        t[0] = Twin(router.mtxSetConfTaxAccount.selector, T.UA_SET_CONF_TAX_ACCOUNT, abi.encode(carol), TAX);
+        t[1] = Twin(
+            router.mtxSetConfTaxClass.selector,
+            T.UA_SET_CONF_TAX_CLASS,
+            abi.encode(uint8(1), uint8(2), uint32(50_000), uint32(100_000), true, uint64(0)),
+            TAX
+        );
+        t[2] = Twin(router.mtxSetConfMinAmt.selector, T.UA_SET_CONF_MIN_AMT, abi.encode(uint64(9)), TAX);
+        t[3] = Twin(
+            router.mtxSetConfFeeFloors.selector, T.UA_SET_CONF_FEE_FLOORS, abi.encode(uint32(7), uint64(0)), FEE_MIN
+        );
+        t[4] = Twin(router.mtxSetTaxAccountOf.selector, T.UA_SET_TAX_ACCOUNT_OF, abi.encode(alice, more[2]), ACCOUNT);
+        t[5] = Twin(router.mtxRetireConfTaxClass.selector, T.UA_RETIRE_CONF_TAX_CLASS, abi.encode(uint8(1)), TAX);
+    }
+
+    /// An ERC-1271 wallet that signs the router's ops with `RKEY`, a holder of bits 23, 33 and 34 when `holds`.
+    function _signer(bool holds) internal returns (bytes32 s) {
+        s = nid(address(new MockWallet(vm.addr(RKEY), 0, 0, address(reg))));
+        for (uint8 i; holds && i < 3; ++i) {
+            _grantTo([TAX, FEE_MIN, ACCOUNT][i], s);
+        }
+    }
+
+    /// Op `t` for the token, signed by `from` over `signed` and sent with `sent`, at fee 0 with a relayer and a fee recipient
+    /// the struct does not bind (zero in the digest).
+    function _twin(Twin memory t, bytes32 from, bytes32 signed, bytes32 sent) internal view returns (bytes memory) {
+        MetaTxLib.UAEnvelope memory e = MetaTxLib.UAEnvelope(
+            from,
+            ROUTER_LANE,
+            router.mtxNonce(from, ROUTER_LANE),
+            block.timestamp + 300,
+            0,
+            address(0xBEEF),
+            0,
+            address(0xFEE)
+        );
+        bytes32 h = keccak256(
+            bytes.concat(
+                abi.encode(t.typehash, from, address(tok)),
+                t.args,
+                abi.encode(signed, e.batch, e.nonce, e.validUntil, e.mode, address(0), e.fee, address(0))
+            )
+        );
+        bytes memory head = bytes.concat(abi.encode(e, address(tok)), t.args, abi.encode(sent));
+        return bytes.concat(t.sel, head, abi.encode(head.length + 32), _auth(h));
+    }
+
+    /// The `UASig` of `RKEY` over struct hash `h` in the router's domain, as the tail of a call.
+    function _auth(bytes32 h) internal view returns (bytes memory tail) {
+        IUARegistry.UASig memory auth;
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(RKEY, MessageHashUtils.toTypedDataHash(_routerDomain(), h));
+        auth.signature = abi.encodePacked(r, s, v);
+        tail = abi.encode(auth); // its first word is the offset of the one argument
+        assembly ("memory-safe") {
+            let n := sub(mload(tail), 32)
+            tail := add(tail, 32)
+            mstore(tail, n)
+        }
+    }
+
+    function _routerDomain() internal view returns (bytes32) {
+        (, string memory name, string memory version, uint256 chainId, address vc, bytes32 salt,) =
+            router.eip712Domain();
+        return
+            keccak256(abi.encode(SALTED_DOMAIN, keccak256(bytes(name)), keccak256(bytes(version)), chainId, vc, salt));
+    }
+
+    function _relay(bytes memory cd) internal returns (bool ok, bytes memory ret) {
+        vm.prank(address(0x4E1A));
+        (ok, ret) = address(router).call(cd);
+    }
+
+    function test_router_sixOps_relayedAtFeeZero() public {
+        _notice(0);
+        bytes32 s = _signer(true);
+        Twin[6] memory t = _twins();
+        for (uint256 i; i < 6; ++i) {
+            (bool ok, bytes memory ret) = _relay(_twin(t[i], s, _word(), _word()));
+            assertTrue(ok, string.concat(vm.toString(i), " ", vm.toString(ret)));
+            assertEq(router.mtxNonce(s, ROUTER_LANE), i + 1);
+        }
+        assertEq(_t().confTaxAccount(), carol);
+        _is(_t().confTaxClass(1).terms, _terms(2, 50_000, 0, 100_000, 0), "the class");
+        assertEq(_t().confTaxClass(1).retiresAt, block.timestamp, "retired");
+        _minIs(9, 0, 0);
+        _floorsAre(7, 0, 0, 0, 0);
+        assertEq(_t().taxAccountOf(alice), more[2]);
+        assertEq(_t().taxAccountOf(bob), carol);
+    }
+
+    /// Each op signed and sent for another chain's word is refused by the token by name; signed for the own word and sent
+    /// with another it is a bad signature; the signer without the bit is `MissingRole` with its own id. No nonce is spent.
+    function test_router_sixOps_refusals() public {
+        bytes32 s = _signer(true);
+        bytes32 no = _signer(false);
+        bytes32 own = _word();
+        bytes32 sib = keccak256("a sibling with the same chain id");
+        Twin[6] memory t = _twins();
+        for (uint256 i; i < 6; ++i) {
+            string memory n = vm.toString(i);
+            (bool ok, bytes memory ret) = _relay(_twin(t[i], s, sib, sib));
+            assertFalse(ok, n);
+            assertEq(ret, abi.encodeWithSelector(IAdmin.ChainUidMismatch.selector, own, sib), n);
+            (ok, ret) = _relay(_twin(t[i], s, own, sib));
+            assertFalse(ok, n);
+            assertEq(bytes4(ret), IMetaTx.MetaTxBadSignature.selector, n);
+            (ok, ret) = _relay(_twin(t[i], no, own, own));
+            assertFalse(ok, n);
+            assertEq(ret, abi.encodeWithSelector(IGovernance.MissingRole.selector, t[i].bit, no), n);
+        }
+        assertEq(router.mtxNonce(s, ROUTER_LANE), 0);
+        assertEq(router.mtxNonce(no, ROUTER_LANE), 0);
+        assertEq(_t().confTaxAccount(), 0, "nothing written");
     }
 }
 

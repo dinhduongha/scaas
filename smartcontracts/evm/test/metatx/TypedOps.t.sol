@@ -41,6 +41,7 @@ import {TokenStore} from "../../src/metatx/TokenStore.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {GovernanceRouter} from "../../src/governance/GovernanceRouter.sol";
+import {IConfidentialTax} from "../../src/regulated/IRegulatedToken.sol";
 import {NormalRegulatedToken} from "../../src/regulated/NormalRegulatedToken.sol";
 import {regArgs} from "../helpers/Catalogue.sol";
 import {Holder} from "../as/helpers/RegFixture.sol";
@@ -2481,6 +2482,76 @@ contract TypedOpsRouterTest is UALedgerBase {
         NormalRegulatedToken t = _regAt(op, true);
         _row(op);
         assertEq(t.taxConfig().taxRecipient, _b32(op, "taxRecipient"));
+    }
+
+    /// The taxed confidential payment's configuration (PTX-0005 to PTX-0008): each row, relayed, calls its setter on `target`
+    /// once with the row's own words. The setters run through the router on real tokens of kinds 12 and 13 in
+    /// `PqzTaxConfig.t.sol` (`test_router_*`).
+    function _forwards(string memory op, bytes memory data) internal {
+        address target = _addr(op, "target");
+        vm.etch(target, hex"00");
+        vm.expectCall(target, data, 1);
+        _row(op);
+    }
+
+    function test_routerRow_UASetConfTaxClass() public {
+        string memory op = "UASetConfTaxClass";
+        _forwards(
+            op,
+            abi.encodeCall(
+                IConfidentialTax.setConfTaxClass,
+                (
+                    uint8(_uint(op, "taxClass")),
+                    uint8(_uint(op, "taxMode")),
+                    uint32(_uint(op, "rateMinPpm")),
+                    uint32(_uint(op, "rateMaxPpm")),
+                    _bool(op, "capped"),
+                    uint64(_uint(op, "floor")),
+                    _b32(op, "chainUid")
+                )
+            )
+        );
+    }
+
+    function test_routerRow_UARetireConfTaxClass() public {
+        string memory op = "UARetireConfTaxClass";
+        _forwards(
+            op,
+            abi.encodeCall(IConfidentialTax.retireConfTaxClass, (uint8(_uint(op, "taxClass")), _b32(op, "chainUid")))
+        );
+    }
+
+    function test_routerRow_UASetConfMinAmt() public {
+        string memory op = "UASetConfMinAmt";
+        _forwards(
+            op, abi.encodeCall(IConfidentialTax.setConfMinAmt, (uint64(_uint(op, "minAmt")), _b32(op, "chainUid")))
+        );
+    }
+
+    function test_routerRow_UASetConfFeeFloors() public {
+        string memory op = "UASetConfFeeFloors";
+        _forwards(
+            op,
+            abi.encodeCall(
+                IConfidentialTax.setConfFeeFloors,
+                (uint32(_uint(op, "feeRatePpm")), uint64(_uint(op, "feeFloor")), _b32(op, "chainUid"))
+            )
+        );
+    }
+
+    function test_routerRow_UASetConfTaxAccount() public {
+        string memory op = "UASetConfTaxAccount";
+        _forwards(op, abi.encodeCall(IConfidentialTax.setConfTaxAccount, (_b32(op, "account"), _b32(op, "chainUid"))));
+    }
+
+    function test_routerRow_UASetTaxAccountOf() public {
+        string memory op = "UASetTaxAccountOf";
+        _forwards(
+            op,
+            abi.encodeCall(
+                IConfidentialTax.setTaxAccountOf, (_b32(op, "seller"), _b32(op, "account"), _b32(op, "chainUid"))
+            )
+        );
     }
 
     /// spec §6 on the router (`MetaTxLib.canon`): the rows bind the relayer (mode 1), the fee recipient is unbound. A wallet

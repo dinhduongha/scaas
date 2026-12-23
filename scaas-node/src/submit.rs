@@ -6308,8 +6308,9 @@ pub(crate) mod tests {
         // zether-pool T17 (ZAP-0084): -> 141, `ZetherPoolDepositPublic`; zether-pool T18 (ZAP-0084): -> 142, `ZetherPoolDepositHidden`
         // zether-pool T20 (ZAP-0084): -> 143, `ZetherPoolRagequit`; T23: -> 144, `ZetherPoolAspRoot`
         // pqz-pool L2 T10 (PQP-0020): -> 145, `UAPqzPoolDepositHidden`
+        // pqz-tax C7: -> 151, the router's six ops of the confidential tax configuration
         assert_eq!(
-            n, 145,
+            n, 151,
             "every row with an entry, but the relay fees (relay_fee_call_object)"
         );
     }

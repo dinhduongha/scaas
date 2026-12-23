@@ -932,6 +932,17 @@ const OPS = {
   // bit 23 `TAX` (pay-meta-tax spec §6.2): the one PERCENT rate, the recipient
   UASetTaxRate: { fields: "address target,uint32 ratePpm,bytes32 chainUid", on: ROUTER },
   UASetTaxRecipient: { fields: "address target,bytes32 taxRecipient,bytes32 chainUid", on: ROUTER },
+  // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 12, 13)
+  UASetConfTaxClass: {
+    fields:
+      "address target,uint8 taxClass,uint8 taxMode,uint32 rateMinPpm,uint32 rateMaxPpm,bool capped,uint64 floor,bytes32 chainUid",
+    on: ROUTER,
+  },
+  UARetireConfTaxClass: { fields: "address target,uint8 taxClass,bytes32 chainUid", on: ROUTER },
+  UASetConfMinAmt: { fields: "address target,uint64 minAmt,bytes32 chainUid", on: ROUTER },
+  UASetConfFeeFloors: { fields: "address target,uint32 feeRatePpm,uint64 feeFloor,bytes32 chainUid", on: ROUTER },
+  UASetConfTaxAccount: { fields: "address target,bytes32 account,bytes32 chainUid", on: ROUTER },
+  UASetTaxAccountOf: { fields: "address target,bytes32 seller,bytes32 account,bytes32 chainUid", on: ROUTER },
   // the PQZ verifier UA of the PQZ kinds 4, 5, 12, 13 (group 3f, PQZ verifier mode spec §4.2, §4.3): the owner's, no bit
   UAPqzSetVerifier: { fields: "address target,bytes32 next,bytes32 chainUid", on: ROUTER },
   UAPqzCancelVerifier: { fields: "address target,bytes32 chainUid", on: ROUTER },

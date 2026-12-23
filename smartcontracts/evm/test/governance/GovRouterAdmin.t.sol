@@ -1339,9 +1339,10 @@ contract GovRouterAdminTest is UARegistryBase {
     /// `mtxEnableFeature`), 56 to 57 (round 3t: `mtxSetVerifierFee`), 57 to 59 (round 3zc: `mtxSetMaxSupply`,
     /// `mtxSetMaxWrapSupply`, CTR-GOV-0030), 59 to 61 (set-auditor A6: `mtxSetAuditorKey`, `mtxSetAuditorUA`, CTR-GOV-0031), 61 to 62
     /// (the keyed cancel `mtxCancelNonceFor`, CTR-GOV-0033 Change, a typed op on a `target`), 62 to 64 (CTR-GOV-0034:
-    /// `mtxPqzPoolExclude`, `mtxZetherPoolExclude`): every `mtx` entry of its ABI but the ordered cancel and the two generic
+    /// `mtxPqzPoolExclude`, `mtxZetherPoolExclude`), 64 to 70 (PTX-0005 to PTX-0008: the six of the confidential tax
+    /// configuration): every `mtx` entry of its ABI but the ordered cancel and the two generic
     /// refusals.
-    function test_routerHas64TypedOps() public view {
+    function test_routerHas70TypedOps() public view {
         string memory a = vm.readFile(
             string.concat(vm.envOr("FOUNDRY_OUT", string("out")), "/GovernanceRouter.sol/GovernanceRouter.json")
         );
@@ -1355,7 +1356,7 @@ contract GovRouterAdminTest is UARegistryBase {
             if (_starts(s, "mtxNonceFor(")) continue; // G1's nonce view (CTR-GOV-0033)
             ++n;
         }
-        assertEq(n, 64);
+        assertEq(n, 70);
     }
 
     function _starts(bytes memory s, string memory p) internal pure returns (bool) {

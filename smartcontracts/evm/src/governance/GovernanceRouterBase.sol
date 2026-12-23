@@ -132,6 +132,25 @@ library GovernanceRouterTypes {
     bytes32 internal constant UA_SET_TAX_RECIPIENT = keccak256(
         "UASetTaxRecipient(bytes32 from,address target,bytes32 taxRecipient,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );
+    // ---- the taxed confidential payment's configuration (PTX-0005 to PTX-0008; CTR-GOV-0035, CTR-GOV-0036), fee mode `NONE`
+    bytes32 internal constant UA_SET_CONF_TAX_CLASS = keccak256(
+        "UASetConfTaxClass(bytes32 from,address target,uint8 taxClass,uint8 taxMode,uint32 rateMinPpm,uint32 rateMaxPpm,bool capped,uint64 floor,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+    );
+    bytes32 internal constant UA_RETIRE_CONF_TAX_CLASS = keccak256(
+        "UARetireConfTaxClass(bytes32 from,address target,uint8 taxClass,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+    );
+    bytes32 internal constant UA_SET_CONF_MIN_AMT = keccak256(
+        "UASetConfMinAmt(bytes32 from,address target,uint64 minAmt,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+    );
+    bytes32 internal constant UA_SET_CONF_FEE_FLOORS = keccak256(
+        "UASetConfFeeFloors(bytes32 from,address target,uint32 feeRatePpm,uint64 feeFloor,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+    );
+    bytes32 internal constant UA_SET_CONF_TAX_ACCOUNT = keccak256(
+        "UASetConfTaxAccount(bytes32 from,address target,bytes32 account,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+    );
+    bytes32 internal constant UA_SET_TAX_ACCOUNT_OF = keccak256(
+        "UASetTaxAccountOf(bytes32 from,address target,bytes32 seller,bytes32 account,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+    );
     // ---- the PQZ verifier UA of the PQZ kinds 4, 5, 12, 13 (group 3f, PQZ verifier mode spec §4.2, §4.3): the admin's,
     //      no bit; fee mode `NONE`
     bytes32 internal constant UA_PQZ_SET_VERIFIER = keccak256(
