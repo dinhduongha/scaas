@@ -6,7 +6,8 @@
     "WrappedZetherTokenP": "module",
     "WrappedZetherTokenW": "module",
     "WrappedZetherTokenZ": "module",
-    "ZetherLib": "library"
+    "ZetherLib": "library",
+    "ZetherTaxInnerProductVerifierBls12381": "plain"
   },
   "NormalZetherToken": 22466,
   "NormalZetherTokenP": 25419,
@@ -14,5 +15,6 @@
   "WrappedZetherTokenP": 25966,
   "WrappedZetherTokenW": 27510,
   "WrappedZetherTokenZ": 30571,
-  "ZetherLib": 34134
+  "ZetherLib": 34134,
+  "ZetherTaxInnerProductVerifierBls12381": 11166
 }
