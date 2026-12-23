@@ -157,6 +157,9 @@ impl Passkey {
     }
 }
 impl Signer for Passkey {
+    fn wallet_store(&self) -> Option<scaas_ua::wallet::StoreId> {
+        None
+    }
     fn key_ref(&self) -> KeyRef {
         KeyRef::Ua {
             kind: 0x0100,
@@ -654,6 +657,9 @@ struct Raw {
     blob: Vec<u8>,
 }
 impl Signer for Raw {
+    fn wallet_store(&self) -> Option<scaas_ua::wallet::StoreId> {
+        None
+    }
     fn key_ref(&self) -> KeyRef {
         KeyRef::Ua {
             kind: 0x0100,

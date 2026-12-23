@@ -73,6 +73,9 @@ fn pool_tag() -> Word {
 /// A key whose signatures are counted: "nothing signed" is a count that did not move.
 struct Counted<'a>(&'a dyn Signer, AtomicU32);
 impl Signer for Counted<'_> {
+    fn wallet_store(&self) -> Option<scaas_ua::wallet::StoreId> {
+        self.0.wallet_store()
+    }
     fn key_ref(&self) -> KeyRef {
         self.0.key_ref()
     }

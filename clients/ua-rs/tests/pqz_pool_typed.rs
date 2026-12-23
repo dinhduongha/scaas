@@ -84,6 +84,9 @@ impl<'a> Counted<'a> {
     }
 }
 impl Signer for Counted<'_> {
+    fn wallet_store(&self) -> Option<scaas_ua::wallet::StoreId> {
+        self.key.wallet_store()
+    }
     fn key_ref(&self) -> KeyRef {
         self.key.key_ref()
     }
@@ -538,6 +541,9 @@ fn sign_asp_root_as_confirmed() {
 fn a_signer_that_locks_its_wallet_signs_ragequit_and_asp_root() {
     struct Locking(Wallet, UaKey, KeyRef);
     impl Signer for Locking {
+        fn wallet_store(&self) -> Option<scaas_ua::wallet::StoreId> {
+            None
+        }
         fn key_ref(&self) -> KeyRef {
             self.2.clone()
         }

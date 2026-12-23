@@ -440,6 +440,11 @@ fn words_canonical(secret: &[u8]) -> Result<()> {
 }
 
 /// `poolViewKeyImport(bytes, ua, chainUid)` into `store` (the importing wallet's arena; `lock()` revokes the handle).
+///
+/// **What it does not prove.** The registry read holds the KEM part alone; the address fields are tied to nothing, so a key with
+/// the genuine KEM part and another seed's address fields passes. PQP-0126's comparison of `check` on the two devices covers it.
+/// And the handle lies in the importing wallet's own store, so `one_store` finds a key of that wallet equal whoever made the view
+/// key: it protects no signing call on a view handle. There is none today; one that comes needs its own rule.
 pub(crate) fn view_import(
     store: &Arc<SecretStore>,
     bytes: &[u8],

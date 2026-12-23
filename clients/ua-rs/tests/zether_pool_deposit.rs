@@ -81,6 +81,9 @@ impl<'a> Counted<'a> {
     }
 }
 impl Signer for Counted<'_> {
+    fn wallet_store(&self) -> Option<scaas_ua::wallet::StoreId> {
+        self.key.wallet_store()
+    }
     fn key_ref(&self) -> KeyRef {
         self.key.key_ref()
     }
@@ -346,6 +349,44 @@ fn shown_terms_changed_by_one_refused() {
     );
     assert!(h.deposit_public(&a, &equal, Some(&by)).is_ok());
     assert_eq!(c.count(), 1);
+}
+
+/// The builder's own partial of a `bls12381-multi` group's deposit (review of the store check, I-1): the participant's key and the
+/// handle opened for the group are of one wallet store. A second open wallet's handle for the same group is refused, nothing
+/// signed: its seed would own the note the group pays for.
+#[test]
+fn group_participant_of_another_wallet_refused() {
+    let w = wallet();
+    let other = Wallet::from_mnemonic(
+        "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+        "",
+    )
+    .unwrap();
+    let bls: Vec<_> = (0..2).map(|a| w.ua_key(0x0121, a, 0).unwrap()).collect();
+    let pk = |k: &UaKey| -> [u8; 256] { k.key_data().try_into().unwrap() };
+    let (kd, _) =
+        scaas_ua::bls_multi::build_key_data_unweighted(&[pk(&bls[0]), pk(&bls[1])], 2).unwrap();
+    let group = derive_ua(0x0121, &kd, false).unwrap();
+    let c = Counted::new(&bls[0]);
+    let by = DepositSigner::Group {
+        key: &c,
+        key_data: &kd,
+    };
+    let mut with = shown(None);
+    with.group_terms = true;
+    let d = domain();
+    let run = |w: &Wallet| {
+        spend(w, group)
+            .deposit_public(&args(&d, None, 0), &with, Some(&by))
+            .err()
+    };
+    assert_eq!(
+        run(&other),
+        Some(Error::Argument),
+        "another wallet's handle"
+    );
+    assert_eq!(c.count(), 0, "nothing signed");
+    assert_eq!(run(&w), None, "control");
 }
 
 /// Codex L3L4 E-5: a `bls12381-multi` participant's partial over the group's public deposit is refused without

@@ -68,4 +68,16 @@ TASKS["store"] = [
         _ds("every_call_of_a_handle_and_a_key_checks_the_store"),
         "a public call of a handle and a key not in the table, or gone",
     ),
+    (
+        "zether-group-store-unchecked",
+        [(f"{UA}/src/wallet/pool/deposit.rs", "                self.same_wallet(*key)?;\n                group_shown(", "                let _ = key;\n                group_shown(")],
+        ua_test("--features vectors --test zether_pool_deposit -- --exact group_participant_of_another_wallet_refused"),
+        "another wallet's handle",
+    ),
+    (
+        "store-guard-any-signer",
+        [(f"{_FS}/deposit.rs", "/// What a cosigner signs over: the verified attestation", "/// A new call.\npub fn sign_any<S: crate::wallet::Signer>(by: &S) -> bool {\n    by.wallet_store().is_some()\n}\n\n/// What a cosigner signs over: the verified attestation")],
+        _ds("every_call_of_a_handle_and_a_key_checks_the_store"),
+        "a public call of a handle and a key not in the table, or gone",
+    ),
 ]

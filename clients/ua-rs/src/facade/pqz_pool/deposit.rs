@@ -435,7 +435,8 @@ impl PqzPoolSpend {
     }
 
     /// Step 1 of a hidden deposit of this handle's UA: proved, then, by a single key `by`, its `PqzAuth` signed (module
-    /// doc); `by` `None` builds unsigned, for an `msig`. What the caller keeps: [`PqzPoolHiddenDeposit`].
+    /// doc); `by` `None` builds unsigned, for an `msig`. What the caller keeps: [`PqzPoolHiddenDeposit`]. An external signer is not
+    /// checked to be of this handle's seed: of another, it pays for a note it cannot spend or recover (module doc).
     ///
     /// Nothing derived, sealed, proved or signed on: `PolicyRefused`, a shown term, payee or line that is not the build's;
     /// `PqzSetMismatch`, a pool or a `psid` not of this build (an opening token's among them: no prover here yet);
@@ -604,7 +605,8 @@ impl PqzPoolSpend {
     /// The public deposit of this handle's UA, its delivery sealed here to the request paid, and by a single key `by` its
     /// `PqzPoolPublicDeposit` signed once `shown` ([`Expect::PqzPoolPublicDeposit`]) and `lines` ([`deposit_lines`]) are the
     /// build's (module doc); `by` `None` builds unsigned, for an `msig`. What the caller keeps:
-    /// [`PqzPoolPublicDepositBuilt`]. The refusals are [`PqzPoolSpend::prove_and_sign_hidden_deposit`]'s, before any key.
+    /// [`PqzPoolPublicDepositBuilt`]. An external signer is not checked to be of this handle's seed: of another, it pays for a note it
+    /// cannot spend or recover (module doc). The refusals are [`PqzPoolSpend::prove_and_sign_hidden_deposit`]'s, before any key.
     /// ```compile_fail,E0599
     /// let _ = scaas_ua::facade::pqz_pool::PqzPoolFull::seal_and_sign_public_deposit;
     /// ```

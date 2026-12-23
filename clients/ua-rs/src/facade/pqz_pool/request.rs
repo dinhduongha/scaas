@@ -236,7 +236,8 @@ impl PqzPoolSpend {
     /// `t`'s pool, its `seq` `read.request_count`, its `a_k` this seed's of `(kemVersion, k)` (`Argument`), the key's
     /// hash `read.kem_pk_hash` and `r.kem_pk_hash` that hash or zero (`KemHashMismatch`), then `shown` equal to `r`
     /// (`Argument`). The UA's own key signs under `PURPOSE_PAYMENT_KEM`; another key as a member of the `msig` `r.ua`.
-    /// `key` is of this handle's wallet store, else `Argument` before any key use.
+    /// `key` is of this handle's wallet store, else `Argument` before any key use: another wallet's would publish, under its UA, an
+    /// address only this handle's seed can spend from. One store is not one seed: a key imported into this wallet passes.
     pub fn sign_payment_request(
         &self,
         key: &UaKey,

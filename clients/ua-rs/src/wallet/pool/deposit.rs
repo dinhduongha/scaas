@@ -310,7 +310,10 @@ impl ZetherPoolSpend {
                 }
                 registry_of(registry, &self.chain_uid)?;
             }
-            Some(DepositSigner::Group { key_data, .. }) => group_shown(shown, key_data, &self.ua)?,
+            Some(DepositSigner::Group { key, key_data }) => {
+                self.same_wallet(*key)?;
+                group_shown(shown, key_data, &self.ua)?
+            }
             Some(DepositSigner::Msig { .. }) => return Err(Error::Argument),
         }
         if let Some(req) = args.payee {

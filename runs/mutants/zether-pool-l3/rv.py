@@ -115,13 +115,13 @@ TASKS["rv"] = [
     # cx-F-1 (ZAP-0053, ZAP-0074): a wallet key signs only for a spend handle of its own wallet
     (
         "cxF1-deposit-key-of-another-wallet",
-        [(_POOL, "            Some(s) if s != self.secret.store_id() => Err(Error::Argument),", "            Some(s) if s != self.secret.store_id() && false => Err(Error::Argument),")],
+        [(_POOL, "        super::one_store(self.secret.store_id(), key.wallet_store())\n", "        super::one_store(self.secret.store_id(), key.wallet_store().filter(|_| false))\n")],
         _SEED,
         "UA key: another wallet's handle",
     ),
     (
         "cxF1-hidden-key-of-another-wallet",
-        [(_HID, "        if zkey.store_id() != self.secret.store_id() {", "        if false {")],
+        [(_HID, "        crate::wallet::one_store(self.secret.store_id(), Some(zkey.store_id()))?;\n", "")],
         _HSEED,
         "another wallet's handle",
     ),

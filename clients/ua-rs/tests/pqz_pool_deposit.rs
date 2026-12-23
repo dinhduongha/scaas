@@ -1666,6 +1666,9 @@ fn public_deposit_of_two_wallets_refused() {
     // an external signer (no store) passes: its binding is its caller's
     struct External<'a>(&'a UaKey);
     impl Signer for External<'_> {
+        fn wallet_store(&self) -> Option<scaas_ua::wallet::StoreId> {
+            None
+        }
         fn key_ref(&self) -> KeyRef {
             self.0.key_ref()
         }
@@ -1751,11 +1754,14 @@ fn hidden_deposit_of_two_wallets_refused() {
     assert_eq!(step2(&w.h, &w.key), None, "control: step 2");
 }
 
-/// Every public call of the module that takes a handle and a key, by its source: the signing or PQZ key is among its arguments
-/// or in a struct of them, and the call (or the one inner function named) makes the shared check. A new such call that is not
-/// here, or one that lost its check, fails.
+/// Every public call of the module, and of the PQZ key's half of step 1, that takes a signing or PQZ key, by its source (comments
+/// left out): the key is among its arguments, in any form of `Signer`, or in a struct of them, and the call (or the one inner
+/// function named) makes the shared check; a call that takes no handle beside the key says so in the table. A new such call that is
+/// not here, or one that lost its check, fails.
 #[test]
 fn every_call_of_a_handle_and_a_key_checks_the_store() {
+    // no handle beside the key: a cosigner's own signature, or a struct with no value of a seed
+    const NONE: &str = "";
     // (file, call, the function that checks, the check)
     const CALLS: &[(&str, &str, &str, &str)] = &[
         (
@@ -1764,6 +1770,8 @@ fn every_call_of_a_handle_and_a_key_checks_the_store() {
             "custody_attest",
             "self.0.one_wallet(key.wallet_store())?",
         ),
+        ("deposit.rs", "cosign_hidden_deposit", NONE, NONE),
+        ("deposit.rs", "cosign_public_deposit", NONE, NONE),
         (
             "deposit.rs",
             "prove_and_sign_hidden_deposit",
@@ -1801,6 +1809,8 @@ fn every_call_of_a_handle_and_a_key_checks_the_store() {
             "sign_payment_request",
             ".sign_current(key,",
         ),
+        ("typed.rs", "sign_asp_root", NONE, NONE),
+        ("typed.rs", "sign_ragequit", NONE, NONE),
         (
             "typed.rs",
             "vectors_sign_public_deposit",
@@ -1812,20 +1822,29 @@ fn every_call_of_a_handle_and_a_key_checks_the_store() {
     let mut files: Vec<(String, String)> = std::fs::read_dir(format!("{src}facade/pqz_pool"))
         .unwrap()
         .map(|e| e.unwrap())
-        .map(|e| {
-            let s = std::fs::read_to_string(e.path()).unwrap();
-            (e.file_name().into_string().unwrap(), s)
+        .map(|e| (e.file_name().into_string().unwrap(), e.path()))
+        .chain([(
+            "step1.rs".to_string(),
+            format!("{src}facade/pqz/step1.rs").into(),
+        )])
+        .map(|(f, p): (String, std::path::PathBuf)| {
+            let s = std::fs::read_to_string(p).unwrap();
+            let code = |l: &&str| !l.trim_start().starts_with("//");
+            (f, s.lines().filter(code).collect::<Vec<_>>().join("\n"))
         })
         .collect();
     files.sort();
     // the key types, and the module's structs that hold one
-    let mut keys = ["dyn Signer", "PqzPoolSigner", "UaKey", "PqzKey"]
+    let mut keys = ["Signer", "PqzPoolSigner", "UaKey", "PqzKey"]
         .map(String::from)
         .to_vec();
     for (_, s) in &files {
         for part in s.split("\npub struct ").skip(1) {
             let body = &part[..part.find("\n}").unwrap_or(part.len())];
-            let holds = |k: &String| body.contains(&format!(": &'a {k}"));
+            let holds = |k: &String| {
+                let form = |by: &str| body.contains(&format!(": &'a {by}{k}"));
+                form("") || form("dyn ")
+            };
             if keys[..4].iter().any(holds) {
                 keys.push(body.split(['<', ' ', '(']).next().unwrap().to_string());
             }
@@ -1836,10 +1855,9 @@ fn every_call_of_a_handle_and_a_key_checks_the_store() {
     }
     let mut found = vec![];
     for (f, s) in &files {
-        for part in s.split(" pub fn ").skip(1) {
+        for part in s.split("pub fn ").skip(1) {
             let sig = &part[..part.find('{').unwrap()];
-            // `PqzPoolSigner`'s own methods take no handle
-            if sig.contains("&self") && keys.iter().any(|k| sig.contains(k.as_str())) {
+            if keys.iter().any(|k| sig.contains(k.as_str())) {
                 let name = sig.split(['(', '<']).next().unwrap();
                 found.push((f.clone(), name.to_string()));
             }
@@ -1858,7 +1876,7 @@ fn every_call_of_a_handle_and_a_key_checks_the_store() {
             .unwrap();
         s[at..at + s[at..].find("\n    }\n").unwrap()].to_string()
     };
-    for (f, call, inner, check) in CALLS {
+    for (f, call, inner, check) in CALLS.iter().filter(|c| c.2 != NONE) {
         let s = &files.iter().find(|x| x.0 == *f).unwrap().1;
         assert!(
             body_of(s, inner).contains(check),

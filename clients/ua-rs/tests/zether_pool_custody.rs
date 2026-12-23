@@ -486,6 +486,9 @@ fn role3_kept_attestation_counts_only_while_landed() {
 /// Counts the signatures it is asked for, then signs as the key it wraps.
 struct Counting<'a>(&'a dyn Signer, AtomicUsize);
 impl Signer for Counting<'_> {
+    fn wallet_store(&self) -> Option<scaas_ua::wallet::StoreId> {
+        self.0.wallet_store()
+    }
     fn key_ref(&self) -> KeyRef {
         self.0.key_ref()
     }

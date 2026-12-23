@@ -768,8 +768,10 @@ impl<T> Issuer for ZetherPoolView<T> {
         Ok(self.address(version, k)?.to_vec())
     }
     /// A view handle has a store of its own (`SecretStore::single`), so no key's store equals it and nothing can be compared here.
-    /// Its import held it to the UA's registered KEM key. The rest is the caller's: a view key imported for this UA but made by
-    /// another seed would have `key` publish an address its own seed cannot spend from.
+    /// Nor did the import: it holds the KEM part alone to the UA's registered hash. The address fields are tied to nothing, so a
+    /// view key with the genuine KEM part and another seed's address fields, or an `msig` version of another member's seed, passes,
+    /// and `key` would then publish an address its own seed cannot spend from. What covers it is ZAP-0087's comparison of
+    /// `check` on the exporting and the importing device, the caller's to have made.
     fn one_wallet(&self, _: &UaKey) -> Result<()> {
         Ok(())
     }
