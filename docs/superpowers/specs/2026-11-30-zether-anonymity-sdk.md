@@ -254,8 +254,9 @@ item, the registry list, and the tail each list gained since the pin before. It 
 appended during one pin's life and is small against a pin's life; a reread of the deposit pages after a moved
 `assocEpoch` is itself a long read under this rule and restarts only at another exclusion (a stated limit).
 **A source counts as failed** when it cannot serve the final pass, when it cannot serve one run at a pin, or when
-the outstanding work under it has not shrunk over a fixed number of consecutive pins. The outstanding work is the
-public counts at the pin less the reader's cursors, summed over the lists: public numbers alone, the same
+the outstanding work under it has not shrunk over three consecutive pins. The outstanding work is the public
+counts at the pin less the reader's list cursors, plus every public reread range less its own cursor (the replay
+of a newly listed version of (4), the deposit pages after a moved `assocEpoch`): public numbers alone, the same
 whatever the wallet holds. A failed source is left for the next one of the list
 ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)), with the restart and evidence rules of (3). With none left
 the scan ends by the reading layer's own refusal, `EndpointAllFailed`

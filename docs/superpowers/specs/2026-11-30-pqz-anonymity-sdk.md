@@ -521,8 +521,7 @@ depositor included), and of every auditor epoch's UA, and the key bytes of every
 in position order on the same schedule as the page, matched or not; and, for every **pending** obligation the pages
 show (a step-A record not consumed, a link record not landed), the **current** key record of the recipient it names
 and of its epoch auditor at the token's scope (the version list, then the current version's key bytes and, on an
-opening scope, its opening KEM key), at every incremental read while the obligation pends (since PQP-0117's Change
-of 2026-12-23: by a refresh in bounded steps under a cursor of its own), matched or not, so a
+opening scope, its opening KEM key), at every incremental read while the obligation pends, matched or not, so a
 restored spender re-proves a step B or a link after a rotation with no read keyed by its own match; and, at every
 incremental read, the **current** key record of the token's **active auditor** at the token's scope (its version
 list, the current version's key bytes and, on an opening scope, its opening KEM key), whether or not a blob or an
@@ -1349,7 +1348,7 @@ the sweep (b), a first scan's pass over every page counting as one, so up to a s
 limit there). *Spend records:* the record a spend-log position returns changes when a link or a step B lands, and
 each appends an entry (events 4, 5) that returns the record as it then stands; the reader takes the record of a
 key from the last entry that names it, as **Checkpoints** has it, and rereads no older page for it. *No list:* the
-counters, the root rings, `assocEpoch`, `aspSeq`, the pause word and the active auditor's current key record,
+counters, the root rings, `assocEpoch`, `aspSeq`, the pause word and the registry records,
 accepted from the last pin only (an earlier pin's values serve the comparison between pins and nothing else). The spend and delivery records, which no root proves, count from an earlier pin only with the evidence of
 the read-policy case above, from the same source or strict majority that serves the last pin (the pins one read
 for replay evidence only, each bounded RPC read keeping its own pin and deadline), else they are read again under
@@ -1358,21 +1357,20 @@ runs as its prefix restarts the read from position 0. A run of deliveries is dro
 accepted registry list requires has been made on it; the list is read before the trials and again at the last
 pin, and a version that appeared in between gets its trials on whole pages in order, whatever matched before. The
 final pass (those words, the scanned UA's registry list, each list's tail since the pin before, one page per
-completion entry in it) is bounded by what the chain appended in one pin's life. A source counts as failed when
-it cannot serve the final pass or one run at a pin, or when the outstanding work under it (the public counts less
-the cursors, summed over the lists; public numbers alone) has not shrunk over a fixed number of consecutive pins;
+completion entry in it) is bounded by what the chain appended in one pin's life, but for the key records of the
+open point below. A source counts as failed when it cannot serve the final pass or one run at a pin, or when the
+outstanding work under it has not shrunk over three consecutive pins. The outstanding work is public numbers
+alone: the public counts less the list cursors, plus every public reread range less its own cursor (the replay
+of a newly listed version, the deposit pages after a moved `assocEpoch`, **Checkpoints**' sweep and its completion
+rereads);
 the next source of the list is then taken, with the restart and evidence rules above, and with none left the scan
 ends by `EndpointAllFailed` ([CLI-RPC-0004](../../clients/scaas-rpc.md#CLI-RPC-0004), `EndpointNoMajority` under the majority option,
 [CLI-RPC-0005](../../clients/scaas-rpc.md#CLI-RPC-0005)) with nothing committed.
-**The key refresh of the pending obligations is not part of the final pass** (it replaces "at every incremental
-read while the obligation pends" of [PQP-0092](#PQP-0092)'s **Which keys**; that rule's other reads stand). The
-current key records of the recipient and the epoch auditor of every outstanding step-A record and unlanded link
-are refreshed in bounded steps over all of them in one fixed order, the spend log's, across pins, under a cursor
-of its own; each refreshed entry keeps the block it was read at; the scan commits without waiting for it. Step B
-or a link uses an entry refreshed at or after the scan's last committed pin and waits for the refresh to reach it
-otherwise; a key that rotates after that is refused by the token's own check (`StaleKeyVersion`) and leads to a
-new refresh, as **Which keys** already has it for step B. The refresh covers every record alike, matched or not,
-so it shows no more than before which one is the wallet's. The new pin,
+**An open point, not ruled here:** [PQP-0092](#PQP-0092)'s **Which keys** reads the current key records of
+every outstanding step-A record and unlanded link at each incremental read, and those records have no deadline,
+so that part of the final pass is not bounded by the appends (Codex W2-2). It is to be settled before this pool's
+SDK round and is tracked in [its plan](../plans/2026-12-09-pqz-anonymity-l4.md)'s open points; until then
+**Which keys** stands as written. The new pin,
 its reads and the run's size do not depend on what the wallet holds. Memory is one run plus what **Kept** keeps
 and the evidence records.
 

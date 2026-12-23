@@ -2276,6 +2276,12 @@ registration), 14 (the group id's name).
 None is left from this plan's list. A task that finds a spec rule it cannot follow as stated adds it here and
 stops.
 
+- **The keys of the pending obligations, at each incremental read** (controller 2026-12-23; from the Codex reading
+  of PQP-0117's long-read Change, W2-2). PQP-0092's "Which keys" reads the current key records of every
+  outstanding step-A record and unlanded link at each incremental read; the records have no deadline, so the
+  read is not bounded by what the chain appended and a long read's final pass can outlive every pin. To be
+  settled, with a design of its own, before this round starts; the tasks that build "Which keys" wait for it.
+
 ## Appendix: every rule of the L4 spec, and its task
 
 | Rule | Subject | Task |
