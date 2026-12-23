@@ -1262,7 +1262,8 @@ the same sender counter as pool deposits. A log-free reader therefore needs the 
 [ZAP-0010](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0010) to check the transfer location.
 [ZAP-0074's deposit reader](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#deposit-auditor-read)
 preserves the local auditor's recovery results before error conversion. The ordinary transfer API keeps
-[CLI-UAL-0023](CLI-UAL-0023.md)'s uniform refusals. The counter and the pool reader are not built.
+[CLI-UAL-0023](CLI-UAL-0023.md)'s uniform refusals. The counter is BUILT in the EVM
+(UNAUDITED); the pool reader is not built.
 
 <a id="zether-auditor-scan"></a>
 **Zether auditor scans across key replacement** (2026-12-15, Z-11, Z-12, owner: no, SPECIFIED).
