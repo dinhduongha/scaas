@@ -234,21 +234,25 @@ def t_real(real):
     E = Q.E
     kp = b"\x01" + bytes(1568) + bytes(32)
     saved = (Q.tool, Q.rec_digest, Q.vub, E.ml_sig, E.REG[0], E.CTX[:])
-    Q.tool = lambda q: {"pqzKey": "0x" + bytes(64).hex(), "openKem": "0x" + kp.hex()}
+    Q.tool = lambda q: {
+        "pqzKey": "0x" + bytes(64).hex(),
+        "openKem": "0x" + kp.hex(),
+        "regProof": "0x07" if q["prove"] else None,
+    }
     Q.rec_digest = lambda *a: (bytes(32), bytes(32))
     Q.vub = lambda: 1
     E.ml_sig = lambda pq, h, p, d: [b"", b"s", []]
     E.REG[0], E.CTX[:] = "0x" + "0c" * 20, [1337, bytes(32)]
     out = []
     try:
-        for gaps in (True, False):
+        for gaps, prove in ((True, False), (False, False), (True, True)):
             sd, n0 = Sd(), len(M.REC)
-            real(None, sd, E.UA(name="dave", ua=bytes(31) + b"\x07"), bytes(64), E.ZERO, gaps)
+            real(None, sd, E.UA(name="dave", ua=bytes(31) + b"\x07", pk=b""), bytes(64), E.ZERO, gaps, prove=prove)
             out.append((sd.sent, M.REC[n0:]))
             del M.REC[n0:]
     finally:
         Q.tool, Q.rec_digest, Q.vub, E.ml_sig, E.REG[0], E.CTX[:] = saved
-    (s1, g1), (s2, g2) = out
+    (s1, g1), (s2, g2), (s3, g3) = out
     rows = [
         len(s1) == 1 and s1[0].startswith("setPqzScopedKey"),
         len(g1) == 1
@@ -258,6 +262,7 @@ def t_real(real):
         and g1[0]["what"].startswith("gap: 0x" + "00" * 31 + "07 scope ")
         and g1[0]["what"].endswith("record unproven (D3)"),
         len(s2) == 2 and s2[1].startswith("storePqzScopedPop") and g2 == [],
+        len(s3) == 2 and s3[1].startswith("storePqzScopedPop") and s3[1].endswith("(R_REG)") and g3 == [],
     ]
     return all(rows)
 
