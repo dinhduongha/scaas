@@ -1,0 +1,15 @@
+# F1 mutants at the tree of 1e2d168c4 (clone at 2376a63b1, same code; name | outcome | test). Two runs: 3, then 10 after a session restart
+split-own-fault-is-none | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test fault node_faults_are_status_4
+split-leg-fault-is-none | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test fault node_faults_are_status_4
+multi-fault-is-none | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test fault node_faults_are_status_4
+seal-fault-is-refused | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test fault node_faults_are_status_4
+seal-records-before-the-build | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test fault node_faults_are_status_4
+ua-rs-fault-is-argument | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline -j2 --features vectors --test pqz_fault a_fault_is_not_an_argument
+keygen-fault-is-none | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test fault node_faults_are_status_4
+dec-fault-is-none | killed | CARGO_INCREMENTAL=0 scripts/capped cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test fault node_faults_are_status_4
+ua-rs-keygen-fault-is-argument | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline -j2 --features vectors --test pqz_fault a_fault_is_not_an_argument
+proven-verify-fault-is-argument | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline -j2 --features vectors --test facade_pqz_proof a_check_that_did_not_run_is_no_refusal
+proven-proof-fault-is-refused | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline -j2 --features vectors --test facade_pqz_proof a_check_that_did_not_run_is_no_refusal
+proven-reencryption-fault-is-refused | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline -j2 --features vectors --test facade_pqz_proof a_check_that_did_not_run_is_no_refusal
+proven-old-key-fault-is-no-key | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --offline -j2 --features vectors --test facade_pqz_proof a_check_that_did_not_run_is_no_refusal
+13 mutants, 13 killed, 0 survived (0 killed elsewhere), 0 not loaded
