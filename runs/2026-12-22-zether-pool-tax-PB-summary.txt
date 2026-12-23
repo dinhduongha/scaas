@@ -1,0 +1,9 @@
+# Group PB of the Zether taxed payment, its end (UNAUDITED code): step | commit | rc | counts
+merge of zether-tax 3db32eaba (count pins met: typed_ops.json 129 ops, 164 rows) | b4a83ea3b | 0 | clientkeys npm test 802 passed, 0 failed, 5 skipped; typed_ops.json regenerated, identical; ua-rs entries, wallet_typed, vectors 55 passed; zether-prover typed_ops 9 passed; node typed:: 61 passed; forge TypedOps.t.sol 105 passed (at d2c57ea66)
+forge test --match-path 'test/zether/**' in one run, default set | d2c57ea66 | 1 | 806 passed, 13 failed, all in the two new files: the fixture's member order (fixed in 62634d827)
+forge test --match-path 'test/zether/pool/**', default set | 62634d827 | 0 | 42 suites: 398 passed, 0 failed, 1 skipped (17 new)
+forge test, the rest of test/zether, default set | 62634d827 | 0 | 33 suites: 421 passed, 0 failed, 4 skipped
+size_gate.py over script/release.sh's clean build | d2c57ea66 (run in the work tree before the commit, no source changed since) | 0 | 0 errors, 242 contracts; ZetherPoolTaxVerifier 13,687 B; ZetherTaxVerifierBls12381 11,517 B, ZetherPoolLib 33,809 B and ZetherPoolSpendLib 22,551 B byte-identical to b4a83ea3b's, runtime and init
+format.sh --check sol | 62634d827 | 0 | ok
+mutants P5 | d2c57ea66 | 0 | 5 killed of 5, each by its named test
+Not run here: the sets other than the default and the full matrix (CI). Waits for group ZC (Task Z11, not on this branch): test_env_taxVerifierRoles with the two real verifiers, and the double at position 6 replaced.
