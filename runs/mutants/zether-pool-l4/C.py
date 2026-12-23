@@ -20,7 +20,8 @@ _SHORT = sdk_test("--lib confidential::pool_notes::tests::kept_pages_short_of_th
 TASKS["C"] = [
     ("evidence-not-compared", [(_N, "            Some(was) if *was != e => {", "            Some(was) if *was != e && was.is_empty() => {")], _CHANGED, "changed_delivery_bytes_are_tried_again"),
     ("evidence-of-the-listed-alone", [(_N, "                coverage.values_mut().for_each(|n| *n = agreed.min(*n));", "                let listed = p.registered.iter().flat_map(|r| &r.versions);\n                let listed: Vec<String> = listed.map(|(v, h)| version_key(*v, h)).collect();\n                let of = coverage.iter_mut().filter(|(k, _)| listed.contains(k));\n                of.for_each(|(_, n)| *n = agreed.min(*n));")], _CHANGED, "[[2], [1, 2]]"),
-    ("evidence-of-a-changed-prefix-kept", [(_N, "                ev.retain(|n, _| *n <= agreed);\n", "")], _CHANGED, "the evidence is the genuine records'"),
+    # `ev.retain(|n, _| *n <= agreed)` removed is equivalent (run at 9d8a8d656: survived): a value left above the agreed one is
+    # written over in the same run, differs again in the next, or is dropped by the checkpoint's own `retain`
     ("line-found-again-without-its-record", [(_N, "before.get(root) != Some(l) || again(root)", "before.get(root) != Some(l) || (again(root) && false)")], _CHANGED, "Internal"),
     ("evidence-of-every-ordinal", [(_N, "        if at.is_multiple_of(RUN) {\n            ev.insert(at, e.clone());\n        }\n", "        ev.insert(at, e.clone());\n"), (_N, "        n.is_multiple_of(RUN) || *n == p.delivery_count", "        *n > 0 || *n == p.delivery_count")], _BEHIND, "one value a run"),
     ("evidence-at-the-end-alone", [(_N, "        if at.is_multiple_of(RUN) {\n            ev.insert(at, e.clone());\n        }\n", ""), (_N, "        n.is_multiple_of(RUN) || *n == p.delivery_count", "        *n == p.delivery_count")], _BEHIND, "one value a run"),

@@ -276,19 +276,21 @@ async fn runs_stand_at_one_block() {
 }
 
 /// The pinned number under another hash after the first run (a chain that replaced its final block): the read fails and commits
-/// nothing. The control, the same hook with the block's own hash, reads the whole.
+/// nothing, by the hash the later run is held to (the first run ended with its own check good). The control, the same hook
+/// with the block's own hash, reads the whole.
 #[tokio::test(flavor = "multi_thread")]
 async fn another_block_at_the_pinned_number_is_a_failed_read() {
     for replaced in [true, false] {
         let w = long("import_lines", "full", 2 * RUN + 1).await;
         let at = crate::text::hex(&keyed("leaves[U]", &be(RUN - 1)));
-        let after = core::sync::atomic::AtomicBool::new(false);
+        // the headers of the pinned number asked for since the first run's last leaf: its closing check is the first
+        let after = core::sync::atomic::AtomicU64::new(0);
         w.c.lock().unwrap().on_rpc = Some(Arc::new(move |cc, r| {
             let order = core::sync::atomic::Ordering::SeqCst;
             if r["method"] == "eth_getStorageAt" {
                 let s = r["params"][1].as_str()?.trim_start_matches("0x");
                 if format!("0x{:0>64}", s.to_ascii_lowercase()) == at {
-                    after.store(true, order);
+                    after.store(1, order);
                 }
             }
             let named = format!("0x{FINAL:x}");
@@ -296,7 +298,9 @@ async fn another_block_at_the_pinned_number_is_a_failed_read() {
                 return None;
             }
             let mut b = fake_chain::block(cc, FINAL);
-            if replaced && after.load(order) {
+            let since = after.load(order);
+            after.store(since + u64::from(since > 0), order);
+            if replaced && since > 1 {
                 b["hash"] = json!(fake_chain::hash_of(FINAL - 1));
             }
             Some(json!({ "result": b }))
