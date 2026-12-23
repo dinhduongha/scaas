@@ -903,11 +903,8 @@ contract AdaptiveTaxVerifier {
     function _answerIf(uint256 slot, bool cold) private view {
         assembly ("memory-safe") {
             let g := gas()
-            pop(sload(slot))
-            if eq(gt(sub(g, gas()), 1000), cold) {
-                mstore(0, 1)
-                return(0, 32)
-            }
+            mstore(0, add(sload(slot), 1)) // the word it answers: an unused read is optimized away
+            if eq(gt(sub(g, gas()), 1000), cold) { return(0, 32) }
             return(0, 0)
         }
     }
