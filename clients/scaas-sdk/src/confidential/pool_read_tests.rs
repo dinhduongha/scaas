@@ -136,6 +136,14 @@ fn record_slots(words: &Words, d0: u64, s0: u64) -> BTreeSet<String> {
         }
     };
     s.extend([hx(&z(0)), hx(&z(6))]);
+    // the pause: `scaas.regulated`'s first slot, `scaas.governance`'s counts of bit 7
+    let root = |n: &str| {
+        w32(read_json("evm/test/v2/layout/namespaces.json")[n]["root"]
+            .as_str()
+            .unwrap())
+    };
+    let counts = [&idx(7)[..], &add(&root("governance"), 6)[..]].concat();
+    s.extend([hx(&root("regulated")), hx(&scaas_ua::keccak256(&counts))]);
     let len = pin_slot("depositLabels.length");
     s.insert(hx(&len));
     let n = u64::from_be_bytes(get(&len)[24..].try_into().unwrap());
@@ -467,6 +475,68 @@ async fn slots_equal_the_layout_pin() {
     }
 }
 
+/// The codes a read takes have the length their format gives, else at most its bound: a delivery record of any other length
+/// (another mode's, a byte more or less, megabytes), a transfer's or a credit's past 16 KiB, a token's past any contract's
+/// are each the answering node's failed read. The control: the codes as stored.
+#[tokio::test(flavor = "multi_thread")]
+async fn code_of_another_length_is_a_failed_read() {
+    for (name, at, len) in [
+        ("import_lines", "full", 1_695),
+        ("creator_lines", "full", 1_744),
+        ("lineage_compact", "final", 1_695),
+    ] {
+        let h = history(name);
+        let (s, c, token) = one(h, at, None).await;
+        let start = Cursor::default();
+        let read = || final_pages(&s, "local", &token, &start);
+        let p = read().await.unwrap();
+        assert!(!p.deliveries.is_empty(), "{name}");
+        assert!(p.deliveries.iter().all(|(_, d)| d.len() == len), "{name}");
+        let stored = c.lock().unwrap().code.clone();
+        let of = |n: usize| {
+            stored
+                .iter()
+                .filter(move |(_, v)| v.len() / 2 - 1 == n)
+                .map(|(k, _)| k.clone())
+        };
+        let delivery = of(len).last().unwrap();
+        let mut cases: Vec<(String, usize)> = [len - 1, len + 1, 3_439 - len, 2 << 20]
+            .map(|n| (delivery.clone(), n))
+            .into();
+        cases.push((token.clone(), (1 << 17) + 1));
+        let ptr = |w: &W| hx(&w[12..]);
+        let blob = p
+            .deposits
+            .iter()
+            .filter_map(|d| d.transfer.as_ref().filter(|t| t.blob.is_some()));
+        cases.extend(blob.map(|t| (ptr(&t.ptr), (16 << 10) + 2)));
+        let credit = p
+            .spends
+            .iter()
+            .filter_map(|x| x.credit.as_ref().filter(|c| c.blob.is_some()));
+        cases.extend(credit.map(|c| (ptr(&c.head.1), (16 << 10) + 2)));
+        assert_eq!(
+            cases.len() > 5,
+            name == "lineage_compact",
+            "{name}: transfers and credits on a pointer"
+        );
+        for (who, n) in cases {
+            let was = stored.get(&who).unwrap_or_else(|| panic!("{who}")).clone();
+            c.lock()
+                .unwrap()
+                .code
+                .insert(who.clone(), format!("0x{}", "00".repeat(n)));
+            let e = read().await.expect_err("a code of another length");
+            assert!(
+                failed_read(&e, scaas_rpc::FailureKind::AnswerMalformed),
+                "{name} {who} {n}: {e:?}"
+            );
+            c.lock().unwrap().code.insert(who, was);
+        }
+        read().await.unwrap();
+    }
+}
+
 /// ZAP-0056 "Privacy": a read asks exactly the counters, the ring and every position from the reader's last one to the
 /// end, and no view; a second read from the cursor asks no leaf and no record already read.
 #[tokio::test(flavor = "multi_thread")]
@@ -591,7 +661,7 @@ async fn pool_reads_at_one_final_block() {
     };
     assert_eq!(blocks(&c), BTreeSet::from([hash_of(FINAL)]));
     forget(&c);
-    let r = head_roots(&s, "local", &token, &Cursor::default(), None, None)
+    let r = head_roots(&s, "local", &token, &Cursor::default(), &[], None, None)
         .await
         .unwrap();
     assert_eq!(r.block, HEAD);
@@ -618,7 +688,7 @@ async fn head_root_is_not_shown() {
         delivery: p.delivery_count,
         ..Cursor::default()
     };
-    let r = head_roots(&s, "local", &token, &from, Some(7), None)
+    let r = head_roots(&s, "local", &token, &from, &[], Some(7), None)
         .await
         .unwrap();
     assert_ne!(r.root, p.root);
@@ -641,9 +711,103 @@ async fn head_root_is_not_shown() {
         r.root,
         "the followed leaf's path"
     );
+    // a note below the checkpoint: its path from the kept leaves, no request of its own
+    let sent = log(&c).len();
+    for i in 0..3u64 {
+        forget(&c);
+        let read = |below: Vec<W>| {
+            let (s, token, from) = (s.clone(), token.clone(), from.clone());
+            async move { head_roots(&s, "local", &token, &from, &below, Some(i), None).await }
+        };
+        let q = read(p.leaves.clone()).await.unwrap();
+        assert_eq!(q.root, r.root);
+        let path = q.path.expect("a path below the checkpoint");
+        let leaf = p.leaves[i as usize];
+        let root = scaas_ua::facade::zether_pool::tree::path_root(&leaf, i as u32, &path);
+        assert_eq!(root.unwrap(), r.root, "leaf {i}");
+        assert_eq!(
+            token_slots(&c, &token).0,
+            final_slots(3, 10, 0, 0),
+            "leaf {i}"
+        );
+        assert_eq!(read(vec![]).await.unwrap_err().code(), "Argument");
+        let mut other = p.leaves.clone();
+        other[2] = other[0];
+        assert_eq!(read(other).await.unwrap_err().code(), "VaultFormat");
+    }
+    assert!(sent > 0);
+    forget(&c);
+    head_roots(&s, "local", &token, &from, &[], Some(7), None)
+        .await
+        .unwrap();
     // from the checkpoint: the leaves 3..10 only
     let (slots, _) = token_slots(&c, &token);
     assert_eq!(slots, final_slots(3, 10, 0, 0));
+}
+
+/// The pause is told from the pinned slots as the token tells it: its control bit, an end, and a live root of the bit; without
+/// one of the three none is.
+#[tokio::test(flavor = "multi_thread")]
+async fn pause_read_as_the_token_tells_it() {
+    let pin = read_json("evm/test/v2/layout/namespaces.json");
+    let at = |n: &str, l: &str| {
+        let i = pin[n]["labels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .position(|x| x == l)
+            .unwrap();
+        ["slots", "bytes"].map(|k| pin[n][k][i].as_u64().unwrap())
+    };
+    assert_eq!(at("regulated", "controls"), [0, 20]);
+    assert_eq!(at("regulated", "pausedUntil"), [0, 21]);
+    assert_eq!(at("governance", "counts[1].roots"), [6, 16]);
+    assert_eq!(
+        hx(&REGULATED_ROOT),
+        pin["regulated"]["root"].as_str().unwrap()
+    );
+    assert_eq!(
+        hx(&GOVERNANCE_ROOT),
+        pin["governance"]["root"].as_str().unwrap()
+    );
+    let h = history("import_lines");
+    let (s, c, token) = one(h, "full", None).await;
+    let word = |controls: u8, until: u64| {
+        let mut w = [0u8; 32];
+        w[31 - 20] = controls;
+        w[32 - 21 - 8..32 - 21].copy_from_slice(&until.to_be_bytes());
+        w
+    };
+    let roots = |n: u8| {
+        let mut w = [0u8; 32];
+        w[31 - 16] = n;
+        w
+    };
+    let [control, counts] = pause_slots();
+    for (what, a, b, want) in [
+        ("another kind", [0; 32], [0; 32], None),
+        (
+            "paused",
+            word(4, 1_900_000_000),
+            roots(1),
+            Some(1_900_000_000),
+        ),
+        (
+            "not a pause's control",
+            word(!4, 1_900_000_000),
+            roots(1),
+            None,
+        ),
+        ("no live root", word(4, 1_900_000_000), [0; 32], None),
+        ("never paused", word(4, 0), roots(1), None),
+    ] {
+        put(&c, &token, &control, &a);
+        put(&c, &token, &counts, &b);
+        let p = final_pages(&s, "local", &token, &Cursor::default())
+            .await
+            .unwrap();
+        assert_eq!(p.paused_until, want, "{what}");
+    }
 }
 
 /// The lying-node fixture: a leaf altered (it rebuilds no ring root), the newest root withheld, two nodes that disagree
@@ -666,7 +830,7 @@ async fn lying_node_refused() {
         .await
         .expect_err("an altered leaf page accepted");
     assert!(is_node_fault(&e), "{e:?}");
-    let e = head_roots(&s, "local", &token, &Cursor::default(), None, None)
+    let e = head_roots(&s, "local", &token, &Cursor::default(), &[], None, None)
         .await
         .unwrap_err();
     assert!(is_node_fault(&e), "the head's check too: {e:?}");
@@ -758,6 +922,11 @@ pub(crate) fn positions(c: &Fake, token: &str) -> Vec<DepositPosition> {
         .collect()
 }
 
+/// The root of the note tree of `leaves`.
+pub(crate) fn note_root(leaves: &[W]) -> W {
+    note_run(&TreeState::empty(), leaves, None).unwrap().root
+}
+
 /// `CHAIN_DERIVED` on the fake: the mode byte, the window (`assocRoots[0]` the tree's root of the deposits held,
 /// `assocWindow` 1) and `assocEpoch` = `epoch`.
 pub(crate) fn chain_derived(c: &Fake, token: &str, epoch: u32) {
@@ -766,7 +935,7 @@ pub(crate) fn chain_derived(c: &Fake, token: &str, epoch: u32) {
     w[31 - pin_row("associationMode").2 as usize] = 1;
     put(c, token, &m, &w);
     let ps = positions(c, token);
-    let run = association_tree(&TreeState::empty(), &[&ps], None).unwrap();
+    let run = rebuild(&TreeState::empty(), &ps, None, association_tree).unwrap();
     put(c, token, &pin_slot("assocRoots[0]"), &run.root);
     let mut aw = [0u8; 32];
     aw[28..].copy_from_slice(&epoch.to_be_bytes());
@@ -781,7 +950,7 @@ async fn head_association_checked() {
     let h = history("lineage_bundle");
     let (s, c, token) = one(h, "final", None).await;
     chain_derived(&c, &token, 0);
-    let r = head_roots(&s, "local", &token, &Cursor::default(), None, Some(2))
+    let r = head_roots(&s, "local", &token, &Cursor::default(), &[], None, Some(2))
         .await
         .unwrap();
     let a = r.assoc.unwrap();
@@ -801,12 +970,12 @@ async fn head_association_checked() {
     let mut bad = honest;
     bad[31 - pin_row("deposits[V].excluded").2 as usize] = 1;
     put(&c, &token, &slot, &bad);
-    let e = head_roots(&s, "local", &token, &Cursor::default(), None, None)
+    let e = head_roots(&s, "local", &token, &Cursor::default(), &[], None, None)
         .await
         .expect_err("an altered association page accepted");
     assert!(is_node_fault(&e), "{e:?}");
     put(&c, &token, &slot, &honest);
-    head_roots(&s, "local", &token, &Cursor::default(), None, None)
+    head_roots(&s, "local", &token, &Cursor::default(), &[], None, None)
         .await
         .unwrap();
 }
@@ -818,7 +987,7 @@ async fn head_epoch_rereads_from_zero() {
     let h = history("lineage_bundle");
     let (s, c, token) = one(h, "final", None).await;
     chain_derived(&c, &token, 0);
-    let r = head_roots(&s, "local", &token, &Cursor::default(), None, None)
+    let r = head_roots(&s, "local", &token, &Cursor::default(), &[], None, None)
         .await
         .unwrap();
     let a = r.assoc.unwrap();
@@ -839,11 +1008,22 @@ async fn head_epoch_rereads_from_zero() {
     };
     // unchanged epoch: incremental, no label read again
     forget(&c);
-    let r2 = head_roots(&s, "local", &token, &from, None, None)
+    let r2 = head_roots(&s, "local", &token, &from, &[], None, None)
         .await
         .unwrap();
     assert_eq!(label_reads(&c), 0);
     assert_eq!(r2.assoc.unwrap().root, a.root);
+    // a proof's position below the cursor: every deposit read, whichever it is
+    for i in [0u32, 2] {
+        forget(&c);
+        let q = head_roots(&s, "local", &token, &from, &[], None, Some(i.into()));
+        let q = q.await.unwrap().assoc.unwrap();
+        assert_eq!(label_reads(&c), 5, "position {i}");
+        use scaas_ua::facade::zether_pool::tree::{association_leaf, path_root};
+        let leaf = association_leaf(&positions(&c, &token)[i as usize].label).unwrap();
+        let path = q.path.expect("a path below the cursor");
+        assert_eq!(path_root(&leaf, i, &path).unwrap(), a.root);
+    }
     // an exclusion behind the cursor: the leaf of position 1 zeroed, the window restarted at epoch 1
     let label = positions(&c, &token)[1].label;
     let slot = keyed("deposits[V].excluded", &label);
@@ -852,7 +1032,7 @@ async fn head_epoch_rereads_from_zero() {
     put(&c, &token, &slot, &w);
     chain_derived(&c, &token, 1);
     forget(&c);
-    let r3 = head_roots(&s, "local", &token, &from, None, None)
+    let r3 = head_roots(&s, "local", &token, &from, &[], None, None)
         .await
         .expect("the reread from position 0 after an exclusion");
     assert_eq!(label_reads(&c), 5, "reread from position 0");
@@ -868,7 +1048,7 @@ async fn head_epoch_rereads_from_zero() {
 async fn head_asp_ring_read() {
     let h = history("lineage_bundle");
     let (s, c, token) = one(h, "final", None).await;
-    let r = head_roots(&s, "local", &token, &Cursor::default(), None, None)
+    let r = head_roots(&s, "local", &token, &Cursor::default(), &[], None, None)
         .await
         .unwrap();
     assert!(
@@ -883,7 +1063,7 @@ async fn head_asp_ring_read() {
     seq[16..24].copy_from_slice(&3u64.to_be_bytes());
     put(&c, &token, &pin_slot("aspSeq"), &seq);
     put(&c, &token, &add(&pin_slot("aspRoots[0]"), 2), &[7; 32]);
-    let r = head_roots(&s, "local", &token, &Cursor::default(), None, None)
+    let r = head_roots(&s, "local", &token, &Cursor::default(), &[], None, None)
         .await
         .unwrap();
     assert!(r.assoc.is_none());

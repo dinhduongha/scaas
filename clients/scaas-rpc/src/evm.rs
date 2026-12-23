@@ -874,6 +874,7 @@ impl Probe for EvmPool {
     ) -> Result<u64, EndpointFailure> {
         let p = self.at(i, deadline);
         match choice {
+            BlockChoice::Number(n) => Ok(n),
             BlockChoice::Latest => p.get_block_number().await.map_err(|e| transport(i, &e)),
             BlockChoice::Depth(d) => Ok(p
                 .get_block_number()

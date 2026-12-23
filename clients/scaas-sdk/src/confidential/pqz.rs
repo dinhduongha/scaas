@@ -27,7 +27,8 @@
 //!
 //! UNAUDITED.
 use super::words::{
-    add, be, class_kind, held_at, map_slot, rec_slot, word, CLASS_TOKEN, PURPOSE, W,
+    add, be, class_kind, code_within, held_at, map_slot, rec_slot, word, CLASS_TOKEN, CODE_MAX,
+    PURPOSE, W,
 };
 use crate::op::{addr20, evm, final_block, hex, unhex, KeyRef};
 use crate::vault::OpenSeed;
@@ -222,7 +223,7 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan) -> Result<Raw, ReadEr
     let at = &at;
     let tok = |slot: W| async move { word(pool, at, p.token, &slot).await };
     let rec = word(pool, at, p.factory, &rec_slot(&p.token.into_array())).await?;
-    let code = pool.code_at(at, p.token).await?.to_vec();
+    let code = code_within(pool, at, p.token, CODE_MAX).await?;
     let psid = tok(ns("psid")).await?;
     let (pqzl, pqzh) = set_ids();
     let env = scaas_ua::factory::clone_env(&code);
@@ -288,7 +289,7 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan) -> Result<Raw, ReadEr
         let code = if ptr == [0; 20] {
             vec![]
         } else {
-            pool.code_at(at, Address::from(ptr)).await?.to_vec()
+            code_within(pool, at, Address::from(ptr), CODE_MAX).await?
         };
         keys.push((u, record, code));
     }
@@ -300,7 +301,7 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan) -> Result<Raw, ReadEr
     let mut blobs: Vec<([u8; 20], Vec<u8>)> = Vec::new();
     for a in ptrs {
         if a != [0; 20] && !blobs.iter().any(|b| b.0 == a) {
-            blobs.push((a, pool.code_at(at, Address::from(a)).await?.to_vec()));
+            blobs.push((a, code_within(pool, at, Address::from(a), CODE_MAX).await?));
         }
     }
     Ok(Raw {

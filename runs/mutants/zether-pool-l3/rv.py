@@ -219,7 +219,7 @@ TASKS["rv"] = [
     # cx-F-7 (CLI-UAL-0005, ZAP-0076 Change 2026-12-14): a view key's bytes never cross a JSON answer or field
     (
         "cxF7-export-bytes-in-json",
-        [(_CMD, '        "pointAndVersionsKnown": t.point_and_versions_known}})', '        "pointAndVersionsKnown": t.point_and_versions_known}, "bytes": e.bytes.as_ref().map(|b| hx(b))})')],
+        [(_CMD, '        "pointAndVersionsKnown": t.point_and_versions_known, "issues": t.issues}})', '        "pointAndVersionsKnown": t.point_and_versions_known, "issues": t.issues}, "bytes": e.bytes.as_ref().map(|b| hx(b))})')],
         _F7T,
         "cx-F-7: the JSON door answers the terms only",
     ),

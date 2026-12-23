@@ -128,3 +128,18 @@ pub(crate) fn session<T>(
         .entry(id.to_owned())
         .or_default())
 }
+
+impl Kept {
+    /// `leaves` and `spends` after these, and what [`Kept::staged`] then keeps and replaces.
+    pub(crate) fn extend(
+        &mut self,
+        leaves: &[W],
+        spends: &[[W; 3]],
+        names: &[Name],
+    ) -> (Vec<(Name, String)>, Vec<Name>) {
+        let before = (self.leaves.len(), self.spends.len());
+        self.leaves.extend_from_slice(leaves);
+        self.spends.extend_from_slice(spends);
+        self.staged(before, names)
+    }
+}

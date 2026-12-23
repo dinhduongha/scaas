@@ -26,8 +26,8 @@
 use super::pool::{on_handle, open_set, spend, Door};
 use super::pool_asp::{classify, parse, AspList, LabelState};
 use super::pool_read::{
-    accepts, asp_window_at_head, change_index, final_scan, node_fault, Pages, TransferWords, Words,
-    HIDDEN,
+    accepts, asp_window_at_head, change_index, node_fault, Cursor, Pages, Reader, TransferWords,
+    Words, HIDDEN,
 };
 use super::pool_scan::{
     advance, credits as credits_of, fld, import, position, received, resend, roots, Ctx, Moved,
@@ -454,17 +454,23 @@ fn coverage_key(version: u64) -> String {
     format!("1:{version}")
 }
 
-/// The delivery records of `p` from its `skip`-th as tried, digested after `prev` (ARCH-POS-0031: each record's ordinal, leaf index and
-/// pointed-to bytes, bound to the block they were read at).
-fn evidence(prev: Option<&String>, p: &Pages, skip: usize) -> String {
-    let mut b = prev.map(|s| s.as_bytes().to_vec()).unwrap_or_default();
-    b.extend_from_slice(&p.hash);
-    for (i, (at, code)) in p.deliveries.iter().enumerate().skip(skip) {
-        b.extend_from_slice(&(p.from.delivery + i as u64).to_be_bytes());
+/// The evidence after the delivery records of `p` from the ordinal `from` on, as tried, over `prev`'s (ARCH-POS-0031): a chain,
+/// one keccak256 a record, of the evidence before it, its ordinal, its leaf index and its pointed-to bytes' hash. It names no
+/// block, so the same records give it whenever and in however many runs they are read.
+fn evidence(prev: Option<&String>, p: &Pages, from: u64) -> String {
+    let mut e = prev.cloned().unwrap_or_default();
+    for (i, (at, code)) in p.deliveries.iter().enumerate() {
+        let ordinal = p.from.delivery + i as u64;
+        if ordinal < from {
+            continue;
+        }
+        let mut b = e.into_bytes();
+        b.extend_from_slice(&ordinal.to_be_bytes());
         b.extend_from_slice(&at.to_be_bytes());
         b.extend_from_slice(&scaas_ua::keccak256(code));
+        e = crate::text::hex(&scaas_ua::keccak256(&b));
     }
-    crate::text::hex(&scaas_ua::keccak256(&b))
+    e
 }
 
 /// Every kept credit of `of`, by its nullifier.
@@ -483,6 +489,12 @@ async fn credits<H: Door>(
         }
     }
     Ok(out)
+}
+
+/// The leaf an opening's text names.
+fn opening_leaf(o: &Value) -> Option<u64> {
+    let s = fld(o, "leafIndex").as_str()?;
+    hex_of::<8>(s).ok().map(u64::from_be_bytes)
 }
 
 fn words_json(w: &Words) -> Value {
@@ -812,11 +824,9 @@ impl State {
         passed: u64,
         marked: impl Fn(&Name) -> bool,
     ) -> Result<Option<u64>, SdkError> {
-        let at = fld(resend, "leafIndex")
-            .as_str()
-            .and_then(|s| hex_of::<8>(s).ok())
-            .map(u64::from_be_bytes);
-        let Some((at, page)) = at.and_then(|at| Some((at, leaf_page(kept, p, at)?))) else {
+        let Some((at, page)) =
+            opening_leaf(resend).and_then(|at| Some((at, leaf_page(kept, p, at)?)))
+        else {
             return Ok(None);
         };
         let first = p.from.tree.next;
@@ -1193,13 +1203,8 @@ async fn attempt<H: Door>(
             Some(m)
         }
     };
-    let p = final_scan(sdk, &r.chain, &r.token, ua, mark.as_ref()).await?;
-    // the window a proof is made against, for the lists kept for proving alone: read by every scan of such a pool, so the
-    // requests say nothing of the lists handed
-    let head_window = match p.mode {
-        NAMED_ASP => asp_window_at_head(sdk, &r.chain, &r.token).await?,
-        _ => vec![],
-    };
+    let mut reader = Reader::scan(sdk, &r.chain, &r.token, Some(ua), mark.as_ref());
+    let mut p = reader.next(&Cursor::default()).await?;
     let (start, mut st, mut kept, was_excluded) = match from.filter(|_| p.resumed) {
         Some((c, st, k, x)) => (Some(c), st, k, x),
         None => (None, State::new(*tier), Kept::default(), BTreeSet::new()),
@@ -1207,20 +1212,7 @@ async fn attempt<H: Door>(
     let before = st.lines.clone();
     let mut paid = BTreeMap::new();
     match &start {
-        Some(c) => {
-            paid = credits(&of, *h).await?;
-            // a live line is compared with the new records, a waiting one from its ordinal. An entry at or above the read's
-            // leaf count is not yet visible: handed to no call, neither it nor its line changed
-            let lines: Vec<(u64, W, u64)> = st
-                .lines
-                .iter()
-                .filter(|(_, l)| l.entry.is_some_and(|(at, _)| at < p.next_index))
-                .filter_map(|(root, l)| Some((*root, l.nullifier()?, l.at.unwrap_or(c.spend))))
-                .collect();
-            for (root, nf, floor) in lines {
-                st.watch(root, nf, floor);
-            }
-        }
+        Some(_) => paid = credits(&of, *h).await?,
         // read from 0: what the reread writes again goes, every other item stays
         None => st.gone.extend(
             stored
@@ -1233,201 +1225,303 @@ async fn attempt<H: Door>(
                 .cloned(),
         ),
     }
-    let passed = start.as_ref().map_or(0, |c| c.spend);
-    let last = start.as_ref().and_then(|c| c.last_delivery);
+    let mut last = start.as_ref().and_then(|c| c.last_delivery);
+    let (mut coverage, mut ev) = start
+        .as_ref()
+        .map(|c| (c.coverage.clone(), c.evidence.clone()))
+        .unwrap_or_default();
+    let mut reads = start.as_ref().map(|c| c.reads.clone()).unwrap_or_default();
+    let mut excluded = was_excluded;
+    let kept_before = (kept.leaves.len(), kept.spends.len());
+    let mut outcome = Got::Nothing;
+    let mut asked = ask;
+    // ZAP-0056's Change of 2026-12-23: the runs of one read, each taken as a scan from where the one before it ended; its
+    // delivery records and its deposits' and credits' words go with it. What it finds is held here alone until the last run
+    // has held them all to the roots: nothing is kept or shown before.
+    let mut run = 0;
+    loop {
+        let passed = p.from.spend;
 
-    // --- the roots in the new pages ---
-    let first = p.from.tree.next;
-    // the box's root entries below the leaf count. One marked unused is handed to a reread from 0 alone, which rechecks it
-    // against its own pages before anything is derived from it
-    let mut boxed = vec![];
-    for n in &stored {
-        let root = matches!(n, Name::Entry { mark, .. }
-            if matches!(*mark, POOL_MARK_REOPENABLE | POOL_MARK_IMPORTED));
-        let marked = unused(n).is_some_and(|u| stored.contains(&u));
-        let there = |at: u64| at < p.next_index && (at >= first || !st.lines.contains_key(&at));
-        if !root || (marked && start.is_some()) || !position(n).is_some_and(there) {
-            continue;
-        }
-        if let Some(t) = of.get(n).await? {
-            st.texts.insert(n.clone(), t.clone());
-            boxed.push((n.clone(), t));
-        }
-    }
-    // the own transfers to the sink: found by the UA's Zether key, by a full handle with their values unknown
-    let (transfers, credited) = match y {
-        Some(y) => {
-            let (_, chain_id, _) = crate::op::evm(sdk, &r.chain)?;
-            account_words(r, chain_id, chain_uid, token, ua, y, &p)?
-        }
-        None => (vec![], vec![]),
-    };
-    let public = public_nonces(chain_uid, token, ua, &p)?;
-    let ctx = Ctx {
-        group: false,
-        public: &public,
-        transfers: &transfers,
-        credits: &credited,
-        y: y.as_deref(),
-    };
-    let old = p.deliveries.partition_point(|(at, _)| *at < first);
-    let got = roots_on(
-        on,
-        &p,
-        &Span {
-            first,
-            leaves: &p.leaves,
-            deliveries: p.deliveries.get(old..).ok_or(SdkError::Internal)?,
-            delivery_first: p.from.delivery + old as u64,
-            versions,
-        },
-        &ctx,
-        &boxed,
-    )?;
-    if start.is_none() {
-        for (n, _) in boxed.iter().filter(|(n, _)| !got.stale.contains(n)) {
-            if let Some(u) = unused(n).filter(|u| stored.contains(u)) {
-                st.remove(u);
+        // --- the lines whose live note these leaves make visible ---
+        // a live line is compared with the new records, a waiting one from its ordinal. An entry at or above the read's leaf
+        // count is not yet visible: handed to no call, neither it nor its line changed
+        let first = p.from.tree.next;
+        let seen = if run == 0 { 0 } else { first };
+        if let Some(c) = &start {
+            let lines: Vec<(u64, W, u64)> = before
+                .iter()
+                .filter(|(root, l)| st.lines.get(root) == Some(l))
+                .filter(|(_, l)| {
+                    l.entry
+                        .is_some_and(|(at, _)| (seen..p.next_index).contains(&at))
+                })
+                .filter_map(|(root, l)| Some((*root, l.nullifier()?, l.at.unwrap_or(c.spend))))
+                .collect();
+            for (root, nf, floor) in lines {
+                st.watch(root, nf, floor);
             }
         }
-    }
-    for n in &got.stale {
-        st.stale(n);
-    }
-    st.found(got.lines, got.kept, passed, &p)?;
 
-    if let Some(c) = &start {
-        // --- the older delivery records under a version listed since: their notes' leaves are kept ones, their floor 0 ---
-        let new: Vec<u64> = versions
-            .iter()
-            .copied()
-            .filter(|v| !covered(c, *v))
-            .collect();
-        let older = p.deliveries.get(..old).ok_or(SdkError::Internal)?;
-        for (i, page) in kept.leaves.chunks(PAGE_MAX).enumerate() {
-            let at = (i * PAGE_MAX) as u64;
-            let lo = older.partition_point(|(l, _)| *l < at);
-            let hi = older.partition_point(|(l, _)| *l < at + page.len() as u64);
-            if lo == hi {
+        // --- the roots in the new pages ---
+        // the box's root entries below the leaf count. One marked unused is handed to a reread from 0 alone, which rechecks it
+        // against its own pages before anything is derived from it
+        let mut boxed = vec![];
+        for n in &stored {
+            let root = matches!(n, Name::Entry { mark, .. }
+            if matches!(*mark, POOL_MARK_REOPENABLE | POOL_MARK_IMPORTED));
+            let marked = unused(n).is_some_and(|u| stored.contains(&u));
+            let there = |at: u64| {
+                (seen..p.next_index).contains(&at) && (at >= first || !st.lines.contains_key(&at))
+            };
+            if !root || (marked && start.is_some()) || !position(n).is_some_and(there) {
                 continue;
             }
-            let got = roots_on(
-                on,
-                &p,
-                &Span {
-                    first: at,
-                    leaves: page,
-                    deliveries: older.get(lo..hi).ok_or(SdkError::Internal)?,
-                    delivery_first: p.from.delivery + lo as u64,
-                    versions: &new,
-                },
-                &Ctx::default(),
-                &[],
-            )?;
-            st.found(got.lines, got.kept, 0, &p)?;
+            if let Some(t) = of.get(n).await? {
+                st.texts.insert(n.clone(), t.clone());
+                boxed.push((n.clone(), t));
+            }
         }
-        // --- the entries to check with no record of a spend: a root entry of no line, a head past the checkpoint ---
-        let mut check: Vec<(Name, String)> = boxed
-            .iter()
-            .filter(|(n, _)| {
-                position(n).is_some_and(|at| at < first && !st.lines.contains_key(&at))
-            })
-            .cloned()
-            .collect();
-        for (root, l) in &before {
-            if let Some(n) = l.entry_name(*root).filter(is_head) {
-                if position(&n).is_some_and(|at| (first..p.next_index).contains(&at)) {
-                    check.extend(st.texts.get(&n).map(|t| (n.clone(), t.clone())));
+        // the own transfers to the sink: found by the UA's Zether key, by a full handle with their values unknown
+        let (transfers, credited) = match y {
+            Some(y) => {
+                let (_, chain_id, _) = crate::op::evm(sdk, &r.chain)?;
+                account_words(r, chain_id, chain_uid, token, ua, y, &p)?
+            }
+            None => (vec![], vec![]),
+        };
+        let public = public_nonces(chain_uid, token, ua, &p)?;
+        let ctx = Ctx {
+            group: false,
+            public: &public,
+            transfers: &transfers,
+            credits: &credited,
+            y: y.as_deref(),
+        };
+        let old = p.deliveries.partition_point(|(at, _)| *at < first);
+        let got = roots_on(
+            on,
+            &p,
+            &Span {
+                first,
+                leaves: &p.leaves,
+                deliveries: p.deliveries.get(old..).ok_or(SdkError::Internal)?,
+                delivery_first: p.from.delivery + old as u64,
+                versions,
+            },
+            &ctx,
+            &boxed,
+        )?;
+        if start.is_none() {
+            for (n, _) in boxed.iter().filter(|(n, _)| !got.stale.contains(n)) {
+                if let Some(u) = unused(n).filter(|u| stored.contains(u)) {
+                    st.remove(u);
                 }
             }
         }
-        for (n, t) in check {
-            let at = position(&n).ok_or(SdkError::Internal)?;
-            if *tier == Tier::Incoming {
-                // an entry of no note below the checkpoint: rebuilt over its kept page
-                let start = at - at % PAGE_MAX as u64;
-                let page = kept.leaves.chunks(PAGE_MAX).nth(at as usize / PAGE_MAX);
-                let span = Span {
-                    first: start,
-                    leaves: page.ok_or(SdkError::Internal)?,
-                    deliveries: &[],
-                    delivery_first: 0,
-                    versions,
-                };
-                let got = received(*h, &p, &span, &[(n, t)])?;
-                got.stale.iter().for_each(|n| st.stale(n));
+        for n in &got.stale {
+            st.stale(n);
+        }
+        st.found(got.lines, got.kept, passed, &p)?;
+
+        if let Some(c) = &start {
+            // --- the older delivery records under a version listed since: their notes' leaves are kept ones, their floor 0 ---
+            let new: Vec<u64> = versions
+                .iter()
+                .copied()
+                .filter(|v| !covered(c, *v))
+                .collect();
+            let older = p.deliveries.get(..old).ok_or(SdkError::Internal)?;
+            for (i, page) in kept.leaves.chunks(PAGE_MAX).enumerate() {
+                let at = (i * PAGE_MAX) as u64;
+                let lo = older.partition_point(|(l, _)| *l < at);
+                let hi = older.partition_point(|(l, _)| *l < at + page.len() as u64);
+                if lo == hi {
+                    continue;
+                }
+                let got = roots_on(
+                    on,
+                    &p,
+                    &Span {
+                        first: at,
+                        leaves: page,
+                        deliveries: older.get(lo..hi).ok_or(SdkError::Internal)?,
+                        delivery_first: p.from.delivery + lo as u64,
+                        versions: &new,
+                    },
+                    &Ctx::default(),
+                    &[],
+                )?;
                 st.found(got.lines, got.kept, 0, &p)?;
-                continue;
             }
-            let word = leaf(&kept, &p, at).ok_or(SdkError::Internal)?;
-            match advance(*h, &p, versions, last, &[(at, word)], None, &t)? {
+            // --- the entries to check with no record of a spend: a root entry of no line, a head past the checkpoint ---
+            let mut check: Vec<(Name, String)> = boxed
+                .iter()
+                .filter(|(n, _)| {
+                    position(n).is_some_and(|at| at < first && !st.lines.contains_key(&at))
+                })
+                .cloned()
+                .collect();
+            for (root, l) in &before {
+                if let Some(n) = l.entry_name(*root).filter(is_head) {
+                    if position(&n).is_some_and(|at| (first..p.next_index).contains(&at)) {
+                        check.extend(st.texts.get(&n).map(|t| (n.clone(), t.clone())));
+                    }
+                }
+            }
+            for (n, t) in check {
+                let at = position(&n).ok_or(SdkError::Internal)?;
+                if *tier == Tier::Incoming {
+                    // an entry of no note below the checkpoint: rebuilt over its kept page
+                    let start = at - at % PAGE_MAX as u64;
+                    let page = kept.leaves.chunks(PAGE_MAX).nth(at as usize / PAGE_MAX);
+                    let span = Span {
+                        first: start,
+                        leaves: page.ok_or(SdkError::Internal)?,
+                        deliveries: &[],
+                        delivery_first: 0,
+                        versions,
+                    };
+                    let got = received(*h, &p, &span, &[(n, t)])?;
+                    got.stale.iter().for_each(|n| st.stale(n));
+                    st.found(got.lines, got.kept, 0, &p)?;
+                    continue;
+                }
+                let word = leaf(&kept, &p, at).ok_or(SdkError::Internal)?;
+                match advance(*h, &p, versions, last, &[(at, word)], None, &t)? {
+                    None if is_head(&n) => return Ok(None),
+                    None => st.stale(&n),
+                    Some(_) if is_head(&n) => {}
+                    Some(mut m) => {
+                        let v = fld(&m.line, "liveV").clone();
+                        super::set(&mut m.line, "root", json!(at))?;
+                        super::set(&mut m.line, "v", v)?;
+                        st.found([(at, m.line)].into(), [(n, t)].into(), 0, &p)?;
+                    }
+                }
+            }
+        }
+
+        // --- a replacement opening, before the match: its note is compared in this pass ---
+        // in the run that holds its leaf
+        let at = match asked {
+            Some(Ask::Import(o)) => opening_leaf(o),
+            Some(Ask::Resend { at, .. }) => Some(at),
+            None => None,
+        };
+        let here = at.is_some_and(|at| (seen..p.next_index).contains(&at));
+        match asked.take_if(|_| here) {
+            Some(Ask::Import(o)) => {
+                let marked = |n: &Name| unused(n).is_some_and(|u| stored.contains(&u));
+                outcome = st
+                    .import(*h, o, &p, &kept, passed, marked)?
+                    .map_or(Got::Nothing, Got::Imported);
+            }
+            Some(Ask::Resend { at, paid }) => {
+                let page = leaf_page(&kept, &p, at).ok_or(SdkError::Internal)?;
+                outcome = Got::Resent(resend(
+                    *h,
+                    (&paid.request, &paid.kem_pk_hash, &paid.from),
+                    at,
+                    p.creator,
+                    p.next_index,
+                    page,
+                )?);
+            }
+            None => {}
+        }
+
+        // --- the lines through the spend records ---
+        let lowest = st.open.values().map(|(_, f)| *f).min();
+        for i in lowest.unwrap_or(p.spend_count)..p.spend_count {
+            let rec = if i < passed {
+                kept.spends.get(i as usize).copied()
+            } else {
+                p.spends
+                    .get((i - passed) as usize)
+                    .map(|s| [s.nf, s.record, s.w_memo])
+            }
+            .ok_or(SdkError::Internal)?;
+            let Some((root, _)) = st.open.get(&rec[0]).copied().filter(|(_, f)| *f <= i) else {
+                continue;
+            };
+            st.open.remove(&rec[0]);
+            let n = st
+                .lines
+                .get(&root)
+                .and_then(|l| l.entry_name(root))
+                .ok_or(SdkError::Internal)?;
+            let text = st.texts.get(&n).cloned().ok_or(SdkError::Internal)?;
+            // the leaf words at the entry's position and at the record's change (a ragequit, kind 2, has none)
+            let change = (rec[1][31] != 2).then(|| change_index(&rec[1]));
+            let words: Vec<(u64, W)> = [position(&n), change]
+                .into_iter()
+                .flatten()
+                .filter_map(|at| Some((at, leaf(&kept, &p, at)?)))
+                .collect();
+            match advance(*h, &p, versions, last, &words, Some(&rec), &text)? {
+                Some(m) => st.moved(root, &rec[0], i, m)?,
                 None if is_head(&n) => return Ok(None),
                 None => st.stale(&n),
-                Some(_) if is_head(&n) => {}
-                Some(mut m) => {
-                    let v = fld(&m.line, "liveV").clone();
-                    super::set(&mut m.line, "root", json!(at))?;
-                    super::set(&mut m.line, "v", v)?;
-                    st.found([(at, m.line)].into(), [(n, t)].into(), 0, &p)?;
-                }
             }
         }
+        // compared with every record so far
+        for (_, floor) in st.open.values_mut() {
+            *floor = p.spend_count;
+        }
+
+        for c in credits_of(*h, key.as_ref(), &p, &ctx)? {
+            let c = ZetherAnonCredit {
+                nf: fld(&c, "nf").as_str().ok_or(SdkError::Internal)?.to_owned(),
+                amount: amount(fld(&c, "w")),
+            };
+            let name = Name::Record {
+                kind: LINE_RECORD,
+                key: format!("{CREDIT}{}", c.nf),
+            };
+            st.write(name, seal(*h, LINE_RECORD, &c)?);
+            paid.insert(c.nf.clone(), c);
+        }
+        // the labels excluded as of this read (ZAP-0056 "Before showing"): the deposit records it holds, over the checkpoint's
+        // unless it reads them all again (another `assocEpoch`: an exclusion behind the cursor)
+        if let Some(a) = &p.assoc {
+            if a.start == 0 {
+                excluded.clear();
+            }
+            let out = a.deposits.iter().filter(|d| d.excluded);
+            excluded.extend(out.map(|d| crate::text::hex(&d.label)));
+        }
+        for v in versions {
+            let k = coverage_key(*v);
+            // a covered version's records go on from its prefix; one listed since was tried on every record
+            let done = start
+                .as_ref()
+                .filter(|c| covered(c, *v))
+                .map_or(0, |c| c.delivery);
+            if done == 0 && run == 0 {
+                ev.remove(&k);
+            }
+            let e = evidence(ev.get(&k), &p, done);
+            coverage.insert(k.clone(), p.delivery_count);
+            ev.insert(k, e);
+        }
+        reads.insert(p.by.clone());
+        last = p
+            .deliveries
+            .last()
+            .map(|(at, _)| *at)
+            .filter(|at| *at >= first)
+            .or(last);
+        kept.leaves.extend_from_slice(&p.leaves);
+        kept.spends
+            .extend(p.spends.iter().map(|s| [s.nf, s.record, s.w_memo]));
+        if !p.more {
+            break;
+        }
+        p = reader.next(&p.cursor()).await?;
+        run += 1;
     }
-
-    // --- a replacement opening, before the match: its note is compared in this pass ---
-    let got = match ask {
-        Some(Ask::Import(o)) => {
-            let marked = |n: &Name| unused(n).is_some_and(|u| stored.contains(&u));
-            st.import(*h, o, &p, &kept, passed, marked)?
-                .map_or(Got::Nothing, Got::Imported)
-        }
-        Some(Ask::Resend { at, paid }) => {
-            let page = leaf_page(&kept, &p, at).ok_or(SdkError::Argument)?;
-            Got::Resent(resend(
-                *h,
-                (&paid.request, &paid.kem_pk_hash, &paid.from),
-                at,
-                p.creator,
-                p.next_index,
-                page,
-            )?)
-        }
-        None => Got::Nothing,
-    };
-
-    // --- the lines through the spend records ---
-    let lowest = st.open.values().map(|(_, f)| *f).min();
-    for i in lowest.unwrap_or(p.spend_count)..p.spend_count {
-        let rec = if i < passed {
-            kept.spends.get(i as usize).copied()
-        } else {
-            p.spends
-                .get((i - passed) as usize)
-                .map(|s| [s.nf, s.record, s.w_memo])
-        }
-        .ok_or(SdkError::Internal)?;
-        let Some((root, _)) = st.open.get(&rec[0]).copied().filter(|(_, f)| *f <= i) else {
-            continue;
-        };
-        st.open.remove(&rec[0]);
-        let n = st
-            .lines
-            .get(&root)
-            .and_then(|l| l.entry_name(root))
-            .ok_or(SdkError::Internal)?;
-        let text = st.texts.get(&n).cloned().ok_or(SdkError::Internal)?;
-        // the leaf words at the entry's position and at the record's change (a ragequit, kind 2, has none)
-        let change = (rec[1][31] != 2).then(|| change_index(&rec[1]));
-        let words: Vec<(u64, W)> = [position(&n), change]
-            .into_iter()
-            .flatten()
-            .filter_map(|at| Some((at, leaf(&kept, &p, at)?)))
-            .collect();
-        match advance(*h, &p, versions, last, &words, Some(&rec), &text)? {
-            Some(m) => st.moved(root, &rec[0], i, m)?,
-            None if is_head(&n) => return Ok(None),
-            None => st.stale(&n),
-        }
+    if matches!(asked, Some(Ask::Resend { .. })) {
+        return Err(SdkError::Argument);
     }
     // compared with every record of the read: live
     for (root, _) in std::mem::take(&mut st.open).into_values() {
@@ -1435,33 +1529,14 @@ async fn attempt<H: Door>(
             l.at = None;
         }
     }
+    // the window a proof is made against, for the lists kept for proving alone: read by every scan of such a pool, so the
+    // requests say nothing of the lists handed
+    let head_window = match p.mode {
+        NAMED_ASP => asp_window_at_head(sdk, &r.chain, &r.token).await?,
+        _ => vec![],
+    };
 
     // --- what is kept, and the checkpoint it is kept with ---
-    for c in credits_of(*h, key.as_ref(), &p, &ctx)? {
-        let c = ZetherAnonCredit {
-            nf: fld(&c, "nf").as_str().ok_or(SdkError::Internal)?.to_owned(),
-            amount: amount(fld(&c, "w")),
-        };
-        let name = Name::Record {
-            kind: LINE_RECORD,
-            key: format!("{CREDIT}{}", c.nf),
-        };
-        st.write(name, seal(*h, LINE_RECORD, &c)?);
-        paid.insert(c.nf.clone(), c);
-    }
-    // the labels excluded as of this read (ZAP-0056 "Before showing"): the deposit records it holds, over the checkpoint's
-    // unless it read them all again (another `assocEpoch`: an exclusion behind the cursor)
-    let mut excluded = match (&p.assoc, &start) {
-        (Some(a), Some(_)) if a.start > 0 => was_excluded,
-        _ => BTreeSet::new(),
-    };
-    excluded.extend(
-        p.assoc
-            .iter()
-            .flat_map(|a| a.deposits.iter())
-            .filter(|d| d.excluded)
-            .map(|d| crate::text::hex(&d.label)),
-    );
     // under `NAMED_ASP` the label's state over the lists held of the final block's window (ZAP-0026)
     let (held, asp_refused) = asp_lists(r, &of, &p, &head_window, &all, &mut st).await?;
     for l in st.lines.values_mut() {
@@ -1482,39 +1557,18 @@ async fn attempt<H: Door>(
         .filter(|(root, l)| before.get(root) != Some(l))
         .map(|(root, l)| Ok((line_name(*tier, *root), seal(*h, tier.kind(), l)?)))
         .collect::<Result<_, SdkError>>()?;
-    let spends: Vec<[W; 3]> = p
-        .spends
-        .iter()
-        .map(|s| [s.nf, s.record, s.w_memo])
-        .collect();
-    let (pages, replaced) =
-        kept.extend(&p.leaves, &spends, if start.is_some() { &all } else { &[] });
+    let (pages, replaced) = kept.staged(kept_before, if start.is_some() { &all } else { &[] });
     for n in replaced {
         st.remove(n);
     }
     for (n, t) in changed.into_iter().chain(pages) {
         st.write(n, t);
     }
-    let (mut coverage, mut ev) = start
-        .as_ref()
-        .map(|c| (c.coverage.clone(), c.evidence.clone()))
-        .unwrap_or_default();
-    for v in versions {
-        let k = coverage_key(*v);
-        // a covered version's records go on from its prefix; one listed since was tried on every record
-        let done = start.as_ref().filter(|c| covered(c, *v));
-        let skip = done.map_or(0, |c| (c.delivery - p.from.delivery) as usize);
-        let e = evidence(done.and_then(|_| ev.get(&k)), &p, skip);
-        coverage.insert(k.clone(), p.delivery_count);
-        ev.insert(k, e);
-    }
     let mark = super::pool_read::Mark {
         number: p.block,
         hash: p.hash,
         cursor: p.cursor(),
     };
-    let mut reads = start.as_ref().map(|c| c.reads.clone()).unwrap_or_default();
-    reads.insert(p.by.clone());
     // the labels beside the checkpoint, which names them by their hash: their count has no bound a record has
     let label_item = (!excluded.is_empty()).then(|| labels_item(&excluded));
     for n in &stored {
@@ -1532,7 +1586,7 @@ async fn attempt<H: Door>(
     let next = Checkpoint {
         account: y.is_some(),
         reads,
-        last_delivery: p.deliveries.last().map(|(at, _)| *at).or(last),
+        last_delivery: last,
         excluded,
         lines_digest: st.digest()?,
         names_digest: of.digest(st.written.iter(), st.gone.iter())?,
@@ -1561,7 +1615,7 @@ async fn attempt<H: Door>(
         credits: paid.into_values().collect(),
         asp_refused,
     };
-    Ok(Some((notes, got)))
+    Ok(Some((notes, outcome)))
 }
 
 /// The ASP lists held after a scan: the kept ones and those `r` hands, each of a root of the final block's window or of the

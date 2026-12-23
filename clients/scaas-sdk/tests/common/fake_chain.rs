@@ -676,6 +676,8 @@ pub async fn serve(c: Fake) -> String {
     let url = format!("http://{}", l.local_addr().unwrap());
     tokio::spawn(async move {
         while let Ok((mut s, _)) = l.accept().await {
+            // an answer goes out in two writes: held back, each request would wait for the client's delayed ACK (40 ms)
+            s.set_nodelay(true).unwrap();
             let c = c.clone();
             tokio::spawn(async move {
                 let mut buf = Vec::new();

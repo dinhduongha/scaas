@@ -9,7 +9,7 @@ _PROFILE = POOL + ",user-profile,test-hooks"
 TASKS["6"] = [
     (
         "ckpt-epoch-ignored",
-        [(_R, "let from = if epoch == u64::from(from.epoch) {", "let from = if true {")],
+        [(_R, "        Some(aw) if field(aw, \"assocEpoch\").map_err(internal)? == u64::from(from.epoch) => {", "        Some(_) if true => {")],
         sdk_test(f"{_T6}::exclusion_behind_cursor_shown", POOL),
         "the reread at the new epoch",
     ),
@@ -21,7 +21,7 @@ TASKS["6"] = [
     ),
     (
         "ckpt-assoc-root-unchecked",
-        [(_R, "    if run.root != want {", "    if false {")],
+        [(_R, "if !r.more && head.root != newest(&a.roots, field(&a.word, \"assocWindow\")?)? {", "if false {")],
         sdk_test(f"{_T6}::reread_without_the_assoc_root_refused", POOL),
         "a reread that does not give the block's association root",
     ),

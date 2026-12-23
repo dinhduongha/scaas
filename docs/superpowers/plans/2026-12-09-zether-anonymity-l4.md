@@ -1158,6 +1158,11 @@ version's deliveries), `shared_and_full_handles_issue_for_a_shared_version_token
 `k` = 20 under 7: the default `k` is 21 under 7 and 1 under 1, in both orders of the version list, no read beyond the
 scan's). Mutant: `k-used-counted-for-first-version`, killed by the reversed order.
 
+**Added (coordinator 2026-12-23, from the PQZ L3 round, for both pools).** The terms of a payment request gain one entry:
+the address is not derived from this wallet's own seed. It is shown at issuance and confirmed before the request is given out. Test: a request whose address is another seed's
+(shown, refused without the confirmation) and an own one (no such entry, the control). Mutant: the entry left out of the
+terms shown, killed by it.
+
 - [ ] **Step 1: tests:** refuse another seed's `kemPkHash` and issue for the own one. Test zero,
   highest used +20 and +21, accepting only +20. Reopen with an unpaid issued index and check the next
   default. At the limit refuse the default until a scanned payment moves the bound for that version.
@@ -1204,6 +1209,11 @@ the destination.
 For late dedication of a token with a published or pending request, integrate Task 11's `zether_anon_publish_kem`
 with one user-confirmed republication under the dedicated version. Apply ruling 6 and Task 12's notice
 through finality, refusal or failure. Keep the new publication pending until it lands.
+
+**Added (coordinator 2026-12-23, from the PQZ L3 round, for both pools).** The terms of a payment request gain one entry:
+the address is not derived from this wallet's own seed. It is shown and confirmed before the record is signed. Test: a request whose address is another seed's
+(shown, refused without the confirmation) and an own one (no such entry, the control). Mutant: the entry left out of the
+terms shown, killed by it.
 
 - [ ] **Step 1: tests** (ZAP-0077's `AnonRequestUnverified` vectors, each on the fake chain's lying modes): a
   substituted `aK`; a substituted `kemPk` with its matching hash; a record signed by a key not hashing to the UA; a

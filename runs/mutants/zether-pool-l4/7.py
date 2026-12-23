@@ -12,14 +12,13 @@ _NT = "--lib confidential::pool_notes::tests"
 TASKS["7"] = [
     (
         "read-deposits-only-chain-derived",
-        [(_R, "        if mode != CHAIN_DERIVED {\n            for i in span(at, from.deposit,",
-          "        if mode == CHAIN_DERIVED {\n            for i in span(at, from.deposit,")],
+        [(_R, "let deposit_count = match final_read || mode == CHAIN_DERIVED {", "let deposit_count = match mode == CHAIN_DERIVED {")],
         sdk_test(f"{_RT}::pool_reads_are_whole_pages", POOL),
         "whole pages from position 0",
     ),
     (
         "read-spends-from-zero",
-        [(_R, "            from.spend,\n", "            0,\n")],
+        [(_R, "for i in from.spend..spend_count {", "for i in 0..spend_count {")],
         sdk_test(f"{_RT}::pool_reads_are_whole_pages", POOL),
         "assertion failed: q.deposits.is_empty() && q.spends.is_empty()",
     ),
@@ -31,7 +30,7 @@ TASKS["7"] = [
     ),
     (
         "scan-checkpoint-ignored",
-        [(_N, "ua, mark.as_ref()).await?", "ua, None).await?")],
+        [(_N, "Some(ua), mark.as_ref());", "Some(ua), None);")],
         sdk_test(f"{_NT}::scan_recovers_the_fixture_notes", POOL),
         "a delivery's code read again",
     ),
@@ -116,7 +115,7 @@ TASKS["7"] = [
     (
         # the older deliveries of a version listed since compared from the checkpoint
         "scan-later-version-from-the-checkpoint",
-        [(_N, 'st.found(got.lines, got.kept, 0, &p)?;\n        }\n        // --- the entries', 'st.found(got.lines, got.kept, passed, &p)?;\n        }\n        // --- the entries')],
+        [(_N, 'st.found(got.lines, got.kept, 0, &p)?;\n            }\n            // --- the entries', 'st.found(got.lines, got.kept, passed, &p)?;\n            }\n            // --- the entries')],
         sdk_test(f"{_NT}::gains_below_the_checkpoint_matched_from_kept_pages", POOL),
         'its deliveries found, spent',
     ),
@@ -144,7 +143,7 @@ TASKS["7"] = [
     (
         # the spend pages not kept
         "scan-keeps-no-spend-pages",
-        [(_N, 'kept.extend(&p.leaves, &spends,', 'kept.extend(&p.leaves, &spends[..0],')],
+        [(_N, '.extend(p.spends.iter().map(|s|', '.extend(p.spends.iter().take(0).map(|s|')],
         sdk_test(f"{_NT}::scan_follows_lines_across_scans", POOL),
         'a leaf read again',
     ),
@@ -172,14 +171,14 @@ TASKS["7"] = [
     (
         # a delivery record short of its count passed over
         "short-read-commits-a-waiting-line",
-        [(_R, '            if ptr.is_zero() {\n                return Err(short());\n            }', '            if ptr.is_zero() {\n                continue;\n            }')],
+        [(_R, 'if ptr.is_zero() || leaf >= next {', 'if leaf >= next {'), (_R, '        if c.len() != record_len {\n            return Err(short());\n        }', '        if ptr.is_zero() {\n            delivery_to += 1;\n            continue;\n        }')],
         sdk_test(f"{_NT}::short_delivery_pages_commit_nothing_for_every_reader", POOL),
         'deliveries[U].leafIndex',
     ),
     (
         # an entry not yet visible taken for compared
         "scan-drops-an-entry-above-the-leaf-count",
-        [(_N, '.filter(|(_, l)| l.entry.is_some_and(|(at, _)| at < p.next_index))', '.filter(|(_, l)| l.entry.is_some())')],
+        [(_N, '.is_some_and(|(at, _)| (seen..p.next_index).contains(&at))', '.is_some()')],
         sdk_test(f"{_NT}::entry_above_a_lagging_reads_leaf_count_is_kept", POOL),
         'shown waiting',
     ),
@@ -214,7 +213,7 @@ TASKS["7"] = [
     (
         # a reread that finds the leaf again leaves the mark
         "unused-mark-never-cleared",
-        [(_N, '            if let Some(u) = unused(n).filter(|u| stored.contains(u)) {\n                st.remove(u);\n            }', '            let _ = unused(n);')],
+        [(_N, '                if let Some(u) = unused(n).filter(|u| stored.contains(u)) {\n                    st.remove(u);\n                }', '                let _ = unused(n);')],
         sdk_test(f"{_NT}::unused_mark_cleared_only_by_a_reread_from_zero", POOL),
         'the mark gone',
     ),
@@ -228,7 +227,7 @@ TASKS["7"] = [
     (
         # the last delivery below the checkpoint not remembered
         "scan-last-delivery-forgotten",
-        [(_N, '.map(|(at, _)| *at).or(last)', '.map(|(at, _)| *at).filter(|_| false)')],
+        [(_N, '.filter(|at| *at >= first)\n            .or(last)', '.filter(|_| false)')],
         sdk_test(f"{_NT}::lines_of_unknown_value_followed_across_scans", POOL),
         'assertion `left == right` failed',
     ),
@@ -270,7 +269,7 @@ TASKS["7"] = [
     (
         # the label of a note found below the checkpoint not checked
         "scan-label-unchecked-before-show",
-        [(_N, '(Some(a), Some(_)) if a.start > 0 => was_excluded,', '(Some(a), Some(c)) if a.start > 0 && c.number == 0 => was_excluded,')],
+        [(_N, 'if a.start == 0 {\n                excluded.clear();', 'if true {\n                excluded.clear();')],
         sdk_test(f"{_NT}::note_found_below_the_checkpoint_of_an_excluded_label_shown_excluded", POOL),
         'excluded true',
     ),

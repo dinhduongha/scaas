@@ -97,6 +97,28 @@ pub(crate) async fn held_at(
     }
 }
 
+/// The most bytes of code a read takes where no format gives the length: the largest a chain of ours runs. A transport's
+/// own bound is of an answer, 128 times it.
+pub(crate) const CODE_MAX: usize = 1 << 17;
+
+/// `who`'s code at the read's block, at most `max` bytes: more is the answering node's fault, refused before it is kept.
+pub(crate) async fn code_within(
+    pool: &EvmPool,
+    at: &ReadAt<B256>,
+    who: Address,
+    max: usize,
+) -> Result<Vec<u8>, ReadError> {
+    let c = pool.code_at(at, who).await?;
+    if c.len() > max {
+        return Err(ReadError::Failure(scaas_rpc::EndpointFailure::new(
+            at.endpoint,
+            scaas_rpc::FailureKind::AnswerMalformed,
+            "a code past the read's bound",
+        )));
+    }
+    Ok(c.to_vec())
+}
+
 /// Where kind `kind`'s list lives on `reg`'s line (`kindHome(kind)`, CTR-UA-0029: a kind's list is in its home), else `reg`
 /// (no home, or a registry without the view). Only the Zether reading layer reads it.
 #[cfg(feature = "zether")]

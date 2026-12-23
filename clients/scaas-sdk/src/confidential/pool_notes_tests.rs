@@ -2063,3 +2063,6 @@ async fn account_named_later_reads_from_zero() {
 
 #[path = "pool_asp_tests.rs"]
 mod asp;
+
+#[path = "pool_long_tests.rs"]
+mod long;

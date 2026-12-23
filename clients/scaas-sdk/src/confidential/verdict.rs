@@ -15,7 +15,9 @@
 //! same block (a public view), and the signature is accepted under that generation's domain only, the one the token binds
 //! (core-l0 cx E-8, CTR-UA-0070; a registry that does not answer it: `VerdictRefused`). An `msig` verifier stays
 //! `VerdictRefused` (fail closed). UNAUDITED.
-use super::words::{add, be, class_kind, held_at, map_slot, rec_slot, word, CLASS_TOKEN, W};
+use super::words::{
+    add, be, class_kind, code_within, held_at, map_slot, rec_slot, word, CLASS_TOKEN, CODE_MAX, W,
+};
 use crate::op::{addr20, evm, final_block, hex, unhex};
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, B256};
@@ -65,17 +67,15 @@ async fn fetch(
 ) -> Result<Raw, ReadError> {
     let at = &at;
     let rec = word(pool, at, factory, &rec_slot(&token.into_array())).await?;
-    let code = pool.code_at(at, token).await?.to_vec();
+    let code = code_within(pool, at, token, CODE_MAX).await?;
     let psid = word(pool, at, token, &slot_of("psid").0).await?;
     let verifier = word(pool, at, token, &slot_of("pqzVerifierUA").0).await?;
     let epoch = word(pool, at, token, &slot_of("pqzVerifierEpoch").0).await?;
     let (mut record, mut key_code, mut registry, mut native_code, mut generation) =
         ([0; 32], vec![], [0; 20], vec![], None);
     if native(&verifier) {
-        native_code = pool
-            .code_at(at, Address::from_slice(&verifier[12..]))
-            .await?
-            .to_vec();
+        let who = Address::from_slice(&verifier[12..]);
+        native_code = code_within(pool, at, who, CODE_MAX).await?;
     }
     if let Some((_, env)) = scaas_ua::factory::clone_env(&code) {
         registry = env.registry;
@@ -87,7 +87,7 @@ async fn fetch(
         record = word(pool, at, held, &map_slot(&verifier, &be(REG_RECORDS_SLOT))).await?;
         let ptr = Address::from_slice(&record[5..25]);
         if !ptr.is_zero() {
-            key_code = pool.code_at(at, ptr).await?.to_vec();
+            key_code = code_within(pool, at, ptr, CODE_MAX).await?;
         }
     }
     Ok(Raw {

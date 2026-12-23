@@ -827,17 +827,13 @@ pub(crate) async fn kept_pages(
 }
 
 impl Kept {
-    /// The items that keep `leaves` and `spends` after these: the short last item of each list written again longer under
-    /// a new name, and the names it replaces.
-    pub(crate) fn extend(
-        &mut self,
-        leaves: &[W],
-        spends: &[[W; 3]],
+    /// The items that keep the leaves and the spend records after the first `(l0, s0)`, which `names` keep: the short last item
+    /// of each list written again longer under a new name, and the names it replaces.
+    pub(crate) fn staged(
+        &self,
+        (l0, s0): (usize, usize),
         names: &[Name],
     ) -> (Vec<(Name, String)>, Vec<Name>) {
-        let (l0, s0) = (self.leaves.len(), self.spends.len());
-        self.leaves.extend_from_slice(leaves);
-        self.spends.extend_from_slice(spends);
         let (mut staged, mut removed) = (vec![], vec![]);
         for (spends, was, now) in [
             (false, l0, self.leaves.len()),

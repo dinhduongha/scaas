@@ -4,7 +4,7 @@
 _T4 = "--lib confidential::pool_read::tests"
 _R = "clients/scaas-sdk/src/confidential/pool_read.rs"
 _COUNTERS = '    let counters = w(ns("nextIndex").map_err(internal)?).await?;\n'
-_LEAVES_END = '    let mut deliveries = vec![];\n'
+_LEAVES_END = '    let mut deliveries: Vec<(W, Vec<u8>)> = vec![];\n'
 TASKS["4"] = [
     (
         "read-views-not-words",
@@ -20,7 +20,7 @@ TASKS["4"] = [
     ),
     (
         "read-root-unchecked",
-        [(_R, "    if run.root != root || run.state.next != next_index {", "    if false && run.state.next != next_index {")],
+        [(_R, "&& (run.root != newest(&r.roots, field(&r.counters, \"rootCount\")?)?", "&& (false")],
         sdk_test(f"{_T4}::lying_node_refused", POOL),
         "an altered leaf page accepted",
     ),
@@ -38,13 +38,13 @@ TASKS["4"] = [
     ),
     (
         "head-association-unchecked",
-        [(_R, "    if run.root != want {", "    if false {")],
+        [(_R, "            if head.root != newest(&a.roots, field(&a.word, \"assocWindow\")?)? {", "            if false {")],
         sdk_test(f"{_T4}::head_association_checked", POOL),
         "an altered association page accepted",
     ),
     (
         "head-epoch-ignored",
-        [(_R, "let from = if epoch == u64::from(from.epoch) {", "let from = if epoch == epoch {")],
+        [(_R, "        Some(aw) if field(aw, \"assocEpoch\").map_err(internal)? == u64::from(from.epoch) => {", "        Some(_) if true => {")],
         sdk_test(f"{_T4}::head_epoch_rereads_from_zero", POOL),
         "the reread from position 0 after an exclusion",
     ),

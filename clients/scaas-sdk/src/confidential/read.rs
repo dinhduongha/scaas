@@ -24,7 +24,8 @@
 //!
 //! UNAUDITED.
 use super::words::{
-    add, be, class_kind, held_at, kind_home, map_slot, rec_slot, word, CLASS_TOKEN, PURPOSE, W,
+    add, be, class_kind, code_within, held_at, kind_home, map_slot, rec_slot, word, CLASS_TOKEN,
+    CODE_MAX, PURPOSE, W,
 };
 use crate::op::{addr20, evm, final_block, hex, unhex};
 use crate::{Sdk, SdkError};
@@ -123,7 +124,7 @@ async fn fetch(
     let at = &at;
     let w = |who: Address, slot: W| async move { word(pool, at, who, &slot).await };
     let rec = w(p.factory, p.rec).await?;
-    let code = pool.code_at(at, p.token).await?.to_vec();
+    let code = code_within(pool, at, p.token, CODE_MAX).await?;
     let psid = w(p.token, p.psid).await?;
     let modes = w(p.token, p.modes).await?;
     let mut auditor = vec![w(p.token, p.auditor).await?];
@@ -155,7 +156,7 @@ async fn fetch(
                 let c = if ptr.is_zero() {
                     vec![]
                 } else {
-                    pool.code_at(at, ptr).await?.to_vec()
+                    code_within(pool, at, ptr, CODE_MAX).await?
                 };
                 (r, c)
             }
@@ -369,7 +370,7 @@ pub(crate) async fn candidates(
     let (count, list, r, modes, aud) = (&count, &list, &r, &modes, &aud);
     let a = pool
         .read_at_block(final_block(&chain_profile), PURPOSE, |at| async move {
-            let code = pool.code_at(&at, t).await?;
+            let code = code_within(pool, &at, t, CODE_MAX).await?;
             let Some((_, env)) = scaas_ua::factory::clone_env(&code) else {
                 return Ok(None);
             };

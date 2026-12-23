@@ -39,6 +39,9 @@ pub enum BlockChoice {
     Depth(u64),
     Latest,
     Finalized,
+    /// This block, one an earlier read stood at (the further runs of a read longer than one): an endpoint that does not serve
+    /// it fails. Its caller compares the hash with the one it knows ([`ReadAt::hash`]).
+    Number(u64),
 }
 
 impl Default for BlockChoice {
@@ -611,9 +614,12 @@ impl Pool {
                 .await
             {
                 Ok((value, hash, members)) => {
-                    if let Ok(mut f) = self.floor.lock() {
-                        let e = f.entry(choice).or_insert(0);
-                        *e = (*e).max(number);
+                    // a named number is no head: no floor
+                    if !matches!(choice, BlockChoice::Number(_)) {
+                        if let Ok(mut f) = self.floor.lock() {
+                            let e = f.entry(choice).or_insert(0);
+                            *e = (*e).max(number);
+                        }
                     }
                     return match value {
                         Ok(value) => Ok(Agreed {

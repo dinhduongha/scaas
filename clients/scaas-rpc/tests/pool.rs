@@ -1324,6 +1324,7 @@ impl Probe for Chain3 {
             BlockChoice::Latest => h,
             BlockChoice::Depth(k) => h.saturating_sub(k),
             BlockChoice::Finalized => (*self.finalized.lock().unwrap()).min(h),
+            BlockChoice::Number(n) => n,
         })
     }
     async fn header(&self, _: usize, n: u64, _: Option<Instant>) -> Result<u64, EndpointFailure> {
@@ -1387,6 +1388,27 @@ async fn a_finalized_read_never_goes_below_the_last_agreed_finalized_block() {
     );
     assert_eq!(p.agreed_floor(BlockChoice::Finalized), 60);
     assert_eq!(p.agreed_floor(BlockChoice::Latest), 100);
+}
+
+/// A read at a named block (a further run of a read longer than one) stands there, far below the head and below what a head or
+/// `Finalized` read agreed since, and leaves no floor: a later one may name a lower block still.
+#[tokio::test]
+async fn a_read_at_a_named_block_stands_there_and_leaves_no_floor() {
+    let c = Chain3 {
+        latest: vec![Some(1_000); 3],
+        finalized: std::sync::Mutex::new(900),
+    };
+    let p = named(3, Policy::StrictMajority);
+    assert_eq!(
+        number_at(&p, &c, BlockChoice::Finalized).await.unwrap(),
+        900
+    );
+    assert_eq!(number_at(&p, &c, BlockChoice::Latest).await.unwrap(), 1_000);
+    for n in [700, 400] {
+        assert_eq!(number_at(&p, &c, BlockChoice::Number(n)).await.unwrap(), n);
+        assert_eq!(p.agreed_floor(BlockChoice::Number(n)), 0);
+    }
+    assert_eq!(p.agreed_floor(BlockChoice::Finalized), 900);
 }
 
 /// T13 S17: a revert without data compares by its reason too: two node-side errors without data are no agreed revert. Control:
