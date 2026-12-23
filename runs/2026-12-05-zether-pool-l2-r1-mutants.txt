@@ -9,3 +9,6 @@ s7-prover-purpose-missing | killed | ../../scripts/capped cargo test --locked --
 r12-relay-no-nested-bound | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDepositHidden.t.sol' --match-test '^test_reLaidMemoEndingInTheSeparatorByteRefused\('
 r13-long-calldata-row | killed | ../../scripts/capped forge test --match-path 'test/zether/ZetherDeploy.t.sol' --match-test '^test_poolGasFitRowsAreTheLargest\('
 9 mutants, 9 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# r1 mutants at commit 54cb6e5da (name | outcome | test)
+s6-native-signs-pool-structs | killed | ../../scripts/capped cargo test --locked --offline -j2 --test sign_scaas native_key_refuses_the_pool_structs
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
