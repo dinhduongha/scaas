@@ -10,8 +10,8 @@ def proofs(name):
     return zp("--test tax_proofs", name)
 
 
-_check = "    p.check(&key.y)?;\n"
-_blinds = "    draw_blinds(&stmt, &mut w, rng)?;\n    let proof = prove_core(gens, &stmt, &st, &w, false, rng)?;\n"
+_check = "    p.check(&key.y)?;\n    p.check_amounts(key)?;\n"
+_blinds = "    draw_blinds(&stmt, &mut w, rng)?;\n    let proof = prove_core(gens, &stmt, &st, &w, |_| (), false, rng)?;\n"
 
 TASKS["Z3"] = [
     (

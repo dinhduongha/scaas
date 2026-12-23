@@ -17,7 +17,8 @@ use zether_prover::tax::{proof_system_id_tax, Amounts, Block, TaxStatement, PPM,
 use zether_prover::tax_proof::{prove_tax, verify_tax, TaxPayment, TaxProof};
 use zether_prover::transcript::Op;
 use zether_prover::zether::{
-    prove_transfer_multi, Binding, MultiTransferProof, MultiTransferStatement, TransferMode,
+    derive_s, prove_transfer, prove_transfer_multi, Binding, MultiTransferProof,
+    MultiTransferStatement, TransferMode, TransferStatement,
 };
 use zether_prover::ZError;
 
@@ -290,6 +291,36 @@ fn tax_id_serves_only_tax() {
         set(&set(&mst, 0, tag), 1, id),
     ] {
         assert!(verify_tax(&g, &s, &mpr).is_err());
+    }
+    // the built decoders on a statement of their own length: the tax id or tag alone is refused beside the passing control
+    MultiTransferStatement::<C>::decode(&mst).unwrap();
+    for (s, name) in [
+        (set(&mst, 0, tag), "opTag"),
+        (set(&mst, 1, id), "proofSystemId"),
+    ] {
+        let r = MultiTransferStatement::<C>::decode(&s);
+        assert_eq!(r.err(), Some(ZError::BadStatement(name)), "multi");
+    }
+    let (sst, _, _) = prove_transfer(
+        &g,
+        &key(0),
+        p.header.clone(),
+        p.payee.0,
+        G::<C>::zero(),
+        p.acc,
+        p.balance,
+        a.n as u64,
+        &mut rng(3),
+    )
+    .unwrap();
+    let sst = sst.encode();
+    TransferStatement::<C>::decode(&sst).unwrap();
+    for (s, name) in [
+        (set(&sst, 0, tag), "opTag"),
+        (set(&sst, 1, id), "proofSystemId"),
+    ] {
+        let r = TransferStatement::<C>::decode(&s);
+        assert_eq!(r.err(), Some(ZError::BadStatement(name)), "single");
     }
     let multi_tag = TransferMode::Hash.op_tag();
     let other = [
@@ -641,4 +672,192 @@ fn witness_lengths_checked() {
         let r = prove_transfer_multi_core(&g, &st, &w, &mut NoRng);
         assert!(matches!(r, Err(ZError::BadStatement(_))), "edit {i}");
     }
+}
+
+/// The built statement is the payment's (review OK-1, OW-4): the header but for the builder's salt and memo hash, the block,
+/// the class, `s` re-derived from the key and the salt, the memo and its hash, the record as the multi-recipient transfer
+/// stores it. On an `OPTIONAL` token without the copies every auditor point is `O` although the token has a key (OA-4).
+#[test]
+fn tax_built_statement() {
+    use zether_prover::curve::keccak256;
+    let g = Gens::<C>::wide();
+    let (_, b, a) = settings().remove(9);
+    for auditor in [true, false] {
+        let mut p = payment(&b, Amounts { fee: 3, ..a }, auditor, 1);
+        p.token_auditor = key(9).y;
+        p.block.pay_id = [0x71; 32];
+        let t = prove_tax(&g, &key(0), &p, &mut rng(10)).unwrap_or_else(|e| panic!("{e}"));
+        let (st, w) = (&t.statement, &t.witness);
+        verify_tax(&g, &st.encode(), &t.proof.encode()).unwrap();
+        let mut h = st.header.clone();
+        (h.salt, h.memo_hash) = (p.header.salt, p.header.memo_hash);
+        assert_eq!(
+            (&h, &st.block, st.tax_class),
+            (&p.header, &p.block, p.tax_class)
+        );
+        assert_ne!(st.header.salt, [0; 16]);
+        assert_eq!(
+            st.header.memo_hash,
+            keccak256(&w.memo),
+            "memoHash over salt and sealedMemo"
+        );
+        assert_eq!(w.memo[..16], st.header.salt);
+        let s = derive_s::<C>(&key(0).x, &st.header, &key(0).ua(), &st.header.salt);
+        assert!(
+            st.d_out == generator::<C>() * s,
+            "s from the key and chain data"
+        );
+        let o = G::<C>::zero();
+        let copies = st.legs.iter().flat_map(|l| [l.c_aud, l.d_aud]);
+        if auditor {
+            assert!(st.y_a == key(9).y && copies.into_iter().all(|p| p != o));
+        } else {
+            assert!(
+                st.y_a == o && copies.into_iter().all(|p| p == o),
+                "the auditor left out"
+            );
+        }
+        let multi = MultiTransferStatement {
+            header: st.header.clone(),
+            mode: TransferMode::Hash,
+            pool: false,
+            y_f: st.y_f,
+            y_a: st.y_a,
+            acc: st.acc,
+            d_out: st.d_out,
+            c_deb: st.c_deb,
+            legs: st.legs.clone(),
+        };
+        assert_eq!(st.record(), multi.bundles(), "R");
+        #[cfg(feature = "hazmat")]
+        {
+            let x = &key(0).x;
+            let (salt, aud, legs) =
+                zether_prover::zether::open_memo::<C>(x, &st.header, &key(0).ua(), &w.memo)
+                    .unwrap();
+            assert_eq!((salt, aud), (st.header.salt, auditor));
+            let got: Vec<_> = legs.iter().map(|l| (l.amount as u128, l.to_ua)).collect();
+            let want = [
+                (a.n, p.block.payee),
+                (a.t, p.block.tax_account),
+                (a.f, p.block.fee_payee),
+            ];
+            assert_eq!(got, want, "the memo opens to the payment");
+        }
+        // each commitment under its own blinding: V_0 = [N]G, or V_0 − V_1 = [N − T]G, would be public (review OA-1)
+        let mut blinds = w.gamma_v.clone();
+        blinds.push(w.gamma_b);
+        for (i, x) in blinds.iter().enumerate() {
+            assert!(!x.is_zero() && !blinds[..i].contains(x), "blinding {i}");
+        }
+        for (l, (v, x)) in t.proof.multi.legs.iter().zip(w.v.iter().zip(&w.gamma_v)) {
+            assert!(l.v_v == g.g * v + g.h * x);
+        }
+        assert!(t.proof.multi.v_b == g.g * w.b_prime + g.h * w.gamma_b);
+    }
+}
+
+/// A random source stuck on one output.
+struct Stuck;
+impl RngCore for Stuck {
+    fn next_u32(&mut self) -> u32 {
+        7
+    }
+    fn next_u64(&mut self) -> u64 {
+        7
+    }
+    fn fill_bytes(&mut self, d: &mut [u8]) {
+        d.fill(7)
+    }
+    fn try_fill_bytes(&mut self, d: &mut [u8]) -> Result<(), rand_core::Error> {
+        d.fill(7);
+        Ok(())
+    }
+}
+impl CryptoRng for Stuck {}
+
+/// CTR-ZTH-0030, ZTX-0004: under a stuck random source two payments at one counter share a salt, and with it `s`, only when
+/// they are the same: another amount, block word or class moves it.
+#[test]
+fn tax_salt_hedged() {
+    let g = Gens::<C>::wide();
+    let b = Block {
+        tax_rate_lo: 80_000,
+        tax_rate_hi: 100_000,
+        tax_cap: 9,
+        fee_payee: [1; 32],
+        ..Block::default()
+    };
+    let a = Amounts {
+        n: 1_000,
+        t: 90,
+        f: 7,
+        fee: 0,
+    };
+    let mut p = payment(&b, a, true, 0);
+    (p.balance, p.acc) = (9_999, acc_of(9_999));
+    let salt = |p: &TaxPayment<C>| {
+        let t = prove_tax(&g, &key(0), p, &mut Stuck).unwrap_or_else(|e| panic!("{e}"));
+        t.statement.header.salt
+    };
+    let base = salt(&p);
+    assert_eq!(salt(&p), base, "the same payment");
+    type Edit = (&'static str, fn(&mut TaxPayment<C>));
+    let edits: [Edit; 13] = [
+        ("N", |p| p.payee.1 += 1),
+        ("T", |p| p.tax.1 += 1),
+        ("F", |p| p.relay_fee = p.relay_fee.map(|l| (l.0, l.1 + 1))),
+        ("taxRateLo", |p| p.block.tax_rate_lo -= 1),
+        ("taxFloor", |p| p.block.tax_floor += 1),
+        ("taxRateHi", |p| p.block.tax_rate_hi += 1),
+        ("taxCap", |p| p.block.tax_cap += 1),
+        ("minAmt", |p| p.block.min_amt += 1),
+        ("feeRateLo", |p| p.block.fee_rate_lo += 1),
+        ("feeFloor", |p| p.block.fee_floor += 1),
+        ("payId", |p| p.block.pay_id[31] = 1),
+        ("taxClass", |p| p.tax_class += 1),
+        ("the auditor", |p| p.auditor = false),
+    ];
+    for (what, f) in edits {
+        let mut q = p.clone();
+        f(&mut q);
+        assert_ne!(salt(&q), base, "{what} is not in the salt");
+    }
+}
+
+/// A random source that fails at its draw `at`.
+struct FailAt(usize);
+impl RngCore for FailAt {
+    fn next_u32(&mut self) -> u32 {
+        panic!("next_u32")
+    }
+    fn next_u64(&mut self) -> u64 {
+        panic!("next_u64")
+    }
+    fn fill_bytes(&mut self, _: &mut [u8]) {
+        panic!("fill_bytes")
+    }
+    fn try_fill_bytes(&mut self, d: &mut [u8]) -> Result<(), rand_core::Error> {
+        if self.0 == 0 {
+            let code = core::num::NonZeroU32::new(rand_core::Error::CUSTOM_START);
+            return Err(code.unwrap().into());
+        }
+        self.0 -= 1;
+        d.fill(7);
+        Ok(())
+    }
+}
+impl CryptoRng for FailAt {}
+
+/// Early audit CZT-5 on the taxed build: a random source that fails at the salt, at the blinds or at the proof's nonces is
+/// `ZError::Rng`; with three draws served it builds.
+#[test]
+fn tax_rng_failure() {
+    let (_, b, a) = settings().remove(0);
+    let p = payment(&b, a, true, 1);
+    for at in 0..3 {
+        let r = prove_tax(&Gens::wide(), &key(0), &p, &mut FailAt(at));
+        assert!(matches!(r, Err(ZError::Rng)), "draw {at}");
+    }
+    assert!(prove_tax(&Gens::wide(), &key(0), &p, &mut FailAt(3)).is_ok());
 }

@@ -561,19 +561,31 @@ ZTX-0016 (the verifier's refusals), ZTX-0025 (row 1; the role view).
 - The decoder runs before any scalar is formed and checks every range the integer argument uses, the header fee's
   among them. The combination scalars are those of ZTX-0013 for the decoded words; a shift is applied to the
   commitment its proof is checked on; proofs 2 and 3 are in every list.
-- The six key pairs are refused by their bytes; `D_out = O`, `D_aud_j = O` and shared auditor copies are refused.
+- The six key pairs are refused by their bytes; `Y_j = O`, `D_out = O`, `D_aud_j = O` and an auditor copy that any two
+  legs share (each of the three pairs, `C_aud` and `D_aud`) are refused.
+- **Without the auditor (`Y_a = O`)** every `C_aud_j`, `D_aud_j`, `A_aud_j` and `A_Daud_j` is `O` and every `z_tj` is 0, else
+  refused: no equation reads these slots, so nothing else does. `A_aud_j = [k_vj]G` there would publish the amount.
+- **E1, E2, E3_j, E4, E5, E6_j and E6′_j each have a fixture of their own**, a statement proven over the one wrong value the
+  equation ties (`tax_negative.json`, `sigma`): each of their scalars is in another equation too, so no changed proof or
+  statement byte shows that one of them is missing.
+- What the token keeps itself (a party word that is its key's UA, no binding word on a direct call, `memoHash`, a fee's
+  beneficiary, `amount` and `recipient`, the auditor's key as a party) is no refusal of the verifier, as in the Rust
+  reference verifier (`token_rules` there); those negatives are the token's, Task Z14.
 - It answers `proofSystemIdTax()` with ZTX-0010's id and the one-word view `taxRoleBalance()`, and does not
   declare `taxRolePool()`. It has no gas, block or width condition of its own.
 
 **Tests** (`E/test/zether/ZetherTaxVerifier.t.sol`): `tax_roundtrip` (forge), `test_idsAndTagsApart`,
 `test_blockWordOutOfRange_refused` (with the consistent fixtures of Task Z4), `test_widthBound`,
 `test_boundProofDropped`, `test_shiftApplied`, `test_equalKeys_eachPair` (the mutant's control recovers `N − T`),
-`test_auditorCopiesDistinct_tax`, `test_dOutZero_refused`, the `tax_wrap.json` rows.
+`test_auditorCopiesDistinct_tax`, `test_auditorOffLegFieldsRefused_tax` (each field of each leg, a proof made for the junk
+it carries), `test_sigmaEquations_eachHasAFixture`, `test_dOutZero_refused`, the `tax_wrap.json` rows.
 
 - [ ] **Red:** the file against the absent contract.
 - [ ] **Green:** R-forge, R-size.
 - [ ] **Mutants** (`ZTAX_TASK=Z8`): the byte comparison of the keys removed; proof 2 dropped; each predicate forced
-  (as Task Z2's list, on the contract); a shift not applied; the decoder's rate bound and `fee` bound removed.
+  (as Task Z2's list, on the contract); a shift not applied; the decoder's rate bound and `fee` bound removed;
+  the op tag, the id and the length unread; each of the five auditor-off fields unread; shared copies compared with leg 0
+  alone; each of the seven Σ equations left out.
 - [ ] **Commit** `zether-tax Z8: ZetherTaxVerifier`. Pins: its size-baseline row `— → new`.
 
 ### Task Z9: The merged check: every point in the MSM, the removals, the differential; ZB's end

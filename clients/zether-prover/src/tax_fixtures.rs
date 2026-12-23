@@ -12,10 +12,10 @@ use crate::bulletproofs::Gens;
 use crate::curve::{generator, ua_of, Bls12381, Fr, G};
 use crate::elgamal::Ciphertext;
 use crate::keys::ZetherKey;
-use crate::tax::{Amounts, Block, Check, PPM, W64};
-use crate::tax_proof::hooks::{forge, Forge};
+use crate::tax::{Amounts, Block, Check, Equation, TaxStatement, PPM, W64};
+use crate::tax_proof::hooks::{forge, Commitments, Edit, Forge};
 use crate::tax_proof::TaxPayment;
-use crate::zether::{Binding, Header};
+use crate::zether::{Binding, Header, MultiTransferWitness};
 
 type C = Bls12381;
 
@@ -113,9 +113,16 @@ fn over(g: &Gens<C>, b: &Block, v: Vec<Fr<C>>, class: u8, fee: Option<u128>, see
     let how = Forge {
         v: Some(v),
         b_prime: Some(b_prime),
-        fee,
+        words: fee.map(|f| (9, word_of(f))).into_iter().collect(),
+        ..Forge::default()
     };
     forged(g, &p, how, seed)
+}
+
+fn word_of(v: u128) -> [u8; 32] {
+    let mut o = [0u8; 32];
+    o[16..].copy_from_slice(&v.to_be_bytes());
+    o
 }
 
 /// `(lo, floor, hi, cap)`, `minAmt`, and the fee words of a block with a fee leg.
@@ -242,7 +249,304 @@ pub fn decoder_cases(g: &Gens<C>) -> Vec<Case> {
         bad: plain(1, Some(W64), 330),
         control: plain(1, Some(max), 331),
     });
+    // the domain and the length: a proof made over another op tag, another id or a longer statement (review OK-2)
+    let p = payment(&b, amounts_of(paid), false, 1);
+    let over_words = |words, tail| Forge {
+        words,
+        tail,
+        ..Forge::default()
+    };
+    let multi_tag = crate::zether::TransferMode::Hash.op_tag();
+    let multi_id = crate::curve::proof_system_id_multi::<C>();
+    for (check, refusal, how) in [
+        (
+            Check::OpTag,
+            "opTag",
+            over_words(vec![(0, multi_tag)], vec![]),
+        ),
+        (
+            Check::ProofSystemId,
+            "proofSystemId",
+            over_words(vec![(1, multi_id)], vec![]),
+        ),
+        (
+            Check::Length,
+            "tax statement length",
+            over_words(vec![], vec![0; 32]),
+        ),
+    ] {
+        cases.push(Case {
+            id: format!("{check:?}"),
+            check,
+            refusal,
+            bad: forged(g, &p, how, 340),
+            control: forged(g, &p, Forge::default(), 340),
+        });
+    }
     cases
+}
+
+fn amounts_of(v: [u128; 3]) -> Amounts {
+    let [n, t, f] = v;
+    Amounts { n, t, f, fee: 0 }
+}
+
+/// A payment of 1,000 at 10 % with a hidden fee of 7 and a rest of 50.
+fn plain_payment(auditor: bool) -> TaxPayment<C> {
+    let b = terms([100_000, 0, 100_000, 0], 0, Some([0, 0]));
+    payment(&b, amounts_of([1_000, 100, 7]), auditor, 50)
+}
+
+/// ZTX-0012: per equation of [`Equation`] a statement whose one value that equation ties is wrong, everything else true and
+/// every range proof valid (review OC-1). What each would let through: E1 another account's debit, E2 a `D_out` no receiver
+/// opens with, E3 a leg credited with another amount, E4 a debit below what is credited, E5 money from nothing, E6 and E6′ an
+/// auditor copy of another amount, or one its key does not open.
+pub fn sigma_cases(g: &Gens<C>) -> Vec<Case> {
+    use Equation::*;
+    let delta = generator::<C>() * fr(5);
+    let edits: Vec<(Equation, Edit<C>)> = vec![
+        (
+            E1,
+            Box::new(move |st, w| {
+                // the debit and the account under another key, C_acc fitted so that E5 holds for the witness's x
+                let other = key(5).y;
+                st.c_deb += (other - st.y_f) * w.s;
+                st.acc.c += (other - st.y_f) * w.s;
+                st.y_f = other;
+            }),
+        ),
+        (
+            E2,
+            Box::new(move |st, w| {
+                st.d_out += delta;
+                st.acc.c -= delta * w.x;
+            }),
+        ),
+        (E3, Box::new(move |st, _| st.legs[0].c_out += delta)),
+        (
+            E4,
+            Box::new(move |st, w| {
+                // debits 5 less than it credits and keeps the 5
+                st.c_deb -= delta;
+                w.b_prime += fr(5);
+            }),
+        ),
+        (E5, Box::new(move |_, w| w.b_prime += fr(5))),
+        (E6, Box::new(move |st, _| st.legs[1].c_aud += delta)),
+        (E6Prime, Box::new(move |st, _| st.legs[2].d_aud += delta)),
+    ];
+    let p = plain_payment(true);
+    let control = forged(g, &p, Forge::default(), 700);
+    edits
+        .into_iter()
+        .enumerate()
+        .map(|(i, (e, edit))| {
+            let how = Forge {
+                edit: Some(edit),
+                ..Forge::default()
+            };
+            Case {
+                id: format!("{e:?}"),
+                check: Check::Sigma(e),
+                refusal: MERGED,
+                bad: forged(g, &p, how, 701 + i as u64),
+                control: control.clone(),
+            }
+        })
+        .collect()
+}
+
+/// ZTX-0016, CTR-ZTH-0037: per refusal by the points' bytes a statement with a proof over it: `s = 0`, a key `O`, `t_j = 0`,
+/// a copy two legs share, and without the auditor a copy in the statement, a commitment or a response in the proof.
+pub fn shape_cases(g: &Gens<C>) -> Vec<Case> {
+    let base = || generator::<C>();
+    let zero = || Fr::<C>::zero();
+    let o = || G::<C>::zero();
+    let edit = |f: Edit<C>| Forge {
+        edit: Some(f),
+        ..Forge::default()
+    };
+    let commit = |f: Commitments<C>| Forge {
+        commitments: Some(f),
+        ..Forge::default()
+    };
+    // the copy of leg j under `t`, as the honest build makes it
+    let copy = |st: &mut TaxStatement<C>, w: &mut MultiTransferWitness<C>, j: usize, t: Fr<C>| {
+        w.t[j] = t;
+        st.legs[j].c_aud = generator::<C>() * w.v[j] + st.y_a * t;
+        st.legs[j].d_aud = generator::<C>() * t;
+    };
+    let off = "auditor off but C_aud or D_aud != O";
+    let proof_off = "auditor off but A_aud, A_Daud or z_t != 0";
+    let mut rows: Vec<(&str, bool, Check, &'static str, Forge<C>)> = vec![
+        (
+            "D_out = O",
+            true,
+            Check::DOutZero,
+            "D_out = O",
+            edit(Box::new(move |st, w| {
+                w.s = zero();
+                st.d_out = o();
+                st.c_deb = base() * w.v.iter().sum::<Fr<C>>();
+                for (l, v) in st.legs.iter_mut().zip(&w.v) {
+                    l.c_out = base() * v;
+                }
+            })),
+        ),
+        (
+            "Y_0 = O",
+            true,
+            Check::KeyZero,
+            "Y = O",
+            edit(Box::new(move |st, w| {
+                st.legs[0].y_t = o();
+                st.legs[0].c_out = base() * w.v[0];
+            })),
+        ),
+        (
+            "D_aud_1 = O",
+            true,
+            Check::DAudZero,
+            "auditor on but D_aud = O",
+            edit(Box::new(move |st, w| copy(st, w, 1, zero()))),
+        ),
+    ];
+    for (j, k) in [(1, 0), (2, 0), (2, 1)] {
+        let id = [
+            "D_aud_1 = D_aud_0",
+            "D_aud_2 = D_aud_0",
+            "D_aud_2 = D_aud_1",
+        ][j + k - 1];
+        rows.push((
+            id,
+            true,
+            Check::SharedCopy,
+            "two legs share C_aud or D_aud",
+            edit(Box::new(move |st, w| {
+                let t = w.t[k];
+                copy(st, w, j, t)
+            })),
+        ));
+        let id = [
+            "C_aud_1 = C_aud_0",
+            "C_aud_2 = C_aud_0",
+            "C_aud_2 = C_aud_1",
+        ][j + k - 1];
+        rows.push((
+            id,
+            true,
+            Check::SharedCopy,
+            "two legs share C_aud or D_aud",
+            edit(Box::new(move |st, w| {
+                // t_j with v_j + t_j·x_a = v_k + t_k·x_a
+                let t = w.t[k] + (w.v[k] - w.v[j]) * key(9).x.inverse().expect("a key");
+                copy(st, w, j, t)
+            })),
+        ));
+    }
+    for j in 0..3usize {
+        let id = ["C_aud_0", "C_aud_1", "C_aud_2"][j];
+        let f = edit(Box::new(move |st, _| st.legs[j].c_aud = base() * fr(7)));
+        rows.push((id, false, Check::CopyWithoutAuditor, off, f));
+        let id = ["D_aud_0", "D_aud_1", "D_aud_2"][j];
+        let f = edit(Box::new(move |st, _| st.legs[j].d_aud = base() * fr(7)));
+        rows.push((id, false, Check::CopyWithoutAuditor, off, f));
+        let id = ["A_aud_0", "A_aud_1", "A_aud_2"][j];
+        let f = commit(Box::new(move |l| l[j][2] = base() * fr(7)));
+        rows.push((id, false, Check::ProofWithoutAuditor, proof_off, f));
+        let id = ["A_Daud_0", "A_Daud_1", "A_Daud_2"][j];
+        let f = commit(Box::new(move |l| l[j][3] = base() * fr(7)));
+        rows.push((id, false, Check::ProofWithoutAuditor, proof_off, f));
+    }
+    let controls = [false, true].map(|a| forged(g, &plain_payment(a), Forge::default(), 750));
+    let mut cases: Vec<Case> = rows
+        .into_iter()
+        .enumerate()
+        .map(|(i, (id, auditor, check, refusal, how))| Case {
+            id: id.into(),
+            check,
+            refusal,
+            bad: forged(g, &plain_payment(auditor), how, 751 + i as u64),
+            control: controls[usize::from(auditor)].clone(),
+        })
+        .collect();
+    // z_tj is in no transcript but ρ's: anyone writes it into a finished proof
+    for j in 0..3usize {
+        let mut bad = controls[0].clone();
+        let at = (6 + 5 * 3) * 128 + 32 * (4 + 3 * j + 2);
+        bad.1[at + 31] = 1;
+        cases.push(Case {
+            id: format!("z_t{j}"),
+            check: Check::ProofWithoutAuditor,
+            refusal: proof_off,
+            bad,
+            control: controls[0].clone(),
+        });
+    }
+    cases
+}
+
+/// The token's own rules ([`TaxStatement::token_rules`]) broken alone in a statement with a proof over it. The verifier
+/// accepts every one: a negative of a token rule is the token's test, never a verifier vector.
+pub fn token_rule_pairs(g: &Gens<C>) -> Vec<(&'static str, Pair)> {
+    let edit = |f: Edit<C>| Forge {
+        edit: Some(f),
+        ..Forge::default()
+    };
+    let rows: Vec<(&'static str, Edit<C>)> = vec![
+        (
+            "a payee word of another UA",
+            Box::new(|st, _| st.block.payee = [1; 32]),
+        ),
+        (
+            "a tax account word of another UA",
+            Box::new(|st, _| st.block.tax_account = [1; 32]),
+        ),
+        (
+            "a fee payee word of another UA",
+            Box::new(|st, _| st.block.fee_payee = [1; 32]),
+        ),
+        (
+            "direct with a binding word",
+            Box::new(|st, _| st.header.binding = Binding::Unwrap([1; 32])),
+        ),
+        (
+            "a memo hash of 0",
+            Box::new(|st, _| st.header.memo_hash = [0; 32]),
+        ),
+        (
+            "a fee without a beneficiary",
+            Box::new(|st, w| {
+                st.header.fee = 3;
+                w.b_prime -= fr(3);
+            }),
+        ),
+        ("an amount", Box::new(|st, _| st.header.amount = 1)),
+        (
+            "a recipient",
+            Box::new(|st, _| st.header.recipient = [1; 32]),
+        ),
+    ];
+    let mut pairs: Vec<_> = rows
+        .into_iter()
+        .enumerate()
+        .map(|(i, (id, f))| (id, forged(g, &plain_payment(true), edit(f), 800 + i as u64)))
+        .collect();
+    let mut p = plain_payment(true);
+    (p.payee.0, p.block.payee) = (key(9).y, key(9).ua());
+    pairs.push((
+        "the auditor's key as the payee's",
+        forged(g, &p, Forge::default(), 820),
+    ));
+    let tag = Forge {
+        words: vec![(5, [1; 32])],
+        ..Forge::default()
+    };
+    pairs.push((
+        "an unknown binding tag",
+        forged(g, &plain_payment(true), tag, 821),
+    ));
+    pairs
 }
 
 /// ZTX-0015: per line of the rule one amount one unit outside it, `b′` valid but in the last; the control one unit inside.

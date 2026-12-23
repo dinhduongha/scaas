@@ -1729,12 +1729,14 @@ impl<C: ZCurve> SigmaMulti<C> {
 }
 
 /// Σ (E1–E8 with E3_j/E6_j/E6′_j/E7_j per recipient) over the statement's bytes `stmt`: the transcript after `sigma.c` and
-/// the nonces the range proofs go on with.
+/// the nonces the range proofs go on with. `commitments` sees each leg's `V_j A_out_j A_aud_j A_Daud_j A_Vj` before they are
+/// absorbed: a test hook's junk, nothing in every other caller.
 pub(crate) fn prove_sigma_multi<C: ZCurve, R: RngCore + CryptoRng>(
     gens: &Gens<C>,
     stmt: &[u8],
     st: &SigmaPoints<C>,
     w: &MultiTransferWitness<C>,
+    commitments: impl FnOnce(&mut [[G<C>; 5]]),
     rng: &mut R,
 ) -> Result<(SigmaMulti<C>, Transcript, Nonces), ZError> {
     let (g, hb) = (gens.g, gens.h);
@@ -1766,7 +1768,7 @@ pub(crate) fn prove_sigma_multi<C: ZCurve, R: RngCore + CryptoRng>(
         g * k_b + hb * k_gb,                                // A_Vb
     ];
     let o = G::<C>::zero();
-    let legs: Vec<[G<C>; 5]> = st
+    let mut legs: Vec<[G<C>; 5]> = st
         .legs
         .iter()
         .zip(k.iter())
@@ -1781,6 +1783,7 @@ pub(crate) fn prove_sigma_multi<C: ZCurve, R: RngCore + CryptoRng>(
             ]
         })
         .collect();
+    commitments(&mut legs);
     let mut commits = cat::<C>(&head.iter().collect::<Vec<_>>());
     for l in &legs {
         commits.extend(cat::<C>(&l.iter().collect::<Vec<_>>()));
@@ -1838,7 +1841,7 @@ pub fn prove_transfer_multi_core<C: ZCurve, R: RngCore + CryptoRng>(
         d_out: st.d_out,
         legs: &st.legs,
     };
-    let (sigma, mut tr, mut n) = prove_sigma_multi(gens, &st.encode(), &points, w, rng)?;
+    let (sigma, mut tr, mut n) = prove_sigma_multi(gens, &st.encode(), &points, w, |_| (), rng)?;
     let bps = (w.v.iter().zip(&w.gamma_v))
         .map(|(v, g)| bp::prove_low_bits(&mut tr, gens, N_V, v, g, &mut n))
         .collect::<Result<_, _>>()?;

@@ -61,8 +61,23 @@ pub enum Check {
     SharedCopy,
     /// `A_aud_j`, `A_Daud_j` or `z_tj` in a proof without the auditor: no equation reads them.
     ProofWithoutAuditor,
+    /// An equation of the Σ part whose scalars all stand in another equation too, for every leg (ZTX-0012).
+    Sigma(Equation),
     /// The range proof of table row 1 to 7 (ZTX-0013).
     Range(u8),
+}
+
+/// The equations a changed response or point never singles out: each of their scalars is also in another equation. Only a
+/// statement proven over the wrong value shows that one is checked (review OC-1). E7_j and E8 own a scalar each.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Equation {
+    E1,
+    E2,
+    E3,
+    E4,
+    E5,
+    E6,
+    E6Prime,
 }
 
 /// The rule block (PTX-0001). The numeric words are wider than their ranges so that a word out of range is refused by name

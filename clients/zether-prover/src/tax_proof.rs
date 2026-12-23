@@ -12,7 +12,9 @@ use crate::curve::{generator, keccak256, secret_mul, ua_of, Fr, ZCurve, G};
 use crate::elgamal::Ciphertext;
 use crate::keys::ZetherKey;
 use crate::nonce::Nonces;
-use crate::tax::{fr_of, is_wide, Amounts, Block, Body, Check, Range, Ranges, TaxStatement};
+use crate::tax::{
+    fr_of, is_wide, Amounts, Block, Body, Check, Equation, Range, Ranges, TaxStatement,
+};
 use crate::tax_build::{
     env_hash, seal_envelope, seed_pay, tax_salt_context, Envelope, EnvelopeContext, EnvelopeSalt,
     EnvelopeTo, PayRef, Role, FAMILY_ZETHER_POOL,
@@ -100,6 +102,7 @@ fn prove_core<C: ZCurve, R: RngCore + CryptoRng>(
     stmt: &[u8],
     st: &TaxStatement<C>,
     w: &MultiTransferWitness<C>,
+    commitments: impl FnOnce(&mut [[G<C>; 5]]),
     low_bits: bool,
     rng: &mut R,
 ) -> Result<TaxProof<C>, ZError> {
@@ -112,7 +115,7 @@ fn prove_core<C: ZCurve, R: RngCore + CryptoRng>(
         d_out: st.d_out,
         legs: &st.legs,
     };
-    let (sigma, mut tr, mut n) = prove_sigma_multi(gens, stmt, &points, w, rng)?;
+    let (sigma, mut tr, mut n) = prove_sigma_multi(gens, stmt, &points, w, commitments, rng)?;
     let mut proofs = Vec::with_capacity(ranges.len());
     for r in ranges.iter() {
         let v = Zeroizing::new(r.value_fr::<C>(&w.v, &w.b_prime));
@@ -219,18 +222,29 @@ fn verify_but<C: ZCurve>(
         .collect();
 
     let one = Fr::<C>::one();
+    let on = |e: Equation| skip != Some(Check::Sigma(e));
     // E1  [z_x]G − [c]Y_f − A_y        E2  [z_s]G − [c]D_out − A_D
-    f.equation([(g, m.z_x), (y_f, -c), (a_y, -one)]);
-    f.equation([(g, m.z_s), (d_out, -c), (a_d, -one)]);
+    if on(Equation::E1) {
+        f.equation([(g, m.z_x), (y_f, -c), (a_y, -one)]);
+    }
+    if on(Equation::E2) {
+        f.equation([(g, m.z_s), (d_out, -c), (a_d, -one)]);
+    }
     for ((z, s), l) in m.legs.iter().zip(&sigma).zip(&legs) {
         let [v_v, a_out, a_aud, a_daud, a_vv] = *s;
         let [y_t, c_out, c_aud, d_aud] = *l;
         // E3_j  [z_vj]G + [z_s]Y_j − [c]C_out_j − A_out_j
-        f.equation([(g, z.z_v), (y_t, m.z_s), (c_out, -c), (a_out, -one)]);
+        if on(Equation::E3) {
+            f.equation([(g, z.z_v), (y_t, m.z_s), (c_out, -c), (a_out, -one)]);
+        }
         if st.auditor_on() {
             // E6_j  [z_vj]G + [z_tj]Y_a − [c]C_aud_j − A_aud_j        E6′_j  [z_tj]G − [c]D_aud_j − A_Daud_j
-            f.equation([(g, z.z_v), (y_a, z.z_t), (c_aud, -c), (a_aud, -one)]);
-            f.equation([(g, z.z_t), (d_aud, -c), (a_daud, -one)]);
+            if on(Equation::E6) {
+                f.equation([(g, z.z_v), (y_a, z.z_t), (c_aud, -c), (a_aud, -one)]);
+            }
+            if on(Equation::E6Prime) {
+                f.equation([(g, z.z_t), (d_aud, -c), (a_daud, -one)]);
+            }
         } else if !(z.a_aud.is_zero() && z.a_daud.is_zero() && z.z_t.is_zero())
             && skip != Some(Check::ProofWithoutAuditor)
         {
@@ -241,16 +255,20 @@ fn verify_but<C: ZCurve>(
     }
     // E4  [Σ z_vj]G + [z_s]Y_f − [c]C_deb − A_deb
     let z_v: Fr<C> = m.legs.iter().map(|l| l.z_v).sum();
-    f.equation([(g, z_v), (y_f, m.z_s), (c_deb, -c), (a_deb, -one)]);
+    if on(Equation::E4) {
+        f.equation([(g, z_v), (y_f, m.z_s), (c_deb, -c), (a_deb, -one)]);
+    }
     // E5  [z_b + c·fee]G + [z_x](D_acc − D_out) − [c]C_acc + [c]C_deb − A_bal
-    f.equation([
-        (g, m.z_b + c * Fr::<C>::from(st.fee)),
-        (d_acc, m.z_x),
-        (d_out, -m.z_x),
-        (c_acc, -c),
-        (c_deb, c),
-        (a_bal, -one),
-    ]);
+    if on(Equation::E5) {
+        f.equation([
+            (g, m.z_b + c * Fr::<C>::from(st.fee)),
+            (d_acc, m.z_x),
+            (d_out, -m.z_x),
+            (c_acc, -c),
+            (c_deb, c),
+            (a_bal, -one),
+        ]);
+    }
     // E8  [z_b]G + [z_gb]Hb − [c]V_b − A_Vb
     f.equation([(g, m.z_b), (hb, m.z_gb), (v_b, -c), (a_vb, -one)]);
 
@@ -498,7 +516,7 @@ pub fn prove_tax<C: ZCurve, R: RngCore + CryptoRng>(
     let stmt = st.encode();
     Body::<C>::decode(&stmt, None)?.refusals(None)?;
     draw_blinds(&stmt, &mut w, rng)?;
-    let proof = prove_core(gens, &stmt, &st, &w, false, rng)?;
+    let proof = prove_core(gens, &stmt, &st, &w, |_| (), false, rng)?;
     Ok(TaxBuilt {
         statement: st,
         proof,
@@ -576,15 +594,37 @@ fn draw_blinds<C: ZCurve, R: RngCore + CryptoRng>(
 pub mod hooks {
     use super::*;
 
-    /// What a forged build changes from the honest one of its payment.
-    #[derive(Clone, Default)]
+    /// Changes the statement and the witness between the build and the proof.
+    pub type Edit<C> = Box<dyn FnOnce(&mut TaxStatement<C>, &mut MultiTransferWitness<C>)>;
+    /// Changes each leg's `V_j A_out_j A_aud_j A_Daud_j A_Vj` before they are absorbed.
+    pub type Commitments<C> = Box<dyn FnOnce(&mut [[G<C>; 5]])>;
+
+    /// What a forged build changes from the honest one of its payment. Every change is made before the proof, which is over
+    /// the changed statement.
     pub struct Forge<C: ZCurve> {
         /// The leg values, field elements of any size; the payment's amounts by default.
         pub v: Option<Vec<Fr<C>>>,
         /// `b′`; by default `balance − Σv − fee` in the field.
         pub b_prime: Option<Fr<C>>,
-        /// The header's fee word when it does not fit `Header::fee`.
-        pub fee: Option<u128>,
+        pub edit: Option<Edit<C>>,
+        /// Words of the statement's bytes by index, for a value its types do not hold.
+        pub words: Vec<(usize, [u8; 32])>,
+        /// Bytes after the statement.
+        pub tail: Vec<u8>,
+        pub commitments: Option<Commitments<C>>,
+    }
+
+    impl<C: ZCurve> Default for Forge<C> {
+        fn default() -> Self {
+            Self {
+                v: None,
+                b_prime: None,
+                edit: None,
+                words: Vec::new(),
+                tail: Vec::new(),
+                commitments: None,
+            }
+        }
     }
 
     /// The statement's bytes and a proof over them, no matter whether the witness meets the rule or a word its range.
@@ -596,15 +636,24 @@ pub mod hooks {
         rng: &mut R,
     ) -> Result<(Vec<u8>, Vec<u8>), ZError> {
         let vs = how.v.map_or_else(|| p.values(), Zeroizing::new);
-        let fee = Fr::<C>::from(how.fee.unwrap_or(p.header.fee as u128));
+        let fee = Fr::<C>::from(p.header.fee);
         let rest = Fr::<C>::from(p.balance) - vs.iter().sum::<Fr<C>>() - fee;
-        let (st, mut w, _) = assemble(key, p, vs, how.b_prime.unwrap_or(rest), rng)?;
-        let mut stmt = st.encode();
-        if let Some(fee) = how.fee {
-            stmt[304..320].copy_from_slice(&fee.to_be_bytes());
+        let (mut st, mut w, _) = assemble(key, p, vs, how.b_prime.unwrap_or(rest), rng)?;
+        if let Some(edit) = how.edit {
+            edit(&mut st, &mut w);
         }
+        let mut stmt = st.encode();
+        for (i, word) in how.words {
+            stmt[32 * i..32 * i + 32].copy_from_slice(&word);
+        }
+        stmt.extend(how.tail);
         draw_blinds(&stmt, &mut w, rng)?;
-        let proof = prove_core(gens, &stmt, &st, &w, true, rng)?;
+        let commitments = |l: &mut [[G<C>; 5]]| {
+            if let Some(f) = how.commitments {
+                f(l)
+            }
+        };
+        let proof = prove_core(gens, &stmt, &st, &w, commitments, true, rng)?;
         Ok((stmt, proof.encode()))
     }
 

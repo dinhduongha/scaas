@@ -37,7 +37,7 @@ TASKS["Z1"] = [
     ),
     (
         "extension-in-blob",
-        [(BP, "            .chain(&self.gs[..NMAX])\n", "            .chain(&self.gs)\n")],
+        [(BP, "            .chain(self.gs.iter().take(NMAX))\n", "            .chain(self.gs.iter())\n")],
         zp("--lib", "tax_generators_prefix"),
         "blob() is the built one",
     ),

@@ -130,6 +130,55 @@ fn every_x_multiplication_on_a_supplied_point_is_secret_mul() {
         (1, 2),
         "proveBurn"
     );
+    // the taxed payment: the balance check on x, the nonce k_x (review OS-2)
+    {
+        use ark_ff::Zero;
+        use zether_prover::tax::Block;
+        use zether_prover::zether::{Binding, Header};
+        type G1 = zether_prover::curve::G<Bls12381>;
+        let p = zether_prover::tax_proof::TaxPayment::<Bls12381> {
+            header: Header {
+                chain_id: 1,
+                chain_uid: [1; 32],
+                token: [2; 20],
+                binding: Binding::Direct,
+                send_counter: 0,
+                acc_seq: 0,
+                fee: 0,
+                beneficiary: [0; 32],
+                amount: 0,
+                recipient: [0; 32],
+                salt: [0; 16],
+                memo_hash: [0; 32],
+                valid_until_block: 9,
+            },
+            block: Block {
+                payee: bob.ua(),
+                tax_account: aud.ua(),
+                ..Block::default()
+            },
+            tax_class: 1,
+            payee: (bob.y, 5),
+            tax: (aud.y, 0),
+            relay_fee: None,
+            token_auditor: G1::zero(),
+            auditor: false,
+            acc: zether_prover::elgamal::encrypt(&alice.y, 9, &Fr::<Bls12381>::from(3u64)).unwrap(),
+            balance: 9,
+            reference: None,
+            envelopes: Vec::new(),
+        };
+        let gens = zether_prover::bulletproofs::Gens::new();
+        runs(&alice.x);
+        let r = zether_prover::tax_proof::prove_tax(
+            &gens,
+            &alice,
+            &p,
+            &mut ChaCha20Rng::seed_from_u64(4),
+        );
+        assert!(r.is_ok());
+        assert_eq!(runs(&alice.x), (1, 2), "prove_tax");
+    }
     // openings: the decrypt, the check of the amount, the nonce on B (A2)
     let e = &rows["entries"][0];
     let ent = |k: &K| {

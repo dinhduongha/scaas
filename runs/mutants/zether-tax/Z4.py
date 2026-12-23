@@ -41,7 +41,7 @@ TASKS["Z4"] = [
     ),
     (
         "header-fee-out-of-the-balance",
-        [(PROOF, "        (g, m.z_b + c * Fr::<C>::from(fee)),\n", "        (g, m.z_b + c * Fr::<C>::from(st.header.fee)),\n")],
+        [(PROOF, "(g, m.z_b + c * Fr::<C>::from(st.fee)),", "(g, m.z_b + c * Fr::<C>::from(st.fee as u64)),")],
         neg("tax_decoder_fixtures"),
         "Fee: not accepted without Fee",
     ),

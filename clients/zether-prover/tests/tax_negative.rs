@@ -7,12 +7,14 @@
 mod tax_common;
 
 use ark_ff::Zero;
+use serde_json::Value;
 use tax_common::{amounts, block, load, rng, C};
 use zether_prover::bulletproofs::Gens;
 use zether_prover::curve::{generator, Fr, G};
 use zether_prover::tax::{Check, TaxStatement, W64};
 use zether_prover::tax_fixtures::{
-    decoder_cases, equal_key_cases, forged, fr, key, payment, rule_cases, wrap_cases, Case, Pair,
+    decoder_cases, equal_key_cases, forged, fr, key, payment, rule_cases, shape_cases, sigma_cases,
+    token_rule_pairs, wrap_cases, Case, Pair,
 };
 use zether_prover::tax_proof::hooks::{verify_without, Forge};
 use zether_prover::tax_proof::{prove_tax, verify_tax};
@@ -34,20 +36,30 @@ fn run(g: &Gens<C>, c: &Case) {
     verify_tax(g, st, pr).unwrap_or_else(|e| panic!("{}: its control: {e}", c.id));
     let e = only(g, &c.bad, c.check, &c.id);
     let want = match c.check {
-        Check::Range(_) => ZError::Verify(c.refusal),
+        Check::Range(_) | Check::Sigma(_) | Check::ProofWithoutAuditor => ZError::Verify(c.refusal),
         _ => ZError::BadStatement(c.refusal),
     };
     assert_eq!(e, want, "{}", c.id);
 }
 
 /// Every row of `rule.json` that refuses: the honest prover by the row's name, the forged proof by the one range proof of the
-/// broken line; the accepting neighbour, a row of the same words, through the same forging prover verifies. (A class row
-/// that names another class's words is the token's `TaxTermsMismatch` and is no negative of the proof.)
+/// broken line; the accepting neighbour, the nearest row of the same words, through the same forging prover verifies. The
+/// class row whose words are its own class's and whose tax is another class's is one of them; the row that names another
+/// class's words is the token's `TaxTermsMismatch` and is no negative of the proof.
 #[test]
 fn tax_negative_rows() {
     let g = Gens::<C>::wide();
     let v = load("tax/rule.json");
-    let rows = v["rows"].as_array().unwrap();
+    let mut rows = v["rows"].as_array().unwrap().clone();
+    let classes = v["classes"]["rows"].as_array().unwrap();
+    let classes: Vec<_> = classes.iter().filter(|r| r["token"].is_null()).collect();
+    assert_eq!(classes.len(), 3);
+    for r in classes {
+        let mut row = r["call"].clone();
+        (row["id"], row["answer"]) = (r["id"].clone(), r["builder"].clone());
+        (row["F"], row["fee"]) = ("0".into(), "0".into());
+        rows.push(row);
+    }
     let mut seen = std::collections::BTreeSet::new();
     for (i, r) in rows.iter().enumerate() {
         let name = r["answer"].as_str().unwrap();
@@ -74,10 +86,24 @@ fn tax_negative_rows() {
         let bad = forged(&g, &p, Forge::default(), seed);
         let e = only(&g, &bad, Check::Range(row), id);
         assert_eq!(e, ZError::Verify("tax: the merged check"), "{id}");
+        let apart = |x: &&Value| {
+            let o = amounts(x);
+            [(a.n, o.n), (a.t, o.t), (a.f, o.f), (a.fee, o.fee)]
+                .map(|(x, y)| x.abs_diff(y))
+                .iter()
+                .fold(0u128, |s, d| s.saturating_add(*d))
+        };
         let same = rows
             .iter()
-            .find(|x| x["answer"] == "accept" && x["words"] == r["words"])
+            .filter(|x| x["answer"] == "accept" && x["words"] == r["words"])
+            .min_by_key(apart)
             .unwrap_or_else(|| panic!("{id}: no accepting neighbour"));
+        // one unit away; N = 499 has its own exact tax; the class row is the tax of the other class, 20 below
+        let far = apart(&same);
+        assert!(
+            far == 1 || (name, far) == ("NET_BELOW_MIN", 2) || far == 20,
+            "{id}: {far}"
+        );
         let p = payment(&b, amounts(same), auditor, 0);
         let (st, pr) = forged(&g, &p, Forge::default(), seed);
         verify_tax(&g, &st, &pr).unwrap_or_else(|e| panic!("{}: {e}", same["id"]));
@@ -146,6 +172,9 @@ fn tax_decoder_fixtures() {
         Check::FeeFloor,
         Check::FeeWords,
         Check::TaxClass,
+        Check::OpTag,
+        Check::ProofSystemId,
+        Check::Length,
     ] {
         assert!(of(c) >= 1, "{c:?}");
     }
@@ -170,4 +199,45 @@ fn tax_equal_key_fixtures() {
     });
     assert_eq!(found, Some(899), "N − T = 900 from public points");
     assert!(d == generator::<C>() * fr(900));
+}
+
+/// ZTX-0012 (review OC-1): each of the equations no changed response singles out, by a statement proven over the one wrong
+/// value it ties. E7_j and E8 own a scalar each (`tax_every_part_bound`).
+#[test]
+fn tax_sigma_fixtures() {
+    let g = Gens::<C>::wide();
+    let cases = sigma_cases(&g);
+    assert_eq!(cases.len(), 7);
+    cases.iter().for_each(|c| run(&g, c));
+}
+
+/// ZTX-0016, CTR-ZTH-0037: each refusal by the points' bytes, for every leg and every pair of legs, by a statement with a
+/// proof over it. What a shared `t_j` shows: `C_aud_2 − C_aud_1 = [F − T]G` in public.
+#[test]
+fn tax_shape_fixtures() {
+    let g = Gens::<C>::wide();
+    let cases = shape_cases(&g);
+    assert_eq!(cases.len(), 3 + 6 + 12 + 3);
+    cases.iter().for_each(|c| run(&g, c));
+    let c = cases.iter().find(|c| c.id == "D_aud_2 = D_aud_1").unwrap();
+    let st = TaxStatement::<C>::decode(&c.bad.0).unwrap();
+    let d = st.legs[1].c_aud - st.legs[2].c_aud;
+    assert!(
+        d == generator::<C>() * fr(100 - 7),
+        "T − F from public points"
+    );
+}
+
+/// The token's rules are the token's: a statement that breaks one alone, with a proof over it, verifies, so no such statement
+/// may stand as a verifier's negative; `token_rules` refuses it.
+#[test]
+fn tax_token_rules_are_not_the_verifiers() {
+    let g = Gens::<C>::wide();
+    let pairs = token_rule_pairs(&g);
+    assert_eq!(pairs.len(), 10);
+    for (id, (st, pr)) in pairs {
+        verify_tax(&g, &st, &pr).unwrap_or_else(|e| panic!("{id}: the verifier refuses it: {e}"));
+        let r = TaxStatement::<C>::decode(&st).and_then(|s| s.token_rules(&G::<C>::zero()));
+        assert!(r.is_err(), "{id}: no token rule refuses it");
+    }
 }
