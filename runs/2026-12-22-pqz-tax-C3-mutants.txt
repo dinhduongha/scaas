@@ -1,0 +1,10 @@
+# C3 mutants at commit 86fabbf5e (name | outcome | test)
+tightening-at-once | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_class_tighten_waits'
+relaxation-keeps-the-pending | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_class_relax_atOnce_clearsPending'
+retired-id-accepted | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_class_retiredIdNeverReused'
+seventeenth-id-accepted | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_class_seventeenth_refused'
+unused-parameter-ignored | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_class_unusedParam_refused'
+matured-pending-not-folded | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_class_maturedPendingFolds'
+mode-change-counts-as-tightening | survived | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_class_modeChange_showsEachMode'
+second-retirement-keeps-the-time | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_class_retire_again_restarts'
+8 mutants, 7 killed, 1 survived (0 killed elsewhere), 0 not loaded

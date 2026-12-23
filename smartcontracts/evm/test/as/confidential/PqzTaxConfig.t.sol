@@ -415,6 +415,8 @@ abstract contract PqzTaxConfigBase is PqzRegFixture {
         _shows(1, _terms(1, 100_000, 0, 100_000, 0), _terms(3, 0, 5, PPM, ALL), eta, 0);
         vm.warp(eta);
         _shows(1, _terms(3, 0, 5, PPM, ALL), none, 0, 0);
+        _class(1, 2, 0, 0, false, 0); // T3 -> T2 without a maximum: no word tightens, so the new mode is in force at once
+        _shows(1, _terms(2, 0, 0, PPM, ALL), none, 0, 0);
     }
 
     /// A second retirement call just before the first matures restarts the time: the class stays live until the new one.
