@@ -1329,18 +1329,37 @@ read's leaf count, the read behind the checkpoint, the imported entry proven unm
 with the deleted opened-delivery entry as its control, the mark cleared only by a reread from position 0).
 
 **Change (controller 2026-12-23; owner: no, the owner may override): a history longer than one read**
-([ZAP-0056](2026-11-30-zether-anonymity-sdk.md#ZAP-0056)'s Change of this day is the rule, its five points word
-for word; here in this pool's terms). A reader never refuses an honest history for its length. It reads a list in
-runs of one fixed size at one pinned final block; when the node no longer serves that block it keeps the runs
-already read, pins a newer final block and goes on, and commits nothing before the whole is checked at the last
-pinned block: the leaves against the tree root there, every counted page against its count there. The runs kept
-are those of this pool's append-only lists (the leaf, delivery and deposit pages, the completion log, the spend
-records); `assocEpoch` and the exclusions, the pause word, the roots, the registry records and every word that is
-overwritten are read at the last pinned block only, and the deposit pages restart from position 0 when
-`assocEpoch` moved. The spend and delivery records, which no root proves, rest on the one read policy of the whole
-read and on the evidence of the read-policy case above; a newer block that does not hold the older block's runs
-as its prefix restarts the read from position 0. The new pin, its reads and the run's size do not depend on what
-the wallet holds. Memory is one run plus what **Kept** keeps; a delivery record is tried and dropped with its run.
+([ZAP-0056](2026-11-30-zether-anonymity-sdk.md#ZAP-0056)'s Change of this day is the rule, its seven points; here
+what differs in this pool, from `PqzPoolStore` and its libraries; revised the same day after the Codex reading,
+W1-1 to W1-3). A reader never refuses an honest history for its length: it reads a list in runs of one fixed size
+at one pinned final block, keeps the runs when the source no longer serves that block, pins a newer final block
+and goes on, and commits nothing before the whole is checked at the last pinned block. **A newer pin is an
+incremental read from the older one**, by **Checkpoints**' rules above, the retained runs standing where a
+checkpoint's pages stand. *Leaf pages:* written once, proven by the note root at the last pin. *Delivery records*
+(`leafIndex`, `depositNo`, the pointer and its code) are written once and never again: a hidden deposit's record
+is written at step 1 and stays as written, its `leafIndex` the sentinel `2^32 − 1`. *The completion log and the spend log* are append-only. *Deposit
+pages:* `status` and `leafIndex` change once, at step 2, and each step 2 appends its `depositNo` to the
+completion log; `excluded` changes once, and moves `assocEpoch` when the record's leaf is in the association tree.
+So at the later pin the reader applies the completion entries appended since by **Checkpoints** (a), reading again
+the single pages those entries name, and rereads the deposit pages from position 0 when `assocEpoch` moved.
+**One field has no counter:** where `poolAssocStep() = 2`, `excluded` of a record still `status = 1` moves with
+nothing (PQP-0037); it is covered as **Checkpoints** covers it and no better: at that record's completion, and by
+the sweep (b), a first scan's pass over every page counting as one, so up to a sweep interval late (the stated
+limit there). *Spend records:* the record a spend-log position returns changes when a link or a step B lands, and
+each appends an entry (events 4, 5) that returns the record as it then stands; the reader takes the record of a
+key from the last entry that names it, as **Checkpoints** has it, and rereads no older page for it. *No list:* the
+counters, the root rings, `assocEpoch`, `aspSeq`, the pause word and the registry records, read at the last pin
+only. The spend and delivery records, which no root proves, count from an earlier pin only with the evidence of
+the read-policy case above, from the same source or strict majority that serves the last pin, else they are read
+again under the replay policy before any coverage advances; a newer block that does not hold the older block's
+runs as its prefix restarts the read from position 0. A run of deliveries is dropped only when every trial the
+accepted registry list requires has been made on it; the list is read before the trials and again at the last
+pin, and a version that appeared in between gets its trials on whole pages in order, whatever matched before. The
+final pass (those words, the registry list, each list's tail since the pin before, one page per completion entry
+in it) is bounded by what the chain appended in one pin's life; a source that cannot serve it is left for the
+next of the list, and with none left the scan ends by its named read refusal with nothing committed. The new pin,
+its reads and the run's size do not depend on what the wallet holds. Memory is one run plus what **Kept** keeps
+and the evidence records.
 
 **Change (2026-12-22): a step that is owed and not yet signed.** A later step of a registry sequence (a first
 receive: the dedicated version after version 1, the request after its version; `pqz_anon_publish_kem`'s

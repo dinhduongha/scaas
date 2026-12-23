@@ -444,7 +444,8 @@ and X shown (the control); a self-deposit's attestation approved as self and ref
 five terms changed alone refused; a mutant that rebuilds the record from the deposit digest alone killed by the swap.
 
 **Change (controller 2026-12-23; owner: no, the owner may override): the amount of a group's hidden deposit.** No
-signed word of a hidden deposit holds its amount, and role 1 above binds only the payee: what a cosigner is shown
+signed word of a hidden deposit holds its amount, and role 1 above binds the deposit's digest and the payee's terms, with no separate amount:
+what a cosigner is shown
 of the amount, checked from the sender's seed or flagged as the building member's word, is
 [CLI-SGN-0089](../../clients/signers-clientkeys.md#CLI-SGN-0089)'s rule, the one place of it, for step 1's credit to
 the sink as for the group's op 1 and op 7 transfers. A group's hidden withdraw raises no such question: a note of a

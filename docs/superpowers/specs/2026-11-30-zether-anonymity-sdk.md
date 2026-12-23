@@ -209,29 +209,52 @@ dropped once its root leaves the head ring (round-2 review Z-7); any other list 
 older verified list that includes the label keeps it spendable using an older root; Codex L3L4 B-11).
 
 **Change (controller 2026-12-23; owner: no, the owner may override): a history longer than one read** (one rule
-for both pools; [PQP-0117](2026-11-30-pqz-anonymity-sdk.md#PQP-0117)'s Change of this day is the PQZ pool's). A
-reader never refuses an honest history for its length.
-(1) **Runs, and a newer pin.** A list is read in runs of one fixed size at one pinned final block. When the node no
-longer serves that block, the reader keeps the runs already read, pins a newer final block and goes on from where
-it stopped. Nothing is committed (no checkpoint, no kept page, no note, no state, no balance) before the whole is
-checked **at the last pinned block**: the leaves against the tree root there, every counted page against its count
-there.
-(2) **Append-only data only.** The runs kept across a new pin are those of the append-only lists: the leaf,
-delivery, deposit and spend pages. State that can change is read at the last pinned block only: `assocEpoch` and
-the exclusions, the pause word, the roots, the registry records, any word that is overwritten. The deposit pages
-restart from position 0 when `assocEpoch` at the last pinned block is not the one they were read under.
-(3) **A page no root proves** (spends, deliveries) rests on what it rests on in a short read: the read policy,
-the same for every run of the read (ARCH-POS-0015's decryption-read rule), and the evidence
-[ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#delivery-replay-policy) keeps with the checkpoint (the agreement
-setting and the sources). A final block is never undone, but a lying or broken node may say so: when the newer
-block does not hold the older block's runs as its prefix (a count below what was read, a root the kept leaves do
-not lead to), the read restarts from position 0.
-(4) **Nothing of the wallet in the trace.** The new pin, the reads made under it and the size of a run are fixed
-by the call, the reader's checkpoint, the public state and the reader's UA; they do not depend on what the wallet
-holds.
-(5) **Memory** is one run plus what the store keeps by rule (the leaf and spend pages below the checkpoint,
-ZAP-0078). A delivery record is tried against the reader's versions and dropped with its run; what it opened is
-kept, uncommitted, until the whole is checked.
+for both pools; [PQP-0117](2026-11-30-pqz-anonymity-sdk.md#PQP-0117)'s Change of this day is the PQZ pool's; revised
+the same day after the Codex reading of the batch, W1-1 to W1-3). A reader never refuses an honest history for its
+length.
+(1) **Runs, and a newer pin.** A list is read in runs of one fixed size at one pinned final block. When the source
+no longer serves that block, the reader keeps the runs already read, pins a newer final block and goes on from
+where it stopped. **A newer pin is an incremental read from the older one**: the retained runs stand where a
+checkpoint's pages stand, uncommitted, and every rule of an incremental read applies between the two pins.
+Nothing is committed (no checkpoint, no coverage, no kept page, no note, no state, no balance) before the whole is
+checked **at the last pinned block**.
+(2) **What a retained page holds at the later pin, page by page** (from `ZetherPoolStore` and the pool's two
+libraries). *Leaf pages:* a leaf is written once; the pages are proven by the note root at the last pin and need
+nothing more. *Delivery pages* (`leafIndex`, the pointer and the code it points to) and *spend pages* (the
+nullifier, its record, `withdrawMemos`, the credit and the auditor link) are written once with their entry and
+never again; no root proves them (3). *Deposit pages:* the record is written once but for one field, `excluded`,
+and every exclusion moves `assocEpoch` (`exclude` → `_assocZero`); so retained deposit pages hold at the later pin
+when `assocEpoch` there is the one they were read under, and are read again from position 0 when it is not, the
+association tree they give checked against that block's association root. *No list:* the counters, the root
+rings with their windows, `assocEpoch`, `aspSeq`, the pause word and the registry records are words that are
+overwritten; they are read at the last pin only.
+(3) **Inputs no root proves** (deliveries with their pointed-to code, spend records). An earlier pin's bytes
+count at the last pin only with the evidence [ARCH-POS-0031](../../decisions/ARCH-POS-0031.md#delivery-replay-policy)
+asks for: authenticated local records that bind the exact bytes to the chain, the pool, the final block hash of
+the pin they were read at and the sources that returned them, those sources being the same eligible source, or
+the same strict majority, that serves the last pin under the current read policy. A long read's pins count as one
+read for that rule only on this condition. Where it cannot be shown (another source after a failover, a changed
+policy, a record missing after a restart), those pages are read again under the replay policy before any coverage
+advances. A final block is never undone, but a lying or broken node may say so: when the newer block does not hold
+the older block's runs as its prefix (a count below what was read, a root the kept leaves do not lead to), the
+read restarts from position 0.
+(4) **A run of deliveries is dropped only when its trials are complete.** The registry list of the scanned UA is
+read before the first trial, with the evidence of (3) in hand before any decapsulation, and a run is dropped only
+after every trial that accepted list requires has been made on it. The list is read again at the last pin. If a
+version appeared in between, its missing trials are made on whole pages in order from its coverage's start, read
+again, whatever matched before; no coverage of a version advances past a page not tried under it.
+(5) **Nothing of the wallet in the trace.** The new pin, the reads made under it, which pages are read again and
+the size of a run are fixed by the call, the reader's checkpoint, the public state and the reader's UA; they do
+not depend on what the wallet holds.
+(6) **Progress.** The final pass, the reads that must all be answered at the last pin, is: the words of (2)'s last
+item, the registry list, and the tail each list gained since the pin before. It is bounded by what the chain
+appended during one pin's life and is small against a pin's life; a reread of the deposit pages after a moved
+`assocEpoch` is itself a long read under this rule and restarts only at another exclusion (a stated limit). A
+source that cannot serve even the final pass is left for the next one of the list
+([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)), under (3); with none left the scan ends by its named read
+refusal, nothing committed, the checkpoint and the store as they were.
+(7) **Memory** is one run plus what the store keeps by rule (the leaf and spend pages below the checkpoint,
+ZAP-0078) and (3)'s evidence records. What a dropped run opened is kept, uncommitted, until the whole is checked.
 
 <a id="ZAP-0059"></a>**ZAP-0059 — Wallet.** Shows what each step reveals (§12) before signing; submits a withdraw through a relayer's gateway door by default ([NODE-GW-0003](../../node/gateway.md#NODE-GW-0003), controller
 call 65); a self-relay (the user's own account as sender, either withdraw, the generic `resend` of
@@ -957,8 +980,10 @@ classical-dominant `msig` only. The PoP slots of a PQ-eligible `msig` are signed
 `registerMsig`, `acceptMembership` and `updateMsig` as to `register`: nothing signed leaves the device before the
 user confirms sending that write; before it the quote is the gas table's figure and the unsigned call is a refusal
 check only, each signed slot holding a placeholder of that row's kind; the placeholder's expected revert of the
-three entries is pinned by the forge test that pins `register`'s. A classical-dominant `msig`, whose call carries
-no signature, is quoted from its real call as before.
+three entries is pinned by the forge test that pins `register`'s (a failed registration PoP `UAPoP`; a failed
+membership or update signature `UAUnauthorized(ua)`, the membership case on an unaccepted slot, and an accepted
+slot's return without a change pinned apart). Only a classical-dominant `registerMsig` carries no signature and is
+quoted from its real call.
 
 **Change (2026-12-22): a step that is owed and not yet signed.** ZAP-0077's Change of 2026-12-09 (a) signs a later
 step only once the record it waits for is final and holds no row for it; what tells the SDK after a lock or a

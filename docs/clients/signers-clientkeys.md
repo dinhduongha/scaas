@@ -1360,7 +1360,8 @@ and no flag exists in `ua-rs`, the SDK or a client today, and the hidden deposit
 round. It covers every write of an `msig` on a PQZ token whose signed words hold ciphertexts and no amount: a
 single transfer (op 1), a multi-recipient transfer (op 7), and step 1 of a hidden deposit into the pool (op 1 to
 the sink, [PQP-0112](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0112)). `PqzAuth` binds the
-ciphertexts; a pool deposit's custody attestation binds only the payee. So the amount a proposal states is not
+ciphertexts; a pool deposit's custody attestation binds the deposit's digest and the payee's terms, with no
+separate amount. So the amount a proposal states is not
 covered by anything a cosigner signs.
 1. **A cosigner whose handle holds the group's PQZ key** recovers each amount and checks it before it signs, and
    what it is shown is the checked amount. From the sender's encryption seed
