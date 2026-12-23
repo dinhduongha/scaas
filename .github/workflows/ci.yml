@@ -101,7 +101,7 @@
 #   clients/clientkeys:    npm ci --ignore-scripts; npm test; node ../../smartcontracts/vectors/ua/gen_pq_edge.mjs --check (pq-kind-path
 #                          KP-22, the precompile edge rows over this job's noble); its ML-DSA-65 signer (script/pqz/mldsa.mjs) against the DEX:
 #                          MLDSA_CLIENTKEYS=../../clients/clientkeys forge test --ffi --match-path test/liquidity/DexLiquidityMldsa.t.sol
-#   clients/zether-prover: cargo clippy --all-targets -- -D warnings, default and --features hazmat; cargo test; cargo test --features hazmat (ARCH-POS-0013: the raw commands, test-only); ./wasm-smoke.sh (wasm32 build + wasm-bindgen + node smoke: the shipped wasm refuses the raw commands) and ZETHER_HAZMAT=1 ./wasm-smoke.sh (the prover in wasm); the pool crate (pool/): python3 -I gen_poseidon.py --check and test_gen_poseidon.py, cargo clippy --all-targets -- -D warnings, default and --features test-hooks, cargo test --release, default and --features test-hooks, zether-pool-vectors --check, entries --check, withdraws --check, ragequits --check, links --check, hiddens --check, asps --check, excludes --check, exclude-ragequits --check and integrated --check (--features test-hooks), pool/wasm-smoke.sh, the release rows over the committed final transcript (pool/tests/release.rs: zether-pool-setup keys --check, zether-pool-vectors release --check; the extraction from the published transcript is pool-transcript.yml, manual); zether-cli --features hazmat against the tokens (ZetherProverCross);
+#   clients/zether-prover: cargo clippy --all-targets -- -D warnings, default and --features hazmat; cargo test; cargo test --features hazmat (ARCH-POS-0013: the raw commands, test-only); clippy and the taxed payment's tests with --features hazmat,test-hooks and zether-cli tax-vectors ../../smartcontracts/vectors/zether --check; ./wasm-smoke.sh (wasm32 build + wasm-bindgen + node smoke: the shipped wasm refuses the raw commands) and ZETHER_HAZMAT=1 ./wasm-smoke.sh (the prover in wasm); the pool crate (pool/): python3 -I gen_poseidon.py --check and test_gen_poseidon.py, cargo clippy --all-targets -- -D warnings, default and --features test-hooks, cargo test --release, default and --features test-hooks, zether-pool-vectors --check, entries --check, withdraws --check, ragequits --check, links --check, hiddens --check, asps --check, excludes --check, exclude-ragequits --check and integrated --check (--features test-hooks), pool/wasm-smoke.sh, the release rows over the committed final transcript (pool/tests/release.rs: zether-pool-setup keys --check, zether-pool-vectors release --check; the extraction from the published transcript is pool-transcript.yml, manual); zether-cli --features hazmat against the tokens (ZetherProverCross);
 #                          cargo test --test read_balance --bin zether-read-balance -- --include-ignored, default and hazmat (the reading layer against anvil, ANVIL = foundry's)
 #   clients/ua-rs:         one matrix cell per feature set (ua-rs-sign MD-5, T18), each: cargo clippy --locked --all-targets <features> -- -D warnings; cargo test --locked <features> [<tests>]:
 #                          default (wallet + zether + pqz at n2304-kmax4096, the release cell; no_oracle, pqz_wallet_rows; then pqz_read --bin pqz-read -- --include-ignored against anvil),
@@ -1431,10 +1431,16 @@ jobs:
         run: |
           cargo clippy --locked --all-targets -- -D warnings
           cargo clippy --locked --all-targets --features hazmat -- -D warnings
+          cargo clippy --locked --all-targets --features hazmat,test-hooks -- -D warnings
       - name: unit tests and vectors
         run: cargo test
       - name: unit tests and vectors with the raw commands (hazmat, ARCH-POS-0013)
         run: cargo test --features hazmat
+      # the taxed payment's negatives and its vector files against their generator (spec 2026-12-22-zether-taxed-payment §6.7)
+      - name: the taxed payment's fixtures and vectors (test-hooks)
+        run: |
+          cargo test --locked --features hazmat,test-hooks --lib --test tax_statement --test tax_proofs --test tax_negative --test tax_build --test vectors
+          cargo run --locked --features hazmat,test-hooks --bin zether-cli -- tax-vectors ../../smartcontracts/vectors/zether --check
       - name: wasm build and node smoke
         run: WASM_BINDGEN=wasm-bindgen ./wasm-smoke.sh
       - name: wasm build and node smoke, hazmat (the prover in wasm)

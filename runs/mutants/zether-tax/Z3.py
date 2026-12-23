@@ -100,6 +100,6 @@ TASKS["Z3"] = [
         "auditor-uncompared",
         [(PROOF, "        if !self.token_auditor.is_zero() {\n            keys.push", "        if self.auditor {\n            keys.push")],
         proofs("tax_equal_keys"),
-        "the auditor = 0",
+        "a random byte drawn",
     ),
 ]

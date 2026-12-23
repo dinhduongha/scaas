@@ -354,3 +354,208 @@ fn pool_vectors_refuse_a_linked_output() {
     );
     std::fs::remove_dir_all(&t).unwrap();
 }
+
+/// The taxed payment's files (spec 2026-12-22-zether-taxed-payment §6.7), read without the features that wrote them: every
+/// proof verifies and its statement is rebuilt from the named arguments; every negative and wraparound row is refused beside
+/// its control; the challenges of the transcript.
+#[test]
+fn tax_rows_verify() {
+    use zether_prover::bulletproofs::Gens;
+    use zether_prover::curve::{encode_scalar, keccak256, Bls12381};
+    use zether_prover::tax::TaxStatement;
+    use zether_prover::tax_proof::verify_tax;
+    use zether_prover::transcript::{hash_to_scalar, Op};
+    type C = Bls12381;
+    let load = |n: &str| -> Value {
+        let p = format!(
+            "{}/../../smartcontracts/vectors/zether/{n}",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+    };
+    let h = |v: &Value| hex::decode(&v.as_str().unwrap()[2..]).unwrap();
+    let g = Gens::<C>::wide();
+    let verify = |p: &Value| verify_tax(&g, &h(&p["statement"]), &h(&p["proof"]));
+    let proofs = load("tax_proofs.json");
+    let rows = proofs["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 16);
+    let mut forms = std::collections::BTreeSet::new();
+    let word = |v: &Value| {
+        let mut o = [0u8; 32];
+        o[16..].copy_from_slice(&v.as_str().unwrap().parse::<u128>().unwrap().to_be_bytes());
+        o.to_vec()
+    };
+    for r in rows {
+        verify(r).unwrap_or_else(|e| panic!("{}: {e}", r["id"]));
+        let (a, c, b) = (&r["args"], &r["context"], h(&r["statement"]));
+        let relayed = c["relayed"] == true;
+        let tag: &[u8] = if relayed {
+            b"ZTX_V1_RELAYED"
+        } else {
+            b"ZTX_V1_DIRECT"
+        };
+        let memo = h(&r["memo"]);
+        assert_eq!(memo, [h(&a["salt"]), h(&a["sealedMemo"])].concat());
+        let w = &r["words"];
+        let mut want = [
+            b[..64].to_vec(),
+            word(&c["chainId"]),
+            h(&c["chainUid"]),
+            [vec![0; 12], h(&c["token"])].concat(),
+            keccak256(tag).to_vec(),
+            h(&c["envelopeBinding"]),
+            word(&a["sendCounter"]),
+            word(&a["accSeq"]),
+            word(&c["fee"]),
+            h(&a["beneficiaryUA"]),
+            vec![0; 64],
+            [vec![0; 16], h(&a["salt"])].concat(),
+            keccak256(&memo).to_vec(),
+            word(&a["validUntilBlock"]),
+            h(&w["payee"]),
+            h(&w["taxAccount"]),
+            h(&w["feePayee"]),
+        ]
+        .concat();
+        for k in [
+            "taxRateLo",
+            "taxFloor",
+            "taxRateHi",
+            "taxCap",
+            "minAmt",
+            "feeRateLo",
+            "feeFloor",
+        ] {
+            assert_eq!(a[k], w[k]);
+            want.extend(word(&a[k]));
+        }
+        want.extend([h(&a["payId"]), h(&w["envHash"])].concat());
+        want.extend([vec![0; 31], vec![a["taxClass"].as_u64().unwrap() as u8]].concat());
+        let head = [
+            &a["yFrom"],
+            &c["auditorKey"],
+            &c["accC"],
+            &c["accD"],
+            &a["dOut"],
+            &a["cDeb"],
+        ];
+        head.iter().for_each(|p| want.extend(h(p)));
+        let legs = if r["feeLeg"] == true {
+            &["net", "tax", "relayFee"][..]
+        } else {
+            &["net", "tax"]
+        };
+        for l in legs {
+            ["yTo", "cOut", "cAud", "dAud"]
+                .iter()
+                .for_each(|k| want.extend(h(&a[*l][*k])));
+        }
+        assert_eq!(b, want, "{}: the statement from its arguments", r["id"]);
+        let st = TaxStatement::<C>::decode(&b).unwrap();
+        assert_eq!(st.record(), h(&r["record"]));
+        assert_eq!(memo.len(), 17 + 40 * legs.len());
+        forms.insert((r["feeLeg"] == true, r["auditorOn"] == true));
+    }
+    assert_eq!(forms.len(), 4);
+    let v = load("tax_negative.json");
+    let mut n = 0;
+    for k in ["decoder", "rule"] {
+        for r in v[k].as_array().unwrap() {
+            verify(&r["control"]).unwrap_or_else(|e| panic!("{}: {e}", r["id"]));
+            assert!(verify(&r["bad"]).is_err(), "{}", r["id"]);
+            n += 1;
+        }
+    }
+    for k in ["equalKeys", "sigma", "shape"] {
+        for c in v[k]["controls"].as_array().unwrap() {
+            verify(c).unwrap_or_else(|e| panic!("{k}: a control: {e}"));
+        }
+        for r in v[k]["rows"].as_array().unwrap() {
+            assert!(verify(&r["bad"]).is_err(), "{k} {}", r["id"]);
+            n += 1;
+        }
+    }
+    let v = load("tax_wrap.json");
+    for r in v["rows"].as_array().unwrap() {
+        verify(&r["control"]).unwrap();
+        assert!(verify(&r["bad"]).is_err(), "{}", r["id"]);
+        n += 1;
+    }
+    assert_eq!(n, 15 + 7 + 6 + 7 + 24 + 3);
+    let v = load("tax_transcript.json");
+    let rows_t = v["rows"].as_array().unwrap();
+    assert_eq!(rows_t.len(), 4);
+    for t in rows_t {
+        let row = rows.iter().find(|r| r["id"] == t["of"]).unwrap();
+        let tr = verify(row).unwrap();
+        let got: Vec<Value> = (tr.ops.iter().zip(&tr.states))
+            .filter_map(|(op, st)| match op {
+                Op::Challenge { label } => {
+                    let x = encode_scalar::<C>(&hash_to_scalar::<C>(st));
+                    let hx = zether_prover::api::hx;
+                    Some(json!({"label": label, "state": hx(st), "value": hx(&x)}))
+                }
+                Op::Absorb { .. } => None,
+            })
+            .collect();
+        assert_eq!(t["challenges"], json!(got), "{}", t["of"]);
+    }
+    // one changed byte turns the reader red
+    let mut bad = rows[0].clone();
+    let p = bad["proof"].as_str().unwrap().to_string();
+    let last = if p.ends_with('0') { "1" } else { "0" };
+    bad["proof"] = json!(format!("{}{last}", &p[..p.len() - 1]));
+    assert!(verify(&bad).is_err());
+}
+
+/// The committed files are the generator's (`zether-cli tax-vectors <dir> --check`), and a row written under another salt, a
+/// changed byte or a missing file is refused by name.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn tax_check_refuses_another_row() {
+    let dir = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../smartcontracts/vectors/zether"
+    );
+    let run = |d: &std::path::Path| {
+        let o = std::process::Command::new(env!("CARGO_BIN_EXE_zether-cli"))
+            .arg("tax-vectors")
+            .arg(d)
+            .arg("--check")
+            .output()
+            .expect("zether-cli runs");
+        (
+            o.status.success(),
+            String::from_utf8_lossy(&o.stderr).to_string(),
+        )
+    };
+    let (ok, err) = run(std::path::Path::new(dir));
+    assert!(ok, "{err}");
+    let t = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("tax-vectors-{}", std::process::id()));
+    std::fs::create_dir(&t).unwrap();
+    let names = [
+        "generators_ext_bls12381",
+        "tax_ids",
+        "tax_ranges",
+        "tax_proofs",
+        "tax_transcript",
+        "tax_negative",
+    ];
+    for n in names {
+        std::fs::copy(format!("{dir}/{n}.json"), t.join(format!("{n}.json"))).unwrap();
+    }
+    // a row with another valid salt has the same length and other digits
+    let p = t.join("tax_proofs.json");
+    let text = std::fs::read_to_string(&p).unwrap();
+    let at = text.find("\"salt\": \"0x").unwrap() + 11;
+    let other = if &text[at..at + 1] == "0" { "1" } else { "0" };
+    std::fs::write(&p, format!("{}{other}{}", &text[..at], &text[at + 1..])).unwrap();
+    let (ok, err) = run(&t);
+    std::fs::remove_dir_all(&t).unwrap();
+    assert!(
+        !ok && err.contains("STALE tax_proofs.json") && err.contains("STALE tax_wrap.json"),
+        "{err}"
+    );
+    assert_eq!(err.matches("STALE").count(), 2, "{err}");
+}

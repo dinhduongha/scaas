@@ -57,6 +57,22 @@ for (const curve of ["bls12381"]) {
   );
   n++;
 
+  // the taxed payment (spec 2026-12-22-zether-taxed-payment §6.7): the rows the native reader and forge take, in wasm32
+  const tax = (f) =>
+    JSON.parse(fs.readFileSync(path.join(__dirname, `../../../smartcontracts/vectors/zether/${f}.json`), "utf8"));
+  const taxOk = (p) => call("verifyTax", { curve, statement: p.statement, proof: p.proof }).ok;
+  for (const r of tax("tax_proofs").rows) assert.equal(taxOk(r), true, r.id);
+  const neg = tax("tax_negative");
+  for (const r of [...neg.decoder, ...neg.rule, ...tax("tax_wrap").rows]) {
+    assert.equal(taxOk(r.control), true, r.id);
+    assert.equal(taxOk(r.bad), false, r.id);
+  }
+  for (const k of ["equalKeys", "sigma", "shape"]) {
+    for (const c of neg[k].controls) assert.equal(taxOk(c), true, k);
+    for (const r of neg[k].rows) assert.equal(taxOk(r.bad), false, `${k} ${r.id}`);
+  }
+  n++;
+
   const acc = call("encrypt", { curve, Y: from.Y, amount: 50000 });
   if (!hazmat) {
     for (const cmd of HAZMAT) {
