@@ -1370,7 +1370,10 @@ covered by anything a cosigner signs.
    recovers the leg's digits, re-encrypts and compares the leg's `u` and `v` with the transaction it is asked to
    approve, byte for byte. A leg that does not compare is refused with nothing signed.
 2. **A cosigner without that key** cannot check. Its terms carry a flag that the amount is the building member's
-   word, and the amount is never shown to it as checked.
+   word, and the amount is never shown to it as checked. On a token with the sealed opening this point is replaced
+   (owner 2026-12-23, [CTR-PQZ-0037](../decisions/CTR-PQZ-0037.md)'s Change): the cosigner checks the amount from the
+   leg seed and refuses when it cannot
+   ([MOK-0010](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0010)).
 3. **No oracle** ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)): the check applies the PQZ secret key to no
    ciphertext; a leg the group's own seed did not make fails the comparison whatever its bytes, by the one refusal,
    and the result goes to this cosigner's review alone.
