@@ -24,7 +24,7 @@ flowchart LR
   D --> L["PQZL: Rust core (pqzl)"]
   D --> H["PQZH: Ligero (Rust)"]
   O --> G["sampled: generic PQZL verifier"]
-  O --> X["mode pqzl-diff: C core, ASan + UBSan<br/>verify-only arena 512 MiB<br/>verdict and test_mutate = Rust"]
+  O --> X["mode pqzl-diff: C core, ASan + UBSan<br/>verify-only arena 1 GiB<br/>verdict and test_mutate = Rust"]
   O --> C["codecs: parse ⇒ encode = input"]
 ```
 
@@ -77,10 +77,10 @@ The common oracle is in `src/lib.rs`. A violation aborts, which libFuzzer report
 - **Verdict.** `…01` exactly for the unmodified honest inputs, the set's self-test hash for `06 00000000` (e.g.
   `d6c01fbc…` at `n2304-kmax4096`; every set: `../ffi/README.md`, "Self-test"), and `…00` for everything else. A modified input that verifies is a wrong accept or a malleable encoding.
 - **Arena bound (mode `pqzl-diff`; the Rust core has no arena).** The C core runs on the verify-only arena, as in a
-  long-running node: `ARENA_SMALL` = 512 MiB since P6-ANON S3 (144 MiB in the P6e campaigns below). A warm-up pass
+  long-running node: `ARENA_SMALL` = 1 GiB since op 16 (512 MiB from P6-ANON S3, 144 MiB in the P6e campaigns below). A warm-up pass
   first builds the keys and tables of every form and every multi-recipient shape. The arena's high-water mark must
-  then stay ≤ `ARENA_SMALL` / 1.5, the margin the arena was sized with: 341 MiB = 357,913,940 B now, 96 MiB in the
-  P6e campaigns. The run prints the maximum seen, because the peak depends on the input (`STATUS.md` Open 2).
+  then stay ≤ `ARENA_SMALL` / 1.5, the margin the arena was sized with: 682 MiB = 715,827,882 B now, 341 MiB from P6-ANON S3,
+  96 MiB in the P6e campaigns. The run prints the maximum seen, because the peak depends on the input (`STATUS.md` Open 2).
 
 ## Mode `pqzl-diff`
 
@@ -284,7 +284,7 @@ sets and the R0 review fix; the gates run the 60 s smoke runs per set (`pqz-core
 **P6-ANON S5 (the multi-recipient transfer, 2 h per target, 2026-10-16/17).** No finding.
 
 - Arena high-water mark: **268,240,256 B (255.81 MiB)** in every S5 run. This is the warm-up peak of the honest
-  inputs; the bound is 341 MiB (`ARENA_SMALL` 512 MiB since S3).
+  inputs; the bound was 341 MiB (`ARENA_SMALL` 512 MiB from S3 to op 16).
 - Peak RSS 901 / 1,055 / 679 MB (precompile / mutate / codec).
 - Slowest `mutate` unit: 15 s, caused by the differential's generic re-initialisation (`-timeout=120`). The
   `crash-mutate-slow-unit-*` files libFuzzer writes for it are not findings.

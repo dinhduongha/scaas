@@ -3,7 +3,7 @@
 //! Every target runs on the precompile's production configuration: the Rust PQZL core (`pqz-ffi`'s default backend
 //! since CTR-PQZ-0009, 2026-10-18) with every form's keys and tables built by a warm-up pass, as in a long-running node.
 //! Mode `pqzl-diff` (feature, `PQZ_FUZZ_MODE=pqzl-diff build.sh`; pqzl-rust plan Task 11) also links the C core (ASan +
-//! UBSan, on the verify-only arena `pqzl::c::ARENA_SMALL`, 512 MiB) and compares the two cores on every input.
+//! UBSan, on the verify-only arena `pqzl::c::ARENA_SMALL`, 1 GiB) and compares the two cores on every input.
 //! On every input each target asserts (a failed assertion aborts: a libFuzzer crash):
 //! - no panic anywhere (the panic hook aborts, so even the panics `pqz-ffi` and Ligero would catch are findings);
 //! - the C ABI never returns status 3 (input-caused panic) or 4 (node fault); status 1 (revert) only above
@@ -26,7 +26,7 @@
 //!   passes the length and header checks; the summary counts per kind the verdicts 1 and the refusals after those checks;
 //! - mode `pqzl-diff`: every input that decodes as PQZL gets the C core's specialised verdict = the precompile's (the
 //!   Rust core's); every `pqz_test_mutate` (mutate mode 1, codec 4) gives the same bytes from both cores (decoded,
-//!   changed, re-encoded); the C arena's high-water mark stays ≤ `ARENA_BOUND` = `ARENA_SMALL` / 1.5 = 341 MiB (the
+//!   changed, re-encoded); the C arena's high-water mark stays ≤ `ARENA_BOUND` = `ARENA_SMALL` / 1.5 = 682 MiB (the
 //!   maximum seen is printed).
 //!
 //! The honest inputs (every form of both ids, the fee-0 forms, every built op 7 `(id, M, auditorOn)` and the inputs

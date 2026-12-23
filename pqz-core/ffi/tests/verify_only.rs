@@ -1,5 +1,5 @@
 //! The precompile in its production configuration (review of p6e-a3, controller 2026-10-14): a fresh process whose
-//! core has never proved (the C backend: on the verify-only arena, `ARENA_SMALL`, 512 MiB since P6-ANON S3). The honest inputs (every
+//! core has never proved (the C backend: on the verify-only arena, `ARENA_SMALL`, 1 GiB since op 16). The honest inputs (every
 //! form and every built op 7 shape of both ids) are proved by a child process
 //! (`child_task`), so this process only verifies.
 //!

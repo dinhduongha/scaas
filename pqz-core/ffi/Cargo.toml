@@ -276,6 +276,11 @@ required-features = ["prove"]
 name = "tax_groups"
 required-features = ["prove", "test-hooks"]
 
+# the C core's verify-only arena with every relation loaded (backend pqzl-c alone)
+[[test]]
+name = "tax_arena"
+required-features = ["prove", "test-hooks", "pqzl-c"]
+
 # faults of this process and freed secrets in the taxed build: a process of its own
 [[test]]
 name = "tax_fault"

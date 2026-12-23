@@ -38,7 +38,17 @@ pub static TEST_ARENA_FILL: AtomicU32 = AtomicU32::new(0);
 /// it 144 MiB for the six forms (run `ffi1f2`: adversarial peak 95,169,680 B). `tests/verify_only.rs` measures the
 /// peak over the whole adversarial corpus with every form's and every op 7 shape's keys and SV tables kept, as in a
 /// long-running node, and asserts a margin ≥ 1.5 × (STATUS.md, run `s3a`).
-pub const ARENA_SMALL: usize = 512 << 20;
+///
+/// 1 GiB since the taxed payment (controller 2026-12-23, CTR-PQZ-0010 Change; 512 MiB before): with the eight forms of
+/// `R_TX_TAX` loaded too the margin in 512 MiB fell below 1.5 ×. Measured at n2304-kmax4096, every table kept: the
+/// precompile's forms 397,900,752 B (1.35 × in 512 MiB); all eight taxed forms loaded, 24 relations, 530,738,352 B (2.02 ×
+/// in 1 GiB; `tests/tax_arena.rs`). At n2816-kmax65536 the same is 861 to 918 MiB, an estimate, not a measurement. wasm32
+/// keeps 512 MiB, its one arena (`ARENA_BIG`), which `C_WASM_MAX_LEGS` was measured in.
+pub const ARENA_SMALL: usize = if cfg!(target_arch = "wasm32") {
+    512 << 20
+} else {
+    1 << 30
+};
 /// Prover and generic-verifier arena: native per set (set.toml [pqzl_c] prove_arena_mib, pqz-stmt `C_PROVE_ARENA`; review
 /// R1-C2 / R4-C1: 1 GiB for every set before, below the C peaks at n2560-kmax16384 / n2816-kmax65536; ≥ 1.5 × the gate's
 /// peak with every relation's keys loaded); wasm32 = `ARENA_SMALL` (one arena, `WASM_PQZL_MAX_LEGS`).

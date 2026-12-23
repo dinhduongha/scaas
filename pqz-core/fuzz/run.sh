@@ -49,7 +49,7 @@ MI=$(python3 -I -c "import json, sys; print(json.load(open(sys.argv[1]))['max_in
 # fndsa_multi (CTR-PQZ-0052): MAX_INPUT 1,028,154 (hi(1,024); was 548,244) and 4,096 more, so the PROOF_TOO_LONG path is
 # reached
 case $T in precompile | offchain | pool_op* | tax_op16 | pool_merkle) ML=$((MI + 4096)) ;; fndsa) ML=68610 ;; fndsa_multi) ML=1032250 ;; *) ML=512 ;; esac
-# memory: the C core's arenas (mode pqzl-diff: ARENA_SMALL 512 MiB; the C generic verifier's ARENA_BIG = 1 GiB is one
+# memory: the C core's arenas (mode pqzl-diff: ARENA_SMALL 1 GiB; the C generic verifier's ARENA_BIG = 1 GiB is one
 # malloc of exactly 1024 MiB, which -malloc_limit_mb=1024 reported as an OOM in P6-ANON S5); scripts/capped caps at 4 GB
 LIM="-rss_limit_mb=3072 -malloc_limit_mb=1536"
 export PQZ_FUZZ_HONEST=$B/honest.bin PQZ_FUZZ_SPLIT=$B/honest_split.bin PQZ_FUZZ_POOL=$B/pool_honest.bin PQZ_FUZZ_FNDSA_MULTI=$B/fndsa_multi_honest.bin ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1
