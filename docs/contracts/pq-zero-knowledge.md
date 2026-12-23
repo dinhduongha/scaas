@@ -3120,6 +3120,10 @@ tokens. A group's seed goes to each of its recipients, so legs sharing a group w
 from payments. The later form is one group per leg (each with its auditor copy), `M` extra `u` and a second new relation; not in
 this build. Tokens without the opening keep op 7.
 
+**Change (owner 2026-12-22; SPECIFIED, nothing built).** Op 7 stays unsupported on an opening token; the taxed
+confidential payment `R_TX_TAX` is offered there with several randomness groups in one relation, one seed per group,
+grouped by trust ([decisions](../decisions/CTR-PQZ-0039.md), [CTR-PQZ-0056](../decisions/CTR-PQZ-0056.md)).
+
 <a id="CTR-PQZ-0040"></a>**CTR-PQZ-0040** — **The sealed opening** (owner 2026-11-13; spec K3-0006). BUILT (`pqz-ffi` `opening.rs`,
 `ffi/tests/opening.rs`, `opening.json`; the contracts check the lengths and keep the openings in the op blob: `PqzThreeKeys.t.sol`
 opening rows). One opening per reader

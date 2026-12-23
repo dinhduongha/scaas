@@ -685,6 +685,20 @@ changeIndex)`. The recipient opens the credit as any incoming transfer (its `pen
 reads `w` from `cWa − x_a·dWa`, a proven ciphertext in state (ZAP-0050), whenever the copy is present: always under
 `FULL`, and under `OPTIONAL` when the withdraw carries it (Codex S-10).
 
+**Change (owner 2026-12-22; SPECIFIED, nothing built): the taxed hidden withdraw is a second entry beside this
+one.** `mtxPoolPayWithTax` ([ZPX-0010](2026-12-22-zether-pool-taxed-payment.md#ZPX-0010)) spends a note through
+the same circuit, keys and public inputs, with `w` the sum of two or three credits (to the seller, the tax account
+and optionally a relayer), its own context type and its own Σ link. For this spec it adds: spend kind 4 in ZAP-0008's
+record (everything else of ZAP-0063's note side unchanged); a credit record of one `R_w` per leg in a store entry
+of its own (`poolTaxCredits[nf]`, never under `poolCredits`, whose reader decodes one `R_w`) and a tax record, both
+returned by a new ordered page view `poolTaxedSpends` beside `poolSpends`; `poolSpends`, `poolCredit` and their
+types are unchanged, a kind 4 position answering with an all-zero credit (ZAP-0066;
+[ZPX-0012](2026-12-22-zether-pool-taxed-payment.md#ZPX-0012)); the keyed
+`poolTaxed(nf)` under ZAP-0066's rule for keyed views (a job's public checks, never a wallet's recovery); one row in
+ZAP-0084's table (anyone sends it; not on the allow-lists; `PERMISSIONLESS`; the relayer's pay is `fee`, and a
+hidden credit where the payment carries one). `mtxPoolWithdrawHidden`, its statement, vectors and gas rows do not
+move.
+
 ### 5.8 Relay paths and type strings
 
 <a id="ZAP-0084"></a>**ZAP-0084 — Relay paths per entry** (owner 2026-12-01; the contract-layer
@@ -1211,6 +1225,19 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   the vault already hold, before any balance is shown. Failures stay local: dropped, no read keyed by the note, nothing
   sent back. Tests: a valid resend accepted once; a wrong opening (amount or position) refused; a resend of a spent note
   not shown as a balance; the same opening sent twice, and one the scan already found, merged to one note.
+
+**Change (owner 2026-12-22; SPECIFIED, nothing built): the payment envelope is a second use of this record.** A taxed
+confidential payment may carry its payment metadata sealed to the payee's record of the token's pool family
+(`pqz-pool` on a PQZ token, `zether-pool` on a Zether token), and optionally to the tax account's: no new family,
+record type or registration. The envelope's key is derived from the scheme's shared secret under its own label,
+`scaas/pay-envelope/v1`, with the family and the role in the `info` and the chain, token, recipient, key version and
+`payId` in the associated data; that label is used by no delivery or note of either pool, so one KEM key never yields
+one derived key for two purposes. The envelope names the version it was sealed to; the token checks only that the
+registry holds it. Accepted: whoever holds the record's secret, the holder of an exported view key of a tier that
+carries it included, reads the pool deliveries and the envelopes. The one definition both designs use:
+[PTX-0011](2026-12-22-pqz-taxed-payment.md#PTX-0011). The payer of an envelope authenticates the record as this
+rule's payer does, an `msig` recipient's under the agreement of at least three nodes
+([PTX-0043](2026-12-22-pqz-taxed-payment.md#PTX-0043)).
 
 <a id="ZAP-0055"></a>**ZAP-0055 — Delivery records.** An [off-chain request](2026-11-28-qr-payloads.md#payment-requests)
 or one reconstructed from the registry (ZAP-0054) supplies the pool fields `(chainUid, token,

@@ -20,6 +20,19 @@ set-n2560-kmax16384 = ["pqzh-ligero/set-n2560-kmax16384", "pqz-stmt/set-n2560-km
 matrix-p2 = []
 # the prover seed fixed (src/run.rs `seed`): reproducible measurement runs only, never zero knowledge
 fixed-seed = []
+# the taxed step B (src/tax.rs, src/bin/note_out_tax.rs): the crate's own pool builder and gadgets and its generic prover,
+# which is public under test-hooks only
+tax = ["pqzh-ligero/test-hooks"]
+
+[[bin]]
+name = "note_out_tax"
+path = "src/bin/note_out_tax.rs"
+required-features = ["tax"]
+
+[[test]]
+name = "tax"
+path = "tests/tax.rs"
+required-features = ["tax"]
 
 [profile.release]
 debug = 1

@@ -482,6 +482,38 @@ b = "–"
 a = "–"
 
 [[feature]]
+name = "PQZ taxed confidential payment"
+specs = ["2026-12-22-pqz-taxed-payment.md", "2026-12-22-pqz-pool-taxed-payment.md"]
+plans = ["2026-12-22-pqz-taxed-payment.md"]
+note = "Part 1: the shared rule block and `R_TX_TAX` (from the confidential balance). Part 2: `R_NOTE_OUT_TAX`, the taxed step B of the PQZ pool; sizes at `n2304-kmax4096` measured by a research spike, nothing else. Nothing built"
+
+[[feature.part]]
+name = "from the confidential balance (`R_TX_TAX`)"
+s = "F◐C✓"
+p = "F◐C✓"
+b = "–"
+a = "–"
+
+[[feature.part]]
+name = "from the PQZ pool (`R_NOTE_OUT_TAX`)"
+s = "F◐C✓"
+p = "F◐C✓"
+b = "–"
+a = "–"
+
+[[feature]]
+name = "Zether taxed confidential payment"
+specs = ["2026-12-22-zether-taxed-payment.md", "2026-12-22-zether-pool-taxed-payment.md"]
+plans = ["2026-12-22-zether-taxed-payment.md"]
+note = "Part 1: `Z_TX_TAX` (from the confidential balance) on kinds 10 and 11; the shared rules are the PQZ spec's, taken by id. Part 2: the pool route `Z_POOL_OUT_TAX`, the hidden withdraw's circuit unchanged. Nothing built or measured"
+
+[[feature.part]]
+s = "F◐C✓"
+p = "F◐C✓"
+b = "–"
+a = "–"
+
+[[feature]]
 name = "Zether anonymity pool"
 specs = [
   "2026-11-30-zether-anonymity.md",

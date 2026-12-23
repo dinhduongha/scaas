@@ -207,7 +207,8 @@ rate was applied above the floor.
   side, carried).
 - **No `p_max`, no fee leg at a fee of 0, the node's quote check optional**: carried.
 - **The fee-floor bit**: one governance bit changes `F_min` and `p_min`, the same bit as on PQZ tokens (proposed
-  there: bit 33 `FEE_FLOOR`), a raise after the notice period and a decrease at once. `confidentialFee` of mode (b)
+  there: bit 33 `FEE_FLOOR`; ruled since, owner 2026-12-22, as bit 33 `RELAY_FEE_MIN`,
+  [CTR-GOV-0035](../decisions/CTR-GOV-0035.md)), a raise after the notice period and a decrease at once. `confidentialFee` of mode (b)
   stays as built.
 - **CTR-ZTH-0007 needs a Change.** It says a percentage fee on a hidden amount reveals it and refuses `PERCENT` on
   confidential operations. That holds for a public percentage fee and stays. A hidden fee leg with a public floor

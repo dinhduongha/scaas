@@ -476,6 +476,8 @@ These entries define themselves (`normative: decisions/<ID>.md#<ID>`): they are 
 | [CTR-GOV-0032](decisions/CTR-GOV-0032.md) | Router versions: registrar-approved catalogue rows by default; user routers only in a marked opt-in class | current | yes |
 | [CTR-GOV-0033](decisions/CTR-GOV-0033.md) | G1: one router for every registry generation; a derived signer checked on its target's env registry, its nonce keyed by that registry | current | yes |
 | [CTR-GOV-0034](decisions/CTR-GOV-0034.md) | Excluding a pool deposit: the token's direct entry `poolExclude`, relayed by a GovernanceRouter op per entry shape | current | yes |
+| [CTR-GOV-0035](decisions/CTR-GOV-0035.md) | RELAY_FEE_MIN: bit 33, the minimums of a hidden relayer fee, any holder, a raise after the notice period | current | yes |
+| [CTR-GOV-0036](decisions/CTR-GOV-0036.md) | TAX_ACCOUNT: bit 34, the per-seller tax-account mapping of a taxed confidential payment, contract-only, no scalar and no scope | current | yes |
 
 ## 17. Contracts — Meta-transactions
 
@@ -651,6 +653,7 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [CTR-AS-0014](decisions/CTR-AS-0014.md) | Asset templates are off-chain presets | current | yes |
 | [CTR-AS-0015](decisions/CTR-AS-0015.md) | Action contracts have no owner or upgrade | current | no |
 | [CTR-AS-0016](decisions/CTR-AS-0016.md) | ELIGIBLE_CONTRACT only on pass-through contracts | current | no |
+| [CTR-AS-0032](decisions/CTR-AS-0032.md) | Confidential tax configuration on the regulated confidential kinds: terms under bit 23, a tax account per seller under bit 34, `minAmt` under bit 23 | current | yes |
 
 ## 23. Contracts — Zether (classical)
 
@@ -740,6 +743,8 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [CTR-ZTH-0093](decisions/CTR-ZTH-0093.md) | When to reopen the curve decision | superseded | yes |
 | [CTR-ZTH-0094](decisions/CTR-ZTH-0094.md) | Zether token bodies run in `ZetherLib` / `ZetherWrappedLib` | current | yes |
 | [CTR-ZTH-0095](decisions/CTR-ZTH-0095.md) | A holder of bit 32 replaces the auditor key with the new auditor's proof of possession, after the delay; every audited entry keeps the key of its epoch | current | yes |
+| [CTR-ZTH-0054](decisions/CTR-ZTH-0054.md) | The taxed confidential payment on Zether: `Z_TX_TAX` from the confidential balance, the shared rule block proven by shifted and added range proofs | current | yes |
+| [CTR-ZTH-0055](decisions/CTR-ZTH-0055.md) | The taxed confidential payment from the Zether pool: `Z_POOL_OUT_TAX`, the hidden withdraw's circuit unchanged, the split proven beside it | current | yes |
 
 ## 24. Contracts — Universal Account
 
@@ -931,6 +936,8 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [CTR-PQZ-0053](decisions/CTR-PQZ-0053.md) | `FNDSA_MULTI` gas: a row per padded size plus a charge per input word, from `op`, `count` and the length only; keep and no rise | current | no |
 | [CTR-PQZ-0054](decisions/CTR-PQZ-0054.md) | `fndsa512-multi`: one vector file from one generator; negatives name their refusal; the calibration corpus is generated and valid only | current | no |
 | [CTR-PQZ-0055](decisions/CTR-PQZ-0055.md) | `fndsa512-multi`: the gate step, the sets, fuzzing and the review | current | no |
+| [CTR-PQZ-0056](decisions/CTR-PQZ-0056.md) | The taxed confidential payment: one shared rule block, and `R_TX_TAX` from the confidential balance | current | yes |
+| [CTR-PQZ-0057](decisions/CTR-PQZ-0057.md) | The taxed confidential payment from the PQZ pool: `R_NOTE_OUT_TAX`, the taxed step B, under its own pool id | current | yes |
 
 ## 26. Networks — common model
 
@@ -1364,6 +1371,7 @@ Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controll
 | [CLI-SGN-0053](decisions/CLI-SGN-0053.md) | A Polkadot account is the bare mnemonic under `substrate-bip39`, as polkadot.js; junctions optional per account | current | yes |
 | [CLI-SGN-0054](decisions/CLI-SGN-0054.md) | The caller's half of the guard on raw native signing | current | yes |
 | [CLI-SGN-0055](decisions/CLI-SGN-0055.md) | The registry-class PQZ leaf is sealed alone (`sealPqKey`, key worker) and opened alone (`openPqKey`); one refusal class | current | yes |
+| [CLI-SGN-0088](decisions/CLI-SGN-0088.md) | `ua-rs` has two member routes: a checked member call beside the opaque one; the SDK and our apps use the checked call | current | yes |
 
 ## 38. Clients — SCaaS app
 
