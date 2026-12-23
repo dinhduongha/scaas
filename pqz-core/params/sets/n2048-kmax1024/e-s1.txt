@@ -79,6 +79,46 @@ LaZer codegen as is: kmsis 25, kmlwe 33, m2 70, B 2^37.61, D 12, gamma 1408508: 
   pqz_delta 1.00366, kmlwe_min 33: kmsis 25, kmlwe 33, m2 70, B 2^37.61, D 12, gamma 1408508, lambda 4: MSIS beta 453, MLWE uSVP beta 470, dual_hybrid beta 462 / 464, proof ~90570 B
 => /set/txm160_params.sage: pqz_delta = 1.00366, kmlwe_min = 33 (kmsis = 25, m2 = 70, D = 12, gamma = 1408508, lambda = 4, MSIS beta 453, MLWE uSVP beta 470, dual_hybrid 462 / 464, codegen proof size ~90570 B)
 
+== /set/tax000_params.sage
+LaZer codegen as is: kmsis 23, kmlwe 33, m2 68, B 2^36.05, D 11, gamma 704254: MSIS beta 454, MLWE uSVP beta 470, proof ~47982 B
+  pqz_delta 1.00366, kmlwe_min 33: kmsis 23, kmlwe 33, m2 68, B 2^36.05, D 11, gamma 704254, lambda 4: MSIS beta 454, MLWE uSVP beta 470, dual_hybrid beta 462 / 464, proof ~47982 B
+=> /set/tax000_params.sage: pqz_delta = 1.00366, kmlwe_min = 33 (kmsis = 23, m2 = 68, D = 11, gamma = 704254, lambda = 4, MSIS beta 454, MLWE uSVP beta 470, dual_hybrid 462 / 464, codegen proof size ~47982 B)
+
+== /set/tax001_params.sage
+LaZer codegen as is: kmsis 23, kmlwe 33, m2 68, B 2^36.06, D 11, gamma 704254: MSIS beta 453, MLWE uSVP beta 470, proof ~48686 B
+  pqz_delta 1.00366, kmlwe_min 33: kmsis 23, kmlwe 33, m2 68, B 2^36.06, D 11, gamma 704254, lambda 4: MSIS beta 453, MLWE uSVP beta 470, dual_hybrid beta 462 / 464, proof ~48686 B
+=> /set/tax001_params.sage: pqz_delta = 1.00366, kmlwe_min = 33 (kmsis = 23, m2 = 68, D = 11, gamma = 704254, lambda = 4, MSIS beta 453, MLWE uSVP beta 470, dual_hybrid 462 / 464, codegen proof size ~48686 B)
+
+== /set/tax010_params.sage
+LaZer codegen as is: kmsis 25, kmlwe 33, m2 70, B 2^37.46, D 13, gamma 3122486: MSIS beta 458, MLWE uSVP beta 470, proof ~63842 B
+  pqz_delta 1.00366, kmlwe_min 33: kmsis 25, kmlwe 33, m2 70, B 2^37.46, D 13, gamma 3122486, lambda 4: MSIS beta 458, MLWE uSVP beta 470, dual_hybrid beta 462 / 464, proof ~63842 B
+=> /set/tax010_params.sage: pqz_delta = 1.00366, kmlwe_min = 33 (kmsis = 25, m2 = 70, D = 13, gamma = 3122486, lambda = 4, MSIS beta 458, MLWE uSVP beta 470, dual_hybrid 462 / 464, codegen proof size ~63842 B)
+
+== /set/tax011_params.sage
+LaZer codegen as is: kmsis 25, kmlwe 33, m2 70, B 2^37.47, D 13, gamma 3122486: MSIS beta 457, MLWE uSVP beta 470, proof ~64946 B
+  pqz_delta 1.00366, kmlwe_min 33: kmsis 25, kmlwe 33, m2 70, B 2^37.47, D 13, gamma 3122486, lambda 4: MSIS beta 457, MLWE uSVP beta 470, dual_hybrid beta 462 / 464, proof ~64946 B
+=> /set/tax011_params.sage: pqz_delta = 1.00366, kmlwe_min = 33 (kmsis = 25, m2 = 70, D = 13, gamma = 3122486, lambda = 4, MSIS beta 457, MLWE uSVP beta 470, dual_hybrid 462 / 464, codegen proof size ~64946 B)
+
+== /set/tax100_params.sage
+LaZer codegen as is: kmsis 25, kmlwe 33, m2 70, B 2^37.44, D 13, gamma 3122486: MSIS beta 459, MLWE uSVP beta 470, proof ~61634 B
+  pqz_delta 1.00366, kmlwe_min 33: kmsis 25, kmlwe 33, m2 70, B 2^37.44, D 13, gamma 3122486, lambda 4: MSIS beta 459, MLWE uSVP beta 470, dual_hybrid beta 462 / 464, proof ~61634 B
+=> /set/tax100_params.sage: pqz_delta = 1.00366, kmlwe_min = 33 (kmsis = 25, m2 = 70, D = 13, gamma = 3122486, lambda = 4, MSIS beta 459, MLWE uSVP beta 470, dual_hybrid 462 / 464, codegen proof size ~61634 B)
+
+== /set/tax101_params.sage
+LaZer codegen as is: kmsis 25, kmlwe 33, m2 70, B 2^37.44, D 13, gamma 3122486: MSIS beta 458, MLWE uSVP beta 470, proof ~62370 B
+  pqz_delta 1.00366, kmlwe_min 33: kmsis 25, kmlwe 33, m2 70, B 2^37.44, D 13, gamma 3122486, lambda 4: MSIS beta 458, MLWE uSVP beta 470, dual_hybrid beta 462 / 464, proof ~62370 B
+=> /set/tax101_params.sage: pqz_delta = 1.00366, kmlwe_min = 33 (kmsis = 25, m2 = 70, D = 13, gamma = 3122486, lambda = 4, MSIS beta 458, MLWE uSVP beta 470, dual_hybrid 462 / 464, codegen proof size ~62370 B)
+
+== /set/tax110_params.sage
+LaZer codegen as is: kmsis 25, kmlwe 33, m2 70, B 2^37.59, D 13, gamma 3122486: MSIS beta 453, MLWE uSVP beta 470, proof ~75986 B
+  pqz_delta 1.00366, kmlwe_min 33: kmsis 25, kmlwe 33, m2 70, B 2^37.59, D 13, gamma 3122486, lambda 4: MSIS beta 453, MLWE uSVP beta 470, dual_hybrid beta 462 / 464, proof ~75986 B
+=> /set/tax110_params.sage: pqz_delta = 1.00366, kmlwe_min = 33 (kmsis = 25, m2 = 70, D = 13, gamma = 3122486, lambda = 4, MSIS beta 453, MLWE uSVP beta 470, dual_hybrid 462 / 464, codegen proof size ~75986 B)
+
+== /set/tax111_params.sage
+LaZer codegen as is: kmsis 25, kmlwe 33, m2 70, B 2^37.60, D 13, gamma 3122486: MSIS beta 453, MLWE uSVP beta 470, proof ~77090 B
+  pqz_delta 1.00366, kmlwe_min 33: kmsis 25, kmlwe 33, m2 70, B 2^37.60, D 13, gamma 3122486, lambda 4: MSIS beta 453, MLWE uSVP beta 470, dual_hybrid beta 462 / 464, proof ~77090 B
+=> /set/tax111_params.sage: pqz_delta = 1.00366, kmlwe_min = 33 (kmsis = 25, m2 = 70, D = 13, gamma = 3122486, lambda = 4, MSIS beta 453, MLWE uSVP beta 470, dual_hybrid 462 / 464, codegen proof size ~77090 B)
+
 SUMMARY
 /set/reg_params.sage: kmlwe_min 33, kmsis 22, MSIS 452, MLWE uSVP 470, dual_hybrid 462 / 464, proof 29284 B
 /set/tx_params.sage: kmlwe_min 33, kmsis 23, MSIS 456, MLWE uSVP 470, dual_hybrid 462 / 464, proof 44638 B
@@ -96,3 +136,11 @@ SUMMARY
 /set/txm80_params.sage: kmlwe_min 33, kmsis 25, MSIS 459, MLWE uSVP 470, dual_hybrid 462 / 464, proof 61634 B
 /set/txm16_params.sage: kmlwe_min 33, kmsis 27, MSIS 453, MLWE uSVP 470, dual_hybrid 462 / 464, proof 150638 B
 /set/txm160_params.sage: kmlwe_min 33, kmsis 25, MSIS 453, MLWE uSVP 470, dual_hybrid 462 / 464, proof 90570 B
+/set/tax000_params.sage: kmlwe_min 33, kmsis 23, MSIS 454, MLWE uSVP 470, dual_hybrid 462 / 464, proof 47982 B
+/set/tax001_params.sage: kmlwe_min 33, kmsis 23, MSIS 453, MLWE uSVP 470, dual_hybrid 462 / 464, proof 48686 B
+/set/tax010_params.sage: kmlwe_min 33, kmsis 25, MSIS 458, MLWE uSVP 470, dual_hybrid 462 / 464, proof 63842 B
+/set/tax011_params.sage: kmlwe_min 33, kmsis 25, MSIS 457, MLWE uSVP 470, dual_hybrid 462 / 464, proof 64946 B
+/set/tax100_params.sage: kmlwe_min 33, kmsis 25, MSIS 459, MLWE uSVP 470, dual_hybrid 462 / 464, proof 61634 B
+/set/tax101_params.sage: kmlwe_min 33, kmsis 25, MSIS 458, MLWE uSVP 470, dual_hybrid 462 / 464, proof 62370 B
+/set/tax110_params.sage: kmlwe_min 33, kmsis 25, MSIS 453, MLWE uSVP 470, dual_hybrid 462 / 464, proof 75986 B
+/set/tax111_params.sage: kmlwe_min 33, kmsis 25, MSIS 453, MLWE uSVP 470, dual_hybrid 462 / 464, proof 77090 B
