@@ -256,6 +256,9 @@ mod deny {
 
 #[cfg(feature = "pqz")]
 mod handle {
+    /// The handle's debits, their signature and the rollover's.
+    mod debit;
+
     use super::{a, b, bip39_seed, load, n};
     use pqz_ffi::opening::{self as op, AuditorOutcome, Party, Role};
     use pqz_ffi::pqzl;

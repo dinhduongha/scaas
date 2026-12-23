@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The debits of the scoped handle (CTR-PQZ-0037, CTR-PQZ-0038, CTR-PQZ-0040): op 1 on a token with the opening, a migration to
+//! the holder's own new key version included. One call takes the gated debit [`PqzKeyHandle::open_debit`] takes and the debit's
+//! public terms by name; no caller gives a ciphertext, a balance, `T`, a salt or a seed. The gates, `T`, the balance, the
+//! encryption, the seals, the witness and the proof run in one lease of the wallet's store, so `lock()` waits for the whole of
+//! it; nothing secret leaves it and no caller's code runs inside. The transaction may be refused by the token when the key
+//! version, the account or the verifier fee moved since the reads: build it again, never sign it again. UNAUDITED.
+use super::super::ReaderKeys;
+use super::{Debit, PqzKeyHandle, Refused};
+use crate::facade::pqz::opening::{self, Proven, Sender};
+use crate::facade::pqz::{Draw, Mode};
+use pqz_ffi::stmt::Word;
+
+/// A debit's public terms, as the token's statement names them, read of one block with the debit's parts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DebitTerms {
+    pub chain_id: u64,
+    pub registry: [u8; 20],
+    /// The token's `sendCounter` of the UA (one for all its key versions).
+    pub send_counter: u64,
+    /// The account's cut of its last debit: the first index of the debit's window.
+    pub p_last: u64,
+    /// The UA paid the token's `confidentialFee`, or 0: none is paid.
+    pub beneficiary_ua: [u8; 32],
+    pub confidential_fee: u64,
+    /// The token's verifier fee in force (CTR-PQZ-0036).
+    pub verifier_fee: u64,
+    pub valid_until_block: u64,
+    /// The relayed envelope's binding ([`crate::facade::pqz::envelope_binding`]), 0 for a direct debit.
+    pub envelope_binding: [u8; 32],
+}
+
+/// A proven debit of this handle: its transaction's public bytes. Made by the handle's `prove_*` calls only.
+#[derive(Clone, PartialEq, Eq)]
+pub struct ProvenDebit {
+    op: u8,
+    p: u64,
+    proven: Proven,
+}
+impl ProvenDebit {
+    pub fn op(&self) -> u8 {
+        self.op
+    }
+    /// The debit's cut `p`: the end of its window.
+    pub fn p(&self) -> u64 {
+        self.p
+    }
+    pub fn stmt(&self) -> &[u8] {
+        &self.proven.stmt
+    }
+    pub fn proof(&self) -> &[u8] {
+        &self.proven.proof
+    }
+    pub fn own_tag(&self) -> [u8; 32] {
+        self.proven.own_tag
+    }
+    /// `salt ‖ sealedMemo` of an op 1 on a `HASH` token, else empty.
+    pub fn memo(&self) -> &[u8] {
+        &self.proven.memo
+    }
+    /// The openings of an op 1, each `mlkemCt ‖ x25519Eph ‖ sealedSeed`: the recipient's, then the auditor's with it on.
+    pub fn openings(&self) -> &[Vec<u8>] {
+        &self.proven.openings
+    }
+}
+impl core::fmt::Debug for ProvenDebit {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("ProvenDebit")
+            .field("op", &self.op)
+            .field("p", &self.p)
+            .finish_non_exhaustive()
+    }
+}
+
+impl PqzKeyHandle {
+    /// The sender's side of a debit, one step that names no relation: [`Self::gate`]'s checks, `T`, then under the lease the
+    /// `ownTag`, the key's pair and the balance `T` decrypts to; `f` over them inside that lease. `f` is this crate's code.
+    pub(super) fn sender<R>(
+        &self,
+        d: &Debit,
+        f: impl FnOnce(&Sender) -> Result<R, Refused>,
+    ) -> Result<R, Refused> {
+        self.debit(d, |seed, t| {
+            f(&Sender::open(seed, t)
+                .map_err(|_| Refused::Input("T does not decrypt to an amount"))?)
+        })
+    }
+
+    /// The cut of a proven debit: the end of its window, which starts at `p_last` and has no gap (`Window`: the token sums every
+    /// entry below the cut, so a proof over fewer is of another `T`).
+    fn cut(d: &Debit, p_last: u64) -> Result<u64, Refused> {
+        d.window
+            .iter()
+            .try_fold(p_last, |at, e| {
+                (e.index == at).then(|| at.checked_add(1)).flatten()
+            })
+            .ok_or(Refused::Window)
+    }
+
+    /// Op 1 on this handle's token: `amount` to `to`, a copy for `auditor` when the token's auditor is on, the rest to the
+    /// holder; `mode` the token's `disclosureMode`. To the holder's own UA from a handle of a stale key version it is the
+    /// migration to the current one.
+    ///
+    /// Refused before the seed is used: a recipient whose record is an `msig`'s (`MsigRecipient`), a reader's record of another
+    /// chain or scope than the handle's (`NotThisHandle`), two equal keys, a window that has a gap or does not start at
+    /// `p_last`, and all that [`Self::gate`] refuses. Refused before a salt is drawn or anything is sealed: `Balance`, the amount
+    /// with its fees above the balance. `Wallet`: a failed generator (`Rng`), the process's sealer (`PqzSeedReused`,
+    /// `PqzSealerUnusable`), a fault of this process.
+    #[allow(clippy::too_many_arguments)]
+    pub fn prove_transfer(
+        &self,
+        d: &Debit,
+        terms: &DebitTerms,
+        to: &ReaderKeys,
+        auditor: Option<&ReaderKeys>,
+        amount: u64,
+        mode: Mode,
+    ) -> Result<ProvenDebit, Refused> {
+        self.live()?;
+        let draw = Draw::os().map_err(Refused::Wallet)?;
+        self.transfer(d, terms, to, auditor, amount, mode, &draw, None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn transfer(
+        &self,
+        d: &Debit,
+        terms: &DebitTerms,
+        to: &ReaderKeys,
+        auditor: Option<&ReaderKeys>,
+        amount: u64,
+        mode: Mode,
+        draw: &Draw,
+        row: Option<&[Word; 20]>,
+    ) -> Result<ProvenDebit, Refused> {
+        self.live()?;
+        if to.is_msig() {
+            return Err(Refused::MsigRecipient);
+        }
+        let readers = || core::iter::once(to).chain(auditor);
+        if !readers().all(|r| r.is_in(&self.chain_uid, &self.scope)) {
+            return Err(Refused::NotThisHandle);
+        }
+        // KV-8: a debit to the holder's own UA is a migration, up to the current version
+        if to.ua() == self.ua && to.version() <= self.version {
+            return Err(Refused::Input(
+                "a debit to the own UA goes to a newer version",
+            ));
+        }
+        if readers().any(|r| r.pk == self.pk) || auditor.is_some_and(|a| a.pk == to.pk) {
+            return Err(Refused::Input("two parties hold the same PQZ key"));
+        }
+        let p = Self::cut(d, terms.p_last)?;
+        let h = opening::header(terms, &self.ua, &self.chain_uid, &d.token, p, d.shield_in)
+            .ok_or(Refused::Input("the fee word"))?;
+        let proven = self.sender(d, |s| {
+            let rest = s
+                .rest(amount.checked_add(h.fee()))
+                .ok_or(Refused::Balance)?;
+            opening::transfer(
+                s,
+                draw,
+                &h,
+                mode,
+                terms.verifier_fee,
+                to,
+                auditor,
+                amount,
+                rest,
+                row,
+            )
+            .map_err(Refused::Wallet)
+        })?;
+        Ok(ProvenDebit { op: 1, p, proven })
+    }
+}
+
+/// Test-only (feature `vectors`): the debits at a vector row's fixed randomness, its header given whole.
+#[cfg(feature = "vectors")]
+impl PqzKeyHandle {
+    #[allow(clippy::too_many_arguments)]
+    pub fn vectors_prove_transfer(
+        &self,
+        d: &Debit,
+        terms: &DebitTerms,
+        to: &ReaderKeys,
+        auditor: Option<&ReaderKeys>,
+        amount: u64,
+        mode: Mode,
+        draw: &Draw,
+        row: Option<&[Word; 20]>,
+    ) -> Result<ProvenDebit, Refused> {
+        self.transfer(d, terms, to, auditor, amount, mode, draw, row)
+    }
+}

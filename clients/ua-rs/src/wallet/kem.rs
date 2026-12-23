@@ -153,7 +153,6 @@ pub(super) fn encaps(kem_pk: &[u8], m: &[u8; 32], e: &[u8; 32]) -> Result<Encaps
 /// `KemCheck` for a `kem_pk` that [`kem_encaps`] refuses (scheme, length, modulus, a small-order `pk_X`): an encapsulation to
 /// it under fixed coins, thrown away. Nothing is sealed under them.
 #[cfg(feature = "pqz")]
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn kem_pk_check(kem_pk: &[u8]) -> Result<()> {
     encaps(kem_pk, &[1; 32], &[1; 32]).map(drop)
 }

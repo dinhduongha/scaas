@@ -383,3 +383,7 @@ pub fn scoped_key_record_digest(
 mod handle;
 #[cfg(feature = "pqz")]
 pub use handle::*;
+#[cfg(feature = "pqz")]
+mod reader;
+#[cfg(feature = "pqz")]
+pub use reader::{ReaderKeys, ReaderRecord};

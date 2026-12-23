@@ -1,0 +1,686 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The scoped handle's debits on a token with the opening (`pqz3k/handle/debit.rs`): op 1 and the migration, each credit
+//! checked by its recipient's own handle, the refusals with the counters unchanged. UNAUDITED.
+use super::*;
+use pqz_ffi::stmt::{
+    self as st, u64_word, Stmt, Word, H_CHAIN_UID, H_ENVELOPE, H_FEE, H_FROM, H_MEMO_HASH, H_P,
+    H_SEND_COUNTER, H_SHIELD_IN, H_TO, PQZL_SPLIT_ID,
+};
+use scaas_ua::encode_msig;
+use scaas_ua::facade::pqz::{bind_mode, Mode, Verification};
+use scaas_ua::pqz3k::{DebitTerms, ProvenDebit, ReaderKeys, ReaderRecord};
+use scaas_ua::ua_portable::ScopedKeyRecord;
+use scaas_ua::wallet::{ua_sig, UaKey};
+
+const ALICE: &str =
+    "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+const BOB: &str = "legal winner thank year wave sausage worth useful legal winner thank yellow";
+const AUDITOR: &str =
+    "letter advice cage absurd amount doctor acoustic avoid letter advice cage above";
+const CU: [u8; 32] = [0xC5; 32];
+const T1: [u8; 20] = [0xa1; 20];
+/// ml-dsa-65, a PQZ holder kind.
+const KIND: u16 = 0x0131;
+
+fn derive_ua(kind: u16, key_data: &[u8]) -> [u8; 32] {
+    scaas_ua::derive_ua(kind, key_data, false).unwrap()
+}
+
+/// A single-key holder: its wallet, its UA key and that key's UA.
+struct Who {
+    w: Wallet,
+    key: UaKey,
+    ua: [u8; 32],
+}
+fn who(words: &str) -> Who {
+    unlock();
+    let w = Wallet::from_mnemonic(words, "").unwrap();
+    let key = w.ua_key(KIND, 0, 0).unwrap();
+    let ua = derive_ua(KIND, &key.key_data());
+    Who { w, key, ua }
+}
+impl Who {
+    fn at(&self, token: Option<[u8; 20]>, version: u64) -> PqzKeyHandle {
+        self.w
+            .pqz_scoped_key(&scope(self.ua, CU, token, version))
+            .unwrap()
+    }
+    /// The keys of `h` out of a record this holder signed.
+    fn keys(&self, h: &PqzKeyHandle) -> ReaderKeys {
+        let (pk, kem) = (h.pk(), h.open_kem_pk());
+        let rec = record(h, &pk, &kem);
+        ReaderKeys::verified(&ReaderRecord {
+            ua: self.ua,
+            kind: KIND,
+            key_data: &self.key.key_data(),
+            record: &rec,
+            sig: &self.sig(&rec),
+            members: &|_| None,
+            at: &|_, _| None,
+            accepted: None,
+            reads: READ1,
+        })
+        .unwrap()
+    }
+    fn sig(&self, rec: &ScopedKeyRecord) -> Vec<u8> {
+        let p = pqz3k::purpose_pqz_scoped_key();
+        ua_sig(&self.key, None, &p, &digest(&self.ua, rec))
+            .unwrap()
+            .signature
+    }
+}
+fn record<'a>(h: &PqzKeyHandle, pk: &'a [u8], kem: &'a [u8]) -> ScopedKeyRecord<'a> {
+    ScopedKeyRecord {
+        scope: h.scope(),
+        chain_uid: CU,
+        version: h.version(),
+        pqz_key: pk,
+        pqz_pop_hash: [7; 32],
+        open_kem: kem,
+        valid_until_block: 1000,
+    }
+}
+fn digest(ua: &[u8; 32], r: &ScopedKeyRecord) -> [u8; 32] {
+    pqz3k::scoped_key_record_digest(
+        ua,
+        if r.scope == [0; 20] { 2 } else { 3 },
+        &r.chain_uid,
+        &r.scope,
+        r.version,
+        &scaas_ua::key_hash_of(0x0142, r.pqz_key).unwrap().unwrap(),
+        &r.pqz_pop_hash,
+        &if r.open_kem.is_empty() {
+            [0; 32]
+        } else {
+            keccak256(r.open_kem)
+        },
+        r.valid_until_block,
+    )
+}
+
+/// A direct debit at counter `ctr` from the cut `p_last`: fee word 5 (3 to the verifier, 2 to a beneficiary).
+fn terms(ctr: u64, p_last: u64) -> DebitTerms {
+    DebitTerms {
+        chain_id: 22779,
+        registry: [0x4e; 20],
+        send_counter: ctr,
+        p_last,
+        beneficiary_ua: [0xbe; 32],
+        confidential_fee: 2,
+        verifier_fee: 3,
+        valid_until_block: 5000,
+        envelope_binding: [0; 32],
+    }
+}
+/// A window of the one TRIVIAL entry of 100 at index 0.
+fn hundred(token: [u8; 20]) -> [WindowEntry<'static>; 1] {
+    [we(token, 0, TRIVIAL, None, None)]
+}
+
+/// Every counter a refusal must leave as it was: the handle's seed uses, this thread's prover calls and seals.
+fn counters(h: &PqzKeyHandle) -> (u32, usize, usize) {
+    #[cfg(feature = "vectors")]
+    return (
+        h.secret_loads(),
+        scaas_ua::facade::pqz::vectors_prover_calls(),
+        scaas_ua::facade::vectors_seals(),
+    );
+    #[cfg(not(feature = "vectors"))]
+    (h.secret_loads(), 0, 0)
+}
+
+fn verifies(b: &ProvenDebit) -> bool {
+    pqzl::verify_fast(b.op(), b.stmt(), b.proof()).unwrap()
+}
+fn parsed(b: &ProvenDebit) -> st::Debit<'_> {
+    match st::parse(b.op(), b.stmt()).unwrap() {
+        Stmt::Debit(d) => d,
+        _ => panic!("a debit"),
+    }
+}
+/// The code of the blob the token stores of an op 1.
+fn blob(b: &ProvenDebit, kv: &[u64]) -> Vec<u8> {
+    let d = parsed(b);
+    let o = b.openings();
+    let leg = Leg {
+        u: d.u.to_vec(),
+        v_t: d.v_t.unwrap().to_vec(),
+        v_a: d.v_a.map(<[u8]>::to_vec),
+        u_f: d.u_f.unwrap().to_vec(),
+        v_f: d.v_f.to_vec(),
+        o_t: o[0].clone(),
+        o_a: o.get(1).cloned(),
+    };
+    code_of(&d.header[H_TO], kv, &leg)
+}
+/// The own part of `b` in the stored form.
+fn own_parts(b: &ProvenDebit) -> (Vec<u8>, Vec<u8>, [u8; 32]) {
+    let d = parsed(b);
+    (op::pack(d.u_f.unwrap_or(d.u)), op::pack(d.v_f), b.own_tag())
+}
+
+/// Op 1 on both classes, with and without the auditor's copy: the proof verifies and one changed byte of it or of the
+/// statement does not; the header carries the terms, the window's end, the fee word and the binding with the verifier fee;
+/// `memoHash` covers the memo, `ownTag` and the openings; the recipient's own `check` accepts the credit and spends it (a new
+/// wallet of the mnemonic alone too); the sender's next debit opens on its own part.
+#[test]
+fn op1_is_accepted_and_spent_by_its_recipient() {
+    let (alice, bob, aud) = (who(ALICE), who(BOB), who(AUDITOR));
+    for (token, audited, mode) in [(None, true, Mode::Hash), (Some(T1), false, Mode::Bundle)] {
+        let (ha, hb, hx) = (alice.at(token, 0), bob.at(token, 0), aud.at(token, 0));
+        let (to, ax) = (bob.keys(&hb), aud.keys(&hx));
+        let (win, t) = (hundred(T1), terms(0, 0));
+        let mut d = deb(T1, 0, None, &win);
+        d.shield_in = 7;
+        let b = ha
+            .prove_transfer(&d, &t, &to, audited.then_some(&ax), 30, mode)
+            .unwrap();
+        assert!(verifies(&b));
+        let (mut s, mut p) = (b.stmt().to_vec(), b.proof().to_vec());
+        s[640 + st::PK_BYTES - 1] ^= 1;
+        assert_ne!(
+            pqzl::verify_fast(1, &s, b.proof()),
+            Ok(true),
+            "a statement byte"
+        );
+        p[b.proof().len() / 2] ^= 1;
+        assert_ne!(pqzl::verify_fast(1, b.stmt(), &p), Ok(true), "a proof byte");
+
+        let x = parsed(&b);
+        assert_eq!(x.header[1], PQZL_SPLIT_ID);
+        for (i, w) in [
+            (H_FROM, alice.ua),
+            (H_TO, bob.ua),
+            (H_FEE, u64_word(5)),
+            (H_SEND_COUNTER, u64_word(0)),
+            (H_P, u64_word(1)),
+            (H_SHIELD_IN, u64_word(7)),
+            (H_CHAIN_UID, CU),
+            (
+                H_ENVELOPE,
+                bind_mode(&[0; 32], mode, Verification::Offchain { verifier_fee: 3 }),
+            ),
+        ] {
+            assert_eq!(x.header[i], w, "header word {i}");
+        }
+        assert_eq!(b.p(), 1);
+        assert_eq!(b.memo().is_empty(), mode == Mode::Bundle);
+        assert_eq!(b.openings().len(), 1 + usize::from(audited));
+        let o: Vec<&[u8]> = b.openings().iter().map(|o| &o[..]).collect();
+        assert_eq!(
+            x.header[H_MEMO_HASH],
+            pqz3k::opening_memo_hash(b.memo(), &b.own_tag(), &o)
+        );
+
+        // the recipient, and a new wallet of its mnemonic with no local state: each checks for itself, then spends
+        let kv = if audited { vec![0, 0] } else { vec![0] };
+        let code = blob(&b, &kv);
+        let (apk, akem) = (hx.pk(), hx.open_kem_pk());
+        let mut c = credit(T1, 0, &code);
+        c.auditor = audited.then_some(AuditorKeys {
+            ua: aud.ua,
+            pk: &apk,
+            kem_pk: &akem,
+        });
+        let again = who(BOB);
+        for h in [&hb, &again.at(token, 0)] {
+            let acc = accepted(h.check(&c), 30);
+            let win = [we(T1, 0, SLOT, Some(&code), Some(&acc))];
+            let back = alice.keys(&ha);
+            let b2 = h
+                .prove_transfer(&deb(T1, 0, None, &win), &t, &back, None, 25, mode)
+                .unwrap();
+            assert!(
+                verifies(&b2),
+                "the credit is spent whole: 25 and the fee of 5"
+            );
+        }
+
+        // the sender's next debit: its own part is `(u_f, v_f)` under `ownTag`
+        let (pu, pvf, own_tag) = own_parts(&b);
+        let own = Own {
+            pu: &pu,
+            pvf: &pvf,
+            own_tag,
+        };
+        assert_eq!(
+            balance(ha.open_debit(&deb(T1, 1, Some(own), &[]))),
+            Ok(107 - 30 - 5)
+        );
+    }
+}
+
+/// A migration: a stale version's handle pays the whole account to its own UA at the current version, whose handle accepts
+/// it. To an older version, or to its own: refused.
+#[test]
+fn migration_to_the_new_version() {
+    let alice = who(ALICE);
+    let (h0, h1) = (alice.at(None, 0), alice.at(None, 1));
+    let (win, t) = (hundred(T1), terms(3, 0));
+    let d = deb(T1, 0, None, &win);
+    let b = h0
+        .prove_transfer(&d, &t, &alice.keys(&h1), None, 95, Mode::Hash)
+        .unwrap();
+    assert!(verifies(&b));
+    let code = blob(&b, &[1]);
+    accepted(h1.check(&credit(T1, 0, &code)), 95);
+    assert_eq!(
+        h0.check(&credit(T1, 0, &code)).err(),
+        Some(Refused::NotThisHandle)
+    );
+    for (h, v) in [(&h1, 0), (&h0, 0)] {
+        let before = counters(h);
+        let r = h.prove_transfer(&d, &t, &alice.keys(&alice.at(None, v)), None, 1, Mode::Hash);
+        assert!(matches!(r, Err(Refused::Input(_))), "{r:?}");
+        assert_eq!(counters(h), before);
+    }
+}
+
+/// Two proofs of one debit differ in everything random: the salt, the encryption, the proof.
+#[test]
+fn two_proofs_of_one_debit_differ() {
+    let (alice, bob) = (who(ALICE), who(BOB));
+    let (h, to) = (alice.at(None, 0), bob.keys(&bob.at(None, 0)));
+    let (win, t) = (hundred(T1), terms(0, 0));
+    let d = deb(T1, 0, None, &win);
+    let [a, b] = [(), ()].map(|()| {
+        h.prove_transfer(&d, &t, &to, None, 1, Mode::Bundle)
+            .unwrap()
+    });
+    let (x, y) = (parsed(&a), parsed(&b));
+    assert_eq!(x.t, y.t);
+    assert_ne!(x.header[st::H_SALT], y.header[st::H_SALT]);
+    assert_ne!(x.u, y.u);
+    assert_ne!(x.u_f, y.u_f);
+    assert_ne!(a.proof(), b.proof());
+    assert_ne!(a.openings(), b.openings());
+}
+
+/// Each refusal, its counters unchanged: no seed use, no seal, no prover call. The control builds.
+#[test]
+fn refused_before_the_seed_is_used() {
+    let (alice, bob) = (who(ALICE), who(BOB));
+    let (h, hb) = (alice.at(None, 0), bob.at(None, 0));
+    let to = bob.keys(&hb);
+    let t = terms(0, 0);
+    let good = credit_to(&h, &alice.ua, &CU, &T1, 50, Plant::Honest, 0x61);
+    let acc = accepted(h.check(&credit(T1, 1, &good)), 50);
+    let theirs = credit_to(&hb, &bob.ua, &CU, &T1, 50, Plant::Honest, 0x62);
+    let foreign = accepted(hb.check(&credit(T1, 1, &theirs)), 50);
+    let mut changed = good.clone();
+    changed[40] ^= 1;
+    let e0 = we(T1, 0, TRIVIAL, None, None);
+    let e1 = we(T1, 1, SLOT, Some(&good), Some(&acc));
+    let before = counters(&h);
+    let run = |win: &[WindowEntry], t: &DebitTerms, to: &ReaderKeys, a: Option<&ReaderKeys>| {
+        h.prove_transfer(&deb(T1, 0, None, win), t, to, a, 30, Mode::Hash)
+            .err()
+    };
+    for (what, win) in [
+        ("unchecked", vec![e0, we(T1, 1, SLOT, Some(&good), None)]),
+        (
+            "another handle's acceptance",
+            vec![e0, we(T1, 1, SLOT, Some(&theirs), Some(&foreign))],
+        ),
+        ("reordered", vec![e1, e0]),
+        ("a gap", vec![e0, we(T1, 2, TRIVIAL, None, None)]),
+        ("not from p_last", vec![e1]),
+        (
+            "changed bytes",
+            vec![e0, we(T1, 1, SLOT, Some(&changed), Some(&acc))],
+        ),
+    ] {
+        assert_eq!(run(&win, &t, &to, None), Some(Refused::Window), "{what}");
+    }
+    let win = [e0, e1];
+    let own = alice.keys(&h);
+    for (what, to, a) in [
+        ("to its own key", &own, None),
+        ("the auditor is the recipient", &to, Some(&to)),
+    ] {
+        assert!(
+            matches!(run(&win, &t, to, a), Some(Refused::Input(_))),
+            "{what}"
+        );
+    }
+    // a record of a token's own scope, for a handle of the shared one
+    let other = bob.keys(&bob.at(Some(T1), 0));
+    assert_eq!(run(&win, &t, &other, None), Some(Refused::NotThisHandle));
+    let mut far = t;
+    far.verifier_fee = u64::MAX;
+    assert!(matches!(
+        run(&win, &far, &to, None),
+        Some(Refused::Input(_))
+    ));
+    assert_eq!(counters(&h), before, "no seed, no seal, no proof");
+    // the balance is 150: known only with the seed, refused before a salt or a seal
+    for amount in [146, u64::MAX] {
+        assert_eq!(
+            h.prove_transfer(&deb(T1, 0, None, &win), &t, &to, None, amount, Mode::Hash)
+                .err(),
+            Some(Refused::Balance)
+        );
+    }
+    let after = counters(&h);
+    assert_eq!(
+        (after.1, after.2),
+        (before.1, before.2),
+        "no seal, no proof"
+    );
+    h.prove_transfer(&deb(T1, 0, None, &win), &t, &to, None, 145, Mode::Hash)
+        .expect("control");
+}
+
+/// A reader's keys are its verified record's: a record changed after its signature, signed by another, without the opening
+/// key, with a malformed one or a non-canonical PQZ key is refused.
+#[test]
+fn reader_keys_come_from_a_verified_record() {
+    let (bob, alice) = (who(BOB), who(ALICE));
+    let h = bob.at(None, 0);
+    let (pk, kem) = (h.pk(), h.open_kem_pk());
+    let kd = bob.key.key_data();
+    let run = |rec: &ScopedKeyRecord, sig: &[u8]| {
+        ReaderKeys::verified(&ReaderRecord {
+            ua: bob.ua,
+            kind: KIND,
+            key_data: &kd,
+            record: rec,
+            sig,
+            members: &|_| None,
+            at: &|_, _| None,
+            accepted: None,
+            reads: READ1,
+        })
+        .map(|k| (k.ua(), k.version()))
+    };
+    let rec = record(&h, &pk, &kem);
+    let sig = bob.sig(&rec);
+    assert_eq!(run(&rec, &sig), Ok((bob.ua, 0)), "control");
+    let unauthorized = Err(Refused::Wallet(Error::Ua(scaas_ua::UAError::Unauthorized)));
+    let other = bob.at(None, 1);
+    let (pk1, kem1) = (other.pk(), other.open_kem_pk());
+    for (what, r) in [
+        ("another opening key", record(&h, &pk, &kem1)),
+        ("another PQZ key", record(&h, &pk1, &kem)),
+        (
+            "another version",
+            ScopedKeyRecord {
+                version: 1,
+                ..record(&h, &pk, &kem)
+            },
+        ),
+        (
+            "another chain",
+            ScopedKeyRecord {
+                chain_uid: [1; 32],
+                ..record(&h, &pk, &kem)
+            },
+        ),
+    ] {
+        assert_eq!(run(&r, &sig), unauthorized, "{what}");
+    }
+    assert_eq!(run(&rec, &alice.sig(&rec)), unauthorized, "another signer");
+    let signed = |r: ScopedKeyRecord| run(&r, &bob.sig(&r));
+    assert!(matches!(
+        signed(record(&h, &pk, &[])),
+        Err(Refused::Input(_))
+    ));
+    let mut bad = kem.clone();
+    bad[0] = 2;
+    assert_eq!(
+        signed(record(&h, &pk, &bad)),
+        Err(Refused::Wallet(Error::KemCheck))
+    );
+    let mut bad = pk.clone();
+    bad[..8].copy_from_slice(&pqz_ffi::stmt::Q.to_be_bytes());
+    assert!(matches!(
+        signed(record(&h, &bad, &kem)),
+        Err(Refused::Input(_))
+    ));
+}
+
+/// An `msig` recipient is refused by its own error before a key is used or anything is sealed; its record from reads of one
+/// node is no reader at all. Controls: a single key as the recipient, and the same `msig` as the auditor, both build.
+#[test]
+fn an_msig_recipient_is_refused_an_msig_auditor_is_not() {
+    use scaas_ua::ua_portable::encode_member_sigs;
+    use scaas_ua::wallet::{msig_sig, Slot};
+    let (alice, bob, m) = (who(ALICE), who(BOB), who(AUDITOR));
+    let token = Some(T1);
+    let k2 = m.w.ua_key(KIND, 0, 1).unwrap();
+    let ids = [m.ua, derive_ua(KIND, &k2.key_data())];
+    let kd = encode_msig(2, &[(KIND, ids[0], 1), (KIND, ids[1], 1)]);
+    let ua = derive_ua(0x0120, &kd);
+    let hm = m.w.pqz_scoped_key(&scope(ua, CU, token, 0)).unwrap();
+    let (pk, kem) = (hm.pk(), hm.open_kem_pk());
+    let rec = record(&hm, &pk, &kem);
+    let slots = [
+        Slot::Member {
+            index: 0,
+            key: &m.key,
+        },
+        Slot::Member { index: 1, key: &k2 },
+    ];
+    let p = pqz3k::purpose_pqz_scoped_key();
+    let sig = msig_sig(&kd, &|_| None, &p, &digest(&ua, &rec), None, None, &slots).unwrap();
+    let sig = encode_member_sigs(&sig.members);
+    let keys = |reads| {
+        ReaderKeys::verified(&ReaderRecord {
+            ua,
+            kind: 0x0120,
+            key_data: &kd,
+            record: &rec,
+            sig: &sig,
+            members: &|id| {
+                let key = [&m.key, &k2][ids.iter().position(|i| *i == id)?];
+                Some((KIND, key.key_data()))
+            },
+            at: &|_, _| None,
+            accepted: Some(&|_, _| true),
+            reads,
+        })
+    };
+    assert_eq!(keys(READ1).err(), Some(Refused::Unconfirmed));
+    let msig = keys(READF).unwrap();
+    let h = alice.at(token, 0);
+    let single = bob.keys(&bob.at(token, 0));
+    let (win, t) = (hundred(T1), terms(0, 0));
+    let before = counters(&h);
+    let run = |to: &ReaderKeys, a: Option<&ReaderKeys>| {
+        h.prove_transfer(&deb(T1, 0, None, &win), &t, to, a, 30, Mode::Hash)
+    };
+    assert_eq!(run(&msig, None).err(), Some(Refused::MsigRecipient));
+    assert_eq!(
+        run(&msig, Some(&single)).err(),
+        Some(Refused::MsigRecipient)
+    );
+    assert_eq!(counters(&h), before);
+    assert!(verifies(
+        &run(&single, None).expect("control: a single key")
+    ));
+    assert!(verifies(
+        &run(&single, Some(&msig)).expect("control: the msig as the auditor")
+    ));
+}
+
+#[cfg(feature = "vectors")]
+mod vectors {
+    use super::*;
+    use scaas_ua::facade::pqz::{vectors_own_tag, vectors_pause_in_prove, Draw};
+
+    /// `lock()` waits for the end of the proof, then the handle is revoked.
+    #[test]
+    fn lock_waits_for_the_proof() {
+        let (alice, bob) = (who(ALICE), who(BOB));
+        let (h, to) = (alice.at(None, 0), bob.keys(&bob.at(None, 0)));
+        let (win, t) = (hundred(T1), terms(0, 0));
+        let run = || h.prove_transfer(&deb(T1, 0, None, &win), &t, &to, None, 1, Mode::Hash);
+        let b = lock_while(&alice.w, |paused, go| {
+            vectors_pause_in_prove(move || {
+                paused.send(()).unwrap();
+                go.recv().unwrap();
+            });
+            run()
+        });
+        assert!(verifies(&b.unwrap()));
+        assert_eq!(run().err(), Some(Refused::KeyRevoked));
+    }
+
+    /// One `seed_enc` seals one credit: the same draw for another amount is `PqzSeedReused`, nothing returned.
+    #[test]
+    fn a_repeated_seed_is_refused() {
+        let (alice, bob) = (who(ALICE), who(BOB));
+        let (h, to) = (alice.at(None, 0), bob.keys(&bob.at(None, 0)));
+        let (win, t) = (hundred(T1), terms(0, 0));
+        let draw = Draw::vectors([1; 32], Some([0xE1; 32]), Some([2; 16]), None);
+        let run = |amount| {
+            let d = deb(T1, 0, None, &win);
+            h.vectors_prove_transfer(&d, &t, &to, None, amount, Mode::Hash, &draw, None)
+        };
+        run(10).expect("control");
+        assert_eq!(run(11).err(), Some(Refused::Wallet(Error::PqzSeedReused)));
+    }
+
+    /// `proof_pqzl_split.json`: the statement's header and body and the proof of each row, byte for byte, by the handle's own
+    /// call at the row's randomness (it pins the witness order). The row's `T` is given as the own part under its `ownTag`. Both
+    /// rows have one `seed_enc`, which one process seals once: each runs in a child process of this test binary.
+    #[test]
+    fn split_rows_are_reproduced() {
+        let f = load(&format!("pqz/{}proof_pqzl_split.json", set_dir()));
+        let rows = f["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 2);
+        const NAME: &str = "handle::debit::vectors::split_rows_are_reproduced";
+        let Some(row) = std::env::var_os("PQZ3K_SPLIT_ROW") else {
+            for i in ["0", "1"] {
+                let out = std::process::Command::new(std::env::current_exe().unwrap())
+                    .args(["--exact", NAME, "--test-threads", "1"])
+                    .env("PQZ3K_SPLIT_ROW", i)
+                    .output()
+                    .unwrap();
+                let so = String::from_utf8_lossy(&out.stdout);
+                assert!(
+                    out.status.success() && so.contains("1 passed"),
+                    "row {i}: {so}\n{}",
+                    String::from_utf8_lossy(&out.stderr)
+                );
+            }
+            return;
+        };
+        {
+            let r = &rows[usize::from(row == "1")];
+            unlock();
+            let o = &r["objects"];
+            let seed = |k: &str| a::<32>(&o[k]["keygen"]);
+            let (stmt, wit) = (b(&r["stmt"]), b(&r["wit"]));
+            let Stmt::Debit(s) = st::parse(1, &stmt).unwrap() else {
+                panic!("a debit")
+            };
+            let word = |i: usize| s.header[i];
+            let num = |i: usize| u64::from_be_bytes(word(i)[24..].try_into().unwrap());
+            let amount = wit[wit.len() - 32..wit.len() - 16]
+                .iter()
+                .rev()
+                .fold(0u64, |x, d| x << 4 | u64::from(*d));
+            let (ua, cu, token) = ([0xA0; 32], CU, T1);
+            let h = PqzKeyHandle::vectors_from_secrets(
+                &seed("pk_f"),
+                &[3; 96],
+                &scope(ua, cu, None, 0),
+            )
+            .unwrap();
+            let kem = h.open_kem_pk();
+            let key = |k: &str, ua: [u8; 32]| {
+                let pk = pqzl::keygen(&seed(k)).unwrap().pk.clone();
+                ReaderKeys::vectors_of(ua, [0; 20], cu, 0, pk, kem.clone())
+            };
+            let to = key("pk_t", a(&r["toUA"]));
+            let aud = s.pk_a.map(|_| key("pk_a", [0xAA; 32]));
+            // the own part: the row's `T`, its tag at counter 0 under the row's key
+            let (pu, pvf) = (op::pack(&s.t[..PK_BYTES]), op::pack(&s.t[PK_BYTES..]));
+            let msg = [
+                &cu[..],
+                &token,
+                &ua,
+                &[0; 32],
+                &keccak256(&[&pu[..], &pvf].concat()),
+            ]
+            .concat();
+            let own = Own {
+                pu: &pu,
+                pvf: &pvf,
+                own_tag: vectors_own_tag(&seed("pk_f"), &msg).unwrap().1,
+            };
+            let mut t = terms(1, 0);
+            (t.confidential_fee, t.verifier_fee) = (0, num(H_FEE));
+            let draw = Draw::vectors(a(&r["rnd32"]), Some(a(&o["own"]["seed_enc"])), None, None);
+            let row: [Word; 20] = s.header;
+            let b = h
+                .vectors_prove_transfer(
+                    &deb(token, 1, Some(own), &[]),
+                    &t,
+                    &to,
+                    aud.as_ref(),
+                    amount,
+                    Mode::Bundle,
+                    &draw,
+                    Some(&row),
+                )
+                .unwrap();
+            assert_eq!(b.stmt(), stmt, "{}", r["form"]);
+            assert_eq!(b.proof(), super::super::b(&r["proof"]), "{}", r["form"]);
+        }
+    }
+
+    /// `verifier_fee.json`: the binding word and the fee word of every direct row, in the statement of a debit built for it.
+    #[test]
+    fn verifier_fee_rows_are_in_the_statement() {
+        let (alice, bob) = (who(ALICE), who(BOB));
+        let (h, to) = (alice.at(None, 0), bob.keys(&bob.at(None, 0)));
+        let win = hundred(T1);
+        let f = load("pqz/n2304-kmax4096/verifier_fee.json");
+        for r in f["binding"].as_array().unwrap() {
+            if r["pqzVerifyMode"] != "OFFCHAIN" || n(&r["verifierFee"]) > 50 {
+                continue;
+            }
+            let mut t = terms(0, 0);
+            (t.beneficiary_ua, t.verifier_fee) = ([0; 32], n(&r["verifierFee"]));
+            let mode = if r["mode"] == "HASH" {
+                Mode::Hash
+            } else {
+                Mode::Bundle
+            };
+            let b = h
+                .prove_transfer(&deb(T1, 0, None, &win), &t, &to, None, 1, mode)
+                .unwrap();
+            let x = parsed(&b);
+            assert_eq!(x.header[H_ENVELOPE], a::<32>(&r["op1Word544"]), "{r}");
+            assert_eq!(x.header[H_FEE], u64_word(n(&r["op1FeeWord"])), "{r}");
+        }
+    }
+}
+
+/// The facade's keys (the registry's, and a held one, which is the same type) run no command on a token with the opening, op 7
+/// first (CTR-PQZ-0039): its `psid` is refused before any key use. Control: the plain id goes on to the next missing word.
+#[test]
+fn the_facade_refuses_an_opening_token() {
+    let alice = who(ALICE);
+    let plain = alice.w.pqz_key(0, 0).unwrap();
+    for cmd in [
+        "proveTransferMulti",
+        "proveTransfer",
+        "proveBurn",
+        "proveRefresh",
+        "balance",
+    ] {
+        let run = |id: &[u8; 32]| {
+            let req = serde_json::json!({"psid": format!("0x{}", hex::encode(id))});
+            plain.call(cmd, req.to_string().as_bytes()).err()
+        };
+        #[cfg(feature = "vectors")]
+        let uses = scaas_ua::facade::pqz::vectors_key_uses();
+        assert_eq!(run(&PQZL_SPLIT_ID), Some(Error::PqzSetMismatch), "{cmd}");
+        #[cfg(feature = "vectors")]
+        assert_eq!(scaas_ua::facade::pqz::vectors_key_uses(), uses);
+        assert_eq!(run(&st::PQZL_ID), Some(Error::Argument), "{cmd}: control");
+    }
+}

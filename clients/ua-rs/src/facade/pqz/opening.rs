@@ -1,0 +1,240 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The debits of a token with the opening, under `PQZL_SPLIT_ID` (CTR-PQZ-0038, CTR-PQZ-0040, CTR-PQZ-0034): the encryption, the
+//! seals, the statement, the witness and the proof, for the scoped handle ([`crate::pqz3k::PqzKeyHandle`]), which calls this
+//! inside one lease of its store. [`Sender`] is the sender's side of any debit and names no relation. UNAUDITED.
+use super::*;
+use crate::facade::pqz_sealer::seal_leg;
+use crate::pqz3k::{opening_memo_hash, DebitTerms, ReaderKeys};
+use pqz_ffi::fixture::{put_i16, put_i8};
+use pqz_ffi::opening::{enc_split, Credit, Role, Split};
+
+/// The sender's side of a debit: the debited key's pair rebuilt from `seed32` (the witness's part of the key), the gated `T`
+/// and the balance it decrypts to. The pair is wiped on drop.
+pub(crate) struct Sender<'a> {
+    seed32: &'a [u8; 32],
+    sk: Sk,
+    t: &'a [u8],
+    balance: u64,
+}
+
+impl<'a> Sender<'a> {
+    /// `Argument` when `t` is not a ciphertext of an amount.
+    pub(crate) fn open(seed32: &'a [u8; 32], t: &'a [u8]) -> Result<Self> {
+        let sk = keygen(seed32)?;
+        let ct: &[u8; CT_BYTES] = t.try_into().map_err(|_| Error::Argument)?;
+        let balance = value(pqzl::dec(&sk.0.s, ct))?;
+        Ok(Self {
+            seed32,
+            sk,
+            t,
+            balance,
+        })
+    }
+    pub(crate) fn t(&self) -> &[u8] {
+        self.t
+    }
+    pub(crate) fn balance(&self) -> u64 {
+        self.balance
+    }
+    /// The new balance after `debit` (its fee in it; `None`: past `u64`), `None` when the balance is below it.
+    pub(crate) fn rest(&self, debit: Option<u64>) -> Option<u64> {
+        self.balance.checked_sub(debit?)
+    }
+}
+
+/// What a debit gives its transaction: public bytes only.
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct Proven {
+    pub(crate) stmt: Vec<u8>,
+    pub(crate) proof: Vec<u8>,
+    pub(crate) own_tag: [u8; 32],
+    /// `salt ‖ sealedMemo` on `HASH`, else empty.
+    pub(crate) memo: Vec<u8>,
+    /// `O_t`, then `O_a` with the auditor on; none on an op 2.
+    pub(crate) openings: Vec<Vec<u8>>,
+}
+
+/// The header words of a debit of `ua` that sums its account up to `p`.
+pub(crate) fn header(
+    d: &DebitTerms,
+    ua: &[u8; 32],
+    chain_uid: &[u8; 32],
+    token: &[u8; 20],
+    p: u64,
+    shield_in: u64,
+) -> Option<Header> {
+    Some(Header {
+        chain_id: d.chain_id,
+        token: *token,
+        registry: d.registry,
+        from_ua: *ua,
+        beneficiary_ua: d.beneficiary_ua,
+        fee: crate::pqzfee::pqz_fee_word(
+            d.confidential_fee,
+            d.beneficiary_ua != [0; 32],
+            d.verifier_fee,
+            0,
+            0,
+        )?,
+        send_counter: d.send_counter,
+        p,
+        valid_until_block: d.valid_until_block,
+        shield_in,
+        chain_uid: *chain_uid,
+        envelope_binding: d.envelope_binding,
+    })
+}
+
+impl Header {
+    /// The fee word: what the debit takes beside its amount.
+    pub(crate) fn fee(&self) -> u64 {
+        self.fee
+    }
+}
+
+/// `R_TXS` / `R_TXS0`'s witness (CTR-PQZ-0038): `s_f ‖ e_f ‖ r ‖ e1 ‖ r_f ‖ e1_f ‖ e2_t ‖ e2_f ‖ [e2_a] ‖ d ‖ d′`, one buffer
+/// of its final length (PQH-3: a growing one would free a copy of the key), wiped.
+fn witness(form: Form, sk: &Sk, c: &Split, d: &[u8; 16], rest: &[u8; 16]) -> Zeroizing<Vec<u8>> {
+    let mut w = Zeroizing::new(Vec::with_capacity(form.wit_len()));
+    put_i8(&mut w, &sk.0.s[..]);
+    put_i16(&mut w, &sk.0.e[..]);
+    for e in [&c.leg, &c.own] {
+        put_i8(&mut w, &e.r[..]);
+        put_i16(&mut w, &e.e1[..]);
+    }
+    let mut e2 = c.leg.e2.iter();
+    for e in e2.next().into_iter().chain(&c.own.e2).chain(e2) {
+        put_i16(&mut w, e);
+    }
+    w.extend_from_slice(d);
+    w.extend_from_slice(rest);
+    debug_assert_eq!((w.len(), w.capacity()), (form.wit_len(), form.wit_len()));
+    w
+}
+
+/// Op 1 on an opening token: `amount` to `to` (its copy for `auditor` with the auditor on), the new balance `rest` to the
+/// sender, under split randomness from CTR-PQZ-0019's `seed_enc` of a fresh salt; `O_t`, `[O_a]` through the process's one
+/// sealer; `ownTag` over `u_f`, `memoHash` over the memo, `ownTag` and the openings. The caller checked the readers' keys, that
+/// the three keys differ, and the balance. `row`: a vector row's whole header in place of the one built here (feature `vectors`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn transfer(
+    s: &Sender,
+    d: &Draw,
+    h: &Header,
+    mode: Mode,
+    verifier_fee: u64,
+    to: &ReaderKeys,
+    auditor: Option<&ReaderKeys>,
+    amount: u64,
+    rest: u64,
+    row: Option<&[Word; 20]>,
+) -> Result<Proven> {
+    let form = if auditor.is_some() {
+        Form::TransferSplit
+    } else {
+        Form::TransferSplit0
+    };
+    let salt = d.salt()?;
+    let mut hd = h.fill(Debit::header(form, &PQZL_SPLIT_ID));
+    let mut salt_word = [0u8; 32];
+    salt_word
+        .iter_mut()
+        .skip(16)
+        .zip(salt)
+        .for_each(|(o, b)| *o = b);
+    for (i, w) in [
+        (H_TO, to.ua),
+        (H_SALT, salt_word),
+        (
+            H_ENVELOPE,
+            bind_mode(
+                &h.envelope_binding,
+                mode,
+                Verification::Offchain { verifier_fee },
+            ),
+        ),
+    ] {
+        *hd.get_mut(i).ok_or(Error::Argument)? = w;
+    }
+    let memo = match mode {
+        Mode::Hash => pqz_ffi::memo::seal(
+            d.memo_key(s.seed32),
+            &hd,
+            auditor.is_some(),
+            &[(amount, to.ua)],
+        )
+        .ok_or(Error::Argument)?,
+        Mode::Bundle => vec![],
+    };
+    let seed = Zeroizing::new(match d.seed_enc {
+        Some(x) => x,
+        None => seed_enc(
+            s.seed32,
+            &h.chain_uid,
+            &h.token,
+            &h.from_ua,
+            h.send_counter,
+            &salt,
+        )?,
+    });
+    let (dv, dr) = (Zeroizing::new(digits(amount)), Zeroizing::new(digits(rest)));
+    let c = enc_split(
+        &s.sk.0.pk,
+        *dr,
+        &to.ua,
+        &to.pk,
+        *dv,
+        auditor.map(|a| &*a.pk),
+        &seed,
+    )
+    .ok_or(Error::InternalFault)?;
+    let v = |i: usize| c.leg.vs.get(i).ok_or(Error::InternalFault);
+    let v_f = c.own.vs.first().ok_or(Error::InternalFault)?;
+    let credit = Credit {
+        chain_uid: &h.chain_uid,
+        token: &h.token,
+        u: &c.leg.u,
+        to: to.party(v(0)?),
+        auditor: auditor.map(|a| v(1).map(|v| a.party(v))).transpose()?,
+    };
+    let openings = [Role::Recipient, Role::Auditor]
+        .into_iter()
+        .take(1 + usize::from(auditor.is_some()))
+        .map(|role| seal_leg(&seed, role, &credit, &c.own.u, v_f))
+        .collect::<Result<Vec<_>>>()?;
+    let own_tag = own_tag(s.seed32, &hd, &c.own.u[..], v_f)?;
+    *hd.get_mut(H_MEMO_HASH).ok_or(Error::Argument)? = opening_memo_hash(
+        &memo,
+        &own_tag,
+        &openings.iter().map(|o| &o[..]).collect::<Vec<_>>(),
+    );
+    let stmt = Stmt::Debit(Debit {
+        form,
+        header: *row.unwrap_or(&hd),
+        pk_f: &s.sk.0.pk[..],
+        pk_t: Some(&to.pk[..]),
+        pk_a: auditor.map(|a| &a.pk[..]),
+        t: s.t,
+        u: &c.leg.u[..],
+        v_t: Some(v(0)?),
+        v_f,
+        v_a: auditor.map(|_| v(1).map(|v| &v[..])).transpose()?,
+        u_f: Some(&c.own.u[..]),
+    })
+    .encode()
+    .map_err(|_| Error::InternalFault)?;
+    let proof = prove(
+        form.op(),
+        &stmt,
+        &witness(form, &s.sk, &c, &dv, &dr),
+        &d.rnd32,
+    )
+    .map_err(|_| Error::InternalFault)?;
+    Ok(Proven {
+        stmt,
+        proof,
+        own_tag,
+        memo,
+        openings,
+    })
+}

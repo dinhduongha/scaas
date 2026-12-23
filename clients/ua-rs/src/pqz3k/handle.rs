@@ -24,7 +24,10 @@ use pqz_ffi::stmt::{DELTA, K_MAX, N, PK_BYTES, Q};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 use subtle::ConstantTimeEq;
-use zeroize::{Zeroize, Zeroizing};
+use zeroize::Zeroizing;
+
+mod debit;
+pub use debit::{DebitTerms, ProvenDebit};
 
 /// This build's set (spec §10.2: one set per build): `P(u)` and `P(v)` sizes of the stored form.
 pub const LAYOUT: Layout = Layout::of(N, B);
@@ -54,7 +57,7 @@ pub struct Scope {
     pub version: u64,
 }
 
-/// Why the handle refused, before the PQZ seed was used.
+/// Why the handle refused: before the PQZ seed was used, but for [`Self::OwnTag`], [`Self::Balance`] and [`Self::Wallet`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refused {
     /// A credit, debit or blob of another token (class 3), recipient or key version than the handle's.
@@ -73,8 +76,15 @@ pub enum Refused {
     /// No own part, no window entry and no `shieldIn`: the debit names nothing (owner 2026-11-16: a first debit of
     /// `Trivial(shieldIn)` alone passes with `shield_in > 0`).
     EmptyDebit,
-    /// A skip that is not reproduced at a finalized block with strict-majority reads (Fable P2-1): no mark.
+    /// A skip that is not reproduced at a finalized block with strict-majority reads (Fable P2-1): no mark. An `msig` reader's
+    /// record without strict-majority reads: no keys of it.
     Unconfirmed,
+    /// The recipient's verified record is an `msig`'s: no wallet can open what is sealed to it yet (owner 2026-12-23).
+    MsigRecipient,
+    /// The amount with its fees is above the balance of the debit's `T`. Nothing drawn, nothing sealed.
+    Balance,
+    /// The wallet's own refusal, by its name.
+    Wallet(Error),
     /// The wallet was locked (or freed) after the handle was made (spec §8.2); every entry answers it first.
     KeyRevoked,
 }
@@ -649,21 +659,10 @@ impl PqzKeyHandle {
     /// PQZ seed inside the lease. No caller code sees the seed or chooses the ciphertext. `Input` if `T` does not decrypt to an
     /// amount (not reachable from gated parts within `K_MAX` units).
     pub fn open_debit(&self, d: &Debit) -> Result<OpenedDebit, Refused> {
-        self.debit(d, |seed, t| {
-            let key = pqzl::keygen(seed).ok_or(Refused::Input("the key"))?;
-            let ct: &[u8; CT_BYTES] = t.try_into().map_err(|_| Refused::Input("T"))?;
-            let (m, mut noise) =
-                pqzl::dec(&key.s, ct).ok_or(Refused::Input("T does not decrypt to an amount"))?;
-            noise.zeroize();
-            let balance = m
-                .iter()
-                .rev()
-                .try_fold(0i128, |a, &x| a.checked_mul(16)?.checked_add(i128::from(x)))
-                .and_then(|v| u64::try_from(v).ok())
-                .ok_or(Refused::Input("T does not decrypt to an amount"))?;
+        self.sender(d, |s| {
             Ok(OpenedDebit {
-                t: t.to_vec(),
-                balance,
+                t: s.t().to_vec(),
+                balance: s.balance(),
             })
         })
     }

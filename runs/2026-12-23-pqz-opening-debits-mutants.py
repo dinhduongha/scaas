@@ -93,6 +93,185 @@ TASKS["0"] = [
     ),
 ]
 
+# --- commit 1: op 1 on a token with the opening ---------------------------------------------------------------------------
+_H = f"{UA}/src/pqz3k/handle.rs"
+_D = f"{UA}/src/pqz3k/handle/debit.rs"
+_R = f"{UA}/src/pqz3k/reader.rs"
+_O = f"{UA}/src/facade/pqz/opening.rs"
+
+
+def _t(name):
+    return ua_test(f"--test pqz3k handle::debit::{name}")
+
+
+_OP1 = _t("op1_is_accepted_and_spent_by_its_recipient")
+_REF = _t("refused_before_the_seed_is_used")
+_REC = _t("reader_keys_come_from_a_verified_record")
+_MSIG = _t("an_msig_recipient_is_refused_an_msig_auditor_is_not")
+_NO_MSIG = """        if to.is_msig() {
+            return Err(Refused::MsigRecipient);
+        }
+"""
+TASKS["1"] = [
+    (
+        "gate-skipped",
+        [
+            (
+                _H,
+                "            if !ok {\n                return Err(Refused::Window);",
+                "            if false && !ok {\n                return Err(Refused::Window);",
+            )
+        ],
+        _REF,
+        "unchecked",
+    ),
+    (
+        "gap-let-through",
+        [(_D, "(e.index == at).then(|| at.checked_add(1)).flatten()", "at.checked_add(1)")],
+        _REF,
+        "a gap",
+    ),
+    (
+        "salt-fixed",
+        [(_O, "    let salt = d.salt()?;", "    let salt = [0u8; 16];")],
+        _t("two_proofs_of_one_debit_differ"),
+        "two_proofs_of_one_debit_differ",
+    ),
+    (
+        "balance-checked-after-the-seal",
+        [
+            (
+                _D,
+                """                .rest(amount.checked_add(h.fee()))
+                .ok_or(Refused::Balance)?;
+            opening::transfer(""",
+                """                .rest(amount.checked_add(h.fee()))
+                .unwrap_or(0);
+            opening::transfer(""",
+            )
+        ],
+        _REF,
+        "Balance",
+    ),
+    (
+        "sealed-outside-the-sealer",
+        [
+            (
+                _O,
+                "seal_leg(&seed, role, &credit, &c.own.u, v_f)",
+                "seal_leg(&os32()?, role, &credit, &c.own.u, v_f)",
+            )
+        ],
+        _t("vectors::a_repeated_seed_is_refused"),
+        "PqzSeedReused",
+    ),
+    (
+        "equal-keys-let-through",
+        [
+            (
+                _D,
+                "        if readers().any(|r| r.pk == self.pk) ||",
+                "        if false && readers().any(|r| r.pk == self.pk) ||",
+            )
+        ],
+        _REF,
+        "the auditor is the recipient",
+    ),
+    ("another-scope-let-through", [(_D, "if !readers().all(", "if false && !readers().all(")], _REF, "NotThisHandle"),
+    (
+        "record-not-verified",
+        [(_R, "        .map_err(|e| Refused::Wallet(e.into()))?;", "        .ok();")],
+        _REC,
+        "another opening key",
+    ),
+    (
+        "opening-key-shape-unchecked",
+        [(_R, "        kem_pk_check(k.open_kem).map_err(Refused::Wallet)?;\n", "        let _ = kem_pk_check;\n")],
+        _REC,
+        "KemCheck",
+    ),
+    (
+        "msig-reader-of-one-node",
+        [(_R, "if r.kind == MSIG && !r.reads.strict_majority {", "if false && r.kind == MSIG {")],
+        _MSIG,
+        "Unconfirmed",
+    ),
+    ("msig-recipient-let-through", [(_D, _NO_MSIG, "")], _MSIG, "MsigRecipient"),
+    (
+        "msig-recipient-refused-after-the-seal",
+        [
+            (_D, _NO_MSIG, ""),
+            (
+                _D,
+                "        Ok(ProvenDebit { op: 1, p, proven })",
+                "        if to.is_msig() {\n            return Err(Refused::MsigRecipient);\n        }\n        Ok(ProvenDebit { op: 1, p, proven })",
+            ),
+        ],
+        _MSIG,
+        "assertion `left == right` failed",
+    ),
+    (
+        "msig-auditor-refused",
+        [(_D, "        if to.is_msig() {", "        if to.is_msig() || auditor.is_some_and(ReaderKeys::is_msig) {")],
+        _MSIG,
+        "control: the msig as the auditor",
+    ),
+    (
+        "migration-to-an-older-version",
+        [(_D, "to.ua() == self.ua && to.version() <= self.version", "false && to.ua() == self.ua")],
+        _t("migration_to_the_new_version"),
+        "migration_to_the_new_version",
+    ),
+    (
+        "lease-dropped-before-the-proof",
+        [
+            (
+                _H,
+                "        let _lease = self.secret.lease();\n        let copy = self\n            .secret\n            .with(|s| s.get(at)",
+                "        let _ = self.secret.lease();\n        let copy = self\n            .secret\n            .with(|s| s.get(at)",
+            )
+        ],
+        _t("vectors::lock_waits_for_the_proof"),
+        "lock() returned during the use",
+    ),
+    (
+        "own-tag-over-u",
+        [(_O, "own_tag(s.seed32, &hd, &c.own.u[..], v_f)?", "own_tag(s.seed32, &hd, &c.leg.u[..], v_f)?")],
+        _OP1,
+        "OwnTag",
+    ),
+    (
+        "openings-out-of-the-memo-hash",
+        [(_O, "&openings.iter().map(|o| &o[..]).collect::<Vec<_>>(),", "&[],")],
+        _OP1,
+        "op1_is_accepted_and_spent_by_its_recipient",
+    ),
+    (
+        "verifier-fee-out-of-the-binding",
+        [
+            (
+                _O,
+                "Verification::Offchain { verifier_fee },",
+                "Verification::Offchain { verifier_fee: 0 * verifier_fee },",
+            )
+        ],
+        _OP1,
+        "header word 17",
+    ),
+    (
+        "witness-e2-order",
+        [(_O, ".chain(&c.own.e2).chain(e2)", ".chain(e2).chain(&c.own.e2)")],
+        _t("vectors::split_rows_are_reproduced"),
+        "row 0",
+    ),
+    (
+        "op7-let-through",
+        [(f"{UA}/src/facade/pqz.rs", "    if *id == PQZL_ID ||", "    if *id == PQZL_ID || *id == PQZL_SPLIT_ID ||")],
+        _t("the_facade_refuses_an_opening_token"),
+        "proveTransferMulti",
+    ),
+]
+
 if __name__ == "__main__":
     task = os.environ.get("PQZOD_TASK", "")
     if task not in TASKS:

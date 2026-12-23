@@ -1,0 +1,7 @@
+# 0 mutants at commit 8cd2b7d32 (name | outcome | test)
+second-sealer | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_sealer the_crate_makes_one_sealer
+poisoned-sealer-used | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --lib pqz_sealer
+full-sealer-as-a-reused-seed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --lib pqz_sealer
+kem-pk-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --lib wallet::kem
+store-check-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_deposit
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

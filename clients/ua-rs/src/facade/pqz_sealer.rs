@@ -15,7 +15,6 @@ static SEALER: LazyLock<Mutex<Sealer>> = LazyLock::new(Mutex::default);
 /// `wallet::kem_pk_check`: `PqzSeedReused` for a seed already sealed for another credit, `PqzSealerUnusable` for a full or
 /// broken sealer, `InternalFault` for the sealer's own refusal of a checked credit. No opening on any error. A seed is
 /// recorded once it is sealed, also when its proof fails later.
-#[cfg_attr(not(feature = "vectors"), allow(dead_code))]
 pub(crate) fn seal_leg(
     seed_enc: &[u8; 32],
     role: Role,

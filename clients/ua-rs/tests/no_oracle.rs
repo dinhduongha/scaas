@@ -772,17 +772,76 @@ fn unpack_lanes(stored: &[u8]) -> Vec<u64> {
         .collect()
 }
 
+/// A recipient's keys out of its verified scoped record on chain `cu`: `w`'s own second account.
+fn reader(w: &Wallet, cu: [u8; 32]) -> scaas_ua::pqz3k::ReaderKeys {
+    use scaas_ua::pqz3k::{self, ReaderKeys, ReaderRecord, Reads, Scope};
+    let key = w.ua_key(0x0131, 1, 0).unwrap();
+    let ua = scaas_ua::derive_ua(0x0131, &key.key_data(), false).unwrap();
+    let h = w
+        .pqz_scoped_key(&Scope {
+            account: 1,
+            index: 0,
+            ua,
+            chain_uid: cu,
+            token: None,
+            version: 0,
+        })
+        .unwrap();
+    let (pk, kem) = (h.pk(), h.open_kem_pk());
+    let record = scaas_ua::ua_portable::ScopedKeyRecord {
+        scope: [0; 20],
+        chain_uid: cu,
+        version: 0,
+        pqz_key: &pk,
+        pqz_pop_hash: [7; 32],
+        open_kem: &kem,
+        valid_until_block: 1,
+    };
+    let digest = pqz3k::scoped_key_record_digest(
+        &ua,
+        2,
+        &cu,
+        &[0; 20],
+        0,
+        &scaas_ua::key_hash_of(0x0142, &pk).unwrap().unwrap(),
+        &[7; 32],
+        &scaas_ua::keccak256(&kem),
+        1,
+    );
+    let purpose = pqz3k::purpose_pqz_scoped_key();
+    let sig = scaas_ua::wallet::ua_sig(&key, None, &purpose, &digest).unwrap();
+    ReaderKeys::verified(&ReaderRecord {
+        ua,
+        kind: 0x0131,
+        key_data: &key.key_data(),
+        record: &record,
+        sig: &sig.signature,
+        members: &|_| None,
+        at: &|_, _| None,
+        accepted: None,
+        reads: Reads {
+            block: 1,
+            finalized: false,
+            strict_majority: false,
+        },
+    })
+    .unwrap()
+}
+
 /// T21 O5 (b) (ARCH-POS-0013 on the three-key handle, spec §14.18): the 2·K crafted queries, laid out wherever a ciphertext enters
 /// `pqz3k::PqzKeyHandle` (a class-2 handle of the holder's wallet): as the debit's own part with a tag that is not the holder's,
 /// as an unaccepted window entry, and as a credit through `check` (an opening op 1 blob holding the query as `u ‖ v_t` at the op 1
-/// offsets, a junk opening). Each is refused (`OwnTag`, `Window`) or a skip, and the PQZ seed is never used. A release build has
+/// offsets, a junk opening), to every call of the handle that decrypts a `T`. Each is refused (`OwnTag`, `Window`) or a skip, and the PQZ seed is never used. A release build has
 /// no entry that hands the seed to caller code (owner decision (a)): the debit opens inside the handle, on the gated parts only.
 /// Positive control (`vectors`: the tag needs the seed): an honest own ciphertext under its true tag opens to its amount, and
 /// the crafted query under the holder's tag of another counter is still `OwnTag`.
 #[test]
 fn three_key_handle_refuses_the_crafted_query() {
+    use scaas_ua::facade::pqz::Mode;
     use scaas_ua::facade::pqz_pack::{pack, PKP};
-    use scaas_ua::pqz3k::{Checked, Credit, Debit, Own, Reads, Refused, Scope, WindowEntry};
+    use scaas_ua::pqz3k::{
+        Checked, Credit, Debit, DebitTerms, Own, Reads, Refused, Scope, WindowEntry,
+    };
     unlock();
     let w = Wallet::from_mnemonic(WORDS, "").unwrap();
     let (cu, token) = ([0xC1u8; 32], [0x70u8; 20]);
@@ -796,6 +855,25 @@ fn three_key_handle_refuses_the_crafted_query() {
             version: 0,
         })
         .unwrap();
+    let to = reader(&w, cu);
+    let terms = DebitTerms {
+        chain_id: 1,
+        registry: [0x4e; 20],
+        send_counter: 1,
+        p_last: 0,
+        beneficiary_ua: [0; 32],
+        confidential_fee: 0,
+        verifier_fee: 0,
+        valid_until_block: 1,
+        envelope_binding: [0; 32],
+    };
+    let every = |d: &Debit| {
+        [
+            h.open_debit(d).err(),
+            h.prove_transfer(d, &terms, &to, None, 0, Mode::Bundle)
+                .err(),
+        ]
+    };
     let mut slot = [0u8; 32]; // a credit at the op 1 offsets (16, 16 + P(u)), unmarked
     slot[21] = 16;
     slot[22..24].copy_from_slice(&((16 + PKP) as u16).to_be_bytes());
@@ -821,8 +899,8 @@ fn three_key_handle_refuses_the_crafted_query() {
                 shield_in: 0,
             };
             assert_eq!(
-                h.open_debit(&own([0; 32])).err(),
-                Some(Refused::OwnTag),
+                every(&own([0; 32])),
+                [Some(Refused::OwnTag); 2],
                 "a zero tag"
             );
             let code = [
@@ -854,8 +932,8 @@ fn three_key_handle_refuses_the_crafted_query() {
                 shield_in: 0,
             };
             assert_eq!(
-                h.open_debit(&d).err(),
-                Some(Refused::Window),
+                every(&d),
+                [Some(Refused::Window); 2],
                 "an unaccepted window entry"
             );
             let c = Credit {
@@ -908,8 +986,8 @@ fn three_key_handle_refuses_the_crafted_query() {
             shield_in: 0,
         };
         assert_eq!(
-            h.open_debit(&d).err(),
-            Some(Refused::OwnTag),
+            every(&d),
+            [Some(Refused::OwnTag); 2],
             "the holder's tag of another counter"
         );
         let pk: Box<[u8; PK_BYTES]> = h.pk().into_boxed_slice().try_into().unwrap();

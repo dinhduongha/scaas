@@ -271,7 +271,6 @@ pub use zeroize::ZeroizeOnDrop;
 
 use crate::UAError;
 #[cfg(feature = "pqz")]
-#[allow(unused_imports)]
 pub(crate) use kem::kem_pk_check;
 #[cfg(feature = "wallet")]
 use rand_core::{OsRng, RngCore};

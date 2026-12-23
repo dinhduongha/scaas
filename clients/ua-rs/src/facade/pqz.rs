@@ -84,6 +84,8 @@ use subtle::{Choice, ConstantTimeEq, ConstantTimeLess};
 use pqz_ffi::stmt::{check_ct, parse};
 use zeroize::{Zeroize, Zeroizing};
 
+/// The debits of a token with the opening (CTR-PQZ-0040), for the scoped handle.
+pub(crate) mod opening;
 /// Path (B), the proof path (no-oracle spec §4.14; T20d4).
 mod proven;
 
@@ -675,7 +677,7 @@ fn stand_in(x: usize) -> [u8; PK_BYTES] {
 
 /// The debit header words a caller gives.
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct Header {
+pub(crate) struct Header {
     chain_id: u64,
     token: [u8; 20],
     registry: [u8; 20],
@@ -1943,7 +1945,7 @@ pub struct Draw {
 }
 
 impl Draw {
-    fn os() -> Result<Draw> {
+    pub(crate) fn os() -> Result<Draw> {
         Ok(Draw {
             rnd32: os32()?,
             seed_enc: None,
@@ -2073,11 +2075,17 @@ fn sender_amount(v: &[u8], v0: &[u8]) -> (u64, Choice) {
 fn prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8>> {
     #[cfg(feature = "vectors")]
     PROVER_CALLS.with(|n| n.set(n.get() + 1));
-    pqz_ffi::prove(op, stmt, wit, rnd32).map_err(|_| Error::Argument)
+    let proof = pqz_ffi::prove(op, stmt, wit, rnd32).map_err(|_| Error::Argument);
+    #[cfg(feature = "vectors")]
+    if let Some(f) = PROVED.with(|p| p.borrow_mut().take()) {
+        f();
+    }
+    proof
 }
 
 #[cfg(feature = "vectors")]
 thread_local! {
+    static PROVED: core::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { core::cell::RefCell::new(None) };
     static PROVER_CALLS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
     static KEY_USES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
     static SENDER_TRIALS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
@@ -2111,6 +2119,13 @@ pub fn vectors_key_uses() -> usize {
 #[cfg(feature = "vectors")]
 pub fn vectors_prover_calls() -> usize {
     PROVER_CALLS.with(|n| n.get())
+}
+
+/// Test-only (feature `vectors`): `f` runs once, on this thread, when its next proof is made, before anything of the call that
+/// asked for it ends: a test then knows that `lock()` waits for the proof, with no clock.
+#[cfg(feature = "vectors")]
+pub fn vectors_pause_in_prove(f: impl FnOnce() + 'static) {
+    PROVED.with(|p| *p.borrow_mut() = Some(Box::new(f)));
 }
 
 /// A debit's answer with the `p` it was proven at (the transaction's `p`).
