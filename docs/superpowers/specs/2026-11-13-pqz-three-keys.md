@@ -296,7 +296,8 @@ version:
 
 `(ek, dk) = ML-KEM-1024.KeyGen_internal(d = openKemSeed[0:32], z = openKemSeed[32:64])`, `sk_X = openKemSeed[64:96]`,
 `kemPk = 0x01 ‖ ek ‖ X25519(sk_X, 9)`. Derived only in the key worker beside the PQZ seed of the same record, one
-vault leaf per version; never given to chat code. An `msig` operator draws it fresh with the PQZ key. KAT rows in
+vault leaf per version; never given to chat code. An `msig` operator draws it fresh with the PQZ key (replaced, SPECIFIED: derived from
+the group's drawn `seed32` under labels of its own, [MOK-0002](2026-12-23-pqz-msig-opening-keys.md#MOK-0002)). KAT rows in
 `pq_kat.json` (both classes, two chains, two tokens, versions 0 and 1). Restore test: mnemonic only → the openings
 to versions 0 and 1 open, on a class-2 and on a class-3 opening token. The chat KEM key and its derivation are not
 part of this spec.

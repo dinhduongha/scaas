@@ -3065,6 +3065,15 @@ on `pqzOpening`** (owner 2026-11-13; spec K3-0001, K3-0001b). BUILT (`PqzThreeKe
   opening `offchain-token` record: is it drawn and released only by the ua-rs facade path (`facade/pqz.rs` `install` /
   `held`), with no holder check, or can `wallet::reconstruct_pqz_seed` serve it? Settled by naming where that seed is
   drawn and which path may release it, then a test that the other path refuses it.
+  **Answer, SPECIFIED, nothing built (owner 2026-12-23: an `msig` holder of an opening token is supported before the
+  freeze; until it is built a wallet refuses a send to an `msig` on such a token):**
+  [2026-12-23-pqz-msig-opening-keys.md](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md). The seed is drawn in
+  the operator's wallet store and serves a held handle with the holder check; the registry-class facade refuses it
+  ([MOK-0001](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0001),
+  [MOK-0003](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0003)); a rebuild from shares installs it
+  only with its opening key checked ([MOK-0005](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0005)).
+  No wallet puts the group's own value under a key version without an admitted handle and a stored proof, and a
+  shield only under the latest version (MOK-0003).
 
 <a id="CTR-PQZ-0038"></a>**CTR-PQZ-0038** — **Split randomness and `PQZL_SPLIT_ID` on opening tokens; the existing ids move in the same
 build** (owner 2026-11-13; spec K3-0004, K3-0004b). BUILT (`pqz-core`: `pqzl/rust/src/rel.rs`, `pqzl/src/pqz_rel.c`, `pqz-stmt`
