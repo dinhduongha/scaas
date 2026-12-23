@@ -615,6 +615,11 @@ required-features = ["pqz"]
 name = "pqz_pool_scan"
 required-features = ["pqz"]
 
+# pqz-pool L3 Task 18: poolImport, a replacement opening
+[[test]]
+name = "pqz_pool_import"
+required-features = ["pqz"]
+
 # pqz-pool L3 Task 17: poolRecover, the lines and their heads
 [[test]]
 name = "pqz_pool_recover"

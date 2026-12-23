@@ -1345,3 +1345,87 @@ fn scan_refusal_before_key() {
     );
     assert_eq!(pqz_pool_kem_uses(), before + 1, "the control used the key");
 }
+
+/// PQP-0092's import (pqz-pool L3 Task 18): a resend of another pool or of another length, one beside a delivery record, and one
+/// whose anchor word is not given are refused before the payment KEM key; a well-shaped one that is not this UA's uses it once.
+#[cfg(feature = "vectors")]
+#[test]
+fn import_refusal_before_key() {
+    use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
+    use scaas_ua::facade::pqz_pool::{
+        PqzPoolDeliveryWords, PqzPoolPages, PqzPoolResend, PqzPoolToken,
+    };
+    let Some(set) = PoolSet::from_name(pqz_ffi::stmt::SET) else {
+        return; // no pool in this build
+    };
+    unlock();
+    let w = Wallet::from_mnemonic(WORDS, "").unwrap();
+    let h = w.pqz_pool_spend(A).unwrap();
+    let t = PqzPoolToken {
+        chain_uid: [0x24; 32],
+        token: [0x5f; 20],
+        set,
+        matrix: PoolMatrix::Mds,
+        pool_psid: pqz_ffi::stmt::pool::PQZH_POOL_ID_MDS,
+    };
+    let mut ct = vec![0u8; 1600];
+    ct[1568] = 9; // a full-order X25519 point: the decapsulation runs
+    let hx = |b: &[u8]| format!("0x{}", hex::encode(b));
+    let good = json!({"chainUid": hx(&t.chain_uid), "token": hx(&t.token), "depositNo": hx(&[0xff; 8]),
+        "leafIndex": hx(&[0; 4]), "kemVersion": hx(&1u64.to_be_bytes()), "kemCt": hx(&ct),
+        "sealedNote": hx(&[0; 133])});
+    let with = |k: &str, b: &[u8]| {
+        let mut r = good.clone();
+        r[k] = json!(hx(b));
+        r
+    };
+    let rec = [PqzPoolDeliveryWords {
+        leaf_index: 0,
+        deposit_no: u64::MAX,
+        kem_scheme: 0,
+        kem_ct: vec![],
+        sealed_note: vec![],
+        creator_memo: vec![],
+    }];
+    let leaf = [(0u32, [2u64; 8])];
+    let run =
+        |r: &serde_json::Value, records: &[PqzPoolDeliveryWords], leaves: &[(u32, [u64; 8])]| {
+            let p = PqzPoolPages {
+                token: &t,
+                creator: false,
+                opening: false,
+                reads_agreed: true,
+                next_index: Some(1),
+                deposit_count: Some(1),
+                delivery_count: records.len() as u64,
+                first_delivery: 0,
+                deliveries: records,
+                leaves,
+                deposits: &[],
+                versions: &[],
+                kept: &[],
+            };
+            PqzPoolResend::read(r)
+                .and_then(|r| h.pool_import(&r, &p))
+                .err()
+        };
+    let before = pqz_pool_kem_uses();
+    for (name, r, records, leaves) in [
+        ("kemCt short", with("kemCt", &ct[1..]), &[][..], &leaf[..]),
+        ("sealedNote long", with("sealedNote", &[0; 134]), &[], &leaf),
+        ("another chain", with("chainUid", &[0x25; 32]), &[], &leaf),
+        ("another token", with("token", &[0x60; 20]), &[], &leaf),
+        ("a record beside it", good.clone(), &rec, &leaf),
+        ("no leaf word", good.clone(), &[], &[]),
+        ("no deposit record", with("depositNo", &[0; 8]), &[], &leaf),
+    ] {
+        assert_eq!(run(&r, records, leaves), Some(Error::Argument), "{name}");
+    }
+    assert_eq!(pqz_pool_kem_uses(), before, "the key unused");
+    assert_eq!(
+        run(&good, &[], &leaf),
+        Some(Error::Argument),
+        "not this UA's"
+    );
+    assert_eq!(pqz_pool_kem_uses(), before + 1, "the control used the key");
+}

@@ -2467,4 +2467,49 @@ mod recovered {
         verified(12, &q);
         assert_eq!(digest(&q.op["nullifier"]), l.nullifier.unwrap());
     }
+
+    /// Task 18: the payee's import of that pass from the payer's resend, its record withheld, spent from the entry alone; the same
+    /// entry refused at another leaf.
+    #[test]
+    fn imported_entry_used_from_the_box() {
+        use scaas_ua::facade::pqz_pool::{PqzPoolPages, PqzPoolResend, POOL_ENTRY_IMPORTED};
+        let w = world(PoolMatrix::Mds);
+        let r = w.request(3, None);
+        let show = shown(&r, change_of(&CREATOR, W, 0));
+        let a = w.args(CREATOR, &w.tree, OWN, pass(&r, &show));
+        let b = w.h.prove_withdraw(&a, [0xEE; 32], W).unwrap();
+        let (t2, d) = (change_tree(&w, &b), &b.op["delivery"]);
+        let resend = json!({"chainUid": hx(&w.t.chain_uid), "token": hx(&w.t.token),
+            "depositNo": hx(&POOL_NO_DEPOSIT.to_be_bytes()), "leafIndex": hx(&5u32.to_be_bytes()),
+            "kemVersion": hx(&r.r.kem_version().to_be_bytes()), "kemCt": d["kemCt"],
+            "sealedNote": d["sealedNote"]});
+        let leaves = [(5, t2.path.leaf)];
+        let pages = PqzPoolPages {
+            token: &w.t,
+            creator: true,
+            opening: false,
+            reads_agreed: true,
+            next_index: Some(6),
+            deposit_count: Some(u64::from(NO) + 1),
+            delivery_count: 0,
+            first_delivery: 0,
+            deliveries: &[],
+            leaves: &leaves,
+            deposits: &[],
+            versions: &[],
+            kept: &[],
+        };
+        let resend = PqzPoolResend::read(&resend).unwrap();
+        let got = w.payee.pool_import(&resend, &pages).unwrap();
+        let (n, k) = (got.notes[0], &got.kept[0]);
+        assert_eq!((n.v, n.beta), (V - W - 11, true));
+        assert_eq!(k.mark, POOL_ENTRY_IMPORTED);
+        let mut a = w.args(CREATOR, &t2, PqzPoolOpening::Kept(&k.entry), None);
+        let q = w.payee.prove_withdraw(&a, [0xEE; 32], 5).unwrap();
+        verified(9, &q);
+        assert_eq!(Some(digest(&q.op["nullifier"])), n.nullifier);
+        a.note.path = &w.tree.path;
+        let got = w.payee.prove_withdraw(&a, [0xEE; 32], 5).err();
+        assert_eq!(got, Some(Error::Argument), "another leaf's path");
+    }
 }

@@ -10,7 +10,7 @@
 //! PQP-0090, PQP-0112); Task 12: the salt rule and the hidden payout's randomness ([`prove`], PQP-0112, PQP-0064); Task 13:
 //! the deposits ([`deposit`], PQP-0020, PQP-0021, PQP-0024); Task 14: the withdraws ([`withdraw`], PQP-0026 to PQP-0028) and
 //! a kept entry's open ([`kept`], PQP-0112); Task 15: the ragequit and the link ([`exit`], PQP-0030, PQP-0036); Task 16:
-//! `poolScan`, the kept entries' seal and recheck, the SDK's own records ([`read`], PQP-0112); Task 17: `poolRecover` ([`recover`], PQP-0112, PQP-0091).
+//! `poolScan`, the kept entries' seal and recheck, the SDK's own records ([`read`], PQP-0112); Task 17: `poolRecover` ([`recover`], PQP-0112, PQP-0091); Task 18: `poolImport` ([`read`], PQP-0092).
 //! PQZ ≠ Zether. UNAUDITED.
 
 mod custody;

@@ -197,6 +197,11 @@ const GIVEN: &[(&str, &str, &str)] = &[
     ),
     (
         "delivery.rs",
+        "vectors_seal_k",
+        "l.seal(&req,t,note.note(),anchor,id)",
+    ),
+    (
+        "delivery.rs",
         "vectors_seal",
         "l.seal_with(req,t,note.note(),anchor,id,m,e)",
     ),
@@ -248,7 +253,12 @@ const GIVEN: &[(&str, &str, &str)] = &[
     (
         "read.rs",
         "pool_scan",
-        "l.scan_in(p,&w)",
+        "l.scan_in(p,&w,None)",
+    ),
+    (
+        "read.rs",
+        "pool_import",
+        "l.scan_in(p,&w,Some(r))",
     ),
     (
         "read.rs",
