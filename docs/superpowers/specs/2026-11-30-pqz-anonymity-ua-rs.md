@@ -443,6 +443,15 @@ and, in the proposal, payee Y's valid request, then "self": each refused, nothin
 and X shown (the control); a self-deposit's attestation approved as self and refused beside any request; each of the
 five terms changed alone refused; a mutant that rebuilds the record from the deposit digest alone killed by the swap.
 
+**Change (controller 2026-12-23; owner: no, the owner may override): the amount of a group's hidden deposit.** No
+signed word of a hidden deposit holds its amount, and role 1 above binds the deposit's digest and the payee's terms, with no separate amount:
+what a cosigner is shown
+of the amount, checked from the sender's seed or flagged as the building member's word, is
+[CLI-SGN-0089](../../clients/signers-clientkeys.md#CLI-SGN-0089)'s rule, the one place of it, for step 1's credit to
+the sink as for the group's op 1 and op 7 transfers. A group's hidden withdraw raises no such question: a note of a
+group UA is held and recovered by the one member's wallet whose seed built it (PQP-0090), and the pool's spends are
+approved, not signed (PQP-0114), so no cosigner signs one.
+
 **Inside the key worker** (no export but PQP-0126's): `poolSeed` and every derivation of PQP-0090 (the spend secret `ask`, both view branches, `nk`, `d_k`), the imported view handles (PQP-0126), the payout's `seed_out` and leg seed
 (PQP-0064, sealed through the guarded `seal_leg`), the link's `ρ_l` and group seed (PQP-0036), `wMemo`'s pad (PQP-0028), the
 family-2 payment KEM key and its decapsulation (PQP-0080), the delivery's sealing and opening and the creator memo

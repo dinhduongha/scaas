@@ -70,6 +70,9 @@ opening, and the invoice's scale and expiry rules are stated once (PTX-0015, CLI
 day: the build read is not made at a finalized block, with its accepted limit (PTX-0043). Change (spec fix
 2026-12-22 from the build of `pqz-stmt`; owner: no): §4.3's decoder order names the place of the zero header words,
 after the salt, and says that a zero `payee` or `taxAccount` decodes and is refused by the token; no rule moves.
+Change (controller 2026-12-22, written 2026-12-23; owner: no, the owner may override; built in `pqz-ffi`'s taxed
+build): PTX-0022 writes out the opening's coins and `kek` with the role and the index, the auditor's index as the
+group's number, and the three bytes of the guard's form; no other rule moves.
 Every relation,
 derivation and format here is
 **UNAUDITED** design. Date 2026-12-22. PQZ only: the Zether counterpart is its own later spec and is never lumped with
@@ -1021,8 +1024,11 @@ the existing ids unchanged; a `PqzSet` test that the four ids of a set are pairw
 - **Openings, `S = 1`:** CTR-PQZ-0040 with `seed_leg` replaced by `seed_grp(g)` and two stated differences. The
   same: roles (0 a recipient, 1 the auditor), KEM and lengths (1,648 B); `aad`'s ciphertext hash is over `P(u_g)` and
   the reader's own `P(v)` (the auditor's: its copies of the group in leg order). **Difference 1, the leg index:** the
-  coins and the `kek` derivation take `u8(leg)` after the role (the leg index of PTX-0020; for the auditor the group
-  index), under the labels `SCAAS-PQZ-OPEN-TAX-COINS-V1` and `SCAAS-PQZ-OPEN-TAX-KEK-V1`. The payee and the tax
+  coins and the `kek` derivation take `u8(leg)` after the role, under the labels `SCAAS-PQZ-OPEN-TAX-COINS-V1` and
+  `SCAAS-PQZ-OPEN-TAX-KEK-V1`: `coins = SHAKE256("SCAAS-PQZ-OPEN-TAX-COINS-V1" ‖ seed_grp(g) ‖ u8(role) ‖ u8(leg) ‖
+  keccak256(kemPk))[0..64)` and `kek = HKDF-SHA256(ikm = ss, salt = ∅, info = "SCAAS-PQZ-OPEN-TAX-KEK-V1" ‖ u8(role)
+  ‖ u8(leg))`, 32 B. For a recipient `leg` is the leg index of PTX-0020 (0 the payee, 1 the tax account, 2 the fee
+  payee); for the auditor it is the group's number, 1 the payment group and 2 the fee group. The payee and the tax
   account are both role 0 on one seed; without the index two UAs with equal opening KEM key bytes would get one `kek`
   at nonce 0 under two `aad`. The recipient's check is the holder check (CLI-SGN-0051) on its own leg: re-derive the
   group, re-encrypt, compare `u_g` and its `v` bytes; it never applies its PQZ secret to the credit. `memoHash` covers
@@ -1031,7 +1037,7 @@ the existing ids unchanged; a `PqzSet` test that the four ids of a set are pairw
   second credit under the same seed is `SeedReused`. A taxed payment seals up to five openings and the reference of PTX-0016
   (with `S = 0`, up to two envelopes) from one `seed_enc`, so as written the guard refuses the tax account's opening of every valid payment. Here: **one
   `seed_enc` seals one payment.** The payment fingerprint is `keccak256("SCAAS-PQZ-SEAL-GUARD-TAX-V1" ‖ chainUid ‖ token(20) ‖` the form
-  `(S, F, A)` `‖ P(u_f)` or empty `‖ P(v_f) ‖ P(u_pay) ‖ P(u_fee)` or empty `‖` for each leg in leg order its UA, its key hash, `be8(keyVersion)`, with `S = 1` the hash of its opening KEM key,
+  `(S, F, A)`, three bytes `u8(S) ‖ u8(F) ‖ u8(A)`, each 0 or 1, `‖ P(u_f)` or empty `‖ P(v_f) ‖ P(u_pay) ‖ P(u_fee)` or empty `‖` for each leg in leg order its UA, its key hash, `be8(keyVersion)`, with `S = 1` the hash of its opening KEM key,
   `P(v)` and its auditor copy or empty `‖` the auditor as a party or empty (`auditorUA`, its key hash, `be8(keyVersion)`, with `S = 1` the hash of its opening KEM key) `‖ payId ‖` the inputs of what is sealed for the reference`)`: with `S = 1` `keccak256(salt ‖ payNo)` or empty; with `S = 0` for each envelope its role, recipient, `be8(kemVersion)`, `keccak256(kemPk)` and `keccak256(salt ‖ payNo)`. The fingerprint holds no byte that is sealed under it (not `envHash`, which exists only after the seal), so it is computed before the first item is sealed. It is the built
   credit fingerprint (CTR-PQZ-0040's code: every reader's AAD inputs and keys, `keccak256`) widened to the payment:
   each party, the auditor too, enters with its UA, key version, key hash and opening KEM key hash, because the

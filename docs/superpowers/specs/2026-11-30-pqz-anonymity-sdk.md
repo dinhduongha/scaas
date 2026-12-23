@@ -413,7 +413,8 @@ of `poolRoots()` read that way; one node per path build, failover between builds
 The roots of the leaf tree, of the association tree and of an ASP list are computed by `ua-rs`'s public tree calls
 (PQP-0115, controller call 68), never by SDK code. **Which block** (controller call 66, review Z-2): every read that
 feeds a scan, an acceptance, a recovery or anything shown as a balance is made at one **final** block
-([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)), so a note is shown as received only from final blocks; the
+([CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)), so a note is shown as received only from final blocks (a read longer than
+the node serves that block: PQP-0117's Change of 2026-12-23); the
 proof's root alone is read at the **head**: the leaf pages from the wallet's last final checkpoint to the head and the
 newest root of `poolRoots()` there, the root recomputed from them and checked against it, never fed to a decapsulation
 and never shown. The 30-root window and the chain refuse a stale or reorganised root (`UnknownRoot`, the node's
@@ -1326,6 +1327,54 @@ of re-review 2 (the request sequence computed from public inputs with its plante
 short read, the discarded checkpoint reread from position 0 with and without lines, the entry above a lagging
 read's leaf count, the read behind the checkpoint, the imported entry proven unmatched kept and marked unused
 with the deleted opened-delivery entry as its control, the mark cleared only by a reread from position 0).
+
+**Change (controller 2026-12-23; owner: no, the owner may override): a history longer than one read**
+([ZAP-0056](2026-11-30-zether-anonymity-sdk.md#ZAP-0056)'s Change of this day is the rule, its seven points; here
+what differs in this pool, from `PqzPoolStore` and its libraries; revised the same day after the Codex reading,
+W1-1 to W1-3). A reader never refuses an honest history for its length: it reads a list in runs of one fixed size
+at one pinned final block, keeps the runs when the source no longer serves that block, pins a newer final block
+and goes on, and commits nothing before the whole is checked at the last pinned block. **A newer pin is an
+incremental read from the older one**, by **Checkpoints**' rules above, the retained runs standing where a
+checkpoint's pages stand. *Leaf pages:* written once, proven by the note root at the last pin. *Delivery records*
+(`leafIndex`, `depositNo`, the pointer and its code) are written once and never again: a hidden deposit's record
+is written at step 1 and stays as written, its `leafIndex` the sentinel `2^32 − 1`. *The completion log and the spend log* are append-only. *Deposit
+pages:* `status` and `leafIndex` change once, at step 2, and each step 2 appends its `depositNo` to the
+completion log; `excluded` changes once, and moves `assocEpoch` when the record's leaf is in the association tree.
+So at the later pin the reader applies the completion entries appended since by **Checkpoints** (a), reading again
+the single pages those entries name, and rereads the deposit pages from position 0 when `assocEpoch` moved.
+**One field has no counter:** where `poolAssocStep() = 2`, `excluded` of a record still `status = 1` moves with
+nothing (PQP-0037); it is covered as **Checkpoints** covers it and no better: at that record's completion, and by
+the sweep (b), a first scan's pass over every page counting as one, so up to a sweep interval late (the stated
+limit there). *Spend records:* the record a spend-log position returns changes when a link or a step B lands, and
+each appends an entry (events 4, 5) that returns the record as it then stands; the reader takes the record of a
+key from the last entry that names it, as **Checkpoints** has it, and rereads no older page for it. *No list:* the
+counters, the root rings, `assocEpoch`, `aspSeq`, the pause word and the registry records,
+accepted from the last pin only (an earlier pin's values serve the comparison between pins). The spend and delivery records, which no root proves, count from an earlier pin only with the evidence of
+the read-policy case above, from the same source or strict majority that serves the last pin (the pins one read
+for replay evidence only, each bounded RPC read keeping its own pin and deadline; under the majority option each
+later read asks for the same agreeing group, by CLI-RPC-0005), else
+they are read again under
+the replay policy before any coverage advances; a newer block that does not hold the older block's
+runs as its prefix restarts the read from position 0. A run of deliveries is dropped only when every trial the
+accepted registry list requires has been made on it; the list is read before the trials and again at the last
+pin, and a version that appeared in between gets its trials on whole pages in order, whatever matched before. The
+final pass (those words, the scanned UA's registry list, each list's tail since the pin before, one page per
+completion entry in it) is bounded by what the chain appended in one pin's life, but for the key records of the
+open point below. A source counts as failed when it cannot serve the final pass or one run at a pin, or when the
+outstanding work under it has not shrunk over three consecutive pins. The outstanding work is public numbers
+alone: the public counts less the list cursors, plus every public reread range less its own cursor (the replay
+of a newly listed version, the deposit pages after a moved `assocEpoch`, **Checkpoints**' sweep and its completion
+rereads);
+the next source of the list is then taken, with the restart and evidence rules above, and with none left the scan
+ends by `EndpointAllFailed` ([CLI-RPC-0004](../../clients/scaas-rpc.md#CLI-RPC-0004), `EndpointNoMajority` under the majority option,
+[CLI-RPC-0005](../../clients/scaas-rpc.md#CLI-RPC-0005)) with nothing committed.
+**An open point, not ruled here:** [PQP-0092](#PQP-0092)'s **Which keys** reads the current key records of
+every outstanding step-A record and unlanded link at each incremental read, and those records have no deadline,
+so that part of the final pass is not bounded by the appends (Codex W2-2). It is to be settled before this pool's
+SDK round and is tracked in [its plan](../plans/2026-12-09-pqz-anonymity-l4.md)'s open points; until then
+**Which keys** stands as written. The new pin,
+its reads and the run's size do not depend on what the wallet holds. Memory is one run plus what **Kept** keeps
+and the evidence records.
 
 **Change (2026-12-22): a step that is owed and not yet signed.** A later step of a registry sequence (a first
 receive: the dedicated version after version 1, the request after its version; `pqz_anon_publish_kem`'s
