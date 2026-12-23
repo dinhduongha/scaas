@@ -101,7 +101,7 @@ the entry check.
 | Output | L2 task | State | Read here by |
 |---|---|---|---|
 | the layout pin of `scaas.zether.pool` (`test/v2/layout/namespaces.json`) | 4 | done | 4 |
-| ZAP-0010's counter in the pinned layout and the deposit records | 18 follow-up | SPECIFIED | 4, 27 |
+| ZAP-0010's counter in the pinned layout and the deposit records | 18 follow-up | done (UNAUDITED); its auditor's reader is L3 Task 23's | 4, 27 |
 | the delivery record's form; the typed structs and their pins | 15, 16 | done | through L3 |
 | the entries `mtxPoolDepositPublic`, `mtxPoolDepositHidden`, `mtxPoolWithdraw`, `mtxPoolRagequit`, the auditor link, `mtxPoolWithdrawHidden`, `mtxPoolSetAspRoot`, `poolExclude`, each with its errors by name | 17–24 | 17 done, the rest pending | 20–26 |
 | the ordered pages (`poolLeaves`, `poolDeliveries`, `poolDeposits`, `poolSpends`, the root rings), `poolConfig()`, the relay table and the ABI | 26 | pending | 4, 6, 7, 17, 25 |

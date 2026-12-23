@@ -858,6 +858,8 @@ contract PoolStateVectorsTest is PoolEntryBase {
         bytes32[] memory labels = _labels(p);
         for (uint256 i; i < labels.length; ++i) {
             ZetherPoolTypes.ZetherPoolDepositRecord memory r = p.poolDeposit(labels[i]);
+            (, ZetherPoolTypes.ZetherPoolDepositRecord[] memory page) = p.poolDeposits(uint32(i), 1);
+            assertEq(keccak256(abi.encode(page[0])), keccak256(abi.encode(r)), "the page's record is the keyed view's");
             uint256 s = uint256(keccak256(abi.encode(labels[i], PROOT + 72)));
             assertTrue(_has(slots, s) && _has(slots, s + 1) && _has(slots, s + 2), "the record's three words");
             assertEq(vm.load(t, bytes32(s)), r.depositor, "depositor");
