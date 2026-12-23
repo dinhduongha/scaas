@@ -455,11 +455,26 @@ impl<C: ZCurve> TaxStatement<C> {
         b
     }
 
-    /// The rules the token keeps by building the statement itself or by its own state (ZTX-0002, ZTX-0011, ZTX-0016,
-    /// ZTX-0020, ZTX-0022), which no verifier checks and [`crate::tax_proof::verify_tax`] does not either: the party words
-    /// are the keys' UAs; a direct call has no binding word; `memoHash` is a memo's hash; an inner fee names its beneficiary;
-    /// `amount` and `recipient` are 0; no party holds the token's auditor key, `token_auditor` (`O` on a token without one),
-    /// with the copies or without them. The builder and a wallet call it.
+    /// The rules the token keeps by building the statement itself or by its own state, which no verifier checks and
+    /// [`crate::tax_proof::verify_tax`] does not either. The builder and a wallet call it with the token's auditor key (`O` on
+    /// a token without one). ZTX-0011's decoder order names every check of the verifier; every other word is the token's:
+    ///
+    /// | Word | Written by | Its check, and the rule that gives it to the token | Here |
+    /// |---|---|---|---|
+    /// | header 0, 1: op tag, id | the token | the verifier's (ZTX-0011, decoder order) | |
+    /// | 2, 3, 4: `chainId`, `chainUid`, token | the token, its own | none needed (ZTX-0011, Header; CTR-ZTH-0036) | |
+    /// | 5, 6: `bindingTag`, `envelopeBinding` | the token, from the entry and the envelope | `ZTX_V1_DIRECT` with 0, or `ZTX_V1_RELAYED` with the envelope's binding (ZTX-0011, Header; CTR-ZTH-0006, CTR-ZTH-0034) | direct with a binding word |
+    /// | 7, 8: `sendCounter`, `accSeq` | the caller, `uint64` | equal to state: `StaleSendCounter`, `StaleAccSeq` (ZTX-0022 step 1) | |
+    /// | 9: `fee` | the token: `confidentialFee` or 0 | `AmountOutOfRange` (ZTX-0022 step 5); the verifier's `fee < 2^64` beside it | a fee without a beneficiary |
+    /// | 10: `beneficiary` | the caller | the unshield's recipient rule (ZTX-0022 step 5) | with word 9 |
+    /// | 11, 12: `amount`, `recipient` | the token, the constant 0 | none needed (ZTX-0011, Header) | not 0 |
+    /// | 13: the build salt | the caller, `bytes16`, padded by the token | none needed: every salt is one (ZTX-0021's type) | |
+    /// | 14: `memoHash` | the token, over `salt ‖ sealedMemo` | the memo's length, `BadPayload` (ZTX-0022 step 4) | 0 |
+    /// | 15: `validUntilBlock` | the caller, `uint256` | `TransferExpired` (ZTX-0022 step 1). A value of `2^64` and above is valid on chain; that a prover takes none is the prover's limit (zether.md §7) | |
+    /// | block 0, 1, 2: the parties | the token, from the keys | the word is the key's UA (ZTX-0011, Block); `taxAccountOf(payee)` (ZTX-0022 step 2) | not the key's UA |
+    /// | block 3 to 9: the terms | the caller | equal to state (ZTX-0022 step 2); the verifier's ranges beside it | |
+    /// | block 10, 11, class: `payId`, `envHash`, `taxClass` | the caller; the token; the caller | ZTX-0022 steps 4 and 2; the class's range is the verifier's too | |
+    /// | the points | the caller; `C_acc`, `D_acc`, `Y_a` the token | no party holds the auditor's key, with the copies or without them (ZTX-0022 step 3, ZTX-0016); the verifier's refusals (`Body::refusals`) | the auditor's key as a party |
     pub fn token_rules(&self, token_auditor: &G<C>) -> Result<(), ZError> {
         let bad = |what| Err(ZError::BadStatement(what));
         let h = &self.header;
