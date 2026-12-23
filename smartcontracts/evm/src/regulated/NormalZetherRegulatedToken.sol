@@ -170,6 +170,28 @@ interface INormalZetherRegulatedTokenAbi {
     event Unshielded(bytes32 indexed ua, uint256 amount, bytes32 indexed recipient, address blob);
     event AllowedSet(bytes32 indexed account, bytes32 indexed by, bool on);
     event DeniedSet(bytes32 indexed account, bytes32 indexed by, bool on);
+    event ConfTaxClassSet(
+        uint8 indexed taxClass, IConfidentialTax.TaxTerms previous, IConfidentialTax.TaxTerms next, uint64 eta
+    );
+    event ConfTaxClassRetirementSet(uint8 indexed taxClass, uint64 previousRetiresAt, uint64 retiresAt);
+    event ConfMinAmtSet(uint64 previous, uint64 next, uint64 eta);
+    event ConfFeeFloorsSet(
+        uint32 previousFeeRatePpm, uint64 previousFeeFloor, uint32 feeRatePpm, uint64 feeFloor, uint64 eta
+    );
+    event ConfTaxAccountSet(bytes32 previous, bytes32 next);
+    event TaxAccountOfSet(bytes32 indexed seller, bytes32 previous, bytes32 next);
+    event ConfidentialPaymentTaxed(
+        bytes32 indexed entryRef,
+        bytes32 indexed fromUA,
+        bytes32 indexed payee,
+        bytes32 taxAccount,
+        bytes32 feePayee,
+        bytes32 beneficiary,
+        uint256 fee,
+        uint64 sendCounter,
+        bytes32 payId,
+        uint8 taxClass
+    );
     error AccountNotRegistered(ZetherTypes.UA account);
     error AdminAccountPool(bytes32 account);
     error AdminHasHolders(uint8 bit);
@@ -360,9 +382,18 @@ interface INormalZetherRegulatedTokenAbi {
     error ListAccountZero();
     error ComplianceRegistryNotSet();
     error ListHolderMissing(uint8 bit);
+    error ConfTaxClassUnknown(uint8 taxClass);
+    error ConfTaxClassRetired(uint8 taxClass);
+    error ConfTaxTermsInvalid();
+    error FeeFloorInvalid();
+    error TaxAccountInvalid(bytes32 ua);
     error PayEnvelopeLength(uint8 role, uint256 length);
     error PayEnvelopeWithoutPayId();
     error PayEnvelopeNoKey(bytes32 ua, uint64 version);
+    error ConfTaxNotConfigured();
+    error TaxTermsMismatch();
+    error TaxAccountMismatch(bytes32 expected, bytes32 got);
+    error FeeFloorMismatch();
 }
 
 /// @title NormalZetherRegulatedToken: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA
@@ -1252,6 +1283,90 @@ contract NormalZetherRegulatedToken is NormalZetherRegulatedTokenCore, INormalZe
 
     function version() external view returns (uint64 _p0) {
         _forwardView(_MA);
+    }
+
+    function setConfTaxClass(uint8, uint8, uint32, uint32, bool, uint64, bytes32) external {
+        _forward(_MR);
+    }
+
+    function retireConfTaxClass(uint8, bytes32) external {
+        _forward(_MR);
+    }
+
+    function confTaxClasses() external view returns (IConfidentialTax.ConfTaxClass[] memory _p0) {
+        _forwardView(_MR);
+    }
+
+    function confTaxClass(uint8) external view returns (IConfidentialTax.ConfTaxClass memory _p0) {
+        _forwardView(_MR);
+    }
+
+    function liveTaxClassCount() external view returns (uint256 _p0) {
+        _forwardView(_MR);
+    }
+
+    function setConfMinAmt(uint64, bytes32) external {
+        _forward(_MR);
+    }
+
+    function confMinAmt() external view returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta) {
+        _forwardView(_MR);
+    }
+
+    function setConfFeeFloors(uint32, uint64, bytes32) external {
+        _forward(_MR);
+    }
+
+    function confFeeFloors()
+        external
+        view
+        returns (uint32 feeRateLo, uint64 feeFloor, uint32 pendingFeeRateLo, uint64 pendingFeeFloor, uint64 eta)
+    {
+        _forwardView(_MR);
+    }
+
+    function setConfTaxAccount(bytes32, bytes32) external {
+        _forward(_MR);
+    }
+
+    function confTaxAccount() external view returns (bytes32 _p0) {
+        _forwardView(_MR);
+    }
+
+    function setTaxAccountOf(bytes32, bytes32, bytes32) external {
+        _forward(_MR);
+    }
+
+    function taxAccountOf(bytes32) external view returns (bytes32 _p0) {
+        _forwardView(_MR);
+    }
+
+    function mtxConfidentialPayWithTax(
+        MetaTxLib.UAEnvelope calldata,
+        IZetherTaxToken.ZetherTaxPay calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MZ);
+    }
+
+    function mtxConfidentialPayWithTax(IZetherTaxToken.ZetherTaxPay calldata, bytes calldata)
+        external
+        returns (bytes32 _p0)
+    {
+        _forward(_MZ);
+    }
+
+    function taxedEntry(bytes32) external view returns (IZetherTaxToken.TaxedEntry memory _p0) {
+        _forwardView(_MZ);
+    }
+
+    function payEnvelope(bytes32, uint8) external view returns (bytes memory envelope, uint64 kemVersion) {
+        _forwardView(_MZ);
+    }
+
+    function taxedCreditAt(bytes32, uint64) external view returns (bytes32 _p0) {
+        _forwardView(_MZ);
     }
 
     function proofSystemIdTax() external view returns (bytes32 _p0) {

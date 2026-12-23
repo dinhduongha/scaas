@@ -283,9 +283,11 @@ test("the table covers every allowlisted entry of every contract, one row per op
   // the three-key model (CTR-PQZ-0041): the PQZ kinds' `mtxRollOverSigned` carries the holder's own signature and is relayed on
   // the generic paths only; its row is the raw `PqzRollOver`, no envelope row
   const generic = (contract) => (/Pqz/.test(contract) ? 1 : 0);
+  // ZTX-0020: `mtxConfidentialPayWithTax` signs in the Zether domain and lives on the regulated kinds 10 and 11 only
+  const regulated = (contract) => (/Zether/.test(contract) ? 1 : 0);
   for (const [contract, addressN] of Object.entries(ADDRESS_ENTRIES)) {
     assert.equal(
-      count(contract, false) + count(contract, true) + generic(contract),
+      count(contract, false) + count(contract, true) + generic(contract) - regulated(contract),
       mtxSelectorCount(contract),
       contract,
     );
@@ -312,8 +314,9 @@ test("the table covers every allowlisted entry of every contract, one row per op
   // zether-pool L2 Task 23 (ZAP-0084): + the raw `ZetherPoolAspRoot` (its own `UASig`, no envelope): 121, 105
   // pqz-pool L2 Task 10 (PQP-0020): + the envelope twin `UAPqzPoolDepositHidden`: 122, 106
   // pqz-tax C7 (PTX-0005 to PTX-0008): + the router's six ops of the confidential tax configuration: 128, 112
-  assert.equal(Object.keys(TYPED_OPS).length, 128);
-  assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 112);
+  // zether-tax Z13 (ZTX-0020): + the Zether balance's taxed payment `UAZetherPayWithTax`: 129, 113
+  assert.equal(Object.keys(TYPED_OPS).length, 129);
+  assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 113);
   for (const o of Object.values(TYPED_OPS)) {
     if (o.envelope) assert.ok(o.entry.startsWith("mtx"), o.primary);
     if (o.ua) assert.equal(o.fields[0].type, "bytes32", o.primary);
@@ -1125,11 +1128,14 @@ test("an unbound relayer or feeRecipient is signed as 0 and shown as unbound: ev
   assert.deepEqual([V.ops.UAPqzPoolExclude.message.mode, V.ops.UAZetherPoolExclude.message.mode], [0, 0]);
   // PQP-0020 (pqz-pool L2 Task 10): the hidden deposit's twin too (mode 0, as op 1's rows)
   assert.equal(V.ops.UAPqzPoolDepositHidden.message.mode, 0);
+  // ZTX-0020: the taxed payment too (mode 0)
+  assert.equal(V.ops.UAZetherPayWithTax.message.mode, 0);
   assert.equal(
     relayerOpen,
-    open3h + 8,
+    open3h + 9,
     "the 3h rows, UAApproveTokenRelease, UASetDenied (round 3s), UASetVerifierFee, the two cap " +
-      "setters (round 3zc), the two pool exclusions (CTR-GOV-34) and UAPqzPoolDepositHidden leave the relayer open",
+      "setters (round 3zc), the two pool exclusions (CTR-GOV-34), UAPqzPoolDepositHidden and UAZetherPayWithTax leave " +
+      "the relayer open",
   );
 });
 

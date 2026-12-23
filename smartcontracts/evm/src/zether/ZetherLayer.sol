@@ -659,6 +659,53 @@ abstract contract ZetherLayer is MetaTokenBase {
         return IZetherTaxVerifier(ChainEnvCode.dep(ENV_ZETHER_TAX)).proofSystemIdTax();
     }
 
+    /// @notice The entry (ZTX-0020, ZTX-0022): the library's first checks, then the hooks of a confidential transfer for the
+    ///         sender and the beneficiary and the fee-leg seat of the tax account and of a hidden fee's payee (the payee of the
+    ///         net is not read, CTR-GOV-0017), then the rest in the library; the public fee from `SHIELD_POOL`.
+    function _mtxConfidentialPayWithTaxBody(IZetherTaxToken.ZetherTaxPay calldata t, bytes calldata proof)
+        internal
+        returns (bytes32 entryRef)
+    {
+        proof;
+        (bytes32 taxAccount, bytes32 feePayee) =
+            abi.decode(_lib(address(ZetherTaxLib), ZetherTaxLib.payOpen.selector, ""), (bytes32, bytes32));
+        _regZetherSender(t.yFrom);
+        _regName(t.beneficiaryUA);
+        _requireBeneficiary(t.beneficiaryUA);
+        _regName(taxAccount);
+        _regName(feePayee);
+        uint256 fee;
+        (entryRef, fee) = abi.decode(
+            _lib(address(ZetherTaxLib), ZetherTaxLib.payWithTax.selector, abi.encode(_env())), (bytes32, uint256)
+        );
+        _fromPool(ZetherTypes.UA.wrap(t.beneficiaryUA), fee);
+    }
+
+    /// @notice The signed form (`UAZetherPayWithTax`): the envelope's signer authorizes the outer fee, the proof the payment.
+    function _mtxConfidentialPayWithTaxBody(
+        MetaTxLib.UAEnvelope calldata e,
+        IZetherTaxToken.ZetherTaxPay calldata t,
+        bytes calldata proof,
+        IUARegistry.UASig calldata auth
+    ) internal returns (bytes32) {
+        (t, proof);
+        (bytes32 th, bytes memory words, bytes memory data) =
+            _built(address(ZetherTaxLib), ZetherTaxLib.uaTaxCall.selector, false);
+        return _ref(_namedCallUA(th, e, words, data, auth));
+    }
+
+    function _taxedEntryBody(bytes32 entryRef) internal view returns (IZetherTaxToken.TaxedEntry memory) {
+        return ZetherTaxLib.taxedEntry(entryRef);
+    }
+
+    function _payEnvelopeBody(bytes32 entryRef, uint8 role) internal view returns (bytes memory, uint64) {
+        return ZetherTaxLib.payEnvelope(entryRef, role);
+    }
+
+    function _taxedCreditAtBody(bytes32 ua, uint64 pendingSeq) internal view returns (bytes32) {
+        return ZetherLib.$().taxedCredits[ZetherTypes.UA.wrap(ua)][pendingSeq];
+    }
+
     /// @notice The statement view (ZTX-0011): `ZetherTaxLib`'s builder on this call's own arguments.
     function _taxStatementBody(IZetherTaxToken.ZetherTaxPay calldata t, bytes32 envelopeBinding)
         internal

@@ -2,9 +2,17 @@
 pragma solidity ^0.8.24;
 
 import {ENV_ZETHER_POOL, ENV_ZETHER_TAX, ENV_ZETHER_POOL_TAX} from "../factory/IFactoryToken.sol";
+import {ChainEnvCode} from "../factory/ChainEnvCode.sol";
 import {SigCheck} from "../common/SigCheck.sol";
+import {SSTORE2} from "../common/SSTORE2.sol";
+import {MetaTxLib} from "../common/MetaTxLib.sol";
+import {MtxPipelineLib} from "../metatx/MtxPipelineLib.sol";
+import {GovernanceBits} from "../governance/GovernanceBits.sol";
+import {GovernanceLib} from "../governance/GovernanceLib.sol";
+import {IGovernance} from "../governance/IGovernance.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
-import {IRegulatedToken} from "../regulated/IRegulatedToken.sol";
+import {ConfTaxLib} from "../regulated/ConfTaxLib.sol";
+import {IRegulatedToken, IConfidentialTax} from "../regulated/IRegulatedToken.sol";
 import {IZetherToken} from "./IZetherToken.sol";
 import {IZetherTaxToken} from "./IZetherTaxToken.sol";
 import {IZetherTaxVerifier} from "./ZetherTaxVerifier.sol";
@@ -12,7 +20,7 @@ import {ZetherTypes} from "./ZetherTypes.sol";
 import {ZetherLib} from "./ZetherLib.sol";
 
 /// @title The taxed payment from the confidential balance (spec 2026-12-22-zether-taxed-payment.md §5; kinds 10 and 11): the
-///        release's env check, the statement and its view, the typed struct.
+///        release's env check, the statement and its view, the typed struct, the entry's checks and effects, its readers.
 /// @notice **UNAUDITED.** Linked external library, reached by `DELEGATECALL` as `ZetherLib` is (CTR-ZTH-0094): a forwarded
 ///         function reads its arguments as the token got them and the `ZetherLib.Env` from the call's tail, and the state it
 ///         touches is the token's `scaas.zether`. It adds no condition on gas, on a block limit or on a width (ZTX-0030).
@@ -26,6 +34,12 @@ library ZetherTaxLib {
     /// @dev The registry's payment KEM family of an envelope's key (`zether-pool`) and an envelope's length.
     uint8 internal constant KEM_FAMILY = 1;
     uint256 internal constant ENVELOPE_BYTES = 1680;
+
+    /// @dev `TaxRecord.flags`: the hidden fee leg, the auditor's copies, the envelope of each role.
+    uint8 internal constant FLAG_FEE_LEG = 1;
+    uint8 internal constant FLAG_AUDITOR = 2;
+    uint8 internal constant FLAG_ENVELOPE_PAYEE = 4;
+    uint8 internal constant FLAG_ENVELOPE_TAX = 8;
 
     bytes32 internal constant TH_TAX_PAY = keccak256(
         "ZetherTaxPay(uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,G1 yFrom,G1 dOut,G1 cDeb,bytes sealedMemo,ZetherLeg net,ZetherLeg tax,ZetherLeg relayFee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee,bytes envelopeTax,uint64 kemVersionTax)G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)ZetherLeg(G1 yTo,G1 cOut,G1 cAud,G1 dAud)"
@@ -56,6 +70,175 @@ library ZetherTaxLib {
             !SigCheck.isContract(v) || !ZetherLib._answers(v, own) || ZetherLib._answers(v, other)
                 || IZetherTaxVerifier(v).proofSystemIdTax() != PSID_TAX
         ) revert IZetherToken.BadInit();
+    }
+
+    // ------------------------------------------------------------------ the entry (ZTX-0020, ZTX-0022, ZTX-0023)
+
+    /// @notice A kind's rule table with the taxed payment last: `ABSOLUTE`, as every op on a hidden amount.
+    function withPay(bytes4[] memory s, uint8[] memory c, uint8[] memory a)
+        internal
+        pure
+        returns (bytes4[] memory s2, uint8[] memory c2, uint8[] memory a2)
+    {
+        uint256 n = s.length;
+        (s2, c2, a2) = (new bytes4[](n + 1), new uint8[](n + 1), new uint8[](n + 1));
+        for (uint256 i; i < n; ++i) {
+            (s2[i], c2[i], a2[i]) = (s[i], c[i], a[i]);
+        }
+        (s2[n], c2[n]) = (IZetherTaxToken.mtxConfidentialPayWithTax.selector, MtxPipelineLib.FEE_CLASS_ABSOLUTE);
+    }
+
+    /// @notice ZTX-0022 step 1 but the hooks: feature 23, a live class, the expiry, the counters. Forwarded: the entry's
+    ///         arguments as the token got them. Returns the UAs of the tax leg and of the fee leg (0 without one), whose
+    ///         seats the token checks next: public names, no decoy among them.
+    function payOpen(IZetherTaxToken.ZetherTaxPay calldata t, bytes calldata)
+        public
+        view
+        returns (bytes32 taxAccount, bytes32 feePayee)
+    {
+        if (GovernanceLib.$().features & (uint256(1) << GovernanceBits.TAX) == 0) {
+            revert IGovernance.FeatureNotSet(GovernanceBits.TAX);
+        }
+        if (ConfTaxLib.liveCount() == 0) revert IConfidentialTax.ConfTaxNotConfigured();
+        ZetherLib.Account storage a = ZetherLib.$().acct[ZetherLib.uaOf(t.yFrom)];
+        ZetherLib._checkSeqs(
+            ZetherLib.Acct("", "", a.accSeq, a.sendCounter), t.accSeq, t.sendCounter, t.validUntilBlock
+        );
+        taxAccount = ZetherTypes.UA.unwrap(ZetherLib.uaOf(t.tax.yTo));
+        if (!ZetherLib._isO(abi.encode(t.relayFee.yTo))) {
+            feePayee = ZetherTypes.UA.unwrap(ZetherLib.uaOf(t.relayFee.yTo));
+        }
+    }
+
+    /// @notice ZTX-0022 steps 2 to 6, then ZTX-0023's effects but the public fee, which the token pays from `SHIELD_POOL` as
+    ///         every transfer's. Forwarded: the entry's arguments as the token got them, then its `Env`.
+    function payWithTax(IZetherTaxToken.ZetherTaxPay calldata t, bytes calldata proof)
+        public
+        returns (bytes32 entryRef, uint256 fee)
+    {
+        (ZetherLib.Ctx memory c, ZetherLib.Acct memory a, ZetherLib.Prepared memory pp) = _open(t, ZetherLib.envTail());
+        _config(t);
+        _prepare(c, a, pp, t);
+        if (!_verifier().verifyTransferTax(pp.statement, proof)) revert IZetherToken.ProofRejected();
+        return (_settle(c, pp, t), pp.fee);
+    }
+
+    function _verifier() private view returns (IZetherTaxVerifier) {
+        return IZetherTaxVerifier(ChainEnvCode.dep(ENV_ZETHER_TAX));
+    }
+
+    /// @dev ZTX-0022 step 2 (PTX-0009): the class live and the call's terms its words in force; the tax leg to the account
+    ///      state names for the payee; the fee words the floors in force with a fee leg, both 0 without one.
+    function _config(IZetherTaxToken.ZetherTaxPay calldata t) private view {
+        IConfidentialTax.ConfTaxClass memory k = ConfTaxLib.class_(t.taxClass);
+        if (k.retiresAt != 0 && block.timestamp >= k.retiresAt) {
+            revert IConfidentialTax.ConfTaxClassRetired(t.taxClass);
+        }
+        (uint64 minAmt,,) = ConfTaxLib.minAmt();
+        IConfidentialTax.TaxTerms memory w = k.terms;
+        if (
+            t.taxRateLo != w.taxRateLo || t.taxFloor != w.taxFloor || t.taxRateHi != w.taxRateHi || t.taxCap != w.taxCap
+                || t.minAmt != minAmt
+        ) revert IConfidentialTax.TaxTermsMismatch();
+        bytes32 expected = ConfTaxLib.accountOf(ZetherTypes.UA.unwrap(ZetherLib.uaOf(t.net.yTo)));
+        bytes32 got = ZetherTypes.UA.unwrap(ZetherLib.uaOf(t.tax.yTo));
+        if (got != expected) revert IConfidentialTax.TaxAccountMismatch(expected, got);
+        if (!_feeLeg(t)) return;
+        (uint32 feeRateLo, uint64 feeFloor,,,) = ConfTaxLib.feeFloors();
+        if (t.feeRateLo != feeRateLo || t.feeFloor != feeFloor) revert IConfidentialTax.FeeFloorMismatch();
+    }
+
+    /// @dev ZTX-0023: the debit, the credits with their index, the record, the memo, the envelopes, the events.
+    function _settle(ZetherLib.Ctx memory c, ZetherLib.Prepared memory pp, IZetherTaxToken.ZetherTaxPay calldata t)
+        private
+        returns (bytes32 entryRef)
+    {
+        ZetherLib.ZetherStorage storage s = ZetherLib.$();
+        bytes memory dOut = abi.encode(t.dOut);
+        ZetherLib._debit(c, s.acct[pp.from], abi.encode(t.cDeb), dOut, pp.fee);
+        ZetherLib._payFee(s, pp);
+        entryRef = ZetherLib._sent(s, c, pp);
+        bytes memory r = bytes.concat(
+            t.salt, _creditLeg(s, pp.to[0], t.net, dOut, entryRef), _creditLeg(s, pp.to[1], t.tax, dOut, entryRef)
+        );
+        if (pp.to.length == 3) r = bytes.concat(r, _creditLeg(s, pp.to[2], t.relayFee, dOut, entryRef));
+        s.entryPtrs[entryRef] = SSTORE2.write(r);
+        s.memos[entryRef] = bytes.concat(t.salt, t.sealedMemo);
+        ZetherLib._auditorEntry(s, entryRef, abi.encode(t.net.cAud));
+        _record(s.taxedEntries[entryRef], pp, t);
+        emit IZetherToken.TransferBundles(entryRef, r);
+        _paid(entryRef, pp, t);
+    }
+
+    /// @dev One credit: `pending += (C_out_j, D_out)`, its `pendingSeq` in the index; returns the leg's part of `R`.
+    function _creditLeg(
+        ZetherLib.ZetherStorage storage s,
+        ZetherTypes.UA to,
+        IZetherToken.ZetherLeg calldata l,
+        bytes memory dOut,
+        bytes32 entryRef
+    ) private returns (bytes memory) {
+        ZetherLib._credit(s, to, abi.encode(l.cOut), dOut);
+        s.taxedCredits[to][s.acct[to].pendingSeq] = entryRef;
+        return bytes.concat(abi.encode(l.yTo, l.cOut), dOut, abi.encode(l.cAud, l.dAud));
+    }
+
+    /// @dev The tax record; the present envelopes in one SSTORE2 contract, each with its version, told by the two flags.
+    function _record(
+        ZetherLib.TaxRecord storage o,
+        ZetherLib.Prepared memory pp,
+        IZetherTaxToken.ZetherTaxPay calldata t
+    ) private {
+        uint8 f = pp.to.length == 3 ? FLAG_FEE_LEG : 0;
+        if (!ZetherLib._isO(abi.encode(t.net.cAud))) f |= FLAG_AUDITOR;
+        bytes memory d;
+        if (t.envelopePayee.length != 0) {
+            f |= FLAG_ENVELOPE_PAYEE;
+            d = bytes.concat(t.envelopePayee, bytes8(t.kemVersionPayee));
+        }
+        if (t.envelopeTax.length != 0) {
+            f |= FLAG_ENVELOPE_TAX;
+            d = bytes.concat(d, t.envelopeTax, bytes8(t.kemVersionTax));
+        }
+        if (d.length != 0) o.envelopes = SSTORE2.write(d);
+        (o.taxClass, o.flags, o.sendCounter) = (t.taxClass, f, pp.sendCounter);
+        o.fromUA = ZetherTypes.UA.unwrap(pp.from);
+        if (t.payId != 0) o.payId = t.payId;
+    }
+
+    function _paid(bytes32 entryRef, ZetherLib.Prepared memory pp, IZetherTaxToken.ZetherTaxPay calldata t) private {
+        emit IZetherTaxToken.ConfidentialPaymentTaxed(
+            entryRef,
+            ZetherTypes.UA.unwrap(pp.from),
+            ZetherTypes.UA.unwrap(pp.to[0]),
+            ZetherTypes.UA.unwrap(pp.to[1]),
+            pp.to.length == 3 ? ZetherTypes.UA.unwrap(pp.to[2]) : bytes32(0),
+            t.beneficiaryUA,
+            pp.fee,
+            pp.sendCounter,
+            t.payId,
+            t.taxClass
+        );
+    }
+
+    // ------------------------------------------------------------------ the readers (ZTX-0023)
+
+    function taxedEntry(bytes32 entryRef) public view returns (IZetherTaxToken.TaxedEntry memory e) {
+        ZetherLib.TaxRecord storage o = ZetherLib.$().taxedEntries[entryRef];
+        uint8 f = o.flags;
+        (e.fromUA, e.sendCounter, e.taxClass) = (o.fromUA, o.sendCounter, o.taxClass);
+        (e.feeLeg, e.auditorOn) = (f & FLAG_FEE_LEG != 0, f & FLAG_AUDITOR != 0);
+        (e.envelopePayee, e.envelopeTax) = (f & FLAG_ENVELOPE_PAYEE != 0, f & FLAG_ENVELOPE_TAX != 0);
+        (e.payId, e.envelopeData) = (o.payId, o.envelopes);
+    }
+
+    function payEnvelope(bytes32 entryRef, uint8 role) public view returns (bytes memory envelope, uint64 kemVersion) {
+        ZetherLib.TaxRecord storage o = ZetherLib.$().taxedEntries[entryRef];
+        uint8 f = o.flags;
+        if (role > 1 || f & (role == 0 ? FLAG_ENVELOPE_PAYEE : FLAG_ENVELOPE_TAX) == 0) return ("", 0);
+        uint256 at = role == 1 && f & FLAG_ENVELOPE_PAYEE != 0 ? ENVELOPE_BYTES + 8 : 0;
+        envelope = SSTORE2.read(o.envelopes, at, ENVELOPE_BYTES);
+        kemVersion = uint64(bytes8(SSTORE2.read(o.envelopes, at + ENVELOPE_BYTES, 8)));
     }
 
     // ------------------------------------------------------------------ the statement (ZTX-0011)
@@ -204,6 +387,21 @@ library ZetherTaxLib {
     }
 
     // ------------------------------------------------------------------ the typed struct (ZTX-0020, ZTX-0021)
+
+    /// @notice What the signed entry signs and runs, from its own arguments as the token got them (`ZetherLayer._built`): the
+    ///         typehash, the words its struct hashes (`args` and `proof` by hash) and the op's call.
+    function uaTaxCall(
+        MetaTxLib.UAEnvelope calldata,
+        IZetherTaxToken.ZetherTaxPay calldata t,
+        bytes calldata proof,
+        IUARegistry.UASig calldata
+    ) public pure returns (bytes32, bytes memory, bytes memory) {
+        return (
+            UA_PAY_WITH_TAX_TYPEHASH,
+            abi.encode(hashTaxPay(t), keccak256(proof)),
+            abi.encodeCall(IZetherTaxToken.mtxConfidentialPayWithTax, (t, proof))
+        );
+    }
 
     /// @notice EIP-712's `hashStruct` of the parameters.
     function hashTaxPay(IZetherTaxToken.ZetherTaxPay calldata t) internal pure returns (bytes32) {

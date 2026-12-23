@@ -117,20 +117,19 @@ function instanceEnv(IFactoryToken.Env memory e, bytes32 uid, address govRouter)
 function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory l) {
     if (uint8(kind) >= 8) {
         // a regulated kind 8-13: its base kind's closure and `RegulatedLib` (regulated-kinds spec §6.1); the kinds that offer
-        // the taxed confidential payment also its library: 12, 13 `ConfTaxLib` (module R's link reference), 10, 11
+        // the taxed confidential payment (10 to 13) also `ConfTaxLib` (module R's link reference), 10 and 11 then
         // `ZetherTaxLib` (the face's and module Z's)
         address[] memory base = closureLibs(IOpenFactory.TokenKind(uint8(kind) - 8));
-        bool tax =
-            kind == IOpenFactory.TokenKind.NORMAL_PQZ_REGULATED || kind == IOpenFactory.TokenKind.WRAPPED_PQZ_REGULATED;
+        bool tax = uint8(kind) >= 10;
         bool ztax = kind == IOpenFactory.TokenKind.NORMAL_ZETHER_REGULATED
             || kind == IOpenFactory.TokenKind.WRAPPED_ZETHER_REGULATED;
-        l = new address[](base.length + (tax || ztax ? 2 : 1));
+        l = new address[](base.length + (ztax ? 3 : tax ? 2 : 1));
         for (uint256 i; i < base.length; ++i) {
             l[i] = base[i];
         }
         l[base.length] = address(RegulatedLib);
         if (tax) l[base.length + 1] = address(ConfTaxLib);
-        if (ztax) l[base.length + 1] = address(ZetherTaxLib);
+        if (ztax) l[base.length + 2] = address(ZetherTaxLib);
         return l;
     }
     bool und = kind == IOpenFactory.TokenKind.WRAPPED || kind == IOpenFactory.TokenKind.WRAPPED_ZETHER

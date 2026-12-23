@@ -78,7 +78,7 @@ library GovernanceBits {
     ///      an `msig` UA counts (`MSIG_HOLDER_BITS`); not granted with the issuer seat, never delay-relaxed; not enableable. A
     ///      wrap accepts an underlying token that carries it (its holder moves no balance).
     uint8 internal constant TAX_ACCOUNT = 34;
-    /// @dev What the kinds that offer the taxed confidential payment (12, 13) add to their valid and role masks (bits 33, 34).
+    /// @dev What the kinds that offer the taxed confidential payment (10 to 13) add to their valid and role masks (bits 33, 34).
     uint256 internal constant CONF_TAX_BITS = (uint256(1) << RELAY_FEE_MIN) | (uint256(1) << TAX_ACCOUNT);
     /// @dev The bits `enableFeature` may switch on (spec §5.2): 8, 9, 28, each only where the kind's mask holds it and not
     ///      locked. 8 and 9 are never disabled (`FeatureNotDisableable`). No plain kind's mask holds them.

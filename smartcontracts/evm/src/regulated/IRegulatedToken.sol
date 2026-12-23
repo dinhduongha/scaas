@@ -259,6 +259,14 @@ interface IConfidentialTax {
     /// @notice No tax account of this token: no current key of its class and scope, its auditor, a pool, the sink, the token,
     ///         the seller itself, or 0 while a class exists.
     error TaxAccountInvalid(bytes32 ua);
+    /// @notice A taxed payment on a token without a live tax class.
+    error ConfTaxNotConfigured();
+    /// @notice A taxed payment whose terms or `minAmt` are not the words of its class in force (PTX-0009).
+    error TaxTermsMismatch();
+    /// @notice A taxed payment whose tax leg is not to the tax account of its payee.
+    error TaxAccountMismatch(bytes32 expected, bytes32 got);
+    /// @notice A taxed payment with a hidden fee leg whose fee words are not the floors in force.
+    error FeeFloorMismatch();
 
     /// @notice Bit 23 (PTX-0006): adds class `taxClass` (1 to 16) or changes a live one. `taxMode` 1 to 3. T1: `rateMinPpm` is the rate; T2:
     ///         `rateMinPpm`, and `rateMaxPpm` when `capped`; T3: `floor`. A parameter the mode does not use is 0 or false.

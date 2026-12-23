@@ -76,6 +76,35 @@ const zMulti = (t) => [
   t.sealedMemo,
 ];
 const zBurn = (t) => [t.accSeq, t.sendCounter, t.validUntilBlock, t.beneficiaryUA, G(t.yFrom)];
+// `ZetherTaxPay` (ZTX-0020), every member in the struct's order
+const zLeg = (l) => [G(l.yTo), G(l.cOut), G(l.cAud), G(l.dAud)];
+const zTaxPay = (t) => [
+  t.accSeq,
+  t.sendCounter,
+  t.validUntilBlock,
+  t.salt,
+  t.beneficiaryUA,
+  G(t.yFrom),
+  G(t.dOut),
+  G(t.cDeb),
+  t.sealedMemo,
+  zLeg(t.net),
+  zLeg(t.tax),
+  zLeg(t.relayFee),
+  t.taxClass,
+  t.taxRateLo,
+  t.taxFloor,
+  t.taxRateHi,
+  t.taxCap,
+  t.minAmt,
+  t.feeRateLo,
+  t.feeFloor,
+  t.payId,
+  t.envelopePayee,
+  t.kemVersionPayee,
+  t.envelopeTax,
+  t.kemVersionTax,
+];
 const envTuple = (e) => [e.registry, e.smartKeyAccountImpl, e.hedera, e.deps, e.params, e.libs, e.libCodeHashes];
 const uw = (u) => [u.underlying, u.recipient, u.amount, u.minOut];
 const uaTuple = (s) => [
@@ -121,6 +150,7 @@ const CONF = {
   ZetherTransferCompact: (m) => [zMulti(m.args), m.proof],
   ZetherUnshield: (m) => [zBurn(m.args), m.amount, m.recipient, m.proof],
   ZetherUnshieldUnwrap: (m) => [zBurn(m.args), uw(m.unwrap), m.proof],
+  ZetherPayWithTax: (m) => [zTaxPay(m.args), m.proof],
   RollOverSigned: (m, x) => [m.ua, m.expectedPendingSeq, m.validUntilBlock, uaTuple(x.ownerSig)],
   SetRollOverMode: (m, x) => [m.ua, m.rollOverMode, m.validUntilBlock, uaTuple(x.ownerSig)],
   // the router's `setGrant`: the nested terms are the call's tuple (governance spec §3.2)

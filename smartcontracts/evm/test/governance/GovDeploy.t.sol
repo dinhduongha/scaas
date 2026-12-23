@@ -295,14 +295,14 @@ contract GovDeployTest is Test {
             IFactoryToken.Env memory b = envClosure(
                 f.tokenEnvOf(IOpenFactory.TokenKind(2 + i), 1), f.implementationOf(IOpenFactory.TokenKind(2 + i), 1)
             );
-            // the base kind's env libraries (DeployBase's order), `RegulatedLib` and `ZetherTaxLib`: the closure as a set
+            // the base kind's env libraries (DeployBase's order), `RegulatedLib`, `ConfTaxLib` and `ZetherTaxLib`: the closure as a set
             address[] memory want = closureLibs(k);
             assertEq(e.libs.length, want.length, "link closure");
             for (uint256 j; j < b.libs.length; ++j) {
                 assertEq(e.libs[j], b.libs[j], "the base kind's closure");
             }
             assertEq(e.libs[b.libs.length], address(RegulatedLib), "RegulatedLib");
-            assertEq(e.libs[b.libs.length + 1], address(ZetherTaxLib), "ZetherTaxLib");
+            assertEq(e.libs[b.libs.length + 2], address(ZetherTaxLib), "ZetherTaxLib");
             for (uint256 j; j < want.length; ++j) {
                 bool found;
                 for (uint256 m; m < e.libs.length; ++m) {

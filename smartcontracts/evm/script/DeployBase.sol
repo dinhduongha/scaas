@@ -2031,10 +2031,10 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         if (underlying) (l[7], l[8]) = (address(WrappedLib), address(ZetherWrappedLib));
     }
 
-    /// @notice The closure of kinds 10 and 11: the base kind's, `RegulatedLib`, and `ZetherTaxLib` last (ZTX-0025; the face's
-    ///         and module Z's link reference; it links `ZetherLib`).
+    /// @notice The closure of kinds 10 and 11: the base kind's, `RegulatedLib`, `ConfTaxLib`, and `ZetherTaxLib` last
+    ///         (ZTX-0025; the face's and module Z's link reference; it links `ZetherLib`).
     function _zetherRegulatedLibs(bool underlying) internal view returns (address[] memory l) {
-        address[] memory r = withRegulatedLib(_zetherLibs(underlying));
+        address[] memory r = withConfTaxLib(_zetherLibs(underlying));
         l = new address[](r.length + 1);
         for (uint256 i; i < r.length; ++i) {
             l[i] = r[i];

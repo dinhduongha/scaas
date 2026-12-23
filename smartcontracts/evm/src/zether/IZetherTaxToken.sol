@@ -39,12 +39,56 @@ interface IZetherTaxToken {
         uint64 kemVersionTax;
     }
 
+    /// @notice ZTX-0023: what state keeps of a landed taxed payment beside its record `R` (`transferEntry`) and the sender's
+    ///         memo. `taxClass` 0: no taxed payment. `fromUA` and `sendCounter` (before the increment) hash to the
+    ///         `entryRef`; `envelopePayee`, `envelopeTax`: whether that envelope is present; `envelopeData`: the contract
+    ///         that holds them. Never the words the class had.
+    struct TaxedEntry {
+        bytes32 fromUA;
+        uint64 sendCounter;
+        uint8 taxClass;
+        bool feeLeg;
+        bool auditorOn;
+        bool envelopePayee;
+        bool envelopeTax;
+        bytes32 payId;
+        address envelopeData;
+    }
+
+    /// @notice A taxed payment landed (ZTX-0024): the public fee is its one amount. `feePayee` 0: no hidden fee leg.
+    event ConfidentialPaymentTaxed(
+        bytes32 indexed entryRef,
+        bytes32 indexed fromUA,
+        bytes32 indexed payee,
+        bytes32 taxAccount,
+        bytes32 feePayee,
+        bytes32 beneficiary,
+        uint256 fee,
+        uint64 sendCounter,
+        bytes32 payId,
+        uint8 taxClass
+    );
+
     /// @notice A present envelope that is not 1,680 bytes long; `role` 0 the payee's, 1 the tax account's.
     error PayEnvelopeLength(uint8 role, uint256 length);
     /// @notice An envelope on a payment whose `payId` is 0.
     error PayEnvelopeWithoutPayId();
     /// @notice `ua` has no `zether-pool` payment KEM record of `version` in the registry.
     error PayEnvelopeNoKey(bytes32 ua, uint64 version);
+
+    /// @notice ZTX-0020: pays `t.net` to the payee and `t.tax` to its tax account in one proof, and `t.relayFee` to a fee
+    ///         payee when the call has that leg; returns the `entryRef`. The proof is the only authority; relayed by the
+    ///         signed overload, `mtxExecute` or `executeMetaTransaction`, never in a batch. One stored form.
+    function mtxConfidentialPayWithTax(ZetherTaxPay calldata t, bytes calldata proof)
+        external
+        returns (bytes32 entryRef);
+
+    /// @notice The record of the taxed payment `entryRef` (every field 0 for any other).
+    function taxedEntry(bytes32 entryRef) external view returns (TaxedEntry memory);
+    /// @notice The envelope of `role` (0 the payee's, 1 the tax account's) and its KEM version; empty and 0 without one.
+    function payEnvelope(bytes32 entryRef, uint8 role) external view returns (bytes memory envelope, uint64 kemVersion);
+    /// @notice The taxed payment whose leg was credit number `pendingSeq` of `ua`; 0 for any other credit.
+    function taxedCreditAt(bytes32 ua, uint64 pendingSeq) external view returns (bytes32 entryRef);
 
     /// @notice The id of `Z_TX_TAX` (ZTX-0010), from the release's taxed verifier.
     function proofSystemIdTax() external view returns (bytes32);

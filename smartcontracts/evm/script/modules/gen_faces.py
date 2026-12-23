@@ -254,7 +254,12 @@ W3ZC_ERRORS = [
 
 # The taxed confidential payment's configuration (PTX-0005 to PTX-0008; `ConfTaxLib`, `IConfidentialTax`): what the kinds
 # that offer it raise and emit
-CONF_TAX = ("NormalPqzRegulatedToken", "WrappedPqzRegulatedToken")
+CONF_TAX = (
+    "NormalZetherRegulatedToken",
+    "WrappedZetherRegulatedToken",
+    "NormalPqzRegulatedToken",
+    "WrappedPqzRegulatedToken",
+)
 CONF_TAX_EVENTS = [
     f"    event {e};"
     for e in [
@@ -277,7 +282,7 @@ CONF_TAX_ERRORS = [
     ]
 ]
 
-# The taxed payment from the confidential balance (ZTX-0020 to ZTX-0025; `ZetherTaxLib`, `IZetherTaxToken`): what it raises
+# The taxed payment from the confidential balance (ZTX-0020 to ZTX-0025; `ZetherTaxLib`, `IZetherTaxToken`): what it raises and emits
 ZETHER_TAX = ("NormalZetherRegulatedToken", "WrappedZetherRegulatedToken")
 ZETHER_TAX_ERRORS = [
     f"    error {e};"
@@ -285,7 +290,14 @@ ZETHER_TAX_ERRORS = [
         "PayEnvelopeLength(uint8 role, uint256 length)",
         "PayEnvelopeWithoutPayId()",
         "PayEnvelopeNoKey(bytes32 ua, uint64 version)",
+        "ConfTaxNotConfigured()",
+        "TaxTermsMismatch()",
+        "TaxAccountMismatch(bytes32 expected, bytes32 got)",
+        "FeeFloorMismatch()",
     ]
+]
+ZETHER_TAX_EVENTS = [
+    "    event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee, bytes32 taxAccount, bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId, uint8 taxClass);"
 ]
 
 
@@ -320,6 +332,7 @@ def abi_iface(k):
         ev += CONF_TAX_EVENTS
     if k in ZETHER_TAX:
         er += ZETHER_TAX_ERRORS
+        ev += ZETHER_TAX_EVENTS
     return (
         f"""
 /// @notice The events and errors of `{k}` before the split (d142b57c) that its core does not declare: the face's ABI lists them
