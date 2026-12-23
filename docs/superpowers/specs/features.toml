@@ -279,6 +279,7 @@ plans = [
   "2026-10-20-pqz-state-redesign.md",
   "2026-11-04-ua-mtx-merge.md",
   "2026-11-17-set-auditor.md",
+  "2026-12-23-pqz-msig-opening.md",
 ]
 rules = ["contracts/pq-zero-knowledge.md"]
 note = "A:e = the early runs of audit units 10 and 11 (`pqz-core`, 2026-12-02). Key versions and proof path: in the ua-mtx-merge plan (3g, 3h); state redesign part B replaced by the set `n2304-kmax4096`"

@@ -15,40 +15,50 @@ properties, following the neighbouring code.
 **Status:** PLAN (2026-12-23). UNAUDITED. Written by Fable under the controller's convergence call of that day; not
 yet reviewed. The plan's review rereads the spec parts each task builds.
 
-**Starts after** (neither is in `dev`): the single-key debits and rollover on opening tokens in `ua-rs` (branch
-`pqz-opening-debits`), and the checked member call of [CLI-SGN-0088](../../decisions/CLI-SGN-0088.md). A task that
-finds either missing stops; it builds no stand-in.
+**One round with the debits** (owner 2026-12-23): this plan continues the task of the single-key debits and rollover
+on opening tokens in `ua-rs`, on its branch `pqz-opening-debits`, as tasks M1 to M10 after that task's commit 6; one
+branch, one three-way review for both. Where that task refuses an `msig` and the spec allows one, the task here
+replaces the refusal and its test becomes a control (MOK-0011): the `msig` recipient of op 1 (its commit 1), the
+`msig` signer of a `PqzAuth` and of a rollover (its commits 3 and 4), and the held key on an opening token, which
+serves the held handle while the registry-class facade and `reconstruct_pqz_seed`'s built entry still refuse it
+(MOK-0003, MOK-0005). The checked member call of [CLI-SGN-0088](../../decisions/CLI-SGN-0088.md) must exist first: a
+task that finds it missing stops and builds no stand-in.
 
 **Scope.** `clients/ua-rs` and `clients/scaas-sdk`, with what the spec's tests of those two require beside them:
 `clients/clientkeys` (MOK-0002's derivation and the containers' digests, §11), `smartcontracts/vectors/pqz/`
 (generated, then checked) and forge measurement rows (MOK-0016). No file under `smartcontracts/evm/src/` changes
 (MOK-0016), nothing in the node, no binding (their own round, §11). `offchain-shared` stays refused (MOK-0015): only
-its known answers are built.
+its known answers are built. M9 needs the SDK's own part of the opening tokens (its reads, `prepare` / `submit`),
+which the debits task leaves to the SDK's round: M9 runs where that part exists and is otherwise carried to it,
+said so in the round's summary.
 
-**Reuse, no new layer.** The held key (`facade/pqz.rs` `install` / `held`, `KeyId::PqzHeld`, the manifest's `pqzHeld`,
-the `pqz-held:` vault), the store's arena and lease, `PqzKeyHandle` (`pqz3k/handle.rs`) with every gate it has, the
-backup (`facade/pqz_backup.rs`, `Wallet::reconstruct_pqz_seed`, share format `v: 1` byte for byte), the sealed
-container (`wallet/seal.rs`), the stored KEM record check, the debits round's proving calls, CLI-SGN-0088's checked
-call, the SDK's agreed read (ARCH-POS-0015's majority option).
+**Reuse, no second builder.** From the debits task: its one `Sealer`, the sender's step and the proving calls of op 1,
+burn and refresh (the migration is its op 1), its signing call's terms and digest, its rollover call fed by the handle's
+own outcomes (a skip no caller can make), the verified record of each reader, the matrix wallet and the on-chain run. A
+task here calls them on the held handle and adds only the container, the cosigner's side and the rules below. Already
+built: the held key (`facade/pqz.rs` `install` / `held`, `KeyId::PqzHeld`, the manifest's `pqzHeld`, the `pqz-held:`
+vault), the store's arena and lease, `PqzKeyHandle` (`pqz3k/handle.rs`) with every gate it has, the backup
+(`facade/pqz_backup.rs`, `Wallet::reconstruct_pqz_seed`, share format `v: 1` byte for byte), the sealed container
+(`wallet/seal.rs`), the stored KEM record check, the debits round's proving calls, CLI-SGN-0088's checked call, the
+SDK's agreed read (ARCH-POS-0015's majority option).
 
 **Rules that do not bend here.** No decryption oracle (ARCH-POS-0013; spec §9): no entry takes a credit's bytes and
 an outcome from a second party. No entry returns `seed32` or the opening secret; they leave only as shares. Every
 refusal is fail closed: a named error, nothing sealed or signed, key counters at 0. A cosigner's call uses no secret of
 the group. Explicit parameters: a container names its fields; no packed bytes.
 
-**Gates.** Per task: the task's tests, then `scripts/capped cargo test` and
-`scripts/capped cargo clippy --all-targets -- -D warnings` in the crate touched, foreground; its mutants through
-`scripts/mutant_guard.py` (each mutant turns a named test red, the positive control stays green); `clientkeys`
-`npm test` when it is touched; the vectors' generator then its `--check` when a row is added. No timing or gas
-calibration. Round end, once, on the final tree: the full CI run (`gh workflow run ci.yml --ref <branch> -f
-full=ci-full`), and on the machine only what CI does not run: the on-chain run (matrix.sh) rows of T10. If a task must
-change `pqz-core/ffi/src` to reach the keyless verification, the affected `pqz-core` steps run with it and the
-`pqz-gate.yml` post-check is asked once, on the final core tree. Format check over every language before a push.
-Agents commit locally and do not merge or push.
+**Gates.** Per task: the task's tests, then `scripts/capped cargo test` and `scripts/capped cargo clippy --all-targets
+-- -D warnings` in the crate touched, foreground; its mutants through `scripts/mutant_guard.py` (each mutant turns a
+named test red, the positive control stays green); `clientkeys` `npm test` when it is touched; the vectors' generator
+then its `--check` when a row is added. No timing or gas calibration. Round end, once, on the final tree: the full CI
+run (`gh workflow run ci.yml --ref <branch> -f full=ci-full`), and on the machine only what CI does not run: the
+on-chain run (matrix.sh), once for both parts of the round. If a task must change `pqz-core/ffi/src` to reach the
+keyless verification, the affected `pqz-core` steps run with it and the `pqz-gate.yml` post-check is asked once, on the
+final core tree. Format check over every language before a push. Agents commit locally and do not merge or push.
 
 ---
 
-## T1 — The opening secret's derivation and its known answers (MOK-0002)
+## M1 — The opening secret's derivation and its known answers (MOK-0002)
 
 - **Files:** `clients/ua-rs/src/pqz3k.rs`; `clients/clientkeys/src/pqzopen.js`; `smartcontracts/vectors/pqz/` (its
   generator and the single-key opening KEM rows' file); the readers of those rows in both.
@@ -59,7 +69,7 @@ Agents commit locally and do not merge or push.
 - [ ] Mutant: the token dropped from the `info`.
 - [ ] Gate: `ua-rs` tests and clippy, `clientkeys` `npm test`, the vectors' `--check`.
 
-## T2 — The draw, the registration state, the payloads (MOK-0001)
+## M2 — The draw, the registration state, the payloads (MOK-0001)
 
 - **Files:** `clients/ua-rs/src/facade/pqz.rs`, `src/pqz3k/handle.rs`, `src/wallet/{mod,manifest,store}.rs`.
 - **Properties:** one entry draws `seed32` from the OS generator inside the store, installs it as a held key and lists
@@ -69,7 +79,7 @@ Agents commit locally and do not merge or push.
 - [ ] Tests and mutants: all of MOK-0001's.
 - [ ] Gate: `ua-rs` tests and clippy.
 
-## T3 — The held handle and its one use (MOK-0003 proposer side, MOK-0014)
+## M3 — The held handle and its one use (MOK-0003 proposer side, MOK-0014)
 
 - **Files:** `clients/ua-rs/src/pqz3k/handle.rs`, `src/facade/pqz.rs`, `src/wallet/mod.rs`, `src/pqz/` (the proof
   path's lookup).
@@ -85,7 +95,7 @@ Agents commit locally and do not merge or push.
 - [ ] Mutants: MOK-0003's that name the proposer, the comparison, the manifest's mark and the read; MOK-0014's.
 - [ ] Gate: `ua-rs` tests and clippy.
 
-## T4 — The backup around the unchanged format (MOK-0005, MOK-0004)
+## M4 — The backup around the unchanged format (MOK-0005, MOK-0004)
 
 - **Files:** `clients/ua-rs/src/facade/pqz_backup.rs`, `src/pqz3k/handle.rs`, `src/wallet/{mod,manifest}.rs`.
 - **Properties:** item 1, the held handle's entry inside its lease, recipients from an agreed read of the structure in
@@ -100,7 +110,7 @@ Agents commit locally and do not merge or push.
   `rebuilder_is_warned_to_rotate` and the mutant "an entry that seals the opening secret to a member".
 - [ ] Gate: `ua-rs` tests and clippy; the `v: 1` known answers unchanged, byte for byte.
 
-## T5 — Credits, the rollover and its marks (MOK-0006, MOK-0007)
+## M5 — Credits, the rollover and its marks (MOK-0006, MOK-0007)
 
 - **Files:** `clients/ua-rs/src/pqz3k/handle.rs`, `src/facade/pqz.rs`, `src/wallet/{seal,sign}.rs`, the checked member
   call's file (CLI-SGN-0088's round).
@@ -111,7 +121,7 @@ Agents commit locally and do not merge or push.
 - [ ] Tests and mutants: all of MOK-0006's and MOK-0007's, and §9's `no_entry_takes_foreign_credit_bytes`.
 - [ ] Gate: `ua-rs` tests and clippy.
 
-## T6 — Debits: the proposal and the cosigner's checks (MOK-0009, MOK-0010, MOK-0011; MOK-0003 cosigner side)
+## M6 — Debits: the proposal and the cosigner's checks (MOK-0009, MOK-0010, MOK-0011; MOK-0003 cosigner side)
 
 - **Files:** `clients/ua-rs/src/pqz3k/handle.rs`, `src/pqz/`, `src/wallet/{seal,kem}.rs`, the checked member call's
   file; `clients/ua-rs/Cargo.toml` only if the keyless verification of `pqz-ffi` is not yet linked.
@@ -124,11 +134,12 @@ Agents commit locally and do not merge or push.
   a verification that could not run is `NOT_CHECKED`. A cosigner of a shield to the group's own record reads that the
   current version has its proof stored and is `latest`, and is shown the word. The debits round's two refusals end;
   `PqzTaxAuth` for an `msig` on an opening token stays refused at the call and in the SDK's assembly.
-- [ ] Tests and mutants: all of MOK-0009's, MOK-0010's and MOK-0011's `ua-rs` rows; the cosigner rows and mutants of
-  `no_value_under_unadmitted_version`; `cosigner_wallet_holds_no_group_secret` (MOK-0004).
+- [ ] Tests and mutants: all of MOK-0009's, MOK-0010's and MOK-0011's `ua-rs` rows (the debits task's `msig` refusal
+  tests and their mutants turn into controls; its single-key and `msig` auditor controls stay); the cosigner rows and
+  mutants of `no_value_under_unadmitted_version`; `cosigner_wallet_holds_no_group_secret` (MOK-0004).
 - [ ] Gate: `ua-rs` tests and clippy; the affected `pqz-core` steps if `pqz-core/ffi/src` changes.
 
-## T7 — An own part whose tag fails (MOK-0017)
+## M7 — An own part whose tag fails (MOK-0017)
 
 - **Files:** `clients/ua-rs/src/pqz3k/handle.rs`, `src/facade/pqz.rs`, `src/wallet/mod.rs` (the kept containers, outside
   the backup payload).
@@ -139,7 +150,7 @@ Agents commit locally and do not merge or push.
 - [ ] Tests and mutants: all of MOK-0017's.
 - [ ] Gate: `ua-rs` tests and clippy.
 
-## T8 — Changes of the group, the record and the rotation (MOK-0012, MOK-0013)
+## M8 — Changes of the group, the record and the rotation (MOK-0012, MOK-0013)
 
 - **Files:** `clients/ua-rs/src/pqz3k/handle.rs`, `src/facade/pqz.rs`, `src/wallet/{mod,manifest}.rs`, the checked
   member call's file.
@@ -150,10 +161,10 @@ Agents commit locally and do not merge or push.
   hashes come from the proposer's own held key; the cosigner's call requires a listed signer, verifies `R_REG` keyless
   under `PQZL_ID` against `pqzPopHash`, shows the proposer and the word, and keeps the proof outside the backup until
   state stores it; the migration starts only on a `current` new version with an admitted handle.
-- [ ] Tests and mutants: all of MOK-0012's and MOK-0013's `ua-rs` rows (the forge row is T10's).
+- [ ] Tests and mutants: all of MOK-0012's and MOK-0013's `ua-rs` rows (the forge row is M10's).
 - [ ] Gate: `ua-rs` tests and clippy.
 
-## T9 — The SDK (§11 L4)
+## M9 — The SDK (§11 L4)
 
 - **Files:** `clients/scaas-sdk/src/confidential/`, `src/account/`, `src/error.rs`, `src/text.rs`.
 - **Properties:** every read the rules call agreed is the majority option with at least three nodes, a named refusal
@@ -169,12 +180,13 @@ Agents commit locally and do not merge or push.
 - [ ] Mutants: the operator's signature counted above its weight in the assembly; the taxed payment's refusal dropped.
 - [ ] Gate: `scaas-sdk` tests and clippy.
 
-## T10 — Vectors, forge rows, the on-chain run, the texts
+## M10 — Vectors, forge rows, the on-chain run, the texts
 
 - **Files:** `smartcontracts/vectors/pqz/` (generator and rows: the three proposal containers, the backup and link
-  payloads of a held opening seed), every signer's reader of those rows; `smartcontracts/evm/test/pqz/` (rows only);
-  the on-chain run's script; `docs/clients/signers-clientkeys.md`, `docs/contracts/pq-zero-knowledge.md`,
-  `docs/decisions/{CTR-PQZ-0037,CLI-SGN-0047,CLI-SGN-0089}.md`, `TODO.md` with a carrying commit.
+  payloads of a held opening seed), every signer's reader of those rows; `smartcontracts/evm/test/pqz/` (rows only); the
+  matrix wallet and the on-chain run's script of the debits task's commit 6; `docs/clients/signers-clientkeys.md`,
+  `docs/contracts/pq-zero-knowledge.md`, `docs/decisions/{CTR-PQZ-0037,CLI-SGN-0047,CLI-SGN-0089}.md`, `TODO.md` with a
+  carrying commit.
 - **Properties:** the rows are generated, then read by `ua-rs` and `clientkeys`; the forge rows measure and change
   nothing: a signed rollover with marks on stale version 1, current 2, is accepted; an op 1 with the auditor on an
   opening token and a signed rollover of `ROLL_MAX` entries with marks, signed by the largest `msig` the registry's
@@ -189,6 +201,7 @@ Agents commit locally and do not merge or push.
 
 ## Order
 
-T1, then T2, T3, T4 in order (each needs the one before). T5, T6 and T8 need T3 and T4; T7 needs T6. T9 follows the
-`ua-rs` entries it calls and may start on T5. T10 last. One writer per file at a time: T5 to T8 share
-`pqz3k/handle.rs` and the checked call's file, so they run one after another unless their edits are split by entry.
+After the debits task's commit 6. M1, then M2, M3, M4 in order (each needs the one before). M5, M6 and M8 need M3 and
+M4; M7 needs M6. M9 follows the `ua-rs` entries it calls and may start on M5. M10 last. One writer per file at a time:
+M5 to M8 share `pqz3k/handle.rs` and the checked call's file, so they run one after another unless their edits are split
+by entry.
