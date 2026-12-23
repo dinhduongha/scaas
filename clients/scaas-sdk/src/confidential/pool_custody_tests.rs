@@ -10,7 +10,10 @@
 use super::*;
 use crate::confidential::pool::rows_tests::{bytes, load};
 use crate::confidential::pool::{open_set, spend};
+use crate::confidential::pool_store::by_id::shelf;
 use crate::confidential::pool_store::tests::{with_seed, Recording};
+use crate::confidential::pool_store::Scope;
+use crate::Sdk;
 use scaas_ua::wallet::{KeyRef, Network, SignRequest};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
@@ -104,8 +107,11 @@ async fn cosigner(c: &Value) -> Cosigner {
 }
 
 impl Cosigner {
+    async fn at(&self, g: &Group) -> Shelf<'_> {
+        shelf(&self.sdk, &self.seed, &Scope::Ua { ua: g.msig }).await
+    }
     async fn check(&self, g: &Group, q: &Asked, a: &Value) -> Result<ZetherAnonCustody, SdkError> {
-        check(&self.sdk, &self.seed, &self.h, g, q, a).await
+        check(&self.at(g).await, &self.h, g, q, a).await
     }
     /// The approval of version `version`'s record, the one `a` attests.
     async fn approve(&self, c: &Value, version: u64, a: &Value) -> Result<(), SdkError> {
@@ -113,7 +119,8 @@ impl Cosigner {
             version,
             digest: w(&a["recordDigest"]),
         };
-        approve_version(&self.sdk, &self.seed, &self.h, &group(c, &json!({})), &q, a).await
+        let g = group(c, &json!({}));
+        approve_version(&self.at(&g).await, &self.h, &g, &q, a).await
     }
 }
 
@@ -238,7 +245,7 @@ async fn custody_kept_for_the_landed_version() {
         version: 1,
         digest: w(&kb["recordDigest"]),
     };
-    let r = approve_version(&me.sdk, &me.seed, &me.h, &g, &q, &ka).await;
+    let r = approve_version(&me.at(&g).await, &me.h, &g, &q, &ka).await;
     assert_eq!(r.unwrap_err().code(), "CustodyAttestationRefused");
 }
 

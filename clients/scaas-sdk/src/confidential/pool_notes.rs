@@ -23,7 +23,7 @@
 //! - **Coverage.** Per verified payment KEM version, the delivery prefix processed and the digest of the records tried
 //!   (ARCH-POS-0031), committed with the lines after the whole range succeeded; a failed run commits nothing.
 
-use super::pool::{on_handle, spend, Door};
+use super::pool::{on_handle, open_set, spend, Door};
 use super::pool_asp::{classify, parse, AspList, LabelState};
 use super::pool_read::{
     accepts, asp_window_at_head, change_index, final_scan, node_fault, Pages, TransferWords, Words,
@@ -34,8 +34,8 @@ use super::pool_scan::{
     Roots, Span,
 };
 use super::pool_store::{
-    checkpoint, commit, get, kept_pages, lines_digest, names, put, Checkpoint, Commit, Kept, Name,
-    Scope,
+    commit, get, kept_pages, labels, labels_item, lines_digest, put, stored, Checkpoint, Commit,
+    Kept, Name, Scope, Shelf, Stored,
 };
 use crate::vault::OpenSeed;
 use crate::{Sdk, SdkError};
@@ -122,7 +122,7 @@ enum Got {
 struct On<'a, H> {
     h: &'a H,
     tier: Tier,
-    scope: Scope,
+    at: Shelf<'a>,
     chain_uid: W,
     ua: W,
     token: [u8; 20],
@@ -131,6 +131,8 @@ struct On<'a, H> {
     y: Option<Vec<u8>>,
 }
 
+/// ZAP-0074's record type of a scan's checkpoint (the type encoding is the plan's).
+const CKPT_RECORD: u8 = 9;
 /// ZAP-0074's record type of a deposit's public data.
 const DEPOSIT_RECORD: u8 = 1;
 /// ZAP-0074's record type of a line's public outputs (its Change of 2026-12-22 (6)); a received credit is kept under it
@@ -340,6 +342,26 @@ fn open<H: Door, T: serde::de::DeserializeOwned>(
     serde_json::from_slice(&plain).map_err(|_| SdkError::VaultFormat)
 }
 
+/// A sealed text that does not open or is no such record: what the store holds is not what was kept.
+fn store_fault(e: &SdkError) -> bool {
+    matches!(e.code(), "Aead" | "Argument" | "VaultFormat")
+}
+
+/// The checkpoint of `on`'s tier in `of`, if it opens and the names kept in clear are those it was kept with; else a
+/// discarded one (ZAP-0078: a store fault rereads from position 0).
+fn checkpoint<H: Door>(on: &On<'_, H>, of: &Stored<'_>) -> Result<Option<Checkpoint>, SdkError> {
+    let Some(sealed) = of.checkpoint(on.tier.name()) else {
+        return Ok(None);
+    };
+    let c: Checkpoint = match open(on.h, CKPT_RECORD, sealed) {
+        Ok(c) => c,
+        Err(e) if store_fault(&e) => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    let names = of.digest([].iter(), [].iter())?;
+    Ok(Some(c).filter(|c| c.names_digest == names))
+}
+
 fn amount(v: &Value) -> ZetherAnonAmount {
     let n = |x: &Value| x.as_u64().map(|a| a.to_string()).unwrap_or_default();
     match v {
@@ -445,18 +467,16 @@ fn evidence(prev: Option<&String>, p: &Pages, skip: usize) -> String {
     crate::text::hex(&scaas_ua::keccak256(&b))
 }
 
-/// Every kept credit of `scope`, by its nullifier.
+/// Every kept credit of `of`, by its nullifier.
 async fn credits<H: Door>(
-    sdk: &Sdk,
-    seed: &str,
-    scope: &Scope,
+    of: &Stored<'_>,
     h: &H,
 ) -> Result<BTreeMap<String, ZetherAnonCredit>, SdkError> {
     let mut out = BTreeMap::new();
-    for n in names(sdk, seed, scope).await? {
+    for n in of.names()? {
         if matches!(&n, Name::Record { kind, key } if *kind == LINE_RECORD && key.starts_with(CREDIT))
         {
-            if let Some(sealed) = get(sdk, seed, scope, &n).await? {
+            if let Some(sealed) = of.get(&n).await? {
                 let c: ZetherAnonCredit = open(h, LINE_RECORD, &sealed)?;
                 out.insert(c.nf.clone(), c);
             }
@@ -634,12 +654,11 @@ impl State {
     /// The lines `all` names, with their records' and entries' texts. `None`: a record or an entry is missing or does not
     /// open, a store fault.
     async fn load<H: Door>(
-        sdk: &Sdk,
-        seed: &str,
         on: &On<'_, H>,
+        of: &Stored<'_>,
         all: &BTreeSet<Name>,
     ) -> Result<Option<State>, SdkError> {
-        let (scope, kind) = (&on.scope, on.tier.kind());
+        let kind = on.tier.kind();
         let mut out = State::new(on.tier);
         for n in all {
             let root = match n {
@@ -651,19 +670,17 @@ impl State {
             let Some(root) = root else {
                 continue;
             };
-            let Some(sealed) = get(sdk, seed, scope, n).await? else {
+            let Some(sealed) = of.get(n).await? else {
                 return Ok(None);
             };
             let l: Line = match open(on.h, kind, &sealed) {
                 Ok(l) => l,
-                Err(e) if matches!(e.code(), "Aead" | "Argument" | "VaultFormat") => {
-                    return Ok(None)
-                }
+                Err(e) if store_fault(&e) => return Ok(None),
                 Err(e) => return Err(e),
             };
             out.texts.insert(n.clone(), sealed);
             if let Some(e) = l.entry_name(root) {
-                let Some(t) = get(sdk, seed, scope, &e).await? else {
+                let Some(t) = of.get(&e).await? else {
                     return Ok(None);
                 };
                 out.texts.insert(e, t);
@@ -883,8 +900,8 @@ pub(crate) async fn scan(
     r: &ZetherAnonScanRequest,
     versions: &[u64],
 ) -> Result<ZetherAnonNotes, SdkError> {
-    let (_set, h, key) = own(sdk, r)?;
-    scan_on(sdk, r, &spending(sdk, r, &h, key)?, versions).await
+    let (set, h, key) = own(sdk, r)?;
+    scan_on(sdk, r, &spending(sdk, r, &set, &h, key)?, versions).await
 }
 
 /// ZAP-0077's `zether_anon_import_opening` on the spend handle: [`import_on`].
@@ -894,8 +911,8 @@ pub(crate) async fn import_opening(
     versions: &[u64],
     opening: &str,
 ) -> Result<ZetherAnonNote, SdkError> {
-    let (_set, h, key) = own(sdk, r)?;
-    import_on(sdk, r, &spending(sdk, r, &h, key)?, versions, opening).await
+    let (set, h, key) = own(sdk, r)?;
+    import_on(sdk, r, &spending(sdk, r, &set, &h, key)?, versions, opening).await
 }
 
 /// Keeps the payment `paid` that landed at the leaf `at` for its resend.
@@ -907,9 +924,9 @@ async fn keep_paid(
     at: u64,
     paid: &Paid,
 ) -> Result<(), SdkError> {
-    let (_set, h, _) = own(sdk, r)?;
-    let text = seal(&h, PAID_RECORD, paid)?;
-    put(sdk, &r.seed, &scope_of(sdk, r)?.0, &paid_name(at), &text).await
+    let (set, h, _) = own(sdk, r)?;
+    let shelf = Shelf::of(sdk, &r.seed, &set, &scope_of(sdk, r)?.0)?;
+    put(&shelf, &paid_name(at), &seal(&h, PAID_RECORD, paid)?).await
 }
 
 /// ZAP-0077's `zether_anon_resend_opening` on the spend handle: the payment at the leaf `at`, by the request kept with it
@@ -921,9 +938,9 @@ pub(crate) async fn resend_opening(
     versions: &[u64],
     at: u64,
 ) -> Result<String, SdkError> {
-    let (_set, h, key) = own(sdk, r)?;
-    let on = spending(sdk, r, &h, key)?;
-    let sealed = get(sdk, &r.seed, &on.scope, &paid_name(at)).await?;
+    let (set, h, key) = own(sdk, r)?;
+    let on = spending(sdk, r, &set, &h, key)?;
+    let sealed = get(&on.at, &paid_name(at)).await?;
     let paid: Paid = open(&h, PAID_RECORD, &sealed.ok_or(SdkError::Argument)?)?;
     let ask = Ask::Resend { at, paid: &paid };
     match read(sdk, r, &on, versions, Some(ask)).await?.1 {
@@ -952,10 +969,11 @@ fn own(
     Ok((set, h, key))
 }
 
-/// The spend handle `h` as a scan's reader of `r`'s pool.
+/// The spend handle `h` of the open set `set` as a scan's reader of `r`'s pool.
 fn spending<'a>(
-    sdk: &Sdk,
+    sdk: &'a Sdk,
     r: &ZetherAnonScanRequest,
+    set: &Arc<OpenSeed>,
     h: &'a ZetherPoolSpend,
     key: Option<ZetherKey>,
 ) -> Result<On<'a, ZetherPoolSpend>, SdkError> {
@@ -963,7 +981,7 @@ fn spending<'a>(
     Ok(On {
         h,
         tier: Tier::Spend,
-        scope,
+        at: Shelf::of(sdk, &r.seed, set, &scope)?,
         chain_uid: h.chain_uid(),
         ua,
         token,
@@ -977,7 +995,7 @@ fn spending<'a>(
 /// handle finds the own hidden deposits and the received credits, their amounts `unknown`; none: neither is shown.
 /// `ua-rs` refuses a `y` that is not the UA's.
 fn view<'a>(
-    sdk: &Sdk,
+    sdk: &'a Sdk,
     r: &ZetherAnonScanRequest,
     h: &'a ZetherPoolViewHandle,
     y: Option<Vec<u8>>,
@@ -997,17 +1015,18 @@ fn view<'a>(
     if of != (ua, chain_uid, token) || r.account.is_some() {
         return Err(SdkError::Argument);
     }
+    let scope = Scope::View {
+        chain_uid,
+        ua,
+        token,
+        tier: if tier == Tier::Full { 2 } else { 1 },
+        version,
+    };
     Ok(On {
         h,
         tier,
         y: y.filter(|_| tier == Tier::Full),
-        scope: Scope::View {
-            chain_uid,
-            ua,
-            token,
-            tier: if tier == Tier::Full { 2 } else { 1 },
-            version: version.unwrap_or(0),
-        },
+        at: Shelf::of(sdk, &r.seed, &open_set(sdk, &r.seed)?, &scope)?,
         chain_uid,
         ua,
         token,
@@ -1135,15 +1154,16 @@ async fn attempt<H: Door>(
     let On {
         h,
         tier,
-        scope,
+        at,
         chain_uid,
         ua,
         token,
         key,
         y,
     } = on;
-    let (ckpt, base) = checkpoint(sdk, &r.seed, scope, tier.name()).await?;
-    let stored: BTreeSet<Name> = names(sdk, &r.seed, scope).await?.into_iter().collect();
+    let of = stored(at).await?;
+    let ckpt = checkpoint(on, &of)?;
+    let stored: BTreeSet<Name> = of.names()?.into_iter().collect();
     let all: Vec<Name> = stored.iter().cloned().collect();
     // the checkpoint with the lines and the kept pages it covers, or none of the three
     let mut from = None;
@@ -1153,10 +1173,11 @@ async fn attempt<H: Door>(
         None => false,
     };
     if let Some(c) = ckpt.filter(|c| !fresh && taken && (c.account || y.is_none())) {
-        if let Some(st) = State::load(sdk, &r.seed, on, &stored).await? {
-            let kept = kept_pages(sdk, &r.seed, scope, &all, c.next, c.spend).await?;
-            if let Some(k) = kept.filter(|_| st.digest().is_ok_and(|d| d == c.lines_digest)) {
-                from = Some((c, st, k));
+        if let Some(st) = State::load(on, &of, &stored).await? {
+            let kept = kept_pages(&of, &all, c.next, c.spend).await?;
+            let kept = kept.filter(|_| st.digest().is_ok_and(|d| d == c.lines_digest));
+            if let (Some(k), Some(x)) = (kept, labels(&of, c.excluded.as_ref()).await?) {
+                from = Some((c, st, k, x));
             }
         }
     }
@@ -1164,7 +1185,7 @@ async fn attempt<H: Door>(
     let covered = |c: &Checkpoint, v: u64| c.coverage.get(&coverage_key(v)) == Some(&c.delivery);
     let mark = match &from {
         None => None,
-        Some((c, _, _)) => {
+        Some((c, ..)) => {
             let mut m = c.mark()?;
             if !versions.iter().all(|v| covered(c, *v)) {
                 m.cursor.delivery = 0;
@@ -1179,15 +1200,15 @@ async fn attempt<H: Door>(
         NAMED_ASP => asp_window_at_head(sdk, &r.chain, &r.token).await?,
         _ => vec![],
     };
-    let (start, mut st, mut kept) = match from.filter(|_| p.resumed) {
-        Some((c, st, k)) => (Some(c), st, k),
-        None => (None, State::new(*tier), Kept::default()),
+    let (start, mut st, mut kept, was_excluded) = match from.filter(|_| p.resumed) {
+        Some((c, st, k, x)) => (Some(c), st, k, x),
+        None => (None, State::new(*tier), Kept::default(), BTreeSet::new()),
     };
     let before = st.lines.clone();
     let mut paid = BTreeMap::new();
     match &start {
         Some(c) => {
-            paid = credits(sdk, &r.seed, scope, *h).await?;
+            paid = credits(&of, *h).await?;
             // a live line is compared with the new records, a waiting one from its ordinal. An entry at or above the read's
             // leaf count is not yet visible: handed to no call, neither it nor its line changed
             let lines: Vec<(u64, W, u64)> = st
@@ -1228,7 +1249,7 @@ async fn attempt<H: Door>(
         if !root || (marked && start.is_some()) || !position(n).is_some_and(there) {
             continue;
         }
-        if let Some(t) = get(sdk, &r.seed, scope, n).await? {
+        if let Some(t) = of.get(n).await? {
             st.texts.insert(n.clone(), t.clone());
             boxed.push((n.clone(), t));
         }
@@ -1431,7 +1452,7 @@ async fn attempt<H: Door>(
     // the labels excluded as of this read (ZAP-0056 "Before showing"): the deposit records it holds, over the checkpoint's
     // unless it read them all again (another `assocEpoch`: an exclusion behind the cursor)
     let mut excluded = match (&p.assoc, &start) {
-        (Some(a), Some(c)) if a.start > 0 => c.excluded.clone(),
+        (Some(a), Some(_)) if a.start > 0 => was_excluded,
         _ => BTreeSet::new(),
     };
     excluded.extend(
@@ -1442,7 +1463,7 @@ async fn attempt<H: Door>(
             .map(|d| crate::text::hex(&d.label)),
     );
     // under `NAMED_ASP` the label's state over the lists held of the final block's window (ZAP-0026)
-    let (held, asp_refused) = asp_lists(sdk, r, scope, &p, &head_window, &all, &mut st).await?;
+    let (held, asp_refused) = asp_lists(r, &of, &p, &head_window, &all, &mut st).await?;
     for l in st.lines.values_mut() {
         let label = fld(&l.line, "label").as_str().unwrap_or_default();
         l.label = match p.mode {
@@ -1494,12 +1515,27 @@ async fn attempt<H: Door>(
     };
     let mut reads = start.as_ref().map(|c| c.reads.clone()).unwrap_or_default();
     reads.insert(p.by.clone());
+    // the labels beside the checkpoint, which names them by their hash: their count has no bound a record has
+    let label_item = (!excluded.is_empty()).then(|| labels_item(&excluded));
+    for n in &stored {
+        let current = label_item.as_ref().is_some_and(|(l, ..)| l == n);
+        if matches!(n, Name::Labels(_)) && !current {
+            st.remove(n.clone());
+        }
+    }
+    let excluded = label_item.map(|(n, text, hash)| {
+        if !stored.contains(&n) {
+            st.write(n, text);
+        }
+        hash
+    });
     let next = Checkpoint {
         account: y.is_some(),
         reads,
         last_delivery: p.deliveries.last().map(|(at, _)| *at).or(last),
         excluded,
         lines_digest: st.digest()?,
+        names_digest: of.digest(st.written.iter(), st.gone.iter())?,
         ..Checkpoint::of(&mark, coverage, ev)
     };
     let staged: Vec<(Name, String)> = st
@@ -1509,15 +1545,13 @@ async fn attempt<H: Door>(
         .collect();
     let removed: Vec<Name> = st.gone.intersection(&stored).cloned().collect();
     commit(
-        sdk,
-        &r.seed,
-        scope,
+        at,
         Commit {
             tier: tier.name(),
-            base,
+            base: of.base,
             staged: &staged,
             removed: &removed,
-            next,
+            next: &seal(*h, CKPT_RECORD, &next)?,
         },
     )
     .await?;
@@ -1534,9 +1568,8 @@ async fn attempt<H: Door>(
 /// head's (the latter for proving alone: [`classify`] reads the final window only, so at most a window of them beside it);
 /// a kept one of neither goes. With the places of the handed ones refused.
 async fn asp_lists(
-    sdk: &Sdk,
     r: &ZetherAnonScanRequest,
-    scope: &Scope,
+    of: &Stored<'_>,
     p: &Pages,
     head: &[W],
     all: &[Name],
@@ -1550,7 +1583,7 @@ async fn asp_lists(
             continue;
         };
         let text = match current(root) {
-            true => get(sdk, &r.seed, scope, n).await?,
+            true => of.get(n).await?,
             false => None,
         };
         let list = text
@@ -1626,8 +1659,8 @@ pub(crate) async fn notes(
     sdk: &Sdk,
     r: &ZetherAnonScanRequest,
 ) -> Result<ZetherAnonNotes, SdkError> {
-    let (_set, h, _) = own(sdk, r)?;
-    notes_on(sdk, r, &spending(sdk, r, &h, None)?).await
+    let (set, h, _) = own(sdk, r)?;
+    notes_on(sdk, r, &spending(sdk, r, &set, &h, None)?).await
 }
 
 async fn notes_on<H: Door>(
@@ -1635,9 +1668,10 @@ async fn notes_on<H: Door>(
     r: &ZetherAnonScanRequest,
     on: &On<'_, H>,
 ) -> Result<ZetherAnonNotes, SdkError> {
-    let (ckpt, _) = checkpoint(sdk, &r.seed, &on.scope, on.tier.name()).await?;
-    let all: BTreeSet<Name> = names(sdk, &r.seed, &on.scope).await?.into_iter().collect();
-    let st = State::load(sdk, &r.seed, on, &all).await?;
+    let of = stored(&on.at).await?;
+    let ckpt = checkpoint(on, &of)?;
+    let all: BTreeSet<Name> = of.names()?.into_iter().collect();
+    let st = State::load(on, &of, &all).await?;
     let held = match (ckpt, st) {
         (Some(c), Some(st)) if st.digest()? == c.lines_digest && held_to_policy(sdk, r, &c)? => {
             Some((c, st))
@@ -1655,10 +1689,7 @@ async fn notes_on<H: Door>(
     Ok(ZetherAnonNotes {
         block: Some(c.number),
         notes: st.lines.values().map(|l| note(on.tier, l)).collect(),
-        credits: credits(sdk, &r.seed, &on.scope, on.h)
-            .await?
-            .into_values()
-            .collect(),
+        credits: credits(&of, on.h).await?.into_values().collect(),
         asp_refused: vec![],
     })
 }

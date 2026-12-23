@@ -9,7 +9,9 @@
 )]
 use super::*;
 use crate::confidential::pool::spend;
+use crate::confidential::pool_store::by_id::shelf;
 use crate::confidential::pool_store::tests::{pool_of, with_seed, Recording};
+use crate::confidential::pool_store::Scope;
 use std::sync::Arc;
 
 const A: W = [0xa1; 32];
@@ -60,18 +62,19 @@ async fn two_confirmations_at_once_both_stay() {
     let listed = on(&[(uid, &[1, 2, 5])]);
     let (sdk, seed) = with_seed(Arc::new(Recording::default())).await;
     let (_set, h) = spend(&sdk, &seed, ua, uid, token).unwrap();
+    let at = shelf(&sdk, &seed, &Scope::Ua { ua }).await;
     // each names its own version alone, so neither confirms the other's as shared
     let (l2, l5) = (on(&[(uid, &[2])]), on(&[(uid, &[5])]));
     let (e2, e5) = ([e(&uid, &token, 2)], [e(&uid, &U, 5)]);
     let both = async {
-        let a = confirm(&sdk, &seed, &h, ua, &e2, &l2);
-        let b = confirm(&sdk, &seed, &h, ua, &e5, &l5);
+        let a = confirm(&at, &h, &e2, &l2);
+        let b = confirm(&at, &h, &e5, &l5);
         tokio::join!(a, b)
     };
     let (a, b) = within("two confirmations at once", both).await;
     a.unwrap();
     b.unwrap();
-    let kept = held(&sdk, &seed, &h, ua).await.unwrap();
+    let kept = held(&at, &h).await.unwrap();
     kept.may_issue(&uid, &token, 2).unwrap();
     kept.may_issue(&uid, &U, 5).unwrap();
     assert_eq!(kept.uses(&uid, &listed[&uid]).len(), 3);
@@ -86,8 +89,9 @@ async fn dedications_confirmed_and_kept() {
     let store = Arc::new(Recording::default());
     let (sdk, seed) = with_seed(store.clone()).await;
     let (_set, h) = spend(&sdk, &seed, ua, uid, token).unwrap();
+    let at = shelf(&sdk, &seed, &Scope::Ua { ua }).await;
     // restored from the seed: no request before the confirmation, none sent to the store
-    let before = held(&sdk, &seed, &h, ua).await.unwrap();
+    let before = held(&at, &h).await.unwrap();
     for v in [1, 2] {
         let r = before.may_issue(&uid, &token, v);
         assert_eq!(
@@ -96,30 +100,26 @@ async fn dedications_confirmed_and_kept() {
             "before the confirmation"
         );
     }
-    let bad = confirm(&sdk, &seed, &h, ua, &[e(&uid, &token, 3)], &listed).await;
+    let bad = confirm(&at, &h, &[e(&uid, &token, 3)], &listed).await;
     assert_eq!(code(bad), "Argument");
-    assert_eq!(held(&sdk, &seed, &h, ua).await.unwrap(), Held::default());
+    assert_eq!(held(&at, &h).await.unwrap(), Held::default());
     let first = [e(&uid, &token, 2)];
-    let got = within(
-        "a confirmation",
-        confirm(&sdk, &seed, &h, ua, &first, &listed),
-    );
+    let got = within("a confirmation", confirm(&at, &h, &first, &listed));
     let got = got.await.unwrap();
-    assert_eq!(held(&sdk, &seed, &h, ua).await.unwrap(), got, "kept");
+    assert_eq!(held(&at, &h).await.unwrap(), got, "kept");
     got.may_issue(&uid, &token, 2).unwrap();
     // a further version, confirmed beside the first; not the token of the first in clear in the store
     let more = on(&[(uid, &[1, 2, 5])]);
-    let two = confirm(&sdk, &seed, &h, ua, &[e(&uid, &U, 5)], &more)
-        .await
-        .unwrap();
+    let two = confirm(&at, &h, &[e(&uid, &U, 5)], &more).await.unwrap();
     two.may_issue(&uid, &token, 2).unwrap();
     two.may_issue(&uid, &U, 5).unwrap();
     assert!(!store.holds_in_clear(&U), "the list sealed");
     // an empty list on another device of the seed
     let (sdk, seed) = with_seed(Arc::new(Recording::default())).await;
     let (_set, h) = spend(&sdk, &seed, ua, uid, token).unwrap();
-    assert_eq!(held(&sdk, &seed, &h, ua).await.unwrap(), Held::default());
-    let none = confirm(&sdk, &seed, &h, ua, &[], &listed).await.unwrap();
+    let at = shelf(&sdk, &seed, &Scope::Ua { ua }).await;
+    assert_eq!(held(&at, &h).await.unwrap(), Held::default());
+    let none = confirm(&at, &h, &[], &listed).await.unwrap();
     for v in [1, 2] {
         none.may_issue(&uid, &token, v).unwrap();
     }

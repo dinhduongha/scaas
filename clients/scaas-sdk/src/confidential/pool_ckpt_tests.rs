@@ -9,6 +9,9 @@
     clippy::panic
 )]
 
+use super::by_id::{
+    checkpoint, commit, get, kept_pages, names, put, remove, select, shelf, Clear as Commit,
+};
 use super::*;
 use crate::confidential::pool::spend;
 use crate::confidential::pool_read::tests::fake_chain::{block, Fake};
@@ -727,7 +730,7 @@ async fn checkpoint_survives_store_failure() {
         let s = sdk_on(f.clone()).await;
         let scope = Scope::Ua { ua: [4; 32] };
         prior(&s, &scope).await;
-        *fs.sync_fails_after.lock().unwrap() = Some(format!("zether-pool.{}.index", scope.key()));
+        *fs.sync_fails_after.lock().unwrap() = Some(shelf(&s, "main", &scope).await.index());
         let staged = entries(1, 3);
         let e = scan_commit(&s, &scope, &staged, ck(2)).await.unwrap_err();
         assert_eq!(e.code(), io(StoreError::Io).code());
@@ -806,6 +809,8 @@ async fn checkpoint_survives_profile_failure() {
         let (dir, core, part) = profile(&format!("seed-{same}"));
         let scope = Scope::Ua { ua: [5; 32] };
         let seeded = entries(0, 65_536);
+        let prefix = format!("{PREFIX}.{}.", scope.key(&[0; 4]));
+        let item = |n: &Name| format!("{prefix}{}.seeded", n.text().unwrap());
         let mut items: Vec<(String, Vec<u8>)> = seeded
             .iter()
             .map(|(n, v)| {
@@ -813,19 +818,20 @@ async fn checkpoint_survives_profile_failure() {
                     rev: 1,
                     v: v.clone(),
                 };
-                (
-                    item_name(&scope, n).unwrap(),
-                    serde_json::to_vec(&it).unwrap(),
-                )
+                (item(n), serde_json::to_vec(&it).unwrap())
             })
             .collect();
         let mut ix = Index {
             rev: 1,
-            names: seeded.iter().map(|(n, _)| n.text().unwrap()).collect(),
+            names: seeded
+                .iter()
+                .map(|(n, _)| (n.text().unwrap(), item(n)))
+                .collect(),
             ckpts: BTreeMap::new(),
         };
-        ix.ckpts.insert(TIER.into(), ck(1));
-        items.push((index_name(&scope), serde_json::to_vec(&ix).unwrap()));
+        ix.ckpts
+            .insert(TIER.into(), serde_json::to_string(&ck(1)).unwrap());
+        items.push((format!("{prefix}index"), serde_json::to_vec(&ix).unwrap()));
         core.pool_seed(PoolTree::Zether, &items, &[]).unwrap();
         let f = Faulty::over(part);
         let s = sdk_on(f.clone()).await;
@@ -892,5 +898,81 @@ async fn checkpoint_survives_profile_failure() {
             "the file anchor already the stored state's"
         );
         std::fs::remove_dir_all(&dir).ok();
+    }
+}
+
+/// ARCH-POS-0031 "Storage failure": a scan that keeps a held name again (a line's record) leaves the earlier bytes in force
+/// when its item or its publication fails, and when another scan published first, which writes nothing; the items it had
+/// written go. The control: the publication puts the new bytes in place, the old item gone.
+#[tokio::test(flavor = "multi_thread")]
+async fn replaced_item_stands_until_the_publication() {
+    let line = Name::Record {
+        kind: 8,
+        key: "line-0".into(),
+    };
+    let e = &entries(0, 1)[0].0;
+    let one = |t: &str| {
+        vec![
+            (line.clone(), format!("line {t}")),
+            (e.clone(), format!("entry {t}")),
+        ]
+    };
+    for fault in [Some(Fault::Entry(1)), Some(Fault::Publish), None] {
+        let f = Faulty::over(MemoryStore::new());
+        let s = sdk_on(f.clone()).await;
+        let scope = Scope::Ua { ua: [8; 32] };
+        scan_commit(&s, &scope, &one("a"), ck(1)).await.unwrap();
+        let (_, base) = checkpoint(&s, "main", &scope, TIER).await.unwrap();
+        let at = shelf(&s, "main", &scope).await;
+        let items = || async { stored(&at).await.unwrap().items };
+        let before = items().await;
+        let texts = || async {
+            let l = get(&s, "main", &scope, &line).await.unwrap().unwrap();
+            (l, get(&s, "main", &scope, e).await.unwrap().unwrap())
+        };
+        let was = texts().await;
+        let commit_on = |base, t: &str| {
+            let (staged, s) = (one(t), s.clone());
+            async move {
+                let c = Commit {
+                    tier: TIER,
+                    base,
+                    staged: &staged,
+                    removed: &[],
+                    next: ck(2),
+                };
+                commit(&s, "main", &scope, c).await
+            }
+        };
+        if let Some(fault) = fault {
+            f.arm(fault);
+            assert_eq!(
+                commit_on(base, "b").await.unwrap_err().code(),
+                io(StoreError::Io).code()
+            );
+            assert_eq!(texts().await, was, "{fault:?}: the earlier bytes");
+            assert_eq!(items().await, before);
+            continue;
+        }
+        commit_on(base, "b").await.unwrap();
+        assert_eq!(texts().await, ("line b".into(), "entry b".into()));
+        for i in before.values() {
+            assert!(
+                f.get(i.clone(), String::new()).await.unwrap().is_none(),
+                "the old item"
+            );
+        }
+        // a scan that began on the replaced revision
+        f.entries.store(0, Ordering::SeqCst);
+        assert_eq!(
+            commit_on(base, "c").await.unwrap_err().code(),
+            "StoreConflict"
+        );
+        assert_eq!(
+            texts().await,
+            ("line b".into(), "entry b".into()),
+            "the winner's"
+        );
+        assert_eq!(f.entries.load(Ordering::SeqCst), 0, "a loser wrote");
     }
 }

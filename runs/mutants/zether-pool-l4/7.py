@@ -151,14 +151,14 @@ TASKS["7"] = [
     (
         # the spend pages read from 0 for a waiting line
         "scan-rereads-spends-for-a-waiting-line",
-        [(_N, 'Some((c, _, _)) => {\n            let mut m = c.mark()?;', 'Some((c, held, _)) => {\n            let mut m = c.mark()?;\n            if held.lines.values().any(|l| l.at.is_some()) {\n                m.cursor.spend = 0;\n            }')],
+        [(_N, 'Some((c, ..)) => {\n            let mut m = c.mark()?;', 'Some((c, held, ..)) => {\n            let mut m = c.mark()?;\n            if held.lines.values().any(|l| l.at.is_some()) {\n                m.cursor.spend = 0;\n            }')],
         sdk_test(f"{_NT}::scan_requests_are_a_function_of_public_inputs", POOL),
         'assertion `left == right` failed',
     ),
     (
         # the spend pages read from the last ordinal a line holds
         "scan-reads-spends-from-a-kept-ordinal",
-        [(_N, 'Some((c, _, _)) => {\n            let mut m = c.mark()?;', 'Some((c, held, _)) => {\n            let mut m = c.mark()?;\n            let last = |l: &Line| fld(&l.line, "spends").as_array()?.last()?.get("ordinal")?.as_u64();\n            m.cursor.spend = held.lines.values().filter_map(last).max().unwrap_or(m.cursor.spend);')],
+        [(_N, 'Some((c, ..)) => {\n            let mut m = c.mark()?;', 'Some((c, held, ..)) => {\n            let mut m = c.mark()?;\n            let last = |l: &Line| fld(&l.line, "spends").as_array()?.last()?.get("ordinal")?.as_u64();\n            m.cursor.spend = held.lines.values().filter_map(last).max().unwrap_or(m.cursor.spend);')],
         sdk_test(f"{_NT}::scan_requests_are_a_function_of_public_inputs", POOL),
         'assertion `left == right` failed',
     ),
@@ -270,7 +270,7 @@ TASKS["7"] = [
     (
         # the label of a note found below the checkpoint not checked
         "scan-label-unchecked-before-show",
-        [(_N, '(Some(a), Some(c)) if a.start > 0 => c.excluded.clone(),', '(Some(a), Some(c)) if a.start > 0 && c.number == 0 => c.excluded.clone(),')],
+        [(_N, '(Some(a), Some(_)) if a.start > 0 => was_excluded,', '(Some(a), Some(c)) if a.start > 0 && c.number == 0 => was_excluded,')],
         sdk_test(f"{_NT}::note_found_below_the_checkpoint_of_an_excluded_label_shown_excluded", POOL),
         'excluded true',
     ),

@@ -10,9 +10,10 @@
     clippy::panic
 )]
 
+use super::by_id::{get, names, put, remove, select, shelf};
 use super::*;
 use crate::confidential::pool::rows_tests::{bytes, import_body, load};
-use crate::confidential::pool::{on_handle, spend, view_import};
+use crate::confidential::pool::{on_handle, open_set, spend, view_import};
 use crate::vault::{ImportWords, MemoryStore, SecureStore, StoreLock, StoredItem, Unlock};
 use crate::{Limits, RuntimeChoice, SdkConfig};
 use scaas_ua::facade::zether_pool::cmd::PoolHandles;
@@ -66,9 +67,9 @@ impl SecureStore for Recording {
             // another writer's index: one more name, one revision on
             let mut ix: Value = match self.inner.get(name.clone(), String::new()).await? {
                 Some(i) => serde_json::from_slice(&i.bytes).unwrap(),
-                None => json!({"rev": 0, "names": []}),
+                None => json!({"rev": 0, "names": {}}),
             };
-            ix["names"].as_array_mut().unwrap().push(json!("r.1.other"));
+            ix["names"]["r.1.other"] = json!("another writer's item");
             ix["rev"] = json!(ix["rev"].as_u64().unwrap() + 1);
             let prev_other = prev;
             self.inner
@@ -421,11 +422,22 @@ async fn pools_kept_apart() {
     other_uid[0] ^= 1;
     let mut other_token = token;
     other_token[19] ^= 1;
+    let view = |tier, version| Scope::View {
+        chain_uid: uid,
+        ua,
+        token,
+        tier,
+        version,
+    };
     let scopes = [
         pool_scope(uid, ua, token),
         pool_scope(uid, ua, other_token),
         pool_scope(other_uid, ua, token),
         Scope::Ua { ua },
+        view(1, None),
+        view(1, Some(0)),
+        view(1, Some(1)),
+        view(2, None),
     ];
     let name = Name::Record {
         kind: 1,
@@ -636,7 +648,53 @@ async fn hidden_pool_session() {
         before,
         "no write while the hidden set keeps records"
     );
+    // what a call that began before the lock holds
+    let at = shelf(&sdk, &set, &scope).await;
+    let ours = open_set(&sdk, &set).unwrap();
+    // a lock takes the set out of the session before it locks its wallet: a call between the two finds a wallet that still
+    // works and no session, never the persistent store
+    let taken = sdk.hidden.lock().unwrap().remove(&set).unwrap();
+    assert!(
+        ours.wallet.fingerprint().is_ok(),
+        "the wallet not locked yet"
+    );
+    let between = Shelf::of(&sdk, &set, &ours, &scope).map(drop);
+    assert_eq!(
+        between.unwrap_err().code(),
+        "WalletLocked",
+        "out of the session"
+    );
+    assert_eq!(
+        stored(&at).await.map(drop).unwrap_err().code(),
+        "WalletLocked"
+    );
+    sdk.hidden.lock().unwrap().insert(set.clone(), taken);
     sdk.vault().lock(seed.clone()).await;
+    let e = Name::Entry {
+        root: 2,
+        position: 2,
+        mark: 1,
+    };
+    let staged = [(e.clone(), "late".to_owned())];
+    let late = Commit {
+        tier: "spend",
+        base: None,
+        staged: &staged,
+        removed: &[],
+        next: "a checkpoint",
+    };
+    for (what, r) in [
+        ("put", super::put(&at, &e, "late").await),
+        ("commit", commit(&at, late).await),
+        ("remove", super::remove(&at, &e).await),
+        ("stored", stored(&at).await.map(drop)),
+        (
+            "a new shelf",
+            Shelf::of(&sdk, &set, &ours, &scope).map(drop),
+        ),
+    ] {
+        assert_eq!(r.unwrap_err().code(), "WalletLocked", "{what}");
+    }
     assert_eq!(
         store.writes.load(Ordering::SeqCst),
         before,
@@ -827,6 +885,14 @@ async fn stale_entry_removed() {
             .await
             .unwrap();
     }
+    let at = shelf(&sdk, &seed, &scope).await;
+    let raw = stored(&at).await.unwrap().items["e.3.3.1"].clone();
+    assert!(store
+        .inner
+        .get(raw.clone(), String::new())
+        .await
+        .unwrap()
+        .is_some());
     remove(&sdk, &seed, &scope, &e(3)).await.unwrap();
     assert_eq!(names(&sdk, &seed, &scope).await.unwrap(), vec![e(4)]);
     assert_eq!(
@@ -834,13 +900,92 @@ async fn stale_entry_removed() {
         None,
         "no copy left in the store"
     );
-    let raw = store
-        .inner
-        .get(
-            format!("zether-pool.{}.e.3.3.1", scope.key()),
-            String::new(),
-        )
-        .await
-        .unwrap();
+    let raw = store.inner.get(raw, String::new()).await.unwrap();
     assert!(raw.is_none(), "no copy left in the store");
+}
+
+/// Two seeds that hold one group UA keep their records apart; a seed's are its words', not its id's.
+#[test]
+fn seeds_of_one_group_ua_kept_apart() {
+    let (ua, uid, token) = pool_of();
+    for s in [Scope::Ua { ua }, pool_scope(uid, ua, token)] {
+        assert_ne!(s.key(&[1; 4]), s.key(&[2; 4]), "{s:?}");
+        assert_eq!(s.key(&[1; 4]), s.key(&[1; 4]));
+    }
+}
+
+/// Every name the store writes is a file name of the native store (at most 255 bytes) and names neither the UA, the chain nor
+/// the token; each is kept and read back over a `FileStore`.
+#[tokio::test(flavor = "multi_thread")]
+async fn longest_names_kept_by_a_file_store() {
+    let dir = std::env::temp_dir().join(format!(
+        "scaas-sdk-names-{}-{:x}",
+        std::process::id(),
+        std::hash::BuildHasher::hash_one(&std::hash::RandomState::new(), 0u8)
+    ));
+    let fs = crate::vault::FileStore::new(&dir).unwrap();
+    let store = Arc::new(Recording::over(fs));
+    let (sdk, seed) = with_seed(store.clone()).await;
+    let (ua, uid, token) = pool_of();
+    let max = u64::MAX - 1;
+    let long = "ab".repeat(32);
+    let all = [
+        Name::Entry {
+            root: max,
+            position: max,
+            mark: 5,
+        },
+        Name::Unused {
+            root: max,
+            position: max,
+            mark: 5,
+        },
+        Name::Pages {
+            spends: false,
+            from: max - 4_096,
+            to: max,
+            hash: long.clone(),
+        },
+        Name::AspList {
+            root: [0xab; 32],
+            hash: [0xcd; 32],
+        },
+        Name::Labels(long.clone()),
+        Name::Outgoing(long.clone()),
+        Name::Record {
+            kind: 8,
+            key: format!("credit-0x{long}"),
+        },
+        Name::Record {
+            kind: 6,
+            key: format!("kem-{max}-{long}"),
+        },
+    ];
+    let view = Scope::View {
+        chain_uid: uid,
+        ua,
+        token,
+        tier: 1,
+        version: Some(max),
+    };
+    for scope in [pool_scope(uid, ua, token), view] {
+        for n in &all {
+            put(&sdk, &seed, &scope, n, "x").await.unwrap();
+            let got = get(&sdk, &seed, &scope, n).await.unwrap();
+            assert_eq!(got.as_deref(), Some("x"), "{n:?}");
+        }
+        assert_eq!(names(&sdk, &seed, &scope).await.unwrap().len(), all.len());
+    }
+    let hex = |b: &[u8]| crate::text::hex(b).trim_start_matches("0x").to_owned();
+    let written = store.written.lock().unwrap();
+    let ours = written.iter().filter(|(n, _)| n.starts_with(PREFIX));
+    for (n, _) in ours {
+        // with room for the store's own suffixes (`.lock`, a temporary file's)
+        assert!(n.len() <= 255 - 48, "{} bytes: {n}", n.len());
+        for w in [hex(&ua), hex(&uid), hex(&token)] {
+            assert!(!n.contains(&w), "{n}");
+        }
+    }
+    drop(written);
+    std::fs::remove_dir_all(&dir).ok();
 }

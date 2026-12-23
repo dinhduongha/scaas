@@ -7,10 +7,10 @@
 #![cfg_attr(not(test), allow(dead_code))]
 
 use super::pool::on_handle;
-use super::pool_store::{get, replace, Name, Scope};
+use super::pool_store::{get, replace, Name, Shelf};
 use super::words::W;
 use crate::text::hex;
-use crate::{Sdk, SdkError};
+use crate::SdkError;
 use scaas_ua::wallet::{ZetherPoolSpend, POOL_DEDICATIONS_MAX};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -252,30 +252,23 @@ fn seal_list(h: &ZetherPoolSpend, l: &Held) -> Result<String, SdkError> {
     Ok(sealed.ok_or(SdkError::Internal)?.to_owned())
 }
 
-/// The list this wallet keeps of the UA `ua`; none kept: nothing confirmed.
-pub(crate) async fn held(
-    sdk: &Sdk,
-    seed: &str,
-    h: &ZetherPoolSpend,
-    ua: W,
-) -> Result<Held, SdkError> {
-    match get(sdk, seed, &Scope::Ua { ua }, &name()).await? {
+/// The list this wallet keeps of the UA whose items `at` holds; none kept: nothing confirmed.
+pub(crate) async fn held(at: &Shelf<'_>, h: &ZetherPoolSpend) -> Result<Held, SdkError> {
+    match get(at, &name()).await? {
         None => Ok(Held::default()),
         Some(sealed) => open_list(h, &sealed),
     }
 }
 
-/// ZAP-0077's `zether_anon_dedications_confirm` on the spend handle `h` of `ua`: [`Held::confirm`] of the list kept, one
+/// ZAP-0077's `zether_anon_dedications_confirm` on the spend handle `h` of the UA whose items `at` holds: [`Held::confirm`] of the list kept, one
 /// confirmation at a time.
 pub(crate) async fn confirm(
-    sdk: &Sdk,
-    seed: &str,
+    at: &Shelf<'_>,
     h: &ZetherPoolSpend,
-    ua: W,
     entries: &[ZetherAnonDedication],
     listed: &BTreeMap<W, Listed>,
 ) -> Result<Held, SdkError> {
-    replace(sdk, seed, &Scope::Ua { ua }, &name(), |was| {
+    replace(at, &name(), |was| {
         let was = was.map(|t| open_list(h, t)).transpose()?;
         let next = was.unwrap_or_default().confirm(entries, listed)?;
         Ok((seal_list(h, &next)?, next))

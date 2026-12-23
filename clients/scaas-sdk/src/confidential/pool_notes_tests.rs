@@ -15,8 +15,8 @@ use crate::confidential::pool_read::tests::{
     pool_fake, positions, put as put_word, sdk_over, set_words, token_slots, FINAL,
 };
 use crate::confidential::pool_scan::ADVANCES;
+use crate::confidential::pool_store::by_id::{get, kept_pages, names, session};
 use crate::confidential::pool_store::ckpt_tests::{advance, reorganise};
-use crate::confidential::pool_store::session;
 use crate::vault::{ImportWords, Unlock};
 use scaas_rpc::FailureKind;
 use scaas_ua::wallet::SecretBytes;
@@ -229,35 +229,45 @@ impl W1 {
         session(&self.s, &self.set, |m| *m = items)
     }
     async fn ckpt(&self) -> (Checkpoint, Option<u64>) {
-        let (c, b) = checkpoint(&self.s, &self.set, &self.scope(), SPEND)
-            .await
-            .unwrap();
-        (c.unwrap(), b)
+        let (set, h, _) = super::own(&self.s, &self.r).unwrap();
+        let on = spending(&self.s, &self.r, &set, &h, None).unwrap();
+        let of = stored(&on.at).await.unwrap();
+        (
+            checkpoint(&on, &of)
+                .unwrap()
+                .expect("a checkpoint that opens"),
+            of.base,
+        )
+    }
+    /// `staged` and `removed` committed with `next` as the handle seals it, over the names it then holds
+    async fn publish(&self, staged: &[(Name, String)], removed: &[Name], next: Checkpoint) {
+        let (set, h, _) = super::own(&self.s, &self.r).unwrap();
+        let on = spending(&self.s, &self.r, &set, &h, None).unwrap();
+        let of = stored(&on.at).await.unwrap();
+        let next = Checkpoint {
+            names_digest: of
+                .digest(staged.iter().map(|(n, _)| n), removed.iter())
+                .unwrap(),
+            ..next
+        };
+        let c = Commit {
+            tier: SPEND,
+            base: of.base,
+            staged,
+            removed,
+            next: &seal(&h, CKPT_RECORD, &next).unwrap(),
+        };
+        commit(&on.at, c).await.unwrap();
     }
     async fn state(&self) -> State {
         let all = self.names().await;
         self.load(&all).await.unwrap().unwrap()
     }
     async fn load(&self, all: &BTreeSet<Name>) -> Result<Option<State>, SdkError> {
-        let Scope::Pool {
-            chain_uid,
-            ua,
-            token,
-        } = self.scope()
-        else {
-            unreachable!()
-        };
-        let on = On {
-            h: &self.spend(),
-            tier: Tier::Spend,
-            scope: self.scope(),
-            chain_uid,
-            ua,
-            token,
-            key: None,
-            y: None,
-        };
-        State::load(&self.s, &self.set, &on, all).await
+        let (set, h, _) = super::own(&self.s, &self.r)?;
+        let on = spending(&self.s, &self.r, &set, &h, None)?;
+        let of = stored(&on.at).await?;
+        State::load(&on, &of, all).await
     }
     async fn names(&self) -> BTreeSet<Name> {
         names(&self.s, &self.set, &self.scope())
@@ -268,7 +278,7 @@ impl W1 {
     }
     /// `st`'s lines and items in place of the stored ones, with the digest a commit of them writes
     async fn commit(&self, st: State) {
-        let (c, base) = self.ckpt().await;
+        let (c, _) = self.ckpt().await;
         let sealed: Vec<(Name, String)> = st
             .lines
             .iter()
@@ -293,20 +303,7 @@ impl W1 {
             lines_digest: st.digest().unwrap(),
             ..c
         };
-        commit(
-            &self.s,
-            &self.set,
-            &self.scope(),
-            Commit {
-                tier: SPEND,
-                base,
-                staged: &staged,
-                removed: &removed,
-                next,
-            },
-        )
-        .await
-        .unwrap();
+        self.publish(&staged, &removed, next).await;
     }
     /// every line and entry dropped, the checkpoint and the kept pages left: a reader of the same UA that holds nothing
     async fn holds_nothing(&self) {
@@ -496,6 +493,62 @@ async fn scan_rereads_when_a_line_record_is_behind_its_checkpoint() {
     assert!(shown.notes.is_empty() && shown.block.is_none(), "{shown:?}");
     assert_eq!(w.scan().await.notes, want, "each note its state");
     assert!(w.read("leaves[U]", 0) && w.read("spends[U]", 0), "reread");
+}
+
+/// ARCH-POS-0031 "the sealed checkpoint": the store holds none of it in clear, and one changed, put in clear, or beside names
+/// it was not kept with (a mark, pages dropped) is a discarded one: nothing shown, the next scan reads from 0 and shows each
+/// note as before. The control: the untouched store reads nothing below its checkpoint.
+#[tokio::test(flavor = "multi_thread")]
+async fn edited_checkpoint_is_discarded() {
+    let w = W1::over("import_lines", "full").await;
+    let want = w.scan().await.notes;
+    let good = w.items();
+    let (c, _) = w.ckpt().await;
+    let index = good.keys().find(|k| k.ends_with("index")).unwrap().clone();
+    let prefix = index.trim_end_matches("index").to_owned();
+    let clear = serde_json::to_string(&c).unwrap();
+    for word in ["coverage", "frontier", &c.lines_digest] {
+        assert!(
+            clear.contains(word) && !good[&index].contains(word),
+            "{word}"
+        );
+    }
+    let edited = |f: &dyn Fn(&str) -> String| {
+        let mut ix: Value = serde_json::from_str(&good[&index]).unwrap();
+        let t = ix["ckpts"][SPEND].as_str().unwrap().to_owned();
+        ix["ckpts"][SPEND] = json!(f(&t));
+        (index.clone(), Some(ix.to_string()))
+    };
+    let changed = |t: &str| {
+        let at = t.find("ct\":\"").unwrap() + 20;
+        let c = if &t[at..=at] == "A" { "B" } else { "A" };
+        format!("{}{c}{}", &t[..at], &t[at + 1..])
+    };
+    let page = good
+        .keys()
+        .find(|k| k.starts_with(&format!("{prefix}s.")))
+        .unwrap();
+    for (what, (k, to), reread) in [
+        ("untouched", edited(&|t| t.to_owned()), false),
+        ("changed", edited(&changed), true),
+        ("in clear", edited(&|_| clear.clone()), true),
+        (
+            "a mark",
+            (format!("{prefix}u.900.900.4"), Some("unused".into())),
+            true,
+        ),
+        ("no spend pages", (page.clone(), None), true),
+    ] {
+        let mut now = good.clone();
+        now.remove(&k);
+        now.extend(to.map(|t| (k, t)));
+        w.put_back(now);
+        let shown = notes(&w.s, &w.r).await.unwrap().notes;
+        assert_eq!(shown.is_empty(), reread, "{what}");
+        forget(&w.c);
+        assert_eq!(w.scan().await.notes, want, "{what}");
+        assert_eq!(w.read("leaves[U]", 0), reread, "{what}: reread");
+    }
 }
 
 /// The same for a line record or an entry deleted, and a record that does not open.
@@ -749,7 +802,7 @@ async fn scan_requests_are_a_function_of_public_inputs() {
 async fn kept_pages_short_of_the_checkpoint_reread_from_zero() {
     let w = W1::over("import_lines", "full").await;
     let want = w.scan().await.notes;
-    let (good, (c, base)) = (w.items(), w.ckpt().await);
+    let (good, (c, _)) = (w.items(), w.ckpt().await);
     let all: Vec<Name> = w.names().await.into_iter().collect();
     let k = kept_pages(&w.s, &w.set, &w.scope(), &all, c.next, c.spend)
         .await
@@ -768,20 +821,7 @@ async fn kept_pages_short_of_the_checkpoint_reread_from_zero() {
             .filter(|n| !staged.iter().any(|(m, _)| m == *n))
             .cloned()
             .collect();
-        commit(
-            &w.s,
-            &w.set,
-            &w.scope(),
-            Commit {
-                tier: SPEND,
-                base,
-                staged: &staged,
-                removed: &removed,
-                next: c.clone(),
-            },
-        )
-        .await
-        .unwrap();
+        w.publish(&staged, &removed, c.clone()).await;
         forget(&w.c);
         assert_eq!(w.scan().await.notes, want);
         assert_eq!(w.read("spends[U]", 0), l + s > 0, "{l} {s}");
@@ -943,20 +983,12 @@ async fn digest_mismatch_keeps_imported_and_outgoing_entries() {
     forget(&w.c);
     assert_eq!(w.scan().await.notes, want);
     assert!(!w.read("leaves[U]", 0), "the control: no mismatch");
-    let (c, base) = w.ckpt().await;
+    let (c, _) = w.ckpt().await;
     let next = Checkpoint {
         lines_digest: "0x00".into(),
         ..c
     };
-    let (staged, removed) = (vec![], vec![]);
-    let edit = Commit {
-        tier: SPEND,
-        base,
-        staged: &staged,
-        removed: &removed,
-        next,
-    };
-    commit(&w.s, &w.set, &w.scope(), edit).await.unwrap();
+    w.publish(&[], &[], next).await;
     forget(&w.c);
     assert_eq!(w.scan().await.notes, want);
     assert!(w.read("leaves[U]", 0), "reread");
@@ -1296,7 +1328,10 @@ async fn note_found_below_the_checkpoint_of_an_excluded_label_shown_excluded() {
         for _ in 0..2 {
             let past = w.c.lock().unwrap().finalized - FINAL;
             advance(&w.c, past + 2);
+            forget(&w.c);
             let got = w.scan().await.notes;
+            // from the kept labels: no list read again for them
+            assert!(!w.read("leaves[U]", 0), "excluded {excluded}: reread");
             for g in &got {
                 let theirs = all.iter().find(|a| a.root == g.root).unwrap();
                 let hit = excluded && g.root == n.root;

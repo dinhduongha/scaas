@@ -33,7 +33,7 @@ TASKS["6"] = [
     ),
     (
         "publish-despite-failed-entry",
-        [(_S, "        write(sdk, k, prev, &it).await.map_err(io)?;", "        let _ = write(sdk, k, prev, &it).await;")],
+        [(_S, "        if let Err(e) = write(at.sdk, &item, None, &it).await {\n            discard", "        if let (Err(e), true) = (write(at.sdk, &item, None, &it).await, false) {\n            discard")],
         sdk_test(f"{_T6}::checkpoint_survives_store_failure", POOL),
         "Result::unwrap_err()",
     ),
@@ -45,7 +45,7 @@ TASKS["6"] = [
     ),
     (
         "retry-skips-anchor-reconcile",
-        [(_S, "        sdk.store.settle().await.map_err(io)?;", "        let _ = io;")],
+        [(_S, "    at.sdk.store.settle().await.map_err(io)?;\n", "")],
         sdk_test(f"{_T6}::checkpoint_survives_profile_failure", _PROFILE),
         "the anchor followed the surviving manifest",
     ),

@@ -6,10 +6,13 @@
 //! public names: a kept entry's line root, position and mark; an outgoing entry's name as `ua-rs` gives it; a record's
 //! type and the key its caller names it by.
 //!
-//! - **Where.** A seed's main set: one `SecureStore` item per entry or record, `zether-pool.<scope>.<name>`, and per
-//!   scope an index item of the names (so the entries of a line or a position are found without a listing call), each
-//!   written by revision (`put_if`), a conflicting write read again and retried. A hidden set (CLI-SDK-0004): the
-//!   session only, dropped when its seed locks: no item, no index, no `sdk.state` write.
+//! - **Where.** A [`Shelf`], chosen once by the call that opened the set. A seed's main set: one `SecureStore` item per
+//!   entry or record under a name of its own, and per scope an index item that says which item holds which name. A name
+//!   kept again goes to a new item, and the index written by revision (`put_if`) puts it in place: until then, and after a
+//!   write that failed, the earlier bytes stand. A hidden set (CLI-SDK-0004): the session only, dropped when its seed
+//!   locks, refused (`WalletLocked`) from then on: no item, no index, no `sdk.state` write.
+//! - **An item's name** is `zether-pool.<scope>.<name>.<random>`, the scope a hash of its fields: at most 201 bytes (a file
+//!   name has at most 255), and it names neither the UA nor the token.
 //! - **Scope.** One pool of one UA (`chainUid`, UA, token), or the UA as a whole (the dedication list, a cosigner's
 //!   role-2 attestations: ZAP-0074's record scope 1, the spend handle's only, no chain and no token); two tokens of a
 //!   chain and two chains of one chain id are two scopes.
@@ -26,13 +29,13 @@
 
 use super::pool_read::{Cursor, Mark};
 use super::words::W;
-use crate::vault::{io, StoreError, StorePolicy};
+use crate::vault::{io, OpenSeed, StoreError, StorePolicy};
 use crate::{Sdk, SdkError};
 use scaas_rpc::pool::ReadBy;
 use scaas_ua::facade::zether_pool::tree::{TreeState, DEPTH};
 use scaas_ua::wallet::POOL_KEPT_MAX;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::PoisonError;
+use std::sync::{Arc, PoisonError};
 
 /// A pool's items' scope (ZAP-0078): one pool of one UA, or the UA as a whole (ZAP-0074's record scope 1: no chain, no
 /// token; the dedication list and a cosigner's role-2 attestations, the spend handle's only).
@@ -43,14 +46,14 @@ pub(crate) enum Scope {
         ua: W,
         token: [u8; 20],
     },
-    /// one pool as an imported view handle reads it (ZAP-0087): its tier, and the version of a per-version handle (else
-    /// 0). Its records are sealed under its own keys, and its lines and checkpoint are not the spend handle's
+    /// one pool as an imported view handle reads it (ZAP-0087): its tier, and the version of a per-version handle (none:
+    /// the shared one, another scope than version 0's). Its records are sealed under its own keys, and its lines and checkpoint are not the spend handle's
     View {
         chain_uid: W,
         ua: W,
         token: [u8; 20],
         tier: u8,
-        version: u64,
+        version: Option<u64>,
     },
     Ua {
         ua: W,
@@ -58,28 +61,32 @@ pub(crate) enum Scope {
 }
 
 impl Scope {
-    fn key(&self) -> String {
-        let hex = |b: &[u8]| crate::text::hex(b).trim_start_matches("0x").to_owned();
+    /// What the scope's item names carry: a hash of its fields and of the set's `mark` (two seeds that hold one group UA seal
+    /// under their own keys). By the seed's words, not its id, so a seed removed and imported again finds its records.
+    fn key(&self, mark: &[u8; 4]) -> String {
+        let mut b = b"scaas-sdk/zether-pool/scope/1".to_vec();
+        b.extend_from_slice(mark);
         match self {
             Scope::Pool {
                 chain_uid,
                 ua,
                 token,
-            } => format!("{}.{}.{}", hex(chain_uid), hex(ua), hex(token)),
+            } => b.extend([&[1u8][..], chain_uid, ua, token].concat()),
             Scope::View {
                 chain_uid,
                 ua,
                 token,
                 tier,
                 version,
-            } => format!(
-                "view-{tier}-{version}.{}.{}.{}",
-                hex(chain_uid),
-                hex(ua),
-                hex(token)
-            ),
-            Scope::Ua { ua } => format!("ua.{}", hex(ua)),
+            } => {
+                b.extend([2, *tier, u8::from(version.is_some())]);
+                b.extend(version.unwrap_or(0).to_be_bytes());
+                b.extend([&chain_uid[..], ua, token].concat());
+            }
+            Scope::Ua { ua } => b.extend([&[3u8][..], ua].concat()),
         }
+        let h = crate::text::hex(&scaas_ua::keccak256(&b));
+        h.chars().skip(2).take(40).collect()
     }
 }
 
@@ -98,6 +105,8 @@ pub(crate) enum Name {
     Unused { root: u64, position: u64, mark: u8 },
     /// a posted ASP root's leaf list (public bytes), by its root and its content's hash (ZAP-0056 "`NAMED_ASP` lists")
     AspList { root: W, hash: W },
+    /// the excluded labels as of the checkpoint (public words), by their content's hash
+    Labels(String),
     /// kept pages (`spends`: the spend records, else the leaves) of the positions `from..to`, by their content's hash
     Pages {
         spends: bool,
@@ -135,6 +144,7 @@ impl Name {
                 let x = |w: &W| crate::text::hex(w).trim_start_matches("0x").to_owned();
                 Ok(format!("a.{}.{}", x(root), x(hash)))
             }
+            Name::Labels(h) if ok(h) => Ok(format!("x.{h}")),
             Name::Outgoing(h) if ok(h) => Ok(format!("o.{h}")),
             Name::Record { kind, key } if ok(key) => Ok(format!("r.{kind}.{key}")),
             _ => Err(SdkError::Argument),
@@ -167,6 +177,7 @@ impl Name {
                     hash: w(h)?,
                 })
             }
+            ("x", Some(h), None, None) => Some(Name::Labels(h.into())),
             ("o", Some(h), None, None) => Some(Name::Outgoing(h.into())),
             ("r", Some(k), Some(key), None) => Some(Name::Record {
                 kind: k.parse().ok()?,
@@ -182,12 +193,80 @@ const PREFIX: &str = "zether-pool";
 /// How many times a write read again after a conflicting one tries before `StoreConflict`.
 const RETRIES: usize = 3;
 
-fn item_name(scope: &Scope, name: &Name) -> Result<String, SdkError> {
-    Ok(format!("{PREFIX}.{}.{}", scope.key(), name.text()?))
+/// Where one call keeps a scope's items, and the scope: chosen once, from the open set the call holds, and handed to every
+/// read and write of it. A hidden set's is its session's to the end: after its lock each is `WalletLocked`, never the
+/// persistent store.
+#[derive(Clone)]
+pub(crate) struct Shelf<'a> {
+    sdk: &'a Sdk,
+    /// the hidden set's id; none: the main set's items in the store
+    hidden: Option<String>,
+    /// `zether-pool.<scope>.`
+    prefix: String,
 }
 
-fn index_name(scope: &Scope) -> String {
-    format!("{PREFIX}.{}.index", scope.key())
+impl<'a> Shelf<'a> {
+    /// The items of `scope` of the open set `set`, which `id` named. `WalletLocked`: it is no longer the set of that name.
+    pub(crate) fn of(
+        sdk: &'a Sdk,
+        id: &str,
+        set: &Arc<OpenSeed>,
+        scope: &Scope,
+    ) -> Result<Shelf<'a>, SdkError> {
+        let prefix = format!("{PREFIX}.{}.", scope.key(&set.wallet.fingerprint()?));
+        let same = |s: &Arc<OpenSeed>| Arc::ptr_eq(s, set);
+        let hidden = sdk.hidden.lock().unwrap_or_else(PoisonError::into_inner);
+        let hidden = match hidden.get(id) {
+            Some((_, s)) if same(s) => Some(id.to_owned()),
+            None if same(&sdk.open_seed(id)?) => None,
+            _ => return Err(locked()),
+        };
+        Ok(Shelf {
+            sdk,
+            hidden,
+            prefix,
+        })
+    }
+
+    fn index(&self) -> String {
+        format!("{}index", self.prefix)
+    }
+
+    /// A new item's name for `text`.
+    fn fresh(&self, text: &str) -> Result<String, SdkError> {
+        let mut b = [0u8; 8];
+        getrandom::getrandom(&mut b).map_err(|_| SdkError::Internal)?;
+        let r = crate::text::hex(&b);
+        Ok(format!(
+            "{}{text}.{}",
+            self.prefix,
+            r.trim_start_matches("0x")
+        ))
+    }
+
+    /// `f` on the hidden set's items, by `<prefix><name>`; `WalletLocked` once the set is locked.
+    fn session<T>(
+        &self,
+        id: &str,
+        f: impl FnOnce(&mut BTreeMap<String, String>) -> T,
+    ) -> Result<T, SdkError> {
+        // held to the end: a lock drops the items under it
+        let h = self
+            .sdk
+            .hidden
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if !h.contains_key(id) {
+            return Err(locked());
+        }
+        let s = self.sdk.pool_session.lock();
+        let mut s = s.unwrap_or_else(PoisonError::into_inner);
+        Ok(f(s.entry(id.to_owned()).or_default()))
+    }
+}
+
+fn locked() -> SdkError {
+    SdkError::Ua(scaas_ua::wallet::Error::WalletLocked)
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -201,17 +280,19 @@ struct Item {
 #[serde(deny_unknown_fields)]
 struct Index {
     rev: u64,
-    names: BTreeSet<String>,
-    /// each handle tier's checkpoint (ZAP-0056: one; a discarded one rereads from position 0), published with the names
-    /// it covers
+    /// each name and the item that holds it
+    names: BTreeMap<String, String>,
+    /// each handle tier's checkpoint (ZAP-0056: one; a discarded one rereads from position 0) as its handle sealed it,
+    /// published with the names it covers
     #[serde(default)]
-    ckpts: BTreeMap<String, Checkpoint>,
+    ckpts: BTreeMap<String, String>,
 }
 
 /// A final checkpoint (ZAP-0056 "Checkpoints"; ARCH-POS-0031 "Delivery coverage"): the final block it was read at
 /// (number and hash), the reader's cursor after it with its `assocEpoch`, and per verified payment KEM key the
 /// contiguous delivery prefix processed with the evidence of the records tried. Public chain data and the holder's own
-/// key hashes; kept with the scope's names, committed with them (a revision of the index).
+/// key hashes, sealed under the handle's key like every record; kept with the scope's names, committed with them (a revision
+/// of the index).
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Checkpoint {
@@ -240,11 +321,27 @@ pub(crate) struct Checkpoint {
     /// identifier that shows no URL (ARCH-POS-0031 "Read policy for delivery replay"). One the current policy would not take
     /// discards the checkpoint
     pub reads: BTreeSet<ReadBy>,
-    /// under `CHAIN_DERIVED`: the labels whose deposit record says `excluded` as of the checkpoint (public words), for a
-    /// note found below it, whose record is not read again (ZAP-0056 "Before showing")
-    pub excluded: BTreeSet<String>,
+    /// under `CHAIN_DERIVED`: the hash of the kept labels ([`Name::Labels`]) whose deposit record says `excluded` as of the
+    /// checkpoint (public words), for a note found below it, whose record is not read again (ZAP-0056 "Before showing")
+    pub excluded: Option<String>,
     /// [`lines_digest`] of the scope's live and waiting lines at the commit
     pub lines_digest: String,
+    /// [`names_digest`] of the scope at the commit
+    pub names_digest: String,
+}
+
+/// The digest of the names among `texts` that say what is kept in clear: the pages, ASP lists and labels, each named by its
+/// content's hash, and the marks. With it the sealed checkpoint answers for them all.
+pub(crate) fn names_digest<'a>(texts: impl Iterator<Item = &'a str>) -> String {
+    let clear = |t: &&str| matches!(t.split('.').next(), Some("l" | "s" | "u" | "a" | "x"));
+    let set: BTreeSet<&str> = texts.filter(clear).collect();
+    let b: Vec<u8> = set
+        .iter()
+        .flat_map(|t| [t.as_bytes(), b"\n"])
+        .flatten()
+        .copied()
+        .collect();
+    crate::text::hex(&scaas_ua::keccak256(&b))
 }
 
 /// ZAP-0078's `linesDigest` over the live and waiting lines in ascending root position, each its record's and its entry's
@@ -299,8 +396,9 @@ impl Checkpoint {
             evidence,
             last_delivery: None,
             reads: BTreeSet::new(),
-            excluded: BTreeSet::new(),
+            excluded: None,
             lines_digest: lines_digest(std::iter::empty()),
+            names_digest: names_digest(std::iter::empty()),
         }
     }
 
@@ -332,26 +430,6 @@ impl Checkpoint {
 
 /// The session's items of the hidden sets (session id -> item name -> sealed text); never written.
 pub(crate) type Session = BTreeMap<String, BTreeMap<String, String>>;
-
-/// Whether `seed` names a hidden set of this session.
-fn hidden(sdk: &Sdk, seed: &str) -> bool {
-    sdk.hidden
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .contains_key(seed)
-}
-
-pub(crate) fn session<T>(
-    sdk: &Sdk,
-    seed: &str,
-    f: impl FnOnce(&mut BTreeMap<String, String>) -> T,
-) -> T {
-    let mut s = sdk
-        .pool_session
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner);
-    f(s.entry(seed.to_owned()).or_default())
-}
 
 /// Drops a hidden set's session items (at its seed's lock).
 pub(crate) fn drop_session(sdk: &Sdk, seed: &str) {
@@ -391,174 +469,181 @@ async fn write<T: serde::Serialize>(
         .await
 }
 
-/// `f` on the scope's index, written by revision; a conflicting write read again and retried.
-async fn with_index(
-    sdk: &Sdk,
-    scope: &Scope,
-    f: impl Fn(&mut BTreeSet<String>),
-) -> Result<(), SdkError> {
-    let name = index_name(scope);
-    for _ in 0..RETRIES {
-        let (mut ix, prev) = match read::<Index>(sdk, &name).await? {
-            Some((ix, rev)) => (ix, Some(rev)),
-            None => (Index::default(), None),
-        };
-        let before = ix.names.clone();
-        f(&mut ix.names);
-        if ix.names == before {
-            return Ok(());
-        }
-        ix.rev = prev.map_or(1, |r| r.saturating_add(1));
-        match write(sdk, &name, prev, &ix).await {
-            Err(StoreError::Conflict) => continue,
-            r => return r.map_err(io),
-        }
-    }
-    Err(SdkError::StoreConflict)
+/// The scope's index as stored, and its revision.
+async fn index(at: &Shelf<'_>) -> Result<(Index, Option<u64>), SdkError> {
+    Ok(match read::<Index>(at.sdk, &at.index()).await? {
+        Some((ix, rev)) => (ix, Some(rev)),
+        None => (Index::default(), None),
+    })
 }
 
-/// Keeps the sealed text `sealed` as `name` in `scope` of `seed`'s set (replacing an earlier one of that name).
-pub(crate) async fn put(
-    sdk: &Sdk,
-    seed: &str,
-    scope: &Scope,
-    name: &Name,
-    sealed: &str,
-) -> Result<(), SdkError> {
-    replace(sdk, seed, scope, name, |_| Ok((sealed.to_owned(), ()))).await
+/// Items no index names, deleted: what a write that did not get in place leaves. A failure leaves an item nobody reads.
+// ponytail: a process killed between an item's write and the index's leaves one such item for good; a sweep needs a listing
+// call `SecureStore` has not
+async fn discard(sdk: &Sdk, items: &[String]) {
+    for i in items {
+        let _ = sdk.store.delete(i.clone()).await;
+    }
+}
+
+/// Keeps the sealed text `sealed` as `name` on `at` (replacing an earlier one of that name).
+pub(crate) async fn put(at: &Shelf<'_>, name: &Name, sealed: &str) -> Result<(), SdkError> {
+    replace(at, name, |_| Ok((sealed.to_owned(), ()))).await
 }
 
 /// Keeps as `name` the sealed text `f` makes of the one kept there (`None`: none), one read and write of it at a time, and
 /// returns what `f` returns beside it; `f` refusing, nothing is written. A store may have one lock for every name
 /// (`MemoryStore`, an app's own): whoever holds one takes no second, so a caller never locks around these calls.
 pub(crate) async fn replace<T>(
-    sdk: &Sdk,
-    seed: &str,
-    scope: &Scope,
+    at: &Shelf<'_>,
     name: &Name,
     f: impl Fn(Option<&str>) -> Result<(String, T), SdkError>,
 ) -> Result<T, SdkError> {
-    let item = item_name(scope, name)?;
-    if hidden(sdk, seed) {
-        return session(sdk, seed, |s| {
-            let (sealed, out) = f(s.get(&item).map(String::as_str))?;
-            s.insert(item, sealed);
+    let text = name.text()?;
+    if let Some(id) = &at.hidden {
+        let key = format!("{}{text}", at.prefix);
+        return at.session(id, |s| {
+            let (sealed, out) = f(s.get(&key).map(String::as_str))?;
+            s.insert(key, sealed);
             Ok(out)
-        });
+        })?;
     }
-    let _held = sdk.store.lock(index_name(scope)).await.map_err(io)?;
-    let mut done = None;
+    let _held = at.sdk.store.lock(at.index()).await.map_err(io)?;
     for _ in 0..RETRIES {
-        let was = read::<Item>(sdk, &item).await?;
-        let (sealed, out) = f(was.as_ref().map(|(i, _)| i.v.as_str()))?;
-        let prev = was.map(|(_, rev)| rev);
-        let it = Item {
-            rev: prev.map_or(1, |r| r.saturating_add(1)),
-            v: sealed,
+        let (mut ix, prev) = index(at).await?;
+        let was = match ix.names.get(&text) {
+            Some(i) => read::<Item>(at.sdk, i).await?,
+            None => None,
         };
-        match write(sdk, &item, prev, &it).await {
-            Err(StoreError::Conflict) => continue,
+        let (v, out) = f(was.as_ref().map(|(i, _)| i.v.as_str()))?;
+        let item = at.fresh(&text)?;
+        write(at.sdk, &item, None, &Item { rev: 1, v })
+            .await
+            .map_err(io)?;
+        let old = ix.names.insert(text.clone(), item.clone());
+        ix.rev = prev.map_or(1, |r| r.saturating_add(1));
+        match write(at.sdk, &at.index(), prev, &ix).await {
+            Err(StoreError::Conflict) => discard(at.sdk, &[item]).await,
             r => {
                 r.map_err(io)?;
-                done = Some(out);
-                break;
+                if let Some(old) = old {
+                    at.sdk.store.delete(old).await.map_err(io)?;
+                }
+                return Ok(out);
             }
         }
     }
-    let out = done.ok_or(SdkError::StoreConflict)?;
+    Err(SdkError::StoreConflict)
+}
+
+/// The sealed text kept as `name` on `at`.
+pub(crate) async fn get(at: &Shelf<'_>, name: &Name) -> Result<Option<String>, SdkError> {
+    stored(at).await?.get(name).await
+}
+
+/// Removes `name` (a stale entry the facade named, a record that ended).
+pub(crate) async fn remove(at: &Shelf<'_>, name: &Name) -> Result<(), SdkError> {
     let text = name.text()?;
-    with_index(sdk, scope, |n| {
-        n.insert(text.clone());
-    })
-    .await?;
+    if let Some(id) = &at.hidden {
+        return at.session(id, |s| {
+            s.remove(&format!("{}{text}", at.prefix));
+        });
+    }
+    let _held = at.sdk.store.lock(at.index()).await.map_err(io)?;
+    for _ in 0..RETRIES {
+        let (mut ix, prev) = index(at).await?;
+        let Some(item) = ix.names.remove(&text) else {
+            return Ok(());
+        };
+        ix.rev = prev.map_or(1, |r| r.saturating_add(1));
+        match write(at.sdk, &at.index(), prev, &ix).await {
+            Err(StoreError::Conflict) => continue,
+            r => r.map_err(io)?,
+        }
+        return at.sdk.store.delete(item).await.map_err(io);
+    }
+    Err(SdkError::StoreConflict)
+}
+
+/// Every name kept on `at`.
+pub(crate) async fn names(at: &Shelf<'_>) -> Result<Vec<Name>, SdkError> {
+    stored(at).await?.names()
+}
+
+/// One revision of what a scope keeps: its names, its checkpoints, and the revision a [`commit`] names as its base. An
+/// item replaced since is gone from it: a store fault to its reader, whose commit is refused.
+pub(crate) struct Stored<'a> {
+    at: &'a Shelf<'a>,
+    /// each name and the item that holds it (a hidden set's: the key of its session)
+    items: BTreeMap<String, String>,
+    ckpts: BTreeMap<String, String>,
+    pub base: Option<u64>,
+}
+
+/// What `at` keeps now.
+pub(crate) async fn stored<'a>(at: &'a Shelf<'a>) -> Result<Stored<'a>, SdkError> {
+    let of = |items, ix: Option<Index>| Stored {
+        at,
+        items,
+        base: ix.as_ref().map(|i| i.rev),
+        ckpts: ix.map(|i| i.ckpts).unwrap_or_default(),
+    };
+    if let Some(id) = &at.hidden {
+        return at.session(id, |s| {
+            let ix = s.get(&at.index()).map(|t| serde_json::from_str::<Index>(t));
+            let ix = ix.transpose().map_err(|_| SdkError::VaultFormat)?;
+            let items = s
+                .keys()
+                .filter_map(|k| Some((k.strip_prefix(&at.prefix)?.to_owned(), k.clone())))
+                .filter(|(t, _)| t != "index")
+                .collect();
+            Ok(of(items, ix))
+        })?;
+    }
+    // the anchor rule before the stored revision is read (a write that failed after publishing it)
+    at.sdk.store.settle().await.map_err(io)?;
+    let (mut ix, rev) = index(at).await?;
+    let mut out = of(std::mem::take(&mut ix.names), Some(ix));
+    out.base = rev;
     Ok(out)
 }
 
-/// The sealed text kept as `name` in `scope` of `seed`'s set.
-pub(crate) async fn get(
-    sdk: &Sdk,
-    seed: &str,
-    scope: &Scope,
-    name: &Name,
-) -> Result<Option<String>, SdkError> {
-    let item = item_name(scope, name)?;
-    if hidden(sdk, seed) {
-        return Ok(session(sdk, seed, |s| s.get(&item).cloned()));
+impl Stored<'_> {
+    pub(crate) fn names(&self) -> Result<Vec<Name>, SdkError> {
+        self.items
+            .keys()
+            .map(|t| Name::parse(t).ok_or(SdkError::VaultFormat))
+            .collect()
     }
-    Ok(read::<Item>(sdk, &item).await?.map(|(i, _)| i.v))
-}
 
-/// Removes `name` from `scope` (a stale entry the facade named, a record that ended).
-pub(crate) async fn remove(
-    sdk: &Sdk,
-    seed: &str,
-    scope: &Scope,
-    name: &Name,
-) -> Result<(), SdkError> {
-    let item = item_name(scope, name)?;
-    if hidden(sdk, seed) {
-        session(sdk, seed, |s| s.remove(&item));
-        return Ok(());
+    /// The sealed text kept as `name`.
+    pub(crate) async fn get(&self, name: &Name) -> Result<Option<String>, SdkError> {
+        let Some(item) = self.items.get(&name.text()?) else {
+            return Ok(None);
+        };
+        match &self.at.hidden {
+            Some(id) => self.at.session(id, |s| s.get(item).cloned()),
+            None => Ok(read::<Item>(self.at.sdk, item).await?.map(|(i, _)| i.v)),
+        }
     }
-    let _held = sdk.store.lock(index_name(scope)).await.map_err(io)?;
-    let text = name.text()?;
-    with_index(sdk, scope, |n| {
-        n.remove(&text);
-    })
-    .await?;
-    sdk.store.delete(item).await.map_err(io)
-}
 
-/// Every name kept in `scope`.
-pub(crate) async fn names(sdk: &Sdk, seed: &str, scope: &Scope) -> Result<Vec<Name>, SdkError> {
-    let prefix = format!("{PREFIX}.{}.", scope.key());
-    let texts: Vec<String> = if hidden(sdk, seed) {
-        session(sdk, seed, |s| {
-            s.keys()
-                .filter_map(|k| k.strip_prefix(&prefix).map(str::to_owned))
-                .filter(|k| k != "index")
-                .collect()
-        })
-    } else {
-        read::<Index>(sdk, &index_name(scope))
-            .await?
-            .map(|(ix, _)| ix.names.into_iter().collect())
-            .unwrap_or_default()
-    };
-    texts
-        .iter()
-        .map(|t| Name::parse(t).ok_or(SdkError::VaultFormat))
-        .collect()
-}
-
-/// The scope's stored state for tier `tier`: its checkpoint and the revision it was read at, which a [`commit`] names as
-/// its base.
-pub(crate) async fn checkpoint(
-    sdk: &Sdk,
-    seed: &str,
-    scope: &Scope,
-    tier: &str,
-) -> Result<(Option<Checkpoint>, Option<u64>), SdkError> {
-    let hid = hidden(sdk, seed);
-    if !hid {
-        // the anchor rule before the stored revision is read (a write that failed after publishing it)
-        sdk.store.settle().await.map_err(io)?;
+    /// The checkpoint of the handle tier `tier`, as its handle sealed it.
+    pub(crate) fn checkpoint(&self, tier: &str) -> Option<&str> {
+        self.ckpts.get(tier).map(String::as_str)
     }
-    let ix = if hid {
-        session(sdk, seed, |s| s.get(&index_name(scope)).cloned())
-            .map(|t| serde_json::from_str::<Index>(&t).map_err(|_| SdkError::VaultFormat))
-            .transpose()?
-            .map(|ix| {
-                let r = ix.rev;
-                (ix, r)
-            })
-    } else {
-        read::<Index>(sdk, &index_name(scope)).await?
-    };
-    Ok(match ix {
-        None => (None, None),
-        Some((mut ix, rev)) => (ix.ckpts.remove(tier), Some(rev)),
-    })
+
+    /// [`names_digest`] of these names less `removed`, with `staged`.
+    pub(crate) fn digest<'n>(
+        &self,
+        staged: impl Iterator<Item = &'n Name>,
+        removed: impl Iterator<Item = &'n Name>,
+    ) -> Result<String, SdkError> {
+        let text = |n: &Name| n.text();
+        let gone = removed.map(text).collect::<Result<BTreeSet<_>, _>>()?;
+        let new = staged.map(text).collect::<Result<Vec<_>, _>>()?;
+        let left = self.items.keys().filter(|t| !gone.contains(*t));
+        Ok(names_digest(left.chain(&new).map(String::as_str)))
+    }
 }
 
 /// One scan's result for tier `tier` of `scope`: the items `staged` (new or replaced) and `removed`, and the checkpoint
@@ -568,87 +653,103 @@ pub(crate) struct Commit<'a> {
     pub base: Option<u64>,
     pub staged: &'a [(Name, String)],
     pub removed: &'a [Name],
-    pub next: Checkpoint,
+    /// the checkpoint, sealed by the handle whose scan it is
+    pub next: &'a str,
 }
 
-/// Publishes `c` (ARCH-POS-0031 "Storage failure"): every staged item written first; then the names, the checkpoint
-/// and its coverage together, by revision against `c.base` (another revision: `StoreConflict`, nothing published);
-/// then the removed items deleted. A failed write is returned by name: before publication the previous revision stays
-/// in force; after it the new one may stand, and the caller reads [`checkpoint`] again before any retry. A hidden
-/// set keeps the same order in its session.
-pub(crate) async fn commit(
-    sdk: &Sdk,
-    seed: &str,
-    scope: &Scope,
-    c: Commit<'_>,
-) -> Result<(), SdkError> {
+/// Publishes `c` (ARCH-POS-0031 "Storage failure"): on `c.base` alone (another revision: `StoreConflict`, nothing
+/// written); every staged item written first, beside the one it replaces; then the names, the checkpoint and its coverage
+/// together, by revision; then the replaced and removed items deleted. A failed write is returned by name: before
+/// publication the previous revision stays in force, its items as they were; after it the new one may stand, and the
+/// caller reads [`stored`] again before any retry. A hidden set's is one step of its session.
+pub(crate) async fn commit(at: &Shelf<'_>, c: Commit<'_>) -> Result<(), SdkError> {
     let staged = c
         .staged
         .iter()
-        .map(|(n, v)| Ok((item_name(scope, n)?, n.text()?, v)))
+        .map(|(n, v)| Ok((n.text()?, v)))
         .collect::<Result<Vec<_>, SdkError>>()?;
     let removed = c
         .removed
         .iter()
-        .map(|n| Ok((item_name(scope, n)?, n.text()?)))
+        .map(Name::text)
         .collect::<Result<Vec<_>, SdkError>>()?;
-    let publish = |ix: &mut Index| {
-        for (_, t, _) in &staged {
-            ix.names.insert(t.clone());
-        }
-        for (_, t) in &removed {
-            ix.names.remove(t);
-        }
-        ix.ckpts.insert(c.tier.to_owned(), c.next.clone());
-        ix.rev = ix.rev.saturating_add(1);
-    };
-    if hidden(sdk, seed) {
-        let key = index_name(scope);
-        return session(sdk, seed, |s| {
-            let mut ix = match s.get(&key) {
-                Some(t) => serde_json::from_str::<Index>(t).map_err(|_| SdkError::VaultFormat)?,
-                None => Index::default(),
-            };
-            if s.get(&key).map(|_| ix.rev) != c.base {
+    if let Some(id) = &at.hidden {
+        return at.session(id, |s| {
+            let ix = s.get(&at.index()).map(|t| serde_json::from_str::<Index>(t));
+            let ix = ix.transpose().map_err(|_| SdkError::VaultFormat)?;
+            if ix.as_ref().map(|i| i.rev) != c.base {
                 return Err(SdkError::StoreConflict);
             }
-            for (k, _, v) in &staged {
-                s.insert(k.clone(), (*v).clone());
+            let mut ix = ix.unwrap_or_default();
+            ix.rev = ix.rev.saturating_add(1);
+            ix.ckpts.insert(c.tier.to_owned(), c.next.to_owned());
+            let ix = serde_json::to_string(&ix).map_err(|_| SdkError::Internal)?;
+            for t in &removed {
+                s.remove(&format!("{}{t}", at.prefix));
             }
-            publish(&mut ix);
-            s.insert(
-                key,
-                serde_json::to_string(&ix).map_err(|_| SdkError::Internal)?,
+            s.extend(
+                staged
+                    .iter()
+                    .map(|(t, v)| (format!("{}{t}", at.prefix), (*v).clone())),
             );
-            for (k, _) in &removed {
-                s.remove(k);
-            }
+            s.insert(at.index(), ix);
             Ok(())
-        });
+        })?;
     }
-    let _held = sdk.store.lock(index_name(scope)).await.map_err(io)?;
-    for (k, _, v) in &staged {
-        let prev = read::<Item>(sdk, k).await?.map(|(_, rev)| rev);
-        let it = Item {
-            rev: prev.map_or(1, |r| r.saturating_add(1)),
-            v: (*v).clone(),
-        };
-        write(sdk, k, prev, &it).await.map_err(io)?;
-    }
-    let name = index_name(scope);
-    let (mut ix, prev) = match read::<Index>(sdk, &name).await? {
-        Some((ix, rev)) => (ix, Some(rev)),
-        None => (Index::default(), None),
-    };
+    let _held = at.sdk.store.lock(at.index()).await.map_err(io)?;
+    let (mut ix, prev) = index(at).await?;
     if prev != c.base {
         return Err(SdkError::StoreConflict);
     }
-    publish(&mut ix);
-    write(sdk, &name, prev, &ix).await.map_err(io)?;
-    for (k, _) in &removed {
-        sdk.store.delete(k.clone()).await.map_err(io)?;
+    let (mut fresh, mut old) = (vec![], vec![]);
+    for (t, v) in staged {
+        let item = at.fresh(&t)?;
+        fresh.push(item.clone());
+        let it = Item {
+            rev: 1,
+            v: v.clone(),
+        };
+        if let Err(e) = write(at.sdk, &item, None, &it).await {
+            discard(at.sdk, &fresh).await;
+            return Err(io(e));
+        }
+        old.extend(ix.names.insert(t, item));
+    }
+    old.extend(removed.iter().filter_map(|t| ix.names.remove(t)));
+    ix.ckpts.insert(c.tier.to_owned(), c.next.to_owned());
+    ix.rev = ix.rev.saturating_add(1);
+    match write(at.sdk, &at.index(), prev, &ix).await {
+        Err(StoreError::Conflict) => {
+            discard(at.sdk, &fresh).await;
+            return Err(SdkError::StoreConflict);
+        }
+        r => r.map_err(io)?,
+    }
+    for i in old {
+        at.sdk.store.delete(i).await.map_err(io)?;
     }
     Ok(())
+}
+
+/// The item of the excluded labels `set`, named by its content's hash.
+pub(crate) fn labels_item(set: &BTreeSet<String>) -> (Name, String, String) {
+    let text = set.iter().cloned().collect::<Vec<_>>().join(",");
+    let hash = crate::text::hex(&scaas_ua::keccak256(text.as_bytes()));
+    let hash = hash.trim_start_matches("0x").to_owned();
+    (Name::Labels(hash.clone()), text, hash)
+}
+
+/// The excluded labels kept under `hash` (none: no label); `None`: missing or changed.
+pub(crate) async fn labels(
+    of: &Stored<'_>,
+    hash: Option<&String>,
+) -> Result<Option<BTreeSet<String>>, SdkError> {
+    let Some(hash) = hash else {
+        return Ok(Some(BTreeSet::new()));
+    };
+    let text = of.get(&Name::Labels(hash.clone())).await?;
+    let set: Option<BTreeSet<String>> = text.map(|t| t.split(',').map(str::to_owned).collect());
+    Ok(set.filter(|s| labels_item(s).2 == *hash))
 }
 
 /// The most positions of one item of kept pages.
@@ -680,9 +781,7 @@ fn pages_item(spends: bool, from: u64, words: &[W], width: usize) -> (Name, Stri
 /// `0..next` and the spend records `0..spend` (ZAP-0078: a store fault, taken as a digest mismatch).
 // ponytail: read whole at every scan (0.13 MB per 1,000 spends); per item when a pool passes ~10^6 records
 pub(crate) async fn kept_pages(
-    sdk: &Sdk,
-    seed: &str,
-    scope: &Scope,
+    of: &Stored<'_>,
     names: &[Name],
     next: u64,
     spend: u64,
@@ -704,7 +803,7 @@ pub(crate) async fn kept_pages(
             return Err(SdkError::Internal);
         };
         for (from, n) in items {
-            let Some(text) = get(sdk, seed, scope, n).await? else {
+            let Some(text) = of.get(n).await? else {
                 return Ok(None);
             };
             let Ok(b) = base64::engine::general_purpose::STANDARD_NO_PAD.decode(&text) else {
@@ -775,12 +874,10 @@ pub(crate) struct Selection {
     pub next: Option<At>,
 }
 
-/// The entries of `scope` at `positions` or on the lines rooted at `roots`, after `after` (L3 controller call 12: only
+/// The entries of `of` at `positions` or on the lines rooted at `roots`, after `after` (L3 controller call 12: only
 /// those, never the set), within the facade's count per command.
 pub(crate) async fn select(
-    sdk: &Sdk,
-    seed: &str,
-    scope: &Scope,
+    of: &Stored<'_>,
     positions: &[u64],
     roots: &[u64],
     after: Option<At>,
@@ -789,8 +886,8 @@ pub(crate) async fn select(
         positions.iter().copied().collect(),
         roots.iter().copied().collect(),
     );
-    let mut hits: Vec<(At, Name)> = names(sdk, seed, scope)
-        .await?
+    let mut hits: Vec<(At, Name)> = of
+        .names()?
         .into_iter()
         .filter_map(|n| match n {
             Name::Entry {
@@ -817,12 +914,17 @@ pub(crate) async fn select(
             break;
         }
         let _ = at;
-        if let Some(v) = get(sdk, seed, scope, &n).await? {
+        if let Some(v) = of.get(&n).await? {
             out.entries.push((n, v));
         }
     }
     Ok(out)
 }
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+#[path = "pool_by_id.rs"]
+pub(crate) mod by_id;
 
 #[cfg(test)]
 #[path = "pool_store_tests.rs"]

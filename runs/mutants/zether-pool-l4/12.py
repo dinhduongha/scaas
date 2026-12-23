@@ -43,5 +43,5 @@ TASKS["12"] = [
     # the list in clear in the store
     ("ded-list-kept-in-clear", [(_D, "    Ok(sealed.ok_or(SdkError::Internal)?.to_owned())\n}\n\n/// The list this wallet keeps", "    let _ = sealed;\n    Ok(hex(&plain))\n}\n\n/// The list this wallet keeps"), (_D, "    let r = on_handle(\n        h,\n        \"poolOpenRecord\",\n        &json!({\"recordType\": KIND, \"uaScope\": true, \"record\": sealed}),\n    )?;", "    let _ = h;\n    let r = json!({\"plaintext\": sealed});")], _KEPT, "the list sealed"),
     # a store lock taken around the store's own: `MemoryStore` has one for every name
-    ("ded-confirmation-under-a-second-lock", [(_D, "    replace(sdk, seed, &Scope::Ua { ua }, &name(), |was| {", "    let _one = sdk.store.lock(\"dedications\".into()).await.map_err(crate::vault::io)?;\n    replace(sdk, seed, &Scope::Ua { ua }, &name(), |was| {")], _KEPT, "a lock taken twice"),
+    ("ded-confirmation-under-a-second-lock", [("clients/scaas-sdk/src/confidential/pool_store.rs", "    fn index(&self) -> String {", "    pub(crate) fn sdk(&self) -> &Sdk {\n        self.sdk\n    }\n\n    fn index(&self) -> String {"), (_D, "    replace(at, &name(), |was| {", "    let _one = at.sdk().store.lock(\"dedications\".into()).await.map_err(crate::vault::io)?;\n    replace(at, &name(), |was| {")], _KEPT, "a lock taken twice"),
 ]
