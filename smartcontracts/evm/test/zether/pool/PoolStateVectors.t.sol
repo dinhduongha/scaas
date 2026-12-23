@@ -858,6 +858,8 @@ contract PoolStateVectorsTest is PoolEntryBase {
         bytes32[] memory labels = _labels(p);
         for (uint256 i; i < labels.length; ++i) {
             ZetherPoolTypes.ZetherPoolDepositRecord memory r = p.poolDeposit(labels[i]);
+            (, ZetherPoolTypes.ZetherPoolDepositRecord[] memory page) = p.poolDeposits(uint32(i), 1);
+            assertEq(keccak256(abi.encode(page[0])), keccak256(abi.encode(r)), "the page's record is the keyed view's");
             uint256 s = uint256(keccak256(abi.encode(labels[i], PROOT + 72)));
             assertTrue(_has(slots, s) && _has(slots, s + 1) && _has(slots, s + 2), "the record's three words");
             assertEq(vm.load(t, bytes32(s)), r.depositor, "depositor");
@@ -865,6 +867,13 @@ contract PoolStateVectorsTest is PoolEntryBase {
             assertEq(uint32(w2), r.leafIndex, "leafIndex");
             assertEq(uint32(w2 >> 32), r.depositIndex, "depositIndex");
             assertEq(uint8(w2 >> 64), r.source, "source");
+            assertEq(uint64(w2 >> 80), r.sendCounter, "sendCounter at byte 10");
+            if (r.source == ZetherPoolTypes.SOURCE_HIDDEN) {
+                assertEq(_labelOf(t, r.depositor, r.sendCounter), labels[i], "the label from the stored counter");
+                assertEq(_entryRefOf(t, r.depositor, r.sendCounter), r.entryRef, "entryRef from the stored counter");
+            } else {
+                assertEq(r.sendCounter, 0, "no sender counter on a public deposit");
+            }
         }
     }
 

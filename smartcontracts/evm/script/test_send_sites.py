@@ -5,7 +5,7 @@ that broadcasts a forge script or sends a raw or signed transaction to an EVM ch
 script/send_sites.json (`gated`, `calls only`, `no deploy target`), and every listed site still exists. A static scan,
 no chain:
   python3 -I script/test_send_sites.py [case ...]      (from anywhere; default every case)
-CI runs it in the always-on `docs` job (a send site may be added under any path) and in contract-evm's script tests.
+CI runs it in the always-on `docs` job (a send site may be added under any path) and in contract-evm-build's script tests.
 UNAUDITED."""
 
 import collections
@@ -258,7 +258,7 @@ def spec_sites_gated():
 
 def ci_runs_it_on_any_path():
     """CI runs this test in the `docs` job, which every changed path selects (a send site added under
-    scaas-node/tests/ or clients/ alone runs it), not only in contract-evm."""
+    scaas-node/tests/ or clients/ alone runs it), not only in contract-evm-build."""
     sys.path.insert(0, os.path.join(ROOT, ".github"))
     import ci_changes  # noqa: E402
 
@@ -273,7 +273,7 @@ def ci_runs_it_on_any_path():
 
 def ci_runs_anvil_cases():
     """Review A-2: the refusal tests `send_sites.json` names for deploy.sh and script/onchain/'s shell entries are opt-in
-    anvil cases (FORK_GATE_ANVIL=1); contract-evm's loop over script/test_*.py sets it, so they run on CI and do not
+    anvil cases (FORK_GATE_ANVIL=1); contract-evm-build's loop over script/test_*.py sets it, so they run on CI and do not
     print `skip`."""
     with open(os.path.join(ROOT, ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
         ci = f.read()

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """Offline checks of deploy_pqchatstore.py (CTR-CHAT-0022's deploy path, spec 2026-11-21-avax-polkadot-arweave §5.3, C23) on a
-fake chain and synthetic artifacts (no anvil; the anvil run is contract-evm's `deploy_pqchatstore.py local`, at amsterdam).
+fake chain and synthetic artifacts (no anvil; the anvil run is contract-evm-build's `deploy_pqchatstore.py local`, at amsterdam).
 The live fork gate (spec 2026-12-21-pq-kind-path KP-23) is a stand-in here but in `fork_gate_on_the_stub`, which runs it
 over test_fork_live_gate.py's stub. Books go to a temp dir,
 never the real deployments/. `cast keccak` hashes.

@@ -1460,7 +1460,8 @@
       "auditorLinks[V].keyEpoch",
       "poolCredits[V].pointer",
       "poolCredits[V].keyEpoch",
-      "poolCredits[V].record"
+      "poolCredits[V].record",
+      "deposits[V].sendCounter"
     ],
     "slots": [
       0,
@@ -1507,7 +1508,8 @@
       169,
       170,
       170,
-      170
+      170,
+      72
     ],
     "inner": [
       0,
@@ -1554,7 +1556,8 @@
       0,
       0,
       0,
-      1
+      1,
+      2
     ],
     "bytes": [
       0,
@@ -1601,7 +1604,8 @@
       20,
       0,
       20,
-      0
+      0,
+      10
     ],
     "widths": [
       1,
@@ -1648,7 +1652,8 @@
       4,
       20,
       4,
-      32
+      32,
+      8
     ],
     "encodings": [
       "inplace",
@@ -1695,7 +1700,8 @@
       "inplace",
       "inplace",
       "inplace",
-      "bytes"
+      "bytes",
+      "inplace"
     ]
   },
   "pqzPool": {

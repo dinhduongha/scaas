@@ -220,7 +220,7 @@ number (section 9).
 | 6 | Robustness and denial of service | Bounded input in each binding before it reaches the C ABI; a CI job that can hang or be starved. |
 | 7 | Failure handling | Every error code mapped; no exception or panic across the boundary; a failed CLI command leaves no signed artifact behind. |
 | 8 | Consistency across languages and layers | Each binding's surface and vector rows equal the C ABI's and `ua-rs`'s (invariant c); the C ABI version 7 in every binding. |
-| 9 | Contract specifics | N/A: no contract code (CI's `contract-evm` job is checked as CI: that it runs the per-set and size gates `AGENTS.md` requires). |
+| 9 | Contract specifics | N/A: no contract code (CI's `contract-evm*` jobs are checked as CI: that they run the per-set and size gates `AGENTS.md` requires). |
 | 10 | Performance and cost | N/A except CI cost: a job that runs the full matrix on every path change, or skips one it should run. |
 | 11 | Interfaces and misuse | **Leads within the unit.** Each binding idiomatic and hard to misuse (ownership, threads, disposal); the CLI's defaults safe. |
 | 12 | Tests | Each binding's tests can fail; `check_test_features.py`; CI steps that always pass (a `|| true`, a grep that matches itself). |
