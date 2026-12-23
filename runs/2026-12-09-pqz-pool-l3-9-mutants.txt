@@ -54,3 +54,7 @@ custody-high-s-accepted | killed | CARGO_INCREMENTAL=0 ../../scripts/capped carg
 custody-seed-before-the-terms | not loaded | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact cheap_refusals_use_no_seed
 custody-seed-before-the-record | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact cheap_refusals_use_no_seed
 54 mutants, 53 killed, 0 survived (0 killed elsewhere), 1 not loaded
+# 9 mutants at commit f7b191869 (name | outcome | test)
+custody-check-request-of-another-ua | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact cosigner_refuses_a_record_not_the_msigs
+custody-seed-before-the-terms | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact cheap_refusals_use_no_seed
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

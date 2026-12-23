@@ -154,3 +154,6 @@ cxF1-deposit-key-of-another-wallet | killed | CARGO_INCREMENTAL=0 ../../scripts/
 cxF1-hidden-key-of-another-wallet | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_deposit_hidden zether_key_of_another
 2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
 # known gap (b58cd8d67): FR1-6-subset-replaces does not load ("the text occurs 2 times"), broken on dev by ec2dc3302, not run; Zether stream's
+# rv mutants at commit f7b191869 (name | outcome | test)
+FR1-6-subset-replaces | killed | python3 -I runs/test_mutants_lib.py
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

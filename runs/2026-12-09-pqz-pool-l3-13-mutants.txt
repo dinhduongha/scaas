@@ -49,3 +49,12 @@ payee-key-checked-at-the-seal | killed | CARGO_INCREMENTAL=0 ../../scripts/cappe
 public-creator-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact the_shown_mode_is_the_mode_read
 cosign-public-creator-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact the_shown_mode_is_the_mode_read
 49 mutants, 43 killed, 6 survived (5 killed elsewhere), 0 not loaded
+# 13 mutants at commit f7b191869 (name | outcome | test)
+delivery-seals-beta-zero | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact step2_proof_verifies
+complete-commitment-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact complete_refusal_before_key
+complete-beta-under-lineage | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact complete_refusal_before_key
+cosign-any-deposit | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact cosign_hidden_deposit_over_the_attestation
+cosign-lines-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact cosign_hidden_deposit_over_the_attestation
+cosign-any-group | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact cosign_hidden_deposit_over_the_attestation
+cosign-reads-unagreed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact a_deposit_needs_agreed_reads
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

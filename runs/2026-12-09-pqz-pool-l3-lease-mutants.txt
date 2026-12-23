@@ -28,3 +28,6 @@ public-asks-the-holder-under-the-lease | killed | CARGO_INCREMENTAL=0 ../../scri
 attest-asks-the-store-under-the-lease | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact a_signer_that_locks_the_wallet_does_not_deadlock
 sink-leg-covers-any-store | killed elsewhere | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact hidden_deposit_of_two_wallets_refused
 28 mutants, 27 killed, 1 survived (1 killed elsewhere), 0 not loaded
+# lease mutants at commit f7b191869 (name | outcome | test)
+sink-leg-covers-any-store | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact hidden_deposit_of_two_wallets_refused
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

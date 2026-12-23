@@ -9,3 +9,6 @@ published-kemhash-mismatch-as-unverified | killed | CARGO_INCREMENTAL=0 ../../sc
 published-piece-count-unbounded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_published -- --exact kem_record_piece_count_at_its_bound_read_one_over_refused
 published-piece-count-after-read | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_published -- --exact kem_record_piece_count_at_its_bound_read_one_over_refused
 9 mutants, 9 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 7 mutants at commit f7b191869 (name | outcome | test)
+published-accepts-q-alone | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_published -- --exact musig2_verified_from_key_data_refused_with_only_q
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

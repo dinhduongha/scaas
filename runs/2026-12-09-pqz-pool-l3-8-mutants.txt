@@ -13,3 +13,6 @@ seal-skips-payer-check | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo
 seal-anchor-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_delivery -- --exact seal_refusals
 memo-beta-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_delivery -- --exact delivery_refusals
 13 mutants, 12 killed, 1 survived (1 killed elsewhere), 0 not loaded
+# 8 mutants at commit f7b191869 (name | outcome | test)
+open-returns-rho | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_delivery -- --exact open_returns_no_rho_no_seedleg
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
