@@ -23,7 +23,7 @@ def pool(file, name):
 
 
 TASKS = {}
-ORDER = ["P1", "P2", "P3"]
+ORDER = ["P1", "P2", "P3", "P5"]
 DEFS = Path(__file__).parent / "mutants" / "zether-pool-tax"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"

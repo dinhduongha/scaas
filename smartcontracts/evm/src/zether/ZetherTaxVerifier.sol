@@ -7,18 +7,21 @@ import {SigCheck} from "../common/SigCheck.sol";
 import {ZetherCurve, ZetherBls12381Curve} from "./ZetherVerifier.sol";
 import {IZetherTaxInnerProductVerifier} from "./ZetherTaxInnerProduct.sol";
 
-/// @title The verifier of `Z_TX_TAX`, the taxed payment from the confidential balance (spec
-///        2026-12-22-zether-taxed-payment ZTX-0010 to ZTX-0016, ZTX-0025).
-interface IZetherTaxVerifier is IZetherVerifierCommon {
+/// @notice What the taxed verifiers of both routes answer alike (ZTX-0010, ZTX-0025).
+interface IZetherTaxVerifierCommon is IZetherVerifierCommon {
     /// @notice `keccak256(label ‖ "/tax")` over the curve's built label (ZTX-0010).
     function proofSystemIdTax() external pure returns (bytes32);
 
+    /// @notice The taxed inner-product verifier this one folds its range proofs into, fixed at construction.
+    function innerProduct() external view returns (IZetherTaxInnerProductVerifier);
+}
+
+/// @title The verifier of `Z_TX_TAX`, the taxed payment from the confidential balance (spec
+///        2026-12-22-zether-taxed-payment ZTX-0010 to ZTX-0016, ZTX-0025).
+interface IZetherTaxVerifier is IZetherTaxVerifierCommon {
     /// @notice The role of the balance route's taxed verifier (ZTX-0025): a one-word view that the pool route's does not
     ///         declare.
     function taxRoleBalance() external pure returns (bool);
-
-    /// @notice The taxed inner-product verifier this one folds its range proofs into, fixed at construction.
-    function innerProduct() external view returns (IZetherTaxInnerProductVerifier);
 
     /// @notice ZTX-0011's decoder, ZTX-0016's refusals, then the one merged check of ZTX-0014. A point outside the
     ///         subgroup reverts `BadPoint` (the curve's MSM).
@@ -28,21 +31,13 @@ interface IZetherTaxVerifier is IZetherVerifierCommon {
     function verifyTransferTax(bytes calldata statement, bytes calldata proof) external view returns (bool);
 }
 
-/// @title The curve-independent part of the taxed verifier.
-/// @notice **UNAUDITED.** Statement (ZTX-0011): the 16-word header, the 12-word rule block, `taxClass`, then
-///         `Y_f Y_a C_acc D_acc D_out C_deb (Y_j C_out_j C_aud_j D_aud_j)_j` with `M = 2`, or 3 when the block's
-///         `feePayee` is non-zero. Proof: the multi-recipient proof at `M` (Σ points, Σ scalars, `BP64(v_j)_j`, `BP64(b′)`),
-///         then the bound proofs, rows 5 to 7 of ZTX-0013's list. Nothing here has a gas, block or width condition.
-abstract contract ZetherTaxVerifierBase is ZetherCurve, IZetherTaxVerifier {
-    bytes32 internal constant OP_TAX = keccak256("SCAAS-ZETHER-OP-TRANSFER-TAX-V1/HASH");
-    uint256 internal constant HEADER = 512;
-    uint256 internal constant FEE_AT = 288;
-    uint256 internal constant CLASS_AT = 896; // header ‖ block
-    uint256 internal constant PTS_AT = 928;
+/// @title What the taxed verifiers of the two routes share: the id, the inner-product verifier, the block's words,
+///        the range list (ZTX-0013) and the fold's equations (ZTX-0014). One list for both routes: the
+///        pool's (ZPX-0005) is this one without the balance row.
+/// @notice **UNAUDITED.** The slots of a caller: `V_b` at `a`, `V_j` at `a + 6 + 5j`.
+abstract contract ZetherTaxRules is ZetherCurve, IZetherTaxVerifierCommon {
     uint256 internal constant PPM = 1_000_000;
     uint256 internal constant W64 = 1 << 64;
-    uint256 internal constant W96 = 1 << 96;
-    uint256 internal constant MAX_CLASS = 16;
     uint256 internal constant BP64 = 64;
     uint256 internal constant BP128 = 128;
 
@@ -67,12 +62,6 @@ abstract contract ZetherTaxVerifierBase is ZetherCurve, IZetherTaxVerifier {
         return keccak256(abi.encodePacked(_psidLabel(), "/tax"));
     }
 
-    function taxRoleBalance() external pure returns (bool) {
-        return true;
-    }
-
-    // ------------------------------------------------------------------ the decoder (ZTX-0011)
-
     /// @dev The block's numeric words and the header's fee, as the decoder reads them.
     struct Words {
         uint256 fee;
@@ -86,89 +75,8 @@ abstract contract ZetherTaxVerifierBase is ZetherCurve, IZetherTaxVerifier {
         bool feeLeg;
     }
 
-    /// @dev ZTX-0011's order: op tag, id, `M` from `feePayee`, the length, the header's fee, the block's ranges, `taxClass`.
-    ///      Every numeric word at `2^96` or above is refused first. `m` 0 when refused.
-    function _decode(bytes calldata s) internal pure returns (Words memory w, uint256 m) {
-        if (s.length < PTS_AT) return (w, 0);
-        if (bytes32(s[0:32]) != OP_TAX || bytes32(s[32:64]) != proofSystemIdTax()) return (w, 0);
-        w.feeLeg = bytes32(s[HEADER + 64:HEADER + 96]) != 0;
-        uint256 legs = w.feeLeg ? 3 : 2;
-        if (s.length != PTS_AT + (6 + 4 * legs) * _pointBytes()) return (w, 0);
-        bool ok;
-        (w.fee, ok) = _num(s, FEE_AT);
-        if (!ok || w.fee >= W64) return (w, 0);
-        uint256[7] memory v;
-        for (uint256 i; i < 7; ++i) {
-            (v[i], ok) = _num(s, HEADER + 96 + 32 * i);
-            if (!ok) return (w, 0);
-        }
-        w.rateLo = v[0];
-        w.floor = v[1];
-        w.rateHi = v[2];
-        w.cap = v[3];
-        w.minAmt = v[4];
-        w.feeRateLo = v[5];
-        w.feeFloor = v[6];
-        if (w.rateLo > PPM || w.rateHi > PPM || w.feeRateLo > PPM) return (w, 0);
-        if (w.floor >= W64 || w.cap >= W64 || w.minAmt >= W64 || w.feeFloor >= W64) return (w, 0);
-        if (!w.feeLeg && (w.feeRateLo != 0 || w.feeFloor != 0)) return (w, 0);
-        uint256 cls = uint256(bytes32(s[CLASS_AT:CLASS_AT + 32]));
-        if (cls == 0 || cls > MAX_CLASS) return (w, 0);
-        m = legs;
-    }
-
-    function _num(bytes calldata s, uint256 at) private pure returns (uint256 v, bool ok) {
-        v = uint256(bytes32(s[at:at + 32]));
-        ok = v < W96;
-    }
-
-    // ------------------------------------------------------------------ the refusals (ZTX-0016)
-
-    /// @dev Statement point `i` (from `Y_f`).
-    function _sp(bytes calldata s, uint256 i) internal pure returns (bytes calldata) {
-        uint256 p = _pointBytes();
-        return s[PTS_AT + i * p:PTS_AT + (i + 1) * p];
-    }
-
     function _zero(bytes calldata a) internal pure returns (bool) {
         return keccak256(a) == keccak256(new bytes(a.length));
-    }
-
-    /// @dev Point `k` (`Y_j`, `C_out_j`, `C_aud_j`, `D_aud_j`) of leg `j`.
-    function _lp(bytes calldata s, uint256 j, uint256 k) internal pure returns (bytes calldata) {
-        return _sp(s, 6 + 4 * j + k);
-    }
-
-    /// @dev By the points' bytes: `D_out = O`, a key `O`, two equal keys among `Y_f` and the legs'; without the auditor
-    ///      (`Y_a = O`) every `C_aud_j`, `D_aud_j` is `O`; with it every `D_aud_j ≠ O` and no two legs share `C_aud` or
-    ///      `D_aud`.
-    function _refusals(bytes calldata s, uint256 m) internal pure returns (bool) {
-        if (_zero(_sp(s, 4))) return false;
-        bytes32[] memory keys = new bytes32[](m + 1);
-        keys[0] = keccak256(_sp(s, 0));
-        if (_zero(_sp(s, 0))) return false;
-        for (uint256 j; j < m; ++j) {
-            if (_zero(_lp(s, j, 0))) return false;
-            keys[j + 1] = keccak256(_lp(s, j, 0));
-        }
-        for (uint256 i = 1; i <= m; ++i) {
-            for (uint256 k; k < i; ++k) {
-                if (keys[i] == keys[k]) return false;
-            }
-        }
-        bool aud = !_zero(_sp(s, 1));
-        for (uint256 j; j < m; ++j) {
-            if (!aud) {
-                if (!_zero(_lp(s, j, 2)) || !_zero(_lp(s, j, 3))) return false;
-                continue;
-            }
-            if (_zero(_lp(s, j, 3))) return false;
-            for (uint256 k; k < j; ++k) {
-                if (keccak256(_lp(s, k, 2)) == keccak256(_lp(s, j, 2))) return false;
-                if (keccak256(_lp(s, k, 3)) == keccak256(_lp(s, j, 3))) return false;
-            }
-        }
-        return true;
     }
 
     // ------------------------------------------------------------------ the range list (ZTX-0013)
@@ -283,21 +191,131 @@ abstract contract ZetherTaxVerifierBase is ZetherCurve, IZetherTaxVerifier {
         return (4 + 2 * (width == BP64 ? 6 : 7)) * _pointBytes() + 160;
     }
 
-    // ------------------------------------------------------------------ the merged check (ZTX-0014)
-
     struct Ctx {
         uint256 r;
         uint256 c;
         bytes32 st;
         uint256 rho;
         uint256 w; // the weight of the next equation
-        uint256 a; // the slot of the proof's first point
-        uint256 s; // the slot of the statement's first point
+        uint256 a; // the slot of the proof's first point; `V_j` at `a + 6 + 5j`
+        uint256 s; // the slot after the legs' points
         uint256 m;
         bool aud;
         uint256[] z; // z_x z_s z_b z_gb (z_vj z_gvj z_tj)_j
         uint256[] f; // the fold, one scalar per slot
     }
+
+    /// @dev One equation, `Σ [s_i] at_i`, into the fold under the next power of `ρ`.
+    function _eq(Ctx memory x, uint256[4] memory slots, uint256[4] memory s, uint256 k) internal pure {
+        for (uint256 i; i < k; ++i) {
+            _term(x.f, slots[i], x.w, s[i], x.r);
+        }
+        x.w = mulmod(x.w, x.rho, x.r);
+    }
+}
+
+/// @title The curve-independent part of the taxed verifier.
+/// @notice **UNAUDITED.** Statement (ZTX-0011): the 16-word header, the 12-word rule block, `taxClass`, then
+///         `Y_f Y_a C_acc D_acc D_out C_deb (Y_j C_out_j C_aud_j D_aud_j)_j` with `M = 2`, or 3 when the block's
+///         `feePayee` is non-zero. Proof: the multi-recipient proof at `M` (Σ points, Σ scalars, `BP64(v_j)_j`, `BP64(b′)`),
+///         then the bound proofs, rows 5 to 7 of ZTX-0013's list. Nothing here has a gas, block or width condition.
+abstract contract ZetherTaxVerifierBase is ZetherTaxRules, IZetherTaxVerifier {
+    bytes32 internal constant OP_TAX = keccak256("SCAAS-ZETHER-OP-TRANSFER-TAX-V1/HASH");
+    uint256 internal constant HEADER = 512;
+    uint256 internal constant FEE_AT = 288;
+    uint256 internal constant CLASS_AT = 896; // header ‖ block
+    uint256 internal constant PTS_AT = 928;
+    uint256 internal constant W96 = 1 << 96;
+    uint256 internal constant MAX_CLASS = 16;
+
+    function taxRoleBalance() external pure returns (bool) {
+        return true;
+    }
+
+    // ------------------------------------------------------------------ the decoder (ZTX-0011)
+
+    /// @dev ZTX-0011's order: op tag, id, `M` from `feePayee`, the length, the header's fee, the block's ranges, `taxClass`.
+    ///      Every numeric word at `2^96` or above is refused first. `m` 0 when refused.
+    function _decode(bytes calldata s) internal pure returns (Words memory w, uint256 m) {
+        if (s.length < PTS_AT) return (w, 0);
+        if (bytes32(s[0:32]) != OP_TAX || bytes32(s[32:64]) != proofSystemIdTax()) return (w, 0);
+        w.feeLeg = bytes32(s[HEADER + 64:HEADER + 96]) != 0;
+        uint256 legs = w.feeLeg ? 3 : 2;
+        if (s.length != PTS_AT + (6 + 4 * legs) * _pointBytes()) return (w, 0);
+        bool ok;
+        (w.fee, ok) = _num(s, FEE_AT);
+        if (!ok || w.fee >= W64) return (w, 0);
+        uint256[7] memory v;
+        for (uint256 i; i < 7; ++i) {
+            (v[i], ok) = _num(s, HEADER + 96 + 32 * i);
+            if (!ok) return (w, 0);
+        }
+        w.rateLo = v[0];
+        w.floor = v[1];
+        w.rateHi = v[2];
+        w.cap = v[3];
+        w.minAmt = v[4];
+        w.feeRateLo = v[5];
+        w.feeFloor = v[6];
+        if (w.rateLo > PPM || w.rateHi > PPM || w.feeRateLo > PPM) return (w, 0);
+        if (w.floor >= W64 || w.cap >= W64 || w.minAmt >= W64 || w.feeFloor >= W64) return (w, 0);
+        if (!w.feeLeg && (w.feeRateLo != 0 || w.feeFloor != 0)) return (w, 0);
+        uint256 cls = uint256(bytes32(s[CLASS_AT:CLASS_AT + 32]));
+        if (cls == 0 || cls > MAX_CLASS) return (w, 0);
+        m = legs;
+    }
+
+    function _num(bytes calldata s, uint256 at) private pure returns (uint256 v, bool ok) {
+        v = uint256(bytes32(s[at:at + 32]));
+        ok = v < W96;
+    }
+
+    // ------------------------------------------------------------------ the refusals (ZTX-0016)
+
+    /// @dev Statement point `i` (from `Y_f`).
+    function _sp(bytes calldata s, uint256 i) internal pure returns (bytes calldata) {
+        uint256 p = _pointBytes();
+        return s[PTS_AT + i * p:PTS_AT + (i + 1) * p];
+    }
+
+    /// @dev Point `k` (`Y_j`, `C_out_j`, `C_aud_j`, `D_aud_j`) of leg `j`.
+    function _lp(bytes calldata s, uint256 j, uint256 k) internal pure returns (bytes calldata) {
+        return _sp(s, 6 + 4 * j + k);
+    }
+
+    /// @dev By the points' bytes: `D_out = O`, a key `O`, two equal keys among `Y_f` and the legs'; without the auditor
+    ///      (`Y_a = O`) every `C_aud_j`, `D_aud_j` is `O`; with it every `D_aud_j ≠ O` and no two legs share `C_aud` or
+    ///      `D_aud`.
+    function _refusals(bytes calldata s, uint256 m) internal pure returns (bool) {
+        if (_zero(_sp(s, 4))) return false;
+        bytes32[] memory keys = new bytes32[](m + 1);
+        keys[0] = keccak256(_sp(s, 0));
+        if (_zero(_sp(s, 0))) return false;
+        for (uint256 j; j < m; ++j) {
+            if (_zero(_lp(s, j, 0))) return false;
+            keys[j + 1] = keccak256(_lp(s, j, 0));
+        }
+        for (uint256 i = 1; i <= m; ++i) {
+            for (uint256 k; k < i; ++k) {
+                if (keys[i] == keys[k]) return false;
+            }
+        }
+        bool aud = !_zero(_sp(s, 1));
+        for (uint256 j; j < m; ++j) {
+            if (!aud) {
+                if (!_zero(_lp(s, j, 2)) || !_zero(_lp(s, j, 3))) return false;
+                continue;
+            }
+            if (_zero(_lp(s, j, 3))) return false;
+            for (uint256 k; k < j; ++k) {
+                if (keccak256(_lp(s, k, 2)) == keccak256(_lp(s, j, 2))) return false;
+                if (keccak256(_lp(s, k, 3)) == keccak256(_lp(s, j, 3))) return false;
+            }
+        }
+        return true;
+    }
+
+    // ------------------------------------------------------------------ the merged check (ZTX-0014)
 
     function verifyTransferTax(bytes calldata statement, bytes calldata proof) external view returns (bool) {
         (Words memory w, uint256 m) = _decode(statement);
@@ -342,14 +360,6 @@ abstract contract ZetherTaxVerifierBase is ZetherCurve, IZetherTaxVerifier {
         }
         x.f = new uint256[](x.s + (6 + 4 * x.m));
         return true;
-    }
-
-    /// @dev One equation, `Σ [s_i] at_i`, into the fold under the next power of `ρ`.
-    function _eq(Ctx memory x, uint256[4] memory slots, uint256[4] memory s, uint256 k) private pure {
-        for (uint256 i; i < k; ++i) {
-            _term(x.f, slots[i], x.w, s[i], x.r);
-        }
-        x.w = mulmod(x.w, x.rho, x.r);
     }
 
     /// @dev The Σ part in ZTX-0014's order: E1 E2, (E3_j E6_j E6′_j E7_j)_j, E4 E5 E8. Proof points: `V_b A_y A_D A_deb
@@ -420,5 +430,5 @@ abstract contract ZetherTaxVerifierBase is ZetherCurve, IZetherTaxVerifier {
 
 /// @title The BLS12-381 taxed verifier (ZTX-0025): an env dependency of the release beside the transfer and burn verifiers.
 contract ZetherTaxVerifierBls12381 is ZetherTaxVerifierBase, ZetherBls12381Curve {
-    constructor(IZetherTaxInnerProductVerifier ip) ZetherTaxVerifierBase(ip) {}
+    constructor(IZetherTaxInnerProductVerifier ip) ZetherTaxRules(ip) {}
 }

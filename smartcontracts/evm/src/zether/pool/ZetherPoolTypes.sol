@@ -184,4 +184,47 @@ library ZetherPoolTypes {
         uint32 keyEpoch;
         bytes auditorKey;
     }
+
+    /// ZPX-0004, ZPX-0010: one leg of a taxed withdraw's credit: `c = v·G + s·Y`, the auditor copy (`O` when left out), the
+    /// Pedersen commitment `v` the range proofs stand on.
+    struct ZetherPoolTaxCreditLeg {
+        IZetherToken.G1 c;
+        IZetherToken.G1 cA;
+        IZetherToken.G1 dA;
+        IZetherToken.G1 v;
+    }
+
+    /// ZPX-0010: a taxed withdraw's credit: one `dW` for the legs, `cCpW` the proof's commitment to their sum; `relayFee`
+    /// all `O` without a fee leg.
+    struct ZetherPoolTaxCredit {
+        IZetherToken.G1 dW;
+        IZetherToken.G1 cCpW;
+        ZetherPoolTaxCreditLeg net;
+        ZetherPoolTaxCreditLeg tax;
+        ZetherPoolTaxCreditLeg relayFee;
+    }
+
+    /// ZPX-0004: a leg's part of the link.
+    struct ZetherPoolTaxSigmaLeg {
+        IZetherToken.G1 a2;
+        IZetherToken.G1 a3;
+        IZetherToken.G1 a4;
+        IZetherToken.G1 a6;
+        uint256 zV;
+        uint256 zT;
+        uint256 zG;
+    }
+
+    /// ZPX-0004, ZPX-0010: the taxed credit's Σ link with the PoK of `cCpW`. The member order is not the transcript's.
+    struct ZetherPoolTaxSigma {
+        IZetherToken.G1 a1;
+        IZetherToken.G1 a5;
+        ZetherPoolTaxSigmaLeg net;
+        ZetherPoolTaxSigmaLeg tax;
+        ZetherPoolTaxSigmaLeg relayFee;
+        uint256 zS;
+        uint256 zR0;
+        uint256 zR1;
+        ZetherPoolOpeningPok pok;
+    }
 }
