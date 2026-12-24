@@ -110,7 +110,9 @@ what `gen_faces.py` writes; `test/v2/layout/`, `test/vectors/{selector_audit,sdk
   figure: `GovernanceLib` pays for the level read by the mask arguments it loses and stays under its row; the setter and
   view bodies are in the level's library. The router: `_preAt` goes into `GovernanceRouterLib`. A face or the DEX moves
   into a linked library only the bodies its two forwarders push over its row, sizes before → after. Each new library
-  moves the `LinkClosure` pins, `Catalogue.sol`, `DeployBase.sol`.
+  moves the `LinkClosure` pins, `Catalogue.sol`, `DeployBase.sol`. Each new library gets its own `size-baseline` row in the same commit, and the split checks of AGENTS.md
+  (DELEGATECALL storage, `this`, `msg.sender`, return data; the admin delay is handed in as an argument, never read from
+  the library's own storage) are named in the commit.
 - [ ] **Step 5: Commit. Mutants (five):** the level clause dropped from `_check`; a leaf written beside `_check`; the
   `kindOf` comparison dropped at level 1; a lower in force before its `eta`; the level in force not ending a pending
   lower.
