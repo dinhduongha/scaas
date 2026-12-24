@@ -7,9 +7,9 @@ use super::roll::{entries_of, marks_ok, opening_token, RollEntry, RollOver, Roll
 use super::{PqzKeyHandle, Reads, Refused};
 use crate::ua_portable::{Inner, MemberSig};
 use crate::wallet::{
-    bounded, cosigner, listed, msig_slot_sig_current, now, one_store, open_from, scaas_purpose,
-    scaas_typed_data, seal_container, to_hex, ContainerSigner, Error, GroupRead, KemKeyPair,
-    SealedContainer, Signer, Slot, TypedData, UaKey,
+    bounded, cosigner, from_hex, listed, msig_slot_sig_current, now, one_store, open_from,
+    scaas_purpose, scaas_typed_data, seal_container, to_hex, ContainerSigner, Error, GroupRead,
+    KemKeyPair, SealedContainer, Signer, Slot, TypedData, UaKey,
 };
 use crate::Domain;
 use serde_json::{json, Value};
@@ -25,8 +25,33 @@ pub const OUTCOMES_NOT_CHECKED_HERE: &str = "PqzOutcomesNotCheckedHere";
 const PAYLOAD_JSON: usize = 256 << 10;
 const PAYLOAD_DEPTH: usize = 3;
 
-/// The account as a cosigner's wallet read it at one block: the token with its slot 0 word, the group's current key version,
-/// `rollSeq` and `rolled`, and each entry of the call (`outcome` not used: a cosigner has none).
+/// A proposal's JSON: every string of it wiped on every exit, for one may be a leg seed.
+pub(super) struct Wiped(pub(super) Value);
+impl core::ops::Deref for Wiped {
+    type Target = Value;
+    fn deref(&self) -> &Value {
+        &self.0
+    }
+}
+impl Drop for Wiped {
+    fn drop(&mut self) {
+        bounded::wipe(&mut self.0);
+    }
+}
+
+/// What a proposed rollover says of itself, before anything of it is checked: what a cosigner's wallet reads for
+/// [`RollProposal::open`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RollAsked {
+    pub token: [u8; 20],
+    pub key_version: u64,
+    /// `n` entries from the account's `rolled` on are read, and each entry of `marks`.
+    pub n: u64,
+    pub marks: Vec<u64>,
+}
+
+/// The account as a cosigner's wallet read it at one block: the token with its slot 0 word, the key version of the
+/// account read, `rollSeq` and `rolled`, and each entry of the call (`outcome` not used: a cosigner has none).
 #[derive(Clone, Copy, Debug)]
 pub struct RollRead<'a> {
     pub token: [u8; 20],
@@ -63,7 +88,8 @@ impl PqzKeyHandle {
     /// The proposal of `r` to `to`, one container each, signed by `sender`: a rollover's fields as [`Self::sign_roll_over`] makes them
     /// from this handle's own outcomes (its refusals too), for a group's handle only (`NotThisHandle`). `sender`, of this
     /// wallet, and each of `to` are listed members of `g`, this wallet's read of the group (`Wallet(..)`: `ReadNotAgreed`,
-    /// `NotListedMember`, `MemberKemRecord`), or, for `to`, a leaf of a member that is itself an `msig`, read in `inner`. Nothing goes on chain by it: the group's threshold signs.
+    /// `NotListedMember`, `MemberKemRecord`), or, for `to`, a leaf of a member that is itself an `msig`, read in `inner`. One of `to` that fails
+    /// seals to nobody: the caller drops it and proposes again. Nothing goes on chain by it: the group's threshold signs.
     pub fn propose_roll_over(
         &self,
         r: &RollOver,
@@ -100,9 +126,7 @@ impl PqzKeyHandle {
             to.iter().map(|u| cosigner(g, inner, u)).collect()
         };
         let to = recipients().map_err(Refused::Wallet)?;
-        let mut v = payload()?;
-        let pt = Zeroizing::new(v.to_string());
-        bounded::wipe(&mut v);
+        let pt = Zeroizing::new(Wiped(payload()?).to_string());
         let seal = || -> crate::wallet::Result<Vec<_>> {
             let (by, at) = (ContainerSigner::Key(sender), now()?);
             to.iter()
@@ -120,7 +144,7 @@ pub(super) fn opened(
     g: &GroupRead,
     purpose: &str,
     (max, depth): (usize, usize),
-) -> Result<Value, Refused> {
+) -> Result<Wiped, Refused> {
     let signer = || listed(&g.in_force()?, &c.sender_ua);
     signer().map_err(Refused::Wallet)?;
     opened_by(kk, c, purpose, (max, depth))
@@ -132,9 +156,9 @@ pub(super) fn opened_by(
     c: &SealedContainer,
     purpose: &str,
     (max, depth): (usize, usize),
-) -> Result<Value, Refused> {
+) -> Result<Wiped, Refused> {
     let open = || bounded::json(&open_from(kk, c, purpose, &c.sender_ua)?, max, depth);
-    open().map_err(Refused::Wallet)
+    open().map(Wiped).map_err(Refused::Wallet)
 }
 
 /// `slot`'s signature of `td` for the group of `group`, whose structure is that read's; `first` its first structure, `inner` the
@@ -194,6 +218,25 @@ pub(super) fn cosign_digest(
 }
 
 impl<'a> RollProposal<'a> {
+    /// What the proposal in `c`, sealed to `kk`, asks this wallet to read. Its signer is a listed member of `g`; nothing else is checked.
+    pub fn asked(
+        kk: &KemKeyPair,
+        c: &SealedContainer,
+        g: &GroupRead,
+    ) -> Result<RollAsked, Refused> {
+        let v = opened(kk, c, g, PURPOSE_ROLL_OVER, (PAYLOAD_JSON, PAYLOAD_DEPTH))?;
+        let of = || {
+            let (n, marks, _) = chosen(&v)?;
+            Some(RollAsked {
+                token: from_hex(v.get("token")?.as_str()?)?.try_into().ok()?,
+                key_version: v.get("message")?.get("keyVersion")?.as_u64()?,
+                n,
+                marks,
+            })
+        };
+        of().ok_or(FIELDS)
+    }
+
     /// The proposal in `c`, sealed to `kk`, checked against this wallet's own reads: `g` of the group, `read` of its account. Nothing
     /// of the container is trusted: its signer is a listed member (`NotListedMember`), both reads are a strict majority's
     /// (`ReadNotAgreed`, `Unconfirmed`), the token has the opening (`NoOpening`), and every field, `entriesHash` recomputed from the
@@ -210,8 +253,7 @@ impl<'a> RollProposal<'a> {
             return Err(Refused::Unconfirmed);
         }
         opening_token(&read.token_slot0)?;
-        let (n, marks, valid_until_block) =
-            asked(&v).ok_or(Refused::Input("the proposal's fields"))?;
+        let (n, marks, valid_until_block) = chosen(&v).ok_or(FIELDS)?;
         let r = RollOver {
             token: read.token,
             token_slot0: read.token_slot0,
@@ -229,7 +271,7 @@ impl<'a> RollProposal<'a> {
         let own = r.message(&g.ua, read.key_version, &g.registry.chain_uid, &hash);
         let want =
             json!({"v": 1, "token": to_hex(&r.token), "chainId": r.chain_id, "message": own});
-        if v != want {
+        if *v != want {
             return Err(Refused::NotShown);
         }
         let td = scaas_typed_data(
@@ -284,8 +326,10 @@ impl<'a> RollProposal<'a> {
     }
 }
 
+const FIELDS: Refused = Refused::Input("the proposal's fields");
+
 /// The three fields of a proposal that are the proposer's to choose: `n`, the marks, `validUntilBlock`.
-fn asked(v: &Value) -> Option<(u64, Vec<u64>, u64)> {
+fn chosen(v: &Value) -> Option<(u64, Vec<u64>, u64)> {
     let m = v.get("message")?;
     let marks = m.get("skip")?.as_array()?.iter().map(Value::as_u64);
     Some((

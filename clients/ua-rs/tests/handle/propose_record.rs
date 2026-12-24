@@ -3,7 +3,8 @@
 //! the operator proposes, what a cosigner signs with no secret of the group, what stops a new version until the person's word,
 //! and what is only told. UNAUDITED.
 use super::backup::{
-    draw, group, member, read, record, structure, uas, word, Group, Member, CU, ON_T1, REG, T1,
+    draw, group, member, read, record, structure, uas, word, Group, Member, CU, ON_T1, REG, SHARED,
+    T1,
 };
 use super::debit::{blob, counters, digest, verifies};
 use super::propose_debit::{admitted, all, authorized, due, group_keys, own as own_read, set};
@@ -160,15 +161,19 @@ fn record_signed_on_verified_proof() {
             let mut r = r;
             f(&mut r);
             assert_eq!(open(&c[0], &g, &r), Some(why));
-            assert_eq!(propose(&a, &k, &r, false, &[], &g).err(), {
-                // to its own operator, a key of another scope
-                let own = r.token_slot0 != TOKEN && why == Refused::Proposal;
-                Some(if own { Refused::NotThisHandle } else { why })
-            });
+            assert_eq!(propose(&a, &k, &r, false, &[], &g).err(), Some(why));
         };
         bad(&|r| r.reads = READ1, Refused::Unconfirmed);
         bad(&|r| r.token_slot0[6] = 0, Refused::NoOpening);
-        bad(&|r| r.token_slot0[7] = 0, Refused::Proposal);
+        // MOK-0015: the registry takes no `msig` record of the shared scope, so nobody proposes or signs one
+        let shared = Refused::Input("a group's record of the shared scope");
+        bad(&|r| r.token_slot0[7] = 0, shared);
+        let h = a.m[0].w.draw_pqz_opening_key(&a.ua, 0, &SHARED).unwrap();
+        let of_shared = (h.prove_reg(&PQZL_ID).unwrap(), h);
+        let mut r2 = r;
+        r2.token_slot0[7] = 0;
+        let x = propose(&a, &(of_shared.1, of_shared.0), &r2, false, &[], &g);
+        assert_eq!(x.err(), Some(shared));
         bad(&|r| r.first_stored = true, Refused::NotNextVersion);
 
         // the operator's words
@@ -747,7 +752,13 @@ mod warnings {
                 .keep_pqz_share(&new.kk, share, &b.name, &g, None)
                 .unwrap();
             new.w
-                .rebuild_pqz_opening_key(&new.kk, &b.name, &REG, &record(&k))
+                .rebuild_pqz_opening_key(
+                    &new.key,
+                    &b.backup.shares[1..2],
+                    &b.name,
+                    &REG,
+                    &record(&k),
+                )
                 .unwrap();
             let x = told(&new.w, &g, &new.ua, &[]);
             assert!(x.contains(&W::OtherBackupsUnknown));
@@ -919,7 +930,7 @@ mod warnings {
                 .unwrap();
             let (k, _) = new
                 .w
-                .rebuild_pqz_opening_key(&new.kk, &b.name, &REG, &rec)
+                .rebuild_pqz_opening_key(&new.key, &b.backup.shares[1..2], &b.name, &REG, &rec)
                 .unwrap();
             let h1 = k.admit(&rec).unwrap();
             new.w

@@ -14,7 +14,7 @@ use scaas_ua::wallet::{
 
 pub(super) const CU: [u8; 32] = [0xC5; 32];
 pub(super) const T1: [u8; 20] = [0xa1; 20];
-const SHARED: PqzHeldOpening = PqzHeldOpening {
+pub(super) const SHARED: PqzHeldOpening = PqzHeldOpening {
     chain_uid: CU,
     token: None,
 };
@@ -163,6 +163,13 @@ pub(super) fn record(k: &HeldOpeningKey) -> GroupRecord {
 fn keep(m: &Member, c: &SealedContainer, n: &PqzBackupName, r: &GroupRead) -> Result<(), Error> {
     m.w.keep_pqz_share(&m.kk, c, n, r, None)
 }
+/// The containers `m` keeps under `n`, in the order they came.
+fn kept(m: &Member, n: &PqzBackupName) -> Vec<SealedContainer> {
+    let all = m.w.manifest().pqz_shares;
+    let of = all.into_iter().filter(|x| x.backup == *n);
+    of.map(|x| x.container).collect()
+}
+/// `m` seals the last share it keeps under `n` again.
 fn reseal(
     m: &Member,
     n: &PqzBackupName,
@@ -170,7 +177,7 @@ fn reseal(
     to: &Member,
 ) -> Result<SealedContainer, Error> {
     let to = ConfirmedRebuilder(to.ua);
-    m.w.reseal_pqz_share(&m.kk, n, r, to, &m.key)
+    m.w.reseal_pqz_share(kept(m, n).last().unwrap(), n, r, to, &m.key)
 }
 /// The manifest `m` opened from its vault, as an app does after a restart.
 #[cfg(feature = "vectors")]
@@ -263,6 +270,15 @@ fn backup_for_members_in_force() {
         let x =
             op.w.backup_pqz_opening_key(&hash, &op.key, &r, &all[1..2], Some(1));
         assert_eq!(x.err(), Some(Error::MemberKemRecord));
+    });
+    // a first structure that is not the UA's own
+    let two = structure(&[&g.m[0], &g.m[1]], 2);
+    read(&g, &[], |r| {
+        let r = GroupRead {
+            structure: &two,
+            ..r
+        };
+        assert_eq!(deal(&g, &k, &r).err(), Some(Error::Argument));
     });
     // a member appended later receives a share; k = 1 is told
     let later = structure(&[&g.m[0], &g.m[1], &g.m[2], &g.out], 2);
@@ -495,7 +511,7 @@ fn share_read_on_its_registry() {
             Some(Error::Argument)
         );
         let x =
-            me.w.rebuild_pqz_opening_key(&me.kk, &b.name, &REG2, &record(&k));
+            me.w.rebuild_pqz_opening_key(&me.key, &kept(me, &b.name), &b.name, &REG2, &record(&k));
         assert_eq!(x.err(), Some(Error::Argument));
         // delivered again with a registry where the group never used the key: kept, never sealed on
         keep(me, &b.backup.shares[1], &b.name, &second).unwrap();
@@ -541,9 +557,15 @@ fn reseal_refuses_unauthenticated_rebuilder() {
             record: &g.out.record,
         }];
         refused(GroupRead { kem: &other, ..r }, to, Error::MemberKemRecord);
-        let by =
-            me.w.reseal_pqz_share(&me.kk, &b.name, &r, ConfirmedRebuilder(to.ua), &to.key);
-        assert_eq!(by.err(), Some(Error::Argument), "another's signature");
+        let by = |c: &SealedContainer, by: &UaKey| {
+            let to = ConfirmedRebuilder(to.ua);
+            me.w.reseal_pqz_share(c, &b.name, &r, to, by).err()
+        };
+        let mine = &b.backup.shares[1];
+        assert_eq!(by(mine, &me.key), None, "control");
+        assert_eq!(by(mine, &to.key), Some(Error::Argument), "another's key");
+        let other = &b.backup.shares[2];
+        assert_eq!(by(other, &me.key), Some(Error::Argument), "not kept here");
 
         let on = reseal(me, &b.name, &r, to).unwrap();
         assert_eq!(on.sender_ua, me.ua, "signed by its reseller");
@@ -587,27 +609,24 @@ fn rebuild_restores_the_key_of_its_record() {
             let (b, b2) = (at(100, 9), at(101, 8));
             keep(new, &b.backup.shares[1], &b.name, &r).unwrap();
             let good = record(&k);
-            let rebuild = |n: &PqzBackupName, r: &GroupRecord| {
-                new.w.rebuild_pqz_opening_key(&new.kk, n, &REG, r)
+            let rebuild = |shares: &[SealedContainer], r: &GroupRecord| {
+                new.w
+                    .rebuild_pqz_opening_key(&new.key, shares, &b.name, &REG, r)
             };
-            assert_eq!(
-                rebuild(&b.name, &good).err(),
-                Some(Error::Argument),
-                "one of two"
-            );
+            let own = b.backup.shares[1].clone();
+            let no = Some(Error::Argument);
+            let one = rebuild(core::slice::from_ref(&own), &good);
+            assert_eq!(one.err(), no, "one of two");
             // a share of the second backup handed on as the first's: no key
             keep(&g.m[2], &b2.backup.shares[2], &b2.name, &r).unwrap();
             let mixed = reseal(&g.m[2], &b2.name, &r, new).unwrap();
             keep(new, &mixed, &b.name, &r).unwrap();
-            assert_eq!(
-                rebuild(&b.name, &good).err(),
-                Some(Error::Argument),
-                "two polynomials"
-            );
-            new.w.drop_pqz_shares(&b.name);
+            let two = rebuild(&kept(new, &b.name), &good);
+            assert_eq!(two.err(), no, "two polynomials");
 
-            // the operator left the group; its containers still open
-            keep(new, &b.backup.shares[1], &b.name, &r).unwrap();
+            // the operator left the group; its containers still open. Member 2 keeps a false share under the name as well: it
+            // hands on the one it chooses
+            keep(&g.m[2], &b2.backup.shares[2], &b.name, &r).unwrap();
             keep(&g.m[2], &b.backup.shares[2], &b.name, &r).unwrap();
             let left = GroupRead {
                 version: 1,
@@ -616,11 +635,19 @@ fn rebuild_restores_the_key_of_its_record() {
             };
             let on = reseal(&g.m[2], &b.name, &left, new).unwrap();
             keep(new, &on, &b.name, &left).unwrap();
+            // enough good shares and a false one: no key by all of them, and nobody is named; the good ones chosen give it below
+            assert_eq!(kept(new, &b.name).len(), 3);
+            assert_eq!(rebuild(&kept(new, &b.name), &good).err(), no);
+            let good_ones = [own, on];
+            let foreign = [good_ones[0].clone(), b.backup.shares[2].clone()];
+            assert_eq!(rebuild(&foreign, &good).err(), no, "another's container");
+            let unkept = [good_ones[0].clone(), b2.backup.shares[1].clone()];
+            assert_eq!(rebuild(&unkept, &good).err(), no, "not kept here");
 
             let refused = |f: &dyn Fn(&mut GroupRecord), why: Error| {
                 let mut r = good;
                 f(&mut r);
-                assert_eq!(rebuild(&b.name, &r).err(), Some(why));
+                assert_eq!(rebuild(&good_ones, &r).err(), Some(why));
                 assert!(new
                     .w
                     .manifest()
@@ -641,7 +668,7 @@ fn rebuild_restores_the_key_of_its_record() {
             refused(&|r| r.ua[0] ^= 1, Error::Argument);
             refused(&|r| r.chain_uid[0] ^= 1, Error::Argument);
 
-            let (again, notice) = rebuild(&b.name, &good).unwrap();
+            let (again, notice) = rebuild(&good_ones, &good).unwrap();
             assert_eq!(notice, REBUILT_KEY_ROTATE);
             assert_eq!((again.pk(), again.open_kem_pk()), (k.pk(), k.open_kem_pk()));
             assert_eq!(new.w.manifest().pqz_held.last().unwrap().opening, Some(o));
@@ -658,6 +685,61 @@ fn rebuild_restores_the_key_of_its_record() {
     // MOK-0004: a member that only kept and sealed on a share holds no key of the group
     let m = g.m[2].w.manifest();
     assert!(m.pqz_held.is_empty() && m.pqz_backups.is_empty());
+}
+
+/// Item 4: a member whose KEM key moved on between the backup and a reseal keeps shares to two versions of it, and rebuilds from
+/// both.
+#[test]
+fn rebuild_across_a_kem_rotation() {
+    let g = group(3);
+    let k = draw(&g, &ON_T1);
+    let used = [k.pqz_key_hash()];
+    let (new, m2) = (&g.m[1], &g.m[2]);
+    read(&g, &used, |r| {
+        let b = deal(&g, &k, &r).unwrap();
+        keep(new, &b.backup.shares[1], &b.name, &r).unwrap();
+        keep(m2, &b.backup.shares[2], &b.name, &r).unwrap();
+        let kk1 = new.key.kem_key(1).unwrap();
+        let purpose = scaas_ua::purpose_tag("kem").unwrap();
+        let digest = scaas_ua::ua_portable::kem_record_digest(&new.ua, 1, &kk1.kem_pk());
+        let sig = scaas_ua::wallet::ua_sig(&new.key, None, &purpose, &digest.unwrap());
+        let record1 = KemRecord::Version {
+            kind: 0x0130,
+            key_data: new.key.key_data(),
+            kem_pk: kk1.kem_pk(),
+            sig: sig.unwrap().signature,
+        };
+        let kem = [
+            MemberKem {
+                ua: new.ua,
+                version: 1,
+                record: &record1,
+            },
+            MemberKem {
+                ua: m2.ua,
+                version: 0,
+                record: &m2.record,
+            },
+        ];
+        let later = GroupRead { kem: &kem, ..r };
+        let on = reseal(m2, &b.name, &later, new).unwrap();
+        assert_eq!(on.recipient, kk1.recipient());
+        new.w
+            .keep_pqz_share(&kk1, &on, &b.name, &later, None)
+            .unwrap();
+        let both = kept(new, &b.name);
+        let again = new
+            .w
+            .rebuild_pqz_opening_key(&new.key, &both, &b.name, &REG, &record(&k));
+        assert_eq!(again.unwrap().0.pqz_key_hash(), used[0]);
+        // the rebuilder hands on either
+        for c in &both {
+            let to = ConfirmedRebuilder(m2.ua);
+            new.w
+                .reseal_pqz_share(c, &b.name, &later, to, &new.key)
+                .unwrap();
+        }
+    });
 }
 
 /// Item 4: the entry of the registry's own key installs nothing for an opening record, marked in the wallet or not.
@@ -700,7 +782,7 @@ fn built_rebuild_refuses_opening_record() {
         // listed for its opening record: not the registry's
         keep(new, &one[0], &b.name, &r).unwrap();
         new.w
-            .rebuild_pqz_opening_key(&new.kk, &b.name, &REG, &good)
+            .rebuild_pqz_opening_key(&new.key, one, &b.name, &REG, &good)
             .unwrap();
         assert_eq!(built(&own).err(), Some(Error::Argument));
         assert_eq!(new.w.pqz_held_key(&used[0]).err(), Some(Error::Argument));

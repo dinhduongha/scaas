@@ -10,7 +10,7 @@ use super::manifest::{BackupPayload, KeptPqzShare, PqzBackupName, PqzBackupRecor
 use super::seal::{now, Recipient, SealedContainer, MAX_PT};
 use super::{Error, KemKeyPair, KemRecord, PqzHeldEntry, RecipientId, Result, UaKey, Wallet};
 use crate::facade::pqz_backup::{
-    combine_shares, deal, open_share_from, os_coeffs, PqzSeedBackup, ShareHeader,
+    combine_shares, deal, open_share_from, os_coeffs, PqzSeedBackup, Share, ShareHeader,
 };
 use crate::pqz3k::{GroupRecord, HeldOpeningKey, Reads};
 use crate::ua_portable::{slot_enabled, MsigStructure};
@@ -430,50 +430,68 @@ impl Wallet {
             .note(|m| m.pqz_shares.retain(|x| x.backup != *name));
     }
 
-    /// The kept share of backup `name` that came with `g`'s registry, sealed again to `to`, signed by `sender`, `kk`'s own UA key
-    /// (MOK-0005 item 3): the container, handed on with that registry and `name`. `to` must be a listed member of `g` whose KEM
-    /// record passes its check, and the group must have used the share's key on that registry (`PqzKeyNotUsed`). A share that
-    /// came with another registry is not found (`Argument`). Opened under the signer it was accepted from, listed or not.
+    /// The kept share `c` of backup `name` that came with `g`'s registry, sealed again to `to`, signed by `sender`, the UA key it is
+    /// sealed to (MOK-0005 item 3): the container, handed on with that registry and `name`. `to` must be a listed member of `g`
+    /// whose KEM record passes its check, and the group must have used the share's key on that registry (`PqzKeyNotUsed`).
+    /// `Argument` for a `c` not kept under that name and registry ([`Wallet::manifest`]'s `pqz_shares`). Opened under the
+    /// signer it was accepted from, listed or not.
     pub fn reseal_pqz_share(
         &self,
-        kk: &KemKeyPair,
+        c: &SealedContainer,
         name: &PqzBackupName,
         g: &GroupRead,
         to: ConfirmedRebuilder,
         sender: &UaKey,
     ) -> Result<SealedContainer> {
-        if self.own_kem_ua(kk)? != self.own_ua(sender)? {
-            return Err(Error::Argument);
-        }
+        self.own_ua(sender)?;
         let s = g.in_force()?;
         let r = g.recipient(&s, &to.0)?;
         if !g.used_keys.contains(&name.pqz_key_hash) {
             return Err(Error::PqzKeyNotUsed);
         }
-        let m = self.store.manifest();
-        let mut kept = m.pqz_shares.iter().filter(|x| {
-            (x.backup, x.registry, x.msig_ua) == (*name, g.registry, g.ua)
-                && x.container.recipient == kk.recipient()
-        });
-        let x = kept.next().ok_or(Error::Argument)?;
-        open_share_from(kk, &x.container, &x.container.sender_ua)?.seal_to(&r, sender)
+        self.kept_share(sender, c, name, &g.registry, &g.ua)?
+            .seal_to(&r, sender)
     }
 
-    /// The key of the group's opening record `record` rebuilt from the kept shares of backup `name` that came with `registry`
-    /// (MOK-0005 item 4): `record`, class and scope included, is an agreed read; the shares are of its group, version and key;
-    /// the seed they give must have both of its keys. Then it is held, listed for that record, and its registration state is
-    /// returned with [`REBUILT_KEY_ROTATE`] for the person. Else nothing is installed: `ReadNotAgreed`, `Argument` (fewer than `k`
-    /// shares, shares of two backups, a key of another record, a seed this wallet lists for another use).
+    /// The share in `c`, kept here under `name` and `registry` for the group `msig_ua`, opened with the KEM key of `key`'s UA at the
+    /// version `c` names: a member's KEM key may have moved on between two shares of one backup.
+    fn kept_share(
+        &self,
+        key: &UaKey,
+        c: &SealedContainer,
+        name: &PqzBackupName,
+        registry: &RegistryId,
+        msig_ua: &[u8; 32],
+    ) -> Result<Share> {
+        let m = self.store.manifest();
+        let kept = m.pqz_shares.iter().any(|x| {
+            (x.backup, x.registry, x.msig_ua) == (*name, *registry, *msig_ua) && x.container == *c
+        });
+        match c.recipient {
+            RecipientId::Ua { ua, version } if kept && ua == self.own_ua(key)? => {
+                open_share_from(&key.kem_key(version)?, c, &c.sender_ua)
+            }
+            _ => Err(Error::Argument),
+        }
+    }
+
+    /// The key of the group's opening record `record` rebuilt from `shares`, containers this wallet kept of backup `name` with
+    /// `registry` ([`Wallet::manifest`]'s `pqz_shares`), sealed to the UA of `key` at any of its KEM versions (MOK-0005 item 4):
+    /// `record`, class and scope included, is an agreed read; the shares are of its group, version and key; the seed they give
+    /// must have both of its keys. Then it is held, listed for that record, and its registration state is returned with
+    /// [`REBUILT_KEY_ROTATE`] for the person. Else nothing is installed: `ReadNotAgreed`, `Argument` (fewer than `k` shares, one
+    /// not kept so, shares of two backups, a key of another record, a seed this wallet lists for another use). Every share given
+    /// is combined and one false share spoils the seed, which names nobody: call again without a container, by its `sender_ua`.
     pub fn rebuild_pqz_opening_key(
         &self,
-        kk: &KemKeyPair,
+        key: &UaKey,
+        shares: &[SealedContainer],
         name: &PqzBackupName,
         registry: &RegistryId,
         record: &GroupRecord,
     ) -> Result<(HeldOpeningKey, &'static str)> {
         crate::facade::release_or_unlocked()?;
         record.agreed()?;
-        self.own_kem_ua(kk)?;
         let opening = record.opening_scope().ok_or(Error::Argument)?;
         if record.chain_uid != registry.chain_uid {
             return Err(Error::Argument);
@@ -484,23 +502,17 @@ impl Wallet {
             pqz_key_hash: record.pqz_key_hash,
             opening: Some(opening),
         };
-        let m = self.store.manifest();
-        m.one_use(&e.pqz_key_hash, e.opening)?;
+        self.store.manifest().one_use(&e.pqz_key_hash, e.opening)?;
         let _lease = self.store.lease(); // the shares and the seed they give, through the install (T21 L82)
-        let mut shares = vec![];
-        for x in &m.pqz_shares {
-            if (x.backup, x.registry) != (*name, *registry)
-                || x.container.recipient != kk.recipient()
-            {
-                continue;
-            }
-            let s = open_share_from(kk, &x.container, &x.container.sender_ua)?;
+        let mut opened: Vec<Share> = vec![];
+        for c in shares {
+            let s = self.kept_share(key, c, name, registry, &e.ua)?;
             // one member's share handed on twice is one share
-            if !shares.iter().any(|x| s.same(x)) {
-                shares.push(s);
+            if !opened.iter().any(|x| s.same(x)) {
+                opened.push(s);
             }
         }
-        let seed32 = combine_shares(&shares, &e.ua, e.version, &e.pqz_key_hash)?;
+        let seed32 = combine_shares(&opened, &e.ua, e.version, &e.pqz_key_hash)?;
         crate::pqz3k::install_held(&self.store, &seed32, &e, Some(&record.open_kem_hash))?;
         self.store.note(|m| m.add_pqz_held(e));
         let key = crate::pqz3k::held(&self.store, &e.pqz_key_hash)?;

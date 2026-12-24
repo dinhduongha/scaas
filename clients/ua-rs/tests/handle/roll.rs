@@ -4,8 +4,8 @@
 use super::backup::{draw, group, read, record, structure, word, Group, Member, CU, ON_T1, T1};
 use super::*;
 use scaas_ua::pqz3k::{
-    RollEntry, RollOver, RollProposal, RollProposalShown, RollRead, RollShown, MARKS_ARE_PERMANENT,
-    NOT_CHECKED, OUTCOMES_NOT_CHECKED_HERE, PURPOSE_ROLL_OVER,
+    RollAsked, RollEntry, RollOver, RollProposal, RollProposalShown, RollRead, RollShown,
+    MARKS_ARE_PERMANENT, NOT_CHECKED, OUTCOMES_NOT_CHECKED_HERE, PURPOSE_ROLL_OVER,
 };
 use scaas_ua::ua_portable::MemberSig;
 use scaas_ua::wallet::{
@@ -244,6 +244,14 @@ fn cosigner_signs_on_word_flagged() {
                 notices: [MARKS_ARE_PERMANENT, OUTCOMES_NOT_CHECKED_HERE],
             };
             assert_eq!(p.shown(), &want);
+            let asked = RollProposal::asked(&m.kk, &c[i - 1], &g).unwrap();
+            let need = RollAsked {
+                token: T1,
+                key_version: 0,
+                n: 3,
+                marks: vec![2],
+            };
+            assert_eq!(asked, need);
             let other = RollProposalShown {
                 marks: vec![],
                 ..want.clone()

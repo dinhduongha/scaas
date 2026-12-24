@@ -862,11 +862,18 @@ pub fn sign_scaas_member(
     )
 }
 
-/// What a cosigner's wallet read of the token a shield to the group's own UA goes to.
+/// What a cosigner's wallet read of the token a shield to the group's own UA goes to (MOK-0003).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OwnShield {
-    /// The token has no sealed opening.
-    NoOpening,
+    /// The token has no sealed opening, by the first word of its `scaas.pqz` storage, whose byte 25 is `pqzOpening` (a token that is
+    /// not a PQZ token reads 0 there): refused with the opening, for another token or chain, and unless a strict majority of
+    /// nodes gave the word (ARCH-POS-0015).
+    NoOpening {
+        chain_uid: [u8; 32],
+        token: [u8; 20],
+        token_slot0: [u8; 32],
+        strict_majority: bool,
+    },
     /// It has: the group's current record takes the shield. The person was shown [`crate::pqz3k::GroupShield::notice`].
     #[cfg(feature = "pqz")]
     Opening(crate::pqz3k::GroupShield),
@@ -882,16 +889,21 @@ fn own_shield_read(first: &[u8], td: &TypedData, read: Option<&OwnShield>) -> Re
     if encode_atom("bytes32", td.message().get("toUA"))? != ua {
         return Ok(true);
     }
+    let word = |ty, k| encode_atom(ty, td.domain().get(k));
+    let of = |chain_uid: &[u8; 32], token: &[u8; 20]| -> Result<bool> {
+        Ok(word("bytes32", "salt")? == *chain_uid
+            && word("address", "verifyingContract")?.ends_with(token))
+    };
     match read {
         None => Ok(false),
-        Some(OwnShield::NoOpening) => Ok(true),
+        Some(OwnShield::NoOpening {
+            chain_uid,
+            token,
+            token_slot0,
+            strict_majority,
+        }) => Ok(*strict_majority && token_slot0[31 - 25] == 0 && of(chain_uid, token)?),
         #[cfg(feature = "pqz")]
-        Some(OwnShield::Opening(g)) => {
-            let word = |ty, k| encode_atom(ty, td.domain().get(k));
-            Ok(g.ua == ua
-                && word("bytes32", "salt")? == g.chain_uid
-                && word("address", "verifyingContract")?.ends_with(&g.token))
-        }
+        Some(OwnShield::Opening(g)) => Ok(g.ua == ua && of(&g.chain_uid, &g.token)?),
     }
 }
 

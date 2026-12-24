@@ -58,6 +58,8 @@ pub(super) fn set() -> Set {
         aud: keys_of(AUDITOR, READF),
     }
 }
+/// Whom the token pays its verifier's fee, as a cosigner reads it.
+const VERIFIER: [u8; 32] = [0x5e; 32];
 /// The account of 100 at index 0 that never debited, as a cosigner reads it.
 pub(super) fn own<'a>(
     pk: &'a [u8],
@@ -78,6 +80,7 @@ pub(super) fn own<'a>(
         window: win,
         confidential_fee: 2,
         verifier_fee: 3,
+        verifier_ua: VERIFIER,
         to,
         auditor,
         reads: READF,
@@ -247,6 +250,7 @@ fn cosigner_shows_every_term_and_fee() {
             proposer: a.g.m[0].ua,
             key_version: 0,
             debit: s,
+            verifier_ua: VERIFIER,
             relay: None,
             migrates_to: None,
             notices: vec![OUTCOMES_NOT_CHECKED_HERE],
@@ -257,8 +261,11 @@ fn cosigner_shows_every_term_and_fee() {
             let p = a.open(&c[0], &g, &r).unwrap();
             assert_eq!(p.shown(), &want(s));
             quiet(p.shown(), "DebitProposalShown");
+            quiet(&p.shown().debit, "DebitShown");
+            quiet(&p.shown().debit.action, "Action");
             let asked = DebitProposal::asked(&a.g.m[1].kk, &c[0], &g).unwrap();
             assert_eq!((asked.to_ua, asked.p), (Some(a.to.ua()), 1));
+            assert_eq!((asked.token, asked.key_version), (T1, 0));
             a.sign_all(&b, &c, &g, &r);
         }
 
@@ -282,6 +289,18 @@ fn cosigner_shows_every_term_and_fee() {
             assert!(a.payload(1, &c[0])["legSeed"].is_null(), "no hidden leg");
             a.sign_all(&b, &c, &g, &r);
         }
+        // PQP-0005: a leg to the pool's sink is not a cosigner's to sign here
+        let sink = scaas_ua::pqz_pool_sink();
+        let d = deb(T1, 0, None, &win);
+        let b = a.h.prove_burn(&d, &t, 12, sink, None).unwrap();
+        let action = Action::Burn {
+            amount: 12,
+            recipient: sink,
+            unwrap: None,
+        };
+        let c = a.propose(&b, &all(&b, 1, 0, t, action), &g);
+        let x = a.open(&c[0], &g, &own(&pk, &win, None, None));
+        assert_eq!(x.err(), Some(Refused::Wallet(Error::Argument)));
         // a refresh of `shieldIn` alone, no beneficiary: the verifier's fee is its only one
         let t = DebitTerms {
             beneficiary_ua: [0; 32],
@@ -714,6 +733,25 @@ fn cosigner_rebuilds_statement() {
             };
             assert_eq!(read(r), Some(Refused::Unconfirmed), "one node's record");
         }
+        let (bob, shared) = (who(BOB), who(BOB).at(None, 0));
+        let (pk2, kem2) = (shared.pk(), shared.open_kem_pk());
+        let of_shared = super::debit::record(&shared, &pk2, &kem2);
+        let of_shared = bob.read_at(&of_shared, READF);
+        let r = DebitRead {
+            to: Some(&of_shared),
+            ..good
+        };
+        let scope = Refused::Input("a reader's record of another scope");
+        assert_eq!(read(r), Some(scope));
+        // the group itself, at the version debited: no migration
+        let op = &a.g.m[0].w;
+        let k0 = op.manifest().pqz_held[0].pqz_key_hash;
+        let back = group_keys(&a.g, &op.pqz_opening_key(&k0).unwrap());
+        let r = DebitRead {
+            to: Some(&back),
+            ..good
+        };
+        assert_eq!(read(r), no);
         let closed = DebitRead {
             token_slot0: [0; 32],
             ..good
@@ -1074,6 +1112,15 @@ fn migration_is_flagged_to_its_cosigners() {
         a.h.prove_migration(&d, &t, &lacking.1, None, 98, Mode::Hash, &lacking.0);
     assert_eq!(x.err(), Some(Refused::Wallet(Error::Argument)));
     assert_eq!(counters(&a.h), before, "no key used, nothing sealed");
+    // it takes the whole balance, or the notice below is false
+    for amount in [90, 97] {
+        let x =
+            a.h.prove_migration(&d, &t, &to, None, amount, Mode::Hash, &new);
+        let rest = Refused::Input("a group's migration takes the whole balance");
+        assert_eq!(x.err(), Some(rest), "{amount}");
+    }
+    let (_, sealed, proved) = counters(&a.h);
+    assert_eq!((sealed, proved), (before.1, before.2), "nothing sealed");
 
     // a later record does not stop it
     let b = run(&scaas_ua::pqz3k::GroupRecord { latest: 2, ..new }).unwrap();
@@ -1096,6 +1143,7 @@ fn migration_is_flagged_to_its_cosigners() {
             proposer: a.g.m[0].ua,
             key_version: 0,
             debit: s,
+            verifier_ua: VERIFIER,
             relay: None,
             migrates_to: Some(1),
             notices: vec![
@@ -1181,7 +1229,28 @@ fn shield_to_own_record_needs_the_cosigners_read() {
     assert_eq!(sign(&g.ua, &T1, ours), None);
     assert_eq!(sign(&g.ua, &T1, None), no, "nothing read");
     assert_eq!(sign(&g.ua, &[0xa2; 20], ours), no, "another token's");
-    assert_eq!(sign(&g.ua, &T1, Some(OwnShield::NoOpening)), None);
+    // a token without the opening, by its own word of an agreed read; `[6]` is `pqzOpening`
+    let plain = |chain_uid, token, token_slot0, strict_majority| {
+        let read = OwnShield::NoOpening {
+            chain_uid,
+            token,
+            token_slot0,
+            strict_majority,
+        };
+        sign(&g.ua, &T1, Some(read))
+    };
+    let mut closed = TOKEN;
+    closed[6] = 0;
+    assert_eq!(plain(CU, T1, closed, true), None);
+    assert_eq!(plain(CU, T1, [0; 32], true), None, "not a PQZ token");
+    assert_eq!(plain(CU, T1, TOKEN, true), no, "it has the opening");
+    assert_eq!(plain(CU, T1, closed, false), no, "one node's word");
+    assert_eq!(
+        plain(CU, [0xa2; 20], closed, true),
+        no,
+        "another token's word"
+    );
+    assert_eq!(plain([1; 32], T1, closed, true), no, "another chain's word");
     assert_eq!(sign(&g.out.ua, &T1, None), None, "not its own");
     let foreign = GroupRecord {
         ua: g.out.ua,

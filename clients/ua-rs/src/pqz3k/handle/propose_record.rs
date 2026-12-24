@@ -24,6 +24,8 @@ pub const PURPOSE_RECORD: &str = "scaas/pqz-record/v1";
 /// proposer's word. A wrong one leaves the version without a holder, or lets another read its credits.
 pub const RECORD_KEYS_ON_WORD: &str = "PqzRecordKeysOnProposersWord";
 const BOUNDS: (usize, usize) = (MAX_PT, 2);
+/// The key class of a token with a key of its own.
+const CLASS: u8 = 3;
 
 /// Why what the group's current version holds, or may still receive, could not move to a new one (MOK-0013 step 1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,17 +79,16 @@ impl RecordRead {
         Ok(out)
     }
 
-    /// `(class, scope)` of a record of the token; `Unconfirmed` for a read no strict majority gave.
-    fn scope(&self) -> Result<(u8, [u8; 20]), Refused> {
+    /// The scope of a group's record of the token, the token itself: `Input` for one without a key of its own, since the registry
+    /// refuses an `msig`'s record of the shared scope (MOK-0015); `Unconfirmed` for a read no strict majority gave.
+    fn scope(&self) -> Result<[u8; 20], Refused> {
         if !self.reads.strict_majority {
             return Err(Refused::Unconfirmed);
         }
-        let own_key = opening_token(&self.token_slot0)?.own_key;
-        Ok(if own_key {
-            (3, self.token)
-        } else {
-            (2, [0; 20])
-        })
+        if !opening_token(&self.token_slot0)?.own_key {
+            return Err(Refused::Input("a group's record of the shared scope"));
+        }
+        Ok(self.token)
     }
 }
 
@@ -130,13 +131,13 @@ impl Payload {
         &self,
         ua: &[u8; 32],
         chain_uid: &[u8; 32],
-        (class, scope): (u8, [u8; 20]),
+        scope: &[u8; 20],
     ) -> Result<[u8; 32], Refused> {
         let of = || {
             check_pk(&self.pk).ok()?;
             kem_pk_check(&self.kem_pk).ok()?;
             let hash = crate::key_hash_of(crate::PQZ_SCHEME, &self.pk).ok()??;
-            let m = scoped_reg_message(ua, class, chain_uid, &scope, self.version, &hash).ok()?;
+            let m = scoped_reg_message(ua, CLASS, chain_uid, scope, self.version, &hash).ok()?;
             let words = [Form::Register.op_tag(), PQZL_ID, m];
             let s = Stmt::Register(Register {
                 words,
@@ -175,12 +176,8 @@ impl HeldOpeningKey {
     ) -> Result<Vec<SealedContainer>, Refused> {
         let k = self.handle();
         k.propose(PURPOSE_RECORD, g, inner, to, sender, || {
-            let class = if k.class() == KeyClass::OffchainToken {
-                3
-            } else {
-                2
-            };
-            if r.scope()? != (class, k.scope()) {
+            let scope = r.scope()?;
+            if k.class() != KeyClass::OffchainToken || scope != k.scope() {
                 return Err(Refused::NotThisHandle);
             }
             if r.next_version()? != self.version() {
@@ -199,7 +196,7 @@ impl HeldOpeningKey {
                 valid_until_block,
                 proof: reg.proof.clone(),
             };
-            x.verified(&g.ua, &g.registry.chain_uid, (class, k.scope()))?;
+            x.verified(&g.ua, &g.registry.chain_uid, &scope)?;
             Ok(x.json())
         })
     }
@@ -211,7 +208,7 @@ pub struct RecordShown {
     /// The member whose word the keys are: the container's signer.
     pub proposer: [u8; 32],
     pub token: [u8; 20],
-    /// 0 for a record of every token without a key of its own.
+    /// The token: a group has no record of the shared scope.
     pub scope: [u8; 20],
     pub version: u64,
     pub pqz_key_hash: [u8; 32],
@@ -226,7 +223,6 @@ pub struct RecordShown {
 #[derive(Debug)]
 pub struct RecordProposal<'a> {
     group: GroupRead<'a>,
-    class: u8,
     shown: RecordShown,
     container: SealedContainer,
 }
@@ -244,15 +240,14 @@ impl<'a> RecordProposal<'a> {
         r: &RecordRead,
     ) -> Result<Self, Refused> {
         let v = opened(kk, c, g, PURPOSE_RECORD, BOUNDS)?;
-        let (class, scope) = r.scope()?;
+        let scope = r.scope()?;
         let x = Payload::of(&v).ok_or(Refused::Proposal)?;
         if x.version != r.next_version()? {
             return Err(Refused::NotNextVersion);
         }
-        let pqz_key_hash = x.verified(&g.ua, &g.registry.chain_uid, (class, scope))?;
+        let pqz_key_hash = x.verified(&g.ua, &g.registry.chain_uid, &scope)?;
         Ok(Self {
             group: *g,
-            class,
             container: c.clone(),
             shown: RecordShown {
                 proposer: c.sender_ua,
@@ -305,7 +300,7 @@ impl<'a> RecordProposal<'a> {
         .keep(kept);
         let digest = scoped_key_record_digest(
             &self.group.ua,
-            self.class,
+            CLASS,
             &self.group.registry.chain_uid,
             &s.scope,
             s.version,

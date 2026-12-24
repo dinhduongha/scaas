@@ -230,9 +230,8 @@ fn held_open_kem_seeds_equal_pqz_ffi() {
     }
 }
 
-/// MOK-0002: each held label is written once in the crate's sources, in its one derivation.
-#[test]
-fn held_labels_used_once() {
+/// The crate's sources under `src/<of>`.
+fn sources(of: &str) -> String {
     fn read(d: &std::path::Path, all: &mut String) {
         for e in std::fs::read_dir(d).unwrap() {
             let p = e.unwrap().path();
@@ -244,10 +243,47 @@ fn held_labels_used_once() {
         }
     }
     let mut all = String::new();
-    read(
-        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
-        &mut all,
-    );
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    read(&src.join(of), &mut all);
+    all
+}
+
+/// The no-oracle table of the `msig` spec: a credit's bytes reach a key handle in the wallet's own read structure (`Credit`,
+/// `TaxCredit`, each with its `Reads`) only, these three entries alone give an outcome, and no container's purpose asks for one.
+#[test]
+fn no_entry_takes_foreign_credit_bytes() {
+    let all = sources("pqz3k") + include_str!("../src/pqz3k.rs");
+    let mut checks: Vec<_> = all
+        .split("pub fn ")
+        .skip(1)
+        .map(|f| f.split('{').next().unwrap())
+        .filter(|f| f.contains("Credit") || f.rsplit("->").next().unwrap().contains("Checked"))
+        .map(|f| f.split(['(', '<']).next().unwrap())
+        .collect();
+    checks.sort_unstable();
+    assert_eq!(checks, ["check", "check_entry", "check_tax"]);
+    for read in ["pub struct Credit<'a> {", "pub struct TaxCredit<'a> {"] {
+        let fields = all.split(read).nth(1).unwrap().split("\n}").next();
+        assert!(fields.unwrap().contains("pub reads: Reads,"), "{read}");
+    }
+    let mut purposes: Vec<_> = all
+        .split("\npub const PURPOSE_")
+        .skip(1)
+        .map(|p| p.split('"').nth(1).unwrap())
+        .collect();
+    purposes.sort_unstable();
+    let known = [
+        "scaas/pqz-debit/v1",
+        "scaas/pqz-record/v1",
+        "scaas/pqz-roll-over/v1",
+    ];
+    assert_eq!(purposes, known);
+}
+
+/// MOK-0002: each held label is written once in the crate's sources, in its one derivation.
+#[test]
+fn held_labels_used_once() {
+    let all = sources("");
     for label in [
         "scaas.kem.pqz-opening-held.1",
         "scaas.kem.pqz-opening-held-token.1",

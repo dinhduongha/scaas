@@ -5,7 +5,7 @@
 //! checks the leg and its openings from the leg seed, sees every term, and only then signs its slot. It uses no secret of the
 //! group. That the credits folded in are good stays the proposer's word. UNAUDITED.
 use super::debit::{Action, DebitShown, DebitTerms, ProvenDebit, Unwrap};
-use super::propose::{cosign, opened};
+use super::propose::{cosign, opened, Wiped};
 use super::roll::opening_token;
 use super::OUTCOMES_NOT_CHECKED_HERE;
 use super::{
@@ -23,7 +23,7 @@ use crate::Domain;
 use pqz_ffi::pqzl;
 use pqz_ffi::stmt::{
     parse, word_u64, Debit, Stmt, H_AMOUNT, H_BENEFICIARY, H_P, H_RECIPIENT, H_SHIELD_IN, H_TO,
-    H_VALID_UNTIL,
+    H_TOKEN, H_VALID_UNTIL,
 };
 use serde_json::{json, Value};
 use zeroize::Zeroizing;
@@ -151,7 +151,10 @@ impl Payload {
             None => None,
         };
         let leg_seed = match some("legSeed") {
-            Some(s) => Some(Zeroizing::new(word(s)?)),
+            Some(s) => {
+                let s = Zeroizing::new(bytes(s)?);
+                Some(Zeroizing::new(s[..].try_into().ok()?))
+            }
             None => None,
         };
         Some(Self {
@@ -197,6 +200,9 @@ impl Payload {
 /// What a proposal says of itself, before anything of it is checked: what a cosigner's wallet reads for [`DebitProposal::open`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DebitAsked {
+    /// The token and the key version debited.
+    pub token: [u8; 20],
+    pub key_version: u64,
     /// The recipient of an op 1, whose record is read.
     pub to_ua: Option<[u8; 32]>,
     /// The cut: the window is read from the account's last cut up to it.
@@ -221,6 +227,8 @@ pub struct DebitRead<'a> {
     pub window: &'a [WindowEntry<'a>],
     pub confidential_fee: u64,
     pub verifier_fee: u64,
+    /// The token's current verifier, whom the verifier's fee pays.
+    pub verifier_ua: [u8; 32],
     /// The current record of an op 1's recipient, and of the token's auditor when the token's auditor is on.
     pub to: Option<&'a ReaderKeys>,
     pub auditor: Option<&'a ReaderKeys>,
@@ -236,6 +244,8 @@ pub struct DebitProposalShown {
     /// The token, the action with its checked amount and the auditor that reads it, the confidential fee to its beneficiary, the
     /// verifier's fee, `shieldIn` and the validity.
     pub debit: DebitShown,
+    /// Whom the verifier's fee pays, by this wallet's read: the token pays its verifier at the landing, and no word signed names it.
+    pub verifier_ua: [u8; 32],
     /// Of a relayed debit: the relayer, its fee and that fee's payee, each 0 when the signature does not bind it.
     pub relay: Option<PqzEnvelope>,
     /// Of a migration: the key version the leg goes under.
@@ -263,7 +273,7 @@ impl PqzKeyHandle {
     /// The proposal of the proven debit `b` to `to`, one container each, signed by `sender`: a group's handle proposes, the group's
     /// threshold signs. `relay`: the envelope `b` was built for, `None` for a direct debit. The leg seed of an op 1 goes to each
     /// cosigner, and nothing else secret; it tells that leg's amount to whoever keeps it. `sender`, `g`, `inner` and `to` as
-    /// [`Self::propose_roll_over`], whose refusals it has, each before anything is sealed. Also `NotThisHandle` for another
+    /// [`Self::propose_roll_over`], whose refusals it has, each before anything is sealed to anyone. Also `NotThisHandle` for another
     /// handle's debit, `NotShown` for `shown` other than `b`'s.
     #[allow(clippy::too_many_arguments)]
     pub fn propose_debit(
@@ -335,7 +345,10 @@ impl<'a> DebitProposal<'a> {
         let x = Payload::of(&v).ok_or(Refused::Proposal)?;
         let d = x.debit().ok_or(Refused::Proposal)?;
         let w = |i: usize| d.header.get(i).ok_or(Refused::Proposal);
+        let version = v.get("keyVersion").and_then(Value::as_u64);
         Ok(DebitAsked {
+            token: w(H_TOKEN)?.last_chunk().copied().ok_or(Refused::Proposal)?,
+            key_version: version.ok_or(Refused::Proposal)?,
             to_ua: d.pk_t.map(|_| w(H_TO).copied()).transpose()?,
             p: word_u64(w(H_P)?).ok_or(Refused::Proposal)?,
         })
@@ -434,7 +447,7 @@ impl<'a> DebitProposal<'a> {
         let given = (&x.own_tag, &x.memo[..], &x.openings[..]);
         let stmt = rebuilt(&h, &kind, read.pk, &t, &d, given).ok_or_else(no)?;
         let m = pqz_auth_message(op, &stmt, &x.proof).map_err(Refused::Wallet)?;
-        if stmt != x.stmt || v != x.json(read.key_version, &m) {
+        if stmt != x.stmt || *v != *Wiped(x.json(read.key_version, &m)) {
             return Err(no());
         }
         let proven = pqzl::verify_fast(op, &stmt, &x.proof);
@@ -491,6 +504,7 @@ impl<'a> DebitProposal<'a> {
                     shield_in,
                     action,
                 },
+                verifier_ua: read.verifier_ua,
                 relay,
                 migrates_to,
                 notices,

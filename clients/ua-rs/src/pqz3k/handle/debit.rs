@@ -40,7 +40,7 @@ pub struct Unwrap {
 }
 
 /// What a debit does, in the terms a wallet shows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     /// Op 1 (to the holder's own UA: a migration).
     Transfer {
@@ -57,15 +57,27 @@ pub enum Action {
     },
     Refresh,
 }
+/// Its name alone: a log line must not hold the hidden amount.
+impl core::fmt::Debug for Action {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("Action")
+    }
+}
 
 /// The terms of a debit a wallet shows its user before [`PqzKeyHandle::sign_debit`], all of them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct DebitShown {
     pub token: [u8; 20],
     pub terms: DebitTerms,
     pub p: u64,
     pub shield_in: u64,
     pub action: Action,
+}
+/// Its name alone, as [`Action`]'s.
+impl core::fmt::Debug for DebitShown {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("DebitShown")
+    }
 }
 
 /// A proven debit of this handle: its transaction's public bytes. Made by the handle's `prove_*` calls only.
@@ -170,7 +182,8 @@ impl PqzKeyHandle {
     }
 
     /// The migration of a group (MOK-0013): op 1 from this handle's key version to the group's own version `new`, whose keys are
-    /// `to`'s. Refused as [`Self::prove_transfer`], and before the seed is used: `NotThisHandle` unless `new` is the record of
+    /// `to`'s, of the whole balance: `Input` for an `amount` that with the fees leaves a rest under the old version, which its
+    /// cosigners are told it empties. Refused as [`Self::prove_transfer`], and before the seed is used: `NotThisHandle` unless `new` is the record of
     /// `to`, and what [`crate::wallet::Wallet::may_credit_group`] refuses a migration to `new` (MOK-0003): a version whose key this
     /// wallet does not hold, not the current one, or whose proof is not stored.
     #[allow(clippy::too_many_arguments)]
@@ -310,6 +323,11 @@ impl PqzKeyHandle {
             let rest = s
                 .rest(amount.checked_add(h.fee()))
                 .ok_or(Refused::Balance)?;
+            if self.group && to.ua() == self.ua && rest != 0 {
+                return Err(Refused::Input(
+                    "a group's migration takes the whole balance",
+                ));
+            }
             opening::transfer(
                 s,
                 draw,

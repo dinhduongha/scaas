@@ -43,7 +43,7 @@ pub use kept::{
     drop_followed_debits, drop_stored_record, AccountRead, DebitProof, KeptProposal, OwnByProof,
 };
 pub use propose::{
-    RollProposal, RollProposalShown, RollRead, MARKS_ARE_PERMANENT,
+    RollAsked, RollProposal, RollProposalShown, RollRead, MARKS_ARE_PERMANENT,
     OUTCOMES_NOT_CHECKED_HERE, PURPOSE_ROLL_OVER,
 };
 pub use propose_debit::{
