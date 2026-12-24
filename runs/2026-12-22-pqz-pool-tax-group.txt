@@ -46,3 +46,7 @@ mutants PC6b | 201a87bb5 | 0 | 5 of 5 killed (runs/2026-12-22-pqz-tax-PC6b-mutan
 inputs, old -> new | - | - | entries.json: entries-fixture.json aec1a489... -> 7bdca82c...
 not run | - | - | the other three sets (their pqz-pool-gas files not re-measured: expect red in ci-full until re-pinned; the scripted taxed tokens exist at n2304-kmax4096 only); the pqz gate; the node's own e2e deploy cases
 waits | - | - | a taxed proof through the verifier service on anvil: Task B2 (branch pqz-tax-b2)
+pre-merge review: forge PqzPoolTax*, PqzTax*, LinkClosure at n2304-kmax4096 | 8997fbe39 | 0 | 292 passed; the last run of PqzPoolTax.t.sol 73 passed; no gas pin moved
+pre-merge review: node op_door_refuses_a_pool_entry_without_an_envelope, e2e plain_rows_match_the_forge_abi | 8997fbe39 | 0 | 1 passed, 1 passed (9 -> 10 rows, 66 -> 67 rows)
+pre-merge review: size gate, release build | 8997fbe39 | 0 | 0 errors, 241 contracts
+mutants PC6c | 8997fbe39 | 0 | 6 of 6 killed; the sixth first by its 600 s deadline alone, then by its test under a longer one
