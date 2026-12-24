@@ -16,6 +16,6 @@ TASKS["E"] = [
     ("version-0-shown-as-own", [(_R, "Ok(_) if start.note.k == 0 => LineRoot::Own,", "Ok(0) => LineRoot::Own,")], _ua(_V0), "version 0 is not own"),
     ("own-shown-as-received", [(_R, "Ok(_) if start.note.k == 0 => LineRoot::Own,", "")], _ua(_V0), "recover_version_0_is_received"),
     ("recovered-line-prints-its-nullifier", [(_R, '&self.nullifier.map(|_| "..")', "&self.nullifier")], _ua(_DBG), _DBG),
-    ("scanned-note-prints-its-nullifier", [("clients/ua-rs/src/wallet/pool/scan.rs", '&self.nullifier.map(|_| "..")', "&self.nullifier")], _ua(_DBG), _DBG),
+    ("scanned-note-prints-its-nullifier", [("clients/ua-rs/src/wallet/pool/scan.rs", 'f.debug_struct("ScanNote").finish_non_exhaustive()', 'f.debug_struct("ScanNote").field("nullifier", &self.nullifier).finish()')], _ua(_DBG), _DBG),
     ("kept-line-prints-its-nullifier", [("clients/scaas-sdk/src/confidential/pool_notes.rs", '            l.remove("nullifier");', '            l.remove("none");')], _KEPT, "a_kept_line_prints_no_nullifier"),
 ]

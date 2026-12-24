@@ -319,20 +319,21 @@ fn cosigner_kem_pk_hash_word() {
             .cosign_payment_request(
                 &record(&ha, 1, 1, a_k, word),
                 &reg,
-                &shown(&record(&ha, 1, 1, a_k, word))
+                &shown(&record(&ha, 1, 1, a_k, word)),
+                record(&ha, 1, 1, a_k, word).seq
             )
             .is_ok());
     }
     let off = record(&ha, 1, 1, a_k, registered(&b, MSIG, 1));
     assert_eq!(
-        code(cosigner.cosign_payment_request(&off, &reg, &shown(&off))),
+        code(cosigner.cosign_payment_request(&off, &reg, &shown(&off), off.seq)),
         "KemHashMismatch"
     );
     // B-03: no registered hash read (the version unpublished, `UAPaymentRequestVersion`), even for a zero word
     for word in [reg, [0; 32]] {
         let r = record(&ha, 1, 1, a_k, word);
         assert_eq!(
-            code(cosigner.cosign_payment_request(&r, &[0; 32], &shown(&r))),
+            code(cosigner.cosign_payment_request(&r, &[0; 32], &shown(&r), r.seq)),
             "KemHashMismatch",
             "a zero registered hash"
         );
@@ -340,10 +341,20 @@ fn cosigner_kem_pk_hash_word() {
     // Codex P3-9: `k = 0`, which every payer refuses, into a write-once slot: nothing signed
     let zero = record(&ha, 1, 0, a_k, reg);
     assert_eq!(
-        code(cosigner.cosign_payment_request(&zero, &reg, &shown(&zero))),
+        code(cosigner.cosign_payment_request(&zero, &reg, &shown(&zero), zero.seq)),
         "Argument",
         "k = 0"
     );
+    // row 12: a `seq` that is not the token's current count as the cosigner read it, one before and one after
+    let r = record(&ha, 1, 1, a_k, reg);
+    for count in [r.seq + 1, r.seq.wrapping_sub(1)] {
+        assert_eq!(
+            code(cosigner.cosign_payment_request(&r, &reg, &shown(&r), count)),
+            "Argument",
+            "seq {} at count {count}",
+            r.seq
+        );
+    }
     // the issuing member's own signature over the record (member form) as the control
     let member = a.ua_key(0x0108, 0, 0).unwrap();
     assert!(ha

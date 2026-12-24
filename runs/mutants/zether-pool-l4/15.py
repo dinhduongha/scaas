@@ -7,8 +7,8 @@ _KEPT = sdk_test(f"{_T}::custody_kept_for_the_landed_version", POOL)
 _PAYEE = sdk_test(f"{_T}::role1_check_refuses_a_swapped_request", POOL)
 _ATT = sdk_test(f"{_T}::custody_attest_rows", POOL)
 TASKS["15"] = [
-    # the digest asked replaced by the attestation's own
-    ("cust-digest-unbound", [(_C, 'json!({"kemRecord": {"digest": hex(digest)}})', 'json!({"kemRecord": {"digest": a.get("recordDigest").cloned().unwrap_or(json!(hex(digest)))}})')], _KEPT, "custody_kept_for_the_landed_version"),
+    # the record asked not compared with the one attested
+    ("cust-digest-unbound", [(_C, "Ok(shown(2, verdict(g, &q, a)?, None, Member, Nobody))", 'Ok(shown(2, verdict(g, &q, a).or_else(|_| Ok::<_, SdkError>(a.get("member").and_then(Value::as_str).map(str::to_owned)))?, None, Member, Nobody))')], _KEPT, "custody_kept_for_the_landed_version"),
     # a request's member not compared with the version's
     ("cust-role3-member-unchecked", [(_C, "if let Some(m) = ask(Some(&k))? {", "if let Ok(Some(m)) = ask(Some(&k)).or(Ok::<_, SdkError>(Some(hex(&g.msig)))) {")], _ROWS, "role3/A-for-a-version-B-made"),
     # with none kept the attested member shown as verified
@@ -27,5 +27,5 @@ TASKS["15"] = [
     ("cust-version-ragequit-shown", [(_C, "Ok(shown(2, verdict(g, &q, a)?, None, Member, Nobody))", "Ok(shown(2, verdict(g, &q, a)?, None, Member, TheGroup))")], _ROWS, "who holds it"),
     # an approval that is not kept, and one kept under another record's name
     ("cust-approval-not-kept", [(_C, "    put(at, &name, sealed.ok_or(SdkError::Internal)?).await", "    let _ = (at, &name);\n    sealed.ok_or(SdkError::Internal).map(|_| ())")], _KEPT, "custody_kept_for_the_landed_version"),
-    ("cust-second-approval-replaces-the-first", [(_C, 'format!("{}{member}", hex(digest))', 'format!("{version}")')], _KEPT, "both kept"),
+    ("cust-second-approval-replaces-the-first", [(_C, 'format!("{digest}{member}")', 'format!("{version}")')], _KEPT, "both kept"),
 ]

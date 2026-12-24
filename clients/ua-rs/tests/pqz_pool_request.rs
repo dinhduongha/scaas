@@ -975,13 +975,13 @@ fn msig_cosigner_accepts_zero_or_registered_hash_only() {
     for word in [reg, [0; 32]] {
         let r = record(&ha, &t, 0, 1, 1, a_k.clone(), word);
         assert!(cosigner
-            .cosign_payment_request(&r, &reg, &shown(&r))
+            .cosign_payment_request(&r, &reg, &shown(&r), r.seq)
             .is_ok());
     }
     for word in [registered(&hb, 1), [0x33; 32]] {
         let r = record(&ha, &t, 0, 1, 1, a_k.clone(), word);
         assert_eq!(
-            code(cosigner.cosign_payment_request(&r, &reg, &shown(&r))),
+            code(cosigner.cosign_payment_request(&r, &reg, &shown(&r), r.seq)),
             "KemHashMismatch"
         );
     }

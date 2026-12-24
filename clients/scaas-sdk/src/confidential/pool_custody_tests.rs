@@ -73,15 +73,32 @@ fn request(c: &Value, r: &Value) -> Value {
     all.next().expect("the row's request").clone()
 }
 
+/// The scenario's KEM record whose digest `a` attests, in the door's fields.
+fn kem_record(c: &Value, a: &Value) -> Value {
+    let all = c["scenario"]["kemRecords"].as_object().unwrap().values();
+    let full = all.map(|r| {
+        let mut r = r.clone();
+        r["kemPkHash"] = json!(hex(&scaas_ua::keccak256(&bytes(&r["kemPk"]))));
+        r
+    });
+    let digest = |r: &Value| {
+        let v = r["version"].as_u64().unwrap();
+        scaas_ua::ua_portable::payment_kem_record_digest(&w(&r["ua"]), 1, v, &bytes(&r["kemPk"]))
+            .unwrap()
+    };
+    let mut full = full.filter(|r| digest(r) == w(&a["recordDigest"]));
+    full.next().expect("the attested record")
+}
+
 fn asked(c: &Value, r: &Value) -> Asked {
     match r["role"].as_u64().unwrap() {
         1 => Asked::Deposit {
-            digest: w(&r["asked"]),
+            domain: r["record"]["domain"].clone(),
+            deposit: r["record"]["deposit"].clone(),
             payee: Some(r["payee"].clone()).filter(|p| !p.is_null()),
         },
         2 => Asked::KemVersion {
-            version: 1,
-            digest: w(&r["asked"]),
+            record: r["record"].clone(),
         },
         _ => Asked::Request {
             record: request(c, r),
@@ -113,11 +130,10 @@ impl Cosigner {
     async fn check(&self, g: &Group, q: &Asked, a: &Value) -> Result<ZetherAnonCustody, SdkError> {
         check(&self.at(g).await, &self.h, g, q, a).await
     }
-    /// The approval of version `version`'s record, the one `a` attests.
-    async fn approve(&self, c: &Value, version: u64, a: &Value) -> Result<(), SdkError> {
+    /// The approval of the version whose record `a` attests.
+    async fn approve(&self, c: &Value, a: &Value) -> Result<(), SdkError> {
         let q = Asked::KemVersion {
-            version,
-            digest: w(&a["recordDigest"]),
+            record: kem_record(c, a),
         };
         let g = group(c, &json!({}));
         approve_version(&self.at(&g).await, &self.h, &g, &q, a).await
@@ -134,8 +150,7 @@ async fn custody_check_rows() {
         let name = r["name"].as_str().unwrap();
         let me = cosigner(&c).await;
         if let Some(k) = r.get("kept").filter(|k| !k.is_null()) {
-            let v = request(&c, r)["kemVersion"].as_u64().unwrap();
-            me.approve(&c, v, &att(k)).await.unwrap();
+            me.approve(&c, &att(k)).await.unwrap();
         }
         let (g, q) = (group(&c, r), asked(&c, r));
         let got = me.check(&g, &q, &att(&r["attestation"])).await;
@@ -173,7 +188,8 @@ async fn role1_check_refuses_a_swapped_request() {
     let r = row(&c, "role1/payee-X");
     let (g, a) = (group(&c, r), att(&r["attestation"]));
     let with = |payee: Option<&Value>| Asked::Deposit {
-        digest: w(&r["asked"]),
+        domain: r["record"]["domain"].clone(),
+        deposit: r["record"]["deposit"].clone(),
         payee: payee.cloned(),
     };
     let x = &c["scenario"]["payees"]["X"];
@@ -217,7 +233,7 @@ async fn custody_kept_for_the_landed_version() {
     // nothing approved yet: the member is not verified
     let none = me.check(&g, &asked(&c, a), &att(&a["attestation"])).await;
     assert_eq!(none.unwrap().member, None, "none kept");
-    me.approve(&c, 1, &ka).await.unwrap();
+    me.approve(&c, &ka).await.unwrap();
     let won = me.check(&g, &asked(&c, a), &att(&a["attestation"])).await;
     assert_eq!(won.unwrap().member.as_deref(), ka["member"].as_str());
     let got = me
@@ -225,7 +241,7 @@ async fn custody_kept_for_the_landed_version() {
         .await;
     assert_eq!(got.unwrap().member, None, "the losing proposal's approval");
     // the other approved too: A's still counts under A's record, and B's version refuses A
-    me.approve(&c, 1, &kb).await.unwrap();
+    me.approve(&c, &kb).await.unwrap();
     let won = me.check(&g, &asked(&c, a), &att(&a["attestation"])).await;
     assert_eq!(
         won.unwrap().member.as_deref(),
@@ -242,11 +258,32 @@ async fn custody_kept_for_the_landed_version() {
     );
     // not approved: a role-2 attestation of another record
     let q = Asked::KemVersion {
-        version: 1,
-        digest: w(&kb["recordDigest"]),
+        record: kem_record(&c, &kb),
     };
     let r = approve_version(&me.at(&g).await, &me.h, &g, &q, &ka).await;
     assert_eq!(r.unwrap_err().code(), "CustodyAttestationRefused");
+}
+
+/// Review S4-11: the version an approval is kept under is the record's own. B's version 7 under another number is no longer the
+/// record B attested: refused, nothing kept; the record itself is kept for 7, and A's request at 7 is held to it.
+#[tokio::test(flavor = "multi_thread")]
+async fn custody_kept_under_the_records_own_version() {
+    let c = custody();
+    let g = group(&c, &json!({}));
+    // `role3/A-for-a-version-B-made`: A's request under B's version 7, with B's role-2 attestation as the one kept
+    let r = row(&c, "role3/A-for-a-version-B-made");
+    let b7 = att(&r["kept"]);
+    let me = cosigner(&c).await;
+    let mut record = kem_record(&c, &b7);
+    assert_eq!(record["version"], 7);
+    record["version"] = json!(1);
+    let q = Asked::KemVersion { record };
+    let e = approve_version(&me.at(&g).await, &me.h, &g, &q, &b7).await;
+    assert_eq!(e.unwrap_err().code(), "CustodyAttestationRefused");
+    let ask = || async { me.check(&g, &asked(&c, r), &att(&r["attestation"])).await };
+    assert_eq!(ask().await.unwrap().member, None, "nothing kept");
+    me.approve(&c, &b7).await.unwrap();
+    assert_eq!(ask().await.unwrap_err().code(), "CustodyAttestationRefused");
 }
 
 /// Counts what the key is asked to sign.

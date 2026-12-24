@@ -851,9 +851,9 @@ class PoolTyped(PoolRows):
         a = r["attestation"]
         att = {**a["message"], "signature": a["signature"]}
         if r["role"] == 1:
-            asked = {"deposit": {"digest": r["asked"], "payee": r.get("payee")}}
+            asked = {"deposit": {**r["record"], "payee": r.get("payee")}}
         elif r["role"] == 2:
-            asked = {"kemRecord": {"digest": r["asked"]}}
+            asked = {"kemRecord": r["record"]}
         else:
             req = next(
                 q

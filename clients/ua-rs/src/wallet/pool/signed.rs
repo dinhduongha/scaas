@@ -228,14 +228,16 @@ pub fn sign_group_kem_record(
 /// A group UA's published request `record` (`UAPaymentRequestRecord`) signed by `by` (its `msig` slot, or its
 /// `bls12381-multi` participant), once its UA is the signer's group, its `kemPkHash` zero or `registered`, the version's
 /// registered hash the caller read (`KemHashMismatch`), and `shown` equals it, ZAP-0054's stated limit shown with a zero
-/// word (`Argument`). Nothing signed on a refusal.
+/// word (`Argument`). `count`: the token's current `paymentRequestCount` as this signer read it, the record's `seq`
+/// (ZAP-0054, `Argument`). Nothing signed on a refusal.
 pub fn sign_group_request(
     record: &PaymentRequestRecord,
     registered: &Word,
     shown: &RequestShown,
+    count: u32,
     by: &RecordSigner<'_>,
 ) -> Result<DepositSignature> {
-    if group_of(by) != Some(record.ua) {
+    if group_of(by) != Some(record.ua) || record.seq != count {
         return Err(Error::Argument);
     }
     // a zero `registered`: no version published, `UAPaymentRequestVersion` whatever the word (B-03)

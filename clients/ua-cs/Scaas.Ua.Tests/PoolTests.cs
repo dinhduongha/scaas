@@ -916,8 +916,8 @@ public class PoolTests : IDisposable
             JsonObject asked;
             switch (I(r["role"]))
             {
-                case 1: asked = new() { ["deposit"] = new JsonObject { ["digest"] = C(r["asked"]), ["payee"] = C(r["payee"]) } }; break;
-                case 2: asked = new() { ["kemRecord"] = new JsonObject { ["digest"] = C(r["asked"]) } }; break;
+                case 1: asked = new() { ["deposit"] = Merge(r["record"]!, new JsonObject { ["payee"] = C(r["payee"]) }) }; break;
+                case 2: asked = new() { ["kemRecord"] = C(r["record"]) }; break;
                 default:
                     {
                         JsonNode? req = null;

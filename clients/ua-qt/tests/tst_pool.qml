@@ -312,9 +312,9 @@ TestCase {
             const att = merge(r.attestation.message, {signature: r.attestation.signature})
             let asked
             if (r.role === 1) {
-                asked = {deposit: {digest: r.asked, payee: r.payee}}
+                asked = {deposit: merge(r.record, {payee: r.payee})}
             } else if (r.role === 2) {
-                asked = {kemRecord: {digest: r.asked}}
+                asked = {kemRecord: r.record}
             } else {
                 let req = null
                 for (const k in sc.requests)

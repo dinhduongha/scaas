@@ -635,7 +635,7 @@ fn published_request_row() {
             "pubreq: {what}"
         );
         assert_eq!(
-            key.cosign_payment_request(&r, &reg, &s).err(),
+            key.cosign_payment_request(&r, &reg, &s, r.seq).err(),
             Some(Error::Argument),
             "pubreq cosign: {what}"
         );
@@ -648,7 +648,7 @@ fn published_request_row() {
         verifies(&key, "payment-kem", &r.digest().unwrap(), &sig),
         "pubreq under payment-kem"
     );
-    assert!(key.cosign_payment_request(&r, &reg, &shown).is_ok());
+    assert!(key.cosign_payment_request(&r, &reg, &shown, r.seq).is_ok());
 }
 
 /// ZAP-0075's published-request row on a group UA (owner 2026-12-13; R4-1's positive rows): on Task 16's two `msig`
@@ -691,7 +691,7 @@ fn group_published_request_row() {
         let set = request_record(&h, reg);
         let refused = |r: &PaymentRequestRecord, s: &RequestShown, what: &str| {
             assert_eq!(
-                (sign_group_request(r, &reg, s, &by).err(), count()),
+                (sign_group_request(r, &reg, s, r.seq, &by).err(), count()),
                 (Some(Error::Argument), 0),
                 "group pubreq: {what}, native {with_native}"
             );
@@ -711,7 +711,7 @@ fn group_published_request_row() {
         let off = request_record(&h, [7; 32]);
         assert_eq!(
             (
-                sign_group_request(&off, &reg, &request_terms(&off), &by).err(),
+                sign_group_request(&off, &reg, &request_terms(&off), off.seq, &by).err(),
                 count()
             ),
             (Some(Error::KemHashMismatch), 0),
@@ -721,7 +721,7 @@ fn group_published_request_row() {
         for r in [&zero, &set] {
             assert_eq!(
                 (
-                    sign_group_request(r, &[0; 32], &request_terms(r), &by).err(),
+                    sign_group_request(r, &[0; 32], &request_terms(r), r.seq, &by).err(),
                     count()
                 ),
                 (Some(Error::KemHashMismatch), 0),
@@ -733,6 +733,15 @@ fn group_published_request_row() {
             ..set.clone()
         };
         refused(&mine, &request_terms(&mine), "another UA's request");
+        // row 12: a `seq` that is not the token's current count
+        assert_eq!(
+            (
+                sign_group_request(&set, &reg, &request_terms(&set), set.seq + 1, &by).err(),
+                count()
+            ),
+            (Some(Error::Argument), 0),
+            "group pubreq: another count, native {with_native}"
+        );
         // review MD-3: `k = 0`, which every payer refuses, into a write-once slot
         let k0 = PaymentRequestRecord {
             k: 0,
@@ -741,7 +750,7 @@ fn group_published_request_row() {
         refused(&k0, &request_terms(&k0), "k = 0");
         for r in [&zero, &set] {
             let Ok(DepositSignature::Member(m)) =
-                sign_group_request(r, &reg, &request_terms(r), &by)
+                sign_group_request(r, &reg, &request_terms(r), r.seq, &by)
             else {
                 panic!("group pubreq not signed, native {with_native}");
             };

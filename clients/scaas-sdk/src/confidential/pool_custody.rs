@@ -28,12 +28,17 @@ pub(crate) struct Group {
     pub members: Value,
 }
 
-/// The record a cosigner is asked to approve, by its named fields.
+/// The record a cosigner is asked to approve, by its named fields as the transaction carries them, never its digest: `ua-rs`
+/// rebuilds that.
 pub(crate) enum Asked {
-    /// the deposit's signed digest and the payee this cosigner is shown (none: the group itself)
-    Deposit { digest: W, payee: Option<Value> },
-    /// the `UAPaymentKemRecord` digest of `version`
-    KemVersion { version: u64, digest: W },
+    /// the deposit's signed struct in its domain, and the payee this cosigner is shown (none: the group itself)
+    Deposit {
+        domain: Value,
+        deposit: Value,
+        payee: Option<Value>,
+    },
+    /// the `UAPaymentKemRecord`: the version an approval is kept under is its own
+    KemVersion { record: Value },
     /// the `UAPaymentRequestRecord`, and the `kemPkHash` the registry holds for its version at a final block
     Request { record: Value, registered: W },
 }
@@ -123,6 +128,11 @@ fn verdict(g: &Group, asked: &Value, a: &Value) -> Result<Option<String>, SdkErr
     }
 }
 
+fn number(record: &Value, k: &str) -> Result<u64, SdkError> {
+    let n = record.get(k).and_then(Value::as_u64);
+    n.ok_or(SdkError::Argument)
+}
+
 fn prefix(version: u64) -> String {
     format!("kem-{version}-")
 }
@@ -178,8 +188,12 @@ pub(crate) async fn check(
         ragequits,
     };
     match asked {
-        Asked::Deposit { digest, payee } => {
-            let q = json!({"deposit": {"digest": hex(digest), "payee": payee}});
+        Asked::Deposit {
+            domain,
+            deposit,
+            payee,
+        } => {
+            let q = json!({"deposit": {"domain": domain, "deposit": deposit, "payee": payee}});
             let to = payee.as_ref().and_then(|p| p.get("recipient")?.as_str());
             let spends = if payee.is_some() { Payee } else { Member };
             Ok(shown(
@@ -190,13 +204,12 @@ pub(crate) async fn check(
                 TheGroup,
             ))
         }
-        Asked::KemVersion { digest, .. } => {
-            let q = json!({"kemRecord": {"digest": hex(digest)}});
+        Asked::KemVersion { record } => {
+            let q = json!({"kemRecord": record});
             Ok(shown(2, verdict(g, &q, a)?, None, Member, Nobody))
         }
         Asked::Request { record, registered } => {
-            let version = record.get("kemVersion").and_then(Value::as_u64);
-            let version = version.ok_or(SdkError::Argument)?;
+            let version = number(record, "kemVersion")?;
             let ask = |kept: Option<&Value>| {
                 let mut r = json!({"record": record, "registered": hex(registered)});
                 if let Some(k) = kept {
@@ -225,9 +238,10 @@ pub(crate) async fn approve_version(
     asked: &Asked,
     a: &Value,
 ) -> Result<(), SdkError> {
-    let Asked::KemVersion { version, digest } = asked else {
+    let Asked::KemVersion { record } = asked else {
         return Err(SdkError::Argument);
     };
+    let version = number(record, "version")?;
     let member = check(at, h, g, asked, a).await?.member;
     let member = member.ok_or(SdkError::CustodyAttestationRefused)?;
     let plain = json_bytes(a)?;
@@ -237,10 +251,13 @@ pub(crate) async fn approve_version(
         &json!({"recordType": KIND, "uaScope": true, "plaintext": hex(&plain)}),
     )?;
     let sealed = r.get("record").and_then(Value::as_str);
-    let id = scaas_ua::keccak256(format!("{}{member}", hex(digest)).as_bytes());
+    // the check held the attestation's digest to the record's
+    let digest = a.get("recordDigest").and_then(Value::as_str);
+    let digest = digest.ok_or(SdkError::Internal)?.to_ascii_lowercase();
+    let id = scaas_ua::keccak256(format!("{digest}{member}").as_bytes());
     let name = Name::Record {
         kind: KIND,
-        key: format!("{}{}", prefix(*version), hex(&id).trim_start_matches("0x")),
+        key: format!("{}{}", prefix(version), hex(&id).trim_start_matches("0x")),
     };
     put(at, &name, sealed.ok_or(SdkError::Internal)?).await
 }

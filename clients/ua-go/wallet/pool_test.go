@@ -891,9 +891,9 @@ func TestPoolCustodyRows(t *testing.T) {
 		var asked obj
 		switch n32(r["role"]) {
 		case 1:
-			asked = obj{"deposit": obj{"digest": r["asked"], "payee": r["payee"]}}
+			asked = obj{"deposit": merge(o(r["record"]), obj{"payee": r["payee"]})}
 		case 2:
-			asked = obj{"kemRecord": obj{"digest": r["asked"]}}
+			asked = obj{"kemRecord": r["record"]}
 		default:
 			var req any
 			for _, q := range o(sc["requests"]) {

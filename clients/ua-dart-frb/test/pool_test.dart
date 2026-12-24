@@ -1066,12 +1066,10 @@ void main() {
       Map asked;
       if (r['role'] == 1) {
         asked = {
-          'deposit': {'digest': r['asked'], 'payee': r['payee']},
+          'deposit': merge(r['record'], {'payee': r['payee']}),
         };
       } else if (r['role'] == 2) {
-        asked = {
-          'kemRecord': {'digest': r['asked']},
-        };
+        asked = {'kemRecord': r['record']};
       } else {
         Object? req;
         for (final q in (sc['requests'] as Map).values) {

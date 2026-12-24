@@ -170,12 +170,12 @@ pub const POOL_COMMANDS: &[PoolCommand] = &[
     c(
         "poolSignGroupRequest",
         FREE,
-        &["record", "registered", "shown", "by"],
+        &["record", "registered", "shown", "count", "by"],
     ),
     c(
         "poolCosignPaymentRequest",
         FREE,
-        &["record", "registered", "shown"],
+        &["record", "registered", "shown", "count"],
     ),
     c("poolSignPaymentKemRecord", FREE, &["shown"]),
     c("zetherPoolLinkRead", FREE, &["words", "labels"]),
@@ -1352,17 +1352,15 @@ pub fn pool_call(cmd: &str, json: &[u8], h: &PoolHandles<'_>) -> Result<String> 
                 return Err(Error::Argument);
             }
             let verdict = if let Some(d) = asked.opt("deposit") {
-                let d = of(d, &["digest", "payee"])?;
+                let d = of(d, &["domain", "deposit", "payee"])?;
                 let payee = opt_payee(d.opt("payee"))?;
                 check(&CustodyAsked::Deposit {
-                    digest: d.word("digest")?,
+                    domain: &pool_domain(d.v("domain")?)?,
+                    deposit: d.v("deposit")?,
                     payee: payee.as_ref(),
                 })?
             } else if let Some(k) = asked.opt("kemRecord") {
-                let k = of(k, &["digest"])?;
-                check(&CustodyAsked::KemRecord {
-                    digest: k.word("digest")?,
-                })?
+                check(&CustodyAsked::KemRecord(&kem_record(k)?))?
             } else {
                 let r = asked.obj("request", &["record", "kept", "registered"])?;
                 let record = request_record(r.v("record")?)?;
@@ -1435,9 +1433,9 @@ pub fn pool_call(cmd: &str, json: &[u8], h: &PoolHandles<'_>) -> Result<String> 
         "poolSignGroupRequest" => {
             let record = request_record(f.v("record")?)?;
             let shown = request_shown(f.v("shown")?)?;
-            let registered = f.word("registered")?;
+            let (registered, count) = (f.word("registered")?, f.u32("count")?);
             deposit_sig_json(&with_record_signer(h, f.v("by")?, |by| {
-                sign_group_request(&record, &registered, &shown, by)
+                sign_group_request(&record, &registered, &shown, count, by)
             })?)
         }
         "poolCosignPaymentRequest" => {
@@ -1446,6 +1444,7 @@ pub fn pool_call(cmd: &str, json: &[u8], h: &PoolHandles<'_>) -> Result<String> 
                 &request_record(f.v("record")?)?,
                 &f.word("registered")?,
                 &request_shown(f.v("shown")?)?,
+                f.u32("count")?,
             )?)})
         }
         "poolSignPaymentKemRecord" => {

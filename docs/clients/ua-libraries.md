@@ -686,11 +686,14 @@ review (plan Task 28 Step 5) is pending. Zether ≠ PQZ: nothing here is the PQZ
   (T18 `f1451984d`), the remaining signatures with their shown terms (T19 `fe9a26fa0`, `6095293ca`, `bcae4c300`). No nonce
   from a caller; each signature refused when a shown term differs from the struct. `sign_group_kem_record` and
   `sign_group_request` (a group UA's payment KEM version and published request) check the shown terms, the record's key
-  hash and the signer's group; they do not run the cosigner's custody check themselves: they follow the caller's
+  hash, the signer's group and, for a request, its `seq` against the token's current `paymentRequestCount` the caller read
+  (`cosign_payment_request` too); they do not run the cosigner's custody check themselves: they follow the caller's
   `custody_check` (the SDK's `zether_anon_custody_check`, L4), as each cosigner runs it before approving. Role 1's
   record (the deposit's payee) is bound inside the deposit's custody attestation, built and checked by `ua-rs`; the
   building member attests only a deposit on its handle's own pool: chain word, depositor and the domain's contract the
-  handle's token (review cx-F-5). `custody_check` (and `poolCustodyCheck`, whose fields add the `msig`'s `first` structure
+  handle's token (review cx-F-5). `custody_check` takes the record asked, never its digest (role 1 the deposit's domain
+  and signed struct with the payee shown, role 2 the `UAPaymentKemRecord`), rebuilds the digest and refuses a deposit of
+  another depositor or a record of another UA. It (and `poolCustodyCheck`, whose fields add the `msig`'s `first` structure
   and its `structures` as read) takes the attesting member from the `msig`'s own structure, the `msig` derived from
   `first` and its current version read, enabled slots only: a member only of the caller's list is refused (review E-5,
   ZAP-0053). A door's `structures` are `msigAt`'s answers (CTR-UA-0074): `version` null is the current structure, `tag`

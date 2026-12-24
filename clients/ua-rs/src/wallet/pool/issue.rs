@@ -218,13 +218,19 @@ impl ZetherPoolSpend {
 impl UaKey {
     /// As a cosigner of the `msig` `r.ua`: the member signature of the record the issuing member built, when its
     /// `kemPkHash` is zero or `registered`, the version's registered hash the caller read (`KemHashMismatch`), and
-    /// `shown` equals it (ZAP-0075, `Argument`); `k = 0` `Argument` ([`request_shown`]). Either family.
+    /// `shown` equals it (ZAP-0075, `Argument`); `k = 0` `Argument` ([`request_shown`]). `count`: the token's current
+    /// `paymentRequestCount` as this cosigner read it, the record's `seq` (ZAP-0054, `Argument`): a record signed for a later
+    /// position is one anybody lands later. Either family.
     pub fn cosign_payment_request(
         &self,
         r: &PaymentRequestRecord,
         registered: &Word,
         shown: &RequestShown,
+        count: u32,
     ) -> Result<Vec<u8>> {
+        if r.seq != count {
+            return Err(Error::Argument);
+        }
         // a zero `registered`: no version published, `UAPaymentRequestVersion` whatever the word (B-03)
         if *registered == [0; 32] || (r.kem_pk_hash != [0; 32] && r.kem_pk_hash != *registered) {
             return Err(Error::KemHashMismatch);

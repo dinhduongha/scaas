@@ -14,8 +14,8 @@
 //! attestation. Under `LINEAGE` a deposit for another owner returns its outgoing entry, sealed on its own and named by
 //! its label and built leaf. UNAUDITED.
 use super::custody::{
-    custody_check, word_of, CustodyAsked, CustodyAttestation, CustodyMember, CustodyVerdict,
-    DEPOSIT_FIELDS,
+    custody_check, deposit_typed, word_of, CustodyAsked, CustodyAttestation, CustodyMember,
+    CustodyVerdict,
 };
 use super::delivery::{deposit_passed, Delivery, Note};
 use super::kept::{Pocket, POOL_MARK_OUTGOING, POOL_POSITION_UNKNOWN};
@@ -24,7 +24,6 @@ use crate::facade::zether_pool::typed::{self, PayeeTerms, PoolDomain};
 use crate::facade::zether_pool::wire::PaymentRequest;
 use crate::ua_portable::{Inner, MemberSig, MsigAt, UASig};
 use crate::wallet::eip712::{to_hex, TypedData};
-use crate::wallet::entries::check_named;
 use crate::wallet::sign::PoolFamily;
 use crate::wallet::signer::SigRole;
 use crate::wallet::uasig::{msig_slot_sig_pool, native_id, ua_sig_pool, Slot};
@@ -429,27 +428,15 @@ pub fn cosign_deposit_public(
     shown: &DepositShown,
     by: &DepositSigner<'_>,
 ) -> Result<DepositSignature> {
-    check_named(DEPOSIT_FIELDS, deposit)?;
+    let digest = deposit_typed(domain, deposit)?.digest()?;
     let get = |k: &str| deposit.get(k).ok_or(Error::Argument);
     let depositor = word_of("bytes32", get("depositor")?)?;
-    let chain_uid = word_of("bytes32", get("chainUid")?)?;
+    let chain_uid = domain.chain_uid;
     let denomination = u64::from_be_bytes(
         word_of("uint64", get("denomination")?)?[24..]
             .try_into()
             .map_err(|_| Error::Argument)?,
     );
-    if chain_uid != domain.chain_uid {
-        return Err(Error::Argument);
-    }
-    let td = crate::wallet::scaas_typed_data(
-        "ZetherPoolDepositPublic",
-        Some("SCaaS ZetherToken"),
-        &domain.contract,
-        domain.chain_id,
-        &domain.chain_uid,
-        deposit,
-    )?;
-    let digest = td.digest()?;
     amount_shown(shown, denomination, 0, false)?;
     match by {
         DepositSigner::Group { key_data, .. } => group_shown(shown, key_data, &depositor)?,
@@ -468,7 +455,8 @@ pub fn cosign_deposit_public(
                 registry_of(r, &chain_uid)?;
             }
             let asked = CustodyAsked::Deposit {
-                digest,
+                domain,
+                deposit,
                 payee: shown.payee.as_ref(),
             };
             let CustodyVerdict::Verified { member } =
