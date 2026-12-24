@@ -55,4 +55,28 @@ TASKS["B2"] = [
         vs("tax_leg_owner_lookup_refuses"),
         "tax_leg_owner_lookup_refuses",
     ),
+    (
+        "max-depth-raised",
+        [(_VS, "pub const MAX_DEPTH: usize = 4;", "pub const MAX_DEPTH: usize = 5;")],
+        vs("tax_request_shape_http"),
+        "tax_request_shape_http",
+    ),
+    (
+        "the-id-before-the-length",
+        [(_VS, "        if !known {", "        if !known && ids.iter().any(|id| st[32..64] == *id) {")],
+        vs("tax_verdict_id"),
+        "tax_verdict_id",
+    ),
+    (
+        "leg-2-in-the-main-blob",
+        [(_VS, "let (blob, end) = if j == 2 {", "let (blob, end) = if j == 3 {")],
+        vs("tax_disclose_owner_by_record"),
+        "tax_disclose_owner_by_record",
+    ),
+    (
+        "the-view-with-binding-0",
+        [(_VS, "abi::tax_statement_call(t, binding)", "abi::tax_statement_call(t, B256::ZERO)")],
+        vs("tax_verdict_id"),
+        "tax_verdict_id",
+    ),
 ]

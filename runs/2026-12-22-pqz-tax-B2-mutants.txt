@@ -1,0 +1,11 @@
+# B2 mutants at commit e43bcc87a (name | outcome | test)
+the-key-list-of-op-1 | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test service tax_keys_all_checked
+the-verdict-under-the-ordinary-id | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test service tax_verdict_id
+a-taxed-blob-to-the-built-lookup | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test service tax_disclose_owner_by_record
+leg-2-without-reading-the-fee-leg | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test service tax_leg_owner_lookup_refuses
+kind-2-from-auditor-ua-of | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test service tax_leg_owner_lookup_refuses
+max-depth-raised | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test service tax_request_shape_http
+the-id-before-the-length | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test service tax_verdict_id
+leg-2-in-the-main-blob | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test service tax_disclose_owner_by_record
+the-view-with-binding-0 | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test service tax_verdict_id
+9 mutants, 9 killed, 0 survived (0 killed elsewhere), 0 not loaded

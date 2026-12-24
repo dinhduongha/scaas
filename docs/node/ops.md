@@ -886,7 +886,9 @@ refuse_shield_when_unserved = false                # opt-in
     set's PQZL id; `pqz-ffi`'s `pqz_precompile`; the statement rebuilt from the token's state and compared; every key named passes
     [CTR-PQZ-0030](../contracts/pq-zero-knowledge.md#CTR-PQZ-0030)'s checks; signs only a valid proof, `validUntil` short (minutes),
     the token's current epoch, every signature logged with `token`, `statementHash`, `proofHash`; a refusal is a named JSON error,
-    never a signature; a bounded queue, concurrency and per-client rate limits. Group 3t
+    never a signature; a bounded queue, concurrency and per-client rate limits. The taxed payment `mtxConfidentialPayWithTax` is
+    admitted by the same request with its own lengths and tax id, a taxed entry's disclosure by its record (BUILT in the reference
+    service, UNAUDITED; [the rule](../contracts/pq-zero-knowledge.md#pqz-verifier-tax)). Group 3t
     ([CTR-PQZ-0036](../contracts/pq-zero-knowledge.md#CTR-PQZ-0036); BUILT, `tests/service.rs` `refuses_stale_fee_word`): after the
     view call and before the byte compare, the request's statement word 256 must equal the view's (one source), else
     `FEE_WORD_MISMATCH` with its three terms (`confidentialFee()`, `pqzVerifyConfig().verifierFee`, `M·d`); the fee is the token's,

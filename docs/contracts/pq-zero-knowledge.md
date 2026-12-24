@@ -2946,6 +2946,21 @@ node the verifier's operator trusts; under `strict_majority` the operator trusts
 limits: the key ownership record is in memory (bounded, `KEY_RECORD_FULL`), no factory lookup, one registry
 generation per process ([README](../../scaas-pqz-verifier/README.md)). **UNAUDITED.**
 
+<a id="pqz-verifier-tax"></a>**The taxed payment on the reference verifier** ([CTR-PQZ-0056](../decisions/CTR-PQZ-0056.md); BUILT on the route above, pqz-tax
+Task B2, `scaas-pqz-verifier/tests/service.rs` `tax_*`; **UNAUDITED**). The request is the built one with entry
+`mtxConfidentialPayWithTax` (op 16) and gains no field; `MAX_DEPTH` and the body limit are the built ones. The statement has one of
+the eight taxed lengths of the set, of the token's opening flag, checked before its id; word 32 is the token's
+`proofSystemIdTax()`, which the verdict then carries, never `proofSystemId()`; the token's `taxStatement(op.args, op.binding)`
+builds the same bytes. Every key the statement names passes [CTR-PQZ-0030](#CTR-PQZ-0030): the sender's, the payee's, the tax
+account's, the fee payee's with a fee leg, the auditor's when on. **A disclosure** (`verifyTransferAmount`) reads
+`taxedEntry(entryRef)`: `part` 0, or a kind without that view, is the built lookup; with `part` 1 leg 0 is the payee and leg 1 the
+tax account in the main blob, leg 2 the fee payee in the fee blob, only with `feeLeg`; kind 2's key owner is the record's
+`auditorUA`, only with `auditorOn`, never `auditorUAOf`, which answers for an entry that opted out too. A leg or an auditor the
+record lacks is `UNKNOWN_ENTRY`; the disclosure's verdict keeps the token's `proofSystemId`. The service does not check the buyer's
+`pqzAuth`: the token does. **PLANNED**, with the lean service ([its plan](../superpowers/plans/2026-12-09-pqz-verifier-service.md)),
+since the built service has no authenticated request, no mailbox row and no subject roles: `pqzAuth` in the request, the row's
+landing, and the auditor as the subject of a disclosure.
+
 <a id="CTR-PQZ-0036"></a>**CTR-PQZ-0036** — **The verifier fee: an `OFFCHAIN` token pays its verifier UA from the fee word, capped,
 raised only with notice** (owner 2026-11-11; group 3t; register entry and rulings
 [decisions.md](../decisions.md) (CTR-PQZ-0036); design [spec 3t](../superpowers/specs/2026-11-11-verifier-fee.md)). Status: **BUILT**
