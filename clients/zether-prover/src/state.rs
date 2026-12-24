@@ -43,8 +43,8 @@ use rand_core::{CryptoRng, RngCore};
 use serde_json::{json, Map, Value};
 
 use crate::api::{
-    bsgs_params, ct_json, hx, open_memo_with, prove_burn_with, prove_transfer_multi_with,
-    prove_transfer_with, recover_transfer_with,
+    bsgs_params, ct_json, hx, open_memo_with, opt_fixed, prove_burn_with,
+    prove_transfer_multi_with, prove_transfer_with, recover_transfer_with,
 };
 use crate::bulletproofs::Gens;
 use crate::curve::{
@@ -936,9 +936,13 @@ pub fn prepare(cmd: &str, v: &Value, y: &G<B>) -> R<Prepared> {
         "poolCredit" => p.credit = Some(credit(v, y)?),
         "poolLink" => p.link = Some(pool_link(v, y)?),
         _ => {
-            // ABS-0001: a payment with the copy names its auditor (the prover checks the two fields)
-            if v.get("yAud").is_some_and(|x| !x.is_null()) {
-                get(v, "auditorUA")?;
+            // ABS-0001: a payment with the copy names its auditor (the prover checks the two fields against the key)
+            if v.get("yAud").is_some_and(|x| !x.is_null())
+                && opt_fixed::<32>(v, "auditorUA")? == [0; 32]
+            {
+                return Err(
+                    "`auditorUA` must name the auditor of `yAud` (AuditorNotListed)".into(),
+                );
             }
             p.account = Some(account(v, &ua)?);
         }

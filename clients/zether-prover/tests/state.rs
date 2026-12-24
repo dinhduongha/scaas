@@ -1115,4 +1115,6 @@ fn a_debit_with_the_copy_names_its_auditor() {
     call("proveTransfer", &v, &alice).unwrap();
     let bare = with(v, &json!({"yAud": rows["auditorY"]}));
     refused("no auditor named", "proveTransfer", &bare, &alice);
+    let zero = with(good, &json!({"auditorUA": hw(&[0; 32])}));
+    refused("the UA 0 named", "proveTransfer", &zero, &alice);
 }

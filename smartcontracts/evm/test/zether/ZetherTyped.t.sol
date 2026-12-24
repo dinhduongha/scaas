@@ -1201,8 +1201,7 @@ contract ZetherExplicitStatementTest is ZetherFixture {
         vm.chainId(j.readUint(".request.chainId"));
         (ZetherLib.Ctx memory c, ZetherLib.Acct memory a_) = _ctxOf(j, false);
         IZetherToken.ZetherSingle memory t = _zSingle(j.readBytes(".payload"), _ben(j));
-        audUA = c.auditorKey.length == 0 ? bytes32(0) : ZetherTypes.UA.unwrap(ZetherTypes.toUA(c.auditorKey));
-        assertEq(hs.single(c, a_, t), _taggedRow(j.readBytes(".statement"), _namedAud(t)), file);
+        assertEq(hs.single(c, a_, t), j.readBytes(".statement"), file);
     }
 
     function _multi(string memory file) internal {
@@ -1214,8 +1213,7 @@ contract ZetherExplicitStatementTest is ZetherFixture {
             ? ZetherTypes.TransferMode.HASH
             : ZetherTypes.TransferMode.BUNDLE;
         IZetherToken.ZetherMulti memory t = _zMulti(j.readBytes(".payload"), _ben(j));
-        audUA = c.auditorKey.length == 0 ? bytes32(0) : ZetherTypes.UA.unwrap(ZetherTypes.toUA(c.auditorKey));
-        assertEq(hs.multi(c, a_, t, m), _taggedRow(j.readBytes(".statement"), _namedAud(t)), file);
+        assertEq(hs.multi(c, a_, t, m), j.readBytes(".statement"), file);
     }
 
     function test_zetherTransferExplicitStatementBytes() public {

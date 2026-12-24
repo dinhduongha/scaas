@@ -656,7 +656,7 @@ mod reader {
             "net": {"ua": hex0(&key(1).ua()), "yTo": pt(key(1).y), "amount": "1000"},
             "tax": {"ua": hex0(&key(2).ua()), "yTo": pt(key(2).y), "amount": "100"},
             "relayFee": {"ua": hex0(&key(3).ua()), "yTo": pt(key(3).y), "amount": "7"},
-            "tokenAuditor": pt(key(9).y), "auditor": true,
+            "tokenAuditor": pt(key(9).y), "auditor": true, "auditorUA": hex0(&key(9).ua()),
             "payId": hex0(&r.pay_id()), "reference": {"salt": hex0(&r.salt), "payNo": hex0(&r.pay_no)},
             "envelopes": [{"role": 0, "kemVersion": "3", "kemPk": hex0(&kem(1).1)},
                 {"role": 1, "kemVersion": "8", "kemPk": hex0(&kem(2).1)}],
@@ -666,6 +666,7 @@ mod reader {
         // the token has an auditor key, this payment carries no copies: every copy O (review OC-3)
         let mut no_copies = req.clone();
         no_copies["auditor"] = json!(false);
+        no_copies["auditorUA"] = Value::Null;
         let nc = run("proveTax", &no_copies);
         let st = hex::decode(&nc["statement"].as_str().unwrap()[2..]).unwrap();
         for j in 0..3 {
@@ -714,6 +715,9 @@ mod reader {
                     let (parent, field) = path.rsplit_once('/').unwrap();
                     q.pointer_mut(parent).unwrap()[field] = v;
                 }
+            }
+            if path == "/tokenAuditor" {
+                q["auditorUA"] = json!(hex0(&key(2).ua())); // the name follows the key, so the leg's key is what refuses
             }
             assert_eq!(call("proveTax", &q.to_string()), Err(name.to_string()));
         }

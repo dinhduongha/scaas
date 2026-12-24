@@ -172,6 +172,15 @@ fn an_auditor_the_token_would_refuse_is_refused_first() {
         assert!(e.contains("BadAuditorCheck"), "{cmd}: {e}");
         let e = err(cmd, &with(&good, json!({"auditorUA": hx(&key(8).ua())})));
         assert!(e.contains("AuditorNotListed"), "{cmd}: {e}");
+        // the copy names nobody: absent, null or the UA 0, without a flag (review ZT2-01)
+        for none in [
+            json!({"yAud": y(9)}),
+            json!({"yAud": y(9), "auditorUA": null, "auditorCheck": null}),
+            json!({"yAud": y(9), "auditorUA": hx(&[0; 32]), "auditorCheck": 0}),
+        ] {
+            let e = err(cmd, &with(&req, none));
+            assert!(e.contains("AuditorNotListed"), "{cmd}: {e}");
+        }
         for f in [
             json!({"auditorUA": hx(&key(9).ua())}),
             json!({"auditorCheck": 1}),
@@ -205,8 +214,6 @@ fn a_named_auditor_takes_the_relayed_gas_column() {
     let req = with(&multi(), json!({"recipients": nine, "mode": "compact"}));
     let e = err("proveTransferMulti", &with(&req, audited(0)));
     assert!(e.contains("17582157"), "{e}");
-    let e = err("proveTransferMulti", &with(&req, json!({"yAud": y(9)})));
-    assert!(e.contains("17478898"), "the control, no auditor named: {e}");
 }
 
 /// The taxed payment: the same word, and the same refusals.
@@ -228,6 +235,9 @@ fn a_direct_taxed_payment_binds_its_auditor() {
     assert!(e.contains("BadAuditorCheck"), "{e}");
     let e = err("proveTax", &with(&req, json!({"auditor": false})));
     assert!(e.contains("AuditorForbidden"), "{e}");
+    let nobody = json!({"auditorUA": null, "auditorCheck": null});
+    let e = err("proveTax", &with(&req, nobody));
+    assert!(e.contains("AuditorNotListed"), "{e}");
     let off = json!({"auditor": false, "auditorUA": null, "auditorCheck": null});
     assert_eq!(binding(&ok("proveTax", &with(&req, off))).1, [0; 32]);
 }

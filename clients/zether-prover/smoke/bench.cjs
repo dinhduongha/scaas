@@ -50,7 +50,9 @@ const key = (account) => ({ mnemonic: Array(23).fill("abandon").concat("art").jo
 const setup = instance();
 const Y = (account) => setup.call("keygen", { curve, key: key(account) }).Y;
 const acc = setup.call("encrypt", { curve, Y: Y(0), amount: 50000 });
-const [yTo, yAud] = [Y(1), Y(2)];
+const yTo = Y(1);
+const auditor = setup.call("keygen", { curve, key: key(2) });
+const aud = { yAud: auditor.Y, auditorUA: auditor.UA, auditorCheck: 0 };
 const base = {
   curve,
   key: key(0),
@@ -66,11 +68,11 @@ const base = {
 const legs = (m) => Array.from({ length: m }, (_, i) => ({ yTo: Y(10 + i), amount: 100 }));
 const one = { yTo, amount: 1234, fee: 10, beneficiary: "0x" + "22".repeat(32) };
 const cases = [
-  ["confidential transfer, with auditor", "Transfer", { ...one, yAud }],
+  ["confidential transfer, with auditor", "Transfer", { ...one, ...aud }],
   ["confidential transfer, without auditor", "Transfer", one],
   ...[1, 2, 4, 8].map((m) => {
     const op = `multi-recipient transfer, ${m === 1 ? "1 recipient" : `${m} recipients`}, with auditor`;
-    return [op, "TransferMulti", { disclosureMode: "compact", recipients: legs(m), yAud }];
+    return [op, "TransferMulti", { disclosureMode: "compact", recipients: legs(m), ...aud }];
   }),
   ["burn (unshield)", "Burn", { amount: 1234, recipient: "0x" + "33".repeat(32) }],
 ];
