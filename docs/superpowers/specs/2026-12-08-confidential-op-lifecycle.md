@@ -89,7 +89,8 @@ outcome), F2 (a ragequit on an `OFFCHAIN` token is Committed and never droppable
 ends, `relayer_bound`, `hand_off`, the router lane's cancel; the two exclusions stay two router entries), F4 (a
 public deposit's `consumed`), F5 (attempts of a continuation the state cannot tell apart), F6 (the next attempt is
 a `prepare` that decrypts), F7 (a published request's `seq` in the hold), F8 (a first receive's writes), F9 (an
-exclusion's rows), F10 (a hidden set's sent attempts). §9 point P is closed: it holds the eleven answers, two of
+exclusion's rows), F10 (a hidden set's sent attempts); after the fix check: N1 (a public deposit and an ASP root take the
+lane's cancel), N2 (the gates of a self-relay), N3 to N5 (wording). §9 point P is closed: it holds the eleven answers, two of
 them controller calls of 2026-12-25 for the PQZ pool, which the owner may override.
 
 ## 1. Why
@@ -176,7 +177,8 @@ hidden deposit. The entries, who may send each and their allow-list class are
 - **A relayer-bound entry** is a withdraw transaction whose `ctx` binds its relayer
   ([PQP-0026](2026-11-30-pqz-anonymity-contract.md#PQP-0026)): the token takes it from that address only, and its
   bytes go to that relayer's gateway only (PQP-0093). The built row field `relayer_bound` says that an envelope binds
-  its sender; a pool entry has no envelope, and its row's `relayer_bound` is false.
+  its sender; a pool entry but step 1 (the PQZ debit's envelope, with that debit's value) has no envelope, and its
+  row's `relayer_bound` is false, a relayer-bound entry's too.
 - **The verdict on an `OFFCHAIN` token** is asked by whoever's signer authorizes the request (PQP-0101, PQP-0104):
   the SDK for step 1 and a ragequit (the operation's own `pqzAuth` or `poolAuth`) and for step 2 (the depositor's
   signer); the bound relayer for a relayer-bound withdraw transaction, which the SDK hands over without a verdict
@@ -381,7 +383,8 @@ each call's cell for the classes of §2. The column Pending is step 1's on an `O
 class's. A Committed row (step 1 `at-request`; a ragequit on an `OFFCHAIN` token) takes Pending's cells, except
 `drop_unsent`: `Argument`, as the list above says. "Refused at simulation" is a self-relay's. The direct exclusion
 is a native send: its row is `signed`, then `sent`, and the Ready, Sent and Ended cells hold for it, its one path
-the native transaction. A relayer-bound row is one whose entry names `relayer ≠ 0`.
+the native transaction. A relayer-bound row is one whose entry names `relayer ≠ 0`: the cells below turn on
+that field of the entry, never on the row field `relayer_bound`, which is false for it (§2).
 
 | Call | Prepared | Pending (step 1, `OFFCHAIN`) | Ready | Refused at simulation | Sent | Ended |
 |---|---|---|---|---|---|---|
@@ -392,9 +395,9 @@ the native transaction. A relayer-bound row is one whose entry names `relayer �
 | `resend`, same path | — | the table's cell | sent | simulated and sent again; `PreparedStale` if a later write of the payer took its given-back nonce | the same bytes again. A relayer-bound row: to its relayer's gateway only ([PQP-0093](2026-11-30-pqz-anonymity-sdk.md#PQP-0093)); to another gateway `Argument`, zero sends (another gateway is the same path; controller call 2026-12-25, §9 point P). A signed direct entry: to any gateway that lists it in `fee0_entries` (PQP-0116) | `Argument` |
 | `resend`, other path (the paths are a gateway, a job-API submitter and a self-relay) | — | the table's cell | step 1: the table's cell. A relayer-bound row: `Argument`, zero sends: the token takes the entry from its relayer's address only ([PQP-0124](2026-11-30-pqz-anonymity-contract.md#PQP-0124)), so a self-relay is a build of its own, made by the next attempt's call below (controller call 2026-12-25, §9 point P). A step B or a link built with `relayer = 0`: its stored bytes, from the account PQP-0093 allows, after the display. A signed direct entry or a step 2: the same bytes on another of its class's paths. A path the class does not have: `Argument`, zero sends (the same controller call) | as Ready | as Ready | `Argument` |
 | `drop_unsent` | — | the row is removed, the table's cell | `Argument`. For an unsigned entry [OPL-0001](#OPL-0001)'s Change writes this cell "—", which OPL-0002 answers by a named error; the plan's Task 26 names `Argument` | `Argument` | `Argument` | `Argument` |
-| cancel of the lane's nonce | — | the table's cell (step 1) | step 1 and the relayed exclusion: the table's cell, each on its own lane (CLI-SDK-0018, whose facts PQP-0116 keeps for both). Every other pool entry: "—", answered as `drop_unsent`'s cell: an unsigned one has no lane (OPL-0001's Change), and no pool operation has a cancel (PQP-0116, said of an entry handed to a relayer) | the same | the same | — |
+| cancel of the lane's nonce | — | step 1: the table's cell. A Committed ragequit: "—", as Ready | step 1, a public deposit, an ASP root and the relayed exclusion: the table's cell, each on its own lane: allowed, and the row ends `consumed` (CLI-SDK-0018; a public deposit's and an ASP root's `(batch, nonce)` is consumed from the UA ledger's nonce map as every UA signature's, [PQP-0024](2026-11-30-pqz-anonymity-contract.md#PQP-0024), which is §4's `consumed`: the nonce used with the record absent). An entry without a lane (step 2, every withdraw transaction, a ragequit, the registry writes): "—", answered as `drop_unsent`'s cell (OPL-0001's Change; PQP-0116's "no pool operation has a cancel" is said of these) | the same | the same | — |
 | `revise` | — | — | a withdraw: the table's row, and the next attempt's row below. Every other class: `Argument` | as Ready | as Ready | `Argument` |
-| the next attempt: `revise` with the terms kept ([PQP-0101](2026-11-30-pqz-anonymity-sdk.md#PQP-0101) has `Op::revise` answer for it) | — | — | a `prepare` that decrypts: §4 step 1's order and [OPL-0007](#OPL-0007)'s paired traces hold for every such build. A first spend, after a relayer's refusal or a timeout, or on a stale root, in an operation none of whose jobs has read `dead`: one attempt for the next relayer of the list, a new row of the group, with a fresh salt, `ctx` bound to that relayer and its fee and a new proof at the newest root, from the terms and the request kept with the operation; a dependent child built again from the new parent's bound and that relayer's `release_margin_blocks`. A step B or a link: with its record's salt ([PQP-0064](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0064)). A new fee is shown and confirmed again unless the first confirmation covered the whole list at one fee; a chosen change the new fee does not leave: `Argument` before any proof (`revise`). On an `OFFCHAIN` token an attempt that waits at its relayer holds its nullifier's claim there: the next attempt is for another relayer, and with none nothing is built, zero proofs and zero posts (`revise` answers `NoFreeRelayer`). Once a job of the operation has read `dead`: no further attempt of its first spend by the SDK; one more is the caller's new call, a new operation and group (PQP-0092, PQP-0093, PQP-0101). A self-relay: the same call with the user's own address as `relayer` and fee 0, only on the user's explicit choice after the display names the link (PQP-0093; controller call 2026-12-25, §9 point P). Every other class: `Argument` | as Ready | as Ready | `Argument` |
+| the next attempt: `revise` with the terms kept ([PQP-0101](2026-11-30-pqz-anonymity-sdk.md#PQP-0101) has `Op::revise` answer for it) | — | — | a `prepare` that decrypts: §4 step 1's order and [OPL-0007](#OPL-0007)'s paired traces hold for every such build. A first spend, after a relayer's refusal or a timeout, or on a stale root, in an operation none of whose jobs has read `dead`: one attempt for the next relayer of the list, a new row of the group, with a fresh salt, `ctx` bound to that relayer and its fee and a new proof at the newest root, from the terms and the request kept with the operation; a dependent child built again from the new parent's bound and that relayer's `release_margin_blocks`. A step B or a link: with its record's salt ([PQP-0064](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0064)). A new fee is shown and confirmed again unless the first confirmation covered the whole list at one fee; a chosen change the new fee does not leave: `Argument` before any proof (`revise`). On an `OFFCHAIN` token an attempt that waits at its relayer holds its nullifier's claim there: the next attempt is for another relayer, and with none nothing is built, zero proofs and zero posts (`revise` answers `NoFreeRelayer`). Once a job of the operation has read `dead`: no further attempt of its first spend by the SDK; one more is the caller's new call, a new operation and group (PQP-0092, PQP-0093, PQP-0101). A self-relay: the same call with the user's own address as `relayer` and fee 0, only on the user's explicit choice after the display names the link (PQP-0093; controller call 2026-12-25, §9 point P). The self-relay takes the row's other gates (a job of the operation read `dead`, or an attempt landed: `Argument`, nothing built, by PQP-0092 and PQP-0093), but the user's own address is no relayer of the list: `NoFreeRelayer` is not answered for it, and it is built while listed relayers hold live jobs of the operation (the same controller call: no rule decides it; one nullifier, so at most one attempt lands, and a self-sent transaction that loses reverts at its payer's cost, which the display says). Every other class: `Argument` | as Ready | as Ready | `Argument` |
 
 An Imported pool row is as the list above says. [OPL-0005](#OPL-0005)'s hold after the commitment point is stated
 for a lane and nonce: step 1 holds its UA lane as the PQZ debit it is, an entry without a lane holds nothing, and
@@ -613,14 +616,15 @@ controller calls of 2026-12-25 for the PQZ pool, recorded in its
    clause for a row past its commitment point.
 5. **The calls.** The next attempt is `revise` with the kept terms (PQP-0101). **Controller call:** a self-relay
    of a relayer-bound row is that same call with the user's own address, never a `resend`, which answers
-   `Argument`. A job-API submitter is a path of `submit` and `resend` (PQP-0116), not a call; `hand_off` is
+   `Argument`; it keeps the `dead` and landed gates and is not refused `NoFreeRelayer` (§5). A job-API submitter is a path of `submit` and `resend` (PQP-0116), not a call; `hand_off` is
    `Argument` for every pool class.
 6. **Two errors. Controller call:** a `resend` of a relayer-bound row to another gateway, and a `resend` that
    asks a row for a path its class does not have, answer `Argument` with zero sends. A first `submit` with no
    path stays `SubmitPathNone` (PQP-0116).
 7. **The cancel cells of step 1 and of the relayed exclusion are the table's**, each on its lane
-   ([CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018)). PQP-0116's "no pool operation has a cancel" is said
-   of an unsigned entry handed to a relayer.
+   ([CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018)), and so are a public deposit's and an ASP root's, on
+   the UA lane of answer 2 (fix check N1): the cancel ends the row `consumed`. PQP-0116's "no pool operation has a
+   cancel" is said of an unsigned entry handed to a relayer; only an entry without a lane has "—".
 8. **The two registry writes end** `landed`, `reverted` or `consumed`, never `expired`: PQP-0116 makes the
    registration one row for both KEM families and sends its standalone writes the same way (§4).
 9. **A write that is owed and not yet signed** has no row; [PQP-0117](2026-11-30-pqz-anonymity-sdk.md#PQP-0117)'s owed-step record keeps
@@ -631,8 +635,15 @@ controller calls of 2026-12-25 for the PQZ pool, recorded in its
 11. **`pqz_anon_ragequit_prove`** has no state and writes no row. It stays a class of §2: OPL-0007 and
     [BCF-0001](2026-12-08-before-confirmation.md#BCF-0001) bind its `prepare`.
 
-Owed outside this page, text only: PQP-0116's two wordings (answer 2; a public deposit's `consumed`, §4); the L4
-plan's Task 34 lists step 2 and the next attempt's build among the classes whose traces it compares.
+Owed outside this page, text only: PQP-0116's three wordings ("no lane nonce of the user's", answer 2; a public
+deposit's `consumed`, §4; "no pool operation has a cancel", answer 7); PQP-0093's "the generic `resend` …
+included" among a self-relay's forms, which the controller call of answer 5 makes `Argument` for a relayer-bound
+row. The L4 plan's Task 34 lists step 2 and the next attempt's build among the classes whose traces it compares.
+
+Note for the Zether pool's rows (revision 7, on its own branch; nothing of it is changed here): its cancel cell
+gives "—" to every pool entry on the premise that none has a lane nonce of the user's. Answer 2's reading (a
+signed entry whose counter view is a lane) removes that premise for a signed deposit and an ASP root there too;
+that cell is for the Zether round to check against its own rules (ZAP-0077, its counters).
 
 ## 10. Owner rulings
 

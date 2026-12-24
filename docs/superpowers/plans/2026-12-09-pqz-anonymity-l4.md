@@ -356,7 +356,8 @@ mutant sweep run on CI at Task 38.
     A `resend` of a row whose entry names `relayer ≠ 0` to another gateway or to another path, and a `resend` that
     asks any pool row for a path its class does not have, answer `Argument` with zero sends. A self-relay of such
     an operation is a build of its own, made by the next attempt's call, `Op::revise`, with the user's own address
-    as `relayer` and fee 0, after PQP-0093's display.
+    as `relayer` and fee 0, after PQP-0093's display; it keeps the gates of a job read `dead` and of a landed
+    attempt, and is not refused `NoFreeRelayer`: the user's own address is no relayer of the list.
 
 ## Part A — entry
 
