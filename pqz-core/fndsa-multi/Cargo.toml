@@ -38,6 +38,10 @@ backend-override = [
 name = "prove"
 required-features = ["test-hooks"]
 
+[[example]]
+name = "fndsa_multi_bench"
+required-features = ["prove"]
+
 # its own process: no setup built before it (review A-1)
 [[test]]
 name = "frame_first"

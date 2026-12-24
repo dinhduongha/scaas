@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The prover cost cases (see Cargo.toml): case `i` is built alone, so a fresh wasm32 instance per case measures its
 //! own peak memory. Cases `0 .. 62` the pool variants (`OP_TAGS` order, MDS then P2; none at a set without a pool),
-//! then per id (PQZL, PQZH) one per op 1-7 form, then its op 7 shapes. UNAUDITED.
+//! then per id (PQZL, PQZH) one per op 1-7 form, then its op 7 shapes; after them (2026-12-24, so the earlier numbers stay)
+//! the taxed confidential payment (op 16, PQZL): its eight forms `S F A` (S an opening token's), then the pool's taxed
+//! payout (op 17), each variant MDS then P2. UNAUDITED.
 
 use pqz_ffi::fixture as ff;
-use pqz_stmt::pool::{HAS_POOL, OP_TAGS};
+use pqz_stmt::pool::{tax_variants, Flags, PoolName, HAS_POOL, OP_TAGS};
 use pqz_stmt::{PQZH_ID, PQZL_ID};
 use pqzh_ligero::pool::{fixture, rel, PoolMatrix};
 
@@ -64,27 +66,76 @@ fn rest(id: &pqz_stmt::Word) -> Vec<Case> {
     v
 }
 
-/// the number of cases: the pool's, then each id's
+/// op 16's forms `(S, F, A)`
+const TAX_FORMS: usize = 8;
+
+fn tax(k: usize) -> Option<Case> {
+    let form = (k & 4 != 0, k & 2 != 0, k & 1 != 0);
+    let c = ff::tax_case(form)?;
+    let d = |x: bool| u8::from(x);
+    Some(Case {
+        name: format!("op 16 pqzl Tax{}{}{}", d(form.0), d(form.1), d(form.2)),
+        op: 16,
+        stmt: c.stmt,
+        wit: Wit::Bytes(c.wit),
+    })
+}
+
+/// the case numbers of the pool's operations and of the token's own
+pub fn groups() -> [Vec<usize>; 2] {
+    let tax = before_tax();
+    [
+        (0..pool_n()).chain(tax + TAX_FORMS..count()).collect(),
+        (pool_n()..tax + TAX_FORMS).collect(),
+    ]
+}
+
+/// the number of cases: the pool's, each id's, then the taxed ones
 pub fn count() -> usize {
+    before_tax()
+        + TAX_FORMS
+        + if HAS_POOL {
+            2 * tax_variants().count()
+        } else {
+            0
+        }
+}
+
+fn before_tax() -> usize {
     pool_n() + rest(&PQZL_ID).len() + rest(&PQZH_ID).len()
+}
+
+/// variant `n` `f` of the pool over MDS (`i` even) or P2
+fn pool_case(n: PoolName, f: Flags, i: usize) -> Case {
+    let m = if i.is_multiple_of(2) {
+        PoolMatrix::Mds
+    } else {
+        PoolMatrix::P2
+    };
+    let x = fixture::honest(n, f, m);
+    Case {
+        name: format!("op {} {n:?} {f:?} {m:?}", x.op),
+        op: x.op,
+        stmt: x.bytes(),
+        wit: Wit::Pool(x.wit),
+    }
 }
 
 /// case `i` alone (`None` past the end)
 pub fn case(i: usize) -> Option<Case> {
     if i < pool_n() {
         let (n, f) = OP_TAGS[i / 2];
-        let m = if i % 2 == 0 {
-            PoolMatrix::Mds
-        } else {
-            PoolMatrix::P2
-        };
-        let x = fixture::honest(n, f, m);
-        return Some(Case {
-            name: format!("op {} {n:?} {f:?} {m:?}", x.op),
-            op: x.op,
-            stmt: x.bytes(),
-            wit: Wit::Pool(x.wit),
-        });
+        return Some(pool_case(n, f, i));
+    }
+    if let Some(k) = i.checked_sub(before_tax()) {
+        if k < TAX_FORMS {
+            return tax(k);
+        }
+        let k = k - TAX_FORMS;
+        return tax_variants()
+            .nth(k / 2)
+            .filter(|_| HAS_POOL)
+            .map(|(n, f)| pool_case(n, f, k));
     }
     let i = i - pool_n();
     let l = rest(&PQZL_ID);
@@ -119,13 +170,33 @@ pub fn prove(
     }
 }
 
-/// the precompile's answer on `c`'s statement and `proof` is `…01`
-pub fn verifies(c: &Case, proof: &[u8]) -> bool {
+/// `c`'s precompile input with `proof`: op, u32 length, statement, proof
+pub fn input(c: &Case, proof: &[u8]) -> Vec<u8> {
     let mut inp = vec![c.op];
     inp.extend((c.stmt.len() as u32).to_be_bytes());
     inp.extend(&c.stmt);
     inp.extend(proof);
-    pqz_ffi::precompile(&inp) == Ok(pqz_ffi::VALID)
+    inp
+}
+
+/// the verdict on a precompile input: the precompile's `…01`; an opening token's taxed payment (its split id, which the
+/// precompile never serves) by the same verifier, as pqz-offchain calls it
+pub fn valid(input: &[u8]) -> bool {
+    match pqz_ffi::decode(input) {
+        Ok(i) if i.stmt.proof_system_id() == Some(&pqz_stmt::tax::PQZL_TAX_SPLIT_ID) => {
+            matches!(
+                pqz_ffi::pqzl::verify_fast(i.op, i.stmt_bytes, i.proof),
+                Ok(true)
+            )
+        }
+        Ok(_) => pqz_ffi::precompile(input) == Ok(pqz_ffi::VALID),
+        Err(_) => false,
+    }
+}
+
+/// `c`'s statement with `proof` is valid
+pub fn verifies(c: &Case, proof: &[u8]) -> bool {
+    valid(&input(c, proof))
 }
 
 // ---- wasm32 exports (run_wasm.mjs): a fresh instance per case ----
@@ -137,6 +208,7 @@ mod wasm {
     thread_local! {
         static CASE: RefCell<Option<super::Case>> = const { RefCell::new(None) };
         static PROOF: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+        static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
         static TEXT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     }
 
@@ -224,6 +296,22 @@ mod wasm {
     #[no_mangle]
     pub extern "C" fn stmt_len() -> u32 {
         CASE.with(|c| c.borrow().as_ref().map_or(0, |c| c.stmt.len() as u32))
+    }
+
+    /// room for a precompile input of `n` bytes, for `verify_input`: a fresh instance that only verifies has the
+    /// verifier's own peak memory (op_bench.mjs)
+    #[no_mangle]
+    pub extern "C" fn input_ptr(n: u32) -> *mut u8 {
+        INPUT.with(|x| {
+            *x.borrow_mut() = vec![0; n as usize];
+            x.borrow_mut().as_mut_ptr()
+        })
+    }
+
+    /// 1 if the input at `input_ptr` is valid
+    #[no_mangle]
+    pub extern "C" fn verify_input() -> u32 {
+        INPUT.with(|x| super::valid(&x.borrow()) as u32)
     }
 
     /// 1 if the last proof verifies through the precompile
