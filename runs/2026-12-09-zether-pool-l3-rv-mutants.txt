@@ -157,3 +157,9 @@ cxF1-hidden-key-of-another-wallet | killed | CARGO_INCREMENTAL=0 ../../scripts/c
 # rv mutants at commit f7b191869 (name | outcome | test)
 FR1-6-subset-replaces | killed | python3 -I runs/test_mutants_lib.py
 1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# rv mutants at commit 2526e736c (name | outcome | test)
+cxF7-ua-c-capacity-after-export | killed | python3 -m unittest tests.test_vectors -k test_view_key_rows
+d2-qt-cxx-test-dropped | killed | python3 scripts/vector_refusals.py --check
+RR1-4-door-duplicate | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_custody door_check_rows
+RR1-4-door-numbered-without-current | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features zether,vectors,fam-evm --test zether_pool_custody door_check_rows
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

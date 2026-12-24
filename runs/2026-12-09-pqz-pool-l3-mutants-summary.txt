@@ -1,0 +1,56 @@
+# PQZ pool L3, Task 26 Step 1: the mutant ledger. Local runs through scripts/mutant_guard.py; every list of runs/mutants/pqz-pool-l3,
+# every entry counted once by its latest record (runs/2026-12-09-pqz-pool-l3-<task>-mutants.txt; an entry a later task changed was
+# run again there). "killed" = the named test failed with its named text. The whole list runs once more on CI (Step 5). UNAUDITED.
+# task | commit | mutants | killed
+1 | 459653c5f | 6 | 6
+2 | b58cd8d67 | 3 | 3
+3 | 545761961, 129808ac5 | 12 | 12
+4 | e6f6d2d56 | 8 | 8
+5 | d32801353 | 5 | 5
+6 | 0441c4b16, 2526e736c | 11 | 11
+7 | d583f71c1, f7b191869 | 9 | 9
+8 | b58cd8d67, f7b191869 | 13 | 13
+9 | b58cd8d67, f7b191869 | 54 | 54
+10 | efb40759a | 18 | 18
+11 | 3eab09c70 | 33 | 33
+12 | f7b191869, 2526e736c | 30 | 30
+12b | 67fa88011 | 3 | 3
+13 | b58cd8d67, 8ece853d2, f7b191869 | 49 | 49
+lease | b58cd8d67, f7b191869 | 28 | 28
+store | b58cd8d67 | 13 | 13
+amount | b58cd8d67, f7b191869 | 12 | 12
+unserved | b58cd8d67 | 4 | 4
+kemkeep | b58cd8d67 | 4 | 4
+chain | b58cd8d67 | 5 | 5
+b0 | f7b191869 | 9 | 9
+b1 | f7b191869 | 5 | 5
+b2 | 2526e736c, f7b191869 | 5 | 5
+b3 | f7b191869 | 2 | 2
+b6 | f7b191869 | 2 | 2
+m1 | 2526e736c | 6 | 6
+14 | 2526e736c | 6 | 6
+15 | 2526e736c | 6 | 6
+16 | 2526e736c | 6 | 6
+17 | 2526e736c | 5 | 5
+18 | 2526e736c | 4 | 4
+19 | ee9228a2c, 2526e736c | 5 | 5
+20 | 2526e736c | 5 | 5
+21 | 2526e736c | 5 | 5
+22 | 2526e736c | 5 | 5
+23 | ee9228a2c, 7b9b85755 | 5 | 5
+23b | ee9228a2c | 5 | 5
+24 | 2526e736c | 3 | 3
+25 | 1c2b68d8c | 3 | 3
+total | - | 412 | 412
+
+Tasks 14-26, run once at the group's end (2026-12-24):
+- 19 link-skips-proof-on-offchain: first "killed elsewhere" (a later assertion of its named test). The test now checks the key's use
+  after each crafted pair (ee9228a2c); rerun: killed.
+- 23 uacxx-command-dropped: first survived, the replaced text never occurred in the product's JSON (sorted keys). Text corrected
+  (7b9b85755); rerun: killed.
+- Entries of earlier lists whose code Tasks 11-24 moved, run again at the new text, all killed: 6 (1), 12 (5), 13 (1), b2 (1);
+  zether-pool L3 12 (2), 19 (9), 25b (1), rv (4). Ten of them no longer loaded until 8ece853d2 and 9efdd100f. 12
+  payout-keys-refused-by-the-seal, a survivor at f7b191869, is killed.
+
+Step 3 | the tree of 1c2b68d8c | `cargo test --test pqz_read --bin pqz-read -- --include-ignored` (local anvil) | 14 passed, 0 failed
+Not run: Step 2 (the review), Step 4 (scan, push), Step 5 (ci-full and mutants.yml on the pushed tree).
