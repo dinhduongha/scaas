@@ -3,6 +3,8 @@
 //! views, with pqz-ffi real (the set's vector rows: real statements, real proofs, the real `R_REG` row) or faked where
 //! a negative path must not depend on the proof. Positive control first, then one change at a time.
 
+#![recursion_limit = "256"] // `json!` of the taxed payment's 41 fields
+
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
@@ -22,7 +24,8 @@ use serde_json::{json, Value};
 use tower::ServiceExt;
 
 use scaas_pqz_verifier::abi::{
-    IPqzToken as T, IUARegistry as R, KemKey, PqzVerdict, PqzVerifyConfig, UAAttrs,
+    tax_statement_call, IPqzTaxedPayment as X, IPqzToken as T, IUARegistry as R, KemKey,
+    PqzPayWithTaxArgs, PqzVerdict, PqzVerifyConfig, TaxedBlobView, UAAttrs,
 };
 use scaas_pqz_verifier::chain::{Block, Chain, ChainError, Rpc};
 use scaas_pqz_verifier::{
@@ -47,6 +50,8 @@ const REGISTRY: Address = address!("5CA5000000000000000000000000000000000001");
 const ROGUE: Address = address!("BADBAD0000000000000000000000000000000001");
 /// What a lying RPC or a rogue registry answers for `uaAuthDigest`.
 const FORGED: B256 = B256::repeat_byte(0x66);
+/// The fee blob of a taxed payment (PTX-0034, the record's `other`).
+const FEE_BLOB: Address = address!("FEEB000000000000000000000000000000000001");
 const RELEASE: Address = address!("5CA5000000000000000000000000000000000002");
 const CHAIN_ID: u64 = 22779;
 const CHAIN_UID: B256 = b256!("24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464");
@@ -181,6 +186,16 @@ struct World {
     own: bool,
     opening: bool,
     psid: B256,
+    /// what `proofSystemIdTax()` answers (`None`: the tax id of `opening`)
+    tax_psid: Option<B256>,
+    /// `taxedEntry`'s record; `None`: a kind without the taxed payment (the view reverts without data)
+    record: Option<TaxedBlobView>,
+    /// that revert's data (empty: the kind without the view)
+    record_revert: Vec<u8>,
+    /// the code at `FEE_BLOB`, after its first byte
+    fee_blob: Vec<u8>,
+    /// the token's disclosure view refuses a leg or a copy the record lacks (`PqzCore._taxedLeg`)
+    view_refuses: bool,
     /// how many nodes the chain has (at least one); node `n` is at block `100 + n`
     nodes: usize,
     /// node → how many reads it answers before it stops answering (0: down, its head too)
@@ -290,6 +305,9 @@ impl Chain for Fake {
             c.extend([0u8; 43]);
             return Ok(c.into());
         }
+        if at == FEE_BLOB && !w.fee_blob.is_empty() {
+            return Ok([&[0u8][..], &w.fee_blob].concat().into());
+        }
         let k = w.keys.iter().find(|((u, v), _)| ptr(*u, *v) == at);
         Ok(k.map(|(_, k)| [&[0u8][..], &k.pk].concat().into())
             .unwrap_or_default())
@@ -308,7 +326,50 @@ impl Chain for Fake {
         let st = || Bytes::from(w.statement.clone());
         let at = |ua: B256, v: u64| w.keys.get(&(ua, v)).cloned().unwrap_or_default();
         if to == TOKEN {
+            if let (Some(r), true) = (
+                &w.record,
+                w.view_refuses && sel == T::disclosureStatementCall::SELECTOR,
+            ) {
+                let c = T::disclosureStatementCall::abi_decode(&data).unwrap();
+                let lacks = c.leg > U256::from(2)
+                    || (c.leg == U256::from(2) && !r.feeLeg)
+                    || (c.kind == 2 && !r.auditorOn);
+                if r.part == 1 && lacks {
+                    return Err(ChainError::Revert(hex!("baadf00d").into()));
+                }
+            }
+            // `taxStatement(PqzPayWithTaxArgs,bytes32)`, as the token: the header and block words an argument (field `f` of the
+            // struct's head) or the binding gives are the call's, the rest state
+            if sel == hex!("44df76d2") {
+                let at = |i: usize| &data[4 + 32 * i..4 + 32 * (i + 1)];
+                let mut s = w.statement.clone();
+                s[32 * stmt::H_ENVELOPE..32 * (stmt::H_ENVELOPE + 1)].copy_from_slice(at(1));
+                for (word, f) in [
+                    (stmt::H_P, 0),
+                    (stmt::H_VALID_UNTIL, 1),
+                    (stmt::H_SHIELD_IN, 2),
+                    (stmt::H_FROM, 3),
+                    (stmt::H_BENEFICIARY, 5),
+                ]
+                .into_iter()
+                .chain((20..23).zip(11..14)) // the payee, the tax account, the fee payee
+                .chain((23..31).zip(15..23))
+                // `taxRateLo` to `payId` (field 14, the class, is no word)
+                {
+                    s[32 * word..32 * (word + 1)].copy_from_slice(at(2 + f));
+                }
+                return Ok(<(Bytes,)>::abi_encode_params(&(s.into(),)).into());
+            }
+            if sel == X::taxedEntryCall::SELECTOR && w.record.is_none() {
+                return Err(ChainError::Revert(w.record_revert.clone().into()));
+            }
             answer! { sel, data;
+                X::proofSystemIdTaxCall => |_| w.tax_psid.unwrap_or(tax_id(w.opening)),
+                X::taxedEntryCall => |_| {
+                    let record = w.record.clone().unwrap();
+                    let blob = if record.part == 0 { Address::ZERO } else { ROGUE };
+                    X::taxedEntryReturn { blob, record }
+                },
                 T::transferStatementCall => |_| st(),
                 T::transferSingleStatementCall => |_| st(),
                 T::burnStatementCall => |_| st(),
@@ -1769,7 +1830,6 @@ async fn start_pins_chain_id() {
 /// `views_are_the_contracts`); the opt-in anvil test reads the artifact itself.
 #[test]
 fn views_are_the_contracts() {
-    use scaas_pqz_verifier::abi::IPqzToken as T;
     // the three-key round: `uFrom` and the two `PqzOpening`s in `PqzTransferArgs`, 0x931415ee -> 0x50f9be2f (the node's pin too)
     assert_eq!(T::transferSingleStatementCall::SELECTOR, hex!("50f9be2f"));
     assert_eq!(T::transferStatementCall::SELECTOR, hex!("8a2161ba"));
@@ -1777,6 +1837,42 @@ fn views_are_the_contracts() {
     assert_eq!(T::unshieldUnwrapStatementCall::SELECTOR, hex!("8e4ccf2e"));
     assert_eq!(T::pqzVerifyConfigCall::SELECTOR, hex!("dc59c66e"));
     assert_eq!(T::proofSystemIdCall::SELECTOR, hex!("1f3b28f2"));
+    // the taxed payment's, from `out/IPqzTaxedPayment.sol/IPqzTaxedPayment.json`
+    let args = &tax_op(&tax_vector("S0F0A0").0, false)["args"];
+    let args: PqzPayWithTaxArgs = serde_json::from_value(args.clone()).unwrap();
+    assert_eq!(tax_statement_call(&args, TAG)[..4], hex!("44df76d2"));
+    assert_eq!(X::proofSystemIdTaxCall::SELECTOR, hex!("d4fe0b9b"));
+    assert_eq!(X::taxedEntryCall::SELECTOR, hex!("568eda34"));
+    // a selector holds neither a field's name nor a returned struct: both structs by name and order, from the interface's source
+    let ours: Vec<String> = format!("{args:#?}")
+        .lines()
+        .filter_map(|l| l.strip_prefix("    ")?.split_once(": "))
+        .filter(|(name, _)| !name.starts_with([' ', '}']))
+        .map(|(name, _)| name.into())
+        .collect();
+    let theirs = solidity_fields("PqzPayWithTaxArgs");
+    assert_eq!(theirs.len(), 41);
+    assert_eq!(ours, theirs.iter().map(|f| &f.1[..]).collect::<Vec<_>>());
+    let record: Vec<String> = solidity_fields("TaxedBlobView")
+        .into_iter()
+        .map(|(ty, name)| format!("{ty} {name}"))
+        .collect();
+    assert_eq!(
+        TaxedBlobView::eip712_root_type(),
+        format!("TaxedBlobView({})", record.join(","))
+    );
+}
+
+/// The fields `(type, name)` of `IPqzTaxedPayment.sol`'s struct `name`, in order (what the ABI JSON's `components` list).
+fn solidity_fields(name: &str) -> Vec<(String, String)> {
+    let src =
+        std::fs::read_to_string(format!("{DIR}../../evm/src/pqz/IPqzTaxedPayment.sol")).unwrap();
+    let body = src.split_once(&format!("struct {name} {{")).unwrap().1;
+    let body = body.split_once('}').unwrap().0;
+    body.split_terminator(';')
+        .filter_map(|f| f.trim().split_once(' '))
+        .map(|(ty, name)| (ty.into(), name.into()))
+        .collect()
 }
 
 /// `smartcontracts/vectors/pqz/<set>/verdict.json` (the contracts' forge writer; T-05: the set's own directory, `pqz/` for
@@ -1957,6 +2053,23 @@ async fn probe_runs_under_agree_too() {
 #[tokio::test]
 async fn no_chain_read_after_the_proof_check_under_strict_majority() {
     let (st, proof) = vector("TRANSFER", None);
+    reads_agreed_then_proof(world(&st, &[A, B, AUD]), single(A, 0, B), &st, &proof).await;
+    // a taxed payment's own reads, and a disclosure's: `taxedEntry` and the fee blob's code (leg 2)
+    let (st, proof) = tax_vector("S0F1A1");
+    let w = tax_world(&st, false);
+    reads_agreed_then_proof(w, tax_op(&st, false), &st, &proof).await;
+    let (st, proof) = vector("DISCLOSE-RECEIVER", None);
+    let w = disclosing(&st, tax_entry(false, true, true), B);
+    reads_agreed_then_proof(w, disclose(U256::from(2), 1), &st, &proof).await;
+}
+
+/// `op` signed under `strict_majority`: no read after the first proof (one outside the agreed reads is made again, of one node,
+/// once the statement's proof ran).
+async fn reads_agreed_then_proof(w: World, op: Value, st: &[u8], proof: &[u8]) {
+    let psid = match op["entry"].as_str() {
+        Some("mtxConfidentialPayWithTax") => tax_id(false),
+        _ => stmt::PQZL_ID.into(),
+    };
     let cell: Arc<std::sync::OnceLock<Arc<Fake>>> = Default::default();
     let c2 = cell.clone();
     let pqz: Pqz = Arc::new(move |_: &[u8]| {
@@ -1966,12 +2079,13 @@ async fn no_chain_read_after_the_proof_check_under_strict_majority() {
         w.proof_at.push(n);
         Ok(VALID)
     });
-    let s = strict_service(world(&st, &[A, B, AUD]), pqz);
+    let s = strict_service(w, pqz);
     let _ = cell.set(s.fake.clone());
-    assert_signed(
-        &verdict(&s, &request(single(A, 0, B), &st, &proof)).await,
-        keccak256(&st),
-        keccak256(&proof),
+    assert_signed_as(
+        &verdict(&s, &request(op, st, proof)).await,
+        keccak256(st),
+        keccak256(proof),
+        psid,
     );
     let w = s.world();
     assert!(!w.proof_at.is_empty(), "the proof and every R_REG ran");
@@ -2136,5 +2250,514 @@ fn strict_majority_over_one_node_is_refused_by_the_constructor() {
     assert!(
         Service::new(chain(2), all_valid(), signer(), &cfg).is_ok(),
         "control: two nodes"
+    );
+}
+
+// ------------------------------------------------------------------ the taxed payment (pqz-tax B2; PTX-0033, PTX-0034, VS-0003)
+
+/// The set's tax id of a token by its opening flag (PTX-0021).
+fn tax_id(opening: bool) -> B256 {
+    B256::from(if opening {
+        stmt::tax::PQZL_TAX_SPLIT_ID
+    } else {
+        stmt::tax::PQZL_TAX_ID
+    })
+}
+
+/// `(statement, proof)` of `proof_pqzl_tax.json`'s row `S<s>F<f>A<a>`.
+fn tax_vector(case: &str) -> (Vec<u8>, Vec<u8>) {
+    static FILE: OnceLock<Value> = OnceLock::new();
+    let f = FILE.get_or_init(|| set_file("proof_pqzl_tax.json"));
+    let rows = f["rows"].as_array().unwrap();
+    let r = rows.iter().find(|r| r["case"] == case).unwrap();
+    (bytes(&r["stmt"]), bytes(&r["proof"]))
+}
+
+fn st_word(st: &[u8], i: usize) -> B256 {
+    B256::from_slice(&st[32 * i..32 * (i + 1)])
+}
+
+/// The parties of a taxed statement in its keys' order: the sender, the payee, the tax account, [the fee payee], [the auditor].
+fn tax_parties(st: &[u8]) -> Vec<B256> {
+    let mut v = vec![
+        st_word(st, stmt::H_FROM),
+        st_word(st, 20),
+        st_word(st, 21),
+        st_word(st, 22),
+        AUD,
+    ];
+    if st_word(st, stmt::H_AUDITOR_ON).is_zero() {
+        v.pop();
+    }
+    v.retain(|u| !u.is_zero());
+    v
+}
+
+/// [`world`] for a taxed statement: key `i` at `1024 + i·PK`; the sender's at version 1 with a version 2 beside it, every other
+/// party's current one at version 3.
+fn tax_world(st: &[u8], opening: bool) -> World {
+    let mut w = world(st, &[]);
+    (w.opening, w.own) = (opening, opening);
+    if opening {
+        w.psid = stmt::PQZL_SPLIT_ID.into();
+    }
+    for (i, u) in tax_parties(st).into_iter().enumerate() {
+        let v = if i == 0 { 1 } else { 3 };
+        w.current.insert(u, if i == 0 { 2 } else { 3 });
+        w.keys.insert(
+            (u, v),
+            key(&st[1024 + i * PK..1024 + (i + 1) * PK], &[i as u8 + 1; 8]),
+        );
+    }
+    w
+}
+
+/// The entry's `op` for `st`: every argument the statement's words name, every ciphertext part and opening of its form at its size.
+fn tax_op(st: &[u8], opening: bool) -> Value {
+    let (fee, aud) = (
+        !st_word(st, 22).is_zero(),
+        !st_word(st, stmt::H_AUDITOR_ON).is_zero(),
+    );
+    let n = |i: usize| U256::from_be_bytes(st_word(st, i).0).to::<u64>();
+    let part = |on: bool, len: usize| if on { hx(&vec![0; len]) } else { "0x".into() };
+    let open = |on: bool| {
+        if on {
+            json!({"mlkemCt": hx(&[0; 1568]), "x25519Eph": TAG, "sealedSeed": hx(&[0; 48])})
+        } else {
+            NO_OPENING.clone()
+        }
+    };
+    let v = stmt::V_BYTES;
+    json!({"entry": "mtxConfidentialPayWithTax", "binding": st_word(st, stmt::H_ENVELOPE), "args": {
+        "p": n(stmt::H_P), "validUntilBlock": n(stmt::H_VALID_UNTIL).to_string(),
+        "shieldIn": n(stmt::H_SHIELD_IN).to_string(), "fromUA": st_word(st, stmt::H_FROM), "keyVersion": 1,
+        "beneficiaryUA": st_word(st, stmt::H_BENEFICIARY), "salt": hx(&[0; 16]), "ownTag": TAG, "vFrom": part(true, v),
+        "uFrom": part(opening, PK), "sealedMemo": hx(&vec![0; if fee { 122 } else { 82 }]), "payee": st_word(st, 20),
+        "taxAccount": st_word(st, 21), "feePayee": st_word(st, 22), "taxClass": 1, "taxRateLo": n(23), "taxFloor": n(24),
+        "taxRateHi": n(25), "taxCap": n(26), "minAmt": n(27), "feeRateLo": n(28), "feeFloor": n(29),
+        "payId": st_word(st, 30), "envelopePayee": "0x", "kemVersionPayee": 0, "envelopeTax": "0x", "kemVersionTax": 0,
+        "sealedRef": part(opening, 80), "uPay": part(true, PK), "vNet": part(true, v), "vTax": part(true, v),
+        "vNetAuditor": part(aud, v), "vTaxAuditor": part(aud, v), "uFee": part(fee, PK), "vFee": part(fee, v),
+        "vFeeAuditor": part(fee && aud, v), "openingPayee": open(opening), "openingTax": open(opening),
+        "openingAuditor": open(opening && aud), "openingFeePayee": open(opening && fee),
+        "openingFeeAuditor": open(opening && fee && aud)}})
+}
+
+/// The production entry (the split id is served there only), `R_REG` accepted.
+fn real_offchain() -> Pqz {
+    Arc::new(|i: &[u8]| {
+        if i[0] == stmt::OP_REGISTER {
+            Ok(VALID)
+        } else {
+            scaas_pqz_verifier::offchain(i)
+        }
+    })
+}
+
+/// PTX-0021, VS-0003's Change: a verdict per tax id, by the real proofs, carries that id; the length is checked before the id
+/// at each step; the statement's id, the token's tax-id view, the arguments and the binding each refused alone.
+#[tokio::test]
+async fn tax_verdict_id() {
+    for (case, opening) in [("S0F1A1", false), ("S1F1A1", true)] {
+        let (st, proof) = tax_vector(case);
+        let s = service(tax_world(&st, opening), real_offchain());
+        assert_signed_as(
+            &verdict(&s, &request(tax_op(&st, opening), &st, &proof)).await,
+            keccak256(&st),
+            keccak256(&proof),
+            tax_id(opening),
+        );
+        let mut bad = proof.clone();
+        let n = bad.len() / 2;
+        bad[n] ^= 1;
+        assert_refused(
+            &verdict(&s, &request(tax_op(&st, opening), &st, &bad)).await,
+            "VERDICT_ZERO",
+        );
+    }
+    let (st, proof) = tax_vector("S0F1A1");
+    let relabel = |st: &[u8], id: B256| {
+        let mut s = st.to_vec();
+        s[32..64].copy_from_slice(id.as_slice());
+        s
+    };
+    // word 1 alone: the token's ordinary id, the other tax id
+    for (id, error) in [
+        (stmt::PQZL_ID.into(), "STATEMENT_PROOF_SYSTEM"),
+        (tax_id(true), "PROOF_SYSTEM"),
+    ] {
+        let bad = relabel(&st, id);
+        let s = service(tax_world(&bad, false), all_valid());
+        assert_refused(
+            &verdict(&s, &request(tax_op(&bad, false), &bad, &proof)).await,
+            error,
+        );
+    }
+    // an op 1 statement whose word 1 alone is a tax id, under its own entry; whole, under the taxed one: its length first
+    let (st1, proof1) = vector("TRANSFER", None);
+    let bad = relabel(&st1, tax_id(false));
+    let s = service(world(&bad, &[A, B, AUD]), all_valid());
+    assert_refused(
+        &verdict(&s, &request(single(A, 0, B), &bad, &proof1)).await,
+        "STATEMENT_PROOF_SYSTEM",
+    );
+    let s = service(tax_world(&st, false), all_valid());
+    assert_refused(
+        &verdict(&s, &request(tax_op(&st, false), &st1, &proof1)).await,
+        "STATEMENT_LENGTH",
+    );
+    // a whole statement of the other opening flag: the length before the id again
+    let (st2, proof2) = tax_vector("S1F1A1");
+    let s = service(tax_world(&st2, false), all_valid());
+    assert_refused(
+        &verdict(&s, &request(tax_op(&st2, false), &st2, &proof2)).await,
+        "STATEMENT_LENGTH",
+    );
+    // the token's tax-id view answers another id; the same request then signed with the view's right one
+    let s = service(tax_world(&st, false), all_valid());
+    let req = request(tax_op(&st, false), &st, &proof);
+    s.world().tax_psid = Some(stmt::PQZL_ID.into());
+    assert_refused(&verdict(&s, &req).await, "PROOF_SYSTEM");
+    s.world().tax_psid = None;
+    // the relaying envelope's binding and each argument reach the view
+    let mut bad = req.clone();
+    bad["op"]["binding"] = json!(B256::ZERO);
+    assert_refused(&verdict(&s, &bad).await, "STATEMENT_MISMATCH");
+    let mut bad = req.clone();
+    bad["op"]["args"]["taxRateLo"] = json!(0);
+    assert_refused(&verdict(&s, &bad).await, "STATEMENT_MISMATCH");
+    assert_signed_as(
+        &verdict(&s, &req).await,
+        keccak256(&st),
+        keccak256(&proof),
+        tax_id(false),
+    );
+}
+
+/// PTX-0033 step 3: every key a taxed statement names has its `R_REG` checked, two cases per party: a key whose stored proof does
+/// not verify (what a key related to another party's has), and one whose record holds only the proof's hash; each refuses the
+/// verdict, nothing signed.
+#[tokio::test]
+async fn tax_keys_all_checked() {
+    for (case, keys) in [("S0F0A0", 3), ("S0F1A1", 5)] {
+        let (st, proof) = tax_vector(case);
+        let parties = tax_parties(&st);
+        assert_eq!(parties.len(), keys);
+        let req = request(tax_op(&st, false), &st, &proof);
+        assert_signed_as(
+            &verdict(&service(tax_world(&st, false), all_valid()), &req).await,
+            keccak256(&st),
+            keccak256(&proof),
+            tax_id(false),
+        );
+        for i in 0..keys {
+            let related = st[1024 + i * PK..1024 + (i + 1) * PK].to_vec();
+            // `u8(op) ‖ be32(len) ‖ opTag ‖ id ‖ message ‖ pk ‖ proof`
+            let pqz: Pqz = Arc::new(move |x: &[u8]| {
+                let bad = x[0] == stmt::OP_REGISTER && x[5 + 96..5 + 96 + PK] == related[..];
+                Ok(if bad { pqz_ffi::INVALID } else { VALID })
+            });
+            let mut hash_only = tax_world(&st, false);
+            let version = if i == 0 { 1 } else { 3 };
+            let k = hash_only.keys.get_mut(&(parties[i], version)).unwrap();
+            k.pop.clear();
+            for (w, pqz, error) in [
+                (tax_world(&st, false), pqz, "POP_INVALID"),
+                (hash_only, all_valid(), "POP_NOT_STORED"),
+            ] {
+                let r = verdict(&service(w, pqz), &req).await;
+                assert_refused(&r, error);
+                let who = parties[i].to_string();
+                assert!(
+                    r.1["detail"].as_str().unwrap().contains(&who),
+                    "key {i}: {}",
+                    r.1
+                );
+            }
+        }
+    }
+}
+
+/// VS-0005: the built route's bounds hold the largest taxed request (three containers below the request object), and `op.args` is
+/// decoded strictly.
+#[tokio::test]
+async fn tax_request_shape_http() {
+    let (st, proof) = tax_vector("S1F1A1");
+    let s = service(tax_world(&st, true), all_valid());
+    let req = request(tax_op(&st, true), &st, &proof);
+    assert!(req.to_string().len() < body_limit());
+    assert!(
+        st.len() < *statement_lengths().iter().max().unwrap(),
+        "body_limit does not move"
+    );
+    assert_signed_as(
+        &verdict(&s, &req).await,
+        keccak256(&st),
+        keccak256(&proof),
+        tax_id(true),
+    );
+    let with = |at: &str, v: Value| {
+        let mut r = req.clone();
+        *r.pointer_mut(at).unwrap() = v;
+        r
+    };
+    let mut args = req["op"]["args"].clone();
+    args["sellerSig"] = json!("0x");
+    assert_refused(&verdict(&s, &with("/op/args", args)).await, "BAD_REQUEST");
+    let mut args = req["op"]["args"].clone();
+    args.as_object_mut().unwrap().remove("taxCap");
+    assert_refused(&verdict(&s, &with("/op/args", args)).await, "BAD_REQUEST");
+    let mut op = req["op"].clone();
+    op["amount"] = json!("5");
+    assert_refused(&verdict(&s, &with("/op", op)).await, "BAD_REQUEST");
+    // absent, not null (VS-0003)
+    for field in ["amount", "recipient", "unwrap"] {
+        let mut op = req["op"].clone();
+        op[field] = Value::Null;
+        assert_refused(&verdict(&s, &with("/op", op)).await, "BAD_REQUEST");
+    }
+    // named fields only: the same values as an array in the struct's order, for each struct of the request
+    let in_order = |v: &Value, names: &[&str]| names.iter().map(|n| v[n].clone()).collect();
+    let fields = solidity_fields("PqzPayWithTaxArgs");
+    let fields: Vec<&str> = fields.iter().map(|f| &f.1[..]).collect();
+    for (at, names) in [
+        (
+            "",
+            &[
+                "token",
+                "chainId",
+                "op",
+                "statement",
+                "proof",
+                "pqzVerifierEpoch",
+            ][..],
+        ),
+        ("/op/args", &fields),
+        (
+            "/op/args/openingPayee",
+            &["mlkemCt", "x25519Eph", "sealedSeed"],
+        ),
+    ] {
+        let array = Value::Array(in_order(req.pointer(at).unwrap(), names));
+        assert_refused(&verdict(&s, &with(at, array)).await, "BAD_REQUEST");
+    }
+    // one level below an opening: read, then refused by its type; two levels: before any decoding
+    let at = "/op/args/openingPayee/sealedSeed";
+    assert_refused(
+        &verdict(&s, &with(at, json!({"a": 1}))).await,
+        "BAD_REQUEST",
+    );
+    assert_refused(
+        &verdict(&s, &with(at, json!({"a": {"a": 1}}))).await,
+        "JSON_TOO_DEEP",
+    );
+}
+
+/// The legs' owners in [`tax_entry`], leg order.
+const LEGS: [B256; 3] = [C, D, B];
+
+/// A landed taxed payment by PTX-0034's layout: its record, its main blob and, with a fee leg, its fee blob. Without the opening
+/// one envelope to the payee, with it the sealed reference; every byte that is no owner is 0x5e.
+fn tax_entry(opening: bool, fee: bool, aud: bool) -> (TaxedBlobView, Vec<u8>, Vec<u8>) {
+    let group = (u64::BITS - stmt::Q.leading_zeros()) as usize / 2;
+    let (pkp, vp) = (PK / 32 * group, stmt::V_BYTES / 32 * group);
+    let (a, s) = (usize::from(aud), usize::from(opening));
+    let x = |n: usize| vec![0x5e; n];
+    let main = [
+        &x(16 + pkp + (1 + a) * vp)[..],
+        LEGS[0].as_slice(),
+        &x((1 + a) * vp),
+        LEGS[1].as_slice(),
+        &x(32 + if opening { 80 } else { 1688 }),
+        &x(s * pkp + vp + s * 1648 * (2 + a)),
+        TAG.as_slice(),
+        &x(8 * (2 + a)),
+        &[2 + a as u8],
+    ]
+    .concat();
+    let fee_blob = [
+        &x(pkp + (1 + a) * vp)[..],
+        LEGS[2].as_slice(),
+        &x(s * 1648 * (1 + a) + 8 * (1 + a)),
+        &[1 + a as u8],
+    ]
+    .concat();
+    let r = TaxedBlobView {
+        part: 1,
+        opening,
+        auditorOn: aud,
+        feeLeg: fee,
+        envelope0: !opening,
+        sealedRef: opening,
+        taxClass: 1,
+        auditorUA: if aud { AUD } else { B256::ZERO },
+        other: if fee { FEE_BLOB } else { Address::ZERO },
+        ..Default::default()
+    };
+    (r, main, if fee { fee_blob } else { vec![] })
+}
+
+/// A disclosure of `leg` under `kind`.
+fn disclose(leg: U256, kind: u8) -> Value {
+    json!({"entry": "verifyTransferAmount",
+        "args": {"entryRef": B256::repeat_byte(0xee), "leg": leg.to_string(), "amount": "5", "kind": kind, "keyVersion": 0}})
+}
+
+/// A token holding `entry`, on which only `owner`'s record holds the key the disclosure statement `st` names.
+fn disclosing(st: &[u8], entry: (TaxedBlobView, Vec<u8>, Vec<u8>), owner: B256) -> World {
+    let at = stmt::DISC_WORDS * 32;
+    let mut w = world(st, &[]);
+    for u in [A, B, C, D, AUD] {
+        w.keys.insert((u, 0), key(&[7; PK], &[8; 8]));
+    }
+    w.keys.insert((owner, 0), key(&st[at..at + PK], &[7; 8]));
+    (w.opening, w.own) = (entry.0.opening, entry.0.opening);
+    if w.opening {
+        w.psid = stmt::PQZL_SPLIT_ID.into();
+    }
+    (w.record, w.blob, w.fee_blob) = (Some(entry.0), entry.1, entry.2);
+    w
+}
+
+/// PTX-0034 (3): a taxed entry's leg owner is found by the blob record, the fee payee's in the fee blob, and the verdict is
+/// under the token's ordinary id; a leg the entry lacks is the token's view's refusal; an op 7 entry of the same token
+/// (`part` 0) keeps the built path.
+#[tokio::test]
+async fn tax_disclose_owner_by_record() {
+    for (opening, aud) in [(false, true), (true, true), (false, false), (true, false)] {
+        let (mut st, proof) = vector(
+            if opening {
+                "DISCLOSE-SENDER"
+            } else {
+                "DISCLOSE-RECEIVER"
+            },
+            None,
+        );
+        let mut id = B256::from(stmt::PQZL_ID);
+        if opening {
+            id = stmt::PQZL_SPLIT_ID.into();
+            st[32..64].copy_from_slice(id.as_slice());
+        }
+        let kind = u8::from(!opening);
+        for (leg, owner) in LEGS.into_iter().enumerate() {
+            let req = request(disclose(U256::from(leg), kind), &st, &proof);
+            let mut w = disclosing(&st, tax_entry(opening, true, aud), owner);
+            w.view_refuses = true;
+            assert_signed_as(
+                &verdict(&service(w, all_valid()), &req).await,
+                keccak256(&st),
+                keccak256(&proof),
+                id,
+            );
+            // the leg's owner without that key: refused, so the record above is the one that was read
+            let other = LEGS[(leg + 1) % 3];
+            let w = disclosing(&st, tax_entry(opening, true, aud), other);
+            assert_refused(
+                &verdict(&service(w, all_valid()), &req).await,
+                "KEY_MISMATCH",
+            );
+        }
+        for (fee, leg) in [(false, 2u64), (true, 3)] {
+            let mut w = disclosing(&st, tax_entry(opening, fee, aud), B);
+            w.view_refuses = true;
+            let req = request(disclose(U256::from(leg), kind), &st, &proof);
+            assert_refused(
+                &verdict(&service(w, all_valid()), &req).await,
+                "STATEMENT_VIEW_REVERTED",
+            );
+        }
+    }
+    // the control: an op 7 blob, two legs, no auditor
+    let group = (u64::BITS - stmt::Q.leading_zeros()) as usize / 2;
+    let (pkp, vp) = (PK / 32 * group, stmt::V_BYTES / 32 * group);
+    let op7 = [
+        &vec![0x5e; 16 + pkp + vp][..],
+        C.as_slice(),
+        &vec![0x5e; vp],
+        D.as_slice(),
+        &vec![0x5e; vp],
+        TAG.as_slice(),
+        &[0; 16],
+        &[2],
+    ]
+    .concat();
+    let (st, proof) = vector("DISCLOSE-RECEIVER", None);
+    for (leg, owner) in [(0u64, C), (1, D)] {
+        let w = disclosing(&st, (TaxedBlobView::default(), op7.clone(), vec![]), owner);
+        assert_signed(
+            &verdict(
+                &service(w, all_valid()),
+                &request(disclose(U256::from(leg), 1), &st, &proof),
+            )
+            .await,
+            keccak256(&st),
+            keccak256(&proof),
+        );
+    }
+}
+
+/// The lookup's own refusal, behind a view that answers every leg: `UNKNOWN_ENTRY` for a leg the record lacks, whatever `other`
+/// holds; kind 2's owner is the record's `auditorUA` and, of an entry that opted out, none, although `auditorUAOf` answers.
+/// Only a `taxedEntry` that reverts without data is a kind without the view: a revert with data, or a record that is no main
+/// blob's, is refused.
+#[tokio::test]
+async fn tax_leg_owner_lookup_refuses() {
+    let (st, proof) = vector("DISCLOSE-RECEIVER", None);
+    let ask =
+        |leg: U256, kind: u8, st: &[u8], proof: &[u8]| request(disclose(leg, kind), st, proof);
+    let mut no_fee = tax_entry(false, true, false);
+    no_fee.0.feeLeg = false;
+    let s = service(disclosing(&st, no_fee, D), all_valid());
+    assert_signed(
+        &verdict(&s, &ask(U256::from(1), 1, &st, &proof)).await,
+        keccak256(&st),
+        keccak256(&proof),
+    );
+    assert_refused(
+        &verdict(&s, &ask(U256::from(2), 1, &st, &proof)).await,
+        "UNKNOWN_ENTRY",
+    );
+    for leg in [U256::from(3), U256::from(1) << 64] {
+        let s = service(
+            disclosing(&st, tax_entry(false, true, false), D),
+            all_valid(),
+        );
+        assert_refused(
+            &verdict(&s, &ask(leg, 1, &st, &proof)).await,
+            "UNKNOWN_ENTRY",
+        );
+    }
+    // without data the built lookup, which finds no leg in a taxed blob
+    for (data, error) in [
+        (vec![], "UNKNOWN_ENTRY"),
+        (vec![0xba, 0xad, 0xf0, 0x0d], "CHAIN_READ_REVERTED"),
+    ] {
+        let mut w = disclosing(&st, tax_entry(false, true, false), C);
+        (w.record, w.record_revert) = (None, data);
+        let r = verdict(&service(w, all_valid()), &ask(U256::ZERO, 1, &st, &proof)).await;
+        assert_refused(&r, error);
+    }
+    let mut fee_part = tax_entry(false, true, false);
+    fee_part.0.part = 2;
+    let s = service(disclosing(&st, fee_part, C), all_valid());
+    assert_refused(
+        &verdict(&s, &ask(U256::ZERO, 1, &st, &proof)).await,
+        "CHAIN_READ_FAILED",
+    );
+    let (st, proof) = vector("DISCLOSE-AUDITOR", None);
+    let req = ask(U256::from(0), 2, &st, &proof);
+    // `auditorUAOf` answers A for both entries; only the record's auditor holds the key of the first
+    let mut w = disclosing(&st, tax_entry(false, false, true), AUD);
+    w.auditor = A;
+    assert_signed(
+        &verdict(&service(w, all_valid()), &req).await,
+        keccak256(&st),
+        keccak256(&proof),
+    );
+    let mut w = disclosing(&st, tax_entry(false, false, false), A);
+    w.auditor = A;
+    assert_refused(
+        &verdict(&service(w, all_valid()), &req).await,
+        "UNKNOWN_ENTRY",
     );
 }

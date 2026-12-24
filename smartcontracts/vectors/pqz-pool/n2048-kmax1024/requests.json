@@ -2,7 +2,7 @@
   "generator": "clients/clientkeys/scripts/pqz-pool-vectors.mjs forms",
   "status": "UNAUDITED; mnemonic pq_kat (ua/keys.json), seeds.json's UA 1, KEM version 1, a_k on the Cauchy instance; tags keccak256('pqz-pool.forms.<name>')",
   "set": "n2048-kmax1024",
-  "inputs": {"hash-mds.json":"044d68a71bc214308b7d28f065e65331d66a4a6553608e52e189825cc1ef0ab8","../../ua/keys.json":"c357a07d9a2e1291ae194eee1871a32e7ec4eb098c9d281559f9d9522195ad67"},
+  "inputs": {"hash-mds.json":"ecdad85ec7f0c51573b43072d9d44ead20ea75760022b39c158fcabb2cafa770","../../ua/keys.json":"c357a07d9a2e1291ae194eee1871a32e7ec4eb098c9d281559f9d9522195ad67"},
   "mnemonic": "pq_kat",
   "ua": "0x4b6f5fd0025c3aa1294fb7dc3ab24077bae45a019f5919449513c062d9b0ab3c",
   "q": "4398046510889",

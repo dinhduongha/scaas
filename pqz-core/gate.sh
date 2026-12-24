@@ -157,7 +157,7 @@ tbox() { (cd pqzl && ./check_tbox_fixes.sh); }
 # the vector tests need the set's vectors; without them (a core_only set) tests/common builds one honest row per
 # bench relation, proved by the C core, so the crate also needs feature bench
 # (one part per test binary: cargo builds them all, then each runs as cargo test would, from the crate directory)
-rust() { (cd pqzl/rust && export CARGO_TARGET_DIR="target/$PQZ_SET" && rf=0 &&
+rust() { (cd pqzl/rust && export CARGO_TARGET_DIR="target/$PQZ_SET" && mkdir -p "$CARGO_TARGET_DIR" && rf=0 &&
     CF="-j2 --release --offline $NODEF --features ${FEAT}c-oracle,test-hooks,bench" &&
     cargo test $CF --no-run --message-format=json | python3 -I -c "$TESTX" >"$CARGO_TARGET_DIR/gate-tests.txt" &&
     while read -r n x; do
@@ -176,7 +176,7 @@ for l in sys.stdin:
 # C = Rust = wasm32 on the bench proofs: the C core's pqz_bench, the Rust bench and the Rust bench in wasm32 (node) print
 # the same proofs_fnv per relation (2 proofs of each of the 24 relations, R_TXS / R_TXS0 and the eight forms of R_TX_TAX included, mask 16777215); a core_only set and n2816-kmax65536 also the C core
 # in wasm32 (cwasm)
-fnv() { (cd pqzl && part fnv/c sh -c "./build.sh native > /dev/null && PQZ_ARENA_MB=2048 $PB/native/pqz_bench 2 1 16777215 > '../$R-fnv-c.jsonl'" &&
+fnv() { (cd pqzl && part fnv/c sh -c "./build.sh native > /dev/null && PQZ_ARENA_MB=3072 $PB/native/pqz_bench 2 1 16777215 > '../$R-fnv-c.jsonl'" &&
     cd rust && part fnv/rust sh -c "CARGO_TARGET_DIR=target/$PQZ_SET cargo build -j2 --release --offline $NODEF --features '${FEAT}bench' --bin bench &&
     target/$PQZ_SET/release/bench 2 1 16777215 > '../../$R-fnv-rust.jsonl'" &&
     part fnv/wasm sh -c "(cd wasm && CARGO_TARGET_DIR=target/$PQZ_SET cargo build -j2 --release --offline --target wasm32-unknown-unknown \
@@ -190,7 +190,7 @@ fnv() { (cd pqzl && part fnv/c sh -c "./build.sh native > /dev/null && PQZ_ARENA
 # Rust core): the C core's wasm32 build (its limb path, PQZ_MUL128 0) in its own build directory (not the native build's) must print
 # the native C run's proofs_fnv (8b review I4)
 cwasm() { (cd pqzl && part fnv/cwasm sh -c "B=$PB/cwasm ./build.sh wasm > /dev/null &&
-    PQZ_WASM_FILE=$PB/cwasm/wasm/pqz.wasm PQZ_ARENA_MB=2048 node test/run_wasm.mjs 2 1 16777215 \
+    PQZ_WASM_FILE=$PB/cwasm/wasm/pqz.wasm PQZ_ARENA_MB=3072 node test/run_wasm.mjs 2 1 16777215 \
     > '../$R-fnv-cwasm.jsonl'") && python3 -I -c "$FNVX" "$R-fnv-cwasm.jsonl" >"$R-fnv-cwasm.txt" &&
     cmp "$R-fnv-c.txt" "$R-fnv-cwasm.txt" && echo "C core wasm32 = C core native (24 relations)"; }
 # one "<rel> <proofs_fnv>" line per relation of a bench's JSON lines (the C / Rust benches print '": ', the wasm32 one
@@ -206,7 +206,7 @@ for l in open(sys.argv[1]):
 sys.exit(1 if bad else 0)'
 sv() { (cd pqzl && sv/check_sv_fixes.sh); }
 # the guards of fix E (G-1) and of the round-2 memory-safety fixes, at the set (review 3w u1-1)
-ctg() { (cd pqzl && PQZ_ARENA_MB=2048 test/ct.sh "gate-$L" 16777215 1 1); } # the C side: fnv's arena (every R_TXM shape)
+ctg() { (cd pqzl && PQZ_ARENA_MB=3072 test/ct.sh "gate-$L" 16777215 1 1); } # the C side: fnv's arena (every relation loaded: R_TAX111 at n2816-kmax65536 needs over 2 GiB)
 ubg() { (cd pqzl && test/ub_test.sh "gate-$L"); }
 # the PQZH prover's constant-time checks at the set (early audit 2026-12-02 Fable PQH-2): Ligero runs/ct.sh (memcheck,
 # every relation, 0 secret-dependent reports, every proof verifies) and the wasm32 64-bit div / rem count of the crate
