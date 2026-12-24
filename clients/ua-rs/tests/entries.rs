@@ -1288,9 +1288,15 @@ fn unsigned_rows_equal_the_node() {
         .collect();
     assert_eq!(ours, theirs, "both ways");
     let audit = |c: &str| {
-        load(&format!("smartcontracts/evm/test/vectors/selector_audit/{c}.json")).to_string()
+        load(&format!(
+            "smartcontracts/evm/test/vectors/selector_audit/{c}.json"
+        ))
+        .to_string()
     };
-    let (plain, regulated) = (audit("NormalZetherToken"), audit("NormalZetherRegulatedToken"));
+    let (plain, regulated) = (
+        audit("NormalZetherToken"),
+        audit("NormalZetherRegulatedToken"),
+    );
     for r in unsigned_rows() {
         let sig = r.signature().unwrap();
         assert!(regulated.contains(&sig), "{}: {sig}", r.entry);

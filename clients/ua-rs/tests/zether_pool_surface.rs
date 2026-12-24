@@ -96,6 +96,11 @@ const ZETHER_COMMANDS: &[(&str, &str, &str)] = &[
     ("recoverTransfer", "-", "no signature"),
     ("openDisclosure", "-", "no signature"),
     ("pickDecoys", "-", "no signature"),
+    (
+        "auditorListPop",
+        "b'",
+        "its own Schnorr challenge over AuditorListConsent",
+    ),
 ];
 
 #[test]

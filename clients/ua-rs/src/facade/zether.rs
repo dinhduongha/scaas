@@ -6,7 +6,8 @@
 //!   holds the store, its generation and the slot (no secret bytes), `Y` and the UA. Every secret operation runs under the
 //!   store's read guard, so `lock()` revokes the handle (`KeyRevoked`, for good; spec §8.2).
 //! - **Commands** ([`COMMANDS`]): encrypt, the PoP, the auditor's proof of possession (`auditorPop`, set-auditor: over the
-//!   token's typed `AuditorConsent` of this key, built from `chainId`, `chainUid`, `token`, `epoch`), the owner and UA signatures, the shield calldata, the envelope, typed
+//!   token's typed `AuditorConsent` of this key, built from `chainId`, `chainUid`, `token`, `epoch`; `auditorListPop`, the same
+//!   over its `AuditorListConsent`, no epoch: ABS-0006, neither proof is the other's), the owner and UA signatures, the shield calldata, the envelope, typed
 //!   digests and named calls (zether-prover's `api`), and the **words commands** (zether-prover's `state`; ARCH-POS-0013, T14b):
 //!   `balance`, `pendingBalance`, `checkBalance`, `proveTransfer`, `proveTransferMulti`, `proveBurn`, `openMemo`,
 //!   `recoverTransfer` (with the sender's openings `SENDER_S` / `SENDER_CP`), `openDisclosure` (the receiver's and the
@@ -147,6 +148,7 @@ pub const COMMANDS: &[&str] = &[
     "recoverTransfer",
     "openDisclosure",
     "pickDecoys",
+    "auditorListPop",
 ];
 
 /// The words commands: zether-prover's `state` (its allow-lists, `prepare` before the key, `run` with it).
@@ -237,6 +239,8 @@ fn allowed(cmd: &str, field: &str) -> bool {
         "pop" => field == "curve",
         // set-auditor (CTR-ZTH-0095): this key's proof of possession over the token's `AuditorConsent`, built from named fields
         "auditorPop" => has(&["curve", "chainId", "chainUid", "token", "epoch"]),
+        // ABS-0006: likewise over the token's `AuditorListConsent`, for `enrolAuditorKey`
+        "auditorListPop" => has(&["curve", "chainId", "chainUid", "token"]),
         "ownerAuth" => has(&["curve", "digest"]),
         "uaSig" => has(&["curve", "purpose", "digest"]),
         "envelope" | "uaEnvelope" => has(&["chainId", "chainUid", "token", "meta"]),
