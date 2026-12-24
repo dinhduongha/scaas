@@ -202,14 +202,14 @@ pub(crate) fn pool_request(
     kind: u16,
     digest: &[u8; 32],
 ) -> Result<SignRequest> {
-    checked_request(kind, &family.purpose()?, digest)
+    checked_request(&family.purpose()?, kind, digest)
 }
 
-/// [`pool_request`] under a checked call's own purpose, a pool family's or the taxed payment's.
+/// [`pool_request`] under the purpose tag named: a checked call's own (the pool's, the verifier request's).
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub(super) fn checked_request(
-    kind: u16,
     purpose: &[u8; 32],
+    kind: u16,
     digest: &[u8; 32],
 ) -> Result<SignRequest> {
     Ok(request(

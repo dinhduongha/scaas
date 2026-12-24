@@ -20,6 +20,7 @@ import {
     PqzPoolWithdrawStepA,
     PqzPoolWithdrawStepB,
     PqzPoolLinkOpen,
+    PqzPoolPayWithTax,
     PqzPoolTyped,
     PoolNotCanonical
 } from "../../../src/pqz/pool/PqzPoolTypes.sol";
@@ -385,6 +386,7 @@ contract PqzPoolTypedTest is Test {
             assertEq(_struct(i), keccak256("PqzPoolPayWithTax"), k);
             bytes32 want = vm.parseJsonBytes32(json, string.concat(".ctx[", k, "].ctx"));
             assertEq(vm.eip712HashStruct(typ, _v(i, typ)), want, k);
+            assertEq(PqzPoolTyped.ctxOfPayWithTax(abi.decode(_v(i, typ), (PqzPoolPayWithTax))), want, k);
             for (uint256 j; j < 2; ++j) {
                 string memory r = string.concat(".refused[", vm.toString(2 * (i - 62) + j), "].refused");
                 assertNotEq(vm.parseJsonBytes32(json, r), want, r);

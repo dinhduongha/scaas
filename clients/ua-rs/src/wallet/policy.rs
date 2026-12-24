@@ -1042,6 +1042,26 @@ pub(crate) fn confirmed(td: &TypedData, expect: &Expect) -> Result<[u8; 32]> {
     Ok(digest)
 }
 
+/// `key`'s signature of the relayed struct `td` of digest `digest` for its entry, its checks done: a UA key under
+/// `PURPOSE_METATX`, a native EVM key over the digest itself (`{"", r ‖ s ‖ v, []}`, CTR-MTX-0028).
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) fn metatx_sig(
+    key: &dyn Signer,
+    td: &TypedData,
+    digest: &[u8; 32],
+) -> Result<crate::ua_portable::UASig> {
+    match key.key_ref() {
+        super::signer::KeyRef::Native { .. } => Ok(crate::ua_portable::UASig {
+            key_data: vec![],
+            signature: key.sign_request(&eip712::request(td)?)?,
+            members: vec![],
+        }),
+        super::signer::KeyRef::Ua { .. } => {
+            super::ua_sig(key, None, &crate::purpose_tag("metatx")?, digest)
+        }
+    }
+}
+
 // --- the ports of clientkeys `evm.js` (same order of checks; every refusal is `PolicyRefused`) ---
 
 fn refuse<T>() -> Result<T> {

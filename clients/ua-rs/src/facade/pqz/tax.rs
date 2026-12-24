@@ -4,7 +4,7 @@
 //! generic route refuses. UNAUDITED.
 use super::*;
 use crate::ua_portable::{Inner, MemberSig, MsigAt};
-use crate::wallet::{confirmed, msig_slot_sig_tax, Expect, Slot, TypedData};
+use crate::wallet::{confirmed, msig_slot_sig_checked, Expect, Slot, TypedData};
 use pqz_ffi::stmt::tax::{PQZL_TAX_ID, PQZL_TAX_SPLIT_ID};
 
 /// The payment's hidden amounts `N`, `T` and `F` as a signer may be shown them.
@@ -77,7 +77,8 @@ impl TaxTerms {
         if self.from != crate::derive_ua(0x0120, first, false)? {
             return Err(Error::Argument);
         }
-        msig_slot_sig_tax(first, current, inner, &self.digest, domain, slot)
+        let purpose = crate::pqz_tax_auth_purpose_tag();
+        msig_slot_sig_checked(&purpose, first, current, inner, &self.digest, domain, slot)
     }
 }
 

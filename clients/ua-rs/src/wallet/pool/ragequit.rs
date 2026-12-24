@@ -15,7 +15,7 @@
 //! seed, through the same statement and proving path. UNAUDITED.
 use super::custody::word_of;
 use super::delivery::{memo_open, Note};
-use super::deposit::{registry_of, sign, DepositSignature, DepositSigner, BLS_MULTI, MSIG};
+use super::deposit::{registry_of, sign, DepositSigner, BLS_MULTI, MSIG};
 use super::kept::POOL_MARK_HEAD;
 use super::withdraw::{page_leaf, position, NoteOpening};
 use super::{h2, Word, ZetherPoolSpend};
@@ -24,7 +24,7 @@ use crate::facade::zether_pool::tree::TreeState;
 use crate::facade::zether_pool::typed::{self, PoolDomain};
 use crate::wallet::eip712::to_hex;
 use crate::wallet::uasig::native_id;
-use crate::wallet::{Error, KeyRef, Result};
+use crate::wallet::{DepositSignature, Error, KeyRef, Result};
 use ::zether_pool::plonk::ProvingKey;
 use ::zether_pool::poseidon::tag;
 use ::zether_pool::sigma::{prove_ragequit_bytes, RagequitWitBytes, SigmaError};

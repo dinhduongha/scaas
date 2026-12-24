@@ -65,6 +65,10 @@ mod policy;
 #[cfg(any(feature = "zether", feature = "pqz"))]
 #[path = "pool/issue.rs"]
 pub(crate) mod issue;
+// a group UA's payment records, one for both pool families (pqz-pool L3 controller call 6, Task 20)
+#[cfg(any(feature = "zether", feature = "pqz"))]
+#[path = "pool/group_record.rs"]
+pub(crate) mod group_record;
 // the custody attestation's rule, one for both pool families (pqz-pool L3 controller call 6, Task 9)
 #[cfg(any(feature = "zether", feature = "pqz"))]
 #[path = "pool/custody_rule.rs"]
@@ -145,6 +149,8 @@ pub use arweave::{ArweaveFile, UPLOAD_INFO};
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub use custody_rule::{CustodyAttestation, CustodyAttested, CustodyMember};
 #[cfg(feature = "pqz")]
+pub(crate) use eip712::pqz_verify_request_typed_data;
+#[cfg(feature = "pqz")]
 pub(crate) use eip712::{encode_atom, pqz_auth_typed_data, u256_to_dec}; // the PQZ facade's
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) use eip712::{from_hex, to_hex};
@@ -159,6 +165,8 @@ pub(crate) use eip712::{pool_custody, pool_custody_deposit};
 pub(crate) use eip712::{pool_statement_typed_data, pool_type_string};
 #[cfg(feature = "app-core")]
 pub use file::SealedFile;
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub use group_record::{sign_group_kem_record, sign_group_request, DepositSignature, RecordSigner};
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub use issue::{NotOwnSeed, RequestShown};
 #[cfg(feature = "wallet")]
@@ -195,19 +203,16 @@ pub use pool::vectors_deposit_hidden_row;
 pub use pool::vectors_ragequit_row;
 #[cfg(feature = "zether")]
 pub use pool::{
-    cosign_deposit_public, Delivery, DepositShown, DepositSignature, DepositSigner, KeptNote,
-    KeptRead, Opened, OutgoingEntry, PublicDeposit, PublicDepositArgs, SealedDelivery,
-    ZetherPoolSpend, POOL_DUMMY_DRAWS, POOL_ENTRY_LEN, POOL_ENTRY_PLAIN, POOL_KEPT_MAX,
-    POOL_MARK_HEAD, POOL_MARK_HEAD_UNKNOWN, POOL_MARK_IMPORTED, POOL_MARK_OUTGOING,
-    POOL_MARK_REOPENABLE, POOL_POSITION_UNKNOWN, POOL_RECORD_TYPES,
+    cosign_deposit_public, Delivery, DepositShown, DepositSigner, KeptNote, KeptRead, Opened,
+    OutgoingEntry, PublicDeposit, PublicDepositArgs, SealedDelivery, ZetherPoolSpend,
+    POOL_DUMMY_DRAWS, POOL_ENTRY_LEN, POOL_ENTRY_PLAIN, POOL_KEPT_MAX, POOL_MARK_HEAD,
+    POOL_MARK_HEAD_UNKNOWN, POOL_MARK_IMPORTED, POOL_MARK_OUTGOING, POOL_MARK_REOPENABLE,
+    POOL_POSITION_UNKNOWN, POOL_RECORD_TYPES,
 };
 #[cfg(feature = "zether")]
 pub use pool::{custody_check, CustodyAsked, CustodyRecord, CustodyShown, CustodyVerdict};
 #[cfg(feature = "zether")]
-pub use pool::{
-    sign_asp_root, sign_exclude, sign_group_kem_record, sign_group_request, AspRootShown,
-    ExcludeShown, RecordSigner,
-};
+pub use pool::{sign_asp_root, sign_exclude, AspRootShown, ExcludeShown};
 #[cfg(feature = "zether")]
 pub use pool::{sign_ragequit, LabelRecord, Ragequit, RagequitArgs, RagequitShown};
 #[cfg(all(feature = "zether", feature = "vectors"))]
@@ -306,6 +311,8 @@ pub(crate) use {
 use crate::UAError;
 #[cfg(feature = "pqz")]
 pub(crate) use kem::kem_pk_check;
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) use policy::metatx_sig;
 #[cfg(feature = "pqz")]
 pub(crate) use policy::{confirmed, pool_digest, pool_struct};
 #[cfg(feature = "wallet")]
@@ -322,7 +329,8 @@ pub use store::{protect, MemoryProtection};
 pub(crate) use store::{Handle, SecretStore};
 #[cfg(feature = "pqz")]
 pub(crate) use uasig::{
-    msig_holds_pqz, msig_slot_sig_pool, msig_slot_sig_tax, ua_sig_pool, ua_sig_tax,
+    msig_holds_pqz, msig_slot_sig_checked, msig_slot_sig_pool, signer_id, ua_sig_checked,
+    ua_sig_pool,
 };
 #[cfg(feature = "wallet")]
 use unicode_normalization::UnicodeNormalization;
@@ -481,6 +489,9 @@ pub enum Error {
     PqzSharesFull,
     /// The group used no key of the share's `pqzKeyHash` on the registry the share came with: not resealed.
     PqzKeyNotUsed,
+    /// A proving call on a PQZ token with openings over a received note, without its line's deposit record or, of a hidden deposit, its
+    /// step-1 credit (PQP-0112): hand them, as the reads' `needs` asks. Nothing proved.
+    PqzSinkCreditNeeded,
     /// A fault of this process that says nothing of the inputs (a worker thread or its context missing; outside the PQZL prover
     /// also memory and a caught panic): no verdict on the inputs, nothing returned. A PQZL prove that runs out of memory or
     /// panics is `Argument` (ARCH-POS-0013: whether it does can depend on what the statement's ciphertext decrypts to).
@@ -553,6 +564,7 @@ impl Error {
             Error::PqzBackupRecordsFull => "PQZ_BACKUP_RECORDS_FULL",
             Error::PqzSharesFull => "PQZ_SHARES_FULL",
             Error::PqzKeyNotUsed => "PqzKeyNotUsed",
+            Error::PqzSinkCreditNeeded => "PqzSinkCreditNeeded",
             Error::InternalFault => "InternalFault",
             #[cfg(feature = "app-core")]
             Error::Tree(e) => e.code(),

@@ -589,7 +589,7 @@ under `pk_pool` to the sealed `v`'s digits, byte for byte) and **the auditor leg
 authenticated step-1 record carries them** (the blob's auditor flag; a credit without them, on `NONE` or an
 auditor-off `OPTIONAL` step 1, is accepted on the sink leg alone: the auditor has nothing to read there). So an honest
 payee never accepts a note whose step-1 auditor opening is wrong (the sender's loss, as CTR-PQZ-0040 states for any
-credit). **A line that first passes to another owner** (Codex RR-3; `CREATOR` only, the one mode with an in-pool
+credit), and its wallet runs the check again before every proof that spends the note (owner 2026-12-24; PQP-0112). **A line that first passes to another owner** (Codex RR-3; `CREATOR` only, the one mode with an in-pool
 pass, and a line passes once): the passer of a `β = 0` note of a hidden-deposit line on an opening token holds the
 line's step-1 `seed_leg` (the depositor from its seed; a direct payee of a `β = 0` deposit from its delivery), and the
 pass delivery seals it (`seedLeg`, PQP-0081); the pass payee runs the same check on the label's step-1 credit before it

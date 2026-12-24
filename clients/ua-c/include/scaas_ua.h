@@ -11,10 +11,11 @@
 //   the size. A size query runs the call (a signature, seal or vault is made again; scaas_ua_wallet_backup_seal raises the
 //   generation each time), except where the call says its capacity is checked first. Strings are written NUL-terminated and
 //   *out_len counts the NUL.
-// - Handles (ScaasUaWallet, ScaasUaKey, ScaasUaKemKey, ScaasUaLinkSession, ScaasUaSeedBackup, ScaasUaZetherKey) are the only Rust
+// - Handles (ScaasUaWallet, ScaasUaKey, ScaasUaKemKey, ScaasUaLinkSession, ScaasUaSeedBackup, ScaasUaZetherKey, ScaasUaPoolSpend,
+//   ScaasUaPaymentKemKey, ScaasUaPoolView, ScaasUaPqzKey, ScaasUaPqzScopedKey, ScaasUaPqzPoolSpend, ScaasUaPqzPoolView) are the only Rust
 //   allocations that cross the ABI. The caller frees each handle it received exactly once with its _free; _free(NULL) is a no-op; _free zeroizes
 //   what the handle holds. There is no reference count: use after free, a double free, or freeing a handle while a call on it
-//   runs is undefined.
+//   runs is undefined. A handle of another class than the call takes is SCAAS_UA_ERR_ARGUMENT, nothing read through it.
 // - Every call may run on any thread, and a handle may be used from any thread concurrently; the last-error detail is per thread.
 // - Wallet and child handles: a key, KEM, session or facade (Zether) handle refers to its wallet's secret store, not into the
 //   wallet handle.
@@ -179,6 +180,11 @@
 #define SCAAS_UA_POOL_VIEW_KEY_MAX 78042
 
 /**
+ * The buffer a PQZ pool view key's export needs (PQP-0126's longest key).
+ */
+#define SCAAS_UA_PQZ_POOL_VIEW_KEY_MAX 78342
+
+/**
  * The buffer `scaas_ua_pqz_call` needs at most, at every parameter set: twice the largest `MAX_INPUT` (524,288: a statement
  * and its proof, in hex) and 4,096 bytes for the memo, the message and the JSON. A proof's length varies from one build to the
  * next, so size `out_json` by this bound, not by a size query.
@@ -225,6 +231,24 @@ typedef struct ScaasUaPoolView ScaasUaPoolView;
  * leaf `seed32`, and the public `pk`. Free it with `scaas_ua_pqz_key_free`.
  */
 typedef struct ScaasUaPqzKey ScaasUaPqzKey;
+
+/**
+ * The PQZ pool's spend handle of a UA (`scaas_ua_wallet_pqz_pool_spend`): `poolSeed` stays in the wallet's store (lock and
+ * free revoke it: SCAAS_UA_ERR_KEY_REVOKED). Free it with `scaas_ua_pqz_pool_spend_free`.
+ */
+typedef struct ScaasUaPqzPoolSpend ScaasUaPqzPoolSpend;
+
+/**
+ * A viewing handle of the PQZ pool (`scaas_ua_pqz_pool_view_import`: the full or the incoming tier of a view key, as
+ * exported). Free it with `scaas_ua_pqz_pool_view_free`.
+ */
+typedef struct ScaasUaPqzPoolView ScaasUaPqzPoolView;
+
+/**
+ * A PQZ key of an OFFCHAIN scope (`scaas_ua_wallet_pqz_scoped_key`): the auditor's key `poolLinkRead` takes. The secret stays
+ * in the wallet's store. Free it with `scaas_ua_pqz_scoped_key_free`.
+ */
+typedef struct ScaasUaPqzScopedKey ScaasUaPqzScopedKey;
 
 /**
  * The recovery phrase of `scaas_ua_wallet_generate`: reveal once, challenge, verify, take. Free it with `scaas_ua_seed_backup_free`.
@@ -365,6 +389,20 @@ typedef struct {
   const ScaasUaZetherKey *zether_key;
   const ScaasUaPaymentKemKey *payment_kem_key;
 } ScaasUaPoolHandles;
+
+/**
+ * The key handles a PQZ pool command may take beside its door's own (each NULL when it takes none; one given that the command
+ * does not take: SCAAS_UA_ERR_ARGUMENT): `signers[0..n_signers]` the keys a command's `by` names by position, `ua_key` a UA
+ * key, `pqz_key` a PQZ key, `auditor_key` an OFFCHAIN scope's, `payment_kem_key` a payment KEM key.
+ */
+typedef struct {
+  const ScaasUaKey *const *signers;
+  size_t n_signers;
+  const ScaasUaKey *ua_key;
+  const ScaasUaPqzKey *pqz_key;
+  const ScaasUaPqzScopedKey *auditor_key;
+  const ScaasUaPaymentKemKey *payment_kem_key;
+} ScaasUaPqzPoolHandles;
 
 #define SCAAS_UA_OK 0
 
@@ -639,6 +677,21 @@ typedef struct {
  * "UAPqzSealerUnusable": the process's PQZ opening sealer is full or was left broken by a panic: restart the process (pqz-pool L3 Task 12: appended, ABI 8 kept).
  */
 #define SCAAS_UA_ERR_PQZ_SEALER_UNUSABLE 53
+
+/**
+ * "UAPqzOpeningUnsupported": a PQZ pool deposit on a token that carries openings, whose step 1 this build does not make: nothing derived, nothing signed (pqz-pool L3 Task 22: appended, ABI 8 kept).
+ */
+#define SCAAS_UA_ERR_PQZ_OPENING_UNSUPPORTED 54
+
+/**
+ * "UAPqzScopedKeyUnsupported": a PQZ pool deposit from an OFFCHAIN scope's key, whose step 1 this build does not make: nothing derived, nothing signed (pqz-pool L3 Task 22: appended, ABI 8 kept).
+ */
+#define SCAAS_UA_ERR_PQZ_SCOPED_KEY_UNSUPPORTED 55
+
+/**
+ * "UAPqzSinkCreditNeeded": a proving call on a PQZ token with openings over a received note, without its line's deposit record or step-1 credit: nothing proved (pqz-pool L3, owner 2026-12-24: appended, ABI 8 kept).
+ */
+#define SCAAS_UA_ERR_PQZ_SINK_CREDIT_NEEDED 56
 
 #ifdef __cplusplus
 extern "C" {
@@ -2033,6 +2086,118 @@ ScaasUaStatus scaas_ua_pool_view_call(const ScaasUaPoolView *v,
                                       size_t *out_len);
 
 void scaas_ua_pool_view_free(ScaasUaPoolView *v);
+
+/**
+ * The PQZ pool's commands (JSON `[{name, doors, keys, fields}]`; `doors` the bits 1 free (`scaas_ua_pqz_pool_call`), 2 spend
+ * (`scaas_ua_pqz_pool_spend_call`), 4 and 8 a full and an incoming viewing handle (`scaas_ua_pqz_pool_view_call`); `keys` the
+ * bits 1 signers, 2 UA key, 4 PQZ key, 8 auditor key, 16 payment KEM key): the list a wrapper's surface test reads.
+ */
+ScaasUaStatus scaas_ua_pqz_pool_commands(char *out_json,
+                                         size_t *out_len);
+
+/**
+ * The spend handle of `ua32` (the UA the notes are keyed by), from the wallet's seed; one handle for every chain and token.
+ * SCAAS_UA_ERR_WALLET_LOCKED while locked.
+ */
+ScaasUaStatus scaas_ua_wallet_pqz_pool_spend(const ScaasUaWallet *w,
+                                             const uint8_t *ua32,
+                                             ScaasUaPqzPoolSpend **out);
+
+void scaas_ua_pqz_pool_spend_free(ScaasUaPqzPoolSpend *s);
+
+/**
+ * The PQZ key of an OFFCHAIN scope (pqz-three-key): `account`, `index`, the holder `ua32` and
+ * its kind `kind` (an `msig`'s is refused: its key is held, not derived, MOK-0014), the chain `chain_uid32`,
+ * `token20` (NULL: the scope every token of the chain shares) and the key `version`, from the wallet's seed.
+ * SCAAS_UA_ERR_WALLET_LOCKED while locked.
+ */
+ScaasUaStatus scaas_ua_wallet_pqz_scoped_key(const ScaasUaWallet *w,
+                                             uint32_t account,
+                                             uint32_t index,
+                                             const uint8_t *ua32,
+                                             uint16_t kind,
+                                             const uint8_t *chain_uid32,
+                                             const uint8_t *token20,
+                                             uint64_t version,
+                                             ScaasUaPqzScopedKey **out);
+
+/**
+ * The scoped key's `pk` (the set's `pkLen` bytes, `scaas_ua_pqz_set`); public.
+ */
+ScaasUaStatus scaas_ua_pqz_scoped_key_public(const ScaasUaPqzScopedKey *k,
+                                             uint8_t *out,
+                                             size_t *out_len);
+
+void scaas_ua_pqz_scoped_key_free(ScaasUaPqzScopedKey *k);
+
+/**
+ * A free PQZ pool command (door 1: builders and digests, the tree calls, the wire forms' and the payer's checks, the custody
+ * check, the signing calls on key handles, the verdict assembly, the auditor's link read) on `request_json`: its JSON answer
+ * into `out_json`. A size query runs the command again: size `out_json` by SCAAS_UA_PQZ_OUT_MAX.
+ */
+ScaasUaStatus scaas_ua_pqz_pool_call(const char *cmd,
+                                     const char *request_json,
+                                     const ScaasUaPqzPoolHandles *h,
+                                     char *out_json,
+                                     size_t *out_len);
+
+/**
+ * A spend command (door 2: the address, the proving and signing calls with the delivery's seal, the reading calls, the view-key
+ * export's terms) on the spend handle `s`. A size query runs the command again (a proof is made again, with another length):
+ * size `out_json` by SCAAS_UA_PQZ_OUT_MAX.
+ */
+ScaasUaStatus scaas_ua_pqz_pool_spend_call(const ScaasUaPqzPoolSpend *s,
+                                           const char *cmd,
+                                           const char *request_json,
+                                           const ScaasUaPqzPoolHandles *h,
+                                           char *out_json,
+                                           size_t *out_len);
+
+/**
+ * A viewing command (doors 4 and 8, as the handle's tier allows) on the viewing handle `v`: no proving and no signing call.
+ */
+ScaasUaStatus scaas_ua_pqz_pool_view_call(const ScaasUaPqzPoolView *v,
+                                          const char *cmd,
+                                          const char *request_json,
+                                          const ScaasUaPqzPoolHandles *h,
+                                          char *out_json,
+                                          size_t *out_len);
+
+/**
+ * A PQZ pool view key's import by the wallet `w` that holds it: `key` (`key_len` bytes, a secret the caller zeroizes) and
+ * `request_json`, `poolViewKeyImport`'s fields `{ua, chainUid, records, readsAgreed}` (the bytes never in JSON); the viewing
+ * handle into `*out` and the import's JSON answer into `out_json` (its `check` is compared with the exporting device's); the
+ * handle is given only with the answer (a size query gives none).
+ */
+ScaasUaStatus scaas_ua_pqz_pool_view_import(const ScaasUaWallet *w,
+                                            const uint8_t *key,
+                                            size_t key_len,
+                                            const char *request_json,
+                                            ScaasUaPqzPoolView **out,
+                                            char *out_json,
+                                            size_t *out_len);
+
+/**
+ * `poolViewKeyExport`'s bytes on the spend handle `p` (`request_json` the command's fields, `confirmed` the `terms` the user
+ * confirmed after `scaas_ua_pqz_pool_spend_call` answered them): the view key into `out`, a secret the caller zeroizes,
+ * `*out_len` its length; never in a JSON answer. The capacity is checked before the export: below
+ * SCAAS_UA_PQZ_POOL_VIEW_KEY_MAX it is SCAAS_UA_ERR_BUFFER with `*out_len` set to it and nothing exported. Unconfirmed:
+ * SCAAS_UA_ERR_ARGUMENT; other terms: SCAAS_UA_ERR_POLICY_REFUSED.
+ */
+ScaasUaStatus scaas_ua_pqz_pool_spend_view_key_export(const ScaasUaPqzPoolSpend *p,
+                                                      const char *request_json,
+                                                      uint8_t *out,
+                                                      size_t *out_len);
+
+/**
+ * `poolViewKeyExport`'s bytes on the viewing handle `p` (a key below its tier), as scaas_ua_pqz_pool_spend_view_key_export.
+ */
+ScaasUaStatus scaas_ua_pqz_pool_view_view_key_export(const ScaasUaPqzPoolView *p,
+                                                     const char *request_json,
+                                                     uint8_t *out,
+                                                     size_t *out_len);
+
+void scaas_ua_pqz_pool_view_free(ScaasUaPqzPoolView *v);
 
 /**
  * The PQZ key of `account` / `index` (each below 2^31, else SCAAS_UA_ERR_ARGUMENT): seed32 = HKDF-SHA256(seed, "scaas.ua.pq.v1",

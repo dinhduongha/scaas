@@ -1549,29 +1549,39 @@ func poolRun(lead *handle, cmd, request string, h *PoolHandles,
 	if h.PaymentKemKey != nil {
 		hs[3] = &h.PaymentKemKey.h
 	}
-	for _, k := range h.Signers {
+	var a args
+	defer a.done()
+	return doorRun(hs, h.Signers, PoolOut, func(ps []unsafe.Pointer, signers **C.ScaasUaKey, n C.size_t, o *C.char, on *C.size_t) C.ScaasUaStatus {
+		hc := C.ScaasUaPoolHandles{signers: signers, n_signers: n, ua_key: kp(ps[1]),
+			zether_key: (*C.ScaasUaZetherKey)(ps[2]), payment_kem_key: (*C.ScaasUaPaymentKemKey)(ps[3])}
+		return f(ps[0], a.str(cmd), a.str(request), &hc, o, on)
+	})
+}
+
+// doorRun holds a pool command's handles for one door call: slots (the door's handle, then the command's; nil: none) and
+// signers, their C pointers given to f; its JSON answer.
+func doorRun(slots []*handle, signers []*Key, outMax int,
+	f func(ps []unsafe.Pointer, signers **C.ScaasUaKey, n C.size_t, o *C.char, on *C.size_t) C.ScaasUaStatus) (s string, err error) {
+	hs := append([]*handle{}, slots...)
+	for _, k := range signers {
 		if k == nil { // review B-7: UAArgument, as C++ and Python answer, never a nil dereference
 			return "", &Error{Status: errArgument, Code: "UAArgument", Detail: "a pool signer is nil"}
 		}
 		hs = append(hs, &k.h)
 	}
-	var a args
-	defer a.done()
 	err = useAll(func(ps []unsafe.Pointer) error {
-		n := len(ps) - 4
+		n := len(signers)
 		arr := (*[1 << 16]*C.ScaasUaKey)(C.malloc(C.size_t(n+1) * C.size_t(unsafe.Sizeof(uintptr(0)))))
 		defer C.free(unsafe.Pointer(arr))
-		for i, p := range ps[4:] {
+		for i, p := range ps[len(slots):] {
 			arr[i] = kp(p)
 		}
-		hc := C.ScaasUaPoolHandles{signers: &arr[0], n_signers: C.size_t(n), ua_key: kp(ps[1]),
-			zether_key: (*C.ScaasUaZetherKey)(ps[2]), payment_kem_key: (*C.ScaasUaPaymentKemKey)(ps[3])}
-		// review B-6: one call into PoolOut bytes; an answer past it is UABuffer, never the command run again at the size
+		// review B-6: one call into outMax bytes; an answer past it is UABuffer, never the command run again at the size
 		// asked (a proof or a signature made again)
-		buf := make([]byte, PoolOut)
-		on := C.size_t(PoolOut)
+		buf := make([]byte, outMax)
+		on := C.size_t(outMax)
 		if err := call(func() C.ScaasUaStatus {
-			return f(ps[0], a.str(cmd), a.str(request), &hc, (*C.char)(unsafe.Pointer(&buf[0])), &on)
+			return f(ps, &arr[0], C.size_t(n), (*C.char)(unsafe.Pointer(&buf[0])), &on)
 		}); err != nil {
 			return err
 		}
@@ -1614,13 +1624,17 @@ const PoolViewKeyMax = 78042
 // viewKey is poolViewKeyExport's bytes (request with confirmed, the shown check) into a buffer of PoolViewKeyMax: a secret
 // the caller wipes (Wipe); never in a JSON answer.
 func viewKey(h *handle, request string, f func(p unsafe.Pointer, req *C.char, o *C.uint8_t, n *C.size_t) C.ScaasUaStatus) ([]byte, error) {
+	return viewKeyMax(h, request, PoolViewKeyMax, f)
+}
+
+func viewKeyMax(h *handle, request string, max int, f func(p unsafe.Pointer, req *C.char, o *C.uint8_t, n *C.size_t) C.ScaasUaStatus) ([]byte, error) {
 	if err := Load(); err != nil {
 		return nil, err
 	}
 	var a args
 	defer a.done()
-	buf := make([]byte, PoolViewKeyMax)
-	n := C.size_t(PoolViewKeyMax)
+	buf := make([]byte, max)
+	n := C.size_t(max)
 	if err := h.use(func(p unsafe.Pointer) error {
 		return call(func() C.ScaasUaStatus { return f(p, a.str(request), u8(buf), &n) })
 	}); err != nil {

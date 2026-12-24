@@ -457,6 +457,50 @@ impl Chain {
             "sendCounter": e.ctr, "entryPtr": hx(&ptr), "block": self.block, "psid": hx(&st::PQZL_ID),
             "blobs": self.blobs_json(&[e.ptr, self.key_ptr(holder)]), "keyRecord": hx(&self.key_record(holder))})
     }
+    /// A pool payout's op blob as `PqzPoolWithdrawLib._payoutBlob` writes it on a token without openings: op 1's `R` for `to`,
+    /// then the sender-only `P(v_f)` and `ownTag` zero and the credited key versions `kv` (the auditor's last, with its copy).
+    pub fn put_payout(
+        &mut self,
+        to: &Word,
+        salt: &[u8],
+        u: &[u8],
+        vs: &[&[u8]],
+        kv: &[u64],
+    ) -> [u8; 20] {
+        let mut b = [salt, &pack(u)].concat();
+        vs.iter().for_each(|v| b.extend(pack(v)));
+        b.extend(to);
+        b.extend([0; VP]);
+        self.own_tag = [0; 32];
+        b.extend(self.tail(kv));
+        self.put(b)
+    }
+    /// A payout's words for `holder` as the pool's pages give them: the blob, the nullifier key of its `poolSpends` entry and
+    /// that spend record's first word (`outBlob ‖ auditorEpoch ‖ w`). No `nf`, no `entryRef`, no log.
+    pub fn payout_entry(&self, ptr: [u8; 20], nf_key: &Word, epoch: u32, holder: &Word) -> Value {
+        let (mut at, mut w) = ([0u8; 32], [0u8; 32]);
+        at[12..].copy_from_slice(&ptr);
+        w[12..].copy_from_slice(&ptr);
+        w[8..12].copy_from_slice(&epoch.to_be_bytes());
+        json!({"chainId": CHAIN_ID, "chainUid": hx(&UID), "token": hx(&TOKEN), "entryPtr": hx(&at), "block": self.block,
+            "psid": hx(&st::PQZL_ID), "blobs": self.blobs_json(&[ptr, self.key_ptr(holder)]),
+            "keyRecord": hx(&self.key_record(holder)), "nullifierKey": hx(nf_key),
+            "spendSlot": hx(&pool_record_slot(nf_key, 129)), "spendWord": hx(&w)})
+    }
+    /// The auditor words of a payout of `epoch` with the auditor's key version `v`: [`Chain::auditor_words_of`]'s, the epoch in
+    /// the spend record instead of `entryAuditorEpoch`.
+    pub fn payout_auditor(&self, epoch: u32, v: u64) -> Value {
+        let mut x = self.auditor_words(2);
+        x.as_object_mut().unwrap().remove("entryAuditorEpoch");
+        x["keyVersion"] = json!(v);
+        if epoch != self.auditor_epoch {
+            x["auditorUASlot"] = json!(hx(&scaas_ua::keccak256(
+                &[st::u64_word(u64::from(epoch)), slot(25)].concat()
+            )));
+            x["auditorUA"] = json!(hx(&self.auditor_hist[epoch as usize]));
+        }
+        x
+    }
     /// The token's `auditorMode` (slot 0: `pqz ‖ disclosureMode ‖ auditorMode ‖ … ‖ auditorEpoch`, `mode`) and the auditor words
     /// of an entry of the current epoch (CTR-PQZ-0043): `entryAuditorEpoch` 0, the current `auditorUA` at slot 7, `keyVersion` 0.
     pub fn auditor_words(&self, mode: u8) -> Value {
@@ -961,6 +1005,13 @@ pub fn slot(n: u64) -> Word {
         carry = (carry >> 8) + (t >> 8);
     }
     root
+}
+
+/// The first slot of `scaas.pqz.pool`'s record `key` in the mapping at slot `n` (the layout pin: `spends` 129, `links` 135).
+pub fn pool_record_slot(key: &Word, n: u8) -> Word {
+    let mut root = hex_literal("997b267b1521885216829dbe1f28e2ddf10c1e4e8d7d3605ae7d1a677a885100");
+    root[31] += n; // the root's last byte is zero
+    scaas_ua::keccak256(&[*key, root].concat())
 }
 
 fn hex_literal(s: &str) -> Word {

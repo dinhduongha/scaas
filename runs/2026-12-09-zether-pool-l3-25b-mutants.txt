@@ -24,3 +24,6 @@ signing-call-exported | killed | ../../scripts/capped dart test test/pool_test.d
 list-row-replaced | killed | ../../scripts/capped dart test test/pool_test.dart --reporter expanded --plain-name 'custody_rows'
 request-kemPkHash-word-zeroed | killed | ../../scripts/capped dart test test/pool_test.dart --reporter expanded --plain-name 'payment_record_digests_built_in_dart'
 24 mutants, 24 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 25b mutants at commit ee9228a2c (name | outcome | test)
+disp-custody-payee-unchecked | killed | ../../scripts/capped dart test test/pool_test.dart --reporter expanded --plain-name 'display_rows'
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

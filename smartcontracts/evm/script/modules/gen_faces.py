@@ -252,8 +252,8 @@ W3ZC_ERRORS = [
     ]
 ]
 
-# The taxed confidential payment's configuration (PTX-0005 to PTX-0008; `ConfTaxLib`, `IConfidentialTax`): what the kinds
-# that offer it raise and emit
+# The taxed confidential payment's configuration (PTX-0005 to PTX-0008; `ConfTaxLib`, `IConfidentialTax`) and both payments
+# (the pool's: PPX-0045): what the kinds that offer it raise and emit
 CONF_TAX = ("NormalPqzRegulatedToken", "WrappedPqzRegulatedToken")
 CONF_TAX_EVENTS = [
     f"    event {e};"
@@ -265,6 +265,7 @@ CONF_TAX_EVENTS = [
         "ConfTaxAccountSet(bytes32 previous, bytes32 next)",
         "TaxAccountOfSet(bytes32 indexed seller, bytes32 previous, bytes32 next)",
         "ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee, bytes32 taxAccount, bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId, uint8 taxClass, address blob, address feeBlob)",
+        "PoolPaidWithTax(PqzPoolDigest nf, bytes32 indexed payee, bytes32 indexed taxAccount, bytes32 feePayee, uint64 feeB, bytes32 payId, uint8 taxClass, address blob, address feeBlob)",
     ]
 ]
 CONF_TAX_ERRORS = [

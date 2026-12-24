@@ -224,6 +224,20 @@ _SIGNATURES = [
     ("pool_view_call", st, [P, P, P, P, P, P]),
     ("pool_view_free", None, [P]),
     ("registry_calldata", st, [P, P, P]),
+    # pqz-pool L3 Task 23: the PQZ pool's command doors (PQP-0115)
+    ("pqz_pool_commands", st, [P, P]),
+    ("wallet_pqz_pool_spend", st, [P, P, P]),
+    ("pqz_pool_spend_free", None, [P]),
+    ("wallet_pqz_scoped_key", st, [P, u32, u32, P, u16, P, P, u64, P]),
+    ("pqz_scoped_key_public", st, [P, P, P]),
+    ("pqz_scoped_key_free", None, [P]),
+    ("pqz_pool_call", st, [P, P, P, P, P]),
+    ("pqz_pool_spend_call", st, [P, P, P, P, P, P]),
+    ("pqz_pool_view_call", st, [P, P, P, P, P, P]),
+    ("pqz_pool_view_import", st, [P, P, sz, P, P, P, P]),
+    ("pqz_pool_spend_view_key_export", st, [P, P, P, P]),
+    ("pqz_pool_view_view_key_export", st, [P, P, P, P]),
+    ("pqz_pool_view_free", None, [P]),
 ]
 
 _lib = None
@@ -636,6 +650,39 @@ class Wallet(_Handle):
         be64(v))."""
         with _hold(self) as (w,):
             return _new(PqzKey, _c("wallet_pqz_key_version"), w, account, index, version)
+
+    def pqz_pool_spend(self, ua32):
+        """The PQZ pool's spend handle of ``ua32`` (pqz-pool L3, PQP-0115), one for every chain and token: ``poolSeed`` stays in
+        the wallet's store."""
+        with _hold(self) as (w,):
+            return _new(PqzPoolSpend, _c("wallet_pqz_pool_spend"), w, _fixed(ua32, 32, "ua"))
+
+    def pqz_scoped_key(self, account, index, ua32, kind, chain_uid32, token20=None, version=1):
+        """The PQZ key of an OFFCHAIN scope: the holder ``ua32`` of ``kind`` (an ``msig``'s is refused) on
+        ``chain_uid32``, of ``token20`` or (None) shared by the chain's tokens, at key ``version``: the auditor's key ``poolLinkRead`` takes."""
+        with _hold(self) as (w,):
+            return _new(
+                PqzScopedKey,
+                _c("wallet_pqz_scoped_key"),
+                w,
+                account,
+                index,
+                _fixed(ua32, 32, "ua"),
+                kind,
+                _fixed(chain_uid32, 32, "chainUid"),
+                None if token20 is None else _fixed(token20, 20, "token"),
+                version,
+            )
+
+    def pqz_pool_view_import(self, key, request):
+        """A PQZ pool view key's import: ``key`` its bytes (bytes-like, a secret: copied into a buffer wiped after the call, never
+        in the JSON), ``request`` ``{ua, chainUid, records, readsAgreed}``: ``(PqzPoolView, its JSON answer)``."""
+        v, n = P(), sz(PQZ_OUT_MAX)
+        out = C.create_string_buffer(PQZ_OUT_MAX)
+        with _Secrets() as s, _hold(self) as (w,):
+            k = s.bytes_in(key)
+            _ok(_c("pqz_pool_view_import")(w, k, len(key), _text(request), C.byref(v), out, C.byref(n)))
+        return PqzPoolView(v.value), out.raw[: n.value - 1].decode()
 
     def export_pqz_leaf_raw(self, account, index, version=0):
         """WARNING: the 32-byte PQZ leaf seed32 (of key ``version``) in the clear (``bytearray``): wipe it with ``wipe()`` after use."""
@@ -1174,16 +1221,22 @@ def _pool_run(fn, first, cmd, request, handles):
     call into ``POOL_OUT`` bytes (review B-6: a size query would run the command again, a proof or a signature made again;
     an answer past it is ``UABuffer``)."""
     h = handles or PoolHandles()
-    signers = [_pool_slot(k, Key) for k in h.signers]
+    slots = [(h.ua_key, Key), (h.zether_key, ZetherKey), (h.payment_kem_key, PaymentKemKey)]
+    return _door_run(fn, first, cmd, request, h.signers, slots, _PoolHandlesC, POOL_OUT)
+
+
+def _door_run(fn, first, cmd, request, signers, slots, struct, cap):
+    """A pool's door call on its own handles' ``struct``: ``signers`` and the ``slots`` (handle or None, its class)."""
+    signers = [_pool_slot(k, Key) for k in signers]
     if None in signers:
         raise WalletError(ERR_ARGUMENT, "UAArgument", "a pool signer is None")
-    _pool_slot(h.ua_key, Key), _pool_slot(h.zether_key, ZetherKey), _pool_slot(h.payment_kem_key, PaymentKemKey)
-    with _hold(*first, *signers, h.ua_key, h.zether_key, h.payment_kem_key) as ps:
+    slots = [_pool_slot(v, kind) for v, kind in slots]
+    with _hold(*first, *signers, *slots) as ps:
         lead, rest = ps[: len(first)], ps[len(first) :]
-        sp, ua_key, zk, pk = rest[: len(signers)], *rest[len(signers) :]
+        sp, held = rest[: len(signers)], rest[len(signers) :]
         arr = (P * max(len(sp), 1))(*sp)
-        hc = _PoolHandlesC(C.cast(arr, C.POINTER(P)), len(sp), ua_key, zk, pk)
-        n, buf = sz(POOL_OUT), C.create_string_buffer(POOL_OUT)
+        hc = struct(C.cast(arr, C.POINTER(P)), len(sp), *held)
+        n, buf = sz(cap), C.create_string_buffer(cap)
         _ok(fn(*lead, _text(cmd), _text(request), C.byref(hc), buf, C.byref(n)))
         return buf.raw[: n.value - 1].decode()  # *out_len counts the NUL
 
@@ -1216,11 +1269,11 @@ def pool_view_import(key, request):
     return PoolView(v.value), out.raw[: n.value - 1].decode()
 
 
-def _view_key(fn, h, request):
+def _view_key(fn, h, request, cap=POOL_VIEW_KEY_MAX):
     """``poolViewKeyExport``'s bytes (``request`` with ``confirmed``, the shown ``check``) through a wiped buffer: a
     ``bytearray`` (wipe it)."""
     with _Secrets() as s, _hold(h) as (p,):
-        out, n = s.buf(POOL_VIEW_KEY_MAX), sz(POOL_VIEW_KEY_MAX)
+        out, n = s.buf(cap), sz(cap)
         _ok(fn(p, _text(request), out, C.byref(n)))
         return s.out(out, n.value)
 
@@ -1271,3 +1324,83 @@ class PaymentKemKey(_Handle):
         with _hold(self) as (k,):
             _ok(_c("payment_kem_pk")(k, pk, h))
         return pk.raw, h.raw
+
+
+# --- the PQZ pool (pqz-pool L3 Task 23, PQP-0115): ua-rs's PQZ pool command door through libscaas_ua_c, apart from the Zether
+# pool's above. One JSON command per call (``pqz_pool_commands()`` lists them with their doors and key handles); keys, signers
+# and view-key bytes are never command fields. No cryptography here.
+
+PQZ_POOL_VIEW_KEY_MAX = 78_342  # SCAAS_UA_PQZ_POOL_VIEW_KEY_MAX: a view key's export buffer
+
+PqzPoolHandles = namedtuple(
+    "PqzPoolHandles", "signers ua_key pqz_key auditor_key payment_kem_key", defaults=((), None, None, None, None)
+)
+PqzPoolHandles.__doc__ = """The handles a PQZ pool command may use: ``signers`` the keys its ``by`` names by position, ``ua_key``
+a UA ``Key``, ``pqz_key`` a ``PqzKey``, ``auditor_key`` a ``PqzScopedKey``, ``payment_kem_key`` a ``PaymentKemKey``."""
+
+
+class _PqzPoolHandlesC(C.Structure):
+    _fields_ = [
+        ("signers", C.POINTER(P)),
+        ("n_signers", sz),
+        ("ua_key", P),
+        ("pqz_key", P),
+        ("auditor_key", P),
+        ("payment_kem_key", P),
+    ]
+
+
+def _pqz_pool_run(fn, first, cmd, request, handles):
+    h = handles or PqzPoolHandles()
+    slots = [(h.ua_key, Key), (h.pqz_key, PqzKey), (h.auditor_key, PqzScopedKey), (h.payment_kem_key, PaymentKemKey)]
+    return _door_run(fn, first, cmd, request, h.signers, slots, _PqzPoolHandlesC, PQZ_OUT_MAX)
+
+
+def pqz_pool_commands():
+    """The PQZ pool's commands (JSON ``[{name, doors, keys, fields}]``)."""
+    return _str(_c("pqz_pool_commands"), cap=1 << 16)
+
+
+def pqz_pool_call(cmd, request, handles=None):
+    """A free PQZ pool command (door 1) on ``request`` (named fields): its JSON answer."""
+    return _pqz_pool_run(_c("pqz_pool_call"), (), cmd, request, handles)
+
+
+class PqzPoolSpend(_Handle):
+    """The PQZ pool's spend handle (``Wallet.pqz_pool_spend``): ``poolSeed`` stays in the wallet's store."""
+
+    def __init__(self, ptr):
+        super().__init__(ptr, _c("pqz_pool_spend_free"))
+
+    def call(self, cmd, request, handles=None):
+        """A spend command (door 2): its JSON answer."""
+        return _pqz_pool_run(_c("pqz_pool_spend_call"), (self,), cmd, request, handles)
+
+    def view_key_export(self, request):
+        """A view key's bytes (``poolViewKeyExport``'s fields, ``confirmed`` the shown ``terms``): ``bytearray``; wipe it."""
+        return _view_key(_c("pqz_pool_spend_view_key_export"), self, request, PQZ_POOL_VIEW_KEY_MAX)
+
+
+class PqzPoolView(_Handle):
+    """A viewing handle of the PQZ pool (``Wallet.pqz_pool_view_import``): no proving and no signing call."""
+
+    def __init__(self, ptr):
+        super().__init__(ptr, _c("pqz_pool_view_free"))
+
+    def call(self, cmd, request, handles=None):
+        return _pqz_pool_run(_c("pqz_pool_view_call"), (self,), cmd, request, handles)
+
+    def view_key_export(self, request):
+        """A view key below this handle's tier, as ``PqzPoolSpend.view_key_export``: ``bytearray``; wipe it."""
+        return _view_key(_c("pqz_pool_view_view_key_export"), self, request, PQZ_POOL_VIEW_KEY_MAX)
+
+
+class PqzScopedKey(_Handle):
+    """A PQZ key of an OFFCHAIN scope (``Wallet.pqz_scoped_key``); the secret stays in the wallet's store."""
+
+    def __init__(self, ptr):
+        super().__init__(ptr, _c("pqz_scoped_key_free"))
+
+    def public(self):
+        with _hold(self) as (k,):
+            return _var(_c("pqz_scoped_key_public"), k, cap=32 << 10)

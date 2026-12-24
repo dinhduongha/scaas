@@ -65,6 +65,7 @@ fn header_states_its_rules() {
         "SCAAS_UA_ERR_KEY_REVOKED",
         "freeing the wallet before its children is defined",
         "an msig never holds a KEM key", // CTR-UA-0032 (T66a)
+        "A handle of another class than the call takes is SCAAS_UA_ERR_ARGUMENT", // pqz-pool L3 T22
     ] {
         assert!(h.contains(rule), "header rule missing: {rule}");
     }
@@ -72,6 +73,32 @@ fn header_states_its_rules() {
         !h.contains("no allocation crosses the ABI")
             && !h.contains("pure computation over immutable static tables")
     );
+}
+
+/// The status table is appended to, never renumbered (pqz-pool L3 Task 22): the committed header's codes, in order.
+#[test]
+fn status_numbers_append_only() {
+    const NAMES: &str = "KEY_DATA ID_IN_NATIVE_SPACE KIND_UNKNOWN KIND_NOT_DERIVED KIND_NOT_NATIVE ID_FORMAT PURPOSE_UNKNOWN \
+        ARGUMENT BUFFER INTERNAL PQZ_HOLDER KEM_HOLDER KEM_VERSION KEM_KEY_LENGTH PQZ_POP_HASH PQZ_KEY_SET \
+        KEM_SCHEME MEMBER_UNKNOWN POP UNAUTHORIZED SEAL_OPEN SEAL_VERSION KEM_CHECK AEAD VAULT_OPEN \
+        VAULT_PARAMS VAULT_VERSION RAW_DIGEST_REFUSED POLICY_REFUSED EXTERNAL_SIGNATURE WALLET_LOCKED \
+        KEY_REVOKED CONTAINER_SENDER CONTAINER_REPLAY BACKUP_ROLLBACK WEBAUTHN_ASSERTION KIND_UNAVAILABLE \
+        WALLET_MISMATCH RNG PQZ_SET_MISMATCH PQZ_KEY_VERSION KEY_IN_USE WEBAUTHN_TOO_LONG POOL_TRANSCRIPT \
+        POOL_CIRCUIT POOL_KEY_MISMATCH POOL_PROOF KEM_HASH_MISMATCH ANON_REQUEST_FOREIGN LEAF_MISMATCH \
+        ANON_REQUEST_UNVERIFIED PQZ_SEED_REUSED PQZ_SEALER_UNUSABLE PQZ_OPENING_UNSUPPORTED \
+        PQZ_SCOPED_KEY_UNSUPPORTED PQZ_SINK_CREDIT_NEEDED";
+    let h = header();
+    let got: Vec<(&str, usize)> = h
+        .lines()
+        .filter_map(|l| l.strip_prefix("#define SCAAS_UA_ERR_"))
+        .filter_map(|l| l.split_once(' '))
+        .map(|(n, v)| (n, v.trim().parse().unwrap()))
+        .collect();
+    let want: Vec<(&str, usize)> = NAMES.split_whitespace().zip(1..).collect();
+    assert_eq!(got.len(), want.len(), "a status added is appended here");
+    for w in &want {
+        assert!(got.contains(w), "{w:?}");
+    }
 }
 
 #[test]

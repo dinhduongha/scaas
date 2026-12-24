@@ -666,7 +666,8 @@ leg, `v_a` under the auditor key at the recorded version and `O_a` (CTR-PQZ-0040
 pass of a hidden-deposit line runs the same check on the label's step-1 credit with the digits recovered from `v_t`
 (Codex RR-3), in `poolScan`'s two calls (PQP-0112; Codex re-read of 2026-12-14, A-2): the first returns the sealed deposit number and
 accepts nothing, and the SDK hands the second that deposit's record and credit from the pages and pointer bytes it
-holds, with no read the number chooses; a record that fails is dropped as any bad record. **A record of a
+holds, with no read the number chooses; a record that fails is dropped as any bad record. A proving call over a
+received note takes the same words and runs the check again (owner 2026-12-24; PQP-0112). **A record of a
 hidden deposit still `status = 1`** (Fable re-review R-6) precedes its leaf: the wallet checks `C_11(C_7(a_k, ρ), β)` (`a_k` under the opening key's version, as above)
 against the deposit record's `commitment` (from the deposit pages) at once, keeps the opened record with the deposit
 number, and watches the leaf pages for the leaf it computes, then checks it as above (an incremental scan never drops a

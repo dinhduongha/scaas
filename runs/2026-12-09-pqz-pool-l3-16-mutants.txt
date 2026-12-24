@@ -1,0 +1,8 @@
+# 16 mutants at commit 2526e736c (name | outcome | test)
+scan-skips-leaf-rebuild | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_scan -- --exact scan_drops_a_note_whose_leaf_does_not_rebuild
+scan-incoming-returns-nullifier | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_scan -- --exact scan_incoming_handle_returns_no_nullifier
+box-key-one-branch-for-all-tiers | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_scan -- --exact kept_box_of_another_handle_refused
+box-recheck-ignores-leaf-count | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_scan -- --exact kept_entry_past_the_canonical_end_unmatched
+box-recheck-ignores-deposit-count | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_scan -- --exact kept_entry_past_the_canonical_end_unmatched
+box-recheck-record-leaf-index-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_scan -- --exact kept_entry_rechecked_after_replay
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

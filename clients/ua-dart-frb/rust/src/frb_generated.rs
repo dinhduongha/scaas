@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1639363260;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1341949343;
 
 // Section: executor
 
@@ -2412,6 +2412,589 @@ fn wire__crate__api__wallet__UaPqzKey_seal_balance_cache_impl(
         },
     )
 }
+fn wire__crate__api__wallet__UaPqzPoolHandles_push_signer_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "UaPqzPoolHandles_push_signer",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolHandles>,
+            >>::sse_decode(&mut deserializer);
+            let api_k = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaKey>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_that_guard = None;
+                let mut api_k_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, true,
+                        ),
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_k, 1, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref_mut()),
+                        1 => api_k_guard = Some(api_k.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let mut api_that_guard = api_that_guard.unwrap();
+                let api_k_guard = api_k_guard.unwrap();
+                let output_ok = Ok::<_, ()>({
+                    crate::api::wallet::UaPqzPoolHandles::push_signer(
+                        &mut *api_that_guard,
+                        &*api_k_guard,
+                    );
+                })?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__wallet__UaPqzPoolHandles_set_auditor_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "UaPqzPoolHandles_set_auditor",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolHandles>,
+            >>::sse_decode(&mut deserializer);
+            let api_k = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzScopedKey>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_that_guard = None;
+                let mut api_k_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, true,
+                        ),
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_k, 1, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref_mut()),
+                        1 => api_k_guard = Some(api_k.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let mut api_that_guard = api_that_guard.unwrap();
+                let api_k_guard = api_k_guard.unwrap();
+                let output_ok = Ok::<_, ()>({
+                    crate::api::wallet::UaPqzPoolHandles::set_auditor(
+                        &mut *api_that_guard,
+                        &*api_k_guard,
+                    );
+                })?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__wallet__UaPqzPoolHandles_set_payment_kem_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "UaPqzPoolHandles_set_payment_kem",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolHandles>,
+            >>::sse_decode(&mut deserializer);
+            let api_k = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPaymentKemKey>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_that_guard = None;
+                let mut api_k_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, true,
+                        ),
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_k, 1, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref_mut()),
+                        1 => api_k_guard = Some(api_k.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let mut api_that_guard = api_that_guard.unwrap();
+                let api_k_guard = api_k_guard.unwrap();
+                let output_ok = Ok::<_, ()>({
+                    crate::api::wallet::UaPqzPoolHandles::set_payment_kem(
+                        &mut *api_that_guard,
+                        &*api_k_guard,
+                    );
+                })?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__wallet__UaPqzPoolHandles_set_pqz_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "UaPqzPoolHandles_set_pqz",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolHandles>,
+            >>::sse_decode(&mut deserializer);
+            let api_k = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzKey>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_that_guard = None;
+                let mut api_k_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, true,
+                        ),
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_k, 1, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref_mut()),
+                        1 => api_k_guard = Some(api_k.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let mut api_that_guard = api_that_guard.unwrap();
+                let api_k_guard = api_k_guard.unwrap();
+                let output_ok = Ok::<_, ()>({
+                    crate::api::wallet::UaPqzPoolHandles::set_pqz(
+                        &mut *api_that_guard,
+                        &*api_k_guard,
+                    );
+                })?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__wallet__UaPqzPoolHandles_set_ua_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "UaPqzPoolHandles_set_ua",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolHandles>,
+            >>::sse_decode(&mut deserializer);
+            let api_k = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaKey>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_that_guard = None;
+                let mut api_k_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, true,
+                        ),
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_k, 1, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref_mut()),
+                        1 => api_k_guard = Some(api_k.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let mut api_that_guard = api_that_guard.unwrap();
+                let api_k_guard = api_k_guard.unwrap();
+                let output_ok = Ok::<_, ()>({
+                    crate::api::wallet::UaPqzPoolHandles::set_ua(
+                        &mut *api_that_guard,
+                        &*api_k_guard,
+                    );
+                })?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__wallet__UaPqzPoolSpend_call_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "UaPqzPoolSpend_call",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolSpend>,
+            >>::sse_decode(&mut deserializer);
+            let api_cmd = <String>::sse_decode(&mut deserializer);
+            let api_request_json = <String>::sse_decode(&mut deserializer);
+            let api_h = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolHandles>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::ua::UAError>((move || {
+                    let mut api_that_guard = None;
+                    let mut api_h_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_that, 0, false,
+                            ),
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_h, 1, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                            1 => api_h_guard = Some(api_h.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_that_guard = api_that_guard.unwrap();
+                    let api_h_guard = api_h_guard.unwrap();
+                    let output_ok = crate::api::wallet::UaPqzPoolSpend::call(
+                        &*api_that_guard,
+                        api_cmd,
+                        api_request_json,
+                        &*api_h_guard,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__wallet__UaPqzPoolSpend_view_key_export_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "UaPqzPoolSpend_view_key_export",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolSpend>,
+            >>::sse_decode(&mut deserializer);
+            let api_request_json = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::ua::UAError>((move || {
+                    let mut api_that_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_that, 0, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_that_guard = api_that_guard.unwrap();
+                    let output_ok = crate::api::wallet::UaPqzPoolSpend::view_key_export(
+                        &*api_that_guard,
+                        api_request_json,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__wallet__UaPqzPoolView_call_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "UaPqzPoolView_call",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolView>,
+            >>::sse_decode(&mut deserializer);
+            let api_cmd = <String>::sse_decode(&mut deserializer);
+            let api_request_json = <String>::sse_decode(&mut deserializer);
+            let api_h = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolHandles>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::ua::UAError>((move || {
+                    let mut api_that_guard = None;
+                    let mut api_h_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_that, 0, false,
+                            ),
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_h, 1, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                            1 => api_h_guard = Some(api_h.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_that_guard = api_that_guard.unwrap();
+                    let api_h_guard = api_h_guard.unwrap();
+                    let output_ok = crate::api::wallet::UaPqzPoolView::call(
+                        &*api_that_guard,
+                        api_cmd,
+                        api_request_json,
+                        &*api_h_guard,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__wallet__UaPqzPoolView_view_key_export_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "UaPqzPoolView_view_key_export",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolView>,
+            >>::sse_decode(&mut deserializer);
+            let api_request_json = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::ua::UAError>((move || {
+                    let mut api_that_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_that, 0, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_that_guard = api_that_guard.unwrap();
+                    let output_ok = crate::api::wallet::UaPqzPoolView::view_key_export(
+                        &*api_that_guard,
+                        api_request_json,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__wallet__UaPqzScopedKey_pk_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "UaPqzScopedKey_pk",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzScopedKey>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok =
+                    Ok::<_, ()>(crate::api::wallet::UaPqzScopedKey::pk(&*api_that_guard))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__wallet__UaSeedBackup_challenge_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -3323,6 +3906,122 @@ fn wire__crate__api__wallet__UaWallet_pqz_key_impl(
                         &*api_that_guard,
                         api_account,
                         api_index,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__wallet__UaWallet_pqz_pool_spend_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "UaWallet_pqz_pool_spend",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaWallet>,
+            >>::sse_decode(&mut deserializer);
+            let api_ua = <Vec<u8>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::ua::UAError>((move || {
+                    let mut api_that_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_that, 0, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_that_guard = api_that_guard.unwrap();
+                    let output_ok =
+                        crate::api::wallet::UaWallet::pqz_pool_spend(&*api_that_guard, api_ua)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__wallet__UaWallet_pqz_pool_view_import_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "UaWallet_pqz_pool_view_import",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaWallet>,
+            >>::sse_decode(&mut deserializer);
+            let api_view_key = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SecretBytes>,
+            >>::sse_decode(&mut deserializer);
+            let api_request_json = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::ua::UAError>((move || {
+                    let mut api_that_guard = None;
+                    let mut api_view_key_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_that, 0, false,
+                            ),
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_view_key,
+                                1,
+                                false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                            1 => api_view_key_guard = Some(api_view_key.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_that_guard = api_that_guard.unwrap();
+                    let api_view_key_guard = api_view_key_guard.unwrap();
+                    let output_ok = crate::api::wallet::UaWallet::pqz_pool_view_import(
+                        &*api_that_guard,
+                        &*api_view_key_guard,
+                        api_request_json,
                     )?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -5919,6 +6618,125 @@ fn wire__crate__api__wallet__pqz_open_leaf_impl(
         },
     )
 }
+fn wire__crate__api__wallet__pqz_pool_call_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "pqz_pool_call",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_cmd = <String>::sse_decode(&mut deserializer);
+            let api_request_json = <String>::sse_decode(&mut deserializer);
+            let api_h = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolHandles>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::ua::UAError>((move || {
+                    let mut api_h_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_h, 0, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_h_guard = Some(api_h.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_h_guard = api_h_guard.unwrap();
+                    let output_ok = crate::api::wallet::pqz_pool_call(
+                        api_cmd,
+                        api_request_json,
+                        &*api_h_guard,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__wallet__pqz_pool_commands_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "pqz_pool_commands",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::wallet::pqz_pool_commands())?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__wallet__pqz_pool_handles_new_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "pqz_pool_handles_new",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::wallet::pqz_pool_handles_new())?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__ua__pqz_reg_message_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -7407,6 +8225,71 @@ fn wire__crate__api__wallet__wallet_pqz_key_version_impl(
         },
     )
 }
+fn wire__crate__api__wallet__wallet_pqz_scoped_key_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "wallet_pqz_scoped_key",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_w = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaWallet>,
+            >>::sse_decode(&mut deserializer);
+            let api_account = <i64>::sse_decode(&mut deserializer);
+            let api_index = <i64>::sse_decode(&mut deserializer);
+            let api_ua = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_kind = <u16>::sse_decode(&mut deserializer);
+            let api_chain_uid = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_token = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_version = <u64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::ua::UAError>((move || {
+                    let mut api_w_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_w, 0, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_w_guard = Some(api_w.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_w_guard = api_w_guard.unwrap();
+                    let output_ok = crate::api::wallet::wallet_pqz_scoped_key(
+                        &*api_w_guard,
+                        api_account,
+                        api_index,
+                        api_ua,
+                        api_kind,
+                        api_chain_uid,
+                        api_token,
+                        api_version,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__wallet__wallet_restore_backup_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -8052,6 +8935,18 @@ flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
     flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzKey>
 );
 flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
+    flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolHandles>
+);
+flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
+    flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolSpend>
+);
+flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
+    flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolView>
+);
+flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
+    flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzScopedKey>
+);
+flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
     flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaSeedBackup>
 );
 flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
@@ -8168,6 +9063,46 @@ impl SseDecode for UaPqzKey {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <RustOpaqueMoi<
             flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzKey>,
+        >>::sse_decode(deserializer);
+        return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
+    }
+}
+
+impl SseDecode for UaPqzPoolHandles {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <RustOpaqueMoi<
+            flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolHandles>,
+        >>::sse_decode(deserializer);
+        return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
+    }
+}
+
+impl SseDecode for UaPqzPoolSpend {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <RustOpaqueMoi<
+            flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolSpend>,
+        >>::sse_decode(deserializer);
+        return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
+    }
+}
+
+impl SseDecode for UaPqzPoolView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <RustOpaqueMoi<
+            flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolView>,
+        >>::sse_decode(deserializer);
+        return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
+    }
+}
+
+impl SseDecode for UaPqzScopedKey {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <RustOpaqueMoi<
+            flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzScopedKey>,
         >>::sse_decode(deserializer);
         return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
     }
@@ -8293,6 +9228,46 @@ impl SseDecode
 
 impl SseDecode
     for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzKey>>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <usize>::sse_decode(deserializer);
+        return decode_rust_opaque_moi(inner);
+    }
+}
+
+impl SseDecode
+    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolHandles>>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <usize>::sse_decode(deserializer);
+        return decode_rust_opaque_moi(inner);
+    }
+}
+
+impl SseDecode
+    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolSpend>>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <usize>::sse_decode(deserializer);
+        return decode_rust_opaque_moi(inner);
+    }
+}
+
+impl SseDecode
+    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolView>>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <usize>::sse_decode(deserializer);
+        return decode_rust_opaque_moi(inner);
+    }
+}
+
+impl SseDecode
+    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzScopedKey>>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -8599,6 +9574,15 @@ impl SseDecode for (UaPoolView, String) {
     }
 }
 
+impl SseDecode for (UaPqzPoolView, String) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_field0 = <UaPqzPoolView>::sse_decode(deserializer);
+        let mut var_field1 = <String>::sse_decode(deserializer);
+        return (var_field0, var_field1);
+    }
+}
+
 impl SseDecode for (UaWallet, UaSeedBackup) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -8864,142 +9848,176 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        46 => {
+        51 => wire__crate__api__wallet__UaPqzPoolSpend_call_impl(port, ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__wallet__UaPqzPoolSpend_view_key_export_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        53 => wire__crate__api__wallet__UaPqzPoolView_call_impl(port, ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__wallet__UaPqzPoolView_view_key_export_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        56 => {
             wire__crate__api__wallet__UaSeedBackup_challenge_impl(port, ptr, rust_vec_len, data_len)
         }
-        47 => wire__crate__api__wallet__UaSeedBackup_reveal_impl(port, ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__wallet__UaSeedBackup_take_impl(port, ptr, rust_vec_len, data_len),
-        49 => {
+        57 => wire__crate__api__wallet__UaSeedBackup_reveal_impl(port, ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__wallet__UaSeedBackup_take_impl(port, ptr, rust_vec_len, data_len),
+        59 => {
             wire__crate__api__wallet__UaWallet_bitcoin_key_impl(port, ptr, rust_vec_len, data_len)
         }
-        50 => wire__crate__api__wallet__UaWallet_discover_candidates_impl(
+        60 => wire__crate__api__wallet__UaWallet_discover_candidates_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        51 => wire__crate__api__wallet__UaWallet_export_pqz_leaf_raw_impl(
+        61 => wire__crate__api__wallet__UaWallet_export_pqz_leaf_raw_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        52 => {
+        62 => {
             wire__crate__api__wallet__UaWallet_imported_key_impl(port, ptr, rust_vec_len, data_len)
         }
-        53 => wire__crate__api__wallet__UaWallet_imported_ua_key_impl(
+        63 => wire__crate__api__wallet__UaWallet_imported_ua_key_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        54 => wire__crate__api__wallet__UaWallet_link_seal_impl(port, ptr, rust_vec_len, data_len),
-        58 => wire__crate__api__wallet__UaWallet_native_key_impl(port, ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__wallet__UaWallet_payment_kem_key_impl(
+        64 => wire__crate__api__wallet__UaWallet_link_seal_impl(port, ptr, rust_vec_len, data_len),
+        68 => wire__crate__api__wallet__UaWallet_native_key_impl(port, ptr, rust_vec_len, data_len),
+        69 => wire__crate__api__wallet__UaWallet_payment_kem_key_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        60 => {
+        70 => {
             wire__crate__api__wallet__UaWallet_polkadot_key_impl(port, ptr, rust_vec_len, data_len)
         }
-        61 => wire__crate__api__wallet__UaWallet_pool_spend_impl(port, ptr, rust_vec_len, data_len),
-        62 => wire__crate__api__wallet__UaWallet_pqz_key_impl(port, ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__wallet__UaWallet_ua_key_impl(port, ptr, rust_vec_len, data_len),
-        64 => wire__crate__api__wallet__UaWallet_zether_key_impl(port, ptr, rust_vec_len, data_len),
-        65 => wire__crate__api__wallet__UaZetherKey_call_impl(port, ptr, rust_vec_len, data_len),
-        66 => wire__crate__api__wallet__UaZetherKey_open_balance_cache_impl(
+        71 => wire__crate__api__wallet__UaWallet_pool_spend_impl(port, ptr, rust_vec_len, data_len),
+        72 => wire__crate__api__wallet__UaWallet_pqz_key_impl(port, ptr, rust_vec_len, data_len),
+        73 => wire__crate__api__wallet__UaWallet_pqz_pool_spend_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        67 => wire__crate__api__wallet__UaZetherKey_seal_balance_cache_impl(
+        74 => wire__crate__api__wallet__UaWallet_pqz_pool_view_import_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        71 => wire__crate__api__wallet__aead_open_impl(port, ptr, rust_vec_len, data_len),
-        72 => wire__crate__api__wallet__aead_seal_impl(port, ptr, rust_vec_len, data_len),
-        84 => wire__crate__api__wallet__hkdf_sha256_impl(port, ptr, rust_vec_len, data_len),
-        85 => wire__crate__api__wallet__hmac_sha256_impl(port, ptr, rust_vec_len, data_len),
-        97 => wire__crate__api__wallet__kem_encaps_impl(port, ptr, rust_vec_len, data_len),
-        98 => wire__crate__api__wallet__kem_ephemeral_impl(port, ptr, rust_vec_len, data_len),
-        103 => wire__crate__api__wallet__key_kem_key_impl(port, ptr, rust_vec_len, data_len),
-        104 => wire__crate__api__wallet__key_list_new_impl(port, ptr, rust_vec_len, data_len),
-        107 => wire__crate__api__wallet__link_session_new_impl(port, ptr, rust_vec_len, data_len),
-        119 => wire__crate__api__wallet__pool_call_impl(port, ptr, rust_vec_len, data_len),
-        120 => wire__crate__api__wallet__pool_commands_impl(port, ptr, rust_vec_len, data_len),
-        121 => wire__crate__api__wallet__pool_handles_new_impl(port, ptr, rust_vec_len, data_len),
-        122 => wire__crate__api__wallet__pool_keys_load_impl(port, ptr, rust_vec_len, data_len),
-        123 => wire__crate__api__wallet__pool_view_import_impl(port, ptr, rust_vec_len, data_len),
-        126 => wire__crate__api__wallet__pqz_check_impl(port, ptr, rust_vec_len, data_len),
-        127 => wire__crate__api__wallet__pqz_check_set_impl(port, ptr, rust_vec_len, data_len),
-        132 => wire__crate__api__wallet__pqz_open_leaf_impl(port, ptr, rust_vec_len, data_len),
-        134 => wire__crate__api__wallet__pqz_set_impl(port, ptr, rust_vec_len, data_len),
-        140 => wire__crate__api__wallet__registry_calldata_impl(port, ptr, rust_vec_len, data_len),
-        142 => wire__crate__api__wallet__seal_impl(port, ptr, rust_vec_len, data_len),
-        144 => wire__crate__api__wallet__seed_backup_verify_impl(port, ptr, rust_vec_len, data_len),
-        153 => wire__crate__api__wallet__uasig_impl(port, ptr, rust_vec_len, data_len),
-        155 => wire__crate__api__wallet__vault_enable_prf_impl(port, ptr, rust_vec_len, data_len),
-        156 => wire__crate__api__wallet__vault_needs_rewrap_impl(port, ptr, rust_vec_len, data_len),
-        157 => wire__crate__api__wallet__vault_rewrap_pin_impl(port, ptr, rust_vec_len, data_len),
-        158 => wire__crate__api__wallet__wallet_backup_seal_impl(port, ptr, rust_vec_len, data_len),
-        159 => wire__crate__api__wallet__wallet_export_pqz_leaf_raw_version_impl(
+        75 => wire__crate__api__wallet__UaWallet_ua_key_impl(port, ptr, rust_vec_len, data_len),
+        76 => wire__crate__api__wallet__UaWallet_zether_key_impl(port, ptr, rust_vec_len, data_len),
+        77 => wire__crate__api__wallet__UaZetherKey_call_impl(port, ptr, rust_vec_len, data_len),
+        78 => wire__crate__api__wallet__UaZetherKey_open_balance_cache_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        160 => wire__crate__api__wallet__wallet_from_link_impl(port, ptr, rust_vec_len, data_len),
-        161 => {
+        79 => wire__crate__api__wallet__UaZetherKey_seal_balance_cache_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        83 => wire__crate__api__wallet__aead_open_impl(port, ptr, rust_vec_len, data_len),
+        84 => wire__crate__api__wallet__aead_seal_impl(port, ptr, rust_vec_len, data_len),
+        96 => wire__crate__api__wallet__hkdf_sha256_impl(port, ptr, rust_vec_len, data_len),
+        97 => wire__crate__api__wallet__hmac_sha256_impl(port, ptr, rust_vec_len, data_len),
+        109 => wire__crate__api__wallet__kem_encaps_impl(port, ptr, rust_vec_len, data_len),
+        110 => wire__crate__api__wallet__kem_ephemeral_impl(port, ptr, rust_vec_len, data_len),
+        115 => wire__crate__api__wallet__key_kem_key_impl(port, ptr, rust_vec_len, data_len),
+        116 => wire__crate__api__wallet__key_list_new_impl(port, ptr, rust_vec_len, data_len),
+        119 => wire__crate__api__wallet__link_session_new_impl(port, ptr, rust_vec_len, data_len),
+        131 => wire__crate__api__wallet__pool_call_impl(port, ptr, rust_vec_len, data_len),
+        132 => wire__crate__api__wallet__pool_commands_impl(port, ptr, rust_vec_len, data_len),
+        133 => wire__crate__api__wallet__pool_handles_new_impl(port, ptr, rust_vec_len, data_len),
+        134 => wire__crate__api__wallet__pool_keys_load_impl(port, ptr, rust_vec_len, data_len),
+        135 => wire__crate__api__wallet__pool_view_import_impl(port, ptr, rust_vec_len, data_len),
+        138 => wire__crate__api__wallet__pqz_check_impl(port, ptr, rust_vec_len, data_len),
+        139 => wire__crate__api__wallet__pqz_check_set_impl(port, ptr, rust_vec_len, data_len),
+        144 => wire__crate__api__wallet__pqz_open_leaf_impl(port, ptr, rust_vec_len, data_len),
+        145 => wire__crate__api__wallet__pqz_pool_call_impl(port, ptr, rust_vec_len, data_len),
+        146 => wire__crate__api__wallet__pqz_pool_commands_impl(port, ptr, rust_vec_len, data_len),
+        147 => {
+            wire__crate__api__wallet__pqz_pool_handles_new_impl(port, ptr, rust_vec_len, data_len)
+        }
+        149 => wire__crate__api__wallet__pqz_set_impl(port, ptr, rust_vec_len, data_len),
+        155 => wire__crate__api__wallet__registry_calldata_impl(port, ptr, rust_vec_len, data_len),
+        157 => wire__crate__api__wallet__seal_impl(port, ptr, rust_vec_len, data_len),
+        159 => wire__crate__api__wallet__seed_backup_verify_impl(port, ptr, rust_vec_len, data_len),
+        168 => wire__crate__api__wallet__uasig_impl(port, ptr, rust_vec_len, data_len),
+        170 => wire__crate__api__wallet__vault_enable_prf_impl(port, ptr, rust_vec_len, data_len),
+        171 => wire__crate__api__wallet__vault_needs_rewrap_impl(port, ptr, rust_vec_len, data_len),
+        172 => wire__crate__api__wallet__vault_rewrap_pin_impl(port, ptr, rust_vec_len, data_len),
+        173 => wire__crate__api__wallet__wallet_backup_seal_impl(port, ptr, rust_vec_len, data_len),
+        174 => wire__crate__api__wallet__wallet_export_pqz_leaf_raw_version_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        175 => wire__crate__api__wallet__wallet_from_link_impl(port, ptr, rust_vec_len, data_len),
+        176 => {
             wire__crate__api__wallet__wallet_from_mnemonic_impl(port, ptr, rust_vec_len, data_len)
         }
-        162 => wire__crate__api__wallet__wallet_generate_impl(port, ptr, rust_vec_len, data_len),
-        163 => wire__crate__api__wallet__wallet_import_native_key_impl(
+        177 => wire__crate__api__wallet__wallet_generate_impl(port, ptr, rust_vec_len, data_len),
+        178 => wire__crate__api__wallet__wallet_import_native_key_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        164 => wire__crate__api__wallet__wallet_open_label_vault_impl(
+        179 => wire__crate__api__wallet__wallet_open_label_vault_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        165 => wire__crate__api__wallet__wallet_open_vault_impl(port, ptr, rust_vec_len, data_len),
-        166 => {
+        180 => wire__crate__api__wallet__wallet_open_vault_impl(port, ptr, rust_vec_len, data_len),
+        181 => {
             wire__crate__api__wallet__wallet_pqz_key_version_impl(port, ptr, rust_vec_len, data_len)
         }
-        167 => {
+        182 => {
+            wire__crate__api__wallet__wallet_pqz_scoped_key_impl(port, ptr, rust_vec_len, data_len)
+        }
+        183 => {
             wire__crate__api__wallet__wallet_restore_backup_impl(port, ptr, rust_vec_len, data_len)
         }
-        168 => wire__crate__api__wallet__wallet_restore_backup_over_impl(
+        184 => wire__crate__api__wallet__wallet_restore_backup_over_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        169 => wire__crate__api__wallet__wallet_restore_backup_rollback_impl(
+        185 => wire__crate__api__wallet__wallet_restore_backup_rollback_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        170 => wire__crate__api__wallet__wallet_seal_label_vault_impl(
+        186 => wire__crate__api__wallet__wallet_seal_label_vault_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        171 => wire__crate__api__wallet__wallet_seal_pq_key_impl(port, ptr, rust_vec_len, data_len),
-        172 => wire__crate__api__wallet__wallet_seal_vault_impl(port, ptr, rust_vec_len, data_len),
-        173 => wire__crate__api__wallet__wallet_unlock_impl(port, ptr, rust_vec_len, data_len),
-        174 => wire__crate__api__wallet__webauthn_assertion_impl(port, ptr, rust_vec_len, data_len),
-        175 => wire__crate__api__wallet__webauthn_challenge_impl(port, ptr, rust_vec_len, data_len),
+        187 => wire__crate__api__wallet__wallet_seal_pq_key_impl(port, ptr, rust_vec_len, data_len),
+        188 => wire__crate__api__wallet__wallet_seal_vault_impl(port, ptr, rust_vec_len, data_len),
+        189 => wire__crate__api__wallet__wallet_unlock_impl(port, ptr, rust_vec_len, data_len),
+        190 => wire__crate__api__wallet__webauthn_assertion_impl(port, ptr, rust_vec_len, data_len),
+        191 => wire__crate__api__wallet__webauthn_challenge_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -9039,76 +10057,90 @@ fn pde_ffi_dispatcher_sync_impl(
         36 => wire__crate__api__wallet__UaPoolHandles_set_ua_impl(ptr, rust_vec_len, data_len),
         37 => wire__crate__api__wallet__UaPoolHandles_set_zether_impl(ptr, rust_vec_len, data_len),
         44 => wire__crate__api__wallet__UaPqzKey_pk_impl(ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__wallet__UaWallet_lock_impl(ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__wallet__UaWallet_manifest_json_impl(ptr, rust_vec_len, data_len),
-        57 => {
+        46 => {
+            wire__crate__api__wallet__UaPqzPoolHandles_push_signer_impl(ptr, rust_vec_len, data_len)
+        }
+        47 => {
+            wire__crate__api__wallet__UaPqzPoolHandles_set_auditor_impl(ptr, rust_vec_len, data_len)
+        }
+        48 => wire__crate__api__wallet__UaPqzPoolHandles_set_payment_kem_impl(
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        49 => wire__crate__api__wallet__UaPqzPoolHandles_set_pqz_impl(ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__wallet__UaPqzPoolHandles_set_ua_impl(ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__wallet__UaPqzScopedKey_pk_impl(ptr, rust_vec_len, data_len),
+        65 => wire__crate__api__wallet__UaWallet_lock_impl(ptr, rust_vec_len, data_len),
+        66 => wire__crate__api__wallet__UaWallet_manifest_json_impl(ptr, rust_vec_len, data_len),
+        67 => {
             wire__crate__api__wallet__UaWallet_memory_protection_impl(ptr, rust_vec_len, data_len)
         }
-        68 => wire__crate__api__wallet__UaZetherKey_ua_id_impl(ptr, rust_vec_len, data_len),
-        69 => wire__crate__api__wallet__UaZetherKey_y_impl(ptr, rust_vec_len, data_len),
-        70 => wire__crate__api__wallet__abi_version_impl(ptr, rust_vec_len, data_len),
-        73 => wire__crate__api__ua__canonical_id_impl(ptr, rust_vec_len, data_len),
-        74 => wire__crate__api__ua__chain_key_hash_impl(ptr, rust_vec_len, data_len),
-        75 => wire__crate__api__ua__create_public_wraps_calldata_impl(ptr, rust_vec_len, data_len),
-        76 => wire__crate__api__ua__decode_created_public_wraps_impl(ptr, rust_vec_len, data_len),
-        77 => wire__crate__api__ua__decode_public_wraps_impl(ptr, rust_vec_len, data_len),
-        78 => wire__crate__api__ua__derive_ua_impl(ptr, rust_vec_len, data_len),
-        79 => wire__crate__api__ua__encode_msig_impl(ptr, rust_vec_len, data_len),
-        80 => wire__crate__api__wallet__features_impl(ptr, rust_vec_len, data_len),
-        81 => wire__crate__api__ua__governance_bit_impl(ptr, rust_vec_len, data_len),
-        82 => wire__crate__api__ua__group_tag_impl(ptr, rust_vec_len, data_len),
-        83 => wire__crate__api__ua__group_tag_string_impl(ptr, rust_vec_len, data_len),
-        86 => wire__crate__api__ua__holder_pop_message_impl(ptr, rust_vec_len, data_len),
-        87 => wire__crate__api__ua__holder_pop_message_with_impl(ptr, rust_vec_len, data_len),
-        88 => wire__crate__api__ua__id_display_impl(ptr, rust_vec_len, data_len),
-        89 => wire__crate__api__ua__in_native_space_impl(ptr, rust_vec_len, data_len),
-        90 => wire__crate__api__ua__is_member_impl(ptr, rust_vec_len, data_len),
-        91 => wire__crate__api__ua__is_native_impl(ptr, rust_vec_len, data_len),
-        92 => wire__crate__api__ua__is_portable_purpose_impl(ptr, rust_vec_len, data_len),
-        93 => wire__crate__api__ua__is_pqz_holder_impl(ptr, rust_vec_len, data_len),
-        94 => wire__crate__api__ua__is_signing_impl(ptr, rust_vec_len, data_len),
-        95 => wire__crate__api__ua__is_zether_impl(ptr, rust_vec_len, data_len),
-        96 => wire__crate__api__ua__keccak256_impl(ptr, rust_vec_len, data_len),
-        99 => wire__crate__api__ua__kem_record_digest_impl(ptr, rust_vec_len, data_len),
-        100 => wire__crate__api__ua__kem_record_hash_impl(ptr, rust_vec_len, data_len),
-        101 => wire__crate__api__ua__kem_record_message_impl(ptr, rust_vec_len, data_len),
-        102 => wire__crate__api__ua__key_hash_of_impl(ptr, rust_vec_len, data_len),
-        105 => wire__crate__api__ua__kind_info_impl(ptr, rust_vec_len, data_len),
-        106 => wire__crate__api__ua__kind_tag_string_impl(ptr, rust_vec_len, data_len),
-        108 => wire__crate__api__wallet__live_handles_impl(ptr, rust_vec_len, data_len),
-        109 => wire__crate__api__ua__member_digest_impl(ptr, rust_vec_len, data_len),
-        110 => wire__crate__api__ua__membership_digest_impl(ptr, rust_vec_len, data_len),
-        111 => wire__crate__api__ua__meta_pay_id_impl(ptr, rust_vec_len, data_len),
-        112 => wire__crate__api__ua__msg_tag_impl(ptr, rust_vec_len, data_len),
-        113 => wire__crate__api__ua__msig_pqz_eligible_impl(ptr, rust_vec_len, data_len),
-        114 => wire__crate__api__ua__msig_pqz_eligible_with_impl(ptr, rust_vec_len, data_len),
-        115 => wire__crate__api__ua__msig_update_impl(ptr, rust_vec_len, data_len),
-        116 => wire__crate__api__ua__native_id_impl(ptr, rust_vec_len, data_len),
-        117 => wire__crate__api__wallet__native_networks_impl(ptr, rust_vec_len, data_len),
-        118 => wire__crate__api__ua__pay_digest_impl(ptr, rust_vec_len, data_len),
-        124 => wire__crate__api__ua__portable_domain_separator_impl(ptr, rust_vec_len, data_len),
-        125 => wire__crate__api__ua__portable_record_digest_impl(ptr, rust_vec_len, data_len),
-        128 => wire__crate__api__ua__pqz_key_digest_impl(ptr, rust_vec_len, data_len),
-        129 => wire__crate__api__ua__pqz_key_record_digest_impl(ptr, rust_vec_len, data_len),
-        130 => wire__crate__api__ua__pqz_key_record_message_impl(ptr, rust_vec_len, data_len),
-        131 => wire__crate__api__ua__pqz_key_record_message_with_impl(ptr, rust_vec_len, data_len),
-        133 => wire__crate__api__ua__pqz_reg_message_impl(ptr, rust_vec_len, data_len),
-        135 => wire__crate__api__ua__public_wrap_address_impl(ptr, rust_vec_len, data_len),
-        136 => wire__crate__api__ua__purpose_tag_impl(ptr, rust_vec_len, data_len),
-        137 => wire__crate__api__ua__purpose_tag_v_impl(ptr, rust_vec_len, data_len),
-        138 => wire__crate__api__ua__registration_args_impl(ptr, rust_vec_len, data_len),
-        139 => wire__crate__api__ua__registration_digest_impl(ptr, rust_vec_len, data_len),
-        141 => wire__crate__api__ua__replayed_member_sig_impl(ptr, rust_vec_len, data_len),
-        143 => wire__crate__api__wallet__secret_alloc_impl(ptr, rust_vec_len, data_len),
-        145 => wire__crate__api__ua__service_pull_impl(ptr, rust_vec_len, data_len),
-        146 => wire__crate__api__ua__set_kem_key_args_impl(ptr, rust_vec_len, data_len),
-        147 => wire__crate__api__ua__set_pqz_key_args_impl(ptr, rust_vec_len, data_len),
-        148 => wire__crate__api__ua__tag_impl(ptr, rust_vec_len, data_len),
-        149 => wire__crate__api__ua__ua_auth_digest_impl(ptr, rust_vec_len, data_len),
-        150 => wire__crate__api__ua__ua_auth_domain_separator_impl(ptr, rust_vec_len, data_len),
-        151 => wire__crate__api__ua__ua_message_impl(ptr, rust_vec_len, data_len),
-        152 => wire__crate__api__ua__ua_of_impl(ptr, rust_vec_len, data_len),
-        154 => wire__crate__api__ua__validate_key_data_impl(ptr, rust_vec_len, data_len),
+        80 => wire__crate__api__wallet__UaZetherKey_ua_id_impl(ptr, rust_vec_len, data_len),
+        81 => wire__crate__api__wallet__UaZetherKey_y_impl(ptr, rust_vec_len, data_len),
+        82 => wire__crate__api__wallet__abi_version_impl(ptr, rust_vec_len, data_len),
+        85 => wire__crate__api__ua__canonical_id_impl(ptr, rust_vec_len, data_len),
+        86 => wire__crate__api__ua__chain_key_hash_impl(ptr, rust_vec_len, data_len),
+        87 => wire__crate__api__ua__create_public_wraps_calldata_impl(ptr, rust_vec_len, data_len),
+        88 => wire__crate__api__ua__decode_created_public_wraps_impl(ptr, rust_vec_len, data_len),
+        89 => wire__crate__api__ua__decode_public_wraps_impl(ptr, rust_vec_len, data_len),
+        90 => wire__crate__api__ua__derive_ua_impl(ptr, rust_vec_len, data_len),
+        91 => wire__crate__api__ua__encode_msig_impl(ptr, rust_vec_len, data_len),
+        92 => wire__crate__api__wallet__features_impl(ptr, rust_vec_len, data_len),
+        93 => wire__crate__api__ua__governance_bit_impl(ptr, rust_vec_len, data_len),
+        94 => wire__crate__api__ua__group_tag_impl(ptr, rust_vec_len, data_len),
+        95 => wire__crate__api__ua__group_tag_string_impl(ptr, rust_vec_len, data_len),
+        98 => wire__crate__api__ua__holder_pop_message_impl(ptr, rust_vec_len, data_len),
+        99 => wire__crate__api__ua__holder_pop_message_with_impl(ptr, rust_vec_len, data_len),
+        100 => wire__crate__api__ua__id_display_impl(ptr, rust_vec_len, data_len),
+        101 => wire__crate__api__ua__in_native_space_impl(ptr, rust_vec_len, data_len),
+        102 => wire__crate__api__ua__is_member_impl(ptr, rust_vec_len, data_len),
+        103 => wire__crate__api__ua__is_native_impl(ptr, rust_vec_len, data_len),
+        104 => wire__crate__api__ua__is_portable_purpose_impl(ptr, rust_vec_len, data_len),
+        105 => wire__crate__api__ua__is_pqz_holder_impl(ptr, rust_vec_len, data_len),
+        106 => wire__crate__api__ua__is_signing_impl(ptr, rust_vec_len, data_len),
+        107 => wire__crate__api__ua__is_zether_impl(ptr, rust_vec_len, data_len),
+        108 => wire__crate__api__ua__keccak256_impl(ptr, rust_vec_len, data_len),
+        111 => wire__crate__api__ua__kem_record_digest_impl(ptr, rust_vec_len, data_len),
+        112 => wire__crate__api__ua__kem_record_hash_impl(ptr, rust_vec_len, data_len),
+        113 => wire__crate__api__ua__kem_record_message_impl(ptr, rust_vec_len, data_len),
+        114 => wire__crate__api__ua__key_hash_of_impl(ptr, rust_vec_len, data_len),
+        117 => wire__crate__api__ua__kind_info_impl(ptr, rust_vec_len, data_len),
+        118 => wire__crate__api__ua__kind_tag_string_impl(ptr, rust_vec_len, data_len),
+        120 => wire__crate__api__wallet__live_handles_impl(ptr, rust_vec_len, data_len),
+        121 => wire__crate__api__ua__member_digest_impl(ptr, rust_vec_len, data_len),
+        122 => wire__crate__api__ua__membership_digest_impl(ptr, rust_vec_len, data_len),
+        123 => wire__crate__api__ua__meta_pay_id_impl(ptr, rust_vec_len, data_len),
+        124 => wire__crate__api__ua__msg_tag_impl(ptr, rust_vec_len, data_len),
+        125 => wire__crate__api__ua__msig_pqz_eligible_impl(ptr, rust_vec_len, data_len),
+        126 => wire__crate__api__ua__msig_pqz_eligible_with_impl(ptr, rust_vec_len, data_len),
+        127 => wire__crate__api__ua__msig_update_impl(ptr, rust_vec_len, data_len),
+        128 => wire__crate__api__ua__native_id_impl(ptr, rust_vec_len, data_len),
+        129 => wire__crate__api__wallet__native_networks_impl(ptr, rust_vec_len, data_len),
+        130 => wire__crate__api__ua__pay_digest_impl(ptr, rust_vec_len, data_len),
+        136 => wire__crate__api__ua__portable_domain_separator_impl(ptr, rust_vec_len, data_len),
+        137 => wire__crate__api__ua__portable_record_digest_impl(ptr, rust_vec_len, data_len),
+        140 => wire__crate__api__ua__pqz_key_digest_impl(ptr, rust_vec_len, data_len),
+        141 => wire__crate__api__ua__pqz_key_record_digest_impl(ptr, rust_vec_len, data_len),
+        142 => wire__crate__api__ua__pqz_key_record_message_impl(ptr, rust_vec_len, data_len),
+        143 => wire__crate__api__ua__pqz_key_record_message_with_impl(ptr, rust_vec_len, data_len),
+        148 => wire__crate__api__ua__pqz_reg_message_impl(ptr, rust_vec_len, data_len),
+        150 => wire__crate__api__ua__public_wrap_address_impl(ptr, rust_vec_len, data_len),
+        151 => wire__crate__api__ua__purpose_tag_impl(ptr, rust_vec_len, data_len),
+        152 => wire__crate__api__ua__purpose_tag_v_impl(ptr, rust_vec_len, data_len),
+        153 => wire__crate__api__ua__registration_args_impl(ptr, rust_vec_len, data_len),
+        154 => wire__crate__api__ua__registration_digest_impl(ptr, rust_vec_len, data_len),
+        156 => wire__crate__api__ua__replayed_member_sig_impl(ptr, rust_vec_len, data_len),
+        158 => wire__crate__api__wallet__secret_alloc_impl(ptr, rust_vec_len, data_len),
+        160 => wire__crate__api__ua__service_pull_impl(ptr, rust_vec_len, data_len),
+        161 => wire__crate__api__ua__set_kem_key_args_impl(ptr, rust_vec_len, data_len),
+        162 => wire__crate__api__ua__set_pqz_key_args_impl(ptr, rust_vec_len, data_len),
+        163 => wire__crate__api__ua__tag_impl(ptr, rust_vec_len, data_len),
+        164 => wire__crate__api__ua__ua_auth_digest_impl(ptr, rust_vec_len, data_len),
+        165 => wire__crate__api__ua__ua_auth_domain_separator_impl(ptr, rust_vec_len, data_len),
+        166 => wire__crate__api__ua__ua_message_impl(ptr, rust_vec_len, data_len),
+        167 => wire__crate__api__ua__ua_of_impl(ptr, rust_vec_len, data_len),
+        169 => wire__crate__api__ua__validate_key_data_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -9261,6 +10293,66 @@ impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<
 
 impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<UaPqzKey>> for UaPqzKey {
     fn into_into_dart(self) -> FrbWrapper<UaPqzKey> {
+        self.into()
+    }
+}
+
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<UaPqzPoolHandles> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0)
+            .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<UaPqzPoolHandles> {}
+
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<UaPqzPoolHandles>> for UaPqzPoolHandles {
+    fn into_into_dart(self) -> FrbWrapper<UaPqzPoolHandles> {
+        self.into()
+    }
+}
+
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<UaPqzPoolSpend> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0)
+            .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<UaPqzPoolSpend> {}
+
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<UaPqzPoolSpend>> for UaPqzPoolSpend {
+    fn into_into_dart(self) -> FrbWrapper<UaPqzPoolSpend> {
+        self.into()
+    }
+}
+
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<UaPqzPoolView> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0)
+            .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<UaPqzPoolView> {}
+
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<UaPqzPoolView>> for UaPqzPoolView {
+    fn into_into_dart(self) -> FrbWrapper<UaPqzPoolView> {
+        self.into()
+    }
+}
+
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<UaPqzScopedKey> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0)
+            .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<UaPqzScopedKey> {}
+
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<UaPqzScopedKey>> for UaPqzScopedKey {
+    fn into_into_dart(self) -> FrbWrapper<UaPqzScopedKey> {
         self.into()
     }
 }
@@ -9615,6 +10707,34 @@ impl SseEncode for UaPqzKey {
     }
 }
 
+impl SseEncode for UaPqzPoolHandles {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolHandles>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
+    }
+}
+
+impl SseEncode for UaPqzPoolSpend {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolSpend>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
+    }
+}
+
+impl SseEncode for UaPqzPoolView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolView>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
+    }
+}
+
+impl SseEncode for UaPqzScopedKey {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzScopedKey>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
+    }
+}
+
 impl SseEncode for UaSeedBackup {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -9735,6 +10855,50 @@ impl SseEncode
 
 impl SseEncode
     for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzKey>>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        let (ptr, size) = self.sse_encode_raw();
+        <usize>::sse_encode(ptr, serializer);
+        <i32>::sse_encode(size, serializer);
+    }
+}
+
+impl SseEncode
+    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolHandles>>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        let (ptr, size) = self.sse_encode_raw();
+        <usize>::sse_encode(ptr, serializer);
+        <i32>::sse_encode(size, serializer);
+    }
+}
+
+impl SseEncode
+    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolSpend>>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        let (ptr, size) = self.sse_encode_raw();
+        <usize>::sse_encode(ptr, serializer);
+        <i32>::sse_encode(size, serializer);
+    }
+}
+
+impl SseEncode
+    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolView>>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        let (ptr, size) = self.sse_encode_raw();
+        <usize>::sse_encode(ptr, serializer);
+        <i32>::sse_encode(size, serializer);
+    }
+}
+
+impl SseEncode
+    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzScopedKey>>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -9986,6 +11150,14 @@ impl SseEncode for (UaPoolView, String) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <UaPoolView>::sse_encode(self.0, serializer);
+        <String>::sse_encode(self.1, serializer);
+    }
+}
+
+impl SseEncode for (UaPqzPoolView, String) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <UaPqzPoolView>::sse_encode(self.0, serializer);
         <String>::sse_encode(self.1, serializer);
     }
 }
@@ -10299,6 +11471,62 @@ mod io {
     }
 
     #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_scaas_ua_frb_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolHandles(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolHandles>>::increment_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_scaas_ua_frb_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolHandles(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolHandles>>::decrement_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_scaas_ua_frb_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolSpend(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolSpend>>::increment_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_scaas_ua_frb_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolSpend(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolSpend>>::decrement_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_scaas_ua_frb_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolView(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolView>>::increment_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_scaas_ua_frb_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolView(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolView>>::decrement_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_scaas_ua_frb_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzScopedKey(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzScopedKey>>::increment_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_scaas_ua_frb_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzScopedKey(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzScopedKey>>::decrement_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_scaas_ua_frb_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaSeedBackup(
         ptr: *const std::ffi::c_void,
     ) {
@@ -10503,6 +11731,62 @@ mod web {
         ptr: *const std::ffi::c_void,
     ) {
         MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzKey>>::decrement_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolHandles(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolHandles>>::increment_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolHandles(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolHandles>>::decrement_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolSpend(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolSpend>>::increment_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolSpend(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolSpend>>::decrement_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolView(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolView>>::increment_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzPoolView(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolView>>::decrement_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzScopedKey(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzScopedKey>>::increment_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerUaPqzScopedKey(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzScopedKey>>::decrement_strong_count(ptr as _);
     }
 
     #[wasm_bindgen]

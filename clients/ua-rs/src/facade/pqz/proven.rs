@@ -520,6 +520,7 @@ fn shape(d: &[u8]) -> Result<(Tail, Entry)> {
             aud,
             entry_ref: [0; 32],
             kv_a,
+            epoch: None,
         },
     ))
 }
@@ -1848,6 +1849,7 @@ mod tests {
                         m,
                         aud,
                         entry_ref: [0; 32],
+                        epoch: None,
                         kv_a: None,
                     };
                     e.r[..16].copy_from_slice(&h(&r["salt"]));

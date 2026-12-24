@@ -1621,7 +1621,7 @@
       "kind": "gov_router",
       "fresh": true,
       "gas": 282000,
-      "measured": 281641,
+      "measured": 281663,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfMinAmt_fresh_pqz_reg",
       "ua_extra": {
         "gas": 1000,
@@ -1630,7 +1630,7 @@
       },
       "regular": {
         "gas": 86000,
-        "measured": 85801,
+        "measured": 85823,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfMinAmt_fresh_pqz_reg_regular"
       }
     },
@@ -1639,7 +1639,7 @@
       "kind": "gov_router",
       "fresh": false,
       "gas": 184000,
-      "measured": 183721,
+      "measured": 183743,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfMinAmt_used_pqz_reg",
       "ua_extra": {
         "gas": 1000,
@@ -1648,7 +1648,7 @@
       },
       "regular": {
         "gas": 86000,
-        "measured": 85801,
+        "measured": 85823,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfMinAmt_used_pqz_reg_regular"
       }
     },
@@ -2095,11 +2095,11 @@
       "kind": "gov_router",
       "fresh": true,
       "gas": 297000,
-      "measured": 296591,
+      "measured": 296569,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetTaxAccountOf_fresh_pqz_reg",
       "regular": {
         "gas": 101000,
-        "measured": 100751,
+        "measured": 100729,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetTaxAccountOf_fresh_pqz_reg_regular"
       }
     },
@@ -2108,11 +2108,11 @@
       "kind": "gov_router",
       "fresh": false,
       "gas": 199000,
-      "measured": 198671,
+      "measured": 198649,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetTaxAccountOf_used_pqz_reg",
       "regular": {
         "gas": 101000,
-        "measured": 100751,
+        "measured": 100729,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetTaxAccountOf_used_pqz_reg_regular"
       }
     },

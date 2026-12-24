@@ -578,7 +578,7 @@ impl UaKey {
     /// for a shown term that differs, a key of another UA or not this wallet's own key of `(ua, family, version)` (review
     /// cx-F-2, ZAP-0054: registration's own-key check; another seed's key for the same UA is no key this UA can recover),
     /// or a key handle with no UA (a MuSig2 participant, a `bls12381-multi` member: their group signs,
-    /// `sign_group_kem_record` under feature `zether`).
+    /// `sign_group_kem_record` under either pool feature).
     pub fn sign_payment_kem_record(
         &self,
         key: &PaymentKemKey,

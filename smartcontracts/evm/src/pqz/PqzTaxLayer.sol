@@ -11,10 +11,14 @@ import {IPqzTaxedPayment} from "./IPqzTaxedPayment.sol";
 import {PqzCore} from "./PqzCore.sol";
 import {PqzTaxLib} from "./PqzTaxLib.sol";
 import {PqzPoolLayer} from "./pool/PqzPoolLayer.sol";
+import {PqzPoolTaxLib} from "./pool/PqzPoolTaxLib.sol";
+import {IPqzPoolTax} from "./pool/IPqzPoolTax.sol";
+import {PqzPoolPayWithTax, PqzPoolTaxOutput} from "./pool/PqzPoolTypes.sol";
 
 /// @title The taxed confidential payment's layer of the kinds 12 and 13 (spec 2026-12-22-pqz-taxed-payment.md §5, PTX-0030 to
 ///        PTX-0035): the bodies the generated module `R` entries call (`script/modules/add_conf_pay.py`); the payment itself is
-///        `PqzTaxLib`'s, the comparison with the terms in force `ConfTaxLib`'s. **UNAUDITED.**
+///        `PqzTaxLib`'s, the comparison with the terms in force `ConfTaxLib`'s. Also the pool's taxed payment (spec
+///        2026-12-22-pqz-pool-taxed-payment.md §7, module `O`, `add_pool_tax.py`), over `PqzPoolTaxLib`. **UNAUDITED.**
 abstract contract PqzTaxLayer is PqzPoolLayer {
     /// @dev `mtxConfidentialPayWithTax(UAEnvelope, PqzPayWithTaxArgs, bytes, UASig, bytes, UASig, PqzSignedVerdict)`'s selector,
     ///      declared on the faces (`PqzTax.t.sol` reads it from the ABI): refused in the batches as the direct form is.
@@ -83,6 +87,87 @@ abstract contract PqzTaxLayer is PqzPoolLayer {
         ConfTaxLib.requireTerms(p);
     }
 
+    // ------------------------------------------------------------------ the pool's taxed payment (PPX-0040 to PPX-0045)
+
+    /// @notice PPX-0042, in its order: the pool's common checks; `PqzPoolTaxLib.check` (the record, a live class with feature 23
+    ///         not read, the terms in force for the record's recipient, the parties and their keys); the fee-leg seat of the tax
+    ///         account and of the fee payee at every payment, then the untaxed step B's own read of the payee and of `feeB`'s
+    ///         recipient (`_deferred`); the output's shape and op 17's proof or verdict; the effects, and `feeB` out of
+    ///         `SHIELD_POOL` as step B pays it. No `PAUSE` read.
+    function _mtxPoolPayWithTaxBody(
+        PqzPoolPayWithTax calldata b,
+        PqzPoolTaxOutput calldata,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) internal {
+        _poolCommon(b.chainUid, b.token, b.validUntilBlock);
+        bytes memory st = _poolTaxLib(PqzPoolTaxLib.check.selector);
+        (bytes32 payee, uint64 feeB) = (0, 0);
+        assembly ("memory-safe") {
+            payee := mload(add(st, 0x20))
+            feeB := mload(add(st, 0x40)) // a `uint64` as the linked library's own encoder wrote it
+        }
+        _regName(b.taxAccount);
+        _regName(b.feePayee);
+        bool r = _deferred(payee, true, b.feeRecipient, feeB);
+        st = _poolTaxLib(PqzPoolTaxLib.statement.selector);
+        assembly ("memory-safe") {
+            st := add(st, 0x40) // the ABI's `bytes` inside the answer: its length word follows the offset word
+        }
+        _poolVerify(PqzPoolTaxLib.OP, st, proof, pqzVerdict);
+        _poolTaxLib(PqzPoolTaxLib.spend.selector);
+        _payFee(b.nullifier, b.feeRecipient, feeB, payee, r);
+    }
+
+    /// @dev This call's calldata under `PqzPoolTaxLib`'s entry `sel`, whose arguments are the first ones of the entry's own ABI
+    ///      (`b`, `out`), by DELEGATECALL (`_lib`'s form, with the answer returned): nothing is encoded again, and the copy of
+    ///      the calldata is no allocation, so three calls cost its memory once. A refusal is this call's.
+    function _poolTaxLib(bytes4 sel) private returns (bytes memory r) {
+        address lib = address(PqzPoolTaxLib);
+        assembly ("memory-safe") {
+            r := mload(0x40)
+            mstore(r, sel)
+            calldatacopy(add(r, 4), 4, sub(calldatasize(), 4))
+            let ok := delegatecall(gas(), lib, r, calldatasize(), 0, 0)
+            let n := returndatasize()
+            if iszero(ok) {
+                returndatacopy(r, 0, n)
+                revert(r, n)
+            }
+            mstore(r, n)
+            returndatacopy(add(r, 0x20), 0, n)
+            mstore(0x40, and(add(add(r, n), 0x3f), not(0x1f)))
+        }
+    }
+
+    function _poolPayWithTaxStatementBody(PqzPoolPayWithTax calldata, PqzPoolTaxOutput calldata)
+        internal
+        view
+        returns (bytes memory)
+    {
+        _poolOn();
+        _lib(address(PqzPoolTaxLib), PqzPoolTaxLib.statement.selector);
+    }
+
+    function _poolTaxPsidBody() internal view returns (bytes32) {
+        return PqzPoolTaxLib.psid();
+    }
+
+    function _poolPsidOf(uint8 op) internal view virtual override returns (bytes32) {
+        return op == PqzPoolTaxLib.OP ? PqzPoolTaxLib.psid() : super._poolPsidOf(op);
+    }
+
+    /// @dev PPX-0044: a taxed pool payout's blob has no sender object, so `R` is read by its record; every other entry as built.
+    function _transferCiphertextHashBody(bytes32 entryRef) internal view virtual override returns (bytes32) {
+        bytes memory r = PqzPoolTaxLib.entryR(entryRef);
+        return r.length != 0 ? keccak256(r) : super._transferCiphertextHashBody(entryRef);
+    }
+
+    function _transferEntryBody(bytes32 entryRef) internal view virtual override returns (bytes memory) {
+        bytes memory r = PqzPoolTaxLib.entryR(entryRef);
+        return r.length != 0 ? r : super._transferEntryBody(entryRef);
+    }
+
     // ------------------------------------------------------------------ views
 
     function _taxStatementBody(IPqzTaxedPayment.PqzPayWithTaxArgs calldata t, bytes32 binding)
@@ -118,7 +203,7 @@ abstract contract PqzTaxLayer is PqzPoolLayer {
     }
 
     function _batchable(bytes4 sel) internal view virtual override returns (bool) {
-        return sel != PAY_WITH_TAX_TWIN && super._batchable(sel);
+        return sel != PAY_WITH_TAX_TWIN && sel != IPqzPoolTax.mtxPoolPayWithTax.selector && super._batchable(sel);
     }
 
     /// @dev The base kind's list and the taxed payment, `ABSOLUTE`.

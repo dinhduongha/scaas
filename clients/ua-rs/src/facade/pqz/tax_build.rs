@@ -13,7 +13,7 @@ use crate::pqz3k::{opening_memo_hash, single_key_of, Refused};
 use crate::tax::{payment_class, FeeLeg, StatedTax, TaxClass, TaxRefusal, TaxedAmounts};
 use crate::ua_portable::UASig;
 use crate::wallet::{
-    confirmed, one_store, scaas_typed_data, ua_sig_tax, Expect, Signer, StoreId, TypedData,
+    confirmed, one_store, scaas_typed_data, ua_sig_checked, Expect, Signer, StoreId, TypedData,
 };
 use pqz_ffi::stmt::tax::{parse_tax, Tax, TaxBlock, TAX_BLOCK_BYTES};
 use pqz_ffi::stmt::HEADER_BYTES;
@@ -643,7 +643,8 @@ impl ProvenTax {
             return Err(Error::Argument.into());
         }
         let digest = confirmed(&td, &shown.expect())?;
-        Ok(ua_sig_tax(key, &digest)?)
+        let purpose = crate::pqz_tax_auth_purpose_tag();
+        Ok(ua_sig_checked(&purpose, key, None, &digest)?)
     }
 }
 
