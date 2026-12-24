@@ -2109,10 +2109,13 @@ terms and the parties: with them in the module it was over the module size line.
 job kind is Part P's. The gas rows are pinned in `PqzPoolTaxGas.t.sol`, not in `pqz-pool-gas/<set>.json`
 (`runs/2026-12-22-pqz-pool-tax-group.txt`). One mutant list of five, `TAX_TASK=PC6`.
 
-**Not done of PC1 to PC6:** the scripted entries (`PqzPoolEntriesFixture.t.sol`, `pqz-pool-vectors entries`, `pool_entries.rs`)
-and with them the final state of the files the gate reads, so the gate is not asked for; `PqzPoolTaxInvariants.t.sol`; of
-the `test_between_*` cases those of the revoked verifier, all class ids used, no holder and no administrator, and the open
-setters; the node's e2e deploy on anvil; the other sets (`ci-full`).
+**Built after it (2026-12-24):** the scripted entries at `n2304-kmax4096` (six taxed tokens in `entries-fixture.json`, the stage
+`pqz-pool-vectors entries`, `pool_entries.rs`, landed by `PqzPoolTaxRows.t.sol`); `PqzPoolTaxInvariants.t.sol`; the four
+`test_between_*` cases left (the revoked verifier, all class ids used, no holder and no administrator, the open setters);
+`deploy.sh` and the kind 13 release on anvil with `PqzPoolTaxLib`. A second mutant list of five, `TAX_TASK=PC6b`.
+
+**Not done of PC1 to PC6:** the scripted taxed tokens and the pool gas pins at the other sets (`ci-full`); a taxed proof through
+the verifier service on anvil (Task B2); the gate request (the owner's push).
 
 ### Task PD0: The built holder check never turns a credit it cannot parse into a skip
 

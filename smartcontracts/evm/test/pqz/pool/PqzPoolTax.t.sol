@@ -8,6 +8,8 @@ import {nid} from "../../helpers/Ids.sol";
 import {IMetaTx} from "../../../src/metatx/IMetaTx.sol";
 import {noVerdict} from "../helpers/PqzVerdicts.sol";
 import {GovernanceBits} from "../../../src/governance/GovernanceBits.sol";
+import {IAdmin} from "../../../src/governance/IAdmin.sol";
+import {IGovernance} from "../../../src/governance/IGovernance.sol";
 import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
 import {IOpenFactory} from "../../../src/factory/IOpenFactory.sol";
 import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
@@ -334,6 +336,212 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         _mockOp(11, 1);
         _pool().mtxPoolWithdrawStepB(b, o, PROOF, noVerdict());
         assertTrue(_consumed(4));
+    }
+
+    /// PTX-0009 after the disable of feature 23: the holders of 34 and 33 still remap the seller and lower a floor, unannounced
+    /// before it; each old proof is refused by its own name and a new one lands. The class setter stays closed.
+    function test_between_featureDisabled_otherSettersOpen() public {
+        _stepA(2, 0);
+        _stepA(3, 0);
+        _disableTax();
+        bytes32 c = _uid();
+        IConfidentialTax t = _t();
+        Pay memory p = _pp(false, true, true, 2);
+        vm.prank(minter34);
+        t.setTaxAccountOf(bob, more[2], c);
+        _refusedP(p, abi.encodeWithSelector(IConfidentialTax.TaxAccountMismatch.selector, more[2], carol));
+        p.b.taxAccount = more[2];
+        uint64 n = tok.pqzAccount(more[2], 0).pendingCount;
+        address main = _mainOf(_landP(p));
+        assertEq(tok.pqzAccount(more[2], 0).pendingCount, n + 1, "the remapped account credited");
+        _slot(more[2], main, 16, 16 + PqzCt.PKP + 32 + 2 * PqzCt.VP);
+
+        p = _pp(false, true, true, 3);
+        p.b.taxAccount = more[2];
+        vm.prank(minter34);
+        t.setConfFeeFloors(9_000, 0, c);
+        _refusedP(p, _err(IConfidentialTax.FeeFloorMismatch.selector));
+        p.b.feeRateLo = 9_000;
+        _landP(p);
+
+        vm.prank(issuer);
+        vm.expectRevert(abi.encodeWithSelector(IGovernance.FeatureNotSet.selector, GovernanceBits.TAX));
+        t.setConfTaxClass(3, 1, 80_000, 0, false, 0, c);
+        vm.prank(ownerA);
+        tok.disableFeature(GovernanceBits.TAX_ACCOUNT, c);
+        vm.prank(minter34);
+        vm.expectRevert(abi.encodeWithSelector(IGovernance.FeatureNotSet.selector, GovernanceBits.TAX_ACCOUNT));
+        t.setTaxAccountOf(bob, carol, c);
+    }
+
+    function _mainOf(bytes32 ref) internal view returns (address main) {
+        (main,) = _tax().taxedEntry(ref);
+    }
+
+    /// The untaxed step B of `seed` lands on a `PRECOMPILE` token.
+    function _landUntaxed(uint256 seed) internal {
+        (PqzPoolWithdrawStepB memory b, PqzPoolOutput memory o) = _untaxed(seed, true);
+        _mockOp(11, 1);
+        _pool().mtxPoolWithdrawStepB(b, o, PROOF, noVerdict());
+        assertTrue(_consumed(seed));
+    }
+
+    function _addClass(uint8 id) internal {
+        bytes32 c = _uid();
+        vm.prank(issuer);
+        _t().setConfTaxClass(id, 1, 80_000, 0, false, 0, c);
+    }
+
+    /// Feature 23 set throughout: with every class id used and none live no class can be added again, so the taxed form is
+    /// closed for good and the untaxed one is not; with one id left the holder opens it again.
+    function test_between_allClassIdsUsed_taxedClosed() public {
+        _stepA(2, 0);
+        for (uint8 id = 3; id <= 15; ++id) {
+            _addClass(id);
+        }
+        for (uint8 id = 1; id <= 15; ++id) {
+            _retire(id);
+        }
+        Pay memory p = _pp(false, false, true, 2);
+        _refusedP(p, _err(IConfidentialTax.ConfTaxNotConfigured.selector));
+        uint256 snap = vm.snapshotState();
+        p.b.taxClass = 16; // the control: fifteen ids used, the sixteenth added
+        _addClass(16);
+        _landP(p);
+        vm.revertToState(snap);
+
+        _addClass(16);
+        _retire(16);
+        IConfidentialTax t = _t();
+        bytes32 c = _uid();
+        for (uint8 id = 1; id <= 17; ++id) {
+            bytes4 e = id == 17
+                ? IConfidentialTax.ConfTaxClassUnknown.selector
+                : IConfidentialTax.ConfTaxClassRetired.selector;
+            vm.prank(issuer);
+            vm.expectRevert(abi.encodeWithSelector(e, id));
+            t.setConfTaxClass(id, 1, 80_000, 0, false, 0, c);
+        }
+        _refusedP(p, _err(IConfidentialTax.ConfTaxNotConfigured.selector));
+        _landUntaxed(2);
+    }
+
+    /// Every grant of the token revoked by its administrator, who then gives up the office.
+    function _renounce() internal {
+        bytes32 c = _uid();
+        bytes32[4] memory who = [nid(issuer), nid(compliance), nid(minter34), nid(address(this))];
+        vm.startPrank(ownerA);
+        for (uint8 bit; bit < 64; ++bit) {
+            for (uint256 i; i < 4; ++i) {
+                if (tok.hasRole(bit, who[i])) tok.revokeRole(bit, who[i], c);
+            }
+        }
+        tok.renounceAdmin(c);
+        vm.stopPrank();
+    }
+
+    /// Feature 23 set, no class live, no holder of 23 and no administrator to name one: the class setter is refused for every
+    /// caller and the taxed form stays closed; with the administrator kept, a holder it grants opens it again.
+    function test_between_noHolderNoAdmin_taxedClosed() public {
+        _stepA(2, 0);
+        _retire(1);
+        _retire(2);
+        bytes32 c = _uid();
+        vm.prank(ownerA);
+        tok.revokeRole(GovernanceBits.TAX, nid(issuer), c);
+        Pay memory p = _pp(false, false, true, 2);
+        _refusedP(p, _err(IConfidentialTax.ConfTaxNotConfigured.selector));
+        uint256 snap = vm.snapshotState();
+        address next = address(0x4E3);
+        vm.prank(ownerA);
+        tok.grantRole(GovernanceBits.TAX, nid(next), c);
+        vm.prank(next);
+        _t().setConfTaxClass(3, 1, 80_000, 0, false, 0, c);
+        p.b.taxClass = 3;
+        _landP(p);
+        vm.revertToState(snap);
+
+        _renounce();
+        assertEq(tok.admin(), 0);
+        assertTrue(tok.features() & (uint256(1) << GovernanceBits.TAX) != 0);
+        IConfidentialTax t = _t();
+        address[6] memory who = [issuer, compliance, ownerA, minter34, address(this), next];
+        for (uint256 i; i < 6; ++i) {
+            vm.prank(who[i]);
+            vm.expectRevert(abi.encodeWithSelector(IGovernance.MissingRole.selector, GovernanceBits.TAX, nid(who[i])));
+            t.setConfTaxClass(3, 1, 80_000, 0, false, 0, c);
+        }
+        _refusedP(p, _err(IConfidentialTax.ConfTaxNotConfigured.selector));
+        _landUntaxed(2);
+    }
+
+    /// Both step B forms of obligation 2 under verdicts of `key`, each in a state of its own: refused with `err`, the
+    /// obligation kept, or landed where `err` is empty.
+    function _bothForms(uint256 key, bytes memory err) internal {
+        uint256 snap = vm.snapshotState();
+        (PqzPoolWithdrawStepB memory b, PqzPoolOutput memory o) = _untaxed(2, true);
+        Pay memory p = _pp(false, false, true, 2);
+        IPqzToken.PqzSignedVerdict[2] memory v = [
+            _signBy(key, _ptax().poolPayWithTaxStatement(p.b, p.o), _ptax().poolTaxPsid()),
+            _signBy(key, _pool().poolStepBStatement(b, o), _pool().poolPsid())
+        ];
+        for (uint256 i; i < 2; ++i) {
+            (bool ok, bytes memory ret) = address(tok)
+                .call(
+                    i == 0
+                        ? abi.encodeCall(IPqzPoolTax.mtxPoolPayWithTax, (p.b, p.o, PROOF, v[0]))
+                        : abi.encodeCall(IPqzPool.mtxPoolWithdrawStepB, (b, o, PROOF, v[1]))
+                );
+            assertEq(ok, err.length == 0, i == 0 ? "the taxed form" : "the untaxed form");
+            assertEq(ret, err);
+            assertEq(_consumed(2), ok);
+            vm.revertToState(snap);
+        }
+    }
+
+    function _signBy(uint256 key, bytes memory st, bytes32 psid)
+        internal
+        view
+        returns (IPqzToken.PqzSignedVerdict memory)
+    {
+        IPqzToken.PqzVerdict memory v = _verdict(tok, st, PROOF);
+        v.proofSystemId = psid;
+        return _sign(tok, key, v);
+    }
+
+    /// The inherited hold: a revoked verifier stops both forms, a transferred one opens both, and with no administrator left
+    /// they stay stopped. A fixed verifier cannot be revoked.
+    function test_between_verifierRevoked_bothFormsHeld() public {
+        _useOffchain(false, "revoked");
+        _stepA(2, 0);
+        _bothForms(VKEY, "");
+        bytes32 c = _uid();
+        vm.prank(ownerA);
+        tok.pqzRevokeVerifier(c);
+        bytes memory revoked = _err(IPqzToken.PqzVerifierRevoked.selector);
+        _bothForms(VKEY, revoked);
+        bytes32 next = nid(vm.addr(VKEY2));
+        uint256 snap = vm.snapshotState();
+        vm.prank(ownerA);
+        tok.pqzSetVerifier(next, c);
+        _bothForms(VKEY2, "");
+        vm.revertToState(snap);
+
+        _renounce();
+        vm.prank(ownerA);
+        vm.expectRevert(abi.encodeWithSelector(IAdmin.NotAdmin.selector, nid(ownerA)));
+        tok.pqzSetVerifier(next, c);
+        _bothForms(VKEY, revoked);
+        _bothForms(VKEY2, revoked);
+
+        vFixed = true;
+        _fresh("fixed");
+        _stepA(2, 0);
+        c = _uid();
+        vm.prank(ownerA);
+        vm.expectRevert(IPqzToken.PqzVerifierFixed.selector);
+        tok.pqzRevokeVerifier(c);
+        _bothForms(VKEY, "");
     }
 
     /// PQP-0036: with the auditor link the payment waits for it.
