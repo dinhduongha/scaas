@@ -32,7 +32,7 @@ beside `WrappedToken`'s. **Owner 2026-11-05 on the reviews:** apply every Fable 
 Fable P2 as rules or plan tasks; P3 as notes. **F-01 decided (owner 2026-11-05): yes** — a threshold UA (`msig`) counts as a
 contract for the contract-only bits 5–7, 10, 21, on every family
 ([CTR-AS-0003 Change](../../decisions/CTR-AS-0003.md)). **Replaced (owner 2026-12-24, [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md), SPECIFIED):** no bit
-is contract-only; any role takes any holder (an EOA or a single-key UA too), and one admin-set holder level per contract (0 any holder, the default; 1 an `msig` or a contract; 2 a contract only) applies on every role bit, at the grant and at the use. Every "contract-only" and
+is contract-only; any role takes any holder (an EOA or a single-key UA too), and one admin-set holder level per contract (0 any holder, the default; 1 an `msig` or a contract; 2 a contract only) applies on every role bit when a role is granted, never at a use (a holder granted earlier keeps its role). Every "contract-only" and
 `RoleNotContract` line below (§2.1, §3.4, §6, §10, §12, F-01, RK-1, F-29) describes the built check until that is built.
 
 **Owner 2026-11-05, the five calls of the revision, accepted:**
@@ -107,8 +107,7 @@ router.
   6, 7, 10, 21), `_contractOnlyBits()` (base | 5, 6, 7, 10, 21: a native id with code **or a threshold (`msig`) UA**, CTR-AS-0003
   Change 2026-11-05), `_scalarBits()` (base | 6, 21: the power passes its amount), `_delayedRelaxBits()` (5, 6, 7). Bit 8 is
   outside `_validBits()` of 10–13, so `ALLOWLIST` there is `FeatureInvalidForKind(8)` (CTR-GOV-0017).
-- **Threshold holders (F-01; built, replaced by [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md): the clause runs on every role bit, at the grant and at
-  the use, at holder level 1, level 2 takes a contract only, and `RATE_ADJUSTABLE` follows the level).** `GovernanceLib._check` accepts, on a contract-only bit inside `GovernanceBits.REGULATED_ROLES`
+- **Threshold holders (F-01; built, replaced by [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md): the clause runs on every role bit when a role is granted, never at a use (a holder granted earlier keeps its role), at holder level 1, level 2 takes a contract only, and `RATE_ADJUSTABLE` follows the level).** `GovernanceLib._check` accepts, on a contract-only bit inside `GovernanceBits.REGULATED_ROLES`
   (5, 6, 7, 10, 21, a new constant), a derived id iff `IUARegistry(uaRegistry).kindOf(account) == UAKinds.MSIG`; the governed
   contract passes its UA registry (`uaRegistry`, 0 = none: a derived id is then refused). `RATE_ADJUSTABLE` keeps "a native id
   with code". The registry is read at grant and init only, never on use: an `msig` record never changes kind (CTR-UA-0015). An
