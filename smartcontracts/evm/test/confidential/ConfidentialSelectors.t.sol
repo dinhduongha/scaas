@@ -86,7 +86,7 @@ contract ConfidentialSelectorsTest is Test {
     }
 
     /// The Zether layer's explicit entries (Appendix X.3); `IZetherToken` has the direct forms only, the signed ones are
-    /// `ZetherLayer`'s, read from `typed_ops.json` in `ZetherTyped.t.sol`. ABS-0010: a payment's `auditorUA`, `auditorCheck`
+    /// `ZetherLayer`'s, read from `typed_ops.json` in `ZetherTyped.t.sol`. ABS-0011: a payment's `auditorUA`, `auditorCheck`
     /// before the proof.
     function test_zetherExplicitSignaturesPinned() public pure {
         string memory head = "(uint64,uint64,uint256,bytes16,bytes32,";

@@ -475,7 +475,7 @@ const pqzUnwrap = (m, x) => [
   pqzAuthOf(x),
   ["bytes", m.accHint],
 ];
-// ABS-0010: a confidential payment names its auditor (0 for none) and which side's assignment the token checks it against
+// ABS-0001 (Zether, ABS-0011): a confidential payment names its auditor (0 for none) and which side's assignment the token checks it against
 const AUDITOR_WORDS = "bytes32 auditorUA,uint8 auditorCheck";
 const zetherPayOp = (args) => (m) => [
   [args, m.args],

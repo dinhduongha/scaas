@@ -382,7 +382,7 @@ ROW.UAPqzPoolExclude = {
 ROW.UAZetherPoolExclude = { mode: 0, fee: 0 };
 // ZTX-0020: relayed at fee 0 with the relayer and the fee recipient unbound (0 in the message, as `MetaTxLib.canon` hashes them)
 ROW.UAZetherPayWithTax = { mode: 0, fee: 0, auditorCheck: 2 };
-// ABS-0010: `auditorCheck` 0 the list, 1 the sender's assignment, 2 the recipient's: each value on a row
+// ABS-0015: `auditorCheck` 0 the list, 1 the sender's assignment, 2 the recipient's: each value on a row
 ROW.UAZetherTransferSingle = { auditorCheck: 1 };
 ROW.UAZetherTransfer = { auditorCheck: 0 };
 ROW.UAZetherTransferCompact = { auditorCheck: 1 };

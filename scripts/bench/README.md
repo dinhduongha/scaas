@@ -202,8 +202,8 @@ Missing, because no public function runs the path alone yet:
 - the node's own admission checks around a job: its signature checks are the `wallet` rows, the rest is not timed;
 - the aggregate of FN-DSA-512 signatures on wasm32, and the Zether pool's verify memory on wasm32.
 
-Later, when the feature is built: the taxed transfer of classical Zether, the taxed payment of the Zether pool, the aggregate of
-FN-DSA-1024 signatures.
+Not benched yet: the taxed transfer of classical Zether and the taxed payment of the Zether pool. Later, when the feature is
+built: the aggregate of FN-DSA-1024 signatures.
 
 To add a bench: print one JSON line per operation in the shape of [`meter.rs`](meter.rs), call it from a `kind_` function of
 `run.sh`, and add the kind to `KINDS` in `bench.py`. `python3 scripts/bench/test_bench.py` tests the parsers and tables; CI
