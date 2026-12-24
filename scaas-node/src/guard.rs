@@ -3156,8 +3156,9 @@ pub(crate) mod tests {
             typed::rows().iter().filter(|r| !r.entry.is_empty()).count(),
             // pqz-tax C7: 185 -> 191, the router's six ops of the confidential tax configuration
             // zether-tax Z13: 191 -> 192, `UAZetherPayWithTax`
-            192,
-            "table rows: 126 typed with an entry, 66 plain"
+            // zether-pool-tax P6: 192 -> 193, the plain `mtxPoolPayWithTax`
+            193,
+            "table rows: 126 typed with an entry, 67 plain"
         );
         // selectors with no row: refused on every kind, on a target that would otherwise pass
         let target = Address::repeat_byte(0x31);
@@ -4453,6 +4454,16 @@ uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,byte
         ];
         let conf_pay: &[String] = if taxed { &conf_pay } else { &[] };
         want.extend(conf_pay.iter().cloned());
+        // ZPX-0010, ZPX-0013: the taxed payment from a pool note
+        let sigma_leg = format!("({g1},{g1},{g1},{g1},uint256,uint256,uint256)");
+        let pok = format!("({g1},uint256,uint256,uint256)");
+        let pool_pay = [format!(
+            "mtxPoolPayWithTax((bytes32,bytes32,bytes32,bytes32,bytes32,bytes32,bytes32,uint64,uint64,bytes32,bytes32,bytes32,\
+uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({g1},{g1},{leg},{leg},{leg}),\
+({g1},{g1},{sigma_leg},{sigma_leg},{sigma_leg},uint256,uint256,uint256,{pok}),bytes,bytes,bytes,bytes,(uint8,bytes,bytes,bytes),\
+({g1},{g1},{g1},{g1},{g1},{g1},uint256,uint256,uint256,uint256,{pok}),bytes)"
+        )];
+        let pool_pay: &[String] = if taxed { &pool_pay } else { &[] };
         assert_eq!(
             signed(&k),
             want,
@@ -4510,13 +4521,18 @@ uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,byte
                 .chain(pool_exclude.into_iter().filter(|_| pool_kind))
                 .chain(conf_tax.into_iter().filter(|_| pool_kind))
                 .chain(conf_pay.iter().map(String::as_str))
+                .chain(pool_pay.iter().map(String::as_str))
                 .collect(),
             "{kind}"
         );
-        for (s, c) in added
-            .iter()
-            .filter(|(s, _)| s.as_str() != PAY_WITH_TAX && !conf_pay.contains(s))
-        {
+        // unsigned and open, a plain `call` row of the Zether kinds
+        for s in pool_pay {
+            assert!(k[s].starts_with("PERMISSIONLESS("), "{kind}: {s}");
+            assert!(row(sel(s), "zether").is_some(), "{kind}: {s}");
+        }
+        for (s, c) in added.iter().filter(|(s, _)| {
+            s.as_str() != PAY_WITH_TAX && !conf_pay.contains(s) && !pool_pay.contains(s)
+        }) {
             assert!(
                 c.starts_with("BIT(")
                     || (c.as_str() == "OWN_BALANCE" && s.starts_with("payWithTax("))
@@ -5320,7 +5336,8 @@ uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,byte
     // `open_factory`)
     // pqz-tax C7: ROWED 380 -> 386, the router's six ops of the confidential tax configuration
     // zether-tax Z13: ROWED 386 -> 388, EXEMPT 210 -> 212, `mtxConfidentialPayWithTax` on the kinds 10 and 11, signed and direct
-    const ROWED: usize = 388;
+    // zether-pool-tax P6 (ZPX-0013): ROWED 388 -> 390, `mtxPoolPayWithTax` on the kinds 10 and 11 (PERMISSIONLESS)
+    const ROWED: usize = 390;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
     const EXEMPT: usize = 212;
     // pqz-tax C3: GOVERNED 321 -> 325, `setConfTaxClass`, `retireConfTaxClass` on the kinds 12 and 13 (no node row: their router ops)

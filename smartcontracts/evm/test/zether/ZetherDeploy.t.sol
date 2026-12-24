@@ -35,6 +35,7 @@ import {MetaTokenBase} from "../../src/metatx/MetaTokenBase.sol";
 import {envClosure} from "../helpers/ProbeModules.sol";
 import {IZetherPool} from "../../src/zether/pool/IZetherPool.sol";
 import {IZetherPoolVerifier} from "../../src/zether/pool/IZetherPoolVerifier.sol";
+import {ZetherPoolTaxVerifier} from "../../src/zether/pool/ZetherPoolTaxVerifier.sol";
 import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
 import {PoolVerifierTwin} from "./pool/harness/PoolVerifierTwin.sol";
 
@@ -341,7 +342,7 @@ contract ZetherDeployTest is Test {
 
     // ------------------------------------------------------------------ zether-pool L2 Task 31 (ZAP-0009, ZAP-0080)
 
-    /// The deploy publishes the release pool verifier set as `deps[4]` (`ENV_ZETHER_POOL`) of kinds 2 and 3, its
+    /// The deploy publishes the release pool verifier set as `deps[4]` (`ENV_ZETHER_POOL`) of the four Zether kinds, its
     /// keys the committed release rows and the deploy's pins equal to them; a kind-2 token of the deployed catalogue with the pool's `DEFAULT` has it on, and
     /// its `mtxSelectors()` names no pool entry (the pre-pool list; `PoolViews.t.sol` checks `_uaAllowed`).
     function test_poolSetIsTheFifthDep() public {
@@ -365,12 +366,20 @@ contract ZetherDeployTest is Test {
             assertEq(d.length, 5, "five deps");
             assertEq(d[4], pool, "deps[ENV_ZETHER_POOL]");
             address[] memory r = f.tokenEnvOf(IOpenFactory.TokenKind(k + 8), 1).deps;
-            assertEq(r.length, 6, "six deps (ZTX-0025)");
-            assertEq(r[4], address(0), "no pool on kinds 10 and 11 until its taxed verifier exists");
-            for (uint256 i; i < 4; ++i) {
-                assertEq(r[i], d[i], "the base kind's four");
+            assertEq(r.length, 7, "seven deps (ZTX-0025)");
+            for (uint256 i; i < 5; ++i) {
+                assertEq(r[i], d[i], "the base kind's five");
             }
             assertEq(r[5], _taxVerifier(h, json, r[2]), "deps[ENV_ZETHER_TAX]");
+            address poolTax = _at(
+                h,
+                bytes.concat(
+                    type(ZetherPoolTaxVerifier).creationCode,
+                    abi.encode(address(ZetherTaxVerifierBls12381(r[5]).innerProduct()))
+                )
+            );
+            assertEq(r[6], poolTax, "deps[ENV_ZETHER_POOL_TAX], on the same inner-product verifier");
+            assertEq(vm.parseJsonAddress(json, ".zether_pool_tax_verifier"), poolTax);
         }
         IFactoryToken.TokenConfig memory c;
         (c.name, c.symbol, c.decimals, c.features) = ("Z", "Z", 6, 1 << GovernanceBits.PAYABLE);

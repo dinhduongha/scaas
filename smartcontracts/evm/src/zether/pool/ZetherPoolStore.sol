@@ -35,6 +35,25 @@ library ZetherPoolStore {
         bytes record;
     }
 
+    /// ZPX-0012: a taxed withdraw's credit record, 640 B per leg by SSTORE2 on every token. An entry of its own: the reader of
+    /// `poolCredits` would take leg 0 for the one credit of a hidden withdraw.
+    struct TaxCredit {
+        address pointer;
+        uint32 keyEpoch;
+    }
+
+    /// ZPX-0012: a taxed withdraw's tax record; `flags` are `ZetherTaxLib.FLAG_*`, the envelopes by SSTORE2 at `envelopes`.
+    struct TaxRecord {
+        uint8 taxClass;
+        uint8 flags;
+        address envelopes;
+        bytes32 payee;
+        bytes32 taxAccount;
+        bytes32 feePayee;
+        bytes32 payId;
+        bytes24 splitMemo;
+    }
+
     struct Layout {
         // the resolved configuration (ZAP-0001, ZAP-0002), fixed at `initialize`
         bool poolOn;
@@ -79,6 +98,9 @@ library ZetherPoolStore {
         // ZAP-0013
         mapping(bytes32 => AuditorLink) auditorLinks;
         mapping(bytes32 => Credit) poolCredits;
+        // ZPX-0012, kinds 10 and 11
+        mapping(bytes32 => TaxCredit) poolTaxCredits;
+        mapping(bytes32 => TaxRecord) poolTaxRecords;
     }
 
     // keccak256(abi.encode(uint256(keccak256("scaas.zether.pool")) - 1)) & ~bytes32(uint256(0xff))

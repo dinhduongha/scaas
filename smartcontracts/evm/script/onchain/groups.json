@@ -89,7 +89,8 @@
       {"label": "ZetherInnerProductVerifierBls12381", "artifact": "ZetherVerifier.sol/ZetherInnerProductVerifierBls12381"},
       {"label": "ZetherTaxInnerProductVerifierBls12381", "artifact": "ZetherTaxInnerProduct.sol/ZetherTaxInnerProductVerifierBls12381"},
       {"label": "ZetherTaxVerifierBls12381", "artifact": "ZetherTaxVerifier.sol/ZetherTaxVerifierBls12381"},
-      {"label": "ZetherPoolVerifier", "artifact": "ZetherPoolVerifier.sol/ZetherPoolVerifier"}
+      {"label": "ZetherPoolVerifier", "artifact": "ZetherPoolVerifier.sol/ZetherPoolVerifier"},
+      {"label": "ZetherPoolTaxVerifier", "artifact": "ZetherPoolTaxVerifier.sol/ZetherPoolTaxVerifier"}
     ],
     "libraries": [
       {"label": "GovernanceLib", "artifact": "GovernanceLib.sol/GovernanceLib", "via": ["GovernanceRouter", "tokens"]},
@@ -97,6 +98,7 @@
       {"label": "ZetherLib", "artifact": "ZetherLib.sol/ZetherLib", "via": ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},
       {"label": "ZetherWrappedLib", "artifact": "ZetherWrappedLib.sol/ZetherWrappedLib", "via": ["WrappedZetherToken", "WrappedZetherRegulatedToken"]},
       {"label": "ZetherTaxLib", "artifact": "ZetherTaxLib.sol/ZetherTaxLib", "via": ["NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},
+      {"label": "ZetherPoolTaxLib", "artifact": "ZetherPoolTaxLib.sol/ZetherPoolTaxLib", "via": ["NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},
       {"label": "ZetherPoolLib", "artifact": "ZetherPoolLib.sol/ZetherPoolLib", "via": ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},
       {"label": "ZetherPoolSpendLib", "artifact": "ZetherPoolSpendLib.sol/ZetherPoolSpendLib", "via": ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},
       {"label": "PoseidonBls", "artifact": "PoseidonBls.sol/PoseidonBls", "via": ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},

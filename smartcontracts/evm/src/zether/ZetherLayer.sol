@@ -17,6 +17,7 @@ import {IZetherTaxToken} from "./IZetherTaxToken.sol";
 import {IZetherTaxVerifier} from "./ZetherTaxVerifier.sol";
 import {ZetherPoolLib} from "./pool/ZetherPoolLib.sol";
 import {ZetherPoolSpendLib} from "./pool/ZetherPoolSpendLib.sol";
+import {ZetherPoolTaxLib} from "./pool/ZetherPoolTaxLib.sol";
 import {IZetherPool} from "./pool/IZetherPool.sol";
 import {ZetherPoolTypes} from "./pool/ZetherPoolTypes.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
@@ -205,6 +206,19 @@ abstract contract ZetherLayer is MetaTokenBase {
         return ZetherPoolLib.poolSpends(from, n);
     }
 
+    /// ZPX-0012: the taxed records at the spends' positions; one nullifier's.
+    function _poolTaxedSpendsBody(uint32 from, uint32 n)
+        internal
+        view
+        returns (ZetherPoolTypes.ZetherPoolTaxedSpend[] memory, uint64)
+    {
+        return ZetherPoolTaxLib.poolTaxedSpends(from, n);
+    }
+
+    function _poolTaxedBody(bytes32 nf) internal view returns (ZetherPoolTypes.ZetherPoolTaxedSpend memory) {
+        return ZetherPoolTaxLib.poolTaxed(nf);
+    }
+
     function _poolAspRootsBody() internal view returns (bytes32[30] memory, uint64) {
         return ZetherPoolLib.poolAspRoots();
     }
@@ -366,6 +380,38 @@ abstract contract ZetherLayer is MetaTokenBase {
             abi.encode(_separator(ChainEnvCode.chainUid()))
         );
         _fromPool(ZetherTypes.UA.wrap(w.relayer), w.fee);
+    }
+
+    /// @notice ZPX-0010 to ZPX-0012: the taxed payment from the pool, unsigned (any sender), in ZPX-0011's order: (1) the pool's
+    ///         common checks, `PAUSE`, then feature 23 and a live class; (2), (3) the terms, the parties and the relayer rules
+    ///         (`_relayerPayee`); (4), (5) the spend, the credit and the payload, all in `ZetherPoolTaxLib`; (6) `_regFeeTo` on the
+    ///         relayer's fee, the fee-leg seat of the tax account and of a hidden fee's payee (the payee takes a shielded credit
+    ///         and is not read, CTR-GOV-0017); (7) the proofs, then the effects; then `fee` to the relayer from `SHIELD_POOL`.
+    function _mtxPoolPayWithTaxBody(
+        ZetherPoolTypes.ZetherPoolPayWithTax calldata p,
+        ZetherPoolTypes.ZetherPoolTaxCredit calldata,
+        ZetherPoolTypes.ZetherPoolTaxSigma calldata,
+        bytes calldata,
+        bytes memory,
+        bytes memory,
+        bytes memory,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata,
+        bytes calldata
+    ) internal {
+        address lib = address(ZetherPoolTaxLib);
+        ZetherPoolSpendLib.withdrawOpen(p.chainUid, p.validUntilBlock);
+        _regPoolPause();
+        _lib(lib, ZetherPoolTaxLib.payTerms.selector, "");
+        _relayerPayee(p.relayer, p.fee);
+        bytes memory digest =
+            _lib(lib, ZetherPoolTaxLib.payChecks.selector, abi.encode(_separator(ChainEnvCode.chainUid())));
+        _regFeeTo(p.relayer, p.fee);
+        _regName(p.taxAccount);
+        _regName(p.feePayee);
+        _lib(lib, ZetherPoolTaxLib.payVerify.selector, digest);
+        _lib(lib, ZetherPoolTaxLib.payEffects.selector, "");
+        _fromPool(ZetherTypes.UA.wrap(p.relayer), p.fee);
     }
 
     /// ZAP-0020 (2), in order: `leg` 1 or 2 (`PoolLeg`); `recipient` neither zero nor a pool id (`PoolPayee`); a

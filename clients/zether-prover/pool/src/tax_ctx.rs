@@ -497,7 +497,7 @@ fn call(
             audit_prove(
                 &plain,
                 &pk.vk.cp_bases[1],
-                &digest,
+                forge.link_digest.as_ref().unwrap_or(&digest),
                 &pb,
                 points,
                 blinders[1],

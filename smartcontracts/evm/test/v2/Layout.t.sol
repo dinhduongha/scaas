@@ -178,6 +178,11 @@ contract NamespaceProbe is UAMetaTxBase {
         (z.aspRoots[0], z.aspRoots[29]) = (bytes32(uint256(0x2d)), bytes32(uint256(0x2e)));
         z.auditorLinks[V] = ZetherPoolStore.AuditorLink(B, 0x2f);
         z.poolCredits[V] = ZetherPoolStore.Credit(A, 0x30, NamespaceProbeIds.blob(640));
+        // ZPX-0012: the two appended maps
+        z.poolTaxCredits[V] = ZetherPoolStore.TaxCredit(B, 0x33);
+        z.poolTaxRecords[V] = ZetherPoolStore.TaxRecord(
+            0x34, 0x35, A, U, V, bytes32(uint256(0x36)), bytes32(uint256(0x37)), bytes24(uint192(0x38))
+        );
     }
 
     /// Group 3l (wrap limits spec §5, R26): `scaas.wraplimit`, leg 1's two config words and two token-wide window words by
@@ -668,6 +673,16 @@ contract LayoutTest is V2Fixture {
         f[42] = F("poolCredits[V].pointer", v, 0, a, 20);
         f[43] = F("poolCredits[V].keyEpoch", v, 0, 0x30, 4);
         f[44] = F("poolCredits[V].record", v, 0, 640, 32);
+        f = _more(f, F("poolTaxCredits[V].pointer", v, 0, b, 20));
+        f = _more(f, F("poolTaxCredits[V].keyEpoch", v, 0, 0x33, 4));
+        f = _more(f, F("poolTaxRecords[V].taxClass", v, 0, 0x34, 1));
+        f = _more(f, F("poolTaxRecords[V].flags", v, 0, 0x35, 1));
+        f = _more(f, F("poolTaxRecords[V].envelopes", v, 0, a, 20));
+        f = _more(f, F("poolTaxRecords[V].payee", v, 0, u, 32));
+        f = _more(f, F("poolTaxRecords[V].taxAccount", v, 0, v, 32));
+        f = _more(f, F("poolTaxRecords[V].feePayee", v, 0, 0x36, 32));
+        f = _more(f, F("poolTaxRecords[V].payId", v, 0, 0x37, 32));
+        f = _more(f, F("poolTaxRecords[V].splitMemo", v, 0, 0x38, 24));
         _ns(address(p), "zetherPool", "scaas.zether.pool", f);
         AdminProbe ap = new AdminProbe();
         ap.poke();

@@ -193,6 +193,11 @@ const NESTED: &[(&str, &str)] = &[
     ("ZetherPoolWithdrawHidden", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock"),
     ("ZetherPoolCredit", "G1 cW,G1 dW,G1 cWa,G1 dWa,G1 cCpW"),
     ("ZetherPoolCreditSigma", "G1 a1,G1 a2,G1 a3,G1 a4,G1 a5,uint256 zW,uint256 zS,uint256 zT,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok"),
+    // ZPX-0004, ZPX-0010 (pool taxed payment): the taxed withdraw's credit, one leg per party, and its Σ link
+    ("ZetherPoolTaxCreditLeg", "G1 c,G1 cA,G1 dA,G1 v"),
+    ("ZetherPoolTaxCredit", "G1 dW,G1 cCpW,ZetherPoolTaxCreditLeg net,ZetherPoolTaxCreditLeg tax,ZetherPoolTaxCreditLeg relayFee"),
+    ("ZetherPoolTaxSigmaLeg", "G1 a2,G1 a3,G1 a4,G1 a6,uint256 zV,uint256 zT,uint256 zG"),
+    ("ZetherPoolTaxSigma", "G1 a1,G1 a5,ZetherPoolTaxSigmaLeg net,ZetherPoolTaxSigmaLeg tax,ZetherPoolTaxSigmaLeg relayFee,uint256 zS,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok"),
     ("RegulatedParams", "address complianceRegistry,uint64 requiredFlags,uint64 deniedFlags,bytes32 termsHash,bytes32 taxRecipient"),
     ("TokenConfig", "string name,string symbol,uint8 decimals,uint256 features,uint256 lockedFeatures,bytes32 admin,TokenRoles roles,uint256 initialSupply,address initialHolder,TokenLeg[] legs,TokenRate rate,ConfidentialConfig conf,uint64 grantDelay,address rescueTo,uint256 maxSupply,uint256 maxWrapSupply,RegulatedParams reg"),
     ("DexConfig", "bytes32 admin,uint32 relayerSharePpm,address treasury,bool listedOnly,uint64 grantDelay,address rescueTo,uint256 features,uint256 lockedFeatures"),
@@ -485,6 +490,9 @@ const PLAIN: &[(&str, &[&str], &str)] = &[
     ("mtxPoolWithdraw", Z, "ZetherPoolWithdraw w,ZetherPoolDelivery delivery,ZetherPoolAuditorLink link,bytes proof"),
     // ZAP-0062, ZAP-0084 (zether-pool T22): the hidden-amount withdraw, unsigned and PERMISSIONLESS like `mtxPoolWithdraw`
     ("mtxPoolWithdrawHidden", Z, "ZetherPoolWithdrawHidden w,ZetherPoolCredit credit,ZetherPoolCreditSigma sigma,ZetherPoolDelivery delivery,ZetherPoolAuditorLink link,bytes proof"),
+    // ZPX-0010, ZPX-0013: the taxed payment from a pool note (kinds 10 and 11 alone declare it), unsigned and PERMISSIONLESS
+    // like `mtxPoolWithdrawHidden`
+    ("mtxPoolPayWithTax", Z, "ZetherPoolPayWithTax p,ZetherPoolTaxCredit credit,ZetherPoolTaxSigma sigma,bytes rangeProofs,bytes envelopePayee,bytes envelopeTax,bytes splitMemo,ZetherPoolDelivery delivery,ZetherPoolAuditorLink link,bytes proof"),
     // PQP-0021, PQP-0124 (pqz-pool L2 Task 11): the hidden deposit's step 2, unsigned and PERMISSIONLESS (a proof over the
     // step-1 credit; the leaf is a function of state); anyone sends it, the verdict a named argument (the empty one on a
     // `PRECOMPILE` token); the node-built pool verdict, the job kind and the relayer's checks are the node's round
@@ -3515,7 +3523,7 @@ mod tests {
         // public wraps A7 (PWR-0014): 65 -> 66, `OpenFactory`'s `createPublicWraps` (contract kind `open_factory`)
         assert_eq!(
             rows().iter().filter(|r| !r.typed).count(),
-            66,
+            67, // zether-pool-tax P6 (ZPX-0013): 66 -> 67, the kinds 10 and 11's `mtxPoolPayWithTax` (PERMISSIONLESS)
             "the wallet's three flat builders are gone (MD-11 (a))"
         );
     }

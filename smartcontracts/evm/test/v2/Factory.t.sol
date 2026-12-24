@@ -28,7 +28,7 @@ import {ZetherTaxLib} from "../../src/zether/ZetherTaxLib.sol";
 import {ZetherRegFixture} from "../as/confidential/ZetherRegFixture.sol";
 import {ZUID} from "../zether/helpers/ZetherFixture.sol";
 import {PoolVerifierTwin} from "../zether/pool/harness/PoolVerifierTwin.sol";
-import {PoolTaxVerifierTwin, instanceEnv} from "../helpers/Catalogue.sol";
+import {instanceEnv} from "../helpers/Catalogue.sol";
 
 /// Answers nothing the factory asks.
 contract Muted {}
@@ -867,7 +867,15 @@ contract FactoryTest is Test {
 }
 
 /// Answers both role views and the id: in neither position (ZTX-0025).
-contract BothRolesVerifier is PoolTaxVerifierTwin {
+contract BothRolesVerifier {
+    function proofSystemIdTax() external pure returns (bytes32) {
+        return ZetherTaxLib.PSID_TAX;
+    }
+
+    function taxRolePool() external pure returns (bool) {
+        return true;
+    }
+
     function taxRoleBalance() external pure returns (bool) {
         return true;
     }
@@ -931,7 +939,7 @@ contract FactoryTaxedReleaseTest is ZetherRegFixture {
             e.deps[3],
             pool ? address(new PoolVerifierTwin(address(0x0b), address(0x0c), address(0x0f))) : address(0),
             Catalogue.taxVerifier(e.deps[2]),
-            address(new PoolTaxVerifierTwin()),
+            Catalogue.poolTaxVerifier(Catalogue.taxVerifier(e.deps[2])),
             address(this)
         ];
         e.deps = new address[](n);

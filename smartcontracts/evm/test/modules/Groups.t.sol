@@ -145,8 +145,9 @@ contract GroupsTest is Test {
         "poolDeposits",
         "poolSpends"
     ];
-    /// Task 24: the exclusion and its window, kinds 10 and 11 only (ZAP-0025).
-    string[] internal oRegNames = ["poolExclude", "poolAssocRoots"];
+    /// Task 24: the exclusion and its window, kinds 10 and 11 only (ZAP-0025); ZPX-0013: the taxed payment and its two views.
+    string[] internal oRegNames =
+        ["poolExclude", "poolAssocRoots", "mtxPoolPayWithTax", "poolTaxedSpends", "poolTaxed"];
 
     function create(bytes memory init) external returns (address a) {
         assembly ("memory-safe") {
@@ -439,9 +440,9 @@ contract GroupsTest is Test {
         for (uint256 i; i < ms.length; ++i) {
             string[] memory sigs = _entries(names[i]);
             for (uint256 j; j < sigs.length; ++j) {
-                // 4,096 zero bytes: the longest static head, `mtxPoolWithdrawHidden`'s (99 words, zether-pool T22), fits
+                // 8,192 zero bytes: the longest static head, `mtxPoolPayWithTax`'s (ZPX-0010, over 128 words), fits
                 (bool ok, bytes memory ret) =
-                    impl.call(bytes.concat(bytes4(keccak256(bytes(sigs[j]))), new bytes(4096)));
+                    impl.call(bytes.concat(bytes4(keccak256(bytes(sigs[j]))), new bytes(8192)));
                 string memory what = string.concat(n, ".", sigs[j], " -> ", vm.split(names[i], ":")[1]);
                 assertTrue(ok, what);
                 assertEq(ret, abi.encode(i + 1), what);

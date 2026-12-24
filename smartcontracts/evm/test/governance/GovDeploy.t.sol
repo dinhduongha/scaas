@@ -40,6 +40,7 @@ import {ComplianceRegistry} from "../../src/regulated/ComplianceRegistry.sol";
 import {IComplianceRegistry} from "../../src/regulated/IComplianceRegistry.sol";
 import {IRegulatedToken} from "../../src/regulated/IRegulatedToken.sol";
 import {ZetherTaxLib} from "../../src/zether/ZetherTaxLib.sol";
+import {IZetherPoolTaxVerifier} from "../../src/zether/pool/ZetherPoolTaxVerifier.sol";
 import {IZetherTaxVerifier} from "../../src/zether/ZetherTaxVerifier.sol";
 import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
 import {ISCaaSDex} from "../../src/dex/ISCaaSDex.sol";
@@ -313,12 +314,12 @@ contract GovDeployTest is Test {
             for (uint256 j; j < e.libs.length; ++j) {
                 assertEq(e.libCodeHashes[j], e.libs[j].codehash, "pinned");
             }
-            assertEq(e.deps.length, 6, "a taxed release without the pool");
-            for (uint256 j; j < 4; ++j) {
-                assertEq(e.deps[j], b.deps[j], "the base kind's verifiers and disclosure");
+            assertEq(e.deps.length, 7, "a taxed release with the pool");
+            for (uint256 j; j < 5; ++j) {
+                assertEq(e.deps[j], b.deps[j], "the base kind's verifiers, disclosure and pool verifier set");
             }
-            assertEq(e.deps[4], address(0), "no pool");
             assertTrue(IZetherTaxVerifier(e.deps[5]).taxRoleBalance(), "the balance's taxed verifier");
+            assertTrue(IZetherPoolTaxVerifier(e.deps[6]).taxRolePool(), "the pool's taxed verifier");
             assertEq(e.registry, vm.parseJsonAddress(json, ".ua_registry"));
             assertEq(f.govRouter(), vm.parseJsonAddress(json, ".governance_router"));
         }

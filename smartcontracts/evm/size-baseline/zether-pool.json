@@ -3,10 +3,12 @@
     "PoseidonBls": "library",
     "ZetherPoolLib": "library",
     "ZetherPoolSpendLib": "library",
+    "ZetherPoolTaxLib": "library",
     "ZetherPoolTaxVerifier": "plain"
   },
   "PoseidonBls": 35386,
   "ZetherPoolLib": 33809,
   "ZetherPoolSpendLib": 22551,
+  "ZetherPoolTaxLib": 25790,
   "ZetherPoolTaxVerifier": 13687
 }

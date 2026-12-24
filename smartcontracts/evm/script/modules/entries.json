@@ -33447,6 +33447,92 @@
     "vis": "external",
     "domain": "zether-tax",
     "group": "Z"
+   },
+   {
+    "sel": "57443d4f",
+    "sig": "mtxPoolPayWithTax(ZetherPoolTypes.ZetherPoolPayWithTax,ZetherPoolTypes.ZetherPoolTaxCredit,ZetherPoolTypes.ZetherPoolTaxSigma,bytes,bytes,bytes,bytes,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
+    "name": "mtxPoolPayWithTax",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolPayWithTax calldata p",
+     "ZetherPoolTypes.ZetherPoolTaxCredit calldata credit",
+     "ZetherPoolTypes.ZetherPoolTaxSigma calldata sigma",
+     "bytes calldata rangeProofs",
+     "bytes memory envelopePayee",
+     "bytes memory envelopeTax",
+     "bytes memory splitMemo",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "p",
+     "credit",
+     "sigma",
+     "rangeProofs",
+     "envelopePayee",
+     "envelopeTax",
+     "splitMemo",
+     "delivery",
+     "link",
+     "proof"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPoolTax"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "97f776d0",
+    "sig": "poolTaxedSpends(uint32,uint32)",
+    "name": "poolTaxedSpends",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolTaxedSpend[] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherPoolTax"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "5948a30e",
+    "sig": "poolTaxed(bytes32)",
+    "name": "poolTaxed",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolTaxedSpend memory _p0",
+    "ifaces": [
+     "IZetherPoolTax"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
    }
   ],
   "WrappedZetherRegulatedToken": [
@@ -39048,6 +39134,92 @@
     "vis": "external",
     "domain": "zether-tax",
     "group": "Z"
+   },
+   {
+    "sel": "57443d4f",
+    "sig": "mtxPoolPayWithTax(ZetherPoolTypes.ZetherPoolPayWithTax,ZetherPoolTypes.ZetherPoolTaxCredit,ZetherPoolTypes.ZetherPoolTaxSigma,bytes,bytes,bytes,bytes,ZetherPoolTypes.ZetherPoolDelivery,ZetherPoolTypes.ZetherPoolAuditorLink,bytes)",
+    "name": "mtxPoolPayWithTax",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "ZetherPoolTypes.ZetherPoolPayWithTax calldata p",
+     "ZetherPoolTypes.ZetherPoolTaxCredit calldata credit",
+     "ZetherPoolTypes.ZetherPoolTaxSigma calldata sigma",
+     "bytes calldata rangeProofs",
+     "bytes memory envelopePayee",
+     "bytes memory envelopeTax",
+     "bytes memory splitMemo",
+     "ZetherPoolTypes.ZetherPoolDelivery calldata delivery",
+     "ZetherPoolTypes.ZetherPoolAuditorLink calldata link",
+     "bytes calldata proof"
+    ],
+    "names": [
+     "p",
+     "credit",
+     "sigma",
+     "rangeProofs",
+     "envelopePayee",
+     "envelopeTax",
+     "splitMemo",
+     "delivery",
+     "link",
+     "proof"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IZetherPoolTax"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "97f776d0",
+    "sig": "poolTaxedSpends(uint32,uint32)",
+    "name": "poolTaxedSpends",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolTaxedSpend[] memory _p0, uint64 _p1",
+    "ifaces": [
+     "IZetherPoolTax"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "5948a30e",
+    "sig": "poolTaxed(bytes32)",
+    "name": "poolTaxed",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 nf"
+    ],
+    "names": [
+     "nf"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolTaxedSpend memory _p0",
+    "ifaces": [
+     "IZetherPoolTax"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
    }
   ],
   "NormalPqzRegulatedToken": [
@@ -50597,7 +50769,8 @@
    "IZetherToken",
    "IRegulatedToken",
    "IZetherTaxToken",
-   "IConfidentialTax"
+   "IConfidentialTax",
+   "IZetherPoolTax"
   ],
   "WrappedZetherRegulatedToken": [
    "IERC5267",
@@ -50616,7 +50789,8 @@
    "IZetherWrappedToken",
    "IRegulatedToken",
    "IZetherTaxToken",
-   "IConfidentialTax"
+   "IConfidentialTax",
+   "IZetherPoolTax"
   ],
   "NormalPqzRegulatedToken": [
    "IERC5267",
@@ -50696,6 +50870,7 @@
   "ZetherWrappedLib": "src/zether/ZetherWrappedLib.sol",
   "PqzWrappedLib": "src/pqz/PqzWrappedLib.sol",
   "IConfidentialTax": "src/regulated/IRegulatedToken.sol",
-  "IZetherTaxToken": "src/zether/IZetherTaxToken.sol"
+  "IZetherTaxToken": "src/zether/IZetherTaxToken.sol",
+  "IZetherPoolTax": "src/zether/pool/IZetherPoolTax.sol"
  }
 }

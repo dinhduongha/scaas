@@ -1502,7 +1502,17 @@
       "auditorLinks[V].keyEpoch",
       "poolCredits[V].pointer",
       "poolCredits[V].keyEpoch",
-      "poolCredits[V].record"
+      "poolCredits[V].record",
+      "poolTaxCredits[V].pointer",
+      "poolTaxCredits[V].keyEpoch",
+      "poolTaxRecords[V].taxClass",
+      "poolTaxRecords[V].flags",
+      "poolTaxRecords[V].envelopes",
+      "poolTaxRecords[V].payee",
+      "poolTaxRecords[V].taxAccount",
+      "poolTaxRecords[V].feePayee",
+      "poolTaxRecords[V].payId",
+      "poolTaxRecords[V].splitMemo"
     ],
     "slots": [
       0,
@@ -1549,7 +1559,17 @@
       169,
       170,
       170,
-      170
+      170,
+      171,
+      171,
+      172,
+      172,
+      172,
+      172,
+      172,
+      172,
+      172,
+      172
     ],
     "inner": [
       0,
@@ -1596,7 +1616,17 @@
       0,
       0,
       0,
-      1
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
     ],
     "bytes": [
       0,
@@ -1643,6 +1673,16 @@
       20,
       0,
       20,
+      0,
+      0,
+      20,
+      0,
+      1,
+      2,
+      0,
+      0,
+      0,
+      0,
       0
     ],
     "widths": [
@@ -1690,7 +1730,17 @@
       4,
       20,
       4,
-      32
+      32,
+      20,
+      4,
+      1,
+      1,
+      20,
+      32,
+      32,
+      32,
+      32,
+      24
     ],
     "encodings": [
       "inplace",
@@ -1737,7 +1787,17 @@
       "inplace",
       "inplace",
       "inplace",
-      "bytes"
+      "bytes",
+      "inplace",
+      "inplace",
+      "inplace",
+      "inplace",
+      "inplace",
+      "inplace",
+      "inplace",
+      "inplace",
+      "inplace",
+      "inplace"
     ]
   },
   "pqzPool": {

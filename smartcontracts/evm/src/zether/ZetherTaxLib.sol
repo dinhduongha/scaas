@@ -389,7 +389,8 @@ library ZetherTaxLib {
         return n == 0 ? bytes32(0) : keccak256(bytes.concat(bytes1(n), e0, e1));
     }
 
-    /// @dev One envelope's part of `envHash`, empty when absent.
+    /// @dev One envelope's part of `envHash`, empty when absent. The pool's entry calls it too (`ZetherPoolTaxLib`): of `c` only
+    ///      the registry is read.
     function _envelope(
         ZetherLib.Ctx memory c,
         uint8 role,
@@ -397,7 +398,7 @@ library ZetherTaxLib {
         bytes32 payId,
         bytes calldata env,
         uint64 version
-    ) private view returns (bytes memory) {
+    ) internal view returns (bytes memory) {
         if (env.length == 0) {
             if (version != 0) revert IZetherToken.BadPayload(0);
             return "";

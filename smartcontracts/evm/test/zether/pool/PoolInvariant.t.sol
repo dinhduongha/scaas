@@ -13,6 +13,7 @@ import {ZetherKeys} from "../helpers/ZetherKeys.sol";
 import {PoolHiddenBase} from "./harness/PoolHiddenFixture.t.sol";
 import {PoolRagequitBase} from "./harness/PoolRagequitFixture.t.sol";
 import {PoolEntryBase} from "./harness/PoolEntryFixture.t.sol";
+import {PoolTaxEntryBase} from "./harness/PoolTaxEntryFixture.t.sol";
 
 /// @notice zether-pool L2 Task 27 (anonymity contract spec ZAP-0014; controller call 33): the pool's ledger under an
 ///         invariant handler that runs the proved rows of Tasks 19, 20 and 22 in any order (a row refused in the order
@@ -394,5 +395,92 @@ contract PoolHiddenDepositInvariantTest is PoolEntryBase {
             paid + NormalZetherToken(ptok[0]).confidentialFee() * SCALE,
             "the native id paid fee x scale"
         );
+    }
+}
+
+/// @notice ZPX-0012 under the same ledger: the taxed payments of `tax-entries.json` on tokens of kinds 10 and 11, in any order
+///         and again after they landed, beside fresh public deposits. A payment moves `N + T + F` from a note into three
+///         accounts' `pending` and its public fee out of the shielded side. UNAUDITED.
+contract PoolTaxedInvariantTest is PoolTaxEntryBase {
+    uint256 constant MAX_DEPOSITS = 6; // per token: the rows' roots stay in the window of 30
+
+    address[] toks;
+    mapping(address => uint256) ap;
+    mapping(address => uint256) live;
+    mapping(address => uint256) fresh;
+    mapping(address => uint256[3]) got; // the payee's, the tax account's, the fee payee's
+    mapping(bytes32 => uint256) spent;
+    uint256 hit;
+    uint256 twice;
+
+    function setUp() public {
+        _taxScenario();
+        _kemRecords();
+        toks = [t10, t11, tOpt, tNone, tDear];
+        for (uint256 i; i < toks.length; ++i) {
+            live[toks[i]] = uint256(IZetherPool(toks[i]).poolNextIndex()) * V;
+            ap[toks[i]] = NormalZetherToken(toks[i]).totalShielded() - live[toks[i]];
+        }
+        targetContract(address(this));
+        bytes4[] memory s = new bytes4[](2);
+        (s[0], s[1]) = (this.handleDeposit.selector, this.handleTaxed.selector);
+        targetSelector(FuzzSelector(address(this), s));
+    }
+
+    function doDeposit(address t, uint256 rho) external {
+        _deposit(t, rho);
+    }
+
+    function doTaxed(string memory name) external returns (bytes32) {
+        TCall memory c = _ready(name);
+        _pay(c);
+        return c.p.nullifier;
+    }
+
+    function handleDeposit(uint256 seed) external {
+        address t = toks[seed % toks.length];
+        if (fresh[t] >= MAX_DEPOSITS) return;
+        this.doDeposit(t, 0x7000 + 0x100 * (seed % toks.length) + fresh[t]++);
+        live[t] += V;
+    }
+
+    function handleTaxed(uint256 seed) external {
+        TRow memory r = trows[seed % trows.length];
+        try this.doTaxed(r.name) returns (bytes32 nf) {
+            uint256 w = uint256(_net(r)) + _tax(r) + _hiddenFee(r);
+            live[r.t] -= w + _publicFee(r);
+            ap[r.t] += w;
+            got[r.t][0] += _net(r);
+            got[r.t][1] += _tax(r);
+            got[r.t][2] += _hiddenFee(r);
+            if (spent[nf]++ != 0) ++twice;
+            ++hit;
+        } catch {}
+    }
+
+    /// `acc + pending` and the live notes are `totalShielded`, `SHIELD_POOL` backs it, the credits hold what the rows paid, and no
+    /// note is spent twice.
+    /// forge-config: default.invariant.runs = 8
+    /// forge-config: default.invariant.depth = 24
+    function invariant_taxedPoolConserves() public view {
+        for (uint256 i; i < toks.length; ++i) {
+            NormalZetherToken z = NormalZetherToken(toks[i]);
+            assertEq(ap[toks[i]] + live[toks[i]], z.totalShielded(), "acc + pending + live notes == totalShielded");
+            assertEq(z.balanceOf(MetaTxLib.SHIELD_POOL), z.totalShielded() * SCALE, "SHIELD_POOL backs total");
+            assertTrue(_holds(z, bob, got[toks[i]][0], false), "the payee's credits");
+            assertTrue(_holds(z, taxU, got[toks[i]][1], false), "the tax account's credits");
+            assertTrue(_holds(z, dave, got[toks[i]][2], false), "the fee payee's credits");
+        }
+        assertEq(twice, 0, "a nullifier spent twice");
+    }
+
+    /// Every honest row lands once, each refused again; the two forged rows never land.
+    function test_taxedHandlerReachesEveryRow() public {
+        for (uint256 i; i < 2 * trows.length; ++i) {
+            this.handleTaxed(i % trows.length);
+            if (i % 4 == 0) this.handleDeposit(i / 4);
+            invariant_taxedPoolConserves();
+        }
+        assertEq(hit, 17, "nineteen rows less the two forged");
     }
 }

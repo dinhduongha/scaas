@@ -282,7 +282,8 @@ CONF_TAX_ERRORS = [
     ]
 ]
 
-# The taxed payment from the confidential balance (ZTX-0020 to ZTX-0025; `ZetherTaxLib`, `IZetherTaxToken`): what it raises and emits
+# The taxed payment from the confidential balance (ZTX-0020 to ZTX-0025; `ZetherTaxLib`, `IZetherTaxToken`) and from the pool
+# (ZPX-0010 to ZPX-0012; `ZetherPoolTaxLib`, `IZetherPoolTax`): what they raise and emit
 ZETHER_TAX = ("NormalZetherRegulatedToken", "WrappedZetherRegulatedToken")
 ZETHER_TAX_ERRORS = [
     f"    error {e};"
@@ -294,10 +295,12 @@ ZETHER_TAX_ERRORS = [
         "TaxTermsMismatch()",
         "TaxAccountMismatch(bytes32 expected, bytes32 got)",
         "FeeFloorMismatch()",
+        "BadTaxSigma()",
     ]
 ]
 ZETHER_TAX_EVENTS = [
-    "    event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee, bytes32 taxAccount, bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId, uint8 taxClass);"
+    "    event PoolPaidWithTax(bytes32 indexed nullifier, bytes32 indexed payee, bytes32 indexed taxAccount, bytes32 feePayee, bytes32 relayer, uint64 fee, uint32 changeIndex, bytes32 payId, uint8 taxClass);",
+    "    event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee, bytes32 taxAccount, bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId, uint8 taxClass);",
 ]
 
 

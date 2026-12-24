@@ -22,6 +22,7 @@ import "../zether/IZetherTaxToken.sol";
 import "../zether/IZetherToken.sol";
 import "../zether/IZetherVerifier.sol";
 import "../zether/ZetherTypes.sol";
+import "../zether/pool/IZetherPoolTax.sol";
 import "../zether/pool/ZetherPoolTypes.sol";
 
 /// @notice The events and errors of `WrappedZetherRegulatedToken` before the split (d142b57c) that its core does not declare: the face's ABI lists them
@@ -213,6 +214,17 @@ interface IWrappedZetherRegulatedTokenAbi {
     );
     event ConfTaxAccountSet(bytes32 previous, bytes32 next);
     event TaxAccountOfSet(bytes32 indexed seller, bytes32 previous, bytes32 next);
+    event PoolPaidWithTax(
+        bytes32 indexed nullifier,
+        bytes32 indexed payee,
+        bytes32 indexed taxAccount,
+        bytes32 feePayee,
+        bytes32 relayer,
+        uint64 fee,
+        uint32 changeIndex,
+        bytes32 payId,
+        uint8 taxClass
+    );
     event ConfidentialPaymentTaxed(
         bytes32 indexed entryRef,
         bytes32 indexed fromUA,
@@ -481,6 +493,7 @@ interface IWrappedZetherRegulatedTokenAbi {
     error TaxTermsMismatch();
     error TaxAccountMismatch(bytes32 expected, bytes32 got);
     error FeeFloorMismatch();
+    error BadTaxSigma();
 }
 
 /// @title WrappedZetherRegulatedToken: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA
@@ -1717,5 +1730,32 @@ contract WrappedZetherRegulatedToken is WrappedZetherRegulatedTokenCore, IWrappe
 
     function taxStatement(IZetherTaxToken.ZetherTaxPay calldata, bytes32) external view returns (bytes memory _p0) {
         _forwardView(_MZ);
+    }
+
+    function mtxPoolPayWithTax(
+        ZetherPoolTypes.ZetherPoolPayWithTax calldata,
+        ZetherPoolTypes.ZetherPoolTaxCredit calldata,
+        ZetherPoolTypes.ZetherPoolTaxSigma calldata,
+        bytes calldata,
+        bytes memory,
+        bytes memory,
+        bytes memory,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata,
+        bytes calldata
+    ) external {
+        _forward(_MO);
+    }
+
+    function poolTaxedSpends(uint32, uint32)
+        external
+        view
+        returns (ZetherPoolTypes.ZetherPoolTaxedSpend[] memory _p0, uint64 _p1)
+    {
+        _forwardView(_MO);
+    }
+
+    function poolTaxed(bytes32) external view returns (ZetherPoolTypes.ZetherPoolTaxedSpend memory _p0) {
+        _forwardView(_MO);
     }
 }

@@ -23,6 +23,7 @@ import "../zether/IZetherTaxToken.sol";
 import "../zether/IZetherToken.sol";
 import "../zether/IZetherVerifier.sol";
 import "../zether/ZetherTypes.sol";
+import "../zether/pool/IZetherPoolTax.sol";
 import "../zether/pool/ZetherPoolTypes.sol";
 
 /// @title WrappedZetherRegulatedTokenP: the body module P of WrappedZetherRegulatedToken (the signed pipeline, named transfers and pay; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
@@ -1615,5 +1616,40 @@ contract WrappedZetherRegulatedTokenO is WrappedZetherRegulatedTokenCore {
         returns (ZetherPoolTypes.ZetherPoolSpendRecord[] memory _p0, uint64 _p1)
     {
         return _poolSpendsBody(from, n);
+    }
+
+    function mtxPoolPayWithTax(
+        ZetherPoolTypes.ZetherPoolPayWithTax calldata p,
+        ZetherPoolTypes.ZetherPoolTaxCredit calldata credit,
+        ZetherPoolTypes.ZetherPoolTaxSigma calldata sigma,
+        bytes calldata rangeProofs,
+        bytes memory envelopePayee,
+        bytes memory envelopeTax,
+        bytes memory splitMemo,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
+        bytes calldata proof
+    ) external onlyDelegated {
+        _mtxPoolPayWithTaxBody(
+            p, credit, sigma, rangeProofs, envelopePayee, envelopeTax, splitMemo, delivery, link, proof
+        );
+    }
+
+    function poolTaxedSpends(uint32 from, uint32 n)
+        external
+        view
+        onlyDelegated
+        returns (ZetherPoolTypes.ZetherPoolTaxedSpend[] memory _p0, uint64 _p1)
+    {
+        return _poolTaxedSpendsBody(from, n);
+    }
+
+    function poolTaxed(bytes32 nf)
+        external
+        view
+        onlyDelegated
+        returns (ZetherPoolTypes.ZetherPoolTaxedSpend memory _p0)
+    {
+        return _poolTaxedBody(nf);
     }
 }

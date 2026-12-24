@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from mutants_lib import main
 
 PL = "clients/zether-prover/pool"
+EVM = "smartcontracts/evm"
 CAPPED = "" if os.environ.get("CAPPED_SCOPE") else "../../../scripts/capped "
 
 
@@ -22,8 +23,13 @@ def pool(file, name):
     return f"cd {PL} && {CAPPED}cargo test --locked --release --features test-hooks --test {file} -- {name}"
 
 
+def forge(path, name):
+    """One forge test at the default set, by its name in one file."""
+    return f"cd {EVM} && {CAPPED.replace('../../../', '../../')}forge test --match-path '{path}' --match-test '^{name}\\('"
+
+
 TASKS = {}
-ORDER = ["P1", "P2", "P3", "P5"]
+ORDER = ["P1", "P2", "P3", "P5", "PC"]
 DEFS = Path(__file__).parent / "mutants" / "zether-pool-tax"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"

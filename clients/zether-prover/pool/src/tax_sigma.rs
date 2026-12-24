@@ -113,7 +113,7 @@ impl TaxCredit {
     }
 
     /// `abi.encode` of the struct: three static legs, the absent one all `O`.
-    pub(crate) fn abi(&self) -> Vec<u8> {
+    pub fn abi(&self) -> Vec<u8> {
         let mut b = self.encode();
         b.resize((2 + 4 * MAX_LEGS) * 128, 0);
         b
@@ -209,6 +209,8 @@ mod hooks {
         pub unchecked: bool,
         /// A word of the block left out of its range check.
         pub words: Option<Check>,
+        /// The auditor link's Σ and its opening proof made for another digest (ZPX-0003: a plain withdraw's).
+        pub link_digest: Option<[u8; 32]>,
     }
 
     /// The reference verifier without the named checks.

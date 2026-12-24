@@ -96,11 +96,11 @@ fn domain_json() -> Value {
 // ---- tax_proofs.json ----
 
 /// The KEM seed of role `i`.
-fn kem_seed(i: u8) -> [u8; 96] {
+pub fn kem_seed(i: u8) -> [u8; 96] {
     std::array::from_fn(|j| 0x40 + 16 * i + (j / 32) as u8)
 }
 
-fn reference() -> PayRef {
+pub fn reference() -> PayRef {
     PayRef {
         salt: [0x51; 32],
         pay_no: [0x4e; 32],
