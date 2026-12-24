@@ -3374,7 +3374,7 @@ mod tests {
     #[test]
     fn reference_table_covers_every_quotable_key() {
         use super::super::prepared::{BY_VARIANT, QUOTABLE, UNMEASURED};
-        use scaas_ua::wallet::entries::entry_rows;
+        use scaas_ua::wallet::entries::{entry_rows, unsigned_rows};
         let t = GasTable::parse(reference_file()).unwrap();
         let mut preparable: Vec<(String, String)> = entry_rows()
             .iter()
@@ -3383,6 +3383,12 @@ mod tests {
             .chain(
                 ["token", "zether", "pqz"]
                     .map(|k| ("mtxExecuteTransfer".to_string(), k.to_string())),
+            )
+            // the pool withdraws, which nobody signs
+            .chain(
+                unsigned_rows()
+                    .iter()
+                    .map(|r| (r.entry.to_string(), "zether".to_string())),
             )
             .collect();
         preparable.sort();
