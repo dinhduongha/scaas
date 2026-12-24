@@ -709,14 +709,78 @@ impl PqzKeyHandle {
             && self.token_ok(token)
     }
 
-    /// The auditor's read of a pool sink credit (PQP-0020, PQP-0112): **not built, always refused**, no key used.
-    // TODO(P-6): `pqz_ffi::opening::check_auditor_sink`, added by the tax core branch: opens `O_a`, compares the re-encryption of
-    // `v_t` under `pk_pool` and of `v_a` under this key, decrypts nothing.
-    pub fn read_sink_credit(&self, _: &Credit) -> Result<u64, Refused> {
+    /// The auditor's read of a hidden deposit's sink credit on an opening token (PQP-0020, PQP-0112): `word` the slot
+    /// `sinkCredit[n]` as read (consumed or not), `code` the op blob's code. This handle is the auditor's, at the key version the
+    /// blob records. The amount, or `None`, **unreadable**: one answer for `O_a` that does not open or is not the leg's, a `v_t`
+    /// or `v_a` that is not the leg's re-encryption under `pk_pool` or this key, a recipient slot that holds bytes, and every
+    /// credit whose recipient is not the sink (its own opening is the holder's to check, CLI-SGN-0051). `O_a` alone is opened,
+    /// the ciphertexts compared and never decrypted, the PQZ key unused (ARCH-POS-0013). No verdict: `NotThisHandle` for another
+    /// token or key version, `Input` for words that are not a sink credit's with an auditor copy, and [`NOT_CHECKED`].
+    /// Ask only for a credit of the auditor epoch this key belongs to (the entry's record): two auditors can hold equal versions.
+    pub fn read_sink_credit(
+        &self,
+        token: &[u8; 20],
+        word: &[u8; 32],
+        code: &[u8],
+    ) -> Result<Option<u64>, Refused> {
         self.live()?;
-        Err(Refused::Input(
-            "the auditor's sink read is not built (needs pqz_ffi::opening::check_auditor_sink)",
-        ))
+        // `PqzPoolStore.SinkCredit`, lowest first: blob(160) ‖ uOff(16) ‖ vOff(16) ‖ consumed(8)
+        let off = |at: usize| usize::from(u16::from_be_bytes([word[at], word[at + 1]]));
+        if (off(10), off(8)) != (U_OFF, V_OFF) {
+            return Err(Refused::Input("the slot is not a sink credit's"));
+        }
+        let Some((&0, data)) = code.split_first() else {
+            return Err(Refused::Input("the blob's code starts with STOP"));
+        };
+        let blob = opening_blob(data, LAYOUT)
+            .ok_or(Refused::Input("not an opening op 1 blob of this set"))?;
+        let (Some(pva), Some(o_a), Some(&version)) = (blob.pva, blob.o_a, blob.kv.get(1)) else {
+            return Err(Refused::Input("a credit without an auditor copy"));
+        };
+        if !self.token_ok(token) || version != self.version {
+            return Err(Refused::NotThisHandle);
+        }
+        let sink = crate::pqz_pool_sink();
+        if blob.to_ua != sink {
+            return Ok(None);
+        }
+        let pk_pool: Box<[u8; PK_BYTES]> =
+            crate::facade::pqz_pool::tree::sink_key_of(&self.chain_uid)
+                .ok()
+                .and_then(|k| k.into_boxed_slice().try_into().ok())
+                .ok_or(Refused::Input("no pool of this build's set"))?;
+        let u = lanes::<PK_BYTES>(blob.pu, "P(u)")?;
+        let (v_t, v_a) = (
+            lanes::<128>(blob.pvt, "P(v_t)")?,
+            lanes::<128>(pva, "P(v_a)")?,
+        );
+        self.leased(OPEN_KEM, |ok| {
+            let ok: &[u8; 96] = ok.try_into().map_err(|_| Refused::KeyRevoked)?;
+            let c = op::Credit {
+                chain_uid: &self.chain_uid,
+                token,
+                u: &u,
+                to: Party {
+                    ua: &sink,
+                    key_version: blob.kv[0],
+                    pk: &pk_pool,
+                    kem_pk: &[], // the sink has no opening key
+                    v: &v_t,
+                    opening: blob.o_t,
+                },
+                auditor: Some(Party {
+                    ua: &self.ua,
+                    key_version: version,
+                    pk: &self.pk,
+                    kem_pk: &self.kem_pk,
+                    v: &v_a,
+                    opening: o_a,
+                }),
+            };
+            // a check that did not run is a refusal, never unreadable: an issuer may exclude an unreadable credit's deposit
+            op::check_auditor_sink(ok, &c).map_err(|_| Refused::Input(NOT_CHECKED))
+        })
+        .map(|d| d.map(|d| amount(&d)))
     }
 
     /// The `R_REG` proof of this handle's own scoped key record (T21 O5 (b), owner decision (a)): `pqzKeyHash` of its `pk`, the

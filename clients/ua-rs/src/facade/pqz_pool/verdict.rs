@@ -538,7 +538,11 @@ impl PqzPoolVerifyOf<'_> {
                     pk_a: auditor.key,
                     ct: &[part(&u)?, part(&v)?].concat(),
                 };
-                (link_statement(t, &h, d, l, &parts)?, relayer(l)?, recipient)
+                (
+                    link_statement(t, chain, &h, l, &parts)?,
+                    relayer(l)?,
+                    recipient,
+                )
             }
             ("verifyTransferAmount", PqzPoolVerifyOf::Disclose(w)) => return w.rebuild(p.args, d),
             _ => return Err(Error::Argument),

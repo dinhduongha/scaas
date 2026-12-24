@@ -761,3 +761,151 @@ fn pending_entry_sealed_again_once_landed() {
     let s = scan_all(&w, &bare, &[&k], |p| w.payee.pool_scan(p)).unwrap();
     assert_eq!(s.unmatched, [PqzPoolIdentity::Deposit(n)]);
 }
+
+/// P-4: two hidden deposits to one payee wait for their step 2 at once, both records naming the leaf index 2^32 − 1. Each is kept
+/// under its own deposit number, and that entry alone finds its note once its step 2 landed, in either order, under the same key.
+#[cfg(feature = "vectors")]
+#[test]
+fn two_pending_deposits_kept_apart() {
+    use scaas_ua::facade::pqz_pool::{MemoId, PqzPoolNote};
+    let mut w = world();
+    let hs = w.hist.hash();
+    let mut sent = vec![];
+    for k in [1u32, 2] {
+        let q = w.request(1, k);
+        let (v, rho) = (V + u64::from(k), [u64::from(k); 8]);
+        let p = hs.pre(&q.terms().a_k, &rho);
+        let c = hs.commit(&p, false);
+        let no = w.hist.deposit(c, HISTORY_PENDING, 1);
+        let note = PqzPoolNote {
+            v,
+            beta: false,
+            rho,
+            deposit_no: no,
+            seed_leg: [0; 32],
+        };
+        let memo = MemoId::Deposit([k as u8; 16]);
+        let d = w.payer.vectors_seal_os(&q.1, &w.t(), &note, &c, &memo);
+        let d = d.unwrap();
+        w.hist
+            .deliver(HISTORY_PENDING, no, d.kem_ct, d.sealed_note, d.creator_memo);
+        sent.push((no, v, hs.leaf(v, false, u32::try_from(no).unwrap(), &p)));
+    }
+    let s = scan_all(&w, &w.hist, &[], |p| w.payee.pool_scan(p)).unwrap();
+    let ids: Vec<_> = sent.iter().map(|x| PqzPoolIdentity::Deposit(x.0)).collect();
+    let notes = |s: &PqzPoolScanned| -> Vec<_> {
+        let n = s.notes.iter();
+        n.map(|n| (n.identity, n.position, n.v)).collect()
+    };
+    assert_eq!(
+        notes(&s),
+        [(ids[0], None, sent[0].1), (ids[1], None, sent[1].1)],
+        "both pending"
+    );
+    let kept: Vec<_> = s.kept.iter().map(|k| k.identity).collect();
+    assert_eq!(kept, ids, "one entry each, by its deposit number");
+    // the second completes first; the records are withheld, so the entries alone are read
+    w.hist.deliveries.clear();
+    let entries: Vec<&str> = s.kept.iter().map(|k| k.entry.as_str()).collect();
+    let mut at = [None; 2];
+    for j in [1, 0] {
+        let i = w.hist.push_leaf(sent[j].2);
+        w.hist.deposits.get_mut(&sent[j].0).unwrap().leaf_index = i;
+        at[j] = Some(i);
+        let s = scan_all(&w, &w.hist, &entries, |p| w.payee.pool_scan(p)).unwrap();
+        assert_eq!(
+            notes(&s),
+            [(ids[0], at[0], sent[0].1), (ids[1], at[1], sent[1].1)],
+            "after step 2 of {}",
+            sent[j].0
+        );
+        assert!(s.unmatched.is_empty());
+        let landed: Vec<_> = (0..2)
+            .filter(|x| at[*x].is_some())
+            .map(|x| ids[x])
+            .collect();
+        let again: Vec<_> = s.kept.iter().map(|k| k.identity).collect();
+        assert_eq!(again, landed, "sealed again with its leaf, the same key");
+    }
+    assert!(at[0] > at[1], "control: landed in the other order");
+}
+
+/// A-4: the associated data of a record, one row per type and per scope, and of a kept entry, as bytes written out here. Each is
+/// opened by AES-256-GCM alone, under the handle's box key; one row's data opens no other's.
+#[cfg(feature = "vectors")]
+#[test]
+fn record_associated_data_known_answers() {
+    use aes_gcm::aead::{Aead, Payload};
+    use aes_gcm::{Aes256Gcm, KeyInit, Nonce};
+    use base64ct::{Base64UrlUnpadded, Encoding};
+    use scaas_ua::facade::pqz_pool::{Branch, Line, Out};
+    let mut w = world();
+    w.pay(1, 1, false);
+    let t = w.t();
+    let line = Line::BoxKey {
+        branch: Branch::Pool,
+        ua: PAYEE_UA,
+    };
+    let Out::Bytes(key) = w.payee.vectors_derive(t.set, &line).unwrap() else {
+        panic!("a key")
+    };
+    let open = |s: &str, aad: &str| -> Option<Vec<u8>> {
+        let v: Value = serde_json::from_str(s).unwrap();
+        let b = |k: &str| Base64UrlUnpadded::decode_vec(v[k].as_str().unwrap()).unwrap();
+        let iv: [u8; 12] = b("iv").try_into().unwrap();
+        let (msg, aad) = (&b("ct")[..], &hex::decode(aad).unwrap()[..]);
+        Aes256Gcm::new_from_slice(&key)
+            .unwrap()
+            .decrypt(&Nonce::from(iv), Payload { msg, aad })
+            .ok()
+    };
+    let pool = format!("{}{}", hex::encode(t.chain_uid), hex::encode(t.token));
+    let scope = PqzPoolRecordScope::Pool {
+        chain_uid: t.chain_uid,
+        token: t.token,
+    };
+    // "pqz-pool-record", the type, the scope's byte, the pool
+    let rows = [
+        (
+            0,
+            PqzPoolRecordScope::Ua,
+            "70717a2d706f6f6c2d7265636f72640000".to_string(),
+        ),
+        (
+            2,
+            PqzPoolRecordScope::Ua,
+            "70717a2d706f6f6c2d7265636f72640200".to_string(),
+        ),
+        (
+            255,
+            PqzPoolRecordScope::Ua,
+            "70717a2d706f6f6c2d7265636f7264ff00".to_string(),
+        ),
+        (
+            0,
+            scope,
+            format!("70717a2d706f6f6c2d7265636f72640001{pool}"),
+        ),
+        (
+            2,
+            scope,
+            format!("70717a2d706f6f6c2d7265636f72640201{pool}"),
+        ),
+        (
+            255,
+            scope,
+            format!("70717a2d706f6f6c2d7265636f7264ff01{pool}"),
+        ),
+    ];
+    for (i, (kind, scope, _)) in rows.iter().enumerate() {
+        let r = w.payee.pool_record_seal(*kind, scope, b"a record").unwrap();
+        for (j, (_, _, aad)) in rows.iter().enumerate() {
+            let want = (i == j).then(|| b"a record".to_vec());
+            assert_eq!(open(&r, aad), want, "record {i} under row {j}");
+        }
+    }
+    // "pqz-pool-box", the pool
+    let s = scan_all(&w, &w.hist, &[], |p| w.payee.pool_scan(p)).unwrap();
+    let aad = format!("70717a2d706f6f6c2d626f78{pool}");
+    assert!(open(&s.kept[0].entry, &aad).is_some(), "a kept entry");
+}

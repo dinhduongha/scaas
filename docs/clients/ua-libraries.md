@@ -751,6 +751,8 @@ but the rules both share (the payment KEM record, the published request, a group
 - **The reading calls** (PQP-0112; [no-decryption-oracle](#CLI-UAL-0020)): `poolScan` and the kept entries (T16 `46903f5a1`),
   `poolRecover` (T17 `76982d36c`), `poolImport` (T18 `18357f43d`), `poolLinkRead` and a pool payout's location (T19 `b8fdfd6f1`):
   the auditor's `OFFCHAIN` key is used only after the link's proof is verified here over the words read.
+  The auditor's read of a hidden deposit's sink credit is `PqzKey::read_sink_credit`: digits only when the stored `O_a` opens and
+  rebuilds the stored ciphertext (`check_auditor_sink`), one "unreadable" answer for everything else.
 - **The verifier request and the verdict** ([PQP-0113](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0113), PQP-0099):
   `poolRequestId`, `poolSignVerifyRequest`, `poolAssembleVerdict` (T21 `62a849a34`).
 - **The commands and the wrappers** ([PQP-0115](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0115)): the doors above
@@ -769,8 +771,7 @@ but the rules both share (the payment KEM record, the published request, a group
   published request's are lines of `scripts/vector_refusals.py`, each signer's reader named (T25). The wrappers' tests build the
   default pool set and read its rows; the other two sets' rows are read by `ua-rs`, `clientkeys` and the wasm32 run.
 - **Not built, refused by name:** on a token with openings the reading calls answer `KindUnavailable` and the hidden deposit
-  `PqzOpeningUnsupported`; a hidden deposit from an `OFFCHAIN` account under a scoped key is `PqzScopedKeyUnsupported`; the
-  auditor's read of a sink credit (`read_sink_credit`) waits for the core's `check_auditor_sink`.
+  `PqzOpeningUnsupported`; a hidden deposit from an `OFFCHAIN` account under a scoped key is `PqzScopedKeyUnsupported`.
 
 ***PQZ: the proof path (B), release 3h: BUILT*** (ua-rs-sign T20d, 2026-11-09; [CLI-UAL-0060](../decisions/CLI-UAL-0060.md); design in
 the [no-decryption-oracle spec](../superpowers/specs/2026-11-06-no-decryption-oracle.md) §4.14, the contract side in the

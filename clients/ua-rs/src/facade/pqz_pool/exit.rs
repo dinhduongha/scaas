@@ -212,39 +212,29 @@ impl PqzPoolSpend {
                 "amount": if paid.is_some() { 0 } else { note.v }, "keyVersion": key_version,
                 "salt": to_hex(&salt), "openingsHash": to_hex(&openings_hash),
                 "validUntilBlock": a.valid_until_block});
-            let (name, payout) = match &paid {
-                None => (PoolName::RagequitPub, Payout::Public(note.v)),
+            let payout = match &paid {
+                None => Payout::Public(note.v),
                 Some((k, p, _, _)) => {
                     let (_, pk_d, pk_a) = k.stated();
-                    let payout = Payout::Hidden {
+                    Payout::Hidden {
                         pk_d: coeffs(pk_d),
                         pk_a: pk_a.map(coeffs),
                         u: coeffs(&p.enc.u[..]),
                         v_d: lanes(p.enc.vs.first().ok_or(Error::InternalFault)?)?,
                         v_a: p.enc.vs.get(1).map(|v| lanes(v)).transpose()?,
-                    };
-                    (PoolName::RagequitHid, payout)
+                    }
                 }
             };
-            let f = Flags {
-                c: rules.creator,
-                u: paid.as_ref().is_some_and(|(k, ..)| k.stated().2.is_some()),
-                ..NO_FLAGS
+            let body = Ragequit {
+                depositor: a.depositor,
+                pi: h.pi,
+                idx: a.leaf_index,
+                cm: a.leaf,
+                label,
+                nf,
+                payout,
             };
-            let stmt = PoolStmt {
-                header: header(t, u64_word(d.chain_id), (name, f), "PqzPoolRagequit", &op)?,
-                body: Body::Ragequit(Ragequit {
-                    depositor: a.depositor,
-                    pi: h.pi,
-                    idx: a.leaf_index,
-                    cm: a.leaf,
-                    label,
-                    nf,
-                    payout,
-                }),
-            }
-            .encode()
-            .map_err(|_| Error::Argument)?;
+            let stmt = ragequit_statement(t, u64_word(d.chain_id), rules.creator, &op, body)?;
             let p = paid.as_ref().map(|(_, p, _, _)| (p, note.v));
             let proof = wit::ragequit(l, &stmt, rules.creator, &note, &owner, p)?;
             Ok(PqzPoolWithdrawBuilt {
@@ -307,7 +297,7 @@ impl PqzPoolSpend {
                 pk_a: pk,
                 ct: &[&enc.u[..], &v_l[..]].concat(),
             };
-            let stmt = link_statement(t, &h, d, &op, &parts)?;
+            let stmt = link_statement(t, u64_word(d.chain_id), &h, &op, &parts)?;
             let proof = wit::link(l, &stmt, a.deposit_no, &rho_l, &enc)?;
             Ok(PqzPoolLinkBuilt {
                 op,
@@ -320,6 +310,30 @@ impl PqzPoolSpend {
     }
 }
 
+/// Op 12's statement of the `PqzPoolRagequit` `op`; the payout names its relation.
+fn ragequit_statement(
+    t: &PqzPoolToken,
+    chain_id: [u8; 32],
+    creator: bool,
+    op: &Value,
+    body: Ragequit,
+) -> Result<Vec<u8>> {
+    let (name, u) = match &body.payout {
+        Payout::Public(_) => (PoolName::RagequitPub, false),
+        Payout::Hidden { pk_a, .. } => (PoolName::RagequitHid, pk_a.is_some()),
+    };
+    let f = Flags {
+        c: creator,
+        u,
+        ..NO_FLAGS
+    };
+    let stmt = PoolStmt {
+        header: header(t, chain_id, (name, f), "PqzPoolRagequit", op)?,
+        body: Body::Ragequit(body),
+    };
+    stmt.encode().map_err(|_| Error::Argument)
+}
+
 /// What op 14's statement holds beside its header: the record's commitment, the auditor's key and the link's `u_l ‖ v_l` in
 /// 64-bit lanes.
 pub(super) struct LinkParts<'a> {
@@ -330,8 +344,8 @@ pub(super) struct LinkParts<'a> {
 /// Op 14's statement for the `PqzPoolLinkOpen` `op`, as the prover and the auditor's read build it.
 pub(super) fn link_statement(
     t: &PqzPoolToken,
+    chain_id: [u8; 32],
     h: &Hash,
-    d: &PqzPoolDomain,
     op: &Value,
     p: &LinkParts<'_>,
 ) -> Result<Vec<u8>> {
@@ -339,7 +353,7 @@ pub(super) fn link_statement(
     let stmt = PoolStmt {
         header: header(
             t,
-            u64_word(d.chain_id),
+            chain_id,
             (PoolName::Link, NO_FLAGS),
             "PqzPoolLinkOpen",
             op,
@@ -484,3 +498,66 @@ mod wit {
         Err(Error::PqzSetMismatch)
     }
 }
+
+/// Test-only (feature `vectors`): op 12's and op 14's statements over drawn words ([`PqzPoolDrawn`]).
+#[cfg(feature = "vectors")]
+mod vectors {
+    use super::super::withdraw::{PqzPoolDrawn, PqzPoolDrawnCt};
+    use super::*;
+
+    /// The ragequit `op` of the note `n`, `ct` a hidden payout's ciphertext.
+    pub fn vectors_pqz_pool_ragequit_statement(
+        t: &PqzPoolToken,
+        chain_id: [u8; 32],
+        creator: bool,
+        n: &PqzPoolDrawn,
+        op: &Value,
+        ct: Option<&PqzPoolDrawnCt>,
+    ) -> Result<Vec<u8>> {
+        let h = Hash::of(t)?;
+        let label = Trees::new(h.set, h.m, &t.chain_uid, &t.token).label(n.deposit_no);
+        let nk = (!creator).then_some(&n.nk);
+        let body = Ragequit {
+            depositor: *crate::wallet::encode_atom("bytes32", op.get("depositor"))?
+                .first_chunk()
+                .ok_or(Error::Argument)?,
+            pi: h.pi,
+            idx: n.idx,
+            cm: h.leaf(n.v, false, &label, &n.a, &n.rho)?,
+            label,
+            nf: nullifier(h.set, h.m, &h.pi, n.idx, &n.rho, nk)?,
+            payout: match ct {
+                None => Payout::Public(n.v),
+                Some(c) => Payout::Hidden {
+                    pk_d: coeffs(&c.pk_r),
+                    pk_a: c.pk_a.as_deref().map(coeffs),
+                    u: coeffs(&c.u),
+                    v_d: lanes(&c.v_r)?,
+                    v_a: c.v_a.as_deref().map(lanes).transpose()?,
+                },
+            },
+        };
+        ragequit_statement(t, chain_id, creator, op, body)
+    }
+
+    /// The link `op` of the note `n`'s deposit number to the auditor's key `pk_a`, `ct` = `u ‖ v`.
+    pub fn vectors_pqz_pool_link_statement(
+        t: &PqzPoolToken,
+        chain_id: [u8; 32],
+        n: &PqzPoolDrawn,
+        op: &Value,
+        pk_a: &[u8],
+        ct: &[u8],
+    ) -> Result<Vec<u8>> {
+        let h = Hash::of(t)?;
+        let link_commit = link_commitment(h.set, h.m, &h.pi, &n.rho_l, n.deposit_no)?;
+        let parts = LinkParts {
+            link_commit,
+            pk_a,
+            ct,
+        };
+        link_statement(t, chain_id, &h, op, &parts)
+    }
+}
+#[cfg(feature = "vectors")]
+pub use vectors::{vectors_pqz_pool_link_statement, vectors_pqz_pool_ragequit_statement};

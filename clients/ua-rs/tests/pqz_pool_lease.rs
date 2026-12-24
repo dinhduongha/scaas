@@ -298,10 +298,20 @@ const GIVEN: &[(&str, &str, &str)] = &[
 #[test]
 fn a_secret_is_reached_through_the_helper_alone() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/facade/pqz_pool");
-    let mut files: Vec<String> = std::fs::read_dir(dir)
-        .unwrap()
-        .map(|e| e.unwrap().file_name().into_string().unwrap())
-        .collect();
+    // every file of the module, those of a directory of its own (`cmd/`) by their path in it
+    let (mut files, mut dirs) = (vec![], vec![String::new()]);
+    while let Some(d) = dirs.pop() {
+        for e in std::fs::read_dir(dir.join(&d)).unwrap() {
+            let e = e.unwrap();
+            let name = format!("{d}{}", e.file_name().into_string().unwrap());
+            if e.file_type().unwrap().is_dir() {
+                dirs.push(name + "/");
+            } else {
+                files.push(name);
+            }
+        }
+    }
+    assert!(files.iter().any(|f| f.starts_with("cmd/")));
     files.push("../pqz/step1.rs".to_string());
     files.push("../pqz/leg.rs".to_string());
     files.sort();

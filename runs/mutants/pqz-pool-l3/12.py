@@ -149,7 +149,7 @@ TASKS["12"] = [
         "payout-keys-refused-by-the-seal",
         [
             (_P, "            kem_pk_check(k)?;\n", "            let _ = k;\n"),
-            (_P, "        SealError::Refused => Error::InternalFault,\n", "        SealError::Refused => Error::KemCheck,\n"),
+            (_P, "        SealError::NodeFault | SealError::Refused => Error::InternalFault,\n", "        SealError::NodeFault => Error::InternalFault,\n        SealError::Refused => Error::KemCheck,\n"),
         ],
         _t12("a_refused_opening_key_blocks_no_retry"),
         "no encryption spent on a malformed opening key",
@@ -168,7 +168,7 @@ TASKS["12"] = [
     ),
     (
         "sealer-fault-as-kemcheck",
-        [(_P, "        SealError::Refused => Error::InternalFault,\n", "        SealError::Refused => Error::KemCheck,\n")],
+        [(_P, "        SealError::NodeFault | SealError::Refused => Error::InternalFault,\n", "        SealError::NodeFault => Error::InternalFault,\n        SealError::Refused => Error::KemCheck,\n")],
         _t12lib("sealer_refusals_are_told_apart"),
         "Refused",
     ),

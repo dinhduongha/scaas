@@ -25,7 +25,7 @@ use crate::facade::pqz::{
 use crate::facade::pqz_pack::{CTP, PKP};
 use crate::pqz3k::{PqzKeyHandle, Refused};
 use crate::wallet::{Error, Result};
-use pqz_ffi::stmt::coeffs_ok;
+use pqz_ffi::stmt::{coeffs_ok, u64_word};
 use serde_json::Value;
 
 type Word = [u8; 32];
@@ -120,7 +120,7 @@ impl PqzKeyHandle {
             pk_a: &self.pk(),
             ct: &ct,
         };
-        let stmt = link_statement(t, &Hash::of(t)?, domain, op, &parts)?;
+        let stmt = link_statement(t, u64_word(domain.chain_id), &Hash::of(t)?, op, &parts)?;
         verified(14, &stmt, proof)?;
         let n = self.proven_link(&ct).map_err(|e| match e {
             Refused::KeyRevoked => Error::KeyRevoked,

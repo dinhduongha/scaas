@@ -572,7 +572,7 @@ fn dec(v: &Value) -> Result<String> {
     }
 }
 
-fn text<'a>(v: &'a Value) -> Result<&'a str> {
+fn text(v: &Value) -> Result<&str> {
     v.as_str().ok_or(Error::Argument)
 }
 

@@ -73,11 +73,14 @@ pub use derive::vectors::{
     vectors_pqz_pool_raw, vectors_pqz_pool_seed, vectors_pqz_pool_w_blocks, Out,
 };
 pub use derive::{Branch, Elem, Line, MemoId, Spent, StepBKeys};
-#[cfg(feature = "vectors")]
-pub use exit::vectors_pqz_pool_link_hash;
 pub use exit::{
     sign_ragequit_handoff, PqzPoolLinkArgs, PqzPoolLinkBuilt, PqzPoolLinkRecord,
     PqzPoolRagequitArgs, PqzPoolRagequitTo,
+};
+#[cfg(feature = "vectors")]
+pub use exit::{
+    vectors_pqz_pool_link_hash, vectors_pqz_pool_link_statement,
+    vectors_pqz_pool_ragequit_statement,
 };
 #[cfg(feature = "vectors")]
 pub use kept::PqzPoolEntry;
@@ -141,4 +144,9 @@ pub use withdraw::{
     pass_lines, PqzPoolNoteSpent, PqzPoolOpening, PqzPoolOutput, PqzPoolPass, PqzPoolPassLine,
     PqzPoolPassShown, PqzPoolPayTo, PqzPoolReaderKey, PqzPoolRules, PqzPoolSender,
     PqzPoolSpendArgs, PqzPoolStepARecord, PqzPoolStepBArgs, PqzPoolStepBTo, PqzPoolWithdrawBuilt,
+};
+#[cfg(feature = "vectors")]
+pub use withdraw::{
+    vectors_pqz_pool_spend_statement, vectors_pqz_pool_step_b_statement, PqzPoolDrawn,
+    PqzPoolDrawnCt, PqzPoolDrawnPay,
 };

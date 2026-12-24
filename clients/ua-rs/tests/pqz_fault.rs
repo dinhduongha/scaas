@@ -1,17 +1,31 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! A fault of this process inside pqz-core is `Error::InternalFault`, never `Argument`, the answer a wrong input gets
 //! (controller 2026-12-23, as Codex T4-2). This binary's allocator denies one block of 2N bytes, the core's noise vectors (its
-//! only fallible allocations of that size), at a chosen place in the call; the same call answers once memory is back. Alone in
+//! only fallible allocations of that size), or of [`VEC`] bytes, at a chosen place in the call; the same call answers once memory
+//! is back. Alone in
 //! its process: the denial reaches every thread. UNAUDITED.
+#[cfg(all(feature = "vectors", not(feature = "pqz-set-n2816-kmax65536")))]
+#[path = "support/pool_link.rs"]
+mod pool_link;
+#[cfg(all(feature = "vectors", not(feature = "pqz-set-n2816-kmax65536")))]
+#[path = "support/pool_sink.rs"]
+mod pool_sink;
+#[cfg(all(feature = "vectors", not(feature = "pqz-set-n2816-kmax65536")))]
+#[path = "support/pool_sink_credit.rs"]
+mod pool_sink_credit;
+#[cfg(all(feature = "vectors", not(feature = "pqz-set-n2816-kmax65536")))]
+mod pqz_chain;
 use pqz_ffi::stmt::N;
 use scaas_ua::facade::pqz::enc;
 use scaas_ua::wallet::{Error, Wallet};
 use std::alloc::{GlobalAlloc, Layout, System};
-use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 
 /// the size denied (0 = off), after the first `PASS` blocks of it
 static SIZE: AtomicUsize = AtomicUsize::new(0);
 static PASS: AtomicUsize = AtomicUsize::new(0);
+/// a block was denied since the last look
+static DENIED: AtomicBool = AtomicBool::new(false);
 
 fn ok(n: usize) -> bool {
     n != SIZE.load(SeqCst)
@@ -27,6 +41,7 @@ unsafe impl GlobalAlloc for Deny {
         if ok(l.size()) {
             unsafe { System.alloc(l) }
         } else {
+            DENIED.store(true, SeqCst);
             std::ptr::null_mut()
         }
     }
@@ -38,19 +53,22 @@ unsafe impl GlobalAlloc for Deny {
 #[global_allocator]
 static A: Deny = Deny;
 
-/// `f`'s answers with its 2N-byte blocks denied one after another, from the first on, until it has none left to deny; the last
+/// the core's vector of N coefficients (N / 64 polynomials of 64 words, a sign word and a flag), always asked for with a fallible
+/// call: the only blocks a decryption asks for beside the key's
+#[cfg(feature = "vectors")]
+const VEC: usize = N / 64 * 528;
+
+/// `f`'s answers with its blocks of `size` bytes denied one after another, from the first on, until it has none left to deny; the last
 /// is its answer with memory for all.
-fn sweep<T>(f: impl Fn() -> Result<T, Error>) -> Vec<Result<T, Error>> {
+fn sweep<T, E>(size: usize, f: impl Fn() -> Result<T, E>) -> Vec<Result<T, E>> {
     let mut out = Vec::new();
     loop {
         PASS.store(out.len(), SeqCst);
-        SIZE.store(2 * N, SeqCst);
+        SIZE.store(size, SeqCst);
         let r = f();
         SIZE.store(0, SeqCst);
-        // a block was denied unless PASS was not used up
-        let done = PASS.swap(0, SeqCst) > 0 || r.is_ok();
         out.push(r);
-        if done {
+        if !DENIED.swap(false, SeqCst) {
             return out;
         }
     }
@@ -68,7 +86,7 @@ fn a_fault_is_not_an_argument() {
     let two = [pk[0].clone(), pk[1].clone()];
     let r = enc(&[pk[0].clone(), pk[0].clone()], &[1, 2]);
     assert_eq!(r.err(), Some(Error::Argument), "control: equal keys");
-    let all = sweep(|| enc(&two, &[1, 2]));
+    let all = sweep(2 * N, || enc(&two, &[1, 2]));
     let (last, faults) = all.split_last().unwrap();
     assert!(
         last.is_ok() && !faults.is_empty(),
@@ -80,6 +98,65 @@ fn a_fault_is_not_an_argument() {
     }
     #[cfg(feature = "vectors")]
     debits(&w, &pk);
+    #[cfg(all(feature = "vectors", not(feature = "pqz-set-n2816-kmax65536")))]
+    pool::reads(&w);
+}
+
+/// Every block `f` asks the core for, denied in turn, answers `fault`; with memory `f` answers `good`.
+#[cfg(feature = "vectors")]
+fn faults<T: PartialEq + std::fmt::Debug, E: PartialEq + std::fmt::Debug>(
+    what: &str,
+    f: impl Fn() -> Result<T, E>,
+    good: &Result<T, E>,
+    fault: &E,
+) {
+    for size in [2 * N, VEC] {
+        let all = sweep(size, &f);
+        let (last, faults) = all.split_last().unwrap();
+        assert_eq!(last, good, "{what}: the answer");
+        assert!(!faults.is_empty(), "{what}: none denied");
+        for (i, r) in faults.iter().enumerate() {
+            assert_eq!(r.as_ref().err(), Some(fault), "{what}: block {i} of {size}");
+        }
+    }
+}
+
+/// The re-encryption that recovers a debit leg's amount: the cosigner's check of a step 1 and step 2's own credit
+/// (`leg_opened`). A fault is no verdict: neither `Refused` nor `Argument`.
+#[cfg(feature = "vectors")]
+fn own_leg(k: &scaas_ua::facade::pqz::PqzKey, stmt: &str) {
+    use pqz_ffi::stmt::{self as st, Stmt};
+    use scaas_ua::facade::pqz::{LegCheck, OwnLeg};
+    let stmt = hex::decode(stmt.trim_start_matches("0x")).unwrap();
+    let Stmt::Debit(d) = st::parse(1, &stmt).unwrap() else {
+        panic!()
+    };
+    let pk = k.pk();
+    let leg = OwnLeg {
+        id: &d.header[st::H_ID],
+        chain_uid: &d.header[st::H_CHAIN_UID],
+        token: &[0x11; 20],
+        from_ua: &d.header[st::H_FROM],
+        send_counter: &d.header[st::H_SEND_COUNTER],
+        salt: d.header[st::H_SALT][16..].try_into().unwrap(),
+        pk_f: &pk,
+        pk_t: d.pk_t.unwrap(),
+        aud: d.form.audited(),
+        multi: None,
+        u: d.u,
+        v: d.v_t.unwrap(),
+    };
+    let read = |l: &OwnLeg| match k.vectors_leg_amount(l) {
+        Ok(LegCheck::Checked(x)) => Ok(Some(x.get())),
+        Ok(LegCheck::Refused) => Ok(None),
+        Err(e) => Err(e),
+    };
+    let fault = Error::InternalFault;
+    faults("own leg", || read(&leg), &Ok(Some(300)), &fault);
+    let mut v = leg.v.to_vec();
+    v[7] ^= 1;
+    let other = OwnLeg { v: &v, ..leg };
+    faults("another's leg", || read(&other), &Ok(None), &fault);
 }
 
 /// Ops 1, 2 and 7: every block of the key pair, which each call rebuilds first, and of the encryption.
@@ -115,9 +192,13 @@ fn debits(w: &Wallet, pk: &[Vec<u8>]) {
             req[f] = v.clone();
         }
         let bytes = req.to_string().into_bytes();
-        let all = sweep(|| k.call(cmd, &bytes));
+        let all = sweep(2 * N, || k.call(cmd, &bytes));
         let (last, faults) = all.split_last().unwrap();
         assert!(last.is_ok(), "{cmd}: {last:?}");
+        if cmd == "rawProveTransfer" {
+            let v: Value = serde_json::from_str(last.as_ref().unwrap()).unwrap();
+            own_leg(&k, v["stmt"].as_str().unwrap());
+        }
         // the key pair's noise vector and its blank, then the encryption's at least
         assert!(faults.len() > 2, "{cmd}: {} denied", faults.len());
         for (i, r) in faults.iter().enumerate() {
@@ -143,12 +224,70 @@ fn one_answer(k: &scaas_ua::facade::pqz::PqzKey, good: &[u8]) {
     };
     assert!(ask(good).is_ok(), "control: an amount");
     assert_eq!(ask(&bad).err(), Some(Error::Argument), "control: none");
+    // every block denied in turn, the key's and the decryption's own
     let denied = |ct: &[u8]| {
-        SIZE.store(2 * N, SeqCst);
-        let r = ask(ct);
-        SIZE.store(0, SeqCst);
-        r.err()
+        [2 * N, VEC].map(|size| {
+            let mut all = sweep(size, || ask(ct).map(|_| ()));
+            all.pop();
+            all
+        })
     };
     let (g, b) = (denied(good), denied(&bad));
-    assert_eq!((&g, &b), (&Some(Error::InternalFault), &g), "one answer");
+    assert_eq!(g, b, "one answer");
+    for all in &g {
+        assert!(!all.is_empty() && all.iter().all(|r| *r == Err(Error::InternalFault)));
+    }
+}
+
+/// The reads of a pool's ciphertexts (OC-1, C-02): the auditor's link under either key model, a scoped key's debit, the
+/// auditor's sink credit.
+#[cfg(all(feature = "vectors", not(feature = "pqz-set-n2816-kmax65536")))]
+mod pool {
+    use super::*;
+    use crate::pool_link::{auditor, key_record, token, Page, AUD, NO, VERSION};
+    use crate::pool_sink_credit::{Sink, AMOUNT};
+    use crate::pqz_chain::{pack, TOKEN};
+    use scaas_ua::facade::pqz_pool::PqzPoolLinkRecord;
+    use scaas_ua::pqz3k::{Debit, Refused, NOT_CHECKED};
+
+    pub fn reads(w: &Wallet) {
+        // the link on a `PRECOMPILE` token
+        let k = w.pqz_key(4, 0).unwrap();
+        let (u, vs) = enc(&[k.pk()], &[u64::from(NO)]).unwrap();
+        let rec = PqzPoolLinkRecord {
+            nullifier: [3; 8],
+            salt: [0; 16],
+            link_commit: [5; 8],
+        };
+        let page = Page::packed(&rec, &[pack(&u), pack(&vs[0])].concat(), false);
+        let (t, r) = (token(), key_record(&k.pk(), VERSION));
+        faults(
+            "link",
+            || k.pool_link_read(&AUD, &page.view(&t), &r),
+            &Ok(NO),
+            &Error::InternalFault,
+        );
+        // a scoped key's debit, of a public shield alone
+        let k = auditor(w, AUD, VERSION);
+        let d = Debit {
+            token: TOKEN,
+            last_debit: 0,
+            own: None,
+            window: &[],
+            shield_in: 100,
+        };
+        let not_checked = Refused::Input(NOT_CHECKED);
+        faults(
+            "debit",
+            || k.open_debit(&d).map(|o| o.balance),
+            &Ok(100),
+            &not_checked,
+        );
+        // the sink credit: a fault is not "unreadable", which an issuer may act on, and is alike for one that is
+        let good = Sink::new(&k);
+        faults("sink", || good.read(&k), &Ok(Some(AMOUNT)), &not_checked);
+        let mut bad = good.clone();
+        bad.v_t[7] ^= 1;
+        faults("unreadable", || bad.read(&k), &Ok(None), &not_checked);
+    }
 }

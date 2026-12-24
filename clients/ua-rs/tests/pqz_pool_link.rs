@@ -7,11 +7,18 @@
 #![cfg(not(feature = "pqz-set-n2816-kmax65536"))]
 #[path = "support/pool_link.rs"]
 mod pool_link;
+#[cfg(feature = "vectors")]
+#[path = "support/pool_sink.rs"]
+mod pool_sink;
+#[cfg(feature = "vectors")]
+#[path = "support/pool_sink_credit.rs"]
+mod pool_sink_credit;
 mod pqz_chain;
 use pool_link::{auditor, mode_word, nf_key, Page, Spender, AUD, DOMAIN, NO, VERSION};
 use pqz_chain::{hx, merge, pool_record_slot, slot, Chain, REG};
 use scaas_ua::facade::pqz::{enc, PqzKey};
-use scaas_ua::pqz3k::{self, Refused};
+#[cfg(feature = "vectors")]
+use scaas_ua::pqz3k::Refused;
 use scaas_ua::wallet::{Error, Wallet};
 use serde_json::{json, Value};
 
@@ -280,26 +287,148 @@ fn first_verification_in_a_fresh_process_succeeds() {
     );
 }
 
-/// P-6: the auditor's read of a sink credit waits for `pqz_ffi::opening::check_auditor_sink`; it refuses by name, the key unused.
-#[test]
-fn sink_credit_read_refused_by_name() {
-    let s = Spender::new();
-    let k = auditor(&s.w, AUD, VERSION);
-    let c = pqz3k::Credit {
-        token: pqz_chain::TOKEN,
-        index: 0,
-        slot: [0; 32],
-        code: &[0],
-        auditor: None,
-        reads: pqz3k::Reads {
-            block: 1,
-            finalized: true,
-            strict_majority: true,
-        },
-    };
-    let Err(Refused::Input(why)) = k.read_sink_credit(&c) else {
-        panic!("not built")
-    };
-    assert!(why.contains("check_auditor_sink"), "{why}");
-    assert_eq!(k.secret_loads(), 0);
+/// P-6 (PQP-0020): the auditor's read of a hidden deposit's sink credit on an opening token, from its own opening `O_a`.
+#[cfg(feature = "vectors")]
+mod sink {
+    use super::pool_sink::{pk_pool, sink};
+    use super::pool_sink_credit::{array, word, Sink, AMOUNT};
+    use super::*;
+    use pqz_ffi::opening::{self as op, Role};
+    use pqz_ffi::stmt::{DELTA, Q};
+    use scaas_ua::pqz3k::{PqzKeyHandle, LAYOUT, NOT_CHECKED};
+
+    fn key() -> (Wallet, PqzKeyHandle) {
+        scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
+        let words = "legal winner thank year wave sausage worth useful legal winner thank yellow";
+        let w = Wallet::from_mnemonic(words, "").unwrap();
+        let k = auditor(&w, AUD, VERSION);
+        (w, k)
+    }
+    /// One more unit in the first digit of `v` (the fixture's is 4).
+    fn moved(v: &[u8; 128]) -> [u8; 128] {
+        let mut v = *v;
+        let x = u64::from_be_bytes(v[..8].try_into().unwrap());
+        v[..8].copy_from_slice(&((x + DELTA as u64) % Q).to_be_bytes());
+        v
+    }
+
+    #[test]
+    fn genuine_sink_credit_read() {
+        let (w, k) = key();
+        let c = Sink::new(&k);
+        assert_eq!(c.read(&k), Ok(Some(AMOUNT)));
+        let (at, code) = (word(16, 16 + LAYOUT.pkp, true), c.code());
+        assert_eq!(
+            k.read_sink_credit(&pqz_chain::TOKEN, &at, &code),
+            Ok(Some(AMOUNT)),
+            "after step 2 consumed it"
+        );
+        // what is not this reader's, or not a sink credit's words, is no verdict on the credit
+        let ask =
+            |k: &PqzKeyHandle, at, code: &[u8]| k.read_sink_credit(&pqz_chain::TOKEN, &at, code);
+        assert_eq!(
+            ask(&auditor(&w, AUD, VERSION + 1), at, &code),
+            Err(Refused::NotThisHandle),
+            "the key at another version"
+        );
+        let input = |r| matches!(r, Err(Refused::Input(why)) if why != NOT_CHECKED);
+        assert!(
+            input(ask(&k, word(16, 17 + LAYOUT.pkp, false), &code)),
+            "offsets"
+        );
+        assert!(
+            input(ask(&k, word(17, 16 + LAYOUT.pkp, false), &code)),
+            "offsets"
+        );
+        assert!(input(ask(&k, at, &code[1..])), "no STOP");
+        assert!(input(ask(&k, at, &code[..code.len() - 1])), "a short blob");
+        let mut alone = c;
+        alone.v_a = None;
+        assert!(
+            input(alone.read(&k)),
+            "no auditor copy: nothing to read, not unreadable"
+        );
+        assert_eq!(k.secret_loads(), 0, "the PQZ key unused");
+    }
+
+    #[test]
+    fn sink_credit_with_altered_oa_unreadable() {
+        let (_w, k) = key();
+        let good = Sink::new(&k);
+        for at in [0, 1568, op::OPENING - 1] {
+            let mut c = good.clone();
+            c.o_a[at] ^= 1;
+            assert_eq!(c.read(&k), Ok(None), "byte {at}");
+        }
+        assert_eq!(good.read(&k), Ok(Some(AMOUNT)), "control");
+        assert_eq!(k.secret_loads(), 0, "the PQZ key unused");
+    }
+
+    /// The opening is the authentic one in both rows; the re-encryption tells.
+    #[test]
+    fn sink_credit_with_valid_oa_and_altered_ciphertext_unreadable() {
+        let (_w, k) = key();
+        let good = Sink::new(&k);
+        // `v_t` is in no byte `O_a` binds: the landed opening stays valid
+        let mut c = good.clone();
+        c.v_t = moved(&good.v_t);
+        assert_eq!(
+            c.sealed(Role::Auditor, &c.kem_a, &AUD),
+            good.o_a,
+            "the same opening"
+        );
+        assert_eq!(c.read(&k), Ok(None), "v_t");
+        // `v_a` is: the opening made again over it from the leg's seed. Moved alike in both, the credit reads: `O_a` opens
+        let mut c = good.clone();
+        c.v_a = Some(moved(&good.v_a.unwrap()));
+        c.o_a = c.sealed(Role::Auditor, &c.kem_a, &AUD);
+        assert_ne!(c.o_a, good.o_a);
+        assert_eq!(c.read(&k), Ok(None), "v_a");
+        c.v_t = moved(&good.v_t);
+        assert_eq!(
+            c.read(&k),
+            Ok(Some(AMOUNT + 1)),
+            "control: that opening opens"
+        );
+        // the leg of another key than the sink's, its opening valid
+        let own = array(pqz_ffi::pqzl::keygen(&[9; 32]).unwrap().pk.to_vec());
+        let c = Sink::of(&k, sink(), own);
+        assert_eq!(c.read(&k), Ok(None), "v_t under another key than pk_pool");
+        assert_eq!(k.secret_loads(), 0, "the PQZ key unused");
+    }
+
+    #[test]
+    fn sink_credit_with_nonzero_recipient_slot_unreadable() {
+        let (_w, k) = key();
+        let good = Sink::new(&k);
+        for at in [0, op::OPENING - 1] {
+            let mut c = good.clone();
+            c.o_t[at] = 1;
+            assert_eq!(c.read(&k), Ok(None), "byte {at}");
+        }
+        // even an opening of the very leg
+        let mut c = good.clone();
+        c.o_t = c.sealed(Role::Recipient, &c.kem_a, &c.to);
+        assert_eq!(c.read(&k), Ok(None), "a valid opening there");
+        assert_eq!(good.read(&k), Ok(Some(AMOUNT)), "control");
+    }
+
+    /// The sink's exception is the sink's alone: a credit to a holder whose own opening is missing stays unreadable, though its
+    /// ciphertexts and `O_a` are honest, under the holder's key or the sink's.
+    #[test]
+    fn ordinary_credit_with_zeroed_recipient_opening_unreadable() {
+        let (_w, k) = key();
+        let holder = array(pqz_ffi::pqzl::keygen(&[8; 32]).unwrap().pk.to_vec());
+        assert_eq!(
+            Sink::of(&k, TO, holder).read(&k),
+            Ok(None),
+            "a holder's credit"
+        );
+        let pk = array(pk_pool(pool_link::token().set, &pqz_chain::UID));
+        assert_eq!(
+            Sink::of(&k, TO, pk).read(&k),
+            Ok(None),
+            "the sink's key, another recipient"
+        );
+    }
 }

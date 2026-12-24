@@ -2232,6 +2232,376 @@ fn link_hash_rows() {
     assert_eq!(n, 2);
 }
 
+/// The statements of ops 9 to 12 and 14 byte for byte over L0's fixture words, which no mnemonic derives (P-26): given to the
+/// product's builders in the place of the seed's, everything else computed by them. The struct's caller-chosen terms and the
+/// ciphertexts are the row's public words. The proofs over these builders: `proofs_verify`, `ragequit_proofs_verify`.
+#[cfg(feature = "vectors")]
+mod rows {
+    use super::*;
+    use pqz_ffi::stmt::{u64_word, Q};
+    use scaas_ua::facade::pqz_pack::pack;
+    use scaas_ua::facade::pqz_pool::{
+        vectors_pqz_pool_chain, vectors_pqz_pool_link_hash, vectors_pqz_pool_link_statement,
+        vectors_pqz_pool_ragequit_statement, vectors_pqz_pool_spend_statement,
+        vectors_pqz_pool_step_b_statement, PqzPoolDrawn, PqzPoolDrawnCt, PqzPoolDrawnPay,
+    };
+    use std::collections::BTreeMap;
+
+    // pqz-core's fixture (pool/fixture.rs)
+    const IDX: u32 = 0x0123_4567;
+    const N_DEP: u32 = 0x0abc_def1;
+    const PAID: u64 = 0x0012_3456_789a;
+    const FEES: [u64; 3] = [12_345, 777, 99]; // fee, feeB (step A's), feeL (the link's)
+    const CHANGE: u64 = 600_000_123_456;
+
+    fn file(f: &str) -> Value {
+        let p = format!(
+            "{}/../../smartcontracts/vectors/pqz-pool/{}/{f}",
+            env!("CARGO_MANIFEST_DIR"),
+            pqz_ffi::stmt::SET
+        );
+        serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+    }
+    /// The fixture's element of that name: its first 8 words below `q`, by PQP-0011's `expand`.
+    fn w8(name: &str) -> Elem {
+        let q = ph::constants(set(), PoolMatrix::Mds).q;
+        let mask = u64::MAX >> q.leading_zeros();
+        let blocks = (0u64..).flat_map(|c| {
+            let b = keccak256(&[name.as_bytes(), &c.to_be_bytes()].concat());
+            let w: [u64; 4] = core::array::from_fn(|i| {
+                u64::from_be_bytes(b[8 * i..8 * i + 8].try_into().unwrap())
+            });
+            w
+        });
+        let w: Vec<u64> = blocks
+            .map(|w| w & mask)
+            .filter(|w| *w < q)
+            .take(8)
+            .collect();
+        w.try_into().unwrap()
+    }
+    /// The fixture's note at leaf `idx` of the deposit `no`, its value `v`.
+    fn drawn(t: &PqzPoolToken, (idx, no): (u32, u32), v: u64) -> PqzPoolDrawn {
+        let (ask, nk, d_k) = (w8("ask"), w8("nk"), w8("d_k"));
+        PqzPoolDrawn {
+            v,
+            rho: w8("rho"),
+            a: vectors_pqz_pool_chain(t.set, t.matrix, &ask, &nk, &d_k)
+                .unwrap()
+                .2,
+            ask,
+            nk,
+            d_k,
+            deposit_no: no,
+            idx,
+            rho2: w8("rho2"),
+            rho_l: w8("rho_l"),
+            rho_w: w8("rho_w"),
+        }
+    }
+    /// A ciphertext part as the entry takes it (`P`): of its stored length, every coefficient below `q`, and expanded again the
+    /// statement's lanes.
+    fn stored(part: &[u64]) -> Vec<u8> {
+        let be = lanes(part);
+        let p = pack(&be).unwrap();
+        let bits = 64 - (Q - 1).leading_zeros() as usize;
+        assert_eq!(p.len(), part.len() * bits / 8, "its stored length");
+        assert!(part.iter().all(|c| *c < Q), "canonical");
+        assert_eq!(unpack(&p).unwrap(), be, "expanded again");
+        p
+    }
+    fn ct(
+        pk_r: &[u64],
+        pk_a: &Option<Vec<u64>>,
+        u: &[u64],
+        v: (&[u64], Option<&[u64]>),
+    ) -> PqzPoolDrawnCt {
+        for part in [Some(u), Some(v.0), v.1].into_iter().flatten() {
+            stored(part);
+        }
+        assert_eq!(pk_a.is_some(), v.1.is_some());
+        PqzPoolDrawnCt {
+            pk_r: lanes(pk_r),
+            pk_a: pk_a.as_deref().map(lanes),
+            u: lanes(u),
+            v_r: lanes(v.0),
+            v_a: v.1.map(lanes),
+        }
+    }
+
+    /// The statement `want` of relation `rel` over the struct `a`, built again: `Err` when the token's rules refuse it.
+    fn built(
+        t: &PqzPoolToken,
+        rules: &PqzPoolRules,
+        rel: &str,
+        a: &Value,
+        want: &[u8],
+        at: (u32, u32),
+    ) -> Result<Vec<u8>, Error> {
+        let chain: [u8; 32] = want[64..96].try_into().unwrap();
+        let op = match rel {
+            "WITHDRAW" | "WITHDRAW-COMMIT" => 9,
+            "WITHDRAW-HIDDEN" => 10,
+            "NOTE-OUT" => 11,
+            "RAGEQUIT-PUB" | "RAGEQUIT-HID" => 12,
+            "LINK" => 14,
+            _ => panic!("{rel}"),
+        };
+        let fee_b = if rel == "WITHDRAW-COMMIT" { FEES[1] } else { 0 };
+        let fee_l = if rules.auditor_link { FEES[2] } else { 0 };
+        let spent = drawn(t, at, PAID + FEES[0] + fee_b + fee_l + CHANGE);
+        let spend = |pay: PqzPoolDrawnPay| {
+            vectors_pqz_pool_spend_statement(t, chain, rules, &spent, a, &pay)
+        };
+        match (decode_pool(op, want).unwrap().body, rel) {
+            (Body::Withdraw(_), "WITHDRAW") => spend(PqzPoolDrawnPay::Public(PAID)),
+            (Body::Withdraw(_), "WITHDRAW-COMMIT") => spend(PqzPoolDrawnPay::StepA(PAID)),
+            (Body::WithdrawHidden(b), _) => {
+                let c = ct(
+                    &b.pk_r,
+                    &b.pk_a,
+                    &b.u,
+                    (&b.v_r, b.v_a.as_ref().map(|v| &v[..])),
+                );
+                spend(PqzPoolDrawnPay::Hidden(PAID, &c))
+            }
+            (Body::NoteOut(b), _) => {
+                let c = ct(
+                    &b.pk_r,
+                    &b.pk_a,
+                    &b.u,
+                    (&b.v_r, b.v_a.as_ref().map(|v| &v[..])),
+                );
+                vectors_pqz_pool_step_b_statement(t, chain, &spent, a, PAID, &c)
+            }
+            (Body::Ragequit(b), _) => {
+                let mut n = drawn(t, at, PAID);
+                if rules.creator {
+                    n.a = w8("an address"); // the relation takes any owner's
+                }
+                let c = match &b.payout {
+                    Payout::Public(_) => None,
+                    Payout::Hidden {
+                        pk_d,
+                        pk_a,
+                        u,
+                        v_d,
+                        v_a,
+                    } => Some(ct(pk_d, pk_a, u, (v_d, v_a.as_ref().map(|v| &v[..])))),
+                };
+                vectors_pqz_pool_ragequit_statement(t, chain, rules.creator, &n, a, c.as_ref())
+            }
+            (Body::Link(b), _) => {
+                let (u, v) = (lanes(&b.u_l), lanes(&b.v_l));
+                stored(&b.u_l);
+                stored(&b.v_l);
+                let hash = vectors_pqz_pool_link_hash(&u, &v).unwrap();
+                assert_eq!(
+                    hx(&hash),
+                    a["linkHash"].as_str().unwrap(),
+                    "over the stored form"
+                );
+                let ct = [u, v].concat();
+                vectors_pqz_pool_link_statement(t, chain, &spent, a, &lanes(&b.pk_a), &ct)
+            }
+            _ => panic!("{rel}: another body"),
+        }
+    }
+    fn matrix(p2: bool) -> PoolMatrix {
+        if p2 {
+            PoolMatrix::P2
+        } else {
+            PoolMatrix::Mds
+        }
+    }
+
+    /// `stmts.json`'s rows of the relations named, `(relation, rows)`.
+    fn statement_rows(want: &[(&str, usize)]) {
+        let (stmts, typed) = (file("stmts.json"), file("typed.json"));
+        for (rel, count) in want {
+            let all = stmts["rows"].as_array().unwrap();
+            let all: Vec<_> = all.iter().filter(|r| r["relation"] == *rel).collect();
+            assert_eq!(all.len(), *count, "{rel}");
+            for r in all {
+                let ctx = typed["ctx"].as_array().unwrap().iter().find(|x| {
+                    ["relation", "flags", "matrix"]
+                        .iter()
+                        .all(|k| x[*k] == r[*k])
+                });
+                let f = r["flags"].as_str().unwrap();
+                let rules = PqzPoolRules {
+                    creator: f.contains("C1"),
+                    association: f.contains("A1"),
+                    auditor_link: f.contains("L1"),
+                    withdraw_form: if *rel == "WITHDRAW-HIDDEN" { 1 } else { 2 },
+                    // a public withdraw's letters have no auditor: the link's condition is the token's
+                    auditor: f.contains("U1") || f.contains("L1"),
+                    ..MERGED
+                };
+                let t = PqzPoolToken {
+                    chain_uid: [7; 32],
+                    ..token(matrix(r["matrix"] == "p2"))
+                };
+                let stmt = h(&r["stmt"]);
+                let got = built(&t, &rules, rel, &ctx.unwrap()["value"], &stmt, (IDX, N_DEP));
+                assert!(got.unwrap() == stmt, "{rel} {f} {}", r["matrix"]);
+            }
+        }
+    }
+
+    #[test]
+    fn withdraw_statement_rows() {
+        statement_rows(&[
+            ("WITHDRAW", 16),
+            ("WITHDRAW-COMMIT", 16),
+            ("WITHDRAW-HIDDEN", 8),
+            ("NOTE-OUT", 4),
+        ]);
+    }
+
+    #[test]
+    fn ragequit_statement_rows() {
+        statement_rows(&[("RAGEQUIT-PUB", 4), ("RAGEQUIT-HID", 8)]);
+    }
+
+    #[test]
+    fn link_statement_rows() {
+        statement_rows(&[("LINK", 2)]);
+    }
+
+    /// `entries.json`'s rows of the entries named, over each fixture token's deployed words: the statement built equals the row's;
+    /// a row the token's form refuses is refused here too, and built once the form alone is the other. The rows met, `(built, refused)`
+    /// per entry.
+    fn entry_rows(entries: &[&str]) -> BTreeMap<String, (usize, usize)> {
+        let (e, fx) = (file("entries.json"), file("entries-fixture.json"));
+        let uid: [u8; 32] = h(&fx["chainUid"]).try_into().unwrap();
+        let chain = u64_word(fx["chainId"].as_u64().unwrap());
+        let mut n = BTreeMap::<String, (usize, usize)>::new();
+        for tk in e["tokens"].as_array().unwrap() {
+            let name = tk["variant"].as_str().unwrap();
+            let f = fx["tokens"].as_array().unwrap();
+            let f = f.iter().find(|f| f["variant"] == tk["variant"]).unwrap();
+            let c = &f["poolConfig"];
+            let rules = PqzPoolRules {
+                creator: c["ragequitMode"] == 1,
+                association: c["associationMode"] != 0,
+                auditor_link: c["auditorLink"] == true,
+                withdraw_form: f["withdrawForm"].as_u64().unwrap() as u8,
+                auditor: f["auditorMode"] != 0,
+                opening: f["opening"] == true,
+                ..MERGED
+            };
+            let t = PqzPoolToken {
+                chain_uid: uid,
+                token: h(&tk["address"]).try_into().unwrap(),
+                ..token(matrix(c["hashMatrix"] == 1))
+            };
+            assert_eq!(h(&f["poolPsid"]), t.pool_psid);
+            let all = tk["rows"].as_array().unwrap();
+            // the one spend's note: the token's one hidden deposit
+            let d = all
+                .iter()
+                .find(|r| r["entry"] == "mtxPoolDepositComplete")
+                .unwrap();
+            let word = |v: &Value| u32::try_from(v.as_u64().unwrap()).unwrap();
+            let at = (word(&d["leafIndex"]), word(&d["args"]["depositNo"]));
+            for r in all
+                .iter()
+                .filter(|r| entries.iter().any(|x| r["entry"] == *x))
+            {
+                let (entry, rel) = (
+                    r["entry"].as_str().unwrap(),
+                    r["relation"].as_str().unwrap(),
+                );
+                let count = n.entry(entry.to_string()).or_default();
+                if r.get("refusal").is_some() {
+                    assert!(r["args"].is_null());
+                    // any spend of the token's gives the terms; the one thing refused is the form
+                    let mut a = json!({"root": d["args"]["leaf"], "aspRoot": d["args"]["leaf"], "fee": 1, "feeB": 1, "feeL": 1,
+                        "salt": hx(&SALT), "recipient": hx(&UA), "relayer": hx(&[0; 20]), "feeRecipient": hx(&UA),
+                        "wMemo": hx(&[0; 8]), "validUntilBlock": 1, "recipientKeyVersion": 0, "openingsHash": hx(&[0; 32])});
+                    a["delivery"] = json!({"kemScheme": 0, "kemCt": "0x", "sealedNote": "0x", "creatorMemo": "0x"});
+                    let part = |n: usize| vec![0u8; 8 * n];
+                    let c = PqzPoolDrawnCt {
+                        pk_r: part(PK_BYTES / 8),
+                        pk_a: rules.auditor.then(|| part(PK_BYTES / 8)),
+                        u: part(PK_BYTES / 8),
+                        v_r: part(16),
+                        v_a: rules.auditor.then(|| part(16)),
+                    };
+                    let hidden = entry == "mtxPoolWithdrawHidden";
+                    let build = |rules: &PqzPoolRules| {
+                        let pay = if hidden {
+                            PqzPoolDrawnPay::Hidden(1, &c)
+                        } else {
+                            PqzPoolDrawnPay::StepA(1)
+                        };
+                        vectors_pqz_pool_spend_statement(
+                            &t,
+                            chain,
+                            rules,
+                            &drawn(&t, at, 9),
+                            &a,
+                            &pay,
+                        )
+                    };
+                    let form = rules.withdraw_form;
+                    assert_eq!(r["refusal"], format!("PoolWithdrawForm({form})"), "{name}");
+                    assert_eq!(build(&rules).err(), Some(Error::Argument), "{name} {entry}");
+                    // the merged form has neither an association nor a link
+                    let other = PqzPoolRules {
+                        withdraw_form: 3 - form,
+                        association: rules.association && !hidden,
+                        auditor_link: rules.auditor_link && !hidden,
+                        ..rules
+                    };
+                    assert!(build(&other).is_ok(), "{name} {entry}: control");
+                    count.1 += 1;
+                    continue;
+                }
+                let want = h(&file(r["rowFile"].as_str().unwrap())["stmt"]);
+                assert_eq!(want[64..96], chain, "{name}: the row's chain");
+                assert_eq!(hx(&keccak256(&want)), r["stmtKeccak"].as_str().unwrap());
+                let got = built(&t, &rules, rel, &r["args"], &want, at);
+                assert!(got.unwrap() == want, "{name}: {entry}");
+                count.0 += 1;
+            }
+        }
+        n
+    }
+
+    #[test]
+    fn withdraw_statements_equal_entries_rows() {
+        let n = entry_rows(&[
+            "mtxPoolWithdraw",
+            "mtxPoolWithdrawStepA",
+            "mtxPoolWithdrawStepB",
+            "mtxPoolWithdrawHidden",
+        ]);
+        // public, step A, step B, hidden
+        let want = match set().name() {
+            "n2048-kmax1024" => [(2, 0), (1, 2), (1, 0), (1, 6)],
+            "n2304-kmax4096" => [(2, 0), (9, 4), (9, 0), (1, 12)],
+            "n2560-kmax16384" => [(2, 0), (2, 0), (2, 0), (0, 8)],
+            s => panic!("{s}"),
+        };
+        let names = ["", "StepA", "StepB", "Hidden"].map(|x| format!("mtxPoolWithdraw{x}"));
+        assert_eq!(n, names.into_iter().zip(want).collect());
+    }
+
+    #[test]
+    fn exit_statements_equal_entries_rows() {
+        let n = entry_rows(&["mtxPoolRagequit", "mtxPoolLink"]);
+        let links = if set().name() == "n2304-kmax4096" {
+            5
+        } else {
+            3
+        };
+        let want = [("mtxPoolLink", (links, 0)), ("mtxPoolRagequit", (4, 0))];
+        assert_eq!(n, want.map(|(k, v)| (k.to_string(), v)).into());
+    }
+}
+
 // ------------------------------------------------------------------ Task 17: a recovery's heads
 
 /// A read of the pool after the withdraw `b` of the note at leaf 3: its change at leaf 5.

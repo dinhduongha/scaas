@@ -12,10 +12,7 @@ use crate::facade::pqz_pool::delivery::PqzPoolNote;
 
 /// An element of a row: eight decimal strings.
 fn w8(v: &Value) -> Result<Elem> {
-    let w: Vec<u64> = listv(v, 8)?
-        .iter()
-        .map(|x| u64v(x))
-        .collect::<Result<_>>()?;
+    let w: Vec<u64> = listv(v, 8)?.iter().map(u64v).collect::<Result<_>>()?;
     w.try_into().map_err(|_| Error::Argument)
 }
 

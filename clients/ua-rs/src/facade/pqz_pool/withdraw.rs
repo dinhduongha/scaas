@@ -1427,3 +1427,182 @@ fn paid_to<'a>(
         openings_hash,
     })
 }
+
+/// Test-only (feature `vectors`): the statement builders of the spend and of step B over words given in the place of the seed's
+/// (L0's fixture words, which no mnemonic derives).
+#[cfg(feature = "vectors")]
+mod vectors {
+    use super::*;
+
+    /// A `β = 0` note, its keys, and what its spend draws; the change is kept.
+    #[derive(Clone, Copy)]
+    pub struct PqzPoolDrawn {
+        pub v: u64,
+        pub rho: Elem,
+        pub ask: Elem,
+        pub nk: Elem,
+        pub d_k: Elem,
+        /// the owner's address
+        pub a: Elem,
+        pub deposit_no: u32,
+        pub idx: u32,
+        /// the change's `ρ′`
+        pub rho2: Elem,
+        pub rho_l: Elem,
+        pub rho_w: Elem,
+    }
+
+    /// A hidden payout's keys and ciphertext, 64-bit lanes.
+    pub struct PqzPoolDrawnCt {
+        pub pk_r: Vec<u8>,
+        pub pk_a: Option<Vec<u8>>,
+        pub u: Vec<u8>,
+        pub v_r: Vec<u8>,
+        pub v_a: Option<Vec<u8>>,
+    }
+
+    /// What the spend pays: the amount and, hidden, its ciphertext.
+    pub enum PqzPoolDrawnPay<'a> {
+        Public(u64),
+        StepA(u64),
+        Hidden(u64, &'a PqzPoolDrawnCt),
+    }
+
+    fn el(a: &Value, k: &str) -> Result<Elem> {
+        digest_elem(a.get(k).ok_or(Error::Argument)?)
+    }
+    fn atom<const N: usize>(a: &Value, ty: &str, k: &str, from: usize) -> Result<[u8; N]> {
+        let w = encode_atom(ty, a.get(k))?;
+        w.get(from..from + N)
+            .and_then(|b| b.try_into().ok())
+            .ok_or(Error::Argument)
+    }
+    fn sender(a: &Value) -> Result<PqzPoolSender> {
+        Ok(PqzPoolSender {
+            relayer: atom(a, "address", "relayer", 12)?,
+            fee_recipient: atom(a, "bytes32", "feeRecipient", 0)?,
+            valid_until_block: number(a, "validUntilBlock")?,
+        })
+    }
+    fn hidden<'a>(a: &Value, c: &'a PqzPoolDrawnCt) -> Result<Paid<'a>> {
+        Ok(Paid::Hidden {
+            key_version: number(a, "recipientKeyVersion")?,
+            ct: PaidCt {
+                pk_r: &c.pk_r,
+                pk_a: c.pk_a.as_deref(),
+                u: &c.u,
+                v_r: &c.v_r,
+                v_a: c.v_a.as_deref(),
+            },
+            openings_hash: atom(a, "bytes32", "openingsHash", 0)?,
+        })
+    }
+
+    /// The statement of `n`'s spend, `PqzPoolSpend::spend`'s: the terms the caller chooses from the struct `a`, every other word
+    /// (the nullifier, the change leaf, the memo, `cw`, `linkCommit`) made here. `Argument` for a token of another form.
+    pub fn vectors_pqz_pool_spend_statement(
+        t: &PqzPoolToken,
+        chain_id: Word,
+        rules: &PqzPoolRules,
+        n: &PqzPoolDrawn,
+        a: &Value,
+        pay: &PqzPoolDrawnPay<'_>,
+    ) -> Result<Vec<u8>> {
+        rules.check(match pay {
+            PqzPoolDrawnPay::Public(_) => None,
+            PqzPoolDrawnPay::StepA(_) => Some(2),
+            PqzPoolDrawnPay::Hidden(..) => Some(1),
+        })?;
+        let h = Hash::of(t)?;
+        let trees = Trees::new(h.set, h.m, &t.chain_uid, &t.token);
+        let label = trees.label(n.deposit_no);
+        let fee = number(a, "fee")?;
+        let (w, paid) = match pay {
+            PqzPoolDrawnPay::Public(w) => (*w, Paid::Public(*w)),
+            PqzPoolDrawnPay::StepA(w) => {
+                let paid = Paid::StepA {
+                    cw: amount_commitment(h.set, h.m, &h.pi, *w, &n.rho_w)?,
+                    w_memo: atom(a, "bytes8", "wMemo", 0)?,
+                    fee_b: number(a, "feeB")?,
+                };
+                (*w, paid)
+            }
+            PqzPoolDrawnPay::Hidden(w, c) => (*w, hidden(a, c)?),
+        };
+        let link = rules
+            .auditor_link
+            .then(|| {
+                let c = link_commitment(h.set, h.m, &h.pi, &n.rho_l, n.deposit_no)?;
+                Ok::<_, Error>((c, number(a, "feeL")?))
+            })
+            .transpose()?;
+        let fee_b = match &paid {
+            Paid::StepA { fee_b, .. } => *fee_b,
+            _ => 0,
+        };
+        let spent = w + fee + fee_b + link.map_or(0, |(_, f)| f);
+        let note = Note {
+            v: n.v,
+            beta: false,
+            rho: Zeroizing::new(n.rho),
+            deposit_no: n.deposit_no,
+            seed_leg: Zeroizing::new([0; 32]),
+            version: 0,
+            k: 0,
+            other: None,
+        };
+        let keys = Keys {
+            ask: Zeroizing::new(n.ask),
+            nk: Zeroizing::new(n.nk),
+            d_k: Zeroizing::new(n.d_k),
+            a: n.a,
+        };
+        let salt = atom(a, "bytes16", "salt", 0)?;
+        let free = |_: &Elem| Ok(Zeroizing::new(n.rho2));
+        let s = h.spend(
+            rules.creator,
+            n.idx,
+            &label,
+            note,
+            keys,
+            salt,
+            spent,
+            None,
+            free,
+        )?;
+        let terms = Terms {
+            t,
+            chain_id,
+            rules: *rules,
+            sender: sender(a)?,
+            fee,
+            recipient: atom(a, "bytes32", "recipient", 0)?,
+            root: el(a, "root")?,
+            asp_root: rules.association.then(|| el(a, "aspRoot")).transpose()?,
+            link,
+            delivery: a["delivery"].clone(),
+        };
+        Ok(terms.build(&h, &s, &paid)?.1)
+    }
+
+    /// Step B's statement of the struct `a`, for the record a step A of `n` paying `w` leaves.
+    pub fn vectors_pqz_pool_step_b_statement(
+        t: &PqzPoolToken,
+        chain_id: Word,
+        n: &PqzPoolDrawn,
+        a: &Value,
+        w: u64,
+        ct: &PqzPoolDrawnCt,
+    ) -> Result<Vec<u8>> {
+        let h = Hash::of(t)?;
+        let cw = amount_commitment(h.set, h.m, &h.pi, w, &n.rho_w)?;
+        let nf = el(a, "nullifier")?;
+        let b = step_b_build(t, chain_id, &h, &nf, &cw, &sender(a)?, &hidden(a, ct)?)?;
+        Ok(b.1)
+    }
+}
+#[cfg(feature = "vectors")]
+pub use vectors::{
+    vectors_pqz_pool_spend_statement, vectors_pqz_pool_step_b_statement, PqzPoolDrawn,
+    PqzPoolDrawnCt, PqzPoolDrawnPay,
+};

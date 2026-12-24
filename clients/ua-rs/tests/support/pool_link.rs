@@ -50,6 +50,17 @@ pub fn auditor(w: &Wallet, ua: Word, version: u64) -> PqzKeyHandle {
     w.pqz_scoped_key(&s).unwrap()
 }
 
+/// The token of these tests, at the build's set.
+pub fn token() -> PqzPoolToken {
+    PqzPoolToken {
+        chain_uid: UID,
+        token: TOKEN,
+        set: PoolSet::from_name(pqz_ffi::stmt::SET).unwrap(),
+        matrix: PoolMatrix::Mds,
+        pool_psid: PQZH_POOL_ID_MDS,
+    }
+}
+
 pub struct Spender {
     pub w: Wallet,
     pub h: PqzPoolSpend,
@@ -65,13 +76,7 @@ impl Spender {
         scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
         let w = Wallet::from_mnemonic(WORDS, "").unwrap();
         let h = w.pqz_pool_spend(SPENDER).unwrap();
-        let t = PqzPoolToken {
-            chain_uid: UID,
-            token: TOKEN,
-            set: PoolSet::from_name(pqz_ffi::stmt::SET).unwrap(),
-            matrix: PoolMatrix::Mds,
-            pool_psid: PQZH_POOL_ID_MDS,
-        };
+        let t = token();
         let modes = PqzPoolModes {
             creator: false,
             named_asp: false,
@@ -242,6 +247,10 @@ pub struct Page {
 impl Page {
     /// The record of `rec` once `b` landed, at auditor epoch 1 (current), on an `OFFCHAIN` or a `PRECOMPILE` token.
     pub fn of(rec: &PqzPoolLinkRecord, b: &PqzPoolLinkBuilt, offchain: bool) -> Page {
+        Page::packed(rec, &[&b.u[..], &b.v].concat(), offchain)
+    }
+    /// [`Page::of`] with the ciphertext `P(u) ‖ P(v)` as the record's.
+    pub fn packed(rec: &PqzPoolLinkRecord, ct: &[u8], offchain: bool) -> Page {
         let key = nf_key(&rec.nullifier);
         let c: Vec<u8> = rec
             .link_commit
@@ -266,7 +275,7 @@ impl Page {
                 landed,
             ],
             pointer,
-            code: [&[0][..], &b.u, &b.v].concat(),
+            code: [&[0][..], ct].concat(),
             auditor: PqzPoolLinkAuditor {
                 mode: mode_word(1, offchain),
                 ua_slot: slot(7),
