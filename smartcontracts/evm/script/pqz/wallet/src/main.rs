@@ -178,6 +178,7 @@ fn credit(r: &Value) -> Value {
         pk_a.as_ref(),
         &arr(&r["seedEnc"]),
     )
+    .expect("no fault")
     .expect("enc_split");
     let variant = r["variant"].as_str().unwrap_or("honest");
     let mut v_t: [u8; 128] = split.leg.vs[0];

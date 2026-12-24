@@ -17,24 +17,29 @@ OPTIONAL = ("mldsa87Gas", "fndsa512Gas", "fndsa1024Gas")
 def set_ids(src):
     ids = {}
     for m in re.finditer(
-        r'PQZ_SET_(N\d+)_KMAX\d+\s+public const string PqzlId = "([0-9a-f]{64})", PqzhId = "([0-9a-f]*)";', src
+        r'PQZ_SET_(N\d+)_KMAX\d+\s+public const string PqzlId = "([0-9a-f]{64})", PqzhId = "([0-9a-f]*)";\s+'
+        r'public const string PqzlTaxId = "([0-9a-f]{64})";',
+        src,
     ):
-        ids[m.group(1).lower()] = {m.group(2)} | ({m.group(3)} if m.group(3) else set())
+        # the taxed payment's op 16 under PQZL_TAX_ID (plan 2026-12-22-pqz-taxed-payment B1); the split id has no row
+        ids[m.group(1).lower()] = {m.group(2), m.group(4)} | ({m.group(3)} if m.group(3) else set())
     if len(ids) != 4:
         sys.exit(f"PqzSetIds.cs: {len(ids)} sets parsed, expected 4")
     return ids
 
 
 def pool_ids(src, n="n2304"):
-    """The set's two pool ids (non-empty) from PqzSetIds.cs."""
+    """The set's two pool ids and its two tax pool ids (op 17's; non-empty) from PqzSetIds.cs."""
     m = re.search(
         rf'PQZ_SET_{n.upper()}_KMAX\d+\s+public const string PqzlId = "[0-9a-f]*", PqzhId = "[0-9a-f]*";\s+'
-        r'public const string PoolIdMds = "([0-9a-f]{64})", PoolIdP2 = "([0-9a-f]{64})";',
+        r'public const string PqzlTaxId = "[0-9a-f]*";\s+'
+        r'public const string PoolIdMds = "([0-9a-f]{64})", PoolIdP2 = "([0-9a-f]{64})";\s+'
+        r'public const string PoolTaxIdMds = "([0-9a-f]{64})", PoolTaxIdP2 = "([0-9a-f]{64})";',
         src,
     )
     if not m:
         sys.exit(f"PqzSetIds.cs: no pool ids of {n}")
-    return {m.group(1), m.group(2)}
+    return set(m.groups())
 
 
 def rows(path):

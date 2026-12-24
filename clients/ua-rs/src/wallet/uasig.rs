@@ -1075,8 +1075,9 @@ pub enum AppPath {
 
 /// Whether `purpose` is a SCaaS purpose: a `UAKinds` constant (`APP_PURPOSE_NS` included, the generated list), a SCaaS app's
 /// `appPurpose(appId)` (the generated `SCAAS_APP_IDS`: PqVault's `P_V`, signed only by [`super::pqvault`], owner 2026-11-22),
-/// one this crate signs (`PURPOSES`, the portable records' tags), the seal purpose, or one of the PQZ pool's two
-/// ([`crate::pqz_pool_purpose_tag`], [`crate::pqz_verify_request_purpose_tag`]: no `UAKinds` constant declares them).
+/// one this crate signs (`PURPOSES`, the portable records' tags), the seal purpose, one of the PQZ pool's two or the taxed
+/// payment's ([`crate::pqz_pool_purpose_tag`], [`crate::pqz_verify_request_purpose_tag`],
+/// [`crate::pqz_tax_auth_purpose_tag`]: no `UAKinds` constant declares them).
 #[cfg(feature = "app-core")]
 pub fn is_scaas_purpose(purpose: &[u8; 32]) -> bool {
     super::app_refusals::SCAAS_PURPOSES
@@ -1089,6 +1090,7 @@ pub fn is_scaas_purpose(purpose: &[u8; 32]) -> bool {
         || *purpose == crate::seal_purpose_tag()
         || *purpose == crate::pqz_pool_purpose_tag()
         || *purpose == crate::pqz_verify_request_purpose_tag()
+        || *purpose == crate::pqz_tax_auth_purpose_tag()
 }
 
 /// The typed digest of an app record on `path` once its domain and purpose pass (scaas-sdk spec §12.4): a domain named as a

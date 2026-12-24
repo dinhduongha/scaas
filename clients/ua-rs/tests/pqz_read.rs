@@ -1270,6 +1270,17 @@ fn reading_layer_against_anvil() {
             "R5: the token is of a release before 3h",
         );
     }
+    // `proofStore()` 2 (`NONE_FEE`, PTX-0034) is read as 0 and 1 are, 3 refused: the wallet token's release answers it at the head
+    for mode in [2u8, 3] {
+        n.code(&IMPL, &json!(format!("0x60{mode:02x}60005260206000f3")));
+        let a = head(bal(on(wt_s, WALLET_REG, ua_wa), false));
+        if mode == 2 {
+            assert_eq!(words(a)["request"]["ua"], json!(ua_wa), "proofStore() = 2");
+        } else {
+            no(a, Some(0), "R5: the token is of a release before 3h");
+        }
+    }
+    n.code(&IMPL, &json!("0x60206000f3"));
     no(
         audit(on(CW_TOKEN, WALLET_REG, &saud), &sa, "0"),
         Some(2),

@@ -82,7 +82,7 @@ impl PqzKey {
     /// [`PqzKey::pool_link_read`].
     pub(crate) fn landed_link(&self, ct: &[u8]) -> Result<u64> {
         let ct: &[u8; CT_BYTES] = ct.try_into().map_err(|_| Error::Argument)?;
-        self.with_sk(|_, sk| value(pqzl::dec_win(&sk.0.s, ct, 0)))
+        self.with_sk(|_, sk| value(pqzl::try_dec_win(&sk.0.s, ct, 0)))
     }
 
     /// The amount and the randomness of `l`, `None` when it does not compare; under a lease its caller holds.

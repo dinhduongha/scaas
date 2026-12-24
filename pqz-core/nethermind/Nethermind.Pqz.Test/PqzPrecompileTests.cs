@@ -50,6 +50,26 @@ public class PqzPrecompileTests
         Assert.That(bad, Is.Empty);
     }
 
+    /// <summary>The taxed payment (plan 2026-12-22-pqz-taxed-payment B1): op 16's four forms of PQZL_TAX_ID are honest inputs
+    /// with a schedule row each; the four of PQZL_TAX_SPLIT_ID have none and answer zero at a miss's price, as a row absent
+    /// from the schedule does (PTX-0021: never on the precompile path).</summary>
+    [Test]
+    public void Op16_rows_under_the_tax_id_and_none_under_the_split_id()
+    {
+        PqzSchedule s = Schedule();
+        List<CorpusRow> honest = Corpus.Rows.Where(r => r.Op == 16 && r.Kind == "honest").ToList();
+        List<CorpusRow> split = Corpus.Rows.Where(r => r.Op == 16 && r.Kind == "split").ToList();
+        Assert.That((honest.Count, split.Count), Is.EqualTo((4, 4)), "the eight forms");
+        Assert.That(honest.Select(r => Convert.ToHexStringLower(r.Input.AsSpan(37, 32))).Distinct(), Is.EqualTo(new[] { PqzSetIds.PqzlTaxId }));
+        Assert.That(Corpus.ScheduleRows().Count(o => (int)o!["op"]! == 16), Is.EqualTo(4), "one row per S = 0 form");
+        long min = Corpus.ScheduleRows().Min(o => (long)o!["gas"]!);
+        foreach (CorpusRow r in split)
+        {
+            Assert.That(Show(PqzPrecompile.Run(r.Input, s)), Is.EqualTo(Convert.ToHexStringLower(Zero)), r.Name);
+            Assert.That(PqzPrecompile.Gas(r.Input, s), Is.EqualTo(min + 3 * ((r.Input.Length + 31) / 32)), $"{r.Name}: a miss");
+        }
+    }
+
     [Test]
     public void Selftest_constant_equals_the_vector_file()
     {
@@ -398,7 +418,7 @@ public class PqzPrecompileTests
     public void Op15_zero_with_incomplete_schedule()
     {
         PqzChainSpecEngineParameters p = SpecTests.Params(SpecTests.Schedule(1));
-        p.CheckPool(1, PqzNative.PoolRows(), SpecTests.PoolIds);
+        p.CheckPool(1, PqzNative.PoolRows(), SpecTests.PoolIds, SpecTests.TaxPoolIds);
         PqzSchedule s = p.Schedules[0];
         Assert.That(s.PoolComplete, Is.False);
         long before = PqzPrecompile.FfiCalls;
@@ -420,7 +440,7 @@ public class PqzPrecompileTests
     {
         if (SpecTests.PoolIds.Length == 0) Assert.Ignore("no pool at " + SelfTest.Set);
         PqzChainSpecEngineParameters p = SpecTests.Params(SpecTests.WithPool(SpecTests.Schedule(1), poolSelftestGas: 123_456));
-        p.CheckPool(1, PqzNative.PoolRows(), SpecTests.PoolIds);
+        p.CheckPool(1, PqzNative.PoolRows(), SpecTests.PoolIds, SpecTests.TaxPoolIds);
         PqzSchedule s = p.Schedules[0];
         Assert.That(s.PoolComplete);
         Assert.That(PqzPrecompile.Gas(Op15, s), Is.EqualTo(123_456UL));
@@ -445,25 +465,25 @@ public class PqzPrecompileTests
     /// "8 to 14 but the self-test": under an otherwise complete schedule an extra row at op 13 or op 15 with a legitimate
     /// pool id is refused at start-up and never counted as a pool row; op 14's rows count.</summary>
     [Test]
-    public void Pool_proof_rows_are_exactly_8_to_12_and_14()
+    public void Pool_proof_rows_are_exactly_8_to_12_14_and_17()
     {
         for (int op = 0; op < 256; op++)
-            Assert.That(PqzSchedule.IsPoolOp(op), Is.EqualTo(op is (>= 8 and <= 12) or 14), $"IsPoolOp({op})");
+            Assert.That(PqzSchedule.IsPoolOp(op), Is.EqualTo(op is (>= 8 and <= 12) or 14 or 17), $"IsPoolOp({op})");
         if (SpecTests.PoolIds.Length == 0) Assert.Ignore("no pool at " + SelfTest.Set);
         PoolRow[] lib = PqzNative.PoolRows();
-        Assert.That(lib.Select(r => r.Op).Distinct().OrderBy(o => o), Is.EqualTo(new[] { 8, 9, 10, 11, 12, 14 }), "the library's pool ops");
+        Assert.That(lib.Select(r => r.Op).Distinct().OrderBy(o => o), Is.EqualTo(new[] { 8, 9, 10, 11, 12, 14, 17 }), "the library's pool ops");
         PqzChainSpecEngineParameters ok = SpecTests.Params(SpecTests.WithPool(SpecTests.Schedule(1)));
-        Assert.DoesNotThrow(() => ok.CheckPool(1, lib, SpecTests.PoolIds), "control: the complete schedule");
+        Assert.DoesNotThrow(() => ok.CheckPool(1, lib, SpecTests.PoolIds, SpecTests.TaxPoolIds), "control: the complete schedule");
         Assert.That(ok.Schedules[0].PoolComplete);
         int at14 = Array.FindIndex(lib, r => r.Op == 14);
-        Exception? e = Assert.Throws<ArgumentException>(() => SpecTests.Params(SpecTests.WithPool(SpecTests.Schedule(1), skip: at14)).CheckPool(1, lib, SpecTests.PoolIds));
+        Exception? e = Assert.Throws<ArgumentException>(() => SpecTests.Params(SpecTests.WithPool(SpecTests.Schedule(1), skip: at14)).CheckPool(1, lib, SpecTests.PoolIds, SpecTests.TaxPoolIds));
         Assert.That(e!.Message, Does.Contain("without the complete row set"), "an op 14 row is counted");
         foreach (int op in new[] { 13, 15 })
             foreach (string id in SpecTests.PoolIds)
             {
                 JsonObject s = SpecTests.WithPool(SpecTests.Schedule(1));
                 s["pqz"]!.AsArray().Add(new JsonObject { ["op"] = op, ["id"] = "0x" + id, ["stmtLen"] = lib[0].StmtLen, ["gas"] = 2_000_000 });
-                Assert.Catch<Exception>(() => SpecTests.Params(s).CheckPool(1, lib, SpecTests.PoolIds), $"an op {op} row under pool id {id[..8]}");
+                Assert.Catch<Exception>(() => SpecTests.Params(s).CheckPool(1, lib, SpecTests.PoolIds, SpecTests.TaxPoolIds), $"an op {op} row under pool id {id[..8]}");
             }
     }
 
@@ -501,7 +521,7 @@ public class PqzPrecompileTests
     private static PqzSchedule CompleteSchedule()
     {
         PqzChainSpecEngineParameters p = SpecTests.Params(SpecTests.WithPool(SpecTests.Schedule(1), poolSelftestGas: 123_456));
-        p.CheckPool(1, PqzNative.PoolRows(), SpecTests.PoolIds);
+        p.CheckPool(1, PqzNative.PoolRows(), SpecTests.PoolIds, SpecTests.TaxPoolIds);
         Assert.That(p.Schedules[0].PoolComplete, "the complete schedule");
         return p.Schedules[0];
     }
@@ -510,7 +530,7 @@ public class PqzPrecompileTests
     private static PqzSchedule PoolFreeSchedule()
     {
         PqzChainSpecEngineParameters p = SpecTests.Params(SpecTests.Schedule(1));
-        p.CheckPool(1, PqzNative.PoolRows(), SpecTests.PoolIds);
+        p.CheckPool(1, PqzNative.PoolRows(), SpecTests.PoolIds, SpecTests.TaxPoolIds);
         Assert.That(p.Schedules[0].PoolComplete, Is.False);
         return p.Schedules[0];
     }

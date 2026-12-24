@@ -1780,3 +1780,13 @@ fn pqz_pool_view_view_key_export(v: &PqzPoolView, request_json: &str) -> R<Vec<u
         ))
     })
 }
+
+#[cfg(test)]
+#[test]
+fn a_library_fault_has_one_name() {
+    assert_eq!(
+        UaErr::from(uw::Error::InternalFault).to_string(),
+        "UAInternal"
+    );
+    assert_eq!(UaErr::from(uw::Error::Argument).to_string(), "UAArgument");
+}

@@ -15,7 +15,7 @@ import {nid} from "../helpers/Ids.sol";
 
 /// Round 3zb + 3zc (spec 2026-11-13-burner-wrap-caps.md §3.9, §3.10, §6 "O6"; CTR-GOV-0028 Change, owner 2026-11-13: option (2),
 /// merged into round 3zb + 3zc): every direct entry of a role holder carries the chain word, the 24 of §3.9 on every kind that has
-/// them and the DEX. On a bare clone of each release (the test plays the factory; features and holders written into the
+/// them and the DEX, and the setters of the taxed confidential payment (PTX-0005 to PTX-0008) on kinds 12 and 13. On a bare clone of each release (the test plays the factory; features and holders written into the
 /// governance namespace, as `AdminChainWord.t.sol`), per entry:
 /// - a stranger is refused exactly as before, whatever word it passes (the caller's check is first; the word changes no
 ///   existing refusal);
@@ -166,6 +166,24 @@ contract HolderChainWordTest is Test {
         if (k == keccak256("setFeeSplit(uint32,address,bytes32)")) {
             return abi.encodeWithSelector(sel, uint32(500_000), address(0x7EA5), word);
         }
+        if (k == keccak256("setConfTaxClass(uint8,uint8,uint32,uint32,bool,uint64,bytes32)")) {
+            return abi.encodeWithSelector(sel, uint8(1), uint8(1), uint32(7), uint32(0), false, uint64(0), word);
+        }
+        if (k == keccak256("retireConfTaxClass(uint8,bytes32)")) {
+            return abi.encodeWithSelector(sel, uint8(1), word);
+        }
+        if (k == keccak256("setConfMinAmt(uint64,bytes32)")) {
+            return abi.encodeWithSelector(sel, uint64(1), word);
+        }
+        if (k == keccak256("setConfFeeFloors(uint32,uint64,bytes32)")) {
+            return abi.encodeWithSelector(sel, uint32(7), uint64(0), word);
+        }
+        if (k == keccak256("setConfTaxAccount(bytes32,bytes32)")) {
+            return abi.encodeWithSelector(sel, bytes32(uint256(0x7A1)), word);
+        }
+        if (k == keccak256("setTaxAccountOf(bytes32,bytes32,bytes32)")) {
+            return abi.encodeWithSelector(sel, bytes32(uint256(0xACC)), bytes32(uint256(0x7A1)), word);
+        }
         revert(string.concat("no calldata for ", e.sig));
     }
 
@@ -209,7 +227,7 @@ contract HolderChainWordTest is Test {
     }
 
     function _entries() internal pure returns (Entry[] memory es) {
-        es = new Entry[](24);
+        es = new Entry[](30);
         es[0] = Entry("mint(address,uint256,bytes32)", "mint(address,uint256)", GovernanceBits.MINTABLE);
         es[1] = Entry("mintToUA(bytes32,uint256,bytes32)", "mintToUA(bytes32,uint256)", GovernanceBits.MINTABLE);
         es[2] = Entry(
@@ -253,12 +271,27 @@ contract HolderChainWordTest is Test {
             Entry("setExchangeTarget(address,bool,bytes32)", "setExchangeTarget(address,bool)", GovernanceBits.LISTING);
         es[22] = Entry("setListedOnly(bool,bytes32)", "setListedOnly(bool)", GovernanceBits.LISTING);
         es[23] = Entry("setFeeSplit(uint32,address,bytes32)", "setFeeSplit(uint32,address)", GovernanceBits.FEE_ROUTING);
+        es[24] = Entry(
+            "setConfTaxClass(uint8,uint8,uint32,uint32,bool,uint64,bytes32)",
+            "setConfTaxClass(uint8,uint8,uint32,uint32,bool,uint64)",
+            GovernanceBits.TAX
+        );
+        es[25] = Entry("retireConfTaxClass(uint8,bytes32)", "retireConfTaxClass(uint8)", GovernanceBits.TAX);
+        es[26] = Entry("setConfMinAmt(uint64,bytes32)", "setConfMinAmt(uint64)", GovernanceBits.TAX);
+        es[27] = Entry(
+            "setConfFeeFloors(uint32,uint64,bytes32)", "setConfFeeFloors(uint32,uint64)", GovernanceBits.RELAY_FEE_MIN
+        );
+        es[28] = Entry("setConfTaxAccount(bytes32,bytes32)", "setConfTaxAccount(bytes32)", GovernanceBits.TAX);
+        es[29] = Entry(
+            "setTaxAccountOf(bytes32,bytes32,bytes32)", "setTaxAccountOf(bytes32,bytes32)", GovernanceBits.TAX_ACCOUNT
+        );
     }
 
     /// Whether kind `k` has entry `i` (§3.9's table): 0-1 every kind, 2-6 wrapped, 7-18 regulated, 19 PQZ, 20-23 the DEX
-    /// (`k == 255`).
+    /// (`k == 255`), 24 on the setters of the taxed confidential payment's configuration (12, 13).
     function _has(uint8 k, uint256 i) internal pure returns (bool) {
-        if (k == 255) return i >= 20;
+        if (k == 255) return i >= 20 && i < 24;
+        if (i >= 24) return k == 12 || k == 13; // the taxed confidential payment's configuration (PTX-0005 to PTX-0008)
         if (i <= 1) return true;
         bool wrapped = k % 2 == 1;
         if (i <= 6) return wrapped;
@@ -275,6 +308,7 @@ contract HolderChainWordTest is Test {
         if (k % 2 == 1) c += 5;
         if (k >= 8) c += 12;
         if (k == 4 || k == 5 || k == 12 || k == 13) c += 1;
+        if (k == 12 || k == 13) c += 6; // `IConfidentialTax`'s setters
     }
 
     function _token(string memory name, uint8 kind) internal {

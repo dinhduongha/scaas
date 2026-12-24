@@ -1,7 +1,7 @@
 {
   "generator": "pqz-core/params/sets/gen_pool_hash.py",
   "status": "UNAUDITED",
-  "inputs": {"pqz-core/params/sets/n2304-kmax4096/set.toml": "597f2739ca23921ea9a2d3fccd064a118e34b35fccf3f6232ba78465d13468de"},
+  "inputs": {"pqz-core/params/sets/n2304-kmax4096/set.toml": "c292170d38991319bfc9684b65bf2f6b02b0476ddff700a86cc582a9f840f2a0"},
   "matrix": "p2",
   "hashMatrix": 1,
   "label": "SCAAS-POOL-HASH-Q46-T16-X3-P2-V0",

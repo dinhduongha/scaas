@@ -4,19 +4,24 @@
 //! (`ct::public` / the verdicts in the crate). `rels`: bit i = RELS[i] (0..6: R_REG, R_TX, R_BURN, R_DS, R_DR, R_TX0),
 //! then the op 7 shapes of `multi_rels()` (bits 6..12), then the pool relations of PQP-0041's table in `PoolName::ALL`
 //! order (bits 12..20: NOTE-IN, WITHDRAW, WITHDRAW-COMMIT, WITHDRAW-HIDDEN, NOTE-OUT, RAGEQUIT-PUB, RAGEQUIT-HID, LINK;
-//! pqz-pool L1 Task 26a, PQP-0111's clarification of 2026-12-06), each its fixtures (`pool::fixture::honest`): `C0` and
+//! pqz-pool L1 Task 26a, PQP-0111's clarification of 2026-12-06), then the taxed payout's three shapes (bits 20..23:
+//! NOTE-OUT-TAX, -FEE, -FEE2; spec 2026-12-22-pqz-pool-taxed-payment, plan task A13: every tag of the set, `U0` and
+//! `U1`, over both matrices, `pool::fixture::tax`'s honest case), each its fixtures (`pool::fixture::honest`): `C0` and
 //! `C1` where the name varies on `C` (controller call 37: the `C0` owner holds `ask` / `nk`), every other letter it
 //! varies on set, over both matrices (MDS, P2), one proof each; every witness value marked secret (`mark`). Default
-//! 4095 = the twelve PQZH relations; 1048575 = all twenty. A mask bit with no relation is refused (exit 2). Proof j uses
+//! 4095 = the twelve PQZH relations; 1048575 = those and the eight pool relations; 8388607 = all twenty-three. A mask bit with no relation is refused (exit 2). Proof j uses
 //! rnd32 = [j; 32], the seeds of ligero_bench's `fnv_by_seed`. Every proof must verify. Run by `runs/ct.sh` (feature `ctgrind` alone:
 //! the pool's honest fixtures are built under it, never `test-hooks`, so the cheat hooks are the constant false and the
 //! measured witness generation is the shipped one; L0+L1 review cx R-11 + Fable C-2; x86-64).
 use pqz_stmt::pool::{Flags, PoolName};
 use pqzh_ligero::client::{inputs, rel_name, setup};
 use pqzh_ligero::pool::fixture::honest;
+use pqzh_ligero::pool::fixture::tax::{Lie, Tax};
+use pqzh_ligero::pool::fixture::At;
 use pqzh_ligero::pool::rel::{
     self, ChangeWit, LinkWit, NoteInWit, NoteOutWit, OutWit, Owner, RagequitWit, Wit, WithdrawWit,
 };
+use pqzh_ligero::pool::tax::{NoteOutTaxWit, TaxGroupWit, TaxLegWit};
 use pqzh_ligero::pool::PoolMatrix;
 use pqzh_ligero::{ct, multi_rels, prove, verify, Params, Rel, RELS};
 
@@ -125,6 +130,26 @@ fn mark(w: &Wit, creator: bool) {
                 out(o);
             }
         }
+        Wit::NoteOutTax(NoteOutTaxWit {
+            w,
+            rho_w,
+            legs,
+            groups,
+        }) => {
+            ct::secret(w);
+            ct::secret(rho_w);
+            for TaxLegWit { digits, e2, e2_a } in legs {
+                ct::secret(digits);
+                ct::secret(&e2[..]);
+                if let Some(e) = e2_a {
+                    ct::secret(&e[..]);
+                }
+            }
+            for TaxGroupWit { r, e1 } in groups {
+                ct::secret(&r[..]);
+                ct::secret(&e1[..]);
+            }
+        }
         Wit::Link(LinkWit {
             digits,
             rho_l,
@@ -165,7 +190,7 @@ fn main() {
         .map(|&f| Rel::Form(f))
         .chain(multi_rels())
         .collect();
-    let n = all.len() + PoolName::ALL.len();
+    let n = all.len() + PoolName::ALL.len() + PoolName::TAX.len();
     // a mask bit with no relation is refused by name (pqz-pool L1 Task 26a): a mask that proves nothing passes nothing
     if let Some(b) = (n..32).find(|&b| rels >> b & 1 == 1) {
         eprintln!(
@@ -218,6 +243,31 @@ fn main() {
                 let ok = pf.as_ref().is_ok_and(|pf| rel::verify(fx.op, &st, pf, &p));
                 let len = pf.as_ref().map(|pf| pf.len());
                 println!("{{\"rel\": \"{} {f:?} {m:?}\", \"run\": {j}, \"prove\": \"{len:?}\", \"verify\": {ok}, \"fnv\": \"{:08x}\"}}", pn.name(), fnv(&pf));
+                fails += !ok as u32;
+            }
+        }
+    }
+    // the taxed payout (op 17): every tag the set has, over both matrices
+    let base = all.len() + PoolName::ALL.len();
+    for (n, f) in pqz_stmt::pool::tax_variants() {
+        let i = PoolName::TAX
+            .iter()
+            .position(|&t| t == n)
+            .expect("a taxed shape");
+        if rels >> (base + i) & 1 == 0 {
+            continue;
+        }
+        for m in [PoolMatrix::Mds, PoolMatrix::P2] {
+            let fx = Tax::new(n, f.u, m).build(&At::l0(), Lie::None);
+            let st = fx.bytes();
+            for j in 0..np {
+                let rnd = [j as u8; 32];
+                mark(&fx.wit, false);
+                ct::secret(&rnd);
+                let pf = rel::prove(fx.op, &st, &fx.wit, rnd, &p);
+                let ok = pf.as_ref().is_ok_and(|pf| rel::verify(fx.op, &st, pf, &p));
+                let len = pf.as_ref().map(|pf| pf.len());
+                println!("{{\"rel\": \"{} {f:?} {m:?}\", \"run\": {j}, \"prove\": \"{len:?}\", \"verify\": {ok}, \"fnv\": \"{:08x}\"}}", n.name(), fnv(&pf));
                 fails += !ok as u32;
             }
         }

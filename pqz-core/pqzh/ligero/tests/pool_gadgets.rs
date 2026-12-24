@@ -245,7 +245,7 @@ fn carry_alone(k: u64, m: usize) -> B {
 
 #[test]
 fn cheat_carry_m() {
-    for m in [3u64, 4, 5] {
+    for m in [2u64, 3, 4, 5] {
         assert!(ok(&carry_alone(m - 1, m as usize)), "control m = {m}");
         assert!(refused(&carry_alone(m, m as usize)), "k = m = {m}");
     }

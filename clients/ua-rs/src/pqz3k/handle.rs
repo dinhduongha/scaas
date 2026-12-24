@@ -269,7 +269,9 @@ fn publics(secret: &[u8]) -> wallet::Result<Vec<u8>> {
         .get(OPEN_KEM)
         .and_then(|s| s.try_into().ok())
         .ok_or(Error::Argument)?;
-    let key = pqzl::keygen(seed32).ok_or(Error::Argument)?;
+    let key = pqzl::try_keygen(seed32)
+        .map_err(|_| Error::InternalFault)?
+        .ok_or(Error::Argument)?;
     Ok([&key.pk[..], &op::open_kem_pk(ok)].concat())
 }
 
@@ -292,12 +294,16 @@ fn amount(d: &[u8; 16]) -> u64 {
         .sum()
 }
 
-/// The amount `t` encrypts to the key of `seed`; the noise wiped.
+/// The amount `t` encrypts to the key of `seed`; the noise wiped. A local fault is [`NOT_CHECKED`], never a claim about `t`.
 fn decrypted(seed: &[u8; 32], t: &[u8]) -> Result<u64, Refused> {
     let none = Refused::Input("T does not decrypt to an amount");
-    let key = pqzl::keygen(seed).ok_or(Refused::Input("the key"))?;
+    let key = pqzl::try_keygen(seed)
+        .map_err(|_| Refused::Input(NOT_CHECKED))?
+        .ok_or(Refused::Input("the key"))?;
     let ct: &[u8; CT_BYTES] = t.try_into().map_err(|_| Refused::Input("T"))?;
-    let (m, mut noise) = pqzl::dec(&key.s, ct).ok_or(none)?;
+    let (m, mut noise) = pqzl::try_dec_win(&key.s, ct, 0)
+        .map_err(|_| Refused::Input(NOT_CHECKED))?
+        .ok_or(none)?;
     noise.zeroize();
     m.iter()
         .rev()

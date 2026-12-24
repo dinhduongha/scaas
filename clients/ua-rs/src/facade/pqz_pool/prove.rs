@@ -419,8 +419,9 @@ fn seal_error(e: SealError) -> Error {
     match e {
         SealError::SeedReused => Error::PqzSeedReused,
         SealError::Full => Error::PqzSealerUnusable,
-        // the keys are good, the auditor is there and the seed gives this `u`: a fault of this process (the core's worker)
-        SealError::Refused => Error::InternalFault,
+        // the core did not run (its worker); and the refusal no input can cause here: the keys are good, the auditor is there
+        // and the seed gives this `u`
+        SealError::NodeFault | SealError::Refused => Error::InternalFault,
     }
 }
 
@@ -591,13 +592,14 @@ mod tests {
         assert_eq!(fresh_salt(Some([7; 16])), want, "a given salt");
     }
 
-    /// The sealer's three refusals are three errors.
+    /// The sealer's three refusals are three errors; its fault is a fault of this process.
     #[test]
     fn sealer_refusals_are_told_apart() {
         for (e, want) in [
             (SealError::SeedReused, "PqzSeedReused"),
             (SealError::Full, "PqzSealerUnusable"),
             (SealError::Refused, "InternalFault"),
+            (SealError::NodeFault, "InternalFault"),
         ] {
             assert_eq!(seal_error(e).code(), want, "{e:?}");
         }

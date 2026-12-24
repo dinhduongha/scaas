@@ -1,6 +1,6 @@
 # PQZ anonymity pool: the keys of a pending payout (design note)
 
-**Status:** TAKEN IN 2026-12-23; SPECIFIED, nothing built. The rules PKR-0001 to PKR-0007 are defined here; the texts of
+**Status:** TAKEN IN 2026-12-23; PKR-0007 BUILT in the contract, UNAUDITED; the rest SPECIFIED, nothing built. The rules PKR-0001 to PKR-0007 are defined here; the texts of
 §8 point to them by a Change of that day. The owner ruled 2026-12-23 that a registry change is normal while nothing is
 deployed, so the registry carries the rotation lists ([CTR-UA-0078](../../contracts/accounts.md#CTR-UA-0078)).
 **UNAUDITED** design. Date 2026-12-23. PQZ only: the Zether pool has no two-step withdraw (PQZ ≠ Zether; §7).

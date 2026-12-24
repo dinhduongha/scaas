@@ -362,6 +362,9 @@ RUNS_READ = {
 # typed rows, plan 2026-12-09-zether-anonymity-l3 Tasks 4-7), ua-rs (the pool facade's row readers, Tasks 2, 4, 8) and
 # the signer wrappers' pool readers (Task 25: ua-c and each wrapper over it or over ua-rs, ZPOOL_WRAPPERS), ua-dart
 # (typed.json) and ua-rs-fndsa-wasm (derivations.json and delivery.json compiled into its wasm32 readers).
+# tax (rule.json, envelope.json; plans 2026-12-22-pqz-taxed-payment and 2026-12-22-zether-taxed-payment): the jobs of every
+# reader the two plans give the files, those not written yet too: the pqz job (pqzl, pqz-ffi), clientkeys (the generator's
+# --check), zether-prover, forge's taxed tests, ua-rs and the signer wrappers over it, the SDK and the node.
 FFI_BUILDERS = [j for j, prefixes in JOBS.items() if "pqz-core/ffi/" in prefixes]
 # the jobs whose own tests read smartcontracts/vectors/pqz-pool/, named apart from pqz-ffi's builders (P-27): ua-rs since
 # pqz-pool L3 Task 1 (tests/pqz_pool_seeds.rs reads every pool set's seeds.json and hash rows); the signer wrappers' pool
@@ -376,6 +379,17 @@ VECTORS_READ = {
         "ua-rs",
         "ua-rs-fndsa-wasm",
         "ua-dart",
+    ]
+    + ZPOOL_WRAPPERS,
+    "smartcontracts/vectors/tax/": [
+        "contract-evm",
+        "pqz",
+        "clientkeys",
+        "zether-prover",
+        "ua-rs",
+        "ua-dart",
+        "scaas-sdk",
+        "node",
     ]
     + ZPOOL_WRAPPERS,
 }
@@ -852,6 +866,9 @@ if __name__ == "__main__":
     zreaders = {"docs", "contract-evm", "zether-prover", "clientkeys", "ua-rs", "ua-rs-fndsa-wasm", "ua-dart"}
     zreaders |= set(ZPOOL_WRAPPERS)
     assert on([zpool]) == zreaders, on([zpool])
+    tax = on(["smartcontracts/vectors/tax/rule.json"])
+    treaders = {"docs", "contract-evm", "pqz", "clientkeys", "zether-prover", "ua-rs", "ua-dart", "scaas-sdk", "node"}
+    assert tax == treaders | set(ZPOOL_WRAPPERS) and tax & fams == {"contract-evm"}, tax
     # review D-1: each reader of a path starts: ua-dart reads typed.json, ua-rs-fndsa-wasm compiles in derivations.json and
     # delivery.json; ua-qt builds ua-cxx's C++ and the Rust it links; contract-evm runs ua-rs's history writer (state.json)
     assert needed(["smartcontracts/vectors/zether-pool/typed.json"])["ua-dart"]

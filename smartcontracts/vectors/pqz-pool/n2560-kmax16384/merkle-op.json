@@ -1,7 +1,7 @@
 {
   "generator": "pqz-core/ffi/src/bin/pqz-pool-vectors.rs merkle",
   "status": "UNAUDITED; op 13's fixture-independent rows (PQP-0054, PQP-0119 source 1): each row's full input and the precompile's answer through its counted entry (status, len = the bytes written, output)",
-  "inputs": {"hash-mds.json":"b32687c961f159476c70752017d5db2b1ece27970984406dcf869e450230464b","hash-p2.json":"29aa6121f8af41a309964e5ae6ed3736f061b5c739fc200a1190d7577e934682"},
+  "inputs": {"hash-mds.json":"384c62677094df3ca53e65cd32403900fa20aaac9af29e34d9f8206734b9bab8","hash-p2.json":"3544c56ac922c5429b92c424f9ee61b0f610bfb2a845163a75ad1ce193b89580"},
   "set": "n2560-kmax16384",
   "q": "1125899864532089",
   "sample": {"seed":"0x53434141532d50515a2d504f4f4c2d4d45524b4c452d504154482d53414d504c452d5631","rule":"0, 999, 2^k - 1 and 2^k for k = 1..9; then for ctr = 0, 1, ...: be4(keccak256(seed || be4(ctr))[0..4]) mod 1000, kept when not yet in the sample, until 32 indices"},

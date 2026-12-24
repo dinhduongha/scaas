@@ -72,6 +72,7 @@ ABI = {
 }
 # the output ciphertext's v legs: "U" (one, two with the auditor copy U1), 1 (the link, whatever its flags), 0 (none)
 LEGS = {"WITHDRAW-HIDDEN": "U", "NOTE-OUT": "U", "RAGEQUIT-HID": "U", "LINK": 1}
+TAX_OP = 17  # the taxed payout
 PASS = ("WITHDRAW", "WITHDRAW-COMMIT", "WITHDRAW-HIDDEN")  # a CREATOR (C1) row's pass delivery shape
 # the ragequits' own work by (relation, v legs), measured in place of the spike's 100,000 and 200,000 (L2 re-review R2-7,
 # 2026-12-19): the largest over 135 ragequits landed at n2304-kmax4096 on local copies (both matrices, every depositor kind
@@ -311,6 +312,10 @@ def compute(pool_vec=POOL_VEC, prices=None, bounds=None):
                 raise InputError(f"{s} {' '.join(k)}: no max-proof-len.json row")
         rows, keys = [], {}
         for k, m in ml.items():
+            # op 17 has no ceiling yet: its rows are priced with the plugin's (the taxed payment plan, Task B1), whose entry fixes
+            # the ABI figure
+            if m["op"] == TAX_OP:
+                continue
             r = st.get(k)
             if r is None or r["op"] != m["op"] or r["maxProofLen"] != m["maxProofLen"]:
                 raise InputError(f"{s} {m['relation']} {m['flags']} {m['matrix']}: no equal stmts.json row")

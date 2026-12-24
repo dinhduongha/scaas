@@ -35,6 +35,7 @@ import {
   poolLabel,
   checkHashRows,
   POOL_TYPES,
+  POOL_STRUCTS,
   typeString,
   typehash,
   ctxOf,
@@ -88,14 +89,15 @@ import {
   portableDomainSeparator,
   PORTABLE_DOMAIN,
 } from "../src/ua.js";
-import { OP_BUILDERS, hashStruct, hashTypedData } from "../src/evm.js";
+import { OP_BUILDERS, encodeType, hashStruct, hashTypedData } from "../src/evm.js";
 import { paymentKemRecordHash, paymentRequestHash } from "../src/payment-request.js";
 import { seedFromWords } from "../src/seed.js";
 import { concatBytes, fromHex } from "../src/bytes.js";
-import { legSeedOfKeyHash } from "../src/pqzopen.js";
+import { legSeedOfKeyHash, taxGroupSeed } from "../src/pqzopen.js";
 // ZAP-0054's payment KEM root and per-version seed, one path for both pool designs with the family a named input (the
 // Zether pool's module holds the JS reference; family 2 is pqz-pool's)
 import { paymentKemRoot, paymentKemSeed, paymentKem } from "../src/zether-pool.js";
+import { poolTaxPaySeed } from "../src/tax.js";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const args = process.argv.slice(2);
@@ -179,6 +181,7 @@ function derive(set) {
         depositNo: n,
         label: dec(poolLabel(hash[m], p0, n)),
       });
+  const { seedPay, seedGrp } = taxSeeds(set, chains[1], tokens[1]);
   return dump({
     generator: "clients/clientkeys/scripts/pqz-pool-vectors.mjs derive",
     status: "UNAUDITED",
@@ -188,7 +191,57 @@ function derive(set) {
     pi,
     sink,
     labels,
+    seedPay,
+    seedGrp,
   });
+}
+
+/// a taxed payout's seeds (spec 2026-12-22-pqz-pool-taxed-payment PPX-0013): one payment seed per shape (the fee leg or not, the
+/// auditor or not) and one row per group seed, `g` = 1 the payment group (the fee leg in it when shared), 2 the fee leg's own.
+/// A key is `expand(pkSeed, N)`, no encryption key: only its hash enters
+function taxSeeds(set, chainUid, token) {
+  const key = (b, keyVersion) => {
+    const pkSeed = fill(32, b);
+    return {
+      pkSeed: hex(pkSeed),
+      pkKeccak: hex(keccak_256(keyBytes(sinkKey(pkSeed, setN(set), setQ(set))))),
+      keyVersion,
+    };
+  };
+  const legs = ["payee", "tax", "fee"].map((leg, j) => ({ leg, ua: hex(fill(32, 0x21 + j)), ...key(0x31 + j, 3 + j) }));
+  const nullifier = hex(Uint8Array.from({ length: 64 }, (_, i) => (i % 8 < 3 ? 0 : i + 1)));
+  const base = { fvkSeed: hex(fill(32, 0x46)), chainUid: hex(chainUid), token: hex(token), nullifier };
+  const salt = hex(Uint8Array.from({ length: 16 }, (_, i) => 0xa0 + i));
+  const [seedPay, seedGrp] = [[], []];
+  for (const fee of [false, true])
+    for (const auditor of [null, key(0x34, 9)]) {
+      const r = { fee, ...base, salt, legs: legs.slice(0, fee ? 3 : 2), auditor };
+      const seed = hex(poolTaxPaySeed(r));
+      seedPay.push({ ...r, seedPay: seed });
+      const groups = fee
+        ? [
+            [1, [0, 1, 2]],
+            [1, [0, 1]],
+            [2, [2]],
+          ]
+        : [[1, [0, 1]]];
+      for (const [g, js] of groups) {
+        const of = js.map((j) => ({ leg: legs[j].leg, ua: legs[j].ua, pkKeccak: legs[j].pkKeccak }));
+        seedGrp.push({
+          seedPay: seed,
+          g,
+          legs: of,
+          seedGrp: hex(
+            taxGroupSeed(
+              seed,
+              g,
+              of.map((l) => ({ ua: l.ua, pkHash: l.pkKeccak })),
+            ),
+          ),
+        });
+      }
+    }
+  return { seedPay, seedGrp };
 }
 
 // stage typed (Task 19, controller call A): one ctx per proofs-stage fixture (notes.json's `fixtures`), its statement's
@@ -203,6 +256,11 @@ const T = {
   openingsHash: hex(fill(32, 0x0f)),
   wMemo: hex(fill(8, 0x7e)),
   validUntilBlock: 1000000,
+  // the taxed step B's own: its salt is fresh, never step A's
+  taxSalt: hex(fill(16, 0x5f)),
+  taxKeyVersion: 4,
+  feeKeyVersion: 5,
+  taxClass: 2,
 };
 const Z = { w0: hex(fill(32, 0)), w1: hex(fill(32, 0)) };
 
@@ -303,6 +361,37 @@ function entry(x, all, packBits) {
           nullifier: nfOf("WITHDRAW-COMMIT", "A0C0L0U0"),
           recipientKeyVersion: T.keyVersion,
           openingsHash: T.openingsHash,
+          relayer,
+          feeRecipient,
+          validUntilBlock,
+        },
+      ];
+    case "NOTE-OUT-TAX":
+    case "NOTE-OUT-TAX-FEE":
+    case "NOTE-OUT-TAX-FEE2":
+      return [
+        "PqzPoolPayWithTax",
+        {
+          chainUid,
+          token,
+          nullifier: nfOf("WITHDRAW-COMMIT", "A0C0L0U0"),
+          salt: T.taxSalt,
+          taxAccount: x.taxAccount,
+          feePayee: x.feePayee,
+          payeeKeyVersion: T.keyVersion,
+          taxKeyVersion: T.taxKeyVersion,
+          feeKeyVersion: x.relation === "NOTE-OUT-TAX" ? 0 : T.feeKeyVersion,
+          taxClass: T.taxClass,
+          taxRateLo: x.taxRateLo,
+          taxFloor: x.taxFloor,
+          taxRateHi: x.taxRateHi,
+          taxCap: x.taxCap,
+          minAmt: x.minAmt,
+          feeRateLo: x.feeRateLo,
+          feeFloor: x.feeFloor,
+          payId: x.payId,
+          // the shared fee leg is a registry-key token's form: no opening there
+          openingsHash: x.relation === "NOTE-OUT-TAX-FEE" ? hex(fill(32, 0)) : T.openingsHash,
           relayer,
           feeRecipient,
           validUntilBlock,
@@ -421,6 +510,39 @@ function signed(fx) {
   return rows.map(([struct, value]) => ({ struct, domain, value, ...poolTypedDigest(struct, domain, value) }));
 }
 
+/// what is no ctx of a taxed step B (PPX-0041, PPX-0030): the digest in the token's domain, and the struct with one rate
+/// declared `uint256`, whose encoded words are the same and whose type string is not
+function taxRefused(rows) {
+  const domain = { contract: T.token, chainId: 1, chainUid: T.chainUid };
+  const name = "PqzPoolPayWithTax";
+  const fields = POOL_STRUCTS[name].map((f) => (f.name === "taxRateLo" ? { ...f, type: "uint256" } : f));
+  const wide = { ...POOL_STRUCTS, [name]: fields };
+  const typeStr = encodeType(wide, name);
+  return rows
+    .filter((x) => x.struct === name)
+    .flatMap(({ relation, flags, matrix, struct, value, ctx }) => {
+      const of = { relation, flags, matrix };
+      return [
+        {
+          ...of,
+          what: "the digest in the token's domain",
+          domain,
+          refused: poolTypedDigest(struct, domain, value).digest,
+        },
+        {
+          ...of,
+          what: "taxRateLo a uint256",
+          typeString: typeStr,
+          typehash: hex(keccak_256(new TextEncoder().encode(typeStr))),
+          refused: hex(hashStruct(wide, name, value)),
+        },
+      ].map((r) => {
+        if (r.refused === ctx) throw new Error(`pqz-pool-vectors typed: ${r.what}: the ctx itself`);
+        return r;
+      });
+    });
+}
+
 function typed(set) {
   const files = ["notes.json", "derive.json"];
   const notes = JSON.parse(readFileSync(`${DIR}/${set}/notes.json`, "utf8"));
@@ -454,6 +576,7 @@ function typed(set) {
     ctx,
     signed: signed(notes.fixtures),
     fold,
+    refused: taxRefused(ctx),
   });
 }
 

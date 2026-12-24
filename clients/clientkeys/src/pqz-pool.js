@@ -240,7 +240,7 @@ export function checkHashRows(kat) {
   return bad;
 }
 
-/// PQP-0109's type strings, verbatim (`D` and `G` written out where the table names them): every client takes them from
+/// PQP-0109's type strings and PPX-0041's, verbatim (`D` and `G` written out where the table names them): every client takes them from
 /// here and the vectors, never its own
 export const POOL_TYPES = Object.freeze({
   UAPqzPoolDepositHidden:
@@ -265,6 +265,9 @@ export const POOL_TYPES = Object.freeze({
     "PqzPoolWithdrawStepB(bytes32 chainUid,address token,PqzPoolDigest nullifier,uint64 recipientKeyVersion,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock)PqzPoolDigest(uint256 w0,uint256 w1)",
   PqzPoolLinkOpen:
     "PqzPoolLinkOpen(bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes32 linkHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock)PqzPoolDigest(uint256 w0,uint256 w1)",
+  // the taxed step B (spec 2026-12-22-pqz-pool-taxed-payment PPX-0041)
+  PqzPoolPayWithTax:
+    "PqzPoolPayWithTax(bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes16 salt,bytes32 taxAccount,bytes32 feePayee,uint64 payeeKeyVersion,uint64 taxKeyVersion,uint64 feeKeyVersion,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock)PqzPoolDigest(uint256 w0,uint256 w1)",
 });
 
 /// the custody attestation (PQP-0112, controller calls 53 and 298): what a group's building member signs, and role 1's record
@@ -300,6 +303,9 @@ const TYPES = (() => {
       });
   return t;
 })();
+
+/// the structs' fields by name, `{type, name}` in order
+export const POOL_STRUCTS = Object.freeze(TYPES);
 
 /// `encodeType` of a pool struct (clientkeys' one EIP-712 encoder, src/evm.js)
 export const typeString = (name) => encodeType(TYPES, name);
