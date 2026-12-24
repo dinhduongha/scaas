@@ -32,16 +32,17 @@ pins, old -> new | - | - | pqz-pool-gas/n2304-kmax4096.json: 54 rows by -89 to +
 opcode pins, old -> new | - | - | module O of kinds 12, 13: 31 -> 32 DELEGATECALL; S: 11 -> 13; library PqzPoolTaxLib: 2 (new)
 mutants PC6 | 6e0fa23f9 | 0 | 5 of 5 killed (runs/2026-12-22-pqz-tax-PC6-mutants.txt)
 #
-# The parts built last (2026-12-24), on 731d57a57 (the dev merge) plus the commit that holds this text; n2304-kmax4096 only
-pqz-pool-vectors entries, then --check | 731d57a57 + this | 0 | six taxed tokens, 12 row files, every proof verified by the stage; the 16 tokens before them unchanged; byte-identical
-pqz-ffi tests pool_entries, script_tests; pqz_kat.py --check --pool | 731d57a57 + this | 0 | 8 passed, 8 passed; ok
-ua-rs pqz_pool_deposit, pqz_pool_typed | 731d57a57 + this | 0 | 45 passed, 24 passed
-forge PqzPoolTaxRows: the six scripted forms landed on their tokens | 731d57a57 + this | 0 | 1 passed; seen red on a wrong statement and on a wrong tax account
-forge PqzPoolTax: the four test_between_* cases, on kinds 12 and 13 | 731d57a57 + this | 0 | 8 passed; green at their first run, their reds are the mutants PC6b
-forge PqzPoolTaxInvariants (16 runs) | 731d57a57 + this | 0 | 10 passed (6 invariants, 4 tests); FAULT=fee turns 4 invariants red
-forge test/pqz/pool/{the suites on the edited bases}, invariant/* | 731d57a57 + this | 0 | 0 failed at the end; two reds on the way: a test frame out of memory on the longer entries.json (split per token), PQP-0120's coverage (the taxed tokens' rows are PqzPoolTaxGas.t.sol's)
+# The parts built last (2026-12-24), on 731d57a57 (the dev merge), committed as 201a87bb5; n2304-kmax4096 only
+pqz-pool-vectors entries, then --check | 201a87bb5 | 0 | six taxed tokens, 12 row files, every proof verified by the stage; the 16 tokens before them unchanged; byte-identical
+pqz-ffi tests pool_entries, script_tests; pqz_kat.py --check --pool | 201a87bb5 | 0 | 8 passed, 8 passed; ok
+ua-rs pqz_pool_deposit, pqz_pool_typed | 201a87bb5 | 0 | 45 passed, 24 passed
+forge PqzPoolTaxRows: the six scripted forms landed on their tokens | 201a87bb5 | 0 | 1 passed; seen red on a wrong statement and on a wrong tax account
+forge PqzPoolTax: the four test_between_* cases, on kinds 12 and 13 | 201a87bb5 | 0 | 8 passed; green at their first run, their reds are the mutants PC6b
+forge PqzPoolTaxInvariants (16 runs) | 201a87bb5 | 0 | 10 passed (6 invariants, 4 tests); FAULT=fee turns 4 invariants red
+forge test/pqz/pool/{the suites on the edited bases}, invariant/* | 201a87bb5 | 0 | 0 failed at the end; two reds on the way: a test frame out of memory on the longer entries.json (split per token), PQP-0120's coverage (the taxed tokens' rows are PqzPoolTaxGas.t.sol's)
 anvil: deploy.sh evm, then wraplimits.sh setup (kinds 1, 5, 13 published, a token of each) | 731d57a57 | 0 | 140 transactions; 31 of 31 status 1; PqzPoolTaxLib on chain, 19283 bytes, linked by WrappedPqzRegulatedTokenS and O; dearest ask 59,948,616 (module O of kind 13), gas 55,294,853
 pins, old -> new | - | - | pqz-pool-gas/n2304-kmax4096.json, 28 rows that 6e0fa23f9 moved and its record wrongly called green (two suites wrote the file at once, the last one won): the first-insert rows of mtxPoolWithdraw and mtxPoolWithdrawStepA -35 each; createToken_fresh k4 5,705,497 -> 5,705,653, k5 5,814,716 -> 5,814,872, k12 5,955,308 -> 5,955,419, k13 6,064,392 -> 6,064,415 (_tx). Written one suite at a time, then read back: 49 passed, 2 skipped
+mutants PC6b | 201a87bb5 | 0 | 5 of 5 killed (runs/2026-12-22-pqz-tax-PC6b-mutants.txt)
 inputs, old -> new | - | - | entries.json: entries-fixture.json aec1a489... -> 7bdca82c...
 not run | - | - | the other three sets (their pqz-pool-gas files not re-measured: expect red in ci-full until re-pinned; the scripted taxed tokens exist at n2304-kmax4096 only); the pqz gate; the node's own e2e deploy cases
 waits | - | - | a taxed proof through the verifier service on anvil: Task B2 (branch pqz-tax-b2)
