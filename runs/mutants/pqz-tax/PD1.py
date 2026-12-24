@@ -45,4 +45,16 @@ TASKS["PD1"] = [
         [(f"{_P}/tax_read.rs", "Ok(same.then_some(amounts))", "Ok(Some(amounts))")],
         *_t("read", "pool_tax_payer_reads_by_reencryption"),
     ),
+    (
+        "epoch-left-out-of-the-fee-record",
+        [(f"{_P}/tax_read.rs", "                        r.auditor_epoch,\n", "")],
+        *_t("read", "pool_tax_payer_reads_by_reencryption"),
+    ),
+    (
+        "taxed-blob-read-in-op-1s-layout",
+        [("clients/ua-rs/src/pqz3k/handle/tax.rs", "(leg, (16, v_at), g)", "(leg, (16, 16 + pkp + 0 * v_at), g)")],
+        *_t("read", "pool_tax_reader_checks_record"),
+    ),
 ]
+# The plan's "the current auditor used" has no form here: the readers take the auditor from the blob's record alone (D8's
+# `another-auditor-than-the-landings` drops that comparison).

@@ -9,6 +9,8 @@ import { concatBytes, fromHex, hex } from "../src/bytes.js";
 import { poolTaxBlob } from "../src/tax.js";
 
 const SET = { n: 2304, qBits: 46 };
+// the lengths of an envelope, an opening and a sealed reference (CTR-PQZ-0040, PTX-0016), not read from the module
+const [ENVELOPE, OPENING, SEALED_REF] = [1568 + 32 + 80, 1568 + 32 + 48, 80];
 const read = (f) =>
   JSON.parse(readFileSync(new URL(`../../../smartcontracts/vectors/pqz-pool/n2304-kmax4096/${f}`, import.meta.url)));
 const find = (v) =>
@@ -53,4 +55,42 @@ test("every object of the contract's blobs at its place", () => {
     assert.throws(() => poolTaxBlob(fromHex(mainBlob).slice(0, -1), r, SET), /taxed pool blob/);
     assert.throws(() => poolTaxBlob(concatBytes(fromHex(mainBlob), Uint8Array.of(0)), r, SET), /taxed pool blob/);
   }
+});
+
+// PPX-0043: the forms no contract row holds. Each field is filled with a byte of its own, so a field read at another place or at
+// another length shows: the contract's order is written here, once more, from the spec.
+test("the envelopes and the sealed reference at their places", () => {
+  const [pu, pv] = [(SET.n * SET.qBits) / 8, (16 * SET.qBits) / 8];
+  const base = { pool: true, part: 1, feeShared: false, feeLeg: false, auditorOn: false };
+  const at = (len, x) => new Uint8Array(len).fill(x);
+  const leg = (x) => [at(pv, x), at(32, x + 1)];
+  const head = [at(16, 1), at(pu, 2), ...leg(3), ...leg(5), at(32, 7), at(44, 8)];
+  const versions = (v) => at(8, v);
+  const last = [versions(20), versions(21), Uint8Array.of(2)];
+
+  const envelopes = [at(ENVELOPE, 9), versions(10), at(ENVELOPE, 11), versions(12)];
+  const forms = [
+    [true, true, envelopes],
+    [true, false, envelopes.slice(0, 2)],
+    [false, true, envelopes.slice(2)],
+  ];
+  for (const [envelope0, envelope1, parts] of forms) {
+    const blob = concatBytes(...head, ...parts, at(32, 0), ...last);
+    const b = poolTaxBlob(blob, { ...base, opening: false, envelope0, envelope1, sealedRef: false }, SET);
+    const want = [
+      envelope0 ? { envelope: at(ENVELOPE, 9), kemVersion: BigInt(`0x${"0a".repeat(8)}`) } : null,
+      envelope1 ? { envelope: at(ENVELOPE, 11), kemVersion: BigInt(`0x${"0c".repeat(8)}`) } : null,
+    ];
+    assert.deepEqual(b.envelopes, want);
+    assert.deepEqual([b.payId, b.sealedRef, b.ownTag], [at(32, 7), null, at(32, 0)]);
+    assert.deepEqual(b.keyVersions, [BigInt(`0x${"14".repeat(8)}`), BigInt(`0x${"15".repeat(8)}`)]);
+  }
+
+  const openings = [at(OPENING, 13), at(OPENING, 14)];
+  const blob = concatBytes(...head, at(SEALED_REF, 15), ...openings, at(32, 0), ...last);
+  const r = { ...base, opening: true, envelope0: false, envelope1: false, sealedRef: true };
+  const b = poolTaxBlob(blob, r, SET);
+  assert.deepEqual(b.sealedRef, at(SEALED_REF, 15));
+  assert.deepEqual([b.openings, b.envelopes, b.ownTag], [openings, [null, null], at(32, 0)]);
+  assert.throws(() => poolTaxBlob(blob, { ...r, sealedRef: false }, SET), /taxed pool blob/);
 });

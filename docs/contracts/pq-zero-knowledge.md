@@ -3081,9 +3081,8 @@ on `pqzOpening`** (owner 2026-11-13; spec K3-0001, K3-0001b). BUILT (`PqzThreeKe
   opening `offchain-token` record: is it drawn and released only by the ua-rs facade path (`facade/pqz.rs` `install` /
   `held`), with no holder check, or can `wallet::reconstruct_pqz_seed` serve it? Settled by naming where that seed is
   drawn and which path may release it, then a test that the other path refuses it.
-  **Answer, SPECIFIED (owner 2026-12-23: an `msig` holder of an opening token is supported before the freeze). Until it is
-  built `ua-rs` refuses, by name and before any key use, a send to an `msig` on such a token, an `msig` signer of its debit or
-  rollover, and a held key on it (BUILT, UNAUDITED, [CLI-SGN-0051](../clients/signers-clientkeys.md#pqz-opening-debits)):**
+  **Answer, SPECIFIED (owner 2026-12-23: an `msig` holder of an opening token is supported before the freeze); built in `ua-rs`,
+  UNAUDITED ([CLI-SGN-0051](../clients/signers-clientkeys.md#pqz-opening-debits)), the SDK's part and the bindings not:**
   [2026-12-23-pqz-msig-opening-keys.md](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md). The seed is drawn in
   the operator's wallet store and serves a held handle with the holder check; the registry-class facade refuses it
   ([MOK-0001](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0001),
@@ -3205,7 +3204,7 @@ transfers move for every class.
 
 <a id="CTR-PQZ-0041"></a>**CTR-PQZ-0041** — **On an opening token only the holder rolls, and the holder marks bad credits** (owner
 2026-11-13; spec K3-0008). BUILT (`PqzThreeKeys.t.sol` roll rows, `test/pqz/invariant/PqzMarkInvariants.t.sol`); the wallet that signs it:
-`ua-rs` for a single key ([CLI-SGN-0051](../clients/signers-clientkeys.md#pqz-opening-debits), BUILT, UNAUDITED).
+`ua-rs`, for a single key and for an `msig` ([CLI-SGN-0051](../clients/signers-clientkeys.md#pqz-opening-debits), BUILT, UNAUDITED).
 - `mtxRollOver(ua, keyVersion, n)` on an opening token reverts `RollOverSignedOnly()`; `mtxPrepareAcc` stays permissionless.
   Tokens without the opening: unchanged, and the signed form reverts there.
 - Entry point (direct, and relayed on both paths `mtxExecute` / `uaExecute`, fee 0 allowed, in `mtxSelectors` and `_uaAllowed`):

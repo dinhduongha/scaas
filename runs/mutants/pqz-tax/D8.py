@@ -16,9 +16,9 @@ TASKS["D8"] = [
         [
             (
                 _HANDLE,
-                "let digits = read.as_ref().map(|r| r.0);",
+                "let digits = read.as_ref().map(|r| r.d);",
                 "let digits = read.as_ref().filter(|r| main.as_ref().is_none_or(|b| b.sealed_ref.is_none_or(|s| "
-                "b.ref_context(c.record, &self.chain_uid, &c.token).open(&r.2, s).is_some()))).map(|r| r.0);",
+                "b.ref_context(c.record, &self.chain_uid, &c.token).open(&r.seed, s).is_some()))).map(|r| r.d);",
             )
         ],
         _tax("tax_sealedref_failure_same_decisions"),

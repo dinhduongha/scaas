@@ -1,6 +1,8 @@
 # PQZ taxed confidential payment, part 2: from the PQZ anonymous pool, `R_NOTE_OUT_TAX`
 
-**Status:** SPECIFIED; nothing is built. Sizes and counts at `n2304-kmax4096` are measured by a research spike
+**Status:** SPECIFIED; built, UNAUDITED: the relation and its statement (L0, plan Tasks PA1 to PA7), the token entry on kinds 12 and
+13 (L2, PC1 to PC6) and, in `ua-rs`, the checked build, the confirmation's values and the readers (L3, PD1 to PD3), with the blob's
+reader in `clientkeys`; the L4 SDK, the node and the verifier service are not built. Sizes and counts at `n2304-kmax4096` are measured by a research spike
 (§10); no time, no gas and no price is measured. Reviewed once by Fable in two areas and by Codex in three runs
 (the relation and its keys, the contract side, the wallet and privacy) and three closing runs, each P1 and P2 verified
 before its fix (ARCH-POS-0037); not re-reviewed since the third closing run's fixes. Every relation, derivation and format here is

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Tasks D2 to D6 (the group's end): the build read, the key cache, the openings, the envelope's KEM record."""
+"""Tasks D2 to D5 (the group's end): the build read, the key cache, the openings, the envelope's KEM record. None of Task
+D6's three (the refusals of the other signing routes, the caller's `bodyHash`) is in this list."""
 
 _READ = "clients/ua-rs/src/facade/pqz/tax_read.rs"
 _BUILD = "clients/ua-rs/src/facade/pqz/tax_build.rs"
