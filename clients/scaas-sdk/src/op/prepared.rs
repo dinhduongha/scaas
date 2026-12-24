@@ -342,6 +342,7 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxCancelOrders",
     "mtxCancelRate",
     "mtxCancelRecovery",
+    "mtxConfidentialPayWithTax",
     "mtxConfidentialTransfer",
     "mtxConfidentialTransferCompact",
     "mtxConfidentialTransferSingle",
