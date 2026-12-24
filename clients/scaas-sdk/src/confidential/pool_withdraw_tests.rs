@@ -14,8 +14,8 @@ use crate::confidential::pool_notes::{
 };
 use crate::confidential::pool_read::tests::fake_chain::Gw;
 use crate::confidential::pool_read::tests::{
-    chain_derived, forget, get, keyed, log, note_root, pin_row, pin_slot, put as put_word,
-    token_slots,
+    chain_derived, forget, gateway_asked, get, keyed, log, note_root, pin_row, pin_slot,
+    put as put_word, token_slots,
 };
 use crate::confidential::pool_receive::tests::code;
 use crate::confidential::pool_srs::load_for_tests;
@@ -325,7 +325,7 @@ async fn withdraw_lands_on_each_leg() {
         assert_eq!(s.proofs() - before, u32::from(got.is_ok()));
         let asked = serde_json::to_string(&log(&s.d.r.c)).unwrap();
         assert!(!asked.contains(&label[2..]), "a read keyed by the label");
-        let n = (log(&s.d.r.c).len(), log(&s.d.g).len());
+        let n = (log(&s.d.r.c).len(), gateway_asked(&s.d.g));
         traces.push((token_slots(&s.d.r.c, &token), n));
         made.extend(got.ok());
     }
@@ -341,9 +341,10 @@ async fn withdraw_lands_on_each_leg() {
     let head = s.d.r.c.lock().unwrap().head;
     assert_eq!(p.t.pool.get().unwrap().until, head + OFFSET);
     forget(&s.d.r.c);
+    forget(&s.d.g);
     let q = s.sdk().op().quote(p.clone(), SubmitPath::Gateway).await;
     assert_eq!(q.unwrap().gateways, [0]);
-    assert_eq!(log(&s.d.r.c).len(), 0);
+    assert_eq!((log(&s.d.r.c).len(), gateway_asked(&s.d.g)), (0, 0));
     let op = s.send(s.sdk(), &p).await;
     assert_eq!(s.posts(), [1]);
     let st = s.state(&op).await;
@@ -534,10 +535,12 @@ async fn hidden_withdraw_credits_its_recipient() {
     };
     let api = s.d.r.api();
     forget(&s.d.r.c);
+    forget(&s.d.g);
     let r = api.zether_anon_withdraw_hidden(of(hex(&s.d.r.ua), None));
     s.nothing(r.await, "AnonRecipientKeyMismatch", &before, "the key")
         .await;
-    assert_eq!(log(&s.d.r.c).len(), 0, "nothing read");
+    let read = (log(&s.d.r.c).len(), gateway_asked(&s.d.g));
+    assert_eq!(read, (0, 0), "nothing read");
     let p = api.zether_anon_withdraw_hidden(of(recipient.clone(), None));
     let p = p.await.unwrap();
     let asked = serde_json::to_string(&log(&s.d.r.c)).unwrap();
@@ -776,7 +779,7 @@ async fn chosen_change_kept_and_revised() {
         // its requests are a made one's (BCF-0003)
         let trace = || {
             let t = token_slots(&s.d.r.c, &s.d.r.token.to_ascii_lowercase());
-            (t, log(&s.d.r.c).len(), log(&s.d.g).len())
+            (t, log(&s.d.r.c).len(), gateway_asked(&s.d.g))
         };
         let clear = || {
             forget(&s.d.r.c);

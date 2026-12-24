@@ -11,7 +11,8 @@ use super::*;
 use crate::confidential::pool_deposit::tests::D;
 use crate::confidential::pool_notes::{scan, ZetherAnonNote};
 use crate::confidential::pool_read::tests::{
-    chain_derived, forget, get, keyed, log, pin_row, pin_slot, put as put_word, token_slots,
+    chain_derived, forget, gateway_asked, get, keyed, log, pin_row, pin_slot, put as put_word,
+    token_slots,
 };
 use crate::confidential::pool_receive::tests::code;
 use crate::confidential::pool_srs::load_for_tests;
@@ -92,7 +93,7 @@ async fn change_note_exits_at_its_own_position() {
         traces.push((
             token_slots(&d.r.c, &d.r.token.to_ascii_lowercase()),
             log(&d.r.c).len(),
-            log(&d.g).len(),
+            gateway_asked(&d.g),
         ));
     }
     assert!(
@@ -108,7 +109,7 @@ async fn change_note_exits_at_its_own_position() {
     forget(&d.g);
     let q = d.r.s.op().quote(p.clone(), SubmitPath::Gateway).await;
     assert_eq!(q.unwrap().gateways, [0]);
-    assert_eq!((log(&d.r.c).len(), log(&d.g).len()), (0, 0));
+    assert_eq!((log(&d.r.c).len(), gateway_asked(&d.g)), (0, 0));
     let op = d.send(&p).await;
     assert_eq!(d.posts(), 1);
     assert!(matches!(d.state(&op).await, OpState::InFlight { .. }));
@@ -322,7 +323,7 @@ async fn l1_fee_of_a_ragequit_is_quoted_locally() {
     };
     let q = s.op().quote(p, SubmitPath::SelfRelay { payer }).await;
     let q = q.unwrap();
-    assert_eq!((log(&d.r.c).len(), log(&d.g).len()), (0, 0));
+    assert_eq!((log(&d.r.c).len(), gateway_asked(&d.g)), (0, 0));
     let l2 = u128::from(q.gas_limit) * q.max_fee_per_gas.parse::<u128>().unwrap();
     assert_eq!(q.max_cost.parse::<u128>().unwrap(), l2 + 12_345);
 }

@@ -13,8 +13,8 @@ use crate::confidential::pool_notes::{
 };
 use crate::confidential::pool_read::tests::fake_chain::{Fake, CHAIN_ID};
 use crate::confidential::pool_read::tests::{
-    forget, get, keyed, log, note_root, pin_row, pin_slot, publish, put as put_word, register,
-    serve,
+    forget, gateway_asked, get, keyed, log, note_root, pin_row, pin_slot, publish, put as put_word,
+    register, serve,
 };
 use crate::confidential::pool_receive::tests::{code, R};
 use crate::confidential::words::{add, be};
@@ -675,7 +675,7 @@ async fn hidden_deposit_pays_the_confirmed_door() {
     forget(&d.g);
     let q = d.r.s.op().quote(p.clone(), SubmitPath::Gateway).await;
     q.unwrap();
-    assert_eq!((log(&d.r.c).len(), log(&d.g).len()), (0, 0));
+    assert_eq!((log(&d.r.c).len(), gateway_asked(&d.g)), (0, 0));
     let op = d.send(&p).await;
     assert_eq!(d.posts(), 1);
     d.land(&p, None);

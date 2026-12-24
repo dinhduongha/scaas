@@ -432,7 +432,16 @@ pub(crate) fn log(c: &Fake) -> Vec<Value> {
 }
 
 pub(crate) fn forget(c: &Fake) {
-    c.lock().unwrap().requests.clear();
+    let mut c = c.lock().unwrap();
+    c.requests.clear();
+    c.intent_gets.clear();
+    c.gateway_gets = 0;
+}
+
+/// How many requests a gateway got since [`forget`], its announce and its jobs' states with them: [`log`] holds neither.
+pub(crate) fn gateway_asked(g: &Fake) -> usize {
+    let g = g.lock().unwrap();
+    g.requests.len() + g.gateway_gets + g.intent_gets.len()
 }
 
 /// The token's storage slots read, in a set (a slot read twice is one), and the count of storage reads.
