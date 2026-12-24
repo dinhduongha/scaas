@@ -25,11 +25,22 @@ pub enum LinkLabel {
 }
 
 /// A hidden-amount withdraw's auditor copy: `absent` (no credit record, or the copy `(O, O)`), its `w`, or `above bound`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum LinkCredit {
     Absent,
     Value(u64),
     AboveBound,
+}
+
+/// Prints the variant, never the auditor's copy of the amount (row 16's class); so does [`LinkRead`].
+impl core::fmt::Debug for LinkCredit {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            LinkCredit::Absent => "Absent",
+            LinkCredit::Value(_) => "Value(..)",
+            LinkCredit::AboveBound => "AboveBound",
+        })
+    }
 }
 
 /// What [`ZetherKey::pool_link_read`] returns: the spend's nullifier, its link and its credit's copy.

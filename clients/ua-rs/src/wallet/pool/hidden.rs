@@ -320,9 +320,7 @@ impl ZetherPoolSpend {
             return Err(Error::Argument);
         }
         // review cx-F-1: the Zether key of this handle's wallet, never another seed's key of the same UA
-        if zkey.store_id() != self.secret.store_id() {
-            return Err(Error::Argument);
-        }
+        crate::wallet::one_store(self.secret.store_id(), Some(zkey.store_id()))?;
         amount_shown(shown, args.amount, args.fee, args.auditor.is_some())?;
         payee_shown(shown.payee.as_ref(), args.payee)?;
         if args.dummy && args.payee.is_some() {

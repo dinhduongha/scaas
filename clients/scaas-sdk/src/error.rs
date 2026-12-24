@@ -262,6 +262,8 @@ pub const SHARED_CODES: &[&str] = &[
     "AnonRequestForeign",
     "AnonRequestUnverified",
     "KemHashMismatch",
+    // the opening token refusal, raised by `scaas-ua` (pool, debits) and by the SDK's reads alike
+    "PqzOpeningUnsupported",
 ];
 
 impl std::fmt::Display for SdkError {
@@ -283,6 +285,8 @@ impl From<scaas_ua::wallet::Error> for SdkError {
             scaas_ua::wallet::Error::AnonRequestForeign => SdkError::AnonRequestForeign,
             scaas_ua::wallet::Error::AnonRequestUnverified => SdkError::AnonRequestUnverified,
             scaas_ua::wallet::Error::KemHashMismatch => SdkError::KemHashMismatch,
+            // the opening token refusal: `scaas-ua` raises it for a pool or debit call it does not build yet, the SDK for its reads
+            scaas_ua::wallet::Error::PqzOpeningUnsupported => SdkError::PqzOpeningUnsupported,
             e => SdkError::Ua(e),
         }
     }

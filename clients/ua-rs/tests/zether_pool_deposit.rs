@@ -81,6 +81,9 @@ impl<'a> Counted<'a> {
     }
 }
 impl Signer for Counted<'_> {
+    fn wallet_store(&self) -> Option<scaas_ua::wallet::StoreId> {
+        self.key.wallet_store()
+    }
     fn key_ref(&self) -> KeyRef {
         self.key.key_ref()
     }
@@ -348,6 +351,44 @@ fn shown_terms_changed_by_one_refused() {
     assert_eq!(c.count(), 1);
 }
 
+/// The builder's own partial of a `bls12381-multi` group's deposit (review of the store check, I-1): the participant's key and the
+/// handle opened for the group are of one wallet store. A second open wallet's handle for the same group is refused, nothing
+/// signed: its seed would own the note the group pays for.
+#[test]
+fn group_participant_of_another_wallet_refused() {
+    let w = wallet();
+    let other = Wallet::from_mnemonic(
+        "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+        "",
+    )
+    .unwrap();
+    let bls: Vec<_> = (0..2).map(|a| w.ua_key(0x0121, a, 0).unwrap()).collect();
+    let pk = |k: &UaKey| -> [u8; 256] { k.key_data().try_into().unwrap() };
+    let (kd, _) =
+        scaas_ua::bls_multi::build_key_data_unweighted(&[pk(&bls[0]), pk(&bls[1])], 2).unwrap();
+    let group = derive_ua(0x0121, &kd, false).unwrap();
+    let c = Counted::new(&bls[0]);
+    let by = DepositSigner::Group {
+        key: &c,
+        key_data: &kd,
+    };
+    let mut with = shown(None);
+    with.group_terms = true;
+    let d = domain();
+    let run = |w: &Wallet| {
+        spend(w, group)
+            .deposit_public(&args(&d, None, 0), &with, Some(&by))
+            .err()
+    };
+    assert_eq!(
+        run(&other),
+        Some(Error::Argument),
+        "another wallet's handle"
+    );
+    assert_eq!(c.count(), 0, "nothing signed");
+    assert_eq!(run(&w), None, "control");
+}
+
 /// Codex L3L4 E-5: a `bls12381-multi` participant's partial over the group's public deposit is refused without
 /// ZAP-0053's custody terms shown and given with them, by the building participant and by another one (the builder
 /// not verified); the partial is the group's under `PURPOSE_ZETHER_POOL`.
@@ -455,24 +496,24 @@ fn msig_slots_sign_over_the_attestation() {
         .unwrap();
     assert!(built.signature.is_none());
     let message = built.typed.to_value()["message"].clone();
-    let att = h
-        .custody_attest(
-            &a,
-            CustodyRecord::Deposit {
-                domain: &d,
-                deposit: &message,
-                payee: Some(&payee),
-                delivery: &built.fields["delivery"],
-                creator: false,
-            },
-            &scaas_ua::wallet::CustodyShown {
-                msig: h.ua(),
-                member: derive_ua(a.kind(), &a.key_data(), false).unwrap(),
-                role: 1,
-            },
-        )
-        .unwrap()
-        .attestation;
+    let att = attest_confirmed(
+        &h,
+        &a,
+        CustodyRecord::Deposit {
+            domain: &d,
+            deposit: &message,
+            payee: Some(&payee),
+            delivery: &built.fields["delivery"],
+            creator: false,
+        },
+        &scaas_ua::wallet::CustodyShown {
+            msig: h.ua(),
+            member: derive_ua(a.kind(), &a.key_data(), false).unwrap(),
+            role: 1,
+        },
+    )
+    .unwrap()
+    .attestation;
     // review cx-F-3 (ZAP-0033): under `CREATOR` the deposit for another owner carries `passed = 1`; role 1 rebuilds its
     // right pair under `PASSED` only when told `CREATOR`, and under `PAIR` otherwise
     let mut ca = args(&d, Some(&req), 1);
@@ -480,7 +521,8 @@ fn msig_slots_sign_over_the_attestation() {
     let cb = h.deposit_public(&ca, &shown(Some(payee)), None).unwrap();
     let cm = cb.typed.to_value()["message"].clone();
     let attest = |creator: bool| {
-        h.custody_attest(
+        attest_confirmed(
+            &h,
             &a,
             CustodyRecord::Deposit {
                 domain: &d,
@@ -556,24 +598,24 @@ fn msig_slots_sign_over_the_attestation() {
     // review E-5 (ZAP-0053 "names a member of that `msig`"): an outsider's attestation, its key data added to the
     // members as read, is refused, nothing signed: membership is the `msig`'s structure's, never the caller's list
     let out = w.ua_key(0x0108, 7, 0).unwrap();
-    let out_att = h
-        .custody_attest(
-            &out,
-            CustodyRecord::Deposit {
-                domain: &d,
-                deposit: &message,
-                payee: Some(&payee),
-                delivery: &built.fields["delivery"],
-                creator: false,
-            },
-            &scaas_ua::wallet::CustodyShown {
-                msig: h.ua(),
-                member: ua_of(&out),
-                role: 1,
-            },
-        )
-        .unwrap()
-        .attestation;
+    let out_att = attest_confirmed(
+        &h,
+        &out,
+        CustodyRecord::Deposit {
+            domain: &d,
+            deposit: &message,
+            payee: Some(&payee),
+            delivery: &built.fields["delivery"],
+            creator: false,
+        },
+        &scaas_ua::wallet::CustodyShown {
+            msig: h.ua(),
+            member: ua_of(&out),
+            role: 1,
+        },
+    )
+    .unwrap()
+    .attestation;
     let mut with_out = read.clone();
     with_out.push(CustodyMember {
         kind: 0x0108,
@@ -832,7 +874,8 @@ fn wallet_key_of_another_wallet_refused() {
         .deposit_public(&args(&d, None, 2), &shown(None), None)
         .unwrap();
     let message = built.typed.to_value()["message"].clone();
-    let att = h.custody_attest(
+    let att = attest_confirmed(
+        &h,
         &key,
         CustodyRecord::Deposit {
             domain: &d,
@@ -852,4 +895,16 @@ fn wallet_key_of_another_wallet_refused() {
         Some(Error::Argument),
         "custody: another wallet's handle"
     );
+}
+
+/// `custody_attest` with the record's decoded fields as `custody_decode` gives them, the fields the member confirms
+/// (Codex P4-3); a record the rebuild refuses has none, and is refused before they are compared.
+fn attest_confirmed(
+    h: &scaas_ua::wallet::ZetherPoolSpend,
+    key: &dyn scaas_ua::wallet::Signer,
+    r: scaas_ua::wallet::CustodyRecord<'_>,
+    t: &scaas_ua::wallet::CustodyShown,
+) -> scaas_ua::wallet::Result<scaas_ua::wallet::CustodyAttested> {
+    let confirmed = h.custody_decode(r).unwrap_or_default();
+    h.custody_attest(key, r, t, &confirmed)
 }

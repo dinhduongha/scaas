@@ -259,6 +259,9 @@ impl Signer for Counting<'_> {
         self.1.fetch_add(1, Ordering::SeqCst);
         self.0.sign_request(r)
     }
+    fn wallet_store(&self) -> Option<scaas_ua::wallet::StoreId> {
+        self.0.wallet_store()
+    }
 }
 
 /// Every `attesting` row on seed A's handle, signed by member A: its own three attested and taken by a cosigner's check,
@@ -291,12 +294,23 @@ async fn custody_attest_rows() {
                 "registered": row(&c, "role3/native")["registeredKemPkHash"]}}),
         };
         let k = Counting(&key, AtomicUsize::new(0));
-        let got = attest(&me.h, &k, &msig, &a, role, &record);
+        // what the member confirms: the decoded record, none for a record of another seed (refused before it is compared)
+        let shown = decode(&me.h, &record);
+        let confirmed = shown.as_ref().cloned().unwrap_or_default();
+        let got = attest(&me.h, &k, &msig, &a, role, &record, &confirmed);
         let n = k.1.load(Ordering::SeqCst);
         if r["outcome"] == "Argument" {
             assert_eq!((got.unwrap_err().code(), n), ("Argument", 0), "{name}");
+            assert_eq!(shown.unwrap_err().code(), "Argument", "{name}: shown");
             continue;
         }
+        // nothing signed before the member confirmed these very fields
+        let k2 = Counting(&key, AtomicUsize::new(0));
+        for other in [json!({}), Value::Null] {
+            let e = attest(&me.h, &k2, &msig, &a, role, &record, &other);
+            assert_eq!(e.unwrap_err().code(), "Argument", "{name}: {other}");
+        }
+        assert_eq!(k2.1.load(Ordering::SeqCst), 0, "{name}: unconfirmed");
         let got = got.unwrap_or_else(|e| panic!("{name}: {e:?}"));
         assert_eq!(n, 1, "{name}");
         assert_eq!(
@@ -304,6 +318,7 @@ async fn custody_attest_rows() {
             "{name}"
         );
         assert_eq!(got["record"]["role"], role, "{name}");
+        assert_eq!(got["record"]["record"], confirmed, "{name}");
         let twin = att(&row(&c, &format!("role{role}/native"))["attestation"]);
         assert_eq!(got["attestation"], twin, "{name}: a cosigner's row");
         signed.push(role);

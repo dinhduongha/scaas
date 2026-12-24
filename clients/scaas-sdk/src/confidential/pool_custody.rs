@@ -64,11 +64,22 @@ pub struct ZetherAnonCustody {
     pub ragequits: ZetherAnonCustodian,
 }
 
+/// What the member is shown of `record` before it attests, from `ua-rs`: the decoded fields its seed rebuilt, nothing signed.
+/// `Argument`: a record this seed did not build.
+pub(crate) fn decode(h: &ZetherPoolSpend, record: &Value) -> Result<Value, SdkError> {
+    let b = json_bytes(&json!({"record": record, "shown": {}}))?;
+    let out = h.door("poolCustodyAttest", &b, &PoolHandles::default())?;
+    let out: Value = serde_json::from_str(&out).map_err(|_| SdkError::Internal)?;
+    out.get("record").cloned().ok_or(SdkError::Internal)
+}
+
 /// ZAP-0077's `zether_anon_custody_attest`: `key`, a member of the `msig` whose pool handle `h` is, attests `record`, one of
-/// `deposit`, `kemRecord` and `request` by its named fields. The attestation and the decoded record for its display.
-/// `Argument`, nothing signed: a record this seed did not build. No lease of the wallet's store is held here, on purpose: `key`
-/// may be the caller's own signer (a device, a hook), which may lock the wallet, and a lock waits for every lease, so a lease
-/// held across it would never end; `ua-rs` uses the seed's secrets under the store's guard and lets no copy out of it.
+/// `deposit`, `kemRecord` and `request` by its named fields, once `confirmed`, the decoded fields the member approved
+/// ([`decode`]), equals what `ua-rs` rebuilds. The attestation and the decoded record.
+/// `Argument`, nothing signed: a record this seed did not build, or another `confirmed`. No lease of the wallet's store is held
+/// here, on purpose: `key` may be the caller's own signer (a device, a hook), which may lock the wallet, and a lock waits for
+/// every lease, so a lease held across it would never end; `ua-rs` uses the seed's secrets under the store's guard and lets no
+/// copy out of it.
 pub(crate) fn attest(
     h: &ZetherPoolSpend,
     key: &dyn Signer,
@@ -76,9 +87,14 @@ pub(crate) fn attest(
     member: &W,
     role: u8,
     record: &Value,
+    confirmed: &Value,
 ) -> Result<Value, SdkError> {
+    // the door reads a missing record as the call that only decodes
+    if confirmed.is_null() {
+        return Err(SdkError::Argument);
+    }
     let b = json_bytes(&json!({"record": record,
-        "shown": {"msig": hex(msig), "member": hex(member), "role": role}}))?;
+        "shown": {"msig": hex(msig), "member": hex(member), "role": role, "record": confirmed}}))?;
     let signers = [key];
     let handles = PoolHandles {
         signers: &signers,

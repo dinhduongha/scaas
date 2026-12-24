@@ -927,7 +927,7 @@ held by an operator; if the operator loses it or leaves, the balance under that 
 `seed32` only, never wallet entropy; one share to each direct, distinct member's own single-key UA KEM key, a container of purpose `scaas/pqz-share/v1` signed by the operator, payload `{v, msigUa, version, pqzKeyHash, k, n, index, share}`, `k` the `msig`'s threshold by default. **Direct members only:** a member that
 is itself an `msig` gets no share ([CLI-SGN-0045](#CLI-SGN-0045)) and its members are not reached. `KemKeyPair::reseal_pqz_share` hands a share on with the plaintext inside. `Wallet::reconstruct_pqz_seed` refuses fewer than `k`, mixed or unexpected headers and repeated indices before combining, and installs only a key
 that hashes to the registered `pqzKeyHash`; the rebuilder is the new operator. **The rebuilt key persists** in the rebuilder's encrypted vault and backup under `pqz-held:<ua>:<version>:<pqzKeyHash>` (vault v1 unchanged), listed in the manifest's public `pqzHeld`, hash-checked on every reopen, reachable by `Wallet::pqz_held_key`. The new operator should rotate to a new key version soon: the old operator and every member
-who held `k` shares can read under the rebuilt version. `seed_backup_warning` is what a client calls before `register` / `setPqzKey`; it warns and the client still builds them. Every refusal is `Argument`; the format is `ua-rs`'s own, pinned by known answers. BUILT in `ua-rs` and the C ABI; no other binding wraps it yet.
+who held `k` shares can read under the rebuilt version. `seed_backup_warning` is what a client calls before `register` / `setPqzKey`; it warns and the client still builds them. Every refusal is `Argument`; the format is `ua-rs`'s own, pinned by known answers. BUILT in `ua-rs` and the C ABI; no other binding wraps it yet. **On a token with the sealed opening** (owner 2026-12-23; SPECIFIED, nothing built) the format, the purpose and the rebuild are unchanged and four things are added around them ([MOK-0005](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0005), [MOK-0012](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0012)): the backup is made from the held handle, for the members in force by an agreed read; the operator's wallet keeps a bounded record of each backup and warns from it, never refusing; a share is kept, resealed and rebuilt under the registry it came with, a reseal only where that registry shows the key's record; the rebuilt seed is installed only if its derived opening key hashes to the record's `openKemHash`.
 
 <a id="CLI-SGN-0048"></a>**CLI-SGN-0048** — **A service pull signs one `UAMetaTransfer` bound to the service, with `entryRef` the digest of the operation the
 signer rebuilt and showed.** ([service-pull spec](../superpowers/specs/2026-11-09-service-pull.md) §3, §4 A, §10; owner-approved 2026-11-09.)
@@ -1352,6 +1352,31 @@ signer) and every binding through it; no opening-token "decrypt credit" entry ex
   both UAs; it is a compliance event for the issuer, with no contract action (owner 2026-11-13).
 - An accepted credit is an honest encryption with the sampler's noise, so `K_MAX·B ≤ E` holds as on `PRECOMPILE`; whether its
   amount is backed is the verifier's soundness (T27), unchanged.
+
+<a id="CLI-SGN-0089"></a>**CLI-SGN-0089** — **What a group's cosigner is shown of a hidden PQZ amount: the amount it checked
+from the sender's seed when its handle holds the group's PQZ key, else the building member's word, flagged**
+(controller 2026-12-23; the owner may override). Status: **SPECIFIED**; nothing is built: for op 1 and op 7 no check
+and no flag exists in `ua-rs`, the SDK or a client today, and the hidden deposit's comes with the PQZ pool's signer
+round. It covers every write of an `msig` on a PQZ token whose signed words hold ciphertexts and no amount: a
+single transfer (op 1), a multi-recipient transfer (op 7), and step 1 of a hidden deposit into the pool (op 1 to
+the sink, [PQP-0112](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0112)). `PqzAuth` binds the
+ciphertexts; a pool deposit's custody attestation binds the deposit's digest and the payee's terms, with no
+separate amount. So the amount a proposal states is not
+covered by anything a cosigner signs.
+1. **A cosigner whose handle holds the group's PQZ key** recovers each amount and checks it before it signs, and
+   what it is shown is the checked amount. From the sender's encryption seed
+   ([CTR-PQZ-0019](../contracts/pq-zero-knowledge.md#CTR-PQZ-0019)'s `seed_enc`: the group's PQZ key seed with the
+   statement's `sendCounter` and salt) it derives each leg's randomness again (for a hidden deposit the sink leg),
+   recovers the leg's digits, re-encrypts and compares the leg's `u` and `v` with the transaction it is asked to
+   approve, byte for byte. A leg that does not compare is refused with nothing signed.
+2. **A cosigner without that key** cannot check. Its terms carry a flag that the amount is the building member's
+   word, and the amount is never shown to it as checked. On a token with the sealed opening points 1 and 2 are
+   replaced (owner 2026-12-23, [CTR-PQZ-0037](../decisions/CTR-PQZ-0037.md)'s Change): every cosigner checks the amount
+   from the leg seed, with no use of the group's key, and refuses when it cannot
+   ([MOK-0010](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0010)).
+3. **No oracle** ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)): the check applies the PQZ secret key to no
+   ciphertext; off a token with the sealed opening, a leg the group's own seed did not make fails the comparison
+   whatever its bytes, by the one refusal, and the result goes to this cosigner's review alone.
 
 <a id="pqz-verdict-clients"></a>**PQZ verifier mode in the clients** (group 3f). `clientkeys` builds the `PqzVerdict` digest,
 the empty and the signed `PqzSignedVerdict` and the proof-carrying entries with the verdict last (**BUILT**, T46: `test/pqz-verdict.test.js`, reading

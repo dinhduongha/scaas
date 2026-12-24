@@ -465,6 +465,8 @@ selection in the same commit, with the script's own test (P-27).
 
 ### Task 1: The seed derivations and the key chain (PQP-0090)
 
+Changed by Task 2 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
+
 **Files:** Create `F/derive.rs`, `T/pqz_pool_seeds.rs`, `CK/test/pqz-pool-seeds.test.js`; Modify `CK/src/pqz-pool.js`,
 `CK/scripts/pqz-pool-vectors.mjs` (stage `seeds`); Create (generated) `V/seeds.json` at the three pool sets.
 
@@ -1036,6 +1038,8 @@ the facade's randomness error) is one test of Task 12, with the mutant `prove-ig
 
 ### Task 12: The salt and the payout's randomness (PQP-0112 "the salt", PQP-0064)
 
+Changed by Task 2 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md), which wins where they differ.
+
 **Files:** Create `F/prove.rs`, `T/pqz_pool_payout.rs`; Modify `F/derive.rs`.
 
 **Interfaces:**
@@ -1091,6 +1095,8 @@ folded `memoHash`; no second op-1 prover); Create `T/pqz_pool_deposit.rs`.
 - [ ] **Entry-bound step, after L2 Task 9:** `deposit_statements_equal_entries_rows`.
 
 ### Task 14: Proving the withdraws: public, step A, merged hidden, step B (PQP-0026 … PQP-0028)
+
+Starts after Task 2 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-key-refresh.md).
 
 **Files:** Modify `F/prove.rs`; Create `T/pqz_pool_withdraw.rs`.
 

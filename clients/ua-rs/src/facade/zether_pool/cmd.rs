@@ -32,12 +32,12 @@ use crate::wallet::{
     AspRootShown, CustodyAsked, CustodyAttestation, CustodyMember, CustodyRecord, CustodyShown,
     CustodyVerdict, Dedication, DeliveryRecord, DepositShown, DepositSignature, DepositSigner,
     Error, ExcludeShown, KemRecordPair, KemVersionShown, KeptRead, LabelRecord, LineEnd, LineRoot,
-    NoteOpening, PaymentKemKey, PaymentKemRecord, PoolAmount, PoolDepositRecord, PoolPages,
-    PoolSpendRecord, PublicDepositArgs, RagequitArgs, RagequitShown, RecordSigner, RecoverInput,
-    RecoverOut, RequestShown, ResendFrom, Result, ScanNote, Signer, Slot, TransferShown, UaKey,
-    ViewFull, ViewIncoming, ViewKeyExport, ViewKeyImported, ViewKeyNamed, WithdrawArgs,
-    WithdrawAuditor, WithdrawPayout, ZetherPoolSpend, ZetherPoolView, ZetherPoolViewHandle,
-    POOL_KEPT_MAX, POOL_KNOWN_VERSIONS_MAX,
+    NotOwnSeed, NoteOpening, PaymentKemKey, PaymentKemRecord, PoolAmount, PoolDepositRecord,
+    PoolPages, PoolSpendRecord, PublicDepositArgs, RagequitArgs, RagequitShown, RecordSigner,
+    RecoverInput, RecoverOut, RequestShown, ResendFrom, Result, ScanNote, Signer, Slot,
+    TransferShown, UaKey, ViewFull, ViewIncoming, ViewKeyExport, ViewKeyImported, ViewKeyNamed,
+    WithdrawArgs, WithdrawAuditor, WithdrawPayout, ZetherPoolSpend, ZetherPoolView,
+    ZetherPoolViewHandle, POOL_KEPT_MAX, POOL_KNOWN_VERSIONS_MAX,
 };
 use crate::Domain;
 use serde_json::{json, Map, Value};
@@ -738,8 +738,16 @@ fn request_shown(v: &Value) -> Result<RequestShown> {
             "k",
             "kemPkHash",
             "zeroLimit",
+            "notOwnSeed",
         ],
     )?;
+    // absent: the address is the signing wallet's own; "differs" / "noSeed": the statement shown (owner ruling 2026-12-23)
+    let not_own_seed = match f.opt("notOwnSeed").map(|v| v.as_str()) {
+        None => None,
+        Some(Some("differs")) => Some(NotOwnSeed::Differs),
+        Some(Some("noSeed")) => Some(NotOwnSeed::NoSeed),
+        _ => return Err(Error::Argument),
+    };
     Ok(RequestShown {
         chain_uid: f.word("chainUid")?,
         token: f.arr("token")?,
@@ -747,6 +755,7 @@ fn request_shown(v: &Value) -> Result<RequestShown> {
         k: f.u32("k")?,
         kem_pk_hash: f.word("kemPkHash")?,
         zero_limit: f.bool("zeroLimit")?,
+        not_own_seed,
     })
 }
 
@@ -1174,6 +1183,7 @@ pub fn pool_call(cmd: &str, json: &[u8], h: &PoolHandles<'_>) -> Result<String> 
         )?)?,
         "poolTypedCustody" => {
             let td = pool_custody(
+                crate::wallet::PoolFamily::Zether,
                 &f.word("msig")?,
                 &f.word("member")?,
                 f.u8("role")?,
@@ -2033,46 +2043,47 @@ impl ZetherPoolSpend {
                 json!({"circuitId": r.circuit_id, "fields": r.fields, "public": hx(&r.public)})
             }
             "poolCustodyAttest" => {
+                let r = f.obj("record", &["deposit", "kemRecord", "request"])?;
+                if r.0.len() != 1 {
+                    return Err(Error::Argument);
+                }
+                let (domain, payee, kem, req, registered);
+                let record = if let Some(d) = r.opt("deposit") {
+                    let d = of(d, &["domain", "deposit", "payee", "delivery", "creator"])?;
+                    domain = pool_domain(d.v("domain")?)?;
+                    payee = opt_payee(d.opt("payee"))?;
+                    CustodyRecord::Deposit {
+                        domain: &domain,
+                        deposit: d.v("deposit")?,
+                        payee: payee.as_ref(),
+                        delivery: d.v("delivery")?,
+                        // absent: `LINEAGE` (a `CREATOR` deposit for another owner then does not rebuild: refused)
+                        creator: d.opt_bool("creator")?,
+                    }
+                } else if let Some(k) = r.opt("kemRecord") {
+                    kem = kem_record(k)?;
+                    CustodyRecord::KemRecord(&kem)
+                } else {
+                    let q = r.obj("request", &["record", "registered"])?;
+                    (req, registered) = (request_record(q.v("record")?)?, q.word("registered")?);
+                    CustodyRecord::Request {
+                        record: &req,
+                        registered: &registered,
+                    }
+                };
+                // the decoded fields the member is shown first (Codex P4-3): `shown` without its `record` is that call,
+                // which signs nothing; the attestation takes them back as `shown.record`
+                let s = f.obj("shown", &["msig", "member", "role", "record"])?;
+                let Some(confirmed) = s.opt("record") else {
+                    return Ok(json!({"record": self.custody_decode(record)?}).to_string());
+                };
                 let key = *h.signers.first().ok_or(Error::Argument)?;
-                let s = f.obj("shown", &["msig", "member", "role"])?;
                 let shown = CustodyShown {
                     msig: s.word("msig")?,
                     member: s.word("member")?,
                     role: s.u8("role")?,
                 };
-                let r = f.obj("record", &["deposit", "kemRecord", "request"])?;
-                if r.0.len() != 1 {
-                    return Err(Error::Argument);
-                }
-                let a = if let Some(d) = r.opt("deposit") {
-                    let d = of(d, &["domain", "deposit", "payee", "delivery", "creator"])?;
-                    let domain = pool_domain(d.v("domain")?)?;
-                    let payee = opt_payee(d.opt("payee"))?;
-                    self.custody_attest(
-                        key,
-                        CustodyRecord::Deposit {
-                            domain: &domain,
-                            deposit: d.v("deposit")?,
-                            payee: payee.as_ref(),
-                            delivery: d.v("delivery")?,
-                            // absent: `LINEAGE` (a `CREATOR` deposit for another owner then does not rebuild: refused)
-                            creator: d.opt_bool("creator")?,
-                        },
-                        &shown,
-                    )?
-                } else if let Some(k) = r.opt("kemRecord") {
-                    self.custody_attest(key, CustodyRecord::KemRecord(&kem_record(k)?), &shown)?
-                } else {
-                    let q = r.obj("request", &["record", "registered"])?;
-                    self.custody_attest(
-                        key,
-                        CustodyRecord::Request {
-                            record: &request_record(q.v("record")?)?,
-                            registered: &q.word("registered")?,
-                        },
-                        &shown,
-                    )?
-                };
+                let a = self.custody_attest(key, record, &shown, confirmed)?;
                 json!({"attestation": attestation_json(&a.attestation), "record": a.record})
             }
             _ => return Err(Error::Argument),

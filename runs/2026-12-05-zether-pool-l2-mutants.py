@@ -183,6 +183,7 @@ HISTORY18B = (
     "cd smartcontracts/evm && ZETHER_POOL_HISTORY=$PWD/../../clients/ua-rs/target/release/examples/zether_pool_history "
     "../../scripts/capped forge test --ffi --match-path test/zether/pool/PoolStateVectors.t.sol"
 )
+FAR18B = forge("test/zether/pool/PoolDepositHidden.t.sol", "test_counterFarFromTheDeposits")
 PREPARE = {
     "18b": "cd clients/ua-rs && ../../scripts/capped cargo build --locked --release --example zether_pool_history "
     "--features zether,vectors,signers"
@@ -620,17 +621,49 @@ TASKS = {
             "the signed counter, before the increment",
         ),
         (
-            # a public deposit's nonce kept as a sender counter
-            "dc-public-nonce-as-counter",
-            [(PLIB, "ZetherPoolTypes.SOURCE_PUBLIC, 0);", "ZetherPoolTypes.SOURCE_PUBLIC, l.poolNonce[depositor]);")],
+            # a counter on a public deposit (a constant: reading the account's nonce there is too deep for the stack)
+            "dc-public-counter-set",
+            [(PLIB, "ZetherPoolTypes.SOURCE_PUBLIC, 0);", "ZetherPoolTypes.SOURCE_PUBLIC, 1);")],
             forge("test/zether/pool/PoolDepositPublic.t.sol", "test_acceptedDeposit"),
             "no sender counter on a public deposit",
         ),
         (
             "dc-view-without-counter",
             [(PLIB, "d.excluded, d.sendCounter);", "d.excluded, 0);")],
-            HISTORY18B,
-            "sendCounter at byte 10",
+            FAR18B,
+            "the keyed view's counter",
+        ),
+        (
+            "dc-page-without-counter",
+            [(PLIB, "            records[i] = poolDeposit(labels[i]);\n",
+              "            records[i] = poolDeposit(labels[i]);\n            records[i].sendCounter = 0;\n")],
+            FAR18B,
+            "the page's counter",
+        ),
+        (
+            "dc-counter-cut-to-8-bits",
+            [(PLIB, "ZetherPoolTypes.SOURCE_HIDDEN, t.sendCounter);", "ZetherPoolTypes.SOURCE_HIDDEN, uint8(t.sendCounter));")],
+            FAR18B,
+            "the stored counter",
+        ),
+        (
+            "dc-counter-cut-to-32-bits",
+            [(PLIB, "ZetherPoolTypes.SOURCE_HIDDEN, t.sendCounter);", "ZetherPoolTypes.SOURCE_HIDDEN, uint32(t.sendCounter));")],
+            FAR18B,
+            "the stored counter",
+        ),
+        (
+            # a counter taken from the deposits, not the signed one (a scan of the sender's own ran out of memory compiling)
+            "dc-deposit-count-as-counter",
+            [(PLIB, "ZetherPoolTypes.SOURCE_HIDDEN, t.sendCounter);", "ZetherPoolTypes.SOURCE_HIDDEN, uint64(l.depositLabels.length));")],
+            FAR18B,
+            "the stored counter",
+        ),
+        (
+            "dc-exclusion-clears-counter",
+            [(PLIB, "        d.excluded = true;\n", "        (d.excluded, d.sendCounter) = (true, 0);\n")],
+            forge(T18, "test_exclusionKeepsTheCounter"),
+            "only `excluded` moved",
         ),
         (
             # never stored: only a later deposit of one sender shows it (the state writer's histories)

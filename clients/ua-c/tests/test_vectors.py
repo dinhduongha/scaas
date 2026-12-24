@@ -1499,6 +1499,8 @@ STATUS = {
             "AnonRequestForeign",
             "LeafMismatch",
             "AnonRequestUnverified",
+            "PqzSeedReused",
+            "PqzSealerUnusable",
         ],
         21,
     )
@@ -1762,9 +1764,10 @@ class WalletAbi(WalletCase):
             self.assertEqual(L.status_name(v).decode(), "UA" + n)
         self.assertEqual(L.status_name(12).decode(), "UAKemHolder")
         self.assertEqual(
-            L.status_name(52).decode(), "UAStatusUnknown"
+            L.status_name(54).decode(), "UAStatusUnknown"
         )  # T15: 40 -> 41 (UAPqzSetMismatch appended); T15o: 41 -> 43; G3: 43 -> 44 (UAWebAuthnTooLong appended); zether-pool
-        # L3 T25: 44 -> 52 (the pool's and the payment request's eight appended)
+        # L3 T25: 44 -> 52 (the pool's and the payment request's eight appended); pqz-pool L3 T12: 52 -> 54 (UAPqzSeedReused,
+        # UAPqzSealerUnusable appended)
         self.assertNotEqual(STATUS["KindUnavailable"], 3)
 
     def test_free_null_is_a_noop(self):
@@ -4541,7 +4544,7 @@ class PoolPayment(PoolRows):
         a_k = d["seeds"][0]["versions"][0]["addresses"][0]["a"]
         hashes = [hx(kk(b(v["kemPk"]))) for v in d["paymentKem"][0]["versions"][:2]]
         rows = s["rows"]
-        self.assertEqual(len(rows), 19)
+        self.assertEqual(len(rows), 23)
         for r in rows:
             body = {
                 "words": r["words"],
@@ -4605,6 +4608,9 @@ class PoolCustodyAttest(PoolRows):
             shown = {"msig": sc["msig"], "member": twin["attestation"]["message"]["member"], "role": role}
             body = json.dumps({"record": rec, "shown": shown}).encode()
             st_, o = pool_json(L.pool_spend_call, s, b"poolCustodyAttest", body, C.byref(h))
+            if st_ == "":  # the decoded record first, then the attestation over it (Codex P4-3)
+                body = json.dumps({"record": rec, "shown": {**shown, "record": o["record"]}}).encode()
+                st_, o = pool_json(L.pool_spend_call, s, b"poolCustodyAttest", body, C.byref(h))
             if r["outcome"] == "Argument":
                 self.assertEqual((st_, o), ("UAArgument", None), r["name"])
                 continue

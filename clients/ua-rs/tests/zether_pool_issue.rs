@@ -8,7 +8,7 @@
 use scaas_ua::facade::zether_pool::wire::request_check;
 use scaas_ua::ua_portable::{check_payment_request_record, Members, PaymentRequestRecord, UASig};
 use scaas_ua::wallet::{
-    zether_pool_view_import, KemRecordPair, UaKey, ViewIncoming, ViewKeyNamed, Wallet,
+    zether_pool_view_import, KemRecordPair, NotOwnSeed, UaKey, ViewIncoming, ViewKeyNamed, Wallet,
     ZetherPoolSpend, ZetherPoolView, ZetherPoolViewHandle,
 };
 use serde_json::Value;
@@ -22,6 +22,7 @@ fn shown(r: &PaymentRequestRecord) -> scaas_ua::wallet::RequestShown {
         k: r.k,
         kem_pk_hash: r.kem_pk_hash,
         zero_limit: r.kem_pk_hash == [0; 32],
+        not_own_seed: None,
     }
 }
 
@@ -327,6 +328,22 @@ fn cosigner_kem_pk_hash_word() {
         code(cosigner.cosign_payment_request(&off, &reg, &shown(&off))),
         "KemHashMismatch"
     );
+    // B-03: no registered hash read (the version unpublished, `UAPaymentRequestVersion`), even for a zero word
+    for word in [reg, [0; 32]] {
+        let r = record(&ha, 1, 1, a_k, word);
+        assert_eq!(
+            code(cosigner.cosign_payment_request(&r, &[0; 32], &shown(&r))),
+            "KemHashMismatch",
+            "a zero registered hash"
+        );
+    }
+    // Codex P3-9: `k = 0`, which every payer refuses, into a write-once slot: nothing signed
+    let zero = record(&ha, 1, 0, a_k, reg);
+    assert_eq!(
+        code(cosigner.cosign_payment_request(&zero, &reg, &shown(&zero))),
+        "Argument",
+        "k = 0"
+    );
     // the issuing member's own signature over the record (member form) as the control
     let member = a.ua_key(0x0108, 0, 0).unwrap();
     assert!(ha
@@ -338,6 +355,37 @@ fn cosigner_kem_pk_hash_word() {
             record(&ha, 1, 1, a_k, reg).seq
         )
         .is_ok());
+}
+
+/// Codex P0: the UA's own key with a spend handle of another wallet's store: this seed opened a second time, so nothing but the
+/// store differs. `Argument`, nothing signed; the matching stores sign. An imported view handle has a store of its own, no
+/// wallet's: it signs with the UA's key as before.
+#[test]
+fn published_request_of_two_wallets_refused() {
+    let (w, again) = (wallet("pq_kat"), wallet("pq_kat"));
+    let key = w.ua_key(0x0108, 0, 0).unwrap();
+    let ua = key.ua().unwrap();
+    let (h, h2) = (spend(&w, ua), spend(&again, ua));
+    let reg = registered(&w, ua, 3);
+    let own = record(&h, 3, 5, h.address(3, 5).unwrap(), reg);
+    let v = per_version(&w, &h, 3);
+    let s = shown(&own);
+    let of = |r: scaas_ua::wallet::Result<Vec<u8>>| code(r);
+    assert_eq!(
+        of(h2.sign_payment_request(&key, &own, &reg, &s, own.seq)),
+        "Argument",
+        "another store's handle"
+    );
+    assert!(
+        h.sign_payment_request(&key, &own, &reg, &s, own.seq)
+            .is_ok(),
+        "control"
+    );
+    assert!(
+        v.sign_payment_request(&key, &own, &reg, &s, own.seq)
+            .is_ok(),
+        "a view handle, of no wallet's store"
+    );
 }
 
 /// On a view handle (ZAP-0087) the KEM seed comes from the export and `a_k` from the handle's `o` and `ivkSeed_v`:
@@ -399,4 +447,116 @@ fn genuine_request_issued_paid_opened() {
         .open_delivery(1, 2, &s.leaf, &s.delivery.kem_ct, &s.delivery.sealed_note)
         .unwrap();
     assert_eq!((o.v, o.k), (77_000, 3));
+}
+
+/// A per-version view key of `h`'s, its check confirmed.
+fn exported(h: &ZetherPoolSpend, version: u64) -> Vec<u8> {
+    let shown = h
+        .view_key_export(1, Some(version), &[], None, None)
+        .unwrap();
+    let b = h.view_key_export(1, Some(version), &[], None, Some(&shown.terms.check));
+    b.unwrap().bytes.unwrap().to_vec()
+}
+/// The import of the per-version key `b` of `h`'s UA and pool against `w`'s registered record of the version.
+fn imported_view(
+    w: &Wallet,
+    h: &ZetherPoolSpend,
+    b: &[u8],
+    version: u64,
+) -> ZetherPoolView<ViewIncoming> {
+    let named = ViewKeyNamed {
+        ua: h.ua(),
+        chain_uid: h.chain_uid(),
+        token: h.token(),
+        tier: 1,
+        scope: 1,
+        version: Some(version),
+    };
+    let rec = KemRecordPair {
+        version,
+        kem_pk_hash: registered(w, h.ua(), version),
+    };
+    match zether_pool_view_import(b, &named, &[rec]).unwrap().handle {
+        ZetherPoolViewHandle::Incoming(v) => v,
+        ZetherPoolViewHandle::Full(_) => panic!("a full handle"),
+    }
+}
+fn with(r: &PaymentRequestRecord, s: Option<NotOwnSeed>) -> scaas_ua::wallet::RequestShown {
+    scaas_ua::wallet::RequestShown {
+        not_own_seed: s,
+        ..shown(r)
+    }
+}
+
+/// B6 (owner ruling 2026-12-23, beside ZAP-0087's comparison of `check`): the signature of a published request through an
+/// imported view handle compares the record's address with the one the signing key's own wallet derives from its seed.
+/// The honest import (A's own key, A's seed): no statement due; one shown refused. A tampered key, the genuine KEM part
+/// with another seed's address fields (the import checks the KEM part alone): without the statement refused, nothing
+/// signed; with "derived from another seed" signed and verified. A UA key imported into a wallet of another seed signs
+/// A's request with the statement too, refused without it.
+#[test]
+fn a_published_address_not_the_signing_wallets_own() {
+    let (wa, wb) = (wallet("pq_kat"), wallet("bip39_test"));
+    let key = wa.ua_key(0x0108, 0, 0).unwrap();
+    let ua = key.ua().unwrap();
+    let (ha, hb) = (spend(&wa, ua), spend(&wb, ua));
+    let reg = registered(&wa, ua, 1);
+    let differs = Some(NotOwnSeed::Differs);
+    // the honest import
+    let honest = imported_view(&wa, &ha, &exported(&ha, 1), 1);
+    let own = record(&ha, 1, 2, ha.address(1, 2).unwrap(), reg);
+    let sig = honest.sign_payment_request(&key, &own, &reg, &with(&own, None), own.seq);
+    assert!(
+        verified(&key, &own, sig.unwrap()),
+        "the honest import: signed"
+    );
+    let e = honest.sign_payment_request(&key, &own, &reg, &with(&own, differs), own.seq);
+    assert_eq!(code(e), "Argument", "a statement shown when none is due");
+    // the tampered key: A's KEM part, B's seed and key words (bytes 86..150), its check made again
+    let mut t = exported(&ha, 1);
+    t[86..150].copy_from_slice(&exported(&hb, 1)[86..150]);
+    let n = t.len() - 32;
+    let check = <sha2::Sha256 as sha2::Digest>::digest(
+        [b"SCAAS-ZAP-VIEWKEY-V2".as_slice(), &t[..n]].concat(),
+    );
+    t[n..].copy_from_slice(&check);
+    let tampered = imported_view(&wa, &ha, &t, 1);
+    let theirs = record(&ha, 1, 2, hb.address(1, 2).unwrap(), reg);
+    let e = tampered.sign_payment_request(&key, &theirs, &reg, &with(&theirs, None), theirs.seq);
+    assert_eq!(
+        code(e),
+        "Argument",
+        "the tampered key, no statement: nothing signed"
+    );
+    let sig =
+        tampered.sign_payment_request(&key, &theirs, &reg, &with(&theirs, differs), theirs.seq);
+    assert!(
+        verified(&key, &theirs, sig.unwrap()),
+        "the tampered key, with the statement: signed"
+    );
+    // a UA key imported into a wallet of another seed (keys.json's evm import into twelve_words), A's view of that UA
+    let k = load("ua/keys.json");
+    let row = &k["imported"]["rows"][0];
+    let wi = wallet("twelve_words");
+    let net = scaas_ua::wallet::Network::from_name(row["network"].as_str().unwrap()).unwrap();
+    let i = wi
+        .import_native_key(net, &bytes(&row["secret"]))
+        .unwrap()
+        .index();
+    let ik = wi.imported_ua_key(net, i, 0x0108).unwrap();
+    let x = ik.ua().unwrap();
+    let hx = spend(&wa, x);
+    let regx = registered(&wa, x, 1);
+    let view = imported_view(&wa, &hx, &exported(&hx, 1), 1);
+    let rx = record(&hx, 1, 2, hx.address(1, 2).unwrap(), regx);
+    assert_eq!(
+        code(view.sign_payment_request(&ik, &rx, &regx, &with(&rx, None), rx.seq)),
+        "Argument",
+        "an imported key, no statement"
+    );
+    let sig = view.sign_payment_request(&ik, &rx, &regx, &with(&rx, differs), rx.seq);
+    assert!(
+        verified(&ik, &rx, sig.unwrap()),
+        "an imported key, with the statement: signed"
+    );
 }

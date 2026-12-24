@@ -54,7 +54,8 @@ NAMESPACES = "smartcontracts/evm/test/v2/layout/namespaces.json"
 ZPOOL_WRAPPERS = ["ua-c", "ua-py", "ua-go", "ua-cs", "ua-cxx", "ua-qt", "ua-dart-frb"]
 
 JOBS = {
-    # clients/clientkeys: the default-set cell's e2e.py --self-test builds its messages through it (follow-up FF-2);
+    # contract-evm's output also starts contract-evm-pins, contract-evm-build and contract-evm-release.
+    # clients/clientkeys: contract-evm-pins' e2e.py --self-test builds its messages through it (follow-up FF-2);
     # clients/ua-rs and clients/zether-prover: its step builds ua-rs's zether_pool_history, the prover of state.json
     "contract-evm": ["smartcontracts/evm/", "clients/clientkeys/", "clients/ua-rs/", "clients/zether-prover/"]
     + SC
@@ -363,8 +364,11 @@ RUNS_READ = {
 # (typed.json), ua-rs-fndsa-wasm (derivations.json and delivery.json compiled into its wasm32 readers) and scaas-sdk (its
 # readers of the pool's rows, plan 2026-12-09-zether-anonymity-l4 Task 3; so the binding cells too).
 FFI_BUILDERS = [j for j, prefixes in JOBS.items() if "pqz-core/ffi/" in prefixes]
+# the jobs whose own tests read smartcontracts/vectors/pqz-pool/, named apart from pqz-ffi's builders (P-27): ua-rs since
+# pqz-pool L3 Task 1 (tests/pqz_pool_seeds.rs reads every pool set's seeds.json and hash rows)
+PQZ_POOL_READERS = ["contract-evm", "pqz", "clientkeys", "ua-rs"]
 VECTORS_READ = {
-    "smartcontracts/vectors/pqz-pool/": ["contract-evm", "pqz", "clientkeys"] + FFI_BUILDERS,
+    "smartcontracts/vectors/pqz-pool/": PQZ_POOL_READERS + [j for j in FFI_BUILDERS if j not in PQZ_POOL_READERS],
     "smartcontracts/vectors/zether-pool/": [
         "contract-evm",
         "zether-prover",
@@ -837,6 +841,12 @@ if __name__ == "__main__":
     assert on([pool]) == {"docs", "contract-evm", "pqz", "clientkeys"} | set(FFI_BUILDERS), on([pool])
     assert on([pool]) & fams == {"contract-evm"} and not needed([pool])["node"]
     assert {"ua-rs", "scaas-sdk", "scaas-pqz-verifier"} <= set(FFI_BUILDERS)  # pqz-ffi's build.rs reads the pool rows
+    # pqz-pool L3 Task 1 (P-27): ua-rs reads seeds.json itself, a named reader, not only as a builder of pqz-ffi
+    seeds = "smartcontracts/vectors/pqz-pool/n2304-kmax4096/seeds.json"
+    assert "ua-rs" in PQZ_POOL_READERS and needed([seeds])["ua-rs"], on([seeds])
+    # pqz-pool L3 Task 3: viewkeys.json, the one file beside the set directories, starts the same readers
+    vk = "smartcontracts/vectors/pqz-pool/viewkeys.json"
+    assert on([vk]) == on([pool]), on([vk])
     assert bind_cells([pool]) == nine  # every cell builds the SDK over pqz-ffi
     zpool = "smartcontracts/vectors/zether-pool/derive.json"
     zreaders = {

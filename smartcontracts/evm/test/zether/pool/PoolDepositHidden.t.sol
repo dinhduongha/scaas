@@ -15,6 +15,8 @@ import {IConfidentialToken} from "../../../src/confidential/IConfidentialToken.s
 import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {IZetherPool} from "../../../src/zether/pool/IZetherPool.sol";
 import {poolGasRow} from "../../gas/SdkGasConfZetherPool.sol";
+import {IZetherVerifier} from "../../../src/zether/IZetherVerifier.sol";
+import {PoseidonBls} from "../../../src/zether/pool/PoseidonBls.sol";
 import {IZetherPoolVerifier} from "../../../src/zether/pool/IZetherPoolVerifier.sol";
 import {ZetherPoolStore} from "../../../src/zether/pool/ZetherPoolStore.sol";
 import {ZetherPoolTypes} from "../../../src/zether/pool/ZetherPoolTypes.sol";
@@ -37,6 +39,8 @@ contract PoolDepositHiddenTest is PoolEntryBase {
     /// ≈ 10.1 M; the token's first deposit ≈ 13.5 M.
     uint256 constant GAS_DEPOSIT_HIDDEN = 6_058_774; // Task 18b: 6,059,419 -> 6,058,774 (the record's word, one store of four)
     uint64 constant SANCTIONED = 1 << 16;
+    /// `scaas.zether`'s namespace root (`namespaces.json` `.zether.root`)
+    uint256 constant ZETHER_ROOT = 0xd1eef6cbeb7b383e0a92b3cb723053d5c39c76707d89da6b14ff91b83198ce00;
     /// a stale deposit's whole call, measured; the depositor's Schnorr verify alone adds more (EIP-2537 MSMs)
     uint256 constant CHEAP = 200_000;
 
@@ -97,6 +101,78 @@ contract PoolDepositHiddenTest is PoolEntryBase {
         assertTrue(_contains(z.transferEntry(r.entryRef), _hPool(r.t)), "R holds Y_t1 = H_pool");
         assertEq(z.totalShielded(), shielded, "no fee: nothing leaves the shielded set");
         assertEq(IZetherPool(r.t).poolDeliveryCount(), 0, "a self-deposit stores no delivery");
+    }
+
+    /// A counter as debits of any kind leave it: above 2^32, its eight bytes all different, not the number of the sender's
+    /// hidden deposits (none before it).
+    uint64 constant FAR = 0x0102030405060708;
+
+    /// Row `i` as its depositor signs it at the counter `FAR`, the account's own set there by `vm.store`. STAND-INS: the
+    /// row's proofs are made at counter 0, so the transfer verifier, the pool's verifier set and G1MSM (the Σ link's and the
+    /// opening PoK's equations) answer true from here on. Only what the token keeps and returns is under test; the
+    /// control with real proofs, at counters 0 to 4, is `PoolStateVectors.t.sol` (`_checkDeposits`).
+    function _rowAt(uint256 i) internal returns (Row memory r) {
+        r = _row(i);
+        bytes32 dep = ZetherTypes.UA.unwrap(r.c.from.ua);
+        bytes32 slot = bytes32(uint256(keccak256(abi.encode(dep, ZETHER_ROOT + 8))) + 4);
+        uint256 low = uint256(vm.load(r.t, slot)) & type(uint192).max;
+        vm.store(r.t, slot, bytes32(low | (uint256(FAR) << 192)));
+        assertEq(NormalZetherToken(r.t).accountState(r.c.from.ua).sendCounter, FAR, "the account's counter");
+        r.m.sendCounter = FAR;
+        (r.label, r.entryRef) = (_labelOf(r.t, dep, FAR), _entryRefOf(r.t, dep, FAR));
+        _sign(r);
+        vm.mockCall(
+            address(ver), abi.encodeWithSelector(IZetherVerifier.verifyTransferMulti.selector), abi.encode(true)
+        );
+        vm.mockCall(sets[SET_OK], abi.encodeWithSelector(IZetherPoolVerifier.verify.selector), "");
+        vm.mockCall(address(0x0c), bytes(""), new bytes(128));
+    }
+
+    /// The third slot of `label`'s record.
+    function _packed(address t, bytes32 label) internal view returns (uint256) {
+        bytes32 slot = keccak256(abi.encode(label, uint256(ZetherPoolStore.SLOT) + 72));
+        return uint256(vm.load(t, bytes32(uint256(slot) + 2)));
+    }
+
+    /// ZAP-0010 (review V1-1, V1-3, F-1): the whole signed counter in the stored word, in the keyed view and in the page;
+    /// the label and `entryRef` are the ones it gives.
+    function test_counterFarFromTheDeposits() public {
+        Row memory r = _rowAt(0);
+        bytes32 label = _send(r);
+        assertEq(label, r.label, "the label from the counter");
+        assertEq(uint64(_packed(r.t, label) >> 80), FAR, "the stored counter");
+        ZetherPoolTypes.ZetherPoolDepositRecord memory d = IZetherPool(r.t).poolDeposit(label);
+        assertEq(d.sendCounter, FAR, "the keyed view's counter");
+        assertEq(d.entryRef, r.entryRef, "entryRef from the counter");
+        (bytes32[] memory labels, ZetherPoolTypes.ZetherPoolDepositRecord[] memory page) =
+            IZetherPool(r.t).poolDeposits(0, 100);
+        assertEq(labels.length, 1);
+        assertEq(labels[0], label);
+        assertEq(page[0].sendCounter, FAR, "the page's counter");
+        assertEq(keccak256(abi.encode(page[0])), keccak256(abi.encode(d)), "the page's record is the keyed view's");
+        assertEq(
+            NormalZetherToken(r.t).accountState(r.c.from.ua).sendCounter, FAR + 1, "the account's, after the increment"
+        );
+    }
+
+    /// ZAP-0010, ZAP-0025 (review V1-2): excluding a hidden deposit (row 4: kind 10, `CHAIN_DERIVED`) at that counter sets
+    /// `excluded` (byte 9) in the packed word and changes nothing else of it.
+    function test_exclusionKeepsTheCounter() public {
+        Row memory r = _rowAt(4);
+        bytes32 label = _send(r);
+        uint256 before = _packed(r.t, label);
+        assertEq(uint64(before >> 80), FAR);
+        bytes32[32] memory siblings; // the only deposit: every sibling an empty subtree
+        for (uint256 i; i < 32; ++i) {
+            siblings[i] = bytes32(PoseidonBls.zero(i));
+        }
+        bytes32 word = NormalZetherToken(r.t).chainUid();
+        vm.prank(issuer);
+        IZetherPool(r.t).poolExclude(label, keccak256("case"), siblings, word);
+        assertEq(_packed(r.t, label), before | (uint256(1) << 72), "only `excluded` moved");
+        ZetherPoolTypes.ZetherPoolDepositRecord memory d = IZetherPool(r.t).poolDeposit(label);
+        assertTrue(d.excluded);
+        assertEq(d.sendCounter, FAR, "the counter kept");
     }
 
     /// Row 2: the inner fee to the beneficiary (its public units out of `SHIELD_POOL`, `totalShielded` lowered).

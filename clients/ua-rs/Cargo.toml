@@ -84,7 +84,7 @@ ml-kem = { version = "0.3.4", default-features = false, features = ["zeroize"], 
 # ua-rs-sign T8: AEAD (spec §7: AES-256-GCM, AES-256-GCM-SIV, both on `aes` 0.9, the generation pqzl pins) and the containers'
 # base64url (spec §6.3, unpadded, constant time); pins of T0
 aes-gcm = { version = "0.11.1", default-features = false, features = ["aes", "alloc", "zeroize"], optional = true }
-aes-gcm-siv = { version = "0.12.1", default-features = false, features = ["aes", "alloc"], optional = true }
+aes-gcm-siv = { version = "0.12.1", default-features = false, features = ["aes", "alloc", "zeroize"], optional = true }
 base64ct = { version = "1.8.3", default-features = false, features = ["alloc"], optional = true }
 # ua-rs-sign T9: the clientkeys vault v1 pin envelope (spec §8.1, CLI-SGN-0002: scrypt N = 2^17, r = 8, p = 1), pin of T0; no
 # `simple` / `std` (password-hash is not taken): salsa20 0.11.0, pbkdf2 0.13.0 (MIT OR Apache-2.0)
@@ -556,6 +556,76 @@ required-features = ["pqz"]
 [[test]]
 name = "pqz_leaf"
 required-features = ["pqz"]
+
+# pqz-pool L3 Task 1 (PQP-0090): the pool seed derivations and key chain against smartcontracts/vectors/pqz-pool/<set>/seeds.json
+[[test]]
+name = "pqz_pool_seeds"
+required-features = ["pqz"]
+
+# pqz-pool L3 Task 2 (PQP-0126's tiers, the handle side): the spend, full and incoming handles in the wallet's arena
+[[test]]
+name = "pqz_pool_tiers"
+required-features = ["pqz"]
+
+# pqz-pool L3 Task 4 (PQP-0080, PQP-0112, PQP-0115, PQP-0126's KEM column): the family-2 payment KEM key per tier, the entry at registration
+[[test]]
+name = "pqz_pool_payment_kem"
+required-features = ["pqz"]
+
+# pqz-pool L3 Task 3 (PQP-0126): the view keys' export and import against smartcontracts/vectors/pqz-pool/viewkeys.json
+[[test]]
+name = "pqz_pool_viewkey"
+required-features = ["pqz"]
+
+[[test]]
+name = "pqz_pool_wire"
+required-features = ["pqz"]
+
+# pqz-pool L3 Task 6 (PQP-0090, PQP-0092): the issuance check, the published record's check and the payer's checks
+[[test]]
+name = "pqz_pool_request"
+required-features = ["pqz"]
+
+[[test]]
+name = "pqz_pool_published"
+required-features = ["pqz"]
+
+# pqz-pool L3 Task 8 (PQP-0081): the delivery's seal and open and the creator memo against smartcontracts/vectors/pqz-pool/<set>/delivery.json
+[[test]]
+name = "pqz_pool_delivery"
+required-features = ["pqz", "vectors"]
+
+# pqz-pool L3 Task 12 (PQP-0112 "the salt", PQP-0064): when a salt is drawn, the hidden payout's seed, encryption and openings
+[[test]]
+name = "pqz_pool_payout"
+required-features = ["pqz"]
+
+# pqz-pool L3 Task 13 (PQP-0020, PQP-0021, PQP-0024): the hidden deposit's two steps, the public deposit and the cosigner's calls
+[[test]]
+name = "pqz_pool_deposit"
+required-features = ["pqz"]
+
+# pqz-pool L3, Codex P1-01 (CLI-UAL-0009): every use of a slot's secret under its store's lease
+[[test]]
+name = "pqz_pool_lease"
+required-features = ["pqz"]
+
+# pqz-pool L3 Task 10 (PQP-0115's public tree calls): the leaf, association and ASP trees against smartcontracts/vectors/pqz-pool/<set>/{hash-mds,hash-p2,merkle-op,trees}.json
+[[test]]
+name = "pqz_pool_tree"
+required-features = ["pqz"]
+
+# pqz-pool L3 Task 9 (PQP-0090, PQP-0112): the custody attestation against smartcontracts/vectors/pqz-pool/<set>/typed-signer.json
+# (`custody`; a native evm-eoa member among its signers: `fam-evm`)
+[[test]]
+name = "pqz_pool_custody"
+required-features = ["pqz", "fam-evm"]
+
+# pqz-pool L3 Task 11 (PQP-0109, PQP-0112, PQP-0114): the typed builders, the checked signatures and the signing routes against
+# smartcontracts/vectors/pqz-pool/<set>/{typed,auth,typed-signer}.json; one test needs `app-core` (CI's app-core cell runs it)
+[[test]]
+name = "pqz_pool_typed"
+required-features = ["pqz", "fam-evm"]
 
 # ua-rs-sign T15e: PQZ on raw words (spec no-decryption-oracle §4.3–§4.6)
 [[test]]

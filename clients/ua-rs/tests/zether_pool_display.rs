@@ -73,6 +73,9 @@ impl<'a> Counted<'a> {
     }
 }
 impl Signer for Counted<'_> {
+    fn wallet_store(&self) -> Option<scaas_ua::wallet::StoreId> {
+        self.key.wallet_store()
+    }
     fn key_ref(&self) -> KeyRef {
         self.key.key_ref()
     }
@@ -574,6 +577,7 @@ fn request_terms(r: &PaymentRequestRecord) -> RequestShown {
         k: r.k,
         kem_pk_hash: r.kem_pk_hash,
         zero_limit: r.kem_pk_hash == [0; 32],
+        not_own_seed: None,
     }
 }
 /// `shown` with one term changed, each named.
@@ -713,11 +717,28 @@ fn group_published_request_row() {
             (Some(Error::KemHashMismatch), 0),
             "group pubreq: another word, native {with_native}"
         );
+        // B-03: no registered hash read (the version unpublished, `UAPaymentRequestVersion`), even for a zero word
+        for r in [&zero, &set] {
+            assert_eq!(
+                (
+                    sign_group_request(r, &[0; 32], &request_terms(r), &by).err(),
+                    count()
+                ),
+                (Some(Error::KemHashMismatch), 0),
+                "group pubreq: a zero registered hash, native {with_native}"
+            );
+        }
         let mine = PaymentRequestRecord {
             ua: ua_of(&a),
             ..set.clone()
         };
         refused(&mine, &request_terms(&mine), "another UA's request");
+        // review MD-3: `k = 0`, which every payer refuses, into a write-once slot
+        let k0 = PaymentRequestRecord {
+            k: 0,
+            ..set.clone()
+        };
+        refused(&k0, &request_terms(&k0), "k = 0");
         for r in [&zero, &set] {
             let Ok(DepositSignature::Member(m)) =
                 sign_group_request(r, &reg, &request_terms(r), &by)
@@ -775,16 +796,14 @@ fn custody_row() {
         ),
         ("role", CustodyShown { role: 3, ..shown }),
     ] {
-        let r = h.custody_attest(&c, CustodyRecord::KemRecord(&rec), &s);
+        let r = attest_confirmed(&h, &c, CustodyRecord::KemRecord(&rec), &s);
         assert_eq!(
             (r.err(), c.count()),
             (Some(Error::Argument), 0),
             "custody: {what}"
         );
     }
-    let got = h
-        .custody_attest(&c, CustodyRecord::KemRecord(&rec), &shown)
-        .unwrap();
+    let got = attest_confirmed(&h, &c, CustodyRecord::KemRecord(&rec), &shown).unwrap();
     assert_eq!(
         (
             got.attestation.msig,
@@ -885,4 +904,16 @@ fn generic_route_refuses_the_records() {
 }
 fn rec_digest(r: &PaymentKemRecord) -> Word {
     scaas_ua::ua_portable::payment_kem_record_digest(&r.ua, r.family, r.version, &r.kem_pk).unwrap()
+}
+
+/// `custody_attest` with the record's decoded fields as `custody_decode` gives them, the fields the member confirms
+/// (Codex P4-3); a record the rebuild refuses has none, and is refused before they are compared.
+fn attest_confirmed(
+    h: &scaas_ua::wallet::ZetherPoolSpend,
+    key: &dyn scaas_ua::wallet::Signer,
+    r: scaas_ua::wallet::CustodyRecord<'_>,
+    t: &scaas_ua::wallet::CustodyShown,
+) -> scaas_ua::wallet::Result<scaas_ua::wallet::CustodyAttested> {
+    let confirmed = h.custody_decode(r).unwrap_or_default();
+    h.custody_attest(key, r, t, &confirmed)
 }

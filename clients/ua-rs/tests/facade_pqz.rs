@@ -1233,6 +1233,224 @@ fn transfer_multi_memo_and_sender_disclosure() {
     );
 }
 
+/// CLI-SGN-0089, the check of a debit's leg by itself (no pool): op 1's leg and each of op 7's give their amounts; each input of the
+/// encryption changed alone is `Refused`; a question the key cannot answer and a locked store are errors, for a true leg and a false
+/// one alike. Nothing is decrypted.
+#[cfg(feature = "vectors")]
+#[test]
+fn a_leg_is_checked_or_refused_or_a_fault() {
+    use scaas_ua::facade::pqz::{vectors_decrypts, LegCheck, OwnLeg};
+    unlock();
+    let w = wallet();
+    let [a, b, c, z] = [0, 1, 2, 3].map(|i| w.pqz_key(i, 0).unwrap());
+    let to = json!([{"pk": hx(&b.pk()), "ua": hx(&[0xB0; 32]), "amount": 250}, {"pk": hx(&z.pk()), "ua": hx(&[0xB1; 32]), "amount": 40}]);
+    let req = merge(
+        header(9),
+        json!({"proofSystemId": hx(&PQZL_ID), "legs": to, "pkA": hx(&c.pk()), "T": hx(&balance(&a, 1000)), "mode": "HASH", "memoHash": hx(&[0xD1; 32])}),
+    );
+    let stmt = h(&call(&a, "rawProveTransferMulti", &req).unwrap()["stmt"]);
+    let Stmt::Multi(m) = st::parse(7, &stmt).unwrap() else {
+        panic!()
+    };
+    let req = merge(
+        header(8),
+        json!({"proofSystemId": hx(&PQZL_ID), "toUA": hx(&[0xB0; 32]), "pkT": hx(&b.pk()), "T": hx(&balance(&a, 1000)), "amount": 77, "memoHash": hx(&[0; 32])}),
+    );
+    let one = h(&call(&a, "rawProveTransfer", &req).unwrap()["stmt"]);
+    let Stmt::Debit(d) = st::parse(1, &one).unwrap() else {
+        panic!()
+    };
+    let (sm, s1): ([u8; 16], [u8; 16]) = (
+        m.header[st::H_SALT][16..].try_into().unwrap(),
+        d.header[st::H_SALT][16..].try_into().unwrap(),
+    );
+    let (apk, bpk, cpk, zpk) = (a.pk(), b.pk(), c.pk(), z.pk());
+    let (c8, c9) = (st::u64_word(8), st::u64_word(9));
+    let leg7 = |j: usize| OwnLeg {
+        id: &PQZL_ID,
+        chain_uid: &[0xC1; 32],
+        token: &[0x11; 20],
+        from_ua: &[0xA1; 32],
+        send_counter: &c9,
+        salt: &sm,
+        pk_f: &apk,
+        pk_t: [&bpk, &zpk][j],
+        aud: true,
+        multi: Some((2, j)),
+        u: m.u(j / st::legs_per_group(true)),
+        v: m.v(j),
+    };
+    let leg1 = OwnLeg {
+        send_counter: &c8,
+        salt: &s1,
+        pk_t: d.pk_t.unwrap(),
+        aud: d.form.audited(),
+        multi: None,
+        u: d.u,
+        v: d.v_t.unwrap(),
+        ..leg7(0)
+    };
+    // op 7 with M = 4 (OA-4), proved before the count of decryptions starts
+    let (k4, k5) = (w.pqz_key(4, 0).unwrap(), w.pqz_key(5, 0).unwrap());
+    let four = json!([{"pk": hx(&b.pk()), "ua": hx(&[0xB0; 32]), "amount": 1}, {"pk": hx(&z.pk()), "ua": hx(&[0xB1; 32]), "amount": 2},
+        {"pk": hx(&k4.pk()), "ua": hx(&[0xB2; 32]), "amount": 3}, {"pk": hx(&k5.pk()), "ua": hx(&[0xB3; 32]), "amount": 4}]);
+    let req4 = merge(
+        header(9),
+        json!({"proofSystemId": hx(&PQZL_ID), "legs": four, "pkA": hx(&c.pk()), "T": hx(&balance(&a, 1000)), "mode": "HASH", "memoHash": hx(&[0xD1; 32])}),
+    );
+    let stmt4 = h(&call(&a, "rawProveTransferMulti", &req4).unwrap()["stmt"]);
+    let Stmt::Multi(m4) = st::parse(7, &stmt4).unwrap() else {
+        panic!()
+    };
+    let s4: [u8; 16] = m4.header[st::H_SALT][16..].try_into().unwrap();
+    let decrypts = vectors_decrypts();
+    let read = |l: &OwnLeg| match a.vectors_leg_amount(l) {
+        Ok(LegCheck::Checked(x)) => Ok(Some(x.get())),
+        Ok(LegCheck::Refused) => Ok(None),
+        Err(e) => Err(e),
+    };
+    assert_eq!(read(&leg1), Ok(Some(77)), "op 1");
+    assert_eq!(
+        (read(&leg7(0)), read(&leg7(1))),
+        (Ok(Some(250)), Ok(Some(40))),
+        "op 7"
+    );
+    let flip = |x: &[u8], at: usize| {
+        let mut x = x.to_vec();
+        x[at] ^= 1;
+        x
+    };
+    for (n, l) in [("op 1", leg1), ("op 7", leg7(1))] {
+        let (u, v) = (flip(l.u, 7), flip(l.v, 7));
+        // the counter word as the statement holds it: +1, and +2^64 (its high bytes are no less the word: CTR-PQZ-0019, A-1)
+        let (next, high) = (flip(l.send_counter, 31), flip(l.send_counter, 23));
+        let (next, high): ([u8; 32], [u8; 32]) =
+            (next.try_into().unwrap(), high.try_into().unwrap());
+        for (what, x) in [
+            (
+                "chainUid",
+                OwnLeg {
+                    chain_uid: &[0xC2; 32],
+                    ..l
+                },
+            ),
+            (
+                "token",
+                OwnLeg {
+                    token: &[0x12; 20],
+                    ..l
+                },
+            ),
+            (
+                "fromUA",
+                OwnLeg {
+                    from_ua: &[0xA2; 32],
+                    ..l
+                },
+            ),
+            (
+                "sendCounter",
+                OwnLeg {
+                    send_counter: &next,
+                    ..l
+                },
+            ),
+            (
+                "sendCounter + 2^64",
+                OwnLeg {
+                    send_counter: &high,
+                    ..l
+                },
+            ),
+            (
+                "salt",
+                OwnLeg {
+                    salt: &[7; 16],
+                    ..l
+                },
+            ),
+            ("recipient's key", OwnLeg { pk_t: &cpk, ..l }),
+            ("u", OwnLeg { u: &u, ..l }),
+            ("v", OwnLeg { v: &v, ..l }),
+            ("v cut", OwnLeg { v: &l.v[8..], ..l }),
+            // cut at its end: the high digits must not go missing (OA-1, A-2)
+            (
+                "v cut at its end",
+                OwnLeg {
+                    v: &l.v[..l.v.len() - 8],
+                    ..l
+                },
+            ),
+            ("v empty", OwnLeg { v: &[], ..l }),
+            ("u empty", OwnLeg { u: &[], ..l }),
+        ] {
+            assert_eq!(read(&x), Ok(None), "{n}: {what} changed");
+        }
+        let argument = Err(Error::Argument);
+        assert_eq!(
+            read(&OwnLeg { pk_f: &bpk, ..l }),
+            argument,
+            "{n}: another key debited"
+        );
+        assert_eq!(
+            read(&OwnLeg { pk_t: &[], ..l }),
+            argument,
+            "{n}: no recipient's key"
+        );
+    }
+    // The limit the docs state (review F1, OA-2): a genuine leg with `Δ·δ` added to lane i of `v` is the encryption of digit
+    // `d_i + δ` under the same randomness: `Checked` as that amount while `d_i + δ ≤ 15`, else `Refused`. Op 1's 77 is 0x4D.
+    let shift = |v: &[u8], i: usize, d: u64| {
+        let mut v = v.to_vec();
+        let lane = u64::from_be_bytes(v[8 * i..8 * i + 8].try_into().unwrap());
+        let moved = (lane % st::Q + d * st::DELTA.unsigned_abs()) % st::Q;
+        v[8 * i..8 * i + 8].copy_from_slice(&moved.to_be_bytes());
+        v
+    };
+    let (up, over) = (shift(leg1.v, 1, 1), shift(leg1.v, 0, 3));
+    assert_eq!(
+        read(&OwnLeg { v: &up, ..leg1 }),
+        Ok(Some(0x5D)),
+        "digit 1 moved by 1"
+    );
+    assert_eq!(
+        read(&OwnLeg { v: &over, ..leg1 }),
+        Ok(None),
+        "digit 0 moved past 15"
+    );
+    // op 7 with M = 4: leg 3 sits in the second group of three legs (OA-4)
+    let fpk = k5.pk();
+    let leg3 = OwnLeg {
+        salt: &s4,
+        pk_t: &fpk,
+        multi: Some((4, 3)),
+        u: m4.u(3 / st::legs_per_group(true)),
+        v: m4.v(3),
+        ..leg7(1)
+    };
+    assert_eq!(read(&leg3), Ok(Some(4)), "op 7, M = 4: leg 3");
+    let past = OwnLeg {
+        multi: Some((2, 2)),
+        ..leg7(0)
+    };
+    assert_eq!(read(&past), Err(Error::Argument), "no such leg");
+    let other = OwnLeg {
+        multi: Some((2, 1)),
+        ..leg7(0)
+    };
+    assert_eq!(read(&other), Ok(None), "leg 0 as leg 1");
+    assert_eq!(vectors_decrypts(), decrypts, "nothing decrypted");
+    w.lock();
+    let v = flip(leg1.v, 7);
+    for (what, l) in [("true", leg1), ("false", OwnLeg { v: &v, ..leg1 })] {
+        assert_eq!(
+            read(&l),
+            Err(Error::KeyRevoked),
+            "a locked store, a {what} leg"
+        );
+    }
+}
+
 /// T15b (F10, owner 2026-11-06): an op 7 request for `M` legs of `mode`, from a balance of 1,000 (the raw form: `memoHash` given).
 #[cfg(feature = "vectors")]
 fn multi_req(a: &PqzKey, b: &PqzKey, mode: &str) -> Value {

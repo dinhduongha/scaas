@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The PQZ anonymity pool facade (feature `pqz`; plan 2026-12-09-pqz-anonymity-l3, spec 2026-11-30-pqz-anonymity-ua-rs):
+//! `ua-rs` holds the keys and gives the ABI; the pool hash, the statements and the proofs stay in `pqz-core`
+//! (`pqz_ffi::pool`). Task 1: the seed derivations and the key chain ([`derive`], PQP-0090); Task 2: the three key tiers
+//! as handles in the key worker ([`keys`], PQP-0126); Task 3: the view keys' export and import ([`viewkey`], PQP-0126); Task 5: the wire forms of the payment request, its
+//! bundle and the resend ([`wire`], PQP-0115); Task 6: the issuance check and the payer's checks ([`request`], PQP-0090,
+//! PQP-0092); Task 7: the published-request check ([`request`], PQP-0115); Task 8: the delivery's seal and open and the
+//! creator memo ([`delivery`], PQP-0081); Task 10: the public tree calls ([`tree`], PQP-0115); Task 11: the three signed
+//! structs and their checked calls ([`typed`], PQP-0112, PQP-0114); Task 9: a group's custody attestation ([`custody`],
+//! PQP-0090, PQP-0112); Task 12: the salt rule and the hidden payout's randomness ([`prove`], PQP-0112, PQP-0064); Task 13:
+//! the deposits ([`deposit`], PQP-0020, PQP-0021, PQP-0024).
+//! PQZ ≠ Zether. UNAUDITED.
+
+mod custody;
+mod delivery;
+mod deposit;
+mod derive;
+mod keys;
+mod prove;
+mod request;
+mod slot;
+pub mod tree;
+mod typed;
+mod viewkey;
+mod wire;
+
+#[cfg(feature = "vectors")]
+pub use custody::vectors_pqz_pool_fold_memo_hash;
+pub use custody::{
+    custody_check, custody_deposit_typed_data, custody_typed_data, PqzPoolCustodyAsked,
+    PqzPoolCustodyRecord, PqzPoolCustodyShown, PqzPoolCustodyVerdict, PqzPoolCustodyVerified,
+    PqzPoolDepositRecord, PqzPoolVerifiedRecord,
+};
+#[cfg(feature = "vectors")]
+pub use delivery::{vectors_pqz_pool_kem_uses, PqzPoolNote};
+pub use delivery::{
+    PqzPoolDelivery, PqzPoolDeliveryAt, PqzPoolOpened, POOL_CREATOR_MEMO, POOL_KEM_CT,
+    POOL_NO_DEPOSIT, POOL_SEALED_NOTE,
+};
+pub use deposit::{
+    cosign_hidden_deposit, cosign_public_deposit, deposit_lines, hidden_deposit_amount,
+    PqzPoolAmount, PqzPoolCompleteArgs, PqzPoolDepositComplete, PqzPoolHiddenDeposit, PqzPoolLine,
+    PqzPoolModes, PqzPoolPublicArgs, PqzPoolPublicDepositBuilt, PqzPoolStep1Args,
+    PqzPoolStep1Shown, PqzPoolStep1Terms,
+};
+#[cfg(feature = "vectors")]
+pub use deposit::{vectors_pqz_pool_note_in, vectors_pqz_pool_sink_key};
+#[cfg(feature = "vectors")]
+pub use derive::vectors::{
+    vectors_pqz_pool_at, vectors_pqz_pool_branch, vectors_pqz_pool_chain,
+    vectors_pqz_pool_commitments, vectors_pqz_pool_derivations, vectors_pqz_pool_derive,
+    vectors_pqz_pool_raw, vectors_pqz_pool_seed, vectors_pqz_pool_w_blocks, Out,
+};
+pub use derive::{Branch, Elem, Line, MemoId, Spent, StepBKeys};
+pub(crate) use keys::spend;
+#[cfg(feature = "vectors")]
+pub use keys::vectors_pqz_pool_proves;
+pub use keys::{PqzPoolFull, PqzPoolIncoming, PqzPoolSpend};
+#[cfg(all(feature = "vectors", not(feature = "pqz-set-n2816-kmax65536")))]
+pub use prove::vectors::vectors_pqz_pool_prove;
+pub use prove::PqzPoolPayoutKeys;
+#[cfg(feature = "vectors")]
+pub use prove::{
+    vectors::{vectors_pqz_pool_proved, vectors_pqz_pool_rng, PqzPoolRng},
+    Payout as PqzPoolPayoutBuilt, PayoutOp as PqzPoolPayoutOp,
+};
+#[cfg(feature = "vectors")]
+pub use request::vectors_pqz_pool_published_pieces;
+pub use request::{
+    pqz_key_hash, published_kem_pieces_max, PqzPoolIssueRead, PqzPoolKeyRecord, PqzPoolPayout,
+    PqzPoolPublishRead, PqzPoolPublishedStep, PqzPoolToken, PublishedCarry,
+};
+#[cfg(feature = "vectors")]
+pub use slot::{vectors_pqz_pool_pause_at, PqzPoolUse};
+pub(crate) use slot::{Held, Leased};
+pub use typed::{sign_asp_root, sign_ragequit, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};
+pub(crate) use viewkey::view_import;
+#[cfg(feature = "vectors")]
+pub use viewkey::{vectors_pqz_pool_view_parses, vectors_pqz_pool_views};
+pub use viewkey::{
+    Dedication, PqzPoolKemRead, PqzPoolKemRecord, PqzPoolViewExport, PqzPoolViewHandle,
+    PqzPoolViewImported, PqzPoolViewTerms, ViewKeyAsk, POOL_VIEW_DEDICATIONS_MAX,
+    POOL_VIEW_KEY_MAX, POOL_VIEW_KNOWN_VERSIONS_MAX,
+};
+#[cfg(feature = "vectors")]
+pub use wire::vectors_pqz_pool_wire_decodes;
+pub use wire::{PqzPoolBundle, PqzPoolRequest, PqzPoolRequestOrigin, PqzPoolResend};
