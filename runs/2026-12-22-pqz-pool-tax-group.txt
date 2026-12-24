@@ -1,0 +1,34 @@
+# pqz-tax Tasks PC1 to PC6 (docs/superpowers/plans/2026-12-22-pqz-taxed-payment.md): the pool's taxed step B. UNAUDITED.
+# Default set n2304-kmax4096 only; targeted runs, the full matrix and the other sets are ci-full's.
+#
+# Gas of `mtxPoolPayWithTax` as a full transaction (test/pqz/pool/PqzPoolTaxGas.t.sol, isolate, op 17's greatest proof length, a
+# stand-in at op 11's provisional price: forge figures, not the calibration). S opening token, F hidden fee leg, A auditor on, env:
+# envelopes, or 1 the sealed reference on S1. Limits, each on its own: regular 2^24 (EIP-7825), regular + state the block's (EIP-8037)
+form | regular | state | regular + state | spec section 10, regular / state (derived) | 60 M block
+S0F0A0 env 0 | 14,363,544 | 21,931,020 | 36,294,564 | - | fits
+S0F0A1 env 0 | 14,375,832 | 22,224,780 | 36,600,612 | 14,371,736 / 22,126,860 | fits
+S0F0A1 env 2 | 14,592,920 | 27,390,060 | 41,982,980 | - | fits
+S0F1A0 env 0 | 14,414,744 | 22,230,900 | 36,645,644 | - | fits
+S0F1A1 env 0 | 14,433,176 | 22,665,420 | 37,098,596 | 14,429,080 / 22,665,420 | fits
+S0F1A1 env 2 | 14,650,264 | 27,830,700 | 42,480,964 | - | fits
+S1F0A1 env 0 | 14,695,320 | 29,789,100 | 44,484,420 | 14,898,072 / 29,691,180 | fits
+S1F0A1 env 1 | 14,701,464 | 29,911,500 | 44,612,964 | - | fits
+S1F1A1 env 0 | 18,437,016 | 55,838,880 | 74,275,896 | 18,639,768 / 55,838,880 | OVER, and over 2^24 (as the spec says)
+S1F1A1 env 1 | 18,443,160 | 55,961,280 | 74,404,440 | - | OVER, and over 2^24
+# the F0 rows are 97,920 state over the derived figure: they pay a public `feeB` to an account with no balance yet (one new slot)
+#
+step | tree | rc | counts
+forge test/pqz/pool, PqzTax*, LinkClosure | PC | 1 | 985 passed; 10 gas pins moved (below), green after the re-measure
+forge test/{modules,v2}, MsgSenderLint, SelectorAudit, PqzPoolTyped | PC | 0 | 851 passed, 0 failed
+forge test/as/confidential, test/gas8037, PqzPoolTax, PqzPoolTaxGas, PqzPoolRelay, PqzPoolInit | PC | 0 | 433 passed, 0 failed
+forge GovProofBit | PC | 0 | 18 passed
+forge the pool gas rows, re-measured | PC | 0 | 63 passed, 3 skipped
+forge the SDK gas rows, re-measured | PC | 0 | 77 passed
+size gate; gen_faces --check | PC | 0 | 241 contracts, 0 errors; 27 files, 0 differ
+scaas-node --lib guard, typed; clippy --all-targets | PC | 0 | 118 passed; clean
+ua-rs entries; scaas-sdk --lib gas; gas/test_generate.py | PC | 0 | 15 passed; 53 passed; ok
+e2e.py --self-test; format.sh --check; docs_check check, paths | PC | 0 | 0 failures; ok; 0 errors
+pins, old -> new | - | - | pqz-pool-gas/n2304-kmax4096.json: 54 rows by -89 to +66; sdk_gas/PqzToken.json: 384 by -172 to +156; sdk_gas/GovernanceRouter.json: 12 by -22 to +22; PqzTaxGas: 8 registry-key rows + 22 regular each; so route 1's form (0,1) with the auditor and two envelopes is now 12,067,516 + 48,764,160 = 60,831,676, 831,676 over a 60 M block
+opcode pins, old -> new | - | - | module O of kinds 12, 13: 31 -> 32 DELEGATECALL; S: 11 -> 13; library PqzPoolTaxLib: 2 (new)
+not run | - | - | the other three sets (pqz-pool-gas/{n2048-kmax1024,n2560-kmax16384}.json not re-measured: expect red in ci-full until re-pinned); a taxed proof through the verifier on anvil; deploy.sh on anvil with the new library
+not built | - | - | the scripted entries (PqzPoolEntriesFixture, pqz-pool-vectors entries), PqzPoolTaxInvariants, four test_between_* cases (revoked verifier, all class ids used, no holder and no administrator, the open setters)

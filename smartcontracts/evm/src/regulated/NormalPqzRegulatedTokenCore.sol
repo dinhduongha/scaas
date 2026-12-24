@@ -206,4 +206,18 @@ abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, PqzTaxLayer
     {
         return super._batchable(sel);
     }
+
+    /// @dev PPX-0042: a verdict on op 17 names the pool's tax id.
+    function _poolPsidOf(uint8 op) internal view override(PqzPoolLayer, PqzTaxLayer) returns (bytes32) {
+        return super._poolPsidOf(op);
+    }
+
+    /// @dev PPX-0044: a taxed pool payout's `R` by its record.
+    function _transferCiphertextHashBody(bytes32 r) internal view override(PqzLayer, PqzTaxLayer) returns (bytes32) {
+        return super._transferCiphertextHashBody(r);
+    }
+
+    function _transferEntryBody(bytes32 r) internal view override(PqzLayer, PqzTaxLayer) returns (bytes memory) {
+        return super._transferEntryBody(r);
+    }
 }

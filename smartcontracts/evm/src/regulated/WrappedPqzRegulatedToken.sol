@@ -15,6 +15,7 @@ import "../metatx/IWrappedToken.sol";
 import "../pqz/IPqzTaxedPayment.sol";
 import "../pqz/IPqzToken.sol";
 import "../pqz/PqzSet.sol";
+import "../pqz/pool/IPqzPoolTax.sol";
 import "../pqz/pool/PqzPoolTypes.sol";
 import "./IRegulatedToken.sol";
 import "./WrappedPqzRegulatedTokenCore.sol";
@@ -1975,5 +1976,26 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
 
     function taxedFeeOf(bytes32) external view returns (bool stored, uint64 fee, uint64 verifierFee) {
         _forwardView(_MR);
+    }
+
+    function mtxPoolPayWithTax(
+        PqzPoolPayWithTax calldata,
+        PqzPoolTaxOutput calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external {
+        _forward(_MO);
+    }
+
+    function poolPayWithTaxStatement(PqzPoolPayWithTax calldata, PqzPoolTaxOutput calldata)
+        external
+        view
+        returns (bytes memory _p0)
+    {
+        _forwardView(_MO);
+    }
+
+    function poolTaxPsid() external view returns (bytes32 _p0) {
+        _forwardView(_MO);
     }
 }

@@ -36,14 +36,14 @@ contract PqzTaxGasTest is PqzTaxFixture {
 
     function _rows() internal pure returns (Row[] memory r) {
         r = new Row[](14);
-        r[0] = Row(false, false, false, 0, 8_599_654, 22_200_300);
-        r[1] = Row(false, false, true, 0, 8_748_266, 22_494_060);
-        r[2] = Row(false, false, true, 1, 8_783_873, 25_076_700);
-        r[3] = Row(false, false, true, 2, 8_819_213, 27_659_340);
-        r[4] = Row(false, true, false, 0, 11_737_745, 43_152_120);
-        r[5] = Row(false, true, true, 0, 11_981_488, 43_598_880);
-        r[6] = Row(false, true, true, 1, 12_020_216, 46_181_520);
-        r[7] = Row(false, true, true, 2, 12_067_494, 48_764_160);
+        r[0] = Row(false, false, false, 0, 8_599_676, 22_200_300);
+        r[1] = Row(false, false, true, 0, 8_748_288, 22_494_060);
+        r[2] = Row(false, false, true, 1, 8_783_895, 25_076_700);
+        r[3] = Row(false, false, true, 2, 8_819_235, 27_659_340);
+        r[4] = Row(false, true, false, 0, 11_737_767, 43_152_120);
+        r[5] = Row(false, true, true, 0, 11_981_510, 43_598_880);
+        r[6] = Row(false, true, true, 1, 12_020_238, 46_181_520);
+        r[7] = Row(false, true, true, 2, 12_067_516, 48_764_160);
         r[8] = Row(true, false, false, 0, 7_234_456, 47_512_620);
         r[9] = Row(true, false, true, 0, 7_402_392, 50_327_820);
         r[10] = Row(true, false, true, 1, 7_408_536, 50_450_220);

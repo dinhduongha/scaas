@@ -3156,8 +3156,9 @@ pub(crate) mod tests {
             typed::rows().iter().filter(|r| !r.entry.is_empty()).count(),
             // pqz-tax C7: 185 -> 191, the router's six ops of the confidential tax configuration
             // pqz-tax C10 (PTX-0030): 191 -> 192, `UAPqzPayWithTax`
-            192,
-            "table rows: 126 typed with an entry, 66 plain"
+            // pqz-tax PC3 (PPX-0040): 192 -> 193, the plain `mtxPoolPayWithTax`
+            193,
+            "table rows: 126 typed with an entry, 67 plain"
         );
         // selectors with no row: refused on every kind, on a target that would otherwise pass
         let target = Address::repeat_byte(0x31);
@@ -4458,8 +4459,10 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         let added: std::collections::BTreeMap<&String, &String> = k
             .iter()
             .filter(|(s, _)| {
-                // the taxed confidential payment's two forms: SIGNED, checked above
-                !b.contains_key(*s) && !s.starts_with("mtxConfidentialPayWithTax(")
+                // the taxed confidential payment's two forms: SIGNED, checked above; the pool's taxed step B: a row
+                !b.contains_key(*s)
+                    && !s.starts_with("mtxConfidentialPayWithTax(")
+                    && !s.starts_with("mtxPoolPayWithTax(")
             })
             .collect();
         // the Change of CTR-GOV-0028 in round 3zb + 3zc (O6): every control takes the token's chain word last
@@ -4902,13 +4905,14 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         const OPEN: &str = "PERMISSIONLESS(a proof of the note's spend secret, or of the recorded obligation; ctx binds every payee)";
         const CREDIT: &str =
             "PERMISSIONLESS(a proof over the step-1 credit; the leaf is a function of state)";
-        let table: [(&str, &str, &str); 11] = [
+        let table: [(&str, &str, &str); 12] = [
             ("mtxPoolDepositHidden", "SIGNED", "ua_metatx"),
             ("mtxPoolDepositComplete", CREDIT, "call"),
             ("mtxPoolWithdraw", OPEN, "call"),
             ("mtxPoolWithdrawHidden", OPEN, "call"),
             ("mtxPoolWithdrawStepA", OPEN, "call"),
             ("mtxPoolWithdrawStepB", OPEN, "call"),
+            ("mtxPoolPayWithTax", OPEN, "call"), // PPX-0040, on 12 and 13
             ("mtxPoolLink", OPEN, "call"),
             ("mtxPoolRagequit", "SIGNED", "call"),
             ("mtxPoolDepositPublic", "SIGNED", "call"),
@@ -4938,7 +4942,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             for (name, _, _) in &table {
                 let want = match *name {
                     "mtxPoolDepositHidden" => 2,
-                    "poolExclude" => usize::from(c.contains("Regulated")),
+                    "poolExclude" | "mtxPoolPayWithTax" => usize::from(c.contains("Regulated")),
                     _ => 1,
                 };
                 assert_eq!(seen.get(name).copied().unwrap_or(0), want, "{c}: {name}");
@@ -5321,7 +5325,8 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     // pqz-tax C7: ROWED 380 -> 386, the router's six ops of the confidential tax configuration
     // pqz-tax C10 (PTX-0030): ROWED 386 -> 388, EXEMPT 210 -> 212, the `UAEnvelope` twin of `mtxConfidentialPayWithTax` on the
     // kinds 12 and 13 (SIGNED, rowed) and its direct form on the two (SIGNED, the twin's inner self-call, no row: as op 1's)
-    const ROWED: usize = 388;
+    // pqz-tax PC3 (PPX-0040): ROWED 388 -> 390, `mtxPoolPayWithTax` on the kinds 12 and 13 (PERMISSIONLESS, rowed)
+    const ROWED: usize = 390;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
     const EXEMPT: usize = 212;
     // pqz-tax C3: GOVERNED 321 -> 325, `setConfTaxClass`, `retireConfTaxClass` on the kinds 12 and 13 (no node row: their router ops)

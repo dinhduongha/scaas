@@ -64,7 +64,9 @@ interface IPqzTaxedPayment {
     /// @notice PTX-0034, the record of a blob of a taxed payment. `part` 0: the blob is of another op; 1 the main blob, 2 the
     ///         fee blob. `opening`, `auditorOn`, `feeLeg`, `envelope0` (the payee's), `envelope1` (the tax account's) and
     ///         `sealedRef` place every object in it. `auditorEpoch` and `auditorUA` are the landing's (0 with the auditor off).
-    ///         `other`: a main blob's fee blob (0 without a fee leg), a fee blob's main blob.
+    ///         `other`: a main blob's fee blob (0 without one), a fee blob's main blob. `pool` (PPX-0044): the blob is a taxed
+    ///         pool payout's (`mtxPoolPayWithTax`), which holds no object of the sender; `feeShared`: its fee leg is in the main
+    ///         blob, in the payment's randomness group.
     struct TaxedBlobView {
         uint8 part;
         bool opening;
@@ -77,6 +79,8 @@ interface IPqzTaxedPayment {
         uint32 auditorEpoch;
         bytes32 auditorUA;
         address other;
+        bool pool;
+        bool feeShared;
     }
 
     /// @notice PTX-0035: a landed taxed payment; no amount but the public fee (`fee`, the statement's word 8).

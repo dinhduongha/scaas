@@ -191,12 +191,6 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         assertEq(abi.encode(b), abi.encode(v), "the fee blob's record: part 2, the main blob, all else equal");
     }
 
-    /// The last pending slot of `ua` points at `(blob, uOff, vOff)`.
-    function _slot(bytes32 ua, address blob, uint256 uOff, uint256 vOff) internal view {
-        uint256 x = tok.pqzPending(ua, 0, tok.pqzAccount(ua, 0).pendingCount - 1);
-        assertEq(x, uint256(uint160(blob)) << 96 | uOff << 80 | vOff << 64 | block.number, "the credit's pending slot");
-    }
-
     /// The registry accepts `alice`'s signature over the `PqzTaxAuth` of `st` in class `cls` and over nothing else, and the
     /// precompile `st` with `PROOF` and nothing else: a payment that lands carried exactly them.
     function _only(bytes memory st, uint8 cls) internal {
@@ -330,10 +324,6 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         (t.openingTax, t.openingAuditor) = (t.openingAuditor, t.openingTax);
         (t.openingFeePayee, t.openingFeeAuditor) = (t.openingFeeAuditor, t.openingFeePayee);
         assertTrue(_wordOf(_tax().taxStatement(t, 0), 19) != want, "fee payee and its auditor");
-    }
-
-    function _wordOf(bytes memory st, uint256 i) internal pure returns (bytes32) {
-        return _word(st, 32 * i);
     }
 
     /// The four sets' committed statements, byte for byte but the words of the token's own state, when the set has the file.
@@ -574,22 +564,6 @@ abstract contract PqzTaxBase is PqzTaxFixture {
 
     // ------------------------------------------------------------------ the checks in order (PTX-0033), step 1
 
-    function _err(bytes4 sel) internal pure returns (bytes memory) {
-        return abi.encodeWithSelector(sel);
-    }
-
-    function _err(bytes4 sel, bytes32 ua) internal pure returns (bytes memory) {
-        return abi.encodeWithSelector(sel, ua);
-    }
-
-    function _bad(uint256 len) internal pure returns (bytes memory) {
-        return abi.encodeWithSelector(IPqzToken.BadPayload.selector, len);
-    }
-
-    function _uid() internal view returns (bytes32) {
-        return EnvKit.codeUidOf(address(tok));
-    }
-
     /// PTX-0014: feature 23 off refuses the payment before anything else, and leaves what landed readable.
     function test_feature23_off_entryRefused() public {
         IPqzTaxedPayment.PqzPayWithTaxArgs memory t = _pay(false, false, true, 1);
@@ -617,12 +591,6 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         _refused(t, abi.encodeWithSelector(IConfidentialTax.ConfTaxClassRetired.selector, uint8(1)));
         _retire(2);
         _refused(t, _err(IConfidentialTax.ConfTaxNotConfigured.selector));
-    }
-
-    function _retire(uint8 id) internal {
-        bytes32 c = _uid();
-        vm.prank(issuer);
-        _t().retireConfTaxClass(id, c);
     }
 
     function test_expired_refused() public {
@@ -1119,14 +1087,6 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         tok.disclosureStatement(r, 2, 5, 1, 0);
         vm.expectRevert(_bad(0));
         tok.disclosureStatement(r, 0, 5, 2, 0);
-    }
-
-    function _disc(bytes32 ref, uint256 leg, uint8 kind, uint256 kindWord, bytes memory body) internal view {
-        bytes memory d = tok.disclosureStatement(ref, leg, 5, kind, 0);
-        assertEq(_wordOf(d, 6), ref);
-        assertEq(uint256(_wordOf(d, 7)), 5);
-        assertEq(uint256(_wordOf(d, 8)), kindWord, "the kind and the window");
-        assertEq(_slice(d, 288, d.length - 288), body, "key, u, v");
     }
 
     /// CTR-PQZ-0043: after two replacements each payment's record, on both blobs, still names the auditor of its landing.

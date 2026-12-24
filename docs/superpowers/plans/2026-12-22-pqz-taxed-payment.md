@@ -2103,6 +2103,19 @@ on the new rows; the wrappers' readers of `entries.json` where they pin a count.
   scan first, as its own step). Its table and URL go to `runs/<date>-pqz-gate-<sets>-summary.txt`; a red is a
   finding, fixed after, and restarts the gate.
 
+**As built (2026-12-24), Tasks PC1 to PC6.** One commit on the branch `pqz-tax-contract`, not `pqz-pool-tax`. The entries are in
+module `O` over the linked library `PqzPoolTaxLib`, which also holds the canonical check, the live class, the record, the
+terms and the parties: with them in the module it was over the module size line. The record's two flags are in `part`
+(`PART_POOL`, `PART_FEE_SHARED`), no new slot. Tests: `PqzPoolTax{.t,Gas.t,Fixture}.sol` on the kinds 12 and 13,
+`PqzPoolInit.t.sol` (the form rule), `PqzPoolTyped.t.sol` (the `ctx` rows); the node's plain row `mtxPoolPayWithTax`, its
+job kind is Part P's. The gas rows are pinned in `PqzPoolTaxGas.t.sol`, not in `pqz-pool-gas/<set>.json`
+(`runs/2026-12-22-pqz-pool-tax-group.txt`). One mutant list of five, `TAX_TASK=PC6`.
+
+**Not done of PC1 to PC6:** the scripted entries (`PqzPoolEntriesFixture.t.sol`, `pqz-pool-vectors entries`, `pool_entries.rs`)
+and with them the final state of the files the gate reads, so the gate is not asked for; `PqzPoolTaxInvariants.t.sol`; of
+the `test_between_*` cases those of the revoked verifier, all class ids used, no holder and no administrator, and the open
+setters; the node's e2e deploy on anvil; the other sets (`ci-full`).
+
 ### Task PD0: The built holder check never turns a credit it cannot parse into a skip
 
 **Closes** PPX-0062 requirement 2. **Needs** nothing of this plan for its two guard cases; Task PC5 for the

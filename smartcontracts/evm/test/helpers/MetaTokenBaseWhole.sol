@@ -13,6 +13,7 @@ import "../../src/metatx/MetaTokenBase.sol";
 import "../../src/pqz/IPqzTaxedPayment.sol";
 import "../../src/pqz/IPqzToken.sol";
 import "../../src/pqz/PqzWrappedLib.sol";
+import "../../src/pqz/pool/IPqzPoolTax.sol";
 import "../../src/pqz/pool/PqzPoolTypes.sol";
 import "../../src/regulated/IRegulatedToken.sol";
 import "../../src/trade/ITradeToken.sol";
