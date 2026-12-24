@@ -66,7 +66,7 @@ TASKS["19"] = [
             (
                 _POL,
                 '            super::ua_sig(key, None, &crate::purpose_tag("metatx")?, digest)\n',
-                "            super::uasig::ua_sig_pool(key, None, digest)\n",
+                "            super::uasig::ua_sig_pool(super::sign::PoolFamily::Zether, key, None, digest)\n",
             )
         ],
         _EXC,
