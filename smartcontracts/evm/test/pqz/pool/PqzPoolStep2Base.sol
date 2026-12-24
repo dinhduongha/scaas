@@ -150,17 +150,19 @@ abstract contract PqzPoolStep2Base is PqzPoolStep1Base {
     /// `_verdictFor` with field 2 the pool's id (PQP-0061).
     function _poolVerdict(address t, bytes memory st, bytes memory proof)
         internal
+        returns (IPqzToken.PqzSignedVerdict memory)
+    {
+        return _verdictUnder(t, st, proof, IPqzPool(t).poolPsid());
+    }
+
+    /// `_poolVerdict` naming `psid`.
+    function _verdictUnder(address t, bytes memory st, bytes memory proof, bytes32 psid)
+        internal
         returns (IPqzToken.PqzSignedVerdict memory sv)
     {
         IPqzToken.PqzVerifyConfig memory vc = IPqzToken(t).pqzVerifyConfig();
         sv.pqzVerdict = IPqzToken.PqzVerdict(
-            t,
-            block.chainid,
-            IPqzPool(t).poolPsid(),
-            keccak256(st),
-            keccak256(proof),
-            vc.pqzVerifierEpoch,
-            uint64(block.timestamp + 600)
+            t, block.chainid, psid, keccak256(st), keccak256(proof), vc.pqzVerifierEpoch, uint64(block.timestamp + 600)
         );
         sv.sig.signature = hex"5157";
         bytes32 d =

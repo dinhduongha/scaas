@@ -327,13 +327,13 @@ library PqzPoolStmtLib {
     }
 
     /// `π`'s six `be8` words (state, PQP-0006)
-    function _pi(PqzPoolStore.Layout storage l) private view returns (bytes memory) {
+    function _pi(PqzPoolStore.Layout storage l) internal view returns (bytes memory) {
         uint64[6] storage p = l.pi;
         return abi.encodePacked(p[0], p[1], p[2], p[3], p[4], p[5]);
     }
 
     /// a key's `PK` bytes (`pk_pool`, `pk_R`, `pk_a`): the data of its SSTORE2 pointer past the leading byte
-    function _sinkKey(address ptr) private view returns (bytes memory k) {
+    function _sinkKey(address ptr) internal view returns (bytes memory k) {
         k = new bytes(PqzCt.PK);
         assembly ("memory-safe") {
             extcodecopy(ptr, add(k, 32), 1, mload(k))

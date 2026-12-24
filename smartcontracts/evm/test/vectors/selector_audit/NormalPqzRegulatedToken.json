@@ -221,6 +221,11 @@
    "error": ""
   },
   {
+   "sig": "mtxPoolPayWithTax((bytes32,address,(uint256,uint256),bytes16,bytes32,bytes32,uint64,uint64,uint64,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes,uint64,bytes,uint64,bytes),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+   "class": "PERMISSIONLESS(a proof of the note's spend secret, or of the recorded obligation; ctx binds every payee)",
+   "error": ""
+  },
+  {
    "sig": "mtxPoolLink((bytes32,address,(uint256,uint256),bytes32,address,bytes32,uint64),(bytes,bytes),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
    "class": "PERMISSIONLESS(a proof of the note's spend secret, or of the recorded obligation; ctx binds every payee)",
    "error": ""

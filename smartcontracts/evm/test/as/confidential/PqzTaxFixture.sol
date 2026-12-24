@@ -52,7 +52,7 @@ abstract contract PqzTaxFixture is PqzRegFixture, PqzOffchainBase {
 
     /// The settings of `_cfg` in force (`aMode`, `dMode`, `vMode`, `vOpening`, `vFee`, `pStore`), the regulated features and
     /// 23, 33, 34; `KYC` on `creg` when `kyc`.
-    function _taxCfg() internal view returns (IFactoryToken.TokenConfig memory c) {
+    function _taxCfg() internal view virtual returns (IFactoryToken.TokenConfig memory c) {
         c = _regCfg();
         c.grantDelay = 0;
         c.features |= (uint256(1) << GovernanceBits.TAX) | (uint256(1) << GovernanceBits.RELAY_FEE_MIN)
@@ -377,5 +377,53 @@ abstract contract PqzTaxFixture is PqzRegFixture, PqzOffchainBase {
         bytes memory words = abi.encodePacked(PqzTaxLib.TAX_AUTH_TYPEHASH, uint256(16), _slice(st, 0, 1_024));
         words = abi.encodePacked(words, uint256(cls), keccak256(_slice(st, 1_024, st.length - 1_024)), keccak256(PROOF));
         return MessageHashUtils.toTypedDataHash(_sepOf(address(tok)), keccak256(words));
+    }
+
+    // ------------------------------------------------------------------ shared with the pool's taxed payment
+
+    /// The last pending slot of `ua`, in the ledger of its current key version, points at `(blob, uOff, vOff)`.
+    function _slot(bytes32 ua, address blob, uint256 uOff, uint256 vOff) internal view {
+        uint64 v = _ver(ua);
+        uint256 x = tok.pqzPending(ua, v, tok.pqzAccount(ua, v).pendingCount - 1);
+        assertEq(x, uint256(uint160(blob)) << 96 | uOff << 80 | vOff << 64 | block.number, "the credit's pending slot");
+    }
+
+    function _wordOf(bytes memory st, uint256 i) internal pure returns (bytes32) {
+        return _word(st, 32 * i);
+    }
+
+    function _err(bytes4 sel) internal pure returns (bytes memory) {
+        return abi.encodeWithSelector(sel);
+    }
+
+    function _err(bytes4 sel, bytes32 ua) internal pure returns (bytes memory) {
+        return abi.encodeWithSelector(sel, ua);
+    }
+
+    function _bad(uint256 len) internal pure returns (bytes memory) {
+        return abi.encodeWithSelector(IPqzToken.BadPayload.selector, len);
+    }
+
+    function _uid() internal view returns (bytes32) {
+        return EnvKit.codeUidOf(address(tok));
+    }
+
+    function _retire(uint8 id) internal {
+        bytes32 c = _uid();
+        vm.prank(issuer);
+        _t().retireConfTaxClass(id, c);
+    }
+
+    function _disc(bytes32 ref, uint256 leg, uint8 kind, uint256 kindWord, bytes memory body) internal view {
+        _disc(ref, leg, kind, kindWord, body, 0);
+    }
+
+    /// The same at key version `v` of the leg's owner (kind 2: of the auditor).
+    function _disc(bytes32 ref, uint256 leg, uint8 kind, uint256 kindWord, bytes memory body, uint64 v) internal view {
+        bytes memory d = tok.disclosureStatement(ref, leg, 5, kind, v);
+        assertEq(_wordOf(d, 6), ref);
+        assertEq(uint256(_wordOf(d, 7)), 5);
+        assertEq(uint256(_wordOf(d, 8)), kindWord, "the kind and the window");
+        assertEq(_slice(d, 288, d.length - 288), body, "key, u, v");
     }
 }

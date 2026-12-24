@@ -40,6 +40,7 @@ import {UARegistryPayLib} from "../../src/ua/UARegistryPayLib.sol";
 import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
 import {ConfTaxLib} from "../../src/regulated/ConfTaxLib.sol";
 import {PqzTaxLib} from "../../src/pqz/PqzTaxLib.sol";
+import {PqzPoolTaxLib} from "../../src/pqz/pool/PqzPoolTaxLib.sol";
 import {ComplianceRegistry} from "../../src/regulated/ComplianceRegistry.sol";
 import {deployKindModules, deployDexModules, kindModuleNames, kindImplArgs} from "../../script/KindModules.sol";
 import {ImplArgs} from "../../src/metatx/ITokenModule.sol";
@@ -117,16 +118,19 @@ function instanceEnv(IFactoryToken.Env memory e, bytes32 uid, address govRouter)
 function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory l) {
     if (uint8(kind) >= 8) {
         // a regulated kind 8-13: its base kind's closure and `RegulatedLib` (regulated-kinds spec §6.1); the kinds that offer
-        // the taxed confidential payment (12, 13) also `ConfTaxLib` and `PqzTaxLib`, module R's link references
+        // the taxed confidential payment (12, 13) also `ConfTaxLib`, `PqzTaxLib` and `PqzPoolTaxLib`, link references of modules R and O
         address[] memory base = closureLibs(IOpenFactory.TokenKind(uint8(kind) - 8));
         bool tax =
             kind == IOpenFactory.TokenKind.NORMAL_PQZ_REGULATED || kind == IOpenFactory.TokenKind.WRAPPED_PQZ_REGULATED;
-        l = new address[](base.length + (tax ? 3 : 1));
+        l = new address[](base.length + (tax ? 4 : 1));
         for (uint256 i; i < base.length; ++i) {
             l[i] = base[i];
         }
         l[base.length] = address(RegulatedLib);
-        if (tax) (l[base.length + 1], l[base.length + 2]) = (address(ConfTaxLib), address(PqzTaxLib));
+        if (tax) {
+            (l[base.length + 1], l[base.length + 2]) = (address(ConfTaxLib), address(PqzTaxLib));
+            l[base.length + 3] = address(PqzPoolTaxLib);
+        }
         return l;
     }
     bool und = kind == IOpenFactory.TokenKind.WRAPPED || kind == IOpenFactory.TokenKind.WRAPPED_ZETHER

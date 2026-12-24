@@ -226,12 +226,12 @@ abstract contract PqzLayer is MetaTokenBase {
     }
 
     /// @notice `keccak256(R)` of the entry over the stored (packed, P46) `R`, read from its op blob (0 = unknown).
-    function _transferCiphertextHashBody(bytes32 entryRef) internal view returns (bytes32) {
+    function _transferCiphertextHashBody(bytes32 entryRef) internal view virtual returns (bytes32) {
         return PqzCore.ciphertextHash(entryRef);
     }
 
     /// @notice The raw entry: `R` (BUNDLE), `keccak256(R) ‖ memo` (commit-reveal), empty (unknown).
-    function _transferEntryBody(bytes32 entryRef) internal view returns (bytes memory) {
+    function _transferEntryBody(bytes32 entryRef) internal view virtual returns (bytes memory) {
         PqzCore.PqzStorage storage s = PqzCore.$();
         address p = s.entryPtr[entryRef];
         if (p == address(0)) return "";

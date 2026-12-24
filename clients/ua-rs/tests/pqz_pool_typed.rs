@@ -232,6 +232,10 @@ fn typehash_rows() {
             if r["ctxSource"] != "call" || !r["args"].is_object() {
                 continue;
             }
+            if r["entry"] == "mtxPoolPayWithTax" {
+                no_builder_yet(&r["args"]);
+                continue;
+            }
             let name = ctx_struct(r["relation"].as_str().unwrap());
             let td = pqz_pool_typed_data(name, &arr(&tk["address"]), chain, &uid, &r["args"]);
             let ctx = td.unwrap().struct_hash().unwrap();

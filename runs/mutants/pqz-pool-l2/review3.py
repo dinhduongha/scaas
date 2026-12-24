@@ -45,7 +45,7 @@ MUTANTS = [
     m(
         "release-pin-too-small",
         PINS,
-        '"pqz_pool_release_rest_standard": 9700387',
+        '"pqz_pool_release_rest_standard": 9700552',
         '"pqz_pool_release_rest_standard": 9692000',
     ),
     t("measure-without-the-linkless-token", '        _all(2, "kind 12, CHAIN_DERIVED, no link");\n', ""),

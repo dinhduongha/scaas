@@ -242,7 +242,7 @@ library PqzTaxLib {
 
     /// @dev `u8(role) ‖ envelope ‖ be8(kemVersion)` of a present envelope: its length, a `payId`, a version the registry holds.
     function _envelope(address registry, uint8 role, bytes32 ua, bytes calldata x, uint64 version, bytes32 payId)
-        private
+        internal
         view
         returns (bytes memory)
     {
@@ -553,7 +553,8 @@ library PqzTaxLib {
     /// @notice The record of `blob` with the auditor of the landing, `part` 0 for a blob of any other op.
     function blobRecord(address blob) public view returns (IPqzTaxedPayment.TaxedBlobView memory v) {
         PqzCore.TaxedBlob memory r = PqzCore.$().taxedBlobs[blob];
-        (v.part, v.opening, v.auditorOn, v.feeLeg) = (r.part, r.opening, r.auditorOn, r.feeLeg);
+        (v.part, v.opening, v.auditorOn, v.feeLeg) = (r.part & PqzCore.PART, r.opening, r.auditorOn, r.feeLeg);
+        (v.pool, v.feeShared) = (r.part & PqzCore.PART_POOL != 0, r.part & PqzCore.PART_FEE_SHARED != 0);
         (v.envelope0, v.envelope1, v.sealedRef) = (r.envelope0, r.envelope1, r.sealedRef);
         (v.taxClass, v.auditorEpoch, v.other) = (r.taxClass, r.auditorEpoch, r.other);
         if (r.auditorOn) v.auditorUA = PqzCore.auditorAt(r.auditorEpoch);
