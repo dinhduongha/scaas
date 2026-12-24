@@ -37,7 +37,7 @@ contract PoolDepositHiddenTest is PoolEntryBase {
     /// Row 0's whole call (`gasTotalUsed`, the token's first deposit, bundle mode), measured. §10's estimate beside it:
     /// ≈ 7.52 M regular (transfer 3.98, Schnorr 0.15, verify 0.49, Σ 0.08, PoK 0.06, insert 2.69, ...) + ≈ 2.6 M state
     /// ≈ 10.1 M; the token's first deposit ≈ 13.5 M.
-    uint256 constant GAS_DEPOSIT_HIDDEN = 6_058_774; // Task 18b: 6,059,419 -> 6,058,774 (the record's word, one store of four)
+    uint256 constant GAS_DEPOSIT_HIDDEN = 6_058_752; // pqz-tax: 6,058,774 -> 6,058,752
     uint64 constant SANCTIONED = 1 << 16;
     /// `scaas.zether`'s namespace root (`namespaces.json` `.zether.root`)
     uint256 constant ZETHER_ROOT = 0xd1eef6cbeb7b383e0a92b3cb723053d5c39c76707d89da6b14ff91b83198ce00;
