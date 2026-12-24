@@ -187,7 +187,7 @@ pub use pairing::{FrostSession, Musig2Session};
 pub use policy::{
     fee_due, scaas_bls_multi_message, scaas_purpose, sign_auditor_consent_native, sign_scaas,
     sign_scaas_bls_multi, sign_scaas_member, sign_typed_by, AllowAnyTypedData, AllowRow,
-    DecodedCall, Expect, Invalidate, PqzPoolPayee, PqzPoolRagequitPayout, SubjectKey,
+    DecodedCall, Expect, Invalidate, OwnShield, PqzPoolPayee, PqzPoolRagequitPayout, SubjectKey,
 };
 #[cfg(all(feature = "zether", feature = "vectors"))]
 pub use pool::vectors_deposit_hidden_row;

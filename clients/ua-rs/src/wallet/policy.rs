@@ -10,7 +10,7 @@
 //! the standard digest of the values as supplied (no canonical step). The ports read the same `sign.json` `policy` rows as
 //! clientkeys. `now` is an input (no clock inside `ua-rs`; wasm32 has none). UNAUDITED.
 use super::eip712::{
-    self, eip712_digest, from_hex, liquidity_order_typed_data, op_row, op_types,
+    self, eip712_digest, encode_atom, from_hex, liquidity_order_typed_data, op_row, op_types,
     pqz_pool_typed_data, scaas_typed_data, to_hex, typed_data_of, u256_add, u256_dec, u256_div,
     u256_from, u256_mul_add, u256_to_dec, Erc7739Wallet, Fields, TypedData, U256, ZERO_ADDRESS,
 };
@@ -827,8 +827,9 @@ pub fn sign_scaas(
 /// digest instead, as [`super::UaKey::sign_member`] signs a caller's structure message. `PolicyRefused` or `Argument`, nothing
 /// signed: what `sign_scaas` refuses for a UA key (a taxed payment is signed by `facade::pqz::TaxTerms`), and a debit's
 /// `PqzAuth` unless it is of a token without the opening in this build's set, and every `PqzRollOver`, which only a token with the
-/// opening takes: a member signs those from the operator's proposal container (MOK-0007: `pqz3k::RollProposal`; MOK-0010, not
-/// built).
+/// opening takes: a member signs those from the operator's proposal container (MOK-0007: `pqz3k::RollProposal`; MOK-0010:
+/// `pqz3k::DebitProposal`). `own_shield`: what the caller read of the token, for a shield to the group's own UA; without it, or
+/// with a [`OwnShield::Opening`] of another group, chain or token, `Argument` (MOK-0003).
 #[allow(clippy::too_many_arguments)]
 pub fn sign_scaas_member(
     first: &[u8],
@@ -838,11 +839,13 @@ pub fn sign_scaas_member(
     slot: &super::Slot,
     td: &TypedData,
     expect: &Expect,
+    own_shield: Option<&OwnShield>,
 ) -> Result<crate::ua_portable::MemberSig> {
     if matches!(expect, Expect::Any(_) | Expect::Erc7739 { .. })
         || pool_struct(td)
         || (td.primary_type() == "PqzAuth" && !debit_without_opening(td))
         || td.primary_type() == "PqzRollOver"
+        || !own_shield_read(first, td, own_shield)?
     {
         return Err(Error::Argument);
     }
@@ -857,6 +860,39 @@ pub fn sign_scaas_member(
         None,
         slot,
     )
+}
+
+/// What a cosigner's wallet read of the token a shield to the group's own UA goes to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OwnShield {
+    /// The token has no sealed opening.
+    NoOpening,
+    /// It has: the group's current record takes the shield. The person was shown [`crate::pqz3k::GroupShield::notice`].
+    #[cfg(feature = "pqz")]
+    Opening(crate::pqz3k::GroupShield),
+}
+
+/// Whether `td` is no shield to the UA of `first`, or `read` answers for it.
+fn own_shield_read(first: &[u8], td: &TypedData, read: Option<&OwnShield>) -> Result<bool> {
+    // `WrapShield` is an address's own: no `msig` signs it
+    if td.primary_type() != "UAShield" {
+        return Ok(true);
+    }
+    let ua = crate::derive_ua(0x0120, first, false)?;
+    if encode_atom("bytes32", td.message().get("toUA"))? != ua {
+        return Ok(true);
+    }
+    match read {
+        None => Ok(false),
+        Some(OwnShield::NoOpening) => Ok(true),
+        #[cfg(feature = "pqz")]
+        Some(OwnShield::Opening(g)) => {
+            let word = |ty, k| encode_atom(ty, td.domain().get(k));
+            Ok(g.ua == ua
+                && word("bytes32", "salt")? == g.chain_uid
+                && word("address", "verifyingContract")?.ends_with(&g.token))
+        }
+    }
 }
 
 /// Whether the `PqzAuth` `td` is of a relation without the opening, by its `psid`: this build's set only, so another set's id and,

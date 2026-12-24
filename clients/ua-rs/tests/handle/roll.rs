@@ -14,7 +14,7 @@ use scaas_ua::wallet::{
 };
 use std::sync::atomic::{AtomicU32, Ordering};
 
-const TOKEN: [u8; 32] = {
+pub(super) const TOKEN: [u8; 32] = {
     let mut w = [0u8; 32];
     (w[9], w[7], w[6]) = (1, 1, 1); // OFFCHAIN, its own key, the opening
     w
@@ -197,7 +197,7 @@ fn roll_proposed_from_own_outcomes() {
 }
 
 /// A member's key that counts its uses.
-struct Counted<'a>(&'a UaKey, AtomicU32);
+pub(super) struct Counted<'a>(pub(super) &'a UaKey, pub(super) AtomicU32);
 impl Signer for Counted<'_> {
     fn key_ref(&self) -> scaas_ua::wallet::KeyRef {
         self.0.key_ref()

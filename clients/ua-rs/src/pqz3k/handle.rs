@@ -29,7 +29,9 @@ use zeroize::Zeroizing;
 mod debit;
 mod held;
 mod propose;
+mod propose_debit;
 mod roll;
+mod shield;
 mod sign;
 mod tax;
 pub use debit::{Action, DebitShown, DebitTerms, ProvenDebit, Unwrap};
@@ -39,7 +41,12 @@ pub use propose::{
     RollProposal, RollProposalShown, RollRead, MARKS_ARE_PERMANENT, OUTCOMES_NOT_CHECKED_HERE,
     PURPOSE_ROLL_OVER,
 };
+pub use propose_debit::{
+    DebitAsked, DebitProposal, DebitProposalShown, DebitRead, MIGRATION_EMPTIES_ON_WORD,
+    NEW_KEY_ON_WORD, PURPOSE_DEBIT,
+};
 pub use roll::{RollEntry, RollOver, RollShown};
+pub use shield::{GroupShield, SHIELD_KEY_ON_WORD};
 pub(crate) use sign::single_key_of;
 pub use tax::{LegKeys, TaxAudited, TaxChecked, TaxCredit};
 
@@ -95,7 +102,7 @@ pub enum Refused {
     /// A skip that is not reproduced at a finalized block with strict-majority reads (Fable P2-1): no mark. An `msig` reader's
     /// record without strict-majority reads: no keys of it.
     Unconfirmed,
-    /// The recipient's verified record is an `msig`'s: no wallet can open what is sealed to it yet (owner 2026-12-23).
+    /// A credited party of a taxed payment is an `msig`: no wallet can open what is sealed to it there yet (owner 2026-12-23).
     MsigRecipient,
     /// The amount with its fees is above the balance of the debit's `T`. Nothing drawn, nothing sealed.
     Balance,
@@ -107,6 +114,9 @@ pub enum Refused {
     NotThisUa,
     /// The token has no sealed opening: it takes no signed rollover (CTR-PQZ-0041).
     NoOpening,
+    /// The proposed debit is not what this wallet rebuilds from its own reads, its proof does not verify, or its leg seed is missing or
+    /// not the leg's: one refusal for all (MOK-0010). Nothing signed.
+    Proposal,
     /// The group's record read is not its current one: no value of the group goes under it.
     NotCurrent,
     /// The registration proof of the group's current version is not stored: no value of the group goes under it.

@@ -180,6 +180,12 @@ pub(crate) fn may_credit(
     held(store, &r.pqz_key_hash)
         .map_err(Refused::Wallet)?
         .admits(r)?;
+    landing(r, write)
+}
+
+/// Whether the group's own value may land under `r`'s version: the current one, its proof stored; for a shield no later one
+/// registered.
+pub(super) fn landing(r: &GroupRecord, write: GroupWrite) -> Result<(), Refused> {
     if r.version != r.current {
         return Err(Refused::NotCurrent);
     }

@@ -1293,8 +1293,14 @@ the bindings not built; UNAUDITED. Mandatory in `clientkeys`, `ua-rs` (the only 
   - **The rollover** (`sign_roll_over`) takes, for each index it rolls or marks, the outcome this handle's `check` gave: an
     accepted, TRIVIAL or already marked entry is rolled, a mark needs this handle's own skip. Marks are signed only from reads
     of a finalized block under the strict-majority option. The caller names `n` and the marks; nothing here estimates gas.
-  - **Refused by name:** an `msig` as the recipient (`MsigRecipient`) or the signer (`MsigSigner`) on an opening token, until
-    [MOK-0011](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0011) is built; an `msig` auditor is sealed to.
+  - **An `msig` holder** ([MOK-0009, MOK-0010](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0009)): the operator's
+    handle proves; `propose_debit` puts what goes on chain in a container signed by its own UA key, with the leg seed of a hidden
+    leg, one to each cosigner in force. A cosigner's `DebitProposal` uses no secret of the group: it rebuilds the statement from its
+    own agreed reads, verifies the proof, checks the amount and the openings from the leg seed, shows every term, then signs its
+    slot; any difference is one refusal. That the credits folded in are good is the proposer's word, and it is shown so. A
+    migration (`prove_migration`) goes only to a current version whose key the operator holds; a shield to the group's own UA is
+    signed by a cosigner only over its own read (`GroupShield`). `sign_debit` refuses an `msig`'s key (`MsigSigner`). An `msig` is
+    sealed to as a recipient and as an auditor; a taxed payment still refuses it as a credited party (`MsigRecipient`).
 - <a id="pqz-wallet-wasm"></a>**The browser wallet's check** (TODO 3zf, owner 2026-11-15). Status: **BUILT**, **UNAUDITED**. A
   browser wallet holds an opening token through the wallet module: `pqz-core/ffi/wallet-wasm` (pqz-ffi
   `opening::check_recipient` / `check_auditor` in wasm32, one module per parameter set, built by its `build.sh`; no built `.wasm`

@@ -40,6 +40,8 @@ pub struct ReaderKeys {
     version: u64,
     pub(crate) pk: Box<[u8; PK_BYTES]>,
     kem_pk: Vec<u8>,
+    /// Whether a strict majority of nodes gave the record.
+    agreed: bool,
 }
 
 impl ReaderKeys {
@@ -73,6 +75,7 @@ impl ReaderKeys {
                     .map_err(|_| Refused::Input("a reader's PQZ key"))?,
             ),
             kem_pk: k.open_kem.to_vec(),
+            agreed: r.reads.strict_majority,
         })
     }
 
@@ -82,8 +85,11 @@ impl ReaderKeys {
     pub fn version(&self) -> u64 {
         self.version
     }
-    pub(super) fn is_msig(&self) -> bool {
-        self.kind == MSIG
+    pub(super) fn agreed(&self) -> bool {
+        self.agreed
+    }
+    pub(super) fn open_kem_hash(&self) -> [u8; 32] {
+        crate::keccak(&[&self.kem_pk])
     }
     /// Whether the record is of `scope` (zero: `offchain-shared`) on `chain_uid`.
     pub(super) fn is_in(&self, chain_uid: &[u8; 32], scope: &[u8; 20]) -> bool {
@@ -121,6 +127,7 @@ impl ReaderKeys {
             version,
             pk,
             kem_pk,
+            agreed: true,
         }
     }
 }

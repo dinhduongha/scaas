@@ -13,6 +13,7 @@ use crate::wallet::{
 };
 use crate::Domain;
 use serde_json::{json, Value};
+use zeroize::Zeroizing;
 
 /// The purpose of a rollover's proposal container.
 pub const PURPOSE_ROLL_OVER: &str = "scaas/pqz-roll-over/v1";
@@ -72,25 +73,102 @@ impl PqzKeyHandle {
         to: &[[u8; 32]],
         sender: &UaKey,
     ) -> Result<Vec<SealedContainer>, Refused> {
+        self.propose(PURPOSE_ROLL_OVER, g, inner, to, sender, || {
+            let m = self.roll_message(r, shown)?;
+            Ok(json!({"v": 1, "token": to_hex(&r.token), "chainId": r.chain_id, "message": m}))
+        })
+    }
+
+    /// `payload` in one container of `purpose` to each of `to`, signed by `sender`, for the group of `g`: every read is agreed, `sender`
+    /// is listed and each of `to` a cosigner whose KEM record passes its check, before `payload` runs.
+    pub(super) fn propose(
+        &self,
+        purpose: &str,
+        g: &GroupRead,
+        inner: &[GroupRead],
+        to: &[[u8; 32]],
+        sender: &UaKey,
+        payload: impl FnOnce() -> Result<Value, Refused>,
+    ) -> Result<Vec<SealedContainer>, Refused> {
+        self.live()?;
         if !self.group || g.ua != self.ua || g.registry.chain_uid != self.chain_uid {
             return Err(Refused::NotThisHandle);
         }
-        let m = self.roll_message(r, shown)?;
-        let payload =
-            json!({"v": 1, "token": to_hex(&r.token), "chainId": r.chain_id, "message": m});
-        let seal = || -> crate::wallet::Result<Vec<_>> {
+        let recipients = || -> crate::wallet::Result<Vec<_>> {
             one_store(self.secret.store_id(), sender.wallet_store())?;
             listed(&g.in_force()?, &sender.ua().ok_or(Error::Argument)?)?;
-            let to = to.iter().map(|u| cosigner(g, inner, u));
-            let to = to.collect::<crate::wallet::Result<Vec<_>>>()?;
+            to.iter().map(|u| cosigner(g, inner, u)).collect()
+        };
+        let to = recipients().map_err(Refused::Wallet)?;
+        let mut v = payload()?;
+        let pt = Zeroizing::new(v.to_string());
+        bounded::wipe(&mut v);
+        let seal = || -> crate::wallet::Result<Vec<_>> {
             let (by, at) = (ContainerSigner::Key(sender), now()?);
-            let pt = payload.to_string();
             to.iter()
-                .map(|to| seal_container(to, PURPOSE_ROLL_OVER, &by, at, pt.as_bytes(), None))
+                .map(|to| seal_container(to, purpose, &by, at, pt.as_bytes(), None))
                 .collect()
         };
         seal().map_err(Refused::Wallet)
     }
+}
+
+/// The payload of the proposal in `c`, sealed to `kk`, whose signer the agreed read `g` lists (`ReadNotAgreed`, `NotListedMember`).
+pub(super) fn opened(
+    kk: &KemKeyPair,
+    c: &SealedContainer,
+    g: &GroupRead,
+    purpose: &str,
+    (max, depth): (usize, usize),
+) -> Result<Value, Refused> {
+    let open = || {
+        listed(&g.in_force()?, &c.sender_ua)?;
+        let pt = open_from(kk, c, purpose, &c.sender_ua)?;
+        bounded::json(&pt, max, depth)
+    };
+    open().map_err(Refused::Wallet)
+}
+
+/// `slot`'s signature of `td` for the group of `group`, whose structure is that read's; `first` its first structure, `inner` the
+/// first structure and `inner_reads` the read of a member that is itself an `msig`; `domain` the registry's, for a native
+/// member (as [`msig_slot_sig_current`]).
+pub(super) fn cosign(
+    group: &GroupRead,
+    td: &TypedData,
+    first: &[u8],
+    inner: &Inner,
+    inner_reads: &[GroupRead],
+    domain: Option<&Domain>,
+    slot: &Slot,
+) -> Result<MemberSig, Refused> {
+    let sign = || -> crate::wallet::Result<MemberSig> {
+        if crate::derive_ua(0x0120, first, false)? != group.ua {
+            return Err(Error::Argument);
+        }
+        let registry = group.registry;
+        let of = |g: &&GroupRead| g.registry == registry && g.reads.strict_majority;
+        let current = |id: [u8; 32], _: Option<u64>| {
+            let mut all = core::iter::once(group).chain(inner_reads).filter(of);
+            let g = all.find(|g| g.ua == id && g.version > 0)?;
+            Some((g.structure.to_vec(), g.enabled, g.version))
+        };
+        // an `msig` in a slot is judged on an agreed read, never on its first structure for want of one
+        if let Slot::Msig { index, .. } = slot {
+            let s = crate::ua_portable::MsigStructure::from_key_data(group.structure)?;
+            let id = s
+                .members
+                .get(usize::from(*index))
+                .ok_or(Error::Argument)?
+                .id;
+            let read = inner_reads.iter().filter(of).find(|g| g.ua == id);
+            read.ok_or(Error::ReadNotAgreed)?;
+        }
+        let (purpose, digest) = (scaas_purpose(td)?, td.digest()?);
+        msig_slot_sig_current(
+            first, &current, inner, &purpose, &digest, domain, None, slot,
+        )
+    };
+    sign().map_err(Refused::Wallet)
 }
 
 impl<'a> RollProposal<'a> {
@@ -105,16 +183,11 @@ impl<'a> RollProposal<'a> {
         g: &GroupRead<'a>,
         read: &RollRead,
     ) -> Result<Self, Refused> {
-        let open = || {
-            listed(&g.in_force()?, &c.sender_ua)?;
-            open_from(kk, c, PURPOSE_ROLL_OVER, &c.sender_ua)
-        };
-        let pt = open().map_err(Refused::Wallet)?;
+        let v = opened(kk, c, g, PURPOSE_ROLL_OVER, (PAYLOAD_JSON, PAYLOAD_DEPTH))?;
         if !read.reads.strict_majority {
             return Err(Refused::Unconfirmed);
         }
         opening_token(&read.token_slot0)?;
-        let v = bounded::json(&pt, PAYLOAD_JSON, PAYLOAD_DEPTH).map_err(Refused::Wallet)?;
         let (n, marks, valid_until_block) =
             asked(&v).ok_or(Refused::Input("the proposal's fields"))?;
         let r = RollOver {
@@ -164,9 +237,7 @@ impl<'a> RollProposal<'a> {
         &self.shown
     }
 
-    /// `slot`'s signature of the proposed `PqzRollOver`, once `shown` is what the wallet showed (`NotShown`). The group's structure is
-    /// the read's; `first` its first structure, `inner` the first structure and `inner_reads` the read of a member that is
-    /// itself an `msig`; `domain` the registry's, for a native member (as [`msig_slot_sig_current`]).
+    /// `slot`'s signature of the proposed `PqzRollOver`, once `shown` is what the wallet showed (`NotShown`); the rest as [`cosign`].
     pub fn sign(
         &self,
         shown: &RollProposalShown,
@@ -179,34 +250,15 @@ impl<'a> RollProposal<'a> {
         if *shown != self.shown {
             return Err(Refused::NotShown);
         }
-        let sign = || -> crate::wallet::Result<MemberSig> {
-            if crate::derive_ua(0x0120, first, false)? != self.group.ua {
-                return Err(Error::Argument);
-            }
-            let registry = self.group.registry;
-            let of = |g: &&GroupRead| g.registry == registry && g.reads.strict_majority;
-            let current = |id: [u8; 32], _: Option<u64>| {
-                let mut all = core::iter::once(&self.group).chain(inner_reads).filter(of);
-                let g = all.find(|g| g.ua == id && g.version > 0)?;
-                Some((g.structure.to_vec(), g.enabled, g.version))
-            };
-            // an `msig` in a slot is judged on an agreed read, never on its first structure for want of one
-            if let Slot::Msig { index, .. } = slot {
-                let s = crate::ua_portable::MsigStructure::from_key_data(self.group.structure)?;
-                let id = s
-                    .members
-                    .get(usize::from(*index))
-                    .ok_or(Error::Argument)?
-                    .id;
-                let read = inner_reads.iter().filter(of).find(|g| g.ua == id);
-                read.ok_or(Error::ReadNotAgreed)?;
-            }
-            let (purpose, digest) = (scaas_purpose(&self.td)?, self.td.digest()?);
-            msig_slot_sig_current(
-                first, &current, inner, &purpose, &digest, domain, None, slot,
-            )
-        };
-        sign().map_err(Refused::Wallet)
+        cosign(
+            &self.group,
+            &self.td,
+            first,
+            inner,
+            inner_reads,
+            domain,
+            slot,
+        )
     }
 }
 

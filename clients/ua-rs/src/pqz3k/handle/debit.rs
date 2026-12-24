@@ -7,7 +7,7 @@
 //! transaction may be refused by the token when the key version, the account or the verifier fee moved since the reads: build
 //! it again, never sign it again. UNAUDITED.
 use super::super::ReaderKeys;
-use super::{Debit, PqzKeyHandle, Refused, NOT_CHECKED};
+use super::{may_credit, Debit, GroupRecord, GroupWrite, PqzKeyHandle, Refused, NOT_CHECKED};
 use crate::facade::pqz::opening::{self, Proven, Sender};
 use crate::facade::pqz::{Draw, Header, Mode};
 use crate::wallet::Error;
@@ -131,7 +131,7 @@ impl PqzKeyHandle {
 
     /// The cut of a proven debit: the end of its window, which starts at `p_last` and has no gap (`Window`: the token sums every
     /// entry below the cut, so a proof over fewer is of another `T`).
-    fn cut(d: &Debit, p_last: u64) -> Result<u64, Refused> {
+    pub(super) fn cut(d: &Debit, p_last: u64) -> Result<u64, Refused> {
         d.window
             .iter()
             .try_fold(p_last, |at, e| {
@@ -144,7 +144,7 @@ impl PqzKeyHandle {
     /// holder; `mode` the token's `disclosureMode`. To the holder's own UA from a handle of a stale key version it is the
     /// migration to the current one.
     ///
-    /// Refused before the seed is used: a recipient whose record is an `msig`'s (`MsigRecipient`), a reader's record of another
+    /// Refused before the seed is used: a group's own UA as the recipient ([`Self::prove_migration`]), a reader's record of another
     /// chain or scope than the handle's (`NotThisHandle`), two equal keys, a window that has a gap or does not start at
     /// `p_last`, and all that [`Self::gate`] refuses. Refused before a salt is drawn or anything is sealed: `Balance`, the amount
     /// with its fees above the balance. `Wallet`: a failed generator (`Rng`), the process's sealer (`PqzSeedReused`,
@@ -160,6 +160,42 @@ impl PqzKeyHandle {
         mode: Mode,
     ) -> Result<ProvenDebit, Refused> {
         self.live()?;
+        if self.group && to.ua() == self.ua {
+            return Err(Refused::Input(
+                "a group's migration names its new version's record",
+            ));
+        }
+        let draw = Draw::os().map_err(Refused::Wallet)?;
+        self.transfer(d, terms, to, auditor, amount, mode, &draw, None)
+    }
+
+    /// The migration of a group (MOK-0013): op 1 from this handle's key version to the group's own version `new`, whose keys are
+    /// `to`'s. Refused as [`Self::prove_transfer`], and before the seed is used: `NotThisHandle` unless `new` is the record of
+    /// `to`, and what [`crate::wallet::Wallet::may_credit_group`] refuses a migration to `new` (MOK-0003): a version whose key this
+    /// wallet does not hold, not the current one, or whose proof is not stored.
+    #[allow(clippy::too_many_arguments)]
+    pub fn prove_migration(
+        &self,
+        d: &Debit,
+        terms: &DebitTerms,
+        to: &ReaderKeys,
+        auditor: Option<&ReaderKeys>,
+        amount: u64,
+        mode: Mode,
+        new: &GroupRecord,
+    ) -> Result<ProvenDebit, Refused> {
+        self.live()?;
+        let hash = crate::key_hash_of(crate::PQZ_SCHEME, &to.pk[..])
+            .map_err(|e| Refused::Wallet(e.into()))?;
+        let own = self.group
+            && (to.ua(), new.ua) == (self.ua, self.ua)
+            && new.version == to.version()
+            && Some(new.pqz_key_hash) == hash
+            && new.open_kem_hash == to.open_kem_hash();
+        if !own {
+            return Err(Refused::NotThisHandle);
+        }
+        may_credit(self.secret.store(), new, GroupWrite::Migration)?;
         let draw = Draw::os().map_err(Refused::Wallet)?;
         self.transfer(d, terms, to, auditor, amount, mode, &draw, None)
     }
@@ -256,9 +292,6 @@ impl PqzKeyHandle {
         row: Option<&[Word; 20]>,
     ) -> Result<ProvenDebit, Refused> {
         self.live()?;
-        if to.is_msig() {
-            return Err(Refused::MsigRecipient);
-        }
         let readers = || core::iter::once(to).chain(auditor);
         if !readers().all(|r| r.is_in(&self.chain_uid, &self.scope)) {
             return Err(Refused::NotThisHandle);

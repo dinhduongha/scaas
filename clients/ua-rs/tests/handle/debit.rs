@@ -20,25 +20,26 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 const ALICE: &str =
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
-const BOB: &str = "legal winner thank year wave sausage worth useful legal winner thank yellow";
-const AUDITOR: &str =
+pub(super) const BOB: &str =
+    "legal winner thank year wave sausage worth useful legal winner thank yellow";
+pub(super) const AUDITOR: &str =
     "letter advice cage absurd amount doctor acoustic avoid letter advice cage above";
 const CU: [u8; 32] = [0xC5; 32];
 const T1: [u8; 20] = [0xa1; 20];
 /// ml-dsa-65, a PQZ holder kind.
-const KIND: u16 = 0x0131;
+pub(super) const KIND: u16 = 0x0131;
 
 fn derive_ua(kind: u16, key_data: &[u8]) -> [u8; 32] {
     scaas_ua::derive_ua(kind, key_data, false).unwrap()
 }
 
 /// A single-key holder: its wallet, its UA key and that key's UA.
-struct Who {
-    w: Wallet,
-    key: UaKey,
-    ua: [u8; 32],
+pub(super) struct Who {
+    pub(super) w: Wallet,
+    pub(super) key: UaKey,
+    pub(super) ua: [u8; 32],
 }
-fn who(words: &str) -> Who {
+pub(super) fn who(words: &str) -> Who {
     unlock();
     let w = Wallet::from_mnemonic(words, "").unwrap();
     let key = w.ua_key(KIND, 0, 0).unwrap();
@@ -46,7 +47,7 @@ fn who(words: &str) -> Who {
     Who { w, key, ua }
 }
 impl Who {
-    fn at(&self, token: Option<[u8; 20]>, version: u64) -> PqzKeyHandle {
+    pub(super) fn at(&self, token: Option<[u8; 20]>, version: u64) -> PqzKeyHandle {
         self.w
             .pqz_scoped_key(&scope(self.ua, CU, token, version))
             .unwrap()
@@ -56,6 +57,9 @@ impl Who {
         self.read(&record(h, &h.pk(), &h.open_kem_pk()))
     }
     fn read(&self, rec: &ScopedKeyRecord) -> ReaderKeys {
+        self.read_at(rec, READ1)
+    }
+    pub(super) fn read_at(&self, rec: &ScopedKeyRecord, reads: Reads) -> ReaderKeys {
         ReaderKeys::verified(&ReaderRecord {
             ua: self.ua,
             kind: KIND,
@@ -65,7 +69,7 @@ impl Who {
             members: &|_| None,
             at: &|_, _| None,
             accepted: None,
-            reads: READ1,
+            reads,
         })
         .unwrap()
     }
@@ -76,7 +80,7 @@ impl Who {
             .signature
     }
 }
-fn record<'a>(h: &PqzKeyHandle, pk: &'a [u8], kem: &'a [u8]) -> ScopedKeyRecord<'a> {
+pub(super) fn record<'a>(h: &PqzKeyHandle, pk: &'a [u8], kem: &'a [u8]) -> ScopedKeyRecord<'a> {
     ScopedKeyRecord {
         scope: h.scope(),
         chain_uid: CU,
@@ -87,7 +91,7 @@ fn record<'a>(h: &PqzKeyHandle, pk: &'a [u8], kem: &'a [u8]) -> ScopedKeyRecord<
         valid_until_block: 1000,
     }
 }
-fn digest(ua: &[u8; 32], r: &ScopedKeyRecord) -> [u8; 32] {
+pub(super) fn digest(ua: &[u8; 32], r: &ScopedKeyRecord) -> [u8; 32] {
     pqz3k::scoped_key_record_digest(
         ua,
         if r.scope == [0; 20] { 2 } else { 3 },
@@ -106,7 +110,7 @@ fn digest(ua: &[u8; 32], r: &ScopedKeyRecord) -> [u8; 32] {
 }
 
 /// A direct debit at counter `ctr` from the cut `p_last`: fee word 5 (3 to the verifier, 2 to a beneficiary).
-fn terms(ctr: u64, p_last: u64) -> DebitTerms {
+pub(super) fn terms(ctr: u64, p_last: u64) -> DebitTerms {
     DebitTerms {
         chain_id: 22779,
         registry: [0x4e; 20],
@@ -120,12 +124,12 @@ fn terms(ctr: u64, p_last: u64) -> DebitTerms {
     }
 }
 /// A window of the one TRIVIAL entry of 100 at index 0.
-fn hundred(token: [u8; 20]) -> [WindowEntry<'static>; 1] {
+pub(super) fn hundred(token: [u8; 20]) -> [WindowEntry<'static>; 1] {
     [we(token, 0, TRIVIAL, None, None)]
 }
 
 /// Every counter a refusal must leave as it was: the handle's seed uses, this thread's prover calls and seals.
-fn counters(h: &PqzKeyHandle) -> (u32, usize, usize) {
+pub(super) fn counters(h: &PqzKeyHandle) -> (u32, usize, usize) {
     #[cfg(feature = "vectors")]
     return (
         h.secret_loads(),
@@ -136,10 +140,10 @@ fn counters(h: &PqzKeyHandle) -> (u32, usize, usize) {
     (h.secret_loads(), 0, 0)
 }
 
-fn verifies(b: &ProvenDebit) -> bool {
+pub(super) fn verifies(b: &ProvenDebit) -> bool {
     pqzl::verify_fast(b.op(), b.stmt(), b.proof()).unwrap()
 }
-fn parsed(b: &ProvenDebit) -> st::Debit<'_> {
+pub(super) fn parsed(b: &ProvenDebit) -> st::Debit<'_> {
     match st::parse(b.op(), b.stmt()).unwrap() {
         Stmt::Debit(d) => d,
         _ => panic!("a debit"),
@@ -161,7 +165,7 @@ fn blob(b: &ProvenDebit, kv: &[u64]) -> Vec<u8> {
     code_of(&d.header[H_TO], kv, &leg)
 }
 /// The own part of `b` in the stored form.
-fn own_parts(b: &ProvenDebit) -> (Vec<u8>, Vec<u8>, [u8; 32]) {
+pub(super) fn own_parts(b: &ProvenDebit) -> (Vec<u8>, Vec<u8>, [u8; 32]) {
     let d = parsed(b);
     (op::pack(d.u_f.unwrap_or(d.u)), op::pack(d.v_f), b.own_tag())
 }
@@ -533,10 +537,10 @@ fn reader_keys_come_from_a_verified_record() {
     ));
 }
 
-/// An `msig` recipient is refused by its own error before a key is used or anything is sealed; its record from reads of one
-/// node is no reader at all. Controls: a single key as the recipient, and the same `msig` as the auditor, both build.
+/// MOK-0011: an `msig` is a recipient and an auditor like a single key, by the record its threshold signed; its record from reads
+/// of one node is no reader at all.
 #[test]
-fn an_msig_recipient_is_refused_an_msig_auditor_is_not() {
+fn msig_recipient_reaches_its_operator() {
     use scaas_ua::ua_portable::encode_member_sigs;
     use scaas_ua::wallet::{msig_sig, Slot};
     let (alice, bob, m) = (who(ALICE), who(BOB), who(AUDITOR));
@@ -579,22 +583,17 @@ fn an_msig_recipient_is_refused_an_msig_auditor_is_not() {
     let h = alice.at(token, 0);
     let single = bob.keys(&bob.at(token, 0));
     let (win, t) = (hundred(T1), terms(0, 0));
-    let before = counters(&h);
     let run = |to: &ReaderKeys, a: Option<&ReaderKeys>| {
         h.prove_transfer(&deb(T1, 0, None, &win), &t, to, a, 30, Mode::Hash)
     };
-    assert_eq!(run(&msig, None).err(), Some(Refused::MsigRecipient));
-    assert_eq!(
-        run(&msig, Some(&single)).err(),
-        Some(Refused::MsigRecipient)
-    );
-    assert_eq!(counters(&h), before);
-    assert!(verifies(
-        &run(&single, None).expect("control: a single key")
-    ));
-    assert!(verifies(
-        &run(&single, Some(&msig)).expect("control: the msig as the auditor")
-    ));
+    for (to, a) in [
+        (&single, None),
+        (&single, Some(&msig)),
+        (&msig, None),
+        (&msig, Some(&single)),
+    ] {
+        assert!(verifies(&run(to, a).unwrap()));
+    }
 }
 
 #[cfg(feature = "vectors")]

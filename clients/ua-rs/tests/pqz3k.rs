@@ -322,6 +322,8 @@ mod handle {
     mod debit;
     /// The key held for an `msig`'s record with the opening.
     mod held;
+    /// A group's debits: the proposal and the cosigner's checks.
+    mod propose_debit;
     /// A group's rollover and its marks.
     mod roll;
 

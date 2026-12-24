@@ -22,7 +22,7 @@ pub(super) const ON_T1: PqzHeldOpening = PqzHeldOpening {
     chain_uid: CU,
     token: Some(T1),
 };
-const REG: RegistryId = RegistryId {
+pub(super) const REG: RegistryId = RegistryId {
     chain_uid: CU,
     registry: [0x51; 20],
 };
@@ -38,7 +38,7 @@ pub(super) struct Member {
     pub(super) ua: [u8; 32],
     pub(super) record: KemRecord,
 }
-fn member() -> Member {
+pub(super) fn member() -> Member {
     let w = Wallet::generate().unwrap().0;
     let key = w.ua_key(0x0130, 0, 0).unwrap();
     let o = RegistrationOptions {
@@ -133,7 +133,7 @@ pub(super) fn read<R>(g: &Group, used: &[[u8; 32]], f: impl FnOnce(GroupRead) ->
         reads: READF,
     })
 }
-fn uas(g: &Group) -> Vec<[u8; 32]> {
+pub(super) fn uas(g: &Group) -> Vec<[u8; 32]> {
     g.m.iter().map(|m| m.ua).collect()
 }
 pub(super) fn draw(g: &Group, o: &PqzHeldOpening) -> HeldOpeningKey {
@@ -173,6 +173,7 @@ fn reseal(
     m.w.reseal_pqz_share(&m.kk, n, r, to, &m.key)
 }
 /// The manifest `m` opened from its vault, as an app does after a restart.
+#[cfg(feature = "vectors")]
 fn set_manifest(w: &Wallet, m: &Manifest) {
     let json = m.to_json();
     let v = Vault::vectors_seal(&w.vault_id().unwrap(), "manifest", json.as_bytes(), PASS).unwrap();
@@ -279,6 +280,7 @@ fn backup_for_members_in_force() {
 }
 
 /// Item 2: a name per backup of a key; the records stay within the wallet's half of a payload; a refusal by a recipient is noted.
+#[cfg(feature = "vectors")]
 #[test]
 fn backup_records_are_named_and_bounded() {
     let g = group(3);
@@ -351,6 +353,7 @@ fn backup_records_are_named_and_bounded() {
 }
 
 /// Item 3: kept only from a signer the wallet's own read lists beside itself; two bounds, each refused by name.
+#[cfg(feature = "vectors")]
 #[test]
 fn share_accepted_from_listed_signer() {
     let g = group(3);
@@ -557,7 +560,8 @@ fn reseal_refuses_unauthenticated_rebuilder() {
 }
 
 /// Item 4: the shares of one backup, by its name, rebuild the key for the record an agreed read shows and nothing else; the operator
-/// may be gone; the new operator checks a pending credit.
+/// may be gone; the new operator checks a pending credit and proves a debit.
+#[cfg(feature = "vectors")]
 #[test]
 fn rebuild_restores_the_key_of_its_record() {
     let g = group(3);
@@ -644,7 +648,11 @@ fn rebuild_restores_the_key_of_its_record() {
             assert_eq!(new.w.pqz_held_key(&used[0]).err(), Some(Error::Argument));
             let h = again.admit(&good).unwrap();
             let code = credit_to(&h, &g.ua, &CU, &T1, 0x1234, Plant::Honest, 1);
-            accepted(h.check(&credit(T1, 0, &code)), 0x1234);
+            let acc = accepted(h.check(&credit(T1, 0, &code)), 0x1234);
+            let win = [we(T1, 0, SLOT, Some(&code), Some(&acc))];
+            let t = super::debit::terms(0, 0);
+            let b = h.prove_refresh(&deb(T1, 0, None, &win), &t).unwrap();
+            assert!(super::debit::verifies(&b));
         });
     }
     // MOK-0004: a member that only kept and sealed on a share holds no key of the group

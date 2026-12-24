@@ -1971,6 +1971,7 @@ fn a_member_signs_the_struct_it_is_shown() {
             s,
             td,
             e,
+            None,
         )
     };
     let got: Vec<MemberSig> = slots
