@@ -777,7 +777,8 @@ on a PQZ token, `zether-pool` (1) on a Zether token. No new family, record type 
 - **Reading.** The recipient decapsulates, opens, and recomputes
   `keccak256("scaas.pay.meta.v3" ‖ salt ‖ keccak256(abi.encode(payNo, false, uint16(0), bytes(""))))`, the
   `metaPayId` of PTX-0010 with `save = false`, `schema = 0` and an empty body; it accepts `payNo` only when that
-  equals the block word `payId`. Any failure is "no envelope", with the same local handling whatever failed. Erasure
+  equals the block word `payId` and `salt` is not 0 (a builder refuses to seal a reference with a zero salt). Any
+  failure is "no envelope", with the same local handling whatever failed. Erasure
   by deleting the salt is lost for a payment that used an envelope, which is why it stays an opt-in.
 - **Accepted (owner 2026-12-22): one key, two exposures.** Whoever holds the KEM secret reads the pool deliveries and
   the envelopes, the holder of an exported view key of a tier that carries the KEM secret included (PQP-0126); the
@@ -833,8 +834,8 @@ with a group seed states its own).
 - **Reading.** Each reader first has the seed by its own built path, and reads nothing without it: the payee and
   the tax account's holder only after the holder check of their own credit has passed and its outcome is recorded
   (so the seed is the one the ciphertexts were made from; a skipped credit reads nothing); the auditor only after
-  the check of its own opening of the payment group has passed (the seed re-encrypts to its copies, CTR-PQZ-0040;
-  an unreadable opening reads nothing); the sender from its own `seed_enc`, once the blob's `ownTag` verifies,
+  the check of its own opening of the payment group has passed (its opening is the seed's, PTX-0022; a copy
+  without digits loses that leg alone and not the reference; an unreadable opening reads nothing); the sender from its own `seed_enc`, once the blob's `ownTag` verifies,
   with nothing to check. Then: derive the key, open, recompute the
   commitment as PTX-0011 and accept `payNo` only when it equals the block word `payId`. Any failure (the tag, the
   commitment, a length) is "no reference", handled locally and the same whatever failed.
@@ -862,10 +863,10 @@ with a group seed states its own).
 *Tests:* `envelope.json` section `groupRef` (seal, open, the recomputed `payId`; read by `clientkeys` and every
 `ua-*`); negatives beside the positive control, one change each: a changed `payId`, token, payee or chain fails to
 open; a plaintext committed to another `payId` is "no reference" (a mutant that skips the comparison turns it red);
-`ffi/tests/tax_groups.rs` **`fee_seed_does_not_open_sealedref`** (the key derived from `seed_grp(2)` fails, from
+`ffi/tests/tax_envelope.rs` **`fee_seed_does_not_open_sealedref`** (the key derived from `seed_grp(2)` fails, from
 `seed_grp(1)` opens; a mutant that derives the key from `seed_enc`'s fee group turns it red),
-`sealedref_key_per_payId` (two references under one seed: two
-keys), `sealedref_key_apart_from_seed_streams` (the key differs from the first 32 bytes of `Enc`'s stream at `ctr = 0` and from the coins of every role and leg under the same seed; the `Enc` and `opening.json` rows of that seed do not move; a mutant that takes the key from `Enc`'s stream turns it and the `groupRef` known answer red), `sealedref_same_seed_same_reference_same_bytes`, `sealedref_key_per_context` (another chain, token, payee, tax account or auditor, one each: another key); `ffi/tests/tax_guard.rs` `guard_sealedref_samePayId_otherPlaintext_refused` and `…_otherContext_refused` (`SeedReused`, nothing returned, beside the passing control); `PqzTax.t.sol` `test_sealedRef_length` (79 B and 81 B refused,
+`sealedref_key_per_pay_id` (another `payId` under one seed: another
+key), `sealedref_key_apart_from_seed_streams` (the key differs from the first 32 bytes of `Enc`'s stream at `ctr = 0` and from the coins of every role and leg under the same seed; the `Enc` and `opening.json` rows of that seed do not move; a mutant that takes the key from `Enc`'s stream turns it and the `groupRef` known answer red), `sealedref_same_seed_same_reference_same_bytes`, `sealedref_key_per_context` (another chain, token, payee, tax account or auditor, one each: another key), `guard_refuses_another_reference` (its cases `samePayId_otherPlaintext` and `otherContext`: the auditor, the payee, `payId`; each `SeedReused` beside the passing control, and the first payment builds again); `PqzTax.t.sol` `test_sealedRef_length` (79 B and 81 B refused,
 80 B lands), `test_sealedRef_withoutPayId`, `test_sealedRef_onRegistryKeyToken_refused`,
 `test_envelope_onOpeningToken_refused`, `test_sealedRef_inBlob`, `test_sealedRef_strippedByRelayer` (`AuthRejected`);
 `ua-rs` `tax_sealedref_failure_keeps_holder_check` (a garbage `sealedRef` beside a good credit: the credit is accepted,
@@ -1032,9 +1033,20 @@ the existing ids unchanged; a `PqzSet` test that the four ids of a set are pairw
   payee); for the auditor it is the group's number, 1 the payment group and 2 the fee group. The payee and the tax
   account are both role 0 on one seed; without the index two UAs with equal opening KEM key bytes would get one `kek`
   at nonce 0 under two `aad`. The recipient's check is the holder check (CLI-SGN-0051) on its own leg: re-derive the
-  group, re-encrypt, compare `u_g` and its `v` bytes; it never applies its PQZ secret to the credit. `memoHash` covers
-  every opening, as CTR-PQZ-0034's Change, over `O_payee ‖ O_tax ‖ [O_aud] ‖ [O_fee ‖ [O_audF]]`: the blob order, the payment
-  group's and then the fee group's.
+  group, re-encrypt, compare `u_g` and its `v` bytes; it never applies its PQZ secret to the credit. Its own opening must be
+  the seed's too (re-sealed from the seed, equal to the stored bytes). **With the auditor on** the recipient's check
+  also requires that the auditor's opening of the group is the seed's and that the auditor's copy of its own leg
+  carries the digits of its `v`. The other leg's `v`, opening and auditor copy do not decide it; the auditor's
+  opening does for both legs, and it has every copy of the group in its `aad`. An accepted reader of the payment
+  group also gets the other leg's digits when that `v` has digits, read after its own outcome and deciding nothing.
+  **The auditor's check** is of its own opening of the group: it opens, its seed gives `u_g`, and the opening
+  re-sealed from the seed equals the stored bytes; any of the three failing is `unreadable` for the whole group,
+  alike. Then it reads per leg: the digits of its copy, or none for a copy without digits, which loses that leg
+  alone (the seed and the other leg still read); and whether the recipient's part of that leg is good (its `v` has
+  the copy's digits and its opening is the seed's), for the auditor's own report, never sent. The auditor's PQZ
+  secret is no input either. `memoHash` covers every opening, as CTR-PQZ-0034's Change:
+  `memoHash = keccak256(memo ‖ ownTag ‖ keccak256(O_payee ‖ O_tax ‖ [O_aud] ‖ [O_fee ‖ [O_audF]]))`, the blob order,
+  the payment group's and then the fee group's.
 - **Difference 2, the seal guard is per payment.** CTR-PQZ-0040's guard is "one `seed_enc` seals one credit": a
   second credit under the same seed is `SeedReused`. A taxed payment seals up to five openings and the reference of PTX-0016
   (with `S = 0`, up to two envelopes) from one `seed_enc`, so as written the guard refuses the tax account's opening of every valid payment. Here: **one
