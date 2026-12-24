@@ -460,7 +460,8 @@ node's, for every consumer. **UNAUDITED.**
   `pqzVerifierEpoch` a `uint32` (number), `validUntil` a `uint64` decimal string (unix seconds), `auth` the verifier UA's `UASig`
   object, decoded by the bounded `UASig` decoder ([member slots](#member-sig-shape)). The node builds `PqzVerdict{token, chainId,
   proofSystemId, statementHash, proofHash, pqzVerifierEpoch, validUntil}` itself from the target token, the chain id,
-  `proofSystemId()`, the keccak of the statement the token's own view builds for the job's named arguments and its envelope's
+  `proofSystemId()` (for `mtxConfidentialPayWithTax` the token's tax id, `proofSystemIdTax()`), the keccak of the statement the
+  token's own view builds for the job's named arguments and its envelope's
   binding, and the keccak of the job's proof, and appends `PqzSignedVerdict{pqzVerdict, sig: auth}` last. A hex or packed verdict
   is `HEX_ARGS_REFUSED`; the struct itself (`pqzVerdict`, or its fields inside `pqz_verdict`) is `BAD_PAYLOAD`. The verdict is
   never in the typed digest: like `relayer` / `feeRecipient` it is unbound, and a relayer may swap it for another valid one over
@@ -1248,7 +1249,7 @@ proof-system id, renewed by request class, held back while over the gas fit, fit
   the class, the class's request authorization, `verdictValidUntil` and `expiresAt`; its outcomes are `200` with a
   single verifier's verdict or a member's part, `202` pending (fetched by `GET /v1/pqz-verify/{requestId}` or, sealed, by
   `resultId`), or a refusal by name; a request is sent direct or sealed (VS-0020, VS-0030). [NODE-JOB-0022](#NODE-JOB-0022)'s
-  `POST /v1/pqz-verdict` ([ops.md](ops.md#pqz-verifier)) serves only its twelve debits, until VS-0071 (a) moves them
+  `POST /v1/pqz-verdict` ([ops.md](ops.md#pqz-verifier)) serves only its debits, until VS-0071 (a) moves them
   (C6); no pool entry, step 1 included, is fetched there. Every such request, the node's own (a renewal included) as a
   step 2's attachment, has its `pool_request_auth` row and retrieval material written before its first dispatch
   ([NODE-STO-0011](store.md#NODE-STO-0011)), so a `202` survives a restart. The node dials the operator's `[pqz_verifier] endpoints` as

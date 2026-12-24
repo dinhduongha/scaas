@@ -27,6 +27,10 @@
 #                  python3 -I script/pqz/test_rest_release.py; script/pqz/rest-release.sh n2048-kmax1024 n2304-kmax4096 n2560-kmax16384
 #                  (REST over the via-IR faces); anvil, deploy.sh evm on it
 #                  (matrix.sh local's environment, TX_GAS_CAP=16777216), wraplimits.sh with WRAPLIMITS_PHASES=setup (kinds 1, 5, 13)
+#   pqz-pool-gas-write (manual, input pool_gas_write only): per PQZ set with a pool, POOL_GAS_WRITE=true SDK_GAS_WRITE=true:
+#                  script/pqz/rest-release.sh <set>; one forge run per test of test/pqz/pool/{PqzPoolGas,PqzPoolRelease,PqzPoolRest,
+#                  PqzVerifierWide}.t.sol in the lane; then script/pqz/at-set.sh <set> test on the four, writing nothing; the pin files are the
+#                  artifact pqz-pool-gas-<set>. Alone: gh workflow run ci.yml --ref <branch> -f pool_gas_write=true -f full=auto -f base=origin/<branch>
 #   contract-<family>: smartcontracts/scripts/test.sh <family> (unit and in-process tests; localnet e2e stays local), toolchains as local:
 #   contract-soroban:  test.sh soroban (cargo test)
 #   contract-solana:   test.sh solana (build.sh solana = cargo build-sbf, Agave 4.4.2 / platform-tools v1.57, SBPFv3; cargo test on LiteSVM)
@@ -346,6 +350,12 @@ on:
         description: the Rust toolchain of every job (ARCH-POS-0012)
         type: string
         default: "1.100.1"
+      pool_gas_write:
+        description: "also re-measure the PQZ pool gas pins at every set with a pool and upload the written JSON (job pqz-pool-gas-write)"
+        type: boolean
+        default: false
+
+# One Rust        default: "1.100.1"
 
 # One Rust toolchain for every job (ARCH-POS-0012): 1.100.1 = the root rust-toolchain.toml unless a manual run names another.
 # RUSTUP_TOOLCHAIN makes every cargo / rustc call use it (workflow env cannot read env, hence the expression twice).
@@ -537,6 +547,71 @@ jobs:
           POOL_STATE_VECTORS=1 ZETHER_POOL_HISTORY="$PWD/../../clients/ua-rs/target/release/examples/zether_pool_history" \
             forge test --ffi --match-path test/zether/pool/PoolStateVectors.t.sol
           git diff --exit-code -- ../vectors/zether-pool/state.json
+
+  # Manual only (input pool_gas_write): the pool's gas pins as measured, every figure in one run. A pin test stops at its
+  # first stale pin, so contract-evm names a few of many. Three cells: n2816-kmax65536 has no pool, so no pin file. In the
+  # set's lane POOL_GAS_WRITE writes test/vectors/pqz-pool-gas/<set>.json; SDK_GAS_WRITE, at the design set, the pool's rows
+  # of test/vectors/sdk_gas/ too, whose first stale pin would stop the same tests. One forge run per test: the writers read,
+  # modify and write one file, and forge overlaps tests even under --threads 1 (run 51531661927 lost whole tests' rows).
+  # rest-release.sh first: PqzPoolRest reads the via-IR figure it writes. The last run writes nothing and holds every pin: a
+  # row not written is red; the files are uploaded all the same.
+  pqz-pool-gas-write:
+    name: pqz-pool-gas-write (${{ matrix.set }})
+    if: inputs.pool_gas_write
+    strategy:
+      fail-fast: false
+      matrix:
+        set: [n2048-kmax1024, n2304-kmax4096, n2560-kmax16384]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: smartcontracts/evm
+        shell: bash ../../.github/mem.sh {0}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/swap
+      - uses: ./.github/actions/foundry
+        with:
+          version: v1.9.0
+      - name: Libraries at pinned commits
+        run: |
+          ../../scripts/vendor.sh install
+          ../../scripts/vendor.sh check
+      - name: write the pool gas pins at ${{ matrix.set }}
+        env:
+          CAPPED_SCOPE: 1
+          POOL_GAS_WRITE: "true"
+          SDK_GAS_WRITE: "true"
+          SET: ${{ matrix.set }}
+        run: |
+          rc=0
+          keep() { # the lane's pin files into the work tree, which the next lane run copies from
+            (cd "../../scratchpad/lanes/$SET/smartcontracts/evm" &&
+              cp --parents -t "$GITHUB_WORKSPACE/smartcontracts/evm" \
+                "test/vectors/pqz-pool-gas/$SET.json" test/vectors/sdk_gas/{PqzToken,GovernanceRouter}.json)
+          }
+          script/pqz/rest-release.sh "$SET" || rc=1
+          keep
+          P='test/pqz/pool/{PqzPoolGas,PqzPoolRelease,PqzPoolRest,PqzVerifierWide}.t.sol'
+          TESTS=$(eval cat "$P" | grep -oE 'function test_\w+' | cut -d' ' -f2)
+          # the inner script is for sh -c (single quotes on purpose); $TESTS splits into one word per test
+          # shellcheck disable=SC2016,SC2086
+          script/pqz/at-set.sh "$SET" run sh -c \
+            'p=$1; shift; for t; do forge test --match-path "$p" --match-test "^$t\(" || :; done' _ "$P" $TESTS
+          keep
+          POOL_GAS_WRITE=false SDK_GAS_WRITE=false script/pqz/at-set.sh "$SET" test --match-path "$P" || rc=1
+          git --no-pager diff -U0 -- test/vectors # old -> new
+          mkdir -p "$RUNNER_TEMP/pool-gas"
+          { echo "test/vectors/pqz-pool-gas/$SET.json"; git diff --name-only --relative -- test/vectors; } | sort -u |
+            xargs cp --parents -t "$RUNNER_TEMP/pool-gas"
+          exit "$rc"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pqz-pool-gas-${{ matrix.set }}
+          retention-days: 30
+          if-no-files-found: error
+          path: ${{ runner.temp }}/pool-gas
 
   # The once-only full build (src, test and script under the scaas-testnet profile) and the script tests, which read its out/.
   contract-evm-build:

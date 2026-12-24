@@ -14,6 +14,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
+use serde_json::Value;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use crate::{body_limit, refuse, Config, Refusal, Service, Signed, MAX_DEPTH};
@@ -113,6 +114,20 @@ fn depth_ok(b: &[u8]) -> bool {
     true
 }
 
+/// Named fields only (VS-0003): serde reads a struct from an array of its fields too, and an optional field from `null`. The
+/// request's only arrays are op 7's `u` (strings) and `legs` (objects), and it holds no `null`. Its depth is bounded before.
+fn named(v: &Value) -> bool {
+    match v {
+        Value::Object(m) => m.iter().all(|(k, v)| match (k.as_str(), v) {
+            ("u", Value::Array(a)) => a.iter().all(Value::is_string),
+            ("legs", Value::Array(a)) => a.iter().all(|x| x.is_object() && named(x)),
+            _ => named(v),
+        }),
+        Value::Array(_) | Value::Null => false,
+        _ => true,
+    }
+}
+
 /// The body within `BODY_TIMEOUT`, `body_limit()` and `MAX_DEPTH`, all checked before any decoding; then the named fields.
 async fn decode<T: serde::de::DeserializeOwned>(b: Body) -> Result<T, Refusal> {
     let limit = body_limit();
@@ -131,7 +146,15 @@ async fn decode<T: serde::de::DeserializeOwned>(b: Body) -> Result<T, Refusal> {
             format!("nested over {MAX_DEPTH} below the request object"),
         ));
     }
-    serde_json::from_slice(&bytes).map_err(|e| refuse("BAD_REQUEST", e.to_string()))
+    let bad = |e: serde_json::Error| refuse("BAD_REQUEST", e.to_string());
+    if !named(&serde_json::from_slice(&bytes).map_err(bad)?) {
+        return Err(refuse(
+            "BAD_REQUEST",
+            "named fields only: a struct as an array, or a null",
+        ));
+    }
+    // the bytes again, not the `Value`: it keeps the last of a field given twice
+    serde_json::from_slice(&bytes).map_err(bad)
 }
 
 async fn verdict(
