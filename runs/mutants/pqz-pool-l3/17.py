@@ -11,7 +11,7 @@ def _t17(name):
 TASKS["17"] = [
     (
         "recover-first-entry-of-a-line-kept",
-        [(_R17, "rank(at, &n) > rank(b.position(), b)", "false && rank(at, &n) > rank(b.position(), b)")],
+        [(_R17, "rank(&n) > rank(b)", "false && rank(&n) > rank(b)")],
         _t17("two_entries_of_a_line_give_one_line"),
         "the later note alone",
     ),

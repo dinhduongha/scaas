@@ -1238,6 +1238,12 @@ fn entry(f: &Fields<'_>, blobs: &mut Blobs) -> Result<Entry> {
         {
             return Err(Error::Argument);
         }
+        // a pool payout is read by the registry's key alone: none of an `OFFCHAIN` token, whose ciphertexts no precompile
+        // admitted (ARCH-POS-0013), by the caller's word or by the token's own slot 0 (`pqzVerifyMode` at byte 22)
+        let mode = f.opt_word("auditorMode")?;
+        if offchain(f)? || lo_u64(&mode, 22, 1)? != 0 {
+            return Err(Error::Argument);
+        }
         let (ptr, epoch) = payout(f)?;
         if f.word("entryPtr")? != ptr {
             return Err(Error::Argument);

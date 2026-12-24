@@ -11,7 +11,8 @@
 //   the size. A size query runs the call (a signature, seal or vault is made again; scaas_ua_wallet_backup_seal raises the
 //   generation each time), except where the call says its capacity is checked first. Strings are written NUL-terminated and
 //   *out_len counts the NUL.
-// - Handles (ScaasUaWallet, ScaasUaKey, ScaasUaKemKey, ScaasUaLinkSession, ScaasUaSeedBackup, ScaasUaZetherKey) are the only Rust
+// - Handles (ScaasUaWallet, ScaasUaKey, ScaasUaKemKey, ScaasUaLinkSession, ScaasUaSeedBackup, ScaasUaZetherKey, ScaasUaPoolSpend,
+//   ScaasUaPaymentKemKey, ScaasUaPoolView, ScaasUaPqzKey, ScaasUaPqzScopedKey, ScaasUaPqzPoolSpend, ScaasUaPqzPoolView) are the only Rust
 //   allocations that cross the ABI. The caller frees each handle it received exactly once with its _free; _free(NULL) is a no-op; _free zeroizes
 //   what the handle holds. There is no reference count: use after free, a double free, or freeing a handle while a call on it
 //   runs is undefined. A handle of another class than the call takes is SCAAS_UA_ERR_ARGUMENT, nothing read through it.

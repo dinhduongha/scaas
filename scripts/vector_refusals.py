@@ -100,7 +100,8 @@ _REQ = (
 # pqz-pool L3 Task 25 (P-8, P-22): the PQZ pool's readers. ua-py runs ua-c's own reader (its class `PqzPool` on this
 # binding's door); ua-qt the C++ readers in its own build; ua-dart has no call for these lists (its own readers, of the
 # typed rows, the digests and the display check, are in docs/clients/ua-libraries.md). A binding's build links one pool
-# set and refuses another's token (PqzSetMismatch): a set's rows are its own build's, and the wrappers' tests build one.
+# set and refuses another's token (PqzSetMismatch): a set's rows are its own build's. Every wrapper's tests build _SET; CI
+# also runs ua-c's, ua-cxx's and ua-dart-frb's readers over a build at each other set (.github/workflows/ci.yml).
 _QC, _QCXX, _QCS = "tests/pqz_pool_rows.py", "tests/pqz_pool_rows.hpp", "Scaas.Ua.Tests/PqzPoolTests.cs"
 _QGO, _QFRB = "wallet/pqz_pool_test.go", "test/pqz_pool_test.dart"
 _SET = "n2304-kmax4096"
@@ -121,12 +122,10 @@ def pqz_wrappers(name):
 
 
 def pqz_at(set_, name):
-    """[`pqz_wrappers`] at the set the wrappers' builds link, "no entry point" at another."""
-    return (
-        pqz_wrappers(name)
-        if set_ == _SET
-        else (NONE + f" (this set's build only; the wrappers' tests build {_SET})",) * 7
-    )
+    """[`pqz_wrappers`] at the set every wrapper's build links; at another, the three readers CI builds there."""
+    c, cxx, qt, cs, py, go, frb = pqz_wrappers(name)
+    none = NONE + f" (this set's build only; this wrapper's tests build {_SET})"
+    return (c, cxx, qt, cs, py, go, frb) if set_ == _SET else (c, cxx, none, none, none, none, frb)
 
 
 # One line per list: file (under smartcontracts/vectors/), path (dotted keys), class, outcome fields (every one on every

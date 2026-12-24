@@ -36,7 +36,8 @@
 //! held to its label's deposit record as this read gives it: a public deposit's (`source` 2) settles nothing more; a hidden one's
 //! (`source` 1) takes the payee's check of the step-1 credit with `seedLeg` ([`super::sink`]), of the note's own amount where the
 //! deposit itself was delivered. A record or a credit not given leaves the note out, unaccepted, and its deposit number is
-//! answered in `needs`: a `CREATOR` pass is so read in two calls (A-2), its number told only after the leaf bound it. An entry
+//! answered in `needs`: a `CREATOR` pass is so read in two calls (A-2), its number told only after the leaf bound it. A deposit's own
+//! delivery without its record has no anchor: it does not open, and is not named. An entry
 //! handed is held to the same words at every use, whatever its line was when it was kept (R3-1, R4-1). A note of this UA's own
 //! line (`k = 0`) has no payee to check for. PQZ ≠ Zether. UNAUDITED.
 use super::delivery::{
@@ -66,16 +67,35 @@ use zeroize::Zeroizing;
 /// The most delivery records, leaf words, deposit records and kept entries one scan takes (each): the largest command
 /// (100 records of 3,632 hex bytes beside 100 entries) fits `CMD_MAX`.
 pub const POOL_SCAN_MAX: usize = 100;
-/// A deposit still in the sink: its record's leaf index.
+/// The leaf index of a kept entry whose deposit is in the sink, and of every hidden deposit's delivery record (PQP-0009). Never a
+/// deposit record's: that one's `status` tells.
 pub(super) const PENDING: u32 = u32::MAX;
 
-/// A deposit record's words a scan reads (`poolDeposits`): its `commitment`, its leaf index (2^32 − 1 while pending) and its
-/// `source` (1 hidden, 2 public).
+/// A deposit record's words a scan reads (`poolDeposits`), as the contract stores them: its `commitment`, its `leafIndex` (0, no
+/// leaf, while `status` is 1), its `source` (1 hidden, 2 public) and its `status` (1 in the sink, 2 in the tree).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PqzPoolDepositWords {
     pub commitment: Elem,
     pub leaf_index: u32,
     pub source: u8,
+    pub status: u8,
+}
+
+impl PqzPoolDepositWords {
+    /// Its leaf; `None` while it is in the sink. By `status` alone (PQP-0009).
+    pub(super) fn leaf(&self) -> Option<u32> {
+        (self.status == 2).then_some(self.leaf_index)
+    }
+}
+
+/// `Argument` for a record below the deposit count that the contract never writes: another `source` or `status`, a public deposit
+/// in the sink. One past the count is no record, whatever words were handed for it (X5-3).
+pub(super) fn deposits_ok(deposits: &BTreeMap<u64, PqzPoolDepositWords>, count: u64) -> Result<()> {
+    let known = |d: &PqzPoolDepositWords| matches!((d.source, d.status), (1, 1 | 2) | (2, 2));
+    match deposits.range(..count).all(|(_, d)| known(d)) {
+        true => Ok(()),
+        false => Err(Error::Argument),
+    }
 }
 
 /// A delivery record as `poolDeliveries` gives it: its leaf index, its `depositNo` and its delivery's fields.
@@ -163,7 +183,8 @@ pub struct PqzPoolScanned {
     pub kept: Vec<PqzPoolKept>,
     pub unmatched: Vec<PqzPoolIdentity>,
     /// The deposits a note of these records or entries waits for (module doc): nothing accepted or kept of it until a call has the
-    /// deposit record and, of a hidden deposit, the step-1 credit.
+    /// deposit record and, of a hidden deposit, the step-1 credit. Take those words from pages already held, never by a read this
+    /// number chooses: a node asked for that one deposit learns which line pays this wallet (A-2).
     pub needs: Vec<u64>,
 }
 
@@ -264,6 +285,8 @@ fn checked(p: &PqzPoolPages<'_>) -> Result<Words> {
         entry_form(s)?;
     }
     let t = p.token;
+    let deposits = by_position(p.deposits)?;
+    deposits_ok(&deposits, deposit_count)?;
     Ok(Words {
         opening: p.opening,
         sinks: sinks(p.opening, p.sinks)?,
@@ -271,7 +294,7 @@ fn checked(p: &PqzPoolPages<'_>) -> Result<Words> {
         next_index,
         deposit_count,
         leaves: by_position(p.leaves)?,
-        deposits: by_position(p.deposits)?,
+        deposits,
     })
 }
 
@@ -291,9 +314,8 @@ impl Words {
         }
         let credit = match self.deposits.get(&e.deposit_no).map(|d| d.source) {
             None => None,
-            Some(1) => self.sinks.get(&e.deposit_no),
             Some(2) => return Ok(m),
-            Some(_) => return Ok(Match::Unmatched),
+            Some(_) => self.sinks.get(&e.deposit_no),
         };
         let Some(credit) = credit else {
             return Ok(Match::Needs);
@@ -306,7 +328,7 @@ impl Words {
     }
 
     /// The entry `e`, keyed by `id`, rebuilt against these words (module doc, "rebuild"); a head of unknown value, which no
-    /// leaf is rebuilt from, by the leaf word it holds.
+    /// leaf is rebuilt from, by its deposit's record, or keyed by its leaf by the leaf word it holds.
     fn placed(&self, l: &Leased<'_>, h: &Hash, e: &Entry, id: PqzPoolIdentity) -> Result<Match> {
         // the counts decide before any word is read (X5-3)
         if e.deposit_no >= self.deposit_count {
@@ -330,17 +352,16 @@ impl Words {
                 // a leaf that matches under a deposit record that does not is no match (R2-1)
                 let sink = match d.source {
                     1 => step1_commitment(h.set, h.m, &h.pi, &p, e.beta)? == d.commitment,
-                    2 => *p == d.commitment && d.leaf_index != PENDING,
-                    _ => false,
+                    _ => *p == d.commitment,
                 };
-                let kept_at = e.leaf_index == PENDING || e.leaf_index == d.leaf_index;
+                let kept_at = e.leaf_index == PENDING || Some(e.leaf_index) == d.leaf();
                 if !sink || !kept_at {
                     return Ok(Match::Unmatched);
                 }
-                if d.leaf_index == PENDING {
+                let Some(i) = d.leaf() else {
                     return Ok(Match::At(None));
-                }
-                d.leaf_index
+                };
+                i
             }
         };
         if u64::from(at) >= self.next_index {
@@ -349,8 +370,10 @@ impl Words {
         let Some(word) = self.leaves.get(&at) else {
             return Ok(Match::Absent);
         };
-        let leaf = if unknown {
-            e.word
+        let leaf = if unknown && e.by_deposit {
+            *word
+        } else if unknown {
+            *e.word
         } else {
             h.leaf(e.v, e.beta, &self.trees.label(no), &owner()?, &e.rho)?
         };
@@ -412,7 +435,7 @@ impl Leased<'_> {
                 rho: n.rho,
                 seed_leg: n.seed_leg,
                 other: false,
-                word: [0; 8],
+                word: Zeroizing::new([0; 8]),
             };
             let at = match w.rebuild(self, t, &h, &e, id)? {
                 Match::At(at) => at,
@@ -420,6 +443,10 @@ impl Leased<'_> {
                 Match::Unmatched | Match::Absent => return Ok(New::No),
             };
             e.leaf_index = at.unwrap_or(PENDING);
+            // a public deposit's line has no step-1 seed: the payer's bytes there would stop the note's own pass
+            if w.deposits.get(&e.deposit_no).is_some_and(|d| d.source == 2) {
+                e.seed_leg = Zeroizing::new([0; 32]);
+            }
             let kept = PqzPoolKept {
                 identity: id,
                 mark,
@@ -480,16 +507,17 @@ impl Leased<'_> {
             out.needs.extend(needs);
             return Ok(out);
         }
-        // the versions this handle's root rebuilds (P-11)
-        let versions: Vec<u64> = p
-            .versions
-            .iter()
-            .filter(|(v, hash)| {
-                self.payment_kem_pk(*v)
-                    .is_ok_and(|pk| crate::keccak256(&pk) == *hash)
-            })
-            .map(|(v, _)| *v)
-            .collect();
+        // a locked handle answers `KeyRevoked` before the records, never "no note" (as Zether's scan, its review A-3)
+        self.with(|_| Ok(()))?;
+        // the versions this handle's root rebuilds (P-11); `Argument`: a version it does not hold
+        let mut versions = vec![];
+        for (v, hash) in p.versions {
+            match self.payment_kem_pk(*v) {
+                Ok(pk) if crate::keccak256(&pk) == *hash => versions.push(*v),
+                Ok(_) | Err(Error::Argument) => {}
+                Err(e) => return Err(e),
+            }
+        }
         for r in p.deliveries.iter().filter(|r| r.kem_scheme == 1) {
             let id = identity_of(r.deposit_no, r.leaf_index);
             if held.contains_key(&id) {
@@ -506,13 +534,16 @@ impl Leased<'_> {
                     commitment: w.deposits.get(&r.deposit_no).map(|d| d.commitment),
                     leaf: w.leaves.get(&r.leaf_index).copied(),
                 };
-                // not this version's (or a sealed k = 0, β > 1): the next
-                let Ok(n) = self.open_note(&at) else {
-                    continue;
+                // not this version's (or a sealed k = 0, β > 1): the next. What the contents decide is `Argument` alone
+                let n = match self.open_note(&at) {
+                    Ok(n) => n,
+                    Err(Error::Argument) => continue,
+                    Err(e) => return Err(e),
                 };
                 let leaf_index = match id {
                     PqzPoolIdentity::Deposit(no) => {
-                        w.deposits.get(&no).map_or(PENDING, |d| d.leaf_index)
+                        let d = w.deposits.get(&no);
+                        d.and_then(PqzPoolDepositWords::leaf).unwrap_or(PENDING)
                     }
                     PqzPoolIdentity::Leaf(i) => i,
                 };
@@ -649,8 +680,10 @@ macro_rules! reader {
     ($($t:ty),*) => {$(
         impl $t {
             /// `poolScan` (module doc): every public check first, `Argument` before any key; `KeyRevoked` once the wallet was
-            /// locked. Nothing is written: the caller keeps the entries returned. **Unverified until rebuilt** holds for nothing it answers: each note's leaf (or a pending deposit's
-            /// commitment) was rebuilt here from the opened fields and this handle's address.
+            /// locked. Nothing is written: the caller keeps the entries returned. **Unverified until rebuilt** holds for nothing it
+            /// answers (each note's leaf, or a pending deposit's commitment, was rebuilt here from the opened fields and this
+            /// handle's address) but a pending deposit's `v` on a token without openings: the commitment does not hold it, so it is
+            /// the payer's word until its leaf is in the tree.
             pub fn pool_scan(&self, p: &PqzPoolPages<'_>) -> Result<PqzPoolScanned> {
                 let w = checked(p)?;
                 self.0.leased(|l| l.scan_in(p, &w, None))

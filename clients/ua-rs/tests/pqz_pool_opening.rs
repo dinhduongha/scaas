@@ -286,10 +286,32 @@ fn pass_on_public_line_accepted_on_the_record_alone() {
     o.pass(no, V, [0; 32]);
     let s = o.scan(&o.w.hist, &[], &[]);
     assert_eq!((s.notes.len(), s.needs.len()), (1, 0));
-    // a record of neither kind
-    let mut h = o.w.hist.clone();
-    h.deposits.get_mut(&no).unwrap().source = 3;
-    assert!(empty(&o.scan(&h, &[], &[])), "source 3");
+    // the payee's own pass of that note: no step-1 seed, whatever the payer sealed (LA-4)
+    let mut o = opening();
+    let no = o.others(2);
+    o.pass(no, V, [7; 32]);
+    let s = o.scan(&o.w.hist, &[], &[]);
+    let f = o.w.payee.vectors_entry_fields(&o.w.t(), &s.kept[0].entry);
+    assert_eq!(f.unwrap().seed_leg, [0; 32]);
+}
+
+/// Words the contract never writes (F-3): refused below the deposit count, not read past it.
+#[test]
+fn deposit_record_of_no_kind_refused() {
+    let mut o = opening();
+    let no = o.others(2);
+    o.pass(no, V, [0; 32]);
+    let run = |source, status| {
+        let mut h = o.w.hist.clone();
+        let d = h.deposits.get_mut(&no).unwrap();
+        (d.source, d.status) = (source, status);
+        o.with(&h, &[], None, &[], |p| o.w.payee.pool_scan(p))
+    };
+    for (source, status) in [(0, 2), (3, 2), (2, 0), (2, 1), (2, 3), (1, 0), (1, 3)] {
+        let r = run(source, status);
+        assert_eq!(r.err(), Some(Error::Argument), "{source}, {status}");
+    }
+    assert_eq!(run(2, 2).unwrap().notes.len(), 1, "control");
 }
 
 /// The number a delivery seals is told only once the leaf at its position holds it.
@@ -561,7 +583,7 @@ fn pass_scanned_through_the_door() {
     let first = call(&b);
     assert_eq!(first["needs"], json!([no.to_string()]));
     assert_eq!((&first["notes"], &first["kept"]), (&json!([]), &json!([])));
-    let deposit = json!({"depositNo": no, "commitment": el(&rec.commitment), "leafIndex": rec.leaf_index, "source": 1});
+    let deposit = json!({"depositNo": no, "commitment": el(&rec.commitment), "leafIndex": rec.leaf_index, "source": 1, "status": rec.status});
     b["deposits"] = json!([deposit]);
     b["sinkCredits"] = json!([credit]);
     let second = call(&b);

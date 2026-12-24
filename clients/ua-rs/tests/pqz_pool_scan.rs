@@ -108,6 +108,44 @@ fn scan_incoming_handle_returns_no_nullifier() {
     }
 }
 
+/// LR-2: a locked wallet answers `KeyRevoked` on every tier and in both modes, never "nothing found": a caller would move its
+/// checkpoint past notes no key was tried on.
+#[test]
+fn scan_of_a_locked_wallet_is_key_revoked() {
+    let mut w = world();
+    w.pay(1, 1, false);
+    let (l, d, v) = (w.hist.leaves(), w.hist.deposits(), w.versions());
+    let (full, shared, one) = (
+        w.payee.full_view().unwrap(),
+        w.payee.incoming_view(None).unwrap(),
+        w.payee.incoming_view(Some(1)).unwrap(),
+    );
+    let run = |creator| {
+        let p = w.hist.pages(&l, &d, &v, &[], creator);
+        [
+            ("spend", w.payee.pool_scan(&p)),
+            ("full", full.pool_scan(&p)),
+            ("incoming", shared.pool_scan(&p)),
+            ("one version", one.pool_scan(&p)),
+        ]
+    };
+    for creator in [false, true] {
+        for (what, r) in run(creator) {
+            assert_eq!(r.unwrap().notes.len(), 1, "control: {what}");
+        }
+    }
+    w._w.1.lock();
+    for creator in [false, true] {
+        for (what, r) in run(creator) {
+            assert_eq!(
+                r.err(),
+                Some(Error::KeyRevoked),
+                "{what}, creator {creator}"
+            );
+        }
+    }
+}
+
 #[test]
 fn scan_returns_the_opening_version() {
     let mut w = world();
@@ -276,6 +314,18 @@ fn kept_box_round_trips() {
     let s = scan_all(&w, &w.hist, &both, |p| w.payee.pool_scan(p)).unwrap();
     assert_eq!(s.notes.len(), 2);
     assert!(s.kept.is_empty(), "already kept: not sealed again");
+    // LA-7 (PQP-0115's tests): the wallet restored from its mnemonic opens the first install's box
+    let restored = wallet(PAYEE);
+    let again = restored.pqz_pool_spend(PAYEE_UA).unwrap();
+    let s = scan_all(&w, &bare, &both, |p| again.pool_scan(p)).unwrap();
+    assert_eq!((s.notes.len(), s.unmatched.len()), (2, 0));
+    // the balance cache's box and the pool's: neither opens the other
+    let key = restored.pqz_key(0, 0).unwrap();
+    let cache = key.seal_balance_cache(b"{}").unwrap();
+    let s = scan_all(&w, &bare, &[&cache], |p| again.pool_scan(p));
+    assert_eq!(s.err(), Some(Error::Argument), "a balance cache's box");
+    assert!(key.open_balance_cache(both[0].as_bytes()).is_err());
+    assert!(key.open_balance_cache(cache.as_bytes()).is_ok(), "control");
 }
 
 #[test]
@@ -810,7 +860,7 @@ fn two_pending_deposits_kept_apart() {
     let mut at = [None; 2];
     for j in [1, 0] {
         let i = w.hist.push_leaf(sent[j].2);
-        w.hist.deposits.get_mut(&sent[j].0).unwrap().leaf_index = i;
+        w.hist.land(sent[j].0, i);
         at[j] = Some(i);
         let s = scan_all(&w, &w.hist, &entries, |p| w.payee.pool_scan(p)).unwrap();
         assert_eq!(

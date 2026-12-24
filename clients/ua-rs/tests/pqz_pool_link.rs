@@ -221,6 +221,69 @@ fn fresh_auditor_reads_a_payout_from_the_pages() {
     );
 }
 
+/// LS-1 (ARCH-POS-0013): the registry's key reads no payout of an `OFFCHAIN` token, whose ciphertexts no precompile admitted: by
+/// the caller's word for the mode or by the token's own slot 0, for the auditor and for the recipient.
+#[test]
+fn offchain_payout_never_reaches_the_registry_key() {
+    let (w, at) = payees();
+    let read = w.audit(at[1], 1, 1, 1);
+    let to = merge(
+        w.c.payout_entry(at[0], &NF_KEY[0], 0, &TO),
+        json!({"ua": hx(&TO), "leg": 0, "kind": "RECEIVER_X", "registry": hx(&REG), "entryRef": hx(&[7; 32])}),
+    );
+    let disclose = merge(
+        read.clone(),
+        json!({"kind": "AUDITOR", "registry": hx(&REG), "entryRef": hx(&[7; 32])}),
+    );
+    let before = key_uses();
+    let offchain = json!({"pqzVerifyMode": 1});
+    let mut slot0 = history_word(&read["auditorMode"]);
+    slot0[9] = 1;
+    let slot0 = json!({"auditorMode": hx(&slot0)});
+    for (what, k, cmd, v, x) in [
+        (
+            "auditRead, the mode",
+            &w.aud[1],
+            "auditRead",
+            &read,
+            &offchain,
+        ),
+        ("auditRead, slot 0", &w.aud[1], "auditRead", &read, &slot0),
+        (
+            "AUDITOR, the mode",
+            &w.aud[1],
+            "proveDisclose",
+            &disclose,
+            &offchain,
+        ),
+        (
+            "AUDITOR, slot 0",
+            &w.aud[1],
+            "proveDisclose",
+            &disclose,
+            &slot0,
+        ),
+        (
+            "RECEIVER_X, the mode",
+            &w.to,
+            "proveDisclose",
+            &to,
+            &offchain,
+        ),
+    ] {
+        let got = call(k, cmd, &merge(v.clone(), x.clone())).err();
+        assert_eq!(got, Some(Error::Argument), "{what}");
+    }
+    assert_eq!(key_uses(), before, "the key unused");
+    let precompile = json!({"pqzVerifyMode": 0});
+    let got = call(&w.aud[1], "auditRead", &merge(read, precompile)).unwrap();
+    assert_eq!(got["amount"], PAID[1], "control: PRECOMPILE");
+}
+fn history_word(v: &Value) -> [u8; 32] {
+    let b = hex::decode(v.as_str().unwrap().trim_start_matches("0x")).unwrap();
+    b.try_into().unwrap()
+}
+
 /// Two auditors, one replacing the other, at equal key versions: a payout of the other's epoch is refused before the key.
 #[test]
 fn payout_of_another_epoch_skipped_before_the_key() {

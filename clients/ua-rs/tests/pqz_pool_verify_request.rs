@@ -768,7 +768,21 @@ fn request_not_signed_when_the_verifier_check_fails() {
 fn request_not_signed_when_the_time_check_fails() {
     let (s, p) = (spends(), Party::new());
     let (q, of) = s.of("mtxPoolWithdraw", ua_of(&p.to));
-    let at = |k: &str, t: u64| merge(q.clone(), json!({k: t.to_string()}));
+    let both = |e: u64, v: u64| {
+        let t = json!({"expiresAt": e.to_string(), "verdictValidUntil": v.to_string()});
+        merge(q.clone(), t)
+    };
+    // the other time held at a value that is no bar, so the one alone is at fault
+    let at = |k: &str, t: u64| match k {
+        "expiresAt" => both(t, NOW + 3600),
+        _ => both(NOW + 60, t),
+    };
+    no(
+        "a verdict that ends before its request",
+        &both(NOW + 240, NOW + 180),
+        &of,
+        &p.to,
+    );
     for (k, cap) in [("expiresAt", 600), ("verdictValidUntil", 3600)] {
         for t in [NOW, NOW + cap + 60, NOW + 61] {
             no(k, &at(k, t), &of, &p.to);

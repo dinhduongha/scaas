@@ -273,13 +273,14 @@ T? _frozen<T>(T? v) => switch (v) {
 
 /// What a builder gives: the statement struct, its digest and `ctx` (a statement struct only); the signed struct, its
 /// struct hash, digest and the purpose it is signed under (a signed struct only); [record] role 1's
-/// `ZetherPoolCustodyDeposit`; [token] the domain's contract (the ASP root's shown token). Every map and byte string is an
-/// unmodifiable copy taken when it is built.
+/// `ZetherPoolCustodyDeposit`; [attested] the struct a PQZ custody attestation is over; [token] the domain's contract (the ASP
+/// root's shown token). Every map and byte string is an unmodifiable copy taken when it is built.
 class PoolTyped {
   final String? statementType, signedType;
   final Map? statement, signed, record;
   final Uint8List? statementDigest, structHash, signedDigest, purpose, token;
   final BigInt? ctx;
+  final PoolTyped? attested;
   PoolTyped._({
     this.statementType,
     Map? statement,
@@ -291,6 +292,7 @@ class PoolTyped {
     Uint8List? purpose,
     Map? record,
     Uint8List? token,
+    this.attested,
   }) : statement = _frozen(statement),
        statementDigest = _frozen(statementDigest),
        signed = _frozen(signed),
@@ -442,7 +444,7 @@ PoolTyped poolTypedExclude(Uint8List router, BigInt chainId, Uint8List chainUid,
   );
 }
 
-PoolTyped _portable(String ty, Map m, Uint8List purpose, {Map? record}) {
+PoolTyped _portable(String ty, Map m, Uint8List purpose, {Map? record, PoolTyped? attested}) {
   final sh = _hashStruct(ty, m);
   return PoolTyped._(
     signedType: ty,
@@ -451,6 +453,7 @@ PoolTyped _portable(String ty, Map m, Uint8List purpose, {Map? record}) {
     signedDigest: _digest(portableDomainSeparator, sh),
     purpose: purpose,
     record: record,
+    attested: attested,
   );
 }
 

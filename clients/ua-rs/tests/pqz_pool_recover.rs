@@ -210,6 +210,9 @@ fn recover_refuses_bad_reads() {
         PqzPoolLineEnd::Live
     );
     let own2 = [r.own[0], r.own[0]];
+    let mut past = r.deposits.clone();
+    let own = past.iter_mut().find(|d| d.0 == r.own[0].deposit_no);
+    own.unwrap().1.leaf_index = u32::try_from(r.next_index).unwrap();
     let many = vec![r.deliveries.first().cloned().unwrap_or(gap_record(0)); POOL_SCAN_MAX + 1];
     let n = many.len() as u64;
     for (what, p) in [
@@ -248,6 +251,20 @@ fn recover_refuses_bad_reads() {
                 leaves: &page,
                 own: &[],
                 ..named
+            },
+        ),
+        (
+            "an own deposit at the deposit count",
+            PqzPoolRecoverRead {
+                deposit_count: Some(r.own[0].deposit_no),
+                ..good
+            },
+        ),
+        (
+            "an own deposit's leaf at the leaf count",
+            PqzPoolRecoverRead {
+                deposits: &past,
+                ..good
             },
         ),
         (
@@ -671,17 +688,15 @@ mod lines {
         let mut last = f(&first).unwrap().lines.remove(0);
         let mut notes = last.notes.clone();
         for s in &r.spends {
-            let (e, at) = (last.entry.clone(), notes.last().unwrap().position.unwrap());
+            let (e, at) = (entry(&last), notes.last().unwrap().position.unwrap());
             let word = |i: u32| (i, r.leaves[i as usize]);
             let (words, one) = ([word(at), word(s.change_index)], [*s]);
-            let kept = e.as_ref().map(|e| [&e.entry[..]]);
             let p = PqzPoolRecoverRead {
-                // a line at its root with no entry (controller call 14) starts there again
-                own: if e.is_some() { &[] } else { r.all().own },
+                own: &[],
                 leaf_page: (0, &[]),
                 leaves: &words,
                 spends: &one,
-                entries: kept.as_ref().map_or(&[], |k| &k[..]),
+                entries: &[&e[..]],
                 deliveries: if pages { &r.deliveries } else { &[] },
                 first_delivery: pages.then_some(0),
                 delivery_count: pages.then_some(r.deliveries.len() as u64),
@@ -1110,13 +1125,27 @@ mod lines {
             assert_eq!(whole.entry.as_ref().unwrap().mark, POOL_ENTRY_HEAD);
             let (notes, last) = in_runs(&|p| s.full.pool_recover(p), &r, first || second);
             assert_eq!((notes, last.nullifier), (whole.notes, whole.nullifier));
-            // at its root: no entry, the line starts there again
+            // at its root: an entry of no value, held to the deposit's record
             let p = PqzPoolRecoverRead {
                 spends: &[],
                 ..r.all()
             };
             let l = s.full.pool_recover(&p).unwrap().lines.remove(0);
-            assert_eq!((l.end, l.entry), (Live, None));
+            let k = l.entry.expect("an entry at the root");
+            assert_eq!((l.end, k.mark), (Live, POOL_ENTRY_HEAD_UNKNOWN));
+            assert_eq!(k.identity, PqzPoolIdentity::Deposit(a.no.into()));
+            let f = s.full.vectors_entry_fields(&s.t(), &k.entry).unwrap();
+            assert_eq!((f.v, f.leaf_index, f.rho), (0, a.at, a.rho));
+            let mut other = s.read();
+            other.deposits[0].1.commitment[0] ^= 1;
+            let e = [&k.entry[..]];
+            let p = PqzPoolRecoverRead {
+                entries: &e,
+                own: &[],
+                ..other.all()
+            };
+            let got = s.full.pool_recover(&p).unwrap();
+            assert_eq!((got.lines.len(), got.unmatched), (0, vec![k.identity]));
         }
     }
 
@@ -1165,13 +1194,13 @@ mod lines {
                 position: x.at,
                 on: PqzPoolWaits::Deliveries,
             };
-            // the head of the line at its root, where the value is known
+            // the head of the line at its root, of an unknown value too (L2-2)
             let start = PqzPoolRecoverRead {
                 spends: &[],
                 ..x.r.all()
             };
             let head = x.run(&start).lines[0].entry.clone();
-            assert_eq!(head.is_some(), !hidden);
+            assert!(head.is_some(), "hidden {hidden}");
             let e: Vec<&str> = head.iter().map(|k| &k.entry[..]).collect();
             let good = PqzPoolRecoverRead {
                 entries: &e,
@@ -1610,7 +1639,7 @@ mod lines {
         let mut s2 = sim(false);
         let h = s2.hidden(V);
         let mut r = s2.read();
-        r.deposits[0].1.leaf_index = HISTORY_PENDING;
+        (r.deposits[0].1.leaf_index, r.deposits[0].1.status) = (0, 1);
         r.leaves.clear();
         r.next_index = 0;
         let l = s2.full.pool_recover(&r.all()).unwrap().lines.remove(0);
@@ -1618,14 +1647,27 @@ mod lines {
             (l.end, l.notes[0].position, l.notes[0].v),
             (Pending, None, None)
         );
-        assert!(l.nullifier.is_none() && l.entry.is_none());
-        let l = s2
-            .full
-            .pool_recover(&s2.read().all())
-            .unwrap()
-            .lines
-            .remove(0);
+        assert!(l.nullifier.is_none());
+        // from that entry alone, once landed: at its leaf, under the same key; then through the line's first spend
+        let root = l.entry.expect("an entry while pending");
+        assert_eq!(root.identity, PqzPoolIdentity::Deposit(h.no.into()));
+        s2.mine(&h, 100, How::Public, Change::Kept);
+        let landed = s2.read();
+        let run = |e: &str, spends| {
+            let p = PqzPoolRecoverRead {
+                entries: &[e],
+                own: &[],
+                spends,
+                ..landed.all()
+            };
+            s2.full.pool_recover(&p).unwrap().lines.remove(0)
+        };
+        let l = run(&root.entry, &[]);
         assert_eq!((l.end, l.notes[0].position), (Live, Some(h.at)));
+        let again = l.entry.unwrap();
+        assert_eq!(again.identity, root.identity, "never keyed again (LR-3)");
+        let l = run(&again.entry, &landed.spends);
+        assert_eq!((l.end, l.notes.len()), (Live, 2), "its first spend");
         let r = s.read();
         assert_eq!(
             s.me.pool_recover(&r.all()).unwrap().lines[0].notes[0].position,

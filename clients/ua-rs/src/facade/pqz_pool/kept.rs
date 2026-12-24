@@ -14,8 +14,9 @@
 //! `(pool, depositNo)`, its `leafIndex` 2^32 − 1 while the deposit is pending (never re-keyed when its step 2 lands: the scan
 //! seals it again with its leaf index under the same key); `kind` 0 keys a withdraw's change by
 //! `(pool, leafIndex)`, 2^32 − 1 included. `word` (8 × be8; Task 17): zero, but for `kind` 0x40 the address `a′` of the other owner
-//! of a passed note (a creator's head), and for a head of unknown value the leaf word read at its position: that head holds no
-//! value, flag or owner (all zero). The box key is the handle's own branch's (a full handle's box is not its spend
+//! of a passed note (a creator's head), and for a head of unknown value keyed by its leaf the leaf word read at its position: that
+//! head holds no value, flag or owner (all zero). One keyed by its deposit holds no value; its flag and its owner are its root's,
+//! and the deposit record's commitment is what it is held to. The box key is the handle's own branch's (a full handle's box is not its spend
 //! handle's). The identity and the mark are read inside the seal; the caller of the open rechecks the entry against the
 //! canonical words at its position and the read's counts before any use. No call returns an entry's
 //! plaintext. Every refusal is `Argument`. PQZ ≠ Zether. UNAUDITED.
@@ -63,7 +64,7 @@ pub(super) struct Entry {
     pub(super) seed_leg: Zeroizing<[u8; 32]>,
     /// the note is another owner's, at the address `word`
     pub(super) other: bool,
-    pub(super) word: Elem,
+    pub(super) word: Zeroizing<Elem>,
 }
 
 fn aad(t: &PqzPoolToken) -> Vec<u8> {
@@ -168,7 +169,7 @@ impl Leased<'_> {
             *w = u64::from_be_bytes(take(&mut r)?);
         }
         let seed_leg = Zeroizing::new(take(&mut r)?);
-        let mut word = [0u64; 8];
+        let mut word = Zeroizing::new([0u64; 8]);
         for w in word.iter_mut() {
             *w = u64::from_be_bytes(take(&mut r)?);
         }
@@ -252,7 +253,7 @@ mod vectors {
             rho: *e.rho,
             seed_leg: *e.seed_leg,
             other: e.other,
-            word: e.word,
+            word: *e.word,
         }
     }
 
@@ -276,7 +277,7 @@ mod vectors {
                 rho: Zeroizing::new(e.rho),
                 seed_leg: Zeroizing::new(e.seed_leg),
                 other: e.other,
-                word: e.word,
+                word: Zeroizing::new(e.word),
             };
             self.0.leased(|l| l.entry_seal(t, &e))
         }

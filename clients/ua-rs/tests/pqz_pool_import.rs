@@ -400,7 +400,7 @@ mod sealed {
         for (n, x, p, _) in made.iter().rev() {
             let leaf = hs.leaf(V + x, false, u32::try_from(*n).unwrap(), p);
             let i = w.hist.push_leaf(leaf);
-            w.hist.deposits.get_mut(n).unwrap().leaf_index = i;
+            w.hist.land(*n, i);
             at.push(i);
         }
         let s = recheck(&w, &w.hist, &entries);

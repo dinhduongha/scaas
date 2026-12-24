@@ -2148,13 +2148,17 @@ fn deposit_words(f: &F<'_>) -> Result<Vec<(u64, PqzPoolDepositWords)>> {
     f.list("deposits", 2 * POOL_SCAN_MAX)?
         .iter()
         .map(|v| {
-            let d = of(v, &["depositNo", "commitment", "leafIndex", "source"])?;
+            let d = of(
+                v,
+                &["depositNo", "commitment", "leafIndex", "source", "status"],
+            )?;
             Ok((
                 d.u64("depositNo")?,
                 PqzPoolDepositWords {
                     commitment: elem(&d, "commitment")?,
                     leaf_index: d.u32("leafIndex")?,
                     source: d.u8("source")?,
+                    status: d.u8("status")?,
                 },
             ))
         })

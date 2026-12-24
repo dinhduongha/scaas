@@ -1595,6 +1595,9 @@ mod pool_link_read {
             &page,
             key_record(&foreign.pk(), VERSION),
         );
+        let mut wide = page.clone();
+        wide.code[1..17].fill(0xff);
+        no("a coefficient of q or more", &wide, key);
         assert_eq!(key_uses(), before, "the key unused");
         assert_eq!(
             k.pool_link_read(&AUD, &page.view(&s.t), &key),

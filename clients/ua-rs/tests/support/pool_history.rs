@@ -9,7 +9,8 @@
 // Needs in scope: `scaas_ua::facade::pqz_pool::{Elem, PqzPoolToken, PqzPoolDepositWords, PqzPoolDeliveryWords, PqzPoolPages}`,
 // `pqz_ffi::pool::hash as ph`, `serde_json::Value`.
 
-/// A deposit still in the sink: its record's leaf index.
+/// A deposit still in the sink, as a hidden deposit's delivery record names it for ever. Its deposit record holds `leafIndex` 0
+/// and `status` 1 (`PqzPoolDepositLib._record` writes no leaf index).
 const HISTORY_PENDING: u32 = u32::MAX;
 
 fn history_hex(v: &serde_json::Value) -> Vec<u8> {
@@ -167,10 +168,7 @@ impl History {
                 "mtxPoolDepositComplete" => {
                     let i = h.push_leaf(history_digest(&a["leaf"]));
                     assert_eq!(u64::from(i), r["leafIndex"].as_u64().unwrap());
-                    h.deposits
-                        .get_mut(&a["depositNo"].as_u64().unwrap())
-                        .unwrap()
-                        .leaf_index = i;
+                    h.land(a["depositNo"].as_u64().unwrap(), i);
                 }
                 "mtxPoolDepositPublic" => {
                     let i = h.push_leaf(history_digest(&r["leaf"]));
@@ -198,18 +196,27 @@ impl History {
         i
     }
 
-    fn deposit(&mut self, commitment: Elem, leaf_index: u32, source: u8) -> u64 {
+    /// A deposit's record as the contract stores it, at the leaf `at` or in the sink ([`HISTORY_PENDING`]). Its number.
+    fn deposit(&mut self, commitment: Elem, at: u32, source: u8) -> u64 {
         let n = self.deposit_count;
+        let pending = at == HISTORY_PENDING;
         self.deposits.insert(
             n,
             PqzPoolDepositWords {
                 commitment,
-                leaf_index,
+                leaf_index: if pending { 0 } else { at },
                 source,
+                status: if pending { 1 } else { 2 },
             },
         );
         self.deposit_count += 1;
         n
+    }
+
+    /// Step 2 of the deposit `no` landed at the leaf `i`.
+    fn land(&mut self, no: u64, i: u32) {
+        let d = self.deposits.get_mut(&no).unwrap();
+        (d.leaf_index, d.status) = (i, 2);
     }
 
     fn deliver(

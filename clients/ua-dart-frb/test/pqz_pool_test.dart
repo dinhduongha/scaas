@@ -456,7 +456,7 @@ void main() {
     final chainUid = entries['chainUid'], chainId = entries['chainId'];
     final pool = ptoken({'chainUid': chainUid, 'token': token, 'poolPsid': t['poolPsid']});
     final dom = {'contract': token, 'chainId': chainId, 'chainUid': chainUid};
-    final at = dart_ua.PoolDomain(bytes(token), BigInt.parse('$chainId'), bytes(chainUid));
+    final at = dart_ua.PqzPoolDomain(bytes(token), BigInt.parse('$chainId'), bytes(chainUid), set_);
     final own = {'token': token, 'chainUid': chainUid}, by = {'ua': 0};
     Map less(Map m, List<String> ks) => {...m}..removeWhere((k, _) => ks.contains(k));
     var n = 0;

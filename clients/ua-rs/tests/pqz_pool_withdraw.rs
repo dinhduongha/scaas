@@ -506,11 +506,20 @@ fn proved(op: u8, stmt: &[u8], proof: &[u8]) -> PoolStmt {
     let _ = proof;
     decode_pool(op, stmt).unwrap()
 }
+/// The struct names the caller's sender, where it has one (LW-2).
+fn sent(op: &Value) {
+    if op.get("relayer").is_some() {
+        assert_eq!(h(&op["relayer"]), SENDER.relayer);
+        assert_eq!(h(&op["feeRecipient"]), SENDER.fee_recipient);
+        assert_eq!(op["validUntilBlock"], SENDER.valid_until_block);
+    }
+}
 /// The statement's `ctx` is the struct's hash, its header the token's, its tag the variant's.
 fn headed(s: &PoolStmt, t: &PqzPoolToken, name: &str, tag: (PoolName, Flags), op: &Value) {
     let td = pqz_pool_typed_data(name, &TOKEN, DOMAIN.chain_id, &UID, op).unwrap();
     assert_eq!(s.header.ctx, td.struct_hash().unwrap(), "{name}: ctx");
     assert_eq!(s.header.op_tag, op_tag(tag.0, tag.1), "{name}: the variant");
+    sent(op);
     assert_eq!(
         (s.header.psid, s.header.token, s.header.chain_uid),
         (t.pool_psid, TOKEN, UID)
@@ -2738,6 +2747,7 @@ mod recovered {
             commitment: H(w.t).two(7, &[], &a, &rho),
             leaf_index: 3,
             source: 2,
+            status: 2,
         };
         let deposits = [(u64::from(NO), rec)];
         let own = [PqzPoolOwnDeposit {
@@ -2976,6 +2986,7 @@ mod recovered {
                     commitment: at.commitment.unwrap_or_default(),
                     leaf_index,
                     source: 2,
+                    status: 2,
                 },
             )];
             let versions = [(1, by.payment_kem_key(1).unwrap().kem_pk_hash())];

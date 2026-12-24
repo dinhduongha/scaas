@@ -662,6 +662,8 @@ pub fn sign_verify_request(
             != u64_word(verifier.epoch.into())
         || !in_time(expires_at, verifier.now, verifier.request_max_secs)
         || !in_time(valid, verifier.now, verifier.valid_max_secs)
+        // no verdict ends before the request that asks for it
+        || valid < expires_at
     {
         return Err(Error::Argument);
     }

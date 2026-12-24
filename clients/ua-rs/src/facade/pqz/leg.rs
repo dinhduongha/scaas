@@ -123,7 +123,8 @@ impl PqzKey {
 mod debug_holds_no_amount {
     use super::*;
     use crate::facade::pqz_pool::{
-        PqzPoolAmount, PqzPoolDomain, PqzPoolLine, PqzPoolStep1Shown, PqzPoolStep1Terms,
+        PqzPoolAmount, PqzPoolDomain, PqzPoolLine, PqzPoolPassShown, PqzPoolStep1Shown,
+        PqzPoolStep1Terms,
     };
 
     const A: u64 = 0x1234_5678_9abc;
@@ -172,6 +173,19 @@ mod debug_holds_no_amount {
             lines,
         };
         none_in("PqzPoolStep1Shown", format!("{shown:?}"));
+        let payee = crate::wallet::PqzPoolPayee {
+            recipient: [0; 32],
+            kem_version: 1,
+            kem_pk_hash: [0; 32],
+            k: 1,
+            a_k: [0; 8],
+        };
+        let pass = PqzPoolPassShown {
+            payee,
+            change: A,
+            lines: vec![],
+        };
+        none_in("PqzPoolPassShown", format!("{pass:?}"));
         // the debit a scoped key opened, and a command's fields (B0's check, review P3s 1 and 3)
         let opened = crate::pqz3k::OpenedDebit {
             t: vec![1, 2, 3],

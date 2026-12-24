@@ -3857,6 +3857,7 @@ mod v {
     fn recover_rejects_altered_step1_credit() {
         use scaas_ua::facade::pqz_pool::{
             PqzPoolDepositWords, PqzPoolLineEnd, PqzPoolOwnDeposit, PqzPoolRecoverRead,
+            PqzPoolWaits,
         };
         for paid in [false, true] {
             let Some(mut w) = world() else { return };
@@ -3880,8 +3881,9 @@ mod v {
                     0,
                     PqzPoolDepositWords {
                         commitment: d.commitment,
-                        leaf_index: u32::MAX,
+                        leaf_index: 0,
                         source: 1,
+                        status: 1,
                     },
                 )];
                 let own = |credit| {
@@ -3945,7 +3947,7 @@ mod v {
                 let c = w.complete(&d, &credit, paid.then_some(&memo[..]), modes.creator, 0);
                 let leaf = w.h.prove_deposit_complete(&c).unwrap().leaf;
                 let mut landed = pending;
-                landed[0].1.leaf_index = 0;
+                landed[0].1.status = 2;
                 let kept = l.entry.unwrap();
                 let e = [&kept.entry[..]];
                 let read = PqzPoolRecoverRead {
@@ -3962,12 +3964,25 @@ mod v {
                 assert_ne!(again.entry, kept.entry, "sealed again with its leaf");
                 let e = [&again.entry[..]];
                 let read = PqzPoolRecoverRead {
-                    deposits: &[],
                     entries: &e,
                     ..read
                 };
                 let l = w.h.pool_recover(&read).unwrap().lines.remove(0);
-                assert_eq!(l.end, PqzPoolLineEnd::Live, "its leaf word alone");
+                assert_eq!(
+                    l.end,
+                    PqzPoolLineEnd::Live,
+                    "its deposit's record and its leaf"
+                );
+                let bare = PqzPoolRecoverRead {
+                    deposits: &[],
+                    ..read
+                };
+                let l = w.h.pool_recover(&bare).unwrap().lines.remove(0);
+                let on = PqzPoolLineEnd::Waiting {
+                    position: 0,
+                    on: PqzPoolWaits::Deposit,
+                };
+                assert_eq!(l.end, on, "the record withheld (F-4)");
             }
             assert_eq!(vectors_decrypts(), before, "nothing decrypted");
         }

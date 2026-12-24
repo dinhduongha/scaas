@@ -325,7 +325,7 @@ fn bodies(f: &F<'_>, h: &PqzPoolSpend) -> Result<Value> {
             "fee": 11, "feeL": 0}},
         "recover": {"token": tj, "creator": false, "opening": false, "readsAgreed": true, "nextIndex": 5,
             "depositCount": 8, "leafPage": {"first": 0, "leaves": leaves}, "leaves": [],
-            "deposits": [{"depositNo": NO, "commitment": ex(&p), "leafIndex": 3, "source": 2}], "own": [own],
+            "deposits": [{"depositNo": NO, "commitment": ex(&p), "leafIndex": 3, "source": 2, "status": 2}], "own": [own],
             "spends": [], "deliveries": [], "firstDelivery": 0, "deliveryCount": 0, "carries": [], "entries": []}
     }))
 }

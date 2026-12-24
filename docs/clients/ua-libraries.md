@@ -221,7 +221,10 @@ appended with ABI 8 kept:
 - 50 `LeafMismatch`: a Zether pool leaf that is not the one the opening rebuilds;
 - 51 `AnonRequestUnverified`: a payment request whose published-request check failed;
 - 52 `PqzSeedReused`: a PQZ pool payout whose seed this process already sealed for another credit;
-- 53 `PqzSealerUnusable`: the process's PQZ opening sealer is full or was left broken by a panic; restart the process.
+- 53 `PqzSealerUnusable`: the process's PQZ opening sealer is full or was left broken by a panic; restart the process;
+- 54 `PqzOpeningUnsupported`: a PQZ pool deposit on a token that carries openings, whose step 1 this build does not make;
+- 55 `PqzScopedKeyUnsupported`: a PQZ pool deposit from an `OFFCHAIN` account under a scoped key, whose step 1 this build does
+  not make.
 
 A fault of the library itself (a caught panic, a worker or memory fault) is `Internal` (10) in every binding.
 `scaas_ua_features()` returns the build's bits: 0 `wallet`, 1 `pq`, 2 `falcon`, 3 `zether`, 4 `pqz`,
@@ -751,7 +754,7 @@ but the rules both share (the payment KEM record, the published request, a group
 - **The reading calls** (PQP-0112; [no-decryption-oracle](#CLI-UAL-0020)): `poolScan` and the kept entries (T16 `46903f5a1`),
   `poolRecover` (T17 `76982d36c`), `poolImport` (T18 `18357f43d`), `poolLinkRead` and a pool payout's location (T19 `b8fdfd6f1`):
   the auditor's `OFFCHAIN` key is used only after the link's proof is verified here over the words read.
-  The auditor's read of a hidden deposit's sink credit is `PqzKey::read_sink_credit`: digits only when the stored `O_a` opens and
+  The auditor's read of a hidden deposit's sink credit is `PqzKeyHandle::read_sink_credit`: digits only when the stored `O_a` opens and
   rebuilds the stored ciphertext (`check_auditor_sink`), one "unreadable" answer for everything else. The caller asks only for a
   credit of the auditor epoch its key belongs to: two epochs' auditors can hold equal versions, and the other's good credit
   reads "unreadable".
@@ -760,6 +763,9 @@ but the rules both share (the payment KEM record, the published request, a group
   encryption the note's `seedLeg` makes, the auditor's copy and opening among it. The credits enter as `sinkCredits`
   (`{depositNo, word, code, auditor}`); a deposit whose record or credit was not given is answered in `needs` (`poolScan`,
   `poolImport`) or as a line waiting on `deposit` (`poolRecover`). `auditor` is the auditor of the entry's epoch, as above.
+  The words of a deposit so named come from pages the caller already holds, never from a read this number chooses: a node asked
+  for that one deposit learns which line pays this wallet. A deposit's own delivery handed without its deposit record has no
+  words to open against: it is left out and not named.
 - **The verifier request and the verdict** ([PQP-0113](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0113), PQP-0099):
   `poolRequestId`, `poolSignVerifyRequest`, `poolAssembleVerdict` (T21 `62a849a34`).
 - **The commands and the wrappers** ([PQP-0115](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0115)): the doors above
@@ -780,6 +786,8 @@ but the rules both share (the payment KEM record, the published request, a group
   each, beside `ua-rs`, `clientkeys` and the wasm32 run.
 - **Not built, refused by name:** on a token with openings the hidden deposit and an own deposit's step-1 credit in
   `poolRecover` are `PqzOpeningUnsupported`; a hidden deposit from an `OFFCHAIN` account under a scoped key is `PqzScopedKeyUnsupported`.
+- **Not built, no command:** the auditor's read of a sink credit (`PqzKeyHandle::read_sink_credit`) is a Rust call only; no command of a
+  binding reaches it.
 
 ***PQZ: the proof path (B), release 3h: BUILT*** (ua-rs-sign T20d, 2026-11-09; [CLI-UAL-0060](../decisions/CLI-UAL-0060.md); design in
 the [no-decryption-oracle spec](../superpowers/specs/2026-11-06-no-decryption-oracle.md) §4.14, the contract side in the

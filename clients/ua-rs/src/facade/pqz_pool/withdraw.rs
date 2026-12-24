@@ -26,6 +26,9 @@
 //! the spend. A difference is `Argument`, no proof. The prover reads neither β under `LINEAGE` nor a kept change's `ρ′` of a
 //! β = 1 note: both are held here.
 //!
+//! **Destinations are the token's to refuse.** A recipient or a fee recipient it never pays (zero, a reserved UA, the token itself)
+//! gives a proof the token reverts: the note stays unspent, the proof is lost.
+//!
 //! No answer holds a secret; a failed proof answers nothing. PQZ ≠ Zether. UNAUDITED.
 use super::delivery::{Note as Sealed, PqzPoolDeliveryAt, POOL_NO_DEPOSIT};
 use super::derive::{
@@ -180,14 +183,20 @@ pub fn pass_lines(opening: bool, hidden_line: bool) -> Vec<PqzPoolPassLine> {
     l
 }
 
-/// What the user was shown of a pass.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// What the user was shown of a pass. `Debug` names the type alone: `change` is a hidden amount.
+#[derive(Clone, PartialEq, Eq)]
 pub struct PqzPoolPassShown {
     pub payee: PqzPoolPayee,
     /// The change value the payee receives.
     pub change: u64,
     /// [`pass_lines`] of it.
     pub lines: Vec<PqzPoolPassLine>,
+}
+
+impl core::fmt::Debug for PqzPoolPassShown {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("PqzPoolPassShown")
+    }
 }
 
 /// The change passed to another owner (`CREATOR`, a note not passed before).

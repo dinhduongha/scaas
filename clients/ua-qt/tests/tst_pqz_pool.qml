@@ -71,11 +71,18 @@ TestCase {
         const ty = rows("typed.json"), th = {}
         for (const r of ty.typehashes)
             th[r.name] = r.typehash
+        let built = 0
         for (const r of ty.ctx) {
             const [st, o] = call("poolTypedData", {struct: r.struct, domain: ty.signed[0].domain, message: r.value})
+            // the taxed step B (PPX-0041): its rows are clientkeys'; ua-rs has no builder for it yet
+            if (r.struct === "PqzPoolPayWithTax") {
+                eq(st, "Argument", r.struct)
+                continue
+            }
+            built++
             eq([st, o && o.structHash, o && o.typehash], ["accept", r.ctx, th[r.struct]], r.struct)
         }
-        eq([ty.ctx.length, Object.keys(th).length], [62, 11], "ctx rows")
+        eq([built, Object.keys(th).length], [62, 12], "ctx rows")
         for (const r of s.custody) {
             const [st, o] = call("poolTypedCustody", r.value)
             eq([st, o && o.digest, o && o.structHash], ["accept", r.digest, r.hashStruct], r.name)

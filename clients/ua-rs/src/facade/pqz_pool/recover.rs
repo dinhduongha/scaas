@@ -26,8 +26,10 @@
 //! [`PqzPoolCarry`], which the next fragment goes on from. Not settled is waiting, never a mismatch.
 //!
 //! **What a line returns**: a sealed entry of its live note, whatever its length, from which a later call goes on with no input of
-//! its root. A note of unknown value has a head that holds no value, under `LINEAGE` only; under `CREATOR`, whose next secret
-//! takes more than `ρ′`, such a line stays at its root and returns none (controller call 14).
+//! its root (PQP-0112's Change of 2026-12-22). A note of unknown value has a head that holds no value, in two forms. Of a deposit in
+//! the sink, and of any root under `CREATOR`: keyed by the deposit, it holds the note's flag and owner, and is held to the deposit
+//! record's commitment. Of a landed note under `LINEAGE`: keyed by its leaf, it holds that leaf's word. Past its root a `CREATOR` line
+//! has a value again (`vMemo`), so no change there has such a head (controller call 14). No proving call takes either.
 //!
 //! **An inconsistent read is `Argument` for the call**, before any key: a followed spend's `changeIndex` at or above the leaf
 //! count, a public deposit's delivery at a change's position. No answer holds `ρ`, `ρ′`, an owner or a pad. On a token
@@ -42,8 +44,8 @@ use super::derive::{
 use super::kept::{entry_form, Entry, POOL_ENTRY_HEAD, POOL_ENTRY_HEAD_UNKNOWN, POOL_ENTRY_LEN};
 use super::prove::PqzPoolPayoutKeys;
 use super::read::{
-    by_position, identity, records_ok, Match, PqzPoolDeliveryWords, PqzPoolDepositWords,
-    PqzPoolIdentity, PqzPoolKept, Words, PENDING, POOL_SCAN_MAX,
+    by_position, deposits_ok, identity, records_ok, Match, PqzPoolDeliveryWords,
+    PqzPoolDepositWords, PqzPoolIdentity, PqzPoolKept, Words, PENDING, POOL_SCAN_MAX,
 };
 use super::request::{agreed, PqzPoolToken};
 use super::sink::{sinks, PqzPoolSinkWords};
@@ -179,7 +181,9 @@ pub struct PqzPoolLineNote {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PqzPoolWaits {
     Leaf,
-    /// The line's deposit record or, of a hidden deposit, its step-1 credit (a token with openings).
+    /// The line's deposit record (its entry is keyed by the deposit, or a token with openings) or, of a hidden deposit, its step-1
+    /// credit (a token with openings). `position` is then the entry's own: 2^32 − 1, no leaf, where it was kept in the sink. The
+    /// words come from pages already held, never by a read this number chooses (PQP-0112, A-2).
     Deposit,
     Deliveries,
     Payout,
@@ -304,6 +308,7 @@ fn checked<'a>(p: &PqzPoolRecoverRead<'a>, slot: &Slot) -> Result<Checked<'a>> {
     let mut leaves = page.collect::<Result<Vec<_>>>()?;
     leaves.extend(p.leaves);
     let (leaves, deposits) = (by_position(&leaves)?, by_position(p.deposits)?);
+    deposits_ok(&deposits, deposit_count)?;
     let q = q_of(p.token.set);
     let words = leaves
         .values()
@@ -345,10 +350,9 @@ fn checked<'a>(p: &PqzPoolRecoverRead<'a>, slot: &Slot) -> Result<Checked<'a>> {
     let mut credits = vec![];
     for o in p.own {
         let d = deposits.get(&o.deposit_no).ok_or(Error::Argument)?;
-        let in_tree = d.leaf_index != PENDING;
         if o.deposit_no >= deposit_count
             || u32::try_from(o.deposit_no).is_err()
-            || (in_tree && u64::from(d.leaf_index) >= next_index)
+            || d.leaf().is_some_and(|i| u64::from(i) >= next_index)
         {
             return Err(Error::Argument);
         }
@@ -416,19 +420,17 @@ fn settle<'a>(
     })
 }
 
-/// A note of a line (secret): its opening, and whether `e.v` is its value.
+/// A note of a line (secret): its opening, whether `e.v` is its value, and its leaf index (`None`: its deposit is in the sink).
 struct At {
     e: Entry,
     known: bool,
+    at: Option<u32>,
 }
 
 impl At {
-    fn position(&self) -> Option<u32> {
-        (self.e.leaf_index != PENDING || !self.e.by_deposit).then_some(self.e.leaf_index)
-    }
     fn shown(&self) -> PqzPoolLineNote {
         PqzPoolLineNote {
-            position: self.position(),
+            position: self.at,
             v: self.known.then_some(self.e.v),
             beta: self.e.beta,
             passed: self.e.other,
@@ -502,7 +504,8 @@ impl Leased<'_> {
         for s in p.entries {
             let e = self.entry_open(p.token, s)?;
             let unknown = e.mark == POOL_ENTRY_HEAD_UNKNOWN;
-            if (unknown && p.creator) || (e.other && !p.creator) {
+            // no change of a `CREATOR` line has a head of unknown value, no line of `LINEAGE` another owner's note
+            if (unknown && p.creator && !e.by_deposit) || (e.other && !p.creator) {
                 return Err(Error::Argument);
             }
             let (id, no) = (identity(&e), e.deposit_no);
@@ -511,32 +514,30 @@ impl Leased<'_> {
                 out.unmatched.push(id);
                 continue;
             }
-            let n = At { e, known: !unknown };
             let of = &mut lines.entry(no).or_default().0;
             if let Match::At(at) = m {
                 // one line, one live note: the entry furthest along, of two at one leaf this handle's own
-                let rank =
-                    |at: Option<u32>, n: &At| (at.map(u64::from).map_or(0, |i| i + 1), !n.e.other);
-                let (mut n, mut s) = (n, Some(*s));
-                // its step 2 landed: sealed again with its leaf, a head's key from then on its leaf index
-                if let (None, Some(i)) = (n.position(), at) {
+                let rank = |n: &At| (n.at.map(u64::from).map_or(0, |i| i + 1), !n.e.other);
+                let known = !unknown;
+                let (mut n, mut s) = (At { e, known, at }, Some(*s));
+                // its step 2 landed: sealed again with its leaf, under the same key (PQP-0112)
+                if let (true, Some(i)) = (n.e.by_deposit && n.e.leaf_index == PENDING, at) {
                     n.e.leaf_index = i;
-                    n.e.by_deposit &= n.e.mark != POOL_ENTRY_HEAD;
                     s = None;
                 }
-                if of
-                    .best
-                    .as_ref()
-                    .is_none_or(|(_, b, _)| rank(at, &n) > rank(b.position(), b))
-                {
+                if of.best.as_ref().is_none_or(|(_, b, _)| rank(&n) > rank(b)) {
                     of.best = Some((id, n, s));
                 }
             } else {
+                let no_record = e.by_deposit && !c.w.deposits.contains_key(&no);
                 let on = match m {
                     Match::Needs => PqzPoolWaits::Deposit,
+                    _ if no_record => PqzPoolWaits::Deposit,
                     _ => PqzPoolWaits::Leaf,
                 };
-                of.absent = Some((n, s, on));
+                let at = (!e.by_deposit || e.leaf_index != PENDING).then_some(e.leaf_index);
+                let known = !unknown;
+                of.absent = Some((At { e, known, at }, s, on));
             }
         }
         for (no, (of, own)) in lines {
@@ -620,13 +621,14 @@ impl Leased<'_> {
             (1, ..) => None,
             _ => Some(o.denomination),
         };
-        let pending = d.leaf_index == PENDING && d.source == 1;
+        let at = d.leaf();
         let n = At {
             e: Entry {
                 mark: POOL_ENTRY_HEAD,
-                by_deposit: pending,
+                // of a deposit in the sink, and of unknown value under `CREATOR` (module doc)
+                by_deposit: at.is_none() || (v.is_none() && r.p.creator),
                 deposit_no: o.deposit_no,
-                leaf_index: d.leaf_index,
+                leaf_index: at.unwrap_or(PENDING),
                 version: 0,
                 k: 0,
                 v: v.unwrap_or(0),
@@ -634,16 +636,17 @@ impl Leased<'_> {
                 rho,
                 seed_leg: Zeroizing::new([0; 32]),
                 other: other.is_some(),
-                word: other.unwrap_or([0; 8]),
+                word: Zeroizing::new(other.unwrap_or([0; 8])),
             },
             known: v.is_some(),
+            at,
         };
         let outgoing = other.is_some() && !beta;
-        if !pending {
-            let Some(word) = r.c.w.leaves.get(&d.leaf_index) else {
+        if let Some(position) = at {
+            let Some(word) = r.c.w.leaves.get(&position) else {
                 l.notes.push(n.shown());
                 l.end = PqzPoolLineEnd::Waiting {
-                    position: d.leaf_index,
+                    position,
                     on: PqzPoolWaits::Leaf,
                 };
                 return Ok(());
@@ -676,7 +679,7 @@ impl Leased<'_> {
     ) -> Result<()> {
         l.notes.push(n.shown());
         l.end = PqzPoolLineEnd::Pending;
-        while let Some(at) = n.position() {
+        while let Some(at) = n.at {
             let nk = r.nk.as_deref();
             let nf = nullifier(r.h.set, r.h.m, &r.h.pi, at, &n.e.rho, nk)?;
             l.nullifier = Some(nf);
@@ -781,12 +784,13 @@ impl Leased<'_> {
                 beta,
                 rho,
                 other: other.is_some(),
-                word: other.unwrap_or([0; 8]),
+                word: Zeroizing::new(other.unwrap_or([0; 8])),
                 version: if other.is_some() { 0 } else { e.version },
                 k: if other.is_some() { 0 } else { e.k },
                 ..e.clone()
             },
             known,
+            at: Some(s.change_index),
         };
         if exact.is_none() && !r.p.creator {
             return Ok(if n.known {
@@ -899,13 +903,13 @@ impl Leased<'_> {
         if let Some(s) = handed {
             return Ok(Some(kept(&n.e, s.to_string())));
         }
-        let word = n.position().and_then(|i| r.c.w.leaves.get(&i)).copied();
         let mut e = n.e;
         if !n.known {
-            let (false, Some(word)) = (r.p.creator, word) else {
-                return Ok(None);
-            };
-            (e.mark, e.word) = (POOL_ENTRY_HEAD_UNKNOWN, word);
+            e.mark = POOL_ENTRY_HEAD_UNKNOWN;
+            if !e.by_deposit {
+                let word = n.at.and_then(|i| r.c.w.leaves.get(&i));
+                *e.word = *word.ok_or(Error::InternalFault)?;
+            }
         }
         let entry = self.entry_seal(r.p.token, &e)?;
         Ok(Some(kept(&e, entry)))

@@ -65,7 +65,8 @@ class _Set {
   final Map typed, auth, signer;
   late final proof = (_vec('pqz-pool/$name/proofs/RAGEQUIT-PUB-A0C0L0U0-mds.bin.json') as Map)['proof'] as String;
 
-  PoolDomain dom(Map d) => PoolDomain(_b(d['contract']), BigInt.parse('${d['chainId']}'), _b(d['chainUid']));
+  PqzPoolDomain dom(Map d) =>
+      PqzPoolDomain(_b(d['contract']), BigInt.parse('${d['chainId']}'), _b(d['chainUid']), name);
 
   /// A signed row's struct built from its named fields: `value`'s, less what the domain gives.
   PoolTyped build(Map r) {
@@ -120,7 +121,7 @@ void main() {
       }
       var built = 0;
       for (final r in s.typed['ctx']) {
-        final v = r['value'] as Map, d = PoolDomain(_b(v['token']), BigInt.one, _b(v['chainUid']));
+        final v = r['value'] as Map, d = PqzPoolDomain(_b(v['token']), BigInt.one, _b(v['chainUid']), s.name);
         final f = _less(v, ['chainUid', 'token']);
         if (r['struct'] == _payWithTax) {
           expect(_code(() => pqzPoolCtx(d, _payWithTax, f)), 'UAArgument');
@@ -194,6 +195,46 @@ void main() {
     expect((s.typed['fold'] as List).length, 2);
   });
 
+  // PQP-0008: a lane equal to the set's q is refused in each word, alone and in a nested struct; q - 1 is taken.
+  test('pqz_digest_lane_of_q_refused', () {
+    for (final s in _all) {
+      final q = BigInt.parse('${(_vec('pqz-pool/${s.name}/notes.json') as Map)['q']}');
+      String word(BigInt x, int lane) => '0x${(x << (64 * lane)).toRadixString(16).padLeft(64, '0')}';
+      final [env, _, dep, asp, rq, ...] = s.signed;
+      final own = ['chainUid', 'token'], d = s.dom(asp['domain'] as Map);
+      final hid = (s.signer['custody'] as List).firstWhere((r) => r['name'] == 'A/hidden/X')['record'] as Map;
+      final ctx = (s.typed['ctx'] as List).firstWhere((r) => r['struct'] == 'PqzPoolWithdraw') as Map;
+      final a = {
+        'auth': _less(hid['value'], ['op', 'chainId', 'token', 'chainUid', 'memoHash']),
+        'opMemoHash': hid['opMemoHash'],
+        'commitment': hid['commitment'],
+        'delivery': hid['delivery'],
+      };
+      for (final (what, f) in <(String, void Function(String, String))>[
+        ('root', (w, x) => pqzPoolTypedAspRoot(d, _with(_less(asp['value'], own), ['root', w], x))),
+        ('envelope', (w, x) => pqzPoolTypedEnvelope(d, _with(env['value'], ['commitment', w], x))),
+        ('step 1', (w, x) => pqzPoolTypedStep1(d, _with(a, ['commitment', w], x))),
+        ('deposit', (w, x) => pqzPoolTypedPublicDeposit(d, _with(_less(dep['value'], own), ['precommitment', w], x))),
+        (
+          'ragequit, nested',
+          (w, x) => pqzPoolTypedRagequit(d, {
+            'op': _with(_less(rq['value']['op'], own), ['nullifier', w], x),
+            'proof': '0x01',
+          }),
+        ),
+        ('ctx', (w, x) => pqzPoolCtx(d, 'PqzPoolWithdraw', _with(_less(ctx['value'], own), ['changeLeaf', w], x))),
+      ]) {
+        for (final w in ['w0', 'w1']) {
+          for (var lane = 0; lane < 4; lane++) {
+            expect(_code(() => f(w, word(q, lane))), 'UAArgument', reason: '${s.name} $what $w $lane');
+            expect(_code(() => f(w, word(q - BigInt.one, lane))), '', reason: 'control: ${s.name} $what $w $lane');
+          }
+        }
+      }
+    }
+    expect(_code(() => PqzPoolDomain(_b(_zeros(20)), BigInt.one, _b(_zeros(32)), 'n2816-kmax65536')), 'UAArgument');
+  });
+
   test('pqz_unbound_relayer_zeroed', () {
     final r = _ops['UAPqzPoolExclude'] as Map, m = r['message'] as Map, dm = r['domains']['gov_router'] as Map;
     final t = _exclusion(m);
@@ -203,7 +244,8 @@ void main() {
     final z = _exclusion({...m, 'mode': 0, 'relayer': _zeros(20), 'feeRecipient': _zeros(20)});
     expect(_hx(u.signedDigest!), _hx(z.signedDigest!), reason: 'an unbound relayer and fee recipient');
     final e = _ops['UAPqzPoolDepositHidden'] as Map, d = e['domains']['pqz'] as Map, dd = d['domain'] as Map;
-    final at = PoolDomain(_b(dd['verifyingContract']), BigInt.parse(dd['chainId'] as String), _b(dd['salt']));
+    final chain = BigInt.parse(dd['chainId'] as String);
+    final at = PqzPoolDomain(_b(dd['verifyingContract']), chain, _b(dd['salt']), 'n2560-kmax16384');
     expect(_hx(pqzPoolTypedEnvelope(at, e['message'] as Map).signedDigest!), d['digest'], reason: 'the envelope');
     // typed.json: the first envelope row's unbound relayer is not zero in its inputs
     expect(_all[1].signed[0]['value']['relayer'] == _zeros(20), isFalse);
@@ -233,6 +275,16 @@ void main() {
     expect(asp.signedType, 'PqzPoolAspRoot');
     expect(_code(() => pqzPoolTypedCustodyDeposit(id, id, asp, null)), 'UAArgument');
     expect(_code(() => pqzPoolTypedCustody(id, id, dep)), 'UAArgument', reason: 'a deposit is role 1\'s');
+    // roles 2 and 3: the group's own record, of family 2
+    for (final name in ['A/kem', 'A/request']) {
+      final r = (s.signer['custody'] as List).firstWhere((r) => r['name'] == name) as Map;
+      final v = r['record']['value'] as Map, m = _b(r['value']['msig']);
+      final build = v.containsKey('kemPk') ? poolPaymentKemRecord : poolPaymentRequestRecord;
+      final one = {...v, 'family': 1, if (v.containsKey('aK')) 'aK': _zeros(32)};
+      expect(_code(() => pqzPoolTypedCustody(m, id, build(v))), '', reason: 'control: $name');
+      expect(_code(() => pqzPoolTypedCustody(id, id, build(v))), 'UAArgument', reason: '$name: another UA');
+      expect(_code(() => pqzPoolTypedCustody(m, id, build(one))), 'UAArgument', reason: '$name: family 1');
+    }
     final payee = (s.signer['custody'] as List)[1]['record']['payee'] as Map;
     expect(_code(() => pqzPoolTypedCustodyDeposit(id, id, dep, {...payee, 'aK': _zeros(63)})), 'UAArgument');
   });
@@ -349,28 +401,41 @@ void main() {
       'custody',
       c1,
       {
-        'member': fields(c1, ['member'], _zeros(32), {'payee': payee}),
+        'member': fields(c1, ['member'], _zeros(32), {'payee': payee, 'record': c1.attested!.signed}),
         'payee k': {
           'fields': c1.signed,
           'payee': {...payee, 'k': 7},
+          'record': c1.attested!.signed,
         },
-        'self for a payee': {'fields': c1.signed, 'payee': null},
+        'self for a payee': {'fields': c1.signed, 'payee': null, 'record': c1.attested!.signed},
+        'no deposit shown': {'fields': c1.signed, 'payee': payee},
+        'denomination': {
+          'fields': c1.signed,
+          'payee': payee,
+          'record': _with(c1.attested!.signed, ['denomination'], 999999),
+        },
       },
-      {'payee': payee},
+      {'payee': payee, 'record': c1.attested!.signed},
     );
     final c1s = s.custody(custody.firstWhere((r) => r['name'] == 'A/public/self') as Map);
     row(
       'custody',
       c1s,
       {
-        'a payee for self': {'fields': c1s.signed, 'payee': payee},
+        'a payee for self': {'fields': c1s.signed, 'payee': payee, 'record': c1s.attested!.signed},
       },
-      {'payee': null},
+      {'payee': null, 'record': c1s.attested!.signed},
     );
     final c3 = s.custody(custody.firstWhere((r) => r['name'] == 'A/request') as Map);
+    final asked = {'record': c3.attested!.signed};
     row('custody', c3, {
-      'record': fields(c3, ['recordDigest'], _zeros(32)),
-    });
+      'recordDigest': fields(c3, ['recordDigest'], _zeros(32), asked),
+      'no request shown': {'fields': c3.signed},
+      'k': {
+        'fields': c3.signed,
+        'record': _with(c3.attested!.signed, ['k'], 77),
+      },
+    }, asked);
     expect(seen.length, 10);
     // a row named for another struct, and the Zether pool's check on a PQZ struct: refused
     for (final o in [
