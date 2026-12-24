@@ -199,7 +199,9 @@ def last_line(path):
 def step(out, at, kind, op, cwd, *cmd):
     name = f"{kind}-{op}"
     # a build runs again on a resume (cargo knows what is fresh; another run may have built another set)
-    if not op.startswith("build") and any(r["kind"] == kind and r["op"] == op and r.get("rc") == 0 for r in records(out)):
+    if not op.startswith("build") and any(
+        r["kind"] == kind and r["op"] == op and r.get("rc") == 0 for r in records(out)
+    ):
         print(f"[bench] {at} {kind} {op}: ok, from the earlier run", flush=True)
         return 0
     raw, log = out / "raw" / f"{name}.out", out / "logs" / f"{name}.log"

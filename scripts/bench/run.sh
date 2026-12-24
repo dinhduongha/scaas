@@ -278,7 +278,10 @@ kind_ffi() {
         return 0
     step ffi all $d "$CAP" target/release/examples/ffi_bench $NV
     # the C oracle behind the same ABI: its arena, reserved and used; one sample, only the arena lines are read
-    command -v clang >/dev/null || { skip ffi c-arena "clang not found"; return 0; }
+    command -v clang >/dev/null || {
+        skip ffi c-arena "clang not found"
+        return 0
+    }
     BUILD=build-c build ffi $d --no-default-features --features "pqzl-c,set-$set,prove,test-hooks" --target-dir target/bench-c \
         --example ffi_bench || return 0
     step ffi c-arena $d "$CAP" target/bench-c/release/examples/ffi_bench 1
