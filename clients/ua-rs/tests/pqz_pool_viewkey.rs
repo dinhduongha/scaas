@@ -4,6 +4,8 @@
 //! `knownVersions` carried byte for byte, against `smartcontracts/vectors/pqz-pool/viewkeys.json` (clientkeys stage
 //! `forms`): one file, read as the same bytes by every pool build (F-4), and the fields against each pool set's
 //! `seeds.json`. Product calls in every cell; the parse and handle counters under feature `vectors`. UNAUDITED.
+//! `n2816-kmax65536` has no pool: its view-key commands answer `PqzSetMismatch`, held in `pqz_pool_surface.rs`.
+#![cfg(not(feature = "pqz-set-n2816-kmax65536"))]
 use pqz_ffi::pool::hash::{constants, PoolMatrix, PoolSet};
 use scaas_ua::facade::pqz_pool::{
     Dedication, PqzPoolFull, PqzPoolIncoming, PqzPoolKemRead, PqzPoolKemRecord, PqzPoolSpend,

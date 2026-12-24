@@ -4151,7 +4151,17 @@ mod v {
         let precompile = precompile
             .filter(|f| f["verifyMode"] == 0 && !f["variant"].as_str().unwrap().contains("-TAX"))
             .count();
-        assert!(n.0 >= 16 && n.1 == n.0 && n.2 >= 16, "{n:?}");
-        assert!(built >= precompile && precompile >= 12, "{built} of {n:?}");
+        // the fixture's size per set: n2304-kmax4096 scripts 22 tokens (16 with a hidden deposit, 14 of them PRECOMPILE), the
+        // other pool sets 8 (every one PRECOMPILE, none taxed)
+        let (rows_min, precompile_min) = if st::SET == "n2304-kmax4096" {
+            (16, 12)
+        } else {
+            (8, 8)
+        };
+        assert!(n.0 >= rows_min && n.1 == n.0 && n.2 >= rows_min, "{n:?}");
+        assert!(
+            built >= precompile && precompile >= precompile_min,
+            "{built} of {n:?}"
+        );
     }
 }

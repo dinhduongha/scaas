@@ -17,7 +17,7 @@ include!("support/pool_history.rs");
 
 const OWNER: &str = "legal winner thank year wave sausage worth useful legal winner thank yellow";
 const OWNER_UA: [u8; 32] = [0x51; 32];
-const VARIANT: &str = "k4-precompile-mds-all-A0C0L0U0";
+const VARIANT: &str = "k4-precompile-mds-all-A0C0L0U1";
 const V: u64 = 10_000_000_000_007;
 
 fn wallet(words: &str) -> Wallet {

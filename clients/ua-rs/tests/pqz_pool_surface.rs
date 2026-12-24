@@ -166,8 +166,6 @@ fn dispatched() -> usize {
 fn dispatched() -> usize {
     0
 }
-const COUNTED: usize = cfg!(feature = "vectors") as usize;
-
 fn doors_of(doors: u8) -> impl Iterator<Item = u8> {
     [FREE, SPEND, FULL, INCOMING]
         .into_iter()
@@ -285,6 +283,8 @@ mod pool {
     use scaas_ua::facade::pqz_pool::{PqzPoolSpend, PqzPoolViewHandle, POOL_SCAN_MAX};
     use scaas_ua::pqz3k::{PqzKeyHandle, Scope};
     use scaas_ua::wallet::{PaymentKemKey, Signer, UaKey};
+
+    const COUNTED: usize = cfg!(feature = "vectors") as usize;
 
     fn rows(f: &str) -> Value {
         load(&format!("pqz-pool/{}/{f}", pqz_ffi::stmt::SET))
@@ -1043,7 +1043,7 @@ fn pool_commands_at_set_without_pool_answer_pqz_set_mismatch() {
                     (FREE, _) => pqz_pool_call(c.name, body, &none),
                     (SPEND, Ok(s)) => s.pool_call(c.name, body, &none),
                     // no handle of this build: its refusal is the constructor's
-                    (_, Err(e)) => Err(e.clone()),
+                    (_, Err(e)) => Err(*e),
                     _ => continue,
                 };
                 assert_eq!(r.err(), Some(Error::PqzSetMismatch), "{} on {door}", c.name);
