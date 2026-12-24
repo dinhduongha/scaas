@@ -537,7 +537,11 @@ fn reseal_refuses_unauthenticated_rebuilder() {
     let (me, to) = (&g.m[1], &g.m[2]);
     read(&g, &used, |r| {
         let b = deal(&g, &k, &r).unwrap();
-        keep(me, &b.backup.shares[1], &b.name, &r).unwrap();
+        // its own share, a true one, that it has not kept: nothing says which registry it came with
+        let (c, on) = (&b.backup.shares[1], ConfirmedRebuilder(to.ua));
+        let early = me.w.reseal_pqz_share(c, &b.name, &r, on, &me.key);
+        assert_eq!(early.err(), Some(Error::Argument), "not kept here");
+        keep(me, c, &b.name, &r).unwrap();
         let refused = |r: GroupRead, to: &Member, why: Error| {
             assert_eq!(reseal(me, &b.name, &r, to).err(), Some(why));
         };
@@ -565,7 +569,7 @@ fn reseal_refuses_unauthenticated_rebuilder() {
         assert_eq!(by(mine, &me.key), None, "control");
         assert_eq!(by(mine, &to.key), Some(Error::Argument), "another's key");
         let other = &b.backup.shares[2];
-        assert_eq!(by(other, &me.key), Some(Error::Argument), "not kept here");
+        assert_eq!(by(other, &me.key), Some(Error::Argument), "another's share");
 
         let on = reseal(me, &b.name, &r, to).unwrap();
         assert_eq!(on.sender_ua, me.ua, "signed by its reseller");
@@ -641,7 +645,9 @@ fn rebuild_restores_the_key_of_its_record() {
             let good_ones = [own, on];
             let foreign = [good_ones[0].clone(), b.backup.shares[2].clone()];
             assert_eq!(rebuild(&foreign, &good).err(), no, "another's container");
-            let unkept = [good_ones[0].clone(), b2.backup.shares[1].clone()];
+            // the same true share sealed to it once more, not kept
+            let unkept = reseal(&g.m[2], &b.name, &left, new).unwrap();
+            let unkept = [good_ones[0].clone(), unkept];
             assert_eq!(rebuild(&unkept, &good).err(), no, "not kept here");
 
             let refused = |f: &dyn Fn(&mut GroupRecord), why: Error| {
