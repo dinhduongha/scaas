@@ -237,12 +237,20 @@ func TestPqzPoolTypedRows(t *testing.T) {
 	for _, r := range rows(ty["typehashes"]) {
 		th[r["name"].(string)] = r["typehash"]
 	}
+	built := 0
 	for _, r := range rows(ty["ctx"]) {
 		q := obj{"struct": r["struct"], "domain": rows(ty["signed"])[0]["domain"], "message": r["value"]}
+		// the taxed step B (PPX-0041): its rows are clientkeys'; ua-rs has no builder yet and refuses the name (its pqz_pool_typed.rs)
+		if r["struct"] == "PqzPoolPayWithTax" {
+			st, _ := f.free("poolTypedData", q)
+			eq(t, r["struct"], st, "Argument")
+			continue
+		}
+		built++
 		a := f.freeOk("poolTypedData", q)
 		eq(t, r["struct"], []any{a["structHash"], a["typehash"]}, []any{r["ctx"], th[r["struct"].(string)]})
 	}
-	eq(t, "ctx rows", []int{len(rows(ty["ctx"])), len(th)}, []int{62, 11})
+	eq(t, "ctx rows", []int{built, len(th)}, []int{62, 12})
 	for _, r := range rows(s["custody"]) {
 		a := f.freeOk("poolTypedCustody", r["value"])
 		eq(t, r["name"], []any{a["digest"], a["structHash"]}, []any{r["digest"], r["hashStruct"]})

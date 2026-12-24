@@ -306,6 +306,18 @@ fn no_number_before_the_leaf_check() {
     h.leaves.remove(&i);
     assert!(empty(&o.scan(&h, &[], &[])), "the leaf withheld");
     assert!(waits(&o.scan(&o.w.hist, &[], &[]), no), "control");
+    // a payer's note sealed against the leaf that stands there, which it does not rebuild: opened, its number not told
+    let mut o = opening();
+    let note = PqzPoolNote {
+        v: AMOUNT,
+        beta: true,
+        rho: [9; 8],
+        deposit_no: o.others(1),
+        seed_leg: o.c.seed_leg,
+    };
+    let d = o.sealed(&note, &[7; 8]);
+    o.w.hist.change([7; 8], d);
+    assert!(empty(&o.scan(&o.w.hist, &[], &[])), "no leaf of the note");
 }
 
 /// A delivered deposit's own note, pending and landed: the credit's amount is the note's.

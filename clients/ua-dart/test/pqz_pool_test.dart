@@ -34,6 +34,9 @@ String _hx(List<int> b) => '0x${b.map((x) => x.toRadixString(16).padLeft(2, '0')
 String _zeros(int n) => '0x${'00' * n}';
 Uint8List _kk(String s) => keccak256([Uint8List.fromList(utf8.encode(s))]);
 
+/// The taxed step B (PPX-0041): its rows are clientkeys'; no builder here yet, as in ua-rs: the name is refused.
+const _payWithTax = 'PqzPoolPayWithTax';
+
 String _code(void Function() f) {
   try {
     f();
@@ -108,12 +111,22 @@ void main() {
     for (final s in _all) {
       final th = s.typed['typehashes'] as List;
       for (final r in [...th, ...s.signer['custodyTypes']]) {
+        if (r['name'] == _payWithTax) {
+          expect(_code(() => pqzPoolTypeString(_payWithTax)), 'UAArgument');
+          continue;
+        }
         final ts = pqzPoolTypeString((r['name'] ?? r['struct']) as String);
         expect([ts, _hx(_kk(ts))], [r['typeString'], r['typehash']], reason: '${s.name} ${r['name']}');
       }
+      var built = 0;
       for (final r in s.typed['ctx']) {
         final v = r['value'] as Map, d = PoolDomain(_b(v['token']), BigInt.one, _b(v['chainUid']));
         final f = _less(v, ['chainUid', 'token']);
+        if (r['struct'] == _payWithTax) {
+          expect(_code(() => pqzPoolCtx(d, _payWithTax, f)), 'UAArgument');
+          continue;
+        }
+        built++;
         expect(_hx(pqzPoolCtx(d, r['struct'] as String, f)), r['ctx'], reason: '${s.name} ${r['struct']}');
         expect(_code(() => pqzPoolCtx(d, r['struct'] as String, v)), 'UAArgument', reason: 'the domain\'s own fields');
       }
@@ -129,8 +142,8 @@ void main() {
         }
       }
       expect(
-        [th.length, s.signer['custodyTypes'].length, s.typed['ctx'].length, s.signed.length, signs],
-        [11, 2, 62, 8, 6],
+        [th.length, s.signer['custodyTypes'].length, built, s.signed.length, signs],
+        [12, 2, 62, 8, 6],
         reason: s.name,
       );
     }

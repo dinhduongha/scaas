@@ -146,12 +146,21 @@ public partial class PoolTests
         Assert.Equal((8, 6), (n, signs));
         var ty = QV("typed.json");
         var th = Rows(ty["typehashes"]).ToDictionary(r => S(r!["name"]), r => r!["typehash"]);
+        var built = 0;
         foreach (var r in Rows(ty["ctx"]))
         {
-            var o = QOk("poolTypedData", O(("struct", r!["struct"]), ("domain", ty["signed"]![0]!["domain"]), ("message", r["value"])));
+            var q = O(("struct", r!["struct"]), ("domain", ty["signed"]![0]!["domain"]), ("message", r["value"]));
+            // the taxed step B (PPX-0041): its rows are clientkeys'; ua-rs has no builder yet and refuses the name (its pqz_pool_typed.rs)
+            if (S(r["struct"]) == "PqzPoolPayWithTax")
+            {
+                Assert.Equal("Argument", Q("poolTypedData", q).Item1);
+                continue;
+            }
+            built++;
+            var o = QOk("poolTypedData", q);
             Eq(S(r["struct"]), A(o["structHash"], o["typehash"]), A(r["ctx"], th[S(r["struct"])]));
         }
-        Assert.Equal((62, 11), (Rows(ty["ctx"]).Count(), th.Count));
+        Assert.Equal((62, 12), (built, th.Count));
         foreach (var r in Rows(s["custody"]))
         {
             var o = QOk("poolTypedCustody", r!["value"]!);

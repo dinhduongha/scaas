@@ -18,6 +18,8 @@ VEC = ROOT / "smartcontracts" / "vectors"
 CMD_RS = ROOT / "clients" / "ua-rs" / "src" / "facade" / "pqz_pool" / "cmd.rs"
 VLIB = ROOT / "clients" / "ua-c" / "target" / "vectors" / "debug" / "libscaas_ua_c.so"
 CHAIN = "0x" + "07" * 32
+# the taxed step B (PPX-0041): its rows are clientkeys'; ua-rs has no builder yet and refuses the name (its pqz_pool_typed.rs)
+PAY_WITH_TAX = "PqzPoolPayWithTax"
 # refused by a length or by the anchor the pages give, before the KEM key is used; every other refusal of an open is the
 # KEM's, the AEAD's or the note's
 BEFORE_THE_KEY = {
@@ -153,11 +155,16 @@ class PqzPoolRows:
                 signs += 1
         self.assertEqual((n, signs), (8, 6))
         th = {x["name"]: x["typehash"] for x in t["typehashes"]}
+        built = 0
         for r in t["ctx"]:
             q = {"struct": r["struct"], "domain": t["signed"][0]["domain"], "message": r["value"]}
+            if r["struct"] == PAY_WITH_TAX:
+                self.assertEqual(self.X.free("poolTypedData", q)[0], "Argument")
+                continue
+            built += 1
             o = self.ok(self.X.free("poolTypedData", q))
             self.assertEqual((o["structHash"], o["typehash"]), (r["ctx"], th[r["struct"]]), r["struct"])
-        self.assertEqual((len(t["ctx"]), len(th)), (62, 11))
+        self.assertEqual((built, len(th)), (62, 12))
         for r in s["custody"]:
             o = self.ok(self.X.free("poolTypedCustody", r["value"]))
             self.assertEqual((o["digest"], o["structHash"]), (r["digest"], r["hashStruct"]), r["name"])

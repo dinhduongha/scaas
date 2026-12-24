@@ -20,7 +20,7 @@ TASKS["15b"] = [
         "sink-check-before-the-leaf",
         [(_R15B, "        if !matches!(m, Match::At(_)) || !self.opening", "        if matches!(m, Match::Absent) || !self.opening")],
         _t15b("no_number_before_the_leaf_check"),
-        "another leaf there",
+        "no leaf of the note",
     ),
     (
         "sink-amount-not-the-deposits",

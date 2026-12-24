@@ -16,6 +16,8 @@ import 'package:test/test.dart';
 import 'pool_test.dart' hide main;
 
 const set_ = 'n2304-kmax4096';
+// the taxed step B (PPX-0041): its rows are clientkeys'; ua-rs has no builder yet and refuses the name (its pqz_pool_typed.rs)
+const payWithTax = 'PqzPoolPayWithTax';
 final chain = '0x${'07' * 32}';
 
 /// A file or an answer with every number of 16 digits or more kept as its digits: a u64 is exact.
@@ -172,11 +174,18 @@ void main() {
     }
     eq([n, signs], [8, 6], 'typed rows');
     final ty = qvec('typed.json'), th = {for (final r in ty['typehashes']) r['name']: r['typehash']};
+    var built = 0;
     for (final r in ty['ctx']) {
-      final o = await typed({'struct': r['struct'], 'domain': ty['signed'][0]['domain'], 'message': r['value']});
+      final q = {'struct': r['struct'], 'domain': ty['signed'][0]['domain'], 'message': r['value']};
+      if (r['struct'] == payWithTax) {
+        eq((await free('poolTypedData', q)).$1, 'Argument', r['struct']);
+        continue;
+      }
+      ++built;
+      final o = await typed(q);
       eq([o['structHash'], o['typehash']], [r['ctx'], th[r['struct']]], r['struct']);
     }
-    eq([ty['ctx'].length, th.length], [62, 11], 'ctx rows');
+    eq([built, th.length], [62, 12], 'ctx rows');
     for (final r in s['custody']) {
       final o = await qok('poolTypedCustody', r['value']);
       eq([o['digest'], o['structHash']], [r['digest'], r['hashStruct']], r['name']);
