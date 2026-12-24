@@ -1812,8 +1812,9 @@ fn fixed_purpose_routes_sign_their_own_purpose() {
     }
 }
 
-/// X5-4: the chain-bound app route takes an explicit purpose with its typed record: each pool tag is refused as a SCaaS
-/// purpose (`AppPurposeRefused`) on a UA key and a native key, nothing signed; an app's own purpose signs (the control).
+/// X5-4: the chain-bound app route takes an explicit purpose with its typed record: each pool tag and the taxed payment's is
+/// refused as a SCaaS purpose (`AppPurposeRefused`) on a UA key and a native key, nothing signed; an app's own purpose signs (the
+/// control).
 #[cfg(feature = "app-core")]
 #[test]
 fn chain_bound_app_route_refuses_the_pool_purposes() {
@@ -1836,6 +1837,11 @@ fn chain_bound_app_route_refuses_the_pool_purposes() {
     for (tag, purpose, refused) in [
         ("pqz-pool", pool_tag(), true),
         ("pqz-verify-request", verify_request_tag(), true),
+        (
+            "pqz-tax-auth",
+            keccak256(b"scaas.ua.purpose.pqz-tax-auth.v1"),
+            true,
+        ),
         ("an app's own", keccak256(b"an app's own purpose"), false),
     ] {
         // a hidden deposit's step 1 is in the token's domain, which no app path takes

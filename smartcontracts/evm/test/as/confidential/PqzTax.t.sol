@@ -191,9 +191,10 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         assertEq(abi.encode(b), abi.encode(v), "the fee blob's record: part 2, the main blob, all else equal");
     }
 
-    /// The last pending slot of `ua` points at `(blob, uOff, vOff)`.
+    /// The last pending slot of `ua`, in the ledger of its current key version, points at `(blob, uOff, vOff)`.
     function _slot(bytes32 ua, address blob, uint256 uOff, uint256 vOff) internal view {
-        uint256 x = tok.pqzPending(ua, 0, tok.pqzAccount(ua, 0).pendingCount - 1);
+        uint64 v = _ver(ua);
+        uint256 x = tok.pqzPending(ua, v, tok.pqzAccount(ua, v).pendingCount - 1);
         assertEq(x, uint256(uint160(blob)) << 96 | uOff << 80 | vOff << 64 | block.number, "the credit's pending slot");
     }
 
@@ -222,11 +223,12 @@ abstract contract PqzTaxBase is PqzTaxFixture {
             IPqzTaxedPayment.PqzPayWithTaxArgs memory t = _pay(s, i & 1 != 0, i & 2 != 0, i + 1);
             if (s && i & 4 != 0) t.sealedRef = _blob(77, 80);
             if (!s) _envelopes(t, i & 4 != 0, i & 8 != 0);
+            if ((i ^ (i >> 1) ^ (i >> 2)) & 1 != 0) _class2(t); // half of the forms, each `(F, A)` in both classes
             uint256[4] memory n0 = _counts();
             bytes memory st = _stmtRef(t, tok.pqzVerifyConfig().verifierFee, _directWord());
             assertEq(_tax().taxStatement(t, 0), st, "the statement");
             assertEq(st.length, _stLen(s, i & 1 != 0, i & 2 != 0), "PqzSet's length");
-            _only(st, 1);
+            _only(st, t.taxClass);
             bytes32 ref = _land(t);
             _checkLanded(t, ref);
             _afterDebit(alice, s ? t.uFrom : t.uPay, t.vFrom);
@@ -238,6 +240,22 @@ abstract contract PqzTaxBase is PqzTaxFixture {
             assertEq(tok.pqzAcc(alice, 0), accOf[alice], "the sender's acc, from state");
         }
         assertEq(tok.balanceOf(MetaTxLib.SHIELD_POOL), tok.totalShielded() * SCALE, "conservation");
+    }
+
+    /// KV-7: the payee, the tax account, the fee payee and the auditor each at a key version of its own: the credits go to those
+    /// ledgers and both tails name them.
+    function test_keyVersions_perLeg() public {
+        bytes32[4] memory who = [bob, carol, feeUA, aud];
+        for (uint64 i; i < 4; ++i) {
+            (, address ptr, bytes32 kh,) = reg.pqzKeyOf(who[i]);
+            vm.mockCall(address(reg), abi.encodeCall(IUARegistry.pqzKeyOf, (who[i])), abi.encode(i + 1, ptr, kh, true));
+        }
+        IPqzTaxedPayment.PqzPayWithTaxArgs memory t = _pay(false, true, true, 1);
+        _checkLanded(t, _land(t));
+        for (uint64 i; i < 3; ++i) {
+            assertEq(tok.pqzAccount(who[i], i + 1).pendingCount, 1, "the current version's ledger");
+            assertEq(tok.pqzAccount(who[i], 0).pendingCount, 0, "not version 0's");
+        }
     }
 
     function _counts() internal view returns (uint256[4] memory c) {
@@ -336,10 +354,9 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         return _word(st, 32 * i);
     }
 
-    /// The four sets' committed statements, byte for byte but the words of the token's own state, when the set has the file.
+    /// The four sets' committed statements, byte for byte but the words of the token's own state.
     function test_statementView_vectors() public {
         string memory file = "proof_pqzl_tax.json";
-        if (!vm.exists(string.concat(_vecDir(), file))) vm.skip(true, "proof_pqzl_tax.json is not in the tree");
         for (uint256 i; i < 8; ++i) {
             this.vectorRow(file, i);
         }
@@ -386,7 +403,7 @@ abstract contract PqzTaxBase is PqzTaxFixture {
 
     /// `PqzTaxAuth` is `PqzAuth`'s fields from `op` to `memoHash` letter for letter, then the block words with the types of the
     /// call's own parameters, `taxClass`, `bodyHash`, `proofHash`.
-    function test_PqzTaxAuthTypehashIsPinned() public pure {
+    function test_PqzTaxAuthTypehashIsPinned() public view {
         string memory head =
             "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash";
         assertEq(
@@ -405,6 +422,11 @@ abstract contract PqzTaxBase is PqzTaxFixture {
             )
         );
         assertEq(PqzTaxLib.TAX_AUTH_TYPEHASH, 0xc0456079313528b4f4c5b2d6eb1ff932a18cf51c5a906f9f82ca9c1de60e2461);
+        assertEq(
+            VM.parseJsonBytes32(vm.readFile(TYPED_OPS), ".ops.UAPqzPayWithTax.typehash"),
+            0x171d4e0934ade1924c9923822e613e50c9fe25c0ae705095775d381dd1416443,
+            "UAPqzPayWithTax"
+        );
         assertEq(PqzTaxLib.PURPOSE_PQZ_TAX_AUTH, TAX_PURPOSE);
         assertEq(PqzTaxLib.PURPOSE_PQZ_TAX_AUTH, 0xed1a6b04677b238a03aaea014ee81c566b426b13e88e7e08285818b1d4359a40);
     }
@@ -440,11 +462,12 @@ abstract contract PqzTaxBase is PqzTaxFixture {
     /// over the statement of its envelope's binding; the same call's data is an inner call of `mtxExecute`.
     function test_enveloped_feeZero_lands() public {
         IPqzTaxedPayment.PqzPayWithTaxArgs memory t = _pay(false, true, true, 1);
+        _class2(t);
         MetaTxLib.UAEnvelope memory u = _envOf(false);
         bytes32 word = keccak256(abi.encode(_uaBindingOf(tok, u), uint8(1)));
         bytes memory st = _stmtRef(t, 0, word);
         assertEq(_tax().taxStatement(t, _uaBindingOf(tok, u)), st);
-        _only(st, 1);
+        _only(st, 2);
         _signed(u, t, _sig(_outer(u, t), false));
         assertEq(tok.pqzAccount(alice, 0).sendCounter, 1);
 
@@ -468,6 +491,46 @@ abstract contract PqzTaxBase is PqzTaxFixture {
             )
         );
         tok.mtxBatch(ms, sigs);
+        m.data = abi.encodeCall(
+            IPayWithTaxSigned.mtxConfidentialPayWithTax, (u, t, PROOF, _pqAuth(), "", _pqAuth(), noVerdict())
+        );
+        (ms[0], sigs[0]) = (m, _uaSig(ecdsa(PK, tok.mtxDigest(m))));
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IMetaTx.MtxNotBatchable.selector, IPayWithTaxSigned.mtxConfidentialPayWithTax.selector
+            )
+        );
+        tok.mtxBatch(ms, sigs);
+    }
+
+    /// PTX-0030, the other signer kind: a registered (derived) UA signs the envelope. The registry is asked for `from`, the
+    /// metatx purpose and the digest of the named struct, and for nothing else: another digest is `UAUnauthorized(from)` with
+    /// the nonce unused. The direct calldata relayed by the same UA lands too (`_uaAllowed`).
+    function test_derivedEnvelopeSigner() public {
+        bytes32 did = _mldsaUA(98);
+        IPqzTaxedPayment.PqzPayWithTaxArgs memory t = _pay(false, true, true, 1);
+        MetaTxLib.UAEnvelope memory u = _envOf(false);
+        u.from = did;
+        bytes4 sel = IUARegistry.requireAuthorized.selector;
+        bytes memory err = abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, did);
+        vm.mockCallRevert(address(reg), abi.encodeWithSelector(sel, did), err);
+        vm.mockCall(address(reg), abi.encodeWithSelector(sel, did, UAKinds.PURPOSE_METATX, _outer(u, t)), "");
+        t.taxClass = 2;
+        vm.expectRevert(err);
+        this.signed_(u, t, _pqAuth());
+        assertEq(tok.mtxNonce(did, u.batch), 0, "the nonce is unused");
+        t.taxClass = 1;
+        this.signed_(u, t, _pqAuth());
+        assertEq(tok.mtxNonce(did, u.batch), 1);
+        assertEq(tok.pqzAccount(alice, 0).sendCounter, 1);
+
+        t = _pay(false, true, true, 2);
+        MetaTxLib.UAMetaTransaction memory m;
+        (m.from, m.batch, m.nonce, m.validUntil) = (did, u.batch, 1, u.validUntil);
+        m.data = abi.encodeCall(IPqzTaxedPayment.mtxConfidentialPayWithTax, (t, PROOF, _pqAuth(), "", noVerdict()));
+        vm.mockCall(address(reg), abi.encodeWithSelector(sel, did, UAKinds.PURPOSE_METATX, tok.mtxDigest(m)), "");
+        tok.mtxExecute(m, _pqAuth());
+        assertEq(tok.pqzAccount(alice, 0).sendCounter, 2, "the direct calldata, relayed");
     }
 
     /// PTX-0030 (`test_outerStruct_bound`): one field of the outer struct changed after signing is refused at the envelope
@@ -555,8 +618,8 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         _land(t);
     }
 
-    /// The verdict carries the tax id of the token's opening flag; the token's own id, the other tax id, and a verdict on an
-    /// op 1 statement are refused.
+    /// The verdict carries the tax id of the token's opening flag; the token's own id and the other tax id are
+    /// refused.
     function test_verdict_taxId() public {
         for (uint256 k; k < 2; ++k) {
             _useOffchain(k == 1, bytes32(k + 1));
@@ -680,6 +743,22 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         _land(t);
     }
 
+    /// PTX-0033 step 1, CTR-AS-0025: the verifier paid by the public fee takes the fee-leg seat; at a fee of 0 it is not read.
+    function test_verifierSeat() public {
+        for (uint256 i; i < 2; ++i) {
+            (vFee, vFeeMax) = (i == 0 ? 2 : 0, 10);
+            _useOffchain(false, bytes32(i + 40));
+            IPqzTaxedPayment.PqzPayWithTaxArgs memory t = _pay(false, false, true, 1);
+            uint256 snap = vm.snapshotState();
+            _freeze(vA);
+            if (i == 0) {
+                _refused(t, _err(IRegulatedToken.FeeRecipientFrozen.selector, vA));
+                vm.revertToState(snap);
+            }
+            _land(t);
+        }
+    }
+
     // ------------------------------------------------------------------ step 2, the terms in force (PTX-0009)
 
     /// One rule word of the call off by one, each by its name; the unchanged call lands.
@@ -704,7 +783,10 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         x = _pay(false, true, true, 1);
         x.taxClass = 2; // the words of class 1 under class 2's name
         _refused(x, e);
-        (x.taxRateLo, x.taxFloor, x.taxRateHi, x.taxCap) = (0, 5, 1_000_000, type(uint64).max);
+        IPqzTaxedPayment p = _tax();
+        vm.expectRevert(e);
+        p.taxStatement(x, 0); // the view compares the terms too
+        _class2(x);
         bytes32 ref = _land(x);
         (, IPqzTaxedPayment.TaxedBlobView memory v) = _tax().taxedEntry(ref);
         assertEq(v.taxClass, 2, "the class its buyer named");
@@ -767,10 +849,33 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         _refused(t, _err(party, aud));
         (t.payee, t.feePayee) = (aud, feeUA);
         _refused(t, _err(party, aud));
+        t.payee = bob;
+        _shieldTo(aud, 5);
+        (t.fromUA, t.p) = (aud, 1);
+        _refused(t, _err(party, aud));
+        (t.fromUA, t.p) = (alice, tok.pqzAccount(alice, 0).pendingCount);
         t.payee = POOL_SINK;
         _refused(t, _err(IPqzPool.PoolSinkReserved.selector));
         t.payee = bob;
         _land(t);
+    }
+
+    /// PTX-0008, PTX-0033 step 3: a tax account named auditor after it was set is `AuditorAsParty` with the auditor on. With it
+    /// off (an `OPTIONAL` token) no copy exists and the payment lands; its record's epoch and auditor are 0.
+    function test_taxAccount_laterAuditor() public {
+        IFactoryToken.TokenConfig memory c = _taxCfg();
+        c.features |= uint256(1) << GovernanceBits.AUDITOR;
+        delete pend[alice];
+        _use(factory.createToken(_kind(), 1, abi.encode(c), "later"));
+        bytes32 uid = _uid();
+        vm.prank(ownerA);
+        tok.grantRole(GovernanceBits.AUDITOR, nid(address(0xA0D)), uid);
+        vm.prank(address(0xA0D));
+        tok.setAuditorUA(carol, 1, _pqAuth(), uid);
+        _refused(_pay(false, true, true, 1), _err(IPqzToken.AuditorAsParty.selector, carol));
+        bytes32 ref = _land(_pay(false, true, false, 1));
+        (, IPqzTaxedPayment.TaxedBlobView memory v) = _tax().taxedEntry(ref);
+        assertEq(abi.encode(v.auditorOn, v.auditorEpoch, v.auditorUA), abi.encode(false, 0, bytes32(0)));
     }
 
     /// A zero or keyless party is `AccountNotRegistered`; a zero tax account in state is refused by the same check.
@@ -876,6 +981,12 @@ abstract contract PqzTaxBase is PqzTaxFixture {
             else (t.sealedMemo, n) = (new bytes(122), 122); // a commit-reveal token's
             _refused(t, _bad(n));
         }
+        dMode = 1;
+        _fresh("memo");
+        IPqzTaxedPayment.PqzPayWithTaxArgs memory c = _pay(false, true, true, 1);
+        c.sealedMemo = _slice(c.sealedMemo, 0, 82); // two legs' memo on a payment of three
+        _refused(c, _bad(82));
+        _land(_pay(false, true, true, 1));
     }
 
     /// A field its form does not use (PTX-0031): the fee group and its words without a fee payee, the openings and the
@@ -917,16 +1028,11 @@ abstract contract PqzTaxBase is PqzTaxFixture {
 
     function test_canonicalAndZeroU() public {
         IPqzTaxedPayment.PqzPayWithTaxArgs memory t;
-        for (uint256 i; i < 8; ++i) {
+        for (uint256 i; i < 9; ++i) {
             t = _pay(false, true, true, 1);
-            bytes memory x = i == 0
-                ? t.uPay
-                : i == 1
-                    ? t.uFee
-                    : i == 2
-                        ? t.vNet
-                        : i == 3 ? t.vTax : i == 4 ? t.vFrom : i == 5 ? t.vFee : i == 6 ? t.vNetAuditor : t.vFeeAuditor;
-            x[0] = 0xff;
+            bytes[9] memory part =
+                [t.uPay, t.uFee, t.vNet, t.vTax, t.vFrom, t.vFee, t.vNetAuditor, t.vTaxAuditor, t.vFeeAuditor];
+            part[i][0] = 0xff; // by reference: the field of `t`
             _refused(t, _err(IPqzToken.NonCanonical.selector));
         }
         for (uint256 i; i < 2; ++i) {
@@ -939,6 +1045,9 @@ abstract contract PqzTaxBase is PqzTaxFixture {
         t = _pay(true, false, false, 1);
         t.uFrom = new bytes(PqzCt.PK);
         _refused(t, _err(IPqzToken.ZeroU.selector));
+        t.uFrom = _blob(5, PqzCt.PK);
+        t.uFrom[0] = 0xff;
+        _refused(t, _err(IPqzToken.NonCanonical.selector));
     }
 
     /// PTX-0011: an envelope is empty or 1,680 B, needs a `payId` and a KEM version the registry holds.

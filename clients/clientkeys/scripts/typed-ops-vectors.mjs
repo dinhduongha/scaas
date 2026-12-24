@@ -177,7 +177,8 @@ const ROW = {
     registry: contexts.A.registry,
     chainUid: contexts.A.chainUid,
   },
-  // PTX-0032: op 16, a 10 % tax of class 1 with a hidden fee leg
+  // PTX-0032: op 16, class 1 at 5 % to 10 % with a floor and a cap (T2) and a hidden fee leg: the four words are pairwise
+  // distinct, so a client that swaps two of them has another digest
   PqzTaxAuth: {
     op: 16,
     chainId: contexts.A.chainId,
@@ -185,10 +186,10 @@ const ROW = {
     registry: contexts.A.registry,
     chainUid: contexts.A.chainUid,
     amount: 0,
-    taxRateLo: 100000,
-    taxFloor: 0,
+    taxRateLo: 50000,
+    taxFloor: 5,
     taxRateHi: 100000,
-    taxCap: 0,
+    taxCap: 700,
     taxClass: 1,
   },
   UAPayeeFee: {
@@ -289,9 +290,9 @@ ROW.UAPqzPoolDepositHidden = {
   mode: 0,
   fee: 0,
 };
-// PTX-0030: the taxed confidential payment's relayed form, class 1 at 10 %; the relayer and the fee recipient unbound at fee 0
+// PTX-0030: the taxed confidential payment's relayed form, class 1 with `PqzTaxAuth`'s four tax words; the relayer and the fee recipient unbound at fee 0
 ROW.UAPqzPayWithTax = {
-  args: { ...COMMIT_REVEAL, taxClass: 1, taxRateLo: 100000, taxFloor: 0, taxRateHi: 100000, taxCap: 0 },
+  args: { ...COMMIT_REVEAL, taxClass: 1, taxRateLo: 50000, taxFloor: 5, taxRateHi: 100000, taxCap: 700 },
   mode: 0,
   fee: 0,
 };

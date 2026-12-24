@@ -6275,6 +6275,27 @@ mod tests {
         }
     }
 
+    /// PTX-0033, KV-7: the receivers of a taxed confidential payment whose key versions intake reads: the payee, the tax account
+    /// and a fee payee that is not 0, in that order; the auditor when its copy of the net amount is present.
+    #[test]
+    fn taxed_payment_parties() {
+        let v = vectors();
+        let mut op = op_of("UAPqzPayWithTax", "pqz", &v).unwrap();
+        let args = op["args"]["args"].clone();
+        let parties = |op: &Value| {
+            let t = Op::parse(op, FEE).unwrap().typed;
+            let p: Vec<String> = t.pqz_parties.iter().map(|w| format!("{w:#x}")).collect();
+            (p, t.pqz_auditor)
+        };
+        let of = |n: &str| args[n].as_str().unwrap().to_string();
+        let all = vec![of("payee"), of("taxAccount"), of("feePayee")];
+        assert_eq!(parties(&op), (all.clone(), true));
+        op["args"]["args"]["feePayee"] = json!(format!("{:#x}", B256::ZERO));
+        assert_eq!(parties(&op), (all[..2].to_vec(), true), "no fee leg");
+        op["args"]["args"]["vNetAuditor"] = json!("0x");
+        assert_eq!(parties(&op), (all[..2].to_vec(), false), "the auditor off");
+    }
+
     /// pay-meta-tax T42 (spec §7.1, C2, Codex #1): `tax_job_signer_is_payer_distinct_payee`, `tax_job_outer_digest_is_job_id`: the
     /// `UAPayWithTax` row's signer is the payment's `from` (never the payee-fee fallback to `payment.to`), its job identity
     /// the outer struct (no inner lane hash); a payee fee keeps its payment's; the relay fee's router call carries the
