@@ -1,7 +1,7 @@
 {
   "generator": "pqz-core/ffi/src/bin/pqz-pool-vectors.rs notes",
   "status": "UNAUDITED; fixed test secrets: each named secret is expand(<name>, 8), field words decimal",
-  "inputs": {"hash-mds.json":"384c62677094df3ca53e65cd32403900fa20aaac9af29e34d9f8206734b9bab8","hash-p2.json":"3544c56ac922c5429b92c424f9ee61b0f610bfb2a845163a75ad1ce193b89580","derive.json":"635e59ba7e1639b557c241eaaebabc366f9248e6cd0f8c8ef162ece8f81d1cdf"},
+  "inputs": {"hash-mds.json":"e1b6033ad5d84966c0421a9c0d17fbbd67a782291476ac550c6f239c9fae64b5","hash-p2.json":"c1345f30e113f871d9c7b2a8ad07f975a84981e60c3f51cad241492529311c3b","derive.json":"577bb1a5db5187e69a52e77c06aa8c9c1908bb248e7296b98268d115b304f238"},
   "set": "n2560-kmax16384",
   "q": "1125899864532089",
   "chainUid": "0x0707070707070707070707070707070707070707070707070707070707070707",
