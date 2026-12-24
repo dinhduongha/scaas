@@ -168,21 +168,11 @@ fn ctx_struct(relation: &str) -> &'static str {
         "WITHDRAW-HIDDEN" => "PqzPoolWithdrawHidden",
         "WITHDRAW-COMMIT" => "PqzPoolWithdrawStepA",
         "NOTE-OUT" => "PqzPoolWithdrawStepB",
+        "NOTE-OUT-TAX" | "NOTE-OUT-TAX-FEE" | "NOTE-OUT-TAX-FEE2" => "PqzPoolPayWithTax",
         "RAGEQUIT-HID" | "RAGEQUIT-PUB" => "PqzPoolRagequit",
         "LINK" => "PqzPoolLinkOpen",
         r => panic!("relation {r}"),
     }
-}
-
-/// The taxed step B (spec 2026-12-22-pqz-pool-taxed-payment PPX-0041), which this crate has no builder of until that plan's
-/// Task PD1: its rows are clientkeys', and the builder refuses the name.
-const PAY_WITH_TAX: &str = "PqzPoolPayWithTax";
-fn no_builder_yet(value: &Value) {
-    assert_eq!(
-        pqz_pool_typed_data(PAY_WITH_TAX, &[0x11; 20], 1, &[7; 32], value).err(),
-        Some(Error::Argument),
-        "built now: read its rows as every other struct's"
-    );
 }
 
 /// Each struct's `encodeType` and typehash (`typed.json`), from the crate's own table; then the token's side
@@ -203,10 +193,6 @@ fn typehash_rows() {
     for h in hashes {
         let name = h["name"].as_str().unwrap();
         let (_, value) = samples.iter().find(|(n, _)| *n == name).unwrap();
-        if name == PAY_WITH_TAX {
-            no_builder_yet(value);
-            continue;
-        }
         let td = built(name, [0x11; 20], 1, [7; 32], value);
         let ty = td.encode_type();
         assert_eq!(ty, h["typeString"], "{name}");
@@ -235,10 +221,6 @@ fn typehash_rows() {
             if r["ctxSource"] != "call" || !r["args"].is_object() {
                 continue;
             }
-            if r["entry"] == "mtxPoolPayWithTax" {
-                no_builder_yet(&r["args"]);
-                continue;
-            }
             let name = ctx_struct(r["relation"].as_str().unwrap());
             let td = pqz_pool_typed_data(name, &arr(&tk["address"]), chain, &uid, &r["args"]);
             let ctx = td.unwrap().struct_hash().unwrap();
@@ -255,7 +237,7 @@ fn typehash_rows() {
     }
     // every `ctx` struct; `n2560-kmax16384`'s script has no hidden withdraw
     let hidden = pqz_ffi::stmt::SET != "n2560-kmax16384";
-    assert_eq!(seen.len(), 6 + usize::from(hidden), "{seen:?}");
+    assert_eq!(seen.len(), 7 + usize::from(hidden), "{seen:?}");
 }
 
 /// `ctx = hashStruct` of every row of `typed.json`.
@@ -264,10 +246,6 @@ fn ctx_rows() {
     let Some(t) = rows("typed.json") else { return };
     let mut seen = std::collections::BTreeSet::new();
     for r in list(&t, "ctx") {
-        if r["struct"] == PAY_WITH_TAX {
-            no_builder_yet(&r["value"]);
-            continue;
-        }
         let name = ctx_struct(r["relation"].as_str().unwrap());
         assert_eq!(name, r["struct"]);
         let td = built(name, [0x11; 20], 1, [7; 32], &r["value"]);
@@ -290,7 +268,7 @@ fn ctx_rows() {
             );
         }
     }
-    assert_eq!(seen.len(), 7, "{seen:?}");
+    assert_eq!(seen.len(), 8, "{seen:?}");
 }
 
 /// Every signed digest of `typed.json`; then `typed-signer.json`, every value of each row recomputed: its domain and named
@@ -973,6 +951,22 @@ fn generic_routes_refuse_the_pool_structs() {
     for (what, td) in &unapproved {
         all_refuse(what, td, &asp_shown());
     }
+}
+
+/// The struct of the taxed payout (op 17) is a statement word and signed by nobody: every generic route refuses it, as each row
+/// of `typed.json` gives it.
+#[test]
+fn pool_tax_no_generic_signing() {
+    let Some(t) = rows("typed.json") else { return };
+    let mut n = 0;
+    for r in list(&t, "ctx") {
+        if r["struct"] == "PqzPoolPayWithTax" {
+            let td = built("PqzPoolPayWithTax", [0x11; 20], CHAIN, [7; 32], &r["value"]);
+            all_refuse("PqzPoolPayWithTax", &td, &asp_shown());
+            n += 1;
+        }
+    }
+    assert!(n > 0);
 }
 
 /// Every place of a PQZ struct the token refuses `POOL_SINK` in (`PoolSinkReserved`), or takes it in step 1 alone.

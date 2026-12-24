@@ -30,6 +30,10 @@ pub enum TaxRefusal {
     PayEnvelopeKeyUnverified,
     PayEnvelopeMeta,
     PayEnvelopeOpeningToken,
+    /// A pool payout whose amounts are not its step-A record's `w`, or a `w` no split of which meets the terms (PPX-0046).
+    PoolTaxSum,
+    /// A hidden fee leg and a public `feeB` on one pool payment.
+    PoolTaxFeeMode,
 }
 
 impl TaxRefusal {
@@ -52,6 +56,8 @@ impl TaxRefusal {
             Self::PayEnvelopeKeyUnverified => "PAY_ENVELOPE_KEY_UNVERIFIED",
             Self::PayEnvelopeMeta => "PAY_ENVELOPE_META",
             Self::PayEnvelopeOpeningToken => "PAY_ENVELOPE_OPENING_TOKEN",
+            Self::PoolTaxSum => "POOL_TAX_SUM",
+            Self::PoolTaxFeeMode => "POOL_TAX_FEE_MODE",
         }
     }
 }
@@ -131,6 +137,101 @@ impl TaxedAmounts {
         }
         Ok(())
     }
+}
+
+impl TaxedAmounts {
+    /// [`Self::check`] of a pool payout's amounts, whose sum is exactly the `w` of its step-A record (PPX-0046): line by line first,
+    /// then `POOL_TAX_SUM`.
+    pub fn check_pool(&self, words: &TaxWords, min_amt: u64, w: u64) -> Result<(), TaxRefusal> {
+        self.check(words, min_amt, None)?;
+        // the sum is below 2^64 there
+        let hidden = self.fee_leg.map_or(0, |f| f.amount);
+        if self.net + self.tax + hidden + self.fee != u128::from(w) {
+            return Err(TaxRefusal::PoolTaxSum);
+        }
+        Ok(())
+    }
+}
+
+/// The split `(N, T)` of a record's `w` without a fee leg, the one of the largest net; `POOL_TAX_SUM` when there is none. With the
+/// least tax `N + T` grows with `N`; a smaller `N` leaves a larger `T` under a lower cap, so where the largest `N` fails none is
+/// left.
+pub fn pool_split(words: &TaxWords, min_amt: u64, w: u64) -> Result<(u64, u64), TaxRefusal> {
+    let least = |n: u64| {
+        u128::from(n) + u128::from(words.floor) + u128::from(words.rate_lo) * u128::from(n) / PPM
+    };
+    let (mut lo, mut hi) = (0, w);
+    while lo < hi {
+        let n = hi - (hi - lo) / 2;
+        if least(n) <= u128::from(w) {
+            lo = n;
+        } else {
+            hi = n - 1;
+        }
+    }
+    let split = TaxedAmounts {
+        net: lo.into(),
+        tax: (w - lo).into(),
+        fee_leg: None,
+        fee: 0,
+    };
+    split
+        .check_pool(words, min_amt, w)
+        .map_err(|_| TaxRefusal::PoolTaxSum)?;
+    Ok((lo, w - lo))
+}
+
+/// A way to finish a step-A record in whose class `w` has no split (PPX-0021).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WayOut {
+    /// A hidden fee leg that takes the remainder, where the payment is relayed that way.
+    HiddenFeeLeg,
+    /// Another live class whose terms `w` meets; the seller sees it in the record.
+    Class(u8),
+    /// The untaxed step B: the whole `w` to the seller in one credit.
+    UntaxedStepB,
+}
+
+/// The ways out of a record of `w` and `fee_b` in class `class` under the terms given, `fee_leg` the token's `(rate, floor)` of a
+/// hidden fee.
+pub fn pool_ways_out(
+    classes: &[TaxClass],
+    class: u8,
+    min_amt: u64,
+    fee_leg: (u32, u64),
+    w: u64,
+    fee_b: u64,
+) -> Vec<WayOut> {
+    let live = || classes.iter().filter(|c| !c.retired);
+    // the least payment with a fee leg; the fee has no upper bound, so it takes what is left
+    let hidden = live().find(|c| c.id == class).is_some_and(|c| {
+        fee_b == 0
+            && pool_least(&c.words, min_amt) + public_fee_floor(fee_leg.0, fee_leg.1, min_amt)
+                <= w.into()
+            && least_tax_allowed(&c.words, min_amt)
+    });
+    let mut ways = Vec::new();
+    if hidden {
+        ways.push(WayOut::HiddenFeeLeg);
+    }
+    ways.extend(
+        live()
+            .filter(|c| c.id != class && pool_split(&c.words, min_amt, w).is_ok())
+            .map(|c| WayOut::Class(c.id)),
+    );
+    ways.push(WayOut::UntaxedStepB);
+    ways
+}
+
+/// `minAmt + taxFloor + ⌊taxRateLo·minAmt / 10^6⌋`: the least a taxed pool payout without a fee leg takes (PPX-0050).
+pub fn pool_least(words: &TaxWords, min_amt: u64) -> u128 {
+    u128::from(min_amt) + public_fee_floor(words.rate_lo, words.floor, min_amt)
+}
+
+/// Whether the least tax at a net of `min_amt` is under the class's cap.
+fn least_tax_allowed(words: &TaxWords, min_amt: u64) -> bool {
+    u64::try_from(public_fee_floor(words.rate_lo, words.floor, min_amt))
+        .is_ok_and(|t| words.bounds(min_amt, t).is_ok())
 }
 
 /// What a relayer may rely on before it relays: `floor + ⌊rate_lo·min_amt / 10^6⌋` (PTX-0004).

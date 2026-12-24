@@ -40,7 +40,7 @@ impl From<Error> for TaxError {
         Self::Sender(Refused::Wallet(e))
     }
 }
-pub(super) type Checked<T> = core::result::Result<T, TaxError>;
+pub(crate) type Checked<T> = core::result::Result<T, TaxError>;
 
 /// Who served the read (ARCH-POS-0015), one answer for all of it at one block.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -180,12 +180,12 @@ pub struct BuildRead<'a> {
 
 /// A party whose key passed [`BuildRead::party`]: the only thing the builder encrypts to.
 #[derive(Clone, PartialEq, Eq)]
-pub(super) struct Party {
-    pub(super) ua: Word,
-    pub(super) version: u64,
-    pub(super) pk: Box<[u8; PK_BYTES]>,
+pub(crate) struct Party {
+    pub(crate) ua: Word,
+    pub(crate) version: u64,
+    pub(crate) pk: Box<[u8; PK_BYTES]>,
     /// Empty on a token without the opening.
-    pub(super) open_kem: Vec<u8>,
+    pub(crate) open_kem: Vec<u8>,
 }
 
 /// A key that passed the software check of its stored proof, and the words it passed under. Public bytes only: a wallet may keep

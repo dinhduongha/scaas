@@ -57,6 +57,7 @@ use crate::wallet::{
 use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
 use pqz_ffi::stmt::pool::{
     op_tag, Amount, Body, Flags, Header, NoteOut, PoolName, PoolStmt, Withdraw, WithdrawHidden,
+    PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2,
 };
 use pqz_ffi::stmt::u64_word;
 use serde_json::{json, Value};
@@ -581,8 +582,30 @@ impl Leased<'_> {
     }
 }
 
+/// What a spend does with its proof. A command of one call proves what it builds. A payment that is confirmed before any proof
+/// (the taxed payout's) prepares the spend, then proves it once the same inputs rebuild the struct prepared, its salt and
+/// delivery taken from there: `PolicyRefused` for any difference.
+#[derive(Clone, Copy)]
+pub(super) enum Stage<'a> {
+    Once,
+    Prepare,
+    Prove(&'a Value),
+}
+
+/// A spend with what its owner is shown of the note.
+pub(super) struct Spending {
+    /// No proof when it was only prepared.
+    pub(super) built: PqzPoolWithdrawBuilt,
+    pub(super) value: u64,
+    pub(super) change: u64,
+    pub(super) deposit_no: u32,
+    /// `CREATOR`: another party made this note or one before it on its line, so it may know `ρ` and recognize the spend
+    /// (PPX-0050); an origin the note does not tell counts as another's.
+    pub(super) creator_knows: bool,
+}
+
 /// How a spend pays.
-enum Pay<'a> {
+pub(super) enum Pay<'a> {
     Public(u64),
     StepA {
         amount: u64,
@@ -671,9 +694,15 @@ pub(super) fn header(
 ) -> Result<Header> {
     // the struct's hash takes no domain, so the chain id named here does not enter it
     let td = pqz_pool_typed_data(name, &t.token, 0, &t.chain_uid, op)?;
+    // the taxed payout has its own proof system (PPX-0011), of the token's matrix
+    let psid = match (tag.0.tax_form(), t.matrix) {
+        (None, _) => t.pool_psid,
+        (Some(_), PoolMatrix::Mds) => PQZH_POOL_TAX_ID_MDS,
+        (Some(_), PoolMatrix::P2) => PQZH_POOL_TAX_ID_P2,
+    };
     Ok(Header {
         op_tag: op_tag(tag.0, tag.1),
-        psid: t.pool_psid,
+        psid,
         chain_id,
         token: t.token,
         chain_uid: t.chain_uid,
@@ -1167,7 +1196,8 @@ impl PqzPoolSpend {
         amount: u64,
     ) -> Result<PqzPoolWithdrawBuilt> {
         a.rules.check(None)?;
-        self.spend(a, recipient, &Pay::Public(amount))
+        let s = self.spend(a, recipient, &Pay::Public(amount), Stage::Once)?;
+        Ok(s.built)
     }
 
     /// Step A (op 9, PQP-0028) of a hidden withdraw of `amount` to the UA of the request `to`, `fee_b` kept for step B, on a
@@ -1188,7 +1218,10 @@ impl PqzPoolSpend {
     ) -> Result<PqzPoolWithdrawBuilt> {
         to.keys(a.token, &a.rules)?;
         a.rules.check(Some(2))?;
-        self.spend(a, to.request.recipient, &Pay::StepA { amount, fee_b })
+        let pay = Pay::StepA { amount, fee_b };
+        Ok(self
+            .spend(a, to.request.recipient, &pay, Stage::Once)?
+            .built)
     }
 
     /// The merged hidden withdraw (op 10, PQP-0027) of `amount` to the UA of the request `to`, encrypted to the bundle's key and,
@@ -1211,22 +1244,22 @@ impl PqzPoolSpend {
         let keys = to.keys(a.token, &a.rules)?;
         a.rules.check(Some(1))?;
         let keys = readers(&a.rules, keys, auditor)?;
-        self.spend(
-            a,
-            to.request.recipient,
-            &Pay::Hidden {
-                amount,
-                keys: &keys,
-            },
-        )
+        let pay = Pay::Hidden {
+            amount,
+            keys: &keys,
+        };
+        Ok(self
+            .spend(a, to.request.recipient, &pay, Stage::Once)?
+            .built)
     }
 
-    fn spend(
+    pub(super) fn spend(
         &self,
         a: &PqzPoolSpendArgs<'_>,
         recipient: Word,
         pay: &Pay<'_>,
-    ) -> Result<PqzPoolWithdrawBuilt> {
+        stage: Stage<'_>,
+    ) -> Result<Spending> {
         let (t, rules, path) = (a.token, &a.rules, a.note.path);
         let h = Hash::of(t)?;
         a.note.opening.one_wallet(self)?;
@@ -1261,7 +1294,12 @@ impl PqzPoolSpend {
             }
 
             // the change
-            let salt = fresh_salt(None)?;
+            let salt = match stage {
+                Stage::Prove(op) => *encode_atom("bytes16", op.get("salt"))?
+                    .first_chunk()
+                    .ok_or(Error::Argument)?,
+                _ => fresh_salt(None)?,
+            };
             let a2 = a.pass.as_ref().map(|p| p.request.a_k);
             let free = |nf: &Elem| l.el(h.set, &Line::RhoChange(spent_id(t, nf, salt)));
             let spent = a.spent(pay)?;
@@ -1277,11 +1315,12 @@ impl PqzPoolSpend {
                 free,
             )?;
             let id = spent_id(t, &s.nf, salt);
-            let delivery = match &a.pass {
-                None => {
+            let delivery = match (&a.pass, stage) {
+                (_, Stage::Prove(op)) => op.get("delivery").cloned().ok_or(Error::Argument)?,
+                (None, _) => {
                     json!({"kemScheme": 0, "kemCt": "0x", "sealedNote": "0x", "creatorMemo": "0x"})
                 }
-                Some(p) => {
+                (Some(p), _) => {
                     let sealed = Sealed {
                         v: s.change_v,
                         beta: s.beta2,
@@ -1328,7 +1367,12 @@ impl PqzPoolSpend {
 
             // the payout, then the one proof
             let asp = a.note.association.map(|(p, _)| p);
-            let prove = |stmt: &[u8], cw, payout| {
+            let prove = |op: &Value, stmt: &[u8], cw, payout| {
+                match stage {
+                    Stage::Prepare => return Ok(Vec::new()),
+                    Stage::Prove(prepared) if prepared != op => return Err(Error::PolicyRefused),
+                    _ => {}
+                }
                 wit::spend(
                     l,
                     pay.name(),
@@ -1345,7 +1389,7 @@ impl PqzPoolSpend {
             let (op, stmt, proof, out) = match pay {
                 Pay::Public(w) => {
                     let (op, stmt) = terms.build(&h, &s, &Paid::Public(*w))?;
-                    let proof = prove(&stmt, None, None)?;
+                    let proof = prove(&op, &stmt, None, None)?;
                     (op, stmt, proof, None)
                 }
                 Pay::StepA { amount, fee_b } => {
@@ -1356,7 +1400,7 @@ impl PqzPoolSpend {
                         fee_b: *fee_b,
                     };
                     let (op, stmt) = terms.build(&h, &s, &paid)?;
-                    let proof = prove(&stmt, Some((*amount, &*rho_w)), None)?;
+                    let proof = prove(&op, &stmt, Some((*amount, &*rho_w)), None)?;
                     (op, stmt, proof, None)
                 }
                 Pay::Hidden { amount, keys } => {
@@ -1367,15 +1411,25 @@ impl PqzPoolSpend {
                     let p = l.payout(t, &op, &s.nf, keys)?;
                     let (out, hash) = PqzPoolOutput::of(&p)?;
                     let (op, stmt) = terms.build(&h, &s, &paid_to(keys, &p, hash)?)?;
-                    let proof = prove(&stmt, None, Some((&p, *amount)))?;
+                    let proof = prove(&op, &stmt, None, Some((&p, *amount)))?;
                     (op, stmt, proof, Some(out))
                 }
             };
-            Ok(PqzPoolWithdrawBuilt {
-                op,
-                stmt,
-                proof,
-                out,
+            let own = matches!(
+                a.note.opening,
+                PqzPoolOpening::PublicDeposit { .. } | PqzPoolOpening::HiddenDeposit { .. }
+            );
+            Ok(Spending {
+                built: PqzPoolWithdrawBuilt {
+                    op,
+                    stmt,
+                    proof,
+                    out,
+                },
+                value: s.note.v,
+                change: s.change_v,
+                deposit_no: s.note.deposit_no,
+                creator_knows: rules.creator && !own && (s.note.by_deposit || s.note.beta),
             })
         })
     }

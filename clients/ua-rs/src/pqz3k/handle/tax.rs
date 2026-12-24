@@ -245,7 +245,7 @@ impl PqzKeyHandle {
         }
         let (_, h) = self.header(d, terms)?;
         let h = h.bound(mode, terms.verifier_fee);
-        let plan = Plan::new(r, pay, cache, &self.pk[..], h.fee())?;
+        let plan = Plan::new(r, pay, cache, Some(&self.pk[..]), h.fee())?;
         self.sender(d, |s| {
             Ok(plan.prove(s, draw, &h, mode, self.version, self.secret.store_id()))
         })?

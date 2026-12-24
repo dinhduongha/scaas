@@ -101,7 +101,7 @@ pub(crate) mod tax_blob;
 /// The taxed payment's builder and its single key's signature.
 pub(crate) mod tax_build;
 /// The taxed payment's build read.
-mod tax_read;
+pub(crate) mod tax_read;
 /// The rebuild of a past taxed statement.
 mod tax_rebuild;
 pub(crate) mod token_key;

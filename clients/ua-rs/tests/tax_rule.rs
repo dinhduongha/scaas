@@ -2,8 +2,8 @@
 //! The taxed confidential payment's rule and class mapping against `smartcontracts/vectors/tax/rule.json` (PTX-0013, PTX-0015).
 //! UNAUDITED.
 use scaas_ua::tax::{
-    matching_classes, payment_class, public_fee_floor, token_accepts, FeeLeg, StatedTax, TaxClass,
-    TaxRefusal, TaxWords, TaxedAmounts, TokenTaxRefusal,
+    matching_classes, payment_class, pool_split, pool_ways_out, public_fee_floor, token_accepts,
+    FeeLeg, StatedTax, TaxClass, TaxRefusal, TaxWords, TaxedAmounts, TokenTaxRefusal, WayOut,
 };
 use serde_json::Value;
 
@@ -25,12 +25,12 @@ fn words(w: &Value) -> TaxWords {
         cap: n(&w["taxCap"]),
     }
 }
-/// The rule's answer to the row `r`, by name.
-fn answer(r: &Value) -> &'static str {
+/// The amounts of the row `r`, `fee` its public fee.
+fn amounts(r: &Value, fee: u128) -> TaxedAmounts {
     let w = &r["words"];
     // a hidden fee without its payee is no value of `TaxedAmounts` but as a leg: two width rows give one, answered by the width
     let leg = r["F"] != "0" || w["feePayee"].as_str().unwrap() != format!("0x{}", "0".repeat(64));
-    let a = TaxedAmounts {
+    TaxedAmounts {
         net: n(&r["N"]),
         tax: n(&r["T"]),
         fee_leg: leg.then(|| FeeLeg {
@@ -38,9 +38,14 @@ fn answer(r: &Value) -> &'static str {
             rate_lo: n(&w["feeRateLo"]),
             floor: n(&w["feeFloor"]),
         }),
-        fee: n(&r["fee"]),
-    };
-    a.check(&words(w), n(&w["minAmt"]), None)
+        fee,
+    }
+}
+/// The rule's answer to the row `r`, by name.
+fn answer(r: &Value) -> &'static str {
+    let w = &r["words"];
+    amounts(r, n(&r["fee"]))
+        .check(&words(w), n(&w["minAmt"]), None)
         .map_or_else(TaxRefusal::name, |()| "accept")
 }
 
@@ -217,4 +222,71 @@ fn an_invoice_maps_to_the_classes_it_matches() {
         Err(TaxRefusal::ClassRequired),
         "one live class is still to be confirmed"
     );
+}
+
+/// The section `pool` (PPX-0046): a candidate of a record's `w`, the sums no `w` holds, the search of a split.
+#[test]
+fn every_pool_row_of_the_table() {
+    let d = rule();
+    let rows = d["pool"].as_array().unwrap();
+    let mut seen = [0; 3];
+    for r in rows {
+        let (w, min) = (words(&r["words"]), n(&r["words"]["minAmt"]));
+        let got = match r["kind"].as_str().unwrap() {
+            "candidate" => {
+                seen[0] += 1;
+                amounts(r, 0).check_pool(&w, min, n(&r["w"]))
+            }
+            // none is representable, so any `w` is answered alike
+            "sum-range" => {
+                seen[1] += 1;
+                amounts(r, 0).check_pool(&w, min, u64::MAX)
+            }
+            "split-search" => {
+                seen[2] += 1;
+                pool_split(&w, min, n(&r["w"])).map(|(net, tax)| {
+                    let f = &r["found"];
+                    assert_eq!((net, tax), (n(&f["N"]), n(&f["T"])), "{}", r["id"]);
+                })
+            }
+            k => panic!("{k}"),
+        };
+        let got = got.map_or_else(TaxRefusal::name, |()| "accept");
+        assert_eq!(got, r["answer"], "{}", r["id"]);
+    }
+    assert_eq!(seen, [10, 2, 4]);
+    // the pool's sum takes no public fee
+    let mut a = amounts(&rows[0], 1);
+    let (w, all) = (words(&rows[0]["words"]), n(&rows[0]["w"]));
+    assert_eq!(a.check_pool(&w, 0, all), Err(TaxRefusal::PoolTaxSum));
+    a.fee = 0;
+    assert_eq!(a.check_pool(&w, 0, all), Ok(()));
+}
+
+/// Where no split of `w` exists, the ways out that do (PPX-0021).
+#[test]
+fn pool_ways_out_of_a_total_without_a_split() {
+    let rate = |id, r| TaxClass {
+        id,
+        retired: false,
+        words: TaxWords {
+            rate_lo: r,
+            floor: 0,
+            rate_hi: r,
+            cap: 0,
+        },
+    };
+    let mut classes = [rate(1, 100_000), rate(2, 50_000), rate(3, 0)];
+    classes[2].retired = true;
+    // 10 % skips 1,110; 5 % reaches it: 1,058 + 52
+    assert_eq!(pool_split(&classes[1].words, 0, 1_110), Ok((1_058, 52)));
+    let ways = |min, w, fee_b, floor| pool_ways_out(&classes, 1, min, (0, floor), w, fee_b);
+    let all = vec![WayOut::HiddenFeeLeg, WayOut::Class(2), WayOut::UntaxedStepB];
+    assert_eq!(ways(0, 1_110, 0, 7), all);
+    // a public fee kept for step B, or a floor `w` does not reach, closes the hidden leg
+    assert_eq!(ways(0, 1_110, 1, 7), all[1..]);
+    assert_eq!(ways(1_000, 1_110, 0, 11), all[1..]);
+    assert_eq!(ways(1_000, 1_110, 0, 10), all);
+    // a `minAmt` above `w` leaves the untaxed payout alone
+    assert_eq!(ways(2_000, 1_110, 0, 0), all[2..]);
 }
