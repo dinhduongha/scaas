@@ -1620,8 +1620,8 @@
       "entry": "mtxSetConfMinAmt",
       "kind": "gov_router",
       "fresh": true,
-      "gas": 184000,
-      "measured": 183721,
+      "gas": 282000,
+      "measured": 281641,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfMinAmt_fresh_pqz_reg",
       "ua_extra": {
         "gas": 1000,
@@ -1638,8 +1638,8 @@
       "entry": "mtxSetConfMinAmt",
       "kind": "gov_router",
       "fresh": false,
-      "gas": 86000,
-      "measured": 85801,
+      "gas": 184000,
+      "measured": 183721,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfMinAmt_used_pqz_reg",
       "ua_extra": {
         "gas": 1000,

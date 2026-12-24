@@ -79,6 +79,11 @@ abstract contract PqzRollSignedGasBase is PqzSlots {
         return _msigOf(ids);
     }
 
+    /// Member `i`'s filler signature: zero bytes (4 gas each where a real one costs 16: about 40,000 a member low).
+    function _memberSig(uint16) internal pure virtual returns (bytes memory) {
+        return new bytes(ML65_SIG);
+    }
+
     /// The same `msig` over registered `mldsa65` UAs.
     function _msigOf(bytes32[] memory ids) internal returns (bytes32 ua, bytes memory auth) {
         uint256 n = ids.length;
@@ -91,7 +96,7 @@ abstract contract PqzRollSignedGasBase is PqzSlots {
         IUARegistry.MemberSig[] memory s = new IUARegistry.MemberSig[](n);
         for (uint16 i; i < n; ++i) {
             d = abi.encodePacked(d, UAKinds.MLDSA65, ids[i], uint16(1));
-            s[i] = IUARegistry.MemberSig(i, new IUARegistry.InnerSig[](0), new bytes(ML65_SIG));
+            s[i] = IUARegistry.MemberSig(i, new IUARegistry.InnerSig[](0), _memberSig(i));
         }
         ua = reg.uaOf(UAKinds.MSIG, d);
         UACall.register(reg, UAKinds.MSIG, d, UACall.attrs("", 0, ""), abi.encode(s), "");
@@ -262,7 +267,7 @@ contract PqzRollSignedGasTest is PqzRollSignedGasBase {
     }
 }
 
-/// @notice MOK-0016: what the largest `msig` this registry's bounds admit (`n`-of-`n` `mldsa65`: registration's, `_pqzHolder`'s) pays to act on
+/// @notice MOK-0016: what the largest flat `n`-of-`n` `mldsa65` `msig` this registry admits (its slot count, `_pqzHolder`'s bound) pays to act on
 ///         an opening token with an auditor, against `2^24`: a signed rollover of `ROLL_MAX` entries with `ROLL_MAX` marks, and
 ///         an op 1 with the auditor (the set's split proof length). Relayed full transactions, the prices `PqzRollSignedGasTest`'s.
 ///         `_pqzHolder`'s counts the cheapest debit (CTR-PQZ-0012), so a row may be over: a measurement, logged as `MSIGMAX`.
@@ -309,6 +314,11 @@ contract PqzMsigMaxGasTest is PqzRollSignedGasBase, PqzOffchainBase {
 
     function _burners() internal override {
         vm.etch(ML65, address(new GasBurner(151_718 - 2_900)).code);
+    }
+
+    /// Pseudo-random: the calldata price of a real signature.
+    function _memberSig(uint16) internal pure override returns (bytes memory) {
+        return _proof(ML65_SIG);
     }
 
     /// The `msig` and its record on the token, or the registry's refusal.
@@ -360,7 +370,10 @@ contract PqzMsigMaxGasTest is PqzRollSignedGasBase, PqzOffchainBase {
         IPqzToken.PqzTransferArgs memory a = _ts(_payload(1, 0, big, alice, bytes32(0), _out(61, true), ""));
         a.uFrom = _blob(68, PqzCt.PK);
         (a.openingTo, a.openingAuditor) = (_open(61), _open(64));
-        bytes memory proof = _proof(vm.envOr("PQZ_PROOF_TXS", uint256(61_276)));
+        // the set's own split proof with the auditor (row 0, TRANSFER-SPLIT)
+        string memory j = vm.readFile(string.concat(_vecDir(), "proof_pqzl_split.json"));
+        assertEq(vm.parseJsonString(j, ".rows[0].form"), "TRANSFER-SPLIT");
+        bytes memory proof = _proof(vm.parseJsonUint(j, ".rows[0].proof_bytes"));
         for (uint256 k; k < 2; ++k) {
             bytes32 b = k == 1 ? tok.envelopeBinding(_envU()) : _addrBinding(tok, _envM());
             IPqzToken.PqzSignedVerdict memory sv =
@@ -390,11 +403,12 @@ contract PqzMsigMaxGasTest is PqzRollSignedGasBase, PqzOffchainBase {
 
     /// Pseudo-random bytes: the calldata price of a real proof.
     function _proof(uint256 n) internal pure returns (bytes memory p) {
-        p = new bytes(n);
+        p = new bytes((n + 31) / 32 * 32);
         for (uint256 i; i < n; i += 32) {
             bytes32 w = keccak256(abi.encode("proof", i));
             assembly ("memory-safe") { mstore(add(add(p, 32), i), w) }
         }
+        assembly ("memory-safe") { mstore(p, n) }
     }
 }
 

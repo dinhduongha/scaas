@@ -3178,27 +3178,27 @@
   {
    "row": "sdk gov_router_mtxSetConfMinAmt_fresh_pqz_reg",
    "regular": 85801,
-   "state": 97920,
-   "total": 183721,
-   "old": 183721,
+   "state": 195840,
+   "total": 281641,
+   "old": 281641,
    "old_kind": "total (sdk_gas.json pins the sum and both parts)",
    "misfit": []
   },
   {
    "row": "sdk gov_router_mtxSetConfMinAmt_ua_pqz_reg",
    "regular": 100927,
-   "state": 97920,
-   "total": 198847,
-   "old": 198847,
+   "state": 195840,
+   "total": 296767,
+   "old": 296767,
    "old_kind": "total (sdk_gas.json pins the sum and both parts)",
    "misfit": []
   },
   {
    "row": "sdk gov_router_mtxSetConfMinAmt_used_pqz_reg",
    "regular": 85801,
-   "state": 0,
-   "total": 85801,
-   "old": 85801,
+   "state": 97920,
+   "total": 183721,
+   "old": 183721,
    "old_kind": "total (sdk_gas.json pins the sum and both parts)",
    "misfit": []
   },
@@ -19393,18 +19393,18 @@
   {
    "row": "reference gov_router mtxSetConfMinAmt fresh",
    "regular": 85801,
-   "state": 97920,
-   "total": 183721,
-   "old": 184000,
+   "state": 195840,
+   "total": 281641,
+   "old": 282000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },
   {
    "row": "reference gov_router mtxSetConfMinAmt used",
    "regular": 85801,
-   "state": 0,
-   "total": 85801,
-   "old": 86000,
+   "state": 97920,
+   "total": 183721,
+   "old": 184000,
    "old_kind": "total, rounded up to 1,000 (the table's gas; regular apart)",
    "misfit": []
   },
