@@ -178,6 +178,11 @@ impl Plan {
         if tax_account == [0; 32] {
             return Err(Refused::Input("the payee has no tax account").into());
         }
+        // PTX-0015: the invoice's own amounts, or nothing
+        if matches!(pay.stated, StatedTax::Amount { net, tax } if (u128::from(net), u128::from(tax)) != (pay.net, pay.tax))
+        {
+            return Err(Refused::Input("an amount the invoice does not state").into());
+        }
         let class = payment_class(&terms.classes, pay.stated, pay.class)?;
         let hidden = pay.hidden_fee.filter(|f| f.amount != 0);
         TaxedAmounts {
@@ -363,7 +368,7 @@ impl Plan {
             }
         }
         let d_legs = Zeroizing::new(self.legs().map(|(_, a)| digits(a)).collect::<Vec<_>>());
-        let legs: Vec<_> = self
+        let mut legs: Vec<_> = self
             .legs()
             .zip(d_legs.iter())
             .map(|((p, _), d)| (party(p), *d))
@@ -395,8 +400,9 @@ impl Plan {
                 reference: self.seal,
                 envelopes: &to,
             },
-        )?;
-        Ok((d_legs, b))
+        );
+        legs.iter_mut().for_each(|l| l.1.zeroize());
+        Ok((d_legs, b?))
     }
 
     fn shown(&self, h: &Header) -> TaxShown {

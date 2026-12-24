@@ -608,6 +608,14 @@ fn a_payment_is_refused_before_the_key() {
         x.served = served;
         assert!(b.pay(&x, &pay).is_ok(), "{served:?}");
     }
+    let stated = TaxPayment {
+        stated: StatedTax::Amount {
+            net: 1000,
+            tax: 100,
+        },
+        ..pay.clone()
+    };
+    assert!(b.pay(&r, &stated).is_ok(), "the invoice's own amounts");
     let before = counters();
     for served in [
         Served::Discovered,
@@ -682,7 +690,7 @@ fn a_payment_is_refused_before_the_key() {
         }
     }
     // PQP-0005: only a hidden deposit's own step pays the pool's sink
-    let others: [(&str, Change); 7] = [
+    let others: [(&str, Change); 8] = [
         ("the pool's sink as the payee", |_, p| {
             p.payee = scaas_ua::pqz_pool_sink()
         }),
@@ -694,6 +702,13 @@ fn a_payment_is_refused_before_the_key() {
         }),
         ("payId 0", |_, p| {
             p.reference = PayReference::HandedOver { pay_id: [0; 32] }
+        }),
+        // a pair of the same class, so the class alone does not refuse it
+        ("other amounts than the invoice's", |_, p| {
+            p.stated = StatedTax::Amount {
+                net: 1010,
+                tax: 101,
+            }
         }),
         ("another token's read", |r, _| r.token[0] ^= 1),
         ("another chain's read", |r, _| r.chain_uid[0] ^= 1),

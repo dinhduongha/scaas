@@ -19,8 +19,8 @@ use scaas_ua::facade::pqz_pool::{
     PqzPoolRules, PqzPoolTaxAt, PqzPoolTaxBuilt, PqzPoolTaxKey, PqzPoolTaxPaid,
 };
 use scaas_ua::pqz3k::{
-    AuditorKeys, Checked, Credit, LegKeys, PqzKeyHandle, Reads, Refused, RollEntry, RollOver,
-    RollShown, Scope, TaxChecked, TaxCredit,
+    AuditorKeys, Checked, Credit, LandingAuditor, LegKeys, PqzKeyHandle, Reads, Refused, RollEntry,
+    RollOver, RollShown, Scope, TaxChecked, TaxCredit,
 };
 use scaas_ua::ua_portable::{payment_kem_record_digest, purpose_payment_kem, UASig};
 use scaas_ua::wallet::{ua_sig, Error, UaKey, Wallet};
@@ -515,9 +515,27 @@ fn pool_tax_payer_reads_by_reencryption() {
             assert_eq!(bent(&|l| l.main[i] ^= 1), None, "{what}");
         }
         if !l.fee.is_empty() {
+            // the payment group is this wallet's own, so its fee blob is not another payer's: to be read again
+            let no = Err(Error::Argument);
             for (what, i) in [("u", PKP), ("v", PKP + VP), ("copy", PKP + 2 * VP)] {
-                assert_eq!(bent(&|l| l.fee[i] ^= 1), None, "the fee's {what}");
+                let mut fee = l.fee.clone();
+                fee[i] ^= 1;
+                let x = Landed {
+                    main: l.main.clone(),
+                    fee,
+                    ..l
+                };
+                let got = w.h.read_tax_payment(&w.t, &at(&x, &k));
+                assert_eq!(got, no, "the fee's {what}");
             }
+            let second = paid(&w, rules, &r, &payment(true));
+            let mixed = Landed {
+                main: l.main.clone(),
+                fee: second.fee,
+                ..l
+            };
+            let got = w.h.read_tax_payment(&w.t, &at(&mixed, &k));
+            assert_eq!(got, no, "another payment's fee blob");
         }
         assert_eq!(bent(&|l| l.nf[0] ^= 1), None, "another nullifier");
 
@@ -640,10 +658,13 @@ impl Readers {
                 pk: &keys[1 - leg].0,
                 kem_pk: &keys[1 - leg].1,
             }),
-            auditor: Some(AuditorKeys {
-                ua: auditor.1,
-                pk: &aud.0,
-                kem_pk: &aud.1,
+            auditor: Some(LandingAuditor {
+                version: 4,
+                keys: AuditorKeys {
+                    ua: auditor.1,
+                    pk: &aud.0,
+                    kem_pk: &aud.1,
+                },
             }),
             reads: FINAL,
         };
@@ -686,9 +707,11 @@ fn pool_tax_reader_checks_record() {
         pk: &keys[i].0,
         kem_pk: &keys[i].1,
     };
-    let a = r.h[3].audit_tax(&TOKEN, &l.main, &l.rec, [of(0), of(1)]);
-    let a = a.unwrap().unwrap();
+    let audit = |code, rec, keys: &[LegKeys]| r.h[3].audit_tax(&TOKEN, code, rec, keys);
+    let a = audit(&l.main, &l.rec, &[of(0), of(1)]).unwrap().unwrap();
     assert_eq!(a.legs, [(Some(1000), true), (Some(100), true)]);
+    let a = audit(&l.fee, &l.fee_rec, &[of(2)]).unwrap().unwrap();
+    assert_eq!(a.legs, [(Some(13), true)]);
 
     let plain = TaxedBlob {
         pool: false,

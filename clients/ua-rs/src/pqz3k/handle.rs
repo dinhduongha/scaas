@@ -43,8 +43,8 @@ pub use kept::{
     drop_followed_debits, drop_stored_record, AccountRead, DebitProof, KeptProposal, OwnByProof,
 };
 pub use propose::{
-    RollProposal, RollProposalShown, RollRead, MARKS_ARE_PERMANENT, OUTCOMES_NOT_CHECKED_HERE,
-    PURPOSE_ROLL_OVER,
+    RollProposal, RollProposalShown, RollRead, MARKS_ARE_PERMANENT,
+    OUTCOMES_NOT_CHECKED_HERE, PURPOSE_ROLL_OVER,
 };
 pub use propose_debit::{
     DebitAsked, DebitProposal, DebitProposalShown, DebitRead, MIGRATION_EMPTIES_ON_WORD,
@@ -56,7 +56,7 @@ pub use propose_record::{
 pub use roll::{RollEntry, RollOver, RollShown};
 pub use shield::{GroupShield, SHIELD_KEY_ON_WORD};
 pub(crate) use sign::single_key_of;
-pub use tax::{LegKeys, TaxAudited, TaxChecked, TaxCredit};
+pub use tax::{LandingAuditor, LegKeys, TaxAudited, TaxChecked, TaxCredit};
 
 /// This build's set (spec §10.2: one set per build): `P(u)` and `P(v)` sizes of the stored form.
 pub const LAYOUT: Layout = Layout::of(N, B);

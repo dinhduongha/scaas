@@ -222,7 +222,8 @@ impl Leased<'_> {
             let l = core::slice::from_ref(l);
             match group_amounts(&group_seed(&seed, 2, l), f.pu_fee, l, pk_a)? {
                 Some(a) => amounts.extend(a),
-                None => return Ok(None),
+                // the payment group is this wallet's own: this is no other payer's blob
+                None => return Err(Error::Argument),
             }
         }
         let amount = |i: usize| amounts.get(i).copied();
@@ -268,7 +269,8 @@ macro_rules! payer {
         impl $t {
             /// This wallet's own taxed payment at one entry of the spend log (module doc), asked of every such entry of a page.
             /// `None`: another payer's; nothing was read of it. `Argument`: bytes that are not their record's, a payout that is
-            /// not the pool's taxed one, or a key of the blobs' tails that was not given: the page is read again, never skipped.
+            /// not the pool's taxed one, a key of the blobs' tails that was not given, or a fee blob that is not the one of this
+            /// wallet's payment: the page is read again, never skipped.
             pub fn read_tax_payment(
                 &self,
                 t: &PqzPoolToken,

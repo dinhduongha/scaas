@@ -14,6 +14,7 @@ use scaas_ua::facade::pqz_pool::{
     vectors_pqz_pool_payouts, PqzPoolRules, PqzPoolTaxConfirmed, PqzPoolTaxDeposits,
     PqzPoolTaxFeasible, PqzPoolTaxShown, PqzPoolTaxWarning,
 };
+use scaas_ua::facade::pqz_pool::{PqzPoolEntry, PqzPoolOpening};
 use scaas_ua::wallet::{pqz_pool_typed_data, Error};
 use serde_json::{json, Value};
 
@@ -187,6 +188,43 @@ fn pool_tax_warns_paid_payId() {
     assert_eq!(warned(11, None, &[]), [FeeAboveFloor]);
     assert_eq!(warned(10, None, &[]), []);
     assert_eq!(warned(11, Some(11), &[]), [], "the quote, not the floor");
+
+    // another party's deposit for this wallet: under `CREATOR` its maker recognizes the payment
+    let entry = PqzPoolEntry {
+        mark: scaas_ua::facade::pqz_pool::POOL_ENTRY_REOPENABLE,
+        by_deposit: true,
+        deposit_no: NO.into(),
+        leaf_index: 3,
+        version: 0,
+        k: 0,
+        v: V,
+        beta: false,
+        rho: w.rho,
+        seed_leg: [0; 32],
+        other: false,
+        word: [0; 8],
+    };
+    let entry = w.h.vectors_keep_entry(&w.t, &entry).unwrap();
+    let p = payment(true);
+    let mut x = pay(&r, &p, Some(&d));
+    x.quote = Some(13);
+    let creator = PqzPoolRules {
+        creator: true,
+        ..PLAIN
+    };
+    for (rules, kept, want) in [
+        (creator, true, &[CreatorRecognizes][..]),
+        (creator, false, &[]),
+        (PLAIN, true, &[]),
+    ] {
+        let mut a = w.args(rules);
+        if kept {
+            a.note.opening = PqzPoolOpening::Kept(&entry);
+        }
+        let cache = &mut KeyCache::default();
+        let made = w.h.prepare_tax_payment(&a, 0, None, &x, cache).unwrap();
+        assert_eq!(made.shown().warnings, want);
+    }
 }
 
 /// The deposits that could have paid: need = 11 (step A's fee) + 550 (500 and its tax) + 5 (the hidden fee's floor) = 566.
@@ -218,6 +256,15 @@ fn pool_tax_feasible_deposits() {
         (set(&[small], &[], 0), One),
     ] {
         assert_eq!(prepare(Some(&d)).unwrap().shown().feasible, want, "{d:?}");
+    }
+    // a public `feeB` of 3 and no hidden fee, so no floor of one: need = 11 + 550 + 3 = 564
+    let open = payment(false);
+    for (v, want) in [(563, One), (564, Of(2))] {
+        let d = set(&[big, (5, Some(v))], &[], 0);
+        let cache = &mut KeyCache::default();
+        let made =
+            w.h.prepare_tax_payment(&a, 3, None, &pay(&r, &open, Some(&d)), cache);
+        assert_eq!(made.unwrap().shown().feasible, want, "{v}");
     }
     let mut stale = set(&[just], &[], 0);
     stale.step_a_fees += 1;

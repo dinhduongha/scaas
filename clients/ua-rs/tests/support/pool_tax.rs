@@ -242,6 +242,7 @@ pub struct World {
     pub t: PqzPoolToken,
     pub w: Wallet,
     pub h: PqzPoolSpend,
+    pub rho: Elem,
     path: TreePath,
     roots: Vec<Elem>,
 }
@@ -294,6 +295,7 @@ pub fn world(matrix: PoolMatrix) -> World {
         t,
         w,
         h,
+        rho,
         path: run.path.unwrap(),
         roots: vec![[9; 8], run.root],
     }

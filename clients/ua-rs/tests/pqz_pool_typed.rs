@@ -235,9 +235,11 @@ fn typehash_rows() {
             *seen.entry(name).or_insert(0) += 1;
         }
     }
-    // every `ctx` struct; `n2560-kmax16384`'s script has no hidden withdraw
-    let hidden = pqz_ffi::stmt::SET != "n2560-kmax16384";
-    assert_eq!(seen.len(), 7 + usize::from(hidden), "{seen:?}");
+    // every `ctx` struct; `n2560-kmax16384`'s script has no hidden withdraw, `n2304-kmax4096`'s alone pays with the tax
+    let set = pqz_ffi::stmt::SET;
+    let (hidden, tax) = (set != "n2560-kmax16384", set == "n2304-kmax4096");
+    let want = 6 + usize::from(hidden) + usize::from(tax);
+    assert_eq!(seen.len(), want, "{seen:?}");
 }
 
 /// `ctx = hashStruct` of every row of `typed.json`.

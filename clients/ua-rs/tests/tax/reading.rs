@@ -10,8 +10,8 @@ use scaas_ua::facade::pqz::{
 use scaas_ua::facade::pqz_pack::{PKP, VP};
 use scaas_ua::facade::pqz_path;
 use scaas_ua::pqz3k::{
-    AuditorKeys, Checked, LegKeys, Reads, RollEntry, RollOver, RollShown, TaxChecked, TaxCredit,
-    WindowEntry,
+    AuditorKeys, Checked, LandingAuditor, LegKeys, Reads, RollEntry, RollOver, RollShown,
+    TaxChecked, TaxCredit, WindowEntry, NOT_CHECKED,
 };
 
 const OPENING: TokenKeyClass = TokenKeyClass::OffchainToken { opening: true };
@@ -194,10 +194,13 @@ impl Readers {
                 pk: &keys[1 - leg].0,
                 kem_pk: &keys[1 - leg].1,
             }),
-            auditor: l.rec.auditor_on.then(|| AuditorKeys {
-                ua: AUD,
-                pk: &keys[3].0,
-                kem_pk: &keys[3].1,
+            auditor: l.rec.auditor_on.then(|| LandingAuditor {
+                version: 1,
+                keys: AuditorKeys {
+                    ua: AUD,
+                    pk: &keys[3].0,
+                    kem_pk: &keys[3].1,
+                },
             }),
             reads,
         };
@@ -259,7 +262,7 @@ fn tax_credit_checked_on_its_own_leg() {
             pk: &keys[i].0,
             kem_pk: &keys[i].1,
         };
-        let audit = |i: usize, code: &[u8]| r.h[i].audit_tax(&TOKEN, code, &l.rec, [of(0), of(1)]);
+        let audit = |i: usize, code: &[u8]| r.h[i].audit_tax(&TOKEN, code, &l.rec, &[of(0), of(1)]);
         let a = audit(3, &l.main).unwrap().unwrap();
         assert_eq!(a.legs, [(Some(1000), true), (Some(100), true)]);
         assert_eq!(a.reference.map(|r| (r.salt, r.pay_no)), Some(PAY_NO));
@@ -269,6 +272,20 @@ fn tax_credit_checked_on_its_own_leg() {
         let at = bad.len() - 1 - 3 * 8 - 32 - 1;
         bad[at] ^= 1;
         assert_eq!(audit(3, &bad), Ok(None));
+        // PTX-0034: and the hidden fee, in its own blob
+        let fee = |i: usize, code: &[u8], keys: &[LegKeys]| {
+            r.h[i].audit_tax(&TOKEN, code, &l.fee_rec, keys)
+        };
+        let a = fee(3, &l.fee, &[of(2)]).unwrap().unwrap();
+        assert_eq!((a.legs, a.reference), (vec![(Some(13), true)], None));
+        assert_eq!(fee(2, &l.fee, &[of(2)]).err(), Some(Refused::NotThisHandle));
+        let mut bad = l.fee.clone();
+        let at = bad.len() - 1 - 2 * 8 - 1;
+        bad[at] ^= 1;
+        assert_eq!(fee(3, &bad, &[of(2)]), Ok(None));
+        for keys in [&[][..], &[of(2), of(2)]] {
+            assert!(matches!(fee(3, &l.fee, keys), Err(Refused::Input(_))));
+        }
         assert_eq!(r.h[3].secret_loads(), 0);
     }
     // with the auditor off the tax account's slot moves with the layout
@@ -309,7 +326,7 @@ fn tax_credit_refused_or_skipped() {
         ("no other party", 0, |c| c.other = None),
         ("no auditor", 0, |c| c.auditor = None),
         ("another auditor", 2, |c| {
-            c.auditor.as_mut().unwrap().ua[0] ^= 1
+            c.auditor.as_mut().unwrap().keys.ua[0] ^= 1
         }),
         ("the other party's short key", 0, |c| {
             c.other.as_mut().unwrap().pk = &[0; 8]
@@ -321,7 +338,7 @@ fn tax_credit_refused_or_skipped() {
             c.other.as_mut().unwrap().kem_pk = &[2; 1601]
         }),
         ("the auditor's KEM key", 2, |c| {
-            c.auditor.as_mut().unwrap().kem_pk = &[1; 1600]
+            c.auditor.as_mut().unwrap().keys.kem_pk = &[1; 1600]
         }),
     ];
     for (what, leg, f) in input {
@@ -400,6 +417,54 @@ fn land_again(l: &Landed) -> Landed {
         memo: l.memo.clone(),
         ..*l
     }
+}
+
+/// MOK-0006: what cannot tell an honest credit is no skip, since a group's skip can become a mark and the credit is then lost: the
+/// auditor's keys of another version than the blob names, and for a group's handle a read of one node or of the head.
+#[test]
+fn tax_credit_not_checked_is_no_skip() {
+    let (r, _, _, l) = opening_payment(SHARED);
+    let not = Some(Refused::Input(NOT_CHECKED));
+    for leg in 0..3 {
+        let x = r.check_with(&l, leg, FINAL, |c| c.auditor.as_mut().unwrap().version = 2);
+        assert_eq!(x.err(), not, "{leg}: the auditor's rotated key");
+    }
+    // a group's handle over the payee's own keys
+    let s = Scope {
+        kind: 0x0120,
+        ..scope(SHARED, FEE, 1)
+    };
+    let g = PqzKeyHandle::vectors_from_secrets(&[0x62; 32], &[0x62; 96], &s).unwrap();
+    let (pk, kem_pk) = (r.h[3].pk(), r.h[3].open_kem_pk());
+    let run = |reads| {
+        g.check_tax(&TaxCredit {
+            token: TOKEN,
+            index: 1,
+            slot: slot_of(2, 2),
+            code: &l.fee,
+            record: &l.fee_rec,
+            other: None,
+            auditor: Some(LandingAuditor {
+                version: 1,
+                keys: AuditorKeys {
+                    ua: AUD,
+                    pk: &pk,
+                    kem_pk: &kem_pk,
+                },
+            }),
+            reads,
+        })
+    };
+    assert_eq!(accepted(&run(FINAL).unwrap()), Some(13), "control");
+    let head = Reads {
+        finalized: false,
+        ..FINAL
+    };
+    let one = Reads {
+        strict_majority: false,
+        ..FINAL
+    };
+    assert_eq!((run(head).err(), run(one).err()), (not, not));
 }
 
 /// PTX-0016: the outcome of the holder check is final before the reference is read. Equal states but for the reference (good, a
@@ -527,10 +592,13 @@ fn tax_reference_after_auditor_replaced() {
     )
     .unwrap();
     let (pk, kem_pk) = (now.pk(), now.open_kem_pk());
-    let current = AuditorKeys {
-        ua: [0x7E; 32],
-        pk: leaked(pk),
-        kem_pk: leaked(kem_pk),
+    let current = LandingAuditor {
+        version: 1,
+        keys: AuditorKeys {
+            ua: [0x7E; 32],
+            pk: leaked(pk),
+            kem_pk: leaked(kem_pk),
+        },
     };
     for leg in [0, 1] {
         let c = r.check(&l, leg, FINAL).unwrap();
@@ -539,7 +607,7 @@ fn tax_reference_after_auditor_replaced() {
         let e = r.check_with(&l, leg, FINAL, |c| c.auditor = Some(current));
         assert!(matches!(e, Err(Refused::Input(_))), "{e:?}");
         let rec = TaxedBlob {
-            auditor_ua: current.ua,
+            auditor_ua: current.keys.ua,
             ..l.rec
         };
         let c = r
