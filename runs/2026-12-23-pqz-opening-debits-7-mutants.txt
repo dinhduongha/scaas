@@ -1,0 +1,11 @@
+# 7 mutants at commit 8e0ac902d (name | outcome | test)
+leg-u-not-compared | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test facade_pqz a_leg_is_checked_or_refused_or_a_fault
+leg-v-not-compared | killed elsewhere | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test facade_pqz a_leg_is_checked_or_refused_or_a_fault
+leg-v-cut | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test facade_pqz a_leg_is_checked_or_refused_or_a_fault
+leg-of-another-key | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test facade_pqz a_leg_is_checked_or_refused_or_a_fault
+a-false-leg-skipped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test facade_pqz an_msig_cosigner_checks_the_amounts
+the-word-shown-as-checked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test facade_pqz an_msig_cosigner_checks_the_amounts
+another-msig | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test facade_pqz an_msig_cosigner_checks_the_amounts
+the-opening-let-through | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test facade_pqz an_msig_cosigner_checks_the_amounts
+amounts-not-counted | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test facade_pqz an_msig_cosigner_checks_the_amounts
+9 mutants, 8 killed, 1 survived (1 killed elsewhere), 0 not loaded

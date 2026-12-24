@@ -281,8 +281,8 @@ TASKS["2"] = [
         [
             (
                 f"{UA}/src/facade/pqz.rs",
-                "    let c = Wiped(pqzl::enc(&[&sk.0.pk], &[dr], &seed).ok_or(Error::Argument)?);\n    let v_f = c.0.vs.first().ok_or(Error::Argument)?;\n    // 3h (proof-path spec C3): `memoHash = keccak256(ownTag)`",
-                "    let _ = seed;\n    let seed = crate::keccak256(&hd.concat());\n    let c = Wiped(pqzl::enc(&[&sk.0.pk], &[dr], &seed).ok_or(Error::Argument)?);\n    let v_f = c.0.vs.first().ok_or(Error::Argument)?;\n    // 3h (proof-path spec C3): `memoHash = keccak256(ownTag)`",
+                "        None => os32()?,\n    });\n    let c = Wiped(answered(pqzl::try_enc_win(\n        &[&sk.0.pk],",
+                "        None => crate::keccak256(&hd.concat()),\n    });\n    let c = Wiped(answered(pqzl::try_enc_win(\n        &[&sk.0.pk],",
             )
         ],
         _OP2,
@@ -505,6 +505,13 @@ TASKS["7"] = [
         "the opening",
     ),
     ("amounts-not-counted", [(_C, "if amounts.len() != l.legs.len() {", "if false {")], _COSIGN, "0 amounts"),
+    ("the-pools-sink-cosigned", [(_C, "if pool_struct(&td) {", "if false {")], _COSIGN, "to the pool's sink"),
+    (
+        "the-pools-sink-signed",
+        [(f"{UA}/src/pqz3k/handle/sign.rs", "if pool_struct(&td) {", "if false {")],
+        _t("a_debit_is_signed_as_shown"),
+        "the pool's sink",
+    ),
 ]
 
 if __name__ == "__main__":
