@@ -77,7 +77,7 @@ gas per relation"; [ffi/README.md](ffi/README.md), "Arenas"):
 | Largest proof of any form / limit | 80,289 B (`R_TXM` M = 8, auditor) / 98,304 B | bound 296,248 B (`R_TXM` M = 4, auditor) / 327,680 B |
 | One relayed transfer on chain (calldata; regular / state gas) | 70,020 B; 9.17 M / 21.44 M | 274,948 B; 17.61 M regular, **over** the 2^24 per-transaction cap |
 | C prover memory (arena peak, native) | 380 MB | — |
-| Memory inside the node's precompile | Rust backend (the default): no arena; C backend: one 512 MiB area, peak 296.0 MB with every form loaded | — |
+| Memory inside the node's precompile | Rust backend (the default): no arena; C backend: one 1 GiB area, peak 397.9 MB with every form the precompile serves loaded | — |
 | Time to create / verify a proof | not yet measured at the current ids; plan 5h Task 9 | the same |
 | Security rests on | lattice problems (MSIS / MLWE) | hash functions only |
 
@@ -193,7 +193,7 @@ split relation `R_TXS` / `R_TXS0` of opening tokens;
     libpqz, built by `build.rs` with `pqzl/build.sh`'s flags (the oracle: its self-test does not build every relation's
     specialised-verifier tables first, the Rust backend's does; `OP_SELFTEST` in pq-zero-knowledge.md, cx A-4). One
     process-wide lock and one worker thread with a
-    16 MiB stack serve either backend. The Rust backend has no arena. The C backend uses fixed memory areas: 512 MiB
+    16 MiB stack serve either backend. The Rust backend has no arena. The C backend uses fixed memory areas: 1 GiB
     for verifying, a per-set area for proving and the generic verifier (`set.toml` `[pqzl_c] prove_arena_mib`:
     2,304 / 2,304 / 1,792 / 2,048 MiB at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax16384` / `n2816-kmax65536`),
     and one 512 MiB area on wasm32 ([ffi/README.md](ffi/README.md), "Arenas").
@@ -488,7 +488,7 @@ are `l11` / `l12` ([pqzh-ligero.md](../docs/research/pqzh-ligero.md), "exact len
 
 #### 5.3 The `PQZ` precompile path (`pqz-ffi`, run `layout`, 2026-10-17)
 
-Verify time through `pqz-ffi`, the way the node calls it, with the 512 MiB verify-only memory area. Ops 1–5 go
+Verify time through `pqz-ffi`, the way the node calls it, with the verify-only memory area (512 MiB at that run). Ops 1–5 go
 through the C function `pqz_precompile`; op 7 through the Rust entry point `precompile` (the same call without the C
 wrapper). The PQZL C-backend column is run `layout`. The Rust-backend column (`pqz-ffi` feature `pqzl-rust`, the
 Rust core, which has no arena) is `ffi_bench` in run `d6`; the C backend is measured again in the same run for the
@@ -546,7 +546,7 @@ The multi-recipient transfer (statement, proof and prove time of the bench's pro
 - Decode ≤ 0.04 ms; the C wrapper adds ≤ 0.1 ms at p50.
 - The first self-test (cold) takes 83.5 ms.
 - Memory: verifying peaks at 268,113,792 B with the keys and tables of every form and every multi-recipient shape
-  loaded, half of the 512 MiB area; proving with every relation loaded peaks at 853,679,872 B (1 GiB area).
+  loaded, half of the 512 MiB area of that run; proving with every relation loaded peaks at 853,679,872 B (1 GiB area).
 - Every op ≤ 20.1 ms p99 against the 60 ms limit. The earlier run `ffi1f2` (144 MiB arena, ops 1–5) is in
   `ffi/runs/`.
 
@@ -580,7 +580,7 @@ Built shapes, auditor on (auditor off is a little smaller and faster). Run: the 
   `pqz-ffi`'s Rust backend (the default) wasm32 proves M = 8 too (owner 2026-10-18: raised if
   the measurement is enough, decisions.md CTR-PQZ-0009; [pqzl/rust/README.md](pqzl/rust/README.md#the-wasm32-op-7-limit-owner-2026-10-18-if-it-is-enough-raise-it)).
   C core native proving uses 343 MiB at M = 4 and 664 MiB at M = 8. PQZH proving needs ≤ 44 MB native and ≤ 49 MiB wasm32.
-- The node's verify arena (512 MiB, S3) holds every multi-recipient shape's keys and tables with a 2× margin (§5.3).
+- The C core's verify arena (512 MiB at S3, 1 GiB since op 16) holds every multi-recipient shape's keys and tables with a 2× margin (§5.3).
 - One transfer to 4 recipients (M = 4, auditor on) instead of 4 single transfers: about 3.5× fewer bytes and 3.5× less
   verify time (PQZH, pqzh-ligero.md §15.3).
 

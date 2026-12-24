@@ -341,6 +341,101 @@ print("tax rows only")
     )
 
 
+POOL_PRESET = "fq46-n45752k952t120"  # S's
+# PPX-0011's table; the built tag NOTE-OUT-A0C0L0U1 is the control of the computation
+POOL_TAX_HASHES = {
+    "NOTE-OUT-A0C0L0U1": "b336cb67",
+    "NOTE-OUT-TAX-A0C0L0U0": "09ff7605cca5baae0987943bd478380bf9e376baafc8316c93c41566cee50bb9",
+    "NOTE-OUT-TAX-A0C0L0U1": "bb4db1b707f9ca007c5962e35d90de6cac5989a453e000a699971be6fe84efbb",
+    "NOTE-OUT-TAX-FEE-A0C0L0U0": "3976a1d168afd9c417152777999161aea93c3a9b08ed69169e3419ea261b9ad0",
+    "NOTE-OUT-TAX-FEE-A0C0L0U1": "bc61ec11e18bb40d5cb867cac36c0eca9e7ea1ff15752c9185fefc8fbb2ebbe6",
+    "NOTE-OUT-TAX-FEE2-A0C0L0U0": "06eb8a08e7854cd812ae568d9df36852a25e9f440d20eb0ba6dc10fc3916202c",
+    "NOTE-OUT-TAX-FEE2-A0C0L0U1": "a0c0e125b545f74f5715a1ad2b5ff7799f7f636ffb842272618b62e8f3621631",
+}
+
+
+def pool_tax_hint_budget(t):
+    """PPX-0012's table: the tag with a shared group of three audited legs is n2048-kmax1024's missing one; the hints of every
+    tag beside the bound, 32 S_AUD with the auditor and 64 without"""
+    return inline(
+        t,
+        """
+for s in g.sets():
+    aud = {"n2048-kmax1024": 2}.get(s, 3)
+    if not g.has_pool(s):
+        continue
+    assert g.load(s)["s_aud"] >= aud, s
+    got = {(x[0], x[4]) for x in g.pool_tax_tags(s)}
+    want = {(n, u) for n in ("NOTE-OUT-TAX", "NOTE-OUT-TAX-FEE", "NOTE-OUT-TAX-FEE2") for u in (0, 1)}
+    assert got == want - ({("NOTE-OUT-TAX-FEE", 1)} if aud == 2 else set()), (s, got)
+    hints = [g.pool_tax_hints(s, F, G, U)[0] for _, _, F, G, U in g.pool_tax_tags(s)]
+    assert hints == [32, 64, 48] + [96] * (aud > 2) + [32, 64], (s, hints)
+print("hints ok")
+""",
+    )
+
+
+def pool_tax_tags(t):
+    return inline(
+        t,
+        f"""
+want = {POOL_TAX_HASHES!r}
+built = [p for p, _ in g.pool_layouts(2304)]
+got = {{p[len("SCAAS-PQZ-OP-POOL-") : -3]: g.keccak256(p.encode()).hex() for p in built if p.endswith("-NOTE-OUT-A0C0L0U1-V1")}}
+got |= {{p[len("SCAAS-PQZ-OP-POOL-") : -3]: g.keccak256(p.encode()).hex() for p, _ in g.pool_tax_layouts({S!r})}}
+got["NOTE-OUT-A0C0L0U1"] = got["NOTE-OUT-A0C0L0U1"][:8]
+assert got == want, got
+assert len(built) == 31 and not any("TAX" in p for p in built)
+rs = g.rs_text({S!r})
+for h in list(want.values())[1:]:
+    assert ", ".join(f"0x{{b:02x}}" for b in bytes.fromhex(h)) in rs, h
+g.pool_tax_selfcheck()
+print("pool tax tags ok")
+""",
+    )
+
+
+def pool_tax_ids_everywhere(t):
+    """each set's two tax pool ids, as keccak256 of the spec's labels, in PqzSet.sol, rust/set.rs, stmt's sets.rs and the
+    plugin's PqzSetIds.cs; zero or absent without a pool; apart from every other id of the set"""
+    return inline(
+        t,
+        """
+import os
+w = g.wiring()
+cs = w[os.path.join(g.CORE, "nethermind", "Nethermind.Pqz", "PqzSetIds.cs")]
+rs = w[os.path.join(g.CORE, "stmt", "src", "sets.rs")]
+for s in g.sets():
+    j, sol, r = g.load(s), g.sol_text(s), g.rs_text(s)
+    for m in ("mds", "p2"):
+        x = bytes(32)
+        if g.has_pool(s):
+            p = j["pqzh_preset"]
+            fq = f"fq{(j['q'] - 1).bit_length()}-n{p['n']}k{p['k']}t{p['t']}"
+            x = g.keccak256(f"scaas/pqz/pqzh-pool-tax/ligero-{fq}-{m}-keccak256-zk-proven/v1".encode())
+            assert f'PoolTaxId{m.capitalize()} = "{x.hex()}"' in cs and f'"{s}", "pool_tax_{m}", hex32("{x.hex()}")' in rs, s
+            assert x not in {h for i in (g.ids(s), g.pool_ids(s)) for _, h in i.values()}, s
+        assert f"bytes32 internal constant PQZH_POOL_TAX_ID_{m.upper()} = 0x{x.hex()};" in sol, (s, m)
+        assert f"PQZH_POOL_TAX_ID_{m.upper()}: [u8; 32] = [{', '.join(f'0x{b:02x}' for b in x)}]" in r, (s, m)
+print("pool tax ids ok")
+""",
+    )
+
+
+def pool_tax_rows_only(t):
+    return inline(
+        t,
+        f"""
+a = g.digests({S!r})
+g.TAX_BLOCK = g.TAX_BLOCK[1::-1] + g.TAX_BLOCK[2:]
+b = g.digests({S!r})
+moved = sorted(k.split("/")[2] + k.split("-")[-4] for k in a if a[k] != b[k])
+assert a.keys() == b.keys() and moved == ["pqzh-pool-taxmds", "pqzh-pool-taxp2"], moved
+print("rows only")
+""",
+    )
+
+
 def tax_records(t):
     """spec 6.1 "Parameter records": for each form of R_TX_TAX at each set the codegen header with its codegen.txt line, the
     e-s1.txt result (MSIS, hiding MLWE uSVP and dual_hybrid beta >= 450) and the e-s0.txt rows (exactness of the norm
@@ -703,6 +798,27 @@ def main():
             rf"{S}: e-s0.txt {r} $",
         )
     case("tax: the op tag and the eight codes", nothing, tax_op_and_codes, 0, "tax op ok")
+    # the pool's taxed payout (PPX-0011, PPX-0012, PPX-0014)
+    row = f"pqzh-pool/ligero-{POOL_PRESET}-mds-keccak256-zk-proven/v1"
+    case("pool_tax_hint_budget: a group over the set's bound has no tag", nothing, pool_tax_hint_budget, 0, "hints ok")
+    case("pool tax: the six tags and their hashes", nothing, pool_tax_tags, 0, "pool tax tags ok")
+    case(
+        "pool tax: the ids in every generated file that names them",
+        nothing,
+        pool_tax_ids_everywhere,
+        0,
+        "pool tax ids ok",
+    )
+    case(
+        "pool tax: a pool row of id-digests.json moved: refused",
+        lambda t: edit(t, os.path.relpath(g.DIGESTS, REPO), f'{row}": "', f'{row}": "0'),
+        lambda t: gen(t, S),
+        1,
+        rf"label scaas/pqz/{row} .*bump the version",
+    )
+    case(
+        "pool tax: a layout edited moves the tax pool rows and no pool row", nothing, pool_tax_rows_only, 0, "rows only"
+    )
     print(f"test_gen_set: {'FAIL ' + str(len(BAD)) if BAD else 'ok'}")
     return 1 if BAD else 0
 

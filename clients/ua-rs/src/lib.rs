@@ -300,6 +300,23 @@ pub fn seal_purpose_tag() -> [u8; 32] {
     keccak256(b"scaas.ua.purpose.seal.v1")
 }
 
+/// The two purposes only the PQZ pool's checked calls sign under (pqz-pool L3 controller call 12): the pool's own structs and
+/// `PqzPoolCustody` (`PqzPoolTyped.PURPOSE_PQZ_POOL`, PQP-0112), and `PqzVerifyRequest` (VS-0003). Never in [`PURPOSES`], so every
+/// route told a purpose refuses both (`UAPurposeUnknown`), and the app routes refuse both as SCaaS purposes.
+pub fn pqz_pool_purpose_tag() -> [u8; 32] {
+    keccak256(b"scaas.ua.purpose.pqz-pool.v1")
+}
+/// [`pqz_pool_purpose_tag`]'s other tag.
+pub fn pqz_verify_request_purpose_tag() -> [u8; 32] {
+    keccak256(b"scaas.ua.purpose.pqz-verify-request.v1")
+}
+
+/// `POOL_SINK` (PQP-0005): the reserved id a PQZ hidden deposit's step 1 pays, which no UA equals. Only that deposit's own
+/// checked call signs a struct that names it; the token refuses it everywhere else (`PoolSinkReserved`).
+pub fn pqz_pool_sink() -> [u8; 32] {
+    keccak256(b"scaas.pqz.pool.sink.v1")
+}
+
 pub const DOMAIN_TYPE: &str =
     "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)";
 pub const UAAUTH_TYPE: &str = "UAAuth(bytes32 ua,bytes32 purpose,bytes32 digest)";

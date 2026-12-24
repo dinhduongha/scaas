@@ -302,7 +302,7 @@ pub fn multi_case(id: &Word, m: usize, aud: bool) -> Option<MultiCase> {
         .zip(d_legs.iter().copied())
         .collect();
     let seed = [0x70 ^ m as u8 ^ ((aud as u8) << 7); 32];
-    let c = pqzl::enc_multi(&kf.pk, d_f, &legs, aud.then_some(&*ka.pk), &seed)?;
+    let c = pqzl::enc_multi(&kf.pk, d_f, &legs, aud.then_some(&*ka.pk), &seed).ok()??;
 
     let mut h = Multi::header(id, m, aud);
     for (i, w) in h.iter_mut().enumerate().skip(2) {
@@ -355,6 +355,152 @@ pub fn multi_cases(id: &Word, max_m: usize) -> Option<Vec<MultiCase>> {
     multi_shapes(id, max_m)
         .into_iter()
         .map(|(m, a)| multi_case(id, m, a))
+        .collect()
+}
+
+/// The taxed cases' KeyGen seeds: the sender, the payee, the tax account, the fee payee, the auditor.
+pub const TAX_SEEDS: [[u8; 32]; 5] = [[0x46; 32], [0x60; 32], [0x61; 32], [0x62; 32], [0x41; 32]];
+/// the net, the tax, the hidden fee
+pub const TAX_AMOUNTS: [u64; 3] = [1000, 100, 13];
+/// the seed of the sender's total
+pub const TAX_SIGMA_SEED: [u8; 32] = [0x10; 32];
+/// the `seed_enc` of a form's case
+pub const fn tax_seed_enc((s, f, a): (bool, bool, bool)) -> [u8; 32] {
+    [0x90 | (s as u8) << 2 | (f as u8) << 1 | a as u8; 32]
+}
+
+/// One honest taxed payment of the relation (op 16, `R_TX_TAX`; spec 2026-12-22-pqz-taxed-payment) of a form `(S, F, A)`.
+pub struct TaxCase {
+    pub form: (bool, bool, bool),
+    pub stmt: Vec<u8>,
+    pub wit: Vec<u8>,
+    /// the sender memo. The header's `memoHash` is its keccak256 alone, **a stand-in** that no relation reads: a token hashes
+    /// `memo ‖ ownTag ‖ [the openings' hash]` (CTR-PQZ-0034), so nothing may take that word from here
+    pub memo: Vec<u8>,
+    /// with `A`: the reference sealed, the group's (`S = 1`) or the payee's envelope (`S = 0`), whose hash is the block's
+    /// `envHash`; empty without `A`
+    pub sealed: Vec<u8>,
+}
+
+/// The form `(S, F, A)`'s case: a net of 1,000, a tax of 100 (exactly 10 %), with `F` a hidden fee of 13 (at least 1 %), a public
+/// fee of 7, from `BALANCE`; with `A` a reference too (its `payId` and `envHash` in the block), sealed for the group or in the
+/// payee's envelope. Built through the seal guard, on a table of its own.
+pub fn tax_case(form: (bool, bool, bool)) -> Option<TaxCase> {
+    use crate::tax::{EnvelopeTo, Party, Payment, Reference, Source};
+    let (split, fee_leg, aud) = form;
+    let kf = pqzl::keygen(&TAX_SEEDS[0])?;
+    let ks = TAX_SEEDS[1..]
+        .iter()
+        .map(pqzl::keygen)
+        .collect::<Option<Vec<_>>>()?;
+    let kems = [0x71, 0x72, 0x73, 0x74].map(|b| crate::opening::open_kem_pk(&[b; 96]));
+    let uas: [Word; 4] = [leg_ua(0), leg_ua(1), leg_ua(2), [0xA0; 32]];
+    let party = |i: usize| Party {
+        ua: &uas[i],
+        key_version: 1,
+        pk: &ks[i].pk,
+        kem_pk: &kems[i],
+    };
+    let m = 2 + fee_leg as usize;
+    let amounts = &TAX_AMOUNTS[..m];
+    let d: Vec<[u8; 16]> = amounts.iter().map(|&a| digits(a)).collect();
+    let d_f = digits(BALANCE - FEE - amounts.iter().sum::<u64>());
+    let legs: Vec<_> = (0..m).map(|j| (party(j), d[j])).collect();
+    let bal = pqzl::enc(&[&kf.pk], &[digits(BALANCE)], &TAX_SIGMA_SEED)?;
+    let sigma = [&bal.u[..], &bal.vs[0]].concat();
+
+    let mut h = tax::Tax::header(split, aud);
+    for (i, w) in h.iter_mut().enumerate().skip(2) {
+        if ![H_FEE, H_AMOUNT, H_AUDITOR_ON, H_SALT, H_TO, H_RECIPIENT].contains(&i) {
+            *w = u64_word(0x2277_6000 + i as u64);
+        }
+    }
+    h[H_FEE] = u64_word(FEE);
+    h[H_SALT][16..].copy_from_slice(&[0xA5; 16]);
+    let chain = h[H_CHAIN_UID];
+    let token: [u8; 20] = h[H_TOKEN][12..].try_into().ok()?;
+    let reference = aud.then_some(Reference {
+        salt: [0x5A; 32],
+        pay_no: [0x9A; 32],
+    });
+    let pay_id = reference.map_or([0; 32], |r| r.pay_id());
+    let to_payee = [EnvelopeTo {
+        role: 0,
+        ua: &uas[0],
+        kem_version: 1,
+        kem_pk: &kems[0],
+    }];
+    let b = crate::opening::Sealer::new()
+        .build_tax(
+            &tax_seed_enc(form),
+            &Payment {
+                chain_uid: &chain,
+                token: &token,
+                split,
+                source: Source::Balance { pk_f: &kf.pk, d_f },
+                legs: &legs,
+                auditor: aud.then(|| party(3)),
+                pay_id: &pay_id,
+                reference,
+                envelopes: if aud && !split { &to_payee } else { &[] },
+            },
+        )
+        .ok()?;
+    let sealed = b
+        .sealed_ref
+        .clone()
+        .or_else(|| b.envelopes.first().cloned());
+    let c = b.enc;
+    let named: Vec<(u64, Word)> = amounts.iter().copied().zip(uas).collect();
+    let memo = crate::memo::seal(&MEMO_KEY_SEED, &h, aud, &named)?;
+    h[H_MEMO_HASH] = crate::selftest::keccak(&[&memo]);
+    let on = fee_leg as u64;
+    let block = tax::TaxBlock {
+        payee: uas[0],
+        tax_account: uas[1],
+        fee_payee: if fee_leg { uas[2] } else { [0; 32] },
+        tax_rate_lo: 100_000,
+        tax_rate_hi: 100_000,
+        min_amt: 500,
+        fee_rate_lo: 10_000 * on,
+        pay_id,
+        env_hash: b.env_hash,
+        ..Default::default()
+    };
+    let (vs, v_as) = (c.v.concat(), c.v_a.concat());
+    let stmt = tax::Tax {
+        header: h,
+        block,
+        pk_f: pk(&kf),
+        pk_payee: pk(&ks[0]),
+        pk_tax: pk(&ks[1]),
+        pk_fee: fee_leg.then(|| pk(&ks[2])),
+        pk_a: aud.then(|| pk(&ks[3])),
+        sigma: &sigma,
+        u_pay: &c.groups[0].u[..],
+        u_fee: fee_leg.then(|| &c.groups[1].u[..]),
+        u_f: split.then(|| &c.groups[1 + fee_leg as usize].u[..]),
+        vs: &vs,
+        v_f: &c.v_f,
+        v_as: aud.then_some(&v_as[..]),
+    }
+    .encode()
+    .ok()?;
+    let wit = wit_multi(&kf, &c, &d, d_f);
+    Some(TaxCase {
+        form,
+        stmt,
+        wit,
+        memo,
+        sealed: sealed.unwrap_or_default(),
+    })
+}
+
+/// The four forms of a tax id (`split`: `PQZL_TAX_SPLIT_ID`), `(F, A)` ascending.
+pub fn tax_cases(split: bool) -> Option<Vec<TaxCase>> {
+    [(false, false), (false, true), (true, false), (true, true)]
+        .into_iter()
+        .map(|(f, a)| tax_case((split, f, a)))
         .collect()
 }
 
@@ -467,6 +613,7 @@ mod witness_tests {
             let lg: Vec<(&[u8; pqzl::PK_BYTES], [u8; 16])> =
                 pks[..m].iter().map(|p| (*p, [3u8; 16])).collect();
             let c = pqzl::enc_multi(&kf.pk, [4; 16], &lg, aud.then_some(&*ka.pk), &[6; 32])
+                .expect("no fault")
                 .expect("enc_multi");
             let w = wit_multi(&kf, &c, &vec![[3u8; 16]; m], [4; 16]);
             assert_eq!(w.len(), multi_wit_len(m, aud), "M = {m}, auditor {aud}");

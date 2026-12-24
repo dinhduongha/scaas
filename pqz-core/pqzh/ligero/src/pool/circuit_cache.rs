@@ -6,7 +6,7 @@
 //!
 //! | feature | provider | shapes held |
 //! |---|---|---|
-//! | no feature, or `circuit-cache-preload` | **preload**: all 62 built once by [`init`] (the node precompile's and a verifier service's load) | all |
+//! | no feature, or `circuit-cache-preload` | **preload**: all (two matrices of the 31 pool variants and op 17's) built once by [`init`] (the node precompile's and a verifier service's load) | all |
 //! | `circuit-cache-on-demand` | **on-demand**: a variant's shape built and cached at its first use | the variants used |
 //! | `circuit-cache-file` | **file**: all loaded by [`load`] from the bytes of [`serialise`], their keccak256 pinned per set ([`FILE_DIGEST`]) | all |
 //! | `circuit-cache-off` | **off**: no shape; every verify builds its circuit (the reference path) | none |
@@ -19,9 +19,9 @@
 
 use super::cs::{intern, interned, CachedCircuit, Form, B};
 use super::hash::PoolMatrix;
-use super::rel::{build_factored, salt_mut, salt_of, zero_stmt};
+use super::rel::{build_factored, scales_mut, zero_stmt, SCALES};
 use crate::fq::Fq;
-use pqz_stmt::pool::{Flags, PoolName, OP_TAGS};
+use pqz_stmt::pool::{variants, Flags, PoolName};
 
 #[cfg(any(
     all(
@@ -82,9 +82,8 @@ pub fn shape(
     m: PoolMatrix,
     ell: usize,
 ) -> Result<Option<&'static CachedCircuit>, CircuitCacheError> {
-    let i = OP_TAGS
-        .iter()
-        .position(|&x| x == (n, f))
+    let i = variants()
+        .position(|x| x == (n, f))
         .ok_or(CircuitCacheError::Build)?;
     let j = (m == PoolMatrix::P2) as usize;
     provider::shape(i, j, (n, f, m), ell)
@@ -114,30 +113,27 @@ pub fn ready(ell: usize) -> bool {
     provider::ready(ell)
 }
 
-/// the cached circuit of the variant `(n, f)` over `m`: its zero statement's build and, where it has a salt, the builds
-/// with each salt word 1 ([`CachedCircuit::new`])
+/// the cached circuit of the variant `(n, f)` over `m`: its zero statement's build and the build with each word that
+/// scales a form 1 ([`CachedCircuit::new`])
 pub fn build_shape(n: PoolName, f: Flags, m: PoolMatrix, ell: usize) -> Option<CachedCircuit> {
-    let z = zero_stmt(n, f, m);
+    let mut z = zero_stmt(n, f, m);
     let base = build_factored(&z, ell)?;
-    let unit = |i: usize| -> Option<B> {
-        let mut s = zero_stmt(n, f, m);
-        *salt_mut(&mut s)?.get_mut(i)? = 1;
-        build_factored(&s, ell)
-    };
-    let unit = match salt_of(&z) {
-        Some(_) => Some([unit(0)?, unit(1)?]),
-        None => None,
-    };
-    CachedCircuit::new(&base, unit)
+    let unit: Option<Vec<B>> = (0..scales_mut(&mut z).len())
+        .map(|i| {
+            let mut s = zero_stmt(n, f, m);
+            *scales_mut(&mut s).swap_remove(i) = 1;
+            build_factored(&s, ell)
+        })
+        .collect();
+    CachedCircuit::new(&base, &unit?)
 }
 
-/// every variant's shape at `ell`, `OP_TAGS` order, MDS then P2; a panic or a missing shape at a set with a pool is
+/// every variant's shape at `ell`, `variants()`' order, MDS then P2; a panic or a missing shape at a set with a pool is
 /// [`CircuitCacheError::Build`]
 pub fn build_all(ell: usize) -> Result<Vec<[Option<CachedCircuit>; 2]>, CircuitCacheError> {
     let all: Vec<[Option<CachedCircuit>; 2]> = std::panic::catch_unwind(|| {
-        OP_TAGS
-            .iter()
-            .map(|&(n, f)| [PoolMatrix::Mds, PoolMatrix::P2].map(|m| build_shape(n, f, m, ell)))
+        variants()
+            .map(|(n, f)| [PoolMatrix::Mds, PoolMatrix::P2].map(|m| build_shape(n, f, m, ell)))
             .collect()
     })
     .map_err(|_| CircuitCacheError::Build)?;
@@ -153,15 +149,15 @@ pub fn build_all(ell: usize) -> Result<Vec<[Option<CachedCircuit>; 2]>, CircuitC
 pub const ALL_RESERVE: usize = 96 << 20;
 
 /// one shape's reserve (on-demand), checked before its build as [`rel::BUILD_RESERVE`](super::rel::BUILD_RESERVE): at least the bytes
-/// [`build_shape`] holds live at its peak, a salted variant's base and two unit builds at once
+/// [`build_shape`] holds live at its peak, a variant's base and its unit builds (two of a salt, three of op 17's rates) at once
 /// (pqz-ffi's tests/pool_oom_cold.rs measures every variant: the largest is WITHDRAW-COMMIT A1C1L1U0 over P2, 36.0, 36.5
 /// and 38.2 MB at n2048-kmax1024, n2304-kmax4096 and n2560-kmax16384)
 pub const SHAPE_RESERVE: usize = 48 << 20;
 
 // ---- the file format (circuit-cache-file's bytes; `src/bin/pool_circuit_file.rs` writes them per set) ----
 
-/// the format's magic, its version in the last byte (2: the forms table, the exact dedup; 3: the virtual slots)
-pub const MAGIC: &[u8; 8] = b"PQZKEPT\x03";
+/// the format's magic, its version in the last byte (2: the forms table, the exact dedup; 3: the virtual slots; 4: three words that scale a form)
+pub const MAGIC: &[u8; 8] = b"PQZKEPT\x04";
 
 /// keccak256 of this set's file (`pool_circuit_file <set>`), pinned in the library: `None` = no file pinned, a
 /// circuit-cache-file build refuses ([`CircuitCacheError::FileUnpinned`]). A new file (a new shape, a format change) moves its pin
@@ -170,7 +166,7 @@ pub const FILE_DIGEST: Option<[u8; 32]> = None;
 /// The exact bytes of `all` at `ell` (little-endian): `MAGIC ‖ u32 ell ‖ u32 count`, the forms table `u32 forms` then per
 /// form (each distinct form once, in first use order) `u32 len` and `(u64 slot, u64 coefficient)` each, then per
 /// variant and matrix `u8 present` and, if present, `u64 m ‖ triples (u32 count, 3 x u64 each) ‖ virt (u32 count, u32
-/// form id each) ‖ lin (u32 count, u32 form id each) ‖ salt (2 x (u32 count, (u64 constraint, u64 slot, u64 coefficient) each)) ‖ rings (u32 count, per
+/// form id each) ‖ lin (u32 count, u32 form id each) ‖ scaled (3 x (u32 count, (u64 constraint, u64 slot, u64 coefficient) each)) ‖ rings (u32 count, per
 /// ring x ids ‖ extra ids, each a u32 count and u32 form ids)`. Forms are one when they are the same [`Form`] (one
 /// [`intern`]ed form per content)
 pub fn serialise(all: &[[Option<CachedCircuit>; 2]], ell: usize) -> Vec<u8> {
@@ -222,7 +218,7 @@ pub fn serialise(all: &[[Option<CachedCircuit>; 2]], ell: usize) -> Vec<u8> {
         }
         list(&mut o, &k.virt);
         list(&mut o, &k.lin);
-        for s in &k.salt {
+        for s in &k.scaled {
             u32le(&mut o, s.len());
             for &(e, sl, c) in s {
                 u64le(&mut o, e as u64);
@@ -328,7 +324,7 @@ fn parse(
     if r.u32()? != ell {
         return Err(CircuitCacheError::Ell);
     }
-    if r.u32()? != OP_TAGS.len() * 2 {
+    if r.u32()? != variants().count() * 2 {
         return Err(CircuitCacheError::FileFormat);
     }
     // the forms table, each form with its largest slot + 1 (checked against each variant that uses it)
@@ -342,8 +338,8 @@ fn parse(
         let top = t.iter().map(|x| x.0 + 1).max().unwrap_or(0);
         table.push((form(&t), top));
     }
-    let mut all = Vec::with_capacity(OP_TAGS.len());
-    for _ in 0..OP_TAGS.len() {
+    let mut all = Vec::with_capacity(variants().count());
+    for _ in variants() {
         let mut pair: [Option<CachedCircuit>; 2] = [None, None];
         for p in &mut pair {
             match r.take(1)?[0] {
@@ -371,8 +367,8 @@ fn parse(
             }
             let slots = all_slots;
             let lin = r.list(&table, slots)?;
-            let mut salt = [vec![], vec![]];
-            for s in &mut salt {
+            let mut scaled: [Vec<_>; SCALES] = Default::default();
+            for s in &mut scaled {
                 let n = r.count(24)?;
                 *s = (0..n)
                     .map(|_| Ok((r.slot(lin.len())?, r.slot(slots)?, r.fq()?)))
@@ -386,7 +382,7 @@ fn parse(
                 m,
                 triples,
                 lin,
-                salt,
+                scaled,
                 rings,
                 virt,
             });
@@ -399,7 +395,7 @@ fn parse(
     Ok(all)
 }
 
-/// the resident bytes of `all`: their references, triples and salt terms, and the process' forms once ([`interned`])
+/// the resident bytes of `all`: their references, triples and scaled terms, and the process' forms once ([`interned`])
 #[cfg_attr(
     any(feature = "circuit-cache-on-demand", feature = "circuit-cache-off"),
     allow(dead_code)
@@ -533,12 +529,13 @@ mod provider {
 /// (final review A-1, A-2). Two first uses at once build the same shape twice and keep one
 #[cfg(feature = "circuit-cache-on-demand")]
 mod provider {
+    use super::super::rel::VARIANTS;
     use super::*;
     use std::sync::OnceLock;
 
     /// per variant and matrix: `(ell, shape)` once built
-    static SLOTS: [[OnceLock<(usize, CachedCircuit)>; 2]; OP_TAGS.len()] =
-        [const { [const { OnceLock::new() }; 2] }; OP_TAGS.len()];
+    static SLOTS: [[OnceLock<(usize, CachedCircuit)>; 2]; VARIANTS] =
+        [const { [const { OnceLock::new() }; 2] }; VARIANTS];
 
     pub fn shape(
         i: usize,
@@ -622,9 +619,9 @@ mod tests {
         b.frees(&[Fq::ZERO, Fq::ZERO]);
         assert_eq!(b.m(), 2);
         b.ell = VIRT / 2;
-        assert!(CachedCircuit::new(&b, None).is_some(), "m l = VIRT");
+        assert!(CachedCircuit::new(&b, &[]).is_some(), "m l = VIRT");
         b.ell += 1;
-        assert!(CachedCircuit::new(&b, None).is_none(), "m l > VIRT");
+        assert!(CachedCircuit::new(&b, &[]).is_none(), "m l > VIRT");
     }
 
     /// the format round-trips a variant with a salt and ring blocks, and refuses a cut, a longer file and a bad slot
@@ -643,10 +640,10 @@ mod tests {
         let pick = [
             (PoolName::Withdraw, f),
             (PoolName::NoteIn, Flags { c: false, ..f }),
+            (PoolName::NoteOutTaxFee, Flags { c: false, ..f }),
         ];
-        let all: Vec<[Option<CachedCircuit>; 2]> = OP_TAGS
-            .iter()
-            .map(|&(n, g)| {
+        let all: Vec<[Option<CachedCircuit>; 2]> = variants()
+            .map(|(n, g)| {
                 if pick.contains(&(n, g)) {
                     [build_shape(n, g, PoolMatrix::Mds, ell), None]
                 } else {
@@ -661,8 +658,8 @@ mod tests {
             back.iter()
                 .flatten()
                 .flatten()
-                .any(|k| !k.salt[0].is_empty()),
-            "a salted shape"
+                .any(|k| !k.scaled[2].is_empty()),
+            "a shape with three words that scale a form"
         );
         assert!(
             back.iter().flatten().flatten().any(|k| !k.rings.is_empty()),

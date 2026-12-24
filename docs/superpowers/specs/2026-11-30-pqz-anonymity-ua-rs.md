@@ -43,8 +43,8 @@ between step A and step B (a new `seed_out`, a new guard entry, another `(r, e1,
 `openingAuditor` from that seed (CTR-PQZ-0040's coins and AEAD), bound by `openingsHash` in `ctx`; the recipient's holder
 check (CLI-SGN-0051) applies to it as to any credit. The sink reads nothing, so step 1 carries no `openingTo` (C6).
 
-**Change (2026-12-23, the key-refresh spec, [PKR-0004](2026-12-23-pqz-pool-key-refresh.md#PKR-0004); SPECIFIED, nothing
-built): a step B's seed also names the auditor and the opening keys.** A step B's `seed_out` takes, after `be64(kv_a)`,
+**Change (2026-12-23, the key-refresh spec, [PKR-0004](2026-12-23-pqz-pool-key-refresh.md#PKR-0004); BUILT (`ua-rs`, key-refresh
+Task 2), UNAUDITED; step B's caller is Task 14): a step B's seed also names the auditor and the opening keys.** A step B's `seed_out` takes, after `be64(kv_a)`,
 the epoch auditor's UA (zero without the auditor copy) and the `keccak256` of each opening KEM key it seals to, the
 recipient's then the auditor's (of the empty string without one), so a rebuild to another opening key, or to another
 auditor with equal keys, is not `SeedReused`. A merged withdraw's seed stays as it is, and PQP-0091's read of `w` from a

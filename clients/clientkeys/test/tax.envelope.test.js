@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  taxBlock,
   payEnvelopeSeal,
   payEnvelopeOpen,
   payEnvelopesHash,
@@ -13,6 +14,7 @@ import {
   payRefOpen,
   payRefHash,
 } from "../src/tax.js";
+import { taxGroupSeed } from "../src/pqzopen.js";
 import { ephemeralVector } from "../src/kem.js";
 import { fromHex, hex } from "../src/bytes.js";
 import { shake256 } from "@noble/hashes/sha3.js";
@@ -42,7 +44,7 @@ test("envelope: one change of a row opens nothing", () => {
   }
   for (const what of ["payId", "token", "chainUid", "recipientUA", "kemVersion", "role", "family", "kemSeed"])
     assert.ok(names.has(what), `no negative changes ${what}`);
-  assert.ok(names.has("another commitment") && names.has("a pool delivery's key"));
+  for (const what of ["another commitment", "a zero salt", "a pool delivery's key"]) assert.ok(names.has(what), what);
 });
 
 test("envelope: a plaintext the payId does not commit to is not sealed", () => {
@@ -71,6 +73,24 @@ test("envHash: none, one of each role, both in role order", () => {
   assert.throws(() => payEnvelopesHash([{ role: 0, envelope: e.slice(0, -2), kemVersion: 1 }]));
 });
 
+test("envHash: each helper's result goes straight into the rule block, as its hex does (Codex T3-1)", () => {
+  const { words } = JSON.parse(
+    readFileSync(new URL("../../../smartcontracts/vectors/tax/rule.json", import.meta.url)),
+  ).layout;
+  const r = v.rows[0];
+  for (const [what, h] of [
+    ["no envelope", payEnvelopesHash([])],
+    ["one envelope", payEnvelopesHash([r])],
+    ["a sealed reference", payRefHash(v.groupRef.rows[0].sealedRef)],
+  ]) {
+    const block = taxBlock({ ...words, envHash: h });
+    assert.equal(block.length, 384, what);
+    assert.equal(hex(block.subarray(352)), hex(h), what);
+    assert.equal(hex(block), hex(taxBlock({ ...words, envHash: hex(h) })), what);
+  }
+  assert.throws(() => taxBlock({ ...words, envHash: new Uint8Array(31) }), /32 bytes/);
+});
+
 test("groupRef: every row seals to its bytes and opens; one change opens nothing", () => {
   for (const r of v.groupRef.rows) {
     assert.equal(fromHex(r.sealedRef).length, 80);
@@ -95,8 +115,21 @@ test("groupRef: every row seals to its bytes and opens; one change opens nothing
     "auditorUA",
     "seedGrp",
     "another commitment",
+    "a zero salt",
   ])
     assert.ok(names.has(what), `no negative changes ${what}`);
+});
+
+test("groupRef: a pool payout's row has seed_grp(1) of its payment seed", () => {
+  const rows = v.groupRef.rows.filter((r) => r.seedPay);
+  assert.equal(rows.length, 1);
+  const [r] = rows;
+  const legs = [
+    { ua: r.payee, pkHash: r.payeePkKeccak },
+    { ua: r.taxAccount, pkHash: r.taxPkKeccak },
+  ];
+  assert.equal(hex(taxGroupSeed(r.seedPay, 1, legs)), r.seedGrp);
+  assert.notEqual(hex(taxGroupSeed(r.seedPay, 1, legs.toReversed())), r.seedGrp, "the legs' order");
 });
 
 test("groupRef: the key is apart from the seed's other streams and per payId", () => {
@@ -108,4 +141,18 @@ test("groupRef: the key is apart from the seed's other streams and per payId", (
     dkLen: 32,
   });
   assert.notEqual(a.key, hex(enc), "Enc's stream");
+});
+
+test("envelope: exactly 1,680 bytes open; one fewer or one more is none", () => {
+  const r = v.rows[0];
+  assert.deepEqual(open(r), plain(r), "the control");
+  assert.equal(open({ ...r, envelope: r.envelope.slice(0, -2) }), null, "1,679 bytes");
+  assert.equal(open({ ...r, envelope: r.envelope + "00" }), null, "1,681 bytes");
+});
+
+test("groupRef: exactly 80 bytes open; one fewer or one more is none", () => {
+  const r = v.groupRef.rows[0];
+  assert.deepEqual(payRefOpen(r), plain(r), "the control");
+  assert.equal(payRefOpen({ ...r, sealedRef: r.sealedRef.slice(0, -2) }), null, "79 bytes");
+  assert.equal(payRefOpen({ ...r, sealedRef: r.sealedRef + "00" }), null, "81 bytes");
 });

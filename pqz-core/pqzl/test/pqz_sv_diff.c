@@ -705,6 +705,15 @@ int main(int argc, char **argv) {
                            argc > 9 ? atoi(argv[9]) : ntx};
     const int ntxm = argc > 10 ? atoi(argv[10]) : 0, ntxs = argc > 11 ? atoi(argv[11]) : ntx;
 #define NP(rel) ((rel) < 6 ? nps[rel] : (rel) >= TAX_REL0 ? ntx > 0 : (rel) >= TXS_REL ? ntxs : ntxm)
+    /* every count sizes the timing tables below: refused outside 0 .. 10,000 (Codex T4-3) */
+    int counts_ok = muts >= 0 && muts <= 10000 && fuzz >= 0 && fuzz <= 10000 && ntxm >= 0 && ntxm <= 10000 &&
+                    ntxs >= 0 && ntxs <= 10000;
+    for (int i = 0; i < 6; i++)
+        counts_ok = counts_ok && nps[i] >= 0 && nps[i] <= 10000;
+    if (!counts_ok) {
+        printf("{\"error\": \"a count outside 0 .. 10000\"}\n");
+        return 2;
+    }
     const char *amb = getenv("PQZ_ARENA_MB");
     const size_t arena_bytes = amb != NULL ? (size_t)atoi(amb) << 20 : ARENA_BYTES;
     void *arena = malloc(arena_bytes);
@@ -726,9 +735,13 @@ int main(int argc, char **argv) {
     fails += bad_length_before_keys();
     for (int rel = 0; rel < NREL; rel++) {
         const int np = NP(rel);
-        const size_t per = (size_t)np * (1 + muts * (14 + 16 + fuzz));
-        tf[rel][0] = malloc(sizeof(double) * (np + 1));
-        tf[rel][1] = malloc(sizeof(double) * (per + 1));
+        const size_t per = (size_t)np * (1 + (size_t)muts * (14 + 16 + (size_t)fuzz));
+        tf[rel][0] = calloc((size_t)np + 1, sizeof(double));
+        tf[rel][1] = calloc(per + 1, sizeof(double));
+        if (tf[rel][0] == NULL || tf[rel][1] == NULL) {
+            printf("{\"error\": \"memory for the timings\"}\n");
+            return 1;
+        }
     }
     for (int rel = 0; rel < NREL; rel++) {
         const uint8_t op = OPS[rel];
@@ -817,6 +830,13 @@ int main(int argc, char **argv) {
         snprintf(nm, sizeof nm, "%s fast adversarial", RN[rel]);
         stats(nm, tf[rel][1], ntf[rel][1]);
     }
+    for (int rel = TAX_REL0; rel < NREL;
+         rel++) /* one honest proof of each of R_TX_TAX's eight forms, accepted (T1-5) */
+        if (cases[rel][0] != (ntx > 0) || acc_gen[rel][0] != (ntx > 0)) {
+            printf("{\"tax_forms\": \"%s\", \"honest\": %ld, \"accepted\": %ld}\n", RN[rel], cases[rel][0],
+                   acc_gen[rel][0]);
+            fails++;
+        }
     if (aud_accepted)
         printf("{\"stmt_auditor_accepted\": %ld}\n", aud_accepted);
     fails += aud_accepted != 0;

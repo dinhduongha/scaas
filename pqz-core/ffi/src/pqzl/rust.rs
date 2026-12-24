@@ -24,7 +24,7 @@ use std::sync::Mutex;
 
 use ::pqzl::Ctx;
 
-use super::{on_worker, Enc, Key, NodeFault, Worker, CT_BYTES, N, PK_BYTES};
+use super::{on_worker, Decrypted, Enc, Key, NodeFault, Worker, CT_BYTES, N, PK_BYTES};
 
 const _: () = assert!(
     super::WASM_PQZL_MAX_LEGS == ::pqzl::WASM_MAX_LEGS
@@ -156,22 +156,33 @@ pub fn keypair_from_secret(s: &[i8; N], e: &[i16; N]) -> Option<Box<[u8; PK_BYTE
     with_ctx(|c| c.keypair_from_secret(s, e)).ok()?.ok()
 }
 
+/// [`try_keygen`] with a fault folded into `None`: tests and generators only.
 pub fn keygen(seed32: &[u8; 32]) -> Option<Key> {
-    let k = with_ctx(|c| c.keygen(seed32)).ok()?.ok()?;
-    Some(Key {
-        pk: k.pk,
-        s: k.s,
-        e: k.e,
-        ctr: k.ctr,
-    })
+    try_keygen(seed32).ok().flatten()
 }
 
+/// The key pair of `seed32`. `Ok(None)`: the core refuses the seed (64 draws over the norm bounds). `Err(NodeFault)`: a fault
+/// of this process, no verdict.
+pub fn try_keygen(seed32: &[u8; 32]) -> Result<Option<Key>, NodeFault> {
+    match with_ctx(|c| c.keygen(seed32))? {
+        Ok(k) => Ok(Some(Key {
+            pk: k.pk,
+            s: k.s,
+            e: k.e,
+            ctr: k.ctr,
+        })),
+        Err(::pqzl::Error::Memory | ::pqzl::Error::Internal) => Err(NodeFault),
+        Err(_) => Ok(None),
+    }
+}
+
+/// [`try_enc_win`] at window 0 with a fault folded into `None`: tests and generators only.
 pub fn enc(pks: &[&[u8; PK_BYTES]], msgs: &[[u8; 16]], seed_enc: &[u8; 32]) -> Option<Enc> {
     enc_win(pks, None, msgs, seed_enc)
 }
 
-/// `pqz_enc_seed_win`: recipient j's v at window `win[j]` < 4 (None: every window 0; R0-1). `None` on any failure;
-/// [`try_enc_win`] keeps a local fault apart.
+/// `pqz_enc_seed_win`: recipient j's v at window `win[j]` < 4 (None: every window 0; R0-1). `None` on any failure, a
+/// local fault included: tests and generators only; a caller that acts on the answer takes [`try_enc_win`].
 pub fn enc_win(
     pks: &[&[u8; PK_BYTES]],
     win: Option<&[u8]>,
@@ -232,7 +243,22 @@ fn dec(s: &[i8; N], ct: &[u8; CT_BYTES]) -> Option<([i64; 16], [i64; 16])> {
 hazmat_pub! {
 /// Dec of a v at window `win` < 4 (`pqz_dec_win`; the auditor's copy of an R_TXM leg j: win = j mod S_AUD, R0-1).
 fn dec_win(s: &[i8; N], ct: &[u8; CT_BYTES], win: usize) -> Option<([i64; 16], [i64; 16])> {
-    with_ctx(|_| ::pqzl::dec_win(s, ct, win)).ok()?.ok()
+    try_dec_win(s, ct, win).ok().flatten()
+}
+}
+
+hazmat_pub! {
+/// [`dec_win`] with a fault of this process kept apart. **ARCH-POS-0013:** `Err(NodeFault)` only for a cause that neither the
+/// plaintext nor the key's work on the ciphertext can be: the worker, the `Ctx`, or one of the core's two vectors, of the
+/// parameter set's size and asked for before the key meets the ciphertext.
+/// The one thing looked at before those blocks is the ciphertext's encoding (every coefficient < q), which is public.
+/// Whatever is found while decrypting is the one `Ok(None)`. The result goes to the key's holder only.
+fn try_dec_win(s: &[i8; N], ct: &[u8; CT_BYTES], win: usize) -> Result<Option<Decrypted>, NodeFault> {
+    match with_ctx(|_| ::pqzl::dec_win(s, ct, win))? {
+        Ok(d) => Ok(Some(d)),
+        Err(::pqzl::Error::Memory) => Err(NodeFault),
+        Err(_) => Ok(None),
+    }
 }
 }
 

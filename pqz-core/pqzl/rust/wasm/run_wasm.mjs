@@ -103,7 +103,7 @@ for (let tx = 0; tx < NAMES.length; tx++) {
       const r = x.step_verify_bad(tx, kind, kind + NKIND * i);
       ta.push(performance.now() - t0);
       if (r !== 0) {
-        out({ rel, accepted_bad_kind: kind });
+        out({ rel, bad_kind: kind, answer: r }); // 1 accepted, -1 no verdict
         fails++;
       }
     }

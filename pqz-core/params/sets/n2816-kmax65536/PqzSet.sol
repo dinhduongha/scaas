@@ -110,6 +110,10 @@ library PqzSet {
     bytes32 internal constant PQZH_POOL_ID_MDS = 0x0000000000000000000000000000000000000000000000000000000000000000;
     /// the pool id of hashMatrix p2: none at this set
     bytes32 internal constant PQZH_POOL_ID_P2 = 0x0000000000000000000000000000000000000000000000000000000000000000;
+    /// the tax pool id of hashMatrix mds (op 17 only, PPX-11): none at this set
+    bytes32 internal constant PQZH_POOL_TAX_ID_MDS = 0x0000000000000000000000000000000000000000000000000000000000000000;
+    /// the tax pool id of hashMatrix p2 (op 17 only, PPX-11): none at this set
+    bytes32 internal constant PQZH_POOL_TAX_ID_P2 = 0x0000000000000000000000000000000000000000000000000000000000000000;
     /// the precompile's op 15 (OP_POOL_SELFTEST) answer at this set (PQP-51: smartcontracts/vectors/pqz-pool/<set>/
     /// selftest.json's digest; 0 at a set without a pool)
     bytes32 internal constant POOL_SELFTEST = 0x0000000000000000000000000000000000000000000000000000000000000000;
@@ -124,7 +128,7 @@ library PqzSet {
     /// the build's set identity (T-26, review 3w u5-4; owner 2026-11-13): keccak256 of the generated constant block,
     /// gen_set.py set_digest: every `<type> [internal ]constant <NAME> = <value>;` of this file but SET_DIGEST, in
     /// file order, as `<type> <NAME> = <value>` joined by one newline (PQZ_ACC_WORDS included)
-    bytes32 internal constant SET_DIGEST = 0x28cc1f6485cc0c6b0f2eb909c6bfdcaa300f0854440489a29f23b29695e1ac60;
+    bytes32 internal constant SET_DIGEST = 0x29f2283aac6e5406838ce61e8eff9e42123c1498a9a3f2e0b84f1691dad15f39;
 
     /// op 7 statement bytes: header || pk_f || pk_0..pk_{M-1} || [pk_a] || T || u_0..u_{G-1} || v_0..v_{M-1} || v_f
     /// || [v_{a,0}..v_{a,M-1}], G = ceil(M / S_AUD) with the auditor, ceil(M / 4) without (pqz-stmt multi_len)

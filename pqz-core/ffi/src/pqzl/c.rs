@@ -21,7 +21,7 @@
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering::Relaxed};
 use std::sync::Mutex;
 
-use super::{on_worker, Enc, Key, NodeFault, Worker, CT_BYTES, N, PK_BYTES};
+use super::{on_worker, Decrypted, Enc, Key, NodeFault, Worker, CT_BYTES, N, PK_BYTES};
 
 const PQZ_ERR_ARENA: i32 = 2; // pqz_rt.h
 const PQZ_ERR_INPUT: i32 = 3;
@@ -38,7 +38,17 @@ pub static TEST_ARENA_FILL: AtomicU32 = AtomicU32::new(0);
 /// it 144 MiB for the six forms (run `ffi1f2`: adversarial peak 95,169,680 B). `tests/verify_only.rs` measures the
 /// peak over the whole adversarial corpus with every form's and every op 7 shape's keys and SV tables kept, as in a
 /// long-running node, and asserts a margin ≥ 1.5 × (STATUS.md, run `s3a`).
-pub const ARENA_SMALL: usize = 512 << 20;
+///
+/// 1 GiB since the taxed payment (controller 2026-12-23, CTR-PQZ-0010 Change; 512 MiB before): with the eight forms of
+/// `R_TX_TAX` loaded too the margin in 512 MiB fell below 1.5 ×. Measured at n2304-kmax4096, every table kept: the
+/// precompile's forms 397,900,752 B (1.35 × in 512 MiB); all eight taxed forms loaded, 24 relations, 530,738,352 B (2.02 ×
+/// in 1 GiB; `tests/tax_arena.rs`). At n2816-kmax65536 the same is 861 to 918 MiB, an estimate, not a measurement. wasm32
+/// keeps 512 MiB, its one arena (`ARENA_BIG`), which `C_WASM_MAX_LEGS` was measured in.
+pub const ARENA_SMALL: usize = if cfg!(target_arch = "wasm32") {
+    512 << 20
+} else {
+    1 << 30
+};
 /// Prover and generic-verifier arena: native per set (set.toml [pqzl_c] prove_arena_mib, pqz-stmt `C_PROVE_ARENA`; review
 /// R1-C2 / R4-C1: 1 GiB for every set before, below the C peaks at n2560-kmax16384 / n2816-kmax65536; ≥ 1.5 × the gate's
 /// peak with every relation's keys loaded); wasm32 = `ARENA_SMALL` (one arena, `WASM_PQZL_MAX_LEGS`).
@@ -286,7 +296,14 @@ pub fn keypair_from_secret(s: &[i8; N], e: &[i16; N]) -> Option<Box<[u8; PK_BYTE
     (rc == 0).then_some(pk)
 }
 
+/// [`try_keygen`] with a fault folded into `None`: tests and generators only.
 pub fn keygen(seed32: &[u8; 32]) -> Option<Key> {
+    try_keygen(seed32).ok().flatten()
+}
+
+/// The key pair of `seed32`. `Ok(None)`: the core refuses the seed (64 draws over the norm bounds). `Err(NodeFault)`: a fault
+/// of this process, no verdict.
+pub fn try_keygen(seed32: &[u8; 32]) -> Result<Option<Key>, NodeFault> {
     let mut k = Key {
         pk: Box::new([0; PK_BYTES]),
         s: Box::new([0; N]),
@@ -301,17 +318,21 @@ pub fn keygen(seed32: &[u8; 32]) -> Option<Key> {
             k.e.as_mut_ptr(),
             &mut k.ctr,
         )
-    })
-    .ok()?;
-    (rc == 0).then_some(k)
+    })?;
+    match rc {
+        0 => Ok(Some(k)),
+        PQZ_ERR_INPUT | PQZ_ERR_REJECT => Ok(None),
+        _ => Err(NodeFault),
+    }
 }
 
+/// [`try_enc_win`] at window 0 with a fault folded into `None`: tests and generators only.
 pub fn enc(pks: &[&[u8; PK_BYTES]], msgs: &[[u8; 16]], seed_enc: &[u8; 32]) -> Option<Enc> {
     enc_win(pks, None, msgs, seed_enc)
 }
 
-/// `pqz_enc_seed_win`: recipient j's v at window `win[j]` < 4 (None: every window 0; R0-1). `None` on any failure;
-/// [`try_enc_win`] keeps a local fault apart.
+/// `pqz_enc_seed_win`: recipient j's v at window `win[j]` < 4 (None: every window 0; R0-1). `None` on any failure, a
+/// local fault included: tests and generators only; a caller that acts on the answer takes [`try_enc_win`].
 pub fn enc_win(
     pks: &[&[u8; PK_BYTES]],
     win: Option<&[u8]>,
@@ -399,8 +420,21 @@ fn dec(s: &[i8; N], ct: &[u8; CT_BYTES]) -> Option<([i64; 16], [i64; 16])> {
 hazmat_pub! {
 /// Dec of a v at window `win` < 4 (`pqz_dec_win`; the auditor's copy of an R_TXM leg j: win = j mod S_AUD, R0-1).
 fn dec_win(s: &[i8; N], ct: &[u8; CT_BYTES], win: usize) -> Option<([i64; 16], [i64; 16])> {
+    try_dec_win(s, ct, win).ok().flatten()
+}
+}
+
+hazmat_pub! {
+/// [`dec_win`] with a fault of this process kept apart. **ARCH-POS-0013:** `Err(NodeFault)` only through `with_core`, for a
+/// cause that neither the plaintext nor the key's work on the ciphertext can be: the worker, or its arena, whose blocks here
+/// have the parameter set's size. Any `rc` of the core itself is `Ok(None)`.
+/// The one thing looked at before those blocks is the ciphertext's encoding (every coefficient < q), which is public.
+/// Whatever is found while decrypting is the one `Ok(None)`. The result goes to the key's holder only.
+fn try_dec_win(s: &[i8; N], ct: &[u8; CT_BYTES], win: usize) -> Result<Option<Decrypted>, NodeFault> {
     let (mut m, mut noise) = ([0i64; 16], [0i64; 16]);
-    let w = u32::try_from(win).ok()?;
+    let Ok(w) = u32::try_from(win) else {
+        return Ok(None);
+    };
     let rc = with_core(ARENA_SMALL, || unsafe {
         pqz_dec_win(
             s.as_ptr(),
@@ -409,9 +443,8 @@ fn dec_win(s: &[i8; N], ct: &[u8; CT_BYTES], win: usize) -> Option<([i64; 16], [
             m.as_mut_ptr(),
             noise.as_mut_ptr(),
         )
-    })
-    .ok()?;
-    (rc == 0).then_some((m, noise))
+    })?;
+    Ok((rc == 0).then_some((m, noise)))
 }
 }
 

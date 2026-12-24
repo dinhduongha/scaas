@@ -6,13 +6,14 @@
 //! `WITHDRAW-COMMIT`) under `LINEAGE` (`C0`) and `CREATOR` (`C1`, PQP-0033) with association (`A1`) and link (`L1`);
 //! op 8 (`NOTE-IN`, `R_NOTE_IN`) under `C0` and `C1`; op 10 (`WITHDRAW-HIDDEN`, §7.4: op 9's circuit with the payout
 //! hidden) at `C0/C1 × U0/U1`; op 11 (`NOTE-OUT`, `R_NOTE_OUT`, step B) at `U0/U1`; op 12 (`RAGEQUIT-PUB`,
-//! `RAGEQUIT-HID`) at `C0/C1` (`HID` at `U0/U1`); op 14 (`LINK`). UNAUDITED.
+//! `RAGEQUIT-HID`) at `C0/C1` (`HID` at `U0/U1`); op 14 (`LINK`); op 17 (`NOTE-OUT-TAX*`, `tax.rs`). UNAUDITED.
 
 use pqz_stmt::pool::{
-    decode_pool, from_op_tag, op_tag, Amount, Body, Flags, Header, Link, NoteIn, NoteOut, Payout,
-    PoolName, PoolStmt, Ragequit, Withdraw, WithdrawHidden, OP_TAGS, PQZH_POOL_ID_MDS,
-    PQZH_POOL_ID_P2,
+    decode_pool, from_op_tag, op_tag, variants, Amount, Body, Flags, Header, Link, NoteIn, NoteOut,
+    NoteOutTax, Payout, PoolName, PoolStmt, Ragequit, TaxLeg, Withdraw, WithdrawHidden, OP_TAGS,
+    PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2, PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2,
 };
+use pqz_stmt::tax::TaxBlock;
 use pqz_stmt::Word;
 
 use super::circuit_cache::{self, CircuitCacheError};
@@ -26,6 +27,7 @@ use super::gadgets::{digits16, enc_leg, enc_u, enc_v};
 use super::hash::{self as h, Dom, PoolMatrix, D8, DEPTH};
 use super::hash::{TAG_ADDR, TAG_ASP, TAG_CW, TAG_IVK, TAG_LABEL, TAG_LINK, TAG_PRE, TAG_SPEND};
 use super::hash::{TAG_COMMIT, TAG_PAD, TAG_RHO_NEXT};
+use super::tax::{note_out_tax, refusal, NoteOutTaxWit, TaxGroupWit, TaxLegWit};
 use crate::fq::Fq;
 use crate::ligero::{prove_rows, verify_circuit, Params};
 use crate::ring::{centre, Poly, D, N};
@@ -41,11 +43,11 @@ const OP_NOTE_IN: u8 = 8;
 /// op 12, `RAGEQUIT`
 const OP_RAGEQUIT: u8 = 12;
 
-/// the token's matrix from the statement's pool id (PQP-0051)
+/// the token's matrix from the statement's pool id (PQP-0051) or tax pool id (PPX-0011; which op an id serves is the decoder's)
 pub fn matrix(psid: &Word) -> Option<PoolMatrix> {
-    if *psid == PQZH_POOL_ID_MDS {
+    if [PQZH_POOL_ID_MDS, PQZH_POOL_TAX_ID_MDS].contains(psid) {
         Some(PoolMatrix::Mds)
-    } else if *psid == PQZH_POOL_ID_P2 {
+    } else if [PQZH_POOL_ID_P2, PQZH_POOL_TAX_ID_P2].contains(psid) {
         Some(PoolMatrix::P2)
     } else {
         None
@@ -347,6 +349,7 @@ pub enum Wit {
     NoteOut(NoteOutWit),
     Ragequit(RagequitWit),
     Link(LinkWit),
+    NoteOutTax(NoteOutTaxWit),
 }
 
 // ---- review P-C on the pool witness (L0 review group 1) ----
@@ -497,6 +500,7 @@ impl Wipe for Wit {
             Wit::NoteOut(w) => w.wipe(),
             Wit::Ragequit(w) => w.wipe(),
             Wit::Link(w) => w.wipe(),
+            Wit::NoteOutTax(w) => w.wipe(),
         }
     }
 }
@@ -527,12 +531,15 @@ secret!(
     Owner,
     RagequitWit,
     LinkWit,
+    TaxLegWit,
+    TaxGroupWit,
+    NoteOutTaxWit,
     Wit
 );
 
 /// a statement's polynomial vector (canonical words, `D` per polynomial, the last padded with zeros) as centred
 /// coefficients
-fn polys_of(x: &[u64]) -> Vec<Poly> {
+pub(super) fn polys_of(x: &[u64]) -> Vec<Poly> {
     x.chunks(D)
         .map(|c| {
             let mut p = [0i64; D];
@@ -1008,6 +1015,7 @@ fn zero_wit(s: &PoolStmt) -> Wit {
             out: OutWit::zero(x.pk_a.is_some()),
         }),
         Body::NoteIn(_) => Wit::NoteIn(NoteInWit::zero()),
+        Body::NoteOutTax(x) => Wit::NoteOutTax(NoteOutTaxWit::zero(x)),
     }
 }
 
@@ -1050,6 +1058,7 @@ fn fits(w: &Wit, z: &Wit, creator: bool) -> bool {
                 (Owner::Keys(_), Owner::Keys(_)) | (Owner::Addr(_), Owner::Addr(_))
             ) && opt_out(&w.out, &z.out)
         }
+        (Wit::NoteOutTax(w), Wit::NoteOutTax(z)) => w.fits(z),
         (Wit::Link(w), Wit::Link(z)) => len(&w.r, &z.r) && len(&w.e1, &z.e1) && len(&w.e2, &z.e2),
         _ => false,
     }
@@ -1101,6 +1110,7 @@ fn build_mode<X: Val>(
         (Body::Link(x), Wit::Link(w)) => link_open(&mut b, m, x, w),
         (Body::NoteOut(x), Wit::NoteOut(w)) => note_out(&mut b, m, x, w),
         (Body::NoteIn(x), Wit::NoteIn(w)) => note_in(&mut b, m, c1, x, w),
+        (Body::NoteOutTax(x), Wit::NoteOutTax(w)) => note_out_tax(&mut b, m, x, w),
         _ => return None,
     }
     Some(b)
@@ -1180,6 +1190,12 @@ fn not_below_q(w: &Wit) -> u64 {
             e1: _,
             e2: _,
         }) => us(digits) | d8(rho_l),
+        Wit::NoteOutTax(NoteOutTaxWit {
+            w: _,
+            rho_w,
+            legs,
+            groups: _,
+        }) => legs.iter().fold(d8(rho_w), |a, l| a | us(&l.digits)),
     }
 }
 
@@ -1198,12 +1214,31 @@ pub fn prove(
     if crate::ct::verdict(not_below_q(w) != 0) {
         return Err("witness");
     }
+    // op 17: the amounts against the block's terms and `w`, by name, before anything is built (PPX-0046)
+    if let (Body::NoteOutTax(x), Wit::NoteOutTax(y)) = (&s.body, w) {
+        if !fits(w, &zero_wit(&s), false) {
+            return Err("witness");
+        }
+        if let Some(name) = refusal(&x.block, y) {
+            return Err(name);
+        }
+    }
     // a witness of another shape, or a value outside its range (the builder not honest: no panic), is "witness"
     let b = build_with(&s, Some(w), p.ell, false).ok_or("witness")?;
     b.check().map_err(|_| "witness")?;
     let c = b.circuit();
     let pf = prove_rows(&c, Seed::Pool, op, stmt, b.rows(), rnd, p, true);
     pf
+}
+
+/// the id of `n`'s statements over `m`: the tax pool id for op 17, the pool id for every other
+pub fn pool_id(n: PoolName, m: PoolMatrix) -> Word {
+    match (n.tax_form().is_some(), m) {
+        (false, PoolMatrix::Mds) => PQZH_POOL_ID_MDS,
+        (false, PoolMatrix::P2) => PQZH_POOL_ID_P2,
+        (true, PoolMatrix::Mds) => PQZH_POOL_TAX_ID_MDS,
+        (true, PoolMatrix::P2) => PQZH_POOL_TAX_ID_P2,
+    }
 }
 
 /// a statement of relation `n`, flags `f` and matrix `m` with every word zero (its shape: the circuit's rows)
@@ -1284,14 +1319,29 @@ pub fn zero_stmt(n: PoolName, f: Flags, m: PoolMatrix) -> PoolStmt {
             u_l: zn.clone(),
             v_l: z16,
         }),
+        PoolName::NoteOutTax | PoolName::NoteOutTaxFee | PoolName::NoteOutTaxFee2 => {
+            let (fee, groups) = n.tax_form().unwrap_or_default();
+            let mut block = TaxBlock::default();
+            block.fee_payee[31] = fee as u8;
+            let leg = || TaxLeg {
+                pk: zn.clone(),
+                v: z16,
+                v_a: aud16,
+            };
+            Body::NoteOutTax(NoteOutTax {
+                pi: z6,
+                cw: z8,
+                block,
+                legs: (0..2 + fee as usize).map(|_| leg()).collect(),
+                pk_a: aud(),
+                u: (0..groups).map(|_| zn.clone()).collect(),
+            })
+        }
     };
     PoolStmt {
         header: Header {
             op_tag: op_tag(n, f),
-            psid: match m {
-                PoolMatrix::Mds => PQZH_POOL_ID_MDS,
-                PoolMatrix::P2 => PQZH_POOL_ID_P2,
-            },
+            psid: pool_id(n, m),
             chain_id: [0; 32],
             token: [0; 20],
             chain_uid: [0; 32],
@@ -1319,31 +1369,53 @@ pub fn verify(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> bool {
 /// aborts the process (the combination's buffers after the build are fallible)
 pub const BUILD_RESERVE: usize = 24 << 20;
 
-/// each pool variant's row count at a column count (OP_TAGS' order, then the matrix): `ell << 32 | rows`, 0 until a
+/// the variants of a set, at most: the 31, then op 17's three names with and without the auditor
+pub(crate) const VARIANTS: usize = OP_TAGS.len() + 2 * PoolName::TAX.len();
+
+/// each pool variant's row count at a column count (`variants()`' order, then the matrix): `ell << 32 | rows`, 0 until a
 /// circuit of the variant is built (L0 review group 4: the length bound before any build; fixed per set and preset)
-static ROWS: [[AtomicU64; 2]; OP_TAGS.len()] =
-    [const { [const { AtomicU64::new(0) }; 2] }; OP_TAGS.len()];
+static ROWS: [[AtomicU64; 2]; VARIANTS] = [const { [const { AtomicU64::new(0) }; 2] }; VARIANTS];
 
 fn rows_slot(n: PoolName, f: Flags, m: PoolMatrix) -> Option<&'static AtomicU64> {
-    let i = OP_TAGS.iter().position(|&x| x == (n, f))?;
+    let i = variants().position(|x| x == (n, f))?;
     Some(&ROWS[i][(m == PoolMatrix::P2) as usize])
 }
 
-/// the statement's salt words (`C1` of ops 9 and 10), the one statement value that scales a form ([`CachedCircuit`])
-pub(crate) fn salt_mut(s: &mut PoolStmt) -> Option<&mut [u64; 2]> {
+/// the most words of one statement that scale a form
+pub(crate) const SCALES: usize = 3;
+
+/// the statement's words that scale a form, every other one entering constants only ([`CachedCircuit`]): the two salt words
+/// (`C1` of ops 9 and 10); op 17's rates `taxRateLo`, `taxRateHi` and, with the fee leg, `feeRateLo`
+pub(crate) fn scales_mut(s: &mut PoolStmt) -> Vec<&mut u64> {
     match &mut s.body {
-        Body::Withdraw(x) => x.v_memo_salt.as_mut().map(|v| &mut v.1),
-        Body::WithdrawHidden(x) => x.v_memo_salt.as_mut().map(|v| &mut v.1),
-        _ => None,
+        Body::Withdraw(x) => x.v_memo_salt.iter_mut().flat_map(|v| &mut v.1).collect(),
+        Body::WithdrawHidden(x) => x.v_memo_salt.iter_mut().flat_map(|v| &mut v.1).collect(),
+        Body::NoteOutTax(x) => {
+            let fee = x.block.fee_leg();
+            let b = &mut x.block;
+            let mut v = vec![&mut b.tax_rate_lo, &mut b.tax_rate_hi];
+            if fee {
+                v.push(&mut b.fee_rate_lo);
+            }
+            v
+        }
+        _ => vec![],
     }
 }
 
-pub(crate) fn salt_of(s: &PoolStmt) -> Option<[u64; 2]> {
-    match &s.body {
-        Body::Withdraw(x) => x.v_memo_salt.map(|v| v.1),
-        Body::WithdrawHidden(x) => x.v_memo_salt.map(|v| v.1),
-        _ => None,
-    }
+/// [`scales_mut`]'s values, 0 where the variant has fewer; no allocation (a verify calls it)
+pub(crate) fn scales_of(s: &PoolStmt) -> [Fq; SCALES] {
+    let [a, b, c] = match &s.body {
+        Body::Withdraw(x) => x.v_memo_salt.map_or([0; 3], |v| [v.1[0], v.1[1], 0]),
+        Body::WithdrawHidden(x) => x.v_memo_salt.map_or([0; 3], |v| [v.1[0], v.1[1], 0]),
+        Body::NoteOutTax(x) => [
+            x.block.tax_rate_lo,
+            x.block.tax_rate_hi,
+            x.block.fee_rate_lo,
+        ],
+        _ => [0; 3],
+    };
+    [Fq(a), Fq(b), Fq(c)]
 }
 
 /// A pool verify without a verdict, a fault of this node and never an invalid proof (final review B-1, A-2)
@@ -1371,7 +1443,7 @@ fn rows_record(slot: &AtomicU64, ell: usize, rows: usize) {
     slot.store((ell as u64) << 32 | rows as u64, Ordering::Relaxed);
 }
 
-/// preload (re-review X-2): the row counts of every shape [`circuit_cache::build_all`] built, `all`'s order (OP_TAGS, then
+/// preload (re-review X-2): the row counts of every shape [`circuit_cache::build_all`] built, `all`'s order (`variants()`, then
 /// MDS and P2), so the length bound holds before the first verify of each variant; the verifier's own builds, nothing
 /// read from a file
 pub(crate) fn rows_record_all(all: &[[Option<CachedCircuit>; 2]], ell: usize) {
@@ -1439,8 +1511,7 @@ pub fn comb_pair(
         same_shape(&b, k),
         "pool: the statement's pass is not its variant's cached circuit"
     );
-    let salt = salt_of(&s).map_or([Fq::ZERO; 2], |x| [Fq(x[0]), Fq(x[1])]);
-    Some((full, b.comb_with((k, salt), rho).ok()?))
+    Some((full, b.comb_with((k, scales_of(&s)), rho).ok()?))
 }
 
 fn try_verify_with(
@@ -1535,14 +1606,14 @@ fn verify_cached(
     if proof.len() > p.max_len_rows(k.m) {
         return Ok(false);
     }
-    let salt = salt_of(s).map_or([Fq::ZERO; 2], |x| [Fq(x[0]), Fq(x[1])]);
+    let scales = scales_of(s);
     let c = crate::ligero::Circuit {
         m: k.m,
         triples: &k.triples,
         comb: Box::new(|rho| {
             #[cfg(feature = "stage-clock")]
             let t0 = std::time::Instant::now();
-            let r = b.comb_with((k, salt), rho);
+            let r = b.comb_with((k, scales), rho);
             #[cfg(feature = "stage-clock")]
             super::clock::add(2, t0);
             r
@@ -1882,6 +1953,21 @@ mod secret_tests {
                 e1: vec![W as i64; 4],
                 e2: vec![W as i64; 4],
             }),
+            Wit::NoteOutTax(NoteOutTaxWit {
+                w: W,
+                rho_w: F8,
+                legs: (0..2)
+                    .map(|j| TaxLegWit {
+                        digits: [W; 16],
+                        e2: vec![W as i64; 4],
+                        e2_a: (j == 0).then(|| vec![W as i64; 4]),
+                    })
+                    .collect(),
+                groups: vec![TaxGroupWit {
+                    r: vec![W as i64; 4],
+                    e1: vec![W as i64; 4],
+                }],
+            }),
         ]
     }
 
@@ -1940,6 +2026,22 @@ mod secret_tests {
             ]
             .concat(),
             Wit::Link(x) => [x.digits.to_vec(), d(&x.rho_l), i(&x.r), i(&x.e1), i(&x.e2)].concat(),
+            Wit::NoteOutTax(x) => [
+                vec![x.w],
+                d(&x.rho_w),
+                x.legs
+                    .iter()
+                    .flat_map(|l| {
+                        let a = l.e2_a.as_deref().map(i).unwrap_or_default();
+                        [l.digits.to_vec(), i(&l.e2), a].concat()
+                    })
+                    .collect(),
+                x.groups
+                    .iter()
+                    .flat_map(|g| [i(&g.r), i(&g.e1)].concat())
+                    .collect(),
+            ]
+            .concat(),
         }
     }
 
