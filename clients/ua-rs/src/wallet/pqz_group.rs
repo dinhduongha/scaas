@@ -58,7 +58,7 @@ pub struct GroupRead<'a> {
 impl GroupRead<'_> {
     /// The threshold and the direct members in force, enabled and accepted. `ReadNotAgreed` without a strict majority; `Argument` for
     /// a first structure that is not the UA's own.
-    fn in_force(&self) -> Result<MsigStructure> {
+    pub(crate) fn in_force(&self) -> Result<MsigStructure> {
         if !self.reads.strict_majority {
             return Err(Error::ReadNotAgreed);
         }
@@ -76,7 +76,7 @@ impl GroupRead<'_> {
 
     /// `ua` as a container's recipient: a listed member (`NotListedMember`), with the KEM key its registry record authenticates
     /// (`MemberKemRecord`; a kind that holds none, an `msig` among them, `KemHolder`).
-    fn recipient(&self, s: &MsigStructure, ua: &[u8; 32]) -> Result<Recipient> {
+    pub(crate) fn recipient(&self, s: &MsigStructure, ua: &[u8; 32]) -> Result<Recipient> {
         listed(s, ua)?;
         let k = self.kem.iter().find(|k| k.ua == *ua);
         let k = k.ok_or(Error::MemberKemRecord)?;
@@ -87,7 +87,25 @@ impl GroupRead<'_> {
     }
 }
 
-fn listed(s: &MsigStructure, ua: &[u8; 32]) -> Result<()> {
+/// `ua` as a container's recipient among the cosigners of `g`: a listed member, or an accepted leaf of a listed member that is itself
+/// an `msig`, by its own read in `inner` on the same registry. Each read is agreed and each KEM record checked.
+pub(crate) fn cosigner(g: &GroupRead, inner: &[GroupRead], ua: &[u8; 32]) -> Result<Recipient> {
+    let s = g.in_force()?;
+    if listed(&s, ua).is_ok() {
+        return g.recipient(&s, ua);
+    }
+    for i in inner {
+        if i.registry == g.registry && listed(&s, &i.ua).is_ok() {
+            let s = i.in_force()?;
+            if listed(&s, ua).is_ok() {
+                return i.recipient(&s, ua);
+            }
+        }
+    }
+    Err(Error::NotListedMember)
+}
+
+pub(crate) fn listed(s: &MsigStructure, ua: &[u8; 32]) -> Result<()> {
     let ok = s.members.iter().any(|m| m.id == *ua);
     ok.then_some(()).ok_or(Error::NotListedMember)
 }

@@ -322,6 +322,8 @@ mod handle {
     mod debit;
     /// The key held for an `msig`'s record with the opening.
     mod held;
+    /// A group's rollover and its marks.
+    mod roll;
 
     use super::{a, b, bip39_seed, load, n};
     use pqz_ffi::opening::{self as op, AuditorOutcome, Party, Role};

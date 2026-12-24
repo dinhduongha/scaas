@@ -827,7 +827,8 @@ pub fn sign_scaas(
 /// digest instead, as [`super::UaKey::sign_member`] signs a caller's structure message. `PolicyRefused` or `Argument`, nothing
 /// signed: what `sign_scaas` refuses for a UA key (a taxed payment is signed by `facade::pqz::TaxTerms`), and a debit's
 /// `PqzAuth` unless it is of a token without the opening in this build's set, and every `PqzRollOver`, which only a token with the
-/// opening takes: a member signs those from the operator's proposal container (MOK-0007, MOK-0010; not built).
+/// opening takes: a member signs those from the operator's proposal container (MOK-0007: `pqz3k::RollProposal`; MOK-0010, not
+/// built).
 #[allow(clippy::too_many_arguments)]
 pub fn sign_scaas_member(
     first: &[u8],

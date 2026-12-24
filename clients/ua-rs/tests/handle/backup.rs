@@ -12,13 +12,13 @@ use scaas_ua::wallet::{
     EACH_SHARE_IS_THE_KEY, PURPOSE_BACKUP, REBUILT_KEY_ROTATE,
 };
 
-const CU: [u8; 32] = [0xC5; 32];
-const T1: [u8; 20] = [0xa1; 20];
+pub(super) const CU: [u8; 32] = [0xC5; 32];
+pub(super) const T1: [u8; 20] = [0xa1; 20];
 const SHARED: PqzHeldOpening = PqzHeldOpening {
     chain_uid: CU,
     token: None,
 };
-const ON_T1: PqzHeldOpening = PqzHeldOpening {
+pub(super) const ON_T1: PqzHeldOpening = PqzHeldOpening {
     chain_uid: CU,
     token: Some(T1),
 };
@@ -31,12 +31,12 @@ const REG2: RegistryId = RegistryId {
     registry: [0x52; 20],
 };
 
-struct Member {
-    w: Wallet,
-    key: UaKey,
-    kk: KemKeyPair,
-    ua: [u8; 32],
-    record: KemRecord,
+pub(super) struct Member {
+    pub(super) w: Wallet,
+    pub(super) key: UaKey,
+    pub(super) kk: KemKeyPair,
+    pub(super) ua: [u8; 32],
+    pub(super) record: KemRecord,
 }
 fn member() -> Member {
     let w = Wallet::generate().unwrap().0;
@@ -73,13 +73,13 @@ fn member() -> Member {
 }
 
 /// An `msig` 2-of-n and one more UA outside it. Members in id order: `m[0]` is the operator.
-struct Group {
-    m: Vec<Member>,
-    out: Member,
-    first: Vec<u8>,
-    ua: [u8; 32],
+pub(super) struct Group {
+    pub(super) m: Vec<Member>,
+    pub(super) out: Member,
+    pub(super) first: Vec<u8>,
+    pub(super) ua: [u8; 32],
 }
-fn structure(m: &[&Member], threshold: u16) -> Vec<u8> {
+pub(super) fn structure(m: &[&Member], threshold: u16) -> Vec<u8> {
     let mut ids: Vec<_> = m.iter().map(|m| m.ua).collect();
     ids.sort_unstable();
     let members = ids.iter().map(|id| MsigMember {
@@ -90,7 +90,7 @@ fn structure(m: &[&Member], threshold: u16) -> Vec<u8> {
     let members = members.collect();
     MsigStructure { threshold, members }.key_data()
 }
-fn group(n: usize) -> Group {
+pub(super) fn group(n: usize) -> Group {
     unlock();
     let mut m: Vec<_> = (0..n).map(|_| member()).collect();
     m.sort_by_key(|m| m.ua);
@@ -102,7 +102,7 @@ fn group(n: usize) -> Group {
         m,
     }
 }
-fn word(slots: &[u8]) -> [u8; 32] {
+pub(super) fn word(slots: &[u8]) -> [u8; 32] {
     let mut w = [0; 32];
     for s in slots {
         w[31 - usize::from(s / 8)] |= 1 << (s % 8);
@@ -110,7 +110,7 @@ fn word(slots: &[u8]) -> [u8; 32] {
     w
 }
 /// `f` over the read of `g` on [`REG`]: its first structure, every member accepted, their KEM records, `used` as its used keys.
-fn read<R>(g: &Group, used: &[[u8; 32]], f: impl FnOnce(GroupRead) -> R) -> R {
+pub(super) fn read<R>(g: &Group, used: &[[u8; 32]], f: impl FnOnce(GroupRead) -> R) -> R {
     let kem = |m: &'_ Member| (m.ua, m.record.clone());
     let recs: Vec<_> = g.m.iter().chain([&g.out]).map(kem).collect();
     let kem: Vec<_> = recs
@@ -136,14 +136,14 @@ fn read<R>(g: &Group, used: &[[u8; 32]], f: impl FnOnce(GroupRead) -> R) -> R {
 fn uas(g: &Group) -> Vec<[u8; 32]> {
     g.m.iter().map(|m| m.ua).collect()
 }
-fn draw(g: &Group, o: &PqzHeldOpening) -> HeldOpeningKey {
+pub(super) fn draw(g: &Group, o: &PqzHeldOpening) -> HeldOpeningKey {
     g.m[0].w.draw_pqz_opening_key(&g.ua, 0, o).unwrap()
 }
 fn deal(g: &Group, k: &HeldOpeningKey, r: &GroupRead) -> Result<OpeningBackup, Error> {
     let op = &g.m[0];
     op.w.backup_pqz_opening_key(&k.pqz_key_hash(), &op.key, r, &uas(g), None)
 }
-fn record(k: &HeldOpeningKey) -> GroupRecord {
+pub(super) fn record(k: &HeldOpeningKey) -> GroupRecord {
     GroupRecord {
         ua: k.ua(),
         kind: 0x0120,

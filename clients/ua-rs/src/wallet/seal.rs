@@ -607,6 +607,22 @@ pub fn seal_container(
     )
 }
 
+/// The plaintext of `c`, sealed to `kk` under `purpose` by the single key `from`; an `msig` sender is refused (`ContainerSender`).
+#[cfg(feature = "pqz")]
+pub(crate) fn open_from(
+    kk: &KemKeyPair,
+    c: &SealedContainer,
+    purpose: &str,
+    from: &[u8; 32],
+) -> Result<Zeroizing<Vec<u8>>> {
+    let expect = ContainerExpect {
+        purpose,
+        sender: ExpectedSender::Ua(*from),
+        recipient: kk.recipient(),
+    };
+    open_container_with(kk, c, &expect, &|_| None, &|_| None, None, None)
+}
+
 fn open_container_with(
     kk: &KemKeyPair,
     c: &SealedContainer,

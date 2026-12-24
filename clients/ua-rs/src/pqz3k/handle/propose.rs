@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! A group's rollover and its marks (MOK-0007; spec docs/superpowers/specs/2026-12-23-pqz-msig-opening-keys.md): the operator's admitted
+//! handle proposes `PqzRollOver` from its own outcomes, in a container its UA key signs; a cosigner opens it against its own
+//! reads, sees that the outcomes are the proposer's word, and signs its slot. A cosigner uses no secret of the group: it cannot
+//! tell a false mark. UNAUDITED.
+use super::roll::{entries_of, marks_ok, opening_token, RollEntry, RollOver, RollShown};
+use super::{PqzKeyHandle, Reads, Refused};
+use crate::ua_portable::{Inner, MemberSig};
+use crate::wallet::{
+    bounded, cosigner, listed, msig_slot_sig_current, now, one_store, open_from, scaas_purpose,
+    scaas_typed_data, seal_container, to_hex, ContainerSigner, Error, GroupRead, KemKeyPair,
+    SealedContainer, Signer, Slot, TypedData, UaKey,
+};
+use crate::Domain;
+use serde_json::{json, Value};
+
+/// The purpose of a rollover's proposal container.
+pub const PURPOSE_ROLL_OVER: &str = "scaas/pqz-roll-over/v1";
+/// The notices of every proposed rollover a cosigner is shown: a marked credit is lost for good; whether each credit is good is
+/// the proposer's word, not checked by this wallet.
+pub const MARKS_ARE_PERMANENT: &str = "PqzMarksArePermanent";
+pub const OUTCOMES_NOT_CHECKED_HERE: &str = "PqzOutcomesNotCheckedHere";
+/// The payload: at most 4 KiB of fields and 21 bytes for each mark.
+const PAYLOAD_JSON: usize = 256 << 10;
+const PAYLOAD_DEPTH: usize = 3;
+
+/// The account as a cosigner's wallet read it at one block: the token with its slot 0 word, the group's current key version,
+/// `rollSeq` and `rolled`, and each entry of the call (`outcome` not used: a cosigner has none).
+#[derive(Clone, Copy, Debug)]
+pub struct RollRead<'a> {
+    pub token: [u8; 20],
+    pub token_slot0: [u8; 32],
+    pub chain_id: u64,
+    pub key_version: u64,
+    pub roll_seq: u64,
+    pub rolled: u64,
+    pub entries: &'a [RollEntry<'a>],
+    pub reads: Reads,
+}
+
+/// What a cosigner's wallet shows its person before it signs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RollProposalShown {
+    /// The member whose word the outcomes are: the container's signer.
+    pub proposer: [u8; 32],
+    pub n: u64,
+    pub mark_count: u64,
+    pub marks: Vec<u64>,
+    pub valid_until_block: u64,
+    pub notices: [&'static str; 2],
+}
+
+/// A proposed rollover that agrees with this wallet's own reads ([`RollProposal::open`]).
+#[derive(Debug)]
+pub struct RollProposal<'a> {
+    group: GroupRead<'a>,
+    td: TypedData,
+    shown: RollProposalShown,
+}
+
+impl PqzKeyHandle {
+    /// The proposal of `r` to `to`, one container each, signed by `sender`: a rollover's fields as [`Self::sign_roll_over`] makes them
+    /// from this handle's own outcomes (its refusals too), for a group's handle only (`NotThisHandle`). `sender`, of this
+    /// wallet, and each of `to` are listed members of `g`, this wallet's read of the group (`Wallet(..)`: `ReadNotAgreed`,
+    /// `NotListedMember`, `MemberKemRecord`), or, for `to`, a leaf of a member that is itself an `msig`, read in `inner`. Nothing goes on chain by it: the group's threshold signs.
+    pub fn propose_roll_over(
+        &self,
+        r: &RollOver,
+        shown: &RollShown,
+        g: &GroupRead,
+        inner: &[GroupRead],
+        to: &[[u8; 32]],
+        sender: &UaKey,
+    ) -> Result<Vec<SealedContainer>, Refused> {
+        if !self.group || g.ua != self.ua || g.registry.chain_uid != self.chain_uid {
+            return Err(Refused::NotThisHandle);
+        }
+        let m = self.roll_message(r, shown)?;
+        let payload =
+            json!({"v": 1, "token": to_hex(&r.token), "chainId": r.chain_id, "message": m});
+        let seal = || -> crate::wallet::Result<Vec<_>> {
+            one_store(self.secret.store_id(), sender.wallet_store())?;
+            listed(&g.in_force()?, &sender.ua().ok_or(Error::Argument)?)?;
+            let to = to.iter().map(|u| cosigner(g, inner, u));
+            let to = to.collect::<crate::wallet::Result<Vec<_>>>()?;
+            let (by, at) = (ContainerSigner::Key(sender), now()?);
+            let pt = payload.to_string();
+            to.iter()
+                .map(|to| seal_container(to, PURPOSE_ROLL_OVER, &by, at, pt.as_bytes(), None))
+                .collect()
+        };
+        seal().map_err(Refused::Wallet)
+    }
+}
+
+impl<'a> RollProposal<'a> {
+    /// The proposal in `c`, sealed to `kk`, checked against this wallet's own reads: `g` of the group, `read` of its account. Nothing
+    /// of the container is trusted: its signer is a listed member (`NotListedMember`), both reads are a strict majority's
+    /// (`ReadNotAgreed`, `Unconfirmed`), the token has the opening (`NoOpening`), and every field, `entriesHash` recomputed from the
+    /// entries of `read`, is this wallet's own but for `n`, the marks and `validUntilBlock` (`NotShown`). No signing key and
+    /// no secret of the group is used.
+    pub fn open(
+        kk: &KemKeyPair,
+        c: &SealedContainer,
+        g: &GroupRead<'a>,
+        read: &RollRead,
+    ) -> Result<Self, Refused> {
+        let open = || {
+            listed(&g.in_force()?, &c.sender_ua)?;
+            open_from(kk, c, PURPOSE_ROLL_OVER, &c.sender_ua)
+        };
+        let pt = open().map_err(Refused::Wallet)?;
+        if !read.reads.strict_majority {
+            return Err(Refused::Unconfirmed);
+        }
+        opening_token(&read.token_slot0)?;
+        let v = bounded::json(&pt, PAYLOAD_JSON, PAYLOAD_DEPTH).map_err(Refused::Wallet)?;
+        let (n, marks, valid_until_block) =
+            asked(&v).ok_or(Refused::Input("the proposal's fields"))?;
+        let r = RollOver {
+            token: read.token,
+            token_slot0: read.token_slot0,
+            chain_id: read.chain_id,
+            roll_seq: read.roll_seq,
+            rolled: read.rolled,
+            n,
+            marks: &marks,
+            entries: read.entries,
+            valid_until_block,
+            reads: read.reads,
+        };
+        let end = marks_ok(&r)?;
+        let hash = entries_of(&r, end, |_, _| Ok(()))?;
+        let own = r.message(&g.ua, read.key_version, &g.registry.chain_uid, &hash);
+        let want =
+            json!({"v": 1, "token": to_hex(&r.token), "chainId": r.chain_id, "message": own});
+        if v != want {
+            return Err(Refused::NotShown);
+        }
+        let td = scaas_typed_data(
+            "PqzRollOver",
+            None,
+            &r.token,
+            r.chain_id,
+            &g.registry.chain_uid,
+            &own,
+        );
+        Ok(Self {
+            group: *g,
+            td: td.map_err(Refused::Wallet)?,
+            shown: RollProposalShown {
+                proposer: c.sender_ua,
+                n,
+                mark_count: marks.len() as u64,
+                marks,
+                valid_until_block,
+                notices: [MARKS_ARE_PERMANENT, OUTCOMES_NOT_CHECKED_HERE],
+            },
+        })
+    }
+
+    /// What the person is shown.
+    pub fn shown(&self) -> &RollProposalShown {
+        &self.shown
+    }
+
+    /// `slot`'s signature of the proposed `PqzRollOver`, once `shown` is what the wallet showed (`NotShown`). The group's structure is
+    /// the read's; `first` its first structure, `inner` the first structure and `inner_reads` the read of a member that is
+    /// itself an `msig`; `domain` the registry's, for a native member (as [`msig_slot_sig_current`]).
+    pub fn sign(
+        &self,
+        shown: &RollProposalShown,
+        first: &[u8],
+        inner: &Inner,
+        inner_reads: &[GroupRead],
+        domain: Option<&Domain>,
+        slot: &Slot,
+    ) -> Result<MemberSig, Refused> {
+        if *shown != self.shown {
+            return Err(Refused::NotShown);
+        }
+        let sign = || -> crate::wallet::Result<MemberSig> {
+            if crate::derive_ua(0x0120, first, false)? != self.group.ua {
+                return Err(Error::Argument);
+            }
+            let registry = self.group.registry;
+            let of = |g: &&GroupRead| g.registry == registry && g.reads.strict_majority;
+            let current = |id: [u8; 32], _: Option<u64>| {
+                let mut all = core::iter::once(&self.group).chain(inner_reads).filter(of);
+                let g = all.find(|g| g.ua == id && g.version > 0)?;
+                Some((g.structure.to_vec(), g.enabled, g.version))
+            };
+            // an `msig` in a slot is judged on an agreed read, never on its first structure for want of one
+            if let Slot::Msig { index, .. } = slot {
+                let s = crate::ua_portable::MsigStructure::from_key_data(self.group.structure)?;
+                let id = s
+                    .members
+                    .get(usize::from(*index))
+                    .ok_or(Error::Argument)?
+                    .id;
+                let read = inner_reads.iter().filter(of).find(|g| g.ua == id);
+                read.ok_or(Error::ReadNotAgreed)?;
+            }
+            let (purpose, digest) = (scaas_purpose(&self.td)?, self.td.digest()?);
+            msig_slot_sig_current(
+                first, &current, inner, &purpose, &digest, domain, None, slot,
+            )
+        };
+        sign().map_err(Refused::Wallet)
+    }
+}
+
+/// The three fields of a proposal that are the proposer's to choose: `n`, the marks, `validUntilBlock`.
+fn asked(v: &Value) -> Option<(u64, Vec<u64>, u64)> {
+    let m = v.get("message")?;
+    let marks = m.get("skip")?.as_array()?.iter().map(Value::as_u64);
+    Some((
+        m.get("n")?.as_u64()?,
+        marks.collect::<Option<_>>()?,
+        m.get("validUntilBlock")?.as_u64()?,
+    ))
+}

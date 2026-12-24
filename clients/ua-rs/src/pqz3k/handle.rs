@@ -28,12 +28,17 @@ use zeroize::Zeroizing;
 
 mod debit;
 mod held;
+mod propose;
 mod roll;
 mod sign;
 mod tax;
 pub use debit::{Action, DebitShown, DebitTerms, ProvenDebit, Unwrap};
 pub(crate) use held::{draw as draw_held, held, install as install_held, may_credit, with_seed32};
 pub use held::{GroupRecord, GroupWrite, HeldOpeningKey};
+pub use propose::{
+    RollProposal, RollProposalShown, RollRead, MARKS_ARE_PERMANENT, OUTCOMES_NOT_CHECKED_HERE,
+    PURPOSE_ROLL_OVER,
+};
 pub use roll::{RollEntry, RollOver, RollShown};
 pub(crate) use sign::single_key_of;
 pub use tax::{LegKeys, TaxAudited, TaxChecked, TaxCredit};
@@ -134,6 +139,20 @@ pub struct AuditorKeys<'a> {
     pub ua: [u8; 32],
     pub pk: &'a [u8],
     pub kem_pk: &'a [u8],
+}
+
+/// What the wallet read to name the auditor of a pending credit's entry (MOK-0006), at the credit's block.
+#[derive(Clone, Copy, Debug)]
+pub struct EntryAuditor<'a> {
+    /// The token's auditor epoch.
+    pub epoch: u64,
+    /// The token's current auditor: every entry's while the epoch is 0.
+    pub current: [u8; 32],
+    /// `pqzEntryBlob(ref)` and `auditorUAOf(ref)` of the reference in the credit's `Credited` event; `None`: no event found.
+    pub entry: Option<(&'a [u8], [u8; 32])>,
+    /// The version and the keys of that auditor's record.
+    pub version: u64,
+    pub keys: AuditorKeys<'a>,
 }
 
 /// A pending credit as the wallet read it: the token, its index, the slot word and the blob's code (`STOP ‖ data`).
@@ -302,6 +321,8 @@ pub struct PqzKeyHandle {
     class: KeyClass,
     scope: [u8; 20],
     ua: [u8; 32],
+    /// The holder is an `msig`: this handle proposes, the group's threshold signs.
+    group: bool,
     chain_uid: [u8; 32],
     version: u64,
     id: [u8; 32],
@@ -415,6 +436,7 @@ impl PqzKeyHandle {
             class,
             scope,
             ua: s.ua,
+            group: s.kind == sign::MSIG,
             chain_uid: s.chain_uid,
             version: s.version,
             id,
@@ -493,7 +515,43 @@ impl PqzKeyHandle {
     /// keys as given. Every failure of the check is one outcome, skip; an acceptance is bound to the handle, the token, the index
     /// and `h(i)`. A check that did not run (a fault of this process, pqz-ffi's `NodeFault`) is `Refused::Input` with
     /// [`NOT_CHECKED`], never a skip (early audit 2026-12-02, PQH-1).
+    ///
+    /// A group's handle takes no auditor from its caller: an audited credit is [`Self::check_entry`]'s.
     pub fn check(&self, c: &Credit) -> Result<Checked, Refused> {
+        if self.group && c.auditor.is_some() {
+            return Err(Refused::Input("a group's audited credit: check_entry"));
+        }
+        self.check_with(c)
+    }
+
+    /// [`Self::check`] of the pending credit `c` with the auditor in force for its entry, from this wallet's own reads (MOK-0006):
+    /// `c.auditor` is not read. An audited credit needs `a`, `c.reads` of a finalized block by a strict majority, and the
+    /// auditor established: at epoch 0 the token's current one, else that of the entry whose blob is the credit's own bytes; its
+    /// record at the version the blob's tail names. Else [`NOT_CHECKED`]: neither accepted nor skipped.
+    pub fn check_entry(&self, c: &Credit, a: Option<&EntryAuditor>) -> Result<Checked, Refused> {
+        let data = c.code.get(1..).unwrap_or_default();
+        let audited = opening_blob(data, LAYOUT).filter(|b| b.o_a.is_some());
+        let auditor = match audited {
+            None => None,
+            Some(b) => {
+                let a = a
+                    .filter(|_| c.reads.finalized && c.reads.strict_majority)
+                    .ok_or(Refused::Input(NOT_CHECKED))?;
+                let ua = match a.entry {
+                    _ if a.epoch == 0 => Some(a.current),
+                    Some((blob, ua)) if blob == data => Some(ua),
+                    _ => None,
+                };
+                if ua != Some(a.keys.ua) || b.kv.get(1) != Some(&a.version) {
+                    return Err(Refused::Input(NOT_CHECKED));
+                }
+                Some(a.keys)
+            }
+        };
+        self.check_with(&Credit { auditor, ..*c })
+    }
+
+    fn check_with(&self, c: &Credit) -> Result<Checked, Refused> {
         self.live()?;
         if slot_trivial(&c.slot) {
             return Err(Refused::Input("a TRIVIAL entry: accepted without a check"));

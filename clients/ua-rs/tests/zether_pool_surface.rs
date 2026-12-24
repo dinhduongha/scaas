@@ -90,6 +90,7 @@ const ROUTES: &[(&str, &str, &str, &str)] = &[
     ("musig2.rs", "partial_sig_agg", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("musig2.rs", "sign_all", "c", "sees no struct: the MuSig2 primitive over a given message, the caller's secrets"),
     ("pq.rs", "signed_message", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
+    ("pqz3k/handle/propose.rs", "sign", "a", "checked call (MOK-0007, RollProposalShown): PqzRollOver it built itself from the cosigner's own reads"),
     ("pqz3k/handle/roll.rs", "sign_roll_over", "a", "checked call (CTR-PQZ-0041, RollShown): PqzRollOver it built itself"),
     ("pqz3k/handle/sign.rs", "sign_debit", "a", "checked call (CLI-SGN-0051, DebitShown): the PqzAuth of its own proven debit; refuses POOL_SINK (pool_struct)"),
     ("ua_portable.rs", "msig_update_digest", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),

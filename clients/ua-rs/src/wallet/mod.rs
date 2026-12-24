@@ -297,6 +297,11 @@ pub use vectors::{vectors_before_lock_waits, vectors_chunks_released, vectors_pa
 pub use webauthn::{webauthn_assertion, webauthn_challenge, WEBAUTHN_MAX_ASSERTION};
 #[cfg(feature = "wallet")]
 pub use zeroize::ZeroizeOnDrop;
+#[cfg(feature = "pqz")]
+pub(crate) use {
+    pqz_group::{cosigner, listed},
+    seal::open_from,
+};
 
 use crate::UAError;
 #[cfg(feature = "pqz")]

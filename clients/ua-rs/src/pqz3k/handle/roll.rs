@@ -7,7 +7,7 @@ use crate::facade::pqz::TokenModes;
 use crate::pqz3k::{entries_hash, entry_hash, slot_marked, slot_trivial};
 use crate::ua_portable::UASig;
 use crate::wallet::{to_hex, Signer};
-use serde_json::json;
+use serde_json::{json, Value};
 
 /// One entry of the call, as read at the call's block: its index, slot word and, for a credit, the blob's code, with what
 /// [`PqzKeyHandle::check`] gave for it (`None`: TRIVIAL, or already skip-marked).
@@ -51,33 +51,29 @@ impl PqzKeyHandle {
     /// or key class than the handle's (`NotThisHandle`), marks from reads that are not of a finalized block under the
     /// strict-majority option, the call's or the check's (`Unconfirmed`), an index without its outcome: rolled without being
     /// accepted by this handle with the same bytes, TRIVIAL or already marked, or marked without this handle's skip
-    /// (`Unaccounted`), `shown` other than `r` (`NotShown`).
+    /// (`Unaccounted`), `shown` other than `r` (`NotShown`), a group's handle (`MsigSigner`: it proposes,
+    /// [`Self::propose_roll_over`]).
     pub fn sign_roll_over(
         &self,
         r: &RollOver,
         shown: &RollShown,
         key: &dyn Signer,
     ) -> Result<UASig, Refused> {
-        self.live()?;
-        let modes = TokenModes::of(&r.token_slot0).map_err(Refused::Wallet)?;
-        if !(modes.offchain && modes.opening) {
-            return Err(Refused::NoOpening);
+        if self.group {
+            return Err(Refused::MsigSigner);
         }
+        let m = self.roll_message(r, shown)?;
+        self.holder_sig(key, "PqzRollOver", &r.token, r.chain_id, &m)
+    }
+
+    /// The `PqzRollOver` message of `r` after every test of [`Self::sign_roll_over`] but the key's.
+    pub(super) fn roll_message(&self, r: &RollOver, shown: &RollShown) -> Result<Value, Refused> {
+        self.live()?;
+        let modes = opening_token(&r.token_slot0)?;
         if !self.token_ok(&r.token) || modes.own_key != (self.scope != [0; 20]) {
             return Err(Refused::NotThisHandle);
         }
-        let end = r
-            .rolled
-            .checked_add(r.n)
-            .ok_or(Refused::Input("rolled + n"))?;
-        if r.n == 0 && r.marks.is_empty() {
-            return Err(Refused::Input("nothing to roll or mark"));
-        }
-        if r.marks.first().is_some_and(|m| *m < r.rolled) || !r.marks.is_sorted_by(|a, b| a < b) {
-            return Err(Refused::Input(
-                "the marks: strictly ascending from rolled on",
-            ));
-        }
+        let end = marks_ok(r)?;
         let confirmed = |x: &Reads| x.finalized && x.strict_majority;
         if !r.marks.is_empty() && !confirmed(&r.reads) {
             return Err(Refused::Unconfirmed);
@@ -91,26 +87,9 @@ impl PqzKeyHandle {
         {
             return Err(Refused::NotShown);
         }
-        let past = || r.marks.iter().copied().filter(|m| *m >= end);
-        if !r
-            .entries
-            .iter()
-            .map(|e| e.index)
-            .eq((r.rolled..end).chain(past()))
-        {
-            return Err(Refused::Input(
-                "the entries: [rolled, rolled + n), then each mark past them",
-            ));
-        }
-        let mut hs = Vec::with_capacity(r.entries.len());
-        for e in r.entries {
-            let trivial = slot_trivial(&e.slot);
-            if !trivial && e.code.is_none() {
-                return Err(Refused::Input("a credit without its blob's code"));
-            }
-            let h = entry_hash(e.index, &e.slot, e.code);
+        let hash = entries_of(r, end, |e, h| {
             let same = |handle: &[u8; 32], token: &[u8; 20], index: u64, content: &[u8; 32]| {
-                *handle == self.id && *token == r.token && index == e.index && *content == h
+                *handle == self.id && *token == r.token && index == e.index && *content == *h
             };
             if r.marks.contains(&e.index) {
                 match e.outcome {
@@ -124,21 +103,80 @@ impl PqzKeyHandle {
             } else {
                 let good = matches!(e.outcome, Some(Checked::Accepted(a, _))
                     if same(&a.handle, &a.token, a.index, &a.content));
-                if !(good || trivial || slot_marked(&e.slot)) {
+                if !(good || slot_trivial(&e.slot) || slot_marked(&e.slot)) {
                     return Err(Refused::Unaccounted(e.index));
                 }
             }
-            hs.push((e.index, h));
+            Ok(())
+        })?;
+        Ok(r.message(&self.ua, self.version, &self.chain_uid, &hash))
+    }
+}
+
+/// The modes of the token whose slot 0 word this is: `NoOpening` for one without the opening.
+pub(super) fn opening_token(slot0: &[u8; 32]) -> Result<TokenModes, Refused> {
+    let modes = TokenModes::of(slot0).map_err(Refused::Wallet)?;
+    let opening = modes.offchain && modes.opening;
+    opening.then_some(modes).ok_or(Refused::NoOpening)
+}
+
+/// `rolled + n`, once the call rolls or marks something and its marks ascend from `rolled` on.
+pub(super) fn marks_ok(r: &RollOver) -> Result<u64, Refused> {
+    let end = r.rolled.checked_add(r.n);
+    let end = end.ok_or(Refused::Input("rolled + n"))?;
+    if r.n == 0 && r.marks.is_empty() {
+        return Err(Refused::Input("nothing to roll or mark"));
+    }
+    if r.marks.first().is_some_and(|m| *m < r.rolled) || !r.marks.is_sorted_by(|a, b| a < b) {
+        return Err(Refused::Input(
+            "the marks: strictly ascending from rolled on",
+        ));
+    }
+    Ok(end)
+}
+
+/// `entriesHash` of `r`, over the bytes of its entries, `ok` run on each with its `h(i)`; the entries are exactly the call's.
+pub(super) fn entries_of(
+    r: &RollOver,
+    end: u64,
+    ok: impl Fn(&RollEntry, &[u8; 32]) -> Result<(), Refused>,
+) -> Result<[u8; 32], Refused> {
+    let past = r.marks.iter().copied().filter(|m| *m >= end);
+    let indexes = r.entries.iter().map(|e| e.index);
+    if !indexes.eq((r.rolled..end).chain(past)) {
+        return Err(Refused::Input(
+            "the entries: [rolled, rolled + n), then each mark past them",
+        ));
+    }
+    let mut hs = Vec::with_capacity(r.entries.len());
+    for e in r.entries {
+        if !slot_trivial(&e.slot) && e.code.is_none() {
+            return Err(Refused::Input("a credit without its blob's code"));
         }
-        // the token's order: the rolled entries, then every mark (one inside the range twice)
-        let of = |i: &u64| hs.iter().find(|(x, _)| x == i).map(|(_, h)| *h);
-        let all: Vec<[u8; 32]> = (r.rolled..end)
-            .chain(r.marks.iter().copied())
-            .filter_map(|i| of(&i))
-            .collect();
-        let m = json!({"ua": to_hex(&self.ua), "keyVersion": self.version, "rollSeq": r.roll_seq,
-            "rolled": r.rolled, "n": r.n, "skip": r.marks, "entriesHash": to_hex(&entries_hash(&all)),
-            "validUntilBlock": r.valid_until_block, "chainUid": to_hex(&self.chain_uid)});
-        self.holder_sig(key, "PqzRollOver", &r.token, r.chain_id, &m)
+        let h = entry_hash(e.index, &e.slot, e.code);
+        ok(e, &h)?;
+        hs.push((e.index, h));
+    }
+    // the token's order: the rolled entries, then every mark (one inside the range twice)
+    let of = |i: &u64| hs.iter().find(|(x, _)| x == i).map(|(_, h)| *h);
+    let all: Vec<[u8; 32]> = (r.rolled..end)
+        .chain(r.marks.iter().copied())
+        .filter_map(|i| of(&i))
+        .collect();
+    Ok(entries_hash(&all))
+}
+
+impl RollOver<'_> {
+    /// The typed `PqzRollOver` of this call by the holder `ua` at `version`.
+    pub(super) fn message(
+        &self,
+        ua: &[u8; 32],
+        version: u64,
+        chain_uid: &[u8; 32],
+        entries_hash: &[u8; 32],
+    ) -> Value {
+        json!({"ua": to_hex(ua), "keyVersion": version, "rollSeq": self.roll_seq,
+            "rolled": self.rolled, "n": self.n, "skip": self.marks, "entriesHash": to_hex(entries_hash),
+            "validUntilBlock": self.valid_until_block, "chainUid": to_hex(chain_uid)})
     }
 }
