@@ -1,0 +1,7 @@
+# E4 mutants at commit 670e80430 (name | outcome | test)
+bound-shown-as-exact | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax -- --exact tax_seller_match
+unread-terms-match | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax -- --exact tax_seller_match
+another-payments-call-read | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax -- --exact tax_received_reads_the_landed_call
+another-contracts-call-read | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --test confidential_tax -- --exact tax_received_reads_the_landed_call
+slot-signed-from-a-callers-digest | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib -- tax_msig_uses_checked_call
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
