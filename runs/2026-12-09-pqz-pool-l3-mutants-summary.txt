@@ -43,7 +43,8 @@ m1 | 2526e736c | 6 | 6
 23b | ee9228a2c | 5 | 5
 24 | 2526e736c | 3 | 3
 25 | 1c2b68d8c | 3 | 3
-total | - | 422 | 422
+m2 | 1882a730f | 9 | 9
+total | - | 431 | 431
 
 Tasks 14-26, run once at the group's end (2026-12-24):
 - 19 link-skips-proof-on-offchain: first "killed elsewhere" (a later assertion of its named test). The test now checks the key's use
@@ -62,4 +63,7 @@ Not run again: 12 payout-keys-refused-by-the-seal and sealer-fault-as-kemcheck, 
 List 15b (2026-12-24): its first run killed 4 of 5. sink-check-before-the-leaf survived: the test changed the leaf word, which the
 seal already refuses; it has a note sealed against a leaf it does not rebuild now. That test edit was not yet committed when the
 mutant was run again on top of 4674d6233: killed.
-Not run: Step 2 (the review), Step 4 (scan, push), Step 5 (ci-full and mutants.yml on the pushed tree).
+List m2 (2026-12-24, the pre-merge review's P2 rows of Tasks 14-26): 9 of 9 killed at 1882a730f. An earlier run on the same product
+code had one "killed elsewhere": the test's helper followed a missing entry and failed later; it asks for the entry now.
+List 17's recover-first-entry-of-a-line-kept, its text moved by those fixes, was run again at 1882a730f: killed.
+Not run: Step 4 (scan, push), Step 5 (ci-full and mutants.yml on the pushed tree).
