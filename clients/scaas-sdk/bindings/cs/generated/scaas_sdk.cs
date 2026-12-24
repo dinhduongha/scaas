@@ -1602,6 +1602,8 @@ static class _UniFFILib {
     
     
     
+    
+    
 
     static _UniFFILib() {
         _UniFFILib.uniffiCheckContractApiVersion();
@@ -3634,6 +3636,17 @@ static class _UniFFILib {
     public static extern
 #endif
      sbyte uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok(ulong @ptr,RustBuffer @keyData,RustBuffer @part,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_op_deadline(ulong @ptr,RustBuffer @op
     );
 
     #if NET8_0_OR_GREATER
@@ -8429,6 +8442,17 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_op_deadline(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_op_drop_unsent(
     );
 
@@ -11099,6 +11123,12 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok();
             if (checksum != 1443) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok` checksum `1443`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_deadline();
+            if (checksum != 48115) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_deadline` checksum `48115`, library returned `{checksum}`");
             }
         }
         {
@@ -17750,6 +17780,8 @@ internal interface IOp {
     /// </summary>
     bool BlsMultiPopPartOk(string @keyData, BlsMultiPart @part);
     /// <exception cref="SdkException"></exception>
+    Task<ulong?> Deadline(string @op);
+    /// <exception cref="SdkException"></exception>
     Task DropUnsent(string @op);
     /// <exception cref="SdkException"></exception>
     Task FollowImported(string @op);
@@ -17929,6 +17961,28 @@ internal class Op : IOp, IDisposable {
 )));
     }
     
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<ulong?> Deadline(string @op) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_op_deadline(thisPtr, FfiConverterString.INSTANCE.Lower(@op));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterOptionalUInt64.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
     
     /// <exception cref="SdkException"></exception>
     public async Task DropUnsent(string @op) {await _UniFFIAsync.UniffiRustCallAsync(
@@ -25617,6 +25671,10 @@ class FfiConverterTypeKeyPolicy: FfiConverterRustBuffer<KeyPolicy> {
 /// smallest unit (spec §27.5 (e): fee + storage + forward; plan T41): never from an endpoint. A chain without its row
 /// spends nothing natively (`FeeAboveCap`: fail closed). EVM's self-relay keeps `max_cost`
 /// </param>
+/// <param name="VerdictMarginSecs">
+/// how long past the chain head's time a PQZ verdict must still be valid to be attached or sent, in seconds (OPL-0003;
+/// owner 2026-12-09, default 180): the block that includes the transaction is later than the head
+/// </param>
 internal record Limits (
     /// <summary>
     /// decimal wei
@@ -25661,7 +25719,12 @@ internal record Limits (
     /// smallest unit (spec §27.5 (e): fee + storage + forward; plan T41): never from an endpoint. A chain without its row
     /// spends nothing natively (`FeeAboveCap`: fail closed). EVM's self-relay keeps `max_cost`
     /// </summary>
-    NativeCap[] MaxNativeCost
+    NativeCap[] MaxNativeCost, 
+    /// <summary>
+    /// how long past the chain head's time a PQZ verdict must still be valid to be attached or sent, in seconds (OPL-0003;
+    /// owner 2026-12-09, default 180): the block that includes the transaction is later than the head
+    /// </summary>
+    ulong VerdictMarginSecs
 ) {
 }
 
@@ -25680,7 +25743,8 @@ class FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
             MaxValidSecs: FfiConverterUInt64.INSTANCE.Read(stream),
             EventQueue: FfiConverterUInt32.INSTANCE.Read(stream),
             StateRetentionSecs: FfiConverterUInt64.INSTANCE.Read(stream),
-            MaxNativeCost: FfiConverterSequenceTypeNativeCap.INSTANCE.Read(stream)
+            MaxNativeCost: FfiConverterSequenceTypeNativeCap.INSTANCE.Read(stream),
+            VerdictMarginSecs: FfiConverterUInt64.INSTANCE.Read(stream)
         );
     }
 
@@ -25696,7 +25760,8 @@ class FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.MaxValidSecs)
             + FfiConverterUInt32.INSTANCE.AllocationSize(value.EventQueue)
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.StateRetentionSecs)
-            + FfiConverterSequenceTypeNativeCap.INSTANCE.AllocationSize(value.MaxNativeCost);
+            + FfiConverterSequenceTypeNativeCap.INSTANCE.AllocationSize(value.MaxNativeCost)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.VerdictMarginSecs);
     }
 
     public override void Write(Limits value, BigEndianStream stream) {
@@ -25711,6 +25776,7 @@ class FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
             FfiConverterUInt32.INSTANCE.Write(value.EventQueue, stream);
             FfiConverterUInt64.INSTANCE.Write(value.StateRetentionSecs, stream);
             FfiConverterSequenceTypeNativeCap.INSTANCE.Write(value.MaxNativeCost, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.VerdictMarginSecs, stream);
     }
 }
 
@@ -40259,6 +40325,15 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
+    /// a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
+    /// may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
+    /// lane's nonce ends it
+    /// </summary>
+    public class LaneCommitted: SdkException {
+        public LaneCommitted(string message): base(message) {}
+    }
+    
+    /// <summary>
     /// A `scaas-ua` wallet error, by its own code.
     /// </summary>
     public class Ua: SdkException {
@@ -40390,8 +40465,9 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case 108: return new SdkException.CredentialFileReadable(FfiConverterString.INSTANCE.Read(stream));
             case 109: return new SdkException.UnderlyingFeeOnTop(FfiConverterString.INSTANCE.Read(stream));
             case 110: return new SdkException.PublicWrapsUnfinished(FfiConverterString.INSTANCE.Read(stream));
-            case 111: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
-            case 112: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
+            case 111: return new SdkException.LaneCommitted(FfiConverterString.INSTANCE.Read(stream));
+            case 112: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
+            case 113: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Read()", value));
         }
@@ -40733,11 +40809,14 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case SdkException.PublicWrapsUnfinished:
                 stream.WriteInt(110);
                 break;
-            case SdkException.Ua:
+            case SdkException.LaneCommitted:
                 stream.WriteInt(111);
                 break;
-            case SdkException.Rpc:
+            case SdkException.Ua:
                 stream.WriteInt(112);
+                break;
+            case SdkException.Rpc:
+                stream.WriteInt(113);
                 break;
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Write()", value));

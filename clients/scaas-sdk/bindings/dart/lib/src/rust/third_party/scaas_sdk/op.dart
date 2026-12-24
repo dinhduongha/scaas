@@ -45,6 +45,12 @@ abstract class Op implements RustOpaqueInterface {
     required BlsMultiPart part_,
   });
 
+  /// When the operation expires by the chain's time (OPL-0008; its envelope's `validUntil`, unix seconds): until then, or until
+  /// its lane's nonce is spent, an operation in flight may still land, whatever a verifier, a gateway or an endpoint answered
+  /// (but for one `InFlight { VerdictPending }`: nothing that can land it has left the SDK). `None`: it names no deadline.
+  /// `Argument`: no such operation.
+  Future<BigInt?> deadline({required String op});
+
   /// Ends a row whose signed bytes never left the SDK (core-l0 G-1; CLI-SDK-0010: an at-send row never sent ends as any unsent
   /// row does): an `OFFCHAIN` PQZ debit written ahead whose verdict was never attached (`InFlight { VerdictPending }`); the
   /// row is removed, nothing is sent then or later. `Argument` for any other row (its bytes may be public: a chain fact ends

@@ -861,6 +861,8 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok() != 1443:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_op_deadline() != 48115:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_drop_unsent() != 14593:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_follow_imported() != 19103:
@@ -2725,6 +2727,11 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok.argtypes = (
     ctypes.POINTER(_UniffiRustCallStatus),
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok.restype = ctypes.c_int8
+_UniffiLib.uniffi_scaas_sdk_fn_method_op_deadline.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_op_deadline.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_op_drop_unsent.argtypes = (
     ctypes.c_uint64,
     _UniffiRustBuffer,
@@ -4059,6 +4066,9 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part.restype = ctyp
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_op_deadline.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_op_deadline.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_drop_unsent.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_drop_unsent.restype = ctypes.c_uint16
@@ -9024,7 +9034,7 @@ class Limits:
     The SDK's caps and queues (spec §4). The fee caps are the app's to set for its chains; the defaults below are a floor
     against a runaway quote, never a value assumed of a chain.
 """
-    def __init__(self, *, max_fee_per_gas:str, max_gas:typing.Optional[int], max_regular_gas:typing.Optional[int], max_cost:str, watch_poll_ms:int, max_watch:int, max_concurrent_heavy:int, max_valid_secs:int, event_queue:int, state_retention_secs:int, max_native_cost:typing.List[NativeCap]):
+    def __init__(self, *, max_fee_per_gas:str, max_gas:typing.Optional[int], max_regular_gas:typing.Optional[int], max_cost:str, watch_poll_ms:int, max_watch:int, max_concurrent_heavy:int, max_valid_secs:int, event_queue:int, state_retention_secs:int, max_native_cost:typing.List[NativeCap], verdict_margin_secs:int):
         self.max_fee_per_gas = max_fee_per_gas
         self.max_gas = max_gas
         self.max_regular_gas = max_regular_gas
@@ -9036,12 +9046,13 @@ class Limits:
         self.event_queue = event_queue
         self.state_retention_secs = state_retention_secs
         self.max_native_cost = max_native_cost
+        self.verdict_margin_secs = verdict_margin_secs
         
         
 
     
     def __str__(self):
-        return "Limits(max_fee_per_gas={}, max_gas={}, max_regular_gas={}, max_cost={}, watch_poll_ms={}, max_watch={}, max_concurrent_heavy={}, max_valid_secs={}, event_queue={}, state_retention_secs={}, max_native_cost={})".format(self.max_fee_per_gas, self.max_gas, self.max_regular_gas, self.max_cost, self.watch_poll_ms, self.max_watch, self.max_concurrent_heavy, self.max_valid_secs, self.event_queue, self.state_retention_secs, self.max_native_cost)
+        return "Limits(max_fee_per_gas={}, max_gas={}, max_regular_gas={}, max_cost={}, watch_poll_ms={}, max_watch={}, max_concurrent_heavy={}, max_valid_secs={}, event_queue={}, state_retention_secs={}, max_native_cost={}, verdict_margin_secs={})".format(self.max_fee_per_gas, self.max_gas, self.max_regular_gas, self.max_cost, self.watch_poll_ms, self.max_watch, self.max_concurrent_heavy, self.max_valid_secs, self.event_queue, self.state_retention_secs, self.max_native_cost, self.verdict_margin_secs)
     def __eq__(self, other):
         if self.max_fee_per_gas != other.max_fee_per_gas:
             return False
@@ -9065,6 +9076,8 @@ class Limits:
             return False
         if self.max_native_cost != other.max_native_cost:
             return False
+        if self.verdict_margin_secs != other.verdict_margin_secs:
+            return False
         return True
 
 class _UniffiFfiConverterTypeLimits(_UniffiConverterRustBuffer):
@@ -9082,6 +9095,7 @@ class _UniffiFfiConverterTypeLimits(_UniffiConverterRustBuffer):
             event_queue=_UniffiFfiConverterUInt32.read(buf),
             state_retention_secs=_UniffiFfiConverterUInt64.read(buf),
             max_native_cost=_UniffiFfiConverterSequenceTypeNativeCap.read(buf),
+            verdict_margin_secs=_UniffiFfiConverterUInt64.read(buf),
         )
 
     @staticmethod
@@ -9097,6 +9111,7 @@ class _UniffiFfiConverterTypeLimits(_UniffiConverterRustBuffer):
         _UniffiFfiConverterUInt32.check_lower(value.event_queue)
         _UniffiFfiConverterUInt64.check_lower(value.state_retention_secs)
         _UniffiFfiConverterSequenceTypeNativeCap.check_lower(value.max_native_cost)
+        _UniffiFfiConverterUInt64.check_lower(value.verdict_margin_secs)
 
     @staticmethod
     def write(value, buf):
@@ -9111,6 +9126,7 @@ class _UniffiFfiConverterTypeLimits(_UniffiConverterRustBuffer):
         _UniffiFfiConverterUInt32.write(value.event_queue, buf)
         _UniffiFfiConverterUInt64.write(value.state_retention_secs, buf)
         _UniffiFfiConverterSequenceTypeNativeCap.write(value.max_native_cost, buf)
+        _UniffiFfiConverterUInt64.write(value.verdict_margin_secs, buf)
 
 @dataclass
 class GasTable:
@@ -14696,6 +14712,15 @@ class SdkError:  # type: ignore
         def __repr__(self):
             return "SdkError.PublicWrapsUnfinished({})".format(repr(str(self)))
     _UniffiTempSdkError.PublicWrapsUnfinished = PublicWrapsUnfinished # type: ignore
+    class LaneCommitted(_UniffiTempSdkError):
+        """
+        a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
+        may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
+        lane's nonce ends it
+"""
+        def __repr__(self):
+            return "SdkError.LaneCommitted({})".format(repr(str(self)))
+    _UniffiTempSdkError.LaneCommitted = LaneCommitted # type: ignore
     class Ua(_UniffiTempSdkError):
         """
         A `scaas-ua` wallet error, by its own code.
@@ -15160,10 +15185,14 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 111:
-            return SdkError.Ua(
+            return SdkError.LaneCommitted(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 112:
+            return SdkError.Ua(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 113:
             return SdkError.Rpc(
                 _UniffiFfiConverterString.read(buf),
             )
@@ -15390,6 +15419,8 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
         if isinstance(value, SdkError.UnderlyingFeeOnTop):
             return
         if isinstance(value, SdkError.PublicWrapsUnfinished):
+            return
+        if isinstance(value, SdkError.LaneCommitted):
             return
         if isinstance(value, SdkError.Ua):
             return
@@ -15618,10 +15649,12 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
             buf.write_i32(109)
         if isinstance(value, SdkError.PublicWrapsUnfinished):
             buf.write_i32(110)
-        if isinstance(value, SdkError.Ua):
+        if isinstance(value, SdkError.LaneCommitted):
             buf.write_i32(111)
-        if isinstance(value, SdkError.Rpc):
+        if isinstance(value, SdkError.Ua):
             buf.write_i32(112)
+        if isinstance(value, SdkError.Rpc):
+            buf.write_i32(113)
 
 
 class SeedBackupProtocol(typing.Protocol):
@@ -35393,6 +35426,8 @@ class OpProtocol(typing.Protocol):
         Whether `part` is a valid PoP part of the group `key_data` (`0x` hex).
 """
         raise NotImplementedError
+    async def deadline(self, op: str) -> typing.Optional[int]:
+        raise NotImplementedError
     async def drop_unsent(self, op: str) -> None:
         raise NotImplementedError
     async def follow_imported(self, op: str) -> None:
@@ -35533,6 +35568,23 @@ class Op(OpProtocol):
             *_uniffi_lowered_args,
         )
         return _uniffi_lift_return(_uniffi_ffi_result)
+    async def deadline(self, op: str) -> typing.Optional[int]:
+        
+        _UniffiFfiConverterString.check_lower(op)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(op),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterOptionalUInt64.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_op_deadline(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
     async def drop_unsent(self, op: str) -> None:
         
         _UniffiFfiConverterString.check_lower(op)

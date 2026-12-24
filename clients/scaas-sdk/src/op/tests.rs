@@ -4545,3 +4545,108 @@ async fn w4_resend_after_follow() {
     let b = bodies(&t, 2).await;
     assert_eq!(b[1], b[0], "the same bytes");
 }
+
+// --- S3 OPL-0002, OPL-0005 (a) (PQZ pool L4 Tasks 2, 4) ---
+
+/// `r` as a Pending row under the id `op`: an `OFFCHAIN` debit written ahead, no verdict attached, of another message.
+fn pending(r: &state::Row, op: &str) -> state::Row {
+    let mut p = r.clone();
+    p.op = op.into();
+    p.state = "signed".into();
+    p.detail = "VerdictPending".into();
+    p.message["lane"] = json!("99");
+    p.verdict = Some(json!({"request": {}, "sig": {}, "extra": {}, "quote": {}}));
+    p
+}
+
+/// The write of a new row, by `submit` and by `hand_off`, removes the Pending rows of its lane and nonce, and a call that held
+/// one in memory writes nothing after it. The control: a Pending row that differs in the chain, the contract, `from`, `batch`,
+/// the nonce or the `target` alone is kept, and so is a row of the lane whose verdict is attached.
+#[tokio::test(flavor = "multi_thread")]
+async fn pending_row_of_another_chain_or_contract_is_kept() {
+    for hand_off in [false, true] {
+        let t = setup(1, |_, _| {}).await;
+        let (done, _) = sent_op(&t).await;
+        mark(&t, &done, "expired").await;
+        let base = state::row(&t.sdk, &done).await.unwrap();
+        let mut same = pending(&base, "same");
+        same.contract = same.contract.to_uppercase().replace("0X", "0x");
+        type Edit = fn(&mut state::Row);
+        let edits: [(&str, Edit); 7] = [
+            ("chain", |r| r.chain = "other".into()),
+            ("contract", |r| r.contract = OTHER.into()),
+            ("from", |r| r.from = format!("0x{}", "77".repeat(32))),
+            ("batch", |r| r.batch = "123".into()),
+            ("nonce", |r| r.nonce = "1".into()),
+            ("target", |r| r.message["target"] = json!(OTHER)),
+            ("ready", |r| r.verdict = Some(json!({"attached": {}}))),
+        ];
+        state::put(&t.sdk, &same).await.unwrap();
+        for (op, edit) in edits {
+            let mut r = pending(&base, op);
+            edit(&mut r);
+            state::put(&t.sdk, &r).await.unwrap();
+        }
+        let p = prepare(&t, cancel(&t, "token", TOKEN, "6", "0")).await;
+        let new = p.id();
+        if hand_off {
+            t.sdk.op().hand_off(p).await.unwrap();
+        } else {
+            let q = gateway_quote(&t, &p).await;
+            t.sdk.op().submit(p, q).await.unwrap();
+        }
+        assert!(!state::put_held(&t.sdk, &same).await.unwrap(), "held: gone");
+        let rows = state::rows(&t.sdk).await.unwrap();
+        let left: Vec<&str> = rows
+            .iter()
+            .map(|r| r.op.as_str())
+            .filter(|op| *op != done && rows.iter().any(|r| r.op == *op && r.digest != new))
+            .collect();
+        assert_eq!(
+            left,
+            ["chain", "contract", "from", "batch", "nonce", "target", "ready"],
+            "hand_off {hand_off}"
+        );
+    }
+}
+
+/// S3 §5's refused cells: `drop_unsent` of any row but a Pending one, `resend` of an ended or an imported one: `Argument`, the
+/// row unchanged, no request. The control: the Pending row is dropped.
+#[tokio::test(flavor = "multi_thread")]
+async fn refused_cells_write_and_request_nothing() {
+    let t = setup(1, |_, _| {}).await;
+    let (op, q) = sent_op(&t).await;
+    let base = state::row(&t.sdk, &op).await.unwrap();
+    let before = reads(&t);
+    let cells = [
+        ("signed", "Signed", true),
+        ("signed", "SimRefused", true),
+        ("sent", "Queued", true),
+        ("imported", "Signed", false),
+        ("imported", "VerdictPending", false),
+        ("landed", "Signed", true),
+        ("reverted", "Signed", true),
+        ("consumed", "Signed", true),
+        ("expired", "Signed", true),
+    ];
+    for (state, detail, attached) in cells {
+        let mut r = pending(&base, "row");
+        (r.state, r.detail) = (state.into(), detail.into());
+        if attached {
+            r.verdict = Some(json!({"request": {}, "attached": {}}));
+        }
+        state::put(&t.sdk, &r).await.unwrap();
+        let drop = t.sdk.op().drop_unsent("row".into()).await;
+        assert_eq!(code(drop), "Argument", "drop_unsent {state}/{detail}");
+        if !matches!(state, "signed" | "sent") {
+            let again = t.sdk.op().resend("row".into(), q.clone()).await;
+            assert_eq!(code(again), "Argument", "resend {state}");
+        }
+        assert_eq!(state::row(&t.sdk, "row").await.unwrap(), r, "{state}");
+    }
+    assert_eq!(reads(&t), before, "no request");
+    let p = pending(&base, "row");
+    state::put(&t.sdk, &p).await.unwrap();
+    t.sdk.op().drop_unsent("row".into()).await.unwrap();
+    assert_eq!(code(state::row(&t.sdk, "row").await), "Argument");
+}

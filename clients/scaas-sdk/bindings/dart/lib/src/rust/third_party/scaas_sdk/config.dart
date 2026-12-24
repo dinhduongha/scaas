@@ -668,6 +668,10 @@ class Limits {
   /// spends nothing natively (`FeeAboveCap`: fail closed). EVM's self-relay keeps `max_cost`
   final List<NativeCap> maxNativeCost;
 
+  /// how long past the chain head's time a PQZ verdict must still be valid to be attached or sent, in seconds (OPL-0003;
+  /// owner 2026-12-09, default 180): the block that includes the transaction is later than the head
+  final BigInt verdictMarginSecs;
+
   const Limits({
     required this.maxFeePerGas,
     this.maxGas,
@@ -680,6 +684,7 @@ class Limits {
     required this.eventQueue,
     required this.stateRetentionSecs,
     required this.maxNativeCost,
+    required this.verdictMarginSecs,
   });
 
   static Future<Limits> default_() =>
@@ -697,7 +702,8 @@ class Limits {
       maxValidSecs.hashCode ^
       eventQueue.hashCode ^
       stateRetentionSecs.hashCode ^
-      maxNativeCost.hashCode;
+      maxNativeCost.hashCode ^
+      verdictMarginSecs.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -714,7 +720,8 @@ class Limits {
           maxValidSecs == other.maxValidSecs &&
           eventQueue == other.eventQueue &&
           stateRetentionSecs == other.stateRetentionSecs &&
-          maxNativeCost == other.maxNativeCost;
+          maxNativeCost == other.maxNativeCost &&
+          verdictMarginSecs == other.verdictMarginSecs;
 }
 
 /// A DEX of the chain profile (NET-ALL-0024): its address, its liquidity mark (a module of group 11 among its `modules()`,

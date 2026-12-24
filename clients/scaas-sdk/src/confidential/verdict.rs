@@ -3,7 +3,8 @@
 //! verifier the token names. The SDK asks the chain profile's verifiers (`ChainProfile.verifiers` with its own policy, owner
 //! 2026-11-19, T16-a) through `scaas-rpc`'s `VerifierClient` and checks the answer before it is attached: every field of the
 //! `PqzVerdict` against the token's state read at the chain profile's final block (`pqzVerifierUA`, `pqzVerifierEpoch`, `psid`, by
-//! `STATE_LAYOUT`, storage only), the statement and proof hashes, `validUntil` against the SDK's clock, and its signer: the
+//! `STATE_LAYOUT`, storage only), the statement and proof hashes, `validUntil` against the chain head's time plus
+//! `Limits::verdict_margin_secs` ([`holds`]; OPL-0003, never the device's clock), and its signer: the
 //! verifier UA's registry record read at the same block by the same rules as the words it serves (R1 to R4, owner 2026-11-19,
 //! T16-c), its key the signature's (a stored kind's, `mldsa65` among them, the record's with empty `keyData`, Q15), `UA(key)`
 //! the token's verifier, the signature over `uaMessage(kind, pqz-verdict, digest)` verified by `scaas-ua`. Refused, unreachable or not checking: `VerdictRefused`, and nothing is attached or sent.
@@ -192,6 +193,8 @@ pub(crate) async fn request(sdk: &Sdk, r: &PqzVerdictRequest) -> Result<Value, S
     if x.verifier == [0; 32] {
         return Err(SdkError::VerdictRefused);
     }
+    // the head's time, read before the verifier is asked
+    let (_, head) = crate::op::head(pool).await?;
     let client = sdk.verifiers(&r.chain)?;
     let req = json!({"token": hex(&t), "chainId": chain_id, "op": r.op, "statement": r.statement,
         "proof": r.proof, "pqzVerifierEpoch": epoch});
@@ -208,9 +211,15 @@ pub(crate) async fn request(sdk: &Sdk, r: &PqzVerdictRequest) -> Result<Value, S
         epoch,
         &stmt,
         &proof,
-        sdk.now(),
+        (head, sdk.limits.verdict_margin_secs),
     )
     .ok_or(SdkError::VerdictRefused)
+}
+
+/// OPL-0003: whether a verdict valid until `until` holds at the chain head's time `head`: `until ≥ head + margin`, the contract
+/// comparing it with the time of a later block.
+pub(crate) fn holds(until: u64, head: u64, margin: u64) -> bool {
+    until >= head.saturating_add(margin)
 }
 
 /// The token's `pqzVerifierEpoch` at the chain profile's final block (core-l0 E-1 / G-4: an attached verdict of another epoch
@@ -245,7 +254,7 @@ fn checked(
     epoch: u64,
     stmt: &[u8],
     proof: &[u8],
-    now: u64,
+    (head, margin): (u64, u64),
 ) -> Option<Value> {
     let v = answer.get("pqzVerdict")?;
     let s = answer.get("pqzVerdictSig")?;
@@ -274,7 +283,7 @@ fn checked(
         .any(|(k, want)| str_of(v, k).as_deref() != Some(want.as_str()))
         || num("chainId")? != chain_id
         || num("pqzVerifierEpoch")? != epoch
-        || num("validUntil")? < now
+        || !holds(num("validUntil")?, head, margin)
     {
         return None;
     }

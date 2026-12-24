@@ -834,6 +834,17 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
+     * a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
+     * may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
+     * lane's nonce ends it
+     */
+    public static class LaneCommitted extends SdkException {
+      public LaneCommitted(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
      * A `scaas-ua` wallet error, by its own code.
      */
     public static class Ua extends SdkException {

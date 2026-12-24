@@ -17,7 +17,8 @@ public enum FfiConverterTypeLimits implements FfiConverterRustBuffer<Limits> {
       FfiConverterLong.INSTANCE.read(buf),
       FfiConverterInteger.INSTANCE.read(buf),
       FfiConverterLong.INSTANCE.read(buf),
-      FfiConverterSequenceTypeNativeCap.INSTANCE.read(buf)
+      FfiConverterSequenceTypeNativeCap.INSTANCE.read(buf),
+      FfiConverterLong.INSTANCE.read(buf)
     );
   }
 
@@ -34,7 +35,8 @@ public enum FfiConverterTypeLimits implements FfiConverterRustBuffer<Limits> {
             FfiConverterLong.INSTANCE.allocationSize(value.maxValidSecs()) +
             FfiConverterInteger.INSTANCE.allocationSize(value.eventQueue()) +
             FfiConverterLong.INSTANCE.allocationSize(value.stateRetentionSecs()) +
-            FfiConverterSequenceTypeNativeCap.INSTANCE.allocationSize(value.maxNativeCost())
+            FfiConverterSequenceTypeNativeCap.INSTANCE.allocationSize(value.maxNativeCost()) +
+            FfiConverterLong.INSTANCE.allocationSize(value.verdictMarginSecs())
       );
   }
 
@@ -51,6 +53,7 @@ public enum FfiConverterTypeLimits implements FfiConverterRustBuffer<Limits> {
       FfiConverterInteger.INSTANCE.write(value.eventQueue(), buf);
       FfiConverterLong.INSTANCE.write(value.stateRetentionSecs(), buf);
       FfiConverterSequenceTypeNativeCap.INSTANCE.write(value.maxNativeCost(), buf);
+      FfiConverterLong.INSTANCE.write(value.verdictMarginSecs(), buf);
   }
 }
 

@@ -1157,6 +1157,8 @@ external fun uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok(
 ): Int
+external fun uniffi_scaas_sdk_checksum_method_op_deadline(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_drop_unsent(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_op_follow_imported(
@@ -1818,6 +1820,8 @@ external fun uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part(`ptr`: Long,`membe
 ): RustBuffer.ByValue
 external fun uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok(`ptr`: Long,`keyData`: RustBuffer.ByValue,`part`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
+external fun uniffi_scaas_sdk_fn_method_op_deadline(`ptr`: Long,`op`: RustBuffer.ByValue,
+): Long
 external fun uniffi_scaas_sdk_fn_method_op_drop_unsent(`ptr`: Long,`op`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_op_follow_imported(`ptr`: Long,`op`: RustBuffer.ByValue,
@@ -2895,6 +2899,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok() != 1443) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_op_deadline() != 48115) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_op_drop_unsent() != 14593) {
@@ -9781,6 +9788,8 @@ public interface OpInterface {
      */
     fun `blsMultiPopPartOk`(`keyData`: kotlin.String, `part`: BlsMultiPart): kotlin.Boolean
     
+    suspend fun `deadline`(`op`: kotlin.String): kotlin.ULong?
+    
     suspend fun `dropUnsent`(`op`: kotlin.String)
     
     suspend fun `followImported`(`op`: kotlin.String)
@@ -9984,6 +9993,27 @@ open class Op: Disposable, AutoCloseable, OpInterface
     )
     }
     
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `deadline`(`op`: kotlin.String) : kotlin.ULong? {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_op_deadline(
+                uniffiHandle,
+                FfiConverterString.lower(`op`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterOptionalULong.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
 
     
     @Throws(SdkException::class)
@@ -19723,6 +19753,12 @@ data class Limits (
      * spends nothing natively (`FeeAboveCap`: fail closed). EVM's self-relay keeps `max_cost`
      */
     var `maxNativeCost`: List<NativeCap>
+    , 
+    /**
+     * how long past the chain head's time a PQZ verdict must still be valid to be attached or sent, in seconds (OPL-0003;
+     * owner 2026-12-09, default 180): the block that includes the transaction is later than the head
+     */
+    var `verdictMarginSecs`: kotlin.ULong
     
 ){
     
@@ -19750,6 +19786,7 @@ public object FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
             FfiConverterUInt.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterSequenceTypeNativeCap.read(buf),
+            FfiConverterULong.read(buf),
         )
     }
 
@@ -19764,7 +19801,8 @@ public object FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
             FfiConverterULong.allocationSize(value.`maxValidSecs`) +
             FfiConverterUInt.allocationSize(value.`eventQueue`) +
             FfiConverterULong.allocationSize(value.`stateRetentionSecs`) +
-            FfiConverterSequenceTypeNativeCap.allocationSize(value.`maxNativeCost`)
+            FfiConverterSequenceTypeNativeCap.allocationSize(value.`maxNativeCost`) +
+            FfiConverterULong.allocationSize(value.`verdictMarginSecs`)
     )
 
     override fun write(value: Limits, buf: ByteBuffer) {
@@ -19779,6 +19817,7 @@ public object FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
             FfiConverterUInt.write(value.`eventQueue`, buf)
             FfiConverterULong.write(value.`stateRetentionSecs`, buf)
             FfiConverterSequenceTypeNativeCap.write(value.`maxNativeCost`, buf)
+            FfiConverterULong.write(value.`verdictMarginSecs`, buf)
     }
 }
 
@@ -36029,6 +36068,13 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class PublicWrapsUnfinished(message: String) : SdkException(message)
         
     /**
+     * a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
+     * may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
+     * lane's nonce ends it
+     */
+        class LaneCommitted(message: String) : SdkException(message)
+        
+    /**
      * A `scaas-ua` wallet error, by its own code.
      */
         class Ua(message: String) : SdkException(message)
@@ -36161,8 +36207,9 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
             108 -> SdkException.CredentialFileReadable(FfiConverterString.read(buf))
             109 -> SdkException.UnderlyingFeeOnTop(FfiConverterString.read(buf))
             110 -> SdkException.PublicWrapsUnfinished(FfiConverterString.read(buf))
-            111 -> SdkException.Ua(FfiConverterString.read(buf))
-            112 -> SdkException.Rpc(FfiConverterString.read(buf))
+            111 -> SdkException.LaneCommitted(FfiConverterString.read(buf))
+            112 -> SdkException.Ua(FfiConverterString.read(buf))
+            113 -> SdkException.Rpc(FfiConverterString.read(buf))
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
         
@@ -36614,12 +36661,16 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
                 buf.putInt(110)
                 Unit
             }
-            is SdkException.Ua -> {
+            is SdkException.LaneCommitted -> {
                 buf.putInt(111)
                 Unit
             }
-            is SdkException.Rpc -> {
+            is SdkException.Ua -> {
                 buf.putInt(112)
+                Unit
+            }
+            is SdkException.Rpc -> {
+                buf.putInt(113)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }

@@ -111,6 +111,20 @@ impl Op {
             .await
     }
 
+    /// When the operation expires by the chain's time (OPL-0008; its envelope's `validUntil`, unix seconds): until then, or until
+    /// its lane's nonce is spent, an operation in flight may still land, whatever a verifier, a gateway or an endpoint answered
+    /// (but for one `InFlight { VerdictPending }`: nothing that can land it has left the SDK). `None`: it names no deadline.
+    /// `Argument`: no such operation.
+    pub async fn deadline(&self, op: String) -> Result<Option<u64>, SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                let until = state::row(&sdk, &op).await?.valid_until;
+                Ok((until != u64::MAX).then_some(until))
+            })
+            .await
+    }
+
     /// The operation's state now (spec §13.5), its row updated and `Event::OpState` emitted when it changed. A terminal state
     /// is final: it is not read again. An `imported` one is not read before [`Op::follow_imported`] (user-profiles spec §10.1):
     /// `InFlight { Imported }`. `Argument`: no such operation.
@@ -278,7 +292,9 @@ impl Op {
                         }
                         OpState::InFlight { detail } => row.detail = format!("{detail:?}"),
                     }
-                    state::put(&sdk, &row).await?;
+                    if !state::put_held(&sdk, &row).await? {
+                        return Err(SdkError::Argument); // removed meanwhile (OPL-0005 (a))
+                    }
                     sdk.emit(Event::OpState {
                         op: row.op.clone(),
                         state: now.clone(),

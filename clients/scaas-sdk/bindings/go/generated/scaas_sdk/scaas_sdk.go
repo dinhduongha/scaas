@@ -2124,6 +2124,15 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_op_deadline()
+		})
+		if checksum != 48115 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_op_deadline: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_op_drop_unsent()
 		})
 		if checksum != 14593 {
@@ -10289,6 +10298,7 @@ type OpInterface interface {
 	BlsMultiPopPart(member KeyRef) (BlsMultiPart, error)
 	// Whether `part` is a valid PoP part of the group `key_data` (`0x` hex).
 	BlsMultiPopPartOk(keyData string, part BlsMultiPart) bool
+	Deadline(op string) (*uint64, error)
 	DropUnsent(op string) error
 	FollowImported(op string) error
 	HandOff(prepared *Prepared) (SignedOpBlob, error)
@@ -10383,6 +10393,41 @@ func (_self *Op) BlsMultiPopPartOk(keyData string, part BlsMultiPart) bool {
 		return C.uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok(
 			_pointer, FfiConverterStringINSTANCE.Lower(keyData), FfiConverterBlsMultiPartINSTANCE.Lower(part), _uniffiStatus)
 	}))
+}
+
+func (_self *Op) Deadline(op string) (*uint64, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Op")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) *uint64 {
+			return FfiConverterOptionalUint64INSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_op_deadline(
+			_pointer, FfiConverterStringINSTANCE.Lower(op)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
 }
 
 func (_self *Op) DropUnsent(op string) error {
@@ -18842,6 +18887,9 @@ type Limits struct {
 	// smallest unit (spec §27.5 (e): fee + storage + forward; plan T41): never from an endpoint. A chain without its row
 	// spends nothing natively (`FeeAboveCap`: fail closed). EVM's self-relay keeps `max_cost`
 	MaxNativeCost []NativeCap
+	// how long past the chain head's time a PQZ verdict must still be valid to be attached or sent, in seconds (OPL-0003;
+	// owner 2026-12-09, default 180): the block that includes the transaction is later than the head
+	VerdictMarginSecs uint64
 }
 
 func (r *Limits) Destroy() {
@@ -18856,6 +18904,7 @@ func (r *Limits) Destroy() {
 	FfiDestroyerUint32{}.Destroy(r.EventQueue)
 	FfiDestroyerUint64{}.Destroy(r.StateRetentionSecs)
 	FfiDestroyerSequenceNativeCap{}.Destroy(r.MaxNativeCost)
+	FfiDestroyerUint64{}.Destroy(r.VerdictMarginSecs)
 }
 
 type FfiConverterLimits struct{}
@@ -18879,6 +18928,7 @@ func (c FfiConverterLimits) Read(reader io.Reader) Limits {
 		FfiConverterUint32INSTANCE.Read(reader),
 		FfiConverterUint64INSTANCE.Read(reader),
 		FfiConverterSequenceNativeCapINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
 	}
 }
 
@@ -18902,6 +18952,7 @@ func (c FfiConverterLimits) Write(writer io.Writer, value Limits) {
 	FfiConverterUint32INSTANCE.Write(writer, value.EventQueue)
 	FfiConverterUint64INSTANCE.Write(writer, value.StateRetentionSecs)
 	FfiConverterSequenceNativeCapINSTANCE.Write(writer, value.MaxNativeCost)
+	FfiConverterUint64INSTANCE.Write(writer, value.VerdictMarginSecs)
 }
 
 type FfiDestroyerLimits struct{}
@@ -33511,6 +33562,7 @@ var ErrSdkErrorCredentialMissing = fmt.Errorf("SdkErrorCredentialMissing")
 var ErrSdkErrorCredentialFileReadable = fmt.Errorf("SdkErrorCredentialFileReadable")
 var ErrSdkErrorUnderlyingFeeOnTop = fmt.Errorf("SdkErrorUnderlyingFeeOnTop")
 var ErrSdkErrorPublicWrapsUnfinished = fmt.Errorf("SdkErrorPublicWrapsUnfinished")
+var ErrSdkErrorLaneCommitted = fmt.Errorf("SdkErrorLaneCommitted")
 var ErrSdkErrorUa = fmt.Errorf("SdkErrorUa")
 var ErrSdkErrorRpc = fmt.Errorf("SdkErrorRpc")
 
@@ -35741,6 +35793,31 @@ func (self SdkErrorPublicWrapsUnfinished) Is(target error) bool {
 	return target == ErrSdkErrorPublicWrapsUnfinished
 }
 
+// a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
+// may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
+// lane's nonce ends it
+type SdkErrorLaneCommitted struct {
+	message string
+}
+
+// a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
+// may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
+// lane's nonce ends it
+func NewSdkErrorLaneCommitted() *SdkError {
+	return &SdkError{err: &SdkErrorLaneCommitted{}}
+}
+
+func (e SdkErrorLaneCommitted) destroy() {
+}
+
+func (err SdkErrorLaneCommitted) Error() string {
+	return fmt.Sprintf("LaneCommitted: %s", err.message)
+}
+
+func (self SdkErrorLaneCommitted) Is(target error) bool {
+	return target == ErrSdkErrorLaneCommitted
+}
+
 // A `scaas-ua` wallet error, by its own code.
 type SdkErrorUa struct {
 	message string
@@ -36025,8 +36102,10 @@ func (c FfiConverterSdkError) Read(reader io.Reader) *SdkError {
 	case 110:
 		return &SdkError{&SdkErrorPublicWrapsUnfinished{message}}
 	case 111:
-		return &SdkError{&SdkErrorUa{message}}
+		return &SdkError{&SdkErrorLaneCommitted{message}}
 	case 112:
+		return &SdkError{&SdkErrorUa{message}}
+	case 113:
 		return &SdkError{&SdkErrorRpc{message}}
 	default:
 		panic(fmt.Sprintf("Unknown error code %d in FfiConverterSdkError.Read()", errorID))
@@ -36256,10 +36335,12 @@ func (c FfiConverterSdkError) Write(writer io.Writer, value *SdkError) {
 		writeInt32(writer, 109)
 	case *SdkErrorPublicWrapsUnfinished:
 		writeInt32(writer, 110)
-	case *SdkErrorUa:
+	case *SdkErrorLaneCommitted:
 		writeInt32(writer, 111)
-	case *SdkErrorRpc:
+	case *SdkErrorUa:
 		writeInt32(writer, 112)
+	case *SdkErrorRpc:
+		writeInt32(writer, 113)
 	default:
 		_ = variantValue
 		panic(fmt.Sprintf("invalid error value `%v` in FfiConverterSdkError.Write", value))
@@ -36489,6 +36570,8 @@ func (_ FfiDestroyerSdkError) Destroy(value *SdkError) {
 	case SdkErrorUnderlyingFeeOnTop:
 		variantValue.destroy()
 	case SdkErrorPublicWrapsUnfinished:
+		variantValue.destroy()
+	case SdkErrorLaneCommitted:
 		variantValue.destroy()
 	case SdkErrorUa:
 		variantValue.destroy()

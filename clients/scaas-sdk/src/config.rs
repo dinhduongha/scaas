@@ -1010,6 +1010,14 @@ pub struct Limits {
     /// spends nothing natively (`FeeAboveCap`: fail closed). EVM's self-relay keeps `max_cost`
     #[serde(default)]
     pub max_native_cost: Vec<NativeCap>,
+    /// how long past the chain head's time a PQZ verdict must still be valid to be attached or sent, in seconds (OPL-0003;
+    /// owner 2026-12-09, default 180): the block that includes the transaction is later than the head
+    #[serde(default = "verdict_margin")]
+    pub verdict_margin_secs: u64,
+}
+
+fn verdict_margin() -> u64 {
+    180
 }
 
 /// One chain's native cost cap (`Limits::max_native_cost`).
@@ -1051,6 +1059,7 @@ impl Default for Limits {
             event_queue: 1_024,
             state_retention_secs: 90 * 86_400,
             max_native_cost: vec![],
+            verdict_margin_secs: verdict_margin(),
         }
     }
 }

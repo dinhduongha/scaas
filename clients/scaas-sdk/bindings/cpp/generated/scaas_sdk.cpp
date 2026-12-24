@@ -567,6 +567,9 @@ void ensure_initialized() {
     if (uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok() != 1443) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
+    if (uniffi_scaas_sdk_checksum_method_op_deadline_blocking() != 1012) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
     if (uniffi_scaas_sdk_checksum_method_op_drop_unsent_blocking() != 51457) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
@@ -2546,6 +2549,12 @@ bool Op::bls_multi_pop_part_ok(const std::string &key_data, const BlsMultiPart &
         uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok,
         nullptr,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterString::lower(key_data), uniffi::FfiConverterTypeBlsMultiPart::lower(part)));
+}
+std::optional<uint64_t> Op::deadline_blocking(const std::string &op, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterOptionalUInt64::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_op_deadline_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterString::lower(op), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
 void Op::drop_unsent_blocking(const std::string &op, std::shared_ptr<CancelToken> cancel) {
     uniffi::rust_call(
@@ -8639,7 +8648,8 @@ Limits FfiConverterTypeLimits::read(RustStream &stream) {
         FfiConverterUInt64::read(stream),
         FfiConverterUInt32::read(stream),
         FfiConverterUInt64::read(stream),
-        FfiConverterSequenceTypeNativeCap::read(stream)
+        FfiConverterSequenceTypeNativeCap::read(stream),
+        FfiConverterUInt64::read(stream)
     };
 }
 
@@ -8655,6 +8665,7 @@ void FfiConverterTypeLimits::write(RustStream &stream, const Limits &val) {
     FfiConverterUInt32::write(stream, val.event_queue);
     FfiConverterUInt64::write(stream, val.state_retention_secs);
     FfiConverterSequenceTypeNativeCap::write(stream, val.max_native_cost);
+    FfiConverterUInt64::write(stream, val.verdict_margin_secs);
 }
 
 uint64_t FfiConverterTypeLimits::allocation_size(const Limits &val) {
@@ -8670,7 +8681,8 @@ uint64_t FfiConverterTypeLimits::allocation_size(const Limits &val) {
         FfiConverterUInt64::allocation_size(val.max_valid_secs) +
         FfiConverterUInt32::allocation_size(val.event_queue) +
         FfiConverterUInt64::allocation_size(val.state_retention_secs) +
-        FfiConverterSequenceTypeNativeCap::allocation_size(val.max_native_cost);
+        FfiConverterSequenceTypeNativeCap::allocation_size(val.max_native_cost) +
+        FfiConverterUInt64::allocation_size(val.verdict_margin_secs);
     
 }
 
@@ -21495,9 +21507,12 @@ std::shared_ptr<SdkError> FfiConverterSdkError::read(RustStream &stream) {
         return std::make_shared<sdk_error::PublicWrapsUnfinished>(FfiConverterString::read(stream));
     
     case 111:
-        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::LaneCommitted>(FfiConverterString::read(stream));
     
     case 112:
+        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+    
+    case 113:
         return std::make_shared<sdk_error::Rpc>(FfiConverterString::read(stream));
     
     default:

@@ -556,6 +556,8 @@ pub(crate) struct Reads {
     nonce: Option<U256>,
     now: u64,
     quote: Option<super::quote::QuoteInputs>,
+    /// a confidential operation past its commitment point on this lane and nonce (OPL-0005): its struct and signed message
+    committed: Option<(String, Value)>,
 }
 
 impl Reads {
@@ -574,6 +576,10 @@ impl Reads {
         signer: &KeyRef,
         to: [u8; 20],
     ) -> Result<Self, SdkError> {
+        // a decrypting operation proves anew, so it is never the committed one again: refused before it decrypts
+        if self.committed.is_some() {
+            return Err(SdkError::LaneCommitted);
+        }
         let kind = super::quote::key_kind(sdk, signer, None).await?;
         self.quote = Some(super::quote::quote_inputs(sdk, chain, kind, Address::from(to)).await?);
         Ok(self)
@@ -645,11 +651,16 @@ impl Op {
             }
             None => None,
         };
+        let committed = match (lane, nonce) {
+            (Some(l), Some(n)) => super::submit::committed(sdk, chain, l, n).await?,
+            _ => None,
+        };
         let (_, now) = super::head(&pool).await?;
         Ok(Reads {
             nonce,
             now,
             quote: None,
+            committed,
         })
     }
 
@@ -707,6 +718,15 @@ impl Op {
             .get("message")
             .cloned()
             .ok_or(SdkError::Internal)?;
+        // OPL-0005: the lane and nonce are a committed operation's; only its own retry (the same message, T13b ruling 7) and a
+        // cancel (S3 §5) are built
+        if let Some((name, m)) = &r.committed {
+            let retry =
+                name == d.name && super::submit::retried(m) == super::submit::retried(&canonical);
+            if !retry && !d.name.contains("CancelNonce") {
+                return Err(SdkError::LaneCommitted);
+            }
+        }
         let id = hex(&td.digest()?);
         let env = envelope(&canonical).cloned().unwrap_or_default();
         let mode = env.get("mode").map(dec).transpose()?.unwrap_or_default();

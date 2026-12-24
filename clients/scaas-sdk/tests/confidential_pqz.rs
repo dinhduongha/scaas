@@ -667,6 +667,8 @@ async fn verdict_setup(
     let r = row("B:");
     pqz_state(&c, &ua_of(&s, &seed, 1).await, &r);
     name_verifier(&c, 7);
+    // a verdict is judged by the chain head's time (OPL-0003)
+    c.lock().unwrap().timestamp = now();
     (s, c, r["request"]["psid"].as_str().unwrap().to_string())
 }
 
@@ -687,7 +689,11 @@ async fn verdict_reads_are_plain() {
     pqz_state(&c, &ua_of(&s, &seed, 1).await, &r);
     name_verifier(&c, 7);
     let psid = r["request"]["psid"].as_str().unwrap().to_string();
-    c.lock().unwrap().verdict = Some((200, answer(&verdict_of(&psid), 7)));
+    {
+        let mut cc = c.lock().unwrap();
+        cc.timestamp = now();
+        cc.verdict = Some((200, answer(&verdict_of(&psid), 7)));
+    }
     let v = s.confidential().request_verdict(vreq()).await.unwrap();
     assert_eq!(v["pqzVerdict"]["pqzVerifierEpoch"], EPOCH);
 }
@@ -1158,6 +1164,12 @@ async fn debit_setup_l1(
     offchain: bool,
     l1: Option<scaas_sdk::L1Fee>,
 ) -> (Arc<Sdk>, String, Fake, W, W, Arc<MemoryStore>) {
+    let (c, pr) = debit_chain(offchain, l1).await;
+    debit_on(c, pr, offchain).await
+}
+
+/// [`debit_setup_l1`]'s fake and its chain profile.
+async fn debit_chain(offchain: bool, l1: Option<scaas_sdk::L1Fee>) -> (Fake, ChainProfile) {
     let c = fake();
     {
         let mut cc = c.lock().unwrap();
@@ -1208,6 +1220,15 @@ async fn debit_setup_l1(
             per_item: None,
         }],
     });
+    (c, pr)
+}
+
+/// [`debit_setup_l1`]'s SDK and holders on the fake `c`.
+async fn debit_on(
+    c: Fake,
+    pr: ChainProfile,
+    offchain: bool,
+) -> (Arc<Sdk>, String, Fake, W, W, Arc<MemoryStore>) {
     let (s, seed, store) = sdk_with(pr).await;
     let (a, b) = (ua_of(&s, &seed, 0).await, ua_of(&s, &seed, 1).await);
     pqz_state(&c, &a, &row("A v1"));
@@ -1250,7 +1271,8 @@ async fn debit_setup_l1(
 }
 
 /// Submits `p` through the gateway (NODE-GW-0008: a PQZ debit fits the job submission's body cap, P-T16-8); the job (`op`) the
-/// gateway received, equal to the operation's row in the store, its body within `OP_BODY_MAX`.
+/// gateway received, equal to the operation's row in the store, its body within `OP_BODY_MAX`. The lane's nonce then moves on,
+/// as once it landed: the next debit is prepared on it (OPL-0005).
 async fn relay(
     s: &Arc<Sdk>,
     c: &Fake,
@@ -1293,6 +1315,7 @@ async fn relay(
         body["op"], row["op_json"],
         "the row's job is what the gateway took"
     );
+    *c.lock().unwrap().nonces.entry(TOKEN.into()).or_insert(0) += 1;
     (op, body["op"].clone())
 }
 
@@ -1624,6 +1647,8 @@ async fn pqz_unshield_pairs() {
             (Some(hx(&b).as_str()), Some(to.as_str()), Some("7"), Some(2))
         );
         let (_, op) = relay(&s, &c, &store, p).await;
+        // the other debit's lane did not move (the fake holds one nonce for every lane)
+        c.lock().unwrap().nonces.insert(TOKEN.into(), 0);
         assert_eq!(op["entry"], serde_json::json!(DEBITS[4 + n]));
         pqz_auth_ok(&op, &d);
         if n == 1 {
@@ -2251,7 +2276,8 @@ async fn traced<T>(
     (r, trace(c), v)
 }
 
-/// The debit of op `op` (1 a single transfer, 7 an op 7, 2 an unshield, 3 an unshield-unwrap) of `amount` by B (to A).
+/// The debit of op `op` (1 a single transfer, 7 an op 7, 11 and 17 their compact forms, 2 an unshield, 3 an unshield-unwrap) of
+/// `amount` by B (to A).
 async fn debit(
     s: &Arc<Sdk>,
     seed: &str,
@@ -2279,8 +2305,12 @@ async fn debit(
             .await
         }
         1 => cf.prepare_pqz_transfer(transfer(seed, to, amount)).await,
-        7 => {
-            cf.prepare_pqz_transfer_multi(PqzTransferMulti {
+        11 => {
+            let t = transfer(seed, to, amount);
+            cf.prepare_pqz_transfer_compact(t).await
+        }
+        7 | 17 => {
+            let t = PqzTransferMulti {
                 signer: signer(seed, 1),
                 chain: "local".into(),
                 token: TOKEN.into(),
@@ -2294,8 +2324,11 @@ async fn debit(
                 decoy_fee: "0".into(),
                 valid_until_block: 1000,
                 envelope: env(),
-            })
-            .await
+            };
+            match op {
+                7 => cf.prepare_pqz_transfer_multi(t).await,
+                _ => cf.prepare_pqz_transfer_multi_compact(t).await,
+            }
         }
         _ => {
             cf.prepare_pqz_unshield(PqzUnshield {
@@ -2314,7 +2347,7 @@ async fn debit(
     }
 }
 
-/// X-PQZ-1 (P1): op 1, op 7, an unshield and an unshield-unwrap (core-l0 Fable D-8 / cx E-15) of an amount B holds (100 of
+/// X-PQZ-1 (P1; OPL-0007): each of the six debits (core-l0 Fable D-8 / cx E-15) of an amount B holds (100 of
 /// 257) and one it does not (258) make the same requests; the second is the facade's refusal. On a `PRECOMPILE` and on an
 /// `OFFCHAIN` token, where no verifier is asked in `prepare`.
 #[tokio::test(flavor = "multi_thread")]
@@ -2323,7 +2356,7 @@ async fn prepare_requests_equal_for_every_outcome() {
         let (s, seed, c, a, _, _) = debit_setup(offchain).await;
         // the pool's first contact (its chain pin) is a session's, not an operation's
         let _ = debit(&s, &seed, &a, 2, "258").await;
-        for op in [1u8, 7, 2, 3] {
+        for op in [1u8, 11, 7, 17, 2, 3] {
             let (ok, t_ok, v_ok) = traced(&c, debit(&s, &seed, &a, op, "100")).await;
             let (no, t_no, v_no) = traced(&c, debit(&s, &seed, &a, op, "258")).await;
             assert_eq!(
@@ -2350,7 +2383,7 @@ async fn prepare_requests_equal_for_every_outcome() {
 /// core-l0 G-1 (cx G-1 / cx D-1; ARCH-POS-0013): a covered debit's `prepare` and its review quotes on the gateway and the
 /// self-relay path, the holder leaving without confirming, make the same requests (chain, gateway, verifier) as an uncovered
 /// one's refused `prepare`: the quote of a decrypting operation reads nothing; `submit` checks after the holder confirms.
-/// Op 1, op 7, an unshield and an unshield-unwrap, on a `PRECOMPILE` and an `OFFCHAIN` token, and on `OpStack` and
+/// The six debits, on a `PRECOMPILE` and an `OFFCHAIN` token, and on `OpStack` and
 /// `InEstimate` chain profiles (the L1 figure computed locally from the probes `prepare` read).
 #[tokio::test(flavor = "multi_thread")]
 async fn review_quote_requests_equal_for_every_outcome() {
@@ -2365,7 +2398,7 @@ async fn review_quote_requests_equal_for_every_outcome() {
         let (s, seed, c, a, _, _) = debit_setup_l1(offchain, l1).await;
         // the pool's first contact (its chain pin) is a session's, not an operation's
         let _ = debit(&s, &seed, &a, 2, "258").await;
-        for op in [1u8, 7, 2, 3] {
+        for op in [1u8, 11, 7, 17, 2, 3] {
             let reviewed = async {
                 let p = debit(&s, &seed, &a, op, "100").await?;
                 let g = s.op().quote(p.clone(), SubmitPath::Gateway).await?;
@@ -2534,7 +2567,7 @@ async fn offchain_verdict_asked_at_submit() {
 
 // --- core-l0 D-1, E-1, G-1, G-4, G-5, cx G-2 / D-4: an `OFFCHAIN` debit written ahead, its verdict later ---
 
-/// The verifier of index 7 answering for one second only (`validUntil` = now + 1): a verdict that expires before a retry.
+/// The verifier of index 7 answering for 10 s past the margin only: a verdict that expires before a retry.
 fn short_answers(body: &Value) -> (u16, Value) {
     let (st, pr) = (
         unhex(body["statement"].as_str().unwrap()),
@@ -2542,7 +2575,7 @@ fn short_answers(body: &Value) -> (u16, Value) {
     );
     let m = serde_json::json!({"token": TOKEN, "chainId": CHAIN_ID, "proofSystemId": hx(&st[32..64]),
         "statementHash": hx(&keccak256(&st)), "proofHash": hx(&keccak256(&pr)), "pqzVerifierEpoch": EPOCH,
-        "validUntil": now() + 1});
+        "validUntil": now() + 190});
     (200, answer(&m, 7))
 }
 
@@ -2711,9 +2744,8 @@ async fn deferred_self_relay_takes_a_fresh_payer_nonce() {
     let op_a = s.op().submit(pa, qa).await.unwrap();
     assert_eq!(s.op().state(op_a.clone()).await.unwrap(), verdict_pending());
     c.lock().unwrap().verdict_fn = Some(verifier_answers);
-    let pb = debit(&s, &seed, &a, 1, "100").await.unwrap();
-    let qb = s.op().quote(pb.clone(), path()).await.unwrap();
-    let op_b = s.op().submit(pb, qb).await.unwrap();
+    // on another lane: on A's, B's write would end A (OPL-0005 (a))
+    let op_b = sent_on(&s, &seed, &a, "1", path()).await.unwrap();
     assert!(until(&c, |c| c.sent.len() == 1).await, "B broadcast");
     let mut b_sent = false;
     for _ in 0..100 {
@@ -2758,9 +2790,9 @@ async fn expired_verdict_fetched_again_gateway() {
     // its bytes may have reached a gateway (a 503): not a never-sent row
     assert_eq!(row_of(&store, &op).await.unwrap()["state"], "signed");
     assert_eq!(code(s.op().drop_unsent(op.clone()).await), "Argument");
-    tokio::time::sleep(std::time::Duration::from_millis(2100)).await;
     {
         let mut cc = c.lock().unwrap();
+        cc.timestamp += 60;
         cc.verdict_fn = Some(verifier_answers);
         cc.gw = fake_chain::Gw::Queue;
     }
@@ -2848,7 +2880,7 @@ async fn expired_verdict_fetched_again_self_relay() {
         st = s.op().state(op.clone()).await.unwrap();
     }
     assert_eq!(st, refused, "the first send's simulation refused it");
-    tokio::time::sleep(std::time::Duration::from_millis(2100)).await;
+    c.lock().unwrap().timestamp += 60;
     let before = row_of(&store, &op).await.unwrap();
     {
         let mut cc = c.lock().unwrap();
@@ -2857,7 +2889,7 @@ async fn expired_verdict_fetched_again_self_relay() {
     }
     let q2 = s
         .op()
-        .quote(debit(&s, &seed, &a, 1, "100").await.unwrap(), path())
+        .quote(on_lane(&s, &seed, &a, "1").await.unwrap(), path())
         .await
         .unwrap();
     s.op().resend(op.clone(), q2).await.unwrap();
@@ -2900,7 +2932,7 @@ async fn path_change_persists_the_quote() {
     let self_q = s
         .op()
         .quote(
-            debit(&s, &seed, &a, 1, "100").await.unwrap(),
+            on_lane(&s, &seed, &a, "1").await.unwrap(),
             scaas_sdk::op::SubmitPath::SelfRelay {
                 payer: payer_of(&seed),
             },
@@ -3012,7 +3044,11 @@ async fn pending_verdict_expiry_by_the_chain_head() {
     );
     assert!(until(&c, |c| c.bodies.len() == 1).await, "sent");
     // a head past the row's `validUntilBlock`: never sent
-    c.lock().unwrap().verdict_fn = None;
+    {
+        let mut cc = c.lock().unwrap();
+        cc.verdict_fn = None;
+        cc.nonces.insert(TOKEN.into(), 1); // the first landed
+    }
     let op2 = submit(0x30).await;
     c.lock().unwrap().verdict_fn = Some(verifier_answers);
     {
@@ -3232,4 +3268,432 @@ async fn pqz_audited_token_every_form() {
     })
     .await
     .unwrap();
+}
+
+// --- S3 (the confidential operation's lifecycle), OPL-0002 to OPL-0006, OPL-0008; PQZ pool L4 Tasks 2 to 4 ---
+
+/// The verifier of index 7 over the statement and proof it was sent, its verdict valid until `until`.
+fn answers_until(body: &Value, until: u64) -> (u16, Value) {
+    let (_, a) = verifier_answers(body);
+    let mut m = a["pqzVerdict"].clone();
+    m["validUntil"] = serde_json::json!(until);
+    (200, answer(&m, 7))
+}
+
+/// A verdict of the verifier for 3000 s of the device's clock.
+fn long_answers(body: &Value) -> (u16, Value) {
+    answers_until(body, now() + 3000)
+}
+
+fn no_verifier(c: &Fake) {
+    let mut cc = c.lock().unwrap();
+    (cc.verdict_fn, cc.verdict) = (None, None);
+}
+
+const GATEWAY: scaas_sdk::op::SubmitPath = scaas_sdk::op::SubmitPath::Gateway;
+
+/// A debit of 100 by B on lane `batch`.
+async fn on_lane(
+    s: &Arc<Sdk>,
+    seed: &str,
+    to: &W,
+    batch: &str,
+) -> Result<Arc<scaas_sdk::op::Prepared>, SdkError> {
+    let mut t = transfer(seed, to, "100");
+    t.batch = batch.into();
+    s.confidential().prepare_pqz_transfer(t).await
+}
+
+/// [`on_lane`] submitted on `path`: its id.
+async fn sent_on(
+    s: &Arc<Sdk>,
+    seed: &str,
+    to: &W,
+    batch: &str,
+    path: scaas_sdk::op::SubmitPath,
+) -> Result<String, SdkError> {
+    let p = on_lane(s, seed, to, batch).await?;
+    let q = s.op().quote(p.clone(), path).await?;
+    s.op().submit(p, q).await
+}
+
+/// Waits until `op`'s row holds the state `state` and the detail `detail`; the row.
+async fn row_at(store: &Arc<MemoryStore>, op: &str, state: &str, detail: &str) -> Value {
+    let mut last = Value::Null;
+    for _ in 0..100 {
+        last = row_of(store, op).await.unwrap_or_default();
+        if last["state"] == state && last["detail"] == detail {
+            return last;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!(
+        "{op} never {state}/{detail}: {}/{}",
+        last["state"], last["detail"]
+    )
+}
+
+/// OPL-0003: the device's clock is behind the chain's: a verdict past the head's time, though not past the device's, is asked
+/// again and never sent.
+#[tokio::test(flavor = "multi_thread")]
+async fn verdict_judged_by_the_head_time_device_behind() {
+    let (s, seed, c, a, _, _) = debit_setup(true).await;
+    c.lock().unwrap().gw = fake_chain::Gw::Down;
+    sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+    assert!(until(&c, |c| c.bodies.len() == 1).await, "the first tried");
+    {
+        let mut cc = c.lock().unwrap();
+        // `verifier_answers` gives 600 s of the device's clock
+        cc.timestamp = now() + 700;
+        cc.verdict_fn = Some(long_answers);
+        cc.gw = fake_chain::Gw::Queue;
+    }
+    assert_eq!(s.op().resume().await.unwrap(), 1);
+    assert!(until(&c, |c| c.bodies.len() == 2).await, "sent");
+    let cc = c.lock().unwrap();
+    assert_eq!(cc.verdict_bodies.len(), 2, "asked again");
+    let body: Value = serde_json::from_str(&cc.bodies[1]).unwrap();
+    let until = body["op"]["args"]["pqz_verdict"]["validUntil"].to_string();
+    let until: u64 = until.trim_matches('"').parse().unwrap();
+    assert!(until > cc.timestamp, "the verdict sent holds on the chain");
+}
+
+/// OPL-0003: the device's clock is ahead: a verdict past it that still holds on the chain is attached and not asked again.
+#[tokio::test(flavor = "multi_thread")]
+async fn verdict_judged_by_the_head_time_device_ahead() {
+    let (s, seed, c, a, _, _) = debit_setup(true).await;
+    {
+        let mut cc = c.lock().unwrap();
+        cc.timestamp = now() - 1000;
+        cc.verdict_fn = Some(|b| answers_until(b, now() - 500));
+        cc.gw = fake_chain::Gw::Down;
+    }
+    let op = sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+    assert_eq!(s.op().refusal(op).await.unwrap(), None, "attached");
+    assert!(until(&c, |c| c.bodies.len() == 1).await, "the first tried");
+    c.lock().unwrap().gw = fake_chain::Gw::Queue;
+    assert_eq!(s.op().resume().await.unwrap(), 1);
+    assert!(until(&c, |c| c.bodies.len() == 2).await, "sent");
+    assert_eq!(c.lock().unwrap().verdict_bodies.len(), 1, "no needless ask");
+}
+
+/// OPL-0003: a verdict holds from the head's time plus the margin (180 s) on: one second less is refused.
+#[tokio::test(flavor = "multi_thread")]
+async fn margin_added_to_the_head_time() {
+    static HEAD: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let head = now();
+    HEAD.store(head, std::sync::atomic::Ordering::SeqCst);
+    let at = || HEAD.load(std::sync::atomic::Ordering::SeqCst);
+    let (s, seed, c, a, _, _) = debit_setup(true).await;
+    {
+        let mut cc = c.lock().unwrap();
+        cc.timestamp = at();
+        cc.gw = fake_chain::Gw::Down;
+        cc.verdict_fn = Some(|b| {
+            let head = HEAD.load(std::sync::atomic::Ordering::SeqCst);
+            answers_until(b, head + 180)
+        });
+    }
+    let op = sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+    assert_eq!(s.op().refusal(op).await.unwrap(), None, "at the margin");
+    assert!(until(&c, |c| c.bodies.len() == 1).await, "sent");
+    // attached: one second of the chain later the same verdict no longer holds, and the same answer is refused
+    c.lock().unwrap().timestamp = head + 1;
+    assert_eq!(s.op().resume().await.unwrap(), 0, "one second below it");
+    let cc = c.lock().unwrap();
+    assert_eq!((cc.verdict_bodies.len(), cc.bodies.len()), (2, 1));
+}
+
+/// OPL-0004: after every attach the row's stored payer transaction is the one over the row's calldata: the first, one after an
+/// expired verdict, a path change; a row moved to the gateways whose verdict is attached again keeps no transaction.
+#[tokio::test(flavor = "multi_thread")]
+async fn stored_payer_tx_calldata_equals_the_rows_after_each_attach() {
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    let own = || scaas_sdk::op::SubmitPath::SelfRelay {
+        payer: payer_of(&seed),
+    };
+    let holds = |r: &Value| {
+        let data = r["calldata"].as_str().unwrap().trim_start_matches("0x");
+        r["raw"].as_str().unwrap().contains(data)
+    };
+    let gas = c.lock().unwrap().gas;
+    c.lock().unwrap().gas = 1 << 40;
+    // the quotes of a debit on a lane of its own
+    let quote = |path| {
+        let (s, seed) = (s.clone(), seed.clone());
+        async move {
+            let p = on_lane(&s, &seed, &a, "8").await.unwrap();
+            s.op().quote(p, path).await.unwrap()
+        }
+    };
+    let (again, to_gateway) = (quote(own()).await, quote(GATEWAY).await);
+    let op = sent_on(&s, &seed, &a, "0", own()).await.unwrap();
+    let first = row_at(&store, &op, "signed", "SimRefused").await;
+    assert!(holds(&first), "the first attach");
+    let chain_time = now() + 700;
+    {
+        let mut cc = c.lock().unwrap();
+        cc.timestamp = chain_time;
+        cc.verdict_fn = Some(|b| answers_until(b, now() + 1000));
+        cc.gas = gas;
+    }
+    s.op().resend(op.clone(), again).await.unwrap();
+    let second = row_of(&store, &op).await.unwrap();
+    assert_ne!(second["calldata"], first["calldata"], "attached again");
+    assert!(holds(&second), "after an expired verdict");
+    // to the gateways, the verdict expired again: the calldata is new, the old transaction is not kept
+    c.lock().unwrap().timestamp = chain_time + 400;
+    c.lock().unwrap().verdict_fn = Some(long_answers);
+    s.op().resend(op.clone(), to_gateway).await.unwrap();
+    let third = row_of(&store, &op).await.unwrap();
+    assert_ne!(third["calldata"], second["calldata"], "attached again");
+    assert!(third["raw"].is_null() && third["tx_id"].is_null());
+    // a gateway row moved to a payer
+    let moved = sent_on(&s, &seed, &a, "1", GATEWAY).await.unwrap();
+    row_at(&store, &moved, "sent", "Queued").await;
+    let q = quote(own()).await;
+    s.op().resend(moved.clone(), q).await.unwrap();
+    assert!(holds(&row_of(&store, &moved).await.unwrap()), "path change");
+}
+
+/// OPL-0005 (a): B on the lane and nonce of the Pending row A removes A in the write that stores B; A is never sent. The
+/// control: a Pending row of another lane is kept.
+#[tokio::test(flavor = "multi_thread")]
+async fn submit_removes_the_pending_row_of_its_lane_and_nonce() {
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    no_verifier(&c);
+    let first = sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+    let other = sent_on(&s, &seed, &a, "1", GATEWAY).await.unwrap();
+    let second = sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+    assert!(row_of(&store, &first).await.is_none(), "A removed");
+    assert_eq!(code(s.op().state(first).await), "Argument");
+    for op in [&other, &second] {
+        assert_eq!(s.op().state(op.clone()).await.unwrap(), verdict_pending());
+    }
+    c.lock().unwrap().verdict_fn = Some(verifier_answers);
+    assert_eq!(s.op().resume().await.unwrap(), 2, "the lane's one row each");
+    assert!(until(&c, |c| c.bodies.len() == 2).await, "sent");
+}
+
+/// OPL-0005 (a): a `resume` that holds a Pending row while its verdict is asked neither writes nor sends it once a
+/// `drop_unsent` removed it, and a self-relay's payer nonce it took is given back.
+#[tokio::test(flavor = "multi_thread")]
+async fn resume_holding_a_removed_row_neither_writes_nor_sends() {
+    static ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    fn slow(b: &Value) -> (u16, Value) {
+        ASKED.store(true, std::sync::atomic::Ordering::SeqCst);
+        std::thread::sleep(std::time::Duration::from_millis(700));
+        verifier_answers(b)
+    }
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    let own = || scaas_sdk::op::SubmitPath::SelfRelay {
+        payer: payer_of(&seed),
+    };
+    no_verifier(&c);
+    let op = sent_on(&s, &seed, &a, "0", own()).await.unwrap();
+    c.lock().unwrap().verdict_fn = Some(slow);
+    let s2 = s.clone();
+    let resumed = tokio::spawn(async move { s2.op().resume().await });
+    while !ASKED.load(std::sync::atomic::Ordering::SeqCst) {
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    s.op().drop_unsent(op.clone()).await.unwrap();
+    assert_eq!(resumed.await.unwrap().unwrap(), 0, "nothing sent");
+    assert!(row_of(&store, &op).await.is_none(), "not written again");
+    assert!(c.lock().unwrap().sent.is_empty());
+    // the control, and the payer's nonce: the next debit takes nonce 0, no gap behind the row that was dropped
+    c.lock().unwrap().verdict_fn = Some(verifier_answers);
+    sent_on(&s, &seed, &a, "0", own()).await.unwrap();
+    assert!(until(&c, |c| c.sent.len() == 1).await, "the control sent");
+    assert_eq!(tx_nonces(&c), vec![0]);
+}
+
+/// OPL-0005: from its commitment point until a chain fact ends an operation, no other is prepared on its lane and nonce, on a
+/// `PRECOMPILE` and an `OFFCHAIN` token; another lane is free, and the lane is once the nonce moved.
+#[tokio::test(flavor = "multi_thread")]
+async fn prepare_on_a_committed_lane_and_nonce_refused() {
+    for offchain in [false, true] {
+        let (s, seed, c, a, _, store) = debit_setup(offchain).await;
+        let on = |batch| on_lane(&s, &seed, &a, batch);
+        let op = sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+        row_at(&store, &op, "sent", "Queued").await;
+        assert_eq!(code(on("0").await), "LaneCommitted", "{offchain}");
+        assert_eq!(code(on("1").await), "Ok", "another lane: {offchain}");
+        c.lock().unwrap().nonces.insert(TOKEN.into(), 1);
+        assert_eq!(code(on("0").await), "Ok", "the nonce moved: {offchain}");
+    }
+}
+
+/// A store over `inner` whose writes of `sdk.state` that would hold `cut` fail: the SDK stopped before that write.
+struct Cut {
+    inner: Arc<MemoryStore>,
+    cut: &'static str,
+}
+
+#[async_trait::async_trait]
+impl scaas_sdk::vault::SecureStore for Cut {
+    async fn get(
+        &self,
+        n: String,
+        r: String,
+    ) -> Result<Option<scaas_sdk::vault::StoredItem>, scaas_sdk::vault::StoreError> {
+        self.inner.get(n, r).await
+    }
+    async fn put_if(
+        &self,
+        n: String,
+        prev: Option<u64>,
+        b: Vec<u8>,
+        p: scaas_sdk::vault::StorePolicy,
+    ) -> Result<(), scaas_sdk::vault::StoreError> {
+        if n == "sdk.state" && String::from_utf8_lossy(&b).contains(self.cut) {
+            return Err(scaas_sdk::vault::StoreError::Io);
+        }
+        self.inner.put_if(n, prev, b, p).await
+    }
+    async fn delete(&self, n: String) -> Result<(), scaas_sdk::vault::StoreError> {
+        self.inner.delete(n).await
+    }
+    async fn lock(
+        &self,
+        n: String,
+    ) -> Result<Arc<scaas_sdk::vault::StoreLock>, scaas_sdk::vault::StoreError> {
+        self.inner.lock(n).await
+    }
+}
+
+/// [`debit_setup`] of an `OFFCHAIN` token with a second `Sdk` over its store, whose writes of `sdk.state` that would hold `cut`
+/// fail: `(the first, the second, the seed, the fake, A, the store)`.
+async fn cut_setup(cut: &'static str) -> (Arc<Sdk>, Arc<Sdk>, String, Fake, W, Arc<MemoryStore>) {
+    let (c, pr) = debit_chain(true, None).await;
+    let (s, seed, c, a, _, store) = debit_on(c, pr.clone(), true).await;
+    let second = Sdk::open(SdkConfig {
+        chain_profiles: vec![pr],
+        store: Arc::new(Cut {
+            inner: store.clone(),
+            cut,
+        }),
+        authenticator: None,
+        rp_id: None,
+        runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+        limits: Limits::default(),
+        clock: None,
+        gas_tables: vec![],
+    })
+    .await
+    .unwrap();
+    let pass = SecretBytes::from_zeroizing(Zeroizing::new(PASS.as_bytes().to_vec())).unwrap();
+    second
+        .vault()
+        .unlock(
+            seed.clone(),
+            scaas_sdk::vault::Unlock::Passphrase(Arc::new(pass)),
+        )
+        .await
+        .unwrap();
+    (s, second, seed, c, a, store)
+}
+
+/// OPL-0006, the crash table's row "before the write ahead": nothing on disk, nothing left the SDK, nothing to resume.
+#[tokio::test(flavor = "multi_thread")]
+async fn stop_before_the_write_ahead() {
+    let (s, cut, seed, c, a, store) = cut_setup("\"signed\"").await;
+    assert_eq!(
+        code(sent_on(&cut, &seed, &a, "0", GATEWAY).await),
+        "VaultIo"
+    );
+    assert!(rows(&store).await.is_empty());
+    assert_eq!(s.op().resume().await.unwrap(), 0);
+    let cc = c.lock().unwrap();
+    assert_eq!((cc.verdict_bodies.len(), cc.bodies.len()), (0, 0));
+}
+
+/// OPL-0006, the row "after the attach in memory, before the row is written again": Pending on disk, nothing sent, the id
+/// answered; the next `resume` asks the same request again, attaches and sends.
+#[tokio::test(flavor = "multi_thread")]
+async fn stop_after_the_attach_in_memory() {
+    let (s, cut, seed, c, a, store) = cut_setup("\"attached\"").await;
+    let op = sent_on(&cut, &seed, &a, "0", GATEWAY).await.unwrap();
+    assert_eq!(cut.op().state(op.clone()).await.unwrap(), verdict_pending());
+    let row = row_of(&store, &op).await.unwrap();
+    assert!(row["verdict"].get("attached").is_none(), "Pending on disk");
+    assert_eq!(c.lock().unwrap().bodies.len(), 0, "nothing sent");
+    drop(cut);
+    assert_eq!(s.op().resume().await.unwrap(), 1);
+    row_at(&store, &op, "sent", "Queued").await;
+    let cc = c.lock().unwrap();
+    assert_eq!(cc.verdict_bodies.len(), 2);
+    assert_eq!(cc.verdict_bodies[0], cc.verdict_bodies[1], "the same ask");
+    assert_eq!(cc.bodies.len(), 1);
+}
+
+/// OPL-0006, the rows "after a send, before the row is written `sent`" (Ready on disk: the next `resume` sends the same bytes
+/// once more, no verdict asked) and "after the row is written `sent`" (the `resume` after it sends nothing).
+#[tokio::test(flavor = "multi_thread")]
+async fn stop_after_a_send_before_the_sent_write() {
+    let (s, cut, seed, c, a, store) = cut_setup("\"state\":\"sent\"").await;
+    let op = sent_on(&cut, &seed, &a, "0", GATEWAY).await.unwrap();
+    assert!(until(&c, |c| c.bodies.len() == 1).await, "sent once");
+    let row = row_of(&store, &op).await.unwrap();
+    assert_eq!(row["state"], "signed", "Ready on disk");
+    assert!(row["verdict"].get("attached").is_some());
+    drop(cut);
+    assert_eq!(s.op().resume().await.unwrap(), 1);
+    row_at(&store, &op, "sent", "Queued").await;
+    assert_eq!(s.op().resume().await.unwrap(), 0, "sent: not again");
+    let cc = c.lock().unwrap();
+    assert_eq!(cc.verdict_bodies.len(), 1);
+    assert_eq!(cc.bodies.len(), 2);
+    assert_eq!(cc.bodies[0], cc.bodies[1], "the same bytes");
+}
+
+/// OPL-0008: `resume` records why a Ready row's expired verdict was not renewed; the row stays Ready, nothing is sent; the
+/// reason goes once a verdict is attached again.
+#[tokio::test(flavor = "multi_thread")]
+async fn ready_row_refused_renewal_records_its_reason() {
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    c.lock().unwrap().gw = fake_chain::Gw::Down;
+    let op = sent_on(&s, &seed, &a, "0", GATEWAY).await.unwrap();
+    assert!(until(&c, |c| c.bodies.len() == 1).await, "the first tried");
+    assert_eq!(s.op().refusal(op.clone()).await.unwrap(), None);
+    no_verifier(&c);
+    c.lock().unwrap().timestamp = now() + 700;
+    assert_eq!(s.op().resume().await.unwrap(), 0, "not sent");
+    let row = row_of(&store, &op).await.unwrap();
+    assert_eq!(
+        (&row["state"], &row["detail"]),
+        (&"signed".into(), &"Signed".into())
+    );
+    assert!(row["verdict"].get("attached").is_some(), "still Ready");
+    let why = s.op().refusal(op.clone()).await.unwrap();
+    assert_eq!(why.as_deref(), Some("VerdictRefused"));
+    {
+        let mut cc = c.lock().unwrap();
+        cc.verdict_fn = Some(long_answers);
+        cc.gw = fake_chain::Gw::Queue;
+    }
+    assert_eq!(s.op().resume().await.unwrap(), 1);
+    row_at(&store, &op, "sent", "Queued").await;
+    assert_eq!(s.op().refusal(op).await.unwrap(), None, "no stale reason");
+}
+
+/// OPL-0008: a Pending row's public state: `VerdictPending` (nothing that can land it left) from its first write on, the
+/// reason, the deadline, and `drop_unsent` ends it.
+#[tokio::test(flavor = "multi_thread")]
+async fn pending_state_names_drop_unsent_and_deadline() {
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    no_verifier(&c);
+    let mut t = transfer(&seed, &a, "100");
+    let deadline = t.envelope.valid_until - 7;
+    t.envelope.valid_until = deadline;
+    let p = s.confidential().prepare_pqz_transfer(t).await.unwrap();
+    let q = s.op().quote(p.clone(), GATEWAY).await.unwrap();
+    let op = s.op().submit(p, q).await.unwrap();
+    assert_eq!(s.op().state(op.clone()).await.unwrap(), verdict_pending());
+    let why = s.op().refusal(op.clone()).await.unwrap();
+    assert_eq!(why.as_deref(), Some("VerdictRefused"));
+    assert_eq!(s.op().deadline(op.clone()).await.unwrap(), Some(deadline));
+    s.op().drop_unsent(op.clone()).await.unwrap();
+    assert!(row_of(&store, &op).await.is_none());
+    assert_eq!(code(s.op().deadline(op).await), "Argument");
 }

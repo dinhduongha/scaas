@@ -109,6 +109,33 @@ impl Row {
             "landed" | "reverted" | "consumed" | "expired"
         )
     }
+
+    /// Pending (S3 §3): an `OFFCHAIN` debit written ahead with no verdict attached; no signed byte has left the SDK.
+    pub(crate) fn pending(&self) -> bool {
+        self.state == "signed"
+            && self
+                .verdict
+                .as_ref()
+                .is_some_and(|v| v.get("attached").is_none())
+    }
+
+    /// Whether `self` and `o` are on one lane and nonce (OPL-0005): what the nonce view is read with, the chain, the contract,
+    /// `from`, `batch` and `target`. A row without a lane is on none.
+    fn same_nonce(&self, o: &Row) -> bool {
+        !self.from.is_empty()
+            && self.chain == o.chain
+            && self.contract.eq_ignore_ascii_case(&o.contract)
+            && self.from.eq_ignore_ascii_case(&o.from)
+            && self.batch == o.batch
+            && self.nonce == o.nonce
+            && target(&self.message) == target(&o.message)
+    }
+}
+
+/// A governance message's `target`, part of its lane.
+fn target(message: &Value) -> Option<String> {
+    let t = message.get("target").and_then(Value::as_str)?;
+    Some(t.to_ascii_lowercase())
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -173,9 +200,34 @@ pub(crate) async fn put(sdk: &Sdk, row: &Row) -> Result<(), SdkError> {
     .await
 }
 
-/// Removes the row of `op` (core-l0 G-1: [`super::Op::drop_unsent`] of a row whose signed bytes never left the SDK).
-pub(crate) async fn remove(sdk: &Sdk, op: &str) -> Result<(), SdkError> {
-    update(sdk, |st| st.ops.retain(|r| r.op != op)).await
+/// [`put`] of a new operation's row: the Pending rows of its lane and nonce are removed in the same write (OPL-0005 (a)).
+pub(crate) async fn put_new(sdk: &Sdk, row: &Row) -> Result<(), SdkError> {
+    update(sdk, |st| {
+        st.ops
+            .retain(|r| r.op != row.op && !(r.pending() && r.same_nonce(row)));
+        st.ops.push(row.clone());
+    })
+    .await
+}
+
+/// Writes `row` over the row of its `op` if the store still holds one, and says whether it did (OPL-0005 (a): a call that held a
+/// removed row in memory neither writes nor sends it).
+pub(crate) async fn put_held(sdk: &Sdk, row: &Row) -> Result<bool, SdkError> {
+    let done = update_if(sdk, |st| {
+        *st.ops.iter_mut().find(|r| r.op == row.op)? = row.clone();
+        Some(())
+    });
+    Ok(done.await?.is_some())
+}
+
+/// Removes the row of `op` if it is Pending now (core-l0 G-1: [`super::Op::drop_unsent`]); whether it was.
+pub(crate) async fn drop_pending(sdk: &Sdk, op: &str) -> Result<bool, SdkError> {
+    let done = update_if(sdk, |st| {
+        let at = st.ops.iter().position(|r| r.op == op && r.pending())?;
+        st.ops.remove(at);
+        Some(())
+    });
+    Ok(done.await?.is_some())
 }
 
 /// The watch's cursor `key` (the last block read), if written.
@@ -217,10 +269,24 @@ pub(crate) async fn rev(sdk: &Sdk) -> Result<u64, SdkError> {
 /// One read-modify-write of the state under the lock at the read `rev`; the SDK notes the `rev` it wrote, so its own write is
 /// no `StateChanged`.
 async fn update(sdk: &Sdk, f: impl Fn(&mut State)) -> Result<(), SdkError> {
+    let all = |st: &mut State| {
+        f(st);
+        Some(())
+    };
+    update_if(sdk, all).await.map(drop)
+}
+
+/// [`update`] by an `f` that answers `None` where nothing is to be written.
+async fn update_if<T>(
+    sdk: &Sdk,
+    f: impl Fn(&mut State) -> Option<T>,
+) -> Result<Option<T>, SdkError> {
     for _ in 0..TRIES {
         let _lock = sdk.store.lock(STATE.into()).await.map_err(io)?;
         let (rev, mut st) = load(sdk).await?;
-        f(&mut st);
+        let Some(out) = f(&mut st) else {
+            return Ok(None);
+        };
         let (now, keep) = (sdk.now(), sdk.limits.state_retention_secs);
         st.ops
             .retain(|r| !r.terminal() || r.ended_at.is_none_or(|e| e.saturating_add(keep) > now));
@@ -239,9 +305,9 @@ async fn update(sdk: &Sdk, f: impl Fn(&mut State)) -> Result<(), SdkError> {
                 // the watch's own write is no `StateChanged` (EVM's poll; a build without `evm` polls nothing)
                 #[cfg(feature = "evm")]
                 sdk.note_state_rev(rev, st.rev);
-                return Ok(());
+                return Ok(Some(out));
             }
-            r => return r.map_err(io),
+            Err(e) => return Err(io(e)),
         }
     }
     Err(SdkError::StoreConflict)

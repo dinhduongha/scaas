@@ -5005,6 +5005,8 @@ public protocol OpProtocol: AnyObject, Sendable {
      */
     func blsMultiPopPartOk(keyData: String, part: BlsMultiPart)  -> Bool
     
+    func deadline(op: String) async throws  -> UInt64?
+    
     func dropUnsent(op: String) async throws 
     
     func followImported(op: String) async throws 
@@ -5147,6 +5149,23 @@ open func blsMultiPopPartOk(keyData: String, part: BlsMultiPart) -> Bool  {
         FfiConverterTypeBlsMultiPart_lower(part),$0
     )
 })
+}
+    
+open func deadline(op: String)async throws  -> UInt64?  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_op_deadline(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(op)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterOptionUInt64.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
 }
     
 open func dropUnsent(op: String)async throws   {
@@ -13775,6 +13794,11 @@ public struct Limits: Equatable, Hashable {
      * spends nothing natively (`FeeAboveCap`: fail closed). EVM's self-relay keeps `max_cost`
      */
     public var maxNativeCost: [NativeCap]
+    /**
+     * how long past the chain head's time a PQZ verdict must still be valid to be attached or sent, in seconds (OPL-0003;
+     * owner 2026-12-09, default 180): the block that includes the transaction is later than the head
+     */
+    public var verdictMarginSecs: UInt64
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -13811,7 +13835,11 @@ public struct Limits: Equatable, Hashable {
          * the most a family's native transaction may cost its payer, per chain profile, as a decimal string in the chain's
          * smallest unit (spec §27.5 (e): fee + storage + forward; plan T41): never from an endpoint. A chain without its row
          * spends nothing natively (`FeeAboveCap`: fail closed). EVM's self-relay keeps `max_cost`
-         */maxNativeCost: [NativeCap]) {
+         */maxNativeCost: [NativeCap], 
+        /**
+         * how long past the chain head's time a PQZ verdict must still be valid to be attached or sent, in seconds (OPL-0003;
+         * owner 2026-12-09, default 180): the block that includes the transaction is later than the head
+         */verdictMarginSecs: UInt64) {
         self.maxFeePerGas = maxFeePerGas
         self.maxGas = maxGas
         self.maxRegularGas = maxRegularGas
@@ -13823,6 +13851,7 @@ public struct Limits: Equatable, Hashable {
         self.eventQueue = eventQueue
         self.stateRetentionSecs = stateRetentionSecs
         self.maxNativeCost = maxNativeCost
+        self.verdictMarginSecs = verdictMarginSecs
     }
 
     
@@ -13851,7 +13880,8 @@ public struct FfiConverterTypeLimits: FfiConverterRustBuffer {
                 maxValidSecs: FfiConverterUInt64.read(from: &buf), 
                 eventQueue: FfiConverterUInt32.read(from: &buf), 
                 stateRetentionSecs: FfiConverterUInt64.read(from: &buf), 
-                maxNativeCost: FfiConverterSequenceTypeNativeCap.read(from: &buf)
+                maxNativeCost: FfiConverterSequenceTypeNativeCap.read(from: &buf), 
+                verdictMarginSecs: FfiConverterUInt64.read(from: &buf)
         )
     }
 
@@ -13867,6 +13897,7 @@ public struct FfiConverterTypeLimits: FfiConverterRustBuffer {
         FfiConverterUInt32.write(value.eventQueue, into: &buf)
         FfiConverterUInt64.write(value.stateRetentionSecs, into: &buf)
         FfiConverterSequenceTypeNativeCap.write(value.maxNativeCost, into: &buf)
+        FfiConverterUInt64.write(value.verdictMarginSecs, into: &buf)
     }
 }
 
@@ -32348,6 +32379,13 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     case PublicWrapsUnfinished(message: String)
     
     /**
+     * a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
+     * may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
+     * lane's nonce ends it
+     */
+    case LaneCommitted(message: String)
+    
+    /**
      * A `scaas-ua` wallet error, by its own code.
      */
     case Ua(message: String)
@@ -32826,11 +32864,15 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 111: return .Ua(
+        case 111: return .LaneCommitted(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 112: return .Rpc(
+        case 112: return .Ua(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 113: return .Rpc(
             message: try FfiConverterString.read(from: &buf)
         )
         
@@ -33065,10 +33107,12 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(109))
         case .PublicWrapsUnfinished(_ /* message is ignored*/):
             writeInt(&buf, Int32(110))
-        case .Ua(_ /* message is ignored*/):
+        case .LaneCommitted(_ /* message is ignored*/):
             writeInt(&buf, Int32(111))
-        case .Rpc(_ /* message is ignored*/):
+        case .Ua(_ /* message is ignored*/):
             writeInt(&buf, Int32(112))
+        case .Rpc(_ /* message is ignored*/):
+            writeInt(&buf, Int32(113))
 
         
         }
@@ -37323,6 +37367,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok() != 1443) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_op_deadline() != 48115) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_op_drop_unsent() != 14593) {

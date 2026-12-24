@@ -194,6 +194,8 @@ fn profile_codes_appended() {
         // public wraps plan A8 (PWR-0015, PWR-0005)
         "UnderlyingFeeOnTop",
         "PublicWrapsUnfinished",
+        // OPL-0005 (PQZ pool L4 Task 4)
+        "LaneCommitted",
     ];
     let at = OWN_CODES.iter().position(|c| *c == "Cancelled").unwrap();
     assert_eq!(&OWN_CODES[at + 1..], &new[..]);

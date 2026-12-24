@@ -219,6 +219,10 @@ own_codes! {
     /// public wraps (PWR-0005): a send reverted and the next simulation is not complete, three sends left something to make, or a
     /// receipt did not come; the next call reads what landed
     PublicWrapsUnfinished,
+    /// a prepare on the lane and nonce of a confidential operation past its commitment point (its signed bytes left the SDK, or
+    /// may have; OPL-0005): held until a chain fact ends that operation. Another `batch` is another lane; a cancel of the
+    /// lane's nonce ends it
+    LaneCommitted,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).

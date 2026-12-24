@@ -10,7 +10,9 @@
 //! its verdict request, which stays on the row: its verdict is asked after the write and attached before any send. A verdict
 //! refused or unreachable is no `submit` error: `submit` answers the row's id, its state `InFlight { VerdictPending }` and
 //! `Op::refusal` the reason, nothing has left the SDK; `resume` and `resend` ask again (an explicit `resend` that still gets
-//! none is `VerdictRefused`), `Op::drop_unsent` ends it. Before each send an attached verdict past its `validUntil` or of
+//! none is `VerdictRefused`), `Op::drop_unsent` ends it, and so does the write of another operation on its lane and nonce
+//! (OPL-0005 (a)): a call that held the row in memory then neither writes nor sends it. Before each send an attached verdict
+//! whose `validUntil` is before the chain head's time plus `Limits::verdict_margin_secs` (OPL-0003) or of
 //! another epoch than the token's is asked again and attached, with no new holder signature; a self-relay's transaction is
 //! signed at each attach over the new calldata, its payer nonce taken fresh. A row waiting for its verdict keeps its path.
 use super::prepared::{envelope, Prepared};
@@ -319,7 +321,7 @@ pub(crate) fn take(sdk: &Sdk, p: &Arc<Prepared>) -> Result<(), SdkError> {
 }
 
 /// The message without its `validUntil` (the envelope's, or its `payment`'s): what a retry repeats.
-fn retried(m: &Value) -> Value {
+pub(crate) fn retried(m: &Value) -> Value {
     let mut m = m.clone();
     if let Some(o) = m.as_object_mut() {
         o.remove("validUntil");
@@ -355,6 +357,47 @@ async fn earlier_on_lane(sdk: &Arc<Sdk>, p: &Prepared) -> Result<Option<String>,
         let op = Op { sdk: sdk.clone() };
         if !matches!(op.state(row.op.clone()).await?, OpState::Expired { .. }) {
             return Ok(Some(row.op));
+        }
+    }
+    Ok(None)
+}
+
+/// The entries of S3 §2's classes (by prefix): the debits of both families, and the confidential calls without a proof.
+const CONFIDENTIAL: [&str; 6] = [
+    "mtxConfidential",
+    "mtxUnshield",
+    "mtxShield",
+    "mtxWrapShield",
+    "mtxRollOver",
+    "mtxPrepareAcc",
+];
+
+/// OPL-0005: the confidential operation past its commitment point on `lane` and `nonce` that no chain fact has ended (followed
+/// once, as [`earlier_on_lane`] does): its struct and message. A Pending row holds nothing.
+pub(crate) async fn committed(
+    sdk: &Arc<Sdk>,
+    chain: &str,
+    (contract, from, batch, target): super::prepared::Lane<'_>,
+    nonce: U256,
+) -> Result<Option<(String, Value)>, SdkError> {
+    let (contract, from) = (hex(&contract), hex(from));
+    let (batch, nonce) = (batch.to_string(), nonce.to_string());
+    for row in state::rows(sdk).await? {
+        let held = CONFIDENTIAL.iter().any(|e| row.entry.starts_with(e))
+            && !row.terminal()
+            && !row.pending()
+            && row.chain == chain
+            && row.contract.eq_ignore_ascii_case(&contract)
+            && row.from.eq_ignore_ascii_case(&from)
+            && row.batch == batch
+            && row.nonce == nonce
+            && super::gov_target(&row.message) == target;
+        if !held {
+            continue;
+        }
+        let op = Op { sdk: sdk.clone() };
+        if !op.state(row.op.clone()).await?.is_terminal() {
+            return Ok(Some((row.name, row.message)));
         }
     }
     Ok(None)
@@ -571,7 +614,12 @@ impl Op {
                     payer,
                     from_block,
                     state: "signed".into(),
-                    detail: "Signed".into(),
+                    detail: if pending.is_some() {
+                        "VerdictPending"
+                    } else {
+                        "Signed"
+                    }
+                    .into(),
                     landed: None,
                     imported: false,
                     relayer_bound: envelope(&prepared.t.message)
@@ -581,8 +629,9 @@ impl Op {
                         .is_some_and(|m| m.bit(0)),
                     verdict: pending,
                 };
-                // the write ahead: nothing signed has left the SDK yet (ruling A)
-                state::put(&sdk, &row).await?;
+                // the write ahead: nothing signed has left the SDK yet (ruling A); a Pending row of this lane and nonce ends
+                // in the same write (OPL-0005 (a))
+                state::put_new(&sdk, &row).await?;
                 let op = row.op.clone();
                 // an `OFFCHAIN` debit's verdict after the holder confirmed and signed and the row is written ahead: refused or
                 // unreachable (or the payer's transaction refused at the attach), nothing sent, the row's id answered with its
@@ -593,7 +642,10 @@ impl Op {
                         pending_refused(&sdk, &mut row, &e).await?;
                         return Ok(op);
                     }
-                    state::put(&sdk, &row).await?;
+                    // removed meanwhile, or the write failed (the row Pending on disk): not sent
+                    if !keep(&sdk, &row, true).await.unwrap_or(false) {
+                        return Ok(op);
+                    }
                 }
                 let s2 = sdk.clone();
                 detach(&sdk, async move { send(&s2, row).await });
@@ -624,13 +676,18 @@ impl Op {
                             if !live(&sdk, &row).await.unwrap_or(false) {
                                 continue;
                             }
+                            let was_pending = awaiting(&row);
                             if let Err(e) = ensure(&sdk, &mut row, false).await {
-                                if awaiting(&row) {
+                                if was_pending {
                                     let _ = pending_refused(&sdk, &mut row, &e).await;
+                                } else {
+                                    // OPL-0008: a Ready row stays Ready, the reason recorded
+                                    row.refusal = Some(e.code().into());
+                                    let _ = state::put_held(&sdk, &row).await;
                                 }
                                 continue;
                             }
-                            if state::put(&sdk, &row).await.is_err() {
+                            if !keep(&sdk, &row, was_pending).await.unwrap_or(false) {
                                 continue;
                             }
                         }
@@ -690,8 +747,11 @@ impl Op {
                 }
                 check_quote(&sdk, None, &quote).await?;
                 if row.verdict.is_some() {
+                    let was_pending = awaiting(&row);
                     resend_debit(&sdk, &mut row, quote, confirm.as_ref()).await?;
-                    state::put(&sdk, &row).await?;
+                    if !keep(&sdk, &row, was_pending).await? {
+                        return Err(SdkError::Argument);
+                    }
                     send(&sdk, row).await;
                     return Ok(());
                 }
@@ -751,11 +811,11 @@ impl Op {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
-                let row = state::row(&sdk, &op).await?;
-                if row.state != "signed" || !awaiting(&row) {
-                    return Err(SdkError::Argument);
+                // judged and removed in one write: a call attaching its verdict meanwhile finds the row gone, or won
+                match state::drop_pending(&sdk, &op).await? {
+                    true => Ok(()),
+                    false => Err(SdkError::Argument),
                 }
-                state::remove(&sdk, &op).await
             })
             .await
     }
@@ -853,12 +913,25 @@ fn awaiting(row: &Row) -> bool {
         .is_some_and(|v| v.get("attached").is_none())
 }
 
+/// Writes `row`, its verdict attached, before its send; `false`: it was removed meanwhile (OPL-0005 (a)), and is not to be sent.
+/// The payer's nonce the first attach of a Pending row's self-relay took goes back where the row was not written: that
+/// transaction reached no endpoint.
+async fn keep(sdk: &Sdk, row: &Row, was_pending: bool) -> Result<bool, SdkError> {
+    let kept = state::put_held(sdk, row).await;
+    if !matches!(kept, Ok(true)) && was_pending {
+        move_floor(sdk, row, InFlight::SimRefused);
+    }
+    kept
+}
+
 /// A verdict not attached at `submit` or `resume` (core-l0 G-1): the row kept unsent, its state `VerdictPending`, the reason's
 /// code for `Op::refusal`, the event.
 async fn pending_refused(sdk: &Sdk, row: &mut Row, e: &SdkError) -> Result<(), SdkError> {
     row.detail = format!("{:?}", InFlight::VerdictPending);
     row.refusal = Some(e.code().into());
-    state::put(sdk, row).await?;
+    if !state::put_held(sdk, row).await? {
+        return Ok(()); // removed meanwhile (OPL-0005 (a))
+    }
     sdk.emit(Event::OpState {
         op: row.op.clone(),
         state: OpState::InFlight {
@@ -963,8 +1036,15 @@ async fn attach(sdk: &Sdk, row: &mut Row) -> Result<(), SdkError> {
         .and_then(Value::as_object_mut)
         .ok_or(SdkError::Internal)?
         .insert("attached".into(), v);
+    row.refusal = None;
+    if row.detail == format!("{:?}", InFlight::VerdictPending) {
+        row.detail = format!("{:?}", InFlight::Signed);
+    }
     if row.path == "self" {
         sign_self(sdk, row).await?;
+    } else {
+        // OPL-0004: a row moved to the gateways keeps no transaction over its former calldata
+        (row.raw, row.tx_id, row.tx_nonce, row.gas_limit) = (None, None, None, None);
     }
     Ok(())
 }
@@ -1019,8 +1099,8 @@ async fn sign_self(sdk: &Sdk, row: &mut Row) -> Result<(), SdkError> {
     Ok(())
 }
 
-/// Whether the verdict `row`'s bytes carry still holds (core-l0 E-1, G-4): its `validUntil` not past on the SDK's clock (as
-/// the attach checks it) and its epoch the token's at the chain profile's final block.
+/// Whether the verdict `row`'s bytes carry still holds (core-l0 E-1, G-4): its `validUntil` by the chain head's time and the
+/// margin (OPL-0003, as the attach checks it) and its epoch the token's at the chain profile's final block.
 #[cfg(feature = "pqz")]
 async fn verdict_holds(sdk: &Sdk, row: &Row) -> Result<bool, SdkError> {
     let Some(p) = &row.verdict else {
@@ -1037,7 +1117,9 @@ async fn verdict_holds(sdk: &Sdk, row: &Row) -> Result<bool, SdkError> {
     let (Some(until), Some(epoch)) = (num("validUntil"), num("pqzVerifierEpoch")) else {
         return Ok(false);
     };
-    if until < sdk.now() {
+    let (_, _, pool) = evm(sdk, &row.chain)?;
+    let (_, head) = super::head(&pool).await?;
+    if !crate::confidential::verdict_holds(until, head, sdk.limits.verdict_margin_secs) {
         return Ok(false);
     }
     let token = p

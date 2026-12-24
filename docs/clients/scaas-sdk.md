@@ -389,9 +389,18 @@ from the verifier's registry record, requires the answer's `keyData` empty and a
 and the request are outward actions of the send's own standing: they happen only for an operation the holder
 confirmed, and tell a source no more than the send that follows, that an operation exists. They are not reads that
 feed a decryption. Refused or unreachable is `VerdictRefused`: nothing is sent to a node and the written-ahead
-operation stays. The SDK runs no loop of its own: the verdict is asked again at the next `submit` or resume of that
+operation stays. The SDK runs no loop of its own: the verdict is asked again at the next `resume` or `resend` of that
 written-ahead operation while it is unexpired, and an expired or stale verdict is fetched again there with no new
 holder signature.
+**The rules of the operation's lifecycle for a verdict** (BUILT, UNAUDITED; `tests/confidential_pqz.rs`, `src/op/tests.rs`;
+[spec](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md)). A verdict holds while its `validUntil` is at least the chain
+head's time plus `Limits::verdict_margin_secs` (180 s by default), never judged by the device's clock (OPL-0003). After every attach
+the row's payer transaction is the one over the row's calldata, and a row moved to the gateways keeps none (OPL-0004). A row waiting
+for its verdict holds nothing: the write of another operation on its lane and nonce (`submit`, `hand_off`) removes it, as
+`Op::drop_unsent` does, and a call that held it in memory neither writes nor sends it (OPL-0005 (a)). A confidential operation past
+its commitment point holds its lane and nonce until a chain fact ends it: another prepare there, but its own retry or a cancel of
+the nonce, is `LaneCommitted`, for a decrypting operation before it decrypts. `Op::refusal` names why a verdict is missing, or why an expired one was not renewed, and
+`Op::deadline` until when the operation may land (OPL-0008). A profile's export carries no row waiting for its verdict (OPL-0009).
 **What has left the client.** Built today: the request body of `POST /v1/pqz-verdict` (`{token, chainId, op,
 statement, proof, pqzVerifierEpoch}`), which carries no `pqzAuth`; its receiver cannot land the operation.
 SPECIFIED, not built: the authenticated request (the verifier service's VS-0001, carrying the operation's own
@@ -401,7 +410,7 @@ signed operation to a transport and leaving. **An operation is a public commitme
 its envelope signature has left too (a store row with `signedForm`, a node). From then on `VerdictRefused` does not
 mean it cannot land: the written-ahead row stays in flight until the operation expired or its nonce is spent, and
 (controller call,
-the owner may override) the SDK prepares no other operation on that nonce before that. Before then (the built
+the owner may override; BUILT, `LaneCommitted`) the SDK prepares no other operation on that nonce before that. Before then (the built
 request, after which nothing that
 lands has left) a written-ahead row that was never sent ends as any unsent row does; this text adds no rule for it.
 **The review field `commitment`** (controller call, the owner may override) is present on every `OFFCHAIN` debit and
@@ -838,7 +847,8 @@ by `code`. The SDK's own names include `StoreConflict`, `KeystoreMismatch`, `Key
 `AppPurposeRefused`, `AppSaltMismatch`, `AppHandleForeign`, `AppLabelRefused`, `AppKeyUsage`, `AppArenaFull`, `KemKeyGone`,
 `ReceiverUnregistered`, `RegistrationUaMismatch`, `RegistrationKindDisabled`, `RegistrationPopInvalid`, `RegistrationKemMissing`,
 `GasAboveBlockShare`, `RegistrationVerifyOnly` (the kind's home, `kindHome(kind)`, is another generation of the line), `UaUnregistered`
-(no generation of the bound registry's line holds the UA), `PqzHomeNone` (no PQZ home on the walk), and for Arweave
+(no generation of the bound registry's line holds the UA), `PqzHomeNone` (no PQZ home on the walk), `LaneCommitted` (a prepare on the lane
+and nonce of a confidential operation past its commitment point, [CLI-SDK-0010](#CLI-SDK-0010)), and for Arweave
 (CLI-SDK-0021) `PayerUnavailable`, `PaymentRequired`, `UploadRejected`, `UploadUnsettled`, with `ArweaveItem`, `FileTooLarge` and
 `FileHashMismatch` shared with `scaas-ua`
 ([CTR-UA-0065](../contracts/accounts.md#CTR-UA-0065), [off-chain readers](../contracts/accounts.md#off-chain-readers)). A

@@ -117,8 +117,9 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case 108 -> new SdkException.CredentialFileReadable(FfiConverterString.INSTANCE.read(buf));
             case 109 -> new SdkException.UnderlyingFeeOnTop(FfiConverterString.INSTANCE.read(buf));
             case 110 -> new SdkException.PublicWrapsUnfinished(FfiConverterString.INSTANCE.read(buf));
-            case 111 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
-            case 112 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
+            case 111 -> new SdkException.LaneCommitted(FfiConverterString.INSTANCE.read(buf));
+            case 112 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
+            case 113 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };
     }
@@ -461,11 +462,14 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case SdkException.PublicWrapsUnfinished x -> {
                 buf.putInt(110);
             }
-            case SdkException.Ua x -> {
+            case SdkException.LaneCommitted x -> {
                 buf.putInt(111);
             }
-            case SdkException.Rpc x -> {
+            case SdkException.Ua x -> {
                 buf.putInt(112);
+            }
+            case SdkException.Rpc x -> {
+                buf.putInt(113);
             }
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };
