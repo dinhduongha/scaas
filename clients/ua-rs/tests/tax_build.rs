@@ -7,6 +7,9 @@ mod pqz_chain;
 /// Reading a payment back (PTX-0016, PTX-0022, PTX-0034).
 #[path = "tax/reading.rs"]
 mod reading;
+/// Rebuilding a past statement (PTX-0034).
+#[path = "tax/rebuild.rs"]
+mod rebuild;
 use pqz_chain::{hx, merge, Chain, CHAIN_ID, REG, TOKEN, UID};
 use pqz_ffi::pqzl;
 use pqz_ffi::stmt::tax::{parse_tax, TAX_BLOCK_BYTES};

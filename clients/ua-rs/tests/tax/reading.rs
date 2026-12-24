@@ -15,7 +15,7 @@ use scaas_ua::pqz3k::{
 };
 
 const OPENING: TokenKeyClass = TokenKeyClass::OffchainToken { opening: true };
-const FINAL: Reads = Reads {
+pub(super) const FINAL: Reads = Reads {
     block: 90,
     finalized: true,
     strict_majority: true,
@@ -23,15 +23,16 @@ const FINAL: Reads = Reads {
 const PAY_NO: (Word, Word) = ([0x5A; 32], [0x9A; 32]);
 
 /// A landed payment: the codes of its blobs and their records.
-struct Landed {
-    main: Vec<u8>,
-    fee: Vec<u8>,
-    rec: TaxedBlob,
-    fee_rec: TaxedBlob,
-    memo: Vec<u8>,
+pub(super) struct Landed {
+    pub main: Vec<u8>,
+    pub fee: Vec<u8>,
+    pub rec: TaxedBlob,
+    pub fee_rec: TaxedBlob,
+    /// The memo's sealed bytes.
+    pub memo: Vec<u8>,
 }
 /// PTX-0034's two blobs of `p`, every key at `versions` (the payee's, the tax account's, the fee payee's, the auditor's).
-fn land(p: &ProvenTax, versions: [u64; 4]) -> Landed {
+pub(super) fn land(p: &ProvenTax, versions: [u64; 4]) -> Landed {
     let t = parse_tax(p.stmt()).unwrap();
     let aud = t.pk_a.is_some();
     let split = t.u_f.is_some();
@@ -202,7 +203,7 @@ impl Readers {
         self.h[leg].check_tax(&c)
     }
 }
-fn slot_of(leg: usize, copies: usize) -> Word {
+pub(super) fn slot_of(leg: usize, copies: usize) -> Word {
     match leg {
         0 => slot(16, 16 + PKP),
         1 => slot(16, 48 + PKP + copies * VP),

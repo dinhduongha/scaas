@@ -102,6 +102,8 @@ pub(crate) mod tax_blob;
 pub(crate) mod tax_build;
 /// The taxed payment's build read.
 mod tax_read;
+/// The rebuild of a past taxed statement.
+mod tax_rebuild;
 pub(crate) mod token_key;
 pub use cosign::{CosignLeg, CosignTerms};
 pub(crate) use leg::CheckedAmount;
@@ -122,6 +124,10 @@ pub use tax_build::{
 pub use tax_read::{
     AuditorRead, BuildRead, KemLatest, KeyCache, KeyEntry, KeyRecord, PartyRead, PaymentKemRead,
     PaymentKemRecord, Served, TaxError, TermsRead, TokenKeyClass,
+};
+pub use tax_rebuild::{
+    FeeSource, HeaderFrom, KeyAt, LandedFee, LoggedHeader, PendingAt, Predecessor, RebuildRefusal,
+    Rebuilt, TaxCall, TaxRebuild,
 };
 pub use token_key::{AcceptTokenKeyExposure, PqzTokenKey};
 

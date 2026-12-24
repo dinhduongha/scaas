@@ -660,7 +660,7 @@ impl PqzKeyHandle {
 
     /// `T` of a gated debit: the own part, each window entry (a mark adds zero, a TRIVIAL entry its amount, an accepted credit its
     /// `(u, v_t)` at the offsets `check` bound), `Trivial(shieldIn)`; 64-bit lanes mod q.
-    fn total(d: &Debit) -> Result<Vec<u8>, Refused> {
+    pub(crate) fn total(d: &Debit) -> Result<Vec<u8>, Refused> {
         let mut c = vec![0u64; CT_BYTES / 8];
         if let Some(o) = &d.own {
             add(
