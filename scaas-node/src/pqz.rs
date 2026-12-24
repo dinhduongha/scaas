@@ -365,7 +365,7 @@ impl Verifier {
         let usable = |v: &PqzVerdictArgs| {
             v.epoch == c.pqzVerifierEpoch && v.valid_until >= now() + self.cfg.valid_margin_secs
         };
-        // NODE-JOB-0034 (the Fable review's C-1): `POST /v1/pqz-verdict` serves the twelve debits only, so a pool entry's
+        // NODE-JOB-0034 (the Fable review's C-1): `POST /v1/pqz-verdict` serves the debits only, so a pool entry's
         // verdict is the job's own: without a usable one, no request and no renewal; the job waits as NODE-JOB-0022's
         // sourceless job does (zero sends, to its envelope's deadline)
         if row.entry.starts_with("mtxPool") && !job.as_ref().is_some_and(usable) {

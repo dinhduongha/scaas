@@ -31,7 +31,7 @@ CB=../build/$S/native/pqz_bench
 fnvs() { grep -o '"proofs_fnv": *"[0-9a-f]*"' "$1" | grep -o '[0-9a-f]\{8\}' | tr '\n' ' '; }
 # FNV label file np nv mask: the file's proofs_fnv values in order = the C core's bench np nv mask
 FNV() {
-    want=$(PQZ_ARENA_MB=2048 $CB "$3" "$4" "$5" >"$L-c-$3-$4-$5.jsonl" && fnvs "$L-c-$3-$4-$5.jsonl")
+    want=$(PQZ_ARENA_MB=3072 $CB "$3" "$4" "$5" >"$L-c-$3-$4-$5.jsonl" && fnvs "$L-c-$3-$4-$5.jsonl")
     got=$(fnvs "$2")
     [ -n "$got" ] && [ "$got" = "$want" ] && echo "fnv $1: equal to C ($got)" || echo "fnv $1: MISMATCH: $got, C $want"
 }

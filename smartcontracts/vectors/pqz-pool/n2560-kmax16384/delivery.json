@@ -2,7 +2,7 @@
   "generator": "clients/clientkeys/scripts/pqz-pool-vectors.mjs delivery",
   "status": "UNAUDITED; mnemonic pq_kat (ua/keys.json): the payee requests.json's UA 1 (KEM version 1, a_k on the Cauchy instance), the payer keccak256('pqz-pool.delivery.payer'); notes.json's notes and anchors; m, e, salts and seedLeg keccak256('pqz-pool.delivery.<name>')",
   "set": "n2560-kmax16384",
-  "inputs": {"hash-mds.json":"384c62677094df3ca53e65cd32403900fa20aaac9af29e34d9f8206734b9bab8","notes.json":"ec117c8f8b98b4a2460a1812fc92d0eaffcd9a508bc58f7cbe3b0aedc5efd7c4","../../ua/keys.json":"c357a07d9a2e1291ae194eee1871a32e7ec4eb098c9d281559f9d9522195ad67"},
+  "inputs": {"hash-mds.json":"e1b6033ad5d84966c0421a9c0d17fbbd67a782291476ac550c6f239c9fae64b5","notes.json":"184d125ddf0f68ac41f582686f02f968026dee4e35cc4662f62b26282153c0e2","../../ua/keys.json":"c357a07d9a2e1291ae194eee1871a32e7ec4eb098c9d281559f9d9522195ad67"},
   "mnemonic": "pq_kat",
   "payee": "0x4b6f5fd0025c3aa1294fb7dc3ab24077bae45a019f5919449513c062d9b0ab3c",
   "payer": "0xa8fb38f8a29bebeb25ba27f615bac1a212298a674a8b8ab7d298c8a616202e35",

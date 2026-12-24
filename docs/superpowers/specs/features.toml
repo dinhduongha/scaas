@@ -493,6 +493,19 @@ b = "–"
 a = "–"
 
 [[feature]]
+name = "Auditor named by the sender from the token's auditor list"
+specs = ["2026-12-24-auditor-by-sender.md"]
+plans = ["2026-12-24-auditor-by-sender.md"]
+note = "Every payment names its auditor, signed by the sender; the token checks its auditor list and the current key; per-UA and per-group assignments are the wallet's defaults (CTR-GOV-0037); PQZ and Zether, pools excepted. Nothing built"
+
+[[feature.part]]
+name = "PQZ and Zether tokens"
+s = "F–C–"
+p = "F–C–"
+b = "–"
+a = "–"
+
+[[feature]]
 name = "PQZ taxed confidential payment"
 specs = ["2026-12-22-pqz-taxed-payment.md", "2026-12-22-pqz-pool-taxed-payment.md"]
 plans = ["2026-12-22-pqz-taxed-payment.md"]

@@ -59,11 +59,11 @@ MUTANTS = [
         [
             (
                 EVM + "test/vectors/pqz-pool-gas/n2304-kmax4096.json",
-                '"pqz_pool_release_rest_standard": 9700165',
+                '"pqz_pool_release_rest_standard": 9700387',
                 '"pqz_pool_release_rest_standard": 9700100',
             )
         ],
         EVM + "script/pqz/rest-release.sh n2304-kmax4096",
-        "pqz_pool_release_rest_standard: 9700165 != 9700100",
+        "pqz_pool_release_rest_standard: 9700387 != 9700100",
     ),
 ]

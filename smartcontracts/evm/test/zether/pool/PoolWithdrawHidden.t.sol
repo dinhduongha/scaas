@@ -22,7 +22,7 @@ import {PoolHiddenBase} from "./harness/PoolHiddenFixture.t.sol";
 contract PoolWithdrawHiddenTest is PoolHiddenBase {
     uint256 constant R = ZetherPoolTypes.R;
     /// Row 0's whole call (`gasTotalUsed`; `FULL` with the copy, `BUNDLE`, a relayer fee), measured.
-    uint256 constant GAS_HIDDEN = 4_123_945;
+    uint256 constant GAS_HIDDEN = 4_123_857; // pqz-tax: 4,123,945 -> 4,123,857
 
     function setUp() public {
         _hiddenScenario();

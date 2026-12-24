@@ -724,8 +724,8 @@ seal and not read, so Task D8 would have written the derivations a second time i
 the auditor of a group, from public bytes and the reader's opening KEM seed, never the PQZ secret: one undivided answer for
 every failure (ARCH-POS-0013), a fault of the process kept apart and no outcome (PQH-1). The recipient's check is
 CLI-SGN-0051's on its own leg: `u_g`, its `v`, its opening and, with the auditor, that leg's copy and the auditor's opening
-of the group; another leg's bytes do not decide it. The auditor's requires its copies and its opening, and reports per leg
-whether the recipient's part is good. The sealed reference opens for a reader only with a seed that such a check returned, in
+of the group; another leg's bytes do not decide it. The auditor's requires its opening (it opens, its seed gives `u_g`, it is the seed's); it then reads per leg: a copy
+without digits loses that leg alone, and it reports per leg whether the recipient's part is good. The sealed reference opens for a reader only with a seed that such a check returned, in
 a type nothing else makes. The sender reads its reference and its envelopes from `seed_enc`.
 
 **Tests** (`PC/ffi/tests/tax_read.rs`): each reader of every form with `S = 1`; one change per input of each check, beside its
