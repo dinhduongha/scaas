@@ -6,3 +6,7 @@ a-changed-value-confirmed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped ca
 step-a-proved-from-other-inputs | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vectors --test pqz_pool_tax_confirm pool_tax_shown_values_complete
 a-foreign-blob-read-without-the-comparison | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vectors --test pqz_pool_tax_read pool_tax_payer_reads_by_reencryption
 6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# PD1 mutants at commit 32c1c8eed (name | outcome | test)
+epoch-left-out-of-the-fee-record | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vectors --test pqz_pool_tax_read pool_tax_payer_reads_by_reencryption
+taxed-blob-read-in-op-1s-layout | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --features vectors --test pqz_pool_tax_read pool_tax_reader_checks_record
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
