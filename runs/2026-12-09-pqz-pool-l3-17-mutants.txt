@@ -8,3 +8,6 @@ recover-leaf-count-off-by-one | killed | CARGO_INCREMENTAL=0 ../../scripts/cappe
 # 17 mutants at commit 1882a730f (name | outcome | test)
 recover-first-entry-of-a-line-kept | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_recover -- --exact lines::two_entries_of_a_line_give_one_line
 1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 17 mutants at commit b76b27037 (name | outcome | test)
+recover-first-entry-of-a-line-kept | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_recover -- --exact lines::two_entries_of_a_line_give_one_line
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -45,7 +45,8 @@ m1 | 2526e736c | 6 | 6
 25 | 1c2b68d8c | 3 | 3
 m2 | 1882a730f | 9 | 9
 f1 | the commit that adds this row | 1 | 1
-total | - | 432 | 432
+p3 | b76b27037 | 5 | 5
+total | - | 437 | 437
 
 Tasks 14-26, run once at the group's end (2026-12-24):
 - 19 link-skips-proof-on-offchain: first "killed elsewhere" (a later assertion of its named test). The test now checks the key's use
@@ -68,4 +69,6 @@ List m2 (2026-12-24, the pre-merge review's P2 rows of Tasks 14-26): 9 of 9 kill
 code had one "killed elsewhere": the test's helper followed a missing entry and failed later; it asks for the entry now.
 List 17's recover-first-entry-of-a-line-kept, its text moved by those fixes, was run again at 1882a730f: killed.
 List f1 (2026-12-24, review row F-1 by the owner's ruling of that day): 1 of 1 killed, run once.
+List p3 (2026-12-24, the pre-merge review's P3 rows LA-6 and LR-4): 5 of 5 killed at b76b27037. List 17's
+recover-first-entry-of-a-line-kept, its text moved by that commit, was run again there: killed.
 Not run: Step 4 (scan, push), Step 5 (ci-full and mutants.yml on the pushed tree).
