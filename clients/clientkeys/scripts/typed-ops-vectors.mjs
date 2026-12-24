@@ -470,6 +470,8 @@ function consentRows(op, at) {
 }
 ROW.UASetMaxSupply = { maxSupply: 1000000000, mode: 0, fee: 0 };
 ROW.UASetMaxWrapSupply = { maxWrapSupply: 500000000, mode: 0, fee: 0 };
+// CTR-GOV-0038: the role-holder level, a contract only; the relayer and the fee recipient unbound at fee 0 (mode 0), as above
+ROW.UASetRoleHolderLevel = { level: 2, mode: 0, fee: 0 };
 // The Change of CTR-GOV-0028 in round 3zb + 3zc (O5, O6, owner 2026-11-13): every op of a role holder, `UASetWrapLimits` and the two
 // cap setters name the target's chain word too, context A's
 for (const n of [
@@ -506,6 +508,7 @@ for (const n of [
   "UASetDenied",
   "UASetMaxSupply",
   "UASetMaxWrapSupply",
+  "UASetRoleHolderLevel",
   "UAPqzPoolExclude",
   "UAZetherPoolExclude",
 ]) {

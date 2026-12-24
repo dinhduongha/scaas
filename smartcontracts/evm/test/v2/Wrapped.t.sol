@@ -64,9 +64,16 @@ contract WrappedTest is V2Fixture {
         c.roles.rateAdmin = nid(address(new RateAdminForwarder()));
         vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleWithoutFeature.selector, RATE));
         this.initExt(us, abi.encode(c));
-        c = wrappedInit(us, one, one, 6, _adjustable(bob), address(0), address(0));
+        // an EOA rate admin: granted at creation (level 0, CTR-GOV-0038), refused at level 2
+        c = wrappedInit(us, one, one, 6, _adjustable(bob), address(0), wrapperOwner);
+        IGovernance g = IGovernance(this.initExt(us, abi.encode(c)));
+        assertTrue(g.hasRole(RATE, nid(bob)));
+        bytes32 u = EnvKit.codeUidOf(address(g));
+        vm.startPrank(wrapperOwner);
+        g.setRoleHolderLevel(2, u);
         vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, RATE, bob));
-        this.initExt(us, abi.encode(c));
+        g.grantRole(RATE, nid(bob), u);
+        vm.stopPrank();
         // adjustable without an initial rate admin is valid: the owner grants the role later
         c = wrappedInit(us, one, one, 6, _adjustable(address(0)), address(0), wrapperOwner);
         WrappedToken t = WrappedToken(this.initExt(us, abi.encode(c)));
@@ -266,7 +273,10 @@ contract WrappedTest is V2Fixture {
         ];
         for (uint256 k; k < kinds.length; ++k) {
             _requireErrorsIn("MtxPipelineLib", kinds[k]);
+            _requireErrorsIn("RoleHolderLevelLib", kinds[k]);
         }
+        _requireErrorsIn("RoleHolderLevelLib", "SCaaSDex");
+        _requireErrorsIn("GovernanceRouterLib", "GovernanceRouter");
     }
 
     function _requireErrorsIn(string memory libName, string memory tokName) internal view {

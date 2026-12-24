@@ -30,22 +30,21 @@ import {EnvKit} from "../helpers/EnvKit.sol";
 contract WrappedRegulatedMasks is WrappedRegulatedToken {
     constructor(address f_, bytes memory a) WrappedRegulatedToken(f_, a) {}
 
-    function masks() external pure returns (uint256, uint256, uint256, uint256, uint256) {
-        return (_validBits(), _roleBits(), _contractOnlyBits(), _scalarBits(), _delayedRelaxBits());
+    function masks() external pure returns (uint256, uint256, uint256, uint256) {
+        return (_validBits(), _roleBits(), _scalarBits(), _delayedRelaxBits());
     }
 }
 
 contract WrappedPqzRegulatedMasks is WrappedPqzRegulatedToken {
     constructor(address f_, bytes memory a) WrappedPqzRegulatedToken(f_, a) {}
 
-    function masks() external pure returns (uint256, uint256, uint256, uint256, uint256) {
-        return (_validBits(), _roleBits(), _contractOnlyBits(), _scalarBits(), _delayedRelaxBits());
+    function masks() external pure returns (uint256, uint256, uint256, uint256) {
+        return (_validBits(), _roleBits(), _scalarBits(), _delayedRelaxBits());
     }
 }
 
 /// Plan T27 (regulated-kinds spec §2.1, §2.2, §3.1, §3.2, §4.2; F-19): kinds 9 and 13, measured first. The releases pass
-/// the factory's `kind()` check; the masks are the base kind's plus the regulated bits (bit 8 not on 13, bit 22 never
-/// contract-only); ERC-165 answers `IRegulatedToken` on 9 and 13 only; every hook seat reaches `RegulatedBase` (the public
+/// the factory's `kind()` check; the masks are the base kind's plus the regulated bits (bit 8 not on 13); ERC-165 answers `IRegulatedToken` on 9 and 13 only; every hook seat reaches `RegulatedBase` (the public
 /// pre row at any fee, the confidential one only fee-bearing). Plan T28 replaced the skeleton's placeholders: both kinds
 /// create, the seats are shown by `P`; T29 built `canReceive` and T32 `operatorTransfer`, so no placeholder is left.
 /// Each row has its plain-kind positive control.
@@ -60,7 +59,6 @@ contract RegulatedSkeletonTest is PqzFixture {
     /// Round 3s: + 8, 9 (the lists, any holder; 9 alone on 10-13).
     uint256 constant REG_ROLES =
         (1 << 5) | (1 << 6) | (1 << 7) | (1 << 8) | (1 << 9) | (1 << 10) | (1 << 21) | (1 << 22) | (1 << 23);
-    uint256 constant REG_CONTRACT_ONLY = (1 << 5) | (1 << 6) | (1 << 7) | (1 << 10) | (1 << 21);
 
     function setUp() public {
         _stack();
@@ -112,17 +110,16 @@ contract RegulatedSkeletonTest is PqzFixture {
     }
 
     /// Spec §2.1 and bit 22 (CTR-GOV-0020): base | 5-10, 21, 22 (9) or base | 5-7, 9, 10, 21, 22 (13); roles | 5, 6, 7, 10, 21,
-    /// 22; contract-only | 5, 6, 7, 10, 21 (never 22); scalar 1 | 6, 21, 22; delayed relax 5, 6, 7.
+    /// 22; scalar 1 | 6, 21, 22; delayed relax 5, 6, 7. No bit decides its holder's form (CTR-GOV-0038).
     function test_masks() public {
-        (uint256 v, uint256 r, uint256 c, uint256 s, uint256 d) =
+        (uint256 v, uint256 r, uint256 s, uint256 d) =
             new WrappedRegulatedMasks(address(factory), kindArgs(9, address(factory), regArgs())).masks();
-        // pay-meta-tax T39: + bit 23 `TAX` (valid, any holder, never contract-only, never delay-relaxed); round 3s: + bit 28
+        // pay-meta-tax T39: + bit 23 `TAX` (valid, any holder, never delay-relaxed); round 3s: + bit 28
         // `KYC` (valid, a capability, delay-relaxed), bits 8, 9 roles (any holder, never delay-relaxed)
         uint256 reg = (1 << 5) | (1 << 6) | (1 << 7) | (1 << 8) | (1 << 9) | (1 << 10) | (1 << 21) | (1 << 22)
             | (1 << 23) | (1 << 28);
         assertEq(v, GovernanceBits.WRAPPED_BITS | reg, "9 valid");
         assertEq(r, GovernanceBits.WRAPPED_ROLES | REG_ROLES, "9 roles");
-        assertEq(c, GovernanceBits.WRAPPED_CONTRACT_ONLY | REG_CONTRACT_ONLY, "9 contract-only");
         // group 3l (CTR-TOK-0031, wrap-limits spec R27, 7ba002dc; this suite not run on its branch): + bit 27 `REDEEMER`, scalar on
         // the six wrapped kinds (a redeemer's excess is a use of its grant)
         // round 3zb (spec 2026-11-13-burner-wrap-caps.md §1): + bit 30 `BURNER` through `TOKEN_SCALAR`, inert here (not in
@@ -131,11 +128,10 @@ contract RegulatedSkeletonTest is PqzFixture {
         assertEq(d, (1 << 5) | (1 << 6) | (1 << 7) | (1 << 28), "9 delayed relax: + KYC's disable (round 3s)");
         assertEq(r9.validBits(), v, "9 validBits()");
 
-        (v, r, c, s, d) =
-            new WrappedPqzRegulatedMasks(address(factory), kindArgs(13, address(factory), regArgs())).masks();
-        // group 3h T61: + bit 24 `PQZ_PROOF` on 13, not on 9 (valid, any holder, never contract-only, never delay-relaxed);
+        (v, r, s, d) = new WrappedPqzRegulatedMasks(address(factory), kindArgs(13, address(factory), regArgs())).masks();
+        // group 3h T61: + bit 24 `PQZ_PROOF` on 13, not on 9 (valid, any holder, never delay-relaxed);
         // set-auditor A1 (CTR-GOV-0031): + bit 32 `AUDITOR` on 13, not on 9, the same way; CTR-GOV-0035,
-        // CTR-GOV-0036: + bits 33 `RELAY_FEE_MIN` (any holder) and 34 `TAX_ACCOUNT` (contract-only) on 13, not on 9
+        // CTR-GOV-0036: + bits 33 `RELAY_FEE_MIN` and 34 `TAX_ACCOUNT` on 13, not on 9
         assertEq(
             v,
             GovernanceBits.WRAPPED_BITS | (reg & ~uint256(1 << 8)) | (1 << 24) | (uint256(7) << 32),
@@ -145,11 +141,6 @@ contract RegulatedSkeletonTest is PqzFixture {
             r,
             GovernanceBits.WRAPPED_ROLES | (REG_ROLES & ~uint256(1 << 8)) | (1 << 24) | (uint256(7) << 32),
             "13 roles: no ALLOWLIST"
-        );
-        assertEq(
-            c,
-            GovernanceBits.WRAPPED_CONTRACT_ONLY | REG_CONTRACT_ONLY | (uint256(1) << 34),
-            "13 contract-only: + bit 34"
         );
         assertEq(
             s, (1 << 1) | (1 << 6) | (1 << 21) | (1 << 22) | (1 << 27) | (1 << 30), "13 scalar: bits 27, 30 as on 9"
@@ -304,5 +295,5 @@ contract RegulatedSkeletonTest is PqzFixture {
     }
 }
 
-/// A contract issuer (bits 5-7 are contract-only); it acts through `vm.prank`.
+/// A contract issuer; it acts through `vm.prank`.
 contract SkeletonIssuer {}

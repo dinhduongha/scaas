@@ -20,6 +20,7 @@ import {PqUA} from "../../src/ua/PqUA.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
 import {GovernanceLib} from "../../src/governance/GovernanceLib.sol";
+import {RoleHolderLevelLib} from "../../src/governance/RoleHolderLevelLib.sol";
 import {MockERC20} from "../../test/helpers/Mocks.sol";
 import {PqzArgs} from "../../test/pqz/helpers/PqzArgs.sol";
 import {GovernanceRouter} from "../../src/governance/GovernanceRouter.sol";
@@ -815,7 +816,7 @@ contract PqzKeysSetup is PqzKeysKit {
     }
 
     /// DEX release 1 on this group's factory, as DeployBase's: env 1 the libraries forge links for this script (GovernanceLib,
-    /// TradeLib) and this factory's two modules (governance, liquidity), then the implementation.
+    /// TradeLib, RoleHolderLevelLib) and this factory's two modules (governance, liquidity), then the implementation.
     function _dexRelease() internal {
         IFactoryToken.Env memory e = f.dexEnvOf(1);
         address[] memory ms = new address[](2);
@@ -827,10 +828,11 @@ contract PqzKeysSetup is PqzKeysKit {
             bytes.concat(type(SCaaSDexLiquidityModule).creationCode, abi.encode(address(fp), bytes(""))),
             "pqzkeys-dex-liq"
         );
-        address[] memory l = new address[](4);
-        bytes32[] memory h = new bytes32[](4);
-        (l[0], l[1], l[2], l[3]) = (address(GovernanceLib), address(TradeLib), ms[0], ms[1]);
-        for (uint256 i; i < 4; ++i) {
+        address[] memory l = new address[](5);
+        bytes32[] memory h = new bytes32[](5);
+        (l[0], l[1], l[2], l[3], l[4]) =
+        (address(GovernanceLib), address(TradeLib), address(RoleHolderLevelLib), ms[0], ms[1]);
+        for (uint256 i; i < 5; ++i) {
             h[i] = l[i].codehash;
         }
         (e.libs, e.libCodeHashes) = (l, h);

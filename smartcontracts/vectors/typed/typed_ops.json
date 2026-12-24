@@ -9530,6 +9530,114 @@
       },
       "structHash": "0x37ec8952a8b3190e0640aa43013589acbdfcc98e95ba47b38ba6411cb995430d"
     },
+    "UASetRoleHolderLevel": {
+      "typeString": "UASetRoleHolderLevel(bytes32 from,address target,uint8 level,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)",
+      "typehash": "0xce64efe097f28a9a2b49b6f52872e3c5182628467eeab3871145766ef5a95f50",
+      "on": [
+        "GovernanceRouter"
+      ],
+      "types": {
+        "EIP712Domain": [
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "version",
+            "type": "string"
+          },
+          {
+            "name": "chainId",
+            "type": "uint256"
+          },
+          {
+            "name": "verifyingContract",
+            "type": "address"
+          },
+          {
+            "name": "salt",
+            "type": "bytes32"
+          }
+        ],
+        "UASetRoleHolderLevel": [
+          {
+            "name": "from",
+            "type": "bytes32"
+          },
+          {
+            "name": "target",
+            "type": "address"
+          },
+          {
+            "name": "level",
+            "type": "uint8"
+          },
+          {
+            "name": "chainUid",
+            "type": "bytes32"
+          },
+          {
+            "name": "batch",
+            "type": "uint256"
+          },
+          {
+            "name": "nonce",
+            "type": "uint256"
+          },
+          {
+            "name": "validUntil",
+            "type": "uint256"
+          },
+          {
+            "name": "mode",
+            "type": "uint32"
+          },
+          {
+            "name": "relayer",
+            "type": "address"
+          },
+          {
+            "name": "fee",
+            "type": "uint256"
+          },
+          {
+            "name": "feeRecipient",
+            "type": "address"
+          }
+        ]
+      },
+      "domains": {
+        "gov_router": {
+          "domain": {
+            "name": "SCaaS GovernanceRouter",
+            "version": "1",
+            "chainId": "31337",
+            "verifyingContract": "0x5ca00000000000000000000000000000000000a7",
+            "salt": "0xfd5ae6a2375e412f1c037047add923e138f84c83e565e12d4000707f3d0eabcc"
+          },
+          "domainSeparator": "0x1180e86bbe4e0d524335f0b21dcc1c2cdcc6de5f45c9b148c495e441398f3285",
+          "digest": "0x01233af06ceaf90049ee563c556c68fddc8be0b49a5a6a39660b50dc6e8f65a5",
+          "signature": "0x0e93599c104d427c41f4b943816d62b5a1abf917a5fa02c0d0e577c10a46e2f445fe282a765dd2e8d43ec1a5e943271d236c4fccc60a4d6ff9204190364f80251b",
+          "abi": "mtxSetRoleHolderLevel((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),address,uint8,bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+          "selector": "0xa6529ce4",
+          "calldata": "0xa6529ce4000000000000000000000000fc7e9498d8035077f1705eb85be95d66f31a89f900000000000000000000000000000000000000000000000000000000000000070000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006b49d32c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000d57dd0d77971988444e20f7721ce269f14e84e80000000000000000000000000000000000000000000000000000000000000002fd5ae6a2375e412f1c037047add923e138f84c83e565e12d4000707f3d0eabcc0000000000000000000000000000000000000000000000000000000000000180000000000000000000000000000000000000000000000000000000000000006000000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000410e93599c104d427c41f4b943816d62b5a1abf917a5fa02c0d0e577c10a46e2f445fe282a765dd2e8d43ec1a5e943271d236c4fccc60a4d6ff9204190364f80251b000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "message": {
+        "from": "0x000000000000000000000000fc7e9498d8035077f1705eb85be95d66f31a89f9",
+        "target": "0x0d57dd0d77971988444e20f7721ce269f14e84e8",
+        "level": 2,
+        "chainUid": "0xfd5ae6a2375e412f1c037047add923e138f84c83e565e12d4000707f3d0eabcc",
+        "batch": "7",
+        "nonce": "0",
+        "validUntil": "1800000300",
+        "mode": 0,
+        "relayer": "0x0000000000000000000000000000000000000000",
+        "fee": "0",
+        "feeRecipient": "0x0000000000000000000000000000000000000000"
+      },
+      "structHash": "0x9ae475724db1f3dd542c6191a75c33d053baf63282fc1f08db8d42775f1418d1"
+    },
     "UATransferAdmin": {
       "typeString": "UATransferAdmin(bytes32 from,address target,bytes32 newAdmin,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)",
       "typehash": "0x9e2062b913247268065eb1fa8c1595353228814a1aa316c86861b1d7a1f8954b",

@@ -13,6 +13,7 @@ import {IFactoryToken} from "../src/factory/IFactoryToken.sol";
 import {ChainEnvCode} from "../src/factory/ChainEnvCode.sol";
 import {MetaTxLib} from "../src/common/MetaTxLib.sol";
 import {GovernanceLib} from "../src/governance/GovernanceLib.sol";
+import {RoleHolderLevelLib} from "../src/governance/RoleHolderLevelLib.sol";
 import {GovernanceBits} from "../src/governance/GovernanceBits.sol";
 import {GovernanceRouter} from "../src/governance/GovernanceRouter.sol";
 import {TokenStore} from "../src/metatx/TokenStore.sol";
@@ -909,9 +910,10 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         _publicWrapsNone(f);
         if (register && !configureOnly) {
             // the link closure of NormalToken's release (task 6; T66b §4.5: its body modules' link references): MtxPipelineLib,
-            // which links HederaLib, and GovernanceLib (TradeLib's code is compiled into the module T)
-            address[] memory libs = new address[](3);
+            // which links HederaLib, GovernanceLib and RoleHolderLevelLib (TradeLib's code is compiled into the module T)
+            address[] memory libs = new address[](4);
             (libs[0], libs[1], libs[2]) = (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib));
+            libs[3] = address(RoleHolderLevelLib);
             _libRows(libs);
             address none = _kindRelease(
                 f,
@@ -924,8 +926,9 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
             _gateInstance(f, none, f.tokenEnvOf(IOpenFactory.TokenKind.NORMAL, 1)); // one instance's chainUid (§6.2)
             vm.serializeAddress("deploy", "implementation_normal", none);
             // The DEX release (CTR-DEX-0024): clones come from `createDex`; DEX version 1.
-            address[] memory dexLibs = new address[](2);
-            (dexLibs[0], dexLibs[1]) = (address(GovernanceLib), address(TradeLib));
+            address[] memory dexLibs = new address[](3);
+            (dexLibs[0], dexLibs[1], dexLibs[2]) =
+            (address(GovernanceLib), address(TradeLib), address(RoleHolderLevelLib));
             // T66b §4.2, the liquidity spec §9.1: the DEX's governance and liquidity modules first, pinned in the DEX env beside
             // the libraries, named in `implArgs` in that order
             address[] memory dexModules = new address[](2);
@@ -1185,9 +1188,15 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     ///         router), the release, version 1, refused first by `_requireReleaseGas`; the kind is on from the factory's start.
     ///         JSON `implementation_wrapped`. The release is above EIP-170: `CHAIN_CODE_LIMIT` must hold it.
     function _deployWrapped(OpenFactory f, address reg, address smartKeyAccountImpl, bool isHedera) internal {
-        address[] memory libs = new address[](4);
-        (libs[0], libs[1], libs[2], libs[3]) =
-        (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib), address(WrappedLib));
+        address[] memory libs = new address[](5);
+        (libs[0], libs[1], libs[2], libs[3], libs[4]) =
+        (
+            address(GovernanceLib),
+            address(HederaLib),
+            address(MtxPipelineLib),
+            address(RoleHolderLevelLib),
+            address(WrappedLib)
+        );
         address w = _kindRelease(
             f,
             IOpenFactory.TokenKind.WRAPPED,
@@ -1208,9 +1217,15 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     ///         the canonical `ComplianceRegistry` runtime's code hash (spec §5, F-11; plan T29): a token naming a registry of
     ///         other code is refused at init. The registry itself: `_deployComplianceRegistry` (plan T33).
     function _deployRegulated(OpenFactory f, address reg, address smartKeyAccountImpl, bool isHedera) internal {
-        address[] memory libs = new address[](4);
-        (libs[0], libs[1], libs[2], libs[3]) =
-        (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib), address(RegulatedLib));
+        address[] memory libs = new address[](5);
+        (libs[0], libs[1], libs[2], libs[3], libs[4]) =
+        (
+            address(GovernanceLib),
+            address(HederaLib),
+            address(MtxPipelineLib),
+            address(RoleHolderLevelLib),
+            address(RegulatedLib)
+        );
         bytes memory coreArgs = abi.encode(_complianceRegistryCodehash());
         address n = _kindRelease(
             f,
@@ -1221,12 +1236,13 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
             _env(f, reg, smartKeyAccountImpl, isHedera, new address[](0), libs)
         );
         vm.serializeAddress("deploy", "implementation_normal_regulated", n);
-        libs = new address[](5);
-        (libs[0], libs[1], libs[2], libs[3], libs[4]) =
+        libs = new address[](6);
+        (libs[0], libs[1], libs[2], libs[3], libs[4], libs[5]) =
         (
             address(GovernanceLib),
             address(HederaLib),
             address(MtxPipelineLib),
+            address(RoleHolderLevelLib),
             address(WrappedLib),
             address(RegulatedLib)
         );
@@ -2014,18 +2030,19 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     ///         `ZetherPoolLib` (Task 17), and `ZetherPoolSpendLib`, linked by module O (the split by flow, controller call
     ///         32), in both.
     function _zetherLibs(bool underlying) internal view returns (address[] memory l) {
-        l = new address[](underlying ? 9 : 7);
-        (l[0], l[1], l[2], l[3], l[4], l[5], l[6]) =
+        l = new address[](underlying ? 10 : 8);
+        (l[0], l[1], l[2], l[3], l[4], l[5], l[6], l[7]) =
         (
             address(GovernanceLib),
             address(HederaLib),
             address(MtxPipelineLib),
+            address(RoleHolderLevelLib),
             address(ZetherLib),
             address(ZetherPoolLib),
             address(PoseidonBls),
             address(ZetherPoolSpendLib)
         );
-        if (underlying) (l[7], l[8]) = (address(WrappedLib), address(ZetherWrappedLib));
+        if (underlying) (l[8], l[9]) = (address(WrappedLib), address(ZetherWrappedLib));
     }
 
     /// @notice Any chain but Hedera (CTR-ZTH-0052; `_deployTokenFactory` requires the EIP-2537 probe first, and a chain

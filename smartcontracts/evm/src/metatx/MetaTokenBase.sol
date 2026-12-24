@@ -342,14 +342,10 @@ abstract contract MetaTokenBase is ERC20MetaTx, GovernanceBaseCore {
         return _msgSender();
     }
 
-    /// @dev The `NORMAL*` masks (spec §1.2): roles bit 1, no contract-only bit; `WrappedToken` overrides both. Every token
+    /// @dev The `NORMAL*` masks (spec §1.2): roles bit 1; `WrappedToken` overrides it. Every token
     ///      kind: scalar bit 1, no scope.
     function _roleBits() internal pure virtual override returns (uint256) {
         return GovernanceBits.NORMAL_ROLES;
-    }
-
-    function _contractOnlyBits() internal pure virtual override returns (uint256) {
-        return 0;
     }
 
     function _scalarBits() internal pure virtual override returns (uint256) {
@@ -358,6 +354,11 @@ abstract contract MetaTokenBase is ERC20MetaTx, GovernanceBaseCore {
 
     function _scopeBits() internal pure override returns (uint256) {
         return 0;
+    }
+
+    /// @dev CTR-GOV-0038: the token's one admin delay (`_auditorDelay`).
+    function _levelDelay() internal view override returns (uint64) {
+        return _auditorDelay();
     }
 
     function _uaRegistry() internal view override returns (address) {

@@ -27,8 +27,8 @@ contract KindTable {
 /// An empty contract: a native holder with code.
 contract Holder {}
 
-/// The regulated masks a kind 8-13 passes (regulated-kinds spec §2.1, §3.6): roles 1, 3, 5, 6, 7, 10, 21; contract-only 3,
-/// 5, 6, 7, 10, 21 (3 a native id only, RK-1); 22 `OPERATOR_TRANSFER` any holder (CTR-GOV-0020); scalar 1, 6, 21, 22;
+/// The regulated masks a kind 8-13 passes (regulated-kinds spec §2.1, §3.6): roles 1, 3, 5, 6, 7, 10, 21,
+/// 22 `OPERATOR_TRANSFER` (CTR-GOV-0020), any holder at role-holder level 0 (CTR-GOV-0038); scalar 1, 6, 21, 22;
 /// relaxation of 5, 6, 7 delayed. Round 3s (CTR-GOV-0024): 8 and 9 are the lists, roles any holder (the issuer seat takes
 /// them while they can be enabled). Through `GovernanceBase`'s own
 /// wrappers, so the masks and the registry reach the library as a token passes them.
@@ -36,7 +36,6 @@ contract RelaxApp is GovernanceBase {
     uint256 internal constant ROLES =
         (1 << 1) | (1 << 3) | (1 << 5) | (1 << 6) | (1 << 7) | (1 << 8) | (1 << 9) | (1 << 10) | (1 << 21) | (1 << 22);
     uint256 internal constant VALID = ROLES;
-    uint256 internal constant ONLY = (1 << 3) | (1 << 5) | (1 << 6) | (1 << 7) | (1 << 10) | (1 << 21);
     uint256 internal constant SCALAR = (1 << 1) | (1 << 6) | (1 << 21) | (1 << 22);
     uint256 internal constant DELAYED = (1 << 5) | (1 << 6) | (1 << 7);
     address internal immutable REG;
@@ -46,7 +45,7 @@ contract RelaxApp is GovernanceBase {
     }
 
     function init(uint256 features_, bytes32 owner_, uint64 delay, GovernanceLib.Roles memory roles) external {
-        GovernanceLib.init(features_, 0, owner_, delay, address(0), roles, VALID, ROLES, ONLY, REG);
+        GovernanceLib.init(features_, 0, owner_, delay, address(0), roles, VALID, ROLES);
     }
 
     /// The power of `bit` for the caller, as a regulated entry runs it.
@@ -90,8 +89,9 @@ contract RelaxApp is GovernanceBase {
         return ROLES;
     }
 
-    function _contractOnlyBits() internal pure override returns (uint256) {
-        return ONLY;
+    /// The delay of a lower of the role-holder level: an application with no notice period has its own `grantDelay`.
+    function _levelDelay() internal view override returns (uint64) {
+        return GovernanceLib.$().grantDelay;
     }
 
     function _scalarBits() internal pure override returns (uint256) {
@@ -112,7 +112,7 @@ contract RelaxApp is GovernanceBase {
 }
 
 /// @notice ua-mtx-merge T24: `GovernanceLib`'s relaxation state machine (regulated-kinds spec §3.6, RK-2, RK-3, CTR-GOV-0009),
-///         threshold holders of the regulated contract-only bits (RK-1, CTR-AS-0003 Change), the issuer and compliance roles
+///         the holders each role-holder level takes (CTR-GOV-0038), the issuer and compliance roles
 ///         at `init` and `RoleConflict`. Each refusal beside its positive control.
 contract GovRelaxTest is Test {
     uint8 constant FREEZE = 5;
@@ -654,50 +654,74 @@ contract GovRelaxTest is Test {
         assertTrue(a.disableApplied(PAUSE));
     }
 
-    // ------------------------------------------------------------------ RK-1: who may hold a regulated contract-only bit
+    // ------------------------------------------------------------------ CTR-GOV-0038: who may hold a bit, by the level
+
+    /// The admin's level, in force at once (a raise).
+    function _level(RelaxApp x, uint8 l) internal {
+        bytes32 c = EnvKit.codeUidOf(address(x));
+        vm.prank(OWNER);
+        x.setRoleHolderLevel(l, c);
+    }
+
+    function _refusedAt(uint8 bit, bytes32 who) internal {
+        bytes32 c = EnvKit.codeUidOf(address(a));
+        vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, bit, who));
+        vm.prank(OWNER);
+        a.grantRole(bit, who, c);
+    }
+
+    function _proposes(uint8 bit, bytes32 who) internal {
+        bytes32 c = EnvKit.codeUidOf(address(a));
+        vm.prank(OWNER);
+        a.grantRole(bit, who, c);
+        assertTrue(_live(bit, who));
+    }
 
     function test_msigIssuerGranted() public {
+        RelaxApp x = _app(D, _roles(MSIG, 0), FEATURES);
+        assertTrue(x.hasRole(FORCE, MSIG), "init: an msig issuer");
+        _level(a, 1);
         vm.prank(OWNER);
         a.grantRole(FREEZE, MSIG, EnvKit.codeUidOf(address(a)));
         vm.warp(block.timestamp + D);
         vm.prank(OWNER);
         a.grantRole(FREEZE, MSIG, EnvKit.codeUidOf(address(a)));
-        assertTrue(a.hasRole(FREEZE, MSIG));
-        RelaxApp x = _app(D, _roles(MSIG, 0), FEATURES);
-        assertTrue(x.hasRole(FORCE, MSIG), "init: an msig issuer");
+        assertTrue(a.hasRole(FREEZE, MSIG), "level 1 takes an msig");
         // the kind is read at the grant, never at a use: a later kind change moves nothing
         reg.set(MSIG, 0x0101);
         assertTrue(x.hasRole(FORCE, MSIG));
+        _refusedAt(FORCE, MSIG);
     }
 
+    /// A single-key UA, an unregistered derived id and an EOA: granted at level 0 (at `init` too), refused at 1 and at 2.
     function test_singleKeyDerivedIssuerRefused() public {
-        vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, FREEZE, SINGLE));
-        vm.prank(OWNER);
-        a.grantRole(FREEZE, SINGLE, EnvKit.codeUidOf(address(a)));
         bytes32 unknown = keccak256("not registered");
-        vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, RECORD, unknown));
-        vm.prank(OWNER);
-        a.grantRole(RECORD, unknown, EnvKit.codeUidOf(address(a)));
-        vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, FREEZE, nid(STRANGER)));
-        vm.prank(OWNER);
-        a.grantRole(FREEZE, nid(STRANGER), EnvKit.codeUidOf(address(a))); // a native id without code
-        RelaxApp x = new RelaxApp(address(reg));
-        vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, FREEZE, SINGLE));
-        x.init(FEATURES, nid(OWNER), D, _roles(SINGLE, 0));
-        // positive control: the msig proposes
-        vm.prank(OWNER);
-        a.grantRole(FREEZE, MSIG, EnvKit.codeUidOf(address(a)));
-        assertTrue(_live(FREEZE, MSIG));
+        RelaxApp x = _app(D, _roles(SINGLE, 0), FEATURES);
+        assertTrue(x.hasRole(FREEZE, SINGLE), "init at level 0");
+        for (uint8 l = 1; l < 3; ++l) {
+            _level(a, l);
+            _refusedAt(FREEZE, SINGLE);
+            _refusedAt(RECORD, unknown);
+            _refusedAt(FREEZE, nid(STRANGER)); // a native id without code
+        }
+        a = _app(D, _roles(nid(issuer), nid(compliance)), FEATURES);
+        _proposes(FREEZE, SINGLE);
+        _proposes(RECORD, unknown);
+        _proposes(FREEZE, nid(STRANGER));
+        _level(a, 1);
+        _proposes(FREEZE, MSIG); // the control at level 1: an msig
     }
 
+    /// Bit 3 follows the level like every other role: an `msig` holds it at 0 and 1, a contract alone at 2.
     function test_msigRefusedForRateAdmin() public {
-        vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, RATE, MSIG));
-        vm.prank(OWNER);
-        a.grantRole(RATE, MSIG, EnvKit.codeUidOf(address(a)));
-        // positive control: a native id with code
-        vm.prank(OWNER);
-        a.grantRole(RATE, nid(other), EnvKit.codeUidOf(address(a)));
-        assertTrue(_live(RATE, nid(other)));
+        _level(a, 2);
+        _refusedAt(RATE, MSIG);
+        _proposes(RATE, nid(other)); // the control: a native id with code
+        a = _app(D, _roles(nid(issuer), nid(compliance)), FEATURES);
+        _proposes(RATE, MSIG);
+        a = _app(D, _roles(nid(issuer), nid(compliance)), FEATURES);
+        _level(a, 1);
+        _proposes(RATE, MSIG);
     }
 
     function test_selfRefusedAsHolder() public {
@@ -717,7 +741,7 @@ contract GovRelaxTest is Test {
 
     /// CTR-GOV-0020 (owner 2026-11-05): bit 22 `OPERATOR_TRANSFER` takes any holder. An EOA (a clerk at the point of sale)
     /// and a single-key UA, `LIMITED` with a daily `perWindow`, act within it and are refused past it; `WHOLE` for an
-    /// operator; bits 5, 6, 7, 10 and 21 still refuse an EOA and a single-key UA.
+    /// operator; at level 1 (CTR-GOV-0038) every bit refuses both.
     function test_operatorTransferAnyHolderLimitedDaily() public {
         address clerk = address(0xC1E2); // an EOA: no code
         IGovernance.GrantTerms memory t;
@@ -744,15 +768,15 @@ contract GovRelaxTest is Test {
         a.actFor(SINGLE, OPERATOR, 100); // the single-key UA: its own window
         vm.expectRevert(abi.encodeWithSelector(IGovernance.GrantExhausted.selector, uint8(3)));
         a.actFor(SINGLE, OPERATOR, 1);
-        // bits 5, 6, 7, 10, 21 still refuse an EOA and a single-key UA
-        uint8[5] memory only = [FREEZE, FORCE, PAUSE, RECORD, MODERATE];
+        // at level 1 every bit refuses an EOA and a single-key UA, bit 22 with the rest; at 0 every bit takes them
+        uint8[6] memory all = [FREEZE, FORCE, PAUSE, RECORD, MODERATE, OPERATOR];
         for (uint256 i; i < 5; ++i) {
-            vm.prank(OWNER);
-            vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, only[i], nid(clerk)));
-            a.grantRole(only[i], nid(clerk), EnvKit.codeUidOf(address(a)));
-            vm.prank(OWNER);
-            vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, only[i], SINGLE));
-            a.grantRole(only[i], SINGLE, EnvKit.codeUidOf(address(a)));
+            _proposes(all[i], keccak256(abi.encode("single", i)));
+        }
+        _level(a, 1);
+        for (uint256 i; i < 6; ++i) {
+            _refusedAt(all[i], nid(clerk));
+            _refusedAt(all[i], SINGLE);
         }
     }
 

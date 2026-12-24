@@ -1305,7 +1305,7 @@ def verifier_fee(pq, sd, sr, s3, alice, bob, DEC, aud, tusd, fac, fac2, N, D, li
     if 13 in E.SKIP_KINDS:
         E.log("      kind 13 skipped on this chain (--skip-kind 13)")
     else:
-        # FREEZE (bit 5) is contract-only (RoleNotContract): the issuer seat is an OnchainForwarder of the deployer
+        # the issuer seat (FREEZE, bit 5) is a contract, an OnchainForwarder of the deployer
         fw = D.deploy("OnchainForwarder", b"", label="OnchainForwarder (pqVF13 issuer)")
         t13 = create_cfg(
             sd,

@@ -56,10 +56,6 @@ abstract contract NormalZetherRegulatedTokenCore is NormalZetherTokenCore, Regul
         return GovernanceBits.NORMAL_ROLES | REG_ROLES_CONFIDENTIAL | GovernanceBits.AUDITOR_BITS;
     }
 
-    function _contractOnlyBits() internal pure override returns (uint256) {
-        return REG_CONTRACT_ONLY;
-    }
-
     function _initRaw(bytes calldata initArgs) internal override(NormalZetherTokenCore, RegulatedBase) {
         super._initRaw(initArgs);
     }

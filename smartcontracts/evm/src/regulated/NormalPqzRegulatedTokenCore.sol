@@ -59,10 +59,6 @@ abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, PqzTaxLayer
             | GovernanceBits.AUDITOR_BITS | GovernanceBits.CONF_TAX_BITS;
     }
 
-    function _contractOnlyBits() internal pure override returns (uint256) {
-        return REG_CONTRACT_ONLY | (uint256(1) << GovernanceBits.TAX_ACCOUNT);
-    }
-
     /// @dev PTX-0005, PTX-0007: the token's own `maxShielded`.
     function _confMaxShielded() internal view override returns (uint256) {
         return PqzCore.$().maxShielded;

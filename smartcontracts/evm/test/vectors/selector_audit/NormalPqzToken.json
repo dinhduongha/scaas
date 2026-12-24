@@ -336,6 +336,11 @@
    "error": "MissingRole(uint8,bytes32)"
   },
   {
+   "sig": "setRoleHolderLevel(uint8,bytes32)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
    "sig": "setVerifierFee(uint64,bytes32)",
    "class": "ADMIN",
    "error": "NotAdmin(bytes32)"

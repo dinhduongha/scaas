@@ -3123,7 +3123,8 @@ pub(crate) mod tests {
             (sent, relayed, refused),
             // pqz-tax C7: -> (151, 3, 151), the router's six ops of the confidential tax configuration
             // pqz-tax C10 (PTX-0030): -> (152, 3, 152), `UAPqzPayWithTax` (`mtxConfidentialPayWithTax`'s twin)
-            (152, 3, 152),
+            // CTR-GOV-0038: -> (153, 3, 153), the router's `UASetRoleHolderLevel`
+            (153, 3, 153),
             "the walk reached every row with an entry; the relay fees: submit.rs"
         );
         // plan T32: 87 -> 95, the router's eight regulated controls; pay-meta-tax T42: -> 99, mtxPay, mtxPayWithTax, the two tax ops
@@ -3157,8 +3158,9 @@ pub(crate) mod tests {
             // pqz-tax C7: 185 -> 191, the router's six ops of the confidential tax configuration
             // pqz-tax C10 (PTX-0030): 191 -> 192, `UAPqzPayWithTax`
             // pqz-tax PC3 (PPX-0040): 192 -> 193, the plain `mtxPoolPayWithTax`
-            193,
-            "table rows: 126 typed with an entry, 67 plain"
+            // CTR-GOV-0038: 193 -> 194, `UASetRoleHolderLevel`
+            194,
+            "table rows: 127 typed with an entry, 67 plain"
         );
         // selectors with no row: refused on every kind, on a target that would otherwise pass
         let target = Address::repeat_byte(0x31);
@@ -4296,7 +4298,7 @@ pub(crate) mod tests {
         // (CTR-GOV-0031): -> 58, `mtxSetAuditorKey`, `mtxSetAuditorUA`; CTR-GOV-0033 Change: -> 59, `mtxCancelNonceFor`; CTR-GOV-0034:
         // -> 61, `mtxPqzPoolExclude`, `mtxZetherPoolExclude`
         // pqz-tax C7: -> 67, the router's six ops of the confidential tax configuration
-        assert_eq!(router.len(), 67, "the six confidential tax ops (pqz-tax C7), 19 ops, the eight regulated controls (plan T32), the ordered cancel and the keyed one, the two tax ops (pay-meta-tax T39), the three verifier ops (3f), bit 24's op (3h), the two wrap-limit ops (3l), the eleven admin ops (3r), the three creations (a token, a DEX, an instance), bit 32's two ops, the two pool exclusions (CTR-GOV-34); the four release approvals (3r) in NOT_ROWS");
+        assert_eq!(router.len(), 68, "the role-holder level (CTR-GOV-0038), the six confidential tax ops (pqz-tax C7), 19 ops, the eight regulated controls (plan T32), the ordered cancel and the keyed one, the two tax ops (pay-meta-tax T39), the three verifier ops (3f), bit 24's op (3h), the two wrap-limit ops (3l), the eleven admin ops (3r), the three creations (a token, a DEX, an instance), bit 32's two ops, the two pool exclusions (CTR-GOV-34); the four release approvals (3r) in NOT_ROWS");
         let ours: HashSet<[u8; 4]> = typed::rows()
             .iter()
             .filter(|r| !r.entry.is_empty() && r.contracts.contains(&"gov_router"))
@@ -5326,13 +5328,15 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     // pqz-tax C10 (PTX-0030): ROWED 386 -> 388, EXEMPT 210 -> 212, the `UAEnvelope` twin of `mtxConfidentialPayWithTax` on the
     // kinds 12 and 13 (SIGNED, rowed) and its direct form on the two (SIGNED, the twin's inner self-call, no row: as op 1's)
     // pqz-tax PC3 (PPX-0040): ROWED 388 -> 390, `mtxPoolPayWithTax` on the kinds 12 and 13 (PERMISSIONLESS, rowed)
-    const ROWED: usize = 390;
+    // CTR-GOV-0038: ROWED 390 -> 391, the router's `mtxSetRoleHolderLevel`
+    const ROWED: usize = 391;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
     const EXEMPT: usize = 212;
     // pqz-tax C3: GOVERNED 321 -> 325, `setConfTaxClass`, `retireConfTaxClass` on the kinds 12 and 13 (no node row: their router ops)
     // pqz-tax C4: GOVERNED 325 -> 329, `setConfMinAmt`, `setConfFeeFloors` on the kinds 12 and 13 (no node row: their router ops)
     // pqz-tax C6: GOVERNED 329 -> 333, `setConfTaxAccount`, `setTaxAccountOf` on the kinds 12 and 13 (no node row: their router ops)
-    const GOVERNED: usize = 333;
+    // CTR-GOV-0038: GOVERNED 333 -> 346, `setRoleHolderLevel` on the twelve kinds and the DEX (no node row: their router op)
+    const GOVERNED: usize = 346;
 
     /// As [`bound`], `registry()` answering `registry` (`Address::ZERO`: the UA ledger off, R9).
     async fn bound_with_registry(uid: B256, registry: Address) -> ChainCfg {

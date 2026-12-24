@@ -234,6 +234,13 @@ GOV_P31_ERRORS = ["    error ChainUidMismatch(bytes32 expected, bytes32 got);"]
 # Round 3zb + 3zc (spec 2026-11-13-burner-wrap-caps.md §1, §3.6; CTR-GOV-0029, CTR-GOV-0030): `GovernanceLib.init`'s exclusivity
 # refusal on every kind; the supply caps' events and errors (`WrappedLib`) on the wrapped kinds
 B3ZB_ERRORS = ["    error FeatureConflict(uint8 bit, uint8 other);"]
+# The role-holder level (CTR-GOV-0038; `RoleHolderLevelLib`) on every kind
+LEVEL_EVENTS = [
+    "    event RoleHolderLevelSet(uint8 previousLevel, uint8 level);",
+    "    event RoleHolderLevelScheduled(uint8 level, uint64 eta);",
+    "    event RoleHolderLevelCancelled(uint8 level, uint64 eta);",
+]
+LEVEL_ERRORS = ["    error RoleHolderLevelInvalid(uint8 level);"]
 W3ZC_EVENTS = [
     "    event MaxSupplyProposed(bytes32 indexed by, uint256 maxSupply, uint64 eta);",
     "    event MaxSupplySet(bytes32 indexed by, uint256 oldMaxSupply, uint256 newMaxSupply);",
@@ -309,7 +316,8 @@ def abi_iface(k):
     if k.startswith("Wrapped"):  # group 3l (wrap limits spec §7): what `WrappedLib` raises and emits since the split
         ev += W3L_EVENTS + W3ZC_EVENTS
         er += W3L_ERRORS + W3ZC_ERRORS
-    er += GOV_P31_ERRORS + B3ZB_ERRORS
+    er += GOV_P31_ERRORS + B3ZB_ERRORS + LEVEL_ERRORS
+    ev += LEVEL_EVENTS
     if REG(k):
         er += REG3R_ERRORS + REG3S_ERRORS
         ev += REG3S_EVENTS
@@ -327,8 +335,16 @@ interface I{k}Abi {{
     )
 
 
+# Never reached: every `_forward*` ends in RETURN or REVERT. It tells the compiler so, and the encoder of the stub's declared
+# return values, dead code, leaves the face. Not on the two via-IR faces (`script/release.sh`), which gain nothing by it.
+VIA_IR = ("WrappedPqzToken", "WrappedPqzRegulatedToken")
+END = '\n        assembly ("memory-safe") { revert(0, 0) }'
+
+
 def face(k):
     gs = groups(k)
+    # the module immutables (33 B a read) are read in one place, by position: `modules()` loops over it
+    by_pos = k in VIA_IR
     path = f"{KFILE[k]}/{k}.sol"
     imm = "\n".join(f"    address private immutable _M{g};" for g in gs)
     args = "RegulatedImplArgs" if REG(k) else "ImplArgs"
@@ -352,24 +368,39 @@ def face(k):
                 )
             continue
         p = ", ".join(x.rsplit(" ", 1)[0] for x in e["params"])
-        if e["guard"]:
+        # a row with `lib` runs in that linked library, not in a body module: the same stub, the library's address (its external
+        # functions carry the entries' own selectors; `add_holder_level.py`)
+        if e.get("lib") and k not in VIA_IR:
+            body = f"{'_forward' if e['guard'] else '_forwardView'}(address({e['lib']}));"
+        elif e["guard"]:
             body = f"_forward(_M{e['group']});"
         elif e["mut"] == "view":
             body = f"_forwardView(_M{e['group']});"
         elif e["mut"] == "pure":
-            body = f"_forwardPure(_modulePure({GROUP_ID[e['group']]}));"
+            body = f"_forwardPure(_modulePure({gs.index(e['group']) if by_pos else GROUP_ID[e['group']]}));"
         else:
             body = f"_forwardRaw(_M{e['group']});"
-        stubs.append(f"    function {e['name']}({p}) external{mut(e)}{ret(e)} {{\n        {body}\n    }}")
+        stubs.append(f"    function {e['name']}({p}) external{mut(e)}{ret(e)} {{\n        {body}{END if e['returns'] and k not in VIA_IR else ''}\n    }}")
     n = len(gs)
     chain = (
-        "\n".join(f"        if (g == {GROUP_ID[g]}) return _M{g};" for g in gs[:-1]) + f"\n        return _M{gs[-1]};"
+        "\n".join(f"        if (g == {i if by_pos else GROUP_ID[g]}) return _M{g};" for i, g in enumerate(gs[:-1]))
+        + f"\n        return _M{gs[-1]};"
+    )
+    fill = (
+        f"for (uint256 i; i < {n}; ++i) m[i] = _moduleView(uint8(i));"
+        if by_pos
+        else f"({', '.join(f'm[{i}]' for i in range(n))}) = ({lst});"
     )
     return (
         path,
         HDR
         + "\n"
-        + imports(k, path, ("src/governance/IGovernance.sol", "src/zether/ZetherTypes.sol") + WRAPPED_IMPORT(k))
+        + imports(k, path, (
+                "src/governance/GovernanceLib.sol",
+                "src/governance/IGovernance.sol",
+                "src/governance/RoleHolderLevelLib.sol",
+                "src/zether/ZetherTypes.sol",
+            ) + WRAPPED_IMPORT(k))
         + abi_iface(k)
         + f"""
 /// @title {k}: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA
@@ -400,7 +431,7 @@ contract {k} is {k}Core, I{k}Abi {{
         }}{checks}
     }}
 
-    /// The module of group `g` inside a `pure` stub (S2): an immutable read is not `pure`, so the reader is cast, as the stubs are.
+    /// The module {"at position" if by_pos else "of group"} `g` inside a `pure` stub (S2): an immutable read is not `pure`, so the reader is cast, as the stubs are.
     function _moduleView(uint8 g) private view returns (address) {{
 {chain}
     }}
@@ -416,7 +447,7 @@ contract {k} is {k}Core, I{k}Abi {{
 
     function modules() external view returns (address[] memory m) {{
         m = new address[]({n});
-        ({", ".join(f"m[{i}]" for i in range(n))}) = ({lst});
+        {fill}
     }}
 
 """
@@ -431,7 +462,7 @@ def modules(k):
     for g in groups(k):
         ents = []
         for e in E["kinds"][k]:
-            if e["kept"] or e["group"] != g:
+            if e["kept"] or e["group"] != g or (e.get("lib") and k not in VIA_IR):
                 continue
             body = f"_{e['name']}Body({', '.join(e['names'])})"
             od = "" if e["mut"] == "pure" else " onlyDelegated"

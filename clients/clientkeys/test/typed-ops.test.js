@@ -316,8 +316,9 @@ test("the table covers every allowlisted entry of every contract, one row per op
   // pqz-pool L2 Task 10 (PQP-0020): + the envelope twin `UAPqzPoolDepositHidden`: 122, 106
   // pqz-tax C7 (PTX-0005 to PTX-0008): + the router's six ops of the confidential tax configuration: 128, 112
   // pqz-tax C9, C10 (PTX-0030, PTX-0032): + `PqzTaxAuth`, `UAPqzPayWithTax`: 130, 113
-  assert.equal(Object.keys(TYPED_OPS).length, 130);
-  assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 113);
+  // CTR-GOV-0038: + the router's `UASetRoleHolderLevel`: 131, 114
+  assert.equal(Object.keys(TYPED_OPS).length, 131);
+  assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 114);
   for (const o of Object.values(TYPED_OPS)) {
     if (o.envelope) assert.ok(o.entry.startsWith("mtx"), o.primary);
     if (o.ua) assert.equal(o.fields[0].type, "bytes32", o.primary);
@@ -494,9 +495,9 @@ test("GovernanceRouter: 53 rows equal GovRouterTypehash.t.sol, target the first 
   // round 3s: + `UASetAllowed`, `UASetDenied`, `UAEnableFeature`; round 3t: + `UASetVerifierFee`
   // CTR-GOV-0027: + the `ChainEntries` struct pin; round 3zc: + `UASetMaxSupply`, `UASetMaxWrapSupply`; set-auditor: + the two
   // bit-32 ops; CTR-GOV-0033 Change: + `UACancelNonceFor`; CTR-GOV-0034: + the two pool exclusions and the `PqzPoolDigest` pin;
-  // pqz-tax C7: + the six ops of the confidential tax configuration
-  assert.equal(pins.length - pqzPinned, 73);
-  assert.equal(rows.length - pqzPinned, 67);
+  // pqz-tax C7: + the six ops of the confidential tax configuration; CTR-GOV-0038: + `UASetRoleHolderLevel`
+  assert.equal(pins.length - pqzPinned, 74);
+  assert.equal(rows.length - pqzPinned, 68);
   for (const [s, hash] of rows) {
     const name = s.slice(0, s.indexOf("("));
     const op = TYPED_OPS[name];
@@ -512,19 +513,20 @@ test("GovernanceRouter: 53 rows equal GovRouterTypehash.t.sol, target the first 
     assert.equal(r.domains.gov_router.domain.name, "SCaaS GovernanceRouter", name);
     // fee mode NONE; round 3r's `UAApproveTokenRelease`, round 3s's `UASetDenied`, round 3t's `UASetVerifierFee` and round 3zc's
     // two cap setters leave the relayer unbound too (mode 0, the canonical-zero rows)
-    // CTR-GOV-0034's two pool exclusions likewise
+    // CTR-GOV-0034's two pool exclusions and CTR-GOV-0038's level likewise
     const open = [
       "UAApproveTokenRelease",
       "UASetDenied",
       "UASetVerifierFee",
       "UASetMaxSupply",
       "UASetMaxWrapSupply",
+      "UASetRoleHolderLevel",
       "UAPqzPoolExclude",
       "UAZetherPoolExclude",
     ].includes(name);
     assert.deepEqual([r.message.mode, r.message.fee], [open ? 0 : 1, "0"], `${name}: fee mode NONE`);
   }
-  assert.equal(Object.values(TYPED_OPS).filter((o) => o.on.includes("GovernanceRouter")).length, 71); // pqz-tax C7: + 6; 3h T61: + UASetProofStore; 3l: + 2; 3r: + 15; 3s: + 3; 3t: + 1; 3zc: + 2; set-auditor: + 2; CTR-GOV-0033 Change: + UACancelNonceFor; CTR-GOV-0034: + 2
+  assert.equal(Object.values(TYPED_OPS).filter((o) => o.on.includes("GovernanceRouter")).length, 72); // CTR-GOV-0038: + UASetRoleHolderLevel; pqz-tax C7: + 6; 3h T61: + UASetProofStore; 3l: + 2; 3r: + 15; 3s: + 3; 3t: + 1; 3zc: + 2; set-auditor: + 2; CTR-GOV-0033 Change: + UACancelNonceFor; CTR-GOV-0034: + 2
   assert.equal(V.ops.UACancelNonce.domains.gov_router.domain.name, "SCaaS GovernanceRouter");
   assert.equal(V.ops.CancelNonce.domains.gov_router, undefined);
 });
@@ -652,12 +654,13 @@ const CHAIN_WORD_OPS = [
   "UASetDenied",
   "UASetMaxSupply",
   "UASetMaxWrapSupply",
+  "UASetRoleHolderLevel",
   "UASetAuditorKey",
   "UASetAuditorUA",
 ];
-test("CTR-GOV-28: the forty-eight ops sign the chain word last", () => {
+test("CTR-GOV-28: the forty-nine ops sign the chain word last", () => {
   const ops = CHAIN_WORD_OPS;
-  assert.equal(ops.length, 48); // pqz-tax C7: + 6; set-auditor: + the two bit-32 ops
+  assert.equal(ops.length, 49); // CTR-GOV-0038: + 1; pqz-tax C7: + 6; set-auditor: + the two bit-32 ops
   // the only router ops without the word: the two nonce cancels (the router calls no target), the admin's accept (CTR-GOV-0028's
   // reading) and the three creations
   const without = Object.entries(TYPED_OPS)
@@ -797,6 +800,26 @@ test("round 3zc: UASetMaxSupply, UASetMaxWrapSupply; a non-zero unbound relayer 
     BigInt(V.ops.UASetMaxWrapSupply.message.maxWrapSupply) <= BigInt(V.ops.UASetMaxSupply.message.maxSupply),
     "the wrap cap below",
   );
+});
+
+// CTR-GOV-0038: the role-holder level: the level and the word are signed; a non-zero unbound relayer or fee recipient signs as 0.
+test("UASetRoleHolderLevel: the level and the chain word signed; a non-zero unbound relayer or feeRecipient signs as 0", () => {
+  const JUNK = "0x" + "ba".repeat(20);
+  const name = "UASetRoleHolderLevel";
+  const op = TYPED_OPS[name];
+  assert.equal(op.typeString, `${name}(bytes32 from,address target,uint8 level,bytes32 chainUid,${E})`);
+  assert.equal(op.entry, "mtxSetRoleHolderLevel");
+  const r = V.ops[name];
+  const d = r.domains.gov_router;
+  assert.deepEqual([r.message.mode, r.message.fee, r.message.relayer, r.message.feeRecipient], [0, "0", ZERO, ZERO]);
+  const digest = (m) => hex(hashTypedData(builders[`${bld(name)}TypedData`]({ ...domainOf(r, d), message: m })));
+  assert.equal(digest({ ...r.message, relayer: JUNK, feeRecipient: JUNK }), d.digest, "unbound: signed as 0");
+  for (const [k, v] of [
+    ["level", 1],
+    ["target", JUNK],
+    ["chainUid", "0x" + "00".repeat(32)],
+  ])
+    assert.notEqual(digest({ ...r.message, [k]: v }), d.digest, `${k} is signed`);
 });
 
 test("a router row refuses a field off GrantTerms, a value out of range, a string bool, another domain; target is signed", () => {
@@ -1133,8 +1156,8 @@ test("an unbound relayer or feeRecipient is signed as 0 and shown as unbound: ev
   assert.equal(V.ops.UAPqzPayWithTax.message.mode, 0);
   assert.equal(
     relayerOpen,
-    open3h + 9,
-    "the 3h rows, UAApproveTokenRelease, UASetDenied (round 3s), UASetVerifierFee, the two cap " +
+    open3h + 10,
+    "UASetRoleHolderLevel (CTR-GOV-38), the 3h rows, UAApproveTokenRelease, UASetDenied (round 3s), UASetVerifierFee, the two cap " +
       "setters (round 3zc), the two pool exclusions (CTR-GOV-34), UAPqzPoolDepositHidden and UAPqzPayWithTax leave the relayer open",
   );
 });

@@ -885,7 +885,7 @@ def _path(a):
 
 
 def _exclude(self, r):
-    """PQP-0037, direct: the issuer seat (an OnchainForwarder of the deployer: bit 5 is contract-only) calls
+    """PQP-0037, direct: the issuer seat (an OnchainForwarder of the deployer) calls
     `poolExclude` with the stage's siblings (32 where poolAssocStep() = 1, none where 2)."""
     a = r["args"]
     inner = E.cd(EXCL_S, EXCL_T, a["depositNo"], bytes.fromhex(a["ref"][2:]), self.asp_path(a), E.chain_word(self.t))
@@ -1331,7 +1331,7 @@ def vname(v):
 
 
 def seats(sd):
-    """Bit 5 (FREEZE) is contract-only: the issuer seat an OnchainForwarder of the deployer (the direct
+    """Bit 5 (FREEZE): the issuer seat an OnchainForwarder of the deployer (the direct
     `poolExclude`), the router's signer an OnchainWallet (ERC-1271 over the deployer's key) the admin grants bit 5."""
     if ROLES:
         return

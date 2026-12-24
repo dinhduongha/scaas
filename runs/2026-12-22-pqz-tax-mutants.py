@@ -74,6 +74,7 @@ ORDER = [
 ]
 ORDER += ["C1", "C2", "C3", "C4", "C6", "C7", "C16", "C17"]  # Part C
 ORDER += ["PC6", "PC6b", "PC6c"]  # Tasks PC1 to PC6
+ORDER += ["RH1"]  # the role-holder level (plan 2026-12-24-role-holder-level)
 DEFS = Path(__file__).parent / "mutants" / "pqz-tax"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"

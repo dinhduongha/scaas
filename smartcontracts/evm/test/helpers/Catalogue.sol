@@ -7,6 +7,7 @@ import {OpenFactory} from "../../src/factory/OpenFactory.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {GovernanceLib} from "../../src/governance/GovernanceLib.sol";
+import {RoleHolderLevelLib} from "../../src/governance/RoleHolderLevelLib.sol";
 import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
 import {TokenStore} from "../../src/metatx/TokenStore.sol";
 import {WrappedLib} from "../../src/metatx/WrappedLib.sol";
@@ -140,9 +141,10 @@ function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory
     bool zwr = kind == IOpenFactory.TokenKind.WRAPPED_ZETHER;
     bool pwr = kind == IOpenFactory.TokenKind.WRAPPED_PQZ;
     // T66b: the face and its body modules; `TradeLib` is no longer in it (module T compiles its code in, rule 4)
-    l = new address[](3 + (und ? 1 : 0) + (zth ? 4 : 0) + (zwr ? 1 : 0) + (pqz ? 12 : 0) + (pwr ? 1 : 0));
+    l = new address[](4 + (und ? 1 : 0) + (zth ? 4 : 0) + (zwr ? 1 : 0) + (pqz ? 12 : 0) + (pwr ? 1 : 0));
     (l[0], l[1], l[2]) = (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib));
-    uint256 n = 3;
+    l[3] = address(RoleHolderLevelLib); // module A's link reference (CTR-GOV-0038)
+    uint256 n = 4;
     if (und) l[n++] = address(WrappedLib);
     if (zth) l[n++] = address(ZetherLib);
     if (zth) l[n++] = address(ZetherPoolLib); // zether-pool L2 Task 14: `ZetherLib.init` links it (ZAP-0002)
@@ -162,6 +164,12 @@ function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory
         n += 12;
     }
     if (pwr) l[n] = address(PqzWrappedLib);
+}
+
+/// @notice The link closure of the DEX's release (its modules' link references; CTR-DEX-0024, CTR-GOV-0038).
+function dexClosureLibs() pure returns (address[] memory l) {
+    l = new address[](3);
+    (l[0], l[1], l[2]) = (address(GovernanceLib), address(TradeLib), address(RoleHolderLevelLib));
 }
 
 /// @notice The link closure of `UARegistry` (typed-signing R2; T66b 3.1b: two libraries by domain; owner 2026-11-19: three,
@@ -350,10 +358,7 @@ library Catalogue {
         returns (IFactoryToken.Env memory e)
     {
         e = plainEnv(address(f), ska, f.chainUid(), registry, false);
-        e.libs = new address[](2);
-        (e.libs[0], e.libs[1]) = (address(GovernanceLib), address(TradeLib));
-        e.libCodeHashes = new bytes32[](2);
-        (e.libCodeHashes[0], e.libCodeHashes[1]) = (address(GovernanceLib).codehash, address(TradeLib).codehash);
+        e = withModules(e, dexClosureLibs());
         e = withModules(e, ms);
     }
 
@@ -362,9 +367,9 @@ library Catalogue {
         uint16 v = f.latestDexEnvVersion();
         if (v != 0) {
             address[] memory l = f.dexEnvOf(v).libs;
-            if (l.length == 4 && l[2].code.length != 0 && l[3].code.length != 0) {
+            if (l.length == 5 && l[3].code.length != 0 && l[4].code.length != 0) {
                 ms = new address[](2);
-                (ms[0], ms[1]) = (l[2], l[3]);
+                (ms[0], ms[1]) = (l[3], l[4]);
                 return (ms, abi.encode(ImplArgs(ms)));
             }
         }

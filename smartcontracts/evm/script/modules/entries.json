@@ -500,6 +500,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -521,7 +540,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -1554,7 +1574,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "5d64e3fb",
@@ -1750,6 +1771,30 @@
      "bit",
      "holder",
      "terms",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
      "chainUid_"
     ],
     "returns": "",
@@ -2642,6 +2687,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -2663,7 +2727,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -3980,7 +4045,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "ea2b4ca3",
@@ -4342,6 +4408,30 @@
      "bit",
      "holder",
      "terms",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
      "chainUid_"
     ],
     "returns": "",
@@ -5721,6 +5811,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -5742,7 +5851,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -7476,7 +7586,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "ff52ec64",
@@ -8112,6 +8223,30 @@
      "bit",
      "holder",
      "terms",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
      "chainUid_"
     ],
     "returns": "",
@@ -9312,6 +9447,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -9333,7 +9487,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -11460,7 +11615,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "ea2b4ca3",
@@ -12302,6 +12458,30 @@
      "bit",
      "holder",
      "terms",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
      "chainUid_"
     ],
     "returns": "",
@@ -13755,6 +13935,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -13776,7 +13975,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -15350,7 +15550,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "3a458107",
@@ -15882,6 +16083,30 @@
      "bit",
      "holder",
      "terms",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
      "chainUid_"
     ],
     "returns": "",
@@ -18130,6 +18355,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -18151,7 +18395,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -20130,7 +20375,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "ea2b4ca3",
@@ -20868,6 +21114,30 @@
      "bit",
      "holder",
      "terms",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
      "chainUid_"
     ],
     "returns": "",
@@ -23390,6 +23660,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -23411,7 +23700,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -24628,7 +24918,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "5d64e3fb",
@@ -24954,6 +25245,30 @@
      "bit",
      "holder",
      "terms",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
      "chainUid_"
     ],
     "returns": "",
@@ -26099,6 +26414,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -26120,7 +26454,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -27621,7 +27956,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "ea2b4ca3",
@@ -28113,6 +28449,30 @@
      "bit",
      "holder",
      "terms",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
      "chainUid_"
     ],
     "returns": "",
@@ -29745,6 +30105,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -29766,7 +30145,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -31684,7 +32064,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "ff52ec64",
@@ -32496,6 +32877,30 @@
      "bit",
      "holder",
      "terms",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
      "chainUid_"
     ],
     "returns": "",
@@ -33949,6 +34354,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -33970,7 +34394,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -36281,7 +36706,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "ea2b4ca3",
@@ -37259,6 +37685,30 @@
      "bit",
      "holder",
      "terms",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
      "chainUid_"
     ],
     "returns": "",
@@ -38965,6 +39415,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -38986,7 +39455,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -40744,7 +41214,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "3a458107",
@@ -41406,6 +41877,30 @@
      "bit",
      "holder",
      "terms",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
      "chainUid_"
     ],
     "returns": "",
@@ -44465,6 +44960,25 @@
     "group": "A"
    },
    {
+    "sel": "76b38a77",
+    "sig": "roleHolderLevel()",
+    "name": "roleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint8 level, uint8 pendingLevel, uint64 eta",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
+   },
+   {
     "sel": "d6be828a",
     "sig": "grantOf(uint8,bytes32)",
     "name": "grantOf",
@@ -44486,7 +45000,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "RoleHolderLevelLib"
    },
    {
     "sel": "8f1ddd97",
@@ -46649,7 +47164,8 @@
     ],
     "vis": "external",
     "domain": "governance",
-    "group": "A"
+    "group": "A",
+    "lib": "GovernanceLib"
    },
    {
     "sel": "ea2b4ca3",
@@ -47477,6 +47993,30 @@
      "bit",
      "holder",
      "terms",
+     "chainUid_"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IGovernance"
+    ],
+    "vis": "external",
+    "domain": "governance",
+    "group": "A"
+   },
+   {
+    "sel": "ff0f48a0",
+    "sig": "setRoleHolderLevel(uint8,bytes32)",
+    "name": "setRoleHolderLevel",
+    "decl": "GovernanceBase",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "governed",
+    "params": [
+     "uint8 level",
+     "bytes32 chainUid_"
+    ],
+    "names": [
+     "level",
      "chainUid_"
     ],
     "returns": "",

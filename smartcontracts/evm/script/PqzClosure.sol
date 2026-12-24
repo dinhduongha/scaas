@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {GovernanceLib} from "../src/governance/GovernanceLib.sol";
+import {RoleHolderLevelLib} from "../src/governance/RoleHolderLevelLib.sol";
 import {HederaLib} from "../src/hedera/HederaLib.sol";
 import {MtxPipelineLib} from "../src/metatx/MtxPipelineLib.sol";
 import {RegulatedLib} from "../src/regulated/RegulatedLib.sol";
@@ -32,9 +33,10 @@ import {PqzPoolHashP2} from "../src/pqz/pool/PqzPoolHashP2.sol";
 ///         run's own releases (`WrapLimits.s.sol`, `PqzKeys.s.sol`), whose modules link the same libraries whether the token
 ///         has a pool or not (`LinkClosure.t.sol` holds both to `closureLibs`).
 function pqzLibs(bool underlying) pure returns (address[] memory l) {
-    l = new address[](underlying ? 17 : 15);
+    l = new address[](underlying ? 18 : 16);
     (l[0], l[1], l[2]) = (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib));
-    uint256 n = 3;
+    l[3] = address(RoleHolderLevelLib);
+    uint256 n = 4;
     if (underlying) l[n++] = address(WrappedLib);
     (l[n], l[n + 1], l[n + 2], l[n + 3]) =
     (address(PqzStateLib), address(PqzTransferLib), address(PqzBurnLib), address(PqzViewLib));

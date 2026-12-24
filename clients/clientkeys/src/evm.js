@@ -880,6 +880,8 @@ const OPS = {
   UASetGrant: { fields: "address target,uint8 bit,bytes32 holder,GrantTerms terms,bytes32 chainUid", on: ROUTER },
   UACancelGrant: { fields: "address target,uint8 bit,bytes32 account,bytes32 chainUid", on: ROUTER },
   UADisableFeature: { fields: "address target,uint8 bit,bytes32 chainUid", on: ROUTER },
+  // CTR-GOV-0038: who may be granted a role from now on
+  UASetRoleHolderLevel: { fields: "address target,uint8 level,bytes32 chainUid", on: ROUTER },
   UATransferAdmin: { fields: "address target,bytes32 newAdmin,bytes32 chainUid", on: ROUTER },
   UAAcceptAdmin: { fields: "address target", on: ROUTER },
   UARenounceAdmin: { fields: "address target,bytes32 chainUid", on: ROUTER },

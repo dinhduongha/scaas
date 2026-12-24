@@ -496,6 +496,11 @@
    "error": "MissingRole(uint8,bytes32)"
   },
   {
+   "sig": "setRoleHolderLevel(uint8,bytes32)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
    "sig": "setTaxRate(uint32,bytes32)",
    "class": "BIT(23)",
    "error": "MissingRole(uint8,bytes32)"

@@ -61,6 +61,16 @@ contract GovRouterTypehashTest is Test {
         assertEq(T.UA_CANCEL_GRANT, 0x0510dc02d904cec3a43632efdbfea34b40812852fd0e152e1d74bea1370ca551);
     }
 
+    function test_uaSetRoleHolderLevelTypehashIsPinned() public pure {
+        assertEq(
+            T.UA_SET_ROLE_HOLDER_LEVEL,
+            keccak256(
+                "UASetRoleHolderLevel(bytes32 from,address target,uint8 level,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+            )
+        );
+        assertEq(T.UA_SET_ROLE_HOLDER_LEVEL, 0xce64efe097f28a9a2b49b6f52872e3c5182628467eeab3871145766ef5a95f50);
+    }
+
     function test_uaDisableFeatureTypehashIsPinned() public pure {
         assertEq(
             T.UA_DISABLE_FEATURE,

@@ -381,6 +381,11 @@
    "error": "NotAdmin(bytes32)"
   },
   {
+   "sig": "setRoleHolderLevel(uint8,bytes32)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
    "sig": "setWrapLimits((address,uint8,uint16,(uint24,uint64,uint32),(uint24,uint64,uint32),(uint24,uint64,uint32),(uint24,uint64,uint32))[],bool,bool,bool,bytes32)",
    "class": "ADMIN",
    "error": "NotAdmin(bytes32)"

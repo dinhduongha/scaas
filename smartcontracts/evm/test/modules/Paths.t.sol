@@ -79,6 +79,10 @@ contract PathsTest is V2Fixture {
             abi.encodeWithSignature("allowance(address,address)", holder, address(this)),
             abi.encodeWithSignature("balanceOfUA(bytes32)", bytes32(0))
         ];
+        // forge 1.9.0 hands its own deployments of linked libraries (sender 0x1F95...) to a test's first recording: dropped here,
+        // before the first call; every call below is recorded from an empty list
+        vm.startStateDiffRecording();
+        vm.stopAndReturnStateDiff();
         for (uint256 i; i < calls.length; ++i) {
             vm.startStateDiffRecording();
             (bool ok,) = address(n).staticcall(calls[i]);

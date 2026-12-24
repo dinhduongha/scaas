@@ -8,7 +8,9 @@ import "../common/FeePolicy.sol";
 import "../common/MetaTxLib.sol";
 import "../factory/IFactoryToken.sol";
 import "../factory/IOpenFactory.sol";
+import "../governance/GovernanceLib.sol";
 import "../governance/IGovernance.sol";
+import "../governance/RoleHolderLevelLib.sol";
 import "../metatx/ITokenModule.sol";
 import "./IPqzToken.sol";
 import "./NormalPqzTokenCore.sol";
@@ -139,6 +141,9 @@ interface INormalPqzTokenAbi {
         bytes32 indexed orderHash, bytes32 indexed from, uint256 sellFill, uint256 receiveFill, uint256 dexFee
     );
     event Unshielded(bytes32 indexed ua, uint256 amount, bytes32 indexed recipient, address blob);
+    event RoleHolderLevelSet(uint8 previousLevel, uint8 level);
+    event RoleHolderLevelScheduled(uint8 level, uint64 eta);
+    event RoleHolderLevelCancelled(uint8 level, uint64 eta);
     error AccNotPrepared(bytes32 ua);
     error AccountNotRegistered(bytes32 ua);
     error AdminAccountPool(bytes32 account);
@@ -324,6 +329,7 @@ interface INormalPqzTokenAbi {
     error ZeroU();
     error ChainUidMismatch(bytes32 expected, bytes32 got);
     error FeatureConflict(uint8 bit, uint8 other);
+    error RoleHolderLevelInvalid(uint8 level);
 }
 
 /// @title NormalPqzToken: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA
@@ -391,6 +397,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function GOV_ROUTER() external view returns (address _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function acceptAdmin() external {
@@ -399,10 +406,12 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function admin() external view returns (bytes32 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function auditorMode() external view returns (ZetherTypes.AuditorMode _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function auditorState()
@@ -411,18 +420,22 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         returns (uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status)
     {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function auditorUA() external view returns (bytes32 _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function auditorUAOf(bytes32) external view returns (bytes32 _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function bitLabel(uint8) external view returns (IGovernance.BitType _p0, bytes4 _p1, string memory _p2) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function burn(uint256) external {
@@ -435,6 +448,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         returns (bytes memory _p0)
     {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function cancelGrant(uint8, bytes32, bytes32) external {
@@ -447,18 +461,22 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function cancelOrderDigest(ITradeToken.UATradeOrder calldata) external view returns (bytes32 _p0) {
         _forwardView(_MT);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function chainEnv() external view returns (IFactoryToken.ChainEnv memory _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function confidentialFee() external view returns (uint256 _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function creator() external view returns (address _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function disableFeature(uint8, bytes32) external {
@@ -467,10 +485,12 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function disclosureMode() external view returns (ZetherTypes.DisclosureMode _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function disclosureStatement(bytes32, uint256, uint256, uint8, uint64) external view returns (bytes memory _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function eip712Domain()
@@ -487,26 +507,37 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         )
     {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function envelopeBinding(MetaTxLib.UAMetaTransaction calldata) external view returns (bytes32 _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function executeMetaTransaction(MetaTxLib.MetaTransaction calldata, bytes calldata) external returns (bool _p0) {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function features() external view returns (uint256 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function grantDelay() external view returns (uint64 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function roleHolderLevel() external view returns (uint8 level, uint8 pendingLevel, uint64 eta) {
+        _forwardView(address(RoleHolderLevelLib));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function grantOf(uint8, bytes32) external view returns (IGovernance.Grant memory _p0) {
-        _forwardView(_MA);
+        _forwardView(address(RoleHolderLevelLib));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function grantRole(uint8, bytes32, bytes32) external {
@@ -515,10 +546,12 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function hasRole(uint8, bytes32) external view returns (bool _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function holderCount(uint8) external view returns (uint256 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function initialize(bytes32, uint64, bytes calldata) external {
@@ -527,30 +560,37 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function invalidateNoncesDigest(bytes32, uint256, uint256) external view returns (bytes32 _p0) {
         _forwardView(_MT);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function lastProposedAt() external view returns (uint64 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function lockedFeatures() external view returns (uint256 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function maxShielded() external view returns (uint256 _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function metaPayId(MetaTxLib.PayMeta calldata) external pure returns (bytes32 _p0) {
         _forwardPure(_modulePure(1));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function minDecoyFee() external view returns (uint256 _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function minNonce(bytes32, uint256) external view returns (uint256 _p0) {
         _forwardView(_MT);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mint(address, uint256, bytes32) external {
@@ -566,6 +606,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         returns (bool _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxBatchTransfer(MetaTxLib.UAMetaTransfer[] calldata, IUARegistry.UASig[] calldata)
@@ -573,6 +614,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         returns (bool _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxBurn(MetaTxLib.UAEnvelope calldata, uint256, IUARegistry.UASig calldata)
@@ -580,6 +622,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         returns (bytes memory _p0)
     {
         _forward(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxCancelNonce(MetaTxLib.UAEnvelope calldata, uint256, IUARegistry.UASig calldata)
@@ -587,6 +630,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         returns (bytes memory _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxCancelOrder(ITradeToken.UATradeOrder calldata, IUARegistry.UASig calldata) external {
@@ -603,6 +647,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         IPqzToken.PqzSignedVerdict calldata
     ) external returns (bytes32 _p0) {
         _forward(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxConfidentialTransfer(
@@ -613,6 +658,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         IPqzToken.PqzSignedVerdict calldata
     ) external returns (bytes32 _p0) {
         _forward(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxConfidentialTransferCompact(
@@ -625,6 +671,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         IPqzToken.PqzSignedVerdict calldata
     ) external returns (bytes32 _p0) {
         _forward(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxConfidentialTransferCompact(
@@ -635,6 +682,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         IPqzToken.PqzSignedVerdict calldata
     ) external returns (bytes32 _p0) {
         _forward(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxConfidentialTransferSingle(
@@ -647,6 +695,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         IPqzToken.PqzSignedVerdict calldata
     ) external returns (bytes32 _p0) {
         _forward(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxConfidentialTransferSingle(
@@ -657,6 +706,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         IPqzToken.PqzSignedVerdict calldata
     ) external returns (bytes32 _p0) {
         _forward(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxConfidentialTransferSingleCompact(
@@ -669,6 +719,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         IPqzToken.PqzSignedVerdict calldata
     ) external returns (bytes32 _p0) {
         _forward(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxConfidentialTransferSingleCompact(
@@ -679,10 +730,12 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         IPqzToken.PqzSignedVerdict calldata
     ) external returns (bytes32 _p0) {
         _forward(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxDigest(MetaTxLib.UAMetaTransaction calldata) external view returns (bytes32 _p0) {
         _forwardView(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxExecute(MetaTxLib.UAMetaTransaction calldata, IUARegistry.UASig calldata)
@@ -690,6 +743,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         returns (bytes memory _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxExecuteTransfer(MetaTxLib.UAMetaTransfer calldata, IUARegistry.UASig calldata)
@@ -697,6 +751,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         returns (bool _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxInvalidateNonces(bytes32, uint256, uint256, IUARegistry.UASig calldata) external {
@@ -711,6 +766,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function mtxNonce(bytes32, uint256) external view returns (uint256 _p0) {
         _forwardView(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxPay(MetaTxLib.UAMetaTransfer calldata, IUARegistry.UASig calldata, MetaTxLib.PayMeta calldata)
@@ -718,6 +774,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         returns (bool _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxPayWithPayeeFee(
@@ -730,6 +787,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         MetaTxLib.PayMeta calldata
     ) external returns (bool _p0) {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxPrepareAcc(MetaTxLib.UAEnvelope calldata, bytes32, uint64, uint256, IUARegistry.UASig calldata)
@@ -737,6 +795,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         returns (bytes memory _p0)
     {
         _forward(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxPrepareAcc(bytes32, uint64, uint256) external {
@@ -762,6 +821,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         returns (bytes memory _p0)
     {
         _forward(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxRollOver(bytes32, uint64, uint256) external {
@@ -776,6 +836,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function mtxSelectors() external pure returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a) {
         _forwardPure(_modulePure(3));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxShield(MetaTxLib.UAEnvelope calldata, bytes32, uint256, IUARegistry.UASig calldata)
@@ -783,6 +844,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         returns (bytes memory _p0)
     {
         _forward(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxShield(bytes32, uint256) external {
@@ -807,10 +869,12 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         IUARegistry.UASig calldata
     ) external returns (bool _p0) {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxTransferDigest(MetaTxLib.UAMetaTransfer calldata) external view returns (bytes32 _p0) {
         _forwardView(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxTransferWithFee(
@@ -827,6 +891,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         IUARegistry.UASig calldata
     ) external returns (bool _p0) {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxUnshield(
@@ -840,6 +905,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         IPqzToken.PqzSignedVerdict calldata
     ) external returns (bytes memory _p0) {
         _forward(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxUnshield(
@@ -856,6 +922,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function payLane(bytes32) external pure returns (uint256 _p0) {
         _forwardPure(_modulePure(1));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function payWithFee(address, uint256, FeeMode, uint256, address, bytes32, MetaTxLib.PayMeta calldata)
@@ -863,6 +930,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         returns (bool _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function payWithFeeToUA(bytes32, uint256, FeeMode, uint256, address, bytes32, MetaTxLib.PayMeta calldata)
@@ -870,6 +938,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         returns (bool _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function payeeFeeDigest(MetaTxLib.UAMetaTransfer calldata, uint256, address, uint256)
@@ -878,30 +947,37 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         returns (bytes32 _p0)
     {
         _forwardView(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function paymentCount(bytes32) external view returns (uint256 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function paymentsOf(bytes32, uint256, uint256) external view returns (MetaTxLib.PayRecord[] memory _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function pendingAdmin() external view returns (bytes32 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function pendingGrant(uint8, bytes32) external view returns (uint64 _p0, bytes32 _p1, bytes32 _p2, bool _p3) {
-        _forwardView(_MA);
+        _forwardView(address(GovernanceLib));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function pqzAcc(bytes32, uint64) external view returns (bytes memory _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function pqzAccount(bytes32, uint64) external view returns (IPqzToken.AccountState memory _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function pqzCancelVerifier(bytes32) external {
@@ -910,18 +986,22 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function pqzDebitRecord(bytes32, uint64) external view returns (IPqzToken.DebitRecordView memory _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function pqzEntryBlob(bytes32) external view returns (bytes memory _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function pqzPending(bytes32, uint64, uint64) external view returns (uint256 _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function pqzPendingCt(bytes32, uint64, uint64) external view returns (bytes memory _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function pqzRevokeVerifier(bytes32) external {
@@ -934,26 +1014,32 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function pqzSkipped(bytes32, uint64, uint64) external view returns (bool _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function pqzVerifyConfig() external view returns (IPqzToken.PqzVerifyConfig memory _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function precompile() external view returns (address _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function proofStore() external view returns (uint8 _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function proofSystemId() external view returns (bytes32 _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function pulled(bytes32) external view returns (uint256 _p0) {
         _forwardView(_MT);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function renounceAdmin(bytes32) external {
@@ -970,6 +1056,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function rescueTo() external view returns (address _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function restorePulled(ITradeToken.UATradeOrder calldata, uint256) external {
@@ -988,6 +1075,10 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         _forward(_MA);
     }
 
+    function setRoleHolderLevel(uint8, bytes32) external {
+        _forward(_MA);
+    }
+
     function setProofStore(uint8, bytes32) external {
         _forward(_MQ);
     }
@@ -998,22 +1089,27 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function shieldScale() external view returns (uint256 _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function supportedModes() external pure returns (uint32 _p0) {
         _forwardPure(_modulePure(1));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function supportsInterface(bytes4) external view returns (bool _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function totalShielded() external view returns (uint256 _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function tradeOrderDigest(ITradeToken.UATradeOrder calldata) external view returns (bytes32 _p0) {
         _forwardView(_MT);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function transferAdmin(bytes32, bytes32) external {
@@ -1022,10 +1118,12 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function transferCiphertextHash(bytes32) external view returns (bytes32 _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function transferEntry(bytes32) external view returns (bytes memory _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function transferSingleStatement(IPqzToken.PqzTransferArgs calldata, bytes32)
@@ -1034,18 +1132,22 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         returns (bytes memory _p0)
     {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function transferStatement(IPqzToken.PqzMultiArgs calldata, bytes32) external view returns (bytes memory _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function underlyings() external view returns (address[] memory us) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function validBits() external pure returns (uint256 _p0) {
         _forwardPure(_modulePure(3));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function validateEnv(IFactoryToken.ChainEnv calldata) external view {
@@ -1054,6 +1156,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function verifier() external view returns (address _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function verifyTransferAmount(bytes32, uint256, uint256, uint8, uint64, bytes calldata)
@@ -1062,6 +1165,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         returns (bool _p0)
     {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function verifyTransferAmount(
@@ -1074,38 +1178,47 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         IPqzToken.PqzSignedVerdict calldata
     ) external view returns (bool _p0) {
         _forwardView(_MQ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function version() external view returns (uint64 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolOn() external view returns (bool _p0) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolConfig() external view returns (IFactoryToken.PqzPoolConfig memory _p0) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolConstant() external view returns (uint256[6] memory _p0) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolSink() external view returns (bytes32 _p0, address _p1, bytes32 _p2) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolPsid() external view returns (bytes32 _p0) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolWithdrawForm() external view returns (uint8 _p0) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolAssocStep() external view returns (uint8 _p0) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxPoolDepositHidden(
@@ -1120,6 +1233,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         IPqzToken.PqzSignedVerdict calldata
     ) external returns (bytes32 _p0) {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxPoolDepositHidden(
@@ -1132,6 +1246,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         IPqzToken.PqzSignedVerdict calldata
     ) external returns (bytes32 _p0) {
         _forward(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolDepositHiddenStatement(
@@ -1141,6 +1256,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         bytes32
     ) external view returns (bytes memory _p0) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxPoolDepositComplete(PqzPoolNoteIn calldata, bytes calldata, IPqzToken.PqzSignedVerdict calldata)
@@ -1151,6 +1267,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function poolNoteInStatement(PqzPoolNoteIn calldata) external view returns (bytes memory _p0) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxPoolDepositPublic(PqzPoolPublicDeposit calldata, IUARegistry.UASig calldata) external {
@@ -1163,6 +1280,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function poolWithdrawStatement(PqzPoolWithdraw calldata) external view returns (bytes memory _p0) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxPoolWithdrawHidden(
@@ -1180,6 +1298,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         returns (bytes memory _p0)
     {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxPoolWithdrawStepA(PqzPoolWithdrawStepA calldata, bytes calldata, IPqzToken.PqzSignedVerdict calldata)
@@ -1190,6 +1309,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function poolStepAStatement(PqzPoolWithdrawStepA calldata) external view returns (bytes memory _p0) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxPoolWithdrawStepB(
@@ -1207,6 +1327,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         returns (bytes memory _p0)
     {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxPoolLink(
@@ -1224,6 +1345,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         returns (bytes memory _p0)
     {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxPoolRagequit(
@@ -1242,6 +1364,7 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
         returns (bytes memory _p0)
     {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxPoolPostAspRoot(PqzPoolAspRoot calldata, IUARegistry.UASig calldata) external {
@@ -1250,73 +1373,91 @@ contract NormalPqzToken is NormalPqzTokenCore, INormalPqzTokenAbi {
 
     function poolRoots() external view returns (PqzPoolDigest[30] memory _p0, uint64 _p1) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolLeaves(uint64, uint64) external view returns (PqzPoolDigest[] memory _p0) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolNextIndex() external view returns (uint64 _p0) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolReservedLeaves() external view returns (uint64 _p0) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolNullifier(PqzPoolDigest calldata) external view returns (PqzPoolNullifierRecord memory _p0) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolStepA(PqzPoolDigest calldata) external view returns (PqzPoolStepARecord memory _p0) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolLink(PqzPoolDigest calldata) external view returns (PqzPoolLinkRecord memory _p0) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolDeposit(uint64) external view returns (PqzPoolDepositRecord memory _p0) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolDepositCount() external view returns (uint64 _p0) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolDepositCount(bytes32) external view returns (uint64 _p0) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolDepositAt(bytes32, uint64) external view returns (uint64 _p0) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolDeliveries(uint64, uint64) external view returns (PqzPoolDeliveryRecord[] memory _p0) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolDeliveryCount() external view returns (uint64 _p0) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolAssocRoots() external view returns (PqzPoolDigest[30] memory _p0, uint64 _p1, uint64 _p2) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolAspRoots() external view returns (PqzPoolDigest[30] memory _p0, uint64 _p1) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolDeposits(uint64, uint64) external view returns (PqzPoolDepositRecord[] memory _p0) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolCompletions(uint64, uint64) external view returns (uint64[] memory _p0, uint64 _p1) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function poolSpends(uint64, uint64) external view returns (PqzPoolSpendRecord[] memory _p0, uint64 _p1) {
         _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 }

@@ -285,6 +285,8 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
     ("mtxSetConfTaxAccount", &["gov_router"]),
     ("mtxSetConfTaxClass", &["gov_router"]),
     ("mtxSetTaxAccountOf", &["gov_router"]),
+    // CTR-GOV-0038: the router's role-holder level, no SDK entry point yet (`surface::PLANNED`)
+    ("mtxSetRoleHolderLevel", &["gov_router"]),
 ];
 #[cfg(test)] // the coverage test's
 const TOKEN_KINDS: &[&str] = &["token", "zether", "pqz"];
@@ -421,6 +423,7 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxSetMaxWrapSupply",
     "mtxSetPayee",
     "mtxSetProofStore",
+    "mtxSetRoleHolderLevel",
     "mtxSetRollOverMode",
     "mtxSetTaxAccountOf",
     "mtxSetTaxRate",

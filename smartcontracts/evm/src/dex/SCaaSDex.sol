@@ -24,6 +24,7 @@ import {IGovernance} from "../governance/IGovernance.sol";
 import {IERC165} from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
 import {GovernanceBits} from "../governance/GovernanceBits.sol";
 import {GovernanceLib} from "../governance/GovernanceLib.sol";
+import {RoleHolderLevelLib} from "../governance/RoleHolderLevelLib.sol";
 import {IRescuable} from "../governance/IRescuable.sol";
 import {MetaTxLib} from "../common/MetaTxLib.sol";
 
@@ -140,14 +141,12 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, SCaaSDexGovernance, SCaaSDexCore, 
             address(0),
             none,
             GovernanceBits.DEX_VALID,
-            GovernanceBits.DEX_BITS,
-            0,
-            address(0)
-        ); // no contract-only bit: no registry read
+            GovernanceBits.DEX_BITS
+        ); // no UA registry: the role-holder level 1 takes a contract only (CTR-GOV-0038)
         if (cfg.admin != 0) {
             // the admin holds both bits from creation (B-27: `grantRole` would only propose)
-            GovernanceLib.initHolder(GovernanceBits.LISTING, cfg.admin, GovernanceBits.DEX_BITS, 0, address(0));
-            GovernanceLib.initHolder(GovernanceBits.FEE_ROUTING, cfg.admin, GovernanceBits.DEX_BITS, 0, address(0));
+            GovernanceLib.initHolder(GovernanceBits.LISTING, cfg.admin, GovernanceBits.DEX_BITS);
+            GovernanceLib.initHolder(GovernanceBits.FEE_ROUTING, cfg.admin, GovernanceBits.DEX_BITS);
         }
         s.listedOnly = cfg.listedOnly;
         address p = address(new DexPuller(cfg.rescueTo)); // its `rescueTo` serves `rescue` here too (Fable D P3-5)
@@ -170,7 +169,7 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, SCaaSDexGovernance, SCaaSDexCore, 
     // (`_forward`: the guard check, DELEGATECALL, the revert data verbatim); `_pair`, `_setFeeSplit`, `_classify` are
     // `SCaaSDexCore`'s, one definition for both sides.
 
-    function _factoryAt() internal view override returns (address) {
+    function _factoryAt() internal view override(SCaaSDexGovernance, SCaaSDexCore) returns (address) {
         return FACTORY;
     }
 
@@ -984,58 +983,72 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, SCaaSDexGovernance, SCaaSDexCore, 
     /// @notice No guard (S2): a token's capability check reads it while `mtxLiquidity` holds the guard.
     function liquidityOrderDigest(ITradeToken.LiquidityOrder calldata) external view returns (bytes32 r) {
         _forwardView(_ML);
+        assembly ("memory-safe") { revert(0, 0) } // never reached: the return encoder leaves the code (as `gen_faces.py`)
     }
 
     function GOV_ROUTER() external view returns (address r) {
         _forwardView(_MD);
+        assembly ("memory-safe") { revert(0, 0) } // never reached: the return encoder leaves the code (as `gen_faces.py`)
     }
 
     function features() external view override returns (uint256 r) {
         _forwardView(_MD);
+        assembly ("memory-safe") { revert(0, 0) } // never reached: the return encoder leaves the code (as `gen_faces.py`)
     }
 
     function lockedFeatures() external view override returns (uint256 r) {
         _forwardView(_MD);
+        assembly ("memory-safe") { revert(0, 0) } // never reached: the return encoder leaves the code (as `gen_faces.py`)
     }
 
     function admin() external view override returns (bytes32 r) {
         _forwardView(_MD);
+        assembly ("memory-safe") { revert(0, 0) } // never reached: the return encoder leaves the code (as `gen_faces.py`)
     }
 
     function pendingAdmin() external view override returns (bytes32 r) {
         _forwardView(_MD);
+        assembly ("memory-safe") { revert(0, 0) } // never reached: the return encoder leaves the code (as `gen_faces.py`)
     }
 
     function hasRole(uint8, bytes32) external view override returns (bool r) {
         _forwardView(_MD);
+        assembly ("memory-safe") { revert(0, 0) } // never reached: the return encoder leaves the code (as `gen_faces.py`)
     }
 
     function validBits() external pure override returns (uint256 r) {
         _forwardPure();
+        assembly ("memory-safe") { revert(0, 0) } // never reached: the return encoder leaves the code (as `gen_faces.py`)
     }
 
     function holderCount(uint8) external view override returns (uint256 r) {
         _forwardView(_MD);
+        assembly ("memory-safe") { revert(0, 0) } // never reached: the return encoder leaves the code (as `gen_faces.py`)
     }
 
     function grantDelay() external view override returns (uint64 r) {
         _forwardView(_MD);
+        assembly ("memory-safe") { revert(0, 0) } // never reached: the return encoder leaves the code (as `gen_faces.py`)
     }
 
     function lastProposedAt() external view override returns (uint64 r) {
         _forwardView(_MD);
+        assembly ("memory-safe") { revert(0, 0) } // never reached: the return encoder leaves the code (as `gen_faces.py`)
     }
 
     function pendingGrant(uint8, bytes32) external view override returns (uint64 a, bytes32 b, bytes32 c, bool d) {
         _forwardView(_MD);
+        assembly ("memory-safe") { revert(0, 0) } // never reached: the return encoder leaves the code (as `gen_faces.py`)
     }
 
     function grantOf(uint8, bytes32) external view override returns (Grant memory g) {
         _forwardView(_MD);
+        assembly ("memory-safe") { revert(0, 0) } // never reached: the return encoder leaves the code (as `gen_faces.py`)
     }
 
     function bitLabel(uint8) external view override returns (BitType t, bytes4 s, string memory l) {
         _forwardView(_MD);
+        assembly ("memory-safe") { revert(0, 0) } // never reached: the return encoder leaves the code (as `gen_faces.py`)
     }
 
     function grantRole(uint8, bytes32, bytes32) external override {
@@ -1060,6 +1073,15 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, SCaaSDexGovernance, SCaaSDexCore, 
 
     function disableFeature(uint8, bytes32) external override {
         _forward();
+    }
+
+    function setRoleHolderLevel(uint8, bytes32) external override {
+        _forward();
+    }
+
+    function roleHolderLevel() external view override returns (uint8 a, uint8 b, uint64 c) {
+        _forwardView(address(RoleHolderLevelLib));
+        assembly ("memory-safe") { revert(0, 0) } // never reached: the return encoder leaves the code (as `gen_faces.py`)
     }
 
     function transferAdmin(bytes32, bytes32) external override {

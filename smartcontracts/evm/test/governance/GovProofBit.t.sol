@@ -45,38 +45,38 @@ import {nid} from "../helpers/Ids.sol";
 contract Bit24Masks4 is NormalPqzToken {
     constructor(address f_, bytes memory a) NormalPqzToken(f_, a) {}
 
-    function masks() external pure returns (uint256, uint256, uint256, uint256) {
-        return (_validBits(), _roleBits(), _contractOnlyBits(), _delayedRelaxBits());
+    function masks() external pure returns (uint256, uint256, uint256) {
+        return (_validBits(), _roleBits(), _delayedRelaxBits());
     }
 }
 
 contract Bit24Masks5 is WrappedPqzToken {
     constructor(address f_, bytes memory a) WrappedPqzToken(f_, a) {}
 
-    function masks() external pure returns (uint256, uint256, uint256, uint256) {
-        return (_validBits(), _roleBits(), _contractOnlyBits(), _delayedRelaxBits());
+    function masks() external pure returns (uint256, uint256, uint256) {
+        return (_validBits(), _roleBits(), _delayedRelaxBits());
     }
 }
 
 contract Bit24Masks12 is NormalPqzRegulatedToken {
     constructor(address f_, bytes memory a) NormalPqzRegulatedToken(f_, a) {}
 
-    function masks() external pure returns (uint256, uint256, uint256, uint256) {
-        return (_validBits(), _roleBits(), _contractOnlyBits(), _delayedRelaxBits());
+    function masks() external pure returns (uint256, uint256, uint256) {
+        return (_validBits(), _roleBits(), _delayedRelaxBits());
     }
 }
 
 contract Bit24Masks13 is WrappedPqzRegulatedToken {
     constructor(address f_, bytes memory a) WrappedPqzRegulatedToken(f_, a) {}
 
-    function masks() external pure returns (uint256, uint256, uint256, uint256) {
-        return (_validBits(), _roleBits(), _contractOnlyBits(), _delayedRelaxBits());
+    function masks() external pure returns (uint256, uint256, uint256) {
+        return (_validBits(), _roleBits(), _delayedRelaxBits());
     }
 }
 
 /// Group 3h, T61 (spec 2026-11-06-pqz-proof-path §5, O10; CTR-PQZ-0035 draft): bit 24 `PQZ_PROOF`, valid on the PQZ kinds 4, 5,
 /// 12, 13 only; any holder (EOA, single-key UA, `msig`, contract), granted with the issuer seat (`ISSUER_BITS`), never
-/// contract-only, never delay-relaxed; `setProofStore(next)` gated by `use(24)`, `NONE` <-> `LOG` from the next debit, the
+/// delay-relaxed; `setProofStore(next)` gated by `use(24)`, `NONE` <-> `LOG` from the next debit, the
 /// current value a no-op without an event; disabling the bit freezes the value; relayed by the router as `mtxSetProofStore`
 /// over `UASetProofStore` (fee mode `NONE`), the token's allow-list unchanged. The PQZ precompile is mocked. UNAUDITED.
 contract GovProofBitTest is PqzOffchainBase {
@@ -178,7 +178,7 @@ contract GovProofBitTest is PqzOffchainBase {
     // ------------------------------------------------------------------ the kinds
 
     function _validKind(uint8 k) internal {
-        (uint256 v, uint256 r, uint256 c, uint256 d) = k == 4
+        (uint256 v, uint256 r, uint256 d) = k == 4
             ? new Bit24Masks4(address(f), kindArgs(4, address(f), "")).masks()
             : k == 5
                 ? new Bit24Masks5(address(f), kindArgs(5, address(f), "")).masks()
@@ -188,7 +188,6 @@ contract GovProofBitTest is PqzOffchainBase {
         uint256 m = uint256(1) << BIT;
         assertTrue(v & m != 0, "valid");
         assertTrue(r & m != 0, "a role bit (a power)");
-        assertEq(c & m, 0, "never contract-only");
         assertEq(d & m, 0, "never delay-relaxed");
         assertTrue(GovernanceBits.ISSUER_BITS & m != 0, "granted with the issuer seat");
         NormalPqzToken t = _tok24(k, nId, true, 0);

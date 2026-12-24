@@ -263,7 +263,7 @@ contract GovRegulatedBitsTest is GovRegulatedRows {
 
     /// The masks are the kind's (spec §1.2): bit 3 is no role on a `NORMAL*` kind, a role without its feature on `WRAPPED*`.
     function test_normalKindHasNoRateRole() public {
-        address holder = address(new MockERC20("H", "H", 6)); // has code: bit 3 is contract-only on a wrapped kind
+        address holder = address(new MockERC20("H", "H", 6)); // has code
         NormalToken n = NormalToken(_rCreate(false, _rCfg(false, 1), "n"));
         vm.prank(OWNER);
         vm.expectRevert(abi.encodeWithSelector(IGovernance.NoSuchRole.selector, uint8(3)));

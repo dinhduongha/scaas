@@ -14,8 +14,8 @@ import {plainEnv, regArgs} from "../helpers/Catalogue.sol";
 ///         `WRITE_BITS=true forge test --match-path test/governance/GovBitsVector.t.sol` rewrites it, otherwise the file must equal
 ///         what this test builds. Every client reads the file (`clientkeys`, `ua-rs` and its wrappers, `ua-py`, `ua-go`, `ua-cs`,
 ///         `ua-dart`). One row per line: `ua-rs` finds a row by its line. ua-mtx-merge T34 (regulated-kinds spec §7; CTR-GOV-0017,
-///         CTR-GOV-0020): the regulated rows name their kinds (`kinds`, `RegulatedBase`'s masks) and holder rule (`holder`:
-///         `contractOrMsig`, RK-1, or `any`, bit 22); bit 21 has no entry; bit 22 `OPERATOR_TRANSFER`; the decoy-fee sentence.
+///         CTR-GOV-0020): the regulated rows name their kinds (`kinds`, `RegulatedBase`'s masks); every bit with holders says
+///         `"holder": "any"` and `sentences.holderLevel` states the three levels (CTR-GOV-0038); bit 21 has no entry; bit 22 `OPERATOR_TRANSFER`; the decoy-fee sentence.
 ///         Group 3h T61: bit 24 `PQZ_PROOF` (kinds 4, 5, 12, 13; any holder; PQZ proof path spec §5). Group 3l: bits 25
 ///         `WRAP_LIMIT`, 26 `WRAP_LIST`, 27 `REDEEMER` (the hybrids of 1, 3, 5, 9, 11, 13; wrap limits spec 2026-11-10 §2, §9).
 ///         Round 3s: bit 28 `KYC`. CTR-DEX-0032 (owner 2026-11-12): bit 29 `CLOSED_MARKETS`, the DEX's capability (no kinds row).
@@ -32,14 +32,11 @@ contract GovBitsVectorTest is Test {
     /// The last row (CTR-GOV-0020).
     uint256 constant LAST = B.TAX_ACCOUNT; // CTR-GOV-0036 (was B.AUDITOR, CTR-GOV-0031; B.SUPPLY_CAP_ADJUSTABLE, CTR-GOV-0030; B.CLOSED_MARKETS, CTR-DEX-0032; …)
     /// `RegulatedBase`'s masks (internal there), composed from the same constants: the bits 8-13 add, without `ALLOWLIST` on
-    /// 10-13 (CTR-GOV-0017); the contract-only ones (an `msig` UA counts, RK-1); bit 22 any holder. Kind 8's `validBits()` is
+    /// 10-13 (CTR-GOV-0017). Kind 8's `validBits()` is
     /// held to `REG` below, kinds 9 and 13 in `RegulatedSkeleton.test_masks`.
     uint256 constant REG = B.REGULATED | (1 << B.RECORD) | (1 << B.MODERATE) | (1 << B.OPERATOR_TRANSFER)
         | (1 << B.TAX);
     uint256 constant REG_CONFIDENTIAL = REG & ~(uint256(1) << B.ALLOWLIST);
-    uint256 constant REG_CONTRACT_ONLY = B.REGULATED_ROLES;
-    uint256 constant REG_ROLES =
-        B.REGULATED_ROLES | (1 << B.ALLOWLIST) | (1 << B.DENYLIST) | (1 << B.OPERATOR_TRANSFER) | (1 << B.TAX);
 
     uint256 private _next;
 
@@ -74,27 +71,25 @@ contract GovBitsVectorTest is Test {
         );
     }
 
-    /// The kinds a regulated bit is valid on (`REG` on 8 and 9, `REG_CONFIDENTIAL` on 10-13) and its
-    /// holder rule: `contractOrMsig` for the contract-only regulated roles (an `msig` UA counts, RK-1), `any` for bit 22.
-    function _regulated(uint256 bit) private pure returns (string memory r) {
+    /// A row's `kinds` and `holder`. Every role bit takes any holder (CTR-GOV-0038); a contract's level is `holderLevel`'s.
+    function _regulated(uint256 bit) private pure returns (string memory) {
+        return string.concat(_kinds(bit), ROLES & (1 << bit) != 0 ? '"holder": "any", ' : "");
+    }
+
+    /// The kinds a regulated bit is valid on: `REG` on 8 and 9, `REG_CONFIDENTIAL` on 10-13.
+    function _kinds(uint256 bit) private pure returns (string memory) {
         uint256 m = 1 << bit;
-        // group 3h T61: bit 24 is a PQZ kinds' bit (4, 5, 12, 13), any holder, never contract-only (spec §5, O10)
-        if (bit == B.PQZ_PROOF) return '"kinds": [4, 5, 12, 13], "holder": "any", ';
-        // group 3l: the hybrids of the wrapped kinds; 25 a capability, 26 and 27 any holder (spec §2)
-        if (bit == B.WRAP_LIMIT) return '"kinds": [1, 3, 5, 9, 11, 13], ';
-        if (bit == B.WRAP_LIST || bit == B.REDEEMER) return '"kinds": [1, 3, 5, 9, 11, 13], "holder": "any", ';
-        // round 3zb + 3zc: 30 a power of the Normal kinds, any holder; 31 a capability of every wrapped kind
-        if (bit == B.BURNER) return '"kinds": [0, 2, 4, 8, 10, 12], "holder": "any", ';
-        if (bit == B.SUPPLY_CAP_ADJUSTABLE) return '"kinds": [1, 3, 5, 9, 11, 13], ';
-        // the setAuditor round (CTR-GOV-0031): a power of the confidential kinds, any holder
-        if (bit == B.AUDITOR) return '"kinds": [2, 3, 4, 5, 10, 11, 12, 13], "holder": "any", ';
-        // the taxed confidential payment (CTR-GOV-0035, CTR-GOV-0036): 33 any holder; 34 contract-only, an `msig` UA counts
-        if (bit == B.RELAY_FEE_MIN) return '"kinds": [12, 13], "holder": "any", ';
-        if (bit == B.TAX_ACCOUNT) return '"kinds": [12, 13], "holder": "contractOrMsig", ';
+        if (bit == B.PQZ_PROOF) return '"kinds": [4, 5, 12, 13], '; // group 3h T61: the PQZ kinds (spec §5, O10)
+        // group 3l: the hybrids of the wrapped kinds (spec §2); round 3zc: 31 a capability of every wrapped kind
+        if (bit == B.WRAP_LIMIT || bit == B.WRAP_LIST || bit == B.REDEEMER || bit == B.SUPPLY_CAP_ADJUSTABLE) {
+            return '"kinds": [1, 3, 5, 9, 11, 13], ';
+        }
+        if (bit == B.BURNER) return '"kinds": [0, 2, 4, 8, 10, 12], '; // round 3zb: the Normal kinds
+        if (bit == B.AUDITOR) return '"kinds": [2, 3, 4, 5, 10, 11, 12, 13], '; // CTR-GOV-0031: the confidential kinds
+        // the taxed confidential payment (CTR-GOV-0035, CTR-GOV-0036)
+        if (bit == B.RELAY_FEE_MIN || bit == B.TAX_ACCOUNT) return '"kinds": [12, 13], ';
         if (REG & m == 0) return "";
-        r = REG_CONFIDENTIAL & m != 0 ? '"kinds": [8, 9, 10, 11, 12, 13], ' : '"kinds": [8, 9], ';
-        if (REG_CONTRACT_ONLY & m != 0) return string.concat(r, '"holder": "contractOrMsig", ');
-        if (REG_ROLES & m != 0) return string.concat(r, '"holder": "any", ');
+        return REG_CONFIDENTIAL & m != 0 ? '"kinds": [8, 9, 10, 11, 12, 13], ' : '"kinds": [8, 9], ';
     }
 
     function _one(string memory key, string memory text) private pure returns (string memory) {
@@ -108,7 +103,7 @@ contract GovBitsVectorTest is Test {
             " masks; never edit by hand. Spec 2026-11-02-governance 1.2, 1.8, 4.3, 5.5. A wallet prints one sentence per set bit of features()",
             " (sentences.all, or the one its class selects: bit 1 plain or hybrid on maxSupply() != 0, bit 5 public or confidential by kind).",
             " type: capability (no holder), power (has holders), unused, reserved. kinds: the token kinds a regulated bit, bit 24, bits 25-27 (hybrids only), 30, 31, 32, 33 or 34 is valid on;",
-            " holder: contractOrMsig (a native id with code or a threshold msig UA, sentences.msig) or any. Bits 35-127 are free; bits 128-255 are the application",
+            " holder: any on every bit with holders (CTR-GOV-38); who may be granted one from now on is the contract's roleHolderLevel() (sentences.holderLevel). Bits 35-127 are free; bits 128-255 are the application",
             " contract's own, the word is bitLabel(bit), never a row here (CTR-GOV-10 Change, owner 2026-11-04). {x} is a value the wallet",
             ' reads on chain.",\n',
             '  "version": 1,\n',
@@ -159,7 +154,7 @@ contract GovBitsVectorTest is Test {
                 B.RATE_ADJUSTABLE,
                 "RATE_ADJUSTABLE",
                 "power",
-                _one("all", "A holder changes a conversion rate under the rate timelock; the holder is a contract.")
+                _one("all", "A holder changes a conversion rate under the rate timelock.")
             )
         );
         j = string.concat(
@@ -531,7 +526,8 @@ contract GovBitsVectorTest is Test {
             '    "enableableWhen": "Bit 8, 9 or 28 is enableable when it is valid for the kind, not set, not locked (off), admin() is not 0, and for 28 complianceRegistry() is not 0 (round 3s, CTR-GOV-24). A wallet prints the bit\'s enableable sentence then, and never for a bit locked off.",\n',
             '    "grantDelay": "grantDelay delays an address, never who controls it.",\n',
             '    "grantDelayWhen": "Once, for every holder that is a contract (CTR-GOV-15).",\n',
-            '    "msig": "On a regulated kind a holder of bit 5, 6, 7, 10, 21 or 34 is a contract: a native id with code or a threshold (msig) UA; a single-key UA is refused (RK-1).",\n',
+            '    "holderLevel": "roleHolderLevel() says who may be granted a power from now on: 0 any holder, 1 a threshold (msig) UA or a contract, 2 a contract only; a contract with no UA registry (a DEX) takes a contract only at 1 too. It is read when a power is granted, never when it is used: a holder granted earlier keeps its power, so read the holders, not the level. The admin raises it at once and lowers it after the longer of the notice period and grantDelay (CTR-GOV-38).",\n',
+            '    "msig": "Every power may be held by a single key. A threshold (msig) UA or a contract is recommended, never required by the bit: the contract\'s role-holder level decides (CTR-GOV-38).",\n',
             '    "decoyFee": "A multi-recipient shielded transfer pays each leg its decoyFee unchecked: a frozen or denied account named as a leg still receives it, bounded only by minDecoyFee <= d < 2^64, and one leg is enough to reach a denied account\'s public balance.",\n',
             '    "decoyFeeWhen": "On kinds 10-13 with bit 5, 9 or 28 set (CTR-GOV-17; round 3s: denied by the token\'s list or by the registry)."\n',
             "  }\n",

@@ -345,6 +345,8 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
     ("UASetGrant", "mtxSetGrant", GR, "bytes32 from,address target,uint8 bit,bytes32 holder,GrantTerms terms,bytes32 chainUid,E", ""),
     ("UACancelGrant", "mtxCancelGrant", GR, "bytes32 from,address target,uint8 bit,bytes32 account,bytes32 chainUid,E", ""),
     ("UADisableFeature", "mtxDisableFeature", GR, "bytes32 from,address target,uint8 bit,bytes32 chainUid,E", ""),
+    // CTR-GOV-0038: who may be granted a role from now on
+    ("UASetRoleHolderLevel", "mtxSetRoleHolderLevel", GR, "bytes32 from,address target,uint8 level,bytes32 chainUid,E", ""),
     ("UATransferAdmin", "mtxTransferAdmin", GR, "bytes32 from,address target,bytes32 newAdmin,bytes32 chainUid,E", ""),
     ("UAAcceptAdmin", "mtxAcceptAdmin", GR, "bytes32 from,address target,E", ""),
     ("UARenounceAdmin", "mtxRenounceAdmin", GR, "bytes32 from,address target,bytes32 chainUid,E", ""),
@@ -3486,7 +3488,8 @@ mod tests {
             (structs, domains, calldata),
             // pqz-tax C7: -> (122, 157, 154), the router's six ops of the confidential tax configuration
             // pqz-tax C9: -> (124, 159, 155), `UAPqzPayWithTax` and the raw `PqzTaxAuth` (no entry)
-            (124, 159, 155),
+            // CTR-GOV-0038: -> (125, 160, 156), the router's `UASetRoleHolderLevel`
+            (125, 160, 156),
             "every row was walked (two creations and the approvals left out by vectors())"
         );
         // plan T32: 70 -> 78, the router's eight regulated controls; pay-meta-tax T42: -> 82, + UAPayWithTax, the two tax ops and
@@ -3507,8 +3510,8 @@ mod tests {
         // `PqzTaxAuth`
         assert_eq!(
             rows().iter().filter(|r| r.typed).count(),
-            129,
-            "124 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
+            130, // CTR-GOV-0038: + `UASetRoleHolderLevel`
+            "125 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
         );
         // T93: 18 -> 30, `PqChat`'s twelve writes; UA-7 P48: -> 31, `remove`; ua-mtx-liquidity L6: -> 32, the DEX's `mtxLiquidity`
         // (CTR-DEX-0030)
@@ -5105,8 +5108,8 @@ mod tests {
             .collect();
         // owner 2026-11-13: + UARenounceRole; round 3zb + 3zc: 24 -> 51 (the 25 rows of O5 / O6, the two cap setters);
         // set-auditor (CTR-GOV-0031): -> 53, `UASetAuditorKey`, `UASetAuditorUA`; CTR-GOV-0034: -> 55, the two pool exclusions; pqz-tax C7:
-        // -> 61, the six ops of the confidential tax configuration
-        assert_eq!(rows.len(), 61, "{rows:?}");
+        // -> 61, the six ops of the confidential tax configuration; CTR-GOV-0038: -> 62, `UASetRoleHolderLevel`
+        assert_eq!(rows.len(), 62, "{rows:?}");
         for op in rows {
             let good = op_of(op, "gov_router", &v).unwrap();
             Op::parse(&good, FEE).unwrap();

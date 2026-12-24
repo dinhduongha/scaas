@@ -1075,6 +1075,8 @@ const OPS: &[Op] = &[
     op("UASetGrant", "address target,uint8 bit,bytes32 holder,GrantTerms terms,bytes32 chainUid", &[ROUTER], None),
     op("UACancelGrant", "address target,uint8 bit,bytes32 account,bytes32 chainUid", &[ROUTER], None),
     op("UADisableFeature", "address target,uint8 bit,bytes32 chainUid", &[ROUTER], None),
+    // CTR-GOV-0038: who may be granted a role from now on
+    op("UASetRoleHolderLevel", "address target,uint8 level,bytes32 chainUid", &[ROUTER], None),
     // ua-mtx-fix2 (P3-1, CTR-GOV-0027): the admin ops replace UA*Ownership; ua-mtx-fix3: every router op names `chainUid`
     op("UATransferAdmin", "address target,bytes32 newAdmin,bytes32 chainUid", &[ROUTER], None),
     op("UAAcceptAdmin", "address target", &[ROUTER], None),

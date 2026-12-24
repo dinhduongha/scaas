@@ -72,10 +72,6 @@ abstract contract WrappedPqzTokenCore is WrappedTokenCore, PqzLayer, PqzPoolLaye
         return GovernanceBits.WRAPPED_ROLES | GovernanceBits.PQZ_KIND_BITS | GovernanceBits.AUDITOR_BITS;
     }
 
-    function _contractOnlyBits() internal pure virtual override(MetaTokenBase, WrappedTokenCore) returns (uint256) {
-        return GovernanceBits.WRAPPED_CONTRACT_ONLY;
-    }
-
     /// @dev `WrappedToken`'s scalars (bit 27, group 3l R27), restated for the second base.
     function _scalarBits() internal pure virtual override(MetaTokenBase, WrappedTokenCore) returns (uint256) {
         return WrappedTokenCore._scalarBits();
@@ -85,9 +81,7 @@ abstract contract WrappedPqzTokenCore is WrappedTokenCore, PqzLayer, PqzPoolLaye
     function _init(IFactoryToken.TokenConfig memory) internal override(MetaTokenBase, WrappedTokenCore) {}
 
     function _initRaw(bytes calldata initArgs) internal virtual override {
-        PqzWrappedLib.init(
-            initArgs, _registry(), _pqzVerifier(), FACTORY, kind(), _validBits(), _roleBits(), _contractOnlyBits()
-        );
+        PqzWrappedLib.init(initArgs, _registry(), _pqzVerifier(), FACTORY, kind(), _validBits(), _roleBits());
     }
 
     // ------------------------------------------------------------------ wrap-shield / unshield-unwrap (CTR-PQZ-0022)

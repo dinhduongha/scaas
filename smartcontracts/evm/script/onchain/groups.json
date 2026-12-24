@@ -91,6 +91,8 @@
     ],
     "libraries": [
       {"label": "GovernanceLib", "artifact": "GovernanceLib.sol/GovernanceLib", "via": ["GovernanceRouter", "tokens"]},
+      {"label": "GovernanceRouterLib", "artifact": "GovernanceRouterLib.sol/GovernanceRouterLib", "via": ["GovernanceRouter"]},
+      {"label": "RoleHolderLevelLib", "artifact": "RoleHolderLevelLib.sol/RoleHolderLevelLib", "via": ["tokens", "SCaaSDex"]},
       {"label": "HederaLib", "artifact": "HederaLib.sol/HederaLib", "via": ["tokens"], "needs": "Hedera"},
       {"label": "ZetherLib", "artifact": "ZetherLib.sol/ZetherLib", "via": ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},
       {"label": "ZetherWrappedLib", "artifact": "ZetherWrappedLib.sol/ZetherWrappedLib", "via": ["WrappedZetherToken", "WrappedZetherRegulatedToken"]},

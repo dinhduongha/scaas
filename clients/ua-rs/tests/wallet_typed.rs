@@ -163,7 +163,8 @@ fn typed_ops_json_rows() {
     // Task 20: -> (120, 155), `ZetherPoolRagequit`; Task 23: -> (121, 156), `ZetherPoolAspRoot`; pqz-pool L2 Task 10 (PQP-0020):
     // -> (122, 157), `UAPqzPoolDepositHidden`; pqz-tax C7: -> (128, 163), the router's six ops of the confidential tax configuration
     // pqz-tax C9, C10: -> (130, 165), `PqzTaxAuth`, `UAPqzPayWithTax`
-    assert_eq!((ops, rows), (130, 165));
+    // CTR-GOV-0038: -> (131, 166), `UASetRoleHolderLevel`
+    assert_eq!((ops, rows), (131, 166));
 }
 
 /// `ua/portable.json` and `ua/nested.json`: the typed data of every registration, KEM record, PQZ key record and acceptance hashes

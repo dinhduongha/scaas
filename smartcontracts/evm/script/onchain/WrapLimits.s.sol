@@ -20,6 +20,7 @@ import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
 import {GovernanceRouter} from "../../src/governance/GovernanceRouter.sol";
 import {GovernanceRouterBase} from "../../src/governance/GovernanceRouterBase.sol";
 import {GovernanceLib} from "../../src/governance/GovernanceLib.sol";
+import {RoleHolderLevelLib} from "../../src/governance/RoleHolderLevelLib.sol";
 import {HederaLib} from "../../src/hedera/HederaLib.sol";
 import {MtxPipelineLib} from "../../src/metatx/MtxPipelineLib.sol";
 import {WrappedLib} from "../../src/metatx/WrappedLib.sol";
@@ -565,9 +566,15 @@ contract WrapLimitsSetup is WrapLimitsKit {
     ///      module O links them whether the token has a pool or not); referenced here, so forge links and deploys them.
     function _libs(uint256 i) internal pure returns (address[] memory l) {
         if (i != 0) return i == 2 ? withConfTaxLib(pqzLibs(true)) : pqzLibs(true);
-        l = new address[](4);
-        (l[0], l[1], l[2], l[3]) =
-        (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib), address(WrappedLib));
+        l = new address[](5);
+        (l[0], l[1], l[2], l[3], l[4]) =
+        (
+            address(GovernanceLib),
+            address(HederaLib),
+            address(MtxPipelineLib),
+            address(RoleHolderLevelLib),
+            address(WrappedLib)
+        );
     }
 
     /// @dev Kind `k`'s body modules for this group's factory (`abi.encode(factory, core)`), each by CREATE2.

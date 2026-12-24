@@ -9,7 +9,9 @@ import "../common/MetaTxLib.sol";
 import "../confidential/IConfidentialToken.sol";
 import "../factory/IFactoryToken.sol";
 import "../factory/IOpenFactory.sol";
+import "../governance/GovernanceLib.sol";
 import "../governance/IGovernance.sol";
+import "../governance/RoleHolderLevelLib.sol";
 import "../metatx/ITokenModule.sol";
 import "../metatx/IWrappedToken.sol";
 import "./IPqzToken.sol";
@@ -173,6 +175,9 @@ interface IWrappedPqzTokenAbi {
     event MaxSupplySet(bytes32 indexed by, uint256 oldMaxSupply, uint256 newMaxSupply);
     event MaxWrapSupplyProposed(bytes32 indexed by, uint256 maxWrapSupply, uint64 eta);
     event MaxWrapSupplySet(bytes32 indexed by, uint256 oldMaxWrapSupply, uint256 newMaxWrapSupply);
+    event RoleHolderLevelSet(uint8 previousLevel, uint8 level);
+    event RoleHolderLevelScheduled(uint8 level, uint64 eta);
+    event RoleHolderLevelCancelled(uint8 level, uint64 eta);
     error AccNotPrepared(bytes32 ua);
     error AccountNotRegistered(bytes32 ua);
     error AdminAccountPool(bytes32 account);
@@ -416,6 +421,7 @@ interface IWrappedPqzTokenAbi {
     error MaxWrapSupplyAboveMaxSupply(uint256 maxWrapSupply, uint256 maxSupply);
     error ChainUidMismatch(bytes32 expected, bytes32 got);
     error FeatureConflict(uint8 bit, uint8 other);
+    error RoleHolderLevelInvalid(uint8 level);
 }
 
 /// @title WrappedPqzToken: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA
@@ -462,14 +468,14 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         if (ITokenModule(m).pqzSet() != PqzSet.SET_DIGEST) revert ModuleMismatch(i);
     }
 
-    /// The module of group `g` inside a `pure` stub (S2): an immutable read is not `pure`, so the reader is cast, as the stubs are.
+    /// The module at position `g` inside a `pure` stub (S2): an immutable read is not `pure`, so the reader is cast, as the stubs are.
     function _moduleView(uint8 g) private view returns (address) {
-        if (g == 1) return _MP;
-        if (g == 2) return _MT;
-        if (g == 3) return _MA;
-        if (g == 4) return _MW;
-        if (g == 6) return _MQ;
-        if (g == 8) return _MS;
+        if (g == 0) return _MP;
+        if (g == 1) return _MT;
+        if (g == 2) return _MA;
+        if (g == 3) return _MW;
+        if (g == 4) return _MQ;
+        if (g == 5) return _MS;
         return _MO;
     }
 
@@ -484,7 +490,9 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
 
     function modules() external view returns (address[] memory m) {
         m = new address[](7);
-        (m[0], m[1], m[2], m[3], m[4], m[5], m[6]) = (_MP, _MT, _MA, _MW, _MQ, _MS, _MO);
+        for (uint256 i; i < 7; ++i) {
+            m[i] = _moduleView(uint8(i));
+        }
     }
 
     function GOV_ROUTER() external view returns (address _p0) {
@@ -619,6 +627,10 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         _forwardView(_MA);
     }
 
+    function roleHolderLevel() external view returns (uint8 level, uint8 pendingLevel, uint64 eta) {
+        _forwardView(_MA);
+    }
+
     function grantOf(uint8, bytes32) external view returns (IGovernance.Grant memory _p0) {
         _forwardView(_MA);
     }
@@ -676,7 +688,7 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
     }
 
     function metaPayId(MetaTxLib.PayMeta calldata) external pure returns (bytes32 _p0) {
-        _forwardPure(_modulePure(1));
+        _forwardPure(_modulePure(0));
     }
 
     function minDecoyFee() external view returns (uint256 _p0) {
@@ -909,7 +921,7 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
     }
 
     function mtxSelectors() external pure returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a) {
-        _forwardPure(_modulePure(3));
+        _forwardPure(_modulePure(2));
     }
 
     function mtxShield(MetaTxLib.UAEnvelope calldata, bytes32, uint256, IUARegistry.UASig calldata)
@@ -1074,7 +1086,7 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
     }
 
     function payLane(bytes32) external pure returns (uint256 _p0) {
-        _forwardPure(_modulePure(1));
+        _forwardPure(_modulePure(0));
     }
 
     function payWithFee(address, uint256, FeeMode, uint256, address, bytes32, MetaTxLib.PayMeta calldata)
@@ -1258,6 +1270,10 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
         _forward(_MA);
     }
 
+    function setRoleHolderLevel(uint8, bytes32) external {
+        _forward(_MA);
+    }
+
     function setMaxSupply(uint256, bytes32) external {
         _forward(_MW);
     }
@@ -1287,7 +1303,7 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
     }
 
     function supportedModes() external pure returns (uint32 _p0) {
-        _forwardPure(_modulePure(1));
+        _forwardPure(_modulePure(0));
     }
 
     function supportsInterface(bytes4) external view returns (bool _p0) {
@@ -1359,7 +1375,7 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
     }
 
     function unwrapBinding(address, uint256) external pure returns (bytes32 _p0) {
-        _forwardPure(_modulePure(8));
+        _forwardPure(_modulePure(5));
     }
 
     function unwrapToUA(address, uint256, bytes32, uint256) external returns (uint256 out, uint256 burned) {
@@ -1367,7 +1383,7 @@ contract WrappedPqzToken is WrappedPqzTokenCore, IWrappedPqzTokenAbi {
     }
 
     function validBits() external pure returns (uint256 _p0) {
-        _forwardPure(_modulePure(3));
+        _forwardPure(_modulePure(2));
     }
 
     function validateEnv(IFactoryToken.ChainEnv calldata) external view {

@@ -54,10 +54,6 @@ abstract contract WrappedZetherRegulatedTokenCore is WrappedZetherTokenCore, Reg
         return GovernanceBits.WRAPPED_ROLES | REG_ROLES_CONFIDENTIAL | GovernanceBits.AUDITOR_BITS;
     }
 
-    function _contractOnlyBits() internal pure override(MetaTokenBase, WrappedZetherTokenCore) returns (uint256) {
-        return GovernanceBits.WRAPPED_CONTRACT_ONLY | REG_CONTRACT_ONLY;
-    }
-
     function _initRaw(bytes calldata initArgs) internal override(RegulatedBase, WrappedZetherTokenCore) {
         super._initRaw(initArgs);
     }

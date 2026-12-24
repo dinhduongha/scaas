@@ -124,8 +124,8 @@ contract ThingKind is GovernanceBase, IThing {
         ChainEnvCode.requirePresent();
         _initialized = true;
         GovernanceLib.Roles memory none;
-        GovernanceLib.init(BITS, 0, admin_, 0, address(0), none, BITS, BITS, 0, address(0));
-        if (doer != 0) GovernanceLib.initHolder(DO_THING, doer, BITS, 0, address(0));
+        GovernanceLib.init(BITS, 0, admin_, 0, address(0), none, BITS, BITS);
+        if (doer != 0) GovernanceLib.initHolder(DO_THING, doer, BITS);
     }
 
     function doThing(uint256 id, bytes32 chainUid_) external governed {
@@ -170,7 +170,7 @@ contract ThingKind is GovernanceBase, IThing {
         return BITS;
     }
 
-    function _contractOnlyBits() internal pure override returns (uint256) {
+    function _levelDelay() internal pure override returns (uint64) {
         return 0;
     }
 
@@ -1015,7 +1015,11 @@ contract RouterG1Test is RegistryLineFixture {
         // Task 25d's figures): 123,856 -> 123,878, 138,873 -> 138,895; the other rows Task 25d's
         // PKR-0007 (the registry's dispatch with the four rotation-list views, -22 a registry call): 123,878 -> 123,856,
         // 138,895 -> 138,851, 122,442 -> 122,420, 121,960 -> 121,938, 123,047 -> 123,025; the eoa rows unchanged
-        uint256[7] memory pin = [uint256(123_856), 138_851, 122_420, 105_581, 121_938, 105_581, 123_025];
+        // CTR-GOV-0038 (the dispatch of the router, the token and `GovernanceLib` with the level's entries, -34 a row; the keyed
+        // path's checks moved to `GovernanceRouterLib.preAt` for the router's size row: one DELEGATECALL with its arguments copied,
+        // on the gen 2 env rows of a derived signer): 123,856 -> 131,899, 138,851 -> 146,894, 122,420 -> 122,386,
+        // 105,581 -> 105,547, 121,938 -> 121,904, 105,581 -> 105,547, 123,025 -> 122,991
+        uint256[7] memory pin = [uint256(131_899), 146_894, 122_386, 105_547, 121_904, 105_547, 122_991];
         for (uint256 i; i < 7; ++i) {
             emit log_named_uint(n[i], g[i]);
         }
@@ -1430,7 +1434,9 @@ contract RouterG1Test is RegistryLineFixture {
         // pqz-tax C7 (the router's dispatch with the six ops of the confidential tax configuration): 94,377 -> 94,355, 92,468 -> 92,446, 75,607 -> 75,585, 88,901 -> 88,945
         // PKR-0007 (the registry's dispatch, -22 a registry call): 94,355 -> 94,333, 92,446 -> 92,424, 88,945 -> 88,923; own
         // native unchanged
-        uint256[4] memory pin = [uint256(94_333), 92_424, 75_585, 88_923];
+        // CTR-GOV-0038 (the same two causes: -12 of dispatch, `GovernanceRouterLib.preAt` on the keyed row): 94,333 -> 102,373,
+        // 92,424 -> 92,412, 75,585 -> 75,573, 88,923 -> 88,911
+        uint256[4] memory pin = [uint256(102_373), 92_412, 75_573, 88_911];
         for (uint256 i; i < 4; ++i) {
             emit log_named_uint(n[i], g[i]);
         }

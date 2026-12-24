@@ -10,6 +10,8 @@ import {OpenFactoryLib} from "../../src/factory/OpenFactoryLib.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {GovernanceLib} from "../../src/governance/GovernanceLib.sol";
+import {RoleHolderLevelLib} from "../../src/governance/RoleHolderLevelLib.sol";
+import {GovernanceRouterLib} from "../../src/governance/GovernanceRouterLib.sol";
 import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
 import {TokenStore} from "../../src/metatx/TokenStore.sol";
 import {WrappedLib} from "../../src/metatx/WrappedLib.sol";
@@ -48,7 +50,7 @@ import {ZetherPoolKeysPart1} from "../../src/zether/pool/keys/ZetherPoolKeysPart
 import {ZetherPoolKeysPart2} from "../../src/zether/pool/keys/ZetherPoolKeysPart2.sol";
 import {SmartKeyAccountFactory} from "../../src/account/SmartKeyAccountFactory.sol";
 import {ZUID} from "../zether/helpers/ZetherFixture.sol";
-import {closureLibs, registryClosureLibs, regArgs} from "../helpers/Catalogue.sol";
+import {closureLibs, dexClosureLibs, registryClosureLibs, regArgs} from "../helpers/Catalogue.sol";
 import {kindModuleNames, deployKindModules, deployDexModules} from "../../script/KindModules.sol";
 import {ITokenModules} from "../../src/metatx/ITokenModule.sol";
 import {PqzKeyVerifierStandIn} from "../governance/GovDeploy.t.sol";
@@ -100,7 +102,9 @@ contract LinkClosureTest is Test {
         "ZetherPoolKeysPart2",
         "ZetherPoolLib",
         "PoseidonBls",
-        "ZetherPoolSpendLib"
+        "ZetherPoolSpendLib",
+        "RoleHolderLevelLib",
+        "GovernanceRouterLib"
     ];
 
     function _addr(string memory n) internal pure returns (address a) {
@@ -140,6 +144,8 @@ contract LinkClosureTest is Test {
         if (h == keccak256("ZetherPoolLib")) return address(ZetherPoolLib);
         if (h == keccak256("PoseidonBls")) return address(PoseidonBls);
         if (h == keccak256("ZetherPoolSpendLib")) return address(ZetherPoolSpendLib);
+        if (h == keccak256("RoleHolderLevelLib")) return address(RoleHolderLevelLib);
+        if (h == keccak256("GovernanceRouterLib")) return address(GovernanceRouterLib);
         revert(string.concat("unknown library ", n));
     }
 
@@ -561,8 +567,7 @@ contract LinkClosureTest is Test {
             }
         }
         (address[] memory d,) = deployDexModules(address(0xFAC));
-        address[] memory dl = new address[](2);
-        (dl[0], dl[1]) = (address(GovernanceLib), address(TradeLib));
+        address[] memory dl = dexClosureLibs();
         seen += _scanModule("SCaaSDexGovernanceModule", d[0].code, dl, pins);
         seen += _scanModule("SCaaSDexLiquidityModule", d[1].code, dl, pins);
         assertEq(seen, vm.parseJsonKeys(pins, ".").length - 1, "every pinned module scanned");

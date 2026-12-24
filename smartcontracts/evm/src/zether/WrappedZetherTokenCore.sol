@@ -68,10 +68,6 @@ abstract contract WrappedZetherTokenCore is WrappedTokenCore, ZetherLayer {
         return GovernanceBits.WRAPPED_ROLES | GovernanceBits.AUDITOR_BITS;
     }
 
-    function _contractOnlyBits() internal pure virtual override(MetaTokenBase, WrappedTokenCore) returns (uint256) {
-        return GovernanceBits.WRAPPED_CONTRACT_ONLY;
-    }
-
     /// @dev `WrappedToken`'s scalars (bit 27, group 3l R27), restated for the second base.
     function _scalarBits() internal pure virtual override(MetaTokenBase, WrappedTokenCore) returns (uint256) {
         return WrappedTokenCore._scalarBits();
@@ -81,9 +77,7 @@ abstract contract WrappedZetherTokenCore is WrappedTokenCore, ZetherLayer {
     function _init(IFactoryToken.TokenConfig memory) internal override(MetaTokenBase, WrappedTokenCore) {}
 
     function _initRaw(bytes calldata initArgs) internal virtual override {
-        ZetherWrappedLib.init(
-            initArgs, _transferVerifier(), _registry(), kind(), _validBits(), _roleBits(), _contractOnlyBits()
-        );
+        ZetherWrappedLib.init(initArgs, _transferVerifier(), _registry(), kind(), _validBits(), _roleBits());
     }
 
     // ------------------------------------------------------------------ wrap-shield / unshield-unwrap (CTR-ZTH-0045)

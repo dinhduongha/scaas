@@ -40,18 +40,7 @@ contract BaseHarness is MetaTokenBaseWhole {
     function _init(IFactoryToken.TokenConfig memory cfg) internal override {
         _setMetadata(cfg.name, cfg.symbol, cfg.decimals);
         GovernanceLib.Roles memory none;
-        GovernanceLib.init(
-            1 << GovernanceBits.PAYABLE,
-            0,
-            bytes32(0),
-            0,
-            address(0),
-            none,
-            _validBits(),
-            _roleBits(),
-            _contractOnlyBits(),
-            address(0)
-        );
+        GovernanceLib.init(1 << GovernanceBits.PAYABLE, 0, bytes32(0), 0, address(0), none, _validBits(), _roleBits());
         _mint(cfg.initialHolder, cfg.initialSupply);
     }
 
@@ -134,6 +123,11 @@ abstract contract V2Fixture is Test {
     /// outside leg and asks it nothing.
     function isRegisteredToken(address) external pure returns (bool) {
         return false;
+    }
+
+    /// The test plays the factory the tokens name: `setRoleHolderLevel` reads its notice period (CTR-GOV-0038).
+    function noticePeriod() external pure returns (uint64) {
+        return 0;
     }
 
     /// Chain-neutral releases (plan T72): the env the fixture appends to a clone of `impl` (as the factory would), default

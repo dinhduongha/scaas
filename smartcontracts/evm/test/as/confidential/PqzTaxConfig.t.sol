@@ -91,25 +91,34 @@ abstract contract PqzTaxConfigBase is PqzRegFixture {
 
     // ------------------------------------------------------------------ the bits (PTX-0008, CTR-GOV-0035, CTR-GOV-0036)
 
-    /// Bit 34 is contract-only and an `msig` UA counts; a single-key UA and an EOA do not. Bit 33 takes any holder.
-    function test_bit34_msigGrant() public {
-        bytes32 ms = _msig("34");
-        _grantTo(ACCOUNT, ms);
-        assertTrue(_gov().hasRole(ACCOUNT, ms), "an msig UA holds bit 34");
-        bytes32 h = nid(address(new Holder()));
-        _grantTo(ACCOUNT, h);
-        assertTrue(_gov().hasRole(ACCOUNT, h), "a contract holds bit 34");
-        bytes32[2] memory no = [alice, nid(address(0xE0A))];
+    function _level(uint8 l) internal {
         bytes32 c = _word();
-        for (uint256 i; i < 2; ++i) {
-            vm.prank(ownerA);
-            vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, ACCOUNT, no[i]));
-            _gov().grantRole(ACCOUNT, no[i], c);
-            _grantTo(FEE_MIN, no[i]);
-            assertTrue(_gov().hasRole(FEE_MIN, no[i]), "bit 33: any holder");
-        }
+        vm.prank(ownerA);
+        _gov().setRoleHolderLevel(l, c);
+    }
+
+    /// Bit 34 follows the role-holder level (CTR-GOV-0038) as bit 33 does: at 0 an EOA, a single-key UA, an `msig` UA and a
+    /// contract hold it, at 1 the last two, at 2 the contract. None of the two is in the issuer seat.
+    function test_bit34_msigGrant() public {
+        bytes32[4] memory ids = [nid(address(0xE0A)), alice, _msig("34"), nid(address(new Holder()))];
         assertFalse(_gov().hasRole(FEE_MIN, nid(issuer)), "bit 33 is not in the issuer seat");
         assertFalse(_gov().hasRole(ACCOUNT, nid(issuer)), "nor bit 34");
+        for (uint8 l; l < 3; ++l) {
+            if (l != 0) _level(l);
+            for (uint8 b = FEE_MIN; b <= ACCOUNT; ++b) {
+                for (uint256 i; i < 4; ++i) {
+                    if (l != 0 && i <= l) {
+                        bytes32 c = _word();
+                        vm.prank(ownerA);
+                        vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, b, ids[i]));
+                        _gov().grantRole(b, ids[i], c);
+                    } else {
+                        _grantTo(b, ids[i]);
+                    }
+                    assertTrue(_gov().hasRole(b, ids[i]), "a holder of level 0 keeps the bit");
+                }
+            }
+        }
     }
 
     /// Bits 33 and 34 are features of this kind and of no kind outside 10 to 13.
@@ -947,16 +956,20 @@ abstract contract PqzTaxConfigBase is PqzRegFixture {
         _grantTo(FEE_MIN, nid(h));
         _grantTo(TAX, nid(h));
         _mapRefused(abi.encodeWithSelector(IGovernance.MissingRole.selector, ACCOUNT, nid(h)), h, alice, more[2]);
-        // an EOA is refused at the grant, so it never holds the bit
-        vm.prank(ownerA);
-        vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, ACCOUNT, nid(address(0xE0A))));
-        _gov().grantRole(ACCOUNT, nid(address(0xE0A)), c);
         _mapRefused(
             abi.encodeWithSelector(IGovernance.MissingRole.selector, ACCOUNT, nid(address(0xE0A))),
             address(0xE0A),
             alice,
             more[2]
         );
+        // an EOA holds the bit at level 0 and still acts after a raise; the grant itself is then refused
+        _grantTo(ACCOUNT, nid(address(0xE0A)));
+        _level(2);
+        vm.prank(address(0xE0A));
+        _t().setTaxAccountOf(alice, more[2], c);
+        vm.prank(ownerA);
+        vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, ACCOUNT, nid(address(0xE0A))));
+        _gov().grantRole(ACCOUNT, nid(address(0xE0A)), c);
         _map(alice, more[2]); // control: a contract holder, and an `msig` UA (`test_bit34_msigGrant`)
         vm.prank(mapHolder);
         vm.expectRevert(abi.encodeWithSelector(IAdmin.ChainUidMismatch.selector, c, bytes32(0)));
@@ -1211,7 +1224,7 @@ contract ConfTaxMasksTest is Test {
     bytes internal constant WRAPPED_R = hex"0103041a1b";
     bytes internal constant REG_C = hex"050607090a1516171c"; // 5-7, 9, 10, 21, 22, 23, 28: a confidential kind's; + 8 on 8, 9
     bytes internal constant REG_CR = hex"050607090a151617";
-    bytes internal constant CONTRACT_ONLY = hex"0506070a15";
+    bytes internal constant REG_FIVE = hex"0506070a15"; // `REGULATED_ROLES`
     address internal constant REGISTRY = address(0x4E6);
 
     function _b(bytes memory list) internal pure returns (uint256 m) {
@@ -1220,44 +1233,44 @@ contract ConfTaxMasksTest is Test {
         }
     }
 
-    /// `[valid, role, contract-only]` of kind `k` as pinned.
-    function _row(uint8 k) internal pure returns (uint256 v, uint256 r, uint256 c) {
+    /// `[valid, role]` of kind `k` as pinned.
+    function _row(uint8 k) internal pure returns (uint256 v, uint256 r) {
         bool wrapped = k % 2 == 1;
         (v, r) = wrapped ? (_b(WRAPPED), _b(WRAPPED_R)) : (_b(NORMAL), _b(NORMAL_R));
-        if (wrapped) c = _b(hex"03");
-        if (k >= 8) (v, r, c) = (v | _b(REG_C), r | _b(REG_CR), c | _b(CONTRACT_ONLY));
+        if (k >= 8) (v, r) = (v | _b(REG_C), r | _b(REG_CR));
         if (k == 8 || k == 9) (v, r) = (v | 1 << 8, r | 1 << 8);
         if (k == 4 || k == 5 || k == 12 || k == 13) (v, r) = (v | _b(hex"18"), r | _b(hex"18"));
         if ((k >= 2 && k <= 5) || k >= 10) (v, r) = (v | _b(hex"20"), r | _b(hex"20"));
-        if (k >= 12) (v, r, c) = (v | _b(hex"2122"), r | _b(hex"2122"), c | _b(hex"22"));
+        if (k >= 12) (v, r) = (v | _b(hex"2122"), r | _b(hex"2122"));
     }
 
     function _kind(uint8 k) internal {
         IKindMasks t = kindMasks(k, address(this), regArgs());
-        (uint256 v, uint256 r, uint256 c) = _row(k);
-        uint256[6] memory m = t.masks();
+        (uint256 v, uint256 r) = _row(k);
+        uint256[5] memory m = t.masks();
         string memory n = vm.toString(k);
         assertEq(m[0], v, string.concat("valid ", n));
         assertEq(m[1], r, string.concat("roles ", n));
-        assertEq(m[2], c, string.concat("contract-only ", n));
         uint256 both = _b(hex"2122");
-        assertEq((m[3] | m[4] | m[5] | GovernanceBits.ISSUER_BITS) & both, 0, "33, 34: no scalar, scope, delay, seat");
-        // the grant check, with the kind's own masks: bits 33 and 34 are roles of kinds 12 and 13 alone; an `msig` UA holds
-        // each contract-only regulated bit of kinds 8 to 13 as built
+        assertEq((m[2] | m[3] | m[4] | GovernanceBits.ISSUER_BITS) & both, 0, "33, 34: no scalar, scope, delay, seat");
+        // the grant check, with the kind's own masks: bits 33 and 34 are roles of kinds 12 and 13 alone; at level 1 an
+        // `msig` UA holds each regulated bit of kinds 8 to 13, and at 0 and 1 bit 3 (CTR-GOV-0038)
         bytes32 ms = keccak256("ms");
         vm.mockCall(REGISTRY, abi.encodeCall(IUARegistry.kindOf, (ms)), abi.encode(UAKinds.MSIG));
         for (uint8 b = 33; b <= 34; ++b) {
             if (k < 12) vm.expectRevert(abi.encodeWithSelector(IGovernance.NoSuchRole.selector, b));
-            t.grant(b, ms, REGISTRY);
+            t.grant(b, ms, REGISTRY, 1);
         }
         if (k < 8) return;
         uint8[5] memory five = [5, 6, 7, 10, 21];
         for (uint256 i; i < 5; ++i) {
-            t.grant(five[i], keccak256(abi.encode("ms", five[i])), _msigAt(keccak256(abi.encode("ms", five[i]))));
+            t.grant(five[i], keccak256(abi.encode("ms", five[i])), _msigAt(keccak256(abi.encode("ms", five[i]))), 1);
         }
         if (k % 2 == 0) return;
         vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, uint8(3), ms));
-        t.grant(3, ms, REGISTRY); // bit 3 stays a native contract's
+        t.grant(3, ms, REGISTRY, 2); // a contract only
+        t.grant(3, ms, REGISTRY, 1);
+        t.grant(3, keccak256("one key"), REGISTRY, 0);
     }
 
     function _msigAt(bytes32 ms) internal returns (address) {
@@ -1276,14 +1289,14 @@ contract ConfTaxMasksTest is Test {
         _kind(13);
     }
 
-    /// Bit 21 `MODERATE` is what it was: valid, a role, contract-only and scalar on kinds 8 to 13, no scope, not delay-relaxed.
+    /// Bit 21 `MODERATE` is what it was: valid, a role and scalar on kinds 8 to 13, no scope, not delay-relaxed.
     function test_bit21_unchanged() public {
         uint256 b = 1 << 21;
         for (uint8 k = 8; k < 14; ++k) {
-            uint256[6] memory m = kindMasks(k, address(this), regArgs()).masks();
-            assertEq(m[0] & m[1] & m[2] & m[3] & b, b, vm.toString(k));
-            assertEq((m[4] | m[5]) & b, 0, vm.toString(k));
+            uint256[5] memory m = kindMasks(k, address(this), regArgs()).masks();
+            assertEq(m[0] & m[1] & m[2] & b, b, vm.toString(k));
+            assertEq((m[3] | m[4]) & b, 0, vm.toString(k));
         }
-        assertEq(GovernanceBits.REGULATED_ROLES, _b(CONTRACT_ONLY), "the shared constant");
+        assertEq(GovernanceBits.REGULATED_ROLES, _b(REG_FIVE), "the shared constant");
     }
 }

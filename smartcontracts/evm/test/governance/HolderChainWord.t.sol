@@ -33,7 +33,7 @@ contract HolderChainWordTest is Test {
     bytes32 internal constant SIB = bytes32(uint256(0x3B)); // a sibling's, the same chain id
     address internal constant A1 = address(0xA11CE); // the admin
     address internal constant STRANGER = address(0x5742A9E5);
-    address internal constant HOLDER = address(0x40001); // given code: some bits are contract only
+    address internal constant HOLDER = address(0x40001); // given code: a contract holder
     address internal constant LIM = address(0x40002);
     uint8 internal constant WHOLE = 1;
 

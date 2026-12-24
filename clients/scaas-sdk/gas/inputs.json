@@ -562,6 +562,7 @@
         "mtxSetMaxSupply",
         "mtxSetMaxWrapSupply",
         "mtxSetProofStore",
+        "mtxSetRoleHolderLevel",
         "mtxSetTaxAccountOf",
         "mtxSetTaxRate",
         "mtxSetTaxRecipient",

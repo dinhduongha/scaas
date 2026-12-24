@@ -544,6 +544,10 @@ contract WrappedPqzRegulatedTokenA is WrappedPqzRegulatedTokenCore {
         return _grantDelayBody();
     }
 
+    function roleHolderLevel() external view onlyDelegated returns (uint8 level, uint8 pendingLevel, uint64 eta) {
+        return _roleHolderLevelBody();
+    }
+
     function grantOf(uint8 bit, bytes32 holder) external view onlyDelegated returns (IGovernance.Grant memory _p0) {
         return _grantOfBody(bit, holder);
     }
@@ -623,6 +627,10 @@ contract WrappedPqzRegulatedTokenA is WrappedPqzRegulatedTokenCore {
         onlyDelegated
     {
         _setGrantBody(bit, holder, terms, chainUid_);
+    }
+
+    function setRoleHolderLevel(uint8 level, bytes32 chainUid_) external onlyDelegated {
+        _setRoleHolderLevelBody(level, chainUid_);
     }
 
     function supportsInterface(bytes4 id) external view onlyDelegated returns (bool _p0) {

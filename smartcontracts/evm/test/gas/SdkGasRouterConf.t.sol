@@ -280,7 +280,7 @@ contract SdkGasRouterPqzAuditorTest is SdkGasRouterConfOps, SdkGasMetered, PqzOf
 }
 
 /// The six entries of the confidential tax configuration (PTX-0005 to PTX-0008; variant `pqz_reg`) on a kind 12 token with
-/// features 23, 33 and 34, at notice 0. The signer holds bits 23 and 33. Bit 34 is contract-only: `mtxSetTaxAccountOf` is
+/// features 23, 33 and 34, at notice 0. The signer holds bits 23 and 33. `mtxSetTaxAccountOf` (bit 34) is
 /// signed by a wallet of the signer, so its rows carry that ERC-1271 check, the `ua` one the same call. Every write is a first
 /// write (the default account, class 1, `minAmt`, the floors, one seller's entry); the retirement is of class 1.
 contract SdkGasRouterPqzTaxTest is SdkGasRouterConfOps, SdkGasPqzFix {

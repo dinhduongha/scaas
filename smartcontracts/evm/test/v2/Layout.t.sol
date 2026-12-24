@@ -54,6 +54,7 @@ contract NamespaceProbe is UAMetaTxBase {
         (g.features, g.lockedFeatures, g.admin) = (0x81, 0x82, U);
         (g.grantDelay, g.adminGeneration) = (0x83, 0x84);
         (g.pendingAdmin, g.lastProposedAt, g.rescueTo) = (V, 0x85, B);
+        (g.holderLevel, g.pendingLevel, g.levelEta) = (0x8d, 0x8e, 0x8f); // CTR-GOV-0038: bytes 20-30 of slot 4
         g.roles[1][U] = 2;
         (g.counts[1].holders, g.counts[1].roots) = (0x86, 0x87);
         (g.grants[1][U].grantorEpoch, g.grants[1][U].barred, g.grants[1][U].grantor) = (0x8c, true, V);
@@ -434,7 +435,7 @@ contract LayoutTest is V2Fixture {
         _ns(address(p), "token", "scaas.token", f);
         uint256 u = uint256(NamespaceProbeIds.U);
         uint256 v = uint256(NamespaceProbeIds.V);
-        f = new F[](19);
+        f = new F[](22);
         f[0] = F("features", 0, 0, 0x81, 32);
         f[1] = F("lockedFeatures", 0, 0, 0x82, 32);
         f[2] = F("admin", 0, 0, u, 32);
@@ -454,6 +455,9 @@ contract LayoutTest is V2Fixture {
         f[16] = F("pending[1][A].proposer", 1, u, v, 32);
         f[17] = F("pending[1][A].commit", 1, u, 0x8b, 32);
         f[18] = F("rescueTo", 0, 0, b, 20);
+        f[19] = F("holderLevel", 0, 0, 0x8d, 1);
+        f[20] = F("pendingLevel", 0, 0, 0x8e, 1);
+        f[21] = F("levelEta", 0, 0, 0x8f, 8);
         _ns(address(p), "governance", "scaas.governance", f);
         f = new F[](14);
         f[0] = F("legs[1].token", 1, 0, a, 20);
