@@ -17,8 +17,8 @@ import 'rust/api/ua.dart' show UAError;
 import 'rust/api/wallet.dart' as g;
 import 'rust/api/wallet.dart' show SecretBytes;
 
-/// The surface generation this facade was written for (the C ABI's `SCAAS_UA_ABI_VERSION`, 8).
-const int kAbiVersion = 8;
+/// The surface generation this facade was written for (the C ABI's `SCAAS_UA_ABI_VERSION`, 9).
+const int kAbiVersion = 9;
 
 /// The bits of `scaas_ua_features()`.
 abstract final class UaFeature {
@@ -418,12 +418,13 @@ Future<String> pqzPoolCommands() => _loaded(g.pqzPoolCommands);
 Future<String> pqzPoolCall({required String cmd, required String requestJson, required g.UaPqzPoolHandles h}) =>
     _loaded(() => g.pqzPoolCall(cmd: cmd, requestJson: requestJson, h: h));
 
-/// The PQZ key of an OFFCHAIN scope ([token] empty: the scope the chain's tokens share; a version outside u64: `UAArgument`).
+/// The PQZ key of an OFFCHAIN scope ([kind] the kind of [ua], an `msig`'s refused; [token] empty: the scope the chain's tokens share; a version outside u64: `UAArgument`).
 Future<g.UaPqzScopedKey> walletPqzScopedKey({
   required g.UaWallet w,
   required int account,
   required int index,
   required List<int> ua,
+  required int kind,
   required List<int> chainUid,
   required List<int> token,
   required BigInt version,
@@ -433,6 +434,7 @@ Future<g.UaPqzScopedKey> walletPqzScopedKey({
     account: account,
     index: index,
     ua: ua,
+    kind: kind,
     chainUid: chainUid,
     token: token,
     version: _u64(version),

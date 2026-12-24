@@ -473,13 +473,14 @@ Future<String> pqzPoolCall({
   h: h,
 );
 
-/// The PQZ key of an OFFCHAIN scope: `ua` (32 bytes) on `chain_uid` (32), `token` 20 bytes or empty for the scope the chain's
+/// The PQZ key of an OFFCHAIN scope: `ua` (32 bytes) of `kind` (an `msig`'s is refused) on `chain_uid` (32), `token` 20 bytes or empty for the scope the chain's
 /// tokens share. A free function, as [`wallet_pqz_key_version`]: the Dart facade refuses a version outside u64.
 Future<UaPqzScopedKey> walletPqzScopedKey({
   required UaWallet w,
   required PlatformInt64 account,
   required PlatformInt64 index,
   required List<int> ua,
+  required PlatformInt64 kind,
   required List<int> chainUid,
   required List<int> token,
   required BigInt version,
@@ -488,6 +489,7 @@ Future<UaPqzScopedKey> walletPqzScopedKey({
   account: account,
   index: index,
   ua: ua,
+  kind: kind,
   chainUid: chainUid,
   token: token,
   version: version,

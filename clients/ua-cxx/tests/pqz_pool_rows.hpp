@@ -6,7 +6,7 @@
 #pragma once
 
 static const char *PQZ_SET = "n2304-kmax4096";
-// the taxed step B (PPX-0041): its rows are clientkeys'; ua-rs has no builder yet and refuses the name (its pqz_pool_typed.rs)
+// the taxed step B (PPX-0041): counted apart, a set has rows of it for the forms it admits
 static const char *PAY_WITH_TAX = "PqzPoolPayWithTax";
 static std::string rep(const std::string &s, int n) {
     std::string o;
@@ -174,19 +174,15 @@ static void pqz_typed_rows() {
     json ty = qvec("typed.json"), th = json::object();
     for (auto &r : ty["typehashes"])
         th[r["name"].get<std::string>()] = r["typehash"];
-    int built = 0;
+    int built = 0, tax = 0;
     for (auto &r : ty["ctx"]) {
         json q = {{"struct", r["struct"]}, {"domain", ty["signed"][0]["domain"]}, {"message", r["value"]}};
-        if (r["struct"] == PAY_WITH_TAX) {
-            EQ(qfree("poolTypedData", q).first, "Argument", r["struct"]);
-            continue;
-        }
-        ++built;
+        ++(r["struct"] == PAY_WITH_TAX ? tax : built);
         json o = qok("poolTypedData", q);
         EQ(json::array({o["structHash"], o["typehash"]}), json::array({r["ctx"], th[r["struct"].get<std::string>()]}),
            r["struct"]);
     }
-    EQ(json::array({built, th.size()}), json::array({62, 12}), "ctx rows");
+    EQ(json::array({built, tax >= 10, th.size()}), json::array({62, true, 12}), "ctx rows");
     for (auto &r : s["custody"]) {
         json o = qok("poolTypedCustody", r["value"]);
         EQ(json::array({o["digest"], o["structHash"]}), json::array({r["digest"], r["hashStruct"]}), r["name"]);
@@ -425,8 +421,13 @@ static json entries_bodies(const json &fx) {
 static void pqz_key_handles_in_their_slots() {
     json fx = qvec("entries-fixture.json"), ua = qvec("delivery.json")["payee"], q = entries_bodies(fx);
     json body = accepted("keyed", qdoor("keyed", merge(q, {{"ua", ua}}), qvspend(ua)));
-    auto auditor = W("pq_kat").pqzScopedKey(0, 0, bytes(ua), bytes(fx["chainUid"]), bytes(q["domain"]["contract"]), 2);
+    auto auditor =
+        W("pq_kat").pqzScopedKey(0, 0, bytes(ua), 0x0130, bytes(fx["chainUid"]), bytes(q["domain"]["contract"]), 2);
     EQ(auditor.pk() == bytes(body["pk"]), true, "the scope's own key");
+    auto msig = [&] {
+        W("pq_kat").pqzScopedKey(0, 0, bytes(ua), 0x0120, bytes(fx["chainUid"]), bytes(q["domain"]["contract"]), 2);
+    };
+    EQ(code_of(msig), "UAArgument", "an msig's key is held, never derived (MOK-0014)");
     auto signer = W("pq_kat").uaKey(0x0131, 0, 0);
     auto pqz = W("pq_kat").pqzKey(0, 0);
     PqzPoolHandles hs[5]; // signers, auditor, PQZ, UA, none

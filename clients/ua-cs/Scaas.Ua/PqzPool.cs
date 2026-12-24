@@ -35,7 +35,7 @@ internal static unsafe partial class Native
     [DllImport(L)] internal static extern int scaas_ua_pqz_pool_commands(byte* o, ref nuint n);
     [DllImport(L)] internal static extern int scaas_ua_wallet_pqz_pool_spend(WalletHandle w, byte* ua, out PqzPoolSpendHandle s);
     [DllImport(L)] internal static extern void scaas_ua_pqz_pool_spend_free(IntPtr s);
-    [DllImport(L)] internal static extern int scaas_ua_wallet_pqz_scoped_key(WalletHandle w, uint account, uint index, byte* ua, byte* chainUid, byte* token, ulong version, out PqzScopedHandle k);
+    [DllImport(L)] internal static extern int scaas_ua_wallet_pqz_scoped_key(WalletHandle w, uint account, uint index, byte* ua, ushort kind, byte* chainUid, byte* token, ulong version, out PqzScopedHandle k);
     [DllImport(L)] internal static extern int scaas_ua_pqz_scoped_key_public(PqzScopedHandle k, byte* o, ref nuint n);
     [DllImport(L)] internal static extern void scaas_ua_pqz_scoped_key_free(IntPtr k);
     [DllImport(L)] internal static extern int scaas_ua_pqz_pool_call(byte* cmd, byte* req, PqzPoolHandlesC* h, byte* o, ref nuint n);
@@ -58,13 +58,14 @@ public sealed unsafe partial class Wallet
         return new PqzPoolSpend(s);
     }
 
-    /// <summary>The PQZ key of an OFFCHAIN scope: the holder <paramref name="ua32"/> on <paramref name="chainUid32"/>, of
+    /// <summary>The PQZ key of an OFFCHAIN scope: the holder <paramref name="ua32"/> of <paramref name="kind"/> (an msig's is refused) on
+    /// <paramref name="chainUid32"/>, of
     /// <paramref name="token20"/> or (null) shared by the chain's tokens, at key <paramref name="version"/>.</summary>
-    public PqzScopedKey PqzScopedKey(uint account, uint index, byte[] ua32, byte[] chainUid32, byte[]? token20, ulong version)
+    public PqzScopedKey PqzScopedKey(uint account, uint index, byte[] ua32, ushort kind, byte[] chainUid32, byte[]? token20, ulong version)
     {
         using var a = new Args();
         var t = token20 is null ? null : a.Sized(token20, 20, "token20");
-        UaLib.Check(Native.scaas_ua_wallet_pqz_scoped_key(H, account, index, a.Sized(ua32, 32, "ua32"), a.Sized(chainUid32, 32, "chainUid32"), t, version, out var k));
+        UaLib.Check(Native.scaas_ua_wallet_pqz_scoped_key(H, account, index, a.Sized(ua32, 32, "ua32"), kind, a.Sized(chainUid32, 32, "chainUid32"), t, version, out var k));
         return new PqzScopedKey(k);
     }
 

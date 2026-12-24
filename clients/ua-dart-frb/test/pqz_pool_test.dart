@@ -16,7 +16,7 @@ import 'package:test/test.dart';
 import 'pool_test.dart' hide main;
 
 const set_ = 'n2304-kmax4096';
-// the taxed step B (PPX-0041): its rows are clientkeys'; ua-rs has no builder yet and refuses the name (its pqz_pool_typed.rs)
+// the taxed step B (PPX-0041): counted apart, a set has rows of it for the forms it admits
 const payWithTax = 'PqzPoolPayWithTax';
 final chain = '0x${'07' * 32}';
 
@@ -126,16 +126,22 @@ void main() {
     final w = await W('pq_kat'), h = await pqzPoolHandlesNew(), key = await w.pqzKey(account: 0, index: 0);
     h.setPqz(k: key);
     eq((await free('poolLabel', body, h)).$1, 'Argument', 'a handle not taken');
-    Future<UaPqzScopedKey> scoped(BigInt v) => walletPqzScopedKey(
+    Future<UaPqzScopedKey> scoped(BigInt v, [int kind = 0x0130]) => walletPqzScopedKey(
       w: w,
       account: 0,
       index: 0,
       ua: Uint8List(32),
+      kind: kind,
       chainUid: Uint8List(32),
       token: const [],
       version: v,
     );
     eq(await codeOf(() => scoped((BigInt.one << 64) + BigInt.one)), 'UAArgument', 'a version outside u64');
+    eq(await codeOf(() => scoped(BigInt.one)), '', 'the control');
+    // MOK-0014: an `msig`'s key is held, never derived; a kind outside u16 is no kind, never its low half
+    for (final kind in [0x0120, 65536 + 0x0130]) {
+      eq(await codeOf(() => scoped(BigInt.one, kind)), 'UAArgument', '$kind');
+    }
     done();
   });
 
@@ -173,18 +179,14 @@ void main() {
     }
     eq([n, signs], [8, 6], 'typed rows');
     final ty = qvec('typed.json'), th = {for (final r in ty['typehashes']) r['name']: r['typehash']};
-    var built = 0;
+    var built = 0, tax = 0;
     for (final r in ty['ctx']) {
       final q = {'struct': r['struct'], 'domain': ty['signed'][0]['domain'], 'message': r['value']};
-      if (r['struct'] == payWithTax) {
-        eq((await free('poolTypedData', q)).$1, 'Argument', r['struct']);
-        continue;
-      }
-      ++built;
+      r['struct'] == payWithTax ? ++tax : ++built;
       final o = await typed(q);
       eq([o['structHash'], o['typehash']], [r['ctx'], th[r['struct']]], r['struct']);
     }
-    eq([built, th.length], [62, 12], 'ctx rows');
+    eq([built, tax >= 10, th.length], [62, true, 12], 'ctx rows');
     for (final r in s['custody']) {
       final o = await qok('poolTypedCustody', r['value']);
       eq([o['digest'], o['structHash']], [r['digest'], r['hashStruct']], r['name']);
@@ -434,6 +436,7 @@ void main() {
       account: 0,
       index: 0,
       ua: bytes(ua),
+      kind: 0x0130,
       chainUid: bytes(entries['chainUid']),
       token: bytes(mds['address']),
       version: BigInt.two,

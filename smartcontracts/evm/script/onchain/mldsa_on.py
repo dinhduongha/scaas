@@ -25,7 +25,7 @@ SETS = {
     "mldsa-off": "off",
     "mldsa-on": "on",
 }  # label -> the deploy's MLDSA_PRECOMPILE and FNDSA_PRECOMPILE (deploybook.py SETS)
-GROUPS = ("mldsa", "tokens", "pqchat", "pqzkeys", "pqzwallet")
+GROUPS = ("mldsa", "tokens", "pqchat", "pqzkeys", "pqzwallet", "pqzspend")
 CAP_7825 = 1 << 24  # EIP-7825: the chain caps a transaction's regular gas here
 REC, SENDERS, NEGS = [], [], [0, 0]
 DEP = {}  # the set's book entries
@@ -724,7 +724,7 @@ def g_pqchat(pq, sd, sr, s3):
 
 def group_fn(name):
     """A group's rows: here, or the PQZ groups' in mldsa_on_pqz.py (which reads this module's helpers as `M`)."""
-    if name in ("pqzkeys", "pqzwallet"):
+    if name in ("pqzkeys", "pqzwallet", "pqzspend"):
         import mldsa_on_pqz as Q
 
         Q.M = sys.modules[__name__]

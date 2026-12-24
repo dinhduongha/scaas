@@ -2230,3 +2230,143 @@ fn pqz_auth_message_rows() {
         Error::Argument
     );
 }
+
+/// CLI-SGN-0089: a cosigner of an `msig`'s op 1 and op 7. With the group's PQZ key each leg's amount is recovered from the
+/// statement; without it the amounts are the building member's word, flagged; either way the signature is the slot's of `PqzAuth`.
+/// A leg that does not compare, a debit of another UA, another op and a token with the opening give nothing to sign; what the
+/// statement alone refuses is refused before the key is used, and nothing is decrypted.
+#[cfg(feature = "vectors")]
+#[test]
+fn an_msig_cosigner_checks_the_amounts_or_is_told_they_are_not() {
+    use scaas_ua::facade::pqz::{vectors_decrypts, vectors_key_uses, CosignLeg, CosignTerms};
+    use scaas_ua::ua_portable::check_authorization_current;
+    use scaas_ua::wallet::{scaas_purpose, scaas_typed_data, Slot, UaKey};
+    unlock();
+    let w = wallet();
+    let [a, b, c, z] = [0, 1, 2, 3].map(|i| w.pqz_key(i, 0).unwrap());
+    let id = |k: &UaKey| scaas_ua::derive_ua(0x0131, &k.key_data(), false).unwrap();
+    // the members ascend by their ids
+    let mut keys = [0, 1].map(|i| w.ua_key(0x0131, 0, i).unwrap());
+    keys.sort_by_key(id);
+    let [k0, k1] = keys;
+    let msig = |t| scaas_ua::encode_msig(t, &[(0x0131, id(&k0), 1), (0x0131, id(&k1), 1)]);
+    let (first, other) = (msig(1), msig(2));
+    let group = scaas_ua::derive_ua(0x0120, &first, false).unwrap();
+    let from = json!({"fromUA": hx(&group), "proofSystemId": hx(&PQZL_ID), "T": hx(&balance(&a, 1000)), "memoHash": hx(&[0xD1; 32])});
+    let out = |cmd: &str, ctr: u64, own: Value| {
+        let o = call(&a, cmd, &merge(header(ctr), merge(from.clone(), own))).unwrap();
+        (h(&o["stmt"]), h(&o["proof"]))
+    };
+    let to = json!([{"pk": hx(&b.pk()), "ua": hx(&[0xB0; 32]), "amount": 250}, {"pk": hx(&z.pk()), "ua": hx(&[0xB1; 32]), "amount": 40}]);
+    let seven = json!({"legs": to, "mode": "HASH", "pkA": hx(&c.pk())});
+    let seven = out("rawProveTransferMulti", 9, seven);
+    let one =
+        json!({"toUA": hx(&[0xB0; 32]), "pkT": hx(&b.pk()), "pkA": hx(&c.pk()), "amount": 77});
+    let one = out("rawProveTransfer", 8, one);
+    let burn = json!({"amount": 5, "recipient": hx(&[7; 32])});
+    let burn = out("rawProveBurn", 9, burn);
+    let leg = |k: &PqzKey, amount| CosignLeg {
+        pqz_key_hash: scaas_ua::key_hash_of(0x0142, &k.pk()).unwrap().unwrap(),
+        amount,
+    };
+    let sign = |t: &CosignTerms, first: &[u8]| {
+        let slot = Slot::Member { index: 1, key: &k1 };
+        t.cosign(first, &|_, _| None, &|_| None, None, &slot)
+    };
+    let decrypts = vectors_decrypts();
+    for (op, (s, p), want) in [
+        (1, &one, vec![leg(&b, 77)]),
+        (7, &seven, vec![leg(&b, 250), leg(&z, 40)]),
+    ] {
+        let checked = CosignTerms::checked(op, s, p, &a).unwrap();
+        assert!(checked.amounts_checked(), "op {op}");
+        assert!(checked.legs() == want, "op {op}: each leg in its order");
+        let text = format!("{checked:?}");
+        assert!(!text.contains("77") && !text.contains("250"), "{text}");
+        // without the key: the member's word, which may lie, and the flag says that nobody checked it
+        let lie: Vec<u64> = want.iter().map(|l| l.amount + 1).collect();
+        let stated = CosignTerms::stated(op, s, p, &lie).unwrap();
+        assert!(!stated.amounts_checked(), "op {op}");
+        assert_eq!(stated.legs()[0].amount, want[0].amount + 1);
+        assert!(stated.legs()[0].pqz_key_hash == want[0].pqz_key_hash);
+        for n in [0, want.len() + 1] {
+            let e = CosignTerms::stated(op, s, p, &vec![1; n]).err();
+            assert_eq!(e, Some(Error::Argument), "op {op}: {n} amounts");
+        }
+
+        // the slot's signature is the group's authorization of `PqzAuth` in the token's domain
+        let auth = scaas_ua::facade::pqz::pqz_auth_message(op, s, p).unwrap();
+        assert_eq!((checked.auth(), stated.auth()), (&auth, &auth));
+        let (token, uid) = ([0x11; 20], [0xC1; 32]);
+        let td = scaas_typed_data("PqzAuth", None, &token, 22779, &uid, &auth).unwrap();
+        let (purpose, digest) = (scaas_purpose(&td).unwrap(), td.digest().unwrap());
+        let domain = scaas_ua::Domain {
+            generation: 1,
+            chain_id: 22779,
+            registry: [0x22; 20],
+            chain_uid: uid,
+        };
+        let member = |m: [u8; 32]| {
+            let k = [&k0, &k1].into_iter().find(|k| id(k) == m)?;
+            Some((0x0131, k.key_data().to_vec()))
+        };
+        for t in [&checked, &stated] {
+            let sig = [sign(t, &first).unwrap()];
+            let ok = check_authorization_current(
+                &first,
+                &group,
+                &purpose,
+                &digest,
+                &[],
+                &sig,
+                &domain,
+                &member,
+                &|_, _| None,
+                Some(&|_, _| true),
+            );
+            assert!(ok.is_ok(), "op {op}: {ok:?}");
+            assert_eq!(sign(t, &other).err(), Some(Error::Argument), "another msig");
+        }
+
+        // each leg's `u` and `v` changed alone: nothing to approve
+        let parts: Vec<&[u8]> = match st::parse(op, s).unwrap() {
+            Stmt::Debit(d) => vec![d.u, d.v_t.unwrap()],
+            Stmt::Multi(m) => vec![m.u(0), m.v(0), m.v(1)],
+            _ => panic!("a transfer"),
+        };
+        for (i, x) in parts.iter().enumerate() {
+            let mut moved = s.clone();
+            moved[x.as_ptr() as usize - s.as_ptr() as usize + 7] ^= 1;
+            let e = CosignTerms::checked(op, &moved, p, &a).err();
+            assert_eq!(e, Some(Error::PolicyRefused), "op {op}: part {i}");
+        }
+        let uses = vectors_key_uses();
+        let mut split = s.clone();
+        split[32..64].copy_from_slice(&st::PQZL_SPLIT_ID);
+        let e = CosignTerms::checked(op, &split, p, &a).err();
+        assert_eq!(e, Some(Error::PqzSetMismatch), "op {op}: the opening");
+        let e = CosignTerms::stated(op, &split, p, &lie).err();
+        assert_eq!(e, Some(Error::PqzSetMismatch), "op {op}: the opening");
+        let e = CosignTerms::checked(op, s, p, &b).err();
+        assert_eq!(e, Some(Error::Argument), "op {op}: another PQZ key");
+        assert_eq!(vectors_key_uses(), uses, "op {op}: before the key");
+    }
+    // PQP-0005: a hidden pool deposit's step 1 is signed by its own checked call, never here
+    let mut sunk = one.0.clone();
+    sunk[st::H_TO * 32..][..32].copy_from_slice(&scaas_ua::pqz_pool_sink());
+    let sunk = CosignTerms::stated(1, &sunk, &one.1, &[77]).unwrap();
+    assert_eq!(
+        sign(&sunk, &first).err(),
+        Some(Error::Argument),
+        "to the pool's sink"
+    );
+    // op 2 names its amount in the clear
+    let e = CosignTerms::checked(2, &burn.0, &burn.1, &a).err();
+    assert_eq!(e, Some(Error::Argument));
+    let e = CosignTerms::stated(2, &burn.0, &burn.1, &[5]).err();
+    assert_eq!(e, Some(Error::Argument));
+    assert_eq!(vectors_decrypts(), decrypts, "nothing decrypted");
+    w.lock();
+    let e = CosignTerms::checked(1, &one.0, &one.1, &a).err();
+    assert_eq!(e, Some(Error::KeyRevoked), "a locked store is no verdict");
+}

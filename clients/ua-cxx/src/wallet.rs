@@ -18,8 +18,8 @@ use ua::wallet as uw;
 use zeroize::Zeroize;
 
 /// The surface generation of this bridge, in step with the C ABI's `SCAAS_UA_ABI_VERSION` (6, ua-rs-sign T12; 7, T26 A2-1; 8,
-/// ICP T1).
-pub const ABI_VERSION: u32 = 8;
+/// ICP T1; 9, MOK-0014).
+pub const ABI_VERSION: u32 = 9;
 /// The PQZ facade's largest output (`SCAAS_UA_PQZ_OUT_MAX`): a proof is sized by this bound, never by a size query.
 pub const PQZ_OUT_MAX: usize = 1_052_672;
 const _: () = assert!(PQZ_OUT_MAX >= fpqz::OUT_MAX);
@@ -449,11 +449,13 @@ mod ffi {
         fn pqz_pool_commands() -> String;
         fn wallet_pqz_pool_spend(w: &Wallet, ua: &[u8]) -> Result<Box<PqzPoolSpend>>;
         // `token` empty: the scope the chain's tokens share
+        #[allow(clippy::too_many_arguments)]
         fn wallet_pqz_scoped_key(
             w: &Wallet,
             account: u32,
             index: u32,
             ua: &[u8],
+            kind: u16,
             chain_uid: &[u8],
             token: &[u8],
             version: u64,
@@ -1679,11 +1681,13 @@ fn wallet_pqz_pool_spend(w: &Wallet, ua: &[u8]) -> R<Box<PqzPoolSpend>> {
         )))
     })
 }
+#[allow(clippy::too_many_arguments)]
 fn wallet_pqz_scoped_key(
     w: &Wallet,
     account: u32,
     index: u32,
     ua: &[u8],
+    kind: u16,
     chain_uid: &[u8],
     token: &[u8],
     version: u64,
@@ -1698,6 +1702,7 @@ fn wallet_pqz_scoped_key(
             account,
             index,
             ua: a(ua)?,
+            kind,
             chain_uid: a(chain_uid)?,
             token,
             version,

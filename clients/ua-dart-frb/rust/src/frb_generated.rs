@@ -8253,6 +8253,7 @@ fn wire__crate__api__wallet__wallet_pqz_scoped_key_impl(
             let api_account = <i64>::sse_decode(&mut deserializer);
             let api_index = <i64>::sse_decode(&mut deserializer);
             let api_ua = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_kind = <i64>::sse_decode(&mut deserializer);
             let api_chain_uid = <Vec<u8>>::sse_decode(&mut deserializer);
             let api_token = <Vec<u8>>::sse_decode(&mut deserializer);
             let api_version = <u64>::sse_decode(&mut deserializer);
@@ -8278,6 +8279,7 @@ fn wire__crate__api__wallet__wallet_pqz_scoped_key_impl(
                         api_account,
                         api_index,
                         api_ua,
+                        api_kind,
                         api_chain_uid,
                         api_token,
                         api_version,

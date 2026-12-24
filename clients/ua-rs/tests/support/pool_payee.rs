@@ -11,7 +11,7 @@ const PAYEE: &str =
     "letter advice cage absurd amount doctor acoustic avoid letter advice cage above";
 const PAYER_UA: [u8; 32] = [0x51; 32];
 const PAYEE_UA: [u8; 32] = [0x52; 32];
-const VARIANT: &str = "k4-precompile-mds-all-A0C0L0U0";
+const VARIANT: &str = "k4-precompile-mds-all-A0C0L0U1";
 const V: u64 = 10_000_000_000_007;
 
 fn wallet(words: &str) -> Wallet {

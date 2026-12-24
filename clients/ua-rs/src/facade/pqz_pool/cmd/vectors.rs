@@ -292,6 +292,7 @@ fn keyed_bodies(f: &F<'_>, w: &Wallet, h: &PqzPoolSpend) -> Result<Value> {
         account: 0,
         index: 0,
         ua,
+        kind: 0x0130,
         chain_uid: t.chain_uid,
         token: Some(t.token),
         version: VERSION,

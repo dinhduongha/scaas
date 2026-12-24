@@ -163,8 +163,8 @@ class Load(unittest.TestCase):
             with self.subTest(label), self.assertRaises(W.LibraryMismatch):
                 W.check_build(abi, feats)
 
-    def test_abi_version_is_8_and_features_bits(self):
-        self.assertEqual(W.abi_version(), 8)
+    def test_abi_version_is_9_and_features_bits(self):
+        self.assertEqual(W.abi_version(), 9)
         f = W.features()
         self.assertTrue(f & W.FEATURE["wallet"] and f & W.FEATURE["pq"])
         self.assertFalse(f & W.FEATURE["external"], "MD-13: no external key in this round")

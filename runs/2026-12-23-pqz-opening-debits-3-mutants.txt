@@ -1,0 +1,9 @@
+# 3 mutants at commit 4c9820318 (name | outcome | test)
+shown-not-compared | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_debit_is_signed_as_shown
+another-handles-debit | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_debit_is_signed_as_shown
+signers-ua-not-compared | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_debit_is_signed_as_shown
+signers-store-not-checked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_debit_is_signed_as_shown
+msig-signer-by-no-name | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_debit_is_signed_as_shown
+lease-held-over-the-signer | killed (timeout 600 s) | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_debit_is_signed_as_shown
+proof-of-another-debit-signed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_debit_is_signed_as_shown
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

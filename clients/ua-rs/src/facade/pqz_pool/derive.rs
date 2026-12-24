@@ -120,6 +120,14 @@ pub enum Line {
         /// a step B's three more inputs (PQP-0064's Change of 2026-12-23); `None` for a merged withdraw and a ragequit
         step_b: Option<StepBKeys>,
     },
+    /// a taxed step B's `seed_pay` (PPX-0013): each leg's `(UA, keccak256 of its key, version)` in leg order; without the
+    /// auditor copy the hash of no bytes and version 0. `spent.salt` is the taxed build's own, never step A's.
+    SeedPay {
+        spent: Spent,
+        legs: Vec<([u8; 32], [u8; 32], u64)>,
+        pk_a_hash: [u8; 32],
+        kv_a: u64,
+    },
     /// the link group's seed (PQP-0036)
     LinkSeed { spent: Spent, pk_a_hash: [u8; 32] },
     /// `wMemo`'s pad (PQP-0028)
@@ -185,6 +193,7 @@ impl Line {
             Line::RhoW(_) => Branch::Pool,
             Line::RhoL(_) => Branch::Pool,
             Line::SeedOut { .. } => Branch::Fvk,
+            Line::SeedPay { .. } => Branch::Fvk,
             Line::LinkSeed { .. } => Branch::Pool,
             Line::WMemoPad(_) => Branch::Fvk,
             Line::BoxKey { branch, .. } => *branch,
@@ -241,6 +250,19 @@ impl Line {
                     step_b.as_ref().map_or(&[][..], |s| &s.open_a_hash),
                 ]
                 .concat()
+            }
+            Line::SeedPay {
+                spent,
+                legs,
+                pk_a_hash,
+                kv_a,
+            } => {
+                let mut b = [&b"SCAAS-PQZ-POOL-TAX-OUT-V1"[..], &spent.bytes()].concat();
+                for (ua, pk, kv) in legs {
+                    b.extend([&ua[..], pk, &kv.to_be_bytes()].concat());
+                }
+                b.extend([&pk_a_hash[..], &kv_a.to_be_bytes()].concat());
+                b
             }
             Line::LinkSeed { spent, pk_a_hash } => [
                 &b"SCAAS-PQZ-POOL-LINK-ENC-V1"[..],

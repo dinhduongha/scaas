@@ -218,6 +218,12 @@ impl KemKeyPair {
         self.recipient
     }
 
+    /// Whether this key is of the store `s`.
+    #[cfg(feature = "pqz")]
+    pub(super) fn of_store(&self, s: &std::sync::Arc<super::store::SecretStore>) -> bool {
+        self.secret.of_store(s)
+    }
+
     /// A second handle of the same key (a link session's probe, feature `vectors`).
     #[cfg_attr(not(feature = "vectors"), allow(dead_code))]
     pub(super) fn dup(&self) -> KemKeyPair {
@@ -337,6 +343,45 @@ impl PaymentKemKey {
     /// `keccak256(kemPk)`.
     pub fn kem_pk_hash(&self) -> [u8; 32] {
         crate::keccak256(&self.kem.kem_pk)
+    }
+    /// The reference in this recipient's envelope of a taxed payment's main blob (PTX-0011). `Ok(None)`, "no envelope", for every
+    /// failure of the envelope itself, alike; its caller changes nothing it sends by it. `Argument`: a key of another family,
+    /// UA or version than the envelope's.
+    #[cfg(feature = "pqz")]
+    pub fn open_pay_envelope(
+        &self,
+        chain_uid: &[u8; 32],
+        token: &[u8; 20],
+        b: &crate::facade::pqz::MainBlob,
+    ) -> Result<Option<crate::facade::pqz::Reference>> {
+        let role = [b.payee, b.tax_account]
+            .iter()
+            .position(|ua| *ua == self.ua)
+            .ok_or(Error::Argument)?;
+        let Some(e) = b.envelopes.get(role).copied().flatten() else {
+            return Ok(None);
+        };
+        if (self.family, self.version) != (pqz_ffi::tax::FAMILY_PQZ, e.kem_version) {
+            return Err(Error::Argument);
+        }
+        let at = pqz_ffi::tax::EnvelopeAt {
+            family: self.family,
+            role: role as u8,
+            chain_uid,
+            token,
+            recipient: &self.ua,
+            kem_version: self.version,
+            pay_id: &b.pay_id,
+        };
+        self.kem.secret.with(|s| {
+            let seed: &[u8; 96] = s.try_into().map_err(|_| Error::Argument)?;
+            Ok(pqz_ffi::tax::open_envelope(
+                &at,
+                seed,
+                &self.kem.kem_pk,
+                e.bytes,
+            ))
+        })?
     }
     /// `ss` of `(mlkem_ct, x25519_eph)`, as [`KemKeyPair::decaps`]: inside the key worker only (a delivery's opening;
     /// the shared secret is in no answer).
@@ -835,6 +880,77 @@ impl UaKey {
     }
 }
 
+/// A UA's KEM key as the caller read it from the registry (spec §8 step 5, codex-1; the reads are the SDK's, none here): a
+/// version above 0 is `kemKeyAt(ua, version)` with its kept signature and the UA's registration key; version 0 is
+/// `registrationOf(ua)` (its `attrs` holding the key in full or as the hash commit, its `pop`) with `kemKeyAt(ua, 0)`'s key.
+#[cfg(feature = "wallet")]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum KemRecord {
+    Version {
+        kind: u16,
+        key_data: Vec<u8>,
+        kem_pk: Vec<u8>,
+        sig: Vec<u8>,
+    },
+    Registration {
+        kind: u16,
+        key_data: Vec<u8>,
+        attrs: crate::ua_portable::UAAttrs,
+        pop: Vec<u8>,
+        kem_pk: Vec<u8>,
+    },
+}
+
+#[cfg(feature = "wallet")]
+impl KemRecord {
+    /// The key the record names, not yet authenticated (its registry record is checked before anything is sealed to it).
+    pub fn kem_pk(&self) -> &[u8] {
+        match self {
+            KemRecord::Version { kem_pk, .. } | KemRecord::Registration { kem_pk, .. } => kem_pk,
+        }
+    }
+}
+
+/// The key of `(ua, version)` if its registry record `rec` authenticates it: the check of `tree_public::kem_record_key`, in every
+/// wallet build (MOK-0005 seals a share only to a key that passed it).
+#[cfg(feature = "wallet")]
+#[cfg_attr(not(any(feature = "app-core", feature = "pqz")), allow(dead_code))]
+pub(crate) fn stored_kem_key(ua: &[u8; 32], version: u64, rec: &KemRecord) -> Option<Vec<u8>> {
+    let none = |_: [u8; 32]| None;
+    let ok = match rec {
+        KemRecord::Version {
+            kind,
+            key_data,
+            kem_pk,
+            sig,
+        } => {
+            // version 0 is the registration's: `KemVersion` there
+            crate::ua_portable::check_kem_record(*kind, key_data, ua, version, kem_pk, sig, &none)
+                .is_ok()
+        }
+        KemRecord::Registration {
+            kind,
+            key_data,
+            attrs,
+            pop,
+            kem_pk,
+        } => {
+            let committed = if attrs.kem_pk_hash == [0; 32] {
+                attrs.kem.kem_pk() == *kem_pk
+            } else {
+                crate::keccak256(kem_pk) == attrs.kem_pk_hash
+            };
+            version == 0
+                && !kem_pk.is_empty()
+                && committed
+                && crate::derive_ua(*kind, key_data, false).ok() == Some(*ua)
+                && crate::ua_portable::check_registration(*kind, key_data, attrs, pop, &[], &none)
+                    .is_ok()
+        }
+    };
+    ok.then(|| rec.kem_pk().to_vec())
+}
+
 /// Test-only entry points (feature `vectors`, never in a release build).
 #[cfg(feature = "vectors")]
 mod vectors {
@@ -926,3 +1042,30 @@ mod vectors {
 pub use vectors::{
     vectors_encaps, vectors_mlkem_decaps, vectors_mlkem_encaps, vectors_mlkem_keygen,
 };
+
+#[cfg(all(test, feature = "pqz"))]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+mod tests {
+    use super::*;
+
+    /// [`kem_pk_check`] passes a key and refuses each malformed one by `KemCheck`.
+    #[test]
+    fn a_malformed_kem_pk_is_refused() {
+        let good = kem_pk_of(&[7; SEED]).unwrap();
+        assert_eq!(kem_pk_check(&good), Ok(()), "control");
+        let with = |f: &dyn Fn(&mut Vec<u8>)| {
+            let mut k = good.clone();
+            f(&mut k);
+            kem_pk_check(&k)
+        };
+        for (what, r) in [
+            ("scheme 2", with(&|k| k[0] = 2)),
+            ("a byte short", with(&|k| k.truncate(k.len() - 1))),
+            ("a byte more", with(&|k| k.push(0))),
+            ("a coefficient of q or more", with(&|k| k[1..4].fill(0xff))),
+            ("pk_X zero", with(&|k| k[1 + EK..].fill(0))),
+        ] {
+            assert_eq!(r, Err(Error::KemCheck), "{what}");
+        }
+    }
+}

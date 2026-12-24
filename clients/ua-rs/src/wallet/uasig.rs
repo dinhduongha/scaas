@@ -506,6 +506,17 @@ pub(crate) fn ua_sig_checked(
     let KeyRef::Ua { kind, key_data } = r else {
         return Err(Error::Argument);
     };
+    single(key, kind, key_data, purpose, digest)
+}
+
+#[cfg(any(feature = "zether", feature = "pqz"))]
+fn single(
+    key: &dyn Signer,
+    kind: u16,
+    key_data: Vec<u8>,
+    purpose: &[u8; 32],
+    digest: &[u8; 32],
+) -> Result<UASig> {
     if kind == MSIG {
         return Err(Error::Argument);
     }

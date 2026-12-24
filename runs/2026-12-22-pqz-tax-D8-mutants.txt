@@ -1,0 +1,10 @@
+# D8 mutants at commit 673d43c73 (name | outcome | test)
+reference-failure-skips-the-credit | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test tax_build tax_sealedref_failure_same_decisions
+another-auditor-than-the-landings | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test tax_build tax_reference_after_auditor_replaced
+lost-reference-fails-the-recovery | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test tax_build tax_envelope_reopen_key_replaced
+verifier-fee-is-the-whole-fee | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test tax_build tax_statement_rebuild_none_after_fee_change
+mode-not-the-records | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test tax_build tax_rebuild_fee_source
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# D8 mutants at commit 32c1c8eed (name | outcome | test)
+reference-failure-skips-the-credit | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test tax_build tax_sealedref_failure_same_decisions
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
