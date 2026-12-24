@@ -89,8 +89,8 @@ impl Drop for Split {
     }
 }
 
-/// `None` when two of `pk_f`, `pk_t`, `pk_a` are equal (the contract refuses it), an `Enc` fails, or `u_f == u`
-/// (spec §14 item 21: the builder refuses it).
+/// `Ok(None)`, the verdict on the inputs: two of `pk_f`, `pk_t`, `pk_a` are equal (the contract refuses it), `Enc` refuses
+/// them, or `u_f == u` (spec §14 item 21: the builder refuses it). `Err(NodeFault)`: a fault of this process, no verdict.
 pub fn enc_split(
     pk_f: &[u8; PK_BYTES],
     d_f: [u8; 16],
@@ -99,22 +99,27 @@ pub fn enc_split(
     d: [u8; 16],
     pk_a: Option<&[u8; PK_BYTES]>,
     seed_enc: &[u8; 32],
-) -> Option<Split> {
+) -> Result<Option<Split>, NodeFault> {
     if pk_f == pk_t || pk_a.is_some_and(|a| a == pk_f || a == pk_t) {
-        return None;
+        return Ok(None);
     }
-    let own = pl::enc(&[pk_f], &[d_f], seed_enc)?;
+    let Some(own) = pl::try_enc_win(&[pk_f], None, &[d_f], seed_enc)? else {
+        return Ok(None);
+    };
     let mut seed_leg = leg_seed(seed_enc, to_ua, pk_t);
     let pks: Vec<&[u8; PK_BYTES]> = std::iter::once(pk_t).chain(pk_a).collect();
     let mut msgs = vec![d; pks.len()];
-    let leg = pl::enc(&pks, &msgs, &seed_leg);
+    let leg = pl::try_enc_win(&pks, None, &msgs, &seed_leg);
     msgs.iter_mut().for_each(|m| pl::clear(m)); // the amount's digits (review 3w-delta U2-1)
-    let Some(leg) = leg else {
-        pl::clear(&mut seed_leg); // an error exit before the clearing `Split` exists (U2-1)
-        return None;
+    let leg = match leg {
+        Ok(Some(leg)) => leg,
+        r => {
+            pl::clear(&mut seed_leg); // an error exit before the clearing `Split` exists (U2-1)
+            return r.map(|_| None);
+        }
     };
     let s = Split { own, leg, seed_leg };
-    (s.own.u != s.leg.u).then_some(s)
+    Ok((s.own.u != s.leg.u).then_some(s))
 }
 
 /// The opening's encapsulation coins (K3-0006): `m ‖ e`.
@@ -145,6 +150,36 @@ pub fn open_kem_seed(
     } else {
         b"scaas.kem.pqz-opening.1"
     };
+    kem_seed(bip39_seed, label, ua, chain_uid, token, v)
+}
+
+/// The opening KEM seed of a key held for an `msig` (spec 2026-12-23-pqz-msig-opening-keys MOK-0002): the same derivation
+/// from the group's `seed32`, under the two held labels, which nothing else uses; `ua` is the group's UA, `v` the record's
+/// version. The key pair and `kemPk` follow K3-0006b ([`open_kem_pk`]). UNAUDITED.
+pub fn held_kem_seed(
+    seed32: &[u8; 32],
+    ua: &[u8; 32],
+    chain_uid: &[u8; 32],
+    token: Option<&[u8; 20]>,
+    v: u64,
+) -> [u8; 96] {
+    let label: &[u8] = if token.is_some() {
+        b"scaas.kem.pqz-opening-held-token.1"
+    } else {
+        b"scaas.kem.pqz-opening-held.1"
+    };
+    kem_seed(seed32, label, ua, chain_uid, token, v)
+}
+
+/// `HKDF-SHA256(ikm, salt = "scaas.ua.kem.v1", info = label ‖ ua ‖ chainUid ‖ [token] ‖ be64(v), L = 96)`
+fn kem_seed(
+    ikm: &[u8],
+    label: &[u8],
+    ua: &[u8; 32],
+    chain_uid: &[u8; 32],
+    token: Option<&[u8; 20]>,
+    v: u64,
+) -> [u8; 96] {
     let mut okm = [0u8; 96];
     let info = [
         label,
@@ -154,7 +189,7 @@ pub fn open_kem_seed(
         &v.to_be_bytes(),
     ];
     // 96 <= 255 * 32: never fails
-    Hkdf::<Sha256>::new(Some(b"scaas.ua.kem.v1"), bip39_seed)
+    Hkdf::<Sha256>::new(Some(b"scaas.ua.kem.v1"), ikm)
         .expand_multi_info(&info, &mut okm)
         .expect("HKDF length");
     okm
@@ -243,10 +278,35 @@ pub fn pack(lanes: &[u8]) -> Vec<u8> {
     out
 }
 
+/// Keccak-256 over parts given in order: the same bytes as [`keccak`] of their concatenation, with no buffer of them. A
+/// ciphertext part goes in [`pack`]ed and its packed copy is cleared at once: the ciphertexts of a refused or faulted build were
+/// never published, and beside those its seed did publish they give the digits' differences (fourth review OA-1, OS-1).
+pub(crate) struct Hasher(Keccak256);
+
+impl Hasher {
+    pub(crate) fn new() -> Hasher {
+        Hasher(Keccak256::new())
+    }
+    pub(crate) fn put(&mut self, b: &[u8]) -> &mut Hasher {
+        Digest::update(&mut self.0, b);
+        self
+    }
+    /// `P(lanes)`, cleared after it is hashed
+    pub(crate) fn packed(&mut self, lanes: &[u8]) -> &mut Hasher {
+        let mut p = pack(lanes);
+        self.put(&p);
+        pl::clear(&mut p);
+        self
+    }
+    pub(crate) fn done(&mut self) -> [u8; 32] {
+        std::mem::take(&mut self.0).finalize().into()
+    }
+}
+
 /// The sealed seed's `aad` (CTR-PQZ-0040): `chainUid ‖ token(20) ‖ ua ‖ be8(keyVersion) ‖ keccak256(P(u) ‖ P(v))`, `P` the
 /// stored form ([`pack`]) the reader finds in the op blob, with the reader's `ua`, `keyVersion` and `v`.
 pub fn aad(c: &Credit, p: &Party) -> Vec<u8> {
-    let h = keccak(&[&pack(&c.u[..]), &pack(&p.v[..])]);
+    let h = Hasher::new().packed(&c.u[..]).packed(&p.v[..]).done();
     [
         &c.chain_uid[..],
         c.token,
@@ -275,6 +335,46 @@ pub(crate) fn seal_to(
     msg: &[u8],
     aad: &[u8],
 ) -> Option<Vec<u8>> {
+    let mut e = encaps(kem_pk, cn)?;
+    let mut k = kek(&e.ss, info);
+    pl::clear(&mut e.ss);
+    let sealed = Aes256Gcm::new_from_slice(&k)
+        .expect("32-byte key")
+        .encrypt(&Nonce::from([0; 12]), Payload { msg, aad });
+    pl::clear(&mut k);
+    sealed.ok().map(|s| [&e.ct[..], &e.eph, &s].concat())
+}
+
+/// [`seal_to`]'s bytes read back by who drew `cn`: they must be this encapsulation's; the plaintext is the caller's to clear.
+pub(crate) fn open_own(
+    kem_pk: &[u8],
+    cn: &[u8; 64],
+    info: &[u8],
+    bytes: &[u8],
+    aad: &[u8],
+) -> Option<Vec<u8>> {
+    let mut e = encaps(kem_pk, cn)?;
+    let mut k = kek(&e.ss, info);
+    pl::clear(&mut e.ss);
+    let head = [&e.ct[..], &e.eph].concat();
+    let pt = bytes.strip_prefix(&head[..]).and_then(|sealed| {
+        Aes256Gcm::new_from_slice(&k)
+            .expect("32-byte key")
+            .decrypt(&Nonce::from([0; 12]), Payload { msg: sealed, aad })
+            .ok()
+    });
+    pl::clear(&mut k);
+    pt
+}
+
+/// An encapsulation of scheme 1; `ss` is secret and its user's to clear.
+struct Encaps {
+    ct: Vec<u8>,
+    eph: [u8; 32],
+    ss: [u8; 32],
+}
+
+fn encaps(kem_pk: &[u8], cn: &[u8; 64]) -> Option<Encaps> {
     if kem_pk.len() != KEM_PK || kem_pk[0] != 1 {
         return None;
     }
@@ -290,25 +390,26 @@ pub(crate) fn seal_to(
     pl::clear(&mut e);
     let out = (ss_x != [0; 32]).then(|| {
         let (ct, mut ss_m) = ek.encapsulate_deterministic(&m);
-        let mut ss = combine(&ss_m, &ss_x, &big_e, &pk_x);
+        let ss = combine(&ss_m, &ss_x, &big_e, &pk_x);
         pl::clear(&mut ss_m);
-        let mut k = kek(&ss, info);
-        pl::clear(&mut ss);
-        let sealed = Aes256Gcm::new_from_slice(&k)
-            .expect("32-byte key")
-            .encrypt(&Nonce::from([0; 12]), Payload { msg, aad });
-        pl::clear(&mut k);
-        sealed.ok().map(|s| [&ct[..], &big_e, &s].concat())
+        Encaps {
+            ct: ct.to_vec(),
+            eph: big_e,
+            ss,
+        }
     });
     pl::clear(&mut m);
     pl::clear(&mut ss_x);
-    out.flatten()
+    out
 }
 
-/// Why [`Sealer::seal_leg`] refused (review 3w-delta, the seal-side `seed_enc` repeat guard; owner 2026-11-15).
+/// Why [`Sealer::seal_leg`] or [`Sealer::build_tax`] refused (review 3w-delta, the seal-side `seed_enc` repeat guard; owner
+/// 2026-11-15).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SealError {
-    /// this `seed_enc` was sealed for another credit before (another amount, recipient, token, chain or key)
+    /// this `seed_enc` was sealed for another credit or payment before (another amount, recipient, token, chain, key, key version
+    /// or KEM key; for a taxed payment also another form, `payId`, reference or envelope): build again under a fresh build salt
+    /// (the statement's; a taxed payment's reference salt is another, secret value)
     SeedReused,
     /// the table holds [`SEALER_CAP`] seeds: it refuses, it never evicts
     Full,
@@ -316,6 +417,9 @@ pub enum SealError {
     /// [`Role::Auditor`], or a `seed_enc` whose leg expansion does not give the credit's `u` (K3-0007 step 6's check: the
     /// recipient would skip that credit; 3zh Fable F-8)
     Refused,
+    /// a fault of this process (the core did not run), which says nothing of the credit or the payment; the seed is not
+    /// recorded and the same call may be tried again
+    NodeFault,
 }
 
 /// The most `seed_enc` values one [`Sealer`] remembers. **Caller rule** (3zh Fable F-8): one `Sealer` per wallet
@@ -362,18 +466,21 @@ impl Sealer {
         let pks: Vec<&[u8; PK_BYTES]> = std::iter::once(c.to.pk)
             .chain(c.auditor.map(|a| a.pk))
             .collect();
-        let gives_u = pl::enc(&pks, &vec![[0u8; 16]; pks.len()], &seed_leg).is_some_and(|mut e| {
-            let ok = e.u[..] == c.u[..];
-            e.vs.iter_mut().for_each(|v| pl::clear(v)); // the credit's masks (U2-1)
-            ok
+        let zero = vec![[0u8; 16]; pks.len()];
+        let gives_u = pl::try_enc_win(&pks, None, &zero, &seed_leg).map(|e| {
+            e.is_some_and(|mut e| {
+                let ok = e.u[..] == c.u[..];
+                e.vs.iter_mut().for_each(|v| pl::clear(v)); // the credit's masks (U2-1)
+                ok
+            })
         });
-        let out = if gives_u {
-            seal(role, c, &p, &seed_leg)
-        } else {
-            None
+        let out = match gives_u {
+            Ok(true) => seal(role, c, &p, &seed_leg).ok_or(SealError::Refused),
+            Ok(false) => Err(SealError::Refused),
+            Err(NodeFault) => Err(SealError::NodeFault),
         };
         pl::clear(&mut seed_leg);
-        let out = out.ok_or(SealError::Refused)?;
+        let out = out?;
         self.record(key, fp);
         Ok(out)
     }
@@ -402,27 +509,21 @@ impl Sealer {
 /// P(v_f))`, `party(p) = ua ‖ be8(keyVersion) ‖ keccak256(pk) ‖ keccak256(kemPk) ‖ P(v)` (each reader's AAD inputs and
 /// its key). Both roles of one credit share it.
 fn credit_fingerprint(c: &Credit, own_u: &[u8; PK_BYTES], own_v: &[u8; 128]) -> [u8; 32] {
-    let party = |p: &Party| {
-        [
-            &p.ua[..],
-            &p.key_version.to_be_bytes(),
-            &keccak(&[&p.pk[..]]),
-            &keccak(&[p.kem_pk]),
-            &pack(&p.v[..]),
-        ]
-        .concat()
+    let mut h = Hasher::new();
+    let party = |h: &mut Hasher, p: &Party| {
+        h.put(p.ua).put(&p.key_version.to_be_bytes());
+        h.put(&keccak(&[&p.pk[..]])).put(&keccak(&[p.kem_pk]));
+        h.packed(&p.v[..]);
     };
-    let aud = c.auditor.map(|a| party(&a)).unwrap_or_default();
-    keccak(&[
-        b"SCAAS-PQZ-SEAL-GUARD-V1",
-        c.chain_uid,
-        c.token,
-        &pack(&c.u[..]),
-        &party(&c.to),
-        &aud,
-        &pack(&own_u[..]),
-        &pack(&own_v[..]),
-    ])
+    h.put(b"SCAAS-PQZ-SEAL-GUARD-V1")
+        .put(c.chain_uid)
+        .put(c.token);
+    h.packed(&c.u[..]);
+    party(&mut h, &c.to);
+    if let Some(a) = &c.auditor {
+        party(&mut h, a);
+    }
+    h.packed(&own_u[..]).packed(&own_v[..]).done()
 }
 
 /// K3-0007 steps 3–4: decapsulate `p.opening` with the opening KEM seed and open the sealed seed.
@@ -473,7 +574,7 @@ pub(crate) fn open_from(
 
 /// K3-0007 step 7: `w_i = v_i − v0_i (mod q)` must be exactly `Δ·d_i`, `d_i < 16`, with `v` canonical (every be8 < q),
 /// `v0` the zero-message encryption under the leg's randomness.
-fn digits(v: &[u8; 128], v0: &[u8; 128]) -> Option<[u8; 16]> {
+pub(crate) fn digits(v: &[u8; 128], v0: &[u8; 128]) -> Option<[u8; 16]> {
     let (q, delta) = (crate::stmt::Q, crate::stmt::DELTA as u64);
     let be =
         |b: &[u8], i: usize| u64::from_be_bytes(b[8 * i..8 * i + 8].try_into().expect("8 bytes"));
@@ -574,6 +675,32 @@ pub fn check_auditor(open_kem_seed: &[u8; 96], c: &Credit) -> Result<AuditorOutc
             false => AuditorOutcome::RecipientUnreadable,
         },
         _ => AuditorOutcome::Unreadable,
+    })
+}
+
+/// The auditor's read of a pool sink credit (pqz-pool L3, the auditor's read P-6): a credit whose recipient slot holds no
+/// opening (`c.to.opening` is `OPENING` zero bytes), read from the auditor's own opening `O_a` as [`check_auditor`] reads
+/// one, `O_t` ignored. The digits only when `O_a` opens, the leg's expansion gives `u`, `O_a` is the seed's and both `v_t`
+/// and `v_a` decrypt to the same digits; `Ok(None)` for every other answer alike. Never returns `seed_leg`, never applies
+/// `s` (ARCH-POS-0013). `Err(NodeFault)`: the expansion did not run (PQH-1), no outcome.
+pub fn check_auditor_sink(
+    open_kem_seed: &[u8; 96],
+    c: &Credit,
+) -> Result<Option<[u8; 16]>, NodeFault> {
+    let Some(a) = c.auditor else {
+        return Ok(None);
+    };
+    if c.to.opening.len() != OPENING || c.to.opening.iter().any(|&b| b != 0) {
+        return Ok(None);
+    }
+    let Some(mut seed_leg) = open(open_kem_seed, c, &a) else {
+        return Ok(None);
+    };
+    let r = verify_leg(c, &seed_leg);
+    pl::clear(&mut seed_leg);
+    Ok(match r? {
+        Some((Some(d_t), Some(d_a), _, true)) if d_t == d_a => Some(d_a),
+        _ => None,
     })
 }
 

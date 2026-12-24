@@ -239,6 +239,8 @@ pub const SHARED_CODES: &[&str] = &[
     "FileHashMismatch",
     // an Arweave data item its verifying parser refused (CLI-UAL-0064): `scaas-ua` for an item it built, the SDK for a kept one
     "ArweaveItem",
+    // the opening token refusal, raised by `scaas-ua` (pool, debits) and by the SDK's reads alike
+    "PqzOpeningUnsupported",
 ];
 
 impl std::fmt::Display for SdkError {
@@ -257,6 +259,8 @@ impl From<scaas_ua::wallet::Error> for SdkError {
             scaas_ua::wallet::Error::FileTooLarge => SdkError::FileTooLarge,
             scaas_ua::wallet::Error::FileHashMismatch => SdkError::FileHashMismatch,
             scaas_ua::wallet::Error::ArweaveItem => SdkError::ArweaveItem,
+            // the opening token refusal: `scaas-ua` raises it for a pool or debit call it does not build yet, the SDK for its reads
+            scaas_ua::wallet::Error::PqzOpeningUnsupported => SdkError::PqzOpeningUnsupported,
             e => SdkError::Ua(e),
         }
     }

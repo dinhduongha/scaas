@@ -7,7 +7,7 @@
     "ZetherPoolTaxVerifier": "plain"
   },
   "PoseidonBls": 35386,
-  "ZetherPoolLib": 33809,
+  "ZetherPoolLib": 33565,
   "ZetherPoolSpendLib": 22551,
   "ZetherPoolTaxLib": 25790,
   "ZetherPoolTaxVerifier": 13687

@@ -97,6 +97,13 @@ transaction status, whether an operation was consumed, the lane's nonce or seque
 the first endpoint only and never fail over; what fails over is the building of a transaction (simulations and views), under the
 rules above.
 
+**A scan's key reads** (SPECIFIED, 2026-12-23, nothing built;
+[PKR-0002](../superpowers/specs/2026-12-23-pqz-pool-key-refresh.md#PKR-0002), PKR-0005). A call may have no `to` (the
+stateless batch call of that spec's §4). A batch answered by an error of the call or by an answer of another length is
+halved and asked again of the same node, which is no failover. After a read that left a part missing, or that stopped by
+PKR-0006, the next read starts at a node not yet asked in PKR-0005's round and goes on in cyclic order to the nodes
+before its start.
+
 **The sticky read** (owner 2026-11-23, decisions CLI-SDK-0033 (160); BUILT:
 `EvmPool::read_sticky`, test `a_sticky_read_stays_on_one_endpoint_and_retries_a_moved_head` in `tests/evm_chain_profiles.rs`,
 UNAUDITED). On a pool built `with_pinned_reads(false)` (the chain profile's `"pinnedReads": false`: Moonbeam, Moonbase) a logical read
@@ -120,7 +127,15 @@ endpoints are no longer waited for. (6) Otherwise one more round runs at the nex
 then `EndpointNoMajority`. A failing endpoint counts against the majority. Each request has its timeout and the whole read one
 deadline. A read stands while at most ⌈n/2⌉ − 1 endpoints fail or lie: `n = 2` detects one liar (on content, and on the block's age
 through `max_lag`) and tolerates no failure,
-tolerance of one needs `n ≥ 3`, an even `n` adds nothing over `n − 1`. Simulations and gas estimates stay failover; under this policy
+tolerance of one needs `n ≥ 3`, an even `n` adds nothing over `n − 1`. **A caller may name the agreeing group it
+wants** (SPECIFIED, controller 2026-12-23, nothing built; for a read that continues an earlier agreed one,
+[ZAP-0056](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0056)). The group is an eligible subset of
+⌊n/2⌋ + 1 of the endpoints the earlier read agreed on, fixed for the later reads. Naming it changes only which
+agreeing group may decide the read: the whole procedure (1) to (6) stays, the header recheck of every member of
+the group in (5) and the second round at the next lower number in (6) included, both rounds asking for the same
+group, the threshold the list's; the read is `EndpointNoMajority` only after that procedure has failed. When the
+group fails, the next eligible subset of that earlier agreement is tried, in the list's order, before any other
+majority, so that the choice always moves on. Simulations and gas estimates stay failover; under this policy
 a new transaction's nonce is the agreed committed nonce at `b` plus the caller's own count, and fee data is the (⌊n/2⌋ + 1)-th highest
 of the endpoints' values. Under `failover` the caller caps fee and gas from its own configuration, never from the answering
 endpoint; in the node every family has its caps (Soroban `max_resource_fee_per_job`, Solana `max_cu` and
@@ -143,6 +158,11 @@ differ. The value compared under (4) is "success, or the revert's data", nothing
 failure or `EndpointNoMajority` is returned with no choice made.
 Ordinary simulations before a send, and gas estimates, stay failover, and a read tied to a simulation as one logical
 read (that spec's second `publicWraps` read) follows the simulation's endpoint.
+
+**The agreeing groups of a scan's key reads** (SPECIFIED, 2026-12-23, nothing built;
+[PKR-0005](../superpowers/specs/2026-12-23-pqz-pool-key-refresh.md#PKR-0005)): named from the eligible list, every set
+of the agreement's size that the policy lets decide the read ([CLI-RPC-0006](#CLI-RPC-0006)), in one fixed order, taken
+in cyclic order among those the round has not asked, one without the endpoint that did not answer first.
 
 <a id="CLI-RPC-0006"></a>**CLI-RPC-0006** — **A read that feeds a decryption never rests on a discovered endpoint alone** (ARCH-POS-0015,
 ARCH-POS-0013, as stated; BUILT, plan T3: `discovered_is_skipped_under_failover`, `only_discovered_is_no_trusted_endpoint`,

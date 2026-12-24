@@ -253,7 +253,7 @@ W3ZC_ERRORS = [
 ]
 
 # The taxed confidential payment's configuration (PTX-0005 to PTX-0008; `ConfTaxLib`, `IConfidentialTax`): what the kinds
-# that offer it raise and emit
+# that offer it raise and emit; the errors from `ConfTaxNotConfigured` on are the payments' own, the same on both families
 CONF_TAX = (
     "NormalZetherRegulatedToken",
     "WrappedZetherRegulatedToken",
@@ -279,6 +279,13 @@ CONF_TAX_ERRORS = [
         "ConfTaxTermsInvalid()",
         "FeeFloorInvalid()",
         "TaxAccountInvalid(bytes32 ua)",
+        "ConfTaxNotConfigured()",
+        "TaxAccountMismatch(bytes32 expected, bytes32 got)",
+        "TaxTermsMismatch()",
+        "FeeFloorMismatch()",
+        "PayEnvelopeNoKey(bytes32 ua, uint64 version)",
+        "PayEnvelopeLength(uint8 role, uint256 length)",
+        "PayEnvelopeWithoutPayId()",
     ]
 ]
 
@@ -288,19 +295,18 @@ ZETHER_TAX = ("NormalZetherRegulatedToken", "WrappedZetherRegulatedToken")
 ZETHER_TAX_ERRORS = [
     f"    error {e};"
     for e in [
-        "PayEnvelopeLength(uint8 role, uint256 length)",
-        "PayEnvelopeWithoutPayId()",
-        "PayEnvelopeNoKey(bytes32 ua, uint64 version)",
-        "ConfTaxNotConfigured()",
-        "TaxTermsMismatch()",
-        "TaxAccountMismatch(bytes32 expected, bytes32 got)",
-        "FeeFloorMismatch()",
         "BadTaxSigma()",
     ]
 ]
 ZETHER_TAX_EVENTS = [
     "    event PoolPaidWithTax(bytes32 indexed nullifier, bytes32 indexed payee, bytes32 indexed taxAccount, bytes32 feePayee, bytes32 relayer, uint64 fee, uint32 changeIndex, bytes32 payId, uint8 taxClass);",
     "    event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee, bytes32 taxAccount, bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId, uint8 taxClass);",
+]
+
+# The taxed PQZ payment (PTX-0030; `PqzTaxLib`): what the kinds 12 and 13 emit
+PQZ_TAX = ("NormalPqzRegulatedToken", "WrappedPqzRegulatedToken")
+PQZ_TAX_EVENTS = [
+    "    event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee, bytes32 taxAccount, bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId, uint8 taxClass, address blob, address feeBlob);",
 ]
 
 
@@ -333,6 +339,8 @@ def abi_iface(k):
     if k in CONF_TAX:
         er += CONF_TAX_ERRORS
         ev += CONF_TAX_EVENTS
+    if k in PQZ_TAX:
+        ev += PQZ_TAX_EVENTS
     if k in ZETHER_TAX:
         er += ZETHER_TAX_ERRORS
         ev += ZETHER_TAX_EVENTS

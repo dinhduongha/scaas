@@ -3754,98 +3754,102 @@ contract UARegistryUaPortableTest is UARegistryBase {
         // registrationOf msig-pq on gen 2 (gen 1 record): n2048-kmax1024 142,351 -> 142,461; n2304-kmax4096 152,730 -> 152,840;
         // n2560-kmax16384 163,564 -> 163,674; n2816-kmax65536 183,075 -> 183,185
         // registrationOf msig-pq on gen 1: n2048-kmax1024 97,247 -> 97,401; n2304-kmax4096 103,898 -> 104,052; n2560-kmax16384 110,816 -> 110,970; n2816-kmax65536 126,030 -> 126,184
-        if (h == keccak256("register webauthn-p256")) return (191117, 1702890);
-        if (h == keccak256("register p256")) return (173837, 1164330);
-        if (h == keccak256("register ed25519")) return (333340, 1115370);
-        if (h == keccak256("register bip340")) return (170628, 1115370);
-        if (h == keccak256("register secp256k1")) return (169672, 1213290);
-        if (h == keccak256("register schnorr-bn254")) return (184989, 1213290);
-        if (h == keccak256("register schnorr-bls12381")) return (212224, 1409130);
-        if (h == keccak256("register bls12381-minsig")) return (348210, 1556010);
-        if (h == keccak256("register bls-bn254-minsig")) return (362828, 1262250);
-        if (h == keccak256("register zether-bls12381")) return (224983, 1594260);
-        if (h == keccak256("register mldsa44")) return (4361693, 6881940);
+        if (h == keccak256("register webauthn-p256")) return (191184, 1702890);
+        if (h == keccak256("register p256")) return (173882, 1164330);
+        if (h == keccak256("register ed25519")) return (333385, 1115370);
+        if (h == keccak256("register bip340")) return (170673, 1115370);
+        if (h == keccak256("register secp256k1")) return (169717, 1213290);
+        if (h == keccak256("register schnorr-bn254")) return (185034, 1213290);
+        if (h == keccak256("register schnorr-bls12381")) return (212269, 1409130);
+        if (h == keccak256("register bls12381-minsig")) return (348255, 1556010);
+        if (h == keccak256("register bls-bn254-minsig")) return (362873, 1262250);
+        if (h == keccak256("register zether-bls12381")) return (225028, 1594260);
+        if (h == keccak256("register mldsa44")) return (4361738, 6881940);
         if (h == keccak256("register mldsa65#1")) return (392088, 9232020);
         if (h == keccak256("register mldsa65#2")) return (392088, 9134100);
-        if (h == keccak256("register mldsa65/n2048-kmax1024")) return (3345304, 81415890);
+        // CTR-UA-0078 (the PQZ rotation lists): state gas +97,920 an appended word, +97,920 more for a list's first (its length): a
+        // registration with a PQZ key +293,760 with its proof, +195,840 without; storePqzPop +97,920, on gen 2 +195,840. Four more
+        // selectors on the face: register +45 (webauthn-p256 +67, msig-classical +22), popOf +88 (the 96,832 B pop +22). n2304-kmax4096
+        // measured, the other sets by the same delta, re-measured by the set runs on CI
+        if (h == keccak256("register mldsa65/n2048-kmax1024")) return (3345304, 81709650);
         // pqz-three-keys step 3 (K3-0003, the scoped records; the registry and Aux dispatchers carry eleven more selectors): register fndsa512 2,746,835 -> 2,746,837; popOf 20,118 -> 20,229; register msig-classical: 166,225 -> 166,449; register msig-pq-native: 330,779 -> 331,080; setKemKey fndsa512/v2 n2048-kmax1024: 2,524,153 -> 2,524,272; popOf (the blob setKemKey decodes) fndsa512/v2 n2048-kmax1024: 17,661 -> 17,772; popOf (the blob setKemKey decodes) msig-12-slhdsa128s (32 B: keccak256 of its 96,832 B pop): 17,328 -> 17,439; popOf unregistered (view baseline): 10,784 -> 10,819; setKemKey fndsa512/v2 n2304-kmax4096: 2,524,153 -> 2,524,272; popOf (the blob setKemKey decodes) fndsa512/v2 n2304-kmax4096: 17,661 -> 17,772; setKemKey fndsa512/v2 n2560-kmax16384: 2,524,153 -> 2,524,272; popOf (the blob setKemKey decodes) fndsa512/v2 n2560-kmax16384: 17,661 -> 17,772; setKemKey fndsa512/v2 n2816-kmax65536: 2,524,153 -> 2,524,272; popOf (the blob setKemKey decodes) fndsa512/v2 n2816-kmax65536: 17,661 -> 17,772 (the rows of the other sets by the same delta, re-measured by at-set)
         // pool L2 Task U1 (fndsa-precompile FP-6: FndsaVerifier reads its PRECOMPILE immutable before the Solidity path,
         // +72 a fndsa512 verify through the registry): register fndsa512 2,757,883 -> 2,757,955; setKemKey fndsa512/v2
         // 2,524,938 -> 2,525,010 at each of the four sets (the other sets by the same delta, re-measured by at-set)
-        if (h == keccak256("register fndsa512")) return (2757955, 6384690);
-        if (h == keccak256("register slhdsa128s")) return (1140038, 13246740);
+        if (h == keccak256("register fndsa512")) return (2758000, 6384690);
+        if (h == keccak256("register slhdsa128s")) return (1140083, 13246740);
         // CTR-UA-0074 (owner 2026-11-25): 202,275 -> 202,778 (+503: the version tag's check on the step-6 path, the moved dispatch)
         // ICP T1 (one more comparison (0x0019) in UAKinds.name()'s if chain before the derived kinds, run by every derived
         // tag(), +29 a tag; each later native kind adds 29 again): register msig-classical 202,778 -> 202,807; register
         // msig-pq-native 363,185 -> 363,272; setKemKey fndsa512/v2 2,524,889 -> 2,524,918 at each of the four sets
         // PQZ L2 Task 25d (the payment request's `kemPkHash`: the registry face's dispatch moves): register msig-classical
         // 205,202 -> 205,245; register msig-pq-native 365,586 -> 365,607
-        if (h == keccak256("register msig-classical")) return (205245, 1115370);
-        if (h == keccak256("register msig-pq/n2048-kmax1024")) return (3371928, 70713540);
+        if (h == keccak256("register msig-classical")) return (205267, 1115370);
+        if (h == keccak256("register msig-pq/n2048-kmax1024")) return (3371928, 70909380);
         if (h == keccak256("register msig-pq-native")) return (365607, 1360170);
         if (h == keccak256("setKemKey mldsa65/v2 n2048-kmax1024")) return (357272, 7991190);
-        if (h == keccak256("popOf (the blob setKemKey decodes) mldsa65/v2 n2048-kmax1024")) return (20249, 0);
+        if (h == keccak256("popOf (the blob setKemKey decodes) mldsa65/v2 n2048-kmax1024")) return (20337, 0);
         if (h == keccak256("setKemKey fndsa512/v2 n2048-kmax1024")) return (2525010, 3947400);
-        if (h == keccak256("popOf (the blob setKemKey decodes) fndsa512/v2 n2048-kmax1024")) return (17792, 0);
+        if (h == keccak256("popOf (the blob setKemKey decodes) fndsa512/v2 n2048-kmax1024")) return (17880, 0);
         if (
             h
                 == keccak256(
                     "popOf (the blob setKemKey decodes) msig-12-slhdsa128s (32 B: keccak256 of its 96,832 B pop)"
                 )
-        ) return (17528, 0);
-        if (h == keccak256("popOf unregistered (view baseline)")) return (11283, 0);
-        if (h == keccak256("register mldsa65 with pqzPop n2048-kmax1024")) return (3345304, 81513810);
-        if (h == keccak256("register mldsa65 without pqzPop n2048-kmax1024")) return (1541016, 37608930);
-        if (h == keccak256("storePqzPop mldsa65 n2048-kmax1024")) return (1827736, 43904880);
+        ) return (17550, 0);
+        if (h == keccak256("popOf unregistered (view baseline)")) return (11371, 0);
+        if (h == keccak256("register mldsa65 with pqzPop n2048-kmax1024")) return (3345304, 81807570);
+        if (h == keccak256("register mldsa65 without pqzPop n2048-kmax1024")) return (1541016, 37804770);
+        if (h == keccak256("storePqzPop mldsa65 n2048-kmax1024")) return (1827736, 44002800);
         if (h == keccak256("storePqzPop again (no-op) n2048-kmax1024")) return (1827736, 0);
-        if (h == keccak256("storePqzPop msig-pq on gen 2 (gen 1 record) n2048-kmax1024")) return (1827736, 44100720);
-        if (h == keccak256("register msig-pq without pqzPop n2048-kmax1024")) return (1567640, 27004500);
-        if (h == keccak256("storePqzPop msig-pq on gen 1 n2048-kmax1024")) return (1827736, 43904880);
+        if (h == keccak256("storePqzPop msig-pq on gen 2 (gen 1 record) n2048-kmax1024")) return (1827736, 44296560);
+        if (h == keccak256("register msig-pq without pqzPop n2048-kmax1024")) return (1567640, 27200340);
+        if (h == keccak256("storePqzPop msig-pq on gen 1 n2048-kmax1024")) return (1827736, 44002800);
         if (h == keccak256("registrationOf msig-pq on gen 2 (gen 1 record) n2048-kmax1024")) return (143731, 0);
         if (h == keccak256("registrationOf msig-pq on gen 1 n2048-kmax1024")) return (97750, 0);
-        if (h == keccak256("register mldsa65/n2304-kmax4096")) return (3617688, 87900030);
-        if (h == keccak256("register msig-pq/n2304-kmax4096")) return (3644312, 77197680);
+        if (h == keccak256("register mldsa65/n2304-kmax4096")) return (3617688, 88193790);
+        if (h == keccak256("register msig-pq/n2304-kmax4096")) return (3644312, 77393520);
         if (h == keccak256("setKemKey mldsa65/v2 n2304-kmax4096")) return (357272, 7991190);
-        if (h == keccak256("popOf (the blob setKemKey decodes) mldsa65/v2 n2304-kmax4096")) return (20249, 0);
+        if (h == keccak256("popOf (the blob setKemKey decodes) mldsa65/v2 n2304-kmax4096")) return (20337, 0);
         if (h == keccak256("setKemKey fndsa512/v2 n2304-kmax4096")) return (2525010, 3947400);
-        if (h == keccak256("popOf (the blob setKemKey decodes) fndsa512/v2 n2304-kmax4096")) return (17792, 0);
-        if (h == keccak256("register mldsa65 with pqzPop n2304-kmax4096")) return (3617688, 87997950);
-        if (h == keccak256("register mldsa65 without pqzPop n2304-kmax4096")) return (1672088, 40742370);
-        if (h == keccak256("storePqzPop mldsa65 n2304-kmax4096")) return (1969048, 47255580);
+        if (h == keccak256("popOf (the blob setKemKey decodes) fndsa512/v2 n2304-kmax4096")) return (17880, 0);
+        if (h == keccak256("register mldsa65 with pqzPop n2304-kmax4096")) return (3617688, 88291710);
+        if (h == keccak256("register mldsa65 without pqzPop n2304-kmax4096")) return (1672088, 40938210);
+        if (h == keccak256("storePqzPop mldsa65 n2304-kmax4096")) return (1969048, 47353500);
         if (h == keccak256("storePqzPop again (no-op) n2304-kmax4096")) return (1969048, 0);
-        if (h == keccak256("storePqzPop msig-pq on gen 2 (gen 1 record) n2304-kmax4096")) return (1969048, 47451420);
-        if (h == keccak256("register msig-pq without pqzPop n2304-kmax4096")) return (1698712, 30137940);
-        if (h == keccak256("storePqzPop msig-pq on gen 1 n2304-kmax4096")) return (1969048, 47255580);
+        if (h == keccak256("storePqzPop msig-pq on gen 2 (gen 1 record) n2304-kmax4096")) return (1969048, 47647260);
+        if (h == keccak256("register msig-pq without pqzPop n2304-kmax4096")) return (1698712, 30333780);
+        if (h == keccak256("storePqzPop msig-pq on gen 1 n2304-kmax4096")) return (1969048, 47353500);
         if (h == keccak256("registrationOf msig-pq on gen 2 (gen 1 record) n2304-kmax4096")) return (154110, 0);
         if (h == keccak256("registrationOf msig-pq on gen 1 n2304-kmax4096")) return (104401, 0);
-        if (h == keccak256("register mldsa65/n2560-kmax16384")) return (3885976, 94335210);
-        if (h == keccak256("register msig-pq/n2560-kmax16384")) return (3912600, 83632860);
+        if (h == keccak256("register mldsa65/n2560-kmax16384")) return (3885976, 94628970);
+        if (h == keccak256("register msig-pq/n2560-kmax16384")) return (3912600, 83828700);
         if (h == keccak256("setKemKey mldsa65/v2 n2560-kmax16384")) return (357272, 7991190);
-        if (h == keccak256("popOf (the blob setKemKey decodes) mldsa65/v2 n2560-kmax16384")) return (20249, 0);
+        if (h == keccak256("popOf (the blob setKemKey decodes) mldsa65/v2 n2560-kmax16384")) return (20337, 0);
         if (h == keccak256("setKemKey fndsa512/v2 n2560-kmax16384")) return (2525010, 3947400);
-        if (h == keccak256("popOf (the blob setKemKey decodes) fndsa512/v2 n2560-kmax16384")) return (17792, 0);
-        if (h == keccak256("register mldsa65 with pqzPop n2560-kmax16384")) return (3885976, 94433130);
-        if (h == keccak256("register mldsa65 without pqzPop n2560-kmax16384")) return (1803160, 43875810);
-        if (h == keccak256("storePqzPop mldsa65 n2560-kmax16384")) return (2106264, 50557320);
+        if (h == keccak256("popOf (the blob setKemKey decodes) fndsa512/v2 n2560-kmax16384")) return (17880, 0);
+        if (h == keccak256("register mldsa65 with pqzPop n2560-kmax16384")) return (3885976, 94726890);
+        if (h == keccak256("register mldsa65 without pqzPop n2560-kmax16384")) return (1803160, 44071650);
+        if (h == keccak256("storePqzPop mldsa65 n2560-kmax16384")) return (2106264, 50655240);
         if (h == keccak256("storePqzPop again (no-op) n2560-kmax16384")) return (2106264, 0);
-        if (h == keccak256("storePqzPop msig-pq on gen 2 (gen 1 record) n2560-kmax16384")) return (2106264, 50753160);
-        if (h == keccak256("register msig-pq without pqzPop n2560-kmax16384")) return (1829784, 33271380);
-        if (h == keccak256("storePqzPop msig-pq on gen 1 n2560-kmax16384")) return (2106264, 50557320);
+        if (h == keccak256("storePqzPop msig-pq on gen 2 (gen 1 record) n2560-kmax16384")) return (2106264, 50949000);
+        if (h == keccak256("register msig-pq without pqzPop n2560-kmax16384")) return (1829784, 33467220);
+        if (h == keccak256("storePqzPop msig-pq on gen 1 n2560-kmax16384")) return (2106264, 50655240);
         if (h == keccak256("registrationOf msig-pq on gen 2 (gen 1 record) n2560-kmax16384")) return (164958, 0); // review round 1, CI run 47653470428 (d6aed68c2): 164,945 -> 164,958
         if (h == keccak256("registrationOf msig-pq on gen 1 n2560-kmax16384")) return (111327, 0); // measured, CI run 47676715452 (pool-shared final CI, 74c9fb85f): 111,323 -> 111,327
-        if (h == keccak256("register mldsa65/n2816-kmax65536")) return (4205464, 102249900);
-        if (h == keccak256("register msig-pq/n2816-kmax65536")) return (4232088, 91547550);
+        if (h == keccak256("register mldsa65/n2816-kmax65536")) return (4205464, 102543660);
+        if (h == keccak256("register msig-pq/n2816-kmax65536")) return (4232088, 91743390);
         if (h == keccak256("setKemKey mldsa65/v2 n2816-kmax65536")) return (357272, 7991190);
-        if (h == keccak256("popOf (the blob setKemKey decodes) mldsa65/v2 n2816-kmax65536")) return (20249, 0);
+        if (h == keccak256("popOf (the blob setKemKey decodes) mldsa65/v2 n2816-kmax65536")) return (20337, 0);
         if (h == keccak256("setKemKey fndsa512/v2 n2816-kmax65536")) return (2525010, 3947400);
-        if (h == keccak256("popOf (the blob setKemKey decodes) fndsa512/v2 n2816-kmax65536")) return (17792, 0);
-        if (h == keccak256("register mldsa65 with pqzPop n2816-kmax65536")) return (4205464, 102347820);
-        if (h == keccak256("register mldsa65 without pqzPop n2816-kmax65536")) return (1934232, 47009250);
-        if (h == keccak256("storePqzPop mldsa65 n2816-kmax65536")) return (2294680, 55338570);
+        if (h == keccak256("popOf (the blob setKemKey decodes) fndsa512/v2 n2816-kmax65536")) return (17880, 0);
+        if (h == keccak256("register mldsa65 with pqzPop n2816-kmax65536")) return (4205464, 102641580);
+        if (h == keccak256("register mldsa65 without pqzPop n2816-kmax65536")) return (1934232, 47205090);
+        if (h == keccak256("storePqzPop mldsa65 n2816-kmax65536")) return (2294680, 55436490);
         if (h == keccak256("storePqzPop again (no-op) n2816-kmax65536")) return (2294680, 0);
-        if (h == keccak256("storePqzPop msig-pq on gen 2 (gen 1 record) n2816-kmax65536")) return (2294680, 55534410);
-        if (h == keccak256("register msig-pq without pqzPop n2816-kmax65536")) return (1960856, 36404820);
-        if (h == keccak256("storePqzPop msig-pq on gen 1 n2816-kmax65536")) return (2294680, 55338570);
+        if (h == keccak256("storePqzPop msig-pq on gen 2 (gen 1 record) n2816-kmax65536")) return (2294680, 55730250);
+        if (h == keccak256("register msig-pq without pqzPop n2816-kmax65536")) return (1960856, 36600660);
+        if (h == keccak256("storePqzPop msig-pq on gen 1 n2816-kmax65536")) return (2294680, 55436490);
         if (h == keccak256("registrationOf msig-pq on gen 2 (gen 1 record) n2816-kmax65536")) return (184484, 0); // review round 1, CI run 47653470428 (d6aed68c2): 184,458 -> 184,484
         if (h == keccak256("registrationOf msig-pq on gen 1 n2816-kmax65536")) return (126549, 0); // measured, CI run 47670968701 (e0c07df1b; same figure expected on the final CI): 126,533 -> 126,549
         return (0, 0); // an unpinned name fails its check

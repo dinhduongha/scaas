@@ -1,0 +1,6 @@
+# kemkeep mutants at commit b58cd8d67 (name | outcome | test)
+open-keeps-the-key | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_delivery -- --exact an_open_keeps_no_key
+open-stores-in-the-arena | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_delivery -- --exact an_open_keeps_no_key
+role2-keeps-the-key | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_lease -- --exact v::a_proposed_version_keeps_no_key
+request-keeps-the-key | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_lease -- --exact v::a_proposed_version_keeps_no_key
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

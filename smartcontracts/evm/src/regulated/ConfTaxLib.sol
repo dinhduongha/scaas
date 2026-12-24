@@ -153,6 +153,50 @@ library ConfTaxLib {
         else (t, pending) = (c.terms, c.pending);
     }
 
+    // ------------------------------------------------------------------ a payment against the terms in force (PTX-0009)
+
+    /// @dev The rule words a taxed payment carries, by name; the fee words are read with `feeLeg` only.
+    struct PaymentTerms {
+        uint8 taxClass;
+        bytes32 payee;
+        bytes32 taxAccount;
+        uint32 taxRateLo;
+        uint64 taxFloor;
+        uint32 taxRateHi;
+        uint64 taxCap;
+        uint64 minAmt;
+        bool feeLeg;
+        uint32 feeRateLo;
+        uint64 feeFloor;
+    }
+
+    /// @notice PTX-0033 step 1: some class is live. The payment's own is read first, so a payment that lands reads one.
+    function requireLive(uint8 id) public view {
+        RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
+        bool live = id <= MAX_TAX_CLASSES && r.usedTaxClasses & _bit(id) != 0 && !_retired(r.taxClasses[id]);
+        if (!live && liveCount() == 0) revert IConfidentialTax.ConfTaxNotConfigured();
+    }
+
+    /// @notice PTX-0009, PTX-0033 step 2: the class is used and not retired, and every word equals the value in force now (a
+    ///         pending one counts from its `eta`); no grace window. A fee leg is held to the floors whatever feature 33 says.
+    function requireTerms(PaymentTerms memory p) public view {
+        RegulatedLib.TaxClassState storage c = _class(p.taxClass);
+        if (_retired(c)) revert IConfidentialTax.ConfTaxClassRetired(p.taxClass);
+        bytes32 account = accountOf(p.payee);
+        if (p.taxAccount != account) revert IConfidentialTax.TaxAccountMismatch(account, p.taxAccount);
+        (IConfidentialTax.TaxTerms memory t,,) = _inForce(c);
+        (uint64 min,,) = minAmt();
+        if (
+            p.taxRateLo != t.taxRateLo || p.taxFloor != t.taxFloor || p.taxRateHi != t.taxRateHi || p.taxCap != t.taxCap
+                || p.minAmt != min
+        ) {
+            revert IConfidentialTax.TaxTermsMismatch();
+        }
+        if (!p.feeLeg) return;
+        (uint32 rate, uint64 floor,,,) = feeFloors();
+        if (p.feeRateLo != rate || p.feeFloor != floor) revert IConfidentialTax.FeeFloorMismatch();
+    }
+
     // ------------------------------------------------------------------ `minAmt` (PTX-0005, bit 23)
 
     /// @notice The least net amount of every taxed payment: a value not above the one in force at once, a raise after the

@@ -128,6 +128,20 @@ pub(crate) const POOL_OP_TAGS: &[(&str, [u8; 32])] = &[
 /// from offset 0, the header included; the pool ids' digest rows cover them (Codex C-3). Empty without a pool
 pub(crate) const POOL_LAYOUT: &[(&str, &[(&str, usize)])] = &[
 ];
+/// the tax pool id label of hashMatrix mds (PPX-11), op 17 only
+pub(crate) const PQZH_POOL_TAX_LABEL_MDS: &str = "";
+/// the tax pool id of hashMatrix mds: keccak256(PQZH_POOL_TAX_LABEL_MDS) (zero without a pool)
+pub(crate) const PQZH_POOL_TAX_ID_MDS: [u8; 32] = [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
+/// the tax pool id label of hashMatrix p2 (PPX-11), op 17 only
+pub(crate) const PQZH_POOL_TAX_LABEL_P2: &str = "";
+/// the tax pool id of hashMatrix p2: keccak256(PQZH_POOL_TAX_LABEL_P2) (zero without a pool)
+pub(crate) const PQZH_POOL_TAX_ID_P2: [u8; 32] = [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
+/// the taxed payouts of op 17 at this set (PPX-11, PPX-12, PPX-14): (the opTag's preimage, keccak256 of it, (F the fee
+/// leg, G the randomness groups, A the auditor), the ordered (field, bytes) from offset 0, the header included). A group
+/// over the set's hint bound has no row. Empty without a pool
+#[allow(clippy::type_complexity)]
+pub(crate) const POOL_TAX: &[(&str, [u8; 32], (bool, usize, bool), &[(&str, usize)])] = &[
+];
 /// PQZL's proofSystemId label (set.toml pqzl_id)
 pub(crate) const PQZL_LABEL: &str = "scaas/pqz/lnp22/mlwe-d64k44-q54l4/v7";
 /// PQZL's proofSystemId: keccak256(PQZL_LABEL)

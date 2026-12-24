@@ -44373,6 +44373,176 @@
     "vis": "external",
     "domain": "regulated",
     "group": "R"
+   },
+   {
+    "sel": "79133165",
+    "sig": "mtxConfidentialPayWithTax((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxConfidentialPayWithTax",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IPqzTaxedPayment.PqzPayWithTaxArgs calldata t",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "t",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzTaxedPayment"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "R"
+   },
+   {
+    "sel": "d512fa6b",
+    "sig": "mtxConfidentialPayWithTax((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxConfidentialPayWithTax",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IPqzTaxedPayment.PqzPayWithTaxArgs calldata t",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IUARegistry.UASig calldata auth",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "e",
+     "t",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "auth",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "R"
+   },
+   {
+    "sel": "44df76d2",
+    "sig": "taxStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32)",
+    "name": "taxStatement",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IPqzTaxedPayment.PqzPayWithTaxArgs calldata t",
+     "bytes32 binding"
+    ],
+    "names": [
+     "t",
+     "binding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzTaxedPayment"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "R"
+   },
+   {
+    "sel": "d4fe0b9b",
+    "sig": "proofSystemIdTax()",
+    "name": "proofSystemIdTax",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzTaxedPayment"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "R"
+   },
+   {
+    "sel": "bac9b915",
+    "sig": "taxedBlob(address)",
+    "name": "taxedBlob",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "address blob"
+    ],
+    "names": [
+     "blob"
+    ],
+    "returns": "IPqzTaxedPayment.TaxedBlobView memory _p0",
+    "ifaces": [
+     "IPqzTaxedPayment"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "R"
+   },
+   {
+    "sel": "568eda34",
+    "sig": "taxedEntry(bytes32)",
+    "name": "taxedEntry",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "address blob, IPqzTaxedPayment.TaxedBlobView memory record",
+    "ifaces": [
+     "IPqzTaxedPayment"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "R"
+   },
+   {
+    "sel": "5fef4da6",
+    "sig": "taxedFeeOf(bytes32)",
+    "name": "taxedFeeOf",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bool stored, uint64 fee, uint64 verifierFee",
+    "ifaces": [
+     "IPqzTaxedPayment"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "R"
    }
   ],
   "WrappedPqzRegulatedToken": [
@@ -50634,6 +50804,176 @@
     "vis": "external",
     "domain": "regulated",
     "group": "R"
+   },
+   {
+    "sel": "79133165",
+    "sig": "mtxConfidentialPayWithTax((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxConfidentialPayWithTax",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "IPqzTaxedPayment.PqzPayWithTaxArgs calldata t",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "t",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzTaxedPayment"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "R"
+   },
+   {
+    "sel": "d512fa6b",
+    "sig": "mtxConfidentialPayWithTax((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxConfidentialPayWithTax",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "MetaTxLib.UAEnvelope calldata e",
+     "IPqzTaxedPayment.PqzPayWithTaxArgs calldata t",
+     "bytes calldata proof",
+     "IUARegistry.UASig calldata pqzAuth",
+     "bytes calldata accHint",
+     "IUARegistry.UASig calldata auth",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "e",
+     "t",
+     "proof",
+     "pqzAuth",
+     "accHint",
+     "auth",
+     "pqzVerdict"
+    ],
+    "returns": "bytes32 _p0",
+    "ifaces": [],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "R"
+   },
+   {
+    "sel": "44df76d2",
+    "sig": "taxStatement((uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes32)",
+    "name": "taxStatement",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "IPqzTaxedPayment.PqzPayWithTaxArgs calldata t",
+     "bytes32 binding"
+    ],
+    "names": [
+     "t",
+     "binding"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzTaxedPayment"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "R"
+   },
+   {
+    "sel": "d4fe0b9b",
+    "sig": "proofSystemIdTax()",
+    "name": "proofSystemIdTax",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzTaxedPayment"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "R"
+   },
+   {
+    "sel": "bac9b915",
+    "sig": "taxedBlob(address)",
+    "name": "taxedBlob",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "address blob"
+    ],
+    "names": [
+     "blob"
+    ],
+    "returns": "IPqzTaxedPayment.TaxedBlobView memory _p0",
+    "ifaces": [
+     "IPqzTaxedPayment"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "R"
+   },
+   {
+    "sel": "568eda34",
+    "sig": "taxedEntry(bytes32)",
+    "name": "taxedEntry",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "address blob, IPqzTaxedPayment.TaxedBlobView memory record",
+    "ifaces": [
+     "IPqzTaxedPayment"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "R"
+   },
+   {
+    "sel": "5fef4da6",
+    "sig": "taxedFeeOf(bytes32)",
+    "name": "taxedFeeOf",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "bytes32 entryRef"
+    ],
+    "names": [
+     "entryRef"
+    ],
+    "returns": "bool stored, uint64 fee, uint64 verifierFee",
+    "ifaces": [
+     "IPqzTaxedPayment"
+    ],
+    "vis": "external",
+    "domain": "pqz",
+    "group": "R"
    }
   ]
  },
@@ -50806,7 +51146,8 @@
    "IRescuable",
    "IPqzToken",
    "IRegulatedToken",
-   "IConfidentialTax"
+   "IConfidentialTax",
+   "IPqzTaxedPayment"
   ],
   "WrappedPqzRegulatedToken": [
    "IERC5267",
@@ -50824,7 +51165,8 @@
    "IPqzToken",
    "IPqzWrappedToken",
    "IRegulatedToken",
-   "IConfidentialTax"
+   "IConfidentialTax",
+   "IPqzTaxedPayment"
   ]
  },
  "imports": {
@@ -50870,6 +51212,7 @@
   "ZetherWrappedLib": "src/zether/ZetherWrappedLib.sol",
   "PqzWrappedLib": "src/pqz/PqzWrappedLib.sol",
   "IConfidentialTax": "src/regulated/IRegulatedToken.sol",
+  "IPqzTaxedPayment": "src/pqz/IPqzTaxedPayment.sol",
   "IZetherTaxToken": "src/zether/IZetherTaxToken.sol",
   "IZetherPoolTax": "src/zether/pool/IZetherPoolTax.sol"
  }

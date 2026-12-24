@@ -42,6 +42,7 @@ import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
 import {ConfTaxLib} from "../../src/regulated/ConfTaxLib.sol";
 import {ZetherTaxLib} from "../../src/zether/ZetherTaxLib.sol";
 import {ZetherPoolTaxLib} from "../../src/zether/pool/ZetherPoolTaxLib.sol";
+import {PqzTaxLib} from "../../src/pqz/PqzTaxLib.sol";
 import {ZetherPoolKeys} from "../../src/zether/pool/keys/ZetherPoolKeys.sol";
 import {ZetherPoolKeysPart0} from "../../src/zether/pool/keys/ZetherPoolKeysPart0.sol";
 import {ZetherPoolKeysPart1} from "../../src/zether/pool/keys/ZetherPoolKeysPart1.sol";
@@ -96,6 +97,7 @@ contract LinkClosureTest is Test {
         "ConfTaxLib",
         "ZetherTaxLib",
         "ZetherPoolTaxLib",
+        "PqzTaxLib",
         "ZetherPoolKeys",
         "ZetherPoolKeysPart0",
         "ZetherPoolKeysPart1",
@@ -135,6 +137,7 @@ contract LinkClosureTest is Test {
         if (h == keccak256("ConfTaxLib")) return address(ConfTaxLib);
         if (h == keccak256("ZetherTaxLib")) return address(ZetherTaxLib);
         if (h == keccak256("ZetherPoolTaxLib")) return address(ZetherPoolTaxLib);
+        if (h == keccak256("PqzTaxLib")) return address(PqzTaxLib);
         if (h == keccak256("ZetherPoolKeys")) return address(ZetherPoolKeys);
         if (h == keccak256("ZetherPoolKeysPart0")) return address(ZetherPoolKeysPart0);
         if (h == keccak256("ZetherPoolKeysPart1")) return address(ZetherPoolKeysPart1);

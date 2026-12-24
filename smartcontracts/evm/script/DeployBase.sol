@@ -23,6 +23,7 @@ import {TradeLib} from "../src/trade/TradeLib.sol";
 import {ZetherLib} from "../src/zether/ZetherLib.sol";
 import {ZetherWrappedLib} from "../src/zether/ZetherWrappedLib.sol";
 import {ZetherTaxLib} from "../src/zether/ZetherTaxLib.sol";
+import {ConfTaxLib} from "../src/regulated/ConfTaxLib.sol";
 import {ZetherTaxInnerProductVerifierBls12381} from "../src/zether/ZetherTaxInnerProduct.sol";
 import {ZetherTaxVerifierBls12381} from "../src/zether/ZetherTaxVerifier.sol";
 import {ZetherPoolLib} from "../src/zether/pool/ZetherPoolLib.sol";
@@ -2037,12 +2038,13 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     ///         face's and module Z's link reference; it links `ZetherLib`) and `ZetherPoolTaxLib` last (CTR-ZTH-0094; module
     ///         O's; it links `ZetherLib`, `ConfTaxLib`, `PoseidonBls`).
     function _zetherRegulatedLibs(bool underlying) internal view returns (address[] memory l) {
-        address[] memory r = withConfTaxLib(_zetherLibs(underlying));
-        l = new address[](r.length + 2);
+        address[] memory r = withRegulatedLib(_zetherLibs(underlying));
+        l = new address[](r.length + 3);
         for (uint256 i; i < r.length; ++i) {
             l[i] = r[i];
         }
-        (l[r.length], l[r.length + 1]) = (address(ZetherTaxLib), address(ZetherPoolTaxLib));
+        (l[r.length], l[r.length + 1], l[r.length + 2]) =
+        (address(ConfTaxLib), address(ZetherTaxLib), address(ZetherPoolTaxLib));
     }
 
     /// @notice Any chain but Hedera (CTR-ZTH-0052; `_deployTokenFactory` requires the EIP-2537 probe first, and a chain
@@ -2427,7 +2429,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         vm.serializeAddress("deploy", key, _kindRelease(f, kind, name, code, coreArgs, e));
     }
 
-    /// @notice A PQZ kind's env 1: `deps` (`_deployPqz`'s), its closure (`pqzLibs`; `RegulatedLib` and `ConfTaxLib` on 12, 13).
+    /// @notice A PQZ kind's env 1: `deps` (`_deployPqz`'s), its closure (`pqzLibs`; `RegulatedLib`, `ConfTaxLib`, `PqzTaxLib` on 12, 13).
     function _pqzEnv(
         OpenFactory f,
         address reg,

@@ -66,6 +66,16 @@ contract GroupsTest is Test {
         "confTaxAccount",
         "taxAccountOf"
     ];
+    /// The taxed PQZ payment (PTX-0030 to PTX-0035), both forms and the views: R too, on kinds 12 and 13 only.
+    string[7] internal pqzTaxNames = [
+        "mtxConfidentialPayWithTax",
+        "mtxConfidentialPayWithTax",
+        "taxStatement",
+        "proofSystemIdTax",
+        "taxedBlob",
+        "taxedEntry",
+        "taxedFeeOf"
+    ];
     /// S on 5, 12 and 13: the PQZ state, the four setters and the views but `verifyTransferAmount`; on 13 without `underlyings`
     /// (kind 13 restates it from the wrapped layer: its W holds it); on 12 (owner 2026-11-13) without the three wrap-only
     /// entries at the end (`unshieldUnwrapStatement`, `unwrapBinding`, `underlyings`).
@@ -231,9 +241,15 @@ contract GroupsTest is Test {
             assertTrue(r != type(uint256).max, string.concat(faces[k], ": R"));
             string[] memory rs = _entries(kindModuleNames(k)[r]);
             uint256 tax = k >= 10 ? confTaxNames.length : 0;
-            assertEq(rs.length, rNames.length + tax, string.concat(faces[k], "R: the regulated entries and no other"));
+            uint256 pay = k >= 12 ? pqzTaxNames.length : 0;
+            assertEq(
+                rs.length, rNames.length + tax + pay, string.concat(faces[k], "R: the regulated entries and no other")
+            );
             for (uint256 i; i < tax; ++i) {
                 assertTrue(_has(rs, confTaxNames[i]), string.concat(faces[k], "R: ", confTaxNames[i]));
+            }
+            for (uint256 i; i < pay; ++i) {
+                assertTrue(_has(rs, pqzTaxNames[i]), string.concat(faces[k], "R: ", pqzTaxNames[i]));
             }
             for (uint256 i; i < rNames.length; ++i) {
                 assertTrue(_has(rs, rNames[i]), string.concat(faces[k], "R: ", rNames[i]));

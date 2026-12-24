@@ -12,7 +12,7 @@
 # PQZ_SET: the parameter set (owner 2026-10-21: pqz-core/params/sets/<set>/, one set per library build; default
 # n2304-kmax4096, the frozen v3 set is n2048-kmax1024); named in the summary.
 # Steps: KAT 19/19 (against the set's upstream LaZer golden file), check_tbox_fixes, check_sv_fixes, ct (the
-# constant-time check of both PQZL provers under valgrind, pqzl/test/ct.sh: the 16 bench relations once each and one round of
+# constant-time check of both PQZL provers under valgrind, pqzl/test/ct.sh: the 24 bench relations once each and one round of
 # KeyGen / Enc / Dec, 0 secret-dependent reports; review 3w u1-1), cth (the PQZH prover's: Ligero runs/ct.sh, every
 # relation, and the wasm32 division count; at a set with PQZH), ub (the C core under UBSan + ASan,
 # pqzl/test/ub_test.sh, parts a .. h), the PQZL differential (SV vs generic, z21), C = Rust = wasm32 on the bench proofs (fnv), the vectors job (pqz-vectors --check,
@@ -174,25 +174,25 @@ for l in sys.stdin:
     if j.get("reason") == "compiler-artifact" and j.get("executable") and j["profile"]["test"]:
         print(j["target"]["kind"][0] + "-" + j["target"]["name"], j["executable"])'
 # C = Rust = wasm32 on the bench proofs: the C core's pqz_bench, the Rust bench and the Rust bench in wasm32 (node) print
-# the same proofs_fnv per relation (2 proofs of each of the 16 relations, R_TXS / R_TXS0 included, mask 65535); a core_only set and n2816-kmax65536 also the C core
+# the same proofs_fnv per relation (2 proofs of each of the 24 relations, R_TXS / R_TXS0 and the eight forms of R_TX_TAX included, mask 16777215); a core_only set and n2816-kmax65536 also the C core
 # in wasm32 (cwasm)
-fnv() { (cd pqzl && part fnv/c sh -c "./build.sh native > /dev/null && PQZ_ARENA_MB=2048 $PB/native/pqz_bench 2 1 65535 > '../$R-fnv-c.jsonl'" &&
+fnv() { (cd pqzl && part fnv/c sh -c "./build.sh native > /dev/null && PQZ_ARENA_MB=2048 $PB/native/pqz_bench 2 1 16777215 > '../$R-fnv-c.jsonl'" &&
     cd rust && part fnv/rust sh -c "CARGO_TARGET_DIR=target/$PQZ_SET cargo build -j2 --release --offline $NODEF --features '${FEAT}bench' --bin bench &&
-    target/$PQZ_SET/release/bench 2 1 65535 > '../../$R-fnv-rust.jsonl'" &&
+    target/$PQZ_SET/release/bench 2 1 16777215 > '../../$R-fnv-rust.jsonl'" &&
     part fnv/wasm sh -c "(cd wasm && CARGO_TARGET_DIR=target/$PQZ_SET cargo build -j2 --release --offline --target wasm32-unknown-unknown \
      --no-default-features --features 'set-$PQZ_SET') &&
-    PQZL_WASM_FILE=wasm/target/$PQZ_SET/wasm32-unknown-unknown/release/pqzl_wasm.wasm node wasm/run_wasm.mjs 2 1 65535 > '../../$R-fnv-wasm.jsonl'" &&
+    PQZL_WASM_FILE=wasm/target/$PQZ_SET/wasm32-unknown-unknown/release/pqzl_wasm.wasm node wasm/run_wasm.mjs 2 1 16777215 > '../../$R-fnv-wasm.jsonl'" &&
     cd ../.. && for x in c rust wasm; do python3 -I -c "$FNVX" "$R-fnv-$x.jsonl" >"$R-fnv-$x.txt" || return 1; done &&
-    test "$(wc -l <"$R-fnv-c.txt")" = 16 && cmp "$R-fnv-c.txt" "$R-fnv-rust.txt" && cmp "$R-fnv-c.txt" "$R-fnv-wasm.txt" &&
+    test "$(wc -l <"$R-fnv-c.txt")" = 24 && cmp "$R-fnv-c.txt" "$R-fnv-rust.txt" && cmp "$R-fnv-c.txt" "$R-fnv-wasm.txt" &&
     cat "$R-fnv-c.txt" && if [ "$CORE_ONLY" = True ] || [ "$(json log2q)" -gt 50 ]; then cwasm; fi); }
 # a core_only set, and a set with log2 q > 50 (n2816-kmax65536, 54: the closest to the C core's PQZ_LOG2Q <= 56 limb
 # bound; it kept this part when it stopped being core_only, plan 5h Task 8d part 1b; pqz-ffi's wasm32 build runs the
 # Rust core): the C core's wasm32 build (its limb path, PQZ_MUL128 0) in its own build directory (not the native build's) must print
 # the native C run's proofs_fnv (8b review I4)
 cwasm() { (cd pqzl && part fnv/cwasm sh -c "B=$PB/cwasm ./build.sh wasm > /dev/null &&
-    PQZ_WASM_FILE=$PB/cwasm/wasm/pqz.wasm PQZ_ARENA_MB=2048 node test/run_wasm.mjs 2 1 65535 \
+    PQZ_WASM_FILE=$PB/cwasm/wasm/pqz.wasm PQZ_ARENA_MB=2048 node test/run_wasm.mjs 2 1 16777215 \
     > '../$R-fnv-cwasm.jsonl'") && python3 -I -c "$FNVX" "$R-fnv-cwasm.jsonl" >"$R-fnv-cwasm.txt" &&
-    cmp "$R-fnv-c.txt" "$R-fnv-cwasm.txt" && echo "C core wasm32 = C core native (16 relations)"; }
+    cmp "$R-fnv-c.txt" "$R-fnv-cwasm.txt" && echo "C core wasm32 = C core native (24 relations)"; }
 # one "<rel> <proofs_fnv>" line per relation of a bench's JSON lines (the C / Rust benches print '": ', the wasm32 one
 # '":'); exit 1 if any line reports fails > 0
 FNVX='import json, sys
@@ -206,14 +206,14 @@ for l in open(sys.argv[1]):
 sys.exit(1 if bad else 0)'
 sv() { (cd pqzl && sv/check_sv_fixes.sh); }
 # the guards of fix E (G-1) and of the round-2 memory-safety fixes, at the set (review 3w u1-1)
-ctg() { (cd pqzl && PQZ_ARENA_MB=2048 test/ct.sh "gate-$L" 65535 1 1); } # the C side: fnv's arena (every R_TXM shape)
+ctg() { (cd pqzl && PQZ_ARENA_MB=2048 test/ct.sh "gate-$L" 16777215 1 1); } # the C side: fnv's arena (every R_TXM shape)
 ubg() { (cd pqzl && test/ub_test.sh "gate-$L"); }
 # the PQZH prover's constant-time checks at the set (early audit 2026-12-02 Fable PQH-2): Ligero runs/ct.sh (memcheck,
 # every relation, 0 secret-dependent reports, every proof verifies) and the wasm32 64-bit div / rem count of the crate
 # (runs/wasm_div.py --check: only the public Domain functions; research/code-review-2026-10-19/O-pqzh-constant-time.md)
-# mask 1048575: the twelve PQZH relations and the eight pool relations (pqz-pool L1 Task 26a; at a set without a pool
-# there is no PQZH and no cth step)
-cth() { (cd pqzh/ligero && part cth/ct runs/ct.sh "gate-$L" 1048575 1 "$PQZ_SET" &&
+# mask 8388607: the twelve PQZH relations, the eight pool relations (pqz-pool L1 Task 26a) and the taxed payout's three
+# shapes (plan 2026-12-22-pqz-taxed-payment A13); at a set without a pool there is no PQZH and no cth step
+cth() { (cd pqzh/ligero && part cth/ct runs/ct.sh "gate-$L" 8388607 1 "$PQZ_SET" &&
     part cth/wasm-div sh -c "W=target/wdiv-$PQZ_SET &&
      CARGO_TARGET_DIR=\$W cargo clean -p pqzh-ligero --release --target wasm32-unknown-unknown &&
      CARGO_TARGET_DIR=\$W cargo rustc -j2 --release --offline --no-default-features \
@@ -235,12 +235,13 @@ xcheck() {
 }
 # a smoke run is too short to merge into the committed corpora (the 2 h campaigns'): with PQZ_BUILD_TAG, run.sh merges
 # into build/fuzz-<set>/corpus/ and only reads fuzz/corpus/
-# pqz-pool L1 Task 26 (PQP-0111): the seven pool targets pool_op8 ... pool_op12, pool_op14 and pool_op15 at every set
+# pqz-pool L1 Task 26 (PQP-0111): the seven pool targets pool_op8 ... pool_op12, pool_op14 and pool_op15 at every set;
+# pool_op17 (the taxed payout) and tax_op16 (op 16, the taxed payment) at every set too
 # (op 15's answer, the pool self-test's since the owner's numbering of 2026-12-08, is checked where there is no pool too);
 # the Merkle hash plan's Task 8: pool_merkle (op 13, PQP-0111; without a pool its fixed seed's zero word) and fndsa (the
 # Falcon export, fndsa-precompile FP-8; run.sh gives it its own -max_len) at every set; fndsa_multi (the fndsa512-multi
 # verifier, plan 2026-12-13-fndsa-multi-l01 Task 10; its own -max_len too) at every set
-fuzz() { fuzz/build.sh && for t in precompile mutate codec offchain pool_op8 pool_op9 pool_op10 pool_op11 pool_op12 pool_op14 pool_op15 pool_merkle fndsa fndsa_multi; do part "fuzz/$t" fuzz/run.sh "$t" "$FZ" "gate-$L" || return 1; done; }
+fuzz() { fuzz/build.sh && for t in precompile mutate codec offchain pool_op8 pool_op9 pool_op10 pool_op11 pool_op12 pool_op14 pool_op15 pool_op17 tax_op16 pool_merkle fndsa fndsa_multi; do part "fuzz/$t" fuzz/run.sh "$t" "$FZ" "gate-$L" || return 1; done; }
 # fndsa512-multi (spec CTR-PQZ-0055, plan 2026-12-13-fndsa-multi-l01 Task 10): set-independent, once per gate run; its
 # commands are fndsa-multi/backends.sh's modes (CI's pqz job runs `backends.sh gate`, the five in a row): locks
 # (CTR-PQZ-0049 on every workspace that builds the vendored Aerie), tests (the crate's, the negatives included), native

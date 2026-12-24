@@ -260,6 +260,10 @@ static class Pool
                 (string)o["expect"]!, (bool)o["dearest"]!)).ToList();
         var ceil = ReadCeilings(ceilPath, SelfTest.Set);
         var keys = lib.Select(r => (op: r.Op, len: (uint)r.StmtLen, id: Convert.ToHexStringLower(r.Id))).OrderBy(k => k.op).ThenBy(k => k.id).ThenBy(k => k.len).ToList();
+        // op 17's rows are provisional (plan 2026-12-22-pqz-taxed-payment B1) and have no ceiling until its entry fixes the
+        // ABI figure: they stay in the schedule (the complete pool set) and are not timed here
+        var all = keys;
+        keys = keys.Where(k => k.op != PqzSchedule.OpPoolNoteOutTax).ToList();
         if (keys.Distinct().Count() != keys.Count || ceil.Count != keys.Count || keys.Any(k => !ceil.ContainsKey(k)))
             throw new InvalidOperationException($"the library's {keys.Count} pool rows are not pool-ceilings.json's {ceil.Count} keys at {SelfTest.Set}");
 
@@ -268,9 +272,10 @@ static class Pool
 
         // a schedule holding the complete pool row set, poolSelftestGas and op 13's four prices (PQP-0051), so op 15
         // answers its digest and op 13 is priced
-        JsonArray rows = new(keys.Select(k => (JsonNode)new JsonObject { ["op"] = k.op, ["id"] = "0x" + k.id, ["stmtLen"] = k.len, ["gas"] = 1 }).ToArray());
+        JsonArray rows = new(all.Select(k => (JsonNode)new JsonObject { ["op"] = k.op, ["id"] = "0x" + k.id, ["stmtLen"] = k.len, ["gas"] = 1 }).ToArray());
         PqzSchedule s = Cal.Sched(rows, 1, 6500, 9000, poolSelf: 1);
-        new PqzChainSpecEngineParameters { Schedules = [s] }.CheckPool(0, lib, ids);
+        string[] taxIds = PqzSetIds.PoolTaxIdMds == "" ? [] : [PqzSetIds.PoolTaxIdMds, PqzSetIds.PoolTaxIdP2];
+        new PqzChainSpecEngineParameters { Schedules = [s] }.CheckPool(0, lib, ids, taxIds);
         if (!s.PoolComplete) throw new InvalidOperationException("the pool schedule is not complete");
         bool Is(byte[] x, byte[] want) => PqzPrecompile.Run(x, s) is { IsSuccess: true } r && r.Data!.AsSpan().SequenceEqual(want);
 

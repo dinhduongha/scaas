@@ -278,6 +278,13 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
     ("mtxUnfreeze", &["gov_router"]),
     ("mtxUnpause", &["gov_router"]),
     ("mtxZetherPoolExclude", &["gov_router"]),
+    // pqz-tax (PTX-0005 to PTX-0008): measured on kind 12, no SDK entry point yet (`surface::PLANNED`)
+    ("mtxRetireConfTaxClass", &["gov_router"]),
+    ("mtxSetConfFeeFloors", &["gov_router"]),
+    ("mtxSetConfMinAmt", &["gov_router"]),
+    ("mtxSetConfTaxAccount", &["gov_router"]),
+    ("mtxSetConfTaxClass", &["gov_router"]),
+    ("mtxSetTaxAccountOf", &["gov_router"]),
 ];
 #[cfg(test)] // the coverage test's
 const TOKEN_KINDS: &[&str] = &["token", "zether", "pqz"];
@@ -302,16 +309,10 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxPoolSetAspRoot", &["zether"]),
     // pqz-pool L2 Task 10 (PQP-0020): the PQZ pool's hidden deposit, no SDK entry point yet (`surface::PLANNED`)
     ("mtxPoolDepositHidden", &["pqz"]),
-    // pqz-tax C7 (PTX-0005 to PTX-0008): the router's six ops of the confidential tax configuration, no SDK entry point yet
-    // (`surface::PLANNED`); their sdk_gas rows are measured with the round's gas tables
-    ("mtxRetireConfTaxClass", &["gov_router"]),
-    ("mtxSetConfFeeFloors", &["gov_router"]),
-    ("mtxSetConfMinAmt", &["gov_router"]),
-    ("mtxSetConfTaxAccount", &["gov_router"]),
-    ("mtxSetConfTaxClass", &["gov_router"]),
-    ("mtxSetTaxAccountOf", &["gov_router"]),
-    // zether-tax Z13 (ZTX-0020): the taxed payment from the confidential balance (kinds 10, 11), likewise
+    // zether-tax Z13 (ZTX-0020), pqz-tax C10 (PTX-0030): the taxed confidential payment, no SDK entry point yet
+    // (`surface::PLANNED`)
     ("mtxConfidentialPayWithTax", &["zether"]),
+    ("mtxConfidentialPayWithTax", &["pqz"]),
 ];
 
 /// PWR-0015 (public-wraps spec §11 item 22): the entries that deposit an underlying into a wrap, each refused
@@ -373,6 +374,7 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxPayWithPayeeFee",
     "mtxPayWithTax",
     "mtxPoolDepositHidden",
+    "mtxConfidentialPayWithTax",
     "mtxPoolDepositPublic",
     "mtxPoolRagequit",
     "mtxPoolSetAspRoot",

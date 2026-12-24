@@ -109,6 +109,7 @@
       {"label": "WrappedLib", "artifact": "WrappedLib.sol/WrappedLib", "via": ["WrappedToken", "WrappedZetherToken", "WrappedPqzToken", "WrappedRegulatedToken", "WrappedZetherRegulatedToken", "WrappedPqzRegulatedToken"]},
       {"label": "RegulatedLib", "artifact": "RegulatedLib.sol/RegulatedLib", "via": ["NormalRegulatedToken", "WrappedRegulatedToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
       {"label": "ConfTaxLib", "artifact": "ConfTaxLib.sol/ConfTaxLib", "via": ["NormalZetherRegulatedToken", "WrappedZetherRegulatedToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "PqzTaxLib", "artifact": "PqzTaxLib.sol/PqzTaxLib", "via": ["NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
       {"label": "MtxPipelineLib", "artifact": "MtxPipelineLib.sol/MtxPipelineLib", "via": ["tokens"]},
       {"label": "TradeLib", "artifact": "TradeLib.sol/TradeLib", "via": ["tokens", "SCaaSDex"]},
       {"label": "PqzStateLib", "artifact": "PqzStateLib.sol/PqzStateLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},

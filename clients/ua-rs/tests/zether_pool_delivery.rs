@@ -149,7 +149,8 @@ fn open_stores_a_key_only_after_its_note_rebuilt() {
         used,
         "A-6: a version that opened no note left its key in the store"
     );
-    h.open_delivery(1, 41, &leaf, &ct, &sn).unwrap();
+    let o = h.open_delivery(1, 41, &leaf, &ct, &sn).unwrap();
+    assert_eq!(format!("{o:?}"), "Opened { .. }", "no amount printed");
     let stored = w.vectors_arena_used().unwrap();
     // the 96-byte payment KEM seed (the three refused versions above would have left 3 x 96)
     assert!(

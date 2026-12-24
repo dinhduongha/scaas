@@ -1,0 +1,5 @@
+# C7 mutants at commit 1a730500d (name | outcome | test)
+chain-word-left-out | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/governance/GovRouterTypehash.t.sol' --match-test 'test_uaSetConfMinAmtTypehashIsPinned'
+a-uint64-rate | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/governance/GovRouterTypehash.t.sol' --match-test 'test_uaSetConfTaxClassTypehashIsPinned'
+a-twin-that-charges-a-fee | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/as/confidential/PqzTaxConfig.t.sol' --match-test 'test_router_sixOps_relayedAtFeeZero'
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

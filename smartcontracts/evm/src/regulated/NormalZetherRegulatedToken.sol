@@ -399,13 +399,13 @@ interface INormalZetherRegulatedTokenAbi {
     error ConfTaxTermsInvalid();
     error FeeFloorInvalid();
     error TaxAccountInvalid(bytes32 ua);
+    error ConfTaxNotConfigured();
+    error TaxAccountMismatch(bytes32 expected, bytes32 got);
+    error TaxTermsMismatch();
+    error FeeFloorMismatch();
+    error PayEnvelopeNoKey(bytes32 ua, uint64 version);
     error PayEnvelopeLength(uint8 role, uint256 length);
     error PayEnvelopeWithoutPayId();
-    error PayEnvelopeNoKey(bytes32 ua, uint64 version);
-    error ConfTaxNotConfigured();
-    error TaxTermsMismatch();
-    error TaxAccountMismatch(bytes32 expected, bytes32 got);
-    error FeeFloorMismatch();
     error BadTaxSigma();
 }
 

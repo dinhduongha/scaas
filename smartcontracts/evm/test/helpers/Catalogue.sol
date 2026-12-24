@@ -42,6 +42,7 @@ import {UARegistryRegLib} from "../../src/ua/UARegistryRegLib.sol";
 import {UARegistryPayLib} from "../../src/ua/UARegistryPayLib.sol";
 import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
 import {ConfTaxLib} from "../../src/regulated/ConfTaxLib.sol";
+import {PqzTaxLib} from "../../src/pqz/PqzTaxLib.sol";
 import {ComplianceRegistry} from "../../src/regulated/ComplianceRegistry.sol";
 import {deployKindModules, deployDexModules, kindModuleNames, kindImplArgs} from "../../script/KindModules.sol";
 import {ImplArgs} from "../../src/metatx/ITokenModule.sol";
@@ -119,19 +120,22 @@ function instanceEnv(IFactoryToken.Env memory e, bytes32 uid, address govRouter)
 function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory l) {
     if (uint8(kind) >= 8) {
         // a regulated kind 8-13: its base kind's closure and `RegulatedLib` (regulated-kinds spec §6.1); the kinds that offer
-        // the taxed confidential payment (10 to 13) also `ConfTaxLib` (module R's link reference), 10 and 11 then
-        // `ZetherTaxLib` (the face's and module Z's) and `ZetherPoolTaxLib` (module O's; CTR-ZTH-0094)
+        // the taxed confidential payment (10 to 13) also `ConfTaxLib` (module R's link reference), then 10 and 11
+        // `ZetherTaxLib` (the face's and module Z's) and `ZetherPoolTaxLib` (module O's; CTR-ZTH-0094), 12 and 13 `PqzTaxLib`
+        // (module R's)
         address[] memory base = closureLibs(IOpenFactory.TokenKind(uint8(kind) - 8));
-        bool tax = uint8(kind) >= 10;
         bool ztax = kind == IOpenFactory.TokenKind.NORMAL_ZETHER_REGULATED
             || kind == IOpenFactory.TokenKind.WRAPPED_ZETHER_REGULATED;
-        l = new address[](base.length + (ztax ? 4 : tax ? 2 : 1));
+        bool ptax =
+            kind == IOpenFactory.TokenKind.NORMAL_PQZ_REGULATED || kind == IOpenFactory.TokenKind.WRAPPED_PQZ_REGULATED;
+        l = new address[](base.length + (ztax ? 4 : ptax ? 3 : 1));
         for (uint256 i; i < base.length; ++i) {
             l[i] = base[i];
         }
         l[base.length] = address(RegulatedLib);
-        if (tax) l[base.length + 1] = address(ConfTaxLib);
+        if (ztax || ptax) l[base.length + 1] = address(ConfTaxLib);
         if (ztax) (l[base.length + 2], l[base.length + 3]) = (address(ZetherTaxLib), address(ZetherPoolTaxLib));
+        if (ptax) l[base.length + 2] = address(PqzTaxLib);
         return l;
     }
     bool und = kind == IOpenFactory.TokenKind.WRAPPED || kind == IOpenFactory.TokenKind.WRAPPED_ZETHER

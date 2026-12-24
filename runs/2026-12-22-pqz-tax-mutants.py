@@ -45,8 +45,33 @@ def sdk(args):
 
 
 TASKS = {}
-ORDER = ["A1", "A2", "A4", "A5", "A6", "A7", "A8", "A9", "A10"]
-ORDER += ["C1", "C2", "C3", "C4", "C6", "C7"]  # Part C
+ORDER = [
+    "A1",
+    "A2",
+    "A4",
+    "A5",
+    "A6",
+    "A7",
+    "A8",
+    "A9",
+    "A10",
+    "A11",
+    "A11b",
+    "F1",
+    "R4",
+    "M1",
+    "A12",
+    "S6",
+    "B1",
+    "PA1",
+    "PA2",
+    "PA3",
+    "PA4",
+    "PA5",
+    "PA6",
+    "PA7",
+]
+ORDER += ["C1", "C2", "C3", "C4", "C6", "C7", "C16", "C17"]  # Part C
 DEFS = Path(__file__).parent / "mutants" / "pqz-tax"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"

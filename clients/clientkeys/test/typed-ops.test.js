@@ -97,6 +97,9 @@ const PLAN = {
   ZetherPoolAspRoot: "0x08e5f49d…4bbf4e82",
   // ZPX-0003 (zether-pool-tax P3): the taxed withdraw's context; `cast keccak` of its type string
   ZetherPoolPayWithTaxCtx: "0x78fcb39fe16ab304b2dbeaaf756dde2c6975d2e09168bcebbb96c1c5f29df2df",
+  // pqz-tax C9 (PTX-0032): PqzTaxLib.TAX_AUTH_TYPEHASH (PqzTax.t.sol's pin); C10 (PTX-0030): the relayed payment's
+  PqzTaxAuth: "0xc0456079313528b4f4c5b2d6eb1ff932a18cf51c5a906f9f82ca9c1de60e2461",
+  UAPqzPayWithTax: "0x171d4e0934ade1924c9923822e613e50c9fe25c0ae705095775d381dd1416443",
   UACancelNonce: "0xcd17c2129240241748e841a7f0572558b9c5a900a47bc540170a8c258d291c54",
   UASetMandate: "0x77cac4912d9b5ea899e4894cd527290f239809543c0a3604b89ef74796d88492",
   UASetPayee: "0xf0fb362dece88eadf659a55ed5c2606877293dbd69f9bb7eba806da921a77dc4",
@@ -318,8 +321,9 @@ test("the table covers every allowlisted entry of every contract, one row per op
   // pqz-tax C7 (PTX-0005 to PTX-0008): + the router's six ops of the confidential tax configuration: 128, 112
   // zether-pool-tax P3 (ZPX-0003): + the taxed withdraw's context `ZetherPoolPayWithTaxCtx` (raw, no entry): 129, 112
   // zether-tax Z13 (ZTX-0020): + the Zether balance's taxed payment `UAZetherPayWithTax`: 130, 113
-  assert.equal(Object.keys(TYPED_OPS).length, 130);
-  assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 113);
+  // pqz-tax C9, C10 (PTX-0030, PTX-0032): + `PqzTaxAuth`, `UAPqzPayWithTax`: 132, 114
+  assert.equal(Object.keys(TYPED_OPS).length, 132);
+  assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 114);
   for (const o of Object.values(TYPED_OPS)) {
     if (o.envelope) assert.ok(o.entry.startsWith("mtx"), o.primary);
     if (o.ua) assert.equal(o.fields[0].type, "bytes32", o.primary);
@@ -366,7 +370,7 @@ test("calldata decodes to the message: selector of the full signature, every par
   for (const [name, r] of rows()) {
     for (const [kind, d] of domains(r)) {
       if (!d.abi) {
-        assert.ok(["PqzAuth", "AuditorConsent", "ZetherPoolPayWithTaxCtx"].includes(name), name);
+        assert.ok(["PqzAuth", "PqzTaxAuth", "AuditorConsent", "ZetherPoolPayWithTaxCtx"].includes(name), name);
         assert.equal(d.calldata, undefined);
         continue;
       }
@@ -419,7 +423,7 @@ test("a merged entry's calldata carries UASig{signature} for an EOA: empty keyDa
       const got = decodeList(paramTypes(d.abi), fromHex(d.calldata).subarray(4));
       // pay-meta-tax T41: the mandate pay takes its `PayMeta` after the signature; T46 (group 3f): the six PQZ entries their
       // `PqzSignedVerdict`, and the pool's hidden deposit (PQP-0020) its own
-      const after = name === "UAPayUnderMandate" || /^UAPqz(Transfer|Unshield|PoolDepositHidden)/.test(name);
+      const after = name === "UAPayUnderMandate" || /^UAPqz(Transfer|Unshield|PoolDepositHidden|PayWithTax)/.test(name);
       assert.deepEqual(norm(got.at(after ? -2 : -1)), norm(["0x", d.signature, []]), `${name} ${kind}`);
       assert.equal(got[0][0], V.key.ua, `${name} ${kind}: the EOA's id, its address zero-padded`);
       n++;
@@ -1149,12 +1153,14 @@ test("an unbound relayer or feeRecipient is signed as 0 and shown as unbound: ev
   assert.equal(V.ops.UAPqzPoolDepositHidden.message.mode, 0);
   // ZTX-0020: the taxed payment too (mode 0)
   assert.equal(V.ops.UAZetherPayWithTax.message.mode, 0);
+  // pqz-tax C10 (PTX-0030): the taxed payment's relayed form too
+  assert.equal(V.ops.UAPqzPayWithTax.message.mode, 0);
   assert.equal(
     relayerOpen,
-    open3h + 9,
+    open3h + 10,
     "the 3h rows, UAApproveTokenRelease, UASetDenied (round 3s), UASetVerifierFee, the two cap " +
-      "setters (round 3zc), the two pool exclusions (CTR-GOV-34), UAPqzPoolDepositHidden and UAZetherPayWithTax leave " +
-      "the relayer open",
+      "setters (round 3zc), the two pool exclusions (CTR-GOV-34), UAPqzPoolDepositHidden, UAZetherPayWithTax and " +
+      "UAPqzPayWithTax leave the relayer open",
   );
 });
 

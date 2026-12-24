@@ -624,7 +624,7 @@ ERPs use AMOUNT (C7). Reconciliation of a taxed row: `net = value − tax`; a re
 expected_tax` and `Σ tax == expected_tax` ([integration.md](../integration.md#payment-references)). Tests: `test/as/Tax.t.sol`,
 `confidential/TaxConfidential.t.sol`, `invariant/PayTaxInvariants.t.sol` (J1–J5).
 
-**Change (owner 2026-12-22; SPECIFIED, nothing built).** "No confidential site has a tax leg (O8)" is replaced: a
+**Change (owner 2026-12-22; the token's entry BUILT on the kinds 12 and 13, `test/as/confidential/PqzTax.t.sol`, UNAUDITED; the layers above it SPECIFIED).** "No confidential site has a tax leg (O8)" is replaced: a
 confidential payment carries tax only as a tax ciphertext proven in its own relation, to the tax account the token gives
 for the payee; no confidential site has a public tax leg, and `mtxPayWithTax` stays on public balances
 ([decisions](../decisions/CTR-AS-0018.md), [CTR-AS-0032](../decisions/CTR-AS-0032.md),
@@ -642,7 +642,7 @@ open-mode relay fee stays on kinds 8–13; a frozen relayer can still collect a 
 reads the signed payee (the router). Tests: `test/as/Tax.t.sol` (`test_setTaxRate_*`, `test_setTaxRecipient_*`),
 `FeeLegs.t.sol`.
 
-**Change (owner 2026-12-22; SPECIFIED, nothing built).** "No tax classes, one rate" stays for the public tax; the
+**Change (owner 2026-12-22; the token's entry BUILT on the kinds 12 and 13, `test/as/confidential/PqzTax.t.sol`, UNAUDITED; the layers above it SPECIFIED).** "No tax classes, one rate" stays for the public tax; the
 confidential tax of a regulated confidential token holds a set of tax classes under bit 23, the class of a payment named by
 its buyer in its signed words, from the seller's off-chain invoice ([decisions](../decisions/CTR-AS-0019.md), [CTR-AS-0032](../decisions/CTR-AS-0032.md)).
 

@@ -177,6 +177,21 @@ const ROW = {
     registry: contexts.A.registry,
     chainUid: contexts.A.chainUid,
   },
+  // PTX-0032: op 16, class 1 at 5 % to 10 % with a floor and a cap (T2) and a hidden fee leg: the four words are pairwise
+  // distinct, so a client that swaps two of them has another digest
+  PqzTaxAuth: {
+    op: 16,
+    chainId: contexts.A.chainId,
+    token: CONTRACT.pqz,
+    registry: contexts.A.registry,
+    chainUid: contexts.A.chainUid,
+    amount: 0,
+    taxRateLo: 50000,
+    taxFloor: 5,
+    taxRateHi: 100000,
+    taxCap: 700,
+    taxClass: 1,
+  },
   UAPayeeFee: {
     payment: pay(hex(nativeUa), padId("0x0000000000000000000000000000000000005409")),
     fee: 300000,
@@ -272,6 +287,12 @@ ROW.UAPqzPoolDepositHidden = {
     sealedNote: filler("UAPqzPoolDepositHidden.delivery.sealedNote", 133),
     creatorMemo: filler("UAPqzPoolDepositHidden.delivery.creatorMemo", 81),
   },
+  mode: 0,
+  fee: 0,
+};
+// PTX-0030: the taxed confidential payment's relayed form, class 1 with `PqzTaxAuth`'s four tax words; the relayer and the fee recipient unbound at fee 0
+ROW.UAPqzPayWithTax = {
+  args: { ...COMMIT_REVEAL, taxClass: 1, taxRateLo: 50000, taxFloor: 5, taxRateHi: 100000, taxCap: 700 },
   mode: 0,
   fee: 0,
 };
@@ -598,7 +619,7 @@ function extraOf(name, td, at) {
   // group 3g: a per-kind row (`UAPqzRollOver`) by its struct (`UARollOver`): the rollover takes no `pqzAuth`. Group 3f (T46):
   // the six PQZ entries take the verdict last, the empty one here (a PRECOMPILE token); the router's `UAPqz*Verifier` neither.
   const base = (TYPED_OPS[name]?.primary ?? name).replace(/^UA/, "");
-  if (/^Pqz(Transfer|Unshield|PoolDepositHidden)/.test(base))
+  if (/^Pqz(Transfer|Unshield|PoolDepositHidden|PayWithTax)/.test(base))
     return { pqzAuth: PQZ_AUTH, pqzVerdict: EMPTY_PQZ_VERDICT };
   if (base === "RollOverSigned" || base === "SetRollOverMode") return { ownerSig: OWNER_SIG };
   if (base === "PayeeFee") {

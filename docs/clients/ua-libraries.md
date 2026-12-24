@@ -209,7 +209,22 @@ an optional current argument after their accepted one. Every v5 declaration is u
 `scaas_ua_zether_call` and `scaas_ua_pqz_call` for the facades' JSON; statuses 21 to 43 (`SealOpen`, `SealVersion`, `KemCheck`,
 `Aead`, `VaultOpen`, `VaultParams`, `VaultVersion`, `RawDigestRefused`, `PolicyRefused`, `ExternalSignature`, `WalletLocked`,
 `KeyRevoked`, `ContainerSender`, `ContainerReplay`, `BackupRollback`, `WebAuthnAssertion`, `KindUnavailable`, `WalletMismatch`,
-`Rng`, `PqzSetMismatch`, then group 3g's `PqzKeyVersion` 41 and `KeyInUse` 42, and `WebAuthnTooLong` 43 (G3), appended). `scaas_ua_features()` returns the build's bits: 0 `wallet`, 1 `pq`, 2 `falcon`, 3 `zether`, 4 `pqz`,
+`Rng`, `PqzSetMismatch`, then group 3g's `PqzKeyVersion` 41 and `KeyInUse` 42, and `WebAuthnTooLong` 43 (G3), appended). The pools' statuses,
+appended with ABI 8 kept:
+
+- 44 `PoolTranscript`: a Zether pool transcript that is not the release's, or a key built from it whose digest is not its row's;
+- 45 `PoolCircuit`: a Zether pool circuit that is not built, or that the call does not take;
+- 46 `PoolKeyMismatch`: a Zether pool key not made for the circuit named;
+- 47 `PoolProof`: a Zether pool proof the strict entry refused;
+- 48 `KemHashMismatch`: a payment KEM key whose hash is not the one registered or named;
+- 49 `AnonRequestForeign`: a payment request for another recipient, chain or token;
+- 50 `LeafMismatch`: a Zether pool leaf that is not the one the opening rebuilds;
+- 51 `AnonRequestUnverified`: a payment request whose published-request check failed;
+- 52 `PqzSeedReused`: a PQZ pool payout whose seed this process already sealed for another credit;
+- 53 `PqzSealerUnusable`: the process's PQZ opening sealer is full or was left broken by a panic; restart the process.
+
+A fault of the library itself (a caught panic, a worker or memory fault) is `Internal` (10) in every binding.
+`scaas_ua_features()` returns the build's bits: 0 `wallet`, 1 `pq`, 2 `falcon`, 3 `zether`, 4 `pqz`,
 5 to 8 the four sets, 9 `external` (clear in this round), 10 `mlock`, 11 `vectors` (a binding refuses it), 12 `native_networks`
 (ua-rs-native: networks 9 to 12, `scaas_ua_sign_message_raw`, the four envelope calls, `scaas_ua_wallet_bitcoin_key`,
 `scaas_ua_wallet_polkadot_key`, `scaas_ua_key_address`, `scaas_ua_key_ss58_address`, `scaas_ua_key_witness_program`; the C-ABI
@@ -364,7 +379,10 @@ nested object, and hands the key itself to the prover: `key`, `revealSecret` and
 `pqz_set()` names the build's set; a token's `proofSystemId` of another set is `PqzSetMismatch` before anything is parsed. BUILT.
 
 <a id="CLI-UAL-0007"></a>**CLI-UAL-0007** — **The external-key interface is fixed and tested; device implementations are phase 2.**
-Every signing path goes through `trait Signer { key_ref, sign_request }`; `UaKey` and `NativeKey` implement it, the `UASig`, typed,
+Every signing path goes through `trait Signer { key_ref, sign_request, wallet_store }`; `wallet_store` names the wallet store the
+key's secret lives in (an identity only), has no default, and is `None` for an external device's key: a wrapper answers for the
+key it wraps, and a call that builds from one wallet's seed refuses a wallet key of another (`Argument`), while an external key's
+binding to that wallet is its caller's. `UaKey` and `NativeKey` implement it, the `UASig`, typed,
 transaction, key-proof and raw-digest builders take `&dyn Signer` (`sign_typed_by`, `sign_transaction_by`, `sign_key_proof_by`,
 `sign_digest_by`). `SignRequest` has no public constructor. `ua-rs` normalises a device's answer (low-s, `v`) and verifies it
 against the `KeyRef` under the request's role before returning it, else `ExternalSignature`. `ExternalKey` (every build; owner
@@ -871,7 +889,7 @@ that to gas-level cost only (an observer keeps its UAs active), and it shrinks t
   only when it omits `recipient` (it must then shuffle itself). UNAUDITED.
 
 <a id="CLI-UAL-0042"></a>**CLI-UAL-0042** — **pqz-core `hazmat`, defence in depth: BUILT** (owner 2026-11-06, plan task T15h; built on branch `core-l0-spec`, core
-L0 review M7, UNAUDITED). A feature over `pqzl` `decrypt_raw`, `decrypt_raw_win`, `dec`, `dec_win`, pqz-ffi's `dec` and `dec_win` (`pub`
+L0 review M7, UNAUDITED). A feature over `pqzl` `decrypt_raw`, `decrypt_raw_win`, `dec`, `dec_win`, pqz-ffi's `dec`, `dec_win` and `try_dec_win` (`pub`
 only under `hazmat`, `pub(crate)` otherwise) and the C `pqz_dec` family (`pqz.h` declares `pqz_decrypt_raw*` and `pqz_dec*` only after
 `#define PQZ_HAZMAT`), which then only pqz-ffi's self-test (pqz-ffi enables `pqzl/hazmat` for its own backend), its vectors and tests, and
 `ua-rs`'s private decrypt path enable; `scripts/check_test_features.py` names that one production enabler. `compile_fail` doctests show

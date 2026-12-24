@@ -5,7 +5,7 @@ use zether_prover::api::call;
 
 /// Rows of the vector the Zether prover does not build, each with its reason: another contract kind's domain (the row has no
 /// `zether` domain), so a Zether key never signs it. Any other row without a `zether` domain fails the test.
-const NOT_ZETHER: [&str; 95] = [
+const NOT_ZETHER: [&str; 97] = [
     // the token kind's own (non-Zether) accounts: UA prepare is a NormalToken / WrappedToken entry
     "UAPrepareAcc",
     // SmartKeyAccount: signed by its owner's keys, not by a Zether key
@@ -31,6 +31,9 @@ const NOT_ZETHER: [&str; 95] = [
     "UAPqzUnshield",
     "UAPqzUnshieldUnwrap",
     "PqzAuth",
+    // pqz-tax C9, C10: the kinds 12 and 13 of the PQZ token's domain
+    "PqzTaxAuth",
+    "UAPqzPayWithTax",
     "UAPqzRollOver",
     // pqz-pool L2 T10: the PQZ pool's hidden deposit step 1 (PQP-0021), the PQZ token's domain; no Zether key signs it
     "UAPqzPoolDepositHidden",

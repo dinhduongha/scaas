@@ -153,10 +153,17 @@ pub struct WithdrawArgs<'a> {
 }
 
 /// What the user was shown of an in-pool transfer (ZAP-0075): the payee's five terms and the amount it receives.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct TransferShown {
     pub payee: PayeeTerms,
     pub amount: u64,
+}
+
+/// Prints its name alone: a log line that holds a wallet's answer must not tell an amount it holds (row 16's class).
+impl core::fmt::Debug for TransferShown {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("TransferShown").finish_non_exhaustive()
+    }
 }
 
 /// A proved withdraw: its `circuitId`, the statement it was proved under, the pool crate's output and, for an in-pool

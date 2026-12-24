@@ -4,6 +4,9 @@ testnet only, until the calibration of plan 5h Task 9 measures real prices (owne
 testnet now). NOT for any other chain.
 
   provisional-rows.py <corpus.jsonl> <engine-pqz.json> <out.json> [factor]
+  provisional-rows.py --tax <engine.json> <corpus.jsonl> <pool stmts.json | ""> <pqzl id> <pool mds id> <pool p2 id> [first]
+        (op 16's and op 17's rows by NEAREST, added to every schedule of the file from index first on; a new op's
+        provisional price)
 
 Every honest input of the corpus (built for the library's set, corpus.py) gives one row key (op, id, stmtLen, legs,
 auditorOn) read exactly as the plugin and e2e.py read it. Its price is the live schedule's (the last one in
@@ -91,6 +94,93 @@ def main(corpus, engine, out, factor="1.3"):
     return sched
 
 
+# a new op's provisional price (controller call 2026-12-24, plan 2026-12-22-pqz-taxed-payment B1): the rows of its nearest
+# built op in the same schedule, ranked by statement length within the group the table names, times FACTOR. No timing
+# run; every such row carries "provisional" with this rule.
+NEAREST = {
+    16: (7, "op 7's PQZL rows of the same auditor flag"),  # the taxed payment: the multi-leg transfer
+    17: (11, "op 11's NOTE-OUT rows of the same matrix"),  # the pool's taxed payout: the untaxed payout
+}
+FACTOR = 1.3
+H_AUDITOR_ON = 14  # op 16's statement header word (its last byte)
+
+
+def tax_rows(sched, corpus, pool_stmts, ids):
+    """op 16's rows (from the corpus's honest op 16 inputs) and, where the schedule holds the pool, op 17's (from the pool
+    pool's stmts.json op 17 rows: every row of the library's table), each priced by NEAREST in this schedule. ids: name -> id hex of the set (pqzl, the
+    pool ids by matrix)."""
+    out = []
+
+    def priced(op, idh, sl, group, sel):
+        group = sorted(group)
+        rank = sorted(keys_of[op, sel]).index(sl)
+        base = group[min(rank, len(group) - 1)][1]
+        rule = f"provisional: {NEAREST[op][1]}, rank {rank} by statement length, x {FACTOR}"
+        out.append(
+            {
+                "op": op,
+                "id": "0x" + idh,
+                "stmtLen": sl,
+                "gas": int(round(base * FACTOR / 1000.0)) * 1000,
+                "provisional": rule,
+            }
+        )
+        print(f"op {op} stmtLen {sl:,}: {out[-1]['gas']:,} ({rule}, base {base:,})")
+
+    keys_of = {}
+    tax = set()
+    for line in open(corpus):
+        c = json.loads(line)
+        if c["kind"] == "honest" and c["op"] == 16:
+            b = bytes.fromhex(c["input"])
+            aud = b[5 + 32 * H_AUDITOR_ON + 31]
+            tax.add((b[37:69].hex(), int.from_bytes(b[1:5], "big"), aud))
+    for idh, sl, aud in sorted(tax):
+        sel = aud
+        keys_of.setdefault((16, sel), set()).add(sl)
+    for idh, sl, aud in sorted(tax):
+        sel = aud
+        group = [
+            (r["stmtLen"], r["gas"])
+            for r in sched["pqz"]
+            if r["op"] == 7 and r["id"].lower().removeprefix("0x") == ids["pqzl"] and r["auditorOn"] == aud
+        ]
+        priced(16, idh, sl, group, sel)
+    if pool_stmts and any(r["op"] == 11 for r in sched["pqz"]):
+        pool = {
+            (r["psid"].lower().removeprefix("0x"), r["stmtLen"], r["matrix"])
+            for r in json.load(open(pool_stmts))["rows"]
+            if r["op"] == 17
+        }
+        for idh, sl, m in sorted(pool):
+            keys_of.setdefault((17, m), set()).add(sl)
+        for idh, sl, m in sorted(pool):
+            group = [
+                (r["stmtLen"], r["gas"])
+                for r in sched["pqz"]
+                if r["op"] == 11 and r["id"].lower().removeprefix("0x") == ids[m]
+            ]
+            priced(17, idh, sl, group, m)
+    return out
+
+
+def add_tax(engine, corpus, pool_stmts, pqzl, mds, p2, first="0"):
+    """--tax: op 16's and op 17's provisional rows added to every schedule of <engine> (NEAREST), every other byte kept;
+    a schedule that has them already is refused."""
+    j = json.load(open(engine))
+    ids = {
+        "pqzl": pqzl.lower().removeprefix("0x"),
+        "mds": mds.lower().removeprefix("0x"),
+        "p2": p2.lower().removeprefix("0x"),
+    }
+    for s in j["schedules"][int(first) :]:
+        if any(r["op"] in NEAREST for r in s["pqz"]):
+            sys.exit(f"{engine} {s['timestamp']}: op 16 / 17 rows exist already")
+        s["pqz"] += tax_rows(s, corpus, pool_stmts, ids)
+    end = "\n" if open(engine).read().endswith("\n") else ""
+    open(engine, "w").write(json.dumps(j, indent=2) + end)
+
+
 def check():
     """--check (fndsa-precompile FP-4): a one-row corpus over a live schedule with each optional key present, then absent
     (fixture values, not prices): a present key is carried at its value, an absent one stays absent."""
@@ -126,4 +216,7 @@ def check():
 
 
 if __name__ == "__main__":
-    check() if sys.argv[1:] == ["--check"] else main(*sys.argv[1:])
+    if sys.argv[1:2] == ["--tax"]:
+        add_tax(*sys.argv[2:])
+    else:
+        check() if sys.argv[1:] == ["--check"] else main(*sys.argv[1:])

@@ -359,10 +359,36 @@ contract PqzPoolTypedTest is Test {
 
     function test_ctxRows() public view {
         uint256 n = _n();
-        assertEq(n, 62, "rows");
-        for (uint256 i; i < n; ++i) {
+        assertGt(n, 62, "rows");
+        for (uint256 i; i < 62; ++i) {
             bytes32 want = vm.parseJsonBytes32(json, string.concat(".ctx[", vm.toString(i), "].ctx"));
             assertEq(_ctxOfRow(i), want, string.concat("ctx row ", vm.toString(i)));
+        }
+    }
+
+    /// the taxed step B's rows (spec 2026-12-22-pqz-pool-taxed-payment PPX-0041), after the 62: the type string and typehash,
+    /// each `ctx` by EIP-712, and what is refused as one (the domain's digest, a rate declared `uint256`)
+    function test_payWithTax_ctxRows() public view {
+        string memory typ = string.concat(
+            "PqzPoolPayWithTax(bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes16 salt,bytes32 taxAccount,bytes32 feePayee,",
+            "uint64 payeeKeyVersion,uint64 taxKeyVersion,uint64 feeKeyVersion,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,",
+            "uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 openingsHash,",
+            "address relayer,bytes32 feeRecipient,uint64 validUntilBlock)",
+            G
+        );
+        assertEq(vm.parseJsonString(json, ".typehashes[11].name"), "PqzPoolPayWithTax");
+        assertEq(vm.parseJsonString(json, ".typehashes[11].typeString"), typ);
+        assertEq(vm.parseJsonBytes32(json, ".typehashes[11].typehash"), keccak256(bytes(typ)));
+        uint256 n = _n();
+        for (uint256 i = 62; i < n; ++i) {
+            string memory k = vm.toString(i);
+            assertEq(_struct(i), keccak256("PqzPoolPayWithTax"), k);
+            bytes32 want = vm.parseJsonBytes32(json, string.concat(".ctx[", k, "].ctx"));
+            assertEq(vm.eip712HashStruct(typ, _v(i, typ)), want, k);
+            for (uint256 j; j < 2; ++j) {
+                string memory r = string.concat(".refused[", vm.toString(2 * (i - 62) + j), "].refused");
+                assertNotEq(vm.parseJsonBytes32(json, r), want, r);
+            }
         }
     }
 

@@ -54,7 +54,8 @@ NAMESPACES = "smartcontracts/evm/test/v2/layout/namespaces.json"
 ZPOOL_WRAPPERS = ["ua-c", "ua-py", "ua-go", "ua-cs", "ua-cxx", "ua-qt", "ua-dart-frb"]
 
 JOBS = {
-    # clients/clientkeys: the default-set cell's e2e.py --self-test builds its messages through it (follow-up FF-2);
+    # contract-evm's output also starts contract-evm-pins, contract-evm-build and contract-evm-release.
+    # clients/clientkeys: contract-evm-pins' e2e.py --self-test builds its messages through it (follow-up FF-2);
     # clients/ua-rs and clients/zether-prover: its step builds ua-rs's zether_pool_history, the prover of state.json
     "contract-evm": ["smartcontracts/evm/", "clients/clientkeys/", "clients/ua-rs/", "clients/zether-prover/"]
     + SC
@@ -361,9 +362,15 @@ RUNS_READ = {
 # typed rows, plan 2026-12-09-zether-anonymity-l3 Tasks 4-7), ua-rs (the pool facade's row readers, Tasks 2, 4, 8) and
 # the signer wrappers' pool readers (Task 25: ua-c and each wrapper over it or over ua-rs, ZPOOL_WRAPPERS), ua-dart
 # (typed.json) and ua-rs-fndsa-wasm (derivations.json and delivery.json compiled into its wasm32 readers).
+# tax (rule.json, envelope.json; plans 2026-12-22-pqz-taxed-payment and 2026-12-22-zether-taxed-payment): the jobs of every
+# reader the two plans give the files, those not written yet too: the pqz job (pqzl, pqz-ffi), clientkeys (the generator's
+# --check), zether-prover, forge's taxed tests, ua-rs and the signer wrappers over it, the SDK and the node.
 FFI_BUILDERS = [j for j, prefixes in JOBS.items() if "pqz-core/ffi/" in prefixes]
+# the jobs whose own tests read smartcontracts/vectors/pqz-pool/, named apart from pqz-ffi's builders (P-27): ua-rs since
+# pqz-pool L3 Task 1 (tests/pqz_pool_seeds.rs reads every pool set's seeds.json and hash rows)
+PQZ_POOL_READERS = ["contract-evm", "pqz", "clientkeys", "ua-rs"]
 VECTORS_READ = {
-    "smartcontracts/vectors/pqz-pool/": ["contract-evm", "pqz", "clientkeys"] + FFI_BUILDERS,
+    "smartcontracts/vectors/pqz-pool/": PQZ_POOL_READERS + [j for j in FFI_BUILDERS if j not in PQZ_POOL_READERS],
     "smartcontracts/vectors/zether-pool/": [
         "contract-evm",
         "zether-prover",
@@ -371,6 +378,17 @@ VECTORS_READ = {
         "ua-rs",
         "ua-rs-fndsa-wasm",
         "ua-dart",
+    ]
+    + ZPOOL_WRAPPERS,
+    "smartcontracts/vectors/tax/": [
+        "contract-evm",
+        "pqz",
+        "clientkeys",
+        "zether-prover",
+        "ua-rs",
+        "ua-dart",
+        "scaas-sdk",
+        "node",
     ]
     + ZPOOL_WRAPPERS,
 }
@@ -834,11 +852,20 @@ if __name__ == "__main__":
     assert on([pool]) == {"docs", "contract-evm", "pqz", "clientkeys"} | set(FFI_BUILDERS), on([pool])
     assert on([pool]) & fams == {"contract-evm"} and not needed([pool])["node"]
     assert {"ua-rs", "scaas-sdk", "scaas-pqz-verifier"} <= set(FFI_BUILDERS)  # pqz-ffi's build.rs reads the pool rows
+    # pqz-pool L3 Task 1 (P-27): ua-rs reads seeds.json itself, a named reader, not only as a builder of pqz-ffi
+    seeds = "smartcontracts/vectors/pqz-pool/n2304-kmax4096/seeds.json"
+    assert "ua-rs" in PQZ_POOL_READERS and needed([seeds])["ua-rs"], on([seeds])
+    # pqz-pool L3 Task 3: viewkeys.json, the one file beside the set directories, starts the same readers
+    vk = "smartcontracts/vectors/pqz-pool/viewkeys.json"
+    assert on([vk]) == on([pool]), on([vk])
     assert bind_cells([pool]) == nine  # every cell builds the SDK over pqz-ffi
     zpool = "smartcontracts/vectors/zether-pool/derive.json"
     zreaders = {"docs", "contract-evm", "zether-prover", "clientkeys", "ua-rs", "ua-rs-fndsa-wasm", "ua-dart"}
     zreaders |= set(ZPOOL_WRAPPERS)
     assert on([zpool]) == zreaders, on([zpool])
+    tax = on(["smartcontracts/vectors/tax/rule.json"])
+    treaders = {"docs", "contract-evm", "pqz", "clientkeys", "zether-prover", "ua-rs", "ua-dart", "scaas-sdk", "node"}
+    assert tax == treaders | set(ZPOOL_WRAPPERS) and tax & fams == {"contract-evm"}, tax
     # review D-1: each reader of a path starts: ua-dart reads typed.json, ua-rs-fndsa-wasm compiles in derivations.json and
     # delivery.json; ua-qt builds ua-cxx's C++ and the Rust it links; contract-evm runs ua-rs's history writer (state.json)
     assert needed(["smartcontracts/vectors/zether-pool/typed.json"])["ua-dart"]

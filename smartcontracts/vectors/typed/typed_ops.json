@@ -4078,6 +4078,400 @@
       },
       "structHash": "0x5471d38f40ef58b736d5424959c74b1fcc93cac43c8a08cfdf065e18add4ab85"
     },
+    "UAPqzPayWithTax": {
+      "typeString": "UAPqzPayWithTax(bytes32 from,PqzPayWithTaxArgs args,bytes proof,bytes accHint,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)PqzOpening(bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed)PqzPayWithTaxArgs(uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,bytes16 salt,bytes32 ownTag,bytes vFrom,bytes uFrom,bytes sealedMemo,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee,bytes envelopeTax,uint64 kemVersionTax,bytes sealedRef,bytes uPay,bytes vNet,bytes vTax,bytes vNetAuditor,bytes vTaxAuditor,bytes uFee,bytes vFee,bytes vFeeAuditor,PqzOpening openingPayee,PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingFeePayee,PqzOpening openingFeeAuditor)",
+      "typehash": "0x171d4e0934ade1924c9923822e613e50c9fe25c0ae705095775d381dd1416443",
+      "on": [
+        "NormalPqzRegulatedToken",
+        "WrappedPqzRegulatedToken"
+      ],
+      "types": {
+        "EIP712Domain": [
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "version",
+            "type": "string"
+          },
+          {
+            "name": "chainId",
+            "type": "uint256"
+          },
+          {
+            "name": "verifyingContract",
+            "type": "address"
+          },
+          {
+            "name": "salt",
+            "type": "bytes32"
+          }
+        ],
+        "UAPqzPayWithTax": [
+          {
+            "name": "from",
+            "type": "bytes32"
+          },
+          {
+            "name": "args",
+            "type": "PqzPayWithTaxArgs"
+          },
+          {
+            "name": "proof",
+            "type": "bytes"
+          },
+          {
+            "name": "accHint",
+            "type": "bytes"
+          },
+          {
+            "name": "batch",
+            "type": "uint256"
+          },
+          {
+            "name": "nonce",
+            "type": "uint256"
+          },
+          {
+            "name": "validUntil",
+            "type": "uint256"
+          },
+          {
+            "name": "mode",
+            "type": "uint32"
+          },
+          {
+            "name": "relayer",
+            "type": "address"
+          },
+          {
+            "name": "fee",
+            "type": "uint256"
+          },
+          {
+            "name": "feeRecipient",
+            "type": "address"
+          }
+        ],
+        "PqzPayWithTaxArgs": [
+          {
+            "name": "p",
+            "type": "uint64"
+          },
+          {
+            "name": "validUntilBlock",
+            "type": "uint256"
+          },
+          {
+            "name": "shieldIn",
+            "type": "uint256"
+          },
+          {
+            "name": "fromUA",
+            "type": "bytes32"
+          },
+          {
+            "name": "keyVersion",
+            "type": "uint64"
+          },
+          {
+            "name": "beneficiaryUA",
+            "type": "bytes32"
+          },
+          {
+            "name": "salt",
+            "type": "bytes16"
+          },
+          {
+            "name": "ownTag",
+            "type": "bytes32"
+          },
+          {
+            "name": "vFrom",
+            "type": "bytes"
+          },
+          {
+            "name": "uFrom",
+            "type": "bytes"
+          },
+          {
+            "name": "sealedMemo",
+            "type": "bytes"
+          },
+          {
+            "name": "payee",
+            "type": "bytes32"
+          },
+          {
+            "name": "taxAccount",
+            "type": "bytes32"
+          },
+          {
+            "name": "feePayee",
+            "type": "bytes32"
+          },
+          {
+            "name": "taxClass",
+            "type": "uint8"
+          },
+          {
+            "name": "taxRateLo",
+            "type": "uint32"
+          },
+          {
+            "name": "taxFloor",
+            "type": "uint64"
+          },
+          {
+            "name": "taxRateHi",
+            "type": "uint32"
+          },
+          {
+            "name": "taxCap",
+            "type": "uint64"
+          },
+          {
+            "name": "minAmt",
+            "type": "uint64"
+          },
+          {
+            "name": "feeRateLo",
+            "type": "uint32"
+          },
+          {
+            "name": "feeFloor",
+            "type": "uint64"
+          },
+          {
+            "name": "payId",
+            "type": "bytes32"
+          },
+          {
+            "name": "envelopePayee",
+            "type": "bytes"
+          },
+          {
+            "name": "kemVersionPayee",
+            "type": "uint64"
+          },
+          {
+            "name": "envelopeTax",
+            "type": "bytes"
+          },
+          {
+            "name": "kemVersionTax",
+            "type": "uint64"
+          },
+          {
+            "name": "sealedRef",
+            "type": "bytes"
+          },
+          {
+            "name": "uPay",
+            "type": "bytes"
+          },
+          {
+            "name": "vNet",
+            "type": "bytes"
+          },
+          {
+            "name": "vTax",
+            "type": "bytes"
+          },
+          {
+            "name": "vNetAuditor",
+            "type": "bytes"
+          },
+          {
+            "name": "vTaxAuditor",
+            "type": "bytes"
+          },
+          {
+            "name": "uFee",
+            "type": "bytes"
+          },
+          {
+            "name": "vFee",
+            "type": "bytes"
+          },
+          {
+            "name": "vFeeAuditor",
+            "type": "bytes"
+          },
+          {
+            "name": "openingPayee",
+            "type": "PqzOpening"
+          },
+          {
+            "name": "openingTax",
+            "type": "PqzOpening"
+          },
+          {
+            "name": "openingAuditor",
+            "type": "PqzOpening"
+          },
+          {
+            "name": "openingFeePayee",
+            "type": "PqzOpening"
+          },
+          {
+            "name": "openingFeeAuditor",
+            "type": "PqzOpening"
+          }
+        ],
+        "PqzOpening": [
+          {
+            "name": "mlkemCt",
+            "type": "bytes"
+          },
+          {
+            "name": "x25519Eph",
+            "type": "bytes32"
+          },
+          {
+            "name": "sealedSeed",
+            "type": "bytes"
+          }
+        ]
+      },
+      "domains": {
+        "pqz": {
+          "domain": {
+            "name": "SCaaS PqzToken",
+            "version": "1",
+            "chainId": "31337",
+            "verifyingContract": "0x5ca00000000000000000000000000000000000a3",
+            "salt": "0xfd5ae6a2375e412f1c037047add923e138f84c83e565e12d4000707f3d0eabcc"
+          },
+          "domainSeparator": "0x4f03b657cd3a8ec2e49a50ab9270f6f85d8079c367aeb832d2a9b1b328c9c89f",
+          "digest": "0x3bc1493997af5a6e8254ca5b674f058f62af8d7e0e74a449e8499e76e9cb9fb6",
+          "signature": "0x92b70db37e132eab275932fcea17c4feb5951aed7d8d3fe1c61e55d3d6bcf47649f14338915623a01c7fe6f9b32485b25b7f0c9b830da8fdd106857716ccf6ca1b",
+          "abi": "mtxConfidentialPayWithTax((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes32,bytes32,bytes32,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes,uint64,bytes,uint64,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes)),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+          "selector": "0xd512fa6b",
+          "calldata": "0xd512fa6b000000000000000000000000fc7e9498d8035077f1705eb85be95d66f31a89f900000000000000000000000000000000000000000000000000000000000000070000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006b49d32c000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001c0000000000000000000000000000000000000000000000000000000000000118000000000000000000000000000000000000000000000000000000000000011e0000000000000000000000000000000000000000000000000000000000000164000000000000000000000000000000000000000000000000000000000000016a000000000000000000000000000000000000000000000000000000000000017c000000000000000000000000000000000000000000000000000000000000059d8000000000000000000000000000000000000000000000000000000000001e07800000000000000000000000000000000000000000000000000000000000288700d9e2619d60135afc872c7be1b42abd5dae48e484088d15363ec8627a972856a000000000000000000000000000000000000000000000000000000000003bd086af4cc50ab430ec4b47cc13dcc96c664a6e466e639043a6722d574099787b5ff640ecb90f98ba9f95a1678c1456754510000000000000000000000000000000016d0d5ae08deee5ddfa47325a42de19e57cbda95113dbedea0bb60f1ce7a29fe0000000000000000000000000000000000000000000000000000000000000520000000000000000000000000000000000000000000000000000000000000058000000000000000000000000000000000000000000000000000000000000005e036608e6527b8c459a646b7e12eb433580298641ac14fe956c2300b5ab2a124925417735afe26439f6232f0f07c186c4cb5a8239da74bc305834da428b6dfc28431bd1431e9b24264476c26e50cd6ad459cd582e1837c6d18cd38d2aacd36b8780000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000c350000000000000000000000000000000000000000000000000000000000000000500000000000000000000000000000000000000000000000000000000000186a000000000000000000000000000000000000000000000000000000000000002bc000000000000000000000000000000000000000000000000000000000001ccf000000000000000000000000000000000000000000000000000000000000000b5000000000000000000000000000000000000000000000000000000000003400873c2555519de71df25bca653882add3973c9ee163a356660b509b541077b9335000000000000000000000000000000000000000000000000000000000000060000000000000000000000000000000000000000000000000000000000000192580000000000000000000000000000000000000000000000000000000000000660000000000000000000000000000000000000000000000000000000000001d4c000000000000000000000000000000000000000000000000000000000000006c00000000000000000000000000000000000000000000000000000000000000720000000000000000000000000000000000000000000000000000000000000078000000000000000000000000000000000000000000000000000000000000007e0000000000000000000000000000000000000000000000000000000000000084000000000000000000000000000000000000000000000000000000000000008a00000000000000000000000000000000000000000000000000000000000000900000000000000000000000000000000000000000000000000000000000000096000000000000000000000000000000000000000000000000000000000000009c00000000000000000000000000000000000000000000000000000000000000a200000000000000000000000000000000000000000000000000000000000000b400000000000000000000000000000000000000000000000000000000000000c600000000000000000000000000000000000000000000000000000000000000d800000000000000000000000000000000000000000000000000000000000000ea00000000000000000000000000000000000000000000000000000000000000040598154270c9ffc76b9f86133ca06553cd8f74ccb5fb580a7d0a8f3ee98c9bf44c93927d811c623f4b9131cbedd45bfcb34d7ee670a7741862fd661f82bda5a9f0000000000000000000000000000000000000000000000000000000000000040456d7d14b59b7dd1d9908afe0b9128ca868a8b01955bcd13cb6d35bc883cb1dc249c6710a5c5b1c648567706158a13297cf8e67e1a98b36fa8f606caad95351b0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004006d8c95226c99d8829c59323bde9142140175ab286b76a63e8b08c31a3000164b74ebfbcb70b8f3050d325794f7200953b564fb0b81cd58cdcfbdae9f925a3b200000000000000000000000000000000000000000000000000000000000000407bd1cb3fc5441ec9470ded4d9e9d5b22d28d8fc09515849080395f41477a4399e848592f502583ca279075bba9cfe2979f24b95e51315536d5d0aafc2160451300000000000000000000000000000000000000000000000000000000000000408f052cf94a8eb010094265079ef32c62db05f9c4a0baba41dec87a9fb0c8ce25278abfb4a6d1832b15f3bbf608efdc9c98f6956a76444a6a36b92eb9c7dd37340000000000000000000000000000000000000000000000000000000000000040ada41b6730ca0ad87cf2b79d13723e28ea5192b5f86e6f2c95c104f46f79321a9550a6b323a02c12dc4ce29e859ceadeb61ba2636bdeef7fc8dc607981efd90a0000000000000000000000000000000000000000000000000000000000000040fe4d71463f95370cbc2cc110ed0f19e071955cec525e12489869354c5658f5e790656377d9985f58b4c24fffd2d148d087c561a36c79d89739f5e3ea8497dcdc0000000000000000000000000000000000000000000000000000000000000040855718c258b0fa906310180a01e4259a07ae0b9bafe2a4f747026c1acab9d13ab661a208617ad8bf2a5cb34f116db99860cd3377a1acc9a0949c73665e34569c00000000000000000000000000000000000000000000000000000000000000400d34ba5bdafd635fddf0fa726b1bc3fb48b142fd5a8a157c0f4054bb43cb5967f517586286e41b57558c9063e8b8a3c90847213f70e6872796633dfb4b4092fb00000000000000000000000000000000000000000000000000000000000000400c5286af2c14e5b1fe7b808ca2f0d74cdbfe723eb0bae6f82f08bd2ceee735835e499f0d0b0561e1c269eb9ca9e233e3781ead8b78c5990e0f37406c5cc9a3a800000000000000000000000000000000000000000000000000000000000000401ea9e6081efb2541daedacce56e91044ef7e98a418b3b0c3eeb7f40b6dc69b4c937848e629ba10a88fa3deeca42c59a982595cc26fee3b737e521e7683935d990000000000000000000000000000000000000000000000000000000000000040a505b46ef913a4cbbc15aa88035f6f127cfade94952debe1ea8beca199d7607669c1d66732c7168bb4baf3d5474c4b0bc82d76fcc74935ce88a3c17672767f870000000000000000000000000000000000000000000000000000000000000040ccf23c8db59841ff8acfb4efad1a1c3df63dc999df93c23d5473122917c3566bfe0ddd2aacfbb9616e54ed39b4dc54c13096672fcb1ae509861c6eb3259c0adf00000000000000000000000000000000000000000000000000000000000000603d2a6f7f7146dfad0f84e5397544dbf7644f86badb9d188ee83e6a442778fc1600000000000000000000000000000000000000000000000000000000000000c000000000000000000000000000000000000000000000000000000000000000400aeff956b178737d2d66cc79d2faaf4efd7280ceb8027b80688ae331102afae81eec26326584854203325491775d26d01d655f47e8fdd85dbd082dc4e95a63180000000000000000000000000000000000000000000000000000000000000040c0d18a213ba9645a2a9157ab94bd6f7f2f5c244761045e2ac52bee29ef6f60c124d8efc98cca9534c370f70eaf6487f358dd8ad8da99bebc2c93c235ad09cd4f00000000000000000000000000000000000000000000000000000000000000607913c1f48175c29a10d6f22b9c9404d29b47bc6ce3b231e2fd576fe0c039867a00000000000000000000000000000000000000000000000000000000000000c00000000000000000000000000000000000000000000000000000000000000040b27541a8d5cfa93f24c7298e6957ee7edfe0e49c9d6e638fffadc669e480f4405f2f421809554f421a7cb29736a87dd4a36cf5cf3a92f6520894ea7b424bbf770000000000000000000000000000000000000000000000000000000000000040953834ea564dd0e99e02659777919b8b1a508392de7029f4c614c3085260429f6dbd0d0a4a4ee16e11a9f13337837367c62a50e2a6e5f9f4d50a75c40b2066d40000000000000000000000000000000000000000000000000000000000000060791741c6a65abe31312ca55bed174320bcd6fbeea4c99c137c54114d098b71c300000000000000000000000000000000000000000000000000000000000000c000000000000000000000000000000000000000000000000000000000000000400dac45a512ba841a9d1e30d14204a093aebe41ed28f9187b4d97d4bdd3a3f6ebb5159f9efa3f13b8ce4ff2ecc515af259a7421cca861bf73aad3f4c4ddf87e6c0000000000000000000000000000000000000000000000000000000000000040b6fd9b6eff9c23b1132250ce41b756e129cde4465267e76eb04f944fe994247a854b3d432350fe01fc10238271935b3c92a0ce41c6aeb069785404a32f6792e70000000000000000000000000000000000000000000000000000000000000060007827c75a6c0ab90c1e5ff35052d7fe6a775cdd72f800237a95934a69df129f00000000000000000000000000000000000000000000000000000000000000c000000000000000000000000000000000000000000000000000000000000000401bbbe59a25816c05679ff232429b4fc7768518a703207e2c029f036fe0f5c88df58b0ad36966150d56cb323ce8ed746f2d752a0c0354bca548c60ebe0e45cb5400000000000000000000000000000000000000000000000000000000000000402d36d99158600ecd7309e520862be1361fa007329634e5280c1e58b0b1f7f7ddb2c3d246cd2da4f0ee34cc699feda50d6860a46613da6c97c6528619414ec1a90000000000000000000000000000000000000000000000000000000000000060438b1dd30cc0150c33774e098bde61d1bac308588f71758ea176f469b64fd5d200000000000000000000000000000000000000000000000000000000000000c00000000000000000000000000000000000000000000000000000000000000040439803ac49988d03b5b808c5d994b88bfc9d3133ac406827ecb022ee2be4850a8fd4b70d211a117c08f3a3ec381f2af4bc8198afe0ad5ae42228069b44739d190000000000000000000000000000000000000000000000000000000000000040a0ac3f0e49905550e15243d4d697139e1e8e761d57cffecc160d6fafb394fe98bc5316ac5eb83cbf16e6930f7bff9d8607a5ae89aa2a1ab7a1c008778e031ae400000000000000000000000000000000000000000000000000000000000000401b923e3887dfcfb5d2007769caf92697e58cb35b684dff4cd1a5c1fbad328ed7024364fab49ccca36ca401a7b2cc2707fff4fe3733a33125cccd21a7c4fde1c50000000000000000000000000000000000000000000000000000000000000060000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000002a000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000060000000000000000000000000000000000000000000000000000000000000024000000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000000000000000000004178dd3da8daa89d6491dd5a384a1845bd47f2c202edb1af9cb597b0b050cbc38c4f8d70ee58428bf05c6cecc719b217b969b26c29611bd27c0612967b152c2ab6aa0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000000000000000000004173144c7863c0e135eb5eaf64361f7a0f18858c5f9edc698b721ce375fe2b9a0f608b4380591c47520b15f6f6da9a3459a3cf0478750cf16d6c8aabea5986e5b9220000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000006000000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004169f8b10086b9ff1b8fe0b92f2c41b407163922cc2df01bfb6be3cb750b8224593fb1c7227892ce45cdcf70084c4f90e7132ed0939ec833e7b195de9d842ea5190400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004003e8af69a0f81d02c9aeaa7595dd31277d586b5fd7b8d55e845aab06ed0ea76f24e30fcfdb84043ef387f9b75ebb935a408393e5bf920079c31a2d15fd98d3e80000000000000000000000000000000000000000000000000000000000000060000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004192b70db37e132eab275932fcea17c4feb5951aed7d8d3fe1c61e55d3d6bcf47649f14338915623a01c7fe6f9b32485b25b7f0c9b830da8fdd106857716ccf6ca1b000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000060000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "extra": {
+            "pqzAuth": {
+              "keyData": "0x",
+              "signature": "0x",
+              "members": [
+                {
+                  "index": 0,
+                  "members": [
+                    {
+                      "index": 0,
+                      "sig": "0x78dd3da8daa89d6491dd5a384a1845bd47f2c202edb1af9cb597b0b050cbc38c4f8d70ee58428bf05c6cecc719b217b969b26c29611bd27c0612967b152c2ab6aa"
+                    },
+                    {
+                      "index": 1,
+                      "sig": "0x73144c7863c0e135eb5eaf64361f7a0f18858c5f9edc698b721ce375fe2b9a0f608b4380591c47520b15f6f6da9a3459a3cf0478750cf16d6c8aabea5986e5b922"
+                    }
+                  ],
+                  "sig": "0x"
+                },
+                {
+                  "index": 2,
+                  "members": [],
+                  "sig": "0x69f8b10086b9ff1b8fe0b92f2c41b407163922cc2df01bfb6be3cb750b8224593fb1c7227892ce45cdcf70084c4f90e7132ed0939ec833e7b195de9d842ea51904"
+                }
+              ]
+            },
+            "pqzVerdict": {
+              "pqzVerdict": {
+                "token": "0x0000000000000000000000000000000000000000",
+                "chainId": "0",
+                "proofSystemId": "0x0000000000000000000000000000000000000000000000000000000000000000",
+                "statementHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+                "proofHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+                "pqzVerifierEpoch": 0,
+                "validUntil": "0"
+              },
+              "sig": {
+                "keyData": "0x",
+                "signature": "0x",
+                "members": []
+              }
+            }
+          }
+        }
+      },
+      "message": {
+        "from": "0x000000000000000000000000fc7e9498d8035077f1705eb85be95d66f31a89f9",
+        "args": {
+          "p": "23000",
+          "validUntilBlock": "123000",
+          "shieldIn": "166000",
+          "fromUA": "0x0d9e2619d60135afc872c7be1b42abd5dae48e484088d15363ec8627a972856a",
+          "keyVersion": "245000",
+          "beneficiaryUA": "0x6af4cc50ab430ec4b47cc13dcc96c664a6e466e639043a6722d574099787b5ff",
+          "salt": "0x640ecb90f98ba9f95a1678c145675451",
+          "ownTag": "0x16d0d5ae08deee5ddfa47325a42de19e57cbda95113dbedea0bb60f1ce7a29fe",
+          "vFrom": "0x598154270c9ffc76b9f86133ca06553cd8f74ccb5fb580a7d0a8f3ee98c9bf44c93927d811c623f4b9131cbedd45bfcb34d7ee670a7741862fd661f82bda5a9f",
+          "uFrom": "0x456d7d14b59b7dd1d9908afe0b9128ca868a8b01955bcd13cb6d35bc883cb1dc249c6710a5c5b1c648567706158a13297cf8e67e1a98b36fa8f606caad95351b",
+          "sealedMemo": "0x",
+          "payee": "0x36608e6527b8c459a646b7e12eb433580298641ac14fe956c2300b5ab2a12492",
+          "taxAccount": "0x5417735afe26439f6232f0f07c186c4cb5a8239da74bc305834da428b6dfc284",
+          "feePayee": "0x31bd1431e9b24264476c26e50cd6ad459cd582e1837c6d18cd38d2aacd36b878",
+          "taxClass": 1,
+          "taxRateLo": 50000,
+          "taxFloor": "5",
+          "taxRateHi": 100000,
+          "taxCap": "700",
+          "minAmt": "118000",
+          "feeRateLo": 181,
+          "feeFloor": "213000",
+          "payId": "0x73c2555519de71df25bca653882add3973c9ee163a356660b509b541077b9335",
+          "envelopePayee": "0x06d8c95226c99d8829c59323bde9142140175ab286b76a63e8b08c31a3000164b74ebfbcb70b8f3050d325794f7200953b564fb0b81cd58cdcfbdae9f925a3b2",
+          "kemVersionPayee": "103000",
+          "envelopeTax": "0x7bd1cb3fc5441ec9470ded4d9e9d5b22d28d8fc09515849080395f41477a4399e848592f502583ca279075bba9cfe2979f24b95e51315536d5d0aafc21604513",
+          "kemVersionTax": "120000",
+          "sealedRef": "0x8f052cf94a8eb010094265079ef32c62db05f9c4a0baba41dec87a9fb0c8ce25278abfb4a6d1832b15f3bbf608efdc9c98f6956a76444a6a36b92eb9c7dd3734",
+          "uPay": "0xada41b6730ca0ad87cf2b79d13723e28ea5192b5f86e6f2c95c104f46f79321a9550a6b323a02c12dc4ce29e859ceadeb61ba2636bdeef7fc8dc607981efd90a",
+          "vNet": "0xfe4d71463f95370cbc2cc110ed0f19e071955cec525e12489869354c5658f5e790656377d9985f58b4c24fffd2d148d087c561a36c79d89739f5e3ea8497dcdc",
+          "vTax": "0x855718c258b0fa906310180a01e4259a07ae0b9bafe2a4f747026c1acab9d13ab661a208617ad8bf2a5cb34f116db99860cd3377a1acc9a0949c73665e34569c",
+          "vNetAuditor": "0x0d34ba5bdafd635fddf0fa726b1bc3fb48b142fd5a8a157c0f4054bb43cb5967f517586286e41b57558c9063e8b8a3c90847213f70e6872796633dfb4b4092fb",
+          "vTaxAuditor": "0x0c5286af2c14e5b1fe7b808ca2f0d74cdbfe723eb0bae6f82f08bd2ceee735835e499f0d0b0561e1c269eb9ca9e233e3781ead8b78c5990e0f37406c5cc9a3a8",
+          "uFee": "0x1ea9e6081efb2541daedacce56e91044ef7e98a418b3b0c3eeb7f40b6dc69b4c937848e629ba10a88fa3deeca42c59a982595cc26fee3b737e521e7683935d99",
+          "vFee": "0xa505b46ef913a4cbbc15aa88035f6f127cfade94952debe1ea8beca199d7607669c1d66732c7168bb4baf3d5474c4b0bc82d76fcc74935ce88a3c17672767f87",
+          "vFeeAuditor": "0xccf23c8db59841ff8acfb4efad1a1c3df63dc999df93c23d5473122917c3566bfe0ddd2aacfbb9616e54ed39b4dc54c13096672fcb1ae509861c6eb3259c0adf",
+          "openingPayee": {
+            "mlkemCt": "0x0aeff956b178737d2d66cc79d2faaf4efd7280ceb8027b80688ae331102afae81eec26326584854203325491775d26d01d655f47e8fdd85dbd082dc4e95a6318",
+            "x25519Eph": "0x3d2a6f7f7146dfad0f84e5397544dbf7644f86badb9d188ee83e6a442778fc16",
+            "sealedSeed": "0xc0d18a213ba9645a2a9157ab94bd6f7f2f5c244761045e2ac52bee29ef6f60c124d8efc98cca9534c370f70eaf6487f358dd8ad8da99bebc2c93c235ad09cd4f"
+          },
+          "openingTax": {
+            "mlkemCt": "0xb27541a8d5cfa93f24c7298e6957ee7edfe0e49c9d6e638fffadc669e480f4405f2f421809554f421a7cb29736a87dd4a36cf5cf3a92f6520894ea7b424bbf77",
+            "x25519Eph": "0x7913c1f48175c29a10d6f22b9c9404d29b47bc6ce3b231e2fd576fe0c039867a",
+            "sealedSeed": "0x953834ea564dd0e99e02659777919b8b1a508392de7029f4c614c3085260429f6dbd0d0a4a4ee16e11a9f13337837367c62a50e2a6e5f9f4d50a75c40b2066d4"
+          },
+          "openingAuditor": {
+            "mlkemCt": "0x0dac45a512ba841a9d1e30d14204a093aebe41ed28f9187b4d97d4bdd3a3f6ebb5159f9efa3f13b8ce4ff2ecc515af259a7421cca861bf73aad3f4c4ddf87e6c",
+            "x25519Eph": "0x791741c6a65abe31312ca55bed174320bcd6fbeea4c99c137c54114d098b71c3",
+            "sealedSeed": "0xb6fd9b6eff9c23b1132250ce41b756e129cde4465267e76eb04f944fe994247a854b3d432350fe01fc10238271935b3c92a0ce41c6aeb069785404a32f6792e7"
+          },
+          "openingFeePayee": {
+            "mlkemCt": "0x1bbbe59a25816c05679ff232429b4fc7768518a703207e2c029f036fe0f5c88df58b0ad36966150d56cb323ce8ed746f2d752a0c0354bca548c60ebe0e45cb54",
+            "x25519Eph": "0x007827c75a6c0ab90c1e5ff35052d7fe6a775cdd72f800237a95934a69df129f",
+            "sealedSeed": "0x2d36d99158600ecd7309e520862be1361fa007329634e5280c1e58b0b1f7f7ddb2c3d246cd2da4f0ee34cc699feda50d6860a46613da6c97c6528619414ec1a9"
+          },
+          "openingFeeAuditor": {
+            "mlkemCt": "0x439803ac49988d03b5b808c5d994b88bfc9d3133ac406827ecb022ee2be4850a8fd4b70d211a117c08f3a3ec381f2af4bc8198afe0ad5ae42228069b44739d19",
+            "x25519Eph": "0x438b1dd30cc0150c33774e098bde61d1bac308588f71758ea176f469b64fd5d2",
+            "sealedSeed": "0xa0ac3f0e49905550e15243d4d697139e1e8e761d57cffecc160d6fafb394fe98bc5316ac5eb83cbf16e6930f7bff9d8607a5ae89aa2a1ab7a1c008778e031ae4"
+          }
+        },
+        "proof": "0x1b923e3887dfcfb5d2007769caf92697e58cb35b684dff4cd1a5c1fbad328ed7024364fab49ccca36ca401a7b2cc2707fff4fe3733a33125cccd21a7c4fde1c5",
+        "accHint": "0x03e8af69a0f81d02c9aeaa7595dd31277d586b5fd7b8d55e845aab06ed0ea76f24e30fcfdb84043ef387f9b75ebb935a408393e5bf920079c31a2d15fd98d3e8",
+        "batch": "7",
+        "nonce": "0",
+        "validUntil": "1800000300",
+        "mode": 0,
+        "relayer": "0x0000000000000000000000000000000000000000",
+        "fee": "0",
+        "feeRecipient": "0x0000000000000000000000000000000000000000"
+      },
+      "structHash": "0x77e4a693205527f955ad1e0d439ef0506e5f621f311cbd1d036780ede3cc8c26"
+    },
     "UAPqzTransfer": {
       "release": "3h",
       "typeString": "UAPqzTransfer(bytes32 from,PqzMultiArgs args,bytes proof,bytes accHint,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)PqzLeg(bytes32 ua,bytes v,bytes vAuditor)PqzMultiArgs(uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,uint256 decoyFee,bytes16 salt,bytes32 ownTag,bytes[] u,PqzLeg[] legs,bytes vFrom,bytes sealedMemo)",
@@ -17907,6 +18301,237 @@
         "proofHash": "0x9bf3f36611cb55c0c00ef5f4ac5de26d45f78c07fd6045026c604d05ff000062"
       },
       "structHash": "0x253879256b7aa9a3e6135f159ca72a5bc19afe481b270dbc33809fa40629ad79"
+    },
+    "PqzTaxAuth": {
+      "typeString": "PqzTaxAuth(uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 envHash,uint8 taxClass,bytes32 bodyHash,bytes32 proofHash)",
+      "typehash": "0xc0456079313528b4f4c5b2d6eb1ff932a18cf51c5a906f9f82ca9c1de60e2461",
+      "on": [
+        "NormalPqzRegulatedToken",
+        "WrappedPqzRegulatedToken"
+      ],
+      "types": {
+        "EIP712Domain": [
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "version",
+            "type": "string"
+          },
+          {
+            "name": "chainId",
+            "type": "uint256"
+          },
+          {
+            "name": "verifyingContract",
+            "type": "address"
+          },
+          {
+            "name": "salt",
+            "type": "bytes32"
+          }
+        ],
+        "PqzTaxAuth": [
+          {
+            "name": "op",
+            "type": "uint8"
+          },
+          {
+            "name": "opTag",
+            "type": "bytes32"
+          },
+          {
+            "name": "psid",
+            "type": "bytes32"
+          },
+          {
+            "name": "chainId",
+            "type": "uint256"
+          },
+          {
+            "name": "token",
+            "type": "address"
+          },
+          {
+            "name": "registry",
+            "type": "address"
+          },
+          {
+            "name": "from",
+            "type": "bytes32"
+          },
+          {
+            "name": "to",
+            "type": "bytes32"
+          },
+          {
+            "name": "beneficiary",
+            "type": "bytes32"
+          },
+          {
+            "name": "fee",
+            "type": "uint256"
+          },
+          {
+            "name": "amount",
+            "type": "uint256"
+          },
+          {
+            "name": "recipient",
+            "type": "bytes32"
+          },
+          {
+            "name": "sendCounter",
+            "type": "uint64"
+          },
+          {
+            "name": "p",
+            "type": "uint64"
+          },
+          {
+            "name": "validUntilBlock",
+            "type": "uint256"
+          },
+          {
+            "name": "auditorOn",
+            "type": "bool"
+          },
+          {
+            "name": "shieldIn",
+            "type": "uint256"
+          },
+          {
+            "name": "chainUid",
+            "type": "bytes32"
+          },
+          {
+            "name": "binding",
+            "type": "bytes32"
+          },
+          {
+            "name": "salt",
+            "type": "uint128"
+          },
+          {
+            "name": "memoHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "payee",
+            "type": "bytes32"
+          },
+          {
+            "name": "taxAccount",
+            "type": "bytes32"
+          },
+          {
+            "name": "feePayee",
+            "type": "bytes32"
+          },
+          {
+            "name": "taxRateLo",
+            "type": "uint32"
+          },
+          {
+            "name": "taxFloor",
+            "type": "uint64"
+          },
+          {
+            "name": "taxRateHi",
+            "type": "uint32"
+          },
+          {
+            "name": "taxCap",
+            "type": "uint64"
+          },
+          {
+            "name": "minAmt",
+            "type": "uint64"
+          },
+          {
+            "name": "feeRateLo",
+            "type": "uint32"
+          },
+          {
+            "name": "feeFloor",
+            "type": "uint64"
+          },
+          {
+            "name": "payId",
+            "type": "bytes32"
+          },
+          {
+            "name": "envHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "taxClass",
+            "type": "uint8"
+          },
+          {
+            "name": "bodyHash",
+            "type": "bytes32"
+          },
+          {
+            "name": "proofHash",
+            "type": "bytes32"
+          }
+        ]
+      },
+      "domains": {
+        "pqz": {
+          "domain": {
+            "name": "SCaaS PqzToken",
+            "version": "1",
+            "chainId": "31337",
+            "verifyingContract": "0x5ca00000000000000000000000000000000000a3",
+            "salt": "0xfd5ae6a2375e412f1c037047add923e138f84c83e565e12d4000707f3d0eabcc"
+          },
+          "domainSeparator": "0x4f03b657cd3a8ec2e49a50ab9270f6f85d8079c367aeb832d2a9b1b328c9c89f",
+          "digest": "0x27e302692ea7f9ca5a2aed60fc8466a09924be7e1c423046d4db3175fbb02258",
+          "signature": "0x8c25beb901cdb29dcb62b01fc32ae1325465a2c1aa6a3160b4941452e83805654107969dbb80872d97b3d3f01f3bf0c5323415d42263a311cb2893d81795b04f1b"
+        }
+      },
+      "message": {
+        "op": 16,
+        "opTag": "0xcb77599f0c265397aaf2e50a852976d87abbde7aeff5ea90b6eb39130736fef6",
+        "psid": "0x7b98df91d11dd87c78cb2fffce0480eb7df990afb82b51f2520ca9b3f4db8f62",
+        "chainId": "31337",
+        "token": "0x5ca00000000000000000000000000000000000a3",
+        "registry": "0x5ca0000000000000000000000000000000000001",
+        "from": "0xb8afc8ec55958a2283c511af40273a2a7d482035c8c49b43d2dbdc84d0ef5e43",
+        "to": "0xd9abc6f20fb8d91959cb6aa542516ef601ae1dd225379b1834663a876717ed93",
+        "beneficiary": "0xab1e6b5aee52b31340c84887a9d5ef6bedbbd60b62ca032d74aff0b61c49556f",
+        "fee": "247000",
+        "amount": "0",
+        "recipient": "0x97abf72692e16f90e909221bebdfe2f9fe4e0545123ab0ffb2663be92860f287",
+        "sendCounter": "209000",
+        "p": "76000",
+        "validUntilBlock": "11000",
+        "auditorOn": true,
+        "shieldIn": "218000",
+        "chainUid": "0xfd5ae6a2375e412f1c037047add923e138f84c83e565e12d4000707f3d0eabcc",
+        "binding": "0xa6efe7d88b47a15b52d568e58f3b7a1c8da24c22368f7fc20a17ae3967461883",
+        "salt": "202000",
+        "memoHash": "0x72924848b27778e40d8aaf8f96c599d79612b2b2df2e292301ac5c7b5bcafb33",
+        "payee": "0x7c198e5f4da931060febb6c5a413726ba0c04178b4e0a692ecd64e015255a150",
+        "taxAccount": "0x76e86c9568eb890318ca314468fca99b6910a3a106792302aa446023cc0d27ea",
+        "feePayee": "0x2a31d936ffb32128603e6d124fdba4cf9ac829d9718784dacf427f82374439f4",
+        "taxRateLo": 50000,
+        "taxFloor": "5",
+        "taxRateHi": 100000,
+        "taxCap": "700",
+        "minAmt": "90000",
+        "feeRateLo": 81,
+        "feeFloor": "128000",
+        "payId": "0x12cff8b7a3ed052df55812da3bfacfe1ef3d2958f4b178179d90185217494a48",
+        "envHash": "0x5a69c8a325d9f2c5f492722639ce90c709e287a19e2747f8b934ee4e5e0822bd",
+        "taxClass": 1,
+        "bodyHash": "0x077af25900362ddca38c8c75e2c7bd135bc5bb15d9ce8759656631aec9f5ac32",
+        "proofHash": "0xba008ced0a23030c2d718cdd4115506e31e00f35652f109e269730a59ea1ac00"
+      },
+      "structHash": "0xc895e99dfa4218a0600c30ee0a645a600d6245f41e6fd133f68fb85b531dc7b8"
     }
   }
 }

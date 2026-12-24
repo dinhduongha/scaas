@@ -128,6 +128,9 @@ contract NamespaceProbe is UAMetaTxBase {
         (q.auditorEpoch, q.auditorEta, q.auditorProposerRoleEpoch) = (0xa1a1, 0xa1a2, 0xa1a3);
         (q.auditorProposer, q.pendingAuditorUA) = (bytes32(uint256(0xa1a4)), bytes32(uint256(0xa1a5)));
         (q.auditorUAs[7], q.entryAuditorEpoch[V]) = (bytes32(uint256(0xa1a6)), 0xa1a7);
+        // the taxed payment (PTX-0034): the blobs' records and the fee of the landing, appended
+        q.taxedBlobs[A] = PqzCore.TaxedBlob(B, 0xa1a8, 0x0c, 2, true, true, true, true, true, true);
+        q.taxedFees[V] = PqzCore.TaxedFee(0xa1a9, 0xa1aa, true);
         q.entryPtr[V] = A;
         (q.memos[V], q.memos[U]) = (NamespaceProbeIds.blob(58), NamespaceProbeIds.blob(21));
         ZetherLib.ZetherStorage storage z = ZetherLib.$();
@@ -167,7 +170,7 @@ contract NamespaceProbe is UAMetaTxBase {
         (z.leaves[uint256(U)], z.nullifiers[V], z.withdrawMemos[V]) =
         (bytes32(uint256(0x1d)), 0x1e, bytes32(uint256(0x1f)));
         z.spends[uint256(U)] = bytes32(uint256(0x20));
-        z.deposits[V] = ZetherPoolStore.Deposit(U, bytes32(uint256(0x21)), 0x22, 0x23, 2, true);
+        z.deposits[V] = ZetherPoolStore.Deposit(U, bytes32(uint256(0x21)), 0x22, 0x23, 2, true, 0x3132333435363738);
         z.depositLabels.push(bytes32(uint256(0x31)));
         z.depositLabels.push(bytes32(uint256(0x32)));
         z.poolNonce[U] = 0x24;
@@ -584,6 +587,19 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("pendingAuditorUA", 0, 0, 0xa1a5, 32));
         f = _more(f, F("auditorUAs[E]", 7, 0, 0xa1a6, 32));
         f = _more(f, F("entryAuditorEpoch[V]", v, 0, 0xa1a7, 4));
+        f = _more(f, F("taxedBlobs[A].other", a, 0, b, 20));
+        f = _more(f, F("taxedBlobs[A].auditorEpoch", a, 0, 0xa1a8, 4));
+        f = _more(f, F("taxedBlobs[A].taxClass", a, 0, 0x0c, 1));
+        f = _more(f, F("taxedBlobs[A].part", a, 0, 2, 1));
+        f = _more(f, F("taxedBlobs[A].opening", a, 0, 1, 1));
+        f = _more(f, F("taxedBlobs[A].auditorOn", a, 0, 1, 1));
+        f = _more(f, F("taxedBlobs[A].feeLeg", a, 0, 1, 1));
+        f = _more(f, F("taxedBlobs[A].envelope0", a, 0, 1, 1));
+        f = _more(f, F("taxedBlobs[A].envelope1", a, 0, 1, 1));
+        f = _more(f, F("taxedBlobs[A].sealedRef", a, 0, 1, 1));
+        f = _more(f, F("taxedFees[V].fee", v, 0, 0xa1a9, 8));
+        f = _more(f, F("taxedFees[V].verifierFee", v, 0, 0xa1aa, 8));
+        f = _more(f, F("taxedFees[V].stored", v, 0, 1, 1));
         _ns(address(p), "pqz", "scaas.pqz", f);
         f = new F[](25);
         f[0] = F("verifier", 0, 0, a, 20);
@@ -673,6 +689,7 @@ contract LayoutTest is V2Fixture {
         f[42] = F("poolCredits[V].pointer", v, 0, a, 20);
         f[43] = F("poolCredits[V].keyEpoch", v, 0, 0x30, 4);
         f[44] = F("poolCredits[V].record", v, 0, 640, 32);
+        f = _more(f, F("deposits[V].sendCounter", v, 0, 0x3132333435363738, 8));
         f = _more(f, F("poolTaxCredits[V].pointer", v, 0, b, 20));
         f = _more(f, F("poolTaxCredits[V].keyEpoch", v, 0, 0x33, 4));
         f = _more(f, F("poolTaxRecords[V].taxClass", v, 0, 0x34, 1));

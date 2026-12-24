@@ -69,7 +69,7 @@ fn sk_x(s: &[u8]) -> Result<Zeroizing<[u8; 32]>> {
 }
 
 /// `kemPk = 0x01 ‖ ek ‖ pk_X` of a 96-byte KEM seed.
-pub(super) fn kem_pk_of(s: &[u8]) -> Result<Vec<u8>> {
+pub(crate) fn kem_pk_of(s: &[u8]) -> Result<Vec<u8>> {
     if s.len() != SEED {
         return Err(Error::Argument);
     }
@@ -148,6 +148,13 @@ pub(super) fn encaps(kem_pk: &[u8], m: &[u8; 32], e: &[u8; 32]) -> Result<Encaps
     let ss = combine(&ss_m, &ss_x, &big_e, pk_x);
     ss_m.zeroize();
     Ok((ct.to_vec(), big_e, ss))
+}
+
+/// `KemCheck` for a `kem_pk` that [`kem_encaps`] refuses (scheme, length, modulus, a small-order `pk_X`): an encapsulation to
+/// it under fixed coins, thrown away. Nothing is sealed under them.
+#[cfg(feature = "pqz")]
+pub(crate) fn kem_pk_check(kem_pk: &[u8]) -> Result<()> {
+    encaps(kem_pk, &[1; 32], &[1; 32]).map(drop)
 }
 
 /// `(mlkem_ct, x25519_eph, ss)` to `kem_pk`, `m` and `e` from the OS RNG: `KemCheck` for a scheme other than 1, a length other
@@ -282,14 +289,19 @@ fn family_ok(family: u8) -> Result<()> {
     matches!(family, 1 | 2).then_some(()).ok_or(Error::Argument)
 }
 
-/// `paymentKemRoot = HKDF-SHA256(BIP-39 seed, "scaas.ua.payment-kem.v1", "scaas.payment-kem.1" ‖ u8(family) ‖ ua, 32)`.
-fn payment_kem_root(seed: &[u8; 64], family: u8, ua: &[u8; 32]) -> Result<Zeroizing<Vec<u8>>> {
+/// `paymentKemRoot = HKDF-SHA256(BIP-39 seed, "scaas.ua.payment-kem.v1", "scaas.payment-kem.1" ‖ u8(family) ‖ ua, 32)`
+/// (also the PQZ pool tiers' family-2 root, pqz-pool L3 Task 4).
+pub(crate) fn payment_kem_root(
+    seed: &[u8; 64],
+    family: u8,
+    ua: &[u8; 32],
+) -> Result<Zeroizing<Vec<u8>>> {
     family_ok(family)?;
     super::aead::hkdf_sha256(seed, PAY_SALT, &[PAY_LABEL, &[family], ua].concat(), 32)
 }
 
 /// `paymentKemSeed = HKDF-SHA256(root, ∅, "SCAAS-PAYMENT-KEM-VER-V1" ‖ u64be(version), 96)`.
-pub(super) fn payment_kem_seed(root: &[u8], version: u64) -> Result<Zeroizing<Vec<u8>>> {
+pub(crate) fn payment_kem_seed(root: &[u8], version: u64) -> Result<Zeroizing<Vec<u8>>> {
     super::aead::hkdf_sha256(
         root,
         &[],
@@ -326,6 +338,16 @@ impl PaymentKemKey {
     pub fn kem_pk_hash(&self) -> [u8; 32] {
         crate::keccak256(&self.kem.kem_pk)
     }
+    /// `ss` of `(mlkem_ct, x25519_eph)`, as [`KemKeyPair::decaps`]: inside the key worker only (a delivery's opening;
+    /// the shared secret is in no answer).
+    #[cfg_attr(not(feature = "vectors"), allow(dead_code))]
+    pub(crate) fn decaps(
+        &self,
+        mlkem_ct: &[u8],
+        x25519_eph: &[u8; 32],
+    ) -> Result<Zeroizing<[u8; 32]>> {
+        self.kem.decaps(mlkem_ct, x25519_eph)
+    }
     /// The `UAPaymentKemRecord` digest under the portable domain (`ua_portable::payment_kem_record_digest`).
     pub fn record_digest(&self) -> Result<[u8; 32]> {
         crate::ua_portable::payment_kem_record_digest(
@@ -350,7 +372,7 @@ impl super::Wallet {
         let (secret, kem_pk) = self
             .store
             .key(id, payment_kem_derive(ua, family, version))?;
-        payment_kem_built(ua, family, version, secret, kem_pk)
+        payment_kem_built(id, ua, family, version, secret, kem_pk)
     }
 }
 
@@ -365,14 +387,17 @@ fn payment_kem_derive(ua: [u8; 32], family: u8, version: u64) -> impl FnOnce(&[u
     }
 }
 
+/// The key's FIPS 203 §7.3 check runs once per store under `id`, the id it is stored under: another seed's key of the
+/// same `(ua, family, version)` (an imported view key's, `KeyId::PaymentKemIn`) is tested on its own (pqz-pool L3 Task 3).
 fn payment_kem_built(
+    id: KeyId,
     ua: [u8; 32],
     family: u8,
     version: u64,
     secret: Handle,
     kem_pk: Vec<u8>,
 ) -> Result<PaymentKemKey> {
-    secret.self_test(KeyId::PaymentKem(ua, family, version), self_test)?;
+    secret.self_test(id, self_test)?;
     let recipient = RecipientId::KemPkHash(crate::keccak256(&kem_pk));
     Ok(PaymentKemKey {
         ua,
@@ -384,6 +409,46 @@ fn payment_kem_built(
             secret,
         },
     })
+}
+
+/// The payment KEM key of `(ua, family, version)` in the store of `h` from `seed`, that version's 96-byte seed as a PQZ pool
+/// tier's slot `h` gives it (its root's ZAP-0054 seed, or a one-version slot's own; pqz-pool L3 Task 4): built once per
+/// slot. Keyed by the slot the seed comes from, never by `(ua, family, version)` alone: a view key imported from another
+/// seed (an `msig` member's) for a UA and version this wallet also holds is another key, and a cached key of that id would
+/// otherwise be returned for it (pqz-pool L3 Task 3). `KeyRevoked` once that store's generation moved.
+#[cfg(feature = "pqz")]
+pub(crate) fn payment_kem_key_in(
+    h: &Handle,
+    ua: [u8; 32],
+    family: u8,
+    version: u64,
+    seed: Zeroizing<Vec<u8>>,
+) -> Result<PaymentKemKey> {
+    family_ok(family)?;
+    let id = KeyId::PaymentKemIn(h.origin(), family, version);
+    let (secret, kem_pk) = h.derive(id, |_| {
+        let kem_pk = kem_pk_of(&seed)?;
+        Ok((seed, kem_pk))
+    })?;
+    payment_kem_built(id, ua, family, version, secret, kem_pk)
+}
+
+/// The key of [`payment_kem_key_in`] for an open, whose `version` another party names (a delivery's record, a resend; Codex
+/// P1-03; the Zether pool's is `payment_kem_open_key`): the stored key when the store of `h` holds it, else one of `seed` in a
+/// store of its own, gone with the value. A caller that names versions so grows nothing.
+#[cfg(feature = "pqz")]
+pub(crate) fn payment_kem_open_key_in(
+    h: &Handle,
+    ua: [u8; 32],
+    family: u8,
+    version: u64,
+    seed: Zeroizing<Vec<u8>>,
+) -> Result<KemKeyPair> {
+    family_ok(family)?;
+    if h.holds(KeyId::PaymentKemIn(h.origin(), family, version))? {
+        return Ok(payment_kem_key_in(h, ua, family, version, seed)?.kem);
+    }
+    KemKeyPair::ephemeral(&seed)
 }
 
 /// [`super::Wallet::payment_kem_key`] from the store of `h`, a pool handle's own (no other wallet can be named):
@@ -398,7 +463,7 @@ pub(super) fn payment_kem_key_of(
     family_ok(family)?;
     let id = KeyId::PaymentKem(ua, family, version);
     let (secret, kem_pk) = h.derive(id, payment_kem_derive(ua, family, version))?;
-    payment_kem_built(ua, family, version, secret, kem_pk)
+    payment_kem_built(id, ua, family, version, secret, kem_pk)
 }
 
 #[cfg(feature = "zether")]
@@ -683,10 +748,22 @@ impl UaKey {
         if shown.len() != records.len() {
             return Err(Error::Argument);
         }
+        // at most one entry per family, or the registration reverts whole (`PaymentKemFamily`; B-04)
+        if records
+            .iter()
+            .enumerate()
+            .any(|(i, r)| records.iter().take(i).any(|q| q.family == r.family))
+        {
+            return Err(Error::Argument);
+        }
         let keys = records
             .iter()
             .zip(shown)
             .map(|(r, s)| {
+                // the registration's entry is version 1 of its family (PQP-0115; Codex P4-7)
+                if r.version != 1 {
+                    return Err(Error::Argument);
+                }
                 let k = self.own_payment_kem(r.family, r.version)?;
                 if r.ua != ua || r.kem_pk != k.kem_pk() || r.kem_pk_hash != k.kem_pk_hash() {
                     return Err(Error::Argument);
@@ -814,6 +891,14 @@ mod vectors {
         /// The version's 96-byte seed, read from the store.
         pub fn vectors_seed(&self) -> Result<Zeroizing<Vec<u8>>> {
             self.kem.secret.with(|s| Zeroizing::new(s.to_vec()))
+        }
+        /// [`PaymentKemKey::decaps`]'s shared secret.
+        pub fn vectors_decaps(
+            &self,
+            mlkem_ct: &[u8],
+            x25519_eph: &[u8; 32],
+        ) -> Result<Zeroizing<[u8; 32]>> {
+            self.decaps(mlkem_ct, x25519_eph)
         }
     }
 

@@ -192,16 +192,18 @@ fn other_sets_ids_refused() {
         .filter(|(s, _, _)| *s == SET)
         .map(|(_, k, id)| (*k, *id))
         .collect();
-    let want: &[(&str, Word)] = if HAS_PQZH {
-        &[
+    let want = if HAS_PQZH {
+        vec![
             ("pqzl", PQZL_ID),
             ("pqzl_split", PQZL_SPLIT_ID),
             ("pqzl_tax", tax::PQZL_TAX_ID),
             ("pqzl_tax_split", tax::PQZL_TAX_SPLIT_ID),
             ("pqzh", PQZH_ID),
+            ("pool_tax_mds", set::PQZH_POOL_TAX_ID_MDS),
+            ("pool_tax_p2", set::PQZH_POOL_TAX_ID_P2),
         ]
     } else {
-        &[
+        vec![
             ("pqzl", PQZL_ID),
             ("pqzl_split", PQZL_SPLIT_ID),
             ("pqzl_tax", tax::PQZL_TAX_ID),

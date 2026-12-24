@@ -36,15 +36,29 @@ pub fn rows() -> Vec<PoolRow> {
         .collect()
 }
 
+/// the witness of [`prove`] and the types inside it (pqz-pool L3 Task 12b: `ua-rs` builds one from named fields), with
+/// [`d8`], a digest's eight words as the field words those fields hold. Each type wipes itself when dropped and its `Debug`
+/// prints its name alone (`rel.rs`'s `secret!`). A field read out of one is a plain `Copy` word: neither holds for it.
+/// `d8` checks nothing: a word `>= q` is [`prove`]'s `Pqzh("witness")`.
+///
+/// Two fields are not read, so a wrong value there is no error: `RagequitWit::v` when `out` is given (a hidden ragequit's
+/// value is `out.digits`), and `ChangeWit::rho2` of a kept change of a note at `beta` 1.
 #[cfg(feature = "pqzh")]
-pub use pqzh_ligero::pool::rel::Wit;
+pub use pqzh_ligero::pool::rel::{
+    d8, ChangeWit, Keys, LinkWit, NoteInWit, NoteOutWit, OutWit, Owner, RagequitWit, Wit,
+    WithdrawWit,
+};
+
+/// test-hooks: the honest statements and witnesses of every pool relation, for this crate's and `pqz-offchain`'s tests
+#[cfg(all(feature = "pqzh", feature = "test-hooks"))]
+pub use pqzh_ligero::pool::{fixture, PoolMatrix};
 
 /// the pool circuit cache's provider of this build: `preload`, `on-demand`, `file` or `off` (pqz-ffi's feature
 /// `pool-circuit-cache-*`)
 #[cfg(feature = "pqzh")]
 pub use pqzh_ligero::pool::circuit_cache::MODE as CIRCUIT_CACHE_MODE;
 
-/// The pool verify: `Ok(true)` only for a canonical pool statement of op `op` (8-12, 14) whose proof Q2's verifier
+/// The pool verify: `Ok(true)` only for a canonical pool statement of op `op` (8-12, 14, 17) whose proof Q2's verifier
 /// accepts within the relation's `max_proof_len`. The statement's `π` is not checked against its `chainUid` and `token`
 /// (PQP-0005's `pool_dom`): a caller that does not take `π` from the pool itself checks it (L0 review Fable C-3).
 #[cfg(feature = "pqzh")]
@@ -58,7 +72,7 @@ pub fn verify(op: u8, stmt: &[u8], proof: &[u8]) -> Result<bool, NodeFault> {
 
 /// The pool circuit cache (owner 2026-12-07): makes the pool verifier's cached circuits once per process
 /// (`pqzh_ligero::pool::circuit_cache`, its provider chosen by pqz-ffi's feature `pool-circuit-cache-{preload,on-demand,file,off}`, preload when
-/// none is named): preload builds all 62 (37 to 40 MiB resident at the sets with a pool since the path factoring); file loads them from the file
+/// none is named): preload builds every variant of both matrices; file loads them from the file
 /// named by the environment variable `PQZ_POOL_CIRCUIT_FILE` (its keccak256 pinned per set in the library; a set without a pin refuses before it opens the path); on-demand and off
 /// make nothing here. Called by op 15 ([`crate::selftest::pool_digest`], the node plugin's start-up probe), so a node
 /// holds them before any priced call. `Err(NodeFault)` if they could not be made: the pool verify then refuses every
@@ -119,7 +133,7 @@ pub fn verify(_op: u8, _stmt: &[u8], _proof: &[u8]) -> Result<bool, NodeFault> {
 }
 
 /// `max_proof_len` of the relation named by `(op, opTag)` over the matrix of the pool id `psid` (Q4); `None` for a
-/// pair that names no pool relation or an id that is not one of this set's pool ids
+/// pair that names no pool relation or an id that does not serve `op`: op 17 has the tax pool ids, every other op the pool ids
 pub fn max_proof_len(op: u8, op_tag: &Word, psid: &Word) -> Option<usize> {
     bound(op, op_tag, psid)
 }
@@ -127,6 +141,9 @@ pub fn max_proof_len(op: u8, op_tag: &Word, psid: &Word) -> Option<usize> {
 #[cfg(feature = "pqzh")]
 fn bound(op: u8, op_tag: &Word, psid: &Word) -> Option<usize> {
     let (n, f) = pqz_stmt::pool::from_op_tag(op, op_tag)?;
+    if !pqz_stmt::pool::id_serves(op, psid) {
+        return None;
+    }
     let m = pqzh_ligero::pool::rel::matrix(psid)?;
     Some(pqzh_ligero::pool::max_proof_len(n, f, m))
 }
@@ -218,7 +235,6 @@ mod host_tests {
     use super::*;
     use crate::ProveError::Pqzh;
     use pqz_stmt::pool::{Flags, PoolName};
-    use pqzh_ligero::pool::{fixture, PoolMatrix};
 
     type Source = fn(&mut [u8; 32]) -> Result<(), ()>;
 
@@ -226,15 +242,21 @@ mod host_tests {
         getrandom::getrandom(b).map_err(|_| ())
     }
 
-    /// RAGEQUIT-PUB's honest fixture through [`prove_host`]: the answer, a proof verified first, and the source's calls
-    fn run(source: Source) -> (Result<Vec<u8>, crate::ProveError>, usize) {
+    type Ran = (Result<Vec<u8>, crate::ProveError>, usize);
+
+    fn run(source: Source) -> Ran {
+        run_of(PoolName::RagequitPub, source)
+    }
+
+    /// a name's honest fixture through [`prove_host`]: the answer, a proof verified first, and the source's calls
+    fn run_of(n: PoolName, source: Source) -> Ran {
         let f = Flags {
             a: false,
             c: false,
             l: false,
             u: false,
         };
-        let x = fixture::honest(PoolName::RagequitPub, f, PoolMatrix::Mds);
+        let x = fixture::honest(n, f, PoolMatrix::Mds);
         let (stmt, mut calls) = (x.bytes(), 0);
         let r = prove_host(x.op, &stmt, &x.wit, |b| {
             calls += 1;
@@ -256,6 +278,15 @@ mod host_tests {
         assert_eq!(run(written), (Err(Pqzh(HOST_RANDOMNESS_FAILED)), 1));
         assert_eq!(run(|_| Err(())).0, Err(Pqzh(HOST_RANDOMNESS_FAILED)));
         assert!(run(good).0.is_ok(), "the control");
+    }
+
+    /// op 17 takes the host's randomness by the same rules
+    #[test]
+    fn pool_tax_host_randomness() {
+        let run = |s| run_of(PoolName::NoteOutTax, s);
+        assert!(run(good).0.is_ok(), "the control");
+        assert_eq!(run(|_| Err(())), (Err(Pqzh(HOST_RANDOMNESS_FAILED)), 1));
+        assert_eq!(run(|_| Ok(())), (Err(Pqzh(HOST_RANDOMNESS_ZERO)), 1));
     }
 
     /// success without a write is refused; one non-zero byte anywhere is not all zero

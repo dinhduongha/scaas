@@ -41,7 +41,7 @@ mod custody;
 mod delivery;
 mod deposit;
 mod hidden;
-mod issue;
+use super::issue;
 mod kept;
 mod ragequit;
 mod recover;
@@ -49,10 +49,7 @@ mod scan;
 mod signed;
 mod view;
 mod withdraw;
-pub use custody::{
-    custody_check, CustodyAsked, CustodyAttestation, CustodyAttested, CustodyMember, CustodyRecord,
-    CustodyShown, CustodyVerdict,
-};
+pub use custody::{custody_check, CustodyAsked, CustodyRecord, CustodyShown, CustodyVerdict};
 #[cfg(feature = "vectors")]
 pub use delivery::{
     vectors_creator_memo_open, vectors_creator_memo_seal, vectors_delivery_aad,
@@ -66,7 +63,6 @@ pub use deposit::{
 #[cfg(feature = "vectors")]
 pub use hidden::vectors_deposit_hidden_row;
 pub use hidden::{DepositBytes, HiddenDeposit, HiddenDepositArgs};
-pub use issue::RequestShown;
 #[cfg(feature = "vectors")]
 pub use kept::{vectors_box_key_aad, vectors_pool_entry_parses, vectors_record_key_aad};
 pub use kept::{
@@ -240,6 +236,54 @@ pub struct ZetherPoolSpend {
     secret: Handle,
 }
 
+/// The Zether handle as the issuance check's issuer (`issue.rs`, one for both families): family 1, `a_k` 32 B.
+impl issue::Issuer for ZetherPoolSpend {
+    fn pool(&self) -> (Word, Word, [u8; 20]) {
+        (self.ua, self.chain_uid, self.token)
+    }
+    fn family(&self) -> u8 {
+        1
+    }
+    fn kem_pk(&self, version: u64) -> Result<Vec<u8>> {
+        Ok(super::kem::payment_kem_key_of(&self.secret, self.ua, 1, version)?.kem_pk())
+    }
+    fn addr(&self, version: u64, k: u32) -> Result<Vec<u8>> {
+        Ok(self.address(version, k)?.to_vec())
+    }
+    fn one_wallet(&self, key: &super::UaKey) -> Result<()> {
+        self.same_wallet(key)
+    }
+    fn own_seed_address(
+        &self,
+        key: &super::UaKey,
+        version: u64,
+        k: u32,
+    ) -> Result<Option<Vec<u8>>> {
+        own_seed_address(key, (self.ua, self.chain_uid, self.token), version, k)
+    }
+}
+
+/// The address the seed of `key`'s wallet derives for the pool `(ua, chainUid, token)` at `(version, k)` (owner ruling
+/// 2026-12-23: a published request's address compared with the signing wallet's own); `None` for a store with no seed.
+pub(crate) fn own_seed_address(
+    key: &super::UaKey,
+    (ua, chain_uid, token): (Word, Word, [u8; 20]),
+    version: u64,
+    k: u32,
+) -> Result<Option<Vec<u8>>> {
+    // a wallet locked meanwhile: the key's own refusal
+    let revoked = |e| match e {
+        Error::WalletLocked => Error::KeyRevoked,
+        e => e,
+    };
+    let store = key.secret_store();
+    if !store.has_seed().map_err(revoked)? {
+        return Ok(None);
+    }
+    let h = derive(store, ua, chain_uid, token).map_err(revoked)?;
+    Ok(Some(h.address(version, k)?.to_vec()))
+}
+
 impl ZetherPoolSpend {
     pub fn ua(&self) -> Word {
         self.ua
@@ -254,10 +298,7 @@ impl ZetherPoolSpend {
     /// Review cx-F-1 (ZAP-0053, ZAP-0074): `key`, a wallet key, is of this handle's wallet (its store); `Argument`
     /// otherwise. An external key (no store) passes: its binding to this wallet is the caller's.
     pub(crate) fn same_wallet(&self, key: &dyn super::Signer) -> Result<()> {
-        match key.wallet_store() {
-            Some(s) if s != self.secret.store_id() => Err(Error::Argument),
-            _ => Ok(()),
-        }
+        super::one_store(self.secret.store_id(), key.wallet_store())
     }
 
     /// `f` over `poolSeed` under the store's guard: `KeyRevoked` once the wallet was locked.

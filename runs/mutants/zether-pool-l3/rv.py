@@ -5,6 +5,8 @@ _DEP = f"{UA}/src/wallet/pool/deposit.rs"
 _HID = f"{UA}/src/wallet/pool/hidden.rs"
 _SCAN = f"{UA}/src/wallet/pool/scan.rs"
 _CUS = f"{UA}/src/wallet/pool/custody.rs"
+# the check of both pool families (pqz-pool L3 Task 9)
+_CUSR = f"{UA}/src/wallet/pool/custody_rule.rs"
 _DEL = f"{UA}/src/wallet/pool/delivery.rs"
 _RQ = f"{UA}/src/wallet/pool/ragequit.rs"
 _EXIT = ua_test("--features zether,vectors,fam-evm --test zether_pool_ragequit_exit creator_line")
@@ -106,20 +108,20 @@ TASKS["rv"] = [
     (
         "E5-member-from-callers-list",
         # the check moved into custody_check (review E-5's free door), which the signing path calls
-        [(_CUS, "    if !msig_ids(msig, first, current)?.contains(&m.id) {", "    if false {")],
+        [(_CUSR, "    if !msig_ids(msig, of.first, of.current)?.contains(&m.id) {", "    if false {")],
         _DEPT,
         "an outsider in the members as read",
     ),
     # cx-F-1 (ZAP-0053, ZAP-0074): a wallet key signs only for a spend handle of its own wallet
     (
         "cxF1-deposit-key-of-another-wallet",
-        [(_POOL, "            Some(s) if s != self.secret.store_id() => Err(Error::Argument),", "            Some(s) if s != self.secret.store_id() && false => Err(Error::Argument),")],
+        [(_POOL, "        super::one_store(self.secret.store_id(), key.wallet_store())\n", "        super::one_store(self.secret.store_id(), key.wallet_store().filter(|_| false))\n")],
         _SEED,
         "UA key: another wallet's handle",
     ),
     (
         "cxF1-hidden-key-of-another-wallet",
-        [(_HID, "        if zkey.store_id() != self.secret.store_id() {", "        if false {")],
+        [(_HID, "        crate::wallet::one_store(self.secret.store_id(), Some(zkey.store_id()))?;\n", "")],
         _HSEED,
         "another wallet's handle",
     ),
@@ -689,7 +691,7 @@ _CUST = "--features zether,vectors,fam-evm --test zether_pool_custody"
 TASKS["rv"] += [
     (
         "E5-check-member-from-callers-list",
-        [(_CUS, "    if !msig_ids(msig, first, current)?.contains(&m.id) {", "    if false {")],
+        [(_CUSR, "    if !msig_ids(msig, of.first, of.current)?.contains(&m.id) {", "    if false {")],
         ua_test(f"{_CUST} cosigner_check_rows"),
         "outsider-in-the-members-read",
     ),
@@ -701,7 +703,7 @@ TASKS["rv"] += [
     ),
     (
         "E5-current-structure-ignored",
-        [(_CUS, "        Some((s, en, v)) if v != 0 => (s, en),", "        Some((s, en, v)) if v != 0 && false => (s, en),")],
+        [(_CUSR, "        Some((s, en, v)) if v != 0 => (s, en),", "        Some((s, en, v)) if v != 0 && false => (s, en),")],
         ua_test(f"{_CUST} cosigner_check_rows"),
         "role1/C-not-in-the-current-structure",
     ),
@@ -790,7 +792,7 @@ TASKS["rv"] += [
     ),
     (
         "RR1-5-rs-enabled-ignored",
-        [(_CUS, "        .filter(|(_, i)| slot_enabled(&enabled, *i))", "        .filter(|(_, i)| true || slot_enabled(&enabled, *i))")],
+        [(_CUSR, "        .filter(|(_, i)| slot_enabled(&enabled, *i))", "        .filter(|(_, i)| true || slot_enabled(&enabled, *i))")],
         ua_test(f"{_CUST} door_check_rows"),
         "role1/C-disabled-in-the-current-structure",
     ),
@@ -864,7 +866,8 @@ TASKS["rv"] += [
     # FR1-6 (ARCH-POS-0023): a run of named mutants adds its batch to the record
     (
         "FR1-6-subset-replaces",
-        [("runs/mutants_lib.py", '(out.read_text() if only and out.exists() else "")', '""')],
+        # anchored to `run`'s write, the one the test drives (the parallel runner's line has the same text; review D-3)
+        [("runs/mutants_lib.py", '(out.read_text() if only and out.exists() else "") + batch)\n    print(summary)\n    return 0 if counts["killed"] == total and not', '"" + batch)\n    print(summary)\n    return 0 if counts["killed"] == total and not')],
         "python3 -I runs/test_mutants_lib.py",
         "a subset run replaced the record",
     ),

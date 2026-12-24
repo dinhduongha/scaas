@@ -7,7 +7,7 @@ RULE = "tax.rule.test.js"
 _order = '  "payee",\n  "taxAccount",\n'
 _width = '  if ([n, t, f, p].some((x) => x >= W64)) return "AMOUNT_RANGE";\n'
 _sum = '  if (total >= W64) return "AMOUNT_RANGE";\n'
-_last = "  return null;\n}\n\n/** The token's answer"
+_last = "  return null;\n}\n\n/** The pool route's answer"
 
 TASKS["A1"] = [
     (

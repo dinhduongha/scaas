@@ -1140,7 +1140,14 @@ void main() {
       }
       final ta = twin['attestation'];
       final shown = {'msig': sc['msig'], 'member': ta['message']['member'], 'role': role};
-      final (st, got) = await spendCmd(s, 'poolCustodyAttest', {'record': rec, 'shown': shown}, h);
+      // the decoded record first (shown without its record signs nothing), then the attestation over it (Codex P4-3)
+      var (st, got) = await spendCmd(s, 'poolCustodyAttest', {'record': rec, 'shown': shown}, h);
+      if (st == '') {
+        (st, got) = await spendCmd(s, 'poolCustodyAttest', {
+          'record': rec,
+          'shown': {...shown, 'record': got?['record']},
+        }, h);
+      }
       if (r['outcome'] == 'Argument') {
         eq([st, got], ['UAArgument', null], name);
         continue;
@@ -1250,7 +1257,7 @@ void main() {
     final aK = D['seeds'][0]['versions'][0]['addresses'][0]['a'];
     final pk = D['paymentKem'][0]['versions'];
     final hashes = [hx(keccak(bytes(pk[0]['kemPk']))), hx(keccak(bytes(pk[1]['kemPk'])))];
-    count(s['rows'], 19, 'published rows');
+    count(s['rows'], 23, 'published rows');
     for (final r in s['rows'] as List) {
       final name = r['name'] as String;
       final body = merge(pick(r, ['words', 'code', 'payee', 'seq', 'agreed']), {

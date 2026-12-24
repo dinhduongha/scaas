@@ -7,7 +7,8 @@ use pqz_ffi::pqzl::{self, EncMulti, PK_BYTES};
 use pqz_ffi::selftest::digits;
 use pqz_ffi::stmt::Q;
 use pqz_ffi::tax::{
-    fingerprint_hook, open_opening_hook, opening_inputs, Built, Opening, Party, Payment,
+    fingerprint_hook, hooks, open_opening_hook, opening_inputs, Built, Opening, Party, Payment,
+    Source,
 };
 use pqz_ffi::tax_enc::{grp_seed, Leg};
 use shake::{ExtendableOutput, Shake256, Update, XofReader};
@@ -79,8 +80,10 @@ impl In {
             chain_uid: &self.chain,
             token: &self.token,
             split: self.form.0,
-            pk_f: &self.pk_f,
-            d_f: self.d_f,
+            source: Source::Balance {
+                pk_f: &self.pk_f,
+                d_f: self.d_f,
+            },
             legs: &legs,
             auditor: self.form.2.then(|| p(3)),
             pay_id: &self.pay_id,
@@ -177,6 +180,31 @@ fn guard_seals_whole_payment() {
             let open = |k: usize| i.with(|p| open_opening_hook(&i.kem_seed[k], p, &a.enc, o));
             assert_eq!(open(who), Some(seed), "{form:?} {:?} {}", o.role, o.leg);
             assert_eq!(open((who + 1) % 4), None, "another reader's KEM key");
+            // the same bytes from the specification's formulas: the coins of this payment's own group seed, every field of
+            // the aad (Fable X-1, Opus OC-1)
+            let (r, c) = ([o.role as u8, o.leg], &a.enc);
+            let vs = match (o.role, o.leg) {
+                (Role::Recipient, j) => &c.v[j as usize..j as usize + 1],
+                (Role::Auditor, 1) => &c.v_a[..2],
+                (Role::Auditor, _) => &c.v_a[2..],
+            };
+            let mut cts = pack(&c.groups[g as usize - 1].u[..]);
+            cts.extend(vs.iter().flat_map(|v| pack(v)));
+            let mut aad = i.chain.to_vec();
+            aad.extend(i.token);
+            aad.extend(i.ua[who]);
+            aad.extend(i.kv[who].to_be_bytes());
+            aad.extend(keccak(&[&cts]));
+            let mut h = Shake256::default();
+            h.update(b"SCAAS-PQZ-OPEN-TAX-COINS-V1");
+            h.update(&seed);
+            h.update(&r);
+            h.update(&keccak(&[&i.kem[who]]));
+            let mut coins = [0; 64];
+            h.finalize_xof().read(&mut coins);
+            let info = [&b"SCAAS-PQZ-OPEN-TAX-KEK-V1"[..], &r].concat();
+            let want = hooks::seal_raw(&i.kem[who], &coins, &info, &seed, &aad);
+            assert_eq!(Some(&o.bytes), want.as_ref(), "{form:?} {r:?}: the bytes");
         }
     }
 }
@@ -293,43 +321,98 @@ fn guard_refuses_reused_seed() {
     );
 }
 
+/// The fingerprint's bytes, written again from its definition, up to and with `payId`.
+fn fp_bytes(i: &In, c: &EncMulti, pay_id: &[u8; 32]) -> Vec<u8> {
+    let (s, f, a) = i.form;
+    let mut b = b"SCAAS-PQZ-SEAL-GUARD-TAX-V1".to_vec();
+    b.extend(i.chain);
+    b.extend(i.token);
+    b.extend([s as u8, f as u8, a as u8]);
+    if s {
+        b.extend(pack(&c.groups.last().expect("the sender's group").u[..]));
+    }
+    b.extend(pack(&c.v_f));
+    b.extend(pack(&c.groups[0].u[..]));
+    if f {
+        b.extend(pack(&c.groups[1].u[..]));
+    }
+    let party = |k: usize| {
+        let mut p = i.ua[k].to_vec();
+        p.extend(keccak(&[&i.pk[k][..]]));
+        p.extend(i.kv[k].to_be_bytes());
+        p.extend(s.then(|| keccak(&[&i.kem[k]])).into_iter().flatten());
+        p
+    };
+    for j in 0..2 + f as usize {
+        b.extend(party(j));
+        b.extend(pack(&c.v[j]));
+        b.extend(a.then(|| pack(&c.v_a[j])).into_iter().flatten());
+    }
+    b.extend(a.then(|| party(3)).into_iter().flatten());
+    b.extend(pay_id);
+    b
+}
+
 /// The fingerprint, written again from its definition, in every form.
 #[test]
 fn guard_fingerprint_bytes() {
     for form in forms() {
-        let (i, (s, f, a)) = (In::form(form), form);
+        let i = In::form(form);
         let c = i.enc();
-        let mut b = b"SCAAS-PQZ-SEAL-GUARD-TAX-V1".to_vec();
-        b.extend(i.chain);
-        b.extend(i.token);
-        b.extend([s as u8, f as u8, a as u8]);
-        if s {
-            b.extend(pack(&c.groups.last().expect("the sender's group").u[..]));
-        }
-        b.extend(pack(&c.v_f));
-        b.extend(pack(&c.groups[0].u[..]));
-        if f {
-            b.extend(pack(&c.groups[1].u[..]));
-        }
-        let party = |k: usize| {
-            let mut p = i.ua[k].to_vec();
-            p.extend(keccak(&[&i.pk[k][..]]));
-            p.extend(i.kv[k].to_be_bytes());
-            p.extend(s.then(|| keccak(&[&i.kem[k]])).into_iter().flatten());
-            p
-        };
-        for j in 0..2 + f as usize {
-            b.extend(party(j));
-            b.extend(pack(&c.v[j]));
-            b.extend(a.then(|| pack(&c.v_a[j])).into_iter().flatten());
-        }
-        b.extend(a.then(|| party(3)).into_iter().flatten());
-        b.extend(i.pay_id);
         assert_eq!(
             i.with(|p| fingerprint_hook(p, &c)),
-            keccak(&[&b]),
+            keccak(&[&fp_bytes(&i, &c, &i.pay_id)]),
             "{form:?}"
         );
+    }
+}
+
+/// The same with a reference (fourth review X1-3): with `S = 1` its plaintext's hash once, the sealed reference's; with `S = 0`
+/// after each envelope in role order its role, UA, version and KEM key's hash, then the plaintext's hash.
+#[test]
+fn guard_fingerprint_bytes_with_a_reference() {
+    use pqz_ffi::tax::{EnvelopeTo, Reference};
+    let r = Reference {
+        salt: [0x31; 32],
+        pay_no: [0x32; 32],
+    };
+    let pay_id = r.pay_id();
+    let plain = keccak(&[&[&r.salt[..], &r.pay_no].concat()]);
+    for form in [
+        (true, true, true),
+        (false, true, true),
+        (false, false, false),
+    ] {
+        let i = In::form(form);
+        let c = i.enc();
+        let envs = [(0u8, 7u64), (1, 8)].map(|(role, kem_version)| EnvelopeTo {
+            role,
+            ua: &i.ua[role as usize],
+            kem_version,
+            kem_pk: &i.kem[role as usize],
+        });
+        let envs: &[EnvelopeTo] = if form.0 { &[] } else { &envs };
+        let mut b = fp_bytes(&i, &c, &pay_id);
+        if form.0 {
+            b.extend(plain);
+        }
+        for e in envs {
+            b.push(e.role);
+            b.extend(e.ua);
+            b.extend(e.kem_version.to_be_bytes());
+            b.extend(keccak(&[e.kem_pk]));
+            b.extend(plain);
+        }
+        let got = i.with(|p| {
+            let q = Payment {
+                pay_id: &pay_id,
+                reference: Some(r),
+                envelopes: envs,
+                ..*p
+            };
+            fingerprint_hook(&q, &c)
+        });
+        assert_eq!(got, keccak(&[&b]), "{form:?}");
     }
 }
 
@@ -380,8 +463,21 @@ fn guard_fingerprint_is_the_sealers() {
     assert!(i.build(&mut s).is_ok(), "the seed was not recorded");
 }
 
+/// A third leg whose UA is 0: the block's `feePayee = 0` says there is no fee leg, so no statement could carry the build.
+#[test]
+fn a_fee_leg_without_a_ua_is_refused() {
+    for form in [(false, true, false), (true, true, true)] {
+        let i = In::form(form);
+        let (mut s, mut bad) = (Sealer::new(), i.clone());
+        bad.ua[2] = [0; 32];
+        assert_eq!(err(bad.build(&mut s)), Some(SealError::Refused), "{form:?}");
+        assert!(i.build(&mut s).is_ok(), "the control: the seed stayed free");
+    }
+}
+
 #[test]
 fn guard_full_refuses() {
+    assert_eq!(SEALER_CAP, 4096, "PTX-0022");
     let i = In::form((false, false, false));
     let mut s = Sealer::new();
     let build = |s: &mut Sealer, n: usize| {
@@ -397,7 +493,7 @@ fn guard_full_refuses() {
         Some(SealError::Full),
         "one seed more"
     );
-    for n in [0, SEALER_CAP / 2, SEALER_CAP - 1] {
+    for n in 0..SEALER_CAP {
         assert!(build(&mut s, n).is_ok(), "a recorded payment, {n}");
     }
 }
@@ -406,7 +502,9 @@ fn guard_full_refuses() {
 #[test]
 fn guard_shared_with_single_transfer() {
     let i = base();
-    let x = enc_split(&i.pk_f, i.d_f, &i.ua[0], &i.pk[0], i.d[0], None, &SEED).expect("op 1");
+    let x = enc_split(&i.pk_f, i.d_f, &i.ua[0], &i.pk[0], i.d[0], None, &SEED)
+        .expect("no fault")
+        .expect("op 1");
     let credit = Credit {
         chain_uid: &i.chain,
         token: &i.token,

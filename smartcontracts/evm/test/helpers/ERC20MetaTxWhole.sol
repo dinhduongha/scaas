@@ -10,6 +10,7 @@ import "../../src/confidential/IConfidentialToken.sol";
 import "../../src/factory/IFactoryToken.sol";
 import "../../src/governance/IGovernance.sol";
 import "../../src/metatx/ERC20MetaTx.sol";
+import "../../src/pqz/IPqzTaxedPayment.sol";
 import "../../src/pqz/IPqzToken.sol";
 import "../../src/pqz/PqzWrappedLib.sol";
 import "../../src/pqz/pool/PqzPoolTypes.sol";

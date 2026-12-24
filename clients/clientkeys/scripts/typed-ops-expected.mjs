@@ -105,6 +105,50 @@ const zTaxPay = (t) => [
   t.envelopeTax,
   t.kemVersionTax,
 ];
+// PTX-0031, `PqzPayWithTaxArgs` in the struct's order; the five openings last
+const pqzArgsTax = (a) => [
+  a.p,
+  a.validUntilBlock,
+  a.shieldIn,
+  a.fromUA,
+  a.keyVersion,
+  a.beneficiaryUA,
+  a.salt,
+  a.ownTag,
+  a.vFrom,
+  a.uFrom,
+  a.sealedMemo,
+  a.payee,
+  a.taxAccount,
+  a.feePayee,
+  a.taxClass,
+  a.taxRateLo,
+  a.taxFloor,
+  a.taxRateHi,
+  a.taxCap,
+  a.minAmt,
+  a.feeRateLo,
+  a.feeFloor,
+  a.payId,
+  a.envelopePayee,
+  a.kemVersionPayee,
+  a.envelopeTax,
+  a.kemVersionTax,
+  a.sealedRef,
+  a.uPay,
+  a.vNet,
+  a.vTax,
+  a.vNetAuditor,
+  a.vTaxAuditor,
+  a.uFee,
+  a.vFee,
+  a.vFeeAuditor,
+  ...[a.openingPayee, a.openingTax, a.openingAuditor, a.openingFeePayee, a.openingFeeAuditor].map((o) => [
+    o.mlkemCt,
+    o.x25519Eph,
+    o.sealedSeed,
+  ]),
+];
 const envTuple = (e) => [e.registry, e.smartKeyAccountImpl, e.hedera, e.deps, e.params, e.libs, e.libCodeHashes];
 const uw = (u) => [u.underlying, u.recipient, u.amount, u.minOut];
 const uaTuple = (s) => [
@@ -122,6 +166,7 @@ const VERDICT = new Set([
   "PqzUnshield",
   "PqzUnshieldUnwrap",
   "PqzPoolDepositHidden",
+  "PqzPayWithTax",
 ]);
 const verdictTuple = ({ pqzVerdict: v, sig }) => [
   [v.token, v.chainId, v.proofSystemId, v.statementHash, v.proofHash, v.pqzVerifierEpoch, v.validUntil],
@@ -141,6 +186,7 @@ const CONF = {
     uaTuple(x.pqzAuth),
     m.accHint,
   ],
+  PqzPayWithTax: (m, x) => [pqzArgsTax(m.args), m.proof, uaTuple(x.pqzAuth), m.accHint],
   PqzTransfer: (m, x) => [pqzArgsMulti(m.args), m.proof, uaTuple(x.pqzAuth), m.accHint],
   PqzTransferCompact: (m, x) => [pqzArgsMulti(m.args), m.proof, uaTuple(x.pqzAuth), m.accHint],
   PqzUnshield: (m, x) => [pqzBurn(m.args), [m.amount, m.recipient], m.proof, uaTuple(x.pqzAuth), m.accHint],

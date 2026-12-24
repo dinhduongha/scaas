@@ -219,7 +219,7 @@ fn precompile(input: &[u8]) -> (&'static str, String) {
             rname(r)
         }
         Ok(inp) => {
-            if inp.stmt.proof_system_id() == Some(&PQZL_ID) {
+            if [Some(&PQZL_ID), Some(&st::tax::PQZL_TAX_ID)].contains(&inp.stmt.proof_system_id()) {
                 let g = pqzl::verify_generic(inp.op, inp.stmt_bytes, inp.proof)
                     .expect("generic verify");
                 assert_eq!(
@@ -234,14 +234,22 @@ fn precompile(input: &[u8]) -> (&'static str, String) {
     (res, reason)
 }
 
-/// pqz-offchain's `verify_offchain` (the off-chain verifier's entry, three-key spec K3-0004: PQZL_SPLIT_ID too), the same
+/// pqz-offchain's `verify_offchain` (the off-chain verifier's entry, three-key spec K3-0004: PQZL_SPLIT_ID and op 16's two ids too), the same
 /// steps: that crate depends on pqz-ffi, so this binary cannot call it (vectors/replay_wasm.mjs runs the crate itself)
 fn offchain(input: &[u8]) -> Result<bool, pqz_ffi::NodeFault> {
     let Ok(d) = pqz_ffi::decode(input) else {
         return Ok(false);
     };
     match d.stmt.proof_system_id() {
-        Some(id) if *id == PQZL_ID || *id == st::PQZL_SPLIT_ID => {
+        Some(id)
+            if [
+                PQZL_ID,
+                st::PQZL_SPLIT_ID,
+                st::tax::PQZL_TAX_ID,
+                st::tax::PQZL_TAX_SPLIT_ID,
+            ]
+            .contains(id) =>
+        {
             pqzl::verify_fast(d.op, d.stmt_bytes, d.proof)
         }
         Some(id) if *id == PQZH_ID => pqz_ffi::pqzh::verify(d.op, d.stmt_bytes, d.proof),
@@ -252,6 +260,7 @@ fn offchain(input: &[u8]) -> Result<bool, pqz_ffi::NodeFault> {
 fn rname(r: Reject) -> String {
     match r {
         Reject::MustBeZero(f) => format!("MustBeZero({f})"),
+        Reject::TaxWord(f) => format!("TaxWord({f})"),
         r => format!("{r:?}"),
     }
 }
@@ -1070,6 +1079,32 @@ fn opening_file() -> (String, String) {
             }
         }
     }
+    // MOK-0002: the held key's opening KEM seeds, from the group's seed32 under the two held labels; each pairwise distinct
+    // and distinct from the single-key derivation of the same inputs (that derivation from the same bytes as its ikm)
+    let (seed32, group) = ([0x5D; 32], [0x6A; 32]);
+    let mut held = vec![];
+    let mut seen = std::collections::BTreeSet::new();
+    for chain in &chains {
+        for token in &tokens {
+            for v in [0u64, 1] {
+                let s = op::held_kem_seed(&seed32, &group, chain, token.as_ref(), v);
+                let wide: [u8; 64] = [seed32, seed32].concat().try_into().expect("64 bytes");
+                let single = op::open_kem_seed(&wide, &group, chain, token.as_ref(), v);
+                assert!(
+                    seen.insert(s) && seen.insert(single),
+                    "MOK-0002: two equal seeds"
+                );
+                held.push(o(vec![
+                    ("ua", hx(&group)),
+                    ("chainUid", hx(chain)),
+                    ("token", token.map_or(hx(&[]), |t| hx(&t))),
+                    ("version", J::from(v)),
+                    ("openKemSeed", hx(&s)),
+                    ("kemPk_keccak", hx(&keccak(&[&op::open_kem_pk(&s)]))),
+                ]));
+            }
+        }
+    }
     let (kf, kt, ka) = (keygen(SEED_F), keygen(SEED_T), keygen(SEED_A));
     let pk = |k: &Key| -> [u8; pqzl::PK_BYTES] { k.pk[..].try_into().expect("pk length") };
     let (pk_f, pk_t, pk_a) = (pk(&kf), pk(&kt), pk(&ka));
@@ -1093,6 +1128,7 @@ fn opening_file() -> (String, String) {
                 aud.then_some(&pk_a),
                 &seed_enc,
             )
+            .expect("no fault")
             .expect("enc_split");
             let to = Party {
                 ua: &[0x11; 32],
@@ -1187,7 +1223,9 @@ fn opening_file() -> (String, String) {
          coefficient, big-endian; CTR-PQZ-40); chainUid 0xC1.., token 0x70.., recipient 0x11.., auditor 0xA0.., key version 0, the readers' \
          opening KEM keys from bip39 seed 0x4D.. (offchain-shared, version 0). openKemSeeds: HKDF-SHA256(bip39 seed, \
          scaas.ua.kem.v1, scaas.kem.pqz-opening.1 || ua || chainUid || be64(v)) for an empty token (offchain-shared), \
-         scaas.kem.pqz-opening-token.1 || ua || chainUid || token || be64(v) otherwise, 96 B. rejects (review 3w-delta \
+         scaas.kem.pqz-opening-token.1 || ua || chainUid || token || be64(v) otherwise, 96 B. heldKemSeeds (an msig's held \
+         key, spec 2026-12-23-pqz-msig-opening-keys MOK-0002): the same with ikm = held_seed32 and the labels \
+         scaas.kem.pqz-opening-held.1 (no token) and scaas.kem.pqz-opening-held-token.1, ua the group's. rejects (review 3w-delta \
          U2-2): one-change edits of the audited row's credit, field (to.opening, auditor.opening, to.kemPk) = value, \
          with pqz-ffi's native outcomes of check_recipient (skip / accepted:<digits>) and check_auditor (read:<digits> / \
          recipient-unreadable / unreadable); open: none = the edited opening opens to nothing for its reader (its \
@@ -1197,7 +1235,12 @@ fn opening_file() -> (String, String) {
          edited credit's aad_t, under which the honest O_t opens to nothing), auditor.pk. handle: Input = a key handle \
          refuses the row's malformed auditor key of an audited leg before the check, never a skip (core-l0 F-1, A-3); the \
          auditor.pk rows are handle rows only (no native outcome: pqz-ffi takes the PK by its length).",
-        vec![("bip39_seed", hx(&bip39)), ("openKemSeeds", J::A(seeds)), ("rows", J::A(rows)), ("rejects", J::A(rejects))],
+        vec![
+            ("bip39_seed", hx(&bip39)),
+            ("openKemSeeds", J::A(seeds)),
+            ("held_seed32", hx(&seed32)),
+            ("heldKemSeeds", J::A(held)),
+            ("rows", J::A(rows)), ("rejects", J::A(rejects)), ("tax", tax_opening_rows())],
     )
 }
 
@@ -1672,6 +1715,468 @@ fn split_negatives(
     v
 }
 
+// ---------------------------------------------------------------- op 16, R_TX_TAX (spec 2026-12-22-pqz-taxed-payment)
+const TAX_BLOCK_NAMES: [&str; 12] = [
+    "payee",
+    "taxAccount",
+    "feePayee",
+    "taxRateLo",
+    "taxFloor",
+    "taxRateHi",
+    "taxCap",
+    "minAmt",
+    "feeRateLo",
+    "feeFloor",
+    "payId",
+    "envHash",
+];
+
+/// A form's honest input: the case name, `(S, F, A)`, the statement and the proof.
+type TaxBase = (String, (bool, bool, bool), Vec<u8>, Vec<u8>);
+
+fn tax_id_name(split: bool) -> &'static str {
+    ["pqzl_tax", "pqzl_tax_split"][split as usize]
+}
+
+/// proof_pqzl_tax.json: the eight forms of R_TX_TAX, statement, witness and proof.
+fn tax_file() -> ((String, String), Vec<TaxBase>) {
+    use pqz_ffi::fixture as fx;
+    let (mut rows, mut bases) = (Vec::new(), Vec::new());
+    for split in [false, true] {
+        for c in fx::tax_cases(split).expect("the taxed cases") {
+            let (s, f, a) = c.form;
+            let name = format!("S{}F{}A{}", s as u8, f as u8, a as u8);
+            let id = if s {
+                st::tax::PQZL_TAX_SPLIT_ID
+            } else {
+                st::tax::PQZL_TAX_ID
+            };
+            let rnd = [0xA0 + rows.len() as u8; 32];
+            let op = st::tax::OP_TRANSFER_TAX;
+            let p = prove(&id, op, &c.stmt, &c.wit, &rnd);
+            assert_eq!(
+                p,
+                prove(&id, op, &c.stmt, &c.wit, &rnd),
+                "{name}: not deterministic"
+            );
+            let inp = st::input(op, &c.stmt, &p);
+            assert_eq!(offchain(&inp), Ok(true), "{name}: off-chain");
+            assert!(
+                pqzl::verify_generic(op, &c.stmt, &p).expect("verify_generic"),
+                "{name}: generic"
+            );
+            let served = precompile(&inp).0;
+            assert_eq!(served, if s { "0" } else { "1" }, "{name}: precompile");
+            eprintln!("pqzl_tax {name} proof {:6} B", p.len());
+            let word = |i: usize| hx(&c.stmt[32 * i..32 * i + 32]);
+            let mut kv = vec![
+                ("case", J::from(name.as_str())),
+                ("op", J::from(op)),
+                ("id", J::from(tax_id_name(s))),
+                ("split", J::from(s as u8)),
+                ("feeLeg", J::from(f as u8)),
+                ("auditorOn", J::from(a as u8)),
+                ("pk_f", hx(&fx::TAX_SEEDS[0])),
+                (
+                    "leg_keys",
+                    J::A(
+                        fx::TAX_SEEDS[1..3 + f as usize]
+                            .iter()
+                            .map(|k| hx(k))
+                            .collect(),
+                    ),
+                ),
+            ];
+            if a {
+                kv.push(("pk_a", hx(&fx::TAX_SEEDS[4])));
+            }
+            kv.extend([
+                ("sigma_seed_enc", hx(&fx::TAX_SIGMA_SEED)),
+                ("balance", J::from(fx::BALANCE)),
+                ("seed_enc", hx(&fx::tax_seed_enc(c.form))),
+                ("amounts", nums(&fx::TAX_AMOUNTS[..2 + f as usize])),
+                (
+                    "header",
+                    o(HNAMES
+                        .iter()
+                        .enumerate()
+                        .map(|(i, n)| (*n, word(i)))
+                        .collect()),
+                ),
+                (
+                    "block",
+                    o(TAX_BLOCK_NAMES
+                        .iter()
+                        .enumerate()
+                        .map(|(i, n)| (*n, word(20 + i)))
+                        .collect()),
+                ),
+                ("memo_key_seed", hx(&fx::MEMO_KEY_SEED)),
+                ("memo", hx(&c.memo)),
+                ("stmt", hx(&c.stmt)),
+                ("stmt_keccak", hx(&keccak(&[&c.stmt]))),
+                ("wit", hx(&c.wit)),
+                ("wit_keccak", hx(&keccak(&[&c.wit]))),
+                ("rnd32", hx(&rnd)),
+                ("proof_bytes", J::from(p.len())),
+                ("proof_keccak", hx(&keccak(&[&p]))),
+                ("proof_fnv", J::from(fnv(&p))),
+                ("expect", J::from(true)),
+                ("precompile", J::from(served == "1")),
+                ("proof", hx(&p)),
+            ]);
+            rows.push(o(kv));
+            bases.push((name, c.form, c.stmt, p));
+        }
+    }
+    let f = file(
+        "proof_pqzl_tax.json",
+        "PQZL proofs of the taxed confidential payment R_TX_TAX, op 16 (spec 2026-12-22-pqz-taxed-payment; UNAUDITED): the eight \
+         forms (S, F, A), S an opening token's (id pqzl_tax_split), F the hidden fee leg, A the auditor. stmt = the header (20 \
+         words) || the rule block (12 words, PTX-0001) || pk_f || pk_payee || pk_tax || [pk_fee] || [pk_a] || u || v of the \
+         sender's total (Enc([pk_f], [balance], sigma_seed_enc)) || u_pay || [u_fee] || [u_f] || v_N || v_T || [v_F] || v_f || \
+         [v_aN || v_aT || [v_aF]]. Groups (PTX-0022): with S = 0 the payment group from seed_enc (its legs, v_f, the auditor's \
+         copies), the fee group from seed_enc_1; with S = 1 from seed_grp(1), seed_grp(2) = SHAKE256(SCAAS-PQZ-ENC-TAXGRP-V1 || \
+         seed_enc || be4(g) || (UA || keccak256(pk)) of its legs)[0..32), v_f alone from seed_enc; the auditor's copy of a \
+         group's i-th leg at window i. Keys by KeyGen seed; amounts N, T, [F]; the new balance = balance - fee - their sum. wit: \
+         s_f || e_f || (r || e1) per group || e2 of each leg || of v_f || of each auditor copy || digits of each amount || of \
+         the new balance. memo: CTR-PQZ-23's at two or three legs; the header's memoHash is its keccak256 alone, a stand-in no \
+         relation reads: a token hashes memo || ownTag || [the openings' hash] (CTR-PQZ-34), so take no memoHash from here. With \
+         A the block's payId and envHash are a reference's. Deterministic (fixed rnd32). expect: both PQZL verifiers and the off-chain entry; precompile: its answer (never the split id's).",
+        vec![
+            (
+                "proof_system_ids",
+                o(vec![
+                    ("pqzl_tax", hx(&st::tax::PQZL_TAX_ID)),
+                    ("pqzl_tax_split", hx(&st::tax::PQZL_TAX_SPLIT_ID)),
+                ]),
+            ),
+            ("params", o(vec![("max_proof", J::from(st::MAX_PROOF_PQZL))])),
+            ("rows", J::A(rows)),
+        ],
+    );
+    (f, bases)
+}
+
+/// negative.json `tax_rows`: per form one row per decoder rule (§4.3), per relation row (§4.4) and per bound word.
+fn tax_negatives(bases: &[TaxBase]) -> Vec<(String, usize, Vec<E>)> {
+    let w = |x: u64| st::u64_word(x).to_vec();
+    let mut v = Vec::new();
+    for (i, (case, (split, fee, aud), s, p)) in bases.iter().enumerate() {
+        let (n, pl, h, b) = (
+            s.len(),
+            p.len(),
+            |i: usize| 32 * i,
+            |i: usize| 32 * (20 + i),
+        );
+        let get = |at: usize| {
+            st::word_u64(&s[at..at + 32].try_into().expect("a word")).expect("a number")
+        };
+        let more = |at: usize| vec![E::StmtSet(at, w(get(at) + 1))];
+        let mut add = |name: &str, e: Vec<E>| v.push((format!("{case}: {name}"), i, e));
+        add(
+            "opTag of op 1",
+            vec![E::StmtSet(0, Form::Transfer.op_tag().to_vec())],
+        );
+        add("under op 7", vec![E::Op(7)]);
+        add(
+            "unknown proofSystemId (zero word)",
+            vec![E::StmtSet(32, vec![0; 32])],
+        );
+        add("PQZL proofSystemId", vec![E::StmtSet(32, PQZL_ID.to_vec())]);
+        add(
+            "PQZL split proofSystemId",
+            vec![E::StmtSet(32, st::PQZL_SPLIT_ID.to_vec())],
+        );
+        let other = if *split {
+            st::tax::PQZL_TAX_ID
+        } else {
+            st::tax::PQZL_TAX_SPLIT_ID
+        };
+        add(
+            "the other tax proofSystemId",
+            vec![E::StmtSet(32, other.to_vec())],
+        );
+        add("auditorOn 2", vec![E::StmtSet(h(st::H_AUDITOR_ON), w(2))]);
+        add(
+            "auditorOn flipped",
+            vec![E::StmtSet(h(st::H_AUDITOR_ON), w(!aud as u64))],
+        );
+        add("feePayee flipped", vec![E::StmtSet(b(2), w(!fee as u64))]);
+        add("statement length - 1", vec![E::StmtResize(n - 1)]);
+        add("statement length + 1", vec![E::StmtResize(n + 1)]);
+        add("header cut", vec![E::StmtResize(600)]);
+        for (j, name) in TAX_BLOCK_NAMES.iter().enumerate().skip(3).take(7) {
+            if j >= 8 && !fee {
+                add(
+                    &format!("{name} 1 without a fee payee"),
+                    vec![E::StmtSet(b(j), w(1))],
+                );
+            } else if name.contains("Rate") {
+                add(
+                    &format!("{name} over its range"),
+                    vec![E::StmtSet(b(j), w(st::tax::TAX_PPM + 1))],
+                );
+            } else {
+                add(
+                    &format!("{name} over its range"),
+                    vec![E::StmtSet(b(j) + 23, vec![1])],
+                );
+            }
+        }
+        add("fee 2^64", vec![E::StmtSet(h(st::H_FEE) + 23, vec![1])]);
+        add(
+            "amount 2^64",
+            vec![E::StmtSet(h(st::H_AMOUNT) + 23, vec![1])],
+        );
+        add("salt high half", vec![E::StmtSet(h(st::H_SALT), vec![1])]);
+        add("toUA 1", vec![E::StmtSet(h(st::H_TO), w(1))]);
+        add("amount 1", vec![E::StmtSet(h(st::H_AMOUNT), w(1))]);
+        add("recipient 1", vec![E::StmtSet(h(st::H_RECIPIENT), w(1))]);
+        add(
+            "last coefficient = q",
+            vec![E::StmtSet(n - 8, Q.to_be_bytes().to_vec())],
+        );
+        add("empty proof", vec![E::ProofResize(0)]);
+        add(
+            "MAX_PROOF + 1",
+            vec![E::ProofResize(st::MAX_PROOF_PQZL + 1)],
+        );
+        // one relation row false: the honest amounts sit on each bound
+        add("row L: taxFloor + 1", more(b(4)));
+        add(
+            "row U: taxRateHi - 1",
+            vec![E::StmtSet(b(5), w(get(b(5)) - 1))],
+        );
+        add(
+            "row M: minAmt over N",
+            vec![E::StmtSet(b(7), w(pqz_ffi::fixture::TAX_AMOUNTS[0] + 1))],
+        );
+        if *fee {
+            add("row F: feeFloor + 1", more(b(9)));
+        }
+        add("row 7: fee + 1", more(h(st::H_FEE)));
+        add("payId changed", vec![E::StmtFlip(b(10) + 31, 0)]);
+        add(
+            "memoHash changed",
+            vec![E::StmtFlip(h(st::H_MEMO_HASH) + 31, 0)],
+        );
+        let v_f = n - 128 * (1 + if *aud { 2 + *fee as usize } else { 0 });
+        add("v_f low bit flipped", vec![E::StmtFlip(v_f + 127, 0)]);
+        add(
+            "proof middle byte bit 3 flipped",
+            vec![E::ProofFlip(pl / 2, 3)],
+        );
+        let q = &bases[i ^ 2]; // the form with the fee leg flipped, under the same id
+        add(
+            "another form's proof",
+            vec![E::TaxProofFrom(q.0.clone(), q.3.clone())],
+        );
+    }
+    v
+}
+
+/// opening.json `tax` (PTX-0022): the sealed openings of a taxed payment on an opening token, through the guarded build: the
+/// form (1, 1, 1), the same with one opening KEM key for every reader, and (1, 0, 0). The coins, the info and the aad are
+/// written here from the spec, apart from pqz-ffi's, whose sealed bytes they must open. At a set with a pool, `pool_rows`: the
+/// openings of a pool's taxed payout (spec 2026-12-22-pqz-pool-taxed-payment PPX-0012), its `seed_pay` in `seed_enc`'s place.
+fn tax_opening_rows() -> J {
+    use pqz_ffi::fixture::TAX_SEEDS;
+    use pqz_ffi::opening::{self as op, Role, Sealer};
+    use pqz_ffi::tax::{Party, Payment, Source};
+    let keys: Vec<Key> = TAX_SEEDS.iter().map(|&s| keygen(s)).collect();
+    let uas = [[0x11u8; 32], [0x22; 32], [0x33; 32], [0xA0; 32]];
+    let (chain, token, seed_enc) = ([0xC1u8; 32], [0x70u8; 20], [0x7Fu8; 32]);
+    let (seed_pay, nf, salt) = ([0x6Fu8; 32], [1u8; 64], [0x5Au8; 16]);
+    let (amounts, rest, kv) = ([1000u64, 100, 13], 998_880u64, [3u64, 4, 5, 6]);
+    let own: Vec<[u8; 96]> = (0x71..0x75).map(|b| [b; 96]).collect();
+    let row = |case: &str, pool: bool, fee: bool, aud: bool, kems: &[[u8; 96]]| {
+        let seed = if pool { seed_pay } else { seed_enc };
+        let kem_pk: Vec<Vec<u8>> = kems.iter().map(op::open_kem_pk).collect();
+        let p = |i: usize| Party {
+            ua: &uas[i],
+            key_version: kv[i],
+            pk: pk_ref(&keys[1 + i].pk),
+            kem_pk: &kem_pk[i],
+        };
+        let m = 2 + fee as usize;
+        let legs: Vec<_> = (0..m).map(|j| (p(j), digits(amounts[j]))).collect();
+        let source = if pool {
+            Source::Pool {
+                nf: &nf,
+                salt: &salt,
+            }
+        } else {
+            Source::Balance {
+                pk_f: pk_ref(&keys[0].pk),
+                d_f: digits(rest),
+            }
+        };
+        let b = Sealer::new()
+            .build_tax(
+                &seed,
+                &Payment {
+                    chain_uid: &chain,
+                    token: &token,
+                    split: true,
+                    source,
+                    legs: &legs,
+                    auditor: aud.then(|| p(3)),
+                    pay_id: &[0; 32],
+                    reference: None,
+                    envelopes: &[],
+                },
+            )
+            .expect("the guarded build");
+        let grp = |g: u32| {
+            let mut x = [&b"SCAAS-PQZ-ENC-TAXGRP-V1"[..], &seed, &g.to_be_bytes()].concat();
+            for j in if g == 1 { 0..2 } else { 2..m } {
+                x.extend(uas[j]);
+                x.extend(keccak(&[&keys[1 + j].pk]));
+            }
+            shake256(&[&x], 32)
+        };
+        let openings = b
+            .openings
+            .iter()
+            .map(|x| {
+                let (role, leg) = (x.role as u8, x.leg as usize);
+                let (who, g, vs) = match x.role {
+                    Role::Recipient => (leg, leg / 2, vec![b.enc.v[leg]]),
+                    Role::Auditor => (
+                        3,
+                        leg - 1,
+                        b.enc.v_a[2 * (leg - 1)..m.min(2 * leg)].to_vec(),
+                    ),
+                };
+                let named = [role, x.leg];
+                let coins = shake256(
+                    &[
+                        b"SCAAS-PQZ-OPEN-TAX-COINS-V1",
+                        &grp(g as u32 + 1),
+                        &named,
+                        &keccak(&[&kem_pk[who]]),
+                    ],
+                    64,
+                );
+                let info = [&b"SCAAS-PQZ-OPEN-TAX-KEK-V1"[..], &named].concat();
+                let packed: Vec<u8> = vs.iter().flat_map(|v| op::pack(v)).collect();
+                let h = keccak(&[&op::pack(&b.enc.groups[g].u[..]), &packed]);
+                let aad = [&chain[..], &token, &uas[who], &kv[who].to_be_bytes(), &h].concat();
+                o(vec![
+                    ("role", J::from(role)),
+                    ("leg", J::from(x.leg)),
+                    ("keyVersion", J::from(kv[who])),
+                    ("openKemSeed", hx(&kems[who])),
+                    ("kemPk_keccak", hx(&keccak(&[&kem_pk[who]]))),
+                    ("coins", hx(&coins)),
+                    ("kek_info", hx(&info)),
+                    ("aad", hx(&aad)),
+                    ("opening", hx(&x.bytes)),
+                ])
+            })
+            .collect();
+        let hexes = |v: Vec<Vec<u8>>| J::A(v.iter().map(|x| hx(x)).collect());
+        let groups = 1 + fee as u32;
+        let mut kv = vec![
+            ("case", J::from(case)),
+            ("chainUid", hx(&chain)),
+            ("token", hx(&token)),
+        ];
+        if pool {
+            kv.extend([
+                ("nullifier", hx(&nf)),
+                ("salt", hx(&salt)),
+                ("seed_pay", hx(&seed)),
+            ]);
+        } else {
+            kv.extend([("seed_enc", hx(&seed)), ("pk_f", hx(&TAX_SEEDS[0]))]);
+        }
+        kv.extend([
+            (
+                "leg_keys",
+                hexes(TAX_SEEDS[1..1 + m].iter().map(|k| k.to_vec()).collect()),
+            ),
+            (
+                "pk_keccak",
+                hexes(
+                    keys[1..1 + m]
+                        .iter()
+                        .map(|k| keccak(&[&k.pk]).to_vec())
+                        .collect(),
+                ),
+            ),
+            ("uas", hexes(uas[..m].iter().map(|k| k.to_vec()).collect())),
+        ]);
+        if aud {
+            kv.extend([("pk_a", hx(&TAX_SEEDS[4])), ("auditorUA", hx(&uas[3]))]);
+        }
+        kv.push(("amounts", nums(&amounts[..m])));
+        if !pool {
+            kv.push(("new_balance", J::from(rest)));
+        }
+        kv.extend([
+            ("seed_grp", hexes((1..=groups).map(grp).collect())),
+            (
+                "u_keccak",
+                hexes(
+                    b.enc
+                        .groups
+                        .iter()
+                        .map(|g| keccak(&[&g.u[..]]).to_vec())
+                        .collect(),
+                ),
+            ),
+            ("v", hexes(b.enc.v.iter().map(|v| v.to_vec()).collect())),
+            ("v_a", hexes(b.enc.v_a.iter().map(|v| v.to_vec()).collect())),
+            ("openings", J::A(openings)),
+        ]);
+        o(kv)
+    };
+    let rows = vec![
+        row("S1F1A1", false, true, true, &own),
+        row(
+            "S1F1A1, one opening KEM key for every reader",
+            false,
+            true,
+            true,
+            &[own[0]; 4],
+        ),
+        row("S1F0A0", false, false, false, &own),
+    ];
+    let mut out = vec![
+        (
+            "note",
+            J::from(
+                "A taxed payment's openings on an opening token (spec 2026-12-22-pqz-taxed-payment PTX-22; UNAUDITED): seed_grp[g - 1] = \
+                 SHAKE256(SCAAS-PQZ-ENC-TAXGRP-V1 || seed_enc || be4(g) || (UA || keccak256(pk)) of the group's legs)[0..32), g 1 the \
+                 payment (payee, tax account), 2 the hidden fee; role 0 a recipient with its leg index, role 1 the auditor with the \
+                 group's number; coins = SHAKE256(SCAAS-PQZ-OPEN-TAX-COINS-V1 || seed_grp || u8(role) || u8(leg) || \
+                 keccak256(kemPk))[0..64); kek = HKDF-SHA256(ss, -, kek_info), kek_info = SCAAS-PQZ-OPEN-TAX-KEK-V1 || u8(role) || \
+                 u8(leg); aad = chainUid || token || ua || be8(keyVersion) || keccak256(P(u) || P(v)), the auditor's v its copies of the \
+                 group in leg order; the opening otherwise as rows. u_keccak: u_pay, [u_fee], u_f. openKemSeed: the reader's.",
+            ),
+        ),
+        ("rows", J::A(rows)),
+    ];
+    if st::pool::HAS_POOL {
+        let rows = vec![
+            row("pool S1F1A1", true, true, true, &own),
+            row("pool S1F0A0", true, false, false, &own),
+        ];
+        out.push((
+            "pool_note",
+            J::from(
+                "A pool's taxed payout on an opening token (spec 2026-12-22-pqz-pool-taxed-payment PPX-12; UNAUDITED): as rows, with \
+                 seed_pay in seed_enc's place, and no key, balance or group of a sender. seed_pay is given here: derive.json's seedPay \
+                 rows derive it.",
+            ),
+        ));
+        out.push(("pool_rows", J::A(rows)));
+    }
+    o(out)
+}
+
 fn keygen_file() -> (String, String) {
     let rows = KEYGEN_SEEDS
         .iter()
@@ -1962,6 +2467,8 @@ enum E {
     ProofFrom(Form),
     /// op 7: the proof of another case of statement_transfer_multi.json (same id)
     ProofFromCase(String),
+    /// op 16: the proof of another case of proof_pqzl_tax.json (named, not written again)
+    TaxProofFrom(String, Vec<u8>),
     StmtSet(usize, Vec<u8>),
     StmtResize(usize),
     ProofResize(usize),
@@ -1984,6 +2491,7 @@ impl E {
             E::Op(x) => o(vec![("op", J::from(*x))]),
             E::ProofFrom(f) => o(vec![("proof_from", J::from(fname(*f)))]),
             E::ProofFromCase(c) => o(vec![("proof_from", J::from(c.as_str()))]),
+            E::TaxProofFrom(c, _) => o(vec![("tax_proof_from", J::from(c.as_str()))]),
             E::StmtSet(at, b) => pair("stmt_set", *at, hx(b)),
             E::StmtResize(n) => o(vec![("stmt_resize", J::from(*n))]),
             E::ProofResize(n) => o(vec![("proof_resize", J::from(*n))]),
@@ -2041,6 +2549,7 @@ fn apply_to(
             E::Op(x) => op = *x,
             E::ProofFrom(f) => p = proofs[id][fidx(*f)].clone(),
             E::ProofFromCase(c) => p = mp[&(c.clone(), id)].clone(),
+            E::TaxProofFrom(_, q) => p = q.clone(),
             E::StmtSet(at, b) => s[*at..*at + b.len()].copy_from_slice(b),
             E::StmtResize(n) => s.resize(*n, 0),
             E::ProofResize(n) => p.resize(*n, 0),
@@ -3017,6 +3526,7 @@ fn multi_rows() -> Vec<MRow> {
                 aud.then(|| pk_ref(&ka.pk)),
                 &seed,
             )
+            .expect("no fault")
             .expect("enc_multi");
             let ua_bytes: Vec<Vec<u8>> = (0..m)
                 .map(|j| {
@@ -3683,6 +4193,8 @@ fn generate() -> (Vec<(String, String)>, bool, String) {
     let stmts: Vec<Vec<u8>> = sc.rows.iter().map(|r| r.stmt.clone()).collect();
     let (sf, splits) = split_file(&sc);
     files.push(sf);
+    let (tf, taxed) = tax_file();
+    files.push(tf);
 
     // proofs: both ids, every form
     let mut proofs: [[Vec<u8>; 8]; 2] = Default::default();
@@ -4134,6 +4646,40 @@ fn generate() -> (Vec<(String, String)>, bool, String) {
             ("reason", J::from(reason)),
         ]));
     }
+    // op 16's rows: the precompile and the off-chain entry refuse each; the honest inputs' answers are tax_file's assertions
+    let mut trows = Vec::new();
+    for (name, i, edits) in tax_negatives(&taxed) {
+        let (case, form, s, p) = &taxed[i];
+        let op = st::tax::OP_TRANSFER_TAX;
+        let input = apply_to(&edits, op, s.clone(), p.clone(), 0, &proofs, &mp);
+        let (out, reason) = precompile(&input);
+        assert_eq!(out, "0", "negative accepted: {name}");
+        assert_eq!(offchain(&input), Ok(false), "accepted off-chain: {name}");
+        if let Ok(d) = pqz_ffi::decode(&input) {
+            assert!(
+                !pqzl::verify_generic(d.op, d.stmt_bytes, d.proof).expect("generic verify"),
+                "{name}: generic verifier"
+            );
+            nver += 1
+        } else {
+            ndec += 1
+        }
+        trows.push(o(vec![
+            ("name", J::from(name.as_str())),
+            ("form", J::from("TRANSFER-TAX")),
+            ("case", J::from(case.as_str())),
+            ("id", J::from(tax_id_name(form.0))),
+            ("edits", J::A(edits.iter().map(E::json).collect())),
+            ("input_bytes", J::from(input.len())),
+            (
+                "input_sha3",
+                hx(&<Sha3_256 as sha3::Digest>::digest(&input)),
+            ),
+            ("expect", J::from(out)),
+            ("offchain", J::from("0")),
+            ("reason", J::from(reason)),
+        ]));
+    }
     eprintln!(
         "negative: {} rows + {} split rows ({ndec} decoder, {nver} verifier): {:.1} s",
         nrows.len(),
@@ -4212,8 +4758,9 @@ fn generate() -> (Vec<(String, String)>, bool, String) {
          split_rows (three-key spec K3-4; UNAUDITED): the same edits on the split transfer (id pqzl_split: the row of \
          proof_pqzl_split.json, statement and proof) or on the PQZL TRANSFER / TRANSFER0 (id pqzl); expect = the \
          precompile's output (it never serves PQZL_SPLIT_ID), offchain = pqz-offchain verify_offchain's (0: refused; the \
-         honest split inputs give 1 there).",
-        vec![("max_input", J::from(st::MAX_INPUT)), ("rows", J::A(nrows)), ("split_rows", J::A(srows)), ("openings", J::A(orows))],
+         honest split inputs give 1 there). tax_rows (op 16, spec 2026-12-22-pqz-taxed-payment; UNAUDITED): the same edits on a \
+         row of proof_pqzl_tax.json, by its case; tax_proof_from = the proof of another case of that file.",
+        vec![("max_input", J::from(st::MAX_INPUT)), ("rows", J::A(nrows)), ("split_rows", J::A(srows)), ("tax_rows", J::A(trows)), ("openings", J::A(orows))],
     ));
 
     // self-test (D13), as pqz-ffi computes it

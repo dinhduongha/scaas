@@ -13,7 +13,7 @@
 //! at window 0. This module is the raw encryption, without the per-payment seal guard, so it is never `pub` in a
 //! production build.
 use crate::opening::keccak;
-use crate::pqzl::{self as pl, Enc, EncMulti, PK_BYTES};
+use crate::pqzl::{self as pl, EncMulti, NodeFault, PK_BYTES};
 use shake::{ExtendableOutput, Shake256, Update, XofReader};
 
 /// A leg of a taxed payment: the reader's UA and PQZ key, its amount's digits (secret, the caller's to clear).
@@ -46,13 +46,14 @@ pub fn distinct(keys: &[&[u8; PK_BYTES]]) -> bool {
 
 /// One group from its seed: the legs, then `own` (the sender's new balance, when the group holds it), then the auditor's
 /// copy of leg i at window i. Appends the group and its legs' and copies' ciphertexts to `out`.
+/// `Ok(None)`: `Enc` refuses the inputs. `Err(NodeFault)`: it did not run (no worker, no memory), which says nothing of them.
 pub fn enc_group(
     out: &mut EncMulti,
     legs: &[Leg],
     own: Option<(&[u8; PK_BYTES], [u8; 16])>,
     pk_a: Option<&[u8; PK_BYTES]>,
     seed: &[u8; 32],
-) -> Option<()> {
+) -> Result<Option<()>, NodeFault> {
     let n = legs.len();
     let cap = n + own.is_some() as usize + pk_a.map_or(0, |_| n);
     // the digits (secret), at their final capacity and cleared before the drop
@@ -75,9 +76,11 @@ pub fn enc_group(
         }
     }
     debug_assert_eq!(msgs.capacity(), cap);
-    let c = pl::enc_win(&pks, Some(&win), &msgs, seed);
+    let c = pl::try_enc_win(&pks, Some(&win), &msgs, seed);
     msgs.iter_mut().for_each(|m| pl::clear(m));
-    let c: Enc = c?;
+    let Some(c) = c? else {
+        return Ok(None);
+    };
     out.v.extend_from_slice(&c.vs[..n]);
     out.e2.extend_from_slice(&c.e2[..n]);
     if own.is_some() {
@@ -86,12 +89,14 @@ pub fn enc_group(
     out.v_a.extend_from_slice(&c.vs[a0..]);
     out.e2_a.extend_from_slice(&c.e2[a0..]);
     out.groups.push(c);
-    Some(())
+    Ok(Some(()))
 }
 
 /// The encryption of a form `(split, legs.len() == 3, pk_a.is_some())`: `legs` the payee, the tax account and, with a hidden
 /// fee, the fee payee; `d_f` the new balance. The groups come in the statement's order (`u_pay`, `[u_fee]`, `[u_f]`).
-/// `None`: another number of legs, two equal keys among all the statement names (compared before any draw), or `Enc`'s own refusal.
+/// `Ok(None)`, the verdict on the inputs: another number of legs, two equal keys among all the statement names (compared before
+/// any draw), or `Enc`'s own refusal. `Err(NodeFault)`: a fault of this process, no verdict (Codex T4-2); what was encrypted
+/// before it is cleared, its ciphertexts too ([`EncMulti`]'s drop).
 pub fn enc_tax(
     split: bool,
     pk_f: &[u8; PK_BYTES],
@@ -99,27 +104,18 @@ pub fn enc_tax(
     legs: &[Leg],
     pk_a: Option<&[u8; PK_BYTES]>,
     seed_enc: &[u8; 32],
-) -> Option<EncMulti> {
+) -> Result<Option<EncMulti>, NodeFault> {
     if !matches!(legs.len(), 2 | 3) {
-        return None;
+        return Ok(None);
     }
     let keys: Vec<_> = std::iter::once(pk_f)
         .chain(legs.iter().map(|l| l.pk))
         .chain(pk_a)
         .collect();
     if !distinct(&keys) {
-        return None;
+        return Ok(None);
     }
-    // full capacity: a grown buffer would free a copy of the noise uncleared
-    let mut out = EncMulti {
-        groups: Vec::with_capacity(3),
-        v: Vec::with_capacity(3),
-        e2: Vec::with_capacity(3),
-        v_f: [0; 128],
-        e2_f: [0; 16],
-        v_a: Vec::with_capacity(3),
-        e2_a: Vec::with_capacity(3),
-    };
+    let mut out = empty();
     for (g, legs) in [&legs[..2], &legs[2..]].into_iter().enumerate() {
         if legs.is_empty() {
             continue;
@@ -132,10 +128,69 @@ pub fn enc_tax(
         let own = (g == 0 && !split).then_some((pk_f, d_f));
         let done = enc_group(&mut out, legs, own, pk_a, &seed);
         pl::clear(&mut seed);
-        done?;
+        if done?.is_none() {
+            return Ok(None);
+        }
     }
-    if split {
-        enc_group(&mut out, &[], Some((pk_f, d_f)), None, seed_enc)?;
+    if split && enc_group(&mut out, &[], Some((pk_f, d_f)), None, seed_enc)?.is_none() {
+        return Ok(None);
     }
-    Some(out)
+    Ok(Some(out))
+}
+
+/// The pool's taxed payout (spec 2026-12-22-pqz-pool-taxed-payment PPX-0012): the legs whose randomness each group holds. The
+/// fee leg shares the payment group on a registry-key token where the set's group rule (CTR-PQZ-0026) admits three legs, and
+/// has its own on an opening token and where the rule does not.
+pub fn pool_groups(split: bool, legs: usize, aud: bool) -> [std::ops::Range<usize>; 2] {
+    let first = if !split && legs <= pqz_stmt::legs_per_group(aud) {
+        legs
+    } else {
+        2
+    };
+    [0..first, first..legs]
+}
+
+/// The encryption of a pool payout: no sender leg, every group from `seed_pay` by [`grp_seed`] on both key classes, each auditor
+/// copy at the window of its leg's index in its group. Answers and order as [`enc_tax`].
+pub fn enc_tax_pool(
+    split: bool,
+    legs: &[Leg],
+    pk_a: Option<&[u8; PK_BYTES]>,
+    seed_pay: &[u8; 32],
+) -> Result<Option<EncMulti>, NodeFault> {
+    if !matches!(legs.len(), 2 | 3) {
+        return Ok(None);
+    }
+    let keys: Vec<_> = legs.iter().map(|l| l.pk).chain(pk_a).collect();
+    if !distinct(&keys) {
+        return Ok(None);
+    }
+    let mut out = empty();
+    let groups = pool_groups(split, legs.len(), pk_a.is_some());
+    for (g, js) in groups.into_iter().enumerate() {
+        if js.is_empty() {
+            continue;
+        }
+        let legs = &legs[js];
+        let mut seed = grp_seed(seed_pay, 1 + g as u32, legs);
+        let done = enc_group(&mut out, legs, None, pk_a, &seed);
+        pl::clear(&mut seed);
+        if done?.is_none() {
+            return Ok(None);
+        }
+    }
+    Ok(Some(out))
+}
+
+/// a payment's ciphertexts before the first group, at full capacity: a grown buffer would free a copy of the noise uncleared
+fn empty() -> EncMulti {
+    EncMulti {
+        groups: Vec::with_capacity(3),
+        v: Vec::with_capacity(3),
+        e2: Vec::with_capacity(3),
+        v_f: [0; 128],
+        e2_f: [0; 16],
+        v_a: Vec::with_capacity(3),
+        e2_a: Vec::with_capacity(3),
+    }
 }
