@@ -1532,6 +1532,7 @@ impl Account {
                     ended_at: None,
                     fact: None,
                     verdict: None,
+                    door: None,
                     basis: None,
                     message: Value::Null,
                     extra: Value::Null,

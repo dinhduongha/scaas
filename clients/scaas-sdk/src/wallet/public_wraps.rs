@@ -1237,6 +1237,7 @@ impl Wallet {
                         ended_at: None,
                         fact: None,
                         verdict: None,
+                        door: None,
                         basis: None,
                         message: serde_json::Value::Null,
                     };

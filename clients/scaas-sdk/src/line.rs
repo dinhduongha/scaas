@@ -156,7 +156,7 @@ pub(crate) async fn register_target(
 /// Where a registry write goes on the bound `registry`'s line (§12, CTR-UA-0065; the round's merge review A3): a registration
 /// (and a cache part) of a kind to `kindHome(kind)` ([`register_target`]: refused where that is another generation),
 /// `registerMsig` to the bound registry (every generation registers an `msig`), a key write (`setKemKey`,
-/// `acceptMembership`, `updateMsig`) to the UA's holder, a PQZ write (`storePqzPop`, `setPqzKey`, the scoped ones) to its PQZ
+/// `setPaymentKemKey`, `setPaymentRequest`, `acceptMembership`, `updateMsig`) to the UA's holder, a PQZ write (`storePqzPop`, `setPqzKey`, the scoped ones) to its PQZ
 /// home. A UA not registered yet (the second part of a registration, the KEM fill of one) goes to the bound registry. The
 /// holder comes from [`Line`] (F2, review A-7): one endpoint at one block; a holder or home off the line and a revert are the
 /// error, never a fallback.
@@ -183,9 +183,8 @@ pub(crate) async fn write_target(
         | "registerBlsMulti" | "cacheExpandedKey" => {
             register_target(pool, registry, kind.ok_or(SdkError::Argument)?).await
         }
-        "setKemKey" | "setPaymentKemKey" | "acceptMembership" | "updateMsig" => {
-            Ok(line().await?.map_or(registry, |(h, _, _)| h))
-        }
+        "setKemKey" | "setPaymentKemKey" | "setPaymentRequest" | "acceptMembership"
+        | "updateMsig" => Ok(line().await?.map_or(registry, |(h, _, _)| h)),
         "storePqzPop" | "setPqzKey" | "setPqzScopedKey" | "storePqzScopedPop" => {
             Ok(line().await?.map_or(registry, |(h, _, p)| p.unwrap_or(h)))
         }

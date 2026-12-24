@@ -1671,6 +1671,10 @@ fields: at the prepare the terms proposed for the review, at a later build the a
 **Added (coordinator 2026-12-22, security).** The fee and the relayer the proof commits to are the confirmed gateway's,
 checked before the proof is built and before every post: [Task 21's requirement](#door-fee-and-relayer), the
 announce read apart from them: its tests and mutants repeated here for this entry.
+**Owed from Task 18 (its review, finding 1):** `withdraw_path_by_its_statement` holds the path rule on both withdraw
+statements alone. This task's first test takes a prepared withdraw through `submit`: posted to the gateway it was built for,
+`Argument` when the statement's `w.relayer` is not that gateway's, `ConfirmationMissing` on a self-relay without the
+confirmation.
 
 - [ ] **Step 1: tests:** a withdraw on each leg landed; the in-pool payee's refusals; a free `validUntilBlock`
   impossible by the call's inputs and an offset outside the configured set refused (a `Limits` set of the test's

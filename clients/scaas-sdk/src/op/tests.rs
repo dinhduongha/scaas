@@ -4842,3 +4842,7 @@ async fn unmeasured_variant(
     t.chain.lock().unwrap().requests.clear();
     (t, p)
 }
+/// Zether anonymity L4 Task 18: the wallet's door, with this file's fixtures.
+#[cfg(all(feature = "zether-anon", feature = "account"))]
+#[path = "pool_door_tests.rs"]
+mod pool_door_tests;

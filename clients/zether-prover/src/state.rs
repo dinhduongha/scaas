@@ -129,6 +129,7 @@ pub const POOL_LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     ("deposits[V].ref", 72, 1, 0, 32),
     ("deposits[V].leafIndex", 72, 2, 0, 4),
     ("deposits[V].source", 72, 2, 8, 1),
+    ("deposits[V].sendCounter", 72, 2, 10, 8),
     ("poolNonce[U]", 74, 0, 0, 8),
     ("auditorLinks[V].pointer", 169, 0, 0, 20),
     ("auditorLinks[V].keyEpoch", 169, 0, 20, 4),

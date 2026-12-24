@@ -286,6 +286,20 @@ mod tests {
 /// review T26 B-7, and its sibling on Soroban's `/v1/ops`); none left: `ChainProfileMismatch` when one announced another, else
 /// the last failure. `SubmitPathNone` without gateways (an EVM chain profile without a chain id too).
 pub(crate) async fn check_gateways(sdk: &crate::Sdk, chain: &str) -> Result<Vec<u32>, SdkError> {
+    Ok(announces(sdk, chain, None)
+        .await?
+        .into_iter()
+        .map(|(i, _)| i)
+        .collect())
+}
+
+/// [`check_gateways`] with what each one kept announces of the chain (its object of `chains`), the same answer the check read;
+/// `only`: that gateway of the list alone is asked.
+pub(crate) async fn announces(
+    sdk: &crate::Sdk,
+    chain: &str,
+    only: Option<u32>,
+) -> Result<Vec<(u32, serde_json::Value)>, SdkError> {
     let c = &sdk.chain(chain)?;
     let list = c.gateways.clone().ok_or(SdkError::SubmitPathNone)?;
     let evm = c.chain_profile.family == crate::Family::Evm;
@@ -308,16 +322,19 @@ pub(crate) async fn check_gateways(sdk: &crate::Sdk, chain: &str) -> Result<Vec<
     let client = scaas_rpc::node::NodeClient::new(list)?;
     let (mut kept, mut mismatch, mut last) = (vec![], false, None);
     for i in 0..client.list().len() {
+        let n = u32::try_from(i).map_err(|_| SdkError::Argument)?;
+        if only.is_some_and(|o| o != n) {
+            continue;
+        }
         match client.gateway_at(i).await {
             Ok(v) => {
-                let ok = v
+                let own = v
                     .get("chains")
                     .and_then(|c| c.as_array())
-                    .is_some_and(|cs| cs.iter().any(announces));
-                if ok {
-                    kept.push(u32::try_from(i).map_err(|_| SdkError::Argument)?);
-                } else {
-                    mismatch = true;
+                    .and_then(|cs| cs.iter().find(|x| announces(x)));
+                match own {
+                    Some(x) => kept.push((n, x.clone())),
+                    None => mismatch = true,
                 }
             }
             Err(e) => last = Some(e),
