@@ -122,7 +122,9 @@ the UA is the key everywhere, in the list, in an assignment and in a landing's r
 - **No two auditors with one key (PQZ).** The list is keyed by UA and has no enumeration, so the check is a
   mapping of its own, appended to the layout: one word per key, `auditorKeyOwner[keccak256(key bytes)] = auditor
   UA`. Enrolment, enabling again with a new consent and `setAuditorUA` read the word of the auditor's current key
-  and refuse when it names another UA (`KeyReused(auditor)`); otherwise they write it. So it is written at
+  and refuse when it names another UA (`KeyReused(auditor)`); otherwise they write it. For `setAuditorUA`, whose
+  change is two calls, the proposal reads the word and refuses a key bound to another UA, the confirmation (the
+  apply) reads it again and is the only call that writes it: a cancelled or expired proposal binds no key. So it is written at
   enrolment and on a key change the token is told of, never by a payment. **A disabled entry keeps its words**:
   a key stays bound to the first auditor that brought it, also after that auditor is disabled or rotates, and no
   word is ever cleared. A key an auditor rotated to while enabled is bound at its next consent; until then the
