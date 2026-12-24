@@ -77,7 +77,7 @@ impl Account {
         self.propose(&call(&entries), g, &self.g.m[0].key).unwrap()
     }
 }
-fn call<'a>(entries: &'a [RollEntry<'a>]) -> RollOver<'a> {
+pub(super) fn call<'a>(entries: &'a [RollEntry<'a>]) -> RollOver<'a> {
     RollOver {
         token: T1,
         token_slot0: TOKEN,
@@ -91,7 +91,7 @@ fn call<'a>(entries: &'a [RollEntry<'a>]) -> RollOver<'a> {
         reads: READF,
     }
 }
-fn own<'a>(entries: &'a [RollEntry<'a>]) -> RollRead<'a> {
+pub(super) fn own<'a>(entries: &'a [RollEntry<'a>]) -> RollRead<'a> {
     RollRead {
         token: T1,
         token_slot0: TOKEN,

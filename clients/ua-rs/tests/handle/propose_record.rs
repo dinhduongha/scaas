@@ -5,7 +5,7 @@
 use super::backup::{
     draw, group, member, read, record, structure, uas, word, Group, Member, CU, ON_T1, REG, T1,
 };
-use super::debit::{blob, digest, verifies};
+use super::debit::{blob, counters, digest, verifies};
 use super::propose_debit::{admitted, all, authorized, due, group_keys, own as own_read, set};
 use super::roll::{Counted, TOKEN};
 use super::*;
@@ -22,7 +22,7 @@ use scaas_ua::ua_portable::{
 use scaas_ua::wallet::{
     msig_combine, msig_slot_sig_current, msig_update_typed_data, seal_container, BackupWarning,
     ContainerExpect, ContainerSigner, ExpectedSender, GroupRead, MemberKem, Recipient,
-    SealedContainer, Slot,
+    SealedContainer, Slot, PURPOSE_BACKUP,
 };
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -419,6 +419,103 @@ fn rotation_with_pending_credits() {
     assert_eq!(balance(nh.open_debit(&deb(T1, 0, None, &win))), Ok(98));
 }
 
+/// MOK-0013, `rotation_resumes`: version 1 is current and its seed is lost, the operator's wallet restored from a backup older than
+/// its draw. Nothing moves to version 1, by the lost key's record or by a seed drawn again; version 0 keeps its balance; the group
+/// registers version 2 and version 0 migrates to it.
+#[test]
+fn rotation_past_a_key_lost_with_its_wallet() {
+    let a = group(3);
+    let op = &a.m[0];
+    let k0 = drawn(&a, 0).0;
+    let to = Recipient::ua(0x0130, &a.out.key.key_data(), 0, &a.out.kk.kem_pk()).unwrap();
+    let earlier = op.w.backup_seal(&op.key, &[to]).unwrap().remove(0);
+    let k1 = drawn(&a, 1).0;
+    let at = |k: &HeldOpeningKey, current| GroupRecord {
+        current,
+        latest: current,
+        ..record(k)
+    };
+    let (r0, r1) = (at(&k0, 1), at(&k1, 1));
+    let to1 = group_keys(&a, &k1);
+
+    let x = ContainerExpect {
+        purpose: PURPOSE_BACKUP,
+        sender: ExpectedSender::Ua(op.ua),
+        recipient: a.out.kk.recipient(),
+    };
+    let none = &|_| None;
+    let w = Wallet::restore_backup(
+        &a.out.kk,
+        &earlier,
+        &x,
+        none,
+        &|_| None,
+        None,
+        None,
+        None,
+        "",
+    );
+    let w = w.unwrap().unwrap();
+    let key = w.ua_key(0x0130, 0, 0).unwrap();
+    assert_eq!(key.ua(), Some(op.ua));
+    let lost = w.pqz_opening_key(&r1.pqz_key_hash);
+    assert_eq!(lost.err(), Some(Error::Argument));
+
+    let h = w.pqz_opening_key(&r0.pqz_key_hash).unwrap();
+    let h = h.admit(&r0).unwrap();
+    let code = credit_to(&h, &a.ua, &CU, &T1, 100, Plant::Honest, 1);
+    let acc = accepted(h.check(&credit(T1, 0, &code)), 100);
+    let win = [we(T1, 0, SLOT, Some(&code), Some(&acc))];
+    let d = deb(T1, 0, None, &win);
+    let t = DebitTerms {
+        beneficiary_ua: [0; 32],
+        verifier_fee: 2,
+        ..due(0, 0)
+    };
+    let to_lost = || h.prove_migration(&d, &t, &to1, None, 98, Mode::Hash, &r1);
+    let before = counters(&h);
+    assert_eq!(to_lost().err(), Some(ARG), "its key is not held");
+    // a seed drawn again for version 1 is another key: no record of it, and not the registered one's
+    let again = w.draw_pqz_opening_key(&a.ua, 1, &ON_T1).unwrap();
+    assert_eq!(again.admit(&r1).err(), Some(Refused::NotThisHandle));
+    assert_eq!(to_lost().err(), Some(ARG));
+    assert_eq!(counters(&h), before, "no key used, nothing sealed");
+    assert_eq!(balance(h.open_debit(&d)), Ok(100), "intact");
+
+    let after = scope_at(Some(1));
+    let propose = |version| {
+        let k = match version {
+            1 => w.pqz_opening_key(&w.manifest().pqz_held.last().unwrap().pqz_key_hash),
+            v => w.draw_pqz_opening_key(&a.ua, v, &ON_T1),
+        };
+        let k = k.unwrap();
+        let reg = k.prove_reg(&PQZL_ID).unwrap();
+        let to = [a.m[1].ua, a.m[2].ua];
+        let c = read(&a, &[], |g| {
+            k.propose_record(&reg, 5000, &after, false, &[], &g, &[], &to, &key)
+        });
+        (k, c)
+    };
+    assert_eq!(propose(1).1.err(), Some(Refused::NotNextVersion));
+    let (k2, c) = propose(after.next_version().unwrap());
+    let c = c.unwrap();
+    read(&a, &[], |g| {
+        for (i, m) in a.m.iter().enumerate().skip(1) {
+            let p = RecordProposal::open(&m.kk, &c[i - 1], &g, &[], &after).unwrap();
+            assert_eq!((p.shown().version, &p.shown().risks[..]), (2, &[][..]));
+            let sig = sign(m, i as u16, &p, p.shown(), &[], &a.first, &mut vec![]);
+            sig.0.unwrap();
+        }
+    });
+    let (r2, to2) = (record(&k2), group_keys(&a, &k2));
+    let b = h
+        .prove_migration(&d, &t, &to2, None, 98, Mode::Hash, &r2)
+        .unwrap();
+    assert!(verifies(&b));
+    let h2 = k2.admit(&r2).unwrap();
+    accepted(h2.check(&credit(T1, 1, &blob(&b, &[2]))), 98);
+}
+
 /// MOK-0012, the group's own call: a wallet that cosigned an opening record signs a member disabled, one appended and another
 /// threshold with no key, share or backup of the group in it, and none used; after the change the operator's debit is
 /// cosigned by the members then in force.
@@ -539,8 +636,10 @@ fn group_change_asks_nothing_of_keys() {
 /// The backups' warnings (MOK-0012), on backups made at a given second.
 #[cfg(feature = "vectors")]
 mod warnings {
+    use super::super::roll::{call, own as roll_read};
     use super::*;
-    use scaas_ua::wallet::OpeningBackup;
+    use scaas_ua::pqz3k::{RollEntry, RollOver, RollProposal, RollRead, RollShown};
+    use scaas_ua::wallet::{OpeningBackup, UaKey};
     use BackupWarning as W;
 
     fn back(
@@ -720,6 +819,127 @@ mod warnings {
             };
             assert!(told(w, &r, &op, &[]).contains(&W::OperatorNotListed));
             assert_eq!(send(&r, &[a.m[1].ua]).err(), NOT_LISTED);
+        });
+    }
+
+    /// A rollover of the one credit of `h` and a debit after it, each proposed by `by` to member `i` of `a` and signed by it.
+    fn roll_and_debit(
+        h: &PqzKeyHandle,
+        by: &UaKey,
+        g: &GroupRead,
+        a: &Group,
+        i: u16,
+    ) -> [Result<(), Refused>; 2] {
+        let m = &a.m[usize::from(i)];
+        let slot = Slot::Member {
+            index: i,
+            key: &m.key,
+        };
+        let code = credit_to(h, &a.ua, &CU, &T1, 100, Plant::Honest, 1);
+        let c = Credit {
+            reads: READF,
+            ..credit(T1, 0, &code)
+        };
+        let good = h.check_entry(&c, None).unwrap();
+        let entry = |outcome| RollEntry {
+            index: 0,
+            slot: SLOT,
+            code: Some(&code[..]),
+            outcome,
+        };
+        let (mine, theirs) = ([entry(Some(&good))], [entry(None)]);
+        let r = RollOver {
+            n: 1,
+            marks: &[],
+            ..call(&mine)
+        };
+        let shown = RollShown {
+            n: 1,
+            mark_count: 0,
+            marks: &[],
+        };
+        let roll = h.propose_roll_over(&r, &shown, g, &[], &[m.ua], by);
+        let roll = roll.map(|c| {
+            let r: RollRead = roll_read(&theirs);
+            let p = RollProposal::open(&m.kk, &c[0], g, &r).unwrap();
+            p.sign(p.shown(), &a.first, &|_| None, &[], None, &slot)
+                .unwrap();
+        });
+
+        let acc = accepted(Ok(good), 100);
+        let win = [we(T1, 0, SLOT, Some(&code), Some(&acc))];
+        let t = due(0, 0);
+        let b = h.prove_refresh(&deb(T1, 0, None, &win), &t).unwrap();
+        let shown = all(&b, 1, 0, t, Action::Refresh);
+        let debit = h.propose_debit(&b, &shown, None, g, &[], &[m.ua], by);
+        let debit = debit.map(|c| {
+            let pk = h.pk();
+            let r = own_read(&pk, &win, None, None);
+            let p = DebitProposal::open(&m.kk, &c[0], g, &r).unwrap();
+            let kept = &mut vec![];
+            p.sign(kept, p.shown(), &a.first, &|_| None, &[], None, &slot)
+                .unwrap();
+        });
+        [roll, debit]
+    }
+
+    /// A rollover and a debit under each warning alone: proposed and signed; under the fifth the operator's are refused by the list,
+    /// and those of the listed member that rebuilt the key are proposed and signed.
+    #[test]
+    fn rollover_and_debit_under_each_warning() {
+        let a = group(3);
+        let k = draw(&a, &ON_T1);
+        let (hash, rec) = (k.pqz_key_hash(), record(&k));
+        let (op, new) = (&a.m[0], &a.m[1]);
+        let h = k.admit(&rec).unwrap();
+        let held = || op.w.pqz_opening_key(&hash).unwrap();
+        read(&a, &[hash], |g| {
+            let every: Vec<_> = uas(&a).into_iter().map(without).collect();
+            assert_eq!(told(&op.w, &g, &op.ua, &[]), every);
+            assert_eq!(roll_and_debit(&h, &op.key, &g, &a, 1), [Ok(()), Ok(())]);
+
+            back(&a, &held(), &g, &uas(&a), Some(3), 100);
+            let short = W::TooFewShares { k: 3, holders: 2 };
+            assert_eq!(told(&op.w, &g, &op.ua, &[]), [short]);
+            assert_eq!(roll_and_debit(&h, &op.key, &g, &a, 1), [Ok(()), Ok(())]);
+
+            let b = back(&a, &held(), &g, &uas(&a), Some(1), 101);
+            assert_eq!(told(&op.w, &g, &op.ua, &[]), [], "control");
+            let left = GroupRead {
+                version: 1,
+                enabled: word(&[0, 1]),
+                ..g
+            };
+            assert_eq!(told(&op.w, &left, &op.ua, &[]), [former(a.m[2].ua)]);
+            assert_eq!(roll_and_debit(&h, &op.key, &left, &a, 1), [Ok(()), Ok(())]);
+
+            // the rebuilder, with a backup of its own
+            new.w
+                .keep_pqz_share(&new.kk, &b.backup.shares[1], &b.name, &g, None)
+                .unwrap();
+            let (k, _) = new
+                .w
+                .rebuild_pqz_opening_key(&new.kk, &b.name, &REG, &rec)
+                .unwrap();
+            let h1 = k.admit(&rec).unwrap();
+            new.w
+                .backup_pqz_opening_key(&hash, &new.key, &g, &uas(&a), Some(1))
+                .unwrap();
+            let unknown = W::OtherBackupsUnknown;
+            assert_eq!(told(&new.w, &g, &new.ua, &[]), [unknown]);
+            assert_eq!(roll_and_debit(&h1, &new.key, &g, &a, 2), [Ok(()), Ok(())]);
+
+            let gone = GroupRead {
+                enabled: word(&[1, 2]),
+                ..left
+            };
+            assert!(told(&op.w, &gone, &op.ua, &[]).contains(&W::OperatorNotListed));
+            let refused = roll_and_debit(&h, &op.key, &gone, &a, 1);
+            assert_eq!(refused.map(|r| r.err()), [NOT_LISTED, NOT_LISTED]);
+            assert_eq!(
+                roll_and_debit(&h1, &new.key, &gone, &a, 2),
+                [Ok(()), Ok(())]
+            );
         });
     }
 }
