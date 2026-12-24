@@ -1,0 +1,7 @@
+# 9 mutants at commit 030c1f3db (name | outcome | test)
+tail-of-the-tokens-own-generation-alone | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::keys::tests::only_what_a_tail_names_is_asked
+long-tail-read-where-the-set-is-shorter | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::keys::tests::a_long_tail_is_read_only_where_it_is_the_shorter_way
+missing-recorded-at-a-lost-pin | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::keys::tests::a_missing_part_holds_only_what_uses_it
+short-length-of-another-source-fails-this-one | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::keys::tests::a_length_below_its_cursor
+zero-byte-dropped | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::keys::tests::creation_code_runs_on_an_evm -- --ignored
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
