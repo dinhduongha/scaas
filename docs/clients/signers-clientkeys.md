@@ -1282,7 +1282,8 @@ the bindings not built; UNAUDITED. Mandatory in `clientkeys`, `ua-rs` (the only 
     acceptance of one key never opens another's debit. Nothing inside an entry may lock (or wipe) the same wallet.
 - <a id="pqz-opening-debits"></a>**The debits and the rollover in `ua-rs`.** Status: **BUILT**, **UNAUDITED**, for a holder with a
   single key (`src/pqz3k/handle/{debit,sign,roll}.rs`, `src/facade/pqz/opening.rs`; tests `tests/pqz3k.rs`; run on a local chain
-  copy: `smartcontracts/evm/runs/2026-12-24-pqz-opening-debits-copy.txt`). The SDK's reads, `prepare` and `submit` on these tokens
+  copy, a single key only: `smartcontracts/evm/runs/2026-12-24-pqz-opening-debits-copy.txt`) and for an `msig` (`src/pqz3k/handle/propose*.rs`, `shield.rs`,
+  `kept.rs`; tests `tests/handle/`). The SDK's reads, `prepare` and `submit` on these tokens
   are PLANNED ([scaas-sdk.md](scaas-sdk.md), P-T16-7).
   - **Send, migrate, burn, unwrap, refresh** (`prove_transfer`, `prove_burn`, `prove_refresh`): one call takes the debit `open_debit`
     takes, the public terms by name and, for a send, each reader's keys from a scoped key record verified for that UA

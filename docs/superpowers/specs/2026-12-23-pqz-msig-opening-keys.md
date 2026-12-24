@@ -3,7 +3,10 @@
 Status: **SPECIFIED**; built in `ua-rs`: MOK-0001 to MOK-0003 and MOK-0014 (the held key and its record), MOK-0005 (the backup),
 MOK-0006 and MOK-0007 (credits, the rollover's proposal), MOK-0009 to MOK-0011 (a debit's proposal, the cosigner's checks, the ends of the
 two refusals; a group's debit to the PQZ pool's sink is refused, MOK-0010 step 4's leg without a record is not built), MOK-0012 (the warnings), MOK-0013 (the record's proposal, step 1's test, the kept proof), MOK-0017 (an own part taken by its
-debit's proof), the rest not. UNAUDITED. Thirteenth revision: the twelfth (the owner's rulings R3 to R8 of
+debit's proof), MOK-0004 in part (the held handle gives no secret but as shares, a member's wallet keeps no key of the group, the
+rebuilt key's notice; its on-chain and SDK rows are not built), MOK-0015's refusal (a group's record of the shared scope is neither
+proposed nor signed). Beside `ua-rs`: MOK-0002's derivation in `clientkeys`, MOK-0016's rows in forge, and `ua-c` refuses an `msig`'s
+kind (MOK-0014) and the two backup calls that take no read (MOK-0005). The SDK's part and the other bindings are not built. UNAUDITED. Thirteenth revision: the twelfth (the owner's rulings R3 to R8 of
 [§2](#2-rulings-and-choices)) with the fixes of its review; the fixes are not yet reviewed.
 
 **Source.** Owner 2026-12-23, R1 to R8 of [§2](#2-rulings-and-choices)

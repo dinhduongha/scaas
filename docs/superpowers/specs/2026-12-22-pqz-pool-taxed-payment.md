@@ -1,8 +1,9 @@
 # PQZ taxed confidential payment, part 2: from the PQZ anonymous pool, `R_NOTE_OUT_TAX`
 
-**Status:** SPECIFIED; built, UNAUDITED: the relation and its statement (L0, plan Tasks PA1 to PA7), the token entry on kinds 12 and
-13 (L2, PC1 to PC6) and, in `ua-rs`, the checked build, the confirmation's values and the readers (L3, PD1 to PD3), with the blob's
-reader in `clientkeys`; the L4 SDK, the node and the verifier service are not built. Sizes and counts at `n2304-kmax4096` are measured by a research spike
+**Status:** SPECIFIED; built, UNAUDITED: the relation and its statement (L0, plan Tasks PA1 to PA7), op 17 in the Nethermind plugin at
+provisional prices (L1, B1), the token entry on kinds 12 and 13 (L2, PC1 to PC6) and, in `ua-rs`, the checked build, the confirmation's values and the readers (L3, PD1 to PD3), with the blob's
+reader in `clientkeys`; the L4 SDK (PE1 to PE3), the node's job (PF1, PF2; its allow-lists hold the entry) and the verifier service's row
+(PV1) are not built. Sizes and counts at `n2304-kmax4096` are measured by a research spike
 (§10); no time, no gas and no price is measured. Reviewed once by Fable in two areas and by Codex in three runs
 (the relation and its keys, the contract side, the wallet and privacy) and three closing runs, each P1 and P2 verified
 before its fix (ARCH-POS-0037); not re-reviewed since the third closing run's fixes. Every relation, derivation and format here is
@@ -356,6 +357,10 @@ key's stored `R_REG` proof does not verify for either related key's bytes).
      in state): the build read is its only guard. **Equal opening KEM keys across the groups** are PTX-0016's
      `EQUAL_OPENING_KEYS` (the fee payee's against the payee's, the tax account's and the auditor's), with its
      custody assumption.
+  4. *An `msig` as a credited party* (`S = 1`): the payee, the tax account or a hidden fee's payee that is an `msig`
+     on an opening token is refused (fail closed) before any key use, `MsigRecipient`, as part 1's payment is
+     ([MOK-0011](2026-12-23-pqz-msig-opening-keys.md#MOK-0011)); controller call 2026-12-24, the owner may
+     override. An `msig` auditor is sealed to.
 
   A wallet may take the immutable key bytes and the result of their check from PTX-0043's key cache (R27); the
   assignments, the current versions, the evidence compared and `paymentKemLatest` come from the payment's read.
