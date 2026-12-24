@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The contract surface the verifier reads, in its ABI form (`IPqzToken.sol`, `IUARegistry.sol`): the operation's named
-//! argument structs (the request's `op.args`, decoded with unknown fields refused), the token's statement views and
-//! verifier configuration, the registry's PQZ key records and digests, and the signed `PqzVerdict` (3f spec §5.1).
+//! The contract surface the verifier reads, in its ABI form (`IPqzToken.sol`, `IPqzTaxedPayment.sol`, `IUARegistry.sol`):
+//! the operation's named argument structs (the request's `op.args`, decoded with unknown fields refused), the token's
+//! statement views and verifier configuration, the registry's PQZ key records and digests, and the signed `PqzVerdict`
+//! (3f spec §5.1).
+
+use alloy::primitives::{keccak256, B256, U256};
+use alloy::sol_types::sol_data::{Bytes, FixedBytes, Uint};
+use alloy::sol_types::SolType;
 
 alloy::sol! {
     #[derive(Debug, serde::Deserialize)]
@@ -185,6 +190,28 @@ alloy::sol! {
         function pqzEntryBlob(bytes32 entryRef) external view returns (bytes);
     }
 
+    /// `IPqzTaxedPayment.TaxedBlobView` (PTX-0034): the record of a taxed payment's blob; `part` 0: a blob of another op.
+    #[derive(Debug, Default)]
+    struct TaxedBlobView {
+        uint8 part;
+        bool opening;
+        bool auditorOn;
+        bool feeLeg;
+        bool envelope0;
+        bool envelope1;
+        bool sealedRef;
+        uint8 taxClass;
+        uint32 auditorEpoch;
+        bytes32 auditorUA;
+        address other;
+    }
+
+    /// The taxed payment's views (PTX-0031, PTX-0034), on the kinds 12 and 13 only.
+    interface IPqzTaxedPayment {
+        function proofSystemIdTax() external view returns (bytes32);
+        function taxedEntry(bytes32 entryRef) external view returns (address blob, TaxedBlobView record);
+    }
+
     /// A kind's verifier: its probed precompile, 0 for the Solidity path (the registry's cached key, `UAStore.noPrecompile`);
     /// a verify-only verifier's key form, 1 for the holder's cache (`IUAVerifier.KEY_FORM`, re-review FR1-1).
     interface IUAVerifyOnlyVerifier {
@@ -223,5 +250,131 @@ alloy::sol! {
         function pqzScopedPopOf(bytes32 ua, address scope, uint64 version) external view returns (bytes);
         function pqzScopedKeyDigest(bytes32 ua, uint8 keyClass, bytes32 chainUid, address token, uint64 version,
             bytes32 pqzKeyHash) external pure returns (bytes32);
+    }
+}
+
+/// An argument struct of more fields than alloy's tuples hold (24): named fields decoded as strictly as the `sol!` structs', its ABI
+/// type's text, and its encoding, the head and the tails written here, each field by alloy's own.
+macro_rules! long_struct {
+    ($(#[$doc:meta])* $name:ident { $($f:ident: $t:ty,)* }) => {
+        $(#[$doc])*
+        #[derive(Clone, Debug, serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        #[allow(non_snake_case)]
+        pub struct $name { $(pub $f: <$t as SolType>::RustType,)* }
+
+        impl $name {
+            /// The struct as a type in a signature.
+            pub fn abi_type() -> String {
+                let t = [$(<$t as SolType>::SOL_NAME),*].join(",");
+                format!("({})", t.replace("PqzOpening", "(bytes,bytes32,bytes)")) // alloy names a struct, a signature spells it
+            }
+
+            /// Its encoding, without the offset that points to it.
+            pub fn abi_encode(&self) -> Vec<u8> {
+                let fields = [$((<$t as SolType>::DYNAMIC, <$t as SolType>::abi_encode(&self.$f))),*];
+                let (mut head, mut tail) = (Vec::new(), Vec::new());
+                for (dynamic, x) in &fields {
+                    if *dynamic {
+                        head.extend(U256::from(32 * fields.len() + tail.len()).to_be_bytes::<32>());
+                        tail.extend(&x[32..]); // the encoding alone begins with its own offset
+                    } else {
+                        head.extend(x);
+                    }
+                }
+                [head, tail].concat()
+            }
+        }
+    };
+}
+
+long_struct! {
+    /// `IPqzTaxedPayment.PqzPayWithTaxArgs` (PTX-0031), every field by its name; a field its form does not use is empty or 0.
+    PqzPayWithTaxArgs {
+        p: Uint<64>,
+        validUntilBlock: Uint<256>,
+        shieldIn: Uint<256>,
+        fromUA: FixedBytes<32>,
+        keyVersion: Uint<64>,
+        beneficiaryUA: FixedBytes<32>,
+        salt: FixedBytes<16>,
+        ownTag: FixedBytes<32>,
+        vFrom: Bytes,
+        uFrom: Bytes,
+        sealedMemo: Bytes,
+        payee: FixedBytes<32>,
+        taxAccount: FixedBytes<32>,
+        feePayee: FixedBytes<32>,
+        taxClass: Uint<8>,
+        taxRateLo: Uint<32>,
+        taxFloor: Uint<64>,
+        taxRateHi: Uint<32>,
+        taxCap: Uint<64>,
+        minAmt: Uint<64>,
+        feeRateLo: Uint<32>,
+        feeFloor: Uint<64>,
+        payId: FixedBytes<32>,
+        envelopePayee: Bytes,
+        kemVersionPayee: Uint<64>,
+        envelopeTax: Bytes,
+        kemVersionTax: Uint<64>,
+        sealedRef: Bytes,
+        uPay: Bytes,
+        vNet: Bytes,
+        vTax: Bytes,
+        vNetAuditor: Bytes,
+        vTaxAuditor: Bytes,
+        uFee: Bytes,
+        vFee: Bytes,
+        vFeeAuditor: Bytes,
+        openingPayee: PqzOpening,
+        openingTax: PqzOpening,
+        openingAuditor: PqzOpening,
+        openingFeePayee: PqzOpening,
+        openingFeeAuditor: PqzOpening,
+    }
+}
+
+/// `IPqzTaxedPayment.taxStatement(t, binding)`'s calldata.
+pub fn tax_statement_call(t: &PqzPayWithTaxArgs, binding: B256) -> Vec<u8> {
+    let sig = format!("taxStatement({},bytes32)", PqzPayWithTaxArgs::abi_type());
+    [
+        &keccak256(sig)[..4],
+        &U256::from(64).to_be_bytes::<32>(),
+        binding.as_slice(),
+        &t.abi_encode(),
+    ]
+    .concat()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use alloy::sol_types::{SolCall, SolValue};
+
+    long_struct! {
+        Transfer {
+            p: Uint<64>, validUntilBlock: Uint<256>, shieldIn: Uint<256>, fromUA: FixedBytes<32>, keyVersion: Uint<64>,
+            toUA: FixedBytes<32>, beneficiaryUA: FixedBytes<32>, salt: FixedBytes<16>, ownTag: FixedBytes<32>, u: Bytes,
+            vTo: Bytes, vFrom: Bytes, vAuditor: Bytes, uFrom: Bytes, sealedMemo: Bytes, openingTo: PqzOpening,
+            openingAuditor: PqzOpening,
+        }
+    }
+
+    /// `long_struct!`'s encoding and type text are `sol!`'s, on a struct short enough for both, with every kind of field
+    /// `PqzPayWithTaxArgs` has.
+    #[test]
+    fn long_struct_encodes_as_alloy() {
+        let x = |n: usize| alloy::hex::encode_prefixed(vec![0x5e; n]);
+        let open =
+            |n| serde_json::json!({"mlkemCt": x(n), "x25519Eph": x(32), "sealedSeed": x(48)});
+        let v = serde_json::json!({"p": 7, "validUntilBlock": "100", "shieldIn": "5", "fromUA": x(32), "keyVersion": 3,
+            "toUA": x(32), "beneficiaryUA": x(32), "salt": x(16), "ownTag": x(32), "u": x(100), "vTo": x(32), "vFrom": x(1),
+            "vAuditor": "0x", "uFrom": x(33), "sealedMemo": x(82), "openingTo": open(1568), "openingAuditor": open(0)});
+        let ours: Transfer = serde_json::from_value(v.clone()).unwrap();
+        let alloys: PqzTransferArgs = serde_json::from_value(v).unwrap();
+        assert_eq!(ours.abi_encode(), alloys.abi_encode()[32..]);
+        let sig = format!("transferSingleStatement({},bytes32)", Transfer::abi_type());
+        assert_eq!(sig, IPqzToken::transferSingleStatementCall::SIGNATURE);
     }
 }
