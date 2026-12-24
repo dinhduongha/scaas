@@ -11,7 +11,7 @@ TASKS["9"] = [
     ),
     (
         "long-tail-read-where-the-set-is-shorter",
-        [(_K, "self.begun\n", "true || self.begun\n")],
+        [(_K, "self.begun || n.iter()", "true || n.iter()")],
         sdk_test(_LIB + "a_long_tail_is_read_only_where_it_is_the_shorter_way"),
         "the held words stand",
     ),
