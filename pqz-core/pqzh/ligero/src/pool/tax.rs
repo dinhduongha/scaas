@@ -127,10 +127,14 @@ const REFUSALS: [&str; 6] = [
     "POOL_TAX_SUM",
 ];
 
-/// `None` when the legs' amounts meet the block's terms and add to `w`, else the first refusal's name. The amounts are secret: no
-/// branch on one until the answer, which is public (the prove fails, to the witness' holder)
+/// `None` when the legs' amounts meet the block's terms and add to `w`, else the first refusal's name; `witness` for another
+/// number of legs than the block's, before any is read. The amounts are secret: no branch on one until the answer, which is
+/// public (the prove fails, to the witness' holder)
 pub fn refusal(t: &TaxBlock, w: &NoteOutTaxWit) -> Option<&'static str> {
     const W: u128 = 1 << 64;
+    if w.legs.len() != 2 + t.fee_leg() as usize {
+        return Some("witness");
+    }
     let p = TAX_PPM as u128;
     // N, T, F, the sum
     let mut v = [0u128; 4];
