@@ -226,8 +226,8 @@ func TestLoadRefusesWrongAbiOrFeatures(t *testing.T) {
 	}
 }
 
-func TestAbiVersionIs8AndFeatures(t *testing.T) {
-	if ABI() != 8 {
+func TestAbiVersionIs9AndFeatures(t *testing.T) {
+	if ABI() != 9 {
 		t.Fatal(ABI())
 	}
 	f := Features()

@@ -551,11 +551,11 @@ template <class F> std::string withPqzHandles(const PqzPoolHandles &h, F &&f) {
 PqzPoolSpend Wallet::pqzPoolSpend(const Bytes &ua32) const {
     return call([&] { return adopt<PqzPoolSpend>(ffi::wallet_pqz_pool_spend(ffi(), sl(ua32))); });
 }
-PqzScopedKey Wallet::pqzScopedKey(uint32_t account, uint32_t index, const Bytes &ua32, const Bytes &chainUid32,
-                                  const Bytes &token20, uint64_t version) const {
+PqzScopedKey Wallet::pqzScopedKey(uint32_t account, uint32_t index, const Bytes &ua32, uint16_t kind,
+                                  const Bytes &chainUid32, const Bytes &token20, uint64_t version) const {
     return call([&] {
         return adopt<PqzScopedKey>(
-            ffi::wallet_pqz_scoped_key(ffi(), account, index, sl(ua32), sl(chainUid32), sl(token20), version));
+            ffi::wallet_pqz_scoped_key(ffi(), account, index, sl(ua32), kind, sl(chainUid32), sl(token20), version));
     });
 }
 std::pair<PqzPoolView, std::string> Wallet::pqzPoolViewImport(Secret &key, const std::string &requestJson) const {

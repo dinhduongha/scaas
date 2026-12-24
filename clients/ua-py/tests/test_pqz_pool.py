@@ -62,7 +62,7 @@ class Door:
         k = {
             "signers": self.w.ua_key(0x0131, 0, 0),
             "pqz_key": self.w.pqz_key(),
-            "auditor_key": self.w.pqz_scoped_key(0, 0, ua, chain, token, version),
+            "auditor_key": self.w.pqz_scoped_key(0, 0, ua, 0x0130, chain, token, version),
         }
         return {s: self.case.keep(x) for s, x in k.items()}
 
@@ -80,6 +80,14 @@ class PqzPool(PR.PqzPoolRows, TW.Case):
     def setUp(self):
         super().setUp()
         self.X = Door(self)
+
+    def test_scoped_key_refuses_an_msig(self):
+        # MOK-0014: an `msig`'s key is held, never derived
+        for kind, want in ((0x0130, "accept"), (0x0120, "Argument")):
+            e, k = got(lambda kind=kind: self.X.w.pqz_scoped_key(0, 0, bytes(32), kind, bytes(32), None, 1))
+            self.assertEqual(e, want)
+            if k:
+                self.keep(k)
 
     def test_handle_slots_are_typed(self):
         w = self.X.w

@@ -20,8 +20,8 @@ use std::sync::{Arc, Mutex};
 type R<T> = Result<T, UAError>;
 
 /// The surface generation of this binding, in step with the C ABI's `SCAAS_UA_ABI_VERSION` (6, ua-rs-sign T12; 7, T26 A2-1; 8,
-/// ICP T1).
-const ABI_VERSION: u32 = 8;
+/// ICP T1; 9, MOK-0014).
+const ABI_VERSION: u32 = 9;
 const _: () = assert!(
     !scaas_ua::build::VECTORS,
     "ua-dart-frb must not build scaas-ua with feature `vectors`"
@@ -1524,13 +1524,14 @@ pub fn pqz_pool_commands() -> String {
 pub fn pqz_pool_call(cmd: String, request_json: String, h: &UaPqzPoolHandles) -> R<String> {
     h.with(|h| Ok(qpool::pqz_pool_call(&cmd, request_json.as_bytes(), h)?))
 }
-/// The PQZ key of an OFFCHAIN scope: `ua` (32 bytes) on `chain_uid` (32), `token` 20 bytes or empty for the scope the chain's
+/// The PQZ key of an OFFCHAIN scope: `ua` (32 bytes) of `kind` (an `msig`'s is refused) on `chain_uid` (32), `token` 20 bytes or empty for the scope the chain's
 /// tokens share. A free function, as [`wallet_pqz_key_version`]: the Dart facade refuses a version outside u64.
 pub fn wallet_pqz_scoped_key(
     w: &UaWallet,
     account: i64,
     index: i64,
     ua: Vec<u8>,
+    kind: i64,
     chain_uid: Vec<u8>,
     token: Vec<u8>,
     version: u64,
@@ -1539,6 +1540,7 @@ pub fn wallet_pqz_scoped_key(
         account: int(account)?,
         index: int(index)?,
         ua: word(&ua)?,
+        kind: int(kind)?,
         chain_uid: word(&chain_uid)?,
         token: if token.is_empty() {
             None

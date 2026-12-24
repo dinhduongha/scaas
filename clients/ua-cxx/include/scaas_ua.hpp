@@ -241,9 +241,9 @@ struct PqzPoolView;
 struct PqzScopedKey;
 } // namespace ffi
 
-// The surface generation this header was written for (the C ABI's SCAAS_UA_ABI_VERSION, 8) and the build features it needs
+// The surface generation this header was written for (the C ABI's SCAAS_UA_ABI_VERSION, 9) and the build features it needs
 // (the bits of scaas_ua_features()).
-constexpr uint32_t kAbiVersion = 8;
+constexpr uint32_t kAbiVersion = 9;
 namespace feature {
 constexpr uint64_t kWallet = 1u << 0, kPq = 1u << 1, kFalcon = 1u << 2, kZether = 1u << 3, kPqz = 1u << 4,
                    kPqzSetN2048Kmax1024 = 1u << 5, kPqzSetN2304Kmax4096 = 1u << 6, kPqzSetN2560Kmax16384 = 1u << 7,
@@ -438,12 +438,12 @@ class Wallet : public Handle<ffi::Wallet> {
     PoolSpend poolSpend(const Bytes &ua32, const Bytes &chainUid32, const Bytes &token20) const;
     PaymentKemKey paymentKemKey(const Bytes &ua32, uint8_t family, uint64_t version) const;
     // The PQZ pool (pqz-pool L3 Task 23, PQP-0115): the spend handle of ua32, one for every chain and token; the PQZ key of an
-    // OFFCHAIN scope (token20 empty: the scope the chain's tokens share), the auditor's key poolLinkRead takes; and
+    // OFFCHAIN scope (`kind` the kind of ua32, an msig's refused; token20 empty: the scope the chain's tokens share), the auditor's key poolLinkRead takes; and
     // poolViewKeyImport: `key` the view key's bytes (a Secret the call zeroizes; never in the JSON) and `requestJson`
     // {ua, chainUid, records, readsAgreed}, giving the viewing handle and the import's JSON answer.
     PqzPoolSpend pqzPoolSpend(const Bytes &ua32) const;
-    PqzScopedKey pqzScopedKey(uint32_t account, uint32_t index, const Bytes &ua32, const Bytes &chainUid32,
-                              const Bytes &token20, uint64_t version) const;
+    PqzScopedKey pqzScopedKey(uint32_t account, uint32_t index, const Bytes &ua32, uint16_t kind,
+                              const Bytes &chainUid32, const Bytes &token20, uint64_t version) const;
     std::pair<PqzPoolView, std::string> pqzPoolViewImport(Secret &key, const std::string &requestJson) const;
 };
 

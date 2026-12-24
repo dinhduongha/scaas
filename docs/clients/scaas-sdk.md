@@ -454,8 +454,9 @@ the facade's registry key, and no real `OFFCHAIN` holder reaches it before P-T16
 the one with the median `validUntil` is taken, so no one replica decides (F14, M3). `pqz_balance_all` reads every key version at one final block (F3). An opening token
 is `PqzOpeningUnsupported`. A native-id verifier is checked (P-T16-3, `verdict_native_verifier`); `pqz_balance_all` sums the key
 versions (P-T16-5, `pqz_balance_all_versions`). PLANNED (P-T16-7): an `OFFCHAIN` holder's
-debits, once `ua-rs`'s `PqzKeyHandle` can prove a debit with its scoped secret (today it opens one and proves its own
-registration only; until then such a holder is `LegKeyMismatch`), and `PqzRollOver` with the opening-token support it belongs to.
+debits and `PqzRollOver` through the SDK. `ua-rs` proves and signs both ([CLI-SGN-0051](signers-clientkeys.md#pqz-opening-debits), BUILT);
+the SDK's reads of an opening token, its `prepare` / `submit` and its choice of `n` are not built, and until then such a holder is
+`LegKeyMismatch` here.
 The PQZ debit e2e (`tests/e2e.rs` `e2e_pqz_debit_on_a_node`, ignored by default) ran on a local Nethermind copy with the
 precompile (review 2026-11-20, M20, `clients/scaas-sdk/runs/2026-11-20-m20-nethermind-summary.txt`); anvil has no precompile.
 
