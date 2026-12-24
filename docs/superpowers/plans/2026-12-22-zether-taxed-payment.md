@@ -877,6 +877,8 @@ refusal, the landed input as the control.
 
 ### Task Z17: The taxed builder in `ua-rs`: the legs, the class, the envelope, the cache
 
+**Changed by the [auditor-by-sender plan](2026-12-24-auditor-by-sender.md)** (ABS-0001, ABS-0008), which wins where they differ.
+
 **Depends on** the PQZ plan's "The rule and the class mapping in `ua-rs`", "The envelope in `ua-rs`, and the
 payment KEM record's check", "The build read's value, the registration evidence, the key cache" and "The checked
 member call". **Closes** ZTX-0005 (the builder's side), ZTX-0004 (the builder), ZTX-0003 (the builder's three
@@ -913,6 +915,8 @@ rows with family 1.
 - [ ] **Commit** `zether-tax Z17: the taxed builder in ua-rs`.
 
 ### Task Z18: Reading in `ua-rs`: the credits, the seller's check, the sender's recovery
+
+**Changed by the [auditor-by-sender plan](2026-12-24-auditor-by-sender.md)** (ABS-0001, ABS-0008), which wins where they differ.
 
 **Closes** ZTX-0023 (the readers in the wallet), ZTX-0003 ("what the seller checks"), ZTX-0005 ("what a reused
 record cannot notice", the reader's part).
@@ -972,6 +976,8 @@ commit, for each language of `SDK/bindings/langs`.
 
 ### Task Z20: The build read on Zether, the kept record, the one refresh rule
 
+**Changed by the [auditor-by-sender plan](2026-12-24-auditor-by-sender.md)** (ABS-0001, ABS-0008), which wins where they differ.
+
 **Depends on** the PQZ plan's "The build read". **Closes** ZTX-0005 (the serving rule, the record, the refresh
 rule, the batch, the residuals), O9, the owner's rulings on the kept record and on a replaced KEM record.
 
@@ -1006,6 +1012,8 @@ rule, the batch, the residuals), O9, the owner's rulings on the kept record and 
 - [ ] **Commit** `zether-tax Z20: the build read on Zether, kept with the pending operation`.
 
 ### Task Z21: The payment call, the invoice call, the receiver's call
+
+**Changed by the [auditor-by-sender plan](2026-12-24-auditor-by-sender.md)** (ABS-0001, ABS-0008), which wins where they differ.
 
 **Depends on** the PQZ plan's "The invoice's rules, over the decoded request" and "The six setters, and the warning
 of a collapsed interval"; L4's dedications and per-version key export (the notice). **Closes** part 1's §6.5 (the
@@ -1073,6 +1081,8 @@ further proof; the control without the rollover lands).
 - [ ] **Commit** `zether-tax Z22: TX_EXCEEDS_CHAIN_LIMIT for a taxed Zether payment, from the chain's limits`.
 
 ### Task Z23: The node: the row's job, the fee decision on it, fit and refusals; ZE's end
+
+**Changed by the [auditor-by-sender plan](2026-12-24-auditor-by-sender.md)** (ABS-0001, ABS-0008), which wins where they differ.
 
 **Depends on** the PQZ plan's "The fee decision". **Closes** ZTX-0031, ZTX-0021 (node JSON), ZTX-0030 (the node),
 PTX-0040 on this row.
