@@ -84,7 +84,13 @@ TASKS["B2"] = [
     # the pre-merge review of B2 (2026-12-24)
     (
         "a-revert-with-data-to-the-built-lookup",
-        [(_VS, "Err(ChainError::Revert(d)) if d.is_empty() => return Ok(None),", "Err(ChainError::Revert(_)) => return Ok(None),")],
+        [
+            (
+                _VS,
+                "Err(ChainError::Revert(d)) if d.is_empty() => return Ok(None),",
+                "Err(ChainError::Revert(_)) => return Ok(None),",
+            )
+        ],
         vs("tax_leg_owner_lookup_refuses"),
         "tax_leg_owner_lookup_refuses",
     ),
@@ -96,7 +102,13 @@ TASKS["B2"] = [
     ),
     (
         "leg-2-always-with-the-auditor-copy",
-        [(_VS, "(code.get(1..).unwrap_or_default().to_vec(), pkp + leg)", "(code.get(1..).unwrap_or_default().to_vec(), pkp + 2 * vp + 32)")],
+        [
+            (
+                _VS,
+                "(code.get(1..).unwrap_or_default().to_vec(), pkp + leg)",
+                "(code.get(1..).unwrap_or_default().to_vec(), pkp + 2 * vp + 32)",
+            )
+        ],
         vs("tax_disclose_owner_by_record"),
         "tax_disclose_owner_by_record",
     ),
