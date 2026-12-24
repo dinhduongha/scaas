@@ -53,6 +53,10 @@ pub(crate) async fn fresh(sdk: &Sdk, p: &Prepared) -> Result<(), SdkError> {
             return Err(SdkError::PreparedStale);
         }
     }
+    #[cfg(all(feature = "zether-anon", feature = "admin"))]
+    if p.t.name == crate::admin::zether_anon::EXCLUDE {
+        crate::admin::zether_anon::fresh(sdk, p).await?;
+    }
     Ok(())
 }
 
@@ -132,6 +136,11 @@ pub(crate) async fn signature(sdk: &Sdk, p: &Prepared) -> Result<(Value, Value),
             (*slot).into(),
             json!({"keyData": hex(&o.key_data), "signature": hex(&o.signature), "members": []}),
         );
+    }
+    #[cfg(all(feature = "zether-anon", feature = "admin"))]
+    if p.t.name == crate::admin::zether_anon::EXCLUDE {
+        let (key_data, signature) = crate::admin::zether_anon::sign(sdk, p, k.signer())?;
+        return Ok((sig_json(p, &key_data, &signature)?, extra));
     }
     let s = sign_one(sdk, &k, &p.t.td, &p.t.expect).await?;
     Ok((sig_json(p, &s.key_data, &s.signature)?, extra))

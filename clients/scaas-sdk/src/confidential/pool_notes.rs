@@ -100,6 +100,9 @@ pub(super) struct Paid {
     pub request: Value,
     pub kem_pk_hash: String,
     pub from: Value,
+    /// under `CREATOR`: the leaf's creator memo, public in the delivery record: with it the depositor revokes the note
+    #[serde(default)]
+    pub creator_memo: Option<String>,
 }
 
 /// `of`: a label's hex digits or a position.
@@ -396,6 +399,11 @@ fn checkpoint<H: Door>(on: &On<'_, H>, of: &Stored<'_>) -> Result<Option<Checkpo
     };
     let names = of.digest([].iter(), [].iter())?;
     Ok(Some(c).filter(|c| c.names_digest == names))
+}
+
+/// A known amount of a line.
+fn value_of(v: &Value) -> Option<u64> {
+    v.get("value")?.as_u64()
 }
 
 fn amount(v: &Value) -> ZetherAnonAmount {
@@ -1061,6 +1069,170 @@ pub(crate) async fn resend_opening(
         Got::Resent(v) => Ok(v.to_string()),
         _ => Err(SdkError::Internal),
     }
+}
+
+/// Which live note a call means.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum ZetherAnonNoteRef {
+    /// [`ZetherAnonNote::root`]
+    Root { root: u64 },
+    /// the only live note of a label, `0x` + 64 hex
+    Label { label: String },
+}
+
+/// The pool as a scan just left it in the store: what a call that proves or signs over it takes, with nothing asked of a
+/// node from here on (ZAP-0056 "Building an entry reads nothing keyed").
+pub(super) struct Now {
+    /// the final block of the scan
+    pub block: u64,
+    pub kept: Kept,
+    st: State,
+    paid: BTreeMap<u64, Vec<Paid>>,
+}
+
+/// A live note for a proof: its position, its label and the forms `ua-rs` may open it from (one of them is the leaf's),
+/// each with the value it gives.
+pub(super) struct Live {
+    pub position: u64,
+    pub label: W,
+    pub openings: Vec<(Value, u64)>,
+}
+
+/// [`scan`], then the store's own state after it. `VaultFormat`: the store was changed meanwhile by another scan of it.
+pub(super) async fn scanned(
+    sdk: &Sdk,
+    r: &ZetherAnonScanRequest,
+) -> Result<(ZetherPoolSpend, Now), SdkError> {
+    let (set, h, key) = own(sdk, r)?;
+    let now = {
+        let on = spending(sdk, r, &set, &h, key)?;
+        scan_on(sdk, r, &on).await?;
+        let of = stored(&on.at).await?;
+        let c = checkpoint(&on, &of)?.ok_or(SdkError::VaultFormat)?;
+        let all: BTreeSet<Name> = of.names()?.into_iter().collect();
+        let st = State::load(&on, &of, &all).await?;
+        let st = st.ok_or(SdkError::VaultFormat)?;
+        if st.digest()? != c.lines_digest {
+            return Err(SdkError::VaultFormat);
+        }
+        let names: Vec<Name> = all.into_iter().collect();
+        let kept = kept_pages(&of, &names, [c.next, c.spend, c.deposit]).await?;
+        let mut paid = BTreeMap::new();
+        for (root, l) in st.lines.iter().filter(|(_, l)| l.creator) {
+            let label = fld(&l.line, "label").as_str().unwrap_or_default();
+            let name = paid_name(label.trim_start_matches("0x"));
+            if let Some(sealed) = of.get(&name).await? {
+                paid.insert(*root, open::<_, Vec<Paid>>(&h, PAID_RECORD, &sealed)?);
+            }
+        }
+        Now {
+            block: c.number,
+            kept: kept.ok_or(SdkError::VaultFormat)?,
+            st,
+            paid,
+        }
+    };
+    Ok((h, now))
+}
+
+impl Now {
+    /// The live note `at` names: its position the line's own, never the deposit record's. `Argument`: none, one this
+    /// handle has no opening of, or a label with several.
+    pub fn live(&self, at: &ZetherAnonNoteRef) -> Result<Live, SdkError> {
+        let named: Option<W> = match at {
+            ZetherAnonNoteRef::Root { .. } => None,
+            ZetherAnonNoteRef::Label { label } => Some(hex_of(&label.to_ascii_lowercase())?),
+        };
+        let mut found = None;
+        for (root, l) in &self.st.lines {
+            let Some(label) = fld(&l.line, "label").as_str() else {
+                continue;
+            };
+            let label: W = hex_of(label)?;
+            let asked = match (at, named) {
+                (ZetherAnonNoteRef::Root { root: r }, _) => r == root,
+                (_, named) => named == Some(label),
+            };
+            let live = asked.then(|| self.openings(*root, l, label)).flatten();
+            if live.is_some() && found.is_some() {
+                return Err(SdkError::Argument);
+            }
+            found = live.or(found);
+        }
+        found.ok_or(SdkError::Argument)
+    }
+
+    fn openings(&self, root: u64, l: &Line, label: W) -> Option<Live> {
+        let (position, openings) = match l.entry {
+            Some((position, mark)) if l.at.is_none() => {
+                let entry = self.st.texts.get(&l.entry_name(root)?)?;
+                // a change is the wallet's own address, a root note the version's it was received under
+                let received = fld(&l.line, "outcome").get("received");
+                let version = received
+                    .and_then(Value::as_u64)
+                    .filter(|_| mark != POOL_MARK_HEAD);
+                let v = json!({"kept": {"version": version.unwrap_or(0), "entry": entry}});
+                (position, vec![(v, value_of(fld(&l.line, "liveV"))?)])
+            }
+            // a `CREATOR` note this wallet deposited for another owner
+            None if *fld(&l.line, "outcome") == json!("outgoing") => {
+                let of = self.paid.get(&root)?.iter().filter_map(|p| {
+                    let mut d = p.from.get("deposit")?.clone();
+                    let v = d.get("v")?.as_u64()?;
+                    let o = d.as_object_mut()?;
+                    o.insert("label".into(), json!(crate::text::hex(&label)));
+                    o.insert("creatorMemo".into(), json!(p.creator_memo.as_ref()?));
+                    Some((json!({"created": d}), v))
+                });
+                (root, of.collect())
+            }
+            _ => return None,
+        };
+        Some(Live {
+            position,
+            label,
+            openings,
+        })
+    }
+
+    /// The depositor a label's record names (the scanned pages'); `None`: no deposit has the label.
+    pub fn depositor(&self, label: &W) -> Option<W> {
+        let d = self.kept.deposits.iter().find(|d| d[0] == *label)?;
+        Some(d[1])
+    }
+
+    /// The leaf at `at`, the state before the page that holds it (its frontier unread: only a path needs it) and that
+    /// page, as `poolRagequit` takes them.
+    pub fn page(&self, at: u64) -> Option<(W, Value, Value)> {
+        let i = usize::try_from(at).ok()?;
+        let start = i - i % PAGE_MAX;
+        let page = self.kept.leaves.get(start..)?;
+        let page = page.get(..PAGE_MAX.min(page.len()))?;
+        Some((
+            *page.get(i - start)?,
+            json!({"next": start, "frontier": vec![crate::text::hex(&[0; 32]); 32]}),
+            json!([page.iter().map(|w| crate::text::hex(w)).collect::<Vec<_>>()]),
+        ))
+    }
+
+    pub fn spent(&self, nf: &W) -> bool {
+        self.kept.spends.iter().any(|s| s[0] == *nf)
+    }
+}
+
+/// The source and the nonce that make `label` for `depositor` (ZAP-0024): the record's own, found again from the label.
+// ponytail: a search from 0 as `account_words`'s; ZAP-0010's stored `sendCounter` replaces it once the contract has it
+pub(super) fn label_source(
+    chain_uid: &W,
+    token: &[u8; 20],
+    depositor: &W,
+    label: &W,
+) -> Option<(u8, u64)> {
+    let of = |s, n| zether_prover::pool::label(chain_uid, token, depositor, s, n) == *label;
+    (0..COUNTER_MAX).find_map(|n| {
+        let public = of(DepositSource::Public, n).then_some((PUBLIC, n));
+        public.or_else(|| of(DepositSource::Hidden, n).then_some((super::pool_read::HIDDEN, n)))
+    })
 }
 
 /// The open set, the spend handle and the Zether key `r` names. `Argument`: an account whose UA is not `r`'s.

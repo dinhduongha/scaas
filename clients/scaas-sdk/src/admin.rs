@@ -18,6 +18,9 @@ use std::sync::Arc;
 
 pub mod delay;
 pub mod pool;
+/// Zether anonymity L4 Task 26: the exclusion and the ASP root
+#[cfg(feature = "zether-anon")]
+pub mod zether_anon;
 
 /// The admin module.
 #[derive(Clone)]

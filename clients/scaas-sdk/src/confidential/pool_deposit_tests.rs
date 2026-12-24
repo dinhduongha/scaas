@@ -39,6 +39,12 @@ fn with_field(mut w: W, label: &str, v: u64) -> W {
     w
 }
 
+/// The count `label` of the word `w`, and `w` with it one higher.
+pub(crate) fn counted(w: W, label: &str) -> (u64, W) {
+    let n = field_at(&w, label);
+    (n, with_field(w, label, n + 1))
+}
+
 fn field_at(w: &W, label: &str) -> u64 {
     let (_, _, byte, width) = pin_row(label);
     let (byte, width) = (byte as usize, width as usize);
@@ -48,13 +54,13 @@ fn field_at(w: &W, label: &str) -> u64 {
 }
 
 /// [`R`] with one gateway that lists its token: the relayer paid `RECIPIENT`, the hidden deposit's minimum `min`.
-struct D {
-    r: R,
-    g: Fake,
+pub(crate) struct D {
+    pub r: R,
+    pub g: Fake,
 }
 
 impl D {
-    async fn new(name: &str, at: &str) -> D {
+    pub async fn new(name: &str, at: &str) -> D {
         let g = crate::confidential::pool_read::tests::fake_chain::fake();
         let url = serve(g.clone()).await;
         let r = R::over(name, at, vec![url]).await;
@@ -71,12 +77,12 @@ impl D {
             "chain_uid": self.r.uid, "family": "evm", "routes": ["ops"], "pool_tokens": [pool]}]});
     }
 
-    fn posts(&self) -> usize {
+    pub fn posts(&self) -> usize {
         self.g.lock().unwrap().bodies.len()
     }
 
     /// The UA of account 1 of the same words, registered: another owner.
-    fn payee(&self) -> (W, scaas_ua::wallet::ZetherPoolSpend) {
+    pub fn payee(&self) -> (W, scaas_ua::wallet::ZetherPoolSpend) {
         let set = crate::confidential::pool::open_set(&self.r.s, &self.r.seed).unwrap();
         let ua = set.wallet.ua_key(0x0101, 1, 0).unwrap().ua().unwrap();
         register(&self.r.c, &ua, 0x0101);
@@ -89,14 +95,14 @@ impl D {
     }
 
     /// The payee's request at `k`, as text.
-    fn request(&self, h: &scaas_ua::wallet::ZetherPoolSpend, k: u32) -> ZetherAnonPayee {
+    pub fn request(&self, h: &scaas_ua::wallet::ZetherPoolSpend, k: u32) -> ZetherAnonPayee {
         let v = h.issue_request(1, k, &h.kem_pk_hash(1).unwrap()).unwrap();
         ZetherAnonPayee::Request {
             request: v.to_string(),
         }
     }
 
-    fn public(&self, v: u64) -> ZetherAnonDepositPublic {
+    pub fn public(&self, v: u64) -> ZetherAnonDepositPublic {
         ZetherAnonDepositPublic {
             seed: self.r.seed.clone(),
             key: KeyRef::Ua {
@@ -121,7 +127,7 @@ impl D {
             .await
     }
 
-    async fn paying(&self, v: u64, p: ZetherAnonPayee) -> ZetherAnonDepositPublic {
+    pub async fn paying(&self, v: u64, p: ZetherAnonPayee) -> ZetherAnonDepositPublic {
         ZetherAnonDepositPublic {
             confirmed: Some(self.terms(&p).await.unwrap()),
             payee: Some(p),
@@ -129,7 +135,7 @@ impl D {
         }
     }
 
-    async fn send(&self, p: &Arc<Prepared>) -> String {
+    pub async fn send(&self, p: &Arc<Prepared>) -> String {
         let op = self.r.s.op();
         let q = op.quote(p.clone(), SubmitPath::Gateway).await.unwrap();
         let id = op.submit(p.clone(), q).await.unwrap();
@@ -142,7 +148,7 @@ impl D {
         id
     }
 
-    fn scan_of(&self, ua: &W) -> ZetherAnonScanRequest {
+    pub fn scan_of(&self, ua: &W) -> ZetherAnonScanRequest {
         ZetherAnonScanRequest {
             seed: self.r.seed.clone(),
             chain: "local".into(),
@@ -155,15 +161,34 @@ impl D {
         }
     }
 
+    /// The scan of the wallet's Zether account 0, whose own hidden deposits the histories hold.
+    pub fn zether_scan(&self) -> ZetherAnonScanRequest {
+        let set = crate::confidential::pool::open_set(&self.r.s, &self.r.seed).unwrap();
+        let k = set
+            .wallet
+            .zether_key(
+                super::super::COIN_EVM,
+                0,
+                scaas_ua::facade::zether::USE_CONF,
+            )
+            .unwrap();
+        ZetherAnonScanRequest {
+            account: Some(0),
+            table_bits: Some(18),
+            bound_bits: Some(20),
+            ..self.scan_of(&k.ua())
+        }
+    }
+
     /// The chain's final block two higher.
-    fn later(&self) {
+    pub fn later(&self) {
         let mut c = self.r.c.lock().unwrap();
         c.head += 2;
         c.finalized += 2;
     }
 
     /// `p`'s deposit written as the contract writes it, its leaf `leaf` when another took the label.
-    fn land(&self, p: &Arc<Prepared>, leaf: Option<W>) -> u64 {
+    pub fn land(&self, p: &Arc<Prepared>, leaf: Option<W>) -> u64 {
         let (c, t) = (&self.r.c, self.r.token.to_ascii_lowercase());
         let Ends::Deposit {
             ua,
@@ -228,7 +253,7 @@ impl D {
         at
     }
 
-    async fn state(&self, op: &str) -> OpState {
+    pub async fn state(&self, op: &str) -> OpState {
         self.r.s.op().state(op.into()).await.unwrap()
     }
 }

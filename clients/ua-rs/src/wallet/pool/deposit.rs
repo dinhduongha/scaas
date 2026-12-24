@@ -20,6 +20,7 @@ use super::custody::{
 use super::delivery::{deposit_passed, Delivery, Note};
 use super::kept::{Pocket, POOL_MARK_OUTGOING, POOL_POSITION_UNKNOWN};
 use super::{Word, ZetherPoolSpend};
+use crate::facade::zether::ZetherKey;
 use crate::facade::zether_pool::typed::{self, PayeeTerms, PoolDomain};
 use crate::facade::zether_pool::wire::PaymentRequest;
 use crate::ua_portable::{Inner, MemberSig, MsigAt, UASig};
@@ -66,6 +67,9 @@ impl core::fmt::Debug for DepositShown {
 pub enum DepositSigner<'a> {
     /// A UA key of the depositor itself.
     Ua(&'a dyn Signer),
+    /// The Zether key of the depositor, the recorded one of a hidden deposit's label: a ragequit only (a public deposit is
+    /// a SIGNING kind's, ZAP-0017).
+    Zether(&'a ZetherKey),
     /// A native id (an EVM key) by `UAAuth` under `registry`, whose chain word must be the pool's.
     Native {
         key: &'a dyn Signer,
@@ -233,6 +237,9 @@ pub(super) fn sign(by: &DepositSigner<'_>, digest: &Word) -> Result<DepositSigna
         DepositSigner::Ua(key) => {
             DepositSignature::Ua(ua_sig_pool(PoolFamily::Zether, *key, None, digest)?)
         }
+        DepositSigner::Zether(key) => {
+            DepositSignature::Ua(super::hidden::sign_zether(key, digest, &mut OsRng)?)
+        }
         DepositSigner::Native { key, registry } => DepositSignature::Ua(ua_sig_pool(
             PoolFamily::Zether,
             *key,
@@ -321,7 +328,9 @@ impl ZetherPoolSpend {
                 self.same_wallet(*key)?;
                 group_shown(shown, key_data, &self.ua)?
             }
-            Some(DepositSigner::Msig { .. }) => return Err(Error::Argument),
+            Some(DepositSigner::Msig { .. } | DepositSigner::Zether(_)) => {
+                return Err(Error::Argument)
+            }
         }
         if let Some(req) = args.payee {
             self.paid_by(req)?;
@@ -468,7 +477,9 @@ pub fn cosign_deposit_public(
                 return Err(Error::Argument);
             }
         }
-        DepositSigner::Ua(_) | DepositSigner::Native { .. } => return Err(Error::Argument),
+        DepositSigner::Ua(_) | DepositSigner::Zether(_) | DepositSigner::Native { .. } => {
+            return Err(Error::Argument)
+        }
     }
     sign(by, &digest)
 }

@@ -907,7 +907,8 @@ const MSIG_BY: &[&str] = &[
     "members",
 ];
 
-/// `by` of a deposit, a ragequit or an ASP root: exactly one of `{ua: signer}`, `{native: {signer, registry}}`,
+/// `by` of a deposit, a ragequit or an ASP root: exactly one of `{ua: signer}`, `{zether: {}}` (a ragequit's, by the door's
+/// own Zether key), `{native: {signer, registry}}`,
 /// `{group: {signer, keyData}}`, `{msig: {first, structures, inner, slot, registry, attestation, members}}` (`attestation`
 /// and `members` read by a cosigned deposit only, optional elsewhere); then `f` with the signer.
 fn with_deposit_signer<T>(
@@ -915,9 +916,13 @@ fn with_deposit_signer<T>(
     v: &Value,
     f: impl FnOnce(&DepositSigner<'_>) -> Result<T>,
 ) -> Result<T> {
-    let b = of(v, &["ua", "native", "group", "msig"])?;
+    let b = of(v, &["ua", "zether", "native", "group", "msig"])?;
     if b.0.len() != 1 {
         return Err(Error::Argument);
+    }
+    if let Some(z) = b.opt("zether") {
+        of(z, &[])?;
+        return f(&DepositSigner::Zether(h.zether.ok_or(Error::Argument)?));
     }
     if let Some(s) = b.opt("ua") {
         return f(&DepositSigner::Ua(signer(h, s)?));

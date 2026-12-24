@@ -1411,3 +1411,74 @@ fn a_signer_that_locks_the_wallet_does_not_deadlock() {
         assert_eq!(r, want, "lock in key_ref: {in_key_ref}");
     }
 }
+
+/// The label of a hidden deposit records a Zether UA (ZAP-0015): that UA's key signs its ragequit under
+/// `PURPOSE_ZETHER_POOL`; another Zether key, a changed term and a public deposit by it are refused.
+#[test]
+fn zether_depositor_ragequit() {
+    let w = wallet();
+    let (key, other) = (
+        w.zether_key(60, 0, 7).unwrap(),
+        w.zether_key(60, 1, 7).unwrap(),
+    );
+    let label = zether_prover::pool::label(
+        &CHAIN_UID,
+        &TOKEN,
+        &key.ua(),
+        zether_prover::pool::DepositSource::Hidden,
+        3,
+    );
+    let ragequit = json!({"label": hw(&label), "leafIndex": 5, "amount": V, "nullifier": hw(&small(9)),
+        "validUntilBlock": 1_000_000, "proof": hw(&[1; 64])});
+    let ask = |key, depositor: Word, value: u64| {
+        let v = json!({"domain": domain_json(), "ragequit": ragequit,
+            "record": {"depositor": hw(&depositor), "source": 1, "nonce": 3},
+            "shown": {"depositor": hw(&depositor), "value": value}, "by": {"zether": {}}});
+        let h = PoolHandles {
+            zether: key,
+            ..PoolHandles::default()
+        };
+        pool_call("poolSignRagequit", v.to_string().as_bytes(), &h)
+    };
+    let out: Value = serde_json::from_str(&ask(Some(&key), key.ua(), V).unwrap()).unwrap();
+    let digest = typed::ragequit(&domain(), &ragequit)
+        .unwrap()
+        .signed
+        .unwrap()
+        .digest()
+        .unwrap();
+    let message = zether_prover::schnorr::ua_message::<zether_prover::curve::Bls12381>(
+        &purpose_tag("zether-pool").unwrap(),
+        &digest,
+    );
+    let y = zether_prover::curve::decode_point::<zether_prover::curve::Bls12381>(&key.y()).unwrap();
+    let sig = bytes(&out["ua"]["signature"]);
+    zether_prover::schnorr::verify::<zether_prover::curve::Bls12381>(&y, &message, &sig).unwrap();
+    for (what, r) in [
+        ("another key", ask(Some(&other), key.ua(), V)),
+        ("another depositor", ask(Some(&key), other.ua(), V)),
+        ("another value", ask(Some(&key), key.ua(), V + 1)),
+        ("no key", ask(None, key.ua(), V)),
+    ] {
+        assert_eq!(r.err(), Some(Error::Argument), "{what}");
+    }
+    let shown = DepositShown {
+        amount: V,
+        fee: 0,
+        auditor: false,
+        payee: None,
+        group_terms: false,
+        attesting: None,
+    };
+    let args = PublicDepositArgs {
+        domain: &domain(),
+        denomination: V,
+        payee: None,
+        nonce: 0,
+        valid_until_block: 1_000_000,
+        creator: false,
+        dummy: false,
+    };
+    let r = spend(&w, key.ua()).deposit_public(&args, &shown, Some(&DepositSigner::Zether(&key)));
+    assert_eq!(r.err(), Some(Error::Argument), "a public deposit");
+}

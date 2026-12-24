@@ -83,6 +83,19 @@ fn profile(key: &str, url: &str, uid: &str, id: u64, gateways: Vec<String>) -> C
     }
 }
 
+/// `pq_kat`'s words in `s`: the seed's id.
+async fn pq_kat(s: &Arc<Sdk>) -> String {
+    let keys = crate::confidential::pool::rows_tests::load("ua/keys.json");
+    let all = keys["mnemonics"].as_array().unwrap();
+    let m = all.iter().find(|m| m["id"] == "pq_kat").unwrap();
+    let import = ImportWords {
+        label: "main".into(),
+        words: sec(m["words"].as_str().unwrap()),
+        vault_passphrase: sec(PASS),
+    };
+    s.vault().import_words(import).await.unwrap().id
+}
+
 impl R {
     pub async fn new() -> R {
         R::over("lineage_bundle", "final", vec![]).await
@@ -119,15 +132,7 @@ impl R {
         )
         .await
         .unwrap();
-        let keys = crate::confidential::pool::rows_tests::load("ua/keys.json");
-        let all = keys["mnemonics"].as_array().unwrap();
-        let m = all.iter().find(|m| m["id"] == "pq_kat").unwrap();
-        let import = ImportWords {
-            label: "main".into(),
-            words: sec(m["words"].as_str().unwrap()),
-            vault_passphrase: sec(PASS),
-        };
-        let seed = s.vault().import_words(import).await.unwrap().id;
+        let seed = pq_kat(&s).await;
         let set = open_set(&s, &seed).unwrap();
         let ua = set.wallet.ua_key(KIND, 0, 0).unwrap().ua().unwrap();
         for f in [&c, &other] {
@@ -150,6 +155,28 @@ impl R {
             seed,
             ua,
         }
+    }
+
+    /// Another SDK instance over the same chain with its own store, the same words imported: the instance and its seed's id.
+    /// `edit` changes its chain profile.
+    pub async fn peer(&self, edit: impl FnOnce(&mut crate::ChainProfile)) -> (Arc<Sdk>, String) {
+        let mut chain = self.s.chain("local").unwrap().chain_profile.clone();
+        edit(&mut chain);
+        let url = chain.rpc[0].url.clone();
+        let config = SdkConfig {
+            chain_profiles: vec![chain],
+            store: MemoryStore::new(),
+            authenticator: None,
+            rp_id: None,
+            runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+            limits: Limits::default(),
+            clock: None,
+            gas_tables: vec![],
+        };
+        let s = Sdk::open_with_checkpoints(config, checkpoints(&[&url])).await;
+        let s = s.unwrap();
+        let seed = pq_kat(&s).await;
+        (s, seed)
     }
 
     fn req(&self, version: u64) -> ZetherAnonReceiveRequest {
@@ -403,7 +430,7 @@ async fn owed_step_failing_a_check_or_a_dead_wait_is_deleted() {
         if dead {
             // the payer's nonce went to another transaction
             t.c.lock().unwrap().tx_count += 1;
-            assert_eq!(next.await.map(|p| p.is_none()).unwrap(), true);
+            assert!(next.await.map(|p| p.is_none()).unwrap());
         } else {
             t.lists(&t.c, &[1]);
             // another device published 7 with another seed's key

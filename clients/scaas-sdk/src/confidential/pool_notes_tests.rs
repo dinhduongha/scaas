@@ -1647,6 +1647,7 @@ fn paid(b: &W1, n: &ZetherAnonNote, k: u32, from: Value) -> Paid {
         request,
         kem_pk_hash: crate::text::hex(&key.kem_pk_hash()),
         from,
+        creator_memo: None,
     }
 }
 

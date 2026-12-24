@@ -28,6 +28,9 @@ pub(crate) mod pool_gas;
 /// Zether anonymity L4 Task 7: `zether_anon_scan`, `zether_anon_notes`, the note states
 #[cfg(feature = "zether-anon")]
 pub mod pool_notes;
+/// Zether anonymity L4 Task 24: the ragequit and the cooperative exit
+#[cfg(feature = "zether-anon")]
+pub mod pool_ragequit;
 /// Zether anonymity L4 Task 4: the pool's reads
 #[cfg(feature = "zether-anon")]
 pub(crate) mod pool_read;

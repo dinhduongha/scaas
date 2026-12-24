@@ -239,7 +239,7 @@ fn prove<Rn: RngCore + CryptoRng>(
 }
 
 /// The Zether UA's Schnorr over `uaMessage(PURPOSE_ZETHER_POOL, digest)`, `digest` the signed struct's (after the proofs).
-fn sign_proved<Rn: RngCore + CryptoRng>(
+pub(super) fn sign_zether<Rn: RngCore + CryptoRng>(
     zkey: &ZetherKey,
     digest: &Word,
     rng: &mut Rn,
@@ -444,7 +444,7 @@ impl ZetherPoolSpend {
             valid_until_block: args.valid_until_block,
         };
         let p = prove(keys, prep, &leg, &h_pool, deposit, rng)?;
-        let signature = sign_proved(zkey, &p.typed.digest()?, rng)?;
+        let signature = sign_zether(zkey, &p.typed.digest()?, rng)?;
         Ok(finished(p, lbl, leaf, signature, outgoing))
     }
 }
@@ -590,7 +590,7 @@ mod vectors {
             None => product_prover(pk, st, w, p, s),
         };
         let p = prove(keys, prep, &leg, &h_pool, &seeded, rng)?;
-        let signature = sign_proved(zkey, &p.typed.digest()?, rng)?;
+        let signature = sign_zether(zkey, &p.typed.digest()?, rng)?;
         Ok(finished(p, lbl, leaf, signature, None))
     }
     impl ZetherPoolSpend {

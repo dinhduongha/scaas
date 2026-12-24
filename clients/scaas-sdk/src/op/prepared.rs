@@ -105,6 +105,8 @@ pub(crate) struct Typed {
     /// a pool entry's one gateway, chosen before the proof or the signature bound its relayer ([`super::pool_door`]); `None`
     /// on every other operation
     pub door: Option<super::pool_door::Door>,
+    /// the gateways that list a fee-0 pool entry, read before its note was opened (ARCH-POS-0013): its quote asks none
+    pub listing: Option<Vec<u32>>,
     /// what a pool entry's row keeps beside it, set by the operation that prepared it; unset on every other
     pub pool: std::sync::OnceLock<super::pool_door::PoolRow>,
 }
@@ -245,7 +247,7 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
     ("mtxOperatorTransfer", &["gov_router"]),
     ("mtxPause", &["gov_router"]),
     ("mtxPqzCancelVerifier", &["gov_router"]),
-    // CTR-GOV-0034: the router-and-stub floor rows (no SDK entry point yet, `surface::PLANNED`)
+    // CTR-GOV-0034: the router-and-stub floor rows of both pools' exclusions
     ("mtxPqzPoolExclude", &["gov_router"]),
     ("mtxPqzRevokeVerifier", &["gov_router"]),
     ("mtxPqzSetVerifier", &["gov_router"]),
@@ -549,11 +551,19 @@ pub(crate) struct Reads {
     now: u64,
     quote: Option<super::quote::QuoteInputs>,
     door: Option<super::pool_door::Door>,
+    listing: Option<Vec<u32>>,
 }
 
 impl Reads {
+    /// With the gateways a fee-0 pool entry goes to ([`super::pool_door::fee0_gateways`]).
+    #[cfg_attr(not(feature = "zether-anon"), allow(dead_code))]
+    pub(crate) fn with_listing(mut self, gateways: Vec<u32>) -> Self {
+        self.listing = Some(gateways);
+        self
+    }
+
     /// With the gateway a relayer-bound pool entry is built for ([`super::pool_door::relayers`]).
-    #[cfg_attr(not(any(test, feature = "zether-anon")), allow(dead_code))]
+    #[cfg(feature = "zether-anon")]
     pub(crate) fn with_door(mut self, door: super::pool_door::Door) -> Self {
         self.door = Some(door);
         self
@@ -651,6 +661,7 @@ impl Op {
             now,
             quote: None,
             door: None,
+            listing: None,
         })
     }
 
@@ -687,7 +698,7 @@ impl Op {
             lane = Some((from, batch, nonce));
         }
         let now = r.now;
-        let (quote, door) = (r.quote, r.door);
+        let (quote, door, listing) = (r.quote, r.door, r.listing);
         // the struct's primary type: the row's name, but for `UAPqzRollOver`, signed as the PQZ domain's `UARollOver` (scaas-ua
         // `scaas_typed_data`: the domain named picks the row)
         let primary = if d.name == "UAPqzRollOver" {
@@ -879,6 +890,7 @@ impl Op {
                 quote,
                 gas_variants: std::sync::OnceLock::new(),
                 door,
+                listing,
                 pool: std::sync::OnceLock::new(),
             },
         });

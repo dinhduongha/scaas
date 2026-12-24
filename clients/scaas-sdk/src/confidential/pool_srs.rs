@@ -65,6 +65,7 @@ impl super::Confidential {
 
 /// The vectors' transcript loaded, for a test that proves.
 #[cfg(test)]
+#[allow(clippy::expect_used)]
 pub(crate) fn load_for_tests() {
     let p = concat!(
         env!("CARGO_MANIFEST_DIR"),

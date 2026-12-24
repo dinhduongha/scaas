@@ -1332,14 +1332,14 @@ fn pages(
     let assoc = match &r.assoc {
         None => None,
         Some(a) => {
-            let (head, deposits) = assoc_run(&from, a, None)?;
+            let mut head = assoc_run(&from, a, None)?;
             if !r.more && head.root != newest(&a.roots, field(&a.word, "assocWindow")?)? {
                 return Err(node_fault());
             }
             Some(FinalAssoc {
-                head,
                 start: a.from,
-                deposits,
+                deposits: std::mem::take(&mut head.positions),
+                head,
             })
         }
     };
@@ -1497,6 +1497,8 @@ pub(crate) struct HeadAssoc {
     pub path: Option<[W; DEPTH]>,
     pub tree: TreeState,
     pub epoch: u32,
+    /// the deposits read, from 0 at another epoch; a final read's are [`FinalAssoc::deposits`]
+    pub positions: Vec<DepositPosition>,
 }
 
 /// The pool's roots at the head for a proof from the final checkpoint `from` (ZAP-0056 "Which block"): the leaf pages
@@ -1601,7 +1603,7 @@ async fn head_pass(
                     from: first.unwrap_or(0),
                     labels,
                 };
-                let head = assoc_run(from, &a, deposit)?.0;
+                let head = assoc_run(from, &a, deposit)?;
                 if head.root != newest(&a.roots, field(&a.word, "assocWindow")?)? {
                     return Err(node_fault());
                 }
@@ -1623,13 +1625,36 @@ async fn head_pass(
     reader.held(roots())
 }
 
+/// The path an exclusion of `label` proves (ZAP-0025): the siblings of its association leaf at the head, rebuilt from every
+/// deposit page and checked against the newest association root; the label is in no request. `Argument`: a pool that is not
+/// `CHAIN_DERIVED`, a label it does not hold, one already excluded.
+#[cfg(feature = "admin")]
+pub(crate) async fn exclusion_path(
+    sdk: &Sdk,
+    chain: &str,
+    token: &str,
+    label: &W,
+) -> Result<[W; DEPTH], SdkError> {
+    let head = head_roots(sdk, chain, token, &Cursor::default(), &[], None, None).await?;
+    let assoc = head.assoc.ok_or(SdkError::Argument)?;
+    let at = assoc
+        .positions
+        .iter()
+        .position(|p| p.label == *label && !p.excluded);
+    let at = u32::try_from(at.ok_or(SdkError::Argument)?).map_err(|_| SdkError::Argument)?;
+    let follow = Some(PathFollow::new(at));
+    let run = rebuild(
+        &TreeState::empty(),
+        &assoc.positions,
+        follow,
+        association_tree,
+    )?;
+    run.path().ok_or(SdkError::Internal)
+}
+
 /// The association pages `a` read from `from` (from 0 at another epoch), rebuilt; with `deposit`, that position's path. The
 /// root is the caller's to check.
-fn assoc_run(
-    from: &Cursor,
-    a: &Assoc,
-    deposit: Option<u64>,
-) -> Result<(HeadAssoc, Vec<DepositPosition>), SdkError> {
+fn assoc_run(from: &Cursor, a: &Assoc, deposit: Option<u64>) -> Result<HeadAssoc, SdkError> {
     let epoch = u32::try_from(field(&a.word, "assocEpoch")?).map_err(|_| SdkError::Internal)?;
     let start = if a.from == 0 {
         TreeState::empty()
@@ -1653,15 +1678,13 @@ fn assoc_run(
     };
     let follow = deposit.map(follow).transpose()?;
     let run = rebuild(&start, &positions, follow, association_tree)?;
-    Ok((
-        HeadAssoc {
-            root: run.root,
-            path: run.path(),
-            tree: run.state,
-            epoch,
-        },
+    Ok(HeadAssoc {
+        root: run.root,
+        path: run.path(),
+        tree: run.state,
+        epoch,
         positions,
-    ))
+    })
 }
 
 /// One run of `plan`'s words given by `source`, at the block its kind names or the one it goes on from, the token checked;

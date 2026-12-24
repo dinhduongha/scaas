@@ -120,16 +120,16 @@ pub struct ZetherAnonDepositHidden {
 }
 
 /// Where a pool entry goes: the chain profile's own words of the token.
-struct At<'a> {
-    sdk: &'a Arc<Sdk>,
-    chain: &'a str,
-    token: [u8; 20],
-    chain_id: u64,
-    chain_uid: W,
+pub(crate) struct At<'a> {
+    pub sdk: &'a Arc<Sdk>,
+    pub chain: &'a str,
+    pub token: [u8; 20],
+    pub chain_id: u64,
+    pub chain_uid: W,
 }
 
 impl<'a> At<'a> {
-    fn of(sdk: &'a Arc<Sdk>, chain: &'a str, token: &str) -> Result<At<'a>, SdkError> {
+    pub fn of(sdk: &'a Arc<Sdk>, chain: &'a str, token: &str) -> Result<At<'a>, SdkError> {
         let (profile, chain_id, _) = evm(sdk, chain)?;
         Ok(At {
             sdk,
@@ -142,7 +142,7 @@ impl<'a> At<'a> {
         })
     }
 
-    fn domain(&self) -> Value {
+    pub fn domain(&self) -> Value {
         json!({"contract": hex(&self.token), "chainId": self.chain_id, "chainUid": hex(&self.chain_uid)})
     }
 
@@ -200,6 +200,94 @@ impl<'a> At<'a> {
             token: self.token,
         };
         Shelf::of(self.sdk, seed, set, &scope)
+    }
+}
+
+/// The key that signs for a label's depositor, and what `ua-rs` is told of it.
+pub(crate) struct Depositor {
+    key: Own,
+    pub ua: W,
+    pub kind: u16,
+    /// `ua-rs`'s `by`
+    pub by: Value,
+}
+
+enum Own {
+    Key(Key),
+    /// a hidden deposit's: the Zether UA's own key
+    Zether(Arc<ZetherKey>),
+}
+
+impl Depositor {
+    /// The signer `r` names; a native one's registry domain is read here, by nobody's name. `Argument`: a stored external key,
+    /// for which `ua-rs` has no call of a pool struct.
+    pub async fn of(at: &At<'_>, r: &KeyRef) -> Result<Depositor, SdkError> {
+        if let KeyRef::Ua {
+            seed,
+            kind: ZETHER_KIND,
+            account,
+            ..
+        } = r
+        {
+            let (_, key) = super::handle(at.sdk, seed, *account)?;
+            return Ok(Depositor {
+                ua: key.ua(),
+                kind: ZETHER_KIND,
+                by: json!({"zether": {}}),
+                key: Own::Zether(Arc::new(key)),
+            });
+        }
+        let key = crate::op::key_opened(at.sdk, r).await?;
+        let (ua, kind, by) = match &key {
+            Key::Ua(_, k) => (
+                k.ua().ok_or(SdkError::Argument)?,
+                k.kind(),
+                json!({"ua": 0}),
+            ),
+            // an EVM key's native id: its address, padded
+            Key::Native(_, k) => {
+                let a = addr20(&k.address().ok_or(SdkError::Argument)?.to_ascii_lowercase())?;
+                let bound = |_, _, _| async { Ok(()) };
+                let purpose = scaas_rpc::Purpose::Plain;
+                let head = BlockChoice::Latest;
+                let (_, line) =
+                    crate::line::read_line(at.sdk, at.chain, head, purpose, bound).await?;
+                let d = line.domain(None, at.chain_id, at.chain_uid);
+                let by = json!({"native": {"signer": 0, "registry": {"generation": d.generation,
+                    "chainId": d.chain_id, "registry": hex(&d.registry), "chainUid": hex(&d.chain_uid)}}});
+                (super::words::pad(&a), 0, by)
+            }
+            _ => return Err(SdkError::Argument),
+        };
+        Ok(Depositor {
+            key: Own::Key(key),
+            ua,
+            kind,
+            by,
+        })
+    }
+
+    /// `f` with this signer's handle, counted as one signature.
+    pub fn sign<T>(
+        &self,
+        #[cfg_attr(not(test), allow(unused_variables))] sdk: &Sdk,
+        f: impl FnOnce(&PoolHandles<'_>) -> Result<T, SdkError>,
+    ) -> Result<T, SdkError> {
+        #[cfg(test)]
+        sdk.signs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        match &self.key {
+            Own::Zether(k) => f(&PoolHandles {
+                zether: Some(k),
+                ..PoolHandles::default()
+            }),
+            Own::Key(k) => {
+                let signer: &dyn Signer = k.signer();
+                f(&PoolHandles {
+                    signers: &[signer],
+                    ..PoolHandles::default()
+                })
+            }
+        }
     }
 }
 
@@ -329,6 +417,10 @@ async fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
             kem_pk_hash: text(request, "kemPkHash")?.to_owned(),
             from: json!({"deposit": {"v": b.value, "source": if hidden { 1 } else { 2 }, "nonce": counter,
                 "salt": salt}}),
+            creator_memo: match b.terms.creator {
+                true => Some(text(&v("/fields/delivery")?, "creatorMemo")?.to_owned()),
+                false => None,
+            },
         };
         keep_paid(b.h, &shelf, &label, paid).await?;
     }
@@ -406,55 +498,28 @@ async fn deposit_public(
 ) -> Result<Arc<Prepared>, SdkError> {
     let at = At::of(sdk, &r.chain, &r.token)?;
     let v = units(&r.denomination)?;
-    let key = crate::op::key_opened(sdk, &r.key).await?;
-    let (ua, kind): (W, u16) = match &key {
-        Key::Ua(_, k) => (k.ua().ok_or(SdkError::Argument)?, k.kind()),
-        // an EVM key's native id: its address, padded
-        Key::Native(_, k) => {
-            let a = addr20(&k.address().ok_or(SdkError::Argument)?.to_ascii_lowercase())?;
-            (super::words::pad(&a), 0)
-        }
-        // a device's key and a Zether account's have no call in `ua-rs` for this struct
-        _ => return Err(SdkError::Argument),
-    };
+    let by = Depositor::of(&at, &r.key).await?;
+    if by.kind == ZETHER_KIND {
+        return Err(SdkError::Argument);
+    }
+    let (ua, kind) = (by.ua, by.kind);
     let (set, h) = spend(sdk, &r.seed, ua, at.chain_uid, at.token)?;
     let request = at
         .paying(r.payee.as_ref(), r.confirmed.as_ref(), r.dummy)
         .await?;
-    let (profile, _, pool) = evm(sdk, &r.chain)?;
+    let (profile, _, _) = evm(sdk, &r.chain)?;
     let last = terms(sdk, &r.chain, at.token, &ua, final_block(&profile)).await?;
     // the next nonce as the head has it: a deposit of a moment ago took one
     let t = terms(sdk, &r.chain, at.token, &ua, BlockChoice::Latest).await?;
-    let by = match &key {
-        Key::Native(..) => {
-            let bound = |_, _, _| async { Ok(()) };
-            let purpose = scaas_rpc::Purpose::Plain;
-            let (_, line) =
-                crate::line::read_line(sdk, &r.chain, BlockChoice::Latest, purpose, bound).await?;
-            let d = line.domain(None, at.chain_id, at.chain_uid);
-            json!({"native": {"signer": 0, "registry": {"generation": d.generation, "chainId": d.chain_id,
-                "registry": hex(&d.registry), "chainUid": hex(&d.chain_uid)}}})
-        }
-        _ => json!({"ua": 0}),
-    };
-    drop(pool);
     let reads = Op::reads(sdk, &r.chain, "zether", &r.key, None).await?;
     let body = json!({
         "args": {"domain": at.domain(), "denomination": v, "payee": request, "nonce": t.pool_nonce,
             "validUntilBlock": r.valid_until_block, "creator": t.creator, "dummy": r.dummy},
         "shown": {"amount": v, "fee": 0, "auditor": false, "payee": r.confirmed, "groupTerms": false},
-        "by": by,
+        "by": by.by,
     });
-    let signer: &dyn Signer = key.signer();
-    let out = {
-        let handles = PoolHandles {
-            signers: &[signer],
-            ..PoolHandles::default()
-        };
-        #[cfg(test)]
-        sdk.signs.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        h.door("poolDepositPublic", &json_bytes(&strip(body))?, &handles)?
-    };
+    let body = json_bytes(&strip(body))?;
+    let out = by.sign(sdk, |k| Ok(h.door("poolDepositPublic", &body, k)?))?;
     let review = shown(&t, r.confirmed.as_ref(), false, r.dummy);
     finish(Built {
         at: &at,
@@ -705,4 +770,4 @@ impl super::Confidential {
 
 #[cfg(test)]
 #[path = "pool_deposit_tests.rs"]
-mod tests;
+pub(crate) mod tests;

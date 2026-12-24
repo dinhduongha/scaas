@@ -176,8 +176,9 @@ async fn every_router_row_is_its_digest() {
         let Some(r) = row["domains"].get("gov_router") else {
             continue;
         };
-        // CTR-GOV-0034: the two pool exclusions have no SDK entry point yet (`surface::PLANNED`, layer L4)
-        if crate::surface::PLANNED.contains(&(name.as_str(), "gov_router")) {
+        // CTR-GOV-0034: a pool exclusion's path is the SDK's own, never a request's (`admin::zether_anon`; the PQZ pool's is
+        // `surface::PLANNED`)
+        if name.ends_with("PoolExclude") {
             continue;
         }
         let m = &row["message"];

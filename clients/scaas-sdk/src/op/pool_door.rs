@@ -159,7 +159,7 @@ pub(crate) async fn relayers(
 }
 
 /// The gateways that list the fee-0 entry `entry` for `token` (ZAP-0077). `SubmitPathNone`: none.
-async fn fee0_gateways(
+pub(crate) async fn fee0_gateways(
     sdk: &Sdk,
     chain: &str,
     token: &[u8; 20],
@@ -273,6 +273,7 @@ pub(super) async fn quoted(sdk: &Sdk, p: &Prepared) -> Result<Option<Vec<u32>>, 
     let at = path_of(e, &p.t.message, p.t.door.as_ref(), &SubmitPath::Gateway)?;
     Ok(Some(match at {
         Some(door) => vec![position(sdk, &chain, &door.source)?],
+        None if p.t.listing.is_some() => p.t.listing.clone().unwrap_or_default(),
         None => fee0_gateways(sdk, &chain, &p.t.entry_contract(), &entry).await?,
     }))
 }

@@ -17,19 +17,12 @@ pub struct EntryPoint {
 pub const EXCLUDED: &[(&str, &str)] = &[("PqzAuth", "pqz")];
 
 /// Pairs without an entry point yet: `PqzRollOver` waits with the opening-token reads and the scoped key's debit (P-T16-7,
-/// decisions CLI-SDK-0030, PLANNED); the router's two pool exclusions (CTR-GOV-0034) wait for their SDK entry points, which are
-/// the anonymity design's layer L4 (PLANNED); so do the Zether pool's public and hidden deposits, its ragequit and its ASP root
-/// (ZAP-0017, ZAP-0015, ZAP-0022, ZAP-0026, ZAP-0071: their note, delivery and deposit choice are layer L3's, the entry
-/// points L4's); and the PQZ pool's hidden deposit (PQP-0020: its SDK entry point is the PQZ anonymity design's layer L4).
+/// decisions CLI-SDK-0030, PLANNED); the router's exclusion from the PQZ pool (CTR-GOV-0034) and that pool's hidden deposit
+/// (PQP-0020) wait for the PQZ anonymity design's layer L4 (PLANNED).
 pub const PLANNED: &[(&str, &str)] = &[
     ("PqzRollOver", "pqz"),
     ("UAPqzPoolDepositHidden", "pqz"),
     ("UAPqzPoolExclude", "gov_router"),
-    ("UAZetherPoolExclude", "gov_router"),
-    ("ZetherPoolDepositPublic", "zether"),
-    ("ZetherPoolDepositHidden", "zether"),
-    ("ZetherPoolRagequit", "zether"),
-    ("ZetherPoolAspRoot", "zether"),
 ];
 
 /// Every typed entry point.
@@ -783,5 +776,35 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
         module: "admin",
         feature: "admin",
         pairs: &[("AuditorConsent", "pqz")],
+    },
+    EntryPoint {
+        function: "zether_anon_deposit_public",
+        module: "confidential",
+        feature: "zether-anon",
+        pairs: &[("ZetherPoolDepositPublic", "zether")],
+    },
+    EntryPoint {
+        function: "zether_anon_deposit_hidden",
+        module: "confidential",
+        feature: "zether-anon",
+        pairs: &[("ZetherPoolDepositHidden", "zether")],
+    },
+    EntryPoint {
+        function: "zether_anon_ragequit",
+        module: "confidential",
+        feature: "zether-anon",
+        pairs: &[("ZetherPoolRagequit", "zether")],
+    },
+    EntryPoint {
+        function: "zether_anon_set_asp_root",
+        module: "admin",
+        feature: "zether-anon",
+        pairs: &[("ZetherPoolAspRoot", "zether")],
+    },
+    EntryPoint {
+        function: "zether_anon_exclude",
+        module: "admin",
+        feature: "zether-anon",
+        pairs: &[("UAZetherPoolExclude", "gov_router")],
     },
 ];

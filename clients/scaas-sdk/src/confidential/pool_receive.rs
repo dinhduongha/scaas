@@ -329,12 +329,12 @@ impl<'a> Me<'a> {
         })
     }
 
-    fn pair(&self) -> (W, [u8; 20]) {
+    fn pair(&self) -> Pair {
         (self.h.chain_uid(), self.h.token())
     }
 
     /// The pairs a new dedication names, this token's first.
-    fn pairs(&self) -> Result<Option<Vec<(W, [u8; 20])>>, SdkError> {
+    fn pairs(&self) -> Result<Option<Vec<Pair>>, SdkError> {
         let Some(others) = &self.req.dedicate else {
             return Ok(None);
         };
@@ -1093,10 +1093,15 @@ fn member_ids(blob: &[u8]) -> Vec<W> {
     });
     let slots = d.and_then(|d| d.get(4..)).unwrap_or(&[]);
     slots
-        .chunks_exact(36)
+        .as_chunks::<36>()
+        .0
+        .iter()
         .filter_map(|m| m.get(2..34)?.try_into().ok())
         .collect()
 }
+
+/// A chain word and a token there.
+type Pair = (W, [u8; 20]);
 
 #[derive(Clone, PartialEq)]
 struct Published {

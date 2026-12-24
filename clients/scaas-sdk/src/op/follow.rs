@@ -655,3 +655,79 @@ async fn registry_state(
 ) -> Result<OpState, SdkError> {
     Err(SdkError::FeatureMissing)
 }
+
+#[cfg(all(test, feature = "zether-anon"))]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+mod ended_tests {
+    use super::super::pool_door::{Ends, PoolRow};
+    use super::{ended, Ended};
+    use crate::confidential::pool_read::Since;
+    use crate::op::hex;
+
+    const UNTIL: u64 = 50;
+
+    fn of(ends: Ends, s: &Since, block: u64) -> Ended {
+        let row = PoolRow {
+            paid: None,
+            ends,
+            from: (0, 0),
+            until: UNTIL,
+        };
+        ended(&row, s, block).unwrap()
+    }
+
+    /// ZAP-0077: below its `seq` a post is pending whatever the slot holds; the slot decides up to 29 later; then state cannot.
+    #[test]
+    fn asp_post_by_the_ring() {
+        let at = |seq: u64, now: u64, held: u8| {
+            let mut roots = vec![[0; 32]; 30];
+            // 12's and 42's slot
+            roots[11] = [held; 32];
+            let s = Since {
+                asp_seq: now,
+                asp_roots: roots,
+                ..Since::default()
+            };
+            let root = hex(&[seq as u8; 32]);
+            of(Ends::AspRoot { root, seq }, &s, 1)
+        };
+        assert_eq!(at(42, 41, 12), Ended::Live);
+        assert_eq!(at(42, 41, 42), Ended::Live);
+        for now in [12, 13, 41] {
+            assert_eq!(at(12, now, 12), Ended::Landed, "at {now}");
+            assert_eq!(at(12, now, 9), Ended::Consumed, "at {now}");
+        }
+        assert_eq!(at(12, 42, 42), Ended::Passed);
+        assert_eq!(at(42, 42, 42), Ended::Landed);
+    }
+
+    /// ZAP-0077: a deposit by its label and its own leaf; no record, its own counter past the build's (`sendCounter` hidden,
+    /// `poolNonce` public, never the other's); then its last block, that one included.
+    #[test]
+    fn deposit_by_its_leaf_and_counter() {
+        for hidden in [false, true] {
+            let ends = Ends::Deposit {
+                ua: hex(&[1; 32]),
+                label: hex(&[2; 32]),
+                leaf: hex(&[3; 32]),
+                hidden,
+                counter: 7,
+            };
+            let at = |own: u64, other: u64, deposits: Vec<([u8; 32], [u8; 32])>, block: u64| {
+                let (send_counter, pool_nonce) = if hidden { (own, other) } else { (other, own) };
+                let s = Since {
+                    deposits,
+                    send_counter,
+                    pool_nonce,
+                    ..Since::default()
+                };
+                of(ends.clone(), &s, block)
+            };
+            assert_eq!(at(8, 0, vec![([2; 32], [3; 32])], 1), Ended::Landed);
+            assert_eq!(at(8, 0, vec![([2; 32], [4; 32])], 1), Ended::Consumed);
+            assert_eq!(at(7, 9, vec![([9; 32], [3; 32])], UNTIL), Ended::Live);
+            assert_eq!(at(8, 0, vec![], UNTIL), Ended::Consumed);
+            assert_eq!(at(7, 0, vec![], UNTIL + 1), Ended::Expired);
+        }
+    }
+}

@@ -1,0 +1,273 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! Zether anonymity L4 Task 24: the ragequit of an own note and the cooperative exit across two SDK instances, over the fake
+//! chain with `state.json`'s histories. UNAUDITED.
+#![allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    clippy::expect_used,
+    clippy::panic
+)]
+use super::*;
+use crate::confidential::pool_deposit::tests::D;
+use crate::confidential::pool_notes::{scan, ZetherAnonNote};
+use crate::confidential::pool_read::tests::{
+    forget, get, keyed, log, pin_slot, put as put_word, token_slots,
+};
+use crate::confidential::pool_receive::tests::code;
+use crate::confidential::pool_srs::load_for_tests;
+use crate::confidential::ZETHER_KIND;
+use crate::op::{OpState, SubmitPath};
+
+const FAR: u64 = 1 << 40;
+
+impl D {
+    /// `p`'s ragequit written as the contract writes it.
+    fn land_exit(&self, p: &Arc<Prepared>) {
+        let (c, t) = (&self.r.c, self.r.token.to_ascii_lowercase());
+        let Ends::Ragequit { nf } = p.t.pool.get().unwrap().ends.clone() else {
+            panic!()
+        };
+        let nf = word(&nf).unwrap();
+        let counters = get(c, &t, &pin_slot("nextIndex"));
+        let (at, counters) = super::super::pool_deposit::tests::counted(counters, "spendCount");
+        put_word(c, &t, &keyed("spends[U]", &be(at)), &nf);
+        let mut record = [0u8; 32];
+        record[31] = 2;
+        put_word(c, &t, &keyed("nullifiers[V]", &nf), &record);
+        put_word(c, &t, &pin_slot("nextIndex"), &counters);
+        self.later();
+    }
+
+    fn exit(&self, scan: ZetherAnonScanRequest, kind: u16, root: u64) -> ZetherAnonRagequit {
+        ZetherAnonRagequit {
+            key: KeyRef::Ua {
+                seed: scan.seed.clone(),
+                kind,
+                account: 0,
+                index: 0,
+            },
+            scan,
+            note: ZetherAnonNoteRef::Root { root },
+            valid_until_block: FAR,
+        }
+    }
+}
+
+fn line(p: &Arc<Prepared>, n: &str) -> String {
+    let f = p.review().into_iter().find(|f| f.name == n);
+    f.unwrap().value
+}
+
+fn statement<'a>(p: &'a Arc<Prepared>, k: &str) -> &'a Value {
+    &p.t.message["statement"][k]
+}
+
+async fn note_at(s: &Arc<Sdk>, r: &ZetherAnonScanRequest, root: u64) -> ZetherAnonNote {
+    let n = scan(s, r).await.unwrap().notes;
+    n.into_iter().find(|n| n.root == root).unwrap()
+}
+
+/// R2-2: a hidden deposit's change note exits at its own position with its remaining value, never the deposit record's, signed
+/// by the Zether account's key and paid as a credit; landed by its nullifier's record. RR-3: what the prepare asks is the
+/// same whatever note is named, one that is not there included, and neither the label nor the nullifier is in it; the
+/// quote asks nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn change_note_exits_at_its_own_position() {
+    load_for_tests();
+    let d = D::new("lineage_bundle", "final").await;
+    let r = d.zether_scan();
+    let n = note_at(&d.r.s, &r, 0).await;
+    assert_eq!(n.position, Some(2), "a change note");
+    let mut traces = vec![];
+    let mut p = None;
+    for root in [0, 4, 77] {
+        forget(&d.r.c);
+        forget(&d.g);
+        let q = d.exit(r.clone(), ZETHER_KIND, root);
+        let got = d.r.api().zether_anon_ragequit(q).await;
+        assert_eq!(got.is_ok(), root != 77);
+        p = p.or(got.ok());
+        let asked = serde_json::to_string(&log(&d.r.c)).unwrap();
+        assert!(!asked.contains(&n.label[2..]), "a read keyed by the label");
+        traces.push((
+            token_slots(&d.r.c, &d.r.token.to_ascii_lowercase()),
+            log(&d.r.c).len(),
+            log(&d.g).len(),
+        ));
+    }
+    assert!(
+        traces.iter().all(|t| *t == traces[0]),
+        "the note named shows"
+    );
+    let p = p.unwrap();
+    assert_eq!(*statement(&p, "leafIndex"), json!(2));
+    assert_eq!(*statement(&p, "amount"), json!("500"));
+    assert_eq!(line(&p, "value"), "500");
+    assert!(line(&p, "payout").contains("Zether"));
+    forget(&d.r.c);
+    forget(&d.g);
+    let q = d.r.s.op().quote(p.clone(), SubmitPath::Gateway).await;
+    assert_eq!(q.unwrap().gateways, [0]);
+    assert_eq!((log(&d.r.c).len(), log(&d.g).len()), (0, 0));
+    let op = d.send(&p).await;
+    assert_eq!(d.posts(), 1);
+    assert!(matches!(d.state(&op).await, OpState::InFlight { .. }));
+    d.land_exit(&p);
+    assert!(matches!(d.state(&op).await, OpState::Landed { .. }));
+    let again = d.exit(r, ZETHER_KIND, 0);
+    let again = d.r.api().zether_anon_ragequit(again).await;
+    assert_eq!(code(again), "Argument", "ended");
+}
+
+/// A public deposit's note, named by its label and signed by the UA's key: paid in public units.
+#[tokio::test(flavor = "multi_thread")]
+async fn public_deposit_exits_by_its_label() {
+    load_for_tests();
+    let d = D::new("lineage_bundle", "final").await;
+    let p = d.r.api().zether_anon_deposit_public(d.public(1000)).await;
+    let at = d.land(&p.unwrap(), None);
+    let r = d.scan_of(&d.r.ua);
+    let n = note_at(&d.r.s, &r, at).await;
+    let mut q = d.exit(r, 0x0101, at);
+    q.note = ZetherAnonNoteRef::Label { label: n.label };
+    let p = d.r.api().zether_anon_ragequit(q.clone()).await.unwrap();
+    assert_eq!(*statement(&p, "leafIndex"), json!(at));
+    assert!(line(&p, "payout").contains("public units"));
+    // another key than the UA's
+    q.key = KeyRef::Ua {
+        seed: d.r.seed.clone(),
+        kind: 0x0101,
+        account: 1,
+        index: 0,
+    };
+    let r = d.r.api().zether_anon_ragequit(q).await;
+    assert_eq!(code(r), "Argument");
+}
+
+/// Under `CREATOR` the depositor alone takes back a note it deposited for another owner, opened from what it kept at the
+/// deposit's prepare (ZAP-0074's ragequit row).
+#[tokio::test(flavor = "multi_thread")]
+async fn creator_revokes_an_outgoing_note() {
+    load_for_tests();
+    let d = D::new("creator_bundle", "final").await;
+    let (_, h) = d.payee();
+    let q = d.paying(42, d.request(&h, 3)).await;
+    let p = d.r.api().zether_anon_deposit_public(q).await.unwrap();
+    let at = d.land(&p, None);
+    let r = d.scan_of(&d.r.ua);
+    let p = d.r.api().zether_anon_ragequit(d.exit(r, 0x0101, at)).await;
+    let p = p.unwrap();
+    assert_eq!(*statement(&p, "amount"), json!("42"));
+}
+
+/// ZAP-0022's cooperative exit over two SDK instances with separate stores: the owner proves over the terms it confirmed, the
+/// depositor signs from the handoff alone. Every field that is not the chain's or not the confirmed one is `HandoffMismatch`
+/// before a signature, zero sends; the matching handoff beside them goes.
+#[tokio::test(flavor = "multi_thread")]
+async fn cooperative_exit_across_two_wallets() {
+    load_for_tests();
+    let d = D::new("lineage_bundle", "final").await;
+    let (ua, h) = d.payee();
+    let q = d.paying(42, d.request(&h, 3)).await;
+    let p = d.r.api().zether_anon_deposit_public(q).await.unwrap();
+    let at = d.land(&p, None);
+    let (owner, seed) = d.r.peer(|_| {}).await;
+    let theirs = ZetherAnonScanRequest {
+        seed,
+        ..d.scan_of(&ua)
+    };
+    let prove = |value: &str| ZetherAnonRagequitProve {
+        scan: theirs.clone(),
+        note: ZetherAnonNoteRef::Root { root: at },
+        confirmed: ZetherAnonRagequitTerms {
+            depositor: hex(&d.r.ua),
+            value: value.into(),
+        },
+        valid_until_block: FAR,
+    };
+    // the owner's own entry is not its to make, and other terms than the note's prove nothing
+    let own = d.exit(theirs.clone(), 0x0101, at);
+    let own = ZetherAnonRagequit {
+        key: KeyRef::Ua {
+            seed: theirs.seed.clone(),
+            kind: 0x0101,
+            account: 1,
+            index: 0,
+        },
+        ..own
+    };
+    let api = owner.confidential();
+    assert_eq!(code(api.zether_anon_ragequit(own).await), "Argument");
+    let r = api.zether_anon_ragequit_prove(prove("41")).await;
+    assert_eq!(code(r), "Argument");
+    let f = api.zether_anon_ragequit_prove(prove("42")).await.unwrap();
+
+    let sign = |handoff: ZetherAnonRagequitHandoff, value: &str| ZetherAnonRagequitSign {
+        scan: d.scan_of(&d.r.ua),
+        key: d.public(1).key,
+        handoff,
+        value: value.into(),
+    };
+    let signs = || d.r.s.signs.load(std::sync::atomic::Ordering::SeqCst);
+    let before = signs();
+    let nf = hex(&get_nf(&d));
+    let with = |f: &dyn Fn(&mut ZetherAnonRagequitHandoff), h: &ZetherAnonRagequitHandoff| {
+        let mut h = h.clone();
+        f(&mut h);
+        h
+    };
+    let other = note_at(&d.r.s, &d.zether_scan(), 0).await.label;
+    let last = f.proof.len();
+    let flip = |s: &str, i: usize| {
+        let c = if s.as_bytes()[i] == b'0' { "1" } else { "0" };
+        format!("{}{c}{}", &s[..i], &s[i + 1..])
+    };
+    let cases = [
+        ("another's label", with(&|h| h.label = other.clone(), &f)),
+        ("no such label", with(&|h| h.label = hex(&[7; 32]), &f)),
+        (
+            "a leaf the tree lacks",
+            with(&|h| h.leaf_index = at + 1, &f),
+        ),
+        ("another leaf", with(&|h| h.leaf_index = at - 1, &f)),
+        ("a spent nullifier", with(&|h| h.nullifier = nf.clone(), &f)),
+        (
+            "a nullifier past r",
+            with(&|h| h.nullifier = hex(&[0xff; 32]), &f),
+        ),
+        ("another amount", with(&|h| h.amount = 41, &f)),
+        ("a passed bound", with(&|h| h.valid_until_block = 28, &f)),
+        (
+            "another bound",
+            with(&|h| h.valid_until_block = FAR + 1, &f),
+        ),
+        ("a short proof", with(&|h| h.proof.truncate(last - 2), &f)),
+        (
+            "a changed proof",
+            with(&|h| h.proof = flip(&h.proof, last - 1), &f),
+        ),
+    ];
+    for (what, h) in cases {
+        let r = d.r.api().zether_anon_ragequit_sign(sign(h, "42")).await;
+        assert_eq!(code(r), "HandoffMismatch", "{what}");
+    }
+    let api = d.r.api();
+    let r = api.zether_anon_ragequit_sign(sign(f.clone(), "41")).await;
+    assert_eq!(code(r), "HandoffMismatch", "a value not confirmed");
+    assert_eq!((signs(), d.posts()), (before, 0));
+    let p = d.r.api().zether_anon_ragequit_sign(sign(f, "42")).await;
+    let p = p.unwrap();
+    assert_eq!(signs(), before + 1);
+    let op = d.send(&p).await;
+    assert_eq!(d.posts(), 1);
+    d.land_exit(&p);
+    assert!(matches!(d.state(&op).await, OpState::Landed { .. }));
+    let n = scan(&owner, &theirs).await.unwrap().notes;
+    assert!(n.iter().all(|n| n.root != at), "the owner's note is gone");
+}
+
+/// The nullifier of the history's first spend.
+fn get_nf(d: &D) -> W {
+    let t = d.r.token.to_ascii_lowercase();
+    get(&d.r.c, &t, &keyed("spends[U]", &be(0)))
+}
