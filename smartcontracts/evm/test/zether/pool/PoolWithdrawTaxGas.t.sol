@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {console2, Vm} from "forge-std/Test.sol";
+import {localChainCall, localChainOn} from "../helpers/ZetherLocalChain.sol";
 import {poolGasRow} from "../../gas/SdkGasConfZetherPool.sol";
 import {PoolTaxEntryBase} from "./harness/PoolTaxEntryFixture.t.sol";
 
@@ -66,6 +67,26 @@ contract PoolWithdrawTaxGasTest is PoolTaxEntryBase {
         _row("c15_t1_env1", 7_519_182, 12_060_990);
         _row("c15_t1_c_env1", 8_258_614, 14_215_230);
         _row("c15_t2_bounds_d_env2", 10_520_470, 16_797_870);
+    }
+
+    /// P18: the calls `runs/2026-12-22-zether-tax-local-chain.py` sends on a chain that enforces the transaction cap, the
+    /// dearest circuit and tax mode with each fee mode. Opt-in: the script sets `ZTAX_LOCAL_CHAIN`.
+    function test_localChain_publicFee() public {
+        _localChain("pool_public_fee", "c15_t2_bounds");
+    }
+
+    function test_localChain_hiddenFeeFloor() public {
+        _localChain("pool_hidden_fee_floor", "c15_t2_bounds_c");
+    }
+
+    function test_localChain_hiddenFeeRate() public {
+        _localChain("pool_hidden_fee_rate", "c15_t2_bounds_d");
+    }
+
+    function _localChain(string memory name, string memory row) internal {
+        vm.skip(!localChainOn());
+        TCall memory c = _ready(row);
+        localChainCall(name, RELAYER, c.t, _data(c));
     }
 
     /// The SDK's rows (`sdk_gas/ZetherToken.json`): two and three legs on each circuit, and the dearest form with both envelopes.

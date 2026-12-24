@@ -776,7 +776,7 @@ pub fn sign_scaas(
     if let super::signer::KeyRef::Native { .. } = key.key_ref() {
         // checked through the registry, never the digest itself: a native id signs the registry-domain `UAAuth` digest
         // ([`sign_auditor_consent_native`] for a consent)
-        if td.primary_type() == "AuditorConsent" {
+        if matches!(td.primary_type(), "AuditorConsent" | "AuditorListConsent") {
             return Err(Error::Argument);
         }
         return Ok(crate::ua_portable::UASig {
@@ -871,7 +871,7 @@ pub fn scaas_purpose(td: &TypedData) -> Result<[u8; 32]> {
         | "UAInvalidateNonces" => "trade",
         "ZetherRollOver" | "ZetherSetRollOverMode" => "zether-owner",
         "PqzRollOver" | "PqzAuth" => "zether-auth",
-        "AuditorConsent" => "auditor-consent",
+        "AuditorConsent" | "AuditorListConsent" => "auditor-consent",
         "ZetherPoolDepositPublic"
         | "ZetherPoolDepositHidden"
         | "ZetherPoolRagequit"

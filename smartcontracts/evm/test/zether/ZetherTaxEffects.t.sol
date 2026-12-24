@@ -43,7 +43,9 @@ abstract contract ZetherTaxEffectsBase is ZetherTaxFixture {
                 to[j] = p.to[j];
             }
             Tx memory x = _proveMulti(tok, alice, to, _vals(p), BAL, _none(), ZetherTypes.TransferMode.HASH);
-            bytes32 ref = tok.mtxConfidentialTransferCompact(_zMulti(x.payload, _none()), x.proof);
+            bytes32 ref = tok.mtxConfidentialTransferCompact(
+                _zMulti(x.payload, _none()), _namedAud(_zMulti(x.payload, _none())), 0, x.proof
+            );
             bytes memory r = tok.transferEntry(ref);
             assertEq(r.length, 16 + 640 * m);
             vm.revertToState(snap);
@@ -112,7 +114,9 @@ abstract contract ZetherTaxEffectsBase is ZetherTaxFixture {
         uint256[] memory v = new uint256[](1);
         v[0] = 10;
         Tx memory x = _proveMulti(tok, alice, to, v, BAL - 220, _none(), ZetherTypes.TransferMode.HASH);
-        bytes32 r2 = tok.mtxConfidentialTransferCompact(_zMulti(x.payload, _none()), x.proof);
+        bytes32 r2 = tok.mtxConfidentialTransferCompact(
+            _zMulti(x.payload, _none()), _namedAud(_zMulti(x.payload, _none())), 0, x.proof
+        );
         assertGt(tok.transferEntry(r2).length, 0, "control: it landed");
         IZetherTaxToken.TaxedEntry memory none;
         assertEq(abi.encode(_x().taxedEntry(r2)), abi.encode(none), "a plain transfer");
@@ -168,7 +172,9 @@ abstract contract ZetherTaxEffectsBase is ZetherTaxFixture {
         uint256[] memory v = new uint256[](1);
         v[0] = 10;
         Tx memory x = _proveMulti(tok, alice, to, v, BAL - 1105, _none(), ZetherTypes.TransferMode.HASH);
-        tok.mtxConfidentialTransferCompact(_zMulti(x.payload, _none()), x.proof);
+        tok.mtxConfidentialTransferCompact(
+            _zMulti(x.payload, _none()), _namedAud(_zMulti(x.payload, _none())), 0, x.proof
+        );
         assertEq(tok.accountState(bob.ua).pendingSeq, 3, "control: credited");
         assertEq(_x().taxedCreditAt(bId, 3), 0, "a plain transfer's credit");
     }
@@ -220,7 +226,7 @@ abstract contract ZetherTaxEffectsBase is ZetherTaxFixture {
             tok.chainUid(),
             address(tok),
             keccak256("ZTX_V1_DIRECT"),
-            bytes32(0),
+            _tagged(ref, q.auditorKey),
             uint256(e.sendCounter)
         );
         b = bytes.concat(
@@ -237,6 +243,14 @@ abstract contract ZetherTaxEffectsBase is ZetherTaxFixture {
         );
         b = bytes.concat(b, abi.encode(q.t.yFrom), q.auditorKey, q.a.accC, q.a.accD, abi.encode(q.t.dOut, q.t.cDeb));
         return bytes.concat(b, abi.encode(q.t.net, q.t.tax, q.t.relayFee));
+    }
+
+    /// ABS-0011's binding of a direct payment with a copy: the auditor of the entry's key, the flag of its record.
+    function _tagged(bytes32 ref, bytes memory key) internal view returns (bytes32) {
+        (, uint8 check,) = tok.entryAuditorMeta(ref);
+        return keccak256(
+            abi.encode(keccak256("SCAAS-ZETHER-AUDITOR-V1"), ZetherTypes.UA.unwrap(ZetherTypes.toUA(key)), check)
+        );
     }
 
     function _ua(IZetherToken.G1 memory y) internal pure returns (bytes32) {
@@ -261,9 +275,9 @@ abstract contract ZetherTaxEffectsBase is ZetherTaxFixture {
         Pay memory p = _payFee(1000, 100, 5);
         IZetherToken.AccountState memory a = tok.accountState(alice.ua);
         IZetherTaxToken.ZetherTaxPay memory t = _args(p);
-        bytes memory st = _x().taxStatement(t, 0);
+        bytes memory st = _x().taxStatement(t, _namedAud(t), 0, 0);
         bytes memory proof = _proofOver(st, t, p, BAL);
-        bytes32 ref = _x().mtxConfidentialPayWithTax(t, proof);
+        bytes32 ref = _x().mtxConfidentialPayWithTax(t, _namedAud(t), 0, proof);
         uint256 snap = vm.snapshotState();
         for (uint256 i; i < 6; ++i) {
             assertEq(_rebuild(ref, _pastOf(ref, t, a)), st, "control: before the change");
@@ -319,12 +333,12 @@ abstract contract ZetherTaxEffectsBase is ZetherTaxFixture {
         tok.mtxRollOver(aId, seq);
         IZetherToken.AccountState memory rolled = tok.accountState(alice.ua);
         IZetherTaxToken.ZetherTaxPay memory t = _args(p);
-        bytes memory st = _x().taxStatement(t, 0);
+        bytes memory st = _x().taxStatement(t, _namedAud(t), 0, 0);
         bytes memory proof = _proofOver(st, t, p, BAL + 500);
-        bytes32 ref = _x().mtxConfidentialPayWithTax(t, proof); // control: alone, the state before its transaction
+        bytes32 ref = _x().mtxConfidentialPayWithTax(t, _namedAud(t), 0, proof); // control: alone, the state before its transaction
         assertEq(_rebuild(ref, _pastOf(ref, t, rolled)), st);
         vm.revertToState(snap);
-        outer.run(tok, aId, seq, abi.encodeCall(IZetherTaxToken.mtxConfidentialPayWithTax, (t, proof)));
+        outer.run(tok, aId, seq, abi.encodeCall(IZetherTaxToken.mtxConfidentialPayWithTax, (t, _namedAud(t), 0, proof)));
         assertEq(_rebuild(ref, _pastOf(ref, t, outer.read())), st, "the account just before the call");
         assertTrue(taxVer.verifyTransferTax(st, proof));
         assertTrue(keccak256(_rebuild(ref, _pastOf(ref, t, before))) != keccak256(st), "before the transaction");
@@ -340,7 +354,7 @@ abstract contract ZetherTaxEffectsBase is ZetherTaxFixture {
         IZetherTaxToken.ZetherTaxPay memory t = _args(p);
         bytes memory proof = _proof(t, p, BAL - 110, 0);
         vm.recordLogs();
-        bytes32 ref = _x().mtxConfidentialPayWithTax(t, proof);
+        bytes32 ref = _x().mtxConfidentialPayWithTax(t, _namedAud(t), 0, proof);
         Vm.Log[] memory l = vm.getRecordedLogs();
         uint256 seen;
         for (uint256 i; i < l.length; ++i) {
@@ -371,7 +385,7 @@ abstract contract ZetherTaxEffectsBase is ZetherTaxFixture {
         bytes memory proof = _proof(t, p, BAL, 0);
         string memory src = vm.readFile("src/zether/ZetherTaxLib.sol");
         assertFalse(vm.contains(src, "gasleft()") || vm.contains(src, "gaslimit"), "no reading of gas or of a limit");
-        _x().mtxConfidentialPayWithTax{gas: 60_000_000}(t, proof);
+        _x().mtxConfidentialPayWithTax{gas: 60_000_000}(t, _namedAud(t), 0, proof);
         _hold(BAL - 1105 - FEE, 1000, 100, 5);
     }
 
@@ -382,7 +396,7 @@ abstract contract ZetherTaxEffectsBase is ZetherTaxFixture {
         IZetherTaxToken.ZetherTaxPay memory t = _args(_pay(1000, 100));
         bytes memory proof = _proof(t, _pay(1000, 100), BAL, 0);
         vm.record();
-        _x().mtxConfidentialPayWithTax(t, proof);
+        _x().mtxConfidentialPayWithTax(t, _namedAud(t), 0, proof);
         (bytes32[] memory r, bytes32[] memory w) = vm.accesses(lib);
         assertEq(r.length + w.length, 0, "nothing of the library's own");
         (r, w) = vm.accesses(address(tok));

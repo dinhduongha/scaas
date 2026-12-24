@@ -18,6 +18,7 @@ import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {ZetherTaxLib} from "../../src/zether/ZetherTaxLib.sol";
 import {IZetherToken} from "../../src/zether/IZetherToken.sol";
+import {IConfidentialToken} from "../../src/confidential/IConfidentialToken.sol";
 import {IZetherTaxToken} from "../../src/zether/IZetherTaxToken.sol";
 import {IZetherTaxVerifier} from "../../src/zether/ZetherTaxVerifier.sol";
 import {ITransferDisclosure} from "../../src/zether/ITransferDisclosure.sol";
@@ -31,8 +32,8 @@ abstract contract ZetherTaxEntryBase is ZetherTaxFixture {
         _public(tok, payer, 1000);
     }
 
-    function _direct(IZetherTaxToken.ZetherTaxPay memory t, bytes memory proof) internal pure returns (bytes memory) {
-        return abi.encodeCall(IZetherTaxToken.mtxConfidentialPayWithTax, (t, proof));
+    function _direct(IZetherTaxToken.ZetherTaxPay memory t, bytes memory proof) internal view returns (bytes memory) {
+        return abi.encodeCall(IZetherTaxToken.mtxConfidentialPayWithTax, (t, _namedAud(t), 0, proof));
     }
 
     function _exec(MetaTxLib.UAEnvelope memory e, bytes memory data)
@@ -93,6 +94,36 @@ abstract contract ZetherTaxEntryBase is ZetherTaxFixture {
         _hold(BAL - 1100, 1000, 100, 0);
         assertEq(tok.balanceOf(relayer), 3, "the outer fee");
         assertEq(tok.transferEntry(ref).length, 1296, "the same entryRef");
+    }
+
+    /// The two fields are the payer's: changed on a direct call the proof fails, on a relayed one the signature does.
+    function test_auditorFields_bound() public {
+        (bytes memory key, bytes memory pop, bytes32 w) =
+            (ZetherKeys.pub(0xB0D1E5, bls), _listPop(tok, 0xB0D1E5), _word());
+        vm.startPrank(audHolder);
+        tok.enrolAuditorKey(key, pop, w);
+        _nameAuditor(0xB0D1E5, 0);
+        tok.setUaAuditor(aId, audUA, w);
+        vm.stopPrank();
+        Pay memory p = _pay(1000, 100);
+        IZetherTaxToken.ZetherTaxPay memory t = _args(p);
+        bytes memory proof = _proof(t, p, BAL, 0);
+        audCheck = 1; // passes the token's check
+        _refused(t, proof, REJECTED);
+        audCheck = 3;
+        _early(t, abi.encodeWithSelector(IConfidentialToken.BadAuditorCheck.selector, uint8(3)));
+        audCheck = 0;
+        audUA = _uaOfKey(X_AUD);
+        _refused(t, proof, REJECTED);
+        audUA = _uaOfKey(0xB0D1E5);
+        MetaTxLib.UAEnvelope memory e = _nEnv(0, 3);
+        proof = _proof(t, p, BAL, _uaBindingOf(tok, e));
+        bytes memory auth = _named(e, t, proof);
+        IUARegistry.UASig memory s = _auth(e, _digest(e, t, proof), false);
+        _send(abi.encodeCall(IZetherTaxSigned.mtxConfidentialPayWithTax, (e, t, audUA, 1, proof, s)), BAD_SIG);
+        _send(abi.encodeCall(IZetherTaxSigned.mtxConfidentialPayWithTax, (e, t, _uaOfKey(X_AUD), 0, proof, s)), BAD_SIG);
+        _send(auth, "");
+        _hold(BAL - 1100, 1000, 100, 0);
     }
 
     function test_relayed_feeZero() public {
@@ -164,14 +195,14 @@ abstract contract ZetherTaxEntryBase is ZetherTaxFixture {
         vm.expectRevert(BAD_SIG);
         tok.mtxExecute(m, ns);
         vm.expectRevert(BAD_SIG);
-        IZetherTaxSigned(address(tok)).mtxConfidentialPayWithTax(e, t, proof, s);
+        IZetherTaxSigned(address(tok)).mtxConfidentialPayWithTax(e, t, _namedAud(t), 0, proof, s);
         assertEq(_state(), st, "nothing moved");
         assertEq(tok.mtxNonce(e.from, LANE), 0);
         uint256 snap = vm.snapshotState();
         tok.mtxExecute(m, s);
         _hold(BAL - 1100, 1000, 100, 0);
         vm.revertToState(snap);
-        IZetherTaxSigned(address(tok)).mtxConfidentialPayWithTax(e, t, proof, ns);
+        IZetherTaxSigned(address(tok)).mtxConfidentialPayWithTax(e, t, _namedAud(t), 0, proof, ns);
         _hold(BAL - 1100, 1000, 100, 0);
         vm.revertToState(snap);
         e.nonce = 1; // proven for nonce 0, submitted on another lane position
@@ -185,8 +216,8 @@ abstract contract ZetherTaxEntryBase is ZetherTaxFixture {
         IZetherTaxToken.ZetherTaxPay memory t,
         bytes memory proof,
         IUARegistry.UASig memory s
-    ) internal pure returns (bytes memory) {
-        return abi.encodeCall(IZetherTaxSigned.mtxConfidentialPayWithTax, (e, t, proof, s));
+    ) internal view returns (bytes memory) {
+        return abi.encodeCall(IZetherTaxSigned.mtxConfidentialPayWithTax, (e, t, _namedAud(t), 0, proof, s));
     }
 
     /// Unbound, the outer fee's recipient is the submitter's word: zero in the digest and in the binding. The hidden fee's
@@ -308,8 +339,8 @@ abstract contract ZetherTaxEntryBase is ZetherTaxFixture {
 
     /// Nothing of a seller's request on this route (ZTX-0003): the selectors and the parameters are the pinned ones.
     function test_noRequestSurface() public view {
-        assertEq(PAY, bytes4(0xe612fd14), "direct");
-        assertEq(IZetherTaxSigned.mtxConfidentialPayWithTax.selector, bytes4(0x11780747), "signed");
+        assertEq(PAY, bytes4(0x0297f1c5), "direct");
+        assertEq(IZetherTaxSigned.mtxConfidentialPayWithTax.selector, bytes4(0xdf0e7146), "signed");
         string memory ops = vm.readFile("../vectors/typed/typed_ops.json");
         assertTrue(vm.keyExistsJson(ops, ".ops.UAZetherPayWithTax"), "control");
         assertFalse(vm.keyExistsJson(ops, ".ops.ZetherTaxRequest"));
@@ -323,12 +354,14 @@ abstract contract ZetherTaxEntryBase is ZetherTaxFixture {
         IZetherTaxToken.ZetherTaxPay memory t = _args(p);
         bytes memory proof = _proof(t, p, BAL, 0);
         vm.expectCall(
-            address(taxVer), abi.encodeCall(IZetherTaxVerifier.verifyTransferTax, (_x().taxStatement(t, 0), proof)), 1
+            address(taxVer),
+            abi.encodeCall(IZetherTaxVerifier.verifyTransferTax, (_x().taxStatement(t, _namedAud(t), 0, 0), proof)),
+            1
         );
-        _x().mtxConfidentialPayWithTax(t, proof);
+        _x().mtxConfidentialPayWithTax(t, _namedAud(t), 0, proof);
         MetaTxLib.UAEnvelope memory e = _nEnv(0, 3);
         (p, t) = (_pay(100, 10), _args(_pay(100, 10)));
-        bytes memory st = _x().taxStatement(t, _uaBindingOf(tok, e));
+        bytes memory st = _x().taxStatement(t, _namedAud(t), 0, _uaBindingOf(tok, e));
         proof = _proofOver(st, t, p, BAL - 1100);
         vm.expectCall(address(taxVer), abi.encodeCall(IZetherTaxVerifier.verifyTransferTax, (st, proof)), 1);
         _send(_named(e, t, proof), "");
@@ -410,7 +443,7 @@ abstract contract ZetherTaxChecksBase is ZetherTaxFixture {
         t.beneficiaryUA = nid(SHIELD_POOL_);
         bytes32 s = _state();
         vm.expectRevert(abi.encodeWithSignature("ShieldPoolNotPayable()")); // an unshield's recipient rule
-        _x().mtxConfidentialPayWithTax(t, "");
+        _x().mtxConfidentialPayWithTax(t, _namedAud(t), 0, "");
         assertEq(_state(), s);
     }
 
@@ -456,11 +489,11 @@ abstract contract ZetherTaxChecksBase is ZetherTaxFixture {
                 vm.revertToState(snap);
             }
             _bad(bId, how);
-            _x().mtxConfidentialPayWithTax(t, proof);
+            _x().mtxConfidentialPayWithTax(t, _namedAud(t), 0, proof);
             _hold(BAL - 1105, 1000, 100, 5);
             vm.revertToState(snap);
         }
-        _x().mtxConfidentialPayWithTax(t, proof); // control: all three in good standing
+        _x().mtxConfidentialPayWithTax(t, _namedAud(t), 0, proof); // control: all three in good standing
         _hold(BAL - 1105, 1000, 100, 5);
     }
 
@@ -510,7 +543,7 @@ abstract contract ZetherTaxChecksBase is ZetherTaxFixture {
         t.taxClass = 1;
         _refused(t, proof, REJECTED);
         t.taxClass = 2;
-        bytes32 ref = _x().mtxConfidentialPayWithTax(t, proof); // control
+        bytes32 ref = _x().mtxConfidentialPayWithTax(t, _namedAud(t), 0, proof); // control
         assertEq(_x().taxedEntry(ref).taxClass, 2);
     }
 
@@ -730,6 +763,97 @@ abstract contract ZetherTaxChecksBase is ZetherTaxFixture {
         _reaches(_args(_pay(1000, 100)));
     }
 
+    // ------------------------------------------------------------------ the auditor list (ABS-0014, the taxed payment)
+
+    uint256 internal constant X_B = 0xB0D1E5;
+
+    /// `[x]G`'s auditor on the list, and named by the next payments under `check`.
+    function _listed(uint256 x, uint8 check) internal {
+        (bytes memory key, bytes memory pop, bytes32 w) = (ZetherKeys.pub(x, bls), _listPop(tok, x), _word());
+        vm.prank(audHolder);
+        tok.enrolAuditorKey(key, pop, w);
+        _nameAuditor(x, check);
+    }
+
+    function _assign(bytes32 ua, bytes32 auditor) internal {
+        bytes32 w = _word();
+        vm.prank(audHolder);
+        tok.setUaAuditor(ua, auditor, w);
+    }
+
+    function _notAssigned(bytes32 auditor, bytes32 resolved) internal pure returns (bytes memory) {
+        return abi.encodeWithSelector(IConfidentialToken.AuditorNotAssigned.selector, auditor, resolved);
+    }
+
+    /// Flag 0 for a listed auditor: the landing records it in one word, the flag in the other; the disabled one is refused.
+    function test_auditorList_lands_andRecords() public {
+        _listed(X_B, 0);
+        Pay memory p = _pay(1000, 100);
+        IZetherTaxToken.ZetherTaxPay memory t = _args(p);
+        bytes memory proof = _proof(t, p, BAL, 0);
+        bytes32 w = _word();
+        vm.prank(audHolder);
+        tok.disableAuditor(audUA, w);
+        _refused(t, proof, abi.encodeWithSelector(IConfidentialToken.AuditorNotListed.selector, audUA));
+        vm.prank(audHolder);
+        tok.enableAuditor(audUA, w);
+        bytes32 ref = _x().mtxConfidentialPayWithTax(t, audUA, 0, proof);
+        assertEq(tok.entryAuditorUA(ref), audUA);
+        (bool shared, uint8 check, uint32 epoch) = tok.entryAuditorMeta(ref);
+        assertTrue(!shared && check == 0 && epoch == 0, "no meta word");
+        assertEq(tok.auditorKeyOf(ref), audKey);
+        _nameAuditor(X_AUD, 1);
+        (ref,,) = _land(_pay(10, 1), BAL - 1100);
+        assertEq(tok.entryAuditorUA(ref), 0);
+        (shared, check,) = tok.entryAuditorMeta(ref);
+        assertTrue(shared && check == 1, "the shared auditor's word");
+    }
+
+    /// Flag 1 is the buyer's side; flag 2 the payee's alone: the auditor of the tax account and of the fee's payee is refused.
+    function test_auditorCheck_sides() public {
+        _floors(0, 5);
+        _listed(X_B, 2);
+        Pay memory p = _payFee(1000, 100, 5);
+        IZetherTaxToken.ZetherTaxPay memory t = _args(p);
+        _assign(tId, audUA);
+        _assign(ZetherTypes.UA.unwrap(dave.ua), audUA);
+        _assign(aId, audUA);
+        _early(t, _notAssigned(audUA, _uaOfKey(X_AUD)));
+        _assign(aId, 0);
+        _assign(bId, audUA);
+        _reaches(t);
+        audCheck = 1;
+        _early(t, _notAssigned(audUA, _uaOfKey(X_AUD)));
+        _assign(aId, audUA);
+        _assign(bId, 0);
+        _land(p, BAL);
+    }
+
+    /// Without the copies a named auditor or a flag is refused.
+    function test_auditorFields_withoutCopies() public {
+        _listed(X_B, 0);
+        audOut = true;
+        IZetherTaxToken.ZetherTaxPay memory t = _args(_pay(1000, 100));
+        vm.expectRevert(IZetherToken.AuditorForbidden.selector);
+        _x().mtxConfidentialPayWithTax(t, audUA, 0, "");
+        vm.expectRevert(IZetherToken.AuditorForbidden.selector);
+        _x().mtxConfidentialPayWithTax(t, 0, 2, "");
+        _reaches(t);
+    }
+
+    /// A listed auditor is no party of the payment that names it: the sender, the payee, the tax account, the fee's payee.
+    function test_listedAuditorAsParty_refused() public {
+        _floors(0, 5);
+        uint256[4] memory xs = [alice.x, bob.x, taxU.x, dave.x];
+        Pay memory p = _payFee(1000, 100, 5);
+        for (uint256 i; i < 4; ++i) {
+            _listed(xs[i], 0);
+            _early(_args(p), _e(IZetherToken.AuditorKeyAsParty.selector));
+        }
+        _listed(X_B, 0);
+        _reaches(_args(p));
+    }
+
     function test_auditorOptional_bothChoicesLand() public {
         Pay memory p = _pay(500, 50);
         IZetherTaxToken.ZetherTaxPay memory on = _args(p);
@@ -740,10 +864,10 @@ abstract contract ZetherTaxChecksBase is ZetherTaxFixture {
         _refused(on, pOff, REJECTED);
         _refused(off, pOn, REJECTED);
         uint256 snap = vm.snapshotState();
-        bytes32 ref = _x().mtxConfidentialPayWithTax(on, pOn);
+        bytes32 ref = _x().mtxConfidentialPayWithTax(on, _namedAud(on), 0, pOn);
         assertTrue(_x().taxedEntry(ref).auditorOn);
         vm.revertToState(snap);
-        ref = _x().mtxConfidentialPayWithTax(off, pOff);
+        ref = _x().mtxConfidentialPayWithTax(off, _namedAud(off), 0, pOff);
         assertFalse(_x().taxedEntry(ref).auditorOn);
         audOut = false;
         IZetherTaxToken.ZetherTaxPay memory mixed = _args(p);
@@ -843,7 +967,7 @@ abstract contract ZetherTaxChecksBase is ZetherTaxFixture {
             _refused(u, proof, REJECTED);
             vm.revertToState(snap);
         }
-        _x().mtxConfidentialPayWithTax(t, proof); // control
+        _x().mtxConfidentialPayWithTax(t, _namedAud(t), 0, proof); // control
         _hold(BAL - 1105 - FEE, 1000, 100, 5);
     }
 

@@ -342,7 +342,7 @@ contract PoolHiddenDepositInvariantTest is PoolEntryBase {
         NormalZetherToken t = NormalZetherToken(ptok[0]);
         ZetherTypes.UA b = ZetherTypes.UA.wrap(NAT);
         Tx memory x = _proveTransfer(t, carol, bob, FV, carolAcc, b, 0);
-        t.mtxConfidentialTransferSingle(_zSingle(x.payload, b), x.proof);
+        t.mtxConfidentialTransferSingle(_zSingle(x.payload, b), _namedAud(_zSingle(x.payload, b)), 0, x.proof);
     }
 
     function handleFeeToNativeId(uint256) external {

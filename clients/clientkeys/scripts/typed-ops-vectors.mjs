@@ -381,7 +381,11 @@ ROW.UAPqzPoolExclude = {
 };
 ROW.UAZetherPoolExclude = { mode: 0, fee: 0 };
 // ZTX-0020: relayed at fee 0 with the relayer and the fee recipient unbound (0 in the message, as `MetaTxLib.canon` hashes them)
-ROW.UAZetherPayWithTax = { mode: 0, fee: 0 };
+ROW.UAZetherPayWithTax = { mode: 0, fee: 0, auditorCheck: 2 };
+// ABS-0010: `auditorCheck` 0 the list, 1 the sender's assignment, 2 the recipient's: each value on a row
+ROW.UAZetherTransferSingle = { auditorCheck: 1 };
+ROW.UAZetherTransfer = { auditorCheck: 0 };
+ROW.UAZetherTransferCompact = { auditorCheck: 1 };
 // CTR-GOV-0028 (owner 2026-11-13): every admin op of a token, the DEX or a registry names the target's chain word, context A's
 // (the router rows run there), as `UATransferAdmin` does
 // owner 2026-11-13 (renounceRole carries the chain word too): `UARenounceRole`, a holder's own, likewise
@@ -410,6 +414,15 @@ for (const n of [
 ROW.UASetAuditorKey = { epoch: 1, chainUid: contexts.A.chainUid };
 ROW.UASetAuditorUA = { epoch: 1, chainUid: contexts.A.chainUid };
 ROW.AuditorConsent = { token: CONTRACT.pqz, auditor: hex(nativeUa), epoch: 1, chainUid: contexts.A.chainUid };
+// The auditor list (ABS-0003 to ABS-0006): the six router ops of bit 32; `UAEnableAuditor` leaves the relayer and the fee recipient
+// unbound (mode 0). `AuditorListConsent` is typed under the token's domain and names a Zether key's UA.
+ROW.UAEnrolAuditorKey = { chainUid: contexts.A.chainUid };
+ROW.UAEnableAuditor = { chainUid: contexts.A.chainUid, mode: 0 };
+ROW.UADisableAuditor = { chainUid: contexts.A.chainUid };
+ROW.UASetUaAuditor = { chainUid: contexts.A.chainUid };
+ROW.UASetUaAuditorGroup = { chainUid: contexts.A.chainUid };
+ROW.UASetGroupAuditor = { chainUid: contexts.A.chainUid };
+ROW.AuditorListConsent = { token: CONTRACT.zether, auditor: ZETHER_UA, chainUid: contexts.A.chainUid };
 // the consent signatures (plan A7): a native and a derived signer, each over the `AuditorConsent` naming its own UA, under
 // `PURPOSE_AUDITOR_CONSENT` (`UASig` for `requireAuthorized`): the native id's ECDSA over the registry's `uaAuthDigest` (context A,
 // generation 1), a secp256k1 UA's over `uaMessage(0x0108, purpose, digest)`
@@ -631,7 +644,7 @@ function extraOf(name, td, at) {
   if (base === "PayWithTax" || base === "PayUnderMandate") return { meta: META };
   if (base === "CreateToken" || base === "CreateDex") return { initArgs: INIT_ARGS };
   if (base === "CreateInstance") return { initCall: INIT_CALL };
-  if (base === "SetAuditorKey") return { pop: filler("pop", 160) };
+  if (base === "SetAuditorKey" || base === "EnrolAuditorKey") return { pop: filler("pop", 160) };
   if (base === "ZetherPoolDepositPublic") return { delivery: POOL_DELIVERY };
   if (base === "ZetherPoolDepositHidden") return POOL_HIDDEN;
   if (base === "ZetherPoolRagequit") return POOL_RAGEQUIT;

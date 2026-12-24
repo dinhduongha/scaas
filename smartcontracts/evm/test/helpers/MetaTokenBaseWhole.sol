@@ -21,6 +21,7 @@ import "../../src/zether/ITransferDisclosure.sol";
 import "../../src/zether/IZetherTaxToken.sol";
 import "../../src/zether/IZetherToken.sol";
 import "../../src/zether/IZetherVerifier.sol";
+import "../../src/zether/ZetherAuditorLib.sol";
 import "../../src/zether/ZetherTypes.sol";
 import "../../src/zether/ZetherWrappedLib.sol";
 import "../../src/zether/pool/IZetherPoolTax.sol";

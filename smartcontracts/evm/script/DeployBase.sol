@@ -22,6 +22,8 @@ import {HederaLib} from "../src/hedera/HederaLib.sol";
 import {TradeLib} from "../src/trade/TradeLib.sol";
 import {ZetherLib} from "../src/zether/ZetherLib.sol";
 import {ZetherWrappedLib} from "../src/zether/ZetherWrappedLib.sol";
+import {FaceLedgerLib} from "../src/metatx/FaceLedgerLib.sol";
+import {ZetherAuditorLib} from "../src/zether/ZetherAuditorLib.sol";
 import {ZetherTaxLib} from "../src/zether/ZetherTaxLib.sol";
 import {ConfTaxLib} from "../src/regulated/ConfTaxLib.sol";
 import {ZetherTaxInnerProductVerifierBls12381} from "../src/zether/ZetherTaxInnerProduct.sol";
@@ -2018,20 +2020,15 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
     /// @notice The link closure of a Zether token (task 6): `WrappedLib` and `ZetherWrappedLib` only in `WRAPPED_ZETHER`;
     ///         `ZetherPoolLib`, linked by `ZetherLib` (zether-pool L2 Task 14), and `PoseidonBls`, linked by
     ///         `ZetherPoolLib` (Task 17), and `ZetherPoolSpendLib`, linked by module O (the split by flow, controller call
-    ///         32), in both.
+    ///         32), in both; `FaceLedgerLib` (the face's ledger bodies) and `ZetherAuditorLib` (the auditor list, ABS-0003;
+    ///         the face's), in both.
     function _zetherLibs(bool underlying) internal view returns (address[] memory l) {
-        l = new address[](underlying ? 9 : 7);
-        (l[0], l[1], l[2], l[3], l[4], l[5], l[6]) =
-        (
-            address(GovernanceLib),
-            address(HederaLib),
-            address(MtxPipelineLib),
-            address(ZetherLib),
-            address(ZetherPoolLib),
-            address(PoseidonBls),
-            address(ZetherPoolSpendLib)
-        );
-        if (underlying) (l[7], l[8]) = (address(WrappedLib), address(ZetherWrappedLib));
+        l = new address[](underlying ? 11 : 9);
+        (l[0], l[1], l[2], l[3]) =
+        (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib), address(ZetherLib));
+        (l[4], l[5], l[6]) = (address(ZetherPoolLib), address(PoseidonBls), address(ZetherPoolSpendLib));
+        (l[7], l[8]) = (address(FaceLedgerLib), address(ZetherAuditorLib));
+        if (underlying) (l[9], l[10]) = (address(WrappedLib), address(ZetherWrappedLib));
     }
 
     /// @notice The closure of kinds 10 and 11: the base kind's, `RegulatedLib`, `ConfTaxLib`, `ZetherTaxLib` (ZTX-0025; the

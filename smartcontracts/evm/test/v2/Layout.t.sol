@@ -149,7 +149,12 @@ contract NamespaceProbe is UAMetaTxBase {
         // set-auditor A2 (spec §6, CTR-ZTH-0095): the epoch at byte 22 of slot 0, the proposal and the history appended
         (z.auditorEpoch, z.auditorEta, z.auditorProposerRoleEpoch) = (0xf9a1, 0xf9a2, 0xf9a3);
         (z.auditorProposer, z.pendingAuditorKeyHash) = (bytes32(uint256(0xf9a4)), bytes32(uint256(0xf9a5)));
-        (z.auditorKeys[7], z.entryAuditorEpoch[V]) = (NamespaceProbeIds.blob(129), 0xf9a6);
+        z.auditorKeys[7] = NamespaceProbeIds.blob(129);
+        // the auditor list (ABS-0003, ABS-0004, ABS-0008): the entry's word grew above the epoch, the rest appended
+        (z.auditorList, z.entryAuditorMeta[V]) = (true, ZetherLib.AuditorMeta(0xf9a6, 2, true));
+        z.listedAuditors[V] = ZetherLib.ListedAuditor(true, 0xf9a9, NamespaceProbeIds.blob(123));
+        (z.uaAuditors[U], z.uaGroups[U]) = (bytes32(uint256(0xf9aa)), 0xf9ab);
+        (z.groupAuditors[7], z.entryAuditorUA[V]) = (bytes32(uint256(0xf9ac)), bytes32(uint256(0xf9ad)));
         // the taxed payment (ZTX-0023): the record and the credit index, appended
         z.taxedEntries[V] = ZetherLib.TaxRecord(A, 0xf9, 0xfa, 0xf9a7, U, bytes32(uint256(0xf9a8)));
         z.taxedCredits[ZetherTypes.UA.wrap(U)][3] = V;
@@ -641,6 +646,16 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("taxedEntries[V].fromUA", v, 0, u, 32));
         f = _more(f, F("taxedEntries[V].payId", v, 0, 0xf9a8, 32));
         f = _more(f, F("taxedCredits[U][3]", u, 3, v, 32));
+        f = _more(f, F("auditorList", 0, 0, 1, 1));
+        f = _more(f, F("entryAuditorMeta[V].auditorCheck", v, 0, 2, 1));
+        f = _more(f, F("entryAuditorMeta[V].shared", v, 0, 1, 1));
+        f = _more(f, F("listedAuditors[V].enabled", v, 0, 1, 1));
+        f = _more(f, F("listedAuditors[V].eta", v, 0, 0xf9a9, 8));
+        f = _more(f, F("listedAuditors[V].key", v, 0, 123, 32));
+        f = _more(f, F("uaAuditors[U]", u, 0, 0xf9aa, 32));
+        f = _more(f, F("uaGroups[U]", u, 0, 0xf9ab, 4));
+        f = _more(f, F("groupAuditors[G]", 7, 0, 0xf9ac, 32));
+        f = _more(f, F("entryAuditorUA[V]", v, 0, 0xf9ad, 32));
         _ns(address(p), "zether", "scaas.zether", f);
         // zether-pool L2 Task 4 (ZAP-0004): `scaas.zether.pool`, every field
         f = new F[](45);

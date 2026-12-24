@@ -5,7 +5,7 @@ use zether_prover::api::call;
 
 /// Rows of the vector the Zether prover does not build, each with its reason: another contract kind's domain (the row has no
 /// `zether` domain), so a Zether key never signs it. Any other row without a `zether` domain fails the test.
-const NOT_ZETHER: [&str; 97] = [
+const NOT_ZETHER: [&str; 103] = [
     // the token kind's own (non-Zether) accounts: UA prepare is a NormalToken / WrappedToken entry
     "UAPrepareAcc",
     // SmartKeyAccount: signed by its owner's keys, not by a Zether key
@@ -123,6 +123,13 @@ const NOT_ZETHER: [&str; 97] = [
     // beside them; on Zether its proof of possession, `auditorPop`)
     "UASetAuditorKey",
     "UASetAuditorUA",
+    // ABS-0003 to ABS-0006: bit 32's six router ops of the auditor list, likewise
+    "UAEnrolAuditorKey",
+    "UAEnableAuditor",
+    "UADisableAuditor",
+    "UASetUaAuditor",
+    "UASetUaAuditorGroup",
+    "UASetGroupAuditor",
     // CTR-GOV-0034 (the PQZ pool L2 plan, Part S Task 2): the router's two pool exclusions, signed by the ASP's key through the
     // router; no Zether key signs them (the Zether pool's own entries are its L2 plan's)
     "UAPqzPoolExclude",
@@ -178,7 +185,7 @@ fn every_zether_row_digest_equals_the_vector() {
         );
         assert_eq!(out["digest"], dom["digest"], "{op} digest");
     }
-    assert_eq!(zether, 35, "the vector's Zether rows (pay-meta-tax T41: + UAPayWithTax; set-auditor: + AuditorConsent; zether-pool L2 T17: 29 -> 30, + ZetherPoolDepositPublic; T18: 30 -> 31, + ZetherPoolDepositHidden; T20: 31 -> 32, + ZetherPoolRagequit); T23: 32 -> 33, + ZetherPoolAspRoot; zether-pool-tax P3: 33 -> 34, + ZetherPoolPayWithTaxCtx; zether-tax Z13: 34 -> 35, + UAZetherPayWithTax");
+    assert_eq!(zether, 36, "the vector's Zether rows (pay-meta-tax T41: + UAPayWithTax; set-auditor: + AuditorConsent; zether-pool L2 T17: 29 -> 30, + ZetherPoolDepositPublic; T18: 30 -> 31, + ZetherPoolDepositHidden; T20: 31 -> 32, + ZetherPoolRagequit); T23: 32 -> 33, + ZetherPoolAspRoot; zether-pool-tax P3: 33 -> 34, + ZetherPoolPayWithTaxCtx; zether-tax Z13: 34 -> 35, + UAZetherPayWithTax; ABS-0006: 35 -> 36, + AuditorListConsent");
     assert_eq!(zether + other.len(), ops.len());
     let mut want = NOT_ZETHER.to_vec();
     want.sort_unstable();

@@ -565,6 +565,109 @@ contract GovernanceRouter is GovernanceRouterBase {
         );
     }
 
+    // ------------------------------------------------------------------ the auditor list (ABS-0003 to ABS-0006), bit 32
+
+    /// @notice A holder's `enrolAuditorKey` on a Zether token: `key` hashed into the struct as EIP-712 hashes `bytes`; `pop`, the
+    ///         auditor's own proof over its `AuditorListConsent`, rides beside it. Fee mode `NONE`, relayable at fee 0.
+    function mtxEnrolAuditorKey(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        bytes calldata key,
+        bytes calldata pop,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _uaCall(
+            T.UA_ENROL_AUDITOR_KEY,
+            e,
+            target,
+            abi.encode(keccak256(key), chainUid),
+            abi.encodeCall(IZetherToken.enrolAuditorKey, (key, pop, chainUid)),
+            auth
+        );
+    }
+
+    /// @notice A disabled entry back on the list after the grant delay. Fee mode `NONE`, on every confidential family.
+    function mtxEnableAuditor(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        bytes32 auditorUA,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _ua(T.UA_ENABLE_AUDITOR, e, target, IZetherToken.enableAuditor.selector, abi.encode(auditorUA, chainUid), auth);
+    }
+
+    /// @notice An entry off the list at once. Fee mode `NONE`, on every confidential family.
+    function mtxDisableAuditor(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        bytes32 auditorUA,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _ua(
+            T.UA_DISABLE_AUDITOR, e, target, IZetherToken.disableAuditor.selector, abi.encode(auditorUA, chainUid), auth
+        );
+    }
+
+    /// @notice `ua`'s own auditor, 0 for none. Fee mode `NONE`, on every confidential family.
+    function mtxSetUaAuditor(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        bytes32 ua,
+        bytes32 auditorUA,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _ua(
+            T.UA_SET_UA_AUDITOR,
+            e,
+            target,
+            IZetherToken.setUaAuditor.selector,
+            abi.encode(ua, auditorUA, chainUid),
+            auth
+        );
+    }
+
+    /// @notice The group `ua` belongs to, 0 for none. Fee mode `NONE`, on every confidential family.
+    function mtxSetUaAuditorGroup(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        bytes32 ua,
+        uint32 group,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _ua(
+            T.UA_SET_UA_AUDITOR_GROUP,
+            e,
+            target,
+            IZetherToken.setUaAuditorGroup.selector,
+            abi.encode(ua, group, chainUid),
+            auth
+        );
+    }
+
+    /// @notice The auditor of `group`, 0 for none. Fee mode `NONE`, on every confidential family.
+    function mtxSetGroupAuditor(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        uint32 group,
+        bytes32 auditorUA,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _ua(
+            T.UA_SET_GROUP_AUDITOR,
+            e,
+            target,
+            IZetherToken.setGroupAuditor.selector,
+            abi.encode(group, auditorUA, chainUid),
+            auth
+        );
+    }
+
     // ------------------------------------------------------------------ wrap limits on the hybrids (group 3l, spec 2026-11-10 §9)
 
     /// @notice The admin's limits of every leg, the net rule and the two lists (`setWrapLimits`): a wrap-side relaxation or an

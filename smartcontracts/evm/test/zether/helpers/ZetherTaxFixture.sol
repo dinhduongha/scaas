@@ -5,7 +5,7 @@ import {NormalZetherToken} from "../../../src/zether/NormalZetherToken.sol";
 import {ZetherRegFixture} from "../../as/confidential/ZetherRegFixture.sol";
 import {Holder} from "../../as/helpers/RegFixture.sol";
 import {stdJson} from "forge-std/StdJson.sol";
-import {typedDigest, g1Json, hexJson, T_G1, T_LEG} from "../ZetherTyped.t.sol";
+import {typedDigest, g1Json, hexJson, F_PAY, T_G1, T_LEG} from "../ZetherTyped.t.sol";
 import {n as num, h} from "../../metatx/NamedEntry.t.sol";
 import {ZetherProver} from "./ZetherProver.sol";
 import {ZetherTaxProver} from "./ZetherTaxProver.sol";
@@ -70,6 +70,8 @@ interface IZetherTaxSigned {
     function mtxConfidentialPayWithTax(
         MetaTxLib.UAEnvelope calldata e,
         IZetherTaxToken.ZetherTaxPay calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata auth
     ) external returns (bytes32);
@@ -188,6 +190,7 @@ abstract contract ZetherTaxFixture is ZetherRegFixture {
         (bytes memory key, bytes memory pop, bytes32 w) = (ZetherKeys.pub(x, bls), _auditorPop(tok, x, epoch), _word());
         vm.prank(audHolder);
         tok.setAuditorKey(key, epoch, pop, w);
+        audUA = _uaOfKey(x);
     }
 
     /// The registry answers a `zether-pool` KEM record for every UA and version (what an envelope's key must have).
@@ -282,7 +285,7 @@ abstract contract ZetherTaxFixture is ZetherRegFixture {
         view
         returns (bytes memory)
     {
-        return _proofOver(_x().taxStatement(t, binding), t, p, bal);
+        return _proofOver(_x().taxStatement(t, _namedAud(t), audCheck, binding), t, p, bal);
     }
 
     function _proofOver(bytes memory st, IZetherTaxToken.ZetherTaxPay memory t, Pay memory p, uint256 bal)
@@ -320,7 +323,7 @@ abstract contract ZetherTaxFixture is ZetherRegFixture {
     {
         t = _args(p);
         proof = _proof(t, p, bal, 0);
-        ref = _x().mtxConfidentialPayWithTax(t, proof);
+        ref = _x().mtxConfidentialPayWithTax(t, _namedAud(t), audCheck, proof);
     }
 
     /// The signed call of `t` under `e`, `payer`'s signature over the wallet's own digest of the named struct.
@@ -330,7 +333,8 @@ abstract contract ZetherTaxFixture is ZetherRegFixture {
         returns (bytes memory)
     {
         return abi.encodeCall(
-            IZetherTaxSigned.mtxConfidentialPayWithTax, (e, t, proof, _auth(e, _digest(e, t, proof), false))
+            IZetherTaxSigned.mtxConfidentialPayWithTax,
+            (e, t, _namedAud(t), audCheck, proof, _auth(e, _digest(e, t, proof), false))
         );
     }
 
@@ -349,9 +353,9 @@ abstract contract ZetherTaxFixture is ZetherRegFixture {
         return typedDigest(
             address(tok),
             "UAZetherPayWithTax",
-            _fields(true, "ZetherTaxPay", '{"name":"proof","type":"bytes"}'),
+            _fields(true, "ZetherTaxPay", F_PAY),
             string.concat(",", T_G1, ",", T_LEG, ",", T_TAX_PAY),
-            _bound(_msg(e.from, _argsMsg(taxPayJson(t), proof), e), e)
+            _bound(_msg(e.from, _payMsg(taxPayJson(t), _namedAud(t), audCheck, proof), e), e)
         );
     }
 
@@ -372,7 +376,7 @@ abstract contract ZetherTaxFixture is ZetherRegFixture {
     function _refused(IZetherTaxToken.ZetherTaxPay memory t, bytes memory proof, bytes memory err) internal {
         bytes32 s = _state();
         vm.expectRevert(err);
-        _x().mtxConfidentialPayWithTax(t, proof);
+        _x().mtxConfidentialPayWithTax(t, _namedAud(t), audCheck, proof);
         assertEq(_state(), s, "nothing moved");
     }
 

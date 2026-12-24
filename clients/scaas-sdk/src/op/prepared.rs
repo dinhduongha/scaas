@@ -285,6 +285,13 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
     ("mtxSetConfTaxAccount", &["gov_router"]),
     ("mtxSetConfTaxClass", &["gov_router"]),
     ("mtxSetTaxAccountOf", &["gov_router"]),
+    // the Zether token's auditor list (ABS-0003 to ABS-0006), no SDK entry point yet (`surface::PLANNED`)
+    ("mtxDisableAuditor", &["gov_router"]),
+    ("mtxEnableAuditor", &["gov_router"]),
+    ("mtxEnrolAuditorKey", &["gov_router"]),
+    ("mtxSetGroupAuditor", &["gov_router"]),
+    ("mtxSetUaAuditor", &["gov_router"]),
+    ("mtxSetUaAuditorGroup", &["gov_router"]),
 ];
 #[cfg(test)] // the coverage test's
 const TOKEN_KINDS: &[&str] = &["token", "zether", "pqz"];
@@ -355,9 +362,12 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxDeprecateDex",
     "mtxDeprecateRelease",
     "mtxDeprecateToken",
+    "mtxDisableAuditor",
     "mtxDisableFeature",
     "mtxDisableWrap",
+    "mtxEnableAuditor",
     "mtxEnableFeature",
+    "mtxEnrolAuditorKey",
     "mtxExecute",
     "mtxExecuteRate",
     "mtxExecuteTransfer",
@@ -416,6 +426,7 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxSetFeeSplit",
     "mtxSetGrant",
     "mtxSetGuardian",
+    "mtxSetGroupAuditor",
     "mtxSetKycProvider",
     "mtxSetListedOnly",
     "mtxSetMandate",
@@ -429,6 +440,8 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxSetTaxRate",
     "mtxSetTaxRecipient",
     "mtxSetTokenKindEnabled",
+    "mtxSetUaAuditor",
+    "mtxSetUaAuditorGroup",
     "mtxSetVerifierFee",
     "mtxSetWrapLimits",
     "mtxSetWrapMember",

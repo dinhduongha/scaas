@@ -83,6 +83,7 @@ contract ZetherTaxStatementsTest is ZetherRegFixture {
                 j.readUint(string.concat(x, "fee"))
             );
         vm.etch(ROW_TOKEN, _rowCode());
+        audUA = ZetherTypes.UA.unwrap(ZetherTypes.toUA(j.readBytes(string.concat(x, "auditorKey"))));
     }
 
     /// Every row's statement from its named arguments: two and three legs, with and without the auditor's copies, the
@@ -101,12 +102,13 @@ contract ZetherTaxStatementsTest is ZetherRegFixture {
         _state(j);
         IZetherTaxToken.ZetherTaxPay memory t = ZetherTaxRows.args(j);
         bytes32 binding = j.readBytes32(".context.envelopeBinding");
-        bytes memory want = j.readBytes(".statement");
-        assertEq(IZetherTaxToken(ROW_TOKEN).taxStatement(t, binding), want, id);
+        bytes memory want = _taggedRow(j.readBytes(".statement"), _namedAud(t));
+        assertEq(IZetherTaxToken(ROW_TOKEN).taxStatement(t, _namedAud(t), 0, binding), want, id);
         assertEq(want.length, j.readBool(".feeLeg") ? 3232 : 2720, "ZTX-0011's lengths");
         t.taxClass ^= 1;
         assertTrue(
-            keccak256(IZetherTaxToken(ROW_TOKEN).taxStatement(t, binding)) != keccak256(want), "the class is in it"
+            keccak256(IZetherTaxToken(ROW_TOKEN).taxStatement(t, _namedAud(t), 0, binding)) != keccak256(want),
+            "the class is in it"
         );
     }
 
@@ -115,14 +117,14 @@ contract ZetherTaxStatementsTest is ZetherRegFixture {
         string memory j = ZetherTaxRows.rows()[0];
         _state(j);
         IZetherTaxToken.ZetherTaxPay memory t = ZetherTaxRows.args(j);
-        IZetherTaxToken(ROW_TOKEN).taxStatement(t, 0); // control
+        IZetherTaxToken(ROW_TOKEN).taxStatement(t, _namedAud(t), 0, 0); // control
         t.accSeq += 1;
         vm.expectRevert(abi.encodeWithSelector(IZetherToken.StaleAccSeq.selector, t.accSeq - 1, t.accSeq));
-        IZetherTaxToken(ROW_TOKEN).taxStatement(t, 0);
+        IZetherTaxToken(ROW_TOKEN).taxStatement(t, _namedAud(t), 0, 0);
         t.accSeq -= 1;
         t.sealedMemo = bytes.concat(t.sealedMemo, hex"00");
         vm.expectRevert(abi.encodeWithSelector(IZetherToken.BadPayload.selector, t.sealedMemo.length));
-        IZetherTaxToken(ROW_TOKEN).taxStatement(t, 0);
+        IZetherTaxToken(ROW_TOKEN).taxStatement(t, _namedAud(t), 0, 0);
     }
 
     function test_proofSystemIdTax() public view {
@@ -133,7 +135,7 @@ contract ZetherTaxStatementsTest is ZetherRegFixture {
 
     function test_UAZetherPayWithTaxTypehashIsPinned() public view {
         assertEq(
-            ZetherTaxLib.UA_PAY_WITH_TAX_TYPEHASH, 0xfb9e42278687d837d652677654849543801876338d3a9435ed1734410e7528f6
+            ZetherTaxLib.UA_PAY_WITH_TAX_TYPEHASH, 0x019602500f9e15cfcc693905d7a312026a9c077e2fce62e1e7c73ed90e0e063d
         );
         assertEq(ZetherTaxLib.TH_TAX_PAY, 0x3cb1389468a7e354cafead80a4f67bcecf138152394631cbd217ae21f4f2ad0e);
         // the clients' row (ZTX-0021)

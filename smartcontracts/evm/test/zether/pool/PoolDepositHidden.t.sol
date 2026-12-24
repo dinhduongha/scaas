@@ -38,7 +38,8 @@ contract PoolDepositHiddenTest is PoolEntryBase {
     /// ≈ 7.52 M regular (transfer 3.98, Schnorr 0.15, verify 0.49, Σ 0.08, PoK 0.06, insert 2.69, ...) + ≈ 2.6 M state
     /// ≈ 10.1 M; the token's first deposit ≈ 13.5 M.
     // Task 18b: 6,059,419 -> 6,058,774 (the record's word); 6,058,774 -> 6,058,752 (the registry's dispatch with CTR-UA-0078's views)
-    uint256 constant GAS_DEPOSIT_HIDDEN = 6_058_752;
+    /// ABS-0001 to ABS-0012 (the token's dispatch and auditor checks with the auditor list): 6,058,752 -> 6,059,234.
+    uint256 constant GAS_DEPOSIT_HIDDEN = 6_059_234;
     uint64 constant SANCTIONED = 1 << 16;
     /// `scaas.zether`'s namespace root (`namespaces.json` `.zether.root`)
     uint256 constant ZETHER_ROOT = 0xd1eef6cbeb7b383e0a92b3cb723053d5c39c76707d89da6b14ff91b83198ce00;
@@ -349,10 +350,10 @@ contract PoolDepositHiddenTest is PoolEntryBase {
             bytes memory err =
                 abi.encodeWithSelector(IZetherToken.AccountNotRegistered.selector, ZetherTypes.toUA(_hPool(r.t)));
             vm.expectRevert(err);
-            NormalZetherToken(r.t).mtxConfidentialTransfer(r.m, r.transferProof);
+            NormalZetherToken(r.t).mtxConfidentialTransfer(r.m, _namedAud(r.m), 0, r.transferProof);
             if (i == 0) {
                 vm.expectRevert(err);
-                NormalZetherToken(r.t).mtxConfidentialTransferCompact(r.m, r.transferProof);
+                NormalZetherToken(r.t).mtxConfidentialTransferCompact(r.m, _namedAud(r.m), 0, r.transferProof);
             }
             _send(r);
         }

@@ -79,9 +79,14 @@ interface IZetherTaxToken {
     /// @notice ZTX-0020: pays `t.net` to the payee and `t.tax` to its tax account in one proof, and `t.relayFee` to a fee
     ///         payee when the call has that leg; returns the `entryRef`. The proof is the only authority; relayed by the
     ///         signed overload, `mtxExecute` or `executeMetaTransaction`, never in a batch. One stored form.
-    function mtxConfidentialPayWithTax(ZetherTaxPay calldata t, bytes calldata proof)
-        external
-        returns (bytes32 entryRef);
+    ///         `auditorUA` and `auditorCheck` as on `IZetherToken.mtxConfidentialTransferSingle`; the recipient's side is
+    ///         the payee's.
+    function mtxConfidentialPayWithTax(
+        ZetherTaxPay calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
+        bytes calldata proof
+    ) external returns (bytes32 entryRef);
 
     /// @notice The record of the taxed payment `entryRef` (every field 0 for any other).
     function taxedEntry(bytes32 entryRef) external view returns (TaxedEntry memory);
@@ -94,5 +99,10 @@ interface IZetherTaxToken {
     function proofSystemIdTax() external view returns (bytes32);
     /// @notice The statement the token builds for `t` at this block (ZTX-0011), after its cheap checks but the tax
     ///         configuration's; `envelopeBinding` 0 for a direct call, else the relaying envelope's.
-    function taxStatement(ZetherTaxPay calldata t, bytes32 envelopeBinding) external view returns (bytes memory);
+    ///         `auditorUA` and `auditorCheck` are the call's; with the auditor's copies on, a direct call's binding is
+    ///         their digest (ABS-0011).
+    function taxStatement(ZetherTaxPay calldata t, bytes32 auditorUA, uint8 auditorCheck, bytes32 envelopeBinding)
+        external
+        view
+        returns (bytes memory);
 }

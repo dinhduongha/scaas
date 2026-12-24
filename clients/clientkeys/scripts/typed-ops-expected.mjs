@@ -175,6 +175,7 @@ const verdictTuple = ({ pqzVerdict: v, sig }) => [
 const CONF = {
   // set-auditor (CTR-GOV-0031): the new auditor's consent rides unsigned between the epoch and the chain word
   SetAuditorKey: (m, x) => [m.target, m.newKey, m.epoch, x.pop, m.chainUid],
+  EnrolAuditorKey: (m, x) => [m.target, m.key, x.pop, m.chainUid],
   SetAuditorUA: (m, x) => [m.target, m.newAuditor, m.epoch, uaTuple(x.consent), m.chainUid],
   PqzTransferSingle: (m, x) => [pqzArgsSingle(m.args), m.proof, uaTuple(x.pqzAuth), m.accHint],
   PqzTransferSingleCompact: (m, x) => [pqzArgsSingle(m.args), m.proof, uaTuple(x.pqzAuth), m.accHint],
@@ -191,12 +192,12 @@ const CONF = {
   PqzTransferCompact: (m, x) => [pqzArgsMulti(m.args), m.proof, uaTuple(x.pqzAuth), m.accHint],
   PqzUnshield: (m, x) => [pqzBurn(m.args), [m.amount, m.recipient], m.proof, uaTuple(x.pqzAuth), m.accHint],
   PqzUnshieldUnwrap: (m, x) => [pqzBurn(m.args), uw(m.unwrap), m.proof, uaTuple(x.pqzAuth), m.accHint],
-  ZetherTransferSingle: (m) => [zSingle(m.args), m.proof],
-  ZetherTransfer: (m) => [zMulti(m.args), m.proof],
-  ZetherTransferCompact: (m) => [zMulti(m.args), m.proof],
+  ZetherTransferSingle: (m) => [zSingle(m.args), m.auditorUA, m.auditorCheck, m.proof],
+  ZetherTransfer: (m) => [zMulti(m.args), m.auditorUA, m.auditorCheck, m.proof],
+  ZetherTransferCompact: (m) => [zMulti(m.args), m.auditorUA, m.auditorCheck, m.proof],
   ZetherUnshield: (m) => [zBurn(m.args), m.amount, m.recipient, m.proof],
   ZetherUnshieldUnwrap: (m) => [zBurn(m.args), uw(m.unwrap), m.proof],
-  ZetherPayWithTax: (m) => [zTaxPay(m.args), m.proof],
+  ZetherPayWithTax: (m) => [zTaxPay(m.args), m.auditorUA, m.auditorCheck, m.proof],
   RollOverSigned: (m, x) => [m.ua, m.expectedPendingSeq, m.validUntilBlock, uaTuple(x.ownerSig)],
   SetRollOverMode: (m, x) => [m.ua, m.rollOverMode, m.validUntilBlock, uaTuple(x.ownerSig)],
   // the router's `setGrant`: the nested terms are the call's tuple (governance spec §3.2)

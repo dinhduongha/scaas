@@ -15,6 +15,7 @@ import {ChainEnvCode} from "../factory/ChainEnvCode.sol";
 import {IGovernance} from "./IGovernance.sol";
 import {IAdmin} from "./IAdmin.sol";
 import {IGovernanceRouter} from "./IGovernanceRouter.sol";
+import {GovernanceRouterLib} from "./GovernanceRouterLib.sol";
 
 /// @title The typed structs of `GovernanceRouter` (spec `2026-11-04-governance-ua-identity.md` §3; governance spec §3.2): one
 ///        `UA<Op>` per op of the closed table, `from` first, `target` the first op word, then the op's own
@@ -179,6 +180,26 @@ library GovernanceRouterTypes {
     bytes32 internal constant UA_SET_AUDITOR_UA = keccak256(
         "UASetAuditorUA(bytes32 from,address target,bytes32 newAuditor,uint32 epoch,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );
+    // ---- ABS-0005, ABS-0006, the same bit: a confidential token's auditor list and its assignments; any holder; fee mode `NONE`.
+    //      Five ops are every family's; `UAEnrolAuditorKey` is Zether's, `pop` beside the struct as at `UASetAuditorKey`
+    bytes32 internal constant UA_ENROL_AUDITOR_KEY = keccak256(
+        "UAEnrolAuditorKey(bytes32 from,address target,bytes key,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+    );
+    bytes32 internal constant UA_ENABLE_AUDITOR = keccak256(
+        "UAEnableAuditor(bytes32 from,address target,bytes32 auditorUA,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+    );
+    bytes32 internal constant UA_DISABLE_AUDITOR = keccak256(
+        "UADisableAuditor(bytes32 from,address target,bytes32 auditorUA,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+    );
+    bytes32 internal constant UA_SET_UA_AUDITOR = keccak256(
+        "UASetUaAuditor(bytes32 from,address target,bytes32 ua,bytes32 auditorUA,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+    );
+    bytes32 internal constant UA_SET_UA_AUDITOR_GROUP = keccak256(
+        "UASetUaAuditorGroup(bytes32 from,address target,bytes32 ua,uint32 group,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+    );
+    bytes32 internal constant UA_SET_GROUP_AUDITOR = keccak256(
+        "UASetGroupAuditor(bytes32 from,address target,uint32 group,bytes32 auditorUA,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+    );
     // ---- CTR-GOV-0034: the relay of a pool exclusion by bit 5 `FREEZE`'s holder, one op per entry shape; fee mode `NONE`. Each
     //      array signed as EIP-712 encodes it (`path`: the members' `hashStruct`s; `siblings`: the 32 words) and forwarded
     //      inline. The two forwarded selectors and `PqzPoolDigest`'s typehash are pinned here before either pool exists
@@ -321,6 +342,14 @@ library GovernanceRouterTypes {
 abstract contract GovernanceRouterBase is UAMetaTxBase, IGovernanceRouter {
     /// @notice A signed op names a `target` with no code: the call would do nothing and spend the nonce.
     error TargetHasNoCode(address target);
+    // raised by `GovernanceRouterLib.preAt` for this router since its checks moved there (metatx-split R4: a client decodes them
+    // from the router's ABI)
+    error FeeExceedsCap(uint256 feeAmount, uint256 cap);
+    error FeeRecipientRequired();
+    error ModeFeeInvalid(uint32 mode);
+    error ShieldPoolNotPayable();
+    error TransferToSelf();
+    error UAPoolNotPayable();
 
     /// @notice `mtxCancelNonceFor` bumped `ua`'s lane `batch` in `registry`'s keyed map (CTR-GOV-0033): `newNonce` its next nonce.
     event UANonceCancelledAt(bytes32 indexed ua, address indexed registry, uint256 indexed batch, uint256 newNonce);
@@ -328,16 +357,6 @@ abstract contract GovernanceRouterBase is UAMetaTxBase, IGovernanceRouter {
     // Transient slots, written as literals (assembly takes no keccak256 constant).
     bytes32 private constant _SUBJECT = 0x20935f8cb59257160a8ea6e9f7009952d0d53b805b693a0e0c04a129f2a5ab0e; // keccak256("scaas.govrouter.subject")
     bytes32 private constant _TARGET = 0xa1dd93cf1660937b99999b07adb12f34b563f6b0925eff1ae679d08fb0b5a482; // keccak256("scaas.govrouter.target")
-
-    /// @custom:storage-location erc7201:scaas.govrouter.nonce
-    /// @dev CTR-GOV-0033: the nonces of a derived id on a registry other than the router's own, keyed `(registry, id, lane)`.
-    ///      The router's own registry and every native id keep `scaas.metatx` (`mtxNonce`), so `UACancelNonce` is unchanged.
-    struct RouterNonceStorage {
-        mapping(address registry => mapping(bytes32 from => mapping(uint256 batch => uint256))) nonce;
-    }
-
-    // keccak256(abi.encode(uint256(keccak256("scaas.govrouter.nonce")) - 1)) & ~bytes32(uint256(0xff))
-    bytes32 private constant _NONCE_STORAGE = 0x3b7181b4a1cb09fc268151c43768a834fdadbe3ebbd3b129e4bbaea7d311e100;
 
     /// @notice The chain's `OpenFactory` (0 = none: every target gets the router's own registry). Deployed before the
     ///         router; `configureChain`'s code-hash pin covers this immutable, and since G-3 `configureChain` also reads
@@ -379,7 +398,7 @@ abstract contract GovernanceRouterBase is UAMetaTxBase, IGovernanceRouter {
     function mtxNonceFor(address target, bytes32 from, uint256 lane) external view returns (uint256) {
         if (UAKinds.inNativeSpace(from)) return _nonce(from, lane);
         address r = registryFor(target);
-        return r == _registry() ? _nonce(from, lane) : _routerNonces().nonce[r][from][lane];
+        return r == _registry() ? _nonce(from, lane) : GovernanceRouterLib.nonces().nonce[r][from][lane];
     }
 
     /// @dev The env registry in `t`'s code when it has the clone form, else 0.
@@ -393,10 +412,6 @@ abstract contract GovernanceRouterBase is UAMetaTxBase, IGovernanceRouter {
                 eq(shr(136, mload(add(m, 30))), 0x5af43d82803e903d91602b57fd5bf3)
             ) { r := shr(96, mload(add(m, off))) }
         }
-    }
-
-    function _routerNonces() private pure returns (RouterNonceStorage storage $) {
-        assembly ("memory-safe") { $.slot := _NONCE_STORAGE }
     }
 
     /// @notice The subject of the live call, to the live target only; 0 to any other caller and outside a call.
@@ -573,7 +588,7 @@ abstract contract GovernanceRouterBase is UAMetaTxBase, IGovernanceRouter {
     ///         signed and did not send. The registry is `registryFor(target)`, as for the op itself, never one the caller
     ///         names; the router calls nothing. Where that is the router's own map (a native id, or a target of the router's
     ///         registry) it does what `mtxCancelNonce` does (`UANonceCancelled`); else the cancel's own nonce is spent and `lane`
-    ///         bumped by one in `(registryFor(target), from)`'s map (`_preAt`, `UANonceCancelledAt`). Fee mode `NONE`, as every op.
+    ///         bumped by one in `(registryFor(target), from)`'s map (`GovernanceRouterLib.preAt`, `UANonceCancelledAt`). Fee mode `NONE`, as every op.
     ///         A target with no code is `TargetHasNoCode`, as for an op (G-7 of the re-review, 2026-11-25): a cancel signed for
     ///         an address the factory has not created yet would run in the router's own map now and again in the keyed map once
     ///         the factory creates it there.
@@ -598,7 +613,7 @@ abstract contract GovernanceRouterBase is UAMetaTxBase, IGovernanceRouter {
         } else {
             uint256 n;
             unchecked {
-                n = ++_routerNonces().nonce[r][e.from][lane];
+                n = ++GovernanceRouterLib.nonces().nonce[r][e.from][lane];
             }
             emit UANonceCancelledAt(e.from, r, lane, n);
         }
@@ -677,7 +692,7 @@ abstract contract GovernanceRouterBase is UAMetaTxBase, IGovernanceRouter {
 
     /// @dev The checks of an op (and of the keyed cancel) on the registry `r` it is checked on: a native id the router's own
     ///      (no registry call), a derived id `registryFor(target)`; the router's own map through `preNamedUA`, any other
-    ///      registry's through `_preAt`. `args` the struct's words after `from`, `data` the call whose facts are checked.
+    ///      registry's through `GovernanceRouterLib.preAt`. `args` the struct's words after `from`, `data` the call whose facts are checked.
     function _pre(
         bytes32 typehash,
         MetaTxLib.UAEnvelope calldata e,
@@ -695,46 +710,8 @@ abstract contract GovernanceRouterBase is UAMetaTxBase, IGovernanceRouter {
             o = MtxPipelineLib.preNamedUA(c, typehash, env, args, _facts(data), auth);
         } else {
             c.registry = r;
-            o = _preAt(c, typehash, env, args, _facts(data), auth);
+            o = GovernanceRouterLib.preAt(c, typehash, env, args, _facts(data), auth);
         }
-    }
-
-    /// @dev `MtxPipelineLib.preNamedUA`'s steps in its order, for a derived id on a target whose registry `c.registry` is not
-    ///      the router's own (CTR-GOV-0033): the envelope (`_checkEnvelope`'s rule; `from` is derived, so never this router),
-    ///      the digest, the authorization on `c.registry`, the call shape, the nonce in `(c.registry, from)`'s map, the fee.
-    ///      A registry that passes any id spends only its own map's nonces, never the router's own registry's.
-    function _preAt(
-        MtxPipelineLib.Ctx memory c,
-        bytes32 typehash,
-        MtxPipelineLib.Envelope memory e,
-        bytes memory args,
-        MtxPipelineLib.CallFacts memory f,
-        IUARegistry.UASig calldata auth
-    ) private returns (MtxPipelineLib.Out memory o) {
-        if (e.mode & MetaTxLib.MODE_RESTRICT_RELAYER != 0) {
-            if (e.relayer != msg.sender) {
-                revert IMetaTx.MetaTxUnauthorizedRelayer(e.relayer, msg.sender);
-            }
-            SigCheck.requireNotDelegated(msg.sender);
-        }
-        if (block.timestamp > e.validUntil) revert IMetaTx.MetaTxExpired(e.validUntil, block.timestamp);
-        if (e.mode & ~MetaTxLib.MODE_KNOWN_MASK != 0 || e.mode & MetaTxLib.MODE_FEE_MASK > MetaTxLib.MODE_FEE_FIXED) {
-            revert IMetaTx.MetaTxUnknownMode(e.mode);
-        }
-        mapping(uint256 => uint256) storage lane = _routerNonces().nonce[c.registry][e.from];
-        uint256 expected = lane[e.batch];
-        if (expected != e.nonce) revert IMetaTx.MetaTxBadNonce(expected, e.nonce);
-        o.digest = MessageHashUtils.toTypedDataHash(c.domainSeparator, MtxPipelineLib._namedHash(typehash, e, args));
-        // `_authorize` of a derived id: `c.registry` is not 0 here (`registryFor` returned it for a non-zero env registry)
-        IUARegistry(c.registry).requireAuthorized(e.from, UAKinds.PURPOSE_METATX, o.digest, auth);
-        // `_close`: the allow-list verdict is `_facts`' true (the router's ops are on no list), then shape, nonce, fee
-        MtxPipelineLib._checkCall(f.sel, f.len, f.feeClass, f.amountArg, f.staticLen, e.mode, f.supported);
-        unchecked {
-            ++lane[e.batch];
-        }
-        (o.fee, o.feeTo) = MtxPipelineLib._callFee(
-            f.feeClass, f.basis, e.mode, e.fee, e.feeRecipient == address(0) ? msg.sender : e.feeRecipient
-        );
     }
 
     /// @dev The struct's words after `from`: `target`, then the op's.

@@ -52,7 +52,9 @@ abstract contract ZetherTaxInvariantsBase is ZetherTaxFixture {
 
     function _plain(uint256 v) internal {
         Tx memory t = _proveTransfer(tok, alice, bob, v, acc[0], _none(), 0);
-        tok.mtxConfidentialTransferSingle(_zSingle(t.payload, _none()), t.proof);
+        tok.mtxConfidentialTransferSingle(
+            _zSingle(t.payload, _none()), _namedAud(_zSingle(t.payload, _none())), 0, t.proof
+        );
         acc[0] -= v;
         pend[1] += v;
     }

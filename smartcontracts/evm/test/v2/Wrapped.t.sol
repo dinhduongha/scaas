@@ -267,6 +267,14 @@ contract WrappedTest is V2Fixture {
         for (uint256 k; k < kinds.length; ++k) {
             _requireErrorsIn("MtxPipelineLib", kinds[k]);
         }
+        // owner 2026-12-24: the ledger bodies, the auditor list and the router's checks moved to linked libraries
+        _requireErrorsIn("FaceLedgerLib", "NormalZetherRegulatedToken");
+        _requireErrorsIn("FaceLedgerLib", "WrappedZetherRegulatedToken");
+        _requireErrorsIn("ZetherAuditorLib", "NormalZetherToken");
+        _requireErrorsIn("ZetherAuditorLib", "WrappedZetherToken");
+        _requireErrorsIn("ZetherAuditorLib", "NormalZetherRegulatedToken");
+        _requireErrorsIn("ZetherAuditorLib", "WrappedZetherRegulatedToken");
+        _requireErrorsIn("GovernanceRouterLib", "GovernanceRouter");
     }
 
     function _requireErrorsIn(string memory libName, string memory tokName) internal view {

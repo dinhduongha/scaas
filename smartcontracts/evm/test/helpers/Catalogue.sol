@@ -15,6 +15,8 @@ import {HederaLib} from "../../src/hedera/HederaLib.sol";
 import {TradeLib} from "../../src/trade/TradeLib.sol";
 import {ZetherLib} from "../../src/zether/ZetherLib.sol";
 import {ZetherWrappedLib} from "../../src/zether/ZetherWrappedLib.sol";
+import {FaceLedgerLib} from "../../src/metatx/FaceLedgerLib.sol";
+import {ZetherAuditorLib} from "../../src/zether/ZetherAuditorLib.sol";
 import {ZetherTaxLib} from "../../src/zether/ZetherTaxLib.sol";
 import {IZetherTaxVerifier} from "../../src/zether/ZetherTaxVerifier.sol";
 import {ZetherPoolLib} from "../../src/zether/pool/ZetherPoolLib.sol";
@@ -145,7 +147,7 @@ function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory
     bool zwr = kind == IOpenFactory.TokenKind.WRAPPED_ZETHER;
     bool pwr = kind == IOpenFactory.TokenKind.WRAPPED_PQZ;
     // T66b: the face and its body modules; `TradeLib` is no longer in it (module T compiles its code in, rule 4)
-    l = new address[](3 + (und ? 1 : 0) + (zth ? 4 : 0) + (zwr ? 1 : 0) + (pqz ? 12 : 0) + (pwr ? 1 : 0));
+    l = new address[](3 + (und ? 1 : 0) + (zth ? 6 : 0) + (zwr ? 1 : 0) + (pqz ? 12 : 0) + (pwr ? 1 : 0));
     (l[0], l[1], l[2]) = (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib));
     uint256 n = 3;
     if (und) l[n++] = address(WrappedLib);
@@ -153,6 +155,8 @@ function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory
     if (zth) l[n++] = address(ZetherPoolLib); // zether-pool L2 Task 14: `ZetherLib.init` links it (ZAP-0002)
     if (zth) l[n++] = address(PoseidonBls); // Task 17: `ZetherPoolLib`'s deposit links it (the leaf, the trees)
     if (zth) l[n++] = address(ZetherPoolSpendLib); // controller call 32: module O's spends link it (the split by flow)
+    if (zth) (l[n], l[n + 1]) = (address(FaceLedgerLib), address(ZetherAuditorLib)); // the face's (ABS-0003)
+    if (zth) n += 2;
     if (zwr) l[n++] = address(ZetherWrappedLib);
     if (pqz) {
         (l[n], l[n + 1], l[n + 2], l[n + 3]) =

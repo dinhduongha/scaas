@@ -85,6 +85,8 @@ const PLAN = {
   PqzRollOver: "0x1517899d…625c41cb",
   // set-auditor (spec §5.2): the new auditor's consent, AuditorRules.AUDITOR_CONSENT_TYPEHASH (GovRouterTypehash.t.sol's pin)
   AuditorConsent: "0x74198684…7494ca32",
+  // ABS-0006: an auditor's consent to a token's list, AuditorRules.AUDITOR_LIST_CONSENT_TYPEHASH (GovRouterTypehash.t.sol's pin)
+  AuditorListConsent: "0x6cf0269a65fd837b2a55f9bf362f8d7f63f67bf0c58c81c16c376705565d2c03",
   // ZAP-0017 (zether-pool L2 Task 17): the public deposit, ZetherPoolLib.TH_DEPOSIT_PUBLIC (PoolTyped.t.sol's pin)
   ZetherPoolDepositPublic: "0xa88ffedc…5752dc2f",
   // PQP-0020 (pqz-pool L2 Task 10): the PQZ pool's hidden deposit, PqzPoolTyped.DEPOSIT_HIDDEN_TYPEHASH (pqz-pool/typed.json)
@@ -137,9 +139,9 @@ const X4 = {
   PqzTransferCompact: ["PqzMultiArgs args,bytes proof,bytes accHint", LEG + MA],
   PqzUnshield: ["PqzBurnArgs args,uint256 amount,bytes32 recipient,bytes proof,bytes accHint", BA],
   PqzUnshieldUnwrap: ["PqzBurnArgs args,Unwrap unwrap,bytes proof,bytes accHint", BA + UW],
-  ZetherTransferSingle: ["ZetherSingle args,bytes proof", G1 + ZS],
-  ZetherTransfer: ["ZetherMulti args,bytes proof", G1 + ZL + ZM],
-  ZetherTransferCompact: ["ZetherMulti args,bytes proof", G1 + ZL + ZM],
+  ZetherTransferSingle: ["ZetherSingle args,bytes32 auditorUA,uint8 auditorCheck,bytes proof", G1 + ZS],
+  ZetherTransfer: ["ZetherMulti args,bytes32 auditorUA,uint8 auditorCheck,bytes proof", G1 + ZL + ZM],
+  ZetherTransferCompact: ["ZetherMulti args,bytes32 auditorUA,uint8 auditorCheck,bytes proof", G1 + ZL + ZM],
   ZetherUnshield: ["ZetherBurn args,uint256 amount,bytes32 recipient,bytes proof", G1 + ZB],
   ZetherUnshieldUnwrap: ["ZetherBurn args,Unwrap unwrap,bytes proof", G1 + UW + ZB],
   RollOverSigned: ["bytes32 ua,uint64 expectedPendingSeq,uint64 validUntilBlock", ""],
@@ -322,8 +324,9 @@ test("the table covers every allowlisted entry of every contract, one row per op
   // zether-pool-tax P3 (ZPX-0003): + the taxed withdraw's context `ZetherPoolPayWithTaxCtx` (raw, no entry): 129, 112
   // zether-tax Z13 (ZTX-0020): + the Zether balance's taxed payment `UAZetherPayWithTax`: 130, 113
   // pqz-tax C9, C10 (PTX-0030, PTX-0032): + `PqzTaxAuth`, `UAPqzPayWithTax`: 132, 114
-  assert.equal(Object.keys(TYPED_OPS).length, 132);
-  assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 114);
+  // ABS-0003 to ABS-0006: + the router's six ops of the auditor list and the raw `AuditorListConsent`: 139, 120
+  assert.equal(Object.keys(TYPED_OPS).length, 139);
+  assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 120);
   for (const o of Object.values(TYPED_OPS)) {
     if (o.envelope) assert.ok(o.entry.startsWith("mtx"), o.primary);
     if (o.ua) assert.equal(o.fields[0].type, "bytes32", o.primary);
@@ -370,7 +373,10 @@ test("calldata decodes to the message: selector of the full signature, every par
   for (const [name, r] of rows()) {
     for (const [kind, d] of domains(r)) {
       if (!d.abi) {
-        assert.ok(["PqzAuth", "PqzTaxAuth", "AuditorConsent", "ZetherPoolPayWithTaxCtx"].includes(name), name);
+        assert.ok(
+          ["PqzAuth", "PqzTaxAuth", "AuditorConsent", "AuditorListConsent", "ZetherPoolPayWithTaxCtx"].includes(name),
+          name,
+        );
         assert.equal(d.calldata, undefined);
         continue;
       }
@@ -517,8 +523,9 @@ test("GovernanceRouter: 53 rows equal GovRouterTypehash.t.sol, target the first 
   // CTR-GOV-0027: + the `ChainEntries` struct pin; round 3zc: + `UASetMaxSupply`, `UASetMaxWrapSupply`; set-auditor: + the two
   // bit-32 ops; CTR-GOV-0033 Change: + `UACancelNonceFor`; CTR-GOV-0034: + the two pool exclusions and the `PqzPoolDigest` pin;
   // pqz-tax C7: + the six ops of the confidential tax configuration
-  assert.equal(pins.length - pqzPinned, 73);
-  assert.equal(rows.length - pqzPinned, 67);
+  // ABS-0003 to ABS-0006: + the six ops of the auditor list
+  assert.equal(pins.length - pqzPinned, 79);
+  assert.equal(rows.length - pqzPinned, 73);
   for (const [s, hash] of rows) {
     const name = s.slice(0, s.indexOf("("));
     const op = TYPED_OPS[name];
@@ -534,7 +541,7 @@ test("GovernanceRouter: 53 rows equal GovRouterTypehash.t.sol, target the first 
     assert.equal(r.domains.gov_router.domain.name, "SCaaS GovernanceRouter", name);
     // fee mode NONE; round 3r's `UAApproveTokenRelease`, round 3s's `UASetDenied`, round 3t's `UASetVerifierFee` and round 3zc's
     // two cap setters leave the relayer unbound too (mode 0, the canonical-zero rows)
-    // CTR-GOV-0034's two pool exclusions likewise
+    // CTR-GOV-0034's two pool exclusions and `UAEnableAuditor` likewise
     const open = [
       "UAApproveTokenRelease",
       "UASetDenied",
@@ -543,10 +550,11 @@ test("GovernanceRouter: 53 rows equal GovRouterTypehash.t.sol, target the first 
       "UASetMaxWrapSupply",
       "UAPqzPoolExclude",
       "UAZetherPoolExclude",
+      "UAEnableAuditor",
     ].includes(name);
     assert.deepEqual([r.message.mode, r.message.fee], [open ? 0 : 1, "0"], `${name}: fee mode NONE`);
   }
-  assert.equal(Object.values(TYPED_OPS).filter((o) => o.on.includes("GovernanceRouter")).length, 71); // pqz-tax C7: + 6; 3h T61: + UASetProofStore; 3l: + 2; 3r: + 15; 3s: + 3; 3t: + 1; 3zc: + 2; set-auditor: + 2; CTR-GOV-0033 Change: + UACancelNonceFor; CTR-GOV-0034: + 2
+  assert.equal(Object.values(TYPED_OPS).filter((o) => o.on.includes("GovernanceRouter")).length, 77); // the auditor list: + 6; pqz-tax C7: + 6; 3h T61: + UASetProofStore; 3l: + 2; 3r: + 15; 3s: + 3; 3t: + 1; 3zc: + 2; set-auditor: + 2; CTR-GOV-0033 Change: + UACancelNonceFor; CTR-GOV-0034: + 2
   assert.equal(V.ops.UACancelNonce.domains.gov_router.domain.name, "SCaaS GovernanceRouter");
   assert.equal(V.ops.CancelNonce.domains.gov_router, undefined);
 });
@@ -676,10 +684,16 @@ const CHAIN_WORD_OPS = [
   "UASetMaxWrapSupply",
   "UASetAuditorKey",
   "UASetAuditorUA",
+  "UAEnrolAuditorKey",
+  "UAEnableAuditor",
+  "UADisableAuditor",
+  "UASetUaAuditor",
+  "UASetUaAuditorGroup",
+  "UASetGroupAuditor",
 ];
-test("CTR-GOV-28: the forty-eight ops sign the chain word last", () => {
+test("CTR-GOV-28: the fifty-four ops sign the chain word last", () => {
   const ops = CHAIN_WORD_OPS;
-  assert.equal(ops.length, 48); // pqz-tax C7: + 6; set-auditor: + the two bit-32 ops
+  assert.equal(ops.length, 54); // the auditor list: + 6; pqz-tax C7: + 6; set-auditor: + the two bit-32 ops
   // the only router ops without the word: the two nonce cancels (the router calls no target), the admin's accept (CTR-GOV-0028's
   // reading) and the three creations
   const without = Object.entries(TYPED_OPS)
@@ -1157,10 +1171,10 @@ test("an unbound relayer or feeRecipient is signed as 0 and shown as unbound: ev
   assert.equal(V.ops.UAPqzPayWithTax.message.mode, 0);
   assert.equal(
     relayerOpen,
-    open3h + 10,
+    open3h + 11,
     "the 3h rows, UAApproveTokenRelease, UASetDenied (round 3s), UASetVerifierFee, the two cap " +
-      "setters (round 3zc), the two pool exclusions (CTR-GOV-34), UAPqzPoolDepositHidden, UAZetherPayWithTax and " +
-      "UAPqzPayWithTax leave the relayer open",
+      "setters (round 3zc), the two pool exclusions (CTR-GOV-34), UAPqzPoolDepositHidden, UAZetherPayWithTax, " +
+      "UAPqzPayWithTax and UAEnableAuditor leave the relayer open",
   );
 });
 

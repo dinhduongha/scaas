@@ -229,7 +229,8 @@ contract ZetherS3VectorsTest is Test {
     function test_s3DirectCalldataIsTheEntryPointCall() public view {
         string memory j = vm.readFile(string.concat(DIR, "transfer_bls12381.json"));
         bytes memory op = j.readBytes(".directCalldata");
-        assertEq(bytes4(op), IZetherToken.mtxConfidentialTransferSingle.selector);
+        // ABS-0011: the prover's calldata builder takes the auditor's two words with Zether L4; the row is the call before them
+        assertEq(bytes4(op), bytes4(0x923dc4c9), "mtxConfidentialTransferSingle(ZetherSingle, bytes)");
         bytes memory args = new bytes(op.length - 4);
         for (uint256 i; i < args.length; ++i) {
             args[i] = op[4 + i];

@@ -335,7 +335,11 @@ fn vector_pairs(kind: &str) -> usize {
         // the op), `ZetherPoolPayWithTaxCtx` (ZPX-0003, a proof's context)
         if matches!(
             name.as_str(),
-            "PqzAuth" | "PqzTaxAuth" | "AuditorConsent" | "ZetherPoolPayWithTaxCtx"
+            "PqzAuth"
+                | "PqzTaxAuth"
+                | "AuditorConsent"
+                | "AuditorListConsent"
+                | "ZetherPoolPayWithTaxCtx"
         ) {
             assert!(
                 d.get("calldata").is_none(),
@@ -901,8 +905,9 @@ fn entries_router() {
     assert_eq!(
         vector_pairs("gov_router"),
         // set-auditor (CTR-GOV-0031): 60 -> 62, `UASetAuditorKey`, `UASetAuditorUA`; CTR-GOV-0033 Change: 62 -> 63, `UACancelNonceFor`;
-        // CTR-GOV-0034: 63 -> 65, `UAPqzPoolExclude`, `UAZetherPoolExclude`; pqz-tax C7: 65 -> 71, the six ops of the confidential tax configuration
-        71,
+        // CTR-GOV-0034: 63 -> 65, `UAPqzPoolExclude`, `UAZetherPoolExclude`; pqz-tax C7: 65 -> 71, the six ops of the confidential tax configuration;
+        // ABS-0003 to ABS-0006: 71 -> 77, the six ops of the auditor list
+        77,
         "every GovernanceRouter pair of typed_ops.json"
     );
     canon_unbound("gov_router");

@@ -1044,12 +1044,12 @@ const OPS: &[Op] = &[
     op("UAPqzTransferCompact", "PqzMultiArgs args,bytes proof,bytes accHint", &[P], None),
     op("UAPqzUnshield", "PqzBurnArgs args,uint256 amount,bytes32 recipient,bytes proof,bytes accHint", &[P], None),
     op("UAPqzUnshieldUnwrap", "PqzBurnArgs args,Unwrap unwrap,bytes proof,bytes accHint", &[P], None),
-    op("UAZetherTransferSingle", "ZetherSingle args,bytes proof", &[Z], None),
-    op("UAZetherTransfer", "ZetherMulti args,bytes proof", &[Z], None),
-    op("UAZetherTransferCompact", "ZetherMulti args,bytes proof", &[Z], None),
+    op("UAZetherTransferSingle", "ZetherSingle args,bytes32 auditorUA,uint8 auditorCheck,bytes proof", &[Z], None),
+    op("UAZetherTransfer", "ZetherMulti args,bytes32 auditorUA,uint8 auditorCheck,bytes proof", &[Z], None),
+    op("UAZetherTransferCompact", "ZetherMulti args,bytes32 auditorUA,uint8 auditorCheck,bytes proof", &[Z], None),
     op("UAZetherUnshield", "ZetherBurn args,uint256 amount,bytes32 recipient,bytes proof", &[Z], None),
     op("UAZetherUnshieldUnwrap", "ZetherBurn args,Unwrap unwrap,bytes proof", &[Z], None),
-    op("UAZetherPayWithTax", "ZetherTaxPay args,bytes proof", &[Z], None),
+    op("UAZetherPayWithTax", "ZetherTaxPay args,bytes32 auditorUA,uint8 auditorCheck,bytes proof", &[Z], None),
     op("UARollOverSigned", "bytes32 ua,uint64 expectedPendingSeq,uint64 validUntilBlock", &[Z], None),
     op("UASetRollOverMode", "bytes32 ua,uint8 rollOverMode,uint64 validUntilBlock", &[Z], None),
     op("UARollOverBatch", "bytes32[] uas", &[Z], None),
@@ -1129,6 +1129,13 @@ const OPS: &[Op] = &[
     // set-auditor (spec §8, CTR-GOV-0031): bit 32 `AUDITOR`'s two router ops (the new auditor's consent rides beside them)
     op("UASetAuditorKey", "address target,bytes newKey,uint32 epoch,bytes32 chainUid", &[ROUTER], None),
     op("UASetAuditorUA", "address target,bytes32 newAuditor,uint32 epoch,bytes32 chainUid", &[ROUTER], None),
+    // the auditor list (ABS-0003 to ABS-0006), bit 32 too
+    op("UAEnrolAuditorKey", "address target,bytes key,bytes32 chainUid", &[ROUTER], None),
+    op("UAEnableAuditor", "address target,bytes32 auditorUA,bytes32 chainUid", &[ROUTER], None),
+    op("UADisableAuditor", "address target,bytes32 auditorUA,bytes32 chainUid", &[ROUTER], None),
+    op("UASetUaAuditor", "address target,bytes32 ua,bytes32 auditorUA,bytes32 chainUid", &[ROUTER], None),
+    op("UASetUaAuditorGroup", "address target,bytes32 ua,uint32 group,bytes32 chainUid", &[ROUTER], None),
+    op("UASetGroupAuditor", "address target,uint32 group,bytes32 auditorUA,bytes32 chainUid", &[ROUTER], None),
     op("UASetWrapLimits", "address target,WrapLegLimits[] legs,bool netUnwrap,bool wrapList,bool unwrapList,bytes32 chainUid", &[ROUTER], None),
     op("UASetWrapMember", "address target,bytes32 account,bool canWrap,bool canUnwrap,bytes32 chainUid", &[ROUTER], None),
     op("UASetMaxSupply", "address target,uint256 maxSupply,bytes32 chainUid", &[ROUTER], None),
@@ -1159,6 +1166,8 @@ const OPS: &[Op] = &[
     // ZPX-0003: the context the taxed pool withdraw is proven over; no entry of its own, nobody signs it
     raw("ZetherPoolPayWithTaxCtx", "ZetherPoolPayWithTax p,bytes32 envHash,bytes32 creditHash,bytes32 memoHash,bytes32 deliveryHash,bytes32 auditorLinkHash", &[Z]),
     raw("AuditorConsent", "address token,bytes32 auditor,uint32 epoch,bytes32 chainUid", CONFIDENTIAL),
+    // ABS-0006: an auditor's consent to a token's list
+    raw("AuditorListConsent", "address token,bytes32 auditor,bytes32 chainUid", &[Z]),
     // PTX-0032: the buyer's authorization of a taxed payment (purpose `pqz-tax-auth`); no typed route signs it (`policy.rs`)
     raw("PqzTaxAuth", "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 envHash,uint8 taxClass,bytes32 bodyHash,bytes32 proofHash", &[P]),
     raw("PqzAuth", "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash", &[P]),

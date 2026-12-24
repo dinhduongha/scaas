@@ -136,7 +136,14 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
         string memory out = _cli("proveTransferMulti", _req(t, dm, am, aud, string.concat(extra, _recipients())));
         ZetherTypes.TransferMode tm = _mode(out.readString(".mode"));
         assertEq(
-            stm.transferStatement(address(t), _zMulti(out.readBytes(".payload"), carol.ua), tm, 0),
+            stm.transferStatement(
+                address(t),
+                _zMulti(out.readBytes(".payload"), carol.ua),
+                tm,
+                _namedAud(_zMulti(out.readBytes(".payload"), carol.ua)),
+                0,
+                0
+            ),
             out.readBytes(".statement"),
             "statement bytes"
         );
@@ -238,7 +245,12 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
         );
         assertEq(
             stm.transferStatement(
-                address(t), _zMulti(out.readBytes(".payload"), carol.ua), ZetherTypes.TransferMode.HASH, binding
+                address(t),
+                _zMulti(out.readBytes(".payload"), carol.ua),
+                ZetherTypes.TransferMode.HASH,
+                _namedAud(_zMulti(out.readBytes(".payload"), carol.ua)),
+                0,
+                binding
             ),
             out.readBytes(".statement"),
             "relayed statement bytes"
@@ -571,7 +583,14 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
                 _cli("proveTransferMulti", _req(t, "bundle", am, aud, string.concat(",", _q("mode", forms[f]), legs)));
             assertEq(out.readString(".mode"), forms[f], "form");
             assertEq(
-                stm.transferStatement(address(t), _zMulti(out.readBytes(".payload"), carol.ua), _mode(forms[f]), 0),
+                stm.transferStatement(
+                    address(t),
+                    _zMulti(out.readBytes(".payload"), carol.ua),
+                    _mode(forms[f]),
+                    _namedAud(_zMulti(out.readBytes(".payload"), carol.ua)),
+                    0,
+                    0
+                ),
                 out.readBytes(".statement"),
                 string.concat("statement ", am, " ", forms[f])
             );
@@ -586,7 +605,13 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
             _req(t, "bundle", "full", true, string.concat(",", _q("yTo", vm.toString(rs[0].y)), ',"amount":1200'))
         );
         assertEq(
-            stm.transferStatementSingle(address(t), _zSingle(out.readBytes(".payload"), carol.ua), 0),
+            stm.transferStatementSingle(
+                address(t),
+                _zSingle(out.readBytes(".payload"), carol.ua),
+                _namedAud(_zSingle(out.readBytes(".payload"), carol.ua)),
+                0,
+                0
+            ),
             out.readBytes(".statement"),
             "single statement bytes"
         );
@@ -622,7 +647,7 @@ abstract contract ZetherProverCrossTaxSuite is ZetherTaxCli {
     {
         string memory out = _cli("proveTax", _request(p, bal, binding));
         t = _built(p, out);
-        assertEq(_x().taxStatement(t, binding), out.readBytes(".statement"), "statement bytes");
+        assertEq(_x().taxStatement(t, _namedAud(t), 0, binding), out.readBytes(".statement"), "statement bytes");
         return (t, out.readBytes(".proof"), out.readBytes(".record"));
     }
 
@@ -639,7 +664,7 @@ abstract contract ZetherProverCrossTaxSuite is ZetherTaxCli {
             Pay memory p = i == 2 || i == 4 ? _payFee(1000, 100, 5) : _pay(1000, 100);
             if (i == 1 || i == 4) p.ben = cId;
             (IZetherTaxToken.ZetherTaxPay memory t, bytes memory proof, bytes memory r) = _cliPay(p, BAL, 0);
-            bytes32 ref = _x().mtxConfidentialPayWithTax(t, proof);
+            bytes32 ref = _x().mtxConfidentialPayWithTax(t, _namedAud(t), 0, proof);
             assertEq(tok.transferEntry(ref), r, "the record");
             _hold(BAL - 1100 - p.fee - (p.ben == 0 ? 0 : FEE), 1000, 100, p.fee);
             vm.revertToState(snap);
@@ -673,11 +698,11 @@ abstract contract ZetherProverCrossTaxSuite is ZetherTaxCli {
         p.payId = bytes32(_kem(0, "payId"));
         (p.env, p.version) = ([_env1680(1), _env1680(2)], [uint64(3), 4]);
         (IZetherTaxToken.ZetherTaxPay memory t, bytes memory proof,) = _cliPay(p, BAL, 0);
-        _x().mtxConfidentialPayWithTax(t, proof);
+        _x().mtxConfidentialPayWithTax(t, _namedAud(t), 0, proof);
         Pay memory q = _pay(300, 7);
         q.class = 2;
         (IZetherTaxToken.ZetherTaxPay memory u, bytes memory proof2,) = _cliPay(q, BAL - 1085, 0);
-        _x().mtxConfidentialPayWithTax(u, proof2);
+        _x().mtxConfidentialPayWithTax(u, _namedAud(u), 0, proof2);
         bytes32 first = _readAll(t);
         _class(1, 1, 100_000, 0, false, 0);
         _retire(2);

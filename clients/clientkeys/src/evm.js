@@ -475,8 +475,12 @@ const pqzUnwrap = (m, x) => [
   pqzAuthOf(x),
   ["bytes", m.accHint],
 ];
-const zetherOp = (args) => (m) => [
+// ABS-0010: a confidential payment names its auditor (0 for none) and which side's assignment the token checks it against
+const AUDITOR_WORDS = "bytes32 auditorUA,uint8 auditorCheck";
+const zetherPayOp = (args) => (m) => [
   [args, m.args],
+  ["bytes32", m.auditorUA],
+  ["uint8", m.auditorCheck],
   ["bytes", m.proof],
 ];
 const PQZ_TAIL = "bytes proof,bytes accHint";
@@ -627,22 +631,22 @@ const OPS = {
   },
   // Zether (Appendix X.3)
   UAZetherTransferSingle: {
-    fields: "ZetherSingle args,bytes proof",
+    fields: `ZetherSingle args,${AUDITOR_WORDS},bytes proof`,
     on: ZETHER,
     entry: "ConfidentialTransferSingle",
-    args: zetherOp("ZetherSingle"),
+    args: zetherPayOp("ZetherSingle"),
   },
   UAZetherTransfer: {
-    fields: "ZetherMulti args,bytes proof",
+    fields: `ZetherMulti args,${AUDITOR_WORDS},bytes proof`,
     on: ZETHER,
     entry: "ConfidentialTransfer",
-    args: zetherOp("ZetherMulti"),
+    args: zetherPayOp("ZetherMulti"),
   },
   UAZetherTransferCompact: {
-    fields: "ZetherMulti args,bytes proof",
+    fields: `ZetherMulti args,${AUDITOR_WORDS},bytes proof`,
     on: ZETHER,
     entry: "ConfidentialTransferCompact",
-    args: zetherOp("ZetherMulti"),
+    args: zetherPayOp("ZetherMulti"),
   },
   UAZetherUnshield: {
     fields: "ZetherBurn args,uint256 amount,bytes32 recipient,bytes proof",
@@ -667,10 +671,10 @@ const OPS = {
   },
   // ZTX-0020: the regulated kinds 10 and 11 sign in the base kinds' domains
   UAZetherPayWithTax: {
-    fields: "ZetherTaxPay args,bytes proof",
+    fields: `ZetherTaxPay args,${AUDITOR_WORDS},bytes proof`,
     on: ZETHER,
     entry: "ConfidentialPayWithTax",
-    args: zetherOp("ZetherTaxPay"),
+    args: zetherPayOp("ZetherTaxPay"),
   },
   UARollOverSigned: {
     fields: "bytes32 ua,uint64 expectedPendingSeq,uint64 validUntilBlock",
@@ -1012,6 +1016,23 @@ const OPS = {
       ["bytes32", m.chainUid],
     ],
   },
+  // the auditor list (ABS-0003 to ABS-0006), bit 32 too: enrolment signs the key, its proof over `AuditorListConsent` beside it;
+  // enable, disable and the three assignments name UAs and a group only
+  UAEnrolAuditorKey: {
+    fields: "address target,bytes key,bytes32 chainUid",
+    on: ROUTER,
+    args: (m, x) => [
+      ["address", m.target],
+      ["bytes", m.key],
+      ["bytes", consentOf(x, "pop")],
+      ["bytes32", m.chainUid],
+    ],
+  },
+  UAEnableAuditor: { fields: "address target,bytes32 auditorUA,bytes32 chainUid", on: ROUTER },
+  UADisableAuditor: { fields: "address target,bytes32 auditorUA,bytes32 chainUid", on: ROUTER },
+  UASetUaAuditor: { fields: "address target,bytes32 ua,bytes32 auditorUA,bytes32 chainUid", on: ROUTER },
+  UASetUaAuditorGroup: { fields: "address target,bytes32 ua,uint32 group,bytes32 chainUid", on: ROUTER },
+  UASetGroupAuditor: { fields: "address target,uint32 group,bytes32 auditorUA,bytes32 chainUid", on: ROUTER },
   // group 3l (wrap limits spec §9): the owner's limits on a hybrid of the wrapped kinds (two calls when it relaxes the wrap side
   // or tightens the unwrap side) and bit 26's membership
   UASetWrapLimits: {
@@ -1102,6 +1123,8 @@ const OPS = {
     on: ZETHER,
   },
   AuditorConsent: { raw: "address token,bytes32 auditor,uint32 epoch,bytes32 chainUid", on: [...ZETHER, ...PQZ] },
+  // ABS-0006: the consent of an auditor to a token's list, likewise
+  AuditorListConsent: { raw: "address token,bytes32 auditor,bytes32 chainUid", on: ZETHER },
   PqzAuth: {
     raw:
       "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary," +

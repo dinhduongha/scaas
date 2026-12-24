@@ -41,7 +41,10 @@ contract MsgSenderLintTest is Test {
     // ZetherWrappedLib; `PqzLayer` and `SCaaSDex` read `this.` on purpose (pinned in `test_noExternalSelfCalls`)
     // ua-mtx-merge T3b (MD-6's way): + the mandate wallets, on `UAMetaTxBase` (Q6)
     // ua-mtx-merge T27: + the regulated layer and kinds (`src/regulated/`), none reading `msg.sender`; T28: + kind 8; T31: + kind 12
-    string[32] internal FILES = [
+    // auditor by sender T2: + the libraries of the ledger faces and the router's first checks
+    string[34] internal FILES = [
+        "src/metatx/FaceLedgerLib.sol",
+        "src/governance/GovernanceRouterLib.sol",
         "src/wallet/MandateWallet.sol",
         "src/hedera/HederaMandateWallet.sol",
         "src/metatx/MetaTxAddressBase.sol",
@@ -241,8 +244,21 @@ contract MsgSenderLintTest is Test {
         );
         assertEq(
             _count("src/governance/GovernanceRouterBase.sol", "msg.sender", false),
-            7,
-            "GovernanceRouterBase: subject()'s target compare, the event relayer (ua-mtx-merge T7: 3 -> 2, _mtxCall to legacy); G1 (CTR-GOV-33) 2 -> 6: _preAt's relayer binding (compare, error, designator refusal) and default fee recipient; the keyed cancel 6 -> 7: its event relayer"
+            3,
+            "GovernanceRouterBase: subject()'s target compare, the event relayer (ua-mtx-merge T7: 3 -> 2, _mtxCall to legacy); the keyed cancel 2 -> 3: its event relayer; auditor by sender T2: 7 -> 3, _preAt's four reads to GovernanceRouterLib"
+        );
+        assertEq(
+            _count("src/governance/GovernanceRouterLib.sol", "msg.sender", false),
+            4,
+            "GovernanceRouterLib: preAt's relayer binding (compare, error, designator refusal) and default fee recipient (G1, CTR-GOV-33)"
+        );
+        assertEq(
+            _count("src/metatx/FaceLedgerLib.sol", "msg.sender", false), 0, "FaceLedgerLib: the caller is a parameter"
+        );
+        assertEq(
+            _count("src/zether/ZetherAuditorLib.sol", "msg.sender", false),
+            4,
+            "ZetherAuditorLib: the setters' subject as GovernanceBase._govSubject (the router compare, the subject asked of it, the designator refusal, the native id)"
         );
         assertEq(_count("src/governance/GovernanceRouter.sol", "msg.sender", false), 0, "GovernanceRouter");
         // ua-mtx-merge T3b (Q6): every authority check reads `_subject()` (CTR-ACC-0012), none `msg.sender`
@@ -281,6 +297,12 @@ contract MsgSenderLintTest is Test {
             _count("src/pqz/PqzLayer.sol", "this.", true) + _count("src/pqz/PqzLayer.sol", "address(this)).", false),
             1,
             "PqzLayer: `try IPqzDisclosureStatement(address(this)).disclosureStatement` (a view; `try this.` before T66b)"
+        );
+        assertEq(
+            _count("src/zether/ZetherAuditorLib.sol", "this.", true)
+                + _count("src/zether/ZetherAuditorLib.sol", "address(this)).", false),
+            1,
+            "ZetherAuditorLib: `IFactoryOf(address(this)).factory()` in _delay, a view of the token's own word"
         );
         assertEq(
             _count("src/dex/SCaaSDex.sol", "this.", true),

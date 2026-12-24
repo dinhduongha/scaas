@@ -35,21 +35,21 @@ pub(super) const ROWS: &[Def] = &[
         "UAZetherTransferSingle",
         "mtxConfidentialTransferSingle",
         Z,
-        "bytes32 from,ZetherSingle args,bytes proof,E",
+        "bytes32 from,ZetherSingle args,bytes32 auditorUA,uint8 auditorCheck,bytes proof,E",
         "",
     ),
     (
         "UAZetherTransfer",
         "mtxConfidentialTransfer",
         Z,
-        "bytes32 from,ZetherMulti args,bytes proof,E",
+        "bytes32 from,ZetherMulti args,bytes32 auditorUA,uint8 auditorCheck,bytes proof,E",
         "",
     ),
     (
         "UAZetherTransferCompact",
         "mtxConfidentialTransferCompact",
         Z,
-        "bytes32 from,ZetherMulti args,bytes proof,E",
+        "bytes32 from,ZetherMulti args,bytes32 auditorUA,uint8 auditorCheck,bytes proof,E",
         "",
     ),
     (
@@ -70,7 +70,7 @@ pub(super) const ROWS: &[Def] = &[
         "UAZetherPayWithTax",
         "mtxConfidentialPayWithTax",
         Z,
-        "bytes32 from,ZetherTaxPay args,bytes proof,E",
+        "bytes32 from,ZetherTaxPay args,bytes32 auditorUA,uint8 auditorCheck,bytes proof,E",
         "",
     ),
     (
@@ -159,6 +159,14 @@ pub(super) const ROWS: &[Def] = &[
         "",
         ZP,
         "address token,bytes32 auditor,uint32 epoch,bytes32 chainUid",
+        "",
+    ),
+    // ABS-0006: an auditor's consent to a token's list, likewise
+    (
+        "AuditorListConsent",
+        "",
+        Z,
+        "address token,bytes32 auditor,bytes32 chainUid",
         "",
     ),
 ];

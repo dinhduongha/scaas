@@ -1250,7 +1250,10 @@ abstract contract RegZetherHandler is ZetherRegFixture, RegCore {
         if (_op(
                 K_MOVE,
                 address(this),
-                abi.encodeCall(IZetherToken.mtxConfidentialTransferSingle, (_zSingle(x.payload, _none()), x.proof))
+                abi.encodeCall(
+                    IZetherToken.mtxConfidentialTransferSingle,
+                    (_zSingle(x.payload, _none()), _namedAud(_zSingle(x.payload, _none())), 0, x.proof)
+                )
             )) {
             zacc[i] -= v;
             zpend[j] += v;
@@ -1287,6 +1290,8 @@ abstract contract RegZetherHandler is ZetherRegFixture, RegCore {
                         ? IZetherToken.mtxConfidentialTransferCompact.selector
                         : IZetherToken.mtxConfidentialTransfer.selector,
                     _zMulti(x.payload, _none()),
+                    _namedAud(_zMulti(x.payload, _none())),
+                    0,
                     x.proof
                 )
             )) {

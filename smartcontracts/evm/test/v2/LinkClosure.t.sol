@@ -40,7 +40,10 @@ import {UARegistryRegLib} from "../../src/ua/UARegistryRegLib.sol";
 import {UARegistryPayLib} from "../../src/ua/UARegistryPayLib.sol";
 import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
 import {ConfTaxLib} from "../../src/regulated/ConfTaxLib.sol";
+import {FaceLedgerLib} from "../../src/metatx/FaceLedgerLib.sol";
+import {ZetherAuditorLib} from "../../src/zether/ZetherAuditorLib.sol";
 import {ZetherTaxLib} from "../../src/zether/ZetherTaxLib.sol";
+import {GovernanceRouterLib} from "../../src/governance/GovernanceRouterLib.sol";
 import {ZetherPoolTaxLib} from "../../src/zether/pool/ZetherPoolTaxLib.sol";
 import {PqzTaxLib} from "../../src/pqz/PqzTaxLib.sol";
 import {ZetherPoolKeys} from "../../src/zether/pool/keys/ZetherPoolKeys.sol";
@@ -104,7 +107,10 @@ contract LinkClosureTest is Test {
         "ZetherPoolKeysPart2",
         "ZetherPoolLib",
         "PoseidonBls",
-        "ZetherPoolSpendLib"
+        "ZetherPoolSpendLib",
+        "FaceLedgerLib",
+        "ZetherAuditorLib",
+        "GovernanceRouterLib"
     ];
 
     function _addr(string memory n) internal pure returns (address a) {
@@ -145,6 +151,9 @@ contract LinkClosureTest is Test {
         if (h == keccak256("ZetherPoolLib")) return address(ZetherPoolLib);
         if (h == keccak256("PoseidonBls")) return address(PoseidonBls);
         if (h == keccak256("ZetherPoolSpendLib")) return address(ZetherPoolSpendLib);
+        if (h == keccak256("FaceLedgerLib")) return address(FaceLedgerLib);
+        if (h == keccak256("ZetherAuditorLib")) return address(ZetherAuditorLib);
+        if (h == keccak256("GovernanceRouterLib")) return address(GovernanceRouterLib);
         revert(string.concat("unknown library ", n));
     }
 
@@ -521,6 +530,7 @@ contract LinkClosureTest is Test {
             // its only DELEGATECALL (0 -> 1; its link reference, already in every regulated kind's closure); round 3s:
             // `setList` checks the role as `use` does without its feature test, its own `useLimited` call (1 -> 2)
             // ConfTaxLib (PTX-0006): `GovernanceUse.use`'s one call to `useLimited`
+            // ZetherAuditorLib (ABS-0003): `GovernanceUse.use`'s one call to `useLimited`; FaceLedgerLib, GovernanceRouterLib: none
             // ZetherTaxLib (ZTX-0025): its one call to `ZetherLib.validateEnv` and four to `ConfTaxLib` (1 -> 5)
             // ZetherPoolTaxLib (ZPX-0011): its five calls to `ConfTaxLib`, everything else inlined
             // ZetherPoolKeys (zether-pool L2 Task 9): its calls to the three part libraries' `key`, one DELEGATECALL site
@@ -533,7 +543,7 @@ contract LinkClosureTest is Test {
                         || h == keccak256("ZetherPoolKeys") || h == keccak256("UARegistryPayLib")
                         || h == keccak256("ZetherLib") || h == keccak256("ZetherPoolSpendLib")
                         || h == keccak256("PqzStateLib") || h == keccak256("PqzPoolDepositLib")
-                        || h == keccak256("ConfTaxLib")
+                        || h == keccak256("ConfTaxLib") || h == keccak256("ZetherAuditorLib")
                         ? 1
                         : h == keccak256("ZetherTaxLib") || h == keccak256("ZetherPoolTaxLib") ? 5 : 0;
             assertEq(delegates, want, string.concat(name, ": DELEGATECALL count"));

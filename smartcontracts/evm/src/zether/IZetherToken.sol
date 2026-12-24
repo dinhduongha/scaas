@@ -177,8 +177,8 @@ interface IZetherToken is IConfidentialToken {
     function auditorKey() external view returns (bytes memory);
     /// @notice `NONE`, `FULL` (every transfer includes the auditor) or `OPTIONAL` (the sender's choice per transfer).
     function auditorMode() external view returns (ZetherTypes.AuditorMode);
-    /// @notice The auditor key of `entryRef`'s epoch (CTR-ZTH-0095): the current key for an entry of the current epoch, the
-    ///         history's otherwise. An unknown or opt-out `entryRef` answers epoch 0's; the caller checks the entry.
+    /// @notice The key of `entryRef`'s auditor (ABS-0008, CTR-ZTH-0095): the list entry's when one was named, else the shared
+    ///         auditor's of the recorded epoch. An unknown or opt-out `entryRef` answers epoch 0's; the caller checks the entry.
     function auditorKeyOf(bytes32 entryRef) external view returns (bytes memory);
     /// @notice The current `auditorEpoch` and the stored proposal (set-auditor spec §8): `pending` the proposed key's
     ///         `keccak256` (the key is in `AuditorKeyProposed`); `status` 0 none, 1 waiting (before `eta`), 2 confirmable
@@ -188,6 +188,19 @@ interface IZetherToken is IConfidentialToken {
         external
         view
         returns (uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status);
+    /// @notice Whether `auditorUA` is on the list now, and whether as the shared auditor (ABS-0012).
+    function auditorListed(bytes32 auditorUA) external view returns (bool listed, bool shared);
+    /// @notice The list entry of `auditorUA`: enabled (on the list from `eta` on) and the key of its consent.
+    function listedAuditor(bytes32 auditorUA) external view returns (bool enabled, uint64 eta, bytes memory key);
+    /// @notice `ua`'s auditor now (ABS-0002): `level` 0 the shared one, 1 its group's, 2 its own.
+    function auditorOf(bytes32 ua) external view returns (uint8 level, bytes32 auditorUA);
+    /// @notice The stored assignments of `ua`: its own auditor and its group, 0 for none.
+    function uaAuditorState(bytes32 ua) external view returns (bytes32 auditorUA, uint32 group);
+    function groupAuditor(uint32 group) external view returns (bytes32 auditorUA);
+    /// @notice The list auditor `entryRef` recorded, 0 for the shared one's or no audited entry (ABS-0008).
+    function entryAuditorUA(bytes32 entryRef) external view returns (bytes32 auditorUA);
+    /// @notice The rest of the record: `shared` only on a token created with bit 32; `epoch` the shared line's.
+    function entryAuditorMeta(bytes32 entryRef) external view returns (bool shared, uint8 auditorCheck, uint32 epoch);
     /// @notice `BUNDLE` (`mtxConfidentialTransfer` stores the record inline; `…Compact` stores it by SSTORE2) or `COMPACT`
     ///         (`mtxConfidentialTransfer` and `…Compact` are commit-reveal; single refused). Both keep `R` in state.
     function disclosureMode() external view returns (ZetherTypes.DisclosureMode);
@@ -224,16 +237,32 @@ interface IZetherToken is IConfidentialToken {
 
     // ------------------------------------------------------------------ Zether-only entry points (CTR-ZTH-0045)
 
+    // Each transfer names its auditor (CTR-GOV-0037, ABS-0001): with the auditor copy, `auditorUA` is on the token's list now
+    // (`AuditorNotListed`) and the copy is under that auditor's key; `auditorCheck` (ABS-0015) 0 asks nothing more, 1 that it is
+    // the sender's auditor now, 2 that it is every recipient's (`AuditorNotAssigned`). Without the copy both are 0
+    // (`AuditorForbidden`). The sender's proof binds both: in the envelope when relayed, in the binding word when direct.
+
     /// @notice Multi-recipient, in the token's default storage mode.
-    function mtxConfidentialTransfer(ZetherMulti calldata t, bytes calldata proof) external returns (bytes32 entryRef);
+    function mtxConfidentialTransfer(
+        ZetherMulti calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
+        bytes calldata proof
+    ) external returns (bytes32 entryRef);
     /// @notice Multi-recipient, commit-reveal on every token.
-    function mtxConfidentialTransferCompact(ZetherMulti calldata t, bytes calldata proof)
-        external
-        returns (bytes32 entryRef);
+    function mtxConfidentialTransferCompact(
+        ZetherMulti calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
+        bytes calldata proof
+    ) external returns (bytes32 entryRef);
     /// @notice Single-recipient, in the token's default storage mode.
-    function mtxConfidentialTransferSingle(ZetherSingle calldata t, bytes calldata proof)
-        external
-        returns (bytes32 entryRef);
+    function mtxConfidentialTransferSingle(
+        ZetherSingle calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
+        bytes calldata proof
+    ) external returns (bytes32 entryRef);
     /// @notice `amount` shielded units out as `amount · shieldScale` public units from `SHIELD_POOL` to `recipient`: a
     ///         native address as its zero-padded id, or a registered SIGNING UA (credited on the UA ledger); the pools
     ///         are refused.
@@ -254,6 +283,20 @@ interface IZetherToken is IConfidentialToken {
     ///         possession of the new key, `R ‖ be32(z)`, over the typed `AuditorConsent(address token,bytes32 auditor,uint32
     ///         epoch,bytes32 chainUid)` of this token (`auditor` = the key's UA), checked at the proposal and at the apply.
     function setAuditorKey(bytes calldata newKey, uint32 epoch, bytes calldata pop, bytes32 chainUid_) external;
+    /// @notice Bit 32: `key`'s auditor (`toUA(key)`) joins the token's auditor list after the same delay (ABS-0003), or a disabled
+    ///         one comes back with a new consent. `pop` as `setAuditorKey`'s, over the typed `AuditorListConsent(address
+    ///         token,bytes32 auditor,bytes32 chainUid)`. `AuditorAlreadyListed` while enabled or waiting.
+    function enrolAuditorKey(bytes calldata key, bytes calldata pop, bytes32 chainUid_) external;
+    /// @notice Bit 32: a disabled entry back on the list after the delay, without a new consent.
+    function enableAuditor(bytes32 auditorUA, bytes32 chainUid_) external;
+    /// @notice Bit 32: an enabled or waiting entry off the list at once. The shared auditor stays on it without an entry.
+    function disableAuditor(bytes32 auditorUA, bytes32 chainUid_) external;
+    /// @notice Bit 32 (ABS-0004): `ua`'s own auditor, an entry enabled now; 0 for none.
+    function setUaAuditor(bytes32 ua, bytes32 auditorUA, bytes32 chainUid_) external;
+    /// @notice Bit 32: the group of `ua`, 0 for none.
+    function setUaAuditorGroup(bytes32 ua, uint32 group, bytes32 chainUid_) external;
+    /// @notice Bit 32: the auditor of `group` (1 or more), an entry enabled now; 0 for none.
+    function setGroupAuditor(uint32 group, bytes32 auditorUA, bytes32 chainUid_) external;
     /// @notice Owner mode change: a registered Zether UA only (`AccountNotRegistered` otherwise); the typed
     ///         `ZetherSetRollOverMode`, as `mtxRollOverSigned`.
     function mtxSetRollOverMode(
