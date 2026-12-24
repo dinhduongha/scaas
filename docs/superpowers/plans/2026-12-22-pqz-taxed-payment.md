@@ -1456,6 +1456,21 @@ precompile price and are marked so; they are not the calibration.
   (R-vs with `--test anvil -- --ignored`). Commit `pqz-tax C16: the deploy with the two libraries; the taxed entry
   through the verifier on anvil`.
 
+**As built (2026-12-24), Tasks C8 to C16.** C8 to C15 are one commit, C16 a second one. The tests are
+`E/test/as/confidential/PqzTax{.t,Gas.t,Invariants.t,Fixture}.sol`, on the kinds 12 and 13, not `E/test/pqz/`. One mutant
+list of five for the group, `TAX_TASK=C16`. The node fills a taxed payment's verdict with `proofSystemIdTax()` already
+here, since the row is allow-listed here (the rest of Task F1 stays there). Not run in this group: the vector test on
+`proof_pqzl_tax.json` is skipped until Part A's files are in the tree (it passed with them), and Step 4's verifier part
+needs Task B2. The six router ops of
+Task C7 have their SDK gas rows (`pqz_reg`). The other sets' runs: `n2816-kmax65536` complete and green; at `n2048-kmax1024`
+and `n2560-kmax16384` `test/pqz` was killed before a result, so their pool gas pins are not re-measured and are `ci-full`'s.
+
+**Over the spec's estimate, for the owner:** form `(0,1)` with the auditor and two envelopes measures 60,831,654 gas
+(12,067,494 regular + 48,764,160 state), so it does **not** fit a 60 M block. The spec's §8 table (row "`(0,1)` registry-key,
+hidden fee") estimates 59.9 M and says "fits; with two envelopes at the limit". With one envelope it fits (58.2 M), and every
+form fits 100 M. The entry refuses no form for it (PTX-0041); the spec's row is not edited here
+(`runs/2026-12-22-pqz-tax-gas.txt`).
+
 ## Part D — L3: `ua-rs` (after both build branches are in `dev`)
 
 In the written order: D1, D5, D2, D3, D4, D6, D7, D8, D9. No task of this part edits

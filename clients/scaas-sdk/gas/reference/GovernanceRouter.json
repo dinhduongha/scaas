@@ -1209,6 +1209,42 @@
       }
     },
     {
+      "entry": "mtxRetireConfTaxClass",
+      "kind": "gov_router",
+      "fresh": true,
+      "gas": 282000,
+      "measured": 281455,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxRetireConfTaxClass_fresh_pqz_reg",
+      "ua_extra": {
+        "gas": 1000,
+        "measured": 587,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxRetireConfTaxClass_ua_pqz_reg-gov_router_mtxRetireConfTaxClass_fresh_pqz_reg-verify_0x0108_delta"
+      },
+      "regular": {
+        "gas": 86000,
+        "measured": 85615,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxRetireConfTaxClass_fresh_pqz_reg_regular"
+      }
+    },
+    {
+      "entry": "mtxRetireConfTaxClass",
+      "kind": "gov_router",
+      "fresh": false,
+      "gas": 184000,
+      "measured": 183535,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxRetireConfTaxClass_used_pqz_reg",
+      "ua_extra": {
+        "gas": 1000,
+        "measured": 587,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxRetireConfTaxClass_ua_pqz_reg-gov_router_mtxRetireConfTaxClass_fresh_pqz_reg-verify_0x0108_delta"
+      },
+      "regular": {
+        "gas": 86000,
+        "measured": 85615,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxRetireConfTaxClass_used_pqz_reg_regular"
+      }
+    },
+    {
       "entry": "mtxRevokeApproval",
       "kind": "gov_router",
       "fresh": true,
@@ -1542,6 +1578,140 @@
         "gas": 55000,
         "measured": 54503,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetCompliance_n1_fresh_registry_regular,gov_router_mtxSetCompliance_n1_ua_registry_regular,gov_router_mtxSetCompliance_n1_used_registry_regular,gov_router_mtxSetCompliance_n2_fresh_registry_regular,gov_router_mtxSetCompliance_n2_ua_registry_regular,gov_router_mtxSetCompliance_n2_used_registry_regular,gov_router_mtxSetCompliance_n4_fresh_registry_regular,gov_router_mtxSetCompliance_n4_ua_registry_regular,gov_router_mtxSetCompliance_n4_used_registry_regular,gov_router_mtxSetCompliance_n8_fresh_registry_regular,gov_router_mtxSetCompliance_n8_ua_registry_regular,gov_router_mtxSetCompliance_n8_used_registry_regular,gov_router_mtxSetCompliance_used_registry_regular"
+      }
+    },
+    {
+      "entry": "mtxSetConfFeeFloors",
+      "kind": "gov_router",
+      "fresh": true,
+      "gas": 286000,
+      "measured": 285931,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfFeeFloors_fresh_pqz_reg",
+      "ua_extra": {
+        "gas": 1000,
+        "measured": 589,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfFeeFloors_ua_pqz_reg-gov_router_mtxSetConfFeeFloors_fresh_pqz_reg-verify_0x0108_delta"
+      },
+      "regular": {
+        "gas": 91000,
+        "measured": 90091,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfFeeFloors_fresh_pqz_reg_regular"
+      }
+    },
+    {
+      "entry": "mtxSetConfFeeFloors",
+      "kind": "gov_router",
+      "fresh": false,
+      "gas": 189000,
+      "measured": 188011,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfFeeFloors_used_pqz_reg",
+      "ua_extra": {
+        "gas": 1000,
+        "measured": 589,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfFeeFloors_ua_pqz_reg-gov_router_mtxSetConfFeeFloors_fresh_pqz_reg-verify_0x0108_delta"
+      },
+      "regular": {
+        "gas": 91000,
+        "measured": 90091,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfFeeFloors_used_pqz_reg_regular"
+      }
+    },
+    {
+      "entry": "mtxSetConfMinAmt",
+      "kind": "gov_router",
+      "fresh": true,
+      "gas": 184000,
+      "measured": 183721,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfMinAmt_fresh_pqz_reg",
+      "ua_extra": {
+        "gas": 1000,
+        "measured": 587,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfMinAmt_ua_pqz_reg-gov_router_mtxSetConfMinAmt_fresh_pqz_reg-verify_0x0108_delta"
+      },
+      "regular": {
+        "gas": 86000,
+        "measured": 85801,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfMinAmt_fresh_pqz_reg_regular"
+      }
+    },
+    {
+      "entry": "mtxSetConfMinAmt",
+      "kind": "gov_router",
+      "fresh": false,
+      "gas": 86000,
+      "measured": 85801,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfMinAmt_used_pqz_reg",
+      "ua_extra": {
+        "gas": 1000,
+        "measured": 587,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfMinAmt_ua_pqz_reg-gov_router_mtxSetConfMinAmt_fresh_pqz_reg-verify_0x0108_delta"
+      },
+      "regular": {
+        "gas": 86000,
+        "measured": 85801,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfMinAmt_used_pqz_reg_regular"
+      }
+    },
+    {
+      "entry": "mtxSetConfTaxAccount",
+      "kind": "gov_router",
+      "fresh": true,
+      "gas": 295000,
+      "measured": 294252,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfTaxAccount_fresh_pqz_reg",
+      "regular": {
+        "gas": 99000,
+        "measured": 98412,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfTaxAccount_fresh_pqz_reg_regular"
+      }
+    },
+    {
+      "entry": "mtxSetConfTaxAccount",
+      "kind": "gov_router",
+      "fresh": false,
+      "gas": 197000,
+      "measured": 196332,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfTaxAccount_used_pqz_reg",
+      "regular": {
+        "gas": 99000,
+        "measured": 98412,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfTaxAccount_used_pqz_reg_regular"
+      }
+    },
+    {
+      "entry": "mtxSetConfTaxClass",
+      "kind": "gov_router",
+      "fresh": true,
+      "gas": 398000,
+      "measured": 397283,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfTaxClass_fresh_pqz_reg",
+      "ua_extra": {
+        "gas": 1000,
+        "measured": 590,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfTaxClass_ua_pqz_reg-gov_router_mtxSetConfTaxClass_fresh_pqz_reg-verify_0x0108_delta"
+      },
+      "regular": {
+        "gas": 104000,
+        "measured": 103523,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfTaxClass_fresh_pqz_reg_regular"
+      }
+    },
+    {
+      "entry": "mtxSetConfTaxClass",
+      "kind": "gov_router",
+      "fresh": false,
+      "gas": 300000,
+      "measured": 299363,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfTaxClass_used_pqz_reg",
+      "ua_extra": {
+        "gas": 1000,
+        "measured": 590,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfTaxClass_ua_pqz_reg-gov_router_mtxSetConfTaxClass_fresh_pqz_reg-verify_0x0108_delta"
+      },
+      "regular": {
+        "gas": 104000,
+        "measured": 103523,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetConfTaxClass_used_pqz_reg_regular"
       }
     },
     {
@@ -1918,6 +2088,32 @@
         "gas": 77000,
         "measured": 76524,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetProofStore_used_pqz_regular"
+      }
+    },
+    {
+      "entry": "mtxSetTaxAccountOf",
+      "kind": "gov_router",
+      "fresh": true,
+      "gas": 297000,
+      "measured": 296591,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetTaxAccountOf_fresh_pqz_reg",
+      "regular": {
+        "gas": 101000,
+        "measured": 100751,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetTaxAccountOf_fresh_pqz_reg_regular"
+      }
+    },
+    {
+      "entry": "mtxSetTaxAccountOf",
+      "kind": "gov_router",
+      "fresh": false,
+      "gas": 199000,
+      "measured": 198671,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetTaxAccountOf_used_pqz_reg",
+      "regular": {
+        "gas": 101000,
+        "measured": 100751,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetTaxAccountOf_used_pqz_reg_regular"
       }
     },
     {

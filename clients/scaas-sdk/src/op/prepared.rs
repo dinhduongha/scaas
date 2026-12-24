@@ -278,6 +278,13 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
     ("mtxUnfreeze", &["gov_router"]),
     ("mtxUnpause", &["gov_router"]),
     ("mtxZetherPoolExclude", &["gov_router"]),
+    // pqz-tax (PTX-0005 to PTX-0008): measured on kind 12, no SDK entry point yet (`surface::PLANNED`)
+    ("mtxRetireConfTaxClass", &["gov_router"]),
+    ("mtxSetConfFeeFloors", &["gov_router"]),
+    ("mtxSetConfMinAmt", &["gov_router"]),
+    ("mtxSetConfTaxAccount", &["gov_router"]),
+    ("mtxSetConfTaxClass", &["gov_router"]),
+    ("mtxSetTaxAccountOf", &["gov_router"]),
 ];
 #[cfg(test)] // the coverage test's
 const TOKEN_KINDS: &[&str] = &["token", "zether", "pqz"];
@@ -304,14 +311,6 @@ pub(crate) const UNMEASURED: &[(&str, &[&str])] = &[
     ("mtxPoolDepositHidden", &["pqz"]),
     // pqz-tax C10 (PTX-0030): the taxed confidential payment, no SDK entry point yet (`surface::PLANNED`)
     ("mtxConfidentialPayWithTax", &["pqz"]),
-    // pqz-tax C7 (PTX-0005 to PTX-0008): the router's six ops of the confidential tax configuration, no SDK entry point yet
-    // (`surface::PLANNED`); their sdk_gas rows are measured with the round's gas tables
-    ("mtxRetireConfTaxClass", &["gov_router"]),
-    ("mtxSetConfFeeFloors", &["gov_router"]),
-    ("mtxSetConfMinAmt", &["gov_router"]),
-    ("mtxSetConfTaxAccount", &["gov_router"]),
-    ("mtxSetConfTaxClass", &["gov_router"]),
-    ("mtxSetTaxAccountOf", &["gov_router"]),
 ];
 
 /// PWR-0015 (public-wraps spec §11 item 22): the entries that deposit an underlying into a wrap, each refused
