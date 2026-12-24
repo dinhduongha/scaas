@@ -4905,7 +4905,7 @@ pub extern "C" fn scaas_ua_pqz_share_reseal(
                 handle(kk)?,
                 container(container_json)?,
                 // a caller's struct, as `scaas_ua_pqz_seed_backup`'s `recipients`: no handle of this library
-                recipient(&bytes(to, 1)?[0])?,
+                recipient(bytes(to, 1)?.first().ok_or_else(|| argument("to"))?)?,
                 ua_key(handle(sender)?)?,
             );
             let o = Opening::read(expect_json, members_json, accepted_json, current_json)?;
