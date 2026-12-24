@@ -221,6 +221,68 @@ async fn pointed(pool: &EvmPool, at: &ReadAt<B256>, w: &W) -> Result<Option<Vec<
     })
 }
 
+/// The token's auditor key of `epoch` (CTR-ZTH-0095): its own at its epoch, else the one kept for that epoch.
+async fn auditor_key(
+    pool: &EvmPool,
+    at: &ReadAt<B256>,
+    token: Address,
+    modes: &W,
+    epoch: &[u8],
+) -> Result<Words, ReadError> {
+    let slot = if *epoch == modes[6..10] {
+        zslot("auditorKey", None)
+    } else {
+        let mut e = [0u8; 32];
+        e[28..].copy_from_slice(epoch);
+        zslot("auditorKeys[E]", Some(&e))
+    };
+    let slot = slot.map_err(|_| malformed(at, "layout"))?;
+    bytes_at(pool, at, token, slot).await
+}
+
+/// What an auditor's read adds to a spend: the slot and word of `auditorLinks[nf]`, its pointer's code, and the token's
+/// auditor key of the epoch the link, else the credit, names (none: neither is there).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct LinkWords {
+    pub link: (W, W),
+    pub blob: Option<Vec<u8>>,
+    pub key: Option<Words>,
+}
+
+async fn link_at(
+    pool: &EvmPool,
+    at: &ReadAt<B256>,
+    token: Address,
+    modes: &W,
+    nf: &W,
+    credit: Option<&CreditWords>,
+    keys: &mut BTreeMap<Vec<u8>, Words>,
+) -> Result<LinkWords, ReadError> {
+    let s = slot_of("auditorLinks[V].pointer", nf).map_err(|_| malformed(at, "layout"))?;
+    let w = word(pool, at, token, &s).await?;
+    let blob = pointed(pool, at, &w).await?;
+    // `keyEpoch` is at the same bytes of both records' first words; a credit's record is never empty
+    let credited = credit.filter(|c| c.blob.is_some() || c.record.len() > 1);
+    let of = match w == [0; 32] {
+        true => credited.map(|c| &c.head.1[8..12]),
+        false => Some(&w[8..12]),
+    };
+    let key = match of {
+        None => None,
+        Some(e) => {
+            if !keys.contains_key(e) {
+                keys.insert(e.to_vec(), auditor_key(pool, at, token, modes, e).await?);
+            }
+            keys.get(e).cloned()
+        }
+    };
+    Ok(LinkWords {
+        link: (s, w),
+        blob,
+        key,
+    })
+}
+
 async fn transfer_at(
     pool: &EvmPool,
     at: &ReadAt<B256>,
@@ -233,15 +295,7 @@ async fn transfer_at(
     let entry = bytes_at(pool, at, token, z("entries[V]", r)?).await?;
     let ptr = word(pool, at, token, &z("entryPtrs[V]", r)?).await?;
     let epoch = word(pool, at, token, &z("entryAuditorEpoch[V]", r)?).await?;
-    // CTR-ZTH-0095: the token's key at the token's epoch, else the key kept for the entry's
-    let key_slot = if epoch[28..] == modes[6..10] {
-        z("auditorKey", None)?
-    } else {
-        let mut e = [0u8; 32];
-        e[28..].copy_from_slice(&epoch[28..]);
-        z("auditorKeys[E]", Some(&e))?
-    };
-    let key = bytes_at(pool, at, token, key_slot).await?;
+    let key = auditor_key(pool, at, token, modes, &epoch[28..]).await?;
     let blob = match pointed(pool, at, &ptr).await? {
         Some(c) => Some((c, bytes_at(pool, at, token, z("memos[V]", r)?).await?)),
         None => None,
@@ -334,7 +388,7 @@ struct Raw {
     /// the `depositLabels` position the read stands at after these
     deposit_to: u64,
     /// a final read's spend records from the cursor's: each `nf`, `nullifiers[nf]` and `withdrawMemos[nf]`
-    spends: Vec<([W; 3], Option<CreditWords>)>,
+    spends: Vec<SpendWords>,
     /// a final read's `scaas.zether` `psid` and modes words
     zether: Option<(W, W)>,
     /// the last run of a final read: the words of [`pause_slots`]
@@ -352,6 +406,9 @@ struct Raw {
     /// what the pool's counts leave to read, from where this run starts
     left: u64,
 }
+
+/// A spend record's `nf`, `nullifiers[nf]` and `withdrawMemos[nf]`, its credit, and for an auditor its link.
+type SpendWords = ([W; 3], Option<CreditWords>, Option<LinkWords>);
 
 /// A UA's payment KEM versions of family 1, each with its key's hash.
 pub(crate) type Versions = BTreeMap<u64, W>;
@@ -395,6 +452,8 @@ struct Assoc {
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
     Final,
+    /// a final read whose spends carry their auditor links (ZAP-0040), every spend alike, whoever reads
+    Audit,
     Head,
 }
 
@@ -531,7 +590,7 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, Re
     let counters = w(ns("nextIndex").map_err(internal)?).await?;
     let next = field(&counters, "nextIndex").map_err(internal)?;
     let mode = field(&modes, "associationMode").map_err(internal)?;
-    let final_read = p.kind == Kind::Final;
+    let final_read = p.kind != Kind::Head;
     let len_slot = ns("depositLabels.length").map_err(internal)?;
     let data = scaas_ua::keccak256(&len_slot);
     let count = |x: W| u64::try_from(alloy::primitives::U256::from_be_bytes(x)).unwrap_or(u64::MAX);
@@ -689,6 +748,7 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, Re
     // the records a later change may still order after this run's leaves: a ragequit has no leaf of its own
     // ponytail: ragequits between two changes have no bound of their own; a run holds them all (96 bytes each)
     let mut settled = 0;
+    let mut keys = BTreeMap::new();
     if final_read && !paused {
         for i in from.spend..spend_count {
             let nf = w(slot_of("spends[U]", &be(i)).map_err(internal)?).await?;
@@ -705,12 +765,20 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, Re
             }
             let memo = w(slot_of("withdrawMemos[V]", &nf).map_err(internal)?).await?;
             // every hidden-amount withdraw's credit, whoever it pays (ZAP-0056 "Privacy")
-            let credit = if rec[31] == KIND_CREDIT {
+            let audit = p.kind == Kind::Audit;
+            let credit = if audit || rec[31] == KIND_CREDIT {
                 Some(credit_at(pool, at, p.token, &nf).await?)
             } else {
                 None
             };
-            spends.push(([nf, rec, memo], credit));
+            let link = match audit {
+                true => {
+                    let c = credit.as_ref();
+                    Some(link_at(pool, at, p.token, &zmodes, &nf, c, &mut keys).await?)
+                }
+                false => None,
+            };
+            spends.push(([nf, rec, memo], credit, link));
             if rec[31] != 2 || leaf_end == next {
                 settled = spends.len();
             }
@@ -1064,6 +1132,8 @@ pub(crate) struct DepositRow {
     pub label: W,
     pub depositor: W,
     pub reference: W,
+    /// the record's third word
+    pub word: W,
     pub leaf_index: u64,
     /// 1 hidden, 2 public
     pub source: u8,
@@ -1080,6 +1150,8 @@ pub(crate) struct SpendRow {
     pub w_memo: W,
     /// a hidden-amount withdraw's credit
     pub credit: Option<CreditWords>,
+    /// an auditor's read: its link
+    pub link: Option<LinkWords>,
 }
 
 impl Pages {
@@ -1172,6 +1244,20 @@ impl<'a> Reader<'a> {
             moved: false,
             known,
             src,
+        }
+    }
+
+    /// An auditor's read from position 0, of no UA and no checkpoint
+    /// ([ARCH-POS-0031](../../../../docs/decisions/ARCH-POS-0031.md#zether-auditor-scan)).
+    pub(crate) fn audit(
+        sdk: &'a Sdk,
+        chain: &'a str,
+        token: &'a str,
+        src: &'a mut Sources,
+    ) -> Reader<'a> {
+        Reader {
+            kind: Kind::Audit,
+            ..Reader::scan(sdk, chain, token, None, None, BTreeSet::new(), src)
         }
     }
 
@@ -1356,6 +1442,7 @@ fn pages(
                 label,
                 depositor,
                 reference,
+                word: w2,
                 leaf_index: field(&w2, "deposits[V].leafIndex")?,
                 source: u8::try_from(field(&w2, "deposits[V].source")?)
                     .map_err(|_| SdkError::Internal)?,
@@ -1367,11 +1454,12 @@ fn pages(
     let spends: Vec<SpendRow> = r
         .spends
         .into_iter()
-        .map(|([nf, record, w_memo], credit)| SpendRow {
+        .map(|([nf, record, w_memo], credit, link)| SpendRow {
             nf,
             record,
             w_memo,
             credit,
+            link,
         })
         .collect();
     let (psid, zether_modes) = r.zether.ok_or(SdkError::Internal)?;
@@ -1711,7 +1799,7 @@ async fn read<'a>(
     let plan = plan(Address::from(factory), Address::from(t));
     let block = match (plan.after, plan.kind) {
         (Some(a), _) if a.same => BlockChoice::Number(a.number),
-        (_, Kind::Final) => final_block(&chain_profile),
+        (_, Kind::Final | Kind::Audit) => final_block(&chain_profile),
         // ZAP-0056: a proof's roots alone are read at the head
         (_, Kind::Head) => BlockChoice::Latest,
     };

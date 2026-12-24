@@ -835,6 +835,7 @@ impl super::Confidential {
     }
 
     async fn proved(&self, mut p: Proof) -> Result<Arc<Prepared>, SdkError> {
+        self.sdk.preview.start();
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {

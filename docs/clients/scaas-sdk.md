@@ -368,7 +368,7 @@ operation offline. **After the facade's prove call `prepare` sends nothing**: no
 on success or on refusal, so the requests of a `prepare` are the same for every outcome of the decryption
 ([CLI-UAL-0037](ua-libraries.md#CLI-UAL-0037); checked by comparing the request traces of a covered and an uncovered
 debit: PQZ op 1, op 7 and unshield on a `PRECOMPILE` and an `OFFCHAIN` token, Zether transfer and unshield; the
-Zether multi-transfer (`proveTransferMulti`) has no such paired comparison yet, core-l0 audit cx E-15, open). A call of `PqzKeyHandle::check`, `open_debit` or a prove entry of the
+Zether multi-transfer and unshield-unwrap at `afb013dca`). A call of `PqzKeyHandle::check`, `open_debit` or a prove entry of the
 handle counts as a facade call under this rule: an opening token's debit goes through the handle's gates only, its
 slot words, blobs and own part are `FeedsDecryption` reads made before those calls, and the handle proves inside (no
 seed leaves it); the layer that P-T16-7 adds over the handle is bound by the same order.
@@ -389,8 +389,8 @@ from the verifier's registry record, requires the answer's `keyData` empty and a
 and the request are outward actions of the send's own standing: they happen only for an operation the holder
 confirmed, and tell a source no more than the send that follows, that an operation exists. They are not reads that
 feed a decryption. Refused or unreachable is `VerdictRefused`: nothing is sent to a node and the written-ahead
-operation stays. The SDK runs no loop of its own: the verdict is asked again at the next `submit` or resume of that
-written-ahead operation while it is unexpired, and an expired or stale verdict is fetched again there with no new
+operation stays. The SDK runs no loop of its own: the verdict is asked again at the next `resume` or `resend` of that
+written-ahead operation (a second `submit` of the prepared value is `PreparedUnknown`) while it is unexpired, and an expired or stale verdict is fetched again there with no new
 holder signature.
 **What has left the client.** Built today: the request body of `POST /v1/pqz-verdict` (`{token, chainId, op,
 statement, proof, pqzVerifierEpoch}`), which carries no `pqzAuth`; its receiver cannot land the operation.
@@ -518,6 +518,45 @@ left, or a receipt that did not come. Both calls are in the binding list (UniFFI
 `not_now(relay_limit)` (SPECIFIED; the type carries the result and no path returns it; the SDK relay plan's); an SDK
 send of the node's plain job (not specified: the direct row is a namespace's job and no door takes it; the plan's
 open point 3 for the owner).
+
+<a id="CLI-SDK-0039"></a>**CLI-SDK-0039** — **The Zether pool's calls: one entry point per operation, a scan that says nothing of the wallet,
+a prepare that shows and binds what was confirmed** (feature `zether-anon`; BUILT on branch `zether-pool-l4-build` as this
+paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's own:
+[ZAP-0077](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0077) (calls and refusals),
+[ZAP-0078](../superpowers/specs/2026-11-30-zether-anonymity-sdk.md#ZAP-0078) (scans, records, events). Built:
+- **Scan, notes, openings:** `zether_anon_scan`, `zether_anon_notes`, `zether_anon_import_opening`, `zether_anon_resend_opening`.
+  Whole pages at one final block, no request keyed by a note, a label or a nullifier of the wallet.
+- **Receiving:** the payment KEM publication, dedications, requests and the published request of a payee, step by step
+  (`zether_anon_publish_kem`, `zether_anon_publish_request`, `zether_anon_request`, `zether_anon_receive_*`,
+  `zether_anon_versions`, `zether_anon_dedications_confirm`, `zether_anon_published_request`). A later step holds no
+  signature; after a restart it is confirmed again.
+- **View keys:** export and import by tier and version, `zether_anon_view_*`; a view key issues and exports only once its
+  check is confirmed.
+- **Deposits:** `zether_anon_payee_terms`, `zether_anon_relayers`, `zether_anon_deposit_public`, `zether_anon_deposit_hidden`. A
+  hidden deposit goes to the one gateway confirmed, its payee and fee compared at the build, at `submit` and at each post.
+- **Exits:** `zether_anon_ragequit`; the cooperative exit `zether_anon_ragequit_prove` and `zether_anon_ragequit_sign`, the
+  handoff held to the chain and to a local verification before the depositor signs.
+- **Issuer and auditor:** `zether_anon_exclude`, `zether_anon_set_asp_root`, `zether_anon_audit_scan` (one auditor key's epochs:
+  the hidden deposits' and hidden withdraws' amounts and the links; a copy left out is `Absent`, never 0).
+- **Events:** `ZetherAnonNoteChanged` (received, revoked, excluded) from a scan's final block, ids and public data
+  alone, none for a hidden set; the operations' own states are [CLI-SDK-0018](#CLI-SDK-0018)'s.
+A Zether UA's own published request, and a group kind's or an `msig`'s deposit, exit, exclusion and ASP root, are refused
+(`Argument`). PLANNED: both withdraws, another relayer (`Op::revise`), and the custody confirmation of the PQZ L3 round.
+
+<a id="CLI-SDK-0040"></a>**CLI-SDK-0040** — **A preview of a decrypting operation shows in no request and leaves nothing behind**
+(OPL-0007 of [the operation lifecycle](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md), BCF-0001, BCF-0003, BCF-0005
+and BCF-0006 of [before the confirmation](../superpowers/specs/2026-12-08-before-confirmation.md) as far as they bind today; the wider rule is the
+draft [CLI-SDK-0038](../decisions/CLI-SDK-0038.md); BUILT on branch `zether-pool-l4-build` for the Zether pool's hidden deposit, ragequit and
+exit proof, the pause for every Zether and PQZ debit; UNAUDITED).
+- The requests of a `prepare` are the same whether the proof is made or refused, and its review quote makes none, an L1 fee
+  included (`hidden_deposit_requests_equal_for_every_outcome`, `cooperative_exit_across_two_wallets`,
+  `change_note_exits_at_its_own_position`, `l1_fee_of_a_ragequit_is_quoted_locally`).
+- A preview that is not submitted leaves no row and no sealed record: what a payment to another owner needs later is
+  sealed at `submit`, before anything is sent (`cancelled_pool_preview_leaves_nothing`).
+- **The watch.** Natively the proof runs off the executor and a read due during a preview is made on time. On wasm32 the
+  watch issues no read from the start of such a `prepare` until `submit` or `Op::end_preview`, whatever `prepare`
+  answered. An application calls `end_preview` after each such `prepare` that it does not submit, an error included;
+  neither the return of `prepare`, nor the expiry, nor a timer ends the pause (`src/watch_tests.rs`).
 
 ## 7. App cores above the SDK
 

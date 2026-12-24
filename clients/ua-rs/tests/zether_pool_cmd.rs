@@ -140,7 +140,7 @@ fn parsed() -> usize {
 #[test]
 fn the_command_list() {
     let names: Vec<&str> = POOL_COMMANDS.iter().map(|c| c.name).collect();
-    assert_eq!(names.len(), 53, "{names:?}");
+    assert_eq!(names.len(), 54, "{names:?}");
     let mut sorted = names.clone();
     sorted.sort_unstable();
     sorted.dedup();

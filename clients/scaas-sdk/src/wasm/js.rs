@@ -430,6 +430,15 @@ impl Sdk {
     }
 }
 
+#[cfg(feature = "evm")]
+#[wasm_bindgen]
+impl Op {
+    /// Ends a preview that is not submitted, a refused one too: the watch reads again (`Op::end_preview`).
+    pub fn end_preview(&self) {
+        self.m.end_preview();
+    }
+}
+
 /// A subscription to the SDK's events (spec §14): a bounded queue, `Lagged { missed }` for a slow reader.
 #[wasm_bindgen]
 pub struct Subscription {

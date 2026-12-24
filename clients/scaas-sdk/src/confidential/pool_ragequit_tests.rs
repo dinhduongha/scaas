@@ -11,7 +11,7 @@ use super::*;
 use crate::confidential::pool_deposit::tests::D;
 use crate::confidential::pool_notes::{scan, ZetherAnonNote};
 use crate::confidential::pool_read::tests::{
-    forget, get, keyed, log, pin_slot, put as put_word, token_slots,
+    chain_derived, forget, get, keyed, log, pin_row, pin_slot, put as put_word, token_slots,
 };
 use crate::confidential::pool_receive::tests::code;
 use crate::confidential::pool_srs::load_for_tests;
@@ -145,7 +145,7 @@ async fn public_deposit_exits_by_its_label() {
 }
 
 /// Under `CREATOR` the depositor alone takes back a note it deposited for another owner, opened from what it kept at the
-/// deposit's prepare (ZAP-0074's ragequit row).
+/// deposit's submit (ZAP-0074's ragequit row).
 #[tokio::test(flavor = "multi_thread")]
 async fn creator_revokes_an_outgoing_note() {
     load_for_tests();
@@ -153,6 +153,7 @@ async fn creator_revokes_an_outgoing_note() {
     let (_, h) = d.payee();
     let q = d.paying(42, d.request(&h, 3)).await;
     let p = d.r.api().zether_anon_deposit_public(q).await.unwrap();
+    d.send(&p).await;
     let at = d.land(&p, None);
     let r = d.scan_of(&d.r.ua);
     let p = d.r.api().zether_anon_ragequit(d.exit(r, 0x0101, at)).await;
@@ -198,9 +199,23 @@ async fn cooperative_exit_across_two_wallets() {
     };
     let api = owner.confidential();
     assert_eq!(code(api.zether_anon_ragequit(own).await), "Argument");
-    let r = api.zether_anon_ragequit_prove(prove("41")).await;
-    assert_eq!(code(r), "Argument");
-    let f = api.zether_anon_ragequit_prove(prove("42")).await.unwrap();
+    // BCF-0003: the same requests for a proof made, terms the note refuses and a note that is not there
+    let (mut made, mut asked) = (vec![], vec![]);
+    for (value, root) in [("41", at), ("41", at), ("42", at), ("42", 77)] {
+        forget(&d.r.c);
+        let q = ZetherAnonRagequitProve {
+            note: ZetherAnonNoteRef::Root { root },
+            ..prove(value)
+        };
+        let r = api.zether_anon_ragequit_prove(q).await;
+        assert_eq!(r.is_ok(), (value, root) == ("42", at));
+        made.extend(r.ok());
+        let of = |x: &Value| json!([x["method"], x["params"]]);
+        asked.push(log(&d.r.c).iter().map(of).collect::<Vec<_>>());
+    }
+    // the first one also meets the chain
+    assert!(!asked[1].is_empty() && asked[1..].iter().all(|a| *a == asked[1]));
+    let f = made.remove(0);
 
     let sign = |handoff: ZetherAnonRagequitHandoff, value: &str| ZetherAnonRagequitSign {
         scan: d.scan_of(&d.r.ua),
@@ -270,4 +285,112 @@ async fn cooperative_exit_across_two_wallets() {
 fn get_nf(d: &D) -> W {
     let t = d.r.token.to_ascii_lowercase();
     get(&d.r.c, &t, &keyed("spends[U]", &be(0)))
+}
+
+/// OPL-0007: on a chain with an L1 fee the review's quote of an own relay is computed from what was read before the note was
+/// opened: the oracle is asked with no byte of the operation, and the quote asks nobody.
+#[tokio::test(flavor = "multi_thread")]
+async fn l1_fee_of_a_ragequit_is_quoted_locally() {
+    load_for_tests();
+    let d = D::new("lineage_bundle", "final").await;
+    let oracle = "0x420000000000000000000000000000000000000f";
+    let sel = hex(&scaas_ua::keccak256(b"getL1Fee(bytes)")[..4]);
+    let answer = hex(&be(12_345));
+    let row = (oracle.into(), sel, answer);
+    d.r.c.lock().unwrap().answers.push(row);
+    let (s, seed) = d.r.peer(|p| p.l1_fee = Some(crate::L1Fee::OpStack)).await;
+    let r = ZetherAnonScanRequest {
+        seed: seed.clone(),
+        ..d.zether_scan()
+    };
+    forget(&d.r.c);
+    let api = s.confidential();
+    let p = api.zether_anon_ragequit(d.exit(r, ZETHER_KIND, 0));
+    let p = p.await.unwrap();
+    let asked = serde_json::to_string(&log(&d.r.c)).unwrap();
+    assert!(asked.contains(oracle), "control: the oracle is read");
+    let proof = p.t.extra["proof"].as_str().unwrap();
+    for part in [&proof[2..66], &p.id()[2..]] {
+        assert!(!asked.contains(part), "bytes of the preview");
+    }
+    forget(&d.r.c);
+    forget(&d.g);
+    let payer = KeyRef::Native {
+        seed,
+        network: "evm".into(),
+        index: 0,
+    };
+    let q = s.op().quote(p, SubmitPath::SelfRelay { payer }).await;
+    let q = q.unwrap();
+    assert_eq!((log(&d.r.c).len(), log(&d.g).len()), (0, 0));
+    let l2 = u128::from(q.gas_limit) * q.max_fee_per_gas.parse::<u128>().unwrap();
+    assert_eq!(q.max_cost.parse::<u128>().unwrap(), l2 + 12_345);
+}
+
+/// ZAP-0078's events over a payment under `CREATOR` read by its payee: received once, at the scan that finds it; its label's
+/// exclusion once; the depositor's revocation once. The depositor's own scans of the same records tell none.
+#[tokio::test(flavor = "multi_thread")]
+async fn received_note_events() {
+    use crate::events::ZetherAnonNoteChange as C;
+    load_for_tests();
+    let d = D::new("creator_bundle", "final").await;
+    let (ua, h) = d.payee();
+    let (own, theirs) = (d.scan_of(&d.r.ua), d.scan_of(&ua));
+    let s = &d.r.s;
+    let mut rx = s.events.subscribe();
+    let mut told = |who: &W| {
+        let mut out = vec![];
+        while let Ok(e) = rx.try_recv() {
+            if let crate::Event::ZetherAnonNoteChanged {
+                account,
+                chain,
+                token,
+                root,
+                change,
+            } = e
+            {
+                let pool = (hex(who), "local".into(), d.r.token.to_ascii_lowercase());
+                assert_eq!((account, chain, token), pool);
+                out.push((root, change));
+            }
+        }
+        out
+    };
+    scan(s, &theirs).await.unwrap();
+    assert_eq!(told(&ua), [], "nothing of others' records");
+
+    let q = d.paying(42, d.request(&h, 3)).await;
+    let p = d.r.api().zether_anon_deposit_public(q).await.unwrap();
+    d.send(&p).await;
+    let at = d.land(&p, None);
+    // twice each: a change is told at the scan that finds it alone
+    let twice = |want: Vec<(u64, C)>| [want, vec![]];
+    for want in twice(vec![(at, C::Received)]) {
+        scan(s, &theirs).await.unwrap();
+        assert_eq!(told(&ua), want);
+        d.later();
+    }
+    let label = note_at(s, &own, at).await.label;
+    let t = d.r.token.to_ascii_lowercase();
+    let slot = keyed("deposits[V].excluded", &word(&label).unwrap());
+    let mut x = get(&d.r.c, &t, &slot);
+    x[31 - pin_row("deposits[V].excluded").2 as usize] = 1;
+    put_word(&d.r.c, &t, &slot, &x);
+    chain_derived(&d.r.c, &t, 1);
+    for want in twice(vec![(at, C::Excluded)]) {
+        scan(s, &theirs).await.unwrap();
+        assert_eq!(told(&ua), want);
+        d.later();
+    }
+    let api = d.r.api();
+    let p = api.zether_anon_ragequit(d.exit(own.clone(), 0x0101, at));
+    let p = p.await.unwrap();
+    d.land_exit(&p);
+    for want in twice(vec![(at, C::Revoked)]) {
+        scan(s, &theirs).await.unwrap();
+        assert_eq!(told(&ua), want);
+        d.later();
+    }
+    scan(s, &own).await.unwrap();
+    assert_eq!(told(&d.r.ua), []);
 }

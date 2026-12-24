@@ -6,7 +6,8 @@
 //! and binds every present record's `keyEpoch` to this handle's key, read in the same words, before the key is used;
 //! the products with `x_a` run through `secret_mul`. A refusal is one code (`Argument`). It returns the label whose
 //! `[label]G` is `C_a − x_a·D_a` among the caller's `poolDeposits` labels (or none) and the copy's `w`, or `above bound`
-//! (the record kept, Task 22's rule); never `x_a` or a pad. UNAUDITED.
+//! (the record kept, Task 22's rule); never `x_a` or a pad. `zetherPoolDepositRead` ([`ZetherKey::pool_deposit_read`]) reads a
+//! hidden deposit's copy the same way, bound to the deposit's own record. UNAUDITED.
 use crate::facade::zether::ZetherKey;
 use crate::wallet::{from_hex, to_hex, Error, Result};
 use rand_core::OsRng;
@@ -16,6 +17,16 @@ use zether_prover::state;
 
 type Word = [u8; 32];
 
+/// The amount of a present copy's JSON.
+fn copy_of(c: &Value) -> Result<LinkCredit> {
+    if c.get("aboveBound").is_some() {
+        return Ok(LinkCredit::AboveBound);
+    }
+    let a = c.get("amount").and_then(Value::as_str);
+    let a = a.and_then(|a| a.parse().ok()).ok_or(Error::Argument)?;
+    Ok(LinkCredit::Value(a))
+}
+
 /// The spend's auditor link: `absent` (its record all zero), or present with the matching label (`None`: no label given
 /// matches).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,7 +35,8 @@ pub enum LinkLabel {
     Present(Option<Word>),
 }
 
-/// A hidden-amount withdraw's auditor copy: `absent` (no credit record, or the copy `(O, O)`), its `w`, or `above bound`.
+/// An auditor copy's amount, a hidden-amount withdraw's or a hidden deposit's: `absent` (no credit record, or the copy `(O,
+/// O)`), its value, or `above bound`.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum LinkCredit {
     Absent,
@@ -89,17 +101,24 @@ impl ZetherKey {
             });
         }
         if let Some(c) = r.get("credit").filter(|x| !x.is_null()) {
-            out.credit = if c.get("aboveBound").is_some() {
-                LinkCredit::AboveBound
-            } else {
-                LinkCredit::Value(
-                    c["amount"]
-                        .as_str()
-                        .and_then(|a| a.parse().ok())
-                        .ok_or(Error::Argument)?,
-                )
-            };
+            out.credit = copy_of(c)?;
         }
         Ok(out)
+    }
+
+    /// `zetherPoolDepositRead` on this auditor handle (ZAP-0074): `words` the `poolDeposit` words request (the location, the
+    /// deposit's `index`, `labelWords`, `depositWords`, its transfer's entry and auditor words, the device's `tableBits` /
+    /// `boundBits`). The deposit's label and the pool's copy of its amount: `absent` for an `OPTIONAL` omission, no key
+    /// used. `Argument`, one refusal for every other record, before the key is used: words of another position, source,
+    /// label, reference or sink, half a copy, one missing under `FULL`, any under `NONE`, another auditor epoch or key.
+    pub fn pool_deposit_read(&self, words: &Value) -> Result<(Word, LinkCredit)> {
+        let y = decode_point::<Bls12381>(&self.y()).map_err(|_| Error::Argument)?;
+        let p = state::prepare("poolDeposit", words, &y).map_err(|_| Error::Argument)?;
+        let d = p.pool_deposit().ok_or(Error::Argument)?;
+        if d.copy.is_none() {
+            return Ok((d.label, LinkCredit::Absent));
+        }
+        let r = self.with_key(|k| state::run(&p, k, &mut OsRng).map_err(|_| Error::Argument))?;
+        Ok((d.label, copy_of(r.get("copy").ok_or(Error::Argument)?)?))
     }
 }

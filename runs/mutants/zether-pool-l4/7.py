@@ -48,7 +48,7 @@ TASKS["7"] = [
     ),
     (
         "read-credits-skipped",
-        [(_R, "let credit = if rec[31] == KIND_CREDIT {", "let credit = if rec[31] == KIND_CREDIT && p.ua.is_some() {")],
+        [(_R, "let credit = if audit || rec[31] == KIND_CREDIT {", "let credit = if audit || (rec[31] == KIND_CREDIT && p.ua.is_some()) {")],
         sdk_test(f"{_RT}::pool_reads_are_whole_pages_of_hidden_records", POOL),
         "every hidden deposit's transfer and every credit",
     ),

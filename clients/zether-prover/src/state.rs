@@ -35,6 +35,12 @@
 //!   is read first (an all-zero link; a credit whose copy is `(O, O)`); every present one's `keyEpoch` must name this
 //!   reader's key, before any key use.
 //!
+//! - an auditor's read of a hidden deposit (zether-pool `zetherPoolDepositRead`, ZAP-0074; ZAP-0010, ZAP-0015, ZAP-0024):
+//!   `index` its position in `poolDeposits`, `labelWords` the one word of `depositLabels[index]`, `depositWords` the three
+//!   words of `deposits[label]` in slot order, then the entry `R` at the record's reference with its auditor words as
+//!   above. The label and the reference are recomputed from the record's `depositor` and `sendCounter`, and `R` pays
+//!   exactly one leg to the pool's sink key; the copy is that leg's.
+//!
 //! UNAUDITED.
 
 use rand_core::{CryptoRng, RngCore};
@@ -153,6 +159,7 @@ pub const COMMANDS: &[&str] = &[
     "openDisclosure",
     "poolCredit",
     "poolLink",
+    "poolDeposit",
 ];
 
 const LOC: &[&str] = &[
@@ -204,6 +211,8 @@ const WORDS: &[&str] = &[
     "linkWords",
     "linkBlob",
     "labels",
+    "labelWords",
+    "depositWords",
 ];
 /// The words of an entry's auditor key (CTR-ZTH-0095): the token's epoch, the entry's, the key of that epoch.
 const AUDITOR: &[&str] = &["modes", "entryAuditorEpoch", "auditorKeyWords"];
@@ -233,6 +242,20 @@ pub fn allowed(cmd: &str, field: &str) -> bool {
             has(LOC) || has(ENTRY) || has(BSGS) || has(AUDITOR) || has(&["kind", "index"])
         }
         "poolCredit" => has(LOC) || has(BSGS) || has(&["nf", "creditWords", "blob"]),
+        "poolDeposit" => {
+            has(LOC)
+                || has(BSGS)
+                || has(AUDITOR)
+                || has(&[
+                    "index",
+                    "labelWords",
+                    "depositWords",
+                    "entryWords",
+                    "entryPtr",
+                    "blob",
+                    "memoWords",
+                ])
+        }
         "poolLink" => {
             has(LOC)
                 || has(BSGS)
@@ -785,6 +808,71 @@ fn pool_link(v: &Value, y: &G<B>) -> R<PoolLink> {
     })
 }
 
+/// A hidden deposit's nested transfer as its auditor reads it: `copy` `None` for an `OPTIONAL` token's omission.
+#[derive(Clone)]
+pub struct PoolDeposit {
+    pub label: W,
+    pub copy: Option<Ciphertext<B>>,
+}
+
+/// `auditorMode` (CTR-ZTH-0009): an auditor's copy is never made; may be left out.
+const MODE_NONE: u64 = 0;
+const MODE_OPTIONAL: u64 = 2;
+
+/// The hidden deposit at `index` (module doc), its copy bound to the reader's key `y` of the entry's epoch. A copy left out
+/// under `FULL`, half a copy and any read under `NONE` are refused. Public data: no key is used.
+fn pool_deposit(v: &Value, chain_id: u64, uid: &W, token: &[u8; 20], y: &G<B>) -> R<PoolDeposit> {
+    let list = keccak256(&add(&POOL_ROOT, pool_lay("depositLabels.length")?.0));
+    let label = one_word(v, "labelWords", &add(&list, u64f(v, "index")?))?;
+    if label == [0; 32] {
+        return Err("no deposit at this position".into());
+    }
+    let base = pool_map(&label, "deposits[V].depositor")?;
+    let words = slot_words(v, "depositWords")?;
+    let [(s0, from), (s1, reference), (s2, w2)] = words.as_slice() else {
+        return Err("`depositWords` are the three words of a deposit record".into());
+    };
+    if [*s0, *s1, *s2] != [base, add(&base, 1), add(&base, 2)] {
+        return Err("`depositWords` start at deposits[label]".into());
+    }
+    let of = |label: &str| -> R<u64> {
+        let r = POOL_LAYOUT.iter().find(|r| r.0 == label);
+        let (_, _, _, byte, width) = *r.ok_or("no pool layout row")?;
+        Ok(w2[32 - byte - width..32 - byte]
+            .iter()
+            .fold(0, |a, x| (a << 8) | u64::from(*x)))
+    };
+    let hidden = crate::pool::DepositSource::Hidden;
+    let counter = of("deposits[V].sendCounter")?;
+    if of("deposits[V].source")? != hidden as u64
+        || crate::pool::label(uid, token, from, hidden, counter) != label
+    {
+        return Err("not this depositor's hidden deposit".into());
+    }
+    let mut at = v.clone();
+    at["fromUA"] = json!(hx(from));
+    at["sendCounter"] = json!(counter);
+    let e = entry(&at, chain_id, uid, token)?;
+    if e.entry_ref != *reference || e.single {
+        return Err("not the deposit's transfer".into());
+    }
+    let sink = crate::pool::h_pool(uid, token);
+    let legs = (0..e.m).map(|j| e.leg(j)).collect::<R<Vec<_>>>()?;
+    let mut to_sink = legs.iter().filter(|l| l[0] == sink);
+    let (Some([_, _, _, c, d]), None) = (to_sink.next(), to_sink.next()) else {
+        return Err("not one leg to the pool's sink".into());
+    };
+    let mode = field_u64(&wordf(v, "modes")?, "auditorMode")?;
+    let o = G::<B>::default();
+    let copy = match (*c == o, *d == o) {
+        _ if mode == MODE_NONE => return Err("a token without an auditor".into()),
+        (true, true) if mode == MODE_OPTIONAL => None,
+        (false, false) if entry_auditor_key(v)? == *y => Some(Ciphertext { c: *c, d: *d }),
+        _ => return Err("no copy for this auditor".into()),
+    };
+    Ok(PoolDeposit { label, copy })
+}
+
 /// `abi.encode(uint256(n))`: a mapping key of a value type.
 fn abi_u64(n: u64) -> W {
     let mut w = [0u8; 32];
@@ -806,6 +894,7 @@ pub struct Prepared {
     entry: Option<Entry>,
     credit: Option<Credit>,
     link: Option<PoolLink>,
+    deposit: Option<PoolDeposit>,
     y_aud: G<B>,
 }
 
@@ -824,6 +913,9 @@ impl Prepared {
     }
     pub fn pool_link(&self) -> Option<&PoolLink> {
         self.link.as_ref()
+    }
+    pub fn pool_deposit(&self) -> Option<&PoolDeposit> {
+        self.deposit.as_ref()
     }
 }
 
@@ -878,6 +970,7 @@ pub fn prepare(cmd: &str, v: &Value, y: &G<B>) -> R<Prepared> {
         entry: None,
         credit: None,
         link: None,
+        deposit: None,
         y_aud: G::<B>::default(),
     };
     match cmd {
@@ -916,6 +1009,7 @@ pub fn prepare(cmd: &str, v: &Value, y: &G<B>) -> R<Prepared> {
         }
         "poolCredit" => p.credit = Some(credit(v, y)?),
         "poolLink" => p.link = Some(pool_link(v, y)?),
+        "poolDeposit" => p.deposit = Some(pool_deposit(v, chain_id, &chain_uid, &token, y)?),
         _ => p.account = Some(account(v, &ua)?),
     }
     Ok(p)
@@ -927,6 +1021,15 @@ fn amount_of(ct: &Ciphertext<B>, k: &ZetherKey<B>, v: &Value, d: BsgsParams) -> 
         .map_err(|e| e.to_string())?
         .decrypt(ct, &k.x, bp.bound_bits)
         .map_err(|e| e.to_string())
+}
+
+/// An auditor copy's `{amount}`, or `{aboveBound}` when the device's search ends without one (the record is kept).
+fn bounded(ct: &Ciphertext<B>, k: &ZetherKey<B>, f: &Value) -> R<Value> {
+    match amount_of(ct, k, f, BsgsParams::for_target()) {
+        Ok(w) => Ok(json!({"amount": w.to_string()})),
+        Err(e) if e == crate::ZError::DecryptBound.to_string() => Ok(json!({"aboveBound": true})),
+        Err(e) => Err(e),
+    }
 }
 
 /// [`prepare`]'s command with the key `k` (the holder's or the auditor's): its JSON answer.
@@ -992,15 +1095,14 @@ pub fn run<Rn: RngCore + CryptoRng>(p: &Prepared, k: &ZetherKey<B>, rng: &mut Rn
             out["link"] = json!({"keyEpoch": r.key_epoch, "label": label});
         }
         if let Some(r) = &l.copy {
-            out["credit"] = match amount_of(&r.ct, k, &f, BsgsParams::for_target()) {
-                Ok(w) => json!({"keyEpoch": r.key_epoch, "amount": w.to_string()}),
-                Err(e) if e == crate::ZError::DecryptBound.to_string() => {
-                    json!({"keyEpoch": r.key_epoch, "aboveBound": true})
-                }
-                Err(e) => return Err(e),
-            };
+            out["credit"] = bounded(&r.ct, k, &f)?;
+            out["credit"]["keyEpoch"] = json!(r.key_epoch);
         }
         return Ok(out);
+    }
+    if let Some(d) = &p.deposit {
+        let copy = d.copy.as_ref().map(|ct| bounded(ct, k, &f)).transpose()?;
+        return Ok(json!({"label": hx(&d.label), "copy": copy}));
     }
     let e = p.entry.as_ref().ok_or("no words")?;
     let mut m = Map::new();

@@ -1,0 +1,36 @@
+# The refusals of ZAP-0077's last column in the SDK (zether-anonymity L4 Task 32), from the tests and the mutant lists of the tree.
+# A line: call | code | negative test | its positive control | "zero sends" counted by | mutant (list), "-": none of the SDK's own.
+# Tests are in clients/scaas-sdk/src/confidential/<module>_tests.rs, src/op/pool_door_tests.rs (pool_door) and src/admin/zether_anon_tests.rs
+# (zether_anon); the lists in runs/mutants/zether-pool-l4/, their outcomes in the runs/2026-12-09-zether-pool-l4-*-mutants.txt records.
+# "at most about five mutants a group" (owner): a code the SDK passes on from ua-rs has its mutants in the L3 lists.
+request | KemKeyNotOwn | pool_receive::request_index_rules | the own version's request | nothing is sent by the call | - (ua-rs)
+request | KemVersionDedicated | pool_receive::dedication_conflicts_refused | the token's own version 7, the shared one | writes of both chains 0 | ded-version-for-another-token (12)
+request | KemDedicationsUnconfirmed | pool_receive::dedication_conflicts_refused | after the confirmation | writes of both chains 0 | ded-unconfirmed-issues (12)
+request | Argument (k) | pool_receive::request_index_rules | k 1, 2 and 20 | nothing is sent by the call | request-gap-not-held (13)
+request on a view handle | KemVersionDedicated | pool_view::view_handle_call_table | the version it carries | writes 0 | ded-other-version-on-per-version-handle (12)
+request on a view handle | KemDedicationsUnconfirmed | pool_view::unknown_version_refuses_a_view_handle | a new export | log empty for a per-version handle | view-request-past-an-unknown-version (13)
+request on a view handle | ViewKeyCheckUnconfirmed | pool_view::unconfirmed_check_issues_nothing | after the confirmation | nothing is sent by the call | view-request-without-the-check (13)
+dedications | Argument | pool_dedications::dedication_lists_refused | the valid lists beside them | nothing is sent by the call | ded-contradiction-accepted (12)
+publish, first receive | ConfirmationMissing | pool_receive::first_receive_holds_nothing_signed, owed_step_not_signed_after_restart_without_confirmation | the confirmed step | writes of the chain | owed-step-signed-without-confirmation (13)
+publish | KemVersionDedicated | pool_receive::dedication_conflicts_refused | an unused version | writes of both chains 0 | ded-version-per-chain (12)
+published request | AnonRequestNone, AnonRequestUnverified, KemHashMismatch | pool_receive::published_request_read_and_verified | the record as published, before and after | a read alone | - (ua-rs)
+deposits | AnonRequestForeign, KemHashMismatch, AnonRequestNone | pool_deposit::deposit_with_request_replaced_after_confirmation_sends_nothing | the confirmed request | signatures and posts 0 | - (ua-rs)
+deposits | Argument (terms not the confirmed ones) | pool_deposit::deposit_with_request_replaced_after_confirmation_sends_nothing | the confirmed request | signatures and posts 0 | - (compared again by ua-rs)
+hidden deposit | Argument (payee or fee not the confirmed ones) | pool_deposit::hidden_deposit_pays_the_confirmed_door | the confirmed door | no proof made | door-fee-uncompared-at-the-build (21)
+hidden deposit, resend | Argument | pool_door::entry_fee_and_relayer_compared_at_the_post | the row as confirmed | posts | door-uncompared-at-the-post (21)
+hidden deposit, resend | SubmitPathNone | pool_door::announce_since_the_confirmation | a minimum at or below the fee | posts | raised-minimum-still-posts (21)
+proving calls | PoolTranscript | tests/zether_pool_reference.rs::reference_string_fetched_checked_and_kept | the release's file | a read alone | reference-content-unchecked (21)
+ragequit | Argument | pool_ragequit::change_note_exits_at_its_own_position, public_deposit_exits_by_its_label | the live note, the UA's own key | no prepared value | - (ua-rs)
+ragequit | SubmitPathNone | pool_door::ragequit_with_no_listing_gateway, unlisted_ragequit_refused_at_the_quote | a gateway that lists it | posts 0 | door-fee0-to-an-unlisting-gateway (18)
+exit proof | Argument | pool_ragequit::cooperative_exit_across_two_wallets | the note's own terms | no handoff | - (ua-rs)
+exit signature | HandoffMismatch | pool_ragequit::cooperative_exit_across_two_wallets (12 rows) | the matching handoff | signatures and posts 0 | handoff-proof-unverified, handoff-value-unconfirmed (26)
+scan | AspListRefused | pool_asp::malformed_lists_refused, label_classified_over_the_window | the root's own list | a read alone | asp-root-not-in-window-accepted (8)
+import | OpeningRefused | pool_notes::refused_import_reads_as_an_accepted_one, pool_state::opening_of_a_ragequit_note_is_refused | the opening taken; the same requests | a read alone | imp-commits-a-refused-opening (9)
+custody | CustodyAttestationRefused | pool_custody::custody_check_rows, role1_check_refuses_a_swapped_request | the honest attestation of each role | nothing is sent by the call | cust-digest-unbound, cust-role1-payee-unchecked (15)
+view key | AnonTierRefused | pool_view::view_handle_call_table, first_receive_on_a_view_handle_refused | the exports below the tier | writes 0 | view-export-above-its-tier (13)
+view key import | ConfirmationMissing | pool_view::unconfirmed_check_issues_nothing | after the notice | log empty | -
+exclusion | Argument, SubmitPathNone | zether_anon::exclusion_digest_and_refusals, exclusion_by_the_router_and_its_stale_path | the valid request | no prepared value | -
+exclusion | PreparedStale | zether_anon::exclusion_by_the_router_and_its_stale_path | the call made again | signatures 0 | exclusion-of-a-stale-path (26)
+ASP root | Argument | zether_anon::asp_root_is_the_named_tokens | the token's own pool under NAMED_ASP | posts | asp-root-under-another-mode (26)
+audit scan | per record Refused, Absent | pool_audit::one_bad_record_does_not_end_the_scan, left_out_copies_are_absent | each auditor's own epoch | a read alone | deposit-of-another-transfer (31)
+withdraw, hidden withdraw | all (AnonRecipientKeyMismatch among them), and another relayer | waits: Tasks 22, 23 and 28 | | |

@@ -401,6 +401,9 @@ pub struct Sdk {
     /// the watched pairs and the polls' last reads (spec §14)
     #[cfg(feature = "evm")]
     pub(crate) watching: Mutex<watch::Watching>,
+    /// the watch's pause while a preview is unanswered (BCF-0006)
+    #[cfg(feature = "evm")]
+    pub(crate) preview: watch::Preview,
     /// `sdk.state`'s `rev` last seen by a poll or written by this SDK (R17)
     #[cfg(feature = "evm")]
     pub(crate) state_seen: std::sync::atomic::AtomicU64,
@@ -792,6 +795,8 @@ impl Sdk {
             given_back: Mutex::default(),
             #[cfg(feature = "evm")]
             watching: Mutex::default(),
+            #[cfg(feature = "evm")]
+            preview: watch::Preview::default(),
             #[cfg(feature = "evm")]
             state_seen: std::sync::atomic::AtomicU64::new(watch::REV_UNSEEN),
             #[cfg(all(test, feature = "evm"))]

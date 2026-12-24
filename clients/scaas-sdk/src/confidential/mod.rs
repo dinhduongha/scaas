@@ -13,6 +13,9 @@ pub(crate) mod pool;
 /// Zether anonymity L4 Task 8: `NAMED_ASP` lists
 #[cfg(feature = "zether-anon")]
 mod pool_asp;
+/// Zether anonymity L4 Task 27: the auditor's scan
+#[cfg(feature = "zether-anon")]
+pub mod pool_audit;
 /// Zether anonymity L4 Task 15: group custody
 #[cfg(feature = "zether-anon")]
 pub mod pool_custody;
@@ -333,8 +336,39 @@ mod order {
         out
     }
 
+    /// The Zether pool's prepares (Zether anonymity L4 Task 29): the facade's proof or signature, or the function that makes it.
+    const POOL_SOURCES: [(&str, &str); 2] = [
+        ("pool_deposit.rs", include_str!("pool_deposit.rs")),
+        ("pool_ragequit.rs", include_str!("pool_ragequit.rs")),
+    ];
+    const POOL_FACADE: [&str; 5] = [
+        ".door(\"",
+        "by.sign(",
+        "= prove(",
+        "    prove(",
+        "verify(&at,",
+    ];
+    const POOL_REQUESTS: [&str; 12] = [
+        "terms(sdk",
+        "read::",
+        "Op::reads",
+        "with_quote(",
+        "confirmed_door(",
+        "fee0_gateways(",
+        "relayers(",
+        "scanned(",
+        "front(&at",
+        "evm(",
+        "paying(",
+        "Depositor::of(",
+    ];
+
     /// Every `(file, request)` that follows a decrypting call in its function.
     fn after_a_facade_call(sources: &[(&str, &str)]) -> Vec<(String, String)> {
+        after(sources, &FACADE, &REQUESTS)
+    }
+
+    fn after(sources: &[(&str, &str)], facade: &[&str], req: &[&str]) -> Vec<(String, String)> {
         let mut bad = vec![];
         for (name, src) in sources {
             let src = src
@@ -342,11 +376,11 @@ mod order {
                 .next()
                 .unwrap_or_default();
             for body in fns(src) {
-                let Some(at) = FACADE.iter().filter_map(|f| body.find(f)).min() else {
+                let Some(at) = facade.iter().filter_map(|f| body.find(f)).min() else {
                     continue;
                 };
                 let rest = body.get(at..).unwrap_or_default();
-                for r in REQUESTS.iter().filter(|r| rest.contains(*r)) {
+                for r in req.iter().filter(|r| rest.contains(*r)) {
                     bad.push(((*name).to_string(), (*r).to_string()));
                 }
             }
@@ -358,6 +392,25 @@ mod order {
     fn no_request_after_a_facade_call() {
         let bad = after_a_facade_call(&SOURCES);
         assert!(bad.is_empty(), "a request after a facade call: {bad:?}");
+    }
+
+    /// The same of the pool's prepares; the guard finds a read put after the proof.
+    #[test]
+    fn no_request_after_a_pool_proof() {
+        let bad = after(&POOL_SOURCES, &POOL_FACADE, &POOL_REQUESTS);
+        assert!(bad.is_empty(), "a request after a facade call: {bad:?}");
+        for (name, src) in POOL_SOURCES {
+            let calls = fns(src)
+                .iter()
+                .filter(|f| POOL_FACADE.iter().any(|c| f.contains(c)))
+                .count();
+            assert!(calls >= 2, "{name}: {calls} functions seen");
+        }
+        let src = "async fn f() {\n    let f = prove(&at).await?;\n    let t = terms(sdk, chain).await?;\n}\n";
+        assert_eq!(
+            after(&[("t.rs", src)], &POOL_FACADE, &POOL_REQUESTS).len(),
+            1
+        );
     }
 
     /// The guard can fail: a head read after the prove call, as the tree before T5a had it, is found.

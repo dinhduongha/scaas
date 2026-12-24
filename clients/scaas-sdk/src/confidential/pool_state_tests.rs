@@ -309,3 +309,20 @@ async fn received_note_names_its_depositor_and_the_pause() {
         assert_eq!(notes(&w.s, &w.r).await.unwrap(), got, "{name}: as kept");
     }
 }
+
+/// A hidden set's scans emit no event of the pool: not of a note received, nor of one ended by a ragequit.
+#[tokio::test(flavor = "multi_thread")]
+async fn hidden_set_scan_emits_nothing() {
+    let w = W1::over("import_lines", "unspent").await;
+    let mut rx = w.s.events.subscribe();
+    w.scan().await;
+    let (root, nf, v) = live(&w, true).await[0];
+    ragequit(&w, &nf, v);
+    advance(&w.c, 2);
+    assert!(w.scan().await.notes.iter().all(|n| n.root != root));
+    let told = std::iter::from_fn(|| rx.try_recv().ok());
+    let told: Vec<_> = told
+        .filter(|e| matches!(e, crate::Event::ZetherAnonNoteChanged { .. }))
+        .collect();
+    assert!(told.is_empty(), "a hidden set's: {told:?}");
+}

@@ -7,7 +7,8 @@
 //! `StateChanged` when another process moved it. No websockets. A watched Zether UA (a row of kind `0x0141`) also has each
 //! listed Zether token's confidential words read on the same schedule through the reading layer (spec §9.4, feature `zether`):
 //! the same fixed set every poll, nothing decrypted, `BalanceChanged` when the account's words moved (owner 2026-11-19, C2:
-//! only an account a keystore row names). UNAUDITED.
+//! only an account a keystore row names). On wasm32, where a proof holds the page's one thread, a preview of a decrypting
+//! operation pauses the watch from its start to the holder's act ([`Preview`]). UNAUDITED.
 use crate::op::{evm, final_block, state};
 use crate::vault::AccountRow;
 use crate::wallet::balances::id_word;
@@ -19,11 +20,73 @@ use scaas_rpc::evm::LOG_RANGE_MAX;
 use scaas_rpc::pool::ReadError;
 use scaas_rpc::Purpose;
 use std::collections::HashMap;
-use std::sync::atomic::Ordering::SeqCst;
-use std::sync::{Arc, PoisonError};
+use std::future::Future;
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::task::{Poll, Waker};
 
 /// `sdk.state`'s `rev` not read yet.
 pub(crate) const REV_UNSEEN: u64 = u64::MAX;
+
+/// The watch's pause for a preview of a decrypting operation (BCF-0006): on wasm32 a proof runs on the thread that drives the
+/// watch, so a read due during a successful preview would be late and one during a refused preview would not. There no
+/// read is issued from a preview's start to `submit` or [`Op::end_preview`](crate::Op::end_preview), whatever `prepare`
+/// answered: never ended by its return, by the prepared value's expiry or by a timer. Natively the proof runs off the
+/// executor and nothing pauses.
+pub(crate) struct Preview {
+    /// whether this target's watch pauses
+    #[cfg_attr(not(any(feature = "pqz", feature = "zether")), allow(dead_code))]
+    pub(crate) pauses: AtomicBool,
+    held: AtomicBool,
+    wake: Mutex<Option<Waker>>,
+}
+
+impl Default for Preview {
+    fn default() -> Preview {
+        Preview {
+            pauses: AtomicBool::new(cfg!(target_arch = "wasm32")),
+            held: AtomicBool::new(false),
+            wake: Mutex::default(),
+        }
+    }
+}
+
+impl Preview {
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    pub(crate) fn start(&self) {
+        self.held.store(self.pauses.load(SeqCst), SeqCst);
+    }
+    pub(crate) fn end(&self) {
+        self.held.store(false, SeqCst);
+        let w = self
+            .wake
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let Some(w) = w {
+            w.wake();
+        }
+    }
+    fn held(&self) -> bool {
+        self.held.load(SeqCst)
+    }
+    /// `f`, not driven while a preview holds the watch: a poll that a preview meets half way sends no further request.
+    async fn unheld<F: Future>(&self, f: F) -> F::Output {
+        let mut f = std::pin::pin!(f);
+        std::future::poll_fn(|cx| {
+            if self.held() {
+                *self.wake.lock().unwrap_or_else(PoisonError::into_inner) =
+                    Some(cx.waker().clone());
+                // ended between the two: read again
+                if self.held() {
+                    return Poll::Pending;
+                }
+            }
+            f.as_mut().poll(cx)
+        })
+        .await
+    }
+}
 
 /// The watched pairs and what the polls saw.
 #[derive(Default)]
@@ -270,8 +333,15 @@ fn start_loop(sdk: &Arc<Sdk>) {
             #[cfg(target_arch = "wasm32")]
             wasmtimer::tokio::sleep(std::time::Duration::from_millis(ms)).await;
             let Some(sdk) = weak.upgrade() else { return };
+            // the SDK is not held for as long as a preview is unanswered
+            if sdk.preview.held() {
+                continue;
+            }
             // a failed poll is read again at the next one
-            if matches!(sdk.poll().await, Err(SdkError::ProfileLocked)) {
+            if matches!(
+                sdk.preview.unheld(sdk.poll()).await,
+                Err(SdkError::ProfileLocked)
+            ) {
                 return;
             }
         }
@@ -281,3 +351,7 @@ fn start_loop(sdk: &Arc<Sdk>) {
     #[cfg(target_arch = "wasm32")]
     wasm_bindgen_futures::spawn_local(run);
 }
+
+#[cfg(all(test, feature = "zether-anon"))]
+#[path = "watch_tests.rs"]
+mod wasm_preview;

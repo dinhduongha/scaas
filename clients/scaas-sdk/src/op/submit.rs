@@ -406,6 +406,13 @@ impl Op {
         self.submit_with(prepared, quote, Signing::Key).await
     }
 
+    /// The holder's answer to a preview that is not sent (BCF-0006): cancelled, or refused by its `prepare`. An application
+    /// calls it after every `prepare` of a confidential operation that it does not submit, an error included: on wasm32 the
+    /// watch reads nothing from the start of such a `prepare` until this call or a `submit`. Nothing when no preview is open.
+    pub fn end_preview(&self) {
+        self.sdk.preview.end();
+    }
+
     /// [`Op::submit`] signed as `how` says.
     pub(crate) async fn submit_with(
         &self,
@@ -413,6 +420,7 @@ impl Op {
         quote: SubmitQuote,
         how: Signing,
     ) -> Result<String, SdkError> {
+        self.end_preview();
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
@@ -596,6 +604,11 @@ impl Op {
                     door,
                     pool: prepared.t.pool.get().cloned(),
                 };
+                #[cfg(feature = "zether-anon")]
+                if let Err(e) = crate::confidential::pool_deposit::keep(&sdk, &prepared).await {
+                    put_back(&sdk, &prepared);
+                    return Err(e);
+                }
                 // the write ahead: nothing signed has left the SDK yet (ruling A)
                 state::put(&sdk, &row).await?;
                 let op = row.op.clone();

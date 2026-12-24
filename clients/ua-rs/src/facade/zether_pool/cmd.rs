@@ -179,6 +179,7 @@ pub const POOL_COMMANDS: &[PoolCommand] = &[
     ),
     c("poolSignPaymentKemRecord", FREE, &["shown"]),
     c("zetherPoolLinkRead", FREE, &["words", "labels"]),
+    c("zetherPoolDepositRead", FREE, &["words"]),
     c("poolViewKeyImport", FREE, &["named", "kemRecords"]),
     // the handles' calls
     c("poolAddress", HANDLE, &["version", "k"]),
@@ -670,6 +671,15 @@ fn note_opening<'a>(v: &'a Value, b: &'a (Vec<u8>, Vec<u8>)) -> Result<NoteOpeni
         version: d.u64("version")?,
         entry: d.v("entry")?.as_str().ok_or(Error::Argument)?,
     })
+}
+
+/// An auditor copy as the commands name it.
+fn copy_json(c: super::link::LinkCredit) -> Value {
+    match c {
+        super::link::LinkCredit::Absent => json!("absent"),
+        super::link::LinkCredit::Value(w) => json!({"value": w}),
+        super::link::LinkCredit::AboveBound => json!("aboveBound"),
+    }
 }
 
 fn label_record(v: &Value) -> Result<LabelRecord> {
@@ -1471,12 +1481,12 @@ pub fn pool_call(cmd: &str, json: &[u8], h: &PoolHandles<'_>) -> Result<String> 
                 super::link::LinkLabel::Absent => json!("absent"),
                 super::link::LinkLabel::Present(l) => json!({"present": l.map(|w| hx(&w))}),
             };
-            let credit = match r.credit {
-                super::link::LinkCredit::Absent => json!("absent"),
-                super::link::LinkCredit::Value(w) => json!({"value": w}),
-                super::link::LinkCredit::AboveBound => json!("aboveBound"),
-            };
-            json!({"nf": hx(&r.nf), "link": link, "credit": credit})
+            json!({"nf": hx(&r.nf), "link": link, "credit": copy_json(r.credit)})
+        }
+        "zetherPoolDepositRead" => {
+            let key = h.zether.ok_or(Error::Argument)?;
+            let (label, copy) = key.pool_deposit_read(f.v("words")?)?;
+            json!({"label": hx(&label), "amount": copy_json(copy)})
         }
         // a handle, not JSON: `pool_view_import`
         _ => return Err(Error::Argument),

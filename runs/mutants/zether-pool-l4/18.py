@@ -18,8 +18,9 @@ TASKS["18"] = [
         [
             (
                 _D,
-                "            Ok(vec![gateway_of(sdk, &row.chain, source).await?])",
-                "            gateway_of(sdk, &row.chain, source).await?;\n"
+                "            let i = gateway_of(sdk, &row.chain, source, &token, &row.entry, (relayer, fee)).await?;\n"
+                "            Ok(vec![i])",
+                "            gateway_of(sdk, &row.chain, source, &token, &row.entry, (relayer, fee)).await?;\n"
                 "            Ok(announces(sdk, &row.chain, None).await?.into_iter().map(|(i, _)| i).collect())",
             )
         ],
@@ -95,7 +96,7 @@ TASKS["18"] = [
     (
         # an entry whose signed payee is another's taken
         "door-payee-unchecked",
-        [(_D, "if bound_relayer(e, m) != Some(door.relayer) {", "if bound_relayer(e, m).is_none() {")],
+        [(_D, "if !as_confirmed(e, m, door.relayer, door.fee) {", "if bound(e, m).is_none() {")],
         sdk_test(f"{_DT}::relayer_bound_entry_names_its_gateway", POOL),
         'right: "Argument"',
     ),
@@ -109,7 +110,7 @@ TASKS["18"] = [
     (
         # an entry whose gateway left the list written all the same (review finding 3)
         "door-gone-gateway-admitted",
-        [(_D, "            gateway_of(sdk, &chain, &door.source).await?;\n", "")],
+        [(_D, "            gateway_of(sdk, &chain, &door.source, &token, &entry, paid).await?;\n", "")],
         sdk_test(f"{_DT}::relayer_bound_entry_names_its_gateway", POOL),
         'right: "SubmitPathNone"',
     ),

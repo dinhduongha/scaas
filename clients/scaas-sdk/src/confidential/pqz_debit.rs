@@ -354,6 +354,7 @@ impl super::Confidential {
     }
 
     async fn pqz_debit(&self, mut d: Debit) -> Result<Arc<Prepared>, SdkError> {
+        self.sdk.preview.start();
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {

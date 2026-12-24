@@ -8,8 +8,8 @@
 //! exists from the prepare on, in this process alone, and leaves it at `submit`. After the facade call nothing is read
 //! (CLI-SDK-0010, BCF-0003): a hidden deposit's outcome shows in no request.
 //!
-//! What a payment to another owner needs later is kept sealed at the prepare: the outgoing opening and the paid request, by
-//! the label. A group UA's and an `msig`'s deposit wait for the custody calls: `Argument`. UNAUDITED.
+//! What a payment to another owner needs later, the outgoing opening and the paid request by the label, is sealed into the
+//! store at `submit`, before anything leaves ([`keep`]): a preview never sent keeps nothing (BCF-0005). A group UA's and an `msig`'s deposit wait for the custody calls: `Argument`. UNAUDITED.
 use super::pool::{json_bytes, spend, Door as _};
 use super::pool_gas::{PoolEntry, PoolFacts};
 use super::pool_notes::{keep_paid, Paid};
@@ -350,7 +350,6 @@ fn text<'v>(v: &'v Value, k: &str) -> Result<&'v str, SdkError> {
 /// What both deposits hand to [`finish`] once the facade answered.
 struct Built<'a> {
     at: &'a At<'a>,
-    set: &'a Arc<OpenSeed>,
     h: &'a ZetherPoolSpend,
     seed: &'a str,
     out: Value,
@@ -370,8 +369,33 @@ struct Built<'a> {
     door: Option<Door>,
 }
 
-/// The prepared operation over the facade's answer, offline; a payment's outgoing opening and request are kept first.
-async fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
+/// What neither the seed nor the chain gives again of a payment to another owner.
+pub(crate) struct Keep {
+    seed: String,
+    ua: W,
+    label: String,
+    /// the outgoing entry's name and sealed text
+    outgoing: Option<(String, String)>,
+    paid: Paid,
+}
+
+/// Seals what `p`'s payment needs later, at its `submit`; nothing for any other operation.
+pub(crate) async fn keep(sdk: &Arc<Sdk>, p: &Prepared) -> Result<(), SdkError> {
+    let Some(k) = p.t.keep.get() else {
+        return Ok(());
+    };
+    let chain = p.chain();
+    let at = At::of(sdk, &chain, &hex(&p.t.contract))?;
+    let (set, h) = spend(sdk, &k.seed, k.ua, at.chain_uid, at.token)?;
+    let shelf = at.shelf(&k.seed, &set, k.ua)?;
+    if let Some((name, entry)) = &k.outgoing {
+        put(&shelf, &Name::Outgoing(name.clone()), entry).await?;
+    }
+    keep_paid(&h, &shelf, &k.label, k.paid.clone()).await
+}
+
+/// The prepared operation over the facade's answer, offline.
+fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
     let hidden = b.door.is_some();
     let (name, taken): (_, &[&str]) = match hidden {
         true => (
@@ -400,30 +424,39 @@ async fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
         text(&b.out, "label")?.to_owned(),
         text(&b.out, "leaf")?.to_owned(),
     );
-    if let Some(request) = &b.request {
-        // what neither the seed nor the chain gives again, sealed before anything can leave
-        let shelf = b.at.shelf(b.seed, b.set, b.h.ua())?;
-        if let Some(o) = b.out.get("outgoing").filter(|o| !o.is_null()) {
-            let name = text(o, "leaf")?.trim_start_matches("0x").to_owned();
-            put(&shelf, &Name::Outgoing(name), text(o, "entry")?).await?;
+    let keep = match &b.request {
+        Some(request) => {
+            let salt = match hidden {
+                true => "/statement/transfer/salt",
+                false => "/salt",
+            };
+            let salt = message.pointer(salt).cloned().ok_or(SdkError::Internal)?;
+            let outgoing = match b.out.get("outgoing").filter(|o| !o.is_null()) {
+                Some(o) => Some((
+                    text(o, "leaf")?.trim_start_matches("0x").to_owned(),
+                    text(o, "entry")?.to_owned(),
+                )),
+                None => None,
+            };
+            Some(Keep {
+                seed: b.seed.to_owned(),
+                ua: b.h.ua(),
+                label: label.clone(),
+                outgoing,
+                paid: Paid {
+                    request: request.clone(),
+                    kem_pk_hash: text(request, "kemPkHash")?.to_owned(),
+                    from: json!({"deposit": {"v": b.value, "source": if hidden { 1 } else { 2 },
+                        "nonce": counter, "salt": salt}}),
+                    creator_memo: match b.terms.creator {
+                        true => Some(text(&v("/fields/delivery")?, "creatorMemo")?.to_owned()),
+                        false => None,
+                    },
+                },
+            })
         }
-        let salt = match hidden {
-            true => "/statement/transfer/salt",
-            false => "/salt",
-        };
-        let salt = message.pointer(salt).cloned().ok_or(SdkError::Internal)?;
-        let paid = Paid {
-            request: request.clone(),
-            kem_pk_hash: text(request, "kemPkHash")?.to_owned(),
-            from: json!({"deposit": {"v": b.value, "source": if hidden { 1 } else { 2 }, "nonce": counter,
-                "salt": salt}}),
-            creator_memo: match b.terms.creator {
-                true => Some(text(&v("/fields/delivery")?, "creatorMemo")?.to_owned()),
-                false => None,
-            },
-        };
-        keep_paid(b.h, &shelf, &label, paid).await?;
-    }
+        None => None,
+    };
     let mut review = b.review;
     review.push(field("label", &label, &label, Source::Derived));
     let signature = match hidden {
@@ -483,7 +516,9 @@ async fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
         from: b.from,
         until: b.until,
     };
-    let kept = p.t.gas_variants.set(variants).is_ok() && p.t.pool.set(row).is_ok();
+    let kept = p.t.gas_variants.set(variants).is_ok()
+        && p.t.pool.set(row).is_ok()
+        && keep.is_none_or(|k| p.t.keep.set(k).is_ok());
     kept.then_some(p).ok_or(SdkError::Internal)
 }
 
@@ -503,7 +538,7 @@ async fn deposit_public(
         return Err(SdkError::Argument);
     }
     let (ua, kind) = (by.ua, by.kind);
-    let (set, h) = spend(sdk, &r.seed, ua, at.chain_uid, at.token)?;
+    let (_, h) = spend(sdk, &r.seed, ua, at.chain_uid, at.token)?;
     let request = at
         .paying(r.payee.as_ref(), r.confirmed.as_ref(), r.dummy)
         .await?;
@@ -523,7 +558,6 @@ async fn deposit_public(
     let review = shown(&t, r.confirmed.as_ref(), false, r.dummy);
     finish(Built {
         at: &at,
-        set: &set,
         h: &h,
         seed: &r.seed,
         out: serde_json::from_str(&out).map_err(|_| SdkError::Internal)?,
@@ -540,7 +574,6 @@ async fn deposit_public(
         reads,
         door: None,
     })
-    .await
 }
 
 /// `v` without its null members: the facade takes an absent field, never a null one.
@@ -565,7 +598,7 @@ async fn deposit_hidden(
     super::pool_srs::ready()?;
     let (_, key) = super::handle(sdk, &r.seed, r.account)?;
     let (y, ua) = (key.y(), key.ua());
-    let (set, h) = spend(sdk, &r.seed, ua, at.chain_uid, at.token)?;
+    let (_, h) = spend(sdk, &r.seed, ua, at.chain_uid, at.token)?;
     // --- every read first (CLI-SDK-0010, BCF-0003): the same ones whatever the balance and whatever the proof answers ---
     let request = at
         .paying(r.payee.as_ref(), r.confirmed.as_ref(), r.dummy)
@@ -629,7 +662,6 @@ async fn deposit_hidden(
     };
     finish(Built {
         at: &at,
-        set: &set,
         h: &h,
         seed: &r.seed,
         out: serde_json::from_str(&out?).map_err(|_| SdkError::Internal)?,
@@ -646,7 +678,6 @@ async fn deposit_hidden(
         reads,
         door: Some(door),
     })
-    .await
 }
 
 /// Puts beside the account's `words` the balance they hold, searched for with the caller's bits, in the holder's own
@@ -761,6 +792,7 @@ impl super::Confidential {
         &self,
         req: ZetherAnonDepositHidden,
     ) -> Result<Arc<Prepared>, SdkError> {
+        self.sdk.preview.start();
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move { deposit_hidden(&sdk, req).await })

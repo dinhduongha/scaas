@@ -226,6 +226,11 @@ pub(crate) struct Shelf<'a> {
 }
 
 impl<'a> Shelf<'a> {
+    /// Whether these are a hidden set's: nothing of it leaves its session, no event either.
+    pub(crate) fn hidden(&self) -> bool {
+        self.hidden.is_some()
+    }
+
     /// The items of `scope` of the open set `set`, which `id` named. `WalletLocked`: it is no longer the set of that name.
     pub(crate) fn of(
         sdk: &'a Sdk,

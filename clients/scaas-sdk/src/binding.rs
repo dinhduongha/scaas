@@ -614,6 +614,10 @@ impl Op {
     pub fn bls_multi_pop_part_ok(&self, key_data: String, part: BlsMultiPart) -> bool {
         self.m.bls_multi_pop_part_ok(&key_data, &part)
     }
+    /// The holder's answer to a preview that is not sent, a refused `prepare` included (CLI-SDK-0040).
+    pub fn end_preview(&self) {
+        self.m.end_preview();
+    }
 }
 
 #[cfg(feature = "admin")]

@@ -14,7 +14,7 @@ TASKS["4"] = [
     ),
     (
         "read-latest-not-final",
-        [(_R, "(_, Kind::Final) => final_block(&chain_profile),", "(_, Kind::Final) => BlockChoice::Latest,")],
+        [(_R, "(_, Kind::Final | Kind::Audit) => final_block(&chain_profile),", "(_, Kind::Final | Kind::Audit) => BlockChoice::Latest,")],
         sdk_test(f"{_T4}::pool_reads_at_one_final_block", POOL),
         "a final read at the final block",
     ),

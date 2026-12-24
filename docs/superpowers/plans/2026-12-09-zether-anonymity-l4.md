@@ -3,7 +3,10 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** PLAN, not started (2026-12-09). The spec is SPECIFIED; nothing here is built.
+**Status:** partly BUILT on branch `zether-pool-l4-build` (2026-12-24): Tasks 1 to 21, 24 to 27 and 29 to 33 but for what waits.
+Waiting: Tasks 22 and 23 for the owner's default set of `validUntilBlock` offsets (open point 1), and with them Task 28, the
+withdraw rows of Tasks 25, 29 and 31, and Task 34; Task 15's close for the custody confirmation of the PQZ L3 round;
+Task 27's two auditor histories with a proved copy for the vectors' generator; Task 35 for CI and the owner.
 Reviewed: the Codex rounds of 2026-12-12 to 2026-12-16 with their re-reviews ended with no P0–P2; the fixes
 reached `dev` in PR #108. Every call, read, record
 and check this plan builds is **UNAUDITED** until an AI audit round covers it at its commit

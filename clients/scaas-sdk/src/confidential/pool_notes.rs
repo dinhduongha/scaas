@@ -30,8 +30,8 @@
 use super::pool::{on_handle, open_set, spend, Door};
 use super::pool_asp::{classify, parse, AspList, LabelState};
 use super::pool_read::{
-    accepts, asp_window_at_head, change_index, node_fault, version_key, Cursor, Pages, Reader,
-    Sources, TransferWords, Words, HIDDEN, RUN,
+    accepts, asp_window_at_head, change_index, node_fault, version_key, CreditWords, Cursor, Pages,
+    Reader, Sources, TransferWords, HIDDEN, RUN,
 };
 use super::pool_scan::{
     advance, credits as credits_of, fld, import, position, received, resend, roots, Ctx, Moved,
@@ -424,6 +424,34 @@ fn amount(v: &Value) -> ZetherAnonAmount {
 const CAPACITY: u64 = 1 << 32;
 
 /// A kept line's note under its pool's modes (ZAP-0078's states) in a tree of `leaves` leaves, as `tier` shows it.
+/// Whether the line's root is a note received as this account's.
+fn received_line(l: &Line) -> bool {
+    fld(&l.line, "outcome").get("received").is_some()
+        && (!l.creator || *fld(&l.line, "passed") != json!(false))
+}
+
+/// The changes of the received notes from the lines `before` a scan to those after it (ZAP-0078's events).
+fn changes(
+    before: &BTreeMap<u64, Line>,
+    after: &State,
+) -> Vec<(u64, crate::events::ZetherAnonNoteChange)> {
+    use crate::events::ZetherAnonNoteChange as C;
+    let known = after.revoked.iter().filter(|r| before.contains_key(r));
+    let mut out: Vec<_> = known.map(|r| (*r, C::Revoked)).collect();
+    for (root, l) in after.lines.iter().filter(|(_, l)| received_line(l)) {
+        let was = before.get(root);
+        if was.is_none() {
+            out.push((*root, C::Received));
+        }
+        let live = fld(&l.line, "end").get("live").is_some();
+        let excluded = |l: &Line| l.label == LabelState::Excluded;
+        if live && excluded(l) && !was.is_some_and(excluded) {
+            out.push((*root, C::Excluded));
+        }
+    }
+    out
+}
+
 fn note(tier: Tier, l: &Line, leaves: u64) -> ZetherAnonNote {
     use ZetherAnonNoteState as S;
     let creator = l.creator;
@@ -582,11 +610,64 @@ fn opening_leaf(o: &Value) -> Option<u64> {
     hex_of::<8>(s).ok().map(u64::from_be_bytes)
 }
 
-fn words_json(w: &Words) -> Value {
+pub(super) fn words_json<'a>(w: impl IntoIterator<Item = &'a (W, W)>) -> Value {
     let x = crate::text::hex;
-    w.iter()
+    w.into_iter()
         .map(|(s, v)| json!({"slot": x(s), "word": x(v)}))
         .collect()
+}
+
+/// A words request's location (zether-prover `state`) for the reader `ua` of the pages `p`, with the device's `(tableBits,
+/// boundBits)`.
+pub(super) fn location(
+    chain_id: u64,
+    chain_uid: &W,
+    token: &[u8; 20],
+    ua: &W,
+    p: &Pages,
+    (table, bound): (Option<u32>, Option<u32>),
+) -> Result<Value, SdkError> {
+    let x = |b: &[u8]| crate::text::hex(b);
+    let mut v = json!({"family": "evm", "chainId": chain_id, "chainUid": x(chain_uid), "token": x(token),
+        "block": p.block, "psid": x(&p.psid), "ua": x(ua)});
+    for (k, b) in [("tableBits", table), ("boundBits", bound)] {
+        if let Some(b) = b {
+            super::set(&mut v, k, json!(b))?;
+        }
+    }
+    Ok(v)
+}
+
+/// A hidden deposit's transfer in the words request `v`, on a token whose modes word is `modes`.
+pub(super) fn transfer_words(v: &mut Value, t: &TransferWords, modes: &W) -> Result<(), SdkError> {
+    let x = |b: &[u8]| crate::text::hex(b);
+    for (k, f) in [
+        ("entryWords", words_json(&t.entry)),
+        ("entryPtr", json!(x(&t.ptr))),
+        ("modes", json!(x(modes))),
+        ("entryAuditorEpoch", json!(x(&t.epoch))),
+        ("auditorKeyWords", words_json(&t.key)),
+    ] {
+        super::set(v, k, f)?;
+    }
+    if let Some((code, memo)) = &t.blob {
+        let blob = json!({"address": x(&t.ptr[12..]), "code": x(code)});
+        super::set(v, "blob", blob)?;
+        super::set(v, "memoWords", words_json(memo))?;
+    }
+    Ok(())
+}
+
+/// A spend's credit in the words request `v`.
+pub(super) fn credit_words(v: &mut Value, c: &CreditWords) -> Result<(), SdkError> {
+    let x = |b: &[u8]| crate::text::hex(b);
+    let words = std::iter::once(&c.head).chain(&c.record);
+    super::set(v, "creditWords", words_json(words))?;
+    if let Some(code) = &c.blob {
+        let blob = json!({"address": x(&c.head.1[12..]), "code": x(code)});
+        super::set(v, "blob", blob)?;
+    }
+    Ok(())
 }
 
 /// The most own transfers a label's counter is looked for under.
@@ -609,16 +690,8 @@ fn account_words(
     p: &Pages,
 ) -> Result<(Vec<(u64, Value)>, Credits), SdkError> {
     let x = |b: &[u8]| crate::text::hex(b);
-    let location = || {
-        let mut v = json!({"family": "evm", "chainId": chain_id, "chainUid": x(chain_uid), "token": x(token),
-            "block": p.block, "psid": x(&p.psid), "ua": x(ua)});
-        for (k, b) in [("tableBits", r.table_bits), ("boundBits", r.bound_bits)] {
-            if let Some(b) = b {
-                super::set(&mut v, k, json!(b))?;
-            }
-        }
-        Ok::<_, SdkError>(v)
-    };
+    let bits = (r.table_bits, r.bound_bits);
+    let location = || location(chain_id, chain_uid, token, ua, p, bits);
     let mut own: BTreeMap<W, (u64, &TransferWords)> = p
         .deposits
         .iter()
@@ -637,22 +710,9 @@ fn account_words(
             continue;
         };
         let mut v = location()?;
-        for (k, f) in [
-            ("fromUA", json!(x(ua))),
-            ("sendCounter", json!(n)),
-            ("entryWords", words_json(&t.entry)),
-            ("entryPtr", json!(x(&t.ptr))),
-            ("modes", json!(x(&p.zether_modes))),
-            ("entryAuditorEpoch", json!(x(&t.epoch))),
-            ("auditorKeyWords", words_json(&t.key)),
-        ] {
-            super::set(&mut v, k, f)?;
-        }
-        if let Some((code, memo)) = &t.blob {
-            let blob = json!({"address": x(&t.ptr[12..]), "code": x(code)});
-            super::set(&mut v, "blob", blob)?;
-            super::set(&mut v, "memoWords", words_json(memo))?;
-        }
+        super::set(&mut v, "fromUA", json!(x(ua)))?;
+        super::set(&mut v, "sendCounter", json!(n))?;
+        transfer_words(&mut v, t, &p.zether_modes)?;
         transfers.push((leaf, v));
     }
     if !own.is_empty() {
@@ -664,13 +724,8 @@ fn account_words(
             continue;
         };
         let mut v = location()?;
-        let words: Words = std::iter::once(c.head).chain(c.record.clone()).collect();
         super::set(&mut v, "nf", json!(x(&s.nf)))?;
-        super::set(&mut v, "creditWords", words_json(&words))?;
-        if let Some(code) = &c.blob {
-            let blob = json!({"address": x(&c.head.1[12..]), "code": x(code)});
-            super::set(&mut v, "blob", blob)?;
-        }
+        credit_words(&mut v, c)?;
         credits.push((i, v));
     }
     Ok((transfers, credits))
@@ -734,6 +789,8 @@ struct State {
     gone: BTreeSet<Name>,
     /// each live nullifier not yet compared up to the read's spend count: its line, and the ordinal it is compared from
     open: BTreeMap<W, (u64, u64)>,
+    /// the received lines a ragequit ended in this scan
+    revoked: Vec<u64>,
 }
 
 impl State {
@@ -745,6 +802,7 @@ impl State {
             written: BTreeSet::new(),
             gone: BTreeSet::new(),
             open: BTreeMap::new(),
+            revoked: vec![],
         }
     }
 
@@ -962,6 +1020,9 @@ impl State {
         if fld(&m.line, "end") == "ragequit" {
             // no live note is left: nothing of the line is shown, and its delivery record gives the entry again
             // ponytail: an imported root entry stays (never deleted), so each later scan finds the line and ends it anew
+            if self.lines.get(&root).is_some_and(received_line) {
+                self.revoked.push(root);
+            }
             self.end_line(root);
             self.remove(Name::Entry {
                 root,
@@ -1954,6 +2015,17 @@ async fn attempt<H: Door>(
         },
     )
     .await?;
+    if !at.hidden() {
+        for (root, change) in changes(&before, &st) {
+            sdk.emit(crate::Event::ZetherAnonNoteChanged {
+                account: crate::text::hex(ua),
+                chain: r.chain.clone(),
+                token: crate::text::hex(token),
+                root,
+                change,
+            });
+        }
+    }
     let notes = ZetherAnonNotes {
         block: Some(p.block),
         paused_until: p.paused_until,

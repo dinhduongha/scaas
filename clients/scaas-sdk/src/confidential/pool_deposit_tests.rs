@@ -304,8 +304,8 @@ async fn public_deposit_by_a_native_key() {
 }
 
 /// A payment on a request handed off chain (ZAP-0055, ZAP-0056): the confirmation shows the request's key hash and `k`; no
-/// request names the payee; the payee's scan finds the note; the payer resends its opening from what was kept sealed at the
-/// prepare.
+/// request names the payee; the payee's scan finds the note; the payer resends its opening from what was kept sealed at its
+/// submit.
 #[tokio::test(flavor = "multi_thread")]
 async fn confirmation_shows_the_request_kem_hash_and_k() {
     let d = D::new("lineage_bundle", "final").await;
@@ -637,10 +637,14 @@ async fn hidden_deposit_pays_the_confirmed_door() {
     assert_eq!(line(&p, "fee").as_deref(), Some("5"));
     assert_eq!(line(&p, "auditor").as_deref(), Some("include"));
     assert_eq!(line(&p, "request.amount").as_deref(), Some("100"));
+    // the review's quote asks nobody
+    forget(&d.r.c);
+    forget(&d.g);
+    let q = d.r.s.op().quote(p.clone(), SubmitPath::Gateway).await;
+    q.unwrap();
+    assert_eq!((log(&d.r.c).len(), log(&d.g).len()), (0, 0));
     let op = d.send(&p).await;
     assert_eq!(d.posts(), 1);
-    let q = d.r.s.op().quote(p.clone(), SubmitPath::Gateway).await;
-    drop(q);
     d.land(&p, None);
     assert!(matches!(d.state(&op).await, OpState::Landed { .. }));
 }
@@ -672,4 +676,49 @@ async fn hidden_deposit_requests_equal_for_every_outcome() {
     assert!(!traces[0].is_empty());
     assert_eq!(traces[0], traces[1]);
     assert_eq!(traces[0], traces[2]);
+}
+
+/// BCF-0005 at the SDK: a deposit previewed and never sent leaves the store as it was, no row and no sealed record; the same
+/// payment submitted leaves both (the control).
+#[tokio::test(flavor = "multi_thread")]
+async fn cancelled_pool_preview_leaves_nothing() {
+    super::super::pool_srs::load_for_tests();
+    let d = D::new("lineage_bundle", "final").await;
+    zether_account(&d, 1000, 1);
+    let (_, h) = d.payee();
+    let q = d.paying(42, d.request(&h, 3)).await;
+    let of = hidden(&d, 100).await;
+    let of = ZetherAnonDepositHidden {
+        payee: q.payee.clone(),
+        confirmed: q.confirmed.clone(),
+        ..of
+    };
+    let api = d.r.api();
+    let uas = [d.r.ua, w(&d.zether_scan().ua)];
+    let was = held(&d, &uas).await;
+    let a = api.zether_anon_deposit_public(q).await.unwrap();
+    let b = api.zether_anon_deposit_hidden(of).await.unwrap();
+    let op = d.r.s.op();
+    op.quote(b.clone(), SubmitPath::Gateway).await.unwrap();
+    op.end_preview();
+    assert_eq!(held(&d, &uas).await, was);
+    assert_eq!(was, (vec![None, None], 0));
+    d.send(&a).await;
+    d.send(&b).await;
+    // the outgoing entry and the paid request of each, a write each
+    assert_eq!(held(&d, &uas).await, (vec![Some(2), Some(2)], 2));
+}
+
+/// The writes of the pool's items of each UA, and the rows of `sdk.state`.
+async fn held(d: &D, uas: &[W]) -> (Vec<Option<u64>>, usize) {
+    let at = At::of(&d.r.s, "local", &d.r.token).unwrap();
+    let set = crate::confidential::pool::open_set(&d.r.s, &d.r.seed).unwrap();
+    let mut out = vec![];
+    for ua in uas {
+        let shelf = at.shelf(&d.r.seed, &set, *ua).unwrap();
+        let kept = crate::confidential::pool_store::stored(&shelf).await;
+        out.push(kept.unwrap().base);
+    }
+    let rows = crate::op::state::rows(&d.r.s).await.unwrap();
+    (out, rows.len())
 }

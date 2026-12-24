@@ -419,6 +419,7 @@ impl super::Confidential {
         &self,
         req: ZetherAnonRagequit,
     ) -> Result<Arc<Prepared>, SdkError> {
+        self.sdk.preview.start();
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move { ragequit(&sdk, req).await })
@@ -432,6 +433,7 @@ impl super::Confidential {
         &self,
         req: ZetherAnonRagequitProve,
     ) -> Result<ZetherAnonRagequitHandoff, SdkError> {
+        self.sdk.preview.start();
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move { ragequit_prove(&sdk, req).await })

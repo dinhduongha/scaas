@@ -169,7 +169,10 @@ impl R {
             authenticator: None,
             rp_id: None,
             runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
-            limits: Limits::default(),
+            limits: Limits {
+                watch_poll_ms: 20,
+                ..Limits::default()
+            },
             clock: None,
             gas_tables: vec![],
         };
