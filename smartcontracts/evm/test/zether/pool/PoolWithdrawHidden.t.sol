@@ -92,6 +92,23 @@ contract PoolWithdrawHiddenTest is PoolHiddenBase {
         _eq(none.cW, IZetherToken.G1(0, 0, 0, 0), "no record for an unspent nf");
     }
 
+    /// ABS-0009: the hidden-amount withdraw (its credit's auditor copy; row 4 with the link too) and the public deposit read no
+    /// word of the list or of an assignment.
+    function test_listAndAssignments_notRead() public {
+        bytes32[] memory uas = new bytes32[](2);
+        (uas[0], uas[1]) = (ZetherTypes.UA.unwrap(alice.ua), MetaTxLib.pad(dAddr));
+        for (uint256 i; i < 2; ++i) {
+            HRow memory r = _hrow(i * 4);
+            _assignAll(r.t, uas);
+            vm.record();
+            _send(r);
+            _noListRead(r.t, uas);
+            vm.record();
+            _deposit(r.t, 0xF00 + i);
+            _noListRead(r.t, uas);
+        }
+    }
+
     /// Row 4: the auditor link on (circuit 9): the proof takes `cCpW` then `link.cCp`, both Σ links and both PoKs hold;
     /// the link record and the credit record (`COMPACT`) read back.
     function test_linkedHiddenWithdraw() public {

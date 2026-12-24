@@ -105,6 +105,18 @@ contract PoolDepositHiddenTest is PoolEntryBase {
         assertEq(IZetherPool(r.t).poolDeliveryCount(), 0, "a self-deposit stores no delivery");
     }
 
+    /// ABS-0009: the deposit's transfer leg, on the paths of a named payment, reads no word of the list or of an assignment.
+    function test_listAndAssignments_notRead() public {
+        Row memory r = _row(0);
+        bytes32[] memory uas = new bytes32[](1);
+        uas[0] = ZetherTypes.UA.unwrap(r.c.from.ua);
+        _assignAll(r.t, uas);
+        vm.record();
+        _send(r);
+        _noListRead(r.t, uas);
+        assertEq(NormalZetherToken(r.t).entryAuditorUA(r.entryRef), 0, "the shared auditor's entry");
+    }
+
     /// A counter as debits of any kind leave it: above 2^32, its eight bytes all different, not the number of the sender's
     /// hidden deposits (none before it).
     uint64 constant FAR = 0x0102030405060708;

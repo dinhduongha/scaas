@@ -12,6 +12,7 @@ import {WrappedZetherToken} from "../../../../src/zether/WrappedZetherToken.sol"
 import {NormalZetherRegulatedToken} from "../../../../src/regulated/NormalZetherRegulatedToken.sol";
 import {WrappedZetherRegulatedToken} from "../../../../src/regulated/WrappedZetherRegulatedToken.sol";
 import {ZetherDisclosure} from "../../../../src/zether/ZetherDisclosure.sol";
+import {ZetherTypes} from "../../../../src/zether/ZetherTypes.sol";
 import {ZetherStatements} from "../../../../src/zether/ZetherStatements.sol";
 import {Catalogue, regArgs} from "../../../helpers/Catalogue.sol";
 import {EnvKit} from "../../../helpers/EnvKit.sol";
@@ -189,5 +190,47 @@ abstract contract PoolFixture is ZetherFixture {
         return abi.encodeCall(
             router.mtxCreateToken, (e, address(factory), IOpenFactory.TokenKind(k), version, initArgs, salt, a)
         );
+    }
+
+    // ------------------------------------------------------------------ ABS-0009: the shared auditor alone
+
+    uint256 private constant ZETHER_NS = 0xd1eef6cbeb7b383e0a92b3cb723053d5c39c76707d89da6b14ff91b83198ce00;
+    uint32 private constant ASSIGNED_GROUP = 7;
+    /// A list auditor that is nobody's shared one.
+    bytes32 internal constant LISTED = bytes32(uint256(0xAD17));
+
+    /// Every UA of `uas` has `LISTED` for its own auditor and for its group's, and `LISTED` is in force. Written to the slots:
+    /// the rows' tokens are bound by their proofs, most without bit 32.
+    function _assignAll(address t, bytes32[] memory uas) internal {
+        vm.store(t, _zslot(LISTED, 20), bytes32(uint256(1))); // enabled, eta 0
+        vm.store(t, _zslot(bytes32(uint256(ASSIGNED_GROUP)), 23), LISTED);
+        for (uint256 i; i < uas.length; ++i) {
+            vm.store(t, _zslot(uas[i], 21), LISTED);
+            vm.store(t, _zslot(uas[i], 22), bytes32(uint256(ASSIGNED_GROUP)));
+        }
+        for (uint256 i; i < uas.length; ++i) {
+            (uint8 level, bytes32 a) = NormalZetherToken(t).auditorOf(uas[i]);
+            assertTrue(level == 2 && a == LISTED, "the control: the assignment stands");
+        }
+    }
+
+    /// Since `vm.record()` no word of the list (`LISTED`'s and the shared auditor's) or of an assignment of `uas` was read.
+    function _noListRead(address t, bytes32[] memory uas) internal {
+        (bytes32[] memory reads,) = vm.accesses(t);
+        assertGt(reads.length, 0, "recorded");
+        bytes memory key = NormalZetherToken(t).auditorKey();
+        bytes32 shared = key.length == 0 ? bytes32(0) : ZetherTypes.UA.unwrap(ZetherTypes.toUA(key));
+        for (uint256 i; i < reads.length; ++i) {
+            bool hit = reads[i] == _zslot(LISTED, 20) || reads[i] == _zslot(shared, 20)
+                || reads[i] == _zslot(bytes32(uint256(ASSIGNED_GROUP)), 23);
+            for (uint256 j; j < uas.length; ++j) {
+                hit = hit || reads[i] == _zslot(uas[j], 21) || reads[i] == _zslot(uas[j], 22);
+            }
+            assertFalse(hit, "a list or assignment word read");
+        }
+    }
+
+    function _zslot(bytes32 key, uint256 field) private pure returns (bytes32) {
+        return keccak256(abi.encode(key, ZETHER_NS + field));
     }
 }

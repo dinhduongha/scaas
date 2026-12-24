@@ -216,6 +216,25 @@ contract PoolRagequitTest is PoolRagequitBase {
         _record(h.t, h.nullifier, V);
     }
 
+    /// ABS-0009: the ragequit of either source reads no word of the list or of an assignment.
+    function test_listAndAssignments_notRead() public {
+        bytes32[] memory uas = new bytes32[](2);
+        (uas[0], uas[1]) = (ZetherTypes.UA.unwrap(alice.ua), MetaTxLib.pad(dAddr));
+        Rq memory r = _row(0);
+        _assignAll(r.t, uas);
+        vm.record();
+        _send(r);
+        _noListRead(r.t, uas);
+        Rq memory h = _row(2);
+        vm.store(h.t, _depositSlot(h.label, 0), uas[0]);
+        bytes32 w2 = vm.load(h.t, _depositSlot(h.label, 2));
+        vm.store(h.t, _depositSlot(h.label, 2), bytes32((uint256(w2) & ~(uint256(0xff) << 64)) | (uint256(1) << 64)));
+        _signAlice(h);
+        vm.record();
+        _send(h);
+        _noListRead(h.t, uas);
+    }
+
     /// Row 1: the change note of withdraw row 0, at its spend's `changeIndex` (4), not the record's `leafIndex` (0).
     function test_changeNoteRagequit() public {
         _withdraw(0);

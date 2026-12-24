@@ -156,9 +156,10 @@ library ZetherLib {
     }
 
     /// @notice The token's immutables a call needs, and the statement's binding: `(ZTX_V1_DIRECT, 0)` for a direct
-    ///         call, `(ZTX_V1_RELAYED, binding)` inside a merged signed entry or `mtxExecute` (the UA envelope's binding,
-    ///         CTR-ZTH-0051, R35) or `executeMetaTransaction` (the address one, CTR-ZTH-0006), `(ZTX_V1_DIRECT, unwrapBinding)`
-    ///         for a direct `mtxUnshieldUnwrap`.
+    ///         call (a payment with its auditor copy puts `auditorBinding` there, ABS-0011), `(ZTX_V1_RELAYED, binding)`
+    ///         inside a merged signed entry or `mtxExecute` (the UA envelope's binding, CTR-ZTH-0051, R35) or
+    ///         `executeMetaTransaction` (the address one, CTR-ZTH-0006), `(ZTX_V1_DIRECT, unwrapBinding)` for a direct
+    ///         `mtxUnshieldUnwrap`.
     struct Env {
         address registry;
         bytes32 chainUid;
@@ -1329,9 +1330,10 @@ library ZetherLib {
     }
 
     /// @dev `_auditorPoint` of a payment that names its auditor (ABS-0001, ABS-0015). The copy off: both fields 0
-    ///      (`AuditorForbidden`), the binding as given. On: the statement's key is the named auditor's, a known flag, and on a
-    ///      direct call the binding is the two fields' digest (ABS-0011), so the proof binds what no envelope does. Before the
-    ///      header is built.
+    ///      (`AuditorForbidden`; on a landing `select` and `requireAssigned` ran first, so a UA off the list answers
+    ///      `AuditorNotListed` and a listed one that fails its flag `AuditorNotAssigned`), the binding as given. On: the
+    ///      statement's key is the named auditor's, a known flag, and on a direct call the binding is the two fields' digest
+    ///      (ABS-0011), so the proof binds what no envelope does. Before the header is built.
     function _auditorOn(Ctx memory c, uint256 nOff, uint256 m, bytes32 auditorUA, uint8 auditorCheck)
         internal
         pure

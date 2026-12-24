@@ -169,6 +169,21 @@ contract PoolWithdrawTaxTest is PoolTaxTestBase {
         assertEq(z.balanceOf(MetaTxLib.SHIELD_POOL), z.totalShielded() * SCALE, "backed");
     }
 
+    /// ABS-0009: the taxed payment (circuit 8; circuit 15 with the auditor link) reads no word of the list or of an assignment
+    /// of its parties.
+    function test_listAndAssignments_notRead() public {
+        string[2] memory names = ["t2_d_payee", "dear"];
+        bytes32[] memory uas = new bytes32[](3);
+        (uas[0], uas[1], uas[2]) = (_id(bob), _id(taxU), _id(dave));
+        for (uint256 i; i < 2; ++i) {
+            TCall memory c = _ready(names[i]);
+            _assignAll(c.t, uas);
+            vm.record();
+            _pay(c);
+            _noListRead(c.t, uas);
+        }
+    }
+
     /// The change note of a taxed payment is spent by the next one.
     function test_changeNote_spent() public {
         _pay(_ready("t1"));

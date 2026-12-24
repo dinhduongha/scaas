@@ -1,11 +1,24 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-import {ZetherFixture} from "./helpers/ZetherFixture.sol";
+import {
+    ZetherNamedBase,
+    singleJson,
+    multiJson,
+    typedDigest,
+    F_PAY,
+    T_G1,
+    T_LEG,
+    T_MULTI,
+    T_SINGLE
+} from "./ZetherTyped.t.sol";
 import {ZetherKeys} from "./helpers/ZetherKeys.sol";
 import {NormalZetherToken} from "../../src/zether/NormalZetherToken.sol";
 import {IZetherToken} from "../../src/zether/IZetherToken.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
+import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
+import {IUALedger} from "../../src/metatx/IUALedger.sol";
+import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {IConfidentialToken} from "../../src/confidential/IConfidentialToken.sol";
 import {IGovernance} from "../../src/governance/IGovernance.sol";
 import {IAdmin} from "../../src/governance/IAdmin.sol";
@@ -18,7 +31,7 @@ import {nid} from "../helpers/Ids.sol";
 /// `ZetherTax.t.sol`, the pool's in `pool/PoolAuditorLink.t.sol`, the router's in `GovRouterAuditor.t.sol`): the list, its
 /// assignments, a payment's named auditor and flag at the landing, and the record. Each refusal has a control and changes one
 /// thing. UNAUDITED.
-contract ZetherAuditorListTest is ZetherFixture {
+contract ZetherAuditorListTest is ZetherNamedBase {
     uint8 internal constant BIT = 32;
     uint256 internal constant X_B = 0xB0D1E5;
     uint256 internal constant X_C = 0xC0D1E5;
@@ -394,6 +407,92 @@ contract ZetherAuditorListTest is ZetherFixture {
         _record(tok.mtxConfidentialTransferCompact(t, uaB, 1, proof), uaB, 1 << 32, X_B);
     }
 
+    /// The mirror: the first leg's recipient is the one with another auditor.
+    function test_multi_flag2_firstLeg() public {
+        _go(0, true);
+        _enrol(X_B);
+        _own(c, uaB);
+        _nameAuditor(X_B, 2);
+        (IZetherToken.ZetherMulti memory t, bytes memory proof) = _two(0, ZetherTypes.TransferMode.BUNDLE);
+        vm.expectRevert(_notAssigned(uaB, uaA));
+        tok.mtxConfidentialTransfer(t, uaB, 2, proof);
+        _own(b, uaB);
+        _record(tok.mtxConfidentialTransfer(t, uaB, 2, proof), uaB, 2 << 32, X_B);
+    }
+
+    /// Relayed under flag 1, each form: the signed flag is the one the call runs with. The sender's auditor is another one:
+    /// refused; assigned, the same bytes land and the entry records the flag.
+    function test_relayed_flag1_single() public {
+        _go(0, true);
+        _enrol(X_B);
+        _nameAuditor(X_B, 1);
+        MetaTxLib.UAEnvelope memory e = _uaEnv(a, 0, 0);
+        Tx memory x = _proveTransfer(tok, alice, bob, 10, BAL, _none(), _uaBindingOf(tok, e));
+        IZetherToken.ZetherSingle memory t = _zSingle(x.payload, _none());
+        IUARegistry.UASig memory sig = _paySig(
+            "UAZetherTransferSingle",
+            "ZetherSingle",
+            string.concat(",", T_G1, ",", T_SINGLE),
+            _msg(a, _payMsg(singleJson(t), uaB, 1, x.proof), e)
+        );
+        vm.expectRevert(_notAssigned(uaB, uaA));
+        tok.mtxConfidentialTransferSingle(e, t, uaB, 1, x.proof, sig);
+        _own(a, uaB);
+        _record(tok.mtxConfidentialTransferSingle(e, t, uaB, 1, x.proof, sig), uaB, 1 << 32, X_B);
+    }
+
+    function test_relayed_flag1_multi() public {
+        _relayedMulti("UAZetherTransfer", ZetherTypes.TransferMode.BUNDLE);
+    }
+
+    function test_relayed_flag1_compact() public {
+        _relayedMulti("UAZetherTransferCompact", ZetherTypes.TransferMode.HASH);
+    }
+
+    function _relayedMulti(string memory primary, ZetherTypes.TransferMode mode) internal {
+        _go(0, true);
+        _enrol(X_B);
+        _nameAuditor(X_B, 1);
+        MetaTxLib.UAEnvelope memory e = _uaEnv(a, 0, 0);
+        User[] memory to = new User[](2);
+        (to[0], to[1]) = (bob, carol);
+        uint256[] memory vs = new uint256[](2);
+        (vs[0], vs[1]) = (4, 6);
+        Tx memory x = _proveMulti(tok, alice, to, vs, BAL, _none(), mode, _uaBindingOf(tok, e));
+        IZetherToken.ZetherMulti memory t = _zMulti(x.payload, _none());
+        IUARegistry.UASig memory sig = _paySig(
+            primary,
+            "ZetherMulti",
+            string.concat(",", T_G1, ",", T_LEG, ",", T_MULTI),
+            _msg(a, _payMsg(multiJson(t), uaB, 1, x.proof), e)
+        );
+        vm.expectRevert(_notAssigned(uaB, uaA));
+        _sendMulti(e, t, x.proof, sig, mode);
+        _own(a, uaB);
+        _record(_sendMulti(e, t, x.proof, sig, mode), uaB, 1 << 32, X_B);
+    }
+
+    function _sendMulti(
+        MetaTxLib.UAEnvelope memory e,
+        IZetherToken.ZetherMulti memory t,
+        bytes memory proof,
+        IUARegistry.UASig memory sig,
+        ZetherTypes.TransferMode mode
+    ) internal returns (bytes32) {
+        if (mode == ZetherTypes.TransferMode.HASH) {
+            return tok.mtxConfidentialTransferCompact(e, t, uaB, 1, proof, sig);
+        }
+        return tok.mtxConfidentialTransfer(e, t, uaB, 1, proof, sig);
+    }
+
+    function _paySig(string memory primary, string memory arg, string memory nested, string memory message)
+        internal
+        view
+        returns (IUARegistry.UASig memory)
+    {
+        return _uaAuth(alice, typedDigest(address(tok), primary, _fields(true, arg, F_PAY), nested, message));
+    }
+
     // ------------------------------------------------------------------ the bound fields (ABS-0011; test 5)
 
     /// A copied direct call with another flag or another auditor passes the token's checks and fails its proof.
@@ -421,6 +520,30 @@ contract ZetherAuditorListTest is ZetherFixture {
         assertEq(_zWord(st, 192), 0);
         bytes32 ref = _pay(0);
         _record(ref, 0, 0, X_AUD);
+    }
+
+    /// The statement views name only what the landing would take: an auditor not enrolled, one before its `eta` and a disabled
+    /// one are refused; the control in force.
+    function test_statementViews_unlisted_refused() public {
+        _go(1 days, true);
+        _nameAuditor(X_B, 0);
+        IZetherToken.ZetherSingle memory t = _zSingle(_bare().payload, _none());
+        IZetherToken.ZetherMulti memory m = _zMulti(_bareTwo(), _none());
+        _viewsRefuse(t, m);
+        _enrol(X_B);
+        _viewsRefuse(t, m);
+        vm.warp(block.timestamp + 1 days);
+        stm.transferStatementSingle(address(tok), t, uaB, 0, 0);
+        stm.transferStatement(address(tok), m, ZetherTypes.TransferMode.BUNDLE, uaB, 0, 0);
+        _disable(uaB);
+        _viewsRefuse(t, m);
+    }
+
+    function _viewsRefuse(IZetherToken.ZetherSingle memory t, IZetherToken.ZetherMulti memory m) internal {
+        vm.expectRevert(_notListed(uaB));
+        stm.transferStatementSingle(address(tok), t, uaB, 0, 0);
+        vm.expectRevert(_notListed(uaB));
+        stm.transferStatement(address(tok), m, ZetherTypes.TransferMode.BUNDLE, uaB, 0, 0);
     }
 
     /// Without the copy each field is refused when it is not 0; with it a flag above 2 is.
@@ -693,6 +816,28 @@ contract ZetherAuditorListTest is ZetherFixture {
         (bool ok, bytes memory ret) = address(tok).call(data);
         assertEq(ok, err.length == 0, "outcome");
         assertEq(ret, err, "the named refusal");
+    }
+
+    /// `ZetherAuditorLib._holder` reads `msg.sender` where the token reads `_msgSender()`: equal while no setter of bit 32 runs
+    /// as a self-call. No setter is on the token's allow-list, though its holder signs; the token itself holds no role.
+    function test_authority_noSetterByRelay() public {
+        _go(0, true);
+        IGovernance(address(tok)).grantRole(BIT, a, uid); // alice's UA, which can sign an envelope
+        _enrol(X_C);
+        bytes[6] memory six = _calls(uid);
+        bytes[7] memory d;
+        for (uint256 i; i < 6; ++i) {
+            d[i] = six[i];
+        }
+        d[6] = abi.encodeCall(tok.setAuditorKey, (ZetherKeys.pub(X_B, bls), 1, _auditorPop(tok, X_B, 1), uid));
+        for (uint256 i; i < 7; ++i) {
+            MetaTxLib.UAMetaTransaction memory m;
+            (m.from, m.data, m.validUntil) = (a, d[i], block.timestamp + 300);
+            IUARegistry.UASig memory sig = _uaAuth(alice, tok.mtxDigest(m));
+            vm.expectRevert(abi.encodeWithSelector(IUALedger.MetaTxUnknownOp.selector, bytes4(d[i])));
+            tok.mtxExecute(m, sig);
+            _raw(address(tok), d[i], abi.encodeWithSelector(IGovernance.MissingRole.selector, BIT, nid(address(tok))));
+        }
     }
 
     /// Each call is one use of a limited grant.

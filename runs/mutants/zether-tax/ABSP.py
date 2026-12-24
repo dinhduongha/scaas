@@ -41,8 +41,14 @@ TASKS["ABSP"] = [
     ),
     (
         "words-payment-without-a-name",
-        [(STATE, 'get(v, "auditorUA")?;', "")],
+        [(STATE, 'opt_fixed::<32>(v, "auditorUA")? == [0; 32]', "false")],
         zp(STATE_T, "a_debit_with_the_copy_names_its_auditor"),
+        "FAILED",
+    ),
+    (
+        "nameless-copy-accepted",  # ZT2-01: a key beside the UA 0
+        [(API, "if a.ua != ua_of::<C>(y_aud) {", "if a.ua != [0; 32] && a.ua != ua_of::<C>(y_aud) {")],
+        zp(NAMED_T, "an_auditor_the_token_would_refuse_is_refused_first"),
         "FAILED",
     ),
 ]

@@ -240,7 +240,8 @@ interface IZetherToken is IConfidentialToken {
     // Each transfer names its auditor (CTR-GOV-0037, ABS-0001): with the auditor copy, `auditorUA` is on the token's list now
     // (`AuditorNotListed`) and the copy is under that auditor's key; `auditorCheck` (ABS-0015) 0 asks nothing more, 1 that it is
     // the sender's auditor now, 2 that it is every recipient's (`AuditorNotAssigned`). Without the copy both are 0
-    // (`AuditorForbidden`). The sender's proof binds both: in the envelope when relayed, in the binding word when direct.
+    // (`AuditorForbidden`). The proof binds the auditor through its key `Y_a`. A direct call's proof binds the flag too, in the
+    // binding word; a relayed payment's flag is bound by the envelope's signature alone, not by the statement.
 
     /// @notice Multi-recipient, in the token's default storage mode.
     function mtxConfidentialTransfer(
