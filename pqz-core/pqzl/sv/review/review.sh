@@ -105,7 +105,7 @@ case "${1:-}" in
         # P6-Z21 differential: z21-inflated proofs of every relation, both verifiers in-process (sv/review/z21diff.c)
         poc
         $CC -std=gnu11 -O2 -w -I$PB/include -Isrc -o $B/z21diff sv/review/z21diff.c $B/poc/libpqz.a -lm
-        PQZ_ARENA_MB=${PQZ_ARENA_MB:-2048} $B/z21diff "${2:-1}" "${3:-31}" "${4:-16777215}" # mask: six P6e forms + eight R_TXM + R_TXS, R_TXS0 + eight R_TX_TAX
+        PQZ_ARENA_MB=${PQZ_ARENA_MB:-3072} $B/z21diff "${2:-1}" "${3:-31}" "${4:-16777215}" # mask: six P6e forms + eight R_TXM + R_TXS, R_TXS0 + eight R_TX_TAX
         ;;
     fuzz)
         T=${2:-600}

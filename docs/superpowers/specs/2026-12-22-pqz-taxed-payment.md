@@ -123,7 +123,7 @@ One line each; the reasoning is in the research note's section named.
 | R14 | A block limit can change, so nothing is removed or refused because of today's 60 M: fee modes (c) and (d) stay on opening tokens, the token never refuses a form for a gas or block reason at any set, and the fit is decided at send time from the connected chain's own block gas limit and per-transaction cap, both read and never literals. The SDK refuses by name before the proof is made and offers the modes that fit; the node refuses by name (owner 2026-12-22; it answers O3) | PTX-0041 |
 | R15 | `taxRecipient` is never empty: `init`'s rule `taxRecipient ≠ 0 ⇔ feature 23` stays on every kind, because the tax address can change, so it is always set and then updated (owner 2026-12-22) | PTX-0014, PTX-0008 |
 | R16 | Bit 33 is named `RELAY_FEE_MIN`; it sets both minimums of the hidden relayer fee, `F_min` and `p_min` (the words `feeFloor` and `feeRateLo`); a power with no scalar and no scope, any holder, valid on kinds 12 and 13 (10 and 11 with the Zether spec), not granted with the issuer seat, not delay-relaxed (owner 2026-12-22; it answers O2) | PTX-0007, [CTR-GOV-0035](../../decisions/CTR-GOV-0035.md) |
-| R17 | The mapping's bit is contract-only (an `msig` UA counts, CTR-AS-0020) (owner 2026-12-22; it answers O4; ruled for bit 21 and carried to bit 34 by R21) | PTX-0008 |
+| R17 | The mapping's bit is contract-only (an `msig` UA counts, CTR-AS-0020) (owner 2026-12-22; it answers O4; ruled for bit 21 and carried to bit 34 by R21). **Replaced (owner 2026-12-24, [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md)):** bit 34 takes any holder, an EOA or a single-key UA too; narrowed by the token's holder level | PTX-0008 |
 | R18 | On a sealed-opening token the tax account's holder and the auditor may always read `payNo`. There `salt ‖ payNo` is sealed once for the readers of the payment group (the payee, the tax account, the auditor when on), 80 B, in place of the 1,680 B envelope; the fee payee and the verifier service cannot read it; the second copy has no meaning there. A registry-key token is unchanged: the envelope under the payment KEM record, the tax account's copy an option, off by default (owner 2026-12-22; it answers O6) | PTX-0016, PTX-0011 |
 | R19 | (Its first half, "a seller's request has no cancel entry", fell with the request, R29.) A token has 16 tax class ids for its life, used or retired, and a retired id is never reused (owner 2026-12-22; it answers O5) | PTX-0015, PTX-0006 |
 | R20 | **Superseded by R29, which removes the request from the chain; kept for the record.** The seller's request has no single-use mark and no `buyer` word: `PqzTaxRequest` is `{chainUid, token, seller, taxClass, payId, validUntilBlock}`, and the used-request storage, its view, `TaxRequestUsed` and `TAX_REQUEST_SINGLE_UNBOUND` are removed. Single use promised nothing, since a payment of any amount consumed the request, and it let a third party burn another buyer's request. The amount is hidden, so the contract cannot tell that an order was paid in full or only once: the seller opens the amount and matches it by `payNo` before it delivers, and the wallet warns, from its own record, before it pays a `payId` it has already paid (owner 2026-12-22, after the Codex review) | PTX-0015 |
@@ -429,7 +429,8 @@ seller's entry when set, else the token's default.
   can only point tax at another valid account, and it is set back at once. A holder of bit 23 cannot map, and a
   holder of bit 34 sets neither a class nor the default.
 - **Bit 34 and its grant words.** A power with no scalar and no scope, contract-only (an `msig` UA counts,
-  CTR-AS-0020), valid on kinds 12 and 13 with this spec and 10 and 11 with the Zether spec, chosen at creation and
+  CTR-AS-0020; replaced by [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md), SPECIFIED: any holder, narrowed by the token's holder level, and the mask mechanics of this bullet, `MSIG_HOLDER_BITS` and
+  `_contractOnlyBits()`, describe the built check until that is built), valid on kinds 12 and 13 with this spec and 10 and 11 with the Zether spec, chosen at creation and
   not enableable later (PTX-0014). **How an `msig` UA counts, without moving a shared mask.** The built grant
   check lets a derived id hold a contract-only bit only when the bit is in `GovernanceBits.REGULATED_ROLES`
   (5, 6, 7, 10, 21) and the id is an `msig`. That constant is also what the regulated kinds 8 to 13 add to their
@@ -476,7 +477,7 @@ seller's entry when set, else the token's default.
 the token, a frozen account, an account not eligible under `R`: one case each), `test_taxAccount_bit34Only` (a holder of bit 21, of bit 23 and of bit 33, and an EOA holder of bit 34, cannot
 map; a contract and an `msig` UA holding bit 34 can), **`test_bit34_msigGrant`** (kinds 12 and 13: a grant of bit
 34 to an `msig` UA is made and that holder maps a seller; to a single-key UA and to an EOA it is
-`RoleNotContract(34, account)`; a mutant whose `msig` clause reads `REGULATED_ROLES` refuses the `msig` grant and
+`RoleNotContract(34, account)` (with [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md): granted at holder level 0, refused at levels 1 and 2); a mutant whose `msig` clause reads `REGULATED_ROLES` refuses the `msig` grant and
 turns the first case red), **`test_masks_unchanged_otherKinds`** (`_validBits()`, `_roleBits()` and
 `_contractOnlyBits()` of kinds 8 to 11 and of every kind that is not regulated equal the built values; a grant of
 bit 34 there is `NoSuchRole(34)`; an `msig` grant of each of bits 5, 6, 7, 10 and 21 on kinds 8 to 13 passes as
@@ -777,7 +778,8 @@ on a PQZ token, `zether-pool` (1) on a Zether token. No new family, record type 
 - **Reading.** The recipient decapsulates, opens, and recomputes
   `keccak256("scaas.pay.meta.v3" ‖ salt ‖ keccak256(abi.encode(payNo, false, uint16(0), bytes(""))))`, the
   `metaPayId` of PTX-0010 with `save = false`, `schema = 0` and an empty body; it accepts `payNo` only when that
-  equals the block word `payId`. Any failure is "no envelope", with the same local handling whatever failed. Erasure
+  equals the block word `payId` and `salt` is not 0 (a builder refuses to seal a reference with a zero salt). Any
+  failure is "no envelope", with the same local handling whatever failed. Erasure
   by deleting the salt is lost for a payment that used an envelope, which is why it stays an opt-in.
 - **Accepted (owner 2026-12-22): one key, two exposures.** Whoever holds the KEM secret reads the pool deliveries and
   the envelopes, the holder of an exported view key of a tier that carries the KEM secret included (PQP-0126); the
@@ -833,8 +835,8 @@ with a group seed states its own).
 - **Reading.** Each reader first has the seed by its own built path, and reads nothing without it: the payee and
   the tax account's holder only after the holder check of their own credit has passed and its outcome is recorded
   (so the seed is the one the ciphertexts were made from; a skipped credit reads nothing); the auditor only after
-  the check of its own opening of the payment group has passed (the seed re-encrypts to its copies, CTR-PQZ-0040;
-  an unreadable opening reads nothing); the sender from its own `seed_enc`, once the blob's `ownTag` verifies,
+  the check of its own opening of the payment group has passed (its opening is the seed's, PTX-0022; a copy
+  without digits loses that leg alone and not the reference; an unreadable opening reads nothing); the sender from its own `seed_enc`, once the blob's `ownTag` verifies,
   with nothing to check. Then: derive the key, open, recompute the
   commitment as PTX-0011 and accept `payNo` only when it equals the block word `payId`. Any failure (the tag, the
   commitment, a length) is "no reference", handled locally and the same whatever failed.
@@ -862,10 +864,10 @@ with a group seed states its own).
 *Tests:* `envelope.json` section `groupRef` (seal, open, the recomputed `payId`; read by `clientkeys` and every
 `ua-*`); negatives beside the positive control, one change each: a changed `payId`, token, payee or chain fails to
 open; a plaintext committed to another `payId` is "no reference" (a mutant that skips the comparison turns it red);
-`ffi/tests/tax_groups.rs` **`fee_seed_does_not_open_sealedref`** (the key derived from `seed_grp(2)` fails, from
+`ffi/tests/tax_envelope.rs` **`fee_seed_does_not_open_sealedref`** (the key derived from `seed_grp(2)` fails, from
 `seed_grp(1)` opens; a mutant that derives the key from `seed_enc`'s fee group turns it red),
-`sealedref_key_per_payId` (two references under one seed: two
-keys), `sealedref_key_apart_from_seed_streams` (the key differs from the first 32 bytes of `Enc`'s stream at `ctr = 0` and from the coins of every role and leg under the same seed; the `Enc` and `opening.json` rows of that seed do not move; a mutant that takes the key from `Enc`'s stream turns it and the `groupRef` known answer red), `sealedref_same_seed_same_reference_same_bytes`, `sealedref_key_per_context` (another chain, token, payee, tax account or auditor, one each: another key); `ffi/tests/tax_guard.rs` `guard_sealedref_samePayId_otherPlaintext_refused` and `…_otherContext_refused` (`SeedReused`, nothing returned, beside the passing control); `PqzTax.t.sol` `test_sealedRef_length` (79 B and 81 B refused,
+`sealedref_key_per_pay_id` (another `payId` under one seed: another
+key), `sealedref_key_apart_from_seed_streams` (the key differs from the first 32 bytes of `Enc`'s stream at `ctr = 0` and from the coins of every role and leg under the same seed; the `Enc` and `opening.json` rows of that seed do not move; a mutant that takes the key from `Enc`'s stream turns it and the `groupRef` known answer red), `sealedref_same_seed_same_reference_same_bytes`, `sealedref_key_per_context` (another chain, token, payee, tax account or auditor, one each: another key), `guard_refuses_another_reference` (its cases `samePayId_otherPlaintext` and `otherContext`: the auditor, the payee, `payId`; each `SeedReused` beside the passing control, and the first payment builds again); `PqzTax.t.sol` `test_sealedRef_length` (79 B and 81 B refused,
 80 B lands), `test_sealedRef_withoutPayId`, `test_sealedRef_onRegistryKeyToken_refused`,
 `test_envelope_onOpeningToken_refused`, `test_sealedRef_inBlob`, `test_sealedRef_strippedByRelayer` (`AuthRejected`);
 `ua-rs` `tax_sealedref_failure_keeps_holder_check` (a garbage `sealedRef` beside a good credit: the credit is accepted,
@@ -1032,9 +1034,20 @@ the existing ids unchanged; a `PqzSet` test that the four ids of a set are pairw
   payee); for the auditor it is the group's number, 1 the payment group and 2 the fee group. The payee and the tax
   account are both role 0 on one seed; without the index two UAs with equal opening KEM key bytes would get one `kek`
   at nonce 0 under two `aad`. The recipient's check is the holder check (CLI-SGN-0051) on its own leg: re-derive the
-  group, re-encrypt, compare `u_g` and its `v` bytes; it never applies its PQZ secret to the credit. `memoHash` covers
-  every opening, as CTR-PQZ-0034's Change, over `O_payee ‖ O_tax ‖ [O_aud] ‖ [O_fee ‖ [O_audF]]`: the blob order, the payment
-  group's and then the fee group's.
+  group, re-encrypt, compare `u_g` and its `v` bytes; it never applies its PQZ secret to the credit. Its own opening must be
+  the seed's too (re-sealed from the seed, equal to the stored bytes). **With the auditor on** the recipient's check
+  also requires that the auditor's opening of the group is the seed's and that the auditor's copy of its own leg
+  carries the digits of its `v`. The other leg's `v`, opening and auditor copy do not decide it; the auditor's
+  opening does for both legs, and it has every copy of the group in its `aad`. An accepted reader of the payment
+  group also gets the other leg's digits when that `v` has digits, read after its own outcome and deciding nothing.
+  **The auditor's check** is of its own opening of the group: it opens, its seed gives `u_g`, and the opening
+  re-sealed from the seed equals the stored bytes; any of the three failing is `unreadable` for the whole group,
+  alike. Then it reads per leg: the digits of its copy, or none for a copy without digits, which loses that leg
+  alone (the seed and the other leg still read); and whether the recipient's part of that leg is good (its `v` has
+  the copy's digits and its opening is the seed's), for the auditor's own report, never sent. The auditor's PQZ
+  secret is no input either. `memoHash` covers every opening, as CTR-PQZ-0034's Change:
+  `memoHash = keccak256(memo ‖ ownTag ‖ keccak256(O_payee ‖ O_tax ‖ [O_aud] ‖ [O_fee ‖ [O_audF]]))`, the blob order,
+  the payment group's and then the fee group's.
 - **Difference 2, the seal guard is per payment.** CTR-PQZ-0040's guard is "one `seed_enc` seals one credit": a
   second credit under the same seed is `SeedReused`. A taxed payment seals up to five openings and the reference of PTX-0016
   (with `S = 0`, up to two envelopes) from one `seed_enc`, so as written the guard refuses the tax account's opening of every valid payment. Here: **one
@@ -2372,7 +2385,7 @@ All generated, then checked; every language reads the same rows.
 | `smartcontracts/vectors/pqz/[<set>/]proof_pqzl_tax.json`, `negative.json` rows | per form: statement, witness, proof; per decoder rule and per row a negative | `pqz-vectors --check`, `pqz_kat.py --check`, the C oracle, forge |
 | `opening.json` rows | the group seeds and openings of PTX-0022 | `pqz-ffi`, `clientkeys`, `ua-rs` |
 | `typed/typed_ops.json` rows | `PqzTaxAuth` with its purpose tag (signed by a single PQ key and by an `msig` buyer one of whose members is an `msig`, with each level's member message), the outer `UAPqzPayWithTax` with the enveloped calldata, and the six router ops: typehash and full digests | `clientkeys`, every `ua-*`, the node, forge |
-| `governance/governance_bits.json` | a row each for bit 33 `RELAY_FEE_MIN` and bit 34 `TAX_ACCOUNT`: number, name, kinds, masks (34 in the contract-only mask); the rows of bit 21 unchanged; the sentence of bit 23 on kinds 12 and 13 names its confidential powers too (the classes, the default tax account, `minAmt`) | `clientkeys`, every `ua-*`, the SDK, forge |
+| `governance/governance_bits.json` | a row each for bit 33 `RELAY_FEE_MIN` and bit 34 `TAX_ACCOUNT`: number, name, kinds, masks (34 in the contract-only mask; the `holder` value follows [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md) when built); the rows of bit 21 unchanged; the sentence of bit 23 on kinds 12 and 13 names its confidential powers too (the classes, the default tax account, `minAmt`) | `clientkeys`, every `ua-*`, the SDK, forge |
 
 The seller's invoice has no row here: it is the QR format's `pay_request.json`, which gains the taxed rows when that format is built (QR §3.2).
 
@@ -2724,7 +2737,8 @@ O1 to O13 are ruled. R29 and R30 came as rulings, not as answers to a question h
   Fee modes (c) and (d) stay on opening tokens; the token never refuses a form for a gas or block reason; the fit
   is decided at send time from the connected chain's own limits, by the SDK before the proof is made and by the
   node, both by name ([PTX-0041](#PTX-0041)). The figures at `n2304-kmax4096` (§8) are information.
-- **O4. Ruled** (owner 2026-12-22, R17): the mapping's bit is contract-only (bit 34 since R21).
+- **O4. Ruled** (owner 2026-12-22, R17): the mapping's bit is contract-only (bit 34 since R21). Replaced (owner 2026-12-24,
+  [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md)): the holder by the token's holder level.
 - **O5. Ruled** (owner 2026-12-22, R19): class ids are 16 for the life of a token and a retired id is never
   reused (PTX-0006). Its other half, on the seller's request, fell with the request (R29).
 - **O6. Ruled** (owner 2026-12-22, R18): on an opening token the tax account's holder and the auditor may always

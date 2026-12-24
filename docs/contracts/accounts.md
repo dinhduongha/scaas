@@ -520,7 +520,7 @@ taking family 2; [decisions.md](../decisions.md)). Status: **BUILT on EVM** (pla
 25a-25c, `UARegistryPayLib`, `UAPayKem`, `UARegistryRegLib._entries`; `test/ua/{PaymentKem,PaymentRequest,PaymentKemRegister}.t.sol`),
 **UNAUDITED**; the seed path, the payer by UA, the wallet's default and the registration auto-split are the wallet's (ZAP-0054,
 L3 and L4), not this rule: the seed path, the registration entries and the payer's checks are BUILT in `ua-rs` (zether-pool
-L3 Tasks 9 and 11, [ua-libraries](../clients/ua-libraries.md#CLI-UAL-0014)), the wallet's default and the auto-split are L4's.
+L3 Tasks 9 and 11; family 2: pqz-pool L3 Tasks 4, 6 and 7; [ua-libraries](../clients/ua-libraries.md#CLI-UAL-0014)), the wallet's default and the auto-split are L4's.
 
 - **Families:** `paymentKemFamilies()`, a bit mask, bit 1 `zether-pool`, bit 2 `pqz-pool`; family 0 and any unlisted value
   revert `PaymentKemFamily(f)`. The chat KEM key ([CTR-UA-0032](#CTR-UA-0032)) is never a payment key: the payment record
@@ -1545,7 +1545,8 @@ the UA ledger ([CTR-UA-0028](#CTR-UA-0028)). Rules for every UA form:
   contract account (below), and any UA signs a typed `ua<Op>` (a native address `mtx<Op>`) on the chain's
   `GovernanceRouter`, which verifies through `requireAuthorized` (`PURPOSE_METATX`, an `msig` up to its accepted
   threshold) and names the subject to the target for that one call. A contract-only bit (`RATE_ADJUSTABLE`) is held only
-  by a native id with code.
+  by a native id with code (built). SPECIFIED, [CTR-GOV-0038](../decisions/CTR-GOV-0038.md): no bit is contract-only; any role takes an EOA, a
+  single-key UA, an `msig` or a contract, and the contract's holder level narrows that.
 - **Unchanged, no UA counterpart:** the factory creator and `initialHolder`,
   `SmartKeyAccount` keys and guardian, `addReserve`, and a one-call `mtxWrapShield` from a UA source (a UA source
   wrap-shields in two signed steps: `uaWrap`, then `uaExecute(mtxShield)`). Their holders **still act gaslessly**

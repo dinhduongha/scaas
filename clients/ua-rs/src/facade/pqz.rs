@@ -96,7 +96,7 @@ pub(crate) use leg::CheckedAmount;
 pub use leg::{LegCheck, OwnLeg};
 #[cfg(feature = "vectors")]
 pub use step1::Step1Drawn;
-pub(crate) use step1::{step1_system, SinkLeg};
+pub(crate) use step1::{step1_system, SinkCredit, SinkLeg};
 
 // one parameter set per build (owner 2026-10-21): pqz-stmt refuses two, and silently takes n2048-kmax1024 for none
 const _: () = assert!(
@@ -265,6 +265,9 @@ pub fn enc(pks: &[Vec<u8>], values: &[u64]) -> Result<(Vec<u8>, Vec<Vec<u8>>)> {
 ///   entry's epoch (`entryAuditorEpoch`, at most the token's `auditorEpoch`) names the auditor UA, read at its slot
 ///   (`auditorUASlot`: 7 for the current epoch, `auditorUAs[epoch]` at 25 otherwise), pinned to the auditor's key version in
 ///   the entry's tail (`keyVersion` = `kv_a`); a handle that is not that auditor is refused before its key is used;
+///   both take a pool payout by its nullifier key (PQP-0112; pqz-pool L3 Task 19): `nullifierKey`, `spendSlot`, `spendWord` (the
+///   spend record's first word, `outBlob` the `entryPtr`) in the place of `fromUA`, `sendCounter` and `entryAuditorEpoch`, whose
+///   `auditorEpoch` names the auditor; `entryRef` then belongs to `proveDisclose` alone;
 /// - `proveDiscloseSender {chainId, registry, entryRef, fromUA, sendCounter, entryPtr, leg, legKeyRecords}` on the sender's handle
 ///   (`keyRecord` `fromUA`'s at the handle's version, `legKeyRecords` the registry's `pqzKey[UA_j][x]` of each version x the
 ///   leg may be under, 1 to 64, each code in `blobs`) → `{stmt, proof, amount, legKey}`, `legKey` the index in
@@ -402,6 +405,15 @@ const PQZ_ROOT: Word = [
     0x92, 0xc2, 0x90, 0xa4, 0xb9, 0x08, 0x9f, 0xd0, 0xbb, 0xa1, 0x56, 0x25, 0x6c, 0x52, 0x15, 0x00,
 ];
 
+/// The namespace `scaas.pqz.pool`, and its mappings `spends` and `links` (the pin: `test/v2/layout/namespaces.json`).
+const POOL_ROOT: Word = [
+    0x99, 0x7b, 0x26, 0x7b, 0x15, 0x21, 0x88, 0x52, 0x16, 0x82, 0x9d, 0xbe, 0x1f, 0x28, 0xe2, 0xdd,
+    0xf1, 0x0c, 0x1e, 0x4e, 0x8d, 0x7d, 0x36, 0x05, 0xae, 0x7d, 0x1a, 0x67, 0x7a, 0x88, 0x51, 0x00,
+];
+pub(super) const POOL_SPENDS: u64 = 129;
+pub(super) const POOL_STEP_A: u64 = 130;
+pub(super) const POOL_LINKS: u64 = 135;
+
 /// `PqzCore.INLINE_MAX`, `INLINE_MAX_PQZH` (op 7 of a PQZH token), the `MAT` flag (`acc` in `accWords`).
 const INLINE_MAX: u64 = 16;
 const INLINE_MAX_PQZH: u64 = 10;
@@ -449,6 +461,9 @@ const AUDITOR: &[&str] = &[
     "auditorUA",
     "keyVersion",
 ];
+/// A pool payout's location for a reader without `nf` (PQP-0112; pqz-pool L3 Task 19), in the place of `fromUA`, `sendCounter` and
+/// `entryAuditorEpoch`: the nullifier key of its `poolSpends` entry, the slot of that key's spend record and the word there.
+const PAYOUT: &[&str] = &["nullifierKey", "spendSlot", "spendWord"];
 /// The raw debits' header fields (feature `vectors`: the vector files give `T` and `p`).
 #[cfg(feature = "vectors")]
 const HEADER: &[&str] = &[
@@ -522,9 +537,13 @@ fn allowed(cmd: &str, field: &str) -> bool {
         "proveBurn" => debit(&["amount", "recipient"]),
         "proveRefresh" => debit(&[]),
         "proveTransferMulti" => debit(&["legs", "pkA", "mode"]),
-        "auditRead" => has(LOC) || has(ENTRY) || has(&["ua", "leg"]) || has(AUDITOR),
+        "auditRead" => has(LOC) || has(ENTRY) || has(&["ua", "leg"]) || has(AUDITOR) || has(PAYOUT),
         "proveDisclose" => {
-            has(LOC) || has(ENTRY) || has(&["ua", "registry", "leg", "kind"]) || has(AUDITOR)
+            has(LOC)
+                || has(ENTRY)
+                || has(&["ua", "registry", "leg", "kind"])
+                || has(AUDITOR)
+                || has(PAYOUT)
         }
         "openMemo" => has(LOC) || has(ENTRY) || field == "memo",
         "pickDecoys" => has(&["candidates", "exclude", "count", "weights", "recipient"]),
@@ -881,18 +900,18 @@ fn lo(w: &Word, at: usize, n: usize) -> Result<&[u8]> {
     w.get(32 - at - n..32 - at).ok_or(Error::Argument)
 }
 
-fn lo_u64(w: &Word, at: usize, n: usize) -> Result<u64> {
+pub(super) fn lo_u64(w: &Word, at: usize, n: usize) -> Result<u64> {
     Ok(lo(w, at, n)?
         .iter()
         .fold(0u64, |a, b| a << 8 | u64::from(*b)))
 }
 
-fn lo_addr(w: &Word, at: usize) -> Result<[u8; 20]> {
+pub(super) fn lo_addr(w: &Word, at: usize) -> Result<[u8; 20]> {
     lo(w, at, 20)?.try_into().map_err(|_| Error::Argument)
 }
 
 /// Every byte of `w` above the low `used` bytes is zero (nothing else is packed there).
-fn only_low(w: &Word, used: usize) -> Result<()> {
+pub(super) fn only_low(w: &Word, used: usize) -> Result<()> {
     w.get(..32 - used)
         .filter(|h| h.iter().all(|b| *b == 0))
         .map(|_| ())
@@ -969,7 +988,7 @@ fn offchain(f: &Fields<'_>) -> Result<bool> {
 
 /// `u ‖ v` (64-bit lanes) of a stored entry: the packed `u` at byte `u_off`, `v` at `v_off` of the data (`PqzCt.loadBlob`); an
 /// offset outside the data is refused (the contract would read zeros past the code).
-fn load(d: &[u8], u_off: usize, v_off: usize) -> Result<Vec<u8>> {
+pub(super) fn load(d: &[u8], u_off: usize, v_off: usize) -> Result<Vec<u8>> {
     let part = |o: usize, n: usize| d.get(o..o.checked_add(n)?).and_then(unpack);
     Ok([
         part(u_off, PKP).ok_or(Error::Argument)?,
@@ -1189,9 +1208,51 @@ struct Entry {
     entry_ref: Word,
     /// The auditor's key version the tail records (its last `kv`), with the copies on.
     kv_a: Option<u64>,
+    /// A pool payout's: the epoch of its auditor copy, from its spend record.
+    epoch: Option<u64>,
+}
+
+/// The blob and the auditor epoch of a pool payout, from its spend record's first word (`outBlob ‖ auditorEpoch ‖ w`) at
+/// `nullifierKey`'s own slot; `w` is 0 beside a blob.
+fn payout(f: &Fields<'_>) -> Result<(Word, u64)> {
+    payout_at(
+        &f.word("nullifierKey")?,
+        &f.word("spendSlot")?,
+        &f.word("spendWord")?,
+    )
+}
+
+fn payout_at(key: &Word, slot: &Word, w: &Word) -> Result<(Word, u64)> {
+    only_low(w, 24)?;
+    if *slot != pool_slot(key, POOL_SPENDS) {
+        return Err(Error::Argument);
+    }
+    Ok((addr(&lo_addr(w, 0)?), lo_u64(w, 20, 4)?))
 }
 
 fn entry(f: &Fields<'_>, blobs: &mut Blobs) -> Result<Entry> {
+    if PAYOUT.iter().any(|x| f.has(x)) {
+        if ["fromUA", "sendCounter", "entryAuditorEpoch"]
+            .iter()
+            .any(|x| f.has(x))
+        {
+            return Err(Error::Argument);
+        }
+        // a pool payout is read by the registry's key alone: none of an `OFFCHAIN` token, whose ciphertexts no precompile
+        // admitted (ARCH-POS-0013), by the caller's word or by the token's own slot 0 (`pqzVerifyMode` at byte 22)
+        let mode = f.opt_word("auditorMode")?;
+        if offchain(f)? || lo_u64(&mode, 22, 1)? != 0 {
+            return Err(Error::Argument);
+        }
+        let (ptr, epoch) = payout(f)?;
+        if f.word("entryPtr")? != ptr {
+            return Err(Error::Argument);
+        }
+        // the pages name no `entryRef` (the disclosure takes the caller's: the token holds the proof to it)
+        let mut e = entry_at(&ptr, f.opt_word("entryRef")?, blobs)?;
+        e.epoch = Some(epoch);
+        return Ok(e);
+    }
     let (chain_uid, token) = (f.word("chainUid")?, f.arr("token")?);
     let er = entry_ref(
         f.u64("chainId")?,
@@ -1203,11 +1264,19 @@ fn entry(f: &Fields<'_>, blobs: &mut Blobs) -> Result<Entry> {
     if er != f.word("entryRef")? {
         return Err(Error::Argument);
     }
-    let ptr = f.word("entryPtr")?;
-    only_low(&ptr, 20)?;
-    let d = blobs.data(&lo_addr(&ptr, 0)?)?;
+    entry_at(&f.word("entryPtr")?, er, blobs)
+}
+
+fn entry_at(ptr: &Word, entry_ref: Word, blobs: &mut Blobs) -> Result<Entry> {
+    only_low(ptr, 20)?;
+    let d = blobs.data(&lo_addr(ptr, 0)?)?;
     let t = super::pqz_path::tail(d)?;
-    let r = d.get(..t.r_len).ok_or(Error::Argument)?.to_vec();
+    entry_of(d, t.r_len, &t, entry_ref)
+}
+
+/// The entry of the op blob's data `d` whose `R` is `r_len` long and whose tail is `t`.
+fn entry_of(d: &[u8], r_len: usize, t: &super::pqz_path::Tail, entry_ref: Word) -> Result<Entry> {
+    let r = d.get(..r_len).ok_or(Error::Argument)?.to_vec();
     // `PqzCore._bundleShape`, exactly one fit (Fable P3-6)
     let (g, m, aud) = super::pqz_path::bundle_shape(r.len(), PKP, VP)?;
     let kv_a = if aud {
@@ -1220,8 +1289,9 @@ fn entry(f: &Fields<'_>, blobs: &mut Blobs) -> Result<Entry> {
         g,
         m,
         aud,
-        entry_ref: er,
+        entry_ref,
         kv_a,
+        epoch: None,
     })
 }
 
@@ -1262,33 +1332,154 @@ fn auditor(f: &Fields<'_>, e: &Entry) -> Result<Word> {
     if Some(f.u64("keyVersion")?) != e.kv_a {
         return Err(Error::Argument);
     }
-    entry_auditor(f)
+    match e.epoch {
+        // before any secret: the auditor of the payout's own epoch, for two auditors can hold equal key versions (PQP-0112)
+        Some(at) => auditor_at(f, at),
+        None => entry_auditor(f),
+    }
 }
 
 /// [`auditor`]'s words without the key version: `auditorMode`, `entryAuditorEpoch`, `auditorUASlot`, `auditorUA`, checked the
 /// same way. The proven path (no-oracle §4.14.4) resolves each audited credit's and the own debit's auditor by it (Fable C1).
 fn entry_auditor(f: &Fields<'_>) -> Result<Word> {
-    let w = f.word("auditorMode")?;
-    only_low(&w, 30)?;
-    if !matches!(lo_u64(&w, 21, 1)?, 1 | 2) {
-        return Err(Error::Argument);
-    }
-    let current = lo_u64(&w, 26, 4)?;
     let ew = f.word("entryAuditorEpoch")?;
     only_low(&ew, 4)?;
-    let at = lo_u64(&ew, 0, 4)?;
-    if at > current {
-        return Err(Error::Argument);
-    }
-    let slot = if at == current {
-        slot_add(&PQZ_ROOT, 7)
-    } else {
-        crate::keccak256(&[u64_word(at), slot_add(&PQZ_ROOT, 25)].concat())
-    };
-    if f.word("auditorUASlot")? != slot {
+    auditor_at(f, lo_u64(&ew, 0, 4)?)
+}
+
+fn auditor_at(f: &Fields<'_>, at: u64) -> Result<Word> {
+    if f.word("auditorUASlot")? != auditor_slot(&f.word("auditorMode")?, at)? {
         return Err(Error::Argument);
     }
     f.word("auditorUA")
+}
+
+/// Where the token keeps the auditor of epoch `at`, by its slot 0 word `w`.
+pub(super) fn auditor_slot(w: &Word, at: u64) -> Result<Word> {
+    only_low(w, 30)?;
+    if !matches!(lo_u64(w, 21, 1)?, 1 | 2) {
+        return Err(Error::Argument);
+    }
+    let current = lo_u64(w, 26, 4)?;
+    if at > current {
+        return Err(Error::Argument);
+    }
+    Ok(if at == current {
+        slot_add(&PQZ_ROOT, 7)
+    } else {
+        crate::keccak256(&[u64_word(at), slot_add(&PQZ_ROOT, 25)].concat())
+    })
+}
+
+/// A pool payout's one leg as the token reads it for a disclosure (`PqzCore.disclosureBuffer`; pqz-pool L3 Task 21), from raw
+/// words: whose it is, never who asks. Public data, no key.
+pub(super) struct PaidLeg {
+    pub(super) receiver: Word,
+    /// The auditor of the payout's epoch, where the blob has its copies.
+    pub(super) auditor: Option<Word>,
+    /// The token carries openings (`pqzOpening`).
+    pub(super) opening: bool,
+    /// The scope of the PQZ keys the token reads (1 `registry`, 2 `offchain-shared`, 3 `offchain-token`).
+    pub(super) scope: u8,
+    e: Entry,
+}
+
+impl PaidLeg {
+    /// `key`, `slot` and `word`: the nullifier key, the slot of its spend record and the word there; `code` the SSTORE2 code read
+    /// at that word's pointer; `mode` the token's slot 0; `at` and `auditor` the auditor's slot and UA, read only with the copies.
+    pub(super) fn of(
+        [key, slot, word]: [&Word; 3],
+        code: &[u8],
+        mode: &Word,
+        [at, auditor]: [&Word; 2],
+    ) -> Result<PaidLeg> {
+        let (ptr, epoch) = payout_at(key, slot, word)?;
+        let d = match code.split_first() {
+            Some((0, d)) if ptr != [0; 32] => d,
+            _ => return Err(Error::Argument),
+        };
+        only_low(mode, 30)?;
+        let flag = |i| match lo_u64(mode, i, 1)? {
+            0 => Ok(false),
+            1 => Ok(true),
+            _ => Err(Error::Argument),
+        };
+        let (offchain, own_key, opening) = (flag(22)?, flag(24)?, flag(25)?);
+        let t = super::pqz_path::tail(d)?;
+        // `PqzCore.rOf`: an opening token keeps `P(u_f)` and one opening per reader beside `P(v_f)`
+        let more = if opening {
+            PKP + t.kv.len() * crate::pqz3k::OPENING
+        } else {
+            0
+        };
+        let r_len = t.r_len.checked_sub(more).ok_or(Error::Argument)?;
+        let e = entry_of(d, r_len, &t, [0; 32])?;
+        if e.m != 1 {
+            return Err(Error::Argument);
+        }
+        if e.aud && *at != auditor_slot(mode, epoch)? {
+            return Err(Error::Argument);
+        }
+        Ok(PaidLeg {
+            receiver: e.owner(0)?,
+            auditor: e.aud.then_some(*auditor),
+            opening,
+            scope: match (offchain, own_key) {
+                (false, _) => 1,
+                (true, false) => 2,
+                (true, true) => 3,
+            },
+            e,
+        })
+    }
+
+    /// `(op, statement)` of the leg's disclosure of `amount` under `kind` (`OpeningKind`) against the key `pk` of its owner, `at` the
+    /// statement's chain id, chain UID, token, registry and entry reference. `PqzSetMismatch` for an `id` the token's proof system
+    /// is not.
+    pub(super) fn disclosure(
+        &self,
+        id: &Word,
+        at: [Word; 5],
+        amount: u64,
+        kind: u8,
+        pk: &[u8],
+    ) -> Result<(u8, Vec<u8>)> {
+        let form = match kind {
+            0 => Form::DiscloseSender,
+            1 => Form::DiscloseReceiver,
+            2 => Form::DiscloseAuditor,
+            _ => return Err(Error::Argument),
+        };
+        if self.opening != (*id == PQZL_SPLIT_ID) {
+            return Err(Error::PqzSetMismatch);
+        }
+        if !self.opening {
+            system(id)?;
+        }
+        let mut words = Disclose::words(form, id);
+        for (w, x) in words
+            .iter_mut()
+            .skip(2)
+            .zip(at.into_iter().chain([u64_word(amount)]))
+        {
+            *w = x;
+        }
+        let ct = self.e.ct(0, kind == 2)?;
+        let (u, v) = ct.split_at_checked(PK_BYTES).ok_or(Error::Argument)?;
+        let stmt = Stmt::Disclose(Disclose {
+            form,
+            words,
+            pk: pk_ref(pk)?,
+            u,
+            v,
+        });
+        Ok((form.op(), stmt.encode().map_err(|_| Error::Argument)?))
+    }
+}
+
+/// The first slot of the record `key` in the pool's mapping `map` (`PqzPoolStore.Layout`).
+pub(super) fn pool_slot(key: &Word, map: u64) -> Word {
+    crate::keccak256(&[*key, slot_add(&POOL_ROOT, map)].concat())
 }
 
 /// `root + n` (mod 2^256), big-endian: a namespace slot.
@@ -1763,7 +1954,12 @@ fn req(cmd: &str, f: &Fields<'_>) -> Result<(Req, Option<Vec<u8>>)> {
             };
             let auditor_read = form != Some(Form::DiscloseReceiver);
             // the role: the leg's owner, or the entry's auditor (its words only then, and the entry has the copies)
-            if AUDITOR.iter().any(|x| f.has(x) != auditor_read) {
+            let given = |x: &str| e.epoch.is_some() && x == "entryAuditorEpoch";
+            if AUDITOR
+                .iter()
+                .any(|x| f.has(x) != (auditor_read && !given(x)))
+                || (e.epoch.is_some() && f.has("entryRef") != form.is_some())
+            {
                 return Err(Error::Argument);
             }
             let holder = if auditor_read {
@@ -2083,7 +2279,7 @@ fn value(d: core::result::Result<Option<Decrypted>, pqz_ffi::NodeFault>) -> Resu
 /// The amount a leg `v` carries over the sender's re-encryption of zero `v0` (the same randomness and key): each of the 16
 /// coefficients `(v − v0) mod q` is `Δ·digit`, the digit counted branch-free (`digit < 16`); and whether `v` is exactly `v0 +
 /// Δ·digits` (constant time). A `v` that is not the sender's encryption of some amount gives `false`.
-fn sender_amount(v: &[u8], v0: &[u8]) -> (u64, Choice) {
+pub(crate) fn sender_amount(v: &[u8], v0: &[u8]) -> (u64, Choice) {
     let delta = DELTA.unsigned_abs();
     let lane = |b: &[u8]| b.iter().fold(0u64, |a, x| a << 8 | u64::from(*x));
     let (mut amount, mut want) = (0u64, Vec::with_capacity(v0.len()));

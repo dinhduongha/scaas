@@ -357,6 +357,24 @@ fn a_proof_serves_its_own_relation() {
     assert!(!rel::verify(tax.op, &p2.bytes(), &a, &p));
 }
 
+/// the check called directly with another number of legs than the block's: "witness", no index past the end and no answer over
+/// missing legs (TM-X2-3)
+#[test]
+fn refusal_of_another_leg_count() {
+    for name in [PoolName::NoteOutTax, PoolName::NoteOutTaxFee] {
+        let fx = build(&Tax::new(name, false, Mds), Lie::None);
+        let (Body::NoteOutTax(s), Wit::NoteOutTax(w)) = (&fx.stmt.body, &fx.wit) else {
+            panic!("op 17")
+        };
+        assert_eq!(refusal(&s.block, w), None, "{name:?}: the control");
+        for n in (0..=5).filter(|&n| n != w.legs.len()) {
+            let mut x = w.clone();
+            x.legs = w.legs.iter().cycle().take(n).cloned().collect();
+            assert_eq!(refusal(&s.block, &x), Some("witness"), "{name:?}: {n} legs");
+        }
+    }
+}
+
 /// the shared rule table (PTX-0013) through the prover's own check, `w` the amounts' sum: every row without a public fee; then the
 /// section `pool` (PPX §9.9), a candidate with the `w` it names; a split-search row is the builder's
 #[test]

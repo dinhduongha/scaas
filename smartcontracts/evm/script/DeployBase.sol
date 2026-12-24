@@ -2426,7 +2426,7 @@ abstract contract DeployBase is DeployBook, PqzChainWords {
         vm.serializeAddress("deploy", key, _kindRelease(f, kind, name, code, coreArgs, e));
     }
 
-    /// @notice A PQZ kind's env 1: `deps` (`_deployPqz`'s), its closure (`pqzLibs`; `RegulatedLib`, `ConfTaxLib`, `PqzTaxLib` on 12, 13).
+    /// @notice A PQZ kind's env 1: `deps` (`_deployPqz`'s), its closure (`pqzLibs`; `RegulatedLib`, `ConfTaxLib`, `PqzTaxLib`, `PqzPoolTaxLib` on 12, 13).
     function _pqzEnv(
         OpenFactory f,
         address reg,

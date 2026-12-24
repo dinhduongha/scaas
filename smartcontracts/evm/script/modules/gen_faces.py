@@ -303,10 +303,12 @@ ZETHER_TAX_EVENTS = [
     "    event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee, bytes32 taxAccount, bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId, uint8 taxClass);",
 ]
 
-# The taxed PQZ payment (PTX-0030; `PqzTaxLib`): what the kinds 12 and 13 emit
+# The taxed PQZ payment from the confidential balance (PTX-0030; `PqzTaxLib`) and from the pool (PPX-0045; `PqzPoolTaxLib`):
+# what the kinds 12 and 13 emit
 PQZ_TAX = ("NormalPqzRegulatedToken", "WrappedPqzRegulatedToken")
 PQZ_TAX_EVENTS = [
     "    event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee, bytes32 taxAccount, bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId, uint8 taxClass, address blob, address feeBlob);",
+    "    event PoolPaidWithTax(PqzPoolDigest nf, bytes32 indexed payee, bytes32 indexed taxAccount, bytes32 feePayee, uint64 feeB, bytes32 payId, uint8 taxClass, address blob, address feeBlob);",
 ]
 
 # Owner 2026-12-24: what `FaceLedgerLib` raises and emits for a Zether face since the ledger's bodies moved there; the face no

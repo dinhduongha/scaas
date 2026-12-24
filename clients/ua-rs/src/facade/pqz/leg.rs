@@ -77,6 +77,14 @@ impl PqzKey {
         })
     }
 
+    /// The number an auditor link's ciphertext `ct` (64-bit lanes) encrypts to this key (PQP-0036), on a token whose precompile
+    /// verified its proof: `auditRead`'s flow, the ciphertext rebuilt from the link record's words by the one caller,
+    /// [`PqzKey::pool_link_read`].
+    pub(crate) fn landed_link(&self, ct: &[u8]) -> Result<u64> {
+        let ct: &[u8; CT_BYTES] = ct.try_into().map_err(|_| Error::Argument)?;
+        self.with_sk(|_, sk| value(pqzl::try_dec_win(&sk.0.s, ct, 0)))
+    }
+
     /// The amount and the randomness of `l`, `None` when it does not compare; under a lease its caller holds.
     pub(super) fn leg_opened(&self, l: &OwnLeg<'_>) -> Result<Option<(u64, Wiped)>> {
         self.with_sk(|seed32, _| {
@@ -115,7 +123,8 @@ impl PqzKey {
 mod debug_holds_no_amount {
     use super::*;
     use crate::facade::pqz_pool::{
-        PqzPoolAmount, PqzPoolDomain, PqzPoolLine, PqzPoolStep1Shown, PqzPoolStep1Terms,
+        PqzPoolAmount, PqzPoolDomain, PqzPoolLine, PqzPoolPassShown, PqzPoolStep1Shown,
+        PqzPoolStep1Terms,
     };
 
     const A: u64 = 0x1234_5678_9abc;
@@ -164,6 +173,19 @@ mod debug_holds_no_amount {
             lines,
         };
         none_in("PqzPoolStep1Shown", format!("{shown:?}"));
+        let payee = crate::wallet::PqzPoolPayee {
+            recipient: [0; 32],
+            kem_version: 1,
+            kem_pk_hash: [0; 32],
+            k: 1,
+            a_k: [0; 8],
+        };
+        let pass = PqzPoolPassShown {
+            payee,
+            change: A,
+            lines: vec![],
+        };
+        none_in("PqzPoolPassShown", format!("{pass:?}"));
         // the debit a scoped key opened, and a command's fields (B0's check, review P3s 1 and 3)
         let opened = crate::pqz3k::OpenedDebit {
             t: vec![1, 2, 3],

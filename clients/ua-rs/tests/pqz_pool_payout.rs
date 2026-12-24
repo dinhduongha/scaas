@@ -642,7 +642,13 @@ mod v {
             small_order[1569..].fill(0);
             for bad in [&scheme, &small_order] {
                 let f = with(good.clone(), json!({k: hx(bad)}));
+                let before = scaas_ua::facade::pqz_pool::vectors_pqz_pool_payouts();
                 assert_eq!(build(&f), "KemCheck", "{k}");
+                let after = scaas_ua::facade::pqz_pool::vectors_pqz_pool_payouts();
+                assert_eq!(
+                    after, before,
+                    "{k}: no encryption spent on a malformed opening key"
+                );
             }
             assert_eq!(build(&good), "accept", "{k}: the right key after a refusal");
         }

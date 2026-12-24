@@ -78,7 +78,7 @@ its row; the rows are the same at `pqz-tax-contract` 201a87bb5. A stub stays in 
 **`GovernanceRouter`** (row 33,482 B, line 35,286). An entry costs: `mtxEnableAuditor` 129 B, `mtxDisableAuditor` 129,
 `mtxSetUaAuditor` 139, `mtxSetUaAuditorGroup` 217, `mtxSetGroupAuditor` 207, `mtxEnrolAuditorUA` 337 (1,158 for Task 1);
 `mtxEnrolAuditorKey` 409 (Task 2). The seven make 35,049. **What moves:** `GovernanceRouterBase._preAt`, the envelope
-check and nonce of a clone on another registry, into a new linked library `GovernanceRouterLib` (4,256 B): it frees
+check and nonce of a clone on another registry, into the linked library `GovernanceRouterLib` that RH1 of the [role-holder plan](2026-12-24-role-holder-level.md) creates first (it goes before this Task 1; 4,256 B, measured again on RH1's tree): it frees
 2,231 B, so 32,409 after Task 1 and **32,818** after Task 2. Its nonce words keep their slot. `MtxPipelineLib` has the
 room too, but a change there moves every token's gas pins.
 

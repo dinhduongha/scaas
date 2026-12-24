@@ -1958,6 +1958,7 @@ dependencies = [
  "sha3 0.12.0",
  "shake",
  "slh-dsa",
+ "subtle",
  "unicode-normalization",
  "zeroize",
  "zether-pool",
@@ -1970,6 +1971,7 @@ version = "0.0.0"
 dependencies = [
  "falcon-rs 0.4.0",
  "hex",
+ "pqz-ffi",
  "scaas-ua",
  "serde_json",
  "sha3 0.12.0",

@@ -427,7 +427,7 @@ Gateway: `POST /v1/op {chain, op}` takes the same object, for a token's entry on
 | `HEX_DATA_REFUSED` | `data` / `calldata` where no entry declares one, at the top of a job too, `call: {calldata}`, a hex string as `op` or `op.call`, `struct = call` |
 | `UNKNOWN_ENTRY` | no such entry on that kind (a `transfer`, `mtxTrade`) |
 | `ENTRY_RETIRED` | `mtxPayMeta`: a pay is `mtxPay` with its `meta` |
-| `ENTRY_AMBIGUOUS` | `contract` or `struct` needed; since the PQZ pool also for the five pool entries both confidential families name ([operator note](ops.md#shared-pool-entries)) |
+| `ENTRY_AMBIGUOUS` | `contract` or `struct` needed; since the PQZ pool also for the six pool entries both confidential families name ([operator note](ops.md#shared-pool-entries)) |
 | `OP_KIND_MISMATCH` | an entry that the per-kind call table ([NODE-JOB-0020](#NODE-JOB-0020)) does not list for the job's kind: a merged entry (a `UA*` struct) on a job that is not `ua_metatx`, an address entry on a `ua_metatx` job, or a `metatx` job's address `MetaTransfer` (no token has that entry) |
 | `BAD_PAYLOAD` | a field missing, unknown, or not its type (the path is named) |
 | `MANDATE_LANE` | above |

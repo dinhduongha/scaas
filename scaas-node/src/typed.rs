@@ -154,6 +154,9 @@ const NESTED: &[(&str, &str)] = &[
     // PQP-0028: the two-step hidden withdraw's structs, unsigned (`ctx` binds each; pqz-pool L2 Task 15)
     ("PqzPoolWithdrawStepA", "bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest aspRoot,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,PqzPoolDigest cw,bytes8 wMemo,address relayer,uint64 fee,bytes32 feeRecipient,uint64 feeB,PqzPoolDelivery delivery,PqzPoolDigest linkCommit,uint64 feeL,uint64 validUntilBlock"),
     ("PqzPoolWithdrawStepB", "bytes32 chainUid,address token,PqzPoolDigest nullifier,uint64 recipientKeyVersion,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock"),
+    // PPX-0041: the taxed step B's struct, unsigned (`ctx` binds it), and its output, on the kinds 12 and 13 only
+    ("PqzPoolPayWithTax", "bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes16 salt,bytes32 taxAccount,bytes32 feePayee,uint64 payeeKeyVersion,uint64 taxKeyVersion,uint64 feeKeyVersion,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock"),
+    ("PqzPoolTaxOutput", "bytes uPay,bytes vNet,bytes vTax,bytes vNetAuditor,bytes vTaxAuditor,bytes vFee,bytes vFeeAuditor,bytes uFee,PqzOpening openingPayee,PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingFee,PqzOpening openingFeeAuditor,bytes envPayee,uint64 envPayeeKemVersion,bytes envTax,uint64 envTaxKemVersion,bytes sealedRef"),
     // PQP-0029: the link's open struct, unsigned (`ctx` binds it), and its ciphertext in the stored form (pqz-pool L2 Task 16)
     ("PqzPoolLinkOpen", "bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes32 linkHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock"),
     ("PqzPoolLink", "bytes u,bytes v"),
@@ -527,6 +530,9 @@ const PLAIN: &[(&str, &[&str], &str)] = &[
     // by anyone unless `b.relayer` names its one sender); the job kind and the relayer's checks are the node's round
     ("mtxPoolWithdrawStepA", P, "PqzPoolWithdrawStepA w,bytes proof,PqzSignedVerdict pqzVerdict"),
     ("mtxPoolWithdrawStepB", P, "PqzPoolWithdrawStepB b,PqzPoolOutput out,bytes proof,PqzSignedVerdict pqzVerdict"),
+    // PPX-0040: the taxed step B, declared by the kinds 12 and 13 only, unsigned and PERMISSIONLESS as step B; the job kind and
+    // the relayer's checks are the node's round
+    ("mtxPoolPayWithTax", P, "PqzPoolPayWithTax b,PqzPoolTaxOutput out,bytes proof,PqzSignedVerdict pqzVerdict"),
     // PQP-0029, PQP-0124 (pqz-pool L2 Task 16): the link, unsigned and PERMISSIONLESS (anyone unless `l.relayer` names its one
     // sender); the job kind and the relayer's checks are the node's round
     ("mtxPoolLink", P, "PqzPoolLinkOpen l,PqzPoolLink link,bytes proof,PqzSignedVerdict pqzVerdict"),
@@ -3550,9 +3556,10 @@ mod tests {
         // `mtxPoolRagequit` (SIGNED in its arguments); T19 (PQP-0038): 64 -> 65, the PQZ kinds' `mtxPoolPostAspRoot` (SIGNED
         // in its arguments)
         // public wraps A7 (PWR-0014): 65 -> 66, `OpenFactory`'s `createPublicWraps` (contract kind `open_factory`)
+        // pqz-tax PC3 (PPX-0040): 66 -> 67, the PQZ kinds' `mtxPoolPayWithTax` (PERMISSIONLESS, on 12 and 13)
         assert_eq!(
             rows().iter().filter(|r| !r.typed).count(),
-            67, // zether-pool-tax P6 (ZPX-0013): 66 -> 67, the kinds 10 and 11's `mtxPoolPayWithTax` (PERMISSIONLESS)
+            68, // zether-pool-tax P6 (ZPX-0013): 67 -> 68, the kinds 10 and 11's `mtxPoolPayWithTax` (PERMISSIONLESS)
             "the wallet's three flat builders are gone (MD-11 (a))"
         );
     }
@@ -5329,6 +5336,7 @@ mod tests {
             [
                 "mtxPoolDepositHidden",
                 "mtxPoolDepositPublic",
+                "mtxPoolPayWithTax",
                 "mtxPoolRagequit",
                 "mtxPoolWithdraw",
                 "mtxPoolWithdrawHidden",

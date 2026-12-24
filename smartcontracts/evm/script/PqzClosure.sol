@@ -7,6 +7,7 @@ import {MtxPipelineLib} from "../src/metatx/MtxPipelineLib.sol";
 import {RegulatedLib} from "../src/regulated/RegulatedLib.sol";
 import {ConfTaxLib} from "../src/regulated/ConfTaxLib.sol";
 import {PqzTaxLib} from "../src/pqz/PqzTaxLib.sol";
+import {PqzPoolTaxLib} from "../src/pqz/pool/PqzPoolTaxLib.sol";
 import {WrappedLib} from "../src/metatx/WrappedLib.sol";
 import {PqzStateLib} from "../src/pqz/PqzStateLib.sol";
 import {PqzTransferLib} from "../src/pqz/PqzTransferLib.sol";
@@ -56,14 +57,16 @@ function withRegulatedLib(address[] memory libs) pure returns (address[] memory 
     l[libs.length] = address(RegulatedLib);
 }
 
-/// @notice `withRegulatedLib`, then `ConfTaxLib` and `PqzTaxLib`: the closure of a kind that offers the taxed confidential
-///         payment (module R's link references; the first links only `GovernanceLib`, the second nothing). The PQZ kinds 12, 13.
+/// @notice `withRegulatedLib`, then `ConfTaxLib`, `PqzTaxLib` and `PqzPoolTaxLib`: the closure of a kind that offers the taxed
+///         confidential payment (module R's and module O's link references; the first links only `GovernanceLib`, the second
+///         nothing, the third `ConfTaxLib`). The PQZ kinds 12, 13.
 function withConfTaxLib(address[] memory libs) pure returns (address[] memory l) {
     address[] memory r = withRegulatedLib(libs);
-    l = new address[](r.length + 2);
+    l = new address[](r.length + 3);
     for (uint256 i; i < r.length; ++i) {
         l[i] = r[i];
     }
     l[r.length] = address(ConfTaxLib);
     l[r.length + 1] = address(PqzTaxLib);
+    l[r.length + 2] = address(PqzPoolTaxLib);
 }

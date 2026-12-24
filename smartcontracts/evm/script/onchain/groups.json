@@ -110,6 +110,7 @@
       {"label": "RegulatedLib", "artifact": "RegulatedLib.sol/RegulatedLib", "via": ["NormalRegulatedToken", "WrappedRegulatedToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
       {"label": "ConfTaxLib", "artifact": "ConfTaxLib.sol/ConfTaxLib", "via": ["NormalZetherRegulatedToken", "WrappedZetherRegulatedToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
       {"label": "PqzTaxLib", "artifact": "PqzTaxLib.sol/PqzTaxLib", "via": ["NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "PqzPoolTaxLib", "artifact": "PqzPoolTaxLib.sol/PqzPoolTaxLib", "via": ["NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
       {"label": "MtxPipelineLib", "artifact": "MtxPipelineLib.sol/MtxPipelineLib", "via": ["tokens"]},
       {"label": "FaceLedgerLib", "artifact": "FaceLedgerLib.sol/FaceLedgerLib", "via": ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},
       {"label": "ZetherAuditorLib", "artifact": "ZetherAuditorLib.sol/ZetherAuditorLib", "via": ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},

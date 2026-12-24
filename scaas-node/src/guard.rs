@@ -3160,8 +3160,9 @@ pub(crate) mod tests {
             // zether-tax Z13: 191 -> 192, `UAZetherPayWithTax`; zether-pool-tax P6: 192 -> 193, the plain `mtxPoolPayWithTax`
             // pqz-tax C10 (PTX-0030): 193 -> 194, `UAPqzPayWithTax`
             // ABS-0003 to ABS-0006: 194 -> 200, the router's six ops of the auditor list
-            200,
-            "table rows: 133 typed with an entry, 67 plain"
+            // pqz-tax PC3 (PPX-0040): 200 -> 201, the PQZ kinds' plain `mtxPoolPayWithTax`
+            201,
+            "table rows: 133 typed with an entry, 68 plain"
         );
         // selectors with no row: refused on every kind, on a target that would otherwise pass
         let target = Address::repeat_byte(0x31);
@@ -4499,8 +4500,11 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
         let added: std::collections::BTreeMap<&String, &String> = k
             .iter()
             .filter(|(s, _)| {
-                // the taxed confidential payment's two forms: SIGNED, checked above
-                !b.contains_key(*s) && !s.starts_with("mtxConfidentialPayWithTax(")
+                // the taxed confidential payment's two forms: SIGNED, checked above; the PQZ pool's taxed step B: a row (the
+                // Zether pool's: `pool_pay`)
+                !b.contains_key(*s)
+                    && !s.starts_with("mtxConfidentialPayWithTax(")
+                    && !(node_kind == "pqz" && s.starts_with("mtxPoolPayWithTax("))
             })
             .collect();
         // the Change of CTR-GOV-0028 in round 3zb + 3zc (O6): every control takes the token's chain word last
@@ -4951,13 +4955,14 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
         const OPEN: &str = "PERMISSIONLESS(a proof of the note's spend secret, or of the recorded obligation; ctx binds every payee)";
         const CREDIT: &str =
             "PERMISSIONLESS(a proof over the step-1 credit; the leaf is a function of state)";
-        let table: [(&str, &str, &str); 11] = [
+        let table: [(&str, &str, &str); 12] = [
             ("mtxPoolDepositHidden", "SIGNED", "ua_metatx"),
             ("mtxPoolDepositComplete", CREDIT, "call"),
             ("mtxPoolWithdraw", OPEN, "call"),
             ("mtxPoolWithdrawHidden", OPEN, "call"),
             ("mtxPoolWithdrawStepA", OPEN, "call"),
             ("mtxPoolWithdrawStepB", OPEN, "call"),
+            ("mtxPoolPayWithTax", OPEN, "call"), // PPX-0040, on 12 and 13
             ("mtxPoolLink", OPEN, "call"),
             ("mtxPoolRagequit", "SIGNED", "call"),
             ("mtxPoolDepositPublic", "SIGNED", "call"),
@@ -4987,7 +4992,7 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
             for (name, _, _) in &table {
                 let want = match *name {
                     "mtxPoolDepositHidden" => 2,
-                    "poolExclude" => usize::from(c.contains("Regulated")),
+                    "poolExclude" | "mtxPoolPayWithTax" => usize::from(c.contains("Regulated")),
                     _ => 1,
                 };
                 assert_eq!(seen.get(name).copied().unwrap_or(0), want, "{c}: {name}");
@@ -5373,7 +5378,8 @@ uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,uint64,uint64,uint8),({
     // pqz-tax C10 (PTX-0030): ROWED 390 -> 392, EXEMPT 212 -> 214, the `UAEnvelope` twin of `mtxConfidentialPayWithTax` on the
     // kinds 12 and 13 (SIGNED, rowed) and its direct form on the two (SIGNED, the twin's inner self-call, no row: as op 1's)
     // ABS-0003 to ABS-0006: ROWED 392 -> 398, the router's six ops of the auditor list (SIGNED)
-    const ROWED: usize = 398;
+    // pqz-tax PC3 (PPX-0040): ROWED 398 -> 400, `mtxPoolPayWithTax` on the kinds 12 and 13 (PERMISSIONLESS, rowed)
+    const ROWED: usize = 400;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
     const EXEMPT: usize = 214;
     // pqz-tax C3: GOVERNED 321 -> 325, `setConfTaxClass`, `retireConfTaxClass` on the kinds 12 and 13 (no node row: their router ops)

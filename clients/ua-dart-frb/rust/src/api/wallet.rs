@@ -10,6 +10,7 @@
 use crate::api::ua::{n as int, UAError};
 use crate::frb_generated::RustAutoOpaque;
 use flutter_rust_bridge::frb;
+use scaas_ua::facade::pqz_pool as qpool;
 use scaas_ua::facade::zether_pool::cmd as pool;
 use scaas_ua::facade::{pqz as fpqz, zether as fzether};
 use scaas_ua::wallet as uw;
@@ -89,7 +90,7 @@ pub struct UaSeedBackup(Mutex<uw::SeedBackup>, Live);
 #[frb(opaque)]
 pub struct UaZetherKey(Arc<fzether::ZetherKey>, Live);
 #[frb(opaque)]
-pub struct UaPqzKey(fpqz::PqzKey, Live);
+pub struct UaPqzKey(Arc<fpqz::PqzKey>, Live);
 
 // --- secrets ---------------------------------------------------------------------------------------------------------------
 
@@ -835,7 +836,7 @@ impl UaWallet {
     }
     pub fn pqz_key(&self, account: i64, index: i64) -> R<UaPqzKey> {
         Ok(UaPqzKey(
-            self.0.pqz_key(int(account)?, int(index)?)?,
+            Arc::new(self.0.pqz_key(int(account)?, int(index)?)?),
             Live::new(),
         ))
     }
@@ -850,7 +851,7 @@ impl UaWallet {
 /// function, as [`key_kem_key`]: the Dart facade refuses a version outside u64 before frb's 64-bit encoding wraps it (T21 L54).
 pub fn wallet_pqz_key_version(w: &UaWallet, account: i64, index: i64, version: u64) -> R<UaPqzKey> {
     Ok(UaPqzKey(
-        w.0.pqz_key_version(int(account)?, int(index)?, version)?,
+        Arc::new(w.0.pqz_key_version(int(account)?, int(index)?, version)?),
         Live::new(),
     ))
 }
@@ -885,13 +886,13 @@ pub fn pqz_open_leaf(
 ) -> R<UaPqzKey> {
     let (vp, prf) = (read(&vault_passphrase), read(&prf32));
     Ok(UaPqzKey(
-        fpqz::PqzKey::open_leaf(
+        Arc::new(fpqz::PqzKey::open_leaf(
             vault_json.as_bytes(),
             unlock(vp.as_deref(), prf.as_deref())?,
             int(account)?,
             int(index)?,
             version,
-        )?,
+        )?),
         Live::new(),
     ))
 }
@@ -1435,5 +1436,159 @@ impl UaPaymentKemKey {
     #[frb(sync)]
     pub fn kem_pk_hash(&self) -> Vec<u8> {
         self.0.kem_pk_hash().to_vec()
+    }
+}
+
+// --- the PQZ pool (pqz-pool L3 Task 23, PQP-0115), apart from the Zether pool: ua-rs's PQZ pool command doors ---------------
+
+/// The PQZ pool's spend handle of a UA, one for every chain and token (`UaWallet::pqz_pool_spend`): its seed stays in the
+/// wallet's store (lock and disposal revoke it: `UAKeyRevoked`).
+#[frb(opaque)]
+pub struct UaPqzPoolSpend(qpool::PqzPoolSpend, Live);
+/// A viewing handle of the PQZ pool (`UaWallet::pqz_pool_view_import`): no proving and no signing call.
+#[frb(opaque)]
+pub struct UaPqzPoolView(qpool::PqzPoolViewHandle, Live);
+/// The PQZ key of an OFFCHAIN scope ([`wallet_pqz_scoped_key`]): the auditor's key `poolLinkRead` takes.
+#[frb(opaque)]
+pub struct UaPqzScopedKey(Arc<scaas_ua::pqz3k::PqzKeyHandle>, Live);
+impl UaPqzScopedKey {
+    #[frb(sync)]
+    pub fn pk(&self) -> Vec<u8> {
+        self.0.pk()
+    }
+}
+/// The handles a PQZ pool command may use, as [`UaPoolHandles`]: the signers by position, a UA key, a PQZ key, an auditor's
+/// scoped key and a payment KEM key, each optional; the bundle shares the handles.
+#[frb(opaque)]
+pub struct UaPqzPoolHandles {
+    signers: Vec<Arc<KeyInner>>,
+    ua: Option<Arc<KeyInner>>,
+    pqz: Option<Arc<fpqz::PqzKey>>,
+    auditor: Option<Arc<scaas_ua::pqz3k::PqzKeyHandle>>,
+    payment_kem: Option<Arc<uw::PaymentKemKey>>,
+}
+
+pub fn pqz_pool_handles_new() -> UaPqzPoolHandles {
+    UaPqzPoolHandles {
+        signers: Vec::new(),
+        ua: None,
+        pqz: None,
+        auditor: None,
+        payment_kem: None,
+    }
+}
+impl UaPqzPoolHandles {
+    /// Adds `k` as the next signer.
+    #[frb(sync)]
+    pub fn push_signer(&mut self, k: &UaKey) {
+        self.signers.push(Arc::clone(&k.0));
+    }
+    #[frb(sync)]
+    pub fn set_ua(&mut self, k: &UaKey) {
+        self.ua = Some(Arc::clone(&k.0));
+    }
+    #[frb(sync)]
+    pub fn set_pqz(&mut self, k: &UaPqzKey) {
+        self.pqz = Some(Arc::clone(&k.0));
+    }
+    #[frb(sync)]
+    pub fn set_auditor(&mut self, k: &UaPqzScopedKey) {
+        self.auditor = Some(Arc::clone(&k.0));
+    }
+    #[frb(sync)]
+    pub fn set_payment_kem(&mut self, k: &UaPaymentKemKey) {
+        self.payment_kem = Some(Arc::clone(&k.0));
+    }
+    fn with<T>(&self, f: impl FnOnce(&qpool::PqzPoolHandles<'_>) -> R<T>) -> R<T> {
+        let signers: Vec<&dyn uw::Signer> = self.signers.iter().map(|k| signer(k)).collect();
+        let ua = match self.ua.as_deref() {
+            None => None,
+            Some(KeyInner::Ua(u)) => Some(u),
+            Some(KeyInner::Native(_)) => return Err(arg()),
+        };
+        f(&qpool::PqzPoolHandles {
+            signers: &signers,
+            ua,
+            pqz: self.pqz.as_deref(),
+            auditor: self.auditor.as_deref(),
+            payment_kem: self.payment_kem.as_deref(),
+        })
+    }
+}
+
+/// The PQZ pool's commands: JSON `[{name, doors, keys, fields}]`, ua-rs's `PQZ_POOL_COMMANDS`.
+pub fn pqz_pool_commands() -> String {
+    qpool::pqz_pool_commands_json()
+}
+/// A free PQZ pool command (door 1): JSON in, JSON out.
+pub fn pqz_pool_call(cmd: String, request_json: String, h: &UaPqzPoolHandles) -> R<String> {
+    h.with(|h| Ok(qpool::pqz_pool_call(&cmd, request_json.as_bytes(), h)?))
+}
+/// The PQZ key of an OFFCHAIN scope: `ua` (32 bytes) on `chain_uid` (32), `token` 20 bytes or empty for the scope the chain's
+/// tokens share. A free function, as [`wallet_pqz_key_version`]: the Dart facade refuses a version outside u64.
+pub fn wallet_pqz_scoped_key(
+    w: &UaWallet,
+    account: i64,
+    index: i64,
+    ua: Vec<u8>,
+    chain_uid: Vec<u8>,
+    token: Vec<u8>,
+    version: u64,
+) -> R<UaPqzScopedKey> {
+    let scope = scaas_ua::pqz3k::Scope {
+        account: int(account)?,
+        index: int(index)?,
+        ua: word(&ua)?,
+        chain_uid: word(&chain_uid)?,
+        token: if token.is_empty() {
+            None
+        } else {
+            Some(word(&token)?)
+        },
+        version,
+    };
+    Ok(UaPqzScopedKey(
+        Arc::new(w.0.pqz_scoped_key(&scope)?),
+        Live::new(),
+    ))
+}
+impl UaWallet {
+    /// The PQZ pool's spend handle of `ua` (32 bytes).
+    pub fn pqz_pool_spend(&self, ua: Vec<u8>) -> R<UaPqzPoolSpend> {
+        Ok(UaPqzPoolSpend(
+            self.0.pqz_pool_spend(word(&ua)?)?,
+            Live::new(),
+        ))
+    }
+    /// A viewing handle from an exported view key (`view_key`, a `SecretBytes`: never through frb's codec or the JSON) and
+    /// `request_json` `{ua, chainUid, records, readsAgreed}`, and the import's JSON answer.
+    pub fn pqz_pool_view_import(
+        &self,
+        view_key: &SecretBytes,
+        request_json: String,
+    ) -> R<(UaPqzPoolView, String)> {
+        let (v, json) =
+            qpool::pqz_pool_view_import(&self.0, view_key.get(), request_json.as_bytes())?;
+        Ok((UaPqzPoolView(v, Live::new()), json))
+    }
+}
+impl UaPqzPoolSpend {
+    /// A spend-door command (door 2) with this handle's seed.
+    pub fn call(&self, cmd: String, request_json: String, h: &UaPqzPoolHandles) -> R<String> {
+        h.with(|h| Ok(self.0.pool_call(&cmd, request_json.as_bytes(), h)?))
+    }
+    /// `poolViewKeyExport`'s bytes (its fields, `confirmed` the terms `call` showed): a `SecretBytes`, never in JSON.
+    pub fn view_key_export(&self, request_json: String) -> R<SecretBytes> {
+        out(&self.0.pool_view_key_export(request_json.as_bytes())?)
+    }
+}
+impl UaPqzPoolView {
+    /// A viewing-door command (doors 4 and 8) with this handle's key.
+    pub fn call(&self, cmd: String, request_json: String, h: &UaPqzPoolHandles) -> R<String> {
+        h.with(|h| Ok(self.0.pool_call(&cmd, request_json.as_bytes(), h)?))
+    }
+    /// A view key below this handle's tier, as `UaPqzPoolSpend::view_key_export`.
+    pub fn view_key_export(&self, request_json: String) -> R<SecretBytes> {
+        out(&self.0.pool_view_key_export(request_json.as_bytes())?)
     }
 }

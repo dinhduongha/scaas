@@ -617,6 +617,46 @@ required-features = ["pqz"]
 name = "pqz_pool_deposit"
 required-features = ["pqz"]
 
+# pqz-pool L3 Task 14 (PQP-0026 to PQP-0028, PQP-0064, PQP-0114): the withdraws; one step-A record fixes one amount
+[[test]]
+name = "pqz_pool_withdraw"
+required-features = ["pqz"]
+
+# pqz-pool L3 Task 16: poolScan, the kept entries' seal and recheck, the SDK's own records
+[[test]]
+name = "pqz_pool_scan"
+required-features = ["pqz"]
+
+# pqz-pool L3 Task 15b (PQP-0020, PQP-0092, PQP-0112): the reads of a token with openings, the payee's sink check
+[[test]]
+name = "pqz_pool_opening"
+required-features = ["pqz", "vectors"]
+
+# pqz-pool L3 Task 18: poolImport, a replacement opening
+[[test]]
+name = "pqz_pool_import"
+required-features = ["pqz"]
+
+# pqz-pool L3 Task 17: poolRecover, the lines and their heads
+[[test]]
+name = "pqz_pool_recover"
+required-features = ["pqz"]
+
+# pqz-pool L3 Task 19: poolLinkRead's record and location, the pool payout read from the pages, the verifier's self-test
+[[test]]
+name = "pqz_pool_link"
+required-features = ["pqz"]
+
+# pqz-pool L3 Task 21 (PQP-0113): requestId, the verifier request's rows and refusals, what each check refuses to sign
+[[test]]
+name = "pqz_pool_verify_request"
+required-features = ["pqz"]
+
+# pqz-pool L3 Task 21 (PQP-0099): an msig verifier's UASig assembled from its members' parts
+[[test]]
+name = "pqz_pool_verdict_assembly"
+required-features = ["pqz"]
+
 # pqz-pool L3, Codex P1-01 (CLI-UAL-0009): every use of a slot's secret under its store's lease
 [[test]]
 name = "pqz_pool_lease"
@@ -700,6 +740,10 @@ required-features = ["zether", "vectors", "signers"]
 [[example]]
 name = "ua_bench"
 required-features = ["pqz"]
+
+[[example]]
+name = "app_bench"
+required-features = ["app-core"]
 
 # scaas-sdk T2a: SecretBytes and its copy calls, the master fingerprint and the keystore index MAC, the same-DEK re-seal
 [[test]]

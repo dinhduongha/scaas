@@ -22,13 +22,13 @@ use super::kept::{Pocket, POOL_MARK_OUTGOING, POOL_POSITION_UNKNOWN};
 use super::{Word, ZetherPoolSpend};
 use crate::facade::zether_pool::typed::{self, PayeeTerms, PoolDomain};
 use crate::facade::zether_pool::wire::PaymentRequest;
-use crate::ua_portable::{Inner, MemberSig, MsigAt, UASig};
+use crate::ua_portable::{Inner, MsigAt};
 use crate::wallet::eip712::{to_hex, TypedData};
 use crate::wallet::entries::check_named;
 use crate::wallet::sign::PoolFamily;
 use crate::wallet::signer::SigRole;
 use crate::wallet::uasig::{msig_slot_sig_pool, native_id, ua_sig_pool, Slot};
-use crate::wallet::{Error, KeyRef, Result, SignRequest, Signer};
+use crate::wallet::{DepositSignature, Error, KeyRef, Result, SignRequest, Signer};
 use crate::Domain;
 use rand_core::{OsRng, RngCore};
 use serde_json::{json, Value};
@@ -88,14 +88,6 @@ pub enum DepositSigner<'a> {
         attestation: &'a CustodyAttestation,
         members: &'a [CustodyMember],
     },
-}
-
-/// A deposit's signature: a single key's `UASig`, a group participant's partial, an `msig` slot's `MemberSig`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum DepositSignature {
-    Ua(UASig),
-    Partial(Vec<u8>),
-    Member(MemberSig),
 }
 
 /// A public deposit's build fields (the entry's own; `chainUid` is the domain's).

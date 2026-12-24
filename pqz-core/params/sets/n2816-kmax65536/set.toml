@@ -28,9 +28,9 @@ pqzl_split_id = "scaas/pqz/lnp22/mlwe-d64k44-q54l4/split-v2"         # PQZL_SPLI
 pqzl_tax_id = "scaas/pqz/lnp22/mlwe-d64k44-q54l4/tax-v1"             # PQZL_TAX_ID: R_TX_TAX, the forms with S = 0 (PTX-0021)
 pqzl_tax_split_id = "scaas/pqz/lnp22/mlwe-d64k44-q54l4/tax-split-v1" # PQZL_TAX_SPLIT_ID: R_TX_TAX, S = 1, opening tokens (PTX-0021; OFFCHAIN only)
 
-[pqzl_c] # pqz-ffi's opt-in C backend (feature pqzl-c; review R1-C2 / R4-C1): sized from the gate's
-# C peaks with every relation loaded (runs/gate/<set>-fnv-c.jsonl, x 1.5; README.md beside this dir)
-prove_arena_mib = 2048 # native prover / generic-verifier arena (ARENA_BIG)
+[pqzl_c] # pqz-ffi's opt-in C backend (feature pqzl-c; review R1-C2 / R4-C1): sized from the
+# gate's C peaks with every relation loaded, the tax forms too: >= 1.5 x (pqz-core/ffi/README.md, "Arenas")
+prove_arena_mib = 3192 # native prover / generic-verifier arena (ARENA_BIG); owner 2026-12-24: 3192 at every set (was 2048); peak 2,160,060,064 B, 1.55x
 wasm_max_legs = 1      # the largest op 7 M the C backend proves in wasm32 (its 512 MiB arena); measured (M = 1 / 2 peak 481 / 501 MiB)
 
 [approval]

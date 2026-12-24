@@ -156,7 +156,7 @@ Checks (all revert at init, so a bad token is never born):
 | `1 ≤ num, den < 2^96` | `RateInvalid(num, den)` |
 | rates fixed ⇒ no rate role | `RoleWithoutFeature(3)` (from `GovernanceLib.init`) |
 | rates fixed ⇒ `rateDelay == 0 && maxRateStepBps == 0`; adjustable ⇒ `2 days ≤ rateDelay ≤ 30 days`, `1 ≤ maxRateStepBps ≤ 1000` | `RateConfigInvalid()` |
-| rates adjustable ⇒ the rate role is a contract (the `_isContract` of the allowance lockdown) | `RoleNotContract(3, a)` |
+| rates adjustable ⇒ the rate role is a contract (the `_isContract` of the allowance lockdown) (SPECIFIED, [CTR-GOV-0038](../decisions/CTR-GOV-0038.md): only at holder level 2; level 1 accepts an `msig` too; level 0, the default, any holder) | `RoleNotContract(3, a)` |
 
 Client defaults (UI and ERP wizard): `decimals = d_u`, `num = den = 1` (a plain 1:1 wrapper), rates fixed; when the
 issuer makes them adjustable: `rateDelay = 7 days`, `maxRateStepBps = 100`. Role and its lifecycle:
@@ -277,7 +277,7 @@ matters in a depeg; role and lifecycle: [CTR-TOK-0022](#CTR-TOK-0022). The leg o
 | gasless unwrap (`mtxExecute`) | with the leg chosen by the signer; works on disabled legs |
 
 **Transitional (BUILT, P1d).** One `WrappedToken` takes 1–8 legs with the encoding of §2.2; the guardian is optional at init.
-`renounceRole(bit)` replaces `renounceGuardian()`/`renounceRateAdmin()` (`RoleNotContract(3, a)` for a non-contract rate role); `rateAdmin()` and `guardian()` are gone (several holders: `hasRole`, `RoleGranted`/`RoleRevoked`).
+`renounceRole(bit)` replaces `renounceGuardian()`/`renounceRateAdmin()` (`RoleNotContract(3, a)` for a non-contract rate role; SPECIFIED, [CTR-GOV-0038](../decisions/CTR-GOV-0038.md): only at holder level 2; level 1 accepts an `msig` too; level 0, the default, any holder); `rateAdmin()` and `guardian()` are gone (several holders: `hasRole`, `RoleGranted`/`RoleRevoked`).
 
 Invariant and solvency: `C = Σ_i ⌊reserve_i·num_i/den_i⌋ ≥ totalSupply()` is the aggregate invariant; the one-leg
 per-operation argument holds leg by leg. There is **no** per-leg invariant: the backing is pooled and redemption is
@@ -622,7 +622,7 @@ immutable: see the administration bullet below.
 | 0 | `PAYABLE` | — | all | `IERC20Payment` works (`mtxPay`, `payWithFee`, `payLane`, `PaymentSettled`); **default off**; immutable (no role). `MetaTransfer` is never gated (`PaymentSettled` is also emitted by any `MetaTransfer` with `entryRef ≠ 0`, whatever the flag; the flag gates `mtxPay`, `payWithFee`, `mtxPayWithPayeeFee` and `supportsInterface(IERC20Payment)`) |
 | 1 | `MINTABLE` | `minter` | `NORMAL*`, `WRAPPED*` as a hybrid (under `maxSupply`, [CTR-GOV-0012](../decisions/CTR-GOV-0012.md)) | `mint` to a public balance (a minter never mints into a shielded balance) |
 | 2 | `BURNABLE` | — (holder) | `NORMAL*` | holder `burn` of its public balance; exclusive with bit 30 |
-| 3 | `RATE_ADJUSTABLE` | `rateAdmin` (contract) | `WRAPPED*` | rate change with timelock; off ⇒ rates fixed at creation |
+| 3 | `RATE_ADJUSTABLE` | `rateAdmin` (contract; SPECIFIED, [CTR-GOV-0038](../decisions/CTR-GOV-0038.md): any holder, narrowed by the contract's holder level) | `WRAPPED*` | rate change with timelock; off ⇒ rates fixed at creation |
 | 4 | `WRAP_DISABLEABLE` | `guardian` | `WRAPPED*` | disable wrap per leg, one-way |
 | 5 | `FREEZE` | contract | regulated implementations ([CTR-AS-0017](asset-suite.md#CTR-AS-0017)) | as [CTR-AS-0005](asset-suite.md#CTR-AS-0005) |
 | 6 | `FORCE` | contract | regulated implementations | forced transfer on a recorded order ([CTR-AS-0004](asset-suite.md#CTR-AS-0004)); public balances only |
@@ -642,7 +642,7 @@ The bits are the one table of [CTR-GOV-0010](../decisions/CTR-GOV-0010.md): bits
 - **Validation in the token**, in `initialize` through `GovernanceLib` (the factory only forwards; `createTokenUnregistered`
   lets anyone bring an implementation, so the token is the one authority): each flag valid for the kind
   (`FeatureInvalidForKind(bit)`); `lockedFeatures ⊆ features` (`LockedNotSubset()`); a role holder in `roles` only for a
-  set flag (`RoleWithoutFeature(bit)`); contract-only roles are native ids with code (`RoleNotContract`); `UA_POOL`, `SHIELD_POOL` and 0 refused as admin and holder (`AdminAccountPool`, `RoleAccountPool`, `RoleAccountZero`); `grantDelay ≤ 30 days` (`GrantDelayTooLong`); `RESCUABLE` iff `rescueTo ≠ 0`, never the token or a pool (`RescueConfigInvalid`); on `WRAPPED*` `MINTABLE` iff `maxSupply ≠ 0`; `BURNABLE` and `BURNER` not both (`FeatureConflict(30, 2)`, BUILT, build 3zb + 3zc); `roles.burner` only with bit 30; `roles.issuer` and `roles.compliance` refused (`RoleWithoutFeature(5)`, `RoleWithoutFeature(10)`). Roles may also be granted later by the owner.
+  set flag (`RoleWithoutFeature(bit)`); contract-only roles are native ids with code (`RoleNotContract`; SPECIFIED, [CTR-GOV-0038](../decisions/CTR-GOV-0038.md): no role is contract-only, any holder, narrowed by the contract's holder level); `UA_POOL`, `SHIELD_POOL` and 0 refused as admin and holder (`AdminAccountPool`, `RoleAccountPool`, `RoleAccountZero`); `grantDelay ≤ 30 days` (`GrantDelayTooLong`); `RESCUABLE` iff `rescueTo ≠ 0`, never the token or a pool (`RescueConfigInvalid`); on `WRAPPED*` `MINTABLE` iff `maxSupply ≠ 0`; `BURNABLE` and `BURNER` not both (`FeatureConflict(30, 2)`, BUILT, build 3zb + 3zc); `roles.burner` only with bit 30; `roles.issuer` and `roles.compliance` refused (`RoleWithoutFeature(5)`, `RoleWithoutFeature(10)`). Roles may also be granted later by the owner.
 - **Views:** `features()`, `lockedFeatures()`, `validBits()`, `admin()`, `pendingAdmin()` (each a `bytes32`), `hasRole(bit, account)`, `holderCount(bit)`, `grantOf(bit, holder)`, `grantDelay()`, `pendingGrant(bit, account)`, `lastProposedAt()`, `bitLabel(bit)`, `rescueTo()`, `maxSupply()` (`WRAPPED*`), and on `WRAPPED*` `maxWrapSupply()`, `totalWrapped()`, `reserveValue()`, `pendingSupplyCaps()` ([supply caps](#supply-caps), SPECIFIED), `kind()`, `version()`.
   `supportsInterface(IERC20Payment)` is true iff `PAYABLE` is set. `rateAdjustable()` and the role holders stay public so
   wallets and indexers flag them. (The wrap pause during a pending rate change is a consequence of that change, not a
@@ -664,7 +664,7 @@ The bits are the one table of [CTR-GOV-0010](../decisions/CTR-GOV-0010.md): bits
 
 **Transitional (BUILT, P1c; `GovernanceBase` on branch `governance`).** Every token kind has the flags, the owner and the roles in `GovernanceBase` (`GovernanceLib`, namespace `scaas.governance`; functions, events and errors in `IGovernance`, which replaced `ITokenAdmin` with every name kept, including `RoleAccountZero(uint8)`); flags 5–9 are refused
 as above until the regulated implementations are built. `WRAPPED*` uses the same roles for `MINTABLE` (a hybrid's minter),
-`RATE_ADJUSTABLE` (rate role, contract only) and `WRAP_DISABLEABLE` (guardian); `disableFeature(RATE_ADJUSTABLE)` also cancels a pending change. Every governed contract's non-view selector is classified in `test/vectors/selector_audit/` (T13, `d8f2e492`). The `AdminLib` / `ITokenAdmin` from before the governance build are in `smartcontracts/evm/legacy/governance/`.
+`RATE_ADJUSTABLE` (rate role, contract only; SPECIFIED, [CTR-GOV-0038](../decisions/CTR-GOV-0038.md): the holder by the contract's holder level) and `WRAP_DISABLEABLE` (guardian); `disableFeature(RATE_ADJUSTABLE)` also cancels a pending change. Every governed contract's non-view selector is classified in `test/vectors/selector_audit/` (T13, `d8f2e492`). The `AdminLib` / `ITokenAdmin` from before the governance build are in `smartcontracts/evm/legacy/governance/`.
 
 ## 5. Allowance lockdown
 
@@ -862,7 +862,7 @@ struct TokenConfig {
     string name; string symbol; uint8 decimals;
     uint256 features; uint256 lockedFeatures;
     bytes32 owner;                             // a UA id (a native account: its address padded to 32 bytes; CTR-GOV-0001 Change, owner 2026-11-04); 0 = no administration ever
-    Roles roles;                               // initial holders, UA ids (optional, each only for a set flag): minter, rateAdmin (a native id with code), guardian, issuer, compliance, burner (bit 30, CTR-GOV-0029; BUILT, build 3zb + 3zc)
+    Roles roles;                               // initial holders, UA ids (optional, each only for a set flag): minter, rateAdmin (a native id with code; any holder once CTR-GOV-0038 is built), guardian, issuer, compliance, burner (bit 30, CTR-GOV-0029; BUILT, build 3zb + 3zc)
     uint256 initialSupply; address initialHolder;   // NORMAL* only; initialHolder is ignored when initialSupply == 0
     Leg[] legs;                                // underlying (address(0) = native coin, CTR-TOK-0026), num, den — WRAPPED* only, 1..8
     RateConfig rate;                           // with RATE_ADJUSTABLE

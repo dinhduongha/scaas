@@ -129,7 +129,9 @@ library PqzCore {
     }
 
     /// @dev PTX-0034, one word: what places every object of a taxed payment's blob (`part` 1 the main blob, 2 the fee blob), its
-    ///      class, the auditor epoch of its landing (0 with the auditor off) and the other blob (a main blob without a fee leg: 0).
+    ///      class, the auditor epoch of its landing (0 with the auditor off) and the other blob (a main blob without one: 0).
+    ///      PPX-0044 keeps the word: `part`'s low two bits are the part, `PART_POOL` a taxed pool payout, `PART_FEE_SHARED` its
+    ///      fee leg in the main blob.
     struct TaxedBlob {
         address other;
         uint32 auditorEpoch;
@@ -142,6 +144,10 @@ library PqzCore {
         bool envelope1;
         bool sealedRef;
     }
+
+    uint8 internal constant PART = 3;
+    uint8 internal constant PART_POOL = 4;
+    uint8 internal constant PART_FEE_SHARED = 8;
 
     /// @dev PTX-0034, one word: the statement's fee word and the verifier fee in it.
     struct TaxedFee {
@@ -984,7 +990,7 @@ library PqzCore {
         returns (bytes memory bundle, uint256 uOff, uint256 vOff, bytes32 owner, uint256 w)
     {
         TaxedBlob memory t = $().taxedBlobs[$().entryPtr[ref]];
-        if (t.part == 1) {
+        if (t.part & PART == 1) {
             if (kind > 2 || amount >= VALUE_BOUND) revert IPqzToken.BadPayload(kind);
             return _taxedLeg(t, ref, j, kind);
         }
@@ -994,8 +1000,9 @@ library PqzCore {
         w = j % PqzSet.S_AUD;
     }
 
-    /// @dev PTX-0034's offsets: legs 0 (the payee) and 1 (the tax account) in the main blob, leg 2 (the fee payee) in the fee blob;
-    ///      the auditor copy's window is the leg's index in its group (0, 1, 0). `BadPayload` for a leg or a copy the entry lacks.
+    /// @dev PTX-0034's offsets: legs 0 (the payee) and 1 (the tax account) in the main blob, leg 2 (the fee payee) in the fee blob,
+    ///      or after them in the main blob of a pool payout that shares their group (PPX-0043); the auditor copy's window is the
+    ///      leg's index in its group (0, 1, then 0 or 2). `BadPayload` for a leg or a copy the entry lacks.
     function _taxedLeg(TaxedBlob memory t, bytes32 ref, uint256 j, uint8 kind)
         internal
         view
@@ -1003,9 +1010,10 @@ library PqzCore {
     {
         if (j > 2 || (j == 2 && !t.feeLeg) || (kind == 2 && !t.auditorOn)) revert IPqzToken.BadPayload(j);
         uint256 ls = 32 + PqzCt.VP * (t.auditorOn ? 2 : 1);
-        (w, uOff) = j == 2 ? (0, 0) : (j, 16);
+        bool apart = j == 2 && t.part & PART_FEE_SHARED == 0;
+        (w, uOff) = apart ? (0, 0) : (j, 16);
         vOff = uOff + PqzCt.PKP + ls * w;
-        bundle = SSTORE2.read(j == 2 ? t.other : $().entryPtr[ref], 0, vOff + ls);
+        bundle = SSTORE2.read(apart ? t.other : $().entryPtr[ref], 0, vOff + ls);
         assembly ("memory-safe") { owner := mload(add(bundle, add(vOff, ls))) }
         if (kind == 2) (vOff, owner) = (vOff + PqzCt.VP, auditorAt(t.auditorEpoch));
     }

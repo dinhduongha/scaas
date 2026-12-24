@@ -45951,6 +45951,76 @@
     "vis": "external",
     "domain": "pqz",
     "group": "R"
+   },
+   {
+    "sel": "63db423e",
+    "sig": "mtxPoolPayWithTax((bytes32,address,(uint256,uint256),bytes16,bytes32,bytes32,uint64,uint64,uint64,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes,uint64,bytes,uint64,bytes),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolPayWithTax",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolPayWithTax calldata b",
+     "PqzPoolTaxOutput calldata out",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "b",
+     "out",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzPoolTax"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "7267a860",
+    "sig": "poolPayWithTaxStatement((bytes32,address,(uint256,uint256),bytes16,bytes32,bytes32,uint64,uint64,uint64,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes,uint64,bytes,uint64,bytes))",
+    "name": "poolPayWithTaxStatement",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolPayWithTax calldata b",
+     "PqzPoolTaxOutput calldata out"
+    ],
+    "names": [
+     "b",
+     "out"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzPoolTax"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "5495b9f7",
+    "sig": "poolTaxPsid()",
+    "name": "poolTaxPsid",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzPoolTax"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
    }
   ],
   "WrappedPqzRegulatedToken": [
@@ -52382,6 +52452,76 @@
     "vis": "external",
     "domain": "pqz",
     "group": "R"
+   },
+   {
+    "sel": "63db423e",
+    "sig": "mtxPoolPayWithTax((bytes32,address,(uint256,uint256),bytes16,bytes32,bytes32,uint64,uint64,uint64,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes,uint64,bytes,uint64,bytes),bytes,((address,uint256,bytes32,bytes32,bytes32,uint32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[])))",
+    "name": "mtxPoolPayWithTax",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "nonpayable",
+    "guard": "nonReentrant",
+    "params": [
+     "PqzPoolPayWithTax calldata b",
+     "PqzPoolTaxOutput calldata out",
+     "bytes calldata proof",
+     "IPqzToken.PqzSignedVerdict calldata pqzVerdict"
+    ],
+    "names": [
+     "b",
+     "out",
+     "proof",
+     "pqzVerdict"
+    ],
+    "returns": "",
+    "ifaces": [
+     "IPqzPoolTax"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "7267a860",
+    "sig": "poolPayWithTaxStatement((bytes32,address,(uint256,uint256),bytes16,bytes32,bytes32,uint64,uint64,uint64,uint8,uint32,uint64,uint32,uint64,uint64,uint32,uint64,bytes32,bytes32,address,bytes32,uint64),(bytes,bytes,bytes,bytes,bytes,bytes,bytes,bytes,(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),(bytes,bytes32,bytes),bytes,uint64,bytes,uint64,bytes))",
+    "name": "poolPayWithTaxStatement",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "PqzPoolPayWithTax calldata b",
+     "PqzPoolTaxOutput calldata out"
+    ],
+    "names": [
+     "b",
+     "out"
+    ],
+    "returns": "bytes memory _p0",
+    "ifaces": [
+     "IPqzPoolTax"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
+   },
+   {
+    "sel": "5495b9f7",
+    "sig": "poolTaxPsid()",
+    "name": "poolTaxPsid",
+    "decl": "PqzTaxLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "bytes32 _p0",
+    "ifaces": [
+     "IPqzPoolTax"
+    ],
+    "vis": "external",
+    "domain": "pool",
+    "group": "O"
    }
   ]
  },
@@ -52555,7 +52695,8 @@
    "IPqzToken",
    "IRegulatedToken",
    "IConfidentialTax",
-   "IPqzTaxedPayment"
+   "IPqzTaxedPayment",
+   "IPqzPoolTax"
   ],
   "WrappedPqzRegulatedToken": [
    "IERC5267",
@@ -52574,7 +52715,8 @@
    "IPqzWrappedToken",
    "IRegulatedToken",
    "IConfidentialTax",
-   "IPqzTaxedPayment"
+   "IPqzTaxedPayment",
+   "IPqzPoolTax"
   ]
  },
  "imports": {
@@ -52623,6 +52765,9 @@
   "IPqzTaxedPayment": "src/pqz/IPqzTaxedPayment.sol",
   "IZetherTaxToken": "src/zether/IZetherTaxToken.sol",
   "IZetherPoolTax": "src/zether/pool/IZetherPoolTax.sol",
-  "ZetherAuditorLib": "src/zether/ZetherAuditorLib.sol"
+  "ZetherAuditorLib": "src/zether/ZetherAuditorLib.sol",
+  "IPqzPoolTax": "src/pqz/pool/IPqzPoolTax.sol",
+  "PqzPoolPayWithTax": "src/pqz/pool/PqzPoolTypes.sol",
+  "PqzPoolTaxOutput": "src/pqz/pool/PqzPoolTypes.sol"
  }
 }

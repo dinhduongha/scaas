@@ -3,13 +3,30 @@
 // recomputed value by value (hashStruct, digest, the purpose tag of the token's `PURPOSE_PQZ_POOL`, what each form of signer
 // signs) and held to the pqz-pool L0 rows; the structs, forms and kinds pinned. And the custody attestation's rows (Task 9;
 // PQP-0112, controller calls 53 and 298): both structs' type strings, the attestation, role 1's deposit record with its
-// payee terms, and the record attested, each hash recomputed. UNAUDITED.
+// payee terms, and the record attested, each hash recomputed. And the verifier request's rows (Task 21; PQP-0113, VS-0002,
+// VS-0003): each `requestId`, `PqzVerifyRequest` and signed message recomputed, what moves the id, the refusals. UNAUDITED.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { keccak_256 } from "@noble/hashes/sha3.js";
-import { ctxOf, poolTypedDigest, foldMemoHash, EMPTY_DELIVERY, POOL_SINK } from "../src/pqz-pool.js";
-import { uaMessage, purposeTag, PURPOSES, deriveUA, portableDomainSeparator, msigStructure } from "../src/ua.js";
+import {
+  ctxOf,
+  poolTypedDigest,
+  foldMemoHash,
+  EMPTY_DELIVERY,
+  POOL_SINK,
+  pqzVerifyRequestId,
+  pqzVerifyRequestDigest,
+} from "../src/pqz-pool.js";
+import {
+  uaMessage,
+  uaAuthDigest,
+  purposeTag,
+  PURPOSES,
+  deriveUA,
+  portableDomainSeparator,
+  msigStructure,
+} from "../src/ua.js";
 import { OP_BUILDERS, hashStruct, hashTypedData } from "../src/evm.js";
 import { paymentKemRecordHash, paymentRequestHash } from "../src/payment-request.js";
 import { concatBytes, fromHex, hex } from "../src/bytes.js";
@@ -185,4 +202,106 @@ test("the custody rows, every value recomputed", () => {
       assert.equal(v.recordDigest, d.hashStruct, `${at}: role 1 attests the deposit record`);
     }
   }
+});
+
+const VERIFY =
+  "PqzVerifyRequest(bytes32 requestId,bytes32 statementHash,bytes32 proofHash,bytes32 verifier,bytes32 subject,uint32 pqzVerifierEpoch,uint64 verdictValidUntil,uint64 expiresAt)";
+const VERIFY_ROWS = [
+  ["complete/depositor", "poolNoteIn", "mtxPoolDepositComplete"],
+  ["withdraw/relayer", "poolNoteOut", "mtxPoolWithdraw"],
+  ["withdraw/recipient", "poolNoteOut", "mtxPoolWithdraw"],
+  ["stepA/recipient", "poolNoteOut", "mtxPoolWithdrawStepA"],
+  ["hidden/recipient", "poolNoteOut", "mtxPoolWithdrawHidden"],
+  ["stepB/relayer", "poolNoteOut", "mtxPoolWithdrawStepB"],
+  ["link/recipient", "poolNoteOut", "mtxPoolLink"],
+  ["disclose/receiver", "disclose", "verifyTransferAmount"],
+  ["disclose/auditor", "disclose", "verifyTransferAmount"],
+];
+
+test("the verifier request's rows, every value recomputed", () => {
+  for (const set of SETS) {
+    const f = read(set, "typed-signer.json");
+    assert.deepEqual(f.verifyType, [
+      { struct: "PqzVerifyRequest", typeString: VERIFY, typehash: hex(keccak_256(utf8(VERIFY))) },
+    ]);
+    assert.deepEqual(
+      f.verifyRequests.map((r) => [r.name, r.class, r.request.op.entry]),
+      VERIFY_ROWS,
+    );
+    for (const r of f.verifyRequests) {
+      const at = `${set} ${r.name}`;
+      const q = r.request;
+      assert.equal(r.requestId, pqzVerifyRequestId(q), `${at}: requestId`);
+      const [sh, ph] = [q.statement, q.proof].map((x) => hex(keccak_256(fromHex(x))));
+      const { requestId, statementHash, proofHash, ...same } = r.value;
+      assert.deepEqual([requestId, statementHash, proofHash], [r.requestId, sh, ph], at);
+      for (const [k, v] of Object.entries(same)) assert.deepEqual(v, q[k], `${at}: ${k}`);
+      const enc = concatBytes(
+        keccak_256(utf8(VERIFY)),
+        ...[requestId, sh, ph, q.verifier, q.subject].map(fromHex),
+        ...[q.pqzVerifierEpoch, q.verdictValidUntil, q.expiresAt].map(word),
+      );
+      assert.equal(r.hashStruct, hex(keccak_256(enc)), `${at}: hashStruct`);
+      const whole = concatBytes(Uint8Array.of(0x19, 0x01), separator(r.domain), fromHex(r.hashStruct));
+      assert.equal(r.digest, hex(keccak_256(whole)), `${at}: digest`);
+      assert.equal(r.purpose, "scaas.ua.purpose.pqz-verify-request.v1", at);
+      const tag = keccak_256(utf8(r.purpose));
+      assert.equal(r.purposeTag, hex(tag), at);
+      if (r.name.endsWith("/relayer")) {
+        const [{ form, kind, registry: g, message }, ...more] = r.signs;
+        assert.deepEqual([form, kind, more.length], ["uaAuth", 1, 0], at);
+        const d = { ...g, registry: fromHex(g.registry), chainUid: fromHex(g.chainUid) };
+        assert.equal(message, hex(uaAuthDigest(d, fromHex(q.subject), tag, fromHex(r.digest))), `${at}: UAAuth`);
+        const { b, w } = q.op.args;
+        assert.equal(q.subject, `0x${"00".repeat(12)}${(b ?? w).relayer.slice(2)}`, `${at}: the relayer's native id`);
+      } else {
+        const ua = [0x0131, 0x0120].map((kind) => ({
+          form: "uaMessage",
+          kind,
+          message: hex(uaMessage(kind, tag, fromHex(r.digest))),
+        }));
+        assert.deepEqual(r.signs, ua, `${at}: what each form signs`);
+      }
+    }
+  }
+});
+
+test("requestId covers every bound field and no authentication field; the refusals", () => {
+  for (const set of SETS) {
+    const f = read(set, "typed-signer.json");
+    const base = f.verifyRequests[0];
+    assert.deepEqual(
+      f.verifyIds.map((x) => x.field).sort(),
+      ["requestSig", ...Object.keys(base.request).filter((k) => k !== "v")].sort(),
+      `${set}: every field but v once`,
+    );
+    for (const x of f.verifyIds) {
+      assert.equal(x.requestId, pqzVerifyRequestId({ ...base.request, [x.field]: x.value }), x.field);
+      assert.equal(x.requestId === base.requestId, x.field === "requestSig", `${set}: ${x.field}`);
+    }
+    assert.equal(new Set(f.verifyIds.map((x) => x.requestId)).size, f.verifyIds.length);
+    assert.deepEqual(
+      f.verifyRefusals.map((r) => [r.name, r.error]),
+      [
+        ["request/exact", undefined],
+        ["requestId/other", "Argument"],
+        ["class/other", "Argument"],
+      ],
+    );
+    for (const r of f.verifyRefusals) {
+      const run = () =>
+        pqzVerifyRequestDigest(base.domain, { cls: r.class, requestId: r.requestId, request: base.request });
+      if (r.error) {
+        assert.throws(run, { code: r.error }, r.name);
+        assert.ok(f.verifyRefusals.find((t) => t.name === r.twin).accept, r.name);
+      } else assert.equal(run().digest, r.digest, r.name);
+    }
+  }
+  const { request } = read(SETS[1], "typed-signer.json").verifyRequests[0];
+  const refused = { code: "Argument" };
+  assert.throws(() => pqzVerifyRequestId({ ...request, note: "0x" }), refused, "an unknown field");
+  assert.throws(() => pqzVerifyRequestId({ ...request, v: 2 }), refused, "another version");
+  const op = { ...request.op, binding: `0x${"00".repeat(32)}` };
+  assert.throws(() => pqzVerifyRequestId({ ...request, op }), refused, "a field the entry does not name");
+  assert.throws(() => pqzVerifyRequestId({ ...request, op: { ...op, entry: "mtxPoolRagequit" } }), refused);
 });

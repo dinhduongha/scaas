@@ -953,6 +953,8 @@ const STRUCTS: &[(&str, &str)] = &[
     ("LiquidityOrder", "bytes32 from,LiquidityToken[] inputs,LiquidityToken[] outputs,address positionManager,address positionReader,uint256 positionIn,bytes32 positionPool,int24 tickLower,int24 tickUpper,uint128 minLiquidity,bytes32 recipient,uint256 fee,address relayer,uint8 flags,uint256 batch,uint256 nonce,uint256 validUntil"),
     // group 3f (PQZ verifier mode spec §5.1): what a PQZ verifier UA signs in the token's domain ([`pqz_verdict_typed_data`])
     ("PqzVerdict", "address token,uint256 chainId,bytes32 proofSystemId,bytes32 statementHash,bytes32 proofHash,uint32 pqzVerifierEpoch,uint64 validUntil"),
+    // PQP-0113, VS-0003 (pqz-pool L3 Task 21): what a verifier request's subject signs, by its checked call alone
+    ("PqzVerifyRequest", "bytes32 requestId,bytes32 statementHash,bytes32 proofHash,bytes32 verifier,bytes32 subject,uint32 pqzVerifierEpoch,uint64 verdictValidUntil,uint64 expiresAt"),
 ];
 
 const M: &str = "SCaaS MetaToken";
@@ -1428,6 +1430,48 @@ pub(crate) fn pool_type_string(name: &str) -> Result<String> {
     Ok(td.encode_type())
 }
 
+/// The struct `primary` of `STRUCTS` valued `message` in the PQZ token's salted domain, no envelope.
+fn pqz_token_struct(
+    primary: &str,
+    contract: &[u8; 20],
+    chain_id: u64,
+    chain_uid: &[u8; 32],
+    message: &Value,
+) -> Result<TypedData> {
+    let (primary, own) = STRUCTS
+        .iter()
+        .find(|(n, _)| *n == primary)
+        .ok_or(Error::Argument)?;
+    let d = Def {
+        primary,
+        own: own.to_string(),
+        domains: &[P],
+        default_name: Some(P),
+        envelope: false,
+        amount: None,
+    };
+    typed_data_of(&d, None, contract, chain_id, chain_uid, message)
+}
+
+/// The `PqzVerifyRequest` (VS-0003, PQP-0113; pqz-pool L3 Task 21) `message` in the PQZ token's salted domain: the facade's checked
+/// call builds it from the request and signs it; the generic routes refuse it.
+#[cfg(feature = "pqz")]
+pub(crate) fn pqz_verify_request_typed_data(
+    contract: &[u8; 20],
+    chain_id: u64,
+    chain_uid: &[u8; 32],
+    message: &Value,
+) -> Result<TypedData> {
+    pqz_token_struct("PqzVerifyRequest", contract, chain_id, chain_uid, message)
+}
+
+/// The fields of the PQZ pool's struct `name` (`type name,...`), for its ABI form.
+#[cfg(feature = "pqz")]
+pub(super) fn pqz_pool_fields(name: &str) -> Option<&'static str> {
+    PQZ_POOL_STRUCTS.contains(&name).then_some(())?;
+    STRUCTS.iter().find(|(n, _)| *n == name).map(|(_, f)| *f)
+}
+
 /// clientkeys `pqzVerdictTypedData` (group 3f, PQZ verifier mode spec §5.1): the `PqzVerdict` a PQZ verifier UA signs, in the PQZ
 /// token's salted domain `("SCaaS PqzToken", "1", chain_id, contract, chain_uid)`, under the purpose `pqz-verdict` (a native verifier
 /// over the registry's `uaAuthDigest`, a derived one over `uaMessage`). `message.token` and `message.chainId` repeat the domain (the
@@ -1438,19 +1482,7 @@ pub fn pqz_verdict_typed_data(
     chain_uid: &[u8; 32],
     message: &Value,
 ) -> Result<TypedData> {
-    let (primary, own) = STRUCTS
-        .iter()
-        .find(|(n, _)| *n == "PqzVerdict")
-        .ok_or(Error::Argument)?;
-    let d = Def {
-        primary,
-        own: own.to_string(),
-        domains: &[P],
-        default_name: Some(P),
-        envelope: false,
-        amount: None,
-    };
-    let td = typed_data_of(&d, None, contract, chain_id, chain_uid, message)?;
+    let td = pqz_token_struct("PqzVerdict", contract, chain_id, chain_uid, message)?;
     let field = |f: &str, ty: &str| encode_atom(ty, td.message.get(f));
     if field("token", "address")? != encode_atom("address", Some(&to_hex(contract).into()))?
         || field("chainId", "uint256")? != encode_atom("uint256", Some(&chain_id.into()))?
@@ -1545,19 +1577,10 @@ pub fn pqz_pool_typed_data(
     chain_uid: &[u8; 32],
     message: &Value,
 ) -> Result<TypedData> {
-    let (primary, own) = STRUCTS
-        .iter()
-        .find(|(n, _)| *n == primary && PQZ_POOL_STRUCTS.contains(n))
-        .ok_or(Error::Argument)?;
-    let d = Def {
-        primary,
-        own: own.to_string(),
-        domains: &[P],
-        default_name: Some(P),
-        envelope: false,
-        amount: None,
-    };
-    let td = typed_data_of(&d, None, contract, chain_id, chain_uid, message)?;
+    if !PQZ_POOL_STRUCTS.contains(&primary) {
+        return Err(Error::Argument);
+    }
+    let td = pqz_token_struct(primary, contract, chain_id, chain_uid, message)?;
     if !complete(&td.types, primary, message) {
         return Err(Error::Argument);
     }

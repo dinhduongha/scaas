@@ -9,21 +9,28 @@
 #![allow(clippy::too_many_arguments)]
 #[cfg(feature = "vectors")]
 mod lock_during;
+#[path = "support/pool_sink.rs"]
+mod pool_sink;
 mod pqz_chain;
+use pool_sink::{pk_pool, sink};
 use pqz_chain::*;
-use pqz_ffi::pool::hash::{self as ph, PoolMatrix, PoolSet};
+#[cfg(feature = "vectors")]
+use pqz_ffi::pool::hash as ph;
+use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
 use pqz_ffi::stmt::pool::{decode_pool, Body, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2};
-use pqz_ffi::stmt::{self as st, Word, PK_BYTES};
-use scaas_ua::facade::pqz::{bind_mode, Mode, PqzKey, Verification};
+#[cfg(feature = "vectors")]
+use pqz_ffi::stmt::PK_BYTES;
+use pqz_ffi::stmt::{self as st, Word};
+use scaas_ua::facade::pqz::{bind_mode, envelope_binding, Mode, PqzEnvelope, PqzKey, Verification};
 use scaas_ua::facade::pqz_pool::{
     cosign_hidden_deposit, cosign_public_deposit, custody_check, deposit_lines,
-    hidden_deposit_amount, pqz_key_hash, Elem, PqzPoolAmount, PqzPoolCompleteArgs,
+    hidden_deposit_amount, pqz_key_hash, sign_envelope, Elem, PqzPoolAmount, PqzPoolCompleteArgs,
     PqzPoolCustodyAsked, PqzPoolCustodyRecord, PqzPoolCustodyShown, PqzPoolCustodyVerdict,
     PqzPoolCustodyVerified, PqzPoolDepositComplete, PqzPoolDepositRecord, PqzPoolDomain,
     PqzPoolHiddenDeposit, PqzPoolIssueRead, PqzPoolLine, PqzPoolModes, PqzPoolPublicArgs,
     PqzPoolPublicDepositBuilt, PqzPoolRequest, PqzPoolRequestOrigin, PqzPoolSignature,
-    PqzPoolSigner, PqzPoolSpend, PqzPoolStep1Args, PqzPoolStep1Shown, PqzPoolStep1Terms,
-    PqzPoolToken,
+    PqzPoolSigner, PqzPoolSpend, PqzPoolStep1Args, PqzPoolStep1Ref, PqzPoolStep1Shown,
+    PqzPoolStep1Terms, PqzPoolToken,
 };
 #[cfg(feature = "vectors")]
 use scaas_ua::facade::pqz_pool::{PqzPoolDeliveryAt, POOL_NO_DEPOSIT};
@@ -55,9 +62,6 @@ const CREATOR: PqzPoolModes = PqzPoolModes {
     reads_agreed: true,
 };
 
-fn sink() -> Word {
-    keccak256(b"scaas.pqz.pool.sink.v1")
-}
 fn wallet(words: &str) -> Wallet {
     #[cfg(feature = "vectors")]
     scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
@@ -65,35 +69,6 @@ fn wallet(words: &str) -> Wallet {
 }
 fn ua_of(k: &UaKey) -> Word {
     derive_ua(k.kind(), &k.key_data(), false).unwrap()
-}
-/// `pk_pool` (PQP-0005), written here from the rule: `expand(keccak256(abi.encode(<tag>, chainUid, keccak256(set))))`.
-fn pk_pool(set: PoolSet, uid: &Word) -> Vec<u8> {
-    let q = ph::constants(set, PoolMatrix::Mds).q;
-    let mut head = [0u8; 32];
-    head[31] = 0x60;
-    let mut len = [0u8; 32];
-    len[31] = 22;
-    let mut tag = [0u8; 32];
-    tag[..22].copy_from_slice(b"SCAAS-PQZ-POOL-SINK-V1");
-    let name = keccak256(set.name().as_bytes());
-    let seed = keccak256(&[head, *uid, name, len, tag].concat());
-    let mask = u64::MAX >> q.leading_zeros();
-    let mut out = Vec::new();
-    for ctr in 0u64.. {
-        for w in keccak256(&[&seed[..], &ctr.to_be_bytes()].concat())
-            .as_chunks::<8>()
-            .0
-        {
-            let w = u64::from_be_bytes(*w) & mask;
-            if w < q && out.len() < PK_BYTES {
-                out.extend(w.to_be_bytes());
-            }
-        }
-        if out.len() == PK_BYTES {
-            break;
-        }
-    }
-    out
 }
 /// Whether op 1's statement and proof verify.
 fn op1_ok(stmt: &[u8], proof: &[u8]) -> bool {
@@ -2147,7 +2122,7 @@ fn every_call_of_a_handle_and_a_key_checks_the_store() {
         (
             "deposit.rs",
             "prove_deposit_complete",
-            "prove_deposit_complete",
+            "completed",
             "one_wallet(Some(a.key.store_id()))?",
         ),
         (
@@ -2168,6 +2143,17 @@ fn every_call_of_a_handle_and_a_key_checks_the_store() {
             "public_deposit",
             "self.signs_here(s))?",
         ),
+        // the depositor's signature over an owner's finished operation: no value of a seed
+        ("exit.rs", "sign_ragequit_handoff", NONE, NONE),
+        (
+            "recover.rs",
+            "pool_recover",
+            "credit",
+            "slot.one_wallet(Some(key.store_id()))?",
+        ),
+        // no handle: a signer over a struct whose fields rebuild the digest, and a router's officer
+        ("relayed.rs", "sign_envelope", NONE, NONE),
+        ("relayed.rs", "sign_exclude", NONE, NONE),
         // through `Issuer::sign`, below
         (
             "request.rs",
@@ -2183,12 +2169,23 @@ fn every_call_of_a_handle_and_a_key_checks_the_store() {
             "sign_public_deposit",
             "self.signs_here(by)?",
         ),
+        (
+            "verdict.rs",
+            "sign_verify_request",
+            "sign_verify_request",
+            "o.handle.signs_here(by)?",
+        ),
     ];
     let src = concat!(env!("CARGO_MANIFEST_DIR"), "/src/");
-    let mut files: Vec<(String, String)> = std::fs::read_dir(format!("{src}facade/pqz_pool"))
-        .unwrap()
-        .map(|e| e.unwrap())
-        .map(|e| (e.file_name().into_string().unwrap(), e.path()))
+    let mut files: Vec<(String, String)> = ["", "cmd/"]
+        .into_iter()
+        .flat_map(|d| {
+            std::fs::read_dir(format!("{src}facade/pqz_pool/{d}"))
+                .unwrap()
+                .map(|e| e.unwrap())
+                .filter(move |e| d == "cmd/" || e.file_name() != "cmd")
+                .map(move |e| (format!("{d}{}", e.file_name().to_str().unwrap()), e.path()))
+        })
         .chain([(
             "step1.rs".to_string(),
             format!("{src}facade/pqz/step1.rs").into(),
@@ -2204,19 +2201,27 @@ fn every_call_of_a_handle_and_a_key_checks_the_store() {
     let mut keys = ["Signer", "PqzPoolSigner", "UaKey", "PqzKey"]
         .map(String::from)
         .to_vec();
-    for (_, s) in &files {
+    // twice: a struct may hold a list of another
+    for (_, s) in files.iter().chain(&files) {
         for part in s.split("\npub struct ").skip(1) {
             let body = &part[..part.find("\n}").unwrap_or(part.len())];
             let holds = |k: &String| {
                 let form = |by: &str| body.contains(&format!(": &'a {by}{k}"));
-                form("") || form("dyn ")
+                form("")
+                    || form("dyn ")
+                    || body.contains(&format!("(&'a {k}"))
+                    || body.contains(&format!("[{k}<"))
             };
-            if keys[..4].iter().any(holds) {
+            if keys.iter().any(holds) {
                 keys.push(body.split(['<', ' ', '(']).next().unwrap().to_string());
             }
         }
     }
-    for k in ["PqzPoolStep1Args", "PqzPoolCompleteArgs"] {
+    for k in [
+        "PqzPoolStep1Args",
+        "PqzPoolCompleteArgs",
+        "PqzPoolRecoverRead",
+    ] {
         assert!(keys.iter().any(|x| x == k), "control: {k} holds a key");
     }
     let mut found = vec![];
@@ -2236,11 +2241,15 @@ fn every_call_of_a_handle_and_a_key_checks_the_store() {
         "a public call of a handle and a key not in the table, or gone"
     );
     let body_of = |s: &str, name: &str| {
+        let method = s.contains(&format!("    fn {name}("))
+            || s.contains(&format!("    pub fn {name}("))
+            || s.contains(&format!("    pub(super) fn {name}("));
         let at = s
             .find(&format!("    fn {name}("))
             .or(s.find(&format!("fn {name}(")))
             .unwrap();
-        s[at..at + s[at..].find("\n    }\n").unwrap()].to_string()
+        let end = if method { "\n    }\n" } else { "\n}\n" };
+        s[at..at + s[at..].find(end).unwrap()].to_string()
     };
     for (f, call, inner, check) in CALLS.iter().filter(|c| c.2 != NONE) {
         let s = &files.iter().find(|x| x.0 == *f).unwrap().1;
@@ -2601,6 +2610,401 @@ fn a_relayed_step1_and_its_cosigner() {
         None,
     );
     assert_eq!(e.err(), Some(Error::Argument), "the builder's verification");
+}
+
+// ------------------------------------------------------------------ step 1's relayed envelope (Task 20)
+
+const RELAYER: &str = "0x00000000000000000000000000000000000000aa";
+const FEE_TO: &str = "0x00000000000000000000000000000000000000bb";
+const NOW: u64 = 1_900_000_000;
+
+/// The envelope's own fields of a relayed step 1 by `from` under `mode` (bit 1 binds the relayer, bit 2 the fee recipient, 0x20
+/// a fixed fee).
+fn relay(from: &Word, mode: u32) -> Value {
+    let bound = |bit: u32, a: &str| if mode & bit != 0 { a } else { ZERO_ADDR }.to_string();
+    json!({"from": hx(from), "batch": "4", "nonce": "9", "validUntil": (NOW + 100).to_string(), "mode": mode,
+        "relayer": bound(1, RELAYER), "fee": "5", "feeRecipient": bound(2, FEE_TO)})
+}
+const ZERO_ADDR: &str = "0x0000000000000000000000000000000000000000";
+/// Its binding, as the token computes it.
+fn bound(e: &Value) -> Word {
+    let n = |k: &str| -> Word {
+        let v = &e[k];
+        let n = v
+            .as_u64()
+            .unwrap_or_else(|| v.as_str().unwrap().parse().unwrap());
+        st::u64_word(n)
+    };
+    let a = |k: &str| -> Word { [&[0u8; 12][..], &h(&e[k])].concat().try_into().unwrap() };
+    let e = PqzEnvelope {
+        from: h(&e["from"]).try_into().unwrap(),
+        batch: n("batch"),
+        nonce: n("nonce"),
+        valid_until: n("validUntil"),
+        mode: n("mode"),
+        relayer: a("relayer"),
+        fee: n("fee"),
+        fee_recipient: a("feeRecipient"),
+    };
+    envelope_binding(CHAIN_ID, &UID, &TOKEN, &e)
+}
+/// The `UAPqzPoolDepositHidden` of the step 1 `d` built under the envelope fields `e`.
+fn envelope(d: &PqzPoolHiddenDeposit, t: &PqzPoolStep1Terms, e: &Value) -> Value {
+    let Ok(st::Stmt::Debit(s)) = st::parse(1, &d.stmt) else {
+        panic!("op 1")
+    };
+    let none = json!({"mlkemCt": "0x", "x25519Eph": hx(&[0; 32]), "sealedSeed": "0x"});
+    let lanes = |x: &[u64]| hx(&x.iter().flat_map(|w| w.to_be_bytes()).collect::<Vec<u8>>());
+    merge(
+        e.clone(),
+        json!({"args": {"p": d.p, "validUntilBlock": t.valid_until_block, "shieldIn": t.shield_in,
+                "fromUA": hx(&t.depositor), "keyVersion": d.key_version, "toUA": hx(&sink()),
+                "beneficiaryUA": hx(&t.beneficiary), "salt": hx(&d.salt), "ownTag": hx(&d.own_tag), "u": hx(s.u),
+                "vTo": hx(s.v_t.unwrap()), "vFrom": hx(s.v_f), "vAuditor": hx(s.v_a.unwrap_or_default()), "uFrom": "0x",
+                "sealedMemo": hx(d.memo.get(16..).unwrap_or_default()), "openingTo": none, "openingAuditor": none},
+            "commitment": {"w0": lanes(&d.commitment[..4]), "w1": lanes(&d.commitment[4..])},
+            "delivery": d.delivery, "proof": hx(&d.proof), "accHint": "0x"}),
+    )
+}
+/// The whole struct as shown.
+fn envelope_shown(m: &Value) -> Expect {
+    Expect::Op {
+        op: "UAPqzPoolDepositHidden".into(),
+        contract: TOKEN,
+        chain_id: CHAIN_ID,
+        chain_uid: UID,
+        message: m.clone(),
+        max_fee: "6".into(),
+        fee_recipient: Some(h(&FEE_TO.into()).try_into().unwrap()),
+        relayer: None,
+        now: NOW,
+        max_window: 3600,
+    }
+}
+fn envelope_digest(m: &Value) -> Word {
+    let name = Some("SCaaS PqzToken");
+    scaas_typed_data("UAPqzPoolDepositHidden", name, &TOKEN, CHAIN_ID, &UID, m)
+        .unwrap()
+        .digest()
+        .unwrap()
+}
+/// `v` with the first leaf at `path` replaced.
+fn with(v: &Value, path: &str, x: Value) -> Value {
+    let mut v = v.clone();
+    let at = v.pointer_mut(path).unwrap();
+    assert_ne!(*at, x, "{path}");
+    *at = x;
+    v
+}
+/// The bytes at `path` with their last bit flipped.
+fn flipped(v: &Value, path: &str) -> Value {
+    let mut b = h(v.pointer(path).unwrap());
+    *b.last_mut().unwrap() ^= 1;
+    with(v, path, hx(&b).into())
+}
+/// A relayed step 1 of `w` under `mode`, signed by its own key: its terms, its answer, its envelope.
+fn relayed(
+    w: &World,
+    mode: u32,
+    t: PqzPoolStep1Terms,
+    r: Option<&Req>,
+) -> (PqzPoolStep1Terms, PqzPoolHiddenDeposit, Value) {
+    let e = relay(&w.ua, mode);
+    let t = PqzPoolStep1Terms {
+        envelope: bound(&e),
+        ..t
+    };
+    let d = w.step1(t, r, LINEAGE);
+    let m = envelope(&d, &t, &e);
+    (t, d, m)
+}
+
+/// The envelope of a relayed step 1 is signed under `PURPOSE_METATX` once its fields rebuild the `PqzAuth` its signer was shown:
+/// on both modes, for a payee and for "self".
+#[test]
+fn envelope_signed_as_confirmed() {
+    let Some(w) = world() else { return };
+    let r = w.request(3);
+    let hash = PqzPoolStep1Terms {
+        auditor: true,
+        mode: Mode::Hash,
+        ..w.terms()
+    };
+    for (t, r) in [(w.terms(), None), (hash, Some(&r))] {
+        let (_, d, m) = relayed(&w, 0x23, t, r);
+        let s = sign_envelope(
+            &DOMAIN,
+            &d.stmt,
+            &m,
+            &PqzPoolStep1Ref::Shown(&d.digest),
+            &envelope_shown(&m),
+            &PqzPoolSigner::Ua(&w.k),
+        );
+        let metatx = purpose_tag("metatx").unwrap();
+        let digest = envelope_digest(&m);
+        assert!(over(&w.k, &Some(s.unwrap()), &metatx, &digest));
+    }
+}
+
+/// PQP-0114's envelope row: every field changed alone, shown as changed, rebuilds another `PqzAuth`: nothing signed.
+#[test]
+fn envelope_not_signed_when_fields_rebuild_other_auth() {
+    let Some(w) = world() else { return };
+    let (_, d, m) = relayed(&w, 0x23, w.terms(), Some(&w.request(3)));
+    let c = Counted::new(&w.k);
+    let sign = |m: &Value, digest: &Word| {
+        let (at, by) = (PqzPoolStep1Ref::Shown(digest), PqzPoolSigner::Ua(&c));
+        sign_envelope(&DOMAIN, &d.stmt, m, &at, &envelope_shown(m), &by).err()
+    };
+    let num = |p: &str, x: u64| with(&m, p, x.into());
+    let text = |p: &str, x: &str| with(&m, p, x.into());
+    let other = "0x00000000000000000000000000000000000000cc";
+    let mut cases = vec![
+        ("batch", text("/batch", "5")),
+        ("nonce", text("/nonce", "8")),
+        ("validUntil", text("/validUntil", &(NOW + 101).to_string())),
+        (
+            "mode",
+            with(&text("/relayer", ZERO_ADDR), "/mode", 0x22.into()),
+        ),
+        ("relayer", text("/relayer", other)),
+        ("fee", text("/fee", "4")),
+        ("p", num("/args/p", d.p + 1)),
+        ("validUntilBlock", num("/args/validUntilBlock", 901)),
+        ("shieldIn", num("/args/shieldIn", 1)),
+        ("sealedMemo", text("/args/sealedMemo", "0x07")),
+    ];
+    for p in [
+        "/args/beneficiaryUA",
+        "/args/salt",
+        "/args/ownTag",
+        "/args/u",
+        "/args/vTo",
+        "/args/vFrom",
+        "/commitment/w0",
+        "/commitment/w1",
+        "/delivery/kemCt",
+        "/delivery/sealedNote",
+        "/delivery/creatorMemo",
+        "/proof",
+    ] {
+        cases.push((p, flipped(&m, p)));
+    }
+    cases.push(("vAuditor", text("/args/vAuditor", "0x07")));
+    cases.push(("uFrom", text("/args/uFrom", "0x07")));
+    for (what, x) in &cases {
+        assert_eq!(
+            sign(x, &d.digest),
+            Some(Error::PolicyRefused),
+            "other auth: {what}"
+        );
+    }
+    let another = w.step1(w.terms(), None, LINEAGE);
+    assert_eq!(
+        sign(&m, &another.digest),
+        Some(Error::PolicyRefused),
+        "another step 1's digest"
+    );
+    for p in ["/from", "/args/fromUA", "/args/toUA"] {
+        assert_eq!(
+            sign(&flipped(&m, p), &d.digest),
+            Some(Error::Argument),
+            "{p}"
+        );
+    }
+    assert_eq!(
+        sign(&with(&m, "/proof", "0x".into()), &d.digest),
+        Some(Error::Argument),
+        "no proof"
+    );
+    assert_eq!(c.count(), 0, "nothing signed");
+    assert_eq!(sign(&m, &d.digest), None, "control");
+}
+
+/// Each of the envelope's five terms shown changed alone, then not shown; the struct shown as the transfer's.
+#[test]
+fn envelope_signing_transfer_single_type_refused() {
+    let Some(w) = world() else { return };
+    let (_, d, m) = relayed(&w, 0x23, w.terms(), None);
+    let c = Counted::new(&w.k);
+    let sign = |shown: &Expect| {
+        let (at, by) = (PqzPoolStep1Ref::Shown(&d.digest), PqzPoolSigner::Ua(&c));
+        sign_envelope(&DOMAIN, &d.stmt, &m, &at, shown, &by).err()
+    };
+    let refused = Some(Error::PolicyRefused);
+    let as_op = |op: &str, message: Value| {
+        let Expect::Op { fee_recipient, .. } = envelope_shown(&m) else {
+            panic!()
+        };
+        Expect::Op {
+            op: op.into(),
+            contract: TOKEN,
+            chain_id: CHAIN_ID,
+            chain_uid: UID,
+            message,
+            max_fee: "6".into(),
+            fee_recipient,
+            relayer: None,
+            now: NOW,
+            max_window: 3600,
+        }
+    };
+    assert_eq!(
+        sign(&as_op("UAPqzTransferSingle", m.clone())),
+        refused,
+        "shown as a transfer"
+    );
+    for (k, x) in [
+        ("relayer", json!(FEE_TO)),
+        ("fee", json!("4")),
+        ("feeRecipient", json!(RELAYER)),
+        ("validUntil", json!((NOW + 99).to_string())),
+        ("mode", json!(0x13)),
+    ] {
+        let changed = with(&m, &format!("/{k}"), x);
+        assert_eq!(
+            sign(&as_op("UAPqzPoolDepositHidden", changed)),
+            refused,
+            "changed: {k}"
+        );
+        let mut less = m.clone();
+        less.as_object_mut().unwrap().remove(k);
+        assert_eq!(
+            sign(&as_op("UAPqzPoolDepositHidden", less)),
+            refused,
+            "not shown: {k}"
+        );
+    }
+    assert_eq!(c.count(), 0, "nothing signed");
+    assert_eq!(sign(&envelope_shown(&m)), None, "control");
+}
+
+/// The policy's rule on a pool row: a relayer or a fee recipient the mode does not bind is refused, though the digest and the
+/// step-1 binding are those of a zero one.
+#[test]
+fn envelope_unbound_relayer_nonzero_refused() {
+    let Some(w) = world() else { return };
+    let c = Counted::new(&w.k);
+    let (_, d, m) = relayed(&w, 0x20, w.terms(), None);
+    let sign = |m: &Value| {
+        let (at, by) = (PqzPoolStep1Ref::Shown(&d.digest), PqzPoolSigner::Ua(&c));
+        sign_envelope(&DOMAIN, &d.stmt, m, &at, &envelope_shown(m), &by).err()
+    };
+    for k in ["relayer", "feeRecipient"] {
+        let x = with(&m, &format!("/{k}"), RELAYER.into());
+        assert_eq!(envelope_digest(&x), envelope_digest(&m), "one digest");
+        assert_eq!(sign(&x), Some(Error::PolicyRefused), "unbound {k}");
+    }
+    assert_eq!(c.count(), 0, "nothing signed");
+    assert_eq!(sign(&m), None, "control");
+}
+
+/// P-R1: a slot of the group signs the envelope of an honest deposit over the `depositDigest` its verified attestation binds
+/// (the attestation's own `recordDigest` is another word), and of no other.
+#[test]
+fn group_envelope_signed_on_the_attested_deposit_digest() {
+    let Some(g) = Group::new() else { return };
+    let w = &g.w;
+    let e = relay(&w.ua, 0x23);
+    let t = PqzPoolStep1Terms {
+        envelope: bound(&e),
+        ..w.terms()
+    };
+    let account = w.c.own(&w.ua, 16);
+    let build = || {
+        let a = w.args(&account, t, None, LINEAGE);
+        let shown = w.shown(t, None, LINEAGE, true);
+        keep(w.h.prove_and_sign_hidden_deposit(&a, &shown, None).unwrap())
+    };
+    let (d, other) = (build(), build());
+    let of = |d: &'static PqzPoolHiddenDeposit| {
+        g.verified(
+            || PqzPoolDepositRecord::Hidden {
+                auth: &d.auth,
+                op_memo_hash: &d.op_memo_hash,
+                commitment: &d.commitment,
+                delivery: &d.delivery,
+            },
+            None,
+            false,
+        )
+    };
+    let (v, v2) = (of(d), of(other));
+    let m = envelope(d, &t, &e);
+    let c = Counted::new(&g.b);
+    let sign = |at: &PqzPoolStep1Ref| {
+        g.slot(&c, g.index(&g.b), |by| {
+            sign_envelope(&DOMAIN, &d.stmt, &m, at, &envelope_shown(&m), by)
+        })
+    };
+    assert_eq!(
+        sign(&PqzPoolStep1Ref::Attested(&v2)).err(),
+        Some(Error::PolicyRefused),
+        "another PqzAuth attested"
+    );
+    assert_eq!(
+        sign(&PqzPoolStep1Ref::Shown(&d.digest)).err(),
+        Some(Error::Argument),
+        "a cosigner without the attestation"
+    );
+    let single = sign_envelope(
+        &DOMAIN,
+        &d.stmt,
+        &m,
+        &PqzPoolStep1Ref::Attested(&v),
+        &envelope_shown(&m),
+        &PqzPoolSigner::Ua(&c),
+    );
+    assert_eq!(single.err(), Some(Error::Argument), "a single key");
+    assert_eq!(c.count(), 0, "nothing signed");
+    let s = sign(&PqzPoolStep1Ref::Attested(&v)).unwrap();
+    let metatx = purpose_tag("metatx").unwrap();
+    assert!(g.signed(&g.b, s, &metatx, &envelope_digest(&m)));
+}
+
+/// An envelope whose fields rebuild another `PqzAuth` than the attested one: refused, nothing signed.
+#[test]
+fn group_envelope_refused_on_another_pqzauth() {
+    let Some(g) = Group::new() else { return };
+    let w = &g.w;
+    let e = relay(&w.ua, 0x23);
+    let t = PqzPoolStep1Terms {
+        envelope: bound(&e),
+        ..w.terms()
+    };
+    let account = w.c.own(&w.ua, 16);
+    let a = w.args(&account, t, None, LINEAGE);
+    let shown = w.shown(t, None, LINEAGE, true);
+    let d = keep(w.h.prove_and_sign_hidden_deposit(&a, &shown, None).unwrap());
+    let v = g.verified(
+        || PqzPoolDepositRecord::Hidden {
+            auth: &d.auth,
+            op_memo_hash: &d.op_memo_hash,
+            commitment: &d.commitment,
+            delivery: &d.delivery,
+        },
+        None,
+        false,
+    );
+    let m = envelope(d, &t, &e);
+    let c = Counted::new(&g.b);
+    let sign = |m: &Value| {
+        g.slot(&c, g.index(&g.b), |by| {
+            let at = PqzPoolStep1Ref::Attested(&v);
+            sign_envelope(&DOMAIN, &d.stmt, m, &at, &envelope_shown(m), by).err()
+        })
+    };
+    for p in ["/args/beneficiaryUA", "/commitment/w1", "/proof"] {
+        assert_eq!(
+            sign(&flipped(&m, p)),
+            Some(Error::PolicyRefused),
+            "another PqzAuth: {p}"
+        );
+    }
+    let nonce = with(&m, "/nonce", "10".into());
+    assert_eq!(sign(&nonce), Some(Error::PolicyRefused), "another nonce");
+    assert_eq!(c.count(), 0, "nothing signed");
+    assert_eq!(sign(&m), None, "control");
 }
 
 // ------------------------------------------------------------------ an outside signer and the store's lease (P1-01)
@@ -3446,6 +3850,144 @@ mod v {
         assert_eq!(vectors_decrypts(), before + 1, "step 2 decrypts nothing");
     }
 
+    /// PQP-0091 through `poolRecover` (Task 17): the pending deposit of a landed step 1 found from the seed and its records, for
+    /// itself and for another owner, its amount the credit's; one byte of the stored `u` changed, still canonical: the credit
+    /// is rejected and no amount shown. Nothing is decrypted. A full handle finds the same deposit without its amount.
+    #[test]
+    fn recover_rejects_altered_step1_credit() {
+        use scaas_ua::facade::pqz_pool::{
+            PqzPoolDepositWords, PqzPoolLineEnd, PqzPoolOwnDeposit, PqzPoolRecoverRead,
+            PqzPoolWaits,
+        };
+        for paid in [false, true] {
+            let Some(mut w) = world() else { return };
+            let modes = if paid { CREATOR } else { LINEAGE };
+            let r = paid.then(|| w.request(4));
+            let d = w.step1(w.terms(), r.as_ref(), modes);
+            let u = match st::parse(1, &d.stmt) {
+                Ok(st::Stmt::Debit(x)) => x.u.to_vec(),
+                _ => panic!("a debit"),
+            };
+            let at = d.stmt.windows(u.len()).position(|x| x == u).unwrap();
+            let mut bad = d.clone();
+            bad.stmt[at + 7] ^= 1;
+            assert!(st::parse(1, &bad.stmt).is_ok(), "still canonical");
+            let memo = h(&d.delivery["creatorMemo"]);
+            let before = vectors_decrypts();
+            let full = w.h.full_view().unwrap();
+            for (d, genuine) in [(bad, false), (d, true)] {
+                let credit = w.land(&d);
+                let pending = [(
+                    0,
+                    PqzPoolDepositWords {
+                        commitment: d.commitment,
+                        leaf_index: 0,
+                        source: 1,
+                        status: 1,
+                    },
+                )];
+                let own = |credit| {
+                    [PqzPoolOwnDeposit {
+                        deposit_no: 0,
+                        salt: d.salt,
+                        denomination: 0,
+                        credit,
+                        creator_memo: paid.then_some(&memo[..]),
+                    }]
+                };
+                let with = own(Some((&w.key, &credit)));
+                let read = PqzPoolRecoverRead {
+                    token: &w.t,
+                    creator: modes.creator,
+                    opening: false,
+                    reads_agreed: true,
+                    next_index: Some(0),
+                    deposit_count: Some(1),
+                    leaf_page: (0, &[]),
+                    leaves: &[],
+                    deposits: &pending,
+                    sinks: &[],
+                    own: &with,
+                    spends: &[],
+                    deliveries: &[],
+                    first_delivery: None,
+                    delivery_count: None,
+                    carries: &[],
+                    entries: &[],
+                };
+                let l = w.h.pool_recover(&read).unwrap().lines.remove(0);
+                if !genuine {
+                    assert_eq!(l.end, PqzPoolLineEnd::Dropped, "an altered credit");
+                    assert!(l.notes.is_empty() && l.entry.is_none());
+                    continue;
+                }
+                assert_eq!(l.end, PqzPoolLineEnd::Pending);
+                let n = l.notes[0];
+                assert_eq!((n.v, n.position, n.passed), (Some(AMOUNT), None, paid));
+                // the same key of the same seed opened in another store: refused before any key use
+                let again = wallet(WORDS);
+                let foreign = again.pqz_key(0, 0).unwrap();
+                let bad = own(Some((&foreign, &credit)));
+                let used = uses();
+                let bad = PqzPoolRecoverRead { own: &bad, ..read };
+                assert_eq!(
+                    w.h.pool_recover(&bad).err(),
+                    Some(Error::Argument),
+                    "another store's PQZ key"
+                );
+                assert_eq!(uses(), used, "no key used");
+                // the full handle: the same deposit, no amount; a credit handed to it is refused
+                assert_eq!(full.pool_recover(&read).err(), Some(Error::Argument));
+                let bare = own(None);
+                let f = PqzPoolRecoverRead { own: &bare, ..read };
+                let f = full.pool_recover(&f).unwrap().lines.remove(0);
+                assert_eq!((f.end, f.notes[0].v), (PqzPoolLineEnd::Pending, None));
+                assert_eq!((n.beta, n.passed), (f.notes[0].beta, f.notes[0].passed));
+                // its step 2 lands: from its entry alone, at its leaf, sealed again
+                let c = w.complete(&d, &credit, paid.then_some(&memo[..]), modes.creator, 0);
+                let leaf = w.h.prove_deposit_complete(&c).unwrap().leaf;
+                let mut landed = pending;
+                landed[0].1.status = 2;
+                let kept = l.entry.unwrap();
+                let e = [&kept.entry[..]];
+                let read = PqzPoolRecoverRead {
+                    next_index: Some(1),
+                    leaf_page: (0, core::slice::from_ref(&leaf)),
+                    deposits: &landed,
+                    own: &[],
+                    entries: &e,
+                    ..read
+                };
+                let l = w.h.pool_recover(&read).unwrap().lines.remove(0);
+                assert_eq!((l.end, l.notes[0].v), (PqzPoolLineEnd::Live, Some(AMOUNT)));
+                let again = l.entry.unwrap();
+                assert_ne!(again.entry, kept.entry, "sealed again with its leaf");
+                let e = [&again.entry[..]];
+                let read = PqzPoolRecoverRead {
+                    entries: &e,
+                    ..read
+                };
+                let l = w.h.pool_recover(&read).unwrap().lines.remove(0);
+                assert_eq!(
+                    l.end,
+                    PqzPoolLineEnd::Live,
+                    "its deposit's record and its leaf"
+                );
+                let bare = PqzPoolRecoverRead {
+                    deposits: &[],
+                    ..read
+                };
+                let l = w.h.pool_recover(&bare).unwrap().lines.remove(0);
+                let on = PqzPoolLineEnd::Waiting {
+                    position: 0,
+                    on: PqzPoolWaits::Deposit,
+                };
+                assert_eq!(l.end, on, "the record withheld (F-4)");
+            }
+            assert_eq!(vectors_decrypts(), before, "nothing decrypted");
+        }
+    }
+
     /// A generator that fails or leaves zeros: `Rng` for both deposits, nothing proved or signed.
     #[test]
     fn no_salt_no_deposit() {
@@ -3486,6 +4028,7 @@ mod v {
         let k =
             key_of(&pqz_file("statement_transfer.json")["rows"][0]["objects"]["pk_f"]["keygen"]);
         let (mut n, mut built) = ((0, 0, 0), 0);
+        let mut credit = vec![]; // any token's credit: a taxed token's script has the public deposit alone
         for tk in e["tokens"].as_array().unwrap() {
             let name = tk["variant"].as_str().unwrap();
             let f = fx["tokens"].as_array().unwrap();
@@ -3574,6 +4117,9 @@ mod v {
                 assert_eq!(note_in["leaf"], a["leaf"], "{name}");
                 n.1 += 1;
             }
+            if let Some(x) = credits.first() {
+                credit.clone_from(&x.1);
+            }
             for r in all.iter().filter(|r| r["entry"] == "mtxPoolDepositPublic") {
                 let a = &r["args"];
                 let (no, d) = (
@@ -3588,7 +4134,7 @@ mod v {
                     creator,
                     no as u32,
                     1,
-                    &credits[0].1,
+                    &credit,
                     (d, a["passed"] == 1, &p),
                 )
                 .unwrap();
@@ -3600,8 +4146,11 @@ mod v {
                 n.2 += 1;
             }
         }
+        // the taxed tokens (`…-TAX`, `…-TAX-FEE`, `…-TAX-FEE2`) have no hidden deposit
         let precompile = fx["tokens"].as_array().unwrap().iter();
-        let precompile = precompile.filter(|f| f["verifyMode"] == 0).count();
+        let precompile = precompile
+            .filter(|f| f["verifyMode"] == 0 && !f["variant"].as_str().unwrap().contains("-TAX"))
+            .count();
         assert!(n.0 >= 16 && n.1 == n.0 && n.2 >= 16, "{n:?}");
         assert!(built >= precompile && precompile >= 12, "{built} of {n:?}");
     }
