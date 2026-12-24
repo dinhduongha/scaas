@@ -241,7 +241,7 @@ struct RegulatedParams {
 | `FORCE ⇒ FREEZE ∧ RECORD`; `RECORD ⇒ FREEZE` | `RegulatedConfigInvalid()` |
 | `ALLOWLIST ⇔ requiredFlags ≠ 0`; `DENYLIST ⇔ deniedFlags ≠ 0`; `complianceRegistry ≠ 0 ⇔` either; `termsHash ≠ 0` iff any of 5–10, 21 | `RegulatedConfigInvalid()` |
 | `complianceRegistry`'s `extcodehash` is the release's `REGISTRY_CODEHASH` ([CTR-AS-0028](#CTR-AS-0028)) | `RegistryCodeMismatch(registry, codehash)` |
-| `roles.issuer` (bits 5–7) and `roles.compliance` (bit 10) are native ids with code or `msig` UAs ([CTR-AS-0020](#CTR-AS-0020)). SPECIFIED ([CTR-GOV-0038](../decisions/CTR-GOV-0038.md)): checked against the holder level of the creation config: 0 any holder, 1 as here, 2 a native id with code only | `RoleNotContract(bit, account)` |
+| `roles.issuer` (bits 5–7) and `roles.compliance` (bit 10) are native ids with code or `msig` UAs ([CTR-AS-0020](#CTR-AS-0020)). SPECIFIED ([CTR-GOV-0038](../decisions/CTR-GOV-0038.md)): not checked at `init`, where the holder level is 0 and any holder is accepted; the admin raises the level after creation | `RoleNotContract(bit, account)` |
 | one id holding `FORCE` and `RECORD` | `RoleConflict(bit, account)` |
 | the initial-supply recipient passes `R` | `NotEligible(account, reason)` |
 
