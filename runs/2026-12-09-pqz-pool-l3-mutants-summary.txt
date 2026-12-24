@@ -34,6 +34,7 @@ m1 | 2526e736c | 6 | 6
 17 | 2526e736c | 5 | 5
 18 | 2526e736c | 4 | 4
 19 | ee9228a2c, 2526e736c | 5 | 5
+19b | b3d7ed78c | 5 | 5
 20 | 2526e736c | 5 | 5
 21 | 2526e736c | 5 | 5
 22 | 2526e736c | 5 | 5
@@ -41,7 +42,7 @@ m1 | 2526e736c | 6 | 6
 23b | ee9228a2c | 5 | 5
 24 | 2526e736c | 3 | 3
 25 | 1c2b68d8c | 3 | 3
-total | - | 412 | 412
+total | - | 417 | 417
 
 Tasks 14-26, run once at the group's end (2026-12-24):
 - 19 link-skips-proof-on-offchain: first "killed elsewhere" (a later assertion of its named test). The test now checks the key's use
@@ -53,4 +54,8 @@ Tasks 14-26, run once at the group's end (2026-12-24):
   payout-keys-refused-by-the-seal, a survivor at f7b191869, is killed.
 
 Step 3 | the tree of 1c2b68d8c | `cargo test --test pqz_read --bin pqz-read -- --include-ignored` (local anvil) | 14 passed, 0 failed
+List 19b (2026-12-24, after the second dev merge): its first run killed 3 of 5. link-fault-is-an-argument survived: the fault test
+denied only the key's vectors, never the decryption's own; it denies both now. sink-fault-is-unreadable was "killed elsewhere"
+(the sweep took a wrong answer for the last one); the allocator records a denial itself. Rerun whole at b3d7ed78c: 5 killed.
+Not run again: 12 payout-keys-refused-by-the-seal and sealer-fault-as-kemcheck, texts re-anchored after that merge (they load).
 Not run: Step 2 (the review), Step 4 (scan, push), Step 5 (ci-full and mutants.yml on the pushed tree).
