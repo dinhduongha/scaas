@@ -33,9 +33,8 @@ TASKS["18"] = [
         [
             (
                 _D,
-                "        out.push((i, s.ok().flatten()));",
-                "        let s = s.ok().flatten();\n"
-                "        if s.as_ref().is_some_and(|s| s.state == \"dead\") {\n"
+                "        out.push((i, s));",
+                "        if matches!(&s, Job::Is(s) if s.state == \"dead\") {\n"
                 "            let ended = Row { state: \"consumed\".into(), ..row.clone() };\n"
                 "            super::state::put(sdk, &ended).await?;\n"
                 "        }\n"
@@ -124,7 +123,7 @@ TASKS["18"] = [
     (
         # an unread announce fails the status (review finding 5)
         "door-status-fails-on-an-unread-announce",
-        [(_D, "            return Ok(vec![(i, None)]);", "            return Err(SdkError::SubmitPathNone);")],
+        [(_D, "            return Ok(vec![(i, Job::Unasked)]);", "            return Err(SdkError::SubmitPathNone);")],
         sdk_test(f"{_DT}::job_status_ends_no_row", POOL),
         "SubmitPathNone",
     ),

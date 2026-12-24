@@ -72,7 +72,8 @@ impl Preview {
     }
     /// `f`, not driven while a preview holds the watch: a poll that a preview meets half way sends no further request.
     async fn unheld<F: Future>(&self, f: F) -> F::Output {
-        let mut f = std::pin::pin!(f);
+        // not `pin!`: its expansion (`super let`) does not parse in the Dart generator
+        let mut f = Box::pin(f);
         std::future::poll_fn(|cx| {
             if self.held() {
                 *self.wake.lock().unwrap_or_else(PoisonError::into_inner) =

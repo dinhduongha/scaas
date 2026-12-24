@@ -346,6 +346,42 @@ fn verified(x: &Withdrawal) {
         "circuit {}",
         x.circuit_id
     );
+    as_named_entry(x);
+}
+
+/// The entry's named arguments are what the proof is bound to: the statement rebuilt from them has the proof's own digest and
+/// `ctx`, and the unsigned entry takes them, unchanged in its job (L4 Tasks 22, 23).
+fn as_named_entry(x: &Withdrawal) {
+    use scaas_ua::facade::zether_pool::typed::{withdraw, withdraw_hidden};
+    use scaas_ua::wallet::entries::unsigned_entry;
+    let hidden = x.out.credit.is_some();
+    let a = x.entry_args();
+    let mut f = a.as_object().unwrap().clone();
+    f.remove("proof");
+    f.remove("sigma");
+    f["w"].as_object_mut().unwrap().remove("chainUid");
+    f.insert("linkOn".into(), x.out.link.is_some().into());
+    let (d, f) = (domain(), Value::Object(f));
+    let t = if hidden {
+        withdraw_hidden(&d, &f)
+    } else {
+        withdraw(&d, &f)
+    };
+    let t = t.unwrap();
+    assert_eq!(t.statement.unwrap().digest().unwrap(), x.out.digest);
+    assert_eq!(t.ctx, Some(x.out.ctx));
+    let name = ["ZetherPoolWithdrawCtx", "ZetherPoolWithdrawHiddenCtx"][usize::from(hidden)];
+    let b = unsigned_entry(name, &d.contract, &a).unwrap();
+    let op = b.op.unwrap();
+    assert_eq!(op["args"]["w"], a["w"]);
+    assert_eq!(op["args"]["proof"], a["proof"]);
+    assert!(op.get("struct").is_none() && op.get("signature").is_none());
+    let mut short = a.clone();
+    short.as_object_mut().unwrap().remove("link");
+    assert_eq!(
+        unsigned_entry(name, &d.contract, &short).err(),
+        Some(Error::Argument)
+    );
 }
 
 /// The payee (account 1)'s request of version 1 at `k`, as ZAP-0076's named fields.
@@ -439,6 +475,7 @@ fn args<'a>(
         index,
         from,
         pages,
+        path: None,
         opening,
         association: None,
         payout: WithdrawPayout::Public { leg: 0 },
@@ -496,6 +533,30 @@ fn own_deposit_withdrawn_change_from_the_derived_rho() {
         Some(Error::Argument),
         "a change note without its head entry"
     );
+}
+
+/// The note's path as the caller rebuilt it over leaves the handed page does not hold (L4 Task 22): proved against that
+/// tree's root; the page alone gives another root.
+#[test]
+fn own_deposit_withdrawn_by_a_path_past_its_page() {
+    use scaas_ua::facade::zether_pool::tree::{note_tree, PathFollow};
+    let w = wallet();
+    let h = spend(&w, 0);
+    let l = deposit(&h, None, 7, false);
+    let (d, from) = (domain(), TreeState::empty());
+    let page = l.leaf.to_vec();
+    let pages = [&page[..]];
+    let tree = [l.leaf, small(5), small(6)].concat();
+    let run = note_tree(&from, &[&tree[..]], Some(&PathFollow::new(0))).unwrap();
+    let path = run.path().unwrap();
+    let mut a = args(&d, &from, &pages, 0, own(&l), false);
+    a.path = Some(&path);
+    let x = h.withdraw(keys(), &a, None).unwrap();
+    verified(&x);
+    assert_eq!(x.out.root, run.root);
+    a.path = None;
+    let y = h.withdraw(keys(), &a, None).unwrap();
+    assert_ne!(y.out.root, run.root);
 }
 
 /// Task 22's rows on this call (R3-2, R4-4): the change note spent from its head entry (the form a `poolRecover` run

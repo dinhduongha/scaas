@@ -34,7 +34,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 /// `associationMode` (ZAP-0044).
-const NAMED_ASP: u8 = 2;
+pub(super) const NAMED_ASP: u8 = 2;
 
 /// Whom a deposit pays.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -129,7 +129,7 @@ pub(crate) struct At<'a> {
 }
 
 impl<'a> At<'a> {
-    pub fn of(sdk: &'a Arc<Sdk>, chain: &'a str, token: &str) -> Result<At<'a>, SdkError> {
+    pub(crate) fn of(sdk: &'a Arc<Sdk>, chain: &'a str, token: &str) -> Result<At<'a>, SdkError> {
         let (profile, chain_id, _) = evm(sdk, chain)?;
         Ok(At {
             sdk,
@@ -142,7 +142,7 @@ impl<'a> At<'a> {
         })
     }
 
-    pub fn domain(&self) -> Value {
+    pub(crate) fn domain(&self) -> Value {
         json!({"contract": hex(&self.token), "chainId": self.chain_id, "chainUid": hex(&self.chain_uid)})
     }
 
@@ -163,14 +163,14 @@ impl<'a> At<'a> {
         }
     }
 
-    fn terms_of(&self, request: &Value) -> Result<ZetherAnonPayeeTerms, SdkError> {
+    pub(crate) fn terms_of(&self, request: &Value) -> Result<ZetherAnonPayeeTerms, SdkError> {
         let v = request_check(request, &self.chain_uid, &self.token)?;
         serde_json::from_value(v).map_err(|_| SdkError::Internal)
     }
 
     /// The request of `payee`, its terms the confirmed ones. `Argument`: a payee without a confirmation, a confirmation
     /// without a payee, other terms (a request replaced since), a dummy record beside a payee.
-    async fn paying(
+    pub(crate) async fn paying(
         &self,
         payee: Option<&ZetherAnonPayee>,
         confirmed: Option<&ZetherAnonPayeeTerms>,
@@ -193,7 +193,12 @@ impl<'a> At<'a> {
     }
 
     /// The wallet's shelf of this pool.
-    fn shelf(&self, seed: &str, set: &Arc<OpenSeed>, ua: W) -> Result<Shelf<'a>, SdkError> {
+    pub(crate) fn shelf(
+        &self,
+        seed: &str,
+        set: &Arc<OpenSeed>,
+        ua: W,
+    ) -> Result<Shelf<'a>, SdkError> {
         let scope = Scope::Pool {
             chain_uid: self.chain_uid,
             ua,
@@ -221,7 +226,7 @@ enum Own {
 impl Depositor {
     /// The signer `r` names; a native one's registry domain is read here, by nobody's name. `Argument`: a stored external key,
     /// for which `ua-rs` has no call of a pool struct.
-    pub async fn of(at: &At<'_>, r: &KeyRef) -> Result<Depositor, SdkError> {
+    pub(crate) async fn of(at: &At<'_>, r: &KeyRef) -> Result<Depositor, SdkError> {
         if let KeyRef::Ua {
             seed,
             kind: ZETHER_KIND,
@@ -268,7 +273,7 @@ impl Depositor {
     }
 
     /// `f` with this signer's handle, counted as one signature.
-    pub fn sign<T>(
+    pub(crate) fn sign<T>(
         &self,
         #[cfg_attr(not(test), allow(unused_variables))] sdk: &Sdk,
         f: impl FnOnce(&PoolHandles<'_>) -> Result<T, SdkError>,
@@ -343,7 +348,7 @@ fn shown(
     out
 }
 
-fn text<'v>(v: &'v Value, k: &str) -> Result<&'v str, SdkError> {
+pub(super) fn text<'v>(v: &'v Value, k: &str) -> Result<&'v str, SdkError> {
     v.get(k).and_then(Value::as_str).ok_or(SdkError::Internal)
 }
 
@@ -515,6 +520,7 @@ fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
         },
         from: b.from,
         until: b.until,
+        attempt: None,
     };
     let kept = p.t.gas_variants.set(variants).is_ok()
         && p.t.pool.set(row).is_ok()
@@ -523,7 +529,7 @@ fn finish(b: Built<'_>) -> Result<Arc<Prepared>, SdkError> {
 }
 
 /// The amount as the pool holds one.
-fn units(s: &str) -> Result<u64, SdkError> {
+pub(super) fn units(s: &str) -> Result<u64, SdkError> {
     u64::try_from(dec(&json!(s))?).map_err(|_| SdkError::Argument)
 }
 
@@ -577,7 +583,7 @@ async fn deposit_public(
 }
 
 /// `v` without its null members: the facade takes an absent field, never a null one.
-fn strip(v: Value) -> Value {
+pub(super) fn strip(v: Value) -> Value {
     match v {
         Value::Object(o) => o
             .into_iter()
@@ -714,7 +720,12 @@ async fn confirmed_door(at: &At<'_>, c: &ZetherAnonRelayer, fee: u64) -> Result<
     let e = Priced::DepositHidden {
         confidential_fee: fee,
     };
-    let all = relayers(at.sdk, at.chain, &at.token, e).await?;
+    confirmed(relayers(at.sdk, at.chain, &at.token, e).await?, c)
+}
+
+/// The gateway `c` names of those that announce the entry now, `all`. `SubmitPathNone`: it is not among them; `Argument`:
+/// its payee or its fee is another.
+pub(super) fn confirmed(all: Vec<Door>, c: &ZetherAnonRelayer) -> Result<Door, SdkError> {
     let d = all.into_iter().find(|d| d.gateway == c.gateway);
     let d = d.ok_or(SdkError::SubmitPathNone)?;
     if hex(&d.relayer) != c.relayer.to_ascii_lowercase() || d.fee != units(&c.fee)? {

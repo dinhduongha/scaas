@@ -534,6 +534,14 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
   check is confirmed.
 - **Deposits:** `zether_anon_payee_terms`, `zether_anon_relayers`, `zether_anon_deposit_public`, `zether_anon_deposit_hidden`. A
   hidden deposit goes to the one gateway confirmed, its payee and fee compared at the build, at `submit` and at each post.
+- **Withdraws:** `zether_anon_withdraw` (to a public balance or a Zether account) and `zether_anon_withdraw_hidden`, over
+  `zether_anon_withdraw_relayers`. No key signs one: its proof binds the one gateway confirmed and its fee, and
+  `validUntilBlock` is the head's block and one of the chain profile's or `Limits`' offsets. A self-relay goes by
+  `Op::submit_linked` or `Op::resend_linked` alone, on the confirmation that names the paying account.
+  `zether_anon_withdraw_next` prepares the next attempt for a gateway that holds no job of the operation, from the
+  confirmed choice kept sealed; `Op::revise` the same with another chosen change or payout, kept at its `submit` alone;
+  `zether_anon_withdraw_state` tells the operation over its attempts. A job read `dead` ends the SDK's building for that
+  operation, never an attempt.
 - **Exits:** `zether_anon_ragequit`; the cooperative exit `zether_anon_ragequit_prove` and `zether_anon_ragequit_sign`, the
   handoff held to the chain and to a local verification before the depositor signs.
 - **Issuer and auditor:** `zether_anon_exclude`, `zether_anon_set_asp_root`, `zether_anon_audit_scan` (one auditor key's epochs:
@@ -541,12 +549,13 @@ paragraph states, with its PLANNED parts; UNAUDITED). The rules are the pool's o
 - **Events:** `ZetherAnonNoteChanged` (received, revoked, excluded) from a scan's final block, ids and public data
   alone, none for a hidden set; the operations' own states are [CLI-SDK-0018](#CLI-SDK-0018)'s.
 A Zether UA's own published request, and a group kind's or an `msig`'s deposit, exit, exclusion and ASP root, are refused
-(`Argument`). PLANNED: both withdraws, another relayer (`Op::revise`), and the custody confirmation of the PQZ L3 round.
+(`Argument`). After a restart the next attempt of a withdraw needs its pool scanned in the session first (`WalletLocked`).
+PLANNED: the custody confirmation of the PQZ L3 round.
 
 <a id="CLI-SDK-0040"></a>**CLI-SDK-0040** — **A preview of a decrypting operation shows in no request and leaves nothing behind**
 (OPL-0007 of [the operation lifecycle](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md), BCF-0001, BCF-0003, BCF-0005
 and BCF-0006 of [before the confirmation](../superpowers/specs/2026-12-08-before-confirmation.md) as far as they bind today; the wider rule is the
-draft [CLI-SDK-0038](../decisions/CLI-SDK-0038.md); BUILT on branch `zether-pool-l4-build` for the Zether pool's hidden deposit, ragequit and
+draft [CLI-SDK-0038](../decisions/CLI-SDK-0038.md); BUILT on branch `zether-pool-l4-build` for the Zether pool's hidden deposit, withdraws, ragequit and
 exit proof, the pause for every Zether and PQZ debit; UNAUDITED).
 - The requests of a `prepare` are the same whether the proof is made or refused, and its review quote makes none, an L1 fee
   included (`hidden_deposit_requests_equal_for_every_outcome`, `cooperative_exit_across_two_wallets`,
@@ -876,7 +885,7 @@ by `code`. The SDK's own names include `StoreConflict`, `KeystoreMismatch`, `Key
 `GasAboveTxCap`, `GasUnquoted`, `PayerDelegated`, `SubmitPathNone`, `VerdictRefused`, `TxTypeRefused`, `RawDigestRefused`, `AppDomainRefused`,
 `AppPurposeRefused`, `AppSaltMismatch`, `AppHandleForeign`, `AppLabelRefused`, `AppKeyUsage`, `AppArenaFull`, `KemKeyGone`,
 `ReceiverUnregistered`, `RegistrationUaMismatch`, `RegistrationKindDisabled`, `RegistrationPopInvalid`, `RegistrationKemMissing`,
-`GasAboveBlockShare`, `RegistrationVerifyOnly` (the kind's home, `kindHome(kind)`, is another generation of the line), `UaUnregistered`
+`NoFreeRelayer` (every gateway of the list holds a live job of the pool withdraw, ZAP-0060), `GasAboveBlockShare`, `RegistrationVerifyOnly` (the kind's home, `kindHome(kind)`, is another generation of the line), `UaUnregistered`
 (no generation of the bound registry's line holds the UA), `PqzHomeNone` (no PQZ home on the walk), and for Arweave
 (CLI-SDK-0021) `PayerUnavailable`, `PaymentRequired`, `UploadRejected`, `UploadUnsettled`, with `ArweaveItem`, `FileTooLarge` and
 `FileHashMismatch` shared with `scaas-ua`

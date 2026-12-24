@@ -35,6 +35,10 @@ use std::sync::Arc;
 /// SDK calls without a command of their own, each with its reason.
 pub const EXCLUDED: &[(&str, &str)] = &[
     (
+        "Op::end_preview",
+        "ends a wasm32 watch's pause for a prepare that is not submitted (BCF-0006); this program is native and one command long",
+    ),
+    (
         "AppPrepared::sign",
         "signed inside `app-core prepare-app-record` / `prepare-pqvault-record`, after the confirm on its review (T26 A-5)",
     ),

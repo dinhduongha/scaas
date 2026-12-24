@@ -14,13 +14,14 @@
 //! a row of the L2 withdraw fixtures proved from its raw witness at the generator's seed. UNAUDITED.
 use super::delivery::{opening_inputs, Delivery, Note, SealedDelivery};
 use super::deposit::{delivery_value, payee_shown};
+use super::hidden::{g1_value, pok_value};
 use super::kept::{POOL_MARK_HEAD_UNKNOWN, POOL_MARK_OUTGOING};
 use super::{h2, Word, ZetherPoolSpend};
 use crate::facade::zether_pool::keys::PoolKeys;
 use crate::facade::zether_pool::tree::{note_tree, AspPath, PathFollow, TreeState};
 use crate::facade::zether_pool::typed::{delivery_hash, PayeeTerms, PoolDomain};
 use crate::facade::zether_pool::wire::PaymentRequest;
-use crate::wallet::{from_hex, Error, Result};
+use crate::wallet::{from_hex, to_hex, Error, Result};
 use ::zether_pool::plonk::ProvingKey;
 use ::zether_pool::poseidon::tag;
 use ::zether_pool::sigma::{
@@ -28,6 +29,7 @@ use ::zether_pool::sigma::{
 };
 pub use ::zether_pool::sigma::{CreditBytes, LinkBytes, WithdrawBytes, WithdrawStmtBytes};
 use rand_core::{OsRng, RngCore};
+use serde_json::{json, Value};
 use zeroize::Zeroizing;
 
 /// The withdraw prover the build runs: the product's (its seed from the OS, inside the pool crate) or, under
@@ -139,6 +141,9 @@ pub struct WithdrawArgs<'a> {
     pub index: u32,
     pub from: &'a TreeState,
     pub pages: &'a [&'a [u8]],
+    /// The note's siblings in the tree, public data the caller rebuilt from every leaf: `pages` then only hold the note, in
+    /// a tree with more leaves after it than one run takes. `None`: the path of the pages, which end the tree.
+    pub path: Option<&'a [Word; 32]>,
     pub opening: NoteOpening<'a>,
     /// With association: the label's place in the association tree (`association_tree`'s path or `asp_tree`'s).
     pub association: Option<&'a AspPath>,
@@ -176,6 +181,54 @@ pub struct Withdrawal {
     pub delivery: Option<Delivery>,
 }
 
+impl Withdrawal {
+    /// The entry's arguments by name, `mtxPoolWithdraw`'s or, with a credit, `mtxPoolWithdrawHidden`'s
+    /// (`wallet::entries::unsigned_entry`); a hidden payout is in none of them.
+    pub fn entry_args(&self) -> Value {
+        let (s, o) = (&self.statement, &self.out);
+        let mut w = json!({"chainUid": to_hex(&s.domain.chain_uid), "root": to_hex(&o.root),
+            "aspRoot": to_hex(&o.asp_root), "nullifier": to_hex(&o.nf), "changeLeaf": to_hex(&o.change_leaf),
+            "recipient": to_hex(&s.recipient), "relayer": to_hex(&s.relayer), "fee": s.fee.to_string(),
+            "validUntilBlock": s.valid_until.to_string()});
+        let link = o.link.unwrap_or(LinkBytes {
+            c_a: [0; 128],
+            d_a: [0; 128],
+            ccp: [0; 128],
+            a1: [0; 128],
+            a2: [0; 128],
+            a3: [0; 128],
+            z_l: [0; 32],
+            z_t: [0; 32],
+            z_r0: [0; 32],
+            z_r1: [0; 32],
+            pok: [0; 224],
+        });
+        let link = json!({"cA": g1_value(&link.c_a), "dA": g1_value(&link.d_a), "cCp": g1_value(&link.ccp),
+            "a1": g1_value(&link.a1), "a2": g1_value(&link.a2), "a3": g1_value(&link.a3), "zL": to_hex(&link.z_l),
+            "zT": to_hex(&link.z_t), "zR0": to_hex(&link.z_r0), "zR1": to_hex(&link.z_r1), "pok": pok_value(&link.pok)});
+        let delivery = delivery_value(self.delivery.as_ref());
+        let proof = to_hex(&o.proof);
+        let Some(c) = &o.credit else {
+            w["leg"] = json!(s.leg);
+            // `w` is a u64 as a word (ZAP-0020)
+            let amount =
+                o.w.iter()
+                    .skip(24)
+                    .fold(0u64, |a, b| (a << 8) | u64::from(*b));
+            w["amount"] = json!(amount.to_string());
+            return json!({"w": w, "delivery": delivery, "link": link, "proof": proof});
+        };
+        w["wMemo"] = json!(to_hex(&o.wmemo));
+        let [a1, a2, a3, a4, a5] = c.a.map(|a| g1_value(&a));
+        json!({"w": w,
+            "credit": {"cW": g1_value(&c.c_w), "dW": g1_value(&c.d_w), "cWa": g1_value(&c.c_wa),
+                "dWa": g1_value(&c.d_wa), "cCpW": g1_value(&c.ccp_w)},
+            "sigma": {"a1": a1, "a2": a2, "a3": a3, "a4": a4, "a5": a5, "zW": to_hex(&c.z_w), "zS": to_hex(&c.z_s),
+                "zT": to_hex(&c.z_t), "zR0": to_hex(&c.z_r0), "zR1": to_hex(&c.z_r1), "pok": pok_value(&c.pok)},
+            "delivery": delivery, "link": link, "proof": proof})
+    }
+}
+
 /// `index + 2^32·poolId` as a word (`poolId` has 222 bits, ZAP-0006).
 pub(super) fn position(pool_id: &Word, index: u32) -> Result<Word> {
     if pool_id[..4] != [0; 4] {
@@ -196,12 +249,17 @@ pub(super) fn page_leaf(
 ) -> Result<([Word; 32], Word)> {
     let run = note_tree(from, pages, Some(&PathFollow::new(index)))?;
     let path = run.path().ok_or(Error::Argument)?;
+    Ok((path, leaf_at(from, pages, index)?))
+}
+
+/// The leaf at `index` of the pages read from `from`.
+fn leaf_at(from: &TreeState, pages: &[&[u8]], index: u32) -> Result<Word> {
     let at = u64::from(index)
         .checked_sub(from.next)
         .and_then(|i| usize::try_from(i).ok())
         .ok_or(Error::Argument)?;
     let words: Vec<&[u8; 32]> = pages.iter().flat_map(|p| p.as_chunks::<32>().0).collect();
-    Ok((path, **words.get(at).ok_or(Error::Argument)?))
+    Ok(**words.get(at).ok_or(Error::Argument)?)
 }
 
 impl ZetherPoolSpend {
@@ -328,7 +386,10 @@ impl ZetherPoolSpend {
             }
             self.paid_by(req)?;
         }
-        let (path, leaf) = page_leaf(args.from, args.pages, args.index)?;
+        let (path, leaf) = match args.path {
+            Some(p) => (*p, leaf_at(args.from, args.pages, args.index)?),
+            None => page_leaf(args.from, args.pages, args.index)?,
+        };
         let (note, a, d) = self.opening(&args.opening, args.index, &leaf)?;
         if note.passed && (!args.creator || args.payee.is_some()) {
             return Err(Error::Argument);

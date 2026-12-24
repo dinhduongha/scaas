@@ -33,7 +33,7 @@ use serde_json::{json, Value};
 use std::sync::{Arc, PoisonError};
 
 /// `PreparedStale`: past its `validUntil` on the chain's clock, or its lane's nonce moved.
-pub(crate) async fn fresh(sdk: &Sdk, p: &Prepared) -> Result<(), SdkError> {
+pub(crate) async fn fresh(sdk: &Arc<Sdk>, p: &Prepared) -> Result<(), SdkError> {
     let (_, _, pool) = evm(sdk, &p.chain())?;
     let (_, now) = super::head(&pool).await?;
     if now >= p.expires_at() {
@@ -57,6 +57,8 @@ pub(crate) async fn fresh(sdk: &Sdk, p: &Prepared) -> Result<(), SdkError> {
     if p.t.name == crate::admin::zether_anon::EXCLUDE {
         crate::admin::zether_anon::fresh(sdk, p).await?;
     }
+    #[cfg(feature = "zether-anon")]
+    crate::confidential::pool_withdraw::fresh(sdk, p).await?;
     Ok(())
 }
 
@@ -86,6 +88,13 @@ pub(crate) fn build(p: &Prepared, sig: &Value, extra: &Value) -> Result<Built, S
     if p.t.ids {
         return Ok(transfer_on_ids(p.t.kind, &p.t.contract, &p.t.message, sig)?);
     }
+    #[cfg(feature = "zether-anon")]
+    if super::prepared::unsigned_entry_of(p.t.name).is_some() {
+        let to = p.t.entry_contract();
+        return Ok(scaas_ua::wallet::entries::unsigned_entry(
+            p.t.name, &to, extra,
+        )?);
+    }
     let mut b = entry(
         p.t.name,
         p.t.kind,
@@ -108,6 +117,9 @@ pub(crate) fn build(p: &Prepared, sig: &Value, extra: &Value) -> Result<Built, S
 
 /// The entry of `p` with an empty signature: the unsigned form a quote estimates (owner 2026-11-18, ruling 1).
 pub(crate) fn unsigned(p: &Prepared) -> Result<Built, SdkError> {
+    if super::prepared::unsigned_entry_of(p.t.name).is_some() {
+        return build(p, &Value::Null, &p.t.extra);
+    }
     build(p, &sig_json(p, &[], &[])?, &p.t.extra)
 }
 
@@ -403,7 +415,24 @@ impl Op {
         prepared: Arc<Prepared>,
         quote: SubmitQuote,
     ) -> Result<String, SdkError> {
-        self.submit_with(prepared, quote, Signing::Key).await
+        self.submit_with(prepared, quote, Signing::Key, None).await
+    }
+
+    /// [`Op::submit`] of a pool withdraw sent by the user's own account (ZAP-0059): `link` names the payer the display showed
+    /// beside the withdrawal, else `ConfirmationMissing`, nothing written or sent. `Argument` for any other operation.
+    #[cfg(feature = "zether-anon")]
+    pub async fn submit_linked(
+        &self,
+        prepared: Arc<Prepared>,
+        quote: SubmitQuote,
+        link: pool_door::ConfirmPayerLink,
+    ) -> Result<String, SdkError> {
+        use pool_door::PoolEntry::Withdraw;
+        if pool_door::pool_entry(prepared.t.kind, &prepared.entry()) != Some(Withdraw) {
+            return Err(SdkError::Argument);
+        }
+        self.submit_with(prepared, quote, Signing::Key, Some(link))
+            .await
     }
 
     /// The holder's answer to a preview that is not sent (BCF-0006): cancelled, or refused by its `prepare`. An application
@@ -419,6 +448,7 @@ impl Op {
         prepared: Arc<Prepared>,
         quote: SubmitQuote,
         how: Signing,
+        link: Option<pool_door::ConfirmPayerLink>,
     ) -> Result<String, SdkError> {
         self.end_preview();
         let sdk = self.sdk.clone();
@@ -429,7 +459,7 @@ impl Op {
                 fresh(&sdk, &prepared).await?;
                 let (chain_profile, chain_id, pool) = evm(&sdk, &prepared.chain())?;
                 // a pool entry's gateways are the ones that take it (ZAP-0059, ZAP-0077), its one gateway kept on the row
-                let door = pool_door::admit(&sdk, &prepared, &quote.path).await?;
+                let door = pool_door::admit(&sdk, &prepared, &quote.path, link.as_ref()).await?;
                 let pool_entry = pool_door::pool_entry(prepared.t.kind, &prepared.entry());
                 if quote.path == SubmitPath::Gateway && pool_entry.is_none() {
                     check_gateways(&sdk, &prepared.chain()).await?;
@@ -609,6 +639,14 @@ impl Op {
                     put_back(&sdk, &prepared);
                     return Err(e);
                 }
+                // before the row, which names it: a crash between the two leaves a choice no attempt has
+                #[cfg(feature = "zether-anon")]
+                if let Err(e) =
+                    crate::confidential::pool_withdraw::keep(&sdk, &prepared, &row.op).await
+                {
+                    put_back(&sdk, &prepared);
+                    return Err(e);
+                }
                 // the write ahead: nothing signed has left the SDK yet (ruling A)
                 state::put(&sdk, &row).await?;
                 let op = row.op.clone();
@@ -688,7 +726,7 @@ impl Op {
     /// new path's quote beside the verdict request; a row still waiting for its verdict keeps its path (`Argument`, codex
     /// G-2: its signed calldata goes to no endpoint before the verdict).
     pub async fn resend(&self, op: String, quote: SubmitQuote) -> Result<(), SdkError> {
-        self.resend_with(op, quote, None).await
+        self.resend_with(op, quote, None, None).await
     }
 
     /// [`Op::resend`] of a followed imported gateway operation self-relayed by a payer (review B-2): `confirm` names the
@@ -700,7 +738,22 @@ impl Op {
         quote: SubmitQuote,
         confirm: ConfirmImportedResign,
     ) -> Result<(), SdkError> {
-        self.resend_with(op, quote, Some(confirm)).await
+        self.resend_with(op, quote, Some(confirm), None).await
+    }
+
+    /// [`Op::resend`] of a pool withdraw's gateway row sent by the user's own account (ZAP-0059, ZAP-0084): the stored call
+    /// bytes, their proof, relayer and fee unchanged, the outer transaction alone signed. `link` names the payer the display
+    /// showed beside the withdrawal; an imported row also asks `imported`, as [`Op::resend_imported`] does
+    /// (`ConfirmationMissing`: either missing or of another name). `Argument` for any other operation.
+    #[cfg(feature = "zether-anon")]
+    pub async fn resend_linked(
+        &self,
+        op: String,
+        quote: SubmitQuote,
+        link: pool_door::ConfirmPayerLink,
+        imported: Option<ConfirmImportedResign>,
+    ) -> Result<(), SdkError> {
+        self.resend_with(op, quote, imported, Some(link)).await
     }
 
     async fn resend_with(
@@ -708,12 +761,15 @@ impl Op {
         op: String,
         quote: SubmitQuote,
         confirm: Option<ConfirmImportedResign>,
+        link: Option<pool_door::ConfirmPayerLink>,
     ) -> Result<(), SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
                 let mut row = state::row(&sdk, &op).await?;
-                if row.state != "signed" && row.state != "sent" {
+                let pool = pool_door::pool_entry(&row.kind, &row.entry);
+                let withdraw = pool == Some(pool_door::PoolEntry::Withdraw);
+                if (row.state != "signed" && row.state != "sent") || (link.is_some() && !withdraw) {
                     return Err(SdkError::Argument);
                 }
                 check_quote(&sdk, None, &quote).await?;
@@ -734,12 +790,12 @@ impl Op {
                         }
                     }
                     (SubmitPath::SelfRelay { payer }, _) => {
-                        // a pool entry has no self-relay here: a withdraw's asks its own confirmation (zether-pool L4
-                        // Task 28), the other classes have none
-                        if row.relayer_bound
-                            || pool_door::pool_entry(&row.kind, &row.entry).is_some()
-                        {
+                        // of the pool's entries a withdraw alone has a self-relay (ZAP-0059)
+                        if row.relayer_bound || (pool.is_some() && !withdraw) {
                             return Err(SdkError::Argument);
+                        }
+                        if withdraw {
+                            pool_door::ConfirmPayerLink::check(link.as_ref(), &sdk, payer)?;
                         }
                         let named = confirm
                             .as_ref()
@@ -835,10 +891,14 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
     let precompiled =
         super::gas::precompiled_for(sdk, &c.chain_profile, signer, &row.extra, &row.message)
             .await?;
+    // a pool row's own gas rows, each a fresh lane's
+    let attempt = row.pool.as_ref().and_then(|p| p.attempt.as_ref());
+    let variants = attempt.map_or(&[][..], |a| a.variants.as_slice());
+    let fresh = row.nonce == "0" || attempt.is_some();
     let own = figure(
         sdk,
         &c.chain_profile,
-        (&row.entry, &row.kind, signer, row.nonce == "0"),
+        (&row.entry, &row.kind, signer, fresh),
         &row.extra,
         &row.message,
         &fee_of(&row.name, &row.message)?,
@@ -846,6 +906,7 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
         unsigned_len,
         row.members,
         &precompiled,
+        variants,
     )?;
     // Q5: the gas from the stored signed calldata, before anything is written or sent
     signed_quote(

@@ -49,6 +49,9 @@ pub mod pool_srs;
 /// Zether anonymity L4 Task 16: view keys
 #[cfg(feature = "zether-anon")]
 pub mod pool_view;
+/// Zether anonymity L4 Tasks 22, 23, 28: the withdraws
+#[cfg(feature = "zether-anon")]
+pub mod pool_withdraw;
 #[cfg(feature = "zether-anon")]
 pub use pool_notes::{
     ZetherAnonAmount, ZetherAnonAspLists, ZetherAnonCredit, ZetherAnonExit, ZetherAnonNote,

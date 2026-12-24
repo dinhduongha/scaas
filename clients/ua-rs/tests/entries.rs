@@ -1258,6 +1258,33 @@ fn registry_rows_equal_the_node() {
     assert_eq!(sel("storePqzPop"), "9f7be2a3");
 }
 
+/// The unsigned withdraws are the node's `PLAIN` rows of those two entries on the Zether kinds, both ways, and their selectors
+/// the contract's own (`selector_audit`).
+#[test]
+fn unsigned_rows_equal_the_node() {
+    use scaas_ua::wallet::entries::unsigned_rows;
+    let src = std::fs::read_to_string(root("scaas-node/src/typed.rs")).unwrap();
+    let head = "const PLAIN: &[(&str, &[&str], &str)] = &[";
+    let i = src.find(head).unwrap();
+    let rest = &src[i + head.len()..];
+    let theirs: BTreeMap<String, String> = tuples(&rest[..rest.find("\n];").unwrap()])
+        .into_iter()
+        .filter(|t| t[1] == "Z")
+        .map(|t| (t[0].clone(), t[2].clone()))
+        .collect();
+    let ours: BTreeMap<String, String> = unsigned_rows()
+        .into_iter()
+        .map(|r| (r.entry.to_string(), r.fields.to_string()))
+        .collect();
+    assert_eq!(ours, theirs, "both ways");
+    let audit = load("smartcontracts/evm/test/vectors/selector_audit/NormalZetherToken.json");
+    let audit = audit.to_string();
+    for r in unsigned_rows() {
+        let sig = r.signature().unwrap();
+        assert!(audit.contains(&sig), "{}: {sig}", r.entry);
+    }
+}
+
 /// Every registration row of `ua/portable.json` encodes; its length is `RegisterArgs::calldata_len`'s (an independent count)
 /// for the single-key rows; a KEM record's `setKemKey` encodes; a field missing or unknown, or another entry, is `Argument`.
 #[test]

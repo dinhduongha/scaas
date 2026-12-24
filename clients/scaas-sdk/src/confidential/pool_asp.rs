@@ -4,7 +4,7 @@
 //! label's state over the ASP's window. The SDK fetches no list and never asks for one label. UNAUDITED.
 
 use super::words::W;
-use scaas_ua::facade::zether_pool::tree::{asp_tree, AspEntry};
+use scaas_ua::facade::zether_pool::tree::{asp_tree, AspEntry, AspPath};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A record's bytes: `u32be(position) ‖ Fr32be(label)`.
@@ -14,6 +14,14 @@ const RECORD: usize = 36;
 pub(crate) struct AspList {
     pub root: W,
     pub labels: BTreeSet<W>,
+    entries: Vec<AspEntry>,
+}
+
+impl AspList {
+    /// The place of `label` in the list's tree, for a withdraw's proof.
+    pub(crate) fn path(&self, label: &W) -> Option<AspPath> {
+        asp_tree(&self.entries, Some(label)).ok()?.1
+    }
 }
 
 /// `bytes` as a list, at most `limit` of them (the caller's, checked before any is parsed). `None` (`AspListRefused`): over
@@ -36,7 +44,8 @@ pub(crate) fn parse(bytes: &[u8], limit: u64) -> Option<AspList> {
     let (root, _) = asp_tree(&entries, None).ok()?;
     Some(AspList {
         root,
-        labels: entries.into_iter().map(|e| e.label).collect(),
+        labels: entries.iter().map(|e| e.label).collect(),
+        entries,
     })
 }
 

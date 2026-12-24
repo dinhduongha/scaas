@@ -174,6 +174,17 @@ pub(crate) struct CreditWords {
 }
 
 impl CreditWords {
+    /// `keccak256(R_w)`.
+    fn hash(&self) -> W {
+        match &self.blob {
+            Some(c) => scaas_ua::keccak256(c.get(1..).unwrap_or_default()),
+            None => {
+                let words = self.record.iter().skip(1);
+                scaas_ua::keccak256(&words.flat_map(|(_, w)| *w).collect::<Vec<u8>>())
+            }
+        }
+    }
+
     /// `R_w`'s first bytes: its public receiver key `Y_rcpt` leads them.
     pub(crate) fn leads_with(&self, y: &[u8]) -> bool {
         match &self.blob {
@@ -881,6 +892,41 @@ pub(crate) struct Terms {
     pub pool_nonce: u64,
 }
 
+/// What a withdraw's proof takes of the token's auditor (ZAP-0040, ZAP-0065), as the head has it: the contract checks both
+/// at the inclusion.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Audited {
+    /// the token's `auditorLink`
+    pub link: bool,
+    /// `auditorMode` is `FULL`; the key and its epoch, none under `NONE`
+    pub full: bool,
+    pub key: Option<(Vec<u8>, u64)>,
+}
+
+/// [`Audited`] of `token` at the head.
+pub(crate) async fn audited(sdk: &Sdk, chain: &str, token: [u8; 20]) -> Result<Audited, SdkError> {
+    let (_, _, pool) = evm(sdk, chain)?;
+    let t = Address::from(token);
+    let slots = [ns("auditorLink")?, zslot("auditorMode", None)?];
+    let (pool, slots) = (&pool, &slots);
+    let a = pool
+        .read_at_block(BlockChoice::Latest, PURPOSE, |at| async move {
+            let modes = word(pool, &at, t, &slots[1]).await?;
+            let key = auditor_key(pool, &at, t, &modes, &modes[6..10]).await?;
+            Ok::<_, ReadError>((word(pool, &at, t, &slots[0]).await?, modes, key))
+        })
+        .await?;
+    let (config, modes, key) = a.value;
+    let mode = zfield(&modes, "auditorMode")?;
+    let key: Vec<u8> = key.iter().skip(1).flat_map(|(_, w)| *w).collect();
+    let epoch = zfield(&modes, "auditorEpoch")?;
+    Ok(Audited {
+        link: field(&config, "auditorLink")? != 0,
+        full: mode == 1,
+        key: (mode != 0 && !key.is_empty()).then_some((key, epoch)),
+    })
+}
+
 /// The byte field `label` of the `scaas.zether` word `w`.
 fn zfield(w: &W, label: &str) -> Result<u64, SdkError> {
     let r = ZETHER_LAYOUT
@@ -960,9 +1006,23 @@ pub(crate) struct Since {
     pub send_counter: u64,
     pub asp_seq: u64,
     pub asp_roots: Vec<W>,
+    /// for a withdraw's look, beside each of `spends`: what the record's change wrote
+    pub changes: Vec<Change>,
+    /// for a withdraw's look: each delivery record's leaf index and the hash of its bytes
+    pub deliveries: Vec<(u64, W)>,
 }
 
-/// [`Since`] at `at`: nothing asked tells which record is the caller's.
+/// What a withdraw's record left beside its word.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Change {
+    pub leaf: W,
+    pub w_memo: W,
+    /// a kind-3 record's: the hash of its `R_w`
+    pub credit: Option<W>,
+}
+
+/// [`Since`] at `at`: nothing asked tells which record is the caller's. `deliveries`: a withdraw's look, from that delivery
+/// record on.
 // ponytail: every record since the prepare is read at each look; a kept position per row if a busy pool makes it long
 pub(crate) async fn since(
     pool: &EvmPool,
@@ -970,6 +1030,7 @@ pub(crate) async fn since(
     token: [u8; 20],
     ua: &W,
     from: (u64, u64),
+    deliveries: Option<u64>,
 ) -> Result<Since, ReadError> {
     let t = Address::from(token);
     let w = |slot: Result<W, SdkError>| async move {
@@ -993,6 +1054,30 @@ pub(crate) async fn since(
         let nf = w(slot_of("spends[U]", &be(i))).await?;
         out.spends
             .push((nf, w(slot_of("nullifiers[V]", &nf)).await?));
+    }
+    if let Some(first) = deliveries {
+        for (nf, record) in &out.spends {
+            let leaf = slot_of("leaves[U]", &be(change_index(record)));
+            let credit = match record[31] == KIND_CREDIT {
+                true => Some(credit_at(pool, at, t, nf).await?.hash()),
+                false => None,
+            };
+            out.changes.push(Change {
+                leaf: w(leaf).await?,
+                w_memo: w(slot_of("withdrawMemos[V]", nf)).await?,
+                credit,
+            });
+        }
+        for i in first..of(&counters, "deliveryCount")? {
+            let d = w(slot_of("deliveries[U].leafIndex", &be(i))).await?;
+            // `leafIndex ‖ pointer` from the low end
+            let mut who = [0u8; 32];
+            who[12..].copy_from_slice(&d[8..28]);
+            let code = pointed(pool, at, &who).await?.unwrap_or_default();
+            let hash = scaas_ua::keccak256(code.get(1..).unwrap_or_default());
+            out.deliveries
+                .push((of(&d, "deliveries[U].leafIndex")?, hash));
+        }
     }
     out.pool_nonce = of(&w(slot_of("poolNonce[U]", ua)).await?, "poolNonce[U]")?;
     let c = w(zslot("acct[U].sendCounter", Some(ua))).await?;
@@ -1572,11 +1657,24 @@ pub(crate) struct HeadRoots {
     /// the newest note root, and the followed leaf's path to it
     pub root: W,
     pub path: Option<[W; DEPTH]>,
+    /// the note roots and the association roots (`CHAIN_DERIVED`) the contract still takes
+    pub roots: Vec<W>,
+    pub assoc_roots: Vec<W>,
     /// under `CHAIN_DERIVED`: the newest association root, the followed position's path, the tree after the deposits
     /// read and the epoch they were read under
     pub assoc: Option<HeadAssoc>,
     /// under `NAMED_ASP`: `aspSeq` and the ASP ring as read (a held list must rebuild one of its roots, Task 8)
     pub asp: Option<(u64, Vec<W>)>,
+}
+
+impl HeadRoots {
+    /// The ASP roots the contract still takes, the newest first; none without a list.
+    pub(crate) fn asp_window(&self) -> Result<Vec<W>, SdkError> {
+        match &self.asp {
+            Some((seq, ring)) => window(ring, *seq),
+            None => Ok(vec![]),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -1682,9 +1780,11 @@ async fn head_pass(
         if run.root != root || run.state.next != field(&r.counters, "nextIndex")? {
             return Err(node_fault());
         }
+        let mut assoc_roots = vec![];
         let assoc = match &r.assoc {
             None => None,
             Some(a) => {
+                assoc_roots = window(&a.roots, field(&a.word, "assocWindow")?)?;
                 let a = Assoc {
                     word: a.word,
                     roots: a.roots.clone(),
@@ -1706,6 +1806,8 @@ async fn head_pass(
             block: number,
             root,
             path: run.path(),
+            roots: window(&r.roots, field(&r.counters, "rootCount")?)?,
+            assoc_roots,
             assoc,
             asp,
         })

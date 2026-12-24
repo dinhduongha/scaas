@@ -256,6 +256,7 @@ async fn asp_root(sdk: &Arc<Sdk>, r: ZetherAnonSetAspRoot) -> Result<Arc<Prepare
         ends: Ends::AspRoot { root, seq: r.seq },
         from: (t.deposit_count, t.spend_count),
         until: r.valid_until_block,
+        attempt: None,
     };
     let kept = p.t.gas_variants.set(variants).is_ok() && p.t.pool.set(row).is_ok();
     kept.then_some(p).ok_or(SdkError::Internal)

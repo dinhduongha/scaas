@@ -112,6 +112,9 @@ pub(crate) struct Typed {
     /// what a pool deposit to another owner seals into the store at `submit`; unset on every other
     #[cfg(feature = "zether-anon")]
     pub keep: std::sync::OnceLock<crate::confidential::pool_deposit::Keep>,
+    /// the choice a pool withdraw seals into the store at `submit`; unset on every other
+    #[cfg(feature = "zether-anon")]
+    pub choice: std::sync::OnceLock<crate::confidential::pool_withdraw::Kept>,
 }
 
 impl Typed {
@@ -315,6 +318,8 @@ pub(crate) const BY_VARIANT: &[(&str, &[&str])] = &[
     ("mtxPoolDepositHidden", &["zether"]),
     ("mtxPoolRagequit", &["zether"]),
     ("mtxPoolSetAspRoot", &["zether"]),
+    ("mtxPoolWithdraw", &["zether"]),
+    ("mtxPoolWithdrawHidden", &["zether"]),
 ];
 
 /// PWR-0015 (public-wraps spec §11 item 22): the entries that deposit an underlying into a wrap, each refused
@@ -378,6 +383,8 @@ pub(crate) const NOT_DEPOSIT: &[&str] = &[
     "mtxPoolDepositPublic",
     "mtxPoolRagequit",
     "mtxPoolSetAspRoot",
+    "mtxPoolWithdraw",
+    "mtxPoolWithdrawHidden",
     "mtxPqzCancelVerifier",
     "mtxPqzPoolExclude",
     "mtxPqzRevokeVerifier",
@@ -451,6 +458,20 @@ pub(crate) fn deposit_classification(lists: &[&[(&str, &[&str])]]) -> Result<(),
         }
     }
     Ok(())
+}
+
+/// The entry of a statement struct that no key signs (the pool's withdraws, ZAP-0084: their proof is the authority).
+pub(crate) fn unsigned_entry_of(name: &str) -> Option<&'static str> {
+    #[cfg(feature = "zether-anon")]
+    return scaas_ua::wallet::entries::unsigned_rows()
+        .into_iter()
+        .find(|r| r.name == name)
+        .map(|r| r.entry);
+    #[cfg(not(feature = "zether-anon"))]
+    {
+        let _ = name;
+        None
+    }
 }
 
 const CANCELLED_UA: &str = "UAOrderCancelled(bytes32,bytes32)";
@@ -587,7 +608,9 @@ impl Reads {
         signer: &KeyRef,
         to: [u8; 20],
     ) -> Result<Self, SdkError> {
-        let kind = super::quote::key_kind(sdk, signer, None).await?;
+        // `Signed`: an entry no key signs, its gas row a native sender's
+        let none = Some(super::gas::NATIVE_EVM);
+        let kind = super::quote::key_kind(sdk, signer, none).await?;
         self.quote = Some(super::quote::quote_inputs(sdk, chain, kind, Address::from(to)).await?);
         Ok(self)
     }
@@ -709,14 +732,24 @@ impl Op {
         } else {
             d.name
         };
-        let td = scaas_typed_data(
-            primary,
-            Some(domain_name(d.kind)?),
-            &d.contract,
-            chain_id,
-            &uid,
-            &message,
-        )?;
+        let td = match unsigned_entry_of(d.name) {
+            #[cfg(feature = "zether-anon")]
+            Some(_) => scaas_ua::wallet::pool_statement_typed_data(
+                primary,
+                &d.contract,
+                chain_id,
+                &uid,
+                &message,
+            )?,
+            _ => scaas_typed_data(
+                primary,
+                Some(domain_name(d.kind)?),
+                &d.contract,
+                chain_id,
+                &uid,
+                &message,
+            )?,
+        };
         let canonical = td
             .to_value()
             .get("message")
@@ -818,6 +851,9 @@ impl Op {
         let entry = match d.ids {
             true if d.name == "UAMetaTransfer" => "mtxExecuteTransfer".to_string(),
             true => return Err(SdkError::Argument),
+            false if unsigned_entry_of(d.name).is_some() => {
+                unsigned_entry_of(d.name).unwrap_or_default().to_string()
+            }
             false => entry_rows()
                 .into_iter()
                 .find(|r| r.name == d.name && r.kinds.contains(&d.kind))
@@ -894,6 +930,8 @@ impl Op {
                 gas_variants: std::sync::OnceLock::new(),
                 #[cfg(feature = "zether-anon")]
                 keep: std::sync::OnceLock::new(),
+                #[cfg(feature = "zether-anon")]
+                choice: std::sync::OnceLock::new(),
                 door,
                 listing,
                 pool: std::sync::OnceLock::new(),

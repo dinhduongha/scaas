@@ -182,6 +182,28 @@ impl R {
         (s, seed)
     }
 
+    /// A new process of this wallet: another instance over its own store, unlocked.
+    pub async fn reopened(&self) -> Arc<Sdk> {
+        let of = |k: &str| self.s.chain(k).unwrap().chain_profile.clone();
+        let chains = vec![of("local"), of("other")];
+        let url = chains[0].rpc[0].url.clone();
+        let config = SdkConfig {
+            chain_profiles: chains,
+            store: self.s.store.clone(),
+            authenticator: None,
+            rp_id: None,
+            runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+            limits: Limits::default(),
+            clock: None,
+            gas_tables: vec![],
+        };
+        let s = Sdk::open_with_checkpoints(config, checkpoints(&[&url])).await;
+        let s = s.unwrap();
+        let how = Unlock::Passphrase(sec(PASS));
+        s.vault().unlock(self.seed.clone(), how).await.unwrap();
+        s
+    }
+
     fn req(&self, version: u64) -> ZetherAnonReceiveRequest {
         ZetherAnonReceiveRequest {
             seed: self.seed.clone(),

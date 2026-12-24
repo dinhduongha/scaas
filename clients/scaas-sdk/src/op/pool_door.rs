@@ -45,7 +45,6 @@ pub(crate) fn pool_entry(kind: &str, entry: &str) -> Option<PoolEntry> {
 
 /// A priced entry, before it is built for a relayer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(not(test), allow(dead_code))] // the pool's prepares name it (zether-pool L4 Tasks 21 to 23)
 pub(crate) enum Priced {
     Withdraw,
     WithdrawHidden,
@@ -77,6 +76,56 @@ pub(crate) struct PoolRow {
     pub from: (u64, u64),
     /// the last block the entry may land in
     pub until: u64,
+    /// a withdraw's place in its operation; `None`: any other entry
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attempt: Option<Attempt>,
+}
+
+/// One attempt of a withdraw (OPL-0001's Change of 2026-12-09: a row each, one group). Public: the group is random, the rest
+/// the call bytes show.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Attempt {
+    pub group: String,
+    /// its number in the group, from 0
+    pub n: u32,
+    /// the count of delivery records at the final block of the prepare
+    pub deliveries: u64,
+    /// the note root and the association root (zero: none) its proof is against
+    pub roots: (String, String),
+    /// the gas rows it may run, for a self-relay `resend`
+    pub variants: Vec<String>,
+    /// a job of it read `dead` (ZAP-0060): the SDK builds nothing more for the operation
+    #[serde(default)]
+    pub dead: bool,
+}
+
+/// The confirmation a withdraw's self-relay asks (ZAP-0059): the account that will send it, as the display showed it beside
+/// the withdrawal. The account is public, so the chain ties it to the withdrawal.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(feature = "wasm", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "wasm", serde(deny_unknown_fields))]
+pub struct ConfirmPayerLink {
+    /// the payer's address
+    pub payer: String,
+}
+
+impl ConfirmPayerLink {
+    /// `ConfirmationMissing`: none, or one that names another account than `payer`.
+    pub(super) fn check(
+        link: Option<&ConfirmPayerLink>,
+        sdk: &Sdk,
+        payer: &super::KeyRef,
+    ) -> Result<(), SdkError> {
+        let from = super::quote::payer_address(sdk, payer)?;
+        let named = link.and_then(|l| l.payer.parse().ok());
+        match named == Some(from) {
+            true => Ok(()),
+            false => Err(SdkError::ConfirmationMissing),
+        }
+    }
 }
 
 /// What the chain's state says of an entry (ZAP-0077 "When an operation ends").
@@ -95,6 +144,16 @@ pub(crate) enum Ends {
     Ragequit { nf: String },
     /// the ASP ring's slot of `seq`
     AspRoot { root: String, seq: u64 },
+    /// the nullifier's record with every public field of this build; `amount`: a public payout's; `credit`: a hidden one's
+    /// `wMemo` and the hash of its `R_w`; `delivery`: an in-pool transfer's, the hash of its record's bytes
+    Withdraw {
+        nf: String,
+        leaf: String,
+        fee: u64,
+        amount: Option<u64>,
+        credit: Option<(String, String)>,
+        delivery: Option<String>,
+    },
 }
 
 /// The posts the ASP ring holds (ZAP-0026).
@@ -131,7 +190,6 @@ async fn listed(
 
 /// The gateways `e` on `token` may be built for, in the list's order, each with its relayer and its fee; read before anything
 /// is proved or signed. `SubmitPathNone`: none.
-#[cfg_attr(not(test), allow(dead_code))] // the pool's prepares choose by it (zether-pool L4 Tasks 21 to 23, 28)
 pub(crate) async fn relayers(
     sdk: &Sdk,
     chain: &str,
@@ -220,7 +278,7 @@ pub(super) fn path_of<'a>(
     path: &SubmitPath,
 ) -> Result<Option<&'a Door>, SdkError> {
     if *path != SubmitPath::Gateway {
-        // the confirmation is an input of the withdraw's own call (zether-pool L4 Task 22)
+        // a withdraw's asks its confirmation in `admit`
         return Err(match e {
             PoolEntry::Withdraw => SdkError::ConfirmationMissing,
             _ => SdkError::SubmitPathNone,
@@ -244,11 +302,17 @@ pub(crate) async fn admit(
     sdk: &Sdk,
     p: &Prepared,
     path: &SubmitPath,
+    link: Option<&ConfirmPayerLink>,
 ) -> Result<Option<String>, SdkError> {
     let (chain, entry) = (p.chain(), p.entry());
     let Some(e) = pool_entry(p.t.kind, &entry) else {
         return Ok(None);
     };
+    if let (PoolEntry::Withdraw, SubmitPath::SelfRelay { payer }) = (e, path) {
+        ConfirmPayerLink::check(link, sdk, payer)?;
+        // the bytes pay the gateway they were built for: a later post goes there alone
+        return Ok(p.t.door.as_ref().map(|d| d.source.clone()));
+    }
     match path_of(e, &p.t.message, p.t.door.as_ref(), path)? {
         Some(door) => {
             let (token, paid) = (p.t.entry_contract(), (door.relayer, door.fee));
@@ -369,15 +433,21 @@ pub(crate) async fn post(
         .await?)
 }
 
+/// What a gateway answers of a pool row's job.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Job {
+    /// it could not be asked, or its announce is unread or of another chain: nothing is known
+    Unasked,
+    /// it does not know the id
+    Unknown,
+    Is(IntentStatus),
+}
+
 /// What each gateway of the pool row `row` reports of its job (ZAP-0091): a hint to show beside the operation's state. It
-/// writes no row and ends nothing, `dead` and `POOL_REPROVE` included. `None`: the gateway does not know the id or could
-/// not be asked (its announce unread or of another chain: nothing is asked of it). A fee-0 row's are the gateways that list
-/// the entry now, which may not be the ones it was posted to.
-#[cfg_attr(not(test), allow(dead_code))] // shown with the operation's result (zether-pool L4 Tasks 25, 28)
-pub(crate) async fn status(
-    sdk: &Sdk,
-    row: &Row,
-) -> Result<Vec<(u32, Option<IntentStatus>)>, SdkError> {
+/// writes no row and ends nothing, `dead` and `POOL_REPROVE` included. A fee-0 row's are the gateways that list the entry
+/// now, which may not be the ones it was posted to.
+#[cfg_attr(not(any(test, feature = "zether-anon")), allow(dead_code))]
+pub(crate) async fn status(sdk: &Sdk, row: &Row) -> Result<Vec<(u32, Job)>, SdkError> {
     let e = pool_entry(&row.kind, &row.entry).ok_or(SdkError::Argument)?;
     let c = client(sdk, &row.chain)?;
     let mut out = vec![];
@@ -386,15 +456,18 @@ pub(crate) async fn status(
         (true, Some(source)) => {
             let i = position(sdk, &row.chain, source)?;
             if announces(sdk, &row.chain, Some(i)).await.is_err() {
-                return Ok(vec![(i, None)]);
+                return Ok(vec![(i, Job::Unasked)]);
             }
             vec![i]
         }
         _ => gateways_of(sdk, row, e).await?,
     };
     for i in of {
-        let s = c.intent_at(i as usize, &row.digest).await;
-        out.push((i, s.ok().flatten()));
+        let s = match c.intent_at(i as usize, &row.digest).await {
+            Ok(s) => s.map_or(Job::Unknown, Job::Is),
+            Err(_) => Job::Unasked,
+        };
+        out.push((i, s));
     }
     Ok(out)
 }
@@ -403,7 +476,6 @@ pub(crate) async fn status(
 /// typed digest its signature covers, or, for an unsigned withdraw, the digest of its context struct, all 32 bytes, before
 /// the reduction that makes `ctx`. A prepared signed entry's own id is that digest already.
 #[cfg(feature = "zether-anon")]
-#[cfg_attr(not(test), allow(dead_code))] // the withdraws' prepares take it (zether-pool L4 Tasks 22, 23)
 pub(crate) fn intent_id(digests: &Value) -> Result<String, SdkError> {
     let of = |k: &str| digests.get(k).and_then(Value::as_str);
     let id = of("signedDigest").or_else(|| of("statementDigest"));

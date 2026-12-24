@@ -41,6 +41,9 @@ on a self-deposit, the SDK writes the dummy record. It stays an option, not a ru
 (ZAP-0074's dummy delivery record: a real encapsulation to a key drawn and discarded, no marker; Codex L3L4 D-8,
 E-11), never bytes the SDK or its caller fills in.
 
+**Change (owner 2026-12-24).** The default set of `validUntilBlock` offsets is {256, 1024, 4096} blocks; a chain
+profile may override it.
+
 ## 13. Scanning and the wallet (part of §13; SPECIFIED)
 
 <a id="ZAP-0056"></a>**ZAP-0056 — Scanning and reads** (wallet and auditor). **Integrity** (spec review E-3, A-14): delivery records, leaves,

@@ -33,4 +33,12 @@ exclusion | Argument, SubmitPathNone | zether_anon::exclusion_digest_and_refusal
 exclusion | PreparedStale | zether_anon::exclusion_by_the_router_and_its_stale_path | the call made again | signatures 0 | exclusion-of-a-stale-path (26)
 ASP root | Argument | zether_anon::asp_root_is_the_named_tokens | the token's own pool under NAMED_ASP | posts | asp-root-under-another-mode (26)
 audit scan | per record Refused, Absent | pool_audit::one_bad_record_does_not_end_the_scan, left_out_copies_are_absent | each auditor's own epoch | a read alone | deposit-of-another-transfer (31)
-withdraw, hidden withdraw | all (AnonRecipientKeyMismatch among them), and another relayer | waits: Tasks 22, 23 and 28 | | |
+withdraw, hidden withdraw | Argument (an offset, a relayer or a fee not the confirmed ones, no payee, no CREATOR) | pool_withdraw::withdraw_refused_before_a_proof | the prepare beside it in withdraw_lands_on_each_leg | proofs, posts, rows and broadcasts 0 | wd-free-expiry (28)
+withdraw, hidden withdraw | Argument (no witness at the head) | pool_withdraw::withdraw_with_the_heads_association | the label in the head's tree, in a head root's list | proofs, posts, rows and broadcasts 0 | wd-proves-without-witness (28)
+withdraw, hidden withdraw | Argument (a chosen change the fee does not leave) | pool_withdraw::chosen_change_kept_and_revised | the change chosen, and revised | proofs, posts, rows and broadcasts 0 | retry-hands-the-residual-for-a-chosen-change (28)
+withdraw, hidden withdraw | ConfirmationMissing (a self-relay without its link) | pool_withdraw::self_relay_only_on_the_confirmed_link | the link of the paying account | posts and broadcasts 0 | wd-self-relay-without-confirmation (28)
+hidden withdraw | AnonRecipientKeyMismatch | pool_withdraw::hidden_withdraw_credits_its_recipient | the recipient's own key | nothing read, proofs 0 | - (one comparison, before the first read)
+next attempt, revision | NoFreeRelayer | pool_withdraw::no_attempt_while_a_relayer_holds_the_job | a free relayer in next_relayer_takes_the_operation_on | proofs, posts, rows and broadcasts 0 | reprove-while-a-relayer-holds-the-job (28)
+next attempt, revision | Argument (a job read dead, ended, no chosen change) | pool_withdraw::no_attempt_while_a_relayer_holds_the_job, revise_and_submit_refused_elsewhere | the caller's new withdraw | proofs, posts, rows and broadcasts 0 | build-after-dead (28)
+next attempt | WalletLocked | pool_withdraw::chosen_change_kept_and_revised | after a scan of the session | posts | -
+next attempt, at submit | PreparedStale | pool_withdraw::revise_and_submit_refused_elsewhere | the attempt sent before it | proofs, posts, rows and broadcasts 0 | -

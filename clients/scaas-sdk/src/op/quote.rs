@@ -717,39 +717,10 @@ pub(crate) fn fee_of(name: &str, message: &serde_json::Value) -> Result<String, 
 
 /// The gas figure of an operation's key `(entry, domain kind, signer kind, fresh lane)` on `chain_profile`'s tables, with what it
 /// reads of the operation (`extra`, `message`: ruling B, rulings 1-4, I1, PR A review finding 4) and its relayer `fee`, its
-/// unsigned calldata `unsigned` bytes ([`super::gas::quoted`]); shared by the quote and a gateway row's self-relay `resend`
+/// unsigned calldata `unsigned` bytes, over the rows of `variants` ([`super::gas::quoted_over`]); shared by the quote and a gateway row's self-relay `resend`
 /// (PR A review, finding 2).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn figure(
-    sdk: &Sdk,
-    chain_profile: &crate::ChainProfile,
-    key: (&str, &str, u16, bool),
-    extra: &serde_json::Value,
-    message: &serde_json::Value,
-    fee: &str,
-    app: Option<u64>,
-    unsigned: usize,
-    members: Option<u64>,
-    precompiled: &[u16],
-) -> Result<Option<Figure>, SdkError> {
-    figure_of(
-        sdk,
-        chain_profile,
-        key,
-        extra,
-        message,
-        fee,
-        app,
-        unsigned,
-        members,
-        precompiled,
-        &[],
-    )
-}
-
-/// [`figure`] over the rows of `variants` ([`super::gas::quoted_over`]).
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn figure_of(
     sdk: &Sdk,
     chain_profile: &crate::ChainProfile,
     key: (&str, &str, u16, bool),
@@ -939,6 +910,9 @@ impl Op {
                 }
                 // the amount the relayer takes (a PERCENT envelope's computed fee, never its rate: P2-4)
                 let fee = fee_of(prepared.t.name, &prepared.t.message)?;
+                // a pool entry's envelope names none: its relayer's is the one confirmed with it
+                let paid = prepared.t.pool.get().and_then(|p| p.paid.as_ref());
+                let paid = paid.map_or(fee.clone(), |(_, f)| f.to_string());
                 let chain = sdk.chain(&prepared.chain())?;
                 let gateways = chain.gateways.as_ref().map_or(0, |g| g.len());
                 // no signature here (ruling 1): the gas figure of the operation's key (ruling B, the gas-table rulings), on
@@ -970,7 +944,7 @@ impl Op {
                         .await?
                     }
                 };
-                let figure = figure_of(
+                let figure = figure(
                     &sdk,
                     &chain.chain_profile,
                     (&entry, prepared.t.kind, signer, fresh),
@@ -993,7 +967,7 @@ impl Op {
                     max_fee_per_gas: "0".into(),
                     max_priority_fee_per_gas: "0".into(),
                     max_cost: "0".into(),
-                    fee_to_relayer: fee.clone(),
+                    fee_to_relayer: paid.clone(),
                     gateways: (0..gateways as u32).collect(),
                     tx_nonce: 0,
                     tx_type: 0,
@@ -1031,7 +1005,7 @@ impl Op {
                     Address::from(prepared.t.entry_contract()),
                     U256::ZERO,
                     Bytes::from(unsigned.calldata),
-                    fee,
+                    paid,
                     true,
                     figure,
                     offline,

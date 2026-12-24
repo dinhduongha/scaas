@@ -99,6 +99,7 @@ async fn open(rpc: &str, row: Option<(&[&Source], String)>) -> Arc<Sdk> {
         l1_fee: None,
         pinned_reads: true,
         zether_pool: row.map(|(s, transcript_sha256)| ZetherPoolRelease {
+            valid_blocks: None,
             transcript: s.iter().map(|s| endpoint(&s.url)).collect(),
             transcript_sha256,
         }),

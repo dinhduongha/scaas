@@ -246,6 +246,9 @@ impl<'a> Shelf<'a> {
             None if same(&sdk.open_seed(id)?) => None,
             _ => return Err(locked()),
         };
+        let opened = sdk.pool_opened.lock();
+        let mut opened = opened.unwrap_or_else(PoisonError::into_inner);
+        opened.insert((id.to_owned(), *scope));
         Ok(Shelf {
             sdk,
             hidden,
@@ -463,8 +466,16 @@ impl Checkpoint {
 /// The session's items of the hidden sets (session id -> item name -> sealed text); never written.
 pub(crate) type Session = BTreeMap<String, BTreeMap<String, String>>;
 
-/// Drops a hidden set's session items (at its seed's lock).
+/// The scopes whose items this session opened, each with the seed that did: how a call that names an operation alone finds
+/// the wallet that keeps its choice.
+pub(crate) type Opened = std::collections::HashSet<(String, Scope)>;
+
+/// Drops a hidden set's session items (at its seed's lock), and with them every trace of what it opened.
 pub(crate) fn drop_session(sdk: &Sdk, seed: &str) {
+    sdk.pool_opened
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .retain(|(s, _)| s != seed);
     sdk.pool_session
         .lock()
         .unwrap_or_else(PoisonError::into_inner)

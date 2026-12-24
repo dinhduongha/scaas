@@ -151,6 +151,11 @@ pub struct ZetherPoolRelease {
     pub transcript: Vec<EndpointConfig>,
     /// `POOL_TRANSCRIPT_SHA256`, `0x` + 64 hex
     pub transcript_sha256: String,
+    /// the set of `validUntilBlock` offsets of a withdraw on this chain, in blocks (ZAP-0052); `None`:
+    /// `Limits::pool_valid_blocks`
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[cfg_attr(feature = "wasm", serde(default))]
+    pub valid_blocks: Option<Vec<u64>>,
 }
 
 /// `ChainProfile::pinned_reads`'s default (a JS chain profile without the field): trusted.
@@ -1042,6 +1047,17 @@ pub struct Limits {
     /// spends nothing natively (`FeeAboveCap`: fail closed). EVM's self-relay keeps `max_cost`
     #[serde(default)]
     pub max_native_cost: Vec<NativeCap>,
+    /// the set of `validUntilBlock` offsets of a pool withdraw, in blocks from the current one (ZAP-0052; owner 2026-12-24): a
+    /// withdraw names one of them, never a block of its own. `ZetherPoolRelease::valid_blocks` of a chain profile overrides the set
+    #[cfg(feature = "zether-anon")]
+    #[serde(default = "pool_valid_blocks")]
+    pub pool_valid_blocks: Vec<u64>,
+}
+
+/// `Limits::pool_valid_blocks`'s default (owner 2026-12-24).
+#[cfg(feature = "zether-anon")]
+fn pool_valid_blocks() -> Vec<u64> {
+    vec![256, 1024, 4096]
 }
 
 /// One chain's native cost cap (`Limits::max_native_cost`).
@@ -1083,6 +1099,8 @@ impl Default for Limits {
             event_queue: 1_024,
             state_retention_secs: 90 * 86_400,
             max_native_cost: vec![],
+            #[cfg(feature = "zether-anon")]
+            pool_valid_blocks: pool_valid_blocks(),
         }
     }
 }

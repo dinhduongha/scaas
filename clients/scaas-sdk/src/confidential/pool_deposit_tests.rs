@@ -57,16 +57,49 @@ fn field_at(w: &W, label: &str) -> u64 {
 pub(crate) struct D {
     pub r: R,
     pub g: Fake,
+    /// the gateways after the first
+    pub more: Vec<Fake>,
+}
+
+/// The relayer paid at the gateway `i`.
+pub(crate) fn relayer(i: usize) -> String {
+    format!("0x{}", format!("{:02x}", 0x11 * (i + 1)).repeat(20))
 }
 
 impl D {
     pub async fn new(name: &str, at: &str) -> D {
-        let g = crate::confidential::pool_read::tests::fake_chain::fake();
-        let url = serve(g.clone()).await;
-        let r = R::over(name, at, vec![url]).await;
-        let d = D { r, g };
+        let d = D::over(name, at, 1).await;
         d.announce(RECIPIENT, "5");
         d
+    }
+
+    /// The same with `n` gateways, none of them announcing yet.
+    pub async fn over(name: &str, at: &str, n: usize) -> D {
+        let (mut all, mut urls) = (vec![], vec![]);
+        for _ in 0..n {
+            let g = crate::confidential::pool_read::tests::fake_chain::fake();
+            urls.push(serve(g.clone()).await);
+            all.push(g);
+        }
+        let r = R::over(name, at, urls).await;
+        let g = all.remove(0);
+        D { r, g, more: all }
+    }
+
+    /// The gateway `i`.
+    pub fn at(&self, i: usize) -> &Fake {
+        i.checked_sub(1).map_or(&self.g, |i| &self.more[i])
+    }
+
+    /// The gateway `i` takes both withdraws at `fee`, paid to [`relayer`], and the public entries.
+    pub fn takes(&self, i: usize, fee: u64) {
+        let fee = fee.to_string();
+        let pool = json!({"token": self.r.token, "design": "zether",
+            "relayer": format!("0x{}{}", "00".repeat(12), &relayer(i)[2..]),
+            "fee_min": {"withdraw": fee, "withdraw_hidden": fee},
+            "fee0_entries": ["mtxPoolDepositPublic", "mtxPoolRagequit"]});
+        self.at(i).lock().unwrap().gw_info = json!({"api": 1, "chains": [{"chain": CHAIN_ID, "chain_key": "evm:31337",
+            "chain_uid": self.r.uid, "family": "evm", "routes": ["ops"], "pool_tokens": [pool]}]});
     }
 
     fn announce(&self, relayer: &str, min: &str) {

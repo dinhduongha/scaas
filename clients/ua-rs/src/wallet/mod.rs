@@ -142,6 +142,10 @@ pub use arweave::{vectors_sign_count, vectors_upload_key};
 pub use arweave::{ArweaveFile, UPLOAD_INFO};
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub use custody_rule::{CustodyAttestation, CustodyAttested, CustodyMember};
+#[cfg(feature = "zether")]
+pub use eip712::pool_statement_typed_data;
+#[cfg(feature = "zether")]
+pub(crate) use eip712::pool_type_string;
 #[cfg(feature = "pqz")]
 pub(crate) use eip712::{encode_atom, pqz_auth_typed_data, u256_to_dec}; // the PQZ facade's
 #[cfg(any(feature = "zether", feature = "pqz"))]
@@ -153,8 +157,6 @@ pub use eip712::{
 };
 #[cfg(any(feature = "zether", feature = "pqz"))]
 pub(crate) use eip712::{pool_custody, pool_custody_deposit};
-#[cfg(feature = "zether")]
-pub(crate) use eip712::{pool_statement_typed_data, pool_type_string};
 #[cfg(feature = "app-core")]
 pub use file::SealedFile;
 #[cfg(any(feature = "zether", feature = "pqz"))]

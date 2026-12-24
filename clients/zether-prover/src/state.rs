@@ -107,6 +107,7 @@ pub const POOL_ROOT: W = [
 /// own beside this table).
 pub const POOL_LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     ("ragequitMode", 0, 0, 1, 1),
+    ("auditorLink", 0, 0, 2, 1),
     ("associationMode", 0, 0, 3, 1),
     ("depositProofSystem", 0, 0, 4, 1),
     ("nextIndex", 5, 0, 0, 8),

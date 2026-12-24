@@ -238,6 +238,8 @@ own_codes! {
     RegistryReleaseUnsupported,
     ViewKeyCheckUnconfirmed,
     AnonRecipientKeyMismatch,
+    /// every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
+    NoFreeRelayer,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).

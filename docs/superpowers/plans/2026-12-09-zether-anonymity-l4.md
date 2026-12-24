@@ -3,9 +3,8 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** partly BUILT on branch `zether-pool-l4-build` (2026-12-24): Tasks 1 to 21, 24 to 27 and 29 to 33 but for what waits.
-Waiting: Tasks 22 and 23 for the owner's default set of `validUntilBlock` offsets (open point 1), and with them Task 28, the
-withdraw rows of Tasks 25, 29 and 31, and Task 34; Task 15's close for the custody confirmation of the PQZ L3 round;
+**Status:** partly BUILT on branch `zether-pool-l4-build` (2026-12-24): Tasks 1 to 33 but for what waits.
+Waiting: Task 34's run on a machine with no other heavy work; Task 15's close for the custody confirmation of the PQZ L3 round;
 Task 27's two auditor histories with a proved copy for the vectors' generator; Task 35 for CI and the owner.
 Reviewed: the Codex rounds of 2026-12-12 to 2026-12-16 with their re-reviews ended with no P0–P2; the fixes
 reached `dev` in PR #108. Every call, read, record
@@ -1646,16 +1645,15 @@ class.
 
 **Files:** new code under `src/confidential/`, `src/op/prepared.rs`; Test a new `tests/` file
 
-**Waits for:** Tasks 2, 4, 7, 8, 17, 18, 19; L3 Tasks 2, 17, 19; L2 Tasks 19, 21; **the owner's default for the set of
-offsets, before this task is built** (ruling 9; open point 1).
+**Waits for:** Tasks 2, 4, 7, 8, 17, 18, 19; L3 Tasks 2, 17, 19; L2 Tasks 19, 21.
 
 **Required properties:** inputs token, note, leg (`PUBLIC` or `ZETHER`), recipient, amount, relayer and fee
 schedule, under `CREATOR` an in-pool payee's request (checked as a deposit's: `AnonRequestForeign`,
 `KemHashMismatch`) and the optional chosen change `q` (ZAP-0059), kept with the operation. Before proving either withdraw obtain both paths where applicable under Task 4
 and Task 8. Without a head witness show the final scan's note state and make no proof or post.
 `validUntilBlock` comes from a fixed set of offsets from the current block, never a free value. The set is a
-`Limits` value (ruling 9; ZAP-0052's Change of 2026-12-09), its default a placeholder (`<owner's default>`) until
-the owner gives it, and no figure for it is written in this plan or in SDK code before that; the
+`Limits` value (ruling 9; ZAP-0052's Change of 2026-12-24), by default {256, 1024, 4096} blocks (owner 2026-12-24),
+which a chain profile may override; the
 `ctx` binds the relayer and the fee; the review shows the fee in token units (the only guard, ZAP-0077) and warns
 before a full public withdraw of a hidden deposit and on a recipient linked to the depositor (ZAP-0052); the SDK
 only warns and takes the amount the caller gives: it neither rounds nor splits (ruling 10). The class decrypts in
@@ -2355,8 +2353,8 @@ The open points this plan listed, as ruled; each is applied in the tasks named. 
   note, and the hidden deposit. Applied: Tasks 2, 22, 29 (Tasks 23 and 24 through Task 29's scan and traces).
 - **Ruling 8, registration without the other pool's signer (was open point 9).** Refused `FeatureMissing`; the
   shared row is built once, by whichever L4 round comes first. Applied: Task 10.
-- **Ruling 9, the `validUntilBlock` offsets (was open point 10).** A `Limits` value; the plan keeps a placeholder;
-  the owner gives the default before Task 22 is built. Applied: Task 22; the default is open point 1 below.
+- **Ruling 9, the `validUntilBlock` offsets (was open point 10).** A `Limits` value; its default is {256, 1024, 4096}
+  blocks, and a chain profile may override the set (owner 2026-12-24). Applied: Task 22.
 - **Ruling 10, public amounts (was open point 11).** The SDK warns only; the caller chooses. Applied: Task 22.
 - **Ruling 11, the dummy delivery record (was open point 14).** A named input the caller sets; the SDK writes the
   dummy record. Applied: Tasks 20, 21.
@@ -2403,14 +2401,13 @@ test, and the constants of `ua-rs` checked against them. What waits for it:
 
 ## Open points for the owner
 
-1. **The default set of `validUntilBlock` offsets** (ZAP-0052's Change of 2026-12-09; ruling 9). The owner gives it
-   before Task 22 is built; until then the plan and the code hold a placeholder and Task 22 does not start.
+None. The default set of `validUntilBlock` offsets was answered on 2026-12-24 (ruling 9).
 
 ## Appendix — rule → task
 
 | Rule | Covered by | Note |
 |---|---|---|
-| ZAP-0052 | 13, 18, 21, 22 | the fresh index, the schedule, the root, expiry, the warnings (the SDK only warns, ruling 10); the dummy record: 20, 21; the offsets' default: open point 1 |
+| ZAP-0052 | 13, 18, 21, 22 | the fresh index, the schedule, the root, expiry, the warnings (the SDK only warns, ruling 10); the dummy record: 20, 21; the offsets' default: ruling 9 |
 | ZAP-0056 integrity, block, privacy | 4, 7, 24, 25 | every later read joins Task 4's trace |
 | ZAP-0056 nothing secret of the destination, paying by UA | 14, 20, 21, 23 | |
 | ZAP-0056 checkpoints, per delivery, before showing, ASP lists | 6, 7, 8 | fetching a list: L5 |

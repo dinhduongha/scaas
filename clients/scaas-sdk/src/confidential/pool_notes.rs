@@ -91,7 +91,7 @@ const PAID_RECORD: u8 = 2;
 
 /// What a payer keeps of a payment to another owner (ZAP-0078 "Kept": each paid payment request with the payee's `kemPk`),
 /// sealed at the prepare under the deposit's label (`paid-<label>`: one entry a build, the one that landed is the one whose
-/// opening is the leaf's) or, an in-pool transfer's, under its position (`paid-<leaf>`): the request as paid, the hash of
+/// opening is the leaf's) or, an in-pool transfer's, under its leaf (`paid-<leaf>`): the request as paid, the hash of
 /// its key kept with the payment, and where `ua-rs` takes the opening from (`poolResend`'s `from`: the deposit's or the
 /// change's public inputs; no `ρ`, no key).
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
@@ -1104,7 +1104,8 @@ pub(super) async fn keep_paid(
 }
 
 /// ZAP-0077's `zether_anon_resend_opening` on the spend handle: the payment at the leaf `at`, by the requests kept with it
-/// (its label's, as the last scan has it) and never one read again, its opening rebuilt and matched to the canonical leaf in a scan's read; the resend's text.
+/// (its label's or its leaf's, as the last scan has them) and never one read again, its opening rebuilt and matched to the
+/// canonical leaf in a scan's read; the resend's text.
 /// `Argument`: no payment kept there, or one whose opening is not that leaf's (an attempt that did not land).
 pub(crate) async fn resend_opening(
     sdk: &Sdk,
@@ -1116,7 +1117,20 @@ pub(crate) async fn resend_opening(
     let of = notes_on(sdk, r, &on).await?.notes;
     let label = of.iter().find(|n| n.root == at).map(|n| n.label.as_str());
     let mut paid: Vec<Paid> = vec![];
-    for key in [Some(at.to_string().as_str()), label].into_iter().flatten() {
+    // a change paid in the pool is kept under its leaf: its position is the chain's to say
+    let leaf = {
+        let items = stored(&on.at).await?;
+        let c = checkpoint(&on, &items)?.ok_or(SdkError::VaultFormat)?;
+        let names = items.names()?;
+        let pages = kept_pages(&items, &names, [c.next, c.spend, c.deposit]).await?;
+        let i = usize::try_from(at).map_err(|_| SdkError::Argument)?;
+        pages.and_then(|p| p.leaves.get(i).map(|w| crate::text::hex(w)))
+    };
+    let position = at.to_string();
+    for key in [Some(position.as_str()), label, leaf.as_deref()]
+        .into_iter()
+        .flatten()
+    {
         let name = paid_name(key.trim_start_matches("0x"));
         if let Some(sealed) = get(&on.at, &name).await? {
             paid.extend(open::<_, Vec<Paid>>(&h, PAID_RECORD, &sealed)?);
@@ -1146,6 +1160,10 @@ pub enum ZetherAnonNoteRef {
 pub(super) struct Now {
     /// the final block of the scan
     pub block: u64,
+    /// its checkpoint's cursor, for the head's read
+    pub cursor: Cursor,
+    /// under `NAMED_ASP`: the lists held, by root
+    pub asp: BTreeMap<W, AspList>,
     pub kept: Kept,
     st: State,
     paid: BTreeMap<u64, Vec<Paid>>,
@@ -1178,6 +1196,12 @@ pub(super) async fn scanned(
         }
         let names: Vec<Name> = all.into_iter().collect();
         let kept = kept_pages(&of, &names, [c.next, c.spend, c.deposit]).await?;
+        let mut asp = BTreeMap::new();
+        for n in &names {
+            if let Some(l) = kept_asp(&of, n).await? {
+                asp.insert(l.root, l);
+            }
+        }
         let mut paid = BTreeMap::new();
         for (root, l) in st.lines.iter().filter(|(_, l)| l.creator) {
             let label = fld(&l.line, "label").as_str().unwrap_or_default();
@@ -1188,6 +1212,8 @@ pub(super) async fn scanned(
         }
         Now {
             block: c.number,
+            cursor: c.mark()?.cursor,
+            asp,
             kept: kept.ok_or(SdkError::VaultFormat)?,
             st,
             paid,
@@ -1199,7 +1225,7 @@ pub(super) async fn scanned(
 impl Now {
     /// The live note `at` names: its position the line's own, never the deposit record's. `Argument`: none, one this
     /// handle has no opening of, or a label with several.
-    pub fn live(&self, at: &ZetherAnonNoteRef) -> Result<Live, SdkError> {
+    pub(crate) fn live(&self, at: &ZetherAnonNoteRef) -> Result<Live, SdkError> {
         let named: Option<W> = match at {
             ZetherAnonNoteRef::Root { .. } => None,
             ZetherAnonNoteRef::Label { label } => Some(hex_of(&label.to_ascii_lowercase())?),
@@ -1257,14 +1283,14 @@ impl Now {
     }
 
     /// The depositor a label's record names (the scanned pages'); `None`: no deposit has the label.
-    pub fn depositor(&self, label: &W) -> Option<W> {
+    pub(crate) fn depositor(&self, label: &W) -> Option<W> {
         let d = self.kept.deposits.iter().find(|d| d[0] == *label)?;
         Some(d[1])
     }
 
     /// The leaf at `at`, the state before the page that holds it (its frontier unread: only a path needs it) and that
     /// page, as `poolRagequit` takes them.
-    pub fn page(&self, at: u64) -> Option<(W, Value, Value)> {
+    pub(crate) fn page(&self, at: u64) -> Option<(W, Value, Value)> {
         let i = usize::try_from(at).ok()?;
         let start = i - i % PAGE_MAX;
         let page = self.kept.leaves.get(start..)?;
@@ -1276,7 +1302,7 @@ impl Now {
         ))
     }
 
-    pub fn spent(&self, nf: &W) -> bool {
+    pub(crate) fn spent(&self, nf: &W) -> bool {
         self.kept.spends.iter().any(|s| s[0] == *nf)
     }
 }
@@ -2040,6 +2066,21 @@ async fn attempt<H: Door>(
     Ok(Pass::Done(Box::new((notes, outcome))))
 }
 
+/// The list the store holds under `n`; none: another name, or bytes that are not the list it names.
+async fn kept_asp(of: &Stored<'_>, n: &Name) -> Result<Option<AspList>, SdkError> {
+    use base64::engine::{general_purpose::STANDARD_NO_PAD, Engine};
+    let Name::AspList { root, hash } = n else {
+        return Ok(None);
+    };
+    Ok(of
+        .get(n)
+        .await?
+        .and_then(|t| STANDARD_NO_PAD.decode(t).ok())
+        .filter(|b| scaas_ua::keccak256(b) == *hash)
+        .and_then(|b| parse(&b, u64::MAX))
+        .filter(|l| l.root == *root))
+}
+
 /// The ASP lists held after a scan: the kept ones and those `r` hands, each of a root of the final block's window or of the
 /// head's (the latter for proving alone: [`classify`] reads the final window only, so at most a window of them beside it);
 /// a kept one of neither goes. With the places of the handed ones refused.
@@ -2055,18 +2096,13 @@ async fn asp_lists(
     let current = |root: &W| p.asp.contains(root) || head.contains(root);
     let (mut held, mut refused) = (BTreeMap::new(), vec![]);
     for n in all {
-        let Name::AspList { root, hash } = n else {
+        let Name::AspList { root, .. } = n else {
             continue;
         };
-        let text = match current(root) {
-            true => of.get(n).await?,
+        let list = match current(root) {
+            true => kept_asp(of, n).await?,
             false => None,
         };
-        let list = text
-            .and_then(|t| STANDARD_NO_PAD.decode(t).ok())
-            .filter(|b| scaas_ua::keccak256(b) == *hash)
-            .and_then(|b| parse(&b, u64::MAX))
-            .filter(|l| l.root == *root);
         match list {
             Some(l) => {
                 held.insert(*root, l);

@@ -112,6 +112,7 @@ async fn entry_of(
         ends: pool_door::Ends::Ragequit { nf: native(ZERO) },
         from: (0, 0),
         until: u64::MAX,
+        attempt: None,
     };
     p.t.pool.set(kept).unwrap();
     p
@@ -486,7 +487,10 @@ async fn job_status_ends_no_row() {
         .remove(0);
     let p = hidden(&t, &native(ZERO), Some(door)).await;
     let row = sent(&t, &p).await;
-    assert_eq!(pool_door::status(&t.sdk, &row).await.unwrap(), [(0, None)]);
+    assert_eq!(
+        pool_door::status(&t.sdk, &row).await.unwrap(),
+        [(0, pool_door::Job::Unknown)]
+    );
     for (state, reason) in [
         ("queued", Some("POOL_ROOT_STALE")),
         ("dead", Some("POOL_REPROVE")),
@@ -503,7 +507,7 @@ async fn job_status_ends_no_row() {
         };
         assert_eq!(
             pool_door::status(&t.sdk, &row).await.unwrap(),
-            [(0, Some(want))]
+            [(0, pool_door::Job::Is(want))]
         );
         assert_eq!(
             state::row(&t.sdk, &row.op).await.unwrap(),
@@ -514,7 +518,7 @@ async fn job_status_ends_no_row() {
     // its announce unread: no answer, not a failure, and nothing asked of it
     g[0].lock().unwrap().gw_info = json!({"api": 1, "chains": []});
     let unread = pool_door::status(&t.sdk, &row).await.unwrap();
-    assert_eq!(unread, [(0, None)], "an unread announce");
+    assert_eq!(unread, [(0, pool_door::Job::Unasked)], "an unread announce");
     let path = format!("/v1/intents/{}", p.id());
     let asked = g[0].lock().unwrap().intent_gets.clone();
     assert_eq!(asked, vec![path; 4], "by the id computed here");

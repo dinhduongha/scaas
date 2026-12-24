@@ -301,6 +301,49 @@ async fn pool_state(
     Err(SdkError::FeatureMissing)
 }
 
+/// Whether the spend record `i` of `s` is this withdraw's own, every public field of it (ZAP-0077): two attempts, or another
+/// device's, may share the nullifier and some of them.
+#[cfg(feature = "zether-anon")]
+fn own_record(
+    e: &super::pool_door::Ends,
+    s: &crate::confidential::pool_read::Since,
+    i: usize,
+) -> Result<bool, SdkError> {
+    let super::pool_door::Ends::Withdraw {
+        leaf,
+        fee,
+        amount,
+        credit,
+        delivery,
+        ..
+    } = e
+    else {
+        return Err(SdkError::Internal);
+    };
+    let w = |h: &str| <[u8; 32]>::try_from(unhex(h)?).map_err(|_| SdkError::Internal);
+    let ((_, r), c) = (
+        s.spends.get(i).ok_or(SdkError::Internal)?,
+        s.changes.get(i).ok_or(SdkError::Internal)?,
+    );
+    let units = |b: &[u8]| b.iter().fold(0u64, |a, x| (a << 8) | u64::from(*x));
+    // `kind | changeIndex << 8 | amount << 40 | fee << 104`
+    let same = units(&r[11..19]) == *fee
+        && c.leaf == w(leaf)?
+        && match (amount, credit) {
+            (Some(a), None) => r[31] == 1 && units(&r[19..27]) == *a,
+            (None, Some((memo, hash))) => {
+                r[31] == 3 && c.w_memo == w(memo)? && c.credit == Some(w(hash)?)
+            }
+            _ => return Err(SdkError::Internal),
+        };
+    let at = crate::confidential::pool_read::change_index(r);
+    let delivered = match delivery {
+        Some(d) => s.deliveries.contains(&(at, w(d)?)),
+        None => true,
+    };
+    Ok(same && delivered)
+}
+
 /// How a Zether pool entry stands at one final block (ZAP-0077 "When an operation ends"): told from the pool's records past
 /// its prepare, its depositor's own counters and the block alone, never from a gateway.
 #[cfg(feature = "zether-anon")]
@@ -356,6 +399,16 @@ pub(crate) fn ended(
             }
             false
         }
+        Ends::Withdraw { nf, .. } => {
+            let nf = w(nf)?;
+            if let Some(i) = s.spends.iter().position(|d| d.0 == nf) {
+                return Ok(match own_record(&p.ends, s, i)? {
+                    true => Ended::Landed,
+                    false => Ended::Consumed,
+                });
+            }
+            false
+        }
         Ends::AspRoot { root, seq } => {
             if s.asp_seq >= *seq {
                 if s.asp_seq - *seq >= ASP_RING {
@@ -394,9 +447,11 @@ async fn pool_state(
         _ => [0; 32],
     };
     let (ua, from) = (&ua, p.from);
+    let deliveries = p.attempt.as_ref().map(|a| a.deliveries);
     let read = |choice| {
         pool.read_at_block(choice, Purpose::Plain, move |at| async move {
-            let s = crate::confidential::pool_read::since(pool, &at, token, ua, from).await?;
+            let s = crate::confidential::pool_read::since(pool, &at, token, ua, from, deliveries)
+                .await?;
             Ok::<_, ReadError>((s, at.number, format!("{:#x}", at.hash)))
         })
     };
@@ -672,6 +727,7 @@ mod ended_tests {
             ends,
             from: (0, 0),
             until: UNTIL,
+            attempt: None,
         };
         ended(&row, s, block).unwrap()
     }
@@ -728,6 +784,63 @@ mod ended_tests {
             assert_eq!(at(7, 9, vec![([9; 32], [3; 32])], UNTIL), Ended::Live);
             assert_eq!(at(8, 0, vec![], UNTIL), Ended::Consumed);
             assert_eq!(at(7, 0, vec![], UNTIL + 1), Ended::Expired);
+        }
+    }
+
+    /// ZAP-0077: a withdraw by its nullifier's record in every public field of its own build, each changed alone: a record
+    /// that differs in one consumed it; no record leaves it live to its last block.
+    #[test]
+    fn withdraw_by_every_field_of_its_record() {
+        use crate::confidential::pool_read::Change;
+        let h = |b: u8| hex(&[b; 32]);
+        for hidden in [false, true] {
+            let ends = Ends::Withdraw {
+                nf: h(1),
+                leaf: h(2),
+                fee: 5,
+                amount: (!hidden).then_some(91),
+                credit: hidden.then(|| (h(3), h(4))),
+                delivery: Some(h(6)),
+            };
+            // kind, amount, fee, leaf, memo, credit, the delivery's hash and its leaf index
+            let own = [
+                if hidden { 3 } else { 1 },
+                if hidden { 0 } else { 91 },
+                5,
+                2,
+                if hidden { 3 } else { 0 },
+                if hidden { 4 } else { 0 },
+                6,
+                9,
+            ];
+            let at = |f: [u8; 8]| {
+                let mut r = [0; 32];
+                (r[31], r[30], r[26], r[18]) = (f[0], 9, f[1], f[2]);
+                let s = Since {
+                    spends: vec![([1; 32], r)],
+                    changes: vec![Change {
+                        leaf: [f[3]; 32],
+                        w_memo: [f[4]; 32],
+                        credit: (f[0] == 3).then_some([f[5]; 32]),
+                    }],
+                    deliveries: vec![(u64::from(f[7]), [f[6]; 32])],
+                    ..Since::default()
+                };
+                of(ends.clone(), &s, 1)
+            };
+            assert_eq!(at(own), Ended::Landed);
+            for i in 0..own.len() {
+                // of the other form: a public record has no memo and no credit, a hidden one shows no amount
+                if (!hidden && (i == 4 || i == 5)) || (hidden && i == 1) {
+                    continue;
+                }
+                let mut f = own;
+                f[i] = if i == 0 { 2 } else { f[i] + 1 };
+                assert_eq!(at(f), Ended::Consumed, "hidden {hidden}: field {i}");
+            }
+            assert_eq!(of(ends.clone(), &Since::default(), UNTIL), Ended::Live);
+            let past = of(ends.clone(), &Since::default(), UNTIL + 1);
+            assert_eq!(past, Ended::Expired);
         }
     }
 }

@@ -50,7 +50,7 @@ const SURFACE: &[(&str, &str)] = &[
     ("wallet/pool/scan.rs", "DeliveryRecord ImportOut kem_pk_hash pool_import PoolPages pool_resend pool_scan ResendFrom Resent ScanNote ScanOut vectors_pool_resend"),
     ("wallet/pool/signed.rs", "AspRootShown ExcludeShown RecordSigner sign_asp_root sign_exclude sign_group_kem_record sign_group_request"),
     ("wallet/pool/view.rs", "address chain_uid Dedication issue_request kem_pk_hash KemRecordPair kept_read open_delivery open_record POOL_DEDICATIONS_MAX pool_import POOL_KNOWN_VERSIONS_MAX pool_recover pool_scan POOL_VIEW_KEY_MAX scope seal_record sign_payment_request tier token ua vectors_box_key_aad vectors_pool_views vectors_view_key_parse version ViewFull ViewIncoming view_key_export view_key_export view_key_export ViewKeyExport ViewKeyImported ViewKeyNamed ViewKeyTerms ZetherPoolView ZetherPoolViewHandle zether_pool_view_import"),
-    ("wallet/pool/withdraw.rs", "NoteOpening RowProver TransferShown vectors_withdraw vectors_withdraw_row withdraw Withdrawal WithdrawArgs WithdrawAuditor WithdrawPayout WithdrawRow"),
+    ("wallet/pool/withdraw.rs", "entry_args NoteOpening RowProver TransferShown vectors_withdraw vectors_withdraw_row withdraw Withdrawal WithdrawArgs WithdrawAuditor WithdrawPayout WithdrawRow"),
 ];
 
 /// Every public function of the library whose name says it signs: `(file, name, class, what it sees)`.
@@ -98,6 +98,9 @@ const ROUTES: &[(&str, &str, &str, &str)] = &[
     ("ua_portable.rs", "decode_member_sigs", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("verify.rs", "signature_len", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("wallet/arweave.rs", "vectors_sign_count", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
+    ("wallet/entries/unsigned.rs", "signature", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
+    ("wallet/entries/unsigned.rs", "unsigned_entry", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
+    ("wallet/entries/unsigned.rs", "unsigned_rows", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("wallet/eip712.rs", "erc7739_signature", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("wallet/kem.rs", "sign_payment_kem_record", "a", "checked call (Task 9, KemVersionShown)"),
     ("wallet/kem.rs", "registration_sign", "a", "checked call (Task 9)"),

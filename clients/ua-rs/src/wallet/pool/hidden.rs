@@ -91,7 +91,7 @@ pub struct HiddenDeposit {
 }
 
 /// `{x0, x1, y0, y1}` of a 128-byte G1.
-fn g1_value(p: &[u8; 128]) -> Value {
+pub(super) fn g1_value(p: &[u8; 128]) -> Value {
     json!({"x0": to_hex(&p[..32]), "x1": to_hex(&p[32..64]), "y0": to_hex(&p[64..96]), "y1": to_hex(&p[96..])})
 }
 
@@ -102,16 +102,19 @@ fn sigma_value(o: Option<&DepositBytes>) -> Value {
         return json!({"cCp": z, "a1": z, "a2": z, "zV": "0", "zS": "0", "zR0": "0", "zR1": "0",
             "pok": {"a": z, "zV": "0", "zR0": "0", "zR1": "0"}});
     };
-    // `a ‖ zV ‖ zR0 ‖ zR1` (224 bytes)
-    let pa: [u8; 128] = o
-        .pok
+    json!({"cCp": g1_value(&o.ccp), "a1": g1_value(&o.a1), "a2": g1_value(&o.a2), "zV": to_hex(&o.z_v),
+        "zS": to_hex(&o.z_s), "zR0": to_hex(&o.z_r0), "zR1": to_hex(&o.z_r1),
+        "pok": pok_value(&o.pok)})
+}
+
+/// `ZetherPoolOpeningPok`'s named fields of `a ‖ zV ‖ zR0 ‖ zR1` (224 bytes).
+pub(super) fn pok_value(pok: &[u8; 224]) -> Value {
+    let a: [u8; 128] = pok
         .get(..128)
         .and_then(|a| a.try_into().ok())
         .unwrap_or([0; 128]);
-    let z: Vec<String> = o.pok.chunks(32).skip(4).map(to_hex).collect();
-    json!({"cCp": g1_value(&o.ccp), "a1": g1_value(&o.a1), "a2": g1_value(&o.a2), "zV": to_hex(&o.z_v),
-        "zS": to_hex(&o.z_s), "zR0": to_hex(&o.z_r0), "zR1": to_hex(&o.z_r1),
-        "pok": {"a": g1_value(&pa), "zV": z.first(), "zR0": z.get(1), "zR1": z.get(2)}})
+    let z: Vec<String> = pok.chunks(32).skip(4).map(to_hex).collect();
+    json!({"a": g1_value(&a), "zV": z.first(), "zR0": z.get(1), "zR1": z.get(2)})
 }
 
 fn point(b: &[u8]) -> Result<G<Bls12381>> {

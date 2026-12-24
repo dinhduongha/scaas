@@ -366,6 +366,9 @@ pub struct Sdk {
     /// when the set's seed locks
     #[cfg(feature = "zether-anon")]
     pub(crate) pool_session: Mutex<confidential::pool_store::Session>,
+    /// the pools opened in this session ([`confidential::pool_store::Opened`])
+    #[cfg(feature = "zether-anon")]
+    pub(crate) pool_opened: Mutex<confidential::pool_store::Opened>,
     /// the receive calls confirmed in this process, by group id (ZAP-0078's Change of 2026-12-22): never written
     #[cfg(feature = "zether-anon")]
     pub(crate) receives: Mutex<std::collections::BTreeSet<String>>,
@@ -410,6 +413,9 @@ pub struct Sdk {
     /// the tests' count of SCaaS signatures made (`op::submit::signature`)
     #[cfg(all(test, feature = "evm"))]
     pub(crate) signs: std::sync::atomic::AtomicU32,
+    /// the tests' count of withdraw proofs asked of `ua-rs`
+    #[cfg(all(test, feature = "zether-anon"))]
+    pub(crate) proofs: std::sync::atomic::AtomicU32,
     /// a user profile's `Sdk` (`UserProfile::sdk`): the open profile, held as long as this `Sdk` lives (review C-4: its instance
     /// lock with it), its core read by [`Sdk::secrets_allowed`]; unset for a plain [`Sdk::open`]
     #[cfg(feature = "user-profile")]
@@ -777,6 +783,8 @@ impl Sdk {
             #[cfg(feature = "zether-anon")]
             pool_session: Mutex::default(),
             #[cfg(feature = "zether-anon")]
+            pool_opened: Mutex::default(),
+            #[cfg(feature = "zether-anon")]
             receives: Mutex::default(),
             store: config.store,
             #[cfg(feature = "evm")]
@@ -801,6 +809,8 @@ impl Sdk {
             state_seen: std::sync::atomic::AtomicU64::new(watch::REV_UNSEEN),
             #[cfg(all(test, feature = "evm"))]
             signs: std::sync::atomic::AtomicU32::new(0),
+            #[cfg(all(test, feature = "zether-anon"))]
+            proofs: std::sync::atomic::AtomicU32::new(0),
             #[cfg(feature = "user-profile")]
             profile: std::sync::OnceLock::new(),
             #[cfg(feature = "test-hooks")]

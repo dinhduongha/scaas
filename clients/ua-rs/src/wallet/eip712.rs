@@ -1294,7 +1294,7 @@ const POOL_STATEMENTS: [&str; 4] = [
 /// A pool statement struct `primary` ([`POOL_STATEMENTS`]) in the Zether token's salted domain, its message canonical.
 /// `Argument`: another struct, a value its type refuses.
 #[cfg(feature = "zether")]
-pub(crate) fn pool_statement_typed_data(
+pub fn pool_statement_typed_data(
     primary: &str,
     contract: &[u8; 20],
     chain_id: u64,

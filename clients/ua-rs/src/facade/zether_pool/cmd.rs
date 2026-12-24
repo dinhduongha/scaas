@@ -2116,6 +2116,7 @@ impl ZetherPoolSpend {
                 "index",
                 "from",
                 "pages",
+                "path",
                 "opening",
                 "association",
                 "payout",
@@ -2131,6 +2132,14 @@ impl ZetherPoolSpend {
         let from = tree_state(a.opt("from"))?;
         let pages = leaf_pages(a.v("pages")?, RUN_MAX_PAGES)?;
         let refs = page_refs(&pages);
+        let path = a
+            .opt("path")
+            .map(|_| {
+                a.words("path", DEPTH)?
+                    .try_into()
+                    .map_err(|_| Error::Argument)
+            })
+            .transpose()?;
         let ob = delivery_bytes(a.v("opening")?)?;
         let aud = withdraw_auditor(a.opt("auditor"))?;
         let association = a
@@ -2191,6 +2200,7 @@ impl ZetherPoolSpend {
                 index: a.u32("index")?,
                 from: &from,
                 pages: &refs,
+                path: path.as_ref(),
                 opening: note_opening(a.v("opening")?, &ob)?,
                 association: association.as_ref(),
                 payout,
@@ -2221,7 +2231,7 @@ impl ZetherPoolSpend {
             "out": {"root": hx(&o.root), "nf": hx(&o.nf), "changeLeaf": hx(&o.change_leaf), "w": hx(&o.w),
                 "wMemo": hx(&o.wmemo), "ctx": hx(&o.ctx), "aspRoot": hx(&o.asp_root), "digest": hx(&o.digest),
                 "proof": hx(&o.proof), "credit": credit, "link": link},
-            "delivery": w.delivery.as_ref().map(delivery_json)}))
+            "delivery": w.delivery.as_ref().map(delivery_json), "entry": w.entry_args()}))
     }
 }
 

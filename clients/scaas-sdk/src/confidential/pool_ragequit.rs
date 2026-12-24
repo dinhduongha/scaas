@@ -292,6 +292,7 @@ fn exit(x: Exit<'_>) -> Result<Arc<Prepared>, SdkError> {
             x.now.kept.spends.len() as u64,
         ),
         until: x.f.valid_until_block,
+        attempt: None,
     };
     let kept = p.t.gas_variants.set(variants).is_ok() && p.t.pool.set(row).is_ok();
     kept.then_some(p).ok_or(SdkError::Internal)
