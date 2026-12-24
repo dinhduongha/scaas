@@ -194,8 +194,8 @@ split relation `R_TXS` / `R_TXS0` of opening tokens;
     specialised-verifier tables first, the Rust backend's does; `OP_SELFTEST` in pq-zero-knowledge.md, cx A-4). One
     process-wide lock and one worker thread with a
     16 MiB stack serve either backend. The Rust backend has no arena. The C backend uses fixed memory areas: 1 GiB
-    for verifying, a per-set area for proving and the generic verifier (`set.toml` `[pqzl_c] prove_arena_mib`:
-    2,304 / 2,304 / 1,792 / 2,048 MiB at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax16384` / `n2816-kmax65536`),
+    for verifying, one for proving and the generic verifier (`set.toml` `[pqzl_c] prove_arena_mib`: 3,192 MiB at
+    every set, owner 2026-12-24),
     and one 512 MiB area on wasm32 ([ffi/README.md](ffi/README.md), "Arenas").
   - Feature `prove` adds key generation, encryption, decryption and proving for both systems, including the
     multi-recipient transfer and its sender memo (HKDF-SHA256). Browser (wasm32) proofs are byte-identical to native

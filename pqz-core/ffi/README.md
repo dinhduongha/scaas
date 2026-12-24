@@ -125,7 +125,11 @@ once:
   n2816-kmax65536, margin 1.86 / 1.81 / 1.77 / 1.75 ×.
 - `ARENA_BIG`, native, per set (set.toml `[pqzl_c] prove_arena_mib`, pqz-stmt `C_PROVE_ARENA`; review R1-C2 / R4-C1:
   1 GiB for every set before, below the C peaks at n2560-kmax16384 and n2816-kmax65536): ≥ 1.5 × the gate's C peak
-  with every relation loaded (`runs/gate/<set>-fnv-c.jsonl`). The first prove or generic verify moves the core to it,
+  with every relation loaded (gate step `fnv/c`). **3,192 MiB at every set (owner 2026-12-24)**; before it 2,304 / 2,304 /
+  1,792 / 2,048 MiB at n2048-kmax1024 / n2304-kmax4096 / n2560-kmax16384 / n2816-kmax65536. Peaks with the
+  eight taxed forms loaded too: 1,514,163,408 / 1,663,265,888 / 1,895,315,888 / 2,160,060,064 B, 1.60 / 1.45 / 0.99 / 0.99 ×
+  then, 2.21 / 2.01 / 1.77 / 1.55 × now. The size is address space, not resident memory: a process holds the pages it has
+  touched, up to about the peak of what it ran. The first prove or generic verify moves the core to it,
   once. Running out inside LaZer stops the process (a trap: no write may follow a failed allocation), so the size is
   set above the largest relation's peak.
 - wasm32 has one 512 MiB arena for both. There, `prove` refuses PQZL multi-recipient transfers above the set's

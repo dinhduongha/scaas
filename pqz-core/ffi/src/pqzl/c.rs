@@ -51,7 +51,8 @@ pub const ARENA_SMALL: usize = if cfg!(target_arch = "wasm32") {
 };
 /// Prover and generic-verifier arena: native per set (set.toml [pqzl_c] prove_arena_mib, pqz-stmt `C_PROVE_ARENA`; review
 /// R1-C2 / R4-C1: 1 GiB for every set before, below the C peaks at n2560-kmax16384 / n2816-kmax65536; ≥ 1.5 × the gate's
-/// peak with every relation's keys loaded); wasm32 = `ARENA_SMALL` (one arena, `WASM_PQZL_MAX_LEGS`).
+/// peak with every relation's keys loaded; 3192 MiB at every set, owner 2026-12-24); wasm32 = `ARENA_SMALL` (one arena,
+/// `WASM_PQZL_MAX_LEGS`).
 pub const ARENA_BIG: usize = if cfg!(target_arch = "wasm32") {
     ARENA_SMALL
 } else {
