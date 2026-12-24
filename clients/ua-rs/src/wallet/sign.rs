@@ -352,7 +352,9 @@ impl UaKey {
         Ok(part.to_vec())
     }
 
-    /// As an `msig` member: the signature of `uaMessage(kind, member, memberDigest(structure_ua, structure_ua_msg))`.
+    /// As an `msig` member: the signature of `uaMessage(kind, member, memberDigest(structure_ua, structure_ua_msg))`. The opaque
+    /// member call (CLI-SGN-0088): it signs without showing the content, whatever struct and purpose `structure_ua_msg` hides, and
+    /// the caller is responsible for it. A wallet that shows what it signs calls [`super::sign_scaas_member`].
     pub fn sign_member(
         &self,
         structure_ua: &[u8; 32],

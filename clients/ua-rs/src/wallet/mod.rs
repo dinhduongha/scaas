@@ -184,8 +184,8 @@ pub use pairing::{FrostSession, Musig2Session};
 #[cfg(feature = "wallet")]
 pub use policy::{
     fee_due, scaas_bls_multi_message, scaas_purpose, sign_auditor_consent_native, sign_scaas,
-    sign_scaas_bls_multi, sign_typed_by, AllowAnyTypedData, AllowRow, DecodedCall, Expect,
-    Invalidate, PqzPoolPayee, PqzPoolRagequitPayout, SubjectKey,
+    sign_scaas_bls_multi, sign_scaas_member, sign_typed_by, AllowAnyTypedData, AllowRow,
+    DecodedCall, Expect, Invalidate, PqzPoolPayee, PqzPoolRagequitPayout, SubjectKey,
 };
 #[cfg(all(feature = "zether", feature = "vectors"))]
 pub use pool::vectors_deposit_hidden_row;
@@ -309,7 +309,7 @@ pub use store::{protect, MemoryProtection};
 #[cfg(feature = "wallet")]
 pub(crate) use store::{Handle, SecretStore};
 #[cfg(feature = "pqz")]
-pub(crate) use uasig::{msig_holds_pqz, msig_slot_sig_pool, ua_sig_pool};
+pub(crate) use uasig::{msig_holds_pqz, msig_slot_sig_pool, msig_slot_sig_tax, ua_sig_pool};
 #[cfg(feature = "wallet")]
 use unicode_normalization::UnicodeNormalization;
 #[cfg(feature = "wallet")]
@@ -374,7 +374,8 @@ pub enum Error {
     /// A PQZ call whose `proofSystemId` or deployed parameter set is not this build's (spec §10.2: one set per build).
     PqzSetMismatch,
     /// A pool deposit on a PQZ token with openings (`PQZL_SPLIT_ID`): this build has no op 1 prover for the split relation, so
-    /// nothing is proved or signed. The token is not at fault, and another set does not help.
+    /// nothing is proved or signed. The token is not at fault, and another set does not help. Also a member's part of a taxed
+    /// payment on such a token, until the member call checks the openings (MOK-0011).
     PqzOpeningUnsupported,
     /// A pool deposit from an `OFFCHAIN` token's account whose key is not the registry-class key given: a scoped one (`pqz3k`),
     /// for which this build has no op 1 prover, or another version's registry-class key; the call cannot tell the two apart

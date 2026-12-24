@@ -95,6 +95,7 @@ pub(crate) mod opening;
 mod proven;
 /// The two steps of a hidden pool deposit over op 1 (pqz-pool L3 Task 13).
 mod step1;
+mod tax;
 pub(crate) mod token_key;
 pub use cosign::{CosignLeg, CosignTerms};
 pub(crate) use leg::CheckedAmount;
@@ -103,6 +104,7 @@ pub use leg::{LegCheck, OwnLeg};
 #[cfg(feature = "vectors")]
 pub use step1::Step1Drawn;
 pub(crate) use step1::{step1_system, SinkLeg};
+pub use tax::{TaxAmounts, TaxTerms};
 pub use token_key::{AcceptTokenKeyExposure, PqzTokenKey};
 
 // one parameter set per build (owner 2026-10-21): pqz-stmt refuses two, and silently takes n2048-kmax1024 for none
@@ -202,7 +204,7 @@ pub fn check_set(deployed: &PqzSet) -> Result<()> {
 }
 
 /// `id` if it is one of this build's `proofSystemId`s, else `PqzSetMismatch`.
-fn system(id: &Word) -> Result<Word> {
+pub(crate) fn system(id: &Word) -> Result<Word> {
     if *id == PQZL_ID || (pqz_ffi::PQZH && *id == PQZH_ID) {
         Ok(*id)
     } else {

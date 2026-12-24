@@ -518,6 +518,24 @@ pub(crate) fn msig_slot_sig_pool(
     )
 }
 
+/// The taxed payment's checked member call only (PTX-0042): [`msig_slot_sig_pool`] under the tax purpose, which every route
+/// told a purpose refuses.
+#[cfg(feature = "pqz")]
+pub(crate) fn msig_slot_sig_tax(
+    first: &[u8],
+    current: &MsigAt,
+    inner: &Inner,
+    digest: &[u8; 32],
+    domain: Option<&Domain>,
+    slot: &Slot,
+) -> Result<MemberSig> {
+    let ua = derive_ua(MSIG, first, false)?;
+    let purpose = crate::pqz_tax_auth_purpose_tag();
+    slot_sig(
+        ua, first, current, inner, &purpose, digest, domain, None, slot,
+    )
+}
+
 /// The pool's checked calls only (zether-pool L3 Task 19): one slot's `MemberSig` of the `msig` whose first structure is
 /// `first` over a payment record `record` (`UAPaymentKemRecord`, `UAPaymentRequestRecord`) under `PURPOSE_PAYMENT_KEM`,
 /// as [`msig_slot_sig_current`] signs a portable record (a native member signs `record` itself), past the record check

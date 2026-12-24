@@ -290,6 +290,34 @@ pub enum Expect {
         nonce: String,
         valid_until_block: u64,
     },
+    /// PTX-0032's shown terms of a taxed confidential payment, checked before its `PqzTaxAuth` is signed; no amount is a word of
+    /// it. Checked by the payment's own calls alone (`facade::pqz::TaxTerms`), which hash the statement body and the proof
+    /// themselves. Signed and not compared here: `registry`, `psid`, `sendCounter`, `p`, `binding`, `salt`, `memoHash`, `envHash`.
+    PqzTaxPayment {
+        token: [u8; 20],
+        chain_id: u64,
+        chain_uid: [u8; 32],
+        from: [u8; 32],
+        payee: [u8; 32],
+        tax_account: [u8; 32],
+        /// 0: no fee leg
+        fee_payee: [u8; 32],
+        /// the public fee and who is paid it; 0 and 0 without one
+        fee: u64,
+        beneficiary: [u8; 32],
+        shield_in: u64,
+        tax_class: u8,
+        tax_rate_lo: u32,
+        tax_floor: u64,
+        tax_rate_hi: u32,
+        tax_cap: u64,
+        min_amt: u64,
+        fee_rate_lo: u32,
+        fee_floor: u64,
+        pay_id: [u8; 32],
+        auditor_on: bool,
+        valid_until_block: u64,
+    },
     /// No SCaaS check: the standard digest of the values as supplied.
     Any(AllowAnyTypedData),
 }
@@ -792,6 +820,59 @@ pub fn sign_scaas(
     super::uasig::ua_sig(key, None, &scaas_purpose(td)?, &digest)
 }
 
+/// The checked member call (CLI-SGN-0088): one slot's `MemberSig` of the `msig` whose first structure is `first`, over the typed
+/// SCaaS struct `td` for its named entry, once `expect` approves it as [`sign_scaas`] requires. The typed digest, the structure
+/// message under the entry's purpose ([`scaas_purpose`]) and each level's member message are built here from `td`, `first` and
+/// `slot`; no digest is taken. `domain`, `current`, `inner`, `slot`: as [`super::msig_slot_sig_current`], which signs a caller's
+/// digest instead, as [`super::UaKey::sign_member`] signs a caller's structure message. `PolicyRefused` or `Argument`, nothing
+/// signed: what `sign_scaas` refuses for a UA key (a taxed payment is signed by `facade::pqz::TaxTerms`), and a debit's
+/// `PqzAuth` unless it is of a token without the opening in this build's set (MOK-0010's check is not built).
+#[allow(clippy::too_many_arguments)]
+pub fn sign_scaas_member(
+    first: &[u8],
+    current: &crate::ua_portable::MsigAt,
+    inner: &crate::ua_portable::Inner,
+    domain: Option<&crate::Domain>,
+    slot: &super::Slot,
+    td: &TypedData,
+    expect: &Expect,
+) -> Result<crate::ua_portable::MemberSig> {
+    if matches!(expect, Expect::Any(_) | Expect::Erc7739 { .. })
+        || pool_struct(td)
+        || (td.primary_type() == "PqzAuth" && !debit_without_opening(td))
+    {
+        return Err(Error::Argument);
+    }
+    let digest = confirmed(td, expect)?;
+    super::msig_slot_sig_current(
+        first,
+        current,
+        inner,
+        &scaas_purpose(td)?,
+        &digest,
+        domain,
+        None,
+        slot,
+    )
+}
+
+/// Whether the `PqzAuth` `td` is of a relation without the opening, by its `psid`: this build's set only, so another set's id and,
+/// in a build without PQZ, every id is `false`.
+fn debit_without_opening(td: &TypedData) -> bool {
+    #[cfg(feature = "pqz")]
+    let ok = td
+        .message()
+        .get("psid")
+        .and_then(|v| In::fixed(v).ok())
+        .is_some_and(|id| crate::facade::pqz::system(&id).is_ok());
+    #[cfg(not(feature = "pqz"))]
+    let ok = {
+        let _ = td;
+        false
+    };
+    ok
+}
+
 /// zether-pool L3 Task 16 (plan review U-6; controller call 13 (a)), pqz-pool L3 Task 11 (controller call 12 (a)): a struct
 /// or record of either pool family, which only the pool's checked calls sign (they take ZAP-0075's / PQP-0114's shown terms
 /// and build any proof hash themselves): the Zether pool's four statements, every `PqzPool…` struct, both families' custody
@@ -809,7 +890,7 @@ pub(crate) fn pool_struct(td: &TypedData) -> bool {
             | "ZetherPoolRagequit"
             | "ZetherPoolAspRoot"
             | "UAZetherPoolExclude"
-            // PTX-0032: signed by the taxed payment's own checked call only (not built yet)
+            // PTX-0042: signed by the taxed payment's own checked calls only (`facade::pqz::TaxTerms`)
             | "PqzTaxAuth"
             | "ZetherPoolCustody"
             | "ZetherPoolCustodyDeposit"
@@ -867,6 +948,7 @@ pub fn scaas_purpose(td: &TypedData) -> Result<[u8; 32]> {
         "PqzPoolPublicDeposit" | "PqzPoolRagequitAuth" | "PqzPoolAspRoot" => {
             return Ok(crate::pqz_pool_purpose_tag())
         }
+        "PqzTaxAuth" => return Ok(crate::pqz_tax_auth_purpose_tag()),
         "UAPayeeFee" => "payee-fee",
         "UAWrapOrder" | "UATradeOrder" | "CancelUAOrder" | "CancelUAWrapOrder"
         | "UAInvalidateNonces" => "trade",
@@ -912,8 +994,7 @@ pub fn sign_scaas_bls_multi(
     })
 }
 
-/// The digest of `td` once `expect` rebuilds it (`PolicyRefused`): what the PQZ pool's checked calls sign.
-#[cfg(feature = "pqz")]
+/// The digest of `td` once `expect` rebuilds it (`PolicyRefused`): what the checked calls sign.
 pub(crate) fn confirmed(td: &TypedData, expect: &Expect) -> Result<[u8; 32]> {
     let digest = td.digest()?;
     if check(td, expect)? != digest {
@@ -1007,6 +1088,66 @@ fn check(td: &TypedData, e: &Expect) -> Result<[u8; 32]> {
                 ("validUntilBlock", (*valid_until_block).into()),
             ],
         ),
+        Expect::PqzTaxPayment {
+            token,
+            chain_id,
+            chain_uid,
+            from,
+            payee,
+            tax_account,
+            fee_payee,
+            fee,
+            beneficiary,
+            shield_in,
+            tax_class,
+            tax_rate_lo,
+            tax_floor,
+            tax_rate_hi,
+            tax_cap,
+            min_amt,
+            fee_rate_lo,
+            fee_floor,
+            pay_id,
+            auditor_on,
+            valid_until_block,
+        } => {
+            let zero = || Value::from(to_hex(&[0; 32]));
+            let mut m = obj(td.message());
+            for (k, v) in [
+                ("op", 16.into()),
+                (
+                    "opTag",
+                    to_hex(&keccak256(b"SCAAS-PQZ-OP-TRANSFER-TAX-V1")).into(),
+                ),
+                ("chainId", (*chain_id).into()),
+                ("token", to_hex(token).into()),
+                ("chainUid", to_hex(chain_uid).into()),
+                ("from", to_hex(from).into()),
+                ("to", zero()),
+                ("recipient", zero()),
+                ("amount", 0.into()),
+                ("payee", to_hex(payee).into()),
+                ("taxAccount", to_hex(tax_account).into()),
+                ("feePayee", to_hex(fee_payee).into()),
+                ("fee", (*fee).into()),
+                ("beneficiary", to_hex(beneficiary).into()),
+                ("shieldIn", (*shield_in).into()),
+                ("taxClass", (*tax_class).into()),
+                ("taxRateLo", (*tax_rate_lo).into()),
+                ("taxFloor", (*tax_floor).into()),
+                ("taxRateHi", (*tax_rate_hi).into()),
+                ("taxCap", (*tax_cap).into()),
+                ("minAmt", (*min_amt).into()),
+                ("feeRateLo", (*fee_rate_lo).into()),
+                ("feeFloor", (*fee_floor).into()),
+                ("payId", to_hex(pay_id).into()),
+                ("auditorOn", (*auditor_on).into()),
+                ("validUntilBlock", (*valid_until_block).into()),
+            ] {
+                m.insert(k.into(), v);
+            }
+            build("PqzTaxAuth", None, token, *chain_id, chain_uid, m)
+        }
         Expect::Payment {
             account,
             chain_id,
