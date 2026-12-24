@@ -456,10 +456,14 @@ fn tax_refused_before_the_salt() {
         );
         (p.payee.1, p.tax.1, p.balance) = (a.n, a.t, u64::MAX);
         p.acc = acc_of(u64::MAX); // its own encryption, so the rule alone refuses
+        let mut name = r["answer"].as_str().unwrap();
         if let Some(l) = p.relay_fee.as_mut() {
             l.1 = a.f;
+        } else if a.f != 0 {
+            // a payment cannot say an F without a fee payee: its leg is refused first (`tax_rule_rows` has the row's name)
+            p.relay_fee = Some((key(3).y, a.f));
+            name = "bad statement: tax: a fee leg exactly with a fee payee";
         }
-        let name = r["answer"].as_str().unwrap();
         assert_eq!(refused(&p).to_string(), name, "{}", r["id"]);
         n += 1;
     }

@@ -112,14 +112,18 @@ fn tax_negative_rows() {
         seen.insert(row);
     }
     assert_eq!(seen.len(), 7, "every range proof refuses a row: {seen:?}");
-    // an amount of 2^64 has no accepting proof (the header's fee: `tax_decoder_fixtures`)
+    // an amount of 2^64 has no accepting proof (the header's fee: `tax_decoder_fixtures`). Without a fee payee no statement
+    // holds an F, so a row whose only wide amount is that F has none to forge (its name: `tax_rule_rows`)
+    let mut wide = 0;
     for r in v["width"].as_array().unwrap() {
         let (b, a) = (block(&r["words"]), amounts(r));
-        if a.fee < W64 {
+        if a.n >= W64 || a.t >= W64 || (a.f >= W64 && b.fee_leg()) {
+            wide += 1;
             let (st, pr) = forged(&g, &payment(&b, a, false, 0), Forge::default(), 2);
             assert!(verify_tax(&g, &st, &pr).is_err(), "{}", r["id"]);
         }
     }
+    assert_eq!(wide, 5, "the width rows a statement holds");
 }
 
 /// The lines of the rule one unit outside, and the balance one short: the rows forge reads.

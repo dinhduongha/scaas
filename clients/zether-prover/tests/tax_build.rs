@@ -294,17 +294,30 @@ fn tax_envelope_rows() {
     }
     assert_eq!(seen.len(), 4, "both families, both roles");
     let negatives = list("negatives");
-    assert_eq!(negatives.len(), 11 * rows.len());
+    assert_eq!(negatives.len(), 12 * rows.len());
+    let mut zero_salts = 0;
     for n in &negatives {
         let mut r = of(&n["of"]).clone();
         let change = n["change"].as_object().unwrap();
-        assert_eq!(change.len(), 1, "{}: one change", n["id"]);
+        // another salt is another payId, so another ciphertext: one change in three fields
+        let zero_salt = change.contains_key("salt");
+        let fields = if zero_salt { 3 } else { 1 };
+        assert_eq!(change.len(), fields, "{}: one change", n["id"]);
         for (k, x) in change {
             assert_ne!(r[k], *x, "{}", n["id"]);
             r[k] = x.clone();
         }
-        assert!(open_row(&r).3.is_none(), "{}: opened", n["id"]);
+        let (m, _, sealed, opened, again) = open_row(&r);
+        assert!(opened.is_none(), "{}: opened", n["id"]);
+        if zero_salt {
+            // its payId is the zero salt's own, so only the salt refuses it: at the seal and at both openings
+            assert_eq!(m.salt, [0; 32], "{}", n["id"]);
+            assert_eq!(m.pay_id().to_vec(), hx(&r["payId"]), "{}", n["id"]);
+            assert!(sealed.is_none() && again.is_none(), "{}", n["id"]);
+            zero_salts += 1;
+        }
     }
+    assert_eq!(zero_salts, rows.len(), "a zero salt a row");
     let hashes = list("envHash");
     assert_eq!(hashes.len(), 6);
     for h in &hashes {

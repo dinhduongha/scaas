@@ -414,7 +414,7 @@ fn tax_rule_rows() {
     }
     assert!(reachable >= 30 && (reachable as usize) < rows.len());
     let width = v["width"].as_array().unwrap();
-    assert_eq!(width.len(), 5);
+    assert_eq!(width.len(), 7);
     for r in width {
         assert_eq!(answer(r), "AMOUNT_RANGE", "{}", r["id"]);
         assert!(!amounts(r).ledger_reachable());
