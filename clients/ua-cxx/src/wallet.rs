@@ -449,6 +449,7 @@ mod ffi {
         fn pqz_pool_commands() -> String;
         fn wallet_pqz_pool_spend(w: &Wallet, ua: &[u8]) -> Result<Box<PqzPoolSpend>>;
         // `token` empty: the scope the chain's tokens share
+        #[allow(clippy::too_many_arguments)]
         fn wallet_pqz_scoped_key(
             w: &Wallet,
             account: u32,
@@ -1680,6 +1681,7 @@ fn wallet_pqz_pool_spend(w: &Wallet, ua: &[u8]) -> R<Box<PqzPoolSpend>> {
         )))
     })
 }
+#[allow(clippy::too_many_arguments)]
 fn wallet_pqz_scoped_key(
     w: &Wallet,
     account: u32,
