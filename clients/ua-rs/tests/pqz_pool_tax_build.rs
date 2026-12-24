@@ -230,7 +230,15 @@ fn pool_tax_openings_hash_is_the_contract_s() {
             _ => {}
         }
     }
-    assert_eq!(n, 2);
+    // the rows are of one set
+    assert_eq!(
+        n,
+        if pqz_ffi::stmt::SET == "n2304-kmax4096" {
+            2
+        } else {
+            0
+        }
+    );
 }
 
 /// `derive.json`'s payment seeds: the label, the legs with their key hashes and versions, the auditor's or none.

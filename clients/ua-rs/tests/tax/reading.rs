@@ -83,6 +83,8 @@ pub(super) fn land(p: &ProvenTax, versions: [u64; 4]) -> Landed {
     let has = |role| p.envelopes().iter().any(|e| e.role == role);
     let rec = TaxedBlob {
         part: 1,
+        pool: false,
+        fee_shared: false,
         opening: split,
         auditor_on: aud,
         fee_leg: t.u_fee.is_some(),

@@ -116,7 +116,8 @@ pub use step1::Step1Drawn;
 pub(crate) use step1::{step1_system, SinkCredit, SinkLeg};
 pub use tax::{TaxAmounts, TaxTerms};
 pub use tax_blob::{
-    BlobRefusal, FeeBlob, MainBlob, ReferenceKeys, SentAt, SentTax, StoredEnvelope, TaxedBlob,
+    BlobRefusal, FeeBlob, MainBlob, PoolTerms, ReferenceKeys, SentAt, SentTax, SharedFee,
+    StoredEnvelope, TaxedBlob,
 };
 pub use tax_build::{
     HiddenFee, PayEnvelope, PayReference, ProvenTax, SealTo, TaxPayment, TaxShown,

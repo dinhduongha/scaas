@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The stored blobs of a taxed payment (PTX-0034), placed by their record (`taxedBlob`), never by a length: the main blob with
-//! its tail, the fee blob without one; and what the sender reads back of its own payment from its seed and state. UNAUDITED.
+//! its tail, the fee blob without one; and what the sender reads back of its own payment from its seed and state. A taxed payout
+//! of the PQZ pool leaves the same two (PPX-0043): its main blob names the terms, may hold the fee leg and holds no sender
+//! object. UNAUDITED.
 use super::opening::Sender;
 use super::*;
 use crate::facade::pqz_pack::{unpack, PKP, VP};
 use crate::facade::pqz_path::Tail;
+use crate::tax::TaxWords;
 use pqz_ffi::tax::{
     open_own_envelope, EnvelopeAt, RefContext, Reference, ENVELOPE, FAMILY_PQZ, SEALED_REF,
 };
@@ -18,6 +21,8 @@ pub enum BlobRefusal {
     /// The fee blob: it is no own debit and has no `ownTag`.
     FeeBlob,
     MainBlob,
+    /// A payout of the pool, which is nobody's own debit: no sender object, a zero `ownTag`.
+    PoolBlob,
     /// The bytes are not what the record says.
     Malformed,
 }
@@ -27,6 +32,7 @@ impl BlobRefusal {
             Self::NotTaxed => "TAX_BLOB_NOT_TAXED",
             Self::FeeBlob => "TAX_FEE_BLOB",
             Self::MainBlob => "TAX_MAIN_BLOB",
+            Self::PoolBlob => "TAX_POOL_BLOB",
             Self::Malformed => "TAX_BLOB_MALFORMED",
         }
     }
@@ -37,6 +43,10 @@ impl BlobRefusal {
 pub struct TaxedBlob {
     /// 0 not a blob of a taxed payment, 1 the main blob, 2 the fee blob.
     pub part: u8,
+    /// A taxed payout of the PQZ pool.
+    pub pool: bool,
+    /// Its fee leg is in the main blob.
+    pub fee_shared: bool,
     pub opening: bool,
     pub auditor_on: bool,
     pub fee_leg: bool,
@@ -49,6 +59,37 @@ pub struct TaxedBlob {
     pub auditor_ua: Word,
     /// The payment's other blob, 0 without one.
     pub other: [u8; 20],
+}
+
+impl TaxedBlob {
+    /// Whether the flags are a form the token writes: the reference's two forms apart (PTX-0016), a shared fee leg only in a pool
+    /// payout that has one, on a token without the opening (PPX-0012).
+    fn formed(&self) -> BlobResult<()> {
+        let reference = !(self.opening && (self.envelope0 || self.envelope1)
+            || !self.opening && self.sealed_ref);
+        let shared = !self.fee_shared || self.pool && self.fee_leg && !self.opening;
+        (reference && shared)
+            .then_some(())
+            .ok_or(BlobRefusal::Malformed)
+    }
+}
+
+/// The seven words a pool payout landed under (PPX-0043); the class's id is the record's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PoolTerms {
+    pub words: TaxWords,
+    pub min_amt: u64,
+    /// 0 without a fee leg, as the floor.
+    pub fee_rate_lo: u32,
+    pub fee_floor: u64,
+}
+
+/// The fee leg in a pool payout's main blob: `P(v)`, the auditor's copy, the fee payee.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SharedFee<'a> {
+    pub pv: &'a [u8],
+    pub pv_a: Option<&'a [u8]>,
+    pub fee_payee: Word,
 }
 
 /// An envelope as stored: its bytes and the KEM version it is sealed to.
@@ -68,14 +109,20 @@ pub struct MainBlob<'a> {
     pub pv_a: [Option<&'a [u8]>; 2],
     pub payee: Word,
     pub tax_account: Word,
+    /// A pool payout's fee leg where it shares the payment's randomness.
+    pub fee: Option<SharedFee<'a>>,
     pub pay_id: Word,
+    /// Of a pool payout alone.
+    pub terms: Option<PoolTerms>,
     /// By role: the payee's, the tax account's.
     pub envelopes: [Option<StoredEnvelope<'a>>; 2],
     pub sealed_ref: Option<&'a [u8]>,
     pub pu_f: Option<&'a [u8]>,
-    pub pv_f: &'a [u8],
+    /// `None`: a pool payout, which has no sender.
+    pub pv_f: Option<&'a [u8]>,
     /// The payee's, the tax account's, `[the auditor's]`; none on a token without the opening.
     pub openings: Vec<&'a [u8]>,
+    /// `kv`: the payee's, the tax account's, the shared fee leg's, the auditor's.
     pub tail: Tail,
 }
 
@@ -111,6 +158,23 @@ impl<'a> Cut<'a> {
     fn when(&mut self, on: bool, n: usize) -> BlobResult<Option<&'a [u8]>> {
         on.then(|| self.take(n)).transpose()
     }
+    /// The terms at their own widths: `be4 ‖ be8 ‖ be4 ‖ be8 ‖ be8 ‖ be4 ‖ be8`.
+    fn terms(&mut self) -> BlobResult<PoolTerms> {
+        let (rate_lo, floor) = (self.arr()?, self.arr()?);
+        let (rate_hi, cap, min_amt) = (self.arr()?, self.arr()?, self.arr()?);
+        let (fee_rate_lo, fee_floor) = (self.arr()?, self.arr()?);
+        Ok(PoolTerms {
+            words: TaxWords {
+                rate_lo: u32::from_be_bytes(rate_lo),
+                floor: u64::from_be_bytes(floor),
+                rate_hi: u32::from_be_bytes(rate_hi),
+                cap: u64::from_be_bytes(cap),
+            },
+            min_amt: u64::from_be_bytes(min_amt),
+            fee_rate_lo: u32::from_be_bytes(fee_rate_lo),
+            fee_floor: u64::from_be_bytes(fee_floor),
+        })
+    }
     fn openings(&mut self, n: usize) -> BlobResult<Vec<&'a [u8]>> {
         (0..n)
             .map(|_| self.take(pqz_ffi::opening::OPENING))
@@ -138,11 +202,8 @@ impl<'a> MainBlob<'a> {
             2 => return Err(BlobRefusal::FeeBlob),
             _ => return Err(BlobRefusal::NotTaxed),
         }
-        // the reference's two forms are apart (PTX-0016)
-        if r.opening && (r.envelope0 || r.envelope1) || !r.opening && r.sealed_ref {
-            return Err(BlobRefusal::Malformed);
-        }
-        let n = 2 + usize::from(r.auditor_on);
+        r.formed()?;
+        let n = 2 + usize::from(r.fee_shared) + usize::from(r.auditor_on);
         let mut c = Cut::of(code)?;
         let len = c.0.len();
         let (salt, pu_pay) = (c.arr()?, c.take(PKP)?);
@@ -151,7 +212,19 @@ impl<'a> MainBlob<'a> {
         };
         let (v_net, a_net, payee) = leg(&mut c)?;
         let (v_tax, a_tax, tax_account) = leg(&mut c)?;
+        let fee = match r.fee_shared {
+            true => {
+                let (pv, pv_a, fee_payee) = leg(&mut c)?;
+                Some(SharedFee {
+                    pv,
+                    pv_a,
+                    fee_payee,
+                })
+            }
+            false => None,
+        };
         let pay_id = c.arr()?;
+        let terms = r.pool.then(|| c.terms()).transpose()?;
         let mut envelope = |on: bool| -> BlobResult<_> {
             Ok(match c.when(on, ENVELOPE)? {
                 Some(bytes) => Some(StoredEnvelope {
@@ -164,8 +237,8 @@ impl<'a> MainBlob<'a> {
         let envelopes = [envelope(r.envelope0)?, envelope(r.envelope1)?];
         let sealed_ref = c.when(r.sealed_ref, SEALED_REF)?;
         let r_len = len - c.0.len();
-        let pu_f = c.when(r.opening, PKP)?;
-        let pv_f = c.take(VP)?;
+        let pu_f = c.when(r.opening && !r.pool, PKP)?;
+        let pv_f = c.when(!r.pool, VP)?;
         let openings = c.openings(if r.opening { n } else { 0 })?;
         let own_tag = c.arr()?;
         let kv = c.versions(n)?;
@@ -176,7 +249,9 @@ impl<'a> MainBlob<'a> {
             pv_a: [a_net, a_tax],
             payee,
             tax_account,
+            fee,
             pay_id,
+            terms,
             envelopes,
             sealed_ref,
             pu_f,
@@ -210,6 +285,10 @@ impl<'a> FeeBlob<'a> {
             2 => {}
             1 => return Err(BlobRefusal::MainBlob),
             _ => return Err(BlobRefusal::NotTaxed),
+        }
+        // a shared fee leg has no blob of its own
+        if r.fee_shared {
+            return Err(BlobRefusal::Malformed);
         }
         let n = 1 + usize::from(r.auditor_on);
         let mut c = Cut::of(code)?;
@@ -278,7 +357,8 @@ impl SentAt<'_> {
     pub(crate) fn open(&self, seed32: &[u8; 32], own_key: impl FnOnce()) -> Result<SentTax> {
         let b = MainBlob::parse(self.code, self.record).map_err(|_| Error::Argument)?;
         let part = |p: &[u8]| unpack(p).ok_or(Error::Argument);
-        let (u, v_f) = (part(b.pu_f.unwrap_or(b.pu_pay))?, part(b.pv_f)?);
+        let pv_f = b.pv_f.ok_or(Error::Argument)?;
+        let (u, v_f) = (part(b.pu_f.unwrap_or(b.pu_pay))?, part(pv_f)?);
         let mut hd = [[0u8; 32]; 20];
         let counter = u64_word(self.send_counter);
         for (i, w) in [

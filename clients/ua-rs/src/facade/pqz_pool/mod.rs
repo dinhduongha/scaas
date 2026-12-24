@@ -34,6 +34,7 @@ mod request;
 mod sink;
 mod slot;
 mod tax;
+mod tax_read;
 pub mod tree;
 mod typed;
 mod verdict;
@@ -129,6 +130,7 @@ pub use tax::{
     PqzPoolTaxBuilt, PqzPoolTaxConfirmed, PqzPoolTaxDeposits, PqzPoolTaxFeasible, PqzPoolTaxLanded,
     PqzPoolTaxLink, PqzPoolTaxPay, PqzPoolTaxPrepared, PqzPoolTaxShown, PqzPoolTaxWarning,
 };
+pub use tax_read::{PqzPoolTaxAt, PqzPoolTaxKey, PqzPoolTaxPaid};
 pub use typed::{sign_asp_root, sign_ragequit, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};
 pub use verdict::{
     assemble_verdict, pqz_request_id, sign_verify_request, verify_request_typed_data,

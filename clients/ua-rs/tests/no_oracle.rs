@@ -869,6 +869,8 @@ fn taxed_blob_query(
     const OTHER: [u8; 32] = [0x72; 32];
     let rec = TaxedBlob {
         part: 1,
+        pool: false,
+        fee_shared: false,
         opening: true,
         auditor_on: false,
         fee_leg: false,

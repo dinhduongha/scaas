@@ -213,7 +213,7 @@ fn left<'a>(p: &Predecessor<'a>, opening: bool) -> Option<(&'a [u8], &'a [u8])> 
             return None;
         }
         let b = MainBlob::parse(p.code, r).ok()?;
-        return Some((b.pu_f.unwrap_or(b.pu_pay), b.pv_f));
+        return Some((b.pu_f.unwrap_or(b.pu_pay), b.pv_f?));
     }
     let d = p.code.strip_prefix(&[0])?;
     if let Some(b) = opening.then(|| opening_blob(d, LAYOUT)).flatten() {
@@ -261,6 +261,7 @@ impl<'a> TaxRebuild<'a> {
         let rec = record(w0, w1, self.send_counter).map_err(|_| R::Record)?;
         let (code, tb) = self.main;
         let b = MainBlob::parse(code, tb).map_err(R::Blob)?;
+        let pv_f = b.pv_f.ok_or(R::Blob(BlobRefusal::PoolBlob))?;
         let f = match (self.fee, tb.fee_leg) {
             (Some((code, r)), true) => {
                 let same = (r.opening, r.auditor_on, r.auditor_ua)
@@ -297,7 +298,7 @@ impl<'a> TaxRebuild<'a> {
             vs.extend(lanes(f.pv)?);
             v_as.extend(f.pv_a.map(lanes).transpose()?.unwrap_or_default());
         }
-        let (u_pay, v_f) = (lanes(b.pu_pay)?, lanes(b.pv_f)?);
+        let (u_pay, v_f) = (lanes(b.pu_pay)?, lanes(pv_f)?);
         let u_f = b.pu_f.map(lanes).transpose()?;
         let u_fee = f.as_ref().map(|f| lanes(f.pu_fee)).transpose()?;
         let pk_fee = f

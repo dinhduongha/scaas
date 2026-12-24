@@ -1723,6 +1723,7 @@ jobs:
               --test pqz_pool_recover --test pqz_pool_link --test pqz_pool_tree --test pqz_pool_custody
               --test pqz_pool_typed --test pqz_pool_verify_request --test pqz_pool_verdict_assembly
               --test pqz_pool_lease --test pqz_pool_surface --test pqz_pool_delivery --test pqz_pool_opening
+              --test pqz_pool_tax_build --test pqz_pool_tax_confirm --test pqz_pool_tax_read
           # pqz-pool L3 Task 24: the pool's third set, every pool test (fam-evm: the typed and custody rows need it)
           - cell: pqz-n2560
             features: --no-default-features --features wallet,zether,pqz,pqz-set-n2560-kmax16384,mlock,fam-evm
@@ -1742,6 +1743,7 @@ jobs:
               --test pqz_pool_recover --test pqz_pool_link --test pqz_pool_tree --test pqz_pool_custody
               --test pqz_pool_typed --test pqz_pool_verify_request --test pqz_pool_verdict_assembly
               --test pqz_pool_lease --test pqz_pool_surface --test pqz_pool_delivery --test pqz_pool_opening
+              --test pqz_pool_tax_build --test pqz_pool_tax_confirm --test pqz_pool_tax_read
           # the set with no pool: it builds, and every pool command answers PqzSetMismatch (no fam-*: pqz without a family)
           - cell: pqz-n2816
             features: --no-default-features --features wallet,zether,pqz,pqz-set-n2816-kmax65536,mlock

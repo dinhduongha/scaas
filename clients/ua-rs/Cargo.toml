@@ -635,13 +635,17 @@ required-features = ["pqz"]
 name = "pqz_pool_withdraw"
 required-features = ["pqz"]
 
-# the taxed payment from the pool (op 17): its checked build, its confirmation
+# the taxed payment from the pool (op 17): its checked build, its confirmation, its readers
 [[test]]
 name = "pqz_pool_tax_build"
 required-features = ["pqz", "vectors"]
 
 [[test]]
 name = "pqz_pool_tax_confirm"
+required-features = ["pqz", "vectors"]
+
+[[test]]
+name = "pqz_pool_tax_read"
 required-features = ["pqz", "vectors"]
 
 # pqz-pool L3 Task 16: poolScan, the kept entries' seal and recheck, the SDK's own records

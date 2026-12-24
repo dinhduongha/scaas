@@ -247,6 +247,7 @@ const GIVEN: &[(&str, &str, &str)] = &[
         "prove_tax_step_b",
         "Ok(PqzPoolTaxBuilt{op,out,stmt,proof,})",
     ),
+    ("tax_read.rs", "read_tax_payment", "l.tax_paid(t,at)"),
     (
         "exit.rs",
         "prove_ragequit",
