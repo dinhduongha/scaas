@@ -41,7 +41,7 @@ EIP-2537 on the chain with the verifier contracts.
 | Z-R7 | Replaced by Z-R17. First: the request signed by the account's one Zether key | [ZTX-0003](#ZTX-0003) |
 | Z-R8 | The credit index in state stays: a receiver finds the payment that paid it from state alone | [ZTX-0023](#ZTX-0023) |
 | Z-R9 | One stored form, commit-reveal, on every token | [ZTX-0020](#ZTX-0020) |
-| Z-R10 | The per-seller tax-account mapping is set under bit 34 `TAX_ACCOUNT` (R21 of the PQZ spec, for Zether): a power with no scalar and no scope, contract-only (an `msig` UA counts; replaced, owner 2026-12-24, [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md): any holder, an `msig` or a contract only while the token's holder flag is on). Bit 21 `MODERATE` is not used and stays as built | [ZTX-0002](#ZTX-0002), PTX-0008, [CTR-GOV-0036](../../decisions/CTR-GOV-0036.md) |
+| Z-R10 | The per-seller tax-account mapping is set under bit 34 `TAX_ACCOUNT` (R21 of the PQZ spec, for Zether): a power with no scalar and no scope, contract-only (an `msig` UA counts; replaced, owner 2026-12-24, [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md): any holder, narrowed by the token's holder level (1 an `msig` or a contract, 2 a contract only)). Bit 21 `MODERATE` is not used and stays as built | [ZTX-0002](#ZTX-0002), PTX-0008, [CTR-GOV-0036](../../decisions/CTR-GOV-0036.md) |
 | Z-R11 | `minAmt` is one value per token, set and changed by the holder of bit 23 `TAX` (R25, for Zether): no creation field and no field of a class; a decrease applies at once, a raise waits the notice period. Its purpose is the relayer's floor under a hidden percentage fee | [ZTX-0002](#ZTX-0002), PTX-0005 |
 | Z-R12 | At every taxed payment the tax account and a hidden-fee payee take the fee-leg seat; the payee is not read (R22, for Zether) | [ZTX-0022](#ZTX-0022) |
 | Z-R13 | The terms an earlier payment was proven against are not kept in state after its class changed: the record holds the class id | [ZTX-0023](#ZTX-0023) |
@@ -110,7 +110,7 @@ consumer, as PTX-0013).
   ([CTR-GOV-0036](../../decisions/CTR-GOV-0036.md)) join them. The setters and their GovernanceRouter ops are the
   PQZ spec's (§6.3 there), `setConfMinAmt` among them, unchanged: one op set serves kinds 10 to 13. **A seller's
   entry is set under bit 34** (Z-R10) with PTX-0008's grant words: contract-only (an `msig` UA counts; built, replaced by
-  [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md): any holder under the token's holder flag), no scalar
+  [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md): the holder by the token's holder level), no scalar
   and no scope, so a limited holder maps any seller, bounded by `validUntil` and `maxUses`. **Kinds 10 and 11 add
   bit 34 in their own `_validBits()`, `_roleBits()` and `_contractOnlyBits()`**, as kinds 12 and 13 do; it is not
   added to the shared `GovernanceBits.REGULATED_ROLES`, which is also a mask of kinds 8 and 9, and an `msig` UA
@@ -147,7 +147,7 @@ control); PTX-0005's `minAmt` tests on kinds 10 and 11 (`test_minAmt_zeroAtCreat
 the built ones; a mutant that adds a creation field turns it red); `test_bits33_34_inMask_kinds10_11` (and
 `FeatureInvalidForKind` for both on kinds 2 and 3); `test_bit34_msigHolder_kinds10_11` (an `msig` UA and a
 contract are granted bit 34 and map a seller, an EOA is refused (with
-[CTR-GOV-0038](../../decisions/CTR-GOV-0038.md): granted with the holder flag off, refused with it on); the role and contract-only masks of kinds 8 and
+[CTR-GOV-0038](../../decisions/CTR-GOV-0038.md): granted at holder level 0, refused at levels 1 and 2); the role and contract-only masks of kinds 8 and
 9 equal the built ones; a mutant that puts bit 34 into `REGULATED_ROLES` makes it a role of kind 8 and turns it
 red);
 `test_taxAccount_auditorKeyReplacedLater_paymentRefused` (with the copies and, on an `OPTIONAL` token, without

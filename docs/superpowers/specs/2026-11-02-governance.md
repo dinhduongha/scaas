@@ -300,7 +300,7 @@ struct GovernanceStorage {
 
 **Who is calling.** `_govSubject()` is the subject of every governance check and of every power's own entry (`mint`, `mintToUA`, `disableWrap`, the rate entries, the DEX's setters): when `msg.sender` is the release's `GOV_ROUTER` (an immutable from `Env.govRouter`; 0 = no router on this chain), `IGovernanceRouter(GOV_ROUTER).subject()`, the UA the router authenticated for that call, 0 outside a live call, which every check refuses; from any other caller its native id. No signature is verified in the governed contract. BUILT; the router itself BUILT by plan T11 (§3).
 
-`init` and `transferOwnership` refuse `UA_POOL` and `SHIELD_POOL` as owner (`OwnerAccountPool`, B-19), as native ids; `_check` refuses them as holders (`RoleAccountPool`) and 0 (`RoleAccountZero`). A contract-only bit (`_contractOnlyBits()`, `RATE_ADJUSTABLE` on `WRAPPED*`) is held only by a native id whose address has code at the grant: a derived UA is refused `RoleNotContract`. **Replaced (owner 2026-12-24, [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md), SPECIFIED):** no bit is contract-only, the "Contract-only" column of §1.1 included; any role takes any holder, and one admin-set flag per contract, off by default, requires an `msig` or a contract (`RoleNotContract` otherwise) on every role bit at the grant and at the use. `grantDelay` above 30 days is refused (`GrantDelayTooLong`): `MAX_NOTICE_PERIOD`'s reason applies (B-27).
+`init` and `transferOwnership` refuse `UA_POOL` and `SHIELD_POOL` as owner (`OwnerAccountPool`, B-19), as native ids; `_check` refuses them as holders (`RoleAccountPool`) and 0 (`RoleAccountZero`). A contract-only bit (`_contractOnlyBits()`, `RATE_ADJUSTABLE` on `WRAPPED*`) is held only by a native id whose address has code at the grant: a derived UA is refused `RoleNotContract`. **Replaced (owner 2026-12-24, [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md), SPECIFIED):** no bit is contract-only, the "Contract-only" column of §1.1 included; any role takes any holder, and one admin-set holder level per contract (0 any holder, the default; 1 an `msig` or a contract; 2 a contract only) applies (`RoleNotContract` otherwise) on every role bit at the grant and at the use. `grantDelay` above 30 days is refused (`GrantDelayTooLong`): `MAX_NOTICE_PERIOD`'s reason applies (B-27).
 
 ### 1.5 The grant record
 
@@ -312,7 +312,7 @@ struct GovernanceStorage {
 
 | Check | Refusal |
 |---|---|
-| bit outside `_roleBits()`, zero account, a pool, feature clear, contract-only and no code ([CTR-GOV-0038](../../decisions/CTR-GOV-0038.md): the holder flag on and neither an `msig` nor a contract) | as `grantRole` |
+| bit outside `_roleBits()`, zero account, a pool, feature clear, contract-only and no code ([CTR-GOV-0038](../../decisions/CTR-GOV-0038.md): a holder the contract's holder level refuses) | as `grantRole` |
 | bit outside `_scalarBits()` and any of `min ≠ 0`, `max ≠ type(uint128).max`, `total ≠ 0`, `perWindow ≠ 0`, `window ≠ 0` | `GrantWordRefused(bit, field)` (B-09). Only `validUntil`, `maxUses`, `delegable` bind such a bit |
 | bit outside `_scopeBits()` and `scope ≠ 0`; or bit inside it and `scope == 0` | `GrantWordRefused(bit, 7)` (B-10). 0 means whole shape on a scoped power and nothing else; CTR-GOV-0008's "any" is a non-zero constant named when `MODERATE` is built |
 | `(perWindow == 0) != (window == 0)` | `GrantWordRefused(bit, 3)` |
@@ -1002,7 +1002,7 @@ Replaces gov-inventory's line numbers, from code at `08e92597` and the rulings. 
 | Property or power | Fixed | Creation | After |
 |---|---|---|---|
 | Implementation | one per kind, ids 8-13 | — | — |
-| Bits 5-7 | code; `FORCE ⇒ FREEZE` | chosen, locked or disableable | holders per bit, contract-only (any holder under the holder flag, [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md)), two calls; relaxing per CTR-GOV-0009, on live roots |
+| Bits 5-7 | code; `FORCE ⇒ FREEZE` | chosen, locked or disableable | holders per bit, contract-only (the holder by the contract's holder level, [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md)), two calls; relaxing per CTR-GOV-0009, on live roots |
 | Bit 8 `ALLOWLIST` | not valid on a confidential kind | off by default; on with `complianceRegistry`, `requiredFlags`; locked or disableable. Off at creation means off for ever | mask and registry: — . Owner disables one-way if unlocked. **The registry's attesters and admin change who passes at once** |
 | Bit 9 `DENYLIST` | — | off by default; on with `complianceRegistry`, `deniedFlags`; locked or disableable, apart from bit 8. Off at creation means off for ever | as bit 8 |
 | Bit 21 `MODERATE` | — | chosen | public balances only, on the hooked path, later |

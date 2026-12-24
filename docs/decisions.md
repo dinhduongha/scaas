@@ -481,7 +481,7 @@ These entries define themselves (`normative: decisions/<ID>.md#<ID>`): they are 
 | [CTR-GOV-0035](decisions/CTR-GOV-0035.md) | RELAY_FEE_MIN: bit 33, the minimums of a hidden relayer fee, any holder, a raise after the notice period | current | yes |
 | [CTR-GOV-0036](decisions/CTR-GOV-0036.md) | TAX_ACCOUNT: bit 34, the per-seller tax-account mapping of a taxed confidential payment, contract-only, no scalar and no scope | current | yes |
 | [CTR-GOV-0037](decisions/CTR-GOV-0037.md) | Every payment names its auditor from the token's auditor list; the default is the auditor assigned to the sender's UA, then to its group, then the shared auditor | current | yes |
-| [CTR-GOV-0038](decisions/CTR-GOV-0038.md) | Any role takes any holder; one admin-set flag per contract requires an msig or a contract | current | yes |
+| [CTR-GOV-0038](decisions/CTR-GOV-0038.md) | Any role takes any holder; one admin-set holder level per contract: 0 any holder, 1 an msig or a contract, 2 a contract only | current | yes |
 
 ## 17. Contracts — Meta-transactions
 
