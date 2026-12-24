@@ -1650,6 +1650,14 @@ fn paid(b: &W1, n: &ZetherAnonNote, k: u32, from: Value) -> Paid {
     }
 }
 
+/// Keeps `p` alone as the payment at the leaf `at`, as an in-pool transfer's is kept.
+async fn kept_at(a: &W1, at: u64, p: &Paid) -> Result<(), SdkError> {
+    let set = crate::confidential::pool::open_set(&a.s, &a.set)?;
+    let shelf = Shelf::of(&a.s, &a.r.seed, &set, &scope_of(&a.s, &a.r)?.0)?;
+    let sealed = seal(&a.spend(), PAID_RECORD, &[p])?;
+    crate::confidential::pool_store::put(&shelf, &paid_name(&at.to_string()), &sealed).await
+}
+
 /// The `k` of the received line `root` of `w`.
 async fn k_of(w: &W1, root: u64) -> u32 {
     let k = fld(&w.state().await.lines[&root].line, "k")
@@ -1705,7 +1713,7 @@ async fn deposit_for_another_owner_resent_and_imported() {
         })
         .expect("a public deposit for b");
     let good = paid(&b, n, k_of(&b, n.root).await, from);
-    keep_paid(&a.s, &a.r, n.root, &good).await.unwrap();
+    kept_at(&a, n.root, &good).await.unwrap();
     advance(&a.c, 2);
     // the scan's own requests: a wallet that holds no payment
     let mut plain = W1::pq_kat("import_lines", "unspent", None).await;
@@ -1734,7 +1742,7 @@ async fn deposit_for_another_owner_resent_and_imported() {
     a_k[31] ^= 1;
     request.request["aK"] = json!(crate::text::hex(&a_k));
     for (what, p) in [("value", other), ("key", key), ("address", request)] {
-        keep_paid(&a.s, &a.r, n.root, &p).await.unwrap();
+        kept_at(&a, n.root, &p).await.unwrap();
         let e = resend_opening(&a.s, &a.r, n.root).await;
         assert!(e.is_err(), "{what}: {e:?}");
     }
@@ -1769,12 +1777,12 @@ async fn in_pool_change_resent_and_imported() {
     let k = k_of(&b, n.root).await;
     let change = |v: u64| json!({"change": {"v": v, "label": n.label, "nf": nf}});
     // the losing attempt first
-    keep_paid(&a.s, &a.r, n.root, &paid(&b, n, k, change(v - 3)))
+    kept_at(&a, n.root, &paid(&b, n, k, change(v - 3)))
         .await
         .unwrap();
     let e = resend_opening(&a.s, &a.r, n.root).await;
     assert!(e.is_err(), "an attempt that did not land: {e:?}");
-    keep_paid(&a.s, &a.r, n.root, &paid(&b, n, k, change(v)))
+    kept_at(&a, n.root, &paid(&b, n, k, change(v)))
         .await
         .unwrap();
     let text = resend_opening(&a.s, &a.r, n.root).await.unwrap();

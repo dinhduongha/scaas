@@ -294,7 +294,7 @@ pub(crate) async fn check_gateways(sdk: &crate::Sdk, chain: &str) -> Result<Vec<
 }
 
 /// [`check_gateways`] with what each one kept announces of the chain (its object of `chains`), the same answer the check read;
-/// `only`: that gateway of the list alone is asked.
+/// the gateways are asked side by side. `only`: that gateway of the list alone is asked.
 pub(crate) async fn announces(
     sdk: &crate::Sdk,
     chain: &str,
@@ -321,12 +321,12 @@ pub(crate) async fn announces(
     };
     let client = scaas_rpc::node::NodeClient::new(list)?;
     let (mut kept, mut mismatch, mut last) = (vec![], false, None);
-    for i in 0..client.list().len() {
+    let asked: Vec<usize> = (0..client.list().len())
+        .filter(|i| only.is_none_or(|o| o as usize == *i))
+        .collect();
+    for (i, answer) in client.gateways_at(&asked).await {
         let n = u32::try_from(i).map_err(|_| SdkError::Argument)?;
-        if only.is_some_and(|o| o != n) {
-            continue;
-        }
-        match client.gateway_at(i).await {
+        match answer {
             Ok(v) => {
                 let own = v
                     .get("chains")

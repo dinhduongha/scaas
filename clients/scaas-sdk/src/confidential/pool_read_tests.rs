@@ -24,7 +24,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, OnceLock};
 
-const FACTORY: &str = "0x5ca00000000000000000000000000000000000f0";
+pub(crate) const FACTORY: &str = "0x5ca00000000000000000000000000000000000f0";
 pub(crate) const REGISTRY: &str = "0x5ca00000000000000000000000000000000000e0";
 const IMPL: &str = "0x5ca00000000000000000000000000000000000d0";
 pub(crate) const FINAL: u64 = 0x1c;
@@ -382,6 +382,8 @@ pub(crate) async fn sdk_with(
         tokens: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     };

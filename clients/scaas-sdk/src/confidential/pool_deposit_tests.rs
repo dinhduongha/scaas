@@ -1,0 +1,650 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! Zether anonymity L4 Tasks 20, 21 and 25: the deposits over the fake chain and its gateway, each landed there as the contract
+//! writes it and found by the wallet that owns the note. UNAUDITED.
+#![allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    clippy::expect_used,
+    clippy::panic
+)]
+use super::*;
+use crate::confidential::pool_notes::{
+    scan, ZetherAnonAmount, ZetherAnonNoteState, ZetherAnonScanRequest,
+};
+use crate::confidential::pool_read::tests::fake_chain::{Fake, CHAIN_ID};
+use crate::confidential::pool_read::tests::{
+    forget, get, keyed, log, note_root, pin_row, pin_slot, publish, put as put_word, register,
+    serve,
+};
+use crate::confidential::pool_receive::tests::{code, R};
+use crate::confidential::words::{add, be};
+use crate::op::{OpState, SubmitPath};
+
+const RECIPIENT: &str = "0x1111111111111111111111111111111111111111";
+const FAR: u64 = 1 << 40;
+
+fn hx(b: &[u8]) -> String {
+    hex(b)
+}
+
+fn w(h: &str) -> W {
+    unhex(h).unwrap().try_into().unwrap()
+}
+
+/// `w` with its byte field `label` holding `v`.
+fn with_field(mut w: W, label: &str, v: u64) -> W {
+    let (_, _, byte, width) = pin_row(label);
+    let (byte, width) = (byte as usize, width as usize);
+    w[32 - byte - width..32 - byte].copy_from_slice(&v.to_be_bytes()[8 - width..]);
+    w
+}
+
+fn field_at(w: &W, label: &str) -> u64 {
+    let (_, _, byte, width) = pin_row(label);
+    let (byte, width) = (byte as usize, width as usize);
+    w[32 - byte - width..32 - byte]
+        .iter()
+        .fold(0, |a, x| (a << 8) | u64::from(*x))
+}
+
+/// [`R`] with one gateway that lists its token: the relayer paid `RECIPIENT`, the hidden deposit's minimum `min`.
+struct D {
+    r: R,
+    g: Fake,
+}
+
+impl D {
+    async fn new(name: &str, at: &str) -> D {
+        let g = crate::confidential::pool_read::tests::fake_chain::fake();
+        let url = serve(g.clone()).await;
+        let r = R::over(name, at, vec![url]).await;
+        let d = D { r, g };
+        d.announce(RECIPIENT, "5");
+        d
+    }
+
+    fn announce(&self, relayer: &str, min: &str) {
+        let pool = json!({"token": self.r.token, "design": "zether",
+            "relayer": format!("0x{}{}", "00".repeat(12), &relayer[2..]), "fee_min": {"deposit_hidden": min},
+            "fee0_entries": ["mtxPoolDepositPublic", "mtxPoolRagequit"]});
+        self.g.lock().unwrap().gw_info = json!({"api": 1, "chains": [{"chain": CHAIN_ID, "chain_key": "evm:31337",
+            "chain_uid": self.r.uid, "family": "evm", "routes": ["ops"], "pool_tokens": [pool]}]});
+    }
+
+    fn posts(&self) -> usize {
+        self.g.lock().unwrap().bodies.len()
+    }
+
+    /// The UA of account 1 of the same words, registered: another owner.
+    fn payee(&self) -> (W, scaas_ua::wallet::ZetherPoolSpend) {
+        let set = crate::confidential::pool::open_set(&self.r.s, &self.r.seed).unwrap();
+        let ua = set.wallet.ua_key(0x0101, 1, 0).unwrap().ua().unwrap();
+        register(&self.r.c, &ua, 0x0101);
+        let token = addr20(&self.r.token).unwrap();
+        let h = spend(&self.r.s, &self.r.seed, ua, w(&self.r.uid), token)
+            .unwrap()
+            .1;
+        publish(&self.r.c, &ua, &[(1, h.kem_pk_hash(1).unwrap())]);
+        (ua, h)
+    }
+
+    /// The payee's request at `k`, as text.
+    fn request(&self, h: &scaas_ua::wallet::ZetherPoolSpend, k: u32) -> ZetherAnonPayee {
+        let v = h.issue_request(1, k, &h.kem_pk_hash(1).unwrap()).unwrap();
+        ZetherAnonPayee::Request {
+            request: v.to_string(),
+        }
+    }
+
+    fn public(&self, v: u64) -> ZetherAnonDepositPublic {
+        ZetherAnonDepositPublic {
+            seed: self.r.seed.clone(),
+            key: KeyRef::Ua {
+                seed: self.r.seed.clone(),
+                kind: 0x0101,
+                account: 0,
+                index: 0,
+            },
+            chain: "local".into(),
+            token: self.r.token.clone(),
+            denomination: v.to_string(),
+            payee: None,
+            confirmed: None,
+            valid_until_block: FAR,
+            dummy: false,
+        }
+    }
+
+    async fn terms(&self, p: &ZetherAnonPayee) -> Result<ZetherAnonPayeeTerms, SdkError> {
+        let c = self.r.api();
+        c.zether_anon_payee_terms("local".into(), self.r.token.clone(), p.clone())
+            .await
+    }
+
+    async fn paying(&self, v: u64, p: ZetherAnonPayee) -> ZetherAnonDepositPublic {
+        ZetherAnonDepositPublic {
+            confirmed: Some(self.terms(&p).await.unwrap()),
+            payee: Some(p),
+            ..self.public(v)
+        }
+    }
+
+    async fn send(&self, p: &Arc<Prepared>) -> String {
+        let op = self.r.s.op();
+        let q = op.quote(p.clone(), SubmitPath::Gateway).await.unwrap();
+        let id = op.submit(p.clone(), q).await.unwrap();
+        for _ in 0..100 {
+            if crate::op::state::row(&self.r.s, &id).await.unwrap().state == "sent" {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        id
+    }
+
+    fn scan_of(&self, ua: &W) -> ZetherAnonScanRequest {
+        ZetherAnonScanRequest {
+            seed: self.r.seed.clone(),
+            chain: "local".into(),
+            token: self.r.token.clone(),
+            ua: hx(ua),
+            account: None,
+            asp: None,
+            table_bits: None,
+            bound_bits: None,
+        }
+    }
+
+    /// The chain's final block two higher.
+    fn later(&self) {
+        let mut c = self.r.c.lock().unwrap();
+        c.head += 2;
+        c.finalized += 2;
+    }
+
+    /// `p`'s deposit written as the contract writes it, its leaf `leaf` when another took the label.
+    fn land(&self, p: &Arc<Prepared>, leaf: Option<W>) -> u64 {
+        let (c, t) = (&self.r.c, self.r.token.to_ascii_lowercase());
+        let Ends::Deposit {
+            ua,
+            label,
+            leaf: own,
+            hidden,
+            counter,
+        } = p.t.pool.get().unwrap().ends.clone()
+        else {
+            panic!()
+        };
+        let (ua, label, leaf) = (w(&ua), w(&label), leaf.unwrap_or(w(&own)));
+        let counters = get(c, &t, &pin_slot("nextIndex"));
+        let at = field_at(&counters, "nextIndex");
+        let mut leaves: Vec<W> = (0..at)
+            .map(|i| get(c, &t, &keyed("leaves[U]", &be(i))))
+            .collect();
+        leaves.push(leaf);
+        put_word(c, &t, &keyed("leaves[U]", &be(at)), &leaf);
+        put_word(c, &t, &pin_slot("roots[0]"), &note_root(&leaves));
+        let len = pin_slot("depositLabels.length");
+        let n = field_at(&get(c, &t, &len), "depositLabels.length");
+        put_word(c, &t, &add(&scaas_ua::keccak256(&len), n), &label);
+        put_word(c, &t, &len, &be(n + 1));
+        put_word(c, &t, &keyed("deposits[V].depositor", &label), &ua);
+        let mut r = [0u8; 32];
+        if !hidden {
+            let v = dec(&p.t.message["denomination"]).unwrap();
+            r[..8].copy_from_slice(&u64::try_from(v).unwrap().to_be_bytes());
+            let salt = unhex(p.t.message["salt"].as_str().unwrap()).unwrap();
+            r[8..24].copy_from_slice(&salt);
+            let next = with_field([0; 32], "poolNonce[U]", counter + 1);
+            put_word(c, &t, &keyed("poolNonce[U]", &ua), &next);
+        }
+        put_word(c, &t, &keyed("deposits[V].ref", &label), &r);
+        let x = with_field([0; 32], "deposits[V].leafIndex", at);
+        let x = with_field(x, "deposits[V].source", if hidden { 1 } else { 2 });
+        put_word(c, &t, &keyed("deposits[V].leafIndex", &label), &x);
+        let mut counters = with_field(counters, "nextIndex", at + 1);
+        counters = with_field(counters, "rootCount", 1);
+        let d = &p.t.extra["delivery"];
+        let of = |k: &str| unhex(d[k].as_str().unwrap()).unwrap();
+        if !of("kemCt").is_empty() {
+            let i = field_at(&counters, "deliveryCount");
+            let ptr = [0xe0 + i as u8; 20];
+            let scheme = dec(&d["kemScheme"]).unwrap().to::<u64>() as u8;
+            let data = [
+                vec![0, scheme],
+                of("kemCt"),
+                of("sealedNote"),
+                of("creatorMemo"),
+            ]
+            .concat();
+            c.lock().unwrap().code.insert(hx(&ptr), hx(&data));
+            let mut r = with_field([0; 32], "deliveries[U].leafIndex", at);
+            r[8..28].copy_from_slice(&ptr);
+            put_word(c, &t, &keyed("deliveries[U].leafIndex", &be(i)), &r);
+            counters = with_field(counters, "deliveryCount", i + 1);
+        }
+        put_word(c, &t, &pin_slot("nextIndex"), &counters);
+        self.later();
+        at
+    }
+
+    async fn state(&self, op: &str) -> OpState {
+        self.r.s.op().state(op.into()).await.unwrap()
+    }
+}
+
+fn line(p: &Arc<Prepared>, n: &str) -> Option<String> {
+    let f = p.review().into_iter().find(|f| f.name == n)?;
+    Some(f.value)
+}
+
+/// ZAP-0077's public-deposit row for oneself: reviewed, posted to the listing gateway, in flight until its label's record is
+/// there with its leaf, then found by the wallet's own scan with its value and position.
+#[tokio::test(flavor = "multi_thread")]
+async fn public_deposit_for_oneself_lands_and_is_found() {
+    let d = D::new("lineage_bundle", "final").await;
+    let p = d.r.api().zether_anon_deposit_public(d.public(1000)).await;
+    let p = p.unwrap();
+    assert_eq!(line(&p, "payee").as_deref(), Some("self"));
+    assert!(line(&p, "reveals").unwrap().contains("denomination"));
+    let label = line(&p, "label").unwrap();
+    assert_eq!(p.t.extra["delivery"]["kemCt"], json!("0x"), "no record");
+    let op = d.send(&p).await;
+    assert_eq!(d.posts(), 1);
+    assert!(matches!(d.state(&op).await, OpState::InFlight { .. }));
+    let at = d.land(&p, None);
+    assert!(matches!(d.state(&op).await, OpState::Landed { .. }));
+    let n = scan(&d.r.s, &d.scan_of(&d.r.ua)).await.unwrap().notes;
+    let n = n.iter().find(|n| n.label == label).expect("the own note");
+    let thousand = ZetherAnonAmount::Value {
+        amount: "1000".into(),
+    };
+    assert_eq!((n.root, &n.value), (at, &thousand));
+    assert_eq!(n.state, ZetherAnonNoteState::Spendable);
+}
+
+/// The same signed by the wallet's native EVM key: the signature's keyless digest is the registry line's.
+#[tokio::test(flavor = "multi_thread")]
+async fn public_deposit_by_a_native_key() {
+    let d = D::new("lineage_bundle", "final").await;
+    let key = KeyRef::Native {
+        seed: d.r.seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let q = ZetherAnonDepositPublic { key, ..d.public(7) };
+    let p = d.r.api().zether_anon_deposit_public(q).await.unwrap();
+    d.send(&p).await;
+    assert_eq!(d.posts(), 1);
+}
+
+/// A payment on a request handed off chain (ZAP-0055, ZAP-0056): the confirmation shows the request's key hash and `k`; no
+/// request names the payee; the payee's scan finds the note; the payer resends its opening from what was kept sealed at the
+/// prepare.
+#[tokio::test(flavor = "multi_thread")]
+async fn confirmation_shows_the_request_kem_hash_and_k() {
+    let d = D::new("lineage_bundle", "final").await;
+    let (ua, h) = d.payee();
+    let q = d.paying(42, d.request(&h, 3)).await;
+    let shown = q.confirmed.clone().unwrap();
+    assert_eq!((shown.k, shown.kem_version), (3, 1));
+    assert_eq!(shown.kem_pk_hash, hx(&h.kem_pk_hash(1).unwrap()));
+    forget(&d.r.c);
+    let p = d.r.api().zether_anon_deposit_public(q).await.unwrap();
+    let asked = serde_json::to_string(&log(&d.r.c)).unwrap();
+    assert!(!asked.contains(&hx(&ua)[2..]), "a read keyed by the payee");
+    assert_eq!(line(&p, "payee.k").as_deref(), Some("3"));
+    assert_eq!(line(&p, "payee.kemPkHash"), Some(shown.kem_pk_hash.clone()));
+    assert_eq!(line(&p, "payee.recipient"), Some(hx(&ua)));
+    assert!(line(&p, "payee.exit").is_some());
+    d.send(&p).await;
+    let at = d.land(&p, None);
+    let got = scan(&d.r.s, &d.scan_of(&ua)).await.unwrap().notes;
+    let n = got.iter().find(|n| n.root == at).expect("the payee's note");
+    assert_eq!(
+        n.value,
+        ZetherAnonAmount::Value {
+            amount: "42".into()
+        }
+    );
+    let own = d.scan_of(&d.r.ua);
+    let n = scan(&d.r.s, &own).await.unwrap().notes;
+    let n = n.iter().find(|n| n.root == at).expect("the outgoing one");
+    assert_eq!(n.state, ZetherAnonNoteState::Outgoing);
+    d.r.api().zether_anon_resend_opening(own, at).await.unwrap();
+}
+
+/// CLI-SDK-0010's confirmation: terms other than the shown ones (a request replaced since), none, or some without a payee
+/// sign nothing; so do ZAP-0077's request refusals.
+#[tokio::test(flavor = "multi_thread")]
+async fn deposit_with_request_replaced_after_confirmation_sends_nothing() {
+    let d = D::new("lineage_bundle", "final").await;
+    let (ua, h) = d.payee();
+    let good = d.paying(42, d.request(&h, 3)).await;
+    let api = d.r.api();
+    let signs = || d.r.s.signs.load(std::sync::atomic::Ordering::SeqCst);
+    let before = signs();
+    let mut cases = vec![];
+    for (what, q) in [
+        (
+            "another k",
+            ZetherAnonDepositPublic {
+                payee: Some(d.request(&h, 4)),
+                ..good.clone()
+            },
+        ),
+        (
+            "unconfirmed",
+            ZetherAnonDepositPublic {
+                confirmed: None,
+                ..good.clone()
+            },
+        ),
+        (
+            "no payee",
+            ZetherAnonDepositPublic {
+                payee: None,
+                ..good.clone()
+            },
+        ),
+        (
+            "a dummy beside a payee",
+            ZetherAnonDepositPublic {
+                dummy: true,
+                ..good.clone()
+            },
+        ),
+    ] {
+        cases.push((what, q, "Argument"));
+    }
+    let ZetherAnonPayee::Request { request } = good.payee.clone().unwrap() else {
+        panic!()
+    };
+    let with = |f: &dyn Fn(&mut Value)| {
+        let mut v: Value = serde_json::from_str(&request).unwrap();
+        f(&mut v);
+        ZetherAnonDepositPublic {
+            payee: Some(ZetherAnonPayee::Request {
+                request: v.to_string(),
+            }),
+            ..good.clone()
+        }
+    };
+    let flip = |v: &mut Value, k: &str| {
+        let mut b = unhex(v[k].as_str().unwrap()).unwrap();
+        *b.last_mut().unwrap() ^= 1;
+        v[k] = json!(hx(&b));
+    };
+    cases.push(("token", with(&|v| flip(v, "token")), "AnonRequestForeign"));
+    cases.push((
+        "chain",
+        with(&|v| flip(v, "chainUid")),
+        "AnonRequestForeign",
+    ));
+    cases.push(("key", with(&|v| flip(v, "kemPk")), "KemHashMismatch"));
+    cases.push((
+        "none published",
+        ZetherAnonDepositPublic {
+            payee: Some(ZetherAnonPayee::Published { ua: hx(&ua) }),
+            ..good.clone()
+        },
+        "AnonRequestNone",
+    ));
+    for (what, q, want) in cases {
+        assert_eq!(
+            code(api.zether_anon_deposit_public(q).await),
+            want,
+            "{what}"
+        );
+    }
+    assert_eq!((signs(), d.posts()), (before, 0), "signed or sent");
+    api.zether_anon_deposit_public(good).await.unwrap();
+    assert_eq!(signs(), before + 1, "control");
+}
+
+/// Ruling 11 (controller call 11): the dummy record, off unless asked, has a payment's lengths, is named by the review and
+/// priced; the own scan still finds the note once.
+#[tokio::test(flavor = "multi_thread")]
+async fn self_deposit_dummy_record() {
+    let d = D::new("lineage_bundle", "final").await;
+    let (_, h) = d.payee();
+    let api = d.r.api();
+    let lens = |p: &Arc<Prepared>| {
+        ["kemCt", "sealedNote", "creatorMemo"].map(|k| {
+            let v = p.t.extra["delivery"][k].as_str().unwrap();
+            v.len()
+        })
+    };
+    let paid = d.paying(42, d.request(&h, 3)).await;
+    let paid = api.zether_anon_deposit_public(paid).await.unwrap();
+    let bare = api.zether_anon_deposit_public(d.public(9)).await.unwrap();
+    let q = ZetherAnonDepositPublic {
+        dummy: true,
+        ..d.public(9)
+    };
+    let p = api.zether_anon_deposit_public(q).await.unwrap();
+    assert_eq!(lens(&p), lens(&paid));
+    assert_ne!(lens(&p), lens(&bare), "control");
+    assert!(line(&p, "dummy").is_some() && line(&bare, "dummy").is_none());
+    let variants = |p: &Arc<Prepared>| p.t.gas_variants.get().unwrap().clone();
+    assert_eq!(variants(&p), variants(&paid), "priced as a payment");
+    assert_ne!(variants(&p), variants(&bare));
+    d.send(&p).await;
+    let at = d.land(&p, None);
+    let n = scan(&d.r.s, &d.scan_of(&d.r.ua)).await.unwrap().notes;
+    assert_eq!(n.iter().filter(|n| n.root == at).count(), 1);
+}
+
+/// ZAP-0033, ZAP-0046: under `CREATOR` a payment's delivery carries the creator's memo and the review says the note stays
+/// revocable; under `NAMED_ASP` it warns of the lock.
+#[tokio::test(flavor = "multi_thread")]
+async fn payment_shows_the_tokens_modes() {
+    let d = D::new("lineage_bundle", "final").await;
+    let (_, h) = d.payee();
+    let slot = pin_slot("ragequitMode");
+    let modes = get(&d.r.c, &d.r.token, &slot);
+    let set = |creator: u64, association: u64| {
+        let m = with_field(modes, "ragequitMode", creator);
+        let m = with_field(m, "associationMode", association);
+        put_word(&d.r.c, &d.r.token, &slot, &m);
+    };
+    let mut memo = vec![];
+    for (creator, association) in [(0, 0), (1, 0), (0, 2)] {
+        set(creator, association);
+        let q = d.paying(42, d.request(&h, 3)).await;
+        let p = d.r.api().zether_anon_deposit_public(q).await.unwrap();
+        let v = p.t.extra["delivery"]["creatorMemo"].as_str().unwrap();
+        memo.push(v.len() > 2);
+        let creator = creator == 1;
+        assert_eq!(line(&p, "payee.revocable").is_some(), creator);
+        assert_eq!(line(&p, "payee.exit").is_some(), !creator);
+        assert_eq!(line(&p, "payee.locked").is_some(), association == 2);
+    }
+    assert_eq!(memo, [false, true, false]);
+}
+
+/// ZAP-0077 "When an operation ends", a deposit: another build at its label, its counter passed with no record, and its last
+/// block passed with neither each end it; the gateway's own word does not.
+#[tokio::test(flavor = "multi_thread")]
+async fn deposit_ends_on_the_chains_state_alone() {
+    let at_nonce = |d: &D, n: u64| {
+        let w = with_field([0; 32], "poolNonce[U]", n);
+        put_word(&d.r.c, &d.r.token, &keyed("poolNonce[U]", &d.r.ua), &w);
+        d.later();
+    };
+    let start = || async {
+        let d = D::new("lineage_bundle", "final").await;
+        let until = d.r.c.lock().unwrap().finalized + 5;
+        let q = ZetherAnonDepositPublic {
+            valid_until_block: until,
+            ..d.public(1000)
+        };
+        let p = d.r.api().zether_anon_deposit_public(q).await.unwrap();
+        let op = d.send(&p).await;
+        (d, p, op)
+    };
+    let (d, p, op) = start().await;
+    d.land(&p, Some(be(77)));
+    assert!(matches!(d.state(&op).await, OpState::Consumed { .. }));
+    let (d, _, op) = start().await;
+    at_nonce(&d, 1);
+    assert!(matches!(d.state(&op).await, OpState::Consumed { .. }));
+    let (d, _, op) = start().await;
+    d.later();
+    d.later();
+    assert!(matches!(d.state(&op).await, OpState::InFlight { .. }));
+    d.later();
+    assert!(matches!(d.state(&op).await, OpState::Expired { .. }));
+}
+
+/// The Zether account 0 of the seed holding `amount` of the pool's token at auditor mode `mode`.
+fn zether_account(d: &D, amount: u64, mode: u8) {
+    let set = crate::confidential::pool::open_set(&d.r.s, &d.r.seed).unwrap();
+    let k = set
+        .wallet
+        .zether_key(
+            super::super::COIN_EVM,
+            0,
+            scaas_ua::facade::zether::USE_CONF,
+        )
+        .unwrap();
+    use zether_prover::state::ROOT;
+    let (c, t) = (&d.r.c, d.r.token.to_ascii_lowercase());
+    let point = |who: &str, s: &W, p: &[u8]| {
+        put_word(c, who, s, &be(257));
+        let at = scaas_ua::keccak256(s);
+        for (i, x) in p.chunks(32).enumerate() {
+            put_word(c, who, &add(&at, i as u64), &x.try_into().unwrap());
+        }
+    };
+    let psid = zether_prover::curve::proof_system_id::<zether_prover::curve::Bls12381>();
+    put_word(c, &t, &add(&ROOT, 6), &psid);
+    put_word(c, &t, &add(&ROOT, 3), &be(5));
+    let auditor = set
+        .wallet
+        .zether_key(
+            super::super::COIN_EVM,
+            1,
+            scaas_ua::facade::zether::USE_CONF,
+        )
+        .unwrap();
+    point(&t, &add(&ROOT, 5), &auditor.y());
+    let row = |l: &str| {
+        let x = zether_prover::state::LAYOUT.iter().find(|r| r.0 == l);
+        *x.unwrap()
+    };
+    let m = row("auditorMode");
+    let mut modes = get(c, &t, &add(&ROOT, m.1));
+    modes[31 - m.3] = mode;
+    put_word(c, &t, &add(&ROOT, m.1), &modes);
+    let ct: Value = serde_json::from_str(
+        &zether_prover::api::call(
+            "encrypt",
+            &json!({"curve": "bls12381", "Y": hx(&k.y()), "amount": amount}).to_string(),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let base = super::super::words::map_slot(&k.ua(), &add(&ROOT, 8));
+    let b = |k: &str| unhex(ct[k].as_str().unwrap()).unwrap();
+    point(&t, &base, &b("C"));
+    point(&t, &add(&base, 1), &b("D"));
+    put_word(c, &t, &add(&base, 4), &be(1));
+    let ptr = [0x5e; 20];
+    let code = [vec![0], k.y().to_vec()].concat();
+    c.lock().unwrap().code.insert(hx(&ptr), hx(&code));
+    let mut r = [0u8; 32];
+    r[5..25].copy_from_slice(&ptr);
+    r[30..].copy_from_slice(&[0x01, 0x41]);
+    let reg = crate::confidential::pool_read::tests::REGISTRY;
+    let rec = super::super::words::map_slot(&k.ua(), &be(0));
+    put_word(c, reg, &rec, &r);
+}
+
+async fn hidden(d: &D, amount: u64) -> ZetherAnonDepositHidden {
+    let c = d.r.api();
+    let all = c.zether_anon_relayers("local".into(), d.r.token.clone());
+    ZetherAnonDepositHidden {
+        seed: d.r.seed.clone(),
+        account: 0,
+        chain: "local".into(),
+        token: d.r.token.clone(),
+        amount: amount.to_string(),
+        payee: None,
+        confirmed: None,
+        valid_until_block: FAR,
+        dummy: false,
+        relayer: all.await.unwrap().remove(0),
+        auditor: None,
+        table_bits: Some(18),
+        bound_bits: Some(20),
+    }
+}
+
+/// ZAP-0077's hidden-deposit row: the proof pays the confirmed gateway the token's fee, is posted there alone and lands.
+/// `#door-fee-and-relayer` (1): a fee one above or below the gateway's, or another payee, builds nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn hidden_deposit_pays_the_confirmed_door() {
+    super::super::pool_srs::load_for_tests();
+    let d = D::new("lineage_bundle", "final").await;
+    zether_account(&d, 1000, 1);
+    let api = d.r.api();
+    let good = hidden(&d, 100).await;
+    assert_eq!(good.relayer.fee, "5");
+    for (what, fee, relayer) in [
+        ("entry_fee_is_the_confirmed_doors: above", "6", None),
+        ("entry_fee_is_the_confirmed_doors: below", "4", None),
+        (
+            "entry_relayer_is_the_confirmed_doors",
+            "5",
+            Some(format!("0x{}{}", "00".repeat(12), "22".repeat(20))),
+        ),
+    ] {
+        let mut q = good.clone();
+        q.relayer.fee = fee.into();
+        q.relayer.relayer = relayer.unwrap_or(q.relayer.relayer);
+        let e = api.zether_anon_deposit_hidden(q).await;
+        assert_eq!(code(e), "Argument", "{what}");
+    }
+    let p = api.zether_anon_deposit_hidden(good.clone()).await.unwrap();
+    let t = &p.t.message["statement"]["transfer"];
+    assert_eq!(t["beneficiaryUA"], json!(good.relayer.relayer));
+    assert_eq!(line(&p, "fee").as_deref(), Some("5"));
+    assert_eq!(line(&p, "auditor").as_deref(), Some("include"));
+    assert_eq!(line(&p, "request.amount").as_deref(), Some("100"));
+    let op = d.send(&p).await;
+    assert_eq!(d.posts(), 1);
+    let q = d.r.s.op().quote(p.clone(), SubmitPath::Gateway).await;
+    drop(q);
+    d.land(&p, None);
+    assert!(matches!(d.state(&op).await, OpState::Landed { .. }));
+}
+
+/// CLI-SDK-0010, BCF-0003: a covered and an uncovered hidden deposit ask the node the same requests, and the facade's answer
+/// is followed by none; CTR-ZTH-0042: an auditor choice the token's mode refuses is `Argument`.
+#[tokio::test(flavor = "multi_thread")]
+async fn hidden_deposit_requests_equal_for_every_outcome() {
+    super::super::pool_srs::load_for_tests();
+    let d = D::new("lineage_bundle", "final").await;
+    zether_account(&d, 1000, 1);
+    let api = d.r.api();
+    let mut traces = vec![];
+    let (few, many) = (hidden(&d, 100).await, hidden(&d, 5000).await);
+    let omit = ZetherAnonDepositHidden {
+        auditor: Some(ZetherAuditorChoice::Omit),
+        ..few.clone()
+    };
+    for (q, ok) in [(few, true), (many, false), (omit, false)] {
+        forget(&d.r.c);
+        let r = api.zether_anon_deposit_hidden(q).await;
+        assert_eq!(r.is_ok(), ok, "{:?}", r.map(|_| ()));
+        let t: Vec<Value> = log(&d.r.c)
+            .iter()
+            .map(|x| json!([x["method"], x["params"]]))
+            .collect();
+        traces.push(t);
+    }
+    assert!(!traces[0].is_empty());
+    assert_eq!(traces[0], traces[1]);
+    assert_eq!(traces[0], traces[2]);
+}

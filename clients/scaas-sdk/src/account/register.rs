@@ -85,10 +85,13 @@ pub(crate) enum Landed {
     Cached(u64),
     /// `paymentKemAt(ua, family, v).kem.scheme != 0`: the payment KEM record published (ZAP-0054; write-once)
     PaymentKem(u8, u64),
+    /// `paymentRequestCount(ua, family, token) > seq`: the token's request `seq` published (ZAP-0054; append-only)
+    #[cfg_attr(not(feature = "zether-anon"), allow(dead_code))]
+    PaymentRequest(u8, [u8; 20], u32),
 }
 
 impl Landed {
-    fn name(self) -> String {
+    pub(crate) fn name(self) -> String {
         match self {
             Landed::Registered => "registered".into(),
             Landed::PqzPop(v) => format!("pqzPop:{v}"),
@@ -97,6 +100,9 @@ impl Landed {
             Landed::MsigUpdate(v, h) => format!("msigUpdate:{v}:{}", crate::op::hex(&h)),
             Landed::Cached(p) => format!("cached:{p}"),
             Landed::PaymentKem(f, v) => format!("paymentKem:{f}:{v}"),
+            Landed::PaymentRequest(f, t, n) => {
+                format!("paymentRequest:{f}:{}:{n}", crate::op::hex(&t))
+            }
         }
     }
     pub(crate) fn parse(s: &str) -> Option<Landed> {
@@ -114,6 +120,12 @@ impl Landed {
             Some(("paymentKem", r)) => {
                 let (f, v) = r.split_once(':')?;
                 Some(Landed::PaymentKem(f.parse().ok()?, v.parse().ok()?))
+            }
+            Some(("paymentRequest", r)) => {
+                let mut p = r.splitn(3, ':');
+                let (f, t, n) = (p.next()?, p.next()?, p.next()?);
+                let t = crate::op::unhex(t).ok()?.try_into().ok()?;
+                Some(Landed::PaymentRequest(f.parse().ok()?, t, n.parse().ok()?))
             }
             _ => None,
         }
@@ -281,12 +293,18 @@ pub(crate) fn record_call(landed: Landed, ua: &[u8; 32]) -> Bytes {
         Landed::Accepted(_) | Landed::MsigUpdate(..) => selector("msigStateOf(bytes32)"),
         Landed::Cached(_) => selector("expandedKeyOf(bytes32)"),
         Landed::PaymentKem(..) => selector("paymentKemAt(bytes32,uint8,uint64)"),
+        Landed::PaymentRequest(..) => selector("paymentRequestCount(bytes32,uint8,address)"),
     };
     d.extend_from_slice(ua);
     match landed {
         Landed::PaymentKem(f, v) => {
             d.extend_from_slice(&word_u64(f.into()));
             d.extend_from_slice(&word_u64(v));
+        }
+        Landed::PaymentRequest(f, t, _) => {
+            d.extend_from_slice(&word_u64(f.into()));
+            d.extend_from_slice(&[0; 12]);
+            d.extend_from_slice(&t);
         }
         Landed::PqzPop(v) | Landed::Kem(v) => d.extend_from_slice(&word_u64(v)),
         Landed::Registered | Landed::Accepted(_) | Landed::MsigUpdate(..) | Landed::Cached(_) => {}
@@ -342,6 +360,9 @@ pub(crate) fn record_holds(landed: Landed, out: &[u8]) -> Option<bool> {
         Landed::PaymentKem(..) => {
             let r = paymentKemAtCall::abi_decode_returns(out).ok()?;
             (paymentKemAtCall::abi_encode_returns(&r) == out).then_some(r.kem.scheme != 0)
+        }
+        Landed::PaymentRequest(_, _, n) => {
+            (out.len() == 32).then(|| word(out, 0).is_some_and(|w| w > U256::from(n)))
         }
         // `(uint64 version, uint256 enabled, uint256 accepted)`
         Landed::Accepted(i) => (out.len() == 96)
@@ -484,6 +505,10 @@ pub(super) fn shape_by(entry: &str, args: &Value, kind: Option<u16>) -> GasShape
             _ => kind.map(|k| format!("kem-{k:#06x}")),
         },
         "setPaymentKemKey" => kind.map(|k| format!("payment-kem-{k:#06x}")),
+        "setPaymentRequest" => args
+            .get("family")
+            .and_then(Value::as_u64)
+            .map(|f| format!("payment-request-family{f}")),
         _ => None,
     };
     let Some(base) = base else { return g };
@@ -1533,6 +1558,7 @@ impl Account {
                     fact: None,
                     verdict: None,
                     door: None,
+                    pool: None,
                     basis: None,
                     message: Value::Null,
                     extra: Value::Null,

@@ -71,6 +71,7 @@ pub const LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     ("disclosureMode", 0, 0, 20, 1),
     ("auditorMode", 0, 0, 21, 1),
     ("auditorEpoch", 0, 0, 22, 4),
+    ("confidentialFee", 3, 0, 0, 32),
     ("auditorKey", 5, 0, 0, 32),
     ("psid", 6, 0, 0, 32),
     ("acct[U].accC", 8, 0, 0, 32),
@@ -101,6 +102,7 @@ pub const POOL_ROOT: W = [
 pub const POOL_LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     ("ragequitMode", 0, 0, 1, 1),
     ("associationMode", 0, 0, 3, 1),
+    ("depositProofSystem", 0, 0, 4, 1),
     ("nextIndex", 5, 0, 0, 8),
     ("rootCount", 5, 0, 8, 8),
     ("deliveryCount", 5, 0, 24, 8),

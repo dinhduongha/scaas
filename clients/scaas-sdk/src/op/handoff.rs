@@ -139,6 +139,7 @@ impl Op {
                     fact: None,
                     verdict: None,
                     door: None,
+                    pool: p.t.pool.get().cloned(),
                     basis: None,
                 };
                 // the write ahead: the signature leaves the SDK only in the blob returned after it

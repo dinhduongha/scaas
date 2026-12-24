@@ -142,6 +142,8 @@ async fn setup_with(
             wrappers: vec![],
             l1_fee,
             pinned_reads: true,
+            #[cfg(feature = "zether-anon")]
+            zether_pool: None,
             disabled_kinds: vec![],
             family_params: None,
         }],

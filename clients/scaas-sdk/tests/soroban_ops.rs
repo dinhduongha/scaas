@@ -400,6 +400,8 @@ async fn setup_class(
         }],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: Some(FamilyParams::Soroban {
             passphrase: PASSPHRASE.into(),

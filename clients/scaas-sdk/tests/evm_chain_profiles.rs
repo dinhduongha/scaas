@@ -142,6 +142,8 @@ fn chain_profile_of(key: &str, rpc: &str, p: Value, rows: &Value) -> (ChainProfi
             Some(m) => panic!("an L1 fee model the SDK does not carry: {m}"),
         },
         pinned_reads: p["pinnedReads"].as_bool().unwrap_or(true),
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: p["disabledKinds"]
             .as_array()
             .map(|a| a.iter().map(|k| k.as_str().unwrap().to_string()).collect())

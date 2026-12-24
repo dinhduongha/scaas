@@ -233,6 +233,8 @@ fn chain_profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
         tokens: vec![token(&usdc(), "USDC", 6), token(&vnd(), "VND", 0)],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: Some(FamilyParams::Solana {
             program: b58(program()),

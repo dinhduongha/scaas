@@ -188,7 +188,7 @@ fn auditor_key(words: &[W]) -> Result<Option<Vec<u8>>, SdkError> {
 }
 
 /// R6: `rec` is a record of kind `0x0141` whose key pointer holds `0x00 ‖ Y` with `UA(Y) == ua`; its `Y`.
-fn registered(ua: &W, rec: &W, code: &[u8]) -> Result<Vec<u8>, SdkError> {
+pub(super) fn registered(ua: &W, rec: &W, code: &[u8]) -> Result<Vec<u8>, SdkError> {
     let kind = u16::from_be_bytes([rec[30], rec[31]]);
     match code.split_first() {
         Some((0, y))

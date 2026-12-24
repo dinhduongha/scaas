@@ -129,6 +129,8 @@ impl Op {
                     native_state(&pool, &row, choice).await
                 } else if row.kind == "registry" {
                     registry_state(&pool, &row, choice).await?
+                } else if row.pool.is_some() {
+                    pool_state(&pool, &mut row, choice).await?
                 } else {
                     let contract: Address = row.contract.parse().map_err(|_| SdkError::Argument)?;
                     let digest: B256 = row.digest.parse().map_err(|_| SdkError::Argument)?;
@@ -288,6 +290,168 @@ impl Op {
             })
             .await
     }
+}
+
+#[cfg(not(feature = "zether-anon"))]
+async fn pool_state(
+    _: &scaas_rpc::evm::EvmPool,
+    _: &mut Row,
+    _: BlockChoice,
+) -> Result<OpState, SdkError> {
+    Err(SdkError::FeatureMissing)
+}
+
+/// How a Zether pool entry stands at one final block (ZAP-0077 "When an operation ends"): told from the pool's records past
+/// its prepare, its depositor's own counters and the block alone, never from a gateway.
+#[cfg(feature = "zether-anon")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Ended {
+    Landed,
+    Consumed,
+    Expired,
+    /// an ASP post whose slot has left the ring: state no longer tells whose root took its `seq`
+    Passed,
+    Live,
+}
+
+#[cfg(feature = "zether-anon")]
+pub(crate) fn ended(
+    p: &super::pool_door::PoolRow,
+    s: &crate::confidential::pool_read::Since,
+    block: u64,
+) -> Result<Ended, SdkError> {
+    use super::pool_door::{Ends, ASP_RING};
+    let w = |h: &str| <[u8; 32]>::try_from(unhex(h)?).map_err(|_| SdkError::Internal);
+    let absent = match &p.ends {
+        Ends::Deposit {
+            label,
+            leaf,
+            hidden,
+            counter,
+            ..
+        } => {
+            let (label, leaf) = (w(label)?, w(leaf)?);
+            if let Some((_, at)) = s.deposits.iter().find(|d| d.0 == label) {
+                return Ok(if *at == leaf {
+                    Ended::Landed
+                } else {
+                    Ended::Consumed
+                });
+            }
+            let now = if *hidden {
+                s.send_counter
+            } else {
+                s.pool_nonce
+            };
+            now > *counter
+        }
+        Ends::Ragequit { nf } => {
+            let nf = w(nf)?;
+            if let Some((_, record)) = s.spends.iter().find(|d| d.0 == nf) {
+                return Ok(if record[31] == 2 {
+                    Ended::Landed
+                } else {
+                    Ended::Consumed
+                });
+            }
+            false
+        }
+        Ends::AspRoot { root, seq } => {
+            if s.asp_seq >= *seq {
+                if s.asp_seq - *seq >= ASP_RING {
+                    return Ok(Ended::Passed);
+                }
+                // the contract writes the root of `seq` in the slot of `seq − 1`
+                let slot = seq.checked_sub(1).ok_or(SdkError::Internal)? % ASP_RING;
+                let slot = usize::try_from(slot).map_err(|_| SdkError::Internal)?;
+                let held = s.asp_roots.get(slot) == Some(&w(root)?);
+                return Ok(if held { Ended::Landed } else { Ended::Consumed });
+            }
+            false
+        }
+    };
+    Ok(match absent {
+        true => Ended::Consumed,
+        false if block > p.until => Ended::Expired,
+        false => Ended::Live,
+    })
+}
+
+/// [`OpState`] of the pool row `row`. `Landed` names the final block that shows its record, not the block it landed in: state
+/// does not say. An ASP post out of the ring is `landed` where a node serves the `PoolAspRoot` event with its own root,
+/// else `consumed` with the reason "sequence passed".
+#[cfg(feature = "zether-anon")]
+async fn pool_state(
+    pool: &scaas_rpc::evm::EvmPool,
+    row: &mut Row,
+    choice: BlockChoice,
+) -> Result<OpState, SdkError> {
+    use super::pool_door::Ends;
+    let p = row.pool.clone().ok_or(SdkError::Internal)?;
+    let token = super::addr20(&row.contract)?;
+    let ua: [u8; 32] = match &p.ends {
+        Ends::Deposit { ua, .. } => unhex(ua)?.try_into().map_err(|_| SdkError::Internal)?,
+        _ => [0; 32],
+    };
+    let (ua, from) = (&ua, p.from);
+    let read = |choice| {
+        pool.read_at_block(choice, Purpose::Plain, move |at| async move {
+            let s = crate::confidential::pool_read::since(pool, &at, token, ua, from).await?;
+            Ok::<_, ReadError>((s, at.number, format!("{:#x}", at.hash)))
+        })
+    };
+    let a = read(choice).await?;
+    let strict = pool.pool().policy() == Policy::StrictMajority;
+    if !(strict || (a.members == [0] && pool.pool().class(0) != Class::Discovered)) {
+        return Ok(OpState::InFlight {
+            detail: detail_of(&row.detail),
+        });
+    }
+    let (mut s, mut block, mut hash) = a.value;
+    let mut e = ended(&p, &s, block)?;
+    // CLI-RPC-0009, as every row's: under the majority a failed-for-good rests on the read at `finalized`
+    if !matches!(e, Ended::Landed | Ended::Live) && strict && choice != BlockChoice::Finalized {
+        (s, block, hash) = read(BlockChoice::Finalized).await?.value;
+        e = ended(&p, &s, block)?;
+    }
+    if let (Ended::Passed, Ends::AspRoot { root, seq }) = (e, &p.ends) {
+        let own = [unhex(root)?, U256::from(*seq).to_be_bytes::<32>().to_vec()].concat();
+        let filter = Filter::new()
+            .address(Address::from(token))
+            .event_signature(B256::from(scaas_ua::keccak256(
+                b"PoolAspRoot(bytes32,uint64)",
+            )));
+        let (filter, own, first) = (&filter, &own, row.from_block);
+        let seen = pool
+            .read_at_block(choice, Purpose::Plain, move |at| async move {
+                let mut lo = first.min(at.number);
+                while lo <= at.number {
+                    let hi = at.number.min(lo.saturating_add(LOG_RANGE_MAX - 1));
+                    for l in pool.logs_at(&at, lo, hi, filter).await? {
+                        if l.data.as_ref() == own.as_slice() {
+                            return Ok::<_, ReadError>(true);
+                        }
+                    }
+                    lo = hi.saturating_add(1);
+                }
+                Ok(false)
+            })
+            .await;
+        if seen.is_ok_and(|a| a.value) {
+            e = Ended::Landed;
+        } else {
+            row.refusal = Some("sequence passed".into());
+        }
+    }
+    let basis = crate::events::Basis::of(strict);
+    Ok(match e {
+        Ended::Landed => OpState::Landed { block, hash },
+        Ended::Consumed | Ended::Passed => OpState::Consumed { basis },
+        Ended::Expired => OpState::Expired { basis },
+        Ended::Live => OpState::InFlight {
+            detail: detail_of(&row.detail),
+        },
+    })
 }
 
 /// An EVM native send (no operation nonce) by `tx_state`'s own terminal facts (spec §13.5): final and successful is

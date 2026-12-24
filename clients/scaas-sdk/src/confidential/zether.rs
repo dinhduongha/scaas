@@ -370,7 +370,7 @@ struct Proof {
 /// Whether a transfer on a token of `auditorMode` `mode` (0 NONE, 1 FULL, 2 OPTIONAL) with auditor key `y_aud` carries the
 /// auditor's copies (CTR-ZTH-0042, CTR-ZTH-0049; core-l0 CZT-7): the choice `given`, else the mode's. `Argument`: `Omit` on FULL,
 /// `Include` on NONE, an auditor-carrying mode without a key, an unknown mode.
-fn auditor_on(
+pub(super) fn auditor_on(
     mode: u8,
     y_aud: Option<&[u8]>,
     given: Option<ZetherAuditorChoice>,

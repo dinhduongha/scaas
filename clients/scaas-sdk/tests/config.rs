@@ -58,6 +58,8 @@ fn chain_profile(key: &str) -> ChainProfile {
         tokens: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: (!evm).then(|| scaas_sdk::FamilyParams::Near {
             genesis: bs58::encode(id).into_string(),

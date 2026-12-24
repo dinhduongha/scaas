@@ -94,6 +94,8 @@ async fn pq_registration_split() {
         wrappers: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     };
@@ -384,6 +386,8 @@ async fn reg_setup_with(name: &str, block: u64, rows: Vec<crate::GasBase>, limit
         wrappers: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     };
@@ -1059,6 +1063,8 @@ async fn write_targets_follow_the_line() {
         wrappers: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     };

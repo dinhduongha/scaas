@@ -132,6 +132,25 @@ pub struct ChainProfile {
         serde(default = "crate::config::pinned_reads_default")
     )]
     pub pinned_reads: bool,
+    /// the Zether pool's release row; `None`: no pool proof is made on this chain (feature `zether-anon`)
+    #[cfg(feature = "zether-anon")]
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[cfg_attr(feature = "wasm", serde(default))]
+    pub zether_pool: Option<ZetherPoolRelease>,
+}
+
+/// The release data of the Zether pool's proofs (ZAP-0078's Change of 2026-12-09 (b)).
+#[cfg(feature = "zether-anon")]
+#[derive(Debug, Clone)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[cfg_attr(feature = "wasm", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "wasm", serde(deny_unknown_fields))]
+pub struct ZetherPoolRelease {
+    /// where the release's transcript file is, each URL the whole file's own: the first that serves it with the hash below
+    pub transcript: Vec<EndpointConfig>,
+    /// `POOL_TRANSCRIPT_SHA256`, `0x` + 64 hex
+    pub transcript_sha256: String,
 }
 
 /// `ChainProfile::pinned_reads`'s default (a JS chain profile without the field): trusted.

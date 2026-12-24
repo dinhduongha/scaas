@@ -31,6 +31,8 @@ pub use register::{
 };
 #[cfg(feature = "evm")]
 pub use restore::Restore;
+#[cfg(feature = "zether-anon")]
+pub(crate) use review::standalone;
 #[cfg(feature = "evm")]
 pub use review::{PaymentKemAttrs, UnsignedRegistration, UnsignedWrite};
 #[cfg(feature = "evm")]

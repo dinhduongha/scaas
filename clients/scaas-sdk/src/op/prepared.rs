@@ -105,6 +105,8 @@ pub(crate) struct Typed {
     /// a pool entry's one gateway, chosen before the proof or the signature bound its relayer ([`super::pool_door`]); `None`
     /// on every other operation
     pub door: Option<super::pool_door::Door>,
+    /// what a pool entry's row keeps beside it, set by the operation that prepared it; unset on every other
+    pub pool: std::sync::OnceLock<super::pool_door::PoolRow>,
 }
 
 impl Typed {
@@ -551,7 +553,7 @@ pub(crate) struct Reads {
 
 impl Reads {
     /// With the gateway a relayer-bound pool entry is built for ([`super::pool_door::relayers`]).
-    #[cfg_attr(not(test), allow(dead_code))] // the pool's prepares take it (zether-pool L4 Tasks 21 to 23)
+    #[cfg_attr(not(any(test, feature = "zether-anon")), allow(dead_code))]
     pub(crate) fn with_door(mut self, door: super::pool_door::Door) -> Self {
         self.door = Some(door);
         self
@@ -877,6 +879,7 @@ impl Op {
                 quote,
                 gas_variants: std::sync::OnceLock::new(),
                 door,
+                pool: std::sync::OnceLock::new(),
             },
         });
         let mut table = sdk.prepared.lock().unwrap_or_else(PoisonError::into_inner);

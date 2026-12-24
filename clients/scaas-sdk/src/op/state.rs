@@ -103,6 +103,10 @@ pub(crate) struct Row {
     /// that shows no URL. `None` on every other row
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub door: Option<String>,
+    /// what a pool entry prepared by this SDK committed to and what ends it ([`super::pool_door::PoolRow`]); `None` on every
+    /// other row
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pool: Option<super::pool_door::PoolRow>,
 }
 
 impl Row {

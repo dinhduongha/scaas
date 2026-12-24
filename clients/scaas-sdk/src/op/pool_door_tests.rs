@@ -101,11 +101,20 @@ async fn entry_of(
     let mut r = Op::reads(&t.sdk, "local", "zether", &signer, None)
         .await
         .unwrap();
+    let paid = door.as_ref().map(|d| (hex(&d.relayer), d.fee));
     if let Some(d) = door {
         r = r.with_door(d);
     }
     let sig = json!({"keyData": "0x01", "signature": "0x02", "members": []});
-    Op::build(&t.sdk, d, Some((sig, 0x0101)), r, None).unwrap()
+    let p = Op::build(&t.sdk, d, Some((sig, 0x0101)), r, None).unwrap();
+    let kept = pool_door::PoolRow {
+        paid,
+        ends: pool_door::Ends::Ragequit { nf: native(ZERO) },
+        from: (0, 0),
+        until: u64::MAX,
+    };
+    p.t.pool.set(kept).unwrap();
+    p
 }
 
 async fn ragequit(t: &T) -> Arc<Prepared> {
@@ -277,6 +286,7 @@ async fn relayer_bound_entry_posted_to_its_gateway_alone() {
             op: format!("w{i}"),
             entry: entry.into(),
             state: "signed".into(),
+            op_json: json!({"args": {"w": {"relayer": native(ZERO), "fee": "0"}}}),
             ..row.clone()
         };
         state::put(&again, &w).await.unwrap();
@@ -287,7 +297,8 @@ async fn relayer_bound_entry_posted_to_its_gateway_alone() {
     let mut only = t.chain_profile.clone();
     only.gateways.pop();
     let moved = open(t.store.clone(), only, Limits::default()).await;
-    moved.op().resend(row.op.clone(), q).await.unwrap();
+    let r = moved.op().resend(row.op.clone(), q).await;
+    assert_eq!(code(r), "SubmitPathNone", "the person is told");
     assert_eq!(posts(&g), [0, 5], "never to the other");
     assert_eq!(state::row(&moved, &row.op).await.unwrap().state, "sent");
 }
@@ -304,8 +315,12 @@ async fn relayer_bound_entry_names_its_gateway() {
         .await
         .unwrap()
         .remove(0);
+    let q = gateway_quote(
+        &t,
+        &hidden(&t, &native(RECIPIENT), Some(door.clone())).await,
+    )
+    .await;
     let p = hidden(&t, &native(RECIPIENT), None).await;
-    let q = gateway_quote(&t, &p).await;
     refused(&t, &g, p, q.clone(), "Argument").await;
     let p = hidden(&t, &native(OTHER), Some(door.clone())).await;
     refused(&t, &g, p, q.clone(), "Argument").await;
@@ -355,6 +370,8 @@ fn withdraw_path_by_its_statement() {
         };
         let m = t.unwrap().statement.unwrap().to_value()["message"].clone();
         let e = pool_door::pool_entry("zether", entry).unwrap();
+        let fee = m["w"]["fee"].as_str().unwrap().parse().unwrap();
+        let door = |b| Door { fee, ..door(b) };
         let at = |door: Option<&Door>, path: &SubmitPath| {
             pool_door::path_of(e, &m, door, path).map(|d| d.map(|d| d.relayer))
         };
@@ -365,6 +382,10 @@ fn withdraw_path_by_its_statement() {
             "{entry}"
         );
         assert_eq!(code(at(Some(&door(0x22)), &gw)), "Argument", "{entry}");
+        for fee in [fee - 1, fee + 1] {
+            let other = Door { fee, ..door(0x11) };
+            assert_eq!(code(at(Some(&other), &gw)), "Argument", "{entry}: {fee}");
+        }
         assert_eq!(code(at(None, &gw)), "Argument", "{entry}");
         let r = at(Some(&door(0x11)), &own);
         assert_eq!(code(r), "ConfirmationMissing", "{entry}");
@@ -404,9 +425,10 @@ async fn fee0_entry_fans_out_to_the_gateways_that_list_it() {
 async fn ragequit_with_no_listing_gateway() {
     let without = listing(RECIPIENT, json!({}), &["mtxPoolDepositPublic"]);
     let with = listing(RECIPIENT, json!({}), &["mtxPoolRagequit"]);
-    let (t, g) = door_setup(&[without.clone(), without]).await;
+    let (t, g) = door_setup(&[with.clone(), without.clone()]).await;
     let p = ragequit(&t).await;
     let q = gateway_quote(&t, &p).await;
+    announce(&g[0], &without);
     refused(&t, &g, p, q.clone(), "SubmitPathNone").await;
     let own = SubmitQuote {
         path: SubmitPath::SelfRelay { payer: payer(&t) },
@@ -575,4 +597,179 @@ async fn standalone_registry_write_has_no_gateway_route() {
         );
         assert_eq!(posts(std::slice::from_ref(&g)), [0], "{entry}: no post");
     }
+}
+
+/// The plan's quote rule of 2026-12-22: a pool entry's quote names where its post goes and no other: the one gateway a bound
+/// entry was built for, of two eligible, with no request; a ragequit's listing gateway; an operation outside the pool keeps
+/// the whole list.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_quote_names_its_gateways() {
+    let min = json!({"deposit_hidden": "0"});
+    let (t, g) = door_setup(&[
+        listing(ZERO, min.clone(), &[]),
+        listing(ZERO, min, &["mtxPoolRagequit"]),
+    ])
+    .await;
+    let e = Priced::DepositHidden {
+        confidential_fee: 0,
+    };
+    let doors = pool_door::relayers(&t.sdk, "local", &token(), e)
+        .await
+        .unwrap();
+    let asked = |g: &[Fake]| -> usize { g.iter().map(|f| f.lock().unwrap().gateway_gets).sum() };
+    for (i, d) in doors.into_iter().enumerate() {
+        let p = hidden(&t, &native(ZERO), Some(d)).await;
+        let before = asked(&g);
+        assert_eq!(gateway_quote(&t, &p).await.gateways, [i as u32]);
+        assert_eq!(asked(&g), before, "no announce read for the quote");
+    }
+    let p = ragequit(&t).await;
+    assert_eq!(gateway_quote(&t, &p).await.gateways, [1]);
+    let p = Op::prepare(&t.sdk, cancel(&t, "token", TOKEN, "5", "0"))
+        .await
+        .unwrap();
+    assert_eq!(gateway_quote(&t, &p).await.gateways, [0, 1], "control");
+}
+
+/// A fee-0 entry no gateway lists is refused at the quote, before any review; listed, it is quoted.
+#[tokio::test(flavor = "multi_thread")]
+async fn unlisted_ragequit_refused_at_the_quote() {
+    let (t, g) = door_setup(&[listing(RECIPIENT, json!({}), &["mtxPoolDepositPublic"])]).await;
+    let p = ragequit(&t).await;
+    let q = t.sdk.op().quote(p.clone(), SubmitPath::Gateway).await;
+    assert_eq!(code(q), "SubmitPathNone");
+    assert_eq!(posts(&g), [0]);
+    announce(&g[0], &listing(RECIPIENT, json!({}), &["mtxPoolRagequit"]));
+    assert_eq!(gateway_quote(&t, &p).await.gateways, [0], "control");
+}
+
+/// The announces are read side by side: two gateways that answer nothing until both were asked delay no post to a third;
+/// read in turn, the first would hold the quote for its whole bound. Every gateway silent: refused.
+#[tokio::test(flavor = "multi_thread")]
+async fn hanging_gateway_delays_no_post() {
+    let both = Arc::new(tokio::sync::Barrier::new(2));
+    let mut urls = vec![];
+    for _ in 0..2 {
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        urls.push(endpoint(&format!("http://{}", l.local_addr().unwrap())));
+        let both = both.clone();
+        tokio::spawn(async move {
+            while let Ok((c, _)) = l.accept().await {
+                let both = both.clone();
+                tokio::spawn(async move {
+                    both.wait().await;
+                    drop(c);
+                });
+            }
+        });
+    }
+    let g = fake();
+    announce(&g, &listing(RECIPIENT, json!({}), &["mtxPoolRagequit"]));
+    let mut list = urls.clone();
+    list.push(endpoint(&serve(g.clone()).await));
+    let bound = Duration::from_secs(20);
+    let t = setup(0, |p, _| p.gateways = list).await;
+    let p = ragequit(&t).await;
+    let row = tokio::time::timeout(bound, sent(&t, &p)).await.unwrap();
+    assert_eq!(row.detail, "Queued");
+    assert_eq!(posts(&[g]), [1]);
+    let t = setup(0, |p, _| p.gateways = urls).await;
+    let p = ragequit(&t).await;
+    let op = t.sdk.op();
+    let q = tokio::time::timeout(bound, op.quote(p, SubmitPath::Gateway)).await;
+    assert_ne!(code(q.unwrap()), "Ok", "every gateway silent");
+}
+
+/// The three relayer-bound entries posted once each to a gateway that pays `RECIPIENT` for 5 at a minimum of 2, their rows
+/// in the store.
+async fn posted_at_five() -> (T, Vec<Fake>, Vec<state::Row>, SubmitQuote) {
+    let (t, g) = door_setup(&[asks(RECIPIENT, "2")]).await;
+    let e = Priced::DepositHidden {
+        confidential_fee: 5,
+    };
+    let door = pool_door::relayers(&t.sdk, "local", &token(), e).await;
+    let p = hidden(&t, &native(RECIPIENT), Some(door.unwrap().remove(0))).await;
+    let q = gateway_quote(&t, &p).await;
+    let row = sent(&t, &p).await;
+    let mut rows = vec![row.clone()];
+    for entry in ["mtxPoolWithdraw", "mtxPoolWithdrawHidden"] {
+        let w = state::Row {
+            op: entry.into(),
+            entry: entry.into(),
+            state: "signed".into(),
+            op_json: json!({"args": {"w": {"relayer": native(RECIPIENT), "fee": "5"}}}),
+            ..row.clone()
+        };
+        state::put(&t.sdk, &w).await.unwrap();
+        crate::op::submit::send(&t.sdk, w).await;
+        rows.push(state::row(&t.sdk, entry).await.unwrap());
+    }
+    assert_eq!(posts(&g), [3]);
+    (t, g, rows, q)
+}
+
+fn asks(relayer: &str, m: &str) -> Value {
+    let of = json!({"deposit_hidden": m, "withdraw": m, "withdraw_hidden": m});
+    listing(relayer, of, &[])
+}
+
+/// `#door-fee-and-relayer` (2), (3): a minimum at or below the committed fee, lowered or raised since, posts the same bytes; one
+/// above it, or another payee, posts nothing, keeps the row and says why. (4): neither ends a posted operation.
+#[tokio::test(flavor = "multi_thread")]
+async fn announce_since_the_confirmation() {
+    let (t, g, rows, q) = posted_at_five().await;
+    for (relayer, min, goes) in [
+        (RECIPIENT, "5", true),
+        (RECIPIENT, "0", true),
+        (RECIPIENT, "6", false),
+        (OTHER, "2", false),
+    ] {
+        announce(&g[0], &asks(relayer, min));
+        for row in &rows {
+            let before = posts(&g)[0];
+            let r = t.sdk.op().resend(row.op.clone(), q.clone()).await;
+            let want = if goes { "Ok" } else { "SubmitPathNone" };
+            assert_eq!(code(r), want, "{} at {relayer} {min}", row.entry);
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            assert_eq!(posts(&g)[0], before + usize::from(goes), "{}", row.entry);
+            let kept = state::row(&t.sdk, &row.op).await.unwrap();
+            assert_eq!(kept.op_json, row.op_json, "the same bytes");
+            // announce_changed_after_the_post_ends_nothing
+            let s = t.sdk.op().state(row.op.clone()).await.unwrap();
+            assert!(
+                matches!(s, OpState::InFlight { .. }),
+                "{}: {s:?}",
+                row.entry
+            );
+        }
+    }
+}
+
+/// `#door-fee-and-relayer` (2): what is posted is compared with the confirmed payee and fee, never the inputs kept beside it:
+/// a job that names another posts nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn entry_fee_and_relayer_compared_at_the_post() {
+    let (t, g, rows, q) = posted_at_five().await;
+    let at = posts(&g);
+    for row in &rows {
+        let of = match row.entry.as_str() {
+            "mtxPoolDepositHidden" => vec![(
+                "/args/statement/transfer/beneficiaryUA",
+                json!(native(OTHER)),
+            )],
+            _ => vec![
+                ("/args/w/relayer", json!(native(OTHER))),
+                ("/args/w/fee", json!("4")),
+                ("/args/w/fee", json!("6")),
+            ],
+        };
+        for (path, v) in of {
+            let mut bad = state::row(&t.sdk, &row.op).await.unwrap();
+            *bad.op_json.pointer_mut(path).unwrap() = v;
+            state::put(&t.sdk, &bad).await.unwrap();
+            let r = t.sdk.op().resend(row.op.clone(), q.clone()).await;
+            assert_eq!(code(r), "Argument", "{} {path}", row.entry);
+        }
+    }
+    assert_eq!(posts(&g), at, "zero posts");
 }

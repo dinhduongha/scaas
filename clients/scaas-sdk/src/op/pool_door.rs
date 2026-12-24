@@ -8,6 +8,8 @@
 //! A relayer-bound entry (either withdraw, a hidden deposit) goes to the one gateway it was built for, on every send of its
 //! row, never to another, at a zero fee too. A fee-0 entry (a public deposit, a ragequit, an ASP root) goes to every gateway
 //! that lists it for the token; none: `SubmitPathNone`. Zether ≠ PQZ: the other design's entries are not read here. UNAUDITED.
+// only the pool's own calls build for a gateway; without them the generic rows still pass by
+#![cfg_attr(not(feature = "zether-anon"), allow(dead_code))]
 use super::prepared::Prepared;
 use super::state::Row;
 use super::{unhex, SubmitPath};
@@ -62,6 +64,41 @@ pub(crate) struct Door {
     pub relayer: [u8; 32],
     pub fee: u64,
 }
+
+/// What the row of a pool entry keeps beside its bytes: the payee and the fee the person confirmed (`None`: a fee-0 entry),
+/// and what ends it on the chain.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PoolRow {
+    /// the relayer's native id (`0x` + 64 hex) and its fee
+    pub paid: Option<(String, u64)>,
+    pub ends: Ends,
+    /// the count of deposit records and of spend records at the final block of the prepare: nothing of this entry is below
+    pub from: (u64, u64),
+    /// the last block the entry may land in
+    pub until: u64,
+}
+
+/// What the chain's state says of an entry (ZAP-0077 "When an operation ends").
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) enum Ends {
+    /// the label's record with this build's leaf; `counter`: the depositor's `sendCounter` (`hidden`) or `poolNonce` it was
+    /// built at
+    Deposit {
+        ua: String,
+        label: String,
+        leaf: String,
+        hidden: bool,
+        counter: u64,
+    },
+    /// the nullifier's record
+    Ragequit { nf: String },
+    /// the ASP ring's slot of `seq`
+    AspRoot { root: String, seq: u64 },
+}
+
+/// The posts the ASP ring holds (ZAP-0026).
+pub(crate) const ASP_RING: u64 = 30;
 
 /// The fee `e` pays at a gateway that announces `t`; `None`: this gateway is no path for it. A withdraw pays its own entry's
 /// minimum, and with no fee recipient there only a zero one is taken (ZAP-0089). A hidden deposit pays the token's
@@ -140,14 +177,38 @@ async fn fee0_gateways(
     Ok(out)
 }
 
-/// The payee the signed (or proved) message `m` binds.
-fn bound_relayer(e: PoolEntry, m: &Value) -> Option<[u8; 32]> {
-    let at = match e {
-        PoolEntry::Withdraw => "/w/relayer",
-        PoolEntry::DepositHidden => "/statement/transfer/beneficiaryUA",
+/// The payee the entry `m` binds, a signed (or proved) message or a posted job, and the fee where the entry names it: a
+/// hidden deposit names none, it pays the token's `confidentialFee` to a payee and nothing to a zero one (CTR-ZTH-0005).
+fn bound(e: PoolEntry, m: &Value) -> Option<([u8; 32], Option<u64>)> {
+    let m = m.get("args").unwrap_or(m);
+    let (payee, fee) = match e {
+        PoolEntry::Withdraw => (
+            m.pointer("/w/relayer")?,
+            Some(super::dec(m.pointer("/w/fee")?).ok()?),
+        ),
+        PoolEntry::DepositHidden => (m.pointer("/statement/transfer/beneficiaryUA")?, None),
         PoolEntry::Fee0 => return None,
     };
-    unhex(m.pointer(at)?.as_str()?).ok()?.try_into().ok()
+    let payee: [u8; 32] = unhex(payee.as_str()?).ok()?.try_into().ok()?;
+    let fee = match fee {
+        Some(f) => Some(u64::try_from(f).ok()?),
+        None => (payee == [0; 32]).then_some(0),
+    };
+    Some((payee, fee))
+}
+
+/// Whether what `m` binds is the payee and the fee the person confirmed (`#door-fee-and-relayer`).
+fn as_confirmed(e: PoolEntry, m: &Value, relayer: [u8; 32], fee: u64) -> bool {
+    bound(e, m).is_some_and(|(r, f)| r == relayer && f.is_none_or(|f| f == fee))
+}
+
+/// The least the entry `entry` pays at a gateway that announces `t`.
+fn minimum(entry: &str, t: &ZetherPoolToken) -> Option<u64> {
+    match entry {
+        "mtxPoolDepositHidden" => t.fee_min.deposit_hidden,
+        "mtxPoolWithdrawHidden" => t.fee_min.withdraw_hidden,
+        _ => t.fee_min.withdraw,
+    }
 }
 
 /// The rule of a pool entry's path, read from the signed (or proved) message `m` alone: the gateway a relayer-bound entry was
@@ -169,7 +230,7 @@ pub(super) fn path_of<'a>(
         return Ok(None);
     }
     let door = door.ok_or(SdkError::Argument)?;
-    if bound_relayer(e, m) != Some(door.relayer) {
+    if !as_confirmed(e, m, door.relayer, door.fee) {
         return Err(SdkError::Argument);
     }
     Ok(Some(door))
@@ -190,7 +251,8 @@ pub(crate) async fn admit(
     };
     match path_of(e, &p.t.message, p.t.door.as_ref(), path)? {
         Some(door) => {
-            gateway_of(sdk, &chain, &door.source).await?;
+            let (token, paid) = (p.t.entry_contract(), (door.relayer, door.fee));
+            gateway_of(sdk, &chain, &door.source, &token, &entry, paid).await?;
             Ok(Some(door.source.clone()))
         }
         None => {
@@ -198,6 +260,21 @@ pub(crate) async fn admit(
             Ok(None)
         }
     }
+}
+
+/// Where the post of the pool operation `p` will go, for its quote (`submit` decides again by its own read): a relayer-bound
+/// entry's one gateway, no request made; a fee-0 entry's, those that list it now. `None`: no pool entry. The errors are
+/// [`admit`]'s.
+pub(super) async fn quoted(sdk: &Sdk, p: &Prepared) -> Result<Option<Vec<u32>>, SdkError> {
+    let (chain, entry) = (p.chain(), p.entry());
+    let Some(e) = pool_entry(p.t.kind, &entry) else {
+        return Ok(None);
+    };
+    let at = path_of(e, &p.t.message, p.t.door.as_ref(), &SubmitPath::Gateway)?;
+    Ok(Some(match at {
+        Some(door) => vec![position(sdk, &chain, &door.source)?],
+        None => fee0_gateways(sdk, &chain, &p.t.entry_contract(), &entry).await?,
+    }))
 }
 
 /// The index in `chain`'s list of the gateway `source`. `SubmitPathNone`: it left the list.
@@ -209,10 +286,26 @@ fn position(sdk: &Sdk, chain: &str, source: &str) -> Result<u32, SdkError> {
         .ok_or(SdkError::SubmitPathNone)
 }
 
-/// [`position`] of a gateway that announces the chain profile's chain now.
-async fn gateway_of(sdk: &Sdk, chain: &str, source: &str) -> Result<u32, SdkError> {
+/// [`position`] of a gateway that announces the chain profile's chain now and still takes `entry` on `token` at what it
+/// commits to: `SubmitPathNone` when its relayer there is another or its minimum is above the committed fee. A minimum at
+/// or below that fee, lowered or raised, stops nothing: the same bytes go.
+async fn gateway_of(
+    sdk: &Sdk,
+    chain: &str,
+    source: &str,
+    token: &[u8; 20],
+    entry: &str,
+    (relayer, fee): ([u8; 32], u64),
+) -> Result<u32, SdkError> {
     let i = position(sdk, chain, source)?;
-    announces(sdk, chain, Some(i)).await?;
+    let said = announces(sdk, chain, Some(i)).await?;
+    let t = said
+        .iter()
+        .find_map(|(_, c)| zether_pool_token(c, token).ok().flatten())
+        .ok_or(SdkError::SubmitPathNone)?;
+    if t.relayer != relayer || minimum(entry, &t).is_none_or(|m| m > fee) {
+        return Err(SdkError::SubmitPathNone);
+    }
     Ok(i)
 }
 
@@ -225,8 +318,31 @@ async fn gateways_of(sdk: &Sdk, row: &Row, e: PoolEntry) -> Result<Vec<u32>, Sdk
         }
         _ => {
             let source = row.door.as_deref().ok_or(SdkError::Internal)?;
-            Ok(vec![gateway_of(sdk, &row.chain, source).await?])
+            let (relayer, fee) = confirmed(row, e)?;
+            let token = super::addr20(&row.contract)?;
+            let i = gateway_of(sdk, &row.chain, source, &token, &row.entry, (relayer, fee)).await?;
+            Ok(vec![i])
         }
+    }
+}
+
+/// The payee and the fee the row `row` was confirmed at, once the job it posts binds them. `Argument`: it binds others.
+fn confirmed(row: &Row, e: PoolEntry) -> Result<([u8; 32], u64), SdkError> {
+    let paid = row.pool.as_ref().and_then(|p| p.paid.as_ref());
+    let (relayer, fee) = paid.ok_or(SdkError::Internal)?;
+    let relayer = unhex(relayer)?.try_into().map_err(|_| SdkError::Internal)?;
+    if !as_confirmed(e, &row.op_json, relayer, *fee) {
+        return Err(SdkError::Argument);
+    }
+    Ok((relayer, *fee))
+}
+
+/// A `resend`'s question before the row is touched: its gateways take it now. The errors are the post's own, so the person is
+/// told why the bytes stay here.
+pub(super) async fn resendable(sdk: &Sdk, row: &Row) -> Result<(), SdkError> {
+    match pool_entry(&row.kind, &row.entry) {
+        Some(e) => gateways_of(sdk, row, e).await.map(drop),
+        None => Ok(()),
     }
 }
 
@@ -264,13 +380,18 @@ pub(crate) async fn status(
     let e = pool_entry(&row.kind, &row.entry).ok_or(SdkError::Argument)?;
     let c = client(sdk, &row.chain)?;
     let mut out = vec![];
-    if let (true, Some(source)) = (e != PoolEntry::Fee0, row.door.as_deref()) {
-        let i = position(sdk, &row.chain, source)?;
-        if announces(sdk, &row.chain, Some(i)).await.is_err() {
-            return Ok(vec![(i, None)]);
+    let of = match (e != PoolEntry::Fee0, row.door.as_deref()) {
+        // whatever it announces for the entry now: the job is there already
+        (true, Some(source)) => {
+            let i = position(sdk, &row.chain, source)?;
+            if announces(sdk, &row.chain, Some(i)).await.is_err() {
+                return Ok(vec![(i, None)]);
+            }
+            vec![i]
         }
-    }
-    for i in gateways_of(sdk, row, e).await? {
+        _ => gateways_of(sdk, row, e).await?,
+    };
+    for i in of {
         let s = c.intent_at(i as usize, &row.digest).await;
         out.push((i, s.ok().flatten()));
     }

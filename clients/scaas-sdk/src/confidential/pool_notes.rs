@@ -38,8 +38,8 @@ use super::pool_scan::{
     Roots, Span,
 };
 use super::pool_store::{
-    commit, get, kept_pages, labels, labels_item, lines_digest, put, stored, Checkpoint, Commit,
-    Kept, Name, Scope, Shelf, Stored,
+    commit, get, kept_pages, labels, labels_item, lines_digest, replace, stored, Checkpoint,
+    Commit, Kept, Name, Scope, Shelf, Stored,
 };
 use crate::vault::OpenSeed;
 use crate::{Sdk, SdkError};
@@ -90,21 +90,23 @@ impl Tier {
 const PAID_RECORD: u8 = 2;
 
 /// What a payer keeps of a payment to another owner (ZAP-0078 "Kept": each paid payment request with the payee's `kemPk`),
-/// sealed under the payment's position `paid-<leaf>` once it lands: the request as paid, the hash of its key kept with the
-/// payment, and where `ua-rs` takes the opening from (`poolResend`'s `from`: the deposit's or the change's public inputs;
-/// no `ρ`, no key).
+/// sealed at the prepare under the deposit's label (`paid-<label>`: one entry a build, the one that landed is the one whose
+/// opening is the leaf's) or, an in-pool transfer's, under its position (`paid-<leaf>`): the request as paid, the hash of
+/// its key kept with the payment, and where `ua-rs` takes the opening from (`poolResend`'s `from`: the deposit's or the
+/// change's public inputs; no `ρ`, no key).
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
 #[serde(deny_unknown_fields)]
-struct Paid {
-    request: Value,
-    kem_pk_hash: String,
-    from: Value,
+pub(super) struct Paid {
+    pub request: Value,
+    pub kem_pk_hash: String,
+    pub from: Value,
 }
 
-fn paid_name(leaf: u64) -> Name {
+/// `of`: a label's hex digits or a position.
+fn paid_name(of: &str) -> Name {
     Name::Record {
         kind: PAID_RECORD,
-        key: format!("paid-{leaf}"),
+        key: format!("paid-{of}"),
     }
 }
 
@@ -112,7 +114,7 @@ fn paid_name(leaf: u64) -> Name {
 #[derive(Clone, Copy)]
 enum Ask<'a> {
     Import(&'a Value),
-    Resend { at: u64, paid: &'a Paid },
+    Resend { at: u64, paid: &'a [Paid] },
 }
 
 /// What came of it.
@@ -345,7 +347,11 @@ fn line_name(tier: Tier, root: u64) -> Name {
     }
 }
 
-fn seal<H: Door, T: serde::Serialize>(h: &H, kind: u8, l: &T) -> Result<String, SdkError> {
+pub(super) fn seal<H: Door, T: serde::Serialize>(
+    h: &H,
+    kind: u8,
+    l: &T,
+) -> Result<String, SdkError> {
     let plain = super::pool::json_bytes(l)?;
     let r = on_handle(
         h,
@@ -358,7 +364,7 @@ fn seal<H: Door, T: serde::Serialize>(h: &H, kind: u8, l: &T) -> Result<String, 
         .to_owned())
 }
 
-fn open<H: Door, T: serde::de::DeserializeOwned>(
+pub(super) fn open<H: Door, T: serde::de::DeserializeOwned>(
     h: &H,
     kind: u8,
     sealed: &str,
@@ -1007,22 +1013,29 @@ pub(crate) async fn import_opening(
     import_on(sdk, r, &spending(sdk, r, &set, &h, key)?, opening).await
 }
 
-/// Keeps the payment `paid` that landed at the leaf `at` for its resend.
-// written when a deposit for another owner or an in-pool transfer lands (Tasks 20 to 23)
-#[cfg_attr(not(test), allow(dead_code))]
-async fn keep_paid(
-    sdk: &Sdk,
-    r: &ZetherAnonScanRequest,
-    at: u64,
-    paid: &Paid,
+/// Keeps the payment `paid` of a build of the deposit `label` for its resend, beside those of the label's other builds.
+pub(super) async fn keep_paid(
+    h: &ZetherPoolSpend,
+    shelf: &Shelf<'_>,
+    label: &str,
+    paid: Paid,
 ) -> Result<(), SdkError> {
-    let (set, h, _) = own(sdk, r)?;
-    let shelf = Shelf::of(sdk, &r.seed, &set, &scope_of(sdk, r)?.0)?;
-    put(&shelf, &paid_name(at), &seal(&h, PAID_RECORD, paid)?).await
+    let name = paid_name(label.trim_start_matches("0x"));
+    replace(shelf, &name, |was| {
+        let mut all: Vec<Paid> = match was {
+            Some(s) => open(h, PAID_RECORD, s)?,
+            None => vec![],
+        };
+        if !all.contains(&paid) {
+            all.push(paid.clone());
+        }
+        Ok((seal(h, PAID_RECORD, &all)?, ()))
+    })
+    .await
 }
 
-/// ZAP-0077's `zether_anon_resend_opening` on the spend handle: the payment at the leaf `at`, by the request kept with it
-/// and never one read again, its opening rebuilt and matched to the canonical leaf in a scan's read; the resend's text.
+/// ZAP-0077's `zether_anon_resend_opening` on the spend handle: the payment at the leaf `at`, by the requests kept with it
+/// (its label's, as the last scan has it) and never one read again, its opening rebuilt and matched to the canonical leaf in a scan's read; the resend's text.
 /// `Argument`: no payment kept there, or one whose opening is not that leaf's (an attempt that did not land).
 pub(crate) async fn resend_opening(
     sdk: &Sdk,
@@ -1031,8 +1044,18 @@ pub(crate) async fn resend_opening(
 ) -> Result<String, SdkError> {
     let (set, h, key) = own(sdk, r)?;
     let on = spending(sdk, r, &set, &h, key)?;
-    let sealed = get(&on.at, &paid_name(at)).await?;
-    let paid: Paid = open(&h, PAID_RECORD, &sealed.ok_or(SdkError::Argument)?)?;
+    let of = notes_on(sdk, r, &on).await?.notes;
+    let label = of.iter().find(|n| n.root == at).map(|n| n.label.as_str());
+    let mut paid: Vec<Paid> = vec![];
+    for key in [Some(at.to_string().as_str()), label].into_iter().flatten() {
+        let name = paid_name(key.trim_start_matches("0x"));
+        if let Some(sealed) = get(&on.at, &name).await? {
+            paid.extend(open::<_, Vec<Paid>>(&h, PAID_RECORD, &sealed)?);
+        }
+    }
+    if paid.is_empty() {
+        return Err(SdkError::Argument);
+    }
     let ask = Ask::Resend { at, paid: &paid };
     match read(sdk, r, &on, Some(ask)).await?.1 {
         Got::Resent(v) => Ok(v.to_string()),
@@ -1125,10 +1148,18 @@ fn view<'a>(
     })
 }
 
+/// Where the view handle `h` keeps `r`'s items, and the record type of its lines.
+pub(super) fn view_shelf<'a>(
+    sdk: &'a Sdk,
+    r: &ZetherAnonScanRequest,
+    h: &'a ZetherPoolViewHandle,
+) -> Result<(Shelf<'a>, u8), SdkError> {
+    let on = view(sdk, r, h, None)?;
+    Ok((on.at, on.tier.kind()))
+}
+
 /// [`scan`] on an imported view handle (ZAP-0078 "Scans by tier"), its items kept in the store of `r.seed`: the same reads,
 /// the full tier's lines shown as watched, the incoming tier's notes as received.
-// the import that names a handle to a caller is Task 16's, and the registry read of `y`
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) async fn scan_view(
     sdk: &Sdk,
     r: &ZetherAnonScanRequest,
@@ -1139,7 +1170,6 @@ pub(crate) async fn scan_view(
 }
 
 /// [`import_opening`] on an imported view handle, which keeps the import as its scan keeps its notes.
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) async fn import_view(
     sdk: &Sdk,
     r: &ZetherAnonScanRequest,
@@ -1151,7 +1181,6 @@ pub(crate) async fn import_view(
 }
 
 /// [`notes`] on an imported view handle.
-#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) async fn notes_view(
     sdk: &Sdk,
     r: &ZetherAnonScanRequest,
@@ -1532,14 +1561,19 @@ async fn attempt<H: Door>(
             }
             Some(Ask::Resend { at, paid }) => {
                 let page = leaf_page(&kept, &p, at).ok_or(SdkError::Internal)?;
-                outcome = Got::Resent(resend(
-                    *h,
-                    (&paid.request, &paid.kem_pk_hash, &paid.from),
-                    at,
-                    p.creator,
-                    p.next_index,
-                    page,
-                )?);
+                let one = |p1: &Paid| {
+                    let kept = (&p1.request, p1.kem_pk_hash.as_str(), &p1.from);
+                    resend(*h, kept, at, p.creator, p.next_index, page)
+                };
+                // the build that landed; none: the last one's refusal
+                let mut out = Err(SdkError::Argument);
+                for p1 in paid {
+                    out = one(p1);
+                    if out.is_ok() {
+                        break;
+                    }
+                }
+                outcome = Got::Resent(out?);
             }
             None => {}
         }
@@ -1819,6 +1853,35 @@ async fn asp_lists(
         }
     }
     Ok((held, refused))
+}
+
+/// The highest `k` a scanned note of the version `version` used, 0 for none (ZAP-0053's gap rule; ZAP-0077): from the lines
+/// the last scan of `r` kept, whatever its checkpoint's age.
+pub(super) async fn scanned_k<H: Door>(
+    h: &H,
+    at: &Shelf<'_>,
+    tier: u8,
+    version: u64,
+) -> Result<u32, SdkError> {
+    let mut top = 0;
+    let of = stored(at).await?;
+    for n in of.names()? {
+        if !matches!(&n, Name::Record { kind, key } if *kind == tier && key.starts_with("line-")) {
+            continue;
+        }
+        let l: Line = open(h, tier, &of.get(&n).await?.ok_or(SdkError::VaultFormat)?)?;
+        if fld(&l.line, "outcome")
+            .get("received")
+            .and_then(Value::as_u64)
+            == Some(version)
+        {
+            let k = fld(&l.line, "k")
+                .as_u64()
+                .and_then(|k| u32::try_from(k).ok());
+            top = top.max(k.unwrap_or(0));
+        }
+    }
+    Ok(top)
 }
 
 /// The page of the read's leaves that holds `at` (a kept one below the checkpoint), with its first position.

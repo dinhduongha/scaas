@@ -366,6 +366,9 @@ pub struct Sdk {
     /// when the set's seed locks
     #[cfg(feature = "zether-anon")]
     pub(crate) pool_session: Mutex<confidential::pool_store::Session>,
+    /// the receive calls confirmed in this process, by group id (ZAP-0078's Change of 2026-12-22): never written
+    #[cfg(feature = "zether-anon")]
+    pub(crate) receives: Mutex<std::collections::BTreeSet<String>>,
     /// the store of the keystore and of `sdk.state` (spec §6.9)
     #[allow(dead_code)]
     pub(crate) store: Arc<dyn vault::SecureStore>,
@@ -770,6 +773,8 @@ impl Sdk {
             hidden: Mutex::new(HashMap::new()),
             #[cfg(feature = "zether-anon")]
             pool_session: Mutex::default(),
+            #[cfg(feature = "zether-anon")]
+            receives: Mutex::default(),
             store: config.store,
             #[cfg(feature = "evm")]
             prepared: Mutex::new(HashMap::new()),

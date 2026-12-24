@@ -739,6 +739,7 @@ fn row_of(p: &SorobanPrepared, c: &Checked, id: &str, path: &str, state: &str) -
         fact: None,
         verdict: None,
         door: None,
+        pool: None,
         basis: None,
     }
 }
@@ -1492,6 +1493,7 @@ impl Wallet {
                     fact: None,
                     verdict: None,
                     door: None,
+                    pool: None,
                     basis: None,
                 };
                 state::put(&sdk, &row).await?;

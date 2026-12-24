@@ -19,6 +19,9 @@ pub mod pool_custody;
 /// Zether anonymity L4 Task 12: the payment KEM versions dedicated to a token
 #[cfg(feature = "zether-anon")]
 pub mod pool_dedications;
+/// Zether anonymity L4 Tasks 20, 21: the deposits
+#[cfg(feature = "zether-anon")]
+pub mod pool_deposit;
 /// Zether anonymity L4 Task 17: the gas rows of the pool's entries
 #[cfg(feature = "zether-anon")]
 pub(crate) mod pool_gas;
@@ -28,9 +31,18 @@ pub mod pool_notes;
 /// Zether anonymity L4 Task 4: the pool's reads
 #[cfg(feature = "zether-anon")]
 pub(crate) mod pool_read;
+/// Zether anonymity L4 Tasks 11, 13, 14: payment KEM versions, payment requests, the published request
+#[cfg(feature = "zether-anon")]
+pub mod pool_receive;
 /// Zether anonymity L4 Task 6: one scan of a final read's pages (Task 7's scan builds on it)
 #[cfg(feature = "zether-anon")]
 pub(crate) mod pool_scan;
+/// Zether anonymity L4 Task 19: the reference string
+#[cfg(feature = "zether-anon")]
+pub mod pool_srs;
+/// Zether anonymity L4 Task 16: view keys
+#[cfg(feature = "zether-anon")]
+pub mod pool_view;
 #[cfg(feature = "zether-anon")]
 pub use pool_notes::{
     ZetherAnonAmount, ZetherAnonAspLists, ZetherAnonCredit, ZetherAnonExit, ZetherAnonNote,

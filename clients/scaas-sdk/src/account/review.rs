@@ -194,6 +194,93 @@ fn record_of(k: &PaymentKemKey) -> PaymentKemRecord {
     }
 }
 
+/// A standalone payment KEM record of a UA of kind `kind` as the receive calls publish it (ZAP-0077; `pool_receive`).
+#[cfg(feature = "zether-anon")]
+pub(crate) mod standalone {
+    use super::*;
+    use crate::account::register::{keep_signed, shape_by};
+    use crate::account::RegistryWrite;
+
+    /// `setPaymentKemKey`'s arguments of `r`, its signature `sig`.
+    pub(crate) fn kem_args(r: &PaymentKemRecord, sig: &str) -> Result<Value, SdkError> {
+        let (ek, x) = r
+            .kem_pk
+            .get(1..)
+            .and_then(|k| k.split_last_chunk::<32>())
+            .ok_or(SdkError::Internal)?;
+        Ok(
+            json!({"ua": hex(&r.ua), "family": r.family, "version": r.version.to_string(),
+            "kem": {"scheme": r.kem_pk.first(), "mlkemEk": hex(ek), "x25519": hex(x)}, "sig": sig_of(sig)}),
+        )
+    }
+
+    /// A single key's signature as `UASig`.
+    pub(crate) fn sig_of(sig: &str) -> Value {
+        json!({"keyData": "0x", "signature": sig, "members": []})
+    }
+
+    /// The longest signature of a key of `kind`, zeros: what stands in an unsigned write.
+    pub(crate) fn blank(kind: u16) -> Result<String, SdkError> {
+        let len = scaas_ua::verify::signature_len(kind).ok_or(SdkError::Argument)?;
+        Ok(hex(&vec![0; len]))
+    }
+
+    /// `signer`'s signature of the UA's own payment KEM record `r`, whose key the open set `seed` derives.
+    pub(crate) async fn sign_kem(
+        sdk: &Sdk,
+        signer: &Key,
+        seed: &str,
+        r: &PaymentKemRecord,
+    ) -> Result<Vec<u8>, SdkError> {
+        let own = || -> Result<PaymentKemKey, SdkError> {
+            let s = crate::confidential::pool::open_set(sdk, seed)?;
+            Ok(s.wallet.payment_kem_key(r.ua, r.family, r.version)?)
+        };
+        match signer {
+            Key::Ua(_, k) => Ok(k.sign_payment_kem_record(&own()?, &shown(r))?),
+            Key::Zether(_, z) => z.sign_payment_kem_record(&own()?, &shown(r)),
+            Key::External(row, _) => {
+                let d = scaas_ua::ua_portable::payment_kem_record_digest(
+                    &r.ua, r.family, r.version, &r.kem_pk,
+                )
+                .map_err(|_| SdkError::Argument)?;
+                external(sdk, row, d).await
+            }
+            Key::Native(..) => Err(SdkError::Argument),
+        }
+    }
+
+    /// The stored key row's signature of a payment record's digest `d`.
+    pub(crate) async fn external(
+        sdk: &Sdk,
+        row: &crate::op::external::ExternalRow,
+        d: [u8; 32],
+    ) -> Result<Vec<u8>, SdkError> {
+        let purpose = scaas_ua::ua_portable::purpose_payment_kem();
+        let answer = crate::op::external::answer(sdk, row, &purpose, &d).await?;
+        let device = scaas_ua::wallet::ExternalKey::new(row.key_ref(), move |_| Ok(answer.clone()));
+        Ok(scaas_ua::wallet::ua_sig(&device, None, &purpose, &d)?.signature)
+    }
+
+    /// The write `entry` of the UA `ua` of kind `kind`, held: its signature is in no request before its send.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) async fn held(
+        sdk: &Sdk,
+        chain: &str,
+        entry: &str,
+        (ua, kind): ([u8; 32], u16),
+        args: &Value,
+        payer: &KeyRef,
+        landed: Landed,
+    ) -> Result<Arc<RegistryWrite>, SdkError> {
+        let with = (
+            shape_by(entry, args, Some(kind)),
+            blanks(entry, args, kind)?,
+        );
+        keep_signed(sdk, chain, entry, ua, args, payer, landed, with).await
+    }
+}
+
 fn shown(r: &PaymentKemRecord) -> KemVersionShown {
     KemVersionShown {
         family: r.family,
@@ -499,8 +586,10 @@ pub(super) type Blanks = Vec<(String, usize)>;
 /// `msig.rs`). None: a write without one (the version-0 `setKemKey`'s empty one included).
 pub(super) fn blanks(entry: &str, args: &Value, kind: u16) -> Result<Blanks, SdkError> {
     let rotates = || args.get("version").and_then(Value::as_u64) != Some(0);
-    if !(matches!(entry, "register" | "registerWebAuthn" | "setPaymentKemKey")
-        || entry == "setKemKey" && rotates())
+    if !(matches!(
+        entry,
+        "register" | "registerWebAuthn" | "setPaymentKemKey" | "setPaymentRequest"
+    ) || entry == "setKemKey" && rotates())
     {
         return Ok(vec![]);
     }

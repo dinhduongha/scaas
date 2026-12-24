@@ -205,6 +205,15 @@ impl NodeClient {
             .await
     }
 
+    /// [`Self::gateway_at`] of each gateway of `at`, side by side: one that never answers costs one request's bound, not one a
+    /// gateway.
+    pub async fn gateways_at(&self, at: &[usize]) -> Vec<(usize, Result<Value, RpcError>)> {
+        let each = at
+            .iter()
+            .map(|&i| async move { (i, self.gateway_at(i).await) });
+        futures::future::join_all(each).await
+    }
+
     /// `GET /v1/gateway` of gateway `i` alone (NODE-GW-0005): what it announces, never another gateway's answer (a client checks
     /// each gateway's `chain_uid` against its own pinned chain profile before it posts there).
     pub async fn gateway_at(&self, i: usize) -> Result<Value, RpcError> {

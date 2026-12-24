@@ -1002,6 +1002,13 @@ impl Op {
                     SubmitPath::Gateway | SubmitPath::Auto { .. }
                         if gateways > 0 && door_a(&prepared) =>
                     {
+                        // a Zether pool entry's: where its post goes and no other
+                        if let Some(at) = super::pool_door::quoted(&sdk, &prepared).await? {
+                            return Ok(SubmitQuote {
+                                gateways: at,
+                                ..gateway()
+                            });
+                        }
                         // a decrypting operation's: every gateway of the chain profile, `submit` keeps those that
                         // announce the chain after the holder confirms
                         let kept = match offline {

@@ -94,7 +94,7 @@ impl Gateways {
     ) -> Result<(Vec<u8>, [u8; 32]), EndpointFailure> {
         let (b, h) = self
             .http
-            .get_exact(&self.list, i, &format!("/raw/{id}"), len, deadline)
+            .get_exact(&self.list, i, Some(&format!("/raw/{id}")), len, deadline)
             .await?;
         if !check(&b) {
             tracing::warn!(

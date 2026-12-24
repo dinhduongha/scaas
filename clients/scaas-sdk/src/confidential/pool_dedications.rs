@@ -162,6 +162,118 @@ impl Held {
         Ok(out)
     }
 
+    /// This list once this wallet publishes `version` dedicated to every pair of `pairs`, the pairs the user chose
+    /// (ZAP-0077's payment KEM row), `listed` whether a registry the wallet uses holds the version. `KemVersionDedicated`:
+    /// version 1 (the shared one); a version used already but by exactly these dedications; a pair whose token has another
+    /// version, or whose chain's version another token; a dedication the version has that `pairs` leaves out.
+    pub(crate) fn dedicate(
+        &self,
+        version: u64,
+        pairs: &[(W, [u8; 20])],
+        listed: bool,
+    ) -> Result<Held, SdkError> {
+        let its: Vec<&Row> = self.rows.iter().filter(|r| r.version == version).collect();
+        let used = listed || self.known.contains(&version);
+        let kept = its.iter().all(|r| pairs.contains(&(r.chain_uid, r.token)));
+        if version == 1 || (used && its.is_empty()) || !kept {
+            return Err(SdkError::KemVersionDedicated);
+        }
+        let mut out = self.clone();
+        for (chain_uid, token) in pairs {
+            let on = |r: &&Row| r.chain_uid == *chain_uid;
+            if (out.rows.iter().filter(on)).any(|r| (r.token == *token) != (r.version == version)) {
+                return Err(SdkError::KemVersionDedicated);
+            }
+            if !out.rows.iter().any(|r| r.version == version && on(&r)) {
+                out.rows.push(Row {
+                    chain_uid: *chain_uid,
+                    token: *token,
+                    version,
+                    point: None,
+                    earlier: vec![],
+                });
+            }
+        }
+        out.known.insert(version);
+        Ok(out)
+    }
+
+    /// This list once this wallet publishes `version` as a shared one. `KemVersionDedicated`: it is a token's.
+    pub(crate) fn share(&self, version: u64) -> Result<Held, SdkError> {
+        if self.rows.iter().any(|r| r.version == version) {
+            return Err(SdkError::KemVersionDedicated);
+        }
+        let mut out = self.clone();
+        out.known.insert(version);
+        Ok(out)
+    }
+
+    /// The list an imported view key carries (ZAP-0087): `entries` and the versions its bytes know, confirmed by the export.
+    pub(crate) fn carried(
+        entries: &[ZetherAnonDedication],
+        known: Option<&[u64]>,
+    ) -> Result<Held, SdkError> {
+        let mut out = Held {
+            confirmed: true,
+            known: known.into_iter().flatten().copied().collect(),
+            rows: vec![],
+        };
+        for e in entries {
+            out.known.insert(e.version);
+            out.rows.push(Row {
+                chain_uid: crate::text::unhex(&e.chain_uid)?
+                    .try_into()
+                    .map_err(|_| SdkError::Argument)?,
+                token: crate::op::addr20(&e.token)?,
+                version: e.version,
+                point: None,
+                earlier: vec![],
+            });
+        }
+        Ok(out)
+    }
+
+    /// `KemDedicationsUnconfirmed`: a version of `listed` this list does not know, or no confirmation yet.
+    pub(crate) fn knows(&self, listed: &[u64]) -> Result<(), SdkError> {
+        match self.confirmed && listed.iter().all(|v| self.known.contains(v)) {
+            true => Ok(()),
+            false => Err(SdkError::KemDedicationsUnconfirmed),
+        }
+    }
+
+    /// The versions known, rising: an export's `knownVersions`.
+    pub(crate) fn versions(&self) -> Vec<u64> {
+        self.known.iter().copied().collect()
+    }
+
+    /// The entries as an export's command takes them, `only` one version's.
+    pub(crate) fn entries(&self, only: Option<u64>) -> Vec<Value> {
+        let of = self
+            .rows
+            .iter()
+            .filter(|r| only.is_none_or(|v| v == r.version));
+        of.map(|r| {
+            json!({"chainUid": hex(&r.chain_uid), "token": hex(&r.token), "version": r.version})
+        })
+        .collect()
+    }
+
+    /// The pairs `version` is dedicated to.
+    pub(crate) fn pairs(&self, version: u64) -> Vec<(W, [u8; 20])> {
+        let of = self.rows.iter().filter(|r| r.version == version);
+        of.map(|r| (r.chain_uid, r.token)).collect()
+    }
+
+    /// Held to one confirmation: `KemDedicationsUnconfirmed` before it, unless no registry lists a version of the UA
+    /// (`listed` false): the wallet that publishes the first one knows them all.
+    pub(crate) fn known_here(mut self, listed: bool) -> Result<Held, SdkError> {
+        if !self.confirmed && listed {
+            return Err(SdkError::KemDedicationsUnconfirmed);
+        }
+        self.confirmed = true;
+        Ok(self)
+    }
+
     /// What each version `listed` on `chain_uid` is.
     pub(crate) fn uses(&self, chain_uid: &W, listed: &Listed) -> Vec<(u64, ZetherAnonVersionUse)> {
         listed
@@ -272,6 +384,19 @@ pub(crate) async fn confirm(
         let was = was.map(|t| open_list(h, t)).transpose()?;
         let next = was.unwrap_or_default().confirm(entries, listed)?;
         Ok((seal_list(h, &next)?, next))
+    })
+    .await
+}
+
+/// The kept list changed by `f`, one change at a time.
+pub(crate) async fn change(
+    at: &Shelf<'_>,
+    h: &ZetherPoolSpend,
+    f: impl Fn(Held) -> Result<Held, SdkError>,
+) -> Result<(), SdkError> {
+    replace(at, &name(), |was| {
+        let was = was.map(|t| open_list(h, t)).transpose()?;
+        Ok((seal_list(h, &f(was.unwrap_or_default())?)?, ()))
     })
     .await
 }

@@ -362,6 +362,8 @@ pub(crate) struct Registered {
     /// a UA of several holders: an `msig` or a group key (ZAP-0053: a deposit of another of them is `Unattributed`)
     pub group: bool,
     pub versions: Versions,
+    /// the versions in the order of their publication
+    pub order: Vec<u64>,
 }
 
 /// `family:version:kemPkHash`: a listed version as a checkpoint names it.
@@ -427,7 +429,7 @@ pub(crate) fn change_index(record: &W) -> u64 {
 }
 
 /// An answer of the endpoint `at` the read cannot take.
-fn malformed(at: &ReadAt<B256>, text: &str) -> ReadError {
+pub(super) fn malformed(at: &ReadAt<B256>, text: &str) -> ReadError {
     ReadError::Failure(EndpointFailure::new(
         at.endpoint,
         FailureKind::AnswerMalformed,
@@ -438,7 +440,7 @@ fn malformed(at: &ReadAt<B256>, text: &str) -> ReadError {
 /// The payment KEM versions of family 1 `ua` published, as the registry on `reg`'s line that holds it lists them, each with
 /// its `payKemHash` (ZAP-0056's Change of 2026-12-22), and the UA's kind: keyed by the reader's own UA. `None`: more than
 /// [`POOL_KNOWN_VERSIONS_MAX`], nothing read past the length.
-async fn registered(
+pub(super) async fn registered(
     pool: &EvmPool,
     at: &ReadAt<B256>,
     reg: Address,
@@ -453,7 +455,7 @@ async fn registered(
         return Ok(None);
     }
     let data = scaas_ua::keccak256(&list);
-    let mut out = Versions::new();
+    let (mut out, mut order) = (Versions::new(), vec![]);
     for i in 0..n {
         let version = word(pool, at, held, &add(&data, i)).await?;
         let hash = word(pool, at, held, &map_slot(&version, &of(PAY_KEM_HASH))).await?;
@@ -461,11 +463,13 @@ async fn registered(
         if version[..24] != [0; 24] || hash == [0; 32] || out.insert(int(version), hash).is_some() {
             return Err(malformed(at, "a version list that does not hold together"));
         }
+        order.push(int(version));
     }
     let record = word(pool, at, held, &map_slot(ua, &be(RECORDS))).await?;
     Ok(Some(Registered {
         group: GROUP_KINDS.contains(&u16::from_be_bytes([record[30], record[31]])),
         versions: out,
+        order,
     }))
 }
 
@@ -782,16 +786,154 @@ async fn fetch(pool: &EvmPool, at: ReadAt<B256>, p: &Plan<'_>) -> Result<Got, Re
 
 /// R2, R4, R5 as the reading layer's: catalogued by the chain profile's factory as a Zether kind, a clone of a
 /// chain-neutral release whose `ChainEnv` is the chain profile's chain.
-fn token_checked(r: &Raw, chain_uid: &W) -> Result<(), SdkError> {
-    let (class, kind) = class_kind(&r.rec);
+fn token_checked(rec: &W, code: &[u8], chain_uid: &W) -> Result<(), SdkError> {
+    let (class, kind) = class_kind(rec);
     if class != CLASS_TOKEN || !ZETHER_KINDS.contains(&kind) {
         return Err(SdkError::TokenUncatalogued);
     }
-    let (_, env) = scaas_ua::factory::clone_env(&r.code).ok_or(SdkError::TokenUncatalogued)?;
+    let (_, env) = scaas_ua::factory::clone_env(code).ok_or(SdkError::TokenUncatalogued)?;
     if env.chain_uid != *chain_uid {
         return Err(SdkError::ChainProfileMismatch);
     }
     Ok(())
+}
+
+/// What an entry's prepare reads of the token beside an account's words (ZAP-0056: by the caller's own UA alone).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Terms {
+    /// `ragequitMode` is `CREATOR`; `associationMode`; `depositProofSystem`; the token's `DisclosureMode` is `COMPACT`
+    pub creator: bool,
+    pub association: u8,
+    pub proof_system: u8,
+    pub compact: bool,
+    pub confidential_fee: u64,
+    pub next_index: u64,
+    pub deposit_count: u64,
+    pub spend_count: u64,
+    pub pool_nonce: u64,
+}
+
+/// The byte field `label` of the `scaas.zether` word `w`.
+fn zfield(w: &W, label: &str) -> Result<u64, SdkError> {
+    let r = ZETHER_LAYOUT
+        .iter()
+        .find(|r| r.0 == label)
+        .ok_or(SdkError::Internal)?;
+    let b = w.get(32 - r.3 - r.4..32 - r.3).ok_or(SdkError::Internal)?;
+    Ok(b.iter().fold(0u64, |a, x| (a << 8) | u64::from(*x)))
+}
+
+/// [`Terms`] of `token` for `ua` at the block `choice` names: a fixed set of words, the token checked.
+pub(crate) async fn terms(
+    sdk: &Sdk,
+    chain: &str,
+    token: [u8; 20],
+    ua: &W,
+    choice: BlockChoice,
+) -> Result<Terms, SdkError> {
+    let (profile, _, pool) = evm(sdk, chain)?;
+    let factory = profile.factory.clone().ok_or(SdkError::Argument)?;
+    let factory = Address::from(addr20(&factory.to_ascii_lowercase())?);
+    let uid: W = unhex(&profile.chain_uid)?
+        .try_into()
+        .map_err(|_| SdkError::Argument)?;
+    let t = Address::from(token);
+    let slots = [
+        ns("associationMode")?,
+        ns("nextIndex")?,
+        ns("depositLabels.length")?,
+        slot_of("poolNonce[U]", ua)?,
+        zslot("disclosureMode", None)?,
+        zslot("confidentialFee", None)?,
+    ];
+    let (pool, slots) = (&pool, &slots);
+    let a = pool
+        .read_at_block(choice, PURPOSE, |at| async move {
+            let rec = word(pool, &at, factory, &rec_slot(&token)).await?;
+            let code = code_within(pool, &at, t, CODE_MAX).await?;
+            let mut w = vec![];
+            for s in slots {
+                w.push(word(pool, &at, t, s).await?);
+            }
+            Ok::<_, ReadError>((rec, code, w))
+        })
+        .await?;
+    let (rec, code, w) = a.value;
+    token_checked(&rec, &code, &uid)?;
+    let [modes, counters, deposits, nonce, zmodes, fee] = w.as_slice() else {
+        return Err(SdkError::Internal);
+    };
+    let small = |v: u64| u8::try_from(v).map_err(|_| SdkError::Internal);
+    let whole = |w: &W| {
+        u64::try_from(alloy::primitives::U256::from_be_bytes(*w)).map_err(|_| SdkError::Internal)
+    };
+    Ok(Terms {
+        creator: field(modes, "ragequitMode")? == RAGEQUIT_CREATOR,
+        association: small(field(modes, "associationMode")?)?,
+        proof_system: small(field(modes, "depositProofSystem")?)?,
+        compact: zfield(zmodes, "disclosureMode")? == 1,
+        confidential_fee: whole(fee)?,
+        next_index: field(counters, "nextIndex")?,
+        deposit_count: whole(deposits)?,
+        spend_count: field(counters, "spendCount")?,
+        pool_nonce: field(nonce, "poolNonce[U]")?,
+    })
+}
+
+/// What tells an entry's end at one final block (ZAP-0077 "When an operation ends"): every deposit and spend record past
+/// the positions a prepare read, whoever's, each with its leaf; the UA's own counters; the ASP ring.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Since {
+    /// each label and the leaf at its record's index
+    pub deposits: Vec<(W, W)>,
+    /// each nullifier and its record word
+    pub spends: Vec<(W, W)>,
+    pub pool_nonce: u64,
+    pub send_counter: u64,
+    pub asp_seq: u64,
+    pub asp_roots: Vec<W>,
+}
+
+/// [`Since`] at `at`: nothing asked tells which record is the caller's.
+// ponytail: every record since the prepare is read at each look; a kept position per row if a busy pool makes it long
+pub(crate) async fn since(
+    pool: &EvmPool,
+    at: &ReadAt<B256>,
+    token: [u8; 20],
+    ua: &W,
+    from: (u64, u64),
+) -> Result<Since, ReadError> {
+    let t = Address::from(token);
+    let w = |slot: Result<W, SdkError>| async move {
+        let slot = slot.map_err(|_| malformed(at, "layout"))?;
+        word(pool, at, t, &slot).await
+    };
+    let of = |w: &W, label: &str| field(w, label).map_err(|_| malformed(at, "layout"));
+    let count = |x: W| u64::try_from(alloy::primitives::U256::from_be_bytes(x)).unwrap_or(u64::MAX);
+    let len = ns("depositLabels.length").map_err(|_| malformed(at, "layout"))?;
+    let data = scaas_ua::keccak256(&len);
+    let mut out = Since::default();
+    for i in from.0..count(w(Ok(len)).await?) {
+        let label = w(Ok(add(&data, i))).await?;
+        let r = w(slot_of("deposits[V].leafIndex", &label)).await?;
+        let i = of(&r, "deposits[V].leafIndex")?;
+        out.deposits
+            .push((label, w(slot_of("leaves[U]", &be(i))).await?));
+    }
+    let counters = w(ns("nextIndex")).await?;
+    for i in from.1..of(&counters, "spendCount")? {
+        let nf = w(slot_of("spends[U]", &be(i))).await?;
+        out.spends
+            .push((nf, w(slot_of("nullifiers[V]", &nf)).await?));
+    }
+    out.pool_nonce = of(&w(slot_of("poolNonce[U]", ua)).await?, "poolNonce[U]")?;
+    let c = w(zslot("acct[U].sendCounter", Some(ua))).await?;
+    out.send_counter = zfield(&c, "acct[U].sendCounter").map_err(|_| malformed(at, "layout"))?;
+    out.asp_seq = of(&w(ns("aspSeq")).await?, "aspSeq")?;
+    for s in ring("aspRoots[0]").map_err(|_| malformed(at, "layout"))? {
+        out.asp_roots.push(w(Ok(s)).await?);
+    }
+    Ok(out)
 }
 
 /// The newest root of a ring of `count` pushes (slot `(count − 1) mod 30`); none before the first push.
@@ -1555,7 +1697,7 @@ async fn read<'a>(
         .read_at_block_from(block, PURPOSE, source, |at| fetch(pool, at, plan))
         .await?;
     if let Got::Run(r) = &a.value {
-        token_checked(r, &uid)?;
+        token_checked(&r.rec, &r.code, &uid)?;
     }
     let by = pool.read_by(&a.members);
     Ok((a.value, a.number, a.hash, a.members, by))

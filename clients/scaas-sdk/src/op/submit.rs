@@ -585,6 +585,7 @@ impl Op {
                         .is_some_and(|m| m.bit(0)),
                     verdict: pending,
                     door,
+                    pool: prepared.t.pool.get().cloned(),
                 };
                 // the write ahead: nothing signed has left the SDK yet (ruling A)
                 state::put(&sdk, &row).await?;
@@ -702,6 +703,7 @@ impl Op {
                 }
                 match (&quote.path, row.path.as_str()) {
                     (SubmitPath::Gateway, _) if !row.op_json.is_null() => {
+                        pool_door::resendable(&sdk, &row).await?;
                         row.path = "gateway".into()
                     }
                     (SubmitPath::SelfRelay { .. }, "self") => {
