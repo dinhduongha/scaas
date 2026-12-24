@@ -224,18 +224,20 @@ contract ZetherS3VectorsTest is Test {
         }
     }
 
-    /// `directCalldata` = `mtxConfidentialTransferSingle(ZetherSingle, proof)`: the direct call, and unchanged the envelope's
+    /// `directCalldata` = `mtxConfidentialTransferSingle(ZetherSingle, auditorUA, auditorCheck, proof)`: the direct call, and unchanged the envelope's
     /// `data` (CTR-ZTH-0034; no `authSig` since UA-6 U9).
     function test_s3DirectCalldataIsTheEntryPointCall() public view {
         string memory j = vm.readFile(string.concat(DIR, "transfer_bls12381.json"));
         bytes memory op = j.readBytes(".directCalldata");
-        // ABS-0011: the prover's calldata builder takes the auditor's two words with Zether L4; the row is the call before them
-        assertEq(bytes4(op), bytes4(0x923dc4c9), "mtxConfidentialTransferSingle(ZetherSingle, bytes)");
+        assertEq(bytes4(op), IZetherToken.mtxConfidentialTransferSingle.selector);
         bytes memory args = new bytes(op.length - 4);
         for (uint256 i; i < args.length; ++i) {
             args[i] = op[4 + i];
         }
-        (IZetherToken.ZetherSingle memory t, bytes memory pr) = abi.decode(args, (IZetherToken.ZetherSingle, bytes));
+        (IZetherToken.ZetherSingle memory t, bytes32 auditorUA, uint8 check, bytes memory pr) =
+            abi.decode(args, (IZetherToken.ZetherSingle, bytes32, uint8, bytes));
+        assertEq(auditorUA, j.readBytes32(".request.auditorUA"), "the auditor the payment names (ABS-0001)");
+        assertEq(check, j.readUint(".request.auditorCheck"));
         bytes memory pl = j.readBytes(".payload");
         assertEq(
             bytes.concat(

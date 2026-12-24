@@ -115,7 +115,7 @@ fn api_roundtrip_mnemonic_keygen_prove_decrypt() {
             "secrets must not leave the API unless asked"
         );
         let single = hex::encode(zether_prover::envelope::selector(&format!(
-            "mtxConfidentialTransferSingle({},bytes)",
+            "mtxConfidentialTransferSingle({},bytes32,uint8,bytes)",
             zether_prover::envelope::single_type()
         )));
         assert!(

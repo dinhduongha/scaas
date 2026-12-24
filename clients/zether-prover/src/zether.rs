@@ -67,9 +67,10 @@ pub enum Binding {
     Direct,
     /// `ZTX_V1_RELAYED` with `envelopeBinding` from [`crate::envelope::envelope_binding`].
     Relayed([u8; 32]),
-    /// `ZTX_V1_DIRECT` with [`crate::envelope::unwrap_binding`]: a direct `mtxUnshieldUnwrap` binds its leg and
-    /// `minOut` (controller ruling, pending the owner). The pool deposit's transfer carries the same words with
-    /// `envelopeBinding = statementDigest` ([`prove_pool_deposit`]; ZAP-0015 (7)).
+    /// `ZTX_V1_DIRECT` with a word that is not 0, by the operation: [`crate::envelope::unwrap_binding`] on a direct
+    /// `mtxUnshieldUnwrap`, its leg and `minOut` (controller ruling, pending the owner); a payment's
+    /// [`crate::envelope::NamedAuditor::binding`] (ABS-0011); the statement digest on a pool deposit's transfer
+    /// ([`prove_pool_deposit`]; ZAP-0015 (7)).
     Unwrap([u8; 32]),
 }
 
@@ -1164,7 +1165,7 @@ pub fn build_gas<C: ZCurve>(
 
 /// Refuse a build over the cap, naming the estimate, the most recipients this form takes and the cheaper forms that
 /// fit at this `M` (leaving the auditor out is the sender's choice on an `OPTIONAL` token only; `bundle`
-/// need a `BUNDLE` token). `relayed`: the build carries an envelope binding, so the relayed column applies; `decoy`:
+/// need a `BUNDLE` token). `relayed`: the build carries a binding, so the relayed column applies; `decoy`:
 /// it pays a `decoyFee` ([`build_gas`]).
 fn check_gas<C: ZCurve>(
     mode: TransferMode,
@@ -2111,7 +2112,12 @@ fn build_multi<C: ZCurve, R: RngCore + CryptoRng>(
     let b_prime = (balance as u128)
         .checked_sub(total + header.fee as u128)
         .ok_or(ZError::BadStatement("insufficient balance"))? as u64;
-    let relayed = matches!(header.binding, Binding::Relayed(_));
+    // ABS-0011: a direct payment that names its auditor takes the relayed column, the safe side
+    let relayed = match header.binding {
+        Binding::Direct => false,
+        Binding::Relayed(_) => true,
+        Binding::Unwrap(_) => !pool,
+    };
     let aud = !y_aud.is_zero();
     check_gas::<C>(
         mode,

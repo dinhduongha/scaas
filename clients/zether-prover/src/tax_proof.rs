@@ -13,7 +13,8 @@ use crate::elgamal::Ciphertext;
 use crate::keys::ZetherKey;
 use crate::nonce::Nonces;
 use crate::tax::{
-    fr_of, is_wide, Amounts, Block, Body, Check, Equation, Range, Ranges, TaxStatement,
+    fr_of, is_wide, names_auditor, Amounts, Block, Body, Check, Equation, Range, Ranges,
+    TaxStatement,
 };
 use crate::tax_build::{
     check_envelopes, env_hash, seal_envelopes, seed_pay, tax_salt_context, Envelope, EnvelopeSalt,
@@ -445,7 +446,9 @@ impl<C: ZCurve> TaxPayment<C> {
     /// scheme byte, after the draw and before any byte leaves.
     fn check(&self, y_from: &G<C>) -> Result<(), ZError> {
         let h = &self.header;
-        if matches!(h.binding, Binding::Unwrap(_)) || h.amount != 0 || h.recipient != [0u8; 32] {
+        // a direct call's word is the auditor's of its copies (ABS-0011), no other
+        let word = matches!(h.binding, Binding::Unwrap(b) if !names_auditor(&self.y_aud(), &b));
+        if word || h.amount != 0 || h.recipient != [0u8; 32] {
             return Err(ZError::BadStatement("tax: another operation's header"));
         }
         if h.beneficiary == [0u8; 32] && h.fee != 0 {

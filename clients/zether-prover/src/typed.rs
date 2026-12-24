@@ -281,7 +281,7 @@ pub fn typed_digest(
 // ---------------------------------------------------------------------------------------------
 
 use crate::abi::Tok;
-use crate::envelope::{self, InnerSig, MemberSig, UASig};
+use crate::envelope::{self, InnerSig, MemberSig, NamedAuditor, UASig};
 
 fn hx(b: &[u8]) -> String {
     format!("0x{}", hex::encode(b))
@@ -491,11 +491,27 @@ pub fn named_call(v: &Value) -> R<Value> {
     let lanes = json!({"batch": field(env, "batch")?, "nonce": field(env, "nonce")?, "validUntil": field(env, "validUntil")?,
         "mode": field(env, "mode")?, "relayer": field(env, "relayer")?, "fee": field(env, "fee")?, "feeRecipient": field(env, "feeRecipient")?});
     let (from, proof_h) = (field(env, "from")?, json!(hx(&proof)));
+    // ABS-0011: a payment signs the auditor it names and its flag, both 0 without the copy; an unshield has neither
+    let payment = op.starts_with("UAZetherTransfer");
+    let aud = if payment {
+        NamedAuditor {
+            ua: word(v, "auditorUA", 32)?,
+            check: u8::try_from(num_u64(v, "auditorCheck")?)
+                .ok()
+                .filter(|c| *c <= 2)
+                .ok_or("`auditorCheck` must be 0, 1 or 2 (BadAuditorCheck)")?,
+        }
+    } else if v.get("auditorUA").or(v.get("auditorCheck")).is_some() {
+        return Err("`auditorUA` and `auditorCheck` are for a payment only".into());
+    } else {
+        NamedAuditor::default()
+    };
+    let paid = |args: Value| json!({"from": from, "args": args, "auditorUA": hx(&aud.ua), "auditorCheck": aud.check, "proof": proof_h});
     let sg = sig.clone().unwrap_or_default();
     let (message, calldata) = match op {
         "UAZetherTransferSingle" => (
-            json!({"from": from, "args": single_args(&payload, &ben)?, "proof": proof_h}),
-            envelope::named_transfer_single_call(&env_toks, &payload, &proof, &ben, &sg),
+            paid(single_args(&payload, &ben)?),
+            envelope::named_transfer_single_call(&env_toks, &payload, &aud, &proof, &ben, &sg),
         ),
         "UAZetherTransfer" | "UAZetherTransferCompact" => {
             let name = if op == "UAZetherTransfer" {
@@ -504,8 +520,10 @@ pub fn named_call(v: &Value) -> R<Value> {
                 "mtxConfidentialTransferCompact"
             };
             (
-                json!({"from": from, "args": multi_args(&payload, &ben)?, "proof": proof_h}),
-                envelope::named_transfer_multi_call(name, &env_toks, &payload, &proof, &ben, &sg),
+                paid(multi_args(&payload, &ben)?),
+                envelope::named_transfer_multi_call(
+                    name, &env_toks, &payload, &aud, &proof, &ben, &sg,
+                ),
             )
         }
         "UAZetherUnshield" => {

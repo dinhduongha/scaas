@@ -379,7 +379,7 @@ fn named_req(v: &Value, op: &str, sig: Value) -> Value {
         json!({"op": op, "env": env, "payload": format!("0x{}", hex::encode(payload(op, &m["args"]))),
         "proof": m["proof"], "beneficiary": m["args"]["beneficiaryUA"], "sig": sig}),
     );
-    for k in ["recipient", "amount", "unwrap"] {
+    for k in ["auditorUA", "auditorCheck", "recipient", "amount", "unwrap"] {
         if m.get(k).is_some() {
             r[k] = m[k].clone();
         }
@@ -424,6 +424,62 @@ fn named_call_equals_the_vector_calldata() {
     for op in ["UABurn", "ZetherTransferSingle"] {
         let r = json!({"op": op, "env": {}, "payload": "0x", "proof": "0x", "beneficiary": "0x"});
         assert!(call("namedCall", &r.to_string()).is_err(), "{op}");
+    }
+}
+
+/// ABS-0001, ABS-0011: a payment's `namedCall` takes the auditor's two fields, required, and signs them; the digest is the
+/// same whatever unbound `relayer` and `feeRecipient` the envelope holds (`MetaTxLib.canon`), and moves with a bound one.
+/// An unshield has no auditor and refuses the fields.
+#[test]
+fn named_call_signs_the_auditor_of_a_payment() {
+    let v = vector();
+    let other = json!(format!("0x{}", "ab".repeat(20)));
+    for op in &NAMED[..3] {
+        let good = named_req(&v, op, Value::Null);
+        let digest = |f: &dyn Fn(&mut Value)| {
+            let mut r = good.clone();
+            f(&mut r);
+            named(&r)["digest"].clone()
+        };
+        let d = digest(&|_| ());
+        assert_eq!(d, v["ops"][op]["domains"]["zether"]["digest"], "{op}");
+        assert_ne!(d, digest(&|r| r["auditorCheck"] = json!(2)), "{op}");
+        assert_ne!(
+            d,
+            digest(&|r| r["auditorUA"] = json!(format!("0x{}", "7a".repeat(32)))),
+            "{op}"
+        );
+        // mode 16 (a fee, nothing bound) hashes both as 0; mode 19 binds both
+        let env = |mode: u64, a: &Value| {
+            digest(&|r| {
+                r["env"]["mode"] = json!(mode);
+                r["env"]["relayer"] = a.clone();
+                r["env"]["feeRecipient"] = a.clone();
+            })
+        };
+        let zero = json!(format!("0x{}", "00".repeat(20)));
+        assert_eq!(env(16, &other), env(16, &zero), "{op} unbound");
+        assert_ne!(env(19, &other), env(19, &zero), "{op} bound");
+        for (f, x, want) in [
+            ("auditorUA", Value::Null, "auditorUA"),
+            ("auditorCheck", Value::Null, "auditorCheck"),
+            ("auditorCheck", json!(3), "BadAuditorCheck"),
+        ] {
+            let mut r = good.clone();
+            r[f] = x;
+            let e = call("namedCall", &r.to_string()).unwrap_err();
+            assert!(e.contains(want), "{op} {f}: {e}");
+        }
+    }
+    for op in &NAMED[3..] {
+        let good = named_req(&v, op, Value::Null);
+        named(&good);
+        for f in ["auditorUA", "auditorCheck"] {
+            let mut r = good.clone();
+            r[f] = json!(0);
+            let e = call("namedCall", &r.to_string()).unwrap_err();
+            assert!(e.contains("for a payment only"), "{op} {f}: {e}");
+        }
     }
 }
 

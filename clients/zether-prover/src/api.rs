@@ -32,7 +32,7 @@ use crate::elgamal::{
 
 /// Largest wasm table without `allowLargeTable` (2^24 entries, 256 MiB).
 const WASM_TABLE_BITS_DEFAULT_MAX: u32 = 24;
-use crate::envelope::{self, MetaTx, UAMetaTx};
+use crate::envelope::{self, MetaTx, NamedAuditor, UAMetaTx};
 use crate::keys::{seed_from_mnemonic, ZetherKey};
 use crate::schnorr;
 use crate::tax::{Block, W64};
@@ -262,7 +262,7 @@ pub(crate) fn ct_json<C: ZCurve>(c: &Ciphertext<C>) -> Value {
 /// `envelopeBinding` (relayed), or `unwrapBinding` (a direct `mtxUnshieldUnwrap`, burns only), or direct.
 /// Both at once, or `unwrapBinding` on a transfer, is refused: the token never builds such a statement. The memo word
 /// is the prove functions' (0 on a burn). `validUntilBlock` (required): the last block the token accepts the proof in
-/// (review C0-9, `TransferExpired`).
+/// (review C0-9, `TransferExpired`). A payment's named auditor is [`payment_header`]'s; a burn names none.
 fn header(v: &Value, amount: u64, recipient: [u8; 32], burn: bool) -> R<Header> {
     let has = |k: &str| v.get(k).is_some_and(|x| !x.is_null());
     let binding = match (has("envelopeBinding"), has("unwrapBinding")) {
@@ -272,6 +272,9 @@ fn header(v: &Value, amount: u64, recipient: [u8; 32], burn: bool) -> R<Header> 
         (false, true) => return Err("`unwrapBinding` is for `proveBurn` only".into()),
         (false, false) => Binding::Direct,
     };
+    if burn && (has("auditorUA") || has("auditorCheck")) {
+        return Err("`auditorUA` and `auditorCheck` are for a payment only".into());
+    }
     Ok(Header {
         chain_id: num(v, "chainId")?,
         chain_uid: fixed(v, "chainUid")?,
@@ -287,6 +290,37 @@ fn header(v: &Value, amount: u64, recipient: [u8; 32], burn: bool) -> R<Header> 
         memo_hash: [0; 32],
         valid_until_block: num(v, "validUntilBlock")?,
     })
+}
+
+/// A payment's header and the auditor it names (ABS-0001, ABS-0011), `y_aud` the key of its copies (`O`: left out):
+/// `auditorUA`, the UA of that key, and `auditorCheck` (0 to 2, absent = 0). A direct payment binds the two in header word 6;
+/// with `envelopeBinding` the word stays the envelope's, which signs them. What the token refuses is refused here, by the
+/// token's name. Without the copy both are 0 or absent. A copy with no `auditorUA` keeps the word 0 and names none: the
+/// statement of a token without an auditor list; a token with one refuses it.
+fn payment_header<C: ZCurve>(v: &Value, y_aud: &G<C>) -> R<(Header, NamedAuditor)> {
+    let mut h = header(v, 0, [0; 32], false)?;
+    let a = NamedAuditor {
+        ua: opt_fixed(v, "auditorUA")?,
+        check: u8::try_from(opt_num(v, "auditorCheck")?)
+            .ok()
+            .filter(|c| *c <= 2)
+            .ok_or("`auditorCheck` must be 0, 1 or 2 (BadAuditorCheck)")?,
+    };
+    if a == NamedAuditor::default() {
+        return Ok((h, a));
+    }
+    if y_aud.is_zero() {
+        return Err(
+            "no auditor copy: `auditorUA` and `auditorCheck` must be 0 (AuditorForbidden)".into(),
+        );
+    }
+    if a.ua != ua_of::<C>(y_aud) {
+        return Err("`auditorUA` is not the UA of the auditor's key (AuditorNotListed)".into());
+    }
+    if h.binding == Binding::Direct {
+        h.binding = Binding::Unwrap(a.binding());
+    }
+    Ok((h, a))
 }
 
 /// BSGS parameters (`tableBits` / `boundBits`, defaults `d`), the table checked to fit (review L4): native checks free RAM
@@ -385,8 +419,8 @@ pub(crate) fn prove_transfer_with<C: ZCurve, Rn: RngCore + CryptoRng>(
         return Err("a COMPACT token refuses the single format (TransferEntryDisabled)".into());
     }
     let k = key_or::<C>(given, v)?;
-    let h = header(v, 0, [0; 32], false)?;
     let y_aud = y_aud::<C>(v)?;
+    let (h, auditor) = payment_header::<C>(v, &y_aud)?;
     let (st, p, w) = zether::prove_transfer(
         gens,
         &k,
@@ -408,7 +442,7 @@ pub(crate) fn prove_transfer_with<C: ZCurve, Rn: RngCore + CryptoRng>(
         "entryRef": hx(&schnorr::entry_ref(h.chain_id, &h.chain_uid, &h.token, &k.ua(), h.send_counter)),
         "salt": hx(&st.header.salt),
         "record": hx(&st.record()),
-        "directCalldata": hx(&envelope::transfer_single_call(&payload, &proof, &h.beneficiary)),
+        "directCalldata": hx(&envelope::transfer_single_call(&payload, &auditor, &proof, &h.beneficiary)),
     });
     if include_witness(v) {
         out["witness"] = json!({"x": sc::<C>(&w.x), "v": sc::<C>(&w.v), "s": sc::<C>(&w.s), "b": sc::<C>(&w.b),
@@ -436,7 +470,8 @@ pub(crate) fn prove_transfer_multi_with<C: ZCurve, Rn: RngCore + CryptoRng>(
     rng: &mut Rn,
 ) -> R<Value> {
     let k = key_or::<C>(given, v)?;
-    let h = header(v, 0, [0; 32], false)?;
+    let y_aud = y_aud::<C>(v)?;
+    let (h, auditor) = payment_header::<C>(v, &y_aud)?;
     let compact = compact_token(v)?;
     let mode = match v.get("mode").filter(|x| !x.is_null()) {
         None if compact => TransferMode::Hash,
@@ -455,7 +490,6 @@ pub(crate) fn prove_transfer_multi_with<C: ZCurve, Rn: RngCore + CryptoRng>(
         .iter()
         .map(|r| Ok((point::<C>(r, "yTo")?, num(r, "amount")?)))
         .collect::<R<Vec<_>>>()?;
-    let y_aud = y_aud::<C>(v)?;
     let d = opt_num(v, "decoyFee")?;
     if d < opt_num(v, "minDecoyFee")? {
         return Err("`decoyFee` below the token's `minDecoyFee` (DecoyFeeOutOfRange)".into());
@@ -500,7 +534,7 @@ pub(crate) fn prove_transfer_multi_with<C: ZCurve, Rn: RngCore + CryptoRng>(
         "entryRef": hx(&schnorr::entry_ref(h.chain_id, &h.chain_uid, &h.token, &k.ua(), h.send_counter)),
         "salt": hx(&st.header.salt),
         "memo": hx(&w.memo),
-        "directCalldata": hx(&envelope::transfer_multi_call(transfer_multi_name(mode, compact), &payload, &proof, &h.beneficiary)),
+        "directCalldata": hx(&envelope::transfer_multi_call(transfer_multi_name(mode, compact), &payload, &auditor, &proof, &h.beneficiary)),
     });
     if include_witness(v) {
         out["witness"] = witness_json(&w);
@@ -550,7 +584,8 @@ fn reference_json(r: &PayRef) -> Value {
 /// The taxed payment from the confidential balance (spec 2026-12-22-zether-taxed-payment). Named fields: the header's as
 /// `proveTransferMulti` takes them; `terms` (`taxRateLo` … `feeFloor`), `taxClass`; `net`, `tax` and, for a hidden fee,
 /// `relayFee`, each `{ua, yTo, amount}` (the UA the payment is for and the key it is encrypted to, refused when they differ);
-/// `tokenAuditor` (the token's key, absent without one) and `auditor` (whether this payment carries the copies); `payId`,
+/// `tokenAuditor` (the token's key, or that of the listed auditor `auditorUA` names; absent without one) and `auditor`
+/// (whether this payment carries the copies), with `auditorUA` and `auditorCheck` as a transfer's; `payId`,
 /// with `reference` `{salt, payNo}` and `envelopes` `[{role, kemVersion, kemPk}]` when one is sealed. A builder's refusal is
 /// its name alone (PTX-0012). `memo` is the stored `salt ‖ sealedMemo`. Every `amount`, `balance` and `fee` is in shielded
 /// units (an invoice's base units divided by the token's `shieldScale`).
@@ -565,7 +600,20 @@ pub(crate) fn prove_tax_with<C: ZCurve, Rn: RngCore + CryptoRng>(
     if has("fee") && amount(v, "fee")? >= W64 {
         return Err("AMOUNT_RANGE".into());
     }
-    let h = header(v, 0, [0; 32], false)?;
+    let token_auditor = if has("tokenAuditor") {
+        point::<C>(v, "tokenAuditor")?
+    } else {
+        G::<C>::zero()
+    };
+    let auditor = get(v, "auditor")?
+        .as_bool()
+        .ok_or("`auditor` must be a bool")?;
+    let copies = if auditor {
+        token_auditor
+    } else {
+        G::<C>::zero()
+    };
+    let (h, _) = payment_header::<C>(v, &copies)?;
     let leg = |f: &str| -> R<([u8; 32], (G<C>, u128))> {
         let l = get(v, f)?;
         Ok((
@@ -621,14 +669,8 @@ pub(crate) fn prove_tax_with<C: ZCurve, Rn: RngCore + CryptoRng>(
         payee: net,
         tax,
         relay_fee: fee.map(|f| f.1),
-        token_auditor: if has("tokenAuditor") {
-            point::<C>(v, "tokenAuditor")?
-        } else {
-            G::<C>::zero()
-        },
-        auditor: get(v, "auditor")?
-            .as_bool()
-            .ok_or("`auditor` must be a bool")?,
+        token_auditor,
+        auditor,
         acc: ct::<C>(v, "acc")?,
         balance: num(v, "balance")?,
         reference,
@@ -1265,13 +1307,20 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
         // Set-auditor (CTR-ZTH-0095, spec §5.2): the new auditor's proof of possession for `setAuditorKey`, over the token's typed
         // `AuditorConsent` of this key's own UA, the epoch it takes and the token's chain word: named fields only, the digest
         // built here (never a caller's digest); `pop = R ‖ be32(z)`.
-        "auditorPop" => {
+        // `auditorListPop` (ABS-0006): the same proof for `enrolAuditorKey`, over the token's `AuditorListConsent`, no epoch.
+        "auditorPop" | "auditorListPop" => {
             let k = key(v)?;
             let (chain_id, chain_uid) = (num(v, "chainId")?, fixed::<32>(v, "chainUid")?);
             let token = fixed::<20>(v, "token")?;
-            let epoch = num32(v, "epoch")?;
-            let m = json!({"token": hx(&token), "auditor": hx(&k.ua()), "epoch": epoch, "chainUid": hx(&chain_uid)});
-            let t = crate::typed::typed_digest("AuditorConsent", chain_id, &chain_uid, &token, &m)?;
+            let mut m =
+                json!({"token": hx(&token), "auditor": hx(&k.ua()), "chainUid": hx(&chain_uid)});
+            let op = if cmd == "auditorPop" {
+                m["epoch"] = json!(num32(v, "epoch")?);
+                "AuditorConsent"
+            } else {
+                "AuditorListConsent"
+            };
+            let t = crate::typed::typed_digest(op, chain_id, &chain_uid, &token, &m)?;
             let d = fixed::<32>(&t, "digest")?;
             Ok(
                 json!({"digest": hx(&d), "auditor": hx(&k.ua()), "pop": hx(&schnorr::auditor_pop(&k, &d, rng).map_err(e)?)}),

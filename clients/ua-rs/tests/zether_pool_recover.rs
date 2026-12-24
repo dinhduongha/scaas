@@ -300,7 +300,7 @@ impl Set {
     }
     /// The UA's own transfers behind its hidden deposits, each as zether-prover `state`'s `recoverTransfer` words
     /// request (the entry by each hidden deposit's `entryRef`, its counter found by its label; the token's `psid`,
-    /// `modes` and the key words of the entry's auditor epoch).
+    /// `modes` and the key words of the entry's recorded auditor, ABS-0008).
     fn transfers(&self, h: &Value, ua: &Word, r: &Records) -> Vec<Value> {
         let (c, t) = pool(h);
         let z = |n: u8| field_of("zether", n);
@@ -322,8 +322,10 @@ impl Set {
                 let e = d.reference;
                 let ptr = self.word(&at(&e, &z(10)));
                 let modes = self.word(&z(0));
-                let epoch = self.word(&at(&e, &z(17)));
-                let key = if epoch[28..] == modes[6..10] {
+                let (epoch, aud) = (self.word(&at(&e, &z(17))), self.word(&at(&e, &z(24))));
+                let key = if aud != [0; 32] {
+                    plus(&at(&aud, &z(20)), 1)
+                } else if epoch[28..] == modes[6..10] {
                     z(5)
                 } else {
                     at(&idx(u64::from(u32::from_be_bytes(epoch[28..].try_into().unwrap()))), &z(16))
@@ -332,7 +334,7 @@ impl Set {
                     "token": format!("0x{}", hex::encode(t)), "block": 0, "psid": h32(&self.word(&z(6))),
                     "ua": h32(ua), "fromUA": h32(ua), "sendCounter": nonce,
                     "entryWords": self.bytes_words(&at(&e, &z(9))), "entryPtr": h32(&ptr),
-                    "modes": h32(&modes), "entryAuditorEpoch": h32(&epoch), "auditorKeyWords": self.bytes_words(&key),
+                    "modes": h32(&modes), "entryAuditorMeta": h32(&epoch), "entryAuditorUA": h32(&aud), "auditorKeyWords": self.bytes_words(&key),
                     "tableBits": 18, "boundBits": h["boundBits"].as_u64().unwrap_or(20)});
                 if ptr != [0; 32] {
                     v["blob"] = json!({"address": format!("0x{}", hex::encode(&ptr[12..])),

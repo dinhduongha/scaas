@@ -1,6 +1,60 @@
 {
-  "_comment": "set-auditor A3 (CTR-ZTH-95, spec §5.2): the auditor's Schnorr proof of possession over its AuditorConsent digest d, pop = R ‖ be32(z), c = hashToScalar(keccak256(\"SCAAS-ZETHER-AUDITOR-POP-V1\" ‖ d ‖ G ‖ Y ‖ R)), [z]G − R − [c]Y = O; written by zether-cli auditor-pop (zether-prover src/vectors.rs), never by hand; read by zether-prover tests/auditor_pop.rs and smartcontracts/evm/test/zether/ZetherAuditor.t.sol. UNAUDITED.",
+  "_comment": "set-auditor A3 (CTR-ZTH-95, spec §5.2): the auditor's Schnorr proof of possession over its AuditorConsent digest d, pop = R ‖ be32(z), c = hashToScalar(keccak256(\"SCAAS-ZETHER-AUDITOR-POP-V1\" ‖ d ‖ G ‖ Y ‖ R)), [z]G − R − [c]Y = O; listConsent: the same proof over the typed AuditorListConsent of the row's fields (ABS-6); directBinding: keccak256(abi.encode(keccak256(\"SCAAS-ZETHER-AUDITOR-V1\"), auditorUA, auditorCheck)) (ABS-11); written by zether-cli auditor-pop (zether-prover src/vectors.rs), never by hand; read by zether-prover tests/auditor_pop.rs and smartcontracts/evm/test/zether/ZetherAuditor.t.sol. UNAUDITED.",
   "curve": "bls12381",
+  "directBinding": [
+    {
+      "auditorCheck": 0,
+      "auditorUA": "0xad54e80aa08a29f43bda761c748b5cee568056e82cdeaa833e15c8c38210aa8f",
+      "word": "0x95a7af2a15437a6a9526d15a5ccf41f1eb79f5bcc7e7307a6a8b2bc9b3490eac"
+    },
+    {
+      "auditorCheck": 1,
+      "auditorUA": "0xad54e80aa08a29f43bda761c748b5cee568056e82cdeaa833e15c8c38210aa8f",
+      "word": "0x25cb533a5af88084d3c65be59da2a960ae27235586b430f5e965a0d169ee386c"
+    },
+    {
+      "auditorCheck": 2,
+      "auditorUA": "0xad54e80aa08a29f43bda761c748b5cee568056e82cdeaa833e15c8c38210aa8f",
+      "word": "0x0b91e454619424d7caaaf458a0a7bea37bb1ce1c3acc4654fac8220489792221"
+    },
+    {
+      "auditorCheck": 0,
+      "auditorUA": "0xf23515fcba036c772169134b53fef6842452966378d416d3ab24dc2295463801",
+      "word": "0x0bb172d1658d2d95e22c62bcb50bb7c6a43699384063eaaf4e1c138a36753109"
+    },
+    {
+      "auditorCheck": 1,
+      "auditorUA": "0xf23515fcba036c772169134b53fef6842452966378d416d3ab24dc2295463801",
+      "word": "0x3dfc12516a0ba0912a866b1c169d3f69b8d1be8b0f54f85f45190add2ae1290e"
+    },
+    {
+      "auditorCheck": 2,
+      "auditorUA": "0xf23515fcba036c772169134b53fef6842452966378d416d3ab24dc2295463801",
+      "word": "0x4c81b81ae2413de89c59e267431bba75f3c3796900f0ba1d5d08018152a73822"
+    }
+  ],
+  "listConsent": [
+    {
+      "auditor": "0xad54e80aa08a29f43bda761c748b5cee568056e82cdeaa833e15c8c38210aa8f",
+      "chainId": 31337,
+      "chainUid": "0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464",
+      "d": "0x40e26926c61dfbfbfc6253f231a81da995362dab49b681f789395a35a359576c",
+      "pop": "0x0000000000000000000000000000000019eee01facb480a1fcb83947c3a412af001850fa077d044f58cbf657f8579b8edda5b79065d1f38c336e89552bc8f37300000000000000000000000000000000193eb63f7d757b829574f22154c3eae3da0e77962108f851cc70262d9c7ef929941ce1c315be7521726f878b1b5fbe8b0428d394108acfa967d1ceb53a27af05b156c66753135794f8e08519e501d83a",
+      "token": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "x": "0x25f771eaad146dd5c0a479073adf0bdcef837123e5e61770d13bd5f8a9e3e1d9",
+      "y": "0x0000000000000000000000000000000008b2ad74a80e7f0582e3fa78b56cbe91c8be7e4d658b8117510f0d31e1d79e1909c1e867820540f27efedb137ebc35ba0000000000000000000000000000000008ae5aef237d4653f61db25342663bb95d15cc452b6341ea4b4e22f11e90bff0fc86115ea649c757ee532184178ee242"
+    },
+    {
+      "auditor": "0xf23515fcba036c772169134b53fef6842452966378d416d3ab24dc2295463801",
+      "chainId": 31337,
+      "chainUid": "0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464",
+      "d": "0x772e300c625265b2a8ed4072f4bf1a831f9e52cb713667e23de234a57ee1b5a7",
+      "pop": "0x000000000000000000000000000000001642409e3f269db146922b2867325292ad6af75bbb4d70a3999bbfd677f960f29345777f49612647ad70f54b5fee56a6000000000000000000000000000000000a5bba632b5110ba54c4065cc89c0253efecf70c55927642ab41655a2610400f8fb415c3650c7d596c7e7721b4b81c4c661da1252311d5e59b37e490a538e6b2f6b59ee95ba036d143e87b6d095f0e95",
+      "token": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+      "x": "0x2592aae4a72ff35d24196d8aa5fbf03bb270d3a83056fa7a6b31fb8700bb882e",
+      "y": "0x0000000000000000000000000000000001b2e4e7fcbc9d08bdcd5da224915975ed77b08480b292c32f11f4161b415fa08cb1105cddee82ea037c8c840358958300000000000000000000000000000000060f0a34e3c072f79457635fb8e86d368d54392e8b6c9cc0a59d46de78610129639adb326631a24f70fdf11d1f42f269"
+    }
+  ],
   "refused": [
     {
       "d": "0x3739d95b6a2b3791e528f6738db8682a865798cd08a38cd17dabd8568b9a08f2",

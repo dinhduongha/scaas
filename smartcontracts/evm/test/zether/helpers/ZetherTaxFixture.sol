@@ -475,6 +475,7 @@ abstract contract ZetherTaxCli is ZetherTaxFixture {
         if (p.ben != 0) r = string.concat(r, ",", _w("beneficiary", p.ben), ",", _u("fee", FEE));
         if (binding != 0) r = string.concat(r, ",", _w("envelopeBinding", binding));
         r = string.concat(r, ",", _b("tokenAuditor", tok.auditorKey()), ",", _f("auditor", !audOut));
+        if (!audOut) r = string.concat(r, ",", _w("auditorUA", audUA), ',"auditorCheck":', vm.toString(audCheck));
         return string.concat(r, ",", _w("payId", p.payId), _envelopes(p), "}");
     }
 

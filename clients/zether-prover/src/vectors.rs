@@ -104,7 +104,8 @@ fn per_curve<C: ZCurve>(files: &mut Vec<(String, Value)>, transcripts: &mut Vec<
 
     // transfer: auditor on, relayed, inner fee to a beneficiary.
     let req = with(json!({
-        "yTo": hx(&to.encoded_y()), "yAud": hx(&aud.encoded_y()), "amount": AMOUNT, "fee": 300,
+        "yTo": hx(&to.encoded_y()), "yAud": hx(&aud.encoded_y()), "auditorUA": hx(&aud.ua()), "auditorCheck": 0,
+        "amount": AMOUNT, "fee": 300,
         "beneficiary": hx(&[0x22; 32]), "envelopeBinding": hx(&[0x33; 32]),
     }));
     let mut tv = prove_transfer_json::<C, _>(&gens, &req, &mut rng).unwrap();
@@ -440,7 +441,9 @@ fn envelope_vector() -> Value {
 /// (`zether-cli auditor-pop <path>`; never by hand). Each row: the key `x` (zether-prover `r33_keys.json`'s `m/12381/60/0/8`
 /// and `m/12381/60/1/8`), its `Y`, a digest `d`, the nonce `k` (explicit, vectors only), `R`, `c`, `z` and `pop = R ‖ be32(z)`;
 /// `refused`: the same rows' proofs broken one way each (`z + r`, `R` off the curve, another `d`, a byte too many), every one
-/// refused by `ZetherLib.popHolds` and [`schnorr::verify_auditor_pop`].
+/// refused by `ZetherLib.popHolds` and [`schnorr::verify_auditor_pop`]. `listConsent` (ABS-0006): the same proof over the
+/// token's typed `AuditorListConsent`, built from the row's named fields. `directBinding` (ABS-0011): the binding word of a
+/// direct payment per auditor and flag.
 pub fn auditor_pop() -> Value {
     type C = Bls12381;
     let xs = [
@@ -492,8 +495,33 @@ pub fn auditor_pop() -> Value {
             );
         }
     }
-    json!({"_comment": "set-auditor A3 (CTR-ZTH-95, spec §5.2): the auditor's Schnorr proof of possession over its AuditorConsent digest d, pop = R ‖ be32(z), c = hashToScalar(keccak256(\"SCAAS-ZETHER-AUDITOR-POP-V1\" ‖ d ‖ G ‖ Y ‖ R)), [z]G − R − [c]Y = O; written by zether-cli auditor-pop (zether-prover src/vectors.rs), never by hand; read by zether-prover tests/auditor_pop.rs and smartcontracts/evm/test/zether/ZetherAuditor.t.sol. UNAUDITED.",
-        "curve": "bls12381", "rows": rows, "refused": refused})
+    let uid: [u8; 32] = hex::decode(&CHAIN_UID[2..]).unwrap().try_into().unwrap();
+    let token: [u8; 20] = hex::decode(&TOKEN[2..]).unwrap().try_into().unwrap();
+    let (mut list, mut direct) = (Vec::new(), Vec::new());
+    for (i, xh) in xs.iter().enumerate() {
+        let x = decode_scalar::<C>(&hex::decode(xh).expect("hex")).expect("scalar");
+        let y = g * x;
+        let ua = crate::curve::ua_of::<C>(&y);
+        let m = json!({"token": TOKEN, "auditor": hx(&ua), "chainUid": CHAIN_UID});
+        let t = crate::typed::typed_digest("AuditorListConsent", CHAIN, &uid, &token, &m)
+            .expect("a typed op");
+        let d: [u8; 32] = hex::decode(&t["digest"].as_str().unwrap()[2..])
+            .unwrap()
+            .try_into()
+            .unwrap();
+        let k = hash_to_scalar::<C>(&crate::curve::keccak256(
+            format!("scaas auditor list consent nonce {i}").as_bytes(),
+        ));
+        list.push(json!({"x": hx(&encode_scalar::<C>(&x)), "y": hx(&encode_point::<C>(&y)), "chainId": CHAIN,
+            "chainUid": CHAIN_UID, "token": TOKEN, "auditor": hx(&ua), "d": hx(&d),
+            "pop": hx(&schnorr::auditor_pop_with_k::<C>(&x, &d, &k))}));
+        for check in 0..3 {
+            let word = crate::envelope::NamedAuditor { ua, check }.binding();
+            direct.push(json!({"auditorUA": hx(&ua), "auditorCheck": check, "word": hx(&word)}));
+        }
+    }
+    json!({"_comment": "set-auditor A3 (CTR-ZTH-95, spec §5.2): the auditor's Schnorr proof of possession over its AuditorConsent digest d, pop = R ‖ be32(z), c = hashToScalar(keccak256(\"SCAAS-ZETHER-AUDITOR-POP-V1\" ‖ d ‖ G ‖ Y ‖ R)), [z]G − R − [c]Y = O; listConsent: the same proof over the typed AuditorListConsent of the row's fields (ABS-6); directBinding: keccak256(abi.encode(keccak256(\"SCAAS-ZETHER-AUDITOR-V1\"), auditorUA, auditorCheck)) (ABS-11); written by zether-cli auditor-pop (zether-prover src/vectors.rs), never by hand; read by zether-prover tests/auditor_pop.rs and smartcontracts/evm/test/zether/ZetherAuditor.t.sol. UNAUDITED.",
+        "curve": "bls12381", "rows": rows, "refused": refused, "listConsent": list, "directBinding": direct})
 }
 
 /// ZAP-0079's rows of this crate under `smartcontracts/vectors/zether-pool/` (`zether-cli pool-vectors <dir>`):

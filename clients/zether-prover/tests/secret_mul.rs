@@ -206,7 +206,7 @@ fn every_x_multiplication_on_a_supplied_point_is_secret_mul() {
             with(
                 ent(&aud),
                 json!({"kind": "auditor", "modes": rows["modes"],
-        "entryAuditorEpoch": e["entryAuditorEpoch"], "auditorKeyWords": rows["auditorKeyWords"]})
+        "entryAuditorMeta": e["entryAuditorMeta"], "entryAuditorUA": e["entryAuditorUA"], "auditorKeyWords": rows["auditorKeyWords"]})
             ),
             &aud
         ),

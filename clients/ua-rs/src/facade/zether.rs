@@ -19,9 +19,10 @@
 //!   decrypts takes a named location (`family`, `chainId`, `chainUid`, `token`, `block`, `ua`, the entry's `fromUA` and
 //!   `sendCounter`, a leg `index`) and the **raw** storage words the reading layer read at one block (the account struct's
 //!   slots, the `bytes` data slots, `entries` / `entryPtrs` / `memos` and the SSTORE2 code, the token's `psid`, `modes`, the
-//!   entry's `entryAuditorEpoch` word and the words of the key of the entry's auditor epoch, CTR-ZTH-0095), never a ciphertext,
-//!   an entry, a memo or a parsed state field. An auditor handle opens only the entries of its own epoch: `prepare` refuses
-//!   another epoch's entry before the key is used (set-auditor spec §9, T11). zether-prover's `state::prepare`
+//!   entry's `entryAuditorMeta` and `entryAuditorUA` words and the words of the key of the entry's recorded auditor,
+//!   CTR-ZTH-0095, ABS-0008), never a ciphertext, an entry, a memo or a parsed state field. An auditor handle opens only the
+//!   entries recorded to it: `prepare` refuses another auditor's or epoch's entry before the key is used (set-auditor spec
+//!   §9, T11). zether-prover's `state::prepare`
 //!   checks `psid` and the family, parses the words by the pinned layout (`ua-mtx-merge` T19c), checks them, binds the leg
 //!   and the role to this handle's `Y` and rebuilds the ciphertexts exactly as `ZetherLib`; only then is the key used
 //!   (`state::run`). Every refusal before that is `Argument`; after it only `KeyRevoked` and `Argument` to the caller (a
@@ -193,6 +194,8 @@ fn allowed(cmd: &str, field: &str) -> bool {
                     "disclosureMode",
                     "yTo",
                     "yAud",
+                    "auditorUA",
+                    "auditorCheck",
                     "auditorMode",
                     "acc",
                     "balance",
@@ -208,6 +211,8 @@ fn allowed(cmd: &str, field: &str) -> bool {
                     "mode",
                     "recipients",
                     "yAud",
+                    "auditorUA",
+                    "auditorCheck",
                     "auditorMode",
                     "decoyFee",
                     "minDecoyFee",
@@ -242,6 +247,8 @@ fn allowed(cmd: &str, field: &str) -> bool {
             "payload",
             "proof",
             "beneficiary",
+            "auditorUA",
+            "auditorCheck",
             "sig",
             "recipient",
             "amount",

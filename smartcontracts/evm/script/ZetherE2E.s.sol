@@ -678,6 +678,10 @@ contract ZetherE2E is ZetherPoolProofs {
         return string.concat('"', k, '":"', vm.toString(v), '"');
     }
 
+    /// The auditor fields of a named payment on a token without one (ABS-0001).
+    string internal constant NO_AUDITOR =
+        ',"auditorUA":"0x0000000000000000000000000000000000000000000000000000000000000000","auditorCheck":0';
+
     /// `namedCall` of `op` (a merged entry, R35) through the real prover: its digest signed by the payer here (a raw signature:
     /// `UASig{signature}`), then the entry's calldata, submitted by the deployer.
     function _named(
@@ -752,7 +756,7 @@ contract ZetherE2E is ZetherPoolProofs {
                 )
             )
         );
-        bytes memory ret = _named("UAZetherTransferSingle", m, out, "", "named single transfer alice -> bob 15");
+        bytes memory ret = _named("UAZetherTransferSingle", m, out, NO_AUDITOR, "named single transfer alice -> bob 15");
         require(abi.decode(ret, (bytes32)) == out.readBytes32(".entryRef"), "named single: entryRef");
         bal -= NAMED_SINGLE;
         _expect(t, 0, bal, 0, "alice after the named single transfer");
@@ -772,7 +776,7 @@ contract ZetherE2E is ZetherPoolProofs {
                 t, bal, string.concat(',"mode":"compact"', _bindingOf(m), ',"uaSigner":"ecdsa"', _recipients(who, amt))
             )
         );
-        _named("UAZetherTransferCompact", m, out, "", "named multi transfer Compact M = 2 (bob 10 + 1 decoy)");
+        _named("UAZetherTransferCompact", m, out, NO_AUDITOR, "named multi transfer Compact M = 2 (bob 10 + 1 decoy)");
         bal -= NAMED_MULTI;
         _expect(t, 0, bal, 0, "alice after the named Compact transfer");
         _expect(

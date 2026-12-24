@@ -249,14 +249,14 @@ fn modes_in_the_request() {
     let t = ok("proveTransferMulti", &req);
     assert_eq!(t["mode"], json!("bundle"));
     let default = hex::encode(zether_prover::envelope::selector(&format!(
-        "mtxConfidentialTransfer({},bytes)",
+        "mtxConfidentialTransfer({},bytes32,uint8,bytes)",
         zether_prover::envelope::multi_type()
     )));
     assert_eq!(sel(&t), default, "mtxConfidentialTransfer, the default");
     let mut h = req.clone();
     h["mode"] = json!("compact");
     let compact = hex::encode(zether_prover::envelope::selector(&format!(
-        "mtxConfidentialTransferCompact({},bytes)",
+        "mtxConfidentialTransferCompact({},bytes32,uint8,bytes)",
         zether_prover::envelope::multi_type()
     )));
     assert_eq!(

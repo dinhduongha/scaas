@@ -432,6 +432,34 @@ contract ZetherAuditorTest is ZetherFixture {
         assertFalse(h.equation(ver, g, yB, ver.g1MulBase(k), addmod(k, mulmod(c + 1, X_B, n), n), c), "wrong z");
     }
 
+    /// The typed `AuditorListConsent` of the row `r`, under the domain of the row's token (ABS-0006).
+    function _listVectorDigest(string memory j, string memory r) private view returns (bytes32) {
+        address token = vm.parseJsonAddress(j, string.concat(r, ".token"));
+        bytes32 word = vm.parseJsonBytes32(j, string.concat(r, ".chainUid"));
+        (, string memory name, string memory version,,,,) = tok.eip712Domain();
+        bytes32 domain = keccak256(
+            abi.encode(
+                keccak256(
+                    "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)"
+                ),
+                keccak256(bytes(name)),
+                keccak256(bytes(version)),
+                vm.parseJsonUint(j, string.concat(r, ".chainId")),
+                token,
+                word
+            )
+        );
+        bytes32 st = keccak256(
+            abi.encode(
+                keccak256("AuditorListConsent(address token,bytes32 auditor,bytes32 chainUid)"),
+                token,
+                vm.parseJsonBytes32(j, string.concat(r, ".auditor")),
+                word
+            )
+        );
+        return keccak256(abi.encodePacked(hex"1901", domain, st));
+    }
+
     /// The known answers of `smartcontracts/vectors/zether/auditor_pop.json` (zether-prover `zether-cli auditor-pop`, plan A3):
     /// every row's proof holds, every refused row's does not.
     function test_pop_vectors() public {
@@ -451,6 +479,27 @@ contract ZetherAuditorTest is ZetherFixture {
                 r
             );
             ++rows;
+        }
+        // ABS-0006: a list enrolment's proof, over the typed digest of the row's own fields
+        for (uint256 i; i < 2; ++i) {
+            string memory r = string.concat(".listConsent[", vm.toString(i), "]");
+            bytes memory y = vm.parseJsonBytes(j, string.concat(r, ".y"));
+            assertEq(ZetherTypes.UA.unwrap(ZetherTypes.toUA(y)), vm.parseJsonBytes32(j, string.concat(r, ".auditor")));
+            bytes32 d = vm.parseJsonBytes32(j, string.concat(r, ".d"));
+            assertEq(_listVectorDigest(j, r), d, "the typed AuditorListConsent");
+            assertTrue(h.holds(ver, y, vm.parseJsonBytes(j, string.concat(r, ".pop")), d), r);
+        }
+        // ABS-0011: the binding word of a direct payment, as the token's own builder makes it
+        for (uint256 i; i < 6; ++i) {
+            string memory r = string.concat(".directBinding[", vm.toString(i), "]");
+            assertEq(
+                ZetherLib.auditorBinding(
+                    vm.parseJsonBytes32(j, string.concat(r, ".auditorUA")),
+                    uint8(vm.parseJsonUint(j, string.concat(r, ".auditorCheck")))
+                ),
+                vm.parseJsonBytes32(j, string.concat(r, ".word")),
+                r
+            );
         }
         uint256 refused;
         for (uint256 i; vm.keyExistsJson(j, string.concat(".refused[", vm.toString(i), "]")); ++i) {

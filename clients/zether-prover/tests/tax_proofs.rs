@@ -13,6 +13,7 @@ use zether_prover::curve::{
     encode_scalar, generator, point_len, proof_system_id, proof_system_id_multi, ua_of, Fr, G,
 };
 use zether_prover::elgamal::encrypt;
+use zether_prover::envelope::NamedAuditor;
 use zether_prover::tax::{proof_system_id_tax, Amounts, Block, TaxStatement, PPM, W64};
 use zether_prover::tax_proof::{prove_tax, verify_tax, TaxPayment, TaxProof};
 use zether_prover::transcript::Op;
@@ -423,6 +424,30 @@ fn tax_token_rules() {
     for (name, f) in edits {
         let mut s = st.clone();
         f(&mut s);
+        assert_eq!(s.token_rules(&o), Err(ZError::BadStatement(name)));
+    }
+    // ABS-0011: a direct word is the named auditor's, by its key and one of the three flags, and only with the copies
+    let direct = |y: &G<C>, check: u8, copies: bool| {
+        let mut p = payment(&b, a, copies, 1);
+        p.token_auditor = o;
+        let ua = ua_of::<C>(y);
+        p.header.binding = Binding::Unwrap(NamedAuditor { ua, check }.binding());
+        p
+    };
+    for check in 0..3 {
+        prove(&Gens::wide(), &direct(&o, check, true), 5);
+    }
+    for (y, check, copies) in [(o, 3, true), (key(8).y, 0, true), (o, 0, false)] {
+        assert_eq!(
+            refused(&direct(&y, check, copies)),
+            ZError::BadStatement("tax: another operation's header")
+        );
+        let mut s = st.clone();
+        s.header.binding = direct(&y, check, copies).header.binding;
+        if !copies {
+            s.y_a = G::<C>::zero();
+        }
+        let name = "tax: a direct call with a binding word";
         assert_eq!(s.token_rules(&o), Err(ZError::BadStatement(name)));
     }
 }

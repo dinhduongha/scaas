@@ -16,11 +16,13 @@
 //!   the length slot of `entries[entryRef]` then its data slots; `entryPtr` the word of `entryPtrs[entryRef]`; when that is
 //!   non-zero (commit-reveal), `blob` `{address, code}` (`eth_getCode` of the pointer: `0x00 ‖ R`) and `memoWords` (the
 //!   length slot of `memos[entryRef]`, then its data slots);
-//! - the token: `psid` (slot 6), `modes` (slot 0: `verifier(160) ‖ disclosureMode(8) ‖ auditorMode(8) ‖ auditorEpoch(32)`),
-//!   and for an entry's auditor (CTR-ZTH-0095, set-auditor spec §9) `entryAuditorEpoch` (the word of
-//!   `entryAuditorEpoch[entryRef]`, slot 17; 0 when absent) and `auditorKeyWords`: the words of the key of the entry's epoch,
-//!   the length slot 5 (the current key, an entry of the current epoch) or of `auditorKeys[epoch]` (slot 16, an earlier
-//!   epoch), then its data slots.
+//! - the token: `psid` (slot 6), `modes` (slot 0: `verifier(160) ‖ disclosureMode(8) ‖ auditorMode(8) ‖ auditorEpoch(32) ‖
+//!   auditorList(8)`, the last one the token's creation with bit 32), and for an entry's auditor (CTR-ZTH-0095, ABS-0008) the
+//!   entry's two words, `entryAuditorMeta` (`entryAuditorMeta[entryRef]`, slot 17: `epoch(32) ‖ auditorCheck(8) ‖ shared(8)`)
+//!   and `entryAuditorUA` (`entryAuditorUA[entryRef]`, slot 24), each required, zero when absent on chain; and
+//!   `auditorKeyWords`, the words of that auditor's key: a listed auditor's `listedAuditors[UA].key` (slot 20), else the
+//!   shared one's at the length slot 5 (the current key, an entry of the current epoch) or of `auditorKeys[epoch]`
+//!   (slot 16, an earlier epoch); the length slot, then its data slots.
 //!
 //! - a hidden withdraw's credit (zether-pool, `scaas.zether.pool`, ZAP-0013 / ZAP-0065; [`POOL_LAYOUT`]): `nf`, and
 //!   `creditWords` `[{slot, word}]`: the word of `poolCredits[nf]` (`pointer ‖ keyEpoch`), then the `record` `bytes` at the
@@ -71,6 +73,7 @@ pub const LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     ("disclosureMode", 0, 0, 20, 1),
     ("auditorMode", 0, 0, 21, 1),
     ("auditorEpoch", 0, 0, 22, 4),
+    ("auditorList", 0, 0, 26, 1),
     ("auditorKey", 5, 0, 0, 32),
     ("psid", 6, 0, 0, 32),
     ("acct[U].accC", 8, 0, 0, 32),
@@ -86,6 +89,10 @@ pub const LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     ("memos[V]", 11, 0, 0, 32),
     ("auditorKeys[E]", 16, 0, 0, 32),
     ("entryAuditorEpoch[V]", 17, 0, 0, 4),
+    ("entryAuditorMeta[V].auditorCheck", 17, 0, 4, 1),
+    ("entryAuditorMeta[V].shared", 17, 0, 5, 1),
+    ("listedAuditors[V].key", 20, 1, 0, 32),
+    ("entryAuditorUA[V]", 24, 0, 0, 32),
 ];
 
 /// The namespace root of `scaas.zether.pool` (`keccak256(abi.encode(uint256(keccak256("scaas.zether.pool")) - 1)) & ~0xff`).
@@ -164,7 +171,8 @@ const WORDS: &[&str] = &[
     "blob",
     "memoWords",
     "modes",
-    "entryAuditorEpoch",
+    "entryAuditorMeta",
+    "entryAuditorUA",
     "auditorKeyWords",
     "nf",
     "creditWords",
@@ -173,8 +181,16 @@ const WORDS: &[&str] = &[
     "linkBlob",
     "labels",
 ];
-/// The words of an entry's auditor key (CTR-ZTH-0095): the token's epoch, the entry's, the key of that epoch.
-const AUDITOR: &[&str] = &["modes", "entryAuditorEpoch", "auditorKeyWords"];
+/// The words of an entry's auditor key (CTR-ZTH-0095, ABS-0008): the token's epoch and list bit, the entry's two words, the
+/// key they name.
+const AUDITOR: &[&str] = &[
+    "modes",
+    "entryAuditorMeta",
+    "entryAuditorUA",
+    "auditorKeyWords",
+];
+/// A payment's auditor (ABS-0001): its key, its UA and the check flag.
+const NAMED: &[&str] = &["yAud", "auditorUA", "auditorCheck"];
 
 /// The allow-list of `cmd`'s fields: never `key`, a ciphertext (`acc`, `ct`, `pending`), an entry, a memo, a payload or a
 /// state field the words give (`accSeq`, a leg's points).
@@ -184,16 +200,17 @@ pub fn allowed(cmd: &str, field: &str) -> bool {
     match cmd {
         "balance" | "pendingBalance" => has(LOC) || has(ACCT) || has(BSGS),
         "checkBalance" => has(LOC) || has(ACCT) || field == "cacheBox",
-        "proveTransfer" => debit(&["yTo", "yAud", "amount"]),
-        "proveTransferMulti" => debit(&[
-            "yAud",
-            "mode",
-            "recipients",
-            "decoyFee",
-            "minDecoyFee",
-            "uaSigner",
-            "uaSignerGas",
-        ]),
+        "proveTransfer" => debit(&["yTo", "amount"]) || has(NAMED),
+        "proveTransferMulti" => {
+            debit(&[
+                "mode",
+                "recipients",
+                "decoyFee",
+                "minDecoyFee",
+                "uaSigner",
+                "uaSignerGas",
+            ]) || has(NAMED)
+        }
         "proveBurn" => debit(&["amount", "recipient", "unwrapBinding"]),
         "openMemo" => has(LOC) || has(ENTRY),
         "recoverTransfer" => has(LOC) || has(ENTRY) || has(BSGS) || has(AUDITOR),
@@ -540,19 +557,53 @@ fn entry(v: &Value, chain_id: u64, chain_uid: &W, token: &[u8; 20]) -> R<Entry> 
     })
 }
 
-/// The auditor key of the entry's epoch (CTR-ZTH-0095, set-auditor spec §9): `entryAuditorEpoch` (the word of
-/// `entryAuditorEpoch[entryRef]`, 0 when absent; which word it is, is the reading layer's duty, R1-R7) against the
-/// token's `auditorEpoch` (`modes`): the current key (slot 5) for an entry of the current epoch, else `auditorKeys[epoch]`
-/// (slot 16); `auditorKeyWords` the words of that `bytes`, `O` when empty (a token without an auditor). An entry epoch past
-/// the token's, or a word with bytes outside its field, is refused. Public data: no key is used.
-fn entry_auditor_key(v: &Value) -> R<G<B>> {
-    let current = field_u64(&wordf(v, "modes")?, "auditorEpoch")?;
-    let w = wordf(v, "entryAuditorEpoch")?;
-    let (_, _, byte, width) = lay("entryAuditorEpoch[V]")?;
-    if w[..32 - byte - width].iter().any(|b| *b != 0) {
-        return Err("not an entryAuditorEpoch word".into());
+/// The key of the entry's recorded auditor (ABS-0008, CTR-ZTH-0095), from the record and never the current state; `O` for an
+/// entry without the copy, which records nothing. Both words are required inputs (which words they are, is the reading layer's
+/// duty, R1-R7). On a token created with bit 32 the entry's auditor is either listed (its UA word) or, by the written bit
+/// `shared`, the shared one of the recorded epoch; both absent, or both present, is refused, so a node that answers zero never
+/// makes an entry the shared auditor's. On any other token the shared one is the only auditor: a UA word or the bit is refused.
+/// A listed auditor's key is `listedAuditors[UA].key`, and its UA is that word. Public data: no key is used.
+fn entry_auditor_key(v: &Value, e: &Entry) -> R<G<B>> {
+    let modes = wordf(v, "modes")?;
+    let (meta, ua) = (wordf(v, "entryAuditorMeta")?, wordf(v, "entryAuditorUA")?);
+    let mut audited = false;
+    for j in 0..e.m {
+        audited |= e.leg(j)?[3] != G::<B>::default();
     }
-    auditor_key_at(v, field_u64(&w, "entryAuditorEpoch[V]")?, current)
+    if !audited {
+        return if meta == [0; 32] && ua == [0; 32] {
+            Ok(G::<B>::default())
+        } else {
+            Err("an entry without the copy records no auditor".into())
+        };
+    }
+    let (_, _, byte, width) = lay("entryAuditorMeta[V].shared")?;
+    if meta[..32 - byte - width].iter().any(|b| *b != 0) {
+        return Err("not an entryAuditorMeta word".into());
+    }
+    let epoch = field_u64(&meta, "entryAuditorEpoch[V]")?;
+    let shared = field_u64(&meta, "entryAuditorMeta[V].shared")? != 0;
+    let listed = ua != [0; 32];
+    if field_u64(&modes, "auditorList")? == 0 {
+        if shared || listed {
+            return Err("a token without an auditor list records the shared auditor alone".into());
+        }
+    } else if shared == listed {
+        return Err("the entry names no auditor, or two".into());
+    }
+    if !listed {
+        return auditor_key_at(v, epoch, field_u64(&modes, "auditorEpoch")?);
+    }
+    if epoch != 0 {
+        return Err("a listed auditor's entry has no epoch".into());
+    }
+    let label = "listedAuditors[V].key";
+    let slot = add(&map_slot(&ua, &ns(label)?), lay(label)?.1);
+    let y = point(&bytes_list(&slot, &slot_words(v, "auditorKeyWords")?)?)?;
+    if ua_of::<B>(&y) != ua {
+        return Err("the key is not the recorded auditor's".into());
+    }
+    Ok(y)
 }
 
 /// The token's auditor key of epoch `at` from `auditorKeyWords`: the current key (slot 5) at the token's epoch
@@ -858,7 +909,7 @@ pub fn prepare(cmd: &str, v: &Value, y: &G<B>) -> R<Prepared> {
                 return Err("no memo: not a commit-reveal entry".into());
             }
             if cmd == "recoverTransfer" {
-                p.y_aud = entry_auditor_key(v)?;
+                p.y_aud = entry_auditor_key(v, &e)?;
             }
             if cmd == "openDisclosure" {
                 let j = usize::try_from(u64f(v, "index")?).map_err(|_| "`index`")?;
@@ -866,10 +917,10 @@ pub fn prepare(cmd: &str, v: &Value, y: &G<B>) -> R<Prepared> {
                 match get(v, "kind")?.as_str() {
                     Some("receiver") if leg[0] == *y => {}
                     Some("auditor") => {
-                        // the entry's own auditor (its epoch's key), checked against this reader's key before any key use:
-                        // an auditor of another epoch is refused here (set-auditor spec §9, T11)
+                        // the entry's own auditor (its record's key), checked against this reader's key before any key
+                        // use: another auditor, and one of another epoch, is refused here (ABS-0008; set-auditor spec §9)
                         let modes = wordf(v, "modes")?;
-                        p.y_aud = entry_auditor_key(v)?;
+                        p.y_aud = entry_auditor_key(v, &e)?;
                         if field_u64(&modes, "auditorMode")? == 0
                             || p.y_aud != *y
                             || leg[3] == G::<B>::default()
@@ -884,7 +935,13 @@ pub fn prepare(cmd: &str, v: &Value, y: &G<B>) -> R<Prepared> {
         }
         "poolCredit" => p.credit = Some(credit(v, y)?),
         "poolLink" => p.link = Some(pool_link(v, y)?),
-        _ => p.account = Some(account(v, &ua)?),
+        _ => {
+            // ABS-0001: a payment with the copy names its auditor (the prover checks the two fields)
+            if v.get("yAud").is_some_and(|x| !x.is_null()) {
+                get(v, "auditorUA")?;
+            }
+            p.account = Some(account(v, &ua)?);
+        }
     }
     Ok(p)
 }
