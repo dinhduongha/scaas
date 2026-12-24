@@ -16,12 +16,18 @@ use scaas_ua::facade::pqz_pool::{MemoId, PqzPoolToken};
 use scaas_ua::wallet::{Result, Wallet};
 use serde_json::Value;
 
+#[cfg(not(target_arch = "wasm32"))]
 fn load(f: &str) -> Value {
     let p = format!(
         "{}/../../smartcontracts/vectors/{f}",
         env!("CARGO_MANIFEST_DIR")
     );
     serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+}
+/// In wasm32 (Task 24's Node run, tests/fndsa/wasm): the file compiled into the harness.
+#[cfg(target_arch = "wasm32")]
+fn load(f: &str) -> Value {
+    serde_json::from_str(crate::vector(f)).unwrap()
 }
 fn bytes(v: &Value) -> Vec<u8> {
     hex::decode(v.as_str().unwrap().trim_start_matches("0x")).unwrap()
@@ -198,8 +204,8 @@ mod seal {
     }
 }
 
-#[test]
-fn delivery_rows() {
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+pub(crate) fn delivery_rows() {
     if own().is_none() {
         return;
     }
@@ -282,8 +288,8 @@ fn delivery_rows() {
     }
 }
 
-#[test]
-fn delivery_refusals() {
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+pub(crate) fn delivery_refusals() {
     if own().is_none() {
         return;
     }

@@ -17,12 +17,18 @@ const CHAIN: [u8; 32] = [7; 32];
 const HEAD: usize = 450;
 const TAG: &[u8] = b"SCAAS-PQZ-POOL-VIEWKEY-V2";
 
+#[cfg(not(target_arch = "wasm32"))]
 fn load(f: &str) -> Value {
     let p = format!(
         "{}/../../smartcontracts/vectors/{f}",
         env!("CARGO_MANIFEST_DIR")
     );
     serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+}
+/// In wasm32 (Task 24's Node run, tests/fndsa/wasm): the file compiled into the harness.
+#[cfg(target_arch = "wasm32")]
+fn load(f: &str) -> Value {
+    serde_json::from_str(crate::vector(f)).unwrap()
 }
 fn num(v: &Value) -> u64 {
     match v {
@@ -261,8 +267,8 @@ fn q(set: PoolSet) -> u64 {
 
 /// `viewKeys`: every row exported by the spend handle from its inputs, byte for byte, its `check` the row's and shown in
 /// full; each imports (the registry's records), its tier, scope, version, entries and `knownVersions` returned as carried.
-#[test]
-fn viewkey_rows() {
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+pub(crate) fn viewkey_rows() {
     let w = wallet("pq_kat");
     let s = w.pqz_pool_spend(ua()).unwrap();
     let keys = file()["viewKeys"].as_array().unwrap().clone();
@@ -287,8 +293,8 @@ fn viewkey_rows() {
 
 /// `viewKeyMalformed` (RFP-0004): every row run, the count equal to the list's; each row's outcome exactly (`error` the
 /// code, `accept` an import); a refusal makes nothing (no handle, under `vectors` the handle count unchanged).
-#[test]
-fn viewkey_refusals() {
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+pub(crate) fn viewkey_refusals() {
     let w = wallet("pq_kat");
     let all = file()["viewKeyMalformed"].as_array().unwrap().clone();
     let mut ran = 0;

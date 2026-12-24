@@ -34,7 +34,13 @@ impl PoolHash {
         let mask = u64::MAX >> q.leading_zeros();
         let mut out = vec![];
         for ctr in 0u64.. {
-            let d = [&b"SCAAS-POOL-DOM-V0"[..], &self.0.chain_uid, &self.0.token, &ctr.to_be_bytes()].concat();
+            let d = [
+                &b"SCAAS-POOL-DOM-V0"[..],
+                &self.0.chain_uid,
+                &self.0.token,
+                &ctr.to_be_bytes(),
+            ]
+            .concat();
             for w in scaas_ua::keccak256(&d).as_chunks::<8>().0 {
                 let w = u64::from_be_bytes(*w) & mask;
                 if w < q {
@@ -118,9 +124,19 @@ impl History {
             env!("CARGO_MANIFEST_DIR"),
             set.name()
         );
-        let doc: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
-        let tok = doc["tokens"].as_array().unwrap().iter().find(|t| t["variant"] == variant).unwrap();
-        let matrix = if variant.contains("-p2-") { PoolMatrix::P2 } else { PoolMatrix::Mds };
+        let doc: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let tok = doc["tokens"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["variant"] == variant)
+            .unwrap();
+        let matrix = if variant.contains("-p2-") {
+            PoolMatrix::P2
+        } else {
+            PoolMatrix::Mds
+        };
         let rows = tok["rows"].as_array().unwrap();
         let chain_uid = rows
             .iter()
@@ -151,7 +167,10 @@ impl History {
                 "mtxPoolDepositComplete" => {
                     let i = h.push_leaf(history_digest(&a["leaf"]));
                     assert_eq!(u64::from(i), r["leafIndex"].as_u64().unwrap());
-                    h.deposits.get_mut(&a["depositNo"].as_u64().unwrap()).unwrap().leaf_index = i;
+                    h.deposits
+                        .get_mut(&a["depositNo"].as_u64().unwrap())
+                        .unwrap()
+                        .leaf_index = i;
                 }
                 "mtxPoolDepositPublic" => {
                     let i = h.push_leaf(history_digest(&r["leaf"]));
@@ -181,12 +200,26 @@ impl History {
 
     fn deposit(&mut self, commitment: Elem, leaf_index: u32, source: u8) -> u64 {
         let n = self.deposit_count;
-        self.deposits.insert(n, PqzPoolDepositWords { commitment, leaf_index, source });
+        self.deposits.insert(
+            n,
+            PqzPoolDepositWords {
+                commitment,
+                leaf_index,
+                source,
+            },
+        );
         self.deposit_count += 1;
         n
     }
 
-    fn deliver(&mut self, leaf_index: u32, deposit_no: u64, kem_ct: Vec<u8>, sealed_note: Vec<u8>, memo: Vec<u8>) {
+    fn deliver(
+        &mut self,
+        leaf_index: u32,
+        deposit_no: u64,
+        kem_ct: Vec<u8>,
+        sealed_note: Vec<u8>,
+        memo: Vec<u8>,
+    ) {
         self.deliveries.push(PqzPoolDeliveryWords {
             leaf_index,
             deposit_no,
@@ -199,7 +232,13 @@ impl History {
 
     /// A public deposit of `v` (`β`) under the precommitment `p` lands: its record, its leaf, and its delivery's record when the
     /// payer sealed one (`kemCt`, `sealedNote`, `creatorMemo`). Its `(depositNo, leafIndex)`.
-    fn public_deposit(&mut self, p: Elem, v: u64, beta: bool, delivery: Option<(Vec<u8>, Vec<u8>, Vec<u8>)>) -> (u64, u32) {
+    fn public_deposit(
+        &mut self,
+        p: Elem,
+        v: u64,
+        beta: bool,
+        delivery: Option<(Vec<u8>, Vec<u8>, Vec<u8>)>,
+    ) -> (u64, u32) {
         let no = self.deposit_count;
         let leaf = self.hash().leaf(v, beta, u32::try_from(no).unwrap(), &p);
         let i = self.push_leaf(leaf);
