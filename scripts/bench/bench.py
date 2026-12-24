@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """The helper of scripts/bench/run.sh: run one step with a heartbeat, then turn the benches' own output into tables.
 
-bench.py meta <out> <mode> <set>                          the machine, commit and set (refuses another run's directory)
+bench.py meta <out> <mode> <set> <capped|direct>          the machine, commit and set (refuses another run's directory)
 bench.py step <out> <i/M> <kind> <op> <cwd> <command...>  run in the foreground; stdout to raw/, stderr to logs/
 bench.py skip <out> <kind> <op> <reason>
-bench.py report <out>                                     the tables, summary.txt and summary.json; exit 1 on a failure
+bench.py report <out>                                     the tables, summary.txt, .md and .json; exit 1 on a failure
 """
 
 import datetime
@@ -20,22 +20,114 @@ import time
 from pathlib import Path
 
 HEARTBEAT_S = 30
-COLUMNS = ("operation", "target", "proof B", "prove p50 ms", "n", "verify p50 ms", "verify p99 ms", "n", "peak MiB")
-FIELDS = ("op", "target", "proof_bytes", "prove_p50_ms", "prove_n", "verify_p50_ms", "verify_p99_ms", "verify_n")
-FIELDS += ("peak_mib",)
-# what a kind measures and what its peak is, printed over its table
+ROOT = Path(__file__).resolve().parents[2]
+# (field, heading) of a kind's table
+COLUMNS = [
+    ("op", "operation"),
+    ("target", "target"),
+    ("proof_bytes", "proof B"),
+    ("stmt_bytes", "statement B"),
+    ("prove_p50_ms", "prove p50 ms"),
+    ("prove_n", "n"),
+    ("verify_p50_ms", "verify p50 ms"),
+    ("verify_p99_ms", "verify p99 ms"),
+    ("verify_n", "n"),
+    ("prove_mib", "prove MiB"),
+    ("verify_mib", "verify MiB"),
+]
+# of the table that joins the kinds, one line per operation; the key is (target, row field) or a field of the operation
+JOINED = [
+    ("op", "operation"),
+    (("native", "prove_p50_ms"), "prove p50 ms"),
+    (("wasm32", "prove_p50_ms"), "prove p50 wasm32"),
+    (("native", "verify_p50_ms"), "verify p50 ms"),
+    (("native", "verify_p99_ms"), "verify p99 ms"),
+    (("wasm32", "verify_p50_ms"), "verify p50 wasm32"),
+    (("wasm32", "verify_p99_ms"), "verify p99 wasm32"),
+    ("proof_bytes", "proof B"),
+    ("stmt_bytes", "statement B"),
+    (("native", "prove_mib"), "prove MiB"),
+    (("wasm32", "prove_mib"), "prove MiB wasm32"),
+    (("native", "verify_mib"), "verify MiB"),
+    (("wasm32", "verify_mib"), "verify MiB wasm32"),
+    ("gas_regular", "gas regular"),
+    ("gas_state", "gas state"),
+    ("gas_total", "gas total"),
+    ("gas_fits", "fits"),
+    ("precompile_gas", "precompile gas"),
+]
+JOINED_KINDS = ("pqz-ops", "pqz-pool", "pqz-wasm", "zether", "zether-pool", "wallet", "fndsa-multi")
+ARENA = [("op", "arena of the C oracle"), ("used_mib", "used MiB"), ("reserved_mib", "reserved MiB")]
+# what a kind measures and what its memory is, printed over its table
 KINDS = {
-    "pqzl": "PQZL (lattice) in Rust: pqzl/rust bench, specialised verifier; peak: the process, one per relation",
-    "pqz-tax": "the taxed payment R_TX_TAX (PQZL), forms S F A; peak: the process, one per relation",
-    "pqzl-sv": "PQZL, the C oracle: sv/bench.sh, generic and fast verifier, native and wasm32; peak: the arena",
-    "pqzh": "PQZH (Ligero): ligero_bench; peak: the prover's heap",
-    "ffi": "verify through pqz-ffi's C ABI, as the precompile calls it: ffi_bench (prove: one run); peak: the process",
-    "wallet": "ua-rs, the wallet's side: ua_bench (prove p50: the item's own time); peak: the heap",
-    "pqz-pool": "the PQZ anonymity pool: prove-cost, and pool-gap for the verify; flags a c l u; peak: the prover",
-    "pqz-wasm": "PQZ provers on wasm32 under node: prove-cost; peak: the instance's linear memory",
-    "zether-pool": "the Zether anonymity pool (PLONK): pool/bench.sh, no verify time there; peak: the prover",
+    "pqz-ops": "every PQZ token operation, PQZL and PQZH: op_prove, op_verify; memory: the heap, a process each",
+    "pqz-pool": "every PQZ anonymity pool operation: op_prove, op_verify; memory: the heap, a process each",
+    "pqz-wasm": "the same operations on wasm32 under node: op_bench.mjs; memory: the linear memory, an instance each",
+    "pqzl": "PQZL (lattice) in Rust: pqzl/rust bench, specialised verifier; memory: the process, one per relation",
+    "pqz-tax": "the taxed payment (PQZL): the same bench; memory: the process, one per relation",
+    "pqzl-sv": "PQZL, the C oracle: sv/bench.sh, generic and fast verifier, native and wasm32; memory: the arena",
+    "pqzh": "PQZH (Ligero): ligero_bench; memory: the prover's heap",
+    "ffi": "verify through pqz-ffi's C ABI, as the precompile calls it: ffi_bench (prove: one run); memory: the arena, below",
+    "wallet": "ua-rs, the wallet's side: ua_bench, app_bench; prove: sign, seal, build; memory: added by the operation",
+    "zether": "classical Zether: zether_bench, and smoke/bench.cjs on wasm32; memory: the heap, the linear memory",
+    "zether-pool": "the Zether anonymity pool (PLONK): pool/bench.sh; memory: the process (native), the linear memory",
+    "fndsa-multi": "the aggregate of FN-DSA-512 signatures: fndsa_multi_bench; memory: the heap",
 }
-ZETHER_CIRCUITS = {16: "ragequit (16)", 17: "ragequit (17)", 18: "deposit"}
+# an operation's name by its relation (pqzl/rust, sv, pqzh) or form (prove-cost, ffi_bench); the op number only in brackets
+AUDITOR = {True: "with auditor", False: "without auditor"}
+TOKEN_OPS = {
+    "R_REG": "registration (key proof) [op 3]",
+    "R_TX": "confidential transfer, with auditor [op 1]",
+    "R_TX0": "confidential transfer, without auditor [op 1]",
+    "R_BURN": "burn (unshield) [op 2]",
+    "Refresh": "account refresh (burn of 0) [op 2]",
+    "R_DS": "disclosure by the sender [op 4]",
+    "R_DR": "disclosure by the receiver [op 5]",
+    "DiscloseAuditor": "disclosure by the auditor [op 5]",
+    "R_TXS": "confidential transfer from an opening token, with auditor [op 1]",
+    "R_TXS0": "confidential transfer from an opening token, without auditor [op 1]",
+}
+FORMS = {"Register": "R_REG", "Transfer": "R_TX", "Transfer0": "R_TX0", "Burn": "R_BURN"}
+FORMS |= {"DiscloseSender": "R_DS", "DiscloseReceiver": "R_DR"}
+POOL_OPS = {
+    "NoteIn": ("hidden deposit, completion", 8, "mtxPoolDepositComplete"),
+    "Withdraw": ("withdrawal to a public amount", 9, "mtxPoolWithdraw"),
+    "WithdrawCommit": ("two-step withdrawal, step A (commit)", 9, "mtxPoolWithdrawStepA"),
+    "WithdrawHidden": ("hidden withdrawal in one step", 10, "mtxPoolWithdrawHidden"),
+    "NoteOut": ("two-step withdrawal, step B (payout)", 11, "mtxPoolWithdrawStepB"),
+    "RagequitPub": ("exit of a public deposit", 12, "mtxPoolRagequit"),
+    "RagequitHid": ("exit of a hidden deposit", 12, None),
+    "Link": ("link for the auditor", 14, "mtxPoolLink"),
+    "NoteOutTax": ("taxed payout", 17, None),
+    "NoteOutTaxFee": ("taxed payout with a fee leg", 17, None),
+    "NoteOutTaxFee2": ("taxed payout with a fee leg of its own group", 17, None),
+}
+ZETHER_CIRCUITS = {16: "exit (ragequit), lineage token", 17: "exit (ragequit), creator token", 18: "deposit"}
+# the committed gas tables (forge, checked by CI): a contract call's row per operation. PqzToken.json is at the default set
+SDK_GAS, POOL_GAS = "smartcontracts/evm/test/vectors/sdk_gas", "smartcontracts/evm/test/vectors/pqz-pool-gas"
+DEFAULT_SET = "n2304-kmax4096"
+REGULAR_CAP, TOTAL_CAP = 1 << 24, 60_000_000  # EIP-7825 on regular gas; regular + state in a block of 60 M (EIP-8037)
+PQZ, ZETHER = ("PqzToken", "pqz_mtx"), ("ZetherToken", "zether_mtx")
+CALLS = {
+    "PQZ registration": ("UARegistry", "pqz-pop_register_fresh_mldsa87"),
+    "PQZ confidential transfer, ": (PQZ[0], PQZ[1] + "ConfidentialTransferSingle_used_normal"),
+    "PQZ burn": (PQZ[0], PQZ[1] + "Unshield_used_normal"),
+    "Zether registration": ("UARegistry", "ua-0x0141_register_fresh_vector"),
+    "Zether confidential transfer": (ZETHER[0], ZETHER[1] + "ConfidentialTransferSingle_used_normal"),
+    "Zether burn": (ZETHER[0], ZETHER[1] + "Unshield_used_normal"),
+    "Zether pool: deposit": (ZETHER[0], ZETHER[1] + "PoolDepositHidden_fresh_bundle"),
+    "Zether pool: withdrawal to a public amount (circuit 0)": (ZETHER[0], ZETHER[1] + "PoolWithdraw_fresh_public"),
+    "Zether pool: hidden withdrawal (circuit 8)": (ZETHER[0], ZETHER[1] + "PoolWithdrawHidden_fresh_all"),
+    "Zether pool: exit (ragequit), lineage": (ZETHER[0], ZETHER[1] + "PoolRagequit_fresh_public"),
+    "Zether pool: exit (ragequit), creator": (ZETHER[0], ZETHER[1] + "PoolRagequit_fresh_creator"),
+}
+WALLET_ITEMS = {
+    "pqz_r_tx_prove_pqzl": "PQZ transfer through the wallet's facade, with auditor, PQZL [op 1]",
+    "pqz_r_tx_prove_pqzh": "PQZ transfer through the wallet's facade, with auditor, PQZH [op 1]",
+    "scrypt_n17_open_vault": "open a seed vault (scrypt, N = 2^17)",
+    "falcon1024_keygen_per_handle": "key generation FN-DSA-1024",
+    "slhdsa128s_keygen_per_handle": "key generation SLH-DSA-128s",
+}
 
 
 def load1():
@@ -67,13 +159,14 @@ def record(out, **r):
         f.write(json.dumps(r) + "\n")
 
 
-def meta(out, mode, pqz_set):
+def meta(out, mode, pqz_set, how):
     ram = first_match("/proc/meminfo", r"^MemTotal:\s*(\d+)")
     m = {
         "commit": git("rev-parse", "HEAD"),
         "dirty": bool(git("status", "--porcelain", "--untracked-files=no")),
         "set": pqz_set,
         "mode": mode,
+        "steps_run": how,
         "cpu": first_match("/proc/cpuinfo", r"^model name\s*:\s*(.*)$") or platform.processor() or platform.machine(),
         "cores": os.cpu_count(),
         "ram_gib": ram and round(int(ram) / 2**20, 1),
@@ -182,6 +275,63 @@ def mib(n):
     return None if n is None else round(n / 2**20, 1)
 
 
+def token_op(name):
+    """The name of a relation (`R_TXM2_0`, `R_TAX101`) or of a form (`TransferMulti2_0`, `Tax101`)."""
+    if m := re.fullmatch(r"(?:R_TXM|TransferMulti)(\d+)(_0)?", name):
+        legs = "1 recipient" if m[1] == "1" else f"{m[1]} recipients"
+        return f"multi-recipient transfer, {legs}, {AUDITOR[not m[2]]} [op 7]"
+    if m := re.fullmatch(r"(?:R_TAX|Tax)([01])([01])([01])", name):
+        split, fee = (" from an opening token" if m[1] == "1" else ""), (" with a fee leg" if m[2] == "1" else "")
+        return f"taxed payment{split}{fee}, {AUDITOR[m[3] == '1']} [op 16]"
+    return TOKEN_OPS.get(FORMS.get(name, name), name)
+
+
+def pool_flags(case):
+    """`Flags { a: true, … } Mds`: the token's options the variant is for, and the hash matrix."""
+    f = [m == "true" for m in re.findall(r"\w: (true|false)", case)]
+    return f, "p2" if case.endswith("P2") else "mds"
+
+
+def case_op(case):
+    """prove-cost's case name as (operation, its contract call's gas row or None)."""
+    m = re.match(r"op \d+ (?:(pqz[lh]) )?(\w+)", case)
+    if not m:
+        return case, None
+    if m[1]:
+        return f"PQZ {token_op(m[2])}, {m[1].upper()}", None
+    what, op, call = POOL_OPS[m[2]]
+    flags, matrix = pool_flags(case)
+    names = ("association set", "creator token", "auditor link", "with auditor")
+    options = [n for n, on in zip(names, flags) if on]
+    row = call and (rf"pqz_pool_{call}_k4_precompile_{matrix}_\w+", flags)
+    return f"PQZ pool: {', '.join([what, *options, matrix.upper()])} [op {op}]", row
+
+
+def meter_rows(lines, prefix="", memory="heap_peak_mib"):
+    """scripts/bench/meter.rs's lines and the wasm32 benches' of the same shape; a line without a name (op_verify) is the
+    verify of the line before it."""
+    rows = []
+    for x in lines:
+        if "op" not in x:
+            continue
+        if x["op"] or not rows:
+            op, row = case_op(x["op"]) if x["op"].startswith("op ") else (prefix + x["op"], None)
+            r = {"op": op, "target": x["target"], "gas_row": row}
+            r |= {k: x[k] for k in ("proof_bytes", "stmt_bytes", "case") if k in x}
+            if "kind" in x:  # the registry's verify of a signature of this kind, alone
+                r["gas_row"] = f"verify_0x{x['kind']:04x}"
+            if "sig_bytes" in x:
+                r["proof_bytes"] = x["sig_bytes"]
+            rows.append(r)
+        for side in ("prove", "verify"):
+            if s := x.get(side):
+                rows[-1] |= {f"{side}_p50_ms": s["p50_ms"], f"{side}_n": s["n"]}
+                rows[-1][f"{side}_mib"] = float(s.get("memory_mib", s.get(memory)))
+                if side == "verify":
+                    rows[-1]["verify_p99_ms"] = s["p99_ms"]
+    return rows
+
+
 def relation_rows(lines, target, peak=None):
     """pqzl's bench.rs, pqz_bench.c and run_wasm.mjs: `{timing: "<rel> prove"}`, `{rel, proof_bytes_max}`."""
     rows = {}
@@ -190,24 +340,24 @@ def relation_rows(lines, target, peak=None):
         rel = rel or x.get("rel")
         if not rel:
             continue
-        r = rows.setdefault(rel, {"op": rel, "target": target, "peak_mib": peak})
+        r = rows.setdefault(rel, {"op": token_op(rel), "target": target, "prove_mib": peak})
         if what == "prove":
             r.update(prove_p50_ms=x["p50_ms"], prove_n=x["n"])
         elif what == "verify valid":
             r.update(verify_p50_ms=x["p50_ms"], verify_p99_ms=x.get("p99_ms"), verify_n=x["n"])
         elif "proof_bytes_max" in x:
             r["proof_bytes"] = x["proof_bytes_max"]
-            r["peak_mib"] = peak if "arena_peak" not in x else mib(x["arena_peak"])
+            r["prove_mib"] = peak if "arena_peak" not in x else mib(x["arena_peak"])
     return list(rows.values())
 
 
 def ligero_rows(lines):
     rows = {}
     for x in lines:
-        r = rows.setdefault(x["rel"], {"op": x["rel"], "target": "native"}) if "rel" in x else {}
+        r = rows.setdefault(x["rel"], {"op": token_op(x["rel"]), "target": "native"}) if "rel" in x else {}
         s = x.get("stats") or {}
         if x.get("timing") == "prove":
-            r.update(prove_p50_ms=s["p50_ms"], prove_n=s["n"], peak_mib=x["peak_heap_mb"])
+            r.update(prove_p50_ms=s["p50_ms"], prove_n=s["n"], prove_mib=x["peak_heap_mb"])
         elif x.get("timing") == "verify_honest":
             r.update(verify_p50_ms=s["p50_ms"], verify_p99_ms=s["p99_ms"], verify_n=s["n"])
         elif "proof_bytes_max" in x:
@@ -215,55 +365,41 @@ def ligero_rows(lines):
     return list(rows.values())
 
 
-def ffi_rows(lines, peak):
+def ffi_rows(lines):
     rows = []
     for x in lines:
         if "c_abi" not in x:
             continue
-        v, r = x["c_abi"], {"op": f"{x['sys']} {x['form']}", "target": "native", "peak_mib": peak}
+        v, r = x["c_abi"], {"op": f"{token_op(x['form'])}, {x['sys']}", "target": "native"}
         r.update(proof_bytes=x["proof_bytes"], verify_p50_ms=v["p50_ms"], verify_p99_ms=v["p99_ms"], verify_n=v["n"])
+        r["stmt_bytes"] = x.get("stmt_bytes")
         if "prove_ms" in x:
-            r.update(prove_p50_ms=x["prove_ms"], prove_n=1)
+            r.update(prove_p50_ms=float(x["prove_ms"]), prove_n=1)
         rows.append(r)
+    return rows
+
+
+def arena_rows(lines):
+    """ffi_bench with the C backend: the arena's used bytes beside its reserved size, to prove and to verify only."""
+    rows = []
+    for x in lines:
+        size = next((v for k, v in x.items() if re.fullmatch(r"ARENA_\w+_mib", k)), None)
+        if "arena" in x and size:
+            rows.append({"op": x["arena"], "used_mib": mib(x["peak_bytes"]), "reserved_mib": size})
     return rows
 
 
 def wallet_rows(lines):
-    keys = {"target": "native"}
-    return [
-        {**keys, "op": x["item"], "prove_p50_ms": x["p50_ms"], "prove_n": x["n"], "peak_mib": x["heap_peak_mib"]}
-        for x in lines
-        if "item" in x
-    ]
-
-
-def pool_rows(tables, verify, n, nv):
-    """prove-cost native: case, name, stmt B, proof B, verifies, p50, p99, peak; pool-gap: op, input file, .., whole."""
-    whole = {re.sub(r".*/|\.bin$", "", c[1]): [number(x) for x in c[-1].split(" / ")] for c in verify}
     rows = []
-    for c in tables:
-        r = {"op": c[1], "target": "native", "proof_bytes": int(c[3]), "prove_p50_ms": number(c[5]), "prove_n": n}
-        r["peak_mib"] = number(c[7])
-        if f"case{c[0]}" in whole:
-            p50, p99 = whole[f"case{c[0]}"]
-            r.update(verify_p50_ms=p50, verify_p99_ms=p99, verify_n=nv)
-        rows.append(r)
+    for x in lines:
+        if "item" in x:
+            r = {"op": WALLET_ITEMS.get(x["item"], x["item"]), "target": "native", "prove_p50_ms": x["p50_ms"]}
+            rows.append({**r, "prove_n": x["n"], "prove_mib": x["heap_added_mib"]})
+    rows += meter_rows(lines, memory="heap_added_mib")
+    for r in rows:
+        if r["op"].startswith("pool "):
+            r["op"] = "PQZ " + r["op"].replace("pool", "pool, the wallet's", 1)
     return rows
-
-
-def header_n(path):
-    """`n <N> per case` / `n <N> per row` of prove-cost's and pool-gap's first line."""
-    m = first_match(path, r"^# .*\bn (\d+) per")
-    return m and int(m)
-
-
-def wasm_rows(path):
-    n = header_n(path)
-    keys = {"target": "wasm32", "prove_n": n}
-    return [
-        {**keys, "op": c[1], "proof_bytes": int(c[2]), "prove_p50_ms": number(c[4]), "peak_mib": number(c[7])}
-        for c in table_rows(path)
-    ]
 
 
 def zether_rows(lines):
@@ -272,19 +408,23 @@ def zether_rows(lines):
         if "p50Ms" not in x:
             continue
         i = x["circuitId"]
-        r = {"op": ZETHER_CIRCUITS.get(i, f"withdraw ({i})"), "target": x["target"], "prove_n": x["proofs"]}
-        r["prove_p50_ms"] = x["p50Ms"]
+        kind = "hidden withdrawal" if i & 8 else "withdrawal to a public amount"
+        r = {"op": "Zether pool: " + ZETHER_CIRCUITS.get(i, f"{kind} (circuit {i})"), "target": x["target"]}
+        r.update(prove_p50_ms=x["p50Ms"], prove_n=x["proofs"], verify_n=x["proofs"])
+        r.update(verify_p50_ms=x.get("verifyP50Ms"), verify_p99_ms=x.get("verifyP99Ms"))
         kib = x.get("proveVmHwmKiB")
-        r["peak_mib"] = mib(x["wasmMemBytes"]) if "wasmMemBytes" in x else mib(kib and kib * 1024)
+        r["prove_mib"] = mib(x["wasmMemBytes"]) if "wasmMemBytes" in x else mib(kib and kib * 1024)
+        kib = x.get("verifyVmHwmKiB")
+        r["verify_mib"] = mib(kib and kib * 1024)
         if "bytes" in x:
-            r["proof_bytes"] = len(x["bytes"]["proof"]) // 2
+            r["proof_bytes"], r["stmt_bytes"] = (len(x["bytes"][k]) // 2 for k in ("proof", "public"))
         rows.append(r)
     return rows
 
 
 def rows_of(out, kind, steps):
     """One kind's rows, from the raw output of its passed steps (`steps`: op -> record)."""
-    raw = {op: out / s["raw"] for op, s in steps.items() if op != "build"}
+    raw = {op: out / s["raw"] for op, s in steps.items() if not op.startswith("build")}
     if kind in ("pqzl", "pqz-tax"):
         rss = {op: mib(steps[op]["maxrss_kib"] * 1024) for op in raw}
         return [r for op, p in raw.items() for r in relation_rows(json_lines(p), "native", rss[op])]
@@ -294,40 +434,173 @@ def rows_of(out, kind, steps):
     if kind == "pqzh":
         return [r for p in raw.values() for r in ligero_rows(json_lines(p))]
     if kind == "ffi":
-        return [r for op, p in raw.items() for r in ffi_rows(json_lines(p), mib(steps[op]["maxrss_kib"] * 1024))]
+        raw.pop("c-arena", None)
+        return [r for p in raw.values() for r in ffi_rows(json_lines(p))]
     if kind == "wallet":
         return [r for p in raw.values() for r in wallet_rows(json_lines(p))]
-    if kind == "pqz-pool":
-        v = raw.pop("verify", out / "none")
-        return [r for p in raw.values() for r in pool_rows(table_rows(p), table_rows(v), header_n(p), header_n(v))]
-    if kind == "pqz-wasm":
-        return [r for p in raw.values() for r in wasm_rows(p)]
     if kind == "zether-pool":
         files = [out / "zether-pool" / f for f in ("native.jsonl", "wasm32.jsonl")] + list(raw.values())
-        rows = {(r["op"], r["target"]): r for p in files for r in zether_rows(json_lines(p))}
-        # the native lines carry no proof bytes; a circuit's proof has one length on every target
-        size = {op: r["proof_bytes"] for (op, _), r in rows.items() if "proof_bytes" in r}
-        return [{**r, "proof_bytes": size.get(op)} for (op, _), r in rows.items()]
-    return []
+        rows = {}
+        for r in (r for p in files for r in zether_rows(json_lines(p))):  # stdout repeats the lines without their bytes
+            rows.setdefault((r["op"], r["target"]), {}).update(r)
+        # the native lines carry no bytes; a circuit's proof and inputs have one length on every target
+        size = {
+            op: {k: r[k] for k in ("proof_bytes", "stmt_bytes")} for (op, _), r in rows.items() if "proof_bytes" in r
+        }
+        return [{**r, **size.get(op, {})} for (op, _), r in rows.items()]
+    prefix = {"zether": "Zether "}.get(kind, "")
+    return [r for p in raw.values() for r in meter_rows(json_lines(p), prefix)]
+
+
+def load_json(path):
+    try:
+        return json.loads((ROOT / path).read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def precompile_gas(out, rows):
+    """operation -> the calibrated price of the precompile: the last schedule's row of the case's op, proof system and
+    statement length (op 7 also its legs); for an aggregate, of its padded count 2^k."""
+    schedules = load_json("pqz-core/nethermind/chain/engine-pqz.json").get("schedules") or [{}]
+    multi = {r["k"]: r["gas"] for r in schedules[-1].get("fndsaMulti", [])}
+    price = {(r["op"], r["id"], r["stmtLen"], r.get("legs")): r["gas"] for r in schedules[-1].get("pqz", [])}
+    found = {}
+    for r in rows:
+        path = out / "cases" / f"case{r.get('case')}.bin"
+        if "case" in r and path.exists():
+            with open(path, "rb") as f:
+                head = f.read(69)
+            legs = re.search(r"transfer, (\d+) recipient", r["op"])
+            key = (head[0], "0x" + head[37:69].hex(), int.from_bytes(head[1:5]), legs and int(legs[1]))
+            found[r["op"]] = price.get(key)
+        if m := re.match(r"aggregate of (\d+) ", r["op"]):
+            found[r["op"]] = multi.get(max(3, (int(m[1]) - 1).bit_length()))
+    return found
+
+
+def gas_table(pqz_set):
+    """A lookup of (operation, gas row) in the committed tables: {regular, state, total, row}."""
+    files = {}
+
+    def read(name):
+        return files.setdefault(name, load_json(name))
+
+    def row(path, key):
+        g = read(path)
+        if key not in g:
+            return {}
+        r, st = g.get(key + "_regular", g[key]), g.get(key + "_state", 0)
+        fits = "yes" if r <= REGULAR_CAP and r + st <= TOTAL_CAP else "NO"
+        return {
+            "gas_regular": r,
+            "gas_state": st,
+            "gas_total": r + st,
+            "gas_fits": fits,
+            "gas_row": key,
+            "gas_table": path,
+        }
+
+    def find(op, pattern):
+        if isinstance(pattern, str):
+            return row(f"{SDK_GAS}/UARegistry.json", pattern)
+        if pattern:  # the pool: the token with the fewest options that include the variant's
+            want, best = pattern[1], None
+            for key in read(f"{POOL_GAS}/{pqz_set}.json"):
+                if m := re.fullmatch(pattern[0] + r"_A(.)C(.)L(.)U(.)", key):
+                    have = [x == "1" for x in m.groups()]
+                    extra = sum(have) - sum(want)
+                    if all(h or not w for h, w in zip(have, want)) and (best is None or extra < best[0]):
+                        best = (extra, key)
+            return row(f"{POOL_GAS}/{pqz_set}.json", best[1]) if best else {}
+        if m := re.match(r"Zether multi-recipient transfer, (\d+) ", op):
+            return row(f"{SDK_GAS}/{ZETHER[0]}.json", f"{ZETHER[1]}ConfidentialTransferCompact_n{m[1]}_used_normal")
+        for start, (table, key) in CALLS.items():
+            # the token table is of a PQZL token at the default set
+            if op.startswith(start) and (table != "PqzToken" or (pqz_set == DEFAULT_SET and op.endswith("PQZL"))):
+                return row(f"{SDK_GAS}/{table}.json", key)
+        return {}
+
+    return find
+
+
+def joined(out, kinds, pqz_set):
+    """One entry per operation over the kinds that name operations alike, with gas and the precompile's price."""
+    ops, gas = {}, gas_table(pqz_set)
+    for kind in JOINED_KINDS:
+        rows = kinds.get(kind, [])
+        prices = precompile_gas(out, rows)
+        for r in rows:
+            x = ops.setdefault(r["op"], {"op": r["op"]})
+            x[r["target"]] = {k: v for k, v in r.items() if k.endswith(("_ms", "_mib", "_n"))}
+            for k in ("proof_bytes", "stmt_bytes"):
+                x.setdefault(k, r.get(k))
+            if "gas_total" not in x:
+                x.update(gas(r["op"], r.get("gas_row")))
+            if prices.get(r["op"]):
+                x["precompile_gas"] = prices[r["op"]]
+    return list(ops.values())
 
 
 def cell(v):
-    if v is None:
+    if v is None or v == {}:
         return "-"
-    return f"{v:,.1f}" if isinstance(v, float) else f"{v:,}" if isinstance(v, int) else str(v)
+    if isinstance(v, float):
+        return f"{v:,.1f}" if v >= 10 else f"{v:.2f}"
+    return f"{v:,}" if isinstance(v, int) else str(v)
 
 
-def render(rows):
-    cells = [list(COLUMNS)] + [[cell(r.get(f)) for f in FIELDS] for r in rows]
-    width = [max(len(c[i]) for c in cells) for i in range(len(COLUMNS))]
-    lines = ["  ".join(x.ljust(w) if i < 2 else x.rjust(w) for i, (x, w) in enumerate(zip(c, width))) for c in cells]
+def value(r, key):
+    return (r.get(key[0]) or {}).get(key[1]) if isinstance(key, tuple) else r.get(key)
+
+
+def cells_of(rows, columns):
+    """The heading and the rows as text; a column no row fills is left out."""
+    used = [(k, h) for k, h in columns if any(value(r, k) is not None for r in rows)]
+    return [[h for _, h in used]] + [[cell(value(r, k)) for k, _ in used] for r in rows]
+
+
+def render(rows, columns=COLUMNS):
+    cells = cells_of(rows, columns)
+    left = {i for i, h in enumerate(cells[0]) if h in ("target", "fits") or i == 0}
+    width = [max(len(c[i]) for c in cells) for i in range(len(cells[0]))]
+    lines = [
+        "  ".join(x.ljust(w) if i in left else x.rjust(w) for i, (x, w) in enumerate(zip(c, width))) for c in cells
+    ]
     return [lines[0], "  ".join("-" * w for w in width), *lines[1:]]
+
+
+def markdown(rows, columns=COLUMNS):
+    head, *body = ["| " + " | ".join(x.replace("|", "\\|") for x in c) + " |" for c in cells_of(rows, columns)]
+    n = len(cells_of(rows, columns)[0])
+    return [head, "|---|" + "---:|" * (n - 1), *body]
+
+
+def gas_notes(ops):
+    """The gas columns' source: each table with the commit that last changed it."""
+    tables = sorted({x["gas_table"] for x in ops if "gas_table" in x})
+    notes = [f"{t} at {git('-C', str(ROOT), 'log', '-1', '--format=%h', '--', t) or 'no commit'}" for t in tables]
+    if notes:
+        notes = ["gas: a contract call's row of the committed tables CI checks: " + "; ".join(notes)]
+        notes.append("fits: regular gas at most 2^24 and regular + state at most 60 M")
+    if any("precompile_gas" in x for x in ops):
+        notes.append(
+            "precompile gas: the calibrated price in pqz-core/nethermind/chain/engine-pqz.json; - not measured"
+        )
+    else:
+        notes.append(
+            "precompile gas: no price for these operations (the kinds pqz-ops, pqz-pool and fndsa-multi have one)"
+        )
+    return notes
 
 
 def report(out):
     m, last = json.loads((out / "meta.json").read_text()), {}
     for r in records(out):
         last[(r["kind"], r["op"])] = r  # a resumed step's last record counts
+        if "rc" in r:  # the kind ran after all: a skip of an earlier run of this directory is over
+            if "skipped" in last.get((r["kind"], "all"), {}):
+                del last[(r["kind"], "all")]
     failed = [f"{k} {op}: rc {r['rc']} (logs/{k}-{op}.log)" for (k, op), r in last.items() if r.get("rc")]
     # sv/bench.sh goes on after a failed run: a file without its last line `{"fails": 0}` is a failure
     if ("pqzl-sv", "all") in last:
@@ -339,28 +612,50 @@ def report(out):
         steps = {op: r for (k, op), r in last.items() if k == kind and r.get("rc") == 0}
         if rows := rows_of(out, kind, steps):
             kinds[kind] = rows
+    ops = joined(out, kinds, m["set"])
+    arena = arena_rows(json_lines(out / "raw" / "ffi-c-arena.out"))
     loads = [r["load1"] for r in last.values() if r.get("load1") is not None]
     ram = f"{m['ram_gib']} GiB RAM" if m["ram_gib"] else "RAM unknown"
-    text = [
-        "",
-        f"machine  {m['cpu']}, {m['cores']} cores, {ram}, {m['os']}",
-        f"commit   {m['commit']}{' (with local changes)' if m['dirty'] else ''}",
-        f"set      {m['set']}   mode {m['mode']}   {m['date']}",
-        f"load     {min(loads, default='-')} to {max(loads, default='-')} (1-minute, at each step's start)",
+    head = [
+        ("machine", f"{m['cpu']}, {m['cores']} cores, {ram}, {m['os']}"),
+        ("commit", f"{m['commit']}{' (with local changes)' if m['dirty'] else ''}"),
+        ("set", f"{m['set']}, mode {m['mode']}, steps run {m.get('steps_run', 'capped')}"),
+        ("date", m["date"]),
+        ("load", f"{min(loads, default='-')} to {max(loads, default='-')} (1-minute, at each step's start)"),
     ]
     noisy = bool(loads) and busy(max(loads), m["cores"])
     if noisy:
-        text.append("WARNING  the machine was busy: these timings are not comparable with any other run")
+        head.append(("WARNING", "the machine was busy: these timings are not comparable with any other run"))
+    if m["mode"] == "smoke":
+        head.append(
+            ("WARNING", "smoke: one sample each, only to see that every bench runs; no figure here means anything")
+        )
     if m["mode"] == "quick":
-        text.append("note     quick: few samples, so a p99 is about the slowest one")
-    for kind, rows in kinds.items():
-        text += ["", f"== {kind}: {KINDS[kind]}", *render(rows)]
-    text += ["", *(f"skipped: {s}" for s in skipped), *(f"FAILED: {f}" for f in failed)]
-    text.append(f"results: {out}/summary.json, {out}/summary.txt, raw/ and logs/ beside them")
-    summary = {**m, "busy": noisy, "kinds": kinds, "skipped": skipped, "failed": failed}
+        head.append(("note", "quick: few samples, so a p99 is about the slowest one"))
+    if ("gas", "forge") in last and last[("gas", "forge")].get("rc") == 0:
+        head.append(("gas", "measured again in this run: forge agrees with the committed tables"))
+    tables = [("every operation", ops, JOINED, gas_notes(ops))] if ops else []
+    tables += [(f"{kind}: {KINDS[kind]}", rows, COLUMNS, []) for kind, rows in kinds.items()]
+    tables += [("the C oracle's arena, used and reserved", arena, ARENA, [])] if arena else []
+    tail = [*(f"skipped: {s}" for s in skipped), *(f"FAILED: {f}" for f in failed)]
+    text, md = [f"{k:<8} {v}" for k, v in head], ["# Benchmark run", "", *(f"- {k}: {v}" for k, v in head)]
+    for title, rows, columns, notes in tables:
+        text += ["", f"== {title}", *render(rows, columns), *notes]
+        md += ["", f"## {title}", "", *markdown(rows, columns), *(["", *(f"- {n}" for n in notes)] if notes else [])]
+    summary = {
+        **m,
+        "busy": noisy,
+        "operations": ops,
+        "kinds": kinds,
+        "arena": arena,
+        "skipped": skipped,
+        "failed": failed,
+    }
     (out / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
-    (out / "summary.txt").write_text("\n".join(text).lstrip("\n") + "\n")
-    print("\n".join(text), flush=True)
+    (out / "summary.txt").write_text("\n".join([*text, "", *tail]) + "\n")
+    (out / "summary.md").write_text("\n".join([*md, "", *(f"- {t}" for t in tail)]).rstrip() + "\n")
+    print("\n".join(["", *text, "", *tail]), flush=True)
+    print(f"results: {out}/summary.md (also summary.txt, summary.json; raw/ and logs/ beside them)", flush=True)
     return 1 if failed else 0
 
 
