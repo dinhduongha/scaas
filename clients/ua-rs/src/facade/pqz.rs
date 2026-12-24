@@ -96,6 +96,8 @@ mod proven;
 /// The two steps of a hidden pool deposit over op 1 (pqz-pool L3 Task 13).
 mod step1;
 mod tax;
+/// The taxed payment's stored blobs and the sender's own read of them.
+pub(crate) mod tax_blob;
 /// The taxed payment's builder and its single key's signature.
 pub(crate) mod tax_build;
 /// The taxed payment's build read.
@@ -105,10 +107,15 @@ pub use cosign::{CosignLeg, CosignTerms};
 pub(crate) use leg::CheckedAmount;
 #[cfg(feature = "vectors")]
 pub use leg::{LegCheck, OwnLeg};
+/// `salt ‖ payNo`: what a payment's reference opens to.
+pub use pqz_ffi::tax::Reference;
 #[cfg(feature = "vectors")]
 pub use step1::Step1Drawn;
 pub(crate) use step1::{step1_system, SinkLeg};
 pub use tax::{TaxAmounts, TaxTerms};
+pub use tax_blob::{
+    BlobRefusal, FeeBlob, MainBlob, ReferenceKeys, SentAt, SentTax, StoredEnvelope, TaxedBlob,
+};
 pub use tax_build::{
     HiddenFee, PayEnvelope, PayReference, ProvenTax, SealTo, TaxPayment, TaxShown,
 };

@@ -1,12 +1,209 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The taxed payment of the scoped handle, on a token with the opening (PTX-0016, PTX-0020 `S = 1`): the gates and the lease are
-//! the other debits' ([`super::debit`]), the payment's checks and its build `facade::pqz::tax_build`'s. UNAUDITED.
+//! the other debits' ([`super::debit`]), the payment's checks and its build `facade::pqz::tax_build`'s. And its reading
+//! (PTX-0016, PTX-0022): the holder check of the reader's own leg decides the credit; the reference is read after it, and
+//! nothing of it moves the outcome, a skip mark or a rollover (ARCH-POS-0013). UNAUDITED.
 use super::debit::DebitTerms;
-use super::{Debit, KeyClass, PqzKeyHandle, Refused};
+use super::{
+    amount, lanes, offsets, slot_trivial, AuditorKeys, Checked, Debit, KeyClass, PqzKeyHandle,
+    Reads, Refused, LAYOUT, NOT_CHECKED, OPEN_KEM, SEED,
+};
 use crate::facade::pqz::tax_build::Plan;
 use crate::facade::pqz::{
-    BuildRead, Draw, KeyCache, Mode, ProvenTax, TaxError, TaxPayment, TokenKeyClass,
+    BuildRead, Draw, FeeBlob, KeyCache, MainBlob, Mode, ProvenTax, Reference, SentAt, SentTax,
+    TaxError, TaxPayment, TaxedBlob, TokenKeyClass,
 };
+use crate::pqz3k::entry_hash;
+use pqz_ffi::stmt::PK_BYTES;
+use pqz_ffi::tax::{check_auditor, check_recipient, Group, GroupAuditor, GroupLeg, Party};
+use std::sync::atomic::Ordering;
+
+/// The keys of another reader of the group at the version the blob names.
+#[derive(Clone, Copy, Debug)]
+pub struct LegKeys<'a> {
+    pub pk: &'a [u8],
+    pub kem_pk: &'a [u8],
+}
+
+/// A pending credit of a taxed payment as the wallet read it: the slot, the code of the blob it names and that blob's record.
+#[derive(Clone, Copy, Debug)]
+pub struct TaxCredit<'a> {
+    pub token: [u8; 20],
+    pub index: u64,
+    pub slot: [u8; 32],
+    pub code: &'a [u8],
+    pub record: &'a TaxedBlob,
+    /// In the payment group the other party's keys: the tax account's for the payee, the payee's for the tax account.
+    pub other: Option<LegKeys<'a>>,
+    /// The auditor of the landing, `record.auditor_ua`.
+    pub auditor: Option<AuditorKeys<'a>>,
+    pub reads: Reads,
+}
+
+/// The check of a taxed credit.
+#[derive(PartialEq, Eq)]
+pub struct TaxChecked {
+    /// The credit's outcome, final before anything below was read.
+    pub outcome: Checked,
+    /// `N`, `T`, `F`: the reader's own leg, 0 the payee's, 1 the tax account's, 2 the fee payee's.
+    pub leg: u8,
+    /// The other leg of an accepted payment group: the tax for the payee, the net for the tax account; `None` if it has no digits.
+    pub other: Option<u64>,
+    /// The payment's `payId`; the fee blob does not hold it.
+    pub pay_id: Option<[u8; 32]>,
+    /// `salt ‖ payNo` of an accepted credit; `None` is "no reference", whatever the reason.
+    pub reference: Option<Reference>,
+}
+/// Its name alone: it holds amounts and a document's number.
+impl core::fmt::Debug for TaxChecked {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("TaxChecked")
+    }
+}
+
+/// An auditor's read of the payment group: per leg the amount of its copy (`None`: that copy has no digits) and whether an honest
+/// recipient accepts the leg, for the auditor's own report, never sent.
+#[derive(PartialEq, Eq)]
+pub struct TaxAudited {
+    pub legs: Vec<(Option<u64>, bool)>,
+    pub reference: Option<Reference>,
+}
+impl core::fmt::Debug for TaxAudited {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("TaxAudited")
+    }
+}
+
+type Pk = Box<[u8; PK_BYTES]>;
+/// A reader's keys as the wallet gives them, their shape checked: a malformed local input is never a skip, which could become a
+/// mark (core-l0 CPZ-2).
+fn keys_of(pk: &[u8], kem_pk: &[u8]) -> Result<Pk, Refused> {
+    if kem_pk.len() != crate::ua_portable::KEM_PK_LENGTH || kem_pk.first() != Some(&1) {
+        return Err(Refused::Input("another reader's opening KEM key"));
+    }
+    let canonical = |c: &[u8; 8]| u64::from_be_bytes(*c) < pqz_ffi::stmt::Q;
+    Some(pk.to_vec().into_boxed_slice())
+        .filter(|p| p.as_chunks::<8>().0.iter().all(canonical))
+        .and_then(|p| p.try_into().ok())
+        .ok_or(Refused::Input("another reader's PQZ key"))
+}
+
+/// The auditor and its copies, in leg order.
+type Auditor<'a> = (Reader<'a>, Vec<[u8; 128]>);
+
+/// A group as stored, unpacked: the legs' `(UA, version, PQZ key, KEM key, v, opening)`, the auditor's part.
+struct Stored<'a> {
+    u: Pk,
+    legs: Vec<Reader<'a>>,
+    auditor: Option<Auditor<'a>>,
+}
+struct Reader<'a> {
+    ua: [u8; 32],
+    version: u64,
+    pk: Pk,
+    kem_pk: &'a [u8],
+    v: Box<[u8; 128]>,
+    opening: &'a [u8],
+}
+impl Reader<'_> {
+    fn party(&self) -> Party<'_> {
+        Party {
+            ua: &self.ua,
+            key_version: self.version,
+            pk: &self.pk,
+            kem_pk: self.kem_pk,
+        }
+    }
+}
+impl Stored<'_> {
+    fn with<R>(&self, chain_uid: &[u8; 32], token: &[u8; 20], f: impl FnOnce(&Group) -> R) -> R {
+        let legs: Vec<GroupLeg> = self
+            .legs
+            .iter()
+            .map(|l| GroupLeg {
+                who: l.party(),
+                v: &l.v,
+                opening: l.opening,
+            })
+            .collect();
+        f(&Group {
+            chain_uid,
+            token,
+            u: &self.u,
+            legs: &legs,
+            auditor: self.auditor.as_ref().map(|(a, vs)| GroupAuditor {
+                who: a.party(),
+                vs,
+                opening: a.opening,
+            }),
+        })
+    }
+}
+
+/// The auditor's part of a group: `None` with the auditor off; its keys as given must be the landing's.
+fn auditor_part<'a>(
+    r: &TaxedBlob,
+    keys: Option<AuditorKeys<'a>>,
+    copies: &[Option<&[u8]>],
+    version: Option<&u64>,
+    opening: Option<&&'a [u8]>,
+) -> Result<Option<Auditor<'a>>, Refused> {
+    if !r.auditor_on {
+        return Ok(None);
+    }
+    let a = keys.ok_or(Refused::Input("an audited leg without the auditor's keys"))?;
+    if a.ua != r.auditor_ua {
+        return Err(Refused::Input(
+            "the keys of another auditor than the landing's",
+        ));
+    }
+    let vs = copies
+        .iter()
+        .map(|c| lanes::<128>(c.unwrap_or_default(), "P(v_a)").map(|v| *v))
+        .collect::<Result<Vec<_>, _>>()?;
+    let missing = Refused::Input("the auditor's part of the blob");
+    Ok(Some((
+        Reader {
+            ua: a.ua,
+            version: *version.ok_or(missing)?,
+            pk: keys_of(a.pk, a.kem_pk)?,
+            kem_pk: a.kem_pk,
+            v: Box::new([0; 128]),
+            opening: opening.ok_or(missing)?,
+        },
+        vs,
+    )))
+}
+
+/// The payment group of a main blob, `keys` in leg order.
+fn payment_group<'a>(
+    b: &MainBlob<'a>,
+    r: &TaxedBlob,
+    keys: [LegKeys<'a>; 2],
+    auditor: Option<AuditorKeys<'a>>,
+) -> Result<Stored<'a>, Refused> {
+    let missing = Refused::Input("the leg's part of the blob");
+    let legs = [b.payee, b.tax_account]
+        .into_iter()
+        .zip(keys)
+        .enumerate()
+        .map(|(i, (ua, k))| {
+            Ok(Reader {
+                ua,
+                version: *b.tail.kv.get(i).ok_or(missing)?,
+                pk: keys_of(k.pk, k.kem_pk)?,
+                kem_pk: k.kem_pk,
+                v: lanes::<128>(b.pv[i], "P(v)")?,
+                opening: b.openings.get(i).ok_or(missing)?,
+            })
+        })
+        .collect::<Result<Vec<_>, Refused>>()?;
+    Ok(Stored {
+        u: lanes::<PK_BYTES>(b.pu_pay, "P(u)")?,
+        legs,
+        auditor: auditor_part(r, auditor, &b.pv_a, b.tail.kv.get(2), b.openings.get(2))?,
+    })
+}
 
 impl PqzKeyHandle {
     /// A taxed payment from the debit `d` under `terms`, to the parties `r` gives; `mode` the token's `disclosureMode`. Refused
@@ -52,5 +249,165 @@ impl PqzKeyHandle {
         self.sender(d, |s| {
             Ok(plan.prove(s, draw, &h, mode, self.version, self.secret.store_id()))
         })?
+    }
+
+    /// The holder check of a taxed credit on this handle's own leg (PTX-0022, CLI-SGN-0051), as [`Self::check`] is an op 1
+    /// credit's: refused as there for inputs that are missing, malformed or another handle's; every failure of the check itself
+    /// is one skip. The PQZ secret is no input. Then, of an accepted credit alone, the other leg's amount and the reference.
+    pub fn check_tax(&self, c: &TaxCredit) -> Result<TaxChecked, Refused> {
+        self.live()?;
+        if slot_trivial(&c.slot) {
+            return Err(Refused::Input("a TRIVIAL entry: accepted without a check"));
+        }
+        if !c.record.opening {
+            return Err(Refused::NoOpening);
+        }
+        if !self.token_ok(&c.token) {
+            return Err(Refused::NotThisHandle);
+        }
+        let own = LegKeys {
+            pk: &self.pk[..],
+            kem_pk: &self.kem_pk,
+        };
+        let not_blob = |_| Refused::Input("not the blob its record says");
+        let (pkp, vp) = (LAYOUT.pkp, LAYOUT.vp);
+        let main;
+        let (leg, version, at, stored) = if c.record.part == 2 {
+            main = None;
+            let b = FeeBlob::parse(c.code, c.record).map_err(not_blob)?;
+            if b.fee_payee != self.ua {
+                return Err(Refused::NotThisHandle);
+            }
+            let missing = Refused::Input("the leg's part of the blob");
+            let version = *b.kv.first().ok_or(missing)?;
+            let leg = Reader {
+                ua: self.ua,
+                version,
+                pk: self.pk.clone(),
+                kem_pk: &self.kem_pk,
+                v: lanes::<128>(b.pv, "P(v)")?,
+                opening: b.openings.first().ok_or(missing)?,
+            };
+            let g = Stored {
+                u: lanes::<PK_BYTES>(b.pu_fee, "P(u)")?,
+                legs: vec![leg],
+                auditor: auditor_part(
+                    c.record,
+                    c.auditor,
+                    &[b.pv_a],
+                    b.kv.get(1),
+                    b.openings.get(1),
+                )?,
+            };
+            (2, version, (0, pkp), g)
+        } else {
+            let b = MainBlob::parse(c.code, c.record).map_err(not_blob)?;
+            let other = c.other.ok_or(Refused::Input("the other party's keys"))?;
+            let copies = 1 + usize::from(c.record.auditor_on);
+            let (leg, keys, v_at) = if b.payee == self.ua {
+                (0, [own, other], 16 + pkp)
+            } else if b.tax_account == self.ua {
+                (1, [other, own], 48 + pkp + copies * vp)
+            } else {
+                return Err(Refused::NotThisHandle);
+            };
+            let g = payment_group(&b, c.record, keys, c.auditor)?;
+            let version = g.legs[usize::from(leg)].version;
+            main = Some(b);
+            (leg, version, (16, v_at), g)
+        };
+        if version != self.version {
+            return Err(Refused::NotThisHandle);
+        }
+        if offsets(&c.slot) != at {
+            return Err(Refused::Input("the slot's offsets are not this leg's"));
+        }
+        let content = entry_hash(c.index, &c.slot, Some(c.code));
+        let read = self.leased(OPEN_KEM, |ok| {
+            let ok: &[u8; 96] = ok.try_into().map_err(|_| Refused::KeyRevoked)?;
+            stored
+                .with(&self.chain_uid, &c.token, |g| check_recipient(ok, g, leg))
+                .map_err(|_| Refused::Input(NOT_CHECKED))
+        })?;
+        let digits = read.as_ref().map(|r| r.0);
+        let outcome = self.outcome(c.token, c.index, content, c.reads, digits);
+        // the outcome is final: what follows is read out of an accepted credit and changes nothing above
+        let reference = main.as_ref().and_then(|b| {
+            let (_, _, seed) = read.as_ref()?;
+            b.ref_context(c.record, &self.chain_uid, &c.token)
+                .open(seed, b.sealed_ref?)
+        });
+        Ok(TaxChecked {
+            outcome,
+            leg,
+            other: read.as_ref().and_then(|r| r.1.as_ref().map(amount)),
+            pay_id: main.map(|b| b.pay_id),
+            reference,
+        })
+    }
+
+    /// The payment group of a main blob as its auditor of the landing reads it, this handle the auditor's of the version the
+    /// blob names: `Ok(None)`, unreadable, when its own opening does not pass the check, alike for every reason. `keys`: the
+    /// payee's, the tax account's.
+    pub fn audit_tax(
+        &self,
+        token: &[u8; 20],
+        code: &[u8],
+        record: &TaxedBlob,
+        keys: [LegKeys; 2],
+    ) -> Result<Option<TaxAudited>, Refused> {
+        self.live()?;
+        if !record.opening {
+            return Err(Refused::NoOpening);
+        }
+        let b = MainBlob::parse(code, record)
+            .map_err(|_| Refused::Input("not the blob its record says"))?;
+        if !self.token_ok(token)
+            || !record.auditor_on
+            || record.auditor_ua != self.ua
+            || b.tail.kv.get(2) != Some(&self.version)
+        {
+            return Err(Refused::NotThisHandle);
+        }
+        let own = AuditorKeys {
+            ua: self.ua,
+            pk: &self.pk[..],
+            kem_pk: &self.kem_pk,
+        };
+        let stored = payment_group(&b, record, keys, Some(own))?;
+        let read = self.leased(OPEN_KEM, |ok| {
+            let ok: &[u8; 96] = ok.try_into().map_err(|_| Refused::KeyRevoked)?;
+            stored
+                .with(&self.chain_uid, token, |g| check_auditor(ok, g))
+                .map_err(|_| Refused::Input(NOT_CHECKED))
+        })?;
+        Ok(read.map(|(legs, seed)| TaxAudited {
+            legs: legs
+                .iter()
+                .map(|l| (l.d.as_ref().map(amount), l.recipient_reads))
+                .collect(),
+            reference: b
+                .sealed_ref
+                .and_then(|s| b.ref_context(record, &self.chain_uid, token).open(&seed, s)),
+        }))
+    }
+
+    /// A past taxed debit of this handle's own (PTX-0034, the sender's path), the handle of the version it was made with: the
+    /// balance it left, the amounts, the reference. `Wallet(Argument)`: not this key's debit, nothing decrypted.
+    pub fn read_sent_tax(&self, at: &SentAt) -> Result<SentTax, Refused> {
+        self.live()?;
+        if (at.chain_uid, at.from_ua) != (self.chain_uid, self.ua)
+            || !self.token_ok(&at.token)
+            || !at.record.opening
+        {
+            return Err(Refused::NotThisHandle);
+        }
+        self.leased(SEED, |s| {
+            let seed: &[u8; 32] = s.try_into().map_err(|_| Refused::KeyRevoked)?;
+            at.open(seed, || {
+                self.loads.fetch_add(1, Ordering::SeqCst);
+            })
+            .map_err(Refused::Wallet)
+        })
     }
 }

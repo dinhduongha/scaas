@@ -4,6 +4,9 @@
 //! openings and the sealed reference, the envelopes and their KEM records, the single key's signature. Every refusal is checked
 //! beside its control with the key-use, seal and prover counters. UNAUDITED.
 mod pqz_chain;
+/// Reading a payment back (PTX-0016, PTX-0022, PTX-0034).
+#[path = "tax/reading.rs"]
+mod reading;
 use pqz_chain::{hx, merge, Chain, CHAIN_ID, REG, TOKEN, UID};
 use pqz_ffi::pqzl;
 use pqz_ffi::stmt::tax::{parse_tax, TAX_BLOCK_BYTES};

@@ -2633,8 +2633,12 @@ export function pqzDebitRecordOf(w0, w1, counter) {
  *  `code` is the SSTORE2 pointer's code (a STOP byte, then the data); `R` is the data before `P(v_f)`. On a token with the
  *  sealed opening (`opening: true`, CTR-PQZ-0040) an op blob is `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖ tail`: the `n` openings of
  *  1,648 B sit between `P(v_f)` and the tail (Fable P2-2). `vfEnd` is where `P(v_f)` ends in either form; `pqzOpeningBlobOf`
- *  (src/pqzopen.js) reads every field of an opening blob. */
-export function pqzBlobTailOf(code, { opening = false } = {}) {
+ *  (src/pqzopen.js) reads every field of an opening blob. `part`: `taxedBlob(address).part` (PTX-0034), 1 the main blob of a
+ *  taxed payment, whose tail is an op blob's; 2 its fee blob, no own debit and without an `ownTag`, refused: its bytes end
+ *  as a tail does, so only the record tells it. */
+export function pqzBlobTailOf(code, { opening = false, part = 0 } = {}) {
+  if (Number(part) === 2) refuse("TAX_FEE_BLOB: the fee blob of a taxed payment has no ownTag tail");
+  if (Number(part) !== 0 && Number(part) !== 1) refuse("taxedBlob: part is 0, 1 or 2");
   const d = asBytes(code).subarray(1);
   const n = d.length ? d[d.length - 1] : 0;
   const tailLen = 33 + 8 * n;

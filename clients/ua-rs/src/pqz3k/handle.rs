@@ -33,6 +33,7 @@ mod tax;
 pub use debit::{Action, DebitShown, DebitTerms, ProvenDebit, Unwrap};
 pub use roll::{RollEntry, RollOver, RollShown};
 pub(crate) use sign::single_key_of;
+pub use tax::{LegKeys, TaxAudited, TaxChecked, TaxCredit};
 
 /// This build's set (spec §10.2: one set per build): `P(u)` and `P(v)` sizes of the stored form.
 pub const LAYOUT: Layout = Layout::of(N, B);
@@ -551,24 +552,36 @@ impl PqzKeyHandle {
             )
             .map_err(|_| Refused::Input(NOT_CHECKED))
         })?;
-        Ok(match digits {
+        Ok(self.outcome(c.token, c.index, content, c.reads, digits))
+    }
+
+    /// The one outcome of a check that ran: accepted with its amount, or skip.
+    fn outcome(
+        &self,
+        token: [u8; 20],
+        index: u64,
+        content: [u8; 32],
+        reads: Reads,
+        digits: Option<[u8; 16]>,
+    ) -> Checked {
+        match digits {
             Some(d) => Checked::Accepted(
                 Accepted {
                     handle: self.id,
-                    token: c.token,
-                    index: c.index,
+                    token,
+                    index,
                     content,
                 },
                 amount(&d),
             ),
             None => Checked::Skip(Skip {
                 handle: self.id,
-                token: c.token,
-                index: c.index,
+                token,
+                index,
                 content,
-                reads: c.reads,
+                reads,
             }),
-        })
+        }
     }
 
     /// The skip marks a wallet may sign (Fable P2-1): every skip reproduced with reads at a finalized block from the node list in
@@ -672,11 +685,13 @@ impl PqzKeyHandle {
             }
             let data = e.code.and_then(|c| c.get(1..)).ok_or(Refused::Window)?;
             let part = |at: usize, n: usize| data.get(at..at + n).ok_or(Refused::Window);
+            // the offsets the check of the accepted entry bound: an op 1 credit's, or its own leg's of a taxed payment
+            let (u, v) = offsets(&e.slot);
             add(
                 &mut c,
                 &[
-                    &lanes::<PK_BYTES>(part(U_OFF, LAYOUT.pkp)?, "P(u)")?[..],
-                    &lanes::<128>(part(V_OFF, LAYOUT.vp)?, "P(v_t)")?[..],
+                    &lanes::<PK_BYTES>(part(u, LAYOUT.pkp)?, "P(u)")?[..],
+                    &lanes::<128>(part(v, LAYOUT.vp)?, "P(v_t)")?[..],
                 ]
                 .concat(),
             );

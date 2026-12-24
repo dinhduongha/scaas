@@ -849,6 +849,107 @@ fn reader(w: &Wallet, cu: [u8; 32]) -> scaas_ua::pqz3k::ReaderKeys {
     .unwrap()
 }
 
+/// The query as a taxed payment's main blob (PTX-0034), whole: the payee's and the tax account's credit is a skip, the sender's
+/// read of it is refused by its `ownTag`, on a token with the opening and on one without; no PQZ secret is used.
+fn taxed_blob_query(
+    h: &scaas_ua::pqz3k::PqzKeyHandle,
+    raw: &PqzKey,
+    cu: [u8; 32],
+    token: [u8; 20],
+    pu: &[u8],
+    pv: &[u8],
+    reads: scaas_ua::pqz3k::Reads,
+) {
+    use scaas_ua::facade::pqz::{ReferenceKeys, SentAt, TaxedBlob};
+    use scaas_ua::pqz3k::{Checked, LegKeys, Refused, TaxCredit};
+    const OTHER: [u8; 32] = [0x72; 32];
+    let rec = TaxedBlob {
+        part: 1,
+        opening: true,
+        auditor_on: false,
+        fee_leg: false,
+        envelope0: false,
+        envelope1: false,
+        sealed_ref: false,
+        tax_class: 1,
+        auditor_epoch: 0,
+        auditor_ua: [0; 32],
+        other: [0; 20],
+    };
+    let code = |opening: bool, payee: [u8; 32], tax: [u8; 32]| {
+        let on = |b: &[u8]| if opening { b.to_vec() } else { vec![] };
+        [
+            &[0u8][..],
+            &[0x5a; 16],
+            pu,
+            pv,
+            &payee,
+            pv,
+            &tax,
+            &[0; 32],
+            &on(pu),
+            pv,
+            &on(&[0x33; 2 * scaas_ua::pqz3k::OPENING]),
+            &[0; 32 + 16],
+            &[2],
+        ]
+        .concat()
+    };
+    let (pk, kem_pk) = (h.pk(), h.open_kem_pk());
+    let loads = h.secret_loads();
+    for (payee, tax, v_off) in [(A, OTHER, 16 + PKP), (OTHER, A, 48 + PKP + VP)] {
+        let mut slot = [0u8; 32];
+        slot[21] = 16;
+        slot[22..24].copy_from_slice(&(v_off as u16).to_be_bytes());
+        let c = TaxCredit {
+            token,
+            index: 0,
+            slot,
+            code: &code(true, payee, tax),
+            record: &rec,
+            other: Some(LegKeys {
+                pk: &pk,
+                kem_pk: &kem_pk,
+            }),
+            auditor: None,
+            reads,
+        };
+        let c = h.check_tax(&c).unwrap();
+        assert!(matches!(c.outcome, Checked::Skip(_)));
+        assert!(c.other.is_none() && c.reference.is_none());
+    }
+    let sent = |code, record| SentAt {
+        chain_uid: cu,
+        token,
+        from_ua: A,
+        send_counter: 0,
+        code,
+        record,
+        fee_payee: None,
+        sealed_memo: Some(&[0; 82]),
+        reference: ReferenceKeys::Group {
+            pk_payee: &pk,
+            pk_tax: &pk,
+        },
+    };
+    let main = code(true, A, OTHER);
+    assert_eq!(
+        h.read_sent_tax(&sent(&main, &rec)),
+        Err(Refused::Wallet(Error::Argument))
+    );
+    assert_eq!(h.secret_loads(), loads);
+    let plain = TaxedBlob {
+        opening: false,
+        ..rec
+    };
+    let (short, uses) = (code(false, A, OTHER), key_uses());
+    assert_eq!(
+        raw.read_sent_tax(&sent(&short, &plain)),
+        Err(Error::Argument)
+    );
+    assert_eq!(key_uses(), uses);
+}
+
 /// A build read of `class` on `(chain_uid, registry, token)` that a taxed payment of 0 and 0 passes: what is refused beside it is
 /// the debit's.
 fn taxed(
@@ -945,6 +1046,7 @@ fn three_key_handle_refuses_the_crafted_query() {
         })
         .unwrap();
     let to = reader(&w, cu);
+    let raw = w.pqz_key(0, 0).unwrap();
     let terms = DebitTerms {
         chain_id: 1,
         registry: [0x4e; 20],
@@ -1054,6 +1156,7 @@ fn three_key_handle_refuses_the_crafted_query() {
                 matches!(h.check(&c), Ok(Checked::Skip(_))),
                 "a credit holding the query is a skip, never a decryption"
             );
+            taxed_blob_query(&h, &raw, cu, token, &pu, &pv, reads);
             n += 1;
         }
     }

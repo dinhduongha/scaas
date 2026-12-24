@@ -338,6 +338,45 @@ impl PaymentKemKey {
     pub fn kem_pk_hash(&self) -> [u8; 32] {
         crate::keccak256(&self.kem.kem_pk)
     }
+    /// The reference in this recipient's envelope of a taxed payment's main blob (PTX-0011). `Ok(None)`, "no envelope", for every
+    /// failure of the envelope itself, alike; its caller changes nothing it sends by it. `Argument`: a key of another family,
+    /// UA or version than the envelope's.
+    #[cfg(feature = "pqz")]
+    pub fn open_pay_envelope(
+        &self,
+        chain_uid: &[u8; 32],
+        token: &[u8; 20],
+        b: &crate::facade::pqz::MainBlob,
+    ) -> Result<Option<crate::facade::pqz::Reference>> {
+        let role = [b.payee, b.tax_account]
+            .iter()
+            .position(|ua| *ua == self.ua)
+            .ok_or(Error::Argument)?;
+        let Some(e) = b.envelopes.get(role).copied().flatten() else {
+            return Ok(None);
+        };
+        if (self.family, self.version) != (pqz_ffi::tax::FAMILY_PQZ, e.kem_version) {
+            return Err(Error::Argument);
+        }
+        let at = pqz_ffi::tax::EnvelopeAt {
+            family: self.family,
+            role: role as u8,
+            chain_uid,
+            token,
+            recipient: &self.ua,
+            kem_version: self.version,
+            pay_id: &b.pay_id,
+        };
+        self.kem.secret.with(|s| {
+            let seed: &[u8; 96] = s.try_into().map_err(|_| Error::Argument)?;
+            Ok(pqz_ffi::tax::open_envelope(
+                &at,
+                seed,
+                &self.kem.kem_pk,
+                e.bytes,
+            ))
+        })?
+    }
     /// `ss` of `(mlkem_ct, x25519_eph)`, as [`KemKeyPair::decaps`]: inside the key worker only (a delivery's opening;
     /// the shared secret is in no answer).
     #[cfg_attr(not(feature = "vectors"), allow(dead_code))]

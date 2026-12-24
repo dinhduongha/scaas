@@ -103,6 +103,14 @@ impl PqzTokenKey {
         Ok(c)
     }
 
+    /// The key, for a past debit of this handle's own chain and token.
+    pub(super) fn own(&self, at: &SentAt) -> Result<&PqzKey> {
+        if (at.chain_uid, at.token) != (self.chain_uid, self.token) {
+            return Err(Error::Argument);
+        }
+        Ok(&self.key)
+    }
+
     /// [`PqzKey::prove_tax_payment`] on this handle's token, `slot0` and `slot2` as [`Self::call`] takes them.
     #[allow(clippy::too_many_arguments)]
     pub fn prove_tax_payment(
