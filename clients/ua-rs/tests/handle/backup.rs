@@ -732,6 +732,9 @@ fn records_and_shares_survive_a_restore() {
         (new.pqz_backups, new.pqz_shares),
         (old.pqz_backups, old.pqz_shares)
     );
+    // MOK-0012: the copy does not know what backups the first wallet makes after it
+    assert_eq!(old.pqz_drawn, [k.pqz_key_hash()]);
+    assert!(new.pqz_drawn.is_empty());
 }
 
 /// MOK-0004: the held key's public entries are these, none of which gives a secret, and its seed is copied out for one caller, the

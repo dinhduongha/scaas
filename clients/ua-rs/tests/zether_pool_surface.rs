@@ -92,6 +92,7 @@ const ROUTES: &[(&str, &str, &str, &str)] = &[
     ("pq.rs", "signed_message", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),
     ("pqz3k/handle/propose.rs", "sign", "a", "checked call (MOK-0007, RollProposalShown): PqzRollOver it built itself from the cosigner's own reads"),
     ("pqz3k/handle/propose_debit.rs", "sign", "a", "checked call (MOK-0010, DebitProposalShown): the PqzAuth it built itself from the cosigner's own reads; refuses POOL_SINK (pool_struct)"),
+    ("pqz3k/handle/propose_record.rs", "sign", "a", "checked call (MOK-0013, RecordShown): the scoped key record it built itself, its registration proof verified; no pool struct is of this purpose"),
     ("pqz3k/handle/roll.rs", "sign_roll_over", "a", "checked call (CTR-PQZ-0041, RollShown): PqzRollOver it built itself"),
     ("pqz3k/handle/sign.rs", "sign_debit", "a", "checked call (CLI-SGN-0051, DebitShown): the PqzAuth of its own proven debit; refuses POOL_SINK (pool_struct)"),
     ("ua_portable.rs", "msig_update_digest", "-", "not a route: no key signs (a digest, encoder, verifier, parser or counter)"),

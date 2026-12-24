@@ -105,6 +105,29 @@ pub(crate) fn cosigner(g: &GroupRead, inner: &[GroupRead], ua: &[u8; 32]) -> Res
     Err(Error::NotListedMember)
 }
 
+/// Whether the group's `operator` and the listed members that can check a debit (MOK-0010) reach the threshold: a member with a KEM
+/// record that passes its check, or one that is itself an `msig` whose accepted leaves with one reach its own threshold, by its
+/// agreed read in `inner`.
+pub(crate) fn quorum(g: &GroupRead, inner: &[GroupRead], operator: &[u8; 32]) -> Result<bool> {
+    fn reached(s: &MsigStructure, can: impl Fn(&[u8; 32]) -> bool) -> bool {
+        let signs = s.members.iter().filter(|m| can(&m.id));
+        signs.map(|m| u32::from(m.weight)).sum::<u32>() >= u32::from(s.threshold)
+    }
+    let s = g.in_force()?;
+    Ok(reached(&s, |ua| {
+        ua == operator
+            || g.recipient(&s, ua).is_ok()
+            || inner
+                .iter()
+                .filter(|i| i.registry == g.registry && i.ua == *ua)
+                .any(|i| {
+                    i.in_force().is_ok_and(|s| {
+                        reached(&s, |leaf| leaf == operator || i.recipient(&s, leaf).is_ok())
+                    })
+                })
+    }))
+}
+
 pub(crate) fn listed(s: &MsigStructure, ua: &[u8; 32]) -> Result<()> {
     let ok = s.members.iter().any(|m| m.id == *ua);
     ok.then_some(()).ok_or(Error::NotListedMember)
@@ -118,6 +141,22 @@ pub struct OpeningBackup {
     pub name: PqzBackupName,
     /// [`EACH_SHARE_IS_THE_KEY`] for `k` = 1: shown to the person.
     pub notice: Option<&'static str>,
+}
+
+/// What the operator's wallet tells its person of the backups of a group's held key (MOK-0012). None of them refuses anything.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BackupWarning {
+    /// A listed member holds no share of the key's current backup: none was made, none was sealed to it, or it refused it.
+    MemberWithoutShare { ua: [u8; 32] },
+    /// Someone who is no longer a listed member was sealed a share of a backup of the key, and may still have it, whatever it answered:
+    /// the remedy is a rotation to a new key version.
+    FormerMemberWithShare { ua: [u8; 32] },
+    /// The key came by a rebuild, a restore or a link: backups made elsewhere, and whom they were sealed to, are unknown here.
+    OtherBackupsUnknown,
+    /// Without the operator, the listed members that hold a share of the current backup are fewer than its `k`.
+    TooFewShares { k: u8, holders: u8 },
+    /// The operator is no longer a listed member: it still has the seed, and its proposals are refused.
+    OperatorNotListed,
 }
 
 /// The person's word that a share past the eighth of one signer and group is kept.
@@ -248,6 +287,73 @@ impl Wallet {
             name,
             notice: (k == 1).then_some(EACH_SHARE_IS_THE_KEY),
         })
+    }
+
+    /// The warnings about the backups of each opening key this wallet holds for the group of `g`, an agreed read of its structure in
+    /// force (`ReadNotAgreed`: no warning is known, and nothing else stops), by key hash; `operator` is this wallet's own UA in
+    /// it. `emptied`: the keys of versions that are not current and hold no balance and no credit, of which nothing is said. For
+    /// the person: at unlock and before each proposal; no call refuses for want of a backup.
+    pub fn pqz_backup_warnings(
+        &self,
+        g: &GroupRead,
+        operator: &[u8; 32],
+        emptied: &[[u8; 32]],
+    ) -> Result<Vec<([u8; 32], BackupWarning)>> {
+        let s = g.in_force()?;
+        let is_listed = |u: &[u8; 32]| listed(&s, u).is_ok();
+        let m = self.store.manifest();
+        let mut out = vec![];
+        for e in &m.pqz_held {
+            let chain = e.opening.map(|o| o.chain_uid);
+            let key = e.pqz_key_hash;
+            if e.ua != g.ua || chain != Some(g.registry.chain_uid) || emptied.contains(&key) {
+                continue;
+            }
+            let mut warn = |w| {
+                if !out.contains(&(key, w)) {
+                    out.push((key, w));
+                }
+            };
+            let of_key = || m.pqz_backups.iter().filter(|r| r.name.pqz_key_hash == key);
+            let current = of_key().max_by_key(|r| r.name.created);
+            // whom the current backup's shares went to, but for those that said they hold none
+            let holders: Vec<_> = current
+                .iter()
+                .flat_map(|r| {
+                    r.recipients
+                        .iter()
+                        .zip(0..)
+                        .map(|(u, i)| (u, r.refused >> i & 1))
+                })
+                .filter(|(_, refused)| *refused == 0)
+                .map(|(u, _)| *u)
+                .collect();
+            for x in s.members.iter().filter(|x| !holders.contains(&x.id)) {
+                warn(BackupWarning::MemberWithoutShare { ua: x.id });
+            }
+            for u in of_key().flat_map(|r| &r.recipients) {
+                if !is_listed(u) {
+                    warn(BackupWarning::FormerMemberWithShare { ua: *u });
+                }
+            }
+            if !m.pqz_drawn.contains(&key) {
+                warn(BackupWarning::OtherBackupsUnknown);
+            }
+            if let Some(r) = current {
+                let others = holders.iter().filter(|u| *u != operator && is_listed(u));
+                let n = others.count();
+                if n < usize::from(r.k) {
+                    warn(BackupWarning::TooFewShares {
+                        k: r.k,
+                        holders: u8::try_from(n).map_err(|_| Error::Argument)?,
+                    });
+                }
+            }
+            if !is_listed(operator) {
+                warn(BackupWarning::OperatorNotListed);
+            }
+        }
+        Ok(out)
     }
 
     /// Records that `member` answered backup `name` with `PQZ_SHARES_FULL`: it holds no share of it. `Argument` for a backup this

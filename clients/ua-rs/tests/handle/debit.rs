@@ -150,7 +150,7 @@ pub(super) fn parsed(b: &ProvenDebit) -> st::Debit<'_> {
     }
 }
 /// The code of the blob the token stores of an op 1.
-fn blob(b: &ProvenDebit, kv: &[u64]) -> Vec<u8> {
+pub(super) fn blob(b: &ProvenDebit, kv: &[u64]) -> Vec<u8> {
     let d = parsed(b);
     let o = b.openings();
     let leg = Leg {
@@ -253,6 +253,7 @@ fn op1_is_accepted_and_spent_by_its_recipient() {
             pu: &pu,
             pvf: &pvf,
             own_tag,
+            by_proof: None,
         };
         assert_eq!(
             balance(ha.open_debit(&deb(T1, 1, Some(own), &[]))),
@@ -361,6 +362,7 @@ fn burn_unwrap_and_refresh() {
             pu: &pu,
             pvf: &pvf,
             own_tag,
+            by_proof: None,
         };
         assert_eq!(
             balance(h.open_debit(&deb(T1, 5, Some(own), &[]))),
@@ -711,6 +713,7 @@ mod vectors {
                 pu: &pu,
                 pvf: &pvf,
                 own_tag: vectors_own_tag(&seed("pk_f"), &msg).unwrap().1,
+                by_proof: None,
             };
             let mut t = terms(1, 0);
             (t.confidential_fee, t.verifier_fee) = (0, num(H_FEE));

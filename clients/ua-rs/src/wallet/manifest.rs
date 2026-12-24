@@ -169,6 +169,9 @@ pub struct Manifest {
     pub imported_uas: Vec<ImportedUaEntry>,
     /// The PQZ keys rebuilt from an `msig`'s k-of-n backup (T16b): public, the `seed32` is in the arena only.
     pub pqz_held: Vec<PqzHeldEntry>,
+    /// The key hashes of the opening keys this wallet drew itself (MOK-0012), written, after `pqzHeld`, only when not empty; in no backup and
+    /// no link: a wallet made from one does not know what backups the first one makes.
+    pub pqz_drawn: Vec<[u8; 32]>,
     /// The backups this wallet made of its held opening keys (MOK-0005), oldest first: written, after `pqzHeld`, only when not
     /// empty, as `pqzShares`.
     pub pqz_backups: Vec<PqzBackupRecord>,
@@ -353,8 +356,17 @@ impl Manifest {
         } else {
             format!(",\"bip85Next\":{}", self.bip85_next)
         };
+        let drawn = if self.pqz_drawn.is_empty() {
+            String::new()
+        } else {
+            let hash = |h: &[u8; 32]| format!("\"{}\"", to_hex(h));
+            format!(
+                ",\"pqzDrawn\":[{}]",
+                list(self.pqz_drawn.iter().map(hash).collect())
+            )
+        };
         format!(
-            "{{\"v\":1,\"entries\":[{entries}],\"natives\":[{natives}]{paths},\"kem\":[{kem}],\"imports\":[{imports}]{locked},\"importedUas\":[{imported_uas}],\"pqzHeld\":[{held}]{},\"backupGeneration\":{},\
+            "{{\"v\":1,\"entries\":[{entries}],\"natives\":[{natives}]{paths},\"kem\":[{kem}],\"imports\":[{imports}]{locked},\"importedUas\":[{imported_uas}],\"pqzHeld\":[{held}]{drawn}{},\"backupGeneration\":{},\
              \"backupSenders\":[{senders}]{bip85}}}",
             backups_json(&self.pqz_backups, &self.pqz_shares),
             self.backup_generation
@@ -650,6 +662,14 @@ fn parse_manifest(v: &Value) -> Option<Manifest> {
                             .any(|b| a.pqz_key_hash == b.pqz_key_hash && a.opening != b.opening)
                     })
                 })?,
+        },
+        // absent when none was drawn here
+        pqz_drawn: match v.get("pqzDrawn") {
+            None => vec![],
+            Some(_) => list(v, "pqzDrawn")?
+                .iter()
+                .map(ua_of)
+                .collect::<Option<_>>()?,
         },
         pqz_backups,
         pqz_shares,

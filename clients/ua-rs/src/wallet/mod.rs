@@ -241,8 +241,8 @@ pub use pool::{
 };
 #[cfg(feature = "pqz")]
 pub use pqz_group::{
-    ConfirmedRebuilder, GroupRead, KeepManyShares, MemberKem, OpeningBackup, EACH_SHARE_IS_THE_KEY,
-    REBUILT_KEY_ROTATE,
+    BackupWarning, ConfirmedRebuilder, GroupRead, KeepManyShares, MemberKem, OpeningBackup,
+    EACH_SHARE_IS_THE_KEY, REBUILT_KEY_ROTATE,
 };
 #[cfg(feature = "key-handles")]
 pub use profile::{ExportKey, ProfileKeys};
@@ -299,7 +299,7 @@ pub use webauthn::{webauthn_assertion, webauthn_challenge, WEBAUTHN_MAX_ASSERTIO
 pub use zeroize::ZeroizeOnDrop;
 #[cfg(feature = "pqz")]
 pub(crate) use {
-    pqz_group::{cosigner, listed},
+    pqz_group::{cosigner, listed, quorum},
     seal::open_from,
 };
 

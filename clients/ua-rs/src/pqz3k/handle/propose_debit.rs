@@ -8,7 +8,9 @@ use super::debit::{Action, DebitShown, DebitTerms, ProvenDebit, Unwrap};
 use super::propose::{cosign, opened};
 use super::roll::opening_token;
 use super::OUTCOMES_NOT_CHECKED_HERE;
-use super::{Debit as Parts, Own, PqzKeyHandle, Reads, Refused, WindowEntry, NOT_CHECKED, SEED};
+use super::{
+    Debit as Parts, KeptProposal, Own, PqzKeyHandle, Reads, Refused, WindowEntry, NOT_CHECKED, SEED,
+};
 use crate::facade::pqz::opening::{self, leg_amount, leg_seed, rebuilt, Rebuild};
 use crate::facade::pqz::{envelope_binding, pqz_auth_message, Mode, PqzEnvelope};
 use crate::pqz3k::ReaderKeys;
@@ -32,7 +34,8 @@ pub const PURPOSE_DEBIT: &str = "scaas/pqz-debit/v1";
 /// the proposer holds the new version's key, are its word. Without that key the amount cannot move again.
 pub const MIGRATION_EMPTIES_ON_WORD: &str = "PqzMigrationEmptiesOnProposersWord";
 pub const NEW_KEY_ON_WORD: &str = "PqzNewKeyOnProposersWord";
-const PAYLOAD_DEPTH: usize = 3;
+/// The payload's bytes and depth.
+pub(super) const BOUNDS: (usize, usize) = (MAX_PT, 3);
 
 /// The token's entry of a debit: with the envelope's twin of the same name when it is relayed.
 fn entry(a: &Action) -> &'static str {
@@ -60,12 +63,12 @@ fn canonical(e: &PqzEnvelope) -> PqzEnvelope {
 }
 
 /// What a container carries beside the version and the typed message: what goes on chain, and the leg seed.
-struct Payload {
+pub(super) struct Payload {
     entry: String,
     unwrap: Option<Unwrap>,
     envelope: Option<PqzEnvelope>,
-    stmt: Vec<u8>,
-    proof: Vec<u8>,
+    pub(super) stmt: Vec<u8>,
+    pub(super) proof: Vec<u8>,
     own_tag: [u8; 32],
     memo: Vec<u8>,
     openings: Vec<Vec<u8>>,
@@ -115,7 +118,7 @@ impl Payload {
     }
 
     /// The fields of `v`; the caller compares [`Self::json`] of what it rebuilt with `v`, so nothing else is in it.
-    fn of(v: &Value) -> Option<Self> {
+    pub(super) fn of(v: &Value) -> Option<Self> {
         let bytes = |v: &Value| from_hex(v.as_str()?);
         let word = |v: &Value| -> Option<[u8; 32]> { bytes(v)?.try_into().ok() };
         let some = |k: &str| v.get(k).filter(|x| !x.is_null());
@@ -179,7 +182,7 @@ impl Payload {
         })
     }
 
-    fn op(&self) -> Option<u8> {
+    pub(super) fn op(&self) -> Option<u8> {
         Some(if self.mode()?.is_some() { 1 } else { 2 })
     }
 
@@ -253,6 +256,7 @@ pub struct DebitProposal<'a> {
     group: GroupRead<'a>,
     td: TypedData,
     shown: DebitProposalShown,
+    container: SealedContainer,
 }
 
 impl PqzKeyHandle {
@@ -327,7 +331,7 @@ impl<'a> DebitProposal<'a> {
         c: &SealedContainer,
         g: &GroupRead,
     ) -> Result<DebitAsked, Refused> {
-        let v = opened(kk, c, g, PURPOSE_DEBIT, (MAX_PT, PAYLOAD_DEPTH))?;
+        let v = opened(kk, c, g, PURPOSE_DEBIT, BOUNDS)?;
         let x = Payload::of(&v).ok_or(Refused::Proposal)?;
         let d = x.debit().ok_or(Refused::Proposal)?;
         let w = |i: usize| d.header.get(i).ok_or(Refused::Proposal);
@@ -349,7 +353,7 @@ impl<'a> DebitProposal<'a> {
         g: &GroupRead<'a>,
         read: &DebitRead,
     ) -> Result<Self, Refused> {
-        let v = opened(kk, c, g, PURPOSE_DEBIT, (MAX_PT, PAYLOAD_DEPTH))?;
+        let v = opened(kk, c, g, PURPOSE_DEBIT, BOUNDS)?;
         if !read.reads.strict_majority {
             return Err(Refused::Unconfirmed);
         }
@@ -476,6 +480,7 @@ impl<'a> DebitProposal<'a> {
         Ok(Self {
             group: *g,
             td,
+            container: c.clone(),
             shown: DebitProposalShown {
                 proposer: c.sender_ua,
                 key_version: read.key_version,
@@ -498,10 +503,14 @@ impl<'a> DebitProposal<'a> {
         &self.shown
     }
 
-    /// `slot`'s signature of the debit's `PqzAuth`, once `shown` is what the wallet showed (`NotShown`). `first`, `inner`,
-    /// `inner_reads`, `domain`, `slot` as [`super::RollProposal::sign`] takes them.
+    /// `slot`'s signature of the debit's `PqzAuth`, once `shown` is what the wallet showed (`NotShown`). Its container goes into
+    /// `kept` first, for the application to store before the signature leaves the wallet: if the debit's `ownTag` is wrong, its proof
+    /// is what opens the group's own part again (MOK-0017). `first`, `inner`, `inner_reads`, `domain`, `slot` as
+    /// [`super::RollProposal::sign`] takes them.
+    #[allow(clippy::too_many_arguments)]
     pub fn sign(
         &self,
+        kept: &mut Vec<KeptProposal>,
         shown: &DebitProposalShown,
         first: &[u8],
         inner: &Inner,
@@ -512,6 +521,15 @@ impl<'a> DebitProposal<'a> {
         if *shown != self.shown {
             return Err(Refused::NotShown);
         }
+        KeptProposal {
+            registry: self.group.registry,
+            ua: self.group.ua,
+            token: shown.debit.token,
+            key_version: shown.key_version,
+            send_counter: Some(shown.debit.terms.send_counter),
+            container: self.container.clone(),
+        }
+        .keep(kept);
         cosign(
             &self.group,
             &self.td,

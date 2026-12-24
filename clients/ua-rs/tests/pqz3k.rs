@@ -324,6 +324,8 @@ mod handle {
     mod held;
     /// A group's debits: the proposal and the cosigner's checks.
     mod propose_debit;
+    /// A group's key record: its proposal, the rotation, the warnings about backups.
+    mod propose_record;
     /// A group's rollover and its marks.
     mod roll;
 
@@ -722,6 +724,7 @@ mod handle {
                     pu,
                     pvf: &pvf,
                     own_tag: tag,
+                    by_proof: None,
                 })
             };
             let ok = h.open_debit(&deb(token, last, own(&puf[..]), &[]));
@@ -838,6 +841,7 @@ mod handle {
                 pu: &puf,
                 pvf: &pvf,
                 own_tag: tag,
+                by_proof: None,
             });
             let w0 = win(SLOT);
             assert_eq!(
@@ -999,6 +1003,7 @@ mod handle {
             let short = Own {
                 pu: &puf[1..],
                 pvf: &pvf,
+                by_proof: None,
                 own_tag: tag,
             };
             assert!(
@@ -1371,6 +1376,7 @@ mod handle {
                     pu: &pu,
                     pvf: &pvf,
                     own_tag: tag,
+                    by_proof: None,
                 }),
                 &win,
             )
@@ -1385,7 +1391,8 @@ mod handle {
                 own: Some(Own {
                     pu: &pu,
                     pvf: &pvf,
-                    own_tag: bad
+                    own_tag: bad,
+                    by_proof: None,
                 }),
                 ..d
             })

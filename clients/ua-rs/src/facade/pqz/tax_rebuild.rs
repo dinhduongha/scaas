@@ -491,6 +491,7 @@ impl<'a> TaxRebuild<'a> {
                 pu,
                 pvf,
                 own_tag: [0; 32],
+                by_proof: None,
             });
         let window: Vec<_> = self
             .window

@@ -260,6 +260,7 @@ fn tax_statement_rebuild_chain() {
             pu: m0.pu_f.unwrap(),
             pvf: m0.pv_f,
             own_tag: m0.tail.own_tag,
+            by_proof: None,
         }),
         window: &window,
         shield_in: 40,

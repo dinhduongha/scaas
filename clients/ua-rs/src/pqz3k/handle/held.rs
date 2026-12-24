@@ -120,6 +120,7 @@ pub(crate) fn draw(
         };
         arena.insert(e.key_id(), &secret, public)?;
         m.add_pqz_held(e);
+        m.pqz_drawn.push(pqz_key_hash);
         Ok(pqz_key_hash)
     })?;
     held(store, &hash)
@@ -268,6 +269,10 @@ impl HeldOpeningKey {
     pub fn admit(self, r: &GroupRecord) -> Result<PqzKeyHandle, Refused> {
         self.admits(r)?;
         Ok(self.key)
+    }
+
+    pub(super) fn handle(&self) -> &PqzKeyHandle {
+        &self.key
     }
 
     fn admits(&self, r: &GroupRecord) -> Result<(), Refused> {

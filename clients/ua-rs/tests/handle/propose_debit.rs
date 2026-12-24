@@ -9,11 +9,13 @@ use super::debit::{
 };
 use super::roll::{Counted, TOKEN};
 use super::*;
+use pqz_ffi::stmt as st;
 use scaas_ua::facade::pqz::{envelope_binding, Mode, PqzEnvelope};
 use scaas_ua::pqz3k::{
-    Action, DebitProposal, DebitProposalShown, DebitRead, DebitShown, DebitTerms, HeldOpeningKey,
-    ProvenDebit, ReaderKeys, ReaderRecord, Unwrap, MIGRATION_EMPTIES_ON_WORD, NEW_KEY_ON_WORD,
-    OUTCOMES_NOT_CHECKED_HERE, PURPOSE_DEBIT,
+    drop_followed_debits, AccountRead, Action, DebitProof, DebitProposal, DebitProposalShown,
+    DebitRead, DebitShown, DebitTerms, HeldOpeningKey, KeptProposal, ProvenDebit, ReaderKeys,
+    ReaderRecord, Unwrap, MIGRATION_EMPTIES_ON_WORD, NEW_KEY_ON_WORD, OUTCOMES_NOT_CHECKED_HERE,
+    PURPOSE_DEBIT,
 };
 use scaas_ua::ua_portable::{encode_member_sigs, MemberSig};
 use scaas_ua::wallet::{
@@ -23,7 +25,7 @@ use scaas_ua::wallet::{
 use std::sync::atomic::{AtomicU32, Ordering};
 
 /// The control's terms: fee word 5, 2 of it to a beneficiary, on the group's registry.
-fn due(ctr: u64, p_last: u64) -> DebitTerms {
+pub(super) fn due(ctr: u64, p_last: u64) -> DebitTerms {
     DebitTerms {
         registry: REG.registry,
         ..terms(ctr, p_last)
@@ -37,17 +39,17 @@ fn keys_of(words: &str, reads: Reads) -> ReaderKeys {
 }
 
 /// The operator's handle at version 0 and the readers: `to` single, `aud` the token's auditor.
-struct Set {
-    g: Group,
-    h: PqzKeyHandle,
-    to: ReaderKeys,
-    aud: ReaderKeys,
+pub(super) struct Set {
+    pub(super) g: Group,
+    pub(super) h: PqzKeyHandle,
+    pub(super) to: ReaderKeys,
+    pub(super) aud: ReaderKeys,
 }
-fn admitted(k: HeldOpeningKey) -> PqzKeyHandle {
+pub(super) fn admitted(k: HeldOpeningKey) -> PqzKeyHandle {
     let r = record(&k);
     k.admit(&r).unwrap()
 }
-fn set() -> Set {
+pub(super) fn set() -> Set {
     let g = group(3);
     Set {
         h: admitted(draw(&g, &ON_T1)),
@@ -57,7 +59,7 @@ fn set() -> Set {
     }
 }
 /// The account of 100 at index 0 that never debited, as a cosigner reads it.
-fn own<'a>(
+pub(super) fn own<'a>(
     pk: &'a [u8],
     win: &'a [WindowEntry<'a>],
     to: Option<&'a ReaderKeys>,
@@ -81,7 +83,13 @@ fn own<'a>(
         reads: READF,
     }
 }
-fn all(b: &ProvenDebit, p: u64, shield_in: u64, t: DebitTerms, action: Action) -> DebitShown {
+pub(super) fn all(
+    b: &ProvenDebit,
+    p: u64,
+    shield_in: u64,
+    t: DebitTerms,
+    action: Action,
+) -> DebitShown {
     assert_eq!(b.p(), p);
     DebitShown {
         token: T1,
@@ -145,10 +153,18 @@ impl Set {
     ) -> Result<DebitProposal<'g>, Refused> {
         DebitProposal::open(&self.g.m[1].kk, c, g, r)
     }
-    /// Members 1 and 2 sign what they are shown; together they are the group's word on `b` under the registry's rule.
-    fn sign_all(&self, b: &ProvenDebit, c: &[SealedContainer], g: &GroupRead, r: &DebitRead) {
-        let mut sigs = vec![];
+    /// Members 1 and 2 sign what they are shown; together they are the group's word on `b` under the registry's rule. Gives what
+    /// member 1 keeps of it.
+    fn sign_all(
+        &self,
+        b: &ProvenDebit,
+        c: &[SealedContainer],
+        g: &GroupRead,
+        r: &DebitRead,
+    ) -> Vec<KeptProposal> {
+        let (mut sigs, mut first) = (vec![], vec![]);
         for (i, m) in self.g.m.iter().enumerate().skip(1) {
+            let mut kept = vec![];
             let p = DebitProposal::open(&m.kk, &c[i - 1], g, r).unwrap();
             let shown = p.shown().clone();
             let key = Counted(&m.key, AtomicU32::new(0));
@@ -156,22 +172,35 @@ impl Set {
                 index: i as u16,
                 key: &key,
             };
-            let run =
-                |s: &DebitProposalShown| p.sign(s, &self.g.first, &|_| None, &[], None, &slot);
+            let mut run = |s: &DebitProposalShown| {
+                p.sign(&mut kept, s, &self.g.first, &|_| None, &[], None, &slot)
+            };
             let mut other = shown.clone();
             other.debit.terms.verifier_fee += 1;
             assert_eq!(run(&other).err(), Some(Refused::NotShown));
             assert_eq!(key.1.load(Ordering::SeqCst), 0, "nothing signed");
             sigs.push(run(&shown).unwrap());
+            assert_eq!(kept.len(), 1, "kept by its signature alone");
+            if i == 1 {
+                first = kept;
+            }
             assert!(m.w.manifest().pqz_held.is_empty(), "no secret of the group");
         }
         let m = scaas_ua::facade::pqz::pqz_auth_message(b.op(), b.stmt(), b.proof()).unwrap();
         let td = scaas_typed_data("PqzAuth", None, &T1, 22779, &CU, &m).unwrap();
-        assert!(authorized(&self.g, &td.digest().unwrap(), &sigs));
-        assert!(!authorized(&self.g, &[7; 32], &sigs));
+        let purpose = scaas_ua::purpose_tag("zether-auth").unwrap();
+        assert!(authorized(&self.g, &purpose, &td.digest().unwrap(), &sigs));
+        assert!(!authorized(&self.g, &purpose, &[7; 32], &sigs));
+        first
     }
 }
-fn authorized(g: &Group, digest: &[u8; 32], sigs: &[MemberSig]) -> bool {
+/// Whether `sigs` are the group's word on `digest` under `purpose`, by the registry's rule.
+pub(super) fn authorized(
+    g: &Group,
+    purpose: &[u8; 32],
+    digest: &[u8; 32],
+    sigs: &[MemberSig],
+) -> bool {
     let all = msig_combine(&g.first, &|_, _| None, sigs).unwrap();
     let keys = |id: [u8; 32]| {
         let m = g.m.iter().find(|m| m.ua == id)?;
@@ -183,12 +212,11 @@ fn authorized(g: &Group, digest: &[u8; 32], sigs: &[MemberSig]) -> bool {
         registry: [0; 20],
         chain_uid: CU,
     };
-    let purpose = scaas_ua::purpose_tag("zether-auth").unwrap();
     let (tag, slots) = (&all.signature, &all.members);
     scaas_ua::ua_portable::check_authorization(
         &g.first,
         &g.ua,
-        &purpose,
+        purpose,
         digest,
         tag,
         slots,
@@ -198,7 +226,12 @@ fn authorized(g: &Group, digest: &[u8; 32], sigs: &[MemberSig]) -> bool {
     )
     .is_ok()
 }
-/// `(key, value)` of an app's log line a test looks for: a hidden amount is in none.
+/// `s` with its last digit changed.
+fn flip(s: &str) -> String {
+    let (head, last) = s.split_at(s.len() - 1);
+    format!("{head}{}", if last == "0" { "1" } else { "0" })
+}
+/// What a log line prints of `x`: no hidden amount.
 fn quiet(x: &impl core::fmt::Debug, name: &str) {
     assert_eq!(format!("{x:?}"), name);
 }
@@ -488,7 +521,7 @@ fn leg_seed_sealed_to_inner_leaves() {
     let of_inner = |id: [u8; 32]| (id == inner_ua).then(|| inner.clone());
     let sign = |reads: &[GroupRead]| {
         let shown = p[0].shown().clone();
-        p[0].sign(&shown, &first, &of_inner, reads, None, &slot)
+        p[0].sign(&mut vec![], &shown, &first, &of_inner, reads, None, &slot)
     };
     let unread = Some(Refused::Wallet(Error::ReadNotAgreed));
     assert_eq!(sign(&[]).err(), unread);
@@ -503,7 +536,7 @@ fn leg_seed_sealed_to_inner_leaves() {
     let p = DebitProposal::open(&op.kk, &c.unwrap()[0], &g, &r).unwrap();
     let shown = p.shown().clone();
     let mine = p
-        .sign(&shown, &first, &of_inner, &[], None, &mine[0])
+        .sign(&mut vec![], &shown, &first, &of_inner, &[], None, &mine[0])
         .unwrap();
     let all = msig_combine(&first, &|_, _| None, &[theirs, mine]).unwrap();
     let m = scaas_ua::facade::pqz::pqz_auth_message(1, b.stmt(), b.proof()).unwrap();
@@ -553,24 +586,17 @@ fn cosigner_rebuilds_statement() {
         };
         assert_eq!(with(&|_| ()), None, "control");
         let no = Some(Refused::Proposal);
-        let text = |k: &str| v[k].as_str().unwrap().to_owned();
         for k in ["stmt", "proof", "ownTag", "memo", "legSeed"] {
-            let mut s = text(k);
-            let last = if s.pop() == Some('0') { '1' } else { '0' };
-            s.push(last);
+            let s = flip(v[k].as_str().unwrap());
             assert_eq!(with(&|v| v[k] = s.clone().into()), no, "{k}");
         }
         for i in 0..2 {
-            let mut s = v["openings"][i].as_str().unwrap().to_owned();
-            let last = if s.pop() == Some('0') { '1' } else { '0' };
-            s.push(last);
+            let s = flip(v["openings"][i].as_str().unwrap());
             assert_eq!(with(&|v| v["openings"][i] = s.clone().into()), no);
         }
         for k in v["message"].as_object().unwrap().keys() {
-            let old = v["message"][k].as_str().map(str::to_owned);
-            let new = match old {
-                Some(s) if s.starts_with("0x") => format!("0x{}{}", "5a", &s[4..]),
-                Some(s) => format!("{s}1"),
+            let new = match v["message"][k].as_str() {
+                Some(s) => flip(s),
                 None => "1".into(),
             };
             assert_eq!(with(&|v| v["message"][k] = new.clone().into()), no, "{k}");
@@ -736,6 +762,7 @@ fn cosigner_reads_the_own_part_itself() {
             pu: &pu,
             pvf: &pvf,
             own_tag,
+            by_proof: None,
         };
         let t = due(1, 1);
         let b2 = a.h.prove_refresh(&deb(T1, 1, Some(part), &[]), &t).unwrap();
@@ -770,8 +797,211 @@ fn cosigner_reads_the_own_part_itself() {
     });
 }
 
+/// MOK-0017: an own part whose tag is wrong is not opened; the proof a cosigner kept of the debit that wrote it takes it, for an op 1,
+/// a burn and a refresh, and the debit after it writes a right tag.
+#[test]
+fn own_part_by_proof() {
+    let a = set();
+    let (win, pk) = (hundred(T1), a.h.pk());
+    read(&a.g, &[], |g| {
+        let (t, d) = (due(0, 0), deb(T1, 0, None, &win));
+        let burn = Action::Burn {
+            amount: 12,
+            recipient: [0xd0; 32],
+            unwrap: None,
+        };
+        let debits = [
+            (
+                a.h.prove_burn(&d, &t, 12, [0xd0; 32], None).unwrap(),
+                burn,
+                83,
+            ),
+            (a.h.prove_refresh(&d, &t).unwrap(), Action::Refresh, 95),
+        ];
+        let mut all_of = vec![];
+        for (b, action, left) in debits {
+            let c = a.propose(&b, &all(&b, 1, 0, t, action), &g);
+            let kept = a.sign_all(&b, &c, &g, &own(&pk, &win, None, None));
+            all_of.push((b, kept, left));
+        }
+        let (b, _, c) = a.control(Mode::Hash, &g);
+        let r = own(&pk, &win, Some(&a.to), Some(&a.aud));
+        all_of.push((b.clone(), a.sign_all(&b, &c, &g, &r), 107 - 30 - 5));
+        for (b, kept, left) in all_of {
+            let (pu, pvf, mut own_tag) = own_parts(&b);
+            own_tag[0] ^= 1;
+            let part = Own {
+                pu: &pu,
+                pvf: &pvf,
+                own_tag,
+                by_proof: None,
+            };
+            let open = |o| balance(a.h.open_debit(&deb(T1, 1, Some(o), &[])));
+            assert_eq!(open(part), Err(Refused::OwnPartUnproven));
+            let p = kept[0].debit_proof(&a.g.m[1].kk).unwrap();
+            assert_eq!((&p.stmt[..], &p.proof[..]), (b.stmt(), b.proof()));
+            let taken = a.h.own_by_proof(&T1, 1, &part, &p).unwrap();
+            let part = Own {
+                by_proof: Some(&taken),
+                ..part
+            };
+            assert_eq!(open(part), Ok(left));
+            let next = a.h.prove_refresh(&deb(T1, 1, Some(part), &[]), &due(1, 1));
+            let next = next.unwrap();
+            assert!(verifies(&next));
+            let (pu, pvf, own_tag) = own_parts(&next);
+            let part = Own {
+                pu: &pu,
+                pvf: &pvf,
+                own_tag,
+                by_proof: None,
+            };
+            let d2 = deb(T1, 2, Some(part), &[]);
+            assert_eq!(balance(a.h.open_debit(&d2)), Ok(left - 5), "a right tag");
+        }
+    });
+}
+
+/// MOK-0017: the proof is of that debit of that account by this key, and writes the very bytes the read shows; anything else is
+/// `OwnPartUnproven` with no secret used, and what one proof took serves no other bytes, counter or handle.
+#[test]
+fn own_part_proof_must_match() {
+    let a = set();
+    let win = hundred(T1);
+    let d = deb(T1, 0, None, &win);
+    let make = |h: &PqzKeyHandle, ctr| h.prove_burn(&d, &due(ctr, 0), 12, [0xd0; 32], None);
+    let b = make(&a.h, 0).unwrap();
+    let of = |b: &ProvenDebit| DebitProof {
+        op: b.op(),
+        stmt: b.stmt().to_vec(),
+        proof: b.proof().to_vec(),
+    };
+    let (pu, pvf, mut own_tag) = own_parts(&b);
+    own_tag[0] ^= 1;
+    let part = Own {
+        pu: &pu,
+        pvf: &pvf,
+        own_tag,
+        by_proof: None,
+    };
+    let good = of(&b);
+    let taken = a.h.own_by_proof(&T1, 1, &part, &good).unwrap();
+    let later = make(&a.h, 1).unwrap();
+    let uses = a.h.secret_loads();
+    let no = |last, own: &Own, p: &DebitProof, why: &str| {
+        let x = a.h.own_by_proof(&T1, last, own, p);
+        assert_eq!(x.err(), Some(Refused::OwnPartUnproven), "{why}");
+    };
+    let mut p = good.clone();
+    let at = p.proof.len() / 2;
+    p.proof[at] ^= 1;
+    no(1, &part, &p, "the proof");
+    no(2, &part, &good, "the counter");
+    no(0, &part, &good, "an account that never debited");
+    // the same own part cannot come from another counter: the statement of one, its bytes compared with its own read
+    let (pu1, pvf1, _) = own_parts(&later);
+    let part1 = Own {
+        pu: &pu1,
+        pvf: &pvf1,
+        ..part
+    };
+    no(1, &part1, &of(&later), "proved at another counter");
+    a.h.own_by_proof(&T1, 2, &part1, &of(&later)).unwrap();
+    for i in 0..2 {
+        let mut bytes = [pu.clone(), pvf.clone()];
+        *bytes[i].last_mut().unwrap() ^= 1;
+        let moved = Own {
+            pu: &bytes[0],
+            pvf: &bytes[1],
+            ..part
+        };
+        no(1, &moved, &good, "a byte of the own part");
+        // nor does what the proof took
+        let moved = Own {
+            by_proof: Some(&taken),
+            ..moved
+        };
+        let x = a.h.open_debit(&deb(T1, 1, Some(moved), &[]));
+        assert_eq!(x.err(), Some(Refused::OwnPartUnproven));
+    }
+    for i in [st::H_FROM, st::H_CHAIN_UID, st::H_TOKEN, st::H_ID] {
+        let mut p = good.clone();
+        p.stmt[32 * i + 31] ^= 1;
+        no(1, &part, &p, "a word");
+    }
+    let next = admitted(a.g.m[0].w.draw_pqz_opening_key(&a.g.ua, 1, &ON_T1).unwrap());
+    let other = make(&next, 0).unwrap();
+    let (pu2, pvf2, _) = own_parts(&other);
+    let part2 = Own {
+        pu: &pu2,
+        pvf: &pvf2,
+        ..part
+    };
+    no(1, &part2, &of(&other), "another key version's");
+    let x = a.h.own_by_proof(&[0xa2; 20], 1, &part, &good);
+    assert_eq!(x.err(), Some(Refused::NotThisHandle));
+
+    let proven = Own {
+        by_proof: Some(&taken),
+        ..part
+    };
+    let at_2 = a.h.open_debit(&deb(T1, 2, Some(proven), &[]));
+    assert_eq!(at_2.err(), Some(Refused::OwnPartUnproven));
+    let elsewhere = next.open_debit(&deb(T1, 1, Some(proven), &[]));
+    assert_eq!(elsewhere.err(), Some(Refused::OwnPartUnproven));
+    assert_eq!(a.h.secret_loads(), uses, "nothing decrypted");
+    // a single key's tag has no such way
+    let bob = who(BOB);
+    let x = bob.at(Some(T1), 0).own_by_proof(&T1, 1, &part, &good);
+    assert_eq!(x.err(), Some(Refused::NotThisHandle));
+}
+
+/// MOK-0017: a cosigner's container stays after its signature and after its debit lands, goes only when an agreed read shows a later
+/// debit of the same account, and is in no backup of the wallet.
+#[test]
+fn cosigner_keeps_last_debit() {
+    let a = set();
+    let (win, pk) = (hundred(T1), a.h.pk());
+    read(&a.g, &[], |g| {
+        let (b, _, c) = a.control(Mode::Hash, &g);
+        let r = own(&pk, &win, Some(&a.to), Some(&a.aud));
+        let mut kept = a.sign_all(&b, &c, &g, &r);
+        // two proposals of one counter, other accounts
+        let others: [&dyn Fn(&mut KeptProposal); 4] = [
+            &|k| k.container.created += 1,
+            &|k| k.key_version = 1,
+            &|k| k.token = [0xa2; 20],
+            &|k| k.registry.registry[0] ^= 1,
+        ];
+        for f in others {
+            let mut k = kept[0].clone();
+            f(&mut k);
+            kept.push(k);
+        }
+        let own_len = a.g.m[1].w.manifest().to_json().len();
+        assert!(own_len < 10_000, "none in what the wallet backs up");
+        let seen = |last_debit, reads| AccountRead {
+            registry: REG,
+            ua: a.g.ua,
+            token: T1,
+            key_version: 0,
+            last_debit,
+            reads,
+        };
+        let all = kept.clone();
+        for last in [0, 1] {
+            drop_followed_debits(&mut kept, &seen(last, READF)).unwrap();
+            assert_eq!(kept, all, "its own debit landed, or none");
+        }
+        let one = drop_followed_debits(&mut kept, &seen(2, READ1));
+        assert_eq!((one, kept.len()), (Err(Refused::Unconfirmed), 5));
+        drop_followed_debits(&mut kept, &seen(2, READF)).unwrap();
+        assert_eq!(kept, all[2..], "a later debit of that account");
+    });
+}
+
 /// The group's record at `k`'s version as a reader: signed by two members.
-fn group_keys(g: &Group, k: &HeldOpeningKey) -> ReaderKeys {
+pub(super) fn group_keys(g: &Group, k: &HeldOpeningKey) -> ReaderKeys {
     let (pk, kem) = (k.pk(), k.open_kem_pk());
     let rec = scaas_ua::ua_portable::ScopedKeyRecord {
         scope: k.scope(),

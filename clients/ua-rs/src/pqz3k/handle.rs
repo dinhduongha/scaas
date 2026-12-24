@@ -28,8 +28,10 @@ use zeroize::Zeroizing;
 
 mod debit;
 mod held;
+mod kept;
 mod propose;
 mod propose_debit;
+mod propose_record;
 mod roll;
 mod shield;
 mod sign;
@@ -37,6 +39,9 @@ mod tax;
 pub use debit::{Action, DebitShown, DebitTerms, ProvenDebit, Unwrap};
 pub(crate) use held::{draw as draw_held, held, install as install_held, may_credit, with_seed32};
 pub use held::{GroupRecord, GroupWrite, HeldOpeningKey};
+pub use kept::{
+    drop_followed_debits, drop_stored_record, AccountRead, DebitProof, KeptProposal, OwnByProof,
+};
 pub use propose::{
     RollProposal, RollProposalShown, RollRead, MARKS_ARE_PERMANENT, OUTCOMES_NOT_CHECKED_HERE,
     PURPOSE_ROLL_OVER,
@@ -44,6 +49,9 @@ pub use propose::{
 pub use propose_debit::{
     DebitAsked, DebitProposal, DebitProposalShown, DebitRead, MIGRATION_EMPTIES_ON_WORD,
     NEW_KEY_ON_WORD, PURPOSE_DEBIT,
+};
+pub use propose_record::{
+    RecordProposal, RecordRead, RecordShown, RotationRisk, PURPOSE_RECORD, RECORD_KEYS_ON_WORD,
 };
 pub use roll::{RollEntry, RollOver, RollShown};
 pub use shield::{GroupShield, SHIELD_KEY_ON_WORD};
@@ -80,7 +88,7 @@ pub struct Scope {
     pub version: u64,
 }
 
-/// Why the handle refused: before the PQZ seed was used, but for [`Self::OwnTag`], [`Self::Balance`] and [`Self::Wallet`].
+/// Why the handle refused: before the PQZ seed was used, but for [`Self::OwnTag`], [`Self::OwnPartUnproven`], [`Self::Balance`] and [`Self::Wallet`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refused {
     /// A credit, debit or blob of another token (class 3), recipient or key version than the handle's.
@@ -94,6 +102,9 @@ pub enum Refused {
     Window,
     /// The `ownTag` of the holder's own ciphertext does not verify under this handle's key.
     OwnTag,
+    /// `PQZ_OWN_PART_UNPROVEN` (MOK-0017): the `ownTag` of a group's own part does not verify under this handle's key, and no proof of the
+    /// debit that wrote it was verified. Nothing decrypted, no debit built; the group's credits are still checked.
+    OwnPartUnproven,
     /// `lastDebit > 0` and no own part: the debit's `T` holds the last debit's own ciphertext, which only its tag admits (T21 L43).
     OwnRequired,
     /// No own part, no window entry and no `shieldIn`: the debit names nothing (owner 2026-11-16: a first debit of
@@ -117,6 +128,11 @@ pub enum Refused {
     /// The proposed debit is not what this wallet rebuilds from its own reads, its proof does not verify, or its leg seed is missing or
     /// not the leg's: one refusal for all (MOK-0010). Nothing signed.
     Proposal,
+    /// The record is not the next version of its scope: 0 in an empty one, else the one after the last registered.
+    NotNextVersion,
+    /// What the group's current version holds could not move to the new one, for this cause, and the person did not confirm it
+    /// (MOK-0013). Nothing proposed, nothing signed.
+    Rotation(RotationRisk),
     /// The group's record read is not its current one: no value of the group goes under it.
     NotCurrent,
     /// The registration proof of the group's current version is not stored: no value of the group goes under it.
@@ -251,6 +267,8 @@ pub struct Own<'a> {
     pub pu: &'a [u8],
     pub pvf: &'a [u8],
     pub own_tag: [u8; 32],
+    /// A group's own part whose tag fails, taken by its debit's proof ([`PqzKeyHandle::own_by_proof`]); `None`: the tag decides.
+    pub by_proof: Option<&'a OwnByProof>,
 }
 
 /// A debit's parts (CTR-PQZ-0033: `T = own (u_f, v_f) + Σ pending[p_last, p) + Trivial(shieldIn)`): the token, the account's
@@ -802,8 +820,13 @@ impl PqzKeyHandle {
                     own.pu,
                     own.pvf,
                 );
-                if !bool::from(want.ct_eq(&own.own_tag)) {
-                    return Err(Refused::OwnTag);
+                let tagged = bool::from(want.ct_eq(&own.own_tag));
+                if !tagged && !self.proven_own(&d.token, d.last_debit, own) {
+                    return Err(if self.group {
+                        Refused::OwnPartUnproven
+                    } else {
+                        Refused::OwnTag
+                    });
                 }
             }
             self.loads.fetch_add(1, Ordering::SeqCst);

@@ -2,7 +2,8 @@
 
 Status: **SPECIFIED**; built in `ua-rs`: MOK-0001 to MOK-0003 and MOK-0014 (the held key and its record), MOK-0005 (the backup),
 MOK-0006 and MOK-0007 (credits, the rollover's proposal), MOK-0009 to MOK-0011 (a debit's proposal, the cosigner's checks, the ends of the
-two refusals), the rest not. UNAUDITED. Thirteenth revision: the twelfth (the owner's rulings R3 to R8 of
+two refusals), MOK-0012 (the warnings), MOK-0013 (the record's proposal, step 1's test, the kept proof), MOK-0017 (an own part taken by its
+debit's proof), the rest not. UNAUDITED. Thirteenth revision: the twelfth (the owner's rulings R3 to R8 of
 [§2](#2-rulings-and-choices)) with the fixes of its review; the fixes are not yet reviewed.
 
 **Source.** Owner 2026-12-23, R1 to R8 of [§2](#2-rulings-and-choices)

@@ -1301,6 +1301,13 @@ the bindings not built; UNAUDITED. Mandatory in `clientkeys`, `ua-rs` (the only 
     migration (`prove_migration`) goes only to a current version whose key the operator holds; a shield to the group's own UA is
     signed by a cosigner only over its own read (`GroupShield`). `sign_debit` refuses an `msig`'s key (`MsigSigner`). An `msig` is
     sealed to as a recipient and as an auditor; a taxed payment still refuses it as a credited party (`MsigRecipient`).
+  - **A group's own part and its key record** ([MOK-0012, MOK-0013, MOK-0017](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0012)):
+    a cosigner's wallet hands each container it signs to the application to store (`KeptProposal`), in no backup of the wallet. A group's own
+    part whose tag fails is refused (`OwnPartUnproven`) until `own_by_proof` verified the proof of the very debit that wrote it.
+    `propose_record` proposes the key the operator holds with its registration proof; a cosigner's `RecordProposal` verifies that proof
+    and shows that the keys are the proposer's word. A later version is neither proposed nor signed without the person's word while
+    the old one's value could not move (`RotationRisk`). `pqz_backup_warnings` tells the operator what the key's backups lack, and refuses
+    nothing.
 - <a id="pqz-wallet-wasm"></a>**The browser wallet's check** (TODO 3zf, owner 2026-11-15). Status: **BUILT**, **UNAUDITED**. A
   browser wallet holds an opening token through the wallet module: `pqz-core/ffi/wallet-wasm` (pqz-ffi
   `opening::check_recipient` / `check_auditor` in wasm32, one module per parameter set, built by its `build.sh`; no built `.wasm`

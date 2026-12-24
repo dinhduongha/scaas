@@ -121,11 +121,19 @@ pub(super) fn opened(
     purpose: &str,
     (max, depth): (usize, usize),
 ) -> Result<Value, Refused> {
-    let open = || {
-        listed(&g.in_force()?, &c.sender_ua)?;
-        let pt = open_from(kk, c, purpose, &c.sender_ua)?;
-        bounded::json(&pt, max, depth)
-    };
+    let signer = || listed(&g.in_force()?, &c.sender_ua);
+    signer().map_err(Refused::Wallet)?;
+    opened_by(kk, c, purpose, (max, depth))
+}
+
+/// The payload of `c`, sealed to `kk`, whoever signed it: one this wallet verified and kept.
+pub(super) fn opened_by(
+    kk: &KemKeyPair,
+    c: &SealedContainer,
+    purpose: &str,
+    (max, depth): (usize, usize),
+) -> Result<Value, Refused> {
+    let open = || bounded::json(&open_from(kk, c, purpose, &c.sender_ua)?, max, depth);
     open().map_err(Refused::Wallet)
 }
 
@@ -135,6 +143,21 @@ pub(super) fn opened(
 pub(super) fn cosign(
     group: &GroupRead,
     td: &TypedData,
+    first: &[u8],
+    inner: &Inner,
+    inner_reads: &[GroupRead],
+    domain: Option<&Domain>,
+    slot: &Slot,
+) -> Result<MemberSig, Refused> {
+    let what = || Ok((scaas_purpose(td)?, td.digest()?));
+    let what = what().map_err(Refused::Wallet)?;
+    cosign_digest(group, what, first, inner, inner_reads, domain, slot)
+}
+
+/// [`cosign`] of the struct this crate built whose `(purpose, digest)` these are.
+pub(super) fn cosign_digest(
+    group: &GroupRead,
+    (purpose, digest): ([u8; 32], [u8; 32]),
     first: &[u8],
     inner: &Inner,
     inner_reads: &[GroupRead],
@@ -163,7 +186,6 @@ pub(super) fn cosign(
             let read = inner_reads.iter().filter(of).find(|g| g.ua == id);
             read.ok_or(Error::ReadNotAgreed)?;
         }
-        let (purpose, digest) = (scaas_purpose(td)?, td.digest()?);
         msig_slot_sig_current(
             first, &current, inner, &purpose, &digest, domain, None, slot,
         )
