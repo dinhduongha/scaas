@@ -6,3 +6,6 @@ unwrap-not-folded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test
 burn-without-its-fee | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::burn_unwrap_and_refresh
 op2-outside-the-sender-step | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::vectors::lock_waits_for_the_proof
 6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 2 mutants at commit ec4406d43 (name | outcome | test)
+op2-seed-from-the-counter | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::burn_unwrap_and_refresh
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
