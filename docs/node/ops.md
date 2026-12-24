@@ -874,7 +874,8 @@ refuse_shield_when_unserved = false                # opt-in
   `queued` to its deadline ([NODE-JOB-0022](job-api.md#NODE-JOB-0022)); its gateway door refuses such an operation at
   once. On the legacy pull path such rows can hide the chain's other jobs: name a verdict source.
 
-  - **Request** `POST <endpoint>/v1/pqz-verdict`, JSON, named fields only: `{token, chainId (a number), op: {entry, args, binding,
+  - **Request** `POST <endpoint>/v1/pqz-verdict`, JSON, named fields only (a struct given as an array, or a `null` in place of an
+    absent field, is `BAD_REQUEST`): `{token, chainId (a number), op: {entry, args, binding,
     amount?, recipient?, unwrap?}, statement, proof, pqzVerifierEpoch}`; `op.args` the entry's argument struct (uints up to 64 bits
     as numbers, wider ones decimal strings, bytes hex), `amount` / `recipient` for `mtxUnshield`, `unwrap` for
     `mtxUnshieldUnwrap`, `binding` the envelope binding the token gave; `statement` and `proof` hex as the node rebuilt them.
@@ -883,7 +884,8 @@ refuse_shield_when_unserved = false                # opt-in
     `pqzVerdict.pqzVerifierEpoch`, `pqzVerdict.validUntil` and the signature, and rebuilds the rest. A non-2xx (a named refusal), a
     body above `max_response_bytes`, a timeout, a decode failure or a `UASig` past the bound is no answer.
   - **The verifier's own duties** (T48): release address → set; the statement's length one of the set's `STMT_*`, its word 32 the
-    set's PQZL id; `pqz-ffi`'s `pqz_precompile`; the statement rebuilt from the token's state and compared; every key named passes
+    token's PQZL id; `pqz-offchain`'s `verify_offchain` (the precompile's verifiers, and `PQZL_SPLIT_ID` and `PQZL_TAX_SPLIT_ID`,
+    which the precompile never serves); the statement rebuilt from the token's state and compared; every key named passes
     [CTR-PQZ-0030](../contracts/pq-zero-knowledge.md#CTR-PQZ-0030)'s checks; signs only a valid proof, `validUntil` short (minutes),
     the token's current epoch, every signature logged with `token`, `statementHash`, `proofHash`; a refusal is a named JSON error,
     never a signature; a bounded queue, concurrency and per-client rate limits. The taxed payment `mtxConfidentialPayWithTax` is

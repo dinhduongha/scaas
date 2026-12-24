@@ -40,7 +40,8 @@ pub use pqz_ffi::{Word, INVALID, VALID};
 pub type Pqz = Arc<dyn Fn(&[u8]) -> Result<Word, pqz_ffi::Error> + Send + Sync>;
 
 /// The production [`Pqz`] (three-key spec K3-0004): `pqz_offchain::verify_offchain`, the precompile's verifiers plus
-/// `PQZL_SPLIT_ID` (an opening token's split transfer, which the precompile never serves), with the precompile's answers:
+/// `PQZL_SPLIT_ID` and `PQZL_TAX_SPLIT_ID` (an opening token's split transfer and taxed payment, which the precompile never
+/// serves), with the precompile's answers:
 /// `…01` / `…00`, a revert over `MAX_INPUT`, a fault of this node as `NodeFault`. Op 6 (self-test) is `…00` here.
 pub fn offchain(input: &[u8]) -> Result<Word, pqz_ffi::Error> {
     if input.len() > pqz_ffi::MAX_INPUT {
@@ -1651,7 +1652,8 @@ impl Service {
     }
 
     /// The record of `entry_ref`'s taxed payment (PTX-0034), `None` for an entry of another op. A kind without the taxed payment
-    /// has no such view: its call reverts without data, and it has no taxed entry.
+    /// has no such view: its call reverts without data, and it has no taxed entry. A node that strips a taxed token's revert data
+    /// gives the same answer: the built lookup finds no leg in a taxed blob, and the key check refuses a wrong owner.
     async fn taxed_entry(
         &self,
         at: At<'_>,

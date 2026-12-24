@@ -2,6 +2,8 @@
 """Task B2: the taxed payment in scaas-pqz-verifier: its keys, its id, a leg's owner by the record."""
 
 _VS = "scaas-pqz-verifier/src/lib.rs"
+_VH = "scaas-pqz-verifier/src/http.rs"
+_VA = "scaas-pqz-verifier/src/abi.rs"
 
 
 def vs(name):
@@ -78,5 +80,66 @@ TASKS["B2"] = [
         [(_VS, "abi::tax_statement_call(t, binding)", "abi::tax_statement_call(t, B256::ZERO)")],
         vs("tax_verdict_id"),
         "tax_verdict_id",
+    ),
+    # the pre-merge review of B2 (2026-12-24)
+    (
+        "a-revert-with-data-to-the-built-lookup",
+        [(_VS, "Err(ChainError::Revert(d)) if d.is_empty() => return Ok(None),", "Err(ChainError::Revert(_)) => return Ok(None),")],
+        vs("tax_leg_owner_lookup_refuses"),
+        "tax_leg_owner_lookup_refuses",
+    ),
+    (
+        "part-2-as-a-main-blob",
+        [(_VS, "            1 => Ok(Some(r)),", "            1 | 2 => Ok(Some(r)),")],
+        vs("tax_leg_owner_lookup_refuses"),
+        "tax_leg_owner_lookup_refuses",
+    ),
+    (
+        "leg-2-always-with-the-auditor-copy",
+        [(_VS, "(code.get(1..).unwrap_or_default().to_vec(), pkp + leg)", "(code.get(1..).unwrap_or_default().to_vec(), pkp + 2 * vp + 32)")],
+        vs("tax_disclose_owner_by_record"),
+        "tax_disclose_owner_by_record",
+    ),
+    (
+        "a-key-without-its-stored-proof",
+        [(_VS, "        if pop.is_empty() {", "        if false {")],
+        vs("tax_keys_all_checked"),
+        "tax_keys_all_checked",
+    ),
+    (
+        "two-arguments-of-one-type-swapped",
+        [(_VA, "        vNet: Bytes,\n        vTax: Bytes,", "        vTax: Bytes,\n        vNet: Bytes,")],
+        vs("views_are_the_contracts"),
+        "views_are_the_contracts",
+    ),
+    (
+        "two-record-flags-swapped",
+        [(_VA, "        bool auditorOn;\n        bool feeLeg;", "        bool feeLeg;\n        bool auditorOn;")],
+        vs("views_are_the_contracts"),
+        "views_are_the_contracts",
+    ),
+    (
+        "the-record-read-outside-the-agreement",
+        [
+            (
+                _VS,
+                "        let out = match at\n            .chain\n            .call(at.node, at.block, t.at, c.abi_encode().into())",
+                "        let out = match self\n            .chain\n            .call(at.node, at.block, t.at, c.abi_encode().into())",
+            )
+        ],
+        vs("no_chain_read_after_the_proof_check_under_strict_majority"),
+        "every read before the first proof",
+    ),
+    (
+        "a-struct-as-an-array",
+        [(_VH, "Value::Array(_) | Value::Null => false,", "Value::Null => false,")],
+        vs("tax_request_shape_http"),
+        "tax_request_shape_http",
+    ),
+    (
+        "a-null-as-an-absent-field",
+        [(_VH, "Value::Array(_) | Value::Null => false,", "Value::Array(_) => false,")],
+        vs("tax_request_shape_http"),
+        "tax_request_shape_http",
     ),
 ]

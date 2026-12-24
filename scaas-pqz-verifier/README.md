@@ -12,8 +12,8 @@ signed `PqzVerdict` instead of the precompile's answer. This binary is one such 
 - the statement has one of the set's lengths, and word 32 is the token's own `proofSystemId`: `PQZL_SPLIT_ID` on a token
   with the sealed opening (its split transfer, `u_f` appended), the set's PQZL id otherwise (three-key spec K3-0004); the
   token's own statement view, called with the request's named arguments at the current state, builds exactly these bytes;
-- `pqz-offchain` answers `…01`: pqz-ffi's verifiers (byte for byte the precompile) plus `PQZL_SPLIT_ID`, which the
-  precompile never serves;
+- `pqz-offchain` answers `…01`: pqz-ffi's verifiers (byte for byte the precompile) plus `PQZL_SPLIT_ID` and
+  `PQZL_TAX_SPLIT_ID`, which the precompile never serves;
 - for the taxed payment `mtxConfidentialPayWithTax` (op 16, kinds 12 and 13): the statement has one of the eight taxed
   lengths, of the token's opening flag, and word 32 is the token's tax id (`proofSystemIdTax()`), which the verdict then
   carries; the keys checked are the sender's, the payee's, the tax account's, a fee payee's and, when on, the auditor's

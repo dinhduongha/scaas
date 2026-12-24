@@ -2934,7 +2934,7 @@ start), `chain_uid`, the UA `registry` and its `registry_generation`. It signs o
 only if it is an EIP-1167 proxy of a configured release whose code names the pinned registry and `chainUid` (else
 `FOREIGN_REGISTRY`, `FOREIGN_CHAIN_UID`), is `OFFCHAIN`, names this verifier and is at the request's epoch; then the statement
 length and word 32 (the token's own `proofSystemId`: `PQZL_SPLIT_ID` with the sealed opening, K3-0004), the token's own view
-rebuilds the same bytes, `pqz-offchain` (pqz-ffi's verifiers plus `PQZL_SPLIT_ID`, which the precompile never serves)
+rebuilds the same bytes, `pqz-offchain` (pqz-ffi's verifiers plus `PQZL_SPLIT_ID` and `PQZL_TAX_SPLIT_ID`, which the precompile never serves)
 answers `…01`, and every named key passes [CTR-PQZ-0030](#CTR-PQZ-0030) on its scoped record (class 2 scope 0, class 3 the
 token; CTR-UA-0043); the verdict carries the token's `proofSystemId`. The probe signs only the fixed 27-byte probe statement (every statement a token
 hashes is at least 640 bytes, so a real debit refuses it `PqzVerdictMismatch(3)`), for an `OFFCHAIN` token naming this verifier,
@@ -2955,8 +2955,9 @@ builds the same bytes. Every key the statement names passes [CTR-PQZ-0030](#CTR-
 account's, the fee payee's with a fee leg, the auditor's when on. **A disclosure** (`verifyTransferAmount`) reads
 `taxedEntry(entryRef)`: `part` 0, or a kind without that view, is the built lookup; with `part` 1 leg 0 is the payee and leg 1 the
 tax account in the main blob, leg 2 the fee payee in the fee blob, only with `feeLeg`; kind 2's key owner is the record's
-`auditorUA`, only with `auditorOn`, never `auditorUAOf`, which answers for an entry that opted out too. A leg or an auditor the
-record lacks is `UNKNOWN_ENTRY`; the disclosure's verdict keeps the token's `proofSystemId`. The service does not check the buyer's
+`auditorUA`, only with `auditorOn`, never `auditorUAOf`, which answers for an entry that opted out too. The lookup
+itself returns `UNKNOWN_ENTRY` for a leg or an auditor the record lacks; on this route the token's statement view refuses it first
+(`STATEMENT_VIEW_REVERTED`). The disclosure's verdict keeps the token's `proofSystemId`. The service does not check the buyer's
 `pqzAuth`: the token does. **PLANNED**, with the lean service ([its plan](../superpowers/plans/2026-12-09-pqz-verifier-service.md)),
 since the built service has no authenticated request, no mailbox row and no subject roles: `pqzAuth` in the request, the row's
 landing, and the auditor as the subject of a disclosure.

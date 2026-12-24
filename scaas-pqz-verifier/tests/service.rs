@@ -25,7 +25,7 @@ use tower::ServiceExt;
 
 use scaas_pqz_verifier::abi::{
     tax_statement_call, IPqzTaxedPayment as X, IPqzToken as T, IUARegistry as R, KemKey,
-    PqzVerdict, PqzVerifyConfig, TaxedBlobView, UAAttrs,
+    PqzPayWithTaxArgs, PqzVerdict, PqzVerifyConfig, TaxedBlobView, UAAttrs,
 };
 use scaas_pqz_verifier::chain::{Block, Chain, ChainError, Rpc};
 use scaas_pqz_verifier::{
@@ -190,6 +190,8 @@ struct World {
     tax_psid: Option<B256>,
     /// `taxedEntry`'s record; `None`: a kind without the taxed payment (the view reverts without data)
     record: Option<TaxedBlobView>,
+    /// that revert's data (empty: the kind without the view)
+    record_revert: Vec<u8>,
     /// the code at `FEE_BLOB`, after its first byte
     fee_blob: Vec<u8>,
     /// the token's disclosure view refuses a leg or a copy the record lacks (`PqzCore._taxedLeg`)
@@ -359,7 +361,7 @@ impl Chain for Fake {
                 return Ok(<(Bytes,)>::abi_encode_params(&(s.into(),)).into());
             }
             if sel == X::taxedEntryCall::SELECTOR && w.record.is_none() {
-                return Err(ChainError::Revert(Bytes::new()));
+                return Err(ChainError::Revert(w.record_revert.clone().into()));
             }
             answer! { sel, data;
                 X::proofSystemIdTaxCall => |_| w.tax_psid.unwrap_or(tax_id(w.opening)),
@@ -1828,7 +1830,6 @@ async fn start_pins_chain_id() {
 /// `views_are_the_contracts`); the opt-in anvil test reads the artifact itself.
 #[test]
 fn views_are_the_contracts() {
-    use scaas_pqz_verifier::abi::IPqzToken as T;
     // the three-key round: `uFrom` and the two `PqzOpening`s in `PqzTransferArgs`, 0x931415ee -> 0x50f9be2f (the node's pin too)
     assert_eq!(T::transferSingleStatementCall::SELECTOR, hex!("50f9be2f"));
     assert_eq!(T::transferStatementCall::SELECTOR, hex!("8a2161ba"));
@@ -1838,10 +1839,40 @@ fn views_are_the_contracts() {
     assert_eq!(T::proofSystemIdCall::SELECTOR, hex!("1f3b28f2"));
     // the taxed payment's, from `out/IPqzTaxedPayment.sol/IPqzTaxedPayment.json`
     let args = &tax_op(&tax_vector("S0F0A0").0, false)["args"];
-    let call = tax_statement_call(&serde_json::from_value(args.clone()).unwrap(), TAG);
-    assert_eq!(call[..4], hex!("44df76d2"));
+    let args: PqzPayWithTaxArgs = serde_json::from_value(args.clone()).unwrap();
+    assert_eq!(tax_statement_call(&args, TAG)[..4], hex!("44df76d2"));
     assert_eq!(X::proofSystemIdTaxCall::SELECTOR, hex!("d4fe0b9b"));
     assert_eq!(X::taxedEntryCall::SELECTOR, hex!("568eda34"));
+    // a selector holds neither a field's name nor a returned struct: both structs by name and order, from the interface's source
+    let ours: Vec<String> = format!("{args:#?}")
+        .lines()
+        .filter_map(|l| l.strip_prefix("    ")?.split_once(": "))
+        .filter(|(name, _)| !name.starts_with([' ', '}']))
+        .map(|(name, _)| name.into())
+        .collect();
+    let theirs = solidity_fields("PqzPayWithTaxArgs");
+    assert_eq!(theirs.len(), 41);
+    assert_eq!(ours, theirs.iter().map(|f| &f.1[..]).collect::<Vec<_>>());
+    let record: Vec<String> = solidity_fields("TaxedBlobView")
+        .into_iter()
+        .map(|(ty, name)| format!("{ty} {name}"))
+        .collect();
+    assert_eq!(
+        TaxedBlobView::eip712_root_type(),
+        format!("TaxedBlobView({})", record.join(","))
+    );
+}
+
+/// The fields `(type, name)` of `IPqzTaxedPayment.sol`'s struct `name`, in order (what the ABI JSON's `components` list).
+fn solidity_fields(name: &str) -> Vec<(String, String)> {
+    let src =
+        std::fs::read_to_string(format!("{DIR}../../evm/src/pqz/IPqzTaxedPayment.sol")).unwrap();
+    let body = src.split_once(&format!("struct {name} {{")).unwrap().1;
+    let body = body.split_once('}').unwrap().0;
+    body.split_terminator(';')
+        .filter_map(|f| f.trim().split_once(' '))
+        .map(|(ty, name)| (ty.into(), name.into()))
+        .collect()
 }
 
 /// `smartcontracts/vectors/pqz/<set>/verdict.json` (the contracts' forge writer; T-05: the set's own directory, `pqz/` for
@@ -2022,6 +2053,23 @@ async fn probe_runs_under_agree_too() {
 #[tokio::test]
 async fn no_chain_read_after_the_proof_check_under_strict_majority() {
     let (st, proof) = vector("TRANSFER", None);
+    reads_agreed_then_proof(world(&st, &[A, B, AUD]), single(A, 0, B), &st, &proof).await;
+    // a taxed payment's own reads, and a disclosure's: `taxedEntry` and the fee blob's code (leg 2)
+    let (st, proof) = tax_vector("S0F1A1");
+    let w = tax_world(&st, false);
+    reads_agreed_then_proof(w, tax_op(&st, false), &st, &proof).await;
+    let (st, proof) = vector("DISCLOSE-RECEIVER", None);
+    let w = disclosing(&st, tax_entry(false, true, true), B);
+    reads_agreed_then_proof(w, disclose(U256::from(2), 1), &st, &proof).await;
+}
+
+/// `op` signed under `strict_majority`: no read after the first proof (one outside the agreed reads is made again, of one node,
+/// once the statement's proof ran).
+async fn reads_agreed_then_proof(w: World, op: Value, st: &[u8], proof: &[u8]) {
+    let psid = match op["entry"].as_str() {
+        Some("mtxConfidentialPayWithTax") => tax_id(false),
+        _ => stmt::PQZL_ID.into(),
+    };
     let cell: Arc<std::sync::OnceLock<Arc<Fake>>> = Default::default();
     let c2 = cell.clone();
     let pqz: Pqz = Arc::new(move |_: &[u8]| {
@@ -2031,12 +2079,13 @@ async fn no_chain_read_after_the_proof_check_under_strict_majority() {
         w.proof_at.push(n);
         Ok(VALID)
     });
-    let s = strict_service(world(&st, &[A, B, AUD]), pqz);
+    let s = strict_service(w, pqz);
     let _ = cell.set(s.fake.clone());
-    assert_signed(
-        &verdict(&s, &request(single(A, 0, B), &st, &proof)).await,
-        keccak256(&st),
-        keccak256(&proof),
+    assert_signed_as(
+        &verdict(&s, &request(op, st, proof)).await,
+        keccak256(st),
+        keccak256(proof),
+        psid,
     );
     let w = s.world();
     assert!(!w.proof_at.is_empty(), "the proof and every R_REG ran");
@@ -2385,8 +2434,9 @@ async fn tax_verdict_id() {
     );
 }
 
-/// PTX-0033 step 3: every key a taxed statement names has its `R_REG` checked, one case per party: a key whose stored proof does
-/// not verify (what a key related to another party's has) refuses the verdict, nothing signed.
+/// PTX-0033 step 3: every key a taxed statement names has its `R_REG` checked, two cases per party: a key whose stored proof does
+/// not verify (what a key related to another party's has), and one whose record holds only the proof's hash; each refuses the
+/// verdict, nothing signed.
 #[tokio::test]
 async fn tax_keys_all_checked() {
     for (case, keys) in [("S0F0A0", 3), ("S0F1A1", 5)] {
@@ -2407,14 +2457,23 @@ async fn tax_keys_all_checked() {
                 let bad = x[0] == stmt::OP_REGISTER && x[5 + 96..5 + 96 + PK] == related[..];
                 Ok(if bad { pqz_ffi::INVALID } else { VALID })
             });
-            let r = verdict(&service(tax_world(&st, false), pqz), &req).await;
-            assert_refused(&r, "POP_INVALID");
-            let who = parties[i].to_string();
-            assert!(
-                r.1["detail"].as_str().unwrap().contains(&who),
-                "key {i}: {}",
-                r.1
-            );
+            let mut hash_only = tax_world(&st, false);
+            let version = if i == 0 { 1 } else { 3 };
+            let k = hash_only.keys.get_mut(&(parties[i], version)).unwrap();
+            k.pop.clear();
+            for (w, pqz, error) in [
+                (tax_world(&st, false), pqz, "POP_INVALID"),
+                (hash_only, all_valid(), "POP_NOT_STORED"),
+            ] {
+                let r = verdict(&service(w, pqz), &req).await;
+                assert_refused(&r, error);
+                let who = parties[i].to_string();
+                assert!(
+                    r.1["detail"].as_str().unwrap().contains(&who),
+                    "key {i}: {}",
+                    r.1
+                );
+            }
         }
     }
 }
@@ -2451,6 +2510,37 @@ async fn tax_request_shape_http() {
     let mut op = req["op"].clone();
     op["amount"] = json!("5");
     assert_refused(&verdict(&s, &with("/op", op)).await, "BAD_REQUEST");
+    // absent, not null (VS-0003)
+    for field in ["amount", "recipient", "unwrap"] {
+        let mut op = req["op"].clone();
+        op[field] = Value::Null;
+        assert_refused(&verdict(&s, &with("/op", op)).await, "BAD_REQUEST");
+    }
+    // named fields only: the same values as an array in the struct's order, for each struct of the request
+    let in_order = |v: &Value, names: &[&str]| names.iter().map(|n| v[n].clone()).collect();
+    let fields = solidity_fields("PqzPayWithTaxArgs");
+    let fields: Vec<&str> = fields.iter().map(|f| &f.1[..]).collect();
+    for (at, names) in [
+        (
+            "",
+            &[
+                "token",
+                "chainId",
+                "op",
+                "statement",
+                "proof",
+                "pqzVerifierEpoch",
+            ][..],
+        ),
+        ("/op/args", &fields),
+        (
+            "/op/args/openingPayee",
+            &["mlkemCt", "x25519Eph", "sealedSeed"],
+        ),
+    ] {
+        let array = Value::Array(in_order(req.pointer(at).unwrap(), names));
+        assert_refused(&verdict(&s, &with(at, array)).await, "BAD_REQUEST");
+    }
     // one level below an opening: read, then refused by its type; two levels: before any decoding
     let at = "/op/args/openingPayee/sealedSeed";
     assert_refused(
@@ -2534,7 +2624,7 @@ fn disclosing(st: &[u8], entry: (TaxedBlobView, Vec<u8>, Vec<u8>), owner: B256) 
 /// (`part` 0) keeps the built path.
 #[tokio::test]
 async fn tax_disclose_owner_by_record() {
-    for (opening, aud) in [(false, true), (true, true)] {
+    for (opening, aud) in [(false, true), (true, true), (false, false), (true, false)] {
         let (mut st, proof) = vector(
             if opening {
                 "DISCLOSE-SENDER"
@@ -2608,6 +2698,8 @@ async fn tax_disclose_owner_by_record() {
 
 /// The lookup's own refusal, behind a view that answers every leg: `UNKNOWN_ENTRY` for a leg the record lacks, whatever `other`
 /// holds; kind 2's owner is the record's `auditorUA` and, of an entry that opted out, none, although `auditorUAOf` answers.
+/// Only a `taxedEntry` that reverts without data is a kind without the view: a revert with data, or a record that is no main
+/// blob's, is refused.
 #[tokio::test]
 async fn tax_leg_owner_lookup_refuses() {
     let (st, proof) = vector("DISCLOSE-RECEIVER", None);
@@ -2635,6 +2727,23 @@ async fn tax_leg_owner_lookup_refuses() {
             "UNKNOWN_ENTRY",
         );
     }
+    // without data the built lookup, which finds no leg in a taxed blob
+    for (data, error) in [
+        (vec![], "UNKNOWN_ENTRY"),
+        (vec![0xba, 0xad, 0xf0, 0x0d], "CHAIN_READ_REVERTED"),
+    ] {
+        let mut w = disclosing(&st, tax_entry(false, true, false), C);
+        (w.record, w.record_revert) = (None, data);
+        let r = verdict(&service(w, all_valid()), &ask(U256::ZERO, 1, &st, &proof)).await;
+        assert_refused(&r, error);
+    }
+    let mut fee_part = tax_entry(false, true, false);
+    fee_part.0.part = 2;
+    let s = service(disclosing(&st, fee_part, C), all_valid());
+    assert_refused(
+        &verdict(&s, &ask(U256::ZERO, 1, &st, &proof)).await,
+        "CHAIN_READ_FAILED",
+    );
     let (st, proof) = vector("DISCLOSE-AUDITOR", None);
     let req = ask(U256::from(0), 2, &st, &proof);
     // `auditorUAOf` answers A for both entries; only the record's auditor holds the key of the first
