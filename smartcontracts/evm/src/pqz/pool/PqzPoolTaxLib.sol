@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {MetaTxLib} from "../../common/MetaTxLib.sol";
 import {SSTORE2} from "../../common/SSTORE2.sol";
 import {ChainEnvCode} from "../../factory/ChainEnvCode.sol";
+import {IUALedger} from "../../metatx/IUALedger.sol";
 import {ZetherTypes} from "../../zether/ZetherTypes.sol";
 import {IRegulatedToken} from "../../regulated/IRegulatedToken.sol";
 import {ConfTaxLib} from "../../regulated/ConfTaxLib.sol";
@@ -94,6 +96,9 @@ library PqzPoolTaxLib {
         if (b.feePayee != 0 && (b.feePayee == payee || b.feePayee == b.taxAccount)) {
             revert IPqzToken.DuplicateRecipient(b.feePayee);
         }
+        // PQP-0005 of a fee recipient; step A refused them as payee, the configuration as tax account (`_pool`)
+        if (b.feePayee == MetaTxLib.pad(MetaTxLib.SHIELD_POOL)) revert IUALedger.ShieldPoolNotPayable();
+        if (b.feePayee == MetaTxLib.pad(MetaTxLib.UA_POOL)) revert IUALedger.UAPoolNotPayable();
         bytes32[4] memory ua = [payee, b.taxAccount, b.feePayee, bytes32(0)];
         uint64[3] memory v = [b.payeeKeyVersion, b.taxKeyVersion, b.feeKeyVersion];
         bytes32[4] memory h;

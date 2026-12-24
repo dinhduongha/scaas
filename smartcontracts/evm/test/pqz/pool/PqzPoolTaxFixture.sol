@@ -108,15 +108,17 @@ abstract contract PqzPoolTaxFixture is PqzTaxFixture {
 
     // ------------------------------------------------------------------ the taxed step B
 
-    /// The taxed step B of obligation `seed` in class 1 of the form `(s, f, a)`; no envelope, no reference, no relayer.
+    /// The taxed step B of obligation `seed` in class 1 of the form `(s, f, a)` at the parties' current key versions; no
+    /// envelope, no reference, no relayer.
     function _pp(bool s, bool f, bool a_, uint256 seed) internal view returns (Pay memory p) {
         PqzPoolPayWithTax memory b = p.b;
         (b.chainUid, b.token, b.nullifier, b.salt) = (_uid(), address(tok), _nf(seed), bytes16(uint128(seed + 1)));
         (b.taxAccount, b.taxClass, b.payId) = (carol, 1, PAY_ID);
         (b.taxRateLo, b.taxRateHi, b.minAmt) = (80_000, 80_000, 10);
+        (b.payeeKeyVersion, b.taxKeyVersion) = (_ver(bob), _ver(carol));
         b.validUntilBlock = uint64(block.number + 50);
         if (_pool().poolStepA(b.nullifier).feeB != 0) b.feeRecipient = feeTo;
-        if (f) (b.feePayee, b.feeRateLo) = (feeUA, 10_000);
+        if (f) (b.feePayee, b.feeRateLo, b.feeKeyVersion) = (feeUA, 10_000, _ver(feeUA));
         bool own = f && (s || (a_ && PqzSet.S_AUD < 3));
         for (uint256 i; i < 8; ++i) {
             bool on = i == 0 || (i == 1 ? own : (i & 1 == 0 || a_) && (i < 6 || f));
@@ -255,7 +257,7 @@ abstract contract PqzPoolTaxFixture is PqzTaxFixture {
         );
     }
 
-    /// PPX-0043's `R` and main blob, and the fee blob, every key version 0.
+    /// PPX-0043's `R` and main blob, and the fee blob, the tails the registry's current key versions.
     function _rRefP(Pay memory p) internal pure returns (bytes memory r) {
         PqzPoolTaxOutput memory o = p.o;
         r = bytes.concat(p.b.salt, o.uPay, o.vNet, o.vNetAuditor, bytes32(0), o.vTax, o.vTaxAuditor, p.b.taxAccount);
@@ -271,15 +273,17 @@ abstract contract PqzPoolTaxFixture is PqzTaxFixture {
         );
     }
 
-    function _mainRefP(Pay memory p, bytes32 payee) internal pure returns (bytes memory m) {
+    function _mainRefP(Pay memory p, bytes32 payee) internal view returns (bytes memory m) {
         PqzPoolTaxOutput memory o = p.o;
-        uint256 k = 2 + (o.vNetAuditor.length != 0 ? 1 : 0) + (p.b.feePayee != 0 && o.uFee.length == 0 ? 1 : 0);
+        bytes memory kv = abi.encodePacked(_ver(payee), _ver(p.b.taxAccount));
+        if (p.b.feePayee != 0 && o.uFee.length == 0) kv = abi.encodePacked(kv, _ver(p.b.feePayee));
+        if (o.vNetAuditor.length != 0) kv = abi.encodePacked(kv, _ver(aud));
         m = bytes.concat(
             _rRefP(p),
             bytes.concat(_openRefOr(o.openingPayee), _openRefOr(o.openingTax), _openRefOr(o.openingAuditor)),
             bytes32(0),
-            new bytes(8 * k),
-            bytes1(uint8(k))
+            kv,
+            bytes1(uint8(kv.length / 8))
         );
         _putPayee(m, p, payee);
     }
@@ -290,15 +294,16 @@ abstract contract PqzPoolTaxFixture is PqzTaxFixture {
         assembly ("memory-safe") { mstore(add(m, at), payee) }
     }
 
-    function _feeRefP(Pay memory p) internal pure returns (bytes memory) {
+    function _feeRefP(Pay memory p) internal view returns (bytes memory) {
         PqzPoolTaxOutput memory o = p.o;
-        uint256 k = o.vFeeAuditor.length != 0 ? 2 : 1;
+        bytes memory kv = abi.encodePacked(_ver(p.b.feePayee));
+        if (o.vFeeAuditor.length != 0) kv = abi.encodePacked(kv, _ver(aud));
         return bytes.concat(
             bytes.concat(o.uFee, o.vFee, o.vFeeAuditor, p.b.feePayee),
             _openRefOr(o.openingFee),
             _openRefOr(o.openingFeeAuditor),
-            new bytes(8 * k),
-            bytes1(uint8(k))
+            kv,
+            bytes1(uint8(kv.length / 8))
         );
     }
 }

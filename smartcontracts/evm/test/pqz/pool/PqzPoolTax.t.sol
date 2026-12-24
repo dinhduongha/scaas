@@ -13,6 +13,7 @@ import {IGovernance} from "../../../src/governance/IGovernance.sol";
 import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
 import {IOpenFactory} from "../../../src/factory/IOpenFactory.sol";
 import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
+import {IUALedger} from "../../../src/metatx/IUALedger.sol";
 import {PqzCore} from "../../../src/pqz/PqzCore.sol";
 import {PqzCt} from "../../../src/pqz/PqzCt.sol";
 import {PqzSet} from "../../../src/pqz/PqzSet.sol";
@@ -34,6 +35,9 @@ import {
     PqzPoolWithdrawStepB
 } from "../../../src/pqz/pool/PqzPoolTypes.sol";
 import {IConfidentialTax, IRegulatedToken} from "../../../src/regulated/IRegulatedToken.sol";
+import {IComplianceRegistry} from "../../../src/regulated/IComplianceRegistry.sol";
+import {INormalPqzRegulatedTokenAbi} from "../../../src/regulated/NormalPqzRegulatedToken.sol";
+import {IWrappedPqzRegulatedTokenAbi} from "../../../src/regulated/WrappedPqzRegulatedToken.sol";
 
 /// @notice The pool's taxed payment (spec 2026-12-22-pqz-pool-taxed-payment.md PPX-0014, PPX-0021, PPX-0040 to PPX-0046) on
 ///         kinds 12 and 13: every form lands with its statement and its bytes in state, and every refusal beside the same call
@@ -72,6 +76,7 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         assertEq(tok.totalShielded(), total - feeB, "feeB alone leaves");
         assertEq(tok.balanceOf(feeToA()), paid + feeB * SCALE);
         (address main,) = _tax().taxedEntry(_entry(p.b.nullifier));
+        _creditLogs(p, logs);
         uint256 seen;
         for (uint256 i; i < logs.length; ++i) {
             if (logs[i].topics[0] != IPqzPoolTax.PoolPaidWithTax.selector) continue;
@@ -87,8 +92,22 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         assertEq(seen, 1);
     }
 
+    /// One `Credited` per leg in leg order: the leg's owner, its key version and the entry a disclosure names.
+    function _creditLogs(Pay memory p, Vm.Log[] memory logs) internal view {
+        bytes32[3] memory who = [bob, p.b.taxAccount, p.b.feePayee];
+        uint256 n;
+        for (uint256 i; i < logs.length; ++i) {
+            if (logs[i].topics[0] != IPqzToken.Credited.selector) continue;
+            assertEq(logs[i].topics[1], who[n]);
+            assertEq(uint256(logs[i].topics[2]), tok.pqzAccount(who[n], _ver(who[n])).pendingCount - 1);
+            assertEq(logs[i].data, abi.encode(_ver(who[n]), _entry(p.b.nullifier)), "the version and the entry");
+            ++n;
+        }
+        assertEq(n, p.b.feePayee != 0 ? 3 : 2, "one credit per leg");
+    }
+
     /// The blobs byte for byte, the record of each, one pending slot per leg, the built readers, the pool's records and log.
-    function _checkLandedP(Pay memory p) internal view returns (address main, IPqzTaxedPayment.TaxedBlobView memory v) {
+    function _checkLandedP(Pay memory p) internal returns (address main, IPqzTaxedPayment.TaxedBlobView memory v) {
         bytes32 ref = _entry(p.b.nullifier);
         bool a_ = p.o.vNetAuditor.length != 0;
         bool f = p.b.feePayee != 0;
@@ -106,7 +125,10 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
             abi.encode(v.envelope0, v.envelope1, v.sealedRef),
             abi.encode(p.o.envPayee.length != 0, p.o.envTax.length != 0, p.o.sealedRef.length != 0)
         );
-        assertEq(v.auditorUA, a_ ? aud : bytes32(0));
+        uint32 epoch = a_ ? _pool().poolStepA(p.b.nullifier).auditorEpoch : 0;
+        assertEq(
+            abi.encode(v.auditorUA, v.auditorEpoch), abi.encode(a_ ? aud : bytes32(0), epoch), "the auditor's epoch"
+        );
         assertEq(v.other != address(0), own, "a fee blob for a group of its own only");
         uint256 leg = 32 + PqzCt.VP * (a_ ? 2 : 1);
         _slot(bob, main, 16, 16 + PqzCt.PKP);
@@ -117,26 +139,49 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
             _slot(feeUA, v.other, 0, PqzCt.PKP);
             IPqzTaxedPayment.TaxedBlobView memory b = _tax().taxedBlob(v.other);
             assertEq(abi.encode(b.part, b.pool, b.feeShared, b.other), abi.encode(2, true, false, main));
+            assertEq(abi.encode(b.auditorOn, b.feeLeg, b.taxClass), abi.encode(a_, true, p.b.taxClass));
+            assertEq(abi.encode(b.auditorUA, b.auditorEpoch), abi.encode(v.auditorUA, epoch), "the fee blob's epoch");
         }
         _discs(p, ref, f, own);
         assertEq(_pool().poolNullifier(p.b.nullifier).outBlob, main, "outBlob");
+        assertEq(_pool().poolNullifier(p.b.nullifier).auditorEpoch, epoch, "the nullifier record's epoch");
         assertTrue(_pool().poolStepA(p.b.nullifier).consumed);
         (PqzPoolSpendRecord[] memory log, uint64 n) = _pool().poolSpends(0, 100);
         assertEq(log[n - 1].spendEvent, 6);
         assertEq(log[n - 1].key, keccak256(abi.encode(p.b.nullifier)));
     }
 
-    /// Disclosure of each leg and, on a registry-key token, of its auditor copy at window 0, 1 and 2 (shared) or 0.
-    function _discs(Pay memory p, bytes32 ref, bool f, bool own) internal view {
-        if (p.o.openingPayee.mlkemCt.length != 0) return;
-        bytes32[3] memory who = [bob, carol, feeUA];
+    /// Disclosure of each leg by kind 0 on every token; on a registry-key token also by kind 1 and, of its auditor copy, by
+    /// kind 2 at window 0, 1 and 2 (shared) or 0; on an opening token both are refused.
+    function _discs(Pay memory p, bytes32 ref, bool f, bool own) internal {
         for (uint256 j; j < (f ? 3 : 2); ++j) {
-            bytes memory u = own && j == 2 ? p.raw[1] : p.raw[0];
-            _disc(ref, j, 1, 1, bytes.concat(_keyOf(who[j]), u, p.raw[2 + 2 * j]));
-            if (p.raw[3].length == 0) continue;
-            uint256 w = own && j == 2 ? 0 : j;
-            _disc(ref, j, 2, 2 + 256 * w, bytes.concat(_keyOf(aud), u, p.raw[3 + 2 * j]));
+            _discLeg(p, ref, j, own && j == 2);
         }
+    }
+
+    function _discLeg(Pay memory p, bytes32 ref, uint256 j, bool apart) internal {
+        bytes32 who = [bob, carol, feeUA][j];
+        bytes memory u = p.raw[apart ? 1 : 0];
+        bytes memory body = bytes.concat(_keyOf(who), u, p.raw[2 + 2 * j]);
+        _disc(ref, j, 0, 0, body, _ver(who));
+        if (p.o.openingPayee.mlkemCt.length != 0) {
+            for (uint8 kind = 1; kind < 3; ++kind) {
+                vm.expectRevert(IPqzToken.OpUnsupported.selector);
+                tok.disclosureStatement(ref, j, 5, kind, 0);
+            }
+            return;
+        }
+        _disc(ref, j, 1, 1, body, _ver(who));
+        if (p.raw[3].length == 0) return;
+        body = bytes.concat(_keyOf(aud), u, p.raw[3 + 2 * j]);
+        _disc(ref, j, 2, 2 + 256 * (apart ? 0 : j), body, _ver(aud));
+    }
+
+    /// TP-1, PPX-0045: the event is in the published ABI of both kinds' faces, with the interface's own signature.
+    function test_event_declaredOnBothFaces() public pure {
+        bytes32 t = IPqzPoolTax.PoolPaidWithTax.selector;
+        assertEq(INormalPqzRegulatedTokenAbi.PoolPaidWithTax.selector, t);
+        assertEq(IWrappedPqzRegulatedTokenAbi.PoolPaidWithTax.selector, t);
     }
 
     function test_everyForm_precompile() public {
@@ -176,9 +221,10 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
 
     function _vecRow(string memory j, uint256 i) internal {
         uint256 snap = vm.snapshotState();
-        string memory r = string.concat(".rows[", vm.toString(i), "]");
         bool a_ = i & 1 != 0;
         (bool f, bool own) = (i >= 64, i >= 66);
+        // a set with `S_AUD < 3` has no audited shared form (65): the rows after it are one earlier
+        string memory r = string.concat(".rows[", vm.toString(own && PqzSet.S_AUD < 3 ? i - 1 : i), "]");
         aMode = a_ ? 2 : 0;
         if (own) _useOffchain(true, "vec");
         else _fresh("vec");
@@ -238,6 +284,7 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
     /// `ctx` is the bare `hashStruct`: its typehash, and another word for each field changed.
     function test_ctx_eachFieldBound() public view {
         assertEq(PqzPoolTyped.PAY_WITH_TAX_TYPEHASH, keccak256(bytes(PAY_TYPE)));
+        assertEq(PqzPoolTyped.PAY_WITH_TAX_TYPEHASH, 0x09117dacd91bab767d3e52e6e1a4c59f4e726b8eade97610229bffab4358d346);
         Pay memory p = _pp(false, true, true, 2);
         bytes memory w = abi.encode(p.b);
         bytes32 at = _wordOf(_ptax().poolPayWithTaxStatement(p.b, p.o), 5);
@@ -551,13 +598,17 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         _stepA(2, 0);
         Pay memory p = _pp(false, false, true, 2);
         _refusedP(p, _err(IPqzPool.PoolLinkPending.selector));
+        _landLink(2);
+        _landP(p);
+    }
+
+    function _landLink(uint256 seed) internal {
         PqzPoolLink memory l = PqzPoolLink(_packed(_blob(1, PqzCt.PK)), _packed(_blob(2, PqzCt.V)));
         PqzPoolLinkOpen memory o;
-        (o.chainUid, o.token, o.nullifier) = (_uid(), address(tok), _nf(2));
+        (o.chainUid, o.token, o.nullifier) = (_uid(), address(tok), _nf(seed));
         (o.linkHash, o.validUntilBlock) = (keccak256(abi.encode(l)), uint64(block.number + 1));
         _mockOp(14, 1);
         _pool().mtxPoolLink(o, l, PROOF, noVerdict());
-        _landP(p);
     }
 
     // ------------------------------------------------------------------ the terms in force (PTX-0009 through PPX-0042 step 3)
@@ -630,6 +681,10 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         _refusedP(p, _err(IPqzToken.AuditorAsParty.selector, aud));
         p.b.feePayee = POOL_SINK;
         _refusedP(p, _err(IPqzPool.PoolSinkReserved.selector));
+        p.b.feePayee = MetaTxLib.pad(MetaTxLib.SHIELD_POOL);
+        _refusedP(p, _err(IUALedger.ShieldPoolNotPayable.selector));
+        p.b.feePayee = MetaTxLib.pad(MetaTxLib.UA_POOL);
+        _refusedP(p, _err(IUALedger.UAPoolNotPayable.selector));
         p.b.feePayee = _mldsaUA(99);
         _refusedP(p, _err(IPqzToken.AccountNotRegistered.selector, p.b.feePayee));
         p.b.feePayee = feeUA;
@@ -696,6 +751,48 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         _landP(_pp(false, true, true, 2));
     }
 
+    /// `ua`'s key on `tok` replaced `n` times: a scoped record on an `OFFCHAIN` token, else the registry's, proven.
+    function _rotate(bytes32 ua, uint64 n) internal {
+        bool off = tok.pqzVerifyConfig().pqzVerifyMode == PqzCore.OFFCHAIN;
+        for (uint64 i; i < n; ++i) {
+            if (off) {
+                _scoped(ua, address(tok), _spk(++keySeed), vOpening);
+                continue;
+            }
+            uint64 v = _ver(ua) + 1;
+            reg.setPqzKey(ua, v, _pk(++rotSeed), keccak256(hex"aa"), _pqAuth());
+            reg.storePqzPop(ua, v, hex"aa");
+        }
+    }
+
+    uint8 internal rotSeed = 120; // key bytes no fixture registers
+
+    /// PPX-0021, PPX-0043: the payee, the tax account, the fee payee and the auditor each at a version of its own (1 to 4)
+    /// after step A: the call made before is stale, the one made after lands in one group and in two, its statement, tails,
+    /// slots, logs and disclosures at those versions; in class 2 under a fee floor, so that a swap of two term words shows.
+    function test_between_keyRotated() public {
+        for (uint256 s; s < 2; ++s) {
+            if (s == 1) _useOffchain(true, "rotated");
+            _stepA(2, 0);
+            Pay memory old = _pp(s == 1, true, true, 2);
+            bytes32[4] memory who = [bob, carol, feeUA, aud];
+            for (uint64 i; i < 4; ++i) {
+                _rotate(who[i], i + 1);
+                assertEq(_ver(who[i]), i + 1);
+            }
+            _refusedP(old, abi.encodeWithSelector(IPqzToken.StaleKeyVersion.selector, bob, uint64(0), uint64(1)));
+            bytes32 c = _uid();
+            vm.prank(minter34);
+            _t().setConfFeeFloors(0, 7, c);
+            Pay memory p = _pp(s == 1, true, true, 2);
+            (p.b.taxClass, p.b.taxRateLo, p.b.taxFloor) = (2, 0, 5);
+            (p.b.taxRateHi, p.b.taxCap) = (1_000_000, type(uint64).max);
+            (p.b.feeRateLo, p.b.feeFloor) = (0, 7);
+            assertEq(_ptax().poolPayWithTaxStatement(p.b, p.o), _stRef(p, aud), "the statement");
+            _landChecked(p, 0);
+        }
+    }
+
     /// Two of the four keys equal by their bytes under distinct UAs (possible on an `OFFCHAIN` token): `KeyReused` names the UA
     /// of the later one, for every pair, in one group and in two.
     function test_keyReused_eachPair() public {
@@ -718,7 +815,7 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         }
     }
 
-    /// PPX-0042 step 5: the tax account and the fee payee take the fee-leg seat at every payment, `feeB` or not; the payee is
+    /// PPX-0042 step 6: the tax account and the fee payee take the fee-leg seat at every payment, `feeB` or not; the payee is
     /// read as the untaxed step B reads it: a denied one holds both forms, a frozen one receives by both.
     function test_seats() public {
         _stepA(2, 0);
@@ -748,15 +845,29 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         assertTrue(_consumed(3));
     }
 
-    /// `feeB` to a refused recipient goes to the payee, as the untaxed step B sends it.
+    /// `feeB` to a refused recipient goes to the payee, as the untaxed step B sends it, on a token with the auditor link too;
+    /// a denied payee takes neither the credit nor the fee.
     function test_feeB_redirected() public {
-        _stepA(2, FEEB);
-        _freeze(feeTo);
-        Pay memory p = _pp(false, false, true, 2);
-        vm.expectEmit(address(tok));
-        emit IPqzPool.PoolFeeRedirected(p.b.nullifier, feeTo, bob, FEEB);
-        _landP(p);
-        assertEq(tok.balanceOf(feeToA()), 0);
+        for (uint256 i; i < 2; ++i) {
+            if (i == 1) {
+                pLink = true;
+                _fresh("redirect");
+            }
+            _stepA(2, FEEB);
+            if (i == 1) _landLink(2);
+            _freeze(feeTo);
+            Pay memory p = _pp(false, false, true, 2);
+            uint256 snap = vm.snapshotState();
+            _attestDenied(bob);
+            _refusedP(p, _err(IPqzPool.PoolRecipientRefused.selector, bob));
+            vm.revertToState(snap);
+            uint256 had = IUALedger(address(tok)).balanceOfUA(bob);
+            vm.expectEmit(address(tok));
+            emit IPqzPool.PoolFeeRedirected(p.b.nullifier, feeTo, bob, FEEB);
+            _landP(p);
+            assertEq(tok.balanceOf(feeToA()), 0);
+            assertEq(IUALedger(address(tok)).balanceOfUA(bob), had + FEEB * SCALE);
+        }
     }
 
     /// The auditor replaced between the steps: the copies go to the auditor of the record's epoch, which the blob's record
@@ -776,6 +887,13 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         p.b.feePayee = aud;
         _refusedP(p, _err(IPqzToken.AuditorAsParty.selector, aud));
         p.b.feePayee = feeUA;
+        vm.prank(minter34);
+        _t().setTaxAccountOf(bob, aud, uid); // no longer the current auditor, so the configuration takes it
+        p.b.taxAccount = aud;
+        _refusedP(p, _err(IPqzToken.AuditorAsParty.selector, aud));
+        vm.prank(minter34);
+        _t().setTaxAccountOf(bob, 0, uid);
+        p.b.taxAccount = carol;
         assertEq(_ptax().poolPayWithTaxStatement(p.b, p.o), _stRef(p, aud));
         bytes32 ref = _landP(p);
         _checkLandedP(p);
@@ -787,6 +905,29 @@ abstract contract PqzPoolTaxBase is PqzPoolTaxFixture {
         assertEq(tok.auditorUAOf(ref), next);
         (, IPqzTaxedPayment.TaxedBlobView memory v) = _tax().taxedEntry(ref);
         assertEq(abi.encode(v.auditorUA, v.auditorEpoch), abi.encode(next, 1));
+        aud = next; // the expected bytes' auditor
+        _checkLandedP(p);
+    }
+
+    /// The same on an opening token with a fee leg: the epoch is in the fee blob's record too, the fee payee's only way to it.
+    function test_between_auditorReplaced_feeBlob() public {
+        audBit = true;
+        _useOffchain(true, "audfee");
+        bytes32 uid = _uid();
+        vm.prank(ownerA);
+        tok.grantRole(GovernanceBits.AUDITOR, nid(address(0xA0D)), uid);
+        bytes32 next = more[3];
+        _scoped(next, address(tok), _spk(++keySeed), true);
+        vm.prank(address(0xA0D));
+        tok.setAuditorUA(next, 1, _pqAuth(), uid);
+        aud = next;
+        _stepA(2, 0);
+        Pay memory p = _pp(true, true, true, 2);
+        _landP(p);
+        (address main, IPqzTaxedPayment.TaxedBlobView memory v) = _checkLandedP(p);
+        assertTrue(main != v.other && v.other != address(0));
+        assertEq(_tax().taxedBlob(v.other).auditorEpoch, 1);
+        assertEq(_pool().poolNullifier(p.b.nullifier).auditorEpoch, 1);
     }
 
     // ------------------------------------------------------------------ the output's shape (PPX-0041)
@@ -979,5 +1120,25 @@ contract PqzPoolTax13Test is PqzPoolTaxBase {
 
     function _denylist() internal pure override returns (bool) {
         return true;
+    }
+
+    /// PPX-0042 step 6: the compliance registry unavailable for a seat, the payee or `feeB`'s recipient is its own refusal,
+    /// never a decision: no payment and no redirect; the registry back, the same call lands.
+    function test_registryUnavailable_refused() public {
+        _stepA(2, 0);
+        _stepA(3, FEEB);
+        Pay memory p = _pp(false, true, true, 2);
+        Pay memory q = _pp(false, false, true, 3);
+        bytes32[4] memory who = [carol, feeUA, bob, feeTo];
+        bytes memory e = abi.encodeWithSelector(IRegulatedToken.ComplianceRegistryUnavailable.selector, address(creg));
+        for (uint256 i; i < 4; ++i) {
+            bytes memory one = abi.encodeWithSelector(IComplianceRegistry.hasFlags.selector, who[i]);
+            vm.mockCallRevert(address(creg), one, "");
+            _refusedP(i < 3 ? p : q, e);
+            vm.mockCall(address(creg), one, abi.encode(true));
+        }
+        _landP(p);
+        _landP(q);
+        assertEq(tok.balanceOf(feeToA()), FEEB * SCALE, "no redirect");
     }
 }

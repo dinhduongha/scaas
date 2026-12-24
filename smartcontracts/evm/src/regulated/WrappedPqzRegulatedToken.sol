@@ -230,6 +230,17 @@ interface IWrappedPqzRegulatedTokenAbi {
         address blob,
         address feeBlob
     );
+    event PoolPaidWithTax(
+        PqzPoolDigest nf,
+        bytes32 indexed payee,
+        bytes32 indexed taxAccount,
+        bytes32 feePayee,
+        uint64 feeB,
+        bytes32 payId,
+        uint8 taxClass,
+        address blob,
+        address feeBlob
+    );
     error AccNotPrepared(bytes32 ua);
     error AccountNotRegistered(bytes32 ua);
     error AdminAccountPool(bytes32 account);

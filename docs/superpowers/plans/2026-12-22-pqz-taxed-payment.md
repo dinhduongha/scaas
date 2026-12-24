@@ -1974,7 +1974,7 @@ Tasks PC1, PC2, C10 (the shared effects of a taxed blob) and C13 (the envelope's
   is in a linked external library (`E/src/pqz/pool/PqzPoolTaxLib.sol`, with a `LinkClosure` pin; it enters the
   shared link closure, `E/script/PqzClosure.sol` and `E/test/helpers/Catalogue.sol`, as Task C3's library did). It is a direct
   call by anyone, by `relayer` alone when one is bound, at a fee of 0 too; not on `mtxSelectors()` or
-  `_uaAllowed`; in `_isPoolEntry`, so not batchable; open under `PAUSE`; it reads no feature.
+  `_uaAllowed`; excluded by `_batchable`; open under `PAUSE`; it reads no feature.
 - The commit adds the `selector_audit` rows of both kinds, the node's `PLAIN` row and its equality counts, and the
   copy in `UR/src/wallet/entries/` (Global Constraints); the node's own rules are Task PF1's. The node's test
   `a_shared_pool_entry_names_its_contract` pins the pool entries both families name: it gains `mtxPoolPayWithTax`
@@ -2000,7 +2000,7 @@ Tasks PC1, PC2, C10 (the shared effects of a taxed blob) and C13 (the envelope's
 - [ ] **Green:** R-forge (with `test/modules/*`, `SelectorAudit.t.sol`, the built `test/pqz/pool/*` unchanged),
   R-node-eq, R-ua `--test entries`, R-size.
 - [ ] **Mutants** (`TAX_TASK=PC3`): `poolPsid` passed to the verdict check; the selector left out of
-  `_isPoolEntry`; the entry behind `requireFeature(23)`; `terms` left out; the zero `P(v_f)` written; `pool`
+  `_batchable`; the entry behind `requireFeature(23)`; `terms` left out; the zero `P(v_f)` written; `pool`
   written false; event 5 written for 6.
 - [ ] **Commit** `pqz-tax PC3: mtxPoolPayWithTax lands, two legs`. Pins: sizes of the faces and modules touched
   old → new; the node's counts old → new.
@@ -2113,6 +2113,10 @@ job kind is Part P's. The gas rows are pinned in `PqzPoolTaxGas.t.sol`, not in `
 `pqz-pool-vectors entries`, `pool_entries.rs`, landed by `PqzPoolTaxRows.t.sol`); `PqzPoolTaxInvariants.t.sol`; the four
 `test_between_*` cases left (the revoked verifier, all class ids used, no holder and no administrator, the open setters);
 `deploy.sh` and the kind 13 release on anvil with `PqzPoolTaxLib`. A second mutant list of five, `TAX_TASK=PC6b`.
+
+**After the pre-merge review (2026-12-24):** `PoolPaidWithTax` in both faces' ABI; the pools' ids refused by name as a hidden fee
+payee; key versions other than 0, the auditor's epoch on both blobs, every disclosure kind and the registry's outage tested. A
+third mutant list of six, `TAX_TASK=PC6c`.
 
 **Not done of PC1 to PC6:** the scripted taxed tokens and the pool gas pins at the other sets (`ci-full`); a taxed proof through
 the verifier service on anvil (Task B2); the gate request (the owner's push).

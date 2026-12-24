@@ -415,7 +415,12 @@ abstract contract PqzTaxFixture is PqzRegFixture, PqzOffchainBase {
     }
 
     function _disc(bytes32 ref, uint256 leg, uint8 kind, uint256 kindWord, bytes memory body) internal view {
-        bytes memory d = tok.disclosureStatement(ref, leg, 5, kind, 0);
+        _disc(ref, leg, kind, kindWord, body, 0);
+    }
+
+    /// The same at key version `v` of the leg's owner (kind 2: of the auditor).
+    function _disc(bytes32 ref, uint256 leg, uint8 kind, uint256 kindWord, bytes memory body, uint64 v) internal view {
+        bytes memory d = tok.disclosureStatement(ref, leg, 5, kind, v);
         assertEq(_wordOf(d, 6), ref);
         assertEq(uint256(_wordOf(d, 7)), 5);
         assertEq(uint256(_wordOf(d, 8)), kindWord, "the kind and the window");
