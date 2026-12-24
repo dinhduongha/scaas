@@ -514,6 +514,22 @@ TASKS["7"] = [
     ),
 ]
 
+# --- M1 (plan 2026-12-23-pqz-msig-opening): the held opening secret, the ua-rs half ---------------------------------------
+TASKS["M1"] = [
+    (
+        "token-out-of-the-info",
+        [
+            (
+                f"{UA}/src/pqz3k.rs",
+                '        token.map_or(&[][..], |t| &t[..]),\n        &v.to_be_bytes(),\n    ]\n    .concat();\n    hkdf(b"scaas.ua.kem.v1"',
+                '        &v.to_be_bytes(),\n    ]\n    .concat();\n    let _ = token;\n    hkdf(b"scaas.ua.kem.v1"',
+            )
+        ],
+        ua_test("--test pqz3k held_open_kem_seeds_equal_pqz_ffi"),
+        "held_open_kem_seeds_equal_pqz_ffi",
+    ),
+]
+
 if __name__ == "__main__":
     task = os.environ.get("PQZOD_TASK", "")
     if task not in TASKS:

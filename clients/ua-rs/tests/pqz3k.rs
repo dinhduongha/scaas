@@ -196,6 +196,66 @@ fn open_kem_seeds_and_leg_seeds_equal_pqz_ffi() {
     }
 }
 
+/// MOK-0002: a held key's opening KEM seeds and keys equal pqz-ffi's rows at every set's file: both labels, two chains, two
+/// tokens, versions 0 and 1, pairwise distinct, and distinct from the single-key derivation of the same inputs.
+#[test]
+#[cfg(feature = "vectors")]
+fn held_open_kem_seeds_equal_pqz_ffi() {
+    for set in [
+        "",
+        "n2304-kmax4096/",
+        "n2560-kmax16384/",
+        "n2816-kmax65536/",
+    ] {
+        let o = load(&format!("pqz/{set}opening.json"));
+        let seed32: [u8; 32] = a(&o["held_seed32"]);
+        let twice: [u8; 64] = [seed32, seed32].concat().try_into().unwrap();
+        let mut seen = std::collections::HashSet::new();
+        for r in o["heldKemSeeds"].as_array().unwrap() {
+            let tok = b(&r["token"]);
+            let t: Option<[u8; 20]> = (!tok.is_empty()).then(|| tok.try_into().unwrap());
+            let (ua, cu, v) = (a(&r["ua"]), a(&r["chainUid"]), n(&r["version"]));
+            let got = pqz3k::held_open_kem_seed(&seed32, &ua, &cu, t.as_ref(), v);
+            assert_eq!(got.to_vec(), b(&r["openKemSeed"]), "{set}: {r}");
+            #[cfg(feature = "pqz")]
+            assert_eq!(
+                keccak256(&pqz_ffi::opening::open_kem_pk(&got)),
+                a::<32>(&r["kemPk_keccak"])
+            );
+            let single = pqz3k::open_kem_seed(&twice, &ua, &cu, t.as_ref(), v);
+            assert_ne!(*got, *single, "the single-key label");
+            seen.insert(got.to_vec());
+        }
+        assert_eq!(seen.len(), 12, "{set}: pairwise distinct");
+    }
+}
+
+/// MOK-0002: each held label is written once in the crate's sources, in its one derivation.
+#[test]
+fn held_labels_used_once() {
+    fn read(d: &std::path::Path, all: &mut String) {
+        for e in std::fs::read_dir(d).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                read(&p, all);
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                *all += &std::fs::read_to_string(p).unwrap();
+            }
+        }
+    }
+    let mut all = String::new();
+    read(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut all,
+    );
+    for label in [
+        "scaas.kem.pqz-opening-held.1",
+        "scaas.kem.pqz-opening-held-token.1",
+    ] {
+        assert_eq!(all.matches(label).count(), 1, "{label}");
+    }
+}
+
 #[test]
 fn roll_over_struct_hash_equals_typed_ops() {
     let r = &load("typed/typed_ops.json")["ops"]["PqzRollOver"];

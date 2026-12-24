@@ -277,6 +277,9 @@ let _ = scaas_ua::pqz3k::PqzKeyHandle::with_secret_keygen::<()>;
 let _ = scaas_ua::pqz3k::open_kem_seed(&[0; 64], &[0; 32], &[0; 32], None, 0);
 ```
 ```compile_fail,E0603
+let _ = scaas_ua::pqz3k::held_open_kem_seed(&[0; 32], &[0; 32], &[0; 32], None, 0);
+```
+```compile_fail,E0603
 let _ = scaas_ua::pqz3k::pqz_token_key_seed_without_opening(&[0; 64], 0, 0, &[0; 32], &[0; 20], 0);
 ```
 "#
