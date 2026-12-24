@@ -12,3 +12,5 @@ Change (owner 2026-12-22; status: SPECIFIED, nothing built): **kinds 10 and 11 a
 the Rule is [2026-12-22-zether-taxed-payment](../superpowers/specs/2026-12-22-zether-taxed-payment.md)
 ([ZTX-0002](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0002)): bit 33 is in the masks of kinds 10 and
 11 with the same setter, floors and notice rule; a hidden-fee payee there is a registered Zether account.
+
+Change (owner 2026-12-24, [CTR-GOV-0038](CTR-GOV-0038.md); controller call on this bit, the owner may override; status: SPECIFIED, nothing built): "Any holder" of bit 33 holds at the contract's holder level 0, the default. The admin-set level binds every role bit, bit 33 included: at level 1 its holder must be an `msig` or a contract, at level 2 a contract when a role is granted, never at a use (a holder granted earlier keeps its role).

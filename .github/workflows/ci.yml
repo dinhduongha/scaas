@@ -98,6 +98,7 @@
 #                  python3 scripts/test_chain_profile_rename_check.py; python3 scripts/chain_profile_rename_check.py (spec 2026-11-27-user-profiles §15);
 #                  python3 docker/test_bundle.py static (the node + verifier bundle's static tests, ARCH-POS-0045: docker compose config only, no build);
 #                  python3 scripts/test_deps_current.py (ARCH-POS-0030's check, offline; the check itself runs in deps-weekly.yml);
+#                  python3 scripts/bench/test_bench.py (the benchmark tool's parsers and tables, on sample output; no bench runs);
 #                  ! git grep -nE '(^|[^[:alnum:]_.-])/[t]mp/' -- . ':!*/legacy/*' ':!docs/history/*' (no temp path, AGENTS.md Security; a URL segment such as npm's package `tmp` is not a path)
 #                  python3 -I smartcontracts/evm/script/pqz/gas-inputs.py --check (the PQZ gas table's inputs = the calibrated or
 #                  provisional precompile rows and each set's proofs; T21 L67)
@@ -277,6 +278,7 @@ on:
         "scripts/deps_current.py",
         "scripts/test_deps_current.py",
         "scripts/deps_exceptions.toml",
+        "scripts/bench/**",
         "scripts/size_gate.py",
         "scripts/check_test_features.py",
         "pqz-core/**",
@@ -319,6 +321,7 @@ on:
         "scripts/deps_current.py",
         "scripts/test_deps_current.py",
         "scripts/deps_exceptions.toml",
+        "scripts/bench/**",
         "scripts/size_gate.py",
         "scripts/check_test_features.py",
         "pqz-core/**",
@@ -1143,6 +1146,8 @@ jobs:
       # ARCH-POS-0030's check runs weekly against the registries (deps-weekly.yml); here only its offline tests
       - name: the dependency check's self-test (scripts/deps_current.py, offline)
         run: python3 scripts/test_deps_current.py
+      - name: the benchmark tool's self-test (scripts/bench, no bench runs)
+        run: python3 scripts/bench/test_bench.py
       # AGENTS.md Security: no temp path in a committed file ([t]: the step does not match itself)
       - name: no temp paths in tracked files
         run: |

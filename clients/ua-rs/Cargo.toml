@@ -741,6 +741,10 @@ required-features = ["zether", "vectors", "signers"]
 name = "ua_bench"
 required-features = ["pqz"]
 
+[[example]]
+name = "app_bench"
+required-features = ["app-core"]
+
 # scaas-sdk T2a: SecretBytes and its copy calls, the master fingerprint and the keystore index MAC, the same-DEK re-seal
 [[test]]
 name = "secret_bytes"
