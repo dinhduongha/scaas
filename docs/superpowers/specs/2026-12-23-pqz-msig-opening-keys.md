@@ -1,6 +1,7 @@
 # `msig` holders of PQZ tokens with sealed openings: the group's keys, checks, marks and debits
 
-Status: **SPECIFIED**; nothing built. UNAUDITED. Thirteenth revision: the twelfth (the owner's rulings R3 to R8 of
+Status: **SPECIFIED**; built in `ua-rs`: MOK-0001 to MOK-0003 and MOK-0014 (the held key and its record), MOK-0005 (the backup), the
+rest not. UNAUDITED. Thirteenth revision: the twelfth (the owner's rulings R3 to R8 of
 [§2](#2-rulings-and-choices)) with the fixes of its review; the fixes are not yet reviewed.
 
 **Source.** Owner 2026-12-23, R1 to R8 of [§2](#2-rulings-and-choices)

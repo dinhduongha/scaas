@@ -94,6 +94,44 @@ pub struct PqzHeldEntry {
     pub opening: Option<PqzHeldOpening>,
 }
 
+/// A registry: its chain and its address. A group's members differ by registry (CTR-UA-0044).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RegistryId {
+    pub chain_uid: [u8; 32],
+    pub registry: [u8; 20],
+}
+
+/// One k-of-n backup of one PQZ key, by name (MOK-0005): the key, who signed its containers and their `created` time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PqzBackupName {
+    pub pqz_key_hash: [u8; 32],
+    pub signer: [u8; 32],
+    pub created: u64,
+}
+
+/// What the operator's wallet keeps of a backup it made of a held key (MOK-0005 item 2): public data, no container.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PqzBackupRecord {
+    pub name: PqzBackupName,
+    pub msig_ua: [u8; 32],
+    pub version: u64,
+    pub k: u8,
+    /// Whom share `i + 1` was sealed to, at most 16.
+    pub recipients: Vec<[u8; 32]>,
+    /// Bit `i`: `recipients[i]` answered that it holds none (`PQZ_SHARES_FULL`).
+    pub refused: u16,
+}
+
+/// A share this wallet accepted (MOK-0005 item 3), sealed as it came, with the registry it came with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KeptPqzShare {
+    pub registry: RegistryId,
+    /// The backup it is of: a resealed container's own signer and time are its reseller's.
+    pub backup: PqzBackupName,
+    pub msig_ua: [u8; 32],
+    pub container: SealedContainer,
+}
+
 /// The scope of an opening record (CTR-PQZ-0037): the chain and the token (`None`: `offchain-shared`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PqzHeldOpening {
@@ -131,6 +169,11 @@ pub struct Manifest {
     pub imported_uas: Vec<ImportedUaEntry>,
     /// The PQZ keys rebuilt from an `msig`'s k-of-n backup (T16b): public, the `seed32` is in the arena only.
     pub pqz_held: Vec<PqzHeldEntry>,
+    /// The backups this wallet made of its held opening keys (MOK-0005), oldest first: written, after `pqzHeld`, only when not
+    /// empty, as `pqzShares`.
+    pub pqz_backups: Vec<PqzBackupRecord>,
+    /// The shares of a group's PQZ key this wallet keeps (MOK-0005).
+    pub pqz_shares: Vec<KeptPqzShare>,
     /// The generation of the last backup this wallet sealed or restored (§6.3).
     pub backup_generation: u64,
     /// The UAs whose backups this wallet agreed to hold: a restore's approved sender set (§6.3).
@@ -311,8 +354,9 @@ impl Manifest {
             format!(",\"bip85Next\":{}", self.bip85_next)
         };
         format!(
-            "{{\"v\":1,\"entries\":[{entries}],\"natives\":[{natives}]{paths},\"kem\":[{kem}],\"imports\":[{imports}]{locked},\"importedUas\":[{imported_uas}],\"pqzHeld\":[{held}],\"backupGeneration\":{},\
+            "{{\"v\":1,\"entries\":[{entries}],\"natives\":[{natives}]{paths},\"kem\":[{kem}],\"imports\":[{imports}]{locked},\"importedUas\":[{imported_uas}],\"pqzHeld\":[{held}]{},\"backupGeneration\":{},\
              \"backupSenders\":[{senders}]{bip85}}}",
+            backups_json(&self.pqz_backups, &self.pqz_shares),
             self.backup_generation
         )
     }
@@ -322,6 +366,114 @@ impl Manifest {
     pub fn from_json(json: &[u8]) -> Result<Manifest> {
         let v = bounded::json(json, MANIFEST_JSON, MANIFEST_DEPTH)?;
         parse_manifest(&v).ok_or(Error::Argument)
+    }
+}
+
+/// `,"pqzBackups":[…],"pqzShares":[…]`, each only when not empty.
+fn backups_json(backups: &[PqzBackupRecord], shares: &[KeptPqzShare]) -> String {
+    let mut s = String::new();
+    if !backups.is_empty() {
+        let l: Vec<_> = backups.iter().map(PqzBackupRecord::to_json).collect();
+        s.push_str(&format!(",\"pqzBackups\":[{}]", l.join(",")));
+    }
+    if !shares.is_empty() {
+        let l: Vec<_> = shares.iter().map(KeptPqzShare::to_json).collect();
+        s.push_str(&format!(",\"pqzShares\":[{}]", l.join(",")));
+    }
+    s
+}
+
+/// The two lists of [`backups_json`]; absent is empty, an empty one present is malformed.
+fn backups_of(v: &Value) -> Option<(Vec<PqzBackupRecord>, Vec<KeptPqzShare>)> {
+    fn all<T>(v: &Value, k: &str, f: impl Fn(&Value) -> Option<T>) -> Option<Vec<T>> {
+        match v.get(k) {
+            None => Some(vec![]),
+            Some(_) => list(v, k)?
+                .iter()
+                .map(f)
+                .collect::<Option<Vec<T>>>()
+                .filter(|l| !l.is_empty()),
+        }
+    }
+    Some((
+        all(v, "pqzBackups", PqzBackupRecord::from_value)?,
+        all(v, "pqzShares", KeptPqzShare::from_value)?,
+    ))
+}
+
+impl PqzBackupName {
+    fn to_json(self) -> String {
+        format!(
+            "\"pqzKeyHash\":\"{}\",\"signer\":\"{}\",\"created\":{}",
+            to_hex(&self.pqz_key_hash),
+            to_hex(&self.signer),
+            self.created
+        )
+    }
+    fn from_value(v: &Value) -> Option<Self> {
+        Some(Self {
+            pqz_key_hash: ua_of(v.get("pqzKeyHash")?)?,
+            signer: ua_of(v.get("signer")?)?,
+            created: v.get("created")?.as_u64()?,
+        })
+    }
+}
+
+impl PqzBackupRecord {
+    /// The recipients as one hex string: the manifest's JSON keeps its depth.
+    pub(super) fn to_json(&self) -> String {
+        format!(
+            "{{{},\"msigUa\":\"{}\",\"version\":{},\"k\":{},\"recipients\":\"{}\",\"refused\":{}}}",
+            self.name.to_json(),
+            to_hex(&self.msig_ua),
+            self.version,
+            self.k,
+            to_hex(&self.recipients.concat()),
+            self.refused
+        )
+    }
+    fn from_value(v: &Value) -> Option<Self> {
+        let r = from_hex(v.get("recipients")?.as_str()?)?;
+        let (recipients, rest) = r.as_chunks::<32>();
+        let k = u8::try_from(v.get("k")?.as_u64()?).ok()?;
+        let n = recipients.len();
+        if !rest.is_empty() || n > 16 || !(1..=n).contains(&usize::from(k)) {
+            return None;
+        }
+        Some(Self {
+            name: PqzBackupName::from_value(v)?,
+            msig_ua: ua_of(v.get("msigUa")?)?,
+            version: v.get("version")?.as_u64()?,
+            k,
+            recipients: recipients.to_vec(),
+            refused: u16::try_from(v.get("refused")?.as_u64()?).ok()?,
+        })
+    }
+}
+
+impl KeptPqzShare {
+    /// The container as a JSON string: the manifest's JSON keeps its depth.
+    pub(super) fn to_json(&self) -> String {
+        format!(
+            "{{\"chainUid\":\"{}\",\"registry\":\"{}\",{},\"msigUa\":\"{}\",\"container\":{}}}",
+            to_hex(&self.registry.chain_uid),
+            to_hex(&self.registry.registry),
+            self.backup.to_json(),
+            to_hex(&self.msig_ua),
+            Value::from(self.container.to_json())
+        )
+    }
+    fn from_value(v: &Value) -> Option<Self> {
+        let registry = from_hex(v.get("registry")?.as_str()?)?;
+        Some(Self {
+            registry: RegistryId {
+                chain_uid: ua_of(v.get("chainUid")?)?,
+                registry: registry.try_into().ok()?,
+            },
+            backup: PqzBackupName::from_value(v)?,
+            msig_ua: ua_of(v.get("msigUa")?)?,
+            container: SealedContainer::from_json(v.get("container")?.as_str()?.as_bytes()).ok()?,
+        })
     }
 }
 
@@ -398,6 +550,7 @@ fn parse_manifest(v: &Value) -> Option<Manifest> {
     if v.get("v")?.as_u64()? != 1 {
         return None;
     }
+    let (pqz_backups, pqz_shares) = backups_of(v)?;
     let natives = list(v, "natives")?
         .iter()
         .map(|n| {
@@ -498,6 +651,8 @@ fn parse_manifest(v: &Value) -> Option<Manifest> {
                     })
                 })?,
         },
+        pqz_backups,
+        pqz_shares,
         backup_generation: v.get("backupGeneration")?.as_u64()?,
         backup_senders: list(v, "backupSenders")?
             .iter()
@@ -655,16 +810,62 @@ fn held(m: &Manifest) -> impl Iterator<Item = Held> + '_ {
 pub struct AllowRollback;
 
 /// `BackupPayload` (spec §8.4): every secret `Zeroizing`.
-struct BackupPayload {
+pub(super) struct BackupPayload {
     generation: u64,
     entropy: Zeroizing<Vec<u8>>,
     secrets: Vec<(Held, Zeroizing<Vec<u8>>)>,
     entries: Vec<ManifestEntry>,
     /// `manifest.importedUas` (T20c): written only when not empty.
     imported_uas: Vec<ImportedUaEntry>,
+    /// `manifest.pqzBackups`, `manifest.pqzShares` (MOK-0005): each written only when not empty.
+    pqz_backups: Vec<PqzBackupRecord>,
+    pqz_shares: Vec<KeptPqzShare>,
 }
 
 impl BackupPayload {
+    /// What the wallet's backup and link carry of the open arena `a` and the manifest `m`: `Argument` while a key `m` lists is not
+    /// held.
+    fn of(a: &Arena, m: &Manifest) -> Result<BackupPayload> {
+        // key-locked keys left out (user-profiles spec §7.4), with their imported UAs
+        let secrets = held(m)
+            .filter(|h| !matches!(h, Held::Locked(_)))
+            .map(|h| Ok((h, h.secret(a, m)?)))
+            .collect::<Result<Vec<_>>>()?;
+        // each listed imported UA with the id its secret gives (the manifest is never a trust anchor)
+        let imported_uas = m
+            .imported_uas
+            .iter()
+            .filter(|e| !m.key_locked.contains(&e.source))
+            .map(|e| {
+                let (_, s) = secrets
+                    .iter()
+                    .find(|(h, _)| *h == Held::Import(e.source))
+                    .ok_or(Error::Argument)?;
+                Ok(ImportedUaEntry {
+                    ua: imported_ua(e.kind, s)?,
+                    ..*e
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok(BackupPayload {
+            generation: m.backup_generation,
+            entropy: Zeroizing::new(a.entropy()?.to_vec()),
+            secrets,
+            entries: m.entries.clone(),
+            imported_uas,
+            pqz_backups: m.pqz_backups.clone(),
+            pqz_shares: m.pqz_shares.clone(),
+        })
+    }
+
+    /// The bytes of a payload of `a` and `m` but for the kept shares: what the wallet's own entries take (MOK-0005 item 2).
+    #[cfg(feature = "pqz")]
+    pub(super) fn own_len(a: &Arena, m: &Manifest) -> Result<usize> {
+        let mut p = Self::of(a, m)?;
+        p.pqz_shares.clear();
+        Ok(p.to_json().len())
+    }
+
     /// `{v, generation, entropy, secrets: [{label, bytes}], manifest: {entries: [{kind, account, index, ua}]}}`, the bytes
     /// base64url: clientkeys `encodeBackup`'s bytes.
     fn to_json(&self) -> Zeroizing<String> {
@@ -711,7 +912,9 @@ impl BackupPayload {
                     .join(","),
             );
         }
-        tail.push_str("]}}");
+        tail.push(']');
+        tail.push_str(&backups_json(&self.pqz_backups, &self.pqz_shares));
+        tail.push_str("}}");
         parts.push(Zeroizing::new(tail));
         let mut s = Zeroizing::new(String::with_capacity(parts.iter().map(|p| p.len()).sum()));
         parts.iter().for_each(|p| s.push_str(p));
@@ -781,12 +984,15 @@ fn parse_payload(v: &Value) -> Option<BackupPayload> {
             return None;
         }
     }
+    let (pqz_backups, pqz_shares) = backups_of(m)?;
     Some(BackupPayload {
         generation: v.get("generation")?.as_u64()?,
         entropy,
         secrets,
         entries,
         imported_uas,
+        pqz_backups,
+        pqz_shares,
     })
 }
 
@@ -1134,7 +1340,7 @@ impl Wallet {
         self.store.manifest().one_use(&p.pqz_key_hash, p.opening)?;
         match p.opening {
             None => crate::facade::pqz::install(&self.store, seed, &p.pqz_key_hash).map(|_| ())?,
-            Some(_) => crate::pqz3k::install_held(&self.store, seed, &p)?,
+            Some(_) => crate::pqz3k::install_held(&self.store, seed, &p, None)?,
         }
         self.store.note(|m| m.add_pqz_held(p));
         Ok(())
@@ -1224,40 +1430,14 @@ impl Wallet {
             .filter(|_| is_sender_kind(sender.kind) && sender.secret.of_store(&self.store))
             .ok_or(Error::Argument)?;
         self.store.with_all(|a, m| {
-            // key-locked keys left out (user-profiles spec §7.4), with their imported UAs
-            let secrets = held(m)
-                .filter(|h| !matches!(h, Held::Locked(_)))
-                .map(|h| Ok((h, h.secret(a, m)?)))
-                .collect::<Result<Vec<_>>>()?;
-            // each listed imported UA with the id its secret gives (the manifest is never a trust anchor)
-            let imported_uas = m
-                .imported_uas
-                .iter()
-                .filter(|e| !m.key_locked.contains(&e.source))
-                .map(|e| {
-                    let (_, s) = secrets
-                        .iter()
-                        .find(|(h, _)| *h == Held::Import(e.source))
-                        .ok_or(Error::Argument)?;
-                    Ok(ImportedUaEntry {
-                        ua: imported_ua(e.kind, s)?,
-                        ..*e
-                    })
-                })
-                .collect::<Result<Vec<_>>>()?;
-            let entropy = Zeroizing::new(a.entropy()?.to_vec());
+            let mut p = BackupPayload::of(a, m)?;
             m.add_ua(sender.kind, sender.account, sender.index, ua);
             if raise {
                 m.backup_generation = m.backup_generation.checked_add(1).ok_or(Error::Argument)?;
             }
-            Ok(BackupPayload {
-                generation: m.backup_generation,
-                entropy,
-                secrets,
-                entries: m.entries.clone(),
-                imported_uas,
-            }
-            .to_json())
+            p.entries.clone_from(&m.entries);
+            p.generation = m.backup_generation;
+            Ok(p.to_json())
         })
     }
 
@@ -1317,6 +1497,8 @@ fn install(p: BackupPayload, bip39_passphrase: &str) -> Result<Wallet> {
     w.store.note(|m| {
         m.entries = p.entries.clone();
         m.imported_uas = p.imported_uas.clone();
+        m.pqz_backups = p.pqz_backups.clone();
+        m.pqz_shares = p.pqz_shares.clone();
         m.backup_generation = p.generation;
     });
     Ok(w)

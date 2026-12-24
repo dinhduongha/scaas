@@ -185,7 +185,7 @@ const ROUTES: &[(&str, &str, &str, &str)] = &[
     // `seal`: a container or a message carries its sender's signature; the others encrypt
     ("facade/pqz.rs", "seal_balance_cache", "-", "not a route: it encrypts, no key signs"),
     ("facade/pqz.rs", "vectors_seal_balance_cache", "-", "not a route: it encrypts, no key signs"),
-    ("facade/pqz_backup.rs", "reseal_pqz_share", "b'", "a sealed container's sender: the seal purpose"),
+    ("wallet/pqz_group.rs", "reseal_pqz_share", "b'", "a sealed container's sender: the seal purpose"),
     ("facade/pqz_backup.rs", "seal_seed_backup", "b'", "a sealed container's sender: the seal purpose"),
     ("facade/pqz_backup.rs", "vectors_seal_seed_backup", "b'", "a sealed container's sender: the seal purpose"),
     ("facade/pqz_pool/delivery.rs", "vectors_seal", "-", "not a route: it encrypts, no key signs"),

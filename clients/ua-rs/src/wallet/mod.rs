@@ -87,6 +87,8 @@ pub mod pqsign;
 mod pqsign;
 #[cfg(feature = "app-core")]
 pub mod pqvault;
+#[cfg(feature = "pqz")]
+mod pqz_group;
 #[cfg(feature = "key-handles")]
 mod profile;
 // the published-request check, one for both pool families (pqz-pool L3 controller call 6, Task 7)
@@ -161,8 +163,8 @@ pub use file::SealedFile;
 pub use issue::{NotOwnSeed, RequestShown};
 #[cfg(feature = "wallet")]
 pub use kem::{
-    is_kem_holder, kem_encaps, KemKeyPair, KemVersionShown, PaymentKemKey, PaymentKemRecord,
-    RegistrationFields, RegistrationOptions, RegistrationSignatures,
+    is_kem_holder, kem_encaps, KemKeyPair, KemRecord, KemVersionShown, PaymentKemKey,
+    PaymentKemRecord, RegistrationFields, RegistrationOptions, RegistrationSignatures,
 };
 #[cfg(feature = "pqz")]
 pub(crate) use kem::{
@@ -172,8 +174,8 @@ pub(crate) use kem::{
 pub use manifest::vectors_backup_payload;
 #[cfg(feature = "wallet")]
 pub use manifest::{
-    AllowRollback, ImportEntry, ImportedUaEntry, KemEntry, Manifest, ManifestEntry, NativeEntry,
-    PqzHeldEntry, PqzHeldOpening,
+    AllowRollback, ImportEntry, ImportedUaEntry, KemEntry, KeptPqzShare, Manifest, ManifestEntry,
+    NativeEntry, PqzBackupName, PqzBackupRecord, PqzHeldEntry, PqzHeldOpening, RegistryId,
 };
 #[cfg(feature = "wallet")]
 pub use mldsa_signer::MlDsaSigner;
@@ -236,6 +238,11 @@ pub use pool::{DepositBytes, HiddenDeposit, HiddenDepositArgs};
 pub use pool::{
     KeptEntry, LineEnd, LineRoot, PoolAmount, PoolDepositRecord, PoolSpendRecord, ReceivedCredit,
     RecoverInput, RecoverOut, RecoveredLine, RecoveredSpend,
+};
+#[cfg(feature = "pqz")]
+pub use pqz_group::{
+    ConfirmedRebuilder, GroupRead, KeepManyShares, MemberKem, OpeningBackup, EACH_SHARE_IS_THE_KEY,
+    REBUILT_KEY_ROTATE,
 };
 #[cfg(feature = "key-handles")]
 pub use profile::{ExportKey, ProfileKeys};
@@ -452,6 +459,23 @@ pub enum Error {
     /// The process's PQZ opening sealer takes no more seeds (its cap of 4,096) or was left broken by a panic: restart the
     /// process. Nothing sealed.
     PqzSealerUnusable,
+    /// A read of a group's structure or key record that no strict majority of nodes gave (ARCH-POS-0015): nothing sealed, kept or
+    /// installed (MOK-0005).
+    ReadNotAgreed,
+    /// A UA that is not an enabled and accepted direct member of the group in force.
+    NotListedMember,
+    /// A member's KEM key that its registry record does not authenticate (PTX-0043): nothing sealed to it.
+    MemberKemRecord,
+    /// A backup of the same key was made in the same second: a backup is named by that time. Nothing sealed; try again.
+    PqzBackupTime,
+    /// The wallet's own entries with one more backup record pass half of what a backup payload holds: nothing sealed. Drop the
+    /// records of a version that is emptied.
+    PqzBackupRecordsFull,
+    /// A share not kept: the kept ones would pass half of what a backup payload holds, or it is past the eighth of one signer and
+    /// group without its person's confirmation. Tell the sender.
+    PqzSharesFull,
+    /// The group used no key of the share's `pqzKeyHash` on the registry the share came with: not resealed.
+    PqzKeyNotUsed,
     /// A fault of this process that says nothing of the inputs (a worker thread or its context missing; outside the PQZL prover
     /// also memory and a caught panic): no verdict on the inputs, nothing returned. A PQZL prove that runs out of memory or
     /// panics is `Argument` (ARCH-POS-0013: whether it does can depend on what the statement's ciphertext decrypts to).
@@ -517,6 +541,13 @@ impl Error {
             Error::AnonRequestUnverified => "AnonRequestUnverified",
             Error::PqzSeedReused => "PqzSeedReused",
             Error::PqzSealerUnusable => "PqzSealerUnusable",
+            Error::ReadNotAgreed => "ReadNotAgreed",
+            Error::NotListedMember => "NotListedMember",
+            Error::MemberKemRecord => "MemberKemRecord",
+            Error::PqzBackupTime => "PqzBackupTime",
+            Error::PqzBackupRecordsFull => "PQZ_BACKUP_RECORDS_FULL",
+            Error::PqzSharesFull => "PQZ_SHARES_FULL",
+            Error::PqzKeyNotUsed => "PqzKeyNotUsed",
             Error::InternalFault => "InternalFault",
             #[cfg(feature = "app-core")]
             Error::Tree(e) => e.code(),
@@ -1486,11 +1517,15 @@ impl Wallet {
         members: &crate::ua_portable::Members,
         current: &crate::ua_portable::Current,
         accepted: Option<&crate::ua_portable::Accepted>,
-        msig_ua: &[u8; 32],
-        version: u64,
-        pqz_key_hash: &[u8; 32],
+        record: &crate::pqz3k::GroupRecord,
     ) -> Result<crate::facade::pqz::PqzKey> {
         crate::facade::release_or_unlocked()?;
+        record.agreed()?;
+        if (record.kind, record.key_class) != (0x0120, 1) {
+            return Err(Error::Argument);
+        }
+        let (msig_ua, version) = (&record.ua, record.version);
+        let pqz_key_hash = &record.pqz_key_hash;
         // a seed listed for an opening record never becomes the facade's key (MOK-0003)
         self.store.manifest().one_use(pqz_key_hash, None)?;
         let k = crate::facade::pqz_backup::reconstruct(

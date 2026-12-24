@@ -41,10 +41,10 @@ pub struct GroupRecord {
     pub ua: [u8; 32],
     /// The UA's kind.
     pub kind: u16,
-    /// 2 `offchain-shared`, 3 `offchain-token`.
+    /// 1 the registry's own key, 2 `offchain-shared`, 3 `offchain-token`.
     pub key_class: u8,
     pub chain_uid: [u8; 32],
-    /// The scope: the token, 0 for class 2.
+    /// The scope: the token, 0 for classes 1 and 2.
     pub token: [u8; 20],
     /// Whether the token of a class 3 scope has the opening.
     pub opening: bool,
@@ -126,15 +126,17 @@ pub(crate) fn draw(
 }
 
 /// `seed32` of a vault, a backup or a link as held key `e` of an opening record: `Argument`, nothing held, unless its key hashes
-/// to `e.pqz_key_hash`.
+/// to `e.pqz_key_hash` and, at a rebuild, its opening KEM key to the record's `open_kem_hash`.
 pub(crate) fn install(
     store: &Arc<SecretStore>,
     seed32: &[u8; 32],
     e: &PqzHeldEntry,
+    open_kem_hash: Option<&[u8; 32]>,
 ) -> wallet::Result<()> {
     let o = e.opening.ok_or(Error::Argument)?;
     let (secret, public, hash) = slot(seed32, &e.ua, e.version, &o)?;
-    if hash != e.pqz_key_hash {
+    let kem = public.get(PK_BYTES..).ok_or(Error::Argument)?;
+    if hash != e.pqz_key_hash || open_kem_hash.is_some_and(|h| *h != keccak(&[kem])) {
         return Err(Error::Argument);
     }
     store.key(e.key_id(), |_| Ok((secret, public))).map(|_| ())
@@ -190,6 +192,40 @@ pub(crate) fn may_credit(
     Ok(())
 }
 
+/// `f` over `seed32` of held key `e`, copied out under a lease of the store held for the whole of `f` (T21 L82): its backup only.
+pub(crate) fn with_seed32<R>(
+    store: &Arc<SecretStore>,
+    e: &PqzHeldEntry,
+    f: impl FnOnce(&[u8; 32]) -> wallet::Result<R>,
+) -> wallet::Result<R> {
+    crate::facade::release_or_unlocked()?;
+    e.opening.ok_or(Error::Argument)?;
+    let (secret, _) = store.key(e.key_id(), |_| Err(Error::Argument))?;
+    let _lease = secret.lease();
+    let copy = secret.with(|s| s.first_chunk::<32>().map(|b| Zeroizing::new(*b)))?;
+    f(&*copy.ok_or(Error::Argument)?)
+}
+
+impl GroupRecord {
+    /// `ReadNotAgreed` unless a strict majority gave this record.
+    pub(crate) fn agreed(&self) -> wallet::Result<()> {
+        let ok = self.reads.strict_majority;
+        ok.then_some(()).ok_or(Error::ReadNotAgreed)
+    }
+    /// The scope of an `msig`'s record with the opening, from the record's own class; else `None`.
+    pub(crate) fn opening_scope(&self) -> Option<PqzHeldOpening> {
+        let token = match self.key_class {
+            2 if self.token == [0; 20] => None,
+            3 if self.opening && self.token != [0; 20] => Some(self.token),
+            _ => return None,
+        };
+        (self.kind == MSIG).then_some(PqzHeldOpening {
+            chain_uid: self.chain_uid,
+            token,
+        })
+    }
+}
+
 impl HeldOpeningKey {
     pub fn ua(&self) -> [u8; 32] {
         self.key.ua
@@ -234,15 +270,12 @@ impl HeldOpeningKey {
         if !r.reads.strict_majority {
             return Err(Refused::Unconfirmed);
         }
-        let class = match r.key_class {
-            2 => KeyClass::OffchainShared,
-            3 if r.opening => KeyClass::OffchainToken,
-            _ => return Err(Refused::NotThisHandle),
+        // the scope with its class, as the record says it
+        let scope = PqzHeldOpening {
+            chain_uid: k.chain_uid,
+            token: (k.class == KeyClass::OffchainToken).then_some(k.scope),
         };
-        let own = r.kind == MSIG
-            && class == k.class
-            && r.token == k.scope
-            && r.chain_uid == k.chain_uid
+        let own = r.opening_scope() == Some(scope)
             && r.ua == k.ua
             && r.version == k.version
             && r.pqz_key_hash == self.pqz_key_hash

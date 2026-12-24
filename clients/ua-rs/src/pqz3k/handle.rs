@@ -32,7 +32,7 @@ mod roll;
 mod sign;
 mod tax;
 pub use debit::{Action, DebitShown, DebitTerms, ProvenDebit, Unwrap};
-pub(crate) use held::{draw as draw_held, held, install as install_held, may_credit};
+pub(crate) use held::{draw as draw_held, held, install as install_held, may_credit, with_seed32};
 pub use held::{GroupRecord, GroupWrite, HeldOpeningKey};
 pub use roll::{RollEntry, RollOver, RollShown};
 pub(crate) use sign::single_key_of;

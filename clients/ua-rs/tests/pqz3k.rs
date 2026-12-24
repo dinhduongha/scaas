@@ -316,6 +316,8 @@ mod deny {
 
 #[cfg(feature = "pqz")]
 mod handle {
+    /// The backup of that key.
+    mod backup;
     /// The handle's debits, their signature and the rollover's.
     mod debit;
     /// The key held for an `msig`'s record with the opening.

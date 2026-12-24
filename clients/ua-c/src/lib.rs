@@ -278,6 +278,11 @@ impl From<uw::Error> for Fail {
         fail(status)
     }
 }
+/// The two backup calls that take no read of the registry (MOK-0005).
+fn backup_needs_reads() -> Fail {
+    let detail = "UAKindUnavailable: PQZ_BACKUP_NEEDS_READS";
+    Fail(SCAAS_UA_ERR_KIND_UNAVAILABLE, detail.into())
+}
 /// A failure whose detail is the status name.
 fn fail(status: ScaasUaStatus) -> Fail {
     Fail(status, status_cstr(status).to_string_lossy().into_owned())
@@ -4358,9 +4363,6 @@ pub extern "C" fn scaas_ua_pqz_open_leaf(
 // warning (`scaas_ua_pqz_seed_backup_warning`), never a refusal: `register` / `setPqzKey` build either way.
 // ---------------------------------------------------------------------------------------------------------------------------
 
-/// The containers JSON of `scaas_ua_wallet_pqz_reconstruct`: at most 1 MiB, an array of at most 16 share containers.
-#[cfg(feature = "pqz")]
-const PQZ_SHARES_JSON: usize = 1 << 20;
 /// The backups JSON of `scaas_ua_pqz_seed_backup_warning`: at most 4 MiB, an array of backup records.
 #[cfg(feature = "pqz")]
 const PQZ_BACKUPS_JSON: usize = 4 << 20;
@@ -4441,10 +4443,9 @@ pub extern "C" fn scaas_ua_pqz_seed_backup(
     })
 }
 
-/// A member's share container (`container_json`, opened by `kk` against `expect_json` with purpose "scaas/pqz-share/v1",
-/// `members_json`, `accepted_json` and `current_json` as `scaas_ua_wallet_restore_backup`) sealed again, the same share and
-/// header, to `to` (the member who rebuilds the key) and signed by `sender`: its container JSON into `out_json`. The share never
-/// leaves the library in the clear. SCAAS_UA_ERR_ARGUMENT for another purpose or a malformed share.
+/// Refused, SCAAS_UA_ERR_KIND_UNAVAILABLE, with nothing sealed: a share is sealed again only to a member that an agreed read of
+/// the group in force lists, with its KEM record checked, on a person's confirmation that names it (MOK-0005), and this call
+/// takes none of them. The entry that does is ua-rs's `Wallet::reseal_pqz_share`. The arguments are not read.
 #[no_mangle]
 #[allow(clippy::too_many_arguments)]
 pub extern "C" fn scaas_ua_pqz_share_reseal(
@@ -4459,49 +4460,26 @@ pub extern "C" fn scaas_ua_pqz_share_reseal(
     out_json: *mut c_char,
     out_len: *mut usize,
 ) -> ScaasUaStatus {
-    run(|| {
-        #[cfg(feature = "pqz")]
-        {
-            if out_len.is_null() {
-                return Err(argument("NULL"));
-            }
-            let (kk, c, to, sender) = (
-                handle(kk)?,
-                container(container_json)?,
-                recipient(handle(to)?)?,
-                ua_key(handle(sender)?)?,
-            );
-            let o = Opening::read(expect_json, members_json, accepted_json, current_json)?;
-            let r = o.with(|e, m, x, a| kk.0.reseal_pqz_share(&c, e, m, x, a, &to, sender))?;
-            write_str(out_json, out_len, &r.to_json())
-        }
-        #[cfg(not(feature = "pqz"))]
-        {
-            let _ = (
-                kk,
-                container_json,
-                expect_json,
-                members_json,
-                accepted_json,
-                current_json,
-                to,
-                sender,
-                out_json,
-                out_len,
-            );
-            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
-        }
-    })
+    let _ = (
+        kk,
+        container_json,
+        expect_json,
+        members_json,
+        accepted_json,
+        current_json,
+        to,
+        sender,
+        out_json,
+        out_len,
+    );
+    run(|| Err(backup_needs_reads()))
 }
 
-/// The PQZ key of an `msig` rebuilt from its k-of-n backup into `w`'s store: `containers_json` (a JSON array of at most 16
-/// share containers, 1 MiB) each opened by `kk` as `expect_json` says; every header must be (`msig_ua32`, `version`,
-/// `pqz_key_hash32` = the registered key's hash) with one k and n, the indices distinct, at least k of them, and the rebuilt
-/// seed32 must give a key of that hash; else SCAAS_UA_ERR_ARGUMENT and nothing is installed. The new key handle in `*out`
-/// (account and index u32::MAX; lock and free of `w` revoke it): its holder is the new operator. The key persists as an imported
-/// key does (owner 2026-11-06): listed in the manifest's `pqzHeld`, in `w`'s backup and link payloads, and in the vault of label
-/// `pqz-held:<msig ua>:<version>:<pqzKeyHash>` (`scaas_ua_wallet_seal_label_vault`); after unlock, open that vault and take it
-/// with `scaas_ua_wallet_pqz_held_key`. The new operator should rotate to a new key version soon (spec 3g).
+/// Refused, SCAAS_UA_ERR_KIND_UNAVAILABLE, with nothing installed: a key is rebuilt only for the record that an agreed read of
+/// the registry shows (MOK-0005), and this call takes the group, version and hash from its caller's word. The entries that do are
+/// ua-rs's `Wallet::reconstruct_pqz_seed` (the registry's own key) and `Wallet::rebuild_pqz_opening_key`. A key they rebuilt
+/// reaches this library in a backup, a link or its vault of label `pqz-held:<msig ua>:<version>:<pqzKeyHash>`
+/// (`scaas_ua_wallet_open_label_vault`, then `scaas_ua_wallet_pqz_held_key`). The arguments are not read.
 #[no_mangle]
 #[allow(clippy::too_many_arguments)]
 pub extern "C" fn scaas_ua_wallet_pqz_reconstruct(
@@ -4517,44 +4495,20 @@ pub extern "C" fn scaas_ua_wallet_pqz_reconstruct(
     pqz_key_hash32: *const u8,
     out: *mut *mut ScaasUaPqzKey,
 ) -> ScaasUaStatus {
-    run(|| {
-        #[cfg(feature = "pqz")]
-        {
-            if out.is_null() {
-                return Err(argument("NULL"));
-            }
-            let (w, kk) = (handle(w)?, handle(kk)?);
-            let (ua, kh) = (arr(msig_ua32)?, arr(pqz_key_hash32)?);
-            let cs = json_list(
-                containers_json,
-                PQZ_SHARES_JSON,
-                8,
-                uw::SealedContainer::from_json,
-            )?;
-            let o = Opening::read(expect_json, members_json, accepted_json, current_json)?;
-            let key = o.with(|e, m, x, a| {
-                w.0.reconstruct_pqz_seed(&kk.0, &cs, e, m, x, a, ua, version, kh)
-            })?;
-            give(out, ScaasUaPqzKey(key))
-        }
-        #[cfg(not(feature = "pqz"))]
-        {
-            let _ = (
-                w,
-                kk,
-                containers_json,
-                expect_json,
-                members_json,
-                accepted_json,
-                current_json,
-                msig_ua32,
-                version,
-                pqz_key_hash32,
-                out,
-            );
-            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
-        }
-    })
+    let _ = (
+        w,
+        kk,
+        containers_json,
+        expect_json,
+        members_json,
+        accepted_json,
+        current_json,
+        msig_ua32,
+        version,
+        pqz_key_hash32,
+        out,
+    );
+    run(|| Err(backup_needs_reads()))
 }
 
 /// The PQZ key `w` rebuilt (`scaas_ua_wallet_pqz_reconstruct`) or reopened from its `pqz-held:` vault, by its key hash

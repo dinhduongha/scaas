@@ -2193,10 +2193,9 @@ ScaasUaStatus scaas_ua_pqz_seed_backup(const ScaasUaPqzKey *k,
                                        size_t *out_len);
 
 /**
- * A member's share container (`container_json`, opened by `kk` against `expect_json` with purpose "scaas/pqz-share/v1",
- * `members_json`, `accepted_json` and `current_json` as `scaas_ua_wallet_restore_backup`) sealed again, the same share and
- * header, to `to` (the member who rebuilds the key) and signed by `sender`: its container JSON into `out_json`. The share never
- * leaves the library in the clear. SCAAS_UA_ERR_ARGUMENT for another purpose or a malformed share.
+ * Refused, SCAAS_UA_ERR_KIND_UNAVAILABLE, with nothing sealed: a share is sealed again only to a member that an agreed read of
+ * the group in force lists, with its KEM record checked, on a person's confirmation that names it (MOK-0005), and this call
+ * takes none of them. The entry that does is ua-rs's `Wallet::reseal_pqz_share`. The arguments are not read.
  */
 ScaasUaStatus scaas_ua_pqz_share_reseal(const ScaasUaKemKey *kk,
                                         const char *container_json,
@@ -2210,14 +2209,11 @@ ScaasUaStatus scaas_ua_pqz_share_reseal(const ScaasUaKemKey *kk,
                                         size_t *out_len);
 
 /**
- * The PQZ key of an `msig` rebuilt from its k-of-n backup into `w`'s store: `containers_json` (a JSON array of at most 16
- * share containers, 1 MiB) each opened by `kk` as `expect_json` says; every header must be (`msig_ua32`, `version`,
- * `pqz_key_hash32` = the registered key's hash) with one k and n, the indices distinct, at least k of them, and the rebuilt
- * seed32 must give a key of that hash; else SCAAS_UA_ERR_ARGUMENT and nothing is installed. The new key handle in `*out`
- * (account and index u32::MAX; lock and free of `w` revoke it): its holder is the new operator. The key persists as an imported
- * key does (owner 2026-11-06): listed in the manifest's `pqzHeld`, in `w`'s backup and link payloads, and in the vault of label
- * `pqz-held:<msig ua>:<version>:<pqzKeyHash>` (`scaas_ua_wallet_seal_label_vault`); after unlock, open that vault and take it
- * with `scaas_ua_wallet_pqz_held_key`. The new operator should rotate to a new key version soon (spec 3g).
+ * Refused, SCAAS_UA_ERR_KIND_UNAVAILABLE, with nothing installed: a key is rebuilt only for the record that an agreed read of
+ * the registry shows (MOK-0005), and this call takes the group, version and hash from its caller's word. The entries that do are
+ * ua-rs's `Wallet::reconstruct_pqz_seed` (the registry's own key) and `Wallet::rebuild_pqz_opening_key`. A key they rebuilt
+ * reaches this library in a backup, a link or its vault of label `pqz-held:<msig ua>:<version>:<pqzKeyHash>`
+ * (`scaas_ua_wallet_open_label_vault`, then `scaas_ua_wallet_pqz_held_key`). The arguments are not read.
  */
 ScaasUaStatus scaas_ua_wallet_pqz_reconstruct(const ScaasUaWallet *w,
                                               const ScaasUaKemKey *kk,

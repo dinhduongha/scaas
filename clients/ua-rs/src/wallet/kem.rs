@@ -218,6 +218,12 @@ impl KemKeyPair {
         self.recipient
     }
 
+    /// Whether this key is of the store `s`.
+    #[cfg(feature = "pqz")]
+    pub(super) fn of_store(&self, s: &std::sync::Arc<super::store::SecretStore>) -> bool {
+        self.secret.of_store(s)
+    }
+
     /// A second handle of the same key (a link session's probe, feature `vectors`).
     #[cfg_attr(not(feature = "vectors"), allow(dead_code))]
     pub(super) fn dup(&self) -> KemKeyPair {
@@ -872,6 +878,77 @@ impl UaKey {
         })
         .map_err(Error::Ua)
     }
+}
+
+/// A UA's KEM key as the caller read it from the registry (spec §8 step 5, codex-1; the reads are the SDK's, none here): a
+/// version above 0 is `kemKeyAt(ua, version)` with its kept signature and the UA's registration key; version 0 is
+/// `registrationOf(ua)` (its `attrs` holding the key in full or as the hash commit, its `pop`) with `kemKeyAt(ua, 0)`'s key.
+#[cfg(feature = "wallet")]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum KemRecord {
+    Version {
+        kind: u16,
+        key_data: Vec<u8>,
+        kem_pk: Vec<u8>,
+        sig: Vec<u8>,
+    },
+    Registration {
+        kind: u16,
+        key_data: Vec<u8>,
+        attrs: crate::ua_portable::UAAttrs,
+        pop: Vec<u8>,
+        kem_pk: Vec<u8>,
+    },
+}
+
+#[cfg(feature = "wallet")]
+impl KemRecord {
+    /// The key the record names, not yet authenticated (its registry record is checked before anything is sealed to it).
+    pub fn kem_pk(&self) -> &[u8] {
+        match self {
+            KemRecord::Version { kem_pk, .. } | KemRecord::Registration { kem_pk, .. } => kem_pk,
+        }
+    }
+}
+
+/// The key of `(ua, version)` if its registry record `rec` authenticates it: the check of `tree_public::kem_record_key`, in every
+/// wallet build (MOK-0005 seals a share only to a key that passed it).
+#[cfg(feature = "wallet")]
+#[cfg_attr(not(any(feature = "app-core", feature = "pqz")), allow(dead_code))]
+pub(crate) fn stored_kem_key(ua: &[u8; 32], version: u64, rec: &KemRecord) -> Option<Vec<u8>> {
+    let none = |_: [u8; 32]| None;
+    let ok = match rec {
+        KemRecord::Version {
+            kind,
+            key_data,
+            kem_pk,
+            sig,
+        } => {
+            // version 0 is the registration's: `KemVersion` there
+            crate::ua_portable::check_kem_record(*kind, key_data, ua, version, kem_pk, sig, &none)
+                .is_ok()
+        }
+        KemRecord::Registration {
+            kind,
+            key_data,
+            attrs,
+            pop,
+            kem_pk,
+        } => {
+            let committed = if attrs.kem_pk_hash == [0; 32] {
+                attrs.kem.kem_pk() == *kem_pk
+            } else {
+                crate::keccak256(kem_pk) == attrs.kem_pk_hash
+            };
+            version == 0
+                && !kem_pk.is_empty()
+                && committed
+                && crate::derive_ua(*kind, key_data, false).ok() == Some(*ua)
+                && crate::ua_portable::check_registration(*kind, key_data, attrs, pop, &[], &none)
+                    .is_ok()
+        }
+    };
+    ok.then(|| rec.kem_pk().to_vec())
 }
 
 /// Test-only entry points (feature `vectors`, never in a release build).
