@@ -9,7 +9,7 @@
 #                  forge test --isolate --match-path 'test/ua/{UAGas,UARegistryGroups}.t.sol' (cold gas);
 #                  in clients/clientkeys npm ci --ignore-scripts (Node 26.13.1), forge build src test/helpers, then python3 script/pqz/e2e.py --self-test (offline);
 #                  python3 -I script/sdk_gas.py self-test; SDK_GAS_SEEN=true forge test --match-path '{test/gas/*.t.sol,test/pqchat/PqChatSdkGas.t.sol}';
-#                  SDK_GAS_SEEN=true forge test --match-path 'test/zether/pool/*.t.sol' --match-test 'test_sdkGas_';
+#                  SDK_GAS_SEEN=true forge test --match-path '{test/zether/pool/*.t.sol,test/zether/ZetherTaxGas.t.sol}' --match-test 'test_sdkGas_';
 #                  SDK_GAS_SEEN=true forge test --match-path test/pqz/pool/PqzPoolGas.t.sol --match-test 'test_gas_';
 #                  SDK_GAS_SEEN=true forge test --match-path test/pqz/pool/PqzPoolRelease.t.sol --match-test test_poolCreation_fitsTheBlock;
 #                  python3 -I script/sdk_gas.py check --seen cache/test-fixtures/sdk-gas-seen.log (each key in its measured contract's file, pinned);
@@ -541,7 +541,8 @@ jobs:
           rm -f cache/test-fixtures/sdk-gas-seen.log
           SDK_GAS_SEEN=true forge test --match-path '{test/gas/*.t.sol,test/pqchat/PqChatSdkGas.t.sol}'
           # zether-pool L2 Task 32: the pool's rows, pinned by the pool tests' own scenarios (their test_sdkGas_ functions)
-          SDK_GAS_SEEN=true forge test --match-path 'test/zether/pool/*.t.sol' --match-test 'test_sdkGas_'
+          # and the taxed payment's rows (zether-tax Z10), by ZetherTaxGas's test_sdkGas_payWithTax
+          SDK_GAS_SEEN=true forge test --match-path '{test/zether/pool/*.t.sol,test/zether/ZetherTaxGas.t.sol}' --match-test 'test_sdkGas_'
           # pqz-pool L2 Task 26: the PQZ pool's rows and the relayed exclusion on the real token (one replay per token)
           SDK_GAS_SEEN=true forge test --match-path test/pqz/pool/PqzPoolGas.t.sol --match-test 'test_gas_'
           # pqz-pool L2 review G-1: the pool tokens' creation rows (pqz_pool_createToken_fresh_k4/5/12/13)
