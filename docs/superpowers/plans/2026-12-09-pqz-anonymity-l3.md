@@ -414,7 +414,11 @@ selection in the same commit, with the script's own test (P-27).
 14. **A line of unknown value under `CREATOR`** (fix round 5, X5-2; Task 17). The run that follows a spend of a
     note of unknown value tells the kept change from the passed one by PQP-0033's `vMemo`, read under each
     candidate `ρ′` and checked by the change leaf, and continues the change by an ordinary head; a `head, value
-    unknown` entry is written under `LINEAGE` only, where it holds `ρ′` and nothing else for the next step.
+    unknown` entry of a change, keyed by its position, is written under `LINEAGE` only, where it holds `ρ′` and
+    nothing else for the next step. A line of unknown value with no spend followed, at its root or with its
+    deposit still in the sink, returns a `head, value unknown` entry in both modes (PQP-0112's Change of
+    2026-12-22 (1)): it is keyed by its deposit, holds no value, takes its flag and its owner from the root, and
+    is held to the deposit record's commitment.
     Reason: PQP-0112's Change of 2026-12-14 (4) has such a line followed across calls, the next secret under
     `CREATOR` takes a flag and a choice no record carries, and without a value no leaf tells the two candidates
     apart; the memo is the one stated read that gives the value (PQP-0033: the creator reads the change value of
@@ -1116,7 +1120,10 @@ Starts after Task 2 of [2026-12-23-pqz-pool-key-refresh.md](2026-12-23-pqz-pool-
   line's root: from the seed and its deposit record, from its delivery record, or from its reopenable or imported
   entry; a change note: from its line's head entry, which `poolRecover` returned (Task 17) and the caller hands,
   rechecked against `leaves[leafIndex]` and the tree's leaf count (Task 16's rule; X5-3: a head at or above the
-  count is unmatched, `Argument`, no proof) before it is used; with no head handed, `Argument`, no proof. A `head,
+  count is unmatched, `Argument`, no proof) before it is used; with no head handed, `Argument`, no proof. On a
+  token with openings a received note, from an entry or its delivery record, is used only after its line's step-1
+  credit passes the payee's check again (PQP-0112's Change of 2026-12-24): without the words
+  `PqzSinkCreditNeeded`, on a failed check `Argument`, no proof. A `head,
   value unknown` entry proves nothing: `Argument`, no proof (owner 2026-12-14; its test is Task 17's, where the
   heads are made).
 
@@ -1382,8 +1389,11 @@ with a leaf count at and below its `changeIndex`. A box handed to a call is rech
   its owner, which is `LINEAGE`: the note's nullifier is `C_10(ρ′, nk)` at the entry's position with the
   handle's `nk`, and the secret of the change its spend makes is PQP-0090's own-change row, the handle's
   `fvkSeed` over that nullifier and the spend record's salt. So each run that follows a spend from the entry
-  writes the next entry, and the line is followed spend after spend. **Under `CREATOR` no such entry is
-  written** (controller call 14). There the next secret takes more than `ρ′`: the note's `β′` and its spend's
+  writes the next entry, and the line is followed spend after spend. **At its root, or with its deposit in the
+  sink, the line returns such an entry in both modes** (PQP-0112's Change of 2026-12-22 (1)), keyed by its
+  deposit: it holds no value and no leaf word, its flag and its owner are the root's, and the deposit record's
+  commitment is what it is held to. **Under `CREATOR` a run that follows a spend writes none** (controller call
+  14). There the next secret takes more than `ρ′`: the note's `β′` and its spend's
   choice, kept (the own-change row) or passed (`H_8(ρ′)`, under `π` with the record's salt at a first pass and
   under `π` alone on a `β′ = 1` note; PQP-0033); no spend record carries the flag or the choice, and a passed
   change's owner `a′` is in the creator memo of its delivery record alone (PQP-0081). But every `CREATOR`
@@ -1396,9 +1406,8 @@ with a leaf count at and below its `changeIndex`. A box handed to a call is rech
   change-leaf mismatch does. That change
   has a value its leaf checks, so it is continued by an ordinary head, which rebuilds its leaf and so holds
   the note's whole opening (`v′`, `β′`, `a′`, `ρ′`). Only what takes the deposit's own amount stays `unknown`:
-  that amount, and the first spend's `w`, `unverified`. A later call uses a `head, value unknown` entry only
-  when the leaf word at its
-  position in the words given equals the word it holds; else, and when its position is at or above the tree's
+  that amount, and the first spend's `w`, `unverified`. A later call uses a `head, value unknown` entry
+  keyed by its position only when the leaf word at its position in the words given equals the word it holds; else, and when its position is at or above the tree's
   leaf count (X5-3), it is unmatched and the line starts again at its
   root; below the count with the word not given it is not advanced and not named unmatched. From it the call goes on as from a head, each spend by its record's public values, `w` marked
   unverified, every value that takes the unknown one `unknown`. No proving call takes it (Task 14).

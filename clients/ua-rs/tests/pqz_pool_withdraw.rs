@@ -336,6 +336,7 @@ impl World {
                 roots: &tree.roots,
                 leaf_count: tree.count,
                 opening,
+                line: None,
                 association: rules.association.then_some((&self.asp.0, &self.asp.1[..])),
             },
             sender: SENDER,
@@ -1786,6 +1787,7 @@ impl World {
             leaf_index: self.tree.path.index,
             leaf_count: self.tree.count,
             opening: OWN,
+            line: None,
             to,
             valid_until_block: 900,
         }

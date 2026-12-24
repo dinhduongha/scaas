@@ -229,13 +229,14 @@ public partial class PoolTests : IDisposable
     // --- the surface and the door ---
 
     [Fact]
-    public void StatusCodes44To55()
+    public void StatusCodes44To56()
     {
         string[] names = ["UAPoolTranscript", "UAPoolCircuit", "UAPoolKeyMismatch", "UAPoolProof", "UAKemHashMismatch", "UAAnonRequestForeign",
             "UALeafMismatch", "UAAnonRequestUnverified",
-            "UAPqzSeedReused", "UAPqzSealerUnusable", "UAPqzOpeningUnsupported", "UAPqzScopedKeyUnsupported"];
+            "UAPqzSeedReused", "UAPqzSealerUnusable", "UAPqzOpeningUnsupported", "UAPqzScopedKeyUnsupported",
+            "UAPqzSinkCreditNeeded"];
         for (var i = 0; i < names.Length; i++) Assert.Equal(names[i], UaLib.StatusName(44 + i));
-        Assert.Equal("UAStatusUnknown", UaLib.StatusName(56));
+        Assert.Equal("UAStatusUnknown", UaLib.StatusName(57));
     }
 
     [Fact]

@@ -399,6 +399,7 @@ pub const PQZ_POOL_COMMANDS: &[PqzPoolCommand] = &[
             "leafIndex",
             "leafCount",
             "opening",
+            "line",
             "to",
             "validUntilBlock",
         ],
@@ -2080,16 +2081,18 @@ fn sink_words(f: &F<'_>) -> Result<Vec<SinkIn>> {
     }
     f.list("sinkCredits", POOL_RECOVER_BLOBS_MAX)?
         .iter()
-        .map(|v| {
-            let s = of(v, &["depositNo", "word", "code", "auditor"])?;
-            Ok(SinkIn {
-                no: s.u64("depositNo")?,
-                word: s.word("word")?,
-                code: s.hex("code")?,
-                auditor: opt_reader(&s, "auditor")?,
-            })
-        })
+        .map(sink_word)
         .collect()
+}
+
+fn sink_word(v: &Value) -> Result<SinkIn> {
+    let s = of(v, &["depositNo", "word", "code", "auditor"])?;
+    Ok(SinkIn {
+        no: s.u64("depositNo")?,
+        word: s.word("word")?,
+        code: s.hex("code")?,
+        auditor: opt_reader(&s, "auditor")?,
+    })
 }
 
 fn sinks_of(s: &[SinkIn]) -> Vec<(u64, PqzPoolSinkWords<'_>)> {
@@ -2147,22 +2150,59 @@ fn deposit_words(f: &F<'_>) -> Result<Vec<(u64, PqzPoolDepositWords)>> {
     // a recovery names twice a scan's; each call holds its own cap
     f.list("deposits", 2 * POOL_SCAN_MAX)?
         .iter()
-        .map(|v| {
-            let d = of(
-                v,
-                &["depositNo", "commitment", "leafIndex", "source", "status"],
-            )?;
-            Ok((
-                d.u64("depositNo")?,
-                PqzPoolDepositWords {
-                    commitment: elem(&d, "commitment")?,
-                    leaf_index: d.u32("leafIndex")?,
-                    source: d.u8("source")?,
-                    status: d.u8("status")?,
-                },
-            ))
-        })
+        .map(deposit_word)
         .collect()
+}
+
+fn deposit_word(v: &Value) -> Result<(u64, PqzPoolDepositWords)> {
+    let d = of(
+        v,
+        &["depositNo", "commitment", "leafIndex", "source", "status"],
+    )?;
+    Ok((
+        d.u64("depositNo")?,
+        PqzPoolDepositWords {
+            commitment: elem(&d, "commitment")?,
+            leaf_index: d.u32("leafIndex")?,
+            source: d.u8("source")?,
+            status: d.u8("status")?,
+        },
+    ))
+}
+
+/// A received note's `line`, absent where none is needed: `{depositCount, deposit, sinkCredit}`, a `deposits` row and a `sinkCredits`
+/// row of the reads.
+struct LineIn {
+    deposit_count: u64,
+    deposit: (u64, PqzPoolDepositWords),
+    credit: Vec<SinkIn>,
+}
+
+fn line_in(f: &F<'_>) -> Result<Option<LineIn>> {
+    let Some(v) = f.opt("line") else {
+        return Ok(None);
+    };
+    let l = of(v, &["depositCount", "deposit", "sinkCredit"])?;
+    Ok(Some(LineIn {
+        deposit_count: l.u64("depositCount")?,
+        deposit: deposit_word(l.v("deposit")?)?,
+        credit: l
+            .opt("sinkCredit")
+            .map(sink_word)
+            .transpose()?
+            .into_iter()
+            .collect(),
+    }))
+}
+
+impl LineIn {
+    fn get(&self) -> PqzPoolLineWords<'_> {
+        PqzPoolLineWords {
+            deposit_count: self.deposit_count,
+            deposit: self.deposit,
+            credit: sinks_of(&self.credit).pop(),
+        }
+    }
 }
 
 fn entries<'a>(f: &F<'a>, k: &str) -> Result<Vec<&'a str>> {
@@ -2610,7 +2650,7 @@ fn opening<'a>(
     })
 }
 
-/// A spend's `args`: `{token, domain, rules, note: {path, roots, leafCount, opening, association}, sender, fee, feeL,
+/// A spend's `args`: `{token, domain, rules, note: {path, roots, leafCount, opening, line, association}, sender, fee, feeL,
 /// pass}`; then `call` with them.
 fn with_spend<T>(
     f: &F<'_>,
@@ -2625,7 +2665,14 @@ fn with_spend<T>(
     )?;
     let note = a.obj(
         "note",
-        &["path", "roots", "leafCount", "opening", "association"],
+        &[
+            "path",
+            "roots",
+            "leafCount",
+            "opening",
+            "line",
+            "association",
+        ],
     )?;
     let (path, roots) = (path_of(note.v("path")?)?, elems(&note, "roots", ROOTS_MAX)?);
     let association = note
@@ -2657,7 +2704,7 @@ fn with_spend<T>(
             Ok::<_, Error>((request(p.v("request")?)?, p.bool("hiddenLine")?, shown))
         })
         .transpose()?;
-    let mut at = None;
+    let (mut at, line) = (None, line_in(&note)?);
     call(&PqzPoolSpendArgs {
         token: &token(&a)?,
         domain: &domain(&a)?,
@@ -2667,6 +2714,7 @@ fn with_spend<T>(
             roots: &roots,
             leaf_count: note.u64("leafCount")?,
             opening: opening(note.v("opening")?, h, &mut at)?,
+            line: line.as_ref().map(LineIn::get),
             association: association.as_ref().map(|(p, r)| (p, r.as_slice())),
         },
         sender: sender(&a)?,
@@ -2916,7 +2964,7 @@ impl PqzPoolSpend {
                 }
             }
         };
-        let mut at = None;
+        let (mut at, line) = (None, line_in(f)?);
         let w = self.prove_ragequit(&PqzPoolRagequitArgs {
             token: &token(f)?,
             domain: &domain(f)?,
@@ -2927,6 +2975,7 @@ impl PqzPoolSpend {
             leaf_index: f.u32("leafIndex")?,
             leaf_count: f.u64("leafCount")?,
             opening: opening(f.v("opening")?, h, &mut at)?,
+            line: line.as_ref().map(LineIn::get),
             to,
             valid_until_block: f.u64("validUntilBlock")?,
         })?;

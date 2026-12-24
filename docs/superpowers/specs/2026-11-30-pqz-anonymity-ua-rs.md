@@ -548,6 +548,18 @@ call without the words: nothing accepted, nothing kept; with another deposit's c
 line accepted on the deposit record alone; a record whose leaf does not rebuild: no number returned (a mutant
 that returns the number before the leaf check is killed by it).
 
+**Change (owner 2026-12-24): the sink check runs again at every proving call.** On a token with openings a received
+note is the source of a spend (a withdraw, step A, a ragequit, a cooperative exit's included) only after its line's
+step-1 credit passes the payee's sink check again, over the words of that call's read, whether its opening comes from
+a kept entry or from its delivery record: the recheck of the reads, with the note's `seedLeg` re-encrypted and compared
+with the stored ciphertext, the auditor's copy and opening among it. Nothing is decrypted
+([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)). The caller hands the line's deposit record, the deposit count and,
+of a hidden deposit, the step-1 credit with the auditor's keys, as it hands them to the reads and from the same pages.
+Without them the call is refused by a name of its own, `PqzSinkCreditNeeded`; a check that fails is `Argument`; no
+proof in either case. A public deposit's record (`source = 2`) settles the line alone, and no seed goes on from it. A
+note of the UA's own line has no payee to check for and needs no words. Tests: `received_note_proved_only_with_its_credit`,
+`delivered_note_of_a_public_line_passed_without_a_seed`, `line_handed_through_the_door`. BUILT.
+
 **Change (owner 2026-12-09): where a kept `ρ`, `seedLeg` and a replacement opening rest.** `ua-rs` stays I/O-free
 ([CLI-UAL-0027](../../clients/ua-libraries.md#CLI-UAL-0027)) and has no store that outlives the process. The facade
 seals the kept entries of one pool, keyed by the delivery's identity (above), into a box and returns the box; the caller (the SDK, PQP-0117) stores it and passes it back as a named input

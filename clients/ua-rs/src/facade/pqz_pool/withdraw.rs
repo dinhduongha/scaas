@@ -6,7 +6,8 @@
 //!
 //! ```text
 //! note      opened from the seed and its deposit's words, from its delivery record, or from a kept entry; never a caller's:
-//!           used only once the leaf rebuilt from it is leaves[leafIndex], below the tree's leaf count
+//!           used only once the leaf rebuilt from it is leaves[leafIndex], below the tree's leaf count, and on a token with
+//!           openings a received one only once its line's step-1 credit passes the payee's check again ([`super::sink`])
 //! nf        LINEAGE C_10(ρ, nk; π + idx), CREATOR H_2(ρ; π + idx)
 //! salt      fresh for every build (`prove::fresh_salt`); a step B's is its record's
 //! change    v′ = v − w − fee − feeB − feeL. Kept: owner a, ρ′ the own-change line's, β′ 0; of a β = 1 note ρ′ = H_8(ρ), β′ 1.
@@ -41,6 +42,7 @@ use super::prove::{fresh_salt, Payout, PayoutOp, PqzPoolPayoutKeys};
 use super::request::{
     agreed, instance, key_on_record, PqzPoolKeyRecord, PqzPoolPayout, PqzPoolToken,
 };
+use super::sink::{line_words, PqzPoolLineWords};
 use super::slot::Leased;
 use super::tree::{pool_dom, root_known, sink_key, TreePath, Trees};
 use super::typed::{digest_elem, payee_terms, PqzPoolDomain};
@@ -152,6 +154,8 @@ pub struct PqzPoolNoteSpent<'a> {
     /// `poolNextIndex` of the same read.
     pub leaf_count: u64,
     pub opening: PqzPoolOpening<'a>,
+    /// A received note's on a token with openings.
+    pub line: Option<PqzPoolLineWords<'a>>,
     /// With an association mode: the path of the note's label and the association roots.
     pub association: Option<(&'a TreePath, &'a [Elem])>,
 }
@@ -305,7 +309,9 @@ pub(super) struct Note {
     pub(super) beta: bool,
     pub(super) rho: Zeroizing<Elem>,
     pub(super) deposit_no: u32,
-    seed_leg: Zeroizing<Word>,
+    /// a deposit's own note, not a change on its line
+    pub(super) by_deposit: bool,
+    pub(super) seed_leg: Zeroizing<Word>,
     /// its address: `a_0`, or `a_k` of payment KEM `version`
     pub(super) version: u64,
     pub(super) k: u32,
@@ -497,6 +503,7 @@ impl Leased<'_> {
             beta: false,
             rho,
             deposit_no,
+            by_deposit: true,
             seed_leg: Zeroizing::new([0; 32]),
             version: 0,
             k: 0,
@@ -532,6 +539,7 @@ impl Leased<'_> {
                     beta: o.beta,
                     rho: o.rho,
                     deposit_no: u32::try_from(no).map_err(|_| Error::Argument)?,
+                    by_deposit: d.deposit_no != POOL_NO_DEPOSIT,
                     seed_leg: o.seed_leg,
                     version: d.kem_version,
                     k: o.k,
@@ -549,6 +557,7 @@ impl Leased<'_> {
                     beta: e.beta,
                     rho: e.rho,
                     deposit_no: u32::try_from(e.deposit_no).map_err(|_| Error::Argument)?,
+                    by_deposit: e.by_deposit,
                     seed_leg: e.seed_leg,
                     version: e.version,
                     k: e.k,
@@ -1140,7 +1149,8 @@ impl PqzPoolSpend {
     ///
     /// Nothing derived, sealed or proved on: `Argument` for reads the caller does not state agreed, a pass outside `CREATOR`, of
     /// a passed note, or whose shown payee, change value or line differs, a position at or above the leaf count, a root that is
-    /// not the token's, a note its source does not open at that leaf, a value below the spend; `PqzSetMismatch`,
+    /// not the token's, a note its source does not open at that leaf, a received note whose line fails the payee's check
+    /// ([`PqzPoolLineWords`]), a value below the spend; `PqzSinkCreditNeeded` where that line was not given; `PqzSetMismatch`,
     /// `AnonRequestForeign`, `KemHashMismatch`, `KemCheck`, the request's; then `Rng`, `KeyRevoked`, `InternalFault`.
     ///
     /// Only the spend handle has it, as every call of this module:
@@ -1224,15 +1234,18 @@ impl PqzPoolSpend {
         if credit.as_ref().is_some_and(|s| s.from_ua != self.0.ua) {
             return Err(Error::Argument);
         }
+        let at = (path.index, path.leaf, a.note.leaf_count);
+        let line = line_words(t, rules, at, a.note.line.as_ref())?;
         self.0.leased(|l| {
-            // the note, held to its leaf
-            let note = l.note(&h, t, &a.note.opening, path.index, credit.as_ref())?;
+            // the note, held to its leaf, then to its line
+            let mut note = l.note(&h, t, &a.note.opening, path.index, credit.as_ref())?;
             let keys = l.spend_keys(&h, note.version, note.k)?;
             let trees = Trees::new(h.set, h.m, &t.chain_uid, &t.token);
             let label = trees.label(note.deposit_no);
             if h.leaf(note.v, note.beta, &label, &keys.a, &note.rho)? != path.leaf {
                 return Err(Error::Argument);
             }
+            l.held_to_line(t, &h, rules.opening, &mut note, path.index, line.as_ref())?;
             if let Some((p, _)) = a.note.association {
                 if p.leaf != trees.association_leaf(&label)? {
                     return Err(Error::Argument);
@@ -1556,6 +1569,7 @@ mod vectors {
             beta: false,
             rho: Zeroizing::new(n.rho),
             deposit_no: n.deposit_no,
+            by_deposit: true,
             seed_leg: Zeroizing::new([0; 32]),
             version: 0,
             k: 0,

@@ -223,14 +223,14 @@ func merge(a obj, b obj) obj {
 
 // --- the surface and the door ---
 
-func TestPoolStatusCodes44To55(t *testing.T) {
+func TestPoolStatusCodes44To56(t *testing.T) {
 	names := []string{"UAPoolTranscript", "UAPoolCircuit", "UAPoolKeyMismatch", "UAPoolProof", "UAKemHashMismatch",
 		"UAAnonRequestForeign", "UALeafMismatch", "UAAnonRequestUnverified",
-		"UAPqzSeedReused", "UAPqzSealerUnusable", "UAPqzOpeningUnsupported", "UAPqzScopedKeyUnsupported"}
+		"UAPqzSeedReused", "UAPqzSealerUnusable", "UAPqzOpeningUnsupported", "UAPqzScopedKeyUnsupported", "UAPqzSinkCreditNeeded"}
 	for i, n := range names {
 		eq(t, 44+i, StatusName(int32(44+i)), n)
 	}
-	eq(t, 56, StatusName(56), "UAStatusUnknown")
+	eq(t, 57, StatusName(57), "UAStatusUnknown")
 }
 
 func TestPoolBindingRefusesTheTestOnlyLibrary(t *testing.T) {

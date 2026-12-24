@@ -163,6 +163,8 @@ pub const SCAAS_UA_ERR_PQZ_SEALER_UNUSABLE: ScaasUaStatus = 53;
 pub const SCAAS_UA_ERR_PQZ_OPENING_UNSUPPORTED: ScaasUaStatus = 54;
 /// "UAPqzScopedKeyUnsupported": a PQZ pool deposit from an OFFCHAIN scope's key, whose step 1 this build does not make: nothing derived, nothing signed (pqz-pool L3 Task 22: appended, ABI 8 kept).
 pub const SCAAS_UA_ERR_PQZ_SCOPED_KEY_UNSUPPORTED: ScaasUaStatus = 55;
+/// "UAPqzSinkCreditNeeded": a proving call on a PQZ token with openings over a received note, without its line's deposit record or step-1 credit: nothing proved (pqz-pool L3, owner 2026-12-24: appended, ABI 8 kept).
+pub const SCAAS_UA_ERR_PQZ_SINK_CREDIT_NEEDED: ScaasUaStatus = 56;
 
 /// The most key-data lengths a kind accepts (`icp-principal`: 1 to 29 bytes), the size of `ScaasUaKind.lengths`.
 pub const SCAAS_UA_KIND_LENGTHS_MAX: usize = 29;
@@ -279,6 +281,7 @@ impl From<uw::Error> for Fail {
             E::PqzSealerUnusable => SCAAS_UA_ERR_PQZ_SEALER_UNUSABLE,
             E::PqzOpeningUnsupported => SCAAS_UA_ERR_PQZ_OPENING_UNSUPPORTED,
             E::PqzScopedKeyUnsupported => SCAAS_UA_ERR_PQZ_SCOPED_KEY_UNSUPPORTED,
+            E::PqzSinkCreditNeeded => SCAAS_UA_ERR_PQZ_SINK_CREDIT_NEEDED,
             E::InternalFault => SCAAS_UA_ERR_INTERNAL,
             _ => SCAAS_UA_ERR_INTERNAL, // `#[non_exhaustive]`: a variant added later maps here until it has its status
         };
@@ -485,6 +488,7 @@ fn status_cstr(status: ScaasUaStatus) -> &'static CStr {
         SCAAS_UA_ERR_PQZ_SEALER_UNUSABLE => c"UAPqzSealerUnusable",
         SCAAS_UA_ERR_PQZ_OPENING_UNSUPPORTED => c"UAPqzOpeningUnsupported",
         SCAAS_UA_ERR_PQZ_SCOPED_KEY_UNSUPPORTED => c"UAPqzScopedKeyUnsupported",
+        SCAAS_UA_ERR_PQZ_SINK_CREDIT_NEEDED => c"UAPqzSinkCreditNeeded",
         _ => c"UAStatusUnknown",
     }
 }

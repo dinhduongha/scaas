@@ -224,7 +224,9 @@ appended with ABI 8 kept:
 - 53 `PqzSealerUnusable`: the process's PQZ opening sealer is full or was left broken by a panic; restart the process;
 - 54 `PqzOpeningUnsupported`: a PQZ pool deposit on a token that carries openings, whose step 1 this build does not make;
 - 55 `PqzScopedKeyUnsupported`: a PQZ pool deposit from an `OFFCHAIN` account under a scoped key, whose step 1 this build does
-  not make.
+  not make;
+- 56 `PqzSinkCreditNeeded`: a proving call on a token that carries openings, over a received note, without its line's deposit
+  record or, of a hidden deposit, its step-1 credit; hand them; nothing proved.
 
 A fault of the library itself (a caught panic, a worker or memory fault) is `Internal` (10) in every binding.
 `scaas_ua_features()` returns the build's bits: 0 `wallet`, 1 `pq`, 2 `falcon`, 3 `zether`, 4 `pqz`,
@@ -758,11 +760,14 @@ but the rules both share (the payment KEM record, the published request, a group
   rebuilds the stored ciphertext (`check_auditor_sink`), one "unreadable" answer for everything else. The caller asks only for a
   credit of the auditor epoch its key belongs to: two epochs' auditors can hold equal versions, and the other's good credit
   reads "unreadable".
-- **The reads of a token with openings** (Task 15b's reads; PQP-0020, PQP-0092, PQP-0112's A-2; `facade/pqz_pool/sink.rs`): a
-  received note is accepted, and a kept entry used, only when its label's deposit record is public or its step-1 credit is the
+- **A received note on a token with openings** (Task 15b's reads; PQP-0020, PQP-0092, PQP-0112's A-2 and its Change of
+  2026-12-24; `facade/pqz_pool/sink.rs`): it is accepted by a read, and used by a read or a proving call from its kept entry or
+  its delivery record, only when its label's deposit record is public or its step-1 credit is the
   encryption the note's `seedLeg` makes, the auditor's copy and opening among it. The credits enter as `sinkCredits`
   (`{depositNo, word, code, auditor}`); a deposit whose record or credit was not given is answered in `needs` (`poolScan`,
-  `poolImport`) or as a line waiting on `deposit` (`poolRecover`). `auditor` is the auditor of the entry's epoch, as above.
+  `poolImport`) or as a line waiting on `deposit` (`poolRecover`). A proving call (`poolWithdraw`, `poolWithdrawStepA`,
+  `poolWithdrawHidden`, `poolRagequit`) takes the same rows as `line` (`{depositCount, deposit, sinkCredit}`, in `args.note` or, of
+  the ragequit, beside `opening`): without them `PqzSinkCreditNeeded`, on a failed check `Argument`, no proof. `auditor` is the auditor of the entry's epoch, as above.
   The words of a deposit so named come from pages the caller already holds, never from a read this number chooses: a node asked
   for that one deposit learns which line pays this wallet. A deposit's own delivery handed without its deposit record has no
   words to open against: it is left out and not named.

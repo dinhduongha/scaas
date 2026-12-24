@@ -459,6 +459,9 @@ pub enum Error {
     /// The process's PQZ opening sealer takes no more seeds (its cap of 4,096) or was left broken by a panic: restart the
     /// process. Nothing sealed.
     PqzSealerUnusable,
+    /// A proving call on a PQZ token with openings over a received note, without its line's deposit record or, of a hidden deposit, its
+    /// step-1 credit (PQP-0112): hand them, as the reads' `needs` asks. Nothing proved.
+    PqzSinkCreditNeeded,
     /// A fault of this process that says nothing of the inputs (a worker thread or its context missing; outside the PQZL prover
     /// also memory and a caught panic): no verdict on the inputs, nothing returned. A PQZL prove that runs out of memory or
     /// panics is `Argument` (ARCH-POS-0013: whether it does can depend on what the statement's ciphertext decrypts to).
@@ -524,6 +527,7 @@ impl Error {
             Error::AnonRequestUnverified => "AnonRequestUnverified",
             Error::PqzSeedReused => "PqzSeedReused",
             Error::PqzSealerUnusable => "PqzSealerUnusable",
+            Error::PqzSinkCreditNeeded => "PqzSinkCreditNeeded",
             Error::InternalFault => "InternalFault",
             #[cfg(feature = "app-core")]
             Error::Tree(e) => e.code(),

@@ -26,6 +26,7 @@
 use super::derive::{link_commitment, nullifier, Derived, Elem, Line};
 use super::prove::{encrypt, fresh_salt, PayoutOp, PqzPoolPayoutKeys};
 use super::request::{agreed, key_on_record, PqzPoolToken};
+use super::sink::{line_words, PqzPoolLineWords};
 use super::tree::Trees;
 use super::typed::{sign_ragequit, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};
 use super::withdraw::{
@@ -76,6 +77,8 @@ pub struct PqzPoolRagequitArgs<'a> {
     pub leaf_index: u32,
     pub leaf_count: u64,
     pub opening: PqzPoolOpening<'a>,
+    /// A received note's on a token with openings.
+    pub line: Option<PqzPoolLineWords<'a>>,
     pub to: PqzPoolRagequitTo<'a>,
     pub valid_until_block: u64,
 }
@@ -136,7 +139,8 @@ impl PqzPoolSpend {
     /// leaf count, a payout 1 or 2 not built by the depositor itself, a credit to another UA or to a key off its record, a
     /// cooperative exit whose shown depositor is not the record's; then, once the note is opened, for a note its source does not
     /// open at that leaf, another deposit number, `β` 1 under `LINEAGE`, a value of 0, a cooperative exit whose shown value
-    /// is not the note's, a head of another owner's note (`poolRecover`) but by its own depositor under `CREATOR`; `PqzSetMismatch`; the payout's codes (Task 12); `Rng`, `KeyRevoked`, `InternalFault`.
+    /// is not the note's, a received note whose line fails the payee's check ([`PqzPoolLineWords`]; `PqzSinkCreditNeeded` where it
+    /// was not given), a head of another owner's note (`poolRecover`) but by its own depositor under `CREATOR`; `PqzSetMismatch`; the payout's codes (Task 12); `Rng`, `KeyRevoked`, `InternalFault`.
     /// ```compile_fail,E0599
     /// let _ = scaas_ua::facade::pqz_pool::PqzPoolFull::prove_ragequit;
     /// ```
@@ -166,8 +170,10 @@ impl PqzPoolSpend {
         if credit.as_ref().is_some_and(|s| s.from_ua != self.0.ua) {
             return Err(Error::Argument);
         }
+        let at = (a.leaf_index, a.leaf, a.leaf_count);
+        let line = line_words(t, rules, at, a.line.as_ref())?;
         self.0.leased(|l| {
-            let note = l.note(&h, t, &a.opening, a.leaf_index, credit.as_ref())?;
+            let mut note = l.note(&h, t, &a.opening, a.leaf_index, credit.as_ref())?;
             let shown_value = match &a.to {
                 PqzPoolRagequitTo::Cooperative { value, .. } => *value,
                 _ => note.v,
@@ -188,6 +194,7 @@ impl PqzPoolSpend {
             if h.leaf(note.v, note.beta, &label, &owner.a, &note.rho)? != a.leaf {
                 return Err(Error::Argument);
             }
+            l.held_to_line(t, &h, rules.opening, &mut note, a.leaf_index, line.as_ref())?;
             let nk = (!rules.creator).then_some(&*owner.nk);
             let nf = nullifier(h.set, h.m, &h.pi, a.leaf_index, &note.rho, nk)?;
             let salt = fresh_salt(None)?;

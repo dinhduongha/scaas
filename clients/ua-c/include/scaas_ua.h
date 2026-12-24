@@ -688,6 +688,11 @@ typedef struct {
  */
 #define SCAAS_UA_ERR_PQZ_SCOPED_KEY_UNSUPPORTED 55
 
+/**
+ * "UAPqzSinkCreditNeeded": a proving call on a PQZ token with openings over a received note, without its line's deposit record or step-1 credit: nothing proved (pqz-pool L3, owner 2026-12-24: appended, ABI 8 kept).
+ */
+#define SCAAS_UA_ERR_PQZ_SINK_CREDIT_NEEDED 56
+
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus

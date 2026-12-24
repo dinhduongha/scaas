@@ -152,6 +152,7 @@ impl Spender {
                     salt: self.salt,
                     denomination: V,
                 },
+                line: None,
                 association: None,
             },
             sender,

@@ -14,10 +14,18 @@
 //! The seed comes from an opened delivery and no secret key is applied to a ciphertext (ARCH-POS-0013). The auditor's keys are the
 //! caller's, held to the registry record handed at the version the blob records. **They are those of the auditor of the epoch the
 //! deposit's entry was recorded under:** two auditors can hold equal versions, this check cannot tell them apart, and under the
-//! other's keys an honest credit fails. UNAUDITED.
+//! other's keys an honest credit fails.
+//!
+//! **At a proving call too** (owner 2026-12-24): a kept entry or a delivery record is the source of a note spent only once the scan's
+//! recheck passes again over the words of this read ([`PqzPoolLineWords`]), for every call that opens one (the withdraws, step A, the
+//! ragequit). Words not given are `PqzSinkCreditNeeded`, a check that fails is `Argument`. UNAUDITED.
+use super::derive::Elem;
+use super::kept::{Entry, POOL_ENTRY_REOPENABLE};
+use super::read::{checked, identity, Match, PqzPoolDepositWords, PqzPoolPages, Words};
 use super::request::{key_on_record, PqzPoolToken};
+use super::slot::Leased;
 use super::tree::sink_key;
-use super::withdraw::PqzPoolReaderKey;
+use super::withdraw::{Hash, Note, PqzPoolReaderKey, PqzPoolRules};
 use crate::facade::pqz::sender_amount;
 use crate::pqz3k::{lanes, sink_blob};
 use crate::ua_portable::KEM_PK_LENGTH;
@@ -26,7 +34,7 @@ use pqz_ffi::opening::{self as op, Party, Role};
 use pqz_ffi::pqzl::try_enc_win;
 use pqz_ffi::stmt::PK_BYTES;
 use std::collections::BTreeMap;
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
 type Key = Box<[u8; PK_BYTES]>;
 
@@ -40,6 +48,18 @@ pub struct PqzPoolSinkWords<'a> {
     /// The keys of the auditor of the entry's epoch, at the version the blob records (module doc). Needed when the blob has the
     /// auditor's copy, else not read.
     pub auditor: Option<PqzPoolReaderKey<'a>>,
+}
+
+/// On a token with openings, what a received note's line is held to at a proving call: a scan's rows, of the read the call's roots and
+/// leaf count are of. An own line's note needs none; a token without openings takes none.
+#[derive(Clone, Copy, Debug)]
+pub struct PqzPoolLineWords<'a> {
+    /// `poolDepositCount()`.
+    pub deposit_count: u64,
+    /// The deposit record at the note's `depositNo`, as the reads answer it.
+    pub deposit: (u64, PqzPoolDepositWords),
+    /// A hidden deposit's step-1 credit, by the same number.
+    pub credit: Option<(u64, PqzPoolSinkWords<'a>)>,
 }
 
 struct Auditor {
@@ -169,4 +189,79 @@ pub(super) fn sinks(
         }
     }
     Ok(m)
+}
+
+/// The words `line` beside the leaf `at` (its index, its word, the leaf count), after a scan's public checks, no key used; `None`:
+/// not given. `Argument` on a token without openings.
+pub(super) fn line_words(
+    t: &PqzPoolToken,
+    rules: &PqzPoolRules,
+    at: (u32, Elem, u64),
+    line: Option<&PqzPoolLineWords<'_>>,
+) -> Result<Option<Words>> {
+    let Some(x) = line else {
+        return Ok(None);
+    };
+    if !rules.opening {
+        return Err(Error::Argument);
+    }
+    checked(&PqzPoolPages {
+        token: t,
+        creator: rules.creator,
+        opening: true,
+        reads_agreed: rules.reads_agreed,
+        next_index: Some(at.2),
+        deposit_count: Some(x.deposit_count),
+        delivery_count: 0,
+        first_delivery: 0,
+        deliveries: &[],
+        leaves: &[(at.0, at.1)],
+        deposits: &[x.deposit],
+        sinks: x.credit.as_slice(),
+        versions: &[],
+        kept: &[],
+    })
+    .map(Some)
+}
+
+impl Leased<'_> {
+    /// The note `n` at the leaf `index`, already held to it, held to its line as a scan holds an entry (module doc): on a token with
+    /// openings, a received one. A public deposit's line has no step-1 seed, whatever the delivery sealed.
+    pub(super) fn held_to_line(
+        &self,
+        t: &PqzPoolToken,
+        h: &Hash,
+        opening: bool,
+        n: &mut Note,
+        index: u32,
+        line: Option<&Words>,
+    ) -> Result<()> {
+        if !opening || n.k == 0 {
+            return Ok(());
+        }
+        let w = line.ok_or(Error::PqzSinkCreditNeeded)?;
+        let e = Entry {
+            mark: POOL_ENTRY_REOPENABLE,
+            by_deposit: n.by_deposit,
+            deposit_no: n.deposit_no.into(),
+            leaf_index: index,
+            version: n.version,
+            k: n.k,
+            v: n.v,
+            beta: n.beta,
+            rho: n.rho.clone(),
+            seed_leg: n.seed_leg.clone(),
+            other: false,
+            word: Zeroizing::new([0; 8]),
+        };
+        match w.rebuild(self, t, h, &e, identity(&e))? {
+            Match::At(Some(_)) => {}
+            Match::Needs | Match::Absent => return Err(Error::PqzSinkCreditNeeded),
+            Match::At(None) | Match::Unmatched => return Err(Error::Argument),
+        }
+        if w.deposits.get(&e.deposit_no).is_some_and(|d| d.source == 2) {
+            n.seed_leg = Zeroizing::new([0; 32]);
+        }
+        Ok(())
+    }
 }

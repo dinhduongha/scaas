@@ -120,7 +120,7 @@ pub use request::{
     pqz_key_hash, published_kem_pieces_max, PqzPoolIssueRead, PqzPoolKeyRecord, PqzPoolPayout,
     PqzPoolPublishRead, PqzPoolPublishedStep, PqzPoolToken, PublishedCarry,
 };
-pub use sink::PqzPoolSinkWords;
+pub use sink::{PqzPoolLineWords, PqzPoolSinkWords};
 #[cfg(feature = "vectors")]
 pub use slot::{vectors_pqz_pool_pause_at, PqzPoolUse};
 pub(crate) use slot::{Held, Leased};

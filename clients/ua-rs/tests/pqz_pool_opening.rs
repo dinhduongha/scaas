@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! PQZ pool L3 Task 15b, the reads of a token with openings (PQP-0020, PQP-0092, PQP-0112's A-2; R2-1, R3-1, R4-1, X5-3): the
 //! payee's check of a hidden deposit's step-1 credit with the `seedLeg` its note brings, in `poolScan`, `poolImport`, the kept
-//! entries' recheck and `poolRecover`. The credit is made by the depositor's side of `pqz-ffi` (`tests/support/pool_sink_credit.rs`),
+//! entries' recheck and `poolRecover`, and again at every proving call over a received note (owner 2026-12-24). The credit is made by the depositor's side of `pqz-ffi` (`tests/support/pool_sink_credit.rs`),
 //! the deliveries sealed by the product's payer, the leaves and commitments computed on the test side. UNAUDITED.
 #![cfg(all(feature = "vectors", not(feature = "pqz-set-n2816-kmax65536")))]
 use pqz_ffi::opening::{self as op, Role};
 use pqz_ffi::pool::hash as ph;
 use pqz_ffi::stmt::{DELTA, Q};
+use scaas_ua::facade::pqz_pool::tree::{TreeFollow, TreePath, TreeState, Trees};
 use scaas_ua::facade::pqz_pool::{
-    deposit_lines, pqz_key_hash, vectors_pqz_pool_kem_uses, Elem, MemoId, PqzPoolDeliveryWords,
-    PqzPoolDepositWords, PqzPoolDomain, PqzPoolIdentity, PqzPoolIssueRead, PqzPoolKeyRecord,
-    PqzPoolLineEnd, PqzPoolModes, PqzPoolNote, PqzPoolPages, PqzPoolPublicArgs, PqzPoolReaderKey,
+    deposit_lines, pass_lines, pqz_key_hash, vectors_pqz_pool_kem_uses, vectors_pqz_pool_proves,
+    Elem, MemoId, PqzPoolDeliveryAt, PqzPoolDeliveryWords, PqzPoolDepositWords, PqzPoolDomain,
+    PqzPoolIdentity, PqzPoolIssueRead, PqzPoolKeyRecord, PqzPoolLineEnd, PqzPoolLineWords,
+    PqzPoolModes, PqzPoolNote, PqzPoolNoteSpent, PqzPoolOpening, PqzPoolPages, PqzPoolPass,
+    PqzPoolPassShown, PqzPoolPublicArgs, PqzPoolRagequitArgs, PqzPoolRagequitTo, PqzPoolReaderKey,
     PqzPoolRecoverRead, PqzPoolRecovered, PqzPoolRequest, PqzPoolRequestOrigin, PqzPoolResend,
-    PqzPoolScanned, PqzPoolSinkWords, PqzPoolSpend, PqzPoolToken, PqzPoolWaits,
-    POOL_RECOVER_BLOBS_MAX,
+    PqzPoolRules, PqzPoolScanned, PqzPoolSender, PqzPoolSinkWords, PqzPoolSpend, PqzPoolSpendArgs,
+    PqzPoolToken, PqzPoolWaits, POOL_RECOVER_BLOBS_MAX,
 };
 use scaas_ua::keccak256;
 use scaas_ua::pqz3k::LAYOUT;
@@ -677,4 +680,289 @@ fn bad_credit_words_refused_before_the_key() {
     };
     assert_eq!(o.w.payee.pool_scan(&p).err(), Some(Error::Argument));
     assert_eq!(vectors_pqz_pool_kem_uses(), before, "no key used");
+}
+
+// ------------------------------------------------------------------ the proving calls (owner 2026-12-24)
+
+/// The opening token's rules.
+const RULES: PqzPoolRules = PqzPoolRules {
+    creator: true,
+    association: false,
+    auditor_link: false,
+    withdraw_form: 2,
+    auditor: true,
+    opening: true,
+    key_scope: 2,
+    reads_agreed: true,
+};
+const SENDER: PqzPoolSender = PqzPoolSender {
+    relayer: [0xAB; 20],
+    fee_recipient: [0xCD; 32],
+    valid_until_block: 900,
+};
+
+/// A received note at a proving call: its path at the head, the pool's domain.
+struct Spent {
+    t: PqzPoolToken,
+    domain: PqzPoolDomain,
+    path: TreePath,
+    root: [Elem; 1],
+    count: u64,
+}
+impl O {
+    fn spent(&self, i: u32) -> Spent {
+        let (h, t) = (&self.w.hist, self.w.t());
+        let leaves: Vec<Elem> = h.leaves.values().copied().collect();
+        let run = Trees::new(t.set, t.matrix, &t.chain_uid, &t.token)
+            .leaf_run(&TreeState::empty(), &[&leaves], Some(&TreeFollow::new(i)))
+            .unwrap();
+        Spent {
+            domain: PqzPoolDomain {
+                contract: t.token,
+                chain_id: 22779,
+                chain_uid: t.chain_uid,
+            },
+            path: run.path.unwrap(),
+            root: [run.root],
+            count: h.next_index,
+            t,
+        }
+    }
+    /// The words of the line `no`, its credit `c` under the auditor's keys `aud`.
+    fn line<'a>(
+        &self,
+        no: u64,
+        c: Option<&'a Given>,
+        aud: Option<&'a Auditor>,
+    ) -> PqzPoolLineWords<'a> {
+        PqzPoolLineWords {
+            deposit_count: self.w.hist.deposit_count,
+            deposit: (no, self.w.hist.deposits[&no]),
+            credit: c.map(|c| sink_words(std::slice::from_ref(c), aud)[0]),
+        }
+    }
+    /// The delivery record `d` as its payee hands it to a proving call.
+    fn at(&self, d: &PqzPoolDeliveryWords, s: &Spent) -> PqzPoolDeliveryAt {
+        let own = d.deposit_no != u64::MAX;
+        PqzPoolDeliveryAt {
+            chain_uid: s.t.chain_uid,
+            token: s.t.token,
+            deposit_no: d.deposit_no,
+            kem_version: 1,
+            kem_ct: d.kem_ct.clone(),
+            sealed_note: d.sealed_note.clone(),
+            commitment: own.then(|| self.w.hist.deposits[&d.deposit_no].commitment),
+            leaf: (!own).then_some(s.path.leaf),
+        }
+    }
+}
+impl Spent {
+    fn args<'a>(
+        &'a self,
+        opening: PqzPoolOpening<'a>,
+        line: Option<PqzPoolLineWords<'a>>,
+    ) -> PqzPoolSpendArgs<'a> {
+        PqzPoolSpendArgs {
+            token: &self.t,
+            domain: &self.domain,
+            rules: RULES,
+            note: PqzPoolNoteSpent {
+                path: &self.path,
+                roots: &self.root,
+                leaf_count: self.count,
+                opening,
+                line,
+                association: None,
+            },
+            sender: SENDER,
+            fee: 1,
+            fee_l: 0,
+            pass: None,
+        }
+    }
+}
+
+/// F-1: a received pass and a received deposit, each from its kept entry and from its delivery record, in a withdraw and in a
+/// cooperative exit: proved only with the line's good credit; without its words the refusal has its own name; no proof before.
+#[test]
+fn received_note_proved_only_with_its_credit() {
+    for deposit in [false, true] {
+        let mut o = opening();
+        let no = match deposit {
+            true => o.deposit(AMOUNT, o.c.seed_leg, true),
+            false => o.others(1),
+        };
+        let i = match deposit {
+            true => o.w.hist.deposits[&no].leaf_index,
+            false => o.pass(no, AMOUNT, o.c.seed_leg),
+        };
+        let (other, good) = (o.others(2), given(no, &o.c));
+        let kept = o.scan(&o.w.hist, std::slice::from_ref(&good), &[]).kept;
+        let (s, bad) = (o.spent(i), given(no, &bad_oa(&o.c)));
+        let at = o.at(&o.w.hist.deliveries[0], &s);
+        let needed = Some(Error::PqzSinkCreditNeeded);
+        let elsewhere = (other, good.1, good.2.clone());
+        let aud = Some(&o.aud);
+        let cases = [
+            ("no words", None, needed),
+            ("the record alone", Some(o.line(no, None, None)), needed),
+            (
+                "another deposit's record",
+                Some(o.line(other, None, None)),
+                needed,
+            ),
+            (
+                "a credit under another number",
+                Some(o.line(no, Some(&elsewhere), aud)),
+                needed,
+            ),
+            (
+                "the auditor's opening changed",
+                Some(o.line(no, Some(&bad), aud)),
+                Some(Error::Argument),
+            ),
+            (
+                "the auditor's keys not given",
+                Some(o.line(no, Some(&good), None)),
+                Some(Error::Argument),
+            ),
+            ("control", Some(o.line(no, Some(&good), aud)), None),
+        ];
+        for delivered in [false, true] {
+            let open = || match delivered {
+                true => PqzPoolOpening::Delivered(&at),
+                false => PqzPoolOpening::Kept(&kept[0].entry),
+            };
+            for (what, line, want) in &cases {
+                let what = format!("deposit {deposit}, delivered {delivered}: {what}");
+                let before = vectors_pqz_pool_proves();
+                let a = s.args(open(), *line);
+                let w = o.w.payee.prove_withdraw(&a, [0xEE; 32], 5);
+                assert_eq!(w.err(), *want, "{what}, withdraw");
+                let exit = PqzPoolRagequitArgs {
+                    token: &s.t,
+                    domain: &s.domain,
+                    rules: RULES,
+                    depositor: PAYER_UA,
+                    deposit_no: u32::try_from(no).unwrap(),
+                    leaf: s.path.leaf,
+                    leaf_index: i,
+                    leaf_count: s.count,
+                    opening: open(),
+                    line: *line,
+                    to: PqzPoolRagequitTo::Cooperative {
+                        depositor: PAYER_UA,
+                        value: AMOUNT,
+                    },
+                    valid_until_block: 900,
+                };
+                let q = o.w.payee.prove_ragequit(&exit);
+                assert_eq!(q.err(), *want, "{what}, exit");
+                let proofs = if want.is_none() { 2 } else { 0 };
+                assert_eq!(vectors_pqz_pool_proves(), before + proofs, "{what}");
+            }
+        }
+        // a token without openings takes no such words
+        let mut a = s.args(PqzPoolOpening::Delivered(&at), cases[6].1);
+        a.rules.opening = false;
+        let w = o.w.payee.prove_withdraw(&a, [0xEE; 32], 5);
+        assert_eq!(w.err(), Some(Error::Argument), "no openings");
+    }
+}
+
+/// A public deposit's delivery handed straight to a pass (LA-4's last case): the record alone settles the line, and the seed its
+/// payer sealed there, which would make the line a hidden one, does not stop the pass.
+#[test]
+fn delivered_note_of_a_public_line_passed_without_a_seed() {
+    let mut o = opening();
+    let h = o.w.hist.hash();
+    let p = h.pre(&o.a(), &[21; 8]);
+    let note = PqzPoolNote {
+        v: V,
+        beta: false,
+        rho: [21; 8],
+        deposit_no: u64::MAX,
+        seed_leg: [7; 32],
+    };
+    let (no, i) =
+        o.w.hist
+            .public_deposit(p, V, false, Some(o.sealed(&note, &p)));
+    let (s, q) = (o.spent(i), o.w.request(1, 4));
+    let at = o.at(&o.w.hist.deliveries[0], &s);
+    let shown = PqzPoolPassShown {
+        payee: q.terms(),
+        change: V - 6,
+        lines: pass_lines(true, false),
+    };
+    let run = |line| {
+        let mut a = s.args(PqzPoolOpening::Delivered(&at), line);
+        a.pass = Some(PqzPoolPass {
+            request: &q.1,
+            hidden_line: false,
+            shown: &shown,
+        });
+        o.w.payee.prove_withdraw(&a, [0xEE; 32], 5)
+    };
+    assert_eq!(run(None).err(), Some(Error::PqzSinkCreditNeeded));
+    let b = run(Some(o.line(no, None, None))).unwrap();
+    let d = &b.op["delivery"];
+    let next = PqzPoolDeliveryAt {
+        deposit_no: u64::MAX,
+        kem_ct: history_hex(&d["kemCt"]),
+        sealed_note: history_hex(&d["sealedNote"]),
+        commitment: None,
+        leaf: Some(history_digest(&b.op["changeLeaf"])),
+        ..at.clone()
+    };
+    let n = o.w.payee.vectors_open_delivery(&next).unwrap();
+    assert_eq!((n.v, n.beta), (V - 6, true));
+}
+
+/// The line's words through the command door (`note.line`, `poolRagequit`'s `line`).
+#[test]
+fn line_handed_through_the_door() {
+    use scaas_ua::facade::pqz_pool::PqzPoolHandles;
+    let mut o = opening();
+    let no = o.others(1);
+    let i = o.pass(no, AMOUNT, o.c.seed_leg);
+    let g = given(no, &o.c);
+    let kept = o.scan(&o.w.hist, std::slice::from_ref(&g), &[]).kept;
+    let (s, rec, r) = (o.spent(i), &o.w.hist.deposits[&no], &o.aud.record);
+    let x = |b: &[u8]| format!("0x{}", hex::encode(b));
+    let el = |e: &Elem| x(&e.map(u64::to_be_bytes).concat());
+    let token = json!({"chainUid": x(&s.t.chain_uid), "token": x(&s.t.token), "set": pqz_ffi::stmt::SET,
+        "hashMatrix": 0, "poolPsid": x(&s.t.pool_psid)});
+    let domain =
+        json!({"contract": x(&s.t.token), "chainId": 22779, "chainUid": x(&s.t.chain_uid)});
+    let rules = json!({"creator": true, "association": false, "auditorLink": false, "withdrawForm": 2,
+        "auditor": true, "opening": true, "keyScope": 2, "readsAgreed": true});
+    let line = json!({"depositCount": o.w.hist.deposit_count,
+        "deposit": {"depositNo": no, "commitment": el(&rec.commitment), "leafIndex": rec.leaf_index,
+            "source": rec.source, "status": rec.status},
+        "sinkCredit": {"depositNo": no, "word": x(&g.1), "code": x(&g.2), "auditor": {"ua": x(&AUD),
+            "pqzKey": x(&o.aud.pk), "openKem": x(&o.aud.kem), "record": {"scope": 2, "version": r.version,
+            "pqzKeyHash": x(&r.pqz_key_hash), "openKemHash": x(&r.open_kem_hash)}}}});
+    let mut spend = json!({"recipient": x(&[0xEE; 32]), "amount": 5, "args": {"token": token, "domain": domain,
+        "rules": rules, "fee": 1, "feeL": 0,
+        "sender": {"relayer": x(&[0xAB; 20]), "feeRecipient": x(&[0xCD; 32]), "validUntilBlock": 900},
+        "note": {"path": {"index": i, "leaf": el(&s.path.leaf),
+            "siblings": s.path.siblings.iter().map(el).collect::<Vec<_>>()},
+            "roots": [el(&s.root[0])], "leafCount": s.count, "opening": {"kept": kept[0].entry}}}});
+    let mut exit = json!({"token": token, "domain": domain, "rules": rules, "depositor": x(&PAYER_UA),
+        "depositNo": no, "leaf": el(&s.path.leaf), "leafIndex": i, "leafCount": s.count,
+        "opening": {"kept": kept[0].entry}, "validUntilBlock": 900,
+        "to": {"cooperative": {"depositor": x(&PAYER_UA), "value": AMOUNT}}});
+    let call = |name: &str, b: &Value| {
+        let none = PqzPoolHandles::default();
+        o.w.payee
+            .pool_call(name, b.to_string().as_bytes(), &none)
+            .err()
+    };
+    let needed = Some(Error::PqzSinkCreditNeeded);
+    assert_eq!(call("poolWithdraw", &spend), needed);
+    assert_eq!(call("poolRagequit", &exit), needed);
+    spend["args"]["note"]["line"] = line.clone();
+    exit["line"] = line;
+    assert_eq!(call("poolWithdraw", &spend), None);
+    assert_eq!(call("poolRagequit", &exit), None);
 }

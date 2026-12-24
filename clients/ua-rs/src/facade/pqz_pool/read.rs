@@ -247,7 +247,7 @@ pub(super) fn records_ok(deliveries: &[PqzPoolDeliveryWords]) -> Result<()> {
 }
 
 /// Every public check, no key used (module doc).
-fn checked(p: &PqzPoolPages<'_>) -> Result<Words> {
+pub(super) fn checked(p: &PqzPoolPages<'_>) -> Result<Words> {
     let n = POOL_SCAN_MAX;
     if p.kept.len() > n || p.kept.iter().any(|s| s.len() != POOL_ENTRY_LEN) {
         return Err(Error::Argument);

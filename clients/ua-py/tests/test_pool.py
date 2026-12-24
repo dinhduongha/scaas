@@ -177,9 +177,10 @@ class WalletPool(PoolRows):
             "UAPqzSealerUnusable",
             "UAPqzOpeningUnsupported",
             "UAPqzScopedKeyUnsupported",
+            "UAPqzSinkCreditNeeded",
         ]
-        self.assertEqual([W.status_name(s) for s in range(44, 56)], names)
-        self.assertEqual(W.status_name(56), "UAStatusUnknown")
+        self.assertEqual([W.status_name(s) for s in range(44, 57)], names)
+        self.assertEqual(W.status_name(57), "UAStatusUnknown")
 
     def test_binding_refuses_the_test_only_library(self):
         V()
