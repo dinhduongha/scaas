@@ -204,6 +204,8 @@ alloy::sol! {
         uint32 auditorEpoch;
         bytes32 auditorUA;
         address other;
+        bool pool;
+        bool feeShared;
     }
 
     /// The taxed payment's views (PTX-0031, PTX-0034), on the kinds 12 and 13 only.

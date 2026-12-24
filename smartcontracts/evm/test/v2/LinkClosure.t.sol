@@ -41,6 +41,7 @@ import {UARegistryPayLib} from "../../src/ua/UARegistryPayLib.sol";
 import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
 import {ConfTaxLib} from "../../src/regulated/ConfTaxLib.sol";
 import {PqzTaxLib} from "../../src/pqz/PqzTaxLib.sol";
+import {PqzPoolTaxLib} from "../../src/pqz/pool/PqzPoolTaxLib.sol";
 import {ZetherPoolKeys} from "../../src/zether/pool/keys/ZetherPoolKeys.sol";
 import {ZetherPoolKeysPart0} from "../../src/zether/pool/keys/ZetherPoolKeysPart0.sol";
 import {ZetherPoolKeysPart1} from "../../src/zether/pool/keys/ZetherPoolKeysPart1.sol";
@@ -92,6 +93,7 @@ contract LinkClosureTest is Test {
         "RegulatedLib",
         "ConfTaxLib",
         "PqzTaxLib",
+        "PqzPoolTaxLib",
         "ZetherPoolKeys",
         "ZetherPoolKeysPart0",
         "ZetherPoolKeysPart1",
@@ -130,6 +132,7 @@ contract LinkClosureTest is Test {
         if (h == keccak256("RegulatedLib")) return address(RegulatedLib);
         if (h == keccak256("ConfTaxLib")) return address(ConfTaxLib);
         if (h == keccak256("PqzTaxLib")) return address(PqzTaxLib);
+        if (h == keccak256("PqzPoolTaxLib")) return address(PqzPoolTaxLib);
         if (h == keccak256("ZetherPoolKeys")) return address(ZetherPoolKeys);
         if (h == keccak256("ZetherPoolKeysPart0")) return address(ZetherPoolKeysPart0);
         if (h == keccak256("ZetherPoolKeysPart1")) return address(ZetherPoolKeysPart1);
@@ -499,7 +502,8 @@ contract LinkClosureTest is Test {
     /// compiled in; the split by flow, controller call 32: new, 1; `ZetherPoolLib` stays 7, its deposits insert by the
     /// same site) and in `PqzStateLib` (exactly 1, -> `PqzPoolInitLib.resolve`, the pool's resolution at `initialize`, its
     /// link reference; pqz-pool L2 Task 6: 0 -> 1) and in `PqzPoolDepositLib` (exactly 1, -> `PqzPoolStmtLib.noteIn`, step 2's
-    /// statement, its link reference; pqz-pool L2 Task 11: 0 -> 1).
+    /// statement, its link reference; pqz-pool L2 Task 11: 0 -> 1) and in `PqzPoolTaxLib` (exactly 2, -> `ConfTaxLib`'s
+    /// `requireLive` and `requireTerms`, its link reference; pqz-tax PC4).
     function test_libraryOpcodes() public view {
         for (uint256 n; n < names.length; ++n) {
             string memory name = names[n];
@@ -518,6 +522,7 @@ contract LinkClosureTest is Test {
                 ? 7
                 : h == keccak256("MtxPipelineLib") || h == keccak256("ZetherWrappedLib")
                     || h == keccak256("PqzWrappedLib") || h == keccak256("WrappedLib") || h == keccak256("RegulatedLib")
+                    || h == keccak256("PqzPoolTaxLib")
                     ? 2
                     : h == keccak256("UARegistryAuxLib") || h == keccak256("UARegistryRegLib")
                         || h == keccak256("ZetherPoolKeys") || h == keccak256("UARegistryPayLib")

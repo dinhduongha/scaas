@@ -4028,6 +4028,7 @@ mod v {
         let k =
             key_of(&pqz_file("statement_transfer.json")["rows"][0]["objects"]["pk_f"]["keygen"]);
         let (mut n, mut built) = ((0, 0, 0), 0);
+        let mut credit = vec![]; // any token's credit: a taxed token's script has the public deposit alone
         for tk in e["tokens"].as_array().unwrap() {
             let name = tk["variant"].as_str().unwrap();
             let f = fx["tokens"].as_array().unwrap();
@@ -4116,6 +4117,9 @@ mod v {
                 assert_eq!(note_in["leaf"], a["leaf"], "{name}");
                 n.1 += 1;
             }
+            if let Some(x) = credits.first() {
+                credit.clone_from(&x.1);
+            }
             for r in all.iter().filter(|r| r["entry"] == "mtxPoolDepositPublic") {
                 let a = &r["args"];
                 let (no, d) = (
@@ -4130,7 +4134,7 @@ mod v {
                     creator,
                     no as u32,
                     1,
-                    &credits[0].1,
+                    &credit,
                     (d, a["passed"] == 1, &p),
                 )
                 .unwrap();
@@ -4142,8 +4146,11 @@ mod v {
                 n.2 += 1;
             }
         }
+        // the taxed tokens (`…-TAX`, `…-TAX-FEE`, `…-TAX-FEE2`) have no hidden deposit
         let precompile = fx["tokens"].as_array().unwrap().iter();
-        let precompile = precompile.filter(|f| f["verifyMode"] == 0).count();
+        let precompile = precompile
+            .filter(|f| f["verifyMode"] == 0 && !f["variant"].as_str().unwrap().contains("-TAX"))
+            .count();
         assert!(n.0 >= 16 && n.1 == n.0 && n.2 >= 16, "{n:?}");
         assert!(built >= precompile && precompile >= 12, "{built} of {n:?}");
     }

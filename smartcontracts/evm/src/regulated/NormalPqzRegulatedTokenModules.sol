@@ -14,6 +14,7 @@ import "../metatx/MtxPipelineLib.sol";
 import "../pqz/IPqzTaxedPayment.sol";
 import "../pqz/IPqzToken.sol";
 import "../pqz/PqzSet.sol";
+import "../pqz/pool/IPqzPoolTax.sol";
 import "../pqz/pool/PqzPoolHashMds.sol";
 import "../pqz/pool/PqzPoolHashP2.sol";
 import "../pqz/pool/PqzPoolTypes.sol";
@@ -1590,5 +1591,27 @@ contract NormalPqzRegulatedTokenO is NormalPqzRegulatedTokenCore {
         returns (PqzPoolSpendRecord[] memory _p0, uint64 _p1)
     {
         return _poolSpendsBody(from, count);
+    }
+
+    function mtxPoolPayWithTax(
+        PqzPoolPayWithTax calldata b,
+        PqzPoolTaxOutput calldata out,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolPayWithTaxBody(b, out, proof, pqzVerdict);
+    }
+
+    function poolPayWithTaxStatement(PqzPoolPayWithTax calldata b, PqzPoolTaxOutput calldata out)
+        external
+        view
+        onlyDelegated
+        returns (bytes memory _p0)
+    {
+        return _poolPayWithTaxStatementBody(b, out);
+    }
+
+    function poolTaxPsid() external view onlyDelegated returns (bytes32 _p0) {
+        return _poolTaxPsidBody();
     }
 }
