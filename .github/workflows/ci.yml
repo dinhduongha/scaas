@@ -28,8 +28,8 @@
 #                  (REST over the via-IR faces); anvil, deploy.sh evm on it
 #                  (matrix.sh local's environment, TX_GAS_CAP=16777216), wraplimits.sh with WRAPLIMITS_PHASES=setup (kinds 1, 5, 13)
 #   pqz-pool-gas-write (manual, input pool_gas_write only): per PQZ set with a pool, POOL_GAS_WRITE=true SDK_GAS_WRITE=true:
-#                  script/pqz/rest-release.sh <set>; script/pqz/at-set.sh <set> test --match-path
-#                  'test/pqz/pool/{PqzPoolGas,PqzPoolRelease,PqzPoolRest,PqzVerifierWide}.t.sol' --threads 1; the lane's pin files are the
+#                  script/pqz/rest-release.sh <set>; one forge run per test of test/pqz/pool/{PqzPoolGas,PqzPoolRelease,PqzPoolRest,
+#                  PqzVerifierWide}.t.sol in the lane; then script/pqz/at-set.sh <set> test on the four, writing nothing; the pin files are the
 #                  artifact pqz-pool-gas-<set>. Alone: gh workflow run ci.yml --ref <branch> -f pool_gas_write=true -f full=auto -f base=origin/<branch>
 #   contract-<family>: smartcontracts/scripts/test.sh <family> (unit and in-process tests; localnet e2e stays local), toolchains as local:
 #   contract-soroban:  test.sh soroban (cargo test)
@@ -551,9 +551,10 @@ jobs:
   # Manual only (input pool_gas_write): the pool's gas pins as measured, every figure in one run. A pin test stops at its
   # first stale pin, so contract-evm names a few of many. Three cells: n2816-kmax65536 has no pool, so no pin file. In the
   # set's lane POOL_GAS_WRITE writes test/vectors/pqz-pool-gas/<set>.json; SDK_GAS_WRITE, at the design set, the pool's rows
-  # of test/vectors/sdk_gas/ too, whose first stale pin would stop the same tests. --threads 1: the writers read, modify and
-  # write one file (side by side they lose rows). rest-release.sh first: PqzPoolRest reads the via-IR figure it writes. A
-  # failed test leaves its rows old, so the job is red; the files are uploaded all the same.
+  # of test/vectors/sdk_gas/ too, whose first stale pin would stop the same tests. One forge run per test: the writers read,
+  # modify and write one file, and forge overlaps tests even under --threads 1 (run 51531661927 lost whole tests' rows).
+  # rest-release.sh first: PqzPoolRest reads the via-IR figure it writes. The last run writes nothing and holds every pin: a
+  # row not written is red; the files are uploaded all the same.
   pqz-pool-gas-write:
     name: pqz-pool-gas-write (${{ matrix.set }})
     if: inputs.pool_gas_write
@@ -591,9 +592,12 @@ jobs:
           }
           script/pqz/rest-release.sh "$SET" || rc=1
           keep
-          script/pqz/at-set.sh "$SET" test --threads 1 \
-            --match-path 'test/pqz/pool/{PqzPoolGas,PqzPoolRelease,PqzPoolRest,PqzVerifierWide}.t.sol' || rc=1
+          P='test/pqz/pool/{PqzPoolGas,PqzPoolRelease,PqzPoolRest,PqzVerifierWide}.t.sol'
+          TESTS=$(eval cat "$P" | grep -oE 'function test_\w+' | cut -d' ' -f2)
+          script/pqz/at-set.sh "$SET" run sh -c \
+            'p=$1; shift; for t; do forge test --match-path "$p" --match-test "^$t\(" || :; done' _ "$P" $TESTS
           keep
+          POOL_GAS_WRITE=false SDK_GAS_WRITE=false script/pqz/at-set.sh "$SET" test --match-path "$P" || rc=1
           git --no-pager diff -U0 -- test/vectors # old -> new
           mkdir -p "$RUNNER_TEMP/pool-gas"
           { echo "test/vectors/pqz-pool-gas/$SET.json"; git diff --name-only --relative -- test/vectors; } | sort -u |
