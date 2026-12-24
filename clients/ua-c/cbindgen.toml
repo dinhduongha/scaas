@@ -22,7 +22,7 @@ header = """
 // - Handles (ScaasUaWallet, ScaasUaKey, ScaasUaKemKey, ScaasUaLinkSession, ScaasUaSeedBackup, ScaasUaZetherKey) are the only Rust
 //   allocations that cross the ABI. The caller frees each handle it received exactly once with its _free; _free(NULL) is a no-op; _free zeroizes
 //   what the handle holds. There is no reference count: use after free, a double free, or freeing a handle while a call on it
-//   runs is undefined.
+//   runs is undefined. A handle of another class than the call takes is SCAAS_UA_ERR_ARGUMENT, nothing read through it.
 // - Every call may run on any thread, and a handle may be used from any thread concurrently; the last-error detail is per thread.
 // - Wallet and child handles: a key, KEM, session or facade (Zether) handle refers to its wallet's secret store, not into the
 //   wallet handle.
@@ -40,4 +40,4 @@ header = """
 
 [export]
 # the test-only door (feature `vectors`, zether-pool L3 controller call 25d): never in the shipped header
-exclude = ["scaas_ua_vectors_pool_call"]
+exclude = ["scaas_ua_vectors_pool_call", "scaas_ua_vectors_pqz_pool_call"]

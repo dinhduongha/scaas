@@ -1,0 +1,243 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+// The PQZ pool's builders, both digests and PQP-0114's display check in pure Dart (PQP-0115's Change of 2026-12-14; pqz-pool
+// L3 Task 23b), apart from the Zether pool's: the structs of PQP-0109, step 1's `PqzAuth` and its relayed envelope,
+// `UAPqzPoolExclude` and `PqzPoolCustody` (role 1 with `PqzPoolCustodyDeposit`), each from named fields, byte-equal to
+// clientkeys' rows and to ua-rs's `facade::pqz_pool`. The two payment records are `poolPaymentKemRecord` and
+// `poolPaymentRequestRecord` (family 2). A part of pool.dart for its EIP-712 encoder only: no secret, no signature, no proof,
+// no reading call (ua-dart-frb's, Rust). Not here: a `PqzPoolDigest`'s lanes are not held to the set's q and the
+// `PqzVerifyRequest` (PQP-0113) has no builder: ua-rs refuses the first and builds the second. UNAUDITED.
+part of 'pool.dart';
+
+const _pqzEnvelope =
+    'uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient';
+
+/// PQP-0109's structs, the two router and relayer envelopes, `PqzAuth` and the custody record's.
+const _pqzStructs = <String, String>{
+  'PqzPoolDigest': 'uint256 w0,uint256 w1',
+  'PqzPoolDelivery': 'uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo',
+  'PqzOpening': 'bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed',
+  'PqzTransferArgs':
+      'uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 toUA,'
+      'bytes32 beneficiaryUA,bytes16 salt,bytes32 ownTag,bytes u,bytes vTo,bytes vFrom,bytes vAuditor,bytes uFrom,'
+      'bytes sealedMemo,PqzOpening openingTo,PqzOpening openingAuditor',
+  'PqzAuth':
+      'uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,'
+      'bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,'
+      'uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,'
+      'bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash',
+  'UAPqzPoolDepositHidden':
+      'bytes32 from,PqzTransferArgs args,PqzPoolDigest commitment,PqzPoolDelivery delivery,bytes proof,bytes accHint,'
+      '$_pqzEnvelope',
+  'PqzPoolPublicDeposit':
+      'bytes32 chainUid,address token,bytes32 depositor,uint64 denomination,uint8 passed,PqzPoolDigest precommitment,'
+      'bytes16 salt,PqzPoolDelivery delivery,uint256 batch,uint256 nonce,uint64 validUntilBlock',
+  'PqzPoolRagequit':
+      'bytes32 chainUid,address token,bytes32 depositor,uint64 depositNo,uint32 leafIndex,PqzPoolDigest nullifier,'
+      'uint8 payout,uint64 amount,uint64 keyVersion,bytes16 salt,bytes32 openingsHash,uint64 validUntilBlock',
+  'PqzPoolRagequitAuth': 'PqzPoolRagequit op,bytes32 proofHash',
+  'PqzPoolAspRoot':
+      'bytes32 chainUid,address token,PqzPoolDigest root,uint256 batch,uint256 nonce,uint64 validUntilBlock',
+  'PqzPoolNoteIn': 'bytes32 chainUid,address token,uint64 depositNo,PqzPoolDigest leaf,uint64 validUntilBlock',
+  'PqzPoolWithdraw':
+      'bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest aspRoot,PqzPoolDigest nullifier,'
+      'PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,uint64 amount,address relayer,'
+      'uint64 fee,bytes32 feeRecipient,PqzPoolDelivery delivery,PqzPoolDigest linkCommit,uint64 feeL,'
+      'uint64 validUntilBlock',
+  'PqzPoolWithdrawHidden':
+      'bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,'
+      'PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,uint64 recipientKeyVersion,address relayer,uint64 fee,'
+      'bytes32 feeRecipient,bytes32 openingsHash,PqzPoolDelivery delivery,uint64 validUntilBlock',
+  'PqzPoolWithdrawStepA':
+      'bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest aspRoot,PqzPoolDigest nullifier,'
+      'PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,PqzPoolDigest cw,bytes8 wMemo,'
+      'address relayer,uint64 fee,bytes32 feeRecipient,uint64 feeB,PqzPoolDelivery delivery,PqzPoolDigest linkCommit,'
+      'uint64 feeL,uint64 validUntilBlock',
+  'PqzPoolWithdrawStepB':
+      'bytes32 chainUid,address token,PqzPoolDigest nullifier,uint64 recipientKeyVersion,bytes32 openingsHash,'
+      'address relayer,bytes32 feeRecipient,uint64 validUntilBlock',
+  'PqzPoolLinkOpen':
+      'bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes32 linkHash,address relayer,bytes32 feeRecipient,'
+      'uint64 validUntilBlock',
+  'PqzPoolCustody': 'bytes32 msig,bytes32 member,uint8 role,bytes32 recordDigest',
+  'PqzPoolCustodyDeposit':
+      'bytes32 depositDigest,bytes32 recipient,uint64 kemVersion,bytes32 kemPkHash,uint32 k,bytes aK',
+  'UAPqzPoolExclude':
+      'bytes32 from,address target,uint64 depositNo,bytes32 ref,PqzPoolDigest[] path,bytes32 chainUid,$_pqzEnvelope',
+};
+
+/// `keccak256("scaas.ua.purpose.pqz-pool.v1")`: the pool's own structs and its custody attestation.
+final Uint8List pqzPoolPurpose = _k([_utf8('scaas.ua.purpose.pqz-pool.v1')]);
+
+/// PQP-0020's tag, folded into step 1's `memoHash`.
+final _pqzDepositTag = _k([_utf8('SCAAS-PQZ-POOL-DEPOSIT-V1')]);
+
+/// The EIP-712 `encodeType` of a PQZ pool struct, its envelopes', `PqzAuth`'s or the custody record's; `UAArgument` for
+/// another name.
+String pqzPoolTypeString(String name) => _pqzStructs.containsKey(name) ? _encodeType(name) : throw _arg(name);
+
+/// A PQZ token's salted domain `("SCaaS PqzToken", "1", chainId, contract, chainUid)`.
+Uint8List _pqzSep(PoolDomain d) => _salted('SCaaS PqzToken', d.contract, d.chainId, d.chainUid);
+
+PoolTyped _pqzSigned(PoolDomain d, String ty, Map m, Uint8List purpose) {
+  final sh = _hashStruct(ty, m);
+  return PoolTyped._(
+    signedType: ty,
+    signed: m,
+    structHash: sh,
+    signedDigest: _digest(_pqzSep(d), sh),
+    purpose: purpose,
+    token: d.contract,
+  );
+}
+
+/// The struct [ty]'s fields with `chainUid` and `token` from the domain; every other field given by its name.
+Map _pqzOf(PoolDomain d, String ty, Map fields) {
+  final names = [for (final (_, n) in _fields(ty)) n]..removeWhere((n) => n == 'chainUid' || n == 'token');
+  return {..._withChainUid(d, _named(fields, names), names), 'token': _hex(d.contract)};
+}
+
+/// An unbound `relayer` / `feeRecipient` (mode bit 0 / 1 clear) zeroed, as `MetaTxLib.canon`.
+Map _canon(Map message) {
+  final m = Map.of(message), mode = _uint(m['mode'], 32).toInt();
+  if (mode & 1 == 0) m['relayer'] = '0x${'00' * 20}';
+  if (mode & 2 == 0) m['feeRecipient'] = '0x${'00' * 20}';
+  return m;
+}
+
+/// `ctx` of an unsigned struct (`PqzPoolNoteIn`, `PqzPoolWithdraw`, `PqzPoolWithdrawHidden`, `PqzPoolWithdrawStepA`,
+/// `PqzPoolWithdrawStepB`, `PqzPoolLinkOpen`, and `PqzPoolRagequit`, the proof's half of a ragequit): its struct hash, which its
+/// proof binds; [fields] all but `chainUid` and `token`. `openingsHash` and `linkHash` are fields of the struct, which the
+/// token recomputes. `UAArgument` for another struct.
+Uint8List pqzPoolCtx(PoolDomain d, String struct, Map fields) {
+  if (!const {
+    'PqzPoolNoteIn',
+    'PqzPoolWithdraw',
+    'PqzPoolWithdrawHidden',
+    'PqzPoolWithdrawStepA',
+    'PqzPoolWithdrawStepB',
+    'PqzPoolLinkOpen',
+    'PqzPoolRagequit',
+  }.contains(struct)) {
+    throw _arg(struct);
+  }
+  return _hashStruct(struct, _pqzOf(d, struct, fields));
+}
+
+/// PQP-0020: step 1's `memoHash`, op 1's own folded with the note's commitment and the delivery's bytes.
+Uint8List _pqzFold(Object? opMemoHash, Object? commitment, Object? delivery) => _k([
+  _sized(opMemoHash, 32),
+  _pqzDepositTag,
+  ..._abiWords('PqzPoolDigest', commitment),
+  _k(_deliveryAbi(delivery, 'PqzPoolDelivery')),
+]);
+
+/// Step 1 of a hidden deposit: op 1's `PqzAuth` to the pool, `{auth, opMemoHash, commitment, delivery}`; `auth` its fields but
+/// `op` (1), the domain's `chainId`, `token` and `chainUid`, and `memoHash`, built here ([_pqzFold]).
+PoolTyped pqzPoolTypedStep1(PoolDomain d, Map fields) {
+  const own = {'op', 'chainId', 'token', 'chainUid', 'memoHash'};
+  final f = _named(fields, const ['auth', 'opMemoHash', 'commitment', 'delivery']);
+  final auth = _named(f['auth'], _fields('PqzAuth').map((x) => x.$2).where((n) => !own.contains(n)));
+  final m = {
+    ...auth,
+    'op': 1,
+    'chainId': '${d.chainId}',
+    'token': _hex(d.contract),
+    'chainUid': _hex(d.chainUid),
+    'memoHash': _hex(_pqzFold(f['opMemoHash'], f['commitment'], f['delivery'])),
+  };
+  return _pqzSigned(d, 'PqzAuth', m, purposeTag('zether-auth'));
+}
+
+/// Step 1's relayed envelope `UAPqzPoolDepositHidden`, every field by name ([_canon]'s zeroes); purpose `metatx`.
+PoolTyped pqzPoolTypedEnvelope(PoolDomain d, Map message) =>
+    _pqzSigned(d, 'UAPqzPoolDepositHidden', _canon(_strict(message, 'UAPqzPoolDepositHidden')), purposeTag('metatx'));
+
+/// The public deposit `PqzPoolPublicDeposit`, its fields but `chainUid` and `token`.
+PoolTyped pqzPoolTypedPublicDeposit(PoolDomain d, Map fields) =>
+    _pqzSigned(d, 'PqzPoolPublicDeposit', _pqzOf(d, 'PqzPoolPublicDeposit', fields), pqzPoolPurpose);
+
+/// The ragequit `PqzPoolRagequitAuth`, `{op, proof}`: `op` the `PqzPoolRagequit` fields but `chainUid` and `token`, the
+/// proof's hash built from its bytes (none: `UAArgument`).
+PoolTyped pqzPoolTypedRagequit(PoolDomain d, Map fields) {
+  final f = _named(fields, const ['op', 'proof']), op = f['op'], proof = _bytes(f['proof']);
+  if (op is! Map || proof.isEmpty) throw _arg('op, proof');
+  final m = {
+    'op': _pqzOf(d, 'PqzPoolRagequit', op),
+    'proofHash': _hex(_k([proof])),
+  };
+  return _pqzSigned(d, 'PqzPoolRagequitAuth', m, pqzPoolPurpose);
+}
+
+/// An ASP root `PqzPoolAspRoot`, `{root, batch, nonce, validUntilBlock}`, signed by the pool's `aspUA`.
+PoolTyped pqzPoolTypedAspRoot(PoolDomain d, Map fields) =>
+    _pqzSigned(d, 'PqzPoolAspRoot', _pqzOf(d, 'PqzPoolAspRoot', fields), pqzPoolPurpose);
+
+/// CTR-GOV-0034: the router's `UAPqzPoolExclude` in the router's salted domain, every field by name ([_canon]'s zeroes);
+/// purpose `metatx`.
+PoolTyped pqzPoolTypedExclude(Uint8List router, BigInt chainId, Uint8List chainUid, Map message) {
+  final m = _canon(_strict(message, 'UAPqzPoolExclude')), sh = _hashStruct('UAPqzPoolExclude', m);
+  final sep = _salted('SCaaS GovernanceRouter', _sized(_hex(router), 20), chainId, _sized(_hex(chainUid), 32));
+  return PoolTyped._(
+    signedType: 'UAPqzPoolExclude',
+    signed: m,
+    structHash: sh,
+    signedDigest: _digest(sep, sh),
+    purpose: purposeTag('metatx'),
+  );
+}
+
+/// PQP-0112's custody attestation `PqzPoolCustody{msig, member, role, recordDigest}` in the portable domain, for roles 2 and
+/// 3: over [record], the payment KEM record or the published request built above, never a digest from the caller.
+/// `UAArgument` for another record.
+PoolTyped pqzPoolTypedCustody(Uint8List msig, Uint8List member, PoolTyped record) {
+  final role = switch (record.signedType) {
+    'UAPaymentKemRecord' => 2,
+    'UAPaymentRequestRecord' => 3,
+    _ => throw _arg('not a payment record'),
+  };
+  return _pqzCustody(msig, member, role, record.signedDigest!);
+}
+
+PoolTyped _pqzCustody(Uint8List msig, Uint8List member, int role, Uint8List recordDigest, {Map? record}) => _portable(
+  'PqzPoolCustody',
+  {'msig': _hex(msig), 'member': _hex(member), 'role': role, 'recordDigest': _hex(recordDigest)},
+  pqzPoolPurpose,
+  record: record,
+);
+
+const _pqzNoPayee = {'recipient': _zero32, 'kemVersion': 0, 'kemPkHash': _zero32, 'k': 0, 'aK': '0x'};
+const _zero32 = '0x0000000000000000000000000000000000000000000000000000000000000000';
+
+/// Role 1's custody attestation: `recordDigest` the struct hash of `PqzPoolCustodyDeposit` over [deposit]'s signed digest
+/// (step 1's `PqzAuth` or the public deposit, built above) and [payee]'s five terms `{recipient, kemVersion, kemPkHash, k,
+/// aK}` (`aK` 64 bytes), or `null` for a self-deposit. `UAArgument` for another struct than a deposit.
+PoolTyped pqzPoolTypedCustodyDeposit(Uint8List msig, Uint8List member, PoolTyped deposit, Map? payee) {
+  if (deposit.signedType != 'PqzPoolPublicDeposit' && deposit.signedType != 'PqzAuth') throw _arg('not a deposit');
+  final p = payee == null ? _pqzNoPayee : _named(payee, _payeeNames);
+  if (payee != null) _sized(p['aK'], 64);
+  final record = {'depositDigest': _hex(deposit.signedDigest!), ...p};
+  return _pqzCustody(msig, member, 1, _hashStruct('PqzPoolCustodyDeposit', record), record: record);
+}
+
+// --- PQP-0114: what is shown before each signature ---
+
+/// PQP-0114's display check for the row [row] of its table: `hiddenDeposit` (step 1's `PqzAuth`), `hiddenDepositEnvelope`,
+/// `publicDeposit`, `ragequit`, `aspRoot`, `exclusion`, `custody` (role 1 with `payee`), and the payment records'
+/// `paymentKemVersion`, `groupPaymentKemVersion` and `publishedRequest`, as [poolShown]'s (a registration's entries:
+/// [poolShownRegistration]). Every shown term equal to the struct's: the digest to sign; any term differing, missing or
+/// extra: `UAArgument` and no digest. The verifier request's and the view key export's rows are ua-dart-frb's.
+PoolShown pqzPoolShown(String row, PoolTyped t, Object? shown) => _shown(shown, (s) {
+  const structs = {
+    'hiddenDeposit': 'PqzAuth',
+    'hiddenDepositEnvelope': 'UAPqzPoolDepositHidden',
+    'publicDeposit': 'PqzPoolPublicDeposit',
+    'ragequit': 'PqzPoolRagequitAuth',
+    'aspRoot': 'PqzPoolAspRoot',
+    'exclusion': 'UAPqzPoolExclude',
+  };
+  return switch (row) {
+    'custody' => t.signedType == 'PqzPoolCustody' && _custodyShown(t, s, 'PqzPoolCustodyDeposit', _pqzNoPayee),
+    'paymentKemVersion' || 'groupPaymentKemVersion' || 'publishedRequest' => _check(row, t, s),
+    _ => t.signedType == structs[row] && _only(s, const ['fields']) && _fieldsShown(t, s),
+  };
+}, t);

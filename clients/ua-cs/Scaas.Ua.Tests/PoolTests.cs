@@ -25,7 +25,9 @@ sealed unsafe class TestDoor
     readonly delegate* unmanaged<byte*, byte*, IntPtr*, int> _fromMnemonic;
     readonly delegate* unmanaged<IntPtr, void> _walletFree, _spendFree;
     readonly delegate* unmanaged<IntPtr, byte*, byte*, byte*, IntPtr*, int> _poolSpend;
-    readonly delegate* unmanaged<IntPtr, IntPtr, byte*, byte*, byte*, nuint*, int> _call;
+    readonly delegate* unmanaged<IntPtr, IntPtr, byte*, byte*, byte*, nuint*, int> _call, _pqzCall;
+    readonly delegate* unmanaged<IntPtr, byte*, IntPtr*, int> _pqzSpend;
+    readonly delegate* unmanaged<IntPtr, void> _pqzSpendFree;
 
     internal TestDoor(string path)
     {
@@ -37,6 +39,9 @@ sealed unsafe class TestDoor
         _poolSpend = (delegate* unmanaged<IntPtr, byte*, byte*, byte*, IntPtr*, int>)NativeLibrary.GetExport(lib, "scaas_ua_wallet_pool_spend");
         _spendFree = (delegate* unmanaged<IntPtr, void>)NativeLibrary.GetExport(lib, "scaas_ua_pool_spend_free");
         _call = (delegate* unmanaged<IntPtr, IntPtr, byte*, byte*, byte*, nuint*, int>)NativeLibrary.GetExport(lib, "scaas_ua_vectors_pool_call");
+        _pqzCall = (delegate* unmanaged<IntPtr, IntPtr, byte*, byte*, byte*, nuint*, int>)NativeLibrary.GetExport(lib, "scaas_ua_vectors_pqz_pool_call");
+        _pqzSpend = (delegate* unmanaged<IntPtr, byte*, IntPtr*, int>)NativeLibrary.GetExport(lib, "scaas_ua_wallet_pqz_pool_spend");
+        _pqzSpendFree = (delegate* unmanaged<IntPtr, void>)NativeLibrary.GetExport(lib, "scaas_ua_pqz_pool_spend_free");
     }
 
     static byte[] Z(string s) => Encoding.UTF8.GetBytes(s + "\0");
@@ -60,24 +65,34 @@ sealed unsafe class TestDoor
         return s;
     }
 
-    /// <summary>(the status name, "" for ok; the JSON answer).</summary>
-    internal (string, string) Call(IntPtr w, IntPtr s, string cmd, string request)
+    internal IntPtr PqzSpend(IntPtr w, byte[] ua)
     {
-        var buf = new byte[1 << 20];
+        IntPtr s;
+        fixed (byte* a = ua) Assert.Equal("", Name(_pqzSpend(w, a, &s)));
+        return s;
+    }
+
+    internal void FreePqzSpend(IntPtr s) => _pqzSpendFree(s);
+
+    /// <summary>(the status name, "" for ok; the JSON answer), of the Zether pool's test door or (pqz) the PQZ pool's.</summary>
+    internal (string, string) Call(IntPtr w, IntPtr s, string cmd, string request, bool pqz = false)
+    {
+        var call = pqz ? _pqzCall : _call;
+        var buf = new byte[1052672];
         nuint n = (nuint)buf.Length;
         int st;
-        fixed (byte* c = Z(cmd), r = Z(request), o = buf) st = _call(w, s, c, r, o, &n);
+        fixed (byte* c = Z(cmd), r = Z(request), o = buf) st = call(w, s, c, r, o, &n);
         if (st == ErrBuffer)
         {
             buf = new byte[(int)n];
-            fixed (byte* c = Z(cmd), r = Z(request), o = buf) st = _call(w, s, c, r, o, &n);
+            fixed (byte* c = Z(cmd), r = Z(request), o = buf) st = call(w, s, c, r, o, &n);
         }
         return st != 0 ? (Name(st), "") : ("", Encoding.UTF8.GetString(buf, 0, (int)n - 1));
     }
 }
 
 [Collection("wallet")]
-public class PoolTests : IDisposable
+public partial class PoolTests : IDisposable
 {
     static readonly string Root = FindRoot();
     static readonly BigInteger R = BigInteger.Parse("073eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001", System.Globalization.NumberStyles.HexNumber);
@@ -214,13 +229,13 @@ public class PoolTests : IDisposable
     // --- the surface and the door ---
 
     [Fact]
-    public void StatusCodes44To53()
+    public void StatusCodes44To55()
     {
         string[] names = ["UAPoolTranscript", "UAPoolCircuit", "UAPoolKeyMismatch", "UAPoolProof", "UAKemHashMismatch", "UAAnonRequestForeign",
             "UALeafMismatch", "UAAnonRequestUnverified",
-            "UAPqzSeedReused", "UAPqzSealerUnusable"];
+            "UAPqzSeedReused", "UAPqzSealerUnusable", "UAPqzOpeningUnsupported", "UAPqzScopedKeyUnsupported"];
         for (var i = 0; i < names.Length; i++) Assert.Equal(names[i], UaLib.StatusName(44 + i));
-        Assert.Equal("UAStatusUnknown", UaLib.StatusName(54));
+        Assert.Equal("UAStatusUnknown", UaLib.StatusName(56));
     }
 
     [Fact]

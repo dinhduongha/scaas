@@ -10,6 +10,7 @@ import ctypes as C
 import json
 import os
 import pathlib
+import sys
 import threading
 import types
 import unittest
@@ -1501,6 +1502,8 @@ STATUS = {
             "AnonRequestUnverified",
             "PqzSeedReused",
             "PqzSealerUnusable",
+            "PqzOpeningUnsupported",
+            "PqzScopedKeyUnsupported",
         ],
         21,
     )
@@ -1628,6 +1631,19 @@ for name, res, args in [
     ("pool_view_call", st, [P, u8, u8, P, P, P]),
     ("pool_view_free", None, [P]),
     ("payment_kem_pk", st, [P, P, P]),
+    ("pqz_pool_commands", st, [P, P]),
+    ("wallet_pqz_pool_spend", st, [P, u8, P]),
+    ("pqz_pool_spend_free", None, [P]),
+    ("wallet_pqz_scoped_key", st, [P, u32, u32, u8, u8, u8, u64, P]),
+    ("pqz_scoped_key_public", st, [P, P, P]),
+    ("pqz_scoped_key_free", None, [P]),
+    ("pqz_pool_call", st, [u8, u8, P, P, P]),
+    ("pqz_pool_spend_call", st, [P, u8, u8, P, P, P]),
+    ("pqz_pool_view_call", st, [P, u8, u8, P, P, P]),
+    ("pqz_pool_view_import", st, [P, u8, sz, u8, P, P, P]),
+    ("pqz_pool_spend_view_key_export", st, [P, u8, P, P]),
+    ("pqz_pool_view_view_key_export", st, [P, u8, P, P]),
+    ("pqz_pool_view_free", None, [P]),
     ("registry_calldata", st, [u8, P, P]),
 ]:
     f = getattr(LIB, "scaas_ua_" + name)
@@ -1764,10 +1780,10 @@ class WalletAbi(WalletCase):
             self.assertEqual(L.status_name(v).decode(), "UA" + n)
         self.assertEqual(L.status_name(12).decode(), "UAKemHolder")
         self.assertEqual(
-            L.status_name(54).decode(), "UAStatusUnknown"
+            L.status_name(56).decode(), "UAStatusUnknown"
         )  # T15: 40 -> 41 (UAPqzSetMismatch appended); T15o: 41 -> 43; G3: 43 -> 44 (UAWebAuthnTooLong appended); zether-pool
         # L3 T25: 44 -> 52 (the pool's and the payment request's eight appended); pqz-pool L3 T12: 52 -> 54 (UAPqzSeedReused,
-        # UAPqzSealerUnusable appended)
+        # UAPqzSealerUnusable appended); T22: 54 -> 56 (UAPqzOpeningUnsupported, UAPqzScopedKeyUnsupported appended)
         self.assertNotEqual(STATUS["KindUnavailable"], 3)
 
     def test_free_null_is_a_noop(self):
@@ -4815,6 +4831,104 @@ class PoolStateRead(PoolRows):
                     handles, notes = handles + 1, notes + len(e["notes"])
                 sets += 1
         self.assertEqual((len(self.S["histories"]), sets, handles, notes), (17, 28, 118, 1061))
+
+
+# pqz-pool L3 Task 22 (PQP-0115): the PQZ pool's rows through the C ABI, the reader shared with ua-py (pqz_pool_rows.py).
+sys.path.insert(0, str(HERE))
+import pqz_pool_rows as PR  # noqa: E402
+
+PQZ_OUT_MAX = 1_052_672  # SCAAS_UA_PQZ_OUT_MAX
+
+
+def pqz_pool(fn, *args):
+    """`(outcome, answer or None)` of a pool door call, in one call with the bound's buffer (a size query would run twice)."""
+    out, n = C.create_string_buffer(PQZ_OUT_MAX), sz(PQZ_OUT_MAX)
+    e = fn(*args, out, C.byref(n))
+    return ("accept", json.loads(out.value.decode())) if e == OK else (name_of(e)[2:], None)
+
+
+class PqzPoolDoor:
+    """`X` of the shared reader: the C ABI's calls themselves."""
+
+    def __init__(self, case):
+        self.case, self.wallet = case, case.w("pq_kat")
+        self.views = {}
+
+    def commands(self):
+        return pqz_pool(L.pqz_pool_commands)[1]
+
+    def free(self, cmd, body):
+        return pqz_pool(L.pqz_pool_call, cmd.encode(), json.dumps(body).encode(), None)
+
+    def spend(self, ua):
+        s = handle(L.wallet_pqz_pool_spend, self.wallet, b(ua))
+        self.case.addCleanup(L.pqz_pool_spend_free, s)
+        return s
+
+    def on(self, h, cmd, body):
+        fn = L.pqz_pool_view_call if h.value in self.views else L.pqz_pool_spend_call
+        return pqz_pool(fn, h, cmd.encode(), json.dumps(body).encode(), None)
+
+    def view_import(self, key, body):
+        # the bytes cross in the caller's memory, never in the JSON
+        v = P()
+        e, o = pqz_pool(L.pqz_pool_view_import, self.wallet, key, len(key), json.dumps(body).encode(), C.byref(v))
+        if e != "accept":
+            assert v.value is None
+            return e, None, None
+        self.views[v.value] = v
+        self.case.addCleanup(L.pqz_pool_view_free, v)
+        return e, v, o
+
+    def export(self, h, body):
+        fn = L.pqz_pool_view_view_key_export if h.value in self.views else L.pqz_pool_spend_view_key_export
+        e, k = sig_of(fn, h, json.dumps(body).encode())
+        return e[2:] or "accept", k
+
+    def sign_ua(self, purpose, digest):
+        out, n = C.create_string_buffer(4096), sz(4096)
+        return name_of(L.sign_ua(self.case.key("pq_kat", 0x0108), purpose, digest, out, C.byref(n)))[2:] or "accept"
+
+
+class PqzPool(PR.PqzPoolRows, WalletCase):
+    MNEMONIC = tuple(MN["pq_kat"][k].encode() for k in ("words", "passphrase"))
+
+    def setUp(self):
+        self.X = PqzPoolDoor(self)
+
+    def test_view_import_in_a_process_that_holds_no_pool_handle(self):
+        # R3-6: the constructor needs the wallet and the bytes alone; the handle it gives answers a call of its tier
+        import subprocess
+
+        code = (
+            "import sys, unittest; sys.path.insert(0, sys.argv[1]); import test_vectors as T; T.WalletCase.setUpClass()\n"
+            "t = T.PqzPool('helper'); t.setUp(); v = t.view('shared/default', T.PR.CHAIN)\n"
+            "print(t.X.on(v, 'poolAddress', {'token': t.token(), 'version': 1, 'k': 1})[0]); t.doCleanups()"
+        )
+        got = subprocess.run([sys.executable, "-c", code, str(HERE)], capture_output=True, text=True)
+        self.assertEqual((got.stdout.strip(), got.stderr), ("accept", ""))
+
+    def helper(self):
+        pass
+
+    def test_bounds_through_the_abi(self):
+        # controller call 11: 4 MiB is read, one byte more refused; an answer past the buffer is the size, never cut short
+        body = json.dumps({"token": self.token(), "depositNo": 7}).encode()
+        for n, want in ((4 << 20, "accept"), ((4 << 20) + 1, "Argument")):
+            self.assertEqual(pqz_pool(L.pqz_pool_call, b"poolLabel", body + b" " * (n - len(body)), None)[0], want)
+        out, n = C.create_string_buffer(8), sz(8)
+        self.assertEqual(L.pqz_pool_call(b"poolLabel", body, None, out, C.byref(n)), ERR_BUFFER)
+        self.assertGreater(n.value, 128)
+        # a view key's export: below the bound nothing is exported
+        v = json.loads((VEC.parent / "pqz-pool" / "viewkeys.json").read_text())
+        s = self.X.spend(v["ua"])
+        n = sz(1)
+        self.assertEqual(L.pqz_pool_spend_view_key_export(s, b"{}", out, C.byref(n)), ERR_BUFFER)
+        self.assertEqual(n.value, 78_342)
+
+    def test_free_null_is_a_noop_for_the_pool(self):
+        for f in (L.pqz_pool_spend_free, L.pqz_pool_view_free, L.pqz_scoped_key_free):
+            f(None)
 
 
 if __name__ == "__main__":

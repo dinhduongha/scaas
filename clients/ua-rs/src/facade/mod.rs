@@ -2,6 +2,8 @@
 //! The facades (spec §10): `ua-rs` holds the key and gives the ABI; every proof, transcript, statement and encryption stays in
 //! the prover crates. Zether and PQZ are separate modules, handles and features; neither calls the other. UNAUDITED.
 pub mod decoys;
+#[cfg(any(feature = "zether", feature = "pqz"))]
+mod pool_door;
 #[cfg(feature = "pqz")]
 pub mod pqz;
 #[cfg(feature = "pqz")]

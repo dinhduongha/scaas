@@ -11,7 +11,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'ua.dart';
 
-// These functions are ignored because they are not marked as `pub`: `a`, `alg`, `alloc`, `arg`, `container`, `get_mut`, `get`, `k32`, `key`, `native`, `network`, `new`, `out`, `raw`, `read`, `read`, `restore`, `signer`, `text`, `ua`, `unlock`, `with`, `with`, `with`, `word`
+// These functions are ignored because they are not marked as `pub`: `a`, `alg`, `alloc`, `arg`, `container`, `get_mut`, `get`, `k32`, `key`, `native`, `network`, `new`, `out`, `raw`, `read`, `read`, `restore`, `signer`, `text`, `ua`, `unlock`, `with`, `with`, `with`, `with`, `word`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `KeyInner`, `Live`, `Opening`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `drop`, `from`
 
@@ -455,6 +455,44 @@ Future<(UaPoolView, String)> poolViewImport({
   requestJson: requestJson,
 );
 
+Future<UaPqzPoolHandles> pqzPoolHandlesNew() =>
+    ScaasUa.instance.api.crateApiWalletPqzPoolHandlesNew();
+
+/// The PQZ pool's commands: JSON `[{name, doors, keys, fields}]`, ua-rs's `PQZ_POOL_COMMANDS`.
+Future<String> pqzPoolCommands() =>
+    ScaasUa.instance.api.crateApiWalletPqzPoolCommands();
+
+/// A free PQZ pool command (door 1): JSON in, JSON out.
+Future<String> pqzPoolCall({
+  required String cmd,
+  required String requestJson,
+  required UaPqzPoolHandles h,
+}) => ScaasUa.instance.api.crateApiWalletPqzPoolCall(
+  cmd: cmd,
+  requestJson: requestJson,
+  h: h,
+);
+
+/// The PQZ key of an OFFCHAIN scope: `ua` (32 bytes) on `chain_uid` (32), `token` 20 bytes or empty for the scope the chain's
+/// tokens share. A free function, as [`wallet_pqz_key_version`]: the Dart facade refuses a version outside u64.
+Future<UaPqzScopedKey> walletPqzScopedKey({
+  required UaWallet w,
+  required PlatformInt64 account,
+  required PlatformInt64 index,
+  required List<int> ua,
+  required List<int> chainUid,
+  required List<int> token,
+  required BigInt version,
+}) => ScaasUa.instance.api.crateApiWalletWalletPqzScopedKey(
+  w: w,
+  account: account,
+  index: index,
+  ua: ua,
+  chainUid: chainUid,
+  token: token,
+  version: version,
+);
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SecretBytes>>
 abstract class SecretBytes implements RustOpaqueInterface {
   /// The address of the first byte, for Dart's in-place write or read; the same for the buffer's life.
@@ -666,6 +704,51 @@ abstract class UaPqzKey implements RustOpaqueInterface {
   Future<String> sealBalanceCache({required SecretBytes entries});
 }
 
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolHandles>>
+abstract class UaPqzPoolHandles implements RustOpaqueInterface {
+  /// Adds `k` as the next signer.
+  void pushSigner({required UaKey k});
+
+  void setAuditor({required UaPqzScopedKey k});
+
+  void setPaymentKem({required UaPaymentKemKey k});
+
+  void setPqz({required UaPqzKey k});
+
+  void setUa({required UaKey k});
+}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolSpend>>
+abstract class UaPqzPoolSpend implements RustOpaqueInterface {
+  /// A spend-door command (door 2) with this handle's seed.
+  Future<String> call({
+    required String cmd,
+    required String requestJson,
+    required UaPqzPoolHandles h,
+  });
+
+  /// `poolViewKeyExport`'s bytes (its fields, `confirmed` the terms `call` showed): a `SecretBytes`, never in JSON.
+  Future<SecretBytes> viewKeyExport({required String requestJson});
+}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzPoolView>>
+abstract class UaPqzPoolView implements RustOpaqueInterface {
+  /// A viewing-door command (doors 4 and 8) with this handle's key.
+  Future<String> call({
+    required String cmd,
+    required String requestJson,
+    required UaPqzPoolHandles h,
+  });
+
+  /// A view key below this handle's tier, as `UaPqzPoolSpend::view_key_export`.
+  Future<SecretBytes> viewKeyExport({required String requestJson});
+}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaPqzScopedKey>>
+abstract class UaPqzScopedKey implements RustOpaqueInterface {
+  Uint8List pk();
+}
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<UaSeedBackup>>
 abstract class UaSeedBackup implements RustOpaqueInterface {
   /// Three 1-based positions to ask.
@@ -753,6 +836,16 @@ abstract class UaWallet implements RustOpaqueInterface {
   Future<UaPqzKey> pqzKey({
     required PlatformInt64 account,
     required PlatformInt64 index,
+  });
+
+  /// The PQZ pool's spend handle of `ua` (32 bytes).
+  Future<UaPqzPoolSpend> pqzPoolSpend({required List<int> ua});
+
+  /// A viewing handle from an exported view key (`view_key`, a `SecretBytes`: never through frb's codec or the JSON) and
+  /// `request_json` `{ua, chainUid, records, readsAgreed}`, and the import's JSON answer.
+  Future<(UaPqzPoolView, String)> pqzPoolViewImport({
+    required SecretBytes viewKey,
+    required String requestJson,
   });
 
   Future<UaKey> uaKey({

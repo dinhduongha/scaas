@@ -25,7 +25,8 @@ target_compile_definitions(tst_ua PRIVATE UA_VECTORS_DIR="${UA_VECTORS_DIR}")
 # ua-rs-sign T13b: the C++ side of an app is ua-cxx (its header here, its C++ compiled into the crate by build.rs)
 target_include_directories(tst_ua PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../ua-cxx/include)
 target_link_libraries(tst_ua PRIVATE scaas_ua_qml_module Qt6::QuickTest Qt6::Qml)
-# tests/tst_*.qml: UaKinds (tst_ua.qml), UaWallet (tst_wallet.qml), the pool's free door (tst_pool.qml, zether-pool L3 Task 25)
+# tests/tst_*.qml: UaKinds (tst_ua.qml), UaWallet (tst_wallet.qml), the pool's free door (tst_pool.qml, zether-pool L3 Task 25),
+# the PQZ pool's (tst_pqz_pool.qml, pqz-pool L3 Task 23)
 add_test(NAME tst_ua COMMAND tst_ua -input ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 set_tests_properties(tst_ua PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
@@ -43,6 +44,9 @@ add_executable(tst_pool_cxx ../ua-cxx/tests/pool_test.cpp)
 target_include_directories(tst_pool_cxx PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../ua-cxx/include)
 target_link_libraries(tst_pool_cxx PRIVATE scaas_ua_qml_module nlohmann_json::nlohmann_json ${CMAKE_DL_LIBS})
 target_compile_definitions(tst_pool_cxx PRIVATE SCAAS_REPO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../..")
-foreach(t derivation_secret_rows view_key_rows delivery_secret_rows custody_attest_rows state_read)
+# pqz-pool L3 Task 23: every PQZ pool reader of ua-cxx (tests/pqz_pool_rows.hpp), over this build
+foreach(t derivation_secret_rows view_key_rows delivery_secret_rows custody_attest_rows state_read
+          pqz_surface_is_full pqz_door_refusals pqz_pool_purposes_refused_on_the_digest_door pqz_typed_rows
+          pqz_typed_ops_and_payment_rows pqz_derivation_rows pqz_view_key_rows pqz_wire_rows pqz_delivery_rows pqz_proves_and_reads)
     add_test(NAME pool_cxx_${t} COMMAND tst_pool_cxx ${t})
 endforeach()

@@ -364,8 +364,9 @@ RUNS_READ = {
 # (typed.json) and ua-rs-fndsa-wasm (derivations.json and delivery.json compiled into its wasm32 readers).
 FFI_BUILDERS = [j for j, prefixes in JOBS.items() if "pqz-core/ffi/" in prefixes]
 # the jobs whose own tests read smartcontracts/vectors/pqz-pool/, named apart from pqz-ffi's builders (P-27): ua-rs since
-# pqz-pool L3 Task 1 (tests/pqz_pool_seeds.rs reads every pool set's seeds.json and hash rows)
-PQZ_POOL_READERS = ["contract-evm", "pqz", "clientkeys", "ua-rs"]
+# pqz-pool L3 Task 1 (tests/pqz_pool_seeds.rs reads every pool set's seeds.json and hash rows); the signer wrappers' pool
+# readers (Tasks 22, 23), ua-dart (Task 23b) and the wasm32 readers, which compile the rows in (Task 24)
+PQZ_POOL_READERS = ["contract-evm", "pqz", "clientkeys", "ua-rs", "ua-rs-fndsa-wasm", "ua-dart"] + ZPOOL_WRAPPERS
 VECTORS_READ = {
     "smartcontracts/vectors/pqz-pool/": PQZ_POOL_READERS + [j for j in FFI_BUILDERS if j not in PQZ_POOL_READERS],
     "smartcontracts/vectors/zether-pool/": [
@@ -835,7 +836,9 @@ if __name__ == "__main__":
     on = lambda ps: {j for j, r in needed(ps).items() if r}
     fams = set(GROUPS["ci-full-contracts"])
     pool = "smartcontracts/vectors/pqz-pool/n2304-kmax4096/stmts.json"
-    assert on([pool]) == {"docs", "contract-evm", "pqz", "clientkeys"} | set(FFI_BUILDERS), on([pool])
+    assert on([pool]) == {"docs", "contract-evm", "pqz", "clientkeys", "ua-dart"} | set(FFI_BUILDERS), on([pool])
+    # pqz-pool L3 Tasks 22-24 (P-27): each named reader of the rows, not only as a builder of pqz-ffi
+    assert set(ZPOOL_WRAPPERS) | {"ua-rs", "ua-rs-fndsa-wasm", "ua-dart"} <= set(PQZ_POOL_READERS)
     assert on([pool]) & fams == {"contract-evm"} and not needed([pool])["node"]
     assert {"ua-rs", "scaas-sdk", "scaas-pqz-verifier"} <= set(FFI_BUILDERS)  # pqz-ffi's build.rs reads the pool rows
     # pqz-pool L3 Task 1 (P-27): ua-rs reads seeds.json itself, a named reader, not only as a builder of pqz-ffi

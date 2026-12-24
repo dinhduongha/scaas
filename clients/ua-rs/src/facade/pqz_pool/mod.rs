@@ -13,9 +13,10 @@
 //! `poolScan`, the kept entries' seal and recheck, the SDK's own records ([`read`], PQP-0112); Task 17: `poolRecover` ([`recover`], PQP-0112, PQP-0091); Task 18: `poolImport` ([`read`], PQP-0092);
 //! Task 19: `poolLinkRead` ([`link`], PQP-0036, PQP-0112) and the pool verifier with its self-test ([`verify`], PQP-0051);
 //! Task 20: step 1's relayed envelope and the exclusion ([`relayed`], PQP-0114); Task 21: the verifier request and the verdict's
-//! assembly ([`verdict`], PQP-0113, PQP-0099).
+//! assembly ([`verdict`], PQP-0113, PQP-0099); Task 22: the command door over all of them ([`cmd`], PQP-0115).
 //! PQZ ≠ Zether. UNAUDITED.
 
+mod cmd;
 mod custody;
 mod delivery;
 mod deposit;
@@ -38,6 +39,12 @@ mod viewkey;
 mod wire;
 mod withdraw;
 
+pub use cmd::{
+    pqz_pool_call, pqz_pool_commands_json, pqz_pool_view_import, PqzPoolCommand, PqzPoolHandles,
+    PQZ_POOL_COMMANDS,
+};
+#[cfg(feature = "vectors")]
+pub use cmd::{vectors_pqz_pool_call, vectors_pqz_pool_dispatched};
 #[cfg(feature = "vectors")]
 pub use custody::vectors_pqz_pool_fold_memo_hash;
 pub use custody::{

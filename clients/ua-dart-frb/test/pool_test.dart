@@ -165,6 +165,25 @@ class TestDoor {
           int Function(ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.Uint8>)
         >('scaas_ua_keccak256');
   }
+  // the PQZ pool's twins (test/pqz_pool_test.dart)
+  late final _pqzCall = lib
+      .lookupFunction<
+        ffi.Int32 Function(
+          ffi.Pointer<ffi.Void>,
+          ffi.Pointer<ffi.Void>,
+          ffi.Pointer<ffi.Uint8>,
+          ffi.Pointer<ffi.Uint8>,
+          ffi.Pointer<ffi.Uint8>,
+          ffi.Pointer<ffi.Size>,
+        ),
+        _Call
+      >('scaas_ua_vectors_pqz_pool_call');
+  late final _pqzPoolSpend = lib
+      .lookupFunction<
+        ffi.Int32 Function(ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.Pointer<ffi.Void>>),
+        int Function(ffi.Pointer<ffi.Void>, ffi.Pointer<ffi.Uint8>, ffi.Pointer<ffi.Pointer<ffi.Void>>)
+      >('scaas_ua_wallet_pqz_pool_spend');
+
   final ffi.DynamicLibrary lib;
   late final int Function() features;
   late final ffi.Pointer<ffi.Void> Function(int) _malloc;
@@ -247,7 +266,21 @@ class TestDoor {
 
   final _owned = <(void Function(ffi.Pointer<ffi.Void>), ffi.Pointer<ffi.Void>)>[];
 
-  Out call(String cmd, Object body, {ffi.Pointer<ffi.Void>? w, ffi.Pointer<ffi.Void>? s}) {
+  /// The PQZ pool's spend handle of [ua] on this library's wallet [w].
+  ffi.Pointer<ffi.Void> pqzSpend(ffi.Pointer<ffi.Void> w, String ua) {
+    final u = _bytes(bytes(ua)), out = _malloc(8).cast<ffi.Pointer<ffi.Void>>();
+    final st = _pqzPoolSpend(w, u, out);
+    final h = out.value;
+    _freeAll([u, out]);
+    if (st != 0) throw StateError('testdoor PQZ spend: ${statusName(st)}');
+    return h;
+  }
+
+  Out call(String cmd, Object body, {ffi.Pointer<ffi.Void>? w, ffi.Pointer<ffi.Void>? s}) =>
+      _run(_call, cmd, body, w, s);
+  Out pqzCall(String cmd, Object body, ffi.Pointer<ffi.Void> w, [ffi.Pointer<ffi.Void>? s]) =>
+      _run(_pqzCall, cmd, body, w, s);
+  Out _run(_Call _call, String cmd, Object body, ffi.Pointer<ffi.Void>? w, ffi.Pointer<ffi.Void>? s) {
     final c = _bytes(utf8.encode(cmd)), q = _bytes(utf8.encode(jsonEncode(body)));
     final n = _malloc(8).cast<ffi.Size>();
     var cap = 1 << 20;
