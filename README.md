@@ -1077,7 +1077,7 @@ flowchart LR
 | `pqz-core/` | The post-quantum proof engine: `pqzl`, `pqzh`, the statements, the FFI and the node plugin. See [`pqz-core/README.md`](pqz-core/README.md) |
 | `docs/` | Product docs — start at [`docs/README.md`](docs/README.md). Check: `python3 scripts/docs_check.py check` |
 | `vendor/` | Third-party sources, unedited and not in git: `falcon-rs-0.4.0` with the `falcon-rs-0.3.1` its feature `round3` re-exports (`ua-rs`'s one Falcon, native and wasm32), fetched at their pins and checked by `scripts/vendor.sh install` / `check`. See [`vendor/README.md`](vendor/README.md) |
-| `scripts/` | [`bench/run.sh`](scripts/bench/README.md): every prove / verify benchmark in one command; [`capped`](scripts/capped): run a heavy build in a 4 GB systemd scope, at most three at a time machine-wide (`CAPPED_SLOTS`); [`docs_check.py`](scripts/docs_check.py): the docs checker; [`size_gate.py`](scripts/size_gate.py): the contract size gate; [`mutant_guard.py`](scripts/mutant_guard.py): the mutant runners' guard ([ARCH-POS-0023](docs/decisions/ARCH-POS-0023.md)) |
+| `scripts/` | [`bench/run.sh`](scripts/bench/README.md): every proof, signature and key benchmark in one command, with a guide per part and an install guide; [`capped`](scripts/capped): run a heavy build in a 4 GB systemd scope, at most three at a time machine-wide (`CAPPED_SLOTS`); [`docs_check.py`](scripts/docs_check.py): the docs checker; [`size_gate.py`](scripts/size_gate.py): the contract size gate; [`mutant_guard.py`](scripts/mutant_guard.py): the mutant runners' guard ([ARCH-POS-0023](docs/decisions/ARCH-POS-0023.md)) |
 
 </details>
 
