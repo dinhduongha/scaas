@@ -39,6 +39,10 @@ pqz-set-n2048-kmax1024 = ["pqz", "scaas-ua/pqz-set-n2048-kmax1024"]
 pqz-set-n2304-kmax4096 = ["pqz", "scaas-ua/pqz-set-n2304-kmax4096"]
 pqz-set-n2560-kmax16384 = ["pqz", "scaas-ua/pqz-set-n2560-kmax16384"]
 
+# lib.rs includes tests/pqz_pool_viewkey.rs, gated off at n2816-kmax65536, a set this crate never builds
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("pqz-set-n2816-kmax65536"))'] }
+
 [workspace]
 
 [profile.release]
