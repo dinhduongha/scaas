@@ -359,7 +359,7 @@ contract GovBitsVectorTest is Test {
                 "power",
                 _one(
                     "all",
-                    "A holder chooses whether the token also logs each later debit's proof as an event, or leaves it in the transaction's calldata only. Both live in the chain's history. Disabling the bit keeps the current choice for good."
+                    "A holder chooses whether the token also logs each later debit's proof as an event, keeps the public fee of each later taxed payment in its state, or neither: the proof is then in the transaction's calldata only. Calldata and events live in the chain's history. Disabling the bit keeps the current choice for good."
                 )
             )
         );

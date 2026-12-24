@@ -335,6 +335,8 @@ contract SdkGasRouterPqzTaxTest is SdkGasRouterConfOps, SdkGasPqzFix {
         );
         vm.prank(s);
         IConfidentialTax(t).setConfTaxAccount(carol, u);
+        // before the class: `minAmt` shares its slot with the used classes, so after one it would be no first write
+        _gcRow("mtxSetConfMinAmt", v, T.UA_SET_CONF_MIN_AMT, r.mtxSetConfMinAmt.selector, t, abi.encode(uint64(10), u));
         _gcRow(
             "mtxSetConfTaxClass",
             v,
@@ -353,7 +355,6 @@ contract SdkGasRouterPqzTaxTest is SdkGasRouterConfOps, SdkGasPqzFix {
             t,
             abi.encode(uint8(1), u)
         );
-        _gcRow("mtxSetConfMinAmt", v, T.UA_SET_CONF_MIN_AMT, r.mtxSetConfMinAmt.selector, t, abi.encode(uint64(10), u));
         _gcRow(
             "mtxSetConfFeeFloors",
             v,

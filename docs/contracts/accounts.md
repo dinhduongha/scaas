@@ -2631,7 +2631,7 @@ where the kind is verify-only here, else the holder directly; an `msig` fits `ve
   of 64, and `UA_CONSUMER_RESERVE_GAS` (350,000; measured 310,144 for an `mldsa65` UA's `mtxExecuteTransfer` with a fee beyond
   its `requireAuthorized`); the **write mode**, each derived member at its holder's path, the calldata, and the dearest write that
   fixes or uses the structure: `MSIG_REGISTER_GAS` (350,000; a 16-slot `registerMsig` measured 317,415 regular), `updateMsig`'s
-  constants ([CTR-UA-0044](#CTR-UA-0044)), `PQZ_KEY_WRITE_GAS` (2,600,000 → 2,620,000: 2,591,640 measured at the calldata floor, 22,439 for [CTR-UA-0078](#CTR-UA-0078)'s append and 2,048 for a version tag; `setPqzKey` of a 22,528 B key, regular gas only: EIP-8037
+  constants ([CTR-UA-0044](#CTR-UA-0044)), `PQZ_KEY_WRITE_GAS` (2,600,000 → 2,620,000: 2,591,640 an upper bound (1,510,296 measured at the calldata floor, and the key's bytes counted again), 22,439 for [CTR-UA-0078](#CTR-UA-0078)'s append and 2,048 for a version tag; `setPqzKey` of a 22,528 B key, regular gas only: EIP-8037
   leaves the state gas to the block) for a PQ-eligible structure. Over it: registration `UAKeyData(0x0120)`, `updateMsig`
   `UAMsigSlots(n)`, never at the write. A structure bound, not a disabled kind under ARCH-POS-0018. At 2^24: the treasury
   `{mldsa65 ×3} t=2` registers (consumer ≈ 12.6 M + the reserve, write ≈ 12.3 M + constants [estimates]); `{mldsa87 ×2} t=2`

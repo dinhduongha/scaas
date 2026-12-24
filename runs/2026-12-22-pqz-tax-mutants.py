@@ -71,7 +71,7 @@ ORDER = [
     "PA6",
     "PA7",
 ]
-ORDER += ["C1", "C2", "C3", "C4", "C6", "C7", "C16"]  # Part C
+ORDER += ["C1", "C2", "C3", "C4", "C6", "C7", "C16", "C17"]  # Part C
 ORDER += ["PC6"]  # Tasks PC1 to PC6
 DEFS = Path(__file__).parent / "mutants" / "pqz-tax"
 for _task in ORDER:
