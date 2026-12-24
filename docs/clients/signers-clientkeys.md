@@ -1190,7 +1190,9 @@ each version fresh, vault and backup keys name `(ua, version, pqzKeyHash)`, and 
 key per scoped record, each domain-separated and derived from the wallet seed** (owner 2026-11-13; spec
 [`2026-11-13-pqz-three-keys.md`](../superpowers/specs/2026-11-13-pqz-three-keys.md) K3-0002, K3-0006b; key classes
 [CTR-PQZ-0037](../contracts/pq-zero-knowledge.md#CTR-PQZ-0037), records [CTR-UA-0043](../contracts/accounts.md#CTR-UA-0043)). Status:
-**SPECIFIED** for `clientkeys`, `ua-rs` and every `ua-*`. Extends [CLI-SGN-0049](#CLI-SGN-0049); the `registry` key is byte for byte
+**SPECIFIED** for `clientkeys`, `ua-rs` and every `ua-*`; the debits under an `offchain-token` key without the opening **BUILT** in
+`ua-rs` (`Wallet::pqz_token_key_without_opening`, UNAUDITED: it takes the holder's explicit acceptance of CTR-PQZ-0037's exposure
+and runs only when the token's raw words say `OFFCHAIN`, own key and no opening). Extends [CLI-SGN-0049](#CLI-SGN-0049); the `registry` key is byte for byte
 its rule.
 - `seed32 = HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.ua.pq.v1", info)`, `pk = KeyGen(seed32)` at the scope's set:
   `registry` `"scaas.ua.pqz-mlwe.v1" ‖ u32(account) ‖ u32(index) [‖ be64(v) for v ≥ 1]` (unchanged); `offchain-shared`
@@ -1215,8 +1217,9 @@ its rule.
 
 <a id="CLI-SGN-0051"></a>**CLI-SGN-0051** — **On an opening token a wallet never applies its PQZ secret to a credit: it re-encrypts
 from the sealed opening and compares bytes; every failure is one outcome, "skip"** (owner 2026-11-13; spec K3-0007; opening
-[CTR-PQZ-0040](../contracts/pq-zero-knowledge.md#CTR-PQZ-0040)). Status: **SPECIFIED**; mandatory in `clientkeys`, `ua-rs` (the only
-signer) and every binding through it; no opening-token "decrypt credit" entry exists in release builds. For a pending entry of
+[CTR-PQZ-0040](../contracts/pq-zero-knowledge.md#CTR-PQZ-0040)). Status: the check **BUILT** in `clientkeys` and `ua-rs`; the debits
+and the signed rollover **BUILT** in `ua-rs` for a single key ([below](#pqz-opening-debits)); an `msig` holder, the SDK's part and
+the bindings not built; UNAUDITED. Mandatory in `clientkeys`, `ua-rs` (the only signer) and every binding through it; no opening-token "decrypt credit" entry exists in release builds. For a pending entry of
 `(ua, version)` read from state:
 1. TRIVIAL entry: accept (the amount is public).
 2. Read the slot, the blob, the entry's `u`, `v_t`, `[v_a]`, `O_t`, `[O_a]`.
@@ -1276,6 +1279,22 @@ signer) and every binding through it; no opening-token "decrypt credit" entry ex
     the closure (clientkeys has no PQZ arithmetic; its custody is CLI-SGN-0002's). The handle's id binds its class, derivation
     account and index and its keys (`keccak256(pk)` in `ua-rs`, the seed commitment in `clientkeys`, `keccak256(kemPk)`), so an
     acceptance of one key never opens another's debit. Nothing inside an entry may lock (or wipe) the same wallet.
+- <a id="pqz-opening-debits"></a>**The debits and the rollover in `ua-rs`.** Status: **BUILT**, **UNAUDITED**, for a holder with a
+  single key (`src/pqz3k/handle/{debit,sign,roll}.rs`, `src/facade/pqz/opening.rs`; tests `tests/pqz3k.rs`; run on a local chain
+  copy: `smartcontracts/evm/runs/2026-12-24-pqz-opening-debits-copy.txt`). The SDK's reads, `prepare` and `submit` on these tokens
+  are PLANNED ([scaas-sdk.md](scaas-sdk.md), P-T16-7).
+  - **Send, migrate, burn, unwrap, refresh** (`prove_transfer`, `prove_burn`, `prove_refresh`): one call takes the debit `open_debit`
+    takes, the public terms by name and, for a send, each reader's keys from a scoped key record verified for that UA
+    (`ReaderKeys`). The gates, `T`, the balance, the encryption, the openings and the proof run in one lease of the store. The
+    window has no gap and starts at the last debit's cut; a balance below the amount and its fee is refused before a salt is
+    drawn. A send to the holder's own UA goes to a newer key version only: the migration.
+  - **The signature** (`sign_debit`) takes what those calls built and the terms the wallet showed, compares them and signs
+    `PqzAuth`; a debit that names the PQZ pool's sink is refused (PQP-0005).
+  - **The rollover** (`sign_roll_over`) takes, for each index it rolls or marks, the outcome this handle's `check` gave: an
+    accepted, TRIVIAL or already marked entry is rolled, a mark needs this handle's own skip. Marks are signed only from reads
+    of a finalized block under the strict-majority option. The caller names `n` and the marks; nothing here estimates gas.
+  - **Refused by name:** an `msig` as the recipient (`MsigRecipient`) or the signer (`MsigSigner`) on an opening token, until
+    [MOK-0011](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0011) is built; an `msig` auditor is sealed to.
 - <a id="pqz-wallet-wasm"></a>**The browser wallet's check** (TODO 3zf, owner 2026-11-15). Status: **BUILT**, **UNAUDITED**. A
   browser wallet holds an opening token through the wallet module: `pqz-core/ffi/wallet-wasm` (pqz-ffi
   `opening::check_recipient` / `check_auditor` in wasm32, one module per parameter set, built by its `build.sh`; no built `.wasm`
@@ -1355,9 +1374,10 @@ signer) and every binding through it; no opening-token "decrypt credit" entry ex
 
 <a id="CLI-SGN-0089"></a>**CLI-SGN-0089** — **What a group's cosigner is shown of a hidden PQZ amount: the amount it checked
 from the sender's seed when its handle holds the group's PQZ key, else the building member's word, flagged**
-(controller 2026-12-23; the owner may override). Status: **SPECIFIED**; nothing is built: for op 1 and op 7 no check
-and no flag exists in `ua-rs`, the SDK or a client today, and the hidden deposit's comes with the PQZ pool's signer
-round. It covers every write of an `msig` on a PQZ token whose signed words hold ciphertexts and no amount: a
+(controller 2026-12-23; the owner may override). Status: **BUILT** in `ua-rs`, UNAUDITED: op 1 and op 7 by `CosignTerms`
+(`src/facade/pqz/cosign.rs`; `checked` with the group's key, `stated` flagged without it), the hidden deposit's step 1 by the PQZ
+pool's cosigning call (`src/facade/pqz_pool/deposit.rs`), both over one check of a leg (`src/facade/pqz/leg.rs`); the SDK, the
+bindings and `clientkeys`: not built. `CosignTerms` refuses a token with the sealed opening and a debit to the pool's sink. It covers every write of an `msig` on a PQZ token whose signed words hold ciphertexts and no amount: a
 single transfer (op 1), a multi-recipient transfer (op 7), and step 1 of a hidden deposit into the pool (op 1 to
 the sink, [PQP-0112](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0112)). `PqzAuth` binds the
 ciphertexts; a pool deposit's custody attestation binds the deposit's digest and the payee's terms, with no
