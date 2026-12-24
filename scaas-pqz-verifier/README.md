@@ -14,12 +14,17 @@ signed `PqzVerdict` instead of the precompile's answer. This binary is one such 
   token's own statement view, called with the request's named arguments at the current state, builds exactly these bytes;
 - `pqz-offchain` answers `…01`: pqz-ffi's verifiers (byte for byte the precompile) plus `PQZL_SPLIT_ID`, which the
   precompile never serves;
+- for the taxed payment `mtxConfidentialPayWithTax` (op 16, kinds 12 and 13): the statement has one of the eight taxed
+  lengths, of the token's opening flag, and word 32 is the token's tax id (`proofSystemIdTax()`), which the verdict then
+  carries; the keys checked are the sender's, the payee's, the tax account's, a fee payee's and, when on, the auditor's
+  ([VS-0003](../docs/superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0003)'s Change of 2026-12-22, on this route:
+  no `pqzAuth` in the request, the token checks it);
 - every key the statement names passes spec §6 per key version (3g KV-12): its `pqzPop` bytes are stored and hash to
   its `pqzPopHash`, its `R_REG` proof verifies over that version's message, and no other UA or version owns it. The
   keys of an `OFFCHAIN` token are scoped records (CTR-UA-0043): scope 0 (class 2) or, with `pqzOwnKey`, the token
   (class 3), read with `pqzScopedKeyOf` / `pqzScopedKeyAt` / `pqzScopedPopOf`; the `R_REG` message is
   `uaMessage(0x0142, PURPOSE_PQZ_SCOPED_KEY, pqzScopedKeyDigest(ua, class, chainUid, scope, version, keyHash))`.
-- The verdict carries the token's `proofSystemId`.
+- The verdict carries the token's `proofSystemId` (a taxed payment's: its tax id).
 
 **What it signs.** One process serves one chain, pinned in its configuration: `chain_id` (the RPC must answer it at start),
 `chain_uid`, and the UA `registry` with its `registry_generation` (1 to 16, [CTR-UA-0070](../docs/contracts/accounts.md#CTR-UA-0070)). The only thing signed is a
@@ -123,10 +128,13 @@ block of a request is pinned by number (R-6); under `strict_majority` by hash.
 
 - `POST /v1/pqz-verdict` `{token, chainId, op: {entry, args, binding, amount?, recipient?, unwrap?}, statement, proof,
   pqzVerifierEpoch}` → `{pqzVerdict, pqzVerdictSig}`; `entry` one of the PQZ proof-carrying entries
-  (`mtxConfidentialTransfer[Compact]`, `mtxConfidentialTransferSingle[Compact]`, `mtxUnshield`, `mtxUnshieldUnwrap`;
+  (`mtxConfidentialTransfer[Compact]`, `mtxConfidentialTransferSingle[Compact]`, `mtxUnshield`, `mtxUnshieldUnwrap`,
+  `mtxConfidentialPayWithTax`;
   `binding` 0 for a direct call, the envelope's binding for a relayed one) or `verifyTransferAmount`. `args` is the entry's
   argument struct by its field names (`IPqzToken.sol`; group 3h: `ownTag` in `PqzTransferArgs`, `PqzMultiArgs`,
-  `PqzBurnArgs`); a disclosure reads the leg owner from the op blob `R ‖ P(v_f) ‖ ownTag ‖ kv(8·n) ‖ u8(n)`.
+  `PqzBurnArgs`); a disclosure reads the leg owner from the op blob `R ‖ P(v_f) ‖ ownTag ‖ kv(8·n) ‖ u8(n)`,
+  of a taxed payment by the entry's record (`taxedEntry`, PTX-0034: leg 2 in the fee blob, kind 2's owner the record's
+  `auditorUA`), under the token's ordinary `proofSystemId`.
 - `POST /v1/pqz-verdict/probe` `{token, chainId, proposal?}`: a verdict over the fixed probe statement
   `SCAAS-PQZ-VERIFIER-PROBE-V1` and an empty proof, for an `OFFCHAIN` token of the pinned chain, registry and `chainUid`
   that names this verifier (else `NOT_OFFCHAIN`, `NOT_THIS_VERIFIER`; what the node's `refuse_shield_when_unserved`
