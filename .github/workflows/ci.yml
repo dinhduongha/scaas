@@ -594,6 +594,8 @@ jobs:
           keep
           P='test/pqz/pool/{PqzPoolGas,PqzPoolRelease,PqzPoolRest,PqzVerifierWide}.t.sol'
           TESTS=$(eval cat "$P" | grep -oE 'function test_\w+' | cut -d' ' -f2)
+          # the inner script is for sh -c (single quotes on purpose); $TESTS splits into one word per test
+          # shellcheck disable=SC2016,SC2086
           script/pqz/at-set.sh "$SET" run sh -c \
             'p=$1; shift; for t; do forge test --match-path "$p" --match-test "^$t\(" || :; done' _ "$P" $TESTS
           keep
