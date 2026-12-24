@@ -123,6 +123,18 @@ void ensure_initialized() {
     if (uniffi_scaas_sdk_checksum_method_registrywrite_ua() != 49442) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
+    if (uniffi_scaas_sdk_checksum_method_unsignedregistration_chain() != 2529) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_unsignedregistration_families_left_out() != 4478) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_unsignedregistration_ua() != 1265) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_unsignedregistration_writes() != 20699) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
     if (uniffi_scaas_sdk_checksum_method_account_accounts_blocking() != 41512) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
@@ -168,7 +180,7 @@ void ensure_initialized() {
     if (uniffi_scaas_sdk_checksum_method_account_prepare_msig_register_blocking() != 31912) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
-    if (uniffi_scaas_sdk_checksum_method_account_prepare_register_blocking() != 59445) {
+    if (uniffi_scaas_sdk_checksum_method_account_prepare_register_blocking() != 47075) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_account_prepare_set_kem_key_blocking() != 59728) {
@@ -204,7 +216,7 @@ void ensure_initialized() {
     if (uniffi_scaas_sdk_checksum_method_account_prepare_update_msig_blocking() != 47403) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
-    if (uniffi_scaas_sdk_checksum_method_account_quote_registry_write_blocking() != 39091) {
+    if (uniffi_scaas_sdk_checksum_method_account_quote_registry_write_blocking() != 61537) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_account_register_target_blocking() != 37685) {
@@ -217,6 +229,9 @@ void ensure_initialized() {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_account_restore_blocking() != 49868) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_account_review_register_blocking() != 54275) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_account_signs_blocking() != 41991) {
@@ -568,6 +583,9 @@ void ensure_initialized() {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_op_drop_unsent_blocking() != 51457) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_op_end_preview() != 52722) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_op_follow_imported_blocking() != 24979) {
@@ -1489,11 +1507,11 @@ std::vector<std::shared_ptr<RegistryWrite>> Account::prepare_msig_register_block
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeMsigRegister::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
-std::vector<std::shared_ptr<RegistryWrite>> Account::prepare_register_blocking(const Register &req, std::shared_ptr<CancelToken> cancel) {
+std::vector<std::shared_ptr<RegistryWrite>> Account::prepare_register_blocking(const std::shared_ptr<UnsignedRegistration> &reviewed, std::shared_ptr<CancelToken> cancel) {
     return uniffi::FfiConverterSequenceRegistryWrite::lift(uniffi::rust_call(
         uniffi_scaas_sdk_fn_method_account_prepare_register_blocking,
         uniffi::FfiConverterSdkError::lift,
-        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeRegister::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterUnsignedRegistration::lower(reviewed), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
 std::shared_ptr<RegistryWrite> Account::prepare_set_kem_key_blocking(KeyRef key, const std::string &chain, uint64_t version, KeyRef payer, std::shared_ptr<CancelToken> cancel) {
     return uniffi::FfiConverterOptionalRegistryWrite::lift(uniffi::rust_call(
@@ -1561,8 +1579,8 @@ MsigUpdatePlan Account::prepare_update_msig_blocking(const UpdateMsig &req, std:
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeUpdateMsig::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
-SubmitQuote Account::quote_registry_write_blocking(const std::shared_ptr<RegistryWrite> &write, std::shared_ptr<CancelToken> cancel) {
-    return uniffi::FfiConverterTypeSubmitQuote::lift(uniffi::rust_call(
+std::optional<SubmitQuote> Account::quote_registry_write_blocking(const std::shared_ptr<RegistryWrite> &write, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterOptionalTypeSubmitQuote::lift(uniffi::rust_call(
         uniffi_scaas_sdk_fn_method_account_quote_registry_write_blocking,
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterRegistryWrite::lower(write), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
@@ -1590,6 +1608,12 @@ std::vector<AccountInfo> Account::restore_blocking(const Restore &req, std::shar
         uniffi_scaas_sdk_fn_method_account_restore_blocking,
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeRestore::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::shared_ptr<UnsignedRegistration> Account::review_register_blocking(const Register &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterUnsignedRegistration::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_account_review_register_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeRegister::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
 bool Account::signs_blocking(const std::string &seed, const std::string &id, std::shared_ptr<CancelToken> cancel) {
     return uniffi::FfiConverterBool::lift(uniffi::rust_call(
@@ -2552,6 +2576,12 @@ void Op::drop_unsent_blocking(const std::string &op, std::shared_ptr<CancelToken
         uniffi_scaas_sdk_fn_method_op_drop_unsent_blocking,
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterString::lower(op), uniffi::FfiConverterOptionalCancelToken::lower(cancel));
+}
+void Op::end_preview() {
+    uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_op_end_preview,
+        nullptr,
+        this->_uniffi_internal_clone_handle());
 }
 void Op::follow_imported_blocking(const std::string &op, std::shared_ptr<CancelToken> cancel) {
     uniffi::rust_call(
@@ -3585,6 +3615,65 @@ SyncStoreImpl::~SyncStoreImpl() {
 uint64_t SyncStoreImpl::_uniffi_internal_clone_handle() const {
     return uniffi::rust_call(
         uniffi_scaas_sdk_fn_clone_syncstore,
+        nullptr,
+        this->instance
+    );
+}
+
+
+
+
+
+
+UnsignedRegistration::UnsignedRegistration(uint64_t ptr): instance(ptr) {}
+
+UnsignedRegistration::UnsignedRegistration(const UnsignedRegistration &other) : instance(0) {
+    if (other.instance) {
+        instance = other._uniffi_internal_clone_handle();
+    }
+}
+
+
+
+
+
+
+std::string UnsignedRegistration::chain() {
+    return uniffi::FfiConverterString::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_unsignedregistration_chain,
+        nullptr,
+        this->_uniffi_internal_clone_handle()));
+}
+std::vector<uint8_t> UnsignedRegistration::families_left_out() {
+    return uniffi::FfiConverterBytes::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_unsignedregistration_families_left_out,
+        nullptr,
+        this->_uniffi_internal_clone_handle()));
+}
+std::string UnsignedRegistration::ua() {
+    return uniffi::FfiConverterString::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_unsignedregistration_ua,
+        nullptr,
+        this->_uniffi_internal_clone_handle()));
+}
+std::vector<UnsignedWrite> UnsignedRegistration::writes() {
+    return uniffi::FfiConverterSequenceTypeUnsignedWrite::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_unsignedregistration_writes,
+        nullptr,
+        this->_uniffi_internal_clone_handle()));
+}
+
+UnsignedRegistration::~UnsignedRegistration() {
+    uniffi::rust_call(
+        uniffi_scaas_sdk_fn_free_unsignedregistration,
+        nullptr,
+        this->instance
+    );
+}
+
+uint64_t UnsignedRegistration::_uniffi_internal_clone_handle() const {
+    return uniffi::rust_call(
+        uniffi_scaas_sdk_fn_clone_unsignedregistration,
         nullptr,
         this->instance
     );
@@ -5163,6 +5252,17 @@ uint64_t Wallet::_uniffi_internal_clone_handle() const {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
 namespace uniffi {
 
 
@@ -5646,6 +5746,31 @@ void FfiConverterSyncStore::write(RustStream &stream, const std::shared_ptr<Sync
 }
 
 uint64_t FfiConverterSyncStore::allocation_size(const std::shared_ptr<SyncStore> &) {
+    return 8;
+}
+
+
+
+std::shared_ptr<UnsignedRegistration> FfiConverterUnsignedRegistration::lift(uint64_t handle) {
+    return std::shared_ptr<UnsignedRegistration>(new UnsignedRegistration(handle));
+}
+
+uint64_t FfiConverterUnsignedRegistration::lower(const std::shared_ptr<UnsignedRegistration> &obj) {
+    return reinterpret_cast<UnsignedRegistration*>(obj.get())->_uniffi_internal_clone_handle();
+}
+
+std::shared_ptr<UnsignedRegistration> FfiConverterUnsignedRegistration::read(RustStream &stream) {
+    uint64_t ptr;
+    stream >> ptr;
+
+    return FfiConverterUnsignedRegistration::lift(ptr);
+}
+
+void FfiConverterUnsignedRegistration::write(RustStream &stream, const std::shared_ptr<UnsignedRegistration> &obj) {
+    stream << FfiConverterUnsignedRegistration::lower(obj);
+}
+
+uint64_t FfiConverterUnsignedRegistration::allocation_size(const std::shared_ptr<UnsignedRegistration> &) {
     return 8;
 }
 
@@ -6944,6 +7069,42 @@ uint64_t FfiConverterTypeConfirmMigratedSeeds::allocation_size(const ConfirmMigr
 }
 
 
+ConfirmPayerLink FfiConverterTypeConfirmPayerLink::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeConfirmPayerLink::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeConfirmPayerLink::lower(const ConfirmPayerLink &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeConfirmPayerLink::write(stream, val);
+
+    return std::move(buf);
+}
+
+ConfirmPayerLink FfiConverterTypeConfirmPayerLink::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream)
+    };
+}
+
+void FfiConverterTypeConfirmPayerLink::write(RustStream &stream, const ConfirmPayerLink &val) {
+    FfiConverterString::write(stream, val.payer);
+}
+
+uint64_t FfiConverterTypeConfirmPayerLink::allocation_size(const ConfirmPayerLink &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.payer);
+    
+}
+
+
 ConfirmRemove FfiConverterTypeConfirmRemove::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterTypeConfirmRemove::read(stream);
@@ -7722,6 +7883,7 @@ GasBase FfiConverterTypeGasBase::read(RustStream &stream) {
     return {
         FfiConverterString::read(stream),
         FfiConverterString::read(stream),
+        FfiConverterOptionalString::read(stream),
         FfiConverterBool::read(stream),
         FfiConverterUInt64::read(stream),
         FfiConverterOptionalTypeGasPerByte::read(stream),
@@ -7737,6 +7899,7 @@ GasBase FfiConverterTypeGasBase::read(RustStream &stream) {
 void FfiConverterTypeGasBase::write(RustStream &stream, const GasBase &val) {
     FfiConverterString::write(stream, val.entry);
     FfiConverterString::write(stream, val.kind);
+    FfiConverterOptionalString::write(stream, val.variant);
     FfiConverterBool::write(stream, val.fresh);
     FfiConverterUInt64::write(stream, val.gas);
     FfiConverterOptionalTypeGasPerByte::write(stream, val.per_byte);
@@ -7753,6 +7916,7 @@ uint64_t FfiConverterTypeGasBase::allocation_size(const GasBase &val) {
     return 
         FfiConverterString::allocation_size(val.entry) +
         FfiConverterString::allocation_size(val.kind) +
+        FfiConverterOptionalString::allocation_size(val.variant) +
         FfiConverterBool::allocation_size(val.fresh) +
         FfiConverterUInt64::allocation_size(val.gas) +
         FfiConverterOptionalTypeGasPerByte::allocation_size(val.per_byte) +
@@ -10136,6 +10300,45 @@ uint64_t FfiConverterTypePayment::allocation_size(const Payment &val) {
 }
 
 
+PaymentKemAttrs FfiConverterTypePaymentKemAttrs::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePaymentKemAttrs::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePaymentKemAttrs::lower(const PaymentKemAttrs &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePaymentKemAttrs::write(stream, val);
+
+    return std::move(buf);
+}
+
+PaymentKemAttrs FfiConverterTypePaymentKemAttrs::read(RustStream &stream) {
+    return {
+        FfiConverterBool::read(stream),
+        FfiConverterBool::read(stream)
+    };
+}
+
+void FfiConverterTypePaymentKemAttrs::write(RustStream &stream, const PaymentKemAttrs &val) {
+    FfiConverterBool::write(stream, val.zether_pool);
+    FfiConverterBool::write(stream, val.pqz_pool);
+}
+
+uint64_t FfiConverterTypePaymentKemAttrs::allocation_size(const PaymentKemAttrs &val) {
+    
+    return 
+        FfiConverterBool::allocation_size(val.zether_pool) +
+        FfiConverterBool::allocation_size(val.pqz_pool);
+    
+}
+
+
 PositionReader FfiConverterTypePositionReader::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterTypePositionReader::read(stream);
@@ -11309,20 +11512,23 @@ RustBuffer FfiConverterTypeRegisterAttrs::lower(const RegisterAttrs &val) {
 RegisterAttrs FfiConverterTypeRegisterAttrs::read(RustStream &stream) {
     return {
         FfiConverterBool::read(stream),
-        FfiConverterBool::read(stream)
+        FfiConverterBool::read(stream),
+        FfiConverterTypePaymentKemAttrs::read(stream)
     };
 }
 
 void FfiConverterTypeRegisterAttrs::write(RustStream &stream, const RegisterAttrs &val) {
     FfiConverterBool::write(stream, val.pqz_key);
     FfiConverterBool::write(stream, val.kem);
+    FfiConverterTypePaymentKemAttrs::write(stream, val.payment_kem);
 }
 
 uint64_t FfiConverterTypeRegisterAttrs::allocation_size(const RegisterAttrs &val) {
     
     return 
         FfiConverterBool::allocation_size(val.pqz_key) +
-        FfiConverterBool::allocation_size(val.kem);
+        FfiConverterBool::allocation_size(val.kem) +
+        FfiConverterTypePaymentKemAttrs::allocation_size(val.payment_kem);
     
 }
 
@@ -16420,6 +16626,54 @@ uint64_t FfiConverterTypeUaUnpause::allocation_size(const UaUnpause &val) {
         FfiConverterString::allocation_size(val.ref_id) +
         FfiConverterOptionalString::allocation_size(val.chain_uid) +
         FfiConverterTypeEnvelope::allocation_size(val.envelope);
+    
+}
+
+
+UnsignedWrite FfiConverterTypeUnsignedWrite::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypeUnsignedWrite::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypeUnsignedWrite::lower(const UnsignedWrite &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypeUnsignedWrite::write(stream, val);
+
+    return std::move(buf);
+}
+
+UnsignedWrite FfiConverterTypeUnsignedWrite::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterSequenceTypeReviewField::read(stream),
+        FfiConverterTypeStepGas::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt32::read(stream)
+    };
+}
+
+void FfiConverterTypeUnsignedWrite::write(RustStream &stream, const UnsignedWrite &val) {
+    FfiConverterString::write(stream, val.entry);
+    FfiConverterSequenceTypeReviewField::write(stream, val.review);
+    FfiConverterTypeStepGas::write(stream, val.gas);
+    FfiConverterString::write(stream, val.max_cost);
+    FfiConverterUInt32::write(stream, val.signatures);
+}
+
+uint64_t FfiConverterTypeUnsignedWrite::allocation_size(const UnsignedWrite &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.entry) +
+        FfiConverterSequenceTypeReviewField::allocation_size(val.review) +
+        FfiConverterTypeStepGas::allocation_size(val.gas) +
+        FfiConverterString::allocation_size(val.max_cost) +
+        FfiConverterUInt32::allocation_size(val.signatures);
     
 }
 
@@ -21540,9 +21794,12 @@ std::shared_ptr<SdkError> FfiConverterSdkError::read(RustStream &stream) {
         return std::make_shared<sdk_error::AnonRecipientKeyMismatch>(FfiConverterString::read(stream));
     
     case 126:
-        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::NoFreeRelayer>(FfiConverterString::read(stream));
     
     case 127:
+        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+    
+    case 128:
         return std::make_shared<sdk_error::Rpc>(FfiConverterString::read(stream));
     
     default:
@@ -23747,6 +24004,53 @@ uint64_t FfiConverterOptionalTypeStoredItem::allocation_size(const std::optional
 
     if (val) {
         ret += FfiConverterTypeStoredItem::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
+std::optional<SubmitQuote> FfiConverterOptionalTypeSubmitQuote::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalTypeSubmitQuote::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalTypeSubmitQuote::lower(const std::optional<SubmitQuote>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalTypeSubmitQuote::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalTypeSubmitQuote::write(stream, val);
+
+    return buf;
+}
+
+std::optional<SubmitQuote> FfiConverterOptionalTypeSubmitQuote::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterTypeSubmitQuote::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalTypeSubmitQuote::write(RustStream &stream, const std::optional<SubmitQuote>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterTypeSubmitQuote::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalTypeSubmitQuote::allocation_size(const std::optional<SubmitQuote> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterTypeSubmitQuote::allocation_size(val.value());
     }
 
     return ret;
@@ -25998,6 +26302,57 @@ uint64_t FfiConverterSequenceTypeTokenInfo::allocation_size(const std::vector<To
 
     for (const auto &elem : val) {
         size += FfiConverterTypeTokenInfo::allocation_size(elem);
+    }
+
+    return size;
+}
+
+
+std::vector<UnsignedWrite> FfiConverterSequenceTypeUnsignedWrite::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterSequenceTypeUnsignedWrite::lower(const std::vector<UnsignedWrite> &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    write(stream, val);
+
+    return buf;
+}
+
+std::vector<UnsignedWrite> FfiConverterSequenceTypeUnsignedWrite::read(RustStream &stream) {
+    std::vector<UnsignedWrite> ret;
+    int32_t count;
+    stream >> count;
+
+    ret.reserve(count);
+
+    for (decltype(count) i = 0; i < count; i++) {
+        ret.push_back(FfiConverterTypeUnsignedWrite::read(stream));
+    }
+
+    return ret;
+}
+
+void FfiConverterSequenceTypeUnsignedWrite::write(RustStream &stream, const std::vector<UnsignedWrite> &val) {
+    stream << static_cast<int32_t>(val.size());
+
+    for (const auto &elem : val) {
+        FfiConverterTypeUnsignedWrite::write(stream, elem);
+    }
+}
+
+uint64_t FfiConverterSequenceTypeUnsignedWrite::allocation_size(const std::vector<UnsignedWrite> &val) {
+    uint64_t size = sizeof(int32_t);
+
+    for (const auto &elem : val) {
+        size += FfiConverterTypeUnsignedWrite::allocation_size(elem);
     }
 
     return size;

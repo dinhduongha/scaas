@@ -83,6 +83,10 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
       ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSubscriptionPtr;
 
   CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_ArcUnsignedRegistrationPtr => wire
+      ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistrationPtr;
+
+  CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_ConfidentialPtr => wire
       ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidentialPtr;
 
@@ -203,6 +207,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   ArcSubscription
   dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSubscription(
+    dynamic raw,
+  );
+
+  @protected
+  ArcUnsignedRegistration
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
     dynamic raw,
   );
 
@@ -371,6 +381,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   ArcSubscription
   dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSubscription(
+    dynamic raw,
+  );
+
+  @protected
+  ArcUnsignedRegistration
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
     dynamic raw,
   );
 
@@ -592,6 +608,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   ArcSubscription
   dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSubscription(
+    dynamic raw,
+  );
+
+  @protected
+  ArcUnsignedRegistration
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
     dynamic raw,
   );
 
@@ -1702,6 +1724,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   List<TokenInfo> dco_decode_list_token_info(dynamic raw);
 
   @protected
+  List<UnsignedWrite> dco_decode_list_unsigned_write(dynamic raw);
+
+  @protected
   List<UserProfileInfo> dco_decode_list_user_profile_info(dynamic raw);
 
   @protected
@@ -1882,6 +1907,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   StoreError? dco_decode_opt_box_autoadd_store_error(dynamic raw);
 
   @protected
+  SubmitQuote? dco_decode_opt_box_autoadd_submit_quote(dynamic raw);
+
+  @protected
   int? dco_decode_opt_box_autoadd_u_16(dynamic raw);
 
   @protected
@@ -1939,6 +1967,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   Payment dco_decode_payment(dynamic raw);
+
+  @protected
+  PaymentKemAttrs dco_decode_payment_kem_attrs(dynamic raw);
 
   @protected
   Policy dco_decode_policy(dynamic raw);
@@ -2346,6 +2377,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   Unlock dco_decode_unlock(dynamic raw);
 
   @protected
+  UnsignedRegistrationView dco_decode_unsigned_registration_view(dynamic raw);
+
+  @protected
+  UnsignedWrite dco_decode_unsigned_write(dynamic raw);
+
+  @protected
   Unwrap dco_decode_unwrap(dynamic raw);
 
   @protected
@@ -2489,6 +2526,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   ArcSubscription
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSubscription(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcUnsignedRegistration
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
     SseDeserializer deserializer,
   );
 
@@ -2661,6 +2704,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ArcUnsignedRegistration
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Confidential
   sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
     SseDeserializer deserializer,
@@ -2810,6 +2859,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   ArcSubscription
   sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSubscription(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcUnsignedRegistration
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
     SseDeserializer deserializer,
   );
 
@@ -4142,6 +4197,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   List<TokenInfo> sse_decode_list_token_info(SseDeserializer deserializer);
 
   @protected
+  List<UnsignedWrite> sse_decode_list_unsigned_write(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<UserProfileInfo> sse_decode_list_user_profile_info(
     SseDeserializer deserializer,
   );
@@ -4354,6 +4414,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  SubmitQuote? sse_decode_opt_box_autoadd_submit_quote(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   int? sse_decode_opt_box_autoadd_u_16(SseDeserializer deserializer);
 
   @protected
@@ -4413,6 +4478,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   Payment sse_decode_payment(SseDeserializer deserializer);
+
+  @protected
+  PaymentKemAttrs sse_decode_payment_kem_attrs(SseDeserializer deserializer);
 
   @protected
   Policy sse_decode_policy(SseDeserializer deserializer);
@@ -4860,6 +4928,14 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   Unlock sse_decode_unlock(SseDeserializer deserializer);
 
   @protected
+  UnsignedRegistrationView sse_decode_unsigned_registration_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UnsignedWrite sse_decode_unsigned_write(SseDeserializer deserializer);
+
+  @protected
   Unwrap sse_decode_unwrap(SseDeserializer deserializer);
 
   @protected
@@ -5030,6 +5106,13 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSubscription(
     ArcSubscription self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
+    ArcUnsignedRegistration self,
     SseSerializer serializer,
   );
 
@@ -5226,6 +5309,13 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void
   sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSubscription(
     ArcSubscription self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
+    ArcUnsignedRegistration self,
     SseSerializer serializer,
   );
 
@@ -5485,6 +5575,13 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void
   sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSubscription(
     ArcSubscription self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
+    ArcUnsignedRegistration self,
     SseSerializer serializer,
   );
 
@@ -7196,6 +7293,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_list_unsigned_write(
+    List<UnsignedWrite> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_user_profile_info(
     List<UserProfileInfo> self,
     SseSerializer serializer,
@@ -7461,6 +7564,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_submit_quote(
+    SubmitQuote? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_u_16(int? self, SseSerializer serializer);
 
   @protected
@@ -7531,6 +7640,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void sse_encode_payment(Payment self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_payment_kem_attrs(
+    PaymentKemAttrs self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_policy(Policy self, SseSerializer serializer);
@@ -8103,6 +8218,15 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void sse_encode_unlock(Unlock self, SseSerializer serializer);
 
   @protected
+  void sse_encode_unsigned_registration_view(
+    UnsignedRegistrationView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_unsigned_write(UnsignedWrite self, SseSerializer serializer);
+
+  @protected
   void sse_encode_unwrap(Unwrap self, SseSerializer serializer);
 
   @protected
@@ -8578,6 +8702,40 @@ class ScaasSdkWire implements BaseWire {
       );
   late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSubscription =
       _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSubscriptionPtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistrationPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_scaas_sdk_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration',
+      );
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration =
+      _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistrationPtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistrationPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_scaas_sdk_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration',
+      );
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistration =
+      _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcUnsignedRegistrationPtr
           .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
 
   void

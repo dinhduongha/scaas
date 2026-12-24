@@ -639,6 +639,36 @@ RustBuffer uniffi_scaas_sdk_fn_method_registrywrite_review(uint64_t ptr, RustCal
 RustBuffer uniffi_scaas_sdk_fn_method_registrywrite_ua(uint64_t ptr, RustCallStatus *out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_UNSIGNEDREGISTRATION
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_UNSIGNEDREGISTRATION
+uint64_t uniffi_scaas_sdk_fn_clone_unsignedregistration(uint64_t handle, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_FREE_UNSIGNEDREGISTRATION
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_FREE_UNSIGNEDREGISTRATION
+void uniffi_scaas_sdk_fn_free_unsignedregistration(uint64_t handle, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_UNSIGNEDREGISTRATION_CHAIN
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_UNSIGNEDREGISTRATION_CHAIN
+RustBuffer uniffi_scaas_sdk_fn_method_unsignedregistration_chain(uint64_t ptr, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_UNSIGNEDREGISTRATION_FAMILIES_LEFT_OUT
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_UNSIGNEDREGISTRATION_FAMILIES_LEFT_OUT
+RustBuffer uniffi_scaas_sdk_fn_method_unsignedregistration_families_left_out(uint64_t ptr, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_UNSIGNEDREGISTRATION_UA
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_UNSIGNEDREGISTRATION_UA
+RustBuffer uniffi_scaas_sdk_fn_method_unsignedregistration_ua(uint64_t ptr, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_UNSIGNEDREGISTRATION_WRITES
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_UNSIGNEDREGISTRATION_WRITES
+RustBuffer uniffi_scaas_sdk_fn_method_unsignedregistration_writes(uint64_t ptr, RustCallStatus *out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_ACCOUNT
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_ACCOUNT
 uint64_t uniffi_scaas_sdk_fn_clone_account(uint64_t handle, RustCallStatus *out_status
@@ -726,7 +756,7 @@ uint64_t uniffi_scaas_sdk_fn_method_account_prepare_msig_register(uint64_t ptr, 
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ACCOUNT_PREPARE_REGISTER
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ACCOUNT_PREPARE_REGISTER
-uint64_t uniffi_scaas_sdk_fn_method_account_prepare_register(uint64_t ptr, RustBuffer req
+uint64_t uniffi_scaas_sdk_fn_method_account_prepare_register(uint64_t ptr, uint64_t reviewed
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ACCOUNT_PREPARE_SET_KEM_KEY
@@ -807,6 +837,11 @@ uint64_t uniffi_scaas_sdk_fn_method_account_registration_of(uint64_t ptr, RustBu
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ACCOUNT_RESTORE
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ACCOUNT_RESTORE
 uint64_t uniffi_scaas_sdk_fn_method_account_restore(uint64_t ptr, RustBuffer req
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ACCOUNT_REVIEW_REGISTER
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ACCOUNT_REVIEW_REGISTER
+uint64_t uniffi_scaas_sdk_fn_method_account_review_register(uint64_t ptr, RustBuffer req
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_ACCOUNT_SIGNS
@@ -1512,6 +1547,11 @@ int8_t uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok(uint64_t ptr, RustBuf
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_DROP_UNSENT
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_DROP_UNSENT
 uint64_t uniffi_scaas_sdk_fn_method_op_drop_unsent(uint64_t ptr, RustBuffer op
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_END_PREVIEW
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_END_PREVIEW
+void uniffi_scaas_sdk_fn_method_op_end_preview(uint64_t ptr, RustCallStatus *out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_FOLLOW_IMPORTED
@@ -2936,6 +2976,30 @@ uint16_t uniffi_scaas_sdk_checksum_method_registrywrite_ua(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_UNSIGNEDREGISTRATION_CHAIN
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_UNSIGNEDREGISTRATION_CHAIN
+uint16_t uniffi_scaas_sdk_checksum_method_unsignedregistration_chain(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_UNSIGNEDREGISTRATION_FAMILIES_LEFT_OUT
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_UNSIGNEDREGISTRATION_FAMILIES_LEFT_OUT
+uint16_t uniffi_scaas_sdk_checksum_method_unsignedregistration_families_left_out(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_UNSIGNEDREGISTRATION_UA
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_UNSIGNEDREGISTRATION_UA
+uint16_t uniffi_scaas_sdk_checksum_method_unsignedregistration_ua(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_UNSIGNEDREGISTRATION_WRITES
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_UNSIGNEDREGISTRATION_WRITES
+uint16_t uniffi_scaas_sdk_checksum_method_unsignedregistration_writes(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ACCOUNT_ACCOUNTS
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ACCOUNT_ACCOUNTS
 uint16_t uniffi_scaas_sdk_checksum_method_account_accounts(void
@@ -3125,6 +3189,12 @@ uint16_t uniffi_scaas_sdk_checksum_method_account_registration_of(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ACCOUNT_RESTORE
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ACCOUNT_RESTORE
 uint16_t uniffi_scaas_sdk_checksum_method_account_restore(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ACCOUNT_REVIEW_REGISTER
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_ACCOUNT_REVIEW_REGISTER
+uint16_t uniffi_scaas_sdk_checksum_method_account_review_register(void
     
 );
 #endif
@@ -3887,6 +3957,12 @@ uint16_t uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_DROP_UNSENT
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_DROP_UNSENT
 uint16_t uniffi_scaas_sdk_checksum_method_op_drop_unsent(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_END_PREVIEW
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_END_PREVIEW
+uint16_t uniffi_scaas_sdk_checksum_method_op_end_preview(void
     
 );
 #endif

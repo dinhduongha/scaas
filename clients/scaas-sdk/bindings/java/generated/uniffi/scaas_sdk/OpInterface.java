@@ -18,6 +18,10 @@ public interface OpInterface {
      * Whether `part` is a valid PoP part of the group `key_data` (`0x` hex).
      */public boolean blsMultiPopPartOk(java.lang.String keyData, BlsMultiPart part);
     public java.util.concurrent.CompletableFuture<java.lang.Void> dropUnsent(java.lang.String op) ;
+    
+    /**
+     * The holder's answer to a preview that is not sent, a refused `prepare` included (CLI-SDK-0040).
+     */public void endPreview();
     public java.util.concurrent.CompletableFuture<java.lang.Void> followImported(java.lang.String op) ;
     public java.util.concurrent.CompletableFuture<SignedOpBlob> handOff(Prepared prepared) ;
     public java.util.concurrent.CompletableFuture<Prepared> importSigned(SignedOpBlob blob, ImportExpect expect) ;

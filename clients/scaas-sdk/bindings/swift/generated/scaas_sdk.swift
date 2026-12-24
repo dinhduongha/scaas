@@ -644,7 +644,7 @@ public protocol AccountProtocol: AnyObject, Sendable {
     
     func prepareMsigRegister(req: MsigRegister) async throws  -> [RegistryWrite]
     
-    func prepareRegister(req: Register) async throws  -> [RegistryWrite]
+    func prepareRegister(reviewed: UnsignedRegistration) async throws  -> [RegistryWrite]
     
     func prepareSetKemKey(key: KeyRef, chain: String, version: UInt64, payer: KeyRef) async throws  -> RegistryWrite?
     
@@ -668,7 +668,7 @@ public protocol AccountProtocol: AnyObject, Sendable {
     
     func prepareUpdateMsig(req: UpdateMsig) async throws  -> MsigUpdatePlan
     
-    func quoteRegistryWrite(write: RegistryWrite) async throws  -> SubmitQuote
+    func quoteRegistryWrite(write: RegistryWrite) async throws  -> SubmitQuote?
     
     func registerTarget(chain: String, kind: UInt16) async throws  -> String
     
@@ -677,6 +677,8 @@ public protocol AccountProtocol: AnyObject, Sendable {
     func registrationOf(chain: String, ua: String) async throws  -> RegistrationState
     
     func restore(req: Restore) async throws  -> [AccountInfo]
+    
+    func reviewRegister(req: Register) async throws  -> UnsignedRegistration
     
     func signs(seed: String, id: String) async throws  -> Bool
     
@@ -996,13 +998,13 @@ open func prepareMsigRegister(req: MsigRegister)async throws  -> [RegistryWrite]
         )
 }
     
-open func prepareRegister(req: Register)async throws  -> [RegistryWrite]  {
+open func prepareRegister(reviewed: UnsignedRegistration)async throws  -> [RegistryWrite]  {
     return
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
                 uniffi_scaas_sdk_fn_method_account_prepare_register(
                     self.uniffiCloneHandle(),
-                    FfiConverterTypeRegister_lower(req)
+                    FfiConverterTypeUnsignedRegistration_lower(reviewed)
                 )
             },
             pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
@@ -1200,7 +1202,7 @@ open func prepareUpdateMsig(req: UpdateMsig)async throws  -> MsigUpdatePlan  {
         )
 }
     
-open func quoteRegistryWrite(write: RegistryWrite)async throws  -> SubmitQuote  {
+open func quoteRegistryWrite(write: RegistryWrite)async throws  -> SubmitQuote?  {
     return
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
@@ -1212,7 +1214,7 @@ open func quoteRegistryWrite(write: RegistryWrite)async throws  -> SubmitQuote  
             pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
             completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
             freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
-            liftFunc: FfiConverterTypeSubmitQuote_lift,
+            liftFunc: FfiConverterOptionTypeSubmitQuote.lift,
             errorHandler: FfiConverterTypeSdkError_lift
         )
 }
@@ -1281,6 +1283,23 @@ open func restore(req: Restore)async throws  -> [AccountInfo]  {
             completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
             freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
             liftFunc: FfiConverterSequenceTypeAccountInfo.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func reviewRegister(req: Register)async throws  -> UnsignedRegistration  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_account_review_register(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeRegister_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeUnsignedRegistration_lift,
             errorHandler: FfiConverterTypeSdkError_lift
         )
 }
@@ -5007,6 +5026,11 @@ public protocol OpProtocol: AnyObject, Sendable {
     
     func dropUnsent(op: String) async throws 
     
+    /**
+     * The holder's answer to a preview that is not sent, a refused `prepare` included (CLI-SDK-0040).
+     */
+    func endPreview() 
+    
     func followImported(op: String) async throws 
     
     func handOff(prepared: Prepared) async throws  -> SignedOpBlob
@@ -5164,6 +5188,16 @@ open func dropUnsent(op: String)async throws   {
             liftFunc: { $0 },
             errorHandler: FfiConverterTypeSdkError_lift
         )
+}
+    
+    /**
+     * The holder's answer to a preview that is not sent, a refused `prepare` included (CLI-SDK-0040).
+     */
+open func endPreview()  {try! rustCall() {
+    uniffi_scaas_sdk_fn_method_op_end_preview(
+            self.uniffiCloneHandle(),$0
+    )
+}
 }
     
 open func followImported(op: String)async throws   {
@@ -7012,6 +7046,164 @@ public func FfiConverterTypeSubscription_lift(_ handle: UInt64) throws -> Subscr
 #endif
 public func FfiConverterTypeSubscription_lower(_ value: Subscription) -> UInt64 {
     return FfiConverterTypeSubscription.lower(value)
+}
+
+
+
+
+
+
+/**
+ * A registration built and not signed (ZAP-0077): opaque, in memory only; dropped by its caller, it is gone.
+ */
+public protocol UnsignedRegistrationProtocol: AnyObject, Sendable {
+    
+    func chain()  -> String
+    
+    /**
+     * The payment KEM families (1, 2) asked for that the registry does not list.
+     */
+    func familiesLeftOut()  -> Data
+    
+    func ua()  -> String
+    
+    func writes()  -> [UnsignedWrite]
+    
+}
+/**
+ * A registration built and not signed (ZAP-0077): opaque, in memory only; dropped by its caller, it is gone.
+ */
+open class UnsignedRegistration: UnsignedRegistrationProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_scaas_sdk_fn_clone_unsignedregistration(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_scaas_sdk_fn_free_unsignedregistration(handle, $0) }
+    }
+
+    
+
+    
+open func chain() -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_unsignedregistration_chain(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+    /**
+     * The payment KEM families (1, 2) asked for that the registry does not list.
+     */
+open func familiesLeftOut() -> Data  {
+    return try!  FfiConverterData.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_unsignedregistration_families_left_out(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+open func ua() -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_unsignedregistration_ua(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+open func writes() -> [UnsignedWrite]  {
+    return try!  FfiConverterSequenceTypeUnsignedWrite.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_unsignedregistration_writes(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeUnsignedRegistration: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = UnsignedRegistration
+
+    public static func lift(_ handle: UInt64) throws -> UnsignedRegistration {
+        return UnsignedRegistration(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: UnsignedRegistration) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UnsignedRegistration {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: UnsignedRegistration, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeUnsignedRegistration_lift(_ handle: UInt64) throws -> UnsignedRegistration {
+    return try FfiConverterTypeUnsignedRegistration.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeUnsignedRegistration_lower(_ value: UnsignedRegistration) -> UInt64 {
+    return FfiConverterTypeUnsignedRegistration.lower(value)
 }
 
 
@@ -11071,6 +11263,66 @@ public func FfiConverterTypeConfirmMigratedSeeds_lower(_ value: ConfirmMigratedS
 
 
 /**
+ * The confirmation a withdraw's self-relay asks (ZAP-0059): the account that will send it, as the display showed it beside
+ * the withdrawal. The account is public, so the chain ties it to the withdrawal.
+ */
+public struct ConfirmPayerLink: Equatable, Hashable {
+    /**
+     * the payer's address
+     */
+    public var payer: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the payer's address
+         */payer: String) {
+        self.payer = payer
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ConfirmPayerLink: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeConfirmPayerLink: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ConfirmPayerLink {
+        return
+            try ConfirmPayerLink(
+                payer: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ConfirmPayerLink, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.payer, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmPayerLink_lift(_ buf: RustBuffer) throws -> ConfirmPayerLink {
+    return try FfiConverterTypeConfirmPayerLink.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeConfirmPayerLink_lower(_ value: ConfirmPayerLink) -> RustBuffer {
+    return FfiConverterTypeConfirmPayerLink.lower(value)
+}
+
+
+/**
  * The first marker of `remove`.
  */
 public struct ConfirmRemove: Equatable, Hashable {
@@ -12223,6 +12475,11 @@ public func FfiConverterTypeExecute_lower(_ value: Execute) -> RustBuffer {
 public struct GasBase: Equatable, Hashable {
     public var entry: String
     public var kind: String
+    /**
+     * a Zether pool entry's variant (ZAP-0078 "The row's key"): the values of ZAP-0080's columns of the entry, in that order;
+     * `None`: an entry without one
+     */
+    public var variant: String?
     public var fresh: Bool
     public var gas: UInt64
     /**
@@ -12260,7 +12517,11 @@ public struct GasBase: Equatable, Hashable {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(entry: String, kind: String, fresh: Bool, gas: UInt64, 
+    public init(entry: String, kind: String, 
+        /**
+         * a Zether pool entry's variant (ZAP-0078 "The row's key"): the values of ZAP-0080's columns of the entry, in that order;
+         * `None`: an entry without one
+         */variant: String?, fresh: Bool, gas: UInt64, 
         /**
          * the part that grows with an input's length (owner 2026-11-19, ruling B)
          */perByte: GasPerByte?, 
@@ -12288,6 +12549,7 @@ public struct GasBase: Equatable, Hashable {
          */regular: UInt64?) {
         self.entry = entry
         self.kind = kind
+        self.variant = variant
         self.fresh = fresh
         self.gas = gas
         self.perByte = perByte
@@ -12317,6 +12579,7 @@ public struct FfiConverterTypeGasBase: FfiConverterRustBuffer {
             try GasBase(
                 entry: FfiConverterString.read(from: &buf), 
                 kind: FfiConverterString.read(from: &buf), 
+                variant: FfiConverterOptionString.read(from: &buf), 
                 fresh: FfiConverterBool.read(from: &buf), 
                 gas: FfiConverterUInt64.read(from: &buf), 
                 perByte: FfiConverterOptionTypeGasPerByte.read(from: &buf), 
@@ -12332,6 +12595,7 @@ public struct FfiConverterTypeGasBase: FfiConverterRustBuffer {
     public static func write(_ value: GasBase, into buf: inout [UInt8]) {
         FfiConverterString.write(value.entry, into: &buf)
         FfiConverterString.write(value.kind, into: &buf)
+        FfiConverterOptionString.write(value.variant, into: &buf)
         FfiConverterBool.write(value.fresh, into: &buf)
         FfiConverterUInt64.write(value.gas, into: &buf)
         FfiConverterOptionTypeGasPerByte.write(value.perByte, into: &buf)
@@ -16217,6 +16481,64 @@ public func FfiConverterTypePayment_lower(_ value: Payment) -> RustBuffer {
 
 
 /**
+ * The payment KEM families a registration publishes a key of (ZAP-0077): private receiving is on by default, each family may
+ * be switched off (its key is then published at the first receive).
+ */
+public struct PaymentKemAttrs: Equatable, Hashable {
+    public var zetherPool: Bool
+    public var pqzPool: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(zetherPool: Bool, pqzPool: Bool) {
+        self.zetherPool = zetherPool
+        self.pqzPool = pqzPool
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PaymentKemAttrs: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePaymentKemAttrs: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PaymentKemAttrs {
+        return
+            try PaymentKemAttrs(
+                zetherPool: FfiConverterBool.read(from: &buf), 
+                pqzPool: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PaymentKemAttrs, into buf: inout [UInt8]) {
+        FfiConverterBool.write(value.zetherPool, into: &buf)
+        FfiConverterBool.write(value.pqzPool, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePaymentKemAttrs_lift(_ buf: RustBuffer) throws -> PaymentKemAttrs {
+    return try FfiConverterTypePaymentKemAttrs.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePaymentKemAttrs_lower(_ value: PaymentKemAttrs) -> RustBuffer {
+    return FfiConverterTypePaymentKemAttrs.lower(value)
+}
+
+
+/**
  * A reviewed position reader of a position manager (a liquidity order that receives a position names one).
  */
 public struct PositionReader: Equatable, Hashable {
@@ -17851,7 +18173,7 @@ public func FfiConverterTypePublicWrapsCreated_lower(_ value: PublicWrapsCreated
 
 
 /**
- * `prepare_register`: the UA key `key` (a seed's `KeyRef::Ua`) registered on `chain`, its writes self-relayed by `payer` (a
+ * `review_register`: the UA key `key` (a seed's `KeyRef::Ua`, or a stored key row) registered on `chain`, its writes self-relayed by `payer` (a
  * native `evm` key).
  */
 public struct Register: Equatable, Hashable {
@@ -18000,12 +18322,20 @@ public func FfiConverterTypeRegisterArgs_lower(_ value: RegisterArgs) -> RustBuf
 public struct RegisterAttrs: Equatable, Hashable {
     public var pqzKey: Bool
     public var kem: Bool
+    /**
+     * the payment KEM families published with the registration (ZAP-0077): both by default
+     */
+    public var paymentKem: PaymentKemAttrs
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(pqzKey: Bool, kem: Bool) {
+    public init(pqzKey: Bool, kem: Bool, 
+        /**
+         * the payment KEM families published with the registration (ZAP-0077): both by default
+         */paymentKem: PaymentKemAttrs) {
         self.pqzKey = pqzKey
         self.kem = kem
+        self.paymentKem = paymentKem
     }
 
     
@@ -18025,13 +18355,15 @@ public struct FfiConverterTypeRegisterAttrs: FfiConverterRustBuffer {
         return
             try RegisterAttrs(
                 pqzKey: FfiConverterBool.read(from: &buf), 
-                kem: FfiConverterBool.read(from: &buf)
+                kem: FfiConverterBool.read(from: &buf), 
+                paymentKem: FfiConverterTypePaymentKemAttrs.read(from: &buf)
         )
     }
 
     public static func write(_ value: RegisterAttrs, into buf: inout [UInt8]) {
         FfiConverterBool.write(value.pqzKey, into: &buf)
         FfiConverterBool.write(value.kem, into: &buf)
+        FfiConverterTypePaymentKemAttrs.write(value.paymentKem, into: &buf)
     }
 }
 
@@ -26489,6 +26821,99 @@ public func FfiConverterTypeUaUnpause_lower(_ value: UaUnpause) -> RustBuffer {
 }
 
 
+/**
+ * One write of an unsigned registration as its reviewer sees it.
+ */
+public struct UnsignedWrite: Equatable, Hashable {
+    public var entry: String
+    /**
+     * every named field, a signature still to make among them as empty
+     */
+    public var review: [ReviewField]
+    /**
+     * the gas table's figure at the longest signature the signer makes: the gas limit and its regular part
+     */
+    public var gas: StepGas
+    /**
+     * the most the transaction can cost, in wei, at the fees read for this review
+     */
+    public var maxCost: String
+    /**
+     * how many signatures of the UA it takes
+     */
+    public var signatures: UInt32
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(entry: String, 
+        /**
+         * every named field, a signature still to make among them as empty
+         */review: [ReviewField], 
+        /**
+         * the gas table's figure at the longest signature the signer makes: the gas limit and its regular part
+         */gas: StepGas, 
+        /**
+         * the most the transaction can cost, in wei, at the fees read for this review
+         */maxCost: String, 
+        /**
+         * how many signatures of the UA it takes
+         */signatures: UInt32) {
+        self.entry = entry
+        self.review = review
+        self.gas = gas
+        self.maxCost = maxCost
+        self.signatures = signatures
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension UnsignedWrite: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeUnsignedWrite: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UnsignedWrite {
+        return
+            try UnsignedWrite(
+                entry: FfiConverterString.read(from: &buf), 
+                review: FfiConverterSequenceTypeReviewField.read(from: &buf), 
+                gas: FfiConverterTypeStepGas.read(from: &buf), 
+                maxCost: FfiConverterString.read(from: &buf), 
+                signatures: FfiConverterUInt32.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: UnsignedWrite, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.entry, into: &buf)
+        FfiConverterSequenceTypeReviewField.write(value.review, into: &buf)
+        FfiConverterTypeStepGas.write(value.gas, into: &buf)
+        FfiConverterString.write(value.maxCost, into: &buf)
+        FfiConverterUInt32.write(value.signatures, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeUnsignedWrite_lift(_ buf: RustBuffer) throws -> UnsignedWrite {
+    return try FfiConverterTypeUnsignedWrite.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeUnsignedWrite_lower(_ value: UnsignedWrite) -> RustBuffer {
+    return FfiConverterTypeUnsignedWrite.lower(value)
+}
+
+
 public struct Unwrap: Equatable, Hashable {
     public var signer: KeyRef
     public var chain: String
@@ -32384,6 +32809,11 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     case AnonRecipientKeyMismatch(message: String)
     
     /**
+     * every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
+     */
+    case NoFreeRelayer(message: String)
+    
+    /**
      * A `scaas-ua` wallet error, by its own code.
      */
     case Ua(message: String)
@@ -32922,11 +33352,15 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 126: return .Ua(
+        case 126: return .NoFreeRelayer(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 127: return .Rpc(
+        case 127: return .Ua(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 128: return .Rpc(
             message: try FfiConverterString.read(from: &buf)
         )
         
@@ -33191,10 +33625,12 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(124))
         case .AnonRecipientKeyMismatch(_ /* message is ignored*/):
             writeInt(&buf, Int32(125))
-        case .Ua(_ /* message is ignored*/):
+        case .NoFreeRelayer(_ /* message is ignored*/):
             writeInt(&buf, Int32(126))
-        case .Rpc(_ /* message is ignored*/):
+        case .Ua(_ /* message is ignored*/):
             writeInt(&buf, Int32(127))
+        case .Rpc(_ /* message is ignored*/):
+            writeInt(&buf, Int32(128))
 
         
         }
@@ -34713,6 +35149,30 @@ fileprivate struct FfiConverterOptionTypeStoredItem: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeSubmitQuote: FfiConverterRustBuffer {
+    typealias SwiftType = SubmitQuote?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeSubmitQuote.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeSubmitQuote.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeWebAuthnArgs: FfiConverterRustBuffer {
     typealias SwiftType = WebAuthnArgs?
 
@@ -35819,6 +36279,31 @@ fileprivate struct FfiConverterSequenceTypeTokenInfo: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeTokenInfo.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeUnsignedWrite: FfiConverterRustBuffer {
+    typealias SwiftType = [UnsignedWrite]
+
+    public static func write(_ value: [UnsignedWrite], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeUnsignedWrite.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [UnsignedWrite] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [UnsignedWrite]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeUnsignedWrite.read(from: &buf))
         }
         return seq
     }
@@ -36977,6 +37462,18 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_registrywrite_ua() != 49442) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_scaas_sdk_checksum_method_unsignedregistration_chain() != 2529) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_unsignedregistration_families_left_out() != 4478) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_unsignedregistration_ua() != 1265) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_unsignedregistration_writes() != 20699) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_scaas_sdk_checksum_method_account_accounts() != 44679) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -37022,7 +37519,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_account_prepare_msig_register() != 28431) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_scaas_sdk_checksum_method_account_prepare_register() != 55685) {
+    if (uniffi_scaas_sdk_checksum_method_account_prepare_register() != 16126) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_account_prepare_set_kem_key() != 57031) {
@@ -37058,7 +37555,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_account_prepare_update_msig() != 56707) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_scaas_sdk_checksum_method_account_quote_registry_write() != 20576) {
+    if (uniffi_scaas_sdk_checksum_method_account_quote_registry_write() != 37656) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_account_register_target() != 38916) {
@@ -37071,6 +37568,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_account_restore() != 54884) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_account_review_register() != 32138) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_account_signs() != 33018) {
@@ -37452,6 +37952,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_op_drop_unsent() != 14593) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_op_end_preview() != 52722) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_op_follow_imported() != 19103) {

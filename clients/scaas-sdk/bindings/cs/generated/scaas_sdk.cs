@@ -1602,6 +1602,20 @@ static class _UniFFILib {
     
     
     
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
 
     static _UniFFILib() {
         _UniFFILib.uniffiCheckContractApiVersion();
@@ -1720,6 +1734,72 @@ static class _UniFFILib {
     public static extern
 #endif
      RustBuffer uniffi_scaas_sdk_fn_method_registrywrite_ua(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_clone_unsignedregistration(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_scaas_sdk_fn_free_unsignedregistration(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_unsignedregistration_chain(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_unsignedregistration_families_left_out(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_unsignedregistration_ua(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_unsignedregistration_writes(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
     );
 
     #if NET8_0_OR_GREATER
@@ -1917,7 +1997,7 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
-     ulong uniffi_scaas_sdk_fn_method_account_prepare_register(ulong @ptr,RustBuffer @req
+     ulong uniffi_scaas_sdk_fn_method_account_prepare_register(ulong @ptr,ulong @reviewed
     );
 
     #if NET8_0_OR_GREATER
@@ -2094,6 +2174,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ulong uniffi_scaas_sdk_fn_method_account_restore(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_account_review_register(ulong @ptr,RustBuffer @req
     );
 
     #if NET8_0_OR_GREATER
@@ -3645,6 +3736,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ulong uniffi_scaas_sdk_fn_method_op_drop_unsent(ulong @ptr,RustBuffer @op
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_scaas_sdk_fn_method_op_end_preview(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
     );
 
     #if NET8_0_OR_GREATER
@@ -6691,6 +6793,50 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_unsignedregistration_chain(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_unsignedregistration_families_left_out(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_unsignedregistration_ua(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_unsignedregistration_writes(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_account_accounts(
     );
 
@@ -7033,6 +7179,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_scaas_sdk_checksum_method_account_restore(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_account_review_register(
     );
 
     #if NET8_0_OR_GREATER
@@ -8430,6 +8587,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_scaas_sdk_checksum_method_op_drop_unsent(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_op_end_preview(
     );
 
     #if NET8_0_OR_GREATER
@@ -10154,6 +10322,30 @@ static class _UniFFILib {
             }
         }
         {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_unsignedregistration_chain();
+            if (checksum != 2529) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_unsignedregistration_chain` checksum `2529`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_unsignedregistration_families_left_out();
+            if (checksum != 4478) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_unsignedregistration_families_left_out` checksum `4478`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_unsignedregistration_ua();
+            if (checksum != 1265) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_unsignedregistration_ua` checksum `1265`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_unsignedregistration_writes();
+            if (checksum != 20699) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_unsignedregistration_writes` checksum `20699`, library returned `{checksum}`");
+            }
+        }
+        {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_account_accounts();
             if (checksum != 44679) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_account_accounts` checksum `44679`, library returned `{checksum}`");
@@ -10245,8 +10437,8 @@ static class _UniFFILib {
         }
         {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_account_prepare_register();
-            if (checksum != 55685) {
-                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_account_prepare_register` checksum `55685`, library returned `{checksum}`");
+            if (checksum != 16126) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_account_prepare_register` checksum `16126`, library returned `{checksum}`");
             }
         }
         {
@@ -10317,8 +10509,8 @@ static class _UniFFILib {
         }
         {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_account_quote_registry_write();
-            if (checksum != 20576) {
-                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_account_quote_registry_write` checksum `20576`, library returned `{checksum}`");
+            if (checksum != 37656) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_account_quote_registry_write` checksum `37656`, library returned `{checksum}`");
             }
         }
         {
@@ -10343,6 +10535,12 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_account_restore();
             if (checksum != 54884) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_account_restore` checksum `54884`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_account_review_register();
+            if (checksum != 32138) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_account_review_register` checksum `32138`, library returned `{checksum}`");
             }
         }
         {
@@ -11105,6 +11303,12 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_drop_unsent();
             if (checksum != 14593) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_drop_unsent` checksum `14593`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_end_preview();
+            if (checksum != 52722) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_end_preview` checksum `52722`, library returned `{checksum}`");
             }
         }
         {
@@ -12220,7 +12424,7 @@ internal interface IAccount {
     /// <exception cref="SdkException"></exception>
     Task<RegistryWrite[]> PrepareMsigRegister(MsigRegister @req);
     /// <exception cref="SdkException"></exception>
-    Task<RegistryWrite[]> PrepareRegister(Register @req);
+    Task<RegistryWrite[]> PrepareRegister(UnsignedRegistration @reviewed);
     /// <exception cref="SdkException"></exception>
     Task<RegistryWrite?> PrepareSetKemKey(KeyRef @key, string @chain, ulong @version, KeyRef @payer);
     /// <exception cref="SdkException"></exception>
@@ -12244,7 +12448,7 @@ internal interface IAccount {
     /// <exception cref="SdkException"></exception>
     Task<MsigUpdatePlan> PrepareUpdateMsig(UpdateMsig @req);
     /// <exception cref="SdkException"></exception>
-    Task<SubmitQuote> QuoteRegistryWrite(RegistryWrite @write);
+    Task<SubmitQuote?> QuoteRegistryWrite(RegistryWrite @write);
     /// <exception cref="SdkException"></exception>
     Task<string> RegisterTarget(string @chain, ushort @kind);
     /// <exception cref="SdkException"></exception>
@@ -12253,6 +12457,8 @@ internal interface IAccount {
     Task<RegistrationState> RegistrationOf(string @chain, string @ua);
     /// <exception cref="SdkException"></exception>
     Task<AccountInfo[]> Restore(Restore @req);
+    /// <exception cref="SdkException"></exception>
+    Task<UnsignedRegistration> ReviewRegister(Register @req);
     /// <exception cref="SdkException"></exception>
     Task<bool> Signs(string @seed, string @id);
     /// <exception cref="SdkException"></exception>
@@ -12683,11 +12889,11 @@ internal class Account : IAccount, IDisposable {
     }
     
     /// <exception cref="SdkException"></exception>
-    public async Task<RegistryWrite[]> PrepareRegister(Register @req) {
+    public async Task<RegistryWrite[]> PrepareRegister(UnsignedRegistration @reviewed) {
     return await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
         CallWithPointer(thisPtr => {
-            return _UniFFILib.uniffi_scaas_sdk_fn_method_account_prepare_register(thisPtr, FfiConverterTypeRegister.INSTANCE.Lower(@req));
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_account_prepare_register(thisPtr, FfiConverterTypeUnsignedRegistration.INSTANCE.Lower(@reviewed));
         }),
         // Poll
         (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
@@ -12947,7 +13153,7 @@ internal class Account : IAccount, IDisposable {
     }
     
     /// <exception cref="SdkException"></exception>
-    public async Task<SubmitQuote> QuoteRegistryWrite(RegistryWrite @write) {
+    public async Task<SubmitQuote?> QuoteRegistryWrite(RegistryWrite @write) {
     return await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
         CallWithPointer(thisPtr => {
@@ -12962,7 +13168,7 @@ internal class Account : IAccount, IDisposable {
         // Free
         (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // Lift
-        (result) => FfiConverterTypeSubmitQuote.INSTANCE.Lift(result),
+        (result) => FfiConverterOptionalTypeSubmitQuote.INSTANCE.Lift(result),
         // Error
         FfiConverterTypeSdkError.INSTANCE
     );
@@ -13051,6 +13257,28 @@ internal class Account : IAccount, IDisposable {
         (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
         // Lift
         (result) => FfiConverterSequenceTypeAccountInfo.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<UnsignedRegistration> ReviewRegister(Register @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_account_review_register(thisPtr, FfiConverterTypeRegister.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeUnsignedRegistration.INSTANCE.Lift(result),
         // Error
         FfiConverterTypeSdkError.INSTANCE
     );
@@ -17751,6 +17979,10 @@ internal interface IOp {
     bool BlsMultiPopPartOk(string @keyData, BlsMultiPart @part);
     /// <exception cref="SdkException"></exception>
     Task DropUnsent(string @op);
+    /// <summary>
+    /// The holder's answer to a preview that is not sent, a refused `prepare` included (CLI-SDK-0040).
+    /// </summary>
+    void EndPreview();
     /// <exception cref="SdkException"></exception>
     Task FollowImported(string @op);
     /// <exception cref="SdkException"></exception>
@@ -17947,6 +18179,18 @@ internal class Op : IOp, IDisposable {
         FfiConverterTypeSdkError.INSTANCE
     );
     }
+    
+    /// <summary>
+    /// The holder's answer to a preview that is not sent, a refused `prepare` included (CLI-SDK-0040).
+    /// </summary>
+    public void EndPreview() {
+        CallWithPointer(thisPtr =>
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_op_end_preview(thisPtr,  ref _status)
+));
+    }
+    
+    
     
     /// <exception cref="SdkException"></exception>
     public async Task FollowImported(string @op) {await _UniFFIAsync.UniffiRustCallAsync(
@@ -19966,6 +20210,175 @@ class FfiConverterTypeSubscription: FfiConverter<Subscription, ulong> {
     }
 
     public override void Write(Subscription value, BigEndianStream stream) {
+        stream.WriteULong(Lower(value));
+    }
+}
+
+
+
+/// <summary>
+/// A registration built and not signed (ZAP-0077): opaque, in memory only; dropped by its caller, it is gone.
+/// </summary>
+internal interface IUnsignedRegistration {
+    string Chain();
+    /// <summary>
+    /// The payment KEM families (1, 2) asked for that the registry does not list.
+    /// </summary>
+    byte[] FamiliesLeftOut();
+    string Ua();
+    UnsignedWrite[] Writes();
+}
+/// <summary>
+/// A registration built and not signed (ZAP-0077): opaque, in memory only; dropped by its caller, it is gone.
+/// </summary>
+internal class UnsignedRegistration : IUnsignedRegistration, IDisposable {
+    protected ulong pointer;
+    private int _wasDestroyed = 0;
+    private long _callCounter = 1;
+
+    public UnsignedRegistration(ulong pointer) {
+        this.pointer = pointer;
+    }
+
+    ~UnsignedRegistration() {
+        Destroy();
+    }
+
+    protected void FreeRustArcPtr() {
+        _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            _UniFFILib.uniffi_scaas_sdk_fn_free_unsignedregistration(this.pointer, ref status);
+        });
+    }
+
+    protected ulong CloneRustArcPtr() {
+        return _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_clone_unsignedregistration(this.pointer, ref status);
+        });
+    }
+
+    public void Destroy()
+    {
+        // Only allow a single call to this method.
+        if (Interlocked.CompareExchange(ref _wasDestroyed, 1, 0) == 0)
+        {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (Interlocked.Decrement(ref _callCounter) == 0)
+            {
+                FreeRustArcPtr();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        Destroy();
+        GC.SuppressFinalize(this); // Suppress finalization to avoid unnecessary GC overhead.
+    }
+
+    private void IncrementCallCounter() 
+    {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        long count;
+        do
+        {
+            count = Interlocked.Read(ref _callCounter);
+            if (count == 0L) throw new System.ObjectDisposedException(String.Format("'{0}' object has already been destroyed", this.GetType().Name));
+            if (count == long.MaxValue) throw new System.OverflowException(String.Format("'{0}' call counter would overflow", this.GetType().Name));
+
+        } while (Interlocked.CompareExchange(ref _callCounter, count + 1, count) != count);
+    }
+
+    private void DecrementCallCounter() 
+    {
+        // This decrement always matches the increment we performed above.
+        if (Interlocked.Decrement(ref _callCounter) == 0) {
+            FreeRustArcPtr();
+        }
+    }
+
+    internal void CallWithPointer(Action<ulong> action)
+    {
+        IncrementCallCounter();
+        try {
+            action(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    internal T CallWithPointer<T>(Func<ulong, T> func)
+    {   
+        IncrementCallCounter();
+        try {
+            return func(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    
+    public string Chain() {
+        return CallWithPointer(thisPtr => FfiConverterString.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_unsignedregistration_chain(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    /// <summary>
+    /// The payment KEM families (1, 2) asked for that the registry does not list.
+    /// </summary>
+    public byte[] FamiliesLeftOut() {
+        return CallWithPointer(thisPtr => FfiConverterByteArray.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_unsignedregistration_families_left_out(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    public string Ua() {
+        return CallWithPointer(thisPtr => FfiConverterString.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_unsignedregistration_ua(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    public UnsignedWrite[] Writes() {
+        return CallWithPointer(thisPtr => FfiConverterSequenceTypeUnsignedWrite.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_unsignedregistration_writes(thisPtr,  ref _status)
+)));
+    }
+    
+    
+
+    
+}
+class FfiConverterTypeUnsignedRegistration: FfiConverter<UnsignedRegistration, ulong> {
+    public static FfiConverterTypeUnsignedRegistration INSTANCE = new FfiConverterTypeUnsignedRegistration();
+
+
+    public override ulong Lower(UnsignedRegistration value) {
+        return value.CallWithPointer(thisPtr => thisPtr);
+    }
+
+    public override UnsignedRegistration Lift(ulong value) {
+        return new UnsignedRegistration(value);
+    }
+
+    public override UnsignedRegistration Read(BigEndianStream stream) {
+        return Lift(stream.ReadULong());
+    }
+
+    public override int AllocationSize(UnsignedRegistration value) {
+        return 8;
+    }
+
+    public override void Write(UnsignedRegistration value, BigEndianStream stream) {
         stream.WriteULong(Lower(value));
     }
 }
@@ -23791,6 +24204,42 @@ class FfiConverterTypeConfirmMigratedSeeds: FfiConverterRustBuffer<ConfirmMigrat
 
 
 /// <summary>
+/// The confirmation a withdraw's self-relay asks (ZAP-0059): the account that will send it, as the display showed it beside
+/// the withdrawal. The account is public, so the chain ties it to the withdrawal.
+/// </summary>
+/// <param name="Payer">
+/// the payer's address
+/// </param>
+internal record ConfirmPayerLink (
+    /// <summary>
+    /// the payer's address
+    /// </summary>
+    string Payer
+) {
+}
+
+class FfiConverterTypeConfirmPayerLink: FfiConverterRustBuffer<ConfirmPayerLink> {
+    public static FfiConverterTypeConfirmPayerLink INSTANCE = new FfiConverterTypeConfirmPayerLink();
+
+    public override ConfirmPayerLink Read(BigEndianStream stream) {
+        return new ConfirmPayerLink(
+            Payer: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(ConfirmPayerLink value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Payer);
+    }
+
+    public override void Write(ConfirmPayerLink value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Payer, stream);
+    }
+}
+
+
+
+/// <summary>
 /// The first marker of `remove`.
 /// </summary>
 internal record ConfirmRemove (
@@ -24559,6 +25008,10 @@ class FfiConverterTypeExecute: FfiConverterRustBuffer<Execute> {
 /// contract of domain kind `kind` (`token`, `zether`, `pqz`, `wallet`, `account`, `dex`, `gov_router`), on a lane whose nonce
 /// is 0 (`fresh`) or above, signed by the reference signer, a native EVM key (its path makes no registry call).
 /// </summary>
+/// <param name="Variant">
+/// a Zether pool entry's variant (ZAP-0078 "The row's key"): the values of ZAP-0080's columns of the entry, in that order;
+/// `None`: an entry without one
+/// </param>
 /// <param name="PerByte">
 /// the part that grows with an input's length (owner 2026-11-19, ruling B)
 /// </param>
@@ -24587,6 +25040,11 @@ class FfiConverterTypeExecute: FfiConverterRustBuffer<Execute> {
 internal record GasBase (
     string Entry, 
     string Kind, 
+    /// <summary>
+    /// a Zether pool entry's variant (ZAP-0078 "The row's key"): the values of ZAP-0080's columns of the entry, in that order;
+    /// `None`: an entry without one
+    /// </summary>
+    string? Variant, 
     bool Fresh, 
     ulong Gas, 
     /// <summary>
@@ -24631,6 +25089,7 @@ class FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
         return new GasBase(
             Entry: FfiConverterString.INSTANCE.Read(stream),
             Kind: FfiConverterString.INSTANCE.Read(stream),
+            Variant: FfiConverterOptionalString.INSTANCE.Read(stream),
             Fresh: FfiConverterBoolean.INSTANCE.Read(stream),
             Gas: FfiConverterUInt64.INSTANCE.Read(stream),
             PerByte: FfiConverterOptionalTypeGasPerByte.INSTANCE.Read(stream),
@@ -24647,6 +25106,7 @@ class FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
         return 0
             + FfiConverterString.INSTANCE.AllocationSize(value.Entry)
             + FfiConverterString.INSTANCE.AllocationSize(value.Kind)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Variant)
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.Fresh)
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.Gas)
             + FfiConverterOptionalTypeGasPerByte.INSTANCE.AllocationSize(value.PerByte)
@@ -24661,6 +25121,7 @@ class FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
     public override void Write(GasBase value, BigEndianStream stream) {
             FfiConverterString.INSTANCE.Write(value.Entry, stream);
             FfiConverterString.INSTANCE.Write(value.Kind, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Variant, stream);
             FfiConverterBoolean.INSTANCE.Write(value.Fresh, stream);
             FfiConverterUInt64.INSTANCE.Write(value.Gas, stream);
             FfiConverterOptionalTypeGasPerByte.INSTANCE.Write(value.PerByte, stream);
@@ -27337,6 +27798,40 @@ class FfiConverterTypePayment: FfiConverterRustBuffer<Payment> {
 
 
 /// <summary>
+/// The payment KEM families a registration publishes a key of (ZAP-0077): private receiving is on by default, each family may
+/// be switched off (its key is then published at the first receive).
+/// </summary>
+internal record PaymentKemAttrs (
+    bool ZetherPool, 
+    bool PqzPool
+) {
+}
+
+class FfiConverterTypePaymentKemAttrs: FfiConverterRustBuffer<PaymentKemAttrs> {
+    public static FfiConverterTypePaymentKemAttrs INSTANCE = new FfiConverterTypePaymentKemAttrs();
+
+    public override PaymentKemAttrs Read(BigEndianStream stream) {
+        return new PaymentKemAttrs(
+            ZetherPool: FfiConverterBoolean.INSTANCE.Read(stream),
+            PqzPool: FfiConverterBoolean.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PaymentKemAttrs value) {
+        return 0
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.ZetherPool)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.PqzPool);
+    }
+
+    public override void Write(PaymentKemAttrs value, BigEndianStream stream) {
+            FfiConverterBoolean.INSTANCE.Write(value.ZetherPool, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.PqzPool, stream);
+    }
+}
+
+
+
+/// <summary>
 /// A reviewed position reader of a position manager (a liquidity order that receives a position names one).
 /// </summary>
 internal record PositionReader (
@@ -28491,7 +28986,7 @@ class FfiConverterTypePublicWrapsCreated: FfiConverterRustBuffer<PublicWrapsCrea
 
 
 /// <summary>
-/// `prepare_register`: the UA key `key` (a seed's `KeyRef::Ua`) registered on `chain`, its writes self-relayed by `payer` (a
+/// `review_register`: the UA key `key` (a seed's `KeyRef::Ua`, or a stored key row) registered on `chain`, its writes self-relayed by `payer` (a
 /// native `evm` key).
 /// </summary>
 internal record Register (
@@ -28589,9 +29084,16 @@ class FfiConverterTypeRegisterArgs: FfiConverterRustBuffer<RegisterArgs> {
 /// <summary>
 /// What a registration carries besides the key (spec §7): the PQZ key with its `R_REG` proof, the KEM key (version 0).
 /// </summary>
+/// <param name="PaymentKem">
+/// the payment KEM families published with the registration (ZAP-0077): both by default
+/// </param>
 internal record RegisterAttrs (
     bool PqzKey, 
-    bool Kem
+    bool Kem, 
+    /// <summary>
+    /// the payment KEM families published with the registration (ZAP-0077): both by default
+    /// </summary>
+    PaymentKemAttrs PaymentKem
 ) {
 }
 
@@ -28601,19 +29103,22 @@ class FfiConverterTypeRegisterAttrs: FfiConverterRustBuffer<RegisterAttrs> {
     public override RegisterAttrs Read(BigEndianStream stream) {
         return new RegisterAttrs(
             PqzKey: FfiConverterBoolean.INSTANCE.Read(stream),
-            Kem: FfiConverterBoolean.INSTANCE.Read(stream)
+            Kem: FfiConverterBoolean.INSTANCE.Read(stream),
+            PaymentKem: FfiConverterTypePaymentKemAttrs.INSTANCE.Read(stream)
         );
     }
 
     public override int AllocationSize(RegisterAttrs value) {
         return 0
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.PqzKey)
-            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Kem);
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Kem)
+            + FfiConverterTypePaymentKemAttrs.INSTANCE.AllocationSize(value.PaymentKem);
     }
 
     public override void Write(RegisterAttrs value, BigEndianStream stream) {
             FfiConverterBoolean.INSTANCE.Write(value.PqzKey, stream);
             FfiConverterBoolean.INSTANCE.Write(value.Kem, stream);
+            FfiConverterTypePaymentKemAttrs.INSTANCE.Write(value.PaymentKem, stream);
     }
 }
 
@@ -34849,6 +35354,75 @@ class FfiConverterTypeUaUnpause: FfiConverterRustBuffer<UaUnpause> {
 
 
 
+/// <summary>
+/// One write of an unsigned registration as its reviewer sees it.
+/// </summary>
+/// <param name="Review">
+/// every named field, a signature still to make among them as empty
+/// </param>
+/// <param name="Gas">
+/// the gas table's figure at the longest signature the signer makes: the gas limit and its regular part
+/// </param>
+/// <param name="MaxCost">
+/// the most the transaction can cost, in wei, at the fees read for this review
+/// </param>
+/// <param name="Signatures">
+/// how many signatures of the UA it takes
+/// </param>
+internal record UnsignedWrite (
+    string Entry, 
+    /// <summary>
+    /// every named field, a signature still to make among them as empty
+    /// </summary>
+    ReviewField[] Review, 
+    /// <summary>
+    /// the gas table's figure at the longest signature the signer makes: the gas limit and its regular part
+    /// </summary>
+    StepGas Gas, 
+    /// <summary>
+    /// the most the transaction can cost, in wei, at the fees read for this review
+    /// </summary>
+    string MaxCost, 
+    /// <summary>
+    /// how many signatures of the UA it takes
+    /// </summary>
+    uint Signatures
+) {
+}
+
+class FfiConverterTypeUnsignedWrite: FfiConverterRustBuffer<UnsignedWrite> {
+    public static FfiConverterTypeUnsignedWrite INSTANCE = new FfiConverterTypeUnsignedWrite();
+
+    public override UnsignedWrite Read(BigEndianStream stream) {
+        return new UnsignedWrite(
+            Entry: FfiConverterString.INSTANCE.Read(stream),
+            Review: FfiConverterSequenceTypeReviewField.INSTANCE.Read(stream),
+            Gas: FfiConverterTypeStepGas.INSTANCE.Read(stream),
+            MaxCost: FfiConverterString.INSTANCE.Read(stream),
+            Signatures: FfiConverterUInt32.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(UnsignedWrite value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Entry)
+            + FfiConverterSequenceTypeReviewField.INSTANCE.AllocationSize(value.Review)
+            + FfiConverterTypeStepGas.INSTANCE.AllocationSize(value.Gas)
+            + FfiConverterString.INSTANCE.AllocationSize(value.MaxCost)
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Signatures);
+    }
+
+    public override void Write(UnsignedWrite value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Entry, stream);
+            FfiConverterSequenceTypeReviewField.INSTANCE.Write(value.Review, stream);
+            FfiConverterTypeStepGas.INSTANCE.Write(value.Gas, stream);
+            FfiConverterString.INSTANCE.Write(value.MaxCost, stream);
+            FfiConverterUInt32.INSTANCE.Write(value.Signatures, stream);
+    }
+}
+
+
+
 /// <param name="Contract">
 /// the contract (`0x` + 40 hex): a token, or a mandate wallet
 /// </param>
@@ -40325,6 +40899,13 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
+    /// every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
+    /// </summary>
+    public class NoFreeRelayer: SdkException {
+        public NoFreeRelayer(string message): base(message) {}
+    }
+    
+    /// <summary>
     /// A `scaas-ua` wallet error, by its own code.
     /// </summary>
     public class Ua: SdkException {
@@ -40471,8 +41052,9 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case 123: return new SdkException.RegistryReleaseUnsupported(FfiConverterString.INSTANCE.Read(stream));
             case 124: return new SdkException.ViewKeyCheckUnconfirmed(FfiConverterString.INSTANCE.Read(stream));
             case 125: return new SdkException.AnonRecipientKeyMismatch(FfiConverterString.INSTANCE.Read(stream));
-            case 126: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
-            case 127: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
+            case 126: return new SdkException.NoFreeRelayer(FfiConverterString.INSTANCE.Read(stream));
+            case 127: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
+            case 128: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Read()", value));
         }
@@ -40859,11 +41441,14 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case SdkException.AnonRecipientKeyMismatch:
                 stream.WriteInt(125);
                 break;
-            case SdkException.Ua:
+            case SdkException.NoFreeRelayer:
                 stream.WriteInt(126);
                 break;
-            case SdkException.Rpc:
+            case SdkException.Ua:
                 stream.WriteInt(127);
+                break;
+            case SdkException.Rpc:
+                stream.WriteInt(128);
                 break;
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Write()", value));
@@ -42605,6 +43190,37 @@ class FfiConverterOptionalTypeStoredItem: FfiConverterRustBuffer<StoredItem?> {
         } else {
             stream.WriteByte(1);
             FfiConverterTypeStoredItem.INSTANCE.Write((StoredItem)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeSubmitQuote: FfiConverterRustBuffer<SubmitQuote?> {
+    public static FfiConverterOptionalTypeSubmitQuote INSTANCE = new FfiConverterOptionalTypeSubmitQuote();
+
+    public override SubmitQuote? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeSubmitQuote.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(SubmitQuote? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeSubmitQuote.INSTANCE.AllocationSize((SubmitQuote)value);
+        }
+    }
+
+    public override void Write(SubmitQuote? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeSubmitQuote.INSTANCE.Write((SubmitQuote)value, stream);
         }
     }
 }
@@ -44510,6 +45126,52 @@ class FfiConverterSequenceTypeTokenInfo: FfiConverterRustBuffer<TokenInfo[]> {
 
         stream.WriteInt(value.Length);
         var writerFn = FfiConverterTypeTokenInfo.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypeUnsignedWrite: FfiConverterRustBuffer<UnsignedWrite[]> {
+    public static FfiConverterSequenceTypeUnsignedWrite INSTANCE = new FfiConverterSequenceTypeUnsignedWrite();
+
+    public override UnsignedWrite[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new UnsignedWrite[length];
+        var readFn = FfiConverterTypeUnsignedWrite.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(UnsignedWrite[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypeUnsignedWrite.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(UnsignedWrite[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypeUnsignedWrite.INSTANCE.Write;
         value.ForEach(item => writerFn(item, stream));
     }
 }

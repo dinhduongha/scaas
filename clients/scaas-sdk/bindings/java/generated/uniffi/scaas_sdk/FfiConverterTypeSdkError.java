@@ -132,8 +132,9 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case 123 -> new SdkException.RegistryReleaseUnsupported(FfiConverterString.INSTANCE.read(buf));
             case 124 -> new SdkException.ViewKeyCheckUnconfirmed(FfiConverterString.INSTANCE.read(buf));
             case 125 -> new SdkException.AnonRecipientKeyMismatch(FfiConverterString.INSTANCE.read(buf));
-            case 126 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
-            case 127 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
+            case 126 -> new SdkException.NoFreeRelayer(FfiConverterString.INSTANCE.read(buf));
+            case 127 -> new SdkException.Ua(FfiConverterString.INSTANCE.read(buf));
+            case 128 -> new SdkException.Rpc(FfiConverterString.INSTANCE.read(buf));
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };
     }
@@ -521,11 +522,14 @@ public enum FfiConverterTypeSdkError implements FfiConverterRustBuffer<SdkExcept
             case SdkException.AnonRecipientKeyMismatch x -> {
                 buf.putInt(125);
             }
-            case SdkException.Ua x -> {
+            case SdkException.NoFreeRelayer x -> {
                 buf.putInt(126);
             }
-            case SdkException.Rpc x -> {
+            case SdkException.Ua x -> {
                 buf.putInt(127);
+            }
+            case SdkException.Rpc x -> {
+                buf.putInt(128);
             }
             default -> throw new java.lang.RuntimeException("invalid error enum value, something is very wrong!!");
         };

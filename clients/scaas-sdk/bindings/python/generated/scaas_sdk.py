@@ -565,7 +565,7 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_account_prepare_msig_register() != 28431:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    if lib.uniffi_scaas_sdk_checksum_method_account_prepare_register() != 55685:
+    if lib.uniffi_scaas_sdk_checksum_method_account_prepare_register() != 16126:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_account_prepare_set_kem_key() != 57031:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
@@ -589,7 +589,7 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_account_prepare_update_msig() != 56707:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    if lib.uniffi_scaas_sdk_checksum_method_account_quote_registry_write() != 20576:
+    if lib.uniffi_scaas_sdk_checksum_method_account_quote_registry_write() != 37656:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_account_register_target() != 38916:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
@@ -598,6 +598,8 @@ def _uniffi_check_api_checksums(lib):
     if lib.uniffi_scaas_sdk_checksum_method_account_registration_of() != 3989:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_account_restore() != 54884:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_account_review_register() != 32138:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_account_signs() != 33018:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
@@ -863,6 +865,8 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_drop_unsent() != 14593:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_op_end_preview() != 52722:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_follow_imported() != 19103:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_hand_off() != 2688:
@@ -966,6 +970,14 @@ def _uniffi_check_api_checksums(lib):
     if lib.uniffi_scaas_sdk_checksum_method_seedbackup_verify() != 53176:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_subscription_next() != 46941:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_unsignedregistration_chain() != 2529:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_unsignedregistration_families_left_out() != 4478:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_unsignedregistration_ua() != 1265:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_unsignedregistration_writes() != 20699:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback() != 44087:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
@@ -1562,6 +1574,16 @@ _UniffiLib.uniffi_scaas_sdk_fn_free_subscription.argtypes = (
     ctypes.POINTER(_UniffiRustCallStatus),
 )
 _UniffiLib.uniffi_scaas_sdk_fn_free_subscription.restype = None
+_UniffiLib.uniffi_scaas_sdk_fn_clone_unsignedregistration.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_clone_unsignedregistration.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_free_unsignedregistration.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_free_unsignedregistration.restype = None
 _UniffiLib.uniffi_scaas_sdk_fn_clone_userprofile.argtypes = (
     ctypes.c_uint64,
     ctypes.POINTER(_UniffiRustCallStatus),
@@ -1929,7 +1951,7 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_account_prepare_msig_register.argtypes = (
 _UniffiLib.uniffi_scaas_sdk_fn_method_account_prepare_msig_register.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_account_prepare_register.argtypes = (
     ctypes.c_uint64,
-    _UniffiRustBuffer,
+    ctypes.c_uint64,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_account_prepare_register.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_account_prepare_set_kem_key.argtypes = (
@@ -2032,6 +2054,11 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_account_restore.argtypes = (
     _UniffiRustBuffer,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_account_restore.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_account_review_register.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_account_review_register.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_account_signs.argtypes = (
     ctypes.c_uint64,
     _UniffiRustBuffer,
@@ -2730,6 +2757,11 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_op_drop_unsent.argtypes = (
     _UniffiRustBuffer,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_op_drop_unsent.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_op_end_preview.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_op_end_preview.restype = None
 _UniffiLib.uniffi_scaas_sdk_fn_method_op_follow_imported.argtypes = (
     ctypes.c_uint64,
     _UniffiRustBuffer,
@@ -3010,6 +3042,26 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_subscription_next.argtypes = (
     ctypes.c_uint64,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_subscription_next.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_unsignedregistration_chain.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_unsignedregistration_chain.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_scaas_sdk_fn_method_unsignedregistration_families_left_out.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_unsignedregistration_families_left_out.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_scaas_sdk_fn_method_unsignedregistration_ua.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_unsignedregistration_ua.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_scaas_sdk_fn_method_unsignedregistration_writes.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_unsignedregistration_writes.restype = _UniffiRustBuffer
 _UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_accept_rollback.argtypes = (
     ctypes.c_uint64,
     _UniffiRustBuffer,
@@ -3666,6 +3718,9 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_account_registration_of.restype = ct
 _UniffiLib.uniffi_scaas_sdk_checksum_method_account_restore.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_account_restore.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_account_review_register.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_account_review_register.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_account_signs.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_account_signs.restype = ctypes.c_uint16
@@ -4062,6 +4117,9 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok.restype = c
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_drop_unsent.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_drop_unsent.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_op_end_preview.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_op_end_preview.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_follow_imported.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_follow_imported.restype = ctypes.c_uint16
@@ -4218,6 +4276,18 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_seedbackup_verify.restype = ctypes.c
 _UniffiLib.uniffi_scaas_sdk_checksum_method_subscription_next.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_subscription_next.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_unsignedregistration_chain.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_unsignedregistration_chain.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_unsignedregistration_families_left_out.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_unsignedregistration_families_left_out.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_unsignedregistration_ua.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_unsignedregistration_ua.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_unsignedregistration_writes.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_unsignedregistration_writes.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback.restype = ctypes.c_uint16
@@ -7645,9 +7715,10 @@ class GasBase:
     contract of domain kind `kind` (`token`, `zether`, `pqz`, `wallet`, `account`, `dex`, `gov_router`), on a lane whose nonce
     is 0 (`fresh`) or above, signed by the reference signer, a native EVM key (its path makes no registry call).
 """
-    def __init__(self, *, entry:str, kind:str, fresh:bool, gas:int, per_byte:typing.Optional[GasPerByte], save:typing.Optional[int], fee_extra:typing.Optional[int], ua_extra:typing.Optional[int], per_item:typing.Optional[GasPerItem], per_item_also:typing.Optional[GasPerItem], regular:typing.Optional[int]):
+    def __init__(self, *, entry:str, kind:str, variant:typing.Optional[str], fresh:bool, gas:int, per_byte:typing.Optional[GasPerByte], save:typing.Optional[int], fee_extra:typing.Optional[int], ua_extra:typing.Optional[int], per_item:typing.Optional[GasPerItem], per_item_also:typing.Optional[GasPerItem], regular:typing.Optional[int]):
         self.entry = entry
         self.kind = kind
+        self.variant = variant
         self.fresh = fresh
         self.gas = gas
         self.per_byte = per_byte
@@ -7662,11 +7733,13 @@ class GasBase:
 
     
     def __str__(self):
-        return "GasBase(entry={}, kind={}, fresh={}, gas={}, per_byte={}, save={}, fee_extra={}, ua_extra={}, per_item={}, per_item_also={}, regular={})".format(self.entry, self.kind, self.fresh, self.gas, self.per_byte, self.save, self.fee_extra, self.ua_extra, self.per_item, self.per_item_also, self.regular)
+        return "GasBase(entry={}, kind={}, variant={}, fresh={}, gas={}, per_byte={}, save={}, fee_extra={}, ua_extra={}, per_item={}, per_item_also={}, regular={})".format(self.entry, self.kind, self.variant, self.fresh, self.gas, self.per_byte, self.save, self.fee_extra, self.ua_extra, self.per_item, self.per_item_also, self.regular)
     def __eq__(self, other):
         if self.entry != other.entry:
             return False
         if self.kind != other.kind:
+            return False
+        if self.variant != other.variant:
             return False
         if self.fresh != other.fresh:
             return False
@@ -7694,6 +7767,7 @@ class _UniffiFfiConverterTypeGasBase(_UniffiConverterRustBuffer):
         return GasBase(
             entry=_UniffiFfiConverterString.read(buf),
             kind=_UniffiFfiConverterString.read(buf),
+            variant=_UniffiFfiConverterOptionalString.read(buf),
             fresh=_UniffiFfiConverterBoolean.read(buf),
             gas=_UniffiFfiConverterUInt64.read(buf),
             per_byte=_UniffiFfiConverterOptionalTypeGasPerByte.read(buf),
@@ -7709,6 +7783,7 @@ class _UniffiFfiConverterTypeGasBase(_UniffiConverterRustBuffer):
     def check_lower(value):
         _UniffiFfiConverterString.check_lower(value.entry)
         _UniffiFfiConverterString.check_lower(value.kind)
+        _UniffiFfiConverterOptionalString.check_lower(value.variant)
         _UniffiFfiConverterBoolean.check_lower(value.fresh)
         _UniffiFfiConverterUInt64.check_lower(value.gas)
         _UniffiFfiConverterOptionalTypeGasPerByte.check_lower(value.per_byte)
@@ -7723,6 +7798,7 @@ class _UniffiFfiConverterTypeGasBase(_UniffiConverterRustBuffer):
     def write(value, buf):
         _UniffiFfiConverterString.write(value.entry, buf)
         _UniffiFfiConverterString.write(value.kind, buf)
+        _UniffiFfiConverterOptionalString.write(value.variant, buf)
         _UniffiFfiConverterBoolean.write(value.fresh, buf)
         _UniffiFfiConverterUInt64.write(value.gas, buf)
         _UniffiFfiConverterOptionalTypeGasPerByte.write(value.per_byte, buf)
@@ -10179,6 +10255,40 @@ class _UniffiFfiConverterTypeConfirmMigratedSeeds(_UniffiConverterRustBuffer):
     @staticmethod
     def write(value, buf):
         _UniffiFfiConverterUInt32.write(value.seeds, buf)
+
+@dataclass
+class ConfirmPayerLink:
+    """
+    The confirmation a withdraw's self-relay asks (ZAP-0059): the account that will send it, as the display showed it beside
+    the withdrawal. The account is public, so the chain ties it to the withdrawal.
+"""
+    def __init__(self, *, payer:str):
+        self.payer = payer
+        
+        
+
+    
+    def __str__(self):
+        return "ConfirmPayerLink(payer={})".format(self.payer)
+    def __eq__(self, other):
+        if self.payer != other.payer:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeConfirmPayerLink(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return ConfirmPayerLink(
+            payer=_UniffiFfiConverterString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.payer)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.payer, buf)
 
 @dataclass
 class ConfirmRemove:
@@ -14762,6 +14872,13 @@ class SdkError:  # type: ignore
         def __repr__(self):
             return "SdkError.AnonRecipientKeyMismatch({})".format(repr(str(self)))
     _UniffiTempSdkError.AnonRecipientKeyMismatch = AnonRecipientKeyMismatch # type: ignore
+    class NoFreeRelayer(_UniffiTempSdkError):
+        """
+        every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
+"""
+        def __repr__(self):
+            return "SdkError.NoFreeRelayer({})".format(repr(str(self)))
+    _UniffiTempSdkError.NoFreeRelayer = NoFreeRelayer # type: ignore
     class Ua(_UniffiTempSdkError):
         """
         A `scaas-ua` wallet error, by its own code.
@@ -15286,10 +15403,14 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 126:
-            return SdkError.Ua(
+            return SdkError.NoFreeRelayer(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 127:
+            return SdkError.Ua(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 128:
             return SdkError.Rpc(
                 _UniffiFfiConverterString.read(buf),
             )
@@ -15546,6 +15667,8 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
         if isinstance(value, SdkError.ViewKeyCheckUnconfirmed):
             return
         if isinstance(value, SdkError.AnonRecipientKeyMismatch):
+            return
+        if isinstance(value, SdkError.NoFreeRelayer):
             return
         if isinstance(value, SdkError.Ua):
             return
@@ -15804,10 +15927,12 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
             buf.write_i32(124)
         if isinstance(value, SdkError.AnonRecipientKeyMismatch):
             buf.write_i32(125)
-        if isinstance(value, SdkError.Ua):
+        if isinstance(value, SdkError.NoFreeRelayer):
             buf.write_i32(126)
-        if isinstance(value, SdkError.Rpc):
+        if isinstance(value, SdkError.Ua):
             buf.write_i32(127)
+        if isinstance(value, SdkError.Rpc):
+            buf.write_i32(128)
 
 
 class SeedBackupProtocol(typing.Protocol):
@@ -16769,6 +16894,46 @@ class _UniffiFfiConverterTypePayeeFee(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.fee, buf)
         _UniffiFfiConverterString.write(value.fee_recipient, buf)
         _UniffiFfiConverterUInt64.write(value.valid_until, buf)
+
+@dataclass
+class PaymentKemAttrs:
+    """
+    The payment KEM families a registration publishes a key of (ZAP-0077): private receiving is on by default, each family may
+    be switched off (its key is then published at the first receive).
+"""
+    def __init__(self, *, zether_pool:bool, pqz_pool:bool):
+        self.zether_pool = zether_pool
+        self.pqz_pool = pqz_pool
+        
+        
+
+    
+    def __str__(self):
+        return "PaymentKemAttrs(zether_pool={}, pqz_pool={})".format(self.zether_pool, self.pqz_pool)
+    def __eq__(self, other):
+        if self.zether_pool != other.zether_pool:
+            return False
+        if self.pqz_pool != other.pqz_pool:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePaymentKemAttrs(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PaymentKemAttrs(
+            zether_pool=_UniffiFfiConverterBoolean.read(buf),
+            pqz_pool=_UniffiFfiConverterBoolean.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterBoolean.check_lower(value.zether_pool)
+        _UniffiFfiConverterBoolean.check_lower(value.pqz_pool)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterBoolean.write(value.zether_pool, buf)
+        _UniffiFfiConverterBoolean.write(value.pqz_pool, buf)
 
 @dataclass
 class PqzAccountOp:
@@ -19024,19 +19189,22 @@ class RegisterAttrs:
     """
     What a registration carries besides the key (spec §7): the PQZ key with its `R_REG` proof, the KEM key (version 0).
 """
-    def __init__(self, *, pqz_key:bool, kem:bool):
+    def __init__(self, *, pqz_key:bool, kem:bool, payment_kem:PaymentKemAttrs):
         self.pqz_key = pqz_key
         self.kem = kem
+        self.payment_kem = payment_kem
         
         
 
     
     def __str__(self):
-        return "RegisterAttrs(pqz_key={}, kem={})".format(self.pqz_key, self.kem)
+        return "RegisterAttrs(pqz_key={}, kem={}, payment_kem={})".format(self.pqz_key, self.kem, self.payment_kem)
     def __eq__(self, other):
         if self.pqz_key != other.pqz_key:
             return False
         if self.kem != other.kem:
+            return False
+        if self.payment_kem != other.payment_kem:
             return False
         return True
 
@@ -19046,22 +19214,25 @@ class _UniffiFfiConverterTypeRegisterAttrs(_UniffiConverterRustBuffer):
         return RegisterAttrs(
             pqz_key=_UniffiFfiConverterBoolean.read(buf),
             kem=_UniffiFfiConverterBoolean.read(buf),
+            payment_kem=_UniffiFfiConverterTypePaymentKemAttrs.read(buf),
         )
 
     @staticmethod
     def check_lower(value):
         _UniffiFfiConverterBoolean.check_lower(value.pqz_key)
         _UniffiFfiConverterBoolean.check_lower(value.kem)
+        _UniffiFfiConverterTypePaymentKemAttrs.check_lower(value.payment_kem)
 
     @staticmethod
     def write(value, buf):
         _UniffiFfiConverterBoolean.write(value.pqz_key, buf)
         _UniffiFfiConverterBoolean.write(value.kem, buf)
+        _UniffiFfiConverterTypePaymentKemAttrs.write(value.payment_kem, buf)
 
 @dataclass
 class Register:
     """
-    `prepare_register`: the UA key `key` (a seed's `KeyRef::Ua`) registered on `chain`, its writes self-relayed by `payer` (a
+    `review_register`: the UA key `key` (a seed's `KeyRef::Ua`, or a stored key row) registered on `chain`, its writes self-relayed by `payer` (a
     native `evm` key).
 """
     def __init__(self, *, key:KeyRef, chain:str, attrs:RegisterAttrs, payer:KeyRef):
@@ -26145,6 +26316,63 @@ class _UniffiFfiConverterTypeUaUnpause(_UniffiConverterRustBuffer):
         _UniffiFfiConverterTypeEnvelope.write(value.envelope, buf)
 
 @dataclass
+class UnsignedWrite:
+    """
+    One write of an unsigned registration as its reviewer sees it.
+"""
+    def __init__(self, *, entry:str, review:typing.List[ReviewField], gas:StepGas, max_cost:str, signatures:int):
+        self.entry = entry
+        self.review = review
+        self.gas = gas
+        self.max_cost = max_cost
+        self.signatures = signatures
+        
+        
+
+    
+    def __str__(self):
+        return "UnsignedWrite(entry={}, review={}, gas={}, max_cost={}, signatures={})".format(self.entry, self.review, self.gas, self.max_cost, self.signatures)
+    def __eq__(self, other):
+        if self.entry != other.entry:
+            return False
+        if self.review != other.review:
+            return False
+        if self.gas != other.gas:
+            return False
+        if self.max_cost != other.max_cost:
+            return False
+        if self.signatures != other.signatures:
+            return False
+        return True
+
+class _UniffiFfiConverterTypeUnsignedWrite(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return UnsignedWrite(
+            entry=_UniffiFfiConverterString.read(buf),
+            review=_UniffiFfiConverterSequenceTypeReviewField.read(buf),
+            gas=_UniffiFfiConverterTypeStepGas.read(buf),
+            max_cost=_UniffiFfiConverterString.read(buf),
+            signatures=_UniffiFfiConverterUInt32.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.entry)
+        _UniffiFfiConverterSequenceTypeReviewField.check_lower(value.review)
+        _UniffiFfiConverterTypeStepGas.check_lower(value.gas)
+        _UniffiFfiConverterString.check_lower(value.max_cost)
+        _UniffiFfiConverterUInt32.check_lower(value.signatures)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.entry, buf)
+        _UniffiFfiConverterSequenceTypeReviewField.write(value.review, buf)
+        _UniffiFfiConverterTypeStepGas.write(value.gas, buf)
+        _UniffiFfiConverterString.write(value.max_cost, buf)
+        _UniffiFfiConverterUInt32.write(value.signatures, buf)
+
+@dataclass
 class Unwrap:
     def __init__(self, *, signer:KeyRef, chain:str, contract:str, batch:str, wrapped:str, recipient:str, min_out:str, envelope:Envelope):
         self.signer = signer
@@ -31131,6 +31359,180 @@ class _UniffiFfiConverterSequenceTypeRegistryWrite(_UniffiConverterRustBuffer):
             _UniffiFfiConverterTypeRegistryWrite.read(buf) for i in range(count)
         ]
 
+class _UniffiFfiConverterSequenceTypeUnsignedWrite(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypeUnsignedWrite.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypeUnsignedWrite.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypeUnsignedWrite.read(buf) for i in range(count)
+        ]
+
+
+class UnsignedRegistrationProtocol(typing.Protocol):
+    """
+    A registration built and not signed (ZAP-0077): opaque, in memory only; dropped by its caller, it is gone.
+"""
+    
+    def chain(self, ) -> str:
+        raise NotImplementedError
+    def families_left_out(self, ) -> bytes:
+        """
+        The payment KEM families (1, 2) asked for that the registry does not list.
+"""
+        raise NotImplementedError
+    def ua(self, ) -> str:
+        raise NotImplementedError
+    def writes(self, ) -> typing.List[UnsignedWrite]:
+        raise NotImplementedError
+
+class UnsignedRegistration(UnsignedRegistrationProtocol):
+    """
+    A registration built and not signed (ZAP-0077): opaque, in memory only; dropped by its caller, it is gone.
+"""
+    
+    _handle: ctypes.c_uint64
+    
+    def __init__(self, *args, **kwargs):
+        raise ValueError("This class has no default constructor")
+
+    def __del__(self):
+        # In case of partial initialization of instances.
+        handle = getattr(self, "_handle", None)
+        if handle is not None:
+            _uniffi_rust_call(_UniffiLib.uniffi_scaas_sdk_fn_free_unsignedregistration, handle)
+
+    def _uniffi_clone_handle(self):
+        return _uniffi_rust_call(_UniffiLib.uniffi_scaas_sdk_fn_clone_unsignedregistration, self._handle)
+
+    # Used by alternative constructors or any methods which return this type.
+    @classmethod
+    def _uniffi_make_instance(cls, handle):
+        # Lightly yucky way to bypass the usual __init__ logic
+        # and just create a new instance with the required handle.
+        inst = cls.__new__(cls)
+        inst._handle = handle
+        return inst
+    def chain(self, ) -> str:
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterString.lift
+        _uniffi_error_converter = None
+        _uniffi_ffi_result = _uniffi_rust_call_with_error(
+            _uniffi_error_converter,
+            _UniffiLib.uniffi_scaas_sdk_fn_method_unsignedregistration_chain,
+            *_uniffi_lowered_args,
+        )
+        return _uniffi_lift_return(_uniffi_ffi_result)
+    def families_left_out(self, ) -> bytes:
+        """
+        The payment KEM families (1, 2) asked for that the registry does not list.
+"""
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterBytes.lift
+        _uniffi_error_converter = None
+        _uniffi_ffi_result = _uniffi_rust_call_with_error(
+            _uniffi_error_converter,
+            _UniffiLib.uniffi_scaas_sdk_fn_method_unsignedregistration_families_left_out,
+            *_uniffi_lowered_args,
+        )
+        return _uniffi_lift_return(_uniffi_ffi_result)
+    def ua(self, ) -> str:
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterString.lift
+        _uniffi_error_converter = None
+        _uniffi_ffi_result = _uniffi_rust_call_with_error(
+            _uniffi_error_converter,
+            _UniffiLib.uniffi_scaas_sdk_fn_method_unsignedregistration_ua,
+            *_uniffi_lowered_args,
+        )
+        return _uniffi_lift_return(_uniffi_ffi_result)
+    def writes(self, ) -> typing.List[UnsignedWrite]:
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterSequenceTypeUnsignedWrite.lift
+        _uniffi_error_converter = None
+        _uniffi_ffi_result = _uniffi_rust_call_with_error(
+            _uniffi_error_converter,
+            _UniffiLib.uniffi_scaas_sdk_fn_method_unsignedregistration_writes,
+            *_uniffi_lowered_args,
+        )
+        return _uniffi_lift_return(_uniffi_ffi_result)
+
+
+
+
+
+class _UniffiFfiConverterTypeUnsignedRegistration:
+    @staticmethod
+    def lift(value: int) -> UnsignedRegistration:
+        return UnsignedRegistration._uniffi_make_instance(value)
+
+    @staticmethod
+    def check_lower(value: UnsignedRegistration):
+        if not isinstance(value, UnsignedRegistration):
+            raise TypeError("Expected UnsignedRegistration instance, {} found".format(type(value).__name__))
+
+    @staticmethod
+    def lower(value: UnsignedRegistration) -> ctypes.c_uint64:
+        return value._uniffi_clone_handle()
+
+    @classmethod
+    def read(cls, buf: _UniffiRustBuffer) -> UnsignedRegistration:
+        ptr = buf.read_u64()
+        if ptr == 0:
+            raise InternalError("Raw handle value was null")
+        return cls.lift(ptr)
+
+    @classmethod
+    def write(cls, value: UnsignedRegistration, buf: _UniffiRustBuffer):
+        buf.write_u64(cls.lower(value))
+
+class _UniffiFfiConverterOptionalTypeSubmitQuote(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypeSubmitQuote.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypeSubmitQuote.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypeSubmitQuote.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
 
 class AccountProtocol(typing.Protocol):
     """
@@ -31167,7 +31569,7 @@ class AccountProtocol(typing.Protocol):
         raise NotImplementedError
     async def prepare_msig_register(self, req: MsigRegister) -> typing.List[RegistryWrite]:
         raise NotImplementedError
-    async def prepare_register(self, req: Register) -> typing.List[RegistryWrite]:
+    async def prepare_register(self, reviewed: UnsignedRegistration) -> typing.List[RegistryWrite]:
         raise NotImplementedError
     async def prepare_set_kem_key(self, key: KeyRef,chain: str,version: int,payer: KeyRef) -> typing.Optional[RegistryWrite]:
         raise NotImplementedError
@@ -31191,7 +31593,7 @@ class AccountProtocol(typing.Protocol):
         raise NotImplementedError
     async def prepare_update_msig(self, req: UpdateMsig) -> MsigUpdatePlan:
         raise NotImplementedError
-    async def quote_registry_write(self, write: RegistryWrite) -> SubmitQuote:
+    async def quote_registry_write(self, write: RegistryWrite) -> typing.Optional[SubmitQuote]:
         raise NotImplementedError
     async def register_target(self, chain: str,kind: int) -> str:
         raise NotImplementedError
@@ -31200,6 +31602,8 @@ class AccountProtocol(typing.Protocol):
     async def registration_of(self, chain: str,ua: str) -> RegistrationState:
         raise NotImplementedError
     async def restore(self, req: Restore) -> typing.List[AccountInfo]:
+        raise NotImplementedError
+    async def review_register(self, req: Register) -> UnsignedRegistration:
         raise NotImplementedError
     async def signs(self, seed: str,id: str) -> bool:
         raise NotImplementedError
@@ -31517,12 +31921,12 @@ class Account(AccountProtocol):
             _uniffi_lift_return,
             _uniffi_error_converter,
         )
-    async def prepare_register(self, req: Register) -> typing.List[RegistryWrite]:
+    async def prepare_register(self, reviewed: UnsignedRegistration) -> typing.List[RegistryWrite]:
         
-        _UniffiFfiConverterTypeRegister.check_lower(req)
+        _UniffiFfiConverterTypeUnsignedRegistration.check_lower(reviewed)
         _uniffi_lowered_args = (
             self._uniffi_clone_handle(),
-            _UniffiFfiConverterTypeRegister.lower(req),
+            _UniffiFfiConverterTypeUnsignedRegistration.lower(reviewed),
         )
         _uniffi_lift_return = _UniffiFfiConverterSequenceTypeRegistryWrite.lift
         _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
@@ -31772,14 +32176,14 @@ class Account(AccountProtocol):
             _uniffi_lift_return,
             _uniffi_error_converter,
         )
-    async def quote_registry_write(self, write: RegistryWrite) -> SubmitQuote:
+    async def quote_registry_write(self, write: RegistryWrite) -> typing.Optional[SubmitQuote]:
         
         _UniffiFfiConverterTypeRegistryWrite.check_lower(write)
         _uniffi_lowered_args = (
             self._uniffi_clone_handle(),
             _UniffiFfiConverterTypeRegistryWrite.lower(write),
         )
-        _uniffi_lift_return = _UniffiFfiConverterTypeSubmitQuote.lift
+        _uniffi_lift_return = _UniffiFfiConverterOptionalTypeSubmitQuote.lift
         _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
         return await _uniffi_rust_call_async(
             _UniffiLib.uniffi_scaas_sdk_fn_method_account_quote_registry_write(*_uniffi_lowered_args),
@@ -31863,6 +32267,23 @@ class Account(AccountProtocol):
             _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
             _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
             _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def review_register(self, req: Register) -> UnsignedRegistration:
+        
+        _UniffiFfiConverterTypeRegister.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeRegister.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypeUnsignedRegistration.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_account_review_register(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_u64,
             _uniffi_lift_return,
             _uniffi_error_converter,
         )
@@ -35581,6 +36002,11 @@ class OpProtocol(typing.Protocol):
         raise NotImplementedError
     async def drop_unsent(self, op: str) -> None:
         raise NotImplementedError
+    def end_preview(self, ) -> None:
+        """
+        The holder's answer to a preview that is not sent, a refused `prepare` included (CLI-SDK-0040).
+"""
+        raise NotImplementedError
     async def follow_imported(self, op: str) -> None:
         raise NotImplementedError
     async def hand_off(self, prepared: Prepared) -> SignedOpBlob:
@@ -35736,6 +36162,21 @@ class Op(OpProtocol):
             _uniffi_lift_return,
             _uniffi_error_converter,
         )
+    def end_preview(self, ) -> None:
+        """
+        The holder's answer to a preview that is not sent, a refused `prepare` included (CLI-SDK-0040).
+"""
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = None
+        _uniffi_ffi_result = _uniffi_rust_call_with_error(
+            _uniffi_error_converter,
+            _UniffiLib.uniffi_scaas_sdk_fn_method_op_end_preview,
+            *_uniffi_lowered_args,
+        )
+        return _uniffi_lift_return(_uniffi_ffi_result)
     async def follow_imported(self, op: str) -> None:
         
         _UniffiFfiConverterString.check_lower(op)
@@ -39634,6 +40075,7 @@ __all__ = [
     "ConfirmExportProfile",
     "ConfirmImportedResign",
     "ConfirmMigratedSeeds",
+    "ConfirmPayerLink",
     "ConfirmRemove",
     "ConfirmRemoveUnbacked",
     "Create3Preview",
@@ -39691,6 +40133,7 @@ __all__ = [
     "Payment",
     "PayerAuth",
     "PayeeFee",
+    "PaymentKemAttrs",
     "PqzAccountOp",
     "PqzBalance",
     "PqzBalanceAll",
@@ -39800,6 +40243,7 @@ __all__ = [
     "UaTransferAdmin",
     "UaUnfreeze",
     "UaUnpause",
+    "UnsignedWrite",
     "Unwrap",
     "UnwrapLeg",
     "UnwrapToUa",
@@ -39859,6 +40303,8 @@ __all__ = [
     "SeedBackupProtocol",
     "Prepared",
     "PreparedProtocol",
+    "UnsignedRegistration",
+    "UnsignedRegistrationProtocol",
     "Account",
     "AccountProtocol",
     "Admin",

@@ -702,6 +702,42 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_unsignedregistration_chain()
+		})
+		if checksum != 2529 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_unsignedregistration_chain: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_unsignedregistration_families_left_out()
+		})
+		if checksum != 4478 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_unsignedregistration_families_left_out: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_unsignedregistration_ua()
+		})
+		if checksum != 1265 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_unsignedregistration_ua: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_unsignedregistration_writes()
+		})
+		if checksum != 20699 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_unsignedregistration_writes: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_account_accounts()
 		})
 		if checksum != 44679 {
@@ -839,7 +875,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_account_prepare_register()
 		})
-		if checksum != 55685 {
+		if checksum != 16126 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_account_prepare_register: UniFFI API checksum mismatch")
 		}
@@ -947,7 +983,7 @@ func uniffiCheckChecksums() {
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_account_quote_registry_write()
 		})
-		if checksum != 20576 {
+		if checksum != 37656 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_account_quote_registry_write: UniFFI API checksum mismatch")
 		}
@@ -986,6 +1022,15 @@ func uniffiCheckChecksums() {
 		if checksum != 54884 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_account_restore: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_account_review_register()
+		})
+		if checksum != 32138 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_account_review_register: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -2129,6 +2174,15 @@ func uniffiCheckChecksums() {
 		if checksum != 14593 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_op_drop_unsent: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_op_end_preview()
+		})
+		if checksum != 52722 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_op_end_preview: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -3708,7 +3762,7 @@ type AccountInterface interface {
 	PrepareInitiateRecovery(op SmartOp, account string, newKey SubjectKeyArgs) (*Prepared, error)
 	PrepareKemRepair(key KeyRef, chain string, payer KeyRef) (**RegistryWrite, error)
 	PrepareMsigRegister(req MsigRegister) ([]*RegistryWrite, error)
-	PrepareRegister(req Register) ([]*RegistryWrite, error)
+	PrepareRegister(reviewed *UnsignedRegistration) ([]*RegistryWrite, error)
 	PrepareSetKemKey(key KeyRef, chain string, version uint64, payer KeyRef) (**RegistryWrite, error)
 	PrepareSmartAddKey(op SmartOp, key SubjectKeyArgs) (*Prepared, error)
 	PrepareSmartCancelNonce(op SmartOp, lane string) (*Prepared, error)
@@ -3720,11 +3774,12 @@ type AccountInterface interface {
 	PrepareSmartSetGuardian(op SmartOp, guardian string) (*Prepared, error)
 	PrepareSubmitRegistration(blob RegistrationBlob, chain string, expectedUa string, payer KeyRef) ([]*RegistryWrite, error)
 	PrepareUpdateMsig(req UpdateMsig) (MsigUpdatePlan, error)
-	QuoteRegistryWrite(write *RegistryWrite) (SubmitQuote, error)
+	QuoteRegistryWrite(write *RegistryWrite) (*SubmitQuote, error)
 	RegisterTarget(chain string, kind uint16) (string, error)
 	RegistrationBlob(key KeyRef, attrs RegisterAttrs) (RegistrationBlob, error)
 	RegistrationOf(chain string, ua string) (RegistrationState, error)
 	Restore(req Restore) ([]AccountInfo, error)
+	ReviewRegister(req Register) (*UnsignedRegistration, error)
 	Signs(seed string, id string) (bool, error)
 	SubmitRegistryWrite(write *RegistryWrite, quote SubmitQuote) (string, error)
 	UaLine(chain string, ua string) (UaLine, error)
@@ -4256,7 +4311,7 @@ func (_self *Account) PrepareMsigRegister(req MsigRegister) ([]*RegistryWrite, e
 	return res, err
 }
 
-func (_self *Account) PrepareRegister(req Register) ([]*RegistryWrite, error) {
+func (_self *Account) PrepareRegister(reviewed *UnsignedRegistration) ([]*RegistryWrite, error) {
 	_pointer := _self.ffiObject.incrementPointer("*Account")
 	defer _self.ffiObject.decrementPointer()
 	res, err := uniffiRustCallAsync[*SdkError](
@@ -4273,7 +4328,7 @@ func (_self *Account) PrepareRegister(req Register) ([]*RegistryWrite, error) {
 			return FfiConverterSequenceRegistryWriteINSTANCE.Lift(ffi)
 		},
 		C.uniffi_scaas_sdk_fn_method_account_prepare_register(
-			_pointer, FfiConverterRegisterINSTANCE.Lower(req)),
+			_pointer, FfiConverterUnsignedRegistrationINSTANCE.Lower(reviewed)),
 		// pollFn
 		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
 			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
@@ -4662,7 +4717,7 @@ func (_self *Account) PrepareUpdateMsig(req UpdateMsig) (MsigUpdatePlan, error) 
 	return res, err
 }
 
-func (_self *Account) QuoteRegistryWrite(write *RegistryWrite) (SubmitQuote, error) {
+func (_self *Account) QuoteRegistryWrite(write *RegistryWrite) (*SubmitQuote, error) {
 	_pointer := _self.ffiObject.incrementPointer("*Account")
 	defer _self.ffiObject.decrementPointer()
 	res, err := uniffiRustCallAsync[*SdkError](
@@ -4675,8 +4730,8 @@ func (_self *Account) QuoteRegistryWrite(write *RegistryWrite) (SubmitQuote, err
 			}
 		},
 		// liftFn
-		func(ffi RustBufferI) SubmitQuote {
-			return FfiConverterSubmitQuoteINSTANCE.Lift(ffi)
+		func(ffi RustBufferI) *SubmitQuote {
+			return FfiConverterOptionalSubmitQuoteINSTANCE.Lift(ffi)
 		},
 		C.uniffi_scaas_sdk_fn_method_account_quote_registry_write(
 			_pointer, FfiConverterRegistryWriteINSTANCE.Lower(write)),
@@ -4827,6 +4882,39 @@ func (_self *Account) Restore(req Restore) ([]AccountInfo, error) {
 		// freeFn
 		func(handle C.uint64_t) {
 			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Account) ReviewRegister(req Register) (*UnsignedRegistration, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Account")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *UnsignedRegistration {
+			return FfiConverterUnsignedRegistrationINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_account_review_register(
+			_pointer, FfiConverterRegisterINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
 		},
 	)
 
@@ -10290,6 +10378,8 @@ type OpInterface interface {
 	// Whether `part` is a valid PoP part of the group `key_data` (`0x` hex).
 	BlsMultiPopPartOk(keyData string, part BlsMultiPart) bool
 	DropUnsent(op string) error
+	// The holder's answer to a preview that is not sent, a refused `prepare` included (CLI-SDK-0040).
+	EndPreview()
 	FollowImported(op string) error
 	HandOff(prepared *Prepared) (SignedOpBlob, error)
 	ImportSigned(blob SignedOpBlob, expect ImportExpect) (*Prepared, error)
@@ -10414,6 +10504,17 @@ func (_self *Op) DropUnsent(op string) error {
 	}
 
 	return err
+}
+
+// The holder's answer to a preview that is not sent, a refused `prepare` included (CLI-SDK-0040).
+func (_self *Op) EndPreview() {
+	_pointer := _self.ffiObject.incrementPointer("*Op")
+	defer _self.ffiObject.decrementPointer()
+	rustCall(func(_uniffiStatus *C.RustCallStatus) bool {
+		C.uniffi_scaas_sdk_fn_method_op_end_preview(
+			_pointer, _uniffiStatus)
+		return false
+	})
 }
 
 func (_self *Op) FollowImported(op string) error {
@@ -12194,6 +12295,120 @@ func LowerToExternalSubscription(value *Subscription) uint64 {
 type FfiDestroyerSubscription struct{}
 
 func (_ FfiDestroyerSubscription) Destroy(value *Subscription) {
+	value.Destroy()
+}
+
+// A registration built and not signed (ZAP-0077): opaque, in memory only; dropped by its caller, it is gone.
+type UnsignedRegistrationInterface interface {
+	Chain() string
+	// The payment KEM families (1, 2) asked for that the registry does not list.
+	FamiliesLeftOut() []byte
+	Ua() string
+	Writes() []UnsignedWrite
+}
+
+// A registration built and not signed (ZAP-0077): opaque, in memory only; dropped by its caller, it is gone.
+type UnsignedRegistration struct {
+	ffiObject FfiObject
+}
+
+func (_self *UnsignedRegistration) Chain() string {
+	_pointer := _self.ffiObject.incrementPointer("*UnsignedRegistration")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterStringINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_scaas_sdk_fn_method_unsignedregistration_chain(
+				_pointer, _uniffiStatus),
+		}
+	}))
+}
+
+// The payment KEM families (1, 2) asked for that the registry does not list.
+func (_self *UnsignedRegistration) FamiliesLeftOut() []byte {
+	_pointer := _self.ffiObject.incrementPointer("*UnsignedRegistration")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterBytesINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_scaas_sdk_fn_method_unsignedregistration_families_left_out(
+				_pointer, _uniffiStatus),
+		}
+	}))
+}
+
+func (_self *UnsignedRegistration) Ua() string {
+	_pointer := _self.ffiObject.incrementPointer("*UnsignedRegistration")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterStringINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_scaas_sdk_fn_method_unsignedregistration_ua(
+				_pointer, _uniffiStatus),
+		}
+	}))
+}
+
+func (_self *UnsignedRegistration) Writes() []UnsignedWrite {
+	_pointer := _self.ffiObject.incrementPointer("*UnsignedRegistration")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterSequenceUnsignedWriteINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_scaas_sdk_fn_method_unsignedregistration_writes(
+				_pointer, _uniffiStatus),
+		}
+	}))
+}
+func (object *UnsignedRegistration) Destroy() {
+	runtime.SetFinalizer(object, nil)
+	object.ffiObject.destroy()
+}
+
+type FfiConverterUnsignedRegistration struct{}
+
+var FfiConverterUnsignedRegistrationINSTANCE = FfiConverterUnsignedRegistration{}
+
+func (c FfiConverterUnsignedRegistration) Lift(handle C.uint64_t) *UnsignedRegistration {
+	result := &UnsignedRegistration{
+		newFfiObject(
+			handle,
+			func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+				return C.uniffi_scaas_sdk_fn_clone_unsignedregistration(handle, status)
+			},
+			func(handle C.uint64_t, status *C.RustCallStatus) {
+				C.uniffi_scaas_sdk_fn_free_unsignedregistration(handle, status)
+			},
+		),
+	}
+	runtime.SetFinalizer(result, (*UnsignedRegistration).Destroy)
+	return result
+}
+
+func (c FfiConverterUnsignedRegistration) Read(reader io.Reader) *UnsignedRegistration {
+	return c.Lift(C.uint64_t(readUint64(reader)))
+}
+
+func (c FfiConverterUnsignedRegistration) Lower(value *UnsignedRegistration) C.uint64_t {
+	// TODO: this is bad - all synchronization from ObjectRuntime.go is discarded here,
+	// because the handle will be decremented immediately after this function returns,
+	// and someone will be left holding onto a non-locked handle.
+	handle := value.ffiObject.incrementPointer("*UnsignedRegistration")
+	defer value.ffiObject.decrementPointer()
+	return handle
+}
+
+func (c FfiConverterUnsignedRegistration) Write(writer io.Writer, value *UnsignedRegistration) {
+	writeUint64(writer, uint64(c.Lower(value)))
+}
+
+func LiftFromExternalUnsignedRegistration(handle uint64) *UnsignedRegistration {
+	return FfiConverterUnsignedRegistrationINSTANCE.Lift(C.uint64_t(handle))
+}
+
+func LowerToExternalUnsignedRegistration(value *UnsignedRegistration) uint64 {
+	return uint64(FfiConverterUnsignedRegistrationINSTANCE.Lower(value))
+}
+
+type FfiDestroyerUnsignedRegistration struct{}
+
+func (_ FfiDestroyerUnsignedRegistration) Destroy(value *UnsignedRegistration) {
 	value.Destroy()
 }
 
@@ -16792,6 +17007,49 @@ func (_ FfiDestroyerConfirmMigratedSeeds) Destroy(value ConfirmMigratedSeeds) {
 	value.Destroy()
 }
 
+// The confirmation a withdraw's self-relay asks (ZAP-0059): the account that will send it, as the display showed it beside
+// the withdrawal. The account is public, so the chain ties it to the withdrawal.
+type ConfirmPayerLink struct {
+	// the payer's address
+	Payer string
+}
+
+func (r *ConfirmPayerLink) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Payer)
+}
+
+type FfiConverterConfirmPayerLink struct{}
+
+var FfiConverterConfirmPayerLinkINSTANCE = FfiConverterConfirmPayerLink{}
+
+func (c FfiConverterConfirmPayerLink) Lift(rb RustBufferI) ConfirmPayerLink {
+	return LiftFromRustBuffer[ConfirmPayerLink](c, rb)
+}
+
+func (c FfiConverterConfirmPayerLink) Read(reader io.Reader) ConfirmPayerLink {
+	return ConfirmPayerLink{
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterConfirmPayerLink) Lower(value ConfirmPayerLink) C.RustBuffer {
+	return LowerIntoRustBuffer[ConfirmPayerLink](c, value)
+}
+
+func (c FfiConverterConfirmPayerLink) LowerExternal(value ConfirmPayerLink) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ConfirmPayerLink](c, value))
+}
+
+func (c FfiConverterConfirmPayerLink) Write(writer io.Writer, value ConfirmPayerLink) {
+	FfiConverterStringINSTANCE.Write(writer, value.Payer)
+}
+
+type FfiDestroyerConfirmPayerLink struct{}
+
+func (_ FfiDestroyerConfirmPayerLink) Destroy(value ConfirmPayerLink) {
+	value.Destroy()
+}
+
 // The first marker of `remove`.
 type ConfirmRemove struct {
 }
@@ -17698,8 +17956,11 @@ func (_ FfiDestroyerExecute) Destroy(value Execute) {
 type GasBase struct {
 	Entry string
 	Kind  string
-	Fresh bool
-	Gas   uint64
+	// a Zether pool entry's variant (ZAP-0078 "The row's key"): the values of ZAP-0080's columns of the entry, in that order;
+	// `None`: an entry without one
+	Variant *string
+	Fresh   bool
+	Gas     uint64
 	// the part that grows with an input's length (owner 2026-11-19, ruling B)
 	PerByte *GasPerByte
 	// the fixed gas added when the operation saves its `PayMeta` record (owner 2026-11-19, ruling 1)
@@ -17723,6 +17984,7 @@ type GasBase struct {
 func (r *GasBase) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Entry)
 	FfiDestroyerString{}.Destroy(r.Kind)
+	FfiDestroyerOptionalString{}.Destroy(r.Variant)
 	FfiDestroyerBool{}.Destroy(r.Fresh)
 	FfiDestroyerUint64{}.Destroy(r.Gas)
 	FfiDestroyerOptionalGasPerByte{}.Destroy(r.PerByte)
@@ -17746,6 +18008,7 @@ func (c FfiConverterGasBase) Read(reader io.Reader) GasBase {
 	return GasBase{
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
 		FfiConverterBoolINSTANCE.Read(reader),
 		FfiConverterUint64INSTANCE.Read(reader),
 		FfiConverterOptionalGasPerByteINSTANCE.Read(reader),
@@ -17769,6 +18032,7 @@ func (c FfiConverterGasBase) LowerExternal(value GasBase) ExternalCRustBuffer {
 func (c FfiConverterGasBase) Write(writer io.Writer, value GasBase) {
 	FfiConverterStringINSTANCE.Write(writer, value.Entry)
 	FfiConverterStringINSTANCE.Write(writer, value.Kind)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Variant)
 	FfiConverterBoolINSTANCE.Write(writer, value.Fresh)
 	FfiConverterUint64INSTANCE.Write(writer, value.Gas)
 	FfiConverterOptionalGasPerByteINSTANCE.Write(writer, value.PerByte)
@@ -20697,6 +20961,52 @@ func (_ FfiDestroyerPayment) Destroy(value Payment) {
 	value.Destroy()
 }
 
+// The payment KEM families a registration publishes a key of (ZAP-0077): private receiving is on by default, each family may
+// be switched off (its key is then published at the first receive).
+type PaymentKemAttrs struct {
+	ZetherPool bool
+	PqzPool    bool
+}
+
+func (r *PaymentKemAttrs) Destroy() {
+	FfiDestroyerBool{}.Destroy(r.ZetherPool)
+	FfiDestroyerBool{}.Destroy(r.PqzPool)
+}
+
+type FfiConverterPaymentKemAttrs struct{}
+
+var FfiConverterPaymentKemAttrsINSTANCE = FfiConverterPaymentKemAttrs{}
+
+func (c FfiConverterPaymentKemAttrs) Lift(rb RustBufferI) PaymentKemAttrs {
+	return LiftFromRustBuffer[PaymentKemAttrs](c, rb)
+}
+
+func (c FfiConverterPaymentKemAttrs) Read(reader io.Reader) PaymentKemAttrs {
+	return PaymentKemAttrs{
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPaymentKemAttrs) Lower(value PaymentKemAttrs) C.RustBuffer {
+	return LowerIntoRustBuffer[PaymentKemAttrs](c, value)
+}
+
+func (c FfiConverterPaymentKemAttrs) LowerExternal(value PaymentKemAttrs) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PaymentKemAttrs](c, value))
+}
+
+func (c FfiConverterPaymentKemAttrs) Write(writer io.Writer, value PaymentKemAttrs) {
+	FfiConverterBoolINSTANCE.Write(writer, value.ZetherPool)
+	FfiConverterBoolINSTANCE.Write(writer, value.PqzPool)
+}
+
+type FfiDestroyerPaymentKemAttrs struct{}
+
+func (_ FfiDestroyerPaymentKemAttrs) Destroy(value PaymentKemAttrs) {
+	value.Destroy()
+}
+
 // A reviewed position reader of a position manager (a liquidity order that receives a position names one).
 type PositionReader struct {
 	Manager string
@@ -21996,7 +22306,7 @@ func (_ FfiDestroyerPublicWrapsCreated) Destroy(value PublicWrapsCreated) {
 	value.Destroy()
 }
 
-// `prepare_register`: the UA key `key` (a seed's `KeyRef::Ua`) registered on `chain`, its writes self-relayed by `payer` (a
+// `review_register`: the UA key `key` (a seed's `KeyRef::Ua`, or a stored key row) registered on `chain`, its writes self-relayed by `payer` (a
 // native `evm` key).
 type Register struct {
 	Key   KeyRef
@@ -22120,11 +22430,14 @@ func (_ FfiDestroyerRegisterArgs) Destroy(value RegisterArgs) {
 type RegisterAttrs struct {
 	PqzKey bool
 	Kem    bool
+	// the payment KEM families published with the registration (ZAP-0077): both by default
+	PaymentKem PaymentKemAttrs
 }
 
 func (r *RegisterAttrs) Destroy() {
 	FfiDestroyerBool{}.Destroy(r.PqzKey)
 	FfiDestroyerBool{}.Destroy(r.Kem)
+	FfiDestroyerPaymentKemAttrs{}.Destroy(r.PaymentKem)
 }
 
 type FfiConverterRegisterAttrs struct{}
@@ -22139,6 +22452,7 @@ func (c FfiConverterRegisterAttrs) Read(reader io.Reader) RegisterAttrs {
 	return RegisterAttrs{
 		FfiConverterBoolINSTANCE.Read(reader),
 		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterPaymentKemAttrsINSTANCE.Read(reader),
 	}
 }
 
@@ -22153,6 +22467,7 @@ func (c FfiConverterRegisterAttrs) LowerExternal(value RegisterAttrs) ExternalCR
 func (c FfiConverterRegisterAttrs) Write(writer io.Writer, value RegisterAttrs) {
 	FfiConverterBoolINSTANCE.Write(writer, value.PqzKey)
 	FfiConverterBoolINSTANCE.Write(writer, value.Kem)
+	FfiConverterPaymentKemAttrsINSTANCE.Write(writer, value.PaymentKem)
 }
 
 type FfiDestroyerRegisterAttrs struct{}
@@ -28578,6 +28893,67 @@ func (_ FfiDestroyerUaUnpause) Destroy(value UaUnpause) {
 	value.Destroy()
 }
 
+// One write of an unsigned registration as its reviewer sees it.
+type UnsignedWrite struct {
+	Entry string
+	// every named field, a signature still to make among them as empty
+	Review []ReviewField
+	// the gas table's figure at the longest signature the signer makes: the gas limit and its regular part
+	Gas StepGas
+	// the most the transaction can cost, in wei, at the fees read for this review
+	MaxCost string
+	// how many signatures of the UA it takes
+	Signatures uint32
+}
+
+func (r *UnsignedWrite) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Entry)
+	FfiDestroyerSequenceReviewField{}.Destroy(r.Review)
+	FfiDestroyerStepGas{}.Destroy(r.Gas)
+	FfiDestroyerString{}.Destroy(r.MaxCost)
+	FfiDestroyerUint32{}.Destroy(r.Signatures)
+}
+
+type FfiConverterUnsignedWrite struct{}
+
+var FfiConverterUnsignedWriteINSTANCE = FfiConverterUnsignedWrite{}
+
+func (c FfiConverterUnsignedWrite) Lift(rb RustBufferI) UnsignedWrite {
+	return LiftFromRustBuffer[UnsignedWrite](c, rb)
+}
+
+func (c FfiConverterUnsignedWrite) Read(reader io.Reader) UnsignedWrite {
+	return UnsignedWrite{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterSequenceReviewFieldINSTANCE.Read(reader),
+		FfiConverterStepGasINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint32INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterUnsignedWrite) Lower(value UnsignedWrite) C.RustBuffer {
+	return LowerIntoRustBuffer[UnsignedWrite](c, value)
+}
+
+func (c FfiConverterUnsignedWrite) LowerExternal(value UnsignedWrite) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[UnsignedWrite](c, value))
+}
+
+func (c FfiConverterUnsignedWrite) Write(writer io.Writer, value UnsignedWrite) {
+	FfiConverterStringINSTANCE.Write(writer, value.Entry)
+	FfiConverterSequenceReviewFieldINSTANCE.Write(writer, value.Review)
+	FfiConverterStepGasINSTANCE.Write(writer, value.Gas)
+	FfiConverterStringINSTANCE.Write(writer, value.MaxCost)
+	FfiConverterUint32INSTANCE.Write(writer, value.Signatures)
+}
+
+type FfiDestroyerUnsignedWrite struct{}
+
+func (_ FfiDestroyerUnsignedWrite) Destroy(value UnsignedWrite) {
+	value.Destroy()
+}
+
 type Unwrap struct {
 	Signer KeyRef
 	Chain  string
@@ -33526,6 +33902,7 @@ var ErrSdkErrorAnonTierRefused = fmt.Errorf("SdkErrorAnonTierRefused")
 var ErrSdkErrorRegistryReleaseUnsupported = fmt.Errorf("SdkErrorRegistryReleaseUnsupported")
 var ErrSdkErrorViewKeyCheckUnconfirmed = fmt.Errorf("SdkErrorViewKeyCheckUnconfirmed")
 var ErrSdkErrorAnonRecipientKeyMismatch = fmt.Errorf("SdkErrorAnonRecipientKeyMismatch")
+var ErrSdkErrorNoFreeRelayer = fmt.Errorf("SdkErrorNoFreeRelayer")
 var ErrSdkErrorUa = fmt.Errorf("SdkErrorUa")
 var ErrSdkErrorRpc = fmt.Errorf("SdkErrorRpc")
 
@@ -36049,6 +36426,27 @@ func (self SdkErrorAnonRecipientKeyMismatch) Is(target error) bool {
 	return target == ErrSdkErrorAnonRecipientKeyMismatch
 }
 
+// every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
+type SdkErrorNoFreeRelayer struct {
+	message string
+}
+
+// every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
+func NewSdkErrorNoFreeRelayer() *SdkError {
+	return &SdkError{err: &SdkErrorNoFreeRelayer{}}
+}
+
+func (e SdkErrorNoFreeRelayer) destroy() {
+}
+
+func (err SdkErrorNoFreeRelayer) Error() string {
+	return fmt.Sprintf("NoFreeRelayer: %s", err.message)
+}
+
+func (self SdkErrorNoFreeRelayer) Is(target error) bool {
+	return target == ErrSdkErrorNoFreeRelayer
+}
+
 // A `scaas-ua` wallet error, by its own code.
 type SdkErrorUa struct {
 	message string
@@ -36363,8 +36761,10 @@ func (c FfiConverterSdkError) Read(reader io.Reader) *SdkError {
 	case 125:
 		return &SdkError{&SdkErrorAnonRecipientKeyMismatch{message}}
 	case 126:
-		return &SdkError{&SdkErrorUa{message}}
+		return &SdkError{&SdkErrorNoFreeRelayer{message}}
 	case 127:
+		return &SdkError{&SdkErrorUa{message}}
+	case 128:
 		return &SdkError{&SdkErrorRpc{message}}
 	default:
 		panic(fmt.Sprintf("Unknown error code %d in FfiConverterSdkError.Read()", errorID))
@@ -36624,10 +37024,12 @@ func (c FfiConverterSdkError) Write(writer io.Writer, value *SdkError) {
 		writeInt32(writer, 124)
 	case *SdkErrorAnonRecipientKeyMismatch:
 		writeInt32(writer, 125)
-	case *SdkErrorUa:
+	case *SdkErrorNoFreeRelayer:
 		writeInt32(writer, 126)
-	case *SdkErrorRpc:
+	case *SdkErrorUa:
 		writeInt32(writer, 127)
+	case *SdkErrorRpc:
+		writeInt32(writer, 128)
 	default:
 		_ = variantValue
 		panic(fmt.Sprintf("invalid error value `%v` in FfiConverterSdkError.Write", value))
@@ -36887,6 +37289,8 @@ func (_ FfiDestroyerSdkError) Destroy(value *SdkError) {
 	case SdkErrorViewKeyCheckUnconfirmed:
 		variantValue.destroy()
 	case SdkErrorAnonRecipientKeyMismatch:
+		variantValue.destroy()
+	case SdkErrorNoFreeRelayer:
 		variantValue.destroy()
 	case SdkErrorUa:
 		variantValue.destroy()
@@ -38985,6 +39389,47 @@ func (_ FfiDestroyerOptionalStoredItem) Destroy(value *StoredItem) {
 	}
 }
 
+type FfiConverterOptionalSubmitQuote struct{}
+
+var FfiConverterOptionalSubmitQuoteINSTANCE = FfiConverterOptionalSubmitQuote{}
+
+func (c FfiConverterOptionalSubmitQuote) Lift(rb RustBufferI) *SubmitQuote {
+	return LiftFromRustBuffer[*SubmitQuote](c, rb)
+}
+
+func (_ FfiConverterOptionalSubmitQuote) Read(reader io.Reader) *SubmitQuote {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterSubmitQuoteINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalSubmitQuote) Lower(value *SubmitQuote) C.RustBuffer {
+	return LowerIntoRustBuffer[*SubmitQuote](c, value)
+}
+
+func (c FfiConverterOptionalSubmitQuote) LowerExternal(value *SubmitQuote) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*SubmitQuote](c, value))
+}
+
+func (_ FfiConverterOptionalSubmitQuote) Write(writer io.Writer, value *SubmitQuote) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterSubmitQuoteINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalSubmitQuote struct{}
+
+func (_ FfiDestroyerOptionalSubmitQuote) Destroy(value *SubmitQuote) {
+	if value != nil {
+		FfiDestroyerSubmitQuote{}.Destroy(*value)
+	}
+}
+
 type FfiConverterOptionalWebAuthnArgs struct{}
 
 var FfiConverterOptionalWebAuthnArgsINSTANCE = FfiConverterOptionalWebAuthnArgs{}
@@ -41031,6 +41476,53 @@ type FfiDestroyerSequenceTokenInfo struct{}
 func (FfiDestroyerSequenceTokenInfo) Destroy(sequence []TokenInfo) {
 	for _, value := range sequence {
 		FfiDestroyerTokenInfo{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequenceUnsignedWrite struct{}
+
+var FfiConverterSequenceUnsignedWriteINSTANCE = FfiConverterSequenceUnsignedWrite{}
+
+func (c FfiConverterSequenceUnsignedWrite) Lift(rb RustBufferI) []UnsignedWrite {
+	return LiftFromRustBuffer[[]UnsignedWrite](c, rb)
+}
+
+func (c FfiConverterSequenceUnsignedWrite) Read(reader io.Reader) []UnsignedWrite {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]UnsignedWrite, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterUnsignedWriteINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequenceUnsignedWrite) Lower(value []UnsignedWrite) C.RustBuffer {
+	return LowerIntoRustBuffer[[]UnsignedWrite](c, value)
+}
+
+func (c FfiConverterSequenceUnsignedWrite) LowerExternal(value []UnsignedWrite) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]UnsignedWrite](c, value))
+}
+
+func (c FfiConverterSequenceUnsignedWrite) Write(writer io.Writer, value []UnsignedWrite) {
+	if len(value) > math.MaxInt32 {
+		panic("[]UnsignedWrite is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterUnsignedWriteINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequenceUnsignedWrite struct{}
+
+func (FfiDestroyerSequenceUnsignedWrite) Destroy(sequence []UnsignedWrite) {
+	for _, value := range sequence {
+		FfiDestroyerUnsignedWrite{}.Destroy(value)
 	}
 }
 

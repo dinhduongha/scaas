@@ -930,6 +930,15 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
+     * every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
+     */
+    public static class NoFreeRelayer extends SdkException {
+      public NoFreeRelayer(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
      * A `scaas-ua` wallet error, by its own code.
      */
     public static class Ua extends SdkException {
