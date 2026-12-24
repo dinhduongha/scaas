@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The Zether pool's withdraws as named entries (ZAP-0020, ZAP-0062, ZAP-0084; scaas-sdk zether-pool L4 Tasks 22, 23): unsigned
+//! The Zether pool's withdraws as named entries (ZAP-0020, ZAP-0062, ZPX-0010, ZAP-0084; scaas-sdk zether-pool L4 Tasks 22, 23): unsigned
 //! and permissionless, the proof of the spend secret their authority, so no typed row holds them. A copy of the `zether` rows of
 //! `scaas-node/src/typed.rs` `PLAIN`, held equal by `tests/entries.rs`; the calldata and the job `op` `{entry, contract, token,
 //! args}` built from one strict parse of the named arguments. UNAUDITED.
@@ -8,13 +8,15 @@ use super::{abi_type, fields_of, seq, take, to_json, Built, Error, Result};
 use crate::keccak256;
 use serde_json::{json, Map, Value};
 
-/// The domain kind of both.
+/// The domain kind of each.
 const KIND: &str = "zether";
 
 /// `(statement struct, entry, arguments)`; the statement's digest is the job's id (ZAP-0090).
 const ROWS: &[(&str, &str, &str)] = &[
     ("ZetherPoolWithdrawCtx", "mtxPoolWithdraw", "ZetherPoolWithdraw w,ZetherPoolDelivery delivery,ZetherPoolAuditorLink link,bytes proof"),
     ("ZetherPoolWithdrawHiddenCtx", "mtxPoolWithdrawHidden", "ZetherPoolWithdrawHidden w,ZetherPoolCredit credit,ZetherPoolCreditSigma sigma,ZetherPoolDelivery delivery,ZetherPoolAuditorLink link,bytes proof"),
+    // ZPX-0010: the taxed payment, which kinds 10 and 11 alone declare
+    ("ZetherPoolPayWithTaxCtx", "mtxPoolPayWithTax", "ZetherPoolPayWithTax p,ZetherPoolTaxCredit credit,ZetherPoolTaxSigma sigma,bytes rangeProofs,bytes envelopePayee,bytes envelopeTax,bytes splitMemo,ZetherPoolDelivery delivery,ZetherPoolAuditorLink link,bytes proof"),
 ];
 
 /// One unsigned entry as the tests and the SDK read it.

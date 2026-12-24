@@ -1,0 +1,6 @@
+# ZF mutants at commit 4fd759112 (name | outcome | test)
+a-zero-salt-commits | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_build -- tax_envelope_roundtrip
+any-auditor-key | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_proofs -- tax_token_rules
+a-full-meta-taken | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test tax_build -- tax_commands
+a-fixed-field-through-a-vec | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --test secret_heap -- no_secret_is_freed_unwiped
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

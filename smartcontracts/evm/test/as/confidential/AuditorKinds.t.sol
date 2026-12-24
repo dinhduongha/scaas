@@ -42,6 +42,7 @@ abstract contract ZetherAuditorKinds is ZetherRegFixture {
         vm.prank(h);
         tok.setAuditorKey(y, 1, pop, uid);
         assertEq(tok.auditorKey(), y);
+        _nameAuditor(0xB0D1E5, 0); // ABS-0001: the payment names the shared auditor now in force
         _funded(100);
         bytes32 ref = _direct(tok, _proveTransfer(tok, alice, bob, 10, 100, _none(), 0), _none());
         assertEq(tok.auditorKeyOf(ref), y, "the entry's auditor: epoch 1");

@@ -36,6 +36,7 @@ contract RelaxApp is GovernanceBase {
     uint256 internal constant ROLES =
         (1 << 1) | (1 << 3) | (1 << 5) | (1 << 6) | (1 << 7) | (1 << 8) | (1 << 9) | (1 << 10) | (1 << 21) | (1 << 22);
     uint256 internal constant VALID = ROLES;
+    /// this app's own contract-only bits, for the library's clause; the regulated kinds leave bit 5 out (CTR-GOV-0038)
     uint256 internal constant ONLY = (1 << 3) | (1 << 5) | (1 << 6) | (1 << 7) | (1 << 10) | (1 << 21);
     uint256 internal constant SCALAR = (1 << 1) | (1 << 6) | (1 << 21) | (1 << 22);
     uint256 internal constant DELAYED = (1 << 5) | (1 << 6) | (1 << 7);

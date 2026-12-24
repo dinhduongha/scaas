@@ -15,7 +15,7 @@ import {plainEnv, regArgs} from "../helpers/Catalogue.sol";
 ///         what this test builds. Every client reads the file (`clientkeys`, `ua-rs` and its wrappers, `ua-py`, `ua-go`, `ua-cs`,
 ///         `ua-dart`). One row per line: `ua-rs` finds a row by its line. ua-mtx-merge T34 (regulated-kinds spec §7; CTR-GOV-0017,
 ///         CTR-GOV-0020): the regulated rows name their kinds (`kinds`, `RegulatedBase`'s masks) and holder rule (`holder`:
-///         `contractOrMsig`, RK-1, or `any`, bit 22); bit 21 has no entry; bit 22 `OPERATOR_TRANSFER`; the decoy-fee sentence.
+///         `contractOrMsig`, RK-1, or `any`, bits 5 and 22); bit 21 has no entry; bit 22 `OPERATOR_TRANSFER`; the decoy-fee sentence.
 ///         Group 3h T61: bit 24 `PQZ_PROOF` (kinds 4, 5, 12, 13; any holder; PQZ proof path spec §5). Group 3l: bits 25
 ///         `WRAP_LIMIT`, 26 `WRAP_LIST`, 27 `REDEEMER` (the hybrids of 1, 3, 5, 9, 11, 13; wrap limits spec 2026-11-10 §2, §9).
 ///         Round 3s: bit 28 `KYC`. CTR-DEX-0032 (owner 2026-11-12): bit 29 `CLOSED_MARKETS`, the DEX's capability (no kinds row).
@@ -32,12 +32,12 @@ contract GovBitsVectorTest is Test {
     /// The last row (CTR-GOV-0020).
     uint256 constant LAST = B.TAX_ACCOUNT; // CTR-GOV-0036 (was B.AUDITOR, CTR-GOV-0031; B.SUPPLY_CAP_ADJUSTABLE, CTR-GOV-0030; B.CLOSED_MARKETS, CTR-DEX-0032; …)
     /// `RegulatedBase`'s masks (internal there), composed from the same constants: the bits 8-13 add, without `ALLOWLIST` on
-    /// 10-13 (CTR-GOV-0017); the contract-only ones (an `msig` UA counts, RK-1); bit 22 any holder. Kind 8's `validBits()` is
+    /// 10-13 (CTR-GOV-0017); the contract-only ones (an `msig` UA counts, RK-1), without `FREEZE` (CTR-GOV-0038); bits 5 and 22 any holder. Kind 8's `validBits()` is
     /// held to `REG` below, kinds 9 and 13 in `RegulatedSkeleton.test_masks`.
     uint256 constant REG = B.REGULATED | (1 << B.RECORD) | (1 << B.MODERATE) | (1 << B.OPERATOR_TRANSFER)
         | (1 << B.TAX);
     uint256 constant REG_CONFIDENTIAL = REG & ~(uint256(1) << B.ALLOWLIST);
-    uint256 constant REG_CONTRACT_ONLY = B.REGULATED_ROLES;
+    uint256 constant REG_CONTRACT_ONLY = B.REGULATED_ROLES & ~(uint256(1) << B.FREEZE);
     uint256 constant REG_ROLES =
         B.REGULATED_ROLES | (1 << B.ALLOWLIST) | (1 << B.DENYLIST) | (1 << B.OPERATOR_TRANSFER) | (1 << B.TAX);
 
@@ -75,7 +75,7 @@ contract GovBitsVectorTest is Test {
     }
 
     /// The kinds a regulated bit is valid on (`REG` on 8 and 9, `REG_CONFIDENTIAL` on 10-13) and its
-    /// holder rule: `contractOrMsig` for the contract-only regulated roles (an `msig` UA counts, RK-1), `any` for bit 22.
+    /// holder rule: `contractOrMsig` for the contract-only regulated roles (an `msig` UA counts, RK-1), `any` for bits 5 and 22.
     function _regulated(uint256 bit) private pure returns (string memory r) {
         uint256 m = 1 << bit;
         // group 3h T61: bit 24 is a PQZ kinds' bit (4, 5, 12, 13), any holder, never contract-only (spec §5, O10)
@@ -89,8 +89,8 @@ contract GovBitsVectorTest is Test {
         // the setAuditor round (CTR-GOV-0031): a power of the confidential kinds, any holder
         if (bit == B.AUDITOR) return '"kinds": [2, 3, 4, 5, 10, 11, 12, 13], "holder": "any", ';
         // the taxed confidential payment (CTR-GOV-0035, CTR-GOV-0036): 33 any holder; 34 contract-only, an `msig` UA counts
-        if (bit == B.RELAY_FEE_MIN) return '"kinds": [12, 13], "holder": "any", ';
-        if (bit == B.TAX_ACCOUNT) return '"kinds": [12, 13], "holder": "contractOrMsig", ';
+        if (bit == B.RELAY_FEE_MIN) return '"kinds": [10, 11, 12, 13], "holder": "any", ';
+        if (bit == B.TAX_ACCOUNT) return '"kinds": [10, 11, 12, 13], "holder": "contractOrMsig", ';
         if (REG & m == 0) return "";
         r = REG_CONFIDENTIAL & m != 0 ? '"kinds": [8, 9, 10, 11, 12, 13], ' : '"kinds": [8, 9], ';
         if (REG_CONTRACT_ONLY & m != 0) return string.concat(r, '"holder": "contractOrMsig", ');
@@ -346,7 +346,7 @@ contract GovBitsVectorTest is Test {
                     ", ",
                     _one(
                         "confidential",
-                        "On kinds 12 and 13 a holder also sets the terms of the taxed confidential payment: its tax classes, the default tax account and minAmt, the least net amount of such a payment. A tightening of a class, its retirement and a raise of minAmt wait the factory's notice period; every other change is immediate; a payment in flight whose terms changed is refused."
+                        "On kinds 10 to 13 a holder also sets the terms of the taxed confidential payment: its tax classes, the default tax account and minAmt, the least net amount of such a payment. A tightening of a class, its retirement and a raise of minAmt wait the factory's notice period; every other change is immediate; a payment in flight whose terms changed is refused."
                     )
                 )
             )
@@ -531,7 +531,7 @@ contract GovBitsVectorTest is Test {
             '    "enableableWhen": "Bit 8, 9 or 28 is enableable when it is valid for the kind, not set, not locked (off), admin() is not 0, and for 28 complianceRegistry() is not 0 (round 3s, CTR-GOV-24). A wallet prints the bit\'s enableable sentence then, and never for a bit locked off.",\n',
             '    "grantDelay": "grantDelay delays an address, never who controls it.",\n',
             '    "grantDelayWhen": "Once, for every holder that is a contract (CTR-GOV-15).",\n',
-            '    "msig": "On a regulated kind a holder of bit 5, 6, 7, 10, 21 or 34 is a contract: a native id with code or a threshold (msig) UA; a single-key UA is refused (RK-1).",\n',
+            '    "msig": "On a regulated kind a holder of bit 6, 7, 10, 21 or 34 is a contract: a native id with code or a threshold (msig) UA; a single-key UA is refused (RK-1). Bit 5 takes any holder; an msig or a contract is recommended.",\n',
             '    "decoyFee": "A multi-recipient shielded transfer pays each leg its decoyFee unchecked: a frozen or denied account named as a leg still receives it, bounded only by minDecoyFee <= d < 2^64, and one leg is enough to reach a denied account\'s public balance.",\n',
             '    "decoyFeeWhen": "On kinds 10-13 with bit 5, 9 or 28 set (CTR-GOV-17; round 3s: denied by the token\'s list or by the registry)."\n',
             "  }\n",

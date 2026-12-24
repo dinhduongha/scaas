@@ -34,7 +34,7 @@ String _hx(List<int> b) => '0x${b.map((x) => x.toRadixString(16).padLeft(2, '0')
 String _zeros(int n) => '0x${'00' * n}';
 Uint8List _kk(String s) => keccak256([Uint8List.fromList(utf8.encode(s))]);
 
-/// The taxed step B (PPX-0041): its rows are clientkeys'; no builder here yet, as in ua-rs: the name is refused.
+/// The taxed step B (PPX-0041): no builder here yet (ua-rs has it): the name is refused.
 const _payWithTax = 'PqzPoolPayWithTax';
 
 String _code(void Function() f) {

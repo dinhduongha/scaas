@@ -258,7 +258,7 @@ fn largest_transfer() -> Value {
     json!({"curve": "bls12381", "family": "evm", "chainId": u64::MAX, "chainUid": w, "token": hx(&[0x55; 20]),
         "block": u64::MAX, "psid": w, "ua": w, "fromUA": w, "sendCounter": u64::MAX,
         "entryWords": slots(1 + record.div_ceil(32)), "entryPtr": w, "tableBits": u64::MAX, "boundBits": u64::MAX,
-        "allowLargeTable": false, "modes": w, "entryAuditorEpoch": w, "auditorKeyWords": slots(1 + 128 / 32)})
+        "allowLargeTable": false, "modes": w, "entryAuditorMeta": w, "entryAuditorUA": w, "auditorKeyWords": slots(1 + 128 / 32)})
 }
 
 /// The largest `poolCredit` words request (review A-7): `R_w` (5 points, 640 bytes) inline after the pointer word.

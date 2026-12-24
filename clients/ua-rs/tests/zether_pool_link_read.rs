@@ -385,7 +385,7 @@ impl Set {
             "index": index, "labelWords": [one(ls)],
             "depositWords": [one(base), one(plus(&base, 1)), one(plus(&base, 2))],
             "entryWords": self.bytes_words(&at(&r, &z(9))), "entryPtr": h32(&ptr),
-            "modes": h32(&modes), "entryAuditorEpoch": h32(&epoch), "auditorKeyWords": self.bytes_words(&key),
+            "modes": h32(&modes), "entryAuditorMeta": h32(&epoch), "entryAuditorUA": h32(&[0; 32]), "auditorKeyWords": self.bytes_words(&key),
             "tableBits": 18, "boundBits": 20});
         if ptr[12..] != [0; 20] {
             v["blob"] = self.blob(&ptr[12..]);
@@ -523,10 +523,10 @@ fn deposit_copy_refused_before_the_key() {
         deposit_refused(what, &a, v);
     }
     let next = s.deposit_req(&a, s.hidden()[1], 0);
-    for k in ["index", "entryWords", "entryAuditorEpoch"] {
+    for k in ["index", "entryWords", "entryAuditorMeta", "entryAuditorUA"] {
         let mut v = ok.clone();
         v[k] = match k {
-            "entryAuditorEpoch" => json!(h32(&idx(1))),
+            "entryAuditorMeta" | "entryAuditorUA" => json!(h32(&idx(1))),
             _ => next[k].clone(),
         };
         deposit_refused(k, &a, &v);

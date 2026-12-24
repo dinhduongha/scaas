@@ -825,11 +825,11 @@ const nestedPq = msig("msig-nested-pq", 2, [
   [pqInner, 1],
   [f2, 1],
 ]);
-const nestedNative = msig("msig-nested-native", 2, [
+export const nestedNative = msig("msig-nested-native", 2, [
   [nativeInner, 1],
   [f2, 1],
 ]);
-const nestedTwice = msig("msig-nested-twice", 2, [
+export const nestedTwice = msig("msig-nested-twice", 2, [
   [nativeInner, 1],
   [nativeInner2, 1],
 ]); // N5: one native signature serves both slots
@@ -912,13 +912,13 @@ const nestedMemberships = [
   ...nestedClassical.members.map((m) => nestedMembership(nestedClassical, m)),
 ];
 /** What `ua-rs` / clientkeys read to rebuild `md_I`: one row per `msig` slot of `s`, over the row's `memberDigest`. */
-const innerDigests = (r, s) =>
+export const innerDigests = (r, s) =>
   s.members
     .filter((m) => m.kind === 0x0120)
     .map((m) => ({ index: m.index, inner: hex(m.ua), memberDigest: hex(ua.innerDigest(m.ua, B(r.memberDigest))) }));
 // requireAuthorized: chain-bound, a native leaf over UAAuth in its registry's domain (context A, gen 1), `metatx`, not portable
 const authMd = ua.memberDigest(nestedNative.ua, ua.uaMessage(0x0120, ua.purposeTag("metatx"), DIGEST));
-const leafAuth = (md) => ecdsa(nativeSk, uaAuthMd(md));
+export const leafAuth = (md) => ecdsa(nativeSk, uaAuthMd(md));
 const authRow = (name, valid, list) => ({
   name,
   valid,

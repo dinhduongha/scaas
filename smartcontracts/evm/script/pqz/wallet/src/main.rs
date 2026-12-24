@@ -4,10 +4,12 @@
 //! scaas-ua's release API (`Wallet::from_mnemonic`, `Wallet::pqz_scoped_key`; no `vectors`, owner 2026-11-17).
 //!
 //! - `keys`: a holder's PQZ public key and opening KEM key of one record (the handle's public data, `PqzKeyHandle::pk` /
-//!   `open_kem_pk`).
-//! - `credit`: the sender side of an op 1 on an opening token (pqz-ffi `enc_split`, `seal`): `u`, `vTo`, `[vAuditor]`, `uFrom`,
-//!   `vFrom`, the openings; `variant` plants a bad credit (`junk`, `wrongseed`, `craftedv`; with the auditor `junk_oa`,
-//!   `junk_ot`, `oa_coins`).
+//!   `open_kem_pk`); `bip39Seed`, the test wallet's BIP-39 seed, for the matrix to
+//!   register its UA; `accWords`, the words of a materialised `acc`; with `prove`, `regProof`: the record's
+//!   `R_REG` proof (`PqzKeyHandle::prove_reg`).
+//! - `credit`: a PLANTED op 1 on an opening token, which no release entry builds (pqz-ffi `enc_split`, `seal`; the parts without a
+//!   proof, `honest` its baseline): `u`, `vTo`, `[vAuditor]`, `uFrom`, `vFrom`, the openings; `variant` the bad credit (`junk`,
+//!   `wrongseed`, `craftedv`; with the auditor `junk_oa`, `junk_ot`, `oa_coins`). A real send is `debit`.
 //! - `wallet`: the holder side, ALL through ua-rs `pqz3k::PqzKeyHandle` (T21 O5 (b): the handle in a store of its own, the
 //!   release path `Wallet::pqz_scoped_key`): each pending credit checked (`check`: the blob read, K3-0007 by pqz-ffi
 //!   `check_recipient` inside the handle, an acceptance or a skip), the marks a wallet may sign (`PqzKeyHandle::marks`: reads
@@ -16,15 +18,27 @@
 //!   verifies). Since the review of the handle (owner decision (a)) through `open_debit`: the handle builds `T` from the own
 //!   part (`window.ownCode`, the account's last debit blob), the window and `window.shieldIn`, and decrypts it; the request
 //!   carries no `T`. The acceptances live in this process only, so one call checks and opens the window.
+//! - `debit`: a debit of a token with the opening (op 1, a migration included; burn; refresh) by the release entries alone:
+//!   every window entry through `check`, the readers' keys out of their verified records (`ReaderKeys::verified`),
+//!   `prove_transfer` / `prove_burn` / `prove_refresh`, `sign_debit` by the wallet's own ML-DSA-65 key. The answer names the
+//!   transaction's parts, cut from the statement.
+//! - `roll`: `PqzRollOver` by `sign_roll_over` over the first `n` entries and every skip of the entries given.
+//! - `plain`: a debit of a token with its own key and no opening (`Wallet::pqz_token_key_without_opening`), the facade's request.
+//! - `verify`: the verifier's side, a proof over the statement the token returned.
 //! - `audit`: the auditor tool (pqz-ffi `check_auditor` with the auditor's opening KEM seed; never a PQZ secret) and
 //!   `unreadable, taken` from state.
 use pqz_ffi::opening::{self as op, AuditorOutcome, Party, Role};
 use pqz_ffi::pqzl::PK_BYTES;
-use scaas_ua::facade::pqz_pack::{PKP, VP};
+use pqz_ffi::stmt::{Stmt, H_P, H_SALT};
+use scaas_ua::facade::pqz::{bind_mode, AcceptTokenKeyExposure, Mode, Verification};
+use scaas_ua::facade::pqz_pack::{ACC_WORDS, PKP, VP};
 use scaas_ua::facade::pqz_path::tail;
 use scaas_ua::pqz3k::{
-    self as k3, AuditorKeys, Checked, Debit, Layout, Own, PqzKeyHandle, Reads, Scope, WindowEntry,
+    self as k3, Action, AuditorKeys, Checked, Debit, DebitShown, DebitTerms, Layout, Own,
+    PqzKeyHandle, ReaderKeys, ReaderRecord, Reads, RollEntry, RollOver, RollShown, Scope, Skip,
+    WindowEntry,
 };
+use scaas_ua::ua_portable::{ScopedKeyRecord, UASig};
 use scaas_ua::wallet::Wallet;
 use serde_json::{json, Value};
 use std::io::Read;
@@ -94,6 +108,9 @@ fn amount(d: &[u8; 16]) -> u64 {
         .sum()
 }
 
+/// The wallet's UA key: ML-DSA-65, account 0, index 0.
+const HOLDER: u16 = 0x0131;
+
 /// One record's inputs: the holder's BIP-39 entropy (the matrix's test wallet; `entropy`, 16 to 32 bytes), its UA, the chain,
 /// the scope and the key version. Owner 2026-11-17 (option (b)): the handle comes through the release path, a
 /// `Wallet` restored from the entropy's mnemonic and `Wallet::pqz_scoped_key`; this tool builds scaas-ua without `vectors`.
@@ -150,7 +167,9 @@ fn keys(r: &Value) -> Value {
     let rec = Rec::of(r);
     let w = rec.wallet();
     let h = rec.handle(&w);
-    json!({"pqzKey": hex(&h.pk()), "openKem": hex(&h.open_kem_pk()), "seedCommitment": hex(&h.seed_commitment().expect("open"))})
+    json!({"pqzKey": hex(&h.pk()), "openKem": hex(&h.open_kem_pk()), "seedCommitment": hex(&h.seed_commitment().expect("open")),
+        "accWords": ACC_WORDS, "bip39Seed": hex(&rec.bip39_seed),
+        "regProof": (r["prove"] == true).then(|| hex(&h.prove_reg(&pqz_ffi::PQZL_ID).expect("R_REG").proof))})
 }
 
 fn credit(r: &Value) -> Value {
@@ -231,35 +250,49 @@ fn credit(r: &Value) -> Value {
         "oa_coins" => op::seal(Role::Recipient, &c, &p, &split.seed_leg).expect("seal"), // a valid opening, other coins
         _ => op::seal(Role::Auditor, &c, &p, &split.seed_leg).expect("seal"),
     });
-    let opening = |o: &[u8]| {
-        json!({"mlkemCt": hex(&o[..op::MLKEM_CT]), "x25519Eph": hex(&o[op::MLKEM_CT..op::MLKEM_CT + 32]),
-        "sealedSeed": hex(&o[op::MLKEM_CT + 32..])})
-    };
     let empty = json!({"mlkemCt": "0x", "x25519Eph": hex(&[0u8; 32]), "sealedSeed": "0x"});
     json!({"u": hex(&split.leg.u[..]), "vTo": hex(&v_t), "vAuditor": v_a.map_or("0x".into(), |v| hex(&v)),
         "uFrom": hex(&split.own.u[..]), "vFrom": hex(&split.own.vs[0]), "openingTo": opening(&o_t),
         "openingAuditor": o_a.as_ref().map_or(empty, |o| opening(o))})
 }
 
-fn wallet(r: &Value) -> Value {
-    let rec = Rec::of(r);
-    let w = rec.wallet();
-    let h = rec.handle(&w);
-    let pk = h.pk();
-    let token: [u8; 20] = arr(&r["token"]);
-    let rd = &r["reads"];
-    let reads = Reads {
-        block: num(&rd["block"]),
-        finalized: rd["finalized"].as_bool().unwrap_or(false),
-        strict_majority: rd["strictMajority"].as_bool().unwrap_or(false),
-    };
-    struct E {
-        index: u64,
-        slot: [u8; 32],
-        code: Vec<u8>,
-        aud: Option<([u8; 32], Vec<u8>, Vec<u8>)>,
+/// One pending entry as the matrix read it: a credit's code, its auditor's UA and keys.
+struct E {
+    index: u64,
+    slot: [u8; 32],
+    code: Vec<u8>,
+    aud: Option<([u8; 32], Vec<u8>, Vec<u8>)>,
+}
+impl E {
+    /// TRIVIAL or skip-marked: nothing to check.
+    fn settled(&self) -> bool {
+        k3::slot_trivial(&self.slot) || k3::slot_marked(&self.slot)
     }
-    let es: Vec<E> = r["entries"]
+    fn code(&self) -> Option<&[u8]> {
+        (!self.code.is_empty()).then_some(&self.code[..])
+    }
+    fn check(
+        &self,
+        h: &PqzKeyHandle,
+        token: [u8; 20],
+        reads: Reads,
+    ) -> Result<Checked, k3::Refused> {
+        h.check(&k3::Credit {
+            token,
+            index: self.index,
+            slot: self.slot,
+            code: &self.code,
+            auditor: self.aud.as_ref().map(|(ua, pk, kem)| AuditorKeys {
+                ua: *ua,
+                pk,
+                kem_pk: kem,
+            }),
+            reads,
+        })
+    }
+}
+fn entries_of(r: &Value) -> Vec<E> {
+    r["entries"]
         .as_array()
         .expect("entries")
         .iter()
@@ -275,7 +308,45 @@ fn wallet(r: &Value) -> Value {
                 )
             }),
         })
-        .collect();
+        .collect()
+}
+fn reads_of(r: &Value) -> Reads {
+    let rd = &r["reads"];
+    Reads {
+        block: num(&rd["block"]),
+        finalized: rd["finalized"].as_bool().unwrap_or(false),
+        strict_majority: rd["strictMajority"].as_bool().unwrap_or(false),
+    }
+}
+/// The own part of the account's last debit blob (`accBlob`'s code; none without a code): `P(u)`, `P(v_f)`, `ownTag`.
+type OwnParts = (Vec<u8>, Vec<u8>, [u8; 32]);
+fn own_of(code: &Value) -> Option<OwnParts> {
+    let own_code = unhex(code);
+    let d = own_code.get(1..)?;
+    if let Some(b) = k3::opening_blob(d, layout()) {
+        return Some((b.puf.to_vec(), b.pvf.to_vec(), b.own_tag)); // an op 1's own ciphertext is `(u_f, v_f)`
+    }
+    let t = tail(d).expect("the own blob's tail"); // a burn / refresh: `P(u) ‖ P(v_f) ‖ …`
+    assert_eq!(t.r_len, PKP, "a burn's or a refresh's blob");
+    let (u, v) = (&d[..PKP], &d[PKP..PKP + VP]);
+    Some((u.to_vec(), v.to_vec(), t.own_tag))
+}
+fn own_ref(p: &OwnParts) -> Own<'_> {
+    Own {
+        pu: &p.0,
+        pvf: &p.1,
+        own_tag: p.2,
+    }
+}
+
+fn wallet(r: &Value) -> Value {
+    let rec = Rec::of(r);
+    let w = rec.wallet();
+    let h = rec.handle(&w);
+    let pk = h.pk();
+    let token: [u8; 20] = arr(&r["token"]);
+    let reads = reads_of(r);
+    let es = entries_of(r);
     let mut out = vec![];
     let mut accepted = vec![];
     let mut skips = vec![];
@@ -284,28 +355,14 @@ fn wallet(r: &Value) -> Value {
             out.push(json!({"index": e.index, "outcome": if k3::slot_marked(&e.slot) { "marked" } else { "trivial" }}));
             continue;
         }
-        let auditor = e.aud.as_ref().map(|(ua, pk, kem)| AuditorKeys {
-            ua: *ua,
-            pk,
-            kem_pk: kem,
-        });
-        let c = k3::Credit {
-            token,
-            index: e.index,
-            slot: e.slot,
-            code: &e.code,
-            auditor,
-            reads,
-        };
-        let r = h.check(&c);
-        match r {
+        match e.check(&h, token, reads) {
             Ok(Checked::Accepted(a, amt)) => {
                 out.push(json!({"index": e.index, "outcome": "accepted", "amount": amt, "entryHash": hex(&a.entry_hash())}));
                 accepted.push(a);
             }
             Ok(Checked::Skip(s)) => {
                 out.push(
-                    json!({"index": e.index, "outcome": "skip", "entryHash": hex(&s.entry_hash)}),
+                    json!({"index": e.index, "outcome": "skip", "entryHash": hex(&s.entry_hash())}),
                 );
                 skips.push(s);
             }
@@ -314,7 +371,7 @@ fn wallet(r: &Value) -> Value {
             }
         }
     }
-    let marks = match PqzKeyHandle::marks(&skips) {
+    let marks = match h.marks(&skips) {
         Ok(m) => json!(m),
         Err(x) => json!(format!("refused: {x:?}")),
     };
@@ -336,24 +393,8 @@ fn wallet(r: &Value) -> Value {
                 accepted: accepted.iter().find(|a| a.index() == e.index),
             })
             .collect();
-        // the own part from the account's last debit blob (`accBlob`'s code), read the way the facade reads it: `R ‖ P(v_f) ‖
-        // ownTag ‖ kv ‖ n`, `u` at 0 (a burn / refresh) or 16 (a transfer, after its salt)
-        let own_code = unhex(&rw["ownCode"]);
-        let own_parts = (!own_code.is_empty()).then(|| {
-            let d = &own_code[1..];
-            let t = tail(d).expect("the own blob's tail");
-            let u_at = if t.r_len == PKP { 0 } else { 16 };
-            (
-                d[u_at..u_at + PKP].to_vec(),
-                d[t.r_len..t.r_len + VP].to_vec(),
-                t.own_tag,
-            )
-        });
-        let own = own_parts.as_ref().map(|(pu, pvf, own_tag)| Own {
-            pu,
-            pvf,
-            own_tag: *own_tag,
-        });
+        let own_parts = own_of(&rw["ownCode"]);
+        let own = own_parts.as_ref().map(own_ref);
         let shield_in = rw["shieldIn"].as_u64().expect("window.shieldIn: a number");
         // T21 O5 (b) review (Fable F4, Codex 3): the handle builds `T` from the gated parts and decrypts it; no `T` from the request
         window = match h.open_debit(&Debit {
@@ -369,6 +410,229 @@ fn wallet(r: &Value) -> Value {
     }
     json!({"entries": out, "marks": marks, "window": window, "secretLoads": h.secret_loads(), "keygens": h.keygens(),
         "pqzKey": hex(&pk[..])})
+}
+
+/// A reader's keys out of its record as the matrix sent it to the registry, its signature verified.
+fn reader(v: &Value, reads: Reads) -> ReaderKeys {
+    let (key_data, sig) = (unhex(&v["keyData"]), unhex(&v["sig"]));
+    let (pqz_key, open_kem) = (unhex(&v["pqzKey"]), unhex(&v["openKem"]));
+    ReaderKeys::verified(&ReaderRecord {
+        ua: arr(&v["ua"]),
+        kind: HOLDER,
+        key_data: &key_data,
+        record: &ScopedKeyRecord {
+            scope: opt20(&v["scope"]).unwrap_or_default(),
+            chain_uid: arr(&v["chainUid"]),
+            version: num(&v["version"]),
+            pqz_key: &pqz_key,
+            pqz_pop_hash: arr(&v["popHash"]),
+            open_kem: &open_kem,
+            valid_until_block: num(&v["validUntilBlock"]),
+        },
+        sig: &sig,
+        members: &|_| None,
+        at: &|_, _| None,
+        accepted: None,
+        reads,
+    })
+    .expect("a verified record")
+}
+
+/// A debit's transaction parts, cut from its statement: what the token's `PqzTransferArgs` / `PqzBurnArgs` carry.
+fn parts(op: u8, stmt: &[u8]) -> Value {
+    let Ok(Stmt::Debit(d)) = pqz_ffi::stmt::parse(op, stmt) else {
+        panic!("a debit's statement");
+    };
+    let o = |v: Option<&[u8]>| hex(v.unwrap_or_default());
+    json!({"p": u64::from_be_bytes(d.header[H_P][24..].try_into().unwrap()), "salt": hex(&d.header[H_SALT][16..]),
+        "u": hex(d.u), "vTo": o(d.v_t), "vFrom": hex(d.v_f), "vAuditor": o(d.v_a), "uFrom": o(d.u_f)})
+}
+
+fn opening(o: &[u8]) -> Value {
+    json!({"mlkemCt": hex(&o[..op::MLKEM_CT]), "x25519Eph": hex(&o[op::MLKEM_CT..op::MLKEM_CT + 32]),
+        "sealedSeed": hex(&o[op::MLKEM_CT + 32..])})
+}
+
+fn sig(s: &UASig) -> Value {
+    json!(hex(&s.signature))
+}
+
+/// See the module: `entries` are the window `[terms.pLast, p)`.
+fn debit(r: &Value) -> Value {
+    let rec = Rec::of(r);
+    let w = rec.wallet();
+    let h = rec.handle(&w);
+    let key = w.ua_key(HOLDER, 0, 0).expect("the UA key");
+    let token: [u8; 20] = arr(&r["token"]);
+    let (reads, es) = (reads_of(r), entries_of(r));
+    let mut got = vec![];
+    for e in &es {
+        got.push(match e.settled() {
+            true => None,
+            false => match e.check(&h, token, reads).expect("a check that ran") {
+                Checked::Accepted(a, amount) => Some((a, amount)),
+                Checked::Skip(_) => panic!("entry {}: a skip, mark it first", e.index),
+            },
+        });
+    }
+    let window: Vec<WindowEntry> = es
+        .iter()
+        .zip(&got)
+        .map(|(e, a)| WindowEntry {
+            token,
+            index: e.index,
+            slot: e.slot,
+            code: e.code(),
+            accepted: a.as_ref().map(|(a, _)| a),
+        })
+        .collect();
+    let (t, own) = (&r["terms"], own_of(&r["ownCode"]));
+    let terms = DebitTerms {
+        chain_id: num(&t["chainId"]),
+        registry: arr(&t["registry"]),
+        send_counter: num(&t["sendCounter"]),
+        p_last: num(&t["pLast"]),
+        beneficiary_ua: [0; 32],
+        confidential_fee: num(&t["confidentialFee"]),
+        verifier_fee: num(&t["verifierFee"]),
+        valid_until_block: num(&t["validUntilBlock"]),
+        envelope_binding: [0; 32],
+    };
+    let d = Debit {
+        token,
+        last_debit: num(&t["lastDebit"]),
+        own: own.as_ref().map(own_ref),
+        window: &window,
+        shield_in: 0,
+    };
+    let amount = num(&r["amount"]);
+    let (b, action) = match r["op"].as_str().expect("op") {
+        "transfer" => {
+            let mode = match r["compact"].as_bool().expect("compact") {
+                true => Mode::Hash,
+                false => Mode::Bundle,
+            };
+            let to = reader(&r["to"], reads);
+            let aud = (!r["auditor"].is_null()).then(|| reader(&r["auditor"], reads));
+            let action = Action::Transfer {
+                to_ua: to.ua(),
+                amount,
+                mode,
+                auditor_ua: aud.as_ref().map(ReaderKeys::ua),
+            };
+            let b = h.prove_transfer(&d, &terms, &to, aud.as_ref(), amount, mode);
+            (b, action)
+        }
+        "burn" => {
+            let recipient = arr(&r["recipient"]);
+            let action = Action::Burn {
+                amount,
+                recipient,
+                unwrap: None,
+            };
+            (h.prove_burn(&d, &terms, amount, recipient, None), action)
+        }
+        "refresh" => (h.prove_refresh(&d, &terms), Action::Refresh),
+        x => panic!("unknown op {x}"),
+    };
+    let b = b.expect("the debit proved");
+    let shown = DebitShown {
+        token,
+        terms,
+        p: r["p"].as_u64().expect("p"),
+        shield_in: 0,
+        action,
+    };
+    let s = h.sign_debit(&b, &shown, &key).expect("the debit signed");
+    json!({"op": b.op(), "stmt": hex(b.stmt()), "proof": hex(b.proof()), "ownTag": hex(&b.own_tag()),
+        "sealedMemo": hex(b.memo().get(16..).unwrap_or_default()), "parts": parts(b.op(), b.stmt()),
+        "openings": b.openings().iter().map(|o| opening(o)).collect::<Vec<_>>(), "signature": sig(&s),
+        "accepted": got.iter().flatten().map(|(_, n)| *n).collect::<Vec<_>>()})
+}
+
+/// See the module: `entries` are `[rolled, rolled + n)`; every skip among them is marked.
+fn roll(r: &Value) -> Value {
+    let rec = Rec::of(r);
+    let w = rec.wallet();
+    let h = rec.handle(&w);
+    let key = w.ua_key(HOLDER, 0, 0).expect("the UA key");
+    let token: [u8; 20] = arr(&r["token"]);
+    let (reads, es) = (reads_of(r), entries_of(r));
+    let got: Vec<Option<Checked>> = es
+        .iter()
+        .map(|e| (!e.settled()).then(|| e.check(&h, token, reads).expect("a check that ran")))
+        .collect();
+    let skips: Vec<Skip> = got
+        .iter()
+        .filter_map(|c| match c {
+            Some(Checked::Skip(s)) => Some(s.clone()),
+            _ => None,
+        })
+        .collect();
+    let marks = h.marks(&skips).expect("the marks");
+    let entries: Vec<RollEntry> = es
+        .iter()
+        .zip(&got)
+        .map(|(e, c)| RollEntry {
+            index: e.index,
+            slot: e.slot,
+            code: e.code(),
+            outcome: c.as_ref(),
+        })
+        .collect();
+    let n = es.len() as u64;
+    let s = h.sign_roll_over(
+        &RollOver {
+            token,
+            token_slot0: arr(&r["slot0"]),
+            chain_id: num(&r["chainId"]),
+            roll_seq: num(&r["rollSeq"]),
+            rolled: num(&r["rolled"]),
+            n,
+            marks: &marks,
+            entries: &entries,
+            valid_until_block: num(&r["validUntilBlock"]),
+            reads,
+        },
+        &RollShown {
+            n,
+            mark_count: marks.len() as u64,
+            marks: &marks,
+        },
+        &key,
+    );
+    json!({"n": n, "skip": marks, "signature": sig(&s.expect("the rollover signed"))})
+}
+
+/// See the module: `request` is the facade's, of `command`; signed by the matrix, which holds the UA key's seed.
+fn plain(r: &Value) -> Value {
+    let rec = Rec::of(r);
+    let w = rec.wallet();
+    let token = rec.scope.expect("scope: the token");
+    let ok = AcceptTokenKeyExposure;
+    let k = w
+        .pqz_token_key_without_opening(0, 0, &rec.cu, &token, rec.version, ok)
+        .expect("the token's key");
+    let cmd = r["command"].as_str().expect("command");
+    let (slot0, slot2) = (arr(&r["slot0"]), arr(&r["slot2"]));
+    let mut q = r["request"].clone();
+    if cmd == "proveTransfer" {
+        let mode = Mode::Bundle; // the request's; direct, on an `OFFCHAIN` token
+        let vf = Verification::Offchain { verifier_fee: 0 };
+        q["envelopeBinding"] = json!(hex(&bind_mode(&[0; 32], mode, vf)));
+    }
+    let out = k
+        .call(cmd, &slot0, &slot2, q.to_string().as_bytes())
+        .expect("the debit proved");
+    let mut out: Value = serde_json::from_str(&out).expect("json");
+    let op = if cmd == "proveTransfer" { 1 } else { 2 };
+    out["parts"] = parts(op, &unhex(&out["stmt"]));
+    out
+}
+
+fn verify(r: &Value) -> Value {
+    let (stmt, proof) = (unhex(&r["stmt"]), unhex(&r["proof"]));
+    json!({"ok": pqz_ffi::pqzl::verify_fast(num(&r["op"]) as u8, &stmt, &proof) == Ok(true)})
 }
 
 fn audit(r: &Value) -> Value {
@@ -456,6 +720,10 @@ fn main() {
         "keys" => keys(&r),
         "credit" => credit(&r),
         "wallet" => wallet(&r),
+        "debit" => debit(&r),
+        "roll" => roll(&r),
+        "plain" => plain(&r),
+        "verify" => verify(&r),
         "audit" => audit(&r),
         c => json!({"error": format!("unknown cmd {c}")}),
     };

@@ -31,7 +31,7 @@ test("governance_bits.json: the regulated rows carry their kinds and holder rule
   const all = [8, 9, 10, 11, 12, 13];
   // round 3s (CTR-GOV-0024): 8 and 9 the token's lists, any holder; 28 `KYC` a capability on 8-13
   const want = {
-    5: [all, "contractOrMsig"],
+    5: [all, "any"], // CTR-GOV-0038
     6: [all, "contractOrMsig"],
     7: [all, "contractOrMsig"],
     8: [[8, 9], "any"],
@@ -48,8 +48,8 @@ test("governance_bits.json: the regulated rows carry their kinds and holder rule
     30: [[0, 2, 4, 8, 10, 12], "any"],
     31: [[1, 3, 5, 9, 11, 13], undefined],
     32: [[2, 3, 4, 5, 10, 11, 12, 13], "any"],
-    33: [[12, 13], "any"],
-    34: [[12, 13], "contractOrMsig"],
+    33: [[10, 11, 12, 13], "any"],
+    34: [[10, 11, 12, 13], "contractOrMsig"],
   };
   for (const row of v.bits) {
     const w = want[row.bit];
@@ -63,10 +63,10 @@ test("governance_bits.json: the regulated rows carry their kinds and holder rule
   // the setAuditor round (CTR-GOV-0031): bit 32 `AUDITOR` (a power of the confidential kinds, any holder), its four
   // sentences and the rule that selects them (`sentencesWhen`)
   // CTR-GOV-0035, CTR-GOV-0036: bits 33 `RELAY_FEE_MIN` (any holder) and 34 `TAX_ACCOUNT` (contract-only, an `msig` UA counts), kinds
-  // 12 and 13, the last rows; bit 23's sentence of those kinds names its confidential powers
+  // 10 to 13, the last rows; bit 23's sentence of those kinds names its confidential powers
   assert.equal(v.bits.at(-1).bit, 34, "bit 34 TAX_ACCOUNT is the last row (CTR-GOV-0036)");
   assert.deepEqual(Object.keys(v.bits[23].sentences), ["all", "confidential"]);
-  for (const k of ["kinds 12 and 13", "tax classes", "default tax account", "minAmt"])
+  for (const k of ["kinds 10 to 13", "tax classes", "default tax account", "minAmt"])
     assert.ok(v.bits[23].sentences.confidential.includes(k), k);
   assert.ok(v.sentences.msig.includes("34"), "bit 34's holder rule");
   assert.deepEqual(

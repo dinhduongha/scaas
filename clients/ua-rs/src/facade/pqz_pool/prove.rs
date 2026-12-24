@@ -11,13 +11,13 @@
 //!                  [step B: ‖ auditor's UA ‖ keccak256(openKem_R) ‖ keccak256(openKem_a)])   zero UA, empty keys where none
 //! seed_leg  = leg_seed(seed_out, recipient, pk_R)
 //! (u, v_R, v_a; r, e1, e2) = Enc([pk_R, (pk_a)], [w, (w)], seed_leg)
-//! openings  = Sealer::seal_leg(seed_out, role, credit, u_f = 0, v_f = 0)      an opening token's
+//! openings  = pqz_sealer::seal_leg(seed_out, role, credit, u_f = 0, v_f = 0)      an opening token's
 //! ```
 //!
 //! **Reuse.** One `seed_out` encrypts one amount: two amounts under one `(r, e1, e2)` publish their difference. A fresh
 //! salt makes the seed new. A step B has no fresh salt: its keys and versions are in the seed, its amount is not, so it takes
 //! a [`CheckedStepA`], the salt and the amount one record's `cw` fixes, and nothing else makes one (Task 14).
-//! On an opening token the process's one [`Sealer`] also refuses a second credit of a seed (`PqzSeedReused`, nothing
+//! On an opening token the process's one sealer ([`seal_leg`]) also refuses a second credit of a seed (`PqzSeedReused`, nothing
 //! returned) and answers an identical retry with the same openings; a token without openings has no such guard. The guard's
 //! credit holds both readers' opening keys, so every key is checked before the first seal: a refused key leaves no entry.
 //! A well-formed key that is not the reader's receives the leg seed, so the amount: **the caller authenticates both opening
@@ -40,23 +40,19 @@ use super::wire::{arr, field, lengths, pool_set, KEM_PK};
 use super::withdraw::CheckedStepA;
 use crate::facade::pqz::sender_amount;
 use crate::facade::pqz_pack::unpack;
+use crate::facade::pqz_sealer::seal_leg;
 use crate::wallet::{kem_pk_check, Error, Result};
-use pqz_ffi::opening::{leg_seed, Credit, Party, Role, SealError, Sealer};
+use pqz_ffi::opening::{leg_seed, Credit, Party, Role};
 use pqz_ffi::pqzl::{try_enc_win, Enc, PK_BYTES};
 use pqz_ffi::selftest::digits;
 use pqz_ffi::ProveError;
 use rand_core::{OsRng, RngCore};
 use serde_json::Value;
-use std::sync::{LazyLock, Mutex, MutexGuard};
 use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
 
 /// A caller's `salt` is a field of a build under feature `vectors` only (CLI-UAL-0025); elsewhere it is an unknown field.
 const CALLER_SALT: bool = cfg!(feature = "vectors");
-
-/// The process's one sealer (its caller rule: kept for the process's life, used for every opening built here). At its
-/// cap it refuses for good; it never forgets a seed.
-static SEALER: LazyLock<Mutex<Sealer>> = LazyLock::new(Mutex::default);
 
 /// The target's one randomness source: the OS generator (wasm32: the host's, through `getrandom`).
 fn source(b: &mut [u8]) -> core::result::Result<(), ()> {
@@ -352,12 +348,7 @@ impl Leased<'_> {
                 to: *parties.first().ok_or(Error::Argument)?,
                 auditor: parties.get(1).copied(),
             };
-            let mut sealer = sealer(&SEALER)?;
-            let mut open = |role| {
-                sealer
-                    .seal_leg(&seed_out, role, &c, &[0; PK_BYTES], &[0; 128])
-                    .map_err(seal_error)
-            };
+            let open = |role| seal_leg(&seed_out, role, &c, &[0; PK_BYTES], &[0; 128]);
             opening_to = Some(open(Role::Recipient)?);
             opening_auditor = c.auditor.map(|_| open(Role::Auditor)).transpose()?;
         }
@@ -407,22 +398,6 @@ pub(super) fn encrypt(pks: &[&[u8; PK_BYTES]], amount: u64, seed: &[u8; 32]) -> 
     try_enc_win(pks, None, &msgs, seed)
         .map_err(|_| Error::InternalFault)?
         .ok_or(Error::Argument)
-}
-
-/// The sealer, for one payout; `PqzSealerUnusable` when a panic left it locked (what it had recorded is not known).
-fn sealer(m: &Mutex<Sealer>) -> Result<MutexGuard<'_, Sealer>> {
-    m.lock().map_err(|_| Error::PqzSealerUnusable)
-}
-
-/// The sealer's refusal, once every reader's opening key passed [`kem_pk_check`].
-fn seal_error(e: SealError) -> Error {
-    match e {
-        SealError::SeedReused => Error::PqzSeedReused,
-        SealError::Full => Error::PqzSealerUnusable,
-        // the core did not run (its worker); and the refusal no input can cause here: the keys are good, the auditor is there
-        // and the seed gives this `u`
-        SealError::NodeFault | SealError::Refused => Error::InternalFault,
-    }
 }
 
 /// L0's prover's refusal: `Argument` for the inputs' (the statement, the witness), `Rng` for its native draw, which has a
@@ -592,19 +567,6 @@ mod tests {
         assert_eq!(fresh_salt(Some([7; 16])), want, "a given salt");
     }
 
-    /// The sealer's three refusals are three errors; its fault is a fault of this process.
-    #[test]
-    fn sealer_refusals_are_told_apart() {
-        for (e, want) in [
-            (SealError::SeedReused, "PqzSeedReused"),
-            (SealError::Full, "PqzSealerUnusable"),
-            (SealError::Refused, "InternalFault"),
-            (SealError::NodeFault, "InternalFault"),
-        ] {
-            assert_eq!(seal_error(e).code(), want, "{e:?}");
-        }
-    }
-
     /// L0's prover: the inputs' refusals, its draw's and the faults of this process.
     #[test]
     fn prover_errors_are_told_apart() {
@@ -618,20 +580,5 @@ mod tests {
         ] {
             assert_eq!(prove_error(e.clone()).code(), want, "{e:?}");
         }
-    }
-
-    /// A sealer left locked by a panic is its own error.
-    #[test]
-    fn a_poisoned_sealer_is_unusable() {
-        let m = Mutex::new(Sealer::new());
-        assert!(sealer(&m).is_ok(), "control");
-        let _ = std::thread::scope(|s| {
-            s.spawn(|| {
-                let _g = m.lock();
-                panic!("a panic under the lock");
-            })
-            .join()
-        });
-        assert_eq!(sealer(&m).err(), Some(Error::PqzSealerUnusable));
     }
 }

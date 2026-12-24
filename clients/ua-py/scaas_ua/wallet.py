@@ -2,7 +2,7 @@
 """The ua-rs wallet through libscaas_ua_c (clients/ua-c, the C ABI of ABI_VERSION) by ctypes (spec 2026-11-05-ua-rs-sign §9.2, plan T13d).
 
 The identity port (``scaas_ua``) stays this package's own code and the independent cross-check; signing, KEM, seal, vault,
-backup, link and the Zether and PQZ facades are the library's. At load the library's ``scaas_ua_abi_version()`` must be 8 and
+backup, link and the Zether and PQZ facades are the library's. At load the library's ``scaas_ua_abi_version()`` must be 9 and
 ``scaas_ua_features()`` a build this binding knows (``LibraryMismatch`` otherwise).
 
 Secrets: every buffer this module hands the library for a secret (mnemonic, passphrases, PRF secret, imported key, AEAD key,
@@ -21,7 +21,7 @@ from collections import namedtuple
 
 from . import UAError
 
-ABI_VERSION = 8
+ABI_VERSION = 9
 FEATURES = (
     "wallet",
     "pq",
@@ -228,7 +228,7 @@ _SIGNATURES = [
     ("pqz_pool_commands", st, [P, P]),
     ("wallet_pqz_pool_spend", st, [P, P, P]),
     ("pqz_pool_spend_free", None, [P]),
-    ("wallet_pqz_scoped_key", st, [P, u32, u32, P, P, P, u64, P]),
+    ("wallet_pqz_scoped_key", st, [P, u32, u32, P, u16, P, P, u64, P]),
     ("pqz_scoped_key_public", st, [P, P, P]),
     ("pqz_scoped_key_free", None, [P]),
     ("pqz_pool_call", st, [P, P, P, P, P]),
@@ -657,9 +657,9 @@ class Wallet(_Handle):
         with _hold(self) as (w,):
             return _new(PqzPoolSpend, _c("wallet_pqz_pool_spend"), w, _fixed(ua32, 32, "ua"))
 
-    def pqz_scoped_key(self, account, index, ua32, chain_uid32, token20=None, version=1):
-        """The PQZ key of an OFFCHAIN scope: the holder ``ua32`` on ``chain_uid32``, of ``token20`` or (None) shared by the
-        chain's tokens, at key ``version``: the auditor's key ``poolLinkRead`` takes."""
+    def pqz_scoped_key(self, account, index, ua32, kind, chain_uid32, token20=None, version=1):
+        """The PQZ key of an OFFCHAIN scope: the holder ``ua32`` of ``kind`` (an ``msig``'s is refused) on
+        ``chain_uid32``, of ``token20`` or (None) shared by the chain's tokens, at key ``version``: the auditor's key ``poolLinkRead`` takes."""
         with _hold(self) as (w,):
             return _new(
                 PqzScopedKey,
@@ -668,6 +668,7 @@ class Wallet(_Handle):
                 account,
                 index,
                 _fixed(ua32, 32, "ua"),
+                kind,
                 _fixed(chain_uid32, 32, "chainUid"),
                 None if token20 is None else _fixed(token20, 20, "token"),
                 version,

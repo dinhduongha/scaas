@@ -796,10 +796,12 @@ a mutant that derives the second as the first plus a public offset fails them).
 <a id="ZTX-0020"></a>**ZTX-0020 — One operation, one declared entry, one stored form, relayable.** Kinds 10 and 11
 declare `mtxConfidentialPayWithTax` in their ABI ([ARCH-POS-0029](../../decisions/ARCH-POS-0029.md)):
 
-- **Direct:** `(ZetherTaxPay t, bytes proof) returns (bytes32 entryRef)`; the caller pays its gas; statement `ZTX_V1_DIRECT`, binding 0. The proof alone authorizes (CTR-ZTH-0013): there is no `auth` and no buyer
+- **Direct:** `(ZetherTaxPay t, bytes32 auditorUA, uint8 auditorCheck, bytes proof) returns (bytes32 entryRef)` (the two
+  auditor fields of [ABS-0001](2026-12-24-auditor-by-sender.md#ABS-0001), 0 without the copies); the caller pays its gas; statement
+  `ZTX_V1_DIRECT`, binding 0 without the copies, else the digest of the two fields (ABS-0011). The proof alone authorizes (CTR-ZTH-0013): there is no `auth` and no buyer
   signature.
 - **Relayed, named:** the signed overload with the envelope first, as the built transfer entries have it. Its
-  typed struct is `UAZetherPayWithTax(bytes32 from,ZetherTaxPay args,bytes proof,uint256 batch,uint256
+  typed struct is `UAZetherPayWithTax(bytes32 from,ZetherTaxPay args,bytes32 auditorUA,uint8 auditorCheck,bytes proof,uint256 batch,uint256
   nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)` with the nested types of
   ZTX-0021, generated and pinned; the envelope signer authorizes the outer fee only, a fee of 0 too, and the
   statement carries `ZTX_V1_RELAYED` with that envelope's binding.

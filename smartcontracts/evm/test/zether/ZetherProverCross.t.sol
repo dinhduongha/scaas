@@ -10,7 +10,15 @@ import {ZetherLayer} from "../../src/zether/ZetherLayer.sol";
 import {IZetherToken} from "../../src/zether/IZetherToken.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
+import {IZetherTaxToken} from "../../src/zether/IZetherTaxToken.sol";
+import {ZetherTaxCli} from "./helpers/ZetherTaxFixture.sol";
 import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
+import {IGovernance} from "../../src/governance/IGovernance.sol";
+import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
+import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
+import {ZetherKeys} from "./helpers/ZetherKeys.sol";
+import {EnvKit} from "../helpers/EnvKit.sol";
+import {nid} from "../helpers/Ids.sol";
 
 /// @notice The Rust prover against real tokens (final review P3b m3): `zether-cli` through ffi builds the transfer, the
 ///         token's statement builder (`ZetherStatements`, the same `ZetherLib` code the token runs) returns the
@@ -24,6 +32,7 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
 
     uint256 internal constant B = 5000;
     uint256 internal constant PAYER_PK = 0x9A7E5;
+    uint256 internal constant X_B = 0xB0D1E5; // a listed auditor's key
     User[3] internal rs;
     uint256[3] internal amts = [uint256(1200), 0, 77];
     uint256 internal dFee; // the per-leg decoyFee of the request (owner 2026-10-20)
@@ -72,7 +81,13 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
         t.mtxRollOver(ZetherTypes.UA.unwrap(alice.ua), 1);
     }
 
-    /// @dev The prove request: alice's state, the fee to carol, the modes, `yAud` (null = left out), `extra` fields.
+    /// @dev The key the copy is under: the shared one, or the one named last (`_nameAuditor`).
+    function _yAud(NormalZetherToken t) private view returns (bytes memory) {
+        return audKey.length != 0 ? audKey : t.auditorKey();
+    }
+
+    /// @dev The prove request: alice's state, the fee to carol, the modes, `yAud` (null = left out) with the auditor it names,
+    ///      `extra` fields.
     function _req(NormalZetherToken t, string memory dm, string memory am, bool aud, string memory extra)
         internal
         view
@@ -105,7 +120,7 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
             ",",
             _q("auditorMode", am),
             ',"yAud":',
-            aud ? string.concat('"', vm.toString(t.auditorKey()), '"') : "null",
+            aud ? string.concat('"', vm.toString(_yAud(t)), '"', _auditorFields(true)) : "null",
             ',"includeWitness":true',
             extra,
             "}"
@@ -134,7 +149,14 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
         string memory out = _cli("proveTransferMulti", _req(t, dm, am, aud, string.concat(extra, _recipients())));
         ZetherTypes.TransferMode tm = _mode(out.readString(".mode"));
         assertEq(
-            stm.transferStatement(address(t), _zMulti(out.readBytes(".payload"), carol.ua), tm, 0),
+            stm.transferStatement(
+                address(t),
+                _zMulti(out.readBytes(".payload"), carol.ua),
+                tm,
+                _namedAud(_zMulti(out.readBytes(".payload"), carol.ua)),
+                0,
+                0
+            ),
             out.readBytes(".statement"),
             "statement bytes"
         );
@@ -172,7 +194,7 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
         string memory q = string.concat(
             _base(t), ',"sendCounter":0,"tableBits":18,"boundBits":24,', _q("entry", vm.toString(e))
         );
-        string memory ya = t.auditorKey().length == 0 ? "null" : string.concat('"', vm.toString(t.auditorKey()), '"');
+        string memory ya = _yAud(t).length == 0 ? "null" : string.concat('"', vm.toString(_yAud(t)), '"');
         if (tm == ZetherTypes.TransferMode.BUNDLE) {
             return _cli("recoverTransfer", string.concat(q, ',"yAud":', ya, "}"));
         }
@@ -236,7 +258,12 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
         );
         assertEq(
             stm.transferStatement(
-                address(t), _zMulti(out.readBytes(".payload"), carol.ua), ZetherTypes.TransferMode.HASH, binding
+                address(t),
+                _zMulti(out.readBytes(".payload"), carol.ua),
+                ZetherTypes.TransferMode.HASH,
+                _namedAud(_zMulti(out.readBytes(".payload"), carol.ua)),
+                0,
+                binding
             ),
             out.readBytes(".statement"),
             "relayed statement bytes"
@@ -251,6 +278,16 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
     }
 
     // ------------------------------------------------------------------ the prover's `namedCall` settles on the merged entries
+
+    /// @dev `auditorUA` and `auditorCheck` of a payment, 0 without the copy (ABS-0001).
+    function _auditorFields(bool aud) private view returns (string memory) {
+        return string.concat(
+            ",",
+            _q("auditorUA", vm.toString(aud ? audUA : bytes32(0))),
+            ',"auditorCheck":',
+            vm.toString(aud ? audCheck : 0)
+        );
+    }
 
     /// @dev The `UAEnvelope` fields of the next relayed op of `from` (the `data` filled by the caller).
     function _envMt(bytes32 from, NormalZetherToken t, uint32 mode, uint256 fee)
@@ -440,7 +477,7 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
             "proveTransferMulti",
             _req(t, "compact", "optional", false, string.concat(_uaBinding(t, m), ',"uaSigner":"ecdsa"', _recipients()))
         );
-        bytes memory ret = _settlePayer(t, _named(t, "UAZetherTransferCompact", m, out, ""));
+        bytes memory ret = _settlePayer(t, _named(t, "UAZetherTransferCompact", m, out, _auditorFields(false)));
         _settled(t, out, abi.decode(ret, (bytes32)), ZetherTypes.TransferMode.HASH);
     }
 
@@ -461,7 +498,8 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
                 )
             )
         );
-        bytes32 ref = abi.decode(_settlePayer(t, _named(t, "UAZetherTransferSingle", m, out, "")), (bytes32));
+        bytes32 ref =
+            abi.decode(_settlePayer(t, _named(t, "UAZetherTransferSingle", m, out, _auditorFields(true))), (bytes32));
         assertEq(ref, out.readBytes32(".entryRef"), "entryRef");
         assertEq(t.transferEntry(ref), out.readBytes(".record"), "single record");
         assertTrue(_holds(t, rs[0], 1200, false), "recipient pending");
@@ -514,7 +552,7 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
                 )
             )
         );
-        string memory q = _namedReq(t, "UAZetherTransferSingle", m, out, "");
+        string memory q = _namedReq(t, "UAZetherTransferSingle", m, out, _auditorFields(true));
         bytes32 d = _cli("namedCall", string.concat(q, "}")).readBytes32(".digest");
         string memory sig = _cli(
                 "uaSig",
@@ -569,11 +607,80 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
                 _cli("proveTransferMulti", _req(t, "bundle", am, aud, string.concat(",", _q("mode", forms[f]), legs)));
             assertEq(out.readString(".mode"), forms[f], "form");
             assertEq(
-                stm.transferStatement(address(t), _zMulti(out.readBytes(".payload"), carol.ua), _mode(forms[f]), 0),
+                stm.transferStatement(
+                    address(t),
+                    _zMulti(out.readBytes(".payload"), carol.ua),
+                    _mode(forms[f]),
+                    _namedAud(_zMulti(out.readBytes(".payload"), carol.ua)),
+                    0,
+                    0
+                ),
                 out.readBytes(".statement"),
                 string.concat("statement ", am, " ", forms[f])
             );
         }
+    }
+
+    /// ABS-0014 item 5, real proofs, on a token with a list and `X_B` its listed auditor beside the shared one: a direct
+    /// payment lands for the auditor and the flag it was proven for alone. Each change passes ABS-0001's checks, so the proof
+    /// refuses it. Two points of the two forms, the shared auditor and the listed one, the flags 0 and 1.
+    function test_direct_namedAuditor() public {
+        dMode = 0;
+        aMode = 2;
+        IFactoryToken.TokenConfig memory cfg = _cfg(true, uint256(1) << 40);
+        cfg.features |= uint256(1) << 32;
+        (cfg.admin, cfg.lockedFeatures) = (nid(address(this)), 0);
+        NormalZetherToken t = NormalZetherToken(
+            factory.createToken(IOpenFactory.TokenKind.NORMAL_ZETHER, 1, abi.encode(cfg), "direct-list")
+        );
+        bytes32 uid = EnvKit.codeUidOf(address(t));
+        IGovernance(address(t)).grantRole(32, nid(address(this)), uid);
+        t.enrolAuditorKey(ZetherKeys.pub(X_B, bls), _listPop(t, X_B), uid);
+        (, uint64 eta,) = t.listedAuditor(_uaOfKey(X_B));
+        vm.warp(eta);
+        _fund(t, alice, B);
+        t.mtxRollOver(ZetherTypes.UA.unwrap(alice.ua), 1);
+        bytes32 shared = audUA;
+        string memory one = string.concat(",", _q("yTo", vm.toString(rs[0].y)), ',"amount":1200');
+        uint256 snap = vm.snapshotState();
+        for (uint256 i; i < 4; ++i) {
+            _pick(t, i, uid);
+            bytes32 other = i & 1 == 0 ? _uaOfKey(X_B) : shared;
+            string memory out = _cli("proveTransfer", _req(t, "bundle", "optional", true, one));
+            IZetherToken.ZetherSingle memory s = _zSingle(out.readBytes(".payload"), carol.ua);
+            bytes memory proof = out.readBytes(".proof");
+            assertEq(
+                stm.transferStatementSingle(address(t), s, audUA, audCheck, 0), out.readBytes(".statement"), "single"
+            );
+            vm.expectRevert(IZetherToken.ProofRejected.selector);
+            t.mtxConfidentialTransferSingle(s, audUA, audCheck ^ 1, proof);
+            vm.expectRevert(IZetherToken.ProofRejected.selector);
+            t.mtxConfidentialTransferSingle(s, other, 0, proof);
+            (bool ok, bytes memory ret) = address(t).call(out.readBytes(".directCalldata"));
+            assertTrue(ok, "the untouched single call lands");
+            assertEq(t.auditorKeyOf(abi.decode(ret, (bytes32))), audKey, "the record");
+            vm.revertToState(snap);
+
+            _pick(t, i, uid); // the revert undid the test's own state too
+            out = _cli("proveTransferMulti", _req(t, "bundle", "optional", true, _recipients()));
+            IZetherToken.ZetherMulti memory m = _zMulti(out.readBytes(".payload"), carol.ua);
+            proof = out.readBytes(".proof");
+            vm.expectRevert(IZetherToken.ProofRejected.selector);
+            t.mtxConfidentialTransfer(m, audUA, audCheck ^ 1, proof);
+            vm.expectRevert(IZetherToken.ProofRejected.selector);
+            t.mtxConfidentialTransfer(m, other, 0, proof);
+            (ok, ret) = address(t).call(out.readBytes(".directCalldata"));
+            assertTrue(ok, "the untouched multi call lands");
+            _settled(t, out, abi.decode(ret, (bytes32)), ZetherTypes.TransferMode.BUNDLE);
+            vm.revertToState(snap);
+        }
+    }
+
+    /// @dev Case `i`: the auditor by its low bit, the flag by the next. The named auditor is `alice`'s now (the shared one needs
+    ///      no assignment), so the flags 0 and 1 both pass the checks.
+    function _pick(NormalZetherToken t, uint256 i, bytes32 uid) private {
+        _nameAuditor(i & 1 == 0 ? X_AUD : X_B, uint8(i >> 1));
+        if (i & 1 == 1) t.setUaAuditor(ZetherTypes.UA.unwrap(alice.ua), audUA, uid);
     }
 
     /// @dev The single format (BUNDLE/FULL): `transferStatementSingle`, the stored record.
@@ -584,7 +691,13 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
             _req(t, "bundle", "full", true, string.concat(",", _q("yTo", vm.toString(rs[0].y)), ',"amount":1200'))
         );
         assertEq(
-            stm.transferStatementSingle(address(t), _zSingle(out.readBytes(".payload"), carol.ua), 0),
+            stm.transferStatementSingle(
+                address(t),
+                _zSingle(out.readBytes(".payload"), carol.ua),
+                _namedAud(_zSingle(out.readBytes(".payload"), carol.ua)),
+                0,
+                0
+            ),
             out.readBytes(".statement"),
             "single statement bytes"
         );
@@ -602,3 +715,206 @@ abstract contract ZetherProverCrossSuite is ZetherFixture {
 }
 
 contract ZetherProverCrossBls12381Test is ZetherProverCrossSuite {}
+
+/// @notice The taxed payment through the production builder and readers (spec 2026-12-22-zether-taxed-payment.md §6): `proveTax`'s
+///         statement is the token's byte for byte, its call lands, and every reader finds its own part from views alone.
+abstract contract ZetherProverCrossTaxSuite is ZetherTaxCli {
+    using stdJson for string;
+
+    function setUp() public override {
+        vm.skip(bytes(vm.envOr("ZETHER_CLI", string(""))).length == 0);
+        super.setUp();
+    }
+
+    /// `p` built by `zether-cli` for `binding`: the statement, then the call.
+    function _cliPay(Pay memory p, uint256 bal, bytes32 binding)
+        internal
+        returns (IZetherTaxToken.ZetherTaxPay memory t, bytes memory proof, bytes memory record)
+    {
+        string memory out = _cli("proveTax", _request(p, bal, binding));
+        t = _built(p, out);
+        assertEq(_x().taxStatement(t, _namedAud(t), audCheck, binding), out.readBytes(".statement"), "statement bytes");
+        return (t, out.readBytes(".proof"), out.readBytes(".record"));
+    }
+
+    /// Every tax mode and fee form, direct, auditor on and out: one landing each.
+    function test_taxed_direct_everyForm() public {
+        uint256 snap = vm.snapshotState();
+        for (uint256 i; i < 6; ++i) {
+            if (i == 1) _class(1, 2, 80_000, 0, false, 0);
+            else if (i == 2) _class(1, 2, 80_000, 120_000, true, 0);
+            else if (i == 3) _class(1, 3, 0, 0, false, 5);
+            if (i == 2) _floors(0, 5);
+            else if (i == 4) _floors(5000, 0);
+            audOut = i == 5;
+            Pay memory p = i == 2 || i == 4 ? _payFee(1000, 100, 5) : _pay(1000, 100);
+            if (i == 1 || i == 4) p.ben = cId;
+            (IZetherTaxToken.ZetherTaxPay memory t, bytes memory proof, bytes memory r) = _cliPay(p, BAL, 0);
+            bytes32 ref = _x().mtxConfidentialPayWithTax(t, _namedAud(t), 0, proof);
+            assertEq(tok.transferEntry(ref), r, "the record");
+            _hold(BAL - 1100 - p.fee - (p.ben == 0 ? 0 : FEE), 1000, 100, p.fee);
+            vm.revertToState(snap);
+        }
+        audOut = false;
+    }
+
+    /// ABS-0014 item 5, a real proof: the taxed payment lands under the flag it was proven for alone.
+    function test_taxed_direct_namedAuditor() public {
+        audCheck = 1;
+        (IZetherTaxToken.ZetherTaxPay memory t, bytes memory proof, bytes memory r) = _cliPay(_pay(1000, 100), BAL, 0);
+        for (uint8 c; c < 3; c += 2) {
+            vm.expectRevert(IZetherToken.ProofRejected.selector);
+            _x().mtxConfidentialPayWithTax(t, audUA, c, proof);
+        }
+        assertEq(tok.transferEntry(_x().mtxConfidentialPayWithTax(t, audUA, 1, proof)), r, "the record");
+        audCheck = 0;
+    }
+
+    function test_taxed_relayed_named() public {
+        _public(tok, payer, 1000);
+        MetaTxLib.UAEnvelope memory e = _nEnv(0, 3);
+        (IZetherTaxToken.ZetherTaxPay memory t, bytes memory proof,) =
+            _cliPay(_pay(1000, 100), BAL, _uaBindingOf(tok, e));
+        bytes memory cd = _named(e, t, proof);
+        vm.prank(relayer);
+        (bool ok,) = address(tok).call(cd);
+        assertTrue(ok, "settles");
+        _hold(BAL - 1100, 1000, 100, 0);
+    }
+
+    // ------------------------------------------------------------------ the readers (ZTX-0023)
+
+    /// After a payment in class 1 with a hidden fee and both envelopes and one in class 2 with neither, each reader reaches its
+    /// objects from its key, the token's address and views alone; class 1 then changes and class 2 retires, and every read
+    /// gives the same.
+    function test_reads_recoverWithoutEvents() public {
+        _kemRecords();
+        _class(1, 1, 80_000, 0, false, 0);
+        _class(2, 3, 0, 0, false, 0);
+        _floors(5000, 0);
+        Pay memory p = _payFee(1000, 80, 5);
+        p.payId = bytes32(_kem(0, "payId"));
+        (p.env, p.version) = ([_env1680(1), _env1680(2)], [uint64(3), 4]);
+        (IZetherTaxToken.ZetherTaxPay memory t, bytes memory proof,) = _cliPay(p, BAL, 0);
+        _x().mtxConfidentialPayWithTax(t, _namedAud(t), 0, proof);
+        Pay memory q = _pay(300, 7);
+        q.class = 2;
+        (IZetherTaxToken.ZetherTaxPay memory u, bytes memory proof2,) = _cliPay(q, BAL - 1085, 0);
+        _x().mtxConfidentialPayWithTax(u, _namedAud(u), 0, proof2);
+        bytes32 first = _readAll(t);
+        _class(1, 1, 100_000, 0, false, 0);
+        _retire(2);
+        assertEq(_readAll(t), first, "no read depends on the words in force");
+        assertEq(_c().confTaxClass(1).terms.taxRateLo, 100_000, "the class view: the words in force");
+        assertEq(_c().confTaxClass(2).terms.mode, 3, "a retired class, by its id");
+    }
+
+    function _readAll(IZetherTaxToken.ZetherTaxPay memory t) internal returns (bytes32 h) {
+        h = keccak256(abi.encode(h, _credit(bob, 1, 1, "payee", "net", 1000), _credit(bob, 2, 2, "payee", "net", 300)));
+        h = keccak256(
+            abi.encode(h, _credit(taxU, 1, 1, "taxAccount", "tax", 80), _credit(taxU, 2, 2, "taxAccount", "tax", 7))
+        );
+        h = keccak256(abi.encode(h, _credit(dave, 1, 1, "feePayee", "relayFee", 5)));
+        _envelope(bob, 0, t.envelopePayee, 3);
+        _envelope(taxU, 1, t.envelopeTax, 4);
+        _sender();
+        _auditor();
+    }
+
+    /// Credit `seq` of `u`: the index, the record, the production reader.
+    function _credit(User memory u, uint64 seq, uint8 class, string memory who, string memory field, uint256 v)
+        internal
+        returns (bytes memory)
+    {
+        bytes32 ref = _x().taxedCreditAt(ZetherTypes.UA.unwrap(u.ua), seq);
+        string memory o = _cli("readTaxedCredit", _entryReq(u.x, ref, ""));
+        assertEq(o.readString(".receiver"), who);
+        assertEq(o.readString(string.concat(".", field)), vm.toString(v), "the amount of its own leg");
+        assertEq(o.readBytes32(".fromUA"), aId, "the buyer");
+        assertEq(o.readBytes32(".payee"), bId, "the seller");
+        assertEq(o.readBytes32(".taxAccount"), tId);
+        assertEq(o.readUint(".taxClass"), class);
+        assertEq(o.readBytes32(".entryRef"), ref);
+        assertEq(_ref(tok, alice, vm.parseUint(o.readString(".sendCounter"))), ref);
+        return bytes(o);
+    }
+
+    /// A reader's request for `ref`: its key, the token and what `taxedEntry` and `transferEntry` return.
+    function _entryReq(uint256 x, bytes32 ref, string memory more) internal view returns (string memory) {
+        IZetherTaxToken.TaxedEntry memory e = _x().taxedEntry(ref);
+        string memory s = string.concat(
+            string.concat('"taxedEntry":{', _w("fromUA", e.fromUA), ",", _u("sendCounter", e.sendCounter)),
+            string.concat(
+                ",", _u("taxClass", e.taxClass), ",", _f("feeLeg", e.feeLeg), ",", _f("auditorOn", e.auditorOn)
+            ),
+            string.concat(",", _f("envelopePayee", e.envelopePayee), ",", _f("envelopeTax", e.envelopeTax)),
+            string.concat(",", _w("payId", e.payId), "}")
+        );
+        return string.concat(
+            string.concat(_start(x), ",", _w("entryRef", ref), ",", s, ',"tableBits":18,"boundBits":24'),
+            string.concat(",", _b("record", tok.transferEntry(ref)), more, "}")
+        );
+    }
+
+    /// `u`'s envelope of the first payment opened with its KEM seed: the reference that was sealed.
+    function _envelope(User memory u, uint8 role, bytes memory sent, uint64 version) internal {
+        bytes32 ref = _x().taxedCreditAt(ZetherTypes.UA.unwrap(u.ua), 1);
+        (bytes memory env, uint64 v) = _x().payEnvelope(ref, role);
+        assertEq(env, sent, "the envelope sent");
+        assertEq(v, version);
+        string memory more = string.concat(
+            string.concat(',"role":', vm.toString(role), ",", _w("recipientUA", ZetherTypes.UA.unwrap(u.ua))),
+            string.concat(",", _u("kemVersion", v), ",", _b("kemSeed", _kem(role, "kemSeed")), ",", _b("envelope", env))
+        );
+        string memory o = _cli("openPayEnvelope", _entryReq(u.x, ref, more));
+        assertEq(o.readBytes(".reference.salt"), _kem(0, "salt"), "the sealed reference");
+        assertEq(o.readBytes(".reference.payNo"), _kem(0, "payNo"));
+    }
+
+    /// The buyer from its key alone: each of its counters, the record and the memo.
+    function _sender() internal {
+        uint256[3][2] memory v = [[uint256(1000), 80, 5], [uint256(300), 7, 0]];
+        for (uint256 i; i < tok.sendCounter(alice.ua); ++i) {
+            bytes32 ref = _ref(tok, alice, i);
+            string memory o = _cli(
+                "recoverTransfer",
+                string.concat(
+                    string.concat(_start(alice.x), ",", _u("sendCounter", i), ",", _b("entry", tok.transferEntry(ref))),
+                    string.concat(",", _b("memo", tok.transferMemo(ref)), ",", _b("yAud", tok.auditorKeyOf(ref)), "}")
+                )
+            );
+            assertEq(o.readBytes(".bundles"), tok.transferEntry(ref), "the record rebuilt from the key");
+            for (uint256 j; j < 3 - i; ++j) {
+                assertEq(o.readString(string.concat(".legs[", vm.toString(j), "].amount")), vm.toString(v[i][j]));
+            }
+        }
+    }
+
+    /// The auditor: each leg's copy of the first payment opens to its amount under the key of the entry's epoch.
+    function _auditor() internal view {
+        bytes32 ref = _ref(tok, alice, 0);
+        assertEq(tok.auditorKeyOf(ref), ver.g1MulBase(X_AUD));
+        uint256[3] memory v = [uint256(1000), 80, 5];
+        for (uint256 j; j < 3; ++j) {
+            (bytes memory ct,) = dis.transferCiphertext(address(tok), ref, j);
+            bytes memory c = new bytes(128);
+            bytes memory d = new bytes(128);
+            for (uint256 k; k < 128; ++k) {
+                (c[k], d[k]) = (ct[256 + k], ct[384 + k]);
+            }
+            assertEq(ver.g1Sub(c, ver.g1Mul(d, X_AUD)), ver.g1MulBase(v[j]), "the auditor's copy");
+        }
+    }
+}
+
+contract ZetherProverCrossTaxKind10Test is ZetherProverCrossTaxSuite {
+    function _isWrapped() internal pure override returns (bool) {
+        return false;
+    }
+}
+
+contract ZetherProverCrossTaxKind11Test is ZetherProverCrossTaxSuite {
+    function _isWrapped() internal pure override returns (bool) {
+        return true;
+    }
+}

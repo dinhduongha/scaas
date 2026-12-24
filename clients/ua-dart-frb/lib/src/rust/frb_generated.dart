@@ -897,6 +897,7 @@ abstract class ScaasUaApi extends BaseApi {
     required PlatformInt64 account,
     required PlatformInt64 index,
     required List<int> ua,
+    required PlatformInt64 kind,
     required List<int> chainUid,
     required List<int> token,
     required BigInt version,
@@ -7457,6 +7458,7 @@ class ScaasUaApiImpl extends ScaasUaApiImplPlatform implements ScaasUaApi {
     required PlatformInt64 account,
     required PlatformInt64 index,
     required List<int> ua,
+    required PlatformInt64 kind,
     required List<int> chainUid,
     required List<int> token,
     required BigInt version,
@@ -7472,6 +7474,7 @@ class ScaasUaApiImpl extends ScaasUaApiImplPlatform implements ScaasUaApi {
           sse_encode_i_64(account, serializer);
           sse_encode_i_64(index, serializer);
           sse_encode_list_prim_u_8_loose(ua, serializer);
+          sse_encode_i_64(kind, serializer);
           sse_encode_list_prim_u_8_loose(chainUid, serializer);
           sse_encode_list_prim_u_8_loose(token, serializer);
           sse_encode_u_64(version, serializer);
@@ -7488,7 +7491,7 @@ class ScaasUaApiImpl extends ScaasUaApiImplPlatform implements ScaasUaApi {
           decodeErrorData: sse_decode_ua_error,
         ),
         constMeta: kCrateApiWalletWalletPqzScopedKeyConstMeta,
-        argValues: [w, account, index, ua, chainUid, token, version],
+        argValues: [w, account, index, ua, kind, chainUid, token, version],
         apiImpl: this,
       ),
     );
@@ -7502,6 +7505,7 @@ class ScaasUaApiImpl extends ScaasUaApiImplPlatform implements ScaasUaApi {
           "account",
           "index",
           "ua",
+          "kind",
           "chainUid",
           "token",
           "version",

@@ -38,8 +38,10 @@ contract PqzPoolPublishOrderTest is PqzPoolFixture {
     /// -> 0x06644851…, runtime 0x8b3a5dee… -> 0xb7a8d017…; the pool task still moves no factory byte
     /// public wraps review A-1 (01f5530ea, owner 2026-12-21: the implementation read before `gasleft()`): init 0x06644851…
     /// -> 0x2cc347a7…, runtime 0xb7a8d017… -> 0xe97c9034…
-    bytes32 internal constant FACTORY_INIT = 0x2cc347a7e22d05a76c35d0133ace01d383416c5e15602598741ffb385f4b6d6d;
-    bytes32 internal constant FACTORY_RUNTIME = 0xe97c90340e83317ae6d05f5d92db649a9ffb54791e801f68898633e67ae3bf91;
+    /// the Zether taxed payment Z11 (ZTX-0025: `ChainEnvCode.MAX_DEPS` 5 -> 7): init 0x2cc347a7… -> 0xe1a11def…, runtime
+    /// 0xe97c9034… -> 0x9056781a…
+    bytes32 internal constant FACTORY_INIT = 0xe1a11defc0ced2c8d2ef8b90aadf0aa34bc9b15e75186e8acec7f2a82c4e6a0b;
+    bytes32 internal constant FACTORY_RUNTIME = 0x9056781a9b31540797c5d309db191f0f0e5b31984c10ffc50366a3a43df50b04;
 
     PqzPoolPrecompile internal pq;
     OpenFactory internal f;

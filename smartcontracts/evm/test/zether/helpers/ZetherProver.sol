@@ -319,7 +319,7 @@ contract ZetherProver {
         return bytes.concat(_m2(e.v, e.g, kv, ya, kt), e.v.g1MulBase(kt));
     }
 
-    function _lp(Env memory e, bytes memory s, uint256 j) internal pure returns (bytes memory) {
+    function _lp(Env memory e, bytes memory s, uint256 j) internal pure virtual returns (bytes memory) {
         return _slice(s, HEADER + 6 * e.p + 32 + 4 * j * e.p, e.p);
     }
 
@@ -491,8 +491,9 @@ contract ZetherProver {
             sc[1 + i] = av[i];
             sc[1 + n + i] = bv[i];
         }
-        bytes memory pts =
-            bytes.concat(_slice(e.gens, 0, e.p), _slice(e.gens, 2 * e.p, n * e.p), _slice(e.gens, 66 * e.p, n * e.p));
+        bytes memory pts = bytes.concat(
+            _slice(e.gens, 0, e.p), _slice(e.gens, 2 * e.p, n * e.p), _slice(e.gens, (2 + n) * e.p, n * e.p)
+        );
         return e.v.g1Msm(pts, sc);
     }
 
@@ -533,7 +534,7 @@ contract ZetherProver {
         uint256 yInv = _inv(q.y, e.r);
         uint256 yi = 1;
         for (uint256 i; i < q.n; ++i) {
-            _copy(s.H, i * p, e.v.g1Mul(_slice(e.gens, (66 + i) * p, p), yi), 0, p); // H'_i = [y^{-i}]H_i
+            _copy(s.H, i * p, e.v.g1Mul(_slice(e.gens, (2 + q.n + i) * p, p), yi), 0, p); // H'_i = [y^{-i}]H_i
             yi = mulmod(yi, yInv, e.r);
         }
         s.Q = e.v.g1Mul(_slice(e.gens, p, p), q.w);
@@ -581,7 +582,7 @@ contract ZetherProver {
 
     // ------------------------------------------------------------------ tiện ích
 
-    function _sp(Env memory e, bytes memory s, uint256 i) internal pure returns (bytes memory) {
+    function _sp(Env memory e, bytes memory s, uint256 i) internal pure virtual returns (bytes memory) {
         return _slice(s, HEADER + i * e.p, e.p);
     }
 

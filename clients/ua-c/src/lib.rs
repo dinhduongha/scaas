@@ -25,8 +25,9 @@ use ua::wallet as uw;
 
 /// Bumped on any breaking signature or layout change; compare with `scaas_ua_abi_version()`. 5 -> 6: ua-rs-sign T12. 6 -> 7:
 /// T26 A2-1, `current_json` after `accepted_json` in the container openers. 7 -> 8: ICP T1, `ScaasUaKind.lengths` holds
-/// `SCAAS_UA_KIND_LENGTHS_MAX` lengths (`icp-principal`, NET-ICP-0005: 1 to 29 bytes), not two.
-pub const SCAAS_UA_ABI_VERSION: u32 = 8;
+/// `SCAAS_UA_KIND_LENGTHS_MAX` lengths (`icp-principal`, NET-ICP-0005: 1 to 29 bytes), not two. 8 -> 9: `scaas_ua_wallet_pqz_scoped_key` takes
+/// the holder's `kind` after `ua32` (MOK-0014).
+pub const SCAAS_UA_ABI_VERSION: u32 = 9;
 
 // The shared library never holds the test-only entry points (feature `vectors` of scaas-ua: secrets through hooks, F-01).
 // The one exception is this crate's own test feature `vectors` (zether-pool L3 controller call 25d): the test runner's build
@@ -287,6 +288,11 @@ impl From<uw::Error> for Fail {
         };
         fail(status)
     }
+}
+/// The two backup calls that take no read of the registry (MOK-0005).
+fn backup_needs_reads() -> Fail {
+    let detail = "UAKindUnavailable: PQZ_BACKUP_NEEDS_READS";
+    Fail(SCAAS_UA_ERR_KIND_UNAVAILABLE, detail.into())
 }
 /// A failure whose detail is the status name.
 fn fail(status: ScaasUaStatus) -> Fail {
@@ -2261,7 +2267,7 @@ pub extern "C" fn scaas_ua_wallet_imported_ua_key(
 }
 
 /// A vault of label `manifest` (the manifest JSON), `native-import:<network>:<n>` (that imported key) or
-/// `pqz-held:<ua>:<version>:<pqzKeyHash>` (a PQZ key rebuilt by `scaas_ua_wallet_pqz_reconstruct`, its seed32) under
+/// `pqz-held:<ua>:<version>:<pqzKeyHash>` (a rebuilt PQZ key, its seed32) under
 /// `vault_passphrase` (the new-passphrase policy), as `scaas_ua_wallet_seal_vault`; SCAAS_UA_ERR_ARGUMENT for another label or a
 /// key the wallet does not hold. Each call makes a new vault (a size query too).
 #[no_mangle]
@@ -4156,8 +4162,9 @@ pub extern "C" fn scaas_ua_pqz_pool_spend_free(s: *mut ScaasUaPqzPoolSpend) {
     free(s)
 }
 
-/// The PQZ key of an OFFCHAIN scope (pqz-three-key): `account`, `index`, the holder `ua32`, the chain `chain_uid32`, `token20`
-/// (NULL: the scope every token of the chain shares) and the key `version`, from the wallet's seed.
+/// The PQZ key of an OFFCHAIN scope (pqz-three-key): `account`, `index`, the holder `ua32` and
+/// its kind `kind` (an `msig`'s is refused: its key is held, not derived, MOK-0014), the chain `chain_uid32`,
+/// `token20` (NULL: the scope every token of the chain shares) and the key `version`, from the wallet's seed.
 /// SCAAS_UA_ERR_WALLET_LOCKED while locked.
 #[no_mangle]
 pub extern "C" fn scaas_ua_wallet_pqz_scoped_key(
@@ -4165,6 +4172,7 @@ pub extern "C" fn scaas_ua_wallet_pqz_scoped_key(
     account: u32,
     index: u32,
     ua32: *const u8,
+    kind: u16,
     chain_uid32: *const u8,
     token20: *const u8,
     version: u64,
@@ -4185,6 +4193,7 @@ pub extern "C" fn scaas_ua_wallet_pqz_scoped_key(
                 account,
                 index,
                 ua: *arr(ua32)?,
+                kind,
                 chain_uid: *arr(chain_uid32)?,
                 token,
                 version,
@@ -4196,7 +4205,7 @@ pub extern "C" fn scaas_ua_wallet_pqz_scoped_key(
         };
         #[cfg(not(feature = "pqz"))]
         {
-            let _ = (w, account, index, ua32, chain_uid32, token20, version);
+            let _ = (w, account, index, ua32, kind, chain_uid32, token20, version);
             Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
         }
     })
@@ -4794,9 +4803,6 @@ pub extern "C" fn scaas_ua_pqz_open_leaf(
 // warning (`scaas_ua_pqz_seed_backup_warning`), never a refusal: `register` / `setPqzKey` build either way.
 // ---------------------------------------------------------------------------------------------------------------------------
 
-/// The containers JSON of `scaas_ua_wallet_pqz_reconstruct`: at most 1 MiB, an array of at most 16 share containers.
-#[cfg(feature = "pqz")]
-const PQZ_SHARES_JSON: usize = 1 << 20;
 /// The backups JSON of `scaas_ua_pqz_seed_backup_warning`: at most 4 MiB, an array of backup records.
 #[cfg(feature = "pqz")]
 const PQZ_BACKUPS_JSON: usize = 4 << 20;
@@ -4877,10 +4883,9 @@ pub extern "C" fn scaas_ua_pqz_seed_backup(
     })
 }
 
-/// A member's share container (`container_json`, opened by `kk` against `expect_json` with purpose "scaas/pqz-share/v1",
-/// `members_json`, `accepted_json` and `current_json` as `scaas_ua_wallet_restore_backup`) sealed again, the same share and
-/// header, to `to` (the member who rebuilds the key) and signed by `sender`: its container JSON into `out_json`. The share never
-/// leaves the library in the clear. SCAAS_UA_ERR_ARGUMENT for another purpose or a malformed share.
+/// Refused, SCAAS_UA_ERR_KIND_UNAVAILABLE, with nothing sealed: a share is sealed again only to a member that an agreed read of
+/// the group in force lists, with its KEM record checked, on a person's confirmation that names it (MOK-0005), and this call
+/// takes none of them. The entry that does is ua-rs's `Wallet::reseal_pqz_share`. The arguments are not read.
 #[no_mangle]
 #[allow(clippy::too_many_arguments)]
 pub extern "C" fn scaas_ua_pqz_share_reseal(
@@ -4895,49 +4900,26 @@ pub extern "C" fn scaas_ua_pqz_share_reseal(
     out_json: *mut c_char,
     out_len: *mut usize,
 ) -> ScaasUaStatus {
-    run(|| {
-        #[cfg(feature = "pqz")]
-        {
-            if out_len.is_null() {
-                return Err(argument("NULL"));
-            }
-            let (kk, c, to, sender) = (
-                handle(kk)?,
-                container(container_json)?,
-                recipient(handle(to)?)?,
-                ua_key(handle(sender)?)?,
-            );
-            let o = Opening::read(expect_json, members_json, accepted_json, current_json)?;
-            let r = o.with(|e, m, x, a| kk.0.reseal_pqz_share(&c, e, m, x, a, &to, sender))?;
-            write_str(out_json, out_len, &r.to_json())
-        }
-        #[cfg(not(feature = "pqz"))]
-        {
-            let _ = (
-                kk,
-                container_json,
-                expect_json,
-                members_json,
-                accepted_json,
-                current_json,
-                to,
-                sender,
-                out_json,
-                out_len,
-            );
-            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
-        }
-    })
+    let _ = (
+        kk,
+        container_json,
+        expect_json,
+        members_json,
+        accepted_json,
+        current_json,
+        to,
+        sender,
+        out_json,
+        out_len,
+    );
+    run(|| Err(backup_needs_reads()))
 }
 
-/// The PQZ key of an `msig` rebuilt from its k-of-n backup into `w`'s store: `containers_json` (a JSON array of at most 16
-/// share containers, 1 MiB) each opened by `kk` as `expect_json` says; every header must be (`msig_ua32`, `version`,
-/// `pqz_key_hash32` = the registered key's hash) with one k and n, the indices distinct, at least k of them, and the rebuilt
-/// seed32 must give a key of that hash; else SCAAS_UA_ERR_ARGUMENT and nothing is installed. The new key handle in `*out`
-/// (account and index u32::MAX; lock and free of `w` revoke it): its holder is the new operator. The key persists as an imported
-/// key does (owner 2026-11-06): listed in the manifest's `pqzHeld`, in `w`'s backup and link payloads, and in the vault of label
-/// `pqz-held:<msig ua>:<version>:<pqzKeyHash>` (`scaas_ua_wallet_seal_label_vault`); after unlock, open that vault and take it
-/// with `scaas_ua_wallet_pqz_held_key`. The new operator should rotate to a new key version soon (spec 3g).
+/// Refused, SCAAS_UA_ERR_KIND_UNAVAILABLE, with nothing installed: a key is rebuilt only for the record that an agreed read of
+/// the registry shows (MOK-0005), and this call takes the group, version and hash from its caller's word. The entries that do are
+/// ua-rs's `Wallet::reconstruct_pqz_seed` (the registry's own key) and `Wallet::rebuild_pqz_opening_key`. A key they rebuilt
+/// reaches this library in a backup, a link or its vault of label `pqz-held:<msig ua>:<version>:<pqzKeyHash>`
+/// (`scaas_ua_wallet_open_label_vault`, then `scaas_ua_wallet_pqz_held_key`). The arguments are not read.
 #[no_mangle]
 #[allow(clippy::too_many_arguments)]
 pub extern "C" fn scaas_ua_wallet_pqz_reconstruct(
@@ -4953,47 +4935,23 @@ pub extern "C" fn scaas_ua_wallet_pqz_reconstruct(
     pqz_key_hash32: *const u8,
     out: *mut *mut ScaasUaPqzKey,
 ) -> ScaasUaStatus {
-    run(|| {
-        #[cfg(feature = "pqz")]
-        {
-            if out.is_null() {
-                return Err(argument("NULL"));
-            }
-            let (w, kk) = (handle(w)?, handle(kk)?);
-            let (ua, kh) = (arr(msig_ua32)?, arr(pqz_key_hash32)?);
-            let cs = json_list(
-                containers_json,
-                PQZ_SHARES_JSON,
-                8,
-                uw::SealedContainer::from_json,
-            )?;
-            let o = Opening::read(expect_json, members_json, accepted_json, current_json)?;
-            let key = o.with(|e, m, x, a| {
-                w.0.reconstruct_pqz_seed(&kk.0, &cs, e, m, x, a, ua, version, kh)
-            })?;
-            give(out, ScaasUaPqzKey(key))
-        }
-        #[cfg(not(feature = "pqz"))]
-        {
-            let _ = (
-                w,
-                kk,
-                containers_json,
-                expect_json,
-                members_json,
-                accepted_json,
-                current_json,
-                msig_ua32,
-                version,
-                pqz_key_hash32,
-                out,
-            );
-            Err(fail(SCAAS_UA_ERR_KIND_UNAVAILABLE))
-        }
-    })
+    let _ = (
+        w,
+        kk,
+        containers_json,
+        expect_json,
+        members_json,
+        accepted_json,
+        current_json,
+        msig_ua32,
+        version,
+        pqz_key_hash32,
+        out,
+    );
+    run(|| Err(backup_needs_reads()))
 }
 
-/// The PQZ key `w` rebuilt (`scaas_ua_wallet_pqz_reconstruct`) or reopened from its `pqz-held:` vault, by its key hash
+/// The PQZ key `w` reopened from its `pqz-held:` vault, a backup or a link, by its key hash
 /// `pqz_key_hash32`: SCAAS_UA_ERR_ARGUMENT unless the manifest lists it and the wallet holds it (after unlock, open its vault
 /// first); SCAAS_UA_ERR_WALLET_LOCKED while locked. Account and index u32::MAX.
 #[no_mangle]
@@ -5108,8 +5066,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn abi_version_is_8() {
-        assert_eq!(scaas_ua_abi_version(), 8);
+    fn abi_version_is_9() {
+        assert_eq!(scaas_ua_abi_version(), 9);
     }
 
     /// Each bit against the build: ua-c's own forwarded features, and the Falcon bit against whether a Falcon key derives.
@@ -5201,8 +5159,12 @@ mod tests {
         let spend = made(|o| scaas_ua_wallet_pqz_pool_spend(w, ua.as_ptr(), o));
         let scoped = made(|o| {
             let u = ua.as_ptr();
-            scaas_ua_wallet_pqz_scoped_key(w, 0, 0, u, u, ptr::null(), 1, o)
+            scaas_ua_wallet_pqz_scoped_key(w, 0, 0, u, 0x0130, u, ptr::null(), 1, o)
         });
+        // MOK-0014: an `msig`'s key is held, never derived
+        let (u, mut o) = (ua.as_ptr(), ptr::null_mut());
+        let msig = scaas_ua_wallet_pqz_scoped_key(w, 0, 0, u, 0x0120, u, ptr::null(), 1, &mut o);
+        assert_eq!((msig, o.is_null()), (SCAAS_UA_ERR_ARGUMENT, true));
         let kem = made(|o| scaas_ua_wallet_payment_kem_key(w, ua.as_ptr(), 2, 1, o));
         let none: *mut u8 = ptr::without_provenance_mut(0x10);
         let all: [*mut u8; 7] = [

@@ -16,6 +16,7 @@ import {
     multiJson,
     burnJson,
     hexJson,
+    F_PAY,
     T_G1,
     T_SINGLE,
     T_LEG,
@@ -49,18 +50,24 @@ interface IZetherMergedT4 {
     function mtxConfidentialTransfer(
         MetaTxLib.UAEnvelope calldata e,
         IZetherToken.ZetherMulti calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata auth
     ) external returns (bytes32);
     function mtxConfidentialTransferCompact(
         MetaTxLib.UAEnvelope calldata e,
         IZetherToken.ZetherMulti calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata auth
     ) external returns (bytes32);
     function mtxConfidentialTransferSingle(
         MetaTxLib.UAEnvelope calldata e,
         IZetherToken.ZetherSingle calldata t,
+        bytes32 auditorUA,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata auth
     ) external returns (bytes32);
@@ -360,8 +367,15 @@ contract ZetherPairsTest is ZetherFixture {
         return string.concat('"from":', h(u.from), ",", op, ",", e);
     }
 
-    function _proofMsg(string memory args, bytes memory proof) internal pure returns (string memory) {
-        return string.concat('"args":', args, ',"proof":', hexJson(proof));
+    /// ABS-0001: the auditor and the check between `args` and `proof`.
+    function _payMsg(string memory args, bytes32 auditorUA, uint8 check, bytes memory proof)
+        internal
+        pure
+        returns (string memory)
+    {
+        return string.concat(
+            '"args":', args, ',"auditorUA":', h(auditorUA), ',"auditorCheck":', n(check), ',"proof":', hexJson(proof)
+        );
     }
 
     // ------------------------------------------------------------------ each proof-carrying merged entry
@@ -391,11 +405,11 @@ contract ZetherPairsTest is ZetherFixture {
             address(tok),
             u,
             "UAZetherTransferSingle",
-            '{"name":"args","type":"ZetherSingle"},{"name":"proof","type":"bytes"}',
+            string.concat('{"name":"args","type":"ZetherSingle"},', F_PAY),
             string.concat(",", T_G1, ",", T_SINGLE),
-            _proofMsg(singleJson(t), x.proof)
+            _payMsg(singleJson(t), _namedAud(t), 0, x.proof)
         );
-        return abi.encodeCall(IZetherMergedT4.mtxConfidentialTransferSingle, (u, t, x.proof, s));
+        return abi.encodeCall(IZetherMergedT4.mtxConfidentialTransferSingle, (u, t, _namedAud(t), 0, x.proof, s));
     }
 
     function _multi(bytes32 from, uint256 bal, bool compact, bytes32 binding) internal returns (bool, bytes memory) {
@@ -425,13 +439,13 @@ contract ZetherPairsTest is ZetherFixture {
             address(tok),
             u,
             compact ? "UAZetherTransferCompact" : "UAZetherTransfer",
-            '{"name":"args","type":"ZetherMulti"},{"name":"proof","type":"bytes"}',
+            string.concat('{"name":"args","type":"ZetherMulti"},', F_PAY),
             string.concat(",", T_G1, ",", T_LEG, ",", T_MULTI),
-            _proofMsg(multiJson(t), x.proof)
+            _payMsg(multiJson(t), _namedAud(t), 0, x.proof)
         );
         return compact
-            ? abi.encodeCall(IZetherMergedT4.mtxConfidentialTransferCompact, (u, t, x.proof, s))
-            : abi.encodeCall(IZetherMergedT4.mtxConfidentialTransfer, (u, t, x.proof, s));
+            ? abi.encodeCall(IZetherMergedT4.mtxConfidentialTransferCompact, (u, t, _namedAud(t), 0, x.proof, s))
+            : abi.encodeCall(IZetherMergedT4.mtxConfidentialTransfer, (u, t, _namedAud(t), 0, x.proof, s));
     }
 
     function _unshield(bytes32 from, uint256 bal, bytes32 binding) internal returns (bool, bytes memory) {
@@ -623,7 +637,10 @@ contract ZetherPairsTest is ZetherFixture {
 
     function _singleCall(uint256 bal, bytes32 binding) internal view returns (bytes memory) {
         Tx memory x = _proveTransfer(tok, alice, bob, 10, bal, _none(), binding);
-        return abi.encodeCall(IZetherToken.mtxConfidentialTransferSingle, (_zSingle(x.payload, _none()), x.proof));
+        return abi.encodeCall(
+            IZetherToken.mtxConfidentialTransferSingle,
+            (_zSingle(x.payload, _none()), _namedAud(_zSingle(x.payload, _none())), 0, x.proof)
+        );
     }
 
     /// The EIP-1776 alias (R3) keeps `SCAAS-ZETHER-ENVELOPE-V1`: a proof bound to the UA tag is refused there, the
@@ -782,12 +799,12 @@ contract ZetherPairsTest is ZetherFixture {
             address(tok),
             u,
             "UAZetherTransferSingle",
-            '{"name":"args","type":"ZetherSingle"},{"name":"proof","type":"bytes"}',
+            string.concat('{"name":"args","type":"ZetherSingle"},', F_PAY),
             string.concat(",", T_G1, ",", T_SINGLE),
-            _proofMsg(singleJson(t), x.proof)
+            _payMsg(singleJson(t), _namedAud(t), 0, x.proof)
         );
         vm.prank(ANY);
-        bytes32 ref = IZetherMergedT4(address(tok)).mtxConfidentialTransferSingle(u, t, x.proof, s);
+        bytes32 ref = IZetherMergedT4(address(tok)).mtxConfidentialTransferSingle(u, t, _namedAud(t), 0, x.proof, s);
         assertEq(tok.transferEntry(ref), _singleRecord(x.payload), "the record in state");
         IZetherToken.AccountState memory st = tok.accountState(bob.ua);
         assertEq(st.pendingC, abi.encode(t.cOut), "C_out in the receiver's pending");
@@ -907,7 +924,9 @@ contract ZetherPairsTest is ZetherFixture {
         // 0xaefc54bc before T4; group 3g T52: 0x66b526f6 -> 0xe65bc5f0 (`mtxRollOver(bytes32,uint256)` moved here from
         // `IConfidentialToken`, the same selector; the PQZ rollover takes a key version)
         // set-auditor A2 (CTR-ZTH-0095): 0xe65bc5f0 -> 0x5484dd2f (+ `setAuditorKey`, `auditorKeyOf`, `auditorState`)
-        assertEq(type(IZetherToken).interfaceId, bytes4(0x5484dd2f), "IZetherToken");
+        // ABS-0001 to ABS-0012 (the auditor list): 0x5484dd2f -> 0xa69afaea (the three payment entries with `auditorUA` and
+        // `auditorCheck`; + the six setters and the seven views)
+        assertEq(type(IZetherToken).interfaceId, bytes4(0xa69afaea), "IZetherToken");
         assertEq(type(IConfidentialToken).interfaceId, IConfidentialToken.mtxShield.selector, "IConfidentialToken");
         assertEq(
             type(IZetherWrappedToken).interfaceId, IZetherWrappedToken.mtxUnshieldUnwrap.selector, "IZetherWrappedToken"

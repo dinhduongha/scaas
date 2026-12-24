@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The amount of a debit's leg, checked by the holder of the debited key (CLI-SGN-0089; CTR-PQZ-0019). For a wallet that is shown a
-//! debit it did not build: an `msig`'s cosigner. A leg is op 1's one leg or leg `j` of op 7's `M`. The pool's step 1 is the only
-//! caller today; the ordinary op 1 and op 7 of an `msig` call it with their round.
+//! debit it did not build: an `msig`'s cosigner. A leg is op 1's one leg or leg `j` of op 7's `M`. Its
+//! callers are the pool's step 1 and [`super::cosign`]: an `msig`'s op 1 and op 7.
 //!
 //! The leg's randomness is derived again from `seed_enc` (the key's seed, the debit's location and salt), the digits are read
 //! from `v` less that encryption of zero, and the leg encrypted again must be `u` and `v` byte for byte. **The secret key is applied

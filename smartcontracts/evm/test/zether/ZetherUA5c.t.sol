@@ -86,8 +86,11 @@ contract ZetherUA5cTest is ZetherFixture {
         return abi.encodePacked(r, s, v);
     }
 
-    function _single(Tx memory t) internal pure returns (bytes memory) {
-        return abi.encodeCall(IZetherToken.mtxConfidentialTransferSingle, (_zSingle(t.payload, _none()), t.proof));
+    function _single(Tx memory t) internal view returns (bytes memory) {
+        return abi.encodeCall(
+            IZetherToken.mtxConfidentialTransferSingle,
+            (_zSingle(t.payload, _none()), _namedAud(_zSingle(t.payload, _none())), 0, t.proof)
+        );
     }
 
     // ------------------------------------------------------------------ (a) the UA envelope
@@ -125,7 +128,9 @@ contract ZetherUA5cTest is ZetherFixture {
         MetaTxLib.UAMetaTransaction memory m = _uam(bob, "");
         bytes32 b = tok.envelopeBinding(m);
         Tx memory t = _proveTransfer(tok, alice, carol, 100, 500, _none(), b);
-        bytes memory st = stm.transferStatementSingle(address(tok), _zSingle(t.payload, _none()), b);
+        bytes memory st = stm.transferStatementSingle(
+            address(tok), _zSingle(t.payload, _none()), _namedAud(_zSingle(t.payload, _none())), 0, b
+        );
         assertEq(_word(st, 160), keccak256("ZTX_V1_RELAYED"));
         assertEq(_word(st, 192), b);
         m.data = _single(t);
@@ -148,7 +153,9 @@ contract ZetherUA5cTest is ZetherFixture {
         vm.expectRevert(IZetherToken.ProofRejected.selector);
         tok.executeMetaTransaction(m, sig);
         vm.expectRevert(IZetherToken.ProofRejected.selector);
-        tok.mtxConfidentialTransferSingle(_zSingle(t.payload, _none()), t.proof);
+        tok.mtxConfidentialTransferSingle(
+            _zSingle(t.payload, _none()), _namedAud(_zSingle(t.payload, _none())), 0, t.proof
+        );
         u.data = _single(t);
         bytes memory au = _uaAuth(bob, u);
         vm.prank(relayer);
@@ -190,7 +197,9 @@ contract ZetherUA5cTest is ZetherFixture {
         vm.prank(relayer);
         vm.expectRevert(IZetherToken.ProofRejected.selector);
         tok.mtxExecute(u, UACall.auth(u.from, au));
-        tok.mtxConfidentialTransferSingle(_zSingle(t.payload, _none()), t.proof); // the same proof as a direct call
+        tok.mtxConfidentialTransferSingle(
+            _zSingle(t.payload, _none()), _namedAud(_zSingle(t.payload, _none())), 0, t.proof
+        ); // the same proof as a direct call
     }
 
     /// The multi-recipient forms and the unshield join the UA allowlist too (CTR-ZTH-0051); the unshield here pays a
@@ -203,7 +212,10 @@ contract ZetherUA5cTest is ZetherFixture {
         vs[0] = 50;
         Tx memory t =
             _proveMulti(tok, alice, to, vs, 500, _none(), ZetherTypes.TransferMode.BUNDLE, tok.envelopeBinding(m));
-        m.data = abi.encodeCall(IZetherToken.mtxConfidentialTransfer, (_zMulti(t.payload, _none()), t.proof));
+        m.data = abi.encodeCall(
+            IZetherToken.mtxConfidentialTransfer,
+            (_zMulti(t.payload, _none()), _namedAud(_zMulti(t.payload, _none())), 0, t.proof)
+        );
         bytes memory au = _uaAuth(bob, m);
         vm.prank(relayer);
         tok.mtxExecute(m, UACall.auth(m.from, au));

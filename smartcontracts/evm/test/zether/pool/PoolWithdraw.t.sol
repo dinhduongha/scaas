@@ -29,7 +29,8 @@ import {PoolWithdrawBase} from "./harness/PoolWithdrawFixture.t.sol";
 contract PoolWithdrawTest is PoolWithdrawBase {
     /// Row 0's whole call (`gasTotalUsed`; `PUBLIC`, a relayer fee, under `ALL`), measured. §10's estimate beside it:
     /// ≈ 3.26 M regular + ≈ 0.30 M state ≈ 3.56 M.
-    uint256 constant GAS_WITHDRAW = 3_352_806;
+    /// ABS-0001 to ABS-0012 (the token's dispatch and auditor checks with the auditor list): 3,352,806 -> 3,352,828.
+    uint256 constant GAS_WITHDRAW = 3_352_828;
     /// a refused withdraw's whole call before the verify, measured (the calldata alone is ≈ 3.4 KB)
     uint256 constant CHEAP = 200_000;
     uint256 constant R = ZetherPoolTypes.R;

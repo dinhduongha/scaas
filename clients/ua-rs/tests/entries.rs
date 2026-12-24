@@ -331,8 +331,16 @@ fn vector_pairs(kind: &str) -> usize {
         let Some(d) = o["domains"].get(kind) else {
             continue;
         };
-        // no entry of their own: `PqzAuth` (attached by the PQZ facade), `AuditorConsent` (set-auditor, relayed beside the op)
-        if matches!(name.as_str(), "PqzAuth" | "PqzTaxAuth" | "AuditorConsent") {
+        // no entry of their own: `PqzAuth`, `PqzTaxAuth` (attached by the PQZ facade), `AuditorConsent` (set-auditor, relayed beside
+        // the op), `ZetherPoolPayWithTaxCtx` (ZPX-0003, a proof's context)
+        if matches!(
+            name.as_str(),
+            "PqzAuth"
+                | "PqzTaxAuth"
+                | "AuditorConsent"
+                | "AuditorListConsent"
+                | "ZetherPoolPayWithTaxCtx"
+        ) {
             assert!(
                 d.get("calldata").is_none(),
                 "{name} has no entry of its own"
@@ -673,8 +681,9 @@ fn entries_zether() {
     assert_eq!(
         vector_pairs("zether"),
         // zether-pool L2 Task 17 (ZAP-0084): 28 -> 29, `ZetherPoolDepositPublic`; Task 18: 29 -> 30, `ZetherPoolDepositHidden`;
-        // Task 20: 30 -> 31, `ZetherPoolRagequit`; Task 23: 31 -> 32, `ZetherPoolAspRoot`
-        32,
+        // Task 20: 30 -> 31, `ZetherPoolRagequit`; Task 23: 31 -> 32, `ZetherPoolAspRoot`; zether-tax Z13: 32 -> 33,
+        // `UAZetherPayWithTax`
+        33,
         "every zether pair of typed_ops.json"
     );
     canon_unbound("zether");
@@ -896,8 +905,9 @@ fn entries_router() {
     assert_eq!(
         vector_pairs("gov_router"),
         // set-auditor (CTR-GOV-0031): 60 -> 62, `UASetAuditorKey`, `UASetAuditorUA`; CTR-GOV-0033 Change: 62 -> 63, `UACancelNonceFor`;
-        // CTR-GOV-0034: 63 -> 65, `UAPqzPoolExclude`, `UAZetherPoolExclude`; pqz-tax C7: 65 -> 71, the six ops of the confidential tax configuration
-        71,
+        // CTR-GOV-0034: 63 -> 65, `UAPqzPoolExclude`, `UAZetherPoolExclude`; pqz-tax C7: 65 -> 71, the six ops of the confidential tax configuration;
+        // ABS-0003 to ABS-0006: 71 -> 77, the six ops of the auditor list
+        77,
         "every GovernanceRouter pair of typed_ops.json"
     );
     canon_unbound("gov_router");
@@ -1258,7 +1268,7 @@ fn registry_rows_equal_the_node() {
     assert_eq!(sel("storePqzPop"), "9f7be2a3");
 }
 
-/// The unsigned withdraws are the node's `PLAIN` rows of those two entries on the Zether kinds, both ways, and their selectors
+/// The unsigned withdraws are the node's `PLAIN` rows of those entries on the Zether kinds, both ways, and their selectors
 /// the contract's own (`selector_audit`).
 #[test]
 fn unsigned_rows_equal_the_node() {
@@ -1277,11 +1287,16 @@ fn unsigned_rows_equal_the_node() {
         .map(|r| (r.entry.to_string(), r.fields.to_string()))
         .collect();
     assert_eq!(ours, theirs, "both ways");
-    let audit = load("smartcontracts/evm/test/vectors/selector_audit/NormalZetherToken.json");
-    let audit = audit.to_string();
+    let audit = |c: &str| {
+        load(&format!("smartcontracts/evm/test/vectors/selector_audit/{c}.json")).to_string()
+    };
+    let (plain, regulated) = (audit("NormalZetherToken"), audit("NormalZetherRegulatedToken"));
     for r in unsigned_rows() {
         let sig = r.signature().unwrap();
-        assert!(audit.contains(&sig), "{}: {sig}", r.entry);
+        assert!(regulated.contains(&sig), "{}: {sig}", r.entry);
+        // ZPX-0010: the taxed payment is of the regulated kinds alone
+        let taxed = r.entry == "mtxPoolPayWithTax";
+        assert_eq!(plain.contains(&sig), !taxed, "{}: {sig}", r.entry);
     }
 }
 

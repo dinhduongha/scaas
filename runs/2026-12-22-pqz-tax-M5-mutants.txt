@@ -1,0 +1,7 @@
+# M5 mutants at commit 6da4ad055 (name | outcome | test)
+rolled-without-its-own-check | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k roll_proposed_from_own_outcomes
+current-auditor-for-every-entry | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k auditor_of_the_entry
+auditor-read-at-the-head | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k auditor_of_the_entry
+proposal-of-a-member-not-listed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k cosigner_recomputes_entries_hash
+entries-hash-of-the-proposal | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k cosigner_recomputes_entries_hash
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

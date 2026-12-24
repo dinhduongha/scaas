@@ -109,10 +109,10 @@ fn entry(rows: &Value, k: &ZetherKey, e: &Value) -> Value {
     v
 }
 
-/// The words of an entry's auditor key (CTR-ZTH-0095): `modes`, the entry's `entryAuditorEpoch` word, the key words of its
+/// The words of an entry's auditor key (CTR-ZTH-0095): `modes`, the entry's two auditor words (ABS-0008), the key words of its
 /// epoch (the main token's only epoch, 0: the current key).
 fn aud_words(rows: &Value, e: &Value) -> Value {
-    json!({"modes": rows["modes"], "entryAuditorEpoch": e["entryAuditorEpoch"], "auditorKeyWords": rows["auditorKeyWords"]})
+    json!({"modes": rows["modes"], "entryAuditorMeta": e["entryAuditorMeta"], "entryAuditorUA": e["entryAuditorUA"], "auditorKeyWords": rows["auditorKeyWords"]})
 }
 
 fn row<'a>(rows: &'a Value, name: &str) -> &'a Value {
@@ -315,7 +315,8 @@ fn debits_over_the_words_verify() {
     let y_bob = hw(&bob.y());
     let v = with(
         acct(&rows, &alice, row(&rows, "alice")),
-        json!({"validUntilBlock": 1000, "yAud": rows["auditorY"]}),
+        json!({"validUntilBlock": 1000, "yAud": rows["auditorY"], "auditorUA": hw(&handle(&w, "auditor").ua()),
+            "auditorCheck": 0}),
     );
     let seq = row(&rows, "alice")["view"]["accSeq"].as_u64().unwrap();
     let bx = |b: u64| cache_box(&alice, &rows, b, seq);
@@ -378,7 +379,9 @@ fn debits_over_the_words_verify() {
         v,
         json!({"amount": 5, "recipient": "0x00000000000000000000000000000000000b0c00", "cacheBox": bx(843)}),
     );
-    b.as_object_mut().unwrap().remove("yAud");
+    for f in ["yAud", "auditorUA", "auditorCheck"] {
+        b.as_object_mut().unwrap().remove(f);
+    }
     assert!(verified(
         "verifyBurn",
         &call(&alice, "proveBurn", &b).unwrap()
@@ -626,7 +629,7 @@ fn auditor_handles_read_their_own_epoch_only() {
                         entry(&rows, k, e),
                         json!({"token": ep["token"], "kind": "auditor", "index": j}),
                     ),
-                    json!({"modes": ep["modes"], "entryAuditorEpoch": e["entryAuditorEpoch"], "auditorKeyWords": keys(epoch)}),
+                    json!({"modes": ep["modes"], "entryAuditorMeta": e["entryAuditorMeta"], "entryAuditorUA": e["entryAuditorUA"], "auditorKeyWords": keys(epoch)}),
                 )
             };
             let o = call(mine, "openDisclosure", &v(mine)).unwrap();
@@ -646,4 +649,20 @@ fn auditor_handles_read_their_own_epoch_only() {
         }
     }
     assert_eq!(opened, [1, 3]);
+    // ABS-0008: a listed auditor's entries, its key at its list entry, for its handle alone and not the shared one's
+    for e in ep["listed"].as_array().unwrap() {
+        let v = |k: &ZetherKey| {
+            with(
+                with(
+                    entry(&rows, k, e),
+                    json!({"token": ep["token"], "kind": "auditor", "index": 0}),
+                ),
+                json!({"modes": ep["modes"], "entryAuditorMeta": e["entryAuditorMeta"],
+                    "entryAuditorUA": e["entryAuditorUA"], "auditorKeyWords": ep["auditorKeyWordsListed"]}),
+            )
+        };
+        let o = call(&old, "openDisclosure", &v(&old)).unwrap();
+        assert_eq!(o["amount"], e["amounts"][0].as_u64().unwrap().to_string());
+        refused("the shared auditor", &new, "openDisclosure", &v(&new));
+    }
 }

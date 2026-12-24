@@ -15,6 +15,11 @@ import {UACall} from "../../ua/UACall.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
 import {PoolExcludeBase} from "./harness/PoolExcludeFixture.t.sol";
 import {PoolHiddenBase} from "./harness/PoolHiddenFixture.t.sol";
+import {PoolTaxEntryBase} from "./harness/PoolTaxEntryFixture.t.sol";
+import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
+import {IZetherPoolTax} from "../../../src/zether/pool/IZetherPoolTax.sol";
+import {IZetherPoolVerifier} from "../../../src/zether/pool/IZetherPoolVerifier.sol";
+import {ZetherPoolLib} from "../../../src/zether/pool/ZetherPoolLib.sol";
 
 /// @notice The pool's declared surface, per kind (ZAP-0066, ZAP-0084): the table of every entry and view of §5 and
 ///         ZAP-0066 with the kinds that carry it, read both ways against each face's ABI.
@@ -55,8 +60,8 @@ abstract contract PoolSurface {
     }
 
     /// Kinds 10 and 11 only.
-    function _regOnly() internal pure returns (string[2] memory) {
-        return ["poolExclude", "poolAssocRoots"];
+    function _regOnly() internal pure returns (string[5] memory) {
+        return ["poolExclude", "poolAssocRoots", "mtxPoolPayWithTax", "poolTaxedSpends", "poolTaxed"];
     }
 
     /// Whether `name` is in the table for a face (`regulated`: kinds 10, 11).
@@ -66,7 +71,7 @@ abstract contract PoolSurface {
         for (uint256 i; i < c.length; ++i) {
             if (bytes(c[i]).length != 0 && keccak256(bytes(c[i])) == h) return true;
         }
-        string[2] memory r = _regOnly();
+        string[5] memory r = _regOnly();
         for (uint256 i; i < r.length && regulated; ++i) {
             if (keccak256(bytes(r[i])) == h) return true;
         }
@@ -376,5 +381,84 @@ contract PoolViewsRecoveryTest is PoolHiddenBase {
             }
             assertEq(IZetherPool(r.t).poolLeaves(0, 100).length, IZetherPool(r.t).poolNextIndex(), "every leaf");
         }
+    }
+}
+
+/// @notice ZPX-0012: the two pages side by side over spends of the four kinds. The withdraw and the ragequit land with the
+///         pool set's `verify` answered by a mock (their proofs are other scenarios'), the hidden withdraw and the taxed
+///         payments with their own proofs. UNAUDITED.
+contract PoolTaxedPageTest is PoolTaxEntryBase {
+    function setUp() public {
+        _taxScenario();
+        _kemRecords();
+    }
+
+    /// Kind 1: `V - 10` to a public account, fee 0.
+    function _publicWithdraw(bytes32 nf) internal {
+        ZetherPoolTypes.ZetherPoolWithdraw memory w;
+        (, w.chainUid) = _separator(t10);
+        (bytes32[30] memory roots, uint64 seq) = IZetherPool(t10).poolRoots();
+        (w.root, w.nullifier, w.changeLeaf) = (roots[(seq - 1) % 30], nf, bytes32(uint256(0xC1)));
+        (w.leg, w.recipient) = (ZetherPoolTypes.LEG_PUBLIC, MetaTxLib.pad(address(0xB0B0)));
+        (w.amount, w.validUntilBlock) = (V - 10, VUB);
+        ZetherPoolTypes.ZetherPoolDelivery memory none;
+        ZetherPoolTypes.ZetherPoolAuditorLink memory nolink;
+        IZetherPool(t10).mtxPoolWithdraw(w, none, nolink, hex"01");
+    }
+
+    /// Kind 2: the depositor's label 0.
+    function _ragequit(bytes32 nf) internal {
+        bytes32 label = _labelOf(t10, 0);
+        (bytes32 sep, bytes32 uid) = _separator(t10);
+        (bytes32 sh,) = th.ragequitStatement(ZetherPoolLib.Typed(sep, uid), label, 0, V, nf, VUB);
+        (uint8 v, bytes32 r, bytes32 s) =
+            vm.sign(DK, reg.uaAuthDigest(dep, ZetherPoolTypes.PURPOSE_ZETHER_POOL, th.ragequitSigned(sep, sh, hex"01")));
+        IUARegistry.UASig memory auth;
+        auth.signature = abi.encodePacked(r, s, v);
+        IZetherPool(t10).mtxPoolRagequit(label, 0, V, nf, VUB, hex"01", auth);
+    }
+
+    /// `poolTaxedSpends` answers at `poolSpends`'s own positions, an element of a spend of another kind empty; `poolTaxed` is
+    /// one element of it; `n = 101` is `PageTooLarge(101)`.
+    function test_mixedPage_kinds1to4() public {
+        TCall memory a = _ready("t1");
+        _pay(a);
+        bytes memory verify = abi.encodeWithSelector(IZetherPoolVerifier.verify.selector);
+        vm.mockCall(_set(SET_OK), verify, "");
+        _publicWithdraw(bytes32(uint256(0xF1)));
+        _ragequit(bytes32(uint256(0xF2)));
+        vm.clearMockedCalls();
+        _kemRecords();
+        _send(_plain());
+        TCall memory b = _ready("t1_c_both");
+        _pay(b);
+        IZetherPoolTax p = IZetherPoolTax(t10);
+        (ZetherPoolTypes.ZetherPoolSpendRecord[] memory s, uint64 n) = IZetherPool(t10).poolSpends(0, 100);
+        (ZetherPoolTypes.ZetherPoolTaxedSpend[] memory x, uint64 m) = p.poolTaxedSpends(0, 100);
+        assertEq(n, 5);
+        assertEq(m, 5);
+        assertEq(x.length, 5, "one position each");
+        uint8[5] memory kinds = [4, 1, 2, 3, 4];
+        ZetherPoolTypes.ZetherPoolTaxedSpend memory none;
+        ZetherPoolTypes.ZetherPoolCreditRecord memory noCredit;
+        for (uint256 i; i < 5; ++i) {
+            bytes memory cr = abi.encode(s[i].credit);
+            assertEq(keccak256(cr) == keccak256(abi.encode(noCredit)), kinds[i] != 3, "a credit of kind 3 alone");
+            assertEq(cr, abi.encode(IZetherPool(t10).poolCredit(s[i].nullifier)), "the keyed credit");
+            assertEq(s[i].record.kind, kinds[i], "the order of the landings");
+            assertEq(abi.encode(x[i]), abi.encode(p.poolTaxed(s[i].nullifier)), "the keyed element");
+            if (kinds[i] != 4) assertEq(abi.encode(x[i]), abi.encode(none), "empty where the spend is not taxed");
+            else assertEq(x[i].tax.taxClass, 1);
+        }
+        assertEq(s[0].nullifier, a.p.nullifier);
+        assertEq(s[4].nullifier, b.p.nullifier);
+        assertEq(x[4].creditRecord.length, 3 * 640);
+        (x,) = p.poolTaxedSpends(4, 100);
+        assertEq(x.length, 1, "a page from 4");
+        assertEq(abi.encode(x[0]), abi.encode(p.poolTaxed(b.p.nullifier)));
+        (x,) = p.poolTaxedSpends(5, 100);
+        assertEq(x.length, 0, "past the end");
+        vm.expectRevert(abi.encodeWithSelector(IOpenFactory.PageTooLarge.selector, uint256(101)));
+        p.poolTaxedSpends(0, 101);
     }
 }

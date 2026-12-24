@@ -1,0 +1,12 @@
+# 5 mutants at commit 8e0ac902d (name | outcome | test)
+slot0-offchain-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_token_key_without_the_opening
+slot0-own-key-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_token_key_without_the_opening
+slot0-no-opening-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_token_key_without_the_opening
+slot2-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_token_key_without_the_opening
+another-tokens-debit | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_token_key_without_the_opening
+another-chains-debit | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_token_key_without_the_opening
+any-command | survived | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_token_key_without_the_opening
+7 mutants, 6 killed, 1 survived (0 killed elsewhere), 0 not loaded
+# 5 mutants at commit ec4406d43 (name | outcome | test)
+any-command | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::a_token_key_without_the_opening
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

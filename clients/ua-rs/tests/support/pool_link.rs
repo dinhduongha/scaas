@@ -43,6 +43,7 @@ pub fn auditor(w: &Wallet, ua: Word, version: u64) -> PqzKeyHandle {
         account: 0,
         index: 0,
         ua,
+        kind: 0x0130,
         chain_uid: UID,
         token: None,
         version,

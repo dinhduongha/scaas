@@ -234,20 +234,19 @@ func TestPqzPoolTypedRows(t *testing.T) {
 	for _, r := range rows(ty["typehashes"]) {
 		th[r["name"].(string)] = r["typehash"]
 	}
-	built := 0
+	built, tax := 0, 0
 	for _, r := range rows(ty["ctx"]) {
 		q := obj{"struct": r["struct"], "domain": rows(ty["signed"])[0]["domain"], "message": r["value"]}
-		// the taxed step B (PPX-0041): its rows are clientkeys'; ua-rs has no builder yet and refuses the name (its pqz_pool_typed.rs)
+		// the taxed step B (PPX-0041): counted apart, a set has rows of it for the forms it admits
 		if r["struct"] == "PqzPoolPayWithTax" {
-			st, _ := f.free("poolTypedData", q)
-			eq(t, r["struct"], st, "Argument")
-			continue
+			tax++
+		} else {
+			built++
 		}
-		built++
 		a := f.freeOk("poolTypedData", q)
 		eq(t, r["struct"], []any{a["structHash"], a["typehash"]}, []any{r["ctx"], th[r["struct"].(string)]})
 	}
-	eq(t, "ctx rows", []int{built, len(th)}, []int{62, 12})
+	eq(t, "ctx rows", []any{built, tax >= 10, len(th)}, []any{62, true, 12})
 	for _, r := range rows(s["custody"]) {
 		a := f.freeOk("poolTypedCustody", r["value"])
 		eq(t, r["name"], []any{a["digest"], a["structHash"]}, []any{r["digest"], r["hashStruct"]})
@@ -527,9 +526,11 @@ func TestPqzPoolKeyHandlesInTheirSlots(t *testing.T) {
 	st, body := f.door("keyed", merge(q, obj{"ua": ua}), f.vspend(ua))
 	f.ok("keyed", st, body)
 	token := [20]byte(b(tok["address"]))
-	aud := must(f.wal.PqzScopedKey(0, 0, b32(ua), b32(fx["chainUid"]), &token, 2))
+	aud := must(f.wal.PqzScopedKey(0, 0, b32(ua), 0x0130, b32(fx["chainUid"]), &token, 2))
 	t.Cleanup(aud.Close)
 	eq(t, "the scope's own key", hx(must(aud.PublicKey())), body["pk"])
+	_, err := f.wal.PqzScopedKey(0, 0, b32(ua), 0x0120, b32(fx["chainUid"]), &token, 2)
+	eq(t, "an msig's key is held, never derived (MOK-0014)", errCode(err), "Argument")
 	pqz := must(f.wal.PqzKey(0, 0))
 	t.Cleanup(pqz.Close)
 	signer := f.key(f.wal, 0x0131, 0, 0)

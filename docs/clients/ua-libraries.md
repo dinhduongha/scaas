@@ -197,10 +197,16 @@ Claude), no external audit.
 | `fam-<row>` | one per row of chain-support, only that chain's transaction format (decisions CLI-SDK-0033 (31), (37); plan T42): `fam-evm` (RLP, `EvmTx`, `evm`, `hedera_ecdsa`), `fam-hedera` (`hedera_ed25519`), `fam-near`, `fam-algorand`, `fam-cosmos`, `fam-aptos`, `fam-solana`, `fam-soroban` (`stellar`), `fam-sui`, `fam-ton`, `fam-dot` (sr25519, SS58, `polkadot`), `fam-btc` (the two Bitcoin networks), `fam-arweave`; a network whose row is off is `FeatureMissing`; the core (`wallet`) keeps every UA kind and the seed standards | yes (all) |
 | `xcheck-<family>` | a chain's own crate as a third cross-check of its vector rows; tests and CI only ([CLI-UAL-0025](#CLI-UAL-0025)'s rule for test features) | no |
 
-**C ABI 8** (`clients/ua-c`, `include/scaas_ua.h` by cbindgen; the v5 header is kept at `legacy/ua-rs-sign/scaas_ua.v5.h`, the
-v6 header at `legacy/t26-a2-1/scaas_ua.v6.h`, the v7 header at `legacy/icp-t1/scaas_ua.v7.h`). 7 → 8 (ICP T1,
+**C ABI 9** (`clients/ua-c`, `include/scaas_ua.h` by cbindgen; the v5 header is kept at `legacy/ua-rs-sign/scaas_ua.v5.h`, the
+v6 header at `legacy/t26-a2-1/scaas_ua.v6.h`, the v7 header at `legacy/icp-t1/scaas_ua.v7.h`, the v8 header at
+`legacy/pqz-opening-debits/scaas_ua.v8.h`). 8 → 9 ([MOK-0014](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0014)):
+`scaas_ua_wallet_pqz_scoped_key` takes the holder's `kind` after `ua32` (an `msig`'s is refused); every binding's ABI check moves
+to 9. In the same version `scaas_ua_pqz_share_reseal` and `scaas_ua_wallet_pqz_reconstruct` always refuse
+(`SCAAS_UA_ERR_KIND_UNAVAILABLE`, detail `PQZ_BACKUP_NEEDS_READS`): they take no agreed read
+([MOK-0005](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0005)); a rebuild and a reseal are calls of the Rust crate.
+7 → 8 (ICP T1,
 [NET-ICP-0005](../networks/icp.md#NET-ICP-0005)): `ScaasUaKind.lengths` holds `SCAAS_UA_KIND_LENGTHS_MAX` (29) lengths, not two, for
-`icp-principal`'s 1 to 29 bytes; every binding's ABI check moves to 8. 6 → 7 (T26 A2-1, [CTR-UA-0044](../contracts/accounts.md#CTR-UA-0044)): the
+`icp-principal`'s 1 to 29 bytes. 6 → 7 (T26 A2-1, [CTR-UA-0044](../contracts/accounts.md#CTR-UA-0044)): the
 container openers (`scaas_ua_wallet_restore_backup`, `_restore_backup_rollback`, `scaas_ua_wallet_from_link`,
 `scaas_ua_open_container`, `scaas_ua_pqz_share_reseal`, `scaas_ua_wallet_pqz_reconstruct`) take `current_json`
 (`{"<msig id>": {msig, enabled}}`, the current structures of updated `msig`s; NULL = none) after `accepted_json`, and the bindings
@@ -251,7 +257,7 @@ stay as above: `ua-py`, `ua-go`, `ua-cs` and `ua-dart` keep their own ports as t
 | `ua-dart` | identity; the Zether pool's builders, digests and display check (ZAP-0076's Change of 2026-12-14); no signing | — | no secret on the Dart heap |
 | wasm-bindgen browser binding (PLANNED) | `ua-rs` compiled to wasm32; from JS directly, from Dart compiled to the web through `dart:js_interop` | opaque handles | a secret stays in the wasm linear memory behind its handle; only public data crosses the JS or Dart boundary (owner 2026-12-14) |
 
-Stated gaps: no binding wraps the C calls of the PQZ seed backup ([CLI-SGN-0047](signers-clientkeys.md#CLI-SGN-0047): `scaas_ua_pqz_seed_backup`, `scaas_ua_pqz_share_reseal`, `scaas_ua_wallet_pqz_reconstruct`,
+Stated gaps: no binding wraps the C calls of the PQZ seed backup, of which the reseal and the reconstruct always refuse ([CLI-SGN-0047](signers-clientkeys.md#CLI-SGN-0047): `scaas_ua_pqz_seed_backup`, `scaas_ua_pqz_share_reseal`, `scaas_ua_wallet_pqz_reconstruct`,
 `scaas_ua_pqz_seed_backup_warning`, `scaas_ua_wallet_pqz_held_key`), and none marshals an external signer's callback (each passes NULL
 and expects `KindUnavailable`). <a id="wasm-browser-binding"></a>The wasm-bindgen browser binding is PLANNED (next, after the size and device numbers).
 **What it carries on the web** (owner 2026-12-14; PLANNED, no code and no test): for a JS client and for Dart compiled to the

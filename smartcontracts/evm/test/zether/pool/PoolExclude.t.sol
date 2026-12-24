@@ -7,7 +7,12 @@ import {IFactoryToken} from "../../../src/factory/IFactoryToken.sol";
 import {IAdmin} from "../../../src/governance/IAdmin.sol";
 import {IGovernance} from "../../../src/governance/IGovernance.sol";
 import {GovernanceBits} from "../../../src/governance/GovernanceBits.sol";
+import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
+import {GovernanceRouterTypes as T} from "../../../src/governance/GovernanceRouterBase.sol";
 import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
+import {UAKinds} from "../../../src/ua/UAKinds.sol";
+import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
+import {ZetherKeys} from "../helpers/ZetherKeys.sol";
 import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
 import {IRegulatedToken} from "../../../src/regulated/IRegulatedToken.sol";
 import {NormalZetherToken} from "../../../src/zether/NormalZetherToken.sol";
@@ -32,14 +37,18 @@ import {PoolExcludeBase} from "./harness/PoolExcludeFixture.t.sol";
 contract PoolExcludeTest is PoolExcludeBase {
     /// One exclusion of label 0 of three by the issuer (`gasTotalUsed`), measured. §10's estimate beside it: ≈ 4.7 M direct
     /// (64 permutations, the siblings, the frontier rewrites).
-    uint256 constant GAS_EXCLUDE = 5_015_544;
+    /// ABS-0001 to ABS-0012 (the token's dispatch and auditor checks with the auditor list): 5,015,544 -> 5,015,501.
+    uint256 constant GAS_EXCLUDE = 5_015_501;
     uint256 constant R = ZetherPoolTypes.R;
     uint8 constant FREEZE = GovernanceBits.FREEZE;
     bytes32 constant REF = bytes32(uint256(0x5EF));
     address constant ADMIN = address(0x0A11);
     address constant STRANGER = address(0x5757);
-    /// a limited holder: a regulated bit's holder has code (`RoleNotContract`)
+    /// a limited holder: a contract
     address H;
+    /// EIP-712's domain typehash with the salt, the router's
+    bytes32 constant DOMAIN =
+        keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)");
 
     function setUp() public {
         _excludeScenario();
@@ -78,12 +87,49 @@ contract PoolExcludeTest is PoolExcludeBase {
 
     /// `holder` gets `g` on bit 5 from the admin (two calls a `grantDelay` apart: a new holder widens).
     function _setGrant(address holder, IGovernance.GrantTerms memory g) internal {
+        _setGrant(nid(holder), g);
+    }
+
+    function _setGrant(bytes32 holder, IGovernance.GrantTerms memory g) internal {
         vm.prank(ADMIN);
-        IGovernance(xtok).setGrant(FREEZE, nid(holder), g, _uid(xtok));
+        IGovernance(xtok).setGrant(FREEZE, holder, g, _uid(xtok));
         vm.warp(block.timestamp + 1 days);
         vm.prank(ADMIN);
-        IGovernance(xtok).setGrant(FREEZE, nid(holder), g, _uid(xtok));
-        assertTrue(IGovernance(xtok).hasRole(FREEZE, nid(holder)), "holder");
+        IGovernance(xtok).setGrant(FREEZE, holder, g, _uid(xtok));
+        assertTrue(IGovernance(xtok).hasRole(FREEZE, holder), "holder");
+    }
+
+    function _uses(uint32 n) internal pure returns (IGovernance.GrantTerms memory g) {
+        (g.max, g.maxUses) = (type(uint128).max, n);
+    }
+
+    function _routerDigest(bytes32 structHash) internal view returns (bytes32) {
+        (, string memory name, string memory version, uint256 chainId, address vc, bytes32 salt,) =
+            router.eip712Domain();
+        return MessageHashUtils.toTypedDataHash(
+            keccak256(abi.encode(DOMAIN, keccak256(bytes(name)), keccak256(bytes(version)), chainId, vc, salt)),
+            structHash
+        );
+    }
+
+    /// The router calldata of the exclusion of label 0 of X by `u`'s UA, signed by its one key, fee 0.
+    function _relayedBy(User memory u) internal view returns (bytes memory) {
+        bytes32 from = ZetherTypes.UA.unwrap(u.ua);
+        MetaTxLib.UAEnvelope memory e = MetaTxLib.UAEnvelope(
+            from, 9, router.mtxNonce(from, 9), block.timestamp + 1 hours, 0, address(0), 0, address(0)
+        );
+        bytes32[32] memory sib = _sib(xtok, 0);
+        (bytes32 label, bytes32 word) = (_labelOf(xtok, 0), _uid(xtok));
+        bytes32 h = keccak256(
+            bytes.concat(
+                abi.encode(T.UA_ZETHER_POOL_EXCLUDE, from, xtok),
+                abi.encode(label, REF, keccak256(abi.encodePacked(sib)), word),
+                abi.encode(e.batch, e.nonce, e.validUntil, e.mode, address(0), e.fee, address(0))
+            )
+        );
+        IUARegistry.UASig memory a;
+        a.signature = ZetherKeys.schnorr(u.x, reg.uaMessage(_zkind(), UAKinds.PURPOSE_METATX, _routerDigest(h)), bls);
+        return abi.encodeCall(router.mtxZetherPoolExclude, (e, xtok, label, REF, sib, word, a));
     }
 
     function _assoc(address t) internal view returns (bytes32[30] memory roots, uint32 window, uint32 epoch) {
@@ -208,6 +254,68 @@ contract PoolExcludeTest is PoolExcludeBase {
         _setGrant(H, g);
         _exclude(H, xtok, 0);
         _excludeExpect(H, xtok, 1, _uid(xtok), abi.encodeWithSelector(IGovernance.GrantExhausted.selector, uint8(5)));
+    }
+
+    /// CTR-GOV-0038, ZAP-0077: a native holder. An EOA is granted bit 5, limited and whole, and excludes by a call of its own;
+    /// before the grant it is `MissingRole`, after its one use `GrantExhausted`, after the revoke `MissingRole` again.
+    function test_nativeHolder_excludes() public {
+        address eoa = address(0xE0A);
+        assertEq(eoa.code.length, 0);
+        bytes memory missing = abi.encodeWithSelector(IGovernance.MissingRole.selector, FREEZE, nid(eoa));
+        _excludeExpect(eoa, xtok, 0, _uid(xtok), missing);
+        _setGrant(eoa, _uses(1));
+        _exclude(eoa, xtok, 0);
+        assertTrue(_excluded(xtok, 0), "the EOA's exclusion");
+        _excludeExpect(eoa, xtok, 1, _uid(xtok), abi.encodeWithSelector(IGovernance.GrantExhausted.selector, uint8(5)));
+        vm.prank(ADMIN);
+        IGovernance(xtok).revokeRole(FREEZE, nid(eoa), _uid(xtok));
+        vm.warp(block.timestamp + 1 days); // a relaxation waits the grant delay
+        vm.prank(ADMIN);
+        IGovernance(xtok).revokeRole(FREEZE, nid(eoa), _uid(xtok));
+        _excludeExpect(eoa, xtok, 1, _uid(xtok), missing);
+        address whole = address(0xE0B);
+        vm.prank(ADMIN);
+        IGovernance(xtok).grantRole(FREEZE, nid(whole), _uid(xtok));
+        vm.warp(block.timestamp + 1 days);
+        vm.prank(ADMIN);
+        IGovernance(xtok).grantRole(FREEZE, nid(whole), _uid(xtok));
+        _exclude(whole, xtok, 1);
+        assertTrue(_excluded(xtok, 1), "a whole holder's exclusion");
+    }
+
+    /// A single-key UA granted bit 5 excludes through the router's `mtxZetherPoolExclude`, sent by a stranger at fee 0; the
+    /// same signed call without the grant is `MissingRole`.
+    function test_singleKeyHolder_excludesRelayed() public {
+        User memory u = _user(0x51C1E, address(0x51C));
+        bytes32 ua = ZetherTypes.UA.unwrap(u.ua);
+        bytes memory cd = _relayedBy(u);
+        vm.prank(STRANGER);
+        (bool ok, bytes memory ret) = address(router).call(cd);
+        assertFalse(ok, "no grant");
+        assertEq(ret, abi.encodeWithSelector(IGovernance.MissingRole.selector, FREEZE, ua));
+        _setGrant(ua, _uses(1));
+        cd = _relayedBy(u); // the envelope's time moved with the grant's delay
+        vm.prank(STRANGER);
+        (ok,) = address(router).call(cd);
+        assertTrue(ok, "the single-key UA's exclusion");
+        assertTrue(_excluded(xtok, 0));
+        assertEq(IGovernance(xtok).grantOf(FREEZE, ua).uses, 1, "one use");
+    }
+
+    /// The holder's form is not read on bit 5: an `msig` UA and a contract are granted as before. The bits beside it keep their rule here (`RoleNotContract`), until the holder level replaces it for all.
+    function test_holderForms() public {
+        bytes32 ms = keccak256("msig");
+        vm.mockCall(address(reg), abi.encodeCall(IUARegistry.kindOf, (ms)), abi.encode(UAKinds.MSIG));
+        _setGrant(ms, _uses(1));
+        _setGrant(H, _uses(1));
+        _exclude(H, xtok, 0);
+        uint8[3] memory other = [GovernanceBits.FORCE, GovernanceBits.PAUSE, GovernanceBits.RECORD];
+        bytes32 word = _uid(xtok);
+        for (uint256 i; i < 3; ++i) {
+            vm.prank(ADMIN);
+            vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleNotContract.selector, other[i], nid(STRANGER)));
+            IGovernance(xtok).grantRole(other[i], nid(STRANGER), word);
+        }
     }
 
     // ------------------------------------------------------------------ the checks after the authority

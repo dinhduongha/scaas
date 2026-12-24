@@ -23,11 +23,11 @@
     "setAllowed(*": "refused on every call: bit 8 is outside the masks of kinds 10-13, so no holder of it can exist (token-lists spec §6.2, MissingRole); its negative runs (gov), with enableFeature(ALLOWLIST)'s FeatureInvalidForKind"
   },
   "NormalPqzRegulatedToken": {
-    "poolExclude(*": "bit 5 (FREEZE) is contract-only (round 3zb): the issuer seat, an OnchainForwarder, calls it, so the transaction's outer call is the seat's forwardCall; pqzpool records the inner call as reached (frames) and its refusals (MissingRole, ChainUidMismatch, PoolAlreadyExcluded, FeatureNotSet)",
+    "poolExclude(*": "the issuer seat, an OnchainForwarder (its bits 6 and 7 are contract-only), holds bit 5 (FREEZE) and calls it, so the transaction's outer call is the seat's forwardCall; pqzpool records the inner call as reached (frames) and its refusals (MissingRole, ChainUidMismatch, PoolAlreadyExcluded, FeatureNotSet)",
     "setAllowed(*": "refused on every call: bit 8 is outside the masks of kinds 10-13, so no holder of it can exist (token-lists spec §6.2, MissingRole); its negative runs (pq), with enableFeature(ALLOWLIST)'s FeatureInvalidForKind"
   },
   "WrappedPqzRegulatedToken": {
-    "poolExclude(*": "bit 5 (FREEZE) is contract-only (round 3zb): the issuer seat, an OnchainForwarder, calls it, so the transaction's outer call is the seat's forwardCall; pqzpool records the inner call as reached (frames) and its refusals (MissingRole, ChainUidMismatch, PoolAlreadyExcluded, FeatureNotSet)",
+    "poolExclude(*": "the issuer seat, an OnchainForwarder (its bits 6 and 7 are contract-only), holds bit 5 (FREEZE) and calls it, so the transaction's outer call is the seat's forwardCall; pqzpool records the inner call as reached (frames) and its refusals (MissingRole, ChainUidMismatch, PoolAlreadyExcluded, FeatureNotSet)",
     "setAllowed(*": "refused on every call: bit 8 is outside the masks of kinds 10-13, so no holder of it can exist (token-lists spec §6.2, MissingRole); its negative runs (pq), with enableFeature(ALLOWLIST)'s FeatureInvalidForKind"
   },
   "*": {

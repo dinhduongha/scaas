@@ -955,8 +955,15 @@ impl super::Confidential {
                 } else if let Some(y) = r.ys.first() {
                     o.insert("yTo".into(), json!(hex(y)));
                 }
+                // ABS-0001: a payment names the auditor of its copy, 0 without one; the shared auditor, no check
+                let auditor_ua = match y_aud {
+                    Some(a) => scaas_ua::derive_ua(ZETHER_KIND, a, false).map_err(|_| SdkError::Argument)?,
+                    None => [0u8; 32],
+                };
                 if let Some(a) = y_aud {
                     o.insert("yAud".into(), json!(hex(a)));
+                    o.insert("auditorUA".into(), json!(hex(&auditor_ua)));
+                    o.insert("auditorCheck".into(), json!(0));
                 }
                 for (k, v) in [("tableBits", p.bsgs.0), ("boundBits", p.bsgs.1)] {
                     if let Some(v) = v {
@@ -972,6 +979,10 @@ impl super::Confidential {
                 n.insert("payload".into(), at(&proof, &["payload"])?.clone());
                 n.insert("proof".into(), at(&proof, &["proof"])?.clone());
                 n.insert("beneficiary".into(), json!(hex(&[0u8; 32])));
+                if p.cmd != "proveBurn" {
+                    n.insert("auditorUA".into(), json!(hex(&auditor_ua)));
+                    n.insert("auditorCheck".into(), json!(0));
+                }
                 let built = call(&sdk, handle(&sdk, &p.seed, p.account)?, "namedCall", named).await?;
                 let digest = at(&built, &["digest"])?.as_str().ok_or(SdkError::Internal)?.to_ascii_lowercase();
                 let d = Draft {

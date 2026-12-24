@@ -6,13 +6,17 @@
     "WrappedZetherTokenP": "module",
     "WrappedZetherTokenW": "module",
     "WrappedZetherTokenZ": "module",
-    "ZetherLib": "library"
+    "ZetherLib": "library",
+    "ZetherTaxInnerProductVerifierBls12381": "plain",
+    "ZetherTaxVerifierBls12381": "plain"
   },
-  "NormalZetherToken": 22511,
-  "NormalZetherTokenP": 25419,
-  "WrappedZetherToken": 29609,
-  "WrappedZetherTokenP": 25966,
-  "WrappedZetherTokenW": 27510,
-  "WrappedZetherTokenZ": 30571,
-  "ZetherLib": 34134
+  "NormalZetherToken": 21916,
+  "NormalZetherTokenP": 25418,
+  "WrappedZetherToken": 29390,
+  "WrappedZetherTokenP": 25965,
+  "WrappedZetherTokenW": 27509,
+  "WrappedZetherTokenZ": 28746,
+  "ZetherLib": 32258,
+  "ZetherTaxInnerProductVerifierBls12381": 11166,
+  "ZetherTaxVerifierBls12381": 11517
 }

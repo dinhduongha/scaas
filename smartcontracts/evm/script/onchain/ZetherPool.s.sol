@@ -538,7 +538,7 @@ contract ZetherPoolGroup is ZetherE2E {
 
     // ------------------------------------------------------------------ token D: CHAIN_DERIVED, the exclusions (Task 36)
 
-    OnchainForwarder internal fw; // every token D's issuer (bits 5-7 take a contract or an msig UA: `RoleNotContract`)
+    OnchainForwarder internal fw; // every token D's issuer (bits 6 and 7 take a contract or an msig UA: `RoleNotContract`)
     OnchainWallet internal wallet; // each token D's limited bit-5 holder (ERC-1271 under the sender's key), via the router
     mapping(uint8 => address) internal pOf; // token P of each kind
     uint256 internal constant RHO_D = 0x800; // token D's notes 0..3: RHO_D + i

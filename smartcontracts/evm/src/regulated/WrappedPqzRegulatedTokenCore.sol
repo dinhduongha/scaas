@@ -16,6 +16,7 @@ import {UAMetaTxBase, UAMetaTxBaseCore} from "../metatx/UAMetaTxBase.sol";
 import {MetaTxBase, MetaTxBaseCore} from "../metatx/MetaTxBase.sol";
 import {IMetaTx} from "../metatx/IMetaTx.sol";
 import {RegulatedBase} from "./RegulatedBase.sol";
+import {RegulatedLib} from "./RegulatedLib.sol";
 import {PqzCore} from "../pqz/PqzCore.sol";
 import {POOL_SINK} from "../pqz/pool/PqzPoolTypes.sol";
 import {PqzLayer} from "../pqz/PqzLayer.sol";
@@ -113,7 +114,7 @@ abstract contract WrappedPqzRegulatedTokenCore is WrappedPqzTokenCore, PqzTaxLay
 
     /// @dev §6 (PQP-0026): `PAUSE` refuses the pool's withdraws (`TokenPaused`).
     function _poolPaused() internal view override {
-        _notPaused();
+        RegulatedLib.notPaused();
     }
 
     // ------------------------------------------------------------------ restated for the two bases (solc: a function both

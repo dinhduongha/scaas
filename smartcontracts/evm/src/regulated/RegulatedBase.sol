@@ -21,20 +21,22 @@ import {IUARegistry} from "../ua/IUARegistry.sol";
 ///         PAUSE in `RegulatedLib`. Plan T29: `R` through the bounded `hasFlags` call, `canReceive`, `COMPLIANCE_REGISTRY_CODEHASH`.
 ///         Plan T32: `operatorTransfer` (bit 22, CTR-GOV-0020). Bit 21 `MODERATE` has no body (owner 2026-11-05). Round 3s
 ///         (spec 2026-11-10-token-lists.md, CTR-GOV-0024): `R` under bit 28 `KYC`; bits 8, 9 the token's own lists, checked
-///         by `L` (`_listed`) on both parties of every hooked path; `setAllowed`, `setDenied`, `listFlagsOf`, `enableFeature`.
+///         by `L` (`RegulatedLib.listed`) on both parties of every hooked path; `setAllowed`, `setDenied`, `listFlagsOf`, `enableFeature`.
 abstract contract RegulatedBase is MetaTokenBase {
     /// @dev The bits the regulated kinds add to their base kind's `_validBits()` (spec §2.1, bit 22 CTR-GOV-0020): 5-10, 21,
     ///      22, 23, 28 on 8 and 9; without `ALLOWLIST` (8) on the confidential kinds 10-13 (CTR-GOV-0017).
     uint256 internal constant REG_BITS = GovernanceBits.REGULATED | (1 << GovernanceBits.RECORD)
         | (1 << GovernanceBits.MODERATE) | (1 << GovernanceBits.OPERATOR_TRANSFER) | (1 << GovernanceBits.TAX);
     uint256 internal constant REG_BITS_CONFIDENTIAL = REG_BITS & ~(uint256(1) << GovernanceBits.ALLOWLIST);
-    /// @dev Added to `_roleBits()`: 5, 6, 7, 10, 21 (contract-only, an `msig` UA counts, RK-1) and 8, 9, 22, 23 (any holder;
+    /// @dev Added to `_roleBits()`: 6, 7, 10, 21 (contract-only, an `msig` UA counts, RK-1) and 5, 8, 9, 22, 23 (any holder;
     ///      8 and 9 the lists, round 3s); without 8 on the confidential kinds 10-13 (their mask has no bit 8).
     uint256 internal constant REG_ROLES = GovernanceBits.REGULATED_ROLES | (1 << GovernanceBits.ALLOWLIST)
         | (1 << GovernanceBits.DENYLIST) | (1 << GovernanceBits.OPERATOR_TRANSFER) | (1 << GovernanceBits.TAX);
     uint256 internal constant REG_ROLES_CONFIDENTIAL = REG_ROLES & ~(uint256(1) << GovernanceBits.ALLOWLIST);
-    /// @dev Added to `_contractOnlyBits()`: 5, 6, 7, 10, 21; never 22 or 23.
-    uint256 internal constant REG_CONTRACT_ONLY = GovernanceBits.REGULATED_ROLES;
+    /// @dev Added to `_contractOnlyBits()`: 6, 7, 10, 21; never 5 (CTR-GOV-0038: a native or single-key holder of `FREEZE` calls
+    ///      `freeze` and `poolExclude`, ZAP-0077), 22 or 23.
+    uint256 internal constant REG_CONTRACT_ONLY =
+        GovernanceBits.REGULATED_ROLES & ~(uint256(1) << GovernanceBits.FREEZE);
     /// @dev The pause-open set (spec §3.2, RK-7), by the inner selector: `unwrap(uint256,address,uint256)`,
     ///      `unwrap(address,uint256,address,uint256)`, `unwrapToUA(address,uint256,bytes32,uint256)`, `burn(uint256)`. A kind
     ///      that does not list one refuses it in `pre*` anyway.
@@ -44,12 +46,6 @@ abstract contract RegulatedBase is MetaTokenBase {
     bytes4 private constant SEL_BURN = 0x42966c68;
     /// @dev The registry flag that satisfies any `requiredFlags`, never `deniedFlags` (CTR-AS-0016).
     uint256 private constant ELIGIBLE_CONTRACT = 8;
-
-    /// @dev The compliance registry call's gas cap (spec §5, Codex 4): at least twice the canonical `hasFlags` measured
-    ///      cold, pinned (`RegistryFailure.t.sol`). The margin covers the call's own cost (a cold account) before the 63/64
-    ///      forward.
-    uint256 internal constant COMPLIANCE_REGISTRY_GAS = 50_000;
-    uint256 internal constant COMPLIANCE_REGISTRY_GAS_MARGIN = 5_000;
 
     /// @notice The canonical `ComplianceRegistry` runtime's `extcodehash` (F-11), from the release's `implArgs`
     ///         (`abi.encode(bytes32)`, not 0): `initialize` refuses a registry of any other code
@@ -83,7 +79,7 @@ abstract contract RegulatedBase is MetaTokenBase {
     function _initRaw(bytes calldata initArgs) internal virtual override {
         RegulatedLib.init(initArgs, _validBits(), COMPLIANCE_REGISTRY_CODEHASH, _registry(), _govRouter());
         bytes32 r = RegulatedLib.$().taxRecipient;
-        if (r != 0) _eligible(r); // `R` at creation too (pay-meta-tax spec §6.2, B-5)
+        if (r != 0) RegulatedLib.eligible(r); // `R` at creation too (pay-meta-tax spec §6.2, B-5)
         super._initRaw(initArgs);
     }
 
@@ -154,8 +150,8 @@ abstract contract RegulatedBase is MetaTokenBase {
     function _forceTransferBody(bytes32 recordId, uint256 amount, bytes32 chainUid_) internal {
         (bytes32 from, bytes32 to) =
             RegulatedLib.forceTransfer(recordId, amount, _holderOnChain(GovernanceBits.FORCE, chainUid_));
-        _listed(to); // never `L(from)`: the remedy reaches a blocked subject (round 3s, spec §4.3)
-        _eligible(to);
+        RegulatedLib.listed(to); // never `L(from)`: the remedy reaches a blocked subject (round 3s, spec §4.3)
+        RegulatedLib.eligible(to);
         MtxPipelineLib._checkTo(_registry(), to);
         _poolMove(from, to, amount);
     }
@@ -201,7 +197,7 @@ abstract contract RegulatedBase is MetaTokenBase {
     /// @notice Bit 23: the tax recipient, at once (Q4); the library's checks, then `R` here (F-15).
     function _setTaxRecipientBody(bytes32 taxRecipient, bytes32 chainUid_) internal {
         RegulatedLib.setTaxRecipient(taxRecipient, _holderOnChain(GovernanceBits.TAX, chainUid_), _registry());
-        _eligible(taxRecipient);
+        RegulatedLib.eligible(taxRecipient);
     }
 
     /// @notice The payment `t` with its tax (pay-meta-tax spec §5.3, CTR-AS-0018 proposed): the payer signs `UAPayWithTax`
@@ -264,7 +260,7 @@ abstract contract RegulatedBase is MetaTokenBase {
     }
 
     // ------------------------------------------------------------------ the taxed confidential payment's configuration (kinds
-    // 12 and 13 declare the entries, PTX-0005 to PTX-0008; no other kind compiles these bodies in)
+    // 10 to 13 declare the entries, PTX-0005 to PTX-0008, ZTX-0002)
 
     /// @dev The kind's `maxShielded`, the bound of `minAmt` and of a fixed floor; 0 on a kind without shielded units.
     function _confMaxShielded() internal view virtual returns (uint256) {
@@ -345,7 +341,7 @@ abstract contract RegulatedBase is MetaTokenBase {
     function _confTaxAccountChecks(bytes32 a) private view {
         if (a == 0) return;
         if (!_confTaxAccountOk(a)) revert IConfidentialTax.TaxAccountInvalid(a);
-        _eligible(a);
+        RegulatedLib.eligible(a);
     }
 
     function _confTaxAccountBody() internal view returns (bytes32) {
@@ -408,8 +404,9 @@ abstract contract RegulatedBase is MetaTokenBase {
         }
         if (c & RegulatedLib.C_KYC == 0) return (true, 0);
         address reg = r.complianceRegistry;
-        uint256[3] memory a = _regCall(reg, abi.encodeCall(IComplianceRegistry.complianceOf, (account)), 96);
-        uint256 on = _regCall(reg, abi.encodeCall(IComplianceRegistry.kycProviderEnabled, (uint32(a[2]))), 32)[0];
+        uint256[3] memory a = RegulatedLib.regCall(reg, abi.encodeCall(IComplianceRegistry.complianceOf, (account)), 96);
+        uint256 on =
+            RegulatedLib.regCall(reg, abi.encodeCall(IComplianceRegistry.kycProviderEnabled, (uint32(a[2]))), 32)[0];
         if (on > 1) revert IRegulatedToken.ComplianceRegistryUnavailable(reg);
         bool active = on == 1 && a[1] >= block.timestamp;
         uint256 req = r.requiredFlags;
@@ -433,9 +430,9 @@ abstract contract RegulatedBase is MetaTokenBase {
         if (
             mode & MetaTxLib.MODE_FEE_MASK != MetaTxLib.MODE_FEE_NONE
                 || (sel != SEL_UNWRAP_MIN && sel != SEL_UNWRAP_LEG && sel != SEL_UNWRAP_TO_UA && sel != SEL_BURN)
-        ) _notPaused();
-        _notFrozen(from);
-        _listed(from);
+        ) RegulatedLib.notPaused();
+        RegulatedLib.notFrozen(from);
+        RegulatedLib.listed(from);
     }
 
     /// @dev The fee leg of an envelope and of the pay entries: `fee != 0` ⇒ `F(feeTo)` refused `FeeRecipientFrozen`,
@@ -447,14 +444,14 @@ abstract contract RegulatedBase is MetaTokenBase {
     /// @dev The ledger rows: a mint (`from` 0) `P`, `L(to)`, `R(to)`; a burn (`to` 0) `F(from)`, `L(from)`, never `P`; a move
     ///      `P`, `F(from)`, `L(from)`, `L(to)`, `R(to)` (round 3s: `L` two-sided, before `R`, so a list refusal costs no call).
     function _regMove(bytes32 from, bytes32 to, uint256) internal view virtual override {
-        if (to != 0) _notPaused();
+        if (to != 0) RegulatedLib.notPaused();
         if (from != 0) {
-            _notFrozen(from);
-            _listed(from);
+            RegulatedLib.notFrozen(from);
+            RegulatedLib.listed(from);
         }
         if (to != 0) {
-            _listed(to);
-            _eligible(to);
+            RegulatedLib.listed(to);
+            RegulatedLib.eligible(to);
         }
     }
 
@@ -464,9 +461,9 @@ abstract contract RegulatedBase is MetaTokenBase {
     }
 
     function _regSender(bytes32 a) internal view virtual override {
-        _notPaused();
-        _notFrozen(a);
-        _listed(a);
+        RegulatedLib.notPaused();
+        RegulatedLib.notFrozen(a);
+        RegulatedLib.listed(a);
     }
 
     function _regName(bytes32 beneficiary) internal view virtual override {
@@ -474,53 +471,20 @@ abstract contract RegulatedBase is MetaTokenBase {
     }
 
     function _regReceiver(bytes32 recipient) internal view virtual override {
-        _listed(recipient);
-        _eligible(recipient);
+        RegulatedLib.listed(recipient);
+        RegulatedLib.eligible(recipient);
     }
 
     // ------------------------------------------------------------------ the checks (spec §3.2)
 
-    function _notPaused() internal view {
-        if (RegulatedLib.paused()) revert IRegulatedToken.TokenPaused(RegulatedLib.$().pausedUntil);
-    }
-
-    function _notFrozen(bytes32 a) internal view {
-        if (RegulatedLib.frozen(a)) revert IRegulatedToken.Frozen(a);
-    }
-
     function _feeRecipient(bytes32 a) internal view {
         if (RegulatedLib.frozen(a)) revert IRegulatedToken.FeeRecipientFrozen(a);
-        _listed(a);
-        _eligible(a);
-    }
-
-    /// @dev `L(a)` (round 3s, spec §4.2): both lists off, no read; else one `SLOAD` for both: under `ALLOWLIST` not
-    ///      `ALLOWED` ⇒ `NotAllowed(a)`, under `DENYLIST` `DENIED` ⇒ `Denied(a)`. On every account `F` or `R` checks, but a
-    ///      forced transfer's subject and the unwrap recipient.
-    function _listed(bytes32 a) internal view {
-        RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
-        uint8 c = r.controls;
-        if (c & RegulatedLib.C_LISTS == 0) return;
-        uint8 fl = r.listFlags[a];
-        if (c & RegulatedLib.C_ALLOW != 0 && fl & RegulatedLib.ALLOWED == 0) revert IRegulatedToken.NotAllowed(a);
-        if (c & RegulatedLib.C_DENY != 0 && fl & RegulatedLib.DENIED != 0) revert IRegulatedToken.Denied(a);
-    }
-
-    /// @dev `R(a)` (CTR-GOV-0018, round 3s: under `KYC`), refused `NotEligible(a, 0)`: `KYC` off, no call; else the bounded
-    ///      `hasFlags(a, requiredFlags, deniedFlags)` (a zero mask constrains nothing).
-    function _eligible(bytes32 a) internal view {
-        RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
-        uint8 c = r.controls;
-        if (c & RegulatedLib.C_KYC == 0) return;
-        address reg = r.complianceRegistry;
-        uint256 w =
-            _regCall(reg, abi.encodeCall(IComplianceRegistry.hasFlags, (a, r.requiredFlags, r.deniedFlags)), 32)[0];
-        if (w > 1) revert IRegulatedToken.ComplianceRegistryUnavailable(reg);
-        if (w == 0) revert IRegulatedToken.NotEligible(a, 0);
+        RegulatedLib.listed(a);
+        RegulatedLib.eligible(a);
     }
 
     /// @dev `_regReceiver`'s reads as a decision (PQZ pool §6, PQP-0070, PQP-0071): `L(a)`, then `R(a)`, false where
-    ///      `_listed` or `_eligible` refuses (`NotAllowed`, `Denied`, `NotEligible`); an outage reverts as there
+    ///      `RegulatedLib.listed` or `eligible` refuses (`NotAllowed`, `Denied`, `NotEligible`); an outage reverts as there
     ///      (`ComplianceRegistryUnavailable`, `ComplianceRegistryGasStarved`), so it is never read as a decision. With
     ///      `frozenReceives` a frozen `a` passes without the reads (ruling 16: a deferred payout lands at a frozen
     ///      recipient). The same reads as the reverting checks, restated so the kinds without a pool keep their bytes.
@@ -535,8 +499,9 @@ abstract contract RegulatedBase is MetaTokenBase {
         }
         if (c & RegulatedLib.C_KYC == 0) return true;
         address reg = r.complianceRegistry;
-        uint256 w =
-            _regCall(reg, abi.encodeCall(IComplianceRegistry.hasFlags, (a, r.requiredFlags, r.deniedFlags)), 32)[0];
+        uint256 w = RegulatedLib.regCall(
+            reg, abi.encodeCall(IComplianceRegistry.hasFlags, (a, r.requiredFlags, r.deniedFlags)), 32
+        )[0];
         if (w > 1) revert IRegulatedToken.ComplianceRegistryUnavailable(reg);
         return w == 1;
     }
@@ -547,25 +512,6 @@ abstract contract RegulatedBase is MetaTokenBase {
     function _feeToDecision(bytes32 feeTo, uint256 fee) internal view virtual returns (bool decided, bool allowed) {
         if (fee == 0) return (false, true);
         return (true, !RegulatedLib.frozen(feeTo) && _regReceives(feeTo, false));
-    }
-
-    /// @dev The bounded call (spec §5, Codex 4, F-11): never through a Solidity interface. With less than
-    ///      `COMPLIANCE_REGISTRY_GAS x 64/63 + margin` left the call is not made (`ComplianceRegistryGasStarved`: a relayer
-    ///      cannot starve it into a failure); a `STATICCALL` with gas `COMPLIANCE_REGISTRY_GAS` into a fixed buffer of `len`
-    ///      bytes; success iff the call succeeded and returned exactly `len` bytes, else `ComplianceRegistryUnavailable`. A
-    ///      failure never means eligible.
-    function _regCall(address reg, bytes memory cd, uint256 len) private view returns (uint256[3] memory out) {
-        uint256 left = gasleft();
-        if (left < COMPLIANCE_REGISTRY_GAS * 64 / 63 + COMPLIANCE_REGISTRY_GAS_MARGIN) {
-            revert IRegulatedToken.ComplianceRegistryGasStarved(COMPLIANCE_REGISTRY_GAS, left);
-        }
-        bool ok;
-        uint256 size;
-        assembly ("memory-safe") {
-            ok := staticcall(COMPLIANCE_REGISTRY_GAS, reg, add(cd, 0x20), mload(cd), out, len)
-            size := returndatasize()
-        }
-        if (!ok || size != len) revert IRegulatedToken.ComplianceRegistryUnavailable(reg);
     }
 
     /// @dev Clears `bit` in the mirror when it is one of 5-10 or 28, once the disable applied (Codex 3, I12).

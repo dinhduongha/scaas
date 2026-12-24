@@ -79,7 +79,7 @@ pub fn vectors_pool_word_reads() -> usize {
 ///
 /// `transfers`: the UA's own Zether transfers (its `sendCounter` history) as **storage words**, each zether-prover
 /// `state`'s `recoverTransfer` request (the location, `fromUA` = this UA, `sendCounter`, `entryWords` / `entryPtr` /
-/// `blob` / `memoWords`, `modes`, `entryAuditorEpoch`, `auditorKeyWords`, the device's `tableBits` / `boundBits`):
+/// `blob` / `memoWords`, `modes`, `entryAuditorMeta`, `entryAuditorUA`, `auditorKeyWords`, the device's `tableBits` / `boundBits`):
 /// `R` and the memo are rebuilt from the slots of the named entry, never taken as bytes (ARCH-POS-0013). Only a
 /// transfer whose one receiver key is the token's `H_pool` is a pool deposit. `zether_y`: the UA's public Zether key
 /// `Y`, which parses those words when no Zether key is given (a full handle, or a spend handle without the key).

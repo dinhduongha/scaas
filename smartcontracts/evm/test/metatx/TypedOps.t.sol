@@ -42,6 +42,7 @@ import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {GovernanceRouter} from "../../src/governance/GovernanceRouter.sol";
 import {IConfidentialTax} from "../../src/regulated/IRegulatedToken.sol";
+import {IZetherToken} from "../../src/zether/IZetherToken.sol";
 import {NormalRegulatedToken} from "../../src/regulated/NormalRegulatedToken.sol";
 import {regArgs} from "../helpers/Catalogue.sol";
 import {Holder} from "../as/helpers/RegFixture.sol";
@@ -2550,6 +2551,43 @@ contract TypedOpsRouterTest is UALedgerBase {
             op,
             abi.encodeCall(
                 IConfidentialTax.setTaxAccountOf, (_b32(op, "seller"), _b32(op, "account"), _b32(op, "chainUid"))
+            )
+        );
+    }
+
+    function test_routerRow_UAEnableAuditor() public {
+        string memory op = "UAEnableAuditor";
+        _forwards(op, abi.encodeCall(IZetherToken.enableAuditor, (_b32(op, "auditorUA"), _b32(op, "chainUid"))));
+    }
+
+    function test_routerRow_UADisableAuditor() public {
+        string memory op = "UADisableAuditor";
+        _forwards(op, abi.encodeCall(IZetherToken.disableAuditor, (_b32(op, "auditorUA"), _b32(op, "chainUid"))));
+    }
+
+    function test_routerRow_UASetUaAuditor() public {
+        string memory op = "UASetUaAuditor";
+        _forwards(
+            op, abi.encodeCall(IZetherToken.setUaAuditor, (_b32(op, "ua"), _b32(op, "auditorUA"), _b32(op, "chainUid")))
+        );
+    }
+
+    function test_routerRow_UASetUaAuditorGroup() public {
+        string memory op = "UASetUaAuditorGroup";
+        _forwards(
+            op,
+            abi.encodeCall(
+                IZetherToken.setUaAuditorGroup, (_b32(op, "ua"), uint32(_uint(op, "group")), _b32(op, "chainUid"))
+            )
+        );
+    }
+
+    function test_routerRow_UASetGroupAuditor() public {
+        string memory op = "UASetGroupAuditor";
+        _forwards(
+            op,
+            abi.encodeCall(
+                IZetherToken.setGroupAuditor, (uint32(_uint(op, "group")), _b32(op, "auditorUA"), _b32(op, "chainUid"))
             )
         );
     }

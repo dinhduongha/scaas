@@ -109,7 +109,10 @@ contract ZetherFeeBeneficiaryTest is ZetherFixture {
         ZetherTypes.UA b = ZetherTypes.UA.wrap(ben);
         if (k == 0) {
             Tx memory t = _proveTransfer(tok, alice, bob, V, bal, b, 0);
-            return abi.encodeCall(IZetherToken.mtxConfidentialTransferSingle, (_zSingle(t.payload, b), t.proof));
+            return abi.encodeCall(
+                IZetherToken.mtxConfidentialTransferSingle,
+                (_zSingle(t.payload, b), _namedAud(_zSingle(t.payload, b)), 0, t.proof)
+            );
         }
         if (k == 3) {
             (bytes memory pl, bytes memory pr) = _proveUnshieldTo(tok, alice, V, bal, PAYEE, b, 0);
@@ -124,7 +127,7 @@ contract ZetherFeeBeneficiaryTest is ZetherFixture {
         bytes4 sel = k == 1
             ? IZetherToken.mtxConfidentialTransfer.selector
             : IZetherToken.mtxConfidentialTransferCompact.selector;
-        return abi.encodeWithSelector(sel, _zMulti(m.payload, b), m.proof);
+        return abi.encodeWithSelector(sel, _zMulti(m.payload, b), _namedAud(_zMulti(m.payload, b)), 0, m.proof);
     }
 
     /// Entry `k` pays `ben` exactly `FEE · SCALE` from `SHIELD_POOL`; `totalShielded` falls by the fee (and the

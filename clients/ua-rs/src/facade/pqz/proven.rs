@@ -1053,7 +1053,7 @@ fn known(
 
 /// `pqz_ffi::precompile` (the chain's own function, panics caught) over `op ‖ statement ‖ proof` answers `…01`;
 /// `InternalFault` when it gives no verdict.
-fn verify_p(op: u8, stmt: &[u8], proof: &[u8]) -> Result<()> {
+pub(super) fn verify_p(op: u8, stmt: &[u8], proof: &[u8]) -> Result<()> {
     #[cfg(feature = "vectors")]
     VERIFIES.with(|n| n.set(n.get() + 1));
     match pqz_ffi::precompile(&pqz_ffi::stmt::input(op, stmt, proof)) {
