@@ -22,7 +22,9 @@ import {PoolHiddenBase} from "./harness/PoolHiddenFixture.t.sol";
 contract PoolWithdrawHiddenTest is PoolHiddenBase {
     uint256 constant R = ZetherPoolTypes.R;
     /// Row 0's whole call (`gasTotalUsed`; `FULL` with the copy, `BUNDLE`, a relayer fee), measured.
-    uint256 constant GAS_HIDDEN = 4_123_857; // pqz-tax: 4,123,945 -> 4,123,857
+    // 4,123,945 -> 4,123,857 (the registry's dispatch with CTR-UA-0078's views, four reads)
+    /// ABS-0001 to ABS-0012 (the token's dispatch and auditor checks with the auditor list): 4,123,857 -> 4,123,922.
+    uint256 constant GAS_HIDDEN = 4_123_922;
 
     function setUp() public {
         _hiddenScenario();
@@ -88,6 +90,23 @@ contract PoolWithdrawHiddenTest is PoolHiddenBase {
         ZetherPoolTypes.ZetherPoolCreditRecord memory none = IZetherPool(htok[0]).poolCredit(bytes32(uint256(1)));
         assertEq(none.keyEpoch, 0, "no record for an unspent nf");
         _eq(none.cW, IZetherToken.G1(0, 0, 0, 0), "no record for an unspent nf");
+    }
+
+    /// ABS-0009: the hidden-amount withdraw (its credit's auditor copy; row 4 with the link too) and the public deposit read no
+    /// word of the list or of an assignment.
+    function test_listAndAssignments_notRead() public {
+        bytes32[] memory uas = new bytes32[](2);
+        (uas[0], uas[1]) = (ZetherTypes.UA.unwrap(alice.ua), MetaTxLib.pad(dAddr));
+        for (uint256 i; i < 2; ++i) {
+            HRow memory r = _hrow(i * 4);
+            _assignAll(r.t, uas);
+            vm.record();
+            _send(r);
+            _noListRead(r.t, uas);
+            vm.record();
+            _deposit(r.t, 0xF00 + i);
+            _noListRead(r.t, uas);
+        }
     }
 
     /// Row 4: the auditor link on (circuit 9): the proof takes `cCpW` then `link.cCp`, both Σ links and both PoKs hold;

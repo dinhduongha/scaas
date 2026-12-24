@@ -13,7 +13,7 @@ import {IOpenFactory} from "../factory/IOpenFactory.sol";
 ///        account and the mapping per seller, in `scaas.regulated` (`RegulatedLib.RegulatedStorage`, appended). Reached by
 ///        `DELEGATECALL` from the bodies of `RegulatedBase`; the token passes the subject, its `FACTORY` and its
 ///        `maxShielded`; whether a UA holds a current key of the token is the kind's own check, in `RegulatedBase`.
-/// @notice **UNAUDITED.** In the link closure of the kinds that offer the taxed confidential payment (12, 13); it links
+/// @notice **UNAUDITED.** In the link closure of the kinds that offer the taxed confidential payment (10 to 13); it links
 ///         `GovernanceLib` (`GovernanceUse.use`'s `useLimited`). One rule for every change (CTR-AS-0019, generalised): a
 ///         matured pending value folds in first; a change that tightens nothing applies at once and clears the pending one;
 ///         any other waits the factory's `noticePeriod()`. The views fold too, whatever the features say, so a change

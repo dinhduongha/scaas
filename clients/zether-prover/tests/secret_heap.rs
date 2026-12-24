@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Fable F-3 / cx D-12 (ZP-CZT-4, zether spec §8 invariant 7): no heap block that held a secret is freed unwiped. A spy
 //! allocator scans every block freed while it is armed (a `Vec` that grows frees its old block through `dealloc`) for the
-//! secret's 32 bytes: the key scalar `x` of a Schnorr signature, an auditor PoP, a burn and a transfer proof (the witness
-//! bytes, the salt's input), and the EIP-2333 seed of a key derivation. One test, so no other test frees blocks meanwhile.
+//! secret's 32 bytes: the key scalar `x` of a Schnorr signature, an auditor PoP, a burn, a transfer and a taxed payment's proof (the witness
+//! bytes, the salt's input), and the EIP-2333 seed of a key derivation; and the bits of a hidden amount, a difference and the
+//! remaining balance, one byte a bit, as arkworks' `to_bits_le` lays them out (Codex U2-1). One test, so no other test frees blocks meanwhile.
 //! UNAUDITED.
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering::SeqCst};
@@ -14,6 +15,8 @@ use zether_prover::bulletproofs::Gens;
 use zether_prover::curve::{encode_scalar, Bls12381, Fr, G};
 use zether_prover::elgamal::Ciphertext;
 use zether_prover::keys::ZetherKey;
+use zether_prover::tax::Block;
+use zether_prover::tax_proof::{prove_tax, TaxPayment};
 use zether_prover::zether::{prove_burn, prove_transfer, Binding, Header};
 
 type C = Bls12381;
@@ -133,6 +136,85 @@ fn no_secret_is_freed_unwiped() {
             );
         }),
     ));
+    let tax = ZetherKey::<C>::conf(&seed, 60, 2).unwrap();
+    let payment = TaxPayment {
+        header: header(),
+        block: Block {
+            payee: to.ua(),
+            tax_account: tax.ua(),
+            ..Block::default()
+        },
+        tax_class: 1,
+        payee: (to.y, 5),
+        tax: (tax.y, 0),
+        relay_fee: None,
+        token_auditor: G::<C>::zero(),
+        auditor: false,
+        acc,
+        balance: bal,
+        reference: None,
+        envelopes: Vec::new(),
+    };
+    hits.push((
+        "prove_tax",
+        freed_holding(x, || {
+            assert!(prove_tax(&gens, &k, &payment, &mut rng).is_ok());
+        }),
+    ));
+    // the first 32 bits of N − minAmt, T and b′ of a taxed payment, and of a transfer's amount and remaining balance
+    let bits = |v: u64| -> [u8; 32] { core::array::from_fn(|i| (v >> i & 1) as u8) };
+    let (n, t, big) = (0xa5c3_96e1u64, 0x9d2b_71f3u64, 1u64 << 40);
+    let mut taxed = payment.clone();
+    (taxed.block.tax_rate_hi, taxed.block.tax_cap) = (1_000_000, u64::MAX as u128);
+    taxed.block.min_amt = 0x1234_5678;
+    (taxed.payee.1, taxed.tax.1) = (n as u128 + 0x1234_5678, t as u128);
+    taxed.balance = big;
+    taxed.acc = zether_prover::elgamal::encrypt(&k.y, big, &Fr::<C>::from(5u64)).unwrap();
+    let rest = big - (n + 0x1234_5678) - t;
+    for (what, v) in [("N - minAmt", n), ("T", t), ("b'", rest)] {
+        hits.push((
+            what,
+            freed_holding(bits(v), || {
+                assert!(prove_tax(&gens, &k, &taxed, &mut rng).is_ok());
+            }),
+        ));
+    }
+    for (what, v) in [("a transfer's amount", n), ("a transfer's b'", big - n)] {
+        hits.push((
+            what,
+            freed_holding(bits(v), || {
+                let o = G::<C>::zero();
+                prove_transfer(&gens, &k, header(), to.y, o, taxed.acc, big, n, &mut rng).unwrap();
+            }),
+        ));
+    }
+    // a recipient's KEM seed read by the opening command (review OS-1): decoded into its array, never a freed copy
+    #[cfg(feature = "hazmat")]
+    {
+        let kem_seed: [u8; 96] =
+            core::array::from_fn(|i| (i as u8).wrapping_mul(53).wrapping_add(7));
+        let req = serde_json::json!({
+            "curve": "bls12381", "chainId": 31337, "chainUid": format!("0x{}", hex::encode([0x24u8; 32])),
+            "token": format!("0x{}", hex::encode([0x11u8; 20])),
+            "taxedEntry": {"fromUA": format!("0x{}", hex::encode([1u8; 32])), "sendCounter": 3, "taxClass": 2,
+                "feeLeg": false, "auditorOn": false, "envelopePayee": true, "envelopeTax": false,
+                "payId": format!("0x{}", hex::encode([2u8; 32]))},
+            "role": 0, "kemVersion": "3", "envelope": format!("0x{}", hex::encode([0u8; 1_680])),
+            "recipientUA": format!("0x{}", hex::encode([3u8; 32])), "kemSeed": format!("0x{}", hex::encode(kem_seed)),
+        })
+        .to_string();
+        let mut answer = String::new();
+        hits.push((
+            "openPayEnvelope's kemSeed",
+            freed_holding(kem_seed[..32].try_into().unwrap(), || {
+                answer = zether_prover::api::call("openPayEnvelope", &req).unwrap();
+            }),
+        ));
+        assert_eq!(
+            answer, r#"{"reference":null}"#,
+            "the command ran to its answer"
+        );
+    }
     #[cfg(feature = "hazmat")]
     {
         use zether_prover::schnorr::{

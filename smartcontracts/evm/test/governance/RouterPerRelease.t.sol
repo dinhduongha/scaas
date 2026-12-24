@@ -1015,7 +1015,11 @@ contract RouterG1Test is RegistryLineFixture {
         // Task 25d's figures): 123,856 -> 123,878, 138,873 -> 138,895; the other rows Task 25d's
         // PKR-0007 (the registry's dispatch with the four rotation-list views, -22 a registry call): 123,878 -> 123,856,
         // 138,895 -> 138,851, 122,442 -> 122,420, 121,960 -> 121,938, 123,047 -> 123,025; the eoa rows unchanged
-        uint256[7] memory pin = [uint256(123_856), 138_851, 122_420, 105_581, 121_938, 105_581, 123_025];
+        // ABS-0005 (the router's dispatch with the six ops of the auditor list, +10 on each row; the keyed path's checks moved to
+        // `GovernanceRouterLib.preAt` for the router's size row: one DELEGATECALL with its arguments copied, +8,077 on the gen 2
+        // env rows of a derived signer): 123,856 -> 131,943, 138,851 -> 146,938, 122,420 -> 122,430, 105,581 -> 105,591,
+        // 121,938 -> 121,948, 105,581 -> 105,591, 123,025 -> 123,035
+        uint256[7] memory pin = [uint256(131_943), 146_938, 122_430, 105_591, 121_948, 105_591, 123_035];
         for (uint256 i; i < 7; ++i) {
             emit log_named_uint(n[i], g[i]);
         }
@@ -1430,7 +1434,9 @@ contract RouterG1Test is RegistryLineFixture {
         // pqz-tax C7 (the router's dispatch with the six ops of the confidential tax configuration): 94,377 -> 94,355, 92,468 -> 92,446, 75,607 -> 75,585, 88,901 -> 88,945
         // PKR-0007 (the registry's dispatch, -22 a registry call): 94,355 -> 94,333, 92,446 -> 92,424, 88,945 -> 88,923; own
         // native unchanged
-        uint256[4] memory pin = [uint256(94_333), 92_424, 75_585, 88_923];
+        // ABS-0005 (the same two causes: +10 of dispatch, `GovernanceRouterLib.preAt` on the keyed row): 94,333 -> 102,395,
+        // 92,424 -> 92,434, 75,585 -> 75,595, 88,923 -> 88,933
+        uint256[4] memory pin = [uint256(102_395), 92_434, 75_595, 88_933];
         for (uint256 i; i < 4; ++i) {
             emit log_named_uint(n[i], g[i]);
         }

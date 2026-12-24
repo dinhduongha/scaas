@@ -17,9 +17,11 @@ use std::collections::BTreeSet;
 type R<T> = Result<T, String>;
 
 /// Every typed op the Zether token kinds take (the rows of `typed_ops.json` with a `zether` domain).
-pub const OPS: [(&str, &str); 33] = [
+pub const OPS: [(&str, &str); 36] = [
     // set-auditor (CTR-ZTH-0095, spec §5.2): the new auditor's consent, signed by its proof of possession (`auditorPop`)
     ("AuditorConsent", "AuditorConsent(address token,bytes32 auditor,uint32 epoch,bytes32 chainUid)"),
+    // ABS-0006: an auditor's consent to a token's list, signed the same way
+    ("AuditorListConsent", "AuditorListConsent(address token,bytes32 auditor,bytes32 chainUid)"),
     ("UABurn", "UABurn(bytes32 from,uint256 amount,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"),
     ("Wrap", "Wrap(address from,uint256 amount,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"),
     ("WrapLeg", "WrapLeg(address from,address underlying,uint256 amount,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"),
@@ -31,11 +33,12 @@ pub const OPS: [(&str, &str); 33] = [
     ("UAShield", "UAShield(bytes32 from,bytes32 toUA,uint256 amount,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"),
     ("WrapShield", "WrapShield(address from,address underlying,uint256 amountIn,bytes32 toUA,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"),
     ("UARollOver", "UARollOver(bytes32 from,bytes32 ua,uint256 n,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"),
-    ("UAZetherTransferSingle", "UAZetherTransferSingle(bytes32 from,ZetherSingle args,bytes proof,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)ZetherSingle(uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,G1 yFrom,G1 yTo,G1 cOut,G1 dOut,G1 cDeb,G1 cAud)"),
-    ("UAZetherTransfer", "UAZetherTransfer(bytes32 from,ZetherMulti args,bytes proof,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)ZetherLeg(G1 yTo,G1 cOut,G1 cAud,G1 dAud)ZetherMulti(uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,uint256 decoyFee,G1 yFrom,G1 dOut,G1 cDeb,ZetherLeg[] legs,bytes sealedMemo)"),
-    ("UAZetherTransferCompact", "UAZetherTransferCompact(bytes32 from,ZetherMulti args,bytes proof,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)ZetherLeg(G1 yTo,G1 cOut,G1 cAud,G1 dAud)ZetherMulti(uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,uint256 decoyFee,G1 yFrom,G1 dOut,G1 cDeb,ZetherLeg[] legs,bytes sealedMemo)"),
+    ("UAZetherTransferSingle", "UAZetherTransferSingle(bytes32 from,ZetherSingle args,bytes32 auditorUA,uint8 auditorCheck,bytes proof,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)ZetherSingle(uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,G1 yFrom,G1 yTo,G1 cOut,G1 dOut,G1 cDeb,G1 cAud)"),
+    ("UAZetherTransfer", "UAZetherTransfer(bytes32 from,ZetherMulti args,bytes32 auditorUA,uint8 auditorCheck,bytes proof,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)ZetherLeg(G1 yTo,G1 cOut,G1 cAud,G1 dAud)ZetherMulti(uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,uint256 decoyFee,G1 yFrom,G1 dOut,G1 cDeb,ZetherLeg[] legs,bytes sealedMemo)"),
+    ("UAZetherTransferCompact", "UAZetherTransferCompact(bytes32 from,ZetherMulti args,bytes32 auditorUA,uint8 auditorCheck,bytes proof,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)ZetherLeg(G1 yTo,G1 cOut,G1 cAud,G1 dAud)ZetherMulti(uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,uint256 decoyFee,G1 yFrom,G1 dOut,G1 cDeb,ZetherLeg[] legs,bytes sealedMemo)"),
     ("UAZetherUnshield", "UAZetherUnshield(bytes32 from,ZetherBurn args,uint256 amount,bytes32 recipient,bytes proof,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)ZetherBurn(uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes32 beneficiaryUA,G1 yFrom)"),
     ("UAZetherUnshieldUnwrap", "UAZetherUnshieldUnwrap(bytes32 from,ZetherBurn args,Unwrap unwrap,bytes proof,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)Unwrap(address underlying,bytes32 recipient,uint256 amount,uint256 minOut)ZetherBurn(uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes32 beneficiaryUA,G1 yFrom)"),
+    ("UAZetherPayWithTax", "UAZetherPayWithTax(bytes32 from,ZetherTaxPay args,bytes32 auditorUA,uint8 auditorCheck,bytes proof,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)ZetherLeg(G1 yTo,G1 cOut,G1 cAud,G1 dAud)ZetherTaxPay(uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,G1 yFrom,G1 dOut,G1 cDeb,bytes sealedMemo,ZetherLeg net,ZetherLeg tax,ZetherLeg relayFee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee,bytes envelopeTax,uint64 kemVersionTax)"),
     ("UARollOverSigned", "UARollOverSigned(bytes32 from,bytes32 ua,uint64 expectedPendingSeq,uint64 validUntilBlock,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"),
     ("UASetRollOverMode", "UASetRollOverMode(bytes32 from,bytes32 ua,uint8 rollOverMode,uint64 validUntilBlock,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"),
     ("UARollOverBatch", "UARollOverBatch(bytes32 from,bytes32[] uas,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"),
@@ -59,6 +62,8 @@ pub const OPS: [(&str, &str); 33] = [
     // zether-pool L2 Task 20 (ZAP-0022, spec §5.4): the ragequit, its statement nested; the proof enters by its hash
     ("ZetherPoolRagequit", "ZetherPoolRagequit(ZetherPoolRagequitStatement statement,bytes32 proofHash)ZetherPoolRagequitStatement(bytes32 chainUid,bytes32 label,uint32 leafIndex,uint64 amount,bytes32 nullifier,uint64 validUntilBlock)"),
     // zether-pool L2 Task 23 (ZAP-0026, spec §5.6): an ASP root, signed by the pool's `aspUA`
+    // ZPX-0003: the context the pool's taxed withdraw is proven over; nobody signs it
+    ("ZetherPoolPayWithTaxCtx", "ZetherPoolPayWithTaxCtx(ZetherPoolPayWithTax p,bytes32 envHash,bytes32 creditHash,bytes32 memoHash,bytes32 deliveryHash,bytes32 auditorLinkHash)ZetherPoolPayWithTax(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,uint64 kemVersionPayee,uint64 kemVersionTax,uint8 taxClass)"),
     ("ZetherPoolAspRoot", "ZetherPoolAspRoot(bytes32 chainUid,bytes32 root,uint64 seq,uint64 validUntilBlock)"),
 ];
 
@@ -276,7 +281,7 @@ pub fn typed_digest(
 // ---------------------------------------------------------------------------------------------
 
 use crate::abi::Tok;
-use crate::envelope::{self, InnerSig, MemberSig, UASig};
+use crate::envelope::{self, InnerSig, MemberSig, NamedAuditor, UASig};
 
 fn hx(b: &[u8]) -> String {
     format!("0x{}", hex::encode(b))
@@ -486,11 +491,27 @@ pub fn named_call(v: &Value) -> R<Value> {
     let lanes = json!({"batch": field(env, "batch")?, "nonce": field(env, "nonce")?, "validUntil": field(env, "validUntil")?,
         "mode": field(env, "mode")?, "relayer": field(env, "relayer")?, "fee": field(env, "fee")?, "feeRecipient": field(env, "feeRecipient")?});
     let (from, proof_h) = (field(env, "from")?, json!(hx(&proof)));
+    // ABS-0011: a payment signs the auditor it names and its flag, both 0 without the copy; an unshield has neither
+    let payment = op.starts_with("UAZetherTransfer");
+    let aud = if payment {
+        NamedAuditor {
+            ua: word(v, "auditorUA", 32)?,
+            check: u8::try_from(num_u64(v, "auditorCheck")?)
+                .ok()
+                .filter(|c| *c <= 2)
+                .ok_or("`auditorCheck` must be 0, 1 or 2 (BadAuditorCheck)")?,
+        }
+    } else if v.get("auditorUA").or(v.get("auditorCheck")).is_some() {
+        return Err("`auditorUA` and `auditorCheck` are for a payment only".into());
+    } else {
+        NamedAuditor::default()
+    };
+    let paid = |args: Value| json!({"from": from, "args": args, "auditorUA": hx(&aud.ua), "auditorCheck": aud.check, "proof": proof_h});
     let sg = sig.clone().unwrap_or_default();
     let (message, calldata) = match op {
         "UAZetherTransferSingle" => (
-            json!({"from": from, "args": single_args(&payload, &ben)?, "proof": proof_h}),
-            envelope::named_transfer_single_call(&env_toks, &payload, &proof, &ben, &sg),
+            paid(single_args(&payload, &ben)?),
+            envelope::named_transfer_single_call(&env_toks, &payload, &aud, &proof, &ben, &sg),
         ),
         "UAZetherTransfer" | "UAZetherTransferCompact" => {
             let name = if op == "UAZetherTransfer" {
@@ -499,8 +520,10 @@ pub fn named_call(v: &Value) -> R<Value> {
                 "mtxConfidentialTransferCompact"
             };
             (
-                json!({"from": from, "args": multi_args(&payload, &ben)?, "proof": proof_h}),
-                envelope::named_transfer_multi_call(name, &env_toks, &payload, &proof, &ben, &sg),
+                paid(multi_args(&payload, &ben)?),
+                envelope::named_transfer_multi_call(
+                    name, &env_toks, &payload, &aud, &proof, &ben, &sg,
+                ),
             )
         }
         "UAZetherUnshield" => {

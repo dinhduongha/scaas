@@ -1,0 +1,12 @@
+# The taxed Zether payment on a local chain that enforces the transaction cap (tasks Z24, P18); UNAUDITED code
+# anvil Version: 1.9.0, --hardfork amsterdam --enable-tx-gas-limit, block gas limit 60,000,000; set n2304-kmax4096; real proofs
+# the dearest tax mode (T2 within bounds) of each fee mode; pool rows: circuit 15; gas limit = 2^24 + the state gas
+# control: an endless loop sent with 40,000,000 gas stops at 2^24 = 16,777,216
+form | status | receipt gas | regular (receipt less state) | state gas (forge's pin) | control | result
+public_fee | 1 | 11,915,562 | 6,026,592 | 5,888,970 | control stopped at 16,777,216 | ok
+hidden_fee_floor | 1 | 14,544,744 | 6,697,374 | 7,847,370 | control stopped at 16,777,216 | ok
+hidden_fee_rate | 1 | 15,239,944 | 7,392,574 | 7,847,370 | control stopped at 16,777,216 | ok
+pool_public_fee | 1 | 18,182,747 | 8,987,447 | 9,195,300 | control stopped at 16,777,216 | ok
+pool_hidden_fee_floor | 1 | 21,088,759 | 9,739,219 | 11,349,540 | control stopped at 16,777,216 | ok
+pool_hidden_fee_rate | 1 | 21,775,662 | 10,426,122 | 11,349,540 | control stopped at 16,777,216 | ok
+ok 6/6

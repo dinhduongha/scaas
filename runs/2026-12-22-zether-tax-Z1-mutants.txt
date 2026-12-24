@@ -1,0 +1,10 @@
+# Z1 mutants at commit 6fafb4b6a (name | outcome | test)
+width-not-absorbed | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --lib -- range_width_in_transcript
+stores-read-end-to-end | killed elsewhere | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --lib -- tax_generators_slot_order
+seven-rounds-at-64 | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --lib -- range_128_roundtrip
+extension-in-blob | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --lib -- tax_generators_prefix
+low-bits-without-the-check | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --lib -- range_128_rejects_2pow128
+5 mutants, 4 killed, 1 survived (1 killed elsewhere), 0 not loaded
+# Z1 mutants at commit 6fafb4b6a (name | outcome | test)
+stores-read-end-to-end | killed | ../../scripts/capped cargo test --locked -j 2 --features hazmat,test-hooks --lib -- tax_generators_slot_order
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

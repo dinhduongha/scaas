@@ -67,9 +67,10 @@ pub enum Binding {
     Direct,
     /// `ZTX_V1_RELAYED` with `envelopeBinding` from [`crate::envelope::envelope_binding`].
     Relayed([u8; 32]),
-    /// `ZTX_V1_DIRECT` with [`crate::envelope::unwrap_binding`]: a direct `mtxUnshieldUnwrap` binds its leg and
-    /// `minOut` (controller ruling, pending the owner). The pool deposit's transfer carries the same words with
-    /// `envelopeBinding = statementDigest` ([`prove_pool_deposit`]; ZAP-0015 (7)).
+    /// `ZTX_V1_DIRECT` with a word that is not 0, by the operation: [`crate::envelope::unwrap_binding`] on a direct
+    /// `mtxUnshieldUnwrap`, its leg and `minOut` (controller ruling, pending the owner); a payment's
+    /// [`crate::envelope::NamedAuditor::binding`] (ABS-0011); the statement digest on a pool deposit's transfer
+    /// ([`prove_pool_deposit`]; ZAP-0015 (7)).
     Unwrap([u8; 32]),
 }
 
@@ -106,7 +107,7 @@ fn salt_word(salt: &[u8; 16]) -> [u8; 32] {
     o
 }
 
-fn be32_u64(v: u64) -> [u8; 32] {
+pub(crate) fn be32_u64(v: u64) -> [u8; 32] {
     let mut o = [0u8; 32];
     o[24..].copy_from_slice(&v.to_be_bytes());
     o
@@ -137,7 +138,7 @@ impl Header {
         self.encode_with(op_tag, proof_system_id::<C>())
     }
 
-    fn encode_with(&self, op_tag: [u8; 32], psid: [u8; 32]) -> Vec<u8> {
+    pub(crate) fn encode_with(&self, op_tag: [u8; 32], psid: [u8; 32]) -> Vec<u8> {
         let (tag, binding) = match self.binding {
             Binding::Direct => (keccak256(b"ZTX_V1_DIRECT"), [0u8; 32]),
             Binding::Relayed(b) => (keccak256(b"ZTX_V1_RELAYED"), b),
@@ -168,7 +169,7 @@ impl Header {
         Self::decode_with(b, op_tag, proof_system_id::<C>())
     }
 
-    fn decode_with(b: &[u8], op_tag: [u8; 32], psid: [u8; 32]) -> Result<Self, ZError> {
+    pub(crate) fn decode_with(b: &[u8], op_tag: [u8; 32], psid: [u8; 32]) -> Result<Self, ZError> {
         if b.len() < HEADER_LEN {
             return Err(ZError::BadStatement("short header"));
         }
@@ -261,11 +262,11 @@ impl<'a, C: ZCurve> Reader<'a, C> {
     }
 }
 
-fn cat<C: ZCurve>(pts: &[&G<C>]) -> Vec<u8> {
+pub(crate) fn cat<C: ZCurve>(pts: &[&G<C>]) -> Vec<u8> {
     pts.iter().flat_map(|p| encode_point::<C>(p)).collect()
 }
 
-fn cat_s<C: ZCurve>(ss: &[&Fr<C>]) -> Vec<u8> {
+pub(crate) fn cat_s<C: ZCurve>(ss: &[&Fr<C>]) -> Vec<u8> {
     ss.iter().flat_map(|s| encode_scalar::<C>(s)).collect()
 }
 
@@ -409,7 +410,7 @@ fn payload_head(h: &Header) -> Vec<u8> {
 
 /// With the auditor on, the auditor key is neither the sender nor a recipient (`AuditorKeyAsParty`, review C0-1 note;
 /// the Zether twin of PQZ F-4): `C_out_j` or `C_deb` under `Y_a` would sit next to the auditor copies.
-fn no_auditor_party<C: ZCurve>(y_a: G<C>, parties: &[G<C>]) -> Result<(), ZError> {
+pub(crate) fn no_auditor_party<C: ZCurve>(y_a: G<C>, parties: &[G<C>]) -> Result<(), ZError> {
     if !y_a.is_zero() && parties.contains(&y_a) {
         return Err(ZError::BadStatement(
             "AuditorKeyAsParty: the auditor key is the sender or a recipient",
@@ -530,7 +531,10 @@ impl<C: ZCurve> TransferProof<C> {
     }
 }
 
-fn witness_bytes<C: ZCurve>(ss: &[&Fr<C>], statement: &[u8]) -> zeroize::Zeroizing<Vec<u8>> {
+pub(crate) fn witness_bytes<C: ZCurve>(
+    ss: &[&Fr<C>],
+    statement: &[u8],
+) -> zeroize::Zeroizing<Vec<u8>> {
     // Fable F-3 / cx D-12: the final size first (`cat_s`'s collect grows), each scalar's bytes wiped
     let mut b = zeroize::Zeroizing::new(Vec::with_capacity(32 * ss.len() + statement.len()));
     for s in ss {
@@ -587,8 +591,8 @@ pub fn prove_transfer_core<C: ZCurve, R: RngCore + CryptoRng>(
         ]),
     );
     let c = nz_challenge::<C>(&mut tr, "sigma.c")?;
-    let bp_v = bp::prove_unchecked(&mut tr, gens, N_V, &w.v, &w.gamma_v, &mut n)?;
-    let bp_b = bp::prove_unchecked(&mut tr, gens, N_B, &w.b_prime, &w.gamma_b, &mut n)?;
+    let bp_v = bp::prove_low_bits(&mut tr, gens, N_V, &w.v, &w.gamma_v, &mut n)?;
+    let bp_b = bp::prove_low_bits(&mut tr, gens, N_B, &w.b_prime, &w.gamma_b, &mut n)?;
     Ok(TransferProof {
         v_v,
         v_b,
@@ -661,7 +665,7 @@ pub fn verify_transfer<C: ZCurve>(
 }
 
 /// `info = tag ‖ chainUid ‖ token(20) ‖ fromUA ‖ be32(sendCounter) ‖ salt` (CTR-ZTH-0030, CTR-ZTH-0050).
-fn sender_info(tag: &[u8], h: &Header, from_ua: &[u8; 32], salt: &[u8; 16]) -> Vec<u8> {
+pub(crate) fn sender_info(tag: &[u8], h: &Header, from_ua: &[u8; 32], salt: &[u8; 16]) -> Vec<u8> {
     [
         tag,
         &h.chain_uid,
@@ -675,7 +679,7 @@ fn sender_info(tag: &[u8], h: &Header, from_ua: &[u8; 32], salt: &[u8; 16]) -> V
 
 /// `HKDF-SHA256(IKM = seed_zether, salt = ∅, info, L)`; `seed_zether` is the R33 conf key `x` (the per-account Zether
 /// secret the wallet seed determines; controller ruling, pending the owner).
-fn sender_hkdf<C: ZCurve>(x: &Fr<C>, info: &[u8], out: &mut [u8]) {
+pub(crate) fn sender_hkdf<C: ZCurve>(x: &Fr<C>, info: &[u8], out: &mut [u8]) {
     let mut ikm = encode_scalar::<C>(x);
     Hkdf::<Sha256>::new(None, &ikm)
         .expand(info, out)
@@ -719,7 +723,7 @@ pub fn derive_t<C: ZCurve>(
 
 /// What a build's salt is hedged over besides `x` (early audit CZT-2): the header as the prover holds it before the salt
 /// (binding, counters, fee, beneficiary, expiry), `acc`, the auditor key and every `(Y_j, v_j)`.
-fn salt_context<C: ZCurve>(
+pub(crate) fn salt_context<C: ZCurve>(
     h: &Header,
     acc: &Ciphertext<C>,
     y_aud: &G<C>,
@@ -738,7 +742,10 @@ fn salt_context<C: ZCurve>(
             o
         }
     };
-    let mut c = Zeroizing::new(binding.to_vec());
+    // at its final size, so no grown block keeps an amount unwiped
+    let size = 33 + 40 + 32 + (3 + legs.len()) * point_len::<C>() + 8 * legs.len();
+    let mut c = Zeroizing::new(Vec::with_capacity(size));
+    c.extend_from_slice(&binding);
     for n in [
         h.chain_id,
         h.send_counter,
@@ -762,7 +769,7 @@ fn salt_context<C: ZCurve>(
 /// `salt = SHA-512("ZETHER-SALT-v1" ‖ be8(|x ‖ ctx|) ‖ x ‖ ctx ‖ rng16 ‖ be8(i))[..16]` (16 RNG bytes, as before), `ctx` = [`salt_context`], `i` the
 /// draw; a stuck RNG then repeats a salt only for a byte-identical build. The salt stays an opaque on-chain value: recovery,
 /// the statement and the verifier do not change.
-fn draw_salt<C: ZCurve, R: RngCore>(
+pub(crate) fn draw_salt<C: ZCurve, R: RngCore>(
     x: &Fr<C>,
     h: &Header,
     from_ua: &[u8; 32],
@@ -1158,7 +1165,7 @@ pub fn build_gas<C: ZCurve>(
 
 /// Refuse a build over the cap, naming the estimate, the most recipients this form takes and the cheaper forms that
 /// fit at this `M` (leaving the auditor out is the sender's choice on an `OPTIONAL` token only; `bundle`
-/// need a `BUNDLE` token). `relayed`: the build carries an envelope binding, so the relayed column applies; `decoy`:
+/// need a `BUNDLE` token). `relayed`: the build carries a binding, so the relayed column applies; `decoy`:
 /// it pays a `decoyFee` ([`build_gas`]).
 fn check_gas<C: ZCurve>(
     mode: TransferMode,
@@ -1567,7 +1574,7 @@ pub struct MultiTransferProof<C: ZCurve> {
 impl<C: ZCurve> MultiTransferProof<C> {
     /// `V_b ‖ A_y ‖ A_D ‖ A_deb ‖ A_bal ‖ A_Vb ‖ (V_vj ‖ A_out_j ‖ A_aud_j ‖ A_Daud_j ‖ A_Vvj)_j` — what `sigma.commit`
     /// absorbs.
-    fn commit_bytes(&self) -> Vec<u8> {
+    pub(crate) fn commit_bytes(&self) -> Vec<u8> {
         let mut b = cat::<C>(&[
             &self.v_b,
             &self.a_y,
@@ -1661,21 +1668,87 @@ impl<C: ZCurve> MultiTransferProof<C> {
     }
 }
 
-/// Σ (E1–E8 with E3_j/E6_j/E6′_j/E7_j per recipient) + one Bulletproof per `v_j` + one for `b'`, one
-/// transcript. No consistency checks, as [`prove_transfer_core`].
-#[doc(hidden)]
-pub fn prove_transfer_multi_core<C: ZCurve, R: RngCore + CryptoRng>(
+/// The points of a multi-recipient statement its Σ part speaks of; the taxed payment (ZTX-0012) proves the same relation
+/// over a statement of its own.
+pub(crate) struct SigmaPoints<'a, C: ZCurve> {
+    pub y_f: G<C>,
+    pub y_a: G<C>,
+    pub acc: Ciphertext<C>,
+    pub d_out: G<C>,
+    pub legs: &'a [Leg<C>],
+}
+
+/// The Σ part of a multi-recipient proof: commitments and responses, the range proofs still to come.
+pub(crate) struct SigmaMulti<C: ZCurve> {
+    head: [G<C>; 6],
+    legs: Vec<[G<C>; 5]>,
+    /// `z_x z_s z_b z_gb`
+    z: [Fr<C>; 4],
+    /// `z_vj z_gvj z_tj`
+    z_legs: Vec<[Fr<C>; 3]>,
+}
+
+impl<C: ZCurve> SigmaMulti<C> {
+    /// The proof with the range proofs of `v_1 … v_M` and of `b'`.
+    pub(crate) fn with_ranges(
+        self,
+        bps: Vec<RangeProof<C>>,
+        bp_b: RangeProof<C>,
+    ) -> MultiTransferProof<C> {
+        let [v_b, a_y, a_d, a_deb, a_bal, a_vb] = self.head;
+        let [z_x, z_s, z_b, z_gb] = self.z;
+        let legs = self.legs.into_iter().zip(self.z_legs).zip(bps);
+        MultiTransferProof {
+            v_b,
+            a_y,
+            a_d,
+            a_deb,
+            a_bal,
+            a_vb,
+            z_x,
+            z_s,
+            z_b,
+            z_gb,
+            legs: legs
+                .map(
+                    |(([v_v, a_out, a_aud, a_daud, a_vv], [z_v, z_gv, z_t]), bp_v)| LegProof {
+                        v_v,
+                        a_out,
+                        a_aud,
+                        a_daud,
+                        a_vv,
+                        z_v,
+                        z_gv,
+                        z_t,
+                        bp_v,
+                    },
+                )
+                .collect(),
+            bp_b,
+        }
+    }
+}
+
+/// Σ (E1–E8 with E3_j/E6_j/E6′_j/E7_j per recipient) over the statement's bytes `stmt`: the transcript after `sigma.c` and
+/// the nonces the range proofs go on with. `commitments` sees each leg's `V_j A_out_j A_aud_j A_Daud_j A_Vj` before they are
+/// absorbed: a test hook's junk, nothing in every other caller.
+pub(crate) fn prove_sigma_multi<C: ZCurve, R: RngCore + CryptoRng>(
     gens: &Gens<C>,
-    st: &MultiTransferStatement<C>,
+    stmt: &[u8],
+    st: &SigmaPoints<C>,
     w: &MultiTransferWitness<C>,
+    commitments: impl FnOnce(&mut [[G<C>; 5]]),
     rng: &mut R,
-) -> Result<MultiTransferProof<C>, ZError> {
+) -> Result<(SigmaMulti<C>, Transcript, Nonces), ZError> {
     let (g, hb) = (gens.g, gens.h);
-    let stmt = st.encode();
-    let aud = st.auditor_on();
+    let aud = !st.y_a.is_zero();
+    let m = st.legs.len();
+    if w.v.len() != m || w.gamma_v.len() != m || w.t.len() != m {
+        return Err(ZError::BadStatement("witness: one v, gamma and t a leg"));
+    }
     let mut secrets = vec![&w.x, &w.s, &w.b_prime, &w.gamma_b];
     secrets.extend(w.v.iter().chain(&w.t).chain(&w.gamma_v));
-    let mut n = Nonces::new(&witness_bytes::<C>(&secrets, &stmt), rng)?;
+    let mut n = Nonces::new(&witness_bytes::<C>(&secrets, stmt), rng)?;
     // early audit CZT-3: the Σ nonces wiped on every exit
     let ks: Zeroizing<[Fr<C>; 4]> = Zeroizing::new(std::array::from_fn(|_| n.next::<C>()));
     let [k_x, k_s, k_b, k_gb] = &*ks;
@@ -1696,7 +1769,7 @@ pub fn prove_transfer_multi_core<C: ZCurve, R: RngCore + CryptoRng>(
         g * k_b + hb * k_gb,                                // A_Vb
     ];
     let o = G::<C>::zero();
-    let leg_pts: Vec<[G<C>; 5]> = st
+    let mut legs: Vec<[G<C>; 5]> = st
         .legs
         .iter()
         .zip(k.iter())
@@ -1711,50 +1784,70 @@ pub fn prove_transfer_multi_core<C: ZCurve, R: RngCore + CryptoRng>(
             ]
         })
         .collect();
+    commitments(&mut legs);
     let mut commits = cat::<C>(&head.iter().collect::<Vec<_>>());
-    for l in &leg_pts {
+    for l in &legs {
         commits.extend(cat::<C>(&l.iter().collect::<Vec<_>>()));
     }
     let mut tr = Transcript::new();
-    tr.absorb("statement", &stmt);
+    tr.absorb("statement", stmt);
     tr.absorb("sigma.commit", &commits);
     let c = nz_challenge::<C>(&mut tr, "sigma.c")?;
-    let mut legs = Vec::with_capacity(leg_pts.len());
-    for (j, [v_v, a_out, a_aud, a_daud, a_vv]) in leg_pts.into_iter().enumerate() {
-        let bp_v = bp::prove_unchecked(&mut tr, gens, N_V, &w.v[j], &w.gamma_v[j], &mut n)?;
-        let [k_v, k_gv, k_t] = &k[j];
-        legs.push(LegProof {
-            v_v,
-            a_out,
-            a_aud,
-            a_daud,
-            a_vv,
-            z_v: *k_v + c * w.v[j],
-            z_gv: *k_gv + c * w.gamma_v[j],
-            z_t: if aud {
-                *k_t + c * w.t[j]
-            } else {
-                Fr::<C>::zero()
-            },
-            bp_v,
-        });
-    }
-    let bp_b = bp::prove_unchecked(&mut tr, gens, N_B, &w.b_prime, &w.gamma_b, &mut n)?;
-    let [v_b, a_y, a_d, a_deb, a_bal, a_vb] = head;
-    Ok(MultiTransferProof {
-        v_b,
-        a_y,
-        a_d,
-        a_deb,
-        a_bal,
-        a_vb,
-        z_x: *k_x + c * w.x,
-        z_s: *k_s + c * w.s,
-        z_b: *k_b + c * w.b_prime,
-        z_gb: *k_gb + c * w.gamma_b,
-        legs,
-        bp_b,
-    })
+    let z_legs = k
+        .iter()
+        .enumerate()
+        .map(|(j, [k_v, k_gv, k_t])| {
+            [
+                *k_v + c * w.v[j],
+                *k_gv + c * w.gamma_v[j],
+                if aud {
+                    *k_t + c * w.t[j]
+                } else {
+                    Fr::<C>::zero()
+                },
+            ]
+        })
+        .collect();
+    let z = [
+        *k_x + c * w.x,
+        *k_s + c * w.s,
+        *k_b + c * w.b_prime,
+        *k_gb + c * w.gamma_b,
+    ];
+    Ok((
+        SigmaMulti {
+            head,
+            legs,
+            z,
+            z_legs,
+        },
+        tr,
+        n,
+    ))
+}
+
+/// Σ ([`prove_sigma_multi`]) + one Bulletproof per `v_j` + one for `b'`, one transcript. No consistency checks, as
+/// [`prove_transfer_core`].
+#[doc(hidden)]
+pub fn prove_transfer_multi_core<C: ZCurve, R: RngCore + CryptoRng>(
+    gens: &Gens<C>,
+    st: &MultiTransferStatement<C>,
+    w: &MultiTransferWitness<C>,
+    rng: &mut R,
+) -> Result<MultiTransferProof<C>, ZError> {
+    let points = SigmaPoints {
+        y_f: st.y_f,
+        y_a: st.y_a,
+        acc: st.acc,
+        d_out: st.d_out,
+        legs: &st.legs,
+    };
+    let (sigma, mut tr, mut n) = prove_sigma_multi(gens, &st.encode(), &points, w, |_| (), rng)?;
+    let bps = (w.v.iter().zip(&w.gamma_v))
+        .map(|(v, g)| bp::prove_low_bits(&mut tr, gens, N_V, v, g, &mut n))
+        .collect::<Result<_, _>>()?;
+    let bp_b = bp::prove_low_bits(&mut tr, gens, N_B, &w.b_prime, &w.gamma_b, &mut n)?;
+    Ok(sigma.with_ranges(bps, bp_b))
 }
 
 /// Native mirror of the on-chain multi-recipient verifier.
@@ -1963,6 +2056,27 @@ pub fn prove_pool_deposit<C: ZCurve, R: RngCore + CryptoRng>(
     prove_built(gens, st, w, rng)
 }
 
+/// The legs `(Y_j, C_out_j, C_aud_j, D_aud_j)` of the values `vs` under the shared `s` and each copy's own `t_j` (all `O`
+/// when `y_aud` is).
+pub(crate) fn encrypt_legs<C: ZCurve>(
+    keys: impl Iterator<Item = G<C>>,
+    vs: &[Fr<C>],
+    s: &Fr<C>,
+    y_aud: &G<C>,
+    t: &[Fr<C>],
+) -> Vec<Leg<C>> {
+    let (g, o, aud) = (generator::<C>(), G::<C>::zero(), !y_aud.is_zero());
+    keys.zip(vs)
+        .zip(t)
+        .map(|((y, v), t)| Leg {
+            y_t: y,
+            c_out: g * v + y * s,
+            c_aud: if aud { g * v + *y_aud * t } else { o },
+            d_aud: if aud { g * t } else { o },
+        })
+        .collect()
+}
+
 /// Build a multi transfer (salt, legs, memo) without its proof: the statement and the witness, `γ` still unset.
 #[allow(clippy::too_many_arguments)]
 fn build_multi<C: ZCurve, R: RngCore + CryptoRng>(
@@ -1998,7 +2112,12 @@ fn build_multi<C: ZCurve, R: RngCore + CryptoRng>(
     let b_prime = (balance as u128)
         .checked_sub(total + header.fee as u128)
         .ok_or(ZError::BadStatement("insufficient balance"))? as u64;
-    let relayed = matches!(header.binding, Binding::Relayed(_));
+    // ABS-0011: a direct payment that names its auditor takes the relayed column, the safe side
+    let relayed = match header.binding {
+        Binding::Direct => false,
+        Binding::Relayed(_) => true,
+        Binding::Unwrap(_) => !pool,
+    };
     let aud = !y_aud.is_zero();
     check_gas::<C>(
         mode,
@@ -2036,18 +2155,7 @@ fn build_multi<C: ZCurve, R: RngCore + CryptoRng>(
         keccak256(&memo)
     };
     let vs: Vec<Fr<C>> = recipients.iter().map(|(_, v)| Fr::<C>::from(*v)).collect();
-    let o = G::<C>::zero();
-    let legs = recipients
-        .iter()
-        .zip(&vs)
-        .zip(&t)
-        .map(|(((y, _), v), t)| Leg {
-            y_t: *y,
-            c_out: g * *v + *y * s,
-            c_aud: if aud { g * *v + y_aud * *t } else { o },
-            d_aud: if aud { g * *t } else { o },
-        })
-        .collect();
+    let legs = encrypt_legs(recipients.iter().map(|(y, _)| *y), &vs, &s, &y_aud, &t);
     let st = MultiTransferStatement {
         mode,
         pool,
@@ -2247,7 +2355,7 @@ pub fn prove_burn_core<C: ZCurve, R: RngCore + CryptoRng>(
     tr.absorb("statement", &stmt);
     tr.absorb("sigma.commit", &cat::<C>(&[&v_b, &a_y, &a_bal, &a_vb]));
     let c = nz_challenge::<C>(&mut tr, "sigma.c")?;
-    let bp_b = bp::prove_unchecked(&mut tr, gens, N_B, &w.b_prime, &w.gamma_b, &mut n)?;
+    let bp_b = bp::prove_low_bits(&mut tr, gens, N_B, &w.b_prime, &w.gamma_b, &mut n)?;
     Ok(BurnProof {
         v_b,
         a_y,

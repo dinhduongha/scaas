@@ -121,14 +121,15 @@ contract RegulatedInitTest is RegFixture {
         }
     }
 
-    /// The holders (spec §2.4, RK-1, CTR-AS-0003): `roles.issuer` / `roles.compliance` contracts (an EOA `RoleNotContract`),
+    /// The holders (spec §2.4, RK-1, CTR-AS-0003): `roles.issuer` / `roles.compliance` contracts (an EOA `RoleNotContract`; the
+    /// issuer's first such bit is 6, bit 5 takes any holder: CTR-GOV-0038),
     /// never one id for `FORCE` and `RECORD` (`RoleConflict`); with no owner and the role bits unlocked, `AdminHasHolders`.
     function test_holderRules() public {
         for (uint256 i; i < 2; ++i) {
             IOpenFactory.TokenKind k = i == 0 ? K8 : K9;
             IFactoryToken.TokenConfig memory c = _cfg(i);
             c.roles.issuer = nid(bob);
-            _refused(k, c, abi.encodeWithSelector(IGovernance.RoleNotContract.selector, uint8(5), nid(bob)));
+            _refused(k, c, abi.encodeWithSelector(IGovernance.RoleNotContract.selector, uint8(6), nid(bob)));
             c = _cfg(i);
             c.roles.compliance = nid(bob);
             _refused(k, c, abi.encodeWithSelector(IGovernance.RoleNotContract.selector, uint8(10), nid(bob)));

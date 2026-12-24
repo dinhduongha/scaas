@@ -46,6 +46,32 @@ interface IConfidentialToken {
     ///         `epoch` the one the proposal would have given.
     event AuditorProposalCancelled(uint32 epoch);
 
+    // ------------------------------------------------------------------ the token's auditor list (bit 32, CTR-GOV-0037; an index
+    // aid: every value is also in state)
+
+    /// @notice An auditor joined the list, or came back with a new consent; it is on it from `eta` (ABS-0003).
+    event AuditorEnrolled(bytes32 auditor, uint64 eta);
+    /// @notice A disabled entry is on the list again from `eta`.
+    event AuditorEnabled(bytes32 auditor, uint64 eta);
+    /// @notice An entry left the list at once.
+    event AuditorDisabled(bytes32 auditor);
+    /// @notice `ua`'s own auditor (0: none), its group (0: none), a group's auditor (0: none) (ABS-0004).
+    event UaAuditorSet(bytes32 indexed ua, bytes32 auditor);
+    event UaAuditorGroupSet(bytes32 indexed ua, uint32 group);
+    event GroupAuditorSet(uint32 indexed group, bytes32 auditor);
+
+    /// @notice The auditor is not on the token's list now: no entry, a disabled one, one before its `eta`, or a replaced shared
+    ///         auditor (ABS-0001); 0 for a payment whose auditor copy is on and names none.
+    error AuditorNotListed(bytes32 auditorUA);
+    /// @notice The payment's `auditorCheck` asked for the checked side's auditor, which is `resolved` now (ABS-0015).
+    error AuditorNotAssigned(bytes32 auditorUA, bytes32 resolved);
+    /// @notice An enrolment or an enable of an entry already enabled or waiting (ABS-0003).
+    error AuditorAlreadyListed(bytes32 auditorUA);
+    /// @notice `auditorCheck` above 2 (ABS-0015).
+    error BadAuditorCheck(uint8 auditorCheck);
+    /// @notice `setGroupAuditor` of group 0, which no UA belongs to (ABS-0004).
+    error AuditorGroupZero();
+
     /// @notice A confirm before the proposal's `eta` (set-auditor spec §5.1; a relayer queues it).
     error AuditorNotReady(uint64 eta);
     /// @notice Another value than the live proposal's, or the current auditor's (one proposal at a time).

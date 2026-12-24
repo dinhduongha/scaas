@@ -191,14 +191,14 @@ contract ZetherPoolStatementTest is Test {
     function test_plainEntriesRefusePoolStatement() public {
         for (uint256 i; i < 2; ++i) {
             Row memory r = _row(i);
-            bytes memory plain = stm.transferStatement(r.token, r.t, _plainMode(r), bytes32(0));
+            bytes memory plain = stm.transferStatement(r.token, r.t, _plainMode(r), 0, 0, bytes32(0));
             assertTrue(
                 _word(plain, 0) != ZetherTypes.OP_POOL_DEPOSIT_HASH
                     && _word(plain, 0) != ZetherTypes.OP_POOL_DEPOSIT_BUNDLE,
                 "a plain entry's statement never carries a pool opTag"
             );
             assertFalse(ver.verifyTransferMulti(plain, r.proof), "a plain statement refuses the pool proof");
-            plain = stm.transferStatement(r.token, r.t, _plainMode(r), r.digest);
+            plain = stm.transferStatement(r.token, r.t, _plainMode(r), 0, 0, r.digest);
             assertFalse(ver.verifyTransferMulti(plain, r.proof), "relayed with the digest as binding: refused too");
         }
     }
@@ -208,7 +208,7 @@ contract ZetherPoolStatementTest is Test {
         Row memory r = _row(1);
         vm.etch(reg, address(new PoolStmtOnlyKey(ZetherTypes.toUA(abi.encode(r.t.yFrom)))).code);
         vm.expectRevert(abi.encodeWithSelector(IZetherToken.AccountNotRegistered.selector, ZetherTypes.toUA(r.hPool)));
-        stm.transferStatement(r.token, r.t, _plainMode(r), bytes32(0));
+        stm.transferStatement(r.token, r.t, _plainMode(r), 0, 0, bytes32(0));
     }
 
     /// The floor still binds a plain transfer; the pool leg (decoy 0) is exempt by the library's parameter.
@@ -217,7 +217,7 @@ contract ZetherPoolStatementTest is Test {
             Row memory r = _row(i);
             PoolStmtMockToken(r.token).setMinDecoyFee(1);
             vm.expectRevert(abi.encodeWithSelector(IZetherToken.DecoyFeeOutOfRange.selector, 0, 1));
-            stm.transferStatement(r.token, r.t, _plainMode(r), bytes32(0));
+            stm.transferStatement(r.token, r.t, _plainMode(r), 0, 0, bytes32(0));
             assertEq(stm.poolDepositStatement(r.token, r.t, r.hPool, r.digest), r.statement, "the pool leg is exempt");
         }
     }
@@ -227,7 +227,7 @@ contract ZetherPoolStatementTest is Test {
     function test_existingTransferPinsUnchanged() public {
         for (uint256 i; i < 2; ++i) {
             Row memory r = _row(i);
-            bytes memory plain = stm.transferStatement(r.token, r.t, _plainMode(r), bytes32(0));
+            bytes memory plain = stm.transferStatement(r.token, r.t, _plainMode(r), 0, 0, bytes32(0));
             assertEq(plain.length, r.statement.length);
             assertEq(
                 _word(plain, 0),

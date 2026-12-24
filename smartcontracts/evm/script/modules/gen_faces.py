@@ -252,9 +252,14 @@ W3ZC_ERRORS = [
     ]
 ]
 
-# The taxed confidential payment's configuration (PTX-0005 to PTX-0008; `ConfTaxLib`, `IConfidentialTax`) and both payments
-# (the pool's: PPX-0045): what the kinds that offer it raise and emit
-CONF_TAX = ("NormalPqzRegulatedToken", "WrappedPqzRegulatedToken")
+# The taxed confidential payment's configuration (PTX-0005 to PTX-0008; `ConfTaxLib`, `IConfidentialTax`): what the kinds
+# that offer it raise and emit; the errors from `ConfTaxNotConfigured` on are the payments' own, the same on both families
+CONF_TAX = (
+    "NormalZetherRegulatedToken",
+    "WrappedZetherRegulatedToken",
+    "NormalPqzRegulatedToken",
+    "WrappedPqzRegulatedToken",
+)
 CONF_TAX_EVENTS = [
     f"    event {e};"
     for e in [
@@ -264,8 +269,6 @@ CONF_TAX_EVENTS = [
         "ConfFeeFloorsSet(uint32 previousFeeRatePpm, uint64 previousFeeFloor, uint32 feeRatePpm, uint64 feeFloor, uint64 eta)",
         "ConfTaxAccountSet(bytes32 previous, bytes32 next)",
         "TaxAccountOfSet(bytes32 indexed seller, bytes32 previous, bytes32 next)",
-        "ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee, bytes32 taxAccount, bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId, uint8 taxClass, address blob, address feeBlob)",
-        "PoolPaidWithTax(PqzPoolDigest nf, bytes32 indexed payee, bytes32 indexed taxAccount, bytes32 feePayee, uint64 feeB, bytes32 payId, uint8 taxClass, address blob, address feeBlob)",
     ]
 ]
 CONF_TAX_ERRORS = [
@@ -285,6 +288,50 @@ CONF_TAX_ERRORS = [
         "PayEnvelopeWithoutPayId()",
     ]
 ]
+
+# The taxed payment from the confidential balance (ZTX-0020 to ZTX-0025; `ZetherTaxLib`, `IZetherTaxToken`) and from the pool
+# (ZPX-0010 to ZPX-0012; `ZetherPoolTaxLib`, `IZetherPoolTax`): what they raise and emit
+ZETHER_TAX = ("NormalZetherRegulatedToken", "WrappedZetherRegulatedToken")
+ZETHER_TAX_ERRORS = [
+    f"    error {e};"
+    for e in [
+        "BadTaxSigma()",
+    ]
+]
+ZETHER_TAX_EVENTS = [
+    "    event PoolPaidWithTax(bytes32 indexed nullifier, bytes32 indexed payee, bytes32 indexed taxAccount, bytes32 feePayee, bytes32 relayer, uint64 fee, uint32 changeIndex, bytes32 payId, uint8 taxClass);",
+    "    event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee, bytes32 taxAccount, bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId, uint8 taxClass);",
+]
+
+# The taxed PQZ payment from the confidential balance (PTX-0030; `PqzTaxLib`) and from the pool (PPX-0045; `PqzPoolTaxLib`):
+# what the kinds 12 and 13 emit
+PQZ_TAX = ("NormalPqzRegulatedToken", "WrappedPqzRegulatedToken")
+PQZ_TAX_EVENTS = [
+    "    event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee, bytes32 taxAccount, bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId, uint8 taxClass, address blob, address feeBlob);",
+    "    event PoolPaidWithTax(PqzPoolDigest nf, bytes32 indexed payee, bytes32 indexed taxAccount, bytes32 feePayee, uint64 feeB, bytes32 payId, uint8 taxClass, address blob, address feeBlob);",
+]
+
+# Owner 2026-12-24: what `FaceLedgerLib` raises and emits for a Zether face since the ledger's bodies moved there; the face no
+# longer names it itself (metatx-split R4: a client still decodes it from the token's ABI)
+FACE_LEDGER_ERRORS = [
+    "PayToZero()",
+    "UAKindNotAccepted(bytes32 ua, uint16 kind)",
+    "UALedgerOff()",
+    "UANotRegistered(bytes32 ua)",
+]
+FACE_LEDGER_MOVE_ERRORS = [
+    "TransferToSelf()",
+    "UAInsufficientBalance(bytes32 ua, uint256 balance, uint256 needed)",
+    "UAPoolNotPayable()",
+]
+FACE_LEDGER_REG_ERRORS = [
+    "ComplianceRegistryGasStarved(uint256 cap, uint256 left)",
+    "ComplianceRegistryUnavailable(address complianceRegistry)",
+    "Frozen(bytes32 account)",
+    "NotEligible(bytes32 account, uint8 reason)",
+    "TokenPaused(uint64 until)",
+]
+FACE_LEDGER_ALLOWANCE_ERRORS = ["CallerNotContract(address caller)", "SpenderNotContract(address spender)"]
 
 
 def abi_iface(k):
@@ -316,6 +363,21 @@ def abi_iface(k):
     if k in CONF_TAX:
         er += CONF_TAX_ERRORS
         ev += CONF_TAX_EVENTS
+    if k in PQZ_TAX:
+        ev += PQZ_TAX_EVENTS
+    if k in ZETHER_TAX:
+        er += ZETHER_TAX_ERRORS
+        ev += ZETHER_TAX_EVENTS
+    if "Zether" in k:
+        moved = list(FACE_LEDGER_ERRORS)
+        if k != "NormalZetherRegulatedToken":  # its own moves stay in the face
+            moved += FACE_LEDGER_MOVE_ERRORS
+            ev += ["    event UATransfer(bytes32 indexed from, bytes32 indexed to, uint256 value);"]
+        if REG(k):
+            moved += FACE_LEDGER_REG_ERRORS
+        if k == "WrappedZetherRegulatedToken":
+            moved += FACE_LEDGER_ALLOWANCE_ERRORS
+        er += [f"    error {e};" for e in moved]
     return (
         f"""
 /// @notice The events and errors of `{k}` before the split (d142b57c) that its core does not declare: the face's ABI lists them
@@ -327,8 +389,64 @@ interface I{k}Abi {{
     )
 
 
+# Owner 2026-12-24 (ARCH-POS-0029): a face over its size line gives functions to a linked library. What the Zether faces' own
+# ERC-20 and UA-ledger entries run before and in a move is `FaceLedgerLib`'s: the moves on kinds 2, 3 and 11, the allowance on 11, the checks on 10
+# and 11, the receiver check on all four. Their modules keep the inlined bodies: the paths they run pay no library call.
+LEDGER = ("NormalZetherToken", "WrappedZetherToken", "WrappedZetherRegulatedToken")
+LIB_CHECKS = ("NormalZetherRegulatedToken", "WrappedZetherRegulatedToken")
+BY_POS = ("WrappedZetherRegulatedToken",)
+LEDGER_MOVES = """
+    function _update(address from, address to, uint256 value) internal override {{
+        FaceLedgerLib.{update}(from, to, value, from == MetaTxLib.UA_POOL ? _ticketSubject() : bytes32(0));
+    }}
+
+    function _poolMove(bytes32 from, bytes32 to, uint256 value) internal override {{
+        FaceLedgerLib.poolMove(from, to, value);
+    }}
+"""
+LEDGER_ALLOWANCE = """
+    function approve(address spender, uint256 value) public override returns (bool) {
+        FaceLedgerLib.approveRegulated(_msgSender(), _subject(), spender, value);
+        return true;
+    }
+
+    function transferFrom(address from, address to, uint256 value) public override returns (bool) {
+        FaceLedgerLib.transferFromRegulated(_msgSender(), from, to, value, _ticketSubject());
+        return true;
+    }
+"""
+LEDGER_CHECKS = """
+    function _regMove(bytes32 from, bytes32 to, uint256) internal view override {
+        FaceLedgerLib.checkMove(from, to);
+    }
+
+    function _regSender(bytes32 a) internal view override {
+        FaceLedgerLib.checkSender(a);
+    }
+"""
+LEDGER_RECEIVER = """
+    function _requireDerivedReceiver(bytes32 to) internal view override {
+        FaceLedgerLib.checkDerivedReceiver(_registry(), to);
+    }
+"""
+
+
+def ledger(k):
+    if k not in LEDGER and k not in LIB_CHECKS:
+        return ""
+    return (
+        "\n    // the moves and checks of the entries this face keeps, in a linked library (owner 2026-12-24)"
+        + (LEDGER_MOVES.format(update="updateRegulated" if REG(k) else "update") if k in LEDGER else "")
+        + (LEDGER_ALLOWANCE if k in LEDGER and REG(k) else "")
+        + (LEDGER_CHECKS if k in LIB_CHECKS else "")
+        + LEDGER_RECEIVER
+    )
+
+
 def face(k):
     gs = groups(k)
+    # at the size line the module immutables (33 B a read) are read in one place, by position: `modules()` loops over it
+    by_pos = k in BY_POS
     path = f"{KFILE[k]}/{k}.sol"
     imm = "\n".join(f"    address private immutable _M{g};" for g in gs)
     args = "RegulatedImplArgs" if REG(k) else "ImplArgs"
@@ -352,24 +470,40 @@ def face(k):
                 )
             continue
         p = ", ".join(x.rsplit(" ", 1)[0] for x in e["params"])
-        if e["guard"]:
+        # a row with `lib` runs in that linked library, not in a body module: the same stub, the library's address (its external
+        # functions carry the entries' own selectors; `add_auditor_list.py`)
+        if e.get("lib"):
+            body = f"{'_forward' if e['guard'] else '_forwardView'}(address({e['lib']}));"
+        elif e["guard"]:
             body = f"_forward(_M{e['group']});"
         elif e["mut"] == "view":
             body = f"_forwardView(_M{e['group']});"
         elif e["mut"] == "pure":
-            body = f"_forwardPure(_modulePure({GROUP_ID[e['group']]}));"
+            body = f"_forwardPure(_modulePure({gs.index(e['group']) if by_pos else GROUP_ID[e['group']]}));"
         else:
             body = f"_forwardRaw(_M{e['group']});"
         stubs.append(f"    function {e['name']}({p}) external{mut(e)}{ret(e)} {{\n        {body}\n    }}")
     n = len(gs)
     chain = (
-        "\n".join(f"        if (g == {GROUP_ID[g]}) return _M{g};" for g in gs[:-1]) + f"\n        return _M{gs[-1]};"
+        "\n".join(f"        if (g == {i if by_pos else GROUP_ID[g]}) return _M{g};" for i, g in enumerate(gs[:-1]))
+        + f"\n        return _M{gs[-1]};"
+    )
+    fill = (
+        f"for (uint256 i; i < {n}; ++i) m[i] = _moduleView(uint8(i));"
+        if by_pos
+        else f"({', '.join(f'm[{i}]' for i in range(n))}) = ({lst});"
     )
     return (
         path,
         HDR
         + "\n"
-        + imports(k, path, ("src/governance/IGovernance.sol", "src/zether/ZetherTypes.sol") + WRAPPED_IMPORT(k))
+        + imports(
+            k,
+            path,
+            ("src/governance/IGovernance.sol", "src/zether/ZetherTypes.sol")
+            + WRAPPED_IMPORT(k)
+            + (("src/metatx/FaceLedgerLib.sol",) if ledger(k) else ()),
+        )
         + abi_iface(k)
         + f"""
 /// @title {k}: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA
@@ -400,7 +534,7 @@ contract {k} is {k}Core, I{k}Abi {{
         }}{checks}
     }}
 
-    /// The module of group `g` inside a `pure` stub (S2): an immutable read is not `pure`, so the reader is cast, as the stubs are.
+    /// The module {"at position" if by_pos else "of group"} `g` inside a `pure` stub (S2): an immutable read is not `pure`, so the reader is cast, as the stubs are.
     function _moduleView(uint8 g) private view returns (address) {{
 {chain}
     }}
@@ -416,9 +550,9 @@ contract {k} is {k}Core, I{k}Abi {{
 
     function modules() external view returns (address[] memory m) {{
         m = new address[]({n});
-        ({", ".join(f"m[{i}]" for i in range(n))}) = ({lst});
+        {fill}
     }}
-
+{ledger(k)}
 """
         + "\n\n".join(stubs)
         + "\n}\n",
@@ -431,7 +565,7 @@ def modules(k):
     for g in groups(k):
         ents = []
         for e in E["kinds"][k]:
-            if e["kept"] or e["group"] != g:
+            if e["kept"] or e["group"] != g or e.get("lib"):
                 continue
             body = f"_{e['name']}Body({', '.join(e['names'])})"
             od = "" if e["mut"] == "pure" else " onlyDelegated"

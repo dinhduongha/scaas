@@ -336,6 +336,11 @@ const STRUCTS = Object.fromEntries(
       "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,uint256 decoyFee," +
       "G1 yFrom,G1 dOut,G1 cDeb,ZetherLeg[] legs,bytes sealedMemo",
     ZetherBurn: "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes32 beneficiaryUA,G1 yFrom",
+    // ZTX-0020: the taxed payment from the confidential balance (kinds 10, 11); `relayFee` all `O` without a hidden fee leg
+    ZetherTaxPay:
+      "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,G1 yFrom,G1 dOut,G1 cDeb,bytes sealedMemo," +
+      "ZetherLeg net,ZetherLeg tax,ZetherLeg relayFee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor," +
+      "uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee,bytes envelopeTax,uint64 kemVersionTax",
     Envelope: `address from,${E}`,
     UAEnvelope: `bytes32 from,${E}`,
     InnerSig: "uint16 index,bytes sig",
@@ -380,6 +385,11 @@ const STRUCTS = Object.fromEntries(
       "bytes32 chainUid,bytes32 depositor,ZetherMulti transfer,bytes32 leaf,bytes32 label,bytes32 deliveryHash,uint64 validUntilBlock",
     ZetherPoolOpeningPok: "G1 a,uint256 zV,uint256 zR0,uint256 zR1",
     ZetherPoolSigma: "G1 cCp,G1 a1,G1 a2,uint256 zV,uint256 zS,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok",
+    // ZPX-0010 (pool taxed payment): the taxed withdraw's named arguments, as its context hashes them
+    ZetherPoolPayWithTax:
+      "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 wMemo,bytes32 relayer,uint64 fee," +
+      "uint64 validUntilBlock,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi," +
+      "uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,uint64 kemVersionPayee,uint64 kemVersionTax,uint8 taxClass",
     // ZAP-0022, ZAP-0084 (anonymity contract spec §5.4): the ragequit's signed statement
     ZetherPoolRagequitStatement:
       "bytes32 chainUid,bytes32 label,uint32 leafIndex,uint64 amount,bytes32 nullifier,uint64 validUntilBlock",
@@ -465,8 +475,12 @@ const pqzUnwrap = (m, x) => [
   pqzAuthOf(x),
   ["bytes", m.accHint],
 ];
-const zetherOp = (args) => (m) => [
+// ABS-0001 (Zether, ABS-0011): a confidential payment names its auditor (0 for none) and which side's assignment the token checks it against
+const AUDITOR_WORDS = "bytes32 auditorUA,uint8 auditorCheck";
+const zetherPayOp = (args) => (m) => [
   [args, m.args],
+  ["bytes32", m.auditorUA],
+  ["uint8", m.auditorCheck],
   ["bytes", m.proof],
 ];
 const PQZ_TAIL = "bytes proof,bytes accHint";
@@ -617,22 +631,22 @@ const OPS = {
   },
   // Zether (Appendix X.3)
   UAZetherTransferSingle: {
-    fields: "ZetherSingle args,bytes proof",
+    fields: `ZetherSingle args,${AUDITOR_WORDS},bytes proof`,
     on: ZETHER,
     entry: "ConfidentialTransferSingle",
-    args: zetherOp("ZetherSingle"),
+    args: zetherPayOp("ZetherSingle"),
   },
   UAZetherTransfer: {
-    fields: "ZetherMulti args,bytes proof",
+    fields: `ZetherMulti args,${AUDITOR_WORDS},bytes proof`,
     on: ZETHER,
     entry: "ConfidentialTransfer",
-    args: zetherOp("ZetherMulti"),
+    args: zetherPayOp("ZetherMulti"),
   },
   UAZetherTransferCompact: {
-    fields: "ZetherMulti args,bytes proof",
+    fields: `ZetherMulti args,${AUDITOR_WORDS},bytes proof`,
     on: ZETHER,
     entry: "ConfidentialTransferCompact",
-    args: zetherOp("ZetherMulti"),
+    args: zetherPayOp("ZetherMulti"),
   },
   UAZetherUnshield: {
     fields: "ZetherBurn args,uint256 amount,bytes32 recipient,bytes proof",
@@ -654,6 +668,13 @@ const OPS = {
       ["Unwrap", m.unwrap],
       ["bytes", m.proof],
     ],
+  },
+  // ZTX-0020: the regulated kinds 10 and 11 sign in the base kinds' domains
+  UAZetherPayWithTax: {
+    fields: `ZetherTaxPay args,${AUDITOR_WORDS},bytes proof`,
+    on: ZETHER,
+    entry: "ConfidentialPayWithTax",
+    args: zetherPayOp("ZetherTaxPay"),
   },
   UARollOverSigned: {
     fields: "bytes32 ua,uint64 expectedPendingSeq,uint64 validUntilBlock",
@@ -950,7 +971,7 @@ const OPS = {
   // bit 23 `TAX` (pay-meta-tax spec §6.2): the one PERCENT rate, the recipient
   UASetTaxRate: { fields: "address target,uint32 ratePpm,bytes32 chainUid", on: ROUTER },
   UASetTaxRecipient: { fields: "address target,bytes32 taxRecipient,bytes32 chainUid", on: ROUTER },
-  // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 12, 13)
+  // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 10 to 13)
   UASetConfTaxClass: {
     fields:
       "address target,uint8 taxClass,uint8 taxMode,uint32 rateMinPpm,uint32 rateMaxPpm,bool capped,uint64 floor,bytes32 chainUid",
@@ -995,6 +1016,23 @@ const OPS = {
       ["bytes32", m.chainUid],
     ],
   },
+  // the auditor list (ABS-0003 to ABS-0006), bit 32 too: enrolment signs the key, its proof over `AuditorListConsent` beside it;
+  // enable, disable and the three assignments name UAs and a group only
+  UAEnrolAuditorKey: {
+    fields: "address target,bytes key,bytes32 chainUid",
+    on: ROUTER,
+    args: (m, x) => [
+      ["address", m.target],
+      ["bytes", m.key],
+      ["bytes", consentOf(x, "pop")],
+      ["bytes32", m.chainUid],
+    ],
+  },
+  UAEnableAuditor: { fields: "address target,bytes32 auditorUA,bytes32 chainUid", on: ROUTER },
+  UADisableAuditor: { fields: "address target,bytes32 auditorUA,bytes32 chainUid", on: ROUTER },
+  UASetUaAuditor: { fields: "address target,bytes32 ua,bytes32 auditorUA,bytes32 chainUid", on: ROUTER },
+  UASetUaAuditorGroup: { fields: "address target,bytes32 ua,uint32 group,bytes32 chainUid", on: ROUTER },
+  UASetGroupAuditor: { fields: "address target,uint32 group,bytes32 auditorUA,bytes32 chainUid", on: ROUTER },
   // group 3l (wrap limits spec §9): the owner's limits on a hybrid of the wrapped kinds (two calls when it relaxes the wrap side
   // or tightens the unwrap side) and bit 26's membership
   UASetWrapLimits: {
@@ -1078,7 +1116,15 @@ const OPS = {
   // proving; purpose `zether-auth`); signed into `pqzAuth`, no entry of its own.
   // The new auditor's consent (set-auditor spec §5.2): typed under the token's own domain, signed by the new auditor (PQZ: its
   // `UASig` under `PURPOSE_AUDITOR_CONSENT`; Zether: the proof of possession of its key over the digest); no entry of its own
+  // ZPX-0003 (pool taxed payment): the context the taxed withdraw's PLONK proof, links and opening proofs are made over; nobody
+  // signs it and it has no entry of its own
+  ZetherPoolPayWithTaxCtx: {
+    raw: "ZetherPoolPayWithTax p,bytes32 envHash,bytes32 creditHash,bytes32 memoHash,bytes32 deliveryHash,bytes32 auditorLinkHash",
+    on: ZETHER,
+  },
   AuditorConsent: { raw: "address token,bytes32 auditor,uint32 epoch,bytes32 chainUid", on: [...ZETHER, ...PQZ] },
+  // ABS-0006: the consent of an auditor to a token's list, likewise
+  AuditorListConsent: { raw: "address token,bytes32 auditor,bytes32 chainUid", on: ZETHER },
   PqzAuth: {
     raw:
       "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary," +
@@ -3075,7 +3121,7 @@ export const GOVERNANCE_BITS = Object.freeze(
     ["SUPPLY_CAP_ADJUSTABLE", "capability"],
     // the setAuditor round (CTR-GOV-0031): the confidential kinds' auditor replacement
     ["AUDITOR", "power"],
-    // CTR-GOV-0035, CTR-GOV-0036 (owner 2026-12-22): the hidden relayer fee's minimums, the per-seller tax account (12, 13)
+    // CTR-GOV-0035, CTR-GOV-0036 (owner 2026-12-22): the hidden relayer fee's minimums, the per-seller tax account (10 to 13)
     ["RELAY_FEE_MIN", "power"],
     ["TAX_ACCOUNT", "power"],
   ].map(([name, type], bit) => Object.freeze({ bit, name, type })),

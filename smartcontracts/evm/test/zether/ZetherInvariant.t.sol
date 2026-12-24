@@ -209,7 +209,7 @@ contract ZetherHandler is ZetherFixture {
         Tx memory t = _proveMulti(tok, us[i], to, vs, acc[i], ben, ZetherTypes.TransferMode.BUNDLE);
         decoyFee = 0;
         s0 = w.totalSupply();
-        tok.mtxConfidentialTransfer(_zMulti(t.payload, ben), t.proof);
+        tok.mtxConfidentialTransfer(_zMulti(t.payload, ben), _namedAud(_zMulti(t.payload, ben)), 0, t.proof);
         require(w.totalSupply() == s0, "fees do not change the supply");
         feeUA[j] += d * SCALE;
         feeUA[o] += d * SCALE;

@@ -1,0 +1,22 @@
+# Z2 mutants at commit 5103bf300 (name | outcome | test)
+lowerByShift-true | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_statement -- tax_range_list
+lowerByShift-false | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_statement -- tax_range_list
+upperFree-true | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_statement -- tax_range_list
+upperFree-false | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_statement -- tax_range_list
+exact-true | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_statement -- tax_range_list
+exact-false | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_statement -- tax_range_list
+feeByShift-true | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_statement -- tax_range_list
+feeByShift-false | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_statement -- tax_range_list
+Y-rounding-10^6 | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_statement -- tax_complete_on_rule
+Y-rounding-0 | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_statement -- tax_complete_on_rule
+X-rounding-10^6 | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_statement -- tax_complete_on_rule
+X-rounding-0 | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_statement -- tax_complete_on_rule
+Y-sign | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_statement -- tax_complete_on_rule
+Z-sign | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_statement -- tax_complete_on_rule
+X-sign | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_statement -- tax_complete_on_rule
+shift-dropped | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_statement -- tax_range_list
+minAmt-shift-dropped | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_statement -- tax_complete_on_rule
+changed-cell-accepted | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_statement -- tax_rule_rows
+fee-word-without-a-leg | killed | cargo test --locked -j 2 --features hazmat,test-hooks --test tax_statement -- tax_decoder_negatives
+clientkeys-Y-sign | killed | node --test --test-name-pattern='the range list' test/zether-tax.test.js
+20 mutants, 20 killed, 0 survived (0 killed elsewhere), 0 not loaded

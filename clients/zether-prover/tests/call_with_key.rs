@@ -85,7 +85,11 @@ fn release_has_no_raw_decrypt() {
             "proveBurn",
             "openMemo",
             "recoverTransfer",
-            "openDisclosure"
+            "openDisclosure",
+            "proveTax",
+            "readTaxedCredit",
+            "openPayEnvelope",
+            "reopenPayEnvelope"
         ]
     );
     let (k, mut rng) = (key(0), ChaCha20Rng::seed_from_u64(3));
@@ -220,6 +224,8 @@ fn hazmat_helpers_are_not_pub() {
             "schnorr.rs",
             &["open_sender", "open_chaum_pedersen", "open_sender_cp"],
         ),
+        // the taxed reader decrypts a caller's leg (review OS-2)
+        ("tax_state.rs", &["read_taxed_credit"]),
     ] {
         let s = src(file);
         let lines: Vec<&str> = s.lines().map(str::trim).collect();
