@@ -70,7 +70,7 @@
 #                  at PQZ_SET n2304-kmax4096: pqzl/build.sh native, kat/check.py (KAT); pqzl/check_tbox_fixes.sh, sv/check_sv_fixes.sh;
 #                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; the pool rows (PQP-0111): ffi pqz-pool-vectors --check, pqz_kat.py --check --pool <set>; ffi fndsa-vectors --check, smartcontracts/vectors/fndsa/check.py and test_check.py (FP-7), nethermind/test_pq_price.py (FP-10); cargo test --release (stmt, pqzh/ligero, ffi with --features fndsa-multi, tests/fndsa.rs, fndsa_vectors.rs and fndsa_multi.rs (the fndsa512-multi export) included; ffi/offchain --test pool); ffi --test pool_hash at n2816-kmax65536 (--no-default-features --features pqzl-rust,set-n2816-kmax65536: the pool hash in the build without PQZH, PQP-0126); pqzh/ligero's test-hooks tests (the pool's 'pool_*' and circuit_generic, --features test-hooks); pqzh/ligero cargo check --release --target wasm32-unknown-unknown (the pool circuit compiles for wasm32: a 64-bit constant broke it once); pqzh/ligero cargo test --release --doc --features circuit-cache-file (no caller's pin in a production file-mode build); ffi's test targets built (--no-run) under PQZL=c (--no-default-features --features pqzl-c,set-<set>,prove,test-hooks); cargo test --release --doc (ffi, pqzl/rust: CLI-UAL-0042, without hazmat);
 #                  ffi/wallet-wasm at PQZ_SET: build.sh, the module's imports none (node), run.sh (clientkeys npm ci first); nethermind/mldsa_rows.mjs --check (FP-7);
-#                  fuzz smoke (fuzz/run.sh precompile, mutate, codec: 60 s each on the committed corpora; the pool's pool_op8 .. pool_op12, pool_op14, pool_op15,
+#                  fuzz smoke (fuzz/run.sh precompile, mutate, codec: 60 s each on the committed corpora; the pool's pool_op8 .. pool_op12, pool_op14, pool_op15, pool_op17, tax_op16,
 #                  pool_merkle (op 13), the Falcon export's fndsa and fndsa512-multi's fndsa_multi run in gate.sh's fuzz step, pqz-gate.yml at the four sets, controller call 36); the fuzz oracle's unit tests (cargo test in fuzz/);
 #                  gate.sh's step fndsa-multi (spec CTR-PQZ-0055), wasm-bindgen-cli 0.2.130: fndsa-multi/backends.sh gate = locks
 #                  (scripts/aerie_lock_check.py sources and lock on the workspaces fndsa-multi, fndsa-multi/wasm32 and fuzz),
@@ -1296,6 +1296,8 @@ jobs:
           # tests/fndsa_multi.rs (the fndsa512-multi export, CTR-PQZ-0051) needs feature fndsa-multi; its
           # default_and_wallet_builds_carry_no_verifier runs `cargo tree --offline` on wallet-wasm too, so that lock is fetched
           (cd ffi && cargo fetch --locked && cargo fetch --locked --manifest-path wallet-wasm/Cargo.toml && cargo test --locked --release --features prove,test-hooks,fndsa-multi -- --test-threads 2)
+          # a release build with the prover names no entry of the taxed encryption outside its guard (PTX-0022, compile_fail)
+          (cd ffi && cargo test --locked --release --features prove --doc)
           # PQP-0126 "every build computes all six": the pool hash at the build without PQZH (n2816-kmax65536, no pqzh-ligero in
           # its tree), so a hash compiled only under feature pqzh fails a blocking check (PQZ L2 Task 4b review A-2)
           (cd ffi && cargo test --locked --release --no-default-features --features pqzl-rust,set-n2816-kmax65536 --test pool_hash)
@@ -1303,6 +1305,11 @@ jobs:
           (cd ffi/offchain && cargo test --locked --release --test pool)
           # a node-side fault in the off-chain entry: an error, never a verdict (final L0 + L1 review B-1)
           (cd ffi/offchain && cargo test --locked --release --features test-hooks --test pool_fault)
+          # op 17 through the off-chain entry, at every variant of the set (part 2 of the taxed payment)
+          (cd ffi/offchain && cargo test --locked --release --features test-hooks --test pool_tax)
+          # ops 1 and 16 under the ids the precompile never serves (the taxed payment's PTX-0021), and a fault is no verdict
+          (cd ffi/offchain && cargo test --locked --release --test offchain)
+          (cd ffi/offchain && cargo test --locked --release --features test-hooks --test tax_fault)
           # the on-demand provider out of memory on a cold cache: a node fault, nothing built per call (review A-1, A-2)
           (cd ffi && cargo test --locked --release --no-default-features --features "pqzl-rust,set-$PQZ_SET,prove,test-hooks,pool-circuit-cache-on-demand" --test pool_oom_cold)
           # PQZL=c (ffi/run.sh's C-only configuration) compiles every test target: build only (L0 review group 9, Codex R-13)
@@ -1330,7 +1337,7 @@ jobs:
         run: |
           sed -i 's/--offline /--locked /' fuzz/build.sh
           fuzz/build.sh
-          # the pool targets pool_op8 .. pool_op12, pool_op14, pool_op15 and pool_merkle, and fndsa (the Falcon export), run in gate.sh's
+          # the pool targets pool_op8 .. pool_op12, pool_op14, pool_op15, pool_op17 and pool_merkle, tax_op16, and fndsa (the Falcon export), run in gate.sh's
           # fuzz step (pqz-gate.yml, the four sets; controller call 36)
           for t in precompile mutate codec; do fuzz/run.sh "$t" 60 ci; done
           # the oracle's unit tests (op15_expectation_exact: op 15's digest for exactly 0f00000000, the pool self-test)

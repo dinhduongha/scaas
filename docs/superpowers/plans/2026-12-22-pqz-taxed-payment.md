@@ -387,8 +387,8 @@ gives no file name the name below is this plan's and is not an interface.
     PA4 builds the cached form and tests it equal to the rebuilt one. The measurement of the spec's §10 item 7 may
     bring it back with numbers.
 12. **The pool vector files keep their rows and move their `inputs`.** The spec puts part 2's rows in the pool's
-    existing files. Each stage pins the sha256 of the files it read, so the chain of `inputs` objects moves once,
-    in Task PA7. The pool's L3 round chose new files to leave L0's gate-read files alone; here
+    existing files. Each stage pins the sha256 of the files it read, so the chain of `inputs` objects moves twice:
+    in Task A2, whose labels change `set.toml`'s sha256 (no row moves there), and in Task PA7 with its rows. The pool's L3 round chose new files to leave L0's gate-read files alone; here
     the files are regenerated before the gate is asked for, so the spec's files are used.
 13. **The spike is a reference, not a source.** `pqz-core/research/pool-spike/src/tax.rs` stays research code;
     Task PA3 says what its tests take from it and what is written from the spec.
@@ -465,8 +465,11 @@ changed cell turns the reader red.
   witness of PTX-0023 (the leg digits, the bound rows' digits and carries at their exact ranges).
 - The eight statement lengths per set are generated from the spec's formula and equal its table (at
   `n2304-kmax4096`: 93,696, 112,128, 112,384, 130,688, 130,816, 149,120, 149,504, 167,936 B).
-- **The existing ids' rows of `id-digests.json`, their headers and every existing generated file but `PqzSet.sol`
-  are byte-identical** before and after (`--all --check` on the tree with the tax specs removed and with them).
+- **The existing ids' rows of `id-digests.json` and the built relations' specs, headers and Rust tables are
+  byte-identical** before and after. `pqz_set.h`, `rust/set.rs`, `set.json`, `sets.rs` and `PqzSetIds.cs` gain lines and
+  change none. `set.toml` gains the labels, so its sha256 moves in the `inputs` line of the pool's `hash-mds.json` and
+  `hash-p2.json` (`gen_pool_hash.py`), rows unchanged. The files that pin those are refreshed by their generators at the end of this
+  task, `inputs` words only, and `--check` is green again.
   `PqzSet.sol` gains constants, so its `SET_DIGEST`, which hashes every constant of the file, moves old → new per
   set; it moves once more in Task PA1. Its readers name the constant and pin no value.
 - The four ids of a set are pairwise distinct; an unknown or a retired label is refused as today.
@@ -710,6 +713,28 @@ precompile path); `PC/ffi/offchain/tests/offchain.rs`: rows for both ids, the cr
 - [ ] **Mutants** (`TAX_TASK=A11`): the split id served on the precompile path; the form's code left out of the
   transcript; `MAX_PROOF` not applied to op 16.
 - [ ] **Commit** `pqz-tax A11: op 16 in pqz-ffi and pqz-offchain`.
+
+### Task A11b: Reading back what a release build sealed
+
+**Closes** the library side of PTX-0016 ("Reading"), PTX-0011 ("Reading" and the sender's re-open) and PTX-0022 (the holder
+check on the reader's own leg). Added on 2026-12-23 after the review of A9 to A11 (OW-1): the core's release build could
+seal and not read, so Task D8 would have written the derivations a second time in `ua-rs`, or changed the core after its gate.
+
+**Required properties.** `pqz-ffi` exports, under `prove` alone, the holder check of a taxed credit for a recipient and for
+the auditor of a group, from public bytes and the reader's opening KEM seed, never the PQZ secret: one undivided answer for
+every failure (ARCH-POS-0013), a fault of the process kept apart and no outcome (PQH-1). The recipient's check is
+CLI-SGN-0051's on its own leg: `u_g`, its `v`, its opening and, with the auditor, that leg's copy and the auditor's opening
+of the group; another leg's bytes do not decide it. The auditor's requires its copies and its opening, and reports per leg
+whether the recipient's part is good. The sealed reference opens for a reader only with a seed that such a check returned, in
+a type nothing else makes. The sender reads its reference and its envelopes from `seed_enc`.
+
+**Tests** (`PC/ffi/tests/tax_read.rs`): each reader of every form with `S = 1`; one change per input of each check, beside its
+control; a ciphertext under a resealed opening that the seed does not give; the sender's reads;
+`PC/ffi/tests/tax_fault.rs`: no worker is a fault, never a skip, and nothing freed holds a secret.
+
+- [ ] **Red / Green:** R-ffi `--test tax_read --test tax_fault`.
+- [ ] **Mutants** (`TAX_TASK=A11b`): each comparison of the two checks left out; the fault folded into the skip.
+- [ ] **Commit** `pqz-tax A11b: the taxed holder check and the sender's read in pqz-ffi`.
 
 ### Task A12: The proof vectors and their checker
 
@@ -2510,15 +2535,15 @@ each chain's reset with the new router (Task H1).
 | PTX-0008 | C2, C6, C11 |
 | PTX-0009 | C11, C12 |
 | PTX-0010 | A1, C10, E2 |
-| PTX-0011 | A10, C13, D4, E1 |
+| PTX-0011 | A10, A11b, C13, D4, E1 |
 | PTX-0012 | A1, A8, C11, D1 to D5 |
 | PTX-0013 | A1, A5, D1, C11 (the class rows), F2 (the public-floor column) |
 | PTX-0014 | C2, C3, C4, C6, C11 |
 | PTX-0015 | C10, C11, D1, E2, E3, E4; the wire form and the signature PLANNED ("What waits") |
-| PTX-0016 | A10, C13, D3, D8 |
+| PTX-0016 | A10, A11b, C13, D3, D8 |
 | PTX-0020 | A4, A5, C10, C12, C13, D2, D3 |
 | PTX-0021 | A2, A4, A11, B1, B2, C8, C10, F1 |
-| PTX-0022 | A8, A9, A10, D2, D8 |
+| PTX-0022 | A8, A9, A10, A11b, D2, D8 |
 | PTX-0023 | A2, A3, A5, A6, A7 |
 | PTX-0030 | C9, C10 |
 | PTX-0031 | C10, C13, F1 |

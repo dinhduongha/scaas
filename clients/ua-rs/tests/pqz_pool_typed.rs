@@ -171,6 +171,17 @@ fn ctx_struct(relation: &str) -> &'static str {
     }
 }
 
+/// The taxed step B (spec 2026-12-22-pqz-pool-taxed-payment PPX-0041), which this crate has no builder of until that plan's
+/// Task PD1: its rows are clientkeys', and the builder refuses the name.
+const PAY_WITH_TAX: &str = "PqzPoolPayWithTax";
+fn no_builder_yet(value: &Value) {
+    assert_eq!(
+        pqz_pool_typed_data(PAY_WITH_TAX, &[0x11; 20], 1, &[7; 32], value).err(),
+        Some(Error::Argument),
+        "built now: read its rows as every other struct's"
+    );
+}
+
 /// Each struct's `encodeType` and typehash (`typed.json`), from the crate's own table; then the token's side
 /// (`entries-fixture.json`, `entries.json`): the domain separator each fixture token answers, and the `ctx` word of each
 /// statement whose row gives the call's struct, which only the token's own typehash gives.
@@ -185,10 +196,14 @@ fn typehash_rows() {
         .map(|r| (r["struct"].as_str().unwrap(), &r["value"]))
         .collect();
     let hashes = list(&t, "typehashes");
-    assert_eq!(hashes.len(), 11);
+    assert_eq!(hashes.len(), 12);
     for h in hashes {
         let name = h["name"].as_str().unwrap();
         let (_, value) = samples.iter().find(|(n, _)| *n == name).unwrap();
+        if name == PAY_WITH_TAX {
+            no_builder_yet(value);
+            continue;
+        }
         let td = built(name, [0x11; 20], 1, [7; 32], value);
         let ty = td.encode_type();
         assert_eq!(ty, h["typeString"], "{name}");
@@ -242,6 +257,10 @@ fn ctx_rows() {
     let Some(t) = rows("typed.json") else { return };
     let mut seen = std::collections::BTreeSet::new();
     for r in list(&t, "ctx") {
+        if r["struct"] == PAY_WITH_TAX {
+            no_builder_yet(&r["value"]);
+            continue;
+        }
         let name = ctx_struct(r["relation"].as_str().unwrap());
         assert_eq!(name, r["struct"]);
         let td = built(name, [0x11; 20], 1, [7; 32], &r["value"]);

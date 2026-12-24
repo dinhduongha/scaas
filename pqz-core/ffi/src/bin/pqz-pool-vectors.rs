@@ -29,7 +29,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use pqz_stmt::pool::{op_tag, stmt_len, Amount, Body, Flags, Payout, PoolName, OP_TAGS};
+use pqz_stmt::pool::{
+    op_tag, stmt_len, variants, Amount, Body, Flags, Payout, PoolName, OP_POOL_NOTE_OUT,
+    OP_POOL_NOTE_OUT_TAX, OP_TAGS,
+};
 use pqz_stmt::SET;
 use pqzh_ligero::fq::{Fq, Q};
 use pqzh_ligero::merkle::keccak;
@@ -418,98 +421,131 @@ fn salt16() -> String {
     hex(&SALT16)
 }
 
+/// every variant and matrix, the stages' row order: the 31 per matrix, then op 17's per matrix
+fn cases() -> impl Iterator<Item = (PoolMatrix, &'static str, PoolName, Flags)> {
+    let of = |tax: bool| {
+        MATRICES.into_iter().flat_map(move |(m, mname)| {
+            variants()
+                .filter(move |(n, _)| n.tax_form().is_some() == tax)
+                .map(move |(n, f)| (m, mname, n, f))
+        })
+    };
+    of(false).chain(of(true))
+}
+
 /// the honest fixture of every variant (pool::fixture::honest, the proofs stage's statements): the statement's digest
 /// and amount words by the name of the entry struct's field each fills (PQP-0109), for clientkeys' `ctx` rows (Task 19,
 /// controller call A); no ciphertext or key
 fn fixture_rows() -> Vec<String> {
     let mut rows = Vec::new();
-    for (m, mname) in MATRICES {
-        for (n, f) in OP_TAGS {
-            let x = honest(n, f, m);
-            let b = |v: bool| if v { '1' } else { '0' };
-            let mut r = vec![
-                ("relation", q(n.name())),
-                (
-                    "flags",
-                    q(&format!("A{}C{}L{}U{}", b(f.a), b(f.c), b(f.l), b(f.u))),
-                ),
-                ("matrix", q(mname)),
-                ("op", x.op.to_string()),
-            ];
-            let memo = |r: &mut Vec<(&str, String)>, vms: &Option<([u64; 2], [u64; 2])>| {
-                if let Some((memo, salt)) = vms {
-                    assert_eq!(*salt, SALT);
-                    r.push(("vMemo", memo_digest(memo)));
-                    r.push(("salt", q(&salt16())));
+    for (m, mname, n, f) in cases() {
+        let x = honest(n, f, m);
+        let b = |v: bool| if v { '1' } else { '0' };
+        let mut r = vec![
+            ("relation", q(n.name())),
+            (
+                "flags",
+                q(&format!("A{}C{}L{}U{}", b(f.a), b(f.c), b(f.l), b(f.u))),
+            ),
+            ("matrix", q(mname)),
+            ("op", x.op.to_string()),
+        ];
+        let memo = |r: &mut Vec<(&str, String)>, vms: &Option<([u64; 2], [u64; 2])>| {
+            if let Some((memo, salt)) = vms {
+                assert_eq!(*salt, SALT);
+                r.push(("vMemo", memo_digest(memo)));
+                r.push(("salt", q(&salt16())));
+            }
+        };
+        match &x.stmt.body {
+            Body::NoteIn(ni) => {
+                r.push(("depositNo", N_IN.to_string()));
+                r.push(("leaf", digest(&ni.cm)));
+                r.push(("label", digest(&ni.label)));
+                r.push(("commitment", digest(&ni.c)));
+            }
+            Body::Withdraw(w) => {
+                r.push(("root", digest(&w.root)));
+                if let Some(a) = &w.asp_root {
+                    r.push(("aspRoot", digest(a)));
                 }
-            };
-            match &x.stmt.body {
-                Body::NoteIn(ni) => {
-                    r.push(("depositNo", N_IN.to_string()));
-                    r.push(("leaf", digest(&ni.cm)));
-                    r.push(("label", digest(&ni.label)));
-                    r.push(("commitment", digest(&ni.c)));
-                }
-                Body::Withdraw(w) => {
-                    r.push(("root", digest(&w.root)));
-                    if let Some(a) = &w.asp_root {
-                        r.push(("aspRoot", digest(a)));
-                    }
-                    r.push(("nullifier", digest(&w.nf)));
-                    r.push(("changeLeaf", digest(&w.change_leaf)));
-                    memo(&mut r, &w.v_memo_salt);
-                    match &w.amount {
-                        Amount::Public(a) => r.push(("amount", q(&a.to_string()))),
-                        Amount::Commit { cw, fee_b } => {
-                            r.push(("cw", digest(cw)));
-                            r.push(("feeB", q(&fee_b.to_string())));
-                        }
-                    }
-                    r.push(("fee", q(&w.fee.to_string())));
-                    if let Some((lc, fee_l)) = &w.link {
-                        r.push(("linkCommit", digest(lc)));
-                        r.push(("feeL", q(&fee_l.to_string())));
-                        r.push(("depositNo", N_DEP.to_string()));
+                r.push(("nullifier", digest(&w.nf)));
+                r.push(("changeLeaf", digest(&w.change_leaf)));
+                memo(&mut r, &w.v_memo_salt);
+                match &w.amount {
+                    Amount::Public(a) => r.push(("amount", q(&a.to_string()))),
+                    Amount::Commit { cw, fee_b } => {
+                        r.push(("cw", digest(cw)));
+                        r.push(("feeB", q(&fee_b.to_string())));
                     }
                 }
-                Body::WithdrawHidden(w) => {
-                    r.push(("root", digest(&w.root)));
-                    r.push(("nullifier", digest(&w.nf)));
-                    r.push(("changeLeaf", digest(&w.change_leaf)));
-                    memo(&mut r, &w.v_memo_salt);
-                    r.push(("fee", q(&w.fee.to_string())));
-                }
-                Body::NoteOut(no) => r.push(("cw", digest(&no.cw))),
-                Body::Ragequit(rq) => {
-                    r.push(("depositor", q(&hex(&rq.depositor))));
+                r.push(("fee", q(&w.fee.to_string())));
+                if let Some((lc, fee_l)) = &w.link {
+                    r.push(("linkCommit", digest(lc)));
+                    r.push(("feeL", q(&fee_l.to_string())));
                     r.push(("depositNo", N_DEP.to_string()));
-                    r.push(("leafIndex", rq.idx.to_string()));
-                    r.push(("leaf", digest(&rq.cm)));
-                    r.push(("label", digest(&rq.label)));
-                    r.push(("nullifier", digest(&rq.nf)));
-                    let (kind, amount) = match &rq.payout {
-                        Payout::Public(a) => (1, *a),
-                        Payout::Hidden { .. } => (2, 0),
-                    };
-                    r.push(("payout", kind.to_string()));
-                    r.push(("amount", q(&amount.to_string())));
-                }
-                Body::Link(l) => {
-                    r.push(("linkCommit", digest(&l.link_commit)));
-                    r.push(("depositNo", N_DEP.to_string()));
-                    // the link ciphertext's fields expanded, the statement's be64 words (8N + 128 bytes); clientkeys packs
-                    // them itself to the stored form (PACK_BITS a coefficient, PQP-0027) for `linkHash =
-                    // keccak256(abi.encode(PqzPoolLink { bytes u; bytes v; }))` (PQP-0029; L0+L1 review cx V-1; the Merkle
-                    // hash plan's Task 6: never packed here)
-                    let be = |w: &[u64]| {
-                        hex(&w.iter().flat_map(|e| e.to_be_bytes()).collect::<Vec<u8>>())
-                    };
-                    r.push(("linkU", q(&be(&l.u_l))));
-                    r.push(("linkV", q(&be(&l.v_l))));
                 }
             }
-            rows.push(obj(&r));
+            Body::WithdrawHidden(w) => {
+                r.push(("root", digest(&w.root)));
+                r.push(("nullifier", digest(&w.nf)));
+                r.push(("changeLeaf", digest(&w.change_leaf)));
+                memo(&mut r, &w.v_memo_salt);
+                r.push(("fee", q(&w.fee.to_string())));
+            }
+            Body::NoteOut(no) => r.push(("cw", digest(&no.cw))),
+            Body::NoteOutTax(t) => {
+                r.push(("cw", digest(&t.cw)));
+                let b = &t.block;
+                for (k, w) in [
+                    ("payee", &b.payee),
+                    ("taxAccount", &b.tax_account),
+                    ("feePayee", &b.fee_payee),
+                    ("payId", &b.pay_id),
+                    ("envHash", &b.env_hash),
+                ] {
+                    r.push((k, q(&hex(w))));
+                }
+                for (k, x) in [
+                    ("taxRateLo", b.tax_rate_lo),
+                    ("taxFloor", b.tax_floor),
+                    ("taxRateHi", b.tax_rate_hi),
+                    ("taxCap", b.tax_cap),
+                    ("minAmt", b.min_amt),
+                    ("feeRateLo", b.fee_rate_lo),
+                    ("feeFloor", b.fee_floor),
+                ] {
+                    r.push((k, q(&x.to_string())));
+                }
+            }
+            Body::Ragequit(rq) => {
+                r.push(("depositor", q(&hex(&rq.depositor))));
+                r.push(("depositNo", N_DEP.to_string()));
+                r.push(("leafIndex", rq.idx.to_string()));
+                r.push(("leaf", digest(&rq.cm)));
+                r.push(("label", digest(&rq.label)));
+                r.push(("nullifier", digest(&rq.nf)));
+                let (kind, amount) = match &rq.payout {
+                    Payout::Public(a) => (1, *a),
+                    Payout::Hidden { .. } => (2, 0),
+                };
+                r.push(("payout", kind.to_string()));
+                r.push(("amount", q(&amount.to_string())));
+            }
+            Body::Link(l) => {
+                r.push(("linkCommit", digest(&l.link_commit)));
+                r.push(("depositNo", N_DEP.to_string()));
+                // the link ciphertext's fields expanded, the statement's be64 words (8N + 128 bytes); clientkeys packs
+                // them itself to the stored form (PACK_BITS a coefficient, PQP-0027) for `linkHash =
+                // keccak256(abi.encode(PqzPoolLink { bytes u; bytes v; }))` (PQP-0029; L0+L1 review cx V-1; the Merkle
+                // hash plan's Task 6: never packed here)
+                let be =
+                    |w: &[u64]| hex(&w.iter().flat_map(|e| e.to_be_bytes()).collect::<Vec<u8>>());
+                r.push(("linkU", q(&be(&l.u_l))));
+                r.push(("linkV", q(&be(&l.v_l))));
+            }
         }
+        rows.push(obj(&r));
     }
     rows
 }
@@ -1346,9 +1382,7 @@ fn dearest(op: u8, m: PoolMatrix) -> (PoolName, Flags) {
                 .expect("a pool circuit");
         (stmt_len(n, f), b.m(), b.triples.len() + b.lin.len())
     };
-    OP_TAGS
-        .iter()
-        .copied()
+    variants()
         .filter(|(n, _)| n.op() == op)
         .max_by_key(|&(n, f)| cost(n, f))
         .expect("an op of the table")
@@ -1399,112 +1433,105 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
     let mut pos = Vec::new();
     let (mut rows, mut maxes, mut self_rows) = (Vec::new(), Vec::new(), Vec::new());
     let mut self_res = Vec::new();
-    for (m, mname) in MATRICES {
-        let dear: Vec<(PoolName, Flags)> = [8u8, 9, 10, 11, 12, 14]
-            .iter()
-            .map(|&op| dearest(op, m))
-            .collect();
-        for (n, f) in OP_TAGS {
-            let fl = flags_name(f);
-            let mut x = honest(n, f, m);
-            x.stmt.header.ctx = ctx_of(&typed, n.name(), &fl, mname)?;
-            // op 8 (L0 review group 10; PQP-0005): the chain's sink key and notes.json's step-1 ciphertext under it
-            if let Body::NoteIn(b) = &x.stmt.body {
-                let key: Vec<u64> = h::expand(&sink_seed(&CHAIN), N)
-                    .iter()
-                    .map(|f| f.0)
-                    .collect();
-                let (u, vs) = step1_ct(&key);
-                if b.pk_pool != key || b.u != canon(&u) || b.v_t != v16(&vs[0]) {
-                    return Err(format!(
-                        "NOTE-IN {fl} {mname}: pk_pool, u or v_t is not the step-1 row's (PQP-5)"
-                    ));
-                }
-            }
-            let st = x.bytes();
-            let pf = pqz_ffi::pool::prove_seeded(x.op, &st, &x.wit, SEED)
-                .map_err(|_| format!("{} {fl} {mname}: the honest prover refused", n.name()))?;
-            if !pqz_ffi::pool::verify(x.op, &st, &pf).unwrap_or(false) {
+    let dear = MATRICES.map(|(m, _)| POOL_OPS.map(|op| dearest(op, m)));
+    for (m, mname, n, f) in cases() {
+        let fl = flags_name(f);
+        let mut x = honest(n, f, m);
+        x.stmt.header.ctx = ctx_of(&typed, n.name(), &fl, mname)?;
+        // op 8 (L0 review group 10; PQP-0005): the chain's sink key and notes.json's step-1 ciphertext under it
+        if let Body::NoteIn(b) = &x.stmt.body {
+            let key: Vec<u64> = h::expand(&sink_seed(&CHAIN), N)
+                .iter()
+                .map(|f| f.0)
+                .collect();
+            let (u, vs) = step1_ct(&key);
+            if b.pk_pool != key || b.u != canon(&u) || b.v_t != v16(&vs[0]) {
                 return Err(format!(
-                    "{} {fl} {mname}: its proof does not verify",
-                    n.name()
+                    "NOTE-IN {fl} {mname}: pk_pool, u or v_t is not the step-1 row's (PQP-5)"
                 ));
             }
-            let is_dear = dear.contains(&(n, f));
-            let selftest = n == PoolName::RagequitPub && !f.c;
-            let every = SET == "n2304-kmax4096" && m == PoolMatrix::Mds;
-            let max = pqz_ffi::pool::max_proof_len(x.op, &op_tag(n, f), &x.stmt.header.psid)
-                .expect("a pool row");
-            let mut r = vec![
-                ("relation", q(n.name())),
-                ("flags", q(&fl)),
-                ("matrix", q(mname)),
-                ("op", x.op.to_string()),
-                ("opTag", q(&hex(&op_tag(n, f)))),
-                ("psid", q(&hex(&x.stmt.header.psid))),
-                ("ctx", q(&hex(&x.stmt.header.ctx))),
-                ("stmtLen", st.len().to_string()),
-                ("maxProofLen", max.to_string()),
-                ("proofLen", pf.len().to_string()),
-                ("proofKeccak", q(&hex(&keccak(&[&pf])))),
-                ("dearest", is_dear.to_string()),
-                ("zeroKnowledge", "false".into()),
-            ];
-            if every || is_dear || selftest {
-                pos.push((n, fl.clone(), mname, x.op, st.clone(), pf.clone()));
-                let pfile = proof_file(n.name(), &fl, mname);
-                r.push(("proofFile", q(&pfile)));
-                files.push((
-                    pfile,
-                    doc(
-                        vec![
-                            format!("  \"relation\": \"{}\"", n.name()),
-                            format!("  \"flags\": \"{fl}\""),
-                            format!("  \"matrix\": \"{mname}\""),
-                            "  \"zeroKnowledge\": false".into(),
-                            format!("  \"proofKeccak\": \"{}\"", hex(&keccak(&[&pf]))),
-                        ],
-                        vec![format!("  \"proof\": \"{}\"", hex(&pf))],
-                    ),
-                ));
-            }
-            r.push(("stmt", q(&hex(&st))));
-            maxes.push(obj(&[
-                ("relation", q(n.name())),
-                ("flags", q(&fl)),
-                ("matrix", q(mname)),
-                ("op", x.op.to_string()),
-                ("maxProofLen", max.to_string()),
-            ]));
-            if selftest {
-                // the self-test pair: valid, and the statement's last byte flipped (still canonical: the amount's low byte)
-                let mut bad = st.clone();
-                *bad.last_mut().unwrap() ^= 1;
-                if pqz_stmt::pool::decode_pool(x.op, &bad).is_err()
-                    || pqz_ffi::pool::verify(x.op, &bad, &pf).unwrap_or(true)
-                {
-                    return Err(
-                        "the self-test's invalid statement: not canonical, or accepted".into(),
-                    );
-                }
-                // op 15's results (PQP-0051): the valid pair verifies, the flipped one does not, MDS first
-                self_res.push(pqz_ffi::pool::verify(x.op, &st, &pf).unwrap_or(false));
-                self_res.push(false);
-                for (valid, s) in [(true, &st), (false, &bad)] {
-                    self_rows.push(obj(&[
-                        ("matrix", q(mname)),
-                        ("psid", q(&hex(&x.stmt.header.psid))),
-                        ("relation", q(n.name())),
-                        ("flags", q(&fl)),
-                        ("op", x.op.to_string()),
-                        ("valid", valid.to_string()),
-                        ("proofFile", q(&proof_file(n.name(), &fl, mname))),
-                        ("stmt", q(&hex(s))),
-                    ]));
-                }
-            }
-            rows.push(obj(&r));
         }
+        let st = x.bytes();
+        let pf = pqz_ffi::pool::prove_seeded(x.op, &st, &x.wit, SEED)
+            .map_err(|_| format!("{} {fl} {mname}: the honest prover refused", n.name()))?;
+        if !pqz_ffi::pool::verify(x.op, &st, &pf).unwrap_or(false) {
+            return Err(format!(
+                "{} {fl} {mname}: its proof does not verify",
+                n.name()
+            ));
+        }
+        let is_dear = dear[usize::from(m == PoolMatrix::P2)].contains(&(n, f));
+        let selftest = n == PoolName::RagequitPub && !f.c;
+        let every = SET == "n2304-kmax4096" && m == PoolMatrix::Mds;
+        let max = pqz_ffi::pool::max_proof_len(x.op, &op_tag(n, f), &x.stmt.header.psid)
+            .expect("a pool row");
+        let mut r = vec![
+            ("relation", q(n.name())),
+            ("flags", q(&fl)),
+            ("matrix", q(mname)),
+            ("op", x.op.to_string()),
+            ("opTag", q(&hex(&op_tag(n, f)))),
+            ("psid", q(&hex(&x.stmt.header.psid))),
+            ("ctx", q(&hex(&x.stmt.header.ctx))),
+            ("stmtLen", st.len().to_string()),
+            ("maxProofLen", max.to_string()),
+            ("proofLen", pf.len().to_string()),
+            ("proofKeccak", q(&hex(&keccak(&[&pf])))),
+            ("dearest", is_dear.to_string()),
+            ("zeroKnowledge", "false".into()),
+        ];
+        if every || is_dear || selftest {
+            pos.push((n, fl.clone(), mname, x.op, st.clone(), pf.clone()));
+            let pfile = proof_file(n.name(), &fl, mname);
+            r.push(("proofFile", q(&pfile)));
+            files.push((
+                pfile,
+                doc(
+                    vec![
+                        format!("  \"relation\": \"{}\"", n.name()),
+                        format!("  \"flags\": \"{fl}\""),
+                        format!("  \"matrix\": \"{mname}\""),
+                        "  \"zeroKnowledge\": false".into(),
+                        format!("  \"proofKeccak\": \"{}\"", hex(&keccak(&[&pf]))),
+                    ],
+                    vec![format!("  \"proof\": \"{}\"", hex(&pf))],
+                ),
+            ));
+        }
+        r.push(("stmt", q(&hex(&st))));
+        maxes.push(obj(&[
+            ("relation", q(n.name())),
+            ("flags", q(&fl)),
+            ("matrix", q(mname)),
+            ("op", x.op.to_string()),
+            ("maxProofLen", max.to_string()),
+        ]));
+        if selftest {
+            // the self-test pair: valid, and the statement's last byte flipped (still canonical: the amount's low byte)
+            let mut bad = st.clone();
+            *bad.last_mut().unwrap() ^= 1;
+            if pqz_stmt::pool::decode_pool(x.op, &bad).is_err()
+                || pqz_ffi::pool::verify(x.op, &bad, &pf).unwrap_or(true)
+            {
+                return Err("the self-test's invalid statement: not canonical, or accepted".into());
+            }
+            // op 15's results (PQP-0051): the valid pair verifies, the flipped one does not, MDS first
+            self_res.push(pqz_ffi::pool::verify(x.op, &st, &pf).unwrap_or(false));
+            self_res.push(false);
+            for (valid, s) in [(true, &st), (false, &bad)] {
+                self_rows.push(obj(&[
+                    ("matrix", q(mname)),
+                    ("psid", q(&hex(&x.stmt.header.psid))),
+                    ("relation", q(n.name())),
+                    ("flags", q(&fl)),
+                    ("op", x.op.to_string()),
+                    ("valid", valid.to_string()),
+                    ("proofFile", q(&proof_file(n.name(), &fl, mname))),
+                    ("stmt", q(&hex(s))),
+                ]));
+            }
+        }
+        rows.push(obj(&r));
     }
     // the forced circuit (Task 15): WITHDRAW A1's circuit over WITHDRAW-COMMIT A0's opTag at the equal length
     let mut forced = Vec::new();
@@ -2019,23 +2046,32 @@ impl Edit {
 }
 
 /// the pool ops, in order
-const POOL_OPS: [u8; 6] = [8, 9, 10, 11, 12, 14];
+const POOL_OPS: [u8; 7] = [8, 9, 10, 11, 12, 14, OP_POOL_NOTE_OUT_TAX];
 
 /// the kind (a) mutations of one positive: dispatch (PQP-0119), the pre-checks (PQP-0050) and the transcript binding
 fn mutations(op: u8, st: &[u8], pf: &[u8]) -> Vec<(String, Vec<Edit>)> {
-    use pqz_stmt::pool::{PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2};
-    let next = POOL_OPS[(POOL_OPS.iter().position(|&o| o == op).unwrap() + 1) % POOL_OPS.len()];
+    use pqz_stmt::pool::{
+        PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2, PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2,
+    };
+    let tax = op == OP_POOL_NOTE_OUT_TAX;
+    // the six ops of one pool id in a ring; op 17's neighbour is the untaxed step B
+    let next = match op {
+        OP_POOL_NOTE_OUT_TAX => OP_POOL_NOTE_OUT,
+        14 => 8,
+        _ => POOL_OPS[POOL_OPS.iter().position(|&o| o == op).unwrap() + 1],
+    };
     let (on, of) = OP_TAGS
         .iter()
         .copied()
         .find(|(m, _)| m.op() == next)
         .unwrap();
     let psid: [u8; 32] = st[32..64].try_into().unwrap();
-    let other = if psid == PQZH_POOL_ID_MDS {
-        PQZH_POOL_ID_P2
+    let ids = if tax {
+        [PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2]
     } else {
-        PQZH_POOL_ID_MDS
+        [PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2]
     };
+    let other = ids[usize::from(psid == ids[0])];
     // the first field word: `π`'s first lane (after the depositor word in a ragequit)
     let fw = if op == 12 { 224 } else { 192 };
     let max = pqz_ffi::pool::max_proof_len(op, st[..32].try_into().unwrap(), &psid).unwrap();
@@ -2118,13 +2154,60 @@ fn mutations(op: u8, st: &[u8], pf: &[u8]) -> Vec<(String, Vec<Edit>)> {
             vec![Edit::StmtSet(o, pqz_stmt::Q.to_be_bytes().to_vec())],
         ));
     }
+    if tax {
+        let at = |name: &str| off(&|x| x == name).expect("a word of the block");
+        let word = |x: u64| [[0; 24].to_vec(), x.to_be_bytes().to_vec()].concat();
+        v.push(e(
+            "the untaxed pool id",
+            vec![Edit::StmtSet(32, PQZH_POOL_ID_MDS.to_vec())],
+        ));
+        // each range of the block (PTX-0001): one word above it, or a fee word against the fee payee
+        for (what, field) in [
+            ("taxRateLo = 1,000,001", "taxRateLo"),
+            ("taxRateHi = 1,000,001", "taxRateHi"),
+            ("feeRateLo = 1,000,001", "feeRateLo"),
+        ] {
+            v.push(e(what, vec![Edit::StmtSet(at(field), word(1_000_001))]));
+        }
+        for (what, field) in [
+            ("taxFloor = 2^64", "taxFloor"),
+            ("taxCap = 2^64", "taxCap"),
+            ("minAmt = 2^64", "minAmt"),
+            ("feeFloor = 2^64", "feeFloor"),
+        ] {
+            v.push(e(what, vec![Edit::StmtSet(at(field) + 23, vec![1])]));
+        }
+        v.push(if n == PoolName::NoteOutTax {
+            e(
+                "a fee payee without a fee leg",
+                vec![Edit::StmtSet(at("feePayee"), vec![1])],
+            )
+        } else {
+            e(
+                "no fee payee with a fee leg",
+                vec![Edit::StmtSet(at("feePayee"), vec![0; 32])],
+            )
+        });
+        // the transcript and the public constants bind every word: one unit of each
+        for (what, field) in [
+            ("taxFloor + 1", "taxFloor"),
+            ("minAmt + 1", "minAmt"),
+            ("another payee", "payee"),
+            ("another tax account", "taxAccount"),
+            ("another payId", "payId"),
+            ("another envHash", "envHash"),
+        ] {
+            v.push(e(what, vec![Edit::StmtFlip(at(field) + 31, 0)]));
+        }
+    }
     v
 }
 
-/// why the readers refuse `(op, stmt, proof)`: decode_pool's Reject, ProofLength, verify; `ACCEPTED` if they do not
+/// why the readers refuse `(op, stmt, proof)`: decode_pool's Reject (a named word without quotes: `TaxWord(taxRateLo)`, as
+/// pqz-vectors writes it), ProofLength, verify; `ACCEPTED` if they do not
 fn reason(op: u8, st: &[u8], pf: &[u8]) -> String {
     match pqz_stmt::pool::decode_pool(op, st) {
-        Err(e) => format!("{e:?}"),
+        Err(e) => format!("{e:?}").replace('"', ""),
         Ok(s) => match pqz_ffi::pool::max_proof_len(op, &s.header.op_tag, &s.header.psid) {
             Some(max) if (1..=max).contains(&pf.len()) => {
                 if pqz_ffi::pool::verify(op, st, pf).unwrap_or(true) {
@@ -2883,6 +2966,8 @@ fn takes(t: &Tok, n: PoolName) -> bool {
         PoolName::WithdrawHidden => t.form == 1,
         PoolName::WithdrawCommit | PoolName::NoteOut => t.form == 2,
         PoolName::Link => t.f.l,
+        // op 17's rows are their own section's
+        PoolName::NoteOutTax | PoolName::NoteOutTaxFee | PoolName::NoteOutTaxFee2 => false,
         _ => true,
     }
 }
@@ -4342,7 +4427,7 @@ fn main() -> ExitCode {
         Some("dearest") => {
             // item 12's selection as this generator makes it (proof_rows_follow_selection compares it)
             for (m, mname) in MATRICES {
-                for op in [8u8, 9, 10, 11, 12, 14] {
+                for op in POOL_OPS {
                     let (n, f) = dearest(op, m);
                     println!("{op} {mname} {} {}", n.name(), flags_name(f));
                 }

@@ -1,0 +1,96 @@
+# Task 0 of docs/superpowers/plans/2026-12-22-pqz-taxed-payment.md: the entry record (2026-12-22). Inventory, no decision.
+
+## Step 1: the base
+branch pqz-tax-build at b700b6346 (the plan names the branch pqz-tax; the controller's name is used)
+dev | 5d285abe7d1c56174e5d77c840468411bda13534 (merged into this branch)
+PTX spec, last commit | 3d33de1c36ef2b12d576b3dcd3f47f6fe9729ab6, in dev
+PPX spec, last commit | b39f31053125664da2ccba2cf1e0a876b1c225a8, in dev
+pqz-pool-l3-build | a65e208fb, merge-base a6003c00e, 110 files, not in dev
+zether-pool-l4-build | 7e6b48aa1, merge-base 6b61c2f06, 111 files, not in dev
+the table of "Prerequisites" recomputed (git diff --name-only <merge-base>..<branch>): as the plan has it. Neither branch
+changes pqz-core/, smartcontracts/evm/src, smartcontracts/vectors/typed or scaas-node/; the first also changes
+smartcontracts/evm/test/ua/PaymentRequestState.t.sol and scripts/vector_refusals.py, the second clients/scaas-rpc/src/{endpoint,pool}.rs
+not merged (dev): the PQZ pool's L3 round, its L4 round, its node round; the lean verifier service (scaas-pqz-verifier/src/http.rs:39
+serves /v1/pqz-verdict and its probe only)
+
+## Step 2: the built symbols, file:line
+Form | pqz-core/stmt/src/lib.rs:198
+FORMS | pqz-core/stmt/src/lib.rs:216
+SPLIT_FORMS | pqz-core/stmt/src/lib.rs:229
+op_tag | pqz-core/stmt/src/lib.rs:250
+RELS | pqz-core/pqzl/rust/src/rel.rs:89
+NREL | pqz-core/pqzl/rust/src/rel.rs:82
+CODE_SPLIT | pqz-core/pqzl/rust/src/rel.rs:85
+PQZ_REL_TX0 | pqz-core/pqzl/src/pqz_int.h:13
+Sealer | pqz-core/ffi/src/opening.rs:323
+SEALER_CAP | pqz-core/ffi/src/opening.rs:314
+credit_fingerprint | pqz-core/ffi/src/opening.rs:383
+enc_multi | pqz-core/ffi/src/pqzl.rs:197
+PqzStorage last field entryAuditorEpoch | smartcontracts/evm/src/pqz/PqzCore.sol:124
+_distinct | smartcontracts/evm/src/pqz/PqzCore.sol:354
+_usable | smartcontracts/evm/src/pqz/PqzCore.sol:1645
+rOf | smartcontracts/evm/src/pqz/PqzCore.sol:1033
+_legOf | smartcontracts/evm/src/pqz/PqzCore.sol:981
+requireVerdict | smartcontracts/evm/src/pqz/PqzCore.sol:1266
+RegulatedStorage last field listFlags | smartcontracts/evm/src/regulated/RegulatedLib.sol:65
+_feeRecipient | smartcontracts/evm/src/regulated/RegulatedBase.sol:397
+msig clause of the grant check | smartcontracts/evm/src/governance/GovernanceLib.sol:599
+check_told_purpose | clients/ua-rs/src/wallet/sign.rs:137
+pool_struct | clients/ua-rs/src/wallet/policy.rs:730
+relay_fee_covers | scaas-node/src/guard.rs:1062
+TX_EXCEEDS_CHAIN_LIMIT | scaas-node/src/guard.rs:636
+decode_pool | pqz-core/stmt/src/pool.rs:637
+pool length table (stmt_len) | pqz-core/stmt/src/pool.rs:190
+circuit cache variants | pqz-core/pqzh/ligero/src/pool/circuit_cache.rs:93
+pool verify | pqz-core/ffi/src/pool.rs:51
+pool prove | pqz-core/ffi/src/pool.rs:145
+prove_with_host_randomness | pqz-core/ffi/src/pool.rs:166
+max_proof_len | pqz-core/ffi/src/pool.rs:123
+pool form rule | smartcontracts/evm/src/pqz/pool/PqzPoolInitLib.sol:113
+_deferred | smartcontracts/evm/src/pqz/pool/PqzPoolLayer.sol:583
+_isPoolEntry | smartcontracts/evm/src/pqz/PqzLayer.sol:900
+the holder check | clients/ua-rs/src/pqz3k/handle.rs:421
+
+## where a relation count (16), its mask (65535) or its name list is written
+pqz-core/gate.sh:177, :179, :181, :184 (mask), :186 (count), :193 (mask), :195 (text), :209 (ct mask), :15 (text)
+pqz-core/params/sets/make.sh:51 (RELS), :110 (count), :6, :12, :111 (text)
+pqz-core/params/sets/e_s0_set.py:93
+pqz-core/params/sets/gen_set.py RELS (names), header text; README.md:407, :423 (text)
+pqz-core/pqzl/rust/src/rel.rs:82 (NREL), :89 (RELS); rust/src/bench.rs:39 (NREL), :44 (NAMES)
+pqz-core/pqzl/rust/tests/sv_diff.rs:131
+pqz-core/pqzl/rust/wasm/run_wasm.mjs:31-33, pqz-core/pqzl/test/run_wasm.mjs:32-34 (names against step_nrel)
+pqz-core/pqzl/test/pqz_bench.c:136 (NREL), :641 (NAMES), :966-968; pqz-core/pqzl/test/pqz_ct.c:25, :40
+pqz-core/pqzl/src/pqz_rel.c (the relation table), pqz_sv.c (its tables)
+pqz-core/pqzl/sv/review/review.sh:107 (mask)
+does a gate step read pqz-core/nethermind/ | no (gate.sh, gate-controls.sh and pqz-gate.yml name no nethermind path);
+gen_set.py writes Nethermind.Pqz/PqzSetIds.cs and --check compares it
+.github/ci_changes.py has no test of its own; ci.yml:406 runs it
+
+## feature 23 in the pool's fixture tokens
+none, so Task PC1's stop does not arise from them: the kind 12 tokens take _regCfg (test/pqz/pool/PqzPoolEntriesBase.sol:131), whose
+REG_FEATURES (test/as/confidential/PqzRegFixture.sol) holds no bit 23; the kind 4 tokens take _cfg
+
+## Step 3: sizes of the release build (script/release.sh forge build src --sizes), runtime B | init B | the form's T-1 line
+GovernanceLib | 15,689 | 15,741 | 35,694 library
+GovernanceRouter | 32,525 | 33,516 | 35,286 plain
+NormalPqzRegulatedToken | 31,537 | 35,409 | 35,386 release
+NormalPqzRegulatedTokenA | 30,805 | 32,684 | 35,570 module
+NormalPqzRegulatedTokenO | 34,429 | 36,337 | 35,570 module
+NormalPqzRegulatedTokenP | 30,981 | 32,756 | 35,570 module
+NormalPqzRegulatedTokenQ | 27,420 | 29,160 | 35,570 module
+NormalPqzRegulatedTokenR | 13,743 | 15,463 | 35,570 module
+NormalPqzRegulatedTokenS | 22,182 | 24,034 | 35,570 module
+NormalPqzRegulatedTokenT | 18,946 | 20,616 | 35,570 module
+PqzStateLib | 28,516 | 28,568 | 35,694 library
+PqzViewLib | 26,446 | 26,498 | 35,694 library
+WrappedPqzRegulatedToken | 24,972 | 32,346 | 35,386 release
+WrappedPqzRegulatedTokenA | 19,372 | 21,203 | 35,570 module
+WrappedPqzRegulatedTokenO | 34,443 | 36,351 | 35,570 module
+WrappedPqzRegulatedTokenP | 31,587 | 33,362 | 35,570 module
+WrappedPqzRegulatedTokenQ | 33,533 | 35,308 | 35,570 module
+WrappedPqzRegulatedTokenR | 14,005 | 15,725 | 35,570 module
+WrappedPqzRegulatedTokenS | 22,740 | 24,599 | 35,570 module
+WrappedPqzRegulatedTokenT | 20,424 | 22,101 | 35,570 module
+WrappedPqzRegulatedTokenW | 30,145 | 32,053 | 35,570 module
+PqzTransferLib | 26,835 | 26,887 | 35,694 library (from its artifact: forge lists no library without a view function)
+size_gate.py | 0 errors, 238 contracts

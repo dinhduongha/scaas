@@ -154,8 +154,9 @@ contract PqzPoolVerifyTest is Test, PqzPoolPrecompileKit {
         string[] memory rels = abi.decode(vm.parseJson(j, ".rows[*].relation"), (string[]));
         string[] memory flags = abi.decode(vm.parseJson(j, ".rows[*].flags"), (string[]));
         bytes32[] memory tags = abi.decode(vm.parseJson(j, ".rows[*].opTag"), (bytes32[]));
-        assertEq(tags.length, 62, "stmts.json: 31 variants, two matrices");
+        assertEq(tags.length - _taxed(rels), 62, "stmts.json: 31 variants, two matrices");
         for (uint256 i; i < tags.length; ++i) {
+            if (_isTaxed(rels[i])) continue; // op 17's rows: the pool tax contract's tests (PPX)
             uint8 rel = _rel(rels[i]);
             bytes memory fl = bytes(flags[i]);
             uint8 f = (fl[1] == "1" ? 8 : 0) | (fl[3] == "1" ? 4 : 0) | (fl[5] == "1" ? 2 : 0) | (fl[7] == "1" ? 1 : 0);
@@ -172,6 +173,23 @@ contract PqzPoolVerifyTest is Test, PqzPoolPrecompileKit {
             if (keccak256(bytes(NAMES[r])) == keccak256(bytes(name))) return r;
         }
         revert(string.concat("unknown relation ", name));
+    }
+
+    /// op 17 (the taxed pool payment) adds NOTE-OUT-TAX* rows to stmts.json; this file pins the 31 untaxed variants.
+    function _isTaxed(string memory name) internal pure returns (bool) {
+        bytes memory b = bytes(name);
+        bytes memory t = bytes("NOTE-OUT-TAX");
+        if (b.length < t.length) return false;
+        for (uint256 i; i < t.length; ++i) {
+            if (b[i] != t[i]) return false;
+        }
+        return true;
+    }
+
+    function _taxed(string[] memory rels) internal pure returns (uint256 n) {
+        for (uint256 i; i < rels.length; ++i) {
+            if (_isTaxed(rels[i])) ++n;
+        }
     }
 
     function _stmts() internal view returns (string memory) {
@@ -200,8 +218,10 @@ contract PqzPoolVerifyTest is Test, PqzPoolPrecompileKit {
         bytes32[] memory psids = abi.decode(vm.parseJson(j, ".rows[*].psid"), (bytes32[]));
         bytes32[] memory ctxs = abi.decode(vm.parseJson(j, ".rows[*].ctx"), (bytes32[]));
         bytes32[] memory tags = abi.decode(vm.parseJson(j, ".rows[*].opTag"), (bytes32[]));
-        assertEq(rows.length, 62);
+        string[] memory rels = abi.decode(vm.parseJson(j, ".rows[*].relation"), (string[]));
+        assertEq(rows.length - _taxed(rels), 62);
         for (uint256 i; i < rows.length; ++i) {
+            if (_isTaxed(rels[i])) continue; // op 17's rows: the pool tax contract's tests (PPX)
             t.setPool(psids[i], PQZL_ID, PqzSafety.PQZ);
             bytes memory hd = t.header(tags[i], ctxs[i]);
             assertEq(hd.length, 192, "192 bytes");

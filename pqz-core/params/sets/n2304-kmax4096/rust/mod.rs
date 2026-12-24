@@ -8,6 +8,14 @@ pub(crate) mod burn;
 pub(crate) mod dr;
 pub(crate) mod ds;
 pub(crate) mod reg;
+pub(crate) mod tax000;
+pub(crate) mod tax001;
+pub(crate) mod tax010;
+pub(crate) mod tax011;
+pub(crate) mod tax100;
+pub(crate) mod tax101;
+pub(crate) mod tax110;
+pub(crate) mod tax111;
 pub(crate) mod tx;
 pub(crate) mod tx0;
 #[cfg(feature = "oversize")]

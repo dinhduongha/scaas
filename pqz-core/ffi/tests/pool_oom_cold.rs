@@ -94,10 +94,10 @@ fn cold_cache_out_of_memory_is_a_fault() {
 /// every variant's `build_shape` within `SHAPE_RESERVE`: its peak live bytes, its own forms added in full (those another
 /// variant made first are not allocated again)
 fn shapes_fit_their_reserve() {
-    use pqz_stmt::pool::OP_TAGS;
+    use pqz_stmt::pool::variants;
     use pqzh_ligero::pool::PoolMatrix;
     let mut top = (0, String::new());
-    for (n, f) in OP_TAGS {
+    for (n, f) in variants() {
         for m in [PoolMatrix::Mds, PoolMatrix::P2] {
             let base = LIVE.load(SeqCst);
             PEAK.store(base, SeqCst);
