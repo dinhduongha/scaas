@@ -13,7 +13,7 @@ public static class SelfTest
 #if PQZ_SET_N2048_KMAX1024
     public const string Set = "n2048-kmax1024", ExpectedHash = "37c45f201c3f7a8f4dd3c84df85176f85f574d31a0209435761b1056519bfa9d", ExpectedLibrarySha256 = "0692e1fa2ad3f5d3fecc175b7490eb117f2a88e9c79ea0424673787f4fc3d7ed";
 #elif PQZ_SET_N2304_KMAX4096
-    public const string Set = "n2304-kmax4096", ExpectedHash = "d6c01fbcda23be8d8dc72d0b245be63713bd37a5ffa58c4093b39c83d6c4f68d", ExpectedLibrarySha256 = "0734468c99268985ed6eb7872b518bdfa60607ac9d193c963e60fa66287bdc65";
+    public const string Set = "n2304-kmax4096", ExpectedHash = "d6c01fbcda23be8d8dc72d0b245be63713bd37a5ffa58c4093b39c83d6c4f68d", ExpectedLibrarySha256 = "4a3967fbd5c2570e438a4c995b1e732f3b1d7719d5fa48c04bc4ca545a630343";
 #elif PQZ_SET_N2560_KMAX16384
     public const string Set = "n2560-kmax16384", ExpectedHash = "fb14244dbd6a4ca4c44f673ef878937d2437f164246260ef45f427a9f98de1cb", ExpectedLibrarySha256 = "9d995d0666d9ebe79d8bd3ffc760dd98f8101df4290f0e242bdde0a9f895b681";
 #elif PQZ_SET_N2816_KMAX65536

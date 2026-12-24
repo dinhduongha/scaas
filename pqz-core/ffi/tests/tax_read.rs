@@ -162,12 +162,12 @@ impl Stored {
     /// recipient `i`'s amount and the reference its seed opens
     fn read(&self, i: usize) -> (Option<u64>, Option<Reference>) {
         let r = self.group(i / 2, |c| check_recipient(&kem_seed(i), c, i as u8));
-        let Some((d, _, seed)) = r.expect("no fault") else {
+        let Some(r) = r.expect("no fault") else {
             return (None, None);
         };
         (
-            Some(amount(&d)),
-            self.ctx(|c| c.open(&seed, &self.sealed_ref)),
+            Some(amount(&r.d)),
+            self.ctx(|c| c.open(&r.seed, &self.sealed_ref)),
         )
     }
     /// what the auditor reads of group `g`, each leg's amount and whether its recipient reads it, and the reference
@@ -235,7 +235,11 @@ fn each_reader_reads_its_own() {
         // the group's other leg, read beside an accepted credit (PTX-0015's `opened`; fourth review OW-2); the fee group has none
         let other = |i: usize| {
             let r = s.group(i / 2, |c| check_recipient(&kem_seed(i), c, i as u8));
-            r.expect("no fault").expect("reads").1.as_ref().map(amount)
+            r.expect("no fault")
+                .expect("reads")
+                .other
+                .as_ref()
+                .map(amount)
         };
         assert_eq!((other(0), other(1)), (Some(AMOUNTS[1]), Some(AMOUNTS[0])));
         if fee {
@@ -312,7 +316,7 @@ fn recipient_check_refuses() {
     // another index than its own, one the group does not have, another reader's KEM seed
     let ask = |k: usize, leg| {
         let r = s.group(0, |c| check_recipient(&kem_seed(k), c, leg));
-        r.expect("no fault").map(|x| amount(&x.0))
+        r.expect("no fault").map(|x| amount(&x.d))
     };
     assert_eq!(ask(0, 0), Some(AMOUNTS[0]), "the control");
     for (k, leg) in [(0, 1), (0, 2), (0, 255), (1, 0)] {
@@ -405,14 +409,14 @@ fn a_ciphertext_the_seed_does_not_give_is_refused() {
     );
     let mut y = x.clone();
     y.aud = false;
-    let (d, _, _) = y
+    let r = y
         .group(0, |c| {
             // without the auditor `u` is the same: its copies take no part in `r` and `e1`
             check_recipient(&kem_seed(0), c, 0)
         })
         .expect("no fault")
         .expect("control: the amount alone is well formed");
-    assert_eq!(amount(&d), AMOUNTS[0] + 1);
+    assert_eq!(amount(&r.d), AMOUNTS[0] + 1);
     // one auditor copy one unit off: nobody reads that leg; the other leg's recipient and the auditor read the other leg
     // (fourth review OW-1: one result per leg)
     for k in 0..2 {
@@ -539,9 +543,9 @@ fn the_sender_reads_its_own() {
 
 /// What a check gives says nothing in a log line.
 #[test]
-fn a_checked_seed_does_not_print_itself() {
+fn a_checked_credit_does_not_print_itself() {
     let (s, _) = build(true, false, false);
     let r = s.group(0, |c| check_recipient(&kem_seed(0), c, 0));
-    let (_, _, seed) = r.expect("no fault").expect("reads");
-    assert_eq!(format!("{seed:?}"), "GroupSeed(..)");
+    let r = r.expect("no fault");
+    assert_eq!(format!("{r:?}"), "Some(Recipient(..))");
 }
