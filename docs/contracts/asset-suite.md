@@ -525,7 +525,9 @@ on every family; bit 22 `OPERATOR_TRANSFER` takes any holder** (RK-1; [CTR-AS-00
 [CTR-GOV-0020](../decisions/CTR-GOV-0020.md)). `GovernanceLib._check`
 accepts on a bit of `GovernanceBits.REGULATED_ROLES` a derived id iff the token's UA registry answers `kindOf(account) ==
 MSIG`, read at grant and init only (an `msig` record never changes kind, [CTR-UA-0015](accounts.md#CTR-UA-0015)); a single-key
-derived UA is refused; `RATE_ADJUSTABLE` keeps "a native id with code". One id holding `FORCE` and `RECORD` is
+derived UA is refused; `RATE_ADJUSTABLE` keeps "a native id with code". Bit 5 `FREEZE` takes any holder, an EOA or a
+single-key UA included (Change, owner 2026-12-24: any role takes any holder; built for this bit alone, so that a native holder's
+`poolExclude` lands: `test/zether/pool/PoolExclude.t.sol`, UNAUDITED). One id holding `FORCE` and `RECORD` is
 `RoleConflict(bit, account)` at init, `grantRole`, `setGrant` and a leaf. Tests: `test/governance/GovRelax.t.sol`
 (`test_msigIssuerGranted`, `test_singleKeyDerivedIssuerRefused`, `test_msigRefusedForRateAdmin`, `test_roleConflictForceRecord_*`,
 `test_operatorTransfer*`), `test/as/RegulatedInit.t.sol` `test_holderRules`.

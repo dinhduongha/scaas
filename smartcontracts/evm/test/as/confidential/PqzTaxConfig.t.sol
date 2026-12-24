@@ -250,7 +250,7 @@ contract ConfTaxMasksTest is Test {
     bytes internal constant WRAPPED_R = hex"0103041a1b";
     bytes internal constant REG_C = hex"050607090a1516171c"; // 5-7, 9, 10, 21, 22, 23, 28: a confidential kind's; + 8 on 8, 9
     bytes internal constant REG_CR = hex"050607090a151617";
-    bytes internal constant CONTRACT_ONLY = hex"0506070a15";
+    bytes internal constant CONTRACT_ONLY = hex"06070a15"; // without bit 5 (CTR-GOV-0038)
     address internal constant REGISTRY = address(0x4E6);
 
     function _b(bytes memory list) internal pure returns (uint256 m) {
@@ -328,6 +328,6 @@ contract ConfTaxMasksTest is Test {
             assertEq(m[0] & m[1] & m[2] & m[3] & b, b, vm.toString(k));
             assertEq((m[4] | m[5]) & b, 0, vm.toString(k));
         }
-        assertEq(GovernanceBits.REGULATED_ROLES, _b(CONTRACT_ONLY), "the shared constant");
+        assertEq(GovernanceBits.REGULATED_ROLES, _b(CONTRACT_ONLY) | (1 << 5), "the shared constant");
     }
 }

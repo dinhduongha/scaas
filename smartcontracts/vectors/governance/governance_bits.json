@@ -7,7 +7,7 @@
     {"bit": 2, "name": "BURNABLE", "type": "capability", "sentences": {"all": "Any holder of units may destroy its own; always locked."}},
     {"bit": 3, "name": "RATE_ADJUSTABLE", "type": "power", "sentences": {"all": "A holder changes a conversion rate under the rate timelock; the holder is a contract."}},
     {"bit": 4, "name": "WRAP_DISABLEABLE", "type": "power", "sentences": {"all": "A holder closes an inflow, one-way."}},
-    {"bit": 5, "name": "FREEZE", "type": "power", "kinds": [8, 9, 10, 11, 12, 13], "holder": "contractOrMsig", "sentences": {"public": "A holder stops one account from sending, bounded in time: that account in any role, the envelope from of a meta-tx op included.", "confidential": "A holder stops one account from sending, bounded in time: that account as a proof's sender; an envelope from is not read."}},
+    {"bit": 5, "name": "FREEZE", "type": "power", "kinds": [8, 9, 10, 11, 12, 13], "holder": "any", "sentences": {"public": "A holder stops one account from sending, bounded in time: that account in any role, the envelope from of a meta-tx op included.", "confidential": "A holder stops one account from sending, bounded in time: that account as a proof's sender; an envelope from is not read."}},
     {"bit": 6, "name": "FORCE", "type": "power", "kinds": [8, 9, 10, 11, 12, 13], "holder": "contractOrMsig", "sentences": {"all": "A holder moves units out of a frozen account to a recorded beneficiary; public balances only."}},
     {"bit": 7, "name": "PAUSE", "type": "power", "kinds": [8, 9, 10, 11, 12, 13], "holder": "contractOrMsig", "sentences": {"all": "A holder stops transfers, mints, wraps, shields, unshields and every relayed fee, bounded in time; unwrap of public units, holder burn, a forced transfer and roll-over are never paused."}},
     {"bit": 8, "name": "ALLOWLIST", "type": "power", "kinds": [8, 9], "holder": "any", "sentences": {"on": "Only listed accounts may hold and move this token's public balance: an unlisted account can neither send, receive, burn nor unwrap, contracts such as the DEX included; a holder of this power lists or unlists an account at once. Once on, this check is never switched off.", "enableable": "The admin can switch on an allow list at any time, at once, with no notice but the event; it is never switched off."}},
@@ -47,7 +47,7 @@
     "enableableWhen": "Bit 8, 9 or 28 is enableable when it is valid for the kind, not set, not locked (off), admin() is not 0, and for 28 complianceRegistry() is not 0 (round 3s, CTR-GOV-24). A wallet prints the bit's enableable sentence then, and never for a bit locked off.",
     "grantDelay": "grantDelay delays an address, never who controls it.",
     "grantDelayWhen": "Once, for every holder that is a contract (CTR-GOV-15).",
-    "msig": "On a regulated kind a holder of bit 5, 6, 7, 10, 21 or 34 is a contract: a native id with code or a threshold (msig) UA; a single-key UA is refused (RK-1).",
+    "msig": "On a regulated kind a holder of bit 6, 7, 10, 21 or 34 is a contract: a native id with code or a threshold (msig) UA; a single-key UA is refused (RK-1). Bit 5 takes any holder; an msig or a contract is recommended.",
     "decoyFee": "A multi-recipient shielded transfer pays each leg its decoyFee unchecked: a frozen or denied account named as a leg still receives it, bounded only by minDecoyFee <= d < 2^64, and one leg is enough to reach a denied account's public balance.",
     "decoyFeeWhen": "On kinds 10-13 with bit 5, 9 or 28 set (CTR-GOV-17; round 3s: denied by the token's list or by the registry)."
   }

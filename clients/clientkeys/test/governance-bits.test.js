@@ -31,7 +31,7 @@ test("governance_bits.json: the regulated rows carry their kinds and holder rule
   const all = [8, 9, 10, 11, 12, 13];
   // round 3s (CTR-GOV-0024): 8 and 9 the token's lists, any holder; 28 `KYC` a capability on 8-13
   const want = {
-    5: [all, "contractOrMsig"],
+    5: [all, "any"], // CTR-GOV-0038
     6: [all, "contractOrMsig"],
     7: [all, "contractOrMsig"],
     8: [[8, 9], "any"],

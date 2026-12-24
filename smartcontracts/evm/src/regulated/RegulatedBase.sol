@@ -28,13 +28,15 @@ abstract contract RegulatedBase is MetaTokenBase {
     uint256 internal constant REG_BITS = GovernanceBits.REGULATED | (1 << GovernanceBits.RECORD)
         | (1 << GovernanceBits.MODERATE) | (1 << GovernanceBits.OPERATOR_TRANSFER) | (1 << GovernanceBits.TAX);
     uint256 internal constant REG_BITS_CONFIDENTIAL = REG_BITS & ~(uint256(1) << GovernanceBits.ALLOWLIST);
-    /// @dev Added to `_roleBits()`: 5, 6, 7, 10, 21 (contract-only, an `msig` UA counts, RK-1) and 8, 9, 22, 23 (any holder;
+    /// @dev Added to `_roleBits()`: 6, 7, 10, 21 (contract-only, an `msig` UA counts, RK-1) and 5, 8, 9, 22, 23 (any holder;
     ///      8 and 9 the lists, round 3s); without 8 on the confidential kinds 10-13 (their mask has no bit 8).
     uint256 internal constant REG_ROLES = GovernanceBits.REGULATED_ROLES | (1 << GovernanceBits.ALLOWLIST)
         | (1 << GovernanceBits.DENYLIST) | (1 << GovernanceBits.OPERATOR_TRANSFER) | (1 << GovernanceBits.TAX);
     uint256 internal constant REG_ROLES_CONFIDENTIAL = REG_ROLES & ~(uint256(1) << GovernanceBits.ALLOWLIST);
-    /// @dev Added to `_contractOnlyBits()`: 5, 6, 7, 10, 21; never 22 or 23.
-    uint256 internal constant REG_CONTRACT_ONLY = GovernanceBits.REGULATED_ROLES;
+    /// @dev Added to `_contractOnlyBits()`: 6, 7, 10, 21; never 5 (CTR-GOV-0038: a native or single-key holder of `FREEZE` calls
+    ///      `freeze` and `poolExclude`, ZAP-0077), 22 or 23.
+    uint256 internal constant REG_CONTRACT_ONLY =
+        GovernanceBits.REGULATED_ROLES & ~(uint256(1) << GovernanceBits.FREEZE);
     /// @dev The pause-open set (spec §3.2, RK-7), by the inner selector: `unwrap(uint256,address,uint256)`,
     ///      `unwrap(address,uint256,address,uint256)`, `unwrapToUA(address,uint256,bytes32,uint256)`, `burn(uint256)`. A kind
     ///      that does not list one refuses it in `pre*` anyway.

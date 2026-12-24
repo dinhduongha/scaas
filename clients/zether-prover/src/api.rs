@@ -295,8 +295,8 @@ fn header(v: &Value, amount: u64, recipient: [u8; 32], burn: bool) -> R<Header> 
 /// A payment's header and the auditor it names (ABS-0001, ABS-0011), `y_aud` the key of its copies (`O`: left out):
 /// `auditorUA`, the UA of that key, and `auditorCheck` (0 to 2, absent = 0). A direct payment binds the two in header word 6;
 /// with `envelopeBinding` the word stays the envelope's, which signs them. What the token refuses is refused here, by the
-/// token's name. Without the copy both are 0 or absent. A copy with no `auditorUA` keeps the word 0 and names none: the
-/// statement of a token without an auditor list; a token with one refuses it.
+/// token's name. Without the copy both are 0 or absent. A copy with no `auditorUA` keeps the word 0 and names none:
+/// the statement of a token kind that takes no auditor's name; an EVM token refuses it (AuditorNotListed). `state` requires it.
 fn payment_header<C: ZCurve>(v: &Value, y_aud: &G<C>) -> R<(Header, NamedAuditor)> {
     let mut h = header(v, 0, [0; 32], false)?;
     let a = NamedAuditor {
