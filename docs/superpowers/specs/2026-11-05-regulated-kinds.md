@@ -32,7 +32,7 @@ beside `WrappedToken`'s. **Owner 2026-11-05 on the reviews:** apply every Fable 
 Fable P2 as rules or plan tasks; P3 as notes. **F-01 decided (owner 2026-11-05): yes** — a threshold UA (`msig`) counts as a
 contract for the contract-only bits 5–7, 10, 21, on every family
 ([CTR-AS-0003 Change](../../decisions/CTR-AS-0003.md)). **Replaced (owner 2026-12-24, [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md), SPECIFIED):** no bit
-is contract-only; any role takes any holder (an EOA or a single-key UA too), and one admin-set holder level per contract (0 any holder, the default; 1 an `msig` or a contract; 2 a contract only) applies on every role bit when a role is granted, never at a use (a holder granted earlier keeps its role). Every "contract-only" and
+is contract-only; any role takes any holder (an EOA or a single-key UA too), and one admin-set holder level per contract applies on every role bit when a role is granted, never at a use (a holder granted earlier keeps its role). Every "contract-only" and
 `RoleNotContract` line below (§2.1, §3.4, §6, §10, §12, F-01, RK-1, F-29) describes the built check until that is built.
 
 **Owner 2026-11-05, the five calls of the revision, accepted:**
@@ -702,7 +702,7 @@ Q1–Q8 answered 2026-11-05 as recommended (kept for the record); F-01 decided 2
 | Q6 | A relayed fee-0 `mtxBurn` during a pause on kinds 8, 9 | **Open it at fee 0** like unwrap (§3.2's pause-open set) |
 | Q7 | If `WrappedRegulatedToken` misses 70 M | Accept on the SCaaS testnet (200 M); record the gap beside `WrappedToken`'s 60 M gap in TODO; no extra lever |
 | Q8 | The router carries the eight control ops (`UA<Op>`, fee mode `NONE`) while the token keeps no `mtx` twin | **Yes:** the router is how every power is relayed (CTR-GOV-0015 Change); the token stays twin-free |
-| F-01 | Who may hold a contract-only regulated bit | **A native id with code or a threshold (`msig`) UA**, bits 5–7, 10, 21, every family (owner 2026-11-05). Replaced (owner 2026-12-24, [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md)): any holder; narrowed by the token's holder level (1 an `msig` or a contract, 2 a contract only) |
+| F-01 | Who may hold a contract-only regulated bit | **A native id with code or a threshold (`msig`) UA**, bits 5–7, 10, 21, every family (owner 2026-11-05). Replaced (owner 2026-12-24, [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md)): any holder; narrowed by the token's holder level |
 
 ## 13. Rules this revision adds — SPECIFIED
 

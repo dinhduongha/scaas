@@ -1546,7 +1546,7 @@ the UA ledger ([CTR-UA-0028](#CTR-UA-0028)). Rules for every UA form:
   `GovernanceRouter`, which verifies through `requireAuthorized` (`PURPOSE_METATX`, an `msig` up to its accepted
   threshold) and names the subject to the target for that one call. A contract-only bit (`RATE_ADJUSTABLE`) is held only
   by a native id with code (built). SPECIFIED, [CTR-GOV-0038](../decisions/CTR-GOV-0038.md): no bit is contract-only; any role takes an EOA, a
-  single-key UA, an `msig` or a contract, and the contract's holder level narrows that: 1 an `msig` or a contract, 2 a contract only.
+  single-key UA, an `msig` or a contract, and the contract's holder level narrows that.
 - **Unchanged, no UA counterpart:** the factory creator and `initialHolder`,
   `SmartKeyAccount` keys and guardian, `addReserve`, and a one-call `mtxWrapShield` from a UA source (a UA source
   wrap-shields in two signed steps: `uaWrap`, then `uaExecute(mtxShield)`). Their holders **still act gaslessly**

@@ -528,7 +528,7 @@ MSIG`, read at grant and init only (an `msig` record never changes kind, [CTR-UA
 derived UA is refused; `RATE_ADJUSTABLE` keeps "a native id with code". One id holding `FORCE` and `RECORD` is
 `RoleConflict(bit, account)` at init, `grantRole`, `setGrant` and a leaf. Tests: `test/governance/GovRelax.t.sol`
 (`test_msigIssuerGranted`, `test_singleKeyDerivedIssuerRefused`, `test_msigRefusedForRateAdmin`, `test_roleConflictForceRecord_*`,
-`test_operatorTransfer*`), `test/as/RegulatedInit.t.sol` `test_holderRules`. **SPECIFIED, replaces this holder rule** (owner 2026-12-24, [CTR-GOV-0038](../decisions/CTR-GOV-0038.md)): no bit is contract-only; any role takes any holder, an EOA or a single-key UA included, and one admin-set holder level per contract (0 any holder, the default; 1 an `msig` or a contract; 2 a contract only) applies on every role bit when a role is granted, never at a use (a holder granted earlier keeps its role). The text above is what is built until then.
+`test_operatorTransfer*`), `test/as/RegulatedInit.t.sol` `test_holderRules`. **SPECIFIED, replaces this holder rule** (owner 2026-12-24, [CTR-GOV-0038](../decisions/CTR-GOV-0038.md)): no bit is contract-only; any role takes any holder, an EOA or a single-key UA included, and one admin-set holder level per contract applies on every role bit when a role is granted, never at a use (a holder granted earlier keeps its role). The text above is what is built until then.
 
 <a id="CTR-AS-0021"></a>**CTR-AS-0021** — **A relaxation of a delay-masked bit is a pending keyed `(bit, account)`** (RK-2;
 [CTR-GOV-0009](../decisions/CTR-GOV-0009.md)). `_delayedRelaxBits()` is 5,
