@@ -65,6 +65,42 @@ pub(crate) struct SinkCredit {
     send_counter: u64,
 }
 
+impl SinkCredit {
+    /// The step-1 credit of the entry `words` names, a location and its raw words (`proveDiscloseSender`'s without the leg's), public
+    /// data: `Argument` unless it is a one-leg entry to the sink, and [`not_this_key`] when the registered key `keyRecord` names is
+    /// not `key`.
+    pub(crate) fn of(words: &Value, key: Option<&[u8]>) -> Result<SinkCredit> {
+        let f = Fields::new(
+            words.as_object().ok_or(Error::Argument)?,
+            &[LOC, ENTRY].concat(),
+        )?;
+        let id = step1_system(&f.word("psid")?)?;
+        let off = offchain(&f)?;
+        let mut blobs = Blobs::new(&f)?;
+        let registered = registered_key(&f.word("keyRecord")?, &mut blobs, off)?;
+        let e = entry(&f, &mut blobs)?;
+        blobs.done()?;
+        if key.is_some_and(|k| registered != k) {
+            return Err(not_this_key(off));
+        }
+        if e.m != 1 || e.owner(0)? != crate::pqz_pool_sink() {
+            return Err(Error::Argument);
+        }
+        let salt = e.r.get(..16).and_then(|x| x.try_into().ok());
+        Ok(SinkCredit {
+            id,
+            ct: e.ct(0, false)?,
+            salt: salt.ok_or(Error::Argument)?,
+            aud: e.aud,
+            chain_id: f.u64("chainId")?,
+            chain_uid: f.word("chainUid")?,
+            token: f.arr("token")?,
+            from_ua: f.word("fromUA")?,
+            send_counter: f.u64("sendCounter")?,
+        })
+    }
+}
+
 /// A recovered sink leg: the amount and the leg's short vectors (wiped on drop).
 pub(crate) struct SinkLeg {
     pub(crate) amount: u64,
@@ -146,38 +182,10 @@ impl PqzKey {
         })
     }
 
-    /// The step-1 credit of the entry `words` names (a location and its raw words, `proveDiscloseSender`'s without the
-    /// leg's), no key used: `Argument` unless it is a one-leg entry to the sink and this handle holds the registered key
-    /// `keyRecord` names.
+    /// The step-1 credit of the entry `words` names ([`SinkCredit::of`]), no key used: `Argument` unless this handle holds the
+    /// registered key `keyRecord` names.
     pub(crate) fn sink_credit(&self, words: &Value) -> Result<SinkCredit> {
-        let f = Fields::new(
-            words.as_object().ok_or(Error::Argument)?,
-            &[LOC, ENTRY].concat(),
-        )?;
-        let id = step1_system(&f.word("psid")?)?;
-        let off = offchain(&f)?;
-        let mut blobs = Blobs::new(&f)?;
-        let key = registered_key(&f.word("keyRecord")?, &mut blobs, off)?;
-        let e = entry(&f, &mut blobs)?;
-        blobs.done()?;
-        if key != self.pk {
-            return Err(not_this_key(off));
-        }
-        if e.m != 1 || e.owner(0)? != crate::pqz_pool_sink() {
-            return Err(Error::Argument);
-        }
-        let salt = e.r.get(..16).and_then(|x| x.try_into().ok());
-        Ok(SinkCredit {
-            id,
-            ct: e.ct(0, false)?,
-            salt: salt.ok_or(Error::Argument)?,
-            aud: e.aud,
-            chain_id: f.u64("chainId")?,
-            chain_uid: f.word("chainUid")?,
-            token: f.arr("token")?,
-            from_ua: f.word("fromUA")?,
-            send_counter: f.u64("sendCounter")?,
-        })
+        SinkCredit::of(words, Some(&self.pk))
     }
 
     /// The amount and the randomness of the credit `s` (module doc); `Argument` when it is not this key's encryption to

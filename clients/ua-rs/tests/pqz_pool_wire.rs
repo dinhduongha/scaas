@@ -15,15 +15,24 @@ fn own() -> Option<PoolSet> {
     PoolSet::from_name(pqz_ffi::stmt::SET)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+fn load(f: &str) -> Value {
+    let p = format!(
+        "{}/../../smartcontracts/vectors/{f}",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+}
+/// In wasm32 (Task 24's Node run, tests/fndsa/wasm): the file compiled into the harness.
+#[cfg(target_arch = "wasm32")]
+fn load(f: &str) -> Value {
+    serde_json::from_str(crate::vector(f)).unwrap()
+}
+
 /// The rows of `set` (the default pool set's where the build has none: its `PqzSetMismatch` is shown on them).
 fn file() -> Value {
     let set = own().unwrap_or(PoolSet::N2304Kmax4096);
-    let p = format!(
-        "{}/../../smartcontracts/vectors/pqz-pool/{}/requests.json",
-        env!("CARGO_MANIFEST_DIR"),
-        set.name()
-    );
-    let v: Value = serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap();
+    let v = load(&format!("pqz-pool/{}/requests.json", set.name()));
     assert_eq!(v["set"], set.name());
     v
 }
@@ -89,8 +98,8 @@ fn pool_rows() -> Option<(Vec<Value>, Vec<Value>)> {
 
 /// Every accepted request row read, its named outputs the row's; every refused one refused (`wire_refusals` reads
 /// those). The count asserted.
-#[test]
-fn request_rows() {
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+pub(crate) fn request_rows() {
     let Some((rows, _)) = pool_rows() else { return };
     assert_eq!(rows.len(), 57);
     let mut accepted = 0;
@@ -118,8 +127,8 @@ fn request_rows() {
 }
 
 /// Every accepted resend row read, its integers the row's.
-#[test]
-fn resend_rows() {
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+pub(crate) fn resend_rows() {
     let Some((_, rows)) = pool_rows() else { return };
     assert_eq!(rows.len(), 19);
     let mut accepted = 0;
@@ -145,8 +154,8 @@ fn resend_rows() {
 
 /// Every refusal row of both forms: its code (`Argument`, the one the row names), nothing returned, its twin an accepted
 /// row. The count asserted.
-#[test]
-fn wire_refusals() {
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+pub(crate) fn wire_refusals() {
     let Some((req, rs)) = pool_rows() else { return };
     let mut n = 0;
     for (rows, resend) in [(&req, false), (&rs, true)] {

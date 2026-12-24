@@ -107,7 +107,7 @@ const GIVEN: &[(&str, &str, &str)] = &[
     ),
     (
         "deposit.rs",
-        "prove_deposit_complete",
+        "completed",
         "Ok(PqzPoolDepositComplete{stmt,proof,note_in,leaf,})",
     ),
     (
@@ -197,6 +197,11 @@ const GIVEN: &[(&str, &str, &str)] = &[
     ),
     (
         "delivery.rs",
+        "vectors_seal_k",
+        "l.seal(&req,t,note.note(),anchor,id)",
+    ),
+    (
+        "delivery.rs",
         "vectors_seal",
         "l.seal_with(req,t,note.note(),anchor,id,m,e)",
     ),
@@ -218,12 +223,72 @@ const GIVEN: &[(&str, &str, &str)] = &[
     (
         "prove.rs",
         "vectors_payout",
-        "l.payout(t,op,nf,keys,amount)",
+        "l.payout(t,&op,nf,keys)",
     ),
     (
         "prove.rs",
         "vectors_payout_leg_seed",
-        "Ok(*l.payout_seeds(t,op,nf,salt,keys)?.1)",
+        "Ok(*l.payout_seeds(t,&op,nf,keys)?.1)",
+    ),
+    (
+        "withdraw.rs",
+        "spend",
+        "Ok(PqzPoolWithdrawBuilt{op,stmt,proof,out,})",
+    ),
+    (
+        "withdraw.rs",
+        "prove_withdraw_step_b",
+        "Ok(PqzPoolWithdrawBuilt{op,stmt,proof,out:Some(out),})",
+    ),
+    (
+        "exit.rs",
+        "prove_ragequit",
+        "Ok(PqzPoolWithdrawBuilt{op,stmt,proof,out:paid.map(|(_,_,out,_)|out),})",
+    ),
+    (
+        "exit.rs",
+        "prove_link",
+        "Ok(PqzPoolLinkBuilt{op,stmt,proof,u,v,})",
+    ),
+    (
+        "read.rs",
+        "pool_scan",
+        "l.scan_in(p,&w,None)",
+    ),
+    (
+        "read.rs",
+        "pool_import",
+        "l.scan_in(p,&w,Some(r))",
+    ),
+    (
+        "read.rs",
+        "pool_record_seal",
+        "l.record_seal(kind,scope,plain)",
+    ),
+    (
+        "read.rs",
+        "pool_record_open",
+        "l.record_open(kind,scope,&iv,&ct)",
+    ),
+    (
+        "recover.rs",
+        "pool_recover",
+        "l.recover_in(p,&c)",
+    ),
+    (
+        "kept.rs",
+        "vectors_keep_entry",
+        "l.entry_seal(t,&e)",
+    ),
+    (
+        "kept.rs",
+        "vectors_entry_fields",
+        "Ok(fields(&l.entry_open(t,s)?))",
+    ),
+    (
+        "kept.rs",
+        "vectors_entry_fields",
+        "Ok(fields(&l.entry_open(t,s)?))",
     ),
 ];
 
@@ -233,10 +298,20 @@ const GIVEN: &[(&str, &str, &str)] = &[
 #[test]
 fn a_secret_is_reached_through_the_helper_alone() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/facade/pqz_pool");
-    let mut files: Vec<String> = std::fs::read_dir(dir)
-        .unwrap()
-        .map(|e| e.unwrap().file_name().into_string().unwrap())
-        .collect();
+    // every file of the module, those of a directory of its own (`cmd/`) by their path in it
+    let (mut files, mut dirs) = (vec![], vec![String::new()]);
+    while let Some(d) = dirs.pop() {
+        for e in std::fs::read_dir(dir.join(&d)).unwrap() {
+            let e = e.unwrap();
+            let name = format!("{d}{}", e.file_name().into_string().unwrap());
+            if e.file_type().unwrap().is_dir() {
+                dirs.push(name + "/");
+            } else {
+                files.push(name);
+            }
+        }
+    }
+    assert!(files.iter().any(|f| f.starts_with("cmd/")));
     files.push("../pqz/step1.rs".to_string());
     files.push("../pqz/leg.rs".to_string());
     files.sort();

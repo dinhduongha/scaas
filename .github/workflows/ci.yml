@@ -109,7 +109,7 @@
 #                  control; .github/actionlint.yaml declares the ubuntu-26.04 label it predates), hadolint 2.15.1 on errors; .rustfmt-ignore, .clang-format-ignore and foundry.toml [fmt] keep
 #                  generated and harness-read files out)
 #   clients/clientkeys:    npm ci --ignore-scripts; npm test; node ../../smartcontracts/vectors/ua/gen_pq_edge.mjs --check (pq-kind-path
-#                          KP-22, the precompile edge rows over this job's noble); its ML-DSA-65 signer (script/pqz/mldsa.mjs) against the DEX:
+#                          KP-22, the precompile edge rows over this job's noble); node scripts/pqz-pool-vectors.mjs --check (the PQZ pool's rows); its ML-DSA-65 signer (script/pqz/mldsa.mjs) against the DEX:
 #                          MLDSA_CLIENTKEYS=../../clients/clientkeys forge test --ffi --match-path test/liquidity/DexLiquidityMldsa.t.sol
 #   clients/zether-prover: cargo clippy --all-targets -- -D warnings, default and --features hazmat; cargo test; cargo test --features hazmat (ARCH-POS-0013: the raw commands, test-only); ./wasm-smoke.sh (wasm32 build + wasm-bindgen + node smoke: the shipped wasm refuses the raw commands) and ZETHER_HAZMAT=1 ./wasm-smoke.sh (the prover in wasm); the pool crate (pool/): python3 -I gen_poseidon.py --check and test_gen_poseidon.py, cargo clippy --all-targets -- -D warnings, default and --features test-hooks, cargo test --release, default and --features test-hooks, zether-pool-vectors --check, entries --check, withdraws --check, ragequits --check, links --check, hiddens --check, asps --check, excludes --check, exclude-ragequits --check and integrated --check (--features test-hooks), pool/wasm-smoke.sh, the release rows over the committed final transcript (pool/tests/release.rs: zether-pool-setup keys --check, zether-pool-vectors release --check; the extraction from the published transcript is pool-transcript.yml, manual); zether-cli --features hazmat against the tokens (ZetherProverCross);
 #                          cargo test --test read_balance --bin zether-read-balance -- --include-ignored, default and hazmat (the reading layer against anvil, ANVIL = foundry's)
@@ -118,8 +118,10 @@
 #                          vectors (--features vectors: the test hooks, the vector rows both ways, no_oracle's positive control), verify-only (--no-default-features),
 #                          core (plan T42: wallet with no fam-*: --lib core_only wallet_pairing bls_multi wallet_webauthn bip85 wallet_pq),
 #                          signers (--test groups_verify; tests/groups.rs, the generator, runs in the vectors cell), json (--test json), pq (--test pq --test ua_portable), wallet-mlock (wallet,mlock), zether-only (wallet,zether,mlock: --lib --test facade_zether),
-#                          pqz-n2048 (wallet,zether,pqz,pqz-set-n2048-kmax1024,mlock: --lib --bin pqz-read --test pqz_read facade_pqz_state facade_pqz pqz_backup no_oracle) and the same + vectors
-#                          (facade_pqz_state facade_pqz pqz_backup no_oracle), pqvault (--test pqvault_pass: the Argon2id reproducer of vectors/pqvault/pass.json),
+#                          pqz-n2048 (wallet,zether,pqz,pqz-set-n2048-kmax1024,mlock,fam-evm: --lib --bin pqz-read --test pqz_read facade_pqz_state facade_pqz pqz_backup no_oracle
+#                          and every pqz_pool_* test) and the same + vectors (facade_pqz_state facade_pqz pqz_backup no_oracle, every pqz_pool_* test),
+#                          pqz-n2560 (the same features at pqz-set-n2560-kmax16384: every pqz_pool_* test) and + vectors, pqz-n2816 (wallet,zether,pqz,
+#                          pqz-set-n2816-kmax65536,mlock, no pool: pqz_pool_{viewkey,wire,request,payout,surface}) and + vectors (and pqz_pool_delivery), pqvault (--test pqvault_pass: the Argon2id reproducer of vectors/pqvault/pass.json),
 #                          user-profile (--no-default-features --features user-profile, CLI-UPR-0032: the profile arena with no signing code; also
 #                          CAP= python3 runs/2026-11-27-key-handles-nm.py: no signing symbol in its rlib, the wallet build's as control),
 #                          user-profile-vectors (--features test-hooks,vectors --test profile: the profile rows of clientkeys' generator, byte for byte,
@@ -133,29 +135,35 @@
 #                          wasm-bindgen-cli 0.2.130, Node 26.13.1; in clients/ua-rs/tests/fndsa/wasm: cargo clippy --locked
 #                          --target wasm32-unknown-unknown -- -D warnings; ./run.sh (ua-rs for wasm32, falcon-rs: every FN-DSA row, the wallet's Falcon
 #                          keys and signatures, the key pairs of 1,000 seeds per degree, against PQClean's digests;
-#                          then pool.cjs: the Zether pool's derivation and delivery readers, zether-pool L3 Task 24)
+#                          then pool.cjs: the Zether pool's derivation and delivery readers, zether-pool L3 Task 24; then, built at each pool set,
+#                          pqz_pool.cjs: the PQZ pool's derivation, view key, wire and delivery readers, pqz-pool L3 Task 24);
+#                          the clippy again with --features pqz-set-n2304-kmax4096
 #   ua-deps:               cargo tree --locked -e normal for ua-rs, ua-c, ua-cxx, ua-qt, ua-dart-frb/rust, ua-rs/fuzz, zether-prover, scaas-node (no lockfile moves);
 #                          cargo deny --locked --all-features check in ua-rs; cargo deny --locked --all-features --config <ua-rs>/deny.toml check in ua-c, ua-cxx, ua-qt,
 #                          ua-dart-frb/rust and zether-prover (cargo-deny 0.22.1; T21 L68: the three binding locks too);
 #                          cargo audit --ignore <each ignore of ua-rs/deny.toml> in the same six (cargo-audit 0.23.0)
-#   clients/ua-py:         (cd clients/ua-c && cargo build --release --locked && cargo build --locked --features vectors --target-dir target/vectors); python3 -m unittest tests.test_vectors tests.test_wallet tests.test_pool
-#                          (the wallet over libscaas_ua_c, no_oracle included; test_pool: the Zether pool's rows, the secret ones through ua-c's test-only library)
+#   clients/ua-py:         (cd clients/ua-c && cargo build --release --locked && cargo build --locked --features vectors --target-dir target/vectors); python3 -m unittest tests.test_vectors tests.test_wallet tests.test_pool tests.test_pqz_pool
+#                          (the wallet over libscaas_ua_c, no_oracle included; test_pool: the Zether pool's rows, test_pqz_pool: the PQZ pool's, the secret ones through ua-c's test-only library)
 #   clients/ua-go:         (cd clients/ua-c && cargo build --release --locked && cargo build --locked --features vectors --target-dir target/vectors); go vet ./...;
 #                          LD_LIBRARY_PATH=../ua-c/target/release go test -count=1 ./... (wallet/ links clients/ua-c/target/release, no rpath; pool_test.go opens ua-c's test-only library)
 #   clients/ua-cs:         (cd clients/ua-c && cargo build --release --locked && cargo build --locked --features vectors --target-dir target/vectors);
 #                          dotnet test Scaas.Ua.Tests (PoolTests opens ua-c's test-only library)
 #   clients/ua-cxx:        cargo clippy --locked --all-targets -- -D warnings; (cd ../ua-c && cargo build --locked --features vectors --target-dir target/vectors);
-#                          cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build (tests/pool_test.cpp opens ua-c's test-only library)
+#                          cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build (tests/pool_test.cpp opens ua-c's test-only library);
+#                          then ctest -R '^pool_pqz_' over a build at n2048-kmax1024 and one at n2560-kmax16384 (the set replaced in the checkout; pqz-pool L3)
 #   clients/ua-c:          cargo clippy --locked --all-targets -- -D warnings; cargo build --locked; cargo test --locked (header drift, release refuses vectors); cc ... tests/smoke.c (C99 smoke); cargo clippy --locked --lib --features vectors --target-dir target/vectors -- -D warnings; cargo build --locked --features vectors --target-dir target/vectors (the test-only library, never shipped); python3 -m unittest -v tests.test_vectors;
-#                          tests/asan-smoke.sh (smoke.c and the staticlib under AddressSanitizer: RUSTC_BOOTSTRAP=1 for -Zsanitizer, test build in target/asan only, owner 2026-11-06)
+#                          tests/asan-smoke.sh (smoke.c and the staticlib under AddressSanitizer: RUSTC_BOOTSTRAP=1 for -Zsanitizer, test build in target/asan only, owner 2026-11-06);
+#                          python3 -m unittest tests.test_vectors.PqzPool over --no-default-features --features mlock,zether,pqz,pqz-set-<set>, without and with vectors,
+#                          at n2048-kmax1024 and n2560-kmax16384 (pqz-pool L3)
 #   clients/ua-qt:         (cd ../ua-c && cargo build --locked --features vectors --target-dir target/vectors);
 #                          cmake -S . -B build -G Ninja (QMAKE, CMAKE_PREFIX_PATH set) && cmake --build build && QT_QPA_PLATFORM=offscreen ctest
-#                          (tst_pool_cxx: ua-cxx's readers of four pool lists over this build, review D-2)
+#                          (tst_pool_cxx: ua-cxx's readers of four Zether pool lists and its PQZ pool readers over this build, review D-2)
 #   clients/scaas-ct:      cargo clippy --locked --all-targets --features vectors -- -D warnings; cargo test --locked; cargo test --locked --features vectors
 #                          (secret_mul's own tests: ua-rs and zether-prover only build the crate; ua-rs-sign T15o)
 #   clients/ua-dart-frb:   dart pub get --enforce-lockfile; cargo build --locked --manifest-path rust/Cargo.toml; cargo test --locked --manifest-path rust/Cargo.toml
 #                          (the binding's own Rust tests: secrets never cross frb's codec; T15o); (cd ../ua-c && cargo build
-#                          --locked --features vectors --target-dir target/vectors: test/pool_test.dart's test-only library); dart test
+#                          --locked --features vectors --target-dir target/vectors: test/pool_test.dart's test-only library); dart test;
+#                          then dart test test/pqz_pool_test.dart over a build at n2048-kmax1024 and one at n2560-kmax16384 (as ua-cxx)
 #   clients/ua-dart:       dart pub get --enforce-lockfile; dart analyze; dart test; dart test -p node; dart run test/vectors_test.dart (asserts off)
 #   scaas-sdk:             in clients/scaas-sdk: first cargo deny --locked check -D index-failure and cargo audit (its deny.toml, .cargo/audit.toml);
 #                          python3 gas/generate.py --check and gas/test_generate.py (the reference table, ARCH-POS-0041);
@@ -1264,6 +1272,9 @@ jobs:
       # with this job's pinned noble and compared byte for byte; the Falcon rows are read from vectors/fndsa/verify.json
       - name: PQ precompile edge rows (gen_pq_edge.mjs --check)
         run: node ../../smartcontracts/vectors/ua/gen_pq_edge.mjs --check
+      # pqz-pool L3 Task 24: the PQZ pool's rows clientkeys writes, recomputed and compared byte for byte
+      - name: PQZ pool rows (pqz-pool-vectors.mjs --check)
+        run: node scripts/pqz-pool-vectors.mjs --check
       # As zether-prover's ZetherProverCross: the forge test signs through ffi with this job's node_modules (@noble/post-quantum),
       # skipped by the default profile, run here (ua-mtx-liquidity L1d: an mldsa65 UA's two SCaaS inputs within 2^24).
       - uses: ./.github/actions/foundry
@@ -1650,7 +1661,8 @@ jobs:
           cargo test --locked --features hazmat --test read_balance --bin zether-read-balance -- --include-ignored
 
   # One cell per feature set (ua-rs-sign MD-5): its clippy and its tests. The default cell is the release build (zether + pqz at
-  # n2304-kmax4096) and also runs the PQZ reading layer against anvil; pqz-n2048 is the other PQZ set, release and vectors.
+  # n2304-kmax4096) and also runs the PQZ reading layer against anvil; pqz-n2048, pqz-n2560 and pqz-n2816 are the other PQZ sets,
+  # release and vectors.
   ua-rs:
     needs: changes
     if: needs.changes.outputs.ua_rs == 'true'
@@ -1692,11 +1704,55 @@ jobs:
             features: --no-default-features --features wallet,zether,mlock
             tests: --lib --test facade_zether
           - cell: pqz-n2048
-            features: --no-default-features --features wallet,zether,pqz,pqz-set-n2048-kmax1024,mlock
-            tests: --lib --bin pqz-read --test pqz_read --test facade_pqz_state --test facade_pqz --test pqz_backup --test no_oracle
+            features: --no-default-features --features wallet,zether,pqz,pqz-set-n2048-kmax1024,mlock,fam-evm
+            tests: >-
+              --lib --bin pqz-read --test pqz_read --test facade_pqz_state --test facade_pqz --test pqz_backup --test no_oracle
+              --test pqz_pool_seeds --test pqz_pool_tiers --test pqz_pool_viewkey --test pqz_pool_payment_kem
+              --test pqz_pool_wire --test pqz_pool_request --test pqz_pool_published --test pqz_pool_payout
+              --test pqz_pool_deposit --test pqz_pool_withdraw --test pqz_pool_scan --test pqz_pool_import
+              --test pqz_pool_recover --test pqz_pool_link --test pqz_pool_tree --test pqz_pool_custody
+              --test pqz_pool_typed --test pqz_pool_verify_request --test pqz_pool_verdict_assembly
+              --test pqz_pool_lease --test pqz_pool_surface
           - cell: pqz-n2048-vectors
-            features: --no-default-features --features wallet,zether,pqz,pqz-set-n2048-kmax1024,mlock,vectors
-            tests: --test facade_pqz_state --test facade_pqz --test pqz_backup --test no_oracle
+            features: --no-default-features --features wallet,zether,pqz,pqz-set-n2048-kmax1024,mlock,fam-evm,vectors
+            tests: >-
+              --test facade_pqz_state --test facade_pqz --test pqz_backup --test no_oracle
+              --test pqz_pool_seeds --test pqz_pool_tiers --test pqz_pool_viewkey --test pqz_pool_payment_kem
+              --test pqz_pool_wire --test pqz_pool_request --test pqz_pool_published --test pqz_pool_payout
+              --test pqz_pool_deposit --test pqz_pool_withdraw --test pqz_pool_scan --test pqz_pool_import
+              --test pqz_pool_recover --test pqz_pool_link --test pqz_pool_tree --test pqz_pool_custody
+              --test pqz_pool_typed --test pqz_pool_verify_request --test pqz_pool_verdict_assembly
+              --test pqz_pool_lease --test pqz_pool_surface --test pqz_pool_delivery --test pqz_pool_opening
+          # pqz-pool L3 Task 24: the pool's third set, every pool test (fam-evm: the typed and custody rows need it)
+          - cell: pqz-n2560
+            features: --no-default-features --features wallet,zether,pqz,pqz-set-n2560-kmax16384,mlock,fam-evm
+            tests: >-
+              --test pqz_pool_seeds --test pqz_pool_tiers --test pqz_pool_viewkey --test pqz_pool_payment_kem
+              --test pqz_pool_wire --test pqz_pool_request --test pqz_pool_published --test pqz_pool_payout
+              --test pqz_pool_deposit --test pqz_pool_withdraw --test pqz_pool_scan --test pqz_pool_import
+              --test pqz_pool_recover --test pqz_pool_link --test pqz_pool_tree --test pqz_pool_custody
+              --test pqz_pool_typed --test pqz_pool_verify_request --test pqz_pool_verdict_assembly
+              --test pqz_pool_lease --test pqz_pool_surface
+          - cell: pqz-n2560-vectors
+            features: --no-default-features --features wallet,zether,pqz,pqz-set-n2560-kmax16384,mlock,fam-evm,vectors
+            tests: >-
+              --test pqz_pool_seeds --test pqz_pool_tiers --test pqz_pool_viewkey --test pqz_pool_payment_kem
+              --test pqz_pool_wire --test pqz_pool_request --test pqz_pool_published --test pqz_pool_payout
+              --test pqz_pool_deposit --test pqz_pool_withdraw --test pqz_pool_scan --test pqz_pool_import
+              --test pqz_pool_recover --test pqz_pool_link --test pqz_pool_tree --test pqz_pool_custody
+              --test pqz_pool_typed --test pqz_pool_verify_request --test pqz_pool_verdict_assembly
+              --test pqz_pool_lease --test pqz_pool_surface --test pqz_pool_delivery --test pqz_pool_opening
+          # the set with no pool: it builds, and every pool command answers PqzSetMismatch (no fam-*: pqz without a family)
+          - cell: pqz-n2816
+            features: --no-default-features --features wallet,zether,pqz,pqz-set-n2816-kmax65536,mlock
+            tests: >-
+              --test pqz_pool_viewkey --test pqz_pool_wire --test pqz_pool_request --test pqz_pool_payout
+              --test pqz_pool_surface
+          - cell: pqz-n2816-vectors
+            features: --no-default-features --features wallet,zether,pqz,pqz-set-n2816-kmax65536,mlock,vectors
+            tests: >-
+              --test pqz_pool_viewkey --test pqz_pool_wire --test pqz_pool_request --test pqz_pool_payout
+              --test pqz_pool_surface --test pqz_pool_delivery
           - cell: roots
             features: --no-default-features --features roots
             tests: --test roots
@@ -1892,7 +1948,9 @@ jobs:
         with:
           node-version: 26.13.1
       - name: clippy (wasm32)
-        run: cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
+        run: |
+          cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
+          cargo clippy --locked --target wasm32-unknown-unknown --features pqz-set-n2304-kmax4096 -- -D warnings
       - name: run.sh (wasm32 under Node)
         run: ./run.sh
 
@@ -1975,6 +2033,21 @@ jobs:
         run: cmake --build build
       - name: vectors
         run: ctest --test-dir build --output-on-failure
+      # the PQZ pool's rows of the other two pool sets (pqz-pool L3 plan, G-wrappers): the binding links one set and its load()
+      # asks for that set's bit, so the set is replaced in this checkout only and pool_test built again per set
+      - name: PQZ pool rows at the other two pool sets
+        run: |
+          set -eu
+          for set in n2048-kmax1024 n2560-kmax16384; do
+            git checkout -q -- Cargo.toml include tests
+            sed -i "s/n2304-kmax4096/$set/" Cargo.toml tests/pqz_pool_rows.hpp
+            sed -i "s/| feature::kPqzSetN2304Kmax4096;/| feature::kPqzSet$(echo "$set" | sed 's/^n/N/; s/-k/K/');/" include/scaas_ua.hpp
+            [ "$(git diff --name-only -- . | wc -l)" = 3 ]
+            (cd ../ua-c && cargo build --locked --no-default-features --features "mlock,zether,pqz,pqz-set-$set,vectors" --target-dir "target/$set-vectors")
+            cmake --build build --target pool_test
+            SCAAS_UA_C_VECTORS_LIB="$PWD/../ua-c/target/$set-vectors/debug/libscaas_ua_c.so" \
+              ctest --test-dir build --output-on-failure --no-tests=error -R '^pool_pqz_'
+          done
 
   ua-c:
     needs: changes
@@ -2020,6 +2093,21 @@ jobs:
         run: python3 -m unittest -v tests.test_vectors
       - name: C smoke under AddressSanitizer
         run: tests/asan-smoke.sh
+      # the PQZ pool's rows of the other two pool sets (pqz-pool L3 plan, G-wrappers): one library links one set, so each set has
+      # its own two builds; the reader's set name is replaced in this checkout only
+      - name: PQZ pool rows at the other two pool sets
+        run: |
+          set -eu
+          for set in n2048-kmax1024 n2560-kmax16384; do
+            git checkout -q -- tests/pqz_pool_rows.py
+            sed -i "s/n2304-kmax4096/$set/" tests/pqz_pool_rows.py
+            f="mlock,zether,pqz,pqz-set-$set"
+            cargo build --locked --no-default-features --features "$f" --target-dir "target/$set"
+            cargo build --locked --no-default-features --features "$f,vectors" --target-dir "target/$set-vectors"
+            SCAAS_UA_C_LIB="$PWD/target/$set/debug/libscaas_ua_c.so" \
+              SCAAS_UA_C_VECTORS_LIB="$PWD/target/$set-vectors/debug/libscaas_ua_c.so" \
+              python3 -m unittest -v tests.test_vectors.PqzPool
+          done
 
   ua-qt:
     needs: changes
@@ -2095,7 +2183,7 @@ jobs:
       - name: install
         run: pip install -r requirements.txt
       - name: vectors, the wallet and the pool
-        run: python -m unittest -v tests.test_vectors tests.test_wallet tests.test_pool
+        run: python -m unittest -v tests.test_vectors tests.test_wallet tests.test_pool tests.test_pqz_pool
 
   ua-go:
     needs: changes
@@ -2212,6 +2300,19 @@ jobs:
         working-directory: clients/ua-c
         run: cargo build --locked --features vectors --target-dir target/vectors
       - run: dart test
+      # the PQZ pool's rows of the other two pool sets (pqz-pool L3 plan, G-wrappers), as the ua-cxx job's
+      - name: PQZ pool rows at the other two pool sets
+        run: |
+          set -eu
+          for set in n2048-kmax1024 n2560-kmax16384; do
+            git checkout -q -- rust/Cargo.toml lib test
+            sed -i "s/n2304-kmax4096/$set/" rust/Cargo.toml test/pqz_pool_test.dart
+            sed -i "s/| UaFeature.pqzSetN2304Kmax4096,/| UaFeature.pqzSet$(echo "$set" | sed 's/^n/N/; s/-k/K/'),/" lib/src/wallet.dart
+            [ "$(git diff --name-only -- . | wc -l)" = 3 ]
+            (cd ../ua-c && cargo build --locked --no-default-features --features "mlock,zether,pqz,pqz-set-$set,vectors" --target-dir "target/$set-vectors")
+            cargo build --locked --manifest-path rust/Cargo.toml
+            SCAAS_UA_C_VECTORS_LIB="$PWD/../ua-c/target/$set-vectors/debug/libscaas_ua_c.so" dart test test/pqz_pool_test.dart
+          done
       # optional drift guard: cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked
       #   && flutter_rust_bridge_codegen generate && git diff --exit-code
 

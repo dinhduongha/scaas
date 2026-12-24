@@ -1,0 +1,7 @@
+# 22 mutants at commit 2526e736c (name | outcome | test)
+door-allows-ask-field | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_surface -- --exact pool::secret_field_refused_at_any_depth
+door-proves-on-full-handle | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_surface -- --exact pool::view_handle_commands_refused_at_the_door
+door-takes-any-handle | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_surface -- --exact pool::each_command_with_its_handle_class
+route-missing-from-the-table | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_surface -- --exact signing_routes_table_is_complete
+door-handle-class-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --lib handle_class_told_before_typed_access
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

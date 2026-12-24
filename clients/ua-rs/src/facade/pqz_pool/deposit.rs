@@ -49,16 +49,21 @@ use super::prove::fresh_salt;
 use super::request::{agreed, instance, pqz_key_hash, PqzPoolPayout, PqzPoolToken};
 use super::slot::Leased;
 use super::tree::{pool_dom, sink_key, Trees};
-use super::typed::{payee_terms, word, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner};
+use super::typed::{
+    digest_elem, payee_terms, word, PqzPoolDomain, PqzPoolSignature, PqzPoolSigner,
+};
 use super::wire::{pool_set, PqzPoolRequest};
+use super::withdraw::{header, number};
 use super::PqzPoolSpend;
-use crate::facade::pqz::{bind_mode, pqz_auth_message, step1_system, Mode, PqzKey, Verification};
+use crate::facade::pqz::{
+    bind_mode, pqz_auth_message, step1_system, Mode, PqzKey, SinkLeg, Verification,
+};
 use crate::wallet::{
-    confirmed, from_hex, one_store, pool_digest, pqz_auth_typed_data, pqz_pool_typed_data, to_hex,
-    Error, Expect, PqzPoolPayee, Result,
+    confirmed, from_hex, one_store, pool_digest, pqz_auth_typed_data, to_hex, Error, Expect,
+    PqzPoolPayee, Result,
 };
 use pqz_ffi::pool::hash::{PoolMatrix, PoolSet};
-use pqz_ffi::stmt::pool::{op_tag, Body, Flags, Header, NoteIn, PoolName, PoolStmt};
+use pqz_ffi::stmt::pool::{Body, Flags, NoteIn, PoolName, PoolStmt};
 use pqz_ffi::stmt::{u64_word, HEADER_BYTES, H_CHAIN_UID, PK_BYTES};
 use serde_json::{json, Map, Value};
 use zeroize::Zeroizing;
@@ -435,12 +440,12 @@ pub struct PqzPoolPublicDepositBuilt {
 }
 
 /// `Argument` for no proof: a signature over none signs what can never land.
-fn some_proof(proof: &[u8]) -> Result<()> {
+pub(super) fn some_proof(proof: &[u8]) -> Result<()> {
     (!proof.is_empty()).then_some(()).ok_or(Error::Argument)
 }
 
 /// `PolicyRefused` unless what was shown is what is built.
-fn shown_is(ok: bool) -> Result<()> {
+pub(super) fn shown_is(ok: bool) -> Result<()> {
     ok.then_some(()).ok_or(Error::PolicyRefused)
 }
 
@@ -688,6 +693,15 @@ impl PqzPoolSpend {
         &self,
         a: &PqzPoolCompleteArgs<'_>,
     ) -> Result<PqzPoolDepositComplete> {
+        self.completed(a, prove_note_in)
+    }
+
+    /// Step 2 rebuilt from the seed and the chain's words, its proof `prove`'s: over the lease, the statement and the witness.
+    pub(super) fn completed(
+        &self,
+        a: &PqzPoolCompleteArgs<'_>,
+        prove: impl FnOnce(&Leased<'_>, &[u8], &SinkLeg, bool, &Elem) -> Result<Vec<u8>>,
+    ) -> Result<PqzPoolDepositComplete> {
         self.0.one_wallet(Some(a.key.store_id()))?;
         let (t, d) = (a.token, a.domain);
         let (set, m) = instance(t)?;
@@ -729,7 +743,7 @@ impl PqzPoolSpend {
                 ct: &s.ct,
             };
             let (stmt, note_in, leaf) = n.build(set, m, leg.amount, beta, &pre)?;
-            let proof = prove_note_in(l, &stmt, &leg, beta, &pre)?;
+            let proof = prove(l, &stmt, &leg, beta, &pre)?;
             Ok(PqzPoolDepositComplete {
                 stmt,
                 proof,
@@ -846,37 +860,44 @@ impl NoteInBuild<'_> {
         let leaf = note_leaf(set, m, &pi, v, beta, &label, p)?;
         let args = json!({"chainUid": to_hex(&t.chain_uid), "token": to_hex(&t.token),
             "depositNo": self.deposit_no, "leaf": pool_digest(&leaf), "validUntilBlock": self.valid_until_block});
-        // the struct's hash takes no domain, so the chain id named here does not enter it
-        let ctx = pqz_pool_typed_data("PqzPoolNoteIn", &t.token, 0, &t.chain_uid, &args)?;
-        let f = Flags {
-            a: false,
-            c: self.creator,
-            l: false,
-            u: false,
-        };
-        let (u, v_t) = self.ct.split_at_checked(PK_BYTES).ok_or(Error::Argument)?;
-        let stmt = PoolStmt {
-            header: Header {
-                op_tag: op_tag(PoolName::NoteIn, f),
-                psid: t.pool_psid,
-                chain_id: self.chain_id,
-                token: t.token,
-                chain_uid: t.chain_uid,
-                ctx: ctx.struct_hash()?,
-            },
-            body: Body::NoteIn(NoteIn {
-                pi,
-                label,
-                c: step1_commitment(set, m, &pi, p, beta)?,
-                cm: leaf,
-                pk_pool: elem_of(&sink_key(set, &t.chain_uid)?),
-                u: elem_of(u),
-                v_t: elem_of(v_t).try_into().map_err(|_| Error::Argument)?,
-            }),
-        };
-        let stmt = stmt.encode().map_err(|_| Error::Argument)?;
+        let c = step1_commitment(set, m, &pi, p, beta)?;
+        let stmt = note_in_statement(t, self.chain_id, self.creator, &args, &c, self.ct)?;
         Ok((stmt, args, leaf))
     }
+}
+
+/// Op 8's statement of the `PqzPoolNoteIn` `op`: `c` the deposit record's commitment, `ct` the credit's `u ‖ v_t` in 64-bit lanes.
+/// The prover's builder and a verifier request's (`verdict`).
+pub(super) fn note_in_statement(
+    t: &PqzPoolToken,
+    chain_id: Word,
+    creator: bool,
+    op: &Value,
+    c: &Elem,
+    ct: &[u8],
+) -> Result<Vec<u8>> {
+    let (set, m) = instance(t)?;
+    let deposit_no = u32::try_from(number(op, "depositNo")?).map_err(|_| Error::Argument)?;
+    let f = Flags {
+        a: false,
+        c: creator,
+        l: false,
+        u: false,
+    };
+    let (u, v_t) = ct.split_at_checked(PK_BYTES).ok_or(Error::Argument)?;
+    let stmt = PoolStmt {
+        header: header(t, chain_id, (PoolName::NoteIn, f), "PqzPoolNoteIn", op)?,
+        body: Body::NoteIn(NoteIn {
+            pi: pool_dom(q_of(set), &t.chain_uid, &t.token),
+            label: Trees::new(set, m, &t.chain_uid, &t.token).label(deposit_no),
+            c: *c,
+            cm: digest_elem(op.get("leaf").ok_or(Error::Argument)?)?,
+            pk_pool: elem_of(&sink_key(set, &t.chain_uid)?),
+            u: elem_of(u),
+            v_t: elem_of(v_t).try_into().map_err(|_| Error::Argument)?,
+        }),
+    };
+    stmt.encode().map_err(|_| Error::Argument)
 }
 
 /// Step 2's proof; the witness wipes itself.
@@ -884,7 +905,7 @@ impl NoteInBuild<'_> {
 fn prove_note_in(
     l: &Leased<'_>,
     stmt: &[u8],
-    leg: &crate::facade::pqz::SinkLeg,
+    leg: &SinkLeg,
     beta: bool,
     p: &Elem,
 ) -> Result<Vec<u8>> {
@@ -903,20 +924,14 @@ fn prove_note_in(
 
 /// A build without a pool has none (its `instance` refused before).
 #[cfg(feature = "pqz-set-n2816-kmax65536")]
-fn prove_note_in(
-    _: &Leased<'_>,
-    _: &[u8],
-    leg: &crate::facade::pqz::SinkLeg,
-    _: bool,
-    _: &Elem,
-) -> Result<Vec<u8>> {
+fn prove_note_in(_: &Leased<'_>, _: &[u8], leg: &SinkLeg, _: bool, _: &Elem) -> Result<Vec<u8>> {
     let _ = (OP_NOTE_IN, leg.short()?);
     Err(Error::PqzSetMismatch)
 }
 
 /// What a cosigner signs over: the verified attestation of a deposit (role 1), `by` a slot of the attested `msig`.
 /// `(the deposit's signed digest, the payee bound, the attesting member)`, else `Argument`.
-fn attested(
+pub(super) fn attested(
     v: &PqzPoolCustodyVerified,
     chain_uid: &Word,
     by: &PqzPoolSigner<'_>,

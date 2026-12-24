@@ -27,6 +27,7 @@ _NONT = ua_test("--features zether,vectors,fam-evm --test zether_pool_recover pu
 _SCT = ua_test("--features zether,vectors,fam-evm --test zether_pool_scan scan_after_lock")
 _F8T = ua_test("--features zether,vectors,fam-evm --test zether_pool_scan display_shows_the_validated")
 _CMD = f"{UA}/src/facade/zether_pool/cmd.rs"
+_DOOR = f"{UA}/src/facade/pool_door.rs"
 _B10T = ua_test("--features zether,vectors,fam-evm --test zether_pool_cmd pool_commands_json")
 _WD = f"{UA}/src/wallet/pool/withdraw.rs"
 _F6T = ua_test("--features zether,vectors,fam-evm --test zether_pool_ragequit_exit lock_waits_for_the_pools")
@@ -233,7 +234,7 @@ TASKS["rv"] = [
     ),
     (
         "cxF7-ua-c-capacity-after-export",
-        [(_UAC, "    need(out_len, SCAAS_UA_POOL_VIEW_KEY_MAX)?;\n", "")],
+        [(_UAC, "    need(out_len, max)?;\n", "")],
         _F7C,
         "FAIL: test_view_key_rows",
     ),
@@ -450,8 +451,8 @@ TASKS["rv"] += [
         [
             (
                 "clients/ua-qt/CMakeLists.txt",
-                "foreach(t derivation_secret_rows view_key_rows delivery_secret_rows custody_attest_rows state_read)",
-                "foreach(t derivation_secret_rows view_key_rows delivery_secret_rows state_read)",
+                "foreach(t derivation_secret_rows view_key_rows delivery_secret_rows custody_attest_rows state_read",
+                "foreach(t derivation_secret_rows view_key_rows delivery_secret_rows state_read",
             )
         ],
         "python3 scripts/vector_refusals.py --check",
@@ -761,13 +762,13 @@ TASKS["rv"] += [
     # current one refused, at the door and in clientkeys' model
     (
         "RR1-4-door-duplicate",
-        [(_CMD, "        if ss.iter().take(i).any(", "        if false && ss.iter().take(i).any(")],
+        [(_DOOR, "        if ss.iter().take(i).any(", "        if false && ss.iter().take(i).any(")],
         ua_test(f"{_CUST} door_check_rows"),
         "structures/two-current",
     ),
     (
         "RR1-4-door-numbered-without-current",
-        [(_CMD, "            || (s.1.is_some() && !ss", "            || (false && s.1.is_some() && !ss")],
+        [(_DOOR, "            || (s.1.is_some() && !ss", "            || (false && s.1.is_some() && !ss")],
         ua_test(f"{_CUST} door_check_rows"),
         "structures/numbered-without-current",
     ),

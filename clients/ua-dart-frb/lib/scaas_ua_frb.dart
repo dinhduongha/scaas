@@ -52,6 +52,10 @@ export 'src/rust/api/wallet.dart'
         poolCall,
         registryCalldata,
         poolViewImport,
+        pqzPoolHandlesNew,
+        pqzPoolCommands,
+        pqzPoolCall,
+        walletPqzScopedKey,
         secretAlloc;
 export 'src/wallet.dart';
 

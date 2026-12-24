@@ -231,6 +231,11 @@ pub(super) fn sink_key(set: PoolSet, chain_uid: &[u8; 32]) -> Result<Vec<u8>> {
         .collect())
 }
 
+/// [`sink_key`] of the build's set, for the auditor's sink read (`pqz3k`).
+pub(crate) fn sink_key_of(chain_uid: &[u8; 32]) -> Result<Vec<u8>> {
+    sink_key(super::wire::pool_set()?, chain_uid)
+}
+
 /// The endless words below `q` of `keccak256(seed ‖ be64(ctr))`, `ctr` from 0, each `u64be` masked to `q`'s bits and kept
 /// when `< q`.
 fn expand(q: u64, seed: Vec<u8>) -> impl Iterator<Item = u64> {

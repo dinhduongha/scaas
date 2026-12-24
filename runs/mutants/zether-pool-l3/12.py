@@ -66,7 +66,7 @@ TASKS["12"] = [
     ),
     (
         "pubreq-cosigner-kemhash-unchecked",
-        [(_I, _KEMHASH + _SHOWN + "        self.sign_member(", _SHOWN + "        self.sign_member(")],
+        [(_I, "*registered == [0; 32] || (r.kem_pk_hash != [0; 32] && r.kem_pk_hash != *registered)", "*registered == [0; 32]")],
         _T12,
         "cosigner_kem_pk_hash_word",
     ),
