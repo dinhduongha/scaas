@@ -185,9 +185,6 @@ func TestPqzPoolDoorRefusals(t *testing.T) {
 	t.Cleanup(k.Close)
 	_, err = PqzPoolCall("poolLabel", js(body), &PqzPoolHandles{PqzKey: k})
 	eq(t, "a key not taken", errCode(err), "Argument")
-	sk := must(f.wal.PqzScopedKey(0, 0, [32]byte{1}, [32]byte{2}, nil, 1))
-	t.Cleanup(sk.Close)
-	eq(t, "scoped pk", len(must(sk.PublicKey())), len(must(k.PublicKey())))
 }
 
 func TestPqzPoolPurposesRefusedOnTheDigestDoor(t *testing.T) {
@@ -268,6 +265,11 @@ func TestPqzPoolTypedRows(t *testing.T) {
 	count(t, "custody", s["custody"], 14)
 	count(t, "verifyRequests", s["verifyRequests"], 9)
 	count(t, "verifyRefusals", s["verifyRefusals"], 3)
+	for _, r := range rows(s["verifyIds"]) {
+		q := merge(o(base[r["of"]]["request"]), obj{r["field"].(string): r["value"]})
+		eq(t, r["field"], f.freeOk("poolRequestId", obj{"request": q})["requestId"], r["requestId"])
+	}
+	count(t, "verifyIds", s["verifyIds"], 11)
 }
 
 func TestPqzPoolTypedOpsAndPaymentRows(t *testing.T) {
@@ -504,19 +506,54 @@ func TestPqzPoolDeliveryRows(t *testing.T) {
 
 // --- one proving and one reading call, on a token of entries.json ---
 
-func TestPqzPoolProvesAndReads(t *testing.T) {
-	f := newPqz(t)
-	fx := pqzVec("entries-fixture.json")
-	var tok obj
+// entriesBodies is entries-fixture.json, its first mds token, and the fields the test door makes that token's bodies from.
+func entriesBodies() (fx, tok, q obj) {
+	fx = pqzVec("entries-fixture.json")
 	for _, x := range rows(fx["tokens"]) {
 		if num(o(x["poolConfig"])["hashMatrix"]) == "0" {
 			tok = x
 			break
 		}
 	}
+	return fx, tok, obj{"token": pqzToken(obj{"chainUid": fx["chainUid"], "token": tok["address"], "poolPsid": tok["poolPsid"]}),
+		"domain": obj{"contract": tok["address"], "chainId": fx["chainId"], "chainUid": fx["chainUid"]}, "denomination": 1000000}
+}
+
+// Each key handle accepted in its slot, refused in the others on the same body; the auditor's key is its scope's own.
+func TestPqzPoolKeyHandlesInTheirSlots(t *testing.T) {
+	f := newPqz(t)
+	fx, tok, q := entriesBodies()
 	ua := pqzVec("delivery.json")["payee"]
-	st, body := f.door("bodies", obj{"token": pqzToken(obj{"chainUid": fx["chainUid"], "token": tok["address"], "poolPsid": tok["poolPsid"]}),
-		"domain": obj{"contract": tok["address"], "chainId": fx["chainId"], "chainUid": fx["chainUid"]}, "denomination": 1000000}, f.vspend(ua))
+	st, body := f.door("keyed", merge(q, obj{"ua": ua}), f.vspend(ua))
+	f.ok("keyed", st, body)
+	token := [20]byte(b(tok["address"]))
+	aud := must(f.wal.PqzScopedKey(0, 0, b32(ua), b32(fx["chainUid"]), &token, 2))
+	t.Cleanup(aud.Close)
+	eq(t, "the scope's own key", hx(must(aud.PublicKey())), body["pk"])
+	pqz := must(f.wal.PqzKey(0, 0))
+	t.Cleanup(pqz.Close)
+	signer := f.key(f.wal, 0x0131, 0, 0)
+	hs := []*PqzPoolHandles{{Signers: []*Key{signer}}, {AuditorKey: aud}, {PqzKey: pqz}, {UAKey: signer}, nil}
+	for i, cmd := range []string{"poolSignAspRoot", "poolLinkRead"} {
+		for j, h := range hs {
+			st, a := answer(PqzPoolCall(cmd, js(body[[]string{"signAspRoot", "linkRead"}[i]]), h))
+			if i != j {
+				eq(t, []any{cmd, "slot", j}, st, "Argument")
+				continue
+			}
+			f.ok(cmd, st, a)
+			if h.AuditorKey != nil {
+				eq(t, "the deposit number", num(a["depositNo"]), "7")
+			}
+		}
+	}
+}
+
+func TestPqzPoolProvesAndReads(t *testing.T) {
+	f := newPqz(t)
+	fx, _, q := entriesBodies()
+	ua := pqzVec("delivery.json")["payee"]
+	st, body := f.door("bodies", q, f.vspend(ua))
 	f.ok("bodies", st, body)
 	s, view := f.spend(ua), f.view("full/default", fx["chainUid"].(string))
 	st, a := answer(s.Call("poolWithdraw", js(body["withdraw"]), nil))

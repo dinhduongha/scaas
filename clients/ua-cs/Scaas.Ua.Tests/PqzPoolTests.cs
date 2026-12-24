@@ -107,8 +107,6 @@ public partial class PoolTests
         // a key handle a command does not take
         var key = Keep(W("pq_kat").PqzKey(0, 0));
         Assert.Equal("Argument", Got(() => PqzPool.Call("poolLabel", Js(body), new PqzPoolHandles(PqzKey: key))).St);
-        var scoped = Keep(W("pq_kat").PqzScopedKey(0, 0, new byte[32], new byte[32], null, 1));
-        Assert.Equal(key.PublicKey().Length, scoped.PublicKey().Length);
     }
 
     [Fact]
@@ -177,7 +175,12 @@ public partial class PoolTests
             var (st, o) = Q("poolTypedVerifyRequest", Merge(Pick(by[S(r!["of"])], "domain", "request"), Pick(r, "class", "requestId")));
             Eq(S(r["name"]), A(st, o?["digest"]), A(Want(r), r["digest"]));
         }
-        Assert.Equal((14, 9, 3), (Rows(s["custody"]).Count, by.Count, Rows(s["verifyRefusals"]).Count));
+        foreach (var r in Rows(s["verifyIds"]))
+        {
+            var q = Merge(by[S(r!["of"])]["request"]!, O((S(r["field"]), r["value"])));
+            Eq(S(r["field"]), QOk("poolRequestId", O(("request", q)))["requestId"], r["requestId"]);
+        }
+        Assert.Equal((14, 9, 3, 11), (Rows(s["custody"]).Count, by.Count, Rows(s["verifyRefusals"]).Count, Rows(s["verifyIds"]).Count));
     }
 
     [Fact]
@@ -366,14 +369,42 @@ public partial class PoolTests
 
     // --- one proving and one reading call, on a token of entries.json ---
 
-    [Fact]
-    public void PqzProvesAndReads()
+    /// <summary>entries-fixture.json, its first mds token, and the fields the test door makes that token's bodies from.</summary>
+    static (JsonNode Fx, JsonNode T, JsonObject Q) EntriesBodies()
     {
         var fx = QV("entries-fixture.json");
         var t = Rows(fx["tokens"]).First(t => I(t!["poolConfig"]!["hashMatrix"]) == 0)!;
+        return (fx, t, O(("token", PqzToken(("chainUid", fx["chainUid"]), ("token", t["address"]), ("poolPsid", t["poolPsid"]))),
+            ("domain", O(("contract", t["address"]), ("chainId", fx["chainId"]), ("chainUid", fx["chainUid"]))), ("denomination", 1_000_000)));
+    }
+
+    /// <summary>Each key handle accepted in its slot, refused in the others on the same body; the auditor's key is its scope's own.</summary>
+    [Fact]
+    public void PqzKeyHandlesInTheirSlots()
+    {
+        var (fx, t, q) = EntriesBodies();
         var ua = QV("delivery.json")["payee"];
-        var body = Ok("bodies", QDoor("bodies", O(("token", PqzToken(("chainUid", fx["chainUid"]), ("token", t["address"]), ("poolPsid", t["poolPsid"]))),
-            ("domain", O(("contract", t["address"]), ("chainId", fx["chainId"]), ("chainUid", fx["chainUid"]))), ("denomination", 1_000_000)), QVSpend(ua)));
+        var body = Ok("keyed", QDoor("keyed", Merge(q, O(("ua", ua))), QVSpend(ua)));
+        var auditor = Keep(W("pq_kat").PqzScopedKey(0, 0, B(ua), B(fx["chainUid"]), B(t["address"]), 2));
+        Assert.Equal(S(body["pk"]), "0x" + Convert.ToHexString(auditor.PublicKey()).ToLowerInvariant());
+        var signer = Keep(W("pq_kat").UAKey(0x0131, 0, 0));
+        PqzPoolHandles?[] hs = [new(Signers: [signer]), new(AuditorKey: auditor), new(PqzKey: Keep(W("pq_kat").PqzKey(0, 0))), new(UAKey: signer), null];
+        foreach (var (cmd, field, own) in new[] { ("poolSignAspRoot", "signAspRoot", 0), ("poolLinkRead", "linkRead", 1) })
+            for (var i = 0; i < hs.Length; i++)
+            {
+                var h = hs[i];
+                var (st, o) = Got(() => PqzPool.Call(cmd, Js(body[field]), h));
+                Assert.Equal((cmd, i, i == own ? "accept" : "Argument"), (cmd, i, st));
+                if (i == 1 && own == 1) Assert.Equal("7", Num(o!["depositNo"]));
+            }
+    }
+
+    [Fact]
+    public void PqzProvesAndReads()
+    {
+        var (fx, _, q) = EntriesBodies();
+        var ua = QV("delivery.json")["payee"];
+        var body = Ok("bodies", QDoor("bodies", q, QVSpend(ua)));
         var (s, view) = (QSpend(ua), QView("full/default", S(fx["chainUid"])));
         var o = Ok("withdraw", Got(() => s.Call("poolWithdraw", Js(body["withdraw"]))));
         Assert.Equal("400", Num(o["op"]!["amount"]));

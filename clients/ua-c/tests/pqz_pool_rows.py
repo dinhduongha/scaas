@@ -84,7 +84,9 @@ class PqzPoolRows:
     """The rows' tests. A subclass is a `unittest.TestCase` and gives `X`, its door on the product library:
     `commands()`; `free(cmd, body)`; `wallet()` (mnemonic pq_kat); `spend(ua)`; `on(handle, cmd, body)`;
     `view_import(key bytes, body)` -> `(outcome, handle, answer)`; `export(handle, body)` -> `(outcome, bytes)`;
-    `sign_ua(purpose, digest)`; each other call answers `(outcome, answer or None)`."""
+    `sign_ua(purpose, digest)`; `keys(ua, chain, token, version)`: the key handles by slot name (`signers` a kind-0x0131
+    key, `pqz_key`, `auditor_key` the scoped key of these words); `public(key)` a PQZ key's bytes; `with_key(slot, key, cmd,
+    body)` a free command beside one key handle; each other call answers `(outcome, answer or None)`."""
 
     X = None
     MNEMONIC = ("", "")  # the words and passphrase of pq_kat
@@ -184,7 +186,12 @@ class PqzPoolRows:
             }
             got = self.X.free("poolTypedVerifyRequest", q)
             self.assertEqual((got[0], (got[1] or {}).get("digest")), (want(r), r.get("digest")), r["name"])
-        self.assertEqual((len(s["custody"]), len(s["verifyRequests"]), len(s["verifyRefusals"])), (14, 9, 3))
+        for r in s["verifyIds"]:
+            q = {**base[r["of"]]["request"], r["field"]: r["value"]}
+            o = self.ok(self.X.free("poolRequestId", {"request": q}))
+            self.assertEqual(o["requestId"], r["requestId"], r["field"])
+        n = [len(s[k]) for k in ("custody", "verifyRequests", "verifyRefusals", "verifyIds")]
+        self.assertEqual(n, [14, 9, 3, 11])
 
     def test_typed_ops_and_payment_rows(self):
         ops = json.loads((VEC / "typed" / "typed_ops.json").read_text())["ops"]
@@ -365,6 +372,32 @@ class PqzPoolRows:
             self.assertEqual((line["end"], line["notes"][0]["v"]), ("live", "1000000"))
         # an imported handle reads no other chain's pool
         self.assertEqual(self.X.on(self.view("full/default", CHAIN), "poolRecover", body["recover"])[0], "Argument")
+
+    # ---- the key handles beside a free command: each accepted in its slot, refused in the others on the same body ----
+
+    def test_key_handles_in_their_slots(self):
+        fx = rows("entries-fixture.json")
+        f = next(t for t in fx["tokens"] if t["poolConfig"]["hashMatrix"] == 0)
+        ua = rows("delivery.json")["payee"]
+        q = {
+            "token": self.token(chainUid=fx["chainUid"], token=f["address"], poolPsid=f["poolPsid"]),
+            "domain": {"contract": f["address"], "chainId": fx["chainId"], "chainUid": fx["chainUid"]},
+            "denomination": 1_000_000,
+            "ua": ua,
+        }
+        w, spend = self.vhandles()
+        body = self.ok(door("keyed", q, w, spend(ua)))
+        k = self.X.keys(b(ua), b(fx["chainUid"]), b(f["address"]), 2)
+        self.assertEqual("0x" + self.X.public(k["auditor_key"]).hex(), body["pk"], "the scope's own key")
+        for cmd, slot in (("poolSignAspRoot", "signers"), ("poolLinkRead", "auditor_key")):
+            b_ = body["signAspRoot" if slot == "signers" else "linkRead"]
+            o = self.ok(self.X.with_key(slot, k[slot], cmd, b_))
+            if slot == "auditor_key":
+                self.assertEqual(o, {"depositNo": 7})
+            self.assertEqual(self.X.free(cmd, b_)[0], "Argument", "no key")
+            for s in k:
+                for key in k if s != slot else set(k) - {slot}:
+                    self.assertEqual(self.X.with_key(s, k[key], cmd, b_)[0], "Argument", f"{cmd}: {key} as {s}")
 
     # ---- helpers ----
 

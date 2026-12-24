@@ -4849,6 +4849,11 @@ def pqz_pool(fn, *args):
     return ("accept", json.loads(out.value.decode())) if e == OK else (name_of(e)[2:], None)
 
 
+class PqzPoolHandlesC(C.Structure):
+    _fields_ = [("signers", C.POINTER(P)), ("n_signers", sz)]
+    _fields_ += [(k, P) for k in ("ua_key", "pqz_key", "auditor_key", "payment_kem_key")]
+
+
 class PqzPoolDoor:
     """`X` of the shared reader: the C ABI's calls themselves."""
 
@@ -4890,6 +4895,29 @@ class PqzPoolDoor:
     def sign_ua(self, purpose, digest):
         out, n = C.create_string_buffer(4096), sz(4096)
         return name_of(L.sign_ua(self.case.key("pq_kat", 0x0108), purpose, digest, out, C.byref(n)))[2:] or "accept"
+
+    def keys(self, ua, chain, token, version):
+        k = {
+            "signers": self.case.key("pq_kat", 0x0131),
+            "pqz_key": handle(L.wallet_pqz_key, self.wallet, 0, 0),
+            "auditor_key": handle(L.wallet_pqz_scoped_key, self.wallet, 0, 0, ua, chain, token, version),
+        }
+        self.case.addCleanup(L.pqz_key_free, k["pqz_key"])
+        self.case.addCleanup(L.pqz_scoped_key_free, k["auditor_key"])
+        return k
+
+    def public(self, key):
+        out, n = C.create_string_buffer(32 << 10), sz(32 << 10)
+        ok(L.pqz_scoped_key_public(key, out, C.byref(n)))
+        return out.raw[: n.value]
+
+    def with_key(self, slot, key, cmd, body):
+        h = PqzPoolHandlesC()
+        if slot == "signers":
+            h.signers, h.n_signers = (P * 1)(key), 1
+        else:
+            setattr(h, slot, key)
+        return pqz_pool(L.pqz_pool_call, cmd.encode(), json.dumps(body).encode(), C.byref(h))
 
 
 class PqzPool(PR.PqzPoolRows, WalletCase):

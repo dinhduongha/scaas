@@ -253,6 +253,7 @@ pub fn vectors_pqz_pool_call(
             json!({"a": w8_json(&a), "beta": u8::from(beta)})
         }
         "bodies" => bodies(&f, spend()?)?,
+        "keyed" => keyed_bodies(&f, wallet()?, spend()?)?,
         // a single key's signature over a digest built elsewhere (ua-dart's, Task 23b's signing path)
         "verify" => json!({"ok": crate::verify::verify(
             f.u16("kind")?,
@@ -265,6 +266,73 @@ pub fn vectors_pqz_pool_call(
         _ => return Err(Error::Argument),
     };
     Ok(out.to_string())
+}
+
+/// Two commands that take a key handle. `signAspRoot`: `poolSignAspRoot`'s fields, signed by the first signer's `UASig`.
+/// `linkRead`: `poolLinkRead`'s for the auditor `ua`: the deposit of [`bodies`] withdrawn with the link on and linked (both
+/// proved) to the key `w` derives for the scope `(ua, chainUid, token, version 2)`, laid out as the token's pages give it; and that
+/// key's `pk`. A wrapper's handle of this scope reads it, no other scope's does.
+fn keyed_bodies(f: &F<'_>, w: &Wallet, h: &PqzPoolSpend) -> Result<Value> {
+    const VERSION: u64 = 2;
+    const FEE_L: u64 = 5;
+    let none = PqzPoolHandles::default();
+    let ask = |cmd: &str, b: &Value| {
+        let r = h.pool_call(cmd, b.to_string().as_bytes(), &none)?;
+        serde_json::from_str::<Value>(&r).map_err(|_| Error::Argument)
+    };
+    let (t, ua) = (token(f)?, f.word("ua")?);
+    let mut q = bodies(f, h)?["withdraw"].take();
+    let a = &mut q["args"];
+    (a["rules"]["auditorLink"], a["rules"]["auditor"]) = (true.into(), true.into());
+    a["feeL"] = FEE_L.into();
+    let op = ask("poolWithdraw", &q)?["op"].take();
+    let el = |k: &str| -> Result<[Word; 2]> { Ok([arrv(&op[k]["w0"])?, arrv(&op[k]["w1"])?]) };
+    let (nf, commit) = (el("nullifier")?.concat(), el("linkCommit")?);
+    let key = w.pqz_scoped_key(&crate::pqz3k::Scope {
+        account: 0,
+        index: 0,
+        ua,
+        chain_uid: t.chain_uid,
+        token: Some(t.token),
+        version: VERSION,
+    })?;
+    let pk = key.pk();
+    let l = ask(
+        "poolLink",
+        &json!({"token": f.v("token")?, "domain": f.v("domain")?, "rules": q["args"]["rules"],
+        "sender": q["args"]["sender"], "depositNo": 7,
+        "record": {"nullifier": hx(&nf), "salt": op["salt"], "linkCommit": hx(&commit.concat())},
+        "auditor": {"ua": hx(&ua), "pqzKey": hx(&pk), "record": {"scope": 1, "version": VERSION,
+            "pqzKeyHash": hx(&pqz_key_hash(&pk)?), "openKemHash": hx(&[0; 32])}}}),
+    )?;
+    // solc's packing, the first field low: `address blob, uint64 feeL, uint32 auditorEpoch`; `bool linked, uint64 keyVersion`;
+    // the token's slot 0 with `auditorMode` 2, `pqzVerifyMode` 1 and the auditor epoch 1
+    let (mut at, mut landed, mut mode) = ([0; 32], [0; 32], [0; 32]);
+    let pointer = [0xB1; 20];
+    at[12..].copy_from_slice(&pointer);
+    at[4..12].copy_from_slice(&FEE_L.to_be_bytes());
+    at[3] = 1;
+    landed[31] = 1;
+    landed[23..31].copy_from_slice(&VERSION.to_be_bytes());
+    (mode[31], mode[10], mode[9], mode[5]) = (0x0a, 2, 1, 1);
+    let nullifier_key = crate::keccak256(&nf);
+    let words = [commit[0], commit[1], at, landed].map(|w| hx(&w));
+    let code = [vec![0], hexv(&l["u"])?, hexv(&l["v"])?].concat();
+    let half = hx(&0xab_u64.to_be_bytes().repeat(4));
+    let mut root = json!({"token": hx(&t.token), "chainUid": hx(&t.chain_uid), "batch": 0, "nonce": 3, "validUntilBlock": 900,
+        "root": {"w0": half, "w1": half}});
+    let mut sign = json!({"domain": f.v("domain")?, "root": root, "by": {"ua": 0}});
+    root["chainId"] = f.v("domain")?["chainId"].clone();
+    root["root"] = hx(&0xab_u64.to_be_bytes().repeat(8));
+    sign["shown"] = root;
+    Ok(
+        json!({"pk": hx(&pk), "signAspRoot": sign, "linkRead": {"ua": hx(&ua), "domain": f.v("domain")?, "op": l["op"], "proof": l["proof"],
+        "words": {"token": f.v("token")?, "nullifierKey": hx(&nullifier_key),
+            "slot": hx(&crate::facade::pqz::pool_slot(&nullifier_key, crate::facade::pqz::POOL_LINKS)),
+            "words": words, "pointer": hx(&pointer), "code": hx(&code),
+            "auditor": {"mode": hx(&mode), "uaSlot": hx(&crate::facade::pqz::auditor_slot(&mode, 1)?), "ua": hx(&ua)},
+            "readsAgreed": true}}}),
+    )
 }
 
 /// One proving and one reading command's bodies on a token of `entries.json`: a public deposit of its row's denomination by

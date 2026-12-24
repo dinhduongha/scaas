@@ -58,6 +58,21 @@ class Door:
         k = self.case.keep(self.w.ua_key(0x0108, 0, 0))
         return got(lambda: k.sign_ua(purpose, digest))[0]
 
+    def keys(self, ua, chain, token, version):
+        k = {
+            "signers": self.w.ua_key(0x0131, 0, 0),
+            "pqz_key": self.w.pqz_key(),
+            "auditor_key": self.w.pqz_scoped_key(0, 0, ua, chain, token, version),
+        }
+        return {s: self.case.keep(x) for s, x in k.items()}
+
+    def public(self, key):
+        return key.public()
+
+    def with_key(self, slot, key, cmd, body):
+        h = W.PqzPoolHandles(**{slot: [key] if slot == "signers" else key})
+        return answer(lambda: W.pqz_pool_call(cmd, body, h))
+
 
 class PqzPool(PR.PqzPoolRows, TW.Case):
     MNEMONIC = tuple(MN["pq_kat"][k].encode() for k in ("words", "passphrase"))
@@ -68,20 +83,16 @@ class PqzPool(PR.PqzPoolRows, TW.Case):
 
     def test_handle_slots_are_typed(self):
         w = self.X.w
-        ua = b(PR.rows("delivery.json")["payee"])
         s, k = self.X.spend(PR.rows("delivery.json")["payee"]), self.keep(w.pqz_key())
-        scoped = self.keep(w.pqz_scoped_key(0, 0, ua, bytes([7] * 32)))
-        self.assertEqual(len(scoped.public()), len(k.public()))
+        q = {"token": self.token(), "depositNo": 7}
+        self.assertEqual(answer(lambda: W.pqz_pool_call("poolLabel", q))[0], "accept")
+        # a class no slot takes, on a body answered without it (the slots' own classes: `test_key_handles_in_their_slots`)
         for h in (
             W.PqzPoolHandles(signers=[None]),
             W.PqzPoolHandles(signers=[w]),
             W.PqzPoolHandles(ua_key=s),
-            W.PqzPoolHandles(pqz_key=scoped),
-            W.PqzPoolHandles(auditor_key=k),
             W.PqzPoolHandles(payment_kem_key=k),
         ):
-            self.assertEqual(answer(lambda h=h: W.pqz_pool_call("poolLinkRead", {}, h))[0], "Argument")
+            self.assertEqual(answer(lambda h=h: W.pqz_pool_call("poolLabel", q, h))[0], "Argument")
         # a command that takes no key handle refuses one of the right class too
-        q = {"token": self.token(), "depositNo": 7}
-        self.assertEqual(answer(lambda: W.pqz_pool_call("poolLabel", q))[0], "accept")
         self.assertEqual(answer(lambda: W.pqz_pool_call("poolLabel", q, W.PqzPoolHandles(pqz_key=k)))[0], "Argument")

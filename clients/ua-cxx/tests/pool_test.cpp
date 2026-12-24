@@ -1398,6 +1398,7 @@ int main(int argc, char **argv) {
         {"pqz_published_request_rows", pqz_published_request_rows},
         {"pqz_asp_rows", pqz_asp_rows},
         {"pqz_delivery_rows", pqz_delivery_rows},
+        {"pqz_key_handles_in_their_slots", pqz_key_handles_in_their_slots},
         {"pqz_proves_and_reads", pqz_proves_and_reads}};
     if (argc != 2 || !tests.count(argv[1])) {
         std::fprintf(stderr, "usage: pool_test <name>\n");

@@ -135,7 +135,6 @@ void main() {
       token: const [],
       version: v,
     );
-    eq((await scoped(BigInt.one)).pk().length, key.pk().length, 'scoped pk');
     eq(await codeOf(() => scoped((BigInt.one << 64) + BigInt.one)), 'UAArgument', 'a version outside u64');
     done();
   });
@@ -204,7 +203,14 @@ void main() {
       final (st, o) = await free('poolTypedVerifyRequest', b);
       eq([st, o?['digest']], [want(r), r['digest']], r['name']);
     }
-    eq([s['custody'].length, base.length, s['verifyRefusals'].length], [14, 9, 3], 'counts');
+    for (final r in s['verifyIds']) {
+      final q = {...base[r['of']]!['request'] as Map, r['field']: r['value']};
+      eq((await qok('poolRequestId', {'request': q}))['requestId'], r['requestId'], r['field']);
+    }
+    final ns = [
+      for (final k in ['custody', 'verifyRequests', 'verifyRefusals', 'verifyIds']) s[k].length,
+    ];
+    eq(ns, [14, 9, 3, 11], 'counts');
     done();
   });
 
@@ -411,16 +417,47 @@ void main() {
     done();
   });
 
-  test('proves_and_reads', () async {
-    final t = (entries['tokens'] as List).firstWhere((t) => t['poolConfig']['hashMatrix'] == 0), ua = delivery['payee'];
-    final body = ok(
-      'bodies',
-      door('bodies', {
-        'token': ptoken({'chainUid': entries['chainUid'], 'token': t['address'], 'poolPsid': t['poolPsid']}),
-        'domain': {'contract': t['address'], 'chainId': entries['chainId'], 'chainUid': entries['chainUid']},
-        'denomination': 1000000,
-      }, ua),
+  /// The fields the test door makes the bodies of entries-fixture.json's first mds token from.
+  final mds = (entries['tokens'] as List).firstWhere((t) => t['poolConfig']['hashMatrix'] == 0) as Map;
+  final entriesBodies = {
+    'token': ptoken({'chainUid': entries['chainUid'], 'token': mds['address'], 'poolPsid': mds['poolPsid']}),
+    'domain': {'contract': mds['address'], 'chainId': entries['chainId'], 'chainUid': entries['chainUid']},
+    'denomination': 1000000,
+  };
+
+  // each key handle accepted in its slot, refused in the others on the same body; the auditor's key is its scope's own
+  test('key_handles_in_their_slots', () async {
+    final ua = delivery['payee'] as String, w = await W('pq_kat');
+    final body = ok('keyed', door('keyed', {...entriesBodies, 'ua': ua}, ua));
+    final auditor = await walletPqzScopedKey(
+      w: w,
+      account: 0,
+      index: 0,
+      ua: bytes(ua),
+      chainUid: bytes(entries['chainUid']),
+      token: bytes(mds['address']),
+      version: BigInt.two,
     );
+    eq(hx(auditor.pk()), body['pk'], "the scope's own key");
+    final signer = await w.uaKey(kind: 0x0131, account: 0, index: 0), pqz = await w.pqzKey(account: 0, index: 0);
+    final hs = [for (var i = 0; i < 5; ++i) await pqzPoolHandlesNew()]; // signers, auditor, PQZ, UA, none
+    hs[0].pushSigner(k: signer);
+    hs[1].setAuditor(k: auditor);
+    hs[2].setPqz(k: pqz);
+    hs[3].setUa(k: signer);
+    for (final (own, cmd, field) in [(0, 'poolSignAspRoot', 'signAspRoot'), (1, 'poolLinkRead', 'linkRead')]) {
+      for (final (i, h) in hs.indexed) {
+        final (st, o) = await free(cmd, body[field], h);
+        eq([cmd, i, st], [cmd, i, i == own ? 'accept' : 'Argument'], 'slot');
+        if (own == 1 && i == 1) eq(num_(o['depositNo']), '7', 'the deposit number');
+      }
+    }
+    done();
+  });
+
+  test('proves_and_reads', () async {
+    final ua = delivery['payee'];
+    final body = ok('bodies', door('bodies', entriesBodies, ua));
     final withdraw = jsonEncode(body['withdraw']), recover = jsonEncode(body['recover']);
     final s = await spend(ua), v = await view('full/default', entries['chainUid']);
     final other = await view('full/default', chain);
@@ -450,7 +487,8 @@ void main() {
   // Task 23b (PQP-0115's Change of 2026-12-14): for each signing call, the signature this binding returns verifies under the
   // key over the digest ua-dart built from the same named fields, and over no digest of a field changed on the Dart side.
   test('signing_path', () async {
-    final w = await W('pq_kat'), key = await w.uaKey(kind: 0x0131, account: 0, index: 0);
+    final w0 = await W('pq_kat'), key = await w0.uaKey(kind: 0x0131, account: 0, index: 0);
+    final kq = await w0.pqzKey(account: 0, index: 0);
     final kd = key.keyData(), ua = hx(dart_ua.deriveUA(0x0131, kd));
     final t = (entries['tokens'] as List).firstWhere((t) => t['poolConfig']['hashMatrix'] == 0), token = t['address'];
     final chainUid = entries['chainUid'], chainId = entries['chainId'];
@@ -579,7 +617,7 @@ void main() {
     verifies('exclusion', ex(m), ex({...m, 'depositNo': 99}), e['signature']);
 
     // the payment KEM record of family 2, version 1, and the published request at k = 1, both kemPkHash words
-    final kem = await w.paymentKemKey(ua: bytes(ua), family: 2, version: BigInt.one), hash = hx(kem.kemPkHash());
+    final kem = await w0.paymentKemKey(ua: bytes(ua), family: 2, version: BigInt.one), hash = hx(kem.kemPkHash());
     final kh = await pqzPoolHandlesNew();
     kh.setUa(k: key);
     final uh = await pqzPoolHandlesNew();
@@ -614,7 +652,7 @@ void main() {
 
     // a custody attestation (role 2): this member's seed made the group's payment KEM version
     final msig = qvec('typed-signer.json')['custodyMsig']['id'] as String, g = await spend(msig);
-    final gk = await w.paymentKemKey(ua: bytes(msig), family: 2, version: BigInt.one);
+    final gk = await w0.paymentKemKey(ua: bytes(msig), family: 2, version: BigInt.one);
     final grec = {'ua': msig, 'family': 2, 'version': 1, 'kemPk': hx(gk.kemPk())};
     Future<dynamic> group(String cmd, Map body, UaPqzPoolHandles hh) async =>
         ok(cmd, await got(() => g.call(cmd: cmd, requestJson: jsonEncode(body), h: hh)));
@@ -631,7 +669,162 @@ void main() {
     dart_ua.PoolTyped custody(Map r) =>
         dart_ua.pqzPoolTypedCustody(bytes(msig), bytes(ua), dart_ua.poolPaymentKemRecord(r));
     verifies('custody', custody(grec), custody({...grec, 'version': 2}), c['attestation']['signature']);
-    eq(n, 8, 'signing rows');
+
+    // step 1 of a hidden deposit from an account one public shield funded, relayed: its `PqzAuth`, then the envelope around it
+    final pk = kq.pk(), at20 = '0x${'c1' * 20}';
+    String w(Object v) => '0x${BigInt.parse('$v').toRadixString(16).padLeft(64, '0')}';
+    String pad(Object? a) => '0x${'00' * 12}${(a as String).substring(2)}';
+    final account = {
+      ...own,
+      'ua': ua,
+      'block': 5,
+      'psid': '0x${(qvec('step1.json')['rows'][0]['stmt'] as String).substring(66, 130)}',
+      'account': [w(1), zeros(32), zeros(32), zeros(32)],
+      'pending': [
+        {'index': 0, 'word': '0x${'00' * 12}${w(1000).substring(50)}${'00' * 4}${w(4).substring(50)}'},
+      ],
+      'accWords': [],
+      'sendCounterWord': zeros(32),
+      'keyVersion': 0,
+      'keyVersions': '0x${'00' * 15}01${'00' * 16}',
+      'blobs': [
+        {'address': at20, 'code': '0x00${hx(pk).substring(2)}'},
+      ],
+      'keyRecord': '0x${'00' * 11}01${'c1' * 20}',
+    };
+    // mode 0x23: the relayer, the fee recipient and the fee bound
+    final relayer = '0x${'aa' * 20}', feeTo = '0x${'bb' * 20}';
+    final relay = {
+      'from': ua,
+      'batch': '4',
+      'nonce': '9',
+      'validUntil': '1900000100',
+      'mode': 0x23,
+      'relayer': relayer,
+      'fee': '5',
+      'feeRecipient': feeTo,
+    };
+    final binding = hx(
+      dart_ua.keccak256([
+        dart_ua.keccak256([utf8.encode('SCAAS-PQZ-UA-ENVELOPE-V1')]),
+        for (final x in [
+          w(chainId),
+          chainUid,
+          pad(token),
+          ua,
+          w(4),
+          w(9),
+          w(1900000100),
+          w(0x23),
+          pad(relayer),
+          w(5),
+          pad(feeTo),
+        ])
+          bytes(x as String),
+      ]),
+    );
+    final step1 = {
+      'pool': dom,
+      'registry': '0x${'22' * 20}',
+      'depositor': ua,
+      'amount': 400,
+      'fee': 7,
+      'beneficiary': '0x${'be' * 32}',
+      'shieldIn': 0,
+      'auditor': false,
+      'mode': 'bundle',
+      'verification': 'precompile',
+      'envelope': binding,
+      'validUntilBlock': 900,
+    };
+    final sh = await pqzPoolHandlesNew();
+    sh.pushSigner(k: key);
+    sh.setPqz(k: kq);
+    final hid = await own_('poolDepositHidden', {
+      'token': pool,
+      'modes': {'creator': false, 'namedAsp': false, 'readsAgreed': true},
+      'account': account,
+      'terms': step1,
+      'shown': {
+        'terms': step1,
+        'lines': ['step2Unsigned'],
+      },
+      'by': by,
+    }, sh);
+    // the commitment's words, as the typed structs name them
+    final c64 = (hid['commitment'] as String).substring(2),
+        commitment = {'w0': '0x${c64.substring(0, 64)}', 'w1': '0x${c64.substring(64)}'};
+    final fold = {
+      'auth': less(hid['auth'], ['op', 'chainId', 'token', 'chainUid', 'memoHash']),
+      'opMemoHash': hid['opMemoHash'],
+      'commitment': commitment,
+      'delivery': hid['delivery'],
+    };
+    verifies(
+      'step1',
+      dart_ua.pqzPoolTypedStep1(at, fold),
+      dart_ua.pqzPoolTypedStep1(at, {...fold, 'opMemoHash': zeros(32)}),
+      hid['signature']['ua']['signature'],
+    );
+    // the statement ends `u, vTo, vFrom` without an auditor
+    final st = bytes(hid['stmt']), end = st.length, u = end - 256 - pk.length;
+    const noOpening = {
+      'mlkemCt': '0x',
+      'x25519Eph': '0x0000000000000000000000000000000000000000000000000000000000000000',
+      'sealedSeed': '0x',
+    };
+    final env = {
+      ...relay,
+      'args': {
+        'p': hid['p'],
+        'validUntilBlock': 900,
+        'shieldIn': 0,
+        'fromUA': ua,
+        'keyVersion': hid['keyVersion'],
+        'toUA': hid['auth']['to'],
+        'beneficiaryUA': step1['beneficiary'],
+        'salt': hid['salt'],
+        'ownTag': hid['ownTag'],
+        'u': hx(st.sublist(u, end - 256)),
+        'vTo': hx(st.sublist(end - 256, end - 128)),
+        'vFrom': hx(st.sublist(end - 128)),
+        'vAuditor': '0x',
+        'uFrom': '0x',
+        'sealedMemo': '0x',
+        'openingTo': noOpening,
+        'openingAuditor': noOpening,
+      },
+      'commitment': commitment,
+      'delivery': hid['delivery'],
+      'proof': hid['proof'],
+      'accHint': '0x',
+    };
+    final es = await sign('poolSignEnvelope', {
+      'domain': dom,
+      'stmt': hid['stmt'],
+      'message': env,
+      'step1': {'shown': hid['digest']},
+      'shown': {
+        'op': 'UAPqzPoolDepositHidden',
+        'contract': token,
+        'chainId': chainId,
+        'chainUid': chainUid,
+        'message': env,
+        'maxFee': '6',
+        'feeRecipient': feeTo,
+        'relayer': relayer,
+        'now': 1900000000,
+        'maxWindow': 3600,
+      },
+      'by': by,
+    });
+    verifies(
+      'envelope',
+      dart_ua.pqzPoolTypedEnvelope(at, env),
+      dart_ua.pqzPoolTypedEnvelope(at, {...env, 'nonce': '10'}),
+      es['ua']['signature'],
+    );
+    eq(n, 10, 'signing rows');
     done();
   });
 }

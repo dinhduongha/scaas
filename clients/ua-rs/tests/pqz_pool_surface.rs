@@ -211,6 +211,7 @@ fn release_build_has_no_vectors_commands() {
         "open",
         "memoOpen",
         "bodies",
+        "keyed",
     ] {
         assert!(PQZ_POOL_COMMANDS.iter().all(|c| c.name != cmd), "{cmd}");
         let r = pqz_pool_call(cmd, b"{}", &PqzPoolHandles::default());
@@ -883,6 +884,61 @@ mod pool {
                 (&json!("live"), &json!("1000000"))
             );
         }
+        // the test door's two commands that take a key: the auditor's link read, opened by the key of its scope, by no key of a
+        // scope one field away; the ASP root, signed by the signer handed
+        let mut q = q;
+        q["ua"] = json!(hx(&ua));
+        let l = test_door(
+            Some(wallet()),
+            Some(&a.spend),
+            "keyed",
+            q.to_string().as_bytes(),
+        );
+        let l: Value = serde_json::from_str(&l.unwrap()).unwrap();
+        let own = Scope {
+            account: 0,
+            index: 0,
+            ua,
+            chain_uid: unhex(&fx["chainUid"]).try_into().unwrap(),
+            token: Some(unhex(&f["address"]).try_into().unwrap()),
+            version: 2,
+        };
+        let (swapped, shared, first) = (
+            Scope {
+                ua: own.chain_uid,
+                chain_uid: own.ua,
+                ..own
+            },
+            Scope { token: None, ..own },
+            Scope { version: 1, ..own },
+        );
+        for s in [own, swapped, shared, first] {
+            let k = wallet().pqz_scoped_key(&s).unwrap();
+            let h = PqzPoolHandles {
+                auditor: Some(&k),
+                ..none
+            };
+            let got = pqz_pool_call("poolLinkRead", l["linkRead"].to_string().as_bytes(), &h);
+            let is = s == own;
+            assert_eq!(hx(&k.pk()) == l["pk"].as_str().unwrap(), is, "{s:?}");
+            let want = json!({"depositNo": 7}).to_string();
+            assert_eq!(got, if is { Ok(want) } else { Err(Error::Argument) });
+        }
+        let key = wallet().ua_key(0x0131, 0, 0).unwrap();
+        let signers: [&dyn Signer; 1] = [&key];
+        let own = PqzPoolHandles {
+            signers: &signers,
+            ..none
+        };
+        let sign = |h| {
+            pqz_pool_call(
+                "poolSignAspRoot",
+                l["signAspRoot"].to_string().as_bytes(),
+                h,
+            )
+        };
+        assert_eq!(sign(&own).err(), None);
+        assert_eq!(sign(&none).err(), Some(Error::Argument));
         // the full view handle's door has no proving command
         assert_eq!(
             a.full

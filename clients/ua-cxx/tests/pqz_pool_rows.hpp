@@ -138,8 +138,6 @@ static void pqz_door_refusals() {
     null.signers = {nullptr};
     for (auto *x : {&h, &null})
         EQ(got_([&] { return pqzPoolCall("poolLabel", body.dump(), *x); }).first, "Argument", "a handle not taken");
-    auto scoped = W("pq_kat").pqzScopedKey(0, 0, Bytes(32), Bytes(32), {}, 1);
-    EQ(scoped.pk().size(), key.pk().size(), "scoped pk");
 }
 
 static json typed_(const json &r) {
@@ -207,7 +205,13 @@ static void pqz_typed_rows() {
         EQ(json::array({st, o.is_null() ? json() : o["digest"]}), json::array({want_(r), r.value("digest", json())}),
            r["name"]);
     }
-    EQ(json::array({s["custody"].size(), base.size(), s["verifyRefusals"].size()}), json::array({14, 9, 3}), "counts");
+    for (auto &r : s["verifyIds"]) {
+        json q = base[r["of"].get<std::string>()]["request"];
+        q[r["field"].get<std::string>()] = r["value"];
+        EQ(qok("poolRequestId", {{"request", q}})["requestId"], r["requestId"], r["field"]);
+    }
+    EQ(json::array({s["custody"].size(), base.size(), s["verifyRefusals"].size(), s["verifyIds"].size()}),
+       json::array({14, 9, 3, 11}), "counts");
 }
 
 static void pqz_typed_ops_and_payment_rows() {
@@ -406,15 +410,45 @@ static void pqz_delivery_rows() {
 
 // --- one proving and one reading call, on a token of entries.json ---
 
-static void pqz_proves_and_reads() {
-    json fx = qvec("entries-fixture.json"), t, ua = qvec("delivery.json")["payee"];
+// the fields the test door makes the bodies of `fx`'s first mds token from
+static json entries_bodies(const json &fx) {
+    json t;
     for (auto &x : fx["tokens"])
         if (t.is_null() && x["poolConfig"]["hashMatrix"] == 0)
             t = x;
-    json q = {{"token", ptoken({{"chainUid", fx["chainUid"]}, {"token", t["address"]}, {"poolPsid", t["poolPsid"]}})},
-              {"domain", {{"contract", t["address"]}, {"chainId", fx["chainId"]}, {"chainUid", fx["chainUid"]}}},
-              {"denomination", 1000000}};
-    json body = accepted("bodies", qdoor("bodies", q, qvspend(ua)));
+    return {{"token", ptoken({{"chainUid", fx["chainUid"]}, {"token", t["address"]}, {"poolPsid", t["poolPsid"]}})},
+            {"domain", {{"contract", t["address"]}, {"chainId", fx["chainId"]}, {"chainUid", fx["chainUid"]}}},
+            {"denomination", 1000000}};
+}
+
+// each key handle accepted in its slot, refused in the others on the same body; the auditor's key is its scope's own
+static void pqz_key_handles_in_their_slots() {
+    json fx = qvec("entries-fixture.json"), ua = qvec("delivery.json")["payee"], q = entries_bodies(fx);
+    json body = accepted("keyed", qdoor("keyed", merge(q, {{"ua", ua}}), qvspend(ua)));
+    auto auditor = W("pq_kat").pqzScopedKey(0, 0, bytes(ua), bytes(fx["chainUid"]), bytes(q["domain"]["contract"]), 2);
+    EQ(auditor.pk() == bytes(body["pk"]), true, "the scope's own key");
+    auto signer = W("pq_kat").uaKey(0x0131, 0, 0);
+    auto pqz = W("pq_kat").pqzKey(0, 0);
+    PqzPoolHandles hs[5]; // signers, auditor, PQZ, UA, none
+    hs[0].signers = {&signer};
+    hs[1].auditorKey = &auditor;
+    hs[2].pqzKey = &pqz;
+    hs[3].uaKey = &signer;
+    for (int own : {0, 1})
+        for (int i = 0; i < 5; ++i) {
+            auto [st, o] = got_([&] {
+                return own ? pqzPoolCall("poolLinkRead", body["linkRead"].dump(), hs[i])
+                           : pqzPoolCall("poolSignAspRoot", body["signAspRoot"].dump(), hs[i]);
+            });
+            EQ(json::array({own, i, st}), json::array({own, i, i == own ? "accept" : "Argument"}), "slot");
+            if (own == 1 && i == 1)
+                EQ(num(o["depositNo"]), "7", "the deposit number");
+        }
+}
+
+static void pqz_proves_and_reads() {
+    json fx = qvec("entries-fixture.json"), ua = qvec("delivery.json")["payee"];
+    json body = accepted("bodies", qdoor("bodies", entries_bodies(fx), qvspend(ua)));
     std::string withdraw = body["withdraw"].dump(), recover = body["recover"].dump();
     auto s = W("pq_kat").pqzPoolSpend(bytes(ua));
     auto view = pqz_view("full/default", fx["chainUid"].get<std::string>()),
