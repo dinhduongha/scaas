@@ -7,8 +7,8 @@ What the owner ruled and what is a controller call the owner may override is lis
 **Goal.** A token's auditor is no longer only one shared auditor. A token keeps a list of approved auditors. Every
 payment names its auditor explicitly, signed by the sender, and the token checks that this auditor is on the list
 at the landing, with its current key. The token also stores assignments: the auditor set for a UA, else for the
-UA's group, else the token's shared auditor. A flag of the token says whether they are only the wallet's default
-or the contract's rule, by the sender's assignment or by the recipient's. One auditor per payment and one auditor copy, as today. No relation, statement, transcript or
+UA's group, else the token's shared auditor. A check flag the sender signs on each payment says whether the
+contract also holds the named auditor against the sender's assignment or the recipient's. One auditor per payment and one auditor copy, as today. No relation, statement, transcript or
 `proofSystemId` changes, and `pqz-core` and `zether-prover` are untouched: a statement already takes the
 auditor's key from the token at execution
 ([CTR-PQZ-0043](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0043),
@@ -26,13 +26,14 @@ and records. The names below are the EVM ones.
 ## 1. The rule (both kinds) — SPECIFIED
 
 <a id="ABS-0001"></a>**ABS-0001 — Every payment names its auditor; the token checks the list, the key and, when
-the token's flag asks it, the assignment.** On a transfer to one recipient, a multi-recipient transfer and a taxed confidential payment, with the
-auditor copy present, the sender passes and signs two named fields:
+the payment's flag asks it, the assignment.** On a transfer to one recipient, a multi-recipient transfer and a taxed confidential payment, with the
+auditor copy present, the sender passes and signs these named fields:
 
 - `bytes32 auditorUA`: the auditor, a UA (never an EVM address); on Zether the UA of the auditor's key,
   `toUA(key)`;
 - the key version the statement binds: on PQZ `uint64 auditorKeyVersion`; on Zether none, because there the UA is
-  the key.
+  the key;
+- `uint8 auditorCheck`, the check flag (ABS-0015).
 
 They are parameters of their own on every direct entry of these operations and words of the typed EIP-712 struct
 the sender signs on every relayed one (the transfer structs; `PqzTaxAuth` and its Zether equal on a taxed
@@ -44,7 +45,7 @@ payment). A relayer cannot change them. Their typehashes change and their pins m
    and not removed. Else `AuditorNotListed(auditorUA)`.
 2. On PQZ, `auditorKeyVersion` is the current version of that auditor's key of the token's class and scope. Else
    `AuditorKeyMoved(auditorUA, signedVersion, currentVersion)`.
-3. The token's check flag (ABS-0015): with 1 or 2, `auditorUA` is the auditor the assignments resolve now. Else
+3. The payment's check flag (ABS-0015): with 1 or 2, `auditorUA` is the auditor the assignments resolve now. Else
    `AuditorNotAssigned(auditorUA, resolvedAuditor)`.
 4. The checks the token makes on its auditor today, on this one: its key checks, and the party checks over
    **every** party of the payment (sender, each recipient, the tax account, the fee payee: `AuditorAsParty` and
@@ -52,8 +53,8 @@ payment). A relayer cannot change them. Their typehashes change and their pins m
 
 A refusal moves nothing, stores nothing, holds nothing for later and decrypts nothing; it depends on public state
 only. The statement is then checked against that auditor's key, as today. With `FULL` the copy is present on
-every such operation and `auditorUA` is not 0; with `OPTIONAL` the sender decides, and without the copy both
-fields are 0; a `NONE` token has no list. There is no payment with two auditors and no second copy.
+every such operation and `auditorUA` is not 0; with `OPTIONAL` the sender decides, and without the copy every
+auditor field is 0; a `NONE` token has no list. There is no payment with two auditors and no second copy.
 
 <a id="ABS-0002"></a>**ABS-0002 — The assignments and their order.** The token stores, per UA and per group,
 which auditor is meant for them (ABS-0004), and the view `auditorOf(ua)` resolves them in this order:
@@ -63,29 +64,28 @@ which auditor is meant for them (ABS-0004), and the view `auditorOf(ua)` resolve
    that share one auditor; a UA is in at most one group of a token);
 3. else the token's shared auditor: today's behaviour, and the answer for every UA of a token without a list.
 
-<a id="ABS-0015"></a>**ABS-0015 — The check flag: 0 no check, 1 the sender's auditor, 2 the recipient's** (owner
-2026-12-24). `uint8 auditorCheck`, a setting of the token:
+<a id="ABS-0015"></a>**ABS-0015 — The check flag, set by the sender on each payment: 0 no check, 1 the sender's
+auditor, 2 the recipient's** (owner 2026-12-24). `uint8 auditorCheck` is a named typed field of the payment,
+signed by the sender next to `auditorUA`; a value above 2 is refused. It is not a setting of the token.
 
-| Value | At the landing, beside the list and the key | What the sender may name |
-|---|---|---|
-| 0 (the default) | nothing more; no assignment is read | any one listed auditor. The assignments are the wallet's defaults, not enforced: the sender's resolution by default, the recipient's or any listed auditor as options |
-| 1 | `auditorUA` must equal `auditorOf(fromUA)` (on a taxed payment the buyer) | only that one |
-| 2 | `auditorUA` must equal `auditorOf(recipient)`: `toUA`; on a taxed payment the **main payee** (the tax account and the fee payee never count); on a multi-recipient transfer every leg's recipient, so legs of several auditors are refused and the wallet splits the transfer | only that one |
+| Value | At the landing, beside the list and the key |
+|---|---|
+| 0 | nothing more; no assignment is read. Any one listed auditor lands |
+| 1 | `auditorUA` must equal `auditorOf(fromUA)` (on a taxed payment the buyer) |
+| 2 | `auditorUA` must equal `auditorOf(recipient)`: `toUA`; on a taxed payment the **main payee** (the tax account and the fee payee never count); on a multi-recipient transfer every leg's recipient, so legs of several auditors are refused and the wallet splits the transfer |
 
 - The resolution is made at the landing from current state, by the order of ABS-0002; a mismatch is
-  `AuditorNotAssigned(auditorUA, resolvedAuditor)` before any state change (ABS-0001). The signed `auditorUA`
-  stays under every value: the sender always signs the auditor it built for, and the flag never picks one for it.
-- **Who sets it.** A holder of bit 32, by `setAuditorCheck(uint8 check, bytes32 chainUid_)` (router
-  `mtxSetAuditorCheck`, ABS-0005), at any time, in force at once; a value above 2 is refused; `AuditorCheckSet(check)`.
-  A token created without bit 32 stays at 0 and behaves as today.
-- The flag is never the relayer's, a fee payer's or a fee recipient's concern, and it does not apply to pools
-  (ABS-0009).
-- The contract has no field for how the sender chose; under 0 the SDK may keep that off chain.
+  `AuditorNotAssigned(auditorUA, resolvedAuditor)` before any state change (ABS-0001). The flag never picks an
+  auditor: the sender always signs the auditor it built for.
+- A relayer cannot change the flag. The landing records it with the auditor (ABS-0008).
+- **SDK default:** flag 0, and the auditor named is the sender's resolution (ABS-0012).
+- Pools carry no flag (ABS-0009).
 
-**Consequences, stated and not hidden.** (1) Under 0 a sender can keep any payment from its own assigned auditor,
-and from the recipient's, by naming another listed auditor; it cannot leave the list, and the record shows the
-auditor of every entry to everyone. Values 1 and 2 close this. (2) Under 1 and 2 a holder of bit 32 moves who
-reads a UA's later payments by an assignment, at once, to an auditor that consented to the list. (3) With several
+**Consequences, stated and not hidden.** (1) **The flag does not stop a sender from avoiding its own assigned
+auditor.** The sender picks the flag, so it can send 0 and name any listed auditor; the assignments are defaults,
+not enforced on a sender that does not ask for the check. It cannot leave the list. What the flag gives is a
+public, checked statement: an entry recorded with 1 or 2 was held by the contract against that side's assignment
+at its landing, and the record shows the flag and the auditor of every entry to everyone. (2) With several
 auditors on the list no single one reads every transfer of the token, so none rebuilds a whole balance; a list of
 one auditor is read whole by that one (accepted by the owner 2026-12-24).
 
@@ -118,8 +118,8 @@ the events with the node's index (ABS-0012) list the members.
 
 ## 3. Who sets, and how — SPECIFIED
 
-<a id="ABS-0005"></a>**ABS-0005 — A holder of bit 32 sets the list, the assignments and the check flag; every
-entry is relayable** (bit 32 for all three: owner 2026-12-24). On the kinds of §5 and §6 created with bit 32, each entry checks the holder first (`MissingRole(32,
+<a id="ABS-0005"></a>**ABS-0005 — A holder of bit 32 sets the list and the assignments; every entry is
+relayable** (bit 32: owner 2026-12-24). On the kinds of §5 and §6 created with bit 32, each entry checks the holder first (`MissingRole(32,
 caller)`), then its chain word ([CTR-GOV-0028](../../decisions/CTR-GOV-0028.md)), then `use(32)`, one use per
 call. Named, typed parameters, one entry point per operation, one subject per call:
 
@@ -130,7 +130,6 @@ call. Named, typed parameters, one entry point per operation, one subject per ca
 | `setUaAuditor` | `bytes32 ua, bytes32 auditorUA, bytes32 chainUid_` | `mtxSetUaAuditor`, `UASetUaAuditor` |
 | `setUaAuditorGroup` | `bytes32 ua, uint32 group, bytes32 chainUid_` | `mtxSetUaAuditorGroup`, `UASetUaAuditorGroup` |
 | `setGroupAuditor` | `uint32 group, bytes32 auditorUA, bytes32 chainUid_` | `mtxSetGroupAuditor`, `UASetGroupAuditor` |
-| `setAuditorCheck` | `uint8 check, bytes32 chainUid_` | `mtxSetAuditorCheck`, `UASetAuditorCheck` |
 
 Each router entry is a typed EIP-712 struct of the holder (`from`, `target`, the parameters above by name,
 `chainUid`, the router's common words), fee mode `NONE`, relayable at fee 0, as `mtxSetAuditorUA` is. The
@@ -139,7 +138,7 @@ typehashes are pinned. `auditorUA = 0` clears an assignment.
 Refusals, each by name with nothing written: an auditor that is not enrolled or is removed
 (`AuditorNotListed(auditorUA)`; the shared auditor is not assignable, it is the fall-through); a UA assigned to
 itself (`AuditorAsParty(ua)`, PQZ; `AuditorKeyAsParty`, Zether); `group = 0` in `setGroupAuditor`; bit 32 not set
-or disabled (`FeatureNotSet(32)`: the list, the assignments and the flag stay as they are and can no longer be changed, as
+or disabled (`FeatureNotSet(32)`: the list and the assignments stay as they are and can no longer be changed, as
 bit 34's entries do, and payments keep landing against the list). A token created without bit 32 has no list
 beyond its shared auditor and behaves as today. The assigned UA is not asked.
 
@@ -160,7 +159,7 @@ further consent.
 
 ## 4. Changes, the record and the readers — SPECIFIED
 
-<a id="ABS-0007"></a>**ABS-0007 — The list, an assignment, the check flag and an auditor's key may change at any time, also
+<a id="ABS-0007"></a>**ABS-0007 — The list, an assignment and an auditor's key may change at any time, also
 between the signing and the landing.** The sender signed the auditor and the key version it built for, and the
 token checks them against current state (ABS-0001), so:
 
@@ -170,7 +169,6 @@ token checks them against current state (ABS-0001), so:
 | the named auditor was the shared one and was replaced | `AuditorNotListed(auditorUA)`, unless it is also enrolled |
 | the named auditor rotated its key (PQZ) | `AuditorKeyMoved(…)` |
 | a UA's own auditor, a group's auditor or a UA's group changed | flag 0: the payment lands, its auditor is still listed and is the one the sender signed. Flag 1 or 2: `AuditorNotAssigned(…)` when the checked side now resolves to another auditor, else it lands |
-| the check flag changed | the flag in force at the landing decides: `AuditorNotAssigned(…)` when the signed auditor is not the one the new value asks, else it lands |
 
 After a refusal the sender reads again and builds the payment again; the same signed bytes never land later. A
 payment is never landed under an auditor or a key the sender did not sign.
@@ -178,12 +176,14 @@ payment is never landed under an auditor or a key the sender did not sign.
 <a id="ABS-0008"></a>**ABS-0008 — A landing records its auditor and key version; readers use the record, never
 the current state.**
 
-- **Record.** An entry whose auditor is an enrolled one writes one word `entryAuditorRef[entryRef] = number` and
-  does not write `entryAuditorEpoch`; an entry of the shared auditor writes what it writes today (nothing at epoch
-  0). So an entry pays at most the one slot it pays today after a first replacement. On PQZ the key version is in
+- **Record.** An entry whose auditor is an enrolled one, or whose flag is not 0, writes one word
+  `entryAuditorRef[entryRef] = (number, check, epoch)` (`number` 0 and the shared line's epoch for the shared
+  auditor) and does not write `entryAuditorEpoch`; an entry of the shared auditor with flag 0 writes what it
+  writes today (nothing at epoch 0). So an entry pays at most the one slot it pays today after a first replacement. On PQZ the key version is in
   the blob's `kv` tail, as today; on Zether the key is the record of the number or of the epoch.
   `auditorUAOf(entryRef)` (PQZ) and `auditorKeyOf(entryRef)` (Zether) answer the enrolled auditor when the word
-  is set, else the shared line's auditor of the recorded epoch.
+  names a number, else the shared line's auditor of the recorded epoch; `entryAuditorRef(entryRef)` returns the
+  three fields, the flag 0 when the word is absent.
 - **Readers**, as [PTX-0034](2026-12-22-pqz-taxed-payment.md#PTX-0034) does for `taxedBlob.auditorUA`: an
   `AUDITOR` disclosure checks against the entry's auditor; the sender's recovery rebuilds the copy with the
   entry's auditor key; an auditor's reader resolves each entry's auditor and key version from state and refuses an
@@ -197,13 +197,13 @@ the current state.**
 
 <a id="ABS-0009"></a>**ABS-0009 — Pools use the shared auditor only.** Every operation of the PQZ anonymity pool
 and of the Zether anonymity pool, their taxed routes included, keeps the token's shared auditor of the recorded
-epoch, as specified today; it carries no `auditorUA`, reads neither the list nor an assignment, and the check
-flag does not apply to it. Reason: in a
+epoch, as specified today; it carries no `auditorUA` and no check flag and reads neither the list nor an
+assignment. Reason: in a
 pool the sender and the recipient are hidden on chain. A named auditor would be a public mark on a hidden
 payment that splits the anonymity set by auditor, and an auditor taken from a UA's or a group's assignment would
 point at that UA or group. Hiding the auditor would put the list inside the proof, which is a new statement; none
 is designed here. **The pool limit:** a party with an own or a group auditor that pays or is paid through a pool is
-read by the shared auditor there, under every value of the flag.
+read by the shared auditor there.
 
 ## 5. PQZ — SPECIFIED
 
@@ -216,7 +216,7 @@ read by the shared auditor there, under every value of the flag.
   `0x0142` verifier).
 - **Operations:** op 1, op 7 and the taxed payment `R_TX_TAX`, with `auditorOn = 1`. Op 7's group rule and hint
   counts do not change: there is still one `pk_a` per operation.
-- **Taxed record:** `taxedBlob` gains the field `auditorNo` (`uint32`, 0 = the shared line) in the free bits of
+- **Taxed record:** `taxedBlob` gains the fields `auditorNo` (`uint32`, 0 = the shared line) and `auditorCheck` in the free bits of
   its word, on both blobs; its `auditorUA` answers the enrolled auditor when `auditorNo` is not 0, else the
   epoch's auditor as specified. The fee blob's auditor copy is to the same auditor.
 - **Kind 4's entries** sit where its `setAuditorUA` sits (`NormalPqzTokenQ`).
@@ -243,25 +243,25 @@ read by the shared auditor there, under every value of the flag.
 - **Views** (state only, named fields): `auditorListed(bytes32 auditorUA)` (on the list now; its number, 0 for
   the shared auditor); `listedAuditor(n)`, `listCount()`, `auditorNumberOf(auditorUA)`; `auditorOf(bytes32 ua)`
   (the level: shared, group or own; the auditor; on PQZ its current key version); `uaAuditorState(ua)`,
-  `groupAuditor(group)`; `auditorCheck()`; `entryAuditorRef(entryRef)`. `auditorState()` and the shared line's views are unchanged.
+  `groupAuditor(group)`; `entryAuditorRef(entryRef)`. `auditorState()` and the shared line's views are unchanged.
 - **Events** (an index aid; every value is also in state): `AuditorEnrolled(number, auditor)`,
   `ListedAuditorRemoved(number, auditor, eta)`, `UaAuditorSet(ua, number)`, `UaAuditorGroupSet(ua, group)`,
-  `GroupAuditorSet(group, number)`, `AuditorCheckSet(check)`.
+  `GroupAuditorSet(group, number)`.
 - **Node.** One `typed.rs` row per router entry and per kind, and the changed transfer and taxed rows with the
   auditor fields, with the same rows in `guard.rs`, `mtxSelectors` and `selector_audit/`, both directions; job
-  JSON in named fields, `auditorUA` and the key version among them (a job on the old shape is refused by name,
+  JSON in named fields, `auditorUA`, the key version and `auditorCheck` among them (a job on the old shape is refused by name,
   with a note for operators); the refusals above in the refusal table, none of them `dead` while a transaction
   may land; `AuditorNotListed`, `AuditorKeyMoved` and `AuditorNotAssigned` are final for that signed payment and reported by
   name. The
   indexer keeps the list, the assignments and each entry's auditor, and answers "members of a group" and "entries
   of an auditor". The node never chooses an auditor.
-- **SDK.** It reads `auditorCheck()` in the build read. Under 1 or 2 it names the auditor the flag asks and
-  offers no other. Under 0 the payment call takes the auditor as a named option: the sender's resolution (the
-  default), the recipient's resolution, or one listed auditor by its UA. The build read takes the auditor, its listing and its
+- **SDK.** The payment call takes two named options. The auditor: the sender's resolution (the default), the
+  recipient's resolution, or one listed auditor by its UA. The check flag: 0 (the default), 1 or 2; it refuses,
+  before proving, a flag the named auditor would not pass. The build read takes the auditor, its listing and its
   key in the same read as the other keys it encrypts to, under the node-list rule
   ([ARCH-POS-0015](../../decisions/ARCH-POS-0015.md)); the wallet shows the auditor and how it was chosen before
   it proves; after `AuditorNotListed`, `AuditorKeyMoved` or `AuditorNotAssigned` it reads and builds again, zero sends in between, and
-  shows a changed auditor before it signs again. With the recipient's resolution (its option under 0, the rule under 2) on a multi-recipient transfer it
+  shows a changed auditor before it signs again. With the recipient's resolution on a multi-recipient transfer it
   makes one transfer per resolved auditor. The auditor's reader (`ua-rs` `auditRead`, `proveDisclose AUDITOR`)
   follows ABS-0008. The holder's calls are built and signed by `ua-rs` like `mtxSetAuditorUA`. Byte formats and
   vectors change in every client at once.
@@ -271,8 +271,9 @@ read by the shared auditor there, under every value of the flag.
 <a id="ABS-0013"></a>**ABS-0013 — Cost (estimates, nothing measured).** An audited operation with the shared
 auditor reads what it reads today; with an enrolled auditor it reads two more slots (the reverse word and the
 entry) and writes one slot per entry (about 97,920 state gas under EIP-8037), the slot an entry already pays after
-a first replacement. Under flag 0 no assignment is read at a payment; under 1 or 2 one slot for the checked UA,
-one more when it is in a group (per leg under 2 on a multi-recipient transfer), and the flag's own word. Each setter writes one slot, enrolment two and the key
+a first replacement. Under flag 0 no assignment is read at a payment; under 1 or 2 one slot for the checked UA and
+one more when it is in a group (per leg under 2 on a multi-recipient transfer); an entry of the shared auditor
+with flag 1 or 2 writes the one record slot. Each setter writes one slot, enrolment two and the key
 on Zether. New storage is appended after the last slot of each layout and the layout pins move with it; every gas
 pin that moves is recorded old → new in its commit. A contract that would pass its size line gives these
 functions to a linked external library, never a `fallback()` route
@@ -295,10 +296,12 @@ change at a time; PQZ and Zether each have their own):
    payment the main payee's auditor lands and the tax account's and the fee payee's are refused; legs of two
    auditors refused, legs of one accepted. Under 1 and 2, the checked side's own assignment, its group's auditor
    and its group changed between signing and landing: each refused with zero state written, then accepted when
-   rebuilt. A mutant that checks the other side, and one that skips a level, turns a case red.
-3b. The flag changed between signing and landing, each ordered pair of its values: refused when the signed
-   auditor is not the one the new value asks, landed when it is; a value of 3 refused; set only under bit 32.
-4. The fields: signed by the sender; a relayer that changes `auditorUA` or the key version refused; non-zero
+   rebuilt. A mutant that checks the other side, one that skips a level, and one that reads the flag as 0, each
+   turns a case red.
+3b. The flag itself: signed by the sender, a relayer that changes it refused; a value of 3 refused; non-zero with
+   the copy off refused; flag 0 naming an auditor that is not the sender's assigned one lands (the stated effect
+   of ABS-0015).
+4. The other fields: signed by the sender; a relayer that changes `auditorUA` or the key version refused; non-zero
    fields with the copy off, and a zero `auditorUA` on a `FULL` token, refused; with a non-zero unbound `relayer`
    and `feeRecipient` the digest is reproduced by every client.
 5. Order of checks: for each refusal of ABS-0001 nothing is stored and the proof is not reached.
@@ -312,16 +315,18 @@ change at a time; PQZ and Zether each have their own):
    setters refused, payments land); relayed with fee 0 and with a fee; a relayer that changes any named field.
 10. `auditorOf`: own over group over shared, a removed entry resolving as unset, one case per level; a UA
     assigned to itself refused.
-11. The record: `entryAuditorRef` written only for an enrolled auditor and never with `entryAuditorEpoch`; after
+11. The record: `entryAuditorRef` written for an enrolled auditor or a flag other than 0, never with
+    `entryAuditorEpoch`, and holding the signed flag; after
     a removal, a key rotation, a reassignment and a shared replacement each old entry still answers its own
-    auditor and key version; the taxed record's `auditorNo`.
+    auditor and key version; the taxed record's `auditorNo` and `auditorCheck`.
 12. Readers: each auditor decrypts the entries recorded to it, a removed and a replaced one included; a newly
     enrolled auditor decrypts no entry from before its first landing; a reader refuses another auditor's entry
     before its secret is applied (the control: without the check that entry would be decrypted to noise); a
     reader that takes the current auditor or key in place of the recorded one turns a case red.
-13. Pools: every pool operation on a token with a list and assignments, under each value of the flag, uses the
-    shared auditor and reads no list, assignment or flag word.
-14. SDK: under 1 and 2 it names the auditor the flag asks; under 0 the default is the sender's resolution; the recipient's resolution on a taxed payment is the main
+13. Pools: every pool operation on a token with a list and assignments uses the shared auditor, carries no flag
+    and reads no list or assignment word.
+14. SDK: the defaults are flag 0 and the sender's resolution; a flag the named auditor would not pass is refused
+    before proving; the recipient's resolution on a taxed payment is the main
     payee's; a refusal leads to a new read and a new proof with zero sends in between.
 15. Pins: typehashes, storage layout, selectors and allow-lists (node and contract, both directions), size gate,
     vectors read by every client.
@@ -331,14 +336,15 @@ change at a time; PQZ and Zether each have their own):
 **Owner 2026-12-24:** an auditor per UA, then per group, then the shared one; a group is a set of UAs that share
 one auditor; the auditor is passed explicitly and signed, and the token checks that it is on the list with its
 current key; the list is the shared auditor with the auditors enrolled on the token with their consent; the
-check flag with its three values (ABS-0015); bit 32 for the list, the assignments and the flag; one auditor, one
-copy, statement and proof unchanged; the list, the assignments and the flag may change at any time and a landing
+check flag with its three values, set and signed by the sender on each payment and recorded, 0 by default in the
+SDK (ABS-0015); bit 32 for the list and the assignments; one auditor, one copy, statement and proof unchanged;
+the list and the assignments may change at any time and a landing
 is refused by name, never held; readers use the recorded auditor; pools use the shared auditor only, which is
 the pool limit; with several listed auditors none rebuilds a whole balance, accepted.
 
 **Controller calls, the owner may override:** the names and widths of the fields, entries and errors; no key
 version field on Zether; the numbered list with its reverse word and the per-entry record; the consent at
-enrolment only; the delay on a removal and none on an assignment or on the flag; a replaced shared auditor
+enrolment only; the delay on a removal and none on an assignment; a replaced shared auditor
 leaving the list unless enrolled; at most one group per UA; a removed entry read as unset.
 
 No open point.
