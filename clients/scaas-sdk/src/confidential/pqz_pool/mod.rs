@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The PQZ pool in the SDK (PQZ anonymity L4; PQP-0117). The SDK derives no key, opens no delivery and computes no root: every
+//! one is `scaas-ua`'s. PQZ ≠ Zether. UNAUDITED.
+// the scan (Task 10) calls these reads; until it lands only their tests do
+#![cfg_attr(not(test), allow(dead_code))]
+
+pub(crate) mod keys;

@@ -11,6 +11,8 @@
 pub(crate) mod pqz;
 #[cfg(feature = "pqz")]
 mod pqz_debit;
+#[cfg(feature = "pqz")]
+pub(crate) mod pqz_pool;
 #[cfg(feature = "zether")]
 pub(crate) mod read;
 #[cfg(feature = "pqz")]
